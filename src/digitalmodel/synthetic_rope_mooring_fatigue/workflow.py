@@ -16,16 +16,24 @@ from pathlib import Path
 from typing import Any
 
 from digitalmodel.common.limits import within_limit
+from digitalmodel.common.workflow_inputs import refuse_unknown_keys
 
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 METALLIC_MATERIALS = {"CHAIN", "STEEL-WIRE", "STEEL_WIRE", "WIRE"}
 DEFAULT_SYNTHETIC_MATERIALS = {"POLYESTER", "SYNTHETIC"}
 ESCALATED_SYNTHETIC_MATERIALS = {"NYLON", "HMPE"}
+# Keys the router reads from the ``synthetic_rope_mooring_fatigue`` block; any
+# other key, such as a misspelled ``creep_safety_factor``, is refused (#5415).
+BLOCK_KEYS = (
+    "design_life_years", "dff", "creep_safety_factor", "tn_curve", "creep",
+    "min_tension", "lines", "output_dir",
+)
 
 
 def router(cfg: dict) -> dict:
     settings = cfg.get("synthetic_rope_mooring_fatigue") or {}
+    refuse_unknown_keys("synthetic_rope_mooring_fatigue", settings, BLOCK_KEYS)
     design_life_years = _positive_float(
         settings,
         "design_life_years",

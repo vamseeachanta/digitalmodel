@@ -5,7 +5,7 @@
     "revision": "A"
   },
   {
-    "change": "Reviewed source revision moved to 1dd4606 (#5921), the commit whose damage_accumulation.py the manifest binds; revision A named 7b434eb, which predates the refusal of zero, negative or NaN allowable cycles. No result changed.",
+    "change": "Reviewed source revision moved to d7a3b44 (#5932), the commit whose sn_curves.py and damage_accumulation.py the manifest binds; revision A named 7b434eb, which predates the refusal of zero, negative or NaN allowable cycles (#5921). No result changed.",
     "date": "2026-12-23",
     "revision": "B"
   }

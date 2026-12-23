@@ -1,10 +1,12 @@
 # Reeling cycle: section moment-curvature (scope, issue #5870)
 
-**Status.** First slice delivered: `digitalmodel.pipelay.moment_curvature` gives
+**Status.** First and second slices delivered: `digitalmodel.pipelay.moment_curvature` gives
 the bending moment of a circular tube at a given curvature for an
 elastic-perfectly-plastic (EPP) material, and the residual curvature after
-elastic unloading. The reeling cycle, hardening and the liner screen are not
-established yet; they are the later slices listed below.
+elastic unloading; `digitalmodel.pipelay.reeling_cycle` carries the section
+through a reverse bend and gives the straightener setting for zero residual.
+Hardening, the aligner step and the liner screen are not established yet; they
+are the later slices listed below.
 
 ## Why
 
@@ -43,11 +45,39 @@ Comparators (class `closed-form`, with one numerical cross-check):
 - `M_p = sigma_y (D^3 - D_i^3) / 6` in the plastic limit, and `16 / (3 pi)` for a solid bar;
 - an independent fibre-grid integration of the annulus, agreement within 1e-4.
 
+## Second slice: EPP curvature history and straightener setting
+
+`digitalmodel.pipelay.reeling_cycle` carries the EPP section through a
+curvature history. `FibreSection` keeps the plastic strain of each fibre, so
+reverse bending, release and re-bending follow from the stored state.
+`masing_reverse_moment` gives the reverse curve in closed form, and
+`straightener_curvature_for_zero_residual` uses it to find the reverse bend
+that leaves the pipe straight. The doubled (Masing) branch holds between the
+peak and the opposite peak (`|kappa| <= |kappa_p|`); beyond either end the
+section is back on the monotonic curve, so the moment never exceeds `M_p`.
+At section level the reverse curve re-yields after a curvature change of
+2 kappa_y. Each fibre keeps fixed yield limits, so no material Bauschinger
+effect is modelled.
+
+Same illustrative tube, reel curvature 0.125 1/m:
+
+| Quantity | Value |
+|---|---|
+| Residual curvature after release from the reel | 0.1038 1/m |
+| Residual after straightening to zero curvature | 0.0208 1/m |
+| Reverse curvature for zero residual | -0.0210 1/m (radius 47.7 m) |
+| Outer-fibre accumulated plastic strain: reel on / after straightener | 0.0149 / 0.0305 |
+
+Table 2. EPP reeling cycle for the illustrative tube; values from
+`reeling_cycle`, checked in `tests/pipelay/test_reeling_cycle.py` (fibre
+model against Masing's rule, outer-fibre strains by hand).
+
 ## Next slices (not established)
 
-1. Curvature history of the cycle: reel on, reel off, aligner, straightener,
-   with reverse bending. Requires a material model that unloads and reloads
-   (kinematic hardening, Ramberg-Osgood), so the Bauschinger effect appears.
+1. Kinematic hardening (Ramberg-Osgood) in the fibre model, and a cycle with
+   an aligner bend. The EPP residual curvature is not established as a design
+   value: it is very sensitive to the reverse bend near the zero-residual
+   setting, and hardening changes it.
 2. Accumulated plastic strain per step as the ECA input; residual curvature and
    out-of-straightness against the straightener setting, replacing the fixed
    efficiency in `run_reel_lay`.

@@ -207,6 +207,57 @@ def _signals():
     return out
 
 
+# ---------------------------------------------------------------------------
+# Thickness correction (#5433, family D3 of #4949)
+# ---------------------------------------------------------------------------
+
+
+def test_thickness_correction_members_give_the_same_stress_factor():
+    """All four thickness corrections give max((t/25)**k, 1) on 50 thicknesses.
+
+    DNV-RP-C203 (October 2011) Sec. 2.4.3: a detail thinner than t_ref uses t_ref.
+    ``ThicknessCorrection.apply_thickness_effect`` gave a non-DNV curve credit
+    below 25 mm (10 mm, k = 0.25: x1.99 life); it now matches the others.
+    """
+    from digitalmodel.ansys.fatigue_postprocessor import FatiguePostprocessor
+    from digitalmodel.fatigue.damage import thickness_correction
+    from digitalmodel.structural.fatigue.sn_curves import (
+        PowerLawSNCurve,
+        ThicknessCorrection,
+    )
+    from digitalmodel.subsea.pipeline.free_span import _bilinear_sn
+
+    t_ref = 25.0
+    stress = 200.0  # MPa, on the first (m = 3) segment of the DNV D curve
+    post = FatiguePostprocessor()
+    for k in (0.20, 0.25):
+        for t in np.geomspace(5.0, 100.0, 50):
+            expected = max((t / t_ref) ** k, 1.0)
+
+            damage = float(thickness_correction(np.array([stress]), t, t_ref, k)[0]) / stress
+            ansys = post.calculate_thickness_correction(stress, t, t_ref, k) / stress
+
+            base = PowerLawSNCurve(name="generic", A=1.0e12, m=3.0)
+            corrected = ThicknessCorrection.apply_thickness_effect(base, t, t_ref, k)
+            power_law = (
+                base.get_allowable_cycles(stress) / corrected.get_allowable_cycles(stress)
+            ) ** (1.0 / 3.0)
+
+            bl_base = _bilinear_sn.get_sn_curve("D", "air")
+            bl = _bilinear_sn.get_sn_curve("D", "air", t, t_ref, k)
+            bilinear = (
+                bl_base.get_allowable_cycles(stress) / bl.get_allowable_cycles(stress)
+            ) ** (1.0 / 3.0)
+
+            for name, value in (
+                ("fatigue.damage", damage),
+                ("ansys", ansys),
+                ("structural sn_curves", power_law),
+                ("free_span bilinear", bilinear),
+            ):
+                assert _rel(value, expected) < RTOL, (name, k, t, value, expected)
+
+
 def _half_cycles(ranges, counts):
     out = []
     for r, c in zip(ranges, counts):

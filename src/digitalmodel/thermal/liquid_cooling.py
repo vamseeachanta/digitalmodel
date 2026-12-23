@@ -6,17 +6,28 @@ the caller states them for the coolant (water, glycol mix) at the loop temperatu
 
 * Coolant flow from the steady energy balance Q = m cp (T_return - T_supply).
 * Log mean temperature difference for counterflow and parallel-flow exchangers,
-  and the required conductance UA = Q / LMTD (Incropera et al., Fundamentals of
-  Heat and Mass Transfer, 7th ed., ch. 11). Crossflow and multipass exchangers
+  and the required conductance UA = Q / LMTD (Bergman, Lavine, Incropera and
+  DeWitt, Fundamentals of Heat and Mass Transfer, 7th ed., ch. 11). Crossflow and multipass exchangers
   need a correction factor F and are refused rather than screened as counterflow.
+
+Second slice (manifold and pump):
+
+* Branch resistance r = (f L / D + sum K) 8 / (g pi^2 D^4), so that the head loss
+  is h = r Q^2 (Darcy-Weisbach with a stated, constant friction factor).
+* Parallel branches between one supply and one return header share the head
+  loss, so Q_i = Q sqrt(1 / r_i) / sum_j sqrt(1 / r_j). Header losses are not
+  modelled: the split is the branch-resistance part of the manifold imbalance.
+* Pump hydraulic power rho g Q H and shaft power rho g Q H / eta.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
-from math import isfinite, log1p
+from math import fsum, isfinite, isinf, log, log1p, pi, sqrt
 from numbers import Real
-from typing import Literal
+from typing import Iterable, Literal
+
+GRAVITY_M_S2 = 9.80665  # standard gravity
 
 Arrangement = Literal["counterflow", "parallel"]
 
@@ -39,6 +50,24 @@ class ExchangerDuty:
     lmtd_k: float
     ua_w_k: float
     approach_k: float
+
+
+@dataclass(frozen=True)
+class BranchSplit:
+    """Flow split between parallel branches that share one head loss."""
+
+    head_loss_m: float
+    branch_flows_m3_s: tuple[float, ...]
+    imbalance_ratio: float  # largest branch flow / smallest branch flow
+    max_deviation: float  # largest |Q_i - Q_mean| / Q_mean
+
+
+@dataclass(frozen=True)
+class PumpPower:
+    """Hydraulic and shaft power of a pump at its duty point."""
+
+    hydraulic_power_w: float
+    shaft_power_w: float
 
 
 def _real(name: str, value) -> float:
@@ -84,8 +113,10 @@ def log_mean_temperature_difference(
 ) -> float:
     """LMTD in K for a counterflow or parallel-flow exchanger.
 
-    Refuses a hot side that heats up, a cold side that cools down, and end
-    differences that are zero or negative (a temperature cross or an infinite area).
+    Refuses a hot side that heats up, a cold side that cools down, and terminal
+    (end) differences that are zero or negative. A counterflow temperature cross
+    with both terminal differences positive (cold outlet above hot outlet, e.g.
+    hot 40 -> 30, cold 25 -> 35: both ends 5 K) is valid and is screened.
     """
     th_i, th_o = _real("hot_in_c", hot_in_c), _real("hot_out_c", hot_out_c)
     tc_i, tc_o = _real("cold_in_c", cold_in_c), _real("cold_out_c", cold_out_c)
@@ -104,14 +135,20 @@ def log_mean_temperature_difference(
         )
     if d1 <= 0 or d2 <= 0:
         raise ValueError(
-            f"end temperature differences must be positive, got {d1!r} K and {d2!r} K "
-            "(temperature cross or infinite area)"
+            f"terminal temperature differences must be positive, got {d1!r} K and {d2!r} K "
+            "(a zero difference needs infinite area)"
         )
-    r = (d1 - d2) / d2
+    # Larger gap first so that r >= 0: with the smaller gap first r rounds towards -1
+    # and log1p loses the ratio (review of #5926, point 1).
+    hi, lo = (d1, d2) if d1 >= d2 else (d2, d1)
+    r = (hi - lo) / lo
     if r == 0:
-        return d1
-    # (d1 - d2) / ln(d1 / d2) written as d2 r / ln(1 + r) keeps digits when d1 ~ d2.
-    return d2 * r / log1p(r)
+        return hi  # equal ends: the 0/0 limit
+    if isinf(r):
+        # lo is so small (subnormal) that hi / lo overflows; the logs stay finite.
+        return (hi - lo) / (log(hi) - log(lo))
+    # (hi - lo) / ln(hi / lo) with ln(1 + r) keeps digits when hi ~ lo.
+    return (hi - lo) / log1p(r)
 
 
 def cdu_exchanger(
@@ -135,3 +172,58 @@ def cdu_exchanger(
         ua_w_k=q / lmtd,
         approach_k=float(hot_out_c) - float(cold_in_c),
     )
+
+
+def branch_resistance(
+    length_m: float,
+    diameter_m: float,
+    friction_factor: float,
+    minor_loss_k: float,
+) -> float:
+    """Branch resistance r in s2/m5, so that head loss h = r Q^2 (m, Q in m3/s).
+
+    The Darcy friction factor is an input and is held constant with flow, which
+    is exact for fully rough flow and a screening value otherwise.
+    """
+    length = _positive("length_m", length_m)
+    d = _positive("diameter_m", diameter_m)
+    f = _positive("friction_factor", friction_factor)
+    k = _real("minor_loss_k", minor_loss_k)
+    if k < 0:
+        raise ValueError(f"minor_loss_k must not be negative, got {minor_loss_k!r}")
+    return (f * length / d + k) * 8.0 / (GRAVITY_M_S2 * pi**2 * d**4)
+
+
+def parallel_branch_split(total_flow_m3_s: float, resistances_s2_m5: Iterable[float]) -> BranchSplit:
+    """Split ``total_flow_m3_s`` between parallel branches of resistance r_i (h = r_i Q_i^2).
+
+    All branches see the same head loss; header losses are outside this screen.
+    """
+    q = _positive("total_flow_m3_s", total_flow_m3_s)
+    r = [_positive(f"resistances_s2_m5[{i}]", ri) for i, ri in enumerate(resistances_s2_m5)]
+    if not r:
+        raise ValueError("resistances_s2_m5 must hold at least one branch")
+    conductance = [1.0 / sqrt(ri) for ri in r]
+    total = fsum(conductance)
+    flows = tuple(q * c / total for c in conductance)
+    mean = q / len(flows)
+    return BranchSplit(
+        head_loss_m=(q / total) ** 2,
+        branch_flows_m3_s=flows,
+        imbalance_ratio=max(flows) / min(flows),
+        max_deviation=max(abs(x - mean) for x in flows) / mean,
+    )
+
+
+def pump_power(flow_m3_s: float, head_m: float, density_kg_m3: float, efficiency: float) -> PumpPower:
+    """Hydraulic power rho g Q H and shaft power rho g Q H / eta, in W."""
+    eta = _positive("efficiency", efficiency)
+    if eta > 1:
+        raise ValueError(f"efficiency must be at most 1, got {efficiency!r}")
+    hydraulic = (
+        _positive("density_kg_m3", density_kg_m3)
+        * GRAVITY_M_S2
+        * _positive("flow_m3_s", flow_m3_s)
+        * _positive("head_m", head_m)
+    )
+    return PumpPower(hydraulic_power_w=hydraulic, shaft_power_w=hydraulic / eta)

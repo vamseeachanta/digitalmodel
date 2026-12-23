@@ -1,1 +1,1 @@
-- The structural/fatigue module report names #5921 (`1dd4606`) as its reviewed source revision, the commit whose `damage_accumulation.py` the manifest binds; its test now checks the named commit holds every bound package file (#5921 follow-up).
+- The structural/fatigue module report names #5932 (`d7a3b44`) as its reviewed source revision, the commit whose `sn_curves.py` and `damage_accumulation.py` the manifest binds; its test now checks the named commit holds every bound package file (#5921 follow-up).
