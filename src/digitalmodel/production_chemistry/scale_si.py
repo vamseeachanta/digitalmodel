@@ -206,6 +206,8 @@ class CorrelationCoefficients:
     def value(self, t_f: float, p_psia: float, i_molar: float) -> float:
         if i_molar < 0:
             raise ValueError("ionic strength must be >= 0")
+        # Python floats: NumPy integer inputs would wrap around in t_f**3.
+        t_f = float(t_f)
         return (
             self.a0
             + self.a_t * t_f
@@ -223,32 +225,40 @@ class CorrelationCoefficients:
 #: standard 25 degC thermodynamic constants; they are NOT the coefficient
 #: values printed in the 1994 paper.  Override via ``coefficients=``.
 DEFAULT_COEFFICIENTS: Mapping[str, CorrelationCoefficients] = {
-    # SI = log10(mCa * mHCO3) + pH - K(T,P,I); K ~ (pK2 - pKsp,calcite)
-    # plus activity absorption.  Anchor K(77F, 14.7 psia, I=0) ~ 1.85.
-    # T terms fitted (I = 0) to the mean of the USGS PHREEQC databases
-    # (wateq4f, phreeqc, llnl): K = 1.849 / 0.815 / 0.138 at 25 / 100 /
-    # 150 degC (issue #6047).  Fitted range 77-302 degF.
+    # Carbonate constants (issue #6047).  T terms are a cubic least-squares
+    # fit (I = 0, 14.7 psia, 1 degC grid, 77-302 degF) to the mean of the
+    # analytical log K expressions in the USGS PHREEQC databases wateq4f.dat,
+    # phreeqc.dat and llnl.dat (usgs-coupled/phreeqc3 commit c58ac3f, 21 Dec
+    # 2026), all without a pressure correction.  PHREEQC's gas standard
+    # state is 1 atm, so the gas constants add log10(101325 / 6894.757)
+    # = 1.167198 to move fCO2 to psia.  Max residual 0.0025 log units; the
+    # tests recompute the targets from the transcribed expressions.
+    #
+    # SI = log10(mCa * mHCO3) + pH - K(T,P,I); K = log K(CaCO3 + H+ =
+    # Ca+2 + HCO3-) = log Ksp,calcite + pK2.  Database mean
+    # K = 1.852 / 1.349 / 0.815 / 0.138 at 25 / 60 / 100 / 150 degC.
     "calcite_ph": CorrelationCoefficients(
-        a0=2.448, a_t=-7.835e-3, a_t2=6.091e-7, a_p=3.5e-5, a_sqrt_i=2.55,
-        a_i=-1.0,
+        a0=2.548, a_t=-9.93e-3, a_t2=1.256e-5, a_t3=-2.03e-8, a_p=3.5e-5,
+        a_sqrt_i=2.55, a_i=-1.0,
     ),
     # SI = log10(mCa * mHCO3^2 / fCO2[psia]) + K(T,P,I);
-    # K ~ (pKH + pK1 + pKsp,calcite - pK2) + psia/bar offset.
-    # K(77F, I=0) ~ 5.97 (bar basis) + 1.161 = 7.13 (psia basis).
-    # T terms least-squares fitted (I = 0) to the USGS database mean:
-    # K = 7.132 / 7.882 / 8.733 / 9.836 at 25 / 60 / 100 / 150 degC
-    # (issue #6047).  Fitted range 77-302 degF.
+    # K = pKH + pK1 + pKsp,calcite - pK2 + 1.167198 (atm -> psia).
+    # Database mean K = 7.138 / 7.888 / 8.738 / 9.842 at 25 / 60 / 100 /
+    # 150 degC.
     "calcite_co2": CorrelationCoefficients(
-        a0=6.243, a_t=1.148e-2, a_t2=1.376e-6, a_p=-3.5e-5, a_sqrt_i=-3.05,
-        a_i=1.2,
+        a0=6.188, a_t=1.28e-2, a_t2=-6.698e-6, a_t3=1.455e-8, a_p=-3.5e-5,
+        a_sqrt_i=-3.05, a_i=1.2,
     ),
     # In-situ pH estimate from the gas CO2 fraction:
-    # pH = log10(mHCO3 / fCO2[psia]) + K(T,I); anchor ~ (pKH + pK1) at 77F
-    # = 7.82 (bar basis) + 1.161 = 8.981 (psia basis).  T terms fitted
-    # (I = 0) to the USGS database mean of pKH + pK1 + 1.161: 8.98 / 9.538
-    # / 9.959 at 25 / 100 / 150 degC (issue #6047).  Range 77-302 degF.
+    # pH = log10(mHCO3 / fCO2[psia]) + K(T,I); K = pKH + pK1 + 1.167198.
+    # Database mean K = 8.990 / 9.237 / 9.553 / 9.980 at 25 / 60 / 100 /
+    # 150 degC.  The T coefficients are the exact sums of the calcite_ph and
+    # calcite_co2 ones, so K_ph_from_co2 = K_calcite_ph + K_calcite_co2 at
+    # I = 0 (substituting this pH into the measured-pH route gives the
+    # gas-CO2 route); the a_p terms of those two cancel.
     "ph_from_co2": CorrelationCoefficients(
-        a0=8.701, a_t=3.434e-3, a_t2=2.42e-6, a_sqrt_i=-0.51, a_i=0.3
+        a0=8.736, a_t=2.87e-3, a_t2=5.862e-6, a_t3=-5.75e-9, a_sqrt_i=-0.51,
+        a_i=0.3,
     ),
     # Sulfates & halite: SI = log10(m_cation * m_anion) + pKsp_cond(T,P,I).
     # Gypsum CaSO4.2H2O — pKsp(77F) ~ 4.58, solubility max near ~104F.
