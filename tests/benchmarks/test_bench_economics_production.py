@@ -35,12 +35,6 @@ KNOWN_GAPS: dict[str, str] = {
     "buildup-horner-skin":
         "#5978: Horner skin uses p* in place of p1hr, unweighted ct and no producing-time "
         "term; s = 3.780 against 2.000",
-    "buildup-horner-permeability-q200":
-        "#5979: buildup analysis hard-codes q = 100 STB/d and tp = 24 h; k = 25 md against 50 md",
-    "arps-eur-limit-above-initial-rate":
-        "#5980: arps_cumulative returns -82,843 STB when the economic limit exceeds qi",
-    "arps-rate-nan-days-refused": "#5982: arps_rate returns NaN for a NaN time",
-    "arps-rate-negative-decline-refused": "#5982: arps_rate returns a rate above qi for D < 0",
     "ipr-vogel-nan-pwf-refused": "#5983: VogelIpr.flow_rate returns 0 for a NaN Pwf",
     "ipr-linear-nan-pwf-refused": "#5983: LinearIpr.flow_rate returns 0 for a NaN Pwf",
     "ipr-fetkovich-nan-pwf-refused": "#5983: FetkovichIpr.flow_rate returns 0 for a NaN Pwf",

@@ -223,8 +223,8 @@ def _horner_buildup(inp: dict) -> dict:
         s = 1.151 [(p1hr - pwf)/m - log10(k/(phi mu ct rw^2)) + 3.23 + log10((tp + 1)/tp)]
 
     ct is saturation weighted, ct = So co + Sw cw + cf with So = 1 - Sw, and Sw is
-    passed to the reservoir the module reads. q and tp are not passed:
-    analyze_buildup_test takes neither.
+    passed to the reservoir the module reads. q and tp are passed to
+    analyze_buildup_test (its required inputs since #5979).
     """
     from digitalmodel.marine_ops.reservoir.modeling import WellData, WellTestAnalysis
     from digitalmodel.marine_ops.reservoir.properties import (
@@ -249,7 +249,7 @@ def _horner_buildup(inp: dict) -> dict:
     test.add_test_data(0.001, pwf)
     for dt in (1.0, 2.0, 3.0, 4.0, 6.0, 8.0, 10.0, 12.0, 16.0, 20.0):
         test.add_test_data(dt, inp["p_star"] - m * math.log10((inp["tp"] + dt) / dt))
-    result = test.analyze_buildup_test()
+    result = test.analyze_buildup_test(flow_rate_stb_d=inp["q"], producing_time_hours=inp["tp"])
     return {"permeability": result["permeability"], "skin_factor": result["skin_factor"]}
 
 
