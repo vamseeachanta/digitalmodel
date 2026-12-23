@@ -247,7 +247,7 @@ def test_negative_initial_gm_flagged_unstable():
 
 
 def test_excessive_trim_makes_gm_negative():
-    ci = critical_instant(6000.0, 6.0, 7.5, 90.0, 20.0, 4.0, 8.0, 45.0, 100.0,
+    ci = critical_instant(6000.0, 6.0, 7.5, 90.0, 20.0, 8.0, 8.0, 45.0, 100.0,
                           gm_limit_m=0.0)
     assert ci.virtual.gm_method1_m < 0.0 and ci.passes is False
 
