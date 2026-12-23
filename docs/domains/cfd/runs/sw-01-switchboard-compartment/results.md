@@ -13,11 +13,14 @@ Written by `reduce.py` from `results.json`; README.md explains the case. Calcula
 | Mean air rise (K) | 11.500 | 11.200 | 11.249 |
 | Bar mean rise (K) | 52.428 | 52.740 | 53.140 |
 | Bar maximum rise (K) | 54.782 | 55.180 | 55.616 |
-| Outer loss (W) | 146.10 | 143.93 | 145.30 |
-| Heat balance (%) | +0.73 | -0.77 | +0.17 |
+| Outer loss, integrated flux (W) | not recorded | not recorded | not recorded |
+| Heat balance, integrated flux (%) | not recorded | not recorded | not recorded |
+| Outer loss, patch-mean estimate (W) | 146.10 | 143.93 | 145.30 |
+| Heat balance, patch-mean estimate, not a gate (%) | +0.73 | -0.77 | +0.17 |
 | Bar heat radiated (share) | 0.481 | 0.484 | 0.491 |
 | Radiation closure (W) | -1.65 | -2.22 | -0.03 |
 | y+ mean / max, bars | 5.6 / 7.5 | 4.9 / 6.8 | 4.2 / 5.9 |
+| Run complete (finished, iterations, final window) | True | True | True |
 | Solver wall time (s), 4 ranks | 506 | 860 | 2413 |
 
 Table 1. Grid study at 145.05 W.
@@ -25,7 +28,7 @@ Table 1. Grid study at 145.05 W.
 | IEC TR 60890 item | Value |
 |---|---:|
 | A_e (m²) | 2.664 |
-| k (read from Figure 3) | 0.264 ± 0.01 |
+| k (read from Figure 3) | 0.2636 ± 0.01 |
 | x; d; c (c assumed) | 0.804; 1.00; 1.3185 |
 | Δt_0.5 (K) | 14.41 (13.87 to 14.96) |
 | Δt_1.0 (K) | 19.01 |
@@ -44,13 +47,13 @@ Table 2. Calculation and comparison.
 
 Table 3. Numerical uncertainty, fine grid.
 
-| Coarse-grid case | Power (W) | Rise 0.5 h (K) | Rise 0.975 h (K) | Bar mean rise (K) | Against IEC 0.5 h / 1.0 h |
-|---|---:|---:|---:|---:|---:|
-| base | 145.05 | 10.79 | 21.03 | 52.4 | -25.2 % / +10.7 % |
-| bar emissivity 0.1 | 145.05 | 13.12 | 28.39 | 73.6 | -9.0 % / +49.4 % |
-| bar emissivity 0.9 | 145.05 | 10.08 | 17.94 | 42.9 | -30.1 % / -5.6 % |
-| 1600 A (power x 1.638) | 237.64 | 16.82 | 31.54 | 77.6 | -21.5 % / +11.6 % |
+| Coarse-grid case | Power (W) | Rise 0.5 h (K) | Rise 0.975 h (K) | Bar mean rise (K) | Against IEC 0.5 h / 1.0 h | Heat balance, patch-mean estimate, not a gate (%) |
+|---|---:|---:|---:|---:|---:|---:|
+| base | 145.05 | 10.79 | 21.03 | 52.4 | -25.2 % / +10.7 % | +0.73 |
+| bar emissivity 0.1 | 145.05 | 13.12 | 28.39 | 73.6 | -9.0 % / +49.4 % | +2.67 |
+| bar emissivity 0.9 | 145.05 | 10.08 | 17.94 | 42.9 | -30.1 % / -5.6 % | +0.84 |
+| 1600 A (power x 1.638) | 237.64 | 16.82 | 31.54 | 77.6 | -21.5 % / +11.6 % | +1.28 |
 
 Table 4. Sensitivity, coarse grid.
 
-Checks on the fine grid: mid_height_rise_against_iec_pct = -27.55; mid_height_rise_within_limit = False; numerical_uncertainty_mid_height_pct = 1.57; numerical_uncertainty_within_limit = True; heat_balance_pct_all_grids = [0.728440102743666, -0.7664747305562769, 0.17312150125383674]; heat_balance_within_limit = True.
+Checks on the fine grid: runs_complete = True; mid_height_rise_against_iec_pct = -27.55; mid_height_rise_within_limit = False; numerical_uncertainty_mid_height_pct = 1.57; numerical_uncertainty_within_limit = True; heat_balance_pct_all_grids = None; heat_balance_within_limit = None; heat_balance_note = not established: the reduction of these runs used patch-mean temperatures, and their per-face wallHeatFlux histories were not kept, so the integrated exterior flux cannot be recovered; the patch-mean estimates (heat_balance.estimate_from_patch_means_pct) do not bound the actual error.

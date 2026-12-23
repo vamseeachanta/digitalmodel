@@ -99,18 +99,37 @@ def h_vertical(t_wall: float, height: float = H) -> float:
     return nu * p["k"] / height
 
 
+ROOF_RA = (2.2e4, 8e6, 1.6e9)  # Lloyd and Moran (1974), J. Heat Transfer 96:443-447, abstract
+
+
+def nu_roof(ra: float) -> float:
+    """Hot plate facing up, L = area / perimeter (Lloyd and Moran 1974): 0.54 Ra^1/4 for 2.2e4 <= Ra < 8e6,
+    0.15 Ra^1/3 for 8e6 <= Ra <= 1.6e9. Outside these ranges the source gives nothing: ValueError."""
+    lo, mid, hi = ROOF_RA
+    if not lo <= ra <= hi:
+        raise ValueError(f"Ra = {ra:.3g} is outside the Lloyd and Moran range {lo:g} to {hi:g}")
+    return 0.54 * ra**0.25 if ra < mid else 0.15 * ra ** (1 / 3)
+
+
 def h_roof(t_wall: float) -> float:
-    """Hot plate facing up, L = area / perimeter: 0.54 Ra^1/4 (1e4 to 1e7), 0.15 Ra^1/3 above (Lloyd and Moran)."""
+    """Outside coefficient of the roof at the roof temperature, from nu_roof."""
     length = W * D / (2 * (W + D))
     p = air_props(0.5 * (t_wall + T_AMB))
     ra = 9.81 * p["beta"] * abs(t_wall - T_AMB) * length**3 / (p["nu"] * p["alpha"])
-    nu = 0.54 * ra**0.25 if ra < 1e7 else 0.15 * ra ** (1 / 3)
-    return nu * p["k"] / length
+    return nu_roof(ra) * p["k"] / length
 
 
 # --------------------------------------------------------------------------- case files
+def require_empty(case: Path) -> None:
+    """A fresh run writes only into a new or empty folder; continue an existing run with --more."""
+    case = Path(case)
+    if case.exists() and (not case.is_dir() or any(case.iterdir())):
+        raise FileExistsError(f"{case} is not empty; a fresh run needs a new folder (continue a run with --more)")
+
+
 def write(case: Path, grid: str, h_wall: float, h_top: float, end: int, np_: int) -> dict:
     case = Path(case)
+    require_empty(case)
     lat = lattice(GRIDS[grid])
     lat.write(case / "system/blockMeshDict")
     c, z, s = case / "constant", case / "0.orig", case / "system"
@@ -232,7 +251,7 @@ def write(case: Path, grid: str, h_wall: float, h_top: float, end: int, np_: int
         if RADIATION["on"]:
             fn[f"qr_{p}"] = {**base, "operation": "areaIntegrate", "fields": "(qr)"}
         fn[f"T_{p}"] = {**base, "operation": "areaAverage", "fields": "(T)"}
-    for r in REGIONS:
+    for r in REGIONS:   # per-patch integral of the wall heat flux, qr included: the exterior loss of walls and roof
         fn[f"q_{r}"] = {"type": "wallHeatFlux", "libs": "(fieldFunctionObjects)", "region": r, "writeFields": False,
                         **every}
     fn["yPlus"] = {"type": "yPlus", "libs": "(fieldFunctionObjects)", "region": "air", "writeFields": False,
@@ -268,9 +287,18 @@ def tag_view_factor_patches(case: Path) -> None:
     b.write_text(txt, encoding="utf-8")
 
 
+SPLIT_OUTPUT = {"cellToRegion"}
+
+
 def install_fields(case: Path) -> None:
-    shutil.rmtree(Path(case) / "0", ignore_errors=True)        # splitMeshRegions leaves cellToRegion here
-    shutil.copytree(Path(case) / "0.orig", Path(case) / "0")
+    """Replace 0/ by 0.orig/. 0/ may hold only what splitMeshRegions leaves there (cellToRegion files)."""
+    zero = Path(case) / "0"
+    if zero.exists():
+        other = [p for p in zero.rglob("*") if p.is_file() and p.name not in SPLIT_OUTPUT]
+        if other:
+            raise FileExistsError(f"{zero} holds files this script did not write, e.g. {other[0]}; not removed")
+        shutil.rmtree(zero)
+    shutil.copytree(Path(case) / "0.orig", zero)
 
 
 def execute(case: Path, np_: int, start_from: Path | None) -> dict:
@@ -278,6 +306,9 @@ def execute(case: Path, np_: int, start_from: Path | None) -> dict:
     import time
 
     case, wall = Path(case), {}
+    old = sorted(case.glob("processor*"))
+    if old:
+        raise FileExistsError(f"{old[0]} exists: execute() is for a fresh case; continue a run with --more")
     for n, cmd in enumerate(MESH):
         wall[cmd.split()[0]] = of.foam(cmd, case, f"log.mesh{n}")
     tag_view_factor_patches(case)

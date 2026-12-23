@@ -4,7 +4,7 @@
 
 At 145 W of busbar loss, the fine-grid air temperature rise at mid-height is **10.44 K**. The IEC TR 60890 calculation gives **14.41 K**, so the CFD value is 27.5 % lower. The proposed limit is 25 %, so the criterion is missed. At the top of the enclosure the CFD rise is **20.89 K** against 19.01 K, or 9.9 % higher.
 
-The numerical uncertainty of the mid-height rise is 1.6 %, against a limit of 5 %. The heat balance closes within 1 % on all three grids.
+The numerical uncertainty of the mid-height rise is 1.6 %, against a limit of 5 %. The heat balance is **not established**: the stored outer losses are estimates from patch-mean temperatures, which do not bound the actual error, and the per-face flux histories needed for the integrated loss were not kept (Section 4).
 
 The CFD air is more stratified than the calculation assumes. The ratio of top to mid-height rise is 2.00 in the CFD and 1.32 in the calculation (assumed value, Section 2). Half of the busbar heat (49 %) leaves the bars as radiation and reaches the enclosure surfaces without heating the air.
 
@@ -12,7 +12,7 @@ The CFD air is more stratified than the calculation assumes. The ratio of top to
 |---|---|---|---|
 | Mid-height air rise against IEC TR 60890 | within 25 % | −27.5 % (−24.7 to −30.2 % over the k reading band) | missed |
 | Numerical uncertainty of the mid-height rise | at most 5 % | 1.6 % | met |
-| Heat balance, all grids | within 1 % | +0.73 %, −0.77 %, +0.17 % | met |
+| Heat balance, all grids | within 1 % | not established; patch-mean estimates +0.73 %, −0.77 %, +0.17 % (not a bound) | not established |
 
 Table 1. Verdict.
 
@@ -45,8 +45,8 @@ The bar loss is fixed at the value for a 70 °C conductor. The bars run at 88 to
 | Effective cooling surface A_e = Σ A_o × b | 5.3.2 (2022); Table 1, formula (1) | 0.36 × 1.4 + 2.4 × 0.9 = **2.664 m²** (computed) | b from Table 3 [1], also [3] |
 | A_e > 1.25 m², no openings: x | Table 1 | 0.804 | [1], [3] |
 | Factor d, no partitions | Table 4 | 1.00 | [1] |
-| Enclosure constant k at 2.664 m² | Figure 3 | **0.264 ± 0.01** (read from the curve at 0.5 m² steps, then interpolated) | [1] |
-| Δt_0.5 = k d P^x | 5.3.3; formula (2) | 0.264 × 1.00 × 145.05^0.804 = **14.41 K** (computed; 13.87 to 14.96 K over the reading band) | |
+| Enclosure constant k at 2.664 m² | Figure 3 | **0.2636 ± 0.01** (read from the curve at 0.5 m² steps, 0.28 at 2.5 m² and 0.23 at 3.0 m², then interpolated) | [1] |
+| Δt_0.5 = k d P^x | 5.3.3; formula (2) | 0.2636 × 1.00 × 145.05^0.804 = **14.41 K** (computed; 13.87 to 14.96 K over the reading band) | |
 | Height/base factor f = h^1.35 / A_b | 5.3.4 a) | 1.0^1.35 / 0.36 = 2.78 (computed) | [2] |
 | Temperature distribution factor c at f = 2.8, all sides free | Figure 4 | **1.3185**: assumed. Figure 4 was not available; the value is from a forum post | [4] |
 | Δt_1.0 = c Δt_0.5 | 5.3.4; formula (3) | **19.01 K** (computed) | |
@@ -54,7 +54,7 @@ The bar loss is fixed at the value for a 70 °C conductor. The bars run at 88 to
 
 Table 3. Calculation. Clause numbers are those of the 2022 edition unless a table or figure of the 2014 edition is named.
 
-**Check on c.** ABB's worked examples, which apply the method with the vendor's tool, give top-to-mid ratios of 1.41 and 1.34 (computed from their published temperatures [5]). Both are close to the assumed 1.32 and well below the CFD value of 2.00.
+**Check on c.** ABB's worked examples, which apply the method with the vendor's tool, give top-to-mid ratios of 1.41 and 1.34 (computed from their published temperatures at 25 °C ambient [5]: (49 − 25)/(42 − 25) = 1.412 and (46.7 − 25)/(41.2 − 25) = 1.340). Both are close to the assumed 1.32 and well below the CFD value of 2.00.
 
 ## 3. Results
 
@@ -80,9 +80,9 @@ Figure 1. (a) Plane-averaged air rise against height on three grids, with the IE
 
 ### Where the heat goes (fine grid)
 
-- **From the bars:** 71.2 W (49.1 %) by radiation, mostly to the walls, and 73.9 W by convection to the air. The copper side gives 145.047 W, equal to the input.
-- **Through the enclosure:** walls 114.8 W, roof 30.5 W. Of this, 68 % leaves as radiation to the room and 32 % by natural convection.
-- **Heat balance:** outer loss 145.30 W against 145.05 W input (+0.17 %). Net radiation over all inner surfaces closes to −0.03 W.
+- **From the bars:** 71.3 W (49.1 %) by radiation, mostly to the walls, and 73.8 W by convection to the air (145.047 − 71.287 = 73.760 W, by difference). The copper side gives 145.047 W, equal to the input.
+- **Through the enclosure (estimate):** walls 114.8 W, roof 30.5 W. Of this, 68 % leaves as radiation to the room and 32 % by natural convection. These come from the patch-mean wall and roof temperatures, so they are estimates (Section 4).
+- **Heat balance:** not established. The patch-mean estimate of the outer loss is 145.30 W against 145.05 W input (+0.17 %), but it is not a bound (Section 4). Net radiation over all inner surfaces closes to −0.03 W.
 
 The calculation spreads the losses evenly through the air. In this enclosure half of the bar heat reaches the walls by radiation without warming the air. That is one reason why the CFD mid-height rise is lower. The air the bars do heat rises in plumes and gathers under the roof, so the top is warmer than the calculation predicts. An enclosure full of devices would block both the radiation and the plumes; this one is empty except for bare bars.
 
@@ -94,7 +94,7 @@ The calculation spreads the losses evenly through the air. In this enclosure hal
 | Air rise at 0.75 h | 15.783 | 15.141 | 15.233 | oscillatory | 2.1 % | 0.2 % | 2.1 % |
 | Air rise at 0.975 h | 21.032 | 20.545 | 20.888 | oscillatory | 1.2 % | 0.8 % | 1.4 % |
 | Mean air rise | 11.500 | 11.200 | 11.249 | oscillatory | 1.3 % | 0.1 % | 1.3 % |
-| Bar mean rise | 52.428 | 52.741 | 53.140 | diverging (R = 1.28) | not established | 0.1 % | range 1.4 % |
+| Bar mean rise | 52.428 | 52.740 | 53.140 | diverging (R = 1.28) | not established | 0.1 % | range 1.4 % |
 | Bar maximum rise | 54.782 | 55.180 | 55.616 | diverging (R = 1.09) | not established | 0.2 % | range 1.5 % |
 
 Table 5. Grid study (ITTC 7.5-03-01-01 classification, fine-grid GCI with safety factor 1.25; `runs/common/study.py`). Refinement ratios: 1.28 and 1.24 in cell count to the one-third power; the routine uses their mean, 1.26. The iterative part is half the range over the last 500 iterations. U numerical is their root sum of squares.
@@ -104,6 +104,8 @@ Table 5. Grid study (ITTC 7.5-03-01-01 classification, fine-grid GCI with safety
 - **Radiation update.** The first runs updated the radiation every fifth iteration. The adiabatic floor then swung in temperature (its minimum fell 16 K below ambient) and the heat balance was 4.6 % short. Updating every iteration, with qr relaxed at 0.5 in the wall conditions, closes it.
 - **Radiation resolution.** Each patch is merged to about 60 coarse faces per processor for the view factors, on every grid. The radiation geometry is therefore not refined with the grid.
 - **Outside coefficients.** The coefficients used and those the correlations give at the solved temperatures differ by at most 0.9 % on the three grids.
+- **Heat balance not established.** The reduction of these runs took the outer loss from the time-averaged patch-mean wall and roof temperatures with the boundary formula h (T − Ta) + ε σ (T⁴ − Ta⁴). That is not the integrated exterior flux: the spread of temperature over a face and in time raises the T⁴ term. Example with the coarse means: split the 2.4 m² of wall equally between 313.685 ± 3 K and hold the roof. The formula still gives 146.103 W (+0.73 %), while the integrated loss is 146.103 + 2.4 × 0.9 × σ × (6 × 313.685² × 3² + 3⁴) = 146.754 W (+1.18 %), above the 1 % limit of 146.497 W. The earlier claim of an averaging error below 0.5 % is withdrawn. `reduce.py` now takes the loss from the per-face `wallHeatFlux` integrals of walls and roof, summed at each sample and then averaged, and issues no heat-balance check without them. That the function object includes the radiative flux qr is assumed from the OpenFOAM source and is to be confirmed on the rerun against the bar-side 145.05 W. The per-face histories of these runs were not kept, so the check is withheld until the grids are rerun. The patch-mean estimates stay in `results.json` and `results.md` as estimates.
+- **Complete runs only.** `reduce.py` uses a run only if its manifest reports a finished solver and the expected cumulative iterations (3 000 for the grids, 1 500 for the sensitivity runs, `case.yaml`), and every monitor has all 50 samples of the common final window, iterations 2 510 to 3 000 (1 010 to 1 500 for the sensitivity runs). All six stored manifests report a finished solver with the expected iterations, and every stored monitor has 50 samples. The time stamps of the stored windows are not in the summaries, so the common window of these runs is inferred from those counts, not checked from the histories.
 
 ## 5. Sensitivity (coarse grid, 1 500 iterations from the coarse solution)
 
@@ -114,7 +116,7 @@ Table 5. Grid study (ITTC 7.5-03-01-01 classification, fine-grid GCI with safety
 | Bar emissivity 0.9 (painted) | 145.05 | 10.08 | 17.94 | 42.9 | 61 % | −30.1 % / −5.6 % |
 | 1 600 A | 237.64 | 16.82 | 31.54 | 77.6 | 49 % | −21.5 % / +11.6 % |
 
-Table 6. Sensitivity. The 1 600 A case has outside coefficients of 2.96 and 4.20 W/m²/K; the correlations give 2.98 and 4.18 at its solved temperatures. Its mid-height value was still drifting by 0.22 K over the last 500 iterations; the other cases drifted by less than 0.2 K.
+Table 6. Sensitivity. The heat balances of these runs are also patch-mean estimates, not checks: +2.67 % (bar emissivity 0.1), +0.84 % (0.9) and +1.28 % (1 600 A); they are not part of the three-grid gate. The 1 600 A case has outside coefficients of 2.96 and 4.20 W/m²/K; the correlations give 2.98 and 4.18 at its solved temperatures. Its mid-height value was still drifting by 0.22 K over the last 500 iterations; the other cases drifted by less than 0.2 K.
 
 - **Bar emissivity changes the answer more than anything else tested.** With bright bars the mid-height rise is within 9 % of the calculation, but the top is 49 % above it and the bars are 21 K hotter. The calculation has no input for it.
 - **Power exponent.** Between 145 W and 238 W the CFD rise grows with exponent 0.90 at mid-height and 0.82 at the top (computed, coarse grid). The calculation uses 0.804.
@@ -133,23 +135,24 @@ Table 7. Candidates for a measured comparison.
 ## 7. Open points
 
 - **Figure 4 of IEC TR 60890** (factor c) was not available in any open preview. The 2022 edition also gives the curves as equations (its Tables 6 to 11). With the licensed text, c and k should be replaced and the comparison rerun with `reduce.py`, which takes a few seconds.
-- **ABB Example 1 [5] does not reproduce from the figure values.** For 773 W in a 2000 × 1600 × 700 mm wall-mounted enclosure the calculation here gives 19.5 to 21.4 K at mid-height for one 800 mm section (k read as 0.16 and 0.18 for the back exposed or against a wall). The vendor tool gives 17 K. Its installation and section split are not stated.
+- **ABB Example 1 [5] is not reproduced here.** Its Table 7.11 gives 26 W (busbars) + 375.7 W (circuit-breakers) + 371.3 W (cables) = 773 W for the whole 2000 × 1600 × 700 mm assembly, and 42 °C at 1 m and 49 °C at 2 m at 25 °C ambient (17 K and 24 K rise). Table 7.12 describes the assembly as wall-mounted, separate, while the calculation row of Table 7.11 says exposed, separate. The power and cooling surface of a single section are not given, so no section calculation is made; the range of 19.5 to 21.4 K given in an earlier draft is withdrawn (it could not be reproduced from the printed values).
 - **A measured case is still needed.** The Bedkowski et al. data set is the strongest candidate found. A version of SW-01 with devices or partitions would test whether the gap to the calculation narrows when radiation and plumes are blocked.
 
 ## 8. Reproduce
 
 ```sh
-python make_case.py <runs>/coarse --grid coarse --start-from <runs>/coarseD --run   # coarseD: second coarse pass for h, see text
+python make_case.py <runs>/coarse --grid coarse --start-from <runs>/coarseD --run   # coarseD: earlier coarse pass, not kept; see text
 python make_case.py <runs>/medium --grid medium --end 1400 --start-from <runs>/coarse --run
 python make_case.py <runs>/medium --more 1600
 python make_case.py <runs>/fine --grid fine --end 800 --start-from <runs>/medium --run
 python make_case.py <runs>/fine --more 900    # and so on to 3 000; runs were split into slots under 10 minutes
 python make_case.py <runs>/eps_bars_0p1 --grid coarse --end 1500 --eps-bars 0.1 --start-from <runs>/coarse --run
+python make_case.py <runs>/eps_bars_0p9 --grid coarse --end 1500 --eps-bars 0.9 --start-from <runs>/coarse --run
 python make_case.py <runs>/i1600 --grid coarse --end 1500 --current 1600 --h-wall 2.96 --h-roof 4.20 --start-from <runs>/coarse --run
 python reduce.py <runs> .
 ```
 
-The coarse pass sequence was: start values of h, then 2 500 iterations; h from the correlations, then 2 500 more; a 1 500-iteration pass with the radiation updated every iteration; then the final coarse run with h fixed.
+The coarse pass sequence was: start values of h, then 2 500 iterations; h from the correlations, then 2 500 more; a 1 500-iteration pass with the radiation updated every iteration; then the final coarse run with h fixed. The last of these passes, `coarseD`, is the start solution of the final coarse run; it is not kept, so the final coarse run is reproducible only by repeating the pass sequence. A fresh run needs a new or empty case folder (`make_case.py` refuses a non-empty one and never removes files it did not write); `--more` continues an existing run.
 
 Runs used 4 ranks under `nice` on a shared 8-core machine (class D) while another CFD job used the other cores. Solver times were 506 s, 860 s and 2 413 s for the coarse, medium and fine grids, or 1.7, 1.4 and 2.0 µs per cell and iteration. Manifests, partition checksums and set-ups are in `results.json`. No mesh, field or log file is kept.
 
@@ -161,9 +164,9 @@ Opened on 22 December 2026 unless marked.
 2. IEC TR 60890:2022, public preview (iTeh): Clauses 1 to 5.4, contents list. https://cdn.standards.iteh.ai/samples/103729/ac9f2264127744829ed89c229d8fa150/IEC-TR-60890-2022.pdf (SHA-256 `f348994f49ae19935a3fe5163d41087d0714b1ee1feb31b203b43ba49f34529b`)
 3. Temperature-rise verification by calculation per IEC TR 60890:2022 (blog, October 2026): exponents 0.804 and 0.715, surface factors. https://filipinoengineer.com/blog/2026/10/temperature-rise-verification-by-calculation-per-iec-tr-608902022-with-ieee-ansi-comparison.html
 4. Physics Forums (2020). IEC 60890 heat rise calculations, post 1: c = 1.3185 at f = 2.8, single enclosure, all sides free. https://physicsforums.com/threads/iec-60890-heat-rise-calculations.983611
-5. ABB (2012). Technical Application Papers No. 11, Guidelines to the construction of a low-voltage assembly, Section 7.4, Examples 1 and 2. https://library.e.abb.com/public/353080ba2e0e617e48257a700024a13b/1SDC007110G0201.pdf (SHA-256 `b7b2d47016dd8bbf8a880424508aec9e882b6eae554ec54d87d227909c124153`)
+5. ABB (October 2010, back cover 1SDC007110G0201 - 10/2010). Technical Application Papers No. 11, Guidelines to the construction of a low-voltage assembly complying with the Standards IEC 61439 Part 1 and Part 2, Section 7.4, Examples 1 and 2, Tables 7.8 to 7.12 (PDF pp. 29-30). https://library.e.abb.com/public/353080ba2e0e617e48257a700024a13b/1SDC007110G0201.pdf (SHA-256 `b7b2d47016dd8bbf8a880424508aec9e882b6eae554ec54d87d227909c124153`)
 6. Szulborski, M., Łapczyński, S., Kolimas, Ł. (2021). Thermal analysis of heat distribution in busbars during rated current flow in low-voltage industrial switchgear. Energies 14(9):2427. https://www.mdpi.com/1996-1073/14/9/2427 (PDF SHA-256 `ad6d32e76e6071b85962508ebf2120c6d9eb6ead7ede57d9afc0b314cf81e7af`)
 7. Seker, A. E. et al. Thermal analyses for a simplified medium-voltage switchgear: numerical and experimental benchmark studies. https://magnetics.de/downloads/IEEE_Thermal%20Analyses%20for%20a%20Simplified%20MV%20Switchgear%20Numerical%20and%20Experimental%20Benchmark%20Studies.pdf
 8. Bedkowski, M., Smolka, J., Bulinski, Z., Ryfa, A. (2016). Cooling enhancement in industrial low-voltage switchgear, coupled CFD and electromagnetic model compared with 31 measured points (title paraphrased). Int. J. Thermal Sciences 111:437-449. https://www.sciencedirect.com/science/article/abs/pii/S1290072915302969 (abstract page from search only; not read)
 9. Barrett (2013). University of Southern Queensland thesis. https://sear.unisq.edu.au/24629/1/Barrett_2013.pdf (not reachable)
-10. Churchill, S. W., Chu, H. H. S. (1975). Correlating equations for laminar and turbulent free convection from a vertical plate. Int. J. Heat Mass Transfer 18:1323-1329. Hot plate facing up: Lloyd, J. R., Moran, W. R. (1974), J. Heat Transfer 96:443-447. Both as given in standard heat-transfer textbooks; not opened for this run.
+10. Churchill, S. W., Chu, H. H. S. (1975). Correlating equations for laminar and turbulent free convection from a vertical plate. Int. J. Heat Mass Transfer 18:1323-1329. Hot plate facing up: Lloyd, J. R., Moran, W. R. (1974). Natural convection adjacent to horizontal surface of various planforms. J. Heat Transfer 96(4):443-447, https://doi.org/10.1115/1.3450224. Ranges as in the published abstract: 0.54 Ra^1/4 for 2.2 × 10⁴ ≤ Ra ≤ 8 × 10⁶ and 0.15 Ra^1/3 above, to 1.6 × 10⁹ (upper bound from a secondary abstract summary; assumed). `make_case.py` uses these ranges. The roof Ra of all six runs lies between 1.93 × 10⁶ and 3.14 × 10⁶, so the coefficients used are unchanged. Full texts not opened for this run.

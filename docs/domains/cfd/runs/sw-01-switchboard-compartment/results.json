@@ -115,10 +115,13 @@
    },
    "heat_balance": {
     "power_W": 145.04664726562498,
-    "outer_surfaces_W": 146.10322521199294,
-    "error_pct": 0.728440102743666,
-    "bars_solid_side_W": 145.0470041026,
-    "basis": "outer loss from the patch-mean wall and roof temperatures with the boundary formula h (T - Ta) + eps sigma (T^4 - Ta^4); the T^4 averaging error is below 0.5 %"
+    "outer_surfaces_W": null,
+    "error_pct": null,
+    "basis": null,
+    "estimate_from_patch_means_W": 146.10322521199294,
+    "estimate_from_patch_means_pct": 0.728440102743666,
+    "estimate_note": "estimate only, not a gate: boundary formula h (T - Ta) + eps sigma (T^4 - Ta^4) at the time-averaged patch-mean temperature; it misses the spread of T over each face and in time, which raises the T^4 term",
+    "bars_solid_side_W": 145.0470041026
    },
    "radiation": {
     "net_absorbed_W": {
@@ -289,10 +292,13 @@
    },
    "heat_balance": {
     "power_W": 145.04664726562498,
-    "outer_surfaces_W": 143.93490136681487,
-    "error_pct": -0.7664747305562769,
-    "bars_solid_side_W": 145.04700226519998,
-    "basis": "outer loss from the patch-mean wall and roof temperatures with the boundary formula h (T - Ta) + eps sigma (T^4 - Ta^4); the T^4 averaging error is below 0.5 %"
+    "outer_surfaces_W": null,
+    "error_pct": null,
+    "basis": null,
+    "estimate_from_patch_means_W": 143.93490136681487,
+    "estimate_from_patch_means_pct": -0.7664747305562769,
+    "estimate_note": "estimate only, not a gate: boundary formula h (T - Ta) + eps sigma (T^4 - Ta^4) at the time-averaged patch-mean temperature; it misses the spread of T over each face and in time, which raises the T^4 term",
+    "bars_solid_side_W": 145.04700226519998
    },
    "radiation": {
     "net_absorbed_W": {
@@ -463,10 +469,13 @@
    },
    "heat_balance": {
     "power_W": 145.04664726562498,
-    "outer_surfaces_W": 145.29775419888958,
-    "error_pct": 0.17312150125383674,
-    "bars_solid_side_W": 145.0469980066,
-    "basis": "outer loss from the patch-mean wall and roof temperatures with the boundary formula h (T - Ta) + eps sigma (T^4 - Ta^4); the T^4 averaging error is below 0.5 %"
+    "outer_surfaces_W": null,
+    "error_pct": null,
+    "basis": null,
+    "estimate_from_patch_means_W": 145.29775419888958,
+    "estimate_from_patch_means_pct": 0.17312150125383674,
+    "estimate_note": "estimate only, not a gate: boundary formula h (T - Ta) + eps sigma (T^4 - Ta^4) at the time-averaged patch-mean temperature; it misses the spread of T over each face and in time, which raises the T^4 term",
+    "bars_solid_side_W": 145.0469980066
    },
    "radiation": {
     "net_absorbed_W": {
@@ -614,16 +623,14 @@
   }
  },
  "checks_on_fine_grid": {
+  "runs_complete": true,
   "mid_height_rise_against_iec_pct": -27.545793953105445,
   "mid_height_rise_within_limit": false,
   "numerical_uncertainty_mid_height_pct": 1.5740456758147865,
   "numerical_uncertainty_within_limit": true,
-  "heat_balance_pct_all_grids": [
-   0.728440102743666,
-   -0.7664747305562769,
-   0.17312150125383674
-  ],
-  "heat_balance_within_limit": true
+  "heat_balance_pct_all_grids": null,
+  "heat_balance_within_limit": null,
+  "heat_balance_note": "not established: the reduction of these runs used patch-mean temperatures, and their per-face wallHeatFlux histories were not kept, so the integrated exterior flux cannot be recovered; the patch-mean estimates (heat_balance.estimate_from_patch_means_pct) do not bound the actual error"
  },
  "sensitivity_coarse": {
   "eps_bars_0p1": {
@@ -738,10 +745,13 @@
    },
    "heat_balance": {
     "power_W": 145.04664726562498,
-    "outer_surfaces_W": 148.9210785057765,
-    "error_pct": 2.671162217942369,
-    "bars_solid_side_W": 145.0469905944,
-    "basis": "outer loss from the patch-mean wall and roof temperatures with the boundary formula h (T - Ta) + eps sigma (T^4 - Ta^4); the T^4 averaging error is below 0.5 %"
+    "outer_surfaces_W": null,
+    "error_pct": null,
+    "basis": null,
+    "estimate_from_patch_means_W": 148.9210785057765,
+    "estimate_from_patch_means_pct": 2.671162217942369,
+    "estimate_note": "estimate only, not a gate: boundary formula h (T - Ta) + eps sigma (T^4 - Ta^4) at the time-averaged patch-mean temperature; it misses the spread of T over each face and in time, which raises the T^4 term",
+    "bars_solid_side_W": 145.0469905944
    },
    "radiation": {
     "net_absorbed_W": {
@@ -912,10 +922,13 @@
    },
    "heat_balance": {
     "power_W": 145.04664726562498,
-    "outer_surfaces_W": 146.26169894150075,
-    "error_pct": 0.8376971814113343,
-    "bars_solid_side_W": 145.04700190580002,
-    "basis": "outer loss from the patch-mean wall and roof temperatures with the boundary formula h (T - Ta) + eps sigma (T^4 - Ta^4); the T^4 averaging error is below 0.5 %"
+    "outer_surfaces_W": null,
+    "error_pct": null,
+    "basis": null,
+    "estimate_from_patch_means_W": 146.26169894150075,
+    "estimate_from_patch_means_pct": 0.8376971814113343,
+    "estimate_note": "estimate only, not a gate: boundary formula h (T - Ta) + eps sigma (T^4 - Ta^4) at the time-averaged patch-mean temperature; it misses the spread of T over each face and in time, which raises the T^4 term",
+    "bars_solid_side_W": 145.04700190580002
    },
    "radiation": {
     "net_absorbed_W": {
@@ -1086,10 +1099,13 @@
    },
    "heat_balance": {
     "power_W": 237.64442688,
-    "outer_surfaces_W": 240.69483276175072,
-    "error_pct": 1.28360084930208,
-    "bars_solid_side_W": 237.64399923939996,
-    "basis": "outer loss from the patch-mean wall and roof temperatures with the boundary formula h (T - Ta) + eps sigma (T^4 - Ta^4); the T^4 averaging error is below 0.5 %"
+    "outer_surfaces_W": null,
+    "error_pct": null,
+    "basis": null,
+    "estimate_from_patch_means_W": 240.69483276175072,
+    "estimate_from_patch_means_pct": 1.28360084930208,
+    "estimate_note": "estimate only, not a gate: boundary formula h (T - Ta) + eps sigma (T^4 - Ta^4) at the time-averaged patch-mean temperature; it misses the spread of T over each face and in time, which raises the T^4 term",
+    "bars_solid_side_W": 237.64399923939996
    },
    "radiation": {
     "net_absorbed_W": {

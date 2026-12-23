@@ -1,10 +1,16 @@
 """Reduce the SW-01 runs to results.json and the figure, and compare them with IEC TR 60890.
 
     python reduce.py <runs folder> <this folder>
+    python reduce.py --regate <this folder>     # re-apply the checks to the stored results.json
 
 The runs folder holds coarse/, medium/ and fine/ (the grid study) and, when run, the
-coarse-grid sensitivity cases named in SENSITIVITY. Every value is the mean over the
-last WINDOW iterations; its half-range is the iterative uncertainty.
+coarse-grid sensitivity cases named in SENSITIVITY. A run is used only if its manifest
+reports a finished solver and the expected number of iterations, and every monitor has
+all its samples in the common final window (the last WINDOW iterations, one sample every
+OUTPUT_EVERY). Every value is the mean over that window; its half-range is the iterative
+uncertainty. The heat balance is the exterior loss integrated over walls and roof at each
+sample (wallHeatFlux, radiation included), then averaged; without that record no
+heat-balance pass is issued.
 """
 
 from __future__ import annotations
@@ -22,20 +28,89 @@ sys.path.insert(0, str(HERE.parent / "common"))
 import make_case as mc  # noqa: E402
 import study  # noqa: E402
 
-WINDOW = 500                       # iterations; function objects write every 10
+WINDOW = 500                       # iterations
+OUTPUT_EVERY = 10                  # function objects write every 10 iterations (make_case.py)
 GRIDS = ["coarse", "medium", "fine"]
 SENSITIVITY = {"eps_bars_0p1": "bar emissivity 0.1", "eps_bars_0p9": "bar emissivity 0.9",
                "i1600": "1600 A (power x 1.638)"}
 LEVELS = {"Tz0250": 0.25, "Tz0500": 0.5, "Tz0750": 0.75, "Tz0900": 0.9, "Tz0975": 0.975}
 SIGMA = 5.670374419e-8
+BASIS_INTEGRATED = "integrated exterior flux: wallHeatFlux of walls and roof, summed per sample, then averaged"
+NOTE_ESTIMATE = ("estimate only, not a gate: boundary formula h (T - Ta) + eps sigma (T^4 - Ta^4) at the time-averaged "
+                 "patch-mean temperature; it misses the spread of T over each face and in time, which raises the T^4 term")
 
 
-def settled(case: Path, name: str, col: int = 1, offset: float = 0.0) -> dict:
-    rows = mc.history(case, name)
-    v = np.array([r[col] for r in rows if r[0] > rows[-1][0] - WINDOW]) - offset
+class IncompleteRun(RuntimeError):
+    """A run that did not finish, stopped short or lacks samples in the common final window."""
+
+
+def expected_steps(key: str) -> int:
+    """Iterations a run must have completed: case.yaml grids.iterations, or sensitivity_iterations."""
+    g = mc.CFG["grids"]
+    return g["iterations"][key] if key in g["iterations"] else g["sensitivity_iterations"]
+
+
+def window_times(end: int) -> list[int]:
+    return list(range(end - WINDOW + OUTPUT_EVERY, end + 1, OUTPUT_EVERY))
+
+
+def check_manifest(man: dict, steps: int, where: str = "") -> None:
+    if man.get("finished") is not True:
+        raise IncompleteRun(f"{where}: solver did not finish (manifest finished = {man.get('finished')!r})")
+    if man.get("steps") != steps:
+        raise IncompleteRun(f"{where}: {man.get('steps')} iterations, {steps} expected")
+
+
+def in_window(times, end: int, where: str) -> list[int]:
+    """Indices of the rows at the window times; every window time must be present."""
+    want = window_times(end)
+    at = {int(round(t)): i for i, t in enumerate(times)}
+    missing = [t for t in want if t not in at]
+    if missing or max(at) != end:
+        raise IncompleteRun(f"{where}: final window {want[0]} to {end} incomplete "
+                            f"(last sample {max(at)}, {len(missing)} of {len(want)} missing)")
+    return [at[t] for t in want]
+
+
+def stats(v: np.ndarray) -> dict:
     half = len(v) // 2
     return {"mean": float(v.mean()), "half_range": float((v.max() - v.min()) / 2),
             "drift": float(v[half:].mean() - v[:half].mean()), "samples": int(len(v))}
+
+
+def settled(case: Path, name: str, end: int, col: int = 1, offset: float = 0.0) -> dict:
+    rows = mc.history(case, name)
+    idx = in_window([r[0] for r in rows], end, f"{Path(case).name}/{name}")
+    return stats(np.array([rows[i][col] for i in idx]) - offset)
+
+
+def patch_integrals(case: Path, name: str) -> dict:
+    """wallHeatFlux rows (time patch min max integral) of every restart: {time: {patch: integral}}."""
+    files = sorted(Path(case).glob(f"postProcessing/*/{name}/*/*.dat"), key=lambda q: float(q.parent.name))
+    if not files:
+        raise FileNotFoundError(f"{name} in {case}/postProcessing")
+    out: dict = {}
+    for f in files:
+        for line in f.read_text(encoding="utf-8").splitlines():
+            if line.strip() and not line.startswith("#"):
+                t, patch, _mn, _mx, integral = line.split()[:5]
+                out.setdefault(float(t), {})[patch] = float(integral)
+    return out
+
+
+def exterior_loss(case: Path, end: int) -> dict:
+    """Heat leaving the air through walls and roof, summed per sample, then averaged over the window.
+
+    Assumed: wallHeatFlux includes the radiative flux qr (OpenFOAM source); confirm on a run against the bar side.
+
+    wallHeatFlux is positive into the region (the bars give -145 W), so the loss is minus the sum.
+    In steady state the sheet stores no heat, so this is the integrated exterior flux of the boundary.
+    """
+    rows = patch_integrals(case, "q_air")
+    times = sorted(rows)
+    idx = in_window(times, end, f"{Path(case).name}/q_air")
+    v = np.array([-(rows[times[i]]["walls"] + rows[times[i]]["roof"]) for i in idx])
+    return stats(v)
 
 
 def iec(power: float) -> dict:
@@ -53,17 +128,21 @@ def iec(power: float) -> dict:
             "k_read_uncertainty": 0.01, "dt_0p5_band_K": [(k - 0.01) * dd * power**x, (k + 0.01) * dd * power**x]}
 
 
-def reduce_case(case: Path) -> dict:
+def reduce_case(case: Path, expected_steps: int) -> dict:
+    case = Path(case)
     setup = json.loads((case / "case_setup.json").read_text(encoding="utf-8"))
     man = json.loads((case / "manifest.json").read_text(encoding="utf-8"))
+    check_manifest(man, expected_steps, case.name)
+    end = expected_steps
     ta, p = setup["ambient_k"], setup["power"]["total_w"]
-    out = {"setup": setup, "manifest": man}
-    out["air_rise_K"] = {f"{z:g}": settled(case, n, offset=ta) for n, z in LEVELS.items()}
-    out["air_mean_rise_K"] = settled(case, "airMean", offset=ta)
-    out["bars_mean_rise_K"] = settled(case, "bars_volAverage", offset=ta)
-    out["bars_max_rise_K"] = settled(case, "bars_max", offset=ta)
-    t_w = settled(case, "T_walls")["mean"]
-    t_r = settled(case, "T_roof")["mean"]
+    out = {"setup": setup, "manifest": man,
+           "window": {"first": window_times(end)[0], "last": end, "samples": len(window_times(end))}}
+    out["air_rise_K"] = {f"{z:g}": settled(case, n, end, offset=ta) for n, z in LEVELS.items()}
+    out["air_mean_rise_K"] = settled(case, "airMean", end, offset=ta)
+    out["bars_mean_rise_K"] = settled(case, "bars_volAverage", end, offset=ta)
+    out["bars_max_rise_K"] = settled(case, "bars_max", end, offset=ta)
+    t_w = settled(case, "T_walls", end)["mean"]
+    t_r = settled(case, "T_roof", end)["mean"]
     eps = mc.CFG["enclosure_m"]["emissivity_outside"]
 
     def loss(t, h, a):
@@ -76,12 +155,19 @@ def reduce_case(case: Path) -> dict:
                       "h_wall_used": setup["h_out_wall"], "h_roof_used": setup["h_out_roof"],
                       "radiative_part_of_loss": (q_w + q_r - setup["h_out_wall"] * a_w * (t_w - ta)
                                                  - setup["h_out_roof"] * a_r * (t_r - ta)) / (q_w + q_r)}
-    out["heat_balance"] = {"power_W": p, "outer_surfaces_W": q_w + q_r, "error_pct": 100 * ((q_w + q_r) / p - 1),
-                           "bars_solid_side_W": -settled(case, "q_bars", 3)["mean"],
-                           "basis": "outer loss from the patch-mean wall and roof temperatures with the boundary formula "
-                                    "h (T - Ta) + eps sigma (T^4 - Ta^4); the T^4 averaging error is below 0.5 %"}
     try:
-        qr = {pch: settled(case, f"qr_{pch}")["mean"] for pch in ("walls", "roof", "floor", "air_to_bars")}
+        loss = exterior_loss(case, end)
+        hb = {"power_W": p, "outer_surfaces_W": loss["mean"], "error_pct": 100 * (loss["mean"] / p - 1),
+              "outer_half_range_W": loss["half_range"], "basis": BASIS_INTEGRATED}
+    except FileNotFoundError:
+        hb = {"power_W": p, "outer_surfaces_W": None, "error_pct": None, "basis": None}
+    hb["estimate_from_patch_means_W"] = q_w + q_r
+    hb["estimate_from_patch_means_pct"] = 100 * ((q_w + q_r) / p - 1)
+    hb["estimate_note"] = NOTE_ESTIMATE
+    hb["bars_solid_side_W"] = -settled(case, "q_bars", end, 3)["mean"]
+    out["heat_balance"] = hb
+    try:
+        qr = {pch: settled(case, f"qr_{pch}", end)["mean"] for pch in ("walls", "roof", "floor", "air_to_bars")}
         out["radiation"] = {"net_absorbed_W": qr, "bars_radiated_W": -qr["air_to_bars"],
                             "bars_radiated_share": -qr["air_to_bars"] / p, "closure_W": sum(qr.values())}
     except FileNotFoundError:
@@ -174,19 +260,29 @@ def write_md(out: dict, path: Path) -> None:
     for lab, key in (("Mean air rise (K)", "air_mean_rise_K"), ("Bar mean rise (K)", "bars_mean_rise_K"),
                      ("Bar maximum rise (K)", "bars_max_rise_K")):
         lines.append(f"| {lab} | " + " | ".join(f"{g[k][key]['mean']:.3f}" for k in GRIDS) + " |")
-    lines += ["| Outer loss (W) | " + " | ".join(f"{g[k]['heat_balance']['outer_surfaces_W']:.2f}" for k in GRIDS) + " |",
-              "| Heat balance (%) | " + " | ".join(f"{g[k]['heat_balance']['error_pct']:+.2f}" for k in GRIDS) + " |",
+    def hb(k, key, fmt):
+        v = g[k]["heat_balance"].get(key)
+        return "not recorded" if v is None else format(v, fmt)
+
+    lines += ["| Outer loss, integrated flux (W) | " + " | ".join(hb(k, "outer_surfaces_W", ".2f") for k in GRIDS) + " |",
+              "| Heat balance, integrated flux (%) | " + " | ".join(hb(k, "error_pct", "+.2f") for k in GRIDS) + " |",
+              "| Outer loss, patch-mean estimate (W) | " + " | ".join(
+                  hb(k, "estimate_from_patch_means_W", ".2f") for k in GRIDS) + " |",
+              "| Heat balance, patch-mean estimate, not a gate (%) | " + " | ".join(
+                  hb(k, "estimate_from_patch_means_pct", "+.2f") for k in GRIDS) + " |",
               "| Bar heat radiated (share) | " + " | ".join(f"{g[k]['radiation']['bars_radiated_share']:.3f}"
                                                          for k in GRIDS) + " |",
               "| Radiation closure (W) | " + " | ".join(f"{g[k]['radiation']['closure_W']:+.2f}" for k in GRIDS) + " |",
               "| y+ mean / max, bars | " + " | ".join(
                   f"{g[k]['y_plus']['air_to_bars']['mean']:.1f} / {g[k]['y_plus']['air_to_bars']['max']:.1f}"
                   for k in GRIDS) + " |",
+              "| Run complete (finished, iterations, final window) | " + " | ".join(
+                  str(complete(g[k], k)) for k in GRIDS) + " |",
               "| Solver wall time (s), 4 ranks | " + " | ".join(f"{g[k]['manifest']['wall_s']['solver']:.0f}"
                                                               for k in GRIDS) + " |",
               "", "Table 1. Grid study at 145.05 W.", "",
               "| IEC TR 60890 item | Value |", "|---|---:|",
-              f"| A_e (m²) | {i['A_e_m2']:.3f} |", f"| k (read from Figure 3) | {i['k']:.3f} ± 0.01 |",
+              f"| A_e (m²) | {i['A_e_m2']:.3f} |", f"| k (read from Figure 3) | {i['k']:.4f} ± 0.01 |",
               f"| x; d; c (c assumed) | {i['x']}; {i['d']:.2f}; {i['c']} |",
               f"| Δt_0.5 (K) | {i['dt_0p5_K']:.2f} ({i['dt_0p5_band_K'][0]:.2f} to {i['dt_0p5_band_K'][1]:.2f}) |",
               f"| Δt_1.0 (K) | {i['dt_1p0_K']:.2f} |",
@@ -198,41 +294,85 @@ def write_md(out: dict, path: Path) -> None:
         un = "not established" if u.get("U_numerical_fine_pct") is None else f"{u['U_numerical_fine_pct']:.2f}"
         lines.append(f"| {name} | {u['state']} | {ug} | {u['U_iterative_fine_pct']:.2f} | {un} |")
     lines += ["", "Table 3. Numerical uncertainty, fine grid.", "",
-              "| Coarse-grid case | Power (W) | Rise 0.5 h (K) | Rise 0.975 h (K) | Bar mean rise (K) | Against IEC 0.5 h / 1.0 h |",
-              "|---|---:|---:|---:|---:|---:|"]
+              "| Coarse-grid case | Power (W) | Rise 0.5 h (K) | Rise 0.975 h (K) | Bar mean rise (K) | Against IEC 0.5 h / 1.0 h "
+              "| Heat balance, patch-mean estimate, not a gate (%) |",
+              "|---|---:|---:|---:|---:|---:|---:|"]
     for key, r in [("base", g["coarse"])] + list(out["sensitivity_coarse"].items()):
         lab = r.get("label", "base")
         lines.append(f"| {lab} | {r['setup']['power']['total_w']:.2f} | {r['air_rise_K']['0.5']['mean']:.2f} | "
                      f"{r['air_rise_K']['0.975']['mean']:.2f} | {r['bars_mean_rise_K']['mean']:.1f} | "
-                     f"{r['against_iec_pct']['dt_0p5_K']:+.1f} % / {r['against_iec_pct']['dt_1p0_K']:+.1f} % |")
+                     f"{r['against_iec_pct']['dt_0p5_K']:+.1f} % / {r['against_iec_pct']['dt_1p0_K']:+.1f} % | "
+                     f"{r['heat_balance']['estimate_from_patch_means_pct']:+.2f} |")
     lines += ["", "Table 4. Sensitivity, coarse grid.", "", "Checks on the fine grid: "
               + "; ".join(f"{k} = {v if not isinstance(v, float) else round(v, 2)}"
                           for k, v in out["checks_on_fine_grid"].items()) + ".", ""]
     path.write_text("\n".join(lines), encoding="utf-8")
 
 
+def complete(r: dict, key: str) -> bool:
+    """Manifest finished with the expected iterations and every stored monitor has a full window."""
+    try:
+        check_manifest(r["manifest"], expected_steps(key), key)
+    except IncompleteRun:
+        return False
+    n = len(window_times(expected_steps(key)))
+    mons = [*r["air_rise_K"].values(), r["air_mean_rise_K"], r["bars_mean_rise_K"], r["bars_max_rise_K"]]
+    return all(m["samples"] == n for m in mons)
+
+
+def checks(out: dict) -> dict:
+    """Fine-grid checks. A pass needs complete runs on all grids; the heat balance needs the integrated flux."""
+    res, crit = out["grids"], mc.CFG["pass"]
+    fine = res["fine"]
+    all_complete = all(complete(res[g], g) for g in GRIDS)
+    u_mid = out["grid_study"]["items"]["air rise at 0.5 h (K)"]["U_numerical_fine_pct"]
+    hb = [res[g]["heat_balance"] for g in GRIDS]
+    integrated = all(h.get("basis") == BASIS_INTEGRATED for h in hb)
+    mid_ok = abs(fine["against_iec_pct"]["dt_0p5_K"]) <= crit["mid_height_rise_within_pct_of_iec"]
+    u_ok = u_mid is not None and u_mid <= crit["grid_uncertainty_mid_height_rise_pct"]
+    return {
+        "runs_complete": all_complete,
+        "mid_height_rise_against_iec_pct": fine["against_iec_pct"]["dt_0p5_K"],
+        "mid_height_rise_within_limit": mid_ok if (all_complete or not mid_ok) else None,
+        "numerical_uncertainty_mid_height_pct": u_mid,
+        "numerical_uncertainty_within_limit": u_ok if (all_complete or not u_ok) else None,
+        "heat_balance_pct_all_grids": [h["error_pct"] for h in hb] if integrated else None,
+        "heat_balance_within_limit": (all(abs(h["error_pct"]) <= crit["heat_balance_pct"] for h in hb)
+                                      if integrated and all_complete else None),
+        "heat_balance_note": None if integrated else
+        "not established: the reduction of these runs used patch-mean temperatures, and their per-face wallHeatFlux "
+        "histories were not kept, so the integrated exterior flux cannot be recovered; the patch-mean estimates "
+        "(heat_balance.estimate_from_patch_means_pct) do not bound the actual error"}
+
+
+def regate(outdir: str) -> None:
+    """Re-apply checks() to the stored results.json, mark the stored heat balance as an estimate, rewrite results.md."""
+    path = Path(outdir) / "results.json"
+    out = json.loads(path.read_text(encoding="utf-8"))
+    for r in [*out["grids"].values(), *out["sensitivity_coarse"].values()]:
+        hb = r["heat_balance"]
+        if hb.get("basis") != BASIS_INTEGRATED and "estimate_from_patch_means_W" not in hb:
+            r["heat_balance"] = {"power_W": hb["power_W"], "outer_surfaces_W": None, "error_pct": None, "basis": None,
+                                 "estimate_from_patch_means_W": hb["outer_surfaces_W"],
+                                 "estimate_from_patch_means_pct": hb["error_pct"], "estimate_note": NOTE_ESTIMATE,
+                                 "bars_solid_side_W": hb["bars_solid_side_W"]}
+    out["checks_on_fine_grid"] = checks(out)
+    path.write_text(json.dumps(out, indent=1) + "\n", encoding="utf-8")
+    write_md(out, Path(outdir) / "results.md")
+
+
 def main(runs: str, outdir: str) -> None:
     runs, outdir = Path(runs), Path(outdir)
-    res = {g: reduce_case(runs / g) for g in GRIDS if (runs / g / "manifest.json").exists()}
+    res = {g: reduce_case(runs / g, expected_steps(g)) for g in GRIDS if (runs / g / "manifest.json").exists()}
     out = {"case": "SW-01", "comparison": "calculation comparison with IEC TR 60890; not validation",
            "window_iterations": WINDOW, "grids": res}
     if len(res) == 3:
         out["grid_study"] = grid_study(res)
-        crit, fine = mc.CFG["pass"], res["fine"]
-        u_mid = out["grid_study"]["items"]["air rise at 0.5 h (K)"]["U_numerical_fine_pct"]
-        out["checks_on_fine_grid"] = {
-            "mid_height_rise_against_iec_pct": fine["against_iec_pct"]["dt_0p5_K"],
-            "mid_height_rise_within_limit": abs(fine["against_iec_pct"]["dt_0p5_K"])
-            <= crit["mid_height_rise_within_pct_of_iec"],
-            "numerical_uncertainty_mid_height_pct": u_mid,
-            "numerical_uncertainty_within_limit": u_mid <= crit["grid_uncertainty_mid_height_rise_pct"],
-            "heat_balance_pct_all_grids": [res[g]["heat_balance"]["error_pct"] for g in GRIDS],
-            "heat_balance_within_limit": all(abs(res[g]["heat_balance"]["error_pct"]) <= crit["heat_balance_pct"]
-                                             for g in GRIDS)}
+        out["checks_on_fine_grid"] = checks(out)
     out["sensitivity_coarse"] = {}
     for key, label in SENSITIVITY.items():
         if (runs / key / "manifest.json").exists():
-            r = reduce_case(runs / key)
+            r = reduce_case(runs / key, expected_steps(key))
             r["label"] = label
             out["sensitivity_coarse"][key] = r
     (outdir / "results.json").write_text(json.dumps(out, indent=1) + "\n", encoding="utf-8")
@@ -244,4 +384,7 @@ def main(runs: str, outdir: str) -> None:
 
 
 if __name__ == "__main__":
-    main(*sys.argv[1:3])
+    if sys.argv[1] == "--regate":
+        regate(sys.argv[2])
+    else:
+        main(*sys.argv[1:3])
