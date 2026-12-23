@@ -166,3 +166,53 @@ def test_rstreng_near_full_nan_in_window_refused():
     with pytest.raises(ValueError):
         rstreng_effective_area(24, 0.5, [0, 10, 10.0001], [0.4, _D_NEAR, math.nan],
                                52000)
+
+
+def test_rstreng_full_depth_window_after_prefix_still_zero():
+    # Round 4, point 1: x[2] = 0.1 + 0.2 = 0.30000000000000004.  The prefix
+    # difference gave A/A0 = 0.8333 for the full-depth window (1, 2), so the
+    # window kept a positive pressure; its own area is A0 (A/A0 = 1).
+    x = [0, 0.3, 0.1 + 0.2]
+    a = rstreng_effective_area(24, 0.3, x, [0.1, 0.3, 0.3], 52000, maop_psi=100)
+    b = rstreng_effective_area(24, 0.3, x[1:], [0.3, 0.3], 52000, maop_psi=100)
+    assert a.failure_pressure_psi == b.failure_pressure_psi == 0
+    assert a.details["critical_segment"] == (1, 2)
+    assert a.acceptable is False
+
+
+def test_rstreng_full_depth_window_after_prefix_int32_and_nan():
+    x = np.array([0, 3, 6], dtype=np.int32)
+    r = rstreng_effective_area(24, 0.3, x, np.array([0.1, 0.3, 0.3]), 52000)
+    assert r.failure_pressure_psi == 0.0
+    with pytest.raises(ValueError):
+        rstreng_effective_area(24, 0.3, [0, 0.3, 0.1 + 0.2], [0.1, math.nan, 0.3],
+                               52000)
+
+
+@pytest.mark.parametrize("L, ref", [
+    (1.5e-7, 959.697836913239),   # 60-digit reference from the float inputs
+    (1e-7, 1658.6672623362837),
+])
+def test_dnv_part_b_short_near_full_depth_no_cancellation(L, ref):
+    # Round 4, point 2: 1 - d/t and a rounded Q lost the small remainders and
+    # gave 1324.786325 psi (L = 1.5e-7) and the intact 3974.358974 psi (1e-7).
+    r = dnv_f101_single_defect(20, 0.5, 0.49999999999999994, L, 77500)
+    assert abs(r.capacity_pressure_psi - ref) < 1e-6
+
+
+@pytest.mark.parametrize("d, L, ref", [
+    (0.25, 10, 2638.7796858731387),
+    (0.4999, 10, 1.570166829369803),
+    (np.float32(0.375), np.int32(1) / 2, 3928.9487227362676),
+])
+def test_dnv_part_b_rewritten_form_matches_reference(d, L, ref):
+    r = dnv_f101_single_defect(20, 0.5, float(d), float(L), 77500)
+    assert r.capacity_pressure_psi == pytest.approx(ref, rel=1e-12)
+
+
+def test_dnv_part_b_near_full_branch_int32_and_nan_length():
+    r = dnv_f101_single_defect(np.int32(20), 0.5, 0.4999, np.int32(10),
+                               np.int32(77500))
+    assert r.capacity_pressure_psi == pytest.approx(1.570166829369803, rel=1e-12)
+    with pytest.raises(ValueError):
+        dnv_f101_single_defect(20, 0.5, 0.4999, math.nan, 77500)

@@ -272,7 +272,7 @@ def modified_b31g(
     )
 
 
-# Above this prefix-sum A/A0 an RSTRENG window is re-integrated from the wall
+# Above this A/A0 an RSTRENG window is re-integrated from the wall
 # ligaments (#6035); below it the cancellation error is negligible.
 _NEAR_FULL_LOSS = 0.99
 
@@ -309,33 +309,32 @@ def rstreng_effective_area(
 
     flow = smys_psi + _FLOW_ADDER_PSI
     intact = 2.0 * flow * t / D
-    # Prefix trapezoidal integral of metal-loss depth for O(1) sub-segment area.
-    seg = np.diff(x) * 0.5 * (d[:-1] + d[1:])           # area of each interval
-    cum = np.concatenate(([0.0], np.cumsum(seg)))        # cum[k] = area up to x[k]
-    # #6035: near full loss the prefix difference cum[j] - cum[i] cancels: a
-    # full-depth window can round to A/A0 = 0.9999999999999999 (tiny positive
-    # pressure) and a window just shallower than the wall can round up to 1
-    # (zero pressure).  Such windows are re-integrated from the local wall
-    # ligaments t - d, which are exact for d in [t/2, t].
+    # Trapezoidal metal-loss and remaining-wall (ligament t - d) areas of each
+    # interval.  #6035: window areas are summed from each window's own start,
+    # not taken as a prefix difference cum[j] - cum[i], which cancels for a
+    # short window after a long profile and can hide a full-depth window.
     dx = np.diff(x)
-    lig = t - d                                          # remaining wall
+    seg = dx * 0.5 * (d[:-1] + d[1:])
+    lig = t - d                                          # exact for d in [t/2, t]
+    lig_seg = dx * 0.5 * (lig[:-1] + lig[1:])
 
     n = x.size
     worst_pf = math.inf
     worst = None
     for i in range(n - 1):
+        A_from_i = np.cumsum(seg[i:])
+        R_from_i = np.cumsum(lig_seg[i:])
         for j in range(i + 1, n):
             L = x[j] - x[i]
             if L <= 0:
                 continue
-            A = cum[j] - cum[i]            # effective metal-loss area
+            A = A_from_i[j - i - 1]        # effective metal-loss area
             A0 = t * L
             ar = A / A0 if A0 > 0 else 0.0
             z = L * L / (D * t)
             M = folias_modified(z)
             if ar > _NEAR_FULL_LOSS:
-                rem = float(np.sum(dx[i:j] * 0.5 * (lig[i:j] + lig[i + 1:j + 1])))
-                rem = max(rem, 0.0) / A0           # remaining fraction 1 - A/A0
+                rem = max(float(R_from_i[j - i - 1]), 0.0) / A0  # 1 - A/A0
                 ar = 1.0 - rem
                 pf = _failure_pressure_remaining(flow, t, D, rem, M, z)
             else:
