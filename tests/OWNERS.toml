@@ -131,6 +131,7 @@ tests = [
   "tests/test_wall_thickness_mt_report.py",
   "tests/test_wall_thickness_parametric.py",
   "tests/test_wall_thickness_phases.py",
+  "tests/water_pipelines/test_rising_main.py",
 ]
 extras = [
   "test",
@@ -2306,7 +2307,6 @@ tests = [
   "tests/scripts/test_orcina_section_boundaries.py",
   "tests/scripts/test_orphan_tests.py",
   "tests/scripts/test_package_openfoam_case.py",
-  "tests/scripts/test_plan_claude_skills.py",
   "tests/scripts/test_public_surface_snapshot.py",
   "tests/scripts/test_pytest_selection_calibration.py",
   "tests/scripts/test_reporting_ci_registration.py",
@@ -2560,6 +2560,7 @@ tests = [
   "tests/test_workflow_executor.py",
   "tests/unit/",
   "tests/visualization/",
+  "tests/water_pipelines/",
   "tests/web/",
   "tests/well/",
   "tests/workflows/",
@@ -4193,6 +4194,7 @@ tests = [
   "tests/visualization/design_tools/test_design_table_fem.py",
   "tests/visualization/design_tools/test_freecad_hull.py",
   "tests/visualization/design_tools/test_hull_hydrostatics_validation.py",
+  "tests/water_pipelines/",
   "tests/well/completion/test_pump_down.py",
   "tests/well/test_swab_surge.py",
   "tests/workflows/test_durable_workflows.py",
@@ -9681,6 +9683,7 @@ tests = [
   "tests/test_module_reorganization.py",
   "tests/test_on_bottom_stability.py",
   "tests/test_restructure_compat.py",
+  "tests/water_pipelines/",
   "tests/well/test_swab_surge.py",
   "tests/workflows/test_durable_workflows.py",
   "tests/workflows/test_openfoam_run_batch.py",
@@ -9752,6 +9755,7 @@ tests = [
   "tests/subsea/capping_stack/test_containment_flow.py",
   "tests/subsea/capping_stack/test_containment_flow_slice1.py",
   "tests/subsea/hipps/",
+  "tests/water_pipelines/",
 ]
 
 [sources."src/digitalmodel/subsea/jumper_tools/"]
@@ -10343,6 +10347,11 @@ tests = [
 [sources."src/digitalmodel/weather_window/docs/"]
 tests = [
   "tests/scripts/test_detect_touched_domains.py",
+]
+
+[sources."src/digitalmodel/water_pipelines/"]
+tests = [
+  "tests/water_pipelines/",
 ]
 
 [sources."src/digitalmodel/web/"]

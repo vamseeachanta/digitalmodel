@@ -371,3 +371,28 @@ def test_workflow_honours_high_safety_class(tmp_path):
     for row in result["cases"]:
         assert row["details"]["combined"]["gamma_sc"] == 1.26
         assert row["details"]["pressure_containment"]["gamma_sc"] == 1.308
+
+
+# Fail-open audit 2026-12-22: misspelled load keys were read as 0.0, so a case
+# that fails with the keys spelled correctly was reported as PASS.
+@pytest.mark.parametrize("bad_case, message", [
+    ({"name": "typo", "internal_presure": 60e6, "bending_momnet": 2e6,
+      "effective_tension": 1e6}, "unknown key"),
+    ({"name": "empty", "category": "operating"}, "none of"),
+])
+def test_router_refuses_load_case_that_would_become_zero_loads(tmp_path, bad_case, message):
+    source = Path(__file__).resolve().parents[1] / "examples/workflows/riser-screening/input.yml"
+    cfg = yaml.safe_load(source.read_text())
+    cfg["riser_screening"].update(output_dir=str(tmp_path))
+    cfg["riser_screening"]["load_cases"].append(bad_case)
+    with pytest.raises(ValueError, match=message):
+        run_riser_screening(cfg)
+
+
+def test_router_accepts_case_with_some_loads_omitted(tmp_path):
+    source = Path(__file__).resolve().parents[1] / "examples/workflows/riser-screening/input.yml"
+    cfg = yaml.safe_load(source.read_text())
+    cfg["riser_screening"].update(output_dir=str(tmp_path))
+    cfg["riser_screening"]["load_cases"] = [{"name": "pressure_only", "internal_pressure": 30e6}]
+    result = run_riser_screening(cfg)["riser_screening"]["result"]
+    assert result["cases"][0]["name"] == "pressure_only"

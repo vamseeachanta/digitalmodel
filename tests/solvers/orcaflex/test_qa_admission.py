@@ -336,6 +336,7 @@ def test_worker_matches_admission_before_reopen_and_keeps_evidence_identity(cont
     file digest lines and canonical case JSON, as written in control_fingerprint.
     No numeric engineering output is asserted by this test.
     """
+    monkeypatch.setattr(runner.os, "cpu_count", lambda: 4)
     case, _, _ = control
     from types import SimpleNamespace
 
@@ -351,7 +352,8 @@ def test_worker_matches_admission_before_reopen_and_keeps_evidence_identity(cont
             return {"synthetic": "read back"}
 
     class Model:
-        def __init__(self, path):
+        def __init__(self, path, *, threadCount):
+            self.threadCount = threadCount
             self.reopened = Path(path).suffix == ".sim"
             self.state = "static"
 
@@ -371,9 +373,10 @@ def test_worker_matches_admission_before_reopen_and_keeps_evidence_identity(cont
     record = runner.run_one(
         case, adapter="unused:adapter", out_dir=str(tmp_path / "worker"),
         expected_dll="test-version", admitted_input_sha256=fingerprint,
-        qa_evidence_sha256=evidence_digest, keep_sim=True,
+        qa_evidence_sha256=evidence_digest, keep_sim=True, threads=2,
     )
     assert record["status"] == "ok"
+    assert record["observed_threads"] == {"load": 2, "statics": 2, "reopen": 2}
     assert record["qa_evidence_sha256"] == evidence_digest
     assert record["input_sha256"] == fingerprint
     result = json.loads((tmp_path / "worker" / record["results_path"]).read_text())
@@ -382,6 +385,7 @@ def test_worker_matches_admission_before_reopen_and_keeps_evidence_identity(cont
         case, adapter="unused:adapter", out_dir=tmp_path / "worker",
         ledger_record=record, expected_dll="test-version",
     )
+    assert repeated["observed_threads"] == {"reextract": 2}
     assert repeated["status"] == "ok"
     assert repeated["qa_evidence_sha256"] == evidence_digest
     result = json.loads((tmp_path / "worker" / repeated["results_path"]).read_text())

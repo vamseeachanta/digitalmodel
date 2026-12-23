@@ -21,7 +21,7 @@ wiki base directory using a 6-level precedence chain:
 1. Explicit `override=Path(...)` kwarg
 2. `LLM_WIKI_PATH` env var — **the documented contract surface**
 3. `DIGITALMODEL_REPO_ROOT` env var — legacy alias, emits `DeprecationWarning`
-4. Bounded parent walk (cap=8) from `__file__` for workspace-hub overlay
+4. Bounded parent walk (cap=8) from `__file__` for a workspace overlay
 5. Local knowledge-base checkout (`~/.local/share/digitalmodel/knowledge`)
 6. Fail-closed with an actionable error message naming the env var, the
    private repo URL (https://api.github.com/repositories/1230228585), and the
@@ -36,10 +36,11 @@ local clone you have authorized access to. Example:
 
 **Canonical citation `wiki_path` form**: `wikis/<domain>/...` (no `knowledge/`
 prefix). The resolver detects layout — standalone knowledge-base repos use
-`<base>/wikis/...`; workspace-hub overlay uses `<base>/knowledge/wikis/...` —
+`<base>/wikis/...`; a workspace overlay uses `<base>/knowledge/wikis/...` —
 and joins accordingly.
 
-Routing rule: [workspace-hub:.claude/rules/codes-standards-data-routing.md §4](https://github.com/vamseeachanta/workspace-hub/blob/main/.claude/rules/codes-standards-data-routing.md).
+Routing rule: `codes-standards-data-routing` (workspace-hub
+`.claude/rules/codes-standards-data-routing.md`, not public).
 
 ## Canonical sources
 
@@ -105,7 +106,7 @@ Per `.claude/rules/calc-citation-contract.md`:
   must produce a `Citation` sidecar binding to a wiki standards page.
 - Target wiki pages: `wiki/standards/ocimf-meg3.md` and
   `wiki/standards/ocimf-meg4.md` — both tracked at
-  [workspace-hub#2284](https://github.com/vamseeachanta/workspace-hub/issues/2284).
+  workspace-hub#2284.
 - Precedent: `src/digitalmodel/orcaflex/mooring_design.py::check_mbl_with_safety_factor`
   (DNV-OS-E301 pilot, workspace-hub#2685).
 
@@ -118,6 +119,6 @@ Per `.claude/rules/calc-citation-contract.md`:
 | [digitalmodel#561](https://github.com/vamseeachanta/digitalmodel/issues/561) | Combined environmental forces test premise |
 | [digitalmodel#563](https://github.com/vamseeachanta/digitalmodel/issues/563) | OCIMF database performance + real-corpus ingestion (the `OCIMFExcelAdapter` scope) |
 | [digitalmodel#564](https://github.com/vamseeachanta/digitalmodel/issues/564) | Environmental forces total |
-| [workspace-hub#2284](https://github.com/vamseeachanta/workspace-hub/issues/2284) | Wiki promotion of MEG3/MEG4 (provides citation target pages) |
-| [workspace-hub#2278](https://github.com/vamseeachanta/workspace-hub/issues/2278) | MEG fragments reconcile (closed 2026-05-20) |
-| [workspace-hub#2625](https://github.com/vamseeachanta/workspace-hub/issues/2625) | Marine-engineering domain regressions umbrella |
+| workspace-hub#2284 | Wiki promotion of MEG3/MEG4 (provides citation target pages) |
+| workspace-hub#2278 | MEG fragments reconcile (closed 2026-05-20) |
+| workspace-hub#2625 | Marine-engineering domain regressions umbrella |
