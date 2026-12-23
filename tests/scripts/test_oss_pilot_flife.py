@@ -63,9 +63,10 @@ def test_rel_accepts_numpy_integers():
     assert np.int32(3) != _rel(3.0000001, 1e-12)
 
 
-@pytest.fixture(scope="module")
-def rates():
-    pytest.importorskip("FLife")
+def _compute_rates():
+    # No importorskip here: it turns any ModuleNotFoundError raised while
+    # importing FLife (for example a missing FLife dependency) into a skip.
+    # Genuine absence is handled by ``needs_flife``; a broken FLife must fail.
     m, log_a = pilot.sn_curve()
     f = pilot.frequency_axis()
     out = {}
@@ -75,6 +76,28 @@ def rates():
             pilot.flife_rates(f, psd, m, log_a, pilot.SPLIT_HZ[name]),
         )
     return out
+
+
+@pytest.fixture(scope="module")
+def rates():
+    return _compute_rates()
+
+
+def test_broken_flife_dependency_errors_not_skips(tmp_path, monkeypatch):
+    # The second reader's repro: an FLife that is discoverable but whose
+    # import fails on a missing dependency must raise, not skip.
+    (tmp_path / "FLife.py").write_text("import missing_dependency_5949\n")
+    monkeypatch.syspath_prepend(str(tmp_path))
+    monkeypatch.delitem(sys.modules, "FLife", raising=False)
+    assert importlib.util.find_spec("FLife") is not None
+    try:
+        _compute_rates()
+    except ModuleNotFoundError as exc:
+        assert exc.name == "missing_dependency_5949"
+    except pytest.skip.Exception:  # a BaseException; pytest.raises misses it
+        pytest.fail("a broken FLife import was reported as a skip")
+    else:
+        pytest.fail("a broken FLife import raised nothing")
 
 
 def test_sn_curve_is_c203_d_air():
