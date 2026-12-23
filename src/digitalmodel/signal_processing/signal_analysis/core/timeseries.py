@@ -307,11 +307,22 @@ class TimeSeriesProcessor:
             
             # Signal properties
             'length': len(signal),
-            'zero_crossings': np.sum(np.diff(np.sign(signal)) != 0) // 2
+            'zero_crossings': self._count_zero_upcrossings(signal)
         }
         
         return stats
     
+    @staticmethod
+    def _count_zero_upcrossings(signal: np.ndarray) -> int:
+        """Count zero up-crossings (negative to positive sign changes).
+
+        Zero and NaN samples are skipped, so -1, 0, 1 is one up-crossing and
+        1, 0, 1 is none.
+        """
+        sign = np.sign(np.asarray(signal, dtype=float))
+        sign = sign[np.isfinite(sign) & (sign != 0)]
+        return int(np.count_nonzero(np.diff(sign) > 0))
+
     def find_zero_crossings(self, signal: Union[list, np.ndarray],
                            direction: str = 'both') -> np.ndarray:
         """
