@@ -386,3 +386,18 @@ def test_cof_category_accepts_integral_decimal_and_int64():
     assert cof_category(Decimal("3")) == (3, "C")
     assert cof_category(Decimal("3.000")) == (3, "C")
     assert cof_category(np.int64(5)) == (5, "E")
+
+
+# --- second reader, round 3 ----------------------------------------------
+
+
+def test_risk_band_keeps_exact_decimal_edges():
+    from decimal import Decimal
+
+    # 4 x 4 = 16 > 15.9999999999999999 by 1e-16: HIGH. float() rounds the
+    # edge to 16.0 and gave MEDIUM-HIGH.
+    params = RBIParameters(risk_band_edges=(4, 9, Decimal("15.9999999999999999")))
+    assert risk_band(4, 4, params) == (16, "HIGH")
+    # 16 <= 16.0000000000000001: MEDIUM-HIGH.
+    params = RBIParameters(risk_band_edges=(4, 9, Decimal("16.0000000000000001")))
+    assert risk_band(4, 4, params) == (16, "MEDIUM-HIGH")

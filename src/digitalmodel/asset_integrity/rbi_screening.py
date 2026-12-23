@@ -56,8 +56,11 @@ from __future__ import annotations
 
 import math
 from dataclasses import asdict, dataclass, field
+from decimal import Decimal
+from fractions import Fraction
 from typing import Any, Mapping, Optional, Sequence
 
+import numpy as np
 import pandas as pd
 
 from .inspection_planning import InspectionPlan, plan_inspection
@@ -317,10 +320,36 @@ def pof_category(
     return min(5, category + (bump or 0)), subscores
 
 
-def check_risk_band_edges(edges: object) -> tuple[float, float, float]:
-    """Three finite, strictly ascending band edges, else ValueError."""
+def exact_value(name: str, value: object) -> Fraction:
+    """Exact value of a finite real scalar, for comparisons and sums.
+
+    Python and NumPy integers, Decimals and Fractions keep their exact value
+    (``float()`` would round ``Decimal("4.0000000000000001")`` to 4.0). A
+    float is read as its shortest decimal in its own dtype: ``float32(0.1)``
+    is 0.1, not the 0.100000001490116... that widening to float64 shows.
+    """
+    _v.finite(name, value)  # type, NaN, infinity and float-range checks
+    scalar = _v._real_scalar(name, value)
+    if isinstance(scalar, np.floating):
+        return Fraction(Decimal(np.format_float_scientific(scalar, unique=True)))
+    if isinstance(scalar, float):
+        return Fraction(repr(scalar))
+    if isinstance(scalar, np.integer):
+        return Fraction(int(scalar))
     try:
-        values = tuple(_v.finite("risk_band_edges", e) for e in edges)
+        return Fraction(scalar)  # int, Decimal, Fraction and other Rationals
+    except TypeError:  # another Real type with no exact ratio
+        return Fraction(repr(float(scalar)))
+
+
+def check_risk_band_edges(edges: object) -> tuple[Fraction, Fraction, Fraction]:
+    """Three finite, strictly ascending band edges, else ValueError.
+
+    Returns the exact supplied values: rounding ``15.9999999999999999`` to
+    16.0 would put a score of 16 in MEDIUM-HIGH instead of HIGH.
+    """
+    try:
+        values = tuple(exact_value("risk_band_edges", e) for e in edges)
     except (TypeError, ValueError) as exc:
         raise ValueError(f"risk_band_edges: {exc}") from exc
     if len(values) != 3 or not values[0] < values[1] < values[2]:

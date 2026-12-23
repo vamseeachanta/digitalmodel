@@ -282,3 +282,134 @@ def test_asset_ids_differing_by_whitespace_kept_distinct():
     out = prioritize_backlog(_register().iloc[:2].assign(asset_id=["A", " A "]), budget=30)
     assert list(out["asset_id"]) == [" A ", "A"]
     assert list(out["funded"]) == [True, False]
+
+
+# --- second reader, round 3 ----------------------------------------------
+
+
+def test_float32_budget_read_in_its_own_dtype():
+    # float32 1000000.10 is shortest "1000000.1" in float32, but widened to
+    # float64 it reads 1000000.125. 1000000.11 > 1000000.10 by 0.01.
+    from decimal import Decimal
+
+    cap = np.float32("1000000.10")
+    df = _register().iloc[:1].astype({"est_cost": object})
+    df["est_cost"] = [Decimal("1000000.11")]
+    assert list(prioritize_backlog(df, budget=cap)["funded"]) == [False]
+    df["est_cost"] = [Decimal("1000000.10")]
+    assert list(prioritize_backlog(df, budget=cap)["funded"]) == [True]
+
+
+@pytest.mark.parametrize("dtype", [np.float32, np.float16])
+def test_float32_costs_sum_exactly_to_budget(dtype):
+    # PL-1 0.10 then BR-1 0.20 = 0.30. Widened float32 values sum to
+    # 0.30000000447034836 > 0.30 and rejected BR-1.
+    df = _register().iloc[:2].assign(est_cost=np.array([0.20, 0.10], dtype=dtype))
+    out = prioritize_backlog(df, budget=0.30)
+    assert list(out["asset_id"]) == ["PL-1", "BR-1"]
+    assert list(out["funded"]) == [True, True]
+
+
+def test_decimal_condition_edge_kept_exact():
+    from decimal import Decimal
+
+    # Rating 4 < 4.0000000000000001 (third edge), >= 2 (fourth): PoF 4.
+    # BR-1 then scores 4 x 4 = 16 HIGH; the rounded edge gave 3 x 4 = 12.
+    edges = (8, 6, Decimal("4.0000000000000001"), 2)
+    assert condition_pof_category(4, edges) == 4
+    row = prioritize_backlog(_register(), condition_edges=edges).set_index("asset_id").loc["BR-1"]
+    assert (row["pof_category"], row["risk_score"], row["risk_band"]) == (4, 16, "HIGH")
+
+
+def test_decimal_rating_kept_exact():
+    from decimal import Decimal
+
+    # 3.9999999999999999 < 4, the last default edge: PoF 5, not 4.
+    assert condition_pof_category(Decimal("3.9999999999999999")) == 5
+    assert condition_pof_category(Decimal("4.0000000000000000")) == 4
+
+
+def test_float32_condition_edge_read_in_its_own_dtype():
+    # float32(0.1) widens to 0.10000000149..., above a rating of 0.1; its
+    # shortest float32 decimal is 0.1, which the rating reaches: PoF 4.
+    assert condition_pof_category(0.1, (7, 6, 5, np.float32(0.1))) == 4
+
+
+@pytest.mark.parametrize(
+    "edges",
+    [("9.0000000000000001", 6, 5, 4), (7, 6, 5, "-1e-400")],
+)
+def test_condition_edge_just_off_scale_rejected(edges):
+    from decimal import Decimal
+
+    edges = tuple(Decimal(e) if isinstance(e, str) else e for e in edges)
+    with pytest.raises(ValueError, match="condition_edges"):
+        condition_pof_category(4, edges)
+
+
+@pytest.mark.parametrize("bad", ["9.0000000000000001", "-1e-400"])
+def test_rating_just_off_scale_rejected(bad):
+    from decimal import Decimal
+
+    with pytest.raises(ValueError, match="condition_rating"):
+        condition_pof_category(Decimal(bad))
+
+
+def test_overdue_compared_exactly():
+    from decimal import Decimal
+
+    # BR-1: 2.0000000000000001 years > 2-year interval by 1e-16, so it is
+    # overdue; float() reads both as 2.0.
+    df = _register().astype({"years_since_inspection": object})
+    df.at[0, "years_since_inspection"] = Decimal("2.0000000000000001")
+    row = prioritize_backlog(df).set_index("asset_id").loc["BR-1"]
+    assert bool(row["statutory_overdue"]) is True
+
+
+def test_tie_broken_on_exact_rating():
+    from decimal import Decimal
+
+    # Same overdue flag and score (PoF 4 x CoF 4 = 16); rating 4 is worse
+    # than 4.0000000000000001, so Y ranks first. float() tied them.
+    df = _register().iloc[:2].assign(
+        asset_id=["X", "Y"], consequence_class=["D", "D"], years_since_inspection=[1.0, 1.0]
+    ).astype({"condition_rating": object})
+    df["condition_rating"] = [Decimal("4.0000000000000001"), 4]
+    assert list(prioritize_backlog(df)["asset_id"]) == ["Y", "X"]
+
+
+def test_large_numeric_ids_read_from_their_column():
+    # An all-numeric row is upcast to float64 by iterrows(): both IDs read
+    # 9007199254740992.0. PL-1 (overdue, 30) fits 30; BR-1 would make 80.
+    df = _register().iloc[:2].assign(
+        asset_id=[2**53, 2**53 + 1], asset_class=[1, 2], consequence_class=[4, 5]
+    )
+    out = prioritize_backlog(df, budget=30)
+    assert list(out["asset_id"]) == ["9007199254740993", "9007199254740992"]
+    assert list(out["funded"]) == [True, False]
+    assert list(out["asset_class"]) == [2, 1]
+
+
+def test_int32_ids_and_classes():
+    df = _register().assign(
+        asset_id=np.array([1, 2, 3, 4], dtype=np.int32),
+        asset_class=np.array([1, 2, 3, 4], dtype=np.int32),
+        consequence_class=np.array([4, 5, 2, 3], dtype=np.int32),
+    )
+    out = prioritize_backlog(df, budget=100)
+    assert list(out["asset_id"]) == ["2", "1", "4", "3"]
+    assert list(out["funded"]) == [True, True, False, True]
+
+
+def test_repeated_required_column_rejected():
+    df = pd.concat([_register(), _register()[["est_cost"]]], axis=1)
+    with pytest.raises(ValueError, match="repeats columns"):
+        prioritize_backlog(df)
+
+
+def test_cumulative_total_beyond_float_range_shown_as_inf():
+    # 1e308 + 1e308 = 2e308 exceeds the float maximum (about 1.8e308).
+    df = _register().iloc[:2].assign(est_cost=[1e308, 1e308])
+    out = prioritize_backlog(df)
+    assert list(out["funded"]) == [True, True]
+    assert list(out["cumulative_funded_cost"]) == [1e308, float("inf")]
