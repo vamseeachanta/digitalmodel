@@ -34,7 +34,11 @@
 # where DNV-RP-F109 Sec. 1.5 or the module's stated basis uses it, g = 9.80665
 # m/s2 (standard gravity) for tonne-force. Closed forms get rel 1e-9; ODE
 # references (J-tube bends) get rel 1e-8; published two-decimal tables get
-# abs 0.006.
+# abs 0.005 (half a unit in the last place); a check against a published
+# factor of n significant digits gets half a unit in its last digit, scaled
+# by the input. Mudmat cases that combine inclination with shape or depth
+# factors check the module's documented multiplicative variant (see the
+# source of mudmat-undrained-embedded-horizontal), not a textbook combination.
 
 cases:
 - id: weight-bare-steel-empty
@@ -562,10 +566,13 @@ cases:
   units: *id002
   source: *id003
   mcp_tool: stability_weight
-  hand_calculation: 'A buoyant pipe (w_s < 0) cannot satisfy either check. Lateral (3.38): gamma (F_Y + mu F_Z)/(mu
-    w_s + F_R) = 1.1 (100.0 + 0.6 x 50.0)/(0.6 x -150.0 + 0.0) = +inf. Vertical (3.39): gamma F_Z/w_s = +inf. Required
-    w_s = max((gamma (F_Y + mu F_Z) - F_R)/mu, gamma F_Z, 0) = max(238.3333333, 55.0) = 238.3333333 N/m; governing
-    absolute_lateral; stable = False.'
+  hand_calculation: 'A buoyant pipe (w_s < 0) has no submerged weight to resist either load, so neither
+    check can be met. The literal quotients are not utilisations: lateral (3.38) gamma (F_Y + mu F_Z)/(mu w_s + F_R)
+    = 1.1 (100.0 + 0.6 x 50.0)/(0.6 x -150.0 + 0.0) = 143/(-90) = -1.58888889, and vertical (3.39) gamma F_Z/w_s
+    = 55/(-150) = -0.36666667; a negative ratio would read as a pass. The module therefore guards w_s <= 0 (and a
+    non-positive lateral capacity) and reports the utilisations as +inf, an API sentinel for unsupported, not the
+    value of either division. Required w_s = max((gamma (F_Y + mu F_Z) - F_R)/mu, gamma F_Z, 0) = max(143/0.6, 55.0)
+    = max(238.3333333, 55.0) = 238.3333333 N/m; governing absolute_lateral; stable = False.'
 - id: abs-numpy-int-forces
   function: digitalmodel.subsea.on_bottom_stability.dnv_rp_f109:absolute_stability_margin
   call: digitalmodel.subsea.on_bottom_stability.dnv_rp_f109:absolute_stability_margin
@@ -1240,8 +1247,8 @@ cases:
     error: '-'
   source: &id010
     type: textbook
-    ref: Pascal's law p = p0 + rho g h, OpenStax University Physics Vol. 1 (2016) Sec. 14.2 Eq. 14.4; White, Fluid
-      Mechanics (7th ed.) Sec. 2.3
+    ref: Pascal's law p = p0 + rho g h, OpenStax University Physics Vol. 1 (2016) Sec. 14.1 Eq. 14.4 (pressure with
+      depth in a fluid of constant density; Sec. 14.2 covers measurement); White, Fluid Mechanics (7th ed.) Sec. 2.3
   mcp_tool: seabed_pressure
   hand_calculation: 1000 m with 1 atm at the surface. p = 101325.0 + 1025.0 x 9.80665 x 1000.0 = 10153141.25 Pa.
 - id: seabed-pressure-3000m-gauge-default-g
@@ -1373,15 +1380,39 @@ cases:
   outputs:
     y: ''
   expected:
-    y: 1497.83034146
+    y: 1497.83
   tolerance:
-    rel: 1.0e-06
+    abs: 0.000625
   units:
     y: kg/m3
   source: *id011
   mcp_tool: seabed_pressure
-  hand_calculation: 1 lb/US gal = 0.45359237/0.003785411784 = 119.8264 kg/m3 (NIST lists 1.198264 E+02, 7 digits).
-    Input 12.5 ppg -> 1497.83034146 kg/m3.
+  hand_calculation: 'Agreement at NIST precision. NIST SP 811 B.9 lists 1 lb/US gal = 1.198264 E+02 kg/m3 (7 digits),
+    so 12.5 ppg = 12.5 x 119.8264 = 1497.83 kg/m3, and the tolerance is half a unit in the 7th digit scaled by the
+    input: 12.5 x 0.00005 = 0.000625 kg/m3. The exact value 12.5 x 0.45359237/(231 x 0.0254^3) = 1497.830341461
+    is 0.000341 from 1497.83, inside the tolerance; a factor of 119.8265 (wrong last digit) is 12.5 x 0.0001 = 0.00125 off and fails. The
+    exact-definition check is seabed-ppg-to-kg-m3-exact-definition.'
+- id: seabed-ppg-to-kg-m3-exact-definition
+  function: digitalmodel.hydrostatics.fluid_column:ppg_to_kg_m3
+  call: digitalmodel.hydrostatics.fluid_column:ppg_to_kg_m3
+  args:
+  - 12.5
+  outputs:
+    y: ''
+  expected:
+    y: 1497.830341461
+  tolerance:
+    rel: 1.0e-09
+  units:
+    y: kg/m3
+  source:
+    type: standard
+    ref: NIST Handbook 44 Appendix C (exact definitions 1 lb = 0.45359237 kg, 1 US gal = 231 in3, 1 in = 0.0254 m);
+      NIST SP 811 (2008) Appendix B.9
+  mcp_tool: seabed_pressure
+  hand_calculation: 'Closed form from exact definitions: 1 US gal = 231 x 0.0254^3 = 0.003785411784 m3, 1 lb/US gal
+    = 0.45359237/0.003785411784 = 119.8264273169 kg/m3; 12.5 ppg -> 12.5 x 119.8264273169 = 1497.830341461 kg/m3
+    (closed form, rel 1e-9).'
 - id: seabed-bar-to-psi
   function: digitalmodel.hydrostatics.fluid_column:bar_to_psi
   call: digitalmodel.hydrostatics.fluid_column:bar_to_psi
@@ -1412,7 +1443,7 @@ cases:
     Nq: 6.4
     Ngamma: 2.95
   tolerance:
-    abs: 0.006
+    abs: 0.005
   units:
     Nc: '-'
     Nq: '-'
@@ -1423,8 +1454,8 @@ cases:
       Nc = (Nq - 1) cot phi, Ngamma = 1.5 (Nq - 1) tan phi; tabulated in Bowles, Foundation Analysis and Design
       (5th ed.) Table 4-4'
   mcp_tool: mudmat_bearing_capacity
-  hand_calculation: phi = 20 deg. Published two-decimal factors; tolerance is half the last digit plus rounding
-    (0.006).
+  hand_calculation: phi = 20 deg. Published two-decimal factors; tolerance is half a unit in the last place
+    (0.005).
 - id: mudmat-factors-phi30
   function: digitalmodel.geotechnical.mudmat:bearing_capacity_factors
   call: digitalmodel.geotechnical.mudmat:bearing_capacity_factors
@@ -1439,15 +1470,15 @@ cases:
     Nq: 18.4
     Ngamma: 15.07
   tolerance:
-    abs: 0.006
+    abs: 0.005
   units:
     Nc: '-'
     Nq: '-'
     Ngamma: '-'
   source: *id012
   mcp_tool: mudmat_bearing_capacity
-  hand_calculation: phi = 30 deg. Published two-decimal factors; tolerance is half the last digit plus rounding
-    (0.006).
+  hand_calculation: phi = 30 deg. Published two-decimal factors; tolerance is half a unit in the last place
+    (0.005).
 - id: mudmat-factors-phi40
   function: digitalmodel.geotechnical.mudmat:bearing_capacity_factors
   call: digitalmodel.geotechnical.mudmat:bearing_capacity_factors
@@ -1462,15 +1493,15 @@ cases:
     Nq: 64.2
     Ngamma: 79.54
   tolerance:
-    abs: 0.006
+    abs: 0.005
   units:
     Nc: '-'
     Nq: '-'
     Ngamma: '-'
   source: *id012
   mcp_tool: mudmat_bearing_capacity
-  hand_calculation: phi = 40 deg. Published two-decimal factors; tolerance is half the last digit plus rounding
-    (0.006).
+  hand_calculation: phi = 40 deg. Published two-decimal factors; tolerance is half a unit in the last place
+    (0.005).
 - id: mudmat-factors-phi0
   function: digitalmodel.geotechnical.mudmat:bearing_capacity_factors
   call: digitalmodel.geotechnical.mudmat:bearing_capacity_factors
@@ -1545,8 +1576,11 @@ cases:
     ref: Brinch Hansen (1970) DGI Bulletin 28 (depth factors dc = 1 + 0.4 k, dq = 1 + 2 tan phi (1 - sin phi)^2
       k, k = D/B for D/B <= 1 and arctan(D/B) for D/B > 1; inclination iq, igamma with exponent 5; undrained i'c
       = 0.5 - 0.5 sqrt(1 - H/(A su))); Meyerhof (1953) effective width B' = B - 2e; De Beer (1970) shape factors
-      as given in Das, Principles of Foundation Engineering, Ch. 4; Fundamentals of Foundation Engineering (CAUL
-      OER, 2023) bearing capacity chapter
+      as given in Das, Principles of Foundation Engineering, Ch. 4. Cases with one non-unit correction (or shape and
+      depth only, drained) need no combination rule; cases combining inclination with shape or depth use the
+      variant source below. Kouretzis, Fundamentals of Foundation Engineering and their Applications (2nd ed., CAUL
+      OER, 2025) Sec. 5.4, Eqs. 5.26-5.27 and the note by Table 5.6, uses inclination factors without shape or
+      embedment factors
   mcp_tool: mudmat_bearing_capacity
   hand_calculation: 'Ordinary input of the MCP check (mat): e = 234/936 = 0.25 m. Nc = 5.141593, Nq = 1.0, Ngamma
     = 0.0; B'' = 5.1 m, A'' = 45.9 m2; k = 0.0; sc = 1.113333, sq = 1.0, sgamma = 1.0; dc = 1.0, dq = 1.0; ic =
@@ -1577,12 +1611,25 @@ cases:
   tolerance:
     rel: 1.0e-09
   units: *id013
-  source: *id014
+  source: &id014v
+    type: hand_calculation
+    ref: 'Variant check: the multiplicative form documented in digitalmodel.geotechnical.mudmat, q_ult = c Nc sc dc
+      ic + p0 Nq sq dq iq + 0.5 gamma B Ngamma sgamma igamma, every correction applied as a product. The product of
+      shape, depth and inclination factors is the general equation of Meyerhof (1963), Can. Geotech. J. 1(1) 16-26;
+      the factor values inside it are Brinch Hansen (1970) DGI Bulletin 28 (depth; undrained ic = 1 - i''c with i''c
+      = 0.5 - 0.5 sqrt(1 - H/(A su)); drained iq, igamma with exponent 5) and De Beer (1970) shape factors as in Das,
+      Principles of Foundation Engineering, Ch. 4. This combination is not taken from one textbook: Brinch Hansen
+      (1970) writes the phi = 0 case additively, q = su Nc (1 + s''c + d''c - i''c) + p0, and Kouretzis (2nd ed.,
+      CAUL OER, 2025) Sec. 5.4 does not combine inclination with shape or embedment factors (Eqs. 5.26-5.27, note
+      by Table 5.6). Expected values are derived by hand from the product form above, never by calling digitalmodel.'
   mcp_tool: mudmat_bearing_capacity
   hand_calculation: Undrained, D/B = 0.25, H/(A su) = 100/480. Nc = 5.141593, Nq = 1.0, Ngamma = 0.0; B' = 4.0 m,
     A' = 24.0 m2; k = 0.25; sc = 1.133333, sq = 1.0, sgamma = 1.0; dc = 1.1, dq = 1.0; ic = 0.9448783, iq = 1.0,
     igamma = 1.0; q_ult = c Nc sc dc ic + p0 Nq sq dq iq + 0.5 gamma' B' Ngamma sgamma igamma = 127.1305995 kPa;
-    V_cap = q_ult A' = 3051.134387 kN; H_cap = 480.0 kN.
+    V_cap = q_ult A' = 3051.134387 kN; H_cap = 480.0 kN. Product variant, with i'c = (1 - sqrt(1 - 100/480))/2 =
+    0.05512174, q_ult = 20 (2 + pi)(1 + 0.2 x 4/6)(1 + 0.4/4)(1 - i'c) + 6 = 127.1305995 kPa. Brinch Hansen's
+    additive phi = 0 form with the same increments gives 20 (2 + pi)(1 + 0.2 x 4/6 + 0.4/4 - i'c) + 6 = 127.1576815
+    kPa (product is 0.0213 % lower).
 - id: mudmat-drained-square-sand
   function: digitalmodel.geotechnical.mudmat:mudmat_bearing_capacity
   call: digitalmodel.geotechnical.mudmat:mudmat_bearing_capacity
@@ -1634,9 +1681,9 @@ cases:
   tolerance:
     rel: 1.0e-09
   units: *id013
-  source: *id014
+  source: *id014v
   mcp_tool: mudmat_bearing_capacity
-  hand_calculation: 'As mudmat-drained-square-sand with H = 200 kN: H/V = 0.2. Nc = 30.13963, Nq = 18.40112, Ngamma
+  hand_calculation: 'Product variant (inclination multiplied with shape and depth factors). As mudmat-drained-square-sand with H = 200 kN: H/V = 0.2. Nc = 30.13963, Nq = 18.40112, Ngamma
     = 15.06981; B'' = 3.0 m, A'' = 9.0 m2; k = 0.1666667; sc = 1.610529, sq = 1.57735, sgamma = 0.6; dc = 1.050877,
     dq = 1.048113; ic = 0.5669565, iq = 0.59049, igamma = 0.470427; q_ult = c Nc sc dc ic + p0 Nq sq dq iq + 0.5
     gamma'' B'' Ngamma sgamma igamma = 138.2590191 kPa; V_cap = q_ult A'' = 1244.331172 kN; H_cap = 577.3502692
@@ -1661,12 +1708,15 @@ cases:
   tolerance:
     rel: 1.0e-09
   units: *id013
-  source: *id014
+  source: *id014v
   mcp_tool: mudmat_bearing_capacity
-  hand_calculation: 'Skirted base with D/B = 2 > 1: k = arctan(2) = 1.107149 rad. Nc = 5.141593, Nq = 1.0, Ngamma
+  hand_calculation: 'Product variant (sc x dc). Skirted base with D/B = 2 > 1: k = arctan(2) = 1.107149 rad. Nc = 5.141593, Nq = 1.0, Ngamma
     = 0.0; B'' = 2.0 m, A'' = 8.0 m2; k = 1.107149; sc = 1.1, sq = 1.0, sgamma = 1.0; dc = 1.442859, dq = 1.0; ic
     = 1.0, iq = 1.0, igamma = 1.0; q_ult = c Nc sc dc ic + p0 Nq sq dq iq + 0.5 gamma'' B'' Ngamma sgamma igamma
-    = 146.4068297 kPa; V_cap = q_ult A'' = 1171.254638 kN; H_cap = 120.0 kN.'
+    = 146.4068297 kPa; V_cap = q_ult A'' = 1171.254638 kN; H_cap = 120.0 kN. The depth finding (#6027) holds in
+    both forms: product 15 (2 + pi) x 1.1 x 1.442859 + 24 = 146.4068297 kPa against 142.7707903 kPa with k capped
+    at 1 (-2.48 %); Brinch Hansen''s additive form 15 (2 + pi)(1 + 0.1 + 0.442859) + 24 = 142.9913251 kPa against
+    139.6858347 kPa capped (-2.31 %).'
 - id: mudmat-drained-deep-embedment-D-over-B-1p2
   function: digitalmodel.geotechnical.mudmat:mudmat_bearing_capacity
   call: digitalmodel.geotechnical.mudmat:mudmat_bearing_capacity
@@ -1780,9 +1830,9 @@ cases:
   tolerance:
     rel: 1.0e-09
   units: *id013
-  source: *id014
+  source: *id014v
   mcp_tool: mudmat_bearing_capacity
-  hand_calculation: As mudmat-undrained-embedded-horizontal with B, L, D as NumPy int64. Nc = 5.141593, Nq = 1.0,
+  hand_calculation: Product variant, as mudmat-undrained-embedded-horizontal with B, L, D as NumPy int64. Nc = 5.141593, Nq = 1.0,
     Ngamma = 0.0; B' = 4.0 m, A' = 24.0 m2; k = 0.25; sc = 1.133333, sq = 1.0, sgamma = 1.0; dc = 1.1, dq = 1.0;
     ic = 0.9448783, iq = 1.0, igamma = 1.0; q_ult = c Nc sc dc ic + p0 Nq sq dq iq + 0.5 gamma' B' Ngamma sgamma
     igamma = 127.1305995 kPa; V_cap = q_ult A' = 3051.134387 kN; H_cap = 480.0 kN.

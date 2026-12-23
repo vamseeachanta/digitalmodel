@@ -41,6 +41,8 @@ KNOWN_GAPS: dict[str, str] = {
     "snapback-negative-load-refused": "#6028: a compressive load returns positive energy",
     "seabed-pressure-nan-surface-refused": "#6029: surface pressure is not validated",
     "weight-buildup-numpy-int-density": "#6030: Pipe refuses NumPy integer scalars",
+    "seabed-ppg-to-kg-m3-exact-definition":
+        "#6147: PPG_TO_KG_M3 = 119.826426627972, exact 119.826427316897 (rel -5.75e-9)",
 }
 
 SOURCE_TYPES = {"textbook", "standard", "published_table", "hand_calculation"}
@@ -151,3 +153,61 @@ def test_special_float_and_numpy_scalar_inputs():
     run._no_numeric_strings({"x": {"float": "nan"}}, "kwargs")  # allowed on purpose
     with pytest.raises(ValueError):
         run._no_numeric_strings({"x": "1.0e8"}, "kwargs")
+
+
+def _case(case_id):
+    return next(c for c in CASES if c["id"] == case_id)
+
+
+def test_two_decimal_tables_use_half_a_last_place():
+    """A published two-decimal factor admits half a unit in the last place (0.005)."""
+    tables = [c for c in CASES if c["id"].startswith("mudmat-factors-phi") and c["id"] != "mudmat-factors-phi0"]
+    assert len(tables) == 3
+    for case in tables:
+        for name in ("Nc", "Nq", "Ngamma"):
+            tol = run._tolerance_for(case, name)
+            assert tol == {"abs": 0.005}, case["id"]
+            # 14.8355 rounds to 14.84, so it must not match a published 14.83
+            assert not run._within(14.8355, 14.83, tol)[0]
+
+
+def test_ppg_case_rejects_a_wrong_last_nist_digit():
+    """NIST precision: 1.198264 E+02 passes, 119.8265 does not."""
+    case = _case("seabed-ppg-to-kg-m3")
+    tol = run._tolerance_for(case, "y")
+    expected = case["expected"]["y"]
+    exact = 12.5 * 0.45359237 / (231 * 0.0254 ** 3)
+    assert run._within(12.5 * 119.8264, expected, tol)[0]
+    assert run._within(exact, expected, tol)[0]
+    assert not run._within(12.5 * 119.8265, expected, tol)[0]
+    assert not run._within(12.5 * 119.8263, expected, tol)[0]
+    strict = _case("seabed-ppg-to-kg-m3-exact-definition")
+    assert strict["tolerance"] == {"rel": 1.0e-9}
+    assert abs(strict["expected"]["y"] - exact) / exact < 1e-12
+
+
+def test_mudmat_inclination_combinations_are_labelled_as_the_variant():
+    """Cases multiplying inclination (or undrained shape and depth) check the documented variant."""
+    variant = {"mudmat-undrained-embedded-horizontal", "mudmat-numpy-int-dimensions",
+               "mudmat-drained-inclined-load", "mudmat-undrained-deep-embedment-D-over-B-2"}
+    for case_id in variant:
+        source = _case(case_id)["source"]
+        assert source["type"] == "hand_calculation", case_id
+        assert "Variant check" in source["ref"] and "additively" in source["ref"], case_id
+    for case in CASES:
+        assert "2023" not in case["source"]["ref"], case["id"]  # CAUL 2nd ed. is 2025
+
+
+def test_unusual_runner_inputs():
+    import math
+
+    import numpy as np
+
+    assert run._within(math.nan, 1.0, {"rel": 1e-6}) == (False, math.inf)
+    assert not run._within(None, 1.0, {"rel": 1e-6})[0]
+    value = run._build({"numpy": "int32", "value": 7})
+    assert isinstance(value, np.int32) and value == 7
+    no_units = {"id": "t", "function": "math:sqrt", "call": "math:sqrt", "args": [4.0],
+                "expected": {"y": 2.0}, "outputs": {"y": ""}}
+    with pytest.raises(ValueError, match="units missing"):
+        run._check_units(no_units)  # a fully missing units column is refused
