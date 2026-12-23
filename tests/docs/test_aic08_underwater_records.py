@@ -46,23 +46,45 @@ def _inline_ids(row):
     return {m for text in _texts(fields) for m in SOURCE_ID.findall(text)}
 
 
-def _lead_range(value):
-    """(low, high) of the leading figure of a record value.
+def _range(value):
+    """(low, high) of a whole record value: a number, 'a' or 'a-b'.
 
-    Accepts 17.6, numpy scalars, '17.6 (range 8.9-23.3)' and '10-20'.
-    Rejects None, booleans, NaN and text with no leading number.
+    The full field must match: trailing text, signs, exponents and thousands
+    separators are rejected rather than cut off. Rejects None, booleans, NaN.
     """
     if value is None or isinstance(value, bool):
         raise ValueError(f"no figure: {value!r}")
     if isinstance(value, numbers.Real):
         v = float(value)
-        if not math.isfinite(v):
-            raise ValueError(f"not finite: {value!r}")
+        if not math.isfinite(v) or v < 0:
+            raise ValueError(f"not a finite non-negative figure: {value!r}")
         return v, v
-    m = re.match(rf"\s*({NUM})(?:\s*-\s*({NUM}))?", str(value))
+    m = re.fullmatch(rf"\s*({NUM})(?:\s*-\s*({NUM}))?\s*", str(value))
     if not m:
-        raise ValueError(f"no leading figure: {value!r}")
-    return float(m[1]), float(m[2] or m[1])
+        raise ValueError(f"not a whole figure or range: {value!r}")
+    lo, hi = float(m[1]), float(m[2] or m[1])
+    if lo > hi:
+        raise ValueError(f"range reversed: {value!r}")
+    return lo, hi
+
+
+def _land_cost(value):
+    """C02: '17.6 (range 8.9-23.3)', the average then its defined range, nothing else."""
+    m = re.fullmatch(rf"({NUM}) \(range ({NUM})-({NUM})\)", str(value))
+    if not m:
+        raise ValueError(f"C02 must read 'avg (range lo-hi)': {value!r}")
+    avg, lo, hi = (float(g) for g in m.groups())
+    if not lo <= avg <= hi:
+        raise ValueError(f"C02 average outside its range: {value!r}")
+    return avg, (lo, hi)
+
+
+def _share_of_c02(basis):
+    """C01 share 'a-b % of C02', anchored to its '; ' field delimiter."""
+    found = re.findall(rf"(?:^|; )({NUM})-({NUM}) % of C02(?=,|;|$)", str(basis))
+    if len(found) != 1:
+        raise ValueError(f"C01 basis needs one '; a-b % of C02' field: {basis!r}")
+    return tuple(float(g) for g in found[0])
 
 
 def test_every_cited_source_resolves(files):
@@ -121,6 +143,7 @@ def test_lingang_immersion_uses_site_depth_not_cylinder_height(files):
 # Published figures, each read on its primary page (fix round 3).
 U47_LAND_USD_M_PER_MW = 17.6  # Cushman & Wakefield, US and Canada average, 2026
 U46_BASELINE_USD_M_PER_MW = (10.0, 20.0)  # NetworkOcean launch post, land baseline
+U36_LAND_RANGE_USD_M_PER_MW = (8.9, 23.3)  # range recorded with C02 (U36)
 LINGANG_USD_M = (222.7, 240.0)  # CNY 1.6 bn as reported in USD (U11, U19)
 LINGANG_PLANNED_MW = 24  # cumulative planned capacity (U11, U43)
 
@@ -130,35 +153,59 @@ def test_cost_records_match_published_figures(files):
     assert "baseline" in costs["C04"]["item"]
     assert "close to the USD 17.6" not in note
 
-    c02 = _lead_range(costs["C02"].get("value_usd_m_per_mw"))
-    assert c02 == pytest.approx((U47_LAND_USD_M_PER_MW,) * 2)
-    c04 = _lead_range(costs["C04"].get("value_usd_m_per_mw"))
+    c02, c02_range = _land_cost(costs["C02"].get("value_usd_m_per_mw"))
+    assert c02 == pytest.approx(U47_LAND_USD_M_PER_MW)
+    assert c02_range == pytest.approx(U36_LAND_RANGE_USD_M_PER_MW)
+    c04 = _range(costs["C04"].get("value_usd_m_per_mw"))
     assert c04 == pytest.approx(U46_BASELINE_USD_M_PER_MW)
 
     lo, hi = (usd / LINGANG_PLANNED_MW for usd in LINGANG_USD_M)
-    c01 = _lead_range(costs["C01"].get("value_usd_m_per_mw"))
+    c01 = _range(costs["C01"].get("value_usd_m_per_mw"))
     assert c01 == pytest.approx((lo, hi), abs=0.05)
 
-    pct = re.search(rf"({NUM})-({NUM}) % of C02", costs["C01"]["basis"])
-    assert pct, "C01 basis must state its share of C02"
-    land = c02[0]
-    assert float(pct[1]) == pytest.approx(100 * lo / land, abs=0.05)
-    assert float(pct[2]) == pytest.approx(100 * hi / land, abs=0.05)
+    share = _share_of_c02(costs["C01"]["basis"])
+    assert share == pytest.approx((100 * lo / c02, 100 * hi / c02), abs=0.05)
 
 
-@pytest.mark.parametrize("bad", [None, True, float("nan"), float("inf"), "", "n/a"])
-def test_lead_range_rejects_missing_or_non_numeric(bad):
+@pytest.mark.parametrize(
+    "bad",
+    [None, True, float("nan"), float("inf"), -1, "", "n/a", "-10-20", "10-20,000",
+     "17.6e-1", "10-20 extra", "20-10", "1,000"],
+)
+def test_range_rejects_partial_or_unsupported_figures(bad):
     with pytest.raises(ValueError):
-        _lead_range(bad)
+        _range(bad)
 
 
-def test_lead_range_accepts_plain_and_numpy_numbers():
+@pytest.mark.parametrize(
+    "bad",
+    ["17.6e-1 (range 8.9-23.3)", "17.6", "17.6 (range 8.9-23.3) x",
+     "-17.6 (range 8.9-23.3)", "30 (range 8.9-23.3)", None, float("nan")],
+)
+def test_land_cost_rejects_anything_but_average_and_range(bad):
+    with pytest.raises(ValueError):
+        _land_cost(bad)
+
+
+@pytest.mark.parametrize(
+    "bad",
+    ["computed; -52.7-56.8 % of C02, scopes", "computed; 52.7-56.8e1 % of C02, x",
+     "computed; 52.7-56.8 % of C02x", "computed, 52.7-56.8 % of C02, x", "no share",
+     "a; 52.7-56.8 % of C02; 5.27-5.68 % of C02", None],
+)
+def test_share_rejects_signed_or_unanchored_values(bad):
+    with pytest.raises(ValueError):
+        _share_of_c02(bad)
+
+
+def test_parsers_accept_the_recorded_forms_and_numpy_numbers():
     np = pytest.importorskip("numpy")
-    assert _lead_range(np.int32(20)) == (20.0, 20.0)
-    assert _lead_range(np.float64(17.6)) == (17.6, 17.6)
-    assert _lead_range(17) == (17.0, 17.0)
-    assert _lead_range("17.6 (range 8.9-23.3)") == (17.6, 17.6)
-    assert _lead_range("10-20") == (10.0, 20.0)
-    assert _lead_range(" 9.3 - 10.0") == (9.3, 10.0)
+    assert _range(np.int32(20)) == (20.0, 20.0)
+    assert _range(np.float64(17.6)) == (17.6, 17.6)
+    assert _range(17) == (17.0, 17.0)
+    assert _range("10-20") == (10.0, 20.0)
+    assert _range(" 9.3 - 10.0") == (9.3, 10.0)
+    assert _land_cost("17.6 (range 8.9-23.3)") == (17.6, (8.9, 23.3))
+    assert _share_of_c02("x (9.279-10.000); 52.7-56.8 % of C02, scopes") == (52.7, 56.8)
     with pytest.raises(ValueError):
-        _lead_range(np.float32("nan"))
+        _range(np.float32("nan"))
