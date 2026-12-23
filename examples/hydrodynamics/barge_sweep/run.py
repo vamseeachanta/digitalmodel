@@ -1,7 +1,7 @@
 # # Copyright (c) 2024 Digital Model Project
 # # Licensed under the MIT License. See LICENSE file for details.
 
-"""Run the #5908 barge sweep: L = 40-70 m, weight, GM, roll RAO peak and wall time.
+"""Run the #5908 barge sweep: L = 40-70 m, total lightship, GM, roll RAO peak and wall time.
 
     python examples/hydrodynamics/barge_sweep/run.py --scratch <dir> --output <dir> [--no-rao]
 """
@@ -37,16 +37,18 @@ def main():
     sw.write_csv(rows, args.output / "sweep.csv")
     example = bs.estimate(bs.BargeInput(LENGTHS[0], BEAM, DEPTH, DRAFT)).to_dict()
     first, last = rows[0], rows[-1]
-    answer = (f"Lightship steel rises from {first['lightship_t']:.0f} t at {first['length_m']:.0f} m to "
-              f"{last['lightship_t']:.0f} t at {last['length_m']:.0f} m (B {BEAM:g} m, D {DEPTH:g} m, "
-              f"T {DRAFT:g} m); GM at the stated loading is {min(r['gm_m'] for r in rows):.2f}-"
-              f"{max(r['gm_m'] for r in rows):.2f} m. The rule-minimum estimate is below all four public "
-              f"lightship weights (published/estimate {summary['min_ratio']}-{summary['max_ratio']}).")
+    answer = (f"Indicative estimate, not verified rule minima: total lightship (steel plus 5 % outfit) rises "
+              f"from {first['lightship_t']:.0f} t at {first['length_m']:.0f} m to {last['lightship_t']:.0f} t at "
+              f"{last['length_m']:.0f} m (steel alone {first['steel_t']:.0f}-{last['steel_t']:.0f} t; B {BEAM:g} m, "
+              f"D {DEPTH:g} m, T {DRAFT:g} m); GM at the stated loading is {min(r['gm_m'] for r in rows):.2f}-"
+              f"{max(r['gm_m'] for r in rows):.2f} m. The estimate is below all four public lightship weights "
+              f"(published/estimate {summary['min_ratio']}-{summary['max_ratio']}). B/D = {BEAM / DEPTH:.2f} "
+              "exceeds the approximately 4 of ABS 3-2-1/1, so this hull form would be specially considered.")
     meta = {"answer": answer,
             "sweep_note": ("Loading: draft T with deck cargo making up the displacement, cargo centroid 2.0 m "
                            "above deck (stated). Roll RAO is beam seas, potential flow only (no viscous roll "
-                           "damping), so the peak is bounded by the 0.05 rad/s grid and overstates the "
-                           "physical response. Times are on " + platform.machine() + f" with {os.cpu_count()} "
+                           "damping), so the peak is the largest sample on the 0.05 rad/s grid; the physical "
+                           "peak is not established without viscous damping. Times are on " + platform.machine() + f" with {os.cpu_count()} "
                            "cores; rao_s is the Capytaine solve, wall_s the whole variant.")}
     sw.write_html(rows, checks, summary, hydro_rows, example, args.output / "sweep.html", meta)
     results = {"answer": answer, "rule": bs.RULE, "assumptions": bs.ASSUMPTIONS, "sweep": rows,

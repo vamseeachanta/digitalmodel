@@ -31,19 +31,35 @@ OMEGA_RAD_S = [round(0.2 + 0.05 * i, 2) for i in range(37)]  # 0.20-2.00 rad/s
 HEADINGS_DEG = [0, 90]  # wave propagation along +x (head/following) and beam
 
 
+REFERENCE_FIELDS = ("name", "type", "source", "length_m", "beam_m", "depth_m", "draft_m", "lightship_t")
+
+
 def weight_check(references, **overrides):
-    """Estimate vs published lightship for each reference; ratio published/estimate."""
+    """Estimate vs published lightship for each reference; ratio published/estimate.
+
+    A reference missing a field, or with a non-finite or non-positive lightship,
+    raises ``ValueError`` naming the reference and the field.
+    """
     rows = []
+    if not references:
+        raise ValueError("weight_check needs at least one reference")
     for ref in references:
+        missing = [k for k in REFERENCE_FIELDS if k not in ref]
+        if missing:
+            raise ValueError(f"reference {ref.get('name', '?')!r} lacks {', '.join(missing)}")
+        light = ref["lightship_t"]
+        if isinstance(light, bool) or not isinstance(light, (int, float, np.integer, np.floating)) \
+                or not math.isfinite(light) or light <= 0:
+            raise ValueError(f"reference {ref['name']!r}: lightship_t must be a finite positive number")
         inp = bs.BargeInput(ref["length_m"], ref["beam_m"], ref["depth_m"], ref["draft_m"], **overrides)
         est = bs.estimate(inp)
         estimate = est.weights_t["lightship"]
         rows.append({"name": ref["name"], "length_m": ref["length_m"], "beam_m": ref["beam_m"],
-                     "depth_m": ref["depth_m"], "published_lightship_t": ref["lightship_t"],
+                     "depth_m": ref["depth_m"], "published_lightship_t": float(light),
                      "estimated_lightship_t": estimate, "band_low_t": est.weight_band_t[0],
                      "band_high_t": est.weight_band_t[1],
-                     "ratio_published_to_estimate": round(ref["lightship_t"] / estimate, 3),
-                     "within_band": est.weight_band_t[0] <= ref["lightship_t"] <= est.weight_band_t[1],
+                     "ratio_published_to_estimate": round(float(light) / estimate, 3),
+                     "within_band": bool(est.weight_band_t[0] <= light <= est.weight_band_t[1]),
                      "type": ref["type"], "source": ref["source"]})
     ratios = np.array([r["ratio_published_to_estimate"] for r in rows])
     errors = 1 / ratios - 1  # (estimate - published) / published
