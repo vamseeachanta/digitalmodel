@@ -42,7 +42,7 @@ Table 2. Rack-3 rear temperatures. Measured: 2-hour mean of the door-closed NetB
 | 40 | -1.19 | oscillatory | n/a | 3.31 | n/a | n/a | n/a | unresolved | unresolved |
 | 42 | -2.64 | oscillatory | n/a | 2.39 | n/a | n/a | n/a | unresolved | unresolved |
 
-Table 3. Fine-grid error against the 1.5 K band, k = 2.0 (screening rule of this PR: U_num = GCI with factor 1.25 and order capped at 2, halved; no input or probe-placement uncertainty). A sequence with no grid order (oscillatory or divergent) gives no U_num and the test is unresolved; its 3 x spread is shown as a diagnostic only. Mean bias -2.01 K against 0.5 K: unresolved (k u_D alone = 1.15 K). Mean |E| 2.46 K, RMS 3.41 K, max |E| 8.13 K. Sensors whose |E| exceeds 1.5 K + k u_val: 20U (with the diagnostic 3 x spread: 20U, 38U). Rung: fail.
+Table 3. Fine-grid error against the 1.5 K band, k = 2.0 (screening rule of this PR: U_num = GCI with factor 1.25 and order capped at 2 (shown); u_num = U_num / 2 enters u_val; no input or probe-placement uncertainty). A sequence with no grid order (oscillatory or divergent) gives no U_num and the test is unresolved; its 3 x spread is shown as a diagnostic only. Mean bias -2.01 K against 0.5 K: unresolved (k u_D alone = 1.15 K). Mean |E| 2.46 K, RMS 3.41 K, max |E| 8.13 K. Sensors whose |E| exceeds 1.5 K + k u_val: 20U (with the diagnostic 3 x spread: 20U, 38U). Rung: fail.
 
 | Temperature set | Bias (K) | Mean abs error (K) | Max abs error (K) | Sensors within 1.5 K |
 |---|---:|---:|---:|---:|

@@ -931,8 +931,8 @@ def write_tables(cfg: dict, out: dict) -> None:
                          f"{r['check_alt_accuracy']['verdict']} |")
         b = c["mean_bias"]
         lines += ["", f"Table 3. Fine-grid error against the 1.5 K band, k = {cfg['band']['coverage_k']} "
-                  "(screening rule of this PR: U_num = GCI with factor 1.25 and order capped at 2, halved; "
-                  "no input or probe-placement uncertainty). A sequence with no grid order (oscillatory or "
+                  "(screening rule of this PR: U_num = GCI with factor 1.25 and order capped at 2 (shown); "
+                  "u_num = U_num / 2 enters u_val; no input or probe-placement uncertainty). A sequence with no grid order (oscillatory or "
                   "divergent) gives no U_num and the test is unresolved; its 3 x spread is shown as a diagnostic "
                   "only. "
                   f"Mean bias {_f(b['E'])} K against 0.5 K: {b['verdict']} (k u_D alone = {_f(b['k_u_D'])} K). "

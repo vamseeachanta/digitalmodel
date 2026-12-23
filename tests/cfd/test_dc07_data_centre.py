@@ -426,3 +426,10 @@ def test_finish_refuses_a_depleted_record(tmp_path, monkeypatch):
 def test_stored_record_holds_all_five_runs():
     d = json.loads(RESULTS_PATH.read_text(encoding="utf-8"))
     assert sorted(d["runs"]) == sorted(dc.RUNS) and "comparison" in d
+
+
+def test_table3_caption_names_the_full_gci_and_its_half():
+    text = (dc.DOC / "results.md").read_text(encoding="utf-8")
+    caption = next(line for line in text.splitlines() if line.startswith("Table 3."))
+    assert "U_num = GCI with factor 1.25 and order capped at 2 (shown)" in caption
+    assert "u_num = U_num / 2" in caption and "halved" not in caption
