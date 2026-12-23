@@ -719,3 +719,92 @@ def test_unmasked_numpy_coordinate_is_exported(tmp_path, writer, case):
     ][case]
     info = writer(_one(((0, 0, 0), (1, 0, 0), third), "triangle", range(3)), tmp_path / "f")
     assert info.get("facets", info.get("triangles")) == 1
+
+
+@pytest.mark.parametrize("writer", [write_stl, write_gltf])
+@pytest.mark.parametrize("case", ["index", "ns", "ps"])
+def test_temporal_input(tmp_path, writer, case):
+    """A NumPy duration is not an index and a timestamp is not a length.
+
+    np.timedelta64 is registered as numbers.Integral and int() gives its
+    count, so (0, 1, timedelta64(2, "ns")) selected vertex 2; datetime64
+    .item() gives an integer count for units finer than microseconds, so
+    1 ns (= 1000 ps) after the epoch became Y = 1 or 1000 m.
+    """
+    np = pytest.importorskip("numpy")
+    y, i = 1, 2
+    if case == "index":
+        i = np.timedelta64(2, "ns")
+    else:
+        y = np.datetime64(1, "ns") if case == "ns" else np.datetime64(1000, "ps")
+    g = _one(((0, 0, 0), (1, 0, 0), (0, y, 0)), "triangle", (0, 1, i))
+    path = tmp_path / "face"
+    with pytest.raises(CadExportError):
+        writer(g, path)
+    assert not path.exists()
+
+
+@pytest.mark.parametrize("writer", [write_stl, write_gltf])
+@pytest.mark.parametrize("case", ["td_coord", "array_ns", "obj_dt", "row_dt"])
+def test_temporal_coordinate_forms(tmp_path, writer, case):
+    """Durations and timestamps refuse in every wrapping: a timedelta64
+    coordinate, a 0-d datetime64 array, a 0-d object array holding one, and
+    a datetime64 row."""
+    np = pytest.importorskip("numpy")
+    y = {
+        "td_coord": np.timedelta64(1, "ns"),
+        "array_ns": np.array(np.datetime64(1, "ns")),
+        "obj_dt": np.array(np.datetime64(1, "ns"), dtype=object),
+        "row_dt": None,
+    }[case]
+    if case == "row_dt":
+        pts = ((0, 0, 0), (1, 0, 0), np.array([0, 1, 0], dtype="datetime64[ns]"))
+    else:
+        pts = ((0, 0, 0), (1, 0, 0), (0, y, 0))
+    g = _one(pts, "triangle", (0, 1, 2))
+    path = tmp_path / "face"
+    with pytest.raises(CadExportError):
+        writer(g, path)
+    assert not path.exists()
+
+
+@pytest.mark.parametrize("writer", [write_stl, write_gltf])
+@pytest.mark.parametrize("case", ["int32_index", "float_array", "obj_fraction", "int32_row"])
+def test_temporal_controls_still_export(tmp_path, writer, case):
+    """Numeric controls keep giving one 0.5 m^2 triangle."""
+    from fractions import Fraction
+    np = pytest.importorskip("numpy")
+    i, pts = 2, ((0, 0, 0), (1, 0, 0), (0, 1, 0))
+    if case == "int32_index":
+        i = np.int32(2)
+    elif case == "float_array":
+        pts = ((0, 0, 0), (1, 0, 0), (0, np.array(1.0), 0))
+    elif case == "obj_fraction":
+        pts = ((0, 0, 0), (1, 0, 0), (0, np.array(Fraction(1), dtype=object), 0))
+    else:
+        pts = ((0, 0, 0), (1, 0, 0), np.array([0, 1, 0], dtype=np.int32))
+    g = _one(pts, "triangle", (0, 1, i))
+    path = tmp_path / ("face.stl" if writer is write_stl else "face.gltf")
+    info = writer(g, path)
+    assert path.exists()
+    if writer is write_stl:
+        assert info["facets"] == 1
+        v = struct.unpack("<9f", path.read_bytes()[96:132])
+        a, b, c = v[0:3], v[3:6], v[6:9]
+        u = [b[k] - a[k] for k in range(3)]
+        w = [c[k] - a[k] for k in range(3)]
+        cr = (u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0])
+        assert math.hypot(*cr) / 2 == 0.5  # |(1,0,0) x (0,1,0)| / 2
+
+
+@pytest.mark.parametrize("writer", [write_stl, write_gltf])
+@pytest.mark.parametrize("case", ["nat", "missing_column"])
+def test_temporal_nat_and_missing_column(tmp_path, writer, case):
+    """NaT (not-a-time) and a row with a missing column both refuse."""
+    np = pytest.importorskip("numpy")
+    last = (0, np.datetime64("NaT", "ns"), 0) if case == "nat" else (0, np.timedelta64(1, "ns"))
+    g = _one(((0, 0, 0), (1, 0, 0), last), "triangle", (0, 1, 2))
+    path = tmp_path / "face"
+    with pytest.raises(CadExportError):
+        writer(g, path)
+    assert not path.exists()

@@ -23,7 +23,8 @@ within 0.02 rad of each other, in the input and as stored. Each exact coordinate
 Decimal) is rounded once to binary32, not through binary64 first; text
 points and coordinates (also inside a zero-dimensional NumPy array) are
 refused, not parsed; complex coordinates are refused, not truncated; a mapping
-or set is not a point. Point
+or set is not a point; a NumPy datetime64 or timedelta64 is a time, not a
+length or an index, and is refused. Point
 indices shall lie in 0 <= i < len(points). Areas and STL normals
 are computed from the float32 coordinates that are written, so a triangle
 that collapses on rounding (e.g. two vertices 0.01 m apart near x = 1e6 m,
@@ -48,6 +49,7 @@ import base64
 import json
 import math
 import numbers
+import operator
 import struct
 from collections.abc import Mapping, MappingView, Set
 from decimal import Decimal
@@ -79,12 +81,26 @@ def _scalar(x):
     A masked value (``np.ma.masked``, or a 0-d masked array with mask True) is
     missing: ``.item()`` would return the hidden value or 0, so it is refused.
     """
+    _refuse_temporal(x)
     if (not isinstance(x, (numbers.Number, str, bytes)) and getattr(x, "ndim", None) == 0
             and callable(getattr(x, "item", None))):
         if bool(getattr(x, "mask", False)):
             raise CadExportError(f"coordinate {x!r} is missing (masked)")
-        return x.item()
+        x = x.item()
+        _refuse_temporal(x)  # a 0-d object array may hold a datetime64
     return x
+
+
+def _refuse_temporal(x) -> None:
+    """Refuse a NumPy datetime64 or timedelta64 value, scalar or array.
+
+    timedelta64 is registered as ``numbers.Integral`` and ``int()`` gives its
+    count, and ``datetime64.item()`` gives an integer count for units finer
+    than microseconds, so a time would otherwise be read as a length in m.
+    """
+    kind = getattr(getattr(x, "dtype", None), "kind", None)
+    if kind in ("M", "m"):
+        raise CadExportError(f"coordinate {x!r} is a time or duration, not a length")
 
 
 def _exact(point) -> list[Fraction]:
@@ -320,13 +336,18 @@ def _checked_indices(indices, count: int) -> list[int]:
     Python would read a negative index from the end of the point list (and the
     glTF remap would then reorder vertices), so it refuses the export here as
     ``models.normalized_geometry`` refuses it for read geometry. NumPy integer
-    indices are accepted; bool, float and other non-integers are not.
+    indices are accepted; bool, float, a NumPy duration and other values
+    without ``__index__`` are not.
     """
     out = []
     for i in indices:
         if isinstance(i, bool) or not isinstance(i, numbers.Integral):
             raise CadExportError(f"point index {i!r} is not an integer")
-        i = int(i)
+        # np.timedelta64 is registered as Integral but has no __index__.
+        try:
+            i = operator.index(i)
+        except TypeError as exc:
+            raise CadExportError(f"point index {i!r} is not an integer") from exc
         if not 0 <= i < count:
             raise CadExportError(f"point index {i} is outside 0..{count - 1}")
         out.append(i)
