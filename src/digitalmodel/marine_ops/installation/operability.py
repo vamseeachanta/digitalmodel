@@ -213,7 +213,25 @@ def weather_window_operability(
     -------
     float
         Operability percentage (0–100).
+
+    Raises
+    ------
+    ValueError
+        If ``scatter_counts`` does not have shape (n_hs, n_tp), or holds a
+        non-finite or negative occurrence count (#6013).
     """
+    scatter_counts = np.asarray(scatter_counts, dtype=float)
+    expected_shape = (len(scatter_hs), len(scatter_tp))
+    if scatter_counts.shape != expected_shape:
+        raise ValueError(
+            f"scatter_counts shape {scatter_counts.shape} does not match the "
+            f"(n_hs, n_tp) bins {expected_shape}"
+        )
+    if not np.all(np.isfinite(scatter_counts)):
+        raise ValueError("scatter_counts must be finite (no NaN or inf)")
+    if np.any(scatter_counts < 0):
+        raise ValueError("scatter_counts must be non-negative occurrence counts")
+
     total = np.sum(scatter_counts)
     if total == 0:
         return 0.0

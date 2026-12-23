@@ -180,3 +180,62 @@ class TestWeatherWindowOperability:
         )
         pct = weather_window_operability(op, hs, tp, counts)
         assert pct == pytest.approx(0.0)
+
+
+class TestWeatherWindowCountValidation:
+    """Occurrence counts are finite, non-negative and match the bins (#6013)."""
+
+    @staticmethod
+    def _limit_2m() -> OperabilityResult:
+        return OperabilityResult(
+            hs_limit_m=2.0,
+            tp_limits_s=np.array([2.0]),
+            governing_criterion="crane_tip_heave",
+            operability_pct=0.0,
+            details={},
+        )
+
+    def test_nan_count_is_refused(self):
+        counts = np.array([[10.0, np.nan], [5.0, 10.0]])
+        with pytest.raises(ValueError, match="finite"):
+            weather_window_operability(
+                self._limit_2m(), np.array([1.0, 3.0]), np.array([6.0, 8.0]), counts
+            )
+
+    def test_inf_count_is_refused(self):
+        counts = np.array([[10.0, np.inf], [5.0, 10.0]])
+        with pytest.raises(ValueError, match="finite"):
+            weather_window_operability(
+                self._limit_2m(), np.array([1.0, 3.0]), np.array([6.0, 8.0]), counts
+            )
+
+    def test_negative_count_is_refused(self):
+        # Without the check the -5 cancels the 3 m row: 20 / 20 = 100 %.
+        counts = np.array([[10, 10], [-5, 5]])
+        with pytest.raises(ValueError, match="non-negative"):
+            weather_window_operability(
+                self._limit_2m(), np.array([1.0, 3.0]), np.array([6.0, 8.0]), counts
+            )
+
+    @pytest.mark.parametrize("shape", [(2, 3), (3, 2), (4,), (0, 0)])
+    def test_count_shape_must_match_bins(self, shape):
+        counts = np.ones(shape)
+        with pytest.raises(ValueError, match="shape"):
+            weather_window_operability(
+                self._limit_2m(), np.array([1.0, 3.0]), np.array([6.0, 8.0]), counts
+            )
+
+    @pytest.mark.parametrize("dtype", [np.int32, np.int64, np.float32])
+    def test_numpy_count_dtypes_accepted(self, dtype):
+        # 1 m row operable, 3 m row not: 20 / 30 = 66.67 %.
+        counts = np.array([[10, 10], [5, 5]], dtype=dtype)
+        pct = weather_window_operability(
+            self._limit_2m(), np.array([1.0, 3.0]), np.array([6.0, 8.0]), counts
+        )
+        assert pct == pytest.approx(200.0 / 3.0)
+
+    def test_nested_list_counts_accepted(self):
+        pct = weather_window_operability(
+            self._limit_2m(), np.array([1.0, 3.0]), np.array([6.0, 8.0]), [[10, 10], [5, 5]]
+        )
+        assert pct == pytest.approx(200.0 / 3.0)
