@@ -59,6 +59,7 @@ paths = [
     "tests/code_checks/test_pipe_bending_capacity.py",
     "tests/code_checks/test_pipe_pressure_resistance_patterns.py",
     "tests/code_checks/test_plan_appraisal.py",
+    "tests/code_checks/test_plan_appraisal_report.py",
     "tests/code_checks/test_report_lint.py",
     "tests/code_checks/test_shell_report_example.py",
     "tests/code_checks/test_stored_energy.py",
