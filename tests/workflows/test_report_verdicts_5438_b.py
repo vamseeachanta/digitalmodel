@@ -841,3 +841,18 @@ def test_field_screening_cable_drop_just_over_limit_and_no_flowline_size():
                                           "selected": None, "passes": False}]))
     assert "| - |" not in flow
     assert "none pass | not evaluated | not evaluated" in flow
+
+
+def test_ffs_missing_governing_criterion_reads_not_evaluated():
+    # PRO-122 left open: a decision with no governing criterion showed an
+    # empty "Governing Criterion" cell (#5438).
+    for missing in ({}, {"governing_criterion": None}, {"governing_criterion": "  "}):
+        text = _ffs_html(dict(verdict="REPAIR", rsf=0.8, rsf_a=0.9,
+                              level1_verdict="FAIL", level2_verdict="FAIL", **missing))
+        assert "Governing Criterion Not evaluated" in text
+
+
+def test_ffs_supplied_governing_criterion_is_shown():
+    text = _ffs_html(dict(verdict="REPAIR", rsf=0.8, rsf_a=0.9, level1_verdict="FAIL",
+                          level2_verdict="FAIL", governing_criterion="RSF < RSFa"))
+    assert "Governing Criterion RSF &lt; RSFa" in text
