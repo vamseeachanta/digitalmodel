@@ -90,20 +90,37 @@ class PowerCurve:
         """Power curve at site density (IEC 61400-12-1, pitch regulated).
 
         A turbine at density ``rho`` sees the same power at speed V as the
-        reference curve at V (rho / rho_ref)^(1/3); the curve is re-tabulated
-        on the same speed points and capped at rated power. The thrust
-        coefficient is kept as a function of the actual speed (screening
-        simplification; it matters above rated, where pitch control acts).
-        A speed whose V_eq falls below the reference table gets zero power, as
-        in :meth:`power` (for rho < rho_ref the site turbine cuts in later).
+        reference curve at V_eq = V (rho / rho_ref)^(1/3), capped at rated
+        power. The site table holds the reference speed points plus each
+        reference point mapped to site speed (V_ref / factor), so linear
+        interpolation of the returned curve equals the reference curve at V_eq
+        everywhere, not only on the table points.
+
+        For rho < rho_ref the site turbine cuts in later, at
+        V_min = V_ref,0 / factor; the table starts there, so :meth:`power`
+        gives zero below it (and the thrust coefficient is that of a parked
+        rotor). The thrust coefficient is otherwise kept as a function of the
+        actual speed (screening simplification; it matters above rated, where
+        pitch control acts).
         """
         rho = float(rho)
         if not (np.isfinite(rho) and rho > 0.0):
             raise ValueError(f"air density must be finite and positive, got {rho}")
-        v_eq = self.wind_speed * (rho / self.rho_ref) ** (1.0 / 3.0)
+        factor = (rho / self.rho_ref) ** (1.0 / 3.0)
+        lo = max(float(self.wind_speed[0]), float(self.wind_speed[0]) / factor)
+        hi = self.cut_out
+        if lo > hi:
+            raise ValueError(f"air density {rho} puts site cut-in {lo:.3f} m/s above cut-out")
+        mapped = self.wind_speed / factor
+        u = np.concatenate([self.wind_speed, mapped, [lo]])
+        u = np.unique(u[(u >= lo) & (u <= hi)])
+        # drop points closer than 1e-9 m/s (rounding duplicates of a knot)
+        u = u[np.concatenate([[True], np.diff(u) > 1e-9])]
+        # u >= lo, so v_eq >= the first reference speed; clip only rounding
+        v_eq = np.maximum(u * factor, self.wind_speed[0])
         p = np.minimum(np.interp(v_eq, self.wind_speed, self.power_kw, left=0.0), self.rated_kw)
-        c = self.ct.copy()
-        return PowerCurve(self.wind_speed.copy(), p, c, self.rotor_diameter_m, self.hub_height_m,
+        c = np.interp(u, self.wind_speed, self.ct)
+        return PowerCurve(u, p, c, self.rotor_diameter_m, self.hub_height_m,
                           self.rated_kw, rho, self.name, dict(self.meta, density=rho))
 
     # --- energy -----------------------------------------------------------
