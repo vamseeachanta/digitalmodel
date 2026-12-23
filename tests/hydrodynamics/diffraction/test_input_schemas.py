@@ -449,3 +449,17 @@ class TestControlSurfaceSpecValidation:
         spec.to_yaml(new)
         saved = yaml.safe_load(new.read_text())["vessel"]["control_surface"]
         assert saved == {"type": "mesh", "mesh_file": "cs.gdf"}
+
+
+@pytest.mark.parametrize("section", ["control_surface", "free_surface_zone"])
+@pytest.mark.parametrize("filename", [None, "", "   "])
+def test_explicit_auxiliary_mesh_requires_path(section, filename):
+    from digitalmodel.hydrodynamics.diffraction.input_schemas import DiffractionSpec
+
+    data = yaml.safe_load((FIXTURES_DIR / "spec_ship_raos.yml").read_text())
+    owner = data["vessel"] if section == "control_surface" else data
+    owner[section] = {"type": "mesh"}
+    if filename is not None:
+        owner[section]["mesh_file"] = filename
+    with pytest.raises(ValidationError, match=rf"{section}.*mesh_file"):
+        DiffractionSpec.model_validate(data)

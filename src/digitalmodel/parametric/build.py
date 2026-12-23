@@ -49,5 +49,23 @@ def build_atlas_from_registry(
         content_fingerprint=refresh.content_fingerprint(workflow_id, repo_root),
     )
     atlas.provenance["content_fingerprint_scheme"] = refresh.FINGERPRINT_SCHEME
-    atlas.save(atlas_root or (repo_root / "atlases"))
+    _save_gated(atlas, Path(atlas_root or (repo_root / "atlases")))
     return atlas
+
+
+FAILED_BUILDS = ".failed-builds"
+
+
+def _save_gated(atlas: Atlas, root: Path) -> Path:
+    """Save the build; only a build that passes validation touches the live atlas.
+
+    A failed build is written under ``<root>/.failed-builds/`` as evidence and
+    never touches ``<root>/<basename>/`` or its ``default.txt``. The atlas id
+    hashes the generator inputs and the content fingerprint, not the generator
+    code, so a failed rebuild can share the id of the live atlas; saving it
+    there first would overwrite the live files (review r4, #2122). Returns the
+    directory written.
+    """
+    if atlas.validation.get("passes") is True:
+        return atlas.save(root)
+    return atlas.save(Path(root) / FAILED_BUILDS)
