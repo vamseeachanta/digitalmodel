@@ -13,7 +13,7 @@ def _usable(x: Any) -> bool:
 
 def evaluate_gate(gate_id: str, *, demand: float | None, reference: float | None, tolerance: float,
                   unit: str = "", note: str = "") -> dict[str, Any]:
-    """deviation = (demand - reference) / |reference|; PASS when |deviation| <= tolerance.
+    """deviation = (demand - reference) / |reference|; PASS when |deviation| <= tolerance + 1e-12.
 
     A missing, non-finite or zero reference gives NOT_EVALUATED, never PASS.
     """

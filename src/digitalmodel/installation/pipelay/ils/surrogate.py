@@ -1,8 +1,9 @@
 """Explainable surrogate: end-equation strain times a fitted polynomial correction.
 
 ``ln(strain / end-equation strain)``, with the end equations of
-:mod:`end_strain`, is a second- or third-order polynomial in scaled
-inputs. Coefficients are plain numbers in ``data/surrogate.json``; prediction
+:mod:`end_strain`, is a polynomial of degree 1 to 4 in scaled inputs,
+chosen per target when it is fitted (shipped fits: degree 3 for the
+overbend, degree 4 for the sagbend). Coefficients are plain numbers in ``data/surrogate.json``; prediction
 needs NumPy only. The surrogate refuses any input outside the box it was
 fitted on and any result above the strain it was fitted up to.
 """

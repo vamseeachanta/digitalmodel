@@ -37,7 +37,7 @@ _METHODS = {
     ),
     "tension_references": (
         "Te_top = T_vertical - W_ring; chain equilibrium down riser and stack",
-        "N", "weight", "Stack fluid is already in mass; stack bore area is zero.",
+        "N", "weight", "Stack fluid is already in mass; no separate stack contents density, even for a positive bore.",
     ),
     "tensioned_beam_periods": (
         "(Kb + Kg + K_spring)*q = omega**2*M*q; period = 2*pi/omega",

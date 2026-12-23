@@ -133,17 +133,14 @@ Summary statistics for all processed conditions.
 ### 1. Basic Usage
 
 ```python
-from digitalmodel.structural.fatigue_analysis.load_scaling import LoadScaler
+from digitalmodel.structural.fatigue_apps.load_scaling import LoadScalingProcessor
 
-# Initialize the scaler
-scaler = LoadScaler(
-    reference_seastates_path="input/reference_seastates.csv",
-    fatigue_conditions_path="input/fatigue_conditions.csv",
-    output_dir="output/scaled_loads"
-)
+# The YAML configuration names the reference seastates, fatigue conditions
+# and output directory
+processor = LoadScalingProcessor("config.yml")
 
-# Process all conditions
-summary = scaler.process_all_conditions()
+# Load inputs, scale every case and save the outputs
+processor.run()
 ```
 
 ### 2. Command Line Interface
@@ -290,7 +287,7 @@ The load scaling module outputs are designed to feed directly into the next stag
 scaled_loads_dir = "output/scaled_loads/"
 
 # Input to Rainflow Counting
-from digitalmodel.structural.fatigue_analysis.rainflow_counting import RainflowCounter
+from digitalmodel.structural.fatigue_apps.rainflow_counting import RainflowCounter
 
 counter = RainflowCounter()
 counter.process_batch(scaled_loads_dir, pattern="*.npz")

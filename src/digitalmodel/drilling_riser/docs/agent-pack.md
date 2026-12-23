@@ -17,6 +17,8 @@ Code citations below resolve at the code revision; citations to `docs/registry/i
 
 Accuracy update, 2026-12-18: statements marked `main 205ab782a` were checked against that revision; all other citations keep the code pin above.
 
+Accuracy update, 2026-12-23 (main 552f33db0): the static screen no longer assumes one constant tension. `solve_static_response`, `compute_operating_envelope`, `watch_circle_limit` and `drift_off_screen` need exactly one of `bottom_tension_n` (effective tension varying linearly from the lower to the upper flex joint, solved by finite differences with Richardson extrapolation) or `constant_tension=True` (the exponential closed form); a call with neither is refused (#4860). The constant-tension statements in sections 1, 2 and 4 and the closed-form expectations of V1 to V3 hold only with `constant_tension=True`, which the V1 to V3 tests pass. [src/digitalmodel/drilling_riser/riser_response.py:L24-L55] [src/digitalmodel/drilling_riser/riser_response.py:L178-L226] [src/digitalmodel/drilling_riser/envelope.py:L380-L391] [src/digitalmodel/drilling_riser/drift_off.py:L164-L198] [src/digitalmodel/drilling_riser/drift_off.py:L215-L258] [tests/drilling_riser/test_riser_response.py:L43-L73]
+
 ## 1. Purpose and scope
 
 The component adapter normalises CSV records, the assembly model expands component counts, and the stack-up workflow writes an effective-tension profile and scalar sizing results. [src/digitalmodel/drilling_riser/adapter.py:L119-L197] [src/digitalmodel/drilling_riser/assembly.py:L74-L180] [src/digitalmodel/drilling_riser/workflow.py:L32-L76]

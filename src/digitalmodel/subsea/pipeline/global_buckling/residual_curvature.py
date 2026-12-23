@@ -57,7 +57,8 @@ check:
     index   = gamma_eps gamma_F gamma_c eps / eps_c
 
 It reproduces DNV's Sesam worked example (D 600 mm, t 28 mm, f_y 384 MPa,
-11.91 MPa net: eps_c = 4.186 %).  The minimum sustained internal pressure is
+alpha_h 0.93, alpha_gw 0.87, 11.91 MPa net: eps_c = 4.186 %; the class
+defaults alpha_h 0.92 and alpha_gw 1.0 give 4.890 % for the same pipe).  The minimum sustained internal pressure is
 an input of the criterion; the solver screens each state with
 min(p_min, actual internal pressure of that state), so lay and pressure-ramp
 states do not borrow the operating pressure.  The solver's

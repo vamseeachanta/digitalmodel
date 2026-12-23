@@ -44,7 +44,7 @@ def load_and_solve_statics(master_path: Path):
 
 # ---------------------------------------------------------------- dynamics (G4 sensitivity)
 def set_time_step(model, dt_s: float) -> None:
-    """Implicit constant time step (s); the log interval is raised to the step if smaller."""
+    """Implicit constant time step (s). The log interval is not changed; use ``set_log_interval``."""
     g = model.general
     g.ImplicitUseVariableTimeStep = "No"
     g.ImplicitConstantTimeStep = dt_s

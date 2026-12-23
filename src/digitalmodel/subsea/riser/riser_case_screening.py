@@ -402,13 +402,15 @@ def build_calc_note(
     lines.append("")
     lines.append("```")
     lines.append("p_b          = 0.45 * (SMYS + SMTS) * ln(OD / (OD - 2t))")
-    lines.append("F_d_corr     = sqrt(max(F_d^2 - ((p_i - p_e) / p_b)^2, 0))")
+    lines.append("p_cap        = p_b if p_i >= p_e, otherwise p_c (collapse)")
+    lines.append("F_d_corr     = sqrt(max(F_d^2 - ((p_i - p_e) / p_cap)^2, 0))")
     lines.append("utilisation  = (|T| / T_y + |M| / M_y) / F_d_corr")
     lines.append("T_y = SMYS * A,   M_y = (pi/4) * SMYS * (D - t)^2 * t")
     lines.append("```")
     lines.append("")
-    lines.append("Reference: API STD 2RD, Section 5 (LRFD). The combined check "
-                 "reproduces the legacy `APISTD2RDAnalyzer` Method 1 utilisation "
+    lines.append("Reference: API STD 2RD, Section 5 (LRFD). For net internal "
+                 "pressure the combined check reproduces the legacy "
+                 "`APISTD2RDAnalyzer` Method 1 utilisation "
                  "(cross-validated to machine precision).")
     lines.append("")
     return "\n".join(lines)

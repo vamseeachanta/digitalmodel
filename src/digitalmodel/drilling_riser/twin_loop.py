@@ -16,9 +16,10 @@ composed gauges into ONE conservative, fail-closed verdict per timestep:
     / INOPERABLE) — a missing / out-of-range operability value fails closed to NO_GO
     BEFORE any classify (never a silent GO); ESCALATE is indeterminate, never a clean
     CAUTION;
-  * the atlas is FROZEN at its build seastate — a rolling ``wave_hs`` above the build Hs
-    puts the operability gauge OUT OF ITS DOMAIN, so the verdict fails closed (the
-    seastate-domain guard) rather than trusting a frozen operability call;
+  * the atlas is FROZEN at its build seastate (built at zero Hs) — a rolling ``wave_hs``
+    above ``hs_ceiling_m`` (default ``STATIC_SCREEN_HS_CEILING_M`` = 1.0 m), or a missing
+    or NaN Hs, puts the operability gauge OUT OF ITS DOMAIN, so the verdict fails closed
+    (the seastate-domain guard) rather than trusting a frozen operability call;
   * drift-off is gated on the lead-time MAGNITUDE (a negative EDS window is NO_GO), not
     the categorical status alone;
   * ``lead_time_s`` is the drift-off physics projection only (``lead_time_margin_s``) —
