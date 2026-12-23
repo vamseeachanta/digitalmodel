@@ -20,6 +20,7 @@ API 653 (tank inspection) — remaining-life and inspection-interval rules.
 
 from __future__ import annotations
 
+import datetime
 import json
 import math
 from dataclasses import asdict, dataclass
@@ -54,6 +55,18 @@ def corrosion_rate_mm_yr(
     if not math.isfinite(years_between) or years_between <= 0.0:
         raise ValueError("years_between must be finite and positive")
     return (previous_mm - current_mm) / years_between
+
+
+def next_inspection_date(last_reading: datetime.date, interval_years: float) -> datetime.date:
+    """Date of the last reading plus the interval, in whole days rounded down.
+
+    A year is 365.25 days. Rounding down never moves the date later.
+    """
+    if not isinstance(last_reading, datetime.date):
+        raise ValueError("last_reading must be a date")
+    if isinstance(interval_years, bool) or not math.isfinite(interval_years) or interval_years < 0.0:
+        raise ValueError("interval_years must be finite and non-negative")
+    return last_reading + datetime.timedelta(days=math.floor(interval_years * 365.25))
 
 
 def plan_inspection(
