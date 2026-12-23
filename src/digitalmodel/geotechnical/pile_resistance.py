@@ -34,6 +34,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, fields
 import math
+import numbers
 
 import numpy as np
 
@@ -41,7 +42,7 @@ from digitalmodel.structural.stress.vm_stress import PipeGeometry
 
 
 def _finite(value: float, name: str, *, nonnegative: bool = True) -> float:
-    if isinstance(value, bool) or not isinstance(value, (float, int)):
+    if isinstance(value, bool) or not isinstance(value, numbers.Real):
         raise ValueError(f'{name} must be a finite number')
     if not math.isfinite(value) or (nonnegative and value < 0):
         raise ValueError(f'{name} must be finite and nonnegative')
