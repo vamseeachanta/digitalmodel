@@ -148,3 +148,50 @@ def test_bad_froude_and_scale_are_refused(bad):
 def test_nan_velocity_is_refused():
     with pytest.raises(ValueError, match="velocity"):
         froude_number(math.nan, 1.0)
+
+
+# Review round 2 (the second reader): roundoff at Fr = 1 and at tiny Fr.
+
+def test_jump_head_loss_at_computed_critical_depth_is_zero():
+    # Fr at critical_depth(0.1) = 0.10064147601466422 m rounds to 0.9999999999999998.
+    yc = critical_depth(0.1)
+    assert froude_number_rectangular(0.1, yc) < 1.0
+    assert flow_regime(froude_number_rectangular(0.1, yc)) == "critical"
+    assert jump_head_loss(0.1, yc) == 0.0
+    assert jump_head_loss(np.int32(2), critical_depth(np.int32(2))) == 0.0
+
+
+def test_jump_head_loss_still_refuses_genuinely_subcritical_inflow():
+    # 1e-6 above critical depth: Fr = (1 + 1e-6)**-1.5, outside the 1e-9 band.
+    with pytest.raises(ValueError, match="supercritical"):
+        jump_head_loss(0.1, critical_depth(0.1) * (1 + 1e-6))
+
+
+@pytest.mark.parametrize("q, root", [
+    # 50-digit solve of E(x) = E(y) on the supercritical branch.
+    (2.0, 0.74153273319076966),
+    (0.2, 0.15975838441803511),
+])
+def test_alternate_depth_next_to_critical_lands_on_other_branch(q, root):
+    y = critical_depth(q) * (1 + 3e-9)
+    assert flow_regime(froude_number_rectangular(q, y)) == "subcritical"
+    x = alternate_depth(q, y)
+    assert x == pytest.approx(root, rel=1e-15)
+    assert x < critical_depth(q)
+    assert flow_regime(froude_number_rectangular(q, x)) == "supercritical"
+    assert specific_energy(q, x) == pytest.approx(specific_energy(q, y), rel=1e-15)
+
+
+@pytest.mark.parametrize("np_type", [np.int32, np.int64, np.float32])
+def test_alternate_depth_numpy_types(np_type):
+    y_alt = alternate_depth(np_type(2), np_type(1))
+    assert isinstance(y_alt, float)
+    assert specific_energy(2.0, y_alt) == pytest.approx(specific_energy(2.0, 1.0), rel=1e-12)
+    assert y_alt < critical_depth(2.0)
+
+
+def test_sequent_depth_of_tiny_discharge_is_positive():
+    # 4 y Fr**2 / (sqrt(1 + 8 Fr**2) + 1) with Fr**2 = 1e-16/9.81 = 1.0194e-17.
+    y2 = sequent_depth(1e-8, 1.0)
+    assert y2 == pytest.approx(2.03873598369e-17, rel=1e-11)
+    assert sequent_depth(1e-8, y2) == pytest.approx(1.0, rel=1e-9)

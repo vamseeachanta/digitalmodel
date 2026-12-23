@@ -20,8 +20,6 @@ from __future__ import annotations
 
 import math
 
-from scipy.optimize import brentq
-
 from digitalmodel.naval_architecture._checks import finite, positive
 
 GRAVITY = 9.81  # m/s^2, the value the OpenFOAM free-surface references use
@@ -86,23 +84,19 @@ def alternate_depth(q: float, y: float, g: float = GRAVITY) -> float:
 
     A supercritical depth gives the subcritical alternate depth and the
     reverse; the critical depth is its own alternate.
+
+    ``E = y + h`` with velocity head ``h = q**2/(2*g*y**2)``, so the cubic
+    ``x**3 - E*x**2 + h*y**2 = 0`` has the root ``x = y``. Factoring it out
+    leaves ``x**2 - h*x - h*y = 0``, whose positive root
+    ``x = (h + sqrt(h**2 + 4*h*y))/2`` is the alternate depth. The closed form
+    has no subtraction of nearly equal energies, so it stays on the correct
+    branch next to the critical depth, where a bracketing solver on ``E``
+    cannot separate the two roots.
     """
-    energy = specific_energy(q, y, g)
+    positive(q=q, y=y, g=g)
     q, y, g = float(q), float(y), float(g)
-    yc = critical_depth(q, g)
-    if math.isclose(y, yc, rel_tol=1e-12):
-        return yc
-
-    def residual(depth: float) -> float:
-        return specific_energy(q, depth, g) - energy
-
-    if y < yc:
-        # E(yc) < E and E(E) > E, so the subcritical root lies in (yc, E).
-        lo, hi = yc, energy
-    else:
-        # At y = q/sqrt(2 g E) the velocity head alone equals E.
-        lo, hi = q / math.sqrt(2.0 * g * energy), yc
-    return float(brentq(residual, lo, hi, xtol=1e-14, rtol=1e-14))
+    h = q * q / (2.0 * g * y * y)
+    return 0.5 * (h + math.sqrt(h * h + 4.0 * h * y))
 
 
 def sequent_depth(q: float, y: float, g: float = GRAVITY) -> float:
@@ -112,19 +106,29 @@ def sequent_depth(q: float, y: float, g: float = GRAVITY) -> float:
     depth after the jump, and that depth gives the supercritical one back.
     """
     fr = froude_number_rectangular(q, y, g)
-    return 0.5 * float(y) * (math.sqrt(1.0 + 8.0 * fr * fr) - 1.0)
+    # Rationalised, (sqrt(1 + 8F**2) - 1)/2 = 4F**2/(sqrt(1 + 8F**2) + 1):
+    # the subtraction loses every digit when 8F**2 is below machine epsilon.
+    f2 = fr * fr
+    return 4.0 * float(y) * f2 / (math.sqrt(1.0 + 8.0 * f2) + 1.0)
 
 
-def jump_head_loss(q: float, y1: float, g: float = GRAVITY) -> float:
+def jump_head_loss(q: float, y1: float, g: float = GRAVITY, rel_tol: float = 1e-9) -> float:
     """Head lost in a jump from depth ``y1``, ``(y2 - y1)**3 / (4*y1*y2)`` (m).
 
     Equals ``E(y1) - E(y2)`` with ``y2`` the Belanger sequent depth.
+
+    Inflow that ``flow_regime`` calls critical (Fr1 within ``rel_tol`` of 1,
+    such as ``y1 = critical_depth(q)``, where Fr1 rounds to 0.9999999999999998)
+    gives the limiting loss of 0 m: the conjugate depths coincide.
 
     Raises:
         ValueError: If ``y1`` is subcritical; a jump needs supercritical inflow.
     """
     fr1 = froude_number_rectangular(q, y1, g)
-    if fr1 < 1.0:
+    regime = flow_regime(fr1, rel_tol=rel_tol)
+    if regime == CRITICAL:
+        return 0.0
+    if regime == SUBCRITICAL:
         raise ValueError(f"a hydraulic jump needs supercritical inflow (Fr1 >= 1), got Fr1 = {fr1}")
     y1 = float(y1)
     y2 = sequent_depth(q, y1, g)
