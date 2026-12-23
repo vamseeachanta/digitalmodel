@@ -195,3 +195,24 @@ def test_refuses_crossing_polygon_whose_turns_pass(tmp_path, writer):
     with pytest.raises(CadExportError, match="opposes the polygon normal"):
         writer(g, tmp_path / "cross")
     assert not (tmp_path / "cross").exists()
+
+
+@pytest.mark.parametrize("writer", [write_stl, write_gltf])
+@pytest.mark.parametrize("order", [(0, 1, 2), (2, 0, 1)])
+def test_refuses_collinear_triangle_that_binary64_cancellation_hides(tmp_path, writer, order):
+    """Review r5 point 1. All three points lie on y = 3x, z = 0 and are exact in
+    float32. Exact double area with a = 1e6: (b - a)(-3a) - (3b - 3a)(-a) = 0.
+    In binary64 the two products near 3e12 m^2 round one step apart,
+    2**(41 - 52) = 2**-11 m^2, so a float cross product is non-zero for order
+    012. The area test is now exact, so both orders are refused."""
+    from fractions import Fraction
+
+    b = 2**-10 + 2**-32
+    pts = tuple((x, 3 * x, 0.0) for x in (1e6, b, 0.0))
+    assert all(struct.unpack("<3f", struct.pack("<3f", *p)) == p for p in pts)
+    a, bf = Fraction(1e6), Fraction(b)
+    assert (bf - a) * (-3 * a) - (3 * bf - 3 * a) * (-a) == 0
+    g = CadGeometry(pts, (GeometryEntity("triangle", order),), M, "obj")
+    with pytest.raises(CadExportError, match="zero-area"):
+        writer(g, tmp_path / "line")
+    assert not (tmp_path / "line").exists()

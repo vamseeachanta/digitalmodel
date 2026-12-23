@@ -10,10 +10,12 @@ polygons; a concave, self-intersecting or non-planar polygon refuses the export
 applied: winding is kept, and a triangle whose stored float32 vertices have
 zero area, in the input or as stored, refuses the export instead of being
 dropped, and so does a triangle whose stored winding is reversed. This holds
-for each fan triangle of a polygon as well as for a standalone triangle. Areas
-and STL normals are computed from the float32 coordinates that are written,
-so a triangle that collapses on rounding (e.g. two vertices 0.01 m apart near x = 1e6 m, where the
-float32 spacing is 2**-4 = 0.0625 m) is refused.
+for each fan triangle of a polygon as well as for a standalone triangle. These
+area and winding tests use exact rational arithmetic, so a collinear triangle
+is refused however binary64 cancellation would round it. Areas and STL normals
+are computed from the float32 coordinates that are written, so a triangle
+that collapses on rounding (e.g. two vertices 0.01 m apart near x = 1e6 m,
+where the float32 spacing is 2**-4 = 0.0625 m) is refused.
 
 Formats:
 
@@ -34,6 +36,7 @@ import base64
 import json
 import math
 import struct
+from fractions import Fraction
 from pathlib import Path
 
 from .models import CadGeometry, Point3D
@@ -47,7 +50,14 @@ class CadExportError(ValueError):
     """Geometry cannot be exported without changing it."""
 
 
-def _cross(a: Point3D, b: Point3D, c: Point3D) -> tuple[float, float, float]:
+def _cross(a: Point3D, b: Point3D, c: Point3D) -> tuple[Fraction, Fraction, Fraction]:
+    """Twice the vector area of triangle abc, exactly.
+
+    Every finite float is a rational, so the differences and products are
+    computed without rounding: a collinear triangle gives exactly zero whatever
+    the cancellation in binary64 would have left.
+    """
+    a, b, c = ([Fraction(x) for x in p] for p in (a, b, c))
     u = [b[i] - a[i] for i in range(3)]
     v = [c[i] - a[i] for i in range(3)]
     return (u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0])
@@ -141,14 +151,16 @@ def surface_triangles(geometry: CadGeometry) -> tuple[list[tuple[int, int, int]]
             indices.pop()  # a closed loop repeats its first index
         if len(indices) < 3:
             raise CadExportError("a surface entity needs at least three vertices")
-        unit = _check_convex_planar([geometry.points[i] for i in indices]) if len(indices) > 3 else None
+        unit = None
+        if len(indices) > 3:
+            unit = [Fraction(c) for c in _check_convex_planar([geometry.points[i] for i in indices])]
         for k in range(1, len(indices) - 1):
             tri = (indices[0], indices[k], indices[k + 1])
             # Each output triangle, fan or standalone: non-zero area in the input,
             # non-zero area as stored, and the stored winding that of the input.
+            n = _cross(*(at(i) for i in tri))  # first: refuses non-finite points
             n_in = _cross(*(geometry.points[i] for i in tri))
-            n = _cross(*(at(i) for i in tri))
-            if not math.hypot(*n_in) > 0.0 or not math.hypot(*n) > 0.0:
+            if not any(n_in) or not any(n):
                 raise CadExportError("zero-area triangle; the exporter does not repair geometry")
             if not _dot(n, n_in) > 0.0:
                 raise CadExportError("triangle reversed after float32 rounding")
@@ -170,7 +182,7 @@ def write_stl(geometry: CadGeometry, destination: str | Path) -> dict:
     body += struct.pack("<I", len(triangles))
     for tri in triangles:
         pts = [stored_point(geometry.points[i]) for i in tri]  # normal from the stored values
-        n = _cross(*pts)
+        n = [float(c) for c in _cross(*pts)]
         length = math.hypot(*n)
         body += struct.pack("<3f", *(c / length for c in n))
         for p in pts:
