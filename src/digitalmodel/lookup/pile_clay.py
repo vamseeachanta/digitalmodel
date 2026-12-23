@@ -362,6 +362,17 @@ def cross_table_checks(tables: Mapping[str, Table], rel_tol: float = 1e-12) -> d
 
 
 CATEGORICAL_OUTPUTS = ("tip_basis",)
+# Profile outputs fixed by the layer geometry alone. Interpolating them between L
+# nodes gives a fractional layer count and a tip layer that does not exist (at
+# L 10.5 m: 10.6 layers instead of 11; second reader, round 3), so
+# :func:`lookup_capacity` replaces them with the direct values at the point.
+PROFILE_GEOMETRY_OUTPUTS = ("layers", "Su_tip_layer", "psi_tip_layer")
+
+
+def _profile_geometry(point: Mapping[str, float], dz: float) -> dict:
+    layers = profile_layers(point["L"], point["su0"], point["k"], point["gamma"], dz)
+    _t, su, sv = layers[-1]
+    return {"layers": len(layers), "Su_tip_layer": su, "psi_tip_layer": su / sv}
 
 
 def numeric_outputs(table: Table) -> list:
@@ -389,6 +400,11 @@ def lookup_capacity(table: Table, outputs: Optional[Sequence[str]] = None,
       a plugged table would be dropped and the plugged result returned as trusted.
     * Only numeric outputs are interpolated. ``tip_basis`` is text; the default
       is every numeric output, and a text or unknown name is refused.
+    * A name asked for twice is returned once: the generic ``lookup`` adds one
+      interpolation per occurrence, which doubled the value.
+    * On the profile table the layer count and tip-layer values
+      (:data:`PROFILE_GEOMETRY_OUTPUTS`) are computed from the point, not
+      interpolated.
     """
     unexpected = sorted(k for k in point if k not in table.inputs and k not in table.fixed)
     if unexpected:
@@ -410,7 +426,13 @@ def lookup_capacity(table: Table, outputs: Optional[Sequence[str]] = None,
     bad = [c for c in outputs if c not in numeric]
     if bad:
         raise ValueError(f"cannot interpolate {bad}; numeric outputs are {numeric}")
-    res = lookup(table, clean, list(outputs))
+    outputs = list(dict.fromkeys(outputs))  # order kept, each name once
+    res = lookup(table, clean, outputs)
+    if "layer_m" in table.meta:
+        geom = _profile_geometry(clean, table.meta["layer_m"])
+        for c in PROFILE_GEOMETRY_OUTPUTS:
+            if c in res.values:
+                res.values[c] = geom[c]
     off = [c for c, v in res.values.items() if not math.isfinite(v)]
     if off:
         raise ValueError(f"non-finite interpolated output {off} at {clean}")

@@ -112,7 +112,11 @@ r.flags       # e.g. {"alpha_capped": False, "psi_above_1": False, "unplugged": 
   value that is not a real number (text, `True`, `None`), an argument that is not a swept input
   (for example `t_D` on a plugged table), and a `tip` that differs from the table's own. It
   interpolates numeric outputs only: the default is all of them, and `tip_basis` or an unknown
-  name is refused. NumPy scalars such as `int32` and `float32` are accepted.
+  name is refused. A name asked for twice is returned once (the generic `lookup` adds one
+  interpolation per occurrence, which doubled the value). On the profile table `layers`,
+  `Su_tip_layer` and `psi_tip_layer` come from the layer geometry at the point, not from
+  interpolation: at L 10.5 m interpolation gives 10.6 layers, the profile has 11. NumPy scalars
+  such as `int32` and `float32` are accepted.
 * Interpolation is multilinear. Relative error of `Q_total_kn` against a direct call, at 1,000
   random points per table (seed 146), all points first, then by `trusted`:
 

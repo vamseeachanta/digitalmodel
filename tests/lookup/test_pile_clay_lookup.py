@@ -333,3 +333,56 @@ def test_h6_first_layer():
     total = sum(skin_friction_clay(s, v).unit_friction_kpa
                 for _, s, v in pc.profile_layers(10.0, 10.0, 2.0, 8.0))
     assert total == pytest.approx(140.040777614, rel=1e-10)
+
+
+# Round 3 of the second reader's review.
+
+GEOMETRY = ("layers", "Su_tip_layer", "psi_tip_layer")
+
+def test_repeating_an_output_leaves_its_value_unchanged(small):
+    """``lookup`` adds one interpolation per name occurrence; the wrapper asks once."""
+    t = small["uniform_plugged"]
+    p = dict(D=1, L=40, Su=40, sigma_v=100)  # H1: 3,973.835306 + 282.743339 kN
+    once = pc.lookup_capacity(t, ["Q_total_kn"], **p)
+    for names in (["Q_total_kn"] * 2, ["Q_total_kn", "alpha", "Q_total_kn"] * 3,
+                  ("Q_total_kn", "Q_total_kn")):
+        r = pc.lookup_capacity(t, names, **p)
+        assert r.values["Q_total_kn"] == once.values["Q_total_kn"]
+        assert r.values["Q_total_kn"] == pytest.approx(4256.578645, rel=1e-9)
+    r = pc.lookup_capacity(t, ["alpha", "Q_total_kn", "alpha"], **p)
+    assert list(r.values) == ["alpha", "Q_total_kn"]
+
+
+def test_profile_layer_count_is_direct_not_interpolated():
+    """Example of the review: L 10.5 m lies between the 10 and 12.5 m nodes (10 and 13 layers)."""
+    t = pc.build_table("profile_plugged", refine=False)
+    p = dict(D=1, L=10.5, su0=10, k=2, gamma=8)
+    r = pc.lookup_capacity(t, **p)
+    direct = pc.profile_cell(**p)
+    assert direct["layers"] == 11  # ten 1 m layers and one of 0.5 m
+    # Tip layer 10 to 10.5 m, mid-depth 10.25 m: Su 10 + 2 x 10.25 = 30.5 kPa,
+    # sigma_v' 8 x 10.25 = 82 kPa, psi 30.5 / 82 = 0.371951.
+    assert r.values["layers"] == 11
+    assert r.values["Su_tip_layer"] == pytest.approx(30.5, rel=1e-12)
+    assert r.values["psi_tip_layer"] == pytest.approx(30.5 / 82.0, rel=1e-12)
+    # NumPy integer and float inputs give the same count.
+    typed = pc.lookup_capacity(t, ["layers"], D=np.int32(1), L=np.float32(10.5),
+                               su0=np.int32(10), k=np.int64(2), gamma=np.int32(8))
+    assert typed.values == {"layers": 11}
+
+
+@pytest.mark.parametrize("L", [10.0, 10.25, 10.5, 11.0, 12.49, 17.3, 33.0, 99.5, 100.0])
+def test_profile_geometry_matches_a_direct_call_at_interior_points(L):
+    t = pc.build_table("profile_plugged", refine=False)
+    p = dict(D=2.0, L=L, su0=5.0, k=1.5, gamma=6.0)
+    r = pc.lookup_capacity(t, list(GEOMETRY), **p)
+    direct = pc.profile_cell(**p)
+    for c in GEOMETRY:
+        assert r.values[c] == pytest.approx(direct[c], rel=1e-12), c
+    assert isinstance(r.values["layers"], int)
+
+
+def test_profile_geometry_refuses_nan_length():
+    t = pc.build_table("profile_plugged", refine=False)
+    with pytest.raises(ValueError):
+        pc.lookup_capacity(t, ["layers"], D=1, L=math.nan, su0=10, k=2, gamma=8)
