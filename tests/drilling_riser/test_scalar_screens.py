@@ -86,19 +86,54 @@ def test_kim_numpy_scalars_cannot_overflow_the_balance():
     # 4 * 10**10 * 10**10 wrapped in int64 and this raised ValueError.
     big = np.int64(10**10)
     assert kim(0.125, 0, 0, 0, big, big) == 0.125
-    # Integral inputs stay exact: 2**53 + 1 is not a float.
-    assert kim(0.125, 0, 0, 0, 1000, 2**53 + 1) == 0.125
+    # Integral inputs stay exact: 2**53 + 1 is not a float. P_ref =
+    # (2**53 + 1) * 381 lbf and 2**53 psi on 381 in² leave 381 lbf, so
+    # f_p^2 = g * 381 / (4 (2**53 + 1) 196133) = 1 / (64 (2**53 + 1)).
+    # Rounding W to the float 2**53 would leave 0 lbf (round 4 review).
+    assert kim(0.125, 2**53, 0, 381, 196133, 2**53 + 1) == pytest.approx(
+        1.3170890159654384e-9, rel=1e-15, abs=0
+    )
+
+
+def test_kim_exact_rationals_keep_their_balance():
+    # Fraction inputs enter the balance exactly, not as floats.
+    # 3810.1 - 0.1 = 3810 psi on 100 in² cancels P_ref = 381000 lbf; with
+    # 0.09999999999999 the net is -1e-12 lbf (round 4 review of #5902).
+    from fractions import Fraction
+
+    def kim(p_int, p_ext):
+        return screening.kim_natural_frequency_with_pressure(
+            0.125, p_int, p_ext, 100, 1000, 196133
+        )
+
+    assert kim(Fraction("3810.1"), Fraction("0.1")) == 0.0
+    with pytest.raises(ValueError, match="internal_pressure_psi"):
+        kim(Fraction("3810.1"), Fraction("0.09999999999999"))
+    # A negative value too small for a float (-1e-400 -> -0.0) is still
+    # negative and is refused, not entered as a negative pressure.
+    with pytest.raises(ValueError, match="external_pressure_psi"):
+        kim(0, -Fraction(1, 10**400))
 
 
 def test_kim_extreme_inputs_raise_or_return_cleanly():
     kim = screening.kim_natural_frequency_with_pressure
     # f^2 + g * delta_T / (4 W L) = 1e-320 + 196133/6096 * 1 / 4e8
-    # = 8.0436e-8 Hz², so f_p = 2.8361086e-4 Hz.
+    # = 8.0435e-8 Hz², so f_p = 2.8361086e-4 Hz.
     expected = math.sqrt(1e-320 + (196133 / 6096) / (4 * 1000 * 100000))
     assert kim(1e-160, 0, 1, 1, 1000, 100000) == pytest.approx(expected, rel=1e-12)
     # A 1e308 psi overload raises the documented ValueError, not OverflowError.
     with pytest.raises(ValueError, match="internal_pressure_psi"):
         kim(0.125, 1e308, 0, 100, 1000, 196133)
+    # The exact f_p^2 can lie outside the float range while f_p does not:
+    # 1e-320 Hz with 1e-320 psi on 1 in² gives f_p^2 = 8.0434e-328 Hz²,
+    # and 1e308 psi on 100 in² of a 1 ft, 1 lbf riser gives 8.0435e310 Hz²
+    # (round 4 review of #5902).
+    assert kim(1e-320, 0, 1e-320, 1, 1000, 100000) == pytest.approx(
+        2.8360928391e-164, rel=1e-10, abs=0
+    )
+    assert kim(0.125, 0, 1e308, 100, 1, 1) == pytest.approx(
+        2.8361086261e155, rel=1e-10
+    )
 
 
 def test_response_scaling():

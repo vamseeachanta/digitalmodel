@@ -152,6 +152,7 @@ def kim_natural_frequency_with_pressure(
             range above, naming it; or if the net internal pressure makes
             1 + delta_T / P_ref negative, which means the riser has buckled
             under the effective compression (assetutilities #325).
+        OverflowError: If the frequency itself exceeds the float range.
 
     Model scope: a single pressure area. Internal and external pressure act on
     the same ``pipe_cross_section_in2`` and the wall tension stays fixed, so
@@ -162,9 +163,12 @@ def kim_natural_frequency_with_pressure(
     The sign of P_ref + delta_T decides zero and buckling. It is evaluated
     exactly from the inputs and g = 196133 / 6096 ft/s², so floating-point
     rounding cannot turn an overload into zero or zero into a small
-    frequency. NumPy scalars are first converted to built-in numbers
-    (integers exactly), so fixed-width integer overflow cannot flip that
-    sign. Only the final ratio and square root are rounded to float.
+    frequency. Each input enters at its exact value (integers through int,
+    other reals through as_integer_ratio), so neither fixed-width NumPy
+    overflow nor a float conversion can flip that sign. The exact
+    f_p^2 = g (P_ref + delta_T) / (4 W L) is then scaled by an even power of
+    two, converted to float once and square-rooted, so a frequency within the
+    float range is returned even where f_p^2 is not.
 
     Reference: derived here from the tensioned-beam frequency above
     (digitalmodel #5895). The module header lists Kim and Hibbard (1975),
@@ -173,30 +177,13 @@ def kim_natural_frequency_with_pressure(
     screen. The earlier normalisation W / pi^2 had no length and no
     derivation.
     """
-    # Use the validated built-in numbers, never the raw inputs: a NumPy
-    # fixed-width integer kept inside a Fraction wraps on overflow and can
-    # flip the sign of the balance below (review of #5902, round 3).
-    f_vac = _exact_number(
-        fn_vacuum_hz, _checks.require_positive("fn_vacuum_hz", fn_vacuum_hz)
-    )
-    p_int = _exact_number(
-        internal_pressure_psi,
-        _checks.require_non_negative("internal_pressure_psi", internal_pressure_psi),
-    )
-    p_ext = _exact_number(
-        external_pressure_psi,
-        _checks.require_non_negative("external_pressure_psi", external_pressure_psi),
-    )
-    area = _exact_number(
-        pipe_cross_section_in2,
-        _checks.require_non_negative("pipe_cross_section_in2", pipe_cross_section_in2),
-    )
-    length = _exact_number(
-        riser_length_ft, _checks.require_positive("riser_length_ft", riser_length_ft)
-    )
-    weight = _exact_number(
-        riser_weight_lbf, _checks.require_positive("riser_weight_lbf", riser_weight_lbf)
-    )
+    positive, non_negative = _checks.require_positive, _checks.require_non_negative
+    f_vac = _exact_number("fn_vacuum_hz", fn_vacuum_hz, positive)
+    p_int = _exact_number("internal_pressure_psi", internal_pressure_psi, non_negative)
+    p_ext = _exact_number("external_pressure_psi", external_pressure_psi, non_negative)
+    area = _exact_number("pipe_cross_section_in2", pipe_cross_section_in2, non_negative)
+    length = _exact_number("riser_length_ft", riser_length_ft, positive)
+    weight = _exact_number("riser_weight_lbf", riser_weight_lbf, positive)
 
     # Net pressure force on the single area (psi * in^2 = lbf). External
     # pressure increases effective tension; internal reduces it.
@@ -217,24 +204,46 @@ def kim_natural_frequency_with_pressure(
     if net_force == 0:
         return 0.0
 
-    ratio = net_force / reference_axial
-    try:
-        return float(f_vac) * math.sqrt(float(ratio))
-    except OverflowError:
-        # The ratio alone is too large for a float, e.g. a tiny vacuum
-        # frequency; f_p^2 = f_vac^2 * ratio = g * (P_ref + delta_T) / (4 W L).
-        return math.sqrt(float(f_vac**2 * ratio))
+    # f_p^2 = f_vac^2 * (P_ref + delta_T) / P_ref = g (P_ref + delta_T) / (4 W L),
+    # exact and positive here.
+    return _sqrt_to_float(_G_FT_PER_S2_EXACT * net_force / (4 * weight * length))
 
 
-def _exact_number(raw: object, checked: float) -> Fraction:
-    """Exact value of a validated input as a Fraction of built-in ints.
+def _exact_number(name: str, raw: object, require) -> Fraction:
+    """Validate ``raw`` with ``require`` and return its exact value.
 
-    Integral inputs (Python or NumPy integers) keep their exact integer
-    value; other reals use the float that the validator returned.
+    Integers (Python or NumPy) use ``int``, so a fixed-width NumPy integer
+    cannot wrap inside the Fraction arithmetic. Other reals use their own
+    ``as_integer_ratio`` (float, NumPy floats, Fraction), so Fraction("0.1")
+    stays 1/10 rather than the float nearest 0.1 (review of #5902, rounds 3
+    and 4). The exact value must not be negative even where the float the
+    validator saw rounded to -0.0.
     """
+    checked = require(name, raw)
     if isinstance(raw, numbers.Integral):
-        return Fraction(int(raw))
-    return Fraction(checked)
+        value = Fraction(int(raw))
+    elif hasattr(raw, "as_integer_ratio"):
+        num, den = raw.as_integer_ratio()
+        value = Fraction(int(num), int(den))
+    else:
+        value = Fraction(checked)
+    if value < 0:
+        raise ValueError(f"{name} must be non-negative, got {raw!r}")
+    return value
+
+
+def _sqrt_to_float(square: Fraction) -> float:
+    """Square root of a positive exact number, without overflow or underflow.
+
+    Scale by an even power of two so the float conversion is near 1, take the
+    root, then restore half the exponent with ``math.ldexp``. The conversion
+    and the root each round once; ``ldexp`` is exact unless the result is
+    subnormal. A root beyond the float range raises OverflowError.
+    """
+    exponent = square.numerator.bit_length() - square.denominator.bit_length()
+    exponent -= exponent % 2
+    scaled = square / 2**exponent if exponent >= 0 else square * 2**-exponent
+    return math.ldexp(math.sqrt(float(scaled)), exponent // 2)
 
 
 def _format_lbf(force: Fraction) -> str:
