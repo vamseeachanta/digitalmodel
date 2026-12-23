@@ -553,7 +553,7 @@ def test_reduce_accepts_the_five_benchmark_runs(tmp_path, monkeypatch):
     monkeypatch.setattr(dc.np, "genfromtxt", lambda p, **_k: pub if "exhaust" in str(p) else _line_csv(d))
     monkeypatch.setattr(dc, "patch_value", lambda *_a: 300.0)
     monkeypatch.setattr(dc.ht, "final_residuals", lambda _p: {})
-    monkeypatch.setattr(dc, "plot", lambda *_a: None)
+    monkeypatch.setattr(dc, "plot", lambda _c, _o, dest: (dest / "profiles.png").write_bytes(b"png"))
     out = dc.reduce(root, CFG)
     for n in dc.RUNS:
         assert out["runs"][n]["sensor_c"] == pytest.approx(d["runs"][n]["sensor_c"], abs=1e-3)
@@ -669,3 +669,52 @@ def test_run_record_refuses_an_empty_probe_file(tmp_path):
     (case / "postProcessing/sensors/0/T").write_text("# Probe 0\n", encoding="utf-8")
     with pytest.raises(ValueError, match="table1-fine: no probe rows"):
         dc.run_record(case, CFG)
+
+
+# ---- #5964: time basis of the measured means, atomic report writes ----
+@pytest.mark.parametrize("meas, want", [
+    ({"start": "2022-06-03 12:40:00", "end": "2022-06-03 14:40:00", "samples": 721}, "2 h mean (721 samples"),
+    ({"start": "2022-06-03 12:40:00", "end": "2022-06-03 12:40:10", "samples": np.int32(2)}, "10 s mean (2 samples"),
+    ({"start": "2022-06-03 12:40:00", "end": "2022-06-03 12:55:00", "samples": 91}, "15 min mean (91 samples"),
+    ({"samples": 3}, "mean over an unrecorded window (3 samples"),
+    ({"start": "not a time", "end": float("nan"), "samples": 5}, "mean over an unrecorded window (5 samples"),
+])
+def test_measured_window_states_the_span_averaged(meas, want):
+    assert dc.measured_window(meas).startswith(want)
+
+
+def test_tables_label_the_window_actually_averaged(tmp_path, monkeypatch):
+    d = json.loads(RESULTS_PATH.read_text(encoding="utf-8"))
+    d["measured"].update(start="2022-06-03 12:40:00", end="2022-06-03 12:40:10", samples=2)
+    monkeypatch.setattr(dc, "DOC", tmp_path)
+    dc.write_tables(CFG, d)
+    text = (tmp_path / "results.md").read_text(encoding="utf-8")
+    assert "2-hour" not in text and "721 samples" not in text
+    assert text.count("10 s mean (2 samples") == 2           # Table 2 and Table 4 captions
+
+
+def test_cooler_log_records_its_window(tmp_path):
+    rows = ["192.168.0.2 SERVER VALUES"]
+    for t, s in enumerate([20.9, 21.1]):
+        rows.append("{'2022-06-03 12:40:%02d': [{'airIRG2GroupStatusAirFlowMetric[L/s]': 8.0}, "
+                    "{'SupplyAirTemp[C]': %s}]}" % (10 * t, s))
+    path = tmp_path / "cooler.txt"
+    path.write_text("\n".join(rows) + "\n", encoding="utf-8")
+    out = dc.cooler_log(path)
+    assert out["supply_c"] == pytest.approx(21.0)
+    assert (out["start"], out["end"], out["samples"]) == ("2022-06-03 12:40:00", "2022-06-03 12:40:10", 2)
+    assert dc.measured_window(out).startswith("10 s mean (2 samples")
+
+
+@pytest.mark.skipif(not RESULTS_PATH.is_file(), reason="no stored results")
+def test_a_late_write_failure_leaves_the_stored_report_whole(tmp_path, monkeypatch):
+    d = json.loads(RESULTS_PATH.read_text(encoding="utf-8"))
+    d["cooler_log"]["supply_c"] += 1.0                         # results.json would differ if written
+    d["measured"]["end"] = "2022-06-03 12:40:10"               # so would results.md
+    doc, saved = _bench_doc(tmp_path, monkeypatch)
+    monkeypatch.setattr(dc.np, "genfromtxt", lambda *_a, **_k: _line_csv(d))
+    monkeypatch.setattr(dc, "plot", lambda *_a: (_ for _ in ()).throw(OSError("disk full")))
+    with pytest.raises(OSError, match="disk full"):
+        dc.finish(tmp_path, CFG, d)
+    assert {n: (doc / n).read_bytes() for n in BENCH_FILES} == saved
+    assert sorted(p.name for p in doc.parent.iterdir()) == ["doc"]     # no staging directory left behind
