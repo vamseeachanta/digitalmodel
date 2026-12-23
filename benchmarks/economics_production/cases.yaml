@@ -31,7 +31,8 @@
 # (1945) 228-247, doi:10.2118/945228-G; the cumulative forms are their
 # integrals, printed with the rate forms in Blasingame, Analysis of Reservoir
 # Performance, Lecture 5, Decline Curve Analysis (Texas A&M, PETE 663, 2018),
-# slide 3 (cumulative there in terms of t; eliminating t gives the forms above).
+# slides 3 and 6 (slide 6 for the hyperbolic integral; cumulative there in terms
+# of t; eliminating t gives the forms above).
 #
 # Tolerances: a closed-form evaluation in double precision gets rel 1e-9; a
 # least-squares fit of exact data gets rel 1e-8; a root found by bisection or
