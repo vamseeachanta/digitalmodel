@@ -3,139 +3,162 @@ document: docs/research/ai-compute-infrastructure/aic-11-gigawatt-campuses.md
 issue: 5855
 checked: '2026-12-22'
 notes:
-- Source ids refer to aic-11-gigawatt-campuses.sources.yaml. All sources are located_not_read (search summaries only).
+- Source ids refer to aic-11-gigawatt-campuses.sources.yaml. 60 of 66 sources were read on 22 Dec 2026; values resting only on an unread source are marked unverified.
 - '"computed" marks a value derived in this note; its inputs are given in the same record.'
-- Epoch AI capital costs are model estimates that include IT hardware. They are not disclosed costs.
-- Disclosed sponsor figures are announcements whose scope (land, shell, power plant, IT) is usually not stated.
+- Epoch AI capital costs are model estimates that include IT hardware. Every campus gives 37.9 MUSD/MW because Epoch AI's 1 GW reference capex is USD 37,883 million [S42]. They are not disclosed costs.
+- Disclosed sponsor figures are announcements whose scope (land, shell, power plant, IT) is usually not stated. The Hyperion joint venture is the exception [S11].
 campuses:
 - id: C1
   name: OpenAI/Oracle Stargate, Abilene, Texas (developer Crusoe)
   level: L5
-  power_planned: 1.2 GW total campus power, 8 buildings, about 4 million sq ft [S2, S1]
-  power_reported: first 2 buildings 200 MW+ IT, 980,000 sq ft [S1]; Epoch estimate 4 of 8 buildings and about 0.3 GW operating [S8]
-  capex_disclosed: USD 11.6 billion financing for 6 further buildings (phase 2) [S3]
+  power_planned: 1.2 GW total campus power, 8 buildings, about 4 million sq ft [S2, S3]
+  power_reported: phase 1 two buildings, 980,000 sq ft, more than 200 MW [S2, S3]; Oracle 6 of 8 buildings and 618 MW delivered, 10 Sep 2026 [S6]; Epoch 824 MW IT, all 8 buildings, estimate for 1 Nov 2026 [S6]
+  it_power_per_building_computed: 103 MW (618 / 6)
+  capex_disclosed: USD 11.6 billion secured for phase 2 (6 buildings), within a USD 15 billion joint venture for the 1.2 GW campus [S3]
+  capex_per_mw_disclosed_computed: 12.5 MUSD/MW (15e9 / 1,200 MW total power), scope not stated, assumed to exclude IT (chips owned by Oracle)
   capex_model: Epoch USD 31.2 billion at 824 MW IT [S6]
   capex_per_mw_it_model_computed: 37.9 MUSD/MW (31.2e9 / 824 MW)
-  build_time: Epoch build-out timeline starts 31 May 2024 [S7]; phase 2 completion expected mid-2026 [S1]
-  cooling: closed-loop direct-to-chip liquid cooling, no evaporative towers (developer claim) [S4, S1]
-  water: initial fill 1 million gal per building; upkeep about 50,000 gal per building per year (developer claim) [S4]; 8 million gal of city water to fill (press) [S5]
-  water_computed: campus upkeep 400,000 gal/yr (8 x 50,000)
-  power_supply: grid plus on-site gas; Crusoe gas programme 4.5 GW across its sites [S2]
+  build_time: construction began June 2024 [S2, S3]; land clearing 31 May 2024, Building 1 operating about 26 Sep 2025, all 8 buildings about 1 Nov 2026 (Epoch estimates) [S6]
+  build_time_computed: about 16 months to the first building; about 29 months to all 8 buildings
+  cooling: closed-loop non-evaporative liquid cooling, heat rejected by air-cooled chillers (developer statement) [S4]; 640 Airedale air-cooled chillers, 1,125 MW (Epoch count) [S6]
+  water: initial fill 1 million gal per building, 8 million gal in all; upkeep about 50,000 gal per building per year (developer statement) [S4]; 8 million gal of city water to fill, against city use of 22 million gal/day (press) [S5]
+  water_computed: campus upkeep 400,000 gal/yr (8 x 50,000), about 1,100 gal/day (400,000 / 365)
+  power_supply: 200 MW substation for buildings 1-2, 1 GW substation, on-site gas turbines [S6]; turbines described as backup power by the developer [S4]
 - id: C2
   name: Meta Hyperion, Richland Parish, Louisiana
   level: L5
-  power_planned: 5 GW ultimate; 2 GW by 2030; full 5 GW around 2032 [S17, S61]
-  capex_disclosed: JV about USD 27 billion for buildings and infrastructure, Blue Owl funds 80 %, Meta 20 % [S11]; later Meta statement above USD 50 billion [S12]
-  capex_model: Epoch USD 78.2 billion at 2,064 MW IT [S10]
+  power_planned: 2 GW by 2030, scaling to 5 GW in several years [S17]; 5 GW tied to investment above USD 50 billion, July 2026 [S12]
+  capex_disclosed: JV about USD 27 billion for the buildings and long-lived power, cooling and connectivity infrastructure, Blue Owl funds 80 %, Meta 20 % [S11]; above USD 50 billion total (July 2026) [S12]
+  capex_per_mw_disclosed_computed: 13.5 MUSD/MW (27e9 / 2,000 MW, IT excluded by stated scope); at least 10 MUSD/MW (50e9 / 5,000 MW, scope not stated)
+  capex_model: Epoch USD 78.2 billion at 2,064 MW IT, projected Q4 2029 [S10]
   capex_per_mw_it_model_computed: 37.9 MUSD/MW (78.2e9 / 2,064 MW)
-  capex_per_mw_disclosed_computed: 10 MUSD/MW lower bound (50e9 / 5,000 MW), scope not stated
-  build_time: construction under way with thousands of workers (Oct 2025) [S11]; start date not established
-  water: 5 million gal/day (advocacy estimate, stated as hard to verify) [S16]
-  power_supply: 3 x 754 MW gas CT plants = 2,262 MW, USD 3.2 billion, approved Aug 2025, online 2028-2029 [S13, S14]; 7 further plants 5,278 MW approved Dec 2026 [S15]
-  power_supply_cost_computed: 1.41 MUSD/MW (3.2e9 / 2,262 MW) for the first three plants
+  build_time: land clearing 20 Dec 2024; Epoch projects 1,117 MW IT by 31 Dec 2028 [S10]
+  water: not established; advocacy estimate 5 million gal/day is unverified (page not read) [S16]
+  power_supply: 3 Entergy combined-cycle plants, 2,262 MW, approved Aug 2025, two online late 2028 and one by end 2029 [S15, S13]; cost more than USD 3 billion [S64]; 7 further plants 5,278 MW approved 16 Dec 2026, estimated USD 10-12.9 billion [S15]; ten plants about 7,540 MW [S15]
+  power_supply_cost_computed: more than 1.3 MUSD/MW (3e9 / 2,262 MW) for the first three; 1.9-2.4 MUSD/MW (10e9-12.9e9 / 5,278 MW) for the next seven; 754 MW per plant (2,262 / 3)
+  unverified: USD 3.2 billion for the first three plants (sources not read)
 - id: C3
   name: Meta Prometheus, New Albany, Ohio
   level: L5
   power_planned: 1 GW, online 2026 [S17]
+  power_reported: Epoch 833 MW IT, Nov 2026; projected 1,421 MW by Q3 2028 [S18]
+  capex_model: Epoch USD 31.6 billion at 833 MW IT; projected USD 53.8 billion at 1,421 MW [S18]
+  capex_per_mw_it_model_computed: 37.9 MUSD/MW (31.6e9 / 833 MW)
   capex_disclosed: not established; no campus figure found
-  build_time: rapid-deployment structures (tents) take about three months to build [S21]; six tents reported [S20]
-  power_supply: Williams Socrates South 200 MW behind-the-meter gas plant, in service late July 2026 per Epoch reading of Williams filings [S18, S19]; two 200 MW plants about USD 1.6 billion (press) [S20]
+  build_time: first five permanent buildings two to three years; five tents of about 125,000 sq ft each built April-June 2026 [S20, S21]
+  power_supply: Williams Socrates South 200 MW behind-the-meter gas plant, in service late July 2026 per Epoch reading of Williams filings [S18]; two 200 MW sites planned [S19]; two plants about USD 1.6 billion (press) [S20]
   power_supply_cost_computed: 4.0 MUSD/MW (1.6e9 / 400 MW), press figure, scope not stated
 - id: C4
   name: xAI Colossus 1, Memphis, Tennessee
   level: L5
-  power_reported: about 300 MW at the end of the 122-day build (report cited by TechTarget) [S22]; 150 MW grid supply per utility in 2024 [S27]
-  build_time: 122 days to first 100,000 GPUs, then about 92 days to double (company claim) [S22]
+  power_reported: about 300 MW at the end of the 122-day build (SemiAnalysis) [S22, S23]; Epoch 340 MW IT [S62]
+  capex_model: Epoch USD 12.9 billion at 340 MW IT [S62]
+  capex_per_mw_it_model_computed: 37.9 MUSD/MW (12.9e9 / 340 MW)
+  build_time: 122 days (company claim) [S27, S23]
   build_rate_computed: about 2.5 MW/day (300 MW / 122 days)
-  water: utility projection 1 million gal/day at full capacity [S27]; peak about 381,000 gal/day Aug-Sep 2025 from bills [S25]
-  water_reuse: recycled wastewater plant up to 13 million gal/day; cost reported rising from USD 80 million to about USD 200 million [S26, S25]
-  power_supply: temporary rented gas turbines until grid interconnection [S22]
+  unverified: about 92 further days to double the cluster (not found on any page read)
+  water: utility projection 1 million gal/day at full capacity [S27]; peak about 381,000 gal/day, 3 Aug-4 Sep 2025, from bills [S25]
+  water_reuse: reuse plant estimate of probable cost USD 200 million (utility) against USD 80 million hoped by xAI; paused April 2026 [S63]; capacity 13 million gal/day unverified [S26]
+  power_supply: 8 MW utility supply at first; 14 rented truck-mounted generators about 35 MW, then larger rented turbines [S22]; 50 MW approved and 100 MW more requested, Sep 2024; 150 MW at full capacity (utility) [S27]
 - id: C5
   name: xAI Colossus 2, Memphis, Tennessee
   level: L5
-  power_reported: Epoch 1,246 MW IT (estimate, Nov 2026) [S24]
+  power_reported: about 200 MW of cooling by 22 Aug 2025 [S23]; Epoch 1,246 MW IT, Nov 2026; projected 1,776 MW by Q1 2027 [S24]
   capex_model: Epoch USD 47.2 billion at 1,246 MW IT [S24]
   capex_per_mw_it_model_computed: 37.9 MUSD/MW (47.2e9 / 1,246 MW)
-  build_time: site acquired 7 March 2025 [S23]; 200 MW in about six months (report cited by TechTarget) [S22]
-  cooling_note: Epoch stated in Jan 2026 that site cooling capacity could not run 550,000 Blackwell GPUs at full power [S24]
-  power_supply: Southaven, Mississippi turbine site, 7 turbines about 245 MW operating [S23]
+  build_time: 1 million sq ft warehouse bought 7 March 2025; about 200 MW of cooling about six months later [S23]
+  power_supply: Southaven, Mississippi, seven 35 MW turbines operating Sep 2025 [S23]; 41 permanent turbines permitted March 2026 [S22]
+  power_supply_computed: 245 MW (7 x 35 MW)
 - id: C6
   name: Microsoft Fairwater 1, Mount Pleasant, Wisconsin
   level: L5
-  power_reported: not disclosed by Microsoft
+  power_reported: not disclosed by Microsoft; Epoch 369 MW IT for Building 1; projected 2,347 MW by Q1 2030 [S34]
   capex_disclosed: USD 3.3 billion first datacenter; USD 4 billion second; total above USD 7 billion [S28]
-  capex_model: Epoch forecasts Fairwater above USD 100 billion total at completion [S36]
-  build_time: operational April 2026; construction complete June 2026, ahead of schedule (company) [S29, S34]
-  site: 315 acres [S33]
+  capex_per_mw_disclosed_computed: 8.9 MUSD/MW (3.3e9 / 369 MW Epoch IT power; mixed sources; scope assumed to exclude IT)
+  capex_model: Epoch USD 14.0 billion at 369 MW IT; projected USD 88.9 billion at 2,347 MW [S34]
+  capex_per_mw_it_model_computed: 37.9 MUSD/MW (14.0e9 / 369 MW)
+  build_time: announced May 2024; equipment online April 2026; construction complete 23 June 2026, ahead of schedule (company) [S29]; land clearing July 2023, operational 16 Apr 2026 (Epoch) [S34]
+  site: 315 acres, three buildings, 1.2 million sq ft under roof [S30]
   cooling: closed-loop liquid cooling for more than 90 % of capacity, filled once; remainder outside air with water only on the hottest days; second-largest water-cooled chiller plant (company) [S28, S30]
   rack_density: about 140 kW per rack, 1,360 kW per row (company) [S31]
+  power_supply: Building 2 waits on new gas plants at Oak Creek (1,100 MW) and Paris (128 MW), due 2027 to mid-2028 [S34]
 - id: C7
   name: Microsoft Fairwater 2, Atlanta, Georgia
   level: L5
-  power_reported: Epoch 636 MW IT (estimate) [S35]
+  power_reported: Epoch 636 MW IT [S35]
+  capex_model: Epoch USD 24.1 billion at 636 MW IT [S35]
+  capex_per_mw_it_model_computed: 37.9 MUSD/MW (24.1e9 / 636 MW)
   build_time: began operation October 2025 (company) [S32]
   design: same architecture as Fairwater 1; two-storey buildings; GB200 and GB300 racks [S31, S32]
+  water: initial fill equal to the annual use of 20 homes (company) [S32]
+  power_supply: grid power; no on-site generation, UPS or dual-corded supply for the GPU fleet (company) [S31]
 - id: C8
   name: AWS Project Rainier, New Carlisle, Indiana
   level: L5
-  power_planned: 30 buildings, up to 2.2 GW; full build-out no earlier than late 2027 [S39, S41]
-  capex_disclosed: USD 11 billion Indiana investment announced April 2024 [S38]
-  capex_per_mw_disclosed_computed: 5.0 MUSD/MW (11e9 / 2,200 MW), scope of the USD 11 billion against the 2.2 GW plan not stated
-  capex_model: Epoch USD 15.1 billion at 398 MW IT (Dec 2025 snapshot) [S40]
-  capex_per_mw_it_model_computed: 37.9 MUSD/MW (15.1e9 / 398 MW)
-  build_time: first came online June 2025, about 14 months after the April 2024 announcement (computed) [S39]
-  chips: nearly 500,000 Trainium2 at end of phase 1 [S37]
-  cooling: outside air, no water-intensive cooling (company) [S39]; AWS fleet WUE 0.15 L/kWh (company) [S39]
+  power_planned: 32 buildings, about 6.5 million sq ft, 2.25 GW grid draw, about 1.96 GW IT; full build-out no earlier than late 2027 [S41]
+  power_reported: 7 buildings, nearly 500,000 Trainium2, Oct 2025 [S38, S37]; Epoch 1,037 MW IT, Oct 2026; projected 1,925 MW by Q1 2028 [S40]
+  capex_disclosed: USD 11 billion [S38, S41]
+  capex_per_mw_disclosed_computed: 4.9 MUSD/MW (11e9 / 2,250 MW), scope not stated, lower bound
+  capex_model: Epoch USD 39.3 billion at 1,037 MW IT; projected USD 72.9 billion at 1,925 MW [S40]
+  capex_per_mw_it_model_computed: 37.9 MUSD/MW (39.3e9 / 1,037 MW)
+  build_time: ground broken September 2024; first power January 2025 [S41]; about 500,000 chips operating October 2025 [S37, S41]
+  build_time_computed: about 13 months from ground-breaking to operation
+  it_power_per_building: about 65 MW (phase 1) [S41]
+  cooling: air-cooled, no cooling water October-March, a few hours a day April-September [S37, S41]; estimated PUE 1.15 [S41]; AWS fleet WUE 0.15 L/kWh (company) [S37]
+  water: phase 1 cooling-water discharge permitted 1.58 million gal/day, average about 0.8 million gal/day, returned to sewer [S41]; AWS funds about USD 114 million of water and sewer works [S41]
 analogues:
 - id: A1
   name: Vogtle units 3 and 4, Georgia (AP1000 nuclear)
   level: L7
-  capacity: 2 x 1,114 MW = 2,228 MW (computed from unit 4 rating) [S45]
-  cost: original about USD 14 billion; more than USD 30 billion (Georgia Power estimate) [S45]; USD 28.5 billion (AP, earlier) [S46]
+  capacity: unit 4 1,114 MW [S45]; 2,228 MW for two units (computed, assumes unit 3 the same)
+  cost: original USD 14 billion; more than USD 30 billion (Georgia Power estimate) [S45]; USD 28.5 billion (AP, 5 Nov 2021) [S46]
   cost_per_mw_computed: more than 13.5 MUSD/MW (30e9 / 2,228 MW)
-  build_time: construction 2009; COD 31 Jul 2023 and 29 Apr 2024 [S45]
+  build_time: construction began 2009; unit 3 COD 31 Jul 2023; unit 4 COD 29 Apr 2024 [S45, S68]
 - id: A2
   name: Plaquemines LNG, Louisiana
   level: L7
-  capacity: phase 1 13.33 mtpa; full project about 20 mtpa nameplate, 27.2 mtpa peak [S48, S47]
-  cost: phase 1 USD 13.2 billion incl. pipeline [S48]; whole facility USD 23.3-23.8 billion [S49]
+  capacity: phase 1 13.33 mtpa; full project 20.0 mtpa [S65]; 2.6 Bcf/d nominal, 3.2 Bcf/d peak [S47]; 27 mtpa total production capacity before expansion [S49]
+  cost: phase 1 USD 13.2 billion incl. Gator Express pipeline [S65]; whole facility USD 23.3-23.8 billion [S49]
   cost_per_tpa_computed: about USD 990/tpa (13.2e9 / 13.33 mtpa); USD 1,165-1,190/tpa (23.3-23.8e9 / 20 mtpa)
-  build_time: FID May 2022; first LNG about 30 months later [S47, S48]
+  build_time: FID 25 May 2022 [S65]; first LNG mid-December 2024, first cargo 26 December 2024, about 30 months after FID [S47]
 - id: A3
   name: Petrobras P-84 and P-85 FPSOs
   level: L7
+  capacity: 225,000 bbl/d oil and 10 million m3/d gas each [S66]
   cost: USD 4.1 billion each; earlier P-78 USD 2.5 billion [S50]
-  build_time: newbuild 36-40 months; standard-hull programme 24-27 months [S50]
+  cost_per_bpd_computed: about USD 18,200 per bbl/d (4.1e9 / 225,000)
+  build_time: contracts signed 24 April 2024, first oil 2029-2030 [S66]; SBM standard-hull programme brings newbuilds from 36-40 months to 24-27 months [S50]
 - id: A4
   name: Hornsea 2 offshore wind farm, UK
   level: L7
-  capacity: 165 x 8 MW = 1.32 GW [S54]
-  cost: not established in sources searched
-  build_time: full operation end August 2022 [S54]
+  capacity: more than 1.3 GW, 165 turbines [S54]
+  cost: not established in sources read
+  build_time: fully operational by 1 September 2022 [S54]
 - id: A5
   name: US fixed-bottom offshore wind reference project (NREL)
   level: L7
-  cost_per_kw: USD 4,640/kW (2024 review) and USD 5,411/kW (2025 review); floating USD 6,169/kW [S52, S53]
+  cost_per_kw: fixed-bottom USD 4,640/kW (2022 review, 2022 USD) [S52] and USD 5,411/kW (2024 edition, 2023 USD) [S53]; floating USD 6,169/kW [S52] and USD 7,349/kW [S53]
 - id: A6
-  name: Entergy Louisiana gas CT plants for Hyperion
+  name: Entergy Louisiana gas plants for Hyperion, first three
   level: L7
-  capacity: 2,262 MW [S13]
-  cost_per_mw_computed: 1.41 MUSD/MW (3.2e9 / 2,262 MW)
-  build_time: approved Aug 2025; online 2028-2029 [S14]
+  capacity: 2,262 MW [S15]
+  cost: more than USD 3 billion [S64]
+  cost_per_mw_computed: more than 1.3 MUSD/MW (3e9 / 2,262 MW)
+  build_time: approved 20 Aug 2025; online late 2028 and by end 2029 [S13]
 benchmarks:
 - id: B1
-  item: Epoch AI generic AI data centre cost
-  value: USD 44 billion per GW of server power, of which USD 30 billion IT hardware and USD 14 billion other [S8]; about USD 30 billion per GW of total facility power [S36]
-  it_share_computed: 68 % (30 / 44)
+  item: Epoch AI reference AI data centre cost
+  value: USD 37,883 million capex per GW of IT power, of which servers 21,188, facility 11,433, network 4,925, land 172 and utility works 164; IT life 5 years, facility 14 years; TCO USD 8.5 billion per year per GW [S42]; earlier USD 44 billion per GW of server power, of which USD 30 billion IT hardware, about USD 30 billion per GW of total facility power [S36]
+  it_share_computed: 69 % ((21,188 + 4,925) / 37,883); 68 % (30 / 44)
 - id: B2
   item: Facility (non-IT) construction cost
-  value: cloud USD 8-10 million/MW; GW-scale AI up to USD 17 million/MW [S44]; liquid cooling adds 7-10 % over air-cooled (US) [S43]
+  value: cloud USD 8-10 million/MW; GW-scale AI up to USD 17 million/MW [S44]; AI data centres 7-10 % above traditional data centres of similar IT capacity (US) [S43]; Silicon Valley USD 13.3/W [S43]
 - id: B3
   item: Megaproject cost overrun by class (Flyvbjerg database, about 16,000 projects)
-  value: nuclear 120 %, hydro 75 %, fossil 16 %, wind 13 %, transmission 8 %, solar 1 % mean overrun (secondary report) [S56]
+  value: nuclear 120 %, hydro 75 %, fossil 16 %, wind 13 %, transmission 8 %, solar 1 % average overrun (secondary report) [S56]
 - id: B4
   item: Long-lead equipment
-  value: gas turbine backlog into 2029 (GE Vernova, late 2025) [S59]; large power transformers up to four years [S60]
+  value: GE Vernova 80 GW gas turbine backlog stretching into 2029 (Dec 2025); slots expected sold out through 2030 by end 2026 [S59]; large power transformers up to four years [S60]
 - id: B5
   item: Data centre electricity
-  value: US 176 TWh in 2023, 4.4 % of US use; 325-580 TWh by 2028 [S58]; world 415 TWh in 2024, 945 TWh in 2030 base case [S57]
+  value: US 176 TWh in 2023, 4.4 % of US use; 325-580 TWh by 2028 [S67, S58]; world 415 TWh in 2024, about 945 TWh in 2030 [S57]
