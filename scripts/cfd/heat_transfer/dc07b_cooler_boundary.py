@@ -248,7 +248,9 @@ def assess(base: dict, band: dict, meas: dict, runs: dict[str, dict], supply_c: 
     for i, unit in enumerate(meas["unit"]):
         vals = [runs[g]["sensor_c"][i] for g in grids]
         num = dc07.numerical_uncertainty(cells, [v - supply_c for v in vals])
-        u_num = math.hypot(num["u_num_k"], runs[grids[-1]]["sensor_half_range_k"][i])
+        # DC-07 gives no u_num where the grids show no order; DC-07b keeps half the 3 x spread there
+        u_k = num["u_num_k"] if num["u_num_k"] is not None else num["U_num_screening_k"] / 2
+        u_num = math.hypot(u_k, runs[grids[-1]]["sensor_half_range_k"][i])
         se = meas["std_c"][i] / math.sqrt(meas["samples"])
         u_d = math.hypot(band["sensor_accuracy_k"] / math.sqrt(3), se)
         u_d_alt = math.hypot(band["sensor_accuracy_alt_k"] / math.sqrt(3), se)
@@ -358,7 +360,7 @@ def reduce(root: Path) -> dict:
             for g in grids:
                 case = root / folder / f"table1-{g}"
                 if finished(case):
-                    rec = dc07.run_record(case, cfg)
+                    rec = dc07.run_record(case, cfg, refuse_unset=False)   # an unset probe fails the run below
                     rec["iterations"] = json.loads((case / "case_setup.json").read_text())["iterations"]
                     rec["sensitivity_k"] = (np.array(rec["sensor_c"]) - baseline[g]["sensor_c"]).tolist()
                     runs[g] = rec

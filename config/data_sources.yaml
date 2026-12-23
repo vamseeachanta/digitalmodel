@@ -1,5 +1,5 @@
 # External Data Dependencies — digitalmodel
-# Policy: workspace-hub/docs/DATA_RESIDENCE_POLICY.md (ADR-004)
+# Policy: data residence policy (ADR-004)
 version: "1.0"
 tier: 2  # Engineering Reference Data
 

@@ -91,6 +91,11 @@
     null
   ],
   "authors_cfd_line": {
+    "z_rel_extent_m": [
+      0.0,
+      1.9
+    ],
+    "points": 1001,
     "z_rel_m": [
       0.0,
       0.019,
@@ -2217,46 +2222,55 @@
           21.8326,
           21.9376
         ],
-        "E_k": -2.76864,
+        "E_k": -2.7686,
         "numerical": {
           "values_fine_to_coarse": [
-            0.967753,
-            0.8628,
-            0.534475
+            0.967751,
+            0.862751,
+            0.534451
           ],
-          "spread_pct": 44.7715,
-          "observed_order": 2.29769,
-          "extrapolated": 1.07693,
-          "gci_fine_pct": 14.1018,
+          "spread_pct": 44.7739,
+          "observed_order": 2.29624,
+          "extrapolated": 1.07707,
+          "gci_fine_pct": 14.1205,
           "status": "monotone",
-          "uncertainty_pct": 17.0006,
+          "uncertainty_pct": 17.0083,
           "uncertainty_basis": "GCI, factor 1.25, order capped at 2",
-          "U_num_k": 0.164524,
-          "u_num_k": 0.0822619
+          "U_num_k": 0.164598,
+          "u_num_k": 0.0822991,
+          "U_num_screening_k": 0.164598
         },
         "check": {
-          "E": -2.76864,
-          "u_num": 0.0841131,
+          "E": -2.7686,
+          "u_num": 0.0841496,
           "u_D": 0.577383,
-          "u_val": 0.583478,
-          "k_u_val": 1.16696,
+          "u_val": 0.583483,
+          "k_u_val": 1.16697,
           "tolerance": 1.5,
           "verdict": "unresolved",
           "local_verdict": "fail",
           "monotone_verdict": "fail"
         },
         "check_alt_accuracy": {
-          "E": -2.76864,
-          "u_num": 0.0841131,
+          "E": -2.7686,
+          "u_num": 0.0841496,
           "u_D": 1.15472,
           "u_val": 1.15778,
-          "k_u_val": 2.31555,
+          "k_u_val": 2.31556,
           "tolerance": 1.5,
           "verdict": "unresolved",
           "local_verdict": "unresolved",
           "monotone_verdict": "unresolved"
         },
-        "convergence_ratio": 0.319662,
+        "screening_diagnostic": {
+          "E": -2.7686,
+          "u_num": 0.0841496,
+          "u_D": 0.577383,
+          "u_val": 0.583483,
+          "k_u_val": 1.16697,
+          "tolerance": 1.5
+        },
+        "convergence_ratio": 0.319829,
         "monotone": true
       },
       {
@@ -2271,43 +2285,54 @@
         "E_k": -1.3242,
         "numerical": {
           "values_fine_to_coarse": [
-            2.76296,
-            2.24966,
-            2.40791
+            2.76295,
+            2.24965,
+            2.40795
           ],
-          "spread_pct": 18.5776,
-          "observed_order": 6.06788,
-          "extrapolated": 2.86721,
-          "gci_fine_pct": 4.71662,
+          "spread_pct": 18.578,
+          "observed_order": 6.06599,
+          "extrapolated": 2.86728,
+          "gci_fine_pct": 4.71986,
           "status": "oscillatory",
-          "uncertainty_pct": 55.7328,
+          "uncertainty_pct": 55.7339,
           "uncertainty_basis": "3 x spread of the three grids",
-          "U_num_k": 1.53987,
-          "u_num_k": 0.769937
+          "U_num_k": null,
+          "u_num_k": null,
+          "U_num_screening_k": 1.5399
         },
         "check": {
           "E": -1.3242,
-          "u_num": 0.770121,
+          "u_num": null,
           "u_D": 0.577384,
-          "u_val": 0.962527,
-          "k_u_val": 1.92505,
+          "u_val": null,
+          "k_u_val": null,
           "tolerance": 1.5,
           "verdict": "unresolved",
+          "reason": "no grid order: numerical uncertainty not established",
           "local_verdict": "unresolved",
           "monotone_verdict": "unresolved"
         },
         "check_alt_accuracy": {
           "E": -1.3242,
-          "u_num": 0.770121,
+          "u_num": null,
           "u_D": 1.15472,
-          "u_val": 1.38797,
-          "k_u_val": 2.77594,
+          "u_val": null,
+          "k_u_val": null,
           "tolerance": 1.5,
           "verdict": "unresolved",
+          "reason": "no grid order: numerical uncertainty not established",
           "local_verdict": "unresolved",
           "monotone_verdict": "unresolved"
         },
-        "convergence_ratio": -3.2436,
+        "screening_diagnostic": {
+          "E": -1.3242,
+          "u_num": 0.770134,
+          "u_D": 0.577384,
+          "u_val": 0.962538,
+          "k_u_val": 1.92508,
+          "tolerance": 1.5
+        },
+        "convergence_ratio": -3.24258,
         "monotone": false
       },
       {
@@ -2319,46 +2344,57 @@
           24.985,
           25.0917
         ],
-        "E_k": 0.526923,
+        "E_k": 0.5269,
         "numerical": {
           "values_fine_to_coarse": [
-            4.12184,
+            4.12185,
             4.01515,
             4.15185
           ],
-          "spread_pct": 3.3166,
-          "observed_order": 0.696925,
-          "extrapolated": 4.59253,
-          "gci_fine_pct": 14.2741,
+          "spread_pct": 3.31647,
+          "observed_order": 0.696774,
+          "extrapolated": 4.59266,
+          "gci_fine_pct": 14.2777,
           "status": "oscillatory",
-          "uncertainty_pct": 9.94979,
+          "uncertainty_pct": 9.94941,
           "uncertainty_basis": "3 x spread of the three grids",
-          "U_num_k": 0.410115,
-          "u_num_k": 0.205057
+          "U_num_k": null,
+          "u_num_k": null,
+          "U_num_screening_k": 0.4101
         },
         "check": {
-          "E": 0.526923,
-          "u_num": 0.205066,
+          "E": 0.5269,
+          "u_num": null,
           "u_D": 0.57737,
-          "u_val": 0.612706,
-          "k_u_val": 1.22541,
+          "u_val": null,
+          "k_u_val": null,
           "tolerance": 1.5,
           "verdict": "unresolved",
+          "reason": "no grid order: numerical uncertainty not established",
           "local_verdict": "fail",
           "monotone_verdict": "unresolved"
         },
         "check_alt_accuracy": {
-          "E": 0.526923,
-          "u_num": 0.205066,
+          "E": 0.5269,
+          "u_num": null,
           "u_D": 1.15471,
-          "u_val": 1.17278,
-          "k_u_val": 2.34556,
+          "u_val": null,
+          "k_u_val": null,
           "tolerance": 1.5,
           "verdict": "unresolved",
+          "reason": "no grid order: numerical uncertainty not established",
           "local_verdict": "unresolved",
           "monotone_verdict": "unresolved"
         },
-        "convergence_ratio": -0.780468,
+        "screening_diagnostic": {
+          "E": 0.5269,
+          "u_num": 0.205059,
+          "u_D": 0.57737,
+          "u_val": 0.612703,
+          "k_u_val": 1.22541,
+          "tolerance": 1.5
+        },
+        "convergence_ratio": -0.780541,
         "monotone": false
       },
       {
@@ -2370,43 +2406,54 @@
           25.1813,
           25.0546
         ],
-        "E_k": 1.31203,
+        "E_k": 1.312,
         "numerical": {
           "values_fine_to_coarse": [
-            4.08476,
-            4.2115,
+            4.08475,
+            4.21145,
             4.33565
           ],
-          "spread_pct": 6.14221,
+          "spread_pct": 6.14236,
           "status": "no order: no positive observed order for these spacings",
-          "uncertainty_pct": 18.4266,
+          "uncertainty_pct": 18.4271,
           "uncertainty_basis": "3 x spread of the three grids",
-          "U_num_k": 0.752683,
-          "u_num_k": 0.376342
+          "U_num_k": null,
+          "u_num_k": null,
+          "U_num_screening_k": 0.7527
         },
         "check": {
-          "E": 1.31203,
-          "u_num": 0.376342,
+          "E": 1.312,
+          "u_num": null,
           "u_D": 0.57736,
-          "u_val": 0.689187,
-          "k_u_val": 1.37837,
+          "u_val": null,
+          "k_u_val": null,
           "tolerance": 1.5,
           "verdict": "unresolved",
+          "reason": "no grid order: numerical uncertainty not established",
           "local_verdict": "fail",
           "monotone_verdict": "unresolved"
         },
         "check_alt_accuracy": {
-          "E": 1.31203,
-          "u_num": 0.376342,
+          "E": 1.312,
+          "u_num": null,
           "u_D": 1.15471,
-          "u_val": 1.21449,
-          "k_u_val": 2.42897,
+          "u_val": null,
+          "k_u_val": null,
           "tolerance": 1.5,
           "verdict": "unresolved",
+          "reason": "no grid order: numerical uncertainty not established",
           "local_verdict": "unresolved",
           "monotone_verdict": "unresolved"
         },
-        "convergence_ratio": 1.02086,
+        "screening_diagnostic": {
+          "E": 1.312,
+          "u_num": 0.37635,
+          "u_D": 0.57736,
+          "u_val": 0.689191,
+          "k_u_val": 1.37838,
+          "tolerance": 1.5
+        },
+        "convergence_ratio": 1.02013,
         "monotone": false
       },
       {
@@ -2418,43 +2465,54 @@
           25.2194,
           24.1972
         ],
-        "E_k": -0.994855,
+        "E_k": -0.9949,
         "numerical": {
           "values_fine_to_coarse": [
-            3.22739,
-            4.24958,
-            4.37758
+            3.22735,
+            4.24955,
+            4.37755
           ],
-          "spread_pct": 35.6383,
+          "spread_pct": 35.6391,
           "status": "no order: no positive observed order for these spacings",
-          "uncertainty_pct": 106.915,
+          "uncertainty_pct": 106.917,
           "uncertainty_basis": "3 x spread of the three grids",
-          "U_num_k": 3.45056,
-          "u_num_k": 1.72528
+          "U_num_k": null,
+          "u_num_k": null,
+          "U_num_screening_k": 3.4506
         },
         "check": {
-          "E": -0.994855,
-          "u_num": 1.72528,
+          "E": -0.9949,
+          "u_num": null,
           "u_D": 0.577361,
-          "u_val": 1.81932,
-          "k_u_val": 3.63865,
+          "u_val": null,
+          "k_u_val": null,
           "tolerance": 1.5,
           "verdict": "unresolved",
+          "reason": "no grid order: numerical uncertainty not established",
           "local_verdict": "unresolved",
           "monotone_verdict": "unresolved"
         },
         "check_alt_accuracy": {
-          "E": -0.994855,
-          "u_num": 1.72528,
+          "E": -0.9949,
+          "u_num": null,
           "u_D": 1.15471,
-          "u_val": 2.07604,
-          "k_u_val": 4.15208,
+          "u_val": null,
+          "k_u_val": null,
           "tolerance": 1.5,
           "verdict": "unresolved",
+          "reason": "no grid order: numerical uncertainty not established",
           "local_verdict": "unresolved",
           "monotone_verdict": "unresolved"
         },
-        "convergence_ratio": 7.98586,
+        "screening_diagnostic": {
+          "E": -0.9949,
+          "u_num": 1.7253,
+          "u_D": 0.577361,
+          "u_val": 1.81934,
+          "k_u_val": 3.63869,
+          "tolerance": 1.5
+        },
+        "convergence_ratio": 7.98594,
         "monotone": false
       },
       {
@@ -2466,46 +2524,57 @@
           25.2061,
           25.1968
         ],
-        "E_k": 0.824136,
+        "E_k": 0.8241,
         "numerical": {
           "values_fine_to_coarse": [
-            4.22696,
-            4.23621,
-            3.60362
+            4.22695,
+            4.23625,
+            3.60365
           ],
-          "spread_pct": 14.9656,
-          "observed_order": 10.5204,
-          "extrapolated": 4.22652,
-          "gci_fine_pct": 0.0131167,
+          "spread_pct": 14.9659,
+          "observed_order": 10.507,
+          "extrapolated": 4.2265,
+          "gci_fine_pct": 0.0132439,
           "status": "oscillatory",
-          "uncertainty_pct": 44.8969,
+          "uncertainty_pct": 44.8976,
           "uncertainty_basis": "3 x spread of the three grids",
-          "U_num_k": 1.89777,
-          "u_num_k": 0.948887
+          "U_num_k": null,
+          "u_num_k": null,
+          "U_num_screening_k": 1.8978
         },
         "check": {
-          "E": 0.824136,
-          "u_num": 0.948887,
+          "E": 0.8241,
+          "u_num": null,
           "u_D": 0.577359,
-          "u_val": 1.11073,
-          "k_u_val": 2.22147,
+          "u_val": null,
+          "k_u_val": null,
           "tolerance": 1.5,
           "verdict": "unresolved",
+          "reason": "no grid order: numerical uncertainty not established",
           "local_verdict": "unresolved",
           "monotone_verdict": "unresolved"
         },
         "check_alt_accuracy": {
-          "E": 0.824136,
-          "u_num": 0.948887,
+          "E": 0.8241,
+          "u_num": null,
           "u_D": 1.1547,
-          "u_val": 1.49457,
-          "k_u_val": 2.98913,
+          "u_val": null,
+          "k_u_val": null,
           "tolerance": 1.5,
           "verdict": "unresolved",
+          "reason": "no grid order: numerical uncertainty not established",
           "local_verdict": "unresolved",
           "monotone_verdict": "unresolved"
         },
-        "convergence_ratio": -0.0146224,
+        "screening_diagnostic": {
+          "E": 0.8241,
+          "u_num": 0.9489,
+          "u_D": 0.577359,
+          "u_val": 1.11075,
+          "k_u_val": 2.22149,
+          "tolerance": 1.5
+        },
+        "convergence_ratio": -0.0147012,
         "monotone": false
       },
       {
@@ -2517,46 +2586,57 @@
           24.2201,
           24.282
         ],
-        "E_k": -1.02063,
+        "E_k": -1.0206,
         "numerical": {
           "values_fine_to_coarse": [
-            3.31216,
-            3.2503,
-            4.07214
+            3.31215,
+            3.25025,
+            4.07215
           ],
-          "spread_pct": 24.8129,
-          "observed_order": 6.56306,
-          "extrapolated": 3.32273,
-          "gci_fine_pct": 0.399134,
+          "spread_pct": 24.8147,
+          "observed_order": 6.56158,
+          "extrapolated": 3.32274,
+          "gci_fine_pct": 0.39961,
           "status": "oscillatory",
-          "uncertainty_pct": 74.4387,
+          "uncertainty_pct": 74.4441,
           "uncertainty_basis": "3 x spread of the three grids",
-          "U_num_k": 2.46553,
-          "u_num_k": 1.23276
+          "U_num_k": null,
+          "u_num_k": null,
+          "U_num_screening_k": 2.4657
         },
         "check": {
-          "E": -1.02063,
-          "u_num": 1.23277,
+          "E": -1.0206,
+          "u_num": null,
           "u_D": 0.577352,
-          "u_val": 1.36127,
-          "k_u_val": 2.72254,
+          "u_val": null,
+          "k_u_val": null,
           "tolerance": 1.5,
           "verdict": "unresolved",
+          "reason": "no grid order: numerical uncertainty not established",
           "local_verdict": "unresolved",
           "monotone_verdict": "unresolved"
         },
         "check_alt_accuracy": {
-          "E": -1.02063,
-          "u_num": 1.23277,
+          "E": -1.0206,
+          "u_num": null,
           "u_D": 1.1547,
-          "u_val": 1.6891,
-          "k_u_val": 3.37819,
+          "u_val": null,
+          "k_u_val": null,
           "tolerance": 1.5,
           "verdict": "unresolved",
+          "reason": "no grid order: numerical uncertainty not established",
           "local_verdict": "unresolved",
           "monotone_verdict": "unresolved"
         },
-        "convergence_ratio": -0.0752701,
+        "screening_diagnostic": {
+          "E": -1.0206,
+          "u_num": 1.23285,
+          "u_D": 0.577352,
+          "u_val": 1.36135,
+          "k_u_val": 2.72269,
+          "tolerance": 1.5
+        },
+        "convergence_ratio": -0.0753133,
         "monotone": false
       },
       {
@@ -2568,46 +2648,57 @@
           26.0673,
           26.0793
         ],
-        "E_k": -6.86948,
+        "E_k": -6.8695,
         "numerical": {
           "values_fine_to_coarse": [
-            5.10949,
-            5.09749,
-            8.19644
+            5.10945,
+            5.09745,
+            8.19645
           ],
-          "spread_pct": 60.6509,
-          "observed_order": 13.7622,
-          "extrapolated": 5.10971,
-          "gci_fine_pct": 0.00528846,
+          "spread_pct": 60.6523,
+          "observed_order": 13.7627,
+          "extrapolated": 5.10967,
+          "gci_fine_pct": 0.00528661,
           "status": "oscillatory",
-          "uncertainty_pct": 181.953,
+          "uncertainty_pct": 181.957,
           "uncertainty_basis": "3 x spread of the three grids",
-          "U_num_k": 9.29685,
-          "u_num_k": 4.64842
+          "U_num_k": null,
+          "u_num_k": null,
+          "U_num_screening_k": 9.297
         },
         "check": {
-          "E": -6.86948,
-          "u_num": 4.64889,
+          "E": -6.8695,
+          "u_num": null,
           "u_D": 0.577355,
-          "u_val": 4.6846,
-          "k_u_val": 9.3692,
+          "u_val": null,
+          "k_u_val": null,
           "tolerance": 1.5,
           "verdict": "unresolved",
+          "reason": "no grid order: numerical uncertainty not established",
           "local_verdict": "unresolved",
           "monotone_verdict": "unresolved"
         },
         "check_alt_accuracy": {
-          "E": -6.86948,
-          "u_num": 4.64889,
+          "E": -6.8695,
+          "u_num": null,
           "u_D": 1.1547,
-          "u_val": 4.79014,
-          "k_u_val": 9.58029,
+          "u_val": null,
+          "k_u_val": null,
           "tolerance": 1.5,
           "verdict": "unresolved",
+          "reason": "no grid order: numerical uncertainty not established",
           "local_verdict": "unresolved",
           "monotone_verdict": "unresolved"
         },
-        "convergence_ratio": -0.00387228,
+        "screening_diagnostic": {
+          "E": -6.8695,
+          "u_num": 4.64896,
+          "u_D": 0.577355,
+          "u_val": 4.68468,
+          "k_u_val": 9.36935,
+          "tolerance": 1.5
+        },
+        "convergence_ratio": -0.00387222,
         "monotone": false
       },
       {
@@ -2619,46 +2710,55 @@
           29.3871,
           29.567
         ],
-        "E_k": -1.90924,
+        "E_k": -1.9093,
         "numerical": {
           "values_fine_to_coarse": [
-            8.5972,
+            8.59715,
             8.41725,
-            7.70704
+            7.70705
           ],
-          "spread_pct": 10.3541,
-          "observed_order": 2.93392,
-          "extrapolated": 8.72917,
-          "gci_fine_pct": 1.91885,
+          "spread_pct": 10.3534,
+          "observed_order": 2.93452,
+          "extrapolated": 8.72905,
+          "gci_fine_pct": 1.9178,
           "status": "monotone",
-          "uncertainty_pct": 3.28107,
+          "uncertainty_pct": 3.28029,
           "uncertainty_basis": "GCI, factor 1.25, order capped at 2",
-          "U_num_k": 0.28208,
-          "u_num_k": 0.14104
+          "U_num_k": 0.282012,
+          "u_num_k": 0.141006,
+          "U_num_screening_k": 0.282012
         },
         "check": {
-          "E": -1.90924,
-          "u_num": 0.291782,
+          "E": -1.9093,
+          "u_num": 0.291766,
           "u_D": 0.577438,
-          "u_val": 0.646971,
-          "k_u_val": 1.29394,
+          "u_val": 0.646963,
+          "k_u_val": 1.29393,
           "tolerance": 1.5,
           "verdict": "unresolved",
           "local_verdict": "fail",
           "monotone_verdict": "fail"
         },
         "check_alt_accuracy": {
-          "E": -1.90924,
-          "u_num": 0.291782,
+          "E": -1.9093,
+          "u_num": 0.291766,
           "u_D": 1.15474,
-          "u_val": 1.19104,
-          "k_u_val": 2.38208,
+          "u_val": 1.19103,
+          "k_u_val": 2.38207,
           "tolerance": 1.5,
           "verdict": "unresolved",
           "local_verdict": "unresolved",
           "monotone_verdict": "unresolved"
         },
-        "convergence_ratio": 0.253376,
+        "screening_diagnostic": {
+          "E": -1.9093,
+          "u_num": 0.291766,
+          "u_D": 0.577438,
+          "u_val": 0.646963,
+          "k_u_val": 1.29393,
+          "tolerance": 1.5
+        },
+        "convergence_ratio": 0.253309,
         "monotone": true
       },
       {
@@ -2670,46 +2770,57 @@
           25.3236,
           25.1638
         ],
-        "E_k": -8.13158,
+        "E_k": -8.1316,
         "numerical": {
           "values_fine_to_coarse": [
-            4.19399,
-            4.35376,
-            3.97472
+            4.19395,
+            4.35375,
+            3.97475
           ],
-          "spread_pct": 9.0377,
-          "observed_order": 2.33295,
-          "extrapolated": 4.03125,
-          "gci_fine_pct": 4.85053,
+          "spread_pct": 9.03683,
+          "observed_order": 2.33211,
+          "extrapolated": 4.03109,
+          "gci_fine_pct": 4.85406,
           "status": "oscillatory",
-          "uncertainty_pct": 27.1131,
+          "uncertainty_pct": 27.1105,
           "uncertainty_basis": "3 x spread of the three grids",
-          "U_num_k": 1.13712,
-          "u_num_k": 0.56856
+          "U_num_k": null,
+          "u_num_k": null,
+          "U_num_screening_k": 1.137
         },
         "check": {
-          "E": -8.13158,
-          "u_num": 0.593267,
+          "E": -8.1316,
+          "u_num": null,
           "u_D": 0.577355,
-          "u_val": 0.827831,
-          "k_u_val": 1.65566,
+          "u_val": null,
+          "k_u_val": null,
           "tolerance": 1.5,
           "verdict": "unresolved",
+          "reason": "no grid order: numerical uncertainty not established",
           "local_verdict": "unresolved",
           "monotone_verdict": "unresolved"
         },
         "check_alt_accuracy": {
-          "E": -8.13158,
-          "u_num": 0.593267,
+          "E": -8.1316,
+          "u_num": null,
           "u_D": 1.1547,
-          "u_val": 1.29819,
-          "k_u_val": 2.59639,
+          "u_val": null,
+          "k_u_val": null,
           "tolerance": 1.5,
           "verdict": "unresolved",
+          "reason": "no grid order: numerical uncertainty not established",
           "local_verdict": "unresolved",
           "monotone_verdict": "unresolved"
         },
-        "convergence_ratio": -0.421512,
+        "screening_diagnostic": {
+          "E": -8.1316,
+          "u_num": 0.593209,
+          "u_D": 0.577355,
+          "u_val": 0.82779,
+          "k_u_val": 1.65558,
+          "tolerance": 1.5
+        },
+        "convergence_ratio": -0.421636,
         "monotone": false
       },
       {
@@ -2721,44 +2832,55 @@
           26.3535,
           26.2017
         ],
-        "E_k": -1.18855,
+        "E_k": -1.1886,
         "numerical": {
           "values_fine_to_coarse": [
-            5.23189,
-            5.38369,
-            4.27979
+            5.23185,
+            5.38365,
+            4.27975
           ],
-          "spread_pct": 21.0994,
-          "observed_order": 5.10857,
-          "extrapolated": 5.18816,
-          "gci_fine_pct": 1.04481,
+          "spread_pct": 21.0996,
+          "observed_order": 5.1086,
+          "extrapolated": 5.18812,
+          "gci_fine_pct": 1.0448,
           "status": "oscillatory",
-          "uncertainty_pct": 63.2983,
+          "uncertainty_pct": 63.2988,
           "uncertainty_basis": "3 x spread of the three grids",
-          "U_num_k": 3.3117,
-          "u_num_k": 1.65585
+          "U_num_k": null,
+          "u_num_k": null,
+          "U_num_screening_k": 3.3117
         },
         "check": {
-          "E": -1.18855,
-          "u_num": 1.65815,
+          "E": -1.1886,
+          "u_num": null,
           "u_D": 0.577351,
-          "u_val": 1.75579,
-          "k_u_val": 3.51158,
+          "u_val": null,
+          "k_u_val": null,
           "tolerance": 1.5,
           "verdict": "unresolved",
+          "reason": "no grid order: numerical uncertainty not established",
           "local_verdict": "unresolved",
           "monotone_verdict": "unresolved"
         },
         "check_alt_accuracy": {
-          "E": -1.18855,
-          "u_num": 1.65815,
+          "E": -1.1886,
+          "u_num": null,
           "u_D": 1.1547,
-          "u_val": 2.02059,
-          "k_u_val": 4.04119,
+          "u_val": null,
+          "k_u_val": null,
           "tolerance": 1.5,
           "verdict": "unresolved",
+          "reason": "no grid order: numerical uncertainty not established",
           "local_verdict": "unresolved",
           "monotone_verdict": "unresolved"
+        },
+        "screening_diagnostic": {
+          "E": -1.1886,
+          "u_num": 1.65815,
+          "u_D": 0.577351,
+          "u_val": 1.75579,
+          "k_u_val": 3.51158,
+          "tolerance": 1.5
         },
         "convergence_ratio": -0.137512,
         "monotone": false
@@ -2772,155 +2894,197 @@
           26.3014,
           25.9924
         ],
-        "E_k": -2.63565,
+        "E_k": -2.6356,
         "numerical": {
           "values_fine_to_coarse": [
-            5.02251,
-            5.33152,
-            4.53412
+            5.02255,
+            5.33155,
+            4.53415
           ],
-          "spread_pct": 15.8766,
-          "observed_order": 2.54793,
-          "extrapolated": 4.74428,
-          "gci_fine_pct": 6.92464,
+          "spread_pct": 15.8764,
+          "observed_order": 2.54798,
+          "extrapolated": 4.74433,
+          "gci_fine_pct": 6.92425,
           "status": "oscillatory",
-          "uncertainty_pct": 47.6297,
+          "uncertainty_pct": 47.6292,
           "uncertainty_basis": "3 x spread of the three grids",
-          "U_num_k": 2.39221,
-          "u_num_k": 1.1961
+          "U_num_k": null,
+          "u_num_k": null,
+          "U_num_screening_k": 2.3922
         },
         "check": {
-          "E": -2.63565,
-          "u_num": 1.19959,
+          "E": -2.6356,
+          "u_num": null,
           "u_D": 0.577378,
-          "u_val": 1.33131,
-          "k_u_val": 2.66261,
+          "u_val": null,
+          "k_u_val": null,
           "tolerance": 1.5,
           "verdict": "unresolved",
+          "reason": "no grid order: numerical uncertainty not established",
           "local_verdict": "unresolved",
           "monotone_verdict": "unresolved"
         },
         "check_alt_accuracy": {
-          "E": -2.63565,
-          "u_num": 1.19959,
+          "E": -2.6356,
+          "u_num": null,
           "u_D": 1.15471,
-          "u_val": 1.66505,
-          "k_u_val": 3.33009,
+          "u_val": null,
+          "k_u_val": null,
           "tolerance": 1.5,
           "verdict": "unresolved",
+          "reason": "no grid order: numerical uncertainty not established",
           "local_verdict": "unresolved",
           "monotone_verdict": "unresolved"
         },
-        "convergence_ratio": -0.387522,
+        "screening_diagnostic": {
+          "E": -2.6356,
+          "u_num": 1.19959,
+          "u_D": 0.577378,
+          "u_val": 1.3313,
+          "k_u_val": 2.66261,
+          "tolerance": 1.5
+        },
+        "convergence_ratio": -0.387509,
         "monotone": false
       }
     ],
     "outside_band_beyond_uncertainty": [],
+    "outside_band_beyond_screening_diagnostic": [
+      20,
+      38
+    ],
     "error_summary": {
       "published file (retrofitted column)": {
-        "bias_k": 1.01026,
+        "bias_k": 1.01027,
         "mean_abs_k": 1.2316,
-        "max_abs_k": 4.20971,
+        "max_abs_k": 4.2097,
         "within_1p5_k": 8,
-        "sensors_compared": 12
+        "n": 12,
+        "excluded_units": []
       },
       "published file (previous column)": {
-        "bias_k": -0.12307,
-        "mean_abs_k": 0.295307,
-        "max_abs_k": 0.909709,
+        "bias_k": -0.123067,
+        "mean_abs_k": 0.2953,
+        "max_abs_k": 0.9097,
         "within_1p5_k": 12,
-        "sensors_compared": 12
+        "n": 12,
+        "excluded_units": []
       },
       "authors' CFD line (OpenFOAM 8)": {
         "bias_k": -0.350909,
         "mean_abs_k": 1.97402,
         "max_abs_k": 5.5212,
         "within_1p5_k": 6,
-        "sensors_compared": 11
+        "n": 11,
+        "excluded_units": [
+          42
+        ]
       },
       "table1-coarse": {
-        "bias_k": -1.90528,
-        "mean_abs_k": 2.31794,
-        "max_abs_k": 8.35086,
+        "bias_k": -1.90527,
+        "mean_abs_k": 2.31792,
+        "max_abs_k": 8.3508,
         "within_1p5_k": 4,
-        "sensors_compared": 12
+        "n": 12,
+        "excluded_units": []
       },
       "table1-medium": {
-        "bias_k": -1.94831,
-        "mean_abs_k": 2.4016,
-        "max_abs_k": 7.97182,
+        "bias_k": -1.94832,
+        "mean_abs_k": 2.40159,
+        "max_abs_k": 7.9718,
         "within_1p5_k": 6,
-        "sensors_compared": 12
+        "n": 12,
+        "excluded_units": []
       },
       "table1-fine": {
-        "bias_k": -2.01498,
+        "bias_k": -2.01499,
         "mean_abs_k": 2.45883,
-        "max_abs_k": 8.13158,
+        "max_abs_k": 8.1316,
         "within_1p5_k": 7,
-        "sensors_compared": 12
+        "n": 12,
+        "excluded_units": []
       },
       "authors_file-medium": {
         "bias_k": -2.71074,
-        "mean_abs_k": 2.80312,
-        "max_abs_k": 9.16948,
+        "mean_abs_k": 2.80311,
+        "max_abs_k": 9.1695,
         "within_1p5_k": 4,
-        "sensors_compared": 12
+        "n": 12,
+        "excluded_units": []
       },
       "authors_file-authors": {
         "bias_k": -2.62834,
-        "mean_abs_k": 2.70248,
-        "max_abs_k": 8.44039,
+        "mean_abs_k": 2.70247,
+        "max_abs_k": 8.4404,
         "within_1p5_k": 4,
-        "sensors_compared": 12
+        "n": 12,
+        "excluded_units": []
       }
     },
     "mapping_check_medium_vs_authors_mesh": {
-      "max_abs_k": 0.729097,
-      "mean_k": -0.0824086,
+      "max_abs_k": 0.7291,
+      "mean_k": -0.0824,
       "per_sensor_k": [
-        0.0520912,
-        -0.402607,
-        0.0289339,
-        0.109372,
-        0.0492644,
-        0.440188,
-        0.138542,
-        -0.385452,
-        0.324709,
-        -0.729097,
-        -0.33417,
-        -0.280676
-      ]
+        0.0521,
+        -0.4026,
+        0.0289,
+        0.1094,
+        0.0492,
+        0.4402,
+        0.1386,
+        -0.3854,
+        0.3247,
+        -0.7291,
+        -0.3342,
+        -0.2806
+      ],
+      "previous_window_per_sensor_k": [
+        0.324576,
+        -0.0241782,
+        0.0272675,
+        0.0982552,
+        0.040164,
+        0.435218,
+        0.129415,
+        -0.365207,
+        0.280252,
+        -0.122937,
+        0.066401,
+        -0.0290061
+      ],
+      "max_abs_unit": 38,
+      "previous_delta_at_last_max_unit_k": -0.122937,
+      "max_abs_previous_window_k": 0.435218,
+      "max_abs_previous_window_unit": 30,
+      "note": "mesh sensitivity with the same solver set-up; not a port-fidelity check"
     },
     "mean_bias": {
-      "E": -2.01498,
-      "u_num": 1.14452,
+      "E": -2.01499,
+      "u_num": null,
       "u_D": 0.57735,
-      "u_val": 1.2819,
-      "k_u_val": 2.5638,
+      "u_val": null,
+      "k_u_val": null,
       "tolerance": 0.5,
       "verdict": "unresolved",
+      "reason": "no grid order: numerical uncertainty not established",
+      "k_u_D": 1.1547,
       "local_verdict": "unresolved",
       "monotone_verdict": "unresolved"
     },
     "mean_abs_error_k": 2.45883,
-    "max_abs_error_k": 8.13158,
+    "max_abs_error_k": 8.1316,
     "rms_error_k": 3.40888,
     "verdict_counts": {
       "pass": 0,
       "fail": 0,
       "unresolved": 12
     },
-    "rung": "unresolved",
-    "outside_band_beyond_local_uncertainty": [
-      20,
-      38
-    ],
-    "local_verdict_counts": {
-      "pass": 0,
-      "fail": 4,
-      "unresolved": 8
+    "grid_status_counts": {
+      "monotone": 2,
+      "oscillatory": 8,
+      "no order": 2
     },
+    "rung": "unresolved",
     "grid_set": {
       "cells": [
         163843,
@@ -2935,24 +3099,29 @@
       "ratio_at_least_1p3": true,
       "met": false
     },
-    "outside_band_beyond_monotone_uncertainty": [
-      20
-    ],
-    "monotone_verdict_counts": {
-      "pass": 0,
-      "fail": 2,
-      "unresolved": 10
-    },
     "ladder_unresolved_because": [
       "refinement ratios not constant within 1 % and at least 1.3",
       "grids not monotone (0 < R < 1) at 22U, 24U, 26U, 28U, 30U, 32U, 34U, 38U, 40U, 42U",
       "observed order of accuracy not checked against the formal order: the method requires it near the formal order before a GCI, and these runs use first-order upwind convection (bounded Gauss upwind)",
       "the GCI-to-standard-uncertainty conversion (half the GCI, order capped at 2) is a local choice the method does not justify",
       "input (boundary-condition) and sensor-placement uncertainties are not estimated"
-    ]
-  },
-  "authors_cfd_z_range_m": [
-    0.0,
-    1.9
-  ]
+    ],
+    "outside_band_beyond_monotone_uncertainty": [
+      20
+    ],
+    "outside_band_beyond_local_uncertainty": [
+      20,
+      38
+    ],
+    "monotone_verdict_counts": {
+      "pass": 0,
+      "fail": 2,
+      "unresolved": 10
+    },
+    "local_verdict_counts": {
+      "pass": 0,
+      "fail": 4,
+      "unresolved": 8
+    }
+  }
 }

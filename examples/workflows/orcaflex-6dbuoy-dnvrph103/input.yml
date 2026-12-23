@@ -19,6 +19,7 @@ inputs:
     y: 0
     z: 0.2096
 
+  # Leave cov null when the centre of volume is the centre of gravity.
   cov:
     x: 0
     y: 0

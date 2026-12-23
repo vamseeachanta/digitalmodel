@@ -118,9 +118,15 @@ class AqwaDamping:
 
         total = np.zeros_like(omega, dtype=float)
 
+        # A missing key is refused: a 0.0 default would drop the member's
+        # damping without notice. The lever arm is needed only for moments.
+        required = ("cd", "area", "lever_arm") if moment_axis else ("cd", "area")
         for member in members:
-            cd = float(member.get("cd", 0.0))
-            area = float(member.get("area", 0.0))
+            missing = [key for key in required if member.get(key) is None]
+            if missing:
+                raise ValueError(f"Drag member lacks {', '.join(missing)}")
+            cd = float(member["cd"])
+            area = float(member["area"])
             lever = float(member.get("lever_arm", 0.0))
 
             if not all(math.isfinite(v) for v in (cd, area, lever)) or cd < 0 or area < 0:

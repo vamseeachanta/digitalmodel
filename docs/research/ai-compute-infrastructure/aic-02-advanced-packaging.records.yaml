@@ -1,0 +1,326 @@
+schema_version: 1
+document: docs/research/ai-compute-infrastructure/aic-02-advanced-packaging.md
+issue: 5855
+checked: '2026-12-22'
+note: Thermal-consequence matrix for AIC-02. Values checked against the source pages on 22 Dec 2026; see the sources file
+  for status. 'not established' means no public value was found; 'unverified' means the value rests on an unread source or
+  was not found on the page cited.
+records:
+- id: AP-01
+  technology: CoWoS-S
+  level: L0
+  status: volume production
+  key_values: full silicon interposer up to 3.3 reticles (about 2 700 mm2); CoWoS-L or CoWoS-R recommended above that
+  sources:
+  - P4
+  hot_spot: die-level; interposer spreads little
+  stacked_die_resistance: none (2.5D)
+  warpage: moderate
+  tim: TIM1 under lid, TIM2 to cold plate
+  lidless: not established
+  capacity_signal: part of 75 000 to 140 000 wafers per month CoWoS estimates
+  cost_signal: not established
+  cfd_link: HT-05, HT-06
+- id: AP-02
+  technology: CoWoS-R
+  level: L0
+  status: volume production since 2023
+  key_values: organic RDL interposer, volume since 2023; 110 x 110 mm build with 4 SoC and 12 HBM, topography within 7 micrometres
+    (unverified)
+  sources:
+  - P4
+  - P52
+  hot_spot: die-level
+  stacked_die_resistance: none (2.5D)
+  warpage: governing at 110 mm scale
+  tim: TIM2 bond line over warped lid
+  lidless: not established
+  capacity_signal: not established
+  cost_signal: lower than silicon interposer (qualitative)
+  cfd_link: HT-06
+- id: AP-03
+  technology: CoWoS-L
+  level: L0
+  status: 3.5 reticles in volume since 2024; 5.5 reticles in mass production (claim, 2026); 9.5 reticles 2027, 14 reticles
+    2028, above 14 by 2029 (roadmap)
+  key_values: 9.5 reticles = 7 885 mm2 on 120 x 150 mm substrate; TSMC reticle 830 mm2 (standard 858 mm2); up to 24 HBM5E
+    stacks by 2029
+  sources:
+  - P1
+  - P2
+  - P4
+  - P65
+  hot_spot: multiple GPU dies and many HBM stacks
+  stacked_die_resistance: none (2.5D) except HBM
+  warpage: governing; stiffener ring and interposer thickness
+  tim: large-area TIM2 coverage
+  lidless: not established
+  capacity_signal: fully booked Dec 2025
+  cost_signal: interposer wafer cost estimate in P27 (unit price omitted under the repository rule)
+  cfd_link: HT-05, HT-06
+- id: AP-04
+  technology: SoIC (hybrid bonded)
+  level: L0
+  status: volume (AMD MI300)
+  key_values: pitch 9 micrometres (2023), 6 (2025), 4.5 around 2029 (2026 roadmap); 2024 roadmap gave 3 micrometres by 2027;
+    SoIC-P 25 then 16 micrometres
+  sources:
+  - P5
+  - P6
+  - P20
+  - P54
+  hot_spot: buried bottom die
+  stacked_die_resistance: bond layer and top die in path
+  warpage: low (wafer-level bonding)
+  tim: TIM1 on top die only
+  lidless: not established
+  capacity_signal: SoIC capacity roughly doubling year on year from a few thousand wafers per month in 2024 (estimate, P20)
+  cost_signal: not established
+  cfd_link: AIC-13 candidate
+- id: AP-05
+  technology: EMIB / EMIB-T
+  level: L0
+  status: EMIB volume; EMIB-T first customer tape-out, 2027 mass-production ramp (roadmap)
+  key_values: EMIB 55 then 45 micrometre pitch; EMIB-T 45 shown, 35 next, 25 in development; up to 120 x 180 mm, more than
+    38 bridges (claim); 9-reticle 120 x 120 mm in initial volume; 240 x 240 mm quarter panel in development
+  sources:
+  - P12
+  - P13
+  hot_spot: die-level
+  stacked_die_resistance: none (bridge in substrate)
+  warpage: organic substrate; 120 x 120 mm in volume, 120 x 180 mm claimed
+  tim: as 2.5D
+  lidless: not established
+  capacity_signal: not established
+  cost_signal: not established
+  cfd_link: HT-05
+- id: AP-06
+  technology: Foveros / Foveros Direct
+  level: L0
+  status: Foveros Direct generation 1 at 9 micrometres in high volume (Clearwater Forest, 2026)
+  key_values: 9 micrometres then 3 micrometres; sub-10 micrometre and up to 10x density vs microbumps (claim); Foveros 2.5D
+    36 micrometre microbumps
+  sources:
+  - P10
+  - P11
+  - P20
+  hot_spot: base die under compute die
+  stacked_die_resistance: bond layer and die in path
+  warpage: low
+  tim: TIM1 on top die
+  lidless: not established
+  capacity_signal: not established
+  cost_signal: not established
+  cfd_link: AIC-13 candidate
+- id: AP-07
+  technology: Chiplets / UCIe
+  level: L0
+  status: UCIe 2.0 Aug 2024; 3.0 Aug 2025; 4.0 published
+  key_values: UCIe-3D from 10 to 25 micrometres down to 1 micrometre or less; 48 and 64 GT/s; sideband up to 100 mm; BER values
+    unverified; UCIe 4.0 on-package memory, about 2.5 TB/s per mm of die edge (claim)
+  sources:
+  - P24
+  - P25
+  hot_spot: PHY at die edges
+  stacked_die_resistance: only for UCIe-3D
+  warpage: depends on package
+  tim: gaps between chiplets filled with mould
+  lidless: not established
+  capacity_signal: not applicable
+  cost_signal: not established
+  cfd_link: HT-06 non-uniform map
+- id: AP-08
+  technology: HBM3E 12-high and 16-high
+  level: L0
+  status: volume
+  key_values: Samsung 7 micrometre die gap, larger bumps for heat (claim); 11 % figure unverified; TC-NCF vs MR-MUF trade-off;
+    16-high halved die thickness, gap and bump pitch
+  sources:
+  - P14
+  - P15
+  hot_spot: base die and PHY
+  stacked_die_resistance: 12-high crosses 12 bonds (1 base + 11 core); 16-high crosses 16 bonds (1 base + 15 core)
+  warpage: thin dies; method-dependent
+  tim: shares lid with GPU
+  lidless: not established
+  capacity_signal: not established
+  cost_signal: prior-generation price basis for HBM4 premium
+  cfd_link: AIC-13 candidate
+- id: AP-09
+  technology: HBM4 (JESD270-4)
+  level: L0
+  status: standard Apr 2025
+  key_values: 2048 bit, 8 Gb/s, 2 TB/s (computed 2 048 GB/s); 4 to 16 high; up to 64 GB; height 775 micrometres (from 720); dies
+    30 to 50 micrometres; SK hynix part 12.8 x 11 mm, more than 20 000 TSVs; design limit below 95 degC in a vendor study
+  sources:
+  - P15
+  - P17
+  - P18
+  - P19
+  - P44
+  - P61
+  - P62
+  hot_spot: logic base die (12FFC+, N5 or N3P) and D2D PHY
+  stacked_die_resistance: up to 16 bond layers
+  warpage: thinner dies within 775 micrometres
+  tim: shares lid with GPU
+  lidless: not established
+  capacity_signal: not established
+  cost_signal: 20 to 30 % above HBM3E; 2027 per-Gb price 1.46 to 2.68 times 2026 (forecast, computed); 121 % blended ASP
+    rise 2027 (forecast)
+  cfd_link: AIC-13 candidate
+- id: AP-10
+  technology: Hybrid bonding in HBM
+  level: L0
+  status: deferred to HBM5 by one maker
+  key_values: SK hynix defers to HBM5, pilot line ordered; BESI 9-month 2026 orders above 2x 2025, 23 customers, more than
+    215 systems; anneal 200 to 300 degC
+  sources:
+  - P15
+  - P20
+  - P21
+  - P22
+  - P23
+  hot_spot: reduced
+  stacked_die_resistance: underfill layer removed
+  warpage: requires very flat dies
+  tim: unchanged
+  lidless: not applicable
+  capacity_signal: tool orders rising
+  cost_signal: not established
+  cfd_link: AIC-13 candidate
+- id: AP-11
+  technology: Glass core substrate
+  level: L0
+  status: qualification; Absolics end-2026, SEMCO 2H 2027, Intel about 2030, TSMC after 2030 (roadmap)
+  key_values: CTE tunable 3 to 10 ppm/K vs silicon 2.6; warpage about half of organic; Intel test package 2 reticles in 78
+    x 77 mm, 10-2-10, two EMIB; Absolics 12 000 m2 per year Phase 1; TGV 75 micrometre, 20:1, 1 mm core unverified (1 mm / 75 micrometres = 13.3:1, so the three values do not fit one via)
+  sources:
+  - P26
+  - P27
+  - P28
+  hot_spot: no lateral spreading in glass
+  stacked_die_resistance: not applicable
+  warpage: about half of organic cores (P27)
+  tim: flatter TIM2 bond line (inference)
+  lidless: not established
+  capacity_signal: pilot scale
+  cost_signal: not established
+  cfd_link: none
+- id: AP-12
+  technology: Panel-level (CoPoS, FOPLP)
+  level: L0
+  status: pilot line in place June 2026; pilot production 2027; mass production end-2028 to 1H 2029 (roadmap)
+  key_values: 310 x 310 mm first; 515 x 510 and 750 x 620 mm later
+  sources:
+  - P29
+  - P30
+  - P31
+  - P32
+  - P33
+  hot_spot: as CoWoS
+  stacked_die_resistance: as CoWoS
+  warpage: named as a top hurdle
+  tim: as CoWoS
+  lidless: not established
+  capacity_signal: pilot
+  cost_signal: not established
+  cfd_link: none
+- id: AP-13
+  technology: Backside power delivery
+  level: L0
+  status: Intel 18A in high volume; TSMC A16 with backside power pads
+  key_values: '3D stack: backside better under uniform power, worse under realistic non-uniform power (5 micrometre maps);
+    2D prior work up to 14 degC hotter than frontside'
+  sources:
+  - P20
+  - P34
+  - P35
+  - P36
+  hot_spot: smaller and hotter
+  stacked_die_resistance: carrier wafer replaces bulk spreader
+  warpage: not established
+  tim: not affected directly
+  lidless: not established
+  capacity_signal: not applicable
+  cost_signal: not established
+  cfd_link: HT-06 non-uniform map
+- id: AP-14
+  technology: Integrated voltage regulators
+  level: L0
+  status: demonstrations
+  key_values: TSMC 5x vertical power density (claim), 16 nm PMIC, 2.5 or 5 nH inductor; delivered share 60 % to 75 to 80 % (additive losses, middle 77.5 %)
+    (claim, IEDM 2025 short course); Empower up to 50 regulators, more than 3 000 A, up to 20 % saving (claims)
+  sources:
+  - P36
+  - P37
+  - P38
+  hot_spot: regulator loss under cold plate
+  stacked_die_resistance: not applicable
+  warpage: not established
+  tim: not established
+  lidless: not established
+  capacity_signal: not applicable
+  cost_signal: not established
+  cfd_link: HT-06 non-uniform map
+- id: AP-15
+  technology: Co-packaged optics
+  level: L0
+  status: NVIDIA Spectrum-X Photonics planned 2H 2026 (claim); Quantum-X early 2026
+  key_values: 1.6 Tb/s per port; 3.5x (2025) or 5x (product page) efficiency, different basis (claims); 30 W to 9 W per interface
+    and 25 W to 5 W per port (claims); 51.2 Tb/s switch 750 W at 1.79 W/mm2, test errors 1.0 K switch and 3.8 K optics at 4 L/min; heater efficiency -43.3 % (crosstalk +44.4 %
+    unverified); 3 kW CPO package limits HBM4 95, SoC 125, optics 100 degC
+  sources:
+  - P39
+  - P40
+  - P41
+  - P42
+  - P43
+  - P44
+  hot_spot: switch ASIC beside optical engine
+  stacked_die_resistance: photonic-electronic 3D stack
+  warpage: not established
+  tim: not established
+  lidless: not established
+  capacity_signal: production partners named
+  cost_signal: not established
+  cfd_link: AIC-13 candidate
+- id: AP-16
+  technology: Wafer-scale (WSE-3, SoW)
+  level: L0
+  status: volume (Cerebras); SoW roadmap
+  key_values: 46 225 mm2; WSE-3 15 kW wafer, 23 kW system, computed 32.4 W/cm2; WSE-3T 33 kW wafer, 46 kW system (estimate),
+    computed 71.4 W/cm2
+  sources:
+  - P2
+  - P45
+  - P46
+  - P47
+  - P65
+  hot_spot: low average flux, very large load
+  stacked_die_resistance: none
+  warpage: flatness over a full wafer
+  tim: large-area interface and clamping
+  lidless: not applicable
+  capacity_signal: not established
+  cost_signal: not established
+  cfd_link: AIC-13 candidate
+- id: AP-17
+  technology: TIM1 / TIM2 / lidless
+  level: L0
+  status: metal TIMs in use; lidless not established
+  key_values: indium 86 W/(m K), melts about 157 degC, from 0.1 mm, above 0.2 mm common; computed bulk dT 12.5 K (polymer
+    5 W/(m K) at 50 micrometres, assumed) vs 1.45 K (indium at 0.1 mm) at 1.25 MW/m2; Rubin delid up to 20 degC lower (claim,
+    model)
+  sources:
+  - P48
+  - P49
+  - P50
+  hot_spot: interface sets margin
+  stacked_die_resistance: not applicable
+  warpage: lid resists warpage; lidless loses this
+  tim: governing
+  lidless: vendor claim only
+  capacity_signal: not applicable
+  cost_signal: metal TIMs costlier (qualitative)
+  cfd_link: HT-05, HT-11

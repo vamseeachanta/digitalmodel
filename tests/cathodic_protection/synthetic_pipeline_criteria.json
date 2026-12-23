@@ -1,0 +1,6 @@
+{
+  "reference_electrode": "CSE",
+  "natural_potential_V": {"value": -0.5, "source": "Synthetic survey, point A"},
+  "drain_shift_limit_V": {"value": 0.625, "source": "Example, revision 1, row A"},
+  "minimum_protective_shift_V": {"value": 0.5, "source": "Example, revision 1, row B"}
+}

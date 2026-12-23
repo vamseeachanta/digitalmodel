@@ -55,7 +55,7 @@ variants:
   table1: Table 1 heat and flow on the authors' server zones (main case)
   authors_file: heat and flow exactly as in the authors' fvOptionsInclude (specific heat on their zone volumes, rack 3 row 33 active, 1687.5 W in their mesh); medium grid only
 iterations: {coarse: 4000, medium: 4000, fine: 4000, authors: 1500}
-average_window: 1000            # the 1500-iteration port check uses a third of its run
+average_window: 1000            # the 1500-iteration authors'-mesh check uses a third of its run
 relaxation: {p_rgh: 0.3, U: 0.5, h: 0.5, turbulence: 0.5}
 decomposition: [3, 2, 1]
 # Agreement band, fixed before the comparison (ladder rung 7 and its interval rule |E| + k u_val <= tolerance, k = 2).

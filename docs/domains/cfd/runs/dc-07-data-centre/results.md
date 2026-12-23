@@ -25,24 +25,24 @@ Table 1. Runs. Balance is the heat the cooler removes (return mass flow x cp x (
 | 40 | 27.39 | 0.03 | 31.6 | 28.69 | 25.25 | 26.35 | 26.20 | 25.15 | 25.48 |
 | 42 | 28.63 | 0.15 | 30.1 | n/a | 25.50 | 26.30 | 25.99 | 25.00 | 25.28 |
 
-Table 2. Rack-3 rear temperatures. Measured: 2-hour mean of the door-closed NetBotz log (721 samples at 0.1 Hz). Published file: retrofitted column of exhaust_temp.csv. Authors' CFD: their data.csv line at the same heights; n/a above its last point (1.9000 m above z = 0.33 m), where it is not extrapolated.
+Table 2. Rack-3 rear temperatures. Measured: 2-hour mean of the door-closed NetBotz log (721 samples at 0.1 Hz). Published file: retrofitted column of exhaust_temp.csv. Authors' CFD: their data.csv line at the same heights; n/a where the sensor lies above the line's end (z rel 1.9 m), with no extrapolation.
 
-| U | E fine (K) | Grid status | R | U_num (K) | u_val (K) | k u_val (K) | abs(E) + k u_val (K) | Verdict (1 K sensor) | Monotone-grid diagnostic | Spread diagnostic | Verdict (2 K sensor) |
-|---:|---:|---|---:|---:|---:|---:|---:|---|---|---|---|
-| 20 | -2.77 | monotone | 0.320 | 0.16 | 0.58 | 1.17 | 3.94 | unresolved | fail | fail | unresolved |
-| 22 | -1.32 | oscillatory | -3.244 | 1.54 | 0.96 | 1.93 | 3.25 | unresolved | unresolved | unresolved | unresolved |
-| 24 | 0.53 | oscillatory | -0.780 | 0.41 | 0.61 | 1.23 | 1.75 | unresolved | unresolved | fail | unresolved |
-| 26 | 1.31 | no order | 1.021 | 0.75 | 0.69 | 1.38 | 2.69 | unresolved | unresolved | fail | unresolved |
-| 28 | -0.99 | no order | 7.986 | 3.45 | 1.82 | 3.64 | 4.63 | unresolved | unresolved | unresolved | unresolved |
-| 30 | 0.82 | oscillatory | -0.015 | 1.90 | 1.11 | 2.22 | 3.05 | unresolved | unresolved | unresolved | unresolved |
-| 32 | -1.02 | oscillatory | -0.075 | 2.47 | 1.36 | 2.72 | 3.74 | unresolved | unresolved | unresolved | unresolved |
-| 34 | -6.87 | oscillatory | -0.004 | 9.30 | 4.68 | 9.37 | 16.24 | unresolved | unresolved | unresolved | unresolved |
-| 36 | -1.91 | monotone | 0.253 | 0.28 | 0.65 | 1.29 | 3.20 | unresolved | fail | fail | unresolved |
-| 38 | -8.13 | oscillatory | -0.422 | 1.14 | 0.83 | 1.66 | 9.79 | unresolved | unresolved | unresolved | unresolved |
-| 40 | -1.19 | oscillatory | -0.138 | 3.31 | 1.76 | 3.51 | 4.70 | unresolved | unresolved | unresolved | unresolved |
-| 42 | -2.64 | oscillatory | -0.388 | 2.39 | 1.33 | 2.66 | 5.30 | unresolved | unresolved | unresolved | unresolved |
+| U | E fine (K) | Grid status | R | U_num (K) | 3 x spread (K, diagnostic) | u_val (K) | k u_val (K) | \|E\| + k u_val (K) | Verdict (1 K sensor) | Monotone-grid diagnostic | Spread diagnostic | Verdict (2 K sensor) |
+|---:|---:|---|---:|---:|---:|---:|---:|---:|---|---|---|---|
+| 20 | -2.77 | monotone | 0.320 | 0.16 | n/a | 0.58 | 1.17 | 3.94 | unresolved | fail | fail | unresolved |
+| 22 | -1.32 | oscillatory | -3.243 | n/a | 1.54 | n/a | n/a | n/a | unresolved | unresolved | unresolved | unresolved |
+| 24 | 0.53 | oscillatory | -0.781 | n/a | 0.41 | n/a | n/a | n/a | unresolved | unresolved | fail | unresolved |
+| 26 | 1.31 | no order | 1.020 | n/a | 0.75 | n/a | n/a | n/a | unresolved | unresolved | fail | unresolved |
+| 28 | -0.99 | no order | 7.986 | n/a | 3.45 | n/a | n/a | n/a | unresolved | unresolved | unresolved | unresolved |
+| 30 | 0.82 | oscillatory | -0.015 | n/a | 1.90 | n/a | n/a | n/a | unresolved | unresolved | unresolved | unresolved |
+| 32 | -1.02 | oscillatory | -0.075 | n/a | 2.47 | n/a | n/a | n/a | unresolved | unresolved | unresolved | unresolved |
+| 34 | -6.87 | oscillatory | -0.004 | n/a | 9.30 | n/a | n/a | n/a | unresolved | unresolved | unresolved | unresolved |
+| 36 | -1.91 | monotone | 0.253 | 0.28 | n/a | 0.65 | 1.29 | 3.20 | unresolved | fail | fail | unresolved |
+| 38 | -8.13 | oscillatory | -0.422 | n/a | 1.14 | n/a | n/a | n/a | unresolved | unresolved | unresolved | unresolved |
+| 40 | -1.19 | oscillatory | -0.138 | n/a | 3.31 | n/a | n/a | n/a | unresolved | unresolved | unresolved | unresolved |
+| 42 | -2.64 | oscillatory | -0.388 | n/a | 2.39 | n/a | n/a | n/a | unresolved | unresolved | unresolved | unresolved |
 
-Table 3. Fine-grid error against the 1.5 K band, k = 2.0. Ladder verdict: 0 pass, 0 fail, 12 unresolved. The ladder's three-grid method needs a constant refinement ratio of at least 1.3, monotone convergence, an observed order near the formal order, a justified GCI conversion and the input and placement uncertainties; this driver supplies only the first two checks, so every ladder verdict is unresolved. Refinement ratios (cells^1/3, coarse to medium, medium to fine): 1.498623, 1.340670; not constant within 1 %; each at least 1.3. R = (medium - fine) / (coarse - medium). Two local diagnostics, not ladder verdicts: monotone-grid (GCI on these grids, order capped at 2, where 0 < R < 1; otherwise unresolved): 0 pass, 2 fail, 10 unresolved; spread (also 3 x the grid spread where not monotone): 0 pass, 4 fail, 8 unresolved. Mean bias -2.01 K against 0.5 K: k u_val = 2.56 K, unresolved. Mean |E| 2.46 K, RMS 3.41 K, max |E| 8.13 K. |E| beyond 1.5 K + k u_val: ladder none; monotone-grid diagnostic 20U; spread diagnostic 20U, 38U. Rung: unresolved.
+Table 3. Fine-grid error against the 1.5 K band, k = 2.0 (screening rule of this PR: U_num = GCI with factor 1.25 and order capped at 2 (shown); u_num = U_num / 2 enters u_val; no input or probe-placement uncertainty). A sequence with no grid order (oscillatory or divergent) gives no U_num; its 3 x spread is shown as a diagnostic only. Ladder verdict: 0 pass, 0 fail, 12 unresolved. The ladder's three-grid method needs a constant refinement ratio of at least 1.3, monotone convergence, an observed order near the formal order, a justified GCI conversion and the input and placement uncertainties; this driver supplies only the first two checks, so every ladder verdict is unresolved. Refinement ratios (cells^1/3, coarse to medium, medium to fine): 1.498623, 1.340670; not constant within 1 %; each at least 1.3. R = (medium - fine) / (coarse - medium). Two local diagnostics, not ladder verdicts: monotone-grid (GCI on these grids, order capped at 2, where 0 < R < 1; otherwise unresolved): 0 pass, 2 fail, 10 unresolved; spread (also 3 x the grid spread where not monotone): 0 pass, 4 fail, 8 unresolved. Mean bias -2.01 K against 0.5 K: unresolved (k u_D alone = 1.15 K). Mean |E| 2.46 K, RMS 3.41 K, max |E| 8.13 K. |E| beyond 1.5 K + k u_val: ladder none; monotone-grid diagnostic 20U; spread diagnostic 20U, 38U (with the 3 x spread for every sensor: 20U, 38U). Rung: unresolved.
 
 | Temperature set | Bias (K) | Mean abs error (K) | Max abs error (K) | Sensors within 1.5 K |
 |---|---:|---:|---:|---:|
@@ -55,5 +55,5 @@ Table 3. Fine-grid error against the 1.5 K band, k = 2.0. Ladder verdict: 0 pass
 | authors_file-medium | -2.71 | 2.80 | 9.17 | 4 of 12 |
 | authors_file-authors | -2.63 | 2.70 | 8.44 | 4 of 12 |
 
-Table 4. Every temperature set against the 2-hour measured means at the twelve sensors (error only; no uncertainty). The authors' CFD line is compared at the 11 sensors it reaches (20U to 40U). Mapping check: with the authors' file inputs the medium Cartesian grid differs from the authors' own mesh by at most 0.73 K (mean -0.08 K).
+Table 4. Every temperature set against the 2-hour measured means at the twelve sensors (error only; no uncertainty). Each set is compared on the sensors it covers (the authors' CFD line ends below 42U). Mesh sensitivity (same solver set-up, so not a port-fidelity check): with the authors' file inputs the medium Cartesian grid differs from the authors' own mesh by at most 0.73 K at 38U (mean -0.08 K); over the previous averaging window that sensor differs by -0.12 K, and the largest difference is 0.44 K at 30U.
 

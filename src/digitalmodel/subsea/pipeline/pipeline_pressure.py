@@ -53,6 +53,16 @@ GAMMA_SC_BUCKLING: dict[str, float] = {
 #: times the local incidental pressure.
 ALPHA_SPT_LOW: float = 1.03
 
+#: System pressure test factor alpha_spt by safety class (DNV-OS-F101, October
+#: 2013, Table 5-9): 1.03 for low, 1.05 for medium (``normal``) and high.
+#: The values and the table number are assumed pending verification against
+#: the licensed text.
+ALPHA_SPT: dict[str, float] = {
+    "low": ALPHA_SPT_LOW,
+    "normal": 1.05,
+    "high": 1.05,
+}
+
 #: Material resistance factor (DNV-ST-F101 Section 5.3)
 GAMMA_M: float = 1.15
 
@@ -415,24 +425,52 @@ def dnv_pressure_containment_check(
 
 
 # ---------------------------------------------------------------------------
-# DNV-ST-F101: system pressure test
+# DNV-OS-F101 (October 2013) model: system pressure test
 # ---------------------------------------------------------------------------
 
-def dnv_system_pressure_test(p_d: float, factor: float = 1.25) -> float:
-    """Minimum system pressure test requirement per DNV-ST-F101 Eq. (5.16).
+def dnv_system_pressure_test(
+    p_d: float,
+    factor: float | None = None,
+    safety_class: str = "normal",
+) -> float:
+    """Minimum system pressure test, DNV-OS-F101 (October 2013) Sec. 5 B200.
 
-    p_test >= factor * p_d   (minimum factor = 1.25 for offshore pipelines)
+    The local test pressure is p_lt = alpha_spt * p_li (Table 5-9), with the
+    local incidental pressure p_li = gamma_inc * p_d (gamma_inc = 1.10,
+    Table 3-1) at the reference height, so by default
+
+        p_test = alpha_spt(safety_class) * gamma_inc * p_d
+
+    alpha_spt is 1.03 for low and 1.05 for normal (medium) and high, so the
+    normal-class test is 1.155 p_d (#5791; the earlier default was an
+    unsourced 1.25 p_d). Elevation head between the reference height and the
+    test point is not included.
+
+    ASSUMED, pending verification against the licensed 2013 text: the
+    requirement itself, alpha_spt, gamma_inc and their clause and table
+    numbers; only the edition is confirmed. With these assumed factors the
+    normal-class test pressure of 1.155 p_d is not an established DNV minimum.
 
     Args:
-        p_d:     Design pressure [MPa]. Must be > 0.
-        factor:  Test-to-design pressure ratio. Default 1.25.
+        p_d:          Design pressure [MPa]. Must be > 0.
+        factor:       Optional caller-supplied test-to-design pressure ratio;
+                      when given it replaces alpha_spt * gamma_inc.
+        safety_class: "low", "normal" or "high" (ignored when ``factor`` is
+                      given).
 
     Returns:
         Minimum required test pressure p_test [MPa].
 
     Raises:
-        ValueError: If p_d is not positive.
+        ValueError: If p_d is not positive, factor is not positive or the
+            safety class is unknown.
     """
+    if factor is None:
+        if safety_class not in ALPHA_SPT:
+            raise ValueError(
+                f"safety_class must be one of {sorted(ALPHA_SPT)}, got {safety_class!r}"
+            )
+        factor = ALPHA_SPT[safety_class] * GAMMA_INC
     _v.positive("factor", factor)
     if p_d <= 0.0:
         raise ValueError(f"p_d must be > 0, got {p_d}")
@@ -539,6 +577,18 @@ def api_elastic_collapse_pressure(
 # API RP 1111: collapse pressure (interaction equation Eq. 4.3.3)
 # ---------------------------------------------------------------------------
 
+def _require_pipe_wall(D: float, t: float) -> None:
+    """Require a finite positive D and t with t < D/2 (a hollow pipe).
+
+    A wall of D/2 or more is a solid bar or no geometry at all; t/D then
+    inflates the collapse and propagation pressures and turns a FAIL into a PASS.
+    """
+    _v.positive("D", D)
+    _v.positive("t", t)
+    if 2.0 * t >= D:
+        raise ValueError(f"t must be less than D/2, got t={t}, D={D}")
+
+
 def api_collapse_pressure(
     D: float,
     t: float,
@@ -566,8 +616,7 @@ def api_collapse_pressure(
     Returns:
         Characteristic collapse pressure p_c [MPa].
     """
-    _v.positive("D", D)
-    _v.positive("t", t)
+    _require_pipe_wall(D, t)
     _v.positive("SMYS", SMYS)
     _v.positive("E", E)
     _v.in_range("nu", nu, -1.0, 0.5, low_inclusive=False)
@@ -857,6 +906,7 @@ def api_propagating_buckle_pressure(
     Returns:
         Propagating buckle pressure p_p [MPa].
     """
+    _require_pipe_wall(D, t)
     _v.positive("SMYS", SMYS)
     return 24.0 * SMYS * (t / D) ** 2.4
 
@@ -1008,10 +1058,13 @@ def api_propagating_buckle_check(
 # ---------------------------------------------------------------------------
 # Extended checks — re-exported for backward compatibility
 # ---------------------------------------------------------------------------
-# DNV-ST-F101 collapse / propagating buckle / combined loading.
-# pipeline_pressure_dnv imports this module, so its names are resolved on first
-# access (PEP 562) as well; an eager import here made
-# ``import pipeline_pressure_dnv`` in a fresh interpreter fail (#5797).
+# DNV collapse (the DNV-OS-F101 (2013) model of pipeline_pressure_dnv; DNV-ST-F101
+# qualification not established) / propagating buckle / combined loading, and
+# the API RP 1111 internal pressure / combined loading + config workflow.
+# pipeline_pressure_dnv and pipeline_pressure_workflow both import this module,
+# so their names are resolved on first access (PEP 562) instead of at import
+# time; an eager import here made ``import pipeline_pressure_workflow`` (#5044)
+# and ``import pipeline_pressure_dnv`` (#5797) fail in a fresh interpreter.
 _DNV_NAMES = frozenset({
     "dnv_collapse_pressure",
     "dnv_external_collapse_check",
@@ -1020,10 +1073,6 @@ _DNV_NAMES = frozenset({
     "dnv_combined_loading_check",
 })
 
-# API RP 1111 internal pressure / combined loading + config workflow.
-# pipeline_pressure_workflow imports this module, so its names are resolved on
-# first access (PEP 562) instead of at import time; an eager import here made
-# ``import pipeline_pressure_workflow`` in a fresh interpreter fail (#5044).
 _WORKFLOW_NAMES = frozenset({
     "DF_BURST",
     "api_burst_pressure",
@@ -1070,7 +1119,7 @@ def __getattr__(name: str):
 
 __all__ = [
     # Constants
-    "GAMMA_SC", "GAMMA_SC_BUCKLING", "GAMMA_M", "GAMMA_INC", "ALPHA_U", "ALPHA_SPT_LOW",
+    "GAMMA_SC", "GAMMA_SC_BUCKLING", "GAMMA_M", "GAMMA_INC", "ALPHA_U", "ALPHA_SPT_LOW", "ALPHA_SPT",
     "DF_COLLAPSE", "FP_ARRESTOR", "DF_BURST",
     # Data classes
     "PipeGeometry", "PipeMaterial",
