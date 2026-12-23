@@ -54,9 +54,10 @@ records:
       October 2011 tables (#2165). Multi-source check, 23 Dec 2026: DNV's
       public October 2011 PDF agrees; two peer-reviewed papers show the later
       editions keep class D and the C1 intercepts (2021) and the generic D
-      curve (2024), but give a different C1 thickness exponent from 2021 and
-      changed ground-weld curves in 2024 (#6023). The later editions stay not
-      checked.
+      curve (2024), but give a different C1 thickness exponent from 2021
+      (#6023). A 2023 abstract discusses revised ground-weld curves; whether
+      the final 2024 edition adopted them is unresolved. The later editions
+      stay not checked.
   - id: dnv-os-f101-2013-table-5-3
     standard: DNV-OS/ST-F101
     edition: "2013"
@@ -83,8 +84,10 @@ records:
       Factors and equations pinned by the evidence tests listed above against
       the October 2013 edition. Multi-source check, 23 Dec 2026: DNV's public
       PDFs of October 2007 (amended 2008) and October 2010 hold the same
-      Table 5-2 and 5-3 factors under Tables 5-4 and 5-5; 2017 and 2021 values
-      were not found in a public source (assumed).
+      Table 5-2 and 5-3 factors under Tables 5-4 and 5-5. DNV's 2017
+      spreadsheet user manual (Figure 2) uses gamma_m 1.15 and gamma_SC 1.138
+      and 1.046 (partial evidence from a tool, not the edition text); the 2017
+      and 2021 edition texts stay unverified.
   - id: dnv-os-e301-2008-mooring-sn
     standard: DNV-OS/ST-E301
     edition: "2008"
@@ -187,8 +190,10 @@ records:
       from the text layer; the page image is still to be checked. Class E C
       and the seawater rows were not compared. Multi-source check, 23 Dec
       2026: the June 2020 guide cited by the module (ABS public PDF, Tables 1
-      and 2) agrees with all eight module values, including class E C and the
-      seawater-with-CP rows, read from the text layer.
+      and 2) matches all eight module values directly, read from the text
+      layer. Independent confirmation covers the four air values only (ABS
+      SFA FPSO guide, January 2018, within 0.5 %); the seawater-with-CP rows
+      have the direct match only.
     evidence:
       - "#5735"
       - tests/structural/fatigue_apps/test_abs_curve_citations.py

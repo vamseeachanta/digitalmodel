@@ -26,13 +26,29 @@
 #
 # Where the source names a different unit, the value seen is given in the
 # source's unit. "independent" excludes the source the code already cites,
-# except where that is said.
+# except where that is said. A source that disagrees with the value, or that
+# matches only part of the provision (one environment of three, an
+# approximation of a fuller expression, a later edition than the one held),
+# is not counted as agreement; the row then says so and stays assumed.
+#
+# checks (optional, per row): arithmetic behind a finding, as an expression in
+# sqrt, log (natural), log10 and numbers only, and the value it gives
+# (rounded as shown). tests/citations/test_provision_source_check.py
+# recomputes every check and the verdict counts in ``meta``.
+#
+# Review round 1 (23 Dec 2026, the second reader): X/X' endurance limits
+# qualified (effective CP); B31.4 design factor and both API 570 interval rows
+# downgraded to assumed; platinum, graphite consumption and graphite current
+# density downgraded; horizontal ground bed limited to the approximation; ABS
+# row split into air (confirmed) and seawater-with-CP (assumed); Robertson and
+# Noor et al. attributions corrected; C203 2024 ground-weld change and the
+# F101 2017 manual evidence restated.
 
 meta:
   observed_on: "2026-12-23"
   scope: structural, fatigue, materials, cathodic protection, corrosion
   part: 1 of 2
-  counts: {provisions: 55, confirmed: 13, issue: 12, assumed: 30}
+  counts: {provisions: 56, confirmed: 7, issue: 12, assumed: 37}
 
 provisions:
   # ------------------------------------------------------------ fatigue: sn_library
@@ -41,19 +57,29 @@ provisions:
     provision: "API-RP-2A:X:air; held as m 4.38, log a 15.01, endurance 14.5, knee 2e6, labelled 2014 Table 5.5-1"
     verdict: issue
     issue: "#6021"
-    finding: "Sources give X at 100 MPa at 2e6 cycles, m 4.38, A 1.15e15 (log a 15.061), endurance 35 MPa at 2e8 cycles, from API RP 2A-WSD 21st edition (2000) and earlier; the 22nd edition (2014) replaced X and X' by WJ. The code's 14.5 matches the reference stress in ksi, not an endurance in MPa."
+    finding: "Sources give X at 100 MPa at 2e6 cycles, m 4.38, A 1.15e15 (log a 15.061), from API RP 2A-WSD 21st edition (2000) and earlier; the 22nd edition (2014) replaced X and X' by WJ. The 35 MPa endurance at 2e8 cycles applies with effective cathodic protection, not in air: the ABS Table 5 footnote and the paragraph before Arianta et al. Table 1 both say so. For regular atmospheric cycling ABS moves the endurance to 1e7 cycles for X, which the stated A and m put at 69.24 MPa. The air endurance the code needs is unresolved where the loading is not specified. The code's 14.5 matches the reference stress in ksi (14.5 ksi = 99.97 MPa), not an endurance in MPa."
+    checks:
+      - {what: "X endurance with effective CP, (A/N)^(1/m) at 2e8", expr: "(1.15e15/2e8)**(1/4.38)", value: 34.94}
+      - {what: "X endurance, regular atmospheric cycling, at 1e7", expr: "(1.15e15/1e7)**(1/4.38)", value: 69.24}
+      - {what: "X stress at 2e6 from the source curve", expr: "(1.15e15/2e6)**(1/4.38)", value: 99.98}
+      - {what: "X stress at 2e6 from the code's log a 15.01", expr: "(10**15.01/2e6)**(1/4.38)", value: 97.35}
     sources:
-      - {title: "Guide for the Fatigue Assessment of Offshore Structures (2003, consolidated March 2018)", publisher: ABS, year: 2018, url: "https://ww2.eagle.org/content/dam/eagle/rules-and-guides/archives/offshore/115_fatigueassessmentofoffshorestructures/Fatigue_Guide_e-Mar18.pdf", locator: "Section 3, 5.3, Table 5, p. 18 (source named as API RP 2A WSD 21st edition)", value: "m 4.38, A 1.15e15 MPa units, endurance 35 MPa at 2e8", kind: publisher}
-      - {title: "Perbandingan Kurva S-N dalam Menentukan Umur Kelelahan Struktur", publisher: "Journal of Sustainable Construction 1(1), Univ. Parahyangan", year: 2021, url: "https://journal.unpar.ac.id/index.php/josc/article/download/5215/3527", locator: "Table 1, p. 3", value: "as ABS; states the 22nd edition introduced WJ in place of X and X'", kind: peer-reviewed}
+      - {title: "Guide for the Fatigue Assessment of Offshore Structures (2003, consolidated March 2018)", publisher: ABS, year: 2018, url: "https://ww2.eagle.org/content/dam/eagle/rules-and-guides/archives/offshore/115_fatigueassessmentofoffshorestructures/Fatigue_Guide_e-Mar18.pdf#page=26", locator: "Section 3, 5.3, Table 5 and its footnote, printed p. 18 (source named as API RP 2A WSD 21st edition)", value: "m 4.38, A 1.15e15 MPa units; endurance 35 MPa at 2e8 with effective CP; regular atmospheric cycling at 1e7", kind: publisher}
+      - {title: "Arianta et al., Perbandingan Kurva S-N dalam Menentukan Umur Kelelahan Struktur", publisher: "Journal of Sustainable Construction 1(1), Univ. Parahyangan", year: 2021, url: "https://journal.unpar.ac.id/index.php/josc/article/download/5215/3527#page=3", locator: "paragraph before Table 1, and Table 1, p. 3", value: "as ABS, endurance with effective CP; states the 22nd edition introduced WJ in place of X and X'", kind: peer-reviewed}
   - id: fatigue.api2a.x_prime
     file: src/digitalmodel/fatigue/sn_library.py
     provision: "API-RP-2A:X':air; held as m 3.74, log a 13.28, endurance 10.3, knee 2e6, labelled 2014 Table 5.5-1"
     verdict: issue
     issue: "#6021"
-    finding: "Sources give X' at 79 MPa at 2e6 cycles, m 3.74, A 2.50e13 (log a 13.398), endurance 23 MPa at 2e8 cycles, 21st edition and earlier."
+    finding: "Sources give X' at 79 MPa at 2e6 cycles, m 3.74, A 2.50e13 (log a 13.398), 21st edition and earlier. The 23 MPa endurance at 2e8 cycles applies with effective cathodic protection, not in air; for regular atmospheric cycling ABS moves it to 2e7 cycles, which the stated A and m put at 42.68 MPa. The air endurance the code needs is unresolved where the loading is not specified. The code's 10.3 matches 10.3 ksi = 71.02 MPa, not an endurance in MPa."
+    checks:
+      - {what: "X' endurance with effective CP, (A/N)^(1/m) at 2e8", expr: "(2.50e13/2e8)**(1/3.74)", value: 23.06}
+      - {what: "X' endurance, regular atmospheric cycling, at 2e7", expr: "(2.50e13/2e7)**(1/3.74)", value: 42.68}
+      - {what: "X' stress at 2e6 from the source curve", expr: "(2.50e13/2e6)**(1/3.74)", value: 78.99}
+      - {what: "X' stress at 2e6 from the code's log a 13.28", expr: "(10**13.28/2e6)**(1/3.74)", value: 73.46}
     sources:
-      - {title: "Guide for the Fatigue Assessment of Offshore Structures (consolidated March 2018)", publisher: ABS, year: 2018, url: "https://ww2.eagle.org/content/dam/eagle/rules-and-guides/archives/offshore/115_fatigueassessmentofoffshorestructures/Fatigue_Guide_e-Mar18.pdf", locator: "Section 3, 5.3, Table 5, p. 18", value: "m 3.74, A 2.50e13, endurance 23 MPa at 2e8", kind: publisher}
-      - {title: "Perbandingan Kurva S-N dalam Menentukan Umur Kelelahan Struktur", publisher: "Journal of Sustainable Construction 1(1)", year: 2021, url: "https://journal.unpar.ac.id/index.php/josc/article/download/5215/3527", locator: "Table 1, p. 3", value: "as ABS", kind: peer-reviewed}
+      - {title: "Guide for the Fatigue Assessment of Offshore Structures (consolidated March 2018)", publisher: ABS, year: 2018, url: "https://ww2.eagle.org/content/dam/eagle/rules-and-guides/archives/offshore/115_fatigueassessmentofoffshorestructures/Fatigue_Guide_e-Mar18.pdf#page=26", locator: "Section 3, 5.3, Table 5 and its footnote, printed p. 18", value: "m 3.74, A 2.50e13; endurance 23 MPa at 2e8 with effective CP; regular atmospheric cycling at 2e7", kind: publisher}
+      - {title: "Arianta et al., Perbandingan Kurva S-N dalam Menentukan Umur Kelelahan Struktur", publisher: "Journal of Sustainable Construction 1(1)", year: 2021, url: "https://journal.unpar.ac.id/index.php/josc/article/download/5215/3527#page=3", locator: "paragraph before Table 1, and Table 1, p. 3", value: "as ABS, endurance with effective CP", kind: peer-reviewed}
   - id: fatigue.api2a.e_et_k_k2
     file: src/digitalmodel/fatigue/sn_library.py
     provision: "API-RP-2A:E, ET, K, K2 (air), labelled API RP 2A-WSD 2014, Section 5.4, Table 5.5-1"
@@ -119,9 +145,11 @@ provisions:
     tried: "not searched beyond the Bryan record; the book is not openly published"
   - id: structural.plate.perry_robertson_pages
     file: src/digitalmodel/structural/plate_capacity/perry_robertson.py
-    provision: "Aerospace Structures (2022) section 11.4 and Perry (1925) DOI 10.1680/isenp.1925.15138, pages to be confirmed"
+    provision: "Aerospace Structures (2022) section 11.4 and \"The strength of struts\" (1925) DOI 10.1680/isenp.1925.15138, pages to be confirmed"
     verdict: assumed
-    sources: []
+    finding: "The 1925 paper is by A. Robertson (ICE Selected Engineering Papers 28), per the published bibliography that lists the DOI; the earlier audit text wrongly named Perry. Pages remain unconfirmed."
+    sources:
+      - {title: "Reference list citing Robertson, The Strength of Struts (1925)", publisher: "MDPI Buildings 11(5) 211", year: 2021, url: "https://mdpi-res.com/d_attachment/buildings/buildings-11-00211/article_deploy/buildings-11-00211.pdf#page=16", locator: "references, p. 16", value: "author A. Robertson; DOI 10.1680/isenp.1925.15138", kind: peer-reviewed}
     tried: "the textbook is an online LibreTexts book without page numbers; the 1925 paper is behind the ICE paywall"
 
   # ------------------------------------------------------------ cathodic protection: ICCP
@@ -153,20 +181,29 @@ provisions:
   - id: cp.iccp.graphite_consumption
     file: src/digitalmodel/cathodic_protection/iccp_design.py
     provision: "graphite consumption soil and fresh 2.5 lb/A-yr, sea 1.6-2.5 lb/A-yr (design 2.5)"
-    verdict: confirmed
-    finding: "MIL-HDBK-1004/10 gives the same numbers; TP-16 appears to inherit from it, so the two DoD sources are partly dependent. Other sources give lower rates (2.0 lb/A-yr, 450 g/A-yr), so the code is conservative."
+    verdict: assumed
+    finding: "MIL-HDBK-1004/10 p. 104 repeats the guidance of TP-16 p. 4, the code's cited source, so it is not an independent second source. The other two rates, 2.0 lb/A-yr and 450 g/A-yr (0.992 lb), do not establish 2.5 lb; they are lower, so at equal mass and current the code's 2.5 gives the shorter life. Sea range 1.6-2.5 lb = 0.726-1.134 kg."
+    checks:
+      - {what: "450 g in lb", expr: "450/453.59237", value: 0.992}
+      - {what: "1.6 lb in kg", expr: "1.6*0.45359237", value: 0.726}
+      - {what: "2.5 lb in kg", expr: "2.5*0.45359237", value: 1.134}
     sources:
-      - {title: "UFC 3-570-02N (MIL-HDBK-1004/10)", publisher: "US DoD", year: 2004, url: "https://www.wbdg.org/FFC/DOD/UFC/ARCHIVES/ufc_3_570_02n_2004.pdf", locator: "para 6.6.1.4(c), PDF p. 104; p. 55", value: "2.5 lb/A-yr soil and fresh; 1.6-2.5 seawater", kind: government}
-      - {title: "UFC 3-570-02A (TM 5-811-7)", publisher: "US DoD", year: 2005, url: "https://www.wbdg.org/FFC/DOD/UFC/ARCHIVES/ufc_3_570_02a_2005.pdf", locator: "example pp. 31-32", value: "2.0 lb/A-yr", kind: government}
-      - {title: "USNA EN380 Appendix, Table 7.1", publisher: "US Naval Academy", year: null, url: "https://www.usna.edu/NAOE/_files/documents/Courses/EN380/Course_Notes/zAppendix_A_Cathodic_Protection_Design.pdf", locator: "Table 7.1", value: "450 g/A-yr", kind: university}
+      - {title: "UFC 3-570-02N (MIL-HDBK-1004/10)", publisher: "US DoD", year: 2004, url: "https://www.wbdg.org/FFC/DOD/UFC/ARCHIVES/ufc_3_570_02n_2004.pdf#page=104", locator: "para 6.6.1.4(c), PDF p. 104; p. 55", value: "2.5 lb/A-yr soil and fresh; 1.6-2.5 seawater (same guidance as TP-16)", kind: government}
+      - {title: "Electrical Technical Paper 16 (code's cited source)", publisher: "US DoD TSEWG", year: 2017, url: "https://nibs-s3-wbdg3-production.s3.us-east-1.amazonaws.com/FFC/DOD/STC/tsewg_tp16.pdf#page=4", locator: "p. 4", value: "as 02N", kind: government}
+      - {title: "UFC 3-570-02A (TM 5-811-7)", publisher: "US DoD", year: 2005, url: "https://www.wbdg.org/FFC/DOD/UFC/ARCHIVES/ufc_3_570_02a_2005.pdf#page=32", locator: "example pp. 31-32", value: "2.0 lb/A-yr (differs)", kind: government}
+      - {title: "USNA EN380 Appendix, Table 7.1", publisher: "US Naval Academy", year: null, url: "https://www.usna.edu/NAOE/_files/documents/Courses/EN380/Course_Notes/zAppendix_A_Cathodic_Protection_Design.pdf", locator: "Table 7.1", value: "450 g/A-yr (differs)", kind: university}
   - id: cp.iccp.graphite_max_current_density
     file: src/digitalmodel/cathodic_protection/iccp_design.py
     provision: "graphite maximum current density sea 3.75, fresh 0.25, soil 1.0 A/ft2"
-    verdict: confirmed
-    finding: "Exact match in MIL-HDBK-1004/10 (partly dependent on TP-16); USNA 10-30 A/m2 is consistent with the soil value."
+    verdict: assumed
+    finding: "MIL-HDBK-1004/10 p. 104 matches but repeats the guidance of TP-16 p. 4, the code's cited source. The USNA range 10-30 A/m2 covers only the soil value: sea 3.75, fresh 0.25 and soil 1.0 A/ft2 are 40.365, 2.691 and 10.764 A/m2. No independent agreement across the three environments."
+    checks:
+      - {what: "sea 3.75 A/ft2 in A/m2", expr: "3.75/0.3048**2", value: 40.365}
+      - {what: "fresh 0.25 A/ft2 in A/m2", expr: "0.25/0.3048**2", value: 2.691}
+      - {what: "soil 1.0 A/ft2 in A/m2", expr: "1.0/0.3048**2", value: 10.764}
     sources:
-      - {title: "UFC 3-570-02N (MIL-HDBK-1004/10)", publisher: "US DoD", year: 2004, url: "https://www.wbdg.org/FFC/DOD/UFC/ARCHIVES/ufc_3_570_02n_2004.pdf", locator: "table of recommended maximum current density for graphite anodes, PDF p. 104", value: "3.75 / 0.25 / 1.0 A/ft2", kind: government}
-      - {title: "USNA EN380 Appendix, Table 7.1", publisher: "US Naval Academy", year: null, url: "https://www.usna.edu/NAOE/_files/documents/Courses/EN380/Course_Notes/zAppendix_A_Cathodic_Protection_Design.pdf", locator: "Table 7.1", value: "10-30 A/m2", kind: university}
+      - {title: "UFC 3-570-02N (MIL-HDBK-1004/10)", publisher: "US DoD", year: 2004, url: "https://www.wbdg.org/FFC/DOD/UFC/ARCHIVES/ufc_3_570_02n_2004.pdf#page=104", locator: "table of recommended maximum current density for graphite anodes, PDF p. 104", value: "3.75 / 0.25 / 1.0 A/ft2 (same guidance as TP-16)", kind: government}
+      - {title: "USNA EN380 Appendix, Table 7.1", publisher: "US Naval Academy", year: null, url: "https://www.usna.edu/NAOE/_files/documents/Courses/EN380/Course_Notes/zAppendix_A_Cathodic_Protection_Design.pdf", locator: "Table 7.1", value: "10-30 A/m2 (soil value only)", kind: university}
   - id: cp.iccp.scrap_steel
     file: src/digitalmodel/cathodic_protection/iccp_design.py
     provision: "scrap steel consumption 20 lb/A-yr"
@@ -197,11 +234,18 @@ provisions:
   - id: cp.iccp.pt_consumption
     file: src/digitalmodel/cathodic_protection/iccp_design.py
     provision: "platinised Ti and Nb consumption 1.0e-5 kg/(A yr) (10 mg)"
-    verdict: confirmed
-    finding: "Sources give 4.5 to 6 mg/A-yr; the code's 10 mg is about twice that and shortens the computed life (conservative). Recorded, no issue."
+    verdict: assumed
+    disagreement: "both DoD sources disagree with the value: 4.5359 and 5.9874 mg/A-yr against the code's 10 mg"
+    finding: "The 10 mg value is supported only by USNA Table 7.1, the module's cited source. The two DoD rates are lower; at fixed coating mass and current they give 2.205 and 1.670 times the life the module predicts, so the module's life is the shorter one. No independent source agrees with 10 mg."
+    checks:
+      - {what: "0.00001 lb in mg", expr: "1e-5*453.59237*1000", value: 4.5359}
+      - {what: "0.0000132 lb in mg", expr: "1.32e-5*453.59237*1000", value: 5.9874}
+      - {what: "life ratio, 02N rate against 10 mg", expr: "10/(1e-5*453.59237*1000)", value: 2.205}
+      - {what: "life ratio, 02A rate against 10 mg", expr: "10/(1.32e-5*453.59237*1000)", value: 1.670}
     sources:
-      - {title: "UFC 3-570-02N (MIL-HDBK-1004/10)", publisher: "US DoD", year: 2004, url: "https://www.wbdg.org/FFC/DOD/UFC/ARCHIVES/ufc_3_570_02n_2004.pdf", locator: "para 6.6.5, p. 106", value: "0.00001 lb/A-yr (4.5 mg)", kind: government}
-      - {title: "UFC 3-570-02A (TM 5-811-7)", publisher: "US DoD", year: 2005, url: "https://www.wbdg.org/FFC/DOD/UFC/ARCHIVES/ufc_3_570_02a_2005.pdf", locator: "example p. 37", value: "1.32e-5 lb/A-yr (6.0 mg)", kind: government}
+      - {title: "UFC 3-570-02N (MIL-HDBK-1004/10)", publisher: "US DoD", year: 2004, url: "https://www.wbdg.org/FFC/DOD/UFC/ARCHIVES/ufc_3_570_02n_2004.pdf#page=106", locator: "para 6.6.5, p. 106", value: "0.00001 lb/A-yr (4.5359 mg), disagrees", kind: government}
+      - {title: "UFC 3-570-02A (TM 5-811-7)", publisher: "US DoD", year: 2005, url: "https://www.wbdg.org/FFC/DOD/UFC/ARCHIVES/ufc_3_570_02a_2005.pdf#page=37", locator: "example p. 37", value: "1.32e-5 lb/A-yr (5.9874 mg), disagrees", kind: government}
+      - {title: "USNA EN380 Cathodic Protection Design, Table 7.1 (code's cited source)", publisher: "US Naval Academy", year: null, url: "https://www.usna.edu/NAOE/_files/documents/Courses/EN380/Course_Notes/Cathodic%20Protection%20Design.pdf#page=13", locator: "Table 7.1", value: "10 mg/A-yr", kind: university}
   - id: cp.iccp.pt_ti_limits
     file: src/digitalmodel/cathodic_protection/iccp_design.py
     provision: "platinised Ti current density 250-700 A/m2, 9 V maximum"
@@ -237,24 +281,32 @@ provisions:
     file: src/digitalmodel/cathodic_protection/iccp_design.py
     provision: "multiple vertical anodes rho/(2 pi N L)[ln(8L/d) - 1 + (2L/S) ln(0.656 N)]"
     verdict: assumed
-    finding: "Same form in USACE ETL 1110-9-10(FR) eq. 1-9, read only through a third-party mirror of the public-domain letter; no official copy fetched, so one independent source short."
+    finding: "TP-16 p. 63, the module's existing source, prints the form and a worked case; 4500 ohm-cm, L 5 ft, d 0.167 ft, spacing 10 ft gives 3.252 ohm for 9 anodes (printed 3.26) and 2.238 ohm for 14. No independent second source: the USACE ETL and Sunde's original remain unverified."
+    checks:
+      - {what: "9 anodes, ohm", expr: "0.0052*4500/(9*5)*(log(8*5/0.167) - 1 + (2*5/10)*log(0.656*9))", value: 3.252}
+      - {what: "14 anodes, ohm", expr: "0.0052*4500/(14*5)*(log(8*5/0.167) - 1 + (2*5/10)*log(0.656*14))", value: 2.238}
     sources:
-      - {title: "USACE ETL 1110-9-10(FR), 5 Jan 1991 (third-party mirror)", publisher: "US Army Corps of Engineers", year: 1991, url: "https://usacetechnicalletters.tpub.com/ETL-1110-9-10(FR)/ETL-1110-9-10(FR)0013.htm", locator: "eq. 1-9", value: "0.0052 rho/(N L)[ln(8L/d) - 1 + (2L/Cc) ln(0.656 N)]", kind: government}
-    tried: "no official USACE copy found; Sunde (1949) original not checked"
+      - {title: "Electrical Technical Paper 16 (code's cited source)", publisher: "US DoD TSEWG", year: 2017, url: "https://nibs-s3-wbdg3-production.s3.us-east-1.amazonaws.com/FFC/DOD/STC/tsewg_tp16.pdf#page=63", locator: "p. 63", value: "same form; first printed result 3.26 ohm", kind: government}
+    tried: "USACE ETL 1110-9-10(FR) found only on a third-party mirror (not counted); Sunde (1949) original not checked"
   - id: cp.iccp.deep_well
     file: src/digitalmodel/cathodic_protection/iccp_design.py
     provision: "deep well taken as a single Dwight column over the active length"
     verdict: confirmed
     sources:
-      - {title: "UFC 3-570-01 with Change 1", publisher: "US DoD", year: 2019, url: "https://legacy.wbdg.org/FFC/DOD/UFC/ufc_3_570_01_c1_2016.pdf", locator: "para B-10.1.2, PDF p. 125", value: "Dwight single-anode equation, length = active zone", kind: government}
-      - {title: "Electrical Technical Paper 16 (code's cited source)", publisher: "US DoD TSEWG", year: 2017, url: "https://nibs-s3-wbdg3-production.s3.us-east-1.amazonaws.com/FFC/DOD/STC/tsewg_tp16.pdf", locator: "deep-well section", value: "same approach", kind: government}
+      - {title: "UFC 3-570-01 with Change 1", publisher: "US DoD", year: 2019, url: "https://legacy.wbdg.org/FFC/DOD/UFC/ufc_3_570_01_c1_2016.pdf#page=125", locator: "para B-10.1.2, PDF p. 125", value: "Dwight single-anode equation, length = active zone", kind: government}
+      - {title: "Electrical Technical Paper 16 (code's cited source)", publisher: "US DoD TSEWG", year: 2017, url: "https://nibs-s3-wbdg3-production.s3.us-east-1.amazonaws.com/FFC/DOD/STC/tsewg_tp16.pdf", locator: "p. 112", value: "7.18 and 4.00 ohm for 100 and 200 ft active column, single Dwight column", kind: government}
   - id: cp.iccp.horizontal
     file: src/digitalmodel/cathodic_protection/iccp_design.py
     provision: "horizontal column rho/(2 pi L)[ln(4L/d) + ln(L/h) - 2 + 2h/L]"
     verdict: confirmed
-    finding: "The official Dwight horizontal-anode equation (s = 2h) reduces to the code's form when L is much larger than h; the code form is its long-conductor limit and drifts for short columns."
+    confirmed_scope: "as an approximation of Dwight's horizontal-conductor equation only, not as the full expression"
+    finding: "The code's bracket is the long-conductor approximation (h much smaller than L) of the full Dwight equation (s = 2h). With q = sqrt(1 + (2h/L)^2), the approximate bracket exceeds the full one by q - 1 - ln((1+q)/2): 0.00995 at h/L = 0.1 and 0.75486 at h/L = 1, so the code overstates resistance for short or deep columns."
+    checks:
+      - {what: "bracket excess at h/L = 0.1", expr: "sqrt(1+0.2**2) - 1 - log((1+sqrt(1+0.2**2))/2)", value: 0.00995}
+      - {what: "bracket excess at h/L = 1", expr: "sqrt(1+2.0**2) - 1 - log((1+sqrt(1+2.0**2))/2)", value: 0.75486}
     sources:
-      - {title: "UFC 3-570-01 with Change 1", publisher: "US DoD", year: 2019, url: "https://legacy.wbdg.org/FFC/DOD/UFC/ufc_3_570_01_c1_2016.pdf", locator: "PDF p. 91", value: "full Dwight horizontal equation", kind: government}
+      - {title: "Electrical Technical Paper 16 (code's cited source)", publisher: "US DoD TSEWG", year: 2017, url: "https://nibs-s3-wbdg3-production.s3.us-east-1.amazonaws.com/FFC/DOD/STC/tsewg_tp16.pdf#page=118", locator: "p. 118", value: "the approximate form used by the code", kind: government}
+      - {title: "UFC 3-570-01 with Change 1", publisher: "US DoD", year: 2019, url: "https://legacy.wbdg.org/FFC/DOD/UFC/ufc_3_570_01_c1_2016.pdf#page=91", locator: "PDF p. 91", value: "full Dwight horizontal equation; reduces to the code's form for h much smaller than L", kind: government}
       - {title: "UFC 3-570-02N (MIL-HDBK-1004/10)", publisher: "US DoD", year: 2004, url: "https://www.wbdg.org/FFC/DOD/UFC/ARCHIVES/ufc_3_570_02n_2004.pdf", locator: "eq 10, PDF p. 82", value: "same", kind: government}
 
   # ------------------------------------------------------------ cathodic protection: stray current
@@ -291,10 +343,13 @@ provisions:
     provision: "source-pending XFAIL: NORSOK M-506 expected 4.762 mm/yr at 20 degC, fCO2 1 bar, 19 Pa, pH 4.6"
     verdict: issue
     issue: "#5789"
-    finding: "An operator's open implementation of M-506 Rev. 2 (2005) gives Kt 4.762 at 20 degC and the f(pH) and shear terms; recomputed CR about 4.78 mm/yr, inside the test's 5 % band. The module's simplified model gives about 0.8 mm/yr (#5789). Whether the 2017 edition changed Table 1 was not checked."
+    finding: "An operator's open implementation of M-506 Rev. 2 (2005) gives Kt 4.762 at 20 degC and the f(pH) and shear terms; recomputed CR 4.762 x (5.1885 - 1.2353 x 4.6 + 0.0708 x 4.6^2) = 4.782 mm/yr, inside the test's 5 % band (4.524-5.000). The module's simplified model gives about 0.8 mm/yr (#5789). Whether the 2017 edition changed Table 1 was not checked."
     sources:
-      - {title: "NeqSim NORSOK M-506 corrosion rate (documentation)", publisher: Equinor, year: 2025, url: "https://equinor.github.io/neqsim/process/corrosion/norsok_m506_corrosion_rate", locator: "s.5.2, Tables 1-2 cited; worked point 60 degC, 40 bara, 1 mol% CO2, pH 4, 19 Pa = 6.309 mm/yr", value: "Kt(20 degC) 4.762", kind: operator-open-source}
+      - {title: "NeqSim NORSOK M-506 corrosion rate (documentation)", publisher: Equinor, year: 2025, url: "https://equinor.github.io/neqsim/process/corrosion/norsok_m506_corrosion_rate", locator: "s.5.2, Tables 1-2 cited; the worked point 60 degC, 40 bara, 1 mol% CO2, pH 4, 19 Pa = 6.309 mm/yr reproduces from the Rev. 2 code (10.695 x 0.36138^0.62 x 1.1088) but was not located on this page", value: "Kt(20 degC) 4.762", kind: operator-open-source}
       - {title: "NeqSim NorsokM506Rev2.java", publisher: Equinor, year: 2025, url: "https://raw.githubusercontent.com/equinor/neqsim/master/src/main/java/neqsim/process/corrosion/NorsokM506Rev2.java", locator: "Kt table, f(pH) at 20 degC", value: "Kt 5/15/20/40/60/80/90/120/150 degC = 0.42/1.59/4.762/8.927/10.695/9.949/6.250/7.770/5.203", kind: operator-open-source}
+    checks:
+      - {what: "CR at 20 degC, fCO2 1 bar, 19 Pa, pH 4.6", expr: "4.762*(5.1885 - 1.2353*4.6 + 0.0708*4.6**2)", value: 4.78223}
+      - {what: "worked point at 60 degC, pH 4", expr: "10.695*0.36138285**0.62*1.1088", value: 6.30919}
     tried: "the Standards Norway PDF itself was not reached; copies on sharing sites skipped"
   - id: cp.galvanic_pd6484
     file: src/digitalmodel/cathodic_protection/corrosion_rate.py
@@ -310,8 +365,9 @@ provisions:
     file: src/digitalmodel/corrosion_allowance/data/corrosion_basis_register.yml
     provision: "linear defect growth d(t) = d0 + r (t - t0), DNV-RP-F101 Sec. 3 (numbering to verify)"
     verdict: assumed
+    finding: "Equation 4 of Noor et al. supports the linear form under constant growth only; no public source places it in RP-F101 Sec. 3 (earlier audit text named the paper's authors wrongly)."
     sources:
-      - {title: "Mohd and Paik, e-Journal of Civil Engineering 1(2)", publisher: UNIMAS, year: 2010, url: "https://publisher.unimas.my/ojs/index.php/JCEST/article/view/77/54", locator: "p. 4, eq. 4", value: "linear rate used with RP-F101; the RP assesses at the time of inspection", kind: peer-reviewed}
+      - {title: "Noor, Yahaya, Ozman and Othman, Journal of Civil Engineering, Science and Technology (UNIMAS)", publisher: UNIMAS, year: 2010, url: "https://publisher.unimas.my/ojs/index.php/JCEST/article/view/77/54", locator: "authors p. 1; eq. 4, p. 4", value: "linear depth growth under a constant rate; does not establish RP-F101 Sec. 3 as the clause", kind: peer-reviewed}
     tried: "dnv.com RP-F101 page (edition 2019-09, amended 2025-09; text behind subscription); two searches"
   - id: corrosion.b401.rate.submerged_cp
     file: src/digitalmodel/corrosion_allowance/data/corrosion_basis_register.yml
@@ -352,16 +408,19 @@ provisions:
     verdict: assumed
     finding: "403.2.1 exists (Table 403.2.1-1 in the 2016 and 2022 tables of contents); 403.2.2 and the A term not seen in a public source."
     sources:
-      - {title: "ASME B31.4-2022 table of contents", publisher: ASME, year: 2022, url: "https://www.asme.org", locator: "para 403, Table 403.2.1-1", value: "clause exists", kind: standards-body}
+      - {title: "ASME B31.4-2022 table of contents", publisher: ASME, year: 2022, url: "https://www.asme.org/getmedia/5b87b58b-6d3b-44b0-aa92-700af6074a06/b31-4_2022_toc.pdf#page=6", locator: "para 403, Table 403.2.1-1", value: "clause exists (title only)", kind: standards-body}
       - {title: "49 CFR 195.106", publisher: "US eCFR / LII", year: 2025, url: "https://www.law.cornell.edu/cfr/text/49/195.106", locator: "195.106(a)", value: "P = (2St/D) E F with nominal t; no allowance term", kind: regulator}
   - id: corrosion.b314.design_factor
     file: src/digitalmodel/corrosion_allowance/data/corrosion_basis_register.yml
     provision: "ASME B31.4 hoop design factor 0.72, para. 403.3.1"
-    verdict: confirmed
-    finding: "Value 0.72 confirmed by the regulator; the 2016 and 2022 tables of contents (bracketing 2019) show Table 403.3.1-1, Allowable Values for Pipeline System Stresses; suggested locator Table 403.3.1-1."
+    verdict: assumed
+    finding: "The regulator, not the code, gives F: 49 CFR 195.106(a) sets the default F = 0.72; 0.60 for pipe on specified platforms, including risers; 0.54 only for cold-expanded pipe that is later heated as the rule specifies (heating by welding excluded). Paragraph (e) gives the seam factor E, not F. An unheated cold-expanded onshore pipe otherwise under the default still takes 0.72; using 0.54 there would cut the calculated pressure by 25 %. The 2022 table of contents shows table titles only and cannot establish the 2019 value or its placement, so the code clause stays unconfirmed."
+    checks:
+      - {what: "pressure cut if 0.54 is used in place of 0.72", expr: "1 - 0.54/0.72", value: 0.25}
     sources:
-      - {title: "49 CFR 195.106", publisher: "US eCFR / LII", year: 2025, url: "https://www.law.cornell.edu/cfr/text/49/195.106", locator: "195.106(e)", value: "F = 0.72 (0.60 platform risers, 0.54 cold-expanded pipe)", kind: regulator}
-      - {title: "ASME B31.4-2016 and B31.4-2022 tables of contents", publisher: ASME, year: 2022, url: "https://www.asme.org", locator: "Table 403.3.1-1", value: "table exists in both editions", kind: standards-body}
+      - {title: "49 CFR 195.106", publisher: "US eCFR / LII", year: 2025, url: "https://www.law.cornell.edu/cfr/text/49/195.106", locator: "195.106(a) for F; 195.106(e) is the seam factor E", value: "F = 0.72 default; 0.60 specified platform pipe incl. risers; 0.54 cold-expanded and subsequently heated as specified", kind: regulator}
+      - {title: "ASME B31.4-2022 table of contents", publisher: ASME, year: 2022, url: "https://www.asme.org/getmedia/5b87b58b-6d3b-44b0-aa92-700af6074a06/b31-4_2022_toc.pdf#page=6", locator: "Table 403.3.1-1 title", value: "table title only; no value, and not the 2019 edition", kind: standards-body}
+    tried: "no public text of B31.4-2019 para. 403.3.1"
   - id: corrosion.b314.ca.value
     file: src/digitalmodel/corrosion_allowance/data/corrosion_basis_register.yml
     provision: "ASME B31.4 prescribes no allowance value (null)"
@@ -392,7 +451,7 @@ provisions:
     finding: "API's Body of Knowledge places corrosion rates at 7.1.2 (4th and 5th editions)."
     sources:
       - {title: "API ICP 570 Body of Knowledge, February 2022", publisher: API, year: 2022, url: "https://www.api.org/-/media/files/certification/icp/icp-certification-programs/570/20210823_bok_feburary%202022_570.pdf", locator: "p. 2", value: "Corrosion Rates (API 570, 7.1.2)", kind: standards-body}
-      - {title: "API ICP 570 Body of Knowledge, February 2026", publisher: API, year: 2026, url: "https://www.api.org", locator: "p. 2", value: "same locator (5th edition)", kind: standards-body}
+      - {title: "API ICP 570 Body of Knowledge, February 2026", publisher: API, year: 2026, url: "https://apidam.widen.net/content/zd0r0cn9hw/pdf/=c&quality=80&x.app=portals", locator: "p. 2", value: "same locator (5th edition)", kind: standards-body}
   - id: corrosion.api570.remaining_life
     file: src/digitalmodel/corrosion_allowance/data/corrosion_basis_register.yml
     provision: "API 570 remaining life, Sec. 7.1.1"
@@ -404,19 +463,24 @@ provisions:
   - id: corrosion.api570.interval.half_life
     file: src/digitalmodel/corrosion_allowance/data/corrosion_basis_register.yml
     provision: "API 570 inspection interval: lesser of half the remaining life and the class maximum (0.5), Sec. 6.3 and Table 1"
-    verdict: confirmed
-    finding: "Locator refined to 6.3.3 and Table 1 (#6025)."
+    verdict: assumed
+    finding: "Locator evidence only: API's 2022 and 2026 exam outlines name 6.3.3 and Table 1 but give no 0.5 there. The 0.5 is seen only in a published guide to the fifth edition; the register's fourth-edition value stays assumed until independently supported. min(0.5 x life, 10) gives 6 years at 12 years remaining and 10 at 24, which reproduces the guide only."
+    checks:
+      - {what: "interval at 12 years remaining, Class 2", expr: "min(0.5*12, 10)", value: 6.0}
+      - {what: "interval at 24 years remaining, Class 2", expr: "min(0.5*24, 10)", value: 10.0}
     sources:
       - {title: "API ICP 570 Body of Knowledge, February 2022", publisher: API, year: 2022, url: "https://www.api.org/-/media/files/certification/icp/icp-certification-programs/570/20210823_bok_feburary%202022_570.pdf", locator: "p. 2", value: "Inspection Interval (API 570, 6.3.3 and Table 1)", kind: standards-body}
-      - {title: "API 510, 570 and 653 inspection intervals", publisher: "Reliable Media (reliamag.com)", year: 2025, url: "https://reliamag.com/guides/api-510-570-653-inspection-intervals/", locator: "API 570 section (5th edition with Addendum 1)", value: "lesser of half the remaining life and the class maximum", kind: publisher}
+      - {title: "API ICP 570 Body of Knowledge, February 2026", publisher: API, year: 2026, url: "https://apidam.widen.net/content/zd0r0cn9hw/pdf/=c&quality=80&x.app=portals", locator: "p. 2", value: "6.3.3 and Table 1 locator; no value", kind: standards-body}
+      - {title: "API 510, 570 and 653 inspection intervals", publisher: "Reliable Media (reliamag.com)", year: 2025, url: "https://reliamag.com/guides/api-510-570-653-inspection-intervals/", locator: "API 570 section (5th edition with Addendum 1)", value: "lesser of half the remaining life and the class maximum (5th edition, not the register's 4th)", kind: publisher}
   - id: corrosion.api570.interval.class2_max
     file: src/digitalmodel/corrosion_allowance/data/corrosion_basis_register.yml
     provision: "API 570 Table 1 Class 2 maximum thickness interval 10 years"
-    verdict: confirmed
-    finding: "Value from a secondary publisher (5th edition) with the Table 1 locator from API; the 4th edition value was not seen directly."
+    verdict: assumed
+    finding: "Locator evidence only: API's 2022 and 2026 exam outlines name Table 1 but give no 10 years there. The value is seen only in a published guide to the fifth edition (thickness maxima 5, 10 and 10 years); the register's fourth-edition value stays assumed until independently supported."
     sources:
-      - {title: "API 510, 570 and 653 inspection intervals", publisher: "Reliable Media (reliamag.com)", year: 2025, url: "https://reliamag.com/guides/api-510-570-653-inspection-intervals/", locator: "API 570 table", value: "Class 1 5, Class 2 10, Class 3 10 years", kind: publisher}
-      - {title: "API ICP 570 Body of Knowledge, February 2022", publisher: API, year: 2022, url: "https://www.api.org/-/media/files/certification/icp/icp-certification-programs/570/20210823_bok_feburary%202022_570.pdf", locator: "p. 2", value: "Table 1 locator", kind: standards-body}
+      - {title: "API 510, 570 and 653 inspection intervals", publisher: "Reliable Media (reliamag.com)", year: 2025, url: "https://reliamag.com/guides/api-510-570-653-inspection-intervals/", locator: "API 570 table", value: "Class 1 5, Class 2 10, Class 3 10 years (5th edition)", kind: publisher}
+      - {title: "API ICP 570 Body of Knowledge, February 2022", publisher: API, year: 2022, url: "https://www.api.org/-/media/files/certification/icp/icp-certification-programs/570/20210823_bok_feburary%202022_570.pdf", locator: "p. 2", value: "Table 1 locator; no value", kind: standards-body}
+      - {title: "API ICP 570 Body of Knowledge, February 2026", publisher: API, year: 2026, url: "https://apidam.widen.net/content/zd0r0cn9hw/pdf/=c&quality=80&x.app=portals", locator: "p. 2", value: "Table 1 locator; no value", kind: standards-body}
   - id: corrosion.api579.fca
     file: src/digitalmodel/corrosion_allowance/data/corrosion_basis_register.yml
     provision: "API 579 FCA = rate x time, Part 4 Sec. 4.4"
@@ -433,12 +497,12 @@ provisions:
     provision: "C203 S-N Tables 2-1 to 2-3 verified against 2011; 2016, 2019, 2021, 2024 not checked; records labelled 2021 (c203_sn_tables.py)"
     verdict: issue
     issue: "#6023"
-    finding: "2011 values match DNV's own PDF. 2021: class D and the C1 intercepts unchanged, but C1 k is 0.10 in air and with CP (code 0.15). 2024: generic D unchanged; the highest ground-weld curves changed (classes not established). 2016 and 2019 not reached."
+    finding: "2011 values match DNV's own PDF. 2021: class D and the C1 intercepts unchanged, but C1 k is 0.10 in air and with CP (code 0.15). 2024: Mehmanparast and Lotsberg sec. 2.1 keep the generic D curve and distinguish it from the monopile D curve. The OMAE 2023 abstract discusses a proposed revision of the highest ground-weld curves; neither source establishes that the final 2024 edition adopted those changes, so that part is unresolved. 2016 and 2019 not reached."
     sources:
       - {title: "DNV-RP-C203 October 2011", publisher: DNV, year: 2011, url: "https://rules.dnv.com/docs/pdf/DNVPM/codes/docs/2011-10/RP-C203.pdf", locator: "pdf pp. 18, 19, 21", value: "C1 12.449/16.081 k 0.15; D 12.164/15.606 k 0.20; D CP 11.764; D free corrosion 11.687", kind: standards-body}
       - {title: "Della Santa, Zorzi, Mehmanparast, Wind 4 (2024) 251-275", publisher: MDPI, year: 2024, url: "https://doi.org/10.3390/wind4030013", locator: "Tables 2-5 p. 14; Table 7 p. 17 (2021 edition)", value: "D and C1 intercepts as 2011; C1 k 0.10 air and CP, 0.15 free corrosion", kind: peer-reviewed}
-      - {title: "Mehmanparast and Lotsberg, Engineering Structures 337 (2025) 120445", publisher: Elsevier, year: 2025, url: "https://doi.org/10.1016/j.engstruct.2025.120445", locator: "section 2.1, Table 1 (2024 edition)", value: "generic D unchanged, t_ref 25 mm, k 0.2", kind: peer-reviewed}
-      - {title: "Fjeldstad and Lotsberg, OMAE2023-104845 (abstract)", publisher: ASME OMAE, year: 2023, url: "https://omae.secure-platform.com/a/solicitations/190/sessiongallery/13896/application/104845", locator: "abstract", value: "slopes of the highest ground-weld curves and the transition point changed", kind: peer-reviewed}
+      - {title: "Mehmanparast and Lotsberg, Engineering Structures 337 (2025) 120445", publisher: Elsevier, year: 2025, url: "https://doi.org/10.1016/j.engstruct.2025.120445", locator: "section 2.1, Table 1 (2024 edition)", value: "generic D unchanged, t_ref 25 mm, k 0.2; generic and monopile D curves distinguished; grinding changes not addressed", kind: peer-reviewed}
+      - {title: "Fjeldstad and Lotsberg, OMAE2023-104845 (abstract)", publisher: ASME OMAE, year: 2023, url: "https://omae.secure-platform.com/a/solicitations/190/sessiongallery/13896/application/104845", locator: "abstract", value: "a 2023 revision proposal for the highest ground-weld curves; adoption in the 2024 edition not shown", kind: peer-reviewed}
     tried: "DNV 2016-04 and 2014-06 PDF paths give stubs; DNV download page 404"
   - id: edition.dnv-os-e301-2008-mooring-sn
     file: src/digitalmodel/citations/edition_evidence.yaml
@@ -451,23 +515,39 @@ provisions:
     tried: "DNV 2018-07 PDF path gives a stub; four searches; BSEE TAP 758 report over the fetch size limit"
   - id: edition.abs-fpso-fatigue-2010-sn-classes
     file: src/digitalmodel/citations/edition_evidence.yaml
-    provision: "ABS class E (A) and F (A, C) in air; class E C and seawater rows not compared"
+    provision: "ABS classes E and F in air: A and C for each (four values)"
     verdict: confirmed
-    finding: "All eight values in the module equal the June 2020 guide, the cited edition, including class E C and the seawater-with-CP rows (text layer)."
+    finding: "Direct match: the four air values equal the June 2020 guide, the edition the module cites. Independent: the January 2018 spectral-fatigue FPSO guide (air only) agrees within 0.5 % (E A +0.483 %, F A -0.238 %, F C -0.050 %, E C equal), the module holding three significant figures."
+    checks:
+      - {what: "E A, 2020 module value against 2018", expr: "1.04e12/1.035e12 - 1", value: 0.00483}
+      - {what: "F A, 2020 module value against 2018", expr: "6.30e11/6.315e11 - 1", value: -0.00238}
+      - {what: "F C, 2020 module value against 2018", expr: "9.97e14/9.975e14 - 1", value: -0.00050}
     sources:
-      - {title: "ABS Guide for Fatigue Assessment of Offshore Structures, June 2020", publisher: ABS, year: 2020, url: "https://ww2.eagle.org/content/dam/eagle/rules-and-guides/current/offshore/115_fatigueassessmentofoffshorestructures/offshore-fatigue-guide-jun20.pdf", locator: "Table 1 pdf p. 26, Table 2 pdf p. 27", value: "air E A 1.04e12 C 2.30e15, F A 6.30e11 C 9.97e14; CP E A 4.16e11, F A 2.52e11", kind: standards-body}
-      - {title: "ABS Guide for Spectral-Based Fatigue Analysis for FPSO Installations, January 2018", publisher: ABS, year: 2018, url: "https://ww2.eagle.org", locator: "Table 1, pdf p. 44", value: "air E A 1.035e12 C 2.300e15, F A 6.315e11 C 9.975e14", kind: standards-body}
+      - {title: "ABS Guide for Fatigue Assessment of Offshore Structures, June 2020 (cited edition)", publisher: ABS, year: 2020, url: "https://ww2.eagle.org/content/dam/eagle/rules-and-guides/current/offshore/115_fatigueassessmentofoffshorestructures/offshore-fatigue-guide-jun20.pdf#page=26", locator: "Table 1 pdf p. 26", value: "air E A 1.04e12 C 2.30e15, F A 6.30e11 C 9.97e14 (direct match)", kind: standards-body}
+      - {title: "ABS Guide for Spectral-Based Fatigue Analysis for FPSO Installations, January 2018", publisher: ABS, year: 2018, url: "https://ww2.eagle.org/content/dam/eagle/rules-and-guides/current/design_and_analysis/104_sfaforfloatingoffshorestructures/SFA-FPSO_Guide_e-Jan18.pdf#page=44", locator: "Table 1, pdf p. 44", value: "air E A 1.035e12 C 2.300e15, F A 6.315e11 C 9.975e14", kind: standards-body}
     tried: "an independent JOET comparison paper timed out"
+  - id: edition.abs-fpso-fatigue-2010-sn-classes.seawater_cp
+    file: src/digitalmodel/citations/edition_evidence.yaml
+    provision: "ABS classes E and F in seawater with CP: A and C for each (four values, repeated C values)"
+    verdict: assumed
+    finding: "Direct match only: the four seawater-with-CP values equal the June 2020 guide Table 2, the edition the module cites. The January 2018 guide covers air only, so no independent source confirms these rows."
+    sources:
+      - {title: "ABS Guide for Fatigue Assessment of Offshore Structures, June 2020 (cited edition)", publisher: ABS, year: 2020, url: "https://ww2.eagle.org/content/dam/eagle/rules-and-guides/current/offshore/115_fatigueassessmentofoffshorestructures/offshore-fatigue-guide-jun20.pdf#page=27", locator: "Table 2 pdf p. 27", value: "CP E A 4.16e11 C 2.30e15, F A 2.52e11 C 9.97e14 (C repeats the air values; direct match)", kind: standards-body}
+    tried: "the January 2018 FPSO guide (air only); an independent JOET comparison paper timed out"
   - id: edition.dnv-os-f101-2013-table-5-3
     file: src/digitalmodel/citations/edition_evidence.yaml
     provision: "gamma_SC (Table 5-3) and gamma_m (Table 5-2); 2007, 2010, 2017, 2021 not checked"
     verdict: assumed
-    finding: "October 2007 (amended 2008) and October 2010 match 2013 (DNV's own PDFs; there Tables 5-4 and 5-5). 2017 and 2021 values not found in a public source; change notes describe other changes only."
+    finding: "October 2007 (amended 2008) and October 2010 match 2013 (DNV's own PDFs; there Tables 5-4 and 5-5). Partial 2017 evidence: DNV's 2017 OS-F101 spreadsheet user manual, Figure 2, uses gamma_m 1.15 and gamma_SC 1.138 and 1.046, and its utilisation checks reproduce as 0.472 and 0.568. This shows the values in DNV's 2017 tool, not the 2017 or 2021 edition text; those stay unverified."
     sources:
       - {title: "DNV-OS-F101 October 2007, amended October 2008", publisher: DNV, year: 2008, url: "https://rules.dnv.com/docs/pdf/dnvpm/codes/docs/2008-10/OS-F101.pdf", locator: "Tables 5-4 and 5-5, pdf p. 44", value: "gamma_m 1.15; gamma_SC 1.046/1.138/1.308 and 1.04/1.14/1.26", kind: standards-body}
       - {title: "DNV-OS-F101 October 2010", publisher: DNV, year: 2010, url: "https://rules.dnv.com/docs/pdf/DNVPM/codes/docs/2010-10/OS-F101.pdf", locator: "Tables 5-4 and 5-5, pdf p. 44", value: "same", kind: standards-body}
+      - {title: "DNV OS-F101 spreadsheet user manual (2017)", publisher: DNV, year: 2017, url: "https://sesam.dnv.com/download/userdocumentation/os-f101-user-manual.pdf#page=6", locator: "Figure 2 and utilisation checks, p. 6", value: "gamma_m 1.15; gamma_SC 1.138 and 1.046 (partial; tool, not edition text)", kind: standards-body}
       - {title: "OrcaFlex help, DNV-ST-F101 code checks", publisher: Orcina, year: 2025, url: "https://www.orcina.com/webhelp/OrcaFlex/Content/html/Codechecks,DNVSTF101.htm", locator: "Table 5-1 gamma_m, Table 5-2 gamma_SC (ST-F101 locators)", value: "locators only", kind: publisher}
-    tried: "sharing-site copies skipped; DNV PET manual and a 2022 journal paper quote no values"
+    checks:
+      - {what: "manual utilisation check 1", expr: "(239.66-100.55)*1.15*1.138/385.57", value: 0.472}
+      - {what: "manual utilisation check 2", expr: "(331.65-100.55)*1.15*1.046/489.69", value: 0.568}
+    tried: "sharing-site copies skipped; a 2022 journal paper quotes no values. Full 2017 and 2021 edition verification stays open"
 
   # ------------------------------------------------------------ materials
   - id: materials.grades_and_ffs_toughness

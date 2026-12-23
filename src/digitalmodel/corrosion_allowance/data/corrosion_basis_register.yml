@@ -15,9 +15,9 @@
 # not held.
 #
 # Multi-source check (23 Dec 2026): each "to verify" row now carries either
-# ``source`` (public sources found; confirmed rows keep "to verify" until
-# review, since the status shows in reported results) or ``assumed`` (what was
-# tried). The evidence per row is in
+# ``source`` (public sources found, with what they show; no row is promoted,
+# since the status shows in reported results) or ``assumed`` (what was tried
+# and why it does not confirm the row). The evidence per row is in
 # docs/standards/code-provision-source-check-structural-fatigue-cp.yaml.
 #
 # Carbon / C-Mn steel only. Rates are uniform wall loss on one surface in mm/yr.
@@ -85,7 +85,7 @@ values:
     document: dnv-rp-f101
     clause: "Sec. 3 (corrosion growth); future defect depth projected at a constant rate (clause numbering to verify)"
     clause_status: to verify
-    assumed: "not confirmed in the 23 Dec 2026 multi-source check: DNV text needs a subscription; a 2010 UNIMAS paper uses a linear rate with RP-F101 but names no clause; docs/standards/code-provision-source-check-structural-fatigue-cp.yaml"
+    assumed: "not confirmed in the 23 Dec 2026 multi-source check: DNV text needs a subscription; Noor, Yahaya, Ozman and Othman (UNIMAS, eq. 4) support a linear rate under constant growth but do not establish Sec. 3; docs/standards/code-provision-source-check-structural-fatigue-cp.yaml"
     meaning: "linear growth of metal loss used to project a defect to the next inspection or end of life"
 
   # ---------------------------------------------------------------- DNV-RP-B401
@@ -221,7 +221,7 @@ values:
     document: asme-b31-4
     clause: "para. 403.3.1 (allowable stress S = 0.72 E SMYS)"
     clause_status: to verify
-    source: "multi-source check 23 Dec 2026: value confirmed by 49 CFR 195.106 (F = 0.72) and Table 403.3.1-1 in the ASME B31.4 2016 and 2022 tables of contents; suggested locator Table 403.3.1-1; status left for review; docs/standards/code-provision-source-check-structural-fatigue-cp.yaml"
+    assumed: "not confirmed in the 23 Dec 2026 multi-source check: 49 CFR 195.106(a) is the regulator's F (0.72 default; 0.60 specified platform pipe incl. risers; 0.54 only for cold-expanded pipe later heated as specified), not the code; the 2022 table of contents shows the Table 403.3.1-1 title only and cannot establish the 2019 value or placement; docs/standards/code-provision-source-check-structural-fatigue-cp.yaml"
     meaning: "hoop design factor, liquid pipeline"
   b314.ca.value:
     value: null
@@ -273,7 +273,7 @@ values:
     document: api-570
     clause: "Sec. 6.3 and Table 1 (thickness inspection interval: lesser of half the remaining life and the class maximum)"
     clause_status: to verify
-    source: "multi-source check 23 Dec 2026: confirmed by API ICP 570 Body of Knowledge (6.3.3 and Table 1) and a published inspection-interval guide (5th edition); status left for review; docs/standards/code-provision-source-check-structural-fatigue-cp.yaml"
+    assumed: "not confirmed in the 23 Dec 2026 multi-source check: API's 2022 and 2026 exam outlines give the 6.3.3 and Table 1 locators but no 0.5; the value is seen only in a published guide to the 5th edition, not the 4th held here; docs/standards/code-provision-source-check-structural-fatigue-cp.yaml"
     meaning: "fraction of remaining life used as the thickness-inspection interval"
   api570.interval.class2_max:
     value: 10.0
@@ -281,7 +281,7 @@ values:
     document: api-570
     clause: "Table 1 (maximum thickness interval, Class 2 piping)"
     clause_status: to verify
-    source: "multi-source check 23 Dec 2026: confirmed by a published inspection-interval guide (Class 2 maximum 10 years, 5th edition) with the Table 1 locator from API; 4th edition value not seen directly; status left for review; docs/standards/code-provision-source-check-structural-fatigue-cp.yaml"
+    assumed: "not confirmed in the 23 Dec 2026 multi-source check: API's 2022 and 2026 exam outlines give the Table 1 locator but no value; 10 years is seen only in a published guide to the 5th edition, not the 4th held here; docs/standards/code-provision-source-check-structural-fatigue-cp.yaml"
     meaning: "class maximum thickness-inspection interval used by default"
   api579.fca:
     value: "FCA = rate x time to the next inspection or end of life"
