@@ -803,7 +803,9 @@ def line_at(z: np.ndarray, zs: np.ndarray, ts: np.ndarray) -> list[float | None]
 def recorded_supply_k(case: Path, want: float) -> float:
     """The supply temperature (K) the run was solved with: the fixedValue of inrowOutlet in the case's 0/T,
     as ``setup`` wrote it. Only the active text counts: ``/* */`` and ``//`` comments are removed first, as
-    OpenFOAM ignores them, and exactly one active entry, type and value must remain. The value must equal
+    OpenFOAM ignores them, and exactly one active entry, type and value must remain. The entry is read only
+    up to its own closing brace, and an entry holding a sub-dictionary is refused, so a nested ``value`` is
+    never taken for the patch's own (fixedValue reads its direct ``value``). The value must equal
     ``want``, the configured supply of the run's variant. A missing, duplicated, non-uniform, nonfinite or
     different boundary is refused, so no duty or comparison is drawn from it."""
     def refuse(why: str) -> ValueError:
@@ -814,11 +816,18 @@ def recorded_supply_k(case: Path, want: float) -> float:
     text = re.sub(r"/\*.*?\*/|//[^\n]*", " ", path.read_text(encoding="utf-8"), flags=re.S)   # as OpenFOAM reads it
     if "/*" in text:
         raise refuse("unclosed /* comment in 0/T")
-    entries = re.findall(r'^\s*"?inrowOutlet"?\s*\{([^}]*)\}', text, re.M)
-    if not entries:
+    heads = list(re.finditer(r'^\s*"?inrowOutlet"?\s*\{', text, re.M))
+    if not heads:
         raise refuse("no inrowOutlet entry in 0/T")
-    if len(entries) > 1:
-        raise refuse(f"{len(entries)} active inrowOutlet entries in 0/T")
+    if len(heads) > 1:
+        raise refuse(f"{len(heads)} active inrowOutlet entries in 0/T")
+    start = heads[0].end()
+    close = text.find("}", start)
+    if close < 0:
+        raise refuse("unbalanced braces: inrowOutlet entry never closed in 0/T")
+    if "{" in text[start:close]:   # a sub-dictionary's own type/value must never be read as the patch's
+        raise refuse("nested dictionary in the inrowOutlet entry of 0/T (only direct entries are read)")
+    entries = [text[start:close]]
     statements = [st.split(None, 1) for st in entries[0].split(";") if st.strip()]   # keyword, rest
     types = [st[1].strip() if len(st) > 1 else "" for st in statements if st[0] == "type"]
     if types != ["fixedValue"]:

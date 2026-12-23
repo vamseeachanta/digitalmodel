@@ -851,3 +851,40 @@ def test_the_duty_uses_the_recorded_supply_not_the_configured_one(tmp_path, monk
     rec = dc.run_record(_supply_case(tmp_path, monkeypatch, _fixed("291.0000005")), _cfg_supply(291.0))
     assert rec["supply_c"] == pytest.approx(17.8500005, rel=1e-12, abs=0)
     assert rec["cooler_heat_w"] == pytest.approx(4499.99975, rel=1e-12, abs=0)       # 0.5 * 1000 * 8.9999995
+
+
+NESTED_291_PATCH_294 = '''"inrowOutlet"
+    {
+        type fixedValue;
+        reference { type fixedValue; value uniform 291; }
+        value uniform 294;
+    }'''
+
+
+def test_nested_value_is_not_the_supply(tmp_path, monkeypatch):
+    """Second reader's round-3 repro: a nested dict's ``value`` must not stand in for the patch's own
+    value (294 K here, 3 K above case.yaml), which would book 4,500 W instead of 3,000 W."""
+    case = _raw_outlet_case(tmp_path, monkeypatch, NESTED_291_PATCH_294)
+    with pytest.raises(ValueError, match="supply boundary"):
+        dc.run_record(case, _cfg_supply(291.0))
+
+
+@pytest.mark.parametrize("body", [
+    NESTED_291_PATCH_294.replace("294", "291"),                                    # nested, patch value agrees
+    '"inrowOutlet"\n    {\n        type fixedValue;\n        sub { inner { x 1; } }\n        value uniform 291;\n    }',
+    '"inrowOutlet"\n    {\n        type fixedValue;\n        value uniform 291;\n        extra { a 1;\n    }',   # unbalanced
+])
+def test_a_nested_or_unbalanced_supply_entry_is_refused(tmp_path, monkeypatch, body):
+    case = _raw_outlet_case(tmp_path, monkeypatch, body)
+    with pytest.raises(ValueError, match="supply boundary.*(nested|unbalanced|unclosed)"):
+        dc.run_record(case, _cfg_supply(np.int32(291)))
+
+
+def test_an_entry_never_closed_is_refused(tmp_path):
+    """0/T cut off inside the inrowOutlet entry: no closing brace anywhere after it."""
+    case = tmp_path / "cut"
+    (case / "0").mkdir(parents=True)
+    (case / "0/T").write_text('boundaryField\n{\n"inrowOutlet"\n{\n type fixedValue;\n value uniform 291;\n',
+                              encoding="utf-8")
+    with pytest.raises(ValueError, match="supply boundary: unbalanced braces"):
+        dc.recorded_supply_k(case, np.int32(291))
