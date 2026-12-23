@@ -296,3 +296,148 @@ def test_cli_reports_bad_input(tmp_path, capsys):
     pd.DataFrame(table_a()).drop(columns=["tcg_m"]).to_csv(pa, index=False)
     assert main([str(pa), str(pa)]) == 2
     assert "tcg_m" in capsys.readouterr().out
+
+
+# ------------------------------------------------------------------ after-merge read (#6190)
+# Unit tanks: permeability 1, so gross = net and the equal-basis values are W / SpGr and
+# FSM / SpGr. Every expected number is worked in the comment beside it.
+
+
+def unit(name, v, y=0.0, s=1.0, f=100.0, w=None, x=0.0):
+    return dict(name=name, volume_m3=v, permeability=1, spgr=s,
+                weight_t=v * s if w is None else w, fsm_tm=f, lcg_m=x, tcg_m=y, vcg_m=1)
+
+
+ONE = [unit("A", 100)]
+
+
+def test_group_fsm_equal_basis_sums_each_member():
+    # FSM at unit SpGr: 8 / 0.8 + 82 / 1 = 10 + 82 = 92 m4 against 100: -8 %.
+    # A volume-weighted SpGr (0.9) would give 90 / 0.9 = 100, a false 0 %.
+    (m,) = compare_tank_tables(ONE, [unit("P", 50, -1, .8, 8), unit("S", 50, 1, 1, 82)]).matches
+    assert m.method == "group"
+    assert m.pct("fsm") == pytest.approx(-10.0)          # (8 + 82 - 100) / 100
+    assert m.pct("fsm_equal_basis") == pytest.approx(-8.0)
+    assert not any("convention: fsm" in f for f in m.flags)
+    # weights 40 and 50 are each V x SpGr: 40 / 0.8 + 50 = 100, so the -10 % is convention
+    assert m.pct("weight_equal_basis") == pytest.approx(0.0, abs=1e-12)
+    assert any(f.startswith("permeability or SpGr convention: weight -10.00 %") for f in m.flags)
+
+
+def test_group_weight_equal_basis_sums_each_member():
+    # 48 / 0.8 + 42 / 1 = 60 + 42 = 102 t against 100 t: +2 %; raw 90 t is -10 %
+    b = [unit("P", 50, -1, .8, 8, w=48), unit("S", 50, 1, 1, 82, w=42)]
+    (m,) = compare_tank_tables(ONE, b).matches
+    assert m.pct("weight") == pytest.approx(-10.0)
+    assert m.pct("weight_equal_basis") == pytest.approx(2.0)
+    assert not any("convention: weight" in f for f in m.flags)
+
+
+def test_group_members_weight_checked_one_by_one():
+    # each member should weigh 50 x 1 = 50 t; 40 t is -20 %, 60 t is +20 %, sum 100 t is 0 %
+    (m,) = compare_tank_tables(ONE, [unit("P", 50, -1, f=50, w=40),
+                                     unit("S", 50, 1, f=50, w=60)]).matches
+    assert m.method == "group" and m.pct("weight") == pytest.approx(0.0, abs=1e-12)
+    assert m.flags == ("weight differs from volume x SpGr in B `P`",
+                       "weight differs from volume x SpGr in B `S`")
+    # the same group on side A
+    (m,) = compare_tank_tables([unit("P", 50, -1, f=50, w=40), unit("S", 50, 1, f=50, w=60)],
+                               ONE).matches
+    assert "weight differs from volume x SpGr in A `S`" in m.flags
+
+
+def test_group_member_with_missing_values_not_established():
+    # NaN weight in one member, and a table with no fsm_tm column at all
+    b = [unit("P", 50, -1, w=float("nan")), unit("S", 50, 1)]
+    for row in b:
+        row.pop("fsm_tm")
+    (m,) = compare_tank_tables(ONE, b).matches
+    assert m.method == "group"
+    assert m.pct("weight") is None and m.pct("weight_equal_basis") is None
+    assert m.pct("fsm") is None and m.pct("fsm_equal_basis") is None
+    assert m.flags == ()
+
+
+def test_group_numpy_integer_inputs():
+    # NumPy integers: 40 / 0.8 + 50 = 100 t; FSM 8 / 0.8 + 82 = 92: -8 %
+    b = [dict(unit("P", np.int64(50), np.int32(-1), .8, np.int16(8)), weight_t=np.int64(40)),
+         dict(unit("S", np.int64(50), np.int8(1), np.int64(1), np.int64(82)),
+              weight_t=np.int64(50))]
+    (m,) = compare_tank_tables(ONE, b).matches
+    assert m.pct("fsm_equal_basis") == pytest.approx(-8.0)
+    assert m.pct("weight_equal_basis") == pytest.approx(0.0, abs=1e-12)
+
+
+def test_reverse_group_uses_a_relative_volume_test():
+    # A group 45 + 45 = 90 against B 100: (100 - 90) / 90 = +11.111 %, over 10 %
+    res = compare_tank_tables([unit("P", 45, -1), unit("S", 45, 1)], [unit("B", 100)])
+    assert not any(m.method == "group" for m in res.matches)
+    # A group 55.5 + 55.5 = 111 against B 100: (100 - 111) / 111 = -9.9099 %, within 10 %
+    res = compare_tank_tables([unit("P", 55.5, -1), unit("S", 55.5, 1)], [unit("B", 100)])
+    (m,) = res.matches
+    assert m.method == "group" and sorted(m.a.names) == ["P", "S"]
+    assert m.pct("volume") == pytest.approx(100 * (100 / 111 - 1))
+    assert m.pct("volume") == pytest.approx(-9.9099, abs=1e-4)
+    assert not res.unmatched_a and not res.unmatched_b
+
+
+def test_reverse_group_candidate_filter():
+    # A member may be larger than B (1 + 10 %) and still belong to a valid A group:
+    # 110.5 + 0.5 = 111 against B 100 is (100 - 111) / 111 = -9.9099 %. The filter keeps
+    # members up to B / (1 - 0.10) = 111.11, not B x 1.10 = 110. P alone sits 0.6 m off
+    # B in TCG (over the 0.5 m tolerance); the group centroid is
+    # (110.5 x -0.6 + 0.5 x 132.6) / 111 = (-66.3 + 66.3) / 111 = 0.
+    res = compare_tank_tables([unit("P", 110.5, -0.6), unit("S", 0.5, 132.6)],
+                              [unit("B", 100)])
+    (m,) = res.matches
+    assert m.method == "group" and sorted(m.a.names) == ["P", "S"]
+    assert m.pct("volume") == pytest.approx(-9.9099, abs=1e-4)
+
+
+def test_flag_thresholds_inclusive_at_the_limit():
+    # B exactly 20 % smaller (1 - 80/100 is 0.19999999999999996 in floating point) and
+    # exactly 0.10 m further outboard: partial definition in B
+    (m,) = compare_tank_tables(ONE, [unit("B", 80, .1)]).matches
+    assert m.flags[0].startswith("partial definition in B: gross volume 20.0 % below, "
+                                 "TCG 0.100 m further outboard")
+    # +3 % and 0.05 m (40.05 - 40 is 0.04999999999999716): un-deducted void in B
+    (m,) = compare_tank_tables([unit("A", 100, x=40)], [unit("B", 103, x=40.05)]).matches
+    assert m.flags[0].startswith("un-deducted void in B: gross volume 3.0 % higher, "
+                                 "centroid moved 0.050 m")
+
+
+def test_flag_thresholds_not_met_just_below_the_limit():
+    # 80.01 is 19.99 % below; 0.0999 m outboard: neither the volume nor the TCG test alone
+    (m,) = compare_tank_tables(ONE, [unit("B", 80.01, .1)]).matches
+    assert not any("partial" in f for f in m.flags)
+    (m,) = compare_tank_tables(ONE, [unit("B", 80, .0999)]).matches
+    assert not any("partial" in f for f in m.flags)
+    # 102.99 is +2.99 %; 0.0499 m shift
+    (m,) = compare_tank_tables([unit("A", 100, x=40)], [unit("B", 102.99, x=40.05)]).matches
+    assert m.flags == ()
+    (m,) = compare_tank_tables([unit("A", 100, x=40)], [unit("B", 103, x=40.0499)]).matches
+    assert m.flags == ()
+
+
+def test_weight_check_exactly_at_the_limit_is_not_more_than():
+    # 100.5 t on 100 m3 at SpGr 1 is +0.5 %, not more than 0.5 %; 100.51 t is
+    (m,) = compare_tank_tables(ONE, [unit("B", 100, w=100.5)]).matches
+    assert not any("weight differs" in f for f in m.flags)
+    (m,) = compare_tank_tables(ONE, [unit("B", 100, w=100.51)]).matches
+    assert "weight differs from volume x SpGr in B `B`" in m.flags
+
+
+@pytest.mark.parametrize("outputs", [
+    ["--csv", "a.csv"], ["--markdown", "b.csv"], ["--csv", "./b.csv"],
+    ["--csv", "same.out", "--markdown", "same.out"], ["--csv", "link.csv"],
+])
+def test_cli_refuses_to_overwrite_inputs(tmp_path, monkeypatch, capsys, outputs):
+    monkeypatch.chdir(tmp_path)
+    pd.DataFrame(table_a()).to_csv("a.csv", index=False)
+    pd.DataFrame(table_b()).to_csv("b.csv", index=False)
+    (tmp_path / "link.csv").symlink_to(tmp_path / "a.csv")
+    before = {p: (tmp_path / p).read_bytes() for p in ("a.csv", "b.csv")}
+    assert main(["a.csv", "b.csv", *outputs]) == 2
+    assert "error:" in capsys.readouterr().out
+    assert {p: (tmp_path / p).read_bytes() for p in before} == before
+    assert not (tmp_path / "same.out").exists()
