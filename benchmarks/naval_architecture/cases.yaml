@@ -184,9 +184,10 @@ cases:
     type: textbook
     ref: USNA EN400 (Summer 2020), Ch. 3, GG' = w d / W toward the side the weight moves
   hand_calculation: >-
-    A shift to port moves G 50 x 30 / 5000 = 0.3 ft to port (TCG -0.3 ft). Only the exact string
-    "port" subtracts; "Port" or a misspelling moves G to starboard. Refusing an unknown label
-    would also be acceptable.
+    A shift to port moves G 50 x 30 / 5000 = 0.3 ft to port (TCG -0.3 ft). The function now
+    normalizes the direction, so "Port" gives -0.3 ft, and a misspelling such as "prot" raises
+    ValueError (#6082). Before that fix only the exact string "port" subtracted, and "Port" moved
+    G to starboard (#6056).
 
 - id: hydrostatics-inclining-experiment-gm
   function: digitalmodel.naval_architecture.hydrostatics:gm_from_inclining_experiment
@@ -448,8 +449,9 @@ cases:
     type: hand_calculation
     ref: Input domain; the function documents that it needs positive l, b and density
   hand_calculation: >-
-    NaN is not a positive length; "length_m <= 0.0" is false for NaN, so the check passes it and
-    the moment comes back NaN. The tank_gauging equivalent refuses the same input.
+    NaN is not a positive length. The function now checks for finite inputs and raises ValueError
+    before multiplying (#6106), as the tank_gauging equivalent does. Before that fix the check was
+    "length_m <= 0.0", which is false for NaN, so it let NaN through and returned NaN (#6057).
 
 - id: freesurface-fsm-numpy-int
   function: digitalmodel.naval_architecture.vessel_stability_screening:rectangular_fsm_t_m
