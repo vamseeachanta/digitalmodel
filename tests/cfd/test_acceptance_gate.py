@@ -281,7 +281,7 @@ def test_stored_verdicts_match_the_gate():
     assert stored == json.loads(json.dumps(apply_gate.all_cases()))
 
 
-# --------------------------------------------------------------------------- review round 1 (Codex Acma, 23 Dec)
+# --------------------------------------------------------------------------- review round 1 (second reader, 23 Dec)
 # A fresh fixture per test. h = 1, 2, 4 and f = 10, 11, 15 give r = 2, differences 1 and 4, so p = log(4)/log(2) = 2;
 # GCI fine = 1.25 * (1/10) / (2^2 - 1) = 4.1667 %, so u_num = 10 * 0.041667 = 1.25/3 = 0.41667.
 
