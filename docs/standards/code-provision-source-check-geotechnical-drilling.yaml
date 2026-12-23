@@ -40,7 +40,11 @@
 #              but not the clause).
 # kind (of each source): standards-body, regulator, government, publisher,
 #   peer-reviewed, university, industry-body, catalogue (weak),
-#   software-vendor (weak), practitioner (weak)
+#   software-vendor (weak), practitioner (weak). A confirmed row needs one
+#   source of a listed kind that is not weak; a missing or unlisted kind is
+#   refused, as is a url or publisher that is not nonblank text.
+# supports (per source, rows with ``value_sources`` only): the values the
+#   source was read to give; each url cited for a value must list it.
 # seen: opened (the page or PDF was read) or search (search-result text only)
 #
 # "independent" excludes the source the code already cites. Where the only
@@ -50,7 +54,9 @@
 # checks (optional, per row): arithmetic behind a finding, as an expression in
 # numbers and sqrt, log, log10, min, max only, and the value it gives, written
 # as a quoted string so that its stated decimals survive loading ("11.970" has
-# three); the expression must round to exactly that value at those decimals.
+# three); the expression must round half up to exactly that value at those
+# decimals. Literals are taken as the decimals written, and +, -, *, / and
+# integer powers are exact, so 0.5*(1-0.33) is 0.335 and rounds to 0.34.
 # tests/citations/test_provision_source_check_geotech_drilling.py recomputes
 # every check and the verdict counts in ``meta``.
 
@@ -151,9 +157,10 @@ common_sources:
     publisher: IADC
     year: 2025
     url: "https://iadc.org/wp-content/uploads/2025/04/WSP-FormulaSheet_FieldUnits_rev4.pdf"
-    locator: "p. 2 items 10, 11 (0.052), 13, 14 (1029.4); p. 3 items 24, 25"
+    locator: "p. 2 items 10, 11 (1029.4), 13, 14 (0.052); p. 3 items 24, 25"
     kind: industry-body
     seen: opened
+    supports: ["0.052", "1029.4"]
   drillingformulas_1029: &drillingformulas_1029
     title: "How Does 1029.4 Come From? and Calculate Annular Capacity"
     publisher: "DrillingFormulas.com"
@@ -162,6 +169,7 @@ common_sources:
     locator: "1029.4 only, from 9702 in^3/bbl; 0.052 is not on this page"
     kind: practitioner
     seen: opened
+    supports: ["1029.4"]
   drillingformulas_052: &drillingformulas_052
     title: "How does the 0.052 constant come from?"
     publisher: "DrillingFormulas.com"
@@ -170,6 +178,7 @@ common_sources:
     locator: "from 231 in^3/gal and 12 in/ft; states 0.051948, rounded to 0.052"
     kind: practitioner
     seen: opened
+    supports: ["0.052"]
   standard_no_d010: &standard_no_d010
     title: "NORSOK D-010:2021, Well integrity in drilling and well operations (catalogue page with version history)"
     publisher: "Standard Norge"
@@ -181,7 +190,15 @@ common_sources:
     publisher: "Havindustritilsynet (Norwegian Ocean Industry Authority)"
     year: 2021
     url: "https://www.havtil.no/contentassets/6622e9417ff1448995c0acbb7109d2c8/regelverksendringer-2021-til-fastsettelse.pdf"
-    locator: "p. 2, list of NORSOK standards"
+    locator: "p. 2, list of NORSOK standards: D-010 Edition 5, January 2021"
+    kind: regulator
+    seen: opened
+  havtil_veiledning_2019: &havtil_veiledning_2019
+    title: "Veiledning til aktivitetsforskriften (guidance to the Activities Regulations), last updated 25 January 2019"
+    publisher: "Petroleumstilsynet (now Havindustritilsynet)"
+    year: 2019
+    url: "https://www.havtil.no/contentassets/810559624bcc442692712f244da54365/aktivitetsforskriften_veiledning_n.pdf"
+    locator: "p. 43, list of standards: NORSOK D-010 Edition 4, June 2013"
     kind: regulator
     seen: opened
   ogj_1995: &ogj_1995
@@ -477,7 +494,7 @@ provisions:
     file: src/digitalmodel/well/drilling/casing_seats.py
     provision: "0.052 psi/ft/ppg and 1029.4 in^2 ft/bbl, rounded oilfield unit conversions"
     verdict: confirmed
-    finding: "Each value has two sources from different publishers. 0.052: IADC item 11 (hydrostatic pressure = MW x 0.052 x TVD) and DrillingFormulas 'How does the 0.052 constant come from?' (from 231 in^3/gal and 12 in/ft, 0.051948 rounded to 0.052). 1029.4: IADC items 13 and 14 (capacity = D^2 / 1029.4 and (D^2 - d^2) / 1029.4 bbl/ft) and DrillingFormulas 'How does 1029.4 come from?' (from 9702 in^3/bbl). Both constants are rounded decimals: 12/231 = 0.0519481 and 4 x 9702 / (12 pi) = 1029.414."
+    finding: "Each value has two sources from different publishers. 0.052: IADC items 13 and 14 (hydrostatic pressure = MW x 0.052 x TVD and gradient = MW x 0.052) and DrillingFormulas 'How does the 0.052 constant come from?' (from 231 in^3/gal and 12 in/ft, 0.051948 rounded to 0.052). 1029.4: IADC items 10 and 11 (capacity = D^2 / 1029.4 and (D^2 - d^2) / 1029.4 bbl/ft) and DrillingFormulas 'How does 1029.4 come from?' (from 9702 in^3/bbl). Both constants are rounded decimals: 12/231 = 0.0519481 and 4 x 9702 / (12 pi) = 1029.414."
     value_sources:
       - {value: "0.052", urls: ["https://iadc.org/wp-content/uploads/2025/04/WSP-FormulaSheet_FieldUnits_rev4.pdf", "https://www.drillingformulas.com/how-does-the-0-052-constant-come-from/"]}
       - {value: "1029.4", urls: ["https://iadc.org/wp-content/uploads/2025/04/WSP-FormulaSheet_FieldUnits_rev4.pdf", "https://www.drillingformulas.com/how-does-1029-4-come-from/"]}
@@ -516,8 +533,8 @@ provisions:
     file: src/digitalmodel/well/barriers/basis.py
     provision: "NORSOK D-010, revision 4 (2013), label only; does not establish compliance with this or any current edition"
     verdict: confirmed
-    finding: "Standard Norge lists D-010:2013 (June 2013, withdrawn), replaced by D-010:2021, after the 1997, 1998 and 2004 editions, so 2013 is the fourth; Havtil numbers the 2021 document Edition 5. The label is a past edition; the current version is D-010:2021+AC:2024."
-    sources: [*standard_no_d010, *havtil_2021]
+    finding: "Standard Norge lists D-010:2013 (June 2013, withdrawn), replaced by D-010:2021, after the 1997, 1998 and 2004 editions, so 2013 is the fourth. The regulator's 2019 guidance to the Activities Regulations lists D-010 Edition 4, June 2013 (p. 43), so the 2013 date and edition number rest on two publishers. The regulator's 2021 changes list Edition 5, January 2021 (p. 2), which dates the replacement. The label is a past edition; the current version is D-010:2021+AC:2024."
+    sources: [*standard_no_d010, *havtil_veiledning_2019, *havtil_2021]
 
   # ------------------------------------------------- well: casing and tubing ratings
   - id: well.tubulars.api5c3_factors

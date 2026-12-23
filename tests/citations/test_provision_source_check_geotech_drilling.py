@@ -11,10 +11,13 @@ Metadata and arithmetic only; no runtime value of the package is asserted.
 
 from __future__ import annotations
 
+import ast
 import copy
 import math
+import operator
 from collections import Counter
-from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
+from decimal import Decimal, InvalidOperation
+from fractions import Fraction
 from pathlib import Path
 
 import numpy as np
@@ -26,8 +29,13 @@ AUDIT = REPO / "docs" / "standards" / "code-provision-source-check-geotechnical-
 EVIDENCE = REPO / "src" / "digitalmodel" / "citations" / "edition_evidence.yaml"
 VERDICTS = ("confirmed", "issue", "assumed")
 WEAK_KINDS = {"catalogue", "software-vendor", "practitioner"}
+STRONG_KINDS = {"standards-body", "regulator", "government", "industry-body", "peer-reviewed",
+                "university", "publisher"}
 SHARING_SITES = ("scribd.", "slideshare.", "studocu.", "pdfcoffee.", "dokumen.")
 _NAMES = {"sqrt": math.sqrt, "log": math.log, "log10": math.log10, "min": min, "max": max}
+_BINARY = {ast.Add: operator.add, ast.Sub: operator.sub, ast.Mult: operator.mul,
+           ast.Div: operator.truediv, ast.Pow: operator.pow}
+_UNARY = {ast.USub: operator.neg, ast.UAdd: operator.pos}
 
 
 def tally(rows) -> dict[str, int]:
@@ -53,21 +61,71 @@ def check_counts(counts: dict, rows) -> None:
         raise ValueError(f"counts {counts} differ from rows {expected}")
 
 
-def evaluate(expr: str) -> float:
-    """Evaluate a check expression with arithmetic and math names only."""
-    value = eval(expr, {"__builtins__": {}}, dict(_NAMES))  # noqa: S307 - repo-owned text
-    value = float(value)
-    if not math.isfinite(value):
+def _exact_literal(text: str):
+    """A numeric literal as the exact decimal it is written as."""
+    if not math.isfinite(float(text)):
+        raise ValueError(f"literal out of range: {text!r}")
+    return Fraction(text.replace("_", ""))
+
+
+def _eval_node(node, expr: str):
+    if isinstance(node, ast.Expression):
+        return _eval_node(node.body, expr)
+    if isinstance(node, ast.Constant):
+        if isinstance(node.value, bool) or not isinstance(node.value, (int, float)):
+            raise ValueError(f"not a number literal in {expr!r}: {node.value!r}")
+        return _exact_literal(ast.get_source_segment(expr, node))
+    if isinstance(node, ast.UnaryOp) and type(node.op) in _UNARY:
+        return _UNARY[type(node.op)](_eval_node(node.operand, expr))
+    if isinstance(node, ast.BinOp) and type(node.op) in _BINARY:
+        return _BINARY[type(node.op)](_eval_node(node.left, expr), _eval_node(node.right, expr))
+    if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and not node.keywords:
+        if node.func.id not in _NAMES:
+            raise NameError(f"name {node.func.id!r} is not allowed in {expr!r}")
+        return _NAMES[node.func.id](*(_eval_node(a, expr) for a in node.args))
+    if isinstance(node, ast.Name):
+        raise NameError(f"name {node.id!r} is not allowed in {expr!r}")
+    raise ValueError(f"unsupported syntax in {expr!r}: {type(node).__name__}")
+
+
+def evaluate(expr: str):
+    """Evaluate a check expression; +, -, *, / and integer powers stay exact.
+
+    Literals are read as the decimals they are written as, so ``0.5*(1-0.33)``
+    is exactly 0.335 (a Fraction), not the float 0.33499999999999996. A
+    fractional power, sqrt or log falls back to float, and a non-finite result
+    is refused.
+    """
+    value = _eval_node(ast.parse(expr, mode="eval"), expr)
+    try:
+        finite = math.isfinite(float(value))
+    except OverflowError:
+        finite = False
+    if not finite:
         raise ValueError(f"non-finite result for {expr!r}")
     return value
 
 
-def rounds_to_stated(got: float, stated) -> bool:
+def _as_fraction(got) -> Fraction:
+    """The exact value of a computed result; a float is taken as its shortest repr."""
+    if isinstance(got, Fraction):
+        return got
+    if isinstance(got, (int, np.integer)) and not isinstance(got, (bool, np.bool_)):
+        return Fraction(int(got))
+    got = float(got)
+    if not math.isfinite(got):
+        raise ValueError(f"non-finite computed value: {got!r}")
+    return Fraction(Decimal(repr(got)))
+
+
+def rounds_to_stated(got, stated) -> bool:
     """True when ``got`` rounds (half up) to ``stated`` at the decimals ``stated`` shows.
 
     ``stated`` must be the YAML string as written, so that trailing zeros keep
     their precision ("11.970" checks to 0.0005, not 0.005). A number, a NumPy
-    scalar, a bool or a non-finite text is refused.
+    scalar, a bool or a non-finite text is refused. ``got`` may be a Fraction
+    from ``evaluate`` (exact), an int or NumPy integer, or a float. Ties round
+    away from zero, decided on the exact value.
     """
     if not isinstance(stated, str):
         raise TypeError(f"stated value must be the quoted text, got {type(stated).__name__}: {stated!r}")
@@ -77,10 +135,11 @@ def rounds_to_stated(got: float, stated) -> bool:
         raise ValueError(f"not a number: {stated!r}") from exc
     if not target.is_finite():
         raise ValueError(f"non-finite stated value: {stated!r}")
-    got = float(got)
-    if not math.isfinite(got):
-        raise ValueError(f"non-finite computed value: {got!r}")
-    return Decimal(repr(got)).quantize(target, rounding=ROUND_HALF_UP) == target
+    exact = _as_fraction(got)
+    scale = Fraction(10) ** -target.as_tuple().exponent
+    units = math.floor(abs(exact) * scale + Fraction(1, 2))
+    rounded = Fraction(units if exact >= 0 else -units) / scale
+    return rounded == Fraction(target)
 
 
 def check_problems(row) -> list[str]:
@@ -92,6 +151,11 @@ def check_problems(row) -> list[str]:
     return problems
 
 
+def _text(value) -> bool:
+    """True for a str with something other than blanks (refuses NaN, None, numbers)."""
+    return isinstance(value, str) and bool(value.strip())
+
+
 def confirmed_source_problems(row) -> list[str]:
     """Why a confirmed row's sources do not make two independent public sources."""
     rid = row.get("id")
@@ -100,8 +164,15 @@ def confirmed_source_problems(row) -> list[str]:
         return [f"{rid}: no sources list"]
     problems = []
     for s in sources:
-        if not isinstance(s, dict) or not s.get("url") or not s.get("publisher"):
-            problems.append(f"{rid}: source without url or publisher: {s!r}")
+        if not isinstance(s, dict):
+            problems.append(f"{rid}: source is not a mapping: {s!r}")
+            continue
+        for field in ("url", "publisher"):
+            if not _text(s.get(field)):
+                problems.append(f"{rid}: source {field} is not nonblank text: {s.get(field)!r}")
+        kind = s.get("kind")
+        if kind not in STRONG_KINDS | WEAK_KINDS:
+            problems.append(f"{rid}: unknown source kind {kind!r} for {s.get('url')!r}")
     if problems:
         return problems
     urls = [s["url"] for s in sources]
@@ -109,7 +180,7 @@ def confirmed_source_problems(row) -> list[str]:
         problems.append(f"{rid}: duplicate citation")
     if len({s["publisher"] for s in sources}) < 2:
         problems.append(f"{rid}: fewer than two publishers")
-    if not any(s.get("kind") not in WEAK_KINDS for s in sources):
+    if not any(s["kind"] in STRONG_KINDS for s in sources):
         problems.append(f"{rid}: every source is weak")
     if not any(s.get("seen") == "opened" for s in sources):
         problems.append(f"{rid}: no source opened")
@@ -120,6 +191,9 @@ def confirmed_source_problems(row) -> list[str]:
         if missing:
             problems.append(f"{rid} {entry.get('value')}: urls not in sources: {missing}")
             continue
+        unsupported = [u for u in cited if entry.get("value") not in (by_url[u].get("supports") or [])]
+        if unsupported:
+            problems.append(f"{rid} {entry.get('value')}: source does not support this value: {unsupported}")
         if len(set(cited)) < 2 or len({by_url[u]["publisher"] for u in cited}) < 2:
             problems.append(f"{rid} {entry.get('value')}: needs two publishers")
     return problems
@@ -299,13 +373,22 @@ def test_confirmed_source_problems_unusual_rows():
     assert confirmed_source_problems({"id": "a", "sources": None})
     assert confirmed_source_problems({"id": "a", "sources": [{"url": "u"}, {"url": "v"}]})  # no publisher
     nan = float("nan")
-    twice = [{"url": nan, "publisher": "p", "kind": "regulator", "seen": "opened"}] * 2
+    twice = [{"url": "u", "publisher": "p", "kind": "regulator", "seen": "opened"}] * 2
     assert "a: duplicate citation" in confirmed_source_problems({"id": "a", "sources": twice})
-    ok = [{"url": "u", "publisher": "p", "kind": "regulator", "seen": "opened"},
-          {"url": "v", "publisher": "q", "kind": "practitioner", "seen": "search"}]
+    nan_url = [{"url": nan, "publisher": "p", "kind": "regulator", "seen": "opened"},
+               {"url": "v", "publisher": "q", "kind": "regulator", "seen": "opened"}]
+    assert any("url" in p for p in confirmed_source_problems({"id": "a", "sources": nan_url}))
+    ok = [{"url": "u", "publisher": "p", "kind": "regulator", "seen": "opened", "supports": ["1"]},
+          {"url": "v", "publisher": "q", "kind": "practitioner", "seen": "search", "supports": ["1"]}]
     assert confirmed_source_problems({"id": "a", "sources": ok}) == []
     assert confirmed_source_problems({"id": "a", "sources": ok,
+                                      "value_sources": [{"value": "1", "urls": ["u", "v"]}]}) == []
+    assert confirmed_source_problems({"id": "a", "sources": ok,
                                       "value_sources": [{"value": "1", "urls": ["u", "w"]}]})
+    assert confirmed_source_problems({"id": "a", "sources": ok,
+                                      "value_sources": [{"value": "2", "urls": ["u", "v"]}]})
+    weak_only = [dict(ok[1]), dict(ok[1], url="w", publisher="r")]
+    assert any("weak" in p for p in confirmed_source_problems({"id": "a", "sources": weak_only}))
 
 
 def test_evaluate_refuses_nan_inf_and_names():
@@ -318,3 +401,90 @@ def test_evaluate_refuses_nan_inf_and_names():
     with pytest.raises(NameError):
         evaluate("__import__('os')")
     assert evaluate("max(0, 3 - 0.8*5)") == 0.0
+
+
+# -- round 3 regressions: mutations the round 2 tests still passed ------------------
+
+
+def test_iadc_items_match_the_formula_sheet(rows, audit):
+    """IADC Rev. 4 p. 2: items 10-11 divide by 1029.4, items 13-14 multiply by 0.052."""
+    finding = rows["well.kick.unit_constants"]["finding"]
+    assert "0.052: IADC items 13 and 14" in finding
+    assert "1029.4: IADC items 10 and 11" in finding
+    iadc = next(s for s in rows["well.kick.unit_constants"]["sources"] if s["publisher"] == "IADC")
+    assert iadc["locator"].startswith("p. 2 items 10, 11 (1029.4), 13, 14 (0.052)")
+
+
+def test_d010_2013_row_cites_an_edition_4_source(rows):
+    row = rows["well.barriers.norsok_d010_rev4"]
+    urls = [s["url"] for s in row["sources"]]
+    assert any("aktivitetsforskriften_veiledning" in u for u in urls)
+    assert any("regelverksendringer-2021" in s["url"] for s in rows["well.kick.norsok_d010_rev5"]["sources"])
+    assert confirmed_source_problems(row) == []
+
+
+def test_swapped_value_url_fails_confirmed_row(rows):
+    """The 1029.4 page has no 0.052; citing it for 0.052 must fail."""
+    row = copy.deepcopy(rows["well.kick.unit_constants"])
+    row["value_sources"][0]["urls"][1] = row["value_sources"][1]["urls"][1]
+    assert any("0.052" in p and "does not support" in p for p in confirmed_source_problems(row))
+
+
+def test_missing_kind_is_not_strong(rows):
+    row = copy.deepcopy(rows["well.kick.unit_constants"])
+    for s in row["sources"]:
+        if s["publisher"] == "IADC":
+            s.pop("kind")
+    assert any("kind" in p for p in confirmed_source_problems(row))
+
+
+def test_unknown_kind_is_refused(rows):
+    row = copy.deepcopy(rows["well.kick.api_rp96"])
+    row["sources"][0]["kind"] = "standards body"  # typo of a strong kind
+    assert any("kind" in p for p in confirmed_source_problems(row))
+
+
+@pytest.mark.parametrize("bad", [float("nan"), "", "   ", None, np.int32(1), 0])
+def test_blank_or_non_text_publisher_and_url_fail(rows, bad):
+    for field in ("publisher", "url"):
+        row = copy.deepcopy(rows["well.kick.api_rp96"])
+        row["sources"][1][field] = bad
+        assert any(field in p for p in confirmed_source_problems(row)), (field, bad)
+
+
+def test_yaml_nan_publisher_fails(rows):
+    row = copy.deepcopy(rows["well.kick.api_rp96"])
+    row["sources"][1]["publisher"] = yaml.safe_load("x: .nan")["x"]
+    assert confirmed_source_problems(row)
+
+
+def test_half_up_boundary_uses_exact_decimals():
+    """0.5*(1-0.33) is exactly 0.335, which rounds half up to 0.34, not 0.33."""
+    assert evaluate("0.5*(1-0.33)") == Fraction(335, 1000)
+    assert rounds_to_stated(evaluate("0.5*(1-0.33)"), "0.34")
+    assert not rounds_to_stated(evaluate("0.5*(1-0.33)"), "0.33")
+    assert rounds_to_stated(evaluate("-0.5*(1-0.33)"), "-0.34")  # half away from zero
+    assert rounds_to_stated(evaluate("1.005*1"), "1.01")  # float 1.005 is 1.00499...
+    assert evaluate("2**-2") == Fraction(1, 4)
+    row = {"id": "a", "checks": [{"expr": "0.5*(1-0.33)", "value": "0.33"}]}
+    assert check_problems(row)
+
+
+def test_boundary_mutation_fails_api_clay_table(rows):
+    row = copy.deepcopy(rows["geotech.py_curves.api_clay_table"])
+    target = next(c for c in row["checks"] if c["value"] == "0.33")
+    target["expr"] = "0.5*(1-0.33)"
+    assert check_problems(row)
+
+
+def test_evaluate_inexact_functions_and_odd_literals():
+    assert abs(evaluate("0.5*0.3**(1/3)") - 0.33472) < 1e-5  # fractional power falls back to float
+    assert abs(evaluate("sqrt(2)") - math.sqrt(2)) < 1e-15
+    assert evaluate("min(1, 0.5*(1-0.33))") == Fraction(335, 1000)
+    for bad in ("1j", "'0.33'", "(1).real", "[1][0]", "1 if 1 else 0"):
+        with pytest.raises(ValueError):
+            evaluate(bad)
+    with pytest.raises(NameError):
+        evaluate("nan")
+    with pytest.raises(ValueError):
+        evaluate("10**400")  # exact, but beyond a float
