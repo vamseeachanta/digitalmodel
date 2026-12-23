@@ -3,17 +3,19 @@
   "assumptions": {
     "block_coefficient": "Cb = box displacement / (L B d) = box length / L = 1/0.96 (3-1-1/31).",
     "collision_bulkhead": "One internal transverse bulkhead is the collision bulkhead of 3-2-6/3.1 (c = 254 plating, +25 % stiffener modulus, 3-2-6/5.1 and 5.3); its location is not modelled.",
+    "deck_cargo": "3-2-3/1.5: deck plating not less than 3-2-3/1.1.4 with h = p/7.07, p the deck load of 5-1-1/3.3 (given, or 10.05 T Cb); corrected by 3-2-3/19.1 like 1.1.2(a).",
     "deck_longitudinal_c": "c from 5-1-1/3.1 evaluated with k = 1, the upper bound when the hull girder section modulus is just met (assumed). 5-1-1/3.1 (its own c and h) and 5-1-1/3.3 (c = 0.585, h = p/7.07) are checked separately; the larger governs.",
-    "effective_plate": "Attached plating width equal to the stiffener spacing for longitudinals and min(frame spacing, span/3) for web frames (assumed).",
+    "effective_plate": "Attached plating width equal to the stiffener spacing for longitudinals and min(frame spacing, 0.33 x span) for web frames (3-1-2/13.1).",
     "estimate_status": "Indicative screening estimate of total lightship (steel plus outfit), not a set of verified rule minima.",
     "form": "Box hull with no rakes or bilge radius (assumed; rakes reduce weight).",
     "longitudinal_layout": "Longitudinals are counted per bay between longitudinal bulkheads: ceil(bay / spacing) - 1 per bay, so no gap exceeds the nominal spacing.",
-    "material_yield": "Y = min(yield point, 0.72 x minimum tensile strength) for 3-2-6/5.1; values from ABS Part 2, 2-1-3 Table 2 (January 2023 volume, tables dated 1 July 2021).",
+    "material_yield": "Y = min(yield point, 0.72 x minimum tensile strength) for 3-2-6/5.1 and 3-2-7/3.1; values from ABS Part 2, 2-1-2 Table 2 (grade A) and 2-1-3 Table 2 (AH32, AH36, AH40) (January 2023 volume, tables dated 1 July 2021).",
     "minor_steel": "Brackets, collars, chocks and weld metal add 8 % of the structural steel (assumed).",
     "outfit": "Lightship = steel x 1.05 for bitts, fenders, coating and fittings (assumed).",
     "rounding": "Plate thickness rounded up to 0.5 mm (assumed).",
     "rule_length": "Rule length L = 0.96 x the box length (3-1-1/3; a box has the same length at every waterline). Rule equations use L; volume, weight and part counts use the box length.",
     "sections": "Longitudinals from a nominal unequal-angle list, square corners, no root radii (assumed geometry, not a mill catalogue).",
+    "shell_tank_check": "3-2-2/1 final shell check: bottom and side plating, after the higher-strength correction, not less than 3-2-7/3.1 tank bulkhead plating with h = depth (deck at side above the base, so the lowest side strake is covered).",
     "side_longitudinal_head": "All side longitudinals and longitudinal-bulkhead stiffeners sized for the lowest row, taken one nominal spacing above base (assumed). Rows laid at the even spacing inside each bay are no wider than nominal, so this bounds their demand.",
     "spaces": "All compartments are void; no ballast or deep-tank heads (assumed).",
     "stock_plate": "Plates are cut from 2.5 m x 10 m stock and longitudinals from 12 m bars (assumed).",
@@ -25,17 +27,19 @@
     "assumptions": {
       "block_coefficient": "Cb = box displacement / (L B d) = box length / L = 1/0.96 (3-1-1/31).",
       "collision_bulkhead": "One internal transverse bulkhead is the collision bulkhead of 3-2-6/3.1 (c = 254 plating, +25 % stiffener modulus, 3-2-6/5.1 and 5.3); its location is not modelled.",
+      "deck_cargo": "3-2-3/1.5: deck plating not less than 3-2-3/1.1.4 with h = p/7.07, p the deck load of 5-1-1/3.3 (given, or 10.05 T Cb); corrected by 3-2-3/19.1 like 1.1.2(a).",
       "deck_longitudinal_c": "c from 5-1-1/3.1 evaluated with k = 1, the upper bound when the hull girder section modulus is just met (assumed). 5-1-1/3.1 (its own c and h) and 5-1-1/3.3 (c = 0.585, h = p/7.07) are checked separately; the larger governs.",
-      "effective_plate": "Attached plating width equal to the stiffener spacing for longitudinals and min(frame spacing, span/3) for web frames (assumed).",
+      "effective_plate": "Attached plating width equal to the stiffener spacing for longitudinals and min(frame spacing, 0.33 x span) for web frames (3-1-2/13.1).",
       "estimate_status": "Indicative screening estimate of total lightship (steel plus outfit), not a set of verified rule minima.",
       "form": "Box hull with no rakes or bilge radius (assumed; rakes reduce weight).",
       "longitudinal_layout": "Longitudinals are counted per bay between longitudinal bulkheads: ceil(bay / spacing) - 1 per bay, so no gap exceeds the nominal spacing.",
-      "material_yield": "Y = min(yield point, 0.72 x minimum tensile strength) for 3-2-6/5.1; values from ABS Part 2, 2-1-3 Table 2 (January 2023 volume, tables dated 1 July 2021).",
+      "material_yield": "Y = min(yield point, 0.72 x minimum tensile strength) for 3-2-6/5.1 and 3-2-7/3.1; values from ABS Part 2, 2-1-2 Table 2 (grade A) and 2-1-3 Table 2 (AH32, AH36, AH40) (January 2023 volume, tables dated 1 July 2021).",
       "minor_steel": "Brackets, collars, chocks and weld metal add 8 % of the structural steel (assumed).",
       "outfit": "Lightship = steel x 1.05 for bitts, fenders, coating and fittings (assumed).",
       "rounding": "Plate thickness rounded up to 0.5 mm (assumed).",
       "rule_length": "Rule length L = 0.96 x the box length (3-1-1/3; a box has the same length at every waterline). Rule equations use L; volume, weight and part counts use the box length.",
       "sections": "Longitudinals from a nominal unequal-angle list, square corners, no root radii (assumed geometry, not a mill catalogue).",
+      "shell_tank_check": "3-2-2/1 final shell check: bottom and side plating, after the higher-strength correction, not less than 3-2-7/3.1 tank bulkhead plating with h = depth (deck at side above the base, so the lowest side strake is covered).",
       "side_longitudinal_head": "All side longitudinals and longitudinal-bulkhead stiffeners sized for the lowest row, taken one nominal spacing above base (assumed). Rows laid at the even spacing inside each bay are no wider than nominal, so this bounds their demand.",
       "spaces": "All compartments are void; no ballast or deep-tank heads (assumed).",
       "stock_plate": "Plates are cut from 2.5 m x 10 m stock and longitudinals from 12 m bars (assumed).",
@@ -47,7 +51,11 @@
       "area_m2": 0.43966,
       "c1": 4.11,
       "cb": 1.04167,
-      "clause": "3-2-1/3.1, 3-2-1/11.3 (K = 1, Cb on rule length)",
+      "clause": "3-2-1/3.1, 3-2-1/5, 3-2-1/11.3 (K = 1, Cb on rule length)",
+      "inertia_cm2_m2": 10705.1,
+      "inertia_required_cm2_m2": 1824.0,
+      "inertia_utilisation": 0.17,
+      "inertia_utilisation_exact": 0.17038121674501128,
       "neutral_axis_m": 1.661,
       "rule_length_m": 38.4,
       "sm_bottom_cm2_m": 6443.8,
@@ -120,7 +128,7 @@
         "area_cm2": 68.88,
         "clause": "5-1-1/11, 3-2-4/3.9, 3.11",
         "name": "bottom_transverse",
-        "provided_sm_cm3": 1677.4,
+        "provided_sm_cm3": 1676.2,
         "required_sm_cm3": 1493.1,
         "section": "T625x9.5+100x9.5"
       },
@@ -128,7 +136,7 @@
         "area_cm2": 50.75,
         "clause": "5-1-1/7, 3-2-4/3.9, 3.11",
         "name": "deck_transverse",
-        "provided_sm_cm3": 1081.7,
+        "provided_sm_cm3": 1081.4,
         "required_sm_cm3": 1052.8,
         "section": "T300x7+425x7"
       },
@@ -136,7 +144,7 @@
         "area_cm2": 41.25,
         "clause": "5-1-1/11, 3-2-4/3.9, 3.11",
         "name": "side_transverse",
-        "provided_sm_cm3": 784.7,
+        "provided_sm_cm3": 784.2,
         "required_sm_cm3": 426.8,
         "section": "T450x7.5+100x7.5"
       }
@@ -150,11 +158,11 @@
       "web_frame_parts": 260
     },
     "plate_clauses": {
-      "bottom": "3-2-2/3.5.1, 5.1, 13.3",
+      "bottom": "3-2-2/1, 3.5.1, 5.1, 13.3; 3-2-7/3.1",
       "bulkhead": "3-2-6/5.1 (c = 290)",
       "collision_bulkhead": "3-2-6/3.1, 5.1 (c = 254)",
-      "deck": "3-2-3/1.1.2(a)(b), 3-2-3/19.1",
-      "side": "3-2-2/3.1, 5.1, 13.5"
+      "deck": "3-2-3/1.1.2(a)(b), 1.1.4, 1.5, 19.1",
+      "side": "3-2-2/1, 3.1, 5.1, 13.5; 3-2-7/3.1"
     },
     "plate_list": [
       {
@@ -232,6 +240,10 @@
     "steel_kg_above_base_m": 1.654,
     "warnings": [
       "B/D = 4.29 exceeds the approximately 4 of 3-2-1/1 accepted with longitudinal bulkheads and trusses; a greater ratio is specially considered by ABS."
+    ],
+    "weight_band_exact_t": [
+      182.00836134432,
+      283.12411764672
     ],
     "weight_band_t": [
       182.0,

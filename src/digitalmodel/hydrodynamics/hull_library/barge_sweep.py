@@ -59,7 +59,8 @@ def weight_check(references, **overrides):
                      "estimated_lightship_t": estimate, "band_low_t": est.weight_band_t[0],
                      "band_high_t": est.weight_band_t[1],
                      "ratio_published_to_estimate": round(float(light) / estimate, 3),
-                     "within_band": bool(est.weight_band_t[0] <= light <= est.weight_band_t[1]),
+                     # Unrounded limits: the displayed 359.3 t must not admit 359.29 t above 359.272 t.
+                     "within_band": bool(est.weight_band_exact_t[0] <= light <= est.weight_band_exact_t[1]),
                      "type": ref["type"], "source": ref["source"]})
     ratios = np.array([r["ratio_published_to_estimate"] for r in rows])
     errors = 1 / ratios - 1  # (estimate - published) / published
