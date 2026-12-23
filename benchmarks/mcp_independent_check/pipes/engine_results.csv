@@ -1,7 +1,11 @@
 tool,case,kind,field,unit,expected,returned,relative_difference,tolerance,verdict
 pipe_burst,thin_wall,typical,burst_pressure_mpa,MPa,45.7641233766,45.7641233766,0,1e-09,match
+pipe_burst,thin_wall,typical,form,-,thin_wall,absent,,,not returned
 pipe_burst,thick_wall,nonlinear,burst_pressure_mpa,MPa,108.694426527,108.694426527,0,1e-09,match
+pipe_burst,thick_wall,nonlinear,form,-,thick_wall,absent,,,not returned
 pipe_burst,d_over_t_15,limit,burst_pressure_mpa,MPa,63.4294489437,63.4294489437,0,1e-09,match
+pipe_burst,d_over_t_15,limit,form,-,thick_wall,absent,,,not returned
+pipe_burst,d_over_t_15,limit,d_over_t,-,15,absent,,,not returned
 pipe_burst,bsee_1999_example,typical,burst_pressure_mpa,MPa,17.8236370786,17.8236810877,2.469e-06,0.0001,match
 pipe_burst,bsee_1999_example,typical,test_pressure_limit_mpa,MPa,16.0413423183,16.0413129789,-1.829e-06,0.0001,match
 pipe_burst,bsee_1999_example,typical,design_pressure_limit_mpa,MPa,12.8332117498,12.8330503831,-1.257e-05,0.0001,match
@@ -22,10 +26,12 @@ pipe_burst,zero_pressure_integers,unusual,utilisation,-,0,0,,1e-09,match
 pipe_burst,zero_pressure_integers,unusual,pass_fail,-,PASS,PASS,,1e-09,match
 pipe_burst,factor_without_type,unusual,outcome,,REFUSED,"ValueError: df_burst and pressure_basis go together: the burst design factor limits the hydrostatic test pressure, and the design pressure is limited to 0.80 of",,,match
 pipe_collapse,typical,typical,collapse_pressure_mpa,MPa,34.1474677929,34.1474677929,0,1e-09,match
+pipe_collapse,typical,typical,yield_pressure_mpa,MPa,44.1803025625,absent,,,not returned
 pipe_collapse,typical,typical,elastic_collapse_pressure_mpa,MPa,53.8167513144,53.8167513144,0,1e-09,match
 pipe_collapse,thin_elastic,nonlinear,collapse_pressure_mpa,MPa,3.56736690978,3.56736690978,0,1e-09,match
 pipe_collapse,thin_elastic,nonlinear,elastic_collapse_pressure_mpa,MPa,3.63956043956,3.63956043956,0,1e-09,match
 pipe_collapse,thick_yield,nonlinear,collapse_pressure_mpa,MPa,88.2889779565,88.2889779565,0,1e-09,match
+pipe_collapse,thick_yield,nonlinear,yield_pressure_mpa,MPa,90,absent,,,not returned
 pipe_collapse,seamless_1500m,typical,water_pressure_mpa,MPa,15.082875,15.082875,0,1e-09,match
 pipe_collapse,seamless_1500m,typical,allowable_pressure_mpa,MPa,23.903227455,23.903227455,0,1e-09,match
 pipe_collapse,seamless_1500m,typical,utilisation,-,0.630997426117,0.630997426117,0,1e-09,match
@@ -40,27 +46,33 @@ pipe_collapse,other_modulus,unusual,collapse_pressure_mpa,MPa,33.5767078765,33.5
 pipe_collapse,other_modulus,unusual,elastic_collapse_pressure_mpa,MPa,51.6619103262,51.6619103262,0,1e-09,match
 pipe_combined_loading,operational,typical,burst_pressure_mpa,MPa,45.7641233766,45.7641233766,0,1e-09,match
 pipe_combined_loading,operational,typical,yield_tension_kn,kN,6923.25339442,6923.25339442,0,1e-09,match
+pipe_combined_loading,operational,typical,combined_load_ratio,-,0.436902940977,absent,,,not returned
 pipe_combined_loading,operational,typical,utilisation,-,0.485447712196,0.485447712196,0,1e-09,match
 pipe_combined_loading,operational,typical,pass_fail,-,PASS,PASS,,1e-09,match
 pipe_combined_loading,extreme,typical,burst_pressure_mpa,MPa,45.7641233766,45.7641233766,0,1e-09,match
 pipe_combined_loading,extreme,typical,yield_tension_kn,kN,6923.25339442,6923.25339442,0,1e-09,match
+pipe_combined_loading,extreme,typical,combined_load_ratio,-,0.749738488407,absent,,,not returned
 pipe_combined_loading,extreme,typical,utilisation,-,0.780977592091,0.780977592091,0,1e-09,match
 pipe_combined_loading,extreme,typical,pass_fail,-,PASS,PASS,,1e-09,match
 pipe_combined_loading,hydrotest,typical,burst_pressure_mpa,MPa,45.7641233766,45.7641233766,0,1e-09,match
 pipe_combined_loading,hydrotest,typical,yield_tension_kn,kN,6923.25339442,6923.25339442,0,1e-09,match
+pipe_combined_loading,hydrotest,typical,combined_load_ratio,-,0.877025736461,absent,,,not returned
 pipe_combined_loading,hydrotest,typical,utilisation,-,0.913568475481,0.913568475481,0,1e-09,match
 pipe_combined_loading,hydrotest,typical,pass_fail,-,PASS,PASS,,1e-09,match
 pipe_combined_loading,pressure_at_limit,limit,burst_pressure_mpa,MPa,28.26,28.26,0,1e-09,match
+pipe_combined_loading,pressure_at_limit,limit,combined_load_ratio,-,0.9,absent,,,not returned
 pipe_combined_loading,pressure_at_limit,limit,utilisation,-,1,1,0,1e-09,match
 pipe_combined_loading,pressure_at_limit,limit,pass_fail,-,PASS,PASS,,1e-09,match
 pipe_combined_loading,compression,unusual,utilisation,-,0.485447712196,0.485447712196,0,1e-09,match
 pipe_combined_loading,compression,unusual,pass_fail,-,PASS,PASS,,1e-09,match
 pipe_combined_loading,thick_wall,nonlinear,burst_pressure_mpa,MPa,108.694426527,108.694426527,0,1e-09,match
 pipe_combined_loading,thick_wall,nonlinear,yield_tension_kn,kN,3880.65232535,3880.65232535,0,1e-09,match
+pipe_combined_loading,thick_wall,nonlinear,combined_load_ratio,-,0.600843153612,absent,,,not returned
 pipe_combined_loading,thick_wall,nonlinear,utilisation,-,0.667603504014,0.667603504014,0,1e-09,match
 pipe_combined_loading,thick_wall,nonlinear,pass_fail,-,PASS,PASS,,1e-09,match
 pipe_combined_loading,tension_only,limit,burst_pressure_mpa,MPa,45.7641233766,45.7641233766,0,1e-09,match
 pipe_combined_loading,tension_only,limit,yield_tension_kn,kN,6923.25339442,6923.25339442,0,1e-09,match
+pipe_combined_loading,tension_only,limit,combined_load_ratio,-,0.866644575632,absent,,,not returned
 pipe_combined_loading,tension_only,limit,utilisation,-,0.962938417369,0.962938417369,0,1e-09,match
 pipe_combined_loading,tension_only,limit,pass_fail,-,PASS,PASS,,1e-09,match
 pipe_bending_external_pressure,installation,typical,utilisation,-,0.453952130313,0.453952130313,0,1e-09,match
@@ -99,28 +111,67 @@ propagating_buckle,typical,typical,transition_water_depth_m,m,775.171337252,775.
 propagating_buckle,typical,typical,arrestor_pressure_limit_mpa,MPa,6.23563327112,6.23563327112,0,1e-09,match
 propagating_buckle,typical,typical,arrestor_water_depth_limit_m,m,620.137069802,620.137069802,0,1e-09,match
 propagating_buckle,shallow,typical,external_pressure_mpa,MPa,1.005525,1.005525,0,1e-09,match
+propagating_buckle,shallow,typical,depth_exceeds_arrestor_limit,-,False,absent,,,not returned
+propagating_buckle,shallow,typical,depth_exceeds_transition,-,False,absent,,,not returned
+propagating_buckle,shallow,typical,external_to_arrestor_limit_ratio,-,0.161254672345,absent,,,not returned
+propagating_buckle,between_limits,nonlinear,depth_exceeds_arrestor_limit,-,True,absent,,,not returned
+propagating_buckle,between_limits,nonlinear,depth_exceeds_transition,-,False,absent,,,not returned
+propagating_buckle,between_limits,nonlinear,external_pressure_mpa,MPa,7.0150853835,7.0150853835,0,1e-09,match
+propagating_buckle,between_limits,nonlinear,arrestor_water_depth_limit_m,m,620.137069802,620.137069802,0,1e-09,match
+propagating_buckle,between_limits,nonlinear,transition_water_depth_m,m,775.171337252,775.171337252,0,1e-09,match
+propagating_buckle,deep,typical,depth_exceeds_arrestor_limit,-,True,absent,,,not returned
+propagating_buckle,deep,typical,depth_exceeds_transition,-,True,absent,,,not returned
+propagating_buckle,deep,typical,external_to_propagating_ratio,-,3.87011213628,absent,,,not returned
+propagating_buckle,deep,typical,external_pressure_mpa,MPa,30.16575,30.16575,0,1e-09,match
+propagating_buckle,deep,typical,propagating_buckle_pressure_mpa,MPa,7.79454158891,7.79454158891,0,1e-09,match
+propagating_buckle,deep,typical,transition_water_depth_m,m,775.171337252,775.171337252,0,1e-09,match
 propagating_buckle,density_1030,unusual,transition_water_depth_m,m,771.408369596,771.408369596,0,1e-09,match
 propagating_buckle,density_1030,unusual,arrestor_water_depth_limit_m,m,617.126695677,617.126695677,0,1e-09,match
 propagating_buckle,zero_depth,limit,external_pressure_mpa,MPa,0,0,,1e-09,match
+propagating_buckle,zero_depth,limit,depth_exceeds_arrestor_limit,-,False,absent,,,not returned
 propagating_buckle,thin_d_over_t_30,nonlinear,propagating_buckle_pressure_mpa,MPa,3.06477251613,3.06477251613,0,1e-09,match
 propagating_buckle,thin_d_over_t_30,nonlinear,transition_water_depth_m,m,304.793268803,304.793268803,0,1e-09,match
 pipe_pressure_containment_dnv,normal,typical,burst_resistance_mpa,MPa,51.5026432339,51.5026432339,0,1e-09,match
 pipe_pressure_containment_dnv,normal,typical,maop_mpa,MPa,35.7764077008,35.7764077008,0,1e-09,match
+pipe_pressure_containment_dnv,normal,typical,t1_m,m,0.0159,absent,,,not returned
+pipe_pressure_containment_dnv,normal,typical,f_cb_mpa,MPa,432,absent,,,not returned
 pipe_pressure_containment_dnv,high_tol_corr,typical,burst_resistance_mpa,MPa,34.7840682329,34.7840682329,0,1e-09,match
 pipe_pressure_containment_dnv,high_tol_corr,typical,maop_mpa,MPa,21.0223907803,21.0223907803,0,1e-09,match
+pipe_pressure_containment_dnv,high_tol_corr,typical,t1_m,m,0.0109125,absent,,,not returned
+pipe_pressure_containment_dnv,high_tol_corr,typical,f_cb_mpa,MPa,432,absent,,,not returned
 pipe_pressure_containment_dnv,low_test_governs,nonlinear,burst_resistance_mpa,MPa,51.5026432339,51.5026432339,0,1e-09,match
 pipe_pressure_containment_dnv,low_test_governs,nonlinear,maop_mpa,MPa,37.7894076032,37.7894076032,0,1e-09,match
+pipe_pressure_containment_dnv,low_test_governs,nonlinear,t1_m,m,0.0159,absent,,,not returned
+pipe_pressure_containment_dnv,low_test_governs,nonlinear,f_cb_mpa,MPa,432,absent,,,not returned
 pipe_pressure_containment_dnv,tensile_governs,nonlinear,burst_resistance_mpa,MPa,53.2442785123,53.2442785123,0,1e-09,match
 pipe_pressure_containment_dnv,tensile_governs,nonlinear,maop_mpa,MPa,36.9862379129,36.9862379129,0,1e-09,match
+pipe_pressure_containment_dnv,tensile_governs,nonlinear,t1_m,m,0.0159,absent,,,not returned
+pipe_pressure_containment_dnv,tensile_governs,nonlinear,f_cb_mpa,MPa,446.608695652,absent,,,not returned
 pipe_pressure_containment_dnv,derated,typical,burst_resistance_mpa,MPa,48.069133685,48.069133685,0,1e-09,match
 pipe_pressure_containment_dnv,derated,typical,maop_mpa,MPa,33.3913138541,33.3913138541,0,1e-09,match
+pipe_pressure_containment_dnv,derated,typical,t1_m,m,0.0159,absent,,,not returned
+pipe_pressure_containment_dnv,derated,typical,f_cb_mpa,MPa,403.2,absent,,,not returned
+pipe_pressure_containment_dnv,design_within,limit,design_pressure_within_maop,-,True,absent,,,not returned
+pipe_pressure_containment_dnv,design_within,limit,maop_mpa,MPa,35.7764077008,35.7764077008,0,1e-09,match
 pipe_pressure_containment_dnv,wall_consumed,unusual,outcome,,REFUSED,"ValueError: wall after deductions t1 = t_nom*(1 - t_fab_neg/100) - t_corr must be > 0, got t1=-0.0011000000000000003 (t_nom=0.0159, t_fab_neg=0.0, t_corr=0.017)",,,match
 ovality_collapse,typical,typical,collapse_pressure_mpa,MPa,36.2946552134,36.2946552134,0,1e-08,match
+ovality_collapse,typical,typical,elastic_collapse_pressure_mpa,MPa,53.8167513144,absent,,,not returned
+ovality_collapse,typical,typical,plastic_collapse_pressure_mpa,MPa,42.41309046,absent,,,not returned
 ovality_collapse,round,limit,collapse_pressure_mpa,MPa,42.41309046,42.41309046,0,1e-08,match
+ovality_collapse,round,limit,elastic_collapse_pressure_mpa,MPa,53.8167513144,absent,,,not returned
+ovality_collapse,round,limit,plastic_collapse_pressure_mpa,MPa,42.41309046,absent,,,not returned
 ovality_collapse,max_ovality,limit,collapse_pressure_mpa,MPa,20.1591148715,20.1591148715,0,1e-08,match
+ovality_collapse,max_ovality,limit,elastic_collapse_pressure_mpa,MPa,53.8167513144,absent,,,not returned
+ovality_collapse,max_ovality,limit,plastic_collapse_pressure_mpa,MPa,42.41309046,absent,,,not returned
 ovality_collapse,thin_elastic,nonlinear,collapse_pressure_mpa,MPa,1.93343489677,1.93343489677,0,1e-08,match
+ovality_collapse,thin_elastic,nonlinear,elastic_collapse_pressure_mpa,MPa,2.10622710623,absent,,,not returned
+ovality_collapse,thin_elastic,nonlinear,plastic_collapse_pressure_mpa,MPa,14.4,absent,,,not returned
 ovality_collapse,thick_plastic,nonlinear,collapse_pressure_mpa,MPa,81.2999914756,81.2999914756,0,1e-08,match
+ovality_collapse,thick_plastic,nonlinear,elastic_collapse_pressure_mpa,MPa,454.945054945,absent,,,not returned
+ovality_collapse,thick_plastic,nonlinear,plastic_collapse_pressure_mpa,MPa,86.4,absent,,,not returned
 ovality_collapse,tiny_ovality,unusual,collapse_pressure_mpa,MPa,42.4130884213,42.4130884213,0,1e-08,match
+ovality_collapse,tiny_ovality,unusual,elastic_collapse_pressure_mpa,MPa,53.8167513144,absent,,,not returned
+ovality_collapse,tiny_ovality,unusual,plastic_collapse_pressure_mpa,MPa,42.41309046,absent,,,not returned
 pipe_wall_thickness,b31_4,typical,governing_code,-,ASME B31.4,ASME B31.4,,1e-09,match
 pipe_wall_thickness,b31_4,typical,governing_nominal_thickness_mm,mm,6.52077132937,6.52077132937,0,1e-09,match
 pipe_wall_thickness,b31_8_class3_hot,typical,governing_nominal_thickness_mm,mm,10.8565149948,10.8565149948,0,1e-09,match
@@ -132,12 +183,33 @@ pipe_wall_thickness,all_four,nonlinear,thinnest_nominal_thickness_mm,mm,5.386656
 pipe_wall_thickness,b31_4_f_max,limit,governing_nominal_thickness_mm,mm,10.955831608,10.955831608,0,1e-09,match
 pipe_wall_thickness,small_bore_integers,unusual,governing_nominal_thickness_mm,mm,1.73611111111,1.73611111111,0,1e-09,match
 submerged_pipe_weight,bare_empty,typical,submerged_weight_n_per_m,N/m,356.253198641,356.253198641,0,1e-09,match
+submerged_pipe_weight,bare_empty,typical,coated_diameter_m,m,0.3239,absent,,,not returned
+submerged_pipe_weight,bare_empty,typical,steel_mass_kg_per_m,kg/m,120.772309214,absent,,,not returned
+submerged_pipe_weight,bare_empty,typical,displaced_water_mass_kg_per_m,kg/m,84.4569984451,absent,,,not returned
 submerged_pipe_weight,concrete_flooded,typical,submerged_weight_n_per_m,N/m,4080.53066318,4080.53066318,0,1e-09,match
+submerged_pipe_weight,concrete_flooded,typical,coated_diameter_m,m,0.628,absent,,,not returned
+submerged_pipe_weight,concrete_flooded,typical,steel_mass_kg_per_m,kg/m,230.288862149,absent,,,not returned
+submerged_pipe_weight,concrete_flooded,typical,displaced_water_mass_kg_per_m,kg/m,317.492181005,absent,,,not returned
 submerged_pipe_weight,buoyant,nonlinear,submerged_weight_n_per_m,N/m,-1107.88675647,-1107.88675647,0,1e-09,match
+submerged_pipe_weight,buoyant,nonlinear,coated_diameter_m,m,0.6196,absent,,,not returned
+submerged_pipe_weight,buoyant,nonlinear,steel_mass_kg_per_m,kg/m,186.949724413,absent,,,not returned
+submerged_pipe_weight,buoyant,nonlinear,displaced_water_mass_kg_per_m,kg/m,309.055562739,absent,,,not returned
 submerged_pipe_weight,gas_filled,typical,submerged_weight_n_per_m,N/m,432.570742086,432.570742086,0,1e-09,match
+submerged_pipe_weight,gas_filled,typical,coated_diameter_m,m,0.3299,absent,,,not returned
+submerged_pipe_weight,gas_filled,typical,steel_mass_kg_per_m,kg/m,120.772309214,absent,,,not returned
+submerged_pipe_weight,gas_filled,typical,displaced_water_mass_kg_per_m,kg/m,87.6149823584,absent,,,not returned
 submerged_pipe_weight,fresh_water,unusual,submerged_weight_n_per_m,N/m,241.619976502,241.619976502,0,1e-09,match
+submerged_pipe_weight,fresh_water,unusual,coated_diameter_m,m,0.1683,absent,,,not returned
+submerged_pipe_weight,fresh_water,unusual,steel_mass_kg_per_m,kg/m,28.2255826475,absent,,,not returned
+submerged_pipe_weight,fresh_water,unusual,displaced_water_mass_kg_per_m,kg/m,22.2463165844,absent,,,not returned
 submerged_pipe_weight,integers,unusual,submerged_weight_n_per_m,N/m,-2000.34727207,-2000.34727207,0,1e-09,match
+submerged_pipe_weight,integers,unusual,coated_diameter_m,m,1,absent,,,not returned
+submerged_pipe_weight,integers,unusual,steel_mass_kg_per_m,kg/m,601.12411931,absent,,,not returned
+submerged_pipe_weight,integers,unusual,displaced_water_mass_kg_per_m,kg/m,805.033117482,absent,,,not returned
 submerged_pipe_weight,tool_minima,limit,submerged_weight_n_per_m,N/m,1.88073093543,1.88073093543,0,1e-09,match
+submerged_pipe_weight,tool_minima,limit,coated_diameter_m,m,0.01,absent,,,not returned
+submerged_pipe_weight,tool_minima,limit,steel_mass_kg_per_m,kg/m,0.221953520976,absent,,,not returned
+submerged_pipe_weight,tool_minima,limit,displaced_water_mass_kg_per_m,kg/m,0.0805033117482,absent,,,not returned
 slay_strain,geometry_only,typical,sagbend_strain,-,0.00107966666667,0.00107966666667,0,1e-09,match
 slay_strain,geometry_only,typical,overbend_strain,-,0.00147227272727,0.00147227272727,0,1e-09,match
 slay_strain,geometry_only,typical,pass_fail,-,absent,absent,,1e-09,match
@@ -161,13 +233,18 @@ slay_strain,partial_check,unusual,outcome,,REFUSED,"ValueError: the bending chec
 thermal_growth,openstax_bridge,typical,free_growth_m,m,0.84,0.8415,1.786e-03,0.002,match
 thermal_growth,pipeline_spool,typical,free_growth_m,m,0.702,0.702,0,1e-09,match
 thermal_growth,pipeline_spool,typical,free_growth_mm,mm,702,702,0,1e-09,match
+thermal_growth,pipeline_spool,typical,thermal_strain,-,0.000702,absent,,,not returned
 thermal_growth,cooling,unusual,free_growth_m,m,-1.02,-1.02,0,1e-09,match
 thermal_growth,cooling,unusual,free_growth_mm,mm,-1020,-1020,0,1e-09,match
+thermal_growth,cooling,unusual,thermal_strain,-,-0.00204,absent,,,not returned
 thermal_growth,zero_length,limit,free_growth_m,m,0,0,,1e-09,match
+thermal_growth,zero_length,limit,thermal_strain,-,0.000702,absent,,,not returned
 thermal_growth,upper_limits,limit,free_growth_m,m,5000,5000,0,1e-09,match
 thermal_growth,upper_limits,limit,free_growth_mm,mm,5000000,5000000,0,1e-09,match
+thermal_growth,upper_limits,limit,thermal_strain,-,0.05,absent,,,not returned
 thermal_growth,integers_zero_alpha,unusual,free_growth_m,m,0,0,,1e-09,match
 thermal_growth,integers_zero_alpha,unusual,free_growth_mm,mm,0,0,,1e-09,match
+thermal_growth,integers_zero_alpha,unusual,thermal_strain,-,0,absent,,,not returned
 seabed_pressure,openstax_dam,typical,seabed_pressure_pa,Pa,392000,392000,0,0.001,match
 seabed_pressure,seawater_1000m_abs,typical,seabed_pressure_pa,Pa,10153141.25,10153141.25,0,1e-09,match
 seabed_pressure,seawater_1000m_abs,typical,seabed_pressure_mpa,MPa,10.15314125,10.15314125,0,1e-09,match

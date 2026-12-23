@@ -16,7 +16,8 @@ import math
 from math import cos, exp, log, pi, radians, sin, sqrt
 
 REFUSED = "REFUSED"
-# aceengineer-website issue: ovality_collapse uses SMYS where DNV uses f_y = 0.96 SMYS.
+# aceengineer-website issue: ovality_collapse uses SMYS where DNV uses f_y = (SMYS - f_y,temp)
+# alpha_U, which is 0.96 SMYS for the case assumed here (no temperature de-rating, alpha_U 0.96).
 OVALITY_ISSUE = 510
 ABSENT = "absent"
 
@@ -31,12 +32,16 @@ ABSENT = "absent"
 #   UKM     https://www.ukm.my/jkukm/wp-content/uploads/2022/3406/14.pdf
 #   PAT     https://patents.google.com/patent/US7234492B2/en
 #   DNV13   https://rules.dnv.com/docs/pdf/dnvpm/codes/docs/2013-10/OS-F101.pdf (also the 2000 and 2007 PDFs)
-#   TVB     https://www.phase-trans.msm.cam.ac.uk/2005/LINK/192.pdf
+#   TVB     https://www.phase-trans.msm.cam.ac.uk/2005/LINK/192.pdf (external collapse only)
+#   SD      https://www.sciencedirect.com/science/article/pii/S2468013318300809 (subsea reliability study, Eqs. 3-7)
 #   KTH     https://www.diva-portal.org/smash/get/diva2:857656/FULLTEXT01.pdf
-#   CFR     https://www.ecfr.gov (49 CFR 192.105, 192.111, 195.106); 30 CFR 250.1002 (law.cornell.edu)
+#   CFR     https://www.law.cornell.edu/cfr/text/49/195.106 (49 CFR 195.106(a), no T);
+#           https://www.law.cornell.edu/cfr/text/49/192.105 (also 192.111, 192.115);
+#           https://www.law.cornell.edu/cfr/text/30/250.1002 (30 CFR 250.1002(a), with T, refers to B31.8)
 #   IJFMR   https://www.ijfmr.com/papers/2024/2/15170.pdf
 #   OSX     https://openstax.org/books/university-physics-volume-2/pages/1-3-thermal-expansion
 #   OSX1    https://openstax.org/books/university-physics-volume-1/pages/14-1-fluids-density-and-pressure
+#   OLT     https://www.orcina.com/webhelp/OrcaFlex/Content/html/Linetheory%2CHydrodynamicandaerodynamicloads.htm
 #   MIT     https://ocw.mit.edu/courses/2-22-design-principles-for-ocean-vehicles-13-42-spring-2005/a959b94966e7bb83c36ae24f730048ca_r13_morrison.pdf
 #   UT      http://caee.webhost.utexas.edu/prof/kinnas/ce358/oenotes/added_mass22.pdf
 #   JIC     https://www.plumettaz.com/0/1C9A95FF7E90B2BDC12589E8002B95D4/$FILE/Jicable%202023%20Pulling%20calculations.pdf
@@ -47,28 +52,39 @@ SOURCES = {
     "BSEE-S only (assumed). Form switch at D/t = 15: assumed. f_d 0.90: BSEE-S (assumed); 0.75 riser: "
     "assumed. Design 0.80 test: BSEE-S, IST. Incidental 0.90 test: IST (assumed)",
     "bsee-smith-1999": "Published worked example, BSEE-S: 24 in x 0.50 in, 60/75 ksi",
-    "api1111-collapse": "API RP 1111 (2009) 4.3.2.1. P_y, P_e, P_c: BSEE-R, ORC. f_o 0.7/0.6: BSEE-R, UKM",
-    "api1111-combined": "API RP 1111 (2009) 4.3.1.2 Eq. (8). Form, T_y and 0.90 operational: BSEE-S, ORC. "
-    "0.96 extreme and hydrotest: BSEE-S only (assumed)",
+    "api1111-collapse": "API RP 1111 (2009) 4.3.2.1. P_y, P_e, P_c: BSEE-R, ORC. f_o 0.7 "
+    "seamless or ERW / 0.6 cold-expanded: BSEE-R PDF p. 33 only (assumed); UKM Table 4 gives 0.7 for "
+    "collapse (and 0.8 for propagation) but not the 0.6",
+    "api1111-combined": "API RP 1111 (2009) 4.3.1.2 Eq. (8). Formula and T_y: BSEE-S, "
+    "ORC Eq. 8 (which takes the allowable load factor as a variable). Factors 0.90 operational, 0.96 "
+    "extreme and 0.96 hydrotest: BSEE-S slide 16 only (assumed)",
     "api1111-bending": "API RP 1111 (2009) 4.3.2.2 Eq. (13). eps_b = t/2D, g = 1/(1+20 delta), delta: BSEE-R, "
     "ORC, KTH. Safety factor applied to the strain term: ORC (assumed). D/t <= 50 limit: assumed",
     "api1111-propagation": "API RP 1111 (2009) 4.3.2.3 Eq. (18). 24 SMYS: PAT, UKM. Exponent 2.4: PAT "
     "(assumed). f_p 0.80: UKM (assumed)",
-    "dnv-f101-containment": "DNV-OS-F101 (2013) Sec. 5, p_b form, f_cb and t1: DNV13, TVB. alpha_U 0.96, "
-    "gamma_m 1.15, gamma_SC 1.046/1.138/1.308, gamma_inc 1.10, low-class test 1.03: DNV13 only (assumed)",
+    "dnv-f101-containment": "DNV-OS-F101 (2013) Sec. 5. p_b form and f_cb: DNV13, SD Eqs. 3-7. "
+    "alpha_U 0.96, gamma_m 1.15, gamma_inc 1.10, gamma_SC 1.138: DNV13, SD. Wall t1 after fabrication "
+    "tolerance and corrosion allowance: DNV13 only (assumed). gamma_SC 1.046/1.308 and low-class test "
+    "1.03: DNV13 only (assumed). Assumed material case: no temperature de-rating unless given, "
+    "alpha_U 0.96 (TVB explains how material qualification sets alpha_U)",
     "dnv-f101-collapse": "DNV-OS-F101 (2013) Sec. 5 D400, cubic (Eq. 5.11 in 2013, 5.10 in 2007), p_el, p_p = "
-    "f_y alpha_fab 2t/D, f_0: DNV13, KTH, TVB. f_y = 0.96 SMYS (Eq. 5.4): DNV13 only (assumed)",
-    "asme-b31": "B31.4 form t = PD/(2 F E S): as 49 CFR 195.106 and 30 CFR 250.1002 (CFR). B31.3 Eq. (3a): "
+    "f_y alpha_fab 2t/D, f_0: DNV13, KTH, TVB. f_y = (SMYS - f_y,temp) alpha_U (Eq. 5.4), 0.96 SMYS "
+    "for the assumed case of no de-rating and alpha_U 0.96: DNV13 only (assumed)",
+    "asme-b31": "B31.4 form t = PD/(2 F E S): 49 CFR 195.106(a) (CFR). 30 CFR 250.1002(a) "
+    "carries the factor T and refers to B31.8, so it matches this form only at T = 1. B31.3 Eq. (3a): "
     "IJFMR and one other secondary source. B31.1 t_m = PD/(2(SEW + Py)) + A: assumed",
-    "cfr-192-105": "49 CFR 192.105 P = (2St/D) F E T and 30 CFR 250.1002 (CFR), the B31.8 form",
+    "cfr-192-105": "49 CFR 192.105 P = (2St/D) F E T, class 3 F 0.50 (192.111), T 0.967 at "
+    "300 F (192.115), and 30 CFR 250.1002(a), which also carries T (CFR): the B31.8 form",
     "archimedes": "Archimedes' principle; g = 9.81 is the stated constant of the tool and of DNV-RP-F109 1.5 "
     "(assumed)",
     "bend-strain": "Beam bending, extreme-fibre strain D / (2R): DOIT and beam theory texts",
-    "openstax-thermal": "OSX 1.3 Eq. (1.2) and the Golden Gate example (1275 m, 12e-6 /C, 55 C, 0.84 m); "
+    "openstax-thermal": "OSX 1.3 Eq. (1.2) and Example 1.2, the Golden Gate bridge (1275 m, 12e-6 /C, "
+    "55 C: 1275 x 0.000012 x 55 = 0.8415 m, printed as 0.84 m to two figures); "
     "HyperPhysics",
     "openstax-pressure": "OSX1 14.1 Eq. (14.4) and Example 14.1 (dam, 40.0 m, 1000 kg/m3, 9.80: 3.92e5 Pa); "
     "HyperPhysics (rho g h)",
-    "morison": "Morison drag and inertia: MIT, UT. Lift 0.5 rho C_L D U^2: MIT 13.42, BSEE-R",
+    "morison": "Morison horizontal drag and inertia: MIT 13.42 Eq. 1.1, UT. Lift per metre "
+    "0.5 rho C_L D U^2, always upward: OLT (parallel-line lift) only (assumed)",
     "capstan": "Capstan T = T0 exp(mu theta): MIT 2.141 note, JIC. Rough incline T0 + wL(sin + mu cos): JIC; "
     "force balance in any statics text",
     "string-ode": "String sliding on a rough arc, dT/ds = w sin(phi) + mu |T/R - w cos(phi)|, integrated "
@@ -90,12 +106,15 @@ def case(
     gap=None,
     engine_gap=None,
     interface_only=False,
+    engine_expected=None,
 ):
     """Register one case. kind is typical, limit, nonlinear or unusual.
 
     gap and engine_gap are the numbers of the issues that record a failure of the tool or
     of its digitalmodel function. interface_only marks a check of a tool input rule that
-    the digitalmodel function does not have, so the engine replay skips it.
+    the digitalmodel function does not have, so the engine replay skips it. engine_expected
+    holds extra independent values judged only in the function replay, for a case whose tool
+    fields (such as a yes/no verdict) the function does not return.
     """
     assert kind in ("typical", "limit", "nonlinear", "unusual"), kind
     assert source in SOURCES, source
@@ -112,8 +131,10 @@ def case(
             gap=gap,
             engine_gap=engine_gap,
             interface_only=interface_only,
+            engine_expected=engine_expected,
         )
     )
+    assert not set(engine_expected or {}) & set(expected if expected != REFUSED else {})
 
 
 def grade(u):
@@ -349,7 +370,7 @@ case(
         utilisation=pw1500 / (0.7 * pc_a),
         pass_fail=grade(pw1500 / (0.7 * pc_a)),
     ),
-    f"p_o = 1025 x 9.81 x 1500 = {pw1500:.6f} MPa; f_o P_c = 0.7 x {pc_a:.4f}",
+    f"p_o = 1025 x 9.81 x 1500 Pa / 1e6 = {pw1500:.6f} MPa; f_o P_c = 0.7 x {pc_a:.4f}",
     "api1111-collapse",
 )
 case(
@@ -419,7 +440,8 @@ case(
     "typical",
     loads(20, 5, 2000, "operational"),
     c1,
-    f"T_y = 450 x pi x 0.3080 x 0.0159 = {c1['yield_tension_kn']:.3f} kN; "
+    f"T_y = 450 MPa x pi x 0.3080 m x 0.0159 m = {c1['yield_tension_kn'] / 1000:.6f} MN "
+    f"x 1000 = {c1['yield_tension_kn']:.3f} kN; "
     f"sqrt((15/{pb_a:.4f})^2 + (2000/T_y)^2) = {c1['combined_load_ratio']:.6f}; / 0.90",
     "api1111-combined",
 )
@@ -624,7 +646,7 @@ case(
         arrestor_pressure_limit_mpa=0.8 * pp_a,
         arrestor_water_depth_limit_m=ha_a,
     ),
-    f"P_p = 24 x 450 x (0.0159/0.3239)^2.4 = {pp_a:.6f} MPa; h = P_p / (1025 x 9.81) = "
+    f"P_p = 24 x 450 x (0.0159/0.3239)^2.4 = {pp_a:.6f} MPa; h = P_p x 1e6 / (1025 x 9.81) = "
     f"{h_a:.4f} m; arrestor 0.80 P_p at {ha_a:.4f} m",
     "api1111-propagation",
 )
@@ -649,9 +671,16 @@ case(
     "nonlinear",
     PIPE | dict(smys_mpa=450, water_depth_m=round(mid, 3)),
     dict(depth_exceeds_arrestor_limit=True, depth_exceeds_transition=False),
-    f"{round(mid, 3)} m lies between the arrestor depth {ha_a:.3f} and the transition "
-    f"depth {h_a:.3f}",
+    f"{round(mid, 3)} m lies between the arrestor depth {ha_a:.6f} and the transition "
+    f"depth {h_a:.6f} m; p_o = 1025 x 9.81 x {round(mid, 3)} Pa / 1e6 = "
+    f"{RHO_G * round(mid, 3) / 1e6:.10f} MPa. The function returns the depths and p_o, "
+    "not the yes/no verdicts, so the replay judges those three numbers",
     "api1111-propagation",
+    engine_expected=dict(
+        external_pressure_mpa=RHO_G * round(mid, 3) / 1e6,
+        arrestor_water_depth_limit_m=ha_a,
+        transition_water_depth_m=h_a,
+    ),
 )
 case(
     "propagating_buckle",
@@ -663,8 +692,15 @@ case(
         depth_exceeds_transition=True,
         external_to_propagating_ratio=RHO_G * 3000 / 1e6 / pp_a,
     ),
-    "3000 m beyond the transition depth",
+    f"3000 m beyond the transition depth {h_a:.6f} m; p_o = 1025 x 9.81 x 3000 Pa / 1e6 = "
+    f"{RHO_G * 3000 / 1e6:.5f} MPa; / P_p {pp_a:.9f} = {RHO_G * 3000 / 1e6 / pp_a:.9f}. "
+    "The replay judges p_o, P_p and the transition depth, which the function returns",
     "api1111-propagation",
+    engine_expected=dict(
+        external_pressure_mpa=RHO_G * 3000 / 1e6,
+        propagating_buckle_pressure_mpa=pp_a,
+        transition_water_depth_m=h_a,
+    ),
 )
 pp_r, h_r, ha_r = propagation(0.3239, 0.0159, 450, 1030)
 case(
@@ -673,7 +709,7 @@ case(
     "unusual",
     PIPE | dict(smys_mpa=450, seawater_density_kg_m3=1030),
     dict(transition_water_depth_m=h_r, arrestor_water_depth_limit_m=ha_r),
-    f"Supplied density replaces the default: h = P_p / (1030 x 9.81) = {h_r:.4f} m",
+    f"Supplied density replaces the default: h = P_p x 1e6 / (1030 x 9.81) = {h_r:.4f} m",
     "api1111-propagation",
 )
 case(
@@ -738,7 +774,7 @@ case(
         safety_class="high", fabrication_tolerance_pct=12.5, corrosion_allowance_m=0.003
     ),
     ch,
-    f"t1 = 0.0159 x 0.875 - 0.003 = {ch['t1_m']:.6f} m; MAOP / (1.1 x 1.15 x 1.308) = "
+    f"t1 = 0.0159 x 0.875 - 0.003 = {ch['t1_m']:.6f} m; MAOP = p_b / (1.1 x 1.15 x 1.308) = "
     f"{ch['maop_mpa']:.5f}",
     "dnv-f101-containment",
 )
@@ -774,6 +810,7 @@ case(
     f"f_y = (450 - 30) x 0.96 = 403.2; MAOP {cd['maop_mpa']:.5f}",
     "dnv-f101-containment",
 )
+p_d_within = math.floor(cn["maop_mpa"] * 1e6) / 1e6
 case(
     "pipe_pressure_containment_dnv",
     "design_within",
@@ -782,13 +819,18 @@ case(
     | X65
     | dict(
         safety_class="normal",
-        design_pressure_mpa=math.floor(cn["maop_mpa"] * 1e6) / 1e6,
+        design_pressure_mpa=p_d_within,
     ),
     dict(design_pressure_within_maop=True),
-    f"p_d = MAOP rounded down to 1e-6 MPa = "
-    f"{math.floor(cn['maop_mpa'] * 1e6) / 1e6}, at most the MAOP",
+    f"p_d = MAOP rounded down to 1e-6 MPa = {p_d_within}, "
+    f"{cn['maop_mpa'] - p_d_within:.6e} MPa below the MAOP {cn['maop_mpa']:.10f}. The function "
+    "returns the MAOP, not the verdict; the replay judges the MAOP, whose tolerance "
+    f"(1e-9 x MAOP = {1e-9 * cn['maop_mpa']:.1e} MPa) is below that margin, so a pass "
+    "also puts p_d within the returned MAOP",
     "dnv-f101-containment",
+    engine_expected=dict(maop_mpa=cn["maop_mpa"]),
 )
+assert 1e-9 * cn["maop_mpa"] < cn["maop_mpa"] - p_d_within
 case(
     "pipe_pressure_containment_dnv",
     "wall_consumed",
@@ -834,7 +876,14 @@ def oval_args(d, t, s, f0):
 
 for name, kind, d, t, f0, note in (
     ("typical", "typical", 0.3239, 0.0159, 0.005, "f_0 = 0.5 %, DNV minimum"),
-    ("round", "limit", 0.3239, 0.0159, 0.0, "f_0 = 0: p_c = min(p_el, p_p)"),
+    (
+        "round",
+        "limit",
+        0.3239,
+        0.0159,
+        0.0,
+        "f_0 = 0, a mathematical limit below the stated minimum 0.005: p_c = min(p_el, p_p)",
+    ),
     ("max_ovality", "limit", 0.3239, 0.0159, 0.05, "f_0 = 5 %, the tool maximum"),
     ("thin_elastic", "nonlinear", 0.6, 0.01, 0.01, "D/t = 60, p_el < p_p"),
     ("thick_plastic", "nonlinear", 0.2, 0.02, 0.01, "D/t = 10, p_p << p_el"),
@@ -844,7 +893,8 @@ for name, kind, d, t, f0, note in (
         0.3239,
         0.0159,
         1e-9,
-        "f_0 = 1e-9 must tend to the round result",
+        "f_0 = 1e-9, a mathematical limit below the stated minimum 0.005, must tend to the "
+        "round result",
     ),
 ):
     o = oval(d, t, 450, f0)
@@ -913,7 +963,8 @@ case(
         ),
     ),
     dict(governing_nominal_thickness_mm=t318),
-    f"t = P D / (2 S F E T) = 7 x 610 / (2 x 448 x 0.5 x 0.967) + 1 = {t318:.6f} mm",
+    f"t = P D / (2 S F E T) = 7 x 610 / (2 x 448 x 0.5 x 0.967) + 1 = {t318:.6f} mm "
+    "(T = 0.967 at 300 F, 49 CFR 192.115; leaving T out would give 10.53125 mm)",
     "cfr-192-105",
 )
 t3 = 5 * 168.3 / (2 * (137.9 * 1 * 1 + 5 * 0.4))
@@ -1234,8 +1285,8 @@ case(
     "typical",
     tg_args(1275, 12e-6, 55),
     dict(free_growth_m=0.84),
-    "OpenStax Example 1.3: 1275 m steel span, alpha 12e-6 /C, "
-    "-15 to 40 C: 0.84 m (published to two figures)",
+    "OpenStax Example 1.2 (Golden Gate bridge): 1275 m steel span, alpha 12e-6 /C, "
+    "-15 to 40 C: 1275 x 0.000012 x 55 = 0.8415 m, printed as 0.84 m (two figures)",
     "openstax-thermal",
     tol=0.002,
 )
@@ -1396,7 +1447,8 @@ for name, kind, vals, note in (
         "inertia_only",
         "limit",
         (0.42, 0, 0.8, 1025, 0.9, 3.29, 0.9),
-        "U = 0 at the crest instant",
+        "U = 0 at a velocity zero crossing, where |a| peaks (in linear wave theory the "
+        "peak horizontal velocity is at the crest)",
     ),
     (
         "drag_only",

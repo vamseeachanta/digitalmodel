@@ -6,8 +6,12 @@
 The replay makes no network call and needs only the standard library. A case
 passes when every expected field matches: numbers within the case's relative
 tolerance, strings, booleans and absent fields exactly, and ``REFUSED`` when
-the tool refused the input. The exit code is 0 when the table reproduces and
-every failing case is a recorded gap with an issue, else 1.
+the tool refused the input. Only an input rejection passes a refusal case
+(``response`` = ``refused``); a missing reply, a JSON-RPC error, any other tool
+error or an adapter exception fails it. In the function replay a field that the
+function does not return is listed as ``not returned`` and not judged; a case
+with no judged field is an error. The exit code is 0 when the table reproduces
+and every failing case is a recorded gap with an issue, else 1.
 """
 
 from __future__ import annotations
@@ -116,10 +120,13 @@ def evaluate(capture, engine_mode=False, selected=None):
         if engine_mode and c.get("interface_only"):
             continue
         if c["expected"] == REFUSED:
-            ok = "error" in item
-            returned = item.get(
-                "error", "accepted: " + json.dumps(item.get("result"))[:120]
-            )
+            ok = item.get("response") == "refused"
+            if "error" not in item:
+                returned = "accepted: " + json.dumps(item.get("result"))[:120]
+            elif ok:
+                returned = item["error"]
+            else:
+                returned = f"{item.get('response', 'unclassified')}: {item['error']}"
             rows.append(
                 [
                     *key,
@@ -151,11 +158,28 @@ def evaluate(capture, engine_mode=False, selected=None):
             )
             outcomes[key] = False
             continue
-        ok = True
-        for field, x in c["expected"].items():
+        ok, judged = True, 0
+        extra = (c.get("engine_expected") or {}) if engine_mode else {}
+        expected = c["expected"] | extra
+        for field, x in expected.items():
             y = lookup(item["result"], field)
             if engine_mode and y == ABSENT and x != ABSENT:
-                continue  # the function does not return this tool field
+                # The function does not return this tool field: list it, do not judge it.
+                rows.append(
+                    [
+                        *key,
+                        c["kind"],
+                        field,
+                        unit(field),
+                        x,
+                        ABSENT,
+                        "",
+                        "",
+                        "not returned",
+                    ]
+                )
+                continue
+            judged += 1
             if x == ABSENT:
                 verdict, rel = ("match" if y == ABSENT else "wrong"), ""
             else:
@@ -163,6 +187,11 @@ def evaluate(capture, engine_mode=False, selected=None):
             ok &= verdict == "match"
             rows.append(
                 [*key, c["kind"], field, unit(field), x, y, rel, c["tol"], verdict]
+            )
+        if not judged:
+            raise SystemExit(
+                f"{c['tool']} {c['case']}: no expected field is returned, so nothing is "
+                "judged; add engine_expected or mark the case interface_only"
             )
         outcomes[key] = ok
     return rows, outcomes

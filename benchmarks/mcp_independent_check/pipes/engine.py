@@ -3,14 +3,19 @@
 Each adapter converts the public MCP arguments (units in the field names) to
 the units of the digitalmodel function and returns the outputs under the tool's
 field names, so that ``check.compare`` can judge them against the same
-independent expected values. A raised ``ValueError`` or ``TypeError`` counts as
-a refusal. Fields that a function does not return are left out and not judged.
+independent expected values. A ``ValueError`` or ``TypeError`` raised inside the
+digitalmodel package counts as a refusal (``response`` = ``refused``); the same
+exception raised by an adapter here is an ``adapter_error`` and fails a refusal
+case. Fields that a function does not return are left out; ``check.py`` lists
+them as not returned and requires at least one judged field per case.
 """
 
 from __future__ import annotations
 
 import math
+from pathlib import Path
 
+import digitalmodel
 from digitalmodel.hydrostatics.fluid_column import pa_to_psi
 from digitalmodel.hydrostatics.fluid_column import seabed_pressure as dm_seabed_pressure
 from digitalmodel.marine_ops.installation import jtube_pull_in as jt
@@ -399,9 +404,33 @@ ADAPTERS = {
 }
 
 
+PACKAGE = Path(digitalmodel.__file__).resolve().parent
+ADAPTER_FILE = Path(__file__).resolve()
+
+
+def raised_in_package(exc):
+    """True when the deepest frame of digitalmodel or of this file is in digitalmodel.
+
+    Frames of NumPy or the standard library are skipped, so a NumPy error inside a
+    digitalmodel function counts as the function's own, while one raised by an
+    adapter line here does not.
+    """
+    owner = None
+    tb = exc.__traceback__
+    while tb is not None:
+        path = Path(tb.tb_frame.f_code.co_filename).resolve()
+        if path == ADAPTER_FILE:
+            owner = "adapter"
+        elif PACKAGE in path.parents:
+            owner = "package"
+        tb = tb.tb_next
+    return owner == "package"
+
+
 def run(case):
-    """Return dict(result=...) or dict(error=...) for one case."""
+    """Return dict(response="result", result=...) or dict(response=..., error=...)."""
     try:
-        return dict(result=ADAPTERS[case["tool"]](case["args"]))
+        return dict(response="result", result=ADAPTERS[case["tool"]](case["args"]))
     except (ValueError, TypeError) as exc:
-        return dict(error=f"{type(exc).__name__}: {exc}")
+        kind = "refused" if raised_in_package(exc) else "adapter_error"
+        return dict(response=kind, error=f"{type(exc).__name__}: {exc}")

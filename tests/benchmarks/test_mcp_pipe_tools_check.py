@@ -105,11 +105,117 @@ def test_engine_table_reproduces():
     )
 
 
+def test_every_judged_engine_case_compares_at_least_one_field():
+    rows, out = check.evaluate(
+        dict(observations=check.engine_items()), engine_mode=True
+    )
+    judged = {(r[0], r[1]) for r in rows if r[-1] != "not returned"}
+    assert judged == set(out)
+    for key in [
+        ("propagating_buckle", "between_limits"),
+        ("propagating_buckle", "deep"),
+        ("pipe_pressure_containment_dnv", "design_within"),
+    ]:
+        assert out[key] and key in judged
+
+
+def _one(name):
+    return next(c for c in cases.CASES if c["case"] == name)
+
+
+def test_engine_case_with_no_returned_field_is_an_error():
+    c = _one("design_within")
+    bare = dict(c, engine_expected=None)
+    item = dict(args=c["args"], **engine.run(c))
+    with pytest.raises(SystemExit, match="nothing is judged"):
+        check.evaluate(
+            dict(observations={c["tool"]: {c["case"]: item}}),
+            engine_mode=True,
+            selected=[bare],
+        )
+
+
+def test_tool_result_missing_every_expected_field_fails():
+    c = _one("thin_wall")
+    item = dict(args=c["args"], response="result", result={})
+    rows, out = check.evaluate(
+        dict(observations={c["tool"]: {c["case"]: item}}), selected=[c]
+    )
+    assert out == {(c["tool"], c["case"]): False}
+    assert rows and "match" not in {r[-1] for r in rows}
+
+
+@pytest.mark.parametrize(
+    "item",
+    [
+        dict(response="no_reply", error="no reply"),
+        dict(response="rpc_error", error="JSON-RPC -32603: Internal error"),
+        dict(response="rpc_error", error="JSON-RPC -32700: Parse error"),
+        dict(response="tool_error", error="TypeError: x is undefined"),
+        dict(response="adapter_error", error="TypeError: unsupported operand"),
+        dict(error="Input refused. no response type recorded"),
+    ],
+    ids=["no-reply", "internal", "parse", "tool-fault", "adapter", "unclassified"],
+)
+def test_refusal_case_needs_an_input_rejection(item):
+    c = _one("factor_without_type")
+    obs = {c["tool"]: {c["case"]: dict(args=c["args"], **item)}}
+    rows, out = check.evaluate(dict(observations=obs), selected=[c])
+    assert out == {(c["tool"], c["case"]): False}
+    assert rows[0][-1] == "wrong"
+
+
+def test_captured_refusals_are_input_rejections():
+    for c in cases.CASES:
+        if c["expected"] == cases.REFUSED:
+            item = _CAPTURE["observations"][c["tool"]][c["case"]]
+            assert item["response"] == "refused", c["case"]
+            assert item["error"].startswith("Input refused.")
+
+
+def test_capture_classifies_each_reply_kind():
+    capture = _load("capture")
+    ok = dict(result=dict(content=[dict(text="{}")], isError=True))
+    assert capture.item(None, {})["response"] == "no_reply"
+    assert (
+        capture.item(dict(error=dict(code=-32603, message="Internal error")), {})[
+            "response"
+        ]
+        == "rpc_error"
+    )
+    assert capture.item(ok, {})["response"] == "tool_error"
+    ok["result"]["content"][0]["text"] = "Input refused. smys_mpa: must be finite"
+    assert capture.item(ok, {})["response"] == "refused"
+
+
+def test_engine_adapter_exception_is_not_a_refusal():
+    c = _one("operational")
+    out = engine.run(dict(c, args=dict(c["args"], effective_tension_kn=None)))
+    assert out["response"] == "adapter_error", out
+    obs = {c["tool"]: {c["case"]: dict(args=c["args"], **out)}}
+    refusal = dict(c, expected=cases.REFUSED)
+    assert check.evaluate(dict(observations=obs), selected=[refusal])[1] == {
+        (c["tool"], c["case"]): False
+    }
+
+
+def test_engine_refusal_is_raised_by_digitalmodel():
+    for c in cases.CASES:
+        if c["expected"] == cases.REFUSED and not c["interface_only"]:
+            out = engine.run(c)
+            if c["engine_gap"]:
+                assert out["response"] == "result", c["case"]
+            else:
+                assert out["response"] == "refused", (c["case"], out)
+
+
 # --- unusual inputs to the comparison itself ---------------------------------
 
 
 def test_compare_accepts_numpy_scalars():
     assert check.compare(np.int64(3), 3.0, 1e-9)[0] == "match"
+    assert check.compare(np.int32(3), np.int32(3), 1e-9)[0] == "match"
+    assert check.compare(np.int32(0), 0.0, 1e-9)[0] == "match"
     assert check.compare(2.5, np.float64(2.5), 1e-9)[0] == "match"
     assert check.compare(0, np.float64(0.0), 1e-9)[0] == "match"
 
@@ -148,31 +254,32 @@ def test_engine_refuses_non_finite_first_input(tool, bad):
         if "error" not in out:
             return  # recorded gap
         pytest.fail(f"recorded gap #{NAN_GAPS[tool, key]} now refuses {key}: remove it")
-    assert "error" in out, out
+    assert out["response"] == "refused", out
 
 
-def _numpy(x):
+def _numpy(x, integer=np.int64):
     if isinstance(x, dict):
-        return {k: _numpy(v) for k, v in x.items()}
+        return {k: _numpy(v, integer) for k, v in x.items()}
     if isinstance(x, list):
-        return [_numpy(v) for v in x]
+        return [_numpy(v, integer) for v in x]
     if isinstance(x, bool) or not isinstance(x, (int, float)):
         return x
-    return np.int64(x) if isinstance(x, int) else np.float64(x)
+    return integer(x) if isinstance(x, int) else np.float64(x)
 
 
 # Tools whose function refuses NumPy scalars, with the issue. None on main since #5992 and #6174 closed.
 NUMPY_GAPS: set = set()
 
 
+@pytest.mark.parametrize("integer", [np.int64, np.int32], ids=["int64", "int32"])
 @pytest.mark.parametrize(
     "c",
     [c for c in cases.CASES if c["expected"] != cases.REFUSED],
     ids=[i for i, c in zip(_IDS, cases.CASES) if c["expected"] != cases.REFUSED],
 )
-def test_engine_numpy_scalars_give_the_same_result(c):
+def test_engine_numpy_scalars_give_the_same_result(c, integer):
     plain = engine.run(c)
-    numpy = engine.run(dict(c, args=_numpy(c["args"])))
+    numpy = engine.run(dict(c, args=_numpy(c["args"], integer)))
     if c["tool"] in NUMPY_GAPS and any(isinstance(v, int) for v in _flat(c["args"])):
         assert "error" in numpy, "recorded NumPy gap now passes: remove it"
         return

@@ -32,6 +32,7 @@
      "radial_clearance_m": 0.05
     },
     "commit": null,
+    "response": "result",
     "result": {
      "components_kn": {
       "back_tension": 50,
@@ -91,6 +92,7 @@
      "radial_clearance_m": 0.1
     },
     "commit": null,
+    "response": "result",
     "result": {
      "components_kn": {
       "back_tension": 10,
@@ -157,6 +159,7 @@
      "radial_clearance_m": 0.1
     },
     "commit": null,
+    "response": "result",
     "result": {
      "components_kn": {
       "back_tension": 30,
@@ -244,7 +247,8 @@
      "radial_clearance_basis": "case input",
      "radial_clearance_m": 0.1
     },
-    "error": "Input refused. path: the inclinations of pieces 0 and 1 differ where they meet (0.000 and 90.00 degrees above horizontal). The line is modelled as a string, which cannot carry a point bend. Make them equal, or put a bend between them."
+    "error": "Input refused. path: the inclinations of pieces 0 and 1 differ where they meet (0.000 and 90.00 degrees above horizontal). The line is modelled as a string, which cannot carry a point bend. Make them equal, or put a bend between them.",
+    "response": "refused"
    },
    "no_friction_no_back": {
     "args": {
@@ -281,6 +285,7 @@
      "radial_clearance_m": 0.1
     },
     "commit": null,
+    "response": "result",
     "result": {
      "components_kn": {
       "back_tension": 0,
@@ -384,6 +389,7 @@
      "radial_clearance_m": 0.1
     },
     "commit": null,
+    "response": "result",
     "result": {
      "bending_pass_fail": "PASS",
      "bending_utilisation": 0.6109619686800896,
@@ -470,7 +476,8 @@
      "radial_clearance_basis": "case input",
      "radial_clearance_m": 0.1
     },
-    "error": "Input refused. line: the sections must fill the J-tube path from the bellmouth to the top: their lengths add to 100 m and the path is 150 m long. Lengthen the line sections."
+    "error": "Input refused. line: the sections must fill the J-tube path from the bellmouth to the top: their lengths add to 100 m and the path is 150 m long. Lengthen the line sections.",
+    "response": "refused"
    },
    "vertical_lift": {
     "args": {
@@ -496,6 +503,7 @@
      "radial_clearance_m": 0.1
     },
     "commit": null,
+    "response": "result",
     "result": {
      "components_kn": {
       "back_tension": 20,
@@ -540,6 +548,7 @@
      "water_velocity_m_s": 1.5
     },
     "commit": null,
+    "response": "result",
     "result": {
      "drag_n_per_m": 581.1750000000001,
      "inertia_n_per_m": 0,
@@ -561,6 +570,7 @@
      "water_velocity_m_s": 0
     },
     "commit": null,
+    "response": "result",
     "result": {
      "drag_n_per_m": 0,
      "inertia_n_per_m": 373.7646399436853,
@@ -582,6 +592,7 @@
      "water_velocity_m_s": 20
     },
     "commit": null,
+    "response": "result",
     "result": {
      "drag_n_per_m": 43050,
      "inertia_n_per_m": 0,
@@ -604,6 +615,7 @@
      "water_velocity_m_s": 0.8
     },
     "commit": null,
+    "response": "result",
     "result": {
      "drag_n_per_m": 123.98400000000002,
      "inertia_n_per_m": -467.20579992960666,
@@ -625,6 +637,7 @@
      "water_velocity_m_s": -1.2
     },
     "commit": null,
+    "response": "result",
     "result": {
      "drag_n_per_m": -278.96399999999994,
      "inertia_n_per_m": -233.60289996480333,
@@ -646,6 +659,7 @@
      "water_velocity_m_s": 1.2
     },
     "commit": null,
+    "response": "result",
     "result": {
      "drag_n_per_m": 278.96399999999994,
      "inertia_n_per_m": 233.60289996480333,
@@ -668,6 +682,7 @@
      "youngs_modulus_mpa": 207000
     },
     "commit": null,
+    "response": "result",
     "result": {
      "collapse_pressure_mpa": 20.76020993742619,
      "d_over_t": 20.371069182389938,
@@ -688,6 +703,7 @@
      "youngs_modulus_mpa": 207000
     },
     "commit": null,
+    "response": "result",
     "result": {
      "collapse_pressure_mpa": 44.180302562519294,
      "d_over_t": 20.371069182389938,
@@ -708,6 +724,7 @@
      "youngs_modulus_mpa": 207000
     },
     "commit": null,
+    "response": "result",
     "result": {
      "collapse_pressure_mpa": 84.64107294902132,
      "d_over_t": 10,
@@ -728,6 +745,7 @@
      "youngs_modulus_mpa": 207000
     },
     "commit": null,
+    "response": "result",
     "result": {
      "collapse_pressure_mpa": 1.940003161009869,
      "d_over_t": 60,
@@ -748,6 +766,7 @@
      "youngs_modulus_mpa": 207000
     },
     "commit": null,
+    "response": "result",
     "result": {
      "collapse_pressure_mpa": 44.18030004940148,
      "d_over_t": 20.371069182389938,
@@ -768,6 +787,7 @@
      "youngs_modulus_mpa": 207000
     },
     "commit": null,
+    "response": "result",
     "result": {
      "collapse_pressure_mpa": 37.41156344582387,
      "d_over_t": 20.371069182389938,
@@ -793,6 +813,7 @@
      "wall_thickness_m": 0.0159
     },
     "commit": null,
+    "response": "result",
     "result": {
      "bending_ratio": 0.24445283018867925,
      "bending_safety_factor": 2,
@@ -821,6 +842,7 @@
      "wall_thickness_m": 0.01
     },
     "commit": null,
+    "response": "result",
     "result": {
      "bending_ratio": 0.1665,
      "bending_safety_factor": 3.33,
@@ -846,7 +868,8 @@
      "smys_mpa": 450,
      "wall_thickness_m": 0.01
     },
-    "error": "Input refused. outside_diameter_m / wall_thickness_m must not exceed 50, the limit of Equation (13). Received: outside_diameter_m 0.51 m; wall_thickness_m 0.01 m. Correct the inputs named above and call again."
+    "error": "Input refused. outside_diameter_m / wall_thickness_m must not exceed 50, the limit of Equation (13). Received: outside_diameter_m 0.51 m; wall_thickness_m 0.01 m. Correct the inputs named above and call again.",
+    "response": "refused"
    },
    "high_strain_fail": {
     "args": {
@@ -861,6 +884,7 @@
      "wall_thickness_m": 0.0159
     },
     "commit": null,
+    "response": "result",
     "result": {
      "bending_ratio": 0.4889056603773585,
      "bending_safety_factor": 2,
@@ -887,6 +911,7 @@
      "wall_thickness_m": 0.0159
     },
     "commit": null,
+    "response": "result",
     "result": {
      "bending_ratio": 0.1629685534591195,
      "bending_safety_factor": 2,
@@ -913,6 +938,7 @@
      "wall_thickness_m": 0.0159
     },
     "commit": null,
+    "response": "result",
     "result": {
      "bending_ratio": 0.2035069811320755,
      "bending_safety_factor": 3.33,
@@ -939,6 +965,7 @@
      "wall_thickness_m": 0.0159
     },
     "commit": null,
+    "response": "result",
     "result": {
      "bending_ratio": 0,
      "bending_safety_factor": 2,
@@ -965,6 +992,7 @@
      "wall_thickness_m": 0.0127
     },
     "commit": null,
+    "response": "result",
     "result": {
      "allowable_pressure_mpa": 12.833050383114221,
      "burst_design_factor": 0.9,
@@ -990,6 +1018,7 @@
      "wall_thickness_m": 0.0625
     },
     "commit": null,
+    "response": "result",
     "result": {
      "burst_pressure_mpa": 63.42944894372842,
      "d_over_t": 15,
@@ -1008,6 +1037,7 @@
      "wall_thickness_m": 0.0159
     },
     "commit": null,
+    "response": "result",
     "result": {
      "allowable_pressure_mpa": 32.95016883116884,
      "burst_design_factor": 0.9,
@@ -1033,7 +1063,8 @@
      "smys_mpa": 450,
      "wall_thickness_m": 0.0159
     },
-    "error": "Input refused. the pressure check also needs net_internal_pressure_mpa and pressure_type; it has no defaults."
+    "error": "Input refused. the pressure check also needs net_internal_pressure_mpa and pressure_type; it has no defaults.",
+    "response": "refused"
    },
    "riser_incidental_fail": {
     "args": {
@@ -1046,6 +1077,7 @@
      "wall_thickness_m": 0.0159
     },
     "commit": null,
+    "response": "result",
     "result": {
      "allowable_pressure_mpa": 30.890783279220784,
      "burst_design_factor": 0.75,
@@ -1074,6 +1106,7 @@
      "wall_thickness_m": 0.013
     },
     "commit": null,
+    "response": "result",
     "result": {
      "allowable_pressure_mpa": 25.433999999999997,
      "burst_design_factor": 0.9,
@@ -1099,6 +1132,7 @@
      "wall_thickness_m": 0.0183
     },
     "commit": null,
+    "response": "result",
     "result": {
      "burst_pressure_mpa": 108.69442652736542,
      "d_over_t": 9.19672131147541,
@@ -1114,6 +1148,7 @@
      "wall_thickness_m": 0.0159
     },
     "commit": null,
+    "response": "result",
     "result": {
      "burst_pressure_mpa": 45.76412337662338,
      "d_over_t": 20.371069182389938,
@@ -1132,6 +1167,7 @@
      "wall_thickness_m": 0.025
     },
     "commit": null,
+    "response": "result",
     "result": {
      "allowable_pressure_mpa": 18.184615384615388,
      "burst_design_factor": 1,
@@ -1162,6 +1198,7 @@
      "youngs_modulus_mpa": 207000
     },
     "commit": null,
+    "response": "result",
     "result": {
      "allowable_pressure_mpa": 20.48848067573459,
      "collapse_factor": 0.6,
@@ -1187,6 +1224,7 @@
      "youngs_modulus_mpa": 200000
     },
     "commit": null,
+    "response": "result",
     "result": {
      "collapse_pressure_mpa": 33.57670787647211,
      "d_over_t": 20.371069182389938,
@@ -1206,6 +1244,7 @@
      "youngs_modulus_mpa": 207000
     },
     "commit": null,
+    "response": "result",
     "result": {
      "allowable_pressure_mpa": 23.90322745502369,
      "collapse_factor": 0.7,
@@ -1231,6 +1270,7 @@
      "youngs_modulus_mpa": 207000
     },
     "commit": null,
+    "response": "result",
     "result": {
      "collapse_pressure_mpa": 88.28897795647599,
      "d_over_t": 10,
@@ -1248,6 +1288,7 @@
      "youngs_modulus_mpa": 207000
     },
     "commit": null,
+    "response": "result",
     "result": {
      "collapse_pressure_mpa": 3.567366909783449,
      "d_over_t": 50,
@@ -1265,6 +1306,7 @@
      "youngs_modulus_mpa": 207000
     },
     "commit": null,
+    "response": "result",
     "result": {
      "collapse_pressure_mpa": 34.147467792890986,
      "d_over_t": 20.371069182389938,
@@ -1284,6 +1326,7 @@
      "youngs_modulus_mpa": 207000
     },
     "commit": null,
+    "response": "result",
     "result": {
      "allowable_pressure_mpa": 23.90322745502369,
      "collapse_factor": 0.7,
@@ -1314,6 +1357,7 @@
      "wall_thickness_m": 0.0159
     },
     "commit": null,
+    "response": "result",
     "result": {
      "burst_pressure_mpa": 45.76412337662338,
      "combined_load_limit": 0.9,
@@ -1340,6 +1384,7 @@
      "wall_thickness_m": 0.0159
     },
     "commit": null,
+    "response": "result",
     "result": {
      "burst_pressure_mpa": 45.76412337662338,
      "combined_load_limit": 0.96,
@@ -1364,6 +1409,7 @@
      "wall_thickness_m": 0.0159
     },
     "commit": null,
+    "response": "result",
     "result": {
      "burst_pressure_mpa": 45.76412337662338,
      "combined_load_limit": 0.96,
@@ -1388,6 +1434,7 @@
      "wall_thickness_m": 0.0159
     },
     "commit": null,
+    "response": "result",
     "result": {
      "burst_pressure_mpa": 45.76412337662338,
      "combined_load_limit": 0.9,
@@ -1412,6 +1459,7 @@
      "wall_thickness_m": 0.013
     },
     "commit": null,
+    "response": "result",
     "result": {
      "burst_pressure_mpa": 28.259999999999998,
      "combined_load_limit": 0.9,
@@ -1436,6 +1484,7 @@
      "wall_thickness_m": 0.0159
     },
     "commit": null,
+    "response": "result",
     "result": {
      "burst_pressure_mpa": 45.76412337662338,
      "combined_load_limit": 0.9,
@@ -1460,6 +1509,7 @@
      "wall_thickness_m": 0.0183
     },
     "commit": null,
+    "response": "result",
     "result": {
      "burst_pressure_mpa": 108.69442652736542,
      "combined_load_limit": 0.9,
@@ -1484,6 +1534,7 @@
      "wall_thickness_m": 0.0159
     },
     "commit": null,
+    "response": "result",
     "result": {
      "burst_resistance_mpa": 48.06913368496608,
      "d_over_t": 20.371069182389938,
@@ -1506,6 +1557,7 @@
      "wall_thickness_m": 0.0159
     },
     "commit": null,
+    "response": "result",
     "result": {
      "burst_resistance_mpa": 51.50264323389223,
      "d_over_t": 20.371069182389938,
@@ -1531,6 +1583,7 @@
      "wall_thickness_m": 0.0159
     },
     "commit": null,
+    "response": "result",
     "result": {
      "burst_resistance_mpa": 34.78406823293242,
      "d_over_t": 20.371069182389938,
@@ -1552,6 +1605,7 @@
      "wall_thickness_m": 0.0159
     },
     "commit": null,
+    "response": "result",
     "result": {
      "burst_resistance_mpa": 51.50264323389223,
      "d_over_t": 20.371069182389938,
@@ -1573,6 +1627,7 @@
      "wall_thickness_m": 0.0159
     },
     "commit": null,
+    "response": "result",
     "result": {
      "burst_resistance_mpa": 51.50264323389223,
      "d_over_t": 20.371069182389938,
@@ -1594,6 +1649,7 @@
      "wall_thickness_m": 0.0159
     },
     "commit": null,
+    "response": "result",
     "result": {
      "burst_resistance_mpa": 53.24427851233304,
      "d_over_t": 20.371069182389938,
@@ -1615,7 +1671,8 @@
      "smys_mpa": 450,
      "wall_thickness_m": 0.0159
     },
-    "error": "Input refused. wall_thickness_m after fabrication_tolerance_pct and corrosion_allowance_m must be positive. Received: wall_thickness_m 0.0159 m; corrosion_allowance_m 0.017 m. Correct the inputs named above and call again."
+    "error": "Input refused. wall_thickness_m after fabrication_tolerance_pct and corrosion_allowance_m must be positive. Received: wall_thickness_m 0.0159 m; corrosion_allowance_m 0.017 m. Correct the inputs named above and call again.",
+    "response": "refused"
    }
   },
   "pipe_wall_thickness": {
@@ -1650,6 +1707,7 @@
      "smys_mpa": 448
     },
     "commit": null,
+    "response": "result",
     "result": {
      "codes": [
       {
@@ -1743,6 +1801,7 @@
      "smts_mpa": 415
     },
     "commit": null,
+    "response": "result",
     "result": {
      "codes": [
       {
@@ -1791,6 +1850,7 @@
      "smts_mpa": 415
     },
     "commit": null,
+    "response": "result",
     "result": {
      "codes": [
       {
@@ -1837,6 +1897,7 @@
      "smys_mpa": 448
     },
     "commit": null,
+    "response": "result",
     "result": {
      "codes": [
       {
@@ -1882,6 +1943,7 @@
      "smys_mpa": 483
     },
     "commit": null,
+    "response": "result",
     "result": {
      "codes": [
       {
@@ -1928,6 +1990,7 @@
      "smys_mpa": 448
     },
     "commit": null,
+    "response": "result",
     "result": {
      "codes": [
       {
@@ -1974,6 +2037,7 @@
      "smys_mpa": 240
     },
     "commit": null,
+    "response": "result",
     "result": {
      "codes": [
       {
@@ -2017,6 +2081,7 @@
      "water_depth_m": 697.654
     },
     "commit": null,
+    "response": "result",
     "result": {
      "arrestor_design_factor": 0.8,
      "arrestor_pressure_limit_mpa": 6.2356332711245095,
@@ -2042,6 +2107,7 @@
      "water_depth_m": 3000
     },
     "commit": null,
+    "response": "result",
     "result": {
      "arrestor_design_factor": 0.8,
      "arrestor_pressure_limit_mpa": 6.2356332711245095,
@@ -2065,6 +2131,7 @@
      "wall_thickness_m": 0.0159
     },
     "commit": null,
+    "response": "result",
     "result": {
      "arrestor_design_factor": 0.8,
      "arrestor_pressure_limit_mpa": 6.2356332711245095,
@@ -2083,6 +2150,7 @@
      "water_depth_m": 100
     },
     "commit": null,
+    "response": "result",
     "result": {
      "arrestor_design_factor": 0.8,
      "arrestor_pressure_limit_mpa": 6.2356332711245095,
@@ -2105,6 +2173,7 @@
      "wall_thickness_m": 0.0254
     },
     "commit": null,
+    "response": "result",
     "result": {
      "arrestor_design_factor": 0.8,
      "arrestor_pressure_limit_mpa": 2.4518180129033134,
@@ -2122,6 +2191,7 @@
      "wall_thickness_m": 0.0159
     },
     "commit": null,
+    "response": "result",
     "result": {
      "arrestor_design_factor": 0.8,
      "arrestor_pressure_limit_mpa": 6.2356332711245095,
@@ -2140,6 +2210,7 @@
      "water_depth_m": 0
     },
     "commit": null,
+    "response": "result",
     "result": {
      "arrestor_design_factor": 0.8,
      "arrestor_pressure_limit_mpa": 6.2356332711245095,
@@ -2165,6 +2236,7 @@
      "surface_pressure_pa": 0
     },
     "commit": null,
+    "response": "result",
     "result": {
      "column_pressure_rise_pa": 52974000,
      "seabed_pressure_bar": 529.74,
@@ -2184,6 +2256,7 @@
      "surface_pressure_pa": 6894.757293168361
     },
     "commit": null,
+    "response": "result",
     "result": {
      "column_pressure_rise_pa": 0,
      "seabed_pressure_bar": 0.0689475729316836,
@@ -2203,6 +2276,7 @@
      "surface_pressure_pa": 0
     },
     "commit": null,
+    "response": "result",
     "result": {
      "column_pressure_rise_pa": 392000,
      "seabed_pressure_bar": 3.92,
@@ -2222,6 +2296,7 @@
      "surface_pressure_pa": 101325
     },
     "commit": null,
+    "response": "result",
     "result": {
      "column_pressure_rise_pa": 10051816.25,
      "seabed_pressure_bar": 101.5314125,
@@ -2239,6 +2314,7 @@
      "surface_pressure_pa": 0
     },
     "commit": null,
+    "response": "result",
     "result": {
      "column_pressure_rise_pa": 123858000,
      "seabed_pressure_bar": 1238.58,
@@ -2258,6 +2334,7 @@
      "surface_pressure_pa": 101325
     },
     "commit": null,
+    "response": "result",
     "result": {
      "column_pressure_rise_pa": 0,
      "seabed_pressure_bar": 1.01325,
@@ -2284,6 +2361,7 @@
      "wall_thickness_m": 0.0159
     },
     "commit": null,
+    "response": "result",
     "result": {
      "governing_region": "sagbend",
      "overbend_allowable_strain": 0.011156642061242247,
@@ -2313,6 +2391,7 @@
      "wall_thickness_m": 0.0159
     },
     "commit": null,
+    "response": "result",
     "result": {
      "governing_region": "sagbend",
      "overbend_allowable_strain": 0.011156642061242247,
@@ -2334,6 +2413,7 @@
      "sagbend_radius_m": 150
     },
     "commit": null,
+    "response": "result",
     "result": {
      "overbend_strain": 0.0014722727272727274,
      "sagbend_strain": 0.0010796666666666667
@@ -2350,7 +2430,8 @@
      "smys_mpa": 450,
      "wall_thickness_m": 0.0159
     },
-    "error": "Input refused. the buckling check also needs sagbend_water_depth_m, overbend_water_depth_m, ovality_percent, manufacturing, strain_amplification_factor, bending_safety_factor; it has no defaults."
+    "error": "Input refused. the buckling check also needs sagbend_water_depth_m, overbend_water_depth_m, ovality_percent, manufacturing, strain_amplification_factor, bending_safety_factor; it has no defaults.",
+    "response": "refused"
    },
    "pressure_uses_all": {
     "args": {
@@ -2367,6 +2448,7 @@
      "wall_thickness_m": 0.01
     },
     "commit": null,
+    "response": "result",
     "result": {
      "governing_region": "sagbend",
      "overbend_allowable_strain": 0.004166666666666667,
@@ -2398,6 +2480,7 @@
      "wall_thickness_m": 0.0159
     },
     "commit": null,
+    "response": "result",
     "result": {
      "governing_region": "sagbend",
      "overbend_allowable_strain": 0.011156642061242247,
@@ -2421,7 +2504,8 @@
      "overbend_radius_m": 110,
      "sagbend_radius_m": 3.2
     },
-    "error": "Input refused. each radius must be at least 10 times outside_diameter_m (bending strain at most 5 %). Received: outside_diameter_m 0.3239 m. Correct the inputs named above and call again."
+    "error": "Input refused. each radius must be at least 10 times outside_diameter_m (bending strain at most 5 %). Received: outside_diameter_m 0.3239 m. Correct the inputs named above and call again.",
+    "response": "refused"
    }
   },
   "submerged_pipe_weight": {
@@ -2436,6 +2520,7 @@
      "water_density_kg_m3": 1025
     },
     "commit": null,
+    "response": "result",
     "result": {
      "coated_diameter_m": 0.3239,
      "coating_mass_kg_per_m": 0,
@@ -2457,6 +2542,7 @@
      "water_density_kg_m3": 1025
     },
     "commit": null,
+    "response": "result",
     "result": {
      "coated_diameter_m": 0.6196,
      "coating_mass_kg_per_m": 9.171408513257381,
@@ -2480,6 +2566,7 @@
      "water_density_kg_m3": 1025
     },
     "commit": null,
+    "response": "result",
     "result": {
      "coated_diameter_m": 0.628,
      "coating_mass_kg_per_m": 325.47905200839404,
@@ -2501,6 +2588,7 @@
      "water_density_kg_m3": 1000
     },
     "commit": null,
+    "response": "result",
     "result": {
      "coated_diameter_m": 0.1683,
      "coating_mass_kg_per_m": 0,
@@ -2522,6 +2610,7 @@
      "water_density_kg_m3": 1025
     },
     "commit": null,
+    "response": "result",
     "result": {
      "coated_diameter_m": 0.3299,
      "coating_mass_kg_per_m": 2.8961023204529823,
@@ -2543,6 +2632,7 @@
      "water_density_kg_m3": 1025
     },
     "commit": null,
+    "response": "result",
     "result": {
      "coated_diameter_m": 1,
      "coating_mass_kg_per_m": 0,
@@ -2566,6 +2656,7 @@
      "water_density_kg_m3": 1025
     },
     "commit": null,
+    "response": "result",
     "result": {
      "coated_diameter_m": 0.01,
      "coating_mass_kg_per_m": 0,
@@ -2588,6 +2679,7 @@
      "temperature_change_c": -120
     },
     "commit": null,
+    "response": "result",
     "result": {
      "free_growth_m": -1.02,
      "free_growth_mm": -1020,
@@ -2604,6 +2696,7 @@
      "temperature_change_c": 80
     },
     "commit": null,
+    "response": "result",
     "result": {
      "free_growth_m": 0,
      "free_growth_mm": 0,
@@ -2618,6 +2711,7 @@
      "temperature_change_c": 55
     },
     "commit": null,
+    "response": "result",
     "result": {
      "free_growth_m": 0.8415,
      "free_growth_mm": 841.5,
@@ -2632,6 +2726,7 @@
      "temperature_change_c": 60
     },
     "commit": null,
+    "response": "result",
     "result": {
      "free_growth_m": 0.7020000000000001,
      "free_growth_mm": 702.0000000000001,
@@ -2646,6 +2741,7 @@
      "temperature_change_c": 500
     },
     "commit": null,
+    "response": "result",
     "result": {
      "free_growth_m": 5000,
      "free_growth_mm": 5000000,
@@ -2662,6 +2758,7 @@
      "temperature_change_c": 60
     },
     "commit": null,
+    "response": "result",
     "result": {
      "free_growth_m": 0,
      "free_growth_mm": 0,
@@ -2675,23 +2772,27 @@
   "pipe_burst": {
    "raw_overflow": {
     "args": "{\"outside_diameter_m\": 0.3239, \"wall_thickness_m\": 0.0159, \"smys_mpa\": 1e400, \"smts_mpa\": 535}",
-    "error": "Input refused. smys_mpa: must be a finite number, received a number too large to represent. Enter a value from 1 to 2000 MPa."
+    "error": "Input refused. smys_mpa: must be a finite number, received a number too large to represent. Enter a value from 1 to 2000 MPa.",
+    "response": "refused"
    }
   },
   "seabed_pressure": {
    "raw_nan": {
     "args": "{\"density_kg_m3\": 1025, \"height_m\": NaN, \"gravity_m_s2\": 9.81, \"surface_pressure_pa\": 0}",
-    "error": "JSON-RPC -32700: Parse error: the body is not valid JSON"
+    "error": "JSON-RPC -32700: Parse error: the body is not valid JSON",
+    "response": "rpc_error"
    }
   },
   "thermal_growth": {
    "raw_nan": {
     "args": "{\"length_m\": NaN, \"expansion_coefficient_per_c\": 1.17e-5, \"temperature_change_c\": 60}",
-    "error": "JSON-RPC -32700: Parse error: the body is not valid JSON"
+    "error": "JSON-RPC -32700: Parse error: the body is not valid JSON",
+    "response": "rpc_error"
    },
    "raw_overflow": {
     "args": "{\"length_m\": 1e400, \"expansion_coefficient_per_c\": 1.17e-5, \"temperature_change_c\": 60}",
-    "error": "Input refused. length_m: must be a finite number, received a number too large to represent. Enter a value from 0 to 100000 m."
+    "error": "Input refused. length_m: must be a finite number, received a number too large to represent. Enter a value from 0 to 100000 m.",
+    "response": "refused"
    }
   }
  }

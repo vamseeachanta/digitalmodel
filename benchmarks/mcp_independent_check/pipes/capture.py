@@ -129,21 +129,35 @@ def main():
     print(f"{len(CASES)} cases and {len(RAW_PROBES)} raw probes written to {OUT.name}")
 
 
+# Text with which the tool handler opens a rejection of the supplied input. Any other
+# tool error (a handler fault) is kept apart, so that it cannot pass a refusal case.
+INPUT_REFUSAL = "Input refused."
+
+
 def item(msg, arguments):
+    """One observation; ``response`` records what kind of reply came back.
+
+    ``result``: a result; ``refused``: the tool rejected the input; ``tool_error``: any
+    other tool error; ``rpc_error``: a JSON-RPC error (transport, parse, internal);
+    ``no_reply``: nothing came back. Only ``refused`` passes a refusal case.
+    """
     if msg is None:
-        return dict(args=arguments, error="no reply")
+        return dict(args=arguments, response="no_reply", error="no reply")
     if "error" in msg:
         return dict(
             args=arguments,
+            response="rpc_error",
             error=f"JSON-RPC {msg['error'].get('code')}: {msg['error'].get('message')}",
         )
     reply = msg["result"]
     text = reply["content"][0]["text"]
     if reply.get("isError"):
-        return dict(args=arguments, error=text)
+        kind = "refused" if text.startswith(INPUT_REFUSAL) else "tool_error"
+        return dict(args=arguments, response=kind, error=text)
     obj = reply.get("structuredContent") or json.loads(text)
     return dict(
         args=arguments,
+        response="result",
         result=obj["result"],
         warnings=obj.get("warnings", []),
         commit=obj["code"]["commit"],
