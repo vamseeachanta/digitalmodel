@@ -112,6 +112,16 @@ def test_hand_cells(point, soil, hand):
     assert cell == pytest.approx(_hand_ratio(soil=soil, **point), rel=1e-6, abs=0)
 
 
+@pytest.mark.parametrize("point,soil,hand", HAND)
+def test_hand_cells_wave_chain_agrees_to_3e_10(point, soil, hand):
+    # README "Hand checks": the module's Us and Tu against the independent chain.
+    # H5 has the largest difference, 2.07e-10 relative in Tu.
+    cell = F.f109_cell(**point)
+    Us, Tu = _jonswap_us_tu(point["Hs"], point["Tp"], 40.0, point["D"] / 2)
+    assert cell["Us"] == pytest.approx(Us, rel=3e-10, abs=0)
+    assert cell["Tu"] == pytest.approx(Tu, rel=3e-10, abs=0)
+
+
 @pytest.mark.parametrize("Hs,Tp,D", [(4.0, 8.0, 0.5), (7.0, 8.0, 0.5), (10.0, 11.0, 1.0)])
 def test_wave_velocity_with_peaked_spectrum(Hs, Tp, D):
     # gamma 3.2 to 5: the independent chain normalises with 1 - 0.287 ln(gamma).
@@ -208,3 +218,74 @@ def test_summary_records_only_known_causes():
     assert s["refined"]["violations"] == sum(s["refined"]["breaks"]["causes"].values())
     assert s["deckhand"]["max_rel_diff"] < 1e-12 and s["deckhand"]["errors"] == 0
     assert all(h["rel_diff"] < 2e-5 for h in s["hand_checks"])
+
+
+# ---------------------------------------------------------------------------
+# lookup_stability: no unconfirmed pass, no interpolated verdict, no ignored input
+# ---------------------------------------------------------------------------
+FALSE_PASSES = [
+    # (point, interpolated clay ratio on SMALL, direct clay ratio): one per regime.
+    (dict(W_s=93.25, D=0.44, Hs=0.68, Tp=4.26, V_ref=0.11, mu=0.73), True),  # 22.57 vs 0.1526
+    (dict(W_s=556.37, D=0.27, Hs=2.31, Tp=13.09, V_ref=0.25, mu=0.45), False),  # 1.600 vs 0.8775
+]
+
+
+@pytest.mark.parametrize("point,low_kc", FALSE_PASSES)
+def test_lookup_never_returns_an_unconfirmed_pass(small, point, low_kc):
+    raw = F.lookup_stability(small, ["ratio_clay"], verify=False, **point)
+    direct = F.f109_cell(**point)
+    assert raw.trusted and raw.flags["low_kc"] is low_kc
+    assert raw.values["ratio_clay"] >= 1 > direct["ratio_clay"]  # interpolation passes a failing pipe
+    res = F.lookup_stability(small, ["ratio_clay", "util_clay", "required_clay"], **point)
+    assert res.verified
+    for c in ("ratio_clay", "util_clay", "required_clay"):
+        assert res.values[c] == direct[c]
+
+
+def test_lookup_interpolated_fail_is_returned_unverified(small):
+    point = dict(W_s=1234.5, D=0.5, Hs=4.0, Tp=11.0, V_ref=0.5, mu=0.6)
+    res = F.lookup_stability(small, ["ratio_clay"], **point)
+    assert res.values["ratio_clay"] < 1 and not res.verified
+
+
+def test_lookup_default_outputs_keep_verdicts_and_checks(small):
+    point = dict(W_s=1234.5, D=0.5, Hs=4.0, Tp=11.0, V_ref=0.5, mu=0.6)
+    res = F.lookup_stability(small, **point)
+    direct = F.f109_cell(**point)
+    assert res.verified and set(res.values) == set(small.outputs)
+    for s in F.SOILS:
+        assert res.values[f"stable_{s}"] is direct[f"stable_{s}"] is False
+        assert res.values[f"governing_{s}"] == "absolute_lateral"
+    assert res.flags["low_kc"] is False
+    assert not any(isinstance(v, float) and math.isnan(v) for v in res.values.values())
+    with pytest.raises(ValueError):
+        F.lookup_stability(small, ["stable_clay"], verify=False, **point)
+
+
+@pytest.mark.parametrize("extra", [{"gamma_SC": 1.2}, {"depth_m": 60.0}, {"C_H": 3.0},
+                                   {"soils": {"clay": 1e-6}}, {"hs": 4.0}])
+def test_lookup_refuses_inputs_the_table_fixes(small, extra):
+    with pytest.raises(ValueError, match="unsupported inputs"):
+        F.lookup_stability(small, ["ratio_clay"], **BASE, **extra)
+
+
+def test_lookup_refuses_zero_weight_missing_axis_and_unknown_output(small):
+    with pytest.raises(ValueError, match="W_s must be positive"):
+        F.lookup_stability(small, ["ratio_clay"], **{**BASE, "W_s": 0.0})
+    with pytest.raises(ValueError, match="W_s must be positive"):
+        F.lookup_stability(small, ["util_clay"], **{**BASE, "W_s": -1.0})
+    with pytest.raises(KeyError):
+        F.lookup_stability(small, ["ratio_clay"], **{k: v for k, v in BASE.items() if k != "mu"})
+    with pytest.raises(KeyError):
+        F.lookup_stability(small, ["ratio_gravel"], **BASE)
+
+
+def test_lookup_accepts_numpy_scalars(small):
+    point = dict(W_s=np.int32(1234), D=np.float64(0.5), Hs=np.int32(4), Tp=np.int64(11),
+                 V_ref=np.float32(0.5), mu=np.float64(0.6))
+    res = F.lookup_stability(small, ["ratio_clay", "stable_clay"], **point)
+    direct = F.f109_cell(**{k: float(v) for k, v in point.items()})
+    assert res.values["ratio_clay"] == direct["ratio_clay"]
+    assert res.values["stable_clay"] is False
+    with pytest.raises(ValueError):
+        F.lookup_stability(small, ["ratio_clay"], **{**point, "Hs": np.float32("nan")})

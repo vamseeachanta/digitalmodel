@@ -7,7 +7,8 @@ Each cell calls the module code; no formula of the stability check is repeated:
    ``Tu`` at the pipe centre (JONSWAP, linear wave theory) from ``Hs`` and ``Tp``;
 2. the extreme-cycle amplitude is ``U* = k_U Us`` with
    ``k_U = 0.5 (sqrt(2 ln tau) + 0.5772 / sqrt(2 ln tau))``, ``tau = T_storm / Tu``,
-   the expected largest of ``tau`` Rayleigh amplitudes when ``Us = 2 sigma``.
+   approximately (Gumbel) the expected largest of ``tau`` Rayleigh amplitudes
+   when ``Us = 2 sigma``.
    The period is ``T* = k_T Tu``. These two lines are the only arithmetic done
    here, because the module takes ``U*`` and ``T*`` as inputs;
 3. :func:`~digitalmodel.subsea.on_bottom_stability.dnv_rp_f109.diameter_mean_current`
@@ -89,7 +90,7 @@ EULER_GAMMA = 0.5772
 
 
 def k_u_factor(tau: float) -> float:
-    """Expected largest of ``tau`` Rayleigh amplitudes over ``Us`` (``Us = 2 sigma``)."""
+    """Expected largest of ``tau`` Rayleigh amplitudes over ``Us`` (Gumbel approximation)."""
     if not (math.isfinite(tau) and tau > 1.0):
         raise ValueError(f"tau must be finite and > 1, got {tau!r}")
     r = math.sqrt(2.0 * math.log(tau))
@@ -300,33 +301,92 @@ def break_cause(table: Table, violation) -> str:
     return "unexplained"
 
 
+# Outputs that are not numbers: they are never interpolated, only taken from a
+# direct call of f109_cell at the point.
+_CATEGORICAL_KINDS = ("stable", "governing")
+
+
+def _is_categorical(c: str) -> bool:
+    kind, _, soil = c.partition("_")
+    return c == "low_kc" or (kind in _CATEGORICAL_KINDS and soil in SOILS)
+
+
 def lookup_stability(table: Table, outputs: Optional[Sequence[str]] = None,
-                     **point: float) -> LookupResult:
-    """Interpolate at ``point``; refuses a NaN or infinite input (the generic one does not).
+                     *, verify: bool = True, **point: float) -> LookupResult:
+    """Interpolate at ``point``, and confirm every pass by a direct call.
+
+    ``point`` must name exactly the table's swept inputs (``W_s``, ``D``,
+    ``Hs``, ``Tp``, ``V_ref``, ``mu``). Any other keyword, such as
+    ``gamma_SC`` or ``depth_m``, raises ``ValueError``: the table holds those
+    fixed (see :data:`FIXED`), so call :func:`f109_cell` to change them. A
+    NaN or infinite input and ``W_s <= 0`` raise ``ValueError``; an unknown
+    output raises ``KeyError``.
 
     ``required_<soil>`` is interpolated as ``log10_required_<soil>`` (the
     required weight spans several decades between nodes), and ``ratio_<soil>``
     and ``util_<soil>`` are then formed with the point's own ``W_s``, so they
-    are exact along ``W_s``. Other outputs are interpolated linearly.
+    are exact along ``W_s``. Other numeric outputs are interpolated linearly.
+
+    With ``verify=True`` (default) :func:`f109_cell` is called at the point,
+    and every requested value is replaced by the direct one, when either an
+    interpolated ratio passes (``>= 1``, utilisation ``<= 1``) or a
+    non-numeric output (``stable_<soil>``, ``governing_<soil>``, ``low_kc``)
+    is requested. Interpolation can put a failing pipe above 1 (in the
+    low-KC branch by more than a factor of ten, #6253), so no pass is
+    returned unconfirmed. ``result.verified`` is then True. An interpolated
+    fail is returned as is; it can be a false fail, never a false pass.
+    With ``verify=False`` the values are the raw interpolation and a
+    non-numeric output raises ``ValueError``.
     """
+    inputs = list(table.inputs)
+    extra = sorted(set(point) - set(inputs))
+    if extra:
+        raise ValueError(
+            f"unsupported inputs {extra}: the table fixes them (FIXED); "
+            "call f109_cell to change them")
+    missing = [a for a in inputs if a not in point]
+    if missing:
+        raise KeyError(f"point lacks swept inputs {missing}")
     for k, v in point.items():
         if not math.isfinite(float(v)):
             raise ValueError(f"{k} must be finite, got {v!r}")
+    W = float(point["W_s"])
+    if not W > 0.0:
+        raise ValueError(f"W_s must be positive, got {point['W_s']!r}")
+    known = set(table.outputs)
     wanted = list(outputs or table.outputs)
     derived = {}
     plain = []
+    categorical = []
     for c in wanted:
         kind, _, soil = c.partition("_")
         if kind in ("ratio", "util", "required") and soil in SOILS:
             derived[c] = (kind, soil)
             plain.append(f"log10_required_{soil}")
-        else:
+        elif _is_categorical(c):
+            categorical.append(c)
+        elif c in known:
             plain.append(c)
+        else:
+            raise KeyError(f"unknown output {c!r}")
+    if categorical and not verify:
+        raise ValueError(f"{categorical} are not numbers and need a direct call: use verify=True")
     res = lookup(table, point, list(dict.fromkeys(plain)))
     values = {c: v for c, v in res.values.items() if c in wanted}
-    W = float(point["W_s"])
+    passed = False
     for c, (kind, soil) in derived.items():
         req = 10.0 ** res.values[f"log10_required_{soil}"]
-        values[c] = {"required": req, "ratio": W / req, "util": req / W}[kind]
+        if kind == "required":
+            values[c] = req
+        elif kind == "ratio":
+            values[c] = W / req
+        else:
+            values[c] = req / W
+        passed = passed or (kind != "required" and req <= W)
+    res.verified = False
+    if verify and (categorical or passed):
+        cell = f109_cell(**{a: point[a] for a in inputs})
+        values = {c: cell[c] for c in wanted}
+        res.verified = True
     res.values = {c: values[c] for c in wanted}
     return res

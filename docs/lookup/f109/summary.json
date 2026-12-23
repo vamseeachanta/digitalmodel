@@ -209,9 +209,9 @@
    }
   },
   "file_bytes": {
-   "csv": 137088680,
-   "meta": 2926,
-   "parquet": 19257781
+   "csv": 137087315,
+   "meta": 2771,
+   "parquet": 19257963
   }
  },
  "flag_counts": {
@@ -227,8 +227,8 @@
   "absolute_lateral": 145200
  },
  "build_seconds": {
-  "base": 1.3243101999978535,
-  "refined": 19.730871899984777
+  "base": 1.4271787499892525,
+  "refined": 17.100855673023034
  },
  "hand_checks": [
   {
@@ -554,8 +554,19 @@
  },
  "timing": {
   "points": 1000,
-  "lookup_us": 332.73790002567694,
-  "direct_call_us": 768.5662000440061,
+  "lookup_us": 396.4838549727574,
+  "direct_call_us": 1066.6628640028648,
+  "lookup_verified_us": 1094.4164309767075,
+  "verified_calls": 366,
+  "false_passes_trusted_raw": {
+   "draws": [
+    28,
+    193,
+    375
+   ],
+   "low_kc": 1
+  },
+  "false_passes_verified": 0,
   "rel_error_trusted": {
    "points": 793,
    "median": 0.02258679565297017,

@@ -178,9 +178,14 @@ def _timing(table, n=1000, seed=109):
             p[a] = math.exp(rng.uniform(math.log(lo), math.log(hi))) if a in log_axes \
                 else rng.uniform(lo, hi)
         pts.append(p)
+    # Raw interpolation (verify=False) for the error figures; the default lookup
+    # then replaces every interpolated pass by a direct call.
     t0 = time.perf_counter()
-    res = [F.lookup_stability(table, ["ratio_clay"], **p) for p in pts]
+    res = [F.lookup_stability(table, ["ratio_clay"], verify=False, **p) for p in pts]
     t_lookup = (time.perf_counter() - t0) / n
+    t0 = time.perf_counter()
+    res_v = [F.lookup_stability(table, ["ratio_clay"], **p) for p in pts]
+    t_verified = (time.perf_counter() - t0) / n
     F._wave.cache_clear()
     t0 = time.perf_counter()
     cells = [F.f109_cell(**p) for p in pts]
@@ -192,6 +197,11 @@ def _timing(table, n=1000, seed=109):
         (errs if lr.trusted else errs_b).append(e)
         if lr.trusted and lr.flags.get("low_kc") is False:
             errs_n.append(e)
+    false_raw = [i + 1 for i, (lr, c) in enumerate(zip(res, cells))
+                 if lr.trusted and lr.values["ratio_clay"] >= 1 > c["ratio_clay"]]
+    false_low_kc = sum(1 for i in false_raw if res[i - 1].flags.get("low_kc"))
+    false_verified = sum(1 for lr, c in zip(res_v, cells)
+                         if lr.values["ratio_clay"] >= 1 > c["ratio_clay"])
     for xs in (errs, errs_b, errs_n):
         xs.sort()
 
@@ -203,6 +213,10 @@ def _timing(table, n=1000, seed=109):
                 "max": xs[-1] if xs else None}
 
     return {"points": n, "lookup_us": t_lookup * 1e6, "direct_call_us": t_direct * 1e6,
+            "lookup_verified_us": t_verified * 1e6,
+            "verified_calls": sum(1 for lr in res_v if lr.verified),
+            "false_passes_trusted_raw": {"draws": false_raw, "low_kc": false_low_kc},
+            "false_passes_verified": false_verified,
             "rel_error_trusted": stats(errs),
             "rel_error_trusted_outside_low_kc": stats(errs_n),
             "rel_error_at_flag_boundary": stats(errs_b)}

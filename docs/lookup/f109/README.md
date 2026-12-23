@@ -2,10 +2,13 @@
 
 **Answer.** The table holds 145,200 cells (18,000 in the base grid). One invariant breaks, for one
 cause: **larger waves raise the stability ratio** in 147,148 of the 528,000 neighbouring pairs
-along Hs (37,004 for clay). Every one of those pairs is in the module's low-KC branch with current
-above the wave amplitude (KC* < anchor, M > 1). There the horizontal peak load goes as
-(U* + V*)^2 / U*, which falls as the wave grows and is unbounded as the wave vanishes. That is issue
-#6253. No other invariant breaks in any cell: more weight never lowers the ratio, more current never
+along Hs (37,004 for clay). In every one of those pairs the smaller-wave cell is in the module's
+low-KC branch with current above the wave amplitude (KC* < anchor, M > 1). The larger-wave cell need
+not be: 5,264 pairs end at KC* >= 4 and 848 end at M <= 1. For example, clay with W_s 50, D 0.5,
+Tp 11, V_ref 1 and mu 0.1: raising Hs from sqrt(0.5) to 1 m takes KC* from 3.36458 to 4.75824,
+out of the branch, and the ratio still rises, from 0.007039 to 0.007286. In the branch the
+horizontal peak load goes as (U* + V*)^2 / U*, which falls as the wave grows and is unbounded as
+the wave vanishes. That is issue #6253. No other invariant breaks in any cell: more weight never lowers the ratio, more current never
 raises it, more friction never lowers it, and a rougher seabed (coarse sand to clay) keeps its
 order. Six hand-calculated cells agree with the table to the rounding of the hand figures (largest
 difference 2.4e-6, relative). Twelve outputs of the Deckhand tool `stability_weight` agree with the
@@ -25,8 +28,23 @@ r = F.lookup_stability(table, ["ratio_clay", "required_clay"],
                        W_s=1800, D=0.6, Hs=5.5, Tp=12, V_ref=0.8, mu=0.5)
 r.values    # stability ratio W_s / W_required (pass if >= 1) and the required weight, N/m
 r.trusted   # False if the point is outside the grid or the cell spans the low-KC switch
+r.verified  # True if the values are a direct call at the point (every pass is)
 r.flags     # {"low_kc": False}: True means the cell is in the branch of #6253
 ```
+
+* **No unconfirmed pass.** Interpolation can put a failing pipe above 1: in the seeded sample of
+  Table 2, 3 of the 793 trusted points did (draws 28, 193 and 375; one in the low-KC branch,
+  12.98 against a direct 0.759 at one point, and two outside it, for example 1.0104 against
+  0.9917). So `lookup_stability` calls `f109_cell` at the point whenever an interpolated ratio is
+  at least 1, and returns the direct values with `verified` True. An interpolated fail is
+  returned as is: it can be a false fail, never a false pass. `verify=False` gives the raw
+  interpolation.
+* **Verdicts are never interpolated.** `stable_` and `governing_` are a boolean and a name, so
+  asking for them (the default output set includes them) makes the lookup a direct call.
+  With `verify=False` they raise `ValueError`.
+* **Only the six axes.** Any other keyword (`gamma_SC`, `depth_m`, `C_H`, ...) raises
+  `ValueError`, because the table holds it fixed; call `f109_cell` to change it. `W_s <= 0`
+  raises `ValueError`, and an unknown output raises `KeyError`.
 
 * **Axes.** `W_s` is the submerged weight, N/m. `D` is the coated outside diameter, m. `Hs` is the
   significant wave height, m, and `Tp` the peak period, s. `V_ref` is the current at 3 m above the
@@ -45,7 +63,8 @@ r.flags     # {"low_kc": False}: True means the cell is in the branch of #6253
 * **Uplift never governs.** With no passive resistance, the lateral requirement F_H/mu + F_Z is
   never below the uplift requirement F_Z, so `governing_` is `absolute_lateral` in every cell.
 * **Factored use.** The table is unfactored (gamma_SC = 1). Divide a ratio by gamma_SC for the
-  factored ratio.
+  factored ratio (passing `gamma_SC` to `lookup_stability` raises `ValueError`, so it is never
+  silently dropped).
 
 | Axis | Base values | Refined (count) |
 |---|---|---|
@@ -74,10 +93,12 @@ leaves to the user. No passive resistance, no load reduction.
 | trusted, all | 793 | 2.3 % | 87 % | 1,935 % |
 | cell spans the low-KC switch | 207 | 3.2 % | 28 % | 62 % |
 
-Table 2: Interpolation error. The large errors are all in the low-KC branch, with very weak waves
+Table 2: Interpolation error of the raw interpolation (`verify=False`). The large errors are all in the low-KC branch, with very weak waves
 (KC* below 1) and a small current. There the module's load is singular (#6253), and it bends
-sharply between V_ref = 0 and 0.125 m/s. Use a direct call there. One lookup takes about 330 µs,
-and one direct call about 770 µs.
+sharply between V_ref = 0 and 0.125 m/s. Use a direct call there. In the last build one raw
+lookup took about 400 µs and one direct call about 1,070 µs. The default lookup verified 366 of
+the 1,000 points (every interpolated pass) and then averaged about 1,090 µs, so it saves time only
+where most points fail. After verification no point of the sample passes falsely.
 
 ## What each cell calls
 
@@ -86,7 +107,7 @@ Each cell calls the module. No step of the stability check is re-implemented:
 1. `subsea.pipeline.free_span.wave_velocity.compute_wave_velocity` gives Us and Tu at the pipe
    centre (JONSWAP, linear wave theory);
 2. U* = k_U Us, with k_U = 0.5 (sqrt(2 ln tau) + 0.5772 / sqrt(2 ln tau)), tau = 10,800 s / Tu.
-   This is the expected largest of tau Rayleigh amplitudes when Us = 2 sigma. T* = Tu. These two
+   This is approximately (Gumbel) the expected largest of tau Rayleigh amplitudes when Us = 2 sigma. T* = Tu. These two
    lines are the table's own arithmetic, because the module takes U* and T* as inputs;
 3. `dnv_rp_f109.diameter_mean_current` gives V* for each roughness;
 4. `dnv_rp_f109.low_kc_horizontal_coefficient` gives C_H = 2.5 x 4 / KC* where KC* < 4;
@@ -113,7 +134,8 @@ or V_ref rises; it does not fall as mu rises.
 | more friction never lowers the ratio | 116,160 | 0 |
 
 Table 3: Invariant results. All 147,148 breaks have the cause `low_kc_current`
-(`F.break_cause`): the smaller-wave cell is low-KC with M > 1. The base grid alone gives 18,244
+(`F.break_cause`): the smaller-wave cell is low-KC with M > 1. The larger-wave cell is outside the
+branch (KC* >= 4) in 5,264 of them and has M <= 1 in 848 (never both). The base grid alone gives 18,244
 breaks, with the same cause. Without current, larger waves always lower the ratio. 57,960 cells
 are in the low-KC branch. The clay ratio is at least 1 in 66,329 cells.
 
@@ -121,7 +143,8 @@ are in the low-KC branch. The clay ratio is at least 1 in 66,329 cells.
 
 Depth 40 m, rho 1,025 kg/m3, z_ref 3 m, C_H 2.5, C_Z 1.5, KC anchor 4, gamma_SC 1. Us and Tu
 come from the module's spectral helper. The test recomputes them with its own JONSWAP integration
-and dispersion solver, and they agree to better than 1e-10, relative, for these gamma = 1 sea states
+and dispersion solver, and they agree to better than 3e-10, relative, for these gamma = 1 sea states
+(largest 2.07e-10, Tu of H5: 17.2063111920 against 17.2063111956 s)
 (and within 0.11 % for gamma 3.2 to 5, where the test normalises with 1 - 0.287 ln gamma). V* = V_ref [(1 + 1/x) ln(1 + x) - 1] / ln(1 + z_ref/z0), with x = D/z0.
 
 * **H1 (clay, KC 19).** W_s 500, D 0.5, Hs 4, Tp 11, V_ref 0.5, mu 0.6. Us = 0.445073 m/s,
@@ -170,7 +193,7 @@ disagreement. The cells are in `tests/lookup/data/f109_deckhand_cells.json`.
 |---|---|---|---|
 | Friction 0.2 on clay, 0.6 on sand (concrete-coated pipe), attributed to DNV-RP-F109 | not fixed: mu is an axis, 0.1 to 1.0 | Technical Toolboxes help, "Absolute Stability Method Analysis" (read). A second paper was found by search but could not be read (HTTP 403). | **assumed** (one source read) |
 | Seabed roughness z0: silt and clay 5e-6, fine sand 1e-5, medium sand 4e-5, coarse sand 1e-4 m | soil columns | no source read; search snippets only | **assumed** |
-| k_U = 0.5 (sqrt(2 ln tau) + 0.5772/sqrt(2 ln tau)), tau = T/Tu, T = 3 h | step 2 | Rayleigh extreme-value statistics with Us = 2 sigma (derivation); a 3 h sea state is mentioned in the Technical Toolboxes page | **assumed** |
+| k_U = 0.5 (sqrt(2 ln tau) + 0.5772/sqrt(2 ln tau)), tau = T/Tu, T = 3 h | step 2 | Rayleigh extreme-value statistics with Us = 2 sigma (Gumbel approximation of the expected maximum; at 1,000 amplitudes it gives 1.9361 against 1.9280 from integrating the exact maximum distribution); a 3 h sea state is mentioned in the Technical Toolboxes page | **assumed**, approximate |
 | T* = Tu (k_T = 1) | step 2 | none | **assumed** |
 | C_H 2.5, C_Z 1.5, KC anchor 4 | fixed | the module's own tests; not Table 3-9 or 3-10 values | not a code value |
 | gamma_SC 1 | fixed | unfactored by choice | not a code value |
