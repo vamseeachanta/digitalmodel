@@ -28,6 +28,12 @@ def test_areas_and_densities():
 
 def test_dynamic_stiffness_tenacity_and_creep():
     assert F.dynamic_stiffness_linear_mean_load(20.0, 30.0, 25.0) == pytest.approx(25.0)
+    # #5743 review: ABS (2011, upd. 2014) Section 3 Eqs. 3.1-3.2 define EA and Kr; Eq. 3.3 adds
+    # amplitude and period, so the mean-load-only form and its 50 % reference are assumptions.
+    assert "Eq. 3.2" in F.non_dimensional_stiffness.__doc__
+    doc = F.dynamic_stiffness_linear_mean_load.__doc__
+    assert "Eq. 3.3" in doc and "Assumption" in doc and "50 % MBS reference" in doc
+    assert "Sec. 2" not in F.__doc__ and "Eqs. 3.1 and 3.2" in F.__doc__
     # 1 N/tex at specific gravity 0.97 is 970 MPa
     assert F.tenacity_to_break_stress_mpa(1.0, 0.97) == pytest.approx(970.0)
     rate = F.power_law_creep_rate(30.0, 2.0e-6, 2.0)

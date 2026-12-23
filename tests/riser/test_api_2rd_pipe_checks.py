@@ -19,6 +19,8 @@ def test_principal_stresses_and_von_mises():
     assert R.von_mises_from_principal(100.0, -100.0, 0.0) == pytest.approx(100 * math.sqrt(3))
     assert R.basic_allowable_stress(450.0) == pytest.approx(300.0)
     assert R.basic_allowable_stress(450.0, 1.5) == pytest.approx(450.0)
+    # #5743 review: the errata were issued June 10, 2009 for the June 1998 first edition.
+    assert "June 10, 2009" in R.__doc__ and "1998 errata" not in R.__doc__
 
 
 def test_collapse_terms_agree_with_main_combined_value():

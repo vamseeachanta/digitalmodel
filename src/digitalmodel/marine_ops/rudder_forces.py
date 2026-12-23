@@ -63,12 +63,17 @@ def composite_area_centroid(areas: Sequence[float], centroids: Sequence[float]) 
 
 def speed_through_water(ship_speed_knots: float, current_speed_knots: float,
                         current_angle_deg: float, knot: float = KNOT) -> float:
-    """``knot * (V_s - V_c cos(theta))`` in m/s."""
+    """``knot * (V_s - V_c cos(theta))`` in m/s, from speeds in knots and an angle in degrees."""
     return knot * (ship_speed_knots - current_speed_knots * math.cos(math.radians(current_angle_deg)))
 
 
 def rudder_force(beta: float, area: float, speed: float, rudder_constant: float = 1.0) -> float:
-    """Force along the centreline ``beta A_R V^2 C_r``."""
+    """Force along the centreline ``beta A_R V^2 C_r``.
+
+    Units: ``beta`` in N s^2/m^4, ``area`` in m^2 and ``speed`` in m/s give N. A speed in
+    knots must first go through :func:`speed_through_water`: 5 m/s gives 435,000 N at
+    beta 580 and 30 m^2, while 5 kn (2.5722 m/s) gives 115,122.10 N.
+    """
     if area < 0.0 or beta < 0.0:
         raise ValueError("beta and area must be >= 0")
     return beta * area * speed**2 * rudder_constant
