@@ -15,14 +15,18 @@ Element 1300: LCF damage 1.001e-07 (200 traces of 2.5 cycles of a 6.726 MPa
 range on the m = 3 branch). The test
 `tests/specialized/ship_design/test_ship_design_seasam_combined_fatigue_by_file.py`
 checks it against that hand calculation. Element 1488 has no P1 value (N/A) in
-either file and is reported `NOT_EVALUATED`, with no damage.
+either file, and nodes 3 and 4 have no coordinates; it is reported
+`NOT_EVALUATED` (reason: nodal coordinates incomplete), with no damage.
 
 ## Element identity
 
 A trace is formed only when the element has one row in every state, with the
-same superelement and the same nodal coordinates. Otherwise the element is
-reported `NOT_EVALUATED` with the reason. The element number alone does not fix
-the material location.
+same superelement and the same 12 nodal coordinates, all present and finite.
+Otherwise the element is reported `NOT_EVALUATED` with the reason. The element
+number alone does not fix the material location. A file without the
+`Superelement` column or any coordinate column stops the run, as do two fatigue
+states with the same label. With `data: All`, every element found in any state
+is reported.
 
 The two restored files do not pass this check. Element 1300 in
 `seasam_test/MinDraft` has nodes at Z = 17.3 to 18.25; in `seasam_test/MaxDraft`
@@ -47,9 +51,12 @@ Table: restored files and their blob ids.
 
 `fatigue_data.csv` holds one row of that blob, the only row the workflow uses,
 relabelled `LEGACY-TEST archive D-Mod In Air` (archive label `ABS 2018 D-Mod In
-Air`). The other rows were unused and were dropped because their citations do
-not match their sources: for example 101 rows, 74 of them DnV and 25 BP, cite
-"Second Edition, Apr 1994", and a DnV 2010 row cites an April 2008 edition.
+Air`). The other rows were unused by the workflow and were dropped. Some of
+their citations are demonstrably wrong: 101 rows (74 DnV, 25 BP, 2 API) cite
+API RP 2A-LRFD "Second Edition, Apr 1994", which is not the source of a DnV
+or BP curve, and API's 2023 publications catalog dates edition 2 to August
+2019; a DnV 2010 row cites an April 2008 edition. The other citations were
+not checked; some match published edition dates, and two DOE rows have none.
 
 `input.yml` changes: the fixture paths point here, the MaxDraft states use the
 matched file, `fatigue_data` names the one-row table, and `stress_unit: Pa` is
