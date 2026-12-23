@@ -2749,13 +2749,16 @@ cases:
   source:
     type: standard
     ref: '49 CFR 192.309(b): in steel pipe to be operated at a hoop stress of 20 % of SMYS or more, a dent affecting
-      a longitudinal or girth weld is removed ((b)(2)); at 40 % of SMYS or more, so is a dent deeper than 2 % of
-      the nominal diameter in pipe over 12.75 in ((b)(3))'
+      a longitudinal or girth weld ((b)(2)) and, at 40 % of SMYS or more, a dent deeper than 2 % of the nominal
+      diameter in pipe over 12.75 in ((b)(3)(ii)) must be removed, unless the dent is repaired by a method that
+      reliable engineering tests and analyses show can permanently restore the serviceability of the pipe (the
+      opening sentence of 192.309(b), which applies to both provisions)'
   hand_calculation: 'Scenario (stated premise, not a function input): new construction of 24 in pipe to be operated
     at 72 % of SMYS (class 1 design factor), above both the 20 % trigger of (b)(2) and the 40 % trigger of (b)(3).
-    The dent is on a weld and 0.72/24 = 3 % > 2 % of the diameter, so both provisions require removal: REJECT.
-    Screen-only check: assess_dent takes no hoop stress, and its own 2 % OD weld screen rejects at any stress, also
-    below 20 % SMYS where 192.309(b) does not apply.'
+    The dent is on a weld, the pipe is over 12.75 in, and 0.72 in > 0.02 x 24 = 0.48 in (0.72/24 = 3 % > 2 % of the
+    diameter), so both provisions require removal unless a qualifying repair restores serviceability. This case
+    assumes no such repair: REJECT. Screen-only check: assess_dent takes no hoop stress and no repair input, and its
+    own 2 % OD weld screen rejects at any stress, also below 20 % SMYS where 192.309(b) does not apply.'
 - id: nde-pulse-peak-signed
   function: digitalmodel.nde.pulse_timing:pulse_peak_time
   call: digitalmodel.nde.pulse_timing:pulse_peak_time

@@ -181,6 +181,19 @@ def test_weld_dent_case_states_its_stress_premise():
     assert "20 %" in case["source"]["ref"] and "40 %" in case["source"]["ref"]
 
 
+def test_weld_dent_case_keeps_the_repair_exception():
+    """192.309(b) opening sentence: removal unless a qualifying repair restores serviceability."""
+    case = next(c for c in CASES if c["id"] == "dent-on-weld-3pct-reject")
+    ref, text = case["source"]["ref"], case["hand_calculation"]
+    for t in (ref, text):
+        assert "permanently restore the serviceability" in t or "qualifying repair" in t
+    assert "(b)(3)(ii)" in ref and "both provisions" in ref
+    assert "assumes no such repair" in text and "no repair input" in text
+    assert case["expected"]["verdict"] == "REJECT"
+    # (b)(3)(ii): 24 in > 12.75 in and 0.72 in > 0.02 x 24 in = 0.48 in
+    assert 0.02 * 24.0 == pytest.approx(0.48, rel=1e-12) and 0.72 > 0.48 and 24.0 > 12.75
+
+
 def test_runner_unusual_actuals():
     """NaN never passes; NumPy integers compare as numbers; a missing unit is refused."""
     assert not run._within(math.nan, 38, {"abs": 0.5})[0]
