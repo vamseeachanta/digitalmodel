@@ -11639,12 +11639,12 @@
       }
     },
     {
-      "manifest": "atlases/pile_capacity/d2698b307a18/manifest.yaml",
+      "manifest": "atlases/pile_capacity/b360d2a7f843/manifest.yaml",
       "workflow_id": "pile-capacity",
-      "recorded_code_version": "3073392f8",
+      "recorded_code_version": "e9199176c",
       "source_publication": "first-matching-artifact-publication",
       "algorithm": "ast-v2",
-      "content_fingerprint": "d2698b307a186a89fd9ca4563f2e61f16f31835d5314f3eb582e2d7ee80bed79",
+      "content_fingerprint": "b360d2a7f8432b62b6c0f3275a01a3b82e7ce640c4b2712aaaa351e7021ac4dc",
       "status": "VERIFIED",
       "basis": {
         "spec": {
@@ -11719,13 +11719,13 @@
         "src/digitalmodel/parametric/generate.py": "21c0a852dfeacfcff4eaa49bc1dc4e0df93841b40e60a103004cf56706a3c6bf",
         "examples/workflows/pile-capacity/input.yml": "e6dc14456ebb811ff946b47de1e10ed586f3725b252a1bcdbc707c7fa2590166",
         "src/digitalmodel/geotechnical/pile_capacity.py": "da31c400cb71f4c6a0157c132a6ead6a035688647f7f497f019b1b82ec8cf4e9",
-        "src/digitalmodel/geotechnical/piles.py": "32c1afa817621ea65671e1e38b95cfa9229c8858de53aed5a634d79109c775e2"
+        "src/digitalmodel/geotechnical/piles.py": "8b0a4e466c54a2f72ea32206b13feb9ab8cfbeb2988f0584848d608f8a148008"
       },
       "artifacts": {
-        "atlases/pile_capacity/d2698b307a18/manifest.yaml": "cfdb7b707ca112d907dbcffb1b84d88117eb6eea26c1a341f4621bc8a90d0b08",
-        "atlases/pile_capacity/d2698b307a18/grid.parquet": "59240554e88791a6a7089208964666717a894c63c5477a60b404683eb40a4039",
-        "atlases/pile_capacity/d2698b307a18/surrogate.json": "be9d82512b72e07f5020a81291022adef4f49d1edc7eadd56d155c5a585d4733",
-        "atlases/pile_capacity/d2698b307a18/validation.json": "3456beac8a25eba5fbe20a575e2d7acd93903243f0f1ffc6627cca282018c321"
+        "atlases/pile_capacity/b360d2a7f843/manifest.yaml": "0f1642a7217c7d0afae7a67c86c215ef1b6b1fa3f36ea1c3d17f18bc3b51629c",
+        "atlases/pile_capacity/b360d2a7f843/grid.parquet": "e910dddda67d4e79b3a0cda11fc5ab788d74b1b48db4ec3fc33ef7ff622ba3b7",
+        "atlases/pile_capacity/b360d2a7f843/surrogate.json": "d191fedcadd5454bd309a6b920857017896a1c0f58d6d284b7a7ad7f1b3d8d4a",
+        "atlases/pile_capacity/b360d2a7f843/validation.json": "3456beac8a25eba5fbe20a575e2d7acd93903243f0f1ffc6627cca282018c321"
       }
     }
   ]
