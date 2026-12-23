@@ -1,0 +1,566 @@
+{
+ "replies": {
+  "limit_base_equals_target": {
+   "args": {
+    "amount_usd": 123456.78,
+    "base_year": 2015,
+    "target_year": 2015
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "amount_money_year": 2015,
+    "amount_usd": 123456.78,
+    "factor": 1,
+    "index_path": "identity (base_year == target_year)",
+    "index_points": [
+     {
+      "component": "index_ppi_drilling",
+      "value": 374.2167,
+      "year": 2015
+     },
+     {
+      "component": "index_ppi_drilling",
+      "value": 400.1825,
+      "year": 2026
+     },
+     {
+      "component": "index_ppi_machinery",
+      "value": 267.9167,
+      "year": 2015
+     },
+     {
+      "component": "index_ppi_machinery",
+      "value": 336.447,
+      "year": 2026
+     }
+    ],
+    "provisional_years": [
+     2026
+    ],
+    "reference_year": 2026,
+    "source": {
+     "csv_sha256": "f9304ec3c04d5352466f004cfe19978f51c4f13302815aaf846d852720e7b0bf",
+     "licence": "US Government work, public domain",
+     "series": [
+      {
+       "component": "index_ppi_machinery",
+       "publisher": "U.S. Bureau of Labor Statistics via FRED",
+       "retrieval_dates": [
+        "2026-12-18"
+       ],
+       "series_id": "PCU333132333132",
+       "title": "PPI by Industry: Oil and Gas Field Machinery and Equipment (NAICS 333132) (PCU333132333132)",
+       "url": "https://fred.stlouisfed.org/series/PCU333132333132"
+      },
+      {
+       "component": "index_ppi_drilling",
+       "publisher": "U.S. Bureau of Labor Statistics via FRED",
+       "retrieval_dates": [
+        "2026-12-18"
+       ],
+       "series_id": "PCU213111213111",
+       "title": "PPI by Industry: Drilling Oil and Gas Wells (NAICS 213111) (PCU213111213111)",
+       "url": "https://fred.stlouisfed.org/series/PCU213111213111"
+      }
+     ]
+    }
+   },
+   "warnings": []
+  },
+  "limit_first_year_and_largest_amount": {
+   "args": {
+    "amount_usd": 1000000000000.0,
+    "base_year": 1998,
+    "target_year": 2026
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "amount_money_year": 2026,
+    "amount_usd": 2344445040449.896,
+    "factor": 2.3444450404498958,
+    "index_path": "(0.5*index_ppi_machinery[1998:2026]+0.5*index_ppi_drilling[1998:2026]) / (0.5*index_ppi_machinery[2026:2026]+0.5*index_ppi_drilling[2026:2026])",
+    "index_points": [
+     {
+      "component": "index_ppi_drilling",
+      "value": 154.6,
+      "year": 1998
+     },
+     {
+      "component": "index_ppi_drilling",
+      "value": 400.1825,
+      "year": 2026
+     },
+     {
+      "component": "index_ppi_machinery",
+      "value": 160.1833,
+      "year": 1998
+     },
+     {
+      "component": "index_ppi_machinery",
+      "value": 336.447,
+      "year": 2026
+     }
+    ],
+    "provisional_years": [
+     2026
+    ],
+    "reference_year": 2026,
+    "source": {
+     "csv_sha256": "f9304ec3c04d5352466f004cfe19978f51c4f13302815aaf846d852720e7b0bf",
+     "licence": "US Government work, public domain",
+     "series": [
+      {
+       "component": "index_ppi_machinery",
+       "publisher": "U.S. Bureau of Labor Statistics via FRED",
+       "retrieval_dates": [
+        "2026-12-18"
+       ],
+       "series_id": "PCU333132333132",
+       "title": "PPI by Industry: Oil and Gas Field Machinery and Equipment (NAICS 333132) (PCU333132333132)",
+       "url": "https://fred.stlouisfed.org/series/PCU333132333132"
+      },
+      {
+       "component": "index_ppi_drilling",
+       "publisher": "U.S. Bureau of Labor Statistics via FRED",
+       "retrieval_dates": [
+        "2026-12-18"
+       ],
+       "series_id": "PCU213111213111",
+       "title": "PPI by Industry: Drilling Oil and Gas Wells (NAICS 213111) (PCU213111213111)",
+       "url": "https://fred.stlouisfed.org/series/PCU213111213111"
+      }
+     ]
+    }
+   },
+   "warnings": [
+    "The 2026 index values are part-year means and provisional. They affect the factor between any two different years."
+   ]
+  },
+  "limit_zero_amount_reversed_years": {
+   "args": {
+    "amount_usd": 0,
+    "base_year": 2024,
+    "target_year": 2010
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "amount_money_year": 2010,
+    "amount_usd": 0,
+    "factor": 0.7851109186633073,
+    "index_path": "(0.5*index_ppi_machinery[2024:2026]+0.5*index_ppi_drilling[2024:2026]) / (0.5*index_ppi_machinery[2010:2026]+0.5*index_ppi_drilling[2010:2026])",
+    "index_points": [
+     {
+      "component": "index_ppi_drilling",
+      "value": 325.9333,
+      "year": 2010
+     },
+     {
+      "component": "index_ppi_drilling",
+      "value": 403.2808,
+      "year": 2024
+     },
+     {
+      "component": "index_ppi_drilling",
+      "value": 400.1825,
+      "year": 2026
+     },
+     {
+      "component": "index_ppi_machinery",
+      "value": 247.05,
+      "year": 2010
+     },
+     {
+      "component": "index_ppi_machinery",
+      "value": 323.2409,
+      "year": 2024
+     },
+     {
+      "component": "index_ppi_machinery",
+      "value": 336.447,
+      "year": 2026
+     }
+    ],
+    "provisional_years": [
+     2026
+    ],
+    "reference_year": 2026,
+    "source": {
+     "csv_sha256": "f9304ec3c04d5352466f004cfe19978f51c4f13302815aaf846d852720e7b0bf",
+     "licence": "US Government work, public domain",
+     "series": [
+      {
+       "component": "index_ppi_machinery",
+       "publisher": "U.S. Bureau of Labor Statistics via FRED",
+       "retrieval_dates": [
+        "2026-12-18"
+       ],
+       "series_id": "PCU333132333132",
+       "title": "PPI by Industry: Oil and Gas Field Machinery and Equipment (NAICS 333132) (PCU333132333132)",
+       "url": "https://fred.stlouisfed.org/series/PCU333132333132"
+      },
+      {
+       "component": "index_ppi_drilling",
+       "publisher": "U.S. Bureau of Labor Statistics via FRED",
+       "retrieval_dates": [
+        "2026-12-18"
+       ],
+       "series_id": "PCU213111213111",
+       "title": "PPI by Industry: Drilling Oil and Gas Wells (NAICS 213111) (PCU213111213111)",
+       "url": "https://fred.stlouisfed.org/series/PCU213111213111"
+      }
+     ]
+    }
+   },
+   "warnings": [
+    "The 2026 index values are part-year means and provisional. They affect the factor between any two different years."
+   ]
+  },
+  "nonlinear_reciprocal_not_endpoint_blend": {
+   "args": {
+    "amount_usd": 1000000,
+    "base_year": 2020,
+    "target_year": 2010
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "amount_money_year": 2010,
+    "amount_usd": 974214.9652110898,
+    "factor": 0.9742149652110899,
+    "index_path": "(0.5*index_ppi_machinery[2020:2026]+0.5*index_ppi_drilling[2020:2026]) / (0.5*index_ppi_machinery[2010:2026]+0.5*index_ppi_drilling[2010:2026])",
+    "index_points": [
+     {
+      "component": "index_ppi_drilling",
+      "value": 325.9333,
+      "year": 2010
+     },
+     {
+      "component": "index_ppi_drilling",
+      "value": 313.95,
+      "year": 2020
+     },
+     {
+      "component": "index_ppi_drilling",
+      "value": 400.1825,
+      "year": 2026
+     },
+     {
+      "component": "index_ppi_machinery",
+      "value": 247.05,
+      "year": 2010
+     },
+     {
+      "component": "index_ppi_machinery",
+      "value": 269.5417,
+      "year": 2020
+     },
+     {
+      "component": "index_ppi_machinery",
+      "value": 336.447,
+      "year": 2026
+     }
+    ],
+    "provisional_years": [
+     2026
+    ],
+    "reference_year": 2026,
+    "source": {
+     "csv_sha256": "f9304ec3c04d5352466f004cfe19978f51c4f13302815aaf846d852720e7b0bf",
+     "licence": "US Government work, public domain",
+     "series": [
+      {
+       "component": "index_ppi_machinery",
+       "publisher": "U.S. Bureau of Labor Statistics via FRED",
+       "retrieval_dates": [
+        "2026-12-18"
+       ],
+       "series_id": "PCU333132333132",
+       "title": "PPI by Industry: Oil and Gas Field Machinery and Equipment (NAICS 333132) (PCU333132333132)",
+       "url": "https://fred.stlouisfed.org/series/PCU333132333132"
+      },
+      {
+       "component": "index_ppi_drilling",
+       "publisher": "U.S. Bureau of Labor Statistics via FRED",
+       "retrieval_dates": [
+        "2026-12-18"
+       ],
+       "series_id": "PCU213111213111",
+       "title": "PPI by Industry: Drilling Oil and Gas Wells (NAICS 213111) (PCU213111213111)",
+       "url": "https://fred.stlouisfed.org/series/PCU213111213111"
+      }
+     ]
+    }
+   },
+   "warnings": [
+    "The 2026 index values are part-year means and provisional. They affect the factor between any two different years."
+   ]
+  },
+  "typical_2020_to_reference_year": {
+   "args": {
+    "amount_usd": 2500000,
+    "base_year": 2020,
+    "target_year": 2026
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "amount_money_year": 2026,
+    "amount_usd": 3153610.336366594,
+    "factor": 1.2614441345466376,
+    "index_path": "(0.5*index_ppi_machinery[2020:2026]+0.5*index_ppi_drilling[2020:2026]) / (0.5*index_ppi_machinery[2026:2026]+0.5*index_ppi_drilling[2026:2026])",
+    "index_points": [
+     {
+      "component": "index_ppi_drilling",
+      "value": 313.95,
+      "year": 2020
+     },
+     {
+      "component": "index_ppi_drilling",
+      "value": 400.1825,
+      "year": 2026
+     },
+     {
+      "component": "index_ppi_machinery",
+      "value": 269.5417,
+      "year": 2020
+     },
+     {
+      "component": "index_ppi_machinery",
+      "value": 336.447,
+      "year": 2026
+     }
+    ],
+    "provisional_years": [
+     2026
+    ],
+    "reference_year": 2026,
+    "source": {
+     "csv_sha256": "f9304ec3c04d5352466f004cfe19978f51c4f13302815aaf846d852720e7b0bf",
+     "licence": "US Government work, public domain",
+     "series": [
+      {
+       "component": "index_ppi_machinery",
+       "publisher": "U.S. Bureau of Labor Statistics via FRED",
+       "retrieval_dates": [
+        "2026-12-18"
+       ],
+       "series_id": "PCU333132333132",
+       "title": "PPI by Industry: Oil and Gas Field Machinery and Equipment (NAICS 333132) (PCU333132333132)",
+       "url": "https://fred.stlouisfed.org/series/PCU333132333132"
+      },
+      {
+       "component": "index_ppi_drilling",
+       "publisher": "U.S. Bureau of Labor Statistics via FRED",
+       "retrieval_dates": [
+        "2026-12-18"
+       ],
+       "series_id": "PCU213111213111",
+       "title": "PPI by Industry: Drilling Oil and Gas Wells (NAICS 213111) (PCU213111213111)",
+       "url": "https://fred.stlouisfed.org/series/PCU213111213111"
+      }
+     ]
+    }
+   },
+   "warnings": [
+    "The 2026 index values are part-year means and provisional. They affect the factor between any two different years."
+   ]
+  },
+  "typical_tool_example_2010_to_2020": {
+   "args": {
+    "amount_usd": 1000000,
+    "base_year": 2010,
+    "target_year": 2020
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "amount_money_year": 2020,
+    "amount_usd": 1026467.5002024046,
+    "factor": 1.0264675002024046,
+    "index_path": "(0.5*index_ppi_machinery[2010:2026]+0.5*index_ppi_drilling[2010:2026]) / (0.5*index_ppi_machinery[2020:2026]+0.5*index_ppi_drilling[2020:2026])",
+    "index_points": [
+     {
+      "component": "index_ppi_drilling",
+      "value": 325.9333,
+      "year": 2010
+     },
+     {
+      "component": "index_ppi_drilling",
+      "value": 313.95,
+      "year": 2020
+     },
+     {
+      "component": "index_ppi_drilling",
+      "value": 400.1825,
+      "year": 2026
+     },
+     {
+      "component": "index_ppi_machinery",
+      "value": 247.05,
+      "year": 2010
+     },
+     {
+      "component": "index_ppi_machinery",
+      "value": 269.5417,
+      "year": 2020
+     },
+     {
+      "component": "index_ppi_machinery",
+      "value": 336.447,
+      "year": 2026
+     }
+    ],
+    "provisional_years": [
+     2026
+    ],
+    "reference_year": 2026,
+    "source": {
+     "csv_sha256": "f9304ec3c04d5352466f004cfe19978f51c4f13302815aaf846d852720e7b0bf",
+     "licence": "US Government work, public domain",
+     "series": [
+      {
+       "component": "index_ppi_machinery",
+       "publisher": "U.S. Bureau of Labor Statistics via FRED",
+       "retrieval_dates": [
+        "2026-12-18"
+       ],
+       "series_id": "PCU333132333132",
+       "title": "PPI by Industry: Oil and Gas Field Machinery and Equipment (NAICS 333132) (PCU333132333132)",
+       "url": "https://fred.stlouisfed.org/series/PCU333132333132"
+      },
+      {
+       "component": "index_ppi_drilling",
+       "publisher": "U.S. Bureau of Labor Statistics via FRED",
+       "retrieval_dates": [
+        "2026-12-18"
+       ],
+       "series_id": "PCU213111213111",
+       "title": "PPI by Industry: Drilling Oil and Gas Wells (NAICS 213111) (PCU213111213111)",
+       "url": "https://fred.stlouisfed.org/series/PCU213111213111"
+      }
+     ]
+    }
+   },
+   "warnings": [
+    "The 2026 index values are part-year means and provisional. They affect the factor between any two different years."
+   ]
+  },
+  "unusual_amount_above_limit_refused": {
+   "args": {
+    "amount_usd": 1500000000000.0,
+    "base_year": 2010,
+    "target_year": 2020
+   },
+   "error": "Input refused. amount_usd: must be at most 1000000000000 USD, received 1500000000000 USD. Enter a value from 0 to 1000000000000 USD."
+  },
+  "unusual_fractional_year_refused": {
+   "args": {
+    "amount_usd": 1000,
+    "base_year": 2010.5,
+    "target_year": 2020
+   },
+   "error": "Input refused. base_year: must be a whole number, received 2010.5. Enter a whole number from 1998 to 2026."
+  },
+  "unusual_provisional_2026_year": {
+   "args": {
+    "amount_usd": 10000,
+    "base_year": 2025,
+    "target_year": 2026
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "amount_money_year": 2026,
+    "amount_usd": 10120.621682951265,
+    "factor": 1.0120621682951265,
+    "index_path": "(0.5*index_ppi_machinery[2025:2026]+0.5*index_ppi_drilling[2025:2026]) / (0.5*index_ppi_machinery[2026:2026]+0.5*index_ppi_drilling[2026:2026])",
+    "index_points": [
+     {
+      "component": "index_ppi_drilling",
+      "value": 399.9158,
+      "year": 2025
+     },
+     {
+      "component": "index_ppi_drilling",
+      "value": 400.1825,
+      "year": 2026
+     },
+     {
+      "component": "index_ppi_machinery",
+      "value": 328.7357,
+      "year": 2025
+     },
+     {
+      "component": "index_ppi_machinery",
+      "value": 336.447,
+      "year": 2026
+     }
+    ],
+    "provisional_years": [
+     2026
+    ],
+    "reference_year": 2026,
+    "source": {
+     "csv_sha256": "f9304ec3c04d5352466f004cfe19978f51c4f13302815aaf846d852720e7b0bf",
+     "licence": "US Government work, public domain",
+     "series": [
+      {
+       "component": "index_ppi_machinery",
+       "publisher": "U.S. Bureau of Labor Statistics via FRED",
+       "retrieval_dates": [
+        "2026-12-18"
+       ],
+       "series_id": "PCU333132333132",
+       "title": "PPI by Industry: Oil and Gas Field Machinery and Equipment (NAICS 333132) (PCU333132333132)",
+       "url": "https://fred.stlouisfed.org/series/PCU333132333132"
+      },
+      {
+       "component": "index_ppi_drilling",
+       "publisher": "U.S. Bureau of Labor Statistics via FRED",
+       "retrieval_dates": [
+        "2026-12-18"
+       ],
+       "series_id": "PCU213111213111",
+       "title": "PPI by Industry: Drilling Oil and Gas Wells (NAICS 213111) (PCU213111213111)",
+       "url": "https://fred.stlouisfed.org/series/PCU213111213111"
+      }
+     ]
+    }
+   },
+   "warnings": [
+    "The 2026 index values are part-year means and provisional. They affect the factor between any two different years."
+   ]
+  },
+  "unusual_year_before_coverage_refused": {
+   "args": {
+    "amount_usd": 1000,
+    "base_year": 1997,
+    "target_year": 2010
+   },
+   "error": "Input refused. base_year: must be at least 1998, received 1997. Enter a value from 1998 to 2026."
+  }
+ },
+ "schema": {
+  "additionalProperties": false,
+  "properties": {
+   "amount_usd": {
+    "maximum": 1000000000000,
+    "minimum": 0,
+    "title": "In whole US dollars, not cents, thousands or millions [USD]",
+    "type": "number"
+   },
+   "base_year": {
+    "maximum": 2026,
+    "minimum": 1998,
+    "type": "integer"
+   },
+   "target_year": {
+    "maximum": 2026,
+    "minimum": 1998,
+    "type": "integer"
+   }
+  },
+  "required": [
+   "amount_usd",
+   "base_year",
+   "target_year"
+  ],
+  "type": "object"
+ }
+}

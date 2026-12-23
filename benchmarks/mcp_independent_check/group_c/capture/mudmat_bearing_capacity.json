@@ -1,0 +1,638 @@
+{
+ "replies": {
+  "limit_eccentricity_along_length_swaps_sides": {
+   "args": {
+    "condition": "undrained",
+    "eccentricity_axis": "L",
+    "embedment_depth_m": 0,
+    "length_l_m": 6,
+    "moment_knm": 1000,
+    "submerged_unit_weight_kn_m3": 7,
+    "undrained_shear_strength_kpa": 20,
+    "vertical_load_kn": 1000,
+    "width_b_m": 5
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "bearing_factors": {
+     "nc": 5.141592653589793,
+     "ngamma": 0,
+     "nq": 1
+    },
+    "bearing_utilisation": 0.4191643638451968,
+    "depth_factors": {
+     "dc": 1,
+     "dgamma": 1,
+     "dq": 1
+    },
+    "effective_area_m2": 20,
+    "effective_length_m": 4,
+    "effective_width_m": 5,
+    "governing_check": "bearing",
+    "inclination_factors": {
+     "ic": 1,
+     "igamma": 1,
+     "iq": 1
+    },
+    "shape_factors": {
+     "sc": 1.1600000000000001,
+     "sgamma": 1,
+     "sq": 1
+    },
+    "sliding_capacity_kn": 400,
+    "sliding_utilisation": 0,
+    "ultimate_bearing_pressure_kpa": 119.28494956328322,
+    "vertical_capacity_kn": 2385.6989912656645
+   },
+   "warnings": []
+  },
+  "limit_embedment_above_width_depth_factor_held": {
+   "args": {
+    "condition": "undrained",
+    "embedment_depth_m": 3,
+    "length_l_m": 5,
+    "submerged_unit_weight_kn_m3": 6,
+    "undrained_shear_strength_kpa": 15,
+    "vertical_load_kn": 400,
+    "width_b_m": 2
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "bearing_factors": {
+     "nc": 5.141592653589793,
+     "ngamma": 0,
+     "nq": 1
+    },
+    "bearing_utilisation": 0.29715182637623094,
+    "depth_factors": {
+     "dc": 1.4,
+     "dgamma": 1,
+     "dq": 1
+    },
+    "effective_area_m2": 10,
+    "effective_length_m": 5,
+    "effective_width_m": 2,
+    "governing_check": "bearing",
+    "inclination_factors": {
+     "ic": 1,
+     "igamma": 1,
+     "iq": 1
+    },
+    "shape_factors": {
+     "sc": 1.08,
+     "sgamma": 1,
+     "sq": 1
+    },
+    "sliding_capacity_kn": 150,
+    "sliding_utilisation": 0,
+    "ultimate_bearing_pressure_kpa": 134.6113213834165,
+    "vertical_capacity_kn": 1346.113213834165
+   },
+   "warnings": [
+    "The embedment exceeds the shorter effective plan dimension. The depth factors are held at their value for a ratio of 1."
+   ]
+  },
+  "limit_horizontal_equals_sliding_resistance": {
+   "args": {
+    "condition": "undrained",
+    "embedment_depth_m": 0,
+    "horizontal_load_kn": 200,
+    "length_l_m": 4,
+    "submerged_unit_weight_kn_m3": 6,
+    "undrained_shear_strength_kpa": 25,
+    "vertical_load_kn": 500,
+    "width_b_m": 2
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "bearing_factors": {
+     "nc": 5.141592653589793,
+     "ngamma": 0,
+     "nq": 1
+    },
+    "bearing_utilisation": 0.884055749200779,
+    "depth_factors": {
+     "dc": 1,
+     "dgamma": 1,
+     "dq": 1
+    },
+    "effective_area_m2": 8,
+    "effective_length_m": 4,
+    "effective_width_m": 2,
+    "governing_check": "sliding",
+    "inclination_factors": {
+     "ic": 0.5,
+     "igamma": 1,
+     "iq": 1
+    },
+    "shape_factors": {
+     "sc": 1.1,
+     "sgamma": 1,
+     "sq": 1
+    },
+    "sliding_capacity_kn": 200,
+    "sliding_utilisation": 1,
+    "ultimate_bearing_pressure_kpa": 70.69689898685965,
+    "vertical_capacity_kn": 565.5751918948772
+   },
+   "warnings": []
+  },
+  "nonlinear_base_slides_capacity_zero": {
+   "args": {
+    "condition": "undrained",
+    "embedment_depth_m": 1,
+    "horizontal_load_kn": 201,
+    "length_l_m": 4,
+    "submerged_unit_weight_kn_m3": 6,
+    "undrained_shear_strength_kpa": 25,
+    "vertical_load_kn": 500,
+    "width_b_m": 2
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "bearing_factors": {
+     "nc": 5.141592653589793,
+     "ngamma": 0,
+     "nq": 1
+    },
+    "bearing_utilisation": null,
+    "depth_factors": {
+     "dc": 1.2,
+     "dgamma": 1,
+     "dq": 1
+    },
+    "effective_area_m2": 8,
+    "effective_length_m": 4,
+    "effective_width_m": 2,
+    "governing_check": "sliding",
+    "inclination_factors": {
+     "ic": 0,
+     "igamma": 0,
+     "iq": 0
+    },
+    "shape_factors": {
+     "sc": 1.1,
+     "sgamma": 1,
+     "sq": 1
+    },
+    "sliding_capacity_kn": 200,
+    "sliding_utilisation": 1.005,
+    "ultimate_bearing_pressure_kpa": 0,
+    "vertical_capacity_kn": 0
+   },
+   "warnings": [
+    "The horizontal load exceeds the sliding resistance of the base. The base slides, so the bearing capacity is given as zero and the bearing utilisation as null."
+   ]
+  },
+  "nonlinear_drained_cohesive_inclined_power_five": {
+   "args": {
+    "condition": "drained",
+    "effective_cohesion_kpa": 5,
+    "embedment_depth_m": 1,
+    "friction_angle_deg": 25,
+    "horizontal_load_kn": 100,
+    "length_l_m": 3,
+    "submerged_unit_weight_kn_m3": 9,
+    "vertical_load_kn": 500,
+    "width_b_m": 3
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "bearing_factors": {
+     "nc": 20.720531219083686,
+     "ngamma": 6.758296484911285,
+     "nq": 10.66214238849845
+    },
+    "bearing_utilisation": 0.23538273953934305,
+    "depth_factors": {
+     "dc": 1.1143611255209427,
+     "dgamma": 1,
+     "dq": 1.1036352205992164
+    },
+    "effective_area_m2": 9,
+    "effective_length_m": 3,
+    "effective_width_m": 3,
+    "governing_check": "sliding",
+    "inclination_factors": {
+     "ic": 0.6088157960407498,
+     "igamma": 0.5357238710239443,
+     "iq": 0.6455048768751261
+    },
+    "shape_factors": {
+     "sc": 1.5145689690947006,
+     "sgamma": 0.6,
+     "sq": 1.4663076581549985
+    },
+    "sliding_capacity_kn": 278.15382907749927,
+    "sliding_utilisation": 0.3595132964074278,
+    "ultimate_bearing_pressure_kpa": 236.02221498603012,
+    "vertical_capacity_kn": 2124.199934874271
+   },
+   "warnings": []
+  },
+  "published_em1110_hansen_drained_inclined": {
+   "args": {
+    "condition": "drained",
+    "embedment_depth_m": 2,
+    "friction_angle_deg": 30,
+    "horizontal_load_kn": 200,
+    "length_l_m": 6,
+    "submerged_unit_weight_kn_m3": 8,
+    "vertical_load_kn": 1000,
+    "width_b_m": 3
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "bearing_factors": {
+     "nc": 30.139627791519086,
+     "ngamma": 15.069813895759541,
+     "nq": 18.401122218708668
+    },
+    "bearing_utilisation": 0.16573356189621868,
+    "depth_factors": {
+     "dc": 1.203509726419454,
+     "dgamma": 1,
+     "dq": 1.1924500897298753
+    },
+    "effective_area_m2": 18,
+    "effective_length_m": 6,
+    "effective_width_m": 3,
+    "governing_check": "sliding",
+    "inclination_factors": {
+     "ic": 0.5669564603320976,
+     "igamma": 0.47042701759999994,
+     "iq": 0.5904900000000001
+    },
+    "shape_factors": {
+     "sc": 1.305264589629181,
+     "sgamma": 0.8,
+     "sq": 1.2886751345948129
+    },
+    "sliding_capacity_kn": 577.3502691896257,
+    "sliding_utilisation": 0.3464101615137755,
+    "ultimate_bearing_pressure_kpa": 335.21004991339106,
+    "vertical_capacity_kn": 6033.780898441039
+   },
+   "warnings": []
+  },
+  "published_em1110_table44_phi40": {
+   "args": {
+    "condition": "drained",
+    "embedment_depth_m": 0,
+    "friction_angle_deg": 40,
+    "length_l_m": 4,
+    "submerged_unit_weight_kn_m3": 9,
+    "vertical_load_kn": 2000,
+    "width_b_m": 4
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "bearing_factors": {
+     "nc": 75.31311424878254,
+     "ngamma": 79.5406115597299,
+     "nq": 64.19520638896577
+    },
+    "bearing_utilisation": 0.14551150471583546,
+    "depth_factors": {
+     "dc": 1,
+     "dgamma": 1,
+     "dq": 1
+    },
+    "effective_area_m2": 16,
+    "effective_length_m": 4,
+    "effective_width_m": 4,
+    "governing_check": "bearing",
+    "inclination_factors": {
+     "ic": 1,
+     "igamma": 1,
+     "iq": 1
+    },
+    "shape_factors": {
+     "sc": 1.8523775311814767,
+     "sgamma": 0.6,
+     "sq": 1.8390996311772798
+    },
+    "sliding_capacity_kn": 1678.1992623545598,
+    "sliding_utilisation": 0,
+    "ultimate_bearing_pressure_kpa": 859.0386048450829,
+    "vertical_capacity_kn": 13744.617677521326
+   },
+   "warnings": []
+  },
+  "typical_drained_interface_angle_below_phi": {
+   "args": {
+    "condition": "drained",
+    "embedment_depth_m": 1,
+    "friction_angle_deg": 35,
+    "horizontal_load_kn": 300,
+    "interface_friction_angle_deg": 20,
+    "length_l_m": 10,
+    "submerged_unit_weight_kn_m3": 8,
+    "vertical_load_kn": 3000,
+    "width_b_m": 6
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "bearing_factors": {
+     "nc": 46.12359868902067,
+     "ngamma": 33.92095007549547,
+     "nq": 33.29609149141176
+    },
+    "bearing_utilisation": 0.06797532324121948,
+    "depth_factors": {
+     "dc": 1.0437553545476461,
+     "dgamma": 1,
+     "dq": 1.0424412256938456
+    },
+    "effective_area_m2": 60,
+    "effective_length_m": 10,
+    "effective_width_m": 6,
+    "governing_check": "sliding",
+    "inclination_factors": {
+     "ic": 0.7667764037606724,
+     "igamma": 0.6956883693000002,
+     "iq": 0.7737809374999998
+    },
+    "shape_factors": {
+     "sc": 1.433133048215567,
+     "sgamma": 0.76,
+     "sq": 1.4201245229258257
+    },
+    "sliding_capacity_kn": 1091.910702798607,
+    "sliding_utilisation": 0.27474774194546225,
+    "ultimate_bearing_pressure_kpa": 735.5610479786665,
+    "vertical_capacity_kn": 44133.66287871999
+   },
+   "warnings": []
+  },
+  "typical_tool_example_inclined_eccentric": {
+   "args": {
+    "condition": "undrained",
+    "embedment_depth_m": 0.5,
+    "horizontal_load_kn": 100,
+    "length_l_m": 8,
+    "moment_knm": 200,
+    "submerged_unit_weight_kn_m3": 6,
+    "undrained_shear_strength_kpa": 10,
+    "vertical_load_kn": 800,
+    "width_b_m": 4
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "bearing_factors": {
+     "nc": 5.141592653589793,
+     "ngamma": 0,
+     "nq": 1
+    },
+    "bearing_utilisation": 0.5079213796557274,
+    "depth_factors": {
+     "dc": 1.0571428571428572,
+     "dgamma": 1,
+     "dq": 1
+    },
+    "effective_area_m2": 28,
+    "effective_length_m": 8,
+    "effective_width_m": 3.5,
+    "governing_check": "bearing",
+    "inclination_factors": {
+     "ic": 0.9008918628686365,
+     "igamma": 1,
+     "iq": 1
+    },
+    "shape_factors": {
+     "sc": 1.0875,
+     "sgamma": 1,
+     "sq": 1
+    },
+    "sliding_capacity_kn": 280,
+    "sliding_utilisation": 0.35714285714285715,
+    "ultimate_bearing_pressure_kpa": 56.2516753888062,
+    "vertical_capacity_kn": 1575.0469108865736
+   },
+   "warnings": []
+  },
+  "typical_undrained_surface_vertical": {
+   "args": {
+    "condition": "undrained",
+    "embedment_depth_m": 0,
+    "length_l_m": 8,
+    "submerged_unit_weight_kn_m3": 6,
+    "undrained_shear_strength_kpa": 10,
+    "vertical_load_kn": 800,
+    "width_b_m": 4
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "bearing_factors": {
+     "nc": 5.141592653589793,
+     "ngamma": 0,
+     "nq": 1
+    },
+    "bearing_utilisation": 0.44202787460038945,
+    "depth_factors": {
+     "dc": 1,
+     "dgamma": 1,
+     "dq": 1
+    },
+    "effective_area_m2": 32,
+    "effective_length_m": 8,
+    "effective_width_m": 4,
+    "governing_check": "bearing",
+    "inclination_factors": {
+     "ic": 1,
+     "igamma": 1,
+     "iq": 1
+    },
+    "shape_factors": {
+     "sc": 1.1,
+     "sgamma": 1,
+     "sq": 1
+    },
+    "sliding_capacity_kn": 320,
+    "sliding_utilisation": 0,
+    "ultimate_bearing_pressure_kpa": 56.55751918948773,
+    "vertical_capacity_kn": 1809.8406140636073
+   },
+   "warnings": []
+  },
+  "unusual_eccentricity_half_width_overturns": {
+   "args": {
+    "condition": "undrained",
+    "embedment_depth_m": 0,
+    "length_l_m": 8,
+    "moment_knm": 1600,
+    "submerged_unit_weight_kn_m3": 6,
+    "undrained_shear_strength_kpa": 10,
+    "vertical_load_kn": 800,
+    "width_b_m": 4
+   },
+   "error": "Input refused. The load eccentricity (moment_knm divided by vertical_load_kn) must be less than half the plan dimension along eccentricity_axis. Otherwise the foundation overturns. Received: vertical_load_kn 800 kN; moment_knm 1600 kNm. Correct the inputs named above and call again."
+  },
+  "unusual_interface_angle_above_phi_refused": {
+   "args": {
+    "condition": "drained",
+    "embedment_depth_m": 0,
+    "friction_angle_deg": 30,
+    "interface_friction_angle_deg": 35,
+    "length_l_m": 8,
+    "submerged_unit_weight_kn_m3": 9,
+    "vertical_load_kn": 800,
+    "width_b_m": 4
+   },
+   "error": "Input refused. interface_friction_angle_deg must be at most friction_angle_deg. Received: friction_angle_deg 30 deg; interface_friction_angle_deg 35 deg. Correct the inputs named above and call again."
+  },
+  "unusual_small_friction_angle_table44_phi2": {
+   "args": {
+    "condition": "drained",
+    "effective_cohesion_kpa": 10,
+    "embedment_depth_m": 0,
+    "friction_angle_deg": 2,
+    "length_l_m": 4,
+    "submerged_unit_weight_kn_m3": 9,
+    "vertical_load_kn": 2000,
+    "width_b_m": 4
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "bearing_factors": {
+     "nc": 5.631600157858748,
+     "ngamma": 0.01030126789140408,
+     "nq": 1.1966598109822755
+    },
+    "bearing_utilisation": 1.827649617904997,
+    "depth_factors": {
+     "dc": 1,
+     "dgamma": 1,
+     "dq": 1
+    },
+    "effective_area_m2": 16,
+    "effective_length_m": 4,
+    "effective_width_m": 4,
+    "governing_check": "bearing",
+    "inclination_factors": {
+     "ic": 1,
+     "igamma": 1,
+     "iq": 1
+    },
+    "shape_factors": {
+     "sc": 1.212490194161311,
+     "sgamma": 0.6,
+     "sq": 1.0349207694917477
+    },
+    "sliding_capacity_kn": 229.84153898349547,
+    "sliding_utilisation": 0,
+    "ultimate_bearing_pressure_kpa": 68.39385338163741,
+    "vertical_capacity_kn": 1094.3016541061986
+   },
+   "warnings": [
+    "The vertical load exceeds the ultimate bearing capacity."
+   ]
+  },
+  "unusual_width_above_length_refused": {
+   "args": {
+    "condition": "undrained",
+    "embedment_depth_m": 0,
+    "length_l_m": 4,
+    "submerged_unit_weight_kn_m3": 6,
+    "undrained_shear_strength_kpa": 10,
+    "vertical_load_kn": 800,
+    "width_b_m": 8
+   },
+   "error": "Input refused. width_b_m must be at most length_l_m. Received: width_b_m 8 m; length_l_m 4 m. Correct the inputs named above and call again."
+  }
+ },
+ "schema": {
+  "additionalProperties": false,
+  "properties": {
+   "condition": {
+    "enum": [
+     "undrained",
+     "drained"
+    ],
+    "title": "Undrained needs su, drained needs \u03c6"
+   },
+   "eccentricity_axis": {
+    "enum": [
+     "B",
+     "L"
+    ],
+    "title": "Default B"
+   },
+   "effective_cohesion_kpa": {
+    "maximum": 500,
+    "minimum": 0,
+    "title": "Drained, default 0 [kPa]",
+    "type": "number"
+   },
+   "embedment_depth_m": {
+    "maximum": 20,
+    "minimum": 0,
+    "title": "[m]",
+    "type": "number"
+   },
+   "friction_angle_deg": {
+    "maximum": 45,
+    "minimum": 1,
+    "title": "[deg]",
+    "type": "number"
+   },
+   "horizontal_load_kn": {
+    "maximum": 1000000,
+    "minimum": 0,
+    "title": "At base, default 0 [kN]",
+    "type": "number"
+   },
+   "interface_friction_angle_deg": {
+    "maximum": 45,
+    "minimum": 1,
+    "title": "Drained, max and default friction_angle_deg [deg]",
+    "type": "number"
+   },
+   "length_l_m": {
+    "maximum": 100,
+    "minimum": 0.1,
+    "title": "\u2265 B [m]",
+    "type": "number"
+   },
+   "moment_knm": {
+    "maximum": 10000000,
+    "minimum": -10000000,
+    "title": "At base, default 0 [kNm]",
+    "type": "number"
+   },
+   "submerged_unit_weight_kn_m3": {
+    "maximum": 15,
+    "minimum": 1,
+    "title": "[kN/m3]",
+    "type": "number"
+   },
+   "undrained_shear_strength_kpa": {
+    "maximum": 1000,
+    "minimum": 0.1,
+    "title": "[kPa]",
+    "type": "number"
+   },
+   "vertical_load_kn": {
+    "exclusiveMinimum": 0,
+    "maximum": 1000000,
+    "title": "Downward [kN]",
+    "type": "number"
+   },
+   "width_b_m": {
+    "maximum": 100,
+    "minimum": 0.1,
+    "title": "[m]",
+    "type": "number"
+   }
+  },
+  "required": [
+   "width_b_m",
+   "length_l_m",
+   "embedment_depth_m",
+   "condition",
+   "submerged_unit_weight_kn_m3",
+   "vertical_load_kn"
+  ],
+  "type": "object"
+ }
+}

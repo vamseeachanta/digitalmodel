@@ -2,7 +2,7 @@
 
 **10 of the original 11 tools fixed, 1 partly fixed, 0 unchanged.** Four new unit mistakes reversed failures without warning. A mixed-unit fatigue histogram changed 7.29 years to 6,754 years. Correct inputs also lost passing verdicts, including a stability check exactly at the stated 1% warning boundary.
 
-[Faults, inputs and returned values](review.md) · [Results by field](results.csv) · [Selected responses](observations.json) · [Next release reference cases](expected.csv)
+[Faults, inputs and returned values](review.md) · [Results by field](results.csv) · [Selected responses](observations.json) · [Next release reference cases](expected.csv) · [Group C: geotechnical, corrosion, fatigue, wells and economics](group_c/README.md)
 
 The 19 December 2026 run covered 253 cases on 34 tools, including all 170 previously captured cases, 10 prepared for previously unavailable tools and 73 new ones. The original check listed 32 tools. The service now also lists `thermal_growth` and `seabed_pressure`. Across both old and new probes, 27 tools had no findings and 7 had at least one. BSEE was previously inconclusive and passed the new checks.
 
