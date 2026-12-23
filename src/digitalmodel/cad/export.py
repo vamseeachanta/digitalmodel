@@ -21,7 +21,9 @@ that are written, with a planarity limit for float32 noise, so rounding cannot
 fold a flat polygon, and the normals of adjacent fan triangles shall lie
 within 0.02 rad of each other, in the input and as stored. Each exact coordinate (int, NumPy integer, Fraction,
 Decimal) is rounded once to binary32, not through binary64 first; text
-points and coordinates are refused, not parsed. Point
+points and coordinates (also inside a zero-dimensional NumPy array) are
+refused, not parsed; complex coordinates are refused, not truncated; a mapping
+or set is not a point. Point
 indices shall lie in 0 <= i < len(points). Areas and STL normals
 are computed from the float32 coordinates that are written, so a triangle
 that collapses on rounding (e.g. two vertices 0.01 m apart near x = 1e6 m,
@@ -47,6 +49,7 @@ import json
 import math
 import numbers
 import struct
+from collections.abc import Mapping, MappingView, Set
 from decimal import Decimal
 from fractions import Fraction
 from pathlib import Path
@@ -63,6 +66,20 @@ class CadExportError(ValueError):
 
 
 _TEXT = (str, bytes, bytearray, memoryview)
+_UNORDERED = (Mapping, Set, MappingView)
+
+
+def _scalar(x):
+    """A zero-dimensional array's contents (NumPy ``np.array(1.0)``), else ``x``.
+
+    The contents are then checked like any coordinate, so ``np.array("1")``
+    is text and ``np.array(1 + 0j)`` is complex. An array with one or more
+    dimensions is not a scalar and stays as it is, to be refused.
+    """
+    if (not isinstance(x, (numbers.Number, str, bytes)) and getattr(x, "ndim", None) == 0
+            and callable(getattr(x, "item", None))):
+        return x.item()
+    return x
 
 
 def _exact(point) -> list[Fraction]:
@@ -71,13 +88,15 @@ def _exact(point) -> list[Fraction]:
     Integers (including NumPy integer types) are taken whole, so no fixed-width
     product can overflow; Fraction and Decimal values are kept exact, so a
     collinear rational face stays collinear; any other real (float, NumPy
-    float32) through its exact binary value. A missing, text or non-finite
-    coordinate refuses the export, and so does a point that is text or not a
+    float32) through its exact binary value; a zero-dimensional array is read
+    as its contents. A missing, text, complex or non-finite coordinate refuses
+    the export, and so does a point that is text, a mapping, a set or not a
     sequence.
     """
     # Text is iterable: "010" would read as the coordinates 0, 1, 0, and
     # float("1") parses, so a str or bytes point or coordinate is refused here.
-    if point is None or isinstance(point, _TEXT):
+    # A mapping iterates its keys and a set has no order, so neither is a point.
+    if point is None or isinstance(point, _TEXT + _UNORDERED):
         raise CadExportError(f"point {point!r} is not a sequence of three numbers")
     try:
         if len(point) != 3:
@@ -86,6 +105,7 @@ def _exact(point) -> list[Fraction]:
         raise CadExportError(f"point {point!r} is not a sequence of three numbers") from exc
     out = []
     for x in point:
+        x = _scalar(x)
         if isinstance(x, _TEXT):
             raise CadExportError(f"coordinate {tuple(point)!r} is not a number")
         if isinstance(x, numbers.Integral):
@@ -99,10 +119,13 @@ def _exact(point) -> list[Fraction]:
                 raise CadExportError(f"coordinate {tuple(point)!r} is not finite")
             out.append(Fraction(x))
             continue
-        try:
-            f = float(x)
-        except (TypeError, ValueError) as exc:
-            raise CadExportError(f"coordinate {tuple(point)!r} is not a number") from exc
+        # Only a real scalar reaches float(): float() would parse text held in
+        # an array and NumPy would drop a complex value's imaginary part.
+        if isinstance(x, numbers.Complex) and not isinstance(x, numbers.Real):
+            raise CadExportError(f"coordinate {tuple(point)!r} is complex, not real")
+        if not isinstance(x, numbers.Real):
+            raise CadExportError(f"coordinate {tuple(point)!r} is not a number")
+        f = float(x)
         if not math.isfinite(f):
             raise CadExportError(f"coordinate {tuple(point)!r} is not finite")
         out.append(Fraction(f))
@@ -359,7 +382,10 @@ def surface_triangles(geometry: CadGeometry) -> tuple[list[tuple[int, int, int]]
                                      "the polygon is self-intersecting or concave")
             # Adjacent fan triangles shall lie flat against each other, input and
             # stored: the plane test alone admits a fold in a narrow polygon.
-            if prev is not None and (_folds(prev[0], n) or _folds(prev[1], n_in)):
+            if prev is not None and _folds(prev[1], n_in):
+                raise CadExportError("adjacent fan triangles fold by more than "
+                                     f"{_FOLD_TOL} rad; the input polygon is not flat")
+            if prev is not None and _folds(prev[0], n):
                 raise CadExportError("adjacent fan triangles fold by more than "
                                      f"{_FOLD_TOL} rad; the polygon is not flat as stored")
             prev = (n, n_in)

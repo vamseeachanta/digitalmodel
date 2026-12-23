@@ -591,8 +591,10 @@ def test_numpy_integer_indices_are_exported(tmp_path, writer):
 def test_refuses_malformed_triangle_coordinate(tmp_path, writer, third, match):
     """Review note. On main a standalone triangle with a short or None point
     raised struct.error; "column" drops Z from every point. Round 2, point 2:
-    the text point "010" (and b"010", NumPy text) was read as (0, 1, 0) and
-    both writers emitted a 0.5 m^2 triangle; a None point raised TypeError."""
+    the text point "010" (and NumPy text) was read as (0, 1, 0) and both
+    writers emitted a 0.5 m^2 triangle; b"010" iterates bytes, (48, 49, 48),
+    area |(1,0,0) x (48,49,48)|/2 = |(0,-48,49)|/2 = sqrt(4705)/2 = 34.2965 m^2;
+    a None point raised TypeError."""
     pts = [(0, 0, 0), (1, 0, 0), third]
     if third == "column":
         pts = [(0, 0), (1, 0), (0, 1)]
@@ -611,3 +613,73 @@ def test_numpy_int32_point_rows_are_exported(tmp_path, writer):
     pts = tuple(np.array(p, dtype=np.int32) for p in ((0, 0, 0), (1, 0, 0), (0, 1, 0)))
     info = writer(_one(pts, "triangle", range(3)), tmp_path / "tri")
     assert info.get("facets", info.get("triangles")) == 1
+
+
+def _round3_third(name):
+    np = pytest.importorskip("numpy")
+    return {
+        "np-0d-str": (0, np.array("1"), 0),
+        "np-0d-bytes": (0, np.array(b"1"), 0),
+        "complex-nan": (0, np.complex128(complex(1, float("nan"))), 0),
+        "complex-real": (0, complex(1, 0), 0),
+        "np-1d-coord": (0, np.array([1.0]), 0),
+        "dict": {0: 0, 1: 1, 2: 0},
+        "set": {0, 1, 2},
+        "dict-keys": {0: 0, 1: 1, 2: 0}.keys(),
+    }[name]
+
+
+@pytest.mark.parametrize("writer", [write_stl, write_gltf])
+@pytest.mark.parametrize("name, match", [
+    ("np-0d-str", "not a number"),
+    ("np-0d-bytes", "not a number"),
+    ("complex-nan", "not real"),
+    ("complex-real", "not real"),
+    ("np-1d-coord", "not a number"),
+    ("dict", "not a sequence"),
+    ("set", "not a sequence"),
+    ("dict-keys", "not a sequence"),
+])
+def test_refuses_round3_false_coordinates(tmp_path, writer, name, match):
+    """Round 3. Before the fix: np.array("1") and np.array(b"1") passed the
+    text check and float() parsed them to 1, so vertex 2 was (0,1,0) and both
+    writers wrote one 0.5 m^2 triangle; complex(1, nan) was cast to 1 with a
+    ComplexWarning, same 0.5 m^2 triangle; the dict {0:0, 1:1, 2:0} iterated
+    its keys, vertex 2 = (0,1,2), area |(1,0,0) x (0,1,2)|/2 = |(0,-2,1)|/2 =
+    sqrt(5)/2 = 1.118034 m^2. Each now refuses before any file is created."""
+    third = _round3_third(name)
+    with pytest.raises(CadExportError, match=match):
+        writer(_one(((0, 0, 0), (1, 0, 0), third), "triangle", range(3)), tmp_path / "face")
+    assert not (tmp_path / "face").exists()
+
+
+@pytest.mark.parametrize("writer", [write_stl, write_gltf])
+@pytest.mark.parametrize("kind", ["0d-float", "0d-int32", "float32-row", "list", "0d-object-fraction"])
+def test_numeric_point_rows_still_export(tmp_path, writer, kind):
+    """Round 3 guard: numeric rows and 0-d numeric arrays are unwrapped, not
+    refused. Hand: (0,0,0), (1,0,0), (0,1,0) is one 0.5 m^2 triangle."""
+    np = pytest.importorskip("numpy")
+    from fractions import Fraction
+
+    third = {
+        "0d-float": (0, np.array(1.0), 0),
+        "0d-int32": (0, np.array(1, dtype=np.int32), 0),
+        "float32-row": np.array((0, 1, 0), dtype=np.float32),
+        "list": [0, 1, 0],
+        "0d-object-fraction": (0, np.array(Fraction(1), dtype=object), 0),
+    }[kind]
+    info = writer(_one(((0, 0, 0), (1, 0, 0), third), "triangle", range(3)), tmp_path / "face")
+    assert info.get("facets", info.get("triangles")) == 1
+
+
+@pytest.mark.parametrize("writer", [write_stl, write_gltf])
+def test_input_only_fold_names_the_input(tmp_path, writer):
+    """Round 2 note: with h = 2**-30 every stored height rounds to 8192 (float32
+    spacing there is 2**-10), so the fold is in the input only and the message
+    shall not blame float32 storage."""
+    h = 2**-30
+    pts = ((-1, 0, 8192), (0, -h, 8192), (1, 0, 8192 + h), (0, h, 8192))
+    with pytest.raises(CadExportError, match="fold") as err:
+        writer(_one(pts, "polygon", range(4)), tmp_path / "fold")
+    assert "as stored" not in str(err.value) and "input" in str(err.value)
+    assert not (tmp_path / "fold").exists()
