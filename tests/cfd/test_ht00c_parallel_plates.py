@@ -89,7 +89,7 @@ def test_stored_record_matches_its_claims():
     assert all(r["manifest"]["solver_wall_s"] < 900 for g in res["sink"]["runs"].values() for r in g.values())
 
 
-# ------------------------------------------------------- review round 1 (Codex Acma, 22 Dec) ---
+# ------------------------------------------------------- review round 1 (22 Dec) ---
 RESULTS = ROOT / "docs/domains/cfd/runs/ht-00c-parallel-plates"
 
 
@@ -206,7 +206,7 @@ def test_sink_reduction_reports_the_inflow_split():
     assert "62 %" not in readme and "64.3 %" in readme
 
 
-# ------------------------------------------------------- review round 3 (Codex Acma, 22 Dec) ---
+# ------------------------------------------------------- review round 3 (22 Dec) ---
 def test_empty_or_colliding_filters_are_refused(monkeypatch, tmp_path):
     # point 1: an empty --spacing (an empty shell list) used to expand to the default, [(7.5, "fine")]
     for argv in (("--spacing", "--grid", "fine"), ("--spacing", "5", "--grid"),
@@ -318,7 +318,7 @@ def test_readme_states_differences_and_hypotheses_only():
     assert "side-inflow effect seen" not in readme
 
 
-# ------------------------------------------------------- review round 4 (Codex Acma, 22 Dec) ---
+# ------------------------------------------------------- review round 4 (22 Dec) ---
 @pytest.mark.parametrize("argv", [("sink", "--ra", "5", "--grid", "fine"), ("plates", "--spacing", "5", "--grid", "fine"),
                                   ("reduce", "--grid", "fine"), ("report", "--ra", "5")])
 def test_a_filter_for_the_other_part_is_refused(monkeypatch, tmp_path, argv):
@@ -408,7 +408,7 @@ def test_reduction_writes_where_doc_points(monkeypatch, tmp_path):
     assert (doc / "results.md").read_text() == "redirected" and (RESULTS / "results.md").read_text() != "redirected"
 
 
-# ------------------------------------------------------- review round 5 (Codex Acma, 22 Dec) ---
+# ------------------------------------------------------- review round 5 (22 Dec) ---
 def test_optimum_does_not_depend_on_the_order_of_the_ra_star_runs():
     # point 1: reversed keys gave 35.30143 % for both references; in increasing ln Ra* the curve
     # gives 98.89545 % (BCR) and 97.43191 % (Elenbaas); moving "50" to the end moved 2.927116
@@ -460,3 +460,58 @@ def test_a_grid_study_with_mixed_setups_is_refused(tmp_path, path, value):
     row = m.reduce_sink_case(FIX / "ht00c_sink_s7.5_coarse") | {"cells": old["cells"], "manifest": old["manifest"]}
     runs["7.5"]["coarse"] = row
     assert "gci" in m.compare_sink(m.load(), runs)["grid_study"]
+
+
+# ------------------------------------------------------------------- review round 6 (22 Dec) ---
+def test_a_run_filed_under_another_ra_star_or_spacing_is_refused():
+    # point 1: the Ra* 10 coarse run filed as Ra* 20 coarse turned Elenbaas "no" into "yes" at
+    # -12.30598 %: 3 x (0.634974 - 0.363495) / 0.633305 = 128.60107 % widened the band to 113.21794 %
+    cfg, res = m.load(), _stored()
+    plates = copy.deepcopy(res["plates"]["runs"])
+    plates["20"]["coarse"] = plates["10"]["coarse"]
+    with pytest.raises(ValueError, match="does not belong"):
+        m.compare_plates(cfg, plates)
+    # swapping the 5 and 7.5 mm medium runs turned BCR "no" into "yes" at -10.59481 %
+    # (3 x (1.17836 - 0.447312) / 1.17281 = 186.99909 %, band 167.48569 %)
+    sink = copy.deepcopy(res["sink"]["runs"])
+    sink["5"]["medium"], sink["7.5"]["medium"] = sink["7.5"]["medium"], sink["5"]["medium"]
+    with pytest.raises(ValueError, match="does not belong"):
+        m.compare_sink(cfg, sink)
+    # a run under another grid key is refused as well
+    plates = copy.deepcopy(res["plates"]["runs"])
+    plates["20"]["medium"], plates["20"]["fine"] = plates["20"]["fine"], plates["20"]["medium"]
+    with pytest.raises(ValueError, match="does not belong"):
+        m.compare_plates(cfg, plates)
+
+
+def test_a_plate_study_with_another_entry_length_is_refused(tmp_path):
+    # point 2: entry 0.03 -> 0.06 m on the Ra* 50 coarse run left the reduced row unchanged and gave
+    # 0.226811 % GCI and yes / yes from 1.184182975, 1.17990 and 1.17776
+    case = tmp_path / "ra50_coarse"
+    shutil.copytree(FIX / "ht00c_plates_ra50_coarse", case)
+    setup = json.loads((case / "case_setup.json").read_text())
+    setup["entry_length_m"] = 0.06
+    (case / "case_setup.json").write_text(json.dumps(setup))
+    stored = _stored()
+    old = stored["plates"]["runs"]["50"]["coarse"]
+    runs = copy.deepcopy(stored["plates"]["runs"])
+    runs["50"]["coarse"] = m.reduce_plate_case(case) | {"manifest": old["manifest"]}
+    with pytest.raises(ValueError, match=r"\['entry_length_m'\] differ from case.yaml"):
+        m.compare_plates(m.load(), runs)
+    # the unchanged fixture with the same stored history is accepted
+    runs["50"]["coarse"] = m.reduce_plate_case(FIX / "ht00c_plates_ra50_coarse") | {"manifest": old["manifest"]}
+    assert "gci" in m.compare_plates(m.load(), runs)["rows"]["50"]
+
+
+def test_legacy_plate_runs_are_bound_to_their_original_inputs():
+    cfg, res = m.load(), _stored()
+    runs = res["plates"]["runs"]
+    assert all("plate_inputs" not in r for g in runs.values() for r in g.values())
+    assert {q: cfg["plates"][q] for q in m.PLATE_INPUTS} == m.LEGACY_PLATE_INPUTS
+    fixture = m.reduce_plate_case(FIX / "ht00c_plates_ra50_coarse")["plate_inputs"]
+    assert fixture == m.LEGACY_PLATE_INPUTS
+    for key, value in (("prandtl", 0.7), ("height_m", 0.2), ("entry_length_m", 0.06)):
+        other = copy.deepcopy(cfg)
+        other["plates"][key] = value
+        with pytest.raises(ValueError, match="differ from case.yaml"):
+            m.compare_plates(other, runs)

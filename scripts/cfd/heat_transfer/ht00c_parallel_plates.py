@@ -374,7 +374,8 @@ def reduce_plate_case(case: Path) -> dict:
         out["heat_balance_pct"] = pct(out["Nu_b_outlet"], out["Nu_b"])
         # flow rate through the half channel over alpha (per unit depth): a Peclet number
         out["flow_over_alpha"] = sum_phi / (setup["alpha"] * setup["depth_m"])
-    return {"ra_star": setup["ra_star"], "grid": setup["grid"], "cells": setup["cells"], **out}
+    return {"ra_star": setup["ra_star"], "grid": setup["grid"], "cells": setup["cells"], **out,
+            "plate_inputs": {q: setup[q] for q in PLATE_INPUTS if q in setup}}
 
 
 # ================================================================= PART B ===
@@ -702,13 +703,45 @@ def screen(nu: float, u_num_pct: float, ref: float, u_d_pct: float) -> dict:
     return {"diff_pct": diff, "u_num_ref_pct": u_num_ref, "band_pct": band, "inside": abs(diff) <= band}
 
 
+# Physical inputs of a plate run besides Ra*: geometry (aspect ratio L/b = 10, entry 3 b), Prandtl
+# number and wall temperature difference. Every run of a grid study and of the sweep must have
+# case.yaml's values; only Ra* (through nu) and the mesh vary.
+PLATE_INPUTS = ("spacing_m", "height_m", "entry_length_m", "depth_m", "delta_t_k", "prandtl")
+# The 42 stored plate runs were reduced before plate_inputs was recorded; they were solved with the
+# plates block of case.yaml at commit dbf0afe82 (unchanged since), as the stored Ra* 50 coarse
+# case_setup.json (tests/cfd/fixtures) records.
+LEGACY_PLATE_INPUTS = {"spacing_m": 0.01, "height_m": 0.1, "entry_length_m": 0.03, "depth_m": 0.001,
+                       "delta_t_k": 10.0, "prandtl": 0.71}
+
+
+def check_member(name: str, run: dict, key: str, grid: str, value: str) -> None:
+    """A run filed under (key, grid) must be that run: a misplaced record is refused, not regrouped."""
+    if run.get("grid") != grid or value != key:
+        raise ValueError(f"{name}: the run is {value} {run.get('grid')}; it does not belong under this key")
+
+
+def check_plate_inputs(cfg: dict, runs: dict) -> None:
+    """Each plate run sits under its own Ra* and grid and solves the plate case of case.yaml."""
+    p = cfg["plates"]
+    for key, by_grid in runs.items():
+        for grid, r in by_grid.items():
+            name = f"plates Ra* {key} {grid}"
+            check_member(name, r, key, grid, ra_key(float(r["ra_star"])))
+            saved = r.get("plate_inputs", LEGACY_PLATE_INPUTS)
+            wrong = [q for q in PLATE_INPUTS if q not in saved or saved[q] != p[q]]
+            if wrong:
+                raise ValueError(f"{name}: run inputs {wrong} differ from case.yaml")
+
+
 def compare_plates(cfg: dict, runs: dict) -> dict:
     """Fine-grid Nu_b against both correlations, GCI from three grids, project screen, optimum.
 
     A row with any incomplete run (not converged, or stopped at the time limit) keeps its values
     as a diagnostic but gets no grid study, no screen verdict, and suppresses the fitted optimum.
+    A run filed under another Ra* or grid, or solved with other plate inputs, is refused.
     """
     p = cfg["plates"]
+    check_plate_inputs(cfg, runs)
     grids = grid_names(p["grids"])
     u_d = cfg["correlations"]["assumed_correlation_uncertainty_pct"]
     rows = {}
@@ -816,6 +849,7 @@ def check_sink_inputs(cfg: dict, runs: dict) -> None:
     for key, by_grid in runs.items():
         for grid, r in by_grid.items():
             name = f"sink s = {key} mm {grid}"
+            check_member(name, r, key, grid, f"{float(r['spacing_mm']):g}")
             if "gravity" not in r:
                 raise ValueError(f"{name}: run does not record its gravity")
             if not math.isclose(float(r["gravity"]), g, rel_tol=1e-9):
