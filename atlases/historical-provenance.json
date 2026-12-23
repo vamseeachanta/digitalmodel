@@ -11042,83 +11042,108 @@
       }
     },
     {
-      "manifest": "atlases/synthetic_rope_mooring_fatigue/3b4e2d68eb7d/manifest.yaml",
-      "workflow_id": "synthetic-rope-mooring-fatigue",
-      "recorded_code_version": "6f14eb085",
+      "manifest": "atlases/free_span/ee7f1afaf234/manifest.yaml",
+      "workflow_id": "free-span-f105",
+      "recorded_code_version": "45f5517ef",
       "source_publication": "first-matching-artifact-publication",
       "algorithm": "ast-v2",
-      "content_fingerprint": "3b4e2d68eb7dfbf50fe7cdbfae7a4fa38e7ff54333ffb11f3c935bf14393abde",
+      "content_fingerprint": "ee7f1afaf234051d4ca426257db1aef47970c596b66b4e390354a5db70fbc2c9",
       "status": "VERIFIED",
       "basis": {
         "spec": {
-          "physics": "log_log",
-          "response": "damage",
+          "physics": "utilization_threshold",
+          "response": "span_utilisation",
           "axes": [
             {
-              "name": "tension_range_kN",
-              "scale": "log",
+              "name": "span_length_m",
+              "scale": "linear",
               "grid": [
-                200,
-                400,
-                700,
-                1200,
-                2000,
-                3000
+                10,
+                20,
+                30,
+                40,
+                50,
+                60,
+                70
               ]
             },
             {
-              "name": "n_cycles",
-              "scale": "log",
+              "name": "od_m",
+              "scale": "linear",
               "grid": [
-                10000,
-                100000,
-                1000000,
-                10000000
+                0.2,
+                0.3,
+                0.4,
+                0.5,
+                0.6
               ]
             },
             {
-              "name": "MBL_kN",
-              "scale": "log",
+              "name": "wt_m",
+              "scale": "linear",
               "grid": [
-                5000,
-                10000,
-                20000,
-                35000,
-                50000
+                0.012,
+                0.018,
+                0.024,
+                0.03
+              ]
+            },
+            {
+              "name": "current_velocity_ms",
+              "scale": "linear",
+              "grid": [
+                0.2,
+                0.5,
+                0.8,
+                1.1,
+                1.4
               ]
             }
           ]
         },
-        "response_kwargs": {
-          "tn_intercept": 0.259,
-          "tn_slope": 13.46,
-          "mean_load_knockdown": 0.0,
-          "load_ratio": 0.3
-        },
+        "response_kwargs": {},
         "standards": [
           {
-            "id": "DNVGL-OS-E301",
-            "edition": "2018-07"
+            "id": "DNV-RP-F105",
+            "edition": "2006-02"
           }
         ],
-        "input": "examples/workflows/synthetic-rope-mooring-fatigue/input.yml",
+        "input": "examples/workflows/free-span-f105/input.yml",
         "response_sources": [
-          "src/digitalmodel/synthetic_rope_mooring_fatigue/workflow.py"
+          "src/digitalmodel/subsea/pipeline/free_span/__init__.py",
+          "src/digitalmodel/subsea/pipeline/free_span/models.py",
+          "src/digitalmodel/subsea/pipeline/free_span/span_allowable_length.py",
+          "src/digitalmodel/subsea/pipeline/free_span/span_natural_frequency.py",
+          "src/digitalmodel/subsea/pipeline/free_span/span_onset_screening.py",
+          "src/digitalmodel/subsea/pipeline/free_span/span_viv_response.py",
+          "src/digitalmodel/subsea/pipeline/free_span/span_fatigue_damage.py",
+          "src/digitalmodel/subsea/pipeline/free_span/_bilinear_sn.py",
+          "src/digitalmodel/fatigue/c203_sn_tables.py",
+          "src/digitalmodel/common/limits.py"
         ]
       },
       "sources": {
         "docs/registry/workflows.yaml": "66bb04d3426bcd43b1cffbe24046eaa27377326af89be918cb35b1210fbc02e8",
-        "docs/registry/workflows/synthetic-rope-mooring-fatigue.yaml": "eaea5c08f0f47b159acb95d153641cfd94e1b34c7a450111b079e2e4b8af52ee",
-        "src/digitalmodel/parametric/refresh.py": "6936625f6a076569ecae0d2dc195a3610c7773d50e7ebe5c43cb10feb4a0900a",
-        "src/digitalmodel/parametric/generate.py": "dcd023e36e313eae6146e9b6462ff8dfc5b2f0c7221c6391a3c3bb190a61d4ca",
-        "examples/workflows/synthetic-rope-mooring-fatigue/input.yml": "9bd61775831020a49058bf4949108932a48568e9b668811a6fef55b08c24f72d",
-        "src/digitalmodel/synthetic_rope_mooring_fatigue/workflow.py": "a4e32bc7dec1026933c243ec6d7a95fbaa5f12478b5a710a2d4d9f5a52e39677"
+        "docs/registry/workflows/free-span-f105.yaml": "33e47ed81a0a79fe16b02453be89af9744a00883a9ed33b3ea3b751611cd4db7",
+        "src/digitalmodel/parametric/refresh.py": "2f94a8ec7b530d8954f9e750ee9d2c2c1b24e1d461844a158aaac8866c929657",
+        "src/digitalmodel/parametric/generate.py": "21c0a852dfeacfcff4eaa49bc1dc4e0df93841b40e60a103004cf56706a3c6bf",
+        "examples/workflows/free-span-f105/input.yml": "8bb854982cd0e1cb0a504a890d6c6e0f073923f25c51f0b4d3628325abb2cf5b",
+        "src/digitalmodel/subsea/pipeline/free_span/__init__.py": "bc7504be8ccfd683813ff31d32403e9734f97427efd1e7aad037948e80323088",
+        "src/digitalmodel/subsea/pipeline/free_span/models.py": "526a4562c36456d8442bcc03cad6b3a092a893ec7d99a50f5f07717f08c2fe2e",
+        "src/digitalmodel/subsea/pipeline/free_span/span_allowable_length.py": "2c512772ffa7f10c30d382392d91a82f8526a057b35436f4e32411a38b135eac",
+        "src/digitalmodel/subsea/pipeline/free_span/span_natural_frequency.py": "b03b701904e271f5fea8b327db3ef73d83d6b34fda35100e9ba15e39f2688b54",
+        "src/digitalmodel/subsea/pipeline/free_span/span_onset_screening.py": "47797cdf82101f7972bc6b3a37d9c6a95aeb76e68de3be1cea797ea02751265b",
+        "src/digitalmodel/subsea/pipeline/free_span/span_viv_response.py": "442c6b54467e21a5cc270da7fed5f39e99ba0026da7862c6866ba485420009a2",
+        "src/digitalmodel/subsea/pipeline/free_span/span_fatigue_damage.py": "8e09e8ed4d85a7bebb9af271612faffbd5a240d30e3f27ccb1b8f635b5d9b646",
+        "src/digitalmodel/subsea/pipeline/free_span/_bilinear_sn.py": "bee2ed10d112c6f2908ea299cdfdc5f4bf285b6062cb8fc2d90275c2c928b4c3",
+        "src/digitalmodel/fatigue/c203_sn_tables.py": "6404edb5004a187d6c5bb4ede720c958ec4c74dcf5dd7a7d286ec1e6a83f23de",
+        "src/digitalmodel/common/limits.py": "e61d965cbea44f59bdce03642d483a9eba70af51c011ef8f0f90e80272f310db"
       },
       "artifacts": {
-        "atlases/synthetic_rope_mooring_fatigue/3b4e2d68eb7d/manifest.yaml": "89b95f59cf7322108ccd60459141f938b2168bd021edbc596cfaad202bead46c",
-        "atlases/synthetic_rope_mooring_fatigue/3b4e2d68eb7d/grid.parquet": "a0f48a65f415629a023abbe8080a2dd9fa03e52adbeaff112267c926c129d4e9",
-        "atlases/synthetic_rope_mooring_fatigue/3b4e2d68eb7d/surrogate.json": "6ca5ea517b9b7ae360767bdee5d0b50f17c3f52fd7ca45c2255654514605116d",
-        "atlases/synthetic_rope_mooring_fatigue/3b4e2d68eb7d/validation.json": "5b39e00a0d149e5446550a8e714486a0cb2a078c5e660d2c60591589c982954d"
+        "atlases/free_span/ee7f1afaf234/manifest.yaml": "22ef038da070de567a1757008027d4998cecf76df7b7cc9ec2063f7b6e46ab49",
+        "atlases/free_span/ee7f1afaf234/grid.parquet": "6a62e39d55e198e278925c94cfc04b3ff3d9bcfcd74fb58bbb736d2560eb7ff8",
+        "atlases/free_span/ee7f1afaf234/surrogate.json": "63fbb2f15878d2d7ff8739ceb889a0ec14353f683191f744a902c6f1cc03c596",
+        "atlases/free_span/ee7f1afaf234/validation.json": "38df221b80eca5d2e78571dad8be00ef2289a31865b266746b8c5b048f40c20c"
       }
     }
   ]

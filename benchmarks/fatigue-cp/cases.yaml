@@ -1810,14 +1810,13 @@ cases:
   source: {kind: textbook, ref: "as cp-fuel-current-demand-segment-bare", calc: "2 x 0.6763 = 1.3526 A"}
 
 - id: cp-fuel-ground-bed-resistance
-  known_gap: "#5790"
   module: digitalmodel.cathodic_protection
   function: design_ground_bed
   inputs: {total_current_a: {value: 5.0, unit: A}, soil_resistivity_ohm_m: {value: 30.0, unit: ohm m}}
   output: r.ground_bed_resistance_ohm
   expected: {value: 4.802785841, unit: ohm}
   tolerance: {rel: 5.0e-2}
-  source: {kind: textbook, ref: "Sunde multiple vertical anodes in line: R = rho/(2 pi N L)[ln(8L/d) - 1 + (2L/S) ln(0.656 N)] (Peabody, Control of Pipeline Corrosion, 2nd ed., Ch. 9)",
+  source: {kind: textbook, ref: "Sunde multiple vertical anodes in line: R = rho/(2 pi N L)[ln(8L/d) - 1 + (2L/S) ln(0.656 N)] (Peabody, Control of Pipeline Corrosion, 2nd ed., Ch. 7 Ground Bed Design, p. 134, Eq. (2), in ft, ohm-cm and log10; SI natural-log form per SRNL-STI-2026-00371 Rev. 0, p. 10, Eq. (1), for the anode resistance R2)",
            calc: "module's N = ceil(5/2) = 3, L 1.5 m, d 0.075 m, S = 3L = 4.5 m: 1.06103 x (4.07517 + 0.66667 x 0.67702) = 4.803 ohm"}
 
 - id: cp-fuel-rectifier-voltage

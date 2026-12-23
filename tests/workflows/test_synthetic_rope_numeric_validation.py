@@ -222,8 +222,6 @@ def test_accumulated_damage_overflow_is_rejected(cfg):
     """
     settings = cfg[MODULE]
     settings["tn_curve"]["intercept"] = 1.0
-    # A full-MBL range needs a trough at zero: mean 5 - half range 5 = minimum 0 (#2744).
-    settings["lines"][0]["min_tension_kN"] = 0.0
     settings["lines"][0]["tension_range_bins"] = [
         {"tension_range_kN": 10.0, "n_cycles": 1e308},
         {"tension_range_kN": 10.0, "n_cycles": 1e308},

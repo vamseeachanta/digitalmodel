@@ -12,9 +12,6 @@ from __future__ import annotations
 
 import csv
 import math
-import sys
-from decimal import Decimal, InvalidOperation
-from fractions import Fraction
 from pathlib import Path
 from typing import Any
 
@@ -23,14 +20,8 @@ from digitalmodel.common.limits import within_limit
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 METALLIC_MATERIALS = {"CHAIN", "STEEL-WIRE", "STEEL_WIRE", "WIRE"}
-DEFAULT_SYNTHETIC_MATERIALS = {"POLYESTER"}
-# A rope that names no fibre may be nylon or HMPE, so it needs its own models (#2744 item 4).
-ESCALATED_SYNTHETIC_MATERIALS = {"NYLON", "HMPE", "SYNTHETIC"}
-# Review R7.1: range / MBL carries up to 3 x 2^-53 relative rounding (both stated
-# values and the division), and the slope multiplies it in (range / MBL)^-slope. A
-# slope that makes this exceed 1e-9 relative (slope above about 3.0e6) is refused.
-RATIO_ROUNDING = 3.0 * 2.0**-53
-ALLOWABLE_RESOLUTION = 1e-9
+DEFAULT_SYNTHETIC_MATERIALS = {"POLYESTER", "SYNTHETIC"}
+ESCALATED_SYNTHETIC_MATERIALS = {"NYLON", "HMPE"}
 
 
 def router(cfg: dict) -> dict:
@@ -78,9 +69,6 @@ def router(cfg: dict) -> dict:
         design_life_years,
         dff,
         config_tn,
-        config_creep,
-        creep_safety_factor,
-        min_tension,
         governing,
         summaries,
         csv_path,
@@ -96,27 +84,15 @@ def _workflow_summary(
     design_life_years: float,
     dff: float,
     config_tn: dict[str, float],
-    config_creep: dict[str, float],
-    creep_safety_factor: float,
-    min_tension: dict[str, float],
     governing: dict[str, Any],
     summaries: list[dict[str, Any]],
     csv_path: Path,
     summary_path: Path,
 ) -> dict[str, Any]:
-    # Every model value used is echoed, so a reader can see which inputs set
-    # the creep and compression verdicts (#2744 item 2). ``tn_curve`` and
-    # ``creep`` are the global models; a line with its own models says so in
-    # its ``tn_curve_source`` and ``creep_source`` ("line" or "global").
     return {
         "design_life_years": design_life_years,
         "dff": dff,
         "tn_curve": config_tn,
-        "creep_safety_factor": creep_safety_factor,
-        "creep": config_creep,
-        "models_scope": "tn_curve and creep are the global models; see each line's "
-        "tn_curve_source and creep_source",
-        "min_ratio_allow": min_tension["min_ratio_allow"],
         "governing_line": governing["line_id"],
         "governing_mechanism": governing["governing_mechanism"],
         "governing_margin": governing["line_margin"],
@@ -138,19 +114,10 @@ def _evaluate_line(
     dff: float,
     creep_safety_factor: float,
 ) -> tuple[list[dict[str, Any]], dict[str, Any]]:
-    line_id, material, mbl, mean_tension, min_tension_kn, temperature = _line_inputs(line)
-    lm = mean_tension / mbl
+    line_id, material, mbl, lm, min_tension_kn, temperature = _line_inputs(line)
     tn = _tn_curve(line.get("tn_curve") or config_tn, f"{line_id} tn_curve")
     creep = _creep(line.get("creep") or config_creep, f"{line_id} creep")
-    # Review R7.3: mean / MBL is rounded before the reference ratio is subtracted, and
-    # the difference is then multiplied by decades_per_load_ratio. The exponent is
-    # computed exactly on the stated values: 3,000 / 9,000 against 0.3333333333333333
-    # at 3e16 decades is exponent -1 (margin 0.125), not 0 (margin 1.25).
-    creep_exponent = _creep_exponent(creep, mean_tension, mbl)
     bins = _tension_bins(line, line_id)
-    # The stated mean, not (mean / MBL) * MBL: the round trip can move an exact
-    # boundary (MBL 22, mean 15 -> 14.999999999999998) and refuse a valid bin.
-    _check_bins(line_id, bins, mbl, mean_tension, min_tension_kn)
     rows, total_damage = _fatigue_rows(
         line_id,
         material,
@@ -165,18 +132,14 @@ def _evaluate_line(
         material,
         temperature,
         total_damage,
-        creep_exponent,
-        _min_ratio(line_id, min_tension_kn, mbl),
+        lm,
+        min_tension_kn / mbl,
         creep,
         min_tension,
         design_life_years,
         dff,
         creep_safety_factor,
     )
-    # Which models this line used: its own, or the global ones echoed in the
-    # workflow summary (#5745 review item 4).
-    summary["tn_curve_source"] = "line" if line.get("tn_curve") else "global"
-    summary["creep_source"] = "line" if line.get("creep") else "global"
     return rows, summary
 
 
@@ -200,91 +163,7 @@ def _line_inputs(
     temperature = line.get("temperature_C")
     if temperature is not None:
         temperature = _finite_float(line, "temperature_C", f"{line_id} temperature_C")
-    _check_tension_order(line_id, mbl, mean_tension, min_tension_kn)
-    return line_id, material, mbl, mean_tension, min_tension_kn, temperature
-
-
-def _check_tension_order(
-    line_id: str, mbl: float, mean_tension: float, min_tension_kn: float
-) -> None:
-    """Refuse tensions that cannot belong to one line: 0 <= min <= mean < MBL (#2744 item 3)."""
-    if not mean_tension < mbl:
-        raise ValueError(
-            f"{line_id} mean_tension_kN ({mean_tension:g}) must be below MBL_kN ({mbl:g})"
-        )
-    if min_tension_kn > mean_tension:
-        raise ValueError(
-            f"{line_id} min_tension_kN ({min_tension_kn:g}) must not exceed "
-            f"mean_tension_kN ({mean_tension:g})"
-        )
-
-
-def _creep_exponent(creep: dict[str, float], mean_tension: float, mbl: float) -> float:
-    """(load_ratio_ref - mean / MBL) x decades_per_load_ratio, exact on the stated values."""
-    ref, decades = creep["load_ratio_ref"], creep["decades_per_load_ratio"]
-    exact = (Fraction(_stated(ref)) - Fraction(_stated(mean_tension)) / Fraction(_stated(mbl))
-             ) * Fraction(_stated(decades))
-    try:
-        return float(exact)
-    except OverflowError:
-        return math.copysign(math.inf, exact)
-
-
-def _min_ratio(line_id: str, min_tension_kn: float, mbl: float) -> float:
-    """min / MBL; a positive ratio must be a normal float (review R7.2), zero stays zero."""
-    ratio = min_tension_kn / mbl
-    if min_tension_kn > 0.0:
-        _reported(ratio, "minimum tension ratio", line_id)
-    return ratio
-
-
-def _stated(value: float) -> Decimal:
-    """The decimal value as written in the input (shortest float repr, exact)."""
-    return Decimal(repr(float(value)))
-
-
-def _check_bins(
-    line_id: str,
-    bins: list[dict[str, float]],
-    mbl: float,
-    mean_tension: float,
-    min_tension_kn: float,
-) -> None:
-    """Refuse a bin whose range, trough or peak cannot belong to the line.
-
-    Each bin is taken as symmetric about the mean tension: trough
-    ``mean - range/2`` and peak ``mean + range/2``.  A range above MBL, a trough
-    below the stated minimum tension, or a peak above MBL is refused.
-
-    The limits are inclusive and compared in decimal arithmetic on the stated
-    values (#5740 review): in binary floating point 500.2 - 500 is
-    0.19999999999998863, below a half-range of 0.2, and 100.2 + 0.4 is
-    100.60000000000001, above an MBL of 100.6, so both exact boundaries were
-    refused.  No tolerance is applied, so a range larger by a factor of
-    1 + 1e-12 is still refused.
-    """
-    mbl_d = _stated(mbl)
-    mean_d = _stated(mean_tension)
-    min_d = _stated(min_tension_kn)
-    for index, item in enumerate(bins):
-        rng = item["tension_range_kN"]
-        half_d = _stated(rng) / 2
-        if _stated(rng) > mbl_d:
-            raise ValueError(
-                f"{line_id} tension_range_kN bin {index} ({rng:g}) exceeds MBL_kN ({mbl:g})"
-            )
-        if half_d > mean_d - min_d:
-            raise ValueError(
-                f"{line_id} tension_range_kN bin {index} ({rng:g}): half the range exceeds "
-                f"mean_tension_kN - min_tension_kN ({mean_d - min_d}); "
-                "the trough would lie below the stated minimum tension"
-            )
-        if mean_d + half_d > mbl_d:
-            raise ValueError(
-                f"{line_id} tension_range_kN bin {index} ({rng:g}): the peak "
-                f"mean_tension_kN + range/2 ({mean_d + half_d}) exceeds "
-                f"MBL_kN ({mbl:g})"
-            )
+    return line_id, material, mbl, mean_tension / mbl, min_tension_kn, temperature
 
 
 def _fatigue_rows(
@@ -296,25 +175,13 @@ def _fatigue_rows(
     lm: float,
     tn: dict[str, float],
 ) -> tuple[list[dict[str, Any]], float]:
-    if tn["slope"] * RATIO_ROUNDING > ALLOWABLE_RESOLUTION:
-        raise ValueError(
-            f"synthetic_rope_mooring_fatigue {line_id} tn_curve slope {tn['slope']!r} "
-            f"amplifies the rounding of range / MBL beyond {ALLOWABLE_RESOLUTION:g} relative")
-    # Review R7.1: every factor, allowable count and bin damage must be a normal float.
-    # An allowable count that overflowed to infinity gave the governing bin zero damage.
-    knockdown = _reported(math.exp(-tn["mean_load_knockdown"] * lm),
-                          "mean-load knockdown factor", line_id)
-    a_eff = _reported(tn["intercept"] * knockdown, "knocked-down intercept", line_id)
+    a_eff = tn["intercept"] * math.exp(-tn["mean_load_knockdown"] * lm)
     rows = []
     total_damage = 0.0
     for index, item in enumerate(bins):
         normalised_range = item["tension_range_kN"] / mbl
-        try:
-            allowable_cycles = a_eff * normalised_range ** (-tn["slope"])
-        except OverflowError:
-            allowable_cycles = math.inf
-        allowable_cycles = _reported(allowable_cycles, f"bin {index} allowable cycles", line_id)
-        damage = _reported(item["n_cycles"] / allowable_cycles, f"bin {index} damage", line_id)
+        allowable_cycles = a_eff * normalised_range ** (-tn["slope"])
+        damage = item["n_cycles"] / allowable_cycles
         total_damage += damage
         rows.append(
             {
@@ -340,7 +207,7 @@ def _line_summary(
     material: str,
     temperature: float | None,
     total_damage: float,
-    creep_exponent: float,
+    lm: float,
     min_ratio: float,
     creep: dict[str, float],
     min_tension: dict[str, float],
@@ -348,33 +215,15 @@ def _line_summary(
     dff: float,
     creep_safety_factor: float,
 ) -> dict[str, Any]:
-    # Review round 5, item 1: the fatigue verdict uses the dimensionless margin
-    # 1 / (DFF x D), in which the design life cancels. Dividing two rounded
-    # lifetimes passed a 0.9918 margin at 5e-324 yr. A reported life, required
-    # life or margin that is not a normal finite float cannot be stated, so the
-    # line is refused before any verdict.
-    fatigue_life_years = _reported(design_life_years / total_damage, "fatigue life", line_id)
-    _reported(design_life_years * dff, "fatigue required life", line_id)
-    fatigue_margin = _reported(1.0 / _reported(dff * total_damage, "DFF x damage", line_id),
-                               "fatigue margin", line_id)
-    # Review R6.1: 10^-323.5 rounded to 2^-1074 before the 1e308 reference life scaled it
-    # back to a normal 4.94e-16 yr, and the line passed at 1.235 instead of failing at
-    # 0.791. The power must itself be a normal float before it is scaled.
-    try:
-        creep_power = 10.0 ** creep_exponent
-    except OverflowError:
-        creep_power = math.inf
-    creep_life_years = _reported(
-        creep["reference_life_years"] * _reported(creep_power, "creep load factor", line_id),
-        "creep life", line_id)
-    creep_required_years = _reported(design_life_years * creep_safety_factor,
-                                     "creep required life", line_id)
-    creep_margin = _reported(creep_life_years / creep_required_years, "creep margin", line_id)
-    # Review R7.2: a zero minimum is a compression failure (margin 0); a positive one
-    # is divided only as a normal float, and its margin must be normal too.
-    compression_margin = (
-        _reported(min_ratio / min_tension["min_ratio_allow"], "compression margin", line_id)
-        if min_ratio > 0.0 else 0.0)
+    fatigue_life_years = design_life_years / total_damage
+    fatigue_required_years = design_life_years * dff
+    fatigue_margin = fatigue_life_years / fatigue_required_years
+    creep_life_years = creep["reference_life_years"] * 10 ** (
+        (creep["load_ratio_ref"] - lm) * creep["decades_per_load_ratio"]
+    )
+    creep_required_years = design_life_years * creep_safety_factor
+    creep_margin = creep_life_years / creep_required_years
+    compression_margin = min_ratio / min_tension["min_ratio_allow"]
     margins = {
         "fatigue": fatigue_margin,
         "creep": creep_margin,
@@ -404,20 +253,6 @@ def _line_summary(
     return summary
 
 
-def _reported(value: float, name: str, line_id: str) -> float:
-    """``value`` when it is a normal finite float, else refuse the line.
-
-    A subnormal or infinite life has lost its precision, so a verdict built on
-    it could pass a failing line (review round 5, item 1).
-    """
-    if not sys.float_info.min <= value < math.inf:
-        raise ValueError(
-            f"synthetic_rope_mooring_fatigue {line_id} {name} {value!r} is outside "
-            "the normal float range; check the line, model, life and factor inputs"
-        )
-    return value
-
-
 def _material(line: dict[str, Any]) -> str:
     if line.get("material") is None:
         raise ValueError("synthetic_rope_mooring_fatigue material is required")
@@ -435,17 +270,14 @@ def _material(line: dict[str, Any]) -> str:
 def _validate_material_models(line: dict[str, Any], material: str) -> None:
     if material == "NYLON" and not line.get("tn_curve"):
         raise ValueError(_material_model_error(material))
-    if material in ("HMPE", "SYNTHETIC") and (
-        not line.get("tn_curve") or not line.get("creep")
-    ):
+    if material == "HMPE" and (not line.get("tn_curve") or not line.get("creep")):
         raise ValueError(_material_model_error(material))
 
 
 def _material_model_error(material: str) -> str:
     return (
         f"synthetic_rope_mooring_fatigue {material} requires a material-specific "
-        "T-N curve (and creep model for HMPE or an unnamed SYNTHETIC fibre); "
-        "escalate -- no validated default"
+        "T-N curve (and creep model for HMPE); escalate -- no validated default"
     )
 
 
@@ -534,28 +366,7 @@ def _finite_float(source: dict[str, Any], name: str, label: str) -> float:
     # both infinities. https://docs.python.org/3.11/library/math.html#math.isfinite
     if not math.isfinite(value):
         raise ValueError(error)
-    # Review R7.2: a nonzero input below the normal float range has lost its digits
-    # (3e-320 kN is stored as 6,072 x 2^-1074), and nonzero text such as "1e-325"
-    # converts to zero. Both are refused; an actual zero is kept.
-    if value == 0.0 and _nonzero_number(source.get(name)):
-        raise ValueError(f"synthetic_rope_mooring_fatigue {label} {source.get(name)!r} "
-                         "is nonzero but converts to zero")
-    if 0.0 < abs(value) < sys.float_info.min:
-        raise ValueError(f"synthetic_rope_mooring_fatigue {label} {value!r} is outside "
-                         "the normal float range")
     return value
-
-
-def _nonzero_number(raw: Any) -> bool:
-    """True when integer or numeric text ``raw`` is exactly nonzero."""
-    if isinstance(raw, int):
-        return raw != 0
-    if isinstance(raw, str):
-        try:
-            return Decimal(raw.strip()) != 0
-        except InvalidOperation:
-            return True
-    return False
 
 
 def _positive_float(source: dict[str, Any], name: str, label: str) -> float:

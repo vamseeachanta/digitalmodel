@@ -219,7 +219,8 @@ Sources for converter behaviour are
 `src/digitalmodel/solvers/orcaflex/modular_generator/builders/environment_builder.py`.
 
 Before release, verify the final outgoing report or bundle under the owner-approved
-procedure in the workspace-hub standard `docs/standards/FINAL_REPORT_VERIFICATION.md`.
+final-report verification procedure: audience and destination, exact artifact set,
+identifier decision, rights and qualification, secret checks, reviewer and verdict.
 Retain only sanitized source references; do not recover original provenance.
 
 Conversion-fidelity qualification remains separate (#2014). Native solver

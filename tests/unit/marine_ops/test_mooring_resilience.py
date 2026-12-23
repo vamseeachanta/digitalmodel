@@ -195,3 +195,23 @@ def test_safety_factor_citations_degrade_gracefully(tmp_path):
     (empty / "wikis").mkdir(parents=True)  # valid clone, no E301 page
     with pytest.warns(RuntimeWarning):
         assert safety_factor_citations(repo_root=empty) == {}
+
+
+# --- fail-closed inputs (c124 audit) -----------------------------------------
+
+@pytest.mark.parametrize("mbl", [-15000.0, 0.0, math.nan, math.inf, True, None])
+def test_invalid_mbl_is_refused_not_green(mbl):
+    cfg = MooringConfig(12, mbl, 22600, 5.0, 20.0, 60.0, 1000.0)
+    with pytest.raises((ValueError, TypeError)):
+        assess(cfg, Metocean(3.0, 11.0))
+
+
+@pytest.mark.parametrize("field,value", [
+    ("fos_intact", 0.0), ("fos_damaged", math.nan), ("fos_foundation", 0.5),
+    ("redistribution", -1.3), ("redistribution", 0.9),
+    ("dyn_tension_per_Hs_kN", -45.0), ("sn_a_D", -6.0e10), ("sn_a_D", math.nan),
+    ("sn_m", 0.0), ("design_life_years", math.nan), ("fos_intact", True),
+])
+def test_invalid_factor_is_refused_not_green(field, value):
+    with pytest.raises((ValueError, TypeError)):
+        assess(BASE, Metocean(3.0, 11.0), ResilienceFactors(**{field: value}))
