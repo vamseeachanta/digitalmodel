@@ -327,6 +327,9 @@ def depth_case(doc):
                 trials=trials)
     rounded = _scr_builder().round_values(data)
     rounded["tension"] = {key: round(value, 4) for key, value in data["tension"].items()}
+    # Three decimals: the 2000 m beam period 35.65595 s flips at four with BLAS noise of 5e-8 s.
+    rounded["beam_s"] = [round(value, 3) for value in beam]
+    rounded["string_s"] = [round(value, 3) for value in string]
     rounded["release"]["energy_residual_J"] = round(motion["energy_residual_J"], 6) + 0.0
     return rounded
 
@@ -370,7 +373,7 @@ def depth_outputs():
                       f"{failed} of the three settings exceed the assumed joint limit.", "",
                       "| Mode | Beam s | String s |", "|---:|---:|---:|"])
         for n, (beam, string) in enumerate(zip(r["beam_s"], r["string_s"]), 1):
-            lines.append(f"| {n} | {beam:.4f} | {string:.4f} |")
+            lines.append(f"| {n} | {beam:.3f} | {string:.3f} |")
         motion = r["release"]
         lines.extend(["", f"Table {2*i}. Period comparison at the base tension.", "",
                       f"Rigid EDP release at {motion['time_s']} s gives momentum "

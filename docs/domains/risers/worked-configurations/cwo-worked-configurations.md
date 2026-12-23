@@ -20,11 +20,11 @@ Table 1. Tension sensitivity relative to the middle row.
 
 | Mode | Beam s | String s |
 |---:|---:|---:|
-| 1 | 11.8151 | 15.6700 |
-| 2 | 5.9036 | 7.8350 |
-| 3 | 3.9331 | 5.2233 |
-| 4 | 2.9474 | 3.9175 |
-| 5 | 2.3559 | 3.1340 |
+| 1 | 11.815 | 15.670 |
+| 2 | 5.904 | 7.835 |
+| 3 | 3.933 | 5.223 |
+| 4 | 2.947 | 3.918 |
+| 5 | 2.356 | 3.134 |
 
 Table 2. Period comparison at the base tension.
 
@@ -46,11 +46,11 @@ Table 3. Tension sensitivity relative to the middle row.
 
 | Mode | Beam s | String s |
 |---:|---:|---:|
-| 1 | 20.0933 | 23.1061 |
-| 2 | 10.0403 | 11.5530 |
-| 3 | 6.6918 | 7.7020 |
-| 4 | 5.0177 | 5.7765 |
-| 5 | 4.0130 | 4.6212 |
+| 1 | 20.093 | 23.106 |
+| 2 | 10.040 | 11.553 |
+| 3 | 6.692 | 7.702 |
+| 4 | 5.018 | 5.777 |
+| 5 | 4.013 | 4.621 |
 
 Table 4. Period comparison at the base tension.
 
@@ -72,11 +72,11 @@ Table 5. Tension sensitivity relative to the middle row.
 
 | Mode | Beam s | String s |
 |---:|---:|---:|
-| 1 | 35.6560 | 38.4083 |
-| 2 | 17.8035 | 19.2042 |
-| 3 | 11.8656 | 12.8028 |
-| 4 | 8.8979 | 9.6021 |
-| 5 | 7.1176 | 7.6817 |
+| 1 | 35.656 | 38.408 |
+| 2 | 17.803 | 19.204 |
+| 3 | 11.866 | 12.803 |
+| 4 | 8.898 | 9.602 |
+| 5 | 7.118 | 7.682 |
 
 Table 6. Period comparison at the base tension.
 
