@@ -12,6 +12,15 @@ from dataclasses import dataclass, asdict, field, fields
 import re
 import logging
 import hashlib
+import tempfile
+from contextlib import contextmanager
+import typing
+
+try:  # one save at a time per checkpoint folder, across processes
+    import fcntl
+except ImportError:  # Windows
+    fcntl = None
+    import msvcrt
 
 logger = logging.getLogger(__name__)
 
@@ -124,6 +133,36 @@ def _reject_duplicate_names(pairs: List[tuple]) -> Dict:
     return result
 
 
+class CheckpointRecoveryError(OSError):
+    """A failed save could not put an earlier file back; its bytes are kept beside it."""
+
+
+def _check_fields(values: Dict) -> None:
+    """Raise unless every key is a ``CheckpointState`` field of its declared type.
+
+    Dataclasses do not enforce annotations, so ``processed_files=None``
+    would otherwise be written, and read back, as a checkpoint.
+    """
+    kinds = {f.name: typing.get_origin(f.type) or f.type
+             for f in fields(CheckpointState)}
+    for name, value in values.items():
+        if name not in kinds:
+            raise CheckpointDataError(f"unknown checkpoint field {name!r}")
+        if type(value) is not kinds[name] or (
+                kinds[name] is list and any(type(v) is not str for v in value)):
+            raise CheckpointDataError(
+                f"checkpoint field {name!r} holds {value!r}; expected "
+                f"{'a list of str' if kinds[name] is list else kinds[name].__name__}"
+            )
+
+
+def _read_state(path: Path) -> 'CheckpointState':
+    """The one reader for the primary, rotation and the backup."""
+    data = _load_checkpoint_json(path)
+    _check_fields(data)
+    return CheckpointState.from_dict(data)
+
+
 def _load_checkpoint_json(path: Path) -> Dict:
     with open(path, 'r', encoding='utf-8') as f:
         data = json.load(f, object_pairs_hook=_reject_duplicate_names)
@@ -205,7 +244,9 @@ class CheckpointManager:
             # a nested dataclass into a plain dict that passes the check.
             state = {f.name: getattr(self.state, f.name)
                      for f in fields(self.state)}
+            _check_fields(state)
             _check_json_value(state)
+            count = len(state['processed_files'])
 
             # Encode in full before any file is touched: an int over the
             # int-to-str digit limit or a NaN fails here, not half-written.
@@ -213,28 +254,30 @@ class CheckpointManager:
                               indent=2, allow_nan=False)
             data = text.encode('utf-8')
 
-            # Stage every file of the new generation first: the backup
-            # (the current primary, only if the reader would accept it),
-            # the primary and its checksum. Nothing is replaced until all
-            # three are written, and a failed replace is rolled back.
+            # Under the folder lock, stage every file of the new generation
+            # in private temp files: the backup (the current primary, only
+            # if the reader would accept it), the primary and its checksum.
+            # Nothing is replaced until all three are written, and a failed
+            # replace is undone by renaming the earlier files back.
             d = self.checkpoint_dir
             staged = []
-            try:
-                previous = self._valid_primary() if self.enable_backup else None
-                if previous is not None:
-                    staged.append(self._stage(d / self.BACKUP_FILE, previous))
-                staged.append(self._stage(d / self.CHECKPOINT_FILE, data))
-                staged.append(self._stage(
-                    d / self.CHECKSUM_FILE, hashlib.sha256(data).hexdigest()))
-                self._commit(staged)
-            finally:
-                for tmp, _ in staged:
-                    if tmp.exists():
-                        tmp.unlink()
+            with self._save_lock():
+                try:
+                    previous = self._valid_primary() if self.enable_backup else None
+                    if previous is not None:
+                        self._stage(d / self.BACKUP_FILE, previous, staged)
+                    self._stage(d / self.CHECKPOINT_FILE, data, staged)
+                    self._stage(d / self.CHECKSUM_FILE,
+                                hashlib.sha256(data).hexdigest(), staged)
+                    self._commit(staged)
+                finally:
+                    for tmp, _ in staged:
+                        if tmp.exists():
+                            tmp.unlink()
 
-            self._last_save_count = len(self.state.processed_files)
+            self._last_save_count = count
             
-            logger.debug(f"Checkpoint saved: {len(self.state.processed_files)} files processed")
+            logger.debug(f"Checkpoint saved: {count} files processed")
             return True
             
         except Exception as e:
@@ -266,9 +309,7 @@ class CheckpointManager:
             
             # Only this JSON is loaded; legacy pickle files are ignored.
             # Every save writes the checksum, so a missing one is refused.
-            data = _load_checkpoint_json(checkpoint_file)
-            
-            self.state = CheckpointState.from_dict(data)
+            self.state = _read_state(checkpoint_file)
             logger.info(f"Loaded checkpoint from {checkpoint_file}")
             
             # Log resume information
@@ -336,8 +377,9 @@ class CheckpointManager:
 
         Returns:
             True if the final state was saved. If the save fails, the
-            pre-completion state is restored, the checkpoint is kept as it
-            was and False is returned.
+            in-memory pre-completion state is restored, the checkpoint
+            folder is not removed and False is returned; the save's own
+            log says whether the files on disk were put back.
         """
         saved_phase = self.state.current_phase
         saved_progress = dict(self.state.progress)
@@ -349,7 +391,7 @@ class CheckpointManager:
             if not self.save(force=True):
                 self.state.current_phase = saved_phase
                 self.state.progress = saved_progress
-                logger.error("Completion not saved; checkpoint left unchanged")
+                logger.error("Completion not saved; checkpoint folder kept")
                 return False
             
             # Optionally remove checkpoint directory
@@ -445,7 +487,7 @@ class CheckpointManager:
             if not self.save(force=True):
                 self.state.phase_progress = saved_phase_progress
                 self.state.current_phase = saved_current_phase
-                logger.error("Rollback not saved; state left unchanged")
+                logger.error("Rollback not saved; in-memory state restored")
                 return False
             logger.info(f"Rolled back to phase: {self.state.current_phase}")
             return True
@@ -464,48 +506,121 @@ class CheckpointManager:
         if not checkpoint_file.exists() or not self._verify_checksum():
             return None
         try:
-            CheckpointState.from_dict(_load_checkpoint_json(checkpoint_file))
+            _read_state(checkpoint_file)
         except Exception as e:
             logger.warning(f"Current checkpoint not rotated to backup: {e}")
             return None
         return checkpoint_file.read_bytes()
 
+    @contextmanager
+    def _save_lock(self):
+        """Hold an OS lock on ``checkpoint.lock`` for one save, or refuse.
+
+        A second save on the same folder, from this process or another,
+        fails before it stages anything. The OS drops the lock if the
+        process dies, so no stale lock is left behind.
+        """
+        path = self.checkpoint_dir / 'checkpoint.lock'
+        fd = os.open(path, os.O_RDWR | os.O_CREAT, 0o644)
+        try:
+            try:
+                if fcntl:
+                    fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                else:
+                    msvcrt.locking(fd, msvcrt.LK_NBLCK, 1)
+            except OSError as e:
+                raise OSError(f"another save holds {path}") from e
+            try:
+                yield
+            finally:
+                if not fcntl:
+                    os.lseek(fd, 0, os.SEEK_SET)
+                    msvcrt.locking(fd, msvcrt.LK_UNLCK, 1)
+        finally:
+            os.close(fd)  # also drops the flock
+
     @staticmethod
-    def _stage(final: Path, content) -> tuple:
-        """Write ``content`` beside ``final`` as ``<name>.tmp``; return (tmp, final)."""
-        tmp = final.with_name(final.name + '.tmp')
+    def _stage(final: Path, content, staged: list) -> None:
+        """Write ``content`` to a private temp file beside ``final``.
+
+        The pair (tmp, final) is added to ``staged`` before anything is
+        written, so the caller removes the temp file whatever fails.
+        """
+        fd, name = tempfile.mkstemp(dir=final.parent,
+                                    prefix=final.name + '.', suffix='.tmp')
+        tmp = Path(name)
+        staged.append((tmp, final))
         if isinstance(content, str):
+            os.close(fd)
             tmp.write_text(content)
         else:
-            with open(tmp, 'wb') as f:
+            with os.fdopen(fd, 'wb') as f:
                 f.write(content)
                 f.flush()
                 os.fsync(f.fileno())
-        return tmp, final
 
     @staticmethod
     def _commit(staged: list) -> None:
         """Replace each final file with its staged copy, or none of them.
 
-        If a replace fails, the files already replaced get their earlier
-        bytes back (or are removed if they did not exist) and the error
-        is raised, so the save fails with the prior generation intact.
+        Before a file is replaced, its current inode is kept under a private
+        ``<name>.<random>.prev`` name (a hard link, or a copy where links
+        are not supported). If a replace fails, each file already replaced
+        is renamed back from its kept copy (or removed if it did not exist):
+        no live file is ever opened for writing. If renaming back fails too,
+        the kept copy stays on disk and CheckpointRecoveryError names it.
         """
-        earlier = {final: final.read_bytes() if final.exists() else None
-                   for _, final in staged}
+        kept = {}     # final -> private copy of its earlier bytes
         done = []
+        lost = set()  # kept copies that must stay on disk
         try:
             for tmp, final in staged:
+                if final.exists():
+                    kept[final] = CheckpointManager._keep(final)
                 os.replace(tmp, final)
                 done.append(final)
-        except Exception:
+        except Exception as error:
+            failures = []
             for final in reversed(done):
-                if earlier[final] is None:
-                    final.unlink()
-                else:
-                    with open(final, 'wb') as f:
-                        f.write(earlier[final])
+                try:
+                    if final in kept:
+                        os.replace(kept[final], final)
+                    else:
+                        final.unlink()
+                except Exception as e:
+                    if final in kept:
+                        lost.add(kept[final])
+                        failures.append(f"{final.name} ({e}); its earlier "
+                                        f"bytes are kept in {kept[final].name}")
+                    else:
+                        failures.append(f"{final.name} ({e})")
+            if failures:
+                raise CheckpointRecoveryError(
+                    f"save failed ({error}) and recovery failed for "
+                    + "; ".join(failures)) from error
             raise
+        finally:
+            for path in kept.values():
+                if path not in lost:
+                    path.unlink(missing_ok=True)
+
+    @staticmethod
+    def _keep(final: Path) -> Path:
+        """Keep ``final``'s current bytes under a fresh private name."""
+        fd, name = tempfile.mkstemp(dir=final.parent,
+                                    prefix=final.name + '.', suffix='.prev')
+        os.close(fd)
+        keep = Path(name)
+        try:
+            os.unlink(keep)
+            try:
+                os.link(final, keep)
+            except OSError:  # no hard links here: copy instead
+                shutil.copyfile(final, keep)
+        except BaseException:
+            keep.unlink(missing_ok=True)
+            raise
+        return keep
 
     def _load_from_backup(self) -> Optional[CheckpointState]:
         """Load from backup checkpoint."""
@@ -519,9 +634,7 @@ class CheckpointManager:
             # The backup has no checksum of its own: it is only ever a copy
             # of a primary that passed its checksum and these same checks
             # (a backup from an earlier version fails the format check).
-            data = _load_checkpoint_json(backup_file)
-            
-            self.state = CheckpointState.from_dict(data)
+            self.state = _read_state(backup_file)
             logger.info("Loaded from backup checkpoint")
             return self.state
             
