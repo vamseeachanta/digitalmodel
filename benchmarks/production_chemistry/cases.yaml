@@ -469,18 +469,20 @@ cases:
   call: digitalmodel.production_chemistry.scale_si:saturation_indices
   kwargs: {brine: {new: "digitalmodel.production_chemistry.scale_si:BrineComposition", kwargs: {na: 0.02299, cl: 0.035453, ph: 7.0}}, t_f: 77.0, p_psia: 14.7}
   outputs: {pk: "halite.pk_cond"}
-  expected: {pk: -1.5792}
+  expected: {pk: -1.5717}
   tolerance: {abs: 0.2}
-  databases: {wateq4f: -1.582, phreeqc: -1.57, llnl: -1.5855}
+  databases: {wateq4f: -1.582, phreeqc: -1.57, llnl: -1.562983}
   units: {brine: "mg/L (ion concentrations), pH (-), mole fraction (-)", t_f: "degF", p_psia: "psia", coefficients: "-", pk: "-"}
   source:
     type: published_table
     ref: "USGS PHREEQC thermodynamic databases (Parkhurst and Appelo, USGS Techniques and Methods 6-A43, 2013; database files phreeqc.dat, wateq4f.dat, llnl.dat and minteq.v4.dat as distributed by USGS), log_k and analytical expressions log K = A1 + A2 T + A3/T + A4 log10 T + A5/T^2 + A6 T^2 (T in K)"
   hand_calculation: >-
-    25 degC (77 degF), 14.7 psia. Halite log K (NaCl = Na+ + Cl-): wateq4f 1.582,
-    phreeqc.dat 1.57, llnl 1.5855 (minteq.v4 1.6025, cross-check only). Mean log K =
-    (1.582 + 1.57 + 1.5855) / 3 = 1.5792, so pK = -1.5792 (halite has no I terms in the
-    module).
+    25 degC (77 degF), 14.7 psia. Halite log K (NaCl = Na+ + Cl-): wateq4f 1.582 (log_k only),
+    phreeqc.dat 1.570 (log_k only; its analytic line is commented out), llnl from its analytical
+    expression, which takes precedence over its log_k 1.5855: -101.63 - 0.034761*298.15 +
+    2279.6/298.15 + 42.802*log10(298.15) + 35.602/298.15^2 = 1.562983 (minteq.v4 1.6025,
+    cross-check only). Mean log K = (1.582 + 1.570 + 1.562983) / 3 = 1.571661, so pK =
+    -1.5717 (halite has no I terms in the module).
 
 - id: thermo-calcite-ph-route-k-25c
   function: digitalmodel.production_chemistry.scale_si:saturation_indices
@@ -640,9 +642,9 @@ cases:
   call: digitalmodel.production_chemistry.scale_si:saturation_indices
   kwargs: {brine: {new: "digitalmodel.production_chemistry.scale_si:BrineComposition", kwargs: {hco3: 61.016, co2_mole_fraction_gas: 0.01}}, t_f: 77.0, p_psia: 100.0}
   outputs: {ph: "calcite.details.estimated_ph"}
-  expected: {ph: 5.9915}
+  expected: {ph: 5.9900}
   tolerance: {abs: 0.2}
-  databases: {wateq4f: 8.987, phreeqc: 8.987, llnl: 8.996}
+  databases: {wateq4f: 8.987002, phreeqc: 8.987228, llnl: 8.995854}
   units: {brine: "mg/L (ion concentrations), pH (-), mole fraction (-)", t_f: "degF", p_psia: "psia", coefficients: "-", ph: "pH"}
   source:
     type: published_table
@@ -650,19 +652,21 @@ cases:
   hand_calculation: >-
     25 degC (77 degF), 100 psia, CO2 fraction 0.01 so fCO2 = 1 psia; HCO3 1e-3 mol/L. pH =
     log10(mHCO3/fCO2) + pKH + pK1 + log10(14.69595 psia/atm) (PHREEQC gas constants are
-    referenced to 1 atm) with pKH + pK1 + 1.167 = 8.987 (phreeqc.dat and wateq4f, same
-    carbonate constants) and 8.996 (llnl CO2(g) + H2O = H+ + HCO3-); mean 8.991; pH = -3 +
-    8.991 = 5.991. Activity corrections at I = 5e-4 are about
-    0.01.
+    referenced to 1 atm; log10(14.69595) = 1.167198). Each database evaluated with its
+    analytical expressions at T = 298.15 K: wateq4f log K(CO3-2 + 2H+ = CO2) - log K(CO3-2 + H+ =
+    HCO3-) - log K(CO2(g) = CO2, wateq4f expression) + 1.167198 = 8.987002; phreeqc.dat the same
+    aqueous terms with its own CO2(g) expression = 8.987228; llnl 1.167198 - log K(CO2(g) +
+    H2O = H+ + HCO3-) = 8.995854. Mean of the three = (8.987002 + 8.987228 + 8.995854) / 3 =
+    8.990028; pH = 8.990028 - 3 = 5.990028. Activity corrections at I = 5e-4 are about 0.01.
 
 - id: thermo-estimated-ph-60c
   function: digitalmodel.production_chemistry.scale_si:saturation_indices
   call: digitalmodel.production_chemistry.scale_si:saturation_indices
   kwargs: {brine: {new: "digitalmodel.production_chemistry.scale_si:BrineComposition", kwargs: {hco3: 61.016, co2_mole_fraction_gas: 0.01}}, t_f: 140.0, p_psia: 100.0}
   outputs: {ph: "calcite.details.estimated_ph"}
-  expected: {ph: 6.2344}
+  expected: {ph: 6.2368}
   tolerance: {abs: 0.2}
-  databases: {wateq4f: 9.242, phreeqc: 9.242, llnl: 9.227}
+  databases: {wateq4f: 9.241483, phreeqc: 9.241462, llnl: 9.227335}
   units: {brine: "mg/L (ion concentrations), pH (-), mole fraction (-)", t_f: "degF", p_psia: "psia", coefficients: "-", ph: "pH"}
   source:
     type: published_table
@@ -670,10 +674,12 @@ cases:
   hand_calculation: >-
     60 degC (140 degF), 100 psia, CO2 fraction 0.01 so fCO2 = 1 psia; HCO3 1e-3 mol/L. pH =
     log10(mHCO3/fCO2) + pKH + pK1 + log10(14.69595 psia/atm) (PHREEQC gas constants are
-    referenced to 1 atm) with pKH + pK1 + 1.167 = 9.242 (phreeqc.dat and wateq4f, same
-    carbonate constants) and 9.227 (llnl CO2(g) + H2O = H+ + HCO3-); mean 9.234; pH = -3 +
-    9.234 = 6.234. Activity corrections at I = 5e-4 are about
-    0.01.
+    referenced to 1 atm; log10(14.69595) = 1.167198). Each database evaluated with its
+    analytical expressions at T = 333.15 K: wateq4f log K(CO3-2 + 2H+ = CO2) - log K(CO3-2 + H+ =
+    HCO3-) - log K(CO2(g) = CO2, wateq4f expression) + 1.167198 = 9.241483; phreeqc.dat the same
+    aqueous terms with its own CO2(g) expression = 9.241462; llnl 1.167198 - log K(CO2(g) +
+    H2O = H+ + HCO3-) = 9.227335. Mean of the three = (9.241483 + 9.241462 + 9.227335) / 3 =
+    9.236760; pH = 9.236760 - 3 = 6.236760. Activity corrections at I = 5e-4 are about 0.01.
 
 - id: thermo-estimated-ph-100c
   function: digitalmodel.production_chemistry.scale_si:saturation_indices
@@ -681,9 +687,9 @@ cases:
   call: digitalmodel.production_chemistry.scale_si:saturation_indices
   kwargs: {brine: {new: "digitalmodel.production_chemistry.scale_si:BrineComposition", kwargs: {hco3: 61.016, co2_mole_fraction_gas: 0.01}}, t_f: 212.0, p_psia: 100.0}
   outputs: {ph: "calcite.details.estimated_ph"}
-  expected: {ph: 6.5435}
+  expected: {ph: 6.5533}
   tolerance: {abs: 0.2}
-  databases: {wateq4f: 9.573, phreeqc: 9.573, llnl: 9.514}
+  databases: {wateq4f: 9.572970, phreeqc: 9.573028, llnl: 9.513926}
   units: {brine: "mg/L (ion concentrations), pH (-), mole fraction (-)", t_f: "degF", p_psia: "psia", coefficients: "-", ph: "pH"}
   source:
     type: published_table
@@ -691,10 +697,12 @@ cases:
   hand_calculation: >-
     100 degC (212 degF), 100 psia, CO2 fraction 0.01 so fCO2 = 1 psia; HCO3 1e-3 mol/L. pH =
     log10(mHCO3/fCO2) + pKH + pK1 + log10(14.69595 psia/atm) (PHREEQC gas constants are
-    referenced to 1 atm) with pKH + pK1 + 1.167 = 9.573 (phreeqc.dat and wateq4f, same
-    carbonate constants) and 9.514 (llnl CO2(g) + H2O = H+ + HCO3-); mean 9.543; pH = -3 +
-    9.543 = 6.543. Activity corrections at I = 5e-4 are about
-    0.01.
+    referenced to 1 atm; log10(14.69595) = 1.167198). Each database evaluated with its
+    analytical expressions at T = 373.15 K: wateq4f log K(CO3-2 + 2H+ = CO2) - log K(CO3-2 + H+ =
+    HCO3-) - log K(CO2(g) = CO2, wateq4f expression) + 1.167198 = 9.572970; phreeqc.dat the same
+    aqueous terms with its own CO2(g) expression = 9.573028; llnl 1.167198 - log K(CO2(g) +
+    H2O = H+ + HCO3-) = 9.513926. Mean of the three = (9.572970 + 9.573028 + 9.513926) / 3 =
+    9.553308; pH = 9.553308 - 3 = 6.553308. Activity corrections at I = 5e-4 are about 0.01.
 
 - id: thermo-estimated-ph-150c
   function: digitalmodel.production_chemistry.scale_si:saturation_indices
@@ -702,9 +710,9 @@ cases:
   call: digitalmodel.production_chemistry.scale_si:saturation_indices
   kwargs: {brine: {new: "digitalmodel.production_chemistry.scale_si:BrineComposition", kwargs: {hco3: 61.016, co2_mole_fraction_gas: 0.01}}, t_f: 302.0, p_psia: 100.0}
   outputs: {ph: "calcite.details.estimated_ph"}
-  expected: {ph: 6.9649}
+  expected: {ph: 6.9798}
   tolerance: {abs: 0.2}
-  databases: {wateq4f: 10.01, phreeqc: 10.01, llnl: 9.92}
+  databases: {wateq4f: 10.010136, phreeqc: 10.009089, llnl: 9.920208}
   units: {brine: "mg/L (ion concentrations), pH (-), mole fraction (-)", t_f: "degF", p_psia: "psia", coefficients: "-", ph: "pH"}
   source:
     type: published_table
@@ -712,10 +720,12 @@ cases:
   hand_calculation: >-
     150 degC (302 degF), 100 psia, CO2 fraction 0.01 so fCO2 = 1 psia; HCO3 1e-3 mol/L. pH =
     log10(mHCO3/fCO2) + pKH + pK1 + log10(14.69595 psia/atm) (PHREEQC gas constants are
-    referenced to 1 atm) with pKH + pK1 + 1.167 = 10.010 (phreeqc.dat and wateq4f, same
-    carbonate constants) and 9.920 (llnl CO2(g) + H2O = H+ + HCO3-); mean 9.965; pH = -3 +
-    9.965 = 6.965. Activity corrections at I = 5e-4 are about
-    0.01.
+    referenced to 1 atm; log10(14.69595) = 1.167198). Each database evaluated with its
+    analytical expressions at T = 423.15 K: wateq4f log K(CO3-2 + 2H+ = CO2) - log K(CO3-2 + H+ =
+    HCO3-) - log K(CO2(g) = CO2, wateq4f expression) + 1.167198 = 10.010136; phreeqc.dat the same
+    aqueous terms with its own CO2(g) expression = 10.009089; llnl 1.167198 - log K(CO2(g) +
+    H2O = H+ + HCO3-) = 9.920208. Mean of the three = (10.010136 + 10.009089 + 9.920208) / 3 =
+    9.979811; pH = 9.979811 - 3 = 6.979811. Activity corrections at I = 5e-4 are about 0.01.
 
 - id: thermo-anhydrite-pk-150c
   function: digitalmodel.production_chemistry.scale_si:saturation_indices

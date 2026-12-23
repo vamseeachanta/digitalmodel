@@ -144,13 +144,56 @@ def _thermo_shift(case_id):
 
 @pytest.mark.parametrize("case", _usgs_thermo_cases(), ids=lambda c: c["id"])
 def test_thermo_expectation_is_the_database_mean(case):
-    """Expected = mean of the distinct listed database values + stated shift
-    (wateq4f and phreeqc.dat share carbonate constants, so the gas-route pH
-    averages two compilations). Catches a basis error such as bar vs atm
-    (log10 1.01325 = 0.0057)."""
-    mean = sum(set(case["databases"].values())) / len(set(case["databases"].values()))
+    """Expected = mean of all three listed database values + stated shift.
+    Coincident values are not deduplicated: wateq4f and phreeqc.dat share the
+    aqueous carbonate terms but each has its own CO2(g) expression. Catches a
+    basis error such as bar vs atm (log10 1.01325 = 0.0057)."""
+    values = [case["databases"][name] for name in THERMO_DATABASES]
+    mean = sum(values) / len(values)
     (expected,) = case["expected"].values()
     assert expected == pytest.approx(mean + _thermo_shift(case["id"]), abs=1.5e-3)
+
+
+def _analytic(coefficients, t_k):
+    """USGS PHREEQC analytical expression, log K = A1 + A2 T + A3/T + A4 log10 T
+    + A5/T^2 + A6 T^2 (T in K); missing trailing terms are zero."""
+    a1, a2, a3, a4, a5, a6 = (list(coefficients) + [0.0] * 6)[:6]
+    return a1 + a2 * t_k + a3 / t_k + a4 * math.log10(t_k) + a5 / t_k**2 + a6 * t_k**2
+
+
+# Coefficients as printed in the USGS database files (phreeqc3 repository).
+_CO2_AQ = (464.1965, 0.09344813, -26986.16, -165.75951, 2248628.9)  # CO3-2 + 2H+ = CO2 + H2O
+_HCO3 = (107.8871, 0.03252849, -5151.79, -38.92561, 563713.9)  # CO3-2 + H+ = HCO3-
+_CO2G_WATEQ4F = (108.3865, 0.01985076, -6919.53, -40.45154, 669365.0)  # CO2(g) = CO2
+_CO2G_PHREEQC = (10.5624, -2.3547e-2, -3972.8, 0.0, 5.8746e5, 1.9194e-5)  # CO2(g) = CO2
+_CO2G_LLNL = (-85.938, -3.0431e-2, 2070.2, 32.427, 32.328)  # CO2(g) + H2O = H+ + HCO3-
+_HALITE_LLNL = (-101.63, -0.034761, 2279.6, 42.802, 35.602)  # supersedes llnl log_k 1.5855
+_PSIA_PER_ATM = math.log10(14.69595)
+
+
+@pytest.mark.parametrize("t_c", [25, 60, 100, 150])
+def test_estimated_ph_databases_match_analytic_expressions(t_c):
+    """The three keyed values of each estimated-pH case are pKH + pK1 + log10
+    14.69595 from each database's own expressions, to 1e-5 (rounded values
+    such as 10.010 for both wateq4f and phreeqc.dat at 150 degC fail)."""
+    t_k = t_c + 273.15
+    aqueous = _analytic(_CO2_AQ, t_k) - _analytic(_HCO3, t_k)
+    reference = {
+        "wateq4f": aqueous - _analytic(_CO2G_WATEQ4F, t_k) + _PSIA_PER_ATM,
+        "phreeqc": aqueous - _analytic(_CO2G_PHREEQC, t_k) + _PSIA_PER_ATM,
+        "llnl": _PSIA_PER_ATM - _analytic(_CO2G_LLNL, t_k),
+    }
+    (case,) = [c for c in CASES if c["id"] == f"thermo-estimated-ph-{t_c}c"]
+    for name, value in reference.items():
+        assert case["databases"][name] == pytest.approx(value, abs=1e-5), name
+
+
+def test_halite_llnl_uses_analytic_expression():
+    """llnl halite gives both log_k 1.5855 and an analytical expression; the
+    expression takes precedence (USGS PHREEQC manual), 1.562983 at 25 degC."""
+    (case,) = [c for c in CASES if c["id"] == "thermo-halite-pk-25c"]
+    assert -case["databases"]["llnl"] == pytest.approx(_analytic(_HALITE_LLNL, 298.15), abs=1e-5)
+    assert case["expected"]["pk"] == pytest.approx(-(1.582 + 1.570 + 1.562983112) / 3, abs=1e-4)
 
 
 def test_oil_exemption_cases_are_not_scored():
