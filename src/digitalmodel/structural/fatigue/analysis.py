@@ -31,6 +31,7 @@ from typing import Dict, Optional, Union, Tuple, List, Literal, Any
 from dataclasses import dataclass, field
 from pathlib import Path
 import logging
+import copy
 import math
 import json
 from datetime import datetime
@@ -427,7 +428,8 @@ class FatigueAnalysisEngine:
         results = {
             'analysis_type': 'time_domain',
             'timestamp': datetime.now().isoformat(),
-            'configuration': self.config,
+            # A copy: a later change to self.config must not alter this result (#5925 review).
+            'configuration': copy.copy(self.config),
             'input_statistics': {
                 'n_points': len(stress),
                 'duration': float(time[-1] - time[0]) if len(time) > 1 else 0.0,
@@ -529,7 +531,8 @@ class FatigueAnalysisEngine:
         results = {
             'analysis_type': 'frequency_domain',
             'timestamp': datetime.now().isoformat(),
-            'configuration': self.config,
+            # A copy: a later change to self.config must not alter this result (#5925 review).
+            'configuration': copy.copy(self.config),
             'input_statistics': {
                 'frequency_range': (float(frequency[0]), float(frequency[-1])),
                 'n_frequency_points': len(frequency),

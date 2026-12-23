@@ -103,6 +103,38 @@ def test_any_writer_uses_the_results_target(target_type):
         assert lines["Safety Factor:"] == f"{sf:.7f}"
 
 
+def test_reusing_the_calculator_keeps_an_earlier_results_target():
+    # The second reader's round-4 repro: changing the calculator's target for
+    # a later run must not change the target an earlier result reports with.
+    calc = FatigueAnalysisEngine(FatigueAnalysisConfig(safety_factor_target=1.0047))
+    writer = FatigueAnalysisEngine(FatigueAnalysisConfig(safety_factor_target=1.0047))
+    hz = np.linspace(0.01, 1.0, 200)
+    psd = 2000.0 * np.exp(-(((hz - 0.2) / 0.05) ** 2))
+    rate = calc.analyze_psd(psd, hz)["damage_results"]["damage_rate"]
+    result = calc.analyze_psd(psd, hz, duration=(1 / 1.00451) / rate)
+
+    def line():
+        return next(s for s in writer.generate_report(result).splitlines()
+                    if s.startswith("Safety Factor:"))
+
+    # 1.00451 fails 1.0047; 1.005 would pass it, so 4 decimals are needed.
+    assert line() == "Safety Factor: 1.0045"
+    calc.config.safety_factor_target = 2.0
+    calc.analyze_psd(psd, hz)
+    assert result["configuration"] is not calc.config
+    assert result["configuration"].safety_factor_target == 1.0047
+    assert line() == "Safety Factor: 1.0045"
+
+
+def test_time_domain_result_holds_its_own_configuration():
+    calc = FatigueAnalysisEngine(FatigueAnalysisConfig(safety_factor_target=1.0047))
+    t = np.linspace(0.0, 10.0, 1001)
+    result = calc.analyze_time_series(50.0 * np.sin(2 * np.pi * t), t)
+    calc.config.safety_factor_target = 2.0
+    assert result["configuration"] is not calc.config
+    assert result["configuration"].safety_factor_target == 1.0047
+
+
 def test_nan_target_on_the_result_does_not_crash(engine_and_result):
     engine, result = engine_and_result
     config = replace(result["configuration"], safety_factor_target=float("nan"))
