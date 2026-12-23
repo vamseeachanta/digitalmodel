@@ -70,10 +70,18 @@ def bearing_capacity_factors(phi_deg: float) -> tuple[float, float, float]:
     _validate_finite_inputs(phi_deg=phi_deg)
     if phi_deg < 0.0:
         raise ValueError("friction angle must be non-negative")
+    if phi_deg >= 90.0:
+        # #5990: tan(phi) is unbounded at 90 deg.
+        raise ValueError(f"friction_angle_deg must be below 90 deg, got {phi_deg!r}")
     phi = math.radians(phi_deg)
     if phi_deg == 0.0:
         return 2.0 + math.pi, 1.0, 0.0
-    nq = math.exp(math.pi * math.tan(phi)) * math.tan(math.pi / 4 + phi / 2) ** 2
+    try:
+        nq = math.exp(math.pi * math.tan(phi)) * math.tan(math.pi / 4 + phi / 2) ** 2
+    except OverflowError:
+        raise ValueError(
+            f"friction_angle_deg {phi_deg!r} is too close to 90 deg: Nq overflows"
+        ) from None
     nc = (nq - 1.0) / math.tan(phi)
     ngamma = 1.5 * (nq - 1.0) * math.tan(phi)
     return nc, nq, ngamma
@@ -196,6 +204,21 @@ def mudmat_bearing_capacity(
         raise ValueError("horizontal_load_kn must be nonnegative")
     if eccentricity_axis not in ("B", "L"):
         raise ValueError("eccentricity_axis must be 'B' or 'L'")
+    # #5990: a negative strength or an interface angle outside [0, 90) deg
+    # gives a negative or unbounded capacity.
+    if undrained_shear_strength_kpa is not None and undrained_shear_strength_kpa < 0.0:
+        raise ValueError(
+            f"undrained_shear_strength_kpa must be >= 0, got {undrained_shear_strength_kpa!r}"
+        )
+    if effective_cohesion_kpa < 0.0:
+        raise ValueError(f"effective_cohesion_kpa must be >= 0, got {effective_cohesion_kpa!r}")
+    if interface_friction_angle_deg is not None and not (
+        0.0 <= interface_friction_angle_deg < 90.0
+    ):
+        raise ValueError(
+            "interface_friction_angle_deg must be in [0, 90) deg, "
+            f"got {interface_friction_angle_deg!r}"
+        )
 
     notes: list[str] = []
     condition = condition.strip().lower()

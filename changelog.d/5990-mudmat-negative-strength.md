@@ -1,0 +1,1 @@
+- `mudmat_bearing_capacity` refuses a negative su or c', an interface friction angle outside [0, 90) deg and a friction angle of 90 deg or more (#5990).

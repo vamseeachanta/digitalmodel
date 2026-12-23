@@ -121,8 +121,13 @@ For a positive horizontal load, zero or negative sliding resistance now gives
 infinite sliding utilization and a `fail` screening status. Zero horizontal
 load gives zero sliding utilization, including when resistance is nonpositive;
 bearing screening still applies. This prevents a missing sliding resistance
-from being reported as a sliding pass. It does not validate the physical basis
-of a negative interface angle or effective cohesion.
+from being reported as a sliding pass.
+
+Since #5990 the calculator refuses, with `ValueError`, a negative
+`undrained_shear_strength_kpa` or `effective_cohesion_kpa`, an
+`interface_friction_angle_deg` outside [0, 90) degrees, and a
+`friction_angle_deg` of 90 degrees or more (or close enough to 90 degrees
+that Nq overflows). Zero strength and a zero interface angle remain accepted.
 
 ## Scope and remaining audit
 
