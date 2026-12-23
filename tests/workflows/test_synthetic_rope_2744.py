@@ -172,6 +172,81 @@ def test_subnormal_creep_power_is_refused(cfg):
         router(cfg)
 
 
+# Review R7.1: with intercept 1e297 and slope 12, bin 0's allowable count
+# 1e297 x 0.1^-12 = 1e309 overflowed to infinity, so its damage
+# 1e308 x 0.1^12 / 1e297 = 0.1 became 0. Bin 1's 1e4 x 0.2^12 / 1e297 = 4.096e-302
+# cleared the total check and the margin read 6.1035e299, pass. Exact: 1 / (40 x 0.1)
+# = 0.25, fail. Each bin's allowable cycles and damage must be normal floats.
+def test_overflowed_allowable_cycles_are_refused(cfg):
+    s = cfg[MODULE]
+    s["tn_curve"].update(intercept=1e297, mean_load_knockdown=0.0)
+    s["lines"][0]["tension_range_bins"][0]["n_cycles"] = 1e308
+    with pytest.raises(ValueError, match="bin 0 allowable cycles"):
+        router(cfg)
+
+
+# Rounding of range / MBL (up to 2^-53 relative) is multiplied by the slope in the
+# allowable count. At slope 1e10 and range 9,999.999999999998 of MBL 10,000 the count
+# (range / MBL)^-1e10 is near 1 but uncertain by about 1e10 x 1.1e-16 = 1.1e-6 relative.
+def test_slope_that_amplifies_rounding_is_refused(cfg):
+    s = cfg[MODULE]
+    s["tn_curve"]["slope"] = 1e10
+    s["lines"][0].update(mean_tension_kN=5000.0, min_tension_kN=0.0, tension_range_bins=[
+        {"tension_range_kN": 9999.999999999998, "n_cycles": 1.0}])
+    with pytest.raises(ValueError, match="slope"):
+        router(cfg)
+
+
+# Review R7.2: 3e-320 kN is 6,072 x 2^-1074; / 10,000 rounded to 2^-1074, equal to
+# min_ratio_allow 5e-324, so compression read 1.0, pass. Exact: 0.6072, fail. A nonzero
+# input below the normal float range has lost its digits and is refused.
+@pytest.mark.parametrize("where, key, value", [
+    ("line", "min_tension_kN", 3e-320),
+    ("min_tension", "min_ratio_allow", 5e-324),
+    ("line", "min_tension_kN", "1e-325"),
+])
+def test_subnormal_or_vanishing_input_is_refused(cfg, where, key, value):
+    s = cfg[MODULE]
+    target = s["lines"][0] if where == "line" else s[where]
+    target[key] = value
+    with pytest.raises(ValueError, match="normal float range|converts to zero"):
+        router(cfg)
+
+
+def test_minimum_ratio_that_underflows_is_refused(cfg):
+    """1e-300 kN / 1e10 kN = 1e-310 is subnormal: refused, not compared."""
+    s = cfg[MODULE]
+    line = s["lines"][0]
+    line.update(MBL_kN=1e10, mean_tension_kN=3e9, min_tension_kN=1e-300,
+                tension_range_bins=[{"tension_range_kN": 1e9, "n_cycles": 1e5}])
+    with pytest.raises(ValueError, match="minimum tension ratio"):
+        router(cfg)
+
+
+def test_zero_minimum_tension_is_a_compression_failure(cfg):
+    cfg[MODULE]["lines"][0]["min_tension_kN"] = 0.0
+    line = router(cfg)[MODULE]["lines"][0]
+    assert line["compression_margin"] == 0.0
+    assert line["governing_mechanism"] == "compression"
+    assert line["passes"] is False
+
+
+# Review R7.3: mean / MBL = 3,000 / 9,000 rounds to the float 0.3333333333333333,
+# equal to load_ratio_ref, so the exponent was 0 and creep read 50 / 40 = 1.25, pass.
+# On the stated decimals (0.3333333333333333 - 1/3) x 3e16 = -1, creep life 5 yr and
+# margin 5 / 40 = 0.125, fail. Fatigue 43.668675, compression 1,500 / 9,000 / 0.1.
+def test_creep_exponent_uses_the_stated_tensions(cfg):
+    s = cfg[MODULE]
+    s["lines"][0]["MBL_kN"] = 9000.0
+    s["creep"].update(load_ratio_ref=0.3333333333333333, decades_per_load_ratio=3e16)
+    line = router(cfg)[MODULE]["lines"][0]
+    assert line["creep_life_years"] == pytest.approx(5.0, rel=1e-12)
+    assert line["creep_margin"] == pytest.approx(0.125, rel=1e-12)
+    assert line["fatigue_margin"] == pytest.approx(43.668675, rel=1e-7)
+    assert line["compression_margin"] == pytest.approx(1500 / 9000 / 0.1, rel=1e-12)
+    assert line["passes"] is False
+
+
 # -- item 3: tension consistency --------------------------------------------
 
 

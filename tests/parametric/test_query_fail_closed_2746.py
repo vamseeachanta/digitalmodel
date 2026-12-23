@@ -720,7 +720,8 @@ def test_tiny_demand_huge_factor_keeps_the_utilisation(request, basename, demand
 
 
 def test_positive_demand_underflowing_utilisation_escalates(pile_atlas):
-    """1e-320 kN x 2 = 4,048 x 2^-1074 kN / 4,894.68 underflows to zero: escalate, no status."""
+    """1e-320 kN x 2 = 4,048 x 2^-1074 kN; / 4,894.68 = 0.827 x 2^-1074 rounds to the
+    subnormal 2^-1074 (the anchor's 0.354 x 2^-1074 rounds to zero): escalate, no status."""
     from digitalmodel.parametric.query import _HANDLERS
 
     result = _HANDLERS["pile_capacity"](pile_atlas, {**_PILE, "demand_kN": 1e-320,
@@ -728,6 +729,35 @@ def test_positive_demand_underflowing_utilisation_escalates(pile_atlas):
     assert result["in_range"] is False
     assert result["value"] is None
     assert "screening_status" not in result
+
+
+# Review R7.4: numeric text "1e-325" converts to 0.0 (and "-1e-325" to -0.0), so a
+# positive load read as a genuine zero and passed at utilisation 0. Exact: 1e-325 x 1e308
+# = 1e-17 kN gives pile 1e-17 / 4,894.679728 = 2.043034592e-21 and anchor
+# 1e-17 / 11,427.543277 = 8.750787249e-22. Nonzero text that converts to zero raises;
+# negative text raises; "0" stays a valid zero demand.
+@pytest.mark.parametrize("basename", ["pile_capacity", "anchor_capacity"])
+@pytest.mark.parametrize("demand", ["1e-325", "-1e-325", "1e-400"])
+def test_nonzero_demand_text_that_converts_to_zero_raises(request, basename, demand):
+    from digitalmodel.parametric.query import _handle_capacity_demand
+
+    atlas, point = _capacity_case(request, basename)
+    with pytest.raises(ValueError, match="demand_kN"):
+        _handle_capacity_demand(atlas, {**point, "demand_kN": demand,
+                                        "factor_of_safety": 1e308})
+
+
+@pytest.mark.parametrize("basename", ["pile_capacity", "anchor_capacity"])
+@pytest.mark.parametrize("demand", ["0", "-0", "0.0e5", 0, -0.0])
+def test_zero_demand_text_is_still_a_genuine_zero(request, basename, demand):
+    from digitalmodel.parametric.query import _handle_capacity_demand
+
+    atlas, point = _capacity_case(request, basename)
+    result = _handle_capacity_demand(atlas, {**point, "demand_kN": demand,
+                                             "factor_of_safety": 1e308})
+    assert result["value"] == 0.0
+    assert math.copysign(1.0, result["value"]) == 1.0
+    assert result["screening_status"] == "pass"
 
 
 def test_capacity_demand_without_factor_of_safety_raises(pile_atlas):

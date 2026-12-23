@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import math
 import sys
+from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from typing import Any, Callable
 
@@ -191,6 +192,18 @@ def _load_number(value: Any) -> float | None:
         # OverflowError: a YAML integer such as 10**400 cannot become a float.
         return None
     return number if math.isfinite(number) else None
+
+
+def _nonzero_number(raw: Any) -> bool:
+    """True when integer or numeric text ``raw`` is exactly nonzero (review R7.4)."""
+    if isinstance(raw, int):
+        return raw != 0
+    if isinstance(raw, str):
+        try:
+            return Decimal(raw.strip()) != 0
+        except InvalidOperation:
+            return True
+    return False
 
 
 def _positive_number(value: Any) -> float | None:
@@ -464,6 +477,14 @@ def _handle_capacity_demand(atlas: Atlas, point: dict[str, Any]) -> dict[str, An
     if demand is None or demand < 0.0:
         raise ValueError(
             f"{atlas.atlas_id}: demand_kN must be a finite number >= 0 (a load magnitude)")
+    # Review R7.4: text such as "1e-325" (or "-1e-325") converts to 0.0 (-0.0); a positive
+    # or negative load must not read as a genuine zero. An actual zero is +0.0.
+    if demand == 0.0:
+        if _nonzero_number(point["demand_kN"]):
+            raise ValueError(
+                f"{atlas.atlas_id}: demand_kN {point['demand_kN']!r} is nonzero but "
+                "converts to zero")
+        demand = 0.0
     # #2746 item 5: the atlas predicts an ultimate capacity, so the factor of
     # safety is a required caller input; a silent 1.0 halves a factored
     # utilisation for a required factor of 2.0.
