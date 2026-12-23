@@ -185,11 +185,36 @@ def test_effective_stress_can_be_integrated_from_layers():
     assert result.ultimate_kn_m == 110
 
 
-def test_transition_depth_minimum():
-    """Public transition equation: gamma'=1000 makes the 2.5D lower bound govern."""
+def test_transition_depth_has_no_lower_bound():
+    """Matlock (1970) and API RP 2A-WSD Eq. 6.8.2-2: XR=6D/(gamma'D/c+J), no 2.5D floor.
+
+    gamma'=1000: XR=6/(1000/20+0.5)=0.118812 m, below 2.5D=2.5 m (#5993).
+    """
     result = soft_clay_py(SoftClay(20, 1000, 0.02, 0.5), depth_m=2,
                          diameter_m=1, displacements_m=(0, 0.05))
-    assert result.transition_depth_m == 2.5
+    assert result.transition_depth_m == pytest.approx(6 / 50.5)
+
+
+def test_cyclic_transition_below_2p5d_hand_calculation():
+    """Benchmark case py-matlock-transition-below-2p5D (#5993).
+
+    su=5, gamma'=8, eps50=0.02, J=0.5, D=2, z=2: XR=12/(8*2/5+0.5)=3.243243 m.
+    pu=(3+8*2/5+0.5*2/2)*5*2=67 kN/m (< 9cD=90). y50=2.5*0.02*2=0.1 m.
+    At y=15y50=1.5 m: p=0.72*pu*z/XR=0.72*67*2/3.243243=29.748 kN/m.
+    """
+    result = soft_clay_py(SoftClay(5, 8, 0.02, 0.5), depth_m=2, diameter_m=2,
+                          displacements_m=(0, 1.5), cyclic=True)
+    assert result.ultimate_kn_m == pytest.approx(67)
+    assert result.transition_depth_m == pytest.approx(3.243243, abs=1e-6)
+    assert result.curve.resistances[1] == pytest.approx(29.748, abs=1e-3)
+
+
+def test_cyclic_tail_at_formula_transition_depth_is_plateau():
+    """At z equal to the formula XR (below 2.5D), the cyclic tail is 0.72pu."""
+    zr = 6 * 2 / (8 * 2 / 5 + 0.5)
+    result = soft_clay_py(SoftClay(5, 8, 0.02, 0.5), depth_m=zr, diameter_m=2,
+                          displacements_m=(0, 1.5), cyclic=True)
+    assert result.curve.resistances[1] == pytest.approx(0.72 * result.ultimate_kn_m)
 
 
 @pytest.mark.parametrize("stress", [-1, math.nan, math.inf])

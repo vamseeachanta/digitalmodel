@@ -175,6 +175,9 @@ def soft_clay_py(
     below come from those equations. The exact cube root replaces the
     reproduction's rounded exponent 0.33. Capping the initial cyclic branch
     at 0.72 resolves its rounded junction without a force discontinuity.
+    The transition depth is zr = 6D/(gamma'D/su + J) with no lower limit, as
+    in Matlock (1970) and API RP 2A-WSD Eq. 6.8.2-2. The 2.5D floor in the
+    OpenPile source is not applied (#5993).
 
     For layered soils pass integrated effective stress; the transition-depth
     approximation uses average gamma'=sigma'/z. It is not a layered failure
@@ -203,7 +206,7 @@ def soft_clay_py(
     yc = _number(2.5 * soil.eps50 * d * (pu / baseline_pu) / stiffness_factor,
                  "degraded y50", positive=True)
     gamma = stress / z if z else soil.effective_unit_weight_kn_m3
-    zr = max(6 * d / (gamma * d / su + soil.j), 2.5 * d)
+    zr = 6 * d / (gamma * d / su + soil.j)
     values = []
     for displacement in displacements_m:
         r = _number(displacement, "displacement_m") / yc
