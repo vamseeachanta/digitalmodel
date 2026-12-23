@@ -170,7 +170,8 @@ def test_unclosed_csv_quote_is_refused_and_closed_label_reads_both_modes(tmp_pat
     header = "frequency_hz,direction,unit_stress_mpa,label\n"
     bad = tmp_path / "modes.csv"
     bad.write_text(header + '2.00,CF,50,"quiet\n0.40,CF,58,active\n', encoding="utf-8")
-    with pytest.raises(ValueError, match=r"modes\.csv.*line \d+.*unexpected end of data"):
+    # The label opens on physical line 2; the parser reaches EOF after line 3.
+    with pytest.raises(ValueError, match=r"modes\.csv: line 3: .*unexpected end of data"):
         load_span_modes(bad)
 
     good = tmp_path / "good.csv"
