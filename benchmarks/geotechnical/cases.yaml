@@ -1,0 +1,1509 @@
+# Geotechnical benchmark: pile axial capacity in clay and sand (shaft friction,
+# end bearing, plugged and unplugged tips), mudmat and shallow-foundation
+# bearing capacity and sliding, suction caisson uplift, drag anchor holding
+# capacity, soft-clay p-y curves, a laterally loaded pile on linear springs,
+# sand lateral resistance and the gravity-anchor sliding terms.
+# Run with benchmarks/geotechnical/run.py.
+#
+# One entry per case:
+#   id           unique, prefixed by topic
+#   function     the public function, method or property the case scores
+#   call / instance / args / kwargs, or adapter / inputs   (see run.py)
+#   outputs      output name -> path into the result (call cases)
+#   expected     output name -> expected value; {raises: ValueError} expects
+#                the input to be refused with that exception class
+#   tolerance    {rel: x} and/or {abs: x}; a key per output overrides
+#   units        unit of every input key and expected output ("-" = none)
+#   source       type: textbook | standard | published_table | hand_calculation
+#                ref: the publication, by section or equation number only
+#                (no text from paid standards)
+#   hand_calculation   the arithmetic behind the expected value
+#   assumed      true when the value could not be confirmed from two sources;
+#                such a case runs but is kept out of the score
+#
+# Units: m, kN, kPa, kN/m3, kN m. API RP 2GEO (2011) is cited by clause for its
+# formulas; its values were checked against API RP 2A-WSD 21st edition with
+# Supplement 3 (Sec. 6.4) and the public sources named in each case. The
+# expected values below were computed independently of digitalmodel, in
+# double precision, from the formula quoted in the case.
+#
+# Tolerances: a closed-form evaluation gets rel 1e-9; a published table value
+# printed to 3 or 4 figures is compared with the closed form, and its rounding
+# is shown in the note; the finite-difference lateral pile gets rel 1e-2.
+#
+# Deckhand MCP tools that call these modules (benchmarks/mcp_independent_check):
+#   pile_axial_capacity_clay -> digitalmodel.geotechnical.pile_capacity:alpha_method_capacity
+#   mudmat_bearing_capacity  -> digitalmodel.geotechnical.mudmat:mudmat_bearing_capacity
+# The pile-mcp-* and mudmat-mcp-* cases use the inputs and reference values of
+# that check (results.csv rows pile_axial_capacity_clay and mudmat_bearing_capacity).
+
+cases:
+
+# ===========================================================================
+# Clay shaft friction, alpha method: f = alpha su,
+# alpha = 0.5 psi^-0.5 (psi <= 1), 0.5 psi^-0.25 (psi > 1), alpha <= 1, psi = su / sigma_v'
+# ===========================================================================
+- id: alpha-cap-psi0p10
+  assumed: true  # the alpha <= 1.0 cap is confirmed by one public source only (groundhog implements no cap)
+  function: digitalmodel.geotechnical.piles:skin_friction_clay
+  call: digitalmodel.geotechnical.piles:skin_friction_clay
+  kwargs: {undrained_shear_strength_kpa: 10.0, effective_overburden_kpa: 100.0}
+  outputs: {alpha: alpha, unit_friction_kpa: unit_friction_kpa}
+  expected: {alpha: 1.0, unit_friction_kpa: 10.0}
+  tolerance: {rel: 1.0e-9}
+  units: {undrained_shear_strength_kpa: kPa, effective_overburden_kpa: kPa, alpha: "-", unit_friction_kpa: kPa}
+  source:
+    type: standard
+    ref: API RP 2GEO (2011) Sec. 8.1.3, Eq. 17 and 18 (alpha <= 1.0); same in API RP 2A-WSD 21st ed. Sec. 6.4.2, Eq. 6.4.2-2
+  hand_calculation: >-
+    psi = 10/100 = 0.10 <= 1: alpha = 0.5 x 0.10^-0.5 = 1.581, capped at 1.0;
+    f = 1.0 x 10 = 10 kPa.
+
+- id: alpha-cap-boundary-psi0p25
+  function: digitalmodel.geotechnical.piles:skin_friction_clay
+  call: digitalmodel.geotechnical.piles:skin_friction_clay
+  kwargs: {undrained_shear_strength_kpa: 25.0, effective_overburden_kpa: 100.0}
+  outputs: {alpha: alpha, unit_friction_kpa: unit_friction_kpa}
+  expected: {alpha: 1.0, unit_friction_kpa: 25.0}
+  tolerance: {rel: 1.0e-9}
+  units: {undrained_shear_strength_kpa: kPa, effective_overburden_kpa: kPa, alpha: "-", unit_friction_kpa: kPa}
+  source:
+    type: standard
+    ref: API RP 2GEO (2011) Sec. 8.1.3, Eq. 18
+  hand_calculation: >-
+    psi = 0.25, the point where the cap starts: alpha = 0.5 x 0.25^-0.5 = 0.5 x 2 = 1.0
+    exactly; f = 25 kPa.
+
+- id: alpha-psi0p50
+  function: digitalmodel.geotechnical.piles:skin_friction_clay
+  call: digitalmodel.geotechnical.piles:skin_friction_clay
+  kwargs: {undrained_shear_strength_kpa: 50.0, effective_overburden_kpa: 100.0}
+  outputs: {alpha: alpha, unit_friction_kpa: unit_friction_kpa}
+  expected: {alpha: 0.7071067811865, unit_friction_kpa: 35.35533905933}
+  tolerance: {rel: 1.0e-9}
+  units: {undrained_shear_strength_kpa: kPa, effective_overburden_kpa: kPa, alpha: "-", unit_friction_kpa: kPa}
+  source:
+    type: standard
+    ref: API RP 2GEO (2011) Sec. 8.1.3, Eq. 18
+  hand_calculation: >-
+    psi = 0.5: alpha = 0.5 / sqrt(0.5) = 1/sqrt(2) = 0.7071067812; f = 0.7071067812 x 50 = 35.35533906 kPa.
+
+- id: alpha-boundary-psi1
+  function: digitalmodel.geotechnical.piles:skin_friction_clay
+  call: digitalmodel.geotechnical.piles:skin_friction_clay
+  kwargs: {undrained_shear_strength_kpa: 100.0, effective_overburden_kpa: 100.0}
+  outputs: {alpha: alpha, unit_friction_kpa: unit_friction_kpa}
+  expected: {alpha: 0.5, unit_friction_kpa: 50.0}
+  tolerance: {rel: 1.0e-9}
+  units: {undrained_shear_strength_kpa: kPa, effective_overburden_kpa: kPa, alpha: "-", unit_friction_kpa: kPa}
+  source:
+    type: standard
+    ref: API RP 2GEO (2011) Sec. 8.1.3, Eq. 18 (both branches give 0.5 at psi = 1)
+  hand_calculation: >-
+    psi = 1: 0.5 x 1^-0.5 = 0.5 x 1^-0.25 = 0.5, so the two branches meet; f = 50 kPa.
+
+- id: alpha-psi2
+  function: digitalmodel.geotechnical.piles:skin_friction_clay
+  call: digitalmodel.geotechnical.piles:skin_friction_clay
+  kwargs: {undrained_shear_strength_kpa: 200.0, effective_overburden_kpa: 100.0}
+  outputs: {alpha: alpha, unit_friction_kpa: unit_friction_kpa}
+  expected: {alpha: 0.4204482076268, unit_friction_kpa: 84.08964152537}
+  tolerance: {rel: 1.0e-9}
+  units: {undrained_shear_strength_kpa: kPa, effective_overburden_kpa: kPa, alpha: "-", unit_friction_kpa: kPa}
+  source:
+    type: standard
+    ref: API RP 2GEO (2011) Sec. 8.1.3, Eq. 18 (psi > 1 branch)
+  hand_calculation: >-
+    psi = 2: alpha = 0.5 x 2^-0.25 = 0.5 / 1.189207115 = 0.4204482076; f = 200 x 0.4204482076 = 84.08964153 kPa.
+
+- id: alpha-psi4
+  function: digitalmodel.geotechnical.piles:skin_friction_clay
+  call: digitalmodel.geotechnical.piles:skin_friction_clay
+  kwargs: {undrained_shear_strength_kpa: 200.0, effective_overburden_kpa: 50.0}
+  outputs: {alpha: alpha, unit_friction_kpa: unit_friction_kpa}
+  expected: {alpha: 0.3535533905933, unit_friction_kpa: 70.71067811865}
+  tolerance: {rel: 1.0e-9}
+  units: {undrained_shear_strength_kpa: kPa, effective_overburden_kpa: kPa, alpha: "-", unit_friction_kpa: kPa}
+  source:
+    type: standard
+    ref: API RP 2GEO (2011) Sec. 8.1.3, Eq. 18 (psi > 1 branch)
+  hand_calculation: >-
+    psi = 4: alpha = 0.5 x 4^-0.25 = 0.5 / sqrt(2) = 0.3535533906; f = 200 x 0.3535533906 = 70.71067812 kPa.
+
+- id: alpha-mcp-su47
+  function: digitalmodel.geotechnical.piles:skin_friction_clay
+  call: digitalmodel.geotechnical.piles:skin_friction_clay
+  kwargs: {undrained_shear_strength_kpa: 47.0, effective_overburden_kpa: 88.0}
+  outputs: {alpha: alpha, unit_friction_kpa: unit_friction_kpa}
+  expected: {alpha: 0.6841674549282, unit_friction_kpa: 32.15587038163}
+  tolerance: {rel: 1.0e-9}
+  units: {undrained_shear_strength_kpa: kPa, effective_overburden_kpa: kPa, alpha: "-", unit_friction_kpa: kPa}
+  source:
+    type: standard
+    ref: API RP 2GEO (2011) Sec. 8.1.3, Eq. 18; benchmarks/mcp_independent_check/results.csv, pile_axial_capacity_clay ordinary (alpha 0.6841674549282352)
+  hand_calculation: >-
+    psi = 47/88 = 0.5340909; alpha = 0.5 / sqrt(0.5340909) = 0.6841674549; f = 47 x alpha = 32.15587038 kPa.
+
+- id: alpha-int64-inputs
+  function: digitalmodel.geotechnical.piles:skin_friction_clay
+  call: digitalmodel.geotechnical.piles:skin_friction_clay
+  kwargs: {undrained_shear_strength_kpa: {int64: 50}, effective_overburden_kpa: {int64: 100}}
+  outputs: {alpha: alpha, unit_friction_kpa: unit_friction_kpa}
+  expected: {alpha: 0.7071067811865, unit_friction_kpa: 35.35533905933}
+  tolerance: {rel: 1.0e-9}
+  units: {undrained_shear_strength_kpa: kPa, effective_overburden_kpa: kPa, alpha: "-", unit_friction_kpa: kPa}
+  source:
+    type: hand_calculation
+    ref: as alpha-psi0p50, with numpy.int64 inputs (a NumPy integer is a number)
+  hand_calculation: Same as alpha-psi0p50, alpha = 0.7071067812, f = 35.35533906 kPa.
+
+- id: alpha-zero-su
+  function: digitalmodel.geotechnical.piles:skin_friction_clay
+  call: digitalmodel.geotechnical.piles:skin_friction_clay
+  kwargs: {undrained_shear_strength_kpa: 0.0, effective_overburden_kpa: 100.0}
+  outputs: {unit_friction_kpa: unit_friction_kpa}
+  expected: {unit_friction_kpa: 0.0}
+  tolerance: {abs: 1.0e-12}
+  units: {undrained_shear_strength_kpa: kPa, effective_overburden_kpa: kPa, unit_friction_kpa: kPa}
+  source:
+    type: hand_calculation
+    ref: API RP 2GEO (2011) Sec. 8.1.3, Eq. 17 (f = alpha su), su = 0
+  hand_calculation: >-
+    f = alpha x su = 0 kPa for any bounded alpha (alpha <= 1). A refusal would also be
+    defensible; a ZeroDivisionError from 0^-0.5 is neither.
+
+- id: alpha-nan-su
+  function: digitalmodel.geotechnical.piles:skin_friction_clay
+  call: digitalmodel.geotechnical.piles:skin_friction_clay
+  kwargs: {undrained_shear_strength_kpa: .nan, effective_overburden_kpa: 100.0}
+  expected: {raises: ValueError}
+  units: {undrained_shear_strength_kpa: kPa, effective_overburden_kpa: kPa, raises: "-"}
+  source:
+    type: hand_calculation
+    ref: input domain; the sand functions of the same module refuse NaN with ValueError
+  hand_calculation: A NaN strength has no friction; it must be refused, not returned as a NaN friction.
+
+- id: alpha-negative-su
+  function: digitalmodel.geotechnical.piles:skin_friction_clay
+  call: digitalmodel.geotechnical.piles:skin_friction_clay
+  kwargs: {undrained_shear_strength_kpa: -10.0, effective_overburden_kpa: 100.0}
+  expected: {raises: ValueError}
+  units: {undrained_shear_strength_kpa: kPa, effective_overburden_kpa: kPa, raises: "-"}
+  source:
+    type: hand_calculation
+    ref: input domain (su >= 0)
+  hand_calculation: A negative undrained strength has no physical meaning; ValueError expected.
+
+# ===========================================================================
+# Clay end bearing q = Nc su, Nc = 9
+# ===========================================================================
+- id: endbearing-clay-su50
+  function: digitalmodel.geotechnical.piles:end_bearing_clay
+  call: digitalmodel.geotechnical.piles:end_bearing_clay
+  kwargs: {undrained_shear_strength_kpa: 50.0}
+  outputs: {q: unit_bearing_kpa}
+  expected: {q: 450.0}
+  tolerance: {rel: 1.0e-9}
+  units: {undrained_shear_strength_kpa: kPa, q: kPa}
+  source:
+    type: standard
+    ref: API RP 2GEO (2011) Sec. 8.1.3, Eq. 20; API RP 2A-WSD 21st ed. Eq. 6.4.2-3
+  hand_calculation: q = 9 x 50 = 450 kPa.
+
+- id: endbearing-clay-nc7p5
+  function: digitalmodel.geotechnical.piles:end_bearing_clay
+  call: digitalmodel.geotechnical.piles:end_bearing_clay
+  kwargs: {undrained_shear_strength_kpa: 40.0, nc: 7.5}
+  outputs: {q: unit_bearing_kpa}
+  expected: {q: 300.0}
+  tolerance: {rel: 1.0e-9}
+  units: {undrained_shear_strength_kpa: kPa, nc: "-", q: kPa}
+  source:
+    type: hand_calculation
+    ref: q = Nc su with a caller Nc
+  hand_calculation: q = 7.5 x 40 = 300 kPa.
+
+- id: endbearing-clay-zero-su
+  function: digitalmodel.geotechnical.piles:end_bearing_clay
+  call: digitalmodel.geotechnical.piles:end_bearing_clay
+  kwargs: {undrained_shear_strength_kpa: 0.0}
+  outputs: {q: unit_bearing_kpa}
+  expected: {q: 0.0}
+  tolerance: {abs: 1.0e-12}
+  units: {undrained_shear_strength_kpa: kPa, q: kPa}
+  source:
+    type: hand_calculation
+    ref: q = 9 su at su = 0
+  hand_calculation: q = 9 x 0 = 0 kPa.
+
+- id: endbearing-clay-nan-su
+  function: digitalmodel.geotechnical.piles:end_bearing_clay
+  call: digitalmodel.geotechnical.piles:end_bearing_clay
+  kwargs: {undrained_shear_strength_kpa: .nan}
+  expected: {raises: ValueError}
+  units: {undrained_shear_strength_kpa: kPa, raises: "-"}
+  source:
+    type: hand_calculation
+    ref: input domain
+  hand_calculation: NaN strength refused.
+
+# ===========================================================================
+# Sand main text method, API RP 2GEO (2011) Sec. 8.1.4 and Table 1
+# (beta, limiting f in kPa, Nq, limiting q in kPa)
+# ===========================================================================
+- id: sand-table-medium-dense-sand-silt
+  function: digitalmodel.geotechnical.piles:sand_design_parameters
+  call: digitalmodel.geotechnical.piles:sand_design_parameters
+  kwargs: {relative_density: medium dense, soil: sand-silt}
+  outputs: {beta: beta, f_lim: limiting_friction_kpa, nq: nq}
+  expected: {beta: 0.29, f_lim: 67.0, nq: 12.0}
+  tolerance: {rel: 1.0e-9}
+  units: {relative_density: "-", soil: "-", beta: "-", f_lim: kPa, nq: "-"}
+  source:
+    type: published_table
+    ref: API RP 2GEO (2011) Sec. 8.1.4, Table 1; API RP 2A-WSD 21st ed. Supplement 3, Table 6.4.3-1
+  hand_calculation: Table row, medium dense sand-silt (values only).
+
+- id: sand-table-medium-dense-sand
+  function: digitalmodel.geotechnical.piles:sand_design_parameters
+  call: digitalmodel.geotechnical.piles:sand_design_parameters
+  kwargs: {relative_density: medium dense, soil: sand}
+  outputs: {beta: beta, f_lim: limiting_friction_kpa, nq: nq}
+  expected: {beta: 0.37, f_lim: 81.0, nq: 20.0}
+  tolerance: {rel: 1.0e-9}
+  units: {relative_density: "-", soil: "-", beta: "-", f_lim: kPa, nq: "-"}
+  source:
+    type: published_table
+    ref: API RP 2GEO (2011) Sec. 8.1.4, Table 1; API RP 2A-WSD 21st ed. Supplement 3, Table 6.4.3-1
+  hand_calculation: Table row, medium dense sand (same row as dense sand-silt).
+
+- id: sand-table-dense-sand-silt
+  function: digitalmodel.geotechnical.piles:sand_design_parameters
+  call: digitalmodel.geotechnical.piles:sand_design_parameters
+  kwargs: {relative_density: dense, soil: sand-silt}
+  outputs: {beta: beta, f_lim: limiting_friction_kpa, nq: nq}
+  expected: {beta: 0.37, f_lim: 81.0, nq: 20.0}
+  tolerance: {rel: 1.0e-9}
+  units: {relative_density: "-", soil: "-", beta: "-", f_lim: kPa, nq: "-"}
+  source:
+    type: published_table
+    ref: API RP 2GEO (2011) Sec. 8.1.4, Table 1
+  hand_calculation: Table row, dense sand-silt.
+
+- id: sand-table-dense-sand
+  function: digitalmodel.geotechnical.piles:sand_design_parameters
+  call: digitalmodel.geotechnical.piles:sand_design_parameters
+  kwargs: {relative_density: dense, soil: sand}
+  outputs: {beta: beta, f_lim: limiting_friction_kpa, nq: nq}
+  expected: {beta: 0.46, f_lim: 96.0, nq: 40.0}
+  tolerance: {rel: 1.0e-9}
+  units: {relative_density: "-", soil: "-", beta: "-", f_lim: kPa, nq: "-"}
+  source:
+    type: published_table
+    ref: API RP 2GEO (2011) Sec. 8.1.4, Table 1; API RP 2A-WSD 21st ed. Supplement 3, Table 6.4.3-1
+  hand_calculation: Table row, dense sand (same row as very dense sand-silt).
+
+- id: sand-table-very-dense-sand
+  function: digitalmodel.geotechnical.piles:sand_design_parameters
+  call: digitalmodel.geotechnical.piles:sand_design_parameters
+  kwargs: {relative_density: very dense, soil: sand}
+  outputs: {beta: beta, f_lim: limiting_friction_kpa, nq: nq}
+  expected: {beta: 0.56, f_lim: 115.0, nq: 50.0}
+  tolerance: {rel: 1.0e-9}
+  units: {relative_density: "-", soil: "-", beta: "-", f_lim: kPa, nq: "-"}
+  source:
+    type: published_table
+    ref: API RP 2GEO (2011) Sec. 8.1.4, Table 1; API RP 2A-WSD 21st ed. Supplement 3, Table 6.4.3-1
+  hand_calculation: Table row, very dense sand.
+
+- id: sand-table-limiting-bearing
+  assumed: true  # 3 / 5 / 10 / 12 MPa confirmed by one public source; two others give 2.9 / 4.8 / 9.6 / 12 MPa
+  function: digitalmodel.geotechnical.piles:sand_design_parameters
+  call: digitalmodel.geotechnical.piles:sand_design_parameters
+  kwargs: {relative_density: dense, soil: sand}
+  outputs: {q_lim: limiting_bearing_kpa}
+  expected: {q_lim: 10000.0}
+  tolerance: {rel: 1.0e-9}
+  units: {relative_density: "-", soil: "-", q_lim: kPa}
+  source:
+    type: published_table
+    ref: API RP 2GEO (2011) Sec. 8.1.4, Table 1 (SI values); API RP 2A-WSD 21st ed. Supplement 3, Table 6.4.3-1
+  hand_calculation: Table row, dense sand, limiting unit end bearing 10 MPa.
+
+- id: sand-table-loose-refused
+  function: digitalmodel.geotechnical.piles:sand_design_parameters
+  call: digitalmodel.geotechnical.piles:sand_design_parameters
+  kwargs: {relative_density: loose, soil: sand}
+  expected: {raises: ValueError}
+  units: {relative_density: "-", soil: "-", raises: "-"}
+  source:
+    type: standard
+    ref: API RP 2GEO (2011) Sec. 8.1.4, Table 1 (no main text values for loose soils)
+  hand_calculation: The table has no row for loose sand; the function must refuse rather than guess.
+
+- id: sand-friction-dense-sigma100
+  function: digitalmodel.geotechnical.piles:skin_friction_sand
+  call: digitalmodel.geotechnical.piles:skin_friction_sand
+  kwargs:
+    effective_overburden_kpa: 100.0
+    parameters: {new: "digitalmodel.geotechnical.piles:sand_design_parameters", args: [dense, sand]}
+  outputs: {f: unit_friction_kpa, limited: limited}
+  expected: {f: 46.0, limited: false}
+  tolerance: {rel: 1.0e-9}
+  units: {effective_overburden_kpa: kPa, parameters: "-", f: kPa, limited: "-"}
+  source:
+    type: standard
+    ref: API RP 2GEO (2011) Sec. 8.1.4, Eq. 21 and Table 1
+  hand_calculation: f = beta sigma_v' = 0.46 x 100 = 46 kPa < 96 kPa limit.
+
+- id: sand-friction-dense-sigma300-limited
+  function: digitalmodel.geotechnical.piles:skin_friction_sand
+  call: digitalmodel.geotechnical.piles:skin_friction_sand
+  kwargs:
+    effective_overburden_kpa: 300.0
+    parameters: {new: "digitalmodel.geotechnical.piles:sand_design_parameters", args: [dense, sand]}
+  outputs: {f: unit_friction_kpa, limited: limited}
+  expected: {f: 96.0, limited: true}
+  tolerance: {rel: 1.0e-9}
+  units: {effective_overburden_kpa: kPa, parameters: "-", f: kPa, limited: "-"}
+  source:
+    type: standard
+    ref: API RP 2GEO (2011) Sec. 8.1.4, Eq. 21 and Table 1
+  hand_calculation: 0.46 x 300 = 138 kPa > 96 kPa, so f = 96 kPa (limited).
+
+- id: sand-friction-zero-stress
+  function: digitalmodel.geotechnical.piles:skin_friction_sand
+  call: digitalmodel.geotechnical.piles:skin_friction_sand
+  kwargs:
+    effective_overburden_kpa: 0.0
+    parameters: {new: "digitalmodel.geotechnical.piles:sand_design_parameters", args: [dense, sand]}
+  outputs: {f: unit_friction_kpa}
+  expected: {f: 0.0}
+  tolerance: {abs: 1.0e-12}
+  units: {effective_overburden_kpa: kPa, parameters: "-", f: kPa}
+  source:
+    type: hand_calculation
+    ref: Eq. 21 at the mudline
+  hand_calculation: f = 0.46 x 0 = 0 kPa.
+
+- id: sand-friction-nan-stress
+  function: digitalmodel.geotechnical.piles:skin_friction_sand
+  call: digitalmodel.geotechnical.piles:skin_friction_sand
+  kwargs:
+    effective_overburden_kpa: .nan
+    parameters: {new: "digitalmodel.geotechnical.piles:sand_design_parameters", args: [dense, sand]}
+  expected: {raises: ValueError}
+  units: {effective_overburden_kpa: kPa, parameters: "-", raises: "-"}
+  source:
+    type: hand_calculation
+    ref: input domain
+  hand_calculation: NaN stress refused.
+
+- id: sand-friction-int64-stress
+  function: digitalmodel.geotechnical.piles:skin_friction_sand
+  call: digitalmodel.geotechnical.piles:skin_friction_sand
+  kwargs:
+    effective_overburden_kpa: {int64: 100}
+    parameters: {new: "digitalmodel.geotechnical.piles:sand_design_parameters", args: [dense, sand]}
+  outputs: {f: unit_friction_kpa}
+  expected: {f: 46.0}
+  tolerance: {rel: 1.0e-9}
+  units: {effective_overburden_kpa: kPa, parameters: "-", f: kPa}
+  source:
+    type: hand_calculation
+    ref: as sand-friction-dense-sigma100, with a numpy.int64 stress
+  hand_calculation: f = 0.46 x 100 = 46 kPa.
+
+- id: sand-bearing-dense-sigma100
+  function: digitalmodel.geotechnical.piles:end_bearing_sand
+  call: digitalmodel.geotechnical.piles:end_bearing_sand
+  kwargs:
+    effective_overburden_kpa: 100.0
+    parameters: {new: "digitalmodel.geotechnical.piles:sand_design_parameters", args: [dense, sand]}
+  outputs: {q: unit_bearing_kpa, limited: limited}
+  expected: {q: 4000.0, limited: false}
+  tolerance: {rel: 1.0e-9}
+  units: {effective_overburden_kpa: kPa, parameters: "-", q: kPa, limited: "-"}
+  source:
+    type: standard
+    ref: API RP 2GEO (2011) Sec. 8.1.4, Eq. 22 and Table 1
+  hand_calculation: q = Nq sigma_v' = 40 x 100 = 4000 kPa < 10 MPa.
+
+- id: sand-bearing-dense-sigma300-limited
+  assumed: true  # the 10 MPa limiting end bearing is confirmed by one public source; two others give 9.6 MPa (the older API RP 2A conversion)
+  function: digitalmodel.geotechnical.piles:end_bearing_sand
+  call: digitalmodel.geotechnical.piles:end_bearing_sand
+  kwargs:
+    effective_overburden_kpa: 300.0
+    parameters: {new: "digitalmodel.geotechnical.piles:sand_design_parameters", args: [dense, sand]}
+  outputs: {q: unit_bearing_kpa, limited: limited}
+  expected: {q: 10000.0, limited: true}
+  tolerance: {rel: 1.0e-9}
+  units: {effective_overburden_kpa: kPa, parameters: "-", q: kPa, limited: "-"}
+  source:
+    type: standard
+    ref: API RP 2GEO (2011) Sec. 8.1.4, Eq. 22 and Table 1
+  hand_calculation: 40 x 300 = 12000 kPa > 10000 kPa, so q = 10000 kPa (limited).
+
+- id: sand-bearing-int64-stress
+  function: digitalmodel.geotechnical.piles:end_bearing_sand
+  call: digitalmodel.geotechnical.piles:end_bearing_sand
+  kwargs:
+    effective_overburden_kpa: {int64: 100}
+    parameters: {new: "digitalmodel.geotechnical.piles:sand_design_parameters", args: [dense, sand]}
+  outputs: {q: unit_bearing_kpa}
+  expected: {q: 4000.0}
+  tolerance: {rel: 1.0e-9}
+  units: {effective_overburden_kpa: kPa, parameters: "-", q: kPa}
+  source:
+    type: hand_calculation
+    ref: as sand-bearing-dense-sigma100, with a numpy.int64 stress
+  hand_calculation: q = 40 x 100 = 4000 kPa.
+
+# ===========================================================================
+# Pile axial capacity Q = f As + q Ap (API RP 2GEO Sec. 8.1.2, Eq. 16)
+# ===========================================================================
+- id: pile-mcp-ordinary-su47
+  function: digitalmodel.geotechnical.pile_capacity:alpha_method_capacity
+  call: digitalmodel.geotechnical.pile_capacity:alpha_method_capacity
+  kwargs: {D: 0.93, L: 21.0, Su: 47.0, sigma_v: 88.0, tip_condition: plugged}
+  outputs: {total: total_capacity_kn, shaft: skin_friction_kn, tip: end_bearing_kn, alpha: alpha}
+  expected: {total: 2260.27325817, shaft: 1972.933219519, tip: 287.3400386540, alpha: 0.6841674549282}
+  tolerance: {rel: 1.0e-9}
+  units: {D: m, L: m, Su: kPa, sigma_v: kPa, tip_condition: "-", total: kN, shaft: kN, tip: kN, alpha: "-"}
+  source:
+    type: standard
+    ref: API RP 2GEO (2011) Sec. 8.1.2 Eq. 16 and 8.1.3; benchmarks/mcp_independent_check/cases.py pile(47) and results.csv (pile_axial_capacity_clay, ordinary)
+  hand_calculation: >-
+    alpha = 0.6841674549 (alpha-mcp-su47); shaft = alpha x 47 x pi x 0.93 x 21 =
+    1972.933220 kN; tip = 9 x 47 x pi x 0.93^2 / 4 = 287.340039 kN; total 2260.273258 kN.
+
+- id: pile-mcp-limit-su21p99
+  assumed: true  # depends on the alpha <= 1.0 cap, one public source only
+  function: digitalmodel.geotechnical.pile_capacity:alpha_method_capacity
+  call: digitalmodel.geotechnical.pile_capacity:alpha_method_capacity
+  kwargs: {D: 0.93, L: 21.0, Su: 21.99, sigma_v: 88.0, tip_condition: plugged}
+  outputs: {total: total_capacity_kn, shaft: skin_friction_kn, tip: end_bearing_kn, alpha: alpha}
+  expected: {total: 1483.641602879, shaft: 1349.203146496, tip: 134.4384563830, alpha: 1.0}
+  tolerance: {rel: 1.0e-9}
+  units: {D: m, L: m, Su: kPa, sigma_v: kPa, tip_condition: "-", total: kN, shaft: kN, tip: kN, alpha: "-"}
+  source:
+    type: standard
+    ref: API RP 2GEO (2011) Sec. 8.1.3 (alpha cap); benchmarks/mcp_independent_check results.csv (pile_axial_capacity_clay, limit)
+  hand_calculation: >-
+    psi = 21.99/88 = 0.2499 < 0.25 so alpha = 1.0; shaft = 21.99 x pi x 0.93 x 21 =
+    1349.203146 kN; tip = 9 x 21.99 x pi x 0.93^2/4 = 134.438456 kN; total 1483.641603 kN.
+
+- id: pile-open-short-unplugged
+  function: digitalmodel.geotechnical.pile_capacity:alpha_method_capacity
+  call: digitalmodel.geotechnical.pile_capacity:alpha_method_capacity
+  kwargs: {D: 1.0, L: 2.0, Su: 100.0, sigma_v: 100.0, wall_thickness_m: 0.025}
+  outputs: {total: total_capacity_kn, tip: end_bearing_kn, basis: tip_condition}
+  expected: {total: 681.5292562882, tip: 367.3699909290, basis: unplugged}
+  tolerance: {rel: 1.0e-9}
+  units: {D: m, L: m, Su: kPa, sigma_v: kPa, wall_thickness_m: m, total: kN, tip: kN, basis: "-"}
+  source:
+    type: standard
+    ref: API RP 2GEO (2011) Sec. 8.1.2 (lesser of plugged and unplugged tip; internal friction equal to outer)
+  hand_calculation: >-
+    alpha = 0.5; shaft = 50 x pi x 1 x 2 = 314.159265 kN. Plugged tip = 900 x pi/4 = 706.858347 kN.
+    Di/D = 0.95; unplugged = 900 x pi/4 x (1 - 0.95^2) + 314.159265 x 0.95 = 68.918689 + 298.451302
+    = 367.369991 kN < plugged, so tip = 367.369991 kN; total 681.529256 kN.
+
+- id: pile-open-long-plugged
+  function: digitalmodel.geotechnical.pile_capacity:alpha_method_capacity
+  call: digitalmodel.geotechnical.pile_capacity:alpha_method_capacity
+  kwargs: {D: 1.0, L: 40.0, Su: 100.0, sigma_v: 100.0, wall_thickness_m: 0.025}
+  outputs: {total: total_capacity_kn, tip: end_bearing_kn, basis: tip_condition}
+  expected: {total: 6990.043654238, tip: 706.8583470577, basis: plugged}
+  tolerance: {rel: 1.0e-9}
+  units: {D: m, L: m, Su: kPa, sigma_v: kPa, wall_thickness_m: m, total: kN, tip: kN, basis: "-"}
+  source:
+    type: standard
+    ref: API RP 2GEO (2011) Sec. 8.1.2
+  hand_calculation: >-
+    shaft = 50 x pi x 40 = 6283.185307 kN; unplugged = 68.918689 + 0.95 x 6283.185307 =
+    6037.944731 kN > plugged 706.858347 kN, so tip = 706.858347 kN; total 6990.043654 kN.
+
+- id: pile-open-lower-bound
+  function: digitalmodel.geotechnical.pile_capacity:alpha_method_capacity
+  call: digitalmodel.geotechnical.pile_capacity:alpha_method_capacity
+  kwargs: {D: 1.0, L: 2.0, Su: 100.0, sigma_v: 100.0, tip_condition: open_lower_bound}
+  outputs: {total: total_capacity_kn, tip: end_bearing_kn}
+  expected: {total: 628.3185307180, tip: 314.1592653590}
+  tolerance: {rel: 1.0e-9}
+  units: {D: m, L: m, Su: kPa, sigma_v: kPa, tip_condition: "-", total: kN, tip: kN}
+  source:
+    type: hand_calculation
+    ref: API RP 2GEO (2011) Sec. 8.1.2; the unplugged tip tends to the outer shaft friction as the wall goes to zero
+  hand_calculation: >-
+    tip = min(plugged 706.858347, shaft 314.159265) = 314.159265 kN; total = 628.318531 kN.
+
+- id: pile-no-tip-condition-refused
+  function: digitalmodel.geotechnical.pile_capacity:alpha_method_capacity
+  call: digitalmodel.geotechnical.pile_capacity:alpha_method_capacity
+  kwargs: {D: 1.0, L: 20.0, Su: 50.0, sigma_v: 100.0}
+  expected: {raises: ValueError}
+  units: {D: m, L: m, Su: kPa, sigma_v: kPa, raises: "-"}
+  source:
+    type: standard
+    ref: API RP 2GEO (2011) Sec. 8.1.2 (an open pile is not plugged by default)
+  hand_calculation: Neither wall nor tip condition given; the tip cannot be assessed.
+
+- id: pile-alpha-nan-diameter
+  function: digitalmodel.geotechnical.pile_capacity:alpha_method_capacity
+  call: digitalmodel.geotechnical.pile_capacity:alpha_method_capacity
+  kwargs: {D: .nan, L: 21.0, Su: 47.0, sigma_v: 88.0, tip_condition: plugged}
+  expected: {raises: ValueError}
+  units: {D: m, L: m, Su: kPa, sigma_v: kPa, tip_condition: "-", raises: "-"}
+  source:
+    type: hand_calculation
+    ref: input domain; alpha_method_capacity_multilayer refuses the same diameter
+  hand_calculation: A NaN diameter must be refused, not returned as a NaN capacity.
+
+- id: pile-alpha-negative-diameter
+  function: digitalmodel.geotechnical.pile_capacity:alpha_method_capacity
+  call: digitalmodel.geotechnical.pile_capacity:alpha_method_capacity
+  kwargs: {D: -0.93, L: 21.0, Su: 47.0, sigma_v: 88.0, tip_condition: plugged}
+  expected: {raises: ValueError}
+  units: {D: m, L: m, Su: kPa, sigma_v: kPa, tip_condition: "-", raises: "-"}
+  source:
+    type: hand_calculation
+    ref: input domain (D > 0)
+  hand_calculation: A negative diameter gives a negative shaft friction (-1972.9 kN); it must be refused.
+
+- id: pile-multilayer-clay-three-layers
+  function: digitalmodel.geotechnical.pile_capacity:alpha_method_capacity_multilayer
+  call: digitalmodel.geotechnical.pile_capacity:alpha_method_capacity_multilayer
+  kwargs:
+    D: 1.2
+    layers: [[10.0, 30.0, 40.0], [10.0, 60.0, 120.0], [10.0, 90.0, 200.0]]
+    tip_condition: closed
+  outputs: {total: total_capacity_kn, shaft: skin_friction_kn, tip: end_bearing_kn, alpha: alpha}
+  expected: {total: 5697.427349816, shaft: 4781.338932036, tip: 916.0884177867, alpha: 0.7453559924999}
+  tolerance: {rel: 1.0e-9}
+  units: {D: m, layers: "m, kPa, kPa", tip_condition: "-", total: kN, shaft: kN, tip: kN, alpha: "-"}
+  source:
+    type: standard
+    ref: API RP 2GEO (2011) Sec. 8.1.2 Eq. 16 and 8.1.3
+  hand_calculation: >-
+    Layer psi 0.75, 0.5, 0.45: alpha 0.5773503, 0.7071068, 0.7453560; f 17.320508, 42.426407,
+    67.082039 kPa; shaft = pi x 1.2 x 10 x (17.320508 + 42.426407 + 67.082039) = 4781.338932 kN;
+    tip = 9 x 90 x pi x 1.2^2/4 = 916.088418 kN; total 5697.427350 kN.
+
+- id: pile-multilayer-negative-thickness
+  function: digitalmodel.geotechnical.pile_capacity:alpha_method_capacity_multilayer
+  call: digitalmodel.geotechnical.pile_capacity:alpha_method_capacity_multilayer
+  kwargs:
+    D: 1.0
+    layers: [[-5.0, 50.0, 100.0]]
+    tip_condition: closed
+  expected: {raises: ValueError}
+  units: {D: m, layers: "m, kPa, kPa", tip_condition: "-", raises: "-"}
+  source:
+    type: hand_calculation
+    ref: input domain (layer thickness > 0)
+  hand_calculation: A -5 m layer gives a negative shaft friction (-555.4 kN) and total; it must be refused.
+
+- id: pile-axial-sand-two-layers
+  function: digitalmodel.geotechnical.piles:axial_capacity
+  call: digitalmodel.geotechnical.piles:axial_capacity
+  kwargs:
+    pile_diameter_m: 1.5
+    pile_length_m: 20.0
+    tip_condition: closed
+    layers:
+      - {type: sand, thickness_m: 10.0, sigma_v_kpa: 50.0, relative_density: dense}
+      - {type: sand, thickness_m: 10.0, sigma_v_kpa: 250.0, relative_density: dense}
+  outputs: {total: total_capacity_kn, shaft: skin_friction_kn, tip: end_bearing_kn}
+  expected: {total: 23279.20156306, shaft: 5607.742886663, tip: 17671.45867644}
+  tolerance: {rel: 1.0e-9}
+  units: {pile_diameter_m: m, pile_length_m: m, tip_condition: "-", layers: "m, kPa", total: kN, shaft: kN, tip: kN}
+  source:
+    type: standard
+    ref: API RP 2GEO (2011) Sec. 8.1.2 Eq. 16, 8.1.4 Eq. 21 and 22, Table 1 (dense sand)
+  hand_calculation: >-
+    f1 = 0.46 x 50 = 23 kPa; f2 = min(0.46 x 250, 96) = 96 kPa; shaft = pi x 1.5 x 10 x 119 =
+    5607.742887 kN; q = min(40 x 250, 10000) = 10000 kPa; tip = 10000 x pi x 1.5^2/4 = 17671.458676 kN.
+
+- id: pile-axial-clay-over-sand
+  function: digitalmodel.geotechnical.piles:axial_capacity
+  call: digitalmodel.geotechnical.piles:axial_capacity
+  kwargs:
+    pile_diameter_m: 0.9
+    pile_length_m: 20.0
+    tip_condition: closed
+    layers:
+      - {type: clay, thickness_m: 15.0, sigma_v_kpa: 60.0, su_kpa: 40.0}
+      - {type: sand, thickness_m: 5.0, sigma_v_kpa: 200.0, relative_density: very dense}
+  outputs: {total: total_capacity_kn, shaft: skin_friction_kn, tip: end_bearing_kn}
+  expected: {total: 8983.953183358, shaft: 2622.228059839, tip: 6361.725123519}
+  tolerance: {rel: 1.0e-9}
+  units: {pile_diameter_m: m, pile_length_m: m, tip_condition: "-", layers: "m, kPa", total: kN, shaft: kN, tip: kN}
+  source:
+    type: standard
+    ref: API RP 2GEO (2011) Sec. 8.1.2 to 8.1.4, Table 1 (very dense sand)
+  hand_calculation: >-
+    Clay psi = 0.6667, alpha = 0.6123724, f = 24.494897 kPa; sand f = min(0.56 x 200, 115) = 112 kPa;
+    shaft = pi x 0.9 x (24.494897 x 15 + 112 x 5) = 2622.228060 kN; q = min(50 x 200, 12000) =
+    10000 kPa; tip = 10000 x pi x 0.81/4 = 6361.725124 kN.
+
+- id: pile-axial-int64-diameter
+  function: digitalmodel.geotechnical.piles:axial_capacity
+  call: digitalmodel.geotechnical.piles:axial_capacity
+  kwargs:
+    pile_diameter_m: {int64: 1}
+    pile_length_m: 20.0
+    tip_condition: closed
+    layers:
+      - {type: clay, thickness_m: 20.0, sigma_v_kpa: 100.0, su_kpa: 50.0}
+  outputs: {total: total_capacity_kn}
+  expected: {total: 2574.870642608}
+  tolerance: {rel: 1.0e-9}
+  units: {pile_diameter_m: m, pile_length_m: m, tip_condition: "-", layers: "m, kPa", total: kN}
+  source:
+    type: hand_calculation
+    ref: API RP 2GEO (2011) Sec. 8.1.2 and 8.1.3, with a numpy.int64 diameter
+  hand_calculation: >-
+    alpha = 0.7071068, f = 35.355339 kPa; shaft = 35.355339 x pi x 1 x 20 = 2221.441469 kN;
+    tip = 450 x pi/4 = 353.429174 kN; total 2574.870643 kN.
+
+# ===========================================================================
+# Mudmat / shallow foundation (Brinch Hansen 1970 general bearing capacity)
+# ===========================================================================
+- id: mudmat-factors-phi0
+  function: digitalmodel.geotechnical.mudmat:bearing_capacity_factors
+  call: digitalmodel.geotechnical.mudmat:bearing_capacity_factors
+  kwargs: {phi_deg: 0.0}
+  outputs: {Nc: "0", Nq: "1", Ngamma: "2"}
+  expected: {Nc: 5.14159265359, Nq: 1.0, Ngamma: 0.0}
+  tolerance: {Nc: {rel: 1.0e-9}, Nq: {rel: 1.0e-9}, Ngamma: {abs: 1.0e-12}}
+  units: {phi_deg: deg, Nc: "-", Nq: "-", Ngamma: "-"}
+  source:
+    type: published_table
+    ref: Brinch Hansen (1970), Danish Geotechnical Institute Bulletin 28; Prandtl value Nc = 2 + pi
+  hand_calculation: phi = 0 - Nc = 2 + pi = 5.141593, Nq = 1, Ngamma = 0.
+
+- id: mudmat-factors-phi20
+  function: digitalmodel.geotechnical.mudmat:bearing_capacity_factors
+  call: digitalmodel.geotechnical.mudmat:bearing_capacity_factors
+  kwargs: {phi_deg: 20.0}
+  outputs: {Nc: "0", Nq: "1", Ngamma: "2"}
+  expected: {Nc: 14.83471177792, Nq: 6.399393521090, Ngamma: 2.947827787150}
+  tolerance: {rel: 1.0e-9}
+  units: {phi_deg: deg, Nc: "-", Nq: "-", Ngamma: "-"}
+  source:
+    type: published_table
+    ref: Brinch Hansen (1970); tabulated 14.83, 6.40, 2.95 (Hansen factors) in Bowles, Foundation Analysis and Design, 5th ed., Table 4-4
+  hand_calculation: >-
+    Nq = exp(pi tan 20) tan^2(55) = 6.399394; Nc = (Nq - 1)/tan 20 = 14.834712;
+    Ngamma = 1.5 (Nq - 1) tan 20 = 2.947828.
+
+- id: mudmat-factors-phi25
+  function: digitalmodel.geotechnical.mudmat:bearing_capacity_factors
+  call: digitalmodel.geotechnical.mudmat:bearing_capacity_factors
+  kwargs: {phi_deg: 25.0}
+  outputs: {Nc: "0", Nq: "1", Ngamma: "2"}
+  expected: {Nc: 20.72053121910, Nq: 10.66214238850, Ngamma: 6.758296484910}
+  tolerance: {rel: 1.0e-9}
+  units: {phi_deg: deg, Nc: "-", Nq: "-", Ngamma: "-"}
+  source:
+    type: published_table
+    ref: Brinch Hansen (1970); tabulated 20.72, 10.66, 6.76 in Bowles, Table 4-4
+  hand_calculation: Nq = exp(pi tan 25) tan^2(57.5) = 10.662142; Nc = 20.720531; Ngamma = 6.758296.
+
+- id: mudmat-factors-phi30
+  function: digitalmodel.geotechnical.mudmat:bearing_capacity_factors
+  call: digitalmodel.geotechnical.mudmat:bearing_capacity_factors
+  kwargs: {phi_deg: 30.0}
+  outputs: {Nc: "0", Nq: "1", Ngamma: "2"}
+  expected: {Nc: 30.13962779150, Nq: 18.40112221870, Ngamma: 15.06981389580}
+  tolerance: {rel: 1.0e-9}
+  units: {phi_deg: deg, Nc: "-", Nq: "-", Ngamma: "-"}
+  source:
+    type: published_table
+    ref: Brinch Hansen (1970); tabulated 30.14, 18.40, 15.07 in Bowles, Table 4-4
+  hand_calculation: Nq = exp(pi / sqrt 3) x 3 = 18.401122; Nc = 17.401122 x sqrt 3 = 30.139628; Ngamma = 1.5 x 17.401122 / sqrt 3 = 15.069814.
+
+- id: mudmat-factors-phi35
+  function: digitalmodel.geotechnical.mudmat:bearing_capacity_factors
+  call: digitalmodel.geotechnical.mudmat:bearing_capacity_factors
+  kwargs: {phi_deg: 35.0}
+  outputs: {Nc: "0", Nq: "1", Ngamma: "2"}
+  expected: {Nc: 46.12359868900, Nq: 33.29609149140, Ngamma: 33.92095007550}
+  tolerance: {rel: 1.0e-9}
+  units: {phi_deg: deg, Nc: "-", Nq: "-", Ngamma: "-"}
+  source:
+    type: published_table
+    ref: Brinch Hansen (1970); tabulated 46.12, 33.30, 33.92 in Bowles, Table 4-4
+  hand_calculation: Nq = 33.296091; Nc = 46.123599; Ngamma = 33.920950.
+
+- id: mudmat-factors-phi40
+  function: digitalmodel.geotechnical.mudmat:bearing_capacity_factors
+  call: digitalmodel.geotechnical.mudmat:bearing_capacity_factors
+  kwargs: {phi_deg: 40.0}
+  outputs: {Nc: "0", Nq: "1", Ngamma: "2"}
+  expected: {Nc: 75.31311424880, Nq: 64.19520638900, Ngamma: 79.54061155970}
+  tolerance: {rel: 1.0e-9}
+  units: {phi_deg: deg, Nc: "-", Nq: "-", Ngamma: "-"}
+  source:
+    type: published_table
+    ref: Brinch Hansen (1970); tabulated 75.31, 64.20, 79.54 in Bowles, Table 4-4
+  hand_calculation: Nq = 64.195206; Nc = 75.313114; Ngamma = 79.540612.
+
+- id: mudmat-mcp-ordinary
+  function: digitalmodel.geotechnical.mudmat:mudmat_bearing_capacity
+  call: digitalmodel.geotechnical.mudmat:mudmat_bearing_capacity
+  kwargs: {width_b_m: 5.6, length_l_m: 9.0, embedment_depth_m: 0.0, condition: undrained,
+           undrained_shear_strength_kpa: 14.0, submerged_unit_weight_kn_m3: 7.0,
+           vertical_load_kn: 936.0, moment_knm: 234.0}
+  outputs: {V: vertical_capacity_kn, H: sliding_capacity_kn, B_eff: effective_width_m}
+  expected: {V: 3678.439348972, H: 642.6, B_eff: 5.1}
+  tolerance: {rel: 1.0e-9}
+  units: {width_b_m: m, length_l_m: m, embedment_depth_m: m, condition: "-", undrained_shear_strength_kpa: kPa,
+          submerged_unit_weight_kn_m3: kN/m3, vertical_load_kn: kN, moment_knm: kN m, V: kN, H: kN, B_eff: m}
+  source:
+    type: textbook
+    ref: Brinch Hansen (1970) phi = 0, shape factor 1 + 0.2 B'/L', Meyerhof effective width; benchmarks/mcp_independent_check/cases.py mat(234) and results.csv
+  hand_calculation: >-
+    e = 234/936 = 0.25 m, B' = 5.6 - 0.5 = 5.1 m, A' = 45.9 m2; q = 14 x 5.141593 x (1 + 0.2 x 5.1/9)
+    = 80.140258 kPa; V = 3678.439349 kN; sliding = 14 x 45.9 = 642.6 kN.
+
+- id: mudmat-mcp-limit
+  function: digitalmodel.geotechnical.mudmat:mudmat_bearing_capacity
+  call: digitalmodel.geotechnical.mudmat:mudmat_bearing_capacity
+  kwargs: {width_b_m: 5.6, length_l_m: 9.0, embedment_depth_m: 0.0, condition: undrained,
+           undrained_shear_strength_kpa: 14.0, submerged_unit_weight_kn_m3: 7.0,
+           vertical_load_kn: 936.0, moment_knm: 2619.0}
+  outputs: {V: vertical_capacity_kn, H: sliding_capacity_kn, B_eff: effective_width_m}
+  expected: {V: 2.491907866731, H: 0.4846153846154, B_eff: 0.003846153846154}
+  tolerance: {rel: 1.0e-7}
+  units: {width_b_m: m, length_l_m: m, embedment_depth_m: m, condition: "-", undrained_shear_strength_kpa: kPa,
+          submerged_unit_weight_kn_m3: kN/m3, vertical_load_kn: kN, moment_knm: kN m, V: kN, H: kN, B_eff: m}
+  source:
+    type: textbook
+    ref: as mudmat-mcp-ordinary; benchmarks/mcp_independent_check mat(2619)
+  hand_calculation: >-
+    B' = 5.6 - 2 x 2619/936 = 0.0038462 m (the base is near overturning); A' = 0.034615 m2;
+    q = 14 x 5.141593 x (1 + 0.2 x 0.0038462/9) = 71.98845 kPa; V = 2.491908 kN. Tolerance rel 1e-7:
+    B' is the difference of two near-equal numbers.
+
+- id: mudmat-undrained-embedded-DB0p5
+  function: digitalmodel.geotechnical.mudmat:mudmat_bearing_capacity
+  call: digitalmodel.geotechnical.mudmat:mudmat_bearing_capacity
+  kwargs: {width_b_m: 4.0, length_l_m: 8.0, embedment_depth_m: 2.0, condition: undrained,
+           undrained_shear_strength_kpa: 25.0, submerged_unit_weight_kn_m3: 6.0, vertical_load_kn: 1000.0}
+  outputs: {q: q_ult_kpa, V: vertical_capacity_kn, dc: depth_factors.dc}
+  expected: {q: 181.6725575683, V: 5813.521842186, dc: 1.2}
+  tolerance: {rel: 1.0e-9}
+  units: {width_b_m: m, length_l_m: m, embedment_depth_m: m, condition: "-", undrained_shear_strength_kpa: kPa,
+          submerged_unit_weight_kn_m3: kN/m3, vertical_load_kn: kN, q: kPa, V: kN, dc: "-"}
+  source:
+    type: textbook
+    ref: Brinch Hansen (1970) depth factor d'c = 0.4 D/B for D/B <= 1
+  hand_calculation: >-
+    dc = 1 + 0.4 x 2/4 = 1.2; sc = 1 + 0.2 x 0.5 = 1.1; q = 25 x 5.141593 x 1.1 x 1.2 + 6 x 2 =
+    169.672558 + 12 = 181.672558 kPa; V = 181.672558 x 32 = 5813.521842 kN.
+
+- id: mudmat-undrained-deep-DB2
+  function: digitalmodel.geotechnical.mudmat:mudmat_bearing_capacity
+  call: digitalmodel.geotechnical.mudmat:mudmat_bearing_capacity
+  kwargs: {width_b_m: 2.0, length_l_m: 4.0, embedment_depth_m: 4.0, condition: undrained,
+           undrained_shear_strength_kpa: 20.0, submerged_unit_weight_kn_m3: 7.0, vertical_load_kn: 50.0}
+  outputs: {dc: depth_factors.dc, V: vertical_capacity_kn}
+  expected: {dc: 1.442859487123, V: 1529.672850091}
+  tolerance: {rel: 1.0e-9}
+  units: {width_b_m: m, length_l_m: m, embedment_depth_m: m, condition: "-", undrained_shear_strength_kpa: kPa,
+          submerged_unit_weight_kn_m3: kN/m3, vertical_load_kn: kN, dc: "-", V: kN}
+  source:
+    type: textbook
+    ref: Brinch Hansen (1970) depth factor, k = arctan(D/B) in radians for D/B > 1
+  hand_calculation: >-
+    D/B = 2 > 1: k = arctan 2 = 1.107149; dc = 1 + 0.4 x 1.107149 = 1.442859; q = 20 x 5.141593 x
+    1.1 x 1.442859 + 7 x 4 = 163.209106 + 28 = 191.209106 kPa; V = 191.209106 x 8 = 1529.672850 kN.
+    Holding k at 1 gives dc = 1.4 and V = 1490.888 kN (2.5 % low, conservative).
+
+- id: mudmat-undrained-horizontal
+  function: digitalmodel.geotechnical.mudmat:mudmat_bearing_capacity
+  call: digitalmodel.geotechnical.mudmat:mudmat_bearing_capacity
+  kwargs: {width_b_m: 5.0, length_l_m: 5.0, embedment_depth_m: 0.0, condition: undrained,
+           undrained_shear_strength_kpa: 20.0, submerged_unit_weight_kn_m3: 7.0,
+           vertical_load_kn: 800.0, horizontal_load_kn: 250.0}
+  outputs: {ic: inclination_factors.ic, V: vertical_capacity_kn, H: sliding_capacity_kn}
+  expected: {ic: 0.8535533905933, V: 2633.174305514, H: 500.0}
+  tolerance: {rel: 1.0e-9}
+  units: {width_b_m: m, length_l_m: m, embedment_depth_m: m, condition: "-", undrained_shear_strength_kpa: kPa,
+          submerged_unit_weight_kn_m3: kN/m3, vertical_load_kn: kN, horizontal_load_kn: kN, ic: "-", V: kN, H: kN}
+  source:
+    type: textbook
+    ref: EN 1997-1 (2004) Annex D.3, undrained ic = 0.5 (1 + sqrt(1 - H/(A' cu))) as a product; Brinch Hansen (1970) writes i'c = 1 - ic additively
+  hand_calculation: >-
+    H/(A' su) = 250/500 = 0.5; ic = 0.5 + 0.5 sqrt(0.5) = 0.853553; q = 20 x 5.141593 x 1.2 x 0.853553
+    = 105.326972 kPa; V = 2633.174306 kN; sliding = 20 x 25 = 500 kN.
+
+- id: mudmat-undrained-horizontal-at-sliding-limit
+  function: digitalmodel.geotechnical.mudmat:mudmat_bearing_capacity
+  call: digitalmodel.geotechnical.mudmat:mudmat_bearing_capacity
+  kwargs: {width_b_m: 5.0, length_l_m: 5.0, embedment_depth_m: 0.0, condition: undrained,
+           undrained_shear_strength_kpa: 20.0, submerged_unit_weight_kn_m3: 7.0,
+           vertical_load_kn: 800.0, horizontal_load_kn: 500.0}
+  outputs: {ic: inclination_factors.ic, V: vertical_capacity_kn}
+  expected: {ic: 0.5, V: 1542.477796077}
+  tolerance: {rel: 1.0e-9}
+  units: {width_b_m: m, length_l_m: m, embedment_depth_m: m, condition: "-", undrained_shear_strength_kpa: kPa,
+          submerged_unit_weight_kn_m3: kN/m3, vertical_load_kn: kN, horizontal_load_kn: kN, ic: "-", V: kN}
+  source:
+    type: textbook
+    ref: as mudmat-undrained-horizontal, at H = A' cu
+  hand_calculation: ic = 0.5 + 0.5 x 0 = 0.5; V = 20 x 5.141593 x 1.2 x 0.5 x 25 = 1542.477796 kN.
+
+- id: mudmat-undrained-horizontal-above-sliding
+  function: digitalmodel.geotechnical.mudmat:mudmat_bearing_capacity
+  call: digitalmodel.geotechnical.mudmat:mudmat_bearing_capacity
+  kwargs: {width_b_m: 5.0, length_l_m: 5.0, embedment_depth_m: 0.0, condition: undrained,
+           undrained_shear_strength_kpa: 20.0, submerged_unit_weight_kn_m3: 7.0,
+           vertical_load_kn: 800.0, horizontal_load_kn: 600.0}
+  outputs: {V: vertical_capacity_kn}
+  expected: {V: 0.0}
+  tolerance: {abs: 1.0e-12}
+  units: {width_b_m: m, length_l_m: m, embedment_depth_m: m, condition: "-", undrained_shear_strength_kpa: kPa,
+          submerged_unit_weight_kn_m3: kN/m3, vertical_load_kn: kN, horizontal_load_kn: kN, V: kN}
+  source:
+    type: hand_calculation
+    ref: H > A' cu, the base slides (the inclination formula has no real value)
+  hand_calculation: 600 kN > 500 kN sliding resistance, so no bearing capacity is available.
+
+- id: mudmat-drained-square-surface
+  function: digitalmodel.geotechnical.mudmat:mudmat_bearing_capacity
+  call: digitalmodel.geotechnical.mudmat:mudmat_bearing_capacity
+  kwargs: {width_b_m: 4.0, length_l_m: 4.0, embedment_depth_m: 0.0, condition: drained,
+           friction_angle_deg: 30.0, submerged_unit_weight_kn_m3: 9.0, vertical_load_kn: 1000.0}
+  outputs: {q: q_ult_kpa, V: vertical_capacity_kn, H: sliding_capacity_kn, sgamma: shape_factors.sgamma}
+  expected: {q: 162.7539900744, V: 2604.063841190, H: 577.3502691896, sgamma: 0.6}
+  tolerance: {rel: 1.0e-9}
+  units: {width_b_m: m, length_l_m: m, embedment_depth_m: m, condition: "-", friction_angle_deg: deg,
+          submerged_unit_weight_kn_m3: kN/m3, vertical_load_kn: kN, q: kPa, V: kN, H: kN, sgamma: "-"}
+  source:
+    type: textbook
+    ref: Brinch Hansen (1970) Ngamma = 1.5 (Nq - 1) tan phi; shape factor sgamma = 1 - 0.4 B'/L'
+  hand_calculation: >-
+    c' = 0, D = 0: q = 0.5 x 9 x 4 x 15.069814 x 0.6 = 162.753990 kPa; V = 162.753990 x 16 = 2604.063841 kN;
+    sliding = 1000 tan 30 = 577.350269 kN.
+
+- id: mudmat-drained-embedded-cohesion
+  assumed: true  # the drained depth factor dq is confirmed by one public source only
+  function: digitalmodel.geotechnical.mudmat:mudmat_bearing_capacity
+  call: digitalmodel.geotechnical.mudmat:mudmat_bearing_capacity
+  kwargs: {width_b_m: 3.0, length_l_m: 12.0, embedment_depth_m: 1.5, condition: drained,
+           friction_angle_deg: 35.0, effective_cohesion_kpa: 5.0, submerged_unit_weight_kn_m3: 10.0,
+           vertical_load_kn: 3000.0}
+  outputs: {q: q_ult_kpa, V: vertical_capacity_kn, H: sliding_capacity_kn, dq: depth_factors.dq, dc: depth_factors.dc}
+  expected: {q: 1427.498470440, V: 51389.94493580, H: 2280.622614630, dq: 1.127323677080, dc: 1.131266063640}
+  tolerance: {rel: 1.0e-9}
+  units: {width_b_m: m, length_l_m: m, embedment_depth_m: m, condition: "-", friction_angle_deg: deg,
+          effective_cohesion_kpa: kPa, submerged_unit_weight_kn_m3: kN/m3, vertical_load_kn: kN,
+          q: kPa, V: kN, H: kN, dq: "-", dc: "-"}
+  source:
+    type: textbook
+    ref: Brinch Hansen (1970) depth factors dq = 1 + 2 tan phi (1 - sin phi)^2 D/B, dc = dq - (1 - dq)/(Nc tan phi); De Beer shape factors (the module's stated set)
+  hand_calculation: >-
+    B/L = 0.25; sc = 1 + 0.25 x 33.296091/46.123599 = 1.180472; sq = 1 + 0.25 tan 35 = 1.175052; sgamma = 0.9;
+    D/B = 0.5: dq = 1 + 2 x 0.700208 x (1 - 0.573576)^2 x 0.5 = 1.127324; dc = dq - (1 - dq)/(46.123599 x
+    0.700208) = 1.131266. q = 5 x 46.123599 x
+    1.180472 x 1.131266 + 15 x 33.296091 x 1.175052 x 1.127324 + 0.5 x 10 x 3 x 33.920950 x 0.9 =
+    1427.498470 kPa; V = x 36 = 51389.944936 kN; sliding = 3000 tan 35 + 5 x 36 = 2280.622615 kN.
+
+- id: mudmat-drained-horizontal
+  assumed: true  # the drained inclination exponent 5 is confirmed by one public source only
+  function: digitalmodel.geotechnical.mudmat:mudmat_bearing_capacity
+  call: digitalmodel.geotechnical.mudmat:mudmat_bearing_capacity
+  kwargs: {width_b_m: 4.0, length_l_m: 4.0, embedment_depth_m: 0.0, condition: drained,
+           friction_angle_deg: 30.0, submerged_unit_weight_kn_m3: 9.0, vertical_load_kn: 1000.0,
+           horizontal_load_kn: 200.0}
+  outputs: {iq: inclination_factors.iq, igamma: inclination_factors.igamma, V: vertical_capacity_kn}
+  expected: {iq: 0.59049, igamma: 0.4704270176, V: 1225.021986450}
+  tolerance: {rel: 1.0e-9}
+  units: {width_b_m: m, length_l_m: m, embedment_depth_m: m, condition: "-", friction_angle_deg: deg,
+          submerged_unit_weight_kn_m3: kN/m3, vertical_load_kn: kN, horizontal_load_kn: kN, iq: "-", igamma: "-", V: kN}
+  source:
+    type: textbook
+    ref: Brinch Hansen (1970) iq = (1 - 0.5 H/(V + A' c cot phi))^5, igamma = (1 - 0.7 H/(V + A' c cot phi))^5
+  hand_calculation: >-
+    H/V = 0.2 (c' = 0): iq = 0.9^5 = 0.59049; igamma = 0.86^5 = 0.470427; q = 0.5 x 9 x 4 x 15.069814 x
+    0.6 x 0.470427 = 76.563874 kPa; V = 1225.021986 kN.
+
+- id: mudmat-eccentric-L-axis
+  function: digitalmodel.geotechnical.mudmat:mudmat_bearing_capacity
+  call: digitalmodel.geotechnical.mudmat:mudmat_bearing_capacity
+  kwargs: {width_b_m: 4.0, length_l_m: 10.0, embedment_depth_m: 0.0, condition: undrained,
+           undrained_shear_strength_kpa: 30.0, submerged_unit_weight_kn_m3: 7.0, vertical_load_kn: 1200.0,
+           moment_knm: 1800.0, eccentricity_axis: L}
+  outputs: {L_eff: effective_length_m, V: vertical_capacity_kn}
+  expected: {L_eff: 7.0, V: 4812.530723758}
+  tolerance: {rel: 1.0e-9}
+  units: {width_b_m: m, length_l_m: m, embedment_depth_m: m, condition: "-", undrained_shear_strength_kpa: kPa,
+          submerged_unit_weight_kn_m3: kN/m3, vertical_load_kn: kN, moment_knm: kN m, eccentricity_axis: "-",
+          L_eff: m, V: kN}
+  source:
+    type: textbook
+    ref: Meyerhof effective area L' = L - 2e; Brinch Hansen (1970) phi = 0
+  hand_calculation: >-
+    e = 1800/1200 = 1.5 m, L' = 7 m, B' = 4 m; q = 30 x 5.141593 x (1 + 0.2 x 4/7) = 171.876097 kPa;
+    V = 171.876097 x 28 = 4812.530724 kN.
+
+- id: mudmat-overturning-refused
+  function: digitalmodel.geotechnical.mudmat:mudmat_bearing_capacity
+  call: digitalmodel.geotechnical.mudmat:mudmat_bearing_capacity
+  kwargs: {width_b_m: 4.0, length_l_m: 10.0, embedment_depth_m: 0.0, condition: undrained,
+           undrained_shear_strength_kpa: 30.0, submerged_unit_weight_kn_m3: 7.0, vertical_load_kn: 100.0,
+           moment_knm: 300.0}
+  expected: {raises: ValueError}
+  units: {width_b_m: m, length_l_m: m, embedment_depth_m: m, condition: "-", undrained_shear_strength_kpa: kPa,
+          submerged_unit_weight_kn_m3: kN/m3, vertical_load_kn: kN, moment_knm: kN m, raises: "-"}
+  source:
+    type: hand_calculation
+    ref: B' = B - 2e <= 0
+  hand_calculation: e = 3 m, B' = 4 - 6 = -2 m; the load is outside the base.
+
+- id: mudmat-negative-su
+  function: digitalmodel.geotechnical.mudmat:mudmat_bearing_capacity
+  call: digitalmodel.geotechnical.mudmat:mudmat_bearing_capacity
+  kwargs: {width_b_m: 5.0, length_l_m: 10.0, embedment_depth_m: 0.0, condition: undrained,
+           undrained_shear_strength_kpa: -10.0, submerged_unit_weight_kn_m3: 7.0, vertical_load_kn: 500.0}
+  expected: {raises: ValueError}
+  units: {width_b_m: m, length_l_m: m, embedment_depth_m: m, condition: "-", undrained_shear_strength_kpa: kPa,
+          submerged_unit_weight_kn_m3: kN/m3, vertical_load_kn: kN, raises: "-"}
+  source:
+    type: hand_calculation
+    ref: input domain (su >= 0)
+  hand_calculation: A negative su gives a negative capacity (-2827.9 kN); it must be refused.
+
+- id: mudmat-negative-cohesion
+  function: digitalmodel.geotechnical.mudmat:mudmat_bearing_capacity
+  call: digitalmodel.geotechnical.mudmat:mudmat_bearing_capacity
+  kwargs: {width_b_m: 4.0, length_l_m: 4.0, embedment_depth_m: 0.0, condition: drained,
+           friction_angle_deg: 30.0, effective_cohesion_kpa: -50.0, submerged_unit_weight_kn_m3: 9.0,
+           vertical_load_kn: 500.0}
+  expected: {raises: ValueError}
+  units: {width_b_m: m, length_l_m: m, embedment_depth_m: m, condition: "-", friction_angle_deg: deg,
+          effective_cohesion_kpa: kPa, submerged_unit_weight_kn_m3: kN/m3, vertical_load_kn: kN, raises: "-"}
+  source:
+    type: hand_calculation
+    ref: input domain (c' >= 0)
+  hand_calculation: c' = -50 kPa gives a negative capacity (-36228.5 kN); it must be refused.
+
+- id: mudmat-nan-load-refused
+  function: digitalmodel.geotechnical.mudmat:mudmat_bearing_capacity
+  call: digitalmodel.geotechnical.mudmat:mudmat_bearing_capacity
+  kwargs: {width_b_m: 5.0, length_l_m: 10.0, embedment_depth_m: 0.0, condition: undrained,
+           undrained_shear_strength_kpa: 20.0, submerged_unit_weight_kn_m3: 7.0, vertical_load_kn: .nan}
+  expected: {raises: ValueError}
+  units: {width_b_m: m, length_l_m: m, embedment_depth_m: m, condition: "-", undrained_shear_strength_kpa: kPa,
+          submerged_unit_weight_kn_m3: kN/m3, vertical_load_kn: kN, raises: "-"}
+  source:
+    type: hand_calculation
+    ref: input domain
+  hand_calculation: NaN load refused.
+
+- id: mudmat-width-above-length-refused
+  function: digitalmodel.geotechnical.mudmat:mudmat_bearing_capacity
+  call: digitalmodel.geotechnical.mudmat:mudmat_bearing_capacity
+  kwargs: {width_b_m: 10.0, length_l_m: 5.0, embedment_depth_m: 0.0, condition: undrained,
+           undrained_shear_strength_kpa: 20.0, submerged_unit_weight_kn_m3: 7.0, vertical_load_kn: 500.0}
+  expected: {raises: ValueError}
+  units: {width_b_m: m, length_l_m: m, embedment_depth_m: m, condition: "-", undrained_shear_strength_kpa: kPa,
+          submerged_unit_weight_kn_m3: kN/m3, vertical_load_kn: kN, raises: "-"}
+  source:
+    type: hand_calculation
+    ref: B is the shorter side by definition in the bearing equation
+  hand_calculation: B = 10 > L = 5; refused (the caller must swap them).
+
+- id: mudmat-int64-inputs
+  function: digitalmodel.geotechnical.mudmat:mudmat_bearing_capacity
+  call: digitalmodel.geotechnical.mudmat:mudmat_bearing_capacity
+  kwargs: {width_b_m: {int64: 5}, length_l_m: {int64: 10}, embedment_depth_m: {int64: 0}, condition: undrained,
+           undrained_shear_strength_kpa: {int64: 20}, submerged_unit_weight_kn_m3: {int64: 7},
+           vertical_load_kn: {int64: 500}}
+  outputs: {V: vertical_capacity_kn}
+  expected: {V: 5655.751918949}
+  tolerance: {rel: 1.0e-9}
+  units: {width_b_m: m, length_l_m: m, embedment_depth_m: m, condition: "-", undrained_shear_strength_kpa: kPa,
+          submerged_unit_weight_kn_m3: kN/m3, vertical_load_kn: kN, V: kN}
+  source:
+    type: textbook
+    ref: Brinch Hansen (1970) phi = 0, numpy.int64 inputs
+  hand_calculation: q = 20 x 5.141593 x 1.1 = 113.115038 kPa; V = 113.115038 x 50 = 5655.751919 kN.
+
+# ===========================================================================
+# Suction caisson in clay: lower of plug uplift and wall pull-out
+# ===========================================================================
+- id: suction-5x10-wall-pullout
+  function: digitalmodel.geotechnical.anchors:suction_anchor_capacity
+  call: digitalmodel.geotechnical.anchors:suction_anchor_capacity
+  kwargs: {diameter_m: 5.0, length_m: 10.0, su_kpa: 20.0}
+  outputs: {total: total_capacity_kn, plug: plug_uplift_capacity_kn, mechanism: governing_mechanism}
+  expected: {total: 4163.590442915, plug: 5576.326960122, mechanism: wall_pullout}
+  tolerance: {rel: 1.0e-9}
+  units: {diameter_m: m, length_m: m, su_kpa: kPa, total: kN, plug: kN, mechanism: "-"}
+  source:
+    type: hand_calculation
+    ref: Randolph and Gourvenec, Offshore Geotechnical Engineering (2011), caisson vertical capacity (sealed top, plug and wall mechanisms); defaults alpha 0.65, Nc 9, t 0.04 m
+  hand_calculation: >-
+    Di = 4.92 m. Outer friction = 0.65 x 20 x pi x 5 x 10 = 2042.035225; base = 9 x 20 x pi/4 x 25 =
+    3534.291735; plug = 5576.326960 kN. Inner friction = 0.65 x 20 x pi x 4.92 x 10 = 2009.362661; rim
+    = 9 x 20 x pi/4 x (25 - 24.2064) = 112.192557; wall = 4163.590443 kN, the lower, so it governs.
+
+- id: suction-4x20-plug-uplift
+  function: digitalmodel.geotechnical.anchors:suction_anchor_capacity
+  call: digitalmodel.geotechnical.anchors:suction_anchor_capacity
+  kwargs: {diameter_m: 4.0, length_m: 20.0, su_kpa: 30.0}
+  outputs: {total: total_capacity_kn, wall: wall_pullout_capacity_kn, mechanism: governing_mechanism}
+  expected: {total: 8293.804605477, wall: 9838.111023017, mechanism: plug_uplift}
+  tolerance: {rel: 1.0e-9}
+  units: {diameter_m: m, length_m: m, su_kpa: kPa, total: kN, wall: kN, mechanism: "-"}
+  source:
+    type: hand_calculation
+    ref: as suction-5x10-wall-pullout; plug governs when alpha pi Di L > Nc pi Di^2/4 (L > 13.6 m here)
+  hand_calculation: >-
+    Outer = 0.65 x 30 x pi x 4 x 20 = 4900.884540; base = 9 x 30 x pi x 4 = 3392.920066; plug = 8293.804605 kN.
+    Wall = 4900.884540 + 0.65 x 30 x pi x 3.92 x 20 + 9 x 30 x pi/4 x (16 - 15.3664) = 9838.111023 kN.
+
+- id: suction-8x4-caller-factors
+  function: digitalmodel.geotechnical.anchors:suction_anchor_capacity
+  call: digitalmodel.geotechnical.anchors:suction_anchor_capacity
+  kwargs: {diameter_m: 8.0, length_m: 4.0, su_kpa: 15.0, alpha: 0.5, nc: 9.0, wall_thickness_m: 0.05}
+  outputs: {total: total_capacity_kn, plug: plug_uplift_capacity_kn}
+  expected: {total: 1667.125411540, plug: 7539.822368620}
+  tolerance: {rel: 1.0e-9}
+  units: {diameter_m: m, length_m: m, su_kpa: kPa, alpha: "-", nc: "-", wall_thickness_m: m, total: kN, plug: kN}
+  source:
+    type: hand_calculation
+    ref: as suction-5x10-wall-pullout
+  hand_calculation: >-
+    Outer = 0.5 x 15 x pi x 8 x 4 = 753.982237; base = 9 x 15 x pi x 16 = 6785.840132; plug = 7539.822369.
+    Di = 7.9; wall = 753.982237 + 0.5 x 15 x pi x 7.9 x 4 + 135 x pi/4 x (64 - 62.41) = 1667.125412 kN.
+
+- id: suction-int64-inputs
+  function: digitalmodel.geotechnical.anchors:suction_anchor_capacity
+  call: digitalmodel.geotechnical.anchors:suction_anchor_capacity
+  kwargs: {diameter_m: {int64: 5}, length_m: {int64: 10}, su_kpa: {int64: 20}}
+  outputs: {total: total_capacity_kn}
+  expected: {total: 4163.590442915}
+  tolerance: {rel: 1.0e-9}
+  units: {diameter_m: m, length_m: m, su_kpa: kPa, total: kN}
+  source:
+    type: hand_calculation
+    ref: as suction-5x10-wall-pullout, numpy.int64 inputs
+  hand_calculation: 4163.590443 kN.
+
+- id: suction-nan-su-refused
+  function: digitalmodel.geotechnical.anchors:suction_anchor_capacity
+  call: digitalmodel.geotechnical.anchors:suction_anchor_capacity
+  kwargs: {diameter_m: 5.0, length_m: 10.0, su_kpa: .nan}
+  expected: {raises: ValueError}
+  units: {diameter_m: m, length_m: m, su_kpa: kPa, raises: "-"}
+  source:
+    type: hand_calculation
+    ref: input domain
+  hand_calculation: NaN strength refused.
+
+- id: suction-wall-too-thick-refused
+  function: digitalmodel.geotechnical.anchors:suction_anchor_capacity
+  call: digitalmodel.geotechnical.anchors:suction_anchor_capacity
+  kwargs: {diameter_m: 5.0, length_m: 10.0, su_kpa: 20.0, wall_thickness_m: 2.5}
+  expected: {raises: ValueError}
+  units: {diameter_m: m, length_m: m, su_kpa: kPa, wall_thickness_m: m, raises: "-"}
+  source:
+    type: hand_calculation
+    ref: Di = D - 2t must be positive
+  hand_calculation: Di = 5 - 5 = 0; refused.
+
+# ===========================================================================
+# Drag anchor holding capacity H = m W^b (kips), NAVFAC SP-2209-OCN Eq. 7-2
+# ===========================================================================
+- id: drag-danforth-soft-10kips
+  assumed: true  # the 2012 handbook could not be fetched; UFC 4-159-03 (2020) Table 5-3 gives HR 87 kips at 10 kips, i.e. m = 10.46
+  function: digitalmodel.geotechnical.anchors:drag_anchor_capacity
+  call: digitalmodel.geotechnical.anchors:drag_anchor_capacity
+  kwargs: {anchor_weight_kn: 44.482216152605, soil_type: soft_clay, anchor_type: danforth}
+  outputs: {H: holding_capacity_kn}
+  expected: {H: 388.4863064680}
+  tolerance: {rel: 1.0e-9}
+  units: {anchor_weight_kn: kN, soil_type: "-", anchor_type: "-", H: kN}
+  source:
+    type: published_table
+    ref: NAVFAC SP-2209-OCN (2012) Sec. 7.5.2, Eq. 7-2 and Table 7.5-1 (Danforth, soft soil m = 10.5, b = 0.92)
+  hand_calculation: W = 10 kips; H = 10.5 x 10^0.92 = 87.334 kips = 388.486306 kN.
+
+- id: drag-danforth-hard-10kips
+  assumed: true  # the 2012 handbook could not be fetched; UFC 4-159-03 (2020) Table 5-3 gives HR 126 kips at 10 kips, i.e. m = 19.97
+  function: digitalmodel.geotechnical.anchors:drag_anchor_capacity
+  call: digitalmodel.geotechnical.anchors:drag_anchor_capacity
+  kwargs: {anchor_weight_kn: 44.482216152605, soil_type: sand, anchor_type: danforth}
+  outputs: {H: holding_capacity_kn}
+  expected: {H: 561.3276196050}
+  tolerance: {rel: 1.0e-9}
+  units: {anchor_weight_kn: kN, soil_type: "-", anchor_type: "-", H: kN}
+  source:
+    type: published_table
+    ref: NAVFAC SP-2209-OCN (2012) Eq. 7-2 and Table 7.5-1 (Danforth, sand / hard clay m = 20.0, b = 0.80)
+  hand_calculation: H = 20 x 10^0.8 = 126.191 kips = 561.327620 kN.
+
+- id: drag-stevpris-mk5-soft
+  assumed: true  # no public source for the Mk5 coefficients could be fetched; UFC 4-159-03 lists only the straight-shank Stevpris
+  function: digitalmodel.geotechnical.anchors:drag_anchor_capacity
+  call: digitalmodel.geotechnical.anchors:drag_anchor_capacity
+  kwargs: {anchor_weight_kn: 100.0, soil_type: soft_clay, anchor_type: stevpris_mk5}
+  outputs: {H: holding_capacity_kn}
+  expected: {H: 3313.170938920}
+  tolerance: {rel: 1.0e-9}
+  units: {anchor_weight_kn: kN, soil_type: "-", anchor_type: "-", H: kN}
+  source:
+    type: published_table
+    ref: NAVFAC SP-2209-OCN (2012) Eq. 7-2 and Table 7.5-1 (Stevpris Mk5, soft soil m = 42.5, b = 0.92)
+  hand_calculation: W = 100/4.448222 = 22.4809 kips; H = 42.5 x 22.4809^0.92 = 744.83 kips = 3313.170939 kN.
+
+- id: drag-below-200lb-refused
+  function: digitalmodel.geotechnical.anchors:drag_anchor_capacity
+  call: digitalmodel.geotechnical.anchors:drag_anchor_capacity
+  kwargs: {anchor_weight_kn: 0.5, soil_type: soft_clay, anchor_type: danforth}
+  expected: {raises: ValueError}
+  units: {anchor_weight_kn: kN, soil_type: "-", anchor_type: "-", raises: "-"}
+  source:
+    type: published_table
+    ref: NAVFAC SP-2209-OCN (2012) Sec. 7.5.2 (Eq. 7-2 from 200 lb)
+  hand_calculation: 0.5 kN = 112 lb < 200 lb; outside the power law.
+
+# ===========================================================================
+# Soft clay p-y (Matlock 1970; API RP 2A-WSD 21st ed. Sec. 6.8.2)
+# su = 20 kPa, gamma' = 6 kN/m3, eps50 = 0.02, J = 0.5, D = 1 m unless stated:
+# y50 = 2.5 eps50 D = 0.05 m; XR = 6D/(gamma' D/su + J) = 7.5 m
+# ===========================================================================
+- id: py-matlock-mudline
+  function: digitalmodel.geotechnical.py_curves:soft_clay_py
+  call: digitalmodel.geotechnical.py_curves:soft_clay_py
+  args: [{new: "digitalmodel.geotechnical.py_curves:SoftClay", args: [20.0, 6.0, 0.02, 0.5]}]
+  kwargs: {depth_m: 0.0, diameter_m: 1.0, displacements_m: [0.0, 0.05]}
+  outputs: {pu: ultimate_kn_m, y50: y50_m, p_y50: curve.resistances.1}
+  expected: {pu: 60.0, y50: 0.05, p_y50: 30.0}
+  tolerance: {rel: 1.0e-9}
+  units: {depth_m: m, diameter_m: m, displacements_m: m, pu: kN/m, y50: m, p_y50: kN/m}
+  source:
+    type: standard
+    ref: Matlock (1970) OTC 1204; API RP 2A-WSD 21st ed. Sec. 6.8.2, Eq. 6.8.2-1 and Table 6.8.2-1
+  hand_calculation: X = 0 - pu = 3 c D = 60 kN/m; at y = y50, p = 0.5 pu = 30 kN/m.
+
+- id: py-matlock-z5-static
+  function: digitalmodel.geotechnical.py_curves:soft_clay_py
+  call: digitalmodel.geotechnical.py_curves:soft_clay_py
+  args: [{new: "digitalmodel.geotechnical.py_curves:SoftClay", args: [20.0, 6.0, 0.02, 0.5]}]
+  kwargs: {depth_m: 5.0, diameter_m: 1.0, displacements_m: [0.0, 0.05, 0.10]}
+  outputs: {pu: ultimate_kn_m, p_y50: curve.resistances.1, p_2y50: curve.resistances.2}
+  expected: {pu: 140.0, p_y50: 70.0, p_2y50: 88.19447349262}
+  tolerance: {rel: 1.0e-9}
+  units: {depth_m: m, diameter_m: m, displacements_m: m, pu: kN/m, p_y50: kN/m, p_2y50: kN/m}
+  source:
+    type: standard
+    ref: Matlock (1970); API RP 2A-WSD Sec. 6.8.2 (p/pu = 0.5 (y/y50)^(1/3))
+  hand_calculation: >-
+    pu = (3 + 6 x 5/20 + 0.5 x 5/1) x 20 x 1 = (3 + 1.5 + 2.5) x 20 = 140 kN/m < 9 c D = 180.
+    p(y50) = 70; p(2 y50) = 0.5 x 2^(1/3) x 140 = 88.194473 kN/m.
+
+- id: py-matlock-deep-cap
+  function: digitalmodel.geotechnical.py_curves:soft_clay_py
+  call: digitalmodel.geotechnical.py_curves:soft_clay_py
+  args: [{new: "digitalmodel.geotechnical.py_curves:SoftClay", args: [20.0, 6.0, 0.02, 0.5]}]
+  kwargs: {depth_m: 30.0, diameter_m: 1.0, displacements_m: [0.0, 0.40, 1.0]}
+  outputs: {pu: ultimate_kn_m, p_8y50: curve.resistances.1, p_20y50: curve.resistances.2}
+  expected: {pu: 180.0, p_8y50: 180.0, p_20y50: 180.0}
+  tolerance: {rel: 1.0e-9}
+  units: {depth_m: m, diameter_m: m, displacements_m: m, pu: kN/m, p_8y50: kN/m, p_20y50: kN/m}
+  source:
+    type: standard
+    ref: Matlock (1970); API RP 2A-WSD Sec. 6.8.2 (pu capped at 9 c D; p = pu beyond 8 y50)
+  hand_calculation: (3 + 9 + 15) x 20 = 540 > 9 x 20 = 180, so pu = 180 kN/m; 0.5 x 8^(1/3) = 1, p = 180 beyond 8 y50.
+
+- id: py-matlock-transition-depth
+  function: digitalmodel.geotechnical.py_curves:soft_clay_py
+  call: digitalmodel.geotechnical.py_curves:soft_clay_py
+  args: [{new: "digitalmodel.geotechnical.py_curves:SoftClay", args: [20.0, 6.0, 0.02, 0.5]}]
+  kwargs: {depth_m: 3.0, diameter_m: 1.0, displacements_m: [0.0, 0.05], cyclic: true}
+  outputs: {zr: transition_depth_m}
+  expected: {zr: 7.5}
+  tolerance: {rel: 1.0e-9}
+  units: {depth_m: m, diameter_m: m, displacements_m: m, cyclic: "-", zr: m}
+  source:
+    type: standard
+    ref: Matlock (1970); API RP 2A-WSD Sec. 6.8.2, Eq. 6.8.2-2
+  hand_calculation: XR = 6 x 1/(6 x 1/20 + 0.5) = 6/0.8 = 7.5 m.
+
+- id: py-matlock-cyclic-below-transition
+  function: digitalmodel.geotechnical.py_curves:soft_clay_py
+  call: digitalmodel.geotechnical.py_curves:soft_clay_py
+  args: [{new: "digitalmodel.geotechnical.py_curves:SoftClay", args: [20.0, 6.0, 0.02, 0.5]}]
+  kwargs: {depth_m: 15.0, diameter_m: 1.0, displacements_m: [0.0, 0.5], cyclic: true}
+  outputs: {p_10y50: curve.resistances.1}
+  expected: {p_10y50: 129.6}
+  tolerance: {rel: 1.0e-9}
+  units: {depth_m: m, diameter_m: m, displacements_m: m, cyclic: "-", p_10y50: kN/m}
+  source:
+    type: standard
+    ref: Matlock (1970) cyclic criterion; API RP 2A-WSD Table 6.8.2-1 (X > XR, p = 0.72 pu beyond 3 y50)
+  hand_calculation: X = 15 m > XR = 7.5 m; pu = 180; p(10 y50) = 0.72 x 180 = 129.6 kN/m.
+
+- id: py-matlock-cyclic-above-transition
+  function: digitalmodel.geotechnical.py_curves:soft_clay_py
+  call: digitalmodel.geotechnical.py_curves:soft_clay_py
+  args: [{new: "digitalmodel.geotechnical.py_curves:SoftClay", args: [20.0, 6.0, 0.02, 0.5]}]
+  kwargs: {depth_m: 3.0, diameter_m: 1.0, displacements_m: [0.0, 0.10, 0.45, 0.75], cyclic: true}
+  outputs: {p_2y50: curve.resistances.1, p_9y50: curve.resistances.2, p_15y50: curve.resistances.3}
+  expected: {p_2y50: 68.03573669427, p_9y50: 54.432, p_15y50: 31.104}
+  tolerance: {rel: 1.0e-9}
+  units: {depth_m: m, diameter_m: m, displacements_m: m, cyclic: "-", p_2y50: kN/m, p_9y50: kN/m, p_15y50: kN/m}
+  source:
+    type: standard
+    ref: Matlock (1970) cyclic criterion; API RP 2A-WSD Table 6.8.2-1 (X < XR, linear from 0.72 pu at 3 y50 to 0.72 pu X/XR at 15 y50)
+  hand_calculation: >-
+    pu = (3 + 0.9 + 1.5) x 20 = 108 kN/m. 2 y50: 0.5 x 2^(1/3) x 108 = 68.035737. 15 y50: 0.72 x 108 x
+    3/7.5 = 31.104. 9 y50 (halfway): 0.72 x 108 x (1 - 0.6 x 0.5) = 54.432 kN/m.
+
+- id: py-matlock-transition-below-2p5D
+  function: digitalmodel.geotechnical.py_curves:soft_clay_py
+  call: digitalmodel.geotechnical.py_curves:soft_clay_py
+  args: [{new: "digitalmodel.geotechnical.py_curves:SoftClay", args: [5.0, 8.0, 0.02, 0.5]}]
+  kwargs: {depth_m: 2.0, diameter_m: 2.0, displacements_m: [0.0, 1.5], cyclic: true}
+  outputs: {zr: transition_depth_m, p_15y50: curve.resistances.1}
+  expected: {zr: 3.243243243243, p_15y50: 29.748}
+  tolerance: {rel: 1.0e-9}
+  units: {depth_m: m, diameter_m: m, displacements_m: m, cyclic: "-", zr: m, p_15y50: kN/m}
+  source:
+    type: standard
+    ref: Matlock (1970) OTC 1204 as reproduced in BOEM report Gilbert et al. (2015), Design of Wind Turbine Monopiles for Lateral Loads; API RP 2A-WSD Sec. 6.8.2, Eq. 6.8.2-2 (no lower limit on XR). OpenPile matlock_1970 adds its own floor max(XR, 2.5 D)
+  hand_calculation: >-
+    XR = 6 x 2/(8 x 2/5 + 0.5) = 12/3.7 = 3.243243 m (< 2.5 D = 5 m). pu = (3 + 8 x 2/5 + 0.5 x 2/2)
+    x 5 x 2 = (3 + 3.2 + 0.5) x 10 = 67 kN/m (< 9 c D = 90). y50 = 0.1 m; at y = 15 y50, p = 0.72 x 67 x
+    2/3.243243 = 29.748 kN/m. With XR raised to 5 m the value is 19.296 kN/m (35 % lower).
+
+- id: py-int64-depth
+  function: digitalmodel.geotechnical.py_curves:soft_clay_py
+  call: digitalmodel.geotechnical.py_curves:soft_clay_py
+  args: [{new: "digitalmodel.geotechnical.py_curves:SoftClay", args: [20.0, 6.0, 0.02, 0.5]}]
+  kwargs: {depth_m: {int64: 5}, diameter_m: 1.0, displacements_m: [0.0, 0.05]}
+  outputs: {pu: ultimate_kn_m}
+  expected: {pu: 140.0}
+  tolerance: {rel: 1.0e-9}
+  units: {depth_m: m, diameter_m: m, displacements_m: m, pu: kN/m}
+  source:
+    type: standard
+    ref: as py-matlock-z5-static, numpy.int64 depth
+  hand_calculation: pu = 140 kN/m.
+
+- id: py-nan-depth-refused
+  function: digitalmodel.geotechnical.py_curves:soft_clay_py
+  call: digitalmodel.geotechnical.py_curves:soft_clay_py
+  args: [{new: "digitalmodel.geotechnical.py_curves:SoftClay", args: [20.0, 6.0, 0.02, 0.5]}]
+  kwargs: {depth_m: .nan, diameter_m: 1.0, displacements_m: [0.0, 0.05]}
+  expected: {raises: ValueError}
+  units: {depth_m: m, diameter_m: m, displacements_m: m, raises: "-"}
+  source:
+    type: hand_calculation
+    ref: input domain
+  hand_calculation: NaN depth refused.
+
+# ===========================================================================
+# Laterally loaded long pile on linear springs (Hetenyi 1946, semi-infinite beam)
+# EI = 1e6 kN m2, k = 1e4 kN/m2, lambda = (k/(4 EI))^0.25 = 0.2236068 1/m, L = 40 m (lambda L = 8.9)
+# ===========================================================================
+- id: lateral-hetenyi-head-shear
+  function: digitalmodel.geotechnical.py_curves:solve_lateral_pile
+  adapter: lateral_pile_linear
+  inputs: {ei: 1000000.0, k: 10000.0, H: 100.0, M: 0.0, length: 40.0, nodes: 401}
+  expected: {y0: 0.004472135955, rotation0: 0.001, force_balance: 0.0}
+  tolerance: {y0: {rel: 1.0e-2}, rotation0: {rel: 2.0e-2}, force_balance: {abs: 1.0e-6}}
+  units: {ei: kN m2, k: kN/m2, H: kN, M: kN m, length: m, nodes: "-", y0: m, rotation0: rad, force_balance: kN}
+  source:
+    type: textbook
+    ref: Hetenyi, Beams on Elastic Foundation (1946), semi-infinite beam with end force; y0 = 2 H lambda / k, slope 2 H lambda^2 / k
+  hand_calculation: >-
+    y0 = 2 x 100 x 0.2236068 / 10000 = 0.004472136 m; head rotation = 2 x 100 x 0.05 / 10000 = 0.001 rad.
+    Mesh h = 0.1 m (lambda h = 0.022); tolerance 1 % on deflection, 2 % on the forward-difference rotation.
+
+- id: lateral-hetenyi-head-moment
+  function: digitalmodel.geotechnical.py_curves:solve_lateral_pile
+  adapter: lateral_pile_linear
+  inputs: {ei: 1000000.0, k: 10000.0, H: 0.0, M: 200.0, length: 40.0, nodes: 401}
+  expected: {y0: -0.002, force_balance: 0.0}
+  tolerance: {y0: {rel: 1.0e-2}, force_balance: {abs: 1.0e-6}}
+  units: {ei: kN m2, k: kN/m2, H: kN, M: kN m, length: m, nodes: "-", y0: m, force_balance: kN}
+  source:
+    type: textbook
+    ref: Hetenyi (1946), semi-infinite beam with end moment; |y0| = 2 M lambda^2 / k
+  hand_calculation: >-
+    |y0| = 2 x 200 x 0.05 / 10000 = 0.002 m. Sign: the solver's head moment balances the first moment of
+    the soil reaction, sum(z p dz) = M. With y = A exp(-lambda z)(cos - sin), integral of z k y dz =
+    -k A/(2 lambda^2) = M, so A = -2 M lambda^2/k = -0.002 m.
+
+- id: lateral-nan-ei-refused
+  function: digitalmodel.geotechnical.py_curves:solve_lateral_pile
+  adapter: lateral_pile_linear
+  inputs: {ei: .nan, k: 10000.0, H: 100.0, M: 0.0, length: 40.0, nodes: 41}
+  expected: {raises: ValueError}
+  units: {ei: kN m2, k: kN/m2, H: kN, M: kN m, length: m, nodes: "-", raises: "-"}
+  source:
+    type: hand_calculation
+    ref: input domain
+  hand_calculation: NaN bending stiffness refused.
+
+# ===========================================================================
+# Sand lateral resistance pu = min((C1 z + C2 D) sigma', C3 D sigma'); shaft friction cap
+# ===========================================================================
+- id: sandlat-shallow-governs
+  function: digitalmodel.geotechnical.pile_resistance:sand_lateral_resistance
+  call: digitalmodel.geotechnical.pile_resistance:sand_lateral_resistance
+  args: [{new: "digitalmodel.geotechnical.pile_resistance:SandPoint",
+          kwargs: {depth_m: 2.0, diameter_m: 1.0, effective_stress_kpa: 20.0, c1_ratio: 2.0, c2_ratio: 3.0, c3_ratio: 40.0}}]
+  outputs: {shallow: shallow_kn_m, deep: deep_kn_m, pu: ultimate_kn_m}
+  expected: {shallow: 140.0, deep: 800.0, pu: 140.0}
+  tolerance: {rel: 1.0e-9}
+  units: {shallow: kN/m, deep: kN/m, pu: kN/m}
+  source:
+    type: standard
+    ref: API RP 2A-WSD 21st ed. Sec. 6.8.6, Eq. 6.8.6-1 (pus = (C1 H + C2 D) gamma' H, pud = C3 D gamma' H)
+  hand_calculation: shallow = (2 x 2 + 3 x 1) x 20 = 140; deep = 40 x 1 x 20 = 800; pu = 140 kN/m.
+
+- id: sandlat-deep-governs
+  function: digitalmodel.geotechnical.pile_resistance:sand_lateral_resistance
+  call: digitalmodel.geotechnical.pile_resistance:sand_lateral_resistance
+  args: [{new: "digitalmodel.geotechnical.pile_resistance:SandPoint",
+          kwargs: {depth_m: 20.0, diameter_m: 1.0, effective_stress_kpa: 200.0, c1_ratio: 2.0, c2_ratio: 3.0, c3_ratio: 40.0}}]
+  outputs: {shallow: shallow_kn_m, deep: deep_kn_m, pu: ultimate_kn_m}
+  expected: {shallow: 8600.0, deep: 8000.0, pu: 8000.0}
+  tolerance: {rel: 1.0e-9}
+  units: {shallow: kN/m, deep: kN/m, pu: kN/m}
+  source:
+    type: standard
+    ref: API RP 2A-WSD 21st ed. Sec. 6.8.6, Eq. 6.8.6-1
+  hand_calculation: shallow = (40 + 3) x 200 = 8600; deep = 40 x 200 = 8000; pu = 8000 kN/m.
+
+- id: sandlat-int64-depth
+  function: digitalmodel.geotechnical.pile_resistance:sand_lateral_resistance
+  call: digitalmodel.geotechnical.pile_resistance:sand_lateral_resistance
+  args: [{new: "digitalmodel.geotechnical.pile_resistance:SandPoint",
+          kwargs: {depth_m: {int64: 2}, diameter_m: 1.0, effective_stress_kpa: 20.0, c1_ratio: 2.0, c2_ratio: 3.0, c3_ratio: 40.0}}]
+  outputs: {pu: ultimate_kn_m}
+  expected: {pu: 140.0}
+  tolerance: {rel: 1.0e-9}
+  units: {pu: kN/m}
+  source:
+    type: standard
+    ref: as sandlat-shallow-governs, numpy.int64 depth
+  hand_calculation: pu = 140 kN/m.
+
+- id: sandfriction-capped-below-limit
+  function: digitalmodel.geotechnical.pile_resistance:capped_sand_friction
+  call: digitalmodel.geotechnical.pile_resistance:capped_sand_friction
+  kwargs: {effective_stress_kpa: 100.0, interface_angle_deg: 25.0, earth_pressure_ratio: 0.8, limit_kpa: 81.0}
+  expected: {f: 37.30461265240}
+  tolerance: {rel: 1.0e-9}
+  units: {effective_stress_kpa: kPa, interface_angle_deg: deg, earth_pressure_ratio: "-", limit_kpa: kPa, f: kPa}
+  source:
+    type: hand_calculation
+    ref: f = K p0 tan delta, limited (API RP 2A-WSD 20th ed. form; all three factors are caller inputs)
+  hand_calculation: f = 0.8 x 100 x tan 25 = 0.8 x 100 x 0.466308 = 37.304613 kPa < 81.
+
+- id: sandfriction-capped-at-limit
+  function: digitalmodel.geotechnical.pile_resistance:capped_sand_friction
+  call: digitalmodel.geotechnical.pile_resistance:capped_sand_friction
+  kwargs: {effective_stress_kpa: 300.0, interface_angle_deg: 25.0, earth_pressure_ratio: 0.8, limit_kpa: 81.0}
+  expected: {f: 81.0}
+  tolerance: {rel: 1.0e-9}
+  units: {effective_stress_kpa: kPa, interface_angle_deg: deg, earth_pressure_ratio: "-", limit_kpa: kPa, f: kPa}
+  source:
+    type: hand_calculation
+    ref: f = K p0 tan delta, limited
+  hand_calculation: 0.8 x 300 x tan 25 = 111.91 > 81, so f = 81 kPa.
+
+# ===========================================================================
+# Gravity anchor sliding and bearing terms
+# ===========================================================================
+- id: gravity-kp-phi30
+  function: digitalmodel.geotechnical.gravity_anchor_sliding:passive_earth_coefficient
+  call: digitalmodel.geotechnical.gravity_anchor_sliding:passive_earth_coefficient
+  kwargs: {phi_deg: 30.0}
+  expected: {Kp: 3.0}
+  tolerance: {rel: 1.0e-9}
+  units: {phi_deg: deg, Kp: "-"}
+  source:
+    type: textbook
+    ref: Rankine passive coefficient Kp = tan^2(45 + phi/2) (Craig's Soil Mechanics, Ch. on lateral earth pressure)
+  hand_calculation: tan^2(60) = 3.
+
+- id: gravity-kp-phi0
+  function: digitalmodel.geotechnical.gravity_anchor_sliding:passive_earth_coefficient
+  call: digitalmodel.geotechnical.gravity_anchor_sliding:passive_earth_coefficient
+  kwargs: {phi_deg: 0.0}
+  expected: {Kp: 1.0}
+  tolerance: {rel: 1.0e-9}
+  units: {phi_deg: deg, Kp: "-"}
+  source:
+    type: textbook
+    ref: Rankine, phi = 0
+  hand_calculation: tan^2(45) = 1.
+
+- id: gravity-krd-phi30
+  function: digitalmodel.geotechnical.gravity_anchor_sliding:drained_reaction_factor
+  call: digitalmodel.geotechnical.gravity_anchor_sliding:drained_reaction_factor
+  kwargs: {phi_deg: 30.0}
+  expected: {Krd: 2.666666666667}
+  tolerance: {rel: 1.0e-9}
+  units: {phi_deg: deg, Krd: "-"}
+  source:
+    type: textbook
+    ref: Kp - Ka with Ka = 1/Kp (Rankine)
+  hand_calculation: 3 - 1/3 = 2.666667.
+
+- id: gravity-front-resistance
+  function: digitalmodel.geotechnical.gravity_anchor_sliding:drained_front_resistance
+  call: digitalmodel.geotechnical.gravity_anchor_sliding:drained_front_resistance
+  kwargs: {reaction_factor: 2.666666666666667, submerged_unit_weight: 9.0, depth: 2.0, width: 3.0}
+  expected: {Hs: 144.0}
+  tolerance: {rel: 1.0e-9}
+  units: {reaction_factor: "-", submerged_unit_weight: kN/m3, depth: m, width: m, Hs: kN}
+  source:
+    type: textbook
+    ref: net Rankine force on a face of depth D, 1/2 (Kp - Ka) gamma' D^2 B
+  hand_calculation: 0.5 x 2.666667 x 9 x 4 x 3 = 144 kN.
+
+- id: gravity-base-friction
+  function: digitalmodel.geotechnical.gravity_anchor_sliding:base_friction_resistance
+  call: digitalmodel.geotechnical.gravity_anchor_sliding:base_friction_resistance
+  kwargs: {submerged_weight_on_base: 500.0, uplift: 100.0, phi_deg: 30.0}
+  expected: {Hf: 230.9401076758}
+  tolerance: {rel: 1.0e-9}
+  units: {submerged_weight_on_base: kN, uplift: kN, phi_deg: deg, Hf: kN}
+  source:
+    type: textbook
+    ref: Coulomb friction (W' - V) tan phi'
+  hand_calculation: 400 x tan 30 = 230.940108 kN.
+
+- id: gravity-base-friction-nan-weight
+  function: digitalmodel.geotechnical.gravity_anchor_sliding:base_friction_resistance
+  call: digitalmodel.geotechnical.gravity_anchor_sliding:base_friction_resistance
+  kwargs: {submerged_weight_on_base: .nan, uplift: 100.0, phi_deg: 30.0}
+  expected: {raises: ValueError}
+  units: {submerged_weight_on_base: kN, uplift: kN, phi_deg: deg, raises: "-"}
+  source:
+    type: hand_calculation
+    ref: input domain; the same function refuses a NaN friction angle
+  hand_calculation: A NaN weight must be refused; max(0, NaN) silently returns 0 kN.
+
+- id: gravity-undrained-bearing-negative-su
+  function: digitalmodel.geotechnical.gravity_anchor_sliding:undrained_bearing_capacity
+  call: digitalmodel.geotechnical.gravity_anchor_sliding:undrained_bearing_capacity
+  kwargs: {undrained_shear_strength: -10.0, bearing_factor: 5.14, correction_factor: 1.0, effective_area: 10.0}
+  expected: {raises: ValueError}
+  units: {undrained_shear_strength: kPa, bearing_factor: "-", correction_factor: "-", effective_area: m2, raises: "-"}
+  source:
+    type: hand_calculation
+    ref: input domain; undrained_sliding_resistance in the same module refuses a negative su
+  hand_calculation: su = -10 kPa returns -514 kN; it must be refused.
