@@ -76,3 +76,48 @@ def test_rstreng_nan_depth_refused():
 def test_rstreng_empty_profile_refused():
     with pytest.raises(ValueError):
         rstreng_effective_area(24, 0.5, [], [], 52000)
+
+
+def test_rstreng_adjacent_full_depth_interval_is_exactly_zero():
+    # Interval (1, 2) has depth t at both ends: A = 0.5 in^2 = A0.  The prefix
+    # difference 0.95 - 0.45 rounds to 0.49999999999999994, which used to give
+    # 1.14e-11 psi; the window is now detected as through-wall directly.
+    r = rstreng_effective_area(24, 0.5, [0, 1, 2], [0.4, 0.5, 0.5], 52000,
+                               maop_psi=100)
+    assert r.failure_pressure_psi == r.safe_pressure_psi == r.rsf == 0.0
+    assert r.area_ratio == 1.0
+    assert r.details["critical_segment"] == (1, 2)
+    assert r.acceptable is False
+
+
+@pytest.mark.parametrize("x", [[0.0, 0.1, 0.3, 0.7], [0.0, 0.1, 0.2, 0.3]])
+def test_rstreng_full_depth_irregular_spacing_is_zero(x):
+    r = rstreng_effective_area(24, 0.3, x, [0.3, 0.3, 0.3, 0.3], 52000)
+    assert r.failure_pressure_psi == 0.0
+    assert r.area_ratio == 1.0
+
+
+def test_rstreng_full_depth_int32_profile_with_partial_neighbour():
+    x = np.array([0, 5, 10, 15], dtype=np.int32)
+    d = np.array([0, 1, 1, 0], dtype=np.int32)
+    r = rstreng_effective_area(np.int32(24), np.int32(1), x, d, np.int32(52000))
+    assert r.failure_pressure_psi == 0.0
+    assert r.details["critical_segment"] == (1, 2)
+
+
+def test_rstreng_single_full_depth_sample_stays_continuous():
+    # One through-wall reading between partial ones is not a full-area loss:
+    # the 10 in window has A/A0 = 3.75/5 = 0.75 and governs (931.02 psi).
+    r = rstreng_effective_area(24, 0.5, [0, 5, 10], [0.25, 0.5, 0.25], 52000)
+    flow, ar = 62000.0, 0.75
+    z = 100 / (24 * 0.5)
+    M = math.sqrt(1 + 0.6275 * z - 0.003375 * z * z)
+    expected = 2 * flow * 0.5 / 24 * (1 - ar) / (1 - ar / M)
+    assert r.area_ratio == pytest.approx(0.75, rel=1e-12)
+    assert r.failure_pressure_psi == pytest.approx(expected, rel=1e-12)
+    assert r.failure_pressure_psi == pytest.approx(931.023795, rel=1e-8)
+
+
+def test_rstreng_fully_missing_depth_column_refused():
+    with pytest.raises(ValueError):
+        rstreng_effective_area(24, 0.5, [0, 5, 10], [math.nan] * 3, 52000)

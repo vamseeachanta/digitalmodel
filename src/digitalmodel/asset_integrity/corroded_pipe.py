@@ -285,6 +285,10 @@ def rstreng_effective_area(
     # Prefix trapezoidal integral of metal-loss depth for O(1) sub-segment area.
     seg = np.diff(x) * 0.5 * (d[:-1] + d[1:])           # area of each interval
     cum = np.concatenate(([0.0], np.cumsum(seg)))        # cum[k] = area up to x[k]
+    # #6035: a window whose every sample is at full depth has A/A0 = 1 exactly.
+    # Prefix differences of ``cum`` can round it to 0.9999999999999999 and
+    # leave a tiny positive pressure, so such windows are detected directly.
+    full = np.concatenate(([0], np.cumsum(d >= t)))      # full[k] = count in d[:k]
 
     n = x.size
     worst_pf = math.inf
@@ -296,7 +300,10 @@ def rstreng_effective_area(
                 continue
             A = cum[j] - cum[i]            # effective metal-loss area
             A0 = t * L
-            ar = A / A0 if A0 > 0 else 0.0
+            if full[j + 1] - full[i] == j - i + 1:
+                ar = 1.0                   # all samples through-wall
+            else:
+                ar = A / A0 if A0 > 0 else 0.0
             z = L * L / (D * t)
             M = folias_modified(z)
             pf = _failure_pressure(flow, t, D, ar, M)
