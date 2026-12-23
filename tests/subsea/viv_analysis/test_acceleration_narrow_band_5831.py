@@ -92,6 +92,40 @@ def test_integration_refusals(kwargs, match):
         acceleration_to_displacement(**args)
 
 
+@pytest.mark.parametrize(
+    "n, fs, freq, f_low, f_high",
+    [
+        # Upper edge: bin 3 of 200 samples at 20 Hz is stored as 0.30000000000000004 Hz.
+        (200, 20, 0.3, 0.1, 0.3),
+        # Lower edge: bin 10 of 100 samples at 9 Hz is stored as 0.8999999999999999 Hz.
+        (100, 9, 0.9, 0.9, 2.0),
+        # NumPy integer inputs (int32 rate and edges) take the same path.
+        (100, np.int32(9), 0.9, 0.9, np.int32(2)),
+    ],
+)
+def test_band_edges_are_inclusive_despite_roundoff(n, fs, freq, f_low, f_high):
+    # Whole cycles of a 0.010 m sine: 3 cycles in 10 s, 10 cycles in 11.1 s.
+    t = np.arange(n) / float(fs)
+    w = 2 * np.pi * freq
+    acc = -0.01 * w**2 * np.sin(w * t)
+    out = acceleration_to_displacement(acc, fs, f_low, f_high)
+    np.testing.assert_allclose(out, 0.01 * np.sin(w * t), atol=1e-14)
+
+
+@pytest.mark.parametrize("f_low, f_high", [(0.31, 0.39), (0.30001, 0.39999)])
+def test_band_between_bins_still_refused(f_low, f_high):
+    # 200 samples at 20 Hz: bins at 0.3 and 0.4 Hz, none strictly inside.
+    with pytest.raises(ValueError, match="no frequency bin"):
+        acceleration_to_displacement(np.sin(np.arange(200)), 20, f_low, f_high)
+
+
+def test_integer_acceleration_record():
+    out = acceleration_to_displacement(np.array([0, 1, 0, -1] * 16, dtype=np.int32), FS, 0.5)
+    # 5 Hz sine of unit amplitude: displacement -1 / (2 pi 5)**2 times the record.
+    expected = -np.array([0, 1, 0, -1] * 16) / (2 * np.pi * 5.0) ** 2
+    np.testing.assert_allclose(out, expected, atol=1e-15)
+
+
 # --- modal reconstruction from acceleration --------------------------------
 
 def _modal_record(n, modes_amp_freq, sensor_x=SENSORS):
@@ -254,6 +288,34 @@ def test_spectral_statistics_of_a_grid_sine():
         spectral_rms_and_upcrossing(np.ones(16), FS)
 
 
+@pytest.mark.parametrize(
+    "signal",
+    [
+        np.full(7, 0.1),  # odd length; the mean rounds to 0.09999999999999999
+        np.full(8, 0.1),
+        np.full(9, 1e300),
+        np.full(5, -3, dtype=np.int32),
+        np.zeros(6),
+    ],
+)
+def test_constant_record_refused_before_centring(signal):
+    with pytest.raises(ValueError, match="constant"):
+        spectral_rms_and_upcrossing(signal, FS)
+
+
+@pytest.mark.parametrize("signal", [[0.0, np.nan, 1.0, 2.0], [np.nan] * 8, [0.0, np.inf, 1.0, 2.0]])
+def test_spectral_statistics_refuse_non_finite(signal):
+    with pytest.raises(ValueError, match="finite"):
+        spectral_rms_and_upcrossing(signal, FS)
+
+
+def test_spectral_statistics_of_an_integer_record():
+    # 5 Hz sine sampled as 0, 1, 0, -1 at 20 Hz: RMS 1/sqrt(2), one up-crossing per 4 samples.
+    sigma, nu0 = spectral_rms_and_upcrossing(np.array([0, 1, 0, -1] * 16, dtype=np.int32), np.int32(20))
+    assert sigma == pytest.approx(1 / math.sqrt(2), rel=1e-12)
+    assert nu0 == pytest.approx(5.0, rel=1e-12)
+
+
 # --- end to end: acceleration -> modal strain -> rainflow -> S-N, against the closed form
 
 DURATION_S = 3 * 3600.0
@@ -298,9 +360,11 @@ def test_measured_acceleration_damage_against_closed_form(seed):
     assert sigma == pytest.approx(SIGMA_TARGET, rel=1e-9)
     assert nu0 == pytest.approx(F_CENTRE, abs=BANDWIDTH / 2)
     ratio = measured / narrow_band_damage_rate(sigma, nu0, "DNV-D")
-    # Narrow-band damage is the zero-bandwidth limit (an upper bound for a
-    # finite band). Over 3 h (about 8,640 cycles) the eight seeds give
-    # 0.967 to 1.027; the band below is more than 3 standard deviations wide.
+    # Narrow-band damage is the zero-bandwidth limit of the expected damage of
+    # a stationary Gaussian process (an upper bound on the expectation for a
+    # finite band, not on one record). Over 3 h (about 8,640 cycles) the eight
+    # seeds give 0.967 to 1.027 (seed 5 exceeds 1); the band below is more than
+    # 3 standard deviations wide.
     assert 0.90 < ratio < 1.06
 
 

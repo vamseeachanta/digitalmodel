@@ -239,9 +239,11 @@ def narrow_band_damage_rate(
                        + s0**m2 gamma(1 + m2/2, z) / a2 ],   z = (S1 / s0)**2
 
     with ``Gamma`` and ``gamma`` the upper and lower incomplete gamma
-    functions. For a Gaussian record this is the limit that rainflow damage
-    approaches as the bandwidth goes to zero; for a finite bandwidth, rainflow
-    gives less.
+    functions. For a stationary Gaussian process this is the limit that the
+    expected rainflow damage approaches as the bandwidth goes to zero; for a
+    finite bandwidth the expected rainflow damage is lower. The bound holds for
+    the expectation only: a single finite record can exceed it (one of the
+    eight 3 h test records does, by 2.7 %).
 
     Args:
         stress_rms_mpa: Standard deviation of the stress process [MPa], SCF
@@ -283,7 +285,8 @@ def spectral_rms_and_upcrossing(signal, sample_rate_hz) -> tuple[float, float]:
 
     ``sigma = sqrt(m0)`` and ``nu0 = sqrt(m2 / m0)`` [Hz] (Rice), with the
     moments ``m_k = sum f**k |X(f)|**2`` of the record's one-sided discrete
-    spectrum after the mean is removed. Use them as inputs to
+    spectrum after the mean is removed, without the DC bin. A record of
+    identical samples is refused. Use them as inputs to
     :func:`narrow_band_damage_rate`.
 
     Args:
@@ -299,11 +302,16 @@ def spectral_rms_and_upcrossing(signal, sample_rate_hz) -> tuple[float, float]:
     if not np.all(np.isfinite(x)):
         raise ValueError("signal must be finite")
     fs = _positive_scalar("sample_rate_hz", sample_rate_hz)
+    # Test for a constant record before centring: the mean of identical
+    # decimal samples can round (seven samples of 0.1 give 0.09999999999999999),
+    # which leaves a residual of order 1e-17 that is not a response.
+    if np.all(x == x[0]):
+        raise ValueError("signal is constant; it has no zero up-crossings")
     x = x - x.mean()
     power = np.abs(np.fft.rfft(x)) ** 2
     f = np.fft.rfftfreq(x.size, d=1.0 / fs)
     weight = np.full(f.size, 2.0)
-    weight[0] = 1.0
+    weight[0] = 0.0  # DC is the mean, removed above; any residual is roundoff
     if x.size % 2 == 0:
         weight[-1] = 1.0  # Nyquist bin appears once
     m0 = float(np.sum(weight * power))

@@ -61,8 +61,9 @@ def acceleration_to_displacement(
             finite.
         sample_rate_hz: Sampling rate [Hz].
         f_low_hz: High-pass edge [Hz], above zero and below ``f_high_hz``.
-            Content below this edge is removed.
-        f_high_hz: Low-pass edge [Hz]. Default: the Nyquist frequency.
+            Content below this edge is removed; a bin on the edge is kept.
+        f_high_hz: Low-pass edge [Hz], inclusive. Default: the Nyquist
+            frequency.
 
     Returns:
         Displacement [m] with the shape of ``acceleration`` and zero mean.
@@ -84,7 +85,12 @@ def acceleration_to_displacement(
         )
     n = acc.shape[-1]
     f = np.fft.rfftfreq(n, d=1.0 / fs)
-    keep = (f >= f_low) & (f <= f_high)
+    # Both edges are inclusive. A bin that should sit exactly on an edge can be
+    # stored a few ulps off it (bin 3 of 200 samples at 20 Hz is
+    # 0.30000000000000004 Hz), so each edge is widened by a millionth of the bin
+    # spacing. That is far above roundoff and far below the next bin.
+    tol = 1e-6 * fs / n
+    keep = (f > 0.0) & (f >= f_low - tol) & (f <= f_high + tol)
     if not np.any(keep):
         raise ValueError(
             f"no frequency bin of the {n}-sample record lies in {f_low}..{f_high} Hz "
