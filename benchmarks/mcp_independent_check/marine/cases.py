@@ -93,7 +93,7 @@ for name, kind, args in (
 case("berthing_energy", "cedd_example_a2", "typical",
      berth(940, 0.3, 50, 1.33, 0.67, 1.0)[0], dict(berthing_energy_kj=37.7),
      "published worked example: 940 t at 0.3 m/s, Cm 1.33, Ce 0.67, Cs = Cc = 1 gives 37.7 kNm "
-     "(printed to 3 figures; 37.69 unrounded), tolerance 0.2 %",
+     "(printed to 3 figures; 37.69353 unrounded), tolerance 0.2 %",
      "Hong Kong CEDD Port Works Design Manual Part 2, App. A, A.2 (S2)", UNITS_B, rel=2e-3)
 case("berthing_energy", "mass_coefficient_below_one", "unusual",
      berth(10000, 0.2, 300, 0.9)[0], REFUSE,
@@ -170,7 +170,8 @@ def tow(bp, area="other", mbl=None):
 
 UNITS_T = "tonnes-force"
 NOTE_T = "factor 3.0 (BP<=40), (220-BP)/60 (40-100), 2.0 (>100) or 2.0 benign; leg = MBL + min(25 %, 40 t)"
-N001 = "MBL factors: two sources (S5, S6); bridle leg rule one source (S5): assumed"
+N001 = ("factors 2.0 (benign), 3.0 (maximum) and (220 - BP)/60: two sources (S5, S6); "
+        "40 t and 100 t breakpoints, 2.0 plateau above 100 t and bridle leg rule: one source (S5), assumed")
 for name, kind, args in (
     ("small_tug", "typical", (30,)),
     ("knee_40", "limit", (40,)),
@@ -561,7 +562,7 @@ def heave_force(members, w, h, beta_deg, added, plan=True):
     return re, im
 
 
-def heave(members, mass, added, damping=None, depth=None, heading=0.0, periods=(10, 20, 30)):
+def heave(members, mass, added, damping=None, depth=None, heading=0.0, periods=range(5, 31)):
     aw = sum(member_area(m) for m in members if m["z_top_m"] >= 0)
     c = RHO_T * G0 * aw
     tn = 2 * pi * sqrt((mass + added) / c)
@@ -609,7 +610,9 @@ def cancellation(members, added, depth=None):
 
 UNITS_H = "m, t, kN s/m in; s, m/m out"
 NOTE_H = ("C = rho g Aw, Tn = 2 pi sqrt((M+A)/C); F = sum rho g A P(z) x phase average "
-          "(2 J1(kR)/kR circle, sinc rectangle) minus a33 w^2; RAO = |F / (C - (M+A) w^2 + i w B)|")
+          "(2 J1(kR)/kR circle, sinc rectangle) minus a33 w^2 sinh k(zc+h)/sinh kh (vertical "
+          "acceleration, not pressure); RAO = |F / (C - (M+A) w^2 + i w B)|; the whole table, "
+          "5 to 30 s in 1 s steps")
 FK = "linear wave theory, Froude-Krylov heave force (Faltinsen 1990, Ch. 3-4); closed form"
 
 col = [dict(x_m=0, y_m=0, z_bottom_m=-20, z_top_m=10, diameter_m=10)]
@@ -617,21 +620,21 @@ a, e = heave(col, 1610, 0, 200)
 case("semisub_heave", "single_column_deep", "typical", a, e | {"cancellation_period_s": None},
      NOTE_H + "; one column: F = rho g Aw e^{-20k} 2J1(5k)/(5k), no pontoon so no cancellation",
      FK, UNITS_H)
-a, e = heave(col, 1610, 0, 200, depth=30, periods=(10, 15, 25))
+a, e = heave(col, 1610, 0, 200, depth=30)
 case("semisub_heave", "single_column_finite_depth", "nonlinear", a, e,
      NOTE_H + "; 30 m depth: P = cosh k(z+h)/cosh kh, k from w^2 = g k tanh kh", FK, UNITS_H)
 
 pair = [dict(x_m=x, y_m=0, z_bottom_m=-15, z_top_m=10, diameter_m=6) for x in (-25, 25)]
-a, e = heave(pair, 800, 0, 100, periods=(8, 10, 12))
+a, e = heave(pair, 800, 0, 100)
 case("semisub_heave", "two_columns_head_seas", "nonlinear", a, e,
      NOTE_H + "; columns at x = +/-25 m: plan phase sum = 2 cos(25 k)", FK, UNITS_H)
-a, e = heave(pair, 800, 0, 100, heading=90, periods=(8, 10, 12))
+a, e = heave(pair, 800, 0, 100, heading=90)
 case("semisub_heave", "two_columns_beam_seas", "nonlinear", a, e,
      NOTE_H + "; heading 90 deg: both columns on the crest line, phase sum = 2", FK, UNITS_H)
 
 cp = [dict(x_m=0, y_m=0, z_bottom_m=-10, z_top_m=10, diameter_m=8),
       dict(x_m=0, y_m=0, z_bottom_m=-20, z_top_m=-10, length_m=20, width_m=20)]
-a, e = heave(cp, 5000, 3000, 300, periods=(10, 15, 20))
+a, e = heave(cp, 5000, 3000, 300)
 case("semisub_heave", "column_on_pontoon", "nonlinear", a,
      e | {"cancellation_period_s": cancellation(cp, 3000), "added_mass_t": 3000.0},
      NOTE_H + "; in-phase F(T) = rho g [Ac e^{-10k} + Ap (e^{-20k} - e^{-10k})] - A w^2 e^{-15k} = 0 "
@@ -641,12 +644,12 @@ hull = ([dict(x_m=0, y_m=y, z_bottom_m=-20, z_top_m=-12, length_m=72, width_m=12
         + [dict(x_m=x, y_m=0, z_bottom_m=-20, z_top_m=-12, length_m=12, width_m=48) for x in (-30, 30)]
         + [dict(x_m=x, y_m=y, z_bottom_m=-12, z_top_m=16, length_m=12, width_m=12)
            for x in (-30, 30) for y in (-30, 30)])
-a, e = heave(hull, 30700.8, 12000, 500, depth=1000, periods=(8, 12, 15, 17, 25))
+a, e = heave(hull, 30700.8, 12000, 500, depth=1000)
 case("semisub_heave", "four_column_ring", "typical", a,
      e | {"cancellation_period_s": cancellation(hull, 12000, 1000)},
      NOTE_H + "; added mass shared by plan area over the four pontoons; Aw = 4 x 144 m2",
      FK, UNITS_H, rel=1e-6)
-a, e = heave(hull, 30700.8, 12000, None, depth=1000, periods=(14, 15, 17, 19, 20))
+a, e = heave(hull, 30700.8, 12000, None, depth=1000)
 case("semisub_heave", "undamped_resonance_band", "limit", a, e,
      NOTE_H + "; no damping: no RAO within 15 % of Tn = 17.06 s (14.50 to 19.62 s), values outside",
      FK, UNITS_H, rel=1e-6)
@@ -811,4 +814,24 @@ case("semisub_stability", "draft_at_pontoon_top", "unusual",
      "the draft must lie strictly between the pontoon top and the column top", PNA, UNITS_SS)
 
 
+# A refusal passes only when the tool's own refusal ("Input refused.") names the input it
+# rejected. An HTTP, JSON-RPC or "tool not listed" error is an infrastructure failure, not
+# a refusal, and fails the case.
+REFUSAL_PREFIX = "Input refused."
+REFUSED_INPUTS = {
+    ("mooring_catenary", "lift_off_refused"): ("length_m",),
+    ("berthing_energy", "mass_coefficient_below_one"): ("mass_coefficient",),
+    ("bollard_pull_required", "efficiency_zero"): ("tug_efficiency",),
+    ("sling_tension", "horizontal_refused"): ("angle_from_vertical_deg",),
+    ("snapback_energy", "load_above_mbl"): ("line_load_t",),
+    ("current_drag", "cd_and_roughness"): ("drag_coefficient", "roughness_ratio"),
+    ("stability_weight", "passive_without_basis"): ("passive_resistance_basis",),
+    ("tank_sloshing_period", "fill_below_minimum"): ("liquid_height_m",),
+    ("semisub_heave", "added_mass_without_pontoon"): ("added_mass_t",),
+    ("semisub_stability", "draft_at_pontoon_top"): ("draft_m",),
+}
+for _c in CASES:
+    if _c["expected"] == REFUSE:
+        _c["refuses"] = REFUSED_INPUTS[_c["tool"], _c["case"]]
+assert len(REFUSED_INPUTS) == sum(c["expected"] == REFUSE for c in CASES)
 assert len({(c["tool"], c["case"]) for c in CASES}) == len(CASES)

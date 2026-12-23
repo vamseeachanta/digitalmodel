@@ -1,1 +1,1 @@
-- Check the 14 marine Deckhand MCP tools against 108 independent cases in `benchmarks/mcp_independent_check/marine` (102 pass; four errors filed as aceengineer-website #511, #512, #513 and digitalmodel #6198), with a replay, module-parity and unusual-input test.
+- Check the 14 marine Deckhand MCP tools against 108 independent cases in `benchmarks/mcp_independent_check/marine` (100 pass; five errors filed as aceengineer-website #511, #512, #513, #514 and digitalmodel #6198), with a replay, module-parity and unusual-input test.

@@ -1,15 +1,16 @@
 # Independent MCP check, marine tools
 
-**102 of 108 cases pass on 14 tools. Four distinct errors, each with an issue.** Three are in the website port and one is in digitalmodel:
+**100 of 108 cases pass on 14 tools. Five distinct errors, each with an issue.** Four are in the website port and one is in digitalmodel. 23 fields fail in 8 cases:
 
 - **`bollard_pull_required` (website #511).** `gravity_m_s2` scales wind and current but not wave drift, the reverse of the module.
 - **`semisub_stability` (website #512).** The port lacks the module's rounding snap at the ballast boundary. Tanks filled exactly by the ballast keep a free-surface correction, so GM reads 0.47 m low.
 - **`semisub_stability` (website #513).** A hull 930 t heavier than its displacement is reported as having sufficient ballast, with a +930 t margin.
+- **`semisub_heave` (website #514).** The added-mass term uses the pressure factor cosh k(z+h)/cosh kh where the module uses the vertical-acceleration factor sinh k(z+h)/sinh kh. In 1000 m water the RAO reads low by 1.01e-6 at 27 s, rising to 4.88e-6 at 30 s, in both ring cases (8 fields).
 - **`semisub_stability` in digitalmodel (#6198), and so also the tool.** Flooded trim uses the transverse free-surface correction where it needs the longitudinal one, so trim reads 8.9 % low.
 
 [Cases and calculations](cases.py) · [Results by field](results.csv) · [Live responses](capture.json) · [Sources](sources.md)
 
-Live run on 23 December 2026 against `https://www.aceengineer.com/api/mcp`. Every response came from website revision `c6f946f914a353106bfc9ce883aae396c6fa74b7`. The tools covered are mooring_catenary, berthing_energy, bollard_pull_required, towline_load, sling_tension, snapback_energy, current_drag, wave_number, weather_window, scatter_workability, semisub_heave, semisub_stability, stability_weight and tank_sloshing_period. Each has 7 to 10 cases, spread over typical, limit, non-linear and unusual inputs. `semisub_heave` and `semisub_stability` had no cases before.
+Live run on 23 December 2026 against `https://www.aceengineer.com/api/mcp`. All 98 results record website revision `c6f946f914a353106bfc9ce883aae396c6fa74b7`. The 10 refusals carry no revision field. The tools covered are mooring_catenary, berthing_energy, bollard_pull_required, towline_load, sling_tension, snapback_energy, current_drag, wave_number, weather_window, scatter_workability, semisub_heave, semisub_stability, stability_weight and tank_sloshing_period. Each has 7 to 10 cases, spread over typical, limit, non-linear and unusual inputs. `semisub_heave` and `semisub_stability` had no cases before.
 
 ## Reproduce
 
@@ -23,7 +24,7 @@ python3 -B benchmarks/mcp_independent_check/marine/check.py --live https://www.a
 
 The replay rebuilds the case table from `capture.json` and requires it to equal `results.csv`. `--live` sends one JSON-RPC POST per case, at most 150 a minute, and rewrites both files.
 
-`tests/benchmarks/test_mcp_marine_independent_check.py` runs the replay, then runs each digitalmodel function the tools are ported from on the same cases. It also sends those functions NaN, zero and NumPy integer inputs, which JSON cannot carry to the tool. The module matches every independent value except the #6198 trim, which the test marks xfail.
+`tests/benchmarks/test_mcp_marine_independent_check.py` runs the replay, then runs each digitalmodel function the tools are ported from on the same cases. It also sends those functions NaN and NumPy integer (int32, int64) inputs, which JSON cannot carry to the tool, and zero inputs. Every expected field must come back from the module, except fields only the port returns, which the test lists. The module matches every independent value except the #6198 trim field, which alone is marked xfail.
 
 ## How a case is judged
 
@@ -31,14 +32,16 @@ The replay rebuilds the case table from `capture.json` and requires it to equal 
 - Each case states its units, a relative tolerance and its basis.
 - Closed forms use 1e-9 relative tolerance, and iterative heave solutions and the semisub hydrostatics 1e-6. Cases with wind and published examples use 0.2 to 0.5 %, because of the spread in air density and printed rounding. The sloshing cross-check against linear theory uses 1 %. Each case states its own tolerance.
 - Booleans, labels and nulls must match exactly.
-- A `refuse` case passes when the tool returns an error. A warning case passes when a returned warning contains the stated text.
-- A coefficient or rule confirmed by only one source is marked "assumed". This applies to the API 650 sloshing coefficients, the DNV-RP-C205 roughness curve, the bridle-leg rule and the air density.
+- A `refuse` case passes only when the tool's own refusal (`Input refused.`) names the invalid input. An HTTP, JSON-RPC or tool-not-listed error fails the case in the replay, and `--live` aborts without writing. A warning case passes when a returned warning contains the stated text.
+- `semisub_heave` cases check the tool's whole table, 5 to 30 s.
+- Relative differences below 1e-12 are written as 0. They are the last bits of the platform's maths library, and the smallest tolerance is 1e-9.
+- A coefficient or rule confirmed by only one source is marked "assumed". This applies to the API 650 sloshing coefficients, the DNV-RP-C205 roughness curve, the towline 40 t and 100 t breakpoints with the 2.0 plateau above 100 t, the bridle-leg rule and the air density.
 
 ## Stated units and defaults against the code
 
 | Tool | Stated | Code | Agrees |
 |---|---|---|---|
-| mooring_catenary | kg/m converted with g = 9.81 | `CatenaryAnalyzer.g = 9.81` | yes. 9.81 is 0.035 % above standard gravity |
+| mooring_catenary | kg/m converted with g = 9.81 | `CatenaryAnalyzer.g = 9.81` | yes. 9.81 is 0.034 % above standard gravity |
 | berthing_energy | Cm 1.5, Ce 0.7, Cs 1 | same defaults | yes (`defaults_stated`) |
 | bollard_pull_required | g default 9.80665 | `GRAVITY_M_S2 = 9.80665` | default yes. A non-default g is misapplied (#511). Air 1.22 kg/m³ against 1.222 in the cited DNV-OS-C301 B101 (0.16 %) |
 | towline_load | tonnes-force, 9.80665 kN | same | yes |
@@ -54,7 +57,7 @@ The replay rebuilds the case table from `capture.json` and requires it to equal 
 | semisub_stability | 1.025 t/m³ | `RHO_SEAWATER_T_M3` | yes |
 
 Other observations, not counted as errors:
-- The `semisub_heave` port differs from the module by 2.4e-7 relative at 25 s, which is within the 1e-6 tolerance.
+- The #514 heave error is already 2.4e-7 relative at 25 s, within the 1e-6 tolerance; it passes the tolerance below 27 s.
 - The live `mooring_catenary` takes different input names from the 19 December capture in the parent folder. These cases use the names listed at this revision.
 
 Screening result. Verify with a qualified engineer before use.

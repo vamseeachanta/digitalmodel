@@ -17,7 +17,7 @@ from pathlib import Path
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
-from cases import CASES, REFUSE
+from cases import CASES, REFUSAL_PREFIX, REFUSE
 
 ROOT = Path(__file__).resolve().parent
 CAPTURE = ROOT / "capture.json"
@@ -25,8 +25,8 @@ TABLE = ROOT / "results.csv"
 NOTICE = "Screening result. Verify with a qualified engineer before use."
 
 
-class Refused(Exception):
-    pass
+class Infrastructure(Exception):
+    """HTTP, JSON-RPC or listing failure: the tool never judged the input."""
 
 
 def rpc(url, request_id, method, params):
@@ -39,37 +39,43 @@ def rpc(url, request_id, method, params):
             raw = response.read()
             kind = response.headers.get_content_type()
     except HTTPError as error:
-        raise Refused(f"HTTP {error.code}: {error.read().decode(errors='replace')[:300]}")
+        raise Infrastructure(f"HTTP {error.code}: {error.read().decode(errors='replace')[:300]}")
     if kind == "text/event-stream":
         data = [line[5:].strip() for line in raw.splitlines() if line.startswith(b"data:")]
         msg = json.loads(data[-1])
     else:
         msg = json.loads(raw)
     if "error" in msg:
-        raise Refused(json.dumps(msg["error"])[:300])
+        raise Infrastructure("JSON-RPC " + json.dumps(msg["error"])[:300])
     return msg["result"]
 
 
 def collect(url):
     listed = {t["name"] for t in rpc(url, 1, "tools/list", {})["tools"]}
     capture = {}
+    missing = sorted({c["tool"] for c in CASES} - listed)
+    if missing:
+        raise SystemExit(f"aborted, nothing written: tools not listed {missing}")
     for i, c in enumerate(CASES, start=2):
         item = {"args": c["args"]}
-        if c["tool"] not in listed:
-            item["error"] = "tool not listed"
+        try:
+            reply = rpc(url, i, "tools/call", dict(name=c["tool"], arguments=c["args"]))
+        except Infrastructure as error:
+            raise SystemExit(f"aborted, nothing written: {c['tool']} {c['case']}: {error}")
+        if reply.get("isError"):
+            item["error"] = reply["content"][0]["text"][:300]
         else:
-            try:
-                reply = rpc(url, i, "tools/call", dict(name=c["tool"], arguments=c["args"]))
-                if reply.get("isError"):
-                    item["error"] = reply["content"][0]["text"][:300]
-                else:
-                    obj = reply.get("structuredContent") or json.loads(reply["content"][0]["text"])
-                    item |= dict(result=obj["result"], warnings=obj["warnings"],
-                                 commit=obj["code"]["commit"])
-            except Refused as error:
-                item["error"] = str(error)
+            obj = reply.get("structuredContent") or json.loads(reply["content"][0]["text"])
+            item |= dict(result=obj["result"], warnings=obj["warnings"],
+                         commit=obj["code"]["commit"])
         capture.setdefault(c["tool"], {})[c["case"]] = item
     return capture
+
+
+def refused_as_intended(error, names):
+    """The tool's own refusal, naming every input the case makes invalid."""
+    return (isinstance(error, str) and error.startswith(REFUSAL_PREFIX)
+            and all(name in error for name in names))
 
 
 def value(result, field):
@@ -88,7 +94,10 @@ def compare(expected, actual, rel):
         return "", type(actual) is type(expected) and actual == expected
     if isinstance(actual, bool) or not isinstance(actual, (int, float)) or not math.isfinite(actual):
         return "", False
-    diff = f"{(actual - expected) / expected:.3g}" if expected else f"{actual - expected:.3g}"
+    d = (actual - expected) / expected if expected else actual - expected
+    # Below 1e-12 the difference is the last bits of the platform's libm, not a result:
+    # print 0 so the replay is the same on every platform. The smallest tolerance is 1e-9.
+    diff = "0" if abs(d) < 1e-12 else f"{d:.3g}"
     return diff, math.isclose(actual, expected, rel_tol=rel, abs_tol=1e-12)
 
 
@@ -109,9 +118,11 @@ def rows(capture):
         base = [c["tool"], c["case"], c["kind"]]
         tol = f"{c['rel']:g}"
         if c["expected"] == REFUSE:
-            ok = "error" in item
-            got = item.get("error", "")[:120] if ok else "accepted: " + json.dumps(item["result"])[:100]
-            out.append(base + ["refusal", "refuse", got, "", "", "pass" if ok else "FAIL"])
+            ok = refused_as_intended(item.get("error"), c["refuses"])
+            got = (item["error"][:120] if "error" in item
+                   else "accepted: " + json.dumps(item.get("result"))[:100])
+            out.append(base + ["refusal", "refuse " + " ".join(c["refuses"]), got, "", "",
+                               "pass" if ok else "FAIL"])
             continue
         if "error" in item:
             out.append(base + ["result", "a result", item["error"][:120], "", tol, "FAIL"])
@@ -177,8 +188,11 @@ def main():
     if table(capture) != TABLE.read_text(encoding="utf-8"):
         raise SystemExit("Replay differs from results.csv")
     passed, total, per, failed = summary(capture)
-    commits = sorted({i["commit"] for t in capture.values() for i in t.values() if "commit" in i})
-    print(f"{passed} of {total} cases pass on {len(per)} tools; revisions {commits}", file=sys.stderr)
+    items = [i for t in capture.values() for i in t.values()]
+    commits = sorted({i["commit"] for i in items if "commit" in i})
+    print(f"{passed} of {total} cases pass on {len(per)} tools; {sum('commit' in i for i in items)} "
+          f"results record revision {commits}, {sum('commit' not in i for i in items)} refusals "
+          "record none", file=sys.stderr)
     for tool, case in failed:
         print(f"  FAIL {tool} {case}", file=sys.stderr)
     print(NOTICE, file=sys.stderr)

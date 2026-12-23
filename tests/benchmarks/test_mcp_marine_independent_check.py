@@ -33,10 +33,19 @@ REFUSE = CASES_MODULE.REFUSE
 CASES = CASES_MODULE.CASES
 TF = 9.80665  # kN per tonne-force
 
-# Module results that differ from the independent value: the finding, kept visible.
+# Module fields that differ from the independent value: the finding, kept visible. Only the
+# named field is excused; every other field of the case is still checked.
 MODULE_FINDINGS = {
-    ("semisub_stability", "ring_cross_pontoon_trim"):
+    ("semisub_stability", "ring_cross_pontoon_trim", "flooded.0.trim_by_stern_m"):
         "#6198: flooded trim uses the transverse free-surface correction for longitudinal stability",
+}
+
+# Fields the port adds that the ported module function does not return. Every other expected
+# field must come back from the module.
+PORT_ONLY = {
+    "snapback_energy": {"line_stretch_m", "load_to_mbl_ratio"},
+    "wave_number": {"deep_water_wavelength_m", "depth_regime"},
+    "tank_sloshing_period": {"liquid_height_to_diameter", "sloshing_period_coefficient_ks"},
 }
 
 
@@ -95,7 +104,9 @@ def _towline(a):
     req = r.required_mbl_n / (TF * 1000)
     out = dict(required_towline_mbl_t=req, bollard_pull_factor=r.required_mbl_n / bp,
                required_bridle_leg_ulc_t=r.required_leg_ulc_n / (TF * 1000))
-    if mbl is not None:
+    if mbl is None:
+        out |= dict(towline_utilisation=None, towline_strong_enough=None)
+    else:
         out |= dict(towline_utilisation=req / mbl, towline_strong_enough=r.towline_ok)
     return out
 
@@ -243,22 +254,54 @@ NUMERIC = [c for c in CASES if c["expected"] != REFUSE and set(c["expected"]) - 
 def _close(expected, actual, rel):
     if expected is None or isinstance(expected, (bool, str)):
         return actual == expected and type(actual) is type(expected)
+    # A boolean is not a number here, though Python treats True as 1.
+    if isinstance(actual, (bool, np.bool_)) or not isinstance(actual, (int, float, np.integer, np.floating)):
+        return False
     # Python returns -0.0 for the trim of a centred compartment; compare as numbers.
-    return math.isclose(float(actual), expected, rel_tol=rel, abs_tol=1e-9)
+    return math.isfinite(actual) and math.isclose(float(actual), expected, rel_tol=rel, abs_tol=1e-9)
+
+
+def _parity_problems(c, got):
+    """(field, expected, module value) for every expected field the module misses or gets wrong."""
+    skip = {"warning"} | PORT_ONLY.get(c["tool"], set())
+    out = []
+    for field, expected in c["expected"].items():
+        if field in skip:
+            continue
+        actual = got.get(field, "absent")
+        if not _close(expected, actual, max(c["rel"], 1e-9)):
+            out.append((field, expected, actual))
+    return out
 
 
 @pytest.mark.parametrize("c", NUMERIC, ids=[f"{c['tool']}-{c['case']}" for c in NUMERIC])
 def test_module_matches_independent_value(c):
-    if (c["tool"], c["case"]) in MODULE_FINDINGS:
-        pytest.xfail(MODULE_FINDINGS[c["tool"], c["case"]])
-    got = ADAPTERS[c["tool"]](c["args"])
-    checked = 0
-    for field, expected in c["expected"].items():
-        if field not in got:  # warnings, labels and port-only fields
-            continue
-        checked += 1
-        assert _close(expected, got[field], max(c["rel"], 1e-9)), (field, expected, got[field])
-    assert checked, "no field of this case is reachable through the module"
+    problems = _parity_problems(c, ADAPTERS[c["tool"]](c["args"]))
+    known = [p for p in problems if (c["tool"], c["case"], p[0]) in MODULE_FINDINGS]
+    assert [p for p in problems if p not in known] == []
+    excused = [f for (t, n, f) in MODULE_FINDINGS if (t, n) == (c["tool"], c["case"])]
+    assert len(known) == len(excused), f"finding fixed, remove it from MODULE_FINDINGS: {excused}"
+    if known:
+        pytest.xfail("; ".join(MODULE_FINDINGS[c["tool"], c["case"], p[0]] for p in known))
+
+
+def test_parity_rejects_missing_fields_and_booleans():
+    """A missing flooded result, an absent field or a boolean for a number is a failure."""
+    c = next(x for x in CASES if x["case"] == "ring_side_compartment")
+    got = _semi(c["args"])
+    assert _parity_problems(c, got) == []
+    intact_only = {k: v for k, v in got.items() if not k.startswith("flooded.")}
+    flooded = [f for f in c["expected"] if f.startswith("flooded.")]
+    assert flooded and {p[0] for p in _parity_problems(c, intact_only)} == set(flooded)
+    eq = next(x for x in CASES if x["tool"] == "berthing_energy" and x["case"] == "equality")
+    assert eq["expected"]["utilisation"] == pytest.approx(1.0)
+    assert not _close(eq["expected"]["utilisation"], True, 1e-9)
+    assert not _close(1.0, np.True_, 1e-9)
+    assert not _close(1.0, NAN_VALUE, 1e-9)
+    assert _close(1.0, np.float64(1.0), 1e-9) and _close(3.0, np.int32(3), 1e-9)
+
+
+NAN_VALUE = float("nan")
 
 
 def test_trim_finding_reproduces_in_module():
@@ -310,8 +353,133 @@ def test_zero_inputs():
 @pytest.mark.parametrize("c", [c for c in NUMERIC if c["tool"] in (
     "berthing_energy", "sling_tension", "snapback_energy", "tank_sloshing_period", "wave_number",
     "stability_weight", "towline_load", "current_drag")], ids=lambda c: f"{c['tool']}-{c['case']}")
-def test_numpy_integer_inputs_match_float(c):
-    """Integer-valued inputs given as np.int64 give the same answer as the floats."""
-    args = {k: (np.int64(v) if isinstance(v, (int, float)) and not isinstance(v, bool)
+@pytest.mark.parametrize("np_int", [np.int32, np.int64])
+def test_numpy_integer_inputs_match_float(c, np_int):
+    """Integer-valued inputs given as NumPy integers give the same answer as the floats."""
+    args = {k: (np_int(v) if isinstance(v, (int, float)) and not isinstance(v, bool)
                 and float(v).is_integer() else v) for k, v in c["args"].items()}
     assert ADAPTERS[c["tool"]](args) == pytest.approx(ADAPTERS[c["tool"]](c["args"]), rel=1e-15)
+
+
+# ------------------------------------------------------------------ the replay checker
+def _load_check():
+    sys.path.insert(0, str(MARINE))
+    try:
+        spec = importlib.util.spec_from_file_location("marine_independent_check", MARINE / "check.py")
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+    finally:
+        sys.path.remove(str(MARINE))
+    return module
+
+
+CHECK = _load_check()
+
+
+def _capture():
+    import json
+
+    return json.loads(CHECK.CAPTURE.read_text(encoding="utf-8"))
+
+
+def _row(cap, tool, name, field=None):
+    return next(r for r in CHECK.rows(cap) if r[0] == tool and r[1] == name and field in (None, r[3]))
+
+
+@pytest.mark.parametrize("error", [
+    "HTTP 503",
+    'JSON-RPC {"code": -32603, "message": "Internal error"}',
+    "tool not listed",
+    "Input refused. load_kn: must be greater than 0.",  # refuses, but not the input under test
+    "",
+    None,
+])
+def test_infrastructure_error_or_wrong_input_is_not_a_refusal(error):
+    cap = _capture()
+    item = cap["sling_tension"]["horizontal_refused"]
+    assert _row(cap, "sling_tension", "horizontal_refused")[-1] == "pass"
+    if error is None:
+        del item["error"]
+        item["result"] = {}
+    else:
+        item["error"] = error
+    assert _row(cap, "sling_tension", "horizontal_refused")[-1] == "FAIL"
+
+
+def test_every_saved_refusal_names_its_input():
+    rows = [r for r in CHECK.rows(_capture()) if r[3] == "refusal"]
+    assert len(rows) == 10 and all(r[-1] == "pass" for r in rows)
+
+
+@pytest.mark.parametrize("reply", [
+    CHECK.Infrastructure("HTTP 503: unavailable"),
+    CHECK.Infrastructure('JSON-RPC {"code": -32603}'),
+])
+def test_live_collect_aborts_on_infrastructure_error(monkeypatch, reply):
+    tools = {c["tool"] for c in CASES}
+
+    def rpc(url, request_id, method, params):
+        if method == "tools/list":
+            return {"tools": [{"name": t} for t in tools]}
+        raise reply
+
+    monkeypatch.setattr(CHECK, "rpc", rpc)
+    with pytest.raises(SystemExit, match="aborted"):
+        CHECK.collect("http://unused.invalid")
+
+
+def test_live_collect_aborts_when_a_tool_is_not_listed(monkeypatch):
+    monkeypatch.setattr(CHECK, "rpc", lambda *a: {"tools": [{"name": "berthing_energy"}]})
+    with pytest.raises(SystemExit, match="not listed"):
+        CHECK.collect("http://unused.invalid")
+
+
+def test_heave_cases_check_the_whole_table():
+    """Every heave case checks the tool's full table, 5 to 30 s, against the capture."""
+    cap = _capture()
+    for c in CASES:
+        if c["tool"] != "semisub_heave" or c["expected"] == REFUSE:
+            continue
+        returned = cap["semisub_heave"][c["case"]]["result"]["rao_table"]
+        assert [r["period_s"] for r in returned] == list(range(5, 31))
+        assert {f"rao_table.{i}.rao_m_m" for i in range(26)} <= set(c["expected"]), c["case"]
+
+
+def test_port_heave_error_is_the_added_mass_depth_factor():
+    """The ring cases fail at 27-30 s; with cosh in place of sinh in the a33 term the
+    reference reproduces the port to 1e-12, so that is the port's error."""
+    cap = _capture()
+    for name in ("four_column_ring", "undamped_resonance_band"):
+        failed = [int(r[3].split(".")[1]) + 5 for r in CHECK.rows(cap)
+                  if r[1] == name and r[-1] == "FAIL"]
+        assert failed == [27, 28, 29, 30], name
+        a = cap["semisub_heave"][name]["args"]
+        original = CASES_MODULE.depth_v
+        try:
+            CASES_MODULE.depth_v = CASES_MODULE.depth_p
+            _, as_port = CASES_MODULE.heave(a["members"], a["mass_t"], a["added_mass_t"],
+                                            a.get("damping_kn_s_m"), a["water_depth_m"])
+        finally:
+            CASES_MODULE.depth_v = original
+        for i, row in enumerate(cap["semisub_heave"][name]["result"]["rao_table"]):
+            if row["rao_m_m"] is not None:
+                assert row["rao_m_m"] == pytest.approx(as_port[f"rao_table.{i}.rao_m_m"], rel=1e-12)
+
+
+@pytest.mark.parametrize("bad", ["nan", "absent", "bool", "string"])
+def test_bad_returned_number_fails(bad):
+    cap = _capture()
+    result = cap["berthing_energy"]["tanker_typical"]["result"]
+    if bad == "absent":
+        del result["berthing_energy_kj"]
+    else:
+        result["berthing_energy_kj"] = dict(nan=float("nan"), bool=True, string="1")[bad]
+    assert _row(cap, "berthing_energy", "tanker_typical", "berthing_energy_kj")[-1] == "FAIL"
+
+
+def test_last_bit_differences_print_as_zero():
+    """The replay table must not depend on the platform's libm (CI differed in the 16th digit)."""
+    assert CHECK.compare(2644.716482, 2644.716482 * (1 + 3.4e-16), 1e-9) == ("0", True)
+    assert CHECK.compare(-250.0, -250.0 * (1 - 2.3e-16), 1e-9) == ("0", True)
+    assert CHECK.compare(0.0, 0.0, 1e-9) == ("0", True)
+    assert CHECK.compare(1.0, 1.0 + 2e-12, 1e-9)[0] == "2e-12"
