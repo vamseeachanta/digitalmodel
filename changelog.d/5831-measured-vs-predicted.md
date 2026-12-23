@@ -1,0 +1,1 @@
+- `subsea.viv_analysis.measured_damage.compare_with_prediction` sets measured VIV damage per hour beside the screening prediction (A/D and frequency for the same current) and reports measured/predicted and its log10 spread (#5831, step 3b).
