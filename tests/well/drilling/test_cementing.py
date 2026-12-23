@@ -176,6 +176,29 @@ def test_hand_checked_placement_pressures(geometry):
     assert p.annulus_collar_psi == pytest.approx(602.597, abs=1e-3)
     assert p.casing_collar_psi == pytest.approx(420.779, abs=1e-3)
     assert p.bump_differential_psi == pytest.approx(181.818, abs=1e-3)
+    # Slurry fills the annulus from collar to shoe, so the shoe balance gives the
+    # collar annulus pressure: 13100 - 15*100 = 11600 ppg.ft.
+    assert p.plug_underside_psi == pytest.approx(p.annulus_collar_psi, rel=1e-12)
+
+
+def test_cement_top_below_collar_balances_the_u_tube_at_the_shoe():
+    """#3831 review: TOC 950 ft below the 900 ft collar, zero spacer.
+
+    Annulus: mud 0-950, slurry 950-1000; shoe 10*950 + 15*50 = 10250 ppg.ft.
+    Shoe track holds 100 ft of slurry: 1500 ppg.ft. Under the plug 8750 ppg.ft
+    = 454.545 psi; casing above it 9.9*900 = 8910 ppg.ft = 462.857 psi.
+    Bump differential (10250 - 1500 - 8910) x 12/231 = -160 x 12/231 = -8.312 psi.
+    The collar annulus (mud only, 10*900 = 9000 ppg.ft = 467.532 psi) gave +4.675.
+    """
+    p = PrimaryCementing(10, 8, 6, 1000, 900).placement_pressures(
+        target_top_of_cement_ft=950.0, spacer_length_ft=0.0, mud_ppg=10.0, spacer_ppg=11.0,
+        slurry_ppg=15.0, displacement_ppg=9.9, fracture_gradient_ppg=14.0)
+    assert p.annulus_shoe_psi == pytest.approx(10250 * 12 / 231, rel=1e-12)
+    assert p.annulus_collar_psi == pytest.approx(9000 * 12 / 231, rel=1e-12)
+    assert p.plug_underside_psi == pytest.approx(8750 * 12 / 231, rel=1e-12)
+    assert p.casing_collar_psi == pytest.approx(8910 * 12 / 231, rel=1e-12)
+    assert p.bump_differential_psi == pytest.approx(-160 * 12 / 231, rel=1e-9)
+    assert p.bump_differential_psi == pytest.approx(-8.312, abs=1e-3)
 
 
 def test_cement_to_surface_exceeds_fracture(geometry):

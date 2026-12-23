@@ -16,8 +16,13 @@ Mixing, bond quality and barrier acceptance are not calculated.
 ``placement_pressures`` gives the static (no friction) pressures at the end of
 displacement for a vertical well, where measured depth equals true vertical
 depth: annulus pressure at the shoe against a caller-supplied fracture
-gradient, and the U-tube differential across the top plug when it lands on the
-float collar (#3831). Densities are lb/US gal; one lb/US gal over one foot is
+gradient, and the static U-tube differential across the top plug when it lands
+on the float collar (#3831). The U-tube is balanced at the shoe: the pressure
+under the plug is the annulus pressure at the shoe less the slurry head in the
+shoe track, which equals the external annulus pressure at collar depth only
+when slurry fills the annulus from the collar to the shoe. It is an ideal
+static balance, not a prediction of pressure trapped after the float valve
+closes. Densities are lb/US gal; one lb/US gal over one foot is
 12/231 psi exactly (231 in^3 per US gallon, 12 in per ft; NIST Handbook 44
 (2026), Appendix C). Circulating friction, which adds to both, is excluded.
 """
@@ -63,12 +68,17 @@ class PlacementPressures:
 
     ``fracture_margin_psi`` is fracture pressure minus annulus pressure at the
     shoe; a negative margin means the static column alone exceeds the
-    supplied fracture gradient. ``bump_differential_psi`` is annulus minus
-    casing pressure at the float collar: the static surface pressure that
-    holds the top plug on the collar. A negative value means the casing
-    column is heavier and the plug would be pushed down without pump
-    pressure. Any pressure applied above it to confirm the bump is a caller
-    choice; no value is assumed.
+    supplied fracture gradient. ``annulus_collar_psi`` is the external
+    annulus pressure at collar depth, reported on its own.
+    ``casing_collar_psi`` is the casing pressure above the plug.
+    ``plug_underside_psi`` is the pressure under the plug from the U-tube
+    balanced at the shoe: annulus pressure at the shoe less the shoe-track
+    slurry head. ``bump_differential_psi`` is ``plug_underside_psi`` minus
+    ``casing_collar_psi`` (equivalently annulus minus casing pressure at the
+    shoe): the static surface pressure that holds the top plug on the collar.
+    A negative value means the casing column is heavier and the plug would be
+    pushed down without pump pressure. Any pressure applied above it to
+    confirm the bump is a caller choice; no value is assumed.
     """
 
     annulus_shoe_psi: float
@@ -77,6 +87,7 @@ class PlacementPressures:
     annulus_collar_psi: float
     casing_collar_psi: float
     bump_differential_psi: float
+    plug_underside_psi: float
 
 
 @dataclass(frozen=True)
@@ -220,13 +231,20 @@ class PrimaryCementing:
         fracture = PSI_PER_PPG_FT * fracture_gradient_ppg * self.shoe_depth_ft
         annulus_collar = annulus(self.float_collar_depth_ft)
         casing_collar = PSI_PER_PPG_FT * displacement_ppg * self.float_collar_depth_ft
+        # #3831 review: balance the U-tube at the shoe. With the cement top below
+        # the collar the annulus there holds lighter fluid than the shoe track,
+        # so the annulus pressure at collar depth is not the pressure under the plug.
+        shoe_track_head = PSI_PER_PPG_FT * slurry_ppg * (
+            self.shoe_depth_ft - self.float_collar_depth_ft)
+        plug_underside = annulus_shoe - shoe_track_head
         return PlacementPressures(
             annulus_shoe_psi=annulus_shoe,
             fracture_shoe_psi=fracture,
             fracture_margin_psi=fracture - annulus_shoe,
             annulus_collar_psi=annulus_collar,
             casing_collar_psi=casing_collar,
-            bump_differential_psi=annulus_collar - casing_collar,
+            bump_differential_psi=plug_underside - casing_collar,
+            plug_underside_psi=plug_underside,
         )
 
     def top_of_cement_ft(self, slurry_volume_bbl: float) -> float:

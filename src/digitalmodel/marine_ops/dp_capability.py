@@ -260,8 +260,14 @@ def capability_polar(
         # is held (level inf) or not (level 0, infeasible). q is pinned to 0
         # for that check so the program stays bounded (#3929 review).
         unlimited = not np.any(scaled)
+        # The fixed load alone must be held (q = 0) in some allowed sector
+        # combination; an opposing scaled load could otherwise lift the
+        # maximum above zero while the fixed load is not held (#3929 review).
+        held = unlimited or any(
+            _solve(thrusters, wedges, fixed, scaled, n_sides, pin_level=True).status == 0
+            for wedges in product(*options))
         best = None
-        for wedges in product(*options):
+        for wedges in product(*options) if held else ():
             res = _solve(thrusters, wedges, fixed, scaled, n_sides, pin_level=unlimited)
             if res.status == 0 and (best is None or res.x[-1] > best.x[-1]):
                 best = res
@@ -275,6 +281,22 @@ def capability_polar(
         level = math.inf if unlimited else max(0.0, float(best.x[-1]))
         points.append(CapabilityPoint(heading, level, True, thrust))
     return points
+
+
+def _no_thrust_point(heading: float, fixed_load: Load | None,
+                     scaled_load: Load) -> CapabilityPoint:
+    """Result when every thruster is lost: the loads must balance on their own.
+
+    Same rules as ``capability_polar`` with an empty allocation (#3832/#3929
+    review): a nonzero fixed load is not held (infeasible, level 0); with no
+    fixed load a zero scaled load is held at every level (``inf``) and a
+    nonzero one at level 0 only.
+    """
+    fixed = _load(fixed_load, heading)
+    scaled = _load(scaled_load, heading)
+    if np.any(fixed):
+        return CapabilityPoint(heading, 0.0, False, {})
+    return CapabilityPoint(heading, 0.0 if np.any(scaled) else math.inf, True, {})
 
 
 def failure_groups(thrusters: Sequence[Thruster]) -> dict[str, list[str]]:
@@ -321,7 +343,7 @@ def worst_case_failure_polar(
         if remaining:
             polar = capability_polar(remaining, headings, scaled_load, fixed_load, n_sides=n_sides)
         else:
-            polar = [CapabilityPoint(h, 0.0, False, {}) for h in headings]
+            polar = [_no_thrust_point(h, fixed_load, scaled_load) for h in headings]
         if worst is None:
             worst = [(p, group) for p in polar]
         else:

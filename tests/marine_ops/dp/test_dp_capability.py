@@ -187,6 +187,48 @@ def test_infeasible_failure_governs_a_zero_headroom_tie(order):
     assert not point.feasible and point.level == 0.0
 
 
+@pytest.mark.parametrize("scaled_kN, fixed_kN, feasible, level", [
+    (-1.0, 101.0, False, 0.0),   # opposing: |101 - q| <= 100 holds only for q in [1, 201]
+    (-1.0, 99.0, True, 199.0),   # opposing, held at zero: |99 - q| <= 100 for q in [0, 199]
+    (1.0, 101.0, False, 0.0),    # same direction: 101 + q > 100 for every q >= 0
+], ids=["opposing-not-held", "opposing-held", "same-direction"])
+def test_fixed_load_must_be_held_at_zero_level(scaled_kN, fixed_kN, feasible, level):
+    """Round 3 review: an opposing scaled load gave feasible=True, level 201."""
+    (p,) = capability_polar([Thruster("A", 0.0, 0.0, 100.0)], [0.0], _surge(scaled_kN),
+                            _surge(fixed_kN))
+    assert p.feasible is feasible
+    assert p.level == pytest.approx(level, abs=1e-6)
+    if not feasible:
+        assert p.thrust_kN == {}
+
+
+def test_fixed_load_must_be_held_at_zero_level_across_sectors():
+    # Forbidden 90-270 deg leaves forward thrust only (fx >= 0). A 50 kN fixed
+    # surge needs fx = -50 at q = 0, which is forbidden; the opposing unit scaled
+    # load needs fx = q - 50, held for q in [50, 150]. Not held at zero: infeasible.
+    thruster = Thruster("A", 0.0, 0.0, 100.0, forbidden_zones_deg=((90.0, 270.0),))
+    (p,) = capability_polar([thruster], [0.0], _surge(-1.0), _surge(50.0))
+    assert not p.feasible and p.level == 0.0
+    # Fixed load aft instead (fx = +50 at q = 0, allowed): held, q up to 50.
+    (q,) = capability_polar([thruster], [0.0], _surge(1.0), _surge(-50.0))
+    assert q.feasible and q.level == pytest.approx(50.0, abs=1e-6)
+
+
+@pytest.mark.parametrize("scaled_kN, fixed, feasible, level", [
+    (0.0, None, True, math.inf),          # both loads vanish: held at every level
+    (1.0, None, True, 0.0),               # unit scaled surge, no fixed load: held at 0 only
+    (0.0, _surge(10.0), False, 0.0),      # a fixed load with no thrust: not held
+], ids=["no-load", "scaled-only", "fixed-load"])
+def test_total_thruster_loss_evaluates_the_loads(scaled_kN, fixed, feasible, level):
+    """Round 3 review: losing every unit always gave (False, 0)."""
+    (point, group), = worst_case_failure_polar(
+        [Thruster("A", 0.0, 0.0, 100.0)], {"all": ["A"]}, [0.0], _surge(scaled_kN), fixed)
+    assert group == "all"
+    assert point.feasible is feasible
+    assert point.level == level
+    assert point.thrust_kN == {}
+
+
 def test_polygon_bound_with_a_fixed_load():
     # One centred 100 kN azimuth, load at 2.5 deg (mid-face), c = cos(pi/72).
     # Fixed 50 kN: disc q = 50; polygon q = 100 c - 50 = 49.9048, which is the
