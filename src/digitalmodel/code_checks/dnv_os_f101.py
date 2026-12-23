@@ -134,8 +134,11 @@ def local_buckling_lcc(
     axial_capacity : float
         Plastic axial capacity Sp [force].
     pressure_capacity : float
-        Pressure resistance — burst Pb for the internal regime, collapse Pc for
-        the external regime [pressure].
+        Pressure resistance — for the internal regime (pi > pe) pass
+        alpha_c Pb / alpha_p (DNV-OS-F101 Oct 2013 Eqs. 5.20-5.24); for the
+        external regime pass the collapse resistance Pc [pressure].
+        The function does not derive alpha_c or alpha_p; the caller folds them
+        into the capacities (alpha_c Mp, alpha_c Sp, alpha_c Pb / alpha_p).
     gamma_m : float, optional
         Material resistance factor. Default 1.15 (ULS).
     gamma_sc : float, optional
@@ -177,7 +180,10 @@ def local_buckling_lcc(
         group = (moment_term + tension_term) ** 2
 
         net = pressure_internal - pressure_external
-        pressure_term = (g * abs(net) / pressure_capacity) ** 2
+        # Eq. 5.20 (internal overpressure, D602): the pressure term carries no
+        # gamma_m gamma_SC. Eq. 5.28 (external overpressure, D605) does.
+        p_factor = 1.0 if net > 0.0 else g
+        pressure_term = (p_factor * abs(net) / pressure_capacity) ** 2
 
         uf = group + pressure_term
     except OverflowError as exc:

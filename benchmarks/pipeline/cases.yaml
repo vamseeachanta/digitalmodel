@@ -242,8 +242,7 @@ cases:
     Capacities passed: alpha_c M_p = 0.718045, alpha_c S_p = 5.693025, alpha_c p_b / alpha_p = 34.270497
     Eq. 5.20: {g M/(a_c M_p) + (g S/(a_c S_p))^2}^2 + (alpha_p (p_i - p_e)/(alpha_c p_b))^2, g = 1.15 x 1.14
       = 0.314715 + 0.122609 = 0.437324
-    The pressure term of Eq. 5.20 carries no gamma_m gamma_SC; the function multiplies it by 1.311.
-  known_gap: {issue: 5793, summary: "internal-overpressure LCC multiplies the pressure term by gamma_m gamma_SC"}
+    The pressure term of Eq. 5.20 carries no gamma_m gamma_SC (fixed in #5793).
 
 - id: dnv-cc-lcc-external
   function: digitalmodel.code_checks.dnv_os_f101:local_buckling_lcc

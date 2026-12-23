@@ -136,10 +136,11 @@ def test_local_buckling_safety_factors_applied():
     # moment_term = 1.311 * 100/200 = 0.6555
     # tension_term = (1.311 * 30/100)^2 = (0.3933)^2 = 0.15468489
     # group = (0.6555 + 0.15468489)^2
-    # pressure_term = (1.311 * 20/40)^2 = (0.6555)^2 = 0.42968025
+    # internal overpressure (Eq. 5.20): pressure term has no gamma_m gamma_SC
+    # pressure_term = (20/40)^2 = 0.25
     g = 1.15 * 1.14
     group = (g * 0.5 + (g * 0.3) ** 2) ** 2
-    pterm = (g * 0.5) ** 2
+    pterm = 0.5**2
     res = local_buckling_lcc(
         design_moment=100.0,
         design_effective_tension=30.0,
@@ -150,6 +151,31 @@ def test_local_buckling_safety_factors_applied():
         pressure_capacity=40.0,
     )
     assert res.utilisation == pytest.approx(group + pterm)
+
+
+@pytest.mark.parametrize(
+    ("p_i", "p_cap", "expected"),
+    [
+        # DNV-OS-F101 (Oct 2013) Sec. 5 D602 Eq. 5.20, internal overpressure
+        # (benchmarks/pipeline/cases.yaml dnv-cc-lcc-internal, issue #5793).
+        (15.0, 34.27049686, 0.4373240636),
+        # Sec. 5 D605 Eq. 5.28, external overpressure (dnv-cc-lcc-external).
+        (0.0, 6.627005111, 0.6669346571),
+    ],
+)
+def test_local_buckling_dnv_2013_regimes(p_i, p_cap, expected):
+    # D 0.4064 m, t 0.01016 m, f_y 432, f_u 513.6 MPa; capacities are
+    # alpha_c M_p, alpha_c S_p and alpha_c p_b / alpha_p (or p_c), in MN, MPa.
+    res = local_buckling_lcc(
+        design_moment=0.30,
+        design_effective_tension=0.50,
+        pressure_internal=p_i,
+        pressure_external=3.0,
+        moment_capacity=0.7180447521,
+        axial_capacity=5.693024728,
+        pressure_capacity=p_cap,
+    )
+    assert res.utilisation == pytest.approx(expected, rel=1e-8)
 
 
 def test_local_buckling_invalid_capacity():
