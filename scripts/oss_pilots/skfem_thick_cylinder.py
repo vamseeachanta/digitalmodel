@@ -21,8 +21,8 @@ component onto discontinuous P1 and then linearized with ``linearize``. The
 component order follows the module: x = hoop, y = axial, z = radial (through
 the wall). Units: mm, MPa, N.
 
-Not covered: the existing CalculiX chain has no committed thick-cylinder
-result, so the comparison with CalculiX that #5775 proposes is not made here.
+The CalculiX run of the same case, which #5775 also asks for, is in
+``ccx_thick_cylinder.py`` beside this file.
 """
 
 from __future__ import annotations

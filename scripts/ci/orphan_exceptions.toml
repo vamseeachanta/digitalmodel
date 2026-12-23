@@ -11,6 +11,7 @@ paths = [
     "tests/riser_database/test_code_check_factor.py",
     "tests/riser_database/test_code_editions.py",
     "tests/riser_database/test_crosswalk.py",
+    "tests/riser_database/test_dff_safety_class_2742.py",
     "tests/riser_database/test_leak_gate.py",
     "tests/riser_database/test_lift_class.py",
     "tests/riser_database/test_loader.py",
