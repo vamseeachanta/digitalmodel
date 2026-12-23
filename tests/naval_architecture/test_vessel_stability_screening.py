@@ -36,7 +36,8 @@ hydrostatics; no client-derived values):
     area(30-40) = 0.7494129 m*rad (trapezoid on the 5-deg table agrees to
     ~0.3%).
 * 46 CFR 170.170 weather criterion with config P = 0.055 t/m2, A = 600 m2,
-  H = 5.0 m, T = min(14 deg, deck edge 30.96 deg) = 14 deg:
+  H = 5.0 m, T = min(14 deg, half-freeboard immersion atan(3/10) = 16.70 deg)
+  = 14 deg (170.170(a); the deck edge at 30.96 deg is the lifting limit only):
     GM_required = 0.055*600*5 / (8200*tan 14) = 165/2044.4896 = 0.0807046 m.
 * Crane lift 100 t at 15 m outreach -> HM = 1500 t*m, HA(0) = 0.1829268 m.
   On the 5-deg tabulated curve GZ is linear 0-5 deg with slope
@@ -510,7 +511,11 @@ def test_lifting_criteria_require_citation():
 
 
 def test_max_kg_gm0_governs_with_hand_value():
-    limits = max_kg_screening(HEELS, _kn(HEELS), KM_4, W, weather=_weather())
+    # Half freeboard atan(3/10) = 16.70 deg > 14 deg, so T = 14 deg.
+    limits = max_kg_screening(
+        HEELS, _kn(HEELS), KM_4, W, weather=_weather(),
+        half_freeboard_immersion_deg=16.6992442,
+    )
     by_key = {limit.key: limit for limit in limits}
     # GM0 >= 0.15 -> KG_limit = KM - 0.15 = 10.1833333 m
     assert by_key["imo_gm0"].kg_limit_m == pytest.approx(10.1833333, abs=1e-3)

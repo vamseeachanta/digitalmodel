@@ -31,6 +31,9 @@ GM_REQ_14 = 0.1077318  # the old, non-conservative T = 14 deg value
 CITE = Citation("46 CFR 170.170", "eCFR 2026", "170.170(a)")
 WEATHER = WeatherCriterion(P, 400.0, 6.0, CITE)
 HEELS = [0.0, 5.0, 10.0, 15.0, 20.0, 25.0, 30.0, 35.0, 40.0]
+# KN to 20 deg is wall-sided (deck edge immerses at 20.56 deg). The 25-40 deg
+# entries are synthetic, not the immersed-rectangle values (3.264, 3.754,
+# 4.093, 4.336 m); they do not control this weather-only limit.
 KN = [0.0, 0.6409210821756783, 1.2878171187252472, 1.9475593211025874,
       2.6289714239169686, 3.3442547506601583, 4.0, 4.5, 4.9]
 KM = 7.333333333333333
@@ -97,6 +100,8 @@ def test_workflow_missing_half_freeboard_is_an_open_item(tmp_path):
 
 
 def test_workflow_half_freeboard_not_limiting_needs_reason(tmp_path):
+    # Declared override: the real geometry immerses half the freeboard at
+    # 10.62 deg; this test only checks that a written reason is honoured.
     result = _run(
         tmp_path,
         {"half_freeboard_not_limiting": "half freeboard immerses beyond 14 deg"},
@@ -131,3 +136,101 @@ def test_max_kg_weather_limit_uses_half_freeboard_angle():
     )
     weather = next(lim for lim in limits if lim.key == "cfr_170_170_weather_gm")
     assert weather.kg_limit_m == pytest.approx(KM - GM_REQ, abs=2e-4)
+
+
+# -- round 2: no silent change for legacy callers ------------------------------
+
+
+def test_legacy_positional_fourth_argument_is_rejected():
+    # The fourth slot was the deck-edge angle; binding it to the new meaning
+    # gave passed=True at 14 deg with GM 0.12 m (needed 0.14326 m at 10.62).
+    with pytest.raises(TypeError):
+        weather_criterion_cfr_170_170(WEATHER, W, 0.12, DECK_EDGE)
+    result = weather_criterion_cfr_170_170(
+        WEATHER, W, 0.12, half_freeboard_immersion_deg=HALF_FREEBOARD
+    )
+    assert not result.passed
+    assert result.required == pytest.approx(GM_REQ, rel=1e-9)
+
+
+# Freeboard 1.5 m on the 16 m beam: deck edge atan(1.5/8) = 10.620 deg,
+# half freeboard atan(0.75/8) = 5.356 deg. Base took T = deck edge
+# (KG limit 7.190077 m); a silent 14 deg default would give 7.225602 m.
+LOW_DECK = math.degrees(math.atan(1.5 / 8.0))
+LOW_HALF = math.degrees(math.atan(0.75 / 8.0))
+
+
+def test_max_kg_weather_without_half_freeboard_is_rejected():
+    with pytest.raises(ValueError, match="half_freeboard_immersion_deg"):
+        max_kg_screening(HEELS, KN, KM, W, weather=WEATHER, include_imo=False,
+                         deck_edge_immersion_deg=LOW_DECK)
+    for blank in ("", "   ", None):
+        with pytest.raises(ValueError, match="half_freeboard_not_limiting"):
+            max_kg_screening(HEELS, KN, KM, W, weather=WEATHER,
+                             include_imo=False, deck_edge_immersion_deg=LOW_DECK,
+                             half_freeboard_not_limiting=blank)
+
+
+def test_max_kg_weather_explicit_half_freeboard_angle():
+    limits = max_kg_screening(
+        HEELS, KN, KM, W, weather=WEATHER, include_imo=False,
+        deck_edge_immersion_deg=LOW_DECK, half_freeboard_immersion_deg=LOW_HALF,
+    )
+    # KM - PAH/(W x 0.09375) = 7.333333 - 0.286513 = 7.046821 m
+    assert limits[0].kg_limit_m == pytest.approx(7.046821, abs=2e-4)
+
+
+@pytest.mark.parametrize("cast", [np.int32, np.int64, np.float32])
+def test_max_kg_half_freeboard_numpy_types(cast):
+    limits = max_kg_screening(
+        HEELS, KN, KM, W, weather=WEATHER, include_imo=False,
+        half_freeboard_immersion_deg=cast(10),
+    )
+    # GM at T = 10 deg: 140.964208 / (5248 tan 10) = 0.152333794 m
+    assert limits[0].kg_limit_m == pytest.approx(KM - 0.152333794, abs=2e-4)
+
+
+def test_max_kg_weather_with_written_reason_uses_14_deg():
+    limits = max_kg_screening(
+        HEELS, KN, KM, W, weather=WEATHER, include_imo=False,
+        half_freeboard_not_limiting="declared override for the test",
+    )
+    assert limits[0].kg_limit_m == pytest.approx(KM - GM_REQ_14, abs=2e-4)
+    with pytest.raises(ValueError, match="not both"):
+        max_kg_screening(HEELS, KN, KM, W, weather=WEATHER, include_imo=False,
+                         half_freeboard_immersion_deg=LOW_HALF,
+                         half_freeboard_not_limiting="both given")
+
+
+def test_max_kg_without_weather_needs_no_half_freeboard():
+    # Lifting and IMO keep working with the deck edge alone.
+    limits = max_kg_screening(HEELS, KN, KM, W, deck_edge_immersion_deg=LOW_DECK)
+    assert limits
+
+
+def _run_max_kg(tmp_path, vessel_update=None, drop=()):
+    settings = copy.deepcopy(SETTINGS)
+    settings["vessel"].update(vessel_update or {})
+    for key in drop:
+        del settings["vessel"][key]
+    settings["gz"] = {"heel_deg": HEELS, "kn_m": KN}
+    settings["max_kg"] = {"enabled": True}
+    settings["output_dir"] = str(tmp_path / "results")
+    cfg = {"basename": "vessel_stability_screening",
+           "vessel_stability_screening": settings,
+           "_config_dir_path": str(tmp_path)}
+    return router(cfg)["vessel_stability_screening"]
+
+
+def test_workflow_max_kg_weather_without_half_freeboard_is_rejected(tmp_path):
+    with pytest.raises(ValueError, match="half_freeboard_not_limiting"):
+        _run_max_kg(tmp_path, drop=("half_freeboard_immersion_deg",))
+
+
+def test_workflow_max_kg_weather_uses_half_freeboard(tmp_path):
+    result = _run_max_kg(tmp_path)
+    assert result["governing_kg_limit_m"] == pytest.approx(KM - GM_REQ, abs=2e-4)
+    reasoned = _run_max_kg(
+        tmp_path, {"half_freeboard_not_limiting": "declared override"},
+        drop=("half_freeboard_immersion_deg",))
+    assert reasoned["governing_kg_limit_m"] == pytest.approx(KM - GM_REQ_14, abs=2e-4)

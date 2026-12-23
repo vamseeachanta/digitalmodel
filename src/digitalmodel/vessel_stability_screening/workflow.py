@@ -247,7 +247,10 @@ def router(cfg: dict) -> dict:
     if weather is not None:
         criteria_results.append(
             weather_criterion_cfr_170_170(
-                weather, condition.displacement_t, equilibrium.gm_fluid_m, half_freeboard
+                weather,
+                condition.displacement_t,
+                equilibrium.gm_fluid_m,
+                half_freeboard_immersion_deg=half_freeboard,
             )
         )
     if lifting_case is not None:
@@ -725,6 +728,16 @@ def _max_kg(
             "gz.cross_curves) — a pre-corrected gz_m table cannot be re-based"
         )
     heels, kn = kn_pairs
+    half_freeboard_reason = _not_limiting(
+        settings.get("vessel") or {}, "half_freeboard", half_freeboard, "vessel"
+    )
+    if weather is not None and half_freeboard is None and not half_freeboard_reason:
+        raise ValueError(
+            "vessel_stability_screening max_kg with criteria.weather_cfr_170_170 "
+            "requires vessel.half_freeboard_immersion_deg or "
+            "vessel.half_freeboard_not_limiting (the deck-edge angle is not the "
+            "170.170 T)"
+        )
     limits = max_kg_screening(
         heels,
         kn,
@@ -737,6 +750,7 @@ def _max_kg(
         downflooding_angle_deg=downflooding,
         deck_edge_immersion_deg=deck_edge,
         half_freeboard_immersion_deg=half_freeboard,
+        half_freeboard_not_limiting=half_freeboard_reason or None,
         tolerance_m=_kg_tolerance(settings),
         include_imo=imo_enabled,
     )

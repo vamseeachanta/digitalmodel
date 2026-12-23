@@ -690,8 +690,8 @@ class WeatherCriterion:
     ``GM_required = P * A * H / (W * tan(T))`` with T the lesser of
     ``max_heel_deg`` (14 deg in the rule) and the heel at which one half of
     the freeboard to the deck edge is immersed (170.170(a); not the
-    deck-edge immersion angle, #6054). The wind pressure ``P`` depends on service (ocean / partially
-    protected / protected) and the rule edition — it is a cited config
+    deck-edge immersion angle, #6054). The wind pressure ``P`` depends on
+    service (ocean / partially protected / protected) and the rule edition — it is a cited config
     input, never a baked-in value.
     """
 
@@ -714,12 +714,15 @@ def weather_criterion_cfr_170_170(
     weather: WeatherCriterion,
     displacement_t: float,
     gm_fluid_m: float,
+    *,
     half_freeboard_immersion_deg: float | None = None,
 ) -> CriterionResult:
     """46 CFR 170.170 weather criterion: GM (fluid) >= P*A*H / (W*tan(T)).
 
     ``half_freeboard_immersion_deg`` is the heel at which half the freeboard
     to the deck edge is immersed; None means it is not below ``max_heel_deg``.
+    It is keyword-only: the fourth positional slot used to be the deck-edge
+    angle, and a legacy positional call must fail, not bind to a new meaning.
     """
     if not math.isfinite(displacement_t) or displacement_t <= 0.0:
         raise ValueError("weather criterion: displacement_t must be > 0 and finite")
@@ -1069,7 +1072,9 @@ def max_kg_screening(
     deck_edge_immersion_deg: float | None = None,
     tolerance_m: float = 1e-4,
     include_imo: bool = True,
+    *,
     half_freeboard_immersion_deg: float | None = None,
+    half_freeboard_not_limiting: str | None = None,
 ) -> list[KgLimit]:
     """Limiting fluid KG per criterion at one displacement (KG-limit row).
 
@@ -1080,9 +1085,30 @@ def max_kg_screening(
     criteria that still pass at KG = KM (not limiting below KM).
     ``include_imo=False`` leaves out the IMO intact set, to match a screen
     that does not apply it.
+
+    With ``weather`` the 170.170 T needs ``half_freeboard_immersion_deg`` or
+    a written ``half_freeboard_not_limiting`` reason (not both). The
+    deck-edge angle feeds the lifting check only and never stands in for it.
     """
     if km_m <= 0.0:
         raise ValueError("max KG screening: km_m must be > 0")
+    if weather is not None:
+        reason = (
+            half_freeboard_not_limiting.strip()
+            if isinstance(half_freeboard_not_limiting, str)
+            else ""
+        )
+        if half_freeboard_immersion_deg is None and not reason:
+            raise ValueError(
+                "max KG screening: the weather criterion needs "
+                "half_freeboard_immersion_deg or a half_freeboard_not_limiting "
+                "reason (deck_edge_immersion_deg is not the 170.170 T)"
+            )
+        if half_freeboard_immersion_deg is not None and reason:
+            raise ValueError(
+                "max KG screening: give half_freeboard_immersion_deg or "
+                "half_freeboard_not_limiting, not both"
+            )
     if not math.isfinite(tolerance_m) or tolerance_m <= 0.0:
         raise ValueError("max KG screening: tolerance_m must be finite and > 0")
 
@@ -1096,7 +1122,10 @@ def max_kg_screening(
         if weather is not None:
             results.append(
                 weather_criterion_cfr_170_170(
-                    weather, displacement_t, km_m - kg, half_freeboard_immersion_deg
+                    weather,
+                    displacement_t,
+                    km_m - kg,
+                    half_freeboard_immersion_deg=half_freeboard_immersion_deg,
                 )
             )
         if lifting_case is not None and lifting is not None:
