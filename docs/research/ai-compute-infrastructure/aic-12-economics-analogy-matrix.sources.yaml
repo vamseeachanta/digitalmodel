@@ -80,9 +80,10 @@ sources:
   url: https://www.rystadenergy.com/news/global-flng-capacity-to-triple-2030
   status: read
 - id: S17
-  citation: Cost of Wind Energy Review, 2024 Edition (capex per kW for fixed-bottom and floating offshore reference plants).
-    NREL, November 2024. Values seen in a search extract only; column alignment not verified.
-  url: https://nrel.gov/docs/fy25osti/91775.pdf
+  citation: Cost of Wind Energy Review, 2024 Edition (capex per kW for fixed-bottom and floating offshore reference plants,
+    USD 5,411 and 7,349 per kW in 2023 USD, pp. 7, 65 and 68 as confirmed by the second reader). NREL,
+    November 2024.
+  url: https://docs.nlr.gov/docs/fy25osti/91775.pdf
   status: located_not_read
 - id: S18
   citation: Vogtle Electric Generating Plant (Units 3 and 4 construction cost about USD 34 billion; about 2,234 MW).
@@ -105,8 +106,13 @@ sources:
   status: located_not_read
 - id: S25
   citation: Cushman & Wakefield releases 2026 data center development cost guide citing 21% rise in per-MW construction
-    costs (US range USD 8.9 to 23.3 million per MW, excluding chips). IREI, 2026.
+    costs (guide covers the US and Canada; the page preview stops before the range bounds). IREI, 2026.
   url: https://irei.com/news/cushman-wakefield-releases-2026-data-center-development-cost-guide-citing-21-rise-in-per-mw-construction-costs/
+  status: located_not_read
+- id: S27
+  citation: Data center construction costs jump 21% as 2.3T pipeline takes shape. GlobeSt, 26 Aug 2026. Gives USD 8.9 to
+    23.3 million per MW for the US and Canada combined (Cushman & Wakefield 2026 guide); cited by the second reader.
+  url: https://globest.com/2026/08/26/data-center-construction-costs-jump-21-as-23t-pipeline-takes-shape/
   status: located_not_read
 - id: S26
   citation: 'Beyond compute: infrastructure that powers and cools AI data centers. McKinsey, 2025. Two fetch attempts timed

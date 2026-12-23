@@ -3,9 +3,13 @@ document: docs/research/ai-compute-infrastructure/aic-12-economics-analogy-matri
 issue: 5855
 checked: '2026-12-22'
 basis: >-
-  USD nominal in the year of each source; no conversion or escalation. kW is kW of IT load unless stated.
+  USD nominal in the dollar year each source states; where a source states none, its publication year. No conversion
+  or escalation. The NREL wind values [S17] are 2023 USD. Each benchmark keeps its source's geographic scope and power
+  basis: per kW of IT load, per kW of server power or per kW of facility power, or unstated where the source does not say.
   kind: sourced = value as published; computed = arithmetic on cited inputs (formula given); claim = vendor or
   analyst estimate not independently checked. Sources with status located_not_read are flagged located.
+  LCOC denominators: "available" = all installed GPU-hours (8,760 h a year); "used" = GPU-hours at 71 % utilisation.
+  A share of LCOC uses the same denominator for the part and the whole.
 economics_ladder:
 - {level: L0, item: H100 SXM selling price, value: 27000, unit: USD per unit, kind: claim, source: S1}
 - {level: L0, item: H100 SXM manufacturing cost, value: 3320, unit: USD per unit, kind: claim, source: S1}
@@ -17,8 +21,9 @@ economics_ladder:
 - {level: L0, item: GB200 superchip manufacturing cost, value: 14200, unit: USD per unit, kind: claim, source: S1}
 - {level: L0, item: GB200 superchip selling price, value: 65000, unit: USD per unit, kind: claim, source: S1}
 - {level: L0, item: HBM share of accelerator manufacturing cost, value: 30 to 64, unit: '%', kind: claim, source: S1}
-- {level: L1, item: HGX H100 all-in cost (13 % debt, 2023), value: 1.525, unit: USD per GPU-hour, kind: claim, source: S9}
-- {level: L2, item: GB200 NVL72 rack price (HSBC, May 2024), value: 3000000, unit: USD per rack, kind: claim, source: S4}
+- {level: L1, item: 'HGX H100 all-in cost (13 % interest rate, 2023)', value: 1.525, unit: USD per GPU-hour, kind: claim,
+  source: S9}
+- {level: L2, item: 'GB200 NVL72 rack price (HSBC, May 2024)', value: 3000000, unit: USD per rack, kind: claim, source: S4}
 - {level: L2, item: GB200 NVL72 rack power, value: 120, unit: kW, kind: sourced, source: S4}
 - {level: L2, item: GB200 NVL72 rack price per kW, value: 25000, unit: USD per kW, kind: computed, formula: 3000000 / 120,
   source: S4}
@@ -30,53 +35,77 @@ economics_ladder:
     rack, kind: claim, source: S3}
 - {level: L2, item: In-rack cooling share of rack price, value: 1.0 to 1.4, unit: '%', kind: computed, formula: 50000 / 5000000;
     42000 / 3000000, source: [S3, S4]}
-- {level: L2, item: Rack-equivalent split, compute / physical infrastructure, value: 3.4 / 2.5, unit: USD million, kind: claim,
+- {level: L2, item: 'Rack-equivalent split, compute / physical infrastructure', value: 3.4 / 2.5, unit: USD million, kind: claim,
   source: S5}
-- {level: L4, item: US greenfield development cost, modern facility average, value: 17.6, unit: USD million per MW, kind: sourced,
-  source: S8}
-- {level: L4, item: US greenfield development cost range, value: 8.9 to 23.3, unit: USD million per MW, kind: sourced, source: S25,
-  note: located}
+- {level: L4, item: 'US greenfield development cost, modern facility average', value: 17.6, unit: USD million per MW, kind: sourced,
+  source: S8, note: all cooling types; not an air-only sample}
+- {level: L4, item: US and Canada development cost range, value: 8.9 to 23.3, unit: USD million per MW, kind: sourced,
+  source: [S25, S27], note: 'located; US and Canada combined, all cooling types; not an air-only sample'}
 - {level: L4, item: APAC construction cost range, value: 7.9 to 19.2, unit: USD million per MW, kind: sourced, source: S24,
-  note: located}
-- {level: L4, item: Colocation rate, value: 196, unit: USD per kW-month, kind: claim, source: S3}
+  note: 'located; all cooling types; not an air-only sample'}
+- {level: L4, item: North American wholesale colocation benchmark, value: 196, unit: USD per kW-month, kind: claim, source: S3,
+  note: 'second half of 2025; S3 applies this market benchmark to a rack; no GB300-specific quote is established'}
 - {level: L5, item: Epoch 1 GW campus up-front capex, value: 37883, unit: USD million, kind: sourced, source: S6}
+- {level: L5, item: Epoch 1 GW campus up-front capex per kW of IT, value: 37883, unit: USD per kW of IT, kind: computed,
+  formula: 37883e6 USD / 1e6 kW of IT, source: S6}
 - {level: L5, item: 'Epoch capex split: servers / facility / network / land / utility works', value: 21188 / 11433 / 4925
     / 172 / 164, unit: USD million, kind: sourced, source: S6}
 - {level: L5, item: Facility share of up-front capex, value: 30.2, unit: '%', kind: computed, formula: 11433 / 37883, source: S6}
+- {level: L5, item: Epoch servers plus network per kW of IT, value: 26113, unit: USD per kW of IT, kind: computed, formula: (21188
+    + 4925) x 1e6 USD / 1e6 kW, source: S6}
 - {level: L5, item: Epoch annual opex, value: 907, unit: USD million per year, kind: sourced, source: S6}
 - {level: L5, item: 'Epoch opex split: energy / taxes / maintenance / labour / water', value: 594 / 143 / 120 / 40 / 6, unit: USD
     million per year, kind: sourced, source: S6}
 - {level: L5, item: Energy check from Epoch inputs, value: 591, unit: USD million per year, kind: computed, formula: 1 GW x 1.14
     x 8760 h x 0.71 x 0.0834 USD/kWh, source: S6}
-- {level: L5, item: Capex per GW of server power, value: 44, unit: USD billion, kind: sourced, source: S7}
-- {level: L5, item: Capex per GW of facility power, value: 30, unit: USD billion, kind: sourced, source: S7}
-- {level: L5, item: Capex per GW (Bernstein), value: 35, unit: USD billion, kind: claim, source: S5}
-- {level: L5, item: Capex per GW (NVIDIA), value: 50 to 60, unit: USD billion, kind: claim, source: S5}
+- {level: L5, item: Capex per GW of server power, value: 44, unit: USD billion, kind: sourced, source: S7, note: server-power
+    basis}
+- {level: L5, item: Capex per GW of facility power, value: 30, unit: USD billion, kind: sourced, source: S7, note: facility-power
+    basis (about 1.3 x IT power in S7's illustration)}
+- {level: L5, item: Capex per GW (Bernstein), value: 35, unit: USD billion, kind: claim, source: S5, note: 'power basis not
+    stated; 35000 USD per kW if IT, 45500 USD per kW of IT if facility power at 1.3 x IT'}
+- {level: L5, item: Capex per GW (NVIDIA), value: 50 to 60, unit: USD billion, kind: claim, source: S5, note: power basis
+    not stated}
 - {level: L5, item: Electricity per GW-year at 0.15 USD/kWh (Bernstein), value: 1.3, unit: USD billion, kind: claim, source: S5}
-- {level: L5, item: US industrial / commercial electricity price, Oct 2026, value: 9.16 / 14.06, unit: US cents per kWh, kind: sourced,
-  source: S11}
+- {level: L5, item: 'US industrial / commercial electricity price, Oct 2026', value: 9.16 / 14.06, unit: US cents per kWh,
+  kind: sourced, source: S11}
 - {level: L7, item: Epoch annualized cost of ownership, value: 8.5, unit: USD million per MW-year, kind: sourced, source: S6}
 - {level: L7, item: GPUs per MW of IT (GB200 NVL72), value: 600, unit: GPU per MW, kind: computed, formula: 1000 / 120 x 72,
   source: S4}
-- {level: L7, item: LCOC per GPU-hour available, value: 1.62, unit: USD per GPU-hour, kind: computed, formula: 8500000 / (600
-    x 8760), source: [S4, S6]}
-- {level: L7, item: LCOC per GPU-hour used at 71 % utilisation, value: 2.28, unit: USD per GPU-hour, kind: computed, formula: 1.62
-    / 0.71, source: [S4, S6]}
-- {level: L7, item: Energy part of LCOC, value: 0.16, unit: USD per GPU-hour, kind: computed, formula: 120 / 72 x 1.14 x 0.0834,
-  source: [S4, S6]}
+- {level: L7, item: LCOC per GPU-hour available, value: 1.62, unit: USD per available GPU-hour, kind: computed, formula: 8500000
+    / (600 x 8760), source: [S4, S6]}
+- {level: L7, item: LCOC per GPU-hour used at 71 % utilisation, value: 2.28, unit: USD per used GPU-hour, kind: computed,
+  formula: 8500000 / (600 x 8760 x 0.71), source: [S4, S6]}
+- {level: L7, item: Energy per GPU-hour used, value: 0.158, unit: USD per used GPU-hour, kind: computed, formula: 120 / 72
+    x 1.14 x 0.0834 (1.9 kW per GPU), source: [S4, S6]}
+- {level: L7, item: Energy per GPU-hour available, value: 0.113, unit: USD per available GPU-hour, kind: computed, formula: 1.9
+    x 0.0834 x 0.71, source: [S4, S6]}
+- {level: L7, item: 'Energy share of LCOC (same basis, used or available)', value: 6.96, unit: '%', kind: computed, formula: 0.15846
+    / 2.27775 = 0.11251 / 1.61720, source: [S4, S6]}
+- {level: L7, item: Energy share of LCOC at 0.30 USD/kWh, value: 21.2, unit: '%', kind: computed, formula: '1.9 x 0.30 / (2.27775
+    - 0.15846 + 1.9 x 0.30), other costs held fixed', source: [S4, S6]}
+- {level: L7, item: Electricity price at which energy is 25 % of LCOC, value: 0.372, unit: USD per kWh, kind: computed, formula: '(2.27775
+    - 0.15846) / (3 x 1.9), other costs held fixed', source: [S4, S6]}
 - {level: L7, item: Server / network / facility / energy share of annualized cost, value: 59 / 14 / 16 / 7, unit: '%', kind: computed,
-  formula: line / 8511 (7608 annualized capex + 903 opex, component sums), source: S6}
-- {level: L7, item: GB200 rental list price range, value: 5.89 to 9.99, unit: USD per GPU-hour, kind: claim, source: S4}
+  formula: 'line / 8511, where 8511 = 7608 annualized capex + 903 opex (USD million per year, component sums)', source: S6}
+- {level: L7, item: GB200 rental price (fal table), value: 9.99 list / 5.89 lowest offer, unit: USD per GPU-hour, kind: claim,
+  source: S4}
 - {level: L7, item: H100 rental index range December 2026, value: 2.93 to 3.65, unit: USD per GPU-hour, kind: sourced, source: S21,
   note: located}
-- {level: L6, item: Terrestrial energy per kW of IT per year, value: 833, unit: USD per kW-year, kind: computed, formula: 8760 x
-    1.14 x 0.0834, source: S6}
-- {level: L6, item: Orbital launch mass to match 5 years of terrestrial energy at 200 USD/kg, value: 20.8, unit: kg per kW of
-    IT, kind: computed, formula: 833 x 5 / 200, source: [S6, S12]}
+- {level: L6, item: Terrestrial energy per kW of IT per year at full load, value: 833, unit: USD per kW-year, kind: computed,
+  formula: 8760 x 1.14 x 0.0834, source: S6}
+- {level: L6, item: 'Terrestrial energy per installed kW over 5 years, full load', value: 4164, unit: USD per kW, kind: computed,
+  formula: 8760 x 1.14 x 0.0834 x 5, source: S6}
+- {level: L6, item: 'Terrestrial energy per installed kW over 5 years, 71 % utilisation', value: 2957, unit: USD per kW,
+  kind: computed, formula: 8760 x 1.14 x 0.0834 x 0.71 x 5, source: S6}
+- {level: L6, item: 'Launch mass for energy parity at 200 USD/kg, full load', value: 20.82, unit: kg per kW of IT, kind: computed,
+  formula: 4164.33 / 200 (48.03 W/kg), source: [S6, S12]}
+- {level: L6, item: 'Launch mass for energy parity at 200 USD/kg, 71 % utilisation', value: 14.78, unit: kg per kW of IT,
+  kind: computed, formula: 2956.67 / 200 (67.64 W/kg), source: [S6, S12]}
 siting_options:
-- {option: Land hall, air cooled, level: L4, trl: 9, kind: assessed, evidence: [S10, S8]}
-- {option: Land hall, direct liquid cooling, level: L2-L4, trl: 9, kind: assessed, evidence: [S3, S4, S9]}
-- {option: Land, seawater or lake cooling, level: L5, trl: 9, kind: assessed, evidence: AIC-07}
+- {option: 'Land hall, air cooled', level: L4, trl: 9, kind: assessed, evidence: [S10, S8]}
+- {option: 'Land hall, direct liquid cooling', level: L2-L4, trl: 9, kind: assessed, evidence: [S3, S4, S9]}
+- {option: 'Land, seawater or lake cooling', level: L5, trl: 9, kind: assessed, evidence: AIC-07}
 - {option: Underwater pod, level: L6, trl: 7, kind: assessed, evidence: [S14, AIC-08]}
 - {option: Floating barge or hull, level: L6, trl: 7 to 8, kind: assessed, evidence: AIC-09}
 - {option: Orbital single node, level: L6, trl: 7, kind: assessed, evidence: [S13]}
@@ -92,16 +121,18 @@ analogy_matrix:
 - {ai_item: Gigawatt campus, analogue: LNG train, value: 500 to 2114 USD per t/yr, modules: [economics.lng_terminal_cost, power.datacenter.campus_cost],
   source: S16}
 - {ai_item: Gigawatt campus, analogue: Nuclear plant, value: 15219 USD per kW (computed 34e9 / 2234e3), modules: [power.datacenter.campus_economics],
-  source: S18, note: located}
-- {ai_item: Gigawatt campus, analogue: Offshore wind farm, value: 5411 fixed / 7349 floating USD per kW, modules: [wind_energy.costing,
-    floating_wind.economics], source: S17, note: located}
+  source: S18, note: 'located; 2023 estimate made while construction continued'}
+- {ai_item: Gigawatt campus, analogue: Offshore wind farm, value: '5411 fixed / 7349 floating USD per kW, 2023 USD', modules: [
+    wind_energy.costing, floating_wind.economics], source: S17, note: 'NREL 2024 edition, pp. 7, 65, 68'}
 - {ai_item: 5-year IT on 14-year facility, analogue: FPSO hull with renewed topsides, modules: [field_development.economics,
     field_development.capex_estimator, power.datacenter.campus_economics], source: S6}
 - {ai_item: Underwater pod, analogue: Subsea pressure vessel, modules: [thermal.natick, cathodic_protection, subsea, weather_window],
   cfd: [HT-14], source: S14}
 - {ai_item: Seawater intake pipe, analogue: Riser or OTEC cold-water pipe, modules: [viv_screening, riser, installation]}
-- {ai_item: Floating data centre, analogue: FPSO, FLNG, accommodation barge, modules: [hydrodynamics, naval_architecture, dynmoor_mooring,
-    technical_safety.fire_heat_load], source: S16}
-- {ai_item: Orbital cluster, analogue: Spacecraft thermal and power, modules: [thermal.lumped_network], source: S12}
+- {ai_item: Floating data centre, analogue: 'FPSO, FLNG, accommodation barge', modules: [hydrodynamics, naval_architecture,
+    dynmoor_mooring, technical_safety.fire_heat_load], source: S16}
+- {ai_item: Orbital cluster, analogue: Spacecraft thermal and power, modules: [], source: S12, note: 'no radiation model in
+    digitalmodel; radiator rejection Q = e x 5.67e-8 x A x F x (T^4 - Tsink^4) is computed outside the repo; thermal.lumped_network
+    takes only an externally supplied resistance'}
 - {ai_item: Mega-project delivery, analogue: Megaprojects base rates, modules: [uncertainty, parametrics, field_development.timeline],
   source: S19, note: located}
