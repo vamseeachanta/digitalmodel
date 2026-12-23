@@ -10,15 +10,18 @@ The ITTC-1957 line is written out in four places in the package: ``resistance.it
 ``ship_resistance.ittc57_friction_coefficient``, ``jbc_reference.ittc57_cf`` and inline in
 ``hull_turbulence.wall_normal_first_cell_height``. ``friction_scaling.ittc57_cf`` is a validating
 wrapper over the first. Each is checked against the same vectors (the y+ height through
-``y_plus nu / (U sqrt(C_F/2))``), and ``test_every_written_out_ittc57_line_is_covered`` fails if a
-fifth copy appears in ``src/``.
+``y_plus nu / (U sqrt(C_F/2))``), and ``test_every_written_out_ittc57_line_is_covered`` counts each
+``0.075 / ...`` division in ``src/`` by file and enclosing function and fails on any copy that no
+vector test calls.
 """
 
 from __future__ import annotations
 
+import ast
 import copy
+import inspect
 import math
-import re as regex
+from collections import Counter
 from pathlib import Path
 
 import numpy as np
@@ -46,14 +49,77 @@ ITTC57_IMPLEMENTATIONS = {
     "jbc_reference.ittc57_cf": jbc_reference.ittc57_cf,
 }
 
-# Source files that write the 0.075 / (log10 Re - 2)^2 line out, and the entry point that runs it.
-ITTC57_WRITTEN_OUT = {
-    "naval_architecture/resistance.py": "resistance.ittc_1957_cf",
-    "solvers/openfoam/validation/ship_resistance.py": "ship_resistance.ittc57_friction_coefficient",
-    "solvers/openfoam/jbc_reference.py": "jbc_reference.ittc57_cf",
-    "solvers/openfoam/hull_turbulence.py": "hull_turbulence.wall_normal_first_cell_height",
-}
-_ITTC57_CODE = regex.compile(r"^\s*(return|cf\s*=).*\b0\.075\s*/")
+# Each place in src/ that writes the 0.075 / (log10 Re - 2)^2 line out, keyed by (POSIX path under
+# src/digitalmodel, enclosing function), with how many times it appears there. Each enclosing
+# function must be one the vector tests below call.
+ITTC57_WRITTEN_OUT = Counter({
+    ("naval_architecture/resistance.py", "ittc_1957_cf"): 1,
+    ("solvers/openfoam/validation/ship_resistance.py", "ittc57_friction_coefficient"): 1,
+    ("solvers/openfoam/jbc_reference.py", "ittc57_cf"): 1,
+    ("solvers/openfoam/hull_turbulence.py", "wall_normal_first_cell_height"): 1,
+})
+
+
+def _is_ittc57_division(node: ast.AST) -> bool:
+    """``0.075 / <expression with a square or a log10>``, whatever the statement around it."""
+    if not (isinstance(node, ast.BinOp) and isinstance(node.op, ast.Div)
+            and isinstance(node.left, ast.Constant) and node.left.value == 0.075):
+        return False
+    for sub in ast.walk(node.right):
+        if isinstance(sub, ast.BinOp) and isinstance(sub.op, ast.Pow):
+            return True
+        if isinstance(sub, ast.Call) and "log10" in ast.unparse(sub.func):
+            return True
+    return False
+
+
+def _ittc57_occurrences(source: str, rel_path: str) -> Counter:
+    """Count the ITTC-57 divisions in one module by (rel_path, enclosing function qualname)."""
+    found: Counter = Counter()
+
+    def visit(node: ast.AST, scope: tuple) -> None:
+        for child in ast.iter_child_nodes(node):
+            inner = scope
+            if isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+                inner = scope + (child.name,)
+            if _is_ittc57_division(child):
+                found[(rel_path, ".".join(scope) or "<module>")] += 1
+            visit(child, inner)
+
+    visit(ast.parse(source), ())
+    return found
+
+
+def _src_ittc57_occurrences(overrides: dict | None = None) -> Counter:
+    """All occurrences in src/digitalmodel; ``overrides`` maps a POSIX path to replacement text."""
+    overrides = dict(overrides or {})
+    found: Counter = Counter()
+    for path in sorted(SRC.rglob("*.py")):
+        rel = path.relative_to(SRC).as_posix()
+        text = overrides.pop(rel, None)
+        found += _ittc57_occurrences(text if text is not None else path.read_text(encoding="utf-8"), rel)
+    for rel, text in overrides.items():  # modules that do not exist on disk
+        found += _ittc57_occurrences(text, rel)
+    return found
+
+
+def _exercised_functions() -> set:
+    """(POSIX path, qualname) of every ITTC-57 entry point the vector tests call."""
+    out = set()
+    for fn in [*ITTC57_IMPLEMENTATIONS.values(), hull_turbulence.wall_normal_first_cell_height]:
+        rel = Path(inspect.getsourcefile(fn)).resolve().relative_to(SRC.resolve()).as_posix()
+        out.add((rel, fn.__qualname__))
+    return out
+
+
+def _ittc57_coverage_problems(found: Counter) -> list:
+    problems = []
+    if found != ITTC57_WRITTEN_OUT:
+        problems.append(f"occurrences {dict(found)} differ from the list {dict(ITTC57_WRITTEN_OUT)}")
+    unexercised = sorted(set(found) - _exercised_functions())
+    if unexercised:
+        problems.append(f"written out in {unexercised}, which no vector test calls")
+    return problems
 
 
 def _close(actual: float, vector: dict, key: str) -> None:
@@ -85,15 +151,52 @@ def test_ittc57_line_every_implementation(vector_id, name):
 
 
 def test_every_written_out_ittc57_line_is_covered():
-    found = {
-        str(path.relative_to(SRC))
-        for path in SRC.rglob("*.py")
-        for line in path.read_text(encoding="utf-8").splitlines()
-        if _ITTC57_CODE.match(line)
-    }
-    assert found == set(ITTC57_WRITTEN_OUT), (
-        f"ITTC-57 line written out in {sorted(found - set(ITTC57_WRITTEN_OUT))} "
-        f"without a vector check; listed but not found: {sorted(set(ITTC57_WRITTEN_OUT) - found)}")
+    assert _ittc57_coverage_problems(_src_ittc57_occurrences()) == []
+    assert set(ITTC57_WRITTEN_OUT) <= _exercised_functions()
+
+
+_EXTRA_CF = """
+
+def extra_cf(reynolds):
+    return 0.075 / (math.log10(reynolds) - 2.0) ** 2
+"""
+
+_CF0_MODULE = """import math
+
+
+def new_cf(reynolds):
+    cf0 = 0.075 / (math.log10(reynolds) - 2.0) ** 2
+    return cf0
+"""
+
+_SAME_FUNCTION_TWICE = """
+
+def ittc57_cf(reynolds):
+    a = 0.075 / (math.log10(reynolds) - 2.0) ** 2
+    return 0.075 / (math.log10(reynolds) - 2.0) ** 2
+"""
+
+
+def _mutated(rel: str, extra: str) -> dict:
+    return {rel: (SRC / rel).read_text(encoding="utf-8") + extra}
+
+
+@pytest.mark.parametrize("overrides", [
+    # A fifth copy in a module already on the list (the earlier filename set missed it).
+    _mutated("solvers/openfoam/jbc_reference.py", _EXTRA_CF),
+    # A new module that assigns to cf0 and returns cf0 (the earlier regex missed it).
+    {"naval_architecture/new_cf_module.py": _CF0_MODULE},
+    # A second copy inside a listed function (the count changes).
+    {"naval_architecture/resistance.py": "import math\n" + _SAME_FUNCTION_TWICE.replace(
+        "ittc57_cf", "ittc_1957_cf")},
+], ids=["extra_cf_in_jbc_reference", "cf0_in_new_module", "two_copies_in_one_function"])
+def test_ittc57_coverage_check_catches_mutations(overrides):
+    assert _ittc57_coverage_problems(_src_ittc57_occurrences(overrides))
+
+
+def test_ittc57_occurrence_keys_are_posix_paths():
+    keys = _src_ittc57_occurrences()
+    assert all("\\" not in rel for rel, _ in keys)
 
 
 @pytest.mark.parametrize("y_plus", [1.0, 50.0])
@@ -128,10 +231,14 @@ _ITTC57_ALL = {**ITTC57_IMPLEMENTATIONS,
 
 
 @pytest.mark.parametrize("name", sorted(_ITTC57_ALL))
-@pytest.mark.parametrize("re", [float("nan"), float("inf"), np.float64("nan"), 100.0, 50.0, 1.0])
+@pytest.mark.parametrize("re", [float("nan"), float("inf"), np.float64("nan"), np.float64("inf"),
+                                100.0, 50.0, 1.0, np.int32(100), np.int64(50),
+                                math.nextafter(100.0, math.inf)])
 def test_ittc57_line_refuses_non_finite_and_low_reynolds(name, re):
     # The line is singular at Re = 100 and turns upward below it (Re 50 gives 0.83), and NaN or
-    # inf would pass through as NaN or 0. Every copy refuses these inputs.
+    # inf would pass through as NaN or 0. Just above 100, at 100.00000000000001, log10 rounds to
+    # exactly 2, so the guard on Re alone lets a ZeroDivisionError through. Every copy refuses
+    # these inputs with ValueError.
     with pytest.raises(ValueError):
         _ITTC57_ALL[name](re)
 

@@ -65,7 +65,10 @@ def ittc_1957_cf(rn: float) -> float:
     """
     if not (math.isfinite(rn) and rn > 100.0):
         raise ValueError(f"Reynolds number must be finite and exceed 100, got {rn}")
-    return 0.075 / (math.log10(rn) - 2) ** 2
+    denom = math.log10(rn) - 2
+    if denom <= 0:  # log10 rounds to 2 just above Rn = 100 (e.g. 100.00000000000001)
+        raise ValueError(f"ITTC-57 line is singular at Rn = {rn!r}")
+    return 0.075 / denom**2
 
 
 def ittc_1957_cf_cited(rn: float, *, repo_root: Optional[Path] = None) -> dict:

@@ -126,6 +126,8 @@ def ittc57_friction_coefficient(reynolds: float) -> float:
     if not math.isfinite(reynolds) or reynolds <= 100.0:
         raise ValueError(f"Reynolds number must be finite and exceed 100, got {reynolds}")
     denom = math.log10(reynolds) - 2.0
+    if denom <= 0.0:  # log10 rounds to 2 just above Re = 100 (e.g. 100.00000000000001)
+        raise ValueError(f"ITTC-57 line is singular at Re = {reynolds!r}")
     return 0.075 / denom**2
 
 
