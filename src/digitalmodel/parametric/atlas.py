@@ -205,30 +205,44 @@ class Atlas:
         feature. Falls back to the global error if no local map is present (an
         older atlas) or on any miss — so it is always at least as honest."""
         slice_map = (self.validation.get("local_error_map") or {})
+        fallback = self._fallback_error()
         if not slice_map:
-            return self.max_rel_error
+            return fallback
         cat = self.categorical_axis
         cat_key = str(point.get(cat.name)) if cat is not None else ""
         per_axis = slice_map.get(cat_key)
         if per_axis is None:
-            return self.max_rel_error
+            return fallback
         errs = []
         for ax in self.continuous_axes:
+            if len(ax.grid) == 1:
+                continue  # r4: a one-knot axis has no interval; queried at its knot
             if ax.name in point:
                 val = float(point[ax.name])
             elif ax.derived is not None:
                 try:
                     val = ax.derived_value(point)
                 except Exception:
-                    return self.max_rel_error
+                    return max([*errs, fallback])
             else:
-                return self.max_rel_error
+                return max([*errs, fallback])
             intervals = per_axis.get(ax.name)
             if not intervals:
-                return self.max_rel_error
+                return max([*errs, fallback])  # keep an undefined error (r4)
             idx = _interval_index([float(k) for k in ax.grid], val)
-            errs.append(intervals[min(idx, len(intervals) - 1)])
-        return max(errs) if errs else self.max_rel_error
+            err = intervals[min(idx, len(intervals) - 1)]
+            errs.append(math.inf if err is None else err)  # undefined (#2122)
+        return max(errs) if errs else fallback
+
+    def _fallback_error(self) -> float:
+        """The global error, or infinity when a generator record has no
+        measured error to fall back on (r4, #2122): an empty hold-out set, no
+        scored sample, or undefined samples the global maximum leaves out."""
+        v = self.validation
+        if v.get("metric") == "max_rel_error" and (
+                not self.validation_available or v.get("undefined_errors")):
+            return math.inf
+        return self.max_rel_error
 
     # -- persistence -----------------------------------------------------
     def surrogate_spec(self) -> dict[str, Any]:
@@ -300,8 +314,8 @@ class Atlas:
         """Why held-out validation evidence is unavailable, or None if present.
 
         Evidence is present only with the generator's ``max_rel_error`` metric,
-        a finite non-negative real error and a positive integer ``n_holdout``
-        (booleans rejected). An explicit ``status: unavailable`` overrides the
+        a finite non-negative real error, a positive integer ``n_holdout``
+        (booleans rejected) and at least one hold-out with a defined error. An explicit ``status: unavailable`` overrides the
         numeric fields. Present evidence does not mean validation passed.
         """
         import numbers  # local: a module import would move line anchors
@@ -328,6 +342,14 @@ class Atlas:
         if (isinstance(n, (bool, np.timedelta64, np.datetime64))
                 or not isinstance(n, numbers.Integral) or n <= 0):
             return f"no positive held-out sample count (n_holdout={n!r})"
+        # #2122 r3: max_rel_error covers only scored samples; with none scored
+        # its initial 0 is not a measurement.
+        undefined = v.get("undefined_errors", 0)
+        if (isinstance(undefined, bool) or not isinstance(undefined, numbers.Integral)
+                or not 0 <= undefined <= n):
+            return f"undefined_errors is not a count within n_holdout ({undefined!r})"
+        if n - undefined == 0:
+            return f"no held-out sample has a defined error ({undefined} of {n} undefined)"
         return None
 
     @property

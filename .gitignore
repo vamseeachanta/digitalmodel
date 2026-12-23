@@ -21,6 +21,7 @@
 # Prevent temporary files in root
 /FIX-NOTE.md
 /atlases/.refresh-*/
+/atlases/.failed-builds/
 /tmp*
 /temp*
 /*.tmp
@@ -33,7 +34,7 @@
 tmpclaude-*-cwd
 
 # AI agent session working directories (Codex, Gemini)
-# Transient per-session dirs; aggregated output lives in workspace-hub/.claude/skills/session-logs/
+# Transient per-session dirs
 .codex/Cu*/
 .gemini/Cu*/
 
@@ -307,6 +308,24 @@ docs/reports/*
 !/docs/reports/modules/passing_ship/results.json
 !/docs/reports/modules/passing_ship/manifest.json
 
+# Retain the deterministic subsea pipeline module report deliverables (#3313).
+!/docs/reports/modules/subsea_pipeline/
+/docs/reports/modules/subsea_pipeline/*
+!/docs/reports/modules/subsea_pipeline/README.md
+!/docs/reports/modules/subsea_pipeline/index.html
+!/docs/reports/modules/subsea_pipeline/changes.json
+!/docs/reports/modules/subsea_pipeline/results.json
+!/docs/reports/modules/subsea_pipeline/manifest.json
+
+# Retain the deterministic pipelay module report deliverables (#3312).
+!/docs/reports/modules/pipelay/
+/docs/reports/modules/pipelay/*
+!/docs/reports/modules/pipelay/README.md
+!/docs/reports/modules/pipelay/index.html
+!/docs/reports/modules/pipelay/changes.json
+!/docs/reports/modules/pipelay/results.json
+!/docs/reports/modules/pipelay/manifest.json
+
 # Retain the deterministic river-currents module report deliverables (#3328).
 !/docs/reports/modules/river_currents/
 /docs/reports/modules/river_currents/*
@@ -455,6 +474,36 @@ docs/reports/*
 !/docs/reports/modules/pipe_cross_section/changes.json
 !/docs/reports/modules/pipe_cross_section/results.json
 !/docs/reports/modules/pipe_cross_section/manifest.json
+# Flexible-pipe module report: builder, README and runtime-qualified goldens (#3343).
+!/docs/reports/modules/flexible_pipes/
+/docs/reports/modules/flexible_pipes/*
+!/docs/reports/modules/flexible_pipes/README.md
+!/docs/reports/modules/flexible_pipes/build_report.py
+!/docs/reports/modules/flexible_pipes/index.html
+!/docs/reports/modules/flexible_pipes/changes.json
+!/docs/reports/modules/flexible_pipes/source_register.json
+!/docs/reports/modules/flexible_pipes/cpython-3.12/
+/docs/reports/modules/flexible_pipes/cpython-3.12/*
+!/docs/reports/modules/flexible_pipes/cpython-3.12/index.html
+!/docs/reports/modules/flexible_pipes/cpython-3.12/changes.json
+!/docs/reports/modules/flexible_pipes/cpython-3.12/source_register.json
+
+# Planing hull hydrostatic module report and its rebuild inputs, excluding scratch (#3329).
+!/docs/reports/modules/planing_hull/
+/docs/reports/modules/planing_hull/*
+!/docs/reports/modules/planing_hull/README.md
+!/docs/reports/modules/planing_hull/build_report.py
+!/docs/reports/modules/planing_hull/changes.json
+!/docs/reports/modules/planing_hull/index.html
+!/docs/reports/modules/planing_hull/source_register.json
+
+# Offshore resilience module report deliverables (#3308).
+!/docs/reports/modules/offshore_resilience/
+/docs/reports/modules/offshore_resilience/*
+!/docs/reports/modules/offshore_resilience/README.md
+!/docs/reports/modules/offshore_resilience/index.html
+!/docs/reports/modules/offshore_resilience/changes.json
+!/docs/reports/modules/offshore_resilience/manifest.json
 
 # Subsea trees and connectors worked example (#3342)
 !/docs/reports/modules/subsea_trees_connectors/
@@ -464,6 +513,16 @@ docs/reports/*
 !/docs/reports/modules/subsea_trees_connectors/changes.json
 !/docs/reports/modules/subsea_trees_connectors/results.json
 !/docs/reports/modules/subsea_trees_connectors/manifest.json
+# Retain the FOWT quasi-static module report and its rebuild sources (#3318).
+!/docs/reports/modules/fowt_quasi_static/
+/docs/reports/modules/fowt_quasi_static/*
+!/docs/reports/modules/fowt_quasi_static/README.md
+!/docs/reports/modules/fowt_quasi_static/build_report.py
+!/docs/reports/modules/fowt_quasi_static/changes.json
+!/docs/reports/modules/fowt_quasi_static/results.json
+!/docs/reports/modules/fowt_quasi_static/manifest.json
+!/docs/reports/modules/fowt_quasi_static/index.html
+
 # END shared module-report retention rules
 !docs/domains/cathodic_protection/reports/
 !docs/domains/cathodic_protection/reports/**
@@ -587,7 +646,7 @@ docs/domains/orcaflex/pipeline/installation/floating/24in_pipeline/monolithic/ru
 .swarm/
 
 # Windows-path directory artifacts (cross-platform path bug — WRK-364)
-# Matches dirs like: <drive>:\workspace-hub\... created on Windows and synced to Linux
+# Matches dirs like: <drive>:\folder\... created on Windows and synced to Linux
 [A-Z]:\*
 tests/outputs/
 
@@ -800,11 +859,14 @@ docs/reports/abstracted-hulls/*
 !/scripts/reports/build_bemrosetta_module_report.py
 !/scripts/reports/build_passing_ship_module_report.py
 !/scripts/reports/build_river_currents_module_report.py
+!/scripts/reports/build_pipelay_module_report.py
+!/scripts/reports/build_subsea_pipeline_module_report.py
 !/scripts/reports/build_pipe_cross_section_module_report.py
 !/scripts/reports/build_hipps_module_report.py
 !/scripts/reports/build_subsea_trees_connectors_module_report.py
 !/scripts/reports/build_jacket_topside_module_report.py
 !/scripts/reports/build_vertical_riser_module_report.py
+!/scripts/reports/build_offshore_resilience_module_report.py
 !/docs/reports/
 
 # Runtime state of the solver queue (docs/solver/README.md)

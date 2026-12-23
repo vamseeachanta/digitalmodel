@@ -1,6 +1,7 @@
 # Engineering Writing Register
 
-Canonical source: `workspace-hub/config/agents/SHARED_SOUL.md`, section "Engineering register".
+Canonical copy for this repository. The text came from the workspace-hub
+`SHARED_SOUL.md`, section "Engineering register".
 
 These rules apply to documents, wiki pages, commit messages, chat, and email
 produced by this repository's contributors and agents.

@@ -27,8 +27,12 @@ def test_wire_rope_without_a_table_row_is_refused():
         WireRopeProperties.from_excel_formula(76.0)
 
 
-@pytest.mark.parametrize("link", [LinkType.STUDLESS, LinkType.STUD_LINK])
-def test_chain_ea_is_a_stiffness(link):
-    # 85.4 d^2 kN: 120 mm gives 1,229,760 kN; the former 54.4e6 / 64e6 were moduli.
+@pytest.mark.parametrize(
+    "link, expected_kn",
+    # 85.4 / 101.0 d^2 kN (#4363): 120 mm gives 1,229,760 / 1,454,400 kN; the
+    # former 54.4e6 / 64e6 were moduli.
+    [(LinkType.STUDLESS, 1229760.0), (LinkType.STUD_LINK, 1454400.0)],
+)
+def test_chain_ea_is_a_stiffness(link, expected_kn):
     chain = ChainProperties.from_excel_formula(120, ChainGrade.R4, link)
-    assert chain.stiffness == pytest.approx(85.4 * 120**2)
+    assert chain.stiffness == pytest.approx(expected_kn)

@@ -163,3 +163,35 @@ class TestInstallationStateMachine:
         sm.advance_phase(InstallationPhase.IN_AIR)
         sm.advance_phase(InstallationPhase.SPLASH_ZONE)
         assert len(sm.state_history) == 2
+
+
+class TestDecisionNeedsUsableData:
+    """c124 audit: an empty or invalid buffer returned GO before the fix."""
+
+    def _machine(self):
+        return InstallationStateMachine(
+            criteria=InstallationCriteria(max_crane_tip_heave_m=2.0, max_tilt_deg=5.0)
+        )
+
+    def test_empty_buffer_is_no_go(self):
+        sm = self._machine()
+        assert sm.check_criteria(MRUBuffer()) == GoNoGoState.NO_GO
+        assert sm.exceedances[-1].criterion == "insufficient_mru_data"
+
+    def test_nine_large_readings_are_no_go(self):
+        sm = self._machine()
+        buf = MRUBuffer(window_seconds=120.0)
+        for r in _generate_readings(9, heave_amp=5.0, roll_amp=0.5, pitch_amp=0.3):
+            buf.add(r)
+        assert sm.check_criteria(buf) == GoNoGoState.NO_GO
+
+    @pytest.mark.parametrize("field", ["roll_deg", "pitch_deg", "heave_m"])
+    def test_nan_reading_is_no_go(self, field):
+        sm = self._machine()
+        buf = MRUBuffer(window_seconds=120.0)
+        readings = _generate_readings(50, heave_amp=0.1, roll_amp=0.5, pitch_amp=0.3)
+        setattr(readings[5], field, float("nan"))
+        for r in readings:
+            buf.add(r)
+        assert sm.check_criteria(buf) == GoNoGoState.NO_GO
+        assert sm.exceedances[-1].criterion == "invalid_mru_reading"

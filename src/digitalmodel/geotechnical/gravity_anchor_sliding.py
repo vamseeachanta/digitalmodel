@@ -1,0 +1,104 @@
+"""Sliding and bearing screens for a rectangular gravity (deadweight) anchor, one term per function.
+
+Drained sliding (API RP 2GEO (2011) Sec. 7.5 and DNV Classification Note
+30.4 (1992) Sec. 4, shallow foundations):
+
+* base friction ``H_f = max(0, (W' - V) tan(phi'))``, with ``W'`` the
+  submerged weight and ``V`` the simultaneous uplift;
+* passive earth coefficient ``K_p = tan^2(45 + phi'/2)`` and the drained
+  horizontal soil reaction factor ``K_rd = K_p - 1/K_p`` (passive less active,
+  ``K_a = 1/K_p``);
+* resistance on the embedded front face of depth ``D`` and width ``B``,
+  ``H_s = 1/2 K_rd gamma' D^2 B``.
+
+Undrained (clay): sliding ``H_u = s_u A'`` and bearing
+``Q_u = s_u N_c K_c A'`` (``N_c`` the bearing factor, ``K_c`` the product of
+shape/depth/inclination factors, both inputs).
+
+Line load at the padeye: a tension ``T`` at angle ``theta`` above the
+horizontal has horizontal part ``T cos(theta)`` and uplift ``T sin(theta)``.
+
+Units: any consistent set (kN, m, kPa, kN/m3).
+"""
+
+from __future__ import annotations
+
+import math
+
+__all__ = [
+    "submerged_weight",
+    "line_load_components",
+    "base_friction_resistance",
+    "passive_earth_coefficient",
+    "drained_reaction_factor",
+    "drained_front_resistance",
+    "undrained_sliding_resistance",
+    "undrained_bearing_capacity",
+    "factor_of_safety",
+]
+
+
+def _check_phi(phi_deg: float) -> float:
+    if not (math.isfinite(phi_deg) and 0.0 <= phi_deg < 90.0):
+        raise ValueError(f"friction angle must be in [0, 90) degrees, got {phi_deg}")
+    return math.radians(phi_deg)
+
+
+def submerged_weight(mass: float, volume: float, water_density: float, gravity: float = 1.0) -> float:
+    """``(m - rho_w V) g``.
+
+    The default ``gravity = 1`` returns a submerged mass (e.g. t), not a
+    force; pass ``gravity = 9.80665`` (m/s2) for a weight in kN from t.
+    """
+    return (mass - water_density * volume) * gravity
+
+
+def line_load_components(tension: float, angle_above_horizontal_deg: float) -> tuple[float, float]:
+    """Horizontal and vertical (uplift) parts ``(T cos theta, T sin theta)``."""
+    a = math.radians(angle_above_horizontal_deg)
+    return tension * math.cos(a), tension * math.sin(a)
+
+
+def base_friction_resistance(submerged_weight_on_base: float, uplift: float, phi_deg: float) -> float:
+    """Drained base friction ``max(0, (W' - V) tan phi')``."""
+    return max(0.0, (submerged_weight_on_base - uplift) * math.tan(_check_phi(phi_deg)))
+
+
+def passive_earth_coefficient(phi_deg: float) -> float:
+    """Rankine passive coefficient ``tan^2(45 + phi/2)``."""
+    return math.tan(math.pi / 4.0 + 0.5 * _check_phi(phi_deg)) ** 2
+
+
+def drained_reaction_factor(phi_deg: float) -> float:
+    """Drained horizontal soil reaction factor ``K_rd = K_p - 1/K_p``."""
+    kp = passive_earth_coefficient(phi_deg)
+    return kp - 1.0 / kp
+
+
+def drained_front_resistance(reaction_factor: float, submerged_unit_weight: float, depth: float,
+                             width: float) -> float:
+    """Front-face resistance ``1/2 K_rd gamma' D^2 B``."""
+    for name, value in (("submerged_unit_weight", submerged_unit_weight), ("depth", depth), ("width", width)):
+        if not (math.isfinite(value) and value >= 0.0):
+            raise ValueError(f"{name} must be finite and >= 0")
+    return 0.5 * reaction_factor * submerged_unit_weight * depth**2 * width
+
+
+def undrained_sliding_resistance(undrained_shear_strength: float, effective_area: float) -> float:
+    """Undrained sliding resistance ``s_u A'``."""
+    if undrained_shear_strength < 0.0 or effective_area < 0.0:
+        raise ValueError("strength and area must be >= 0")
+    return undrained_shear_strength * effective_area
+
+
+def undrained_bearing_capacity(undrained_shear_strength: float, bearing_factor: float,
+                               correction_factor: float, effective_area: float) -> float:
+    """Undrained bearing capacity ``s_u N_c K_c A'``."""
+    return undrained_shear_strength * bearing_factor * correction_factor * effective_area
+
+
+def factor_of_safety(resistance: float, load: float) -> float:
+    """``resistance / load``."""
+    if load == 0.0:
+        raise ValueError("load must be non-zero")
+    return resistance / load

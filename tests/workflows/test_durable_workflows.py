@@ -1116,7 +1116,10 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
         assert result["span_utilization"] == pytest.approx(34.0 / 11.469134, rel=1e-6)
         assert "Sec. 2.3.3" in result["allowable_span_criterion"]
         # gamma_on_CF = 1.2, DNV-RP-F105 (2006) Table 2-2 (#5193); it was 1.3.
-        assert result["cf_stress_mpa"] == pytest.approx(99.00500614173939)
+        # #5794/#5795: V_R,1 = 5.43478 gives A/D 0.770405 (was 0.751106 at
+        # peak 5.0); S = 2 x 4.93 x D (D - t) E / L**2 x A/D (Eq. 6.9), was
+        # (pi/L)**2 E D**2 x A/D = 99.00500614 MPa.
+        assert result["cf_stress_mpa"] == pytest.approx(96.73222092950223)
     elif workflow["id"] == "pipeline-lateral-buckling":
         result = cfg["pipeline"]["lateral_buckling"]
         assert result["lateral_buckling_check"] == "Pass"
