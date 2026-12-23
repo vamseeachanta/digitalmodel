@@ -291,7 +291,7 @@ provisions:
     file: src/digitalmodel/production_chemistry/scale_si.py
     provision: "pKsp barite 9.98 at 25 degC; the code's coefficients give 9.979"
     verdict: assumed
-    finding: "Disagreement: WATEQ4F (analytic 9.970) and LLNL (tabulated 9.9711) both give 9.97, 0.009 log units below the code (2 % in Ksp). phreeqc.dat gives 9.887. The difference is smaller than the spread between the databases. The barite T terms are being refitted in open PR #6100."
+    finding: "Disagreement: WATEQ4F (analytic 9.970) and LLNL (tabulated 9.9711) both give 9.97, 0.0085 and 0.0077 log units below the code (2.0 % and 1.8 % in Ksp). phreeqc.dat gives 9.887. The difference is smaller than the 0.083 gap between the WATEQ4F and phreeqc.dat analytic values. The barite T terms are being refitted in open PR #6100."
     checks:
       - {what: "code value at 77 degF, 14.7 psia, I = 0", expr: "10.785-1.2e-2*77+2.0e-5*77**2-5.0e-5*14.7", value: 9.979}
       - {what: "WATEQ4F barite analytic at 298.15 K", expr: "136.035-7680.41/298.15-48.595*log10(298.15)", value: -9.970}
