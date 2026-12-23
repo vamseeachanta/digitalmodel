@@ -1,0 +1,281 @@
+"""Critical instant of docking, section float-out/float-in and dock GM (#5868).
+
+Comparator classes:
+- published: the drydocking worked examples in Barrass, Ship Stability for Masters
+  and Mates (drydocking chapter). Inputs and answers are quoted as values only.
+- closed-form: wall-sided box ships and sections, whose trimmed and heeled
+  equilibrium is solved here from statics, independently of the module's
+  textbook formulas; and the dock-plus-ship system of ``floating_dock_screen``.
+"""
+
+import math
+
+import numpy as np
+import pytest
+
+from digitalmodel.naval_architecture.docking_critical_instant import (
+    ballasting_free_surface_moment,
+    box_hydrostatics,
+    critical_instant,
+    critical_instant_upthrust,
+    dock_at_critical_instant,
+    max_trim_for_critical_gm,
+    section_on_blocks,
+    virtual_gm,
+)
+from digitalmodel.naval_architecture.floating_dock_screen import (
+    DockedShip,
+    FloatingDock,
+    dock_stage,
+)
+
+RHO = 1.025
+
+
+# ---------------------------------------------------------------- published
+
+
+def test_barrass_example_effective_gm_at_critical_instant():
+    """W 6000 t, trim 0.3 m by the stern, KM 7.5 m, KG 6.0 m, MCTC 90 t m/cm,
+    LCF 45 m from the after perpendicular (stern post there).
+    Published: P = 60 t; method 1 GM 1.425 m; method 2 GM 1.439 m."""
+    p = critical_instant_upthrust(90.0, 0.3, 45.0)
+    assert p == pytest.approx(60.0)
+    v = virtual_gm(6000.0, 7.5, 6.0, p)
+    assert v.loss_method1_m == pytest.approx(0.075)
+    assert round(v.gm_method1_m, 3) == 1.425
+    assert round(v.rise_of_g_method2_m, 3) == 0.061
+    assert round(v.gm_method2_m, 3) == 1.439
+    # The two methods are one righting moment.
+    assert 6000.0 * v.gm_method1_m == pytest.approx(5940.0 * v.gm_method2_m)
+    assert v.righting_moment_per_rad_t_m == pytest.approx(8550.0)
+
+
+def test_barrass_example_maximum_trim_for_minimum_gm():
+    """W 3000 t, L 100 m, KM 6.0 m, KG 5.5 m, LCF 2 m aft of amidships (48 m from
+    the after perpendicular), MCTC 40 t m/cm, minimum GM 0.3 m at the critical
+    instant. Published: maximum trim 1.2 m by the stern (P = 100 t)."""
+    t = max_trim_for_critical_gm(3000.0, 6.0, 5.5, 40.0, 48.0, 0.3)
+    assert t == pytest.approx(1.2)
+    p = critical_instant_upthrust(40.0, t, 48.0)
+    assert p == pytest.approx(100.0)
+    assert virtual_gm(3000.0, 6.0, 5.5, p).gm_method1_m == pytest.approx(0.3)
+
+
+# -------------------------------------------------------------- closed form
+
+
+def _box_lcg_offset(length, draught, kb, kg, tan_theta):
+    """Exact LCG offset aft of mid-length of a wall-sided box floating free at
+    trim angle theta (centre of buoyancy and G on one vertical)."""
+    x_b = length**2 * tan_theta / (12.0 * draught)
+    z_b = kb + length**2 * tan_theta**2 / (24.0 * draught)
+    return x_b + (z_b - kg) * tan_theta
+
+
+@pytest.mark.parametrize("trim", [0.1, 0.5, 1.0])
+def test_box_ship_upthrust_matches_statics(trim):
+    length, breadth, t_mean, kg = 100.0, 20.0, 5.0, 6.0
+    hs = box_hydrostatics(length, breadth, t_mean, kg)
+    w = hs.displacement_t
+    x_g = _box_lcg_offset(length, t_mean, hs.kb_m, kg, trim / length)
+    # Level on the blocks: buoyancy at mid-length, P at the after end.
+    p_exact = 2.0 * w * x_g / length
+    ci = critical_instant(w, kg, 9.0, hs.mctc_t_m_per_cm, hs.tpc_t_per_cm, trim,
+                          draught_aft_m=t_mean + trim / 2.0, lcf_from_aft_m=50.0,
+                          length_bp_m=length)
+    assert ci.upthrust_t == pytest.approx(p_exact, rel=(trim / length) ** 2 * 10)
+    # Vertical equilibrium at the critical draught: rho L B Tc = W - P.
+    assert RHO * length * breadth * ci.draught_critical_m == pytest.approx(w - ci.upthrust_t)
+
+
+def test_box_virtual_gm_matches_heeled_statics():
+    """Heel a wall-sided box resting on its keel with reaction P; the exact moment
+    about the keel, (W-P)*GZ_B - W*KG*sin, matches both methods for small heel."""
+    length, breadth, mass, kg = 60.0, 16.0, 3000.0, 5.0
+    tc = 2.6
+    buoy = RHO * length * breadth * tc
+    p = mass - buoy
+    km = box_hydrostatics(length, breadth, tc, kg).km_m
+    v = virtual_gm(mass, km, kg, p)
+    th = math.radians(0.5)
+    kb, bm = tc / 2.0, breadth**2 / (12.0 * tc)
+    gz_b = (kb + bm * (1.0 + math.tan(th) ** 2 / 2.0)) * math.sin(th)  # wall-sided
+    moment = buoy * gz_b - mass * kg * math.sin(th)
+    assert moment / math.sin(th) == pytest.approx(v.righting_moment_per_rad_t_m, rel=1e-4)
+    assert mass * v.gm_method1_m == pytest.approx(v.righting_moment_per_rad_t_m)
+
+
+def test_zero_trim_has_no_upthrust_and_no_loss():
+    ci = critical_instant(6000.0, 6.0, 7.5, 90.0, 20.0, 0.0, 5.0, 45.0, 100.0)
+    assert ci.upthrust_t == 0.0
+    assert ci.virtual.gm_method1_m == ci.virtual.gm_method2_m == pytest.approx(1.5)
+    assert ci.draught_critical_m == pytest.approx(5.0)
+
+
+def test_critical_draught_parts():
+    ci = critical_instant(6000.0, 6.0, 7.5, 90.0, 20.0, 0.3, 5.0, 45.0, 100.0,
+                          gm_limit_m=1.43)
+    assert ci.reduction_parallel_m == pytest.approx(60.0 / 2000.0)
+    assert ci.reduction_trim_aft_m == pytest.approx(0.3 * 45.0 / 100.0)
+    assert ci.draught_critical_m == pytest.approx(5.0 - 0.03 - 0.135)
+    assert ci.passes is False  # method-1 GM 1.425 m < 1.43 m
+    assert critical_instant(6000.0, 6.0, 7.5, 90.0, 20.0, 0.3, 5.0, 45.0, 100.0,
+                            gm_limit_m=1.42).passes is True
+
+
+def test_after_block_forward_of_stern_shortens_lever():
+    near = critical_instant(6000.0, 6.0, 7.5, 90.0, 20.0, 0.3, 5.0, 45.0, 100.0,
+                            after_block_from_aft_m=9.0)
+    assert near.upthrust_t == pytest.approx(90.0 * 30.0 / 36.0)
+
+
+def test_dock_split_reproduces_system_of_floating_dock_screen():
+    """Dock own moment + ship virtual moment = dock_stage system moment."""
+    dock = FloatingDock(length_m=200.0, breadth_m=40.0, pontoon_depth_m=4.0,
+                        wall_width_m=4.0, wall_top_m=16.0,
+                        lightship_t=8000.0, lightship_kg_m=7.0)
+    ship = DockedShip(length_m=150.0, breadth_m=28.0, mass_t=12000.0,
+                      kg_above_keel_m=9.0, block_height_m=1.5)
+    for draft in (6.0, 7.0, 8.0):
+        tc = draft - 5.5
+        p = 12000.0 - RHO * 150 * 28 * tc
+        ship_km = box_hydrostatics(150.0, 28.0, tc, 9.0).km_m
+        v = virtual_gm(12000.0, ship_km, 9.0, p)
+        d = dock_at_critical_instant(dock, 1.5, tc, p, ballast_kg_m=1.0,
+                                     free_surface_moment_t_m=500.0,
+                                     ship_righting_moment_per_rad_t_m=v.righting_moment_per_rad_t_m)
+        s = dock_stage(dock, ship, draft, 1.0, 500.0)
+        assert d.dock_draft_m == pytest.approx(draft)
+        assert d.ballast_t == pytest.approx(s.ballast_t)
+        assert d.system_righting_moment_per_rad_t_m == pytest.approx(
+            s.displacement_t * s.gm_fluid_m)
+
+
+def test_dock_hand_calculation_at_critical_draught():
+    dock = FloatingDock(200.0, 40.0, 4.0, 4.0, 16.0, 8000.0, 7.0)
+    d = dock_at_critical_instant(dock, 1.5, 2.0, 1000.0, ballast_kg_m=1.0)
+    v = 200 * 40 * 4 + 2 * 200 * 4 * 3.5
+    kb = (32000 * 2.0 + 5600 * (4 + 1.75)) / v
+    i = 2 * (200 * 4**3 / 12 + 200 * 4 * 18.0**2)
+    disp = RHO * v
+    ballast = disp - 8000 - 1000
+    kg = (8000 * 7 + ballast * 1.0 + 1000 * 5.5) / disp
+    assert d.ballast_t == pytest.approx(ballast)
+    assert d.gm_fluid_m == pytest.approx(kb + i / v - kg)
+    assert d.feasible and d.waterplane == "walls only"
+
+
+# ---------------------------------------------------- section float-out/-in
+
+
+def test_section_lift_off_and_reaction():
+    sec = dict(length_m=40.0, breadth_m=30.0, mass_t=4920.0, kg_m=8.0)
+    t_lift = 4920.0 / (RHO * 40 * 30)
+    assert t_lift == pytest.approx(4.0)
+    on = section_on_blocks(water_over_keel_m=3.0, **sec)
+    assert on.upthrust_t == pytest.approx(4920.0 - RHO * 1200 * 3.0)
+    assert on.virtual.gm_initial_m == pytest.approx(1.5 + 900 / 36 - 8.0)
+    off = section_on_blocks(water_over_keel_m=4.5, **sec)
+    assert off.afloat and off.upthrust_t == 0.0 and off.virtual is None
+    assert off.gm_afloat_m == pytest.approx(2.0 + 900 / 48 - 8.0)
+    # The reaction falls to zero continuously at lift-off.
+    near = section_on_blocks(water_over_keel_m=4.0 - 1e-9, **sec)
+    assert near.upthrust_t == pytest.approx(0.0, abs=1e-5)
+
+
+def test_section_dry_on_blocks_and_tender_section():
+    dry = section_on_blocks(40.0, 30.0, 4920.0, 8.0, 0.0)
+    assert dry.upthrust_t == 4920.0 and dry.virtual is None
+    assert "no water" in dry.note
+    tender = section_on_blocks(40.0, 10.0, 1640.0, 9.0, 1.0)
+    assert tender.gm_afloat_m < 0.0 and "loll" in tender.note
+    assert not tender.virtual.stable
+
+
+# ------------------------------------------------------------ free surface
+
+
+def test_ballasting_free_surface():
+    tanks = [(25.0, 8.0, 0.5), (25.0, 8.0, 0.0), (25.0, 8.0, 1.0), (25.0, 8.0, 0.01)]
+    assert ballasting_free_surface_moment(tanks) == pytest.approx(
+        2 * RHO * 25 * 8**3 / 12)
+    assert ballasting_free_surface_moment([]) == 0.0
+
+
+def test_free_surface_reduces_both_methods_equally_in_moment():
+    a = virtual_gm(6000.0, 7.5, 6.0, 60.0, free_surface_moment_t_m=600.0)
+    assert a.gm_initial_m == pytest.approx(1.4)
+    assert a.righting_moment_per_rad_t_m == pytest.approx(8550.0 - 600.0)
+    assert 6000 * a.gm_method1_m == pytest.approx(5940 * a.gm_method2_m)
+
+
+# --------------------------------------------------------- unusual inputs
+
+
+@pytest.mark.parametrize("bad", [float("nan"), float("inf"), -float("inf"), True, "1", None])
+def test_nonfinite_and_non_numeric_rejected(bad):
+    with pytest.raises(ValueError):
+        critical_instant_upthrust(bad, 0.3, 45.0)
+    with pytest.raises(ValueError):
+        virtual_gm(6000.0, bad, 6.0, 60.0)
+    with pytest.raises(ValueError):
+        section_on_blocks(40.0, 30.0, 4920.0, 8.0, bad)
+
+
+def test_numpy_scalars_accepted():
+    p = critical_instant_upthrust(np.float64(90.0), np.float32(0.3), np.int64(45))
+    assert p == pytest.approx(60.0, rel=1e-6)
+
+
+def test_trim_by_head_and_zero_lever_rejected():
+    with pytest.raises(ValueError, match="by the head"):
+        critical_instant_upthrust(90.0, -0.3, 45.0)
+    with pytest.raises(ValueError):
+        critical_instant_upthrust(90.0, 0.3, 0.0)
+
+
+def test_upthrust_at_or_above_displacement_rejected():
+    with pytest.raises(ValueError, match="wholly"):
+        virtual_gm(6000.0, 7.5, 6.0, 6000.0)
+
+
+def test_negative_initial_gm_flagged_unstable():
+    v = virtual_gm(6000.0, 7.5, 8.0, 10.0)
+    assert not v.stable and v.gm_method1_m < 0.0 and v.gm_method2_m < 0.0
+    assert max_trim_for_critical_gm(6000.0, 7.5, 8.0, 90.0, 45.0, 0.15) == 0.0
+
+
+def test_excessive_trim_makes_gm_negative():
+    ci = critical_instant(6000.0, 6.0, 7.5, 90.0, 20.0, 4.0, 8.0, 45.0, 100.0,
+                          gm_limit_m=0.0)
+    assert ci.virtual.gm_method1_m < 0.0 and ci.passes is False
+
+
+def test_inconsistent_geometry_rejected():
+    with pytest.raises(ValueError, match="between the perpendiculars"):
+        critical_instant(6000.0, 6.0, 7.5, 90.0, 20.0, 0.3, 5.0, 120.0, 100.0)
+    with pytest.raises(ValueError, match="aft of the centre"):
+        critical_instant(6000.0, 6.0, 7.5, 90.0, 20.0, 0.3, 5.0, 45.0, 100.0,
+                         after_block_from_aft_m=50.0)
+    with pytest.raises(ValueError, match="not positive"):
+        critical_instant(6000.0, 6.0, 7.5, 90.0, 20.0, 0.3, 0.1, 45.0, 100.0)
+
+
+def test_dock_limits():
+    dock = FloatingDock(200.0, 40.0, 4.0, 4.0, 16.0, 8000.0, 7.0)
+    with pytest.raises(ValueError, match="wing walls"):
+        dock_at_critical_instant(dock, 1.5, 11.0, 100.0, 1.0)
+    heavy = dock_at_critical_instant(dock, 1.5, 0.5, 40000.0, 1.0)
+    assert not heavy.feasible and "negative ballast" in heavy.note
+    with pytest.raises(ValueError):
+        dock_at_critical_instant("dock", 1.5, 2.0, 100.0, 1.0)
+
+
+def test_fill_fraction_out_of_range_rejected():
+    with pytest.raises(ValueError, match=r"\[0, 1\]"):
+        ballasting_free_surface_moment([(25.0, 8.0, 1.2)])
+    with pytest.raises(ValueError):
+        ballasting_free_surface_moment([(25.0, 8.0)])
+    with pytest.raises(ValueError):
+        ballasting_free_surface_moment([(25.0, float("nan"), 0.5)])

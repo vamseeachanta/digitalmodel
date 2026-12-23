@@ -1,0 +1,1 @@
+- Added critical-instant docking screens (keel-block upthrust, virtual loss of GM by both textbook methods, dock GM at the critical draught, section float-out/float-in, ballasting free surface) with published and closed-form checks (#5868).

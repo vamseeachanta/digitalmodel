@@ -1,0 +1,60 @@
+# Docking critical instant, section float-out and float-in (#5868)
+
+**At the critical instant the ship's righting moment is (W − P)·KM − W·KG − FSM. Both textbook methods for the virtual loss of GM give that same moment.** `naval_architecture.docking_critical_instant` computes the keel-block upthrust P, the draught at which the keel touches the blocks along its length, the effective GM by both methods, and the largest arrival trim for a given minimum GM. It also gives the dock's own GM at the critical draught, the block reaction and GM of a hull section during float-out or float-in, and the free-surface moment of tanks under ballasting. The published Barrass drydocking examples reproduce to the stated decimals: P = 60 t, GM 1.425 m (method 1) and 1.439 m (method 2); maximum trim 1.2 m. No acceptance limit is established: the minimum GM at the critical instant comes from the dock's rules or operating manual and is a caller input.
+
+## Relations
+
+| Quantity | Relation | Function |
+|---|---|---|
+| Upthrust at the critical instant | P = MCTC · t(cm) / l, l = LCF to after block | `critical_instant_upthrust` |
+| Method 1, virtual loss of GM | P · KM / W | `virtual_gm` |
+| Method 2, virtual rise of G | P · KG / (W − P), free surface as (W·KG + FSM)/(W − P) | `virtual_gm` |
+| Righting moment per radian | W · GM₁ = (W − P) · GM₂ = (W − P)·KM − W·KG − FSM | `virtual_gm` |
+| Draught at the critical instant | T_aft − P/(100·TPC) − t · LCF/L | `critical_instant` |
+| Largest arrival trim | P_max = (GM₀ − GM_min)·W/KM, t = P_max·l/(100·MCTC) | `max_trim_for_critical_gm` |
+| Dock's own GM | Dock boxes at draft = pontoon + blocks + T_crit, P at block top | `dock_at_critical_instant` |
+| Section on blocks | P = W − ρ·L·B·h, lift-off at h = W/(ρ·L·B) | `section_on_blocks` |
+| Slack-tank free surface | ρ·l·b³/12 for 0 < fill < 1, zero when empty or pressed up | `ballasting_free_surface_moment` |
+
+Table 1. Relations and functions. MCTC in t·m/cm and TPC in t/cm, as tabulated in ship hydrostatics.
+
+The block forces are internal to the dock-plus-ship system. The dock's own moment (with P at the block top) plus the ship's virtual moment therefore equals the system moment of `floating_dock_screen.dock_stage`. A test confirms this at three drafts.
+
+The method-1 GM is the lower of the two when KM > KG, so it is the value compared with `gm_limit_m`. Compare righting moments, not GM values, when results from the two methods are set side by side.
+
+## Checks
+
+| Check | Comparator class | Input | Expected | Computed |
+|---|---|---|---|---|
+| Upthrust | published (Barrass, drydocking) | W 6000 t, t 0.3 m, MCTC 90 t·m/cm, LCF 45 m, KM 7.5 m, KG 6.0 m | 60 t | 60.000 t |
+| Effective GM, method 1 | published | as above | 1.425 m | 1.425 m |
+| Effective GM, method 2 | published | as above | 1.439 m | 1.439 m |
+| Maximum trim | published (Barrass, drydocking) | W 3000 t, KM 6.0 m, KG 5.5 m, MCTC 40 t·m/cm, LCF 48 m from AP, GM_min 0.3 m | 1.2 m | 1.200 m |
+| Upthrust, box ship | closed-form (wall-sided trimmed equilibrium) | L 100 m, B 20 m, T 5 m, KG 6 m, t 0.1 to 1.0 m | statics | within the tan²θ term |
+| Critical draught, box ship | closed-form (ρ·L·B·T_c = W − P) | as above | exact | exact |
+| Righting moment on the keel | closed-form (wall-sided heel at 0.5°) | L 60 m, B 16 m, W 3000 t, T_c 2.6 m | statics | within 1e-4 |
+| Dock + ship moment | closed-form (`dock_stage`) | 200 m × 40 m dock, 150 m × 28 m box ship | system moment | exact |
+
+Table 2. Checks in `tests/naval_architecture/test_docking_critical_instant.py`.
+
+The Barrass inputs and answers are values only. The edition and page were not re-read for this change, because the textbook is not available in the build environment. A comparison against the Rawson and Tupper docking example is not established for the same reason.
+
+## Worked example (synthetic, generic inputs)
+
+A 12,000 t ship, KG 9.0 m, trimmed 1.0 m by the stern (draught aft 6.5 m), lands on 1.5 m blocks. Its MCTC is 180 t·m/cm, TPC 43 t/cm, LCF 72 m from the after perpendicular, length 150 m, and KM at the critical draught 11.2 m. Run `python examples/naval_architecture/docking_critical_instant.py`.
+
+| Quantity | Value |
+|---|---|
+| P | 250.0 t |
+| Draught at the critical instant | 5.962 m |
+| GM initial / method 1 / method 2 | 2.200 / 1.967 / 2.009 m |
+| Ship righting moment | 23,600 t·m/rad |
+| Dock draft, ballast, dock GM (FSM 4,000 t·m) | 11.462 m, 36,787 t, 13.224 m |
+
+Table 3. Synthetic docking at the critical instant.
+
+During float-out, the reaction under a 40 m × 30 m, 4,920 t section (KG 8.0 m) falls linearly from 4,920 t dry to zero at a 4.0 m water depth over the keel. The free-floating GM at lift-off is 12.750 m.
+
+## Not covered
+
+The screen does not establish block crushing or the distribution of P along the keel, side-block and shore loads, hull or dock longitudinal bending, wind heel, or trim of the dock. KM at the critical draught comes from the caller, except for box bodies. `max_trim_for_critical_gm` holds KM fixed, as the textbooks do. Large trims then overstate the allowance, because KM changes with the draught reduction P/TPC.
