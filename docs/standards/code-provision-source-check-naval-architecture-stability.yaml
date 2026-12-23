@@ -47,7 +47,7 @@ meta:
     hull_girder_screening, scantlings and compliance screens, ITC 1969
     tonnage and alternative-fuel properties (alt_fuel_ship_sizing)
   part: 4
-  counts: {provisions: 26, confirmed: 5, issue: 10, assumed: 11}
+  counts: {provisions: 26, confirmed: 5, issue: 12, assumed: 9}
   not_covered: >-
     The IS Code Part A 2.3 weather criterion (naval_architecture/
     imo_weather_criterion.py) carries no unverified marker and was not
@@ -66,7 +66,8 @@ provisions:
     key: IMO_AREA_30_MIN, IMO_AREA_40_MIN, IMO_AREA_30_40_MIN, IMO_GZ_30_MIN, IMO_MAX_GZ_ANGLE_MIN, IMO_GM_MIN
     provision: >-
       IS Code 2008 (Res. MSC.267(85)) Part A 2.2.1-2.2.4: area 0-30 deg
-      >= 0.055 m rad, 0-40 deg (or downflooding) >= 0.09, 30-40 deg >= 0.03;
+      >= 0.055 m rad; with phi_u = min(40 deg, downflooding angle), area
+      0-phi_u >= 0.09 and area 30 deg-phi_u >= 0.03;
       GZ >= 0.20 m at 30 deg or more; maximum GZ at >= 25 deg; GM0 >= 0.15 m.
       Citation note in vessel_stability_screening.py:582 "verify against the
       governing edition".
@@ -81,6 +82,12 @@ provisions:
       new definitions 2.27-2.31), not 2.2. So the 2008 values stand in the
       amended Code. 2.2.3 lets the Administration accept alternative criteria
       where 25 deg is not practicable; the code holds only the 25 deg rule.
+      2.2.1 caps both the 0-40 deg and the 30-40 deg integral at the
+      downflooding angle when it is below 40 deg (MSC.267(85) p. 12; MSIS43
+      PDF p. 17); naval_architecture/compliance.py applies the same
+      min(40 deg, downflooding) limit. Example: downflooding at 35 deg and
+      GZ constant at 0.20 m from 30 to 40 deg give 0.0349 m rad over 30-40
+      deg (pass) but 0.0175 m rad over 30-35 deg (fail).
     sources:
       - title: "Resolution MSC.267(85), International Code on Intact Stability, 2008"
         publisher: IMO
@@ -108,6 +115,9 @@ provisions:
         locator: "annex items 1-4 (paragraph 1.2, definitions 2.27-2.31)"
         kind: regulator
         seen: opened
+    checks:
+      - {expr: "0.20*(40 - 30)*3.141592653589793/180", value: 0.03491}
+      - {expr: "0.20*(min(40, 35) - 30)*3.141592653589793/180", value: 0.01745}
 
   - id: stability.cfr170.weather
     file: src/digitalmodel/naval_architecture/vessel_stability_screening.py
@@ -221,19 +231,38 @@ provisions:
       2009, 3.6: maximum equilibrium heel 15 deg, GM >= 0.05 m, downflooding
       margin 7 deg, range beyond equilibrium 7 deg, residual area 0.05 m rad
       (all config-supplied).
-    verdict: assumed
+    verdict: issue
+    issue: "#6255"
     finding: >-
-      Not confirmed: the 2009 MODU Code text could not be opened from a
-      public official source, so neither the clause number 3.6 nor the
-      example values were checked. 46 CFR 174 Subpart C (the US MODU rule)
-      states no heel or GM threshold for damage (see stability.cfr174.subpart_c).
-    sources: []
+      Wrong section. As read by the second reader (US Coast Guard copy of
+      A.1023(26), pp. 33-37), 3.6 covers watertight integrity and the damage
+      stability criteria are in 3.4. For a self-elevating unit, 3.4.1.2
+      requires a range of at least max(10 deg, 7 deg + 1.5 x static
+      inclination): 22 deg at a 10 deg static inclination. The example's
+      7 deg range passes a case that this test fails. 3.4.3-3.4.4 use 7 deg
+      only in specific column-stabilized cases, with heel limits of 17 deg and
+      25 deg. The generic 15 deg, 0.05 m GM, 7 deg margin and 0.05 m rad
+      area are not supported by 3.6. This pass could not open the text itself
+      (HTTP 403), so the clause readings rest on the second reader's reading.
+      46 CFR 174 Subpart C (the US MODU rule) states no heel or GM threshold
+      for damage (see stability.cfr174.subpart_c).
+    sources:
+      - title: "Resolution A.1023(26), Code for the Construction and Equipment of Mobile Offshore Drilling Units, 2009 (US Coast Guard copy)"
+        publisher: "IMO (hosted by the US Coast Guard)"
+        year: 2009
+        url: "https://www.dco.uscg.mil/Portals/9/OCSNCOE/References/IMO/MODU-Codes/2009/A.1023%2826%29-MODU-Code-2009.pdf?ver=fZm_ekummhxxtf9JTNbK3Q%3D%3D"
+        locator: "3.4.1.2, 3.4.3-3.4.4 and 3.6, PDF pp. 33-37 (read by the second reader; HTTP 403 to this pass)"
+        kind: regulator
+        seen: search
     tried: >-
       US Coast Guard copies of A.1023(26) and of the 2024 consolidated
       edition (dco.uscg.mil) returned HTTP 403 to scripted and fetch-tool
-      requests; the Turkish Ministry copy (denizcilik.uab.gov.tr) did not
-      connect; IMO hosts only the corrigendum A.1023(26)/Corr.1; copies on
-      law.resource.org and document-sharing sites were skipped
+      requests, again on 23 Dec 2026; the Turkish Ministry copy
+      (denizcilik.uab.gov.tr) did not connect; IMO hosts only the corrigendum
+      A.1023(26)/Corr.1; copies on law.resource.org and document-sharing
+      sites were skipped
+    checks:
+      - {expr: "max(10, 7 + 1.5*10)", value: 22.0}
 
   # ---------------------------------------------------------- manoeuvring
   - id: naval.msc137.turning_stopping
@@ -336,7 +365,7 @@ provisions:
         publisher: ABS
         year: 2014
         url: "https://ww2.eagle.org/content/dam/eagle/rules-and-guides/archives/conventional_ocean_service/2_svr2014/SVR_Part_3_e-July14.pdf"
-        locator: "3-2-1/3.5.1 and Figure 2, rules p. 33"
+        locator: "3-2-1/3.5.1, equations from rules p. 33; Figure 2 on rules p. 34 (PDF p. 40)"
         kind: class-society
         seen: opened
     checks:
@@ -375,7 +404,7 @@ provisions:
         publisher: ABS
         year: 2014
         url: "https://ww2.eagle.org/content/dam/eagle/rules-and-guides/archives/conventional_ocean_service/2_svr2014/SVR_Part_3_e-July14.pdf"
-        locator: "3-2-1/3.5.3, Figures 3 and 4, rules pp. 33-34"
+        locator: "3-2-1/3.5.3; Figures 3 and 4 on rules p. 35 (PDF p. 41)"
         kind: class-society
         seen: opened
     checks:
@@ -389,16 +418,17 @@ provisions:
     verdict: issue
     issue: "#6180"
     finding: >-
-      175/k matches UR S11 Rev.10 S11.3.1.1 (p. 6), which also gives the
-      shear stress 110/k. The code names no clause and labels the module
-      Rev.7; the clause is S11.3.1.1 in Rev.10. A second source for the 175
-      value was not opened.
+      175/k matches UR S11 Rev.10 S11.3.1.1 (p. 6). The permissible shear
+      stress 110/k is a different clause: S11.4.1 (p. 6) and S11.4.2 (p. 7).
+      The code names no clause and labels the module Rev.7; the bending
+      clause is S11.3.1.1 in Rev.10. A second source for the 175 value was
+      not opened.
     sources:
       - title: "IACS UR S11 Longitudinal Strength Standard, Rev.10 Dec 2020 (clean)"
         publisher: IACS
         year: 2020
         url: "https://iacs.s3.af-south-1.amazonaws.com/wp-content/uploads/2022/05/18115332/ur-s11rev10.pdf"
-        locator: "S11.3.1.1, p. 6"
+        locator: "S11.3.1.1 (175/k), p. 6; S11.4.1 (110/k), p. 6; S11.4.2 (110/k), p. 7"
         kind: standards-body
         seen: opened
 
@@ -406,19 +436,37 @@ provisions:
     file: src/digitalmodel/naval_architecture/hull_girder_strength.py
     key: _GAMMA_S, _GAMMA_W, _GAMMA_R
     provision: "IACS UR S11A partial safety factors gamma_S 1.0, gamma_W 1.2, gamma_R 1.1; codes register lists S11A as 2021"
-    verdict: assumed
+    verdict: issue
+    issue: "#6254"
     finding: >-
-      Not confirmed. UR S11A (June 2015, container ships, in force for ships
-      contracted from 1 July 2016) was located by search only; no S11A text
-      was opened, so neither the three factors nor a 2021 revision were
-      checked.
-    sources: []
+      gamma_S 1.0 and gamma_W 1.2 match UR S11A (June 2015) S11A.5.2 (p. 19).
+      The resistance side does not: S11A.5.4 (p. 20) divides M_U by
+      gamma_M gamma_DB, gamma_M 1.05, gamma_DB 1.15 hogging and 1.0 sagging
+      (a lower hogging value only where the class society agrees one), so
+      1.2075 hogging and 1.05 sagging. The code uses 1.1 for both. For an
+      intact ship amidships with M_sw 250,000, M_wv 500,000 and M_U
+      1,000,000 kN m, ultimate_strength_check gives demand 850,000 against
+      909,091 kN m (pass); the S11A hogging limit is 828,157 kN m (fail).
+      The 2021 edition label is not verified; the text opened is June 2015.
+    sources:
+      - title: "IACS UR S11A Longitudinal Strength Standard for Container Ships, June 2015"
+        publisher: IACS
+        year: 2015
+        url: "https://iacs.s3.af-south-1.amazonaws.com/wp-content/uploads/2022/05/18115515/ur-s11a.pdf"
+        locator: "S11A.5.2 p. 19; S11A.5.4 p. 20 (of 21)"
+        kind: standards-body
+        seen: opened
     tried: >-
       IACS page slugs ur-s11a-cln, ur-s11a-new-cln, ur-s11a-rev1-cln,
-      ur-s11a-rev2-cln and ur-s11a-corr1-cln returned HTTP 500; the IACS
-      UR-S index loads its list by script; the Russian Register copy of the
-      UR text (rs-class.org) did not connect; slideshare and document-sharing
-      copies were skipped
+      ur-s11a-rev2-cln and ur-s11a-corr1-cln returned HTTP 500; no 2021
+      revision was found; the Russian Register copy (rs-class.org) did not
+      connect; document-sharing copies were skipped
+    checks:
+      - {expr: "1.05*1.15", value: 1.2075}
+      - {expr: "1.0*250000 + 1.2*500000", value: 850000.0}
+      - {expr: "1000000/1.1", value: 909090.91}
+      - {expr: "1000000/(1.05*1.15)", value: 828157.35}
+      - {expr: "1000000/(1.05*1.0)", value: 952380.95}
 
   # ------------------------------------------------------------- scantlings
   - id: scantlings.dnv.plate_pressure
@@ -469,9 +517,13 @@ provisions:
       sqrt(f1) + t_k (t0 5.0 to 7.0), L1 = L but not above 300 m; the strength
       deck (p. 119) has t0 5.5 and k 0.02 for a single continuous deck. The
       material factor divides only the length term; the code scales the whole
-      sum and does not cap L. At L 200 m, ReH 355, t_k 0 the rule gives
-      15.48 mm and the code 13.83 mm (10.7 % lower). The code's keel pair is
-      the rule's bottom pair, and its bottom pair the inner-bottom pair.
+      sum and does not cap L. Bottom against bottom at L 200 m, ReH 355
+      (f1 1.39), t_k 0: the rule gives 7.0 + 10/sqrt(1.39) = 15.482 mm and
+      minimum_plate_thickness(200, "bottom", 355) gives (5 + 0.04 x 200) x
+      sqrt(235/355) = 10.577 mm, 31.68 % lower. The code's keel pair is the
+      rule's bottom pair, and its bottom pair the inner-bottom pair. As a
+      fixed-coefficient illustration of the material-factor form alone, the
+      code's "keel" (7.0, 0.05) gives 13.831 mm, 10.66 % below 15.482 mm.
     sources:
       - title: "Rules for Classification of Ships, Pt.3 Ch.1, January 2011"
         publisher: DNV
@@ -482,7 +534,10 @@ provisions:
         seen: opened
     checks:
       - {expr: "7.0 + 0.05*200/sqrt(1.39)", value: 15.482}
+      - {expr: "(5.0 + 0.04*200)*sqrt(235/355)", value: 10.577}
+      - {expr: "100*(1 - (5.0 + 0.04*200)*sqrt(235/355)/(7.0 + 0.05*200/sqrt(1.39)))", value: 31.68}
       - {expr: "(7.0 + 0.05*200)*sqrt(235/355)", value: 13.831}
+      - {expr: "100*(1 - (7.0 + 0.05*200)*sqrt(235/355)/(7.0 + 0.05*200/sqrt(1.39)))", value: 10.66}
 
   - id: scantlings.dnv.material_factor
     file: src/digitalmodel/naval_architecture/scantlings.py
@@ -627,8 +682,13 @@ provisions:
       One source only. NIST saturation data for parahydrogen at 1.01325 bar,
       interpolated between the bracketing rows, give about 20.27 K, 70.83
       kg/m3 and 446.1 kJ/kg; 70.85 kg/m3 is the normal-hydrogen value (20.37
-      K). The differences are 0.03 % or less. NBS Monograph 168, the code's
-      other cited source, was not opened.
+      K). Linear interpolation of the two NIST rows gives 20.245 + (1.01325 -
+      1.0055) x 0.032 / 0.0095 = 20.2711 K, so the code's 20.28 K is 0.044 %
+      high; Sensors 20 (2020) Table 1 (20.271 K, 70.828 kg/m3) gives 0.044 %
+      for the NBP and 0.031 % for the density; the latent heat differs by
+      0.022 %. All deviations are within 0.05 %. A second source for the
+      latent heat was not found, so the row stays assumed. NBS Monograph 168,
+      the code's other cited source, was not opened.
     sources:
       - title: "NIST Chemistry WebBook, saturation properties for parahydrogen and hydrogen (fluid.cgi)"
         publisher: NIST
@@ -636,6 +696,19 @@ provisions:
         locator: "rows 20.245 K / 1.0055 bar and 20.277 K / 1.0150 bar"
         kind: government-data
         seen: opened
+      - title: "Sensors 20 (2020), Table 1, parahydrogen properties at the NBP (cited by the second reader)"
+        publisher: "MDPI, via the US National Library of Medicine (PMC7181137)"
+        year: 2020
+        url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC7181137/"
+        locator: "Table 1, PDF p. 4"
+        kind: government
+        seen: search
+    checks:
+      - {expr: "20.245 + (1.01325 - 1.0055)*0.032/0.0095", value: 20.2711}
+      - {expr: "100*(20.28/(20.245 + (1.01325 - 1.0055)*0.032/0.0095) - 1)", value: 0.0439}
+      - {expr: "100*(20.28/20.271 - 1)", value: 0.0444}
+      - {expr: "100*(70.85/70.828 - 1)", value: 0.0311}
+      - {expr: "100*(1 - 446/446.1)", value: 0.0224}
     tried: "h2tools.org heating-value and property pages returned HTTP 403; NBS Monograph 168 not searched"
 
   - id: fuel.nh3_nbp
