@@ -8,11 +8,17 @@ PyNite is not installed). Upstream tracking issue: #4180.
 ## Answer
 
 **24 of 25 matched cases agree. digitalmodel has no error in any case.**
-The one disagreement is a PyNite defect: with NumPy `int32` inputs, PyNite
-multiplies section and material values in 32-bit integers, the products
-overflow, and it returns wrong deflections and twists with only a
-`RuntimeWarning`. digitalmodel casts inputs to float and returns the
-closed-form values.
+Each matched case gives both codes the same beam: the same geometry,
+restraint, load and stiffness. The one disagreement is a PyNite defect: for
+a cantilever (L = 8000 mm, 16000 N tip load, EI = 4e14 N mm²) given as NumPy
+`int32` E, Iz, length and load, PyNite multiplies E·Iz in 32-bit integers,
+the product overflows, and it returns a midspan deflection of −463014 mm
+(numpy 1.26) or −2156712 mm (numpy 2.5) against 2.1333 mm, with only a
+`RuntimeWarning`. digitalmodel, given the same span and load as `int32` and
+EI formed in floating point, returns 2.1333 mm. digitalmodel takes EI as one
+number, which cannot be an `int32` (4e14 > 2³¹ − 1); if a caller forms it as
+an `int32` product, it wraps before either code sees it (771696 mm, Table 3).
+The tip twist, which digitalmodel does not compute, is a PyNite-only check.
 
 **Recommendation: adopt for one part.** PyNite is recommended as the optional
 solver for the frame and truss geometry that digitalmodel refuses (inclined
@@ -28,13 +34,17 @@ should stay as the primary path. Reasons:
    builder refuses any member not along +x, and digitalmodel has no truss
    solver. PyNite reproduces the method-of-joints truss and the inclined
    cantilever to 1e-9 relative (Table 2).
-3. **PyNiteFEA cannot be added as an optional extra today.** Every PyNiteFEA
-   release since 2.1.0 (Jan 2026) declares `numpy>=2.4.0`, and digitalmodel
-   declares `numpy>=1.24.0,<2.0.0`, so a resolver refuses the combination.
-   The matched cases ran with PyNiteFEA 3.3.0 installed without its
-   dependency metadata (`--no-deps`) beside numpy 1.26.4, and also under numpy
-   2.5.3. That is not a supported install. The extra has to wait for the
-   numpy 2 migration already named in `pyproject.toml` for metocean-stats.
+3. **PyNiteFEA 3.3.0, the tested version, cannot be added as an optional
+   extra today.** It declares `numpy>=2.4.0`, and digitalmodel declares
+   `numpy>=1.24.0,<2.0.0` (`pyproject.toml`), so a resolver refuses the
+   combination. The PyPI metadata of 2.1.0 (Jan 2026) to 3.3.0 declares the
+   same `numpy>=2.4.0`; 2.0.2 and earlier declare an unversioned `numpy`, but
+   whether an older PyNite reproduces these cases is not established (not
+   run). The matched cases ran with PyNiteFEA 3.3.0 installed without its
+   dependency metadata (`--no-deps`) beside numpy 1.26.4, which is not a
+   supported install; the PyNite-only and `int32` parts also ran under numpy
+   2.5.5. The extra has to wait for the numpy 2 migration already named in
+   `pyproject.toml` for metocean-stats.
 4. An adapter must cast every input to `float` before it reaches PyNite
    (Table 3).
 
@@ -84,21 +94,33 @@ portal residual.
 | beam on supports, simple uniform | R, v mid, M max | 2.6e-11 | 0 | agree |
 | three-span, `continuous_beam` | M1, M2, R0 to R3 | 1.2e-16 | 1.5e-15 | agree |
 | three-span, beam on supports | R0 to R3 | 2.1e-10 | 1.2e-16 | agree |
-| FE beam, cantilever tip load | w tip, peak bending stress | 2.6e-15 | 1.6e-16 | agree |
-| FE beam, fixed-fixed central load | w mid, peak bending stress | 4.7e-16 | 1.4e-16 | agree |
-| FE beam, cantilever tip moment | w tip, peak bending stress | 6.0e-15 | 2.5e-16 | agree |
+| FE beam, cantilever tip load | signed w tip, peak \|stress\| | 3.2e-14 | 1.6e-16 | agree |
+| FE beam, fixed-fixed central load | signed w mid, peak \|stress\| | 1.1e-15 | 1.4e-16 | agree |
+| FE beam, cantilever tip moment | signed w tip, peak \|stress\| | 2.4e-14 | 2.5e-16 | agree |
 | portal, uniform (Griffel case 73) | H, knee M, column sway | 0 | 4.6e-06 | agree |
 | portal, quarter-span point (case 72) | H, R, both knee M, M at load, sway from each column | 4.8e-15 | 1.2e-05 | agree |
-| square plate, simply supported | w centre | 5.9e-04 | 1.8e-04 | agree |
+| square plate, simply supported | signed w centre | 5.8e-04 | 1.6e-04 | agree |
 | zero length | refusal | `ValueError` at input | error at solve ("Unstable node(s)") | agree |
-| zero load | all outputs | 0 | 0 | agree |
-| NumPy `int64` inputs | v mid, tip twist | 0 | 0 | agree |
-| NumPy `int32` inputs | v mid, tip twist | 0 | wrong (Table 3) | **PyNite wrong** |
+| zero load, cantilever | R, M root, v tip, slope tip | 0 | 0 | agree |
+| NumPy `int64` (and float) inputs, cantilever | v at L/2, v tip | 0 | 2.6e-16 | agree |
+| NumPy `int32` inputs, cantilever | v at L/2, v tip | 0 | wrong (Table 3) | **PyNite wrong** |
 
-Table 1. Matched cases: 96 quantities in 21 numeric cases plus 4 input cases.
-Relative difference is |value − closed form| / |closed form|; for a zero
-closed form the absolute difference is below 1e-14. The full per-quantity
-table prints with `python tests/structural/test_pynite_matched_cases.py`.
+Table 1. Matched cases: 96 quantities in 21 numeric cases plus 4 input
+cases, 25 in all; each gives both codes the same beam. Relative difference is
+|value − closed form| / |closed form|; for a zero closed form the absolute
+difference is below 1e-14. Translations are signed: the FE beam rows compare
+the in-house solver's nodal translation (global +y, captured from the
+router's own solve, since the router reports only the largest absolute
+displacement) with PyNite's DY at the same node; the plate row compares both
+codes in the load direction. Stresses are peak magnitudes on both sides.
+PyNite's steel section uses the in-house area, 0.02 m². The full
+per-quantity table prints with
+`python tests/structural/test_pynite_matched_cases.py`. The pytest items group
+differently: the 12 beam cases are one parametrised test, the two three-span
+rows one test, and the input cases are split into matched tests and
+digitalmodel-only probes (zero load on `beam_on_supports` and the FE router;
+`int32` simple span and `beam_on_supports`; the caller-wrapped EI), which
+are not counted as matched cases.
 
 Closed forms: AISC (1989), Manual of Steel Construction, ASD 9th ed., Beam
 Diagrams and Formulas, cases 1, 7, 12, 13, 15, 16, 22 and 24; the couple cases
@@ -107,16 +129,18 @@ with M1 = −584/19 and M2 = −158/19; Griffel (1970), Beam Formulas, cases 72-
 H = 3 P a b / (2 h L (2k + 3)) and H = w L² / (4 h (2k + 3)) with
 k = (I_beam / I_column)(h / L) = 1; portal sway = P a b (b − a) h / (12 EI L).
 Plate: a = 1000 mm, t = 10.000 mm, E = 200000 MPa, ν = 0.3, q = 0.01 MPa,
-Navier series 0.0040624 q a⁴ / D = 2.2181 mm (Timoshenko and
-Woinowsky-Krieger 1959, Table 8). `square_bending` uses the rounded 0.00406,
-2.2168 mm, which is the 5.9e-04 difference; PyNite MITC4 on an 8 × 8 mesh
-gives 2.2177 mm.
+D = 18315018 N mm, q a⁴ / D = 546 mm. The Navier double series, summed in the
+test over odd m, n up to 1199, gives α = 0.0040623527 and w = 2.21804 mm.
+`square_bending` uses the three-figure 0.00406, 2.21676 mm, which is the
+5.8e-04 difference; PyNite MITC4 on an 8 × 8 mesh gives 2.21768 mm, 1.6e-04
+below the series. The test allows 0.1 %.
 
 Two definitions differ but neither is an error. `beam_cases.Beam.end_moments`
 excludes an applied end couple (its docstring says so), while PyNite's
 member moment at the end includes it; the test module pins both. Zero length
-is refused by digitalmodel at input (`Span`, `Strip`, and the FE builder's
-+x check); PyNite accepts the coincident nodes and fails only at solve with a
+is refused by digitalmodel at input (`Span`, `Strip`, and the FE router,
+whose +x check refuses an element between coincident nodes; all three are
+tested); PyNite accepts the coincident nodes and fails only at solve with a
 generic instability message printed to the console.
 
 | Case | Quantity | Closed form | PyNite |
@@ -132,17 +156,31 @@ form only (method of joints; unit-load virtual work; v = P L³ cos²α / (3 EI)
 `structural/fe/model_builder.py` refuses the inclined member (#3324); no
 in-house value is invented for either.
 
-| Input type | Closed form v mid (mm) | PyNite v mid (mm) | Closed form twist (rad) | PyNite twist (rad) |
-|---|---:|---:|---:|---:|
-| float / `int64` (numpy 1.26 and 2.5) | 2.1333 | 2.1333 | 0.10390 | 0.10390 |
-| `int32`, numpy 1.26.4 | 2.1333 | −463014 | 0.10390 | −25.856 |
-| `int32`, numpy 2.5.3 | 2.1333 | −2156712 (tip 278287 up) | 0.10390 | −25.856 |
+| Inputs | v at L/2 (mm) | v tip (mm) | tip twist (rad), PyNite only |
+|---|---:|---:|---:|
+| closed form | 2.1333 | 6.8267 | 0.10390 |
+| digitalmodel, `int32` L, P, x; EI = 4e14 formed in float | 2.1333 | 6.8267 | not computed |
+| digitalmodel, caller's `int32` product EI = 1105788928 | 771696.3986 | 2469428.475 | not computed |
+| PyNite, float or `int64` (numpy 1.26 and 2.5) | 2.1333 | 6.8267 | 0.10390 |
+| PyNite, `int32`, numpy 1.26.4 | −463014.426 | 6.8267 | −25.85555 |
+| PyNite, `int32`, numpy 2.5.5 | −2156711.854 | −278286.880 | −25.85555 |
 
-Table 3. Cantilever in N and mm, every input given as the stated type: E =
-200000 MPa, G = 77000 MPa, Iz = 2e9 mm⁴, J = 1e6 mm⁴, L = 8000 mm, tip load
-16000 N, tip torque 1e6 N mm. E·Iz and G·J exceed 2³¹ − 1. digitalmodel
-`beam_case` and `solve_beam_on_supports` with the same `int32` inputs return
-the closed form.
+Table 3. One cantilever, downward deflection positive: L = 8000 mm, tip load
+16000 N, E = 200000 MPa, Iz = 2e9 mm⁴, EI = 4e14 N mm² (above 2³¹ − 1);
+PyNite also carries G = 77000 MPa, J = 1e6 mm⁴ and a 1e6 N mm tip torque.
+Closed forms: P x²(3L − x)/(6EI) = 2.1333 mm at x = 4000, P L³/(3EI) =
+6.8267 mm, T L/(GJ) = 8e9/7.7e10 = 0.10390 rad. In 32 bits E·Iz wraps to
+4e14 − 93132·2³² = 1,105,788,928 and G·J to 7.7e10 − 18·2³² = −309,411,328,
+so the twist is 8e9/−309411328 = −25.85555 rad. Under numpy 1.26 the
+stiffness terms `j*E*Iz` promote to int64 through the leading Python integer,
+so the tip translation is right and only the segment stiffness E·Iz used for
+the midspan deflection is wrong; under numpy 2 every product wraps (K2, K4,
+K6, K12 = −2083389440, 128188416, −1955201024, 384565248). The test module
+re-derives both rows from PyNite's own formulas (`int32_overflow_repro`) and
+requires PyNite to match them, to be finite and to raise the overflow
+warning; the same model converted to float matches theory. The caller row
+is 5.12e15/(6 × 1105788928) and 8.192e15/(3 × 1105788928): the bits are lost
+before either code is called.
 
 ## 3. Risks and what is not established
 
@@ -157,17 +195,22 @@ the closed form.
   .venv-p15/bin/python -m pytest tests/structural/test_pynite_matched_cases.py
   ```
 
-- **Integer inputs.** Any adapter has to cast inputs to float; Table 3 shows
-  the silent failure otherwise. This is a PyNite behaviour, so no
+- **Integer inputs.** Any adapter has to cast inputs to float before any
+  product is formed; Table 3 shows the silent failure otherwise. This is a PyNite behaviour, so no
   digitalmodel issue is opened for it.
-- **Speed.** The scout pilot measured PyNite at about 100 times the in-house
-  closed-form run time for the portal (2.82 ms against 0.02 ms). Not
-  re-measured here.
+- **Speed.** The scout pilot measured PyNite at about 140 times the in-house
+  closed-form run time for the portal (2.82 ms against 0.02 ms).
+  Not re-measured here.
 - **Maintainer.** Single principal maintainer, as the scout report records.
 - **Not established:** P-delta, 3D frames with out-of-plane loading, and
   CalculiX B31/B32 comparison of the inclined member. No closed form or
   second solver was run for those in this pass; `ccx` is not installed in this
   sandbox.
+- **Citations not checked against the printed books.** The AISC 9th edition
+  case numbers, Griffel cases 72-73 and the Timoshenko table are cited from
+  the scout report. Every closed form used is written out in the test module
+  and was re-derived independently by the second reader; the plate value is
+  the series summed in the test, not a table value.
 
 No existing engineering number changes. This work adds a test module, this
 report and a changelog fragment.

@@ -1,7 +1,9 @@
 - structural (pilot P15, #4180): PyNite matched cases in
   `tests/structural/test_pynite_matched_cases.py` (skipped without PyNiteFEA)
   and `docs/oss-landscape/pynite-matched-cases-p15.md`. 24 of 25 cases agree
-  with digitalmodel and the closed forms; PyNite returns wrong values for NumPy
-  `int32` inputs. Recommendation: adopt PyNite for inclined-member frames and
-  trusses only, after the numpy 2 migration (every PyNiteFEA release requires
-  `numpy>=2.4`).
+  with digitalmodel and the closed forms, each with the same beam in both
+  codes; PyNite returns wrong deflections when E, Iz, length and load are
+  NumPy `int32` (E·Iz overflows). Recommendation: adopt PyNite for
+  inclined-member frames and trusses only, after the numpy 2 migration
+  (the tested PyNiteFEA 3.3.0 requires `numpy>=2.4.0`; digitalmodel pins
+  `numpy<2`).

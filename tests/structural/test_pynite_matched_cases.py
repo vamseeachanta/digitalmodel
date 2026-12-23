@@ -23,10 +23,12 @@ comparison table used in the report.
 
 from __future__ import annotations
 
+import math
 import tempfile
 import warnings
 from dataclasses import dataclass
 from typing import Callable
+from unittest import mock
 
 import numpy as np
 import pytest
@@ -387,7 +389,26 @@ L_FE, P_FE, M_FE = 8.0, 16.0e3, 40.0e3  # m, N, N m
 
 
 def _von_mises(fixed: list[int], loads: list[dict], n: int = 4) -> dict:
+    """Run the in-house router and also return its signed nodal displacements.
+
+    The router reports only ``max_displacement``, the largest absolute entry
+    over translations and rotations, so a reversed load would give the same
+    value. The solver's own result vector is captured during the router call:
+    entry ``2 i`` is the transverse translation of node ``i``, positive in
+    global +y (up), the same axis and sign as PyNite's ``DY``.
+    """
+    from digitalmodel.infrastructure.base_solvers.structural.stress.von_mises import (
+        VonMisesSolver,
+    )
     from digitalmodel.structural.fe.von_mises_workflow import router
+
+    solved: list[dict] = []
+    original_solve = VonMisesSolver.solve
+
+    def capture(solver):
+        result = original_solve(solver)
+        solved.append(result)
+        return result
 
     settings = {
         "nodes": [{"id": i, "x": L_FE * i / n, "y": 0.0} for i in range(n + 1)],
@@ -400,15 +421,24 @@ def _von_mises(fixed: list[int], loads: list[dict], n: int = 4) -> dict:
         "material": {"E": E_STEEL, "nu": 0.3, "sigma_y": 355e6},
         "output_dir": tempfile.mkdtemp(),
     }
-    with warnings.catch_warnings():
+    with (
+        warnings.catch_warnings(),
+        mock.patch.object(VonMisesSolver, "solve", autospec=True, side_effect=capture),
+    ):
         warnings.simplefilter("ignore")
-        return router({"von_mises": settings})["von_mises"]
+        out = router({"von_mises": settings})["von_mises"]
+    (result,) = solved
+    displacements = np.asarray(result["displacements"], dtype=float)
+    out["translation"] = displacements[0::2]  # node i, global +y
+    return out
 
 
 def _pynite_steel(fixed_right: bool, load: tuple[str, float, float]) -> dict:
     model = FEModel3D()
     model.add_material("steel", E=E_STEEL, G=E_STEEL / 2.6, nu=0.3, rho=0.0)
-    model.add_section("rect", A=AXIAL_AREA, Iy=OUT_OF_PLANE, Iz=I_RECT, J=OUT_OF_PLANE)
+    # The same area as the in-house section (0.02 m^2); pure bending, so it
+    # does not enter the result.
+    model.add_section("rect", A=A_RECT, Iy=OUT_OF_PLANE, Iz=I_RECT, J=OUT_OF_PLANE)
     model.add_node("A", 0, 0, 0)
     model.add_node("B", L_FE, 0, 0)
     model.add_member("M", "A", "B", "steel", "rect")
@@ -421,8 +451,8 @@ def _pynite_steel(fixed_right: bool, load: tuple[str, float, float]) -> dict:
     model.analyze_linear()
     member = model.members["M"]
     return {
-        "w right": model.nodes["B"].DY[COMBO],
-        "w mid": member.deflection("dy", L_FE / 2),
+        "w right": model.nodes["B"].DY[COMBO],  # global +y
+        "w mid": member.deflection("dy", L_FE / 2),  # member along +X: local y = Y
         "max |M|": max(abs(member.max_moment("Mz")), abs(member.min_moment("Mz"))),
     }
 
@@ -431,7 +461,10 @@ def von_mises_rows() -> list[Row]:
     c = H_RECT / 2
     ei = E_STEEL * I_RECT
     rows = []
-    # Cantilever, downward tip load. Displacement positive up (global y).
+    # Translations are signed, global +y (up), at the stated node on both
+    # sides. Stresses are peak magnitudes on both sides: the router reports
+    # the largest |sigma| and PyNite the largest |Mz| times c / I.
+    # Cantilever, downward tip load: the tip (node 4, PyNite node B) moves down.
     out = _von_mises([0], [{"node": 4, "direction": "y", "magnitude": -P_FE}])
     pn = _pynite_steel(False, ("FY", -P_FE, L_FE))
     rows += [
@@ -439,18 +472,18 @@ def von_mises_rows() -> list[Row]:
             "fe.cantilever_tip",
             "w right (m)",
             -P_FE * L_FE**3 / (3 * ei),
-            -out["max_displacement"],
+            out["translation"][4],
             pn["w right"],
         ),
         Row(
             "fe.cantilever_tip",
-            "max stress (Pa)",
+            "peak |stress| (Pa)",
             P_FE * L_FE * c / I_RECT,
             out["max_stress"],
             pn["max |M|"] * c / I_RECT,
         ),
     ]
-    # Fixed-fixed, central point load.
+    # Fixed-fixed, downward central load: midspan (node 2) moves down.
     out = _von_mises([0, 4], [{"node": 2, "direction": "y", "magnitude": -P_FE}])
     pn = _pynite_steel(True, ("FY", -P_FE, L_FE / 2))
     rows += [
@@ -458,12 +491,12 @@ def von_mises_rows() -> list[Row]:
             "fe.fixed_center",
             "w mid (m)",
             -P_FE * L_FE**3 / (192 * ei),
-            -out["max_displacement"],
+            out["translation"][2],
             pn["w mid"],
         ),
         Row(
             "fe.fixed_center",
-            "max stress (Pa)",
+            "peak |stress| (Pa)",
             P_FE * L_FE / 8 * c / I_RECT,
             out["max_stress"],
             pn["max |M|"] * c / I_RECT,
@@ -477,12 +510,12 @@ def von_mises_rows() -> list[Row]:
             "fe.cantilever_moment",
             "w right (m)",
             M_FE * L_FE**2 / (2 * ei),
-            out["max_displacement"],
+            out["translation"][4],
             pn["w right"],
         ),
         Row(
             "fe.cantilever_moment",
-            "max stress (Pa)",
+            "peak |stress| (Pa)",
             M_FE * c / I_RECT,
             out["max_stress"],
             pn["max |M|"] * c / I_RECT,
@@ -653,18 +686,37 @@ def plate_rows(divisions: int = 8) -> list[Row]:
     centre = min(
         model.nodes.values(), key=lambda n: (n.X - a / 2) ** 2 + (n.Y - a / 2) ** 2
     )
-    # Navier double series, 0.0040624 q a^4 / D (Timoshenko and
-    # Woinowsky-Krieger 1959, Table 8); the in-house function rounds it to 0.00406.
     rigidity = e * t**3 / (12 * (1 - nu**2))
+    # Both sides are signed in the load direction. square_bending reports the
+    # deflection positive along the pressure. PyNite applies a positive
+    # surface pressure along the quad's local +z: Quad3D stores the fixed-end
+    # reactions with p = -pressure, and the load is minus those reactions.
+    # Local z is global +Z for this XY mesh (the quad transformation matrix
+    # is the identity), so the load-direction deflection is +DZ.
     return [
         Row(
             "plate.square_ss",
             "w centre (mm)",
-            0.0040624 * q * a**4 / rigidity,
+            navier_square_coefficient() * q * a**4 / rigidity,
             ours,
-            abs(centre.DZ[COMBO]),
+            centre.DZ[COMBO],
         )
     ]
+
+
+def navier_square_coefficient(last_odd_index: int = 1199) -> float:
+    """Centre deflection coefficient of a simply supported square plate.
+
+    Navier double series, w = alpha q a^4 / D with
+    alpha = 16 / pi^6 * sum over odd m, n of
+    (-1)^((m + n) / 2 - 1) / (m n (m^2 + n^2)^2).
+    Odd indices through 1199 give 0.0040623527; the in-house function uses
+    the rounded 0.00406.
+    """
+    m = np.arange(1, last_odd_index + 1, 2, dtype=float)[:, None]
+    n = m.T
+    sign = (-1.0) ** ((m + n) / 2 - 1)
+    return float(16 / math.pi**6 * (sign / (m * n * (m**2 + n**2) ** 2)).sum())
 
 
 # --------------------------------------------------------------------------
@@ -780,10 +832,16 @@ def test_portal_frames_match_griffel_and_pynite():
     _check(portal_rows(), rel=1e-4)
 
 
+def test_navier_coefficient_matches_published_rounding():
+    # 0.00406 is the three-figure value the in-house function uses.
+    assert round(navier_square_coefficient(), 5) == 0.00406
+    assert navier_square_coefficient() == pytest.approx(0.0040623527, abs=1e-10)
+
+
 def test_square_plate_matches_navier_and_pynite_mitc4():
-    # The in-house coefficient is rounded to 0.00406; MITC4 at 8 x 8 is
-    # within 0.2 % of the series value.
-    _check(plate_rows(8), rel=3e-3)
+    # The in-house coefficient is rounded to 0.00406 (5.8e-4 below the
+    # series); MITC4 at 8 x 8 is 1.6e-4 below it. Both within 0.1 %.
+    _check(plate_rows(8), rel=1e-3)
 
 
 def test_truss_has_no_in_house_equivalent_pynite_matches_joints():
@@ -810,6 +868,9 @@ def test_zero_length_refused_by_both():
         beam_case("simple.center", 0.0, EI, P)
     with pytest.raises(ValueError, match="x_end > x_start"):
         Strip(0.0, 0.0, -1.0)
+    # In-house FE builder: an element between coincident nodes is refused.
+    with pytest.raises(ValueError, match="must run along"):
+        _von_mises_coincident()
     model = _pynite_model({"s": EI})
     model.add_node("A", 0, 0, 0)
     model.add_node("B", 0, 0, 0)
@@ -820,15 +881,29 @@ def test_zero_length_refused_by_both():
         model.analyze_linear()
 
 
-def test_zero_load_gives_zero_in_both():
-    ours = beam_case("cantilever.tip", L, EI, 0.0)
-    assert ours.at(L).deflection == 0.0 and ours.reactions == (0.0, 0.0)
-    bos = solve_beam_on_supports(
-        [Strip(0.0, L, 0.0)], [Support(0.0), Support(L)], ei=EI
+def _von_mises_coincident() -> None:
+    from digitalmodel.structural.fe.von_mises_workflow import router
+
+    router(
+        {
+            "von_mises": {
+                "nodes": [{"id": 0, "x": 0.0, "y": 0.0}, {"id": 1, "x": 0.0, "y": 0.0}],
+                "elements": [
+                    {"id": 1, "node1": 0, "node2": 1, "I": I_RECT, "A": A_RECT}
+                ],
+                "boundary_conditions": {"fixed_nodes": [0]},
+                "loads": [{"node": 1, "direction": "y", "magnitude": -1.0}],
+                "material": {"E": E_STEEL, "nu": 0.3, "sigma_y": 355e6},
+                "output_dir": tempfile.mkdtemp(),
+            }
+        }
     )
-    assert bos.reactions == pytest.approx([0.0, 0.0], abs=1e-15)
-    out = _von_mises([0], [{"node": 4, "direction": "y", "magnitude": 0.0}])
-    assert out["max_displacement"] == 0.0 and out["max_stress"] == 0.0
+
+
+def test_zero_load_cantilever_gives_zero_in_both():
+    # Matched quantities: reactions, root moment, tip deflection and slope of
+    # an unloaded cantilever, in digitalmodel and in PyNite.
+    ours = beam_case("cantilever.tip", L, EI, 0.0)
     model = _pynite_model({"s": EI})
     model.add_node("A", 0, 0, 0)
     model.add_node("B", L, 0, 0)
@@ -836,55 +911,193 @@ def test_zero_load_gives_zero_in_both():
     model.def_support("A", *[True] * 6)
     _in_plane(model, "B")
     model.analyze_linear()  # no load at all
-    assert model.nodes["B"].DY[COMBO] == 0.0
+    a, b = model.nodes["A"], model.nodes["B"]
+    assert ours.reactions == (0.0, 0.0) and a.RxnFY[COMBO] == 0.0
+    assert ours.end_moments[0] == 0.0 and a.RxnMZ[COMBO] == 0.0
+    assert ours.at(L).deflection == 0.0 and b.DY[COMBO] == 0.0
+    assert ours.at(L).slope == 0.0 and b.RZ[COMBO] == 0.0
 
 
-def _int_cantilever(cast) -> dict[str, float]:
-    """Cantilever in N and mm with every input given as ``cast``.
-
-    E = 200000 MPa, G = 77000 MPa, Iz = 2e9 mm^4, J = 1e6 mm^4, L = 8000 mm,
-    tip load 16000 N down and tip torque 1e6 N mm. E Iz and G J exceed the
-    int32 range (2**31 - 1).
-    """
-    model = FEModel3D()
-    model.add_material("u", E=cast(200000), G=cast(77000), nu=0.3, rho=0.0)
-    model.add_section(
-        "s", A=cast(10000), Iy=cast(10**6), Iz=cast(2_000_000_000), J=cast(10**6)
+def test_zero_load_probes_digitalmodel_only():
+    # digitalmodel-only probes; no PyNite counterpart is claimed.
+    bos = solve_beam_on_supports(
+        [Strip(0.0, L, 0.0)], [Support(0.0), Support(L)], ei=EI
     )
-    model.add_node("A", cast(0), cast(0), cast(0))
-    model.add_node("B", cast(8000), cast(0), cast(0))
-    model.add_member("M", "A", "B", "u", "s")
-    model.def_support("A", *[True] * 6)
-    model.add_member_pt_load("M", "FY", cast(-16000), cast(8000))
-    model.add_member_pt_load("M", "Mx", cast(1_000_000), cast(8000))
-    with warnings.catch_warnings():
-        warnings.simplefilter("ignore", RuntimeWarning)
-        model.analyze_linear()
-        return {
-            "v mid": -model.members["M"].deflection("dy", 4000.0),
-            "twist": model.nodes["B"].RX[COMBO],
-        }
+    assert bos.reactions == pytest.approx([0.0, 0.0], abs=1e-15)
+    out = _von_mises([0], [{"node": 4, "direction": "y", "magnitude": 0.0}])
+    assert out["max_displacement"] == 0.0 and out["max_stress"] == 0.0
 
 
+# NumPy integer inputs. One cantilever for both codes: L = 8000 mm, tip load
+# 16000 N down, E = 200000 MPa, Iz = 2e9 mm^4, so EI = 4e14 N mm^2, which
+# exceeds the int32 range (2**31 - 1). PyNite takes E and Iz and forms E*Iz
+# itself; digitalmodel takes EI as one number, so its EI is formed safely
+# (float or int64) and its span, load and stations carry the integer type.
+# The tip torque 1e6 N mm (G = 77000 MPa, J = 1e6 mm^4) has no digitalmodel
+# counterpart and is checked as PyNite against theory only.
+INT_L, INT_X, INT_P, INT_T = 8000, 4000, 16000, 1_000_000
+INT_E, INT_IZ, INT_G, INT_J = 200000, 2_000_000_000, 77000, 10**6
+INT_EI = float(INT_E) * INT_IZ  # 4e14
 INT_CLOSED_FORM = {
-    "v mid": 16000 * 4000.0**2 * (3 * 8000 - 4000) / (6 * 200000 * 2e9),  # 2.1333 mm
-    "twist": 1e6 * 8000 / (77000 * 1e6),  # 0.10390 rad
+    # P x^2 (3L - x) / (6 EI) = 16000*4000^2*20000 / 2.4e15 = 2.1333 mm, down
+    "v mid": INT_P * INT_X**2 * (3 * INT_L - INT_X) / (6 * INT_EI),
+    # P L^3 / (3 EI) = 16000*8000^3 / 1.2e15 = 6.8267 mm, down
+    "v tip": INT_P * INT_L**3 / (3 * INT_EI),
+    # T L / (G J) = 8e9 / 7.7e10 = 0.10390 rad
+    "twist": INT_T * INT_L / (INT_G * INT_J),
 }
 
 
-@pytest.mark.parametrize("cast", [np.int64, float])
-def test_numpy_int64_inputs_match_in_both(cast):
-    ours = beam_case(
-        "cantilever.tip", cast(8000), cast(2_000_000_000) * 200000, cast(16000)
+def _int_cantilever(cast) -> tuple[dict[str, float], list[str]]:
+    """PyNite cantilever with every input given as ``cast``; also warnings."""
+    model = FEModel3D()
+    model.add_material("u", E=cast(INT_E), G=cast(INT_G), nu=0.3, rho=0.0)
+    model.add_section(
+        "s", A=cast(10000), Iy=cast(INT_J), Iz=cast(INT_IZ), J=cast(INT_J)
     )
-    assert ours.at(4000).deflection == pytest.approx(INT_CLOSED_FORM["v mid"])
-    theirs = _int_cantilever(cast)
+    model.add_node("A", cast(0), cast(0), cast(0))
+    model.add_node("B", cast(INT_L), cast(0), cast(0))
+    model.add_member("M", "A", "B", "u", "s")
+    model.def_support("A", *[True] * 6)
+    model.add_member_pt_load("M", "FY", cast(-INT_P), cast(INT_L))
+    model.add_member_pt_load("M", "Mx", cast(INT_T), cast(INT_L))
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        model.analyze_linear()
+        out = {
+            "v mid": -model.members["M"].deflection("dy", float(INT_X)),
+            "v tip": -model.nodes["B"].DY[COMBO],
+            "twist": model.nodes["B"].RX[COMBO],
+        }
+    return {k: float(v) for k, v in out.items()}, [str(w.message) for w in caught]
+
+
+def _ours_int_cantilever(cast, ei) -> dict[str, float]:
+    beam = beam_case("cantilever.tip", cast(INT_L), ei, cast(INT_P))
+    return {
+        "v mid": beam.at(cast(INT_X)).deflection,
+        "v tip": beam.at(cast(INT_L)).deflection,
+    }
+
+
+def int32_overflow_repro() -> dict[str, float]:
+    """PyNite 3.3.0's int32 arithmetic for this cantilever, re-derived.
+
+    Member3D forms the stiffness terms as ``j*E*Iz`` (j = 2, 4, 6, 12), the
+    segment stiffness as ``E*Iz`` and the torsion term as ``G*J``, all in the
+    active NumPy promotion rules. Under NumPy 1.x the leading Python integer
+    promotes ``j*E`` to int64, so only E*Iz and G*J wrap; under NumPy 2 every
+    product stays int32 and wraps. Free-end equations (local y up):
+    [[K12/L^3, -K6/L^2], [-K6/L^2, K4/L]] [y, r] = [-P, 0]. Root values
+    V1 = -K12 y/L^3 + K6 r/L^2, M1 = -K6 y/L^2 + K2 r/L; start slope
+    (M1 L/B + 3 y/L)/3; BeamSegZ deflection
+    theta1 x + V1 x^3/(6B) - M1 x^2/(2B), with B the wrapped E*Iz.
+    """
+    i32 = np.int32
+    e, iz, g, j = i32(INT_E), i32(INT_IZ), i32(INT_G), i32(INT_J)
+    length, x = float(INT_L), float(INT_X)
+    with np.errstate(over="ignore"):
+        k = {n: n * e * iz for n in (2, 4, 6, 12)}
+        b = e * iz
+        gj = g * j
+        stiffness = np.array(
+            [
+                [k[12] / length**3, -k[6] / length**2],
+                [-k[6] / length**2, k[4] / length],
+            ],
+            dtype=float,
+        )
+        y, r = np.linalg.solve(stiffness, [-float(INT_P), 0.0])
+        v1 = -k[12] * y / length**3 + k[6] * r / length**2
+        m1 = -k[6] * y / length**2 + k[2] * r / length
+        theta1 = (m1 * length / b + 3 * y / length) / 3
+        dy = theta1 * x + v1 * x**3 / (6 * b) - m1 * x**2 / (2 * b)
+        twist = INT_T / (gj / length)
+    return {"v mid": float(-dy), "v tip": float(-y), "twist": float(twist)}
+
+
+# PyNite 3.3.0 int32 results (down positive), per NumPy major version.
+INT32_PYNITE = {
+    1: {"v mid": -463014.42582, "v tip": 6.8266667, "twist": -25.855550},
+    2: {"v mid": -2156711.8536, "v tip": -278286.88026, "twist": -25.855550},
+}
+
+
+def _assert_int32_overflow_signature(out: dict, warned: list[str]) -> None:
+    """PyNite's int32 result is the overflow result, not just any wrong value.
+
+    Every quantity must be present and finite, equal the re-derived int32
+    arithmetic and the tabulated value for this NumPy major version, the
+    twist and midspan deflection must be far from theory, and an overflow
+    warning must have been raised.
+    """
+    expected = int32_overflow_repro()
+    table = INT32_PYNITE[2 if int(np.__version__.split(".")[0]) >= 2 else 1]
+    for key in ("v mid", "v tip", "twist"):
+        assert key in out, f"missing {key}"
+        value = out[key]
+        assert math.isfinite(value), f"{key} not finite: {value}"
+        assert value == pytest.approx(expected[key], rel=1e-9), key
+        assert value == pytest.approx(table[key], rel=1e-6), key
+    for key in ("v mid", "twist"):
+        assert abs(out[key] - INT_CLOSED_FORM[key]) > 10 * abs(INT_CLOSED_FORM[key])
+    assert any("overflow" in message for message in warned), warned
+
+
+@pytest.mark.parametrize("cast", [np.int64, float])
+def test_numpy_int64_and_float_bending_match_in_both(cast):
+    ei = cast(INT_E) * cast(INT_IZ)  # 4e14 fits int64
+    ours = _ours_int_cantilever(cast, ei)
+    theirs, _ = _int_cantilever(cast)
+    for key in ("v mid", "v tip"):
+        assert ours[key] == pytest.approx(INT_CLOSED_FORM[key], rel=1e-12), key
+        assert theirs[key] == pytest.approx(INT_CLOSED_FORM[key], rel=1e-9), key
+
+
+@pytest.mark.parametrize("cast", [np.int64, float])
+def test_pynite_tip_twist_matches_theory_pynite_only(cast):
+    # digitalmodel has no torsion; PyNite against T L / (G J) only.
+    theirs, _ = _int_cantilever(cast)
+    assert theirs["twist"] == pytest.approx(INT_CLOSED_FORM["twist"], rel=1e-9)
+
+
+def test_numpy_int32_bending_digitalmodel_right_pynite_overflows():
+    # digitalmodel: int32 span, load and stations; EI formed in floating
+    # point before the call (4e14 cannot be an int32).
+    ours = _ours_int_cantilever(np.int32, float(np.int32(INT_E)) * np.int32(INT_IZ))
+    for key in ("v mid", "v tip"):
+        assert ours[key] == pytest.approx(INT_CLOSED_FORM[key], rel=1e-12), key
+    # PyNite, the same beam with int32 E, Iz, L and load: overflow.
+    theirs, warned = _int_cantilever(np.int32)
+    _assert_int32_overflow_signature(theirs, warned)
+    # The same model after conversion to float matches theory.
+    converted, _ = _int_cantilever(lambda v: float(np.int32(v)))
     for key, value in INT_CLOSED_FORM.items():
-        assert theirs[key] == pytest.approx(value, rel=1e-9)
+        assert converted[key] == pytest.approx(value, rel=1e-9), key
 
 
-def test_numpy_int32_inputs_digitalmodel_right_pynite_overflows():
-    # digitalmodel casts span, EI and loads to float (beam_cases.Span).
+@pytest.mark.parametrize(
+    "mutant",
+    [
+        {"v mid": 2.1333333333, "twist": 1.0},  # right bending, wrong twist
+        {k: float("nan") for k in ("v mid", "v tip", "twist")},
+        {"v tip": 6.8266667, "twist": -25.855550},  # missing midspan value
+        "reversed",  # every quantity with the opposite sign
+    ],
+)
+def test_int32_overflow_check_rejects_unrelated_failures(mutant):
+    if mutant == "reversed":
+        mutant = {k: -v for k, v in int32_overflow_repro().items()}
+    with pytest.raises(AssertionError):
+        _assert_int32_overflow_signature(mutant, ["overflow encountered"])
+    # The right values without the overflow warning also fail.
+    with pytest.raises(AssertionError):
+        _assert_int32_overflow_signature(int32_overflow_repro(), [])
+
+
+def test_numpy_int32_probes_digitalmodel_only():
+    # digitalmodel-only input probes, not matched cases.
+    # Simple span, int32 span, EI and load; beam_cases.Span casts to float.
     ours = beam_case(
         "simple.center", np.int32(8000), np.int32(2_000_000_000), np.int32(16)
     )
@@ -896,11 +1109,15 @@ def test_numpy_int32_inputs_digitalmodel_right_pynite_overflows():
         n_elements=40,
     )
     assert -bos.w.min() == pytest.approx(5 * 6 * 8000.0**4 / (384 * 2e9), rel=1e-9)
-    # PyNite multiplies the inputs in their own dtype: G J = 7.7e10 wraps in
-    # int32, so the tip twist is wrong in sign and magnitude, with only a
-    # RuntimeWarning. An adapter must cast inputs to float.
-    theirs = _int_cantilever(np.int32)
-    assert theirs["twist"] != pytest.approx(INT_CLOSED_FORM["twist"], rel=0.5)
+    # A product of int32 scalars formed by the caller wraps before
+    # digitalmodel sees it: EI = 4e14 mod 2**32 = 1,105,788,928, so the
+    # midspan deflection is 5.12e15 / (6 * 1105788928) = 771696.3986 mm.
+    # No code can recover the lost bits.
+    with np.errstate(over="ignore"):
+        wrapped = np.int32(INT_E) * np.int32(INT_IZ)
+    assert int(wrapped) == 1_105_788_928
+    lost = _ours_int_cantilever(np.int32, wrapped)
+    assert lost["v mid"] == pytest.approx(771696.3986, rel=1e-9)
 
 
 # --------------------------------------------------------------------------
@@ -949,7 +1166,8 @@ def main() -> None:
     )
     print("inclined", pynite_inclined_cantilever())
     for cast in (np.int64, np.int32):
-        print(cast.__name__, _int_cantilever(cast), "closed form", INT_CLOSED_FORM)
+        print(cast.__name__, _int_cantilever(cast)[0], "closed form", INT_CLOSED_FORM)
+    print("int32 repro", int32_overflow_repro())
 
 
 if __name__ == "__main__":
