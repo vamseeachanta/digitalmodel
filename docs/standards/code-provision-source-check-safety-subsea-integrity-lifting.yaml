@@ -1,0 +1,290 @@
+# Multi-source check of unconfirmed code provisions, part 6: safety and
+# seismic, subsea (production systems, intervention and lifting), asset
+# integrity and RBI, and lifting. Observed 23 Dec 2026.
+#
+# One row per provision that the source files or their agent packs mark
+# unverified, unconfirmed, "not verified" or "workbook value not checked", in
+# this scope. No record of src/digitalmodel/citations/edition_evidence.yaml is
+# in this scope (its records are structural, fatigue, mooring, pile-soil,
+# towing and ABS fatigue, covered by parts 1 to 3).
+#
+# Out of scope here (other parts): pipelines, risers, flexible pipe, VIV,
+# on-bottom stability, mooring (part 2); geotechnical, mudmats and piles
+# (part 3); hydrostatics and hull wastage (part 4); corrosion and storage
+# tanks to API 650 (part 5). Nothing to check: rbi_screening.py holds no API
+# RP 580 or 581 values (it says so); no DNV-RP-G101 or ISO 19901 value in this
+# scope is marked unconfirmed.
+#
+# Rules followed: public sources only (standards bodies' catalogue pages,
+# previews, addenda and change notes; regulators; government; publishers;
+# peer-reviewed papers; university pages); no unofficial copy of a standard
+# was used (copies on document-sharing sites were skipped); values and
+# locators only, no text of a standard is reproduced. No number in the code is
+# changed here: where a source disagrees, an issue holds the evidence.
+#
+# verdict
+#   confirmed  two or more independent public sources agree with the value,
+#              and with the clause and edition where the code states them.
+#              Where the code states only a standard name, ``confirmed_scope``
+#              says what was established (for example the current edition)
+#   issue      a public source disagrees with the value, clause, edition or
+#              the way the code applies the value; the issue named in
+#              ``issue`` holds the evidence
+#   assumed    could not be confirmed from two public sources; ``tried`` says
+#              what was searched or fetched and why it failed
+# kind (of each source): standards-body, regulator, government, publisher,
+#   peer-reviewed, university, operator-open-source, manufacturer (weak)
+#
+# A value confirmed without its clause stays assumed when the code states the
+# clause. A source that matches only part of a provision (a later edition, a
+# different document, a more conservative variant) is not counted as
+# agreement; the row says so.
+#
+# checks (optional, per row): arithmetic behind a finding, as an expression in
+# sqrt, log (natural), log10, min, max and numbers only, and the value it
+# gives (rounded as shown).
+# tests/citations/test_provision_source_check_safety_subsea.py recomputes
+# every check and the verdict counts in ``meta``.
+
+meta:
+  observed_on: "2026-12-23"
+  scope: safety and seismic, subsea, asset integrity and RBI, lifting
+  part: 6
+  counts: {provisions: 21, confirmed: 8, issue: 3, assumed: 10}
+
+provisions:
+  # ------------------------------------------------------------ safety: NORSOK S-DP-001 Rev. 2 (1996)
+  - id: safety.sdp001.supply_vessel_collision_energy
+    file: src/digitalmodel/technical_safety/data/technical_safety_criteria.yml
+    provision: "NORSOK S-DP-001 Rev. 2 (1996) cl. 8.1: supply vessel collision energy 14 MJ (superseded, tests only)"
+    verdict: assumed
+    finding: "The value is confirmed: 14 MJ is the beam (side) impact of a 5000 t supply vessel at 2 m/s, with 11 MJ for bow or stern, a rule that goes back to Norwegian regulator rules of about 1980 to 1984, not to NORSOK. The edition exists (Standard Norge: edition 2, January 1996, withdrawn 1 January 2000, superseded by NORSOK S-001:2000). No public source ties the value to clause 8.1 of the 1996 text, so the row stays assumed."
+    sources:
+      - {title: "Marine Operations: 500m Safety Zone", publisher: "Marine Safety Forum", year: 2017, url: "https://www.marinesafetyforum.org/wp-content/uploads/2018/08/Marine-Operations-500m-zone-guidance.pdf", locator: "p. 4, text and energy table", value: "5000 t at 2 m/s: 14.0 MJ beam, 11.0 MJ bow/stern", kind: publisher}
+      - {title: "Amdahl and Johansen, High-energy ship collision with jacket legs, ISOPE 2001", publisher: "NTNU (author page)", year: 2001, url: "https://jamda.folk.ntnu.no/ship-collison-jacket-leg.pdf", locator: "p. 1, introduction", value: "5000 t at 2 m/s: 14 MJ beam, 11 MJ bow/stern (regulator rule of 1984)", kind: university}
+      - {title: "Moan, Amdahl and Ersdal, Assessment of ship impact risk to offshore structures - new NORSOK N-003 guidelines, Marine Structures 63:480-494 (record)", publisher: "Elsevier (British Library record)", year: 2018, url: "https://eld.bl.uk/catalog/100074110640_0x000001", locator: "abstract", value: "11 MJ head-on, 14 MJ side, unchanged since about 1980 (shares an author with the 2001 paper)", kind: peer-reviewed}
+      - {title: "NORSOK S-DP-001:1996 Design principles - Technical safety", publisher: "Standard Norge", year: 1996, url: "https://online.standard.no/en/norsok-s-dp-001-1996", locator: "catalogue record", value: "edition 2, January 1996; withdrawn 2000-01-01; superseded by NORSOK S-001:2000", kind: standards-body}
+    tried: "HSE RR220 and HSE fire and explosion pages returned 404; DNV-RP-C204 2019 and 2021 need sign-in; copies on sharing sites skipped; no public text of S-DP-001:1996"
+  - id: safety.sdp001.riser_collision_energy
+    file: src/digitalmodel/technical_safety/data/technical_safety_criteria.yml
+    provision: "NORSOK S-DP-001 Rev. 2 (1996) cl. 7.8: riser collision energy 14 MJ (superseded, tests only)"
+    verdict: assumed
+    finding: "No public source gives 14 MJ as a riser-protection design energy or ties it to clause 7.8. The Marine Safety Forum guidance names vulnerable risers but gives no energy; riser-guard studies found use other energies."
+    sources: []
+    tried: "searches for riser protection supply vessel 14 MJ and S-DP-001 7.8; the only hits for the clause were this repository's own issue #3821 and PR #3824, which are not sources"
+  - id: safety.sdp001.jet_fire_peak
+    file: [src/digitalmodel/technical_safety/data/technical_safety_criteria.yml, src/digitalmodel/technical_safety/fire_heat_load.py]
+    provision: "NORSOK S-DP-001 Rev. 2 (1996) cl. 11.3 step 3: jet fire peak incident heat flux 250 kW/m2 (superseded, tests only)"
+    verdict: assumed
+    finding: "250 kW/m2 appears in later documents, but in different senses: OEUK gives 250 kW/m2 total heat flux for a 1 kg/s high-pressure gas jet (350 for more than 30 kg/s); a supplier reads NORSOK S-001 as 250 kW/m2 local peak at the 0.1 kg/s lower reference; Bjorge et al. read S-001 edition 4 (2008) as 350 kW/m2 for jet fires and 250 for pool fires. None addresses the 1996 clause 11.3, and later S-001 editions treat 250 as the small-leak value, not the jet fire peak. Edition-dependent; no confirmation for the 1996 text."
+    sources:
+      - {title: "Fire and Explosion Guidance, Issue 2", publisher: "Oil & Gas UK", year: 2018, url: "https://oeuk.org.uk/wp-content/uploads/2022/11/OEUK-Fire-and-Explosion-Guidelines-Issue-2.pdf", locator: "p. 61, Table 3, high pressure gas jet fires", value: "180/250/300/350 kW/m2 at 0.1/1/10/>30 kg/s", kind: publisher}
+      - {title: "Bjorge et al., Study of industrial grade thermal insulation as passive fire protection up to 1200 degC, Safety 4(3):41", publisher: MDPI, year: 2018, url: "https://www.mdpi.com/2313-576X/4/3/41/htm", locator: "section 2.2", value: "jet 350 kW/m2, pool 250 kW/m2 (NORSOK S-001 edition 4, 2008)", kind: peer-reviewed}
+      - {title: "Fire Integrity of Process Systems", publisher: "Petrell AS", year: 2026, url: "https://petrell.no/wp-content/uploads/2026/08/Fire_Integrity_of_Process_Systems_Final235.pdf", locator: "p. 4", value: "S-001 local peak 250 kW/m2 at 0.1 kg/s lower reference", kind: manufacturer}
+    tried: "HSE fire and explosion strategy issue 1 cites S-001 Rev. 3 (2000) but gives no flux; DiVA thesis blocked; copies on sharing sites skipped"
+  - id: safety.sdp001.move_off_distance
+    file: src/digitalmodel/technical_safety/data/technical_safety_criteria.yml
+    provision: "NORSOK S-DP-001 Rev. 2 (1996) cl. 12.7 and 12.5 item 6: move-off distance 150 m (superseded, tests only)"
+    verdict: assumed
+    finding: "No public source gives a 150 m move-off distance for S-DP-001 or any later document."
+    sources: []
+    tried: "searches for flotel and mobile unit move-off 150 m and 10 min found only regulator gangway investigation reports without figures; the regulator's facilities guidelines contain no move-off value"
+  - id: safety.sdp001.move_off_time
+    file: src/digitalmodel/technical_safety/data/technical_safety_criteria.yml
+    provision: "NORSOK S-DP-001 Rev. 2 (1996) cl. 12.7 and 12.5 item 6: move-off time 600 s (10 min) (superseded, tests only)"
+    verdict: assumed
+    finding: "No public source gives 600 s (10 min)."
+    sources: []
+    tried: "as safety.sdp001.move_off_distance"
+  - id: safety.sdp001.fire_water_pumps
+    file: src/digitalmodel/foam_system/data/fire_water_pump_criteria.yml
+    provision: "NORSOK S-DP-001 Rev. 2 (1996) cl. 11.5: two independent fire-water pump systems, each 100 % capacity (superseded, tests only)"
+    verdict: assumed
+    finding: "The regulator sets a performance requirement and gives no pump count or capacity fraction: firewater from fire pumps or another independent supply, with enough capacity when parts are out of service; the guideline sizes capacity as the largest fire area plus the largest adjacent area and refers to NORSOK S-001. This neither confirms nor contradicts 2 x 100 %."
+    sources:
+      - {title: "Facilities Regulations section 36, Firewater supply, with guideline", publisher: "Havtil", year: 2025, url: "https://www.havtil.no/en/regulations/all-acts/the-facilities-regulations3/V/36/", locator: "section 36 and guideline", value: "no pump count or percent capacity", kind: regulator}
+      - {title: "Guidelines regarding the Facilities Regulations", publisher: "Havtil", year: 2023, url: "https://www.havtil.no/contentassets/85219a8bda32464a97e024d6be29cdba/innretningsforskriften_veiledning_e-2.pdf", locator: "p. 25, re section 36; p. 50 cites NORSOK S-001 edition 6, November 2020", value: "largest fire area plus largest adjacent area", kind: regulator}
+    tried: "OEUK Issue 2 p. 206 (8.7.4) names firewater pumps without a redundancy figure"
+
+  # ------------------------------------------------------------ safety: IEC 61511 / 61508
+  - id: safety.iec61511.bpcs_max_rrf
+    file: src/digitalmodel/asset_integrity/safety_case/data/lopa_criteria.yml
+    provision: "IEC 61511-1 (2016): risk reduction claimed for one BPCS protection layer at most 10 (PFD >= 0.1), clause 9.4.2 (as commonly cited)"
+    verdict: issue
+    issue: "#6192"
+    finding: "Value confirmed: edition 2 (2016) gives the BPCS claim as at most 10, edition 1 (2003) as less than 10. Clause contradicted: in the 2016 edition the BPCS-as-a-protection-layer requirements are clause 9.3 and 9.4 is common cause failure; 9.4.2 is the edition 1 numbering. One source places the limit at 9.3.4; the exact 2016 sub-clause is not settled."
+    sources:
+      - {title: "IEC 61511-1 Ed. 2.0 (2016-02) preview", publisher: "IEC (preview hosted by VDE Verlag)", year: 2016, url: "https://assets.vde-verlag.de/iec-normen/preview-pdf/info_iec61511-1%7Bed2.0%7Db.pdf", locator: "p. 2, contents", value: "9.3 basic process control system as a protection layer; 9.4 common cause failure", kind: standards-body}
+      - {title: "IEC 61511 edition 2 and what it means for the process industry, Hazards 26, SS161 paper 15", publisher: IChemE, year: 2016, url: "https://www.icheme.org/media/11752/hazards-26-paper-15-iec-61511-functional-safety-in-the-process-industry-the-long-awaited-iec-61511-edition-2-and-what-it-means-for-the-process-industry.pdf", locator: "p. 4, BPCS as a protection layer (clause 9.3.4)", value: "edition 1 < 10; edition 2 <= 10", kind: publisher}
+      - {title: "IEC 61511 2nd edition changes (Pacanins)", publisher: "Chemical Institute of Canada (CSChE 2017)", year: 2017, url: "https://www.cheminst.ca/wp-content/uploads/2019/04/207-New-Updated-International-CSChE2017.pdf", locator: "slide p. 37", value: "BPCS claim <= 10", kind: publisher}
+      - {title: "Summers, Safety controls, alarms and interlocks as IPLs, Process Safety Progress", publisher: "SIS-TECH (author copy)", year: 2013, url: "https://sis-tech.com/wp-content/uploads/2013/09/PSP-published-SCAI.pdf", locator: "pp. 8-9", value: "not greater than 10, clause 9.4.2 (edition 1)", kind: peer-reviewed}
+  - id: safety.iec61508.sil_bands_low_demand
+    file: [src/digitalmodel/subsea/hipps/sil_analysis.py, src/digitalmodel/subsea/hipps/docs/agent-pack.md]
+    provision: "Low-demand SIL bands SIL1 1e-2 to 1e-1, SIL2 1e-3 to 1e-2, SIL3 1e-4 to 1e-3, SIL4 1e-5 to 1e-4 (lower bound inclusive), IEC 61508-1:2010 Table 2 and IEC 61511-1 Table 4"
+    verdict: confirmed
+    finding: "The four bands, inclusive at the lower edge, are given by two independent publications; the IEC previews confirm both table numbers and titles. RRF = 1/PFDavg is a definition and is not covered by this verdict."
+    sources:
+      - {title: "IEC 61508-1 Ed. 2.0 (2010-04) preview", publisher: "IEC (preview hosted by VDE Verlag)", year: 2010, url: "https://www.vde-verlag.de/iec-normen/preview-pdf/info_iec61508-1%7Bed2.0%7Db.pdf", locator: "p. 3 contents (Table 2, standard p. 33); p. 8 introduction", value: "Table 2 = safety integrity levels, target failure measures, low demand mode; lower limit PFDavg 1e-5", kind: standards-body}
+      - {title: "IEC 61511-1 Ed. 2.0 (2016-02) preview", publisher: "IEC (preview hosted by VDE Verlag)", year: 2016, url: "https://www.vde-verlag.de/iec-normen/preview-pdf/info_iec61511-1%7Bed2.0%7Db.pdf", locator: "p. 4 contents (Table 4, standard p. 47)", value: "Table 4 = safety integrity requirements: PFDavg", kind: standards-body}
+      - {title: "070 Application of IEC 61508 and IEC 61511 in the Norwegian petroleum industry, Rev. 04", publisher: "Offshore Norge", year: 2020, url: "https://www.offshorenorge.no/contentassets/adc7e1512f90400cb7fe9f314600bed6/070-version-4-2020-final.pdf", locator: "Table 8.1, PDF p. 39", value: "SIL4 >=1e-5 to <1e-4; SIL3 >=1e-4 to <1e-3; SIL2 >=1e-3 to <1e-2; SIL1 >=1e-2 to <1e-1", kind: publisher}
+      - {title: "SIL determination for high demand mode (ABB Consulting), Hazards 24, SS159 paper 18", publisher: IChemE, year: 2014, url: "https://www.icheme.org/media/8914/xxiv-paper-18.pdf", locator: "p. 2, Table 3, low demand mode", value: "SIL1 >=1e-2 to <1e-1; SIL2 >=1e-3 to <1e-2; SIL3 >=1e-4 to <1e-3; SIL4 >=1e-5 to <1e-4", kind: publisher}
+  - id: safety.iec61508_6.pfd_1oo1
+    file: src/digitalmodel/subsea/hipps/sil_analysis.py
+    provision: "PFDavg(1oo1) = lambda_DU * TI / 2, IEC 61508-6 Annex B simplified equations (no sub-clause stated)"
+    verdict: confirmed
+    finding: "NTNU gives the Annex B form PFD = lambda_DU (TI/2 + MRT) + lambda_DD MTTR, which reduces to lambda_DU TI/2 with MRT, MTTR and detected failures neglected; Offshore Norge 070 gives lambda_DU TI/2 directly; the IEC 61508-6 contents place the 1oo1 block diagrams in Annex B."
+    checks:
+      - {what: "1oo1 example, lambda_DU 1e-6 /h, TI 8760 h", expr: "1e-6*8760/2", value: 0.00438}
+    sources:
+      - {title: "SIS book, chapter 8: PFD formulas in IEC 61508 (Lundteigen and Rausand)", publisher: NTNU, year: null, url: "https://ntnu.edu/documents/624876/1277046207/SIS+book+-+chapter+08+-+PFDavg+with+IEC+61508+formulas/0be9ac0d-7e57-4641-9043-7d2554c16cac", locator: "slides 8-9 and 19 (t_CE; 1oo1 row); undated slides", value: "PFD(1oo1) = lambda_D t_CE, t_CE = (lambda_DU/lambda_D)(TI/2 + MRT) + (lambda_DD/lambda_D) MTTR", kind: university}
+      - {title: "070 guideline Rev. 04", publisher: "Offshore Norge", year: 2020, url: "https://www.offshorenorge.no/contentassets/adc7e1512f90400cb7fe9f314600bed6/070-version-4-2020-final.pdf", locator: "Table D.2, PDF p. 163", value: "1oo1: lambda_DU TI/2", kind: publisher}
+      - {title: "IEC 61508-6 Ed. 2.0 (2010) preview", publisher: "IEC (preview hosted by VDE Verlag)", year: 2010, url: "https://www.vde-verlag.de/iec-normen/preview-pdf/info_iec61508-6%7Bed2.0%7Db.pdf", locator: "p. 2 contents, Figures B.4 and B.5 (standard pp. 30-31)", value: "1oo1 block diagrams in Annex B", kind: standards-body}
+  - id: safety.iec61508_6.pfd_1oo2
+    file: src/digitalmodel/subsea/hipps/sil_analysis.py
+    provision: "PFDavg(1oo2) = ((1 - beta) lambda_DU)^2 TI^2 / 3 + beta lambda_DU TI / 2, IEC 61508-6 B.3.2.2.2 (MTTR and detected failures neglected)"
+    verdict: assumed
+    finding: "Form confirmed: the full Annex B 1oo2 expression, 2((1-beta_D) lambda_DD + (1-beta) lambda_DU)^2 t_CE t_GE + beta_D lambda_DD MTTR + beta lambda_DU (TI/2 + MRT), with t_CE = TI/2 and t_GE = TI/3 when lambda_DD = 0 and MTTR = MRT = 0, reduces to the code's form (NTNU). Offshore Norge 070 gives a more conservative variant without (1 - beta) on the independent term, so it is not counted as agreement. The clause number B.3.2.2.2 was not seen in any opened source, so the row stays assumed."
+    checks:
+      - {what: "1oo2 example, lambda_DU 1e-6 /h, TI 8760 h, beta 0.1", expr: "(0.9e-6*8760)**2/3 + 0.1*1e-6*8760/2", value: 0.000458719}
+      - {what: "reduction: 2 t_CE t_GE with t_CE = TI/2, t_GE = TI/3, per TI^2", expr: "2*(1/2)*(1/3)", value: 0.3333}
+    sources:
+      - {title: "SIS book, chapter 8 (Lundteigen and Rausand)", publisher: NTNU, year: null, url: "https://ntnu.edu/documents/624876/1277046207/SIS+book+-+chapter+08+-+PFDavg+with+IEC+61508+formulas/0be9ac0d-7e57-4641-9043-7d2554c16cac", locator: "slides 13-14, 19 and 22", value: "1oo2: 2 lambda^2 t_CE t_GE with t_GE using TI/3; CCF term beta lambda_DU (TI/2 + MRT); (1 - beta) on the independent part", kind: university}
+      - {title: "070 guideline Rev. 04", publisher: "Offshore Norge", year: 2020, url: "https://www.offshorenorge.no/contentassets/adc7e1512f90400cb7fe9f314600bed6/070-version-4-2020-final.pdf", locator: "Table D.2 and text, PDF p. 163", value: "1oo2: beta lambda_DU TI/2 + (lambda_DU TI)^2/3, stated as slightly conservative (partial match)", kind: publisher}
+    tried: "the one page naming B.3.2.2.2 (a semiconductor maker's blog) timed out three times; a BIS PDF failed to connect; copies on sharing sites skipped"
+
+  # ------------------------------------------------------------ seismic
+  - id: seismic.standard_gravity
+    file: [src/digitalmodel/seismic/spectrum.py, src/digitalmodel/seismic/readers/ascii.py, src/digitalmodel/seismic/readers/docs/agent-pack.md]
+    provision: "standard acceleration of gravity 9.80665 m/s2, CGPM (1901) conventional value (readers agent pack: provenance unverified)"
+    verdict: confirmed
+    finding: "The 3rd CGPM (1901), Declaration 2, item 3, gives 980.665 cm/s2; NIST SP 811 lists 9.80665 m/s2 as exact. NIST SP 330 repeats the BIPM text and so is not counted as independent."
+    checks:
+      - {what: "980.665 cm/s2 in m/s2", expr: "980.665/100", value: 9.80665}
+    sources:
+      - {title: "3rd CGPM (1901), Declaration 2: unit of mass, definition of weight, conventional value of gn", publisher: BIPM, year: 1901, url: "https://bipm.org/committees/cg/cgpm/3-1901/resolution-2", locator: "item 3", value: "980.665 cm/s2", kind: standards-body}
+      - {title: "NIST SP 811, Appendix B.8", publisher: NIST, year: 2008, url: "https://www.nist.gov/pml/special-publication-811/nist-guide-si-appendix-b-conversion-factors/nist-guide-si-appendix-b8", locator: "entry: acceleration of free fall, standard (gn)", value: "9.806 65 m/s2, exact", kind: government}
+      - {title: "NIST SP 330, Appendix 1", publisher: NIST, year: 2019, url: "https://www.nist.gov/pml/special-publication-330/sp-330-appendix-1", locator: "3rd CGPM 1901 entry", value: "980.665 cm/s2 (repeats BIPM)", kind: government}
+
+  # ------------------------------------------------------------ subsea
+  - id: subsea.capping_stack.daf
+    file: [src/digitalmodel/subsea/capping_stack/deployment.py, src/digitalmodel/subsea/capping_stack/docs/agent-pack.md]
+    provision: "capping-stack deployment dynamic amplification factor default 2.0, a representative splash-zone value (DNV-ST-N001 factor is sea-state dependent)"
+    verdict: assumed
+    finding: "No public source gives 2.0 as a default or bound for the in-water or splash-zone DAF. DNV-RP-H103 computes it case by case (DAF_conv = F_total / Mg); DNV-OS-H205 calls for a special investigation for lifts through water, and its minimum in-air factors run 1.03 to 1.25 for hook loads of 100 t and above. The code already calls 2.0 representative and overridable."
+    sources:
+      - {title: "DNV-RP-H103 Modelling and Analysis of Marine Operations, April 2011", publisher: DNV, year: 2011, url: "https://rules.dnv.com/docs/pdf/dnvpm/codes/docs/2011-04/RP-H103.pdf", locator: "4.4.2.1-4.4.2.2 p. 66; 4.4.4.3 p. 67", value: "DAF_conv = F_total/(Mg), sea-state dependent, no default", kind: standards-body}
+      - {title: "DNV-OS-H205 Lifting Operations (VMO Standard Part 2-5), April 2014", publisher: DNV, year: 2014, url: "https://rules.dnv.com/docs/pdf/dnvpm/codes/docs/2014-04/OS-H205.pdf", locator: "3.2.1.4 pp. 16-17; 3.2.2.4 and Table 3-1 p. 18", value: "through water: special investigation; in air 1.03 to 1.25 (SHL >= 100 t); no 2.0", kind: standards-body}
+    tried: "DNV(GL)-ST-N001 2016 to 2021 behind sign-in, 2023 PDF rejected; DNV-RP-H103 2017 is a replaced-by notice; no public capping-stack paper with a DAF"
+  - id: subsea.capping_stack.seawater_density
+    file: [src/digitalmodel/subsea/capping_stack/deployment.py, src/digitalmodel/subsea/capping_stack/docs/agent-pack.md]
+    provision: "seawater density 1025 kg/m3 for submerged weight"
+    verdict: assumed
+    finding: "1025 kg/m3 is DNV-RP-H103's normal value. DNV-RP-C205 gives 1025.9 kg/m3 at 15 degC and 35 permille (1024.7 at 20 degC), a rounding match, not an equal value. Both are DNV documents; as in part 2 (fluid.seawater_density) the value is a rounded design value with no independent second source."
+    checks:
+      - {what: "C205 15 degC value against 1025, percent", expr: "(1025.9-1025)/1025*100", value: 0.088}
+    sources:
+      - {title: "DNV-RP-H103, April 2011", publisher: DNV, year: 2011, url: "https://rules.dnv.com/docs/pdf/dnvpm/codes/docs/2011-04/RP-H103.pdf", locator: "3.4.2.18-3.4.2.19, p. 46", value: "1025 kg/m3 normally", kind: standards-body}
+      - {title: "DNV-RP-C205 Environmental Conditions and Environmental Loads, October 2010", publisher: DNV, year: 2010, url: "https://rules.dnv.com/docs/pdf/dnvpm/codes/docs/2010-10/RP-C205.pdf", locator: "App. F, Table F-1, p. 123", value: "1025.9 at 15 degC, 1024.7 at 20 degC (35 permille)", kind: standards-body}
+    tried: "DNV-RP-C205 2025 edition behind sign-in"
+  - id: subsea.control_systems.api17f_iso13628_6
+    file: src/digitalmodel/subsea/control_systems/reliability.py
+    provision: "API 17F / ISO 13628-6 named as references; edition and clause mapping unverified; no clause cited and no value shipped"
+    verdict: confirmed
+    confirmed_scope: "edition facts only; the code names no edition and ships no value"
+    finding: "API 17F is a Standard (Std), 5th edition, April 2023 (Subsea Production and Processing Control Systems), replacing the 2017 edition. ISO 13628-6:2006 (edition 2) was withdrawn on 8 December 2025 with no successor (its revision was abandoned), so it should not be cited as current."
+    sources:
+      - {title: "2025 Publications Catalog", publisher: API, year: 2025, url: "https://www.api.org/-/media/files/publications/2025-catalog/2025_pubs%20catalog.pdf", locator: "p. 34, Std 17F", value: "5th Edition, April 2023", kind: standards-body}
+      - {title: "API STD 17F:2023", publisher: "BSI Knowledge", year: 2023, url: "https://knowledge.bsigroup.com/products/standard-for-subsea-production-and-processing-control-systems", locator: "product record", value: "published 1 Apr 2023, current", kind: standards-body}
+      - {title: "API STD 17F version history", publisher: "Standard Norge", year: 2023, url: "https://online.standard.no/en/api-std-17f-5", locator: "version history", value: "Nov 2017 superseded; Apr 2023 published", kind: standards-body}
+      - {title: "ISO 13628-6:2006", publisher: "Standard Norge", year: 2025, url: "https://online.standard.no/en/iso-13628-6-2006", locator: "document information", value: "edition 2, 2006-05-10; withdrawn 2025-12-08; replaces the 2000 edition", kind: standards-body}
+      - {title: "ISO 13628-6:2006 life cycle", publisher: Genorma, year: 2025, url: "https://genorma.com/en/standards/iso-13628-6-2006/amp", locator: "life cycle", value: "withdrawn 2025-12-08; ISO/DIS 13628-6 abandoned", kind: publisher}
+    tried: "iso.org and the ANSI preview returned 403"
+  - id: subsea.manifolds.api17p
+    file: src/digitalmodel/subsea/manifolds/design_checks.py
+    provision: "API 17P named as the intended equipment reference; verified edition and clause-level load definitions unavailable; no value shipped"
+    verdict: confirmed
+    confirmed_scope: "edition facts only; the code names no edition and ships no value"
+    finding: "API RP 17P 2nd edition, January 2019; the 1st edition (2013) was tied to ISO 13628-15:2011, which was withdrawn on 8 December 2025. A third edition (May 2026) is listed by one catalogue only and is not confirmed."
+    sources:
+      - {title: "2025 Publications Catalog", publisher: API, year: 2025, url: "https://www.api.org/-/media/files/publications/2025-catalog/2025_pubs%20catalog.pdf", locator: "p. 35, RP 17P", value: "2nd Edition, 2019", kind: standards-body}
+      - {title: "API RP 17P records", publisher: "Standard Norge", year: 2026, url: "https://online.standard.no/en/api-rp-17p-4", locator: "document information", value: "January 2019 edition; ISO 13628-15:2011 adoption noted (1st edition)", kind: standards-body}
+      - {title: "ISO 13628-15:2011", publisher: "Standard Norge", year: 2025, url: "https://online.standard.no/en/iso-13628-15-2011", locator: "document information", value: "edition 1, 2011-09-15, withdrawn 2025-12-08", kind: standards-body}
+    tried: "Intertek and standards.ie returned 403; a BSI record listing 17P:2013 as current is stale against API's catalogue"
+  - id: subsea.rov.api17h
+    file: src/digitalmodel/subsea/rov/tool_library.py
+    provision: "API 17H named as the interface reference; edition and clause titles unverified; no rating shipped"
+    verdict: confirmed
+    confirmed_scope: "edition facts only; the code names no edition and ships no value"
+    finding: "API RP 17H 3rd edition, July 2019, with Errata 1 (December 2021). The regulator still incorporates the 2nd edition (June 2013, errata January 2014). ISO counterpart ISO 13628-8:2002, withdrawn 8 December 2025."
+    sources:
+      - {title: "2025 Publications Catalog", publisher: API, year: 2025, url: "https://www.api.org/-/media/files/publications/2025-catalog/2025_pubs%20catalog.pdf", locator: "p. 34, RP 17H", value: "3rd Edition, July 2019", kind: standards-body}
+      - {title: "API RP 17H", publisher: "Standard Norge", year: 2026, url: "https://online.standard.no/en/api-rp-17h-3", locator: "document information and history", value: "third edition; Errata 1 December 2021", kind: standards-body}
+      - {title: "30 CFR 250.198, documents incorporated by reference", publisher: "eCFR (BSEE)", year: 2026, url: "https://www.ecfr.gov/api/renderer/v1/content/enhanced/current/title-30?part=250&section=250.198", locator: "250.198(h), API RP 17H entry", value: "RP 17H 2nd edition, June 2013, errata January 2014", kind: regulator}
+    tried: "Techstreet and Accuris pages returned 403; whether the 1st edition was an identical ISO adoption was seen only in search snippets"
+
+  # ------------------------------------------------------------ lifting
+  - id: lifting.padeye.design_load_factors
+    file: [src/digitalmodel/lifting_lug/padeye_checks.py, src/digitalmodel/lifting_lug/docs/agent-pack.md]
+    provision: "api17d_padeye_design_load: single lift point 5 W LAF g; 2 to 4 points 3 W LAF g / ((n - 1) cos alpha), 'the DNV 2.7-1 sec. 4.2.3 form'; 5 and 3 with a separate LAF are workbook values not checked against an edition"
+    verdict: issue
+    issue: "#6193"
+    finding: "The factors are confirmed as a complete design force: 3Rg over (n - 1) pad eyes for 2 to 4 pad eyes, and 5Rg for a single pad eye, R the rating (maximum gross mass). No source applies an LAF on top, so the code's separate LAF departs from the rule, and an LAF between 0 and 1 is accepted and gives less than the rule. The locator 4.2.3 is the lifting load on the primary structure (2.5Rg) in the 2006 edition; the 2013 clause number is not confirmed. All sources descend from DNV 2.7-1 and MSC/Circ.860."
+    checks:
+      - {what: "single pad eye, R 10 t, 5Rg (N)", expr: "5*10000*9.80665", value: 490332.5}
+      - {what: "four pad eyes, R 10 t, 30 deg, 3Rg/((n-1) cos alpha) (N)", expr: "3*10000*9.80665/(3*sqrt(3)/2)", value: 113237.44}
+      - {what: "two pad eyes, R 10 t, 0 deg, with the code's accepted LAF 0.5 (N), against 3Rg = 294199.5", expr: "0.5*3*10000*9.80665", value: 147099.75}
+    sources:
+      - {title: "Guide for Certification of Offshore Containers", publisher: ABS, year: 2020, url: "https://ww2.eagle.org/content/dam/eagle/rules-and-guides/current/offshore/233_guide_for_certification_of_offshore_containers/offshore-containers-guide-feb20.pdf", locator: "Ch. 2 Sec. 3 2.4.1, printed pp. 37-38; R in 2-3/2.1.1, p. 35", value: "3Rg over (n-1) pad eyes, 2 <= n <= 4; single pad eye 5Rg; slings at most 45 deg", kind: publisher}
+      - {title: "Analisa perbandingan kekuatan profil padeye berdasarkan desain standar DNV dan BS-EN, J. Mechanical Design and Testing 3(2):103-117", publisher: "Universitas Gadjah Mada", year: 2021, url: "https://journal.ugm.ac.id/jmdt/article/download/60379/32255", locator: "p. 107, Eq. (2), citing DNV 2.7-1 (2013)", value: "F = 3Rg/((n-1) cos v); primary structure 2.5Rg (Eq. 1)", kind: peer-reviewed}
+      - {title: "Sample DNV 2.7-1 design report", publisher: SkyCiv, year: 2017, url: "https://skyciv.com/media/sample-reports/SkyCiv-Sample-DNV-2-7-1-Design-Report-Example-Standalone.pdf", locator: "pp. 4-5 (DNV 2.7-1, 2006)", value: "4.2.3 = lifting loads on the structure (2.5Rg)", kind: manufacturer}
+    tried: "DNV 2.7-1 2006 and 2013 not in DNV's public archive; DNVGL-ST-E271 2017 and 2021 download form 404, 2023 and 2024 PDFs rejected; copies on sharing sites skipped (the only place the single-pad-eye 5Rg showed for DNV itself)"
+  - id: lifting.api17d.hole_limits
+    file: [src/digitalmodel/lifting_lug/padeye_checks.py, src/digitalmodel/lifting_lug/docs/agent-pack.md]
+    provision: "api17d_hole_limits: hole diameter 1.03 to 1.06 x largest pin diameter, API Spec 17D 3rd edition (2021) Annex G; workbook values not checked against an edition"
+    verdict: assumed
+    finding: "API's free Addendum 1 shows the Annex G pad-eye equations but no 1.03 or 1.06. Different documents give about 1.06: ABS limits pin-to-hole clearance to 6 % of the pin diameter, and DNV-OS-H205 asks for a pin of at least 94 % of the hole diameter when out-of-plane load exceeds 10 %. No public source for 1.03."
+    checks:
+      - {what: "DNV-OS-H205 94 % pin rule as a hole/pin ratio", expr: "1/0.94", value: 1.0638}
+    sources:
+      - {title: "API Specification 17D 3rd edition, Addendum 1", publisher: API, year: 2022, url: "https://api.org/-/media/Files/Certification/Monogram-APIQR/0_API-Monogram-APIQR/Advisories-Updates/Addenda-Errata/API_Specification_17D_3rd_Edition_Addendum_1_20221214.pdf", locator: "PDF pp. 16-17: G.2.1, G.3.3.2 to G.3.3.5", value: "Annex G pad-eye equations; no 1.03 or 1.06 stated", kind: standards-body}
+      - {title: "Guide for Certification of Offshore Containers", publisher: ABS, year: 2020, url: "https://ww2.eagle.org/content/dam/eagle/rules-and-guides/current/offshore/233_guide_for_certification_of_offshore_containers/offshore-containers-guide-feb20.pdf", locator: "2-3/3.1.2, printed p. 38", value: "clearance at most 6 % of the pin diameter (different document)", kind: publisher}
+      - {title: "DNV-OS-H205 Lifting Operations, April 2014", publisher: DNV, year: 2014, url: "https://rules.dnv.com/docs/pdf/dnvpm/codes/docs/2014-04/OS-H205.pdf", locator: "App. B, B.2, pp. 43-44", value: "pin >= 94 % of hole diameter for >10 % out-of-plane load (different document)", kind: standards-body}
+    tried: "API catalogue and BSEE searches gave nothing on Annex G hole limits; the full 17D text is sold"
+
+  # ------------------------------------------------------------ asset integrity
+  - id: integrity.f101.h1_combined
+    file: src/digitalmodel/asset_integrity/circumferential_defect.py
+    provision: "DNV-RP-F101 Part A, single defect with pressure and longitudinal compression, 'Sec. 3.7.4': A_r = 1 - (d/t) theta, theta = c/(pi D), H1 form, P_corr,comp = P_corr H1, governing min(P_corr, P_corr,comp); never reports a pass (#1146)"
+    verdict: confirmed
+    confirmed_scope: "the H1 form, A_r, theta and the cap at P_corr, and the Sec. 3.7.4 locator for the January 2015 edition; from DNV's own texts only. The 2017, 2019 and 2021 editions were not opened. The code keeps its no-pass flag (#1146); nothing is changed here"
+    finding: "Both DNV editions opened give the code's H1 form, with the same signs and placement of terms, and cap P_corr,comp at P_corr, which the code applies through min(). The case is Sec. 4.3 in October 2010 and Sec. 3.7.4 in January 2015, so the locator holds for 2015. xi is the usage factor for longitudinal stress (Table 3-10: 0.90/0.85/0.80, and 0.75 for very high in 2015). The code's compression limit is where the H1 numerator reaches zero, not a stated RP limit. The user manual the code names as its source agrees but is not counted, being the code's own source."
+    checks:
+      - {what: "H1 numerator at sigma_L = -xi f_u A_r", expr: "1 + (-1)", value: 0.0}
+    sources:
+      - {title: "DNV-RP-F101 Corroded Pipelines, October 2010", publisher: DNV, year: 2010, url: "https://rules.dnv.com/docs/pdf/DNVPM/codes/docs/2010-10/RP-F101.pdf", locator: "Sec. 4.3 pp. 14-15; symbols pp. 8-9; Table 3-10 p. 13", value: "same H1 form; p_corr,comp not to exceed p_corr", kind: standards-body}
+      - {title: "DNV-RP-F101 Corroded Pipelines, January 2015", publisher: DNV, year: 2015, url: "https://rules.dnv.com/docs/pdf/dnvpm/codes/docs/2015-01/RP-F101.pdf", locator: "Sec. 3.7.4 pp. 30-31; Table 3-10 p. 27", value: "same H1 form; sigma_L < 0; p_corr,comp limited by p_corr", kind: standards-body}
+      - {title: "Sesam user manual RP-F101 v1.0 (the code's cited source)", publisher: "DNV GL Software", year: 2015, url: "https://sesam.dnv.com/download/userdocumentation/rp-f101-user-manual.pdf", locator: "Sec. 3.6, Tables 3-9 and 3-10, PDF pp. 13-14", value: "combined loading = Sec. 3.7.4 of the January 2015 RP; theta = c/(pi D)", kind: publisher}
+    tried: "May 2017 and September 2019 editions need sign-in; two MDPI papers do not reproduce H1; a regulator report archive and a thesis returned HTML; copies on sharing sites skipped"
+  - id: integrity.api653.annex_b_edition
+    file: [src/digitalmodel/asset_integrity/tank_settlement_workflow.py, src/digitalmodel/asset_integrity/tank_settlement.py]
+    provision: "API 653, 'requested sixth edition (2024), Annex B' settlement pointers and criteria, unverified; no acceptance value shipped"
+    verdict: issue
+    issue: "#6191"
+    finding: "No sixth edition exists. The current edition is the 5th, November 2014, with Addenda 1 to 4 (April 2018, May 2020, November 2023, July 2025) and Errata 1 and 2 (March 2020, February 2025); the regulator's June 2026 proposed rule names the same. Annex B is the settlement annex (API Body of Knowledge, B.2.3 to B.2.5), an API source only."
+    sources:
+      - {title: "API 653 Publications Effectivity Sheet, March to November 2027", publisher: "API ICP", year: 2026, url: "https://www.api.org/-/media/Files/Certification/ICP/ICP-Certification-Programs/653/2026%20files/March%202027_653_Publications%20Effectivity%20sheet_final.pdf", locator: "p. 1", value: "5th Ed., Nov 2014, Addenda 1 to 4, Errata 1 and 2", kind: standards-body}
+      - {title: "2025 Publications Catalog", publisher: API, year: 2025, url: "https://www.api.org/-/media/files/publications/2025-catalog/2025_pubs%20catalog.pdf", locator: "Std 653 entries", value: "5th Edition, November 2014", kind: standards-body}
+      - {title: "Pipeline Safety: breakout tank standards update, proposed rule, 91 FR 32919-32927, Docket PHMSA-2025-1271", publisher: "PHMSA (Federal Register)", year: 2026, url: "https://www.govinfo.gov/content/pkg/FR-2026-06-02/html/2026-10969.htm", locator: "III.A, p. 32921", value: "API Std 653, 5th edition, November 2014, addenda and errata through July 2025", kind: regulator}
+      - {title: "API 653 Body of Knowledge, March 2027", publisher: "API ICP", year: 2026, url: "https://www.api.org/-/media/Files/Certification/ICP/ICP-Certification-Programs/653/2026%20files/March%202027_653_BOK_final.pdf", locator: "item 6, settlement evaluation", value: "Annex B.2.3 to B.2.5, Figures B.6 to B.12", kind: standards-body}
+  - id: integrity.api579.part9_annex_crosswalk
+    file: src/digitalmodel/asset_integrity/part9_inspection.py
+    provision: "API 579-1/ASME FFS-1 (2016) Part 9 and (2007) Annexes C, D and E; annex crosswalk to later editions unverified; no value shipped"
+    verdict: confirmed
+    confirmed_scope: "edition and annex numbering facts only; no value is shipped"
+    finding: "Editions 2007, 2016 and December 2021 (API numbers 2021 the 4th). Part 9 is crack-like flaws in 2007, 2016 and 2021. The 2007 Annexes map to the 2016 and 2021 part annexes: C (stress intensity factors) to 9B, D (reference stress) to 9C, E (residual stress) to 9D. The two PVP papers share a lead author; ASME's 2021 contents and the Becht change summary are independent of them."
+    sources:
+      - {title: "API 579-1/ASME FFS-1 2021, table of contents", publisher: ASME, year: 2021, url: "https://www.asme.org/getmedia/5726e673-eb65-456e-913d-3d0dce0359ff/asme-ffs-1_2021_toc.pdf", locator: "contents", value: "December 2021; Part 5 local metal loss; Part 9 crack-like flaws; Annex 9B SIF, 9C reference stress, 9D residual stress", kind: standards-body}
+      - {title: "PVP2008-61796 and PVP2014-28451 (attached to Petition 593)", publisher: "ASME PVP, via California OSHSB", year: 2021, url: "https://www.dir.ca.gov/oshsb/documents/petition-593.pdf", locator: "PVP2008 Table 3; PVP2014 Tables 1 and 4", value: "2007 Annex C SIF, D reference stress, E residual stress; next edition Annex 9B, 9C, 9D", kind: peer-reviewed}
+      - {title: "Fitness-for-service API 579-1/ASME FFS-1: substantive changes to the 2016 edition", publisher: Becht, year: 2017, url: "https://becht.com/?p=989", locator: "Part 9 heading and annex notes", value: "old Annex E now Annex 9D; Part 9 crack-like flaws", kind: publisher}
+      - {title: "2025 Publications Catalog", publisher: API, year: 2025, url: "https://www.api.org/-/media/files/publications/2025-catalog/2025_pubs%20catalog.pdf", locator: "API 579-1 entry", value: "4th Edition, December 2021", kind: standards-body}
+    tried: "the E2G page returned 404; an ANSI blog returned 403; sharing-site annex lists skipped"

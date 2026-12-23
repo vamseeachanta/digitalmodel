@@ -1,6 +1,8 @@
 # LOPA credit limits for bow-tie analysis (#3841). Values only; no standard text.
 # No copy of IEC 61511-1 was held in the standards library when this file was
 # written, so the clause is the commonly cited one and the page is not established.
+# Multi-source check against public sources: docs/standards/code-provision-source-check-safety-subsea-integrity-lifting.yaml
+# (row safety.iec61511.bpcs_max_rrf). Value and status here are unchanged.
 schema_version: 1
 editions:
   iec_61511_1_2016:
