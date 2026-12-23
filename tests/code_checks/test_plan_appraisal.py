@@ -489,7 +489,8 @@ def test_tiny_demand_is_not_lost_to_underflow():
     packet["tolerance"] = 1e-5
     result = run_appraisal(packet)
     row = _row(result, "pressure_containment")
-    assert row["utilization"] == pytest.approx(2.2819914689903195e-16, rel=1e-12)
+    expected = 2.2819914689903195e-16
+    assert row["utilization"] == pytest.approx(expected, rel=1e-12, abs=0)
     assert row["discrepancy"] is True
     assert result["submission_agrees"] is False
 
@@ -505,4 +506,4 @@ def test_utilisation_is_exact_at_both_extremes(p_i, gamma, expected):
                 resistance_factors={"pressure_containment": gamma})
     )  # fmt: skip
     utilization = _row(result, "pressure_containment")["utilization"]
-    assert utilization == pytest.approx(expected, rel=1e-12)
+    assert utilization == pytest.approx(expected, rel=1e-12, abs=0)
