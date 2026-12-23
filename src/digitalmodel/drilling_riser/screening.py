@@ -1,5 +1,5 @@
 # ABOUTME: Deepwater drilling riser analysis calculations from OTC literature.
-# ABOUTME: Implements Gardner 1982 tension, Kim 1975 frequency, Grant 1977 fairing, Vandiver 1985 lock-in, Miller 1985 mud pressure, Imas SCR.
+# ABOUTME: Implements Gardner 1982 tension, pressure-shifted riser frequency, Grant 1977 fairing, Vandiver 1985 lock-in, Miller 1985 mud pressure, Imas SCR.
 
 """
 Deepwater Drilling Riser Analysis
@@ -30,6 +30,9 @@ _DEFAULT_STROUHAL: float = 0.2
 
 # Field unit conversion factor: psi = 0.052 * mud_weight_ppg * depth_ft
 _MUD_PRESSURE_FACTOR: float = 0.052
+
+# Standard gravity in ft/s^2 (9.80665 m/s^2 / 0.3048 m/ft)
+_G_FT_PER_S2: float = 9.80665 / 0.3048
 
 
 def gardner_bottom_tension(
@@ -101,47 +104,55 @@ def kim_natural_frequency_with_pressure(
 ) -> float:
     """Compute riser natural frequency accounting for internal/external pressure effects.
 
-    Per Kim (1975), pressure loads modify the effective axial tension in a riser,
-    which in turn shifts the natural frequency. The pressure-modified effective
-    tension is:
+    Pressure changes the effective axial tension of the riser by
 
       delta_T = (P_ext - P_int) * A_pipe
 
-    This tension change scales the natural frequency as:
+    For the first mode of a uniform pinned-pinned tensioned beam,
+    omega^2 = (pi/L)^2 * [(pi/L)^2 * EI + T] / m with m = W / (g * L). The
+    bracket is a reference force that ``fn_vacuum_hz`` already fixes:
 
-      fn_p = fn_vac * sqrt(1 + delta_T / (riser_weight / pi^2))
+      P_ref = (pi/L)^2 * EI + T = 4 * W * L * fn_vac^2 / g
 
-    The ratio delta_T / (W / pi^2) is lbf / lbf, dimensionless, so fn_p is in
-    the unit of fn_vac (Hz). ``riser_length_ft`` does not enter the
-    expression. A positive length and weight are required.
-    A negative radicand raises ValueError. The attribution of this
-    normalization to the paper is not established.
+    so a uniform tension change gives
+
+      fn_p = fn_vac * sqrt(1 + delta_T / P_ref)
+
+    P_ref is lbf * ft * s^-2 / (ft/s^2) = lbf, so the ratio is dimensionless
+    and fn_p is in Hz. Riser length enters through P_ref: a longer riser of
+    the same weight and vacuum frequency is less sensitive to pressure.
+    A negative radicand raises ValueError.
 
     Args:
-        fn_vacuum_hz: Natural frequency in vacuum (no pressure) in Hz,
-            positive.
+        fn_vacuum_hz: First-mode natural frequency without the pressure
+            change, in Hz, positive.
         internal_pressure_psi: Internal bore pressure in psi, zero or more.
         external_pressure_psi: External hydrostatic pressure in psi, zero or
             more.
         pipe_cross_section_in2: Pipe cross-sectional bore area, in²
             (square inches, inch²), zero or more.
-        riser_length_ft: Riser suspended length in feet, positive. Only
-            checked; the expression does not use it (assetutilities #325).
-        riser_weight_lbf: Total riser weight in lbf (used as modal mass
-            proxy), positive.
+        riser_length_ft: Riser length between the end supports in feet,
+            positive.
+        riser_weight_lbf: Riser weight in lbf used as the vibrating mass
+            (W = M * g; include contents and added mass in W when they
+            vibrate with the riser), positive.
 
     Returns:
         Natural frequency in Hz after pressure correction. Exactly 0.0 when
-        the net pressure force just cancels W / pi^2.
+        the net pressure force just cancels P_ref.
 
     Raises:
         ValueError: If an input is missing, NaN, infinite or outside the
             range above, naming it; or if the net internal pressure makes
-            1 + delta_T / (W / pi^2) negative, which means the riser has
-            buckled under the effective compression (assetutilities #325).
+            1 + delta_T / P_ref negative, which means the riser has buckled
+            under the effective compression (assetutilities #325).
 
-    Reference: attributed to Kim et al. (1975) in the module header; the
-    normalisation by W / pi^2 has not been checked against that paper.
+    Reference: derived here from the tensioned-beam frequency above
+    (digitalmodel #5895). The module header attributes this screen to
+    Kim et al. (1975), whose title ("Analysis of Simultaneous Wave Forces")
+    describes wave-force measurement; the paper text has not been checked
+    and is not established as the source. The earlier normalisation W / pi^2
+    had no length and no derivation.
     """
     _checks.require_positive("fn_vacuum_hz", fn_vacuum_hz)
     _checks.require_non_negative("internal_pressure_psi", internal_pressure_psi)
@@ -157,15 +168,17 @@ def kim_natural_frequency_with_pressure(
     # pipe_cross_section already in in^2)
     delta_tension_lbf = delta_pressure_psi * pipe_cross_section_in2
 
-    # Normalised stiffness change parameter
-    reference_axial = riser_weight_lbf / (math.pi**2)
+    # First-mode reference force P_ref = 4 W L f^2 / g (lbf), see docstring.
+    reference_axial = (
+        4.0 * riser_weight_lbf * riser_length_ft * fn_vacuum_hz**2 / _G_FT_PER_S2
+    )
     ratio = delta_tension_lbf / reference_axial
 
     radicand = 1.0 + ratio
     if radicand < 0.0:
         raise ValueError(
             "internal_pressure_psi exceeds external_pressure_psi by so much that "
-            f"1 + delta_T / (W / pi^2) = {radicand:.6g} is negative: the riser has "
+            f"1 + delta_T / P_ref = {radicand:.6g} is negative: the riser has "
             "buckled under the effective compression and has no real natural "
             "frequency (assetutilities #325)"
         )

@@ -6,6 +6,35 @@ import pytest
 
 from digitalmodel.drilling_riser import integrity, screening
 
+G = 9.80665 / 0.3048  # standard gravity, ft/s^2
+
+
+def _beam_frequency_hz(ei, tension, weight, length):
+    """First mode of a pinned-pinned tensioned beam, lbf-ft-s units."""
+    k = math.pi / length
+    mass_per_ft = weight / (G * length)
+    return k * math.sqrt((k**2 * ei + tension) / mass_per_ft) / (2 * math.pi)
+
+
+def test_kim_matches_tensioned_beam_with_shifted_tension():
+    # 30 psi net external pressure on 100 in² adds 3000 lbf of tension.
+    ei, tension, weight, length = 5e7, 2e4, 1e5, 300.0
+    f_vac = _beam_frequency_hz(ei, tension, weight, length)
+    expected = _beam_frequency_hz(ei, tension + 3000.0, weight, length)
+    got = screening.kim_natural_frequency_with_pressure(
+        f_vac, 0.0, 30.0, 100.0, length, weight
+    )
+    assert got == pytest.approx(expected, rel=1e-12)
+
+
+def test_kim_riser_length_changes_result():
+    # f = 0.5 Hz, W = 1000 lbf, L = 10 g ft: P_ref = 10000 lbf and
+    # delta_T = 30000 lbf, so the frequency doubles. Twice the length
+    # halves delta_T / P_ref (#5895).
+    kim = screening.kim_natural_frequency_with_pressure
+    assert kim(0.5, 0, 30, 1000, 10 * G, 1000) == pytest.approx(1.0)
+    assert kim(0.5, 0, 30, 1000, 20 * G, 1000) == pytest.approx(0.5 * math.sqrt(2.5))
+
 
 def test_field_units():
     # Two feet of 5 lbf/ft, 12 lbf BOP, then signed segment weights.
@@ -14,14 +43,12 @@ def test_field_units():
     assert screening.gardner_top_tension(-2, [5, -1]) == 2
     assert screening.berner_riser_effective_tension(10, 2, 3, 1) == 5
     assert screening.miller_mud_column_pressure(10, 1000) == 520
-    # Equal pressures cancel. The pressure difference of 1 psi on 1 in²
-    # cancels the reference force of 1 lbf in the second example.
+    # Equal pressures cancel. P_ref = 4 W L f^2 / g; with f = 0.5 Hz,
+    # W = g lbf and L = 1 ft it is 1 lbf, which 1 psi on 1 in² cancels.
     assert screening.kim_natural_frequency_with_pressure(2, 5, 5, 1, 10, 20) == 2
-    assert (
-        screening.kim_natural_frequency_with_pressure(2, 1, 0, 1, 10, math.pi**2) == 0
-    )
+    assert screening.kim_natural_frequency_with_pressure(0.5, 1, 0, 1, 1, G) == 0
     with pytest.raises(ValueError, match="internal_pressure_psi"):
-        screening.kim_natural_frequency_with_pressure(2, 2, 0, 1, 10, math.pi**2)
+        screening.kim_natural_frequency_with_pressure(0.5, 2, 0, 1, 1, G)
 
 
 def test_response_scaling():
