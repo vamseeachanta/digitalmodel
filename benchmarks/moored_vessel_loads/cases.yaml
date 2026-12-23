@@ -2289,8 +2289,10 @@ cases:
     raises: '-'
   source:
     type: api_expectation
-    ref: 'API expectation, not a requirement of the source: the formula has no value for this
-      input and no cited source names a Python exception; the module contract is to raise ValueError.
+    ref: 'API expectation, not a requirement of the source: the Wang integral is finite here
+      (about 985,325 N sway at 40 m), but two 48 m beams at 40 m overlap, so the geometry is physically
+      invalid; the beam check in wang_passing_ship refuses it. No cited source names a Python exception;
+      the module contract is to raise ValueError.
       Formula source: Varyani, Krishnankutty & Vantorre, MARSIM''03 (2003), paper RC-33, Eqs. (2.4)-(2.6) deep water,
       (2.7)-(2.9) method of images, (2.13)-(2.14) parabolic sectional area; the equations of Wang (1975),
       J. Waterways Harbors Coastal Eng. Div. ASCE 101(WW3) 247'

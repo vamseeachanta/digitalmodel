@@ -262,6 +262,25 @@ def test_refusals_are_api_expectations():
         assert (case["source"]["type"] == "api_expectation") == is_refusal, case["id"]
 
 
+def test_overlap_refusal_does_not_claim_the_formula_has_no_value():
+    """Round 3 note: at 40 m the hulls overlap but the Wang integral is finite.
+
+    The refusal comes from the beam check, not from a missing formula value, so
+    the ref must say so; the reference quadrature confirms a finite sway.
+    """
+    case = next(c for c in CASES if c["id"] == "wang-overlapping-hulls-refused")
+    ref = case["source"]["ref"]
+    assert "has no value" not in ref
+    assert "beam check" in ref and "finite" in ref
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        _, sway, _ = reference.wang_reference(0.0, 40.0, 300.0, 750.0, 300.0, 750.0, 3.0, 1025.0)
+    assert np.isfinite(sway) and sway == pytest.approx(985_324.674, rel=1e-6)
+    for other in CASES:
+        if "raises" in other["expected"] and other["id"] != case["id"]:
+            assert "has no value" in other["source"]["ref"], other["id"]
+
+
 def test_wind_sources_cite_the_right_commentary_subsections():
     for case in CASES:
         ref = case["source"]["ref"]
