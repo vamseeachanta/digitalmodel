@@ -30,8 +30,6 @@ CASES = run.load_cases()
 
 # Case id -> issue for a known discrepancy (do not change the module here).
 KNOWN_GAPS: dict[str, str] = {
-    "turbine-density-correction-cut-in":
-        "#6019: PowerCurve.at_density keeps the reference power at the first table point",
 }
 
 SOURCE_TYPES = {"textbook", "standard", "published_table", "hand_calculation"}
