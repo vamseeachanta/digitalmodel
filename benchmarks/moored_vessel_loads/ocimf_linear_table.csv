@@ -1,10 +1,11 @@
 # SYNTHETIC coefficient table for the moored-vessel loads benchmark. These are
-# NOT OCIMF values. Every coefficient is linear in heading h (deg, 0-180) and
+# NOT OCIMF values. Heading h follows OCIMF (2010) Fig. 1: 0 deg from the stern,
+# 180 deg bow on, 90 deg starboard. Every coefficient is linear in h (deg, 0-180) and
 # displacement D (t), so the module's bilinear interpolation reproduces it
 # exactly and a force can be checked by hand:
 #   CXw = CXc = 1 - h/90;  CYw = h/180;  CMw = 0.1 - h/900;
 #   CYc = (h/180) (1 + D/1e6);  CMc = 0.05
-# Port headings (180-360 deg) are not tabulated; a hull symmetric about its
+# Port headings (180-360 deg, 270 = port beam) are not tabulated; a hull symmetric about its
 # centreline gives CX(360-h) = CX(h), CY(360-h) = -CY(h), CM(360-h) = -CM(h).
 vessel_type,displacement,heading,CXw,CYw,CMw,CXc,CYc,CMc
 synthetic_tanker,100000,0,1,0,0.1,1,0,0.05

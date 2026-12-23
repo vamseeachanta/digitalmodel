@@ -15,6 +15,7 @@
 #   tolerance    {rel: x} and/or {abs: x}; a key per output overrides
 #   units        unit of every input key and expected output ("-" = none)
 #   source       type: textbook | standard | published_table | hand_calculation
+#                | api_expectation (a refusal the module owes; no source names an exception)
 #                ref: the publication, by section or equation number only
 #   hand_calculation   the arithmetic behind the expected value
 #   assumed      true when the value could not be confirmed from two sources;
@@ -33,7 +34,14 @@
 # lbf/(ft2 kn2) and the Ch bands; areas are width x height at a centre height
 # above keel minus draft. OCIMF cases use a synthetic coefficient table
 # (ocimf_linear_table.csv, not OCIMF values) so that the force assembly,
-# interpolation and heading handling can be checked by hand.
+# interpolation and heading handling can be checked by hand. Headings follow
+# OCIMF (2010), Estimating the Environmental Loads on Anchoring Systems, Fig. 1
+# and worksheet items A2/B2: 0 deg is wind or current from the stern, 180 deg
+# bow on, 90 deg starboard beam, 270 deg port beam; so 45 deg is the starboard
+# quarter and 315 (= -45) deg the port quarter. +Fx points to the bow. The
+# synthetic hull has L_BP = LOA = 320 m, beam 58 m, draught 20 m, so the
+# OCIMF current area L_BP x T = 6400 m2 is fixed by the case inputs, not by
+# the module's choice of length.
 
 cases:
 - id: wang-sway-deep-abeam
@@ -108,7 +116,7 @@ cases:
   expected:
     surge: 0.0
   tolerance:
-    abs: 1.0
+    abs: 1.0e-6
   units:
     stagger: m
     separation: m
@@ -125,7 +133,7 @@ cases:
   hand_calculation: 'Nested adaptive quadrature (reference_wang.py, epsrel 1e-11) of the raw double integral:
     L1 300, A1 750, L2 300, A2 750, xi 0, eta 100, U 3, rho 1025. X = 0.000000e+00, Y = 2.198959e+05,
     N = 0.000000e+00. Equal fore-aft symmetric hulls abeam: surge is odd in stagger, so X(0) = 0 (abs
-    tolerance 1 N against a 5.5e4 N peak).'
+    tolerance 1e-6 N, round-off only, against a 5.5e4 N peak).'
   wang_reference:
     xi: 0.0
     eta: 100.0
@@ -158,7 +166,7 @@ cases:
   expected:
     yaw: 0.0
   tolerance:
-    abs: 100.0
+    abs: 1.0e-3
   units:
     stagger: m
     separation: m
@@ -174,8 +182,8 @@ cases:
       J. Waterways Harbors Coastal Eng. Div. ASCE 101(WW3) 247
   hand_calculation: 'Nested adaptive quadrature (reference_wang.py, epsrel 1e-11) of the raw double integral:
     L1 300, A1 750, L2 300, A2 750, xi 0, eta 100, U 3, rho 1025. X = 0.000000e+00, Y = 2.198959e+05,
-    N = 0.000000e+00. Yaw is odd in stagger for equal symmetric hulls, so N(0) = 0 (abs 100 N m against
-    a 8.5e6 N m peak).'
+    N = 0.000000e+00. Yaw is odd in stagger for equal symmetric hulls, so N(0) = 0 (abs 1e-3 N m, round-off
+    only, against a 8.5e6 N m peak).'
   wang_reference:
     xi: 0.0
     eta: 100.0
@@ -2128,10 +2136,12 @@ cases:
     density: kg/m3
     raises: '-'
   source:
-    type: hand_calculation
-    ref: Varyani, Krishnankutty & Vantorre, MARSIM'03 (2003), paper RC-33, Eqs. (2.4)-(2.6) deep water,
+    type: api_expectation
+    ref: 'API expectation, not a requirement of the source: the formula has no value for this
+      input and no cited source names a Python exception; the module contract is to raise ValueError.
+      Formula source: Varyani, Krishnankutty & Vantorre, MARSIM''03 (2003), paper RC-33, Eqs. (2.4)-(2.6) deep water,
       (2.7)-(2.9) method of images, (2.13)-(2.14) parabolic sectional area; the equations of Wang (1975),
-      J. Waterways Harbors Coastal Eng. Div. ASCE 101(WW3) 247
+      J. Waterways Harbors Coastal Eng. Div. ASCE 101(WW3) 247'
   hand_calculation: The force is undefined for NaN stagger; the call must refuse it rather than return
     a number.
 - id: wang-sway-nan-separation-refused
@@ -2163,10 +2173,12 @@ cases:
     density: kg/m3
     raises: '-'
   source:
-    type: hand_calculation
-    ref: Varyani, Krishnankutty & Vantorre, MARSIM'03 (2003), paper RC-33, Eqs. (2.4)-(2.6) deep water,
+    type: api_expectation
+    ref: 'API expectation, not a requirement of the source: the formula has no value for this
+      input and no cited source names a Python exception; the module contract is to raise ValueError.
+      Formula source: Varyani, Krishnankutty & Vantorre, MARSIM''03 (2003), paper RC-33, Eqs. (2.4)-(2.6) deep water,
       (2.7)-(2.9) method of images, (2.13)-(2.14) parabolic sectional area; the equations of Wang (1975),
-      J. Waterways Harbors Coastal Eng. Div. ASCE 101(WW3) 247
+      J. Waterways Harbors Coastal Eng. Div. ASCE 101(WW3) 247'
   hand_calculation: The force is undefined for NaN separation; the call must refuse it rather than return
     a number.
 - id: wang-sway-zero-separation-refused
@@ -2198,10 +2210,12 @@ cases:
     density: kg/m3
     raises: '-'
   source:
-    type: hand_calculation
-    ref: Varyani, Krishnankutty & Vantorre, MARSIM'03 (2003), paper RC-33, Eqs. (2.4)-(2.6) deep water,
+    type: api_expectation
+    ref: 'API expectation, not a requirement of the source: the formula has no value for this
+      input and no cited source names a Python exception; the module contract is to raise ValueError.
+      Formula source: Varyani, Krishnankutty & Vantorre, MARSIM''03 (2003), paper RC-33, Eqs. (2.4)-(2.6) deep water,
       (2.7)-(2.9) method of images, (2.13)-(2.14) parabolic sectional area; the equations of Wang (1975),
-      J. Waterways Harbors Coastal Eng. Div. ASCE 101(WW3) 247
+      J. Waterways Harbors Coastal Eng. Div. ASCE 101(WW3) 247'
   hand_calculation: The force is undefined for zero separation (hulls on one centreline; the kernel 1/eta^2
     is singular); the call must refuse it rather than return a number.
 - id: wang-sway-nan-velocity-refused
@@ -2233,10 +2247,12 @@ cases:
     density: kg/m3
     raises: '-'
   source:
-    type: hand_calculation
-    ref: Varyani, Krishnankutty & Vantorre, MARSIM'03 (2003), paper RC-33, Eqs. (2.4)-(2.6) deep water,
+    type: api_expectation
+    ref: 'API expectation, not a requirement of the source: the formula has no value for this
+      input and no cited source names a Python exception; the module contract is to raise ValueError.
+      Formula source: Varyani, Krishnankutty & Vantorre, MARSIM''03 (2003), paper RC-33, Eqs. (2.4)-(2.6) deep water,
       (2.7)-(2.9) method of images, (2.13)-(2.14) parabolic sectional area; the equations of Wang (1975),
-      J. Waterways Harbors Coastal Eng. Div. ASCE 101(WW3) 247
+      J. Waterways Harbors Coastal Eng. Div. ASCE 101(WW3) 247'
   hand_calculation: The force is undefined for NaN velocity; the call must refuse it rather than return
     a number.
 - id: wang-overlapping-hulls-refused
@@ -2272,10 +2288,12 @@ cases:
     beams: m
     raises: '-'
   source:
-    type: hand_calculation
-    ref: Varyani, Krishnankutty & Vantorre, MARSIM'03 (2003), paper RC-33, Eqs. (2.4)-(2.6) deep water,
+    type: api_expectation
+    ref: 'API expectation, not a requirement of the source: the formula has no value for this
+      input and no cited source names a Python exception; the module contract is to raise ValueError.
+      Formula source: Varyani, Krishnankutty & Vantorre, MARSIM''03 (2003), paper RC-33, Eqs. (2.4)-(2.6) deep water,
       (2.7)-(2.9) method of images, (2.13)-(2.14) parabolic sectional area; the equations of Wang (1975),
-      J. Waterways Harbors Coastal Eng. Div. ASCE 101(WW3) 247
+      J. Waterways Harbors Coastal Eng. Div. ASCE 101(WW3) 247'
   hand_calculation: Two 48 m beams need a centreline separation above (48 + 48)/2 = 48 m; 40 m means the
     hulls overlap.
 - id: wang-router-peak-sway-abeam
@@ -2446,8 +2464,6 @@ cases:
     yaw: 7459513.348
   tolerance:
     rel: 0.01
-    sway:
-      abs: 360.10651770142476
   units:
     moored_length_ft: ft
     passing_length_ft: ft
@@ -2468,7 +2484,9 @@ cases:
   hand_calculation: 'Wang forces by reference_wang.py with rho 1.9905 slug/ft3 (the PARSHIP value), L1
     600 ft, A1 = A2 = 4000 ft2, L2 650 ft, eta 250 ft, h 50 ft, xi 300 ft, U 10 ft/s: X 3.601065e+04 lbf,
     Y 4.452003e+02 lbf, N 7.459513e+06 lbf ft. Tolerance 0.01 covers PARSHIP''s 50-panel Simpson rule
-    and its PI = 3.1415279 (2e-5). 650 / 50 = 13 exactly: the Simpson step is whole.'
+    and its PI = 3.1415279 (2e-5). 650 / 50 = 13 exactly: the Simpson step is whole. Sway is small here
+    (it changes sign between L2 = 642 and 645 ft) but the same 1 % relative limit applies: PARSHIP gives 445.1876 lbf,
+    0.0128 lbf (2.9e-5) off.'
   wang_reference:
     xi: 300.0
     eta: 250.0
@@ -2521,8 +2539,9 @@ cases:
   hand_calculation: 'Wang forces by reference_wang.py with rho 1.9905 slug/ft3 (the PARSHIP value), L1
     600 ft, A1 = A2 = 4000 ft2, L2 699 ft, eta 250 ft, h 50 ft, xi 300 ft, U 10 ft/s: X 3.671311e+04 lbf,
     Y 3.946373e+03 lbf, N 7.633484e+06 lbf ft. Tolerance 0.01 covers PARSHIP''s 50-panel Simpson rule
-    and its PI = 3.1415279 (2e-5). 699 / 50 = 13.98 but the legacy integer division gives a 13 ft step,
-    so the passing-ship integral is cut by 13/13.98 (7 %).'
+    and its PI = 3.1415279 (2e-5). 699 / 50 = 13.98 but PARSHIP floors twice: the Simpson weight spacing
+    (L2 // 50 = 13 ft, 1 - 13/13.98 = 7.010 % short) and each passing-hull station (i L2 // 50). Together
+    they leave surge 6.658 % low (34268.575 against 36713.106 lbf).'
   wang_reference:
     xi: 300.0
     eta: 250.0
@@ -2575,7 +2594,9 @@ cases:
   hand_calculation: 'Wang forces by reference_wang.py with rho 1.9905 slug/ft3 (the PARSHIP value), L1
     600 ft, A1 = A2 = 4000 ft2, L2 725 ft, eta 250 ft, h 50 ft, xi 300 ft, U 10 ft/s: X 3.695466e+04 lbf,
     Y 5.883787e+03 lbf, N 7.675833e+06 lbf ft. Tolerance 0.01 covers PARSHIP''s 50-panel Simpson rule
-    and its PI = 3.1415279 (2e-5). 725 / 50 = 14.5; integer division gives 14 (3.4 % short).'
+    and its PI = 3.1415279 (2e-5). 725 / 50 = 14.5; PARSHIP floors the Simpson weight spacing to 14 ft
+    (1 - 14/14.5 = 3.448 % short) and each passing-hull station (i L2 // 50). Together they leave surge
+    3.322 % low (35727.114 against 36954.664 lbf).'
   wang_reference:
     xi: 300.0
     eta: 250.0
@@ -2609,9 +2630,9 @@ cases:
   tolerance:
     rel: 0.01
     surge:
-      abs: 808.1148937600286
+      abs: 1.0e-6
     yaw:
-      abs: 484868.9362560172
+      abs: 1.0e-3
   units:
     moored_length_ft: ft
     passing_length_ft: ft
@@ -2631,8 +2652,10 @@ cases:
       J. Waterways Harbors Coastal Eng. Div. ASCE 101(WW3) 247
   hand_calculation: 'Wang forces by reference_wang.py with rho 1.9905 slug/ft3 (the PARSHIP value), L1
     600 ft, A1 = A2 = 4000 ft2, L2 1000 ft, eta 250 ft, h 50 ft, xi 0 ft, U 10 ft/s: X 0.000000e+00 lbf,
-    Y 8.081149e+04 lbf, N 0.000000e+00 lbf ft. Tolerance 0.01 covers PARSHIP''s 50-panel Simpson rule
-    and its PI = 3.1415279 (2e-5). 1000 / 50 = 20 exactly.'
+    Y 8.081149e+04 lbf, N 0.000000e+00 lbf ft. Tolerance 0.01 on sway covers PARSHIP''s 50-panel Simpson
+    rule and its PI = 3.1415279 (2e-5). 1000 / 50 = 20 exactly. Surge and yaw are zero by fore-aft symmetry
+    at xi = 0; their limits are round-off only (abs 1e-6 lbf and 1e-3 lbf ft; PARSHIP returns about 4e-13
+    lbf and 3e-10 lbf ft).'
   wang_reference:
     xi: 0.0
     eta: 250.0
@@ -2666,9 +2689,9 @@ cases:
   tolerance:
     rel: 0.01
     surge:
-      abs: 213.59980971095237
+      abs: 1.0e-6
     yaw:
-      abs: 128159.88582657142
+      abs: 1.0e-3
   units:
     moored_length_ft: ft
     passing_length_ft: ft
@@ -2688,8 +2711,10 @@ cases:
       J. Waterways Harbors Coastal Eng. Div. ASCE 101(WW3) 247
   hand_calculation: 'Wang forces by reference_wang.py with rho 1.9905 slug/ft3 (the PARSHIP value), L1
     600 ft, A1 = A2 = 4000 ft2, L2 600 ft, eta 250 ft, h 2000 ft, xi 0 ft, U 10 ft/s: X 0.000000e+00 lbf,
-    Y 2.135998e+04 lbf, N 0.000000e+00 lbf ft. Tolerance 0.01 covers PARSHIP''s 50-panel Simpson rule
-    and its PI = 3.1415279 (2e-5). Depth 2000 ft: images contribute little.'
+    Y 2.135998e+04 lbf, N 0.000000e+00 lbf ft. Tolerance 0.01 on sway covers PARSHIP''s 50-panel Simpson
+    rule and its PI = 3.1415279 (2e-5). Depth 2000 ft: images contribute little. Surge and yaw are zero by
+    fore-aft symmetry at xi = 0; their limits are round-off only (abs 1e-6 lbf and 1e-3 lbf ft; PARSHIP
+    returns about 5e-13 lbf and 1.4e-10 lbf ft).'
   wang_reference:
     xi: 0.0
     eta: 250.0
@@ -2890,10 +2915,12 @@ cases:
     passing_midship_area_ft2: ft2
     raises: '-'
   source:
-    type: hand_calculation
-    ref: Varyani, Krishnankutty & Vantorre, MARSIM'03 (2003), paper RC-33, Eqs. (2.4)-(2.6) deep water,
+    type: api_expectation
+    ref: 'API expectation, not a requirement of the source: the formula has no value for this
+      input and no cited source names a Python exception; the module contract is to raise ValueError.
+      Formula source: Varyani, Krishnankutty & Vantorre, MARSIM''03 (2003), paper RC-33, Eqs. (2.4)-(2.6) deep water,
       (2.7)-(2.9) method of images, (2.13)-(2.14) parabolic sectional area; the equations of Wang (1975),
-      J. Waterways Harbors Coastal Eng. Div. ASCE 101(WW3) 247
+      J. Waterways Harbors Coastal Eng. Div. ASCE 101(WW3) 247'
   hand_calculation: A NaN stagger has no force; the call must refuse it.
 - id: parship-sweep-step-near-abeam
   function: digitalmodel.subsea.mooring_analysis.dynmoor:passing_ship_sweep
@@ -2919,7 +2946,7 @@ cases:
     sway_lb: 95675.65672
   tolerance:
     x_over_l:
-      abs: 0.005
+      abs: 0.0012
     sway_lb:
       rel: 0.01
   units:
@@ -2948,7 +2975,9 @@ cases:
       (NIST SP 811, Appendix B)
   hand_calculation: '6 kn = 6 x 1852/3600/0.3048 = 10.126859 ft/s. Step 119 is 118 s after the start at
     x/L = -2: x/L = (118 x 10.12686 - 1200)/600 = -0.008384. Wang sway at that stagger, h 50 ft: 9.567566e+04
-    lbf. The legacy 1.6888 ft/s per knot is 0.06 % high, inside the 1 % tolerance.'
+    lbf. The legacy 1.6888 ft/s per knot is 0.06 % high, inside the 1 % tolerance on sway; on position it
+    gives x/L = (118 x 6 x 1.6888 - 1200)/600 = -0.007216, 0.0011684 from the exact value, so the x/L limit
+    is abs 0.0012 (0.72 ft on 600 ft).'
   wang_reference:
     xi: -5.030621172353449
     eta: 250.0
@@ -2973,9 +3002,10 @@ cases:
     ch: '-'
   source:
     type: standard
-    ref: 46 CFR 174.055(b) and Table 174.055(a) (wind pressure k V^2 Ch Cs, k = 0.00338 lbf/(ft2 kn2),
-      Ch by height band above the waterline); ABS Commentary on the MODU Rules (2001), C 3-1-2/Table 1
-      and C 3-1-2/1.3.2 (same f and Ch to 350 ft)
+    ref: 46 CFR 174.055(b) and Table 174.055(a) (heeling moment H = k V^2 Ch Cs A h, k = 0.00338 lbf/(ft2
+      kn2), Ch by height band above the waterline; the force k V^2 Ch Cs A is H without the vertical lever
+      h); ABS Commentary on the MODU Rules (2001), C 3-1-2/1.3.2 Table 1 (same Ch bands to 350 ft) and C
+      3-1-2/1.3.3 (P = f Vk^2 Ch Cs, f = 0.00338 lbf/ft2 with Vk in kn)
   hand_calculation: '30 ft is in the 0-50 ft band: Ch = 1.00.'
 - id: wind-ch-50ft-band-top
   function: digitalmodel.subsea.mooring_analysis.dynmoor:wind_height_coefficient
@@ -2991,10 +3021,11 @@ cases:
     ch: '-'
   source:
     type: standard
-    ref: 46 CFR 174.055(b) and Table 174.055(a) (wind pressure k V^2 Ch Cs, k = 0.00338 lbf/(ft2 kn2),
-      Ch by height band above the waterline); ABS Commentary on the MODU Rules (2001), C 3-1-2/Table 1
-      and C 3-1-2/1.3.2 (same f and Ch to 350 ft)
-  hand_calculation: '50 ft is the top of the 0-50 ft band (''not exceeding''): Ch = 1.00.'
+    ref: 46 CFR 174.055(b) and Table 174.055(a) (heeling moment H = k V^2 Ch Cs A h, k = 0.00338 lbf/(ft2
+      kn2), Ch by height band above the waterline; the force k V^2 Ch Cs A is H without the vertical lever
+      h); ABS Commentary on the MODU Rules (2001), C 3-1-2/1.3.2 Table 1 (same Ch bands to 350 ft) and C
+      3-1-2/1.3.3 (P = f Vk^2 Ch Cs, f = 0.00338 lbf/ft2 with Vk in kn)
+  hand_calculation: '50 ft is the top of the first band, h <= 50 ft: Ch = 1.00.'
 - id: wind-ch-50p5ft
   function: digitalmodel.subsea.mooring_analysis.dynmoor:wind_height_coefficient
   call: digitalmodel.subsea.mooring_analysis.dynmoor:wind_height_coefficient
@@ -3009,9 +3040,10 @@ cases:
     ch: '-'
   source:
     type: standard
-    ref: 46 CFR 174.055(b) and Table 174.055(a) (wind pressure k V^2 Ch Cs, k = 0.00338 lbf/(ft2 kn2),
-      Ch by height band above the waterline); ABS Commentary on the MODU Rules (2001), C 3-1-2/Table 1
-      and C 3-1-2/1.3.2 (same f and Ch to 350 ft)
+    ref: 46 CFR 174.055(b) and Table 174.055(a) (heeling moment H = k V^2 Ch Cs A h, k = 0.00338 lbf/(ft2
+      kn2), Ch by height band above the waterline; the force k V^2 Ch Cs A is H without the vertical lever
+      h); ABS Commentary on the MODU Rules (2001), C 3-1-2/1.3.2 Table 1 (same Ch bands to 350 ft) and C
+      3-1-2/1.3.3 (P = f Vk^2 Ch Cs, f = 0.00338 lbf/ft2 with Vk in kn)
   hand_calculation: '50.5 ft is over 50, in 50-100 ft: Ch = 1.10.'
 - id: wind-ch-100ft-band-top
   function: digitalmodel.subsea.mooring_analysis.dynmoor:wind_height_coefficient
@@ -3027,9 +3059,10 @@ cases:
     ch: '-'
   source:
     type: standard
-    ref: 46 CFR 174.055(b) and Table 174.055(a) (wind pressure k V^2 Ch Cs, k = 0.00338 lbf/(ft2 kn2),
-      Ch by height band above the waterline); ABS Commentary on the MODU Rules (2001), C 3-1-2/Table 1
-      and C 3-1-2/1.3.2 (same f and Ch to 350 ft)
+    ref: 46 CFR 174.055(b) and Table 174.055(a) (heeling moment H = k V^2 Ch Cs A h, k = 0.00338 lbf/(ft2
+      kn2), Ch by height band above the waterline; the force k V^2 Ch Cs A is H without the vertical lever
+      h); ABS Commentary on the MODU Rules (2001), C 3-1-2/1.3.2 Table 1 (same Ch bands to 350 ft) and C
+      3-1-2/1.3.3 (P = f Vk^2 Ch Cs, f = 0.00338 lbf/ft2 with Vk in kn)
   hand_calculation: '100 ft closes the 50-100 ft band: Ch = 1.10.'
 - id: wind-ch-175ft
   function: digitalmodel.subsea.mooring_analysis.dynmoor:wind_height_coefficient
@@ -3045,9 +3078,10 @@ cases:
     ch: '-'
   source:
     type: standard
-    ref: 46 CFR 174.055(b) and Table 174.055(a) (wind pressure k V^2 Ch Cs, k = 0.00338 lbf/(ft2 kn2),
-      Ch by height band above the waterline); ABS Commentary on the MODU Rules (2001), C 3-1-2/Table 1
-      and C 3-1-2/1.3.2 (same f and Ch to 350 ft)
+    ref: 46 CFR 174.055(b) and Table 174.055(a) (heeling moment H = k V^2 Ch Cs A h, k = 0.00338 lbf/(ft2
+      kn2), Ch by height band above the waterline; the force k V^2 Ch Cs A is H without the vertical lever
+      h); ABS Commentary on the MODU Rules (2001), C 3-1-2/1.3.2 Table 1 (same Ch bands to 350 ft) and C
+      3-1-2/1.3.3 (P = f Vk^2 Ch Cs, f = 0.00338 lbf/ft2 with Vk in kn)
   hand_calculation: '150-200 ft band: Ch = 1.30.'
 - id: wind-ch-275ft
   function: digitalmodel.subsea.mooring_analysis.dynmoor:wind_height_coefficient
@@ -3063,9 +3097,10 @@ cases:
     ch: '-'
   source:
     type: standard
-    ref: 46 CFR 174.055(b) and Table 174.055(a) (wind pressure k V^2 Ch Cs, k = 0.00338 lbf/(ft2 kn2),
-      Ch by height band above the waterline); ABS Commentary on the MODU Rules (2001), C 3-1-2/Table 1
-      and C 3-1-2/1.3.2 (same f and Ch to 350 ft)
+    ref: 46 CFR 174.055(b) and Table 174.055(a) (heeling moment H = k V^2 Ch Cs A h, k = 0.00338 lbf/(ft2
+      kn2), Ch by height band above the waterline; the force k V^2 Ch Cs A is H without the vertical lever
+      h); ABS Commentary on the MODU Rules (2001), C 3-1-2/1.3.2 Table 1 (same Ch bands to 350 ft) and C
+      3-1-2/1.3.3 (P = f Vk^2 Ch Cs, f = 0.00338 lbf/ft2 with Vk in kn)
   hand_calculation: '250-300 ft band: Ch = 1.43.'
 - id: wind-ch-349ft
   function: digitalmodel.subsea.mooring_analysis.dynmoor:wind_height_coefficient
@@ -3081,9 +3116,10 @@ cases:
     ch: '-'
   source:
     type: standard
-    ref: 46 CFR 174.055(b) and Table 174.055(a) (wind pressure k V^2 Ch Cs, k = 0.00338 lbf/(ft2 kn2),
-      Ch by height band above the waterline); ABS Commentary on the MODU Rules (2001), C 3-1-2/Table 1
-      and C 3-1-2/1.3.2 (same f and Ch to 350 ft)
+    ref: 46 CFR 174.055(b) and Table 174.055(a) (heeling moment H = k V^2 Ch Cs A h, k = 0.00338 lbf/(ft2
+      kn2), Ch by height band above the waterline; the force k V^2 Ch Cs A is H without the vertical lever
+      h); ABS Commentary on the MODU Rules (2001), C 3-1-2/1.3.2 Table 1 (same Ch bands to 350 ft) and C
+      3-1-2/1.3.3 (P = f Vk^2 Ch Cs, f = 0.00338 lbf/ft2 with Vk in kn)
   hand_calculation: '300-350 ft band: Ch = 1.48.'
 - id: wind-ch-numpy-int-120ft
   function: digitalmodel.subsea.mooring_analysis.dynmoor:wind_height_coefficient
@@ -3101,9 +3137,10 @@ cases:
     ch: '-'
   source:
     type: standard
-    ref: 46 CFR 174.055(b) and Table 174.055(a) (wind pressure k V^2 Ch Cs, k = 0.00338 lbf/(ft2 kn2),
-      Ch by height band above the waterline); ABS Commentary on the MODU Rules (2001), C 3-1-2/Table 1
-      and C 3-1-2/1.3.2 (same f and Ch to 350 ft)
+    ref: 46 CFR 174.055(b) and Table 174.055(a) (heeling moment H = k V^2 Ch Cs A h, k = 0.00338 lbf/(ft2
+      kn2), Ch by height band above the waterline; the force k V^2 Ch Cs A is H without the vertical lever
+      h); ABS Commentary on the MODU Rules (2001), C 3-1-2/1.3.2 Table 1 (same Ch bands to 350 ft) and C
+      3-1-2/1.3.3 (P = f Vk^2 Ch Cs, f = 0.00338 lbf/ft2 with Vk in kn)
   hand_calculation: 'numpy.int64(120): 100-150 ft band, Ch = 1.20.'
 - id: wind-ch-600ft
   function: digitalmodel.subsea.mooring_analysis.dynmoor:wind_height_coefficient
@@ -3152,10 +3189,13 @@ cases:
     height_ft: ft
     raises: '-'
   source:
-    type: standard
-    ref: 46 CFR 174.055(b) and Table 174.055(a) (wind pressure k V^2 Ch Cs, k = 0.00338 lbf/(ft2 kn2),
-      Ch by height band above the waterline); ABS Commentary on the MODU Rules (2001), C 3-1-2/Table 1
-      and C 3-1-2/1.3.2 (same f and Ch to 350 ft)
+    type: api_expectation
+    ref: 'API expectation, not a requirement of the source: the formula has no value for this
+      input and no cited source names a Python exception; the module contract is to raise ValueError.
+      Formula source: 46 CFR 174.055(b) and Table 174.055(a) (heeling moment H = k V^2 Ch Cs A h, k = 0.00338 lbf/(ft2
+      kn2), Ch by height band above the waterline; the force k V^2 Ch Cs A is H without the vertical lever
+      h); ABS Commentary on the MODU Rules (2001), C 3-1-2/1.3.2 Table 1 (same Ch bands to 350 ft) and C
+      3-1-2/1.3.3 (P = f Vk^2 Ch Cs, f = 0.00338 lbf/ft2 with Vk in kn)'
   hand_calculation: No band holds NaN; the call must refuse it.
 - id: wind-head-30kn
   function: digitalmodel.subsea.mooring_analysis.dynmoor:static_wind_force
@@ -3193,9 +3233,10 @@ cases:
     fy: lbf
   source:
     type: standard
-    ref: 46 CFR 174.055(b) and Table 174.055(a) (wind pressure k V^2 Ch Cs, k = 0.00338 lbf/(ft2 kn2),
-      Ch by height band above the waterline); ABS Commentary on the MODU Rules (2001), C 3-1-2/Table 1
-      and C 3-1-2/1.3.2 (same f and Ch to 350 ft)
+    ref: 46 CFR 174.055(b) and Table 174.055(a) (heeling moment H = k V^2 Ch Cs A h, k = 0.00338 lbf/(ft2
+      kn2), Ch by height band above the waterline; the force k V^2 Ch Cs A is H without the vertical lever
+      h); ABS Commentary on the MODU Rules (2001), C 3-1-2/1.3.2 Table 1 (same Ch bands to 350 ft) and C
+      3-1-2/1.3.3 (P = f Vk^2 Ch Cs, f = 0.00338 lbf/ft2 with Vk in kn)
   hand_calculation: 'Wind from the bow at 30 kn: frontal area 100 x 25 = 2500 ft2 centred 10 ft above
     the waterline (Ch 1.00), Cs 1.0. F = 0.00338 x 30^2 x 1.0 x 1.0 x 2500 = 7605.0000 lbf, pushing aft
     (negative surge). No lateral component.'
@@ -3244,9 +3285,10 @@ cases:
     fy: lbf
   source:
     type: standard
-    ref: 46 CFR 174.055(b) and Table 174.055(a) (wind pressure k V^2 Ch Cs, k = 0.00338 lbf/(ft2 kn2),
-      Ch by height band above the waterline); ABS Commentary on the MODU Rules (2001), C 3-1-2/Table 1
-      and C 3-1-2/1.3.2 (same f and Ch to 350 ft)
+    ref: 46 CFR 174.055(b) and Table 174.055(a) (heeling moment H = k V^2 Ch Cs A h, k = 0.00338 lbf/(ft2
+      kn2), Ch by height band above the waterline; the force k V^2 Ch Cs A is H without the vertical lever
+      h); ABS Commentary on the MODU Rules (2001), C 3-1-2/1.3.2 Table 1 (same Ch bands to 350 ft) and C
+      3-1-2/1.3.3 (P = f Vk^2 Ch Cs, f = 0.00338 lbf/ft2 with Vk in kn)
   hand_calculation: 'Wind on the beam (90 deg) at 50 kn: lateral 600 x 25 = 15000 ft2 centred 70 ft above
     the waterline (Ch 1.10). F = 0.00338 x 2500 x 1.10 x 15000 = 139425.0000 lbf, to port (negative sway).
     cos 90 deg leaves |fx| < 1e-6 lbf.'
@@ -3295,9 +3337,10 @@ cases:
     fy: lbf
   source:
     type: standard
-    ref: 46 CFR 174.055(b) and Table 174.055(a) (wind pressure k V^2 Ch Cs, k = 0.00338 lbf/(ft2 kn2),
-      Ch by height band above the waterline); ABS Commentary on the MODU Rules (2001), C 3-1-2/Table 1
-      and C 3-1-2/1.3.2 (same f and Ch to 350 ft)
+    ref: 46 CFR 174.055(b) and Table 174.055(a) (heeling moment H = k V^2 Ch Cs A h, k = 0.00338 lbf/(ft2
+      kn2), Ch by height band above the waterline; the force k V^2 Ch Cs A is H without the vertical lever
+      h); ABS Commentary on the MODU Rules (2001), C 3-1-2/1.3.2 Table 1 (same Ch bands to 350 ft) and C
+      3-1-2/1.3.3 (P = f Vk^2 Ch Cs, f = 0.00338 lbf/ft2 with Vk in kn)
   hand_calculation: '60 deg off the bow at 70 kn: fx = -8.4500 x 4900 x cos 60 = -20702.5000 lbf; fy =
     -55.7700 x 4900 x sin 60 = -236661.3602 lbf (frontal and lateral areas each take the component normal
     to them).'
@@ -3345,11 +3388,13 @@ cases:
     mz: lbf ft
   source:
     type: standard
-    ref: 46 CFR 174.055(b) and Table 174.055(a) (wind pressure k V^2 Ch Cs, k = 0.00338 lbf/(ft2 kn2),
-      Ch by height band above the waterline); ABS Commentary on the MODU Rules (2001), C 3-1-2/Table 1
-      and C 3-1-2/1.3.2 (same f and Ch to 350 ft)
+    ref: 46 CFR 174.055(b) and Table 174.055(a) (heeling moment H = k V^2 Ch Cs A h, k = 0.00338 lbf/(ft2
+      kn2), Ch by height band above the waterline; the force k V^2 Ch Cs A is H without the vertical lever
+      h); ABS Commentary on the MODU Rules (2001), C 3-1-2/1.3.2 Table 1 (same Ch bands to 350 ft) and C
+      3-1-2/1.3.3 (P = f Vk^2 Ch Cs, f = 0.00338 lbf/ft2 with Vk in kn)
   hand_calculation: 'Lateral force at its 50 ft lever forward of midship: mz = -236661.3602 x 50 = -11833068.008
-    lbf ft (lever-arm moment; the CFR gives forces only).'
+    lbf ft. This yaw moment uses the 50 ft longitudinal lever and is a separate calculation: 46 CFR
+    174.055(b) defines a heeling moment about the vertical lever h, not a yaw moment.'
   outputs:
     mz: '2'
   expected:
@@ -3394,9 +3439,10 @@ cases:
     fy: lbf
   source:
     type: standard
-    ref: 46 CFR 174.055(b) and Table 174.055(a) (wind pressure k V^2 Ch Cs, k = 0.00338 lbf/(ft2 kn2),
-      Ch by height band above the waterline); ABS Commentary on the MODU Rules (2001), C 3-1-2/Table 1
-      and C 3-1-2/1.3.2 (same f and Ch to 350 ft)
+    ref: 46 CFR 174.055(b) and Table 174.055(a) (heeling moment H = k V^2 Ch Cs A h, k = 0.00338 lbf/(ft2
+      kn2), Ch by height band above the waterline; the force k V^2 Ch Cs A is H without the vertical lever
+      h); ABS Commentary on the MODU Rules (2001), C 3-1-2/1.3.2 Table 1 (same Ch bands to 350 ft) and C
+      3-1-2/1.3.3 (P = f Vk^2 Ch Cs, f = 0.00338 lbf/ft2 with Vk in kn)
   hand_calculation: 'Vessel yawed 0.1 rad toward the wind: relative angle 90 deg - 0.1 rad = 1.470796
     rad; fx = -8.4500 x 2500 x cos = -2108.9809; fy = -138728.4557 lbf.'
   outputs:
@@ -3444,9 +3490,10 @@ cases:
     fy: lbf
   source:
     type: standard
-    ref: 46 CFR 174.055(b) and Table 174.055(a) (wind pressure k V^2 Ch Cs, k = 0.00338 lbf/(ft2 kn2),
-      Ch by height band above the waterline); ABS Commentary on the MODU Rules (2001), C 3-1-2/Table 1
-      and C 3-1-2/1.3.2 (same f and Ch to 350 ft)
+    ref: 46 CFR 174.055(b) and Table 174.055(a) (heeling moment H = k V^2 Ch Cs A h, k = 0.00338 lbf/(ft2
+      kn2), Ch by height band above the waterline; the force k V^2 Ch Cs A is H without the vertical lever
+      h); ABS Commentary on the MODU Rules (2001), C 3-1-2/1.3.2 Table 1 (same Ch bands to 350 ft) and C
+      3-1-2/1.3.3 (P = f Vk^2 Ch Cs, f = 0.00338 lbf/ft2 with Vk in kn)
   hand_calculation: No wind, no force.
   outputs:
     fx: '0'
@@ -3498,9 +3545,10 @@ cases:
     fx: lbf
   source:
     type: standard
-    ref: 46 CFR 174.055(b) and Table 174.055(a) (wind pressure k V^2 Ch Cs, k = 0.00338 lbf/(ft2 kn2),
-      Ch by height band above the waterline); ABS Commentary on the MODU Rules (2001), C 3-1-2/Table 1
-      and C 3-1-2/1.3.2 (same f and Ch to 350 ft)
+    ref: 46 CFR 174.055(b) and Table 174.055(a) (heeling moment H = k V^2 Ch Cs A h, k = 0.00338 lbf/(ft2
+      kn2), Ch by height band above the waterline; the force k V^2 Ch Cs A is H without the vertical lever
+      h); ABS Commentary on the MODU Rules (2001), C 3-1-2/1.3.2 Table 1 (same Ch bands to 350 ft) and C
+      3-1-2/1.3.3 (P = f Vk^2 Ch Cs, f = 0.00338 lbf/ft2 with Vk in kn)
   hand_calculation: 'Hull 2500 ft2 (Ch 1.00, Cs 1.0) plus deckhouse cluster 60 x 40 = 2400 ft2 centred
     90 ft above the waterline (Ch 1.10, Cs 1.1): F = 0.00338 x 1600 x (2500 + 2400 x 1.21) = 29224.8320
     lbf aft.'
@@ -3546,9 +3594,10 @@ cases:
     fx: lbf
   source:
     type: standard
-    ref: 46 CFR 174.055(b) and Table 174.055(a) (wind pressure k V^2 Ch Cs, k = 0.00338 lbf/(ft2 kn2),
-      Ch by height band above the waterline); ABS Commentary on the MODU Rules (2001), C 3-1-2/Table 1
-      and C 3-1-2/1.3.2 (same f and Ch to 350 ft)
+    ref: 46 CFR 174.055(b) and Table 174.055(a) (heeling moment H = k V^2 Ch Cs A h, k = 0.00338 lbf/(ft2
+      kn2), Ch by height band above the waterline; the force k V^2 Ch Cs A is H without the vertical lever
+      h); ABS Commentary on the MODU Rules (2001), C 3-1-2/1.3.2 Table 1 (same Ch bands to 350 ft) and C
+      3-1-2/1.3.3 (P = f Vk^2 Ch Cs, f = 0.00338 lbf/ft2 with Vk in kn)
   hand_calculation: 'Frontal 1000 ft2 centred 330 ft above the waterline (300-350 ft band, Ch 1.48) at
     100 kn: F = 0.00338 x 10000 x 1.48 x 1000 = 50024.0000 lbf aft.'
   outputs:
@@ -3592,10 +3641,13 @@ cases:
     yaw_rad: rad
     raises: '-'
   source:
-    type: standard
-    ref: 46 CFR 174.055(b) and Table 174.055(a) (wind pressure k V^2 Ch Cs, k = 0.00338 lbf/(ft2 kn2),
-      Ch by height band above the waterline); ABS Commentary on the MODU Rules (2001), C 3-1-2/Table 1
-      and C 3-1-2/1.3.2 (same f and Ch to 350 ft)
+    type: api_expectation
+    ref: 'API expectation, not a requirement of the source: the formula has no value for this
+      input and no cited source names a Python exception; the module contract is to raise ValueError.
+      Formula source: 46 CFR 174.055(b) and Table 174.055(a) (heeling moment H = k V^2 Ch Cs A h, k = 0.00338 lbf/(ft2
+      kn2), Ch by height band above the waterline; the force k V^2 Ch Cs A is H without the vertical lever
+      h); ABS Commentary on the MODU Rules (2001), C 3-1-2/1.3.2 Table 1 (same Ch bands to 350 ft) and C
+      3-1-2/1.3.3 (P = f Vk^2 Ch Cs, f = 0.00338 lbf/ft2 with Vk in kn)'
   hand_calculation: A NaN direction has no force; the call must refuse it instead of returning NaN.
   expected:
     raises: ValueError
@@ -3633,10 +3685,13 @@ cases:
     yaw_rad: rad
     raises: '-'
   source:
-    type: standard
-    ref: 46 CFR 174.055(b) and Table 174.055(a) (wind pressure k V^2 Ch Cs, k = 0.00338 lbf/(ft2 kn2),
-      Ch by height band above the waterline); ABS Commentary on the MODU Rules (2001), C 3-1-2/Table 1
-      and C 3-1-2/1.3.2 (same f and Ch to 350 ft)
+    type: api_expectation
+    ref: 'API expectation, not a requirement of the source: the formula has no value for this
+      input and no cited source names a Python exception; the module contract is to raise ValueError.
+      Formula source: 46 CFR 174.055(b) and Table 174.055(a) (heeling moment H = k V^2 Ch Cs A h, k = 0.00338 lbf/(ft2
+      kn2), Ch by height band above the waterline; the force k V^2 Ch Cs A is H without the vertical lever
+      h); ABS Commentary on the MODU Rules (2001), C 3-1-2/1.3.2 Table 1 (same Ch bands to 350 ft) and C
+      3-1-2/1.3.3 (P = f Vk^2 Ch Cs, f = 0.00338 lbf/ft2 with Vk in kn)'
   hand_calculation: A NaN yaw angle has no force; the call must refuse it instead of returning NaN.
   expected:
     raises: ValueError
@@ -3811,7 +3866,7 @@ cases:
       the origin (DYNMOOR workflow docstring curve), reaction opposing the deflection, moment = reaction
       x station'
   hand_calculation: 'Sway 0.1 ft does not close the 0.2 ft gap: no force.'
-- id: ocimf-wind-head-30ms
+- id: ocimf-wind-stern-30ms
   function: digitalmodel.marine_ops.marine_engineering.environmental_loading.ocimf:EnvironmentalForces.calculate_total_forces
   adapter: ocimf_forces
   inputs:
@@ -3858,8 +3913,8 @@ cases:
       (wind on A_T and A_L, current on L_BP T, citing OCIMF MEG3) and Islam, Yaakob, Abdul Malik & Kamal,
       Scientia Iranica B 17(1) 53 (2010), current Fxc, Fyc on L T, Mc on L^2 T ('identical to OCIMF');
       coefficients from the synthetic linear table ocimf_linear_table.csv (not OCIMF values)
-  hand_calculation: 'Heading 0: CXw = 1, CYw = 0. Fx = 0.5 x 1.225 x 30^2 x A_T 1000 x 1 = 551250.000
-    N.'
+  hand_calculation: 'Heading 0 (wind from the stern, OCIMF Fig. 1): CXw = 1, CYw = 0. Fx = 0.5 x 1.225
+    x 30^2 x A_T 1000 x 1 = 551250.000 N, forward. Bow on (180 deg) the table gives CXw = -1 and -551250 N.'
 - id: ocimf-wind-45deg-30ms
   function: digitalmodel.marine_ops.marine_engineering.environmental_loading.ocimf:EnvironmentalForces.calculate_total_forces
   adapter: ocimf_forces
@@ -4054,7 +4109,7 @@ cases:
       Scientia Iranica B 17(1) 53 (2010), current Fxc, Fyc on L T, Mc on L^2 T ('identical to OCIMF');
       coefficients from the synthetic linear table ocimf_linear_table.csv (not OCIMF values)
   hand_calculation: '400 deg is 40 deg: CXw = 1 - 40/90 = 0.5556, CYw = 40/180 = 0.2222.'
-- id: ocimf-wind-315deg-port-bow
+- id: ocimf-wind-315deg-port-quarter
   function: digitalmodel.marine_ops.marine_engineering.environmental_loading.ocimf:EnvironmentalForces.calculate_total_forces
   adapter: ocimf_forces
   inputs:
@@ -4101,7 +4156,7 @@ cases:
       (wind on A_T and A_L, current on L_BP T, citing OCIMF MEG3) and Islam, Yaakob, Abdul Malik & Kamal,
       Scientia Iranica B 17(1) 53 (2010), current Fxc, Fyc on L T, Mc on L^2 T ('identical to OCIMF');
       coefficients from the synthetic linear table ocimf_linear_table.csv (not OCIMF values)
-  hand_calculation: 315 deg is the mirror of 45 deg about the centreline. A centreline-symmetric hull
+  hand_calculation: 315 deg (port quarter) is the mirror of 45 deg (starboard quarter) about the centreline. A centreline-symmetric hull
     gives CX(315) = CX(45) = 0.5 and CY(315) = -CY(45) = -0.25, so Fy = -689062.500 N (to the other side).
 - id: ocimf-wind-270deg-port-beam
   function: digitalmodel.marine_ops.marine_engineering.environmental_loading.ocimf:EnvironmentalForces.calculate_total_forces
@@ -4148,8 +4203,8 @@ cases:
       (wind on A_T and A_L, current on L_BP T, citing OCIMF MEG3) and Islam, Yaakob, Abdul Malik & Kamal,
       Scientia Iranica B 17(1) 53 (2010), current Fxc, Fyc on L T, Mc on L^2 T ('identical to OCIMF');
       coefficients from the synthetic linear table ocimf_linear_table.csv (not OCIMF values)
-  hand_calculation: '270 deg mirrors 90 deg: CY = -0.5 and Fy = -957031.2500 N.'
-- id: ocimf-wind-minus45-port-bow
+  hand_calculation: '270 deg (port beam) mirrors 90 deg (starboard beam): CY = -0.5 and Fy = -957031.2500 N.'
+- id: ocimf-wind-minus45-port-quarter
   function: digitalmodel.marine_ops.marine_engineering.environmental_loading.ocimf:EnvironmentalForces.calculate_total_forces
   adapter: ocimf_forces
   inputs:
@@ -4194,7 +4249,7 @@ cases:
       (wind on A_T and A_L, current on L_BP T, citing OCIMF MEG3) and Islam, Yaakob, Abdul Malik & Kamal,
       Scientia Iranica B 17(1) 53 (2010), current Fxc, Fyc on L T, Mc on L^2 T ('identical to OCIMF');
       coefficients from the synthetic linear table ocimf_linear_table.csv (not OCIMF values)
-  hand_calculation: '-45 deg is 315 deg: CY = -0.25, Fy = -689062.500 N.'
+  hand_calculation: '-45 deg is 315 deg, the port quarter: CY = -0.25, Fy = -689062.500 N.'
 - id: ocimf-wind-moment-45deg
   function: digitalmodel.marine_ops.marine_engineering.environmental_loading.ocimf:EnvironmentalForces.calculate_total_forces
   adapter: ocimf_forces
@@ -4284,7 +4339,7 @@ cases:
       Scientia Iranica B 17(1) 53 (2010), current Fxc, Fyc on L T, Mc on L^2 T ('identical to OCIMF');
       coefficients from the synthetic linear table ocimf_linear_table.csv (not OCIMF values)
   hand_calculation: No wind, no force.
-- id: ocimf-current-head-1ms-default-areas
+- id: ocimf-current-stern-1ms-default-areas
   function: digitalmodel.marine_ops.marine_engineering.environmental_loading.ocimf:EnvironmentalForces.calculate_total_forces
   adapter: ocimf_forces
   inputs:
@@ -4329,7 +4384,8 @@ cases:
       (wind on A_T and A_L, current on L_BP T, citing OCIMF MEG3) and Islam, Yaakob, Abdul Malik & Kamal,
       Scientia Iranica B 17(1) 53 (2010), current Fxc, Fyc on L T, Mc on L^2 T ('identical to OCIMF');
       coefficients from the synthetic linear table ocimf_linear_table.csv (not OCIMF values)
-  hand_calculation: 'Current from ahead, areas left to the module. OCIMF: Fxc = 0.5 rho V^2 L_BP T CXc
+  hand_calculation: 'Current from the stern (0 deg, OCIMF Fig. 1), areas left to the module. The synthetic
+    hull has L_BP = LOA = 320 m (input loa 320), T 20 m. OCIMF worksheet B7: Fxc = 0.5 rho V^2 L_BP T CXc
     = 0.5 x 1025 x 1 x 320 x 20 x 1 = 3280000.0 N.'
 - id: ocimf-current-45deg-1p5ms-default-areas
   function: digitalmodel.marine_ops.marine_engineering.environmental_loading.ocimf:EnvironmentalForces.calculate_total_forces
@@ -4376,9 +4432,10 @@ cases:
       (wind on A_T and A_L, current on L_BP T, citing OCIMF MEG3) and Islam, Yaakob, Abdul Malik & Kamal,
       Scientia Iranica B 17(1) 53 (2010), current Fxc, Fyc on L T, Mc on L^2 T ('identical to OCIMF');
       coefficients from the synthetic linear table ocimf_linear_table.csv (not OCIMF values)
-  hand_calculation: '45 deg: CXc 0.5, CYc = 0.25 x 1.15 = 0.2875. Fxc = 1153.125 x 6400 x 0.5 = 3690000.0
+  hand_calculation: '45 deg (starboard quarter); L_BP = LOA = 320 m, T 20 m, L_BP T = 6400 m2. CXc 0.5,
+    CYc = 0.25 x 1.15 = 0.2875. Fxc = 1153.125 x 6400 x 0.5 = 3690000.0
     N; Fyc = 1153.125 x 6400 x 0.2875 = 2121750.0 N.'
-- id: ocimf-current-head-explicit-lbp-t-area
+- id: ocimf-current-stern-explicit-lbp-t-area
   function: digitalmodel.marine_ops.marine_engineering.environmental_loading.ocimf:EnvironmentalForces.calculate_total_forces
   adapter: ocimf_forces
   inputs:
@@ -4425,7 +4482,8 @@ cases:
       (wind on A_T and A_L, current on L_BP T, citing OCIMF MEG3) and Islam, Yaakob, Abdul Malik & Kamal,
       Scientia Iranica B 17(1) 53 (2010), current Fxc, Fyc on L T, Mc on L^2 T ('identical to OCIMF');
       coefficients from the synthetic linear table ocimf_linear_table.csv (not OCIMF values)
-  hand_calculation: 'Same as the default-area case with both current areas given as L_BP T = 6400 m2:
+  hand_calculation: 'Same as the default-area case (current from the stern) with both current areas given
+    as L_BP T = 320 x 20 = 6400 m2 (L_BP = LOA = 320 m):
     3280000.0 N.'
 - id: ocimf-current-beam-1ms-displacement-interp
   function: digitalmodel.marine_ops.marine_engineering.environmental_loading.ocimf:EnvironmentalForces.calculate_total_forces
