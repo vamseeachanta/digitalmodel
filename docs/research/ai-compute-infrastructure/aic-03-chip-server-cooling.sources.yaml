@@ -1,0 +1,228 @@
+schema_version: 1
+document: docs/research/ai-compute-infrastructure/aic-03-chip-server-cooling.md
+issue: 5855
+source_of_entries: web search extracts; the session network policy refused direct page fetches, so no page was read
+checked: '2026-12-22'
+companion_file: aic-03-chip-server-cooling.records.yaml
+sources:
+- id: S1
+  citation: OAI system liquid cooling guidelines, OCP template, 3 Mar 2023 update. Open Compute Project.
+  url: https://www.opencompute.org/documents/oai-system-liquid-cooling-guidelines-in-ocp-template-mar-3-2023-update-pdf
+  status: located_not_read
+- id: S2
+  citation: 4000 W cold plate technical brief. CoolIT Systems, 2025 (vendor).
+  url: https://www.coolitsystems.com/wp-content/uploads/2025/03/4000W-coldplate-Technical-Brief-f-1.pdf
+  status: located_not_read
+- id: S3
+  citation: Wakefield Thermal on-chip liquid cold plates (distributor page). Mouser (vendor).
+  url: https://www.mouser.in/new/wakefield/wakefield-thermal-on-chip-liquid-cold-plates/
+  status: located_not_read
+- id: S4
+  citation: ASHRAE creates five categories for liquid-cooled datacom environments. ACHR News.
+  url: https://www.achrnews.com/articles/157235-ashrae-creates-five-categories-for-liquidcooled-datacom-environments-params-article-95275
+  status: located_not_read
+- id: S5
+  citation: 'Major changes to ASHRAE''s fifth edition of Thermal Guidelines, part 3: liquid cooling chapter updates.
+    Upsite Technologies blog.'
+  url: https://www.upsite.com/blog/major-changes-to-ashraes-fifth-edition-of-thermal-guidelines-part-3-liquid-cooling-chapter-updates/
+  status: located_not_read
+- id: S6
+  citation: Lenovo Neptune direct water cooling standards, LP2018. Lenovo Press.
+  url: https://lenovopress.lenovo.com/lp2018-lenovo-neptune-direct-water-cooling-standards
+  status: located_not_read
+- id: S7
+  citation: ThinkSystem SD650 V3 server specifications, environmental. Lenovo.
+  url: https://pubs.lenovo.com/sd650-v3/sd650v3_server_specifications_environmental
+  status: located_not_read
+- id: S8
+  citation: 3M announces exit from PFAS manufacturing. 3M news release, Dec 2022.
+  url: https://news.3m.com/3M-announces-exit-from-PFAS-manufacturing
+  status: located_not_read
+- id: S9
+  citation: Novec engineered fluids discontinuation page. 3M Canada.
+  url: https://www.3mcanada.ca/3M/en_CA/novec-ca
+  status: located_not_read
+- id: S10
+  citation: Two-phase cooling will be hit by EPA rules and 3M's exit from PFAS forever chemicals. DatacenterDynamics.
+  url: https://www.datacenterdynamics.com/en/news/two-phase-cooling-will-be-hit-by-epa-rules-and-3ms-exit-from-pfas-forever-chemicals
+  status: located_not_read
+- id: S11
+  citation: Coolant shortage will hit chips and data centers after pollution closes 3M factory in Belgium. DatacenterDynamics.
+  url: https://www.datacenterdynamics.com/en/news/coolant-shortage-will-hit-chips-and-data-centers-after-pollution-closes-3m-factory-in-belgium
+  status: located_not_read
+- id: S12
+  citation: 'PFAS phase-out and liquid cooling: what US data center operators must do now. Schneider Electric blog,
+    22 May 2026.'
+  url: https://blog.se.com/datacenter/2026/05/22/pfas-phase-out-liquid-cooling-us-data-center-operators-must-do/
+  status: located_not_read
+- id: S13
+  citation: Microfluidics liquid cooling for AI chips (feature). Microsoft Source, Sep 2025.
+  url: https://news.microsoft.com/source/features/innovation/microfluidics-liquid-cooling-ai-chips/
+  status: located_not_read
+- id: S14
+  citation: Microfluidic cooling infographic. Microsoft, Sep 2025.
+  url: https://datacenters.microsoft.com/wp-content/uploads/2025/09/Microfluidic-Cooling-Infographic.pdf
+  status: located_not_read
+- id: S15
+  citation: 'Microfluidics cooling for AI chips: Corintis. IEEE Spectrum.'
+  url: https://spectrum.ieee.org/microfluidics-cooling-ai-chips-corintis
+  status: located_not_read
+- id: S16
+  citation: Qoolrack stand-alone advanced liquid cooling for NVIDIA GB200 NVL72 systems. QCT, Apr 2025 (vendor).
+  url: https://blog.qct.io/wp-content/uploads/2025/04/QCT-Qoolrack-Stand-Alone_Advanced-Liquid-Cooling-for-NVIDIA-GB200-NVL72-Systems.pdf
+  status: located_not_read
+- id: S17
+  citation: NVIDIA GB200 liquid cooling plate. FiberMall blog (secondary).
+  url: https://www.fibermall.com/blog/nvidia-gb200-liquid-cooling-plate.htm
+  status: located_not_read
+- id: S18
+  citation: 'CDU sizing: flow rate per kW for liquid-cooled GPU racks. GPU Smith (secondary, cites a Lenovo GB300
+    NVL72 guide).'
+  url: https://gpusmith.com/articles/en/pdfs/cdu-sizing-flow-rate-per-kw-liquid-cooled-gpu-racks.pdf
+  status: located_not_read
+- id: S19
+  citation: Two-phase cold plates for data centers, cut sheet TPCP-CS-01, 12 Nov 2025. Advanced Cooling Technologies
+    (vendor).
+  url: https://www.1-act.com/wp-content/uploads/2025/11/TPCP-CS-01_TwoPhaseColdPlates-DataCenters-CutSheet_V1_2025-11-12_Web.pdf
+  status: located_not_read
+- id: S20
+  citation: Ultra-low GWP heat transfer fluids for pumped two-phase cooling. ITherm 2020 (Honeywell-hosted).
+  url: https://advancedmaterials.honeywell.com/content/dam/sustainability/en/documents/document-lists/technical/ultra-low-gwp-heat-transfer-fluids-for-pumped-two-phase-cooling-itherm-2020.pdf
+  status: located_not_read
+- id: S21
+  citation: Server-level pumped two-phase cooling with R1233zd(E), IEEE Xplore document 10709502, 2024.
+  url: https://ieeexplore.ieee.org/document/10709502
+  status: located_not_read
+- id: S22
+  citation: 'OCP design specification: Universal Quick Disconnect, v2.0.0, Sep 2026. Open Compute Project.'
+  url: https://www.opencompute.org/wp-content/uploads/2026/10/OCP-Design-Spec_UQD_v2.0.0.pdf
+  status: located_not_read
+- id: S23
+  citation: UQD coupling data sheet AI423953312825en-001101. Danfoss (vendor).
+  url: https://assets.danfoss.com/documents/580741/AI423953312825en-001101.pdf
+  status: located_not_read
+- id: S24
+  citation: Everis UQD04/UQDB04 spec sheet. CPC (vendor).
+  url: https://www.cpcworldwide.com/Portals/0/Downloadable-Content/TRM/Literature/Spec-Sheets/CPC-Everis-UQD04-UQDB04-Spec-Sheet.pdf
+  status: located_not_read
+- id: S25
+  citation: Thermal interface materials brochure 99342 A4 R4. Indium Corporation, 2025 (vendor).
+  url: https://www.indium.com/wp-content/uploads/2025/08/TIMs-Brochure-99342-A4-R4.pdf
+  status: located_not_read
+- id: S26
+  citation: Liquid metal TIMs product data sheet 99939 R2. Indium Corporation, 2025 (vendor).
+  url: https://www.indium.com/wp-content/uploads/2025/03/Liquid-Metal-TIMs-PDS-99939-R2-1.pdf
+  status: located_not_read
+- id: S27
+  citation: Chip cooling at 1000 W and beyond. Iceotope (vendor).
+  url: https://www.iceotope.com/company/resources/chip-cooling-1000w-beyond
+  status: located_not_read
+- id: S28
+  citation: Intel and Submer forced-convection heat sink case study, Oct 2023 (vendor).
+  url: https://submer.com/wp-content/uploads/2023/10/Intel-and-Submer-FCHS-Case-Study.pdf
+  status: located_not_read
+- id: S29
+  citation: Single-phase immersion cooling. GIGABYTE (vendor).
+  url: https://Gigabyte.com/Solutions/gigabyte-single-phase
+  status: located_not_read
+- id: S30
+  citation: Thermal ageing of single-phase immersion coolants (mineral, PAO, ester). ACS Omega 2025, PMC12593021.
+  url: https://pmc.ncbi.nlm.nih.gov/articles/PMC12593021/
+  status: located_not_read
+- id: S32
+  citation: ACS cold plate leak detection and intervention white paper. Open Compute Project.
+  url: https://opencompute.org/documents/acs-cold-plate-leak-detection-and-intervention-white-paper-pdf-1
+  status: located_not_read
+- id: S33
+  citation: 'Liquid cooling failures in AI data centers: causes, risks and prevention. Schneider Electric blog,
+    15 Jul 2026.'
+  url: https://blog.se.com/datacenter/2026/07/15/liquid-cooling-failures-ai-data-centers-causes-risks-prevention/
+  status: located_not_read
+- id: S34
+  citation: 'The reliability roadmap: the journey to quality performance (webinar). CPC (vendor).'
+  url: https://www.cpcworldwide.com/Knowledge-Center/Webinars/Liquid-Cooling/The-Reliability-Roadmap-The-Journey-to-Quality-Performance
+  status: located_not_read
+- id: S35
+  citation: Introduction to NVIDIA DGX H100/H200 systems. NVIDIA DGX H100 user guide.
+  url: https://docs.nvidia.com/dgx/dgxh100-user-guide/introduction-to-dgxh100.html
+  status: located_not_read
+- id: S36
+  citation: Planning a data center deployment. NVIDIA DGX SuperPOD data center design, DGX H100.
+  url: https://docs.nvidia.com/dgx-superpod/design-guides/dgx-superpod-data-center-design-h100/latest/planning.html
+  status: located_not_read
+- id: S37
+  citation: Accelsius tests ability to cool 4,500 W chips. DatacenterDynamics.
+  url: https://datacenterdynamics.com/en/news/accelsius-tests-ability-to-cool-4500-watt-chips
+  status: located_not_read
+- id: S38
+  citation: Warm water ready (white paper, Accelsius). DatacenterDynamics.
+  url: https://datacenterdynamics.com/en/whitepapers/warm-water-ready
+  status: located_not_read
+- id: S39
+  citation: What is PG25 coolant. Alliance Chemical blog (secondary; cites Dell and NIST).
+  url: https://alliancechemical.com/blogs/articles/what-is-pg25-coolant
+  status: located_not_read
+- id: S40
+  citation: OCP PG25 guidelines v1.0.0. Open Compute Project, 2026.
+  url: https://www.opencompute.org/wp-content/uploads/2026/10/OCP-PG25-Guidelines-V1.0.0.pdf
+  status: located_not_read
+- id: S41
+  citation: 'OCP educational webinar 3 Dec 2026: cleaner coolant, fewer failures (abstract). Open Compute Project.'
+  url: https://www.opencompute.org/documents/12-3-2026-ocp-educational-webinar-cleaner-coolant-fewer-failures-what-next-gen-high-tdp-chips-mean-for-liquid-cooling-requirements/
+  status: located_not_read
+- id: S42
+  citation: What coolant should you use for data center liquid cooling? Schneider Electric blog, 14 Aug 2026.
+  url: https://blog.se.com/datacenter/2026/08/14/what-coolant-for-data-center-liquid-cooling-pg25-dielectric-fluids-ashrae-recommendations/
+  status: located_not_read
+- id: S43
+  citation: Europe's PFAS restriction proposal is moving forward. White & Case insight alert, 2026.
+  url: https://www.whitecase.com/insight-alert/europes-pfas-restriction-proposal-moving-forward
+  status: located_not_read
+- id: S44
+  citation: What is the ICECool program? DARPA.
+  url: https://www.darpa.mil/research/programs/intrachip-interchip-enhanced-cooling
+  status: located_not_read
+- id: S45
+  citation: Embedded cooling of next-generation power electronics (ICECool). University of Maryland Mechanical Engineering
+    news.
+  url: https://me.umd.edu/news/story/embedded-cooling-of-nextgeneration-power-electronics
+  status: located_not_read
+- id: S46
+  citation: OCP Global Summit 2026 paper 9128 (two-phase immersion heat-flux enhancement). Open Compute Project.
+  url: https://www.opencompute.org/documents/9128-global26-paper/
+  status: located_not_read
+- id: S47
+  citation: 3D vapor chamber assemblies. Boyd (vendor).
+  url: https://www.boydcorp.com/thermal/two-phase-cooling/vapor-chamber-assemblies/3d-vapor-chambers-assemblies.html
+  status: located_not_read
+- id: S50
+  citation: Immersion cooling with water-based fluid using nano-structured coating, US patent 11692271.
+  url: https://image-ppubs.uspto.gov/dirsearch-public/print/downloadPdf/11692271
+  status: located_not_read
+- id: S51
+  citation: 'GPU thermal density: B200 and GB200 coolant flow specs. Alliance Chemical blog (secondary).'
+  url: https://alliancechemical.com/blogs/articles/gpu-thermal-density-b200-gb200-coolant-flow-specs
+  status: located_not_read
+- id: S52
+  citation: Two-phase direct-to-chip system with a 160 kW in-row pumped CDU. NSF Public Access Repository 10611032.
+  url: https://par.nsf.gov/servlets/purl/10611032
+  status: located_not_read
+- id: S53
+  citation: 'Cooling the AI boom: the high-stakes shift to two-phase liquid. BriefGlance (secondary; unverified
+    claim).'
+  url: https://briefglance.com/articles/cooling-the-ai-boom-the-high-stakes-shift-to-two-phase-liquid
+  status: located_not_read
+- id: S54
+  citation: Supermicro SYS-821GE-TNHR 8x NVIDIA H200 air-cooled review, page 4. ServeTheHome.
+  url: https://www.servethehome.com/supermicro-sys-821ge-tnhr-8x-nvidia-h200-gpu-air-cooled-bluefield-intel-xeon-astera-broadcom/4/
+  status: located_not_read
+- id: S55
+  citation: Server-level demonstration of package-integrated two-phase jet impingement cooling for AI chipsets.
+    NSF PAR 10704495.
+  url: https://par.nsf.gov/biblio/10704495-server-level-demonstration-package-integrated-two-phase-jet-impingement-cooling-artificial-intelligent-chipsets
+  status: located_not_read
+- id: S56
+  citation: Integrated metal-lidded microfluidic cooling of a high-power AI chip using confined two-phase liquid
+    jet of R1233zd. NSF PAR 10704505.
+  url: https://par.nsf.gov/biblio/10704505-integrated-metal-lidded-microfluidic-cooling-high-power-ai-chip-using-confined-two-phase-liquid-jet-dielectric-fluid-r1233zd
+  status: located_not_read
