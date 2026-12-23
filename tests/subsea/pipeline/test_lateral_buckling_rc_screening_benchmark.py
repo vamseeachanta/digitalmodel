@@ -8,8 +8,9 @@ Sources and comparators
   ``P0 = (4/3) k1^(3/4) (3 k2)^(1/4) (EA EI)^(1/4) q_L^(1/2)``, with
   k1 = 4 pi^2 and k2 = 4.7050e-5 (Hobbs 1984, Eqs. 20-25), so the coefficient
   is 2.28891.  Hand values below; tolerance rel 1e-4 (hand rounding).
-* RC solver: the committed table ``rc_length_table.csv`` (PR #5844) and one
-  live solve per side of the governing-mode bound.
+* RC solver: the committed table ``rc_length_table.csv`` (PR #5844) and two
+  live short-section solves (4 m and 2 m).  Both stay below the governing
+  mode 3; at 2 m the RC index crosses modes 2 and 4 only.
 * Published RC-method values: ``published_rc_cases.yaml``.  No peer-reviewed
   value is entered yet (status ``not_established`` with the gap named); the
   register test keeps future entries sourced and toleranced.
@@ -32,6 +33,7 @@ import math
 from dataclasses import replace
 from pathlib import Path
 
+import numpy as np
 import pytest
 import yaml
 
@@ -134,15 +136,136 @@ def test_governing_mode_bounds_every_rc_row():
     assert all(r["hobbs_infinite_below_rc"] for r in ok)
 
 
-def test_committed_benchmark_csv_is_current():
-    rows = screening.compare(_rc_rows())
+def _saved_benchmark():
     with (DOC_DIR / "screening_benchmark.csv").open(newline="", encoding="utf-8") as fh:
-        saved = list(csv.DictReader(fh))
-    assert len(saved) == len(rows)
-    for got, ref in zip(rows, saved):
-        assert got["case"] == ref["case"]
-        for key in ("rc_peak_index", "hobbs_3_index", "hobbs_infinite_index"):
-            assert got[key] == pytest.approx(float(ref[key]), rel=1e-5)
+        reader = csv.DictReader(fh)
+        return list(reader.fieldnames), list(reader)
+
+
+def _csv_mismatches(rows, header, saved):
+    """Every cell where the regenerated rows, formatted as the writer writes
+    them (six significant digits), differ from the saved CSV."""
+    out = []
+    if header != list(rows[0]):
+        out.append(("header", header, list(rows[0])))
+    if len(saved) != len(rows):
+        out.append(("row count", len(saved), len(rows)))
+    for i, (got, ref) in enumerate(zip(rows, saved), start=2):
+        for key, value in screening.format_row(got).items():
+            if ref.get(key) != value:
+                out.append((f"line {i}", key, ref.get(key), value))
+    return out
+
+
+def test_committed_benchmark_csv_is_current():
+    """Every cell of the committed CSV, verdicts included, equals the
+    regenerated value at the writer's precision."""
+    header, saved = _saved_benchmark()
+    assert _csv_mismatches(screening.compare(_rc_rows()), header, saved) == []
+
+
+@pytest.mark.parametrize("key, value", [
+    ("hobbs_infinite_below_rc", "False"),   # reversed verdict, CSV line 2
+    ("rc_peak_location", "side_lobe"),
+    ("rc_converged", "False"),
+    ("governing_mode", "4"),
+    ("hobbs_2_utilisation", "5.23148"),     # last significant digit
+    ("rc_length_m", "11"),
+])
+def test_csv_check_rejects_a_changed_cell(key, value):
+    header, saved = _saved_benchmark()
+    saved[0] = {**saved[0], key: value}
+    bad = _csv_mismatches(screening.compare(_rc_rows()), header, saved)
+    assert [m[1] for m in bad] == [key]
+
+
+def test_csv_check_rejects_a_dropped_column():
+    header, saved = _saved_benchmark()
+    for row in saved:
+        del row["hobbs_4_below_rc"]
+    header.remove("hobbs_4_below_rc")
+    assert _csv_mismatches(screening.compare(_rc_rows()), header, saved)
+
+
+# --- unusual RC-table inputs --------------------------------------------------
+
+
+def test_nan_index_on_a_converged_row_is_rejected():
+    rows = _rc_rows()[:1]
+    rows[0]["peak_index"] = "nan"
+    with pytest.raises(ValueError, match="peak_index"):
+        screening.compare(rows)
+
+
+def test_nan_index_on_a_non_converged_row_is_not_a_bound():
+    rows = _rc_rows()[:1]
+    rows[0].update(peak_index="nan", converged="False")
+    (row,) = screening.compare(rows)
+    assert not row["rc_converged"] and math.isnan(row["rc_peak_index"])
+    assert screening.format_row(row)["rc_peak_index"] == "nan"
+
+
+def test_missing_rc_column_is_rejected():
+    rows = _rc_rows()[:2]
+    for r in rows:
+        del r["peak_location"]
+    with pytest.raises(ValueError, match="peak_location"):
+        screening.compare(rows)
+
+
+def test_numpy_scalar_inputs_match_text_inputs():
+    text = _rc_rows()[:1]
+    typed = [{**text[0],
+              "lateral_friction": np.float64(0.6),
+              "axial_friction": np.float64(0.4),
+              "temperature_rise_K": np.int32(90),
+              "rc_length_m": np.int32(10),
+              "peak_index": np.float64(0.811991),
+              "converged": np.bool_(True)}]
+    assert screening.format_row(screening.compare(typed)[0]) == \
+        screening.format_row(screening.compare(text)[0])
+
+
+def test_format_row_numpy_scalars():
+    got = screening.format_row({"a": np.int32(10), "b": np.float32(0.5),
+                                "c": np.bool_(False), "d": 3392625.666})
+    assert got == {"a": "10", "b": "0.5", "c": "False", "d": "3.39263e+06"}
+
+
+# --- RC solver peak location (committed table) --------------------------------
+
+
+def _location_brackets():
+    """Per case: (last crown length, first side-lobe length) and any crown
+    length beyond the first side lobe."""
+    by_case: dict = {}
+    for r in _rc_rows():
+        by_case.setdefault(r["case"], []).append(
+            (float(r["rc_length_m"]), r["peak_location"]))
+    out = {}
+    for name, pts in by_case.items():
+        pts.sort()
+        first_side = next(i for i, (_, loc) in enumerate(pts) if loc == "side_lobe")
+        assert all(loc == "crown" for _, loc in pts[:first_side]), name
+        later_crowns = [x for x, loc in pts[first_side:] if loc == "crown"]
+        out[name] = (pts[first_side - 1][0], pts[first_side][0], later_crowns)
+    return out
+
+
+def test_solver_peak_location_brackets():
+    """The RC solver's crown-to-side-lobe change: 30-40 m in three cases,
+    35-37.5 m at high friction dT 120 K (back to crown at 80 m).  40 and
+    60 m are side lobes in every case, so the practitioner post's 40-60 m
+    location change is not reproduced by the solver table."""
+    assert _location_brackets() == {
+        "low_friction_dT90": (30.0, 40.0, []),
+        "low_friction_dT120": (30.0, 40.0, []),
+        "high_friction_dT90": (30.0, 40.0, []),
+        "high_friction_dT120": (35.0, 37.5, [80.0]),
+    }
+    loc = {(r["case"], float(r["rc_length_m"])): r["peak_location"] for r in _rc_rows()}
+    for name in CASES:
+        assert loc[(name, 40.0)] == loc[(name, 60.0)] == "side_lobe", name
 
 
 @pytest.mark.parametrize("rc_length_m, rc_index, above_modes, below_modes", [
@@ -189,24 +312,71 @@ def test_published_register_entries_are_sourced():
         assert s["title"] and s["kind"], s["id"]
         if s["status"] == "values_entered":
             assert s["url"], s["id"]
+            assert s["values"], s["id"]
             for v in s["values"]:
                 for key in ("quantity", "value", "unit", "location", "tolerance"):
                     assert key in v, (s["id"], key)
                 assert math.isfinite(float(v["value"]))
         else:
             assert len(s["gap"].strip()) > 20, s["id"]
+        if s["status"] == "trend_only":
+            assert s["values"], s["id"]
+
+
+def _register():
+    return yaml.safe_load((DOC_DIR / "published_rc_cases.yaml").read_text(encoding="utf-8"))
 
 
 def test_issue_post_values_are_trend_only():
     """The issue's source values (1.696 at 20 m, 0.880 at 40 m, 0.882 at 60 m)
-    stay a trend comparison: their inputs are not published."""
-    reg = yaml.safe_load((DOC_DIR / "published_rc_cases.yaml").read_text(encoding="utf-8"))
-    post = next(s for s in reg["sources"] if s["id"] == "issue-5841-post")
+    stay a trend comparison: their inputs are not published.  Its location
+    claim stays separate from the solver result."""
+    post = next(s for s in _register()["sources"] if s["id"] == "issue-5841-post")
     assert post["status"] == "trend_only"
     vals = {v["rc_length_m"]: v["value"] for v in post["values"]}
+    assert vals == {20: 1.696, 40: 0.880, 60: 0.882}
     assert vals[20] > 1.0 > vals[40]
-    assert not any(s["status"] == "values_entered" for s in reg["sources"])
+    assert any("40 and 60 m" in c and "not checked" in c
+               for c in post["unverified_claims"])
+    assert "between 35 and 37.5 m" in post["solver_comparison"]
+    assert "between 30 and 40 m" in post["solver_comparison"]
+    assert "test_solver_peak_location_brackets" in post["solver_comparison"]
+    assert "60 m" not in post["gap"]
+
+
+def test_source_counts_match_the_page():
+    """Nine sources: seven conference papers, one thesis, one practitioner
+    post; the page states the same counts."""
+    kinds = [s["kind"].split(",")[0] for s in _register()["sources"]]
+    assert len(kinds) == 9
+    assert kinds.count("conference paper") == 7
+    assert kinds.count("thesis") == 1
+    assert kinds.count("practitioner post") == 1
+    page = " ".join((DOC_DIR / "screening-benchmark.md").read_text(encoding="utf-8").split())
+    assert ("Nine sources are registered in `published_rc_cases.yaml`: seven "
+            "conference papers, one open-access thesis and one practitioner post.") in page
+    assert "Eight conference" not in page
 
 
 def test_hobbs_mode_enum_covers_script_modes():
     assert set(screening.MODES) == set(HobbsMode)
+
+
+def test_mode3_feed_in_length_on_the_page():
+    """One-sided mode 3 feed-in length at high friction, dT 120 K:
+    (4403.191 - 120.863) kN / (0.6 x 800 N/m) = 4282.328 / 0.480 = 8922 m."""
+    from digitalmodel.subsea.pipeline.global_buckling import (
+        SoilResistance, equilibria_at_temperature)
+    _, mu_l, mu_a, d_t = CASES["high_friction_dT120"]
+    pipe = RCPipe()
+    hp = screening.hobbs_pipe(pipe)
+    s_eff = _case("high_friction_dT120")["s_eff_N"]
+    state = equilibria_at_temperature(
+        hp, SoilResistance(axial_friction=mu_a, lateral_friction=mu_l),
+        s_eff / (hp.EA * hp.thermal_expansion_per_K), HobbsMode.MODE_3)[-1]
+    assert state.buckle_force_N / 1e3 == pytest.approx(120.863, abs=1e-3)
+    feed_in = (s_eff - state.buckle_force_N) / (mu_a * pipe.submerged_weight_N_m)
+    assert feed_in == pytest.approx(8922.0, abs=1.0)
+    page = " ".join((DOC_DIR / "screening-benchmark.md").read_text(encoding="utf-8").split())
+    assert "(4403.191 - 120.863) / 0.480 = 8922 m" in page
+    assert "anchor length" not in page

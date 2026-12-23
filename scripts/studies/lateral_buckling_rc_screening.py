@@ -26,6 +26,7 @@ from __future__ import annotations
 import argparse
 import csv
 import math
+import numbers
 from dataclasses import replace
 from pathlib import Path
 
@@ -94,25 +95,46 @@ def hobbs_screening(pipe: RCPipe, loads: OperatingLoads, mu_l: float,
     return out
 
 
+RC_COLUMNS = ("case", "lateral_friction", "axial_friction", "temperature_rise_K",
+              "rc_length_m", "converged", "peak_index", "peak_location")
+
+
+def _finite(r: dict, key: str) -> float:
+    value = float(r[key])
+    if not math.isfinite(value):
+        raise ValueError(f"RC row {r['case']!r}: {key} is not finite ({r[key]!r})")
+    return value
+
+
 def compare(rc_rows: list[dict], pipe: RCPipe | None = None,
             loads: OperatingLoads = TABLE_LOADS) -> list[dict]:
-    """One output row per RC table row: RC index beside every Hobbs index."""
+    """One output row per RC table row: RC index beside every Hobbs index.
+
+    A missing RC column or a non-finite input of a converged row raises
+    ``ValueError``: a NaN index would otherwise make every ``below_rc`` flag
+    silently False.
+    """
     pipe = pipe or RCPipe()
     cache: dict = {}
     rows = []
     for r in rc_rows:
-        key = (float(r["lateral_friction"]), float(r["axial_friction"]),
-               float(r["temperature_rise_K"]))
+        missing = [c for c in RC_COLUMNS if c not in r]
+        if missing:
+            raise ValueError(f"RC row is missing columns {missing}")
+        key = (_finite(r, "lateral_friction"), _finite(r, "axial_friction"),
+               _finite(r, "temperature_rise_K"))
         if key not in cache:
             cache[key] = hobbs_screening(
                 pipe, replace(loads, temperature_rise_K=key[2]), key[0], key[1]
             )
         h = cache[key]
-        rc_index = float(r["peak_index"])
+        converged = str(r["converged"]) == "True"
+        # A non-converged row may carry NaN; it is never counted as a bound.
+        rc_index = _finite(r, "peak_index") if converged else float(r["peak_index"])
         row = {
             "case": r["case"],
-            "rc_length_m": float(r["rc_length_m"]),
-            "rc_converged": str(r["converged"]) == "True",
+            "rc_length_m": _finite(r, "rc_length_m"),
+            "rc_converged": converged,
             "rc_peak_index": rc_index,
             "rc_peak_location": r["peak_location"],
             "s_eff_N": h["s_eff_N"],
@@ -125,6 +147,21 @@ def compare(rc_rows: list[dict], pipe: RCPipe | None = None,
             row[f"hobbs_{tag}_below_rc"] = h[f"hobbs_{tag}_index"] < rc_index
         rows.append(row)
     return rows
+
+
+def _format_value(v) -> str:
+    if isinstance(v, (bool, str)) or v is None:
+        return str(v)
+    if isinstance(v, numbers.Integral):  # int, numpy.int32, ...
+        return str(int(v))
+    if isinstance(v, numbers.Real):  # float, numpy.float32, ...
+        return f"{float(v):.6g}"
+    return str(v)  # numpy.bool_ prints True / False
+
+
+def format_row(row: dict) -> dict:
+    """A compare() row as written to the CSV: reals at six significant digits."""
+    return {k: _format_value(v) for k, v in row.items()}
 
 
 def read_rc_table(path: Path) -> list[dict]:
@@ -141,8 +178,7 @@ def main(argv: list[str] | None = None) -> int:
         w = csv.DictWriter(fh, fieldnames=list(rows[0]))
         w.writeheader()
         for r in rows:
-            w.writerow({k: (f"{v:.6g}" if isinstance(v, float) else v)
-                        for k, v in r.items()})
+            w.writerow(format_row(r))
     pipe = RCPipe()
     md = [
         "| Case | S_eff [kN] | Governing mode | Utilisation (mode 3) "
