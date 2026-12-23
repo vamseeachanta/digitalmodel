@@ -339,3 +339,39 @@ class TestWarrenROPFit:
         for wob, rpm, dia, rop_actual in zip(wobs, rpms, bits, rops):
             pred = model.predict(wob_klb=wob, rpm=rpm, bit_dia_in=dia)
             assert pred.rop_ft_hr == pytest.approx(rop_actual, rel=0.05)
+
+
+# ---------------------------------------------------------------------------
+# PR #6324 review round 2: f8 is a constant exp(a8), not a jet-force term
+# ---------------------------------------------------------------------------
+
+class TestF8IsConstant:
+    def test_a8_scales_rop_by_exp_a8_and_text_says_so(self):
+        from pathlib import Path
+
+        import numpy as np
+
+        import digitalmodel.well.drilling.rop_models as rm
+
+        base = BourgoineYoungROP(1, 0, 0, 0, 0.5, 0.6, 0, 0)
+        with_a8 = BourgoineYoungROP(1, 0, 0, 0, 0.5, 0.6, 0, 1)
+        args = (10000.0, 20.0, 100.0, 8.5, 0.0, 0.0)
+        ratio = with_a8.predict(*args).rop_ft_hr / base.predict(*args).rop_ft_hr
+        assert ratio == pytest.approx(math.exp(1.0))  # 2.71828, no force input
+        # intercept exp(2.303 x a1) = 10.00415 at a1 = 1
+        assert math.exp(2.303 * 1.0) == pytest.approx(10.00415, abs=1e-5)
+        int_args = (10000.0, np.int32(20), np.int32(100), 8.5, 0.0, 0.0)
+        assert with_a8.predict(*int_args).rop_ft_hr == pytest.approx(
+            with_a8.predict(*args).rop_ft_hr
+        )
+
+        src = Path(rm.__file__).read_text(encoding="utf-8")
+        assert "f8(jet_impact)" not in src
+        assert "jet enhancement" not in src
+        assert "* f7(bit_wear) * exp(a8)" in src
+        assert "simplified implementation" in src
+        pack = (Path(rm.__file__).parent / "docs" / "agent-pack.md").read_text(encoding="utf-8")
+        row = next(line for line in pack.splitlines() if line.startswith("| Exponential ROP"))
+        assert "jet enhancement" not in row
+        assert "`exp(a8)` a constant" in row
+        assert "Simplified implementation" in row

@@ -112,8 +112,8 @@ Total charge over 25 years (sizing basis for Eq. 5):
 
 ```
 Q_total = I_cm × t_f × 8760
-Q_total = 0.839 × 25 × 8760
-Q_total = 183,847 Ah
+Q_total = 0.83949 × 25 × 8760   (I_cm unrounded)
+Q_total = 183,848 Ah
 ```
 
 ### Step 5: Anode Mass Requirement (Eq. 5)
@@ -128,7 +128,7 @@ Required total anode mass:
 
 ```
 M_total = Q_total / (acc × u)
-M_total = 183,847 / (2000 × 0.80)
+M_total = 183,848 / (2000 × 0.80)
 M_total = 114.9 kg
 ```
 
@@ -274,10 +274,20 @@ print("Attenuation length:      {:.1f} m".format(
    typically by increasing anode count or using a FLET-based CP approach.
 
 4. **F103-2010 vs 2016/2019:** Both use the linear coating breakdown model. In the
-   package's tables (`f103_tables.py`, 2019, which also serves 2016) the 3LPE constants
-   are the same as 2010, the FBE constants differ (a = 0.03, b = 0.001) and the mean
-   current densities come from Table 6-2 instead of Table 5-1. This example uses the
-   2010 edition exclusively.
+   package's tables (`f103_tables.py`, 2019, which also serves 2016) the mean current
+   densities come from Table 6-2 instead of Table 5-1, and the 3LPE and 3LPP constants
+   are the same as 2010 (a = 0.001, b = 0.00003). Other coating constants differ (2010
+   values after the division by 100):
+   - FBE: 2010 (0.010, 0.0003); 2019 (0.030, 0.001) without concrete weight coating, the
+     default, and (0.030, 0.0003) with it. At 25 years f_cm = a + b × 12.5 is 0.04250
+     and 0.03375, so the default gives 25.9 % more mean current at equal area and density.
+   - Polychloroprene: 2010 (0.001, 0.0001); 2019 (0.010, 0.001), without concrete only.
+   - Glass-fibre asphalt enamel: 2010 (0.003, 0.0001); 2019 (0.010, 0.0003), with
+     concrete only.
+   - Glass-fibre coal-tar enamel and multi-layer FBE/PP are tabulated for 2010 only; the thermally
+     insulating FBE/PP and FBE/PU rows for 2019 only.
+
+   This example uses the 2010 edition exclusively.
 
 5. **No safety factor:** F103-2010 does not include a built-in safety factor k in
    the current demand formula. If a company specification requires a safety factor,

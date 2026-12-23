@@ -115,7 +115,7 @@ record remaining gaps per value. These observations do not qualify experimental 
 | `iso_15589_2.py` | ISO 15589-2 offshore pipeline galvanic CP design |
 | `marine_cp.py` | Deprecated facade over `marine_structure_cp`: multi-zone inputs with B401 current densities by climatic region and depth band |
 | `marine_structure_cp.py` | Zone-based CP for platforms, jackets, monopiles and subsea structures; retrofit assessment |
-| `pipeline_cp.py` | Pipeline CP per NACE SP0169 / ISO 15589-1: current density, anode spacing, potential criteria, holiday-detection voltage |
+| `pipeline_cp.py` | Pipeline CP per NACE SP0169 / ISO 15589-1: current density, anode spacing, potential criteria. Separately, a holiday-detection voltage helper: FBE per NACE SP0490 section 5, other coatings delegated to `dnv_rp_f106.py` (DNV-RP-F106 Annex 1) |
 | `pipeline_anode_bank.py` | Typed F103 terminal-bank design: grouped resistance, pipeline plus structure demand, conservative attenuation envelope, isolated-bank protected length (2010 §5.6 Eqs. (16)–(17), 2019 §6.7 Eq. (20)) and far-end potential check |
 | `stray_current.py` | AC/DC interference assessment and mitigation (drainage bonds, polarisation cells) |
 
