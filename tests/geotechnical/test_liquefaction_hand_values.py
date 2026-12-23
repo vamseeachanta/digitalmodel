@@ -8,14 +8,19 @@ golden run catches that one). Its rd checks also copy two branch formulas
 but never probe the branch limits or the deeper branches, and no other test
 does. These tests pin the same layer to numbers worked by hand.
 
-Formulas (Youd et al. 2001, NCEER summary paper, eqs. for rd, CSR, CRR7.5):
-    rd = 1 - 0.00765 z            z <= 9.15 m
-    rd = 1.174 - 0.0267 z         9.15 < z <= 23 m
-    rd = 0.744 - 0.008 z          23 < z <= 30 m
-    rd = 0.5                      z > 30 m
+Formulas (Youd et al. 2001, NCEER summary paper, Eqs. 1, 2a-b, 4, 23, 24):
+    rd = 1 - 0.00765 z            z <= 9.15 m      (Youd Eq. 2a)
+    rd = 1.174 - 0.0267 z         9.15 < z <= 23 m (Youd Eq. 2b)
     CSR = 0.65 (a_max/g) (sigma_v / sigma_v') rd
     CRR7.5 = 1/(34 - N) + N/135 + 50/(10 N + 45)**2 - 1/200
     MSF = 174 / Mw**2.56 (the module's rounding of 10**2.24)
+Youd et al. stop Eq. 2 at 23 m and place deeper use outside the verified
+range of the simplified procedure. The module's two deeper branches are an
+extension, taken from Utah DOT report UT-21.20 (2021), Eq. 13:
+    rd = 0.744 - 0.008 z          23 < z <= 30 m
+    rd = 0.5                      z > 30 m
+The 25, 30 and 35 m cases below pin that extension only; they are not
+checks of Youd et al. and do not show the method holds deeper than 23 m.
 """
 
 import pytest
@@ -41,7 +46,7 @@ def _layer():
 
 def test_layer_csr_uses_total_over_effective_stress():
     # CSR = 0.65 * 0.25 * (54/34) * 0.97705 = 0.2521651.
-    # Swapping the stresses gives 0.65 * 0.25 * (34/54) * 0.97705 = 0.09996.
+    # Swapping the stresses gives 0.65 * 0.25 * (34/54) * 0.97705 = 0.09997.
     _, layer = _layer()
     assert layer.rd == pytest.approx(0.97705, rel=1e-12)
     assert layer.csr == pytest.approx(0.2521651103, rel=1e-9)
@@ -65,9 +70,9 @@ def test_layer_factor_of_safety_hand_value():
         (9.15, 0.9300025),   # 1 - 0.00765 * 9.15 (upper end of branch 1)
         (9.5, 0.92035),      # 1.174 - 0.0267 * 9.5
         (23.0, 0.5599),      # 1.174 - 0.0267 * 23 (upper end of branch 2)
-        (25.0, 0.544),       # 0.744 - 0.008 * 25
-        (30.0, 0.504),       # 0.744 - 0.008 * 30 (upper end of branch 3)
-        (35.0, 0.5),         # constant below 30 m
+        (25.0, 0.544),       # 0.744 - 0.008 * 25 (UT-21.20 extension)
+        (30.0, 0.504),       # 0.744 - 0.008 * 30 (UT-21.20, end of branch 3)
+        (35.0, 0.5),         # UT-21.20 extension: constant below 30 m
     ],
 )
 def test_rd_branch_limits(depth_m, rd):
