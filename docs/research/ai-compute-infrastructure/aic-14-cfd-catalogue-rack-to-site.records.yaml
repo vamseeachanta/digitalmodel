@@ -10,6 +10,8 @@ id_rule: New prefixes DC, CL, EN, SS, FL, SP, BT and SW-02 avoid the HT numbers 
 totals:
   run_hours_M3_estimate: 279
   effort_person_days_estimate: 59
+  coverage: One listed grid schedule per case (M3 sum 278.87 h). Not included are the EN-01 12-direction yard study
+    (96 h on M3 per model), the DC-02 liquid shares, the SS-01 second variant and the BT-01 second gas and volume.
 cases:
   - id: DC-01
     problem: Containment and rear-door heat exchangers
@@ -27,8 +29,9 @@ cases:
     run_hours_estimate: {M2: 116.7, M3: 28.0, M4: 58.3}
     memory_gb_largest: 16.0
     open_validation_data: Busby et al. 2022 field temperatures, figures only, no data licence found [S1]
-    pass_criterion: Heat balance within 1 %; exhaust within 1 K of effectiveness-NTU per door; trend of uncooled-rack
-      clusters in [S1] reproduced
+    pass_criterion: Heat balance within 1 %; exhaust within 1 K of effectiveness-NTU per door; with cooling status fixed
+      and no operated uncooled racks, a cluster of three high-load racks raises the opposing front-of-rack temperature
+      more than one isolated high-load rack at the same total load (conclusion p. 29 and scenario B of [S1])
     effort_person_days: 5
     status_expected: screening
   - id: DC-02
@@ -53,9 +56,16 @@ cases:
     problem: CRAH partial failure in a hybrid-cooled room, transient
     level: [L3, L4]
     maps_to: [HT-10]
-    physics: transient buoyant air; L2A CDU sinks with capacity-approach curve; CRAH switched off at t = 0
-    inputs: 129 kW on three racks, two L2A CDUs of 63 kW, PG-25 [S2]
-    kpis: [supply air temperature, CDU supply fluid temperature, time to 85 C case limit]
+    physics: transient buoyant air; L2A CDUs as equal and opposite liquid sink and air source at the coil; 1-D liquid
+      loop with lumped TTV thermal mass; CRAHs at 20 C set point and stated flow, one switched off at t = 0
+    inputs: 129 kW on three racks, two L2A CDUs of 63 kW, PG-25, 8 L/min per loop, CRAH set point 20 C [S2]
+    room_air_heat_kW:
+      basis: Table 3 of [S2], one rack, both CRAHs on; three equal racks assumed
+      rack_direct_to_air: 4.95
+      cdu_liquid_to_air: 124.05
+      total_to_air: 129.0
+    kpis: [cold-aisle air temperature (predicted), CDU supply fluid temperature (predicted), time to 85 C case limit
+        (predicted)]
     solver: buoyantPimpleFoam
     model: k-epsilon or k-omega SST
     kernel: transient_buoyant
@@ -63,9 +73,10 @@ cases:
     iterations_or_steps: 7200
     run_hours_estimate: {M2: 60.0, M3: 13.5, M4: 27.9}
     memory_gb_largest: 3.0
-    open_validation_data: values in the text of [S2] (supply air 21 to 33 C, fluid 40 to 45.2 C, 15 min to 85 C);
+    open_validation_data: values in the text of [S2] (cold-aisle air 21 to 33 C, fluid 40 to 45.2 C, 15 min to 85 C);
       geometry from figures
-    pass_criterion: Supply-air rise within 2 K of the 12 K step; time to 85 C within 20 % of 15 min
+    pass_criterion: Scored on predicted outputs only; cold-aisle air rise within 2 K of 12 K; supply fluid rise within
+      1 K of 5.2 K; time to 85 C within 20 % of 15 min (12 to 18 min); tolerances proposed
     effort_person_days: 6
     status_expected: validation if geometry can be read
   - id: CL-01
@@ -84,7 +95,8 @@ cases:
     run_hours_estimate: {M2: 0.1, M3: 0.1, M4: 0.1}
     memory_gb_largest: 0.1
     open_validation_data: steady TTV table and CRAH-failure step in [S2]; no public pump-trip test
-    pass_criterion: Steady state within 2 % of the [S2] table; 40 to 45.2 C supply rise within 1 K
+    pass_criterion: Each of the ten [S2] TTV rows within 2 % at its own flow and rise; 40 to 45.2 C supply rise within
+      1 K with the measured cold-aisle air as input
     effort_person_days: 4
     status_expected: validated steady, predicted transient
   - id: SW-02
@@ -101,8 +113,10 @@ cases:
     iterations_or_steps: 6000
     run_hours_estimate: {M2: 19.6, M3: 4.7, M4: 9.8}
     memory_gb_largest: 7.5
-    open_validation_data: geometry and heating test in [S3]; measured values in a figure only
-    pass_criterion: Heat balance within 1 %; busbar temperature within 5 K of the figure values
+    open_validation_data: geometry and heating test in [S3]; thermocouples at disconnector contacts and one air point
+      above the disconnectors, values in Fig. 15 only; no busbar sensor
+    pass_criterion: Heat balance within 1 %; temperatures at the [S3] sensor locations within 5 K of Fig. 15 at the same
+      times; busbar temperature reported, not scored
     effort_person_days: 5
     status_expected: screening until figure values are digitised
   - id: EN-01
@@ -128,7 +142,8 @@ cases:
     level: [L5, L6]
     maps_to: []
     physics: positively buoyant turbulent jet; then coastal near field with tide
-    inputs: laboratory buoyant jet [S24]; site discharge rise, flow, depth, current
+    inputs: PIV-LIF positively buoyant jets V1 to V4 [S35]; OpenFOAM set-up of [S24]; site discharge rise, flow, depth,
+      current
     kpis: [centreline dilution, trajectory, "2.2 K isotherm distance against 304.8 m [S6]", intake recirculation]
     solver: buoyantPimpleFoam
     model: k-omega SST, temperature-dependent density
@@ -137,8 +152,9 @@ cases:
     iterations_or_steps: 20000
     run_hours_estimate: {M2: 388.9, M3: 87.5, M4: 180.8}
     memory_gb_largest: 5.0
-    open_validation_data: laboratory jets cited in [S24] (not yet read)
-    pass_criterion: Dilution and trajectory within 15 % of the laboratory data
+    open_validation_data: four PIV-LIF tests V1 to V4 with CORJET and VISJET comparisons [S35]; tables not yet read
+    pass_criterion: Centreline trajectory and dilution within 15 % of [S35] in each of V1 to V4 (proposed); site case
+      screening only, two tide states cannot show the half-cycle surface rule of [S6]
     effort_person_days: 8
     status_expected: validation of the jet; screening for the site
   - id: SS-01
@@ -156,7 +172,8 @@ cases:
     run_hours_estimate: {M2: 39.6, M3: 9.5, M4: 19.8}
     memory_gb_largest: 15.0
     open_validation_data: none for the interior; mean shell flux 2.0 kW/m2 computed from [S8]
-    pass_criterion: Heat balance within 1 %; passive shell flux within 15 % of the HT-14 correlation
+    pass_criterion: Heat balance within 1 %; passive outside heat-transfer coefficient within 15 % of the HT-14
+      correlation
     effort_person_days: 5
     status_expected: screening
   - id: FL-01
@@ -194,6 +211,11 @@ cases:
     memory_gb_largest: 2.0
     open_validation_data: analytic parallel-square factors 0.1998 at W/H 1 and 0.6902 at W/H 5 (computed) [S30];
       flat plate 633.08 W/m2 at 20 C [S12]
+    retained_emission_0_49:
+      basis: '[S12] loads fixed (122.94 + 14.46 W/m2), emission 0.92 sigma T^4 on two sides'
+      net_flux_W_m2: {T293_15: 240.14, T300: 276.68, T350: 629.73}
+      area_m2_per_MW: {T293_15: 4164, T300: 3614, T350: 1588}
+      factor_vs_full_view: {T293_15: 2.64, T300: 2.56, T350: 2.27}
     pass_criterion: View factors within 1 % of analytic; flat-plate net flux within 1 %; row sums within 0.1 % of 1
     effort_person_days: 2
     status_expected: verification (known answers)

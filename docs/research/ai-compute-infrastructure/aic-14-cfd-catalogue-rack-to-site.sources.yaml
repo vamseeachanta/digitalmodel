@@ -117,8 +117,9 @@ sources:
   url: https://www.cfd-online.com/Forums/openfoam-pre-processing/166634-viewfactorsgen-produces-incorrect-view-factors-very-thin-gap.html
   status: located_not_read
 - id: S24
-  citation: Bordbar et al. OpenFOAM hydro-thermal model of buoyant jets in shallow coastal waters, Elsevier, 2024 (article
-    S2666202724002982); PDF over the fetch size limit, publisher page refused.
+  citation: Bordbar, A., Dai, Y. M. et al. Thermal-induced buoyant water jet discharge under shallow coastal water conditions.
+    International Journal of Thermofluids 24:100857, 2024. doi:10.1016/j.ijft.2024.100857. PDF over the fetch size
+    limit, publisher page redirected; citation and validation set from the DOAJ and repository records.
   url: https://ira.lib.polyu.edu.hk/bitstream/10397/111790/1/1-s2.0-S2666202724002982-main.pdf
   status: located_not_read
 - id: S25
@@ -131,8 +132,9 @@ sources:
   url: https://www.vertiv.com/en-us/insights/articles/white-papers/keep-cooling-running-even-when-power-conditions-change/
   status: located_not_read
 - id: S27
-  citation: DatacenterDynamics. Floating a new idea (Nautilus, Stockton; water flow and discharge temperature, search summary).
-  url: https://datacenterdynamics.com/en/analysis/floating-a-new-idea
+  citation: DatacenterDynamics. Floating a new idea (Nautilus, Stockton; about 4 F discharge rise, per review; site refused
+    automated reading).
+  url: https://www.datacenterdynamics.com/en/analysis/floating-a-new-idea/
   status: located_not_read
 - id: S28
   citation: Satnews. The physics wall - orbiting data centers face a massive cooling challenge, 17 March 2026.
@@ -145,10 +147,10 @@ sources:
 - id: S30
   citation: Howell, J. R. A catalog of radiation heat transfer configuration factors (parallel equal rectangles, closed
     form).
-  url: http://www.thermalradiation.net/indexCat.html
+  url: https://thermalradiation.net/sectionc/C-11.html
   status: located_not_read
-  note: The closed-form expression used for the computed factors is the standard parallel-rectangle formula; the catalogue
-    page was not opened in this pass.
+  note: Configuration C-11 (parallel equal rectangles). The second reader computed the same four factors independently
+    from this page (round 1).
 - id: S31
   citation: University of Southampton. Numerical Towing Tank Symposium 2023 paper on ship airwake with prescribed motion.
   url: https://eprints.soton.ac.uk/495930/1/NuTTS2023_Final_Paper_v2-UOS-6YXJ3T3.doc
@@ -160,4 +162,23 @@ sources:
 - id: S33
   citation: State Water Resources Control Board, California. Resolution 75-89 adopting the Thermal Plan, 1975.
   url: https://waterboards.ca.gov/board_decisions/adopted_orders/resolutions/1975/rs75_089.pdf
+  status: located_not_read
+- id: S34
+  citation: Central Valley Regional Water Quality Control Board. Amended notice of applicability, Limited Threat General
+    Order R5-2022-0006-02, Nautilus Data Technologies, Inc., Data Storage Facility Project, San Joaquin County (order
+    number R5-2016-0076-040-01, NPDES CAG995002), 8 January 2024. About 6.5 MGD; effluent not expected to rise more than
+    4 F above intake.
+  url: https://www.waterboards.ca.gov/rwqcb5/board_decisions/adopted_orders/general_orders/r5-2016-0076-01/r5-2016-0076-040-01.pdf
+  status: read
+- id: S35
+  citation: García-Alba, J., Bárcena, J. F., García, A. Zonation of positively buoyant jets interacting with the water-free
+    surface quantified by physical and numerical modelling. Water 12(5):1324, 2020. doi:10.3390/w12051324
+  url: https://www.mdpi.com/2073-4441/12/5/1324
+  status: read
+  note: Abstract and set-up read; table values and per-test errors not yet read.
+- id: S36
+  citation: DatacenterDynamics. Utility Telecom and Clearfield connect Nautilus floating data center to fiber, February
+    2022 (about 4,500 gal/min raw-water flow, 12,000 gal/min from eight pumps; search summary, site refused automated
+    reading).
+  url: https://www.datacenterdynamics.com/en/news/utility-telecom-and-clearfield-connect-nautilus-floating-data-center-to-fiber/
   status: located_not_read
