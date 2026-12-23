@@ -3,8 +3,10 @@
 A ship trimmed by the stern lands on the keel blocks aft first. As the dock rises
 (or the water level falls) the block reaction P at the after block grows and the
 trim falls, until the keel touches the blocks along its length. That moment is
-the critical instant: P is at its largest before the side shores can be set, and
-the ship's effective metacentric height is at its least.
+the critical instant: P is at its largest and the ship's effective metacentric
+height is at its least. The screen assumes no side shore is yet bearing; Barrass
+(ch. 35) has the shores tightened progressively from aft as the keel settles, so any
+shore already set adds support that is not counted here.
 
 Textbook relations (Rawson and Tupper, Basic Ship Theory, docking; Barrass,
 Ship Stability for Masters and Mates, drydocking), trim t by the stern:
@@ -40,6 +42,7 @@ dock's rules or operating manual and are caller inputs.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from fractions import Fraction
 import math
 from numbers import Real
 from typing import Iterable
@@ -71,6 +74,16 @@ def _real(name: str, value: object) -> float:
     if not math.isfinite(out):
         raise ValueError(f"{name} must be finite, got {value!r}")
     return out
+
+
+def _q(value: float) -> Fraction:
+    """The decimal a float stands for, as an exact rational.
+
+    Uses the shortest decimal that round-trips to the float (``repr``), so 0.2 is
+    1/5 and 7.15 is 143/20, the values an engineer typed; a float that is already
+    an exact binary value (5.25, 0.25) maps to itself.
+    """
+    return Fraction(repr(float(value)))
 
 
 def _positive(name: str, value: object) -> float:
@@ -149,22 +162,33 @@ def virtual_gm(
     if p >= w:
         raise ValueError("upthrust_t must be less than displacement_t: the ship would be "
                          "carried wholly by the blocks")
-    gm0 = km - kg - fsm / w
-    loss1 = p * km / w
-    gm1 = gm0 - loss1
-    kg_virtual = (w * kg + fsm) / (w - p)
-    rise2 = kg_virtual - kg
-    gm2 = km - kg_virtual
-    moment = (w - p) * km - w * kg - fsm
+    return _virtual_gm_exact(w, km, kg, _q(p), fsm)
+
+
+def _virtual_gm_exact(w: float, km: float, kg: float, p: Fraction, fsm: float) -> VirtualGM:
+    """``virtual_gm`` in exact rational arithmetic, each output rounded once.
+
+    The righting moment is a difference of two large moments; subtracting after
+    rounding P can leave a residue (a neutral ship showing 3.6e-12 t m) or a
+    deficit (a ship exactly at its limit falling short by 4e-12 t m). Reading each
+    input as the decimal it stands for (``_q``), the sign and the comparison with
+    W * limit are decided exactly, and each reported value is rounded once from
+    the exact result, so a reported moment of 0.0 is never flagged stable.
+    """
+    W, KM, KG, FSM = _q(w), _q(km), _q(kg), _q(fsm)
+    gm0 = KM - KG - FSM / W
+    loss1 = p * KM / W
+    kg_virtual = (W * KG + FSM) / (W - p)
+    moment = (W - p) * KM - W * KG - FSM
     return VirtualGM(
-        upthrust_t=p,
-        gm_initial_m=gm0,
-        loss_method1_m=loss1,
-        gm_method1_m=gm1,
-        rise_of_g_method2_m=rise2,
-        gm_method2_m=gm2,
-        righting_moment_per_rad_t_m=moment,
-        stable=moment > 0.0,
+        upthrust_t=float(p),
+        gm_initial_m=float(gm0),
+        loss_method1_m=float(loss1),
+        gm_method1_m=float(moment / W),
+        rise_of_g_method2_m=float(kg_virtual - KG),
+        gm_method2_m=float(KM - kg_virtual),
+        righting_moment_per_rad_t_m=float(moment),
+        stable=moment > 0,
     )
 
 
@@ -220,7 +244,14 @@ def critical_instant(
     tpc = _positive("tpc_t_per_cm", tpc_t_per_cm)
     t_aft = _positive("draught_aft_m", draught_aft_m)
     p = critical_instant_upthrust(mctc_t_m_per_cm, trim_m, lcf - block)
-    v = virtual_gm(displacement_t, km_critical_m, kg_m, p, free_surface_moment_t_m)
+    # Validate through the public function, then recompute from the unrounded
+    # P = 100 * MCTC * t / l so the sign and the limit comparison are exact.
+    virtual_gm(displacement_t, km_critical_m, kg_m, p, free_surface_moment_t_m)
+    w = float(displacement_t)
+    p_exact = 100 * _q(mctc_t_m_per_cm) * _q(trim_m) / (_q(lcf) - _q(block))
+    v = _virtual_gm_exact(w, float(km_critical_m), float(kg_m), p_exact,
+                          float(free_surface_moment_t_m))
+    p = v.upthrust_t
     parallel = p / (tpc * 100.0)
     trim_aft = float(trim_m) * lcf / length
     t_crit = t_aft - parallel - trim_aft
@@ -231,9 +262,12 @@ def critical_instant(
     if gm_limit_m is not None:
         limit = _real("gm_limit_m", gm_limit_m)
         # Compare the common righting moment, (W - P) * KM - W * KG - FSM, with
-        # W * limit (method 1, GM_1 = moment / W) rather than two separately
-        # rounded GMs, and require a positive moment: a neutral ship does not pass.
-        passes = v.stable and v.righting_moment_per_rad_t_m >= float(displacement_t) * limit
+        # W * limit (method 1, GM_1 = moment / W) in exact arithmetic from the
+        # unrounded P, and require a positive moment: a neutral ship does not pass.
+        W = _q(w)
+        moment = ((W - p_exact) * _q(km_critical_m) - W * _q(kg_m)
+                  - _q(free_surface_moment_t_m))
+        passes = moment > 0 and moment >= W * _q(limit)
     return CriticalInstant(
         upthrust_t=p,
         draught_initial_aft_m=t_aft,

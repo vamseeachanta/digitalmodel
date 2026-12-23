@@ -311,3 +311,58 @@ def test_limit_accepts_numpy_and_rejects_nan():
     assert ci.passes is True
     with pytest.raises(ValueError):
         critical_instant(6000, 7.15, 7.5, 90, 20, 0.2, 5, 45, 100, gm_limit_m=float("nan"))
+
+
+def test_neutral_ship_fails_when_rounded_upthrust_leaves_residue():
+    # P = 100 * 100 / 35 = 2000/7 t, not exact in binary.
+    # Exact moment = (40000/7) * 5.25 - 6000 * 5 = 30000 - 30000 = 0: neutral.
+    ci = critical_instant(6000, 5, 5.25, 100, 20, 1, 5, 35, 100, gm_limit_m=0)
+    v = ci.virtual
+    assert v.righting_moment_per_rad_t_m == 0.0
+    assert v.gm_method1_m == 0.0
+    assert v.gm_method2_m == 0.0
+    assert v.stable is False
+    assert ci.passes is False
+
+
+def test_ship_at_positive_limit_passes_when_rounded_upthrust_leaves_residue():
+    # P = 200 * 150 / 55 = 6000/11 t, not exact in binary.
+    # Exact moment = (60000/11) * 5.5 - 6000 * 4.75 = 30000 - 28500 = 1500
+    # = 6000 * 0.25: method-1 GM equals the limit exactly.
+    ci = critical_instant(6000, 4.75, 5.5, 200, 20, 1.5, 5, 55, 100, gm_limit_m=0.25)
+    v = ci.virtual
+    assert v.righting_moment_per_rad_t_m == 1500.0
+    assert v.gm_method1_m == 0.25
+    assert v.stable is True
+    assert ci.passes is True
+
+
+def test_exact_boundaries_with_numpy_integer_inputs():
+    a = critical_instant(np.int32(6000), np.int32(5), 5.25, np.int32(100), np.int32(20),
+                         np.int32(1), np.int32(5), np.int32(35), np.int32(100),
+                         gm_limit_m=np.int32(0))
+    assert a.passes is False and a.virtual.stable is False
+    b = critical_instant(np.int64(6000), 4.75, 5.5, np.int32(200), 20, 1.5, 5,
+                         np.int32(55), 100, gm_limit_m=np.float64(0.25))
+    assert b.passes is True
+    # Just inside each boundary flips the decision.
+    assert critical_instant(6000, 5, 5.25, 100, 20, 1, 5, 35, 100,
+                            gm_limit_m=-1e-12).passes is False  # moment 0, not positive
+    assert critical_instant(6000, 4.75, 5.5, 200, 20, 1.5, 5, 55, 100,
+                            gm_limit_m=0.2500000001).passes is False
+
+
+@pytest.mark.parametrize("field", [1, 2, 3, 5, 10])
+def test_nan_on_exact_path_rejected(field):
+    args = [6000, 5, 5.25, 100, 20, 1, 5, 35, 100, 0.0, 0.0]
+    args[field] = float("nan")
+    with pytest.raises(ValueError):
+        critical_instant(*args, gm_limit_m=0)
+
+
+def test_guide_sign_example_kg_6():
+    # P = 90 * 800 / 45 = 1600 t; moment = 4400 * 7.5 - 6000 * 6 = -3000 t-m/rad.
+    v = critical_instant(6000, 6, 7.5, 90, 20, 8, 8, 45, 100).virtual
+    assert v.righting_moment_per_rad_t_m == -3000.0
+    assert v.gm_method1_m == pytest.approx(-0.5)
+    assert v.gm_method2_m == pytest.approx(-3000 / 4400)
