@@ -1,0 +1,2698 @@
+{
+ "meta": {
+  "cases": 97,
+  "server": "aceengineer-website mcp-server/local.js (stdio, same handler as the public server)",
+  "source_digest": "sha256:83140e9fc09080660dc474fab38647b9af4b6c864da63a4fa05ca5e99774c577",
+  "website_commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7"
+ },
+ "observations": {
+  "jtube_pull_in": {
+   "capstan_quarter": {
+    "args": {
+     "back_tension_basis": "case input",
+     "back_tension_kn": 50,
+     "friction_basis": "case input",
+     "friction_coefficient": 0.2,
+     "line": [
+      {
+       "length_m": 16.707963267948966,
+       "name": "line",
+       "submerged_weight_kn_m": 0
+      }
+     ],
+     "path": [
+      {
+       "end_inclination_deg": 90,
+       "kind": "bend",
+       "radius_m": 10,
+       "start_inclination_deg": 0
+      }
+     ],
+     "radial_clearance_basis": "case input",
+     "radial_clearance_m": 0.05
+    },
+    "commit": null,
+    "result": {
+     "components_kn": {
+      "back_tension": 50,
+      "bend_friction": 18.45538853124235,
+      "straight_friction": 0,
+      "submerged_weight": 0
+     },
+     "max_bend_contact_kn_m": 6.845538853124235,
+     "path_length_m": 15.707963267948966,
+     "peak_bending_stress_mpa": null,
+     "rise_m": 9.999999999999998,
+     "segments": [
+      {
+       "contact_switch_inclinations_deg": [],
+       "end_tension_kn": 68.45538853124235,
+       "extrados_contact": false,
+       "friction_kn": 18.45538853124235,
+       "intrados_contact": true,
+       "kind": "bend",
+       "length_m": 15.707963267948966,
+       "line_section": "line",
+       "max_contact_kn_m": 6.845538853124235,
+       "radius_m": 10,
+       "rise_m": 9.999999999999998,
+       "segment": 0,
+       "start_tension_kn": 50,
+       "weight_kn": 0
+      }
+     ],
+     "top_tension_kn": 68.45538853124235
+    },
+    "warnings": [
+     "NOT EVALUATED: no line section with diameters and EI lies in a bend, so there is no bending stress and no verdict."
+    ]
+   },
+   "incline_30": {
+    "args": {
+     "back_tension_basis": "case input",
+     "back_tension_kn": 10,
+     "friction_basis": "case input",
+     "friction_coefficient": 0.25,
+     "line": [
+      {
+       "length_m": 80,
+       "name": "line",
+       "submerged_weight_kn_m": 0.5
+      }
+     ],
+     "path": [
+      {
+       "inclination_deg": 30,
+       "kind": "straight",
+       "length_m": 80
+      }
+     ],
+     "radial_clearance_basis": "case input",
+     "radial_clearance_m": 0.1
+    },
+    "commit": null,
+    "result": {
+     "components_kn": {
+      "back_tension": 10,
+      "bend_friction": 0,
+      "straight_friction": 8.660254037844387,
+      "submerged_weight": 19.999999999999996
+     },
+     "max_bend_contact_kn_m": null,
+     "path_length_m": 80,
+     "peak_bending_stress_mpa": null,
+     "rise_m": 39.99999999999999,
+     "segments": [
+      {
+       "end_tension_kn": 38.66025403784438,
+       "friction_kn": 8.660254037844387,
+       "kind": "straight",
+       "length_m": 80,
+       "line_section": "line",
+       "max_contact_kn_m": 0.43301270189221935,
+       "rise_m": 39.99999999999999,
+       "segment": 0,
+       "start_tension_kn": 10,
+       "weight_kn": 19.999999999999996
+      }
+     ],
+     "top_tension_kn": 38.66025403784438
+    },
+    "warnings": [
+     "NOT EVALUATED: no line section with diameters and EI lies in a bend, so there is no bending stress and no verdict."
+    ]
+   },
+   "j_shape_weighted": {
+    "args": {
+     "back_tension_basis": "case input",
+     "back_tension_kn": 30,
+     "friction_basis": "case input",
+     "friction_coefficient": 0.3,
+     "line": [
+      {
+       "length_m": 103.56194490192345,
+       "name": "line",
+       "submerged_weight_kn_m": 1.2
+      }
+     ],
+     "path": [
+      {
+       "inclination_deg": 0,
+       "kind": "straight",
+       "length_m": 20
+      },
+      {
+       "end_inclination_deg": 90,
+       "kind": "bend",
+       "radius_m": 15,
+       "start_inclination_deg": 0
+      },
+      {
+       "inclination_deg": 90,
+       "kind": "straight",
+       "length_m": 60
+      }
+     ],
+     "radial_clearance_basis": "case input",
+     "radial_clearance_m": 0.1
+    },
+    "commit": null,
+    "result": {
+     "components_kn": {
+      "back_tension": 30,
+      "bend_friction": 18.559067644222004,
+      "straight_friction": 7.2,
+      "submerged_weight": 90
+     },
+     "max_bend_contact_kn_m": 4.917271176281466,
+     "path_length_m": 103.56194490192345,
+     "peak_bending_stress_mpa": null,
+     "rise_m": 75,
+     "segments": [
+      {
+       "end_tension_kn": 37.2,
+       "friction_kn": 7.199999999999999,
+       "kind": "straight",
+       "length_m": 20,
+       "line_section": "line",
+       "max_contact_kn_m": 1.2,
+       "rise_m": 0,
+       "segment": 0,
+       "start_tension_kn": 30,
+       "weight_kn": 0
+      },
+      {
+       "contact_switch_inclinations_deg": [],
+       "end_tension_kn": 73.759067644222,
+       "extrados_contact": false,
+       "friction_kn": 18.559067644222004,
+       "intrados_contact": true,
+       "kind": "bend",
+       "length_m": 23.561944901923447,
+       "line_section": "line",
+       "max_contact_kn_m": 4.917271176281466,
+       "radius_m": 15,
+       "rise_m": 14.999999999999995,
+       "segment": 1,
+       "start_tension_kn": 37.2,
+       "weight_kn": 17.999999999999993
+      },
+      {
+       "end_tension_kn": 145.759067644222,
+       "friction_kn": 1.3226185430791415e-15,
+       "kind": "straight",
+       "length_m": 60.00000000000001,
+       "line_section": "line",
+       "max_contact_kn_m": 7.347880794884119e-17,
+       "rise_m": 60.00000000000001,
+       "segment": 2,
+       "start_tension_kn": 73.759067644222,
+       "weight_kn": 72
+      }
+     ],
+     "top_tension_kn": 145.759067644222
+    },
+    "warnings": [
+     "NOT EVALUATED: no line section with diameters and EI lies in a bend, so there is no bending stress and no verdict."
+    ]
+   },
+   "kinked_path": {
+    "args": {
+     "back_tension_basis": "case input",
+     "back_tension_kn": 20,
+     "friction_basis": "case input",
+     "friction_coefficient": 0.3,
+     "line": [
+      {
+       "length_m": 80,
+       "name": "line",
+       "submerged_weight_kn_m": 1.0
+      }
+     ],
+     "path": [
+      {
+       "inclination_deg": 0,
+       "kind": "straight",
+       "length_m": 20
+      },
+      {
+       "inclination_deg": 90,
+       "kind": "straight",
+       "length_m": 60
+      }
+     ],
+     "radial_clearance_basis": "case input",
+     "radial_clearance_m": 0.1
+    },
+    "error": "Input refused. path: the inclinations of pieces 0 and 1 differ where they meet (0.000 and 90.00 degrees above horizontal). The line is modelled as a string, which cannot carry a point bend. Make them equal, or put a bend between them."
+   },
+   "no_friction_no_back": {
+    "args": {
+     "back_tension_basis": "case input",
+     "back_tension_kn": 0,
+     "friction_basis": "case input",
+     "friction_coefficient": 0,
+     "line": [
+      {
+       "length_m": 103.56194490192345,
+       "name": "line",
+       "submerged_weight_kn_m": 1.2
+      }
+     ],
+     "path": [
+      {
+       "inclination_deg": 0,
+       "kind": "straight",
+       "length_m": 20
+      },
+      {
+       "end_inclination_deg": 90,
+       "kind": "bend",
+       "radius_m": 15,
+       "start_inclination_deg": 0
+      },
+      {
+       "inclination_deg": 90,
+       "kind": "straight",
+       "length_m": 60
+      }
+     ],
+     "radial_clearance_basis": "case input",
+     "radial_clearance_m": 0.1
+    },
+    "commit": null,
+    "result": {
+     "components_kn": {
+      "back_tension": 0,
+      "bend_friction": 3.552713678800501e-15,
+      "straight_friction": 0,
+      "submerged_weight": 90
+     },
+     "max_bend_contact_kn_m": 1.2,
+     "path_length_m": 103.56194490192345,
+     "peak_bending_stress_mpa": null,
+     "rise_m": 75,
+     "segments": [
+      {
+       "end_tension_kn": 0,
+       "friction_kn": 0,
+       "kind": "straight",
+       "length_m": 20,
+       "line_section": "line",
+       "max_contact_kn_m": 1.2,
+       "rise_m": 0,
+       "segment": 0,
+       "start_tension_kn": 0,
+       "weight_kn": 0
+      },
+      {
+       "contact_switch_inclinations_deg": [
+        60.00000000000001
+       ],
+       "end_tension_kn": 17.999999999999996,
+       "extrados_contact": true,
+       "friction_kn": 3.552713678800501e-15,
+       "intrados_contact": true,
+       "kind": "bend",
+       "length_m": 23.561944901923447,
+       "line_section": "line",
+       "max_contact_kn_m": 1.2,
+       "radius_m": 15,
+       "rise_m": 14.999999999999995,
+       "segment": 1,
+       "start_tension_kn": 0,
+       "weight_kn": 17.999999999999993
+      },
+      {
+       "end_tension_kn": 90,
+       "friction_kn": 0,
+       "kind": "straight",
+       "length_m": 60.00000000000001,
+       "line_section": "line",
+       "max_contact_kn_m": 7.347880794884119e-17,
+       "rise_m": 60.00000000000001,
+       "segment": 2,
+       "start_tension_kn": 17.999999999999996,
+       "weight_kn": 72
+      }
+     ],
+     "top_tension_kn": 90
+    },
+    "warnings": [
+     "NOT EVALUATED: no line section with diameters and EI lies in a bend, so there is no bending stress and no verdict.",
+     "friction_coefficient is 0, so the pull force holds no friction. It is a lower bound.",
+     "back_tension_kn is 0. Any tension at the bellmouth is multiplied by the friction in the bends, so the pull force is a lower bound."
+    ]
+   },
+   "product_bending": {
+    "args": {
+     "allowable_basis": "case input",
+     "allowable_bending_stress_mpa": 300,
+     "back_tension_basis": "case input",
+     "back_tension_kn": 30,
+     "friction_basis": "case input",
+     "friction_coefficient": 0.3,
+     "line": [
+      {
+       "bending_stiffness_kn_m2": 2132.831085909176,
+       "inner_diameter_m": 0.2413,
+       "length_m": 103.56194490192345,
+       "name": "line",
+       "outer_diameter_m": 0.2731,
+       "submerged_weight_kn_m": 1.2
+      }
+     ],
+     "path": [
+      {
+       "inclination_deg": 0,
+       "kind": "straight",
+       "length_m": 20
+      },
+      {
+       "end_inclination_deg": 90,
+       "kind": "bend",
+       "radius_m": 15,
+       "start_inclination_deg": 0
+      },
+      {
+       "inclination_deg": 90,
+       "kind": "straight",
+       "length_m": 60
+      }
+     ],
+     "radial_clearance_basis": "case input",
+     "radial_clearance_m": 0.1
+    },
+    "commit": null,
+    "result": {
+     "bending_pass_fail": "PASS",
+     "bending_utilisation": 0.6109619686800896,
+     "components_kn": {
+      "back_tension": 30,
+      "bend_friction": 18.559067644222004,
+      "straight_friction": 7.2,
+      "submerged_weight": 90
+     },
+     "max_bend_contact_kn_m": 4.917271176281466,
+     "path_length_m": 103.56194490192345,
+     "peak_bending_stress_mpa": 183.28859060402687,
+     "rise_m": 75,
+     "segments": [
+      {
+       "end_tension_kn": 37.2,
+       "friction_kn": 7.199999999999999,
+       "kind": "straight",
+       "length_m": 20,
+       "line_section": "line",
+       "max_contact_kn_m": 1.2,
+       "rise_m": 0,
+       "segment": 0,
+       "start_tension_kn": 30,
+       "weight_kn": 0
+      },
+      {
+       "bending_moment_knm": 143.14302589994472,
+       "bending_stress_mpa": 183.28859060402687,
+       "contact_switch_inclinations_deg": [],
+       "curvature_1_m": 0.06711409395973154,
+       "end_tension_kn": 73.759067644222,
+       "extrados_contact": false,
+       "friction_kn": 18.559067644222004,
+       "intrados_contact": true,
+       "kind": "bend",
+       "length_m": 23.561944901923447,
+       "line_section": "line",
+       "max_contact_kn_m": 4.917271176281466,
+       "product_radius_m": 14.9,
+       "radius_m": 15,
+       "rise_m": 14.999999999999995,
+       "segment": 1,
+       "start_tension_kn": 37.2,
+       "weight_kn": 17.999999999999993
+      },
+      {
+       "end_tension_kn": 145.759067644222,
+       "friction_kn": 1.3226185430791415e-15,
+       "kind": "straight",
+       "length_m": 60.00000000000001,
+       "line_section": "line",
+       "max_contact_kn_m": 7.347880794884119e-17,
+       "rise_m": 60.00000000000001,
+       "segment": 2,
+       "start_tension_kn": 73.759067644222,
+       "weight_kn": 72
+      }
+     ],
+     "top_tension_kn": 145.759067644222
+    },
+    "warnings": []
+   },
+   "short_line": {
+    "args": {
+     "back_tension_basis": "case input",
+     "back_tension_kn": 20,
+     "friction_basis": "case input",
+     "friction_coefficient": 0.3,
+     "line": [
+      {
+       "length_m": 100,
+       "name": "line",
+       "submerged_weight_kn_m": 0.8
+      }
+     ],
+     "path": [
+      {
+       "inclination_deg": 90,
+       "kind": "straight",
+       "length_m": 150
+      }
+     ],
+     "radial_clearance_basis": "case input",
+     "radial_clearance_m": 0.1
+    },
+    "error": "Input refused. line: the sections must fill the J-tube path from the bellmouth to the top: their lengths add to 100 m and the path is 150 m long. Lengthen the line sections."
+   },
+   "vertical_lift": {
+    "args": {
+     "back_tension_basis": "case input",
+     "back_tension_kn": 20,
+     "friction_basis": "case input",
+     "friction_coefficient": 0.3,
+     "line": [
+      {
+       "length_m": 150,
+       "name": "line",
+       "submerged_weight_kn_m": 0.8
+      }
+     ],
+     "path": [
+      {
+       "inclination_deg": 90,
+       "kind": "straight",
+       "length_m": 150
+      }
+     ],
+     "radial_clearance_basis": "case input",
+     "radial_clearance_m": 0.1
+    },
+    "commit": null,
+    "result": {
+     "components_kn": {
+      "back_tension": 20,
+      "bend_friction": 0,
+      "straight_friction": 2.204364238465236e-15,
+      "submerged_weight": 120
+     },
+     "max_bend_contact_kn_m": null,
+     "path_length_m": 150,
+     "peak_bending_stress_mpa": null,
+     "rise_m": 150,
+     "segments": [
+      {
+       "end_tension_kn": 140,
+       "friction_kn": 2.204364238465236e-15,
+       "kind": "straight",
+       "length_m": 150,
+       "line_section": "line",
+       "max_contact_kn_m": 4.898587196589413e-17,
+       "rise_m": 150,
+       "segment": 0,
+       "start_tension_kn": 20,
+       "weight_kn": 120
+      }
+     ],
+     "top_tension_kn": 140
+    },
+    "warnings": [
+     "NOT EVALUATED: no line section with diameters and EI lies in a bend, so there is no bending stress and no verdict."
+    ]
+   }
+  },
+  "morison_pipe_loads": {
+   "drag_only": {
+    "args": {
+     "cd": 1.2,
+     "cl": 0.9,
+     "cm": 2.0,
+     "coated_diameter_m": 0.42,
+     "water_acceleration_m_s2": 0,
+     "water_density_kg_m3": 1025,
+     "water_velocity_m_s": 1.5
+    },
+    "commit": null,
+    "result": {
+     "drag_n_per_m": 581.1750000000001,
+     "inertia_n_per_m": 0,
+     "lift_n_per_m": 435.88124999999997,
+     "total_horizontal_n_per_m": 581.1750000000001
+    },
+    "warnings": [
+     "The stability_weight tool requires extreme-cycle peaks. A single sample cannot establish them."
+    ]
+   },
+   "inertia_only": {
+    "args": {
+     "cd": 0.9,
+     "cl": 0.9,
+     "cm": 3.29,
+     "coated_diameter_m": 0.42,
+     "water_acceleration_m_s2": 0.8,
+     "water_density_kg_m3": 1025,
+     "water_velocity_m_s": 0
+    },
+    "commit": null,
+    "result": {
+     "drag_n_per_m": 0,
+     "inertia_n_per_m": 373.7646399436853,
+     "lift_n_per_m": 0,
+     "total_horizontal_n_per_m": 373.7646399436853
+    },
+    "warnings": [
+     "The stability_weight tool requires extreme-cycle peaks. A single sample cannot establish them."
+    ]
+   },
+   "max_velocity": {
+    "args": {
+     "cd": 0.7,
+     "cl": 0.5,
+     "cm": 2.0,
+     "coated_diameter_m": 0.3,
+     "water_acceleration_m_s2": 0,
+     "water_density_kg_m3": 1025,
+     "water_velocity_m_s": 20
+    },
+    "commit": null,
+    "result": {
+     "drag_n_per_m": 43050,
+     "inertia_n_per_m": 0,
+     "lift_n_per_m": 30750,
+     "total_horizontal_n_per_m": 43050
+    },
+    "warnings": [
+     "Check the unit of water_velocity_m_s. It is read in m/s, and the value, read as 20 m/s, is above the ordinary range of 0.01 to 10 m/s (a wave crest moves water no faster than the wave itself, and large breaking waves reach about 10 m/s). A velocity in cm/s must be divided by 100.",
+     "The stability_weight tool requires extreme-cycle peaks. A single sample cannot establish them."
+    ]
+   },
+   "opposed": {
+    "args": {
+     "cd": 0.9,
+     "cl": 0.9,
+     "cm": 3.29,
+     "coated_diameter_m": 0.42,
+     "water_acceleration_m_s2": -1.0,
+     "water_density_kg_m3": 1025,
+     "water_velocity_m_s": 0.8
+    },
+    "commit": null,
+    "result": {
+     "drag_n_per_m": 123.98400000000002,
+     "inertia_n_per_m": -467.20579992960666,
+     "lift_n_per_m": 123.98400000000002,
+     "total_horizontal_n_per_m": -343.2217999296066
+    },
+    "warnings": [
+     "The stability_weight tool requires extreme-cycle peaks. A single sample cannot establish them."
+    ]
+   },
+   "reversed": {
+    "args": {
+     "cd": 0.9,
+     "cl": 0.9,
+     "cm": 3.29,
+     "coated_diameter_m": 0.42,
+     "water_acceleration_m_s2": -0.5,
+     "water_density_kg_m3": 1025,
+     "water_velocity_m_s": -1.2
+    },
+    "commit": null,
+    "result": {
+     "drag_n_per_m": -278.96399999999994,
+     "inertia_n_per_m": -233.60289996480333,
+     "lift_n_per_m": 278.964,
+     "total_horizontal_n_per_m": -512.5668999648033
+    },
+    "warnings": [
+     "The stability_weight tool requires extreme-cycle peaks. A single sample cannot establish them."
+    ]
+   },
+   "typical": {
+    "args": {
+     "cd": 0.9,
+     "cl": 0.9,
+     "cm": 3.29,
+     "coated_diameter_m": 0.42,
+     "water_acceleration_m_s2": 0.5,
+     "water_density_kg_m3": 1025,
+     "water_velocity_m_s": 1.2
+    },
+    "commit": null,
+    "result": {
+     "drag_n_per_m": 278.96399999999994,
+     "inertia_n_per_m": 233.60289996480333,
+     "lift_n_per_m": 278.964,
+     "total_horizontal_n_per_m": 512.5668999648033
+    },
+    "warnings": [
+     "The stability_weight tool requires extreme-cycle peaks. A single sample cannot establish them."
+    ]
+   }
+  },
+  "ovality_collapse": {
+   "max_ovality": {
+    "args": {
+     "outside_diameter_m": 0.3239,
+     "ovality_fraction": 0.05,
+     "poisson_ratio": 0.3,
+     "smys_mpa": 450,
+     "wall_thickness_m": 0.0159,
+     "youngs_modulus_mpa": 207000
+    },
+    "commit": null,
+    "result": {
+     "collapse_pressure_mpa": 20.76020993742619,
+     "d_over_t": 20.371069182389938,
+     "elastic_collapse_pressure_mpa": 53.816751314388355,
+     "plastic_collapse_pressure_mpa": 44.180302562519294
+    },
+    "warnings": [
+     "Unfactored result. Apply the design factors of the governing code before comparing with external pressure."
+    ]
+   },
+   "round": {
+    "args": {
+     "outside_diameter_m": 0.3239,
+     "ovality_fraction": 0.0,
+     "poisson_ratio": 0.3,
+     "smys_mpa": 450,
+     "wall_thickness_m": 0.0159,
+     "youngs_modulus_mpa": 207000
+    },
+    "commit": null,
+    "result": {
+     "collapse_pressure_mpa": 44.180302562519294,
+     "d_over_t": 20.371069182389938,
+     "elastic_collapse_pressure_mpa": 53.816751314388355,
+     "plastic_collapse_pressure_mpa": 44.180302562519294
+    },
+    "warnings": [
+     "Unfactored result. Apply the design factors of the governing code before comparing with external pressure."
+    ]
+   },
+   "thick_plastic": {
+    "args": {
+     "outside_diameter_m": 0.2,
+     "ovality_fraction": 0.01,
+     "poisson_ratio": 0.3,
+     "smys_mpa": 450,
+     "wall_thickness_m": 0.02,
+     "youngs_modulus_mpa": 207000
+    },
+    "commit": null,
+    "result": {
+     "collapse_pressure_mpa": 84.64107294902132,
+     "d_over_t": 10,
+     "elastic_collapse_pressure_mpa": 454.9450549450549,
+     "plastic_collapse_pressure_mpa": 90
+    },
+    "warnings": [
+     "Unfactored result. Apply the design factors of the governing code before comparing with external pressure."
+    ]
+   },
+   "thin_elastic": {
+    "args": {
+     "outside_diameter_m": 0.6,
+     "ovality_fraction": 0.01,
+     "poisson_ratio": 0.3,
+     "smys_mpa": 450,
+     "wall_thickness_m": 0.01,
+     "youngs_modulus_mpa": 207000
+    },
+    "commit": null,
+    "result": {
+     "collapse_pressure_mpa": 1.940003161009869,
+     "d_over_t": 60,
+     "elastic_collapse_pressure_mpa": 2.1062271062271063,
+     "plastic_collapse_pressure_mpa": 15
+    },
+    "warnings": [
+     "Unfactored result. Apply the design factors of the governing code before comparing with external pressure."
+    ]
+   },
+   "tiny_ovality": {
+    "args": {
+     "outside_diameter_m": 0.3239,
+     "ovality_fraction": 1e-09,
+     "poisson_ratio": 0.3,
+     "smys_mpa": 450,
+     "wall_thickness_m": 0.0159,
+     "youngs_modulus_mpa": 207000
+    },
+    "commit": null,
+    "result": {
+     "collapse_pressure_mpa": 44.18030004940148,
+     "d_over_t": 20.371069182389938,
+     "elastic_collapse_pressure_mpa": 53.816751314388355,
+     "plastic_collapse_pressure_mpa": 44.180302562519294
+    },
+    "warnings": [
+     "Unfactored result. Apply the design factors of the governing code before comparing with external pressure."
+    ]
+   },
+   "typical": {
+    "args": {
+     "outside_diameter_m": 0.3239,
+     "ovality_fraction": 0.005,
+     "poisson_ratio": 0.3,
+     "smys_mpa": 450,
+     "wall_thickness_m": 0.0159,
+     "youngs_modulus_mpa": 207000
+    },
+    "commit": null,
+    "result": {
+     "collapse_pressure_mpa": 37.41156344582387,
+     "d_over_t": 20.371069182389938,
+     "elastic_collapse_pressure_mpa": 53.816751314388355,
+     "plastic_collapse_pressure_mpa": 44.180302562519294
+    },
+    "warnings": [
+     "Unfactored result. Apply the design factors of the governing code before comparing with external pressure."
+    ]
+   }
+  },
+  "pipe_bending_external_pressure": {
+   "bending_only_round": {
+    "args": {
+     "bending_strain_percent": 0.3,
+     "external_pressure_mpa": 0,
+     "internal_pressure_mpa": 0,
+     "load_condition": "in_place",
+     "manufacturing": "seamless",
+     "outside_diameter_m": 0.3239,
+     "ovality_percent": 0,
+     "smys_mpa": 450,
+     "wall_thickness_m": 0.0159
+    },
+    "commit": null,
+    "result": {
+     "bending_ratio": 0.24445283018867925,
+     "bending_safety_factor": 2,
+     "collapse_factor": 0.7,
+     "collapse_pressure_mpa": 34.147467792890986,
+     "ovality_reduction_factor": 1,
+     "pass_fail": "PASS",
+     "pressure_ratio": 0,
+     "pure_bending_buckling_strain_percent": 2.454461253473294,
+     "utilisation": 0.24445283018867925
+    },
+    "warnings": [
+     "Ovality is zero, so the result has no reduction for an out-of-round pipe."
+    ]
+   },
+   "d_over_t_50": {
+    "args": {
+     "bending_strain_percent": 0.05,
+     "external_pressure_mpa": 2,
+     "internal_pressure_mpa": 0,
+     "load_condition": "installation",
+     "manufacturing": "seamless",
+     "outside_diameter_m": 0.5,
+     "ovality_percent": 0.5,
+     "smys_mpa": 450,
+     "wall_thickness_m": 0.01
+    },
+    "commit": null,
+    "result": {
+     "bending_ratio": 0.1665,
+     "bending_safety_factor": 3.33,
+     "collapse_factor": 0.7,
+     "collapse_pressure_mpa": 3.567366909783449,
+     "ovality_reduction_factor": 0.9090909090909091,
+     "pass_fail": "FAIL",
+     "pressure_ratio": 0.8009108480843916,
+     "pure_bending_buckling_strain_percent": 1,
+     "utilisation": 1.0641519328928308
+    },
+    "warnings": []
+   },
+   "d_over_t_above_50": {
+    "args": {
+     "bending_strain_percent": 0.05,
+     "external_pressure_mpa": 2,
+     "internal_pressure_mpa": 0,
+     "load_condition": "installation",
+     "manufacturing": "seamless",
+     "outside_diameter_m": 0.51,
+     "ovality_percent": 0.5,
+     "smys_mpa": 450,
+     "wall_thickness_m": 0.01
+    },
+    "error": "Input refused. outside_diameter_m / wall_thickness_m must not exceed 50, the limit of Equation (13). Received: outside_diameter_m 0.51 m; wall_thickness_m 0.01 m. Correct the inputs named above and call again."
+   },
+   "high_strain_fail": {
+    "args": {
+     "bending_strain_percent": 0.6,
+     "external_pressure_mpa": 8,
+     "internal_pressure_mpa": 0,
+     "load_condition": "in_place",
+     "manufacturing": "seamless",
+     "outside_diameter_m": 0.3239,
+     "ovality_percent": 2.0,
+     "smys_mpa": 450,
+     "wall_thickness_m": 0.0159
+    },
+    "commit": null,
+    "result": {
+     "bending_ratio": 0.4889056603773585,
+     "bending_safety_factor": 2,
+     "collapse_factor": 0.7,
+     "collapse_pressure_mpa": 34.147467792890986,
+     "ovality_reduction_factor": 0.7142857142857143,
+     "pass_fail": "FAIL",
+     "pressure_ratio": 0.3346828379160429,
+     "pure_bending_buckling_strain_percent": 2.454461253473294,
+     "utilisation": 1.1530238976107618
+    },
+    "warnings": []
+   },
+   "in_place": {
+    "args": {
+     "bending_strain_percent": 0.2,
+     "external_pressure_mpa": 10,
+     "internal_pressure_mpa": 2,
+     "load_condition": "in_place",
+     "manufacturing": "erw",
+     "outside_diameter_m": 0.3239,
+     "ovality_percent": 1.0,
+     "smys_mpa": 450,
+     "wall_thickness_m": 0.0159
+    },
+    "commit": null,
+    "result": {
+     "bending_ratio": 0.1629685534591195,
+     "bending_safety_factor": 2,
+     "collapse_factor": 0.7,
+     "collapse_pressure_mpa": 34.147467792890986,
+     "ovality_reduction_factor": 0.8333333333333334,
+     "pass_fail": "PASS",
+     "pressure_ratio": 0.3346828379160429,
+     "pure_bending_buckling_strain_percent": 2.454461253473294,
+     "utilisation": 0.5971816696501949
+    },
+    "warnings": []
+   },
+   "installation": {
+    "args": {
+     "bending_strain_percent": 0.15,
+     "external_pressure_mpa": 5,
+     "internal_pressure_mpa": 0,
+     "load_condition": "installation",
+     "manufacturing": "seamless",
+     "outside_diameter_m": 0.3239,
+     "ovality_percent": 0.5,
+     "smys_mpa": 450,
+     "wall_thickness_m": 0.0159
+    },
+    "commit": null,
+    "result": {
+     "bending_ratio": 0.2035069811320755,
+     "bending_safety_factor": 3.33,
+     "collapse_factor": 0.7,
+     "collapse_pressure_mpa": 34.147467792890986,
+     "ovality_reduction_factor": 0.9090909090909091,
+     "pass_fail": "PASS",
+     "pressure_ratio": 0.20917677369752682,
+     "pure_bending_buckling_strain_percent": 2.454461253473294,
+     "utilisation": 0.45395213031256254
+    },
+    "warnings": []
+   },
+   "pressure_only_dsaw": {
+    "args": {
+     "bending_strain_percent": 0,
+     "external_pressure_mpa": 12,
+     "internal_pressure_mpa": 0,
+     "load_condition": "in_place",
+     "manufacturing": "dsaw",
+     "outside_diameter_m": 0.3239,
+     "ovality_percent": 0.3,
+     "smys_mpa": 450,
+     "wall_thickness_m": 0.0159
+    },
+    "commit": null,
+    "result": {
+     "bending_ratio": 0,
+     "bending_safety_factor": 2,
+     "collapse_factor": 0.6,
+     "collapse_pressure_mpa": 34.147467792890986,
+     "ovality_reduction_factor": 0.9433962264150942,
+     "pass_fail": "PASS",
+     "pressure_ratio": 0.5856949663530752,
+     "pure_bending_buckling_strain_percent": 2.454461253473294,
+     "utilisation": 0.6208366643342598
+    },
+    "warnings": []
+   }
+  },
+  "pipe_burst": {
+   "bsee_1999_example": {
+    "args": {
+     "burst_design_factor": 0.9,
+     "net_internal_pressure_mpa": 0,
+     "outside_diameter_m": 0.6095999999999999,
+     "pressure_type": "design_pressure",
+     "smts_mpa": 517.106796987627,
+     "smys_mpa": 413.6854375901016,
+     "wall_thickness_m": 0.0127
+    },
+    "commit": null,
+    "result": {
+     "allowable_pressure_mpa": 12.833050383114221,
+     "burst_design_factor": 0.9,
+     "burst_design_factor_source": "supplied by the user",
+     "burst_pressure_mpa": 17.82368108765864,
+     "d_over_t": 47.99999999999999,
+     "design_pressure_limit_mpa": 12.833050383114221,
+     "form": "thin_wall",
+     "incidental_pressure_limit_mpa": 14.437181681003498,
+     "net_internal_pressure_mpa": 0,
+     "pass_fail": "PASS",
+     "pressure_type": "design_pressure",
+     "test_pressure_limit_mpa": 16.041312978892776,
+     "utilisation": 0
+    },
+    "warnings": []
+   },
+   "d_over_t_15": {
+    "args": {
+     "outside_diameter_m": 0.9375,
+     "smts_mpa": 535,
+     "smys_mpa": 450,
+     "wall_thickness_m": 0.0625
+    },
+    "commit": null,
+    "result": {
+     "burst_pressure_mpa": 63.42944894372842,
+     "d_over_t": 15,
+     "form": "thick_wall"
+    },
+    "warnings": []
+   },
+   "design_pass": {
+    "args": {
+     "burst_design_factor": 0.9,
+     "net_internal_pressure_mpa": 25.0,
+     "outside_diameter_m": 0.3239,
+     "pressure_type": "design_pressure",
+     "smts_mpa": 535,
+     "smys_mpa": 450,
+     "wall_thickness_m": 0.0159
+    },
+    "commit": null,
+    "result": {
+     "allowable_pressure_mpa": 32.95016883116884,
+     "burst_design_factor": 0.9,
+     "burst_design_factor_source": "supplied by the user",
+     "burst_pressure_mpa": 45.76412337662338,
+     "d_over_t": 20.371069182389938,
+     "design_pressure_limit_mpa": 32.95016883116884,
+     "form": "thin_wall",
+     "incidental_pressure_limit_mpa": 37.06893993506494,
+     "net_internal_pressure_mpa": 25,
+     "pass_fail": "PASS",
+     "pressure_type": "design_pressure",
+     "test_pressure_limit_mpa": 41.18771103896104,
+     "utilisation": 0.7587214538443133
+    },
+    "warnings": []
+   },
+   "factor_without_type": {
+    "args": {
+     "burst_design_factor": 0.9,
+     "outside_diameter_m": 0.3239,
+     "smts_mpa": 535,
+     "smys_mpa": 450,
+     "wall_thickness_m": 0.0159
+    },
+    "error": "Input refused. the pressure check also needs net_internal_pressure_mpa and pressure_type; it has no defaults."
+   },
+   "riser_incidental_fail": {
+    "args": {
+     "burst_design_factor": 0.75,
+     "net_internal_pressure_mpa": 32.0,
+     "outside_diameter_m": 0.3239,
+     "pressure_type": "incidental_pressure",
+     "smts_mpa": 535,
+     "smys_mpa": 450,
+     "wall_thickness_m": 0.0159
+    },
+    "commit": null,
+    "result": {
+     "allowable_pressure_mpa": 30.890783279220784,
+     "burst_design_factor": 0.75,
+     "burst_design_factor_source": "supplied by the user",
+     "burst_pressure_mpa": 45.76412337662338,
+     "d_over_t": 20.371069182389938,
+     "design_pressure_limit_mpa": 27.458474025974034,
+     "form": "thin_wall",
+     "incidental_pressure_limit_mpa": 30.890783279220784,
+     "net_internal_pressure_mpa": 32,
+     "pass_fail": "FAIL",
+     "pressure_type": "incidental_pressure",
+     "test_pressure_limit_mpa": 34.323092532467534,
+     "utilisation": 1.0359076916487693
+    },
+    "warnings": []
+   },
+   "test_at_limit": {
+    "args": {
+     "burst_design_factor": 0.9,
+     "net_internal_pressure_mpa": 25.434,
+     "outside_diameter_m": 0.403,
+     "pressure_type": "hydrostatic_test",
+     "smts_mpa": 527,
+     "smys_mpa": 415,
+     "wall_thickness_m": 0.013
+    },
+    "commit": null,
+    "result": {
+     "allowable_pressure_mpa": 25.433999999999997,
+     "burst_design_factor": 0.9,
+     "burst_design_factor_source": "supplied by the user",
+     "burst_pressure_mpa": 28.259999999999998,
+     "d_over_t": 31.000000000000004,
+     "design_pressure_limit_mpa": 20.3472,
+     "form": "thin_wall",
+     "incidental_pressure_limit_mpa": 22.8906,
+     "net_internal_pressure_mpa": 25.434,
+     "pass_fail": "PASS",
+     "pressure_type": "hydrostatic_test",
+     "test_pressure_limit_mpa": 25.433999999999997,
+     "utilisation": 1.0000000000000002
+    },
+    "warnings": []
+   },
+   "thick_wall": {
+    "args": {
+     "outside_diameter_m": 0.1683,
+     "smts_mpa": 535,
+     "smys_mpa": 450,
+     "wall_thickness_m": 0.0183
+    },
+    "commit": null,
+    "result": {
+     "burst_pressure_mpa": 108.69442652736542,
+     "d_over_t": 9.19672131147541,
+     "form": "thick_wall"
+    },
+    "warnings": []
+   },
+   "thin_wall": {
+    "args": {
+     "outside_diameter_m": 0.3239,
+     "smts_mpa": 535,
+     "smys_mpa": 450,
+     "wall_thickness_m": 0.0159
+    },
+    "commit": null,
+    "result": {
+     "burst_pressure_mpa": 45.76412337662338,
+     "d_over_t": 20.371069182389938,
+     "form": "thin_wall"
+    },
+    "warnings": []
+   },
+   "zero_pressure_integers": {
+    "args": {
+     "burst_design_factor": 1,
+     "net_internal_pressure_mpa": 0,
+     "outside_diameter_m": 1,
+     "pressure_type": "design_pressure",
+     "smts_mpa": 535,
+     "smys_mpa": 450,
+     "wall_thickness_m": 0.025
+    },
+    "commit": null,
+    "result": {
+     "allowable_pressure_mpa": 18.184615384615388,
+     "burst_design_factor": 1,
+     "burst_design_factor_source": "supplied by the user",
+     "burst_pressure_mpa": 22.730769230769234,
+     "d_over_t": 40,
+     "design_pressure_limit_mpa": 18.184615384615388,
+     "form": "thin_wall",
+     "incidental_pressure_limit_mpa": 20.457692307692312,
+     "net_internal_pressure_mpa": 0,
+     "pass_fail": "PASS",
+     "pressure_type": "design_pressure",
+     "test_pressure_limit_mpa": 22.730769230769234,
+     "utilisation": 0
+    },
+    "warnings": []
+   }
+  },
+  "pipe_collapse": {
+   "dsaw_2500m": {
+    "args": {
+     "manufacturing": "DSAW",
+     "outside_diameter_m": 0.3239,
+     "poisson_ratio": 0.3,
+     "smys_mpa": 450,
+     "wall_thickness_m": 0.0159,
+     "water_depth_m": 2500,
+     "youngs_modulus_mpa": 207000
+    },
+    "commit": null,
+    "result": {
+     "allowable_pressure_mpa": 20.48848067573459,
+     "collapse_factor": 0.6,
+     "collapse_factor_source": "digitalmodel api_external_collapse_check: 0.7 for seamless or ERW, 0.6 for DSAW",
+     "collapse_pressure_mpa": 34.147467792890986,
+     "d_over_t": 20.371069182389938,
+     "elastic_collapse_pressure_mpa": 53.816751314388355,
+     "manufacturing": "DSAW",
+     "pass_fail": "FAIL",
+     "utilisation": 1.2269394396711997,
+     "water_depth_m": 2500,
+     "water_pressure_mpa": 25.138125,
+     "yield_pressure_mpa": 44.180302562519294
+    },
+    "warnings": []
+   },
+   "other_modulus": {
+    "args": {
+     "outside_diameter_m": 0.3239,
+     "poisson_ratio": 0.29,
+     "smys_mpa": 450,
+     "wall_thickness_m": 0.0159,
+     "youngs_modulus_mpa": 200000
+    },
+    "commit": null,
+    "result": {
+     "collapse_pressure_mpa": 33.57670787647211,
+     "d_over_t": 20.371069182389938,
+     "elastic_collapse_pressure_mpa": 51.66191032615253,
+     "yield_pressure_mpa": 44.180302562519294
+    },
+    "warnings": []
+   },
+   "seamless_1500m": {
+    "args": {
+     "manufacturing": "seamless",
+     "outside_diameter_m": 0.3239,
+     "poisson_ratio": 0.3,
+     "smys_mpa": 450,
+     "wall_thickness_m": 0.0159,
+     "water_depth_m": 1500,
+     "youngs_modulus_mpa": 207000
+    },
+    "commit": null,
+    "result": {
+     "allowable_pressure_mpa": 23.90322745502369,
+     "collapse_factor": 0.7,
+     "collapse_factor_source": "digitalmodel api_external_collapse_check: 0.7 for seamless or ERW, 0.6 for DSAW",
+     "collapse_pressure_mpa": 34.147467792890986,
+     "d_over_t": 20.371069182389938,
+     "elastic_collapse_pressure_mpa": 53.816751314388355,
+     "manufacturing": "seamless",
+     "pass_fail": "PASS",
+     "utilisation": 0.6309974261166169,
+     "water_depth_m": 1500,
+     "water_pressure_mpa": 15.082875,
+     "yield_pressure_mpa": 44.180302562519294
+    },
+    "warnings": []
+   },
+   "thick_yield": {
+    "args": {
+     "outside_diameter_m": 0.2,
+     "poisson_ratio": 0.3,
+     "smys_mpa": 450,
+     "wall_thickness_m": 0.02,
+     "youngs_modulus_mpa": 207000
+    },
+    "commit": null,
+    "result": {
+     "collapse_pressure_mpa": 88.28897795647599,
+     "d_over_t": 10,
+     "elastic_collapse_pressure_mpa": 454.9450549450549,
+     "yield_pressure_mpa": 89.99999999999999
+    },
+    "warnings": []
+   },
+   "thin_elastic": {
+    "args": {
+     "outside_diameter_m": 0.5,
+     "poisson_ratio": 0.3,
+     "smys_mpa": 450,
+     "wall_thickness_m": 0.01,
+     "youngs_modulus_mpa": 207000
+    },
+    "commit": null,
+    "result": {
+     "collapse_pressure_mpa": 3.567366909783449,
+     "d_over_t": 50,
+     "elastic_collapse_pressure_mpa": 3.6395604395604404,
+     "yield_pressure_mpa": 18
+    },
+    "warnings": []
+   },
+   "typical": {
+    "args": {
+     "outside_diameter_m": 0.3239,
+     "poisson_ratio": 0.3,
+     "smys_mpa": 450,
+     "wall_thickness_m": 0.0159,
+     "youngs_modulus_mpa": 207000
+    },
+    "commit": null,
+    "result": {
+     "collapse_pressure_mpa": 34.147467792890986,
+     "d_over_t": 20.371069182389938,
+     "elastic_collapse_pressure_mpa": 53.816751314388355,
+     "yield_pressure_mpa": 44.180302562519294
+    },
+    "warnings": []
+   },
+   "zero_depth": {
+    "args": {
+     "manufacturing": "ERW",
+     "outside_diameter_m": 0.3239,
+     "poisson_ratio": 0.3,
+     "smys_mpa": 450,
+     "wall_thickness_m": 0.0159,
+     "water_depth_m": 0,
+     "youngs_modulus_mpa": 207000
+    },
+    "commit": null,
+    "result": {
+     "allowable_pressure_mpa": 23.90322745502369,
+     "collapse_factor": 0.7,
+     "collapse_factor_source": "digitalmodel api_external_collapse_check: 0.7 for seamless or ERW, 0.6 for DSAW",
+     "collapse_pressure_mpa": 34.147467792890986,
+     "d_over_t": 20.371069182389938,
+     "elastic_collapse_pressure_mpa": 53.816751314388355,
+     "manufacturing": "ERW",
+     "pass_fail": "PASS",
+     "utilisation": 0,
+     "water_depth_m": 0,
+     "water_pressure_mpa": 0,
+     "yield_pressure_mpa": 44.180302562519294
+    },
+    "warnings": []
+   }
+  },
+  "pipe_combined_loading": {
+   "compression": {
+    "args": {
+     "effective_tension_kn": -2000,
+     "external_pressure_mpa": 5,
+     "internal_pressure_mpa": 20,
+     "load_condition": "operational",
+     "outside_diameter_m": 0.3239,
+     "smts_mpa": 535,
+     "smys_mpa": 450,
+     "wall_thickness_m": 0.0159
+    },
+    "commit": null,
+    "result": {
+     "burst_pressure_mpa": 45.76412337662338,
+     "combined_load_limit": 0.9,
+     "combined_load_ratio": 0.4369029409765667,
+     "pass_fail": "PASS",
+     "pressure_ratio": 0.3277676680607434,
+     "tension_ratio": 0.288881525210588,
+     "utilisation": 0.4854477121961852,
+     "yield_tension_kn": 6923.253394421971
+    },
+    "warnings": [
+     "Effective tension is negative (compression). Equation (8) squares the term, so the result does not cover global buckling or axial collapse under compression (API RP 1111 Section 4.3.1.3)."
+    ]
+   },
+   "extreme": {
+    "args": {
+     "effective_tension_kn": 3000,
+     "external_pressure_mpa": 2,
+     "internal_pressure_mpa": 30,
+     "load_condition": "extreme",
+     "outside_diameter_m": 0.3239,
+     "smts_mpa": 535,
+     "smys_mpa": 450,
+     "wall_thickness_m": 0.0159
+    },
+    "commit": null,
+    "result": {
+     "burst_pressure_mpa": 45.76412337662338,
+     "combined_load_limit": 0.96,
+     "combined_load_ratio": 0.7497384884069446,
+     "pass_fail": "PASS",
+     "pressure_ratio": 0.6118329803800544,
+     "tension_ratio": 0.43332228781588206,
+     "utilisation": 0.7809775920905673,
+     "yield_tension_kn": 6923.253394421971
+    },
+    "warnings": []
+   },
+   "hydrotest": {
+    "args": {
+     "effective_tension_kn": 500,
+     "external_pressure_mpa": 0,
+     "internal_pressure_mpa": 40,
+     "load_condition": "hydrotest",
+     "outside_diameter_m": 0.3239,
+     "smts_mpa": 535,
+     "smys_mpa": 450,
+     "wall_thickness_m": 0.0159
+    },
+    "commit": null,
+    "result": {
+     "burst_pressure_mpa": 45.76412337662338,
+     "combined_load_limit": 0.96,
+     "combined_load_ratio": 0.8770257364614709,
+     "pass_fail": "PASS",
+     "pressure_ratio": 0.874047114828649,
+     "tension_ratio": 0.072220381302647,
+     "utilisation": 0.9135684754806989,
+     "yield_tension_kn": 6923.253394421971
+    },
+    "warnings": []
+   },
+   "operational": {
+    "args": {
+     "effective_tension_kn": 2000,
+     "external_pressure_mpa": 5,
+     "internal_pressure_mpa": 20,
+     "load_condition": "operational",
+     "outside_diameter_m": 0.3239,
+     "smts_mpa": 535,
+     "smys_mpa": 450,
+     "wall_thickness_m": 0.0159
+    },
+    "commit": null,
+    "result": {
+     "burst_pressure_mpa": 45.76412337662338,
+     "combined_load_limit": 0.9,
+     "combined_load_ratio": 0.4369029409765667,
+     "pass_fail": "PASS",
+     "pressure_ratio": 0.3277676680607434,
+     "tension_ratio": 0.288881525210588,
+     "utilisation": 0.4854477121961852,
+     "yield_tension_kn": 6923.253394421971
+    },
+    "warnings": []
+   },
+   "pressure_at_limit": {
+    "args": {
+     "effective_tension_kn": 0,
+     "external_pressure_mpa": 0,
+     "internal_pressure_mpa": 25.434,
+     "load_condition": "operational",
+     "outside_diameter_m": 0.403,
+     "smts_mpa": 527,
+     "smys_mpa": 415,
+     "wall_thickness_m": 0.013
+    },
+    "commit": null,
+    "result": {
+     "burst_pressure_mpa": 28.259999999999998,
+     "combined_load_limit": 0.9,
+     "combined_load_ratio": 0.9000000000000001,
+     "pass_fail": "PASS",
+     "pressure_ratio": 0.9000000000000001,
+     "tension_ratio": 0,
+     "utilisation": 1.0000000000000002,
+     "yield_tension_kn": 6610.068022785604
+    },
+    "warnings": []
+   },
+   "tension_only": {
+    "args": {
+     "effective_tension_kn": 6000,
+     "external_pressure_mpa": 10,
+     "internal_pressure_mpa": 10,
+     "load_condition": "operational",
+     "outside_diameter_m": 0.3239,
+     "smts_mpa": 535,
+     "smys_mpa": 450,
+     "wall_thickness_m": 0.0159
+    },
+    "commit": null,
+    "result": {
+     "burst_pressure_mpa": 45.76412337662338,
+     "combined_load_limit": 0.9,
+     "combined_load_ratio": 0.8666445756317641,
+     "pass_fail": "PASS",
+     "pressure_ratio": 0,
+     "tension_ratio": 0.8666445756317641,
+     "utilisation": 0.9629384173686267,
+     "yield_tension_kn": 6923.253394421971
+    },
+    "warnings": []
+   },
+   "thick_wall": {
+    "args": {
+     "effective_tension_kn": 1500,
+     "external_pressure_mpa": 10,
+     "internal_pressure_mpa": 60,
+     "load_condition": "operational",
+     "outside_diameter_m": 0.1683,
+     "smts_mpa": 535,
+     "smys_mpa": 450,
+     "wall_thickness_m": 0.0183
+    },
+    "commit": null,
+    "result": {
+     "burst_pressure_mpa": 108.69442652736542,
+     "combined_load_limit": 0.9,
+     "combined_load_ratio": 0.6008431536122074,
+     "pass_fail": "PASS",
+     "pressure_ratio": 0.4600051869946778,
+     "tension_ratio": 0.3865329522571836,
+     "utilisation": 0.6676035040135638,
+     "yield_tension_kn": 3880.652325346792
+    },
+    "warnings": []
+   }
+  },
+  "pipe_pressure_containment_dnv": {
+   "derated": {
+    "args": {
+     "outside_diameter_m": 0.3239,
+     "safety_class": "normal",
+     "smts_mpa": 535,
+     "smys_mpa": 450,
+     "temperature_derating_mpa": 30,
+     "wall_thickness_m": 0.0159
+    },
+    "commit": null,
+    "result": {
+     "burst_resistance_mpa": 48.06913368496608,
+     "d_over_t": 20.371069182389938,
+     "f_cb_mpa": 403.2,
+     "gamma_sc": 1.138,
+     "governing_limit": "pressure_containment",
+     "maop_mpa": 33.39131385411344,
+     "resistance_factor": 1.138,
+     "t1_m": 0.0159
+    },
+    "warnings": []
+   },
+   "design_within": {
+    "args": {
+     "design_pressure_mpa": 35.776407,
+     "outside_diameter_m": 0.3239,
+     "safety_class": "normal",
+     "smts_mpa": 535,
+     "smys_mpa": 450,
+     "wall_thickness_m": 0.0159
+    },
+    "commit": null,
+    "result": {
+     "burst_resistance_mpa": 51.50264323389223,
+     "d_over_t": 20.371069182389938,
+     "design_pressure_to_maop": 0.9999999804106706,
+     "design_pressure_within_maop": true,
+     "f_cb_mpa": 432,
+     "gamma_sc": 1.138,
+     "governing_limit": "pressure_containment",
+     "maop_mpa": 35.77640770083583,
+     "resistance_factor": 1.138,
+     "t1_m": 0.0159
+    },
+    "warnings": []
+   },
+   "high_tol_corr": {
+    "args": {
+     "corrosion_allowance_m": 0.003,
+     "fabrication_tolerance_pct": 12.5,
+     "outside_diameter_m": 0.3239,
+     "safety_class": "high",
+     "smts_mpa": 535,
+     "smys_mpa": 450,
+     "wall_thickness_m": 0.0159
+    },
+    "commit": null,
+    "result": {
+     "burst_resistance_mpa": 34.78406823293242,
+     "d_over_t": 20.371069182389938,
+     "f_cb_mpa": 432,
+     "gamma_sc": 1.308,
+     "governing_limit": "pressure_containment",
+     "maop_mpa": 21.0223907803196,
+     "resistance_factor": 1.308,
+     "t1_m": 0.010912500000000002
+    },
+    "warnings": []
+   },
+   "low_test_governs": {
+    "args": {
+     "outside_diameter_m": 0.3239,
+     "safety_class": "low",
+     "smts_mpa": 535,
+     "smys_mpa": 450,
+     "wall_thickness_m": 0.0159
+    },
+    "commit": null,
+    "result": {
+     "burst_resistance_mpa": 51.50264323389223,
+     "d_over_t": 20.371069182389938,
+     "f_cb_mpa": 432,
+     "gamma_sc": 1.046,
+     "governing_limit": "system_pressure_test",
+     "maop_mpa": 37.78940760321444,
+     "resistance_factor": 1.07738,
+     "t1_m": 0.0159
+    },
+    "warnings": []
+   },
+   "normal": {
+    "args": {
+     "outside_diameter_m": 0.3239,
+     "safety_class": "normal",
+     "smts_mpa": 535,
+     "smys_mpa": 450,
+     "wall_thickness_m": 0.0159
+    },
+    "commit": null,
+    "result": {
+     "burst_resistance_mpa": 51.50264323389223,
+     "d_over_t": 20.371069182389938,
+     "f_cb_mpa": 432,
+     "gamma_sc": 1.138,
+     "governing_limit": "pressure_containment",
+     "maop_mpa": 35.77640770083583,
+     "resistance_factor": 1.138,
+     "t1_m": 0.0159
+    },
+    "warnings": []
+   },
+   "tensile_governs": {
+    "args": {
+     "outside_diameter_m": 0.3239,
+     "safety_class": "normal",
+     "smts_mpa": 535,
+     "smys_mpa": 485,
+     "wall_thickness_m": 0.0159
+    },
+    "commit": null,
+    "result": {
+     "burst_resistance_mpa": 53.24427851233304,
+     "d_over_t": 20.371069182389938,
+     "f_cb_mpa": 446.608695652174,
+     "gamma_sc": 1.138,
+     "governing_limit": "pressure_containment",
+     "maop_mpa": 36.9862379129414,
+     "resistance_factor": 1.138,
+     "t1_m": 0.0159
+    },
+    "warnings": []
+   },
+   "wall_consumed": {
+    "args": {
+     "corrosion_allowance_m": 0.017,
+     "outside_diameter_m": 0.3239,
+     "safety_class": "normal",
+     "smts_mpa": 535,
+     "smys_mpa": 450,
+     "wall_thickness_m": 0.0159
+    },
+    "error": "Input refused. wall_thickness_m after fabrication_tolerance_pct and corrosion_allowance_m must be positive. Received: wall_thickness_m 0.0159 m; corrosion_allowance_m 0.017 m. Correct the inputs named above and call again."
+   }
+  },
+  "pipe_wall_thickness": {
+   "all_four": {
+    "args": {
+     "b31_1": {
+      "allowable_stress_mpa": 118,
+      "joint_efficiency": 1,
+      "weld_strength_factor": 1,
+      "y": 0.4
+     },
+     "b31_3": {
+      "allowable_stress_mpa": 137.9,
+      "quality_factor": 1,
+      "weld_strength_factor": 1,
+      "y": 0.4
+     },
+     "b31_4": {
+      "design_factor": 0.72,
+      "joint_factor": 1
+     },
+     "b31_8": {
+      "design_factor": 0.4,
+      "joint_factor": 1,
+      "temperature_derating_factor": 1
+     },
+     "corrosion_allowance_mm": 2,
+     "design_pressure_mpa": 8,
+     "mill_undertolerance_fraction": 0.125,
+     "outside_diameter_mm": 273.1,
+     "smts_mpa": 518.75,
+     "smys_mpa": 448
+    },
+    "commit": null,
+    "result": {
+     "codes": [
+      {
+       "code": "ASME B31.1",
+       "factors": {
+        "allowable_stress_mpa": 118,
+        "joint_efficiency": 1,
+        "weld_strength_factor": 1,
+        "y": 0.4
+       },
+       "mill_undertolerance_applied": true,
+       "minimum_thickness_mm": 11.013201320132014,
+       "nominal_thickness_mm": 12.586515794436588,
+       "pressure_design_thickness_mm": 9.013201320132014,
+       "stress_basis": "S E W: tabulated allowable stress at design temperature",
+       "stress_basis_mpa": 118
+      },
+      {
+       "code": "ASME B31.3",
+       "factors": {
+        "allowable_stress_mpa": 137.9,
+        "quality_factor": 1,
+        "weld_strength_factor": 1,
+        "y": 0.4
+       },
+       "mill_undertolerance_applied": true,
+       "minimum_thickness_mm": 9.74202693125443,
+       "nominal_thickness_mm": 11.133745064290776,
+       "pressure_design_thickness_mm": 7.74202693125443,
+       "stress_basis": "S E W: tabulated allowable stress at design temperature",
+       "stress_basis_mpa": 137.9
+      },
+      {
+       "code": "ASME B31.4",
+       "factors": {
+        "design_factor": 0.72,
+        "joint_factor": 1,
+        "smys_mpa": 448
+       },
+       "mill_undertolerance_applied": false,
+       "minimum_thickness_mm": 5.386656746031747,
+       "nominal_thickness_mm": 5.386656746031747,
+       "pressure_design_thickness_mm": 3.3866567460317465,
+       "stress_basis": "F E SMYS: design factor times joint factor times SMYS",
+       "stress_basis_mpa": 322.56
+      },
+      {
+       "code": "ASME B31.8",
+       "factors": {
+        "design_factor": 0.4,
+        "joint_factor": 1,
+        "smys_mpa": 448,
+        "temperature_derating_factor": 1
+       },
+       "mill_undertolerance_applied": false,
+       "minimum_thickness_mm": 8.095982142857142,
+       "nominal_thickness_mm": 8.095982142857142,
+       "pressure_design_thickness_mm": 6.095982142857142,
+       "stress_basis": "SMYS F E T: SMYS times design, joint and temperature derating factors",
+       "stress_basis_mpa": 179.20000000000002
+      }
+     ],
+     "governing_code": "ASME B31.1",
+     "governing_nominal_thickness_mm": 12.586515794436588,
+     "thinnest_nominal_thickness_mm": 5.386656746031747,
+     "why_they_differ": [
+      "Allowable stress: B31.1 and B31.3 use a tabulated allowable stress S at design temperature (tensile basis SMTS/3.5 and SMTS/3 respectively); B31.4 and B31.8 use SMYS times a design factor F.",
+      "Location and design factor: B31.8 F depends on location class; B31.4 F is a single pipeline value.",
+      "Temperature: B31.1 and B31.3 derate through S at temperature; B31.8 applies the factor T; B31.4 has no derating factor in this equation.",
+      "Mill tolerance: B31.1 and B31.3 add the negative wall tolerance to the ordered wall; B31.4 and B31.8 as implemented use nominal wall.",
+      "Joint efficiency: each code has its own weld joint factor for the same pipe, and B31.1 and B31.3 add a weld strength reduction factor W; B31.1 and B31.3 also add the term P y to the denominator."
+     ]
+    },
+    "warnings": [
+     "The B31.1 and B31.3 allowable stresses are inputs. Check them against the code stress table for the material, design temperature and edition in use.",
+     "B31.4 and B31.8 nominal walls do not include mill undertolerance. Confirm the ordered wall against the pipe specification."
+    ]
+   },
+   "b31_1_welded": {
+    "args": {
+     "b31_1": {
+      "allowable_stress_mpa": 118,
+      "joint_efficiency": 0.85,
+      "weld_strength_factor": 1,
+      "y": 0.4
+     },
+     "corrosion_allowance_mm": 1.5,
+     "design_pressure_mpa": 5,
+     "mill_undertolerance_fraction": 0.125,
+     "outside_diameter_mm": 168.3,
+     "smts_mpa": 415
+    },
+    "commit": null,
+    "result": {
+     "codes": [
+      {
+       "code": "ASME B31.1",
+       "factors": {
+        "allowable_stress_mpa": 118,
+        "joint_efficiency": 0.85,
+        "weld_strength_factor": 1,
+        "y": 0.4
+       },
+       "mill_undertolerance_applied": true,
+       "minimum_thickness_mm": 5.612903225806452,
+       "nominal_thickness_mm": 6.4147465437788025,
+       "pressure_design_thickness_mm": 4.112903225806452,
+       "stress_basis": "S E W: tabulated allowable stress at design temperature",
+       "stress_basis_mpa": 100.3
+      }
+     ],
+     "governing_code": "ASME B31.1",
+     "governing_nominal_thickness_mm": 6.4147465437788025,
+     "thinnest_nominal_thickness_mm": 6.4147465437788025,
+     "why_they_differ": [
+      "Allowable stress: B31.1 and B31.3 use a tabulated allowable stress S at design temperature (tensile basis SMTS/3.5 and SMTS/3 respectively); B31.4 and B31.8 use SMYS times a design factor F.",
+      "Location and design factor: B31.8 F depends on location class; B31.4 F is a single pipeline value.",
+      "Temperature: B31.1 and B31.3 derate through S at temperature; B31.8 applies the factor T; B31.4 has no derating factor in this equation.",
+      "Mill tolerance: B31.1 and B31.3 add the negative wall tolerance to the ordered wall; B31.4 and B31.8 as implemented use nominal wall.",
+      "Joint efficiency: each code has its own weld joint factor for the same pipe, and B31.1 and B31.3 add a weld strength reduction factor W; B31.1 and B31.3 also add the term P y to the denominator."
+     ]
+    },
+    "warnings": [
+     "The B31.1 and B31.3 allowable stresses are inputs. Check them against the code stress table for the material, design temperature and edition in use."
+    ]
+   },
+   "b31_3": {
+    "args": {
+     "b31_3": {
+      "allowable_stress_mpa": 137.9,
+      "quality_factor": 1,
+      "weld_strength_factor": 1,
+      "y": 0.4
+     },
+     "corrosion_allowance_mm": 1.5,
+     "design_pressure_mpa": 5,
+     "mill_undertolerance_fraction": 0.125,
+     "outside_diameter_mm": 168.3,
+     "smts_mpa": 415
+    },
+    "commit": null,
+    "result": {
+     "codes": [
+      {
+       "code": "ASME B31.3",
+       "factors": {
+        "allowable_stress_mpa": 137.9,
+        "quality_factor": 1,
+        "weld_strength_factor": 1,
+        "y": 0.4
+       },
+       "mill_undertolerance_applied": true,
+       "minimum_thickness_mm": 4.507505360972123,
+       "nominal_thickness_mm": 5.151434698253856,
+       "pressure_design_thickness_mm": 3.007505360972123,
+       "stress_basis": "S E W: tabulated allowable stress at design temperature",
+       "stress_basis_mpa": 137.9
+      }
+     ],
+     "governing_code": "ASME B31.3",
+     "governing_nominal_thickness_mm": 5.151434698253856,
+     "thinnest_nominal_thickness_mm": 5.151434698253856,
+     "why_they_differ": [
+      "Allowable stress: B31.1 and B31.3 use a tabulated allowable stress S at design temperature (tensile basis SMTS/3.5 and SMTS/3 respectively); B31.4 and B31.8 use SMYS times a design factor F.",
+      "Location and design factor: B31.8 F depends on location class; B31.4 F is a single pipeline value.",
+      "Temperature: B31.1 and B31.3 derate through S at temperature; B31.8 applies the factor T; B31.4 has no derating factor in this equation.",
+      "Mill tolerance: B31.1 and B31.3 add the negative wall tolerance to the ordered wall; B31.4 and B31.8 as implemented use nominal wall.",
+      "Joint efficiency: each code has its own weld joint factor for the same pipe, and B31.1 and B31.3 add a weld strength reduction factor W; B31.1 and B31.3 also add the term P y to the denominator."
+     ]
+    },
+    "warnings": [
+     "The B31.1 and B31.3 allowable stresses are inputs. Check them against the code stress table for the material, design temperature and edition in use."
+    ]
+   },
+   "b31_4": {
+    "args": {
+     "b31_4": {
+      "design_factor": 0.72,
+      "joint_factor": 1
+     },
+     "corrosion_allowance_mm": 1.5,
+     "design_pressure_mpa": 10,
+     "mill_undertolerance_fraction": 0.125,
+     "outside_diameter_mm": 323.9,
+     "smys_mpa": 448
+    },
+    "commit": null,
+    "result": {
+     "codes": [
+      {
+       "code": "ASME B31.4",
+       "factors": {
+        "design_factor": 0.72,
+        "joint_factor": 1,
+        "smys_mpa": 448
+       },
+       "mill_undertolerance_applied": false,
+       "minimum_thickness_mm": 6.520771329365079,
+       "nominal_thickness_mm": 6.520771329365079,
+       "pressure_design_thickness_mm": 5.020771329365079,
+       "stress_basis": "F E SMYS: design factor times joint factor times SMYS",
+       "stress_basis_mpa": 322.56
+      }
+     ],
+     "governing_code": "ASME B31.4",
+     "governing_nominal_thickness_mm": 6.520771329365079,
+     "thinnest_nominal_thickness_mm": 6.520771329365079,
+     "why_they_differ": [
+      "Allowable stress: B31.1 and B31.3 use a tabulated allowable stress S at design temperature (tensile basis SMTS/3.5 and SMTS/3 respectively); B31.4 and B31.8 use SMYS times a design factor F.",
+      "Location and design factor: B31.8 F depends on location class; B31.4 F is a single pipeline value.",
+      "Temperature: B31.1 and B31.3 derate through S at temperature; B31.8 applies the factor T; B31.4 has no derating factor in this equation.",
+      "Mill tolerance: B31.1 and B31.3 add the negative wall tolerance to the ordered wall; B31.4 and B31.8 as implemented use nominal wall.",
+      "Joint efficiency: each code has its own weld joint factor for the same pipe, and B31.1 and B31.3 add a weld strength reduction factor W; B31.1 and B31.3 also add the term P y to the denominator."
+     ]
+    },
+    "warnings": [
+     "B31.4 and B31.8 nominal walls do not include mill undertolerance. Confirm the ordered wall against the pipe specification."
+    ]
+   },
+   "b31_4_f_max": {
+    "args": {
+     "b31_4": {
+      "design_factor": 0.72,
+      "joint_factor": 1
+     },
+     "corrosion_allowance_mm": 0,
+     "design_pressure_mpa": 15,
+     "mill_undertolerance_fraction": 0,
+     "outside_diameter_mm": 508,
+     "smys_mpa": 483
+    },
+    "commit": null,
+    "result": {
+     "codes": [
+      {
+       "code": "ASME B31.4",
+       "factors": {
+        "design_factor": 0.72,
+        "joint_factor": 1,
+        "smys_mpa": 483
+       },
+       "mill_undertolerance_applied": false,
+       "minimum_thickness_mm": 10.955831608005521,
+       "nominal_thickness_mm": 10.955831608005521,
+       "pressure_design_thickness_mm": 10.955831608005521,
+       "stress_basis": "F E SMYS: design factor times joint factor times SMYS",
+       "stress_basis_mpa": 347.76
+      }
+     ],
+     "governing_code": "ASME B31.4",
+     "governing_nominal_thickness_mm": 10.955831608005521,
+     "thinnest_nominal_thickness_mm": 10.955831608005521,
+     "why_they_differ": [
+      "Allowable stress: B31.1 and B31.3 use a tabulated allowable stress S at design temperature (tensile basis SMTS/3.5 and SMTS/3 respectively); B31.4 and B31.8 use SMYS times a design factor F.",
+      "Location and design factor: B31.8 F depends on location class; B31.4 F is a single pipeline value.",
+      "Temperature: B31.1 and B31.3 derate through S at temperature; B31.8 applies the factor T; B31.4 has no derating factor in this equation.",
+      "Mill tolerance: B31.1 and B31.3 add the negative wall tolerance to the ordered wall; B31.4 and B31.8 as implemented use nominal wall.",
+      "Joint efficiency: each code has its own weld joint factor for the same pipe, and B31.1 and B31.3 add a weld strength reduction factor W; B31.1 and B31.3 also add the term P y to the denominator."
+     ]
+    },
+    "warnings": [
+     "B31.4 and B31.8 nominal walls do not include mill undertolerance. Confirm the ordered wall against the pipe specification."
+    ]
+   },
+   "b31_8_class3_hot": {
+    "args": {
+     "b31_8": {
+      "design_factor": 0.5,
+      "joint_factor": 1,
+      "temperature_derating_factor": 0.967
+     },
+     "corrosion_allowance_mm": 1,
+     "design_pressure_mpa": 7,
+     "mill_undertolerance_fraction": 0.125,
+     "outside_diameter_mm": 610,
+     "smys_mpa": 448
+    },
+    "commit": null,
+    "result": {
+     "codes": [
+      {
+       "code": "ASME B31.8",
+       "factors": {
+        "design_factor": 0.5,
+        "joint_factor": 1,
+        "smys_mpa": 448,
+        "temperature_derating_factor": 0.967
+       },
+       "mill_undertolerance_applied": false,
+       "minimum_thickness_mm": 10.85651499482937,
+       "nominal_thickness_mm": 10.85651499482937,
+       "pressure_design_thickness_mm": 9.85651499482937,
+       "stress_basis": "SMYS F E T: SMYS times design, joint and temperature derating factors",
+       "stress_basis_mpa": 216.608
+      }
+     ],
+     "governing_code": "ASME B31.8",
+     "governing_nominal_thickness_mm": 10.85651499482937,
+     "thinnest_nominal_thickness_mm": 10.85651499482937,
+     "why_they_differ": [
+      "Allowable stress: B31.1 and B31.3 use a tabulated allowable stress S at design temperature (tensile basis SMTS/3.5 and SMTS/3 respectively); B31.4 and B31.8 use SMYS times a design factor F.",
+      "Location and design factor: B31.8 F depends on location class; B31.4 F is a single pipeline value.",
+      "Temperature: B31.1 and B31.3 derate through S at temperature; B31.8 applies the factor T; B31.4 has no derating factor in this equation.",
+      "Mill tolerance: B31.1 and B31.3 add the negative wall tolerance to the ordered wall; B31.4 and B31.8 as implemented use nominal wall.",
+      "Joint efficiency: each code has its own weld joint factor for the same pipe, and B31.1 and B31.3 add a weld strength reduction factor W; B31.1 and B31.3 also add the term P y to the denominator."
+     ]
+    },
+    "warnings": [
+     "B31.4 and B31.8 nominal walls do not include mill undertolerance. Confirm the ordered wall against the pipe specification."
+    ]
+   },
+   "small_bore_integers": {
+    "args": {
+     "b31_4": {
+      "design_factor": 0.72,
+      "joint_factor": 1
+     },
+     "corrosion_allowance_mm": 0,
+     "design_pressure_mpa": 10,
+     "mill_undertolerance_fraction": 0,
+     "outside_diameter_mm": 60,
+     "smys_mpa": 240
+    },
+    "commit": null,
+    "result": {
+     "codes": [
+      {
+       "code": "ASME B31.4",
+       "factors": {
+        "design_factor": 0.72,
+        "joint_factor": 1,
+        "smys_mpa": 240
+       },
+       "mill_undertolerance_applied": false,
+       "minimum_thickness_mm": 1.7361111111111114,
+       "nominal_thickness_mm": 1.7361111111111114,
+       "pressure_design_thickness_mm": 1.7361111111111114,
+       "stress_basis": "F E SMYS: design factor times joint factor times SMYS",
+       "stress_basis_mpa": 172.79999999999998
+      }
+     ],
+     "governing_code": "ASME B31.4",
+     "governing_nominal_thickness_mm": 1.7361111111111114,
+     "thinnest_nominal_thickness_mm": 1.7361111111111114,
+     "why_they_differ": [
+      "Allowable stress: B31.1 and B31.3 use a tabulated allowable stress S at design temperature (tensile basis SMTS/3.5 and SMTS/3 respectively); B31.4 and B31.8 use SMYS times a design factor F.",
+      "Location and design factor: B31.8 F depends on location class; B31.4 F is a single pipeline value.",
+      "Temperature: B31.1 and B31.3 derate through S at temperature; B31.8 applies the factor T; B31.4 has no derating factor in this equation.",
+      "Mill tolerance: B31.1 and B31.3 add the negative wall tolerance to the ordered wall; B31.4 and B31.8 as implemented use nominal wall.",
+      "Joint efficiency: each code has its own weld joint factor for the same pipe, and B31.1 and B31.3 add a weld strength reduction factor W; B31.1 and B31.3 also add the term P y to the denominator."
+     ]
+    },
+    "warnings": [
+     "Check the unit of outside_diameter_mm. It is read in mm, and the value, read as 60 mm, is the diameter of NPS 60 pipe in inches. The ordinary range of pipe sizes in mm has no whole number here: NPS 1/2 to NPS 2 are 21.3, 26.7, 33.4, 42.2, 48.3 and 60.3 mm. A diameter in inches must be multiplied by 25.4. For a metric tube of this size the result stands.",
+     "B31.4 and B31.8 nominal walls do not include mill undertolerance. Confirm the ordered wall against the pipe specification."
+    ]
+   }
+  },
+  "propagating_buckle": {
+   "between_limits": {
+    "args": {
+     "outside_diameter_m": 0.3239,
+     "smys_mpa": 450,
+     "wall_thickness_m": 0.0159,
+     "water_depth_m": 697.654
+    },
+    "commit": null,
+    "result": {
+     "arrestor_design_factor": 0.8,
+     "arrestor_pressure_limit_mpa": 6.2356332711245095,
+     "arrestor_water_depth_limit_m": 620.137069801796,
+     "d_over_t": 20.371069182389938,
+     "depth_exceeds_arrestor_limit": true,
+     "depth_exceeds_transition": false,
+     "external_pressure_mpa": 7.0150853835,
+     "external_to_arrestor_limit_ratio": 1.1249996718031698,
+     "external_to_propagating_ratio": 0.899999737442536,
+     "propagating_buckle_pressure_mpa": 7.794541588905636,
+     "transition_water_depth_m": 775.1713372522449
+    },
+    "warnings": [
+     "The water depth is above the arrestor depth limit (0.80 p_p) although it is below the unfactored transition depth. Use the arrestor limit to decide on buckle arrestors."
+    ]
+   },
+   "deep": {
+    "args": {
+     "outside_diameter_m": 0.3239,
+     "smys_mpa": 450,
+     "wall_thickness_m": 0.0159,
+     "water_depth_m": 3000
+    },
+    "commit": null,
+    "result": {
+     "arrestor_design_factor": 0.8,
+     "arrestor_pressure_limit_mpa": 6.2356332711245095,
+     "arrestor_water_depth_limit_m": 620.137069801796,
+     "d_over_t": 20.371069182389938,
+     "depth_exceeds_arrestor_limit": true,
+     "depth_exceeds_transition": true,
+     "external_pressure_mpa": 30.16575,
+     "external_to_arrestor_limit_ratio": 4.837640170355949,
+     "external_to_propagating_ratio": 3.87011213628476,
+     "propagating_buckle_pressure_mpa": 7.794541588905636,
+     "transition_water_depth_m": 775.1713372522449
+    },
+    "warnings": []
+   },
+   "density_1030": {
+    "args": {
+     "outside_diameter_m": 0.3239,
+     "seawater_density_kg_m3": 1030,
+     "smys_mpa": 450,
+     "wall_thickness_m": 0.0159
+    },
+    "commit": null,
+    "result": {
+     "arrestor_design_factor": 0.8,
+     "arrestor_pressure_limit_mpa": 6.2356332711245095,
+     "arrestor_water_depth_limit_m": 617.1266956765445,
+     "d_over_t": 20.371069182389938,
+     "propagating_buckle_pressure_mpa": 7.794541588905636,
+     "transition_water_depth_m": 771.4083695956806
+    },
+    "warnings": []
+   },
+   "shallow": {
+    "args": {
+     "outside_diameter_m": 0.3239,
+     "smys_mpa": 450,
+     "wall_thickness_m": 0.0159,
+     "water_depth_m": 100
+    },
+    "commit": null,
+    "result": {
+     "arrestor_design_factor": 0.8,
+     "arrestor_pressure_limit_mpa": 6.2356332711245095,
+     "arrestor_water_depth_limit_m": 620.137069801796,
+     "d_over_t": 20.371069182389938,
+     "depth_exceeds_arrestor_limit": false,
+     "depth_exceeds_transition": false,
+     "external_pressure_mpa": 1.005525,
+     "external_to_arrestor_limit_ratio": 0.16125467234519833,
+     "external_to_propagating_ratio": 0.12900373787615868,
+     "propagating_buckle_pressure_mpa": 7.794541588905636,
+     "transition_water_depth_m": 775.1713372522449
+    },
+    "warnings": []
+   },
+   "thin_d_over_t_30": {
+    "args": {
+     "outside_diameter_m": 0.762,
+     "smys_mpa": 448,
+     "wall_thickness_m": 0.0254
+    },
+    "commit": null,
+    "result": {
+     "arrestor_design_factor": 0.8,
+     "arrestor_pressure_limit_mpa": 2.4518180129033134,
+     "arrestor_water_depth_limit_m": 243.83461504222302,
+     "d_over_t": 30,
+     "propagating_buckle_pressure_mpa": 3.0647725161291413,
+     "transition_water_depth_m": 304.79326880277875
+    },
+    "warnings": []
+   },
+   "typical": {
+    "args": {
+     "outside_diameter_m": 0.3239,
+     "smys_mpa": 450,
+     "wall_thickness_m": 0.0159
+    },
+    "commit": null,
+    "result": {
+     "arrestor_design_factor": 0.8,
+     "arrestor_pressure_limit_mpa": 6.2356332711245095,
+     "arrestor_water_depth_limit_m": 620.137069801796,
+     "d_over_t": 20.371069182389938,
+     "propagating_buckle_pressure_mpa": 7.794541588905636,
+     "transition_water_depth_m": 775.1713372522449
+    },
+    "warnings": []
+   },
+   "zero_depth": {
+    "args": {
+     "outside_diameter_m": 0.3239,
+     "smys_mpa": 450,
+     "wall_thickness_m": 0.0159,
+     "water_depth_m": 0
+    },
+    "commit": null,
+    "result": {
+     "arrestor_design_factor": 0.8,
+     "arrestor_pressure_limit_mpa": 6.2356332711245095,
+     "arrestor_water_depth_limit_m": 620.137069801796,
+     "d_over_t": 20.371069182389938,
+     "depth_exceeds_arrestor_limit": false,
+     "depth_exceeds_transition": false,
+     "external_pressure_mpa": 0,
+     "external_to_arrestor_limit_ratio": 0,
+     "external_to_propagating_ratio": 0,
+     "propagating_buckle_pressure_mpa": 7.794541588905636,
+     "transition_water_depth_m": 775.1713372522449
+    },
+    "warnings": []
+   }
+  },
+  "seabed_pressure": {
+   "mud_column": {
+    "args": {
+     "density_kg_m3": 1800,
+     "gravity_m_s2": 9.81,
+     "height_m": 3000,
+     "surface_pressure_pa": 0
+    },
+    "commit": null,
+    "result": {
+     "column_pressure_rise_pa": 52974000,
+     "seabed_pressure_bar": 529.74,
+     "seabed_pressure_mpa": 52.974,
+     "seabed_pressure_pa": 52974000,
+     "seabed_pressure_psi": 7683.229118520104
+    },
+    "warnings": [
+     "Surface pressure is zero, so the result is the column pressure rise only, not absolute pressure."
+    ]
+   },
+   "one_psi": {
+    "args": {
+     "density_kg_m3": 1000,
+     "gravity_m_s2": 9.81,
+     "height_m": 0,
+     "surface_pressure_pa": 6894.757293168361
+    },
+    "commit": null,
+    "result": {
+     "column_pressure_rise_pa": 0,
+     "seabed_pressure_bar": 0.0689475729316836,
+     "seabed_pressure_mpa": 0.006894757293168361,
+     "seabed_pressure_pa": 6894.757293168361,
+     "seabed_pressure_psi": 1
+    },
+    "warnings": [
+     "Check the unit of surface_pressure_pa. It is read in Pa, and the value, read as 6894.757 Pa, is below the ordinary range of 10000 to 200000000 Pa (atmospheric pressure is 101,325 Pa). A pressure in kPa must be multiplied by 1000, in bar by 100,000 and in MPa by 1,000,000."
+    ]
+   },
+   "openstax_dam": {
+    "args": {
+     "density_kg_m3": 1000,
+     "gravity_m_s2": 9.8,
+     "height_m": 40,
+     "surface_pressure_pa": 0
+    },
+    "commit": null,
+    "result": {
+     "column_pressure_rise_pa": 392000,
+     "seabed_pressure_bar": 3.92,
+     "seabed_pressure_mpa": 0.392,
+     "seabed_pressure_pa": 392000,
+     "seabed_pressure_psi": 56.85479319024202
+    },
+    "warnings": [
+     "Surface pressure is zero, so the result is the column pressure rise only, not absolute pressure."
+    ]
+   },
+   "seawater_1000m_abs": {
+    "args": {
+     "density_kg_m3": 1025,
+     "gravity_m_s2": 9.80665,
+     "height_m": 1000,
+     "surface_pressure_pa": 101325
+    },
+    "commit": null,
+    "result": {
+     "column_pressure_rise_pa": 10051816.25,
+     "seabed_pressure_bar": 101.5314125,
+     "seabed_pressure_mpa": 10.15314125,
+     "seabed_pressure_pa": 10153141.25,
+     "seabed_pressure_psi": 1472.5886377552688
+    },
+    "warnings": []
+   },
+   "trench_12000m": {
+    "args": {
+     "density_kg_m3": 1050,
+     "gravity_m_s2": 9.83,
+     "height_m": 12000,
+     "surface_pressure_pa": 0
+    },
+    "commit": null,
+    "result": {
+     "column_pressure_rise_pa": 123858000,
+     "seabed_pressure_bar": 1238.58,
+     "seabed_pressure_mpa": 123.858,
+     "seabed_pressure_pa": 123858000,
+     "seabed_pressure_psi": 17964.084119788255
+    },
+    "warnings": [
+     "Surface pressure is zero, so the result is the column pressure rise only, not absolute pressure."
+    ]
+   },
+   "zero_height": {
+    "args": {
+     "density_kg_m3": 1025,
+     "gravity_m_s2": 9.81,
+     "height_m": 0,
+     "surface_pressure_pa": 101325
+    },
+    "commit": null,
+    "result": {
+     "column_pressure_rise_pa": 0,
+     "seabed_pressure_bar": 1.01325,
+     "seabed_pressure_mpa": 0.101325,
+     "seabed_pressure_pa": 101325,
+     "seabed_pressure_psi": 14.69594877551345
+    },
+    "warnings": []
+   }
+  },
+  "slay_strain": {
+   "amplified": {
+    "args": {
+     "bending_safety_factor": 2.0,
+     "manufacturing": "seamless",
+     "outside_diameter_m": 0.3239,
+     "ovality_percent": 0.5,
+     "overbend_radius_m": 110,
+     "overbend_water_depth_m": 0,
+     "sagbend_radius_m": 150,
+     "sagbend_water_depth_m": 200,
+     "smys_mpa": 450,
+     "strain_amplification_factor": 1.2,
+     "wall_thickness_m": 0.0159
+    },
+    "commit": null,
+    "result": {
+     "governing_region": "sagbend",
+     "overbend_allowable_strain": 0.011156642061242247,
+     "overbend_external_pressure_mpa": 0,
+     "overbend_strain": 0.0014722727272727274,
+     "overbend_utilisation": 0.15835654339622643,
+     "pass_fail": "PASS",
+     "sagbend_allowable_strain": 0.010124136238945838,
+     "sagbend_external_pressure_mpa": 2.01105,
+     "sagbend_strain": 0.0010796666666666667,
+     "sagbend_utilisation": 0.20867442098766986
+    },
+    "warnings": []
+   },
+   "checked": {
+    "args": {
+     "bending_safety_factor": 2.0,
+     "manufacturing": "seamless",
+     "outside_diameter_m": 0.3239,
+     "ovality_percent": 0.5,
+     "overbend_radius_m": 110,
+     "overbend_water_depth_m": 0,
+     "sagbend_radius_m": 150,
+     "sagbend_water_depth_m": 200,
+     "smys_mpa": 450,
+     "strain_amplification_factor": 1.0,
+     "wall_thickness_m": 0.0159
+    },
+    "commit": null,
+    "result": {
+     "governing_region": "sagbend",
+     "overbend_allowable_strain": 0.011156642061242247,
+     "overbend_external_pressure_mpa": 0,
+     "overbend_strain": 0.0014722727272727274,
+     "overbend_utilisation": 0.13196378616352203,
+     "pass_fail": "PASS",
+     "sagbend_allowable_strain": 0.010124136238945838,
+     "sagbend_external_pressure_mpa": 2.01105,
+     "sagbend_strain": 0.0010796666666666667,
+     "sagbend_utilisation": 0.1893197323503533
+    },
+    "warnings": []
+   },
+   "geometry_only": {
+    "args": {
+     "outside_diameter_m": 0.3239,
+     "overbend_radius_m": 110,
+     "sagbend_radius_m": 150
+    },
+    "commit": null,
+    "result": {
+     "overbend_strain": 0.0014722727272727274,
+     "sagbend_strain": 0.0010796666666666667
+    },
+    "warnings": [
+     "No verdict: the strains are geometry only. The allowable strain depends on D/t, external pressure, ovality and the safety factor. To check it, give all of these inputs: wall_thickness_m, smys_mpa, sagbend_water_depth_m, overbend_water_depth_m, ovality_percent, manufacturing, strain_amplification_factor, bending_safety_factor."
+    ]
+   },
+   "partial_check": {
+    "args": {
+     "outside_diameter_m": 0.3239,
+     "overbend_radius_m": 110,
+     "sagbend_radius_m": 150,
+     "smys_mpa": 450,
+     "wall_thickness_m": 0.0159
+    },
+    "error": "Input refused. the buckling check also needs sagbend_water_depth_m, overbend_water_depth_m, ovality_percent, manufacturing, strain_amplification_factor, bending_safety_factor; it has no defaults."
+   },
+   "pressure_uses_all": {
+    "args": {
+     "bending_safety_factor": 2.0,
+     "manufacturing": "dsaw",
+     "outside_diameter_m": 0.5,
+     "ovality_percent": 1.0,
+     "overbend_radius_m": 300,
+     "overbend_water_depth_m": 0,
+     "sagbend_radius_m": 400,
+     "sagbend_water_depth_m": 1500,
+     "smys_mpa": 450,
+     "strain_amplification_factor": 1.0,
+     "wall_thickness_m": 0.01
+    },
+    "commit": null,
+    "result": {
+     "governing_region": "sagbend",
+     "overbend_allowable_strain": 0.004166666666666667,
+     "overbend_external_pressure_mpa": 0,
+     "overbend_strain": 0.0008333333333333334,
+     "overbend_utilisation": 0.2,
+     "pass_fail": "FAIL",
+     "sagbend_allowable_strain": 0,
+     "sagbend_external_pressure_mpa": 15.082875,
+     "sagbend_strain": 0.000625,
+     "sagbend_utilisation": 8.606026745460607
+    },
+    "warnings": [
+     "The external pressure alone uses the whole limit in at least one region, so no bending strain is allowed there."
+    ]
+   },
+   "radius_10d": {
+    "args": {
+     "bending_safety_factor": 2.0,
+     "manufacturing": "seamless",
+     "outside_diameter_m": 0.3239,
+     "ovality_percent": 0.5,
+     "overbend_radius_m": 3.239,
+     "overbend_water_depth_m": 0,
+     "sagbend_radius_m": 3.239,
+     "sagbend_water_depth_m": 0,
+     "smys_mpa": 450,
+     "strain_amplification_factor": 1.0,
+     "wall_thickness_m": 0.0159
+    },
+    "commit": null,
+    "result": {
+     "governing_region": "sagbend",
+     "overbend_allowable_strain": 0.011156642061242247,
+     "overbend_external_pressure_mpa": 0,
+     "overbend_strain": 0.05,
+     "overbend_utilisation": 4.481635220125787,
+     "pass_fail": "FAIL",
+     "sagbend_allowable_strain": 0.011156642061242247,
+     "sagbend_external_pressure_mpa": 0,
+     "sagbend_strain": 0.05,
+     "sagbend_utilisation": 4.481635220125787
+    },
+    "warnings": [
+     "Check the unit of sagbend_radius_m. It is read in m, and the value, read as 3.239 m, is below the ordinary range of 10 to 5000 m (stinger radii are tens to a few hundred metres, and beyond 5,000 m even a 1.5 m pipe strains only 0.015 %). A radius in mm must be divided by 1000.",
+     "Check the unit of overbend_radius_m. It is read in m, and the value, read as 3.239 m, is below the ordinary range of 10 to 5000 m (stinger radii are tens to a few hundred metres, and beyond 5,000 m even a 1.5 m pipe strains only 0.015 %). A radius in mm must be divided by 1000."
+    ]
+   },
+   "radius_below_10d": {
+    "args": {
+     "outside_diameter_m": 0.3239,
+     "overbend_radius_m": 110,
+     "sagbend_radius_m": 3.2
+    },
+    "error": "Input refused. each radius must be at least 10 times outside_diameter_m (bending strain at most 5 %). Received: outside_diameter_m 0.3239 m. Correct the inputs named above and call again."
+   }
+  },
+  "submerged_pipe_weight": {
+   "bare_empty": {
+    "args": {
+     "coating_density_kg_m3": 0,
+     "coating_thickness_m": 0,
+     "contents_density_kg_m3": 0,
+     "outside_diameter_m": 0.3239,
+     "steel_density_kg_m3": 7850,
+     "wall_thickness_m": 0.0159,
+     "water_density_kg_m3": 1025
+    },
+    "commit": null,
+    "result": {
+     "coated_diameter_m": 0.3239,
+     "coating_mass_kg_per_m": 0,
+     "contents_mass_kg_per_m": 0,
+     "displaced_water_mass_kg_per_m": 84.45699844514913,
+     "steel_mass_kg_per_m": 120.7723092138055,
+     "submerged_weight_n_per_m": 356.25319864051914
+    },
+    "warnings": []
+   },
+   "buoyant": {
+    "args": {
+     "coating_density_kg_m3": 950,
+     "coating_thickness_m": 0.005,
+     "contents_density_kg_m3": 0,
+     "outside_diameter_m": 0.6096,
+     "steel_density_kg_m3": 7850,
+     "wall_thickness_m": 0.0127,
+     "water_density_kg_m3": 1025
+    },
+    "commit": null,
+    "result": {
+     "coated_diameter_m": 0.6196,
+     "coating_mass_kg_per_m": 9.171408513257381,
+     "contents_mass_kg_per_m": 0,
+     "displaced_water_mass_kg_per_m": 309.0555627392562,
+     "steel_mass_kg_per_m": 186.94972441302156,
+     "submerged_weight_n_per_m": -1107.8867564653065
+    },
+    "warnings": [
+     "Buoyancy exceeds the weight of the pipe, coating and contents. The net force is upward."
+    ]
+   },
+   "concrete_flooded": {
+    "args": {
+     "coating_density_kg_m3": 3040,
+     "coating_thickness_m": 0.06,
+     "contents_density_kg_m3": 1025,
+     "outside_diameter_m": 0.508,
+     "steel_density_kg_m3": 7850,
+     "wall_thickness_m": 0.0191,
+     "water_density_kg_m3": 1025
+    },
+    "commit": null,
+    "result": {
+     "coated_diameter_m": 0.628,
+     "coating_mass_kg_per_m": 325.47905200839404,
+     "contents_mass_kg_per_m": 177.68050162709673,
+     "displaced_water_mass_kg_per_m": 317.4921810051727,
+     "steel_mass_kg_per_m": 230.2888621488655,
+     "submerged_weight_n_per_m": 4080.5306631837902
+    },
+    "warnings": []
+   },
+   "fresh_water": {
+    "args": {
+     "coating_density_kg_m3": 0,
+     "coating_thickness_m": 0,
+     "contents_density_kg_m3": 1000,
+     "outside_diameter_m": 0.1683,
+     "steel_density_kg_m3": 7850,
+     "wall_thickness_m": 0.0071,
+     "water_density_kg_m3": 1000
+    },
+    "commit": null,
+    "result": {
+     "coated_diameter_m": 0.1683,
+     "coating_mass_kg_per_m": 0,
+     "contents_mass_kg_per_m": 18.65070096054816,
+     "displaced_water_mass_kg_per_m": 22.24631658443475,
+     "steel_mass_kg_per_m": 28.22558264750972,
+     "submerged_weight_n_per_m": 241.6199765017429
+    },
+    "warnings": []
+   },
+   "gas_filled": {
+    "args": {
+     "coating_density_kg_m3": 940,
+     "coating_thickness_m": 0.003,
+     "contents_density_kg_m3": 120,
+     "outside_diameter_m": 0.3239,
+     "steel_density_kg_m3": 7850,
+     "wall_thickness_m": 0.0159,
+     "water_density_kg_m3": 1025
+    },
+    "commit": null,
+    "result": {
+     "coated_diameter_m": 0.3299,
+     "coating_mass_kg_per_m": 2.8961023204529823,
+     "contents_mass_kg_per_m": 8.04144769327729,
+     "displaced_water_mass_kg_per_m": 87.61498235840902,
+     "steel_mass_kg_per_m": 120.7723092138055,
+     "submerged_weight_n_per_m": 432.5707420861335
+    },
+    "warnings": []
+   },
+   "integers": {
+    "args": {
+     "coating_density_kg_m3": 0,
+     "coating_thickness_m": 0,
+     "contents_density_kg_m3": 0,
+     "outside_diameter_m": 1,
+     "steel_density_kg_m3": 7850,
+     "wall_thickness_m": 0.025,
+     "water_density_kg_m3": 1025
+    },
+    "commit": null,
+    "result": {
+     "coated_diameter_m": 1,
+     "coating_mass_kg_per_m": 0,
+     "contents_mass_kg_per_m": 0,
+     "displaced_water_mass_kg_per_m": 805.0331174823845,
+     "steel_mass_kg_per_m": 601.1241193103222,
+     "submerged_weight_n_per_m": -2000.3472720679315
+    },
+    "warnings": [
+     "Buoyancy exceeds the weight of the pipe, coating and contents. The net force is upward."
+    ]
+   },
+   "tool_minima": {
+    "args": {
+     "coating_density_kg_m3": 2000,
+     "coating_thickness_m": 0.0,
+     "contents_density_kg_m3": 1000,
+     "outside_diameter_m": 0.01,
+     "steel_density_kg_m3": 7850,
+     "wall_thickness_m": 0.001,
+     "water_density_kg_m3": 1025
+    },
+    "commit": null,
+    "result": {
+     "coated_diameter_m": 0.01,
+     "coating_mass_kg_per_m": 0,
+     "contents_mass_kg_per_m": 0.05026548245743669,
+     "displaced_water_mass_kg_per_m": 0.08050331174823845,
+     "steel_mass_kg_per_m": 0.22195352097611895,
+     "submerged_weight_n_per_m": 1.8807309354329618
+    },
+    "warnings": [
+     "Check the unit of outside_diameter_m. It is read in m, and the value, read as 0.01 m, is below the ordinary range of 0.02 to 2.1 m (ASME B36.10M steel pipe of NPS 1/2 is 0.0213 m and of NPS 80 is 2.032 m). A diameter in inches must be multiplied by 0.0254 and in mm divided by 1000.",
+     "Check the unit of wall_thickness_m. It is read in m, and the value, read as 0.001 m, is below the ordinary range of 0.0015 to 0.1 m (NPS 1/2 Schedule 5 pipe has a 1.65 mm wall and the heaviest line pipe about 100 mm). A wall in inches must be multiplied by 0.0254 and in mm divided by 1000."
+    ]
+   }
+  },
+  "thermal_growth": {
+   "cooling": {
+    "args": {
+     "expansion_coefficient_per_c": 1.7e-05,
+     "length_m": 500,
+     "temperature_change_c": -120
+    },
+    "commit": null,
+    "result": {
+     "free_growth_m": -1.02,
+     "free_growth_mm": -1020,
+     "thermal_strain": -0.00204
+    },
+    "warnings": [
+     "The temperature change is negative, so the length shortens."
+    ]
+   },
+   "integers_zero_alpha": {
+    "args": {
+     "expansion_coefficient_per_c": 0,
+     "length_m": 250,
+     "temperature_change_c": 80
+    },
+    "commit": null,
+    "result": {
+     "free_growth_m": 0,
+     "free_growth_mm": 0,
+     "thermal_strain": 0
+    },
+    "warnings": []
+   },
+   "openstax_bridge": {
+    "args": {
+     "expansion_coefficient_per_c": 1.2e-05,
+     "length_m": 1275,
+     "temperature_change_c": 55
+    },
+    "commit": null,
+    "result": {
+     "free_growth_m": 0.8415,
+     "free_growth_mm": 841.5,
+     "thermal_strain": 0.00066
+    },
+    "warnings": []
+   },
+   "pipeline_spool": {
+    "args": {
+     "expansion_coefficient_per_c": 1.17e-05,
+     "length_m": 1000,
+     "temperature_change_c": 60
+    },
+    "commit": null,
+    "result": {
+     "free_growth_m": 0.7020000000000001,
+     "free_growth_mm": 702.0000000000001,
+     "thermal_strain": 0.0007019999999999999
+    },
+    "warnings": []
+   },
+   "upper_limits": {
+    "args": {
+     "expansion_coefficient_per_c": 0.0001,
+     "length_m": 100000,
+     "temperature_change_c": 500
+    },
+    "commit": null,
+    "result": {
+     "free_growth_m": 5000,
+     "free_growth_mm": 5000000,
+     "thermal_strain": 0.05
+    },
+    "warnings": [
+     "Check the unit of expansion_coefficient_per_c. It is read in per °C, and the value, read as 0.0001 per °C, is above the ordinary range of 0.000008 to 0.00003 per °C (titanium is 8.6e-6, carbon steel 1.17e-5, stainless steel 1.7e-5 and aluminium 2.4e-5 per °C). A coefficient per °F must be multiplied by 1.8. For a low-expansion alloy such as Invar the result stands."
+    ]
+   },
+   "zero_length": {
+    "args": {
+     "expansion_coefficient_per_c": 1.17e-05,
+     "length_m": 0,
+     "temperature_change_c": 60
+    },
+    "commit": null,
+    "result": {
+     "free_growth_m": 0,
+     "free_growth_mm": 0,
+     "thermal_strain": 0.0007019999999999999
+    },
+    "warnings": []
+   }
+  }
+ },
+ "raw_probes": {
+  "pipe_burst": {
+   "raw_overflow": {
+    "args": "{\"outside_diameter_m\": 0.3239, \"wall_thickness_m\": 0.0159, \"smys_mpa\": 1e400, \"smts_mpa\": 535}",
+    "error": "Input refused. smys_mpa: must be a finite number, received a number too large to represent. Enter a value from 1 to 2000 MPa."
+   }
+  },
+  "seabed_pressure": {
+   "raw_nan": {
+    "args": "{\"density_kg_m3\": 1025, \"height_m\": NaN, \"gravity_m_s2\": 9.81, \"surface_pressure_pa\": 0}",
+    "error": "JSON-RPC -32700: Parse error: the body is not valid JSON"
+   }
+  },
+  "thermal_growth": {
+   "raw_nan": {
+    "args": "{\"length_m\": NaN, \"expansion_coefficient_per_c\": 1.17e-5, \"temperature_change_c\": 60}",
+    "error": "JSON-RPC -32700: Parse error: the body is not valid JSON"
+   },
+   "raw_overflow": {
+    "args": "{\"length_m\": 1e400, \"expansion_coefficient_per_c\": 1.17e-5, \"temperature_change_c\": 60}",
+    "error": "Input refused. length_m: must be a finite number, received a number too large to represent. Enter a value from 0 to 100000 m."
+   }
+  }
+ }
+}
