@@ -164,9 +164,15 @@ class TestPipeStressAnalyzer:
         # Radial stress should be negative (compression)
         assert stresses['radial'] == -internal_pressure
 
-        # Circumferential stress should be positive and larger than axial
-        assert stresses['circumferential'] > 0
-        assert stresses['circumferential'] > stresses['axial_pressure']
+        # Hand values for OD 0.24765 m, t 0.034925 m: ro = 0.123825 m,
+        # ri = 0.0889 m.
+        # Hoop on the inner radius: 10e6 * 0.0889 / 0.034925 = 25.454545 MPa.
+        # Closed-end axial: 10e6 * ri**2 / (ro**2 - ri**2)
+        #   = 10e6 * 0.00790321 / 0.007429420625 = 10.637720 MPa.
+        # The old checks (hoop > 0, hoop > axial) also passed the thin-wall
+        # p*ri/(2t) = 12.727 MPa in place of the closed-end form.
+        assert stresses['circumferential'] == pytest.approx(25.454545e6, rel=1e-7)
+        assert stresses['axial_pressure'] == pytest.approx(10.637720e6, rel=1e-7)
 
     def test_combined_stress_analysis(self):
         """Test combined stress analysis"""
@@ -180,8 +186,20 @@ class TestPipeStressAnalyzer:
 
         assert 'von_mises' in results
         assert 'safety_factor' in results
-        assert results['von_mises'] > 0
-        assert results['safety_factor'] > 0
+        # Hand values (ro = 0.123825 m, ri = 0.0889 m):
+        #   A = pi*(ro**2 - ri**2) = 0.02334021 m2
+        #   I = pi/4*(ro**4 - ri**4) = 1.3558237e-4 m4
+        #   axial = 5e6*ri**2/(ro**2 - ri**2) + 1e6/A + 1e6*ro/I
+        #         = 5.31886 + 42.84451 + 913.28247 = 961.44584 MPa
+        #   hoop = 5e6*ri/t = 12.72727 MPa, radial = -5 MPa
+        #   von Mises = sqrt(((sx-sy)**2 + (sy-sz)**2 + (sz-sx)**2)/2)
+        #             = 957.70526 MPa
+        #   safety factor = 0.666*552 MPa / 957.70526 MPa = 0.383868
+        # The old checks (both > 0) also passed with the bending term
+        # dropped (46.9 MPa).
+        assert results['axial'] == pytest.approx(961.44584e6, rel=1e-7)
+        assert results['von_mises'] == pytest.approx(957.70526e6, rel=1e-7)
+        assert results['safety_factor'] == pytest.approx(0.3838676, rel=1e-6)
 
     def test_maximum_tension_calculation(self):
         """Test maximum tension calculation based on legacy code"""

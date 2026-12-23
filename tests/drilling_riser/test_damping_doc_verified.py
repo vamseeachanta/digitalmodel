@@ -52,8 +52,15 @@ class TestRayleighDampingCoefficients:
         )
         # alpha = 2*zeta*w1*w2/(w1+w2) = 2*0.03*0.5*2.0/2.5 = 0.024
         # beta = 2*zeta/(w1+w2) = 2*0.03/2.5 = 0.024
-        assert alpha == pytest.approx(0.024, rel=0.02)
-        assert beta == pytest.approx(0.024, rel=0.02)
+        assert alpha == pytest.approx(0.024, rel=1e-12)
+        assert beta == pytest.approx(0.024, rel=1e-12)
+        # w1*w2 = 1 above makes alpha equal beta, so a swapped return
+        # passed. Asymmetric case, from zeta = alpha/(2w) + beta*w/2 set
+        # equal at both frequencies: alpha = 2*0.02*0.3*1.5/1.8 = 0.01,
+        # beta = 2*0.02/1.8 = 0.0222222.
+        alpha, beta = rayleigh_damping_coefficients(0.3, 1.5, 0.02)
+        assert alpha == pytest.approx(0.01, rel=1e-12)
+        assert beta == pytest.approx(0.04 / 1.8, rel=1e-12)
 
     def test_alpha_positive(self):
         """Mass-proportional coefficient must be positive."""
@@ -84,8 +91,12 @@ class TestModalDampingEquivalent:
         result = modal_damping_equivalent(alpha, beta, freq_hz)
         # At omega=1.0: zeta = alpha/(2*omega) + beta*omega/2
         # = 0.024/2 + 0.024*1/2 = 0.012 + 0.012 = 0.024
-        # (slightly less than 0.03 because omega=1.0 is not exactly mid)
-        assert 0.01 < result < 0.06
+        # (less than 0.03: between the two target frequencies the
+        # Rayleigh damping ratio dips below the target).
+        # omega = 2*pi/(2*3.14159) = 1.0000008, so zeta = 0.012/omega
+        # + 0.012*omega = 0.024 to 12 digits. The old band 0.01 to 0.06
+        # also passed alpha/omega (0.036) and a dropped beta term (0.012).
+        assert result == pytest.approx(0.024, rel=1e-9)
 
     def test_modal_damping_increases_with_alpha(self):
         """Higher mass-proportional damping increases modal damping."""

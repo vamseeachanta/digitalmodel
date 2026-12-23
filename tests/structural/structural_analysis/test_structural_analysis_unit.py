@@ -44,8 +44,11 @@ class TestStressState:
             tau_xy=30.0
         )
         vm = stress.von_mises()
-        assert vm > 0
-        assert vm < 200  # Should be less than max normal stress * sqrt(2)
+        # Plane stress: sqrt(sx**2 - sx*sy + sy**2 + 3*txy**2)
+        # = sqrt(22500 - 7500 + 2500 + 2700) = sqrt(20200) = 142.12670 MPa.
+        # The old band 0 < vm < 200 also passed a 3*tau**2 shear term
+        # in the general form (137.30).
+        assert vm == pytest.approx(142.1267040, rel=1e-9)
 
     def test_principal_stresses_ordering(self):
         """Test principal stresses are ordered correctly"""
@@ -148,13 +151,16 @@ class TestPlateBuckling:
         assert sigma_cr < STEEL_S355.yield_strength
 
     def test_johnson_ostenfeld_inelastic(self, analyzer):
-        """Test Johnson-Ostenfeld in inelastic range"""
-        sigma_e = 100.0  # Low elastic stress (< 0.5*fy)
-        sigma_cr = analyzer.johnson_ostenfeld(sigma_e)
+        """Johnson-Ostenfeld below and above half yield (fy = 355 MPa).
 
-        # Should apply inelastic correction
-        assert sigma_cr < analyzer.fy
-        assert sigma_cr > 0
+        sigma_e = 100 <= 0.5*fy = 177.5, so the elastic value stands:
+        sigma_cr = 100. The old checks (0 < sigma_cr < fy) also passed the
+        inelastic branch applied here, 355*(1 - 355/400) = 39.94.
+        sigma_e = 300 > 177.5: sigma_cr = 355*(1 - 355/1200) = 249.97917.
+        """
+        assert analyzer.fy == 355.0
+        assert analyzer.johnson_ostenfeld(100.0) == 100.0
+        assert analyzer.johnson_ostenfeld(300.0) == pytest.approx(249.9791667, rel=1e-9)
 
     def test_plate_buckling_passes(self, analyzer):
         """Test plate buckling check that passes"""
@@ -215,17 +221,21 @@ class TestColumnBuckling:
         """Test reduction factor for stocky column"""
         chi = analyzer.reduction_factor(lambda_bar=0.5, buckling_curve='b')
 
-        # Stocky column should have high reduction factor
-        assert chi > 0.8
-        assert chi <= 1.0
+        # EN 1993-1-1 curve b, alpha = 0.34:
+        # phi = 0.5*(1 + 0.34*(0.5 - 0.2) + 0.25) = 0.676
+        # chi = 1/(0.676 + sqrt(0.676**2 - 0.25)) = 0.8842154
+        # The old band 0.8 < chi <= 1 also passed curve a's alpha (0.9243).
+        assert chi == pytest.approx(0.8842154, rel=1e-7)
 
     def test_reduction_factor_high_slenderness(self, analyzer):
         """Test reduction factor for slender column"""
         chi = analyzer.reduction_factor(lambda_bar=2.0, buckling_curve='b')
 
-        # Slender column should have low reduction factor
-        assert chi < 0.5
-        assert chi > 0.0
+        # EN 1993-1-1 curve b, alpha = 0.34:
+        # phi = 0.5*(1 + 0.34*(2.0 - 0.2) + 4.0) = 2.806
+        # chi = 1/(2.806 + sqrt(2.806**2 - 4.0)) = 0.2094611
+        # The old band 0 < chi < 0.5 also passed curve a's alpha (0.2229).
+        assert chi == pytest.approx(0.2094611, rel=1e-6)
 
     def test_column_buckling_passes(self, analyzer):
         """Test column buckling check that passes"""

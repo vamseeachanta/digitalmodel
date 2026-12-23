@@ -61,8 +61,11 @@ class TestLinearExtrapolation:
             stress_at_04t=200.0,
             stress_at_10t=180.0,
         )
-        # gradient = (200-180)/(25.0-10.0) = (200-180)/(0.6*25) = 20/15 = 1.333
-        assert result.gradient > 0
+        # Read-out points at 0.4t = 10 mm and 1.0t = 25 mm:
+        # gradient = (200 - 180) / (25 - 10) = 20 / 15 = 1.3333 MPa/mm
+        # (the result rounds to 4 decimals). A sign check alone also
+        # passes a wrong lever arm such as (d2 + d1).
+        assert result.gradient == pytest.approx(1.3333, abs=5e-5)
 
     def test_linear_result_method_string(self):
         """Result method should mention linear and DNV-RP-C203."""
@@ -128,9 +131,12 @@ class TestExtrapolateHotspot:
             method="linear",
         )
         result = extrapolate_hotspot(inp)
-        # The polynomial fit at x=0 should be close to the DNV formula
-        # Not exact due to different extrapolation method (polyfit vs coefficients)
-        assert result.hotspot_stress == pytest.approx(213.3, abs=1.5)
+        # Two points fix the line exactly: slope = (180 - 200) / (25 - 10)
+        # = -4/3 MPa/mm, so the value at the weld toe (x = 0) is
+        # 200 + (4/3) * 10 = 213.333 MPa (the result rounds to 3 decimals).
+        # The rounded DNV coefficients 1.67 / 0.67 give 213.4 instead.
+        # A tolerance of 1.5 MPa also passed a fit evaluated at x = 1 mm (212.0).
+        assert result.hotspot_stress == pytest.approx(213.333, abs=5e-4)
 
     def test_general_quadratic_needs_three_points(self):
         """Quadratic with only 2 points should raise ValueError."""
