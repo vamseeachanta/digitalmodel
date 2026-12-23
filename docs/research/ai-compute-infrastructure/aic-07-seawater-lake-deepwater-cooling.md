@@ -1,0 +1,297 @@
+# AIC-07 Seawater, lake and deep-water cooling on land
+
+Issue #5855, work package AIC-07. Scale levels L5 (campus) and L6 (alternative site: seawater). Sources were checked on 22 Dec 2026, and all of them are public. Source ids in square brackets refer to `aic-07-seawater-lake-deepwater-cooling.sources.yaml`. A number marked "computed" shows its inputs. A number marked "assumed" is an engineering input that no source in this note gives.
+
+## Executive summary
+
+Cold water from a deep lake, a fjord or the sea can replace most of the chiller electricity of a large, steady cooling load. Four kinds of system have been in long service:
+
+- a data centre that uses a reused paper-mill seawater tunnel (Google, Hamina, since 2011);
+- data centres cooled by fjord water in Norway;
+- lake-source district cooling (Cornell since 2000, Toronto since 2004);
+- seawater air conditioning (SWAC) for resorts in French Polynesia (since 2006).
+
+Operators report electricity savings of 80 to 90 per cent against chillers. Their intakes are high-density polyethylene (HDPE) pipes laid on the bed and 2.3 to 5 km long; those with a published size are 1.4 to 1.6 m in diameter. They draw water at 4 to 8 °C from depths of 70 to 900 m.
+
+Capital cost per MW of cooling was computed from the public totals:
+
+- the two North American lake systems built around 2000 cost about 0.8 to 1.1 million dollars per MW (US dollars for Cornell, Canadian dollars for Toronto);
+- three recent Caribbean seawater projects of 3 to 25 MW are estimated at US$2.8 to 5.5 million per MW.
+
+Size drives the unit cost down. The one large seawater district project, in Honolulu, stopped in 2020 after its cost estimate rose from US$275 million to US$400 million.
+
+The engineering risk sits in the intake pipe:
+
+- Pipes laid on the bed, weighted with concrete collars and sunk under control, have worked for decades.
+- Free-hanging cold-water pipes for ocean thermal energy conversion (OTEC) have a long record of failures.
+- Suction collapse, vortex-induced vibration (VIV) at free spans, and installation loads govern the design.
+- Seawater from about 600 m fouls negligibly. Warm surface water and lakes with mussels need fouling control.
+
+The permit is set by the discharge rather than the intake. Three limits recur:
+
+- return temperature: Hawaii allows 1 °C from ambient outside the mixing zone;
+- nutrients: Cornell holds a phosphorus limit of 6.4 lb/day and must offset any expansion 2:1;
+- intake velocity: US rules set 0.5 ft/s through the screen.
+
+For AI campuses the fit is mixed. The load is large and flat, which suits base-load cold water. However, liquid-cooled racks accept warm facility water, which shrinks the chiller energy that cold water can save. Cold water pays best where power is expensive, where a large air-cooled load remains, or where water for evaporative cooling is scarce. A 1 GW campus would need about 30 m3/s of seawater at an 8 K rise, which is about four times Toronto's expanded flow (computed).
+
+The full project table is in `aic-07-seawater-lake-deepwater-cooling.records.yaml`.
+
+## 1. Reference systems
+
+| System | Water body and intake | Duty | In service | Main source ids |
+|---|---|---|---|---|
+| Google Hamina, Finland | Gulf of Finland, through a 1950s paper-mill tunnel | Data-centre cooling; return water mixed back to near intake temperature | 2011 | S1, S2, S3 |
+| Toronto Deep Lake Water Cooling (Enwave) | Lake Ontario: 3 HDPE pipes, 1.6 m, 5 km, 83 m, 4 °C; a 4th intake to 70 m added 2021-2024 | District cooling, 75,000 tons maximum (264 MW, computed) | 2004 | S9, S10, S11 |
+| Cornell Lake Source Cooling | Cayuga Lake: 63 in HDPE, 10,400 ft, 250 ft deep, 39-40 °F | Campus district cooling, 20,000 tons (70 MW, computed) | 2000 | S12-S16 |
+| InterContinental Bora Bora (SWAC) | Pacific: 2,300 m pipe to 900 m | Resort cooling, 450 tons (1.6 MW, computed) | 2006 | S17, S18 |
+| Honolulu SWAC (not built) | Pacific: 7.6 km pipe to more than 518 m, 44 °F | Downtown district cooling | Stopped 2020 | S19, S20 |
+| Natural Energy Laboratory of Hawaii (NELHA), Keahole | Pacific: HDPE 1.4 m, 2.8 km, 900 m | Aquaculture, OTEC tests and cooling | 2001 | S27, S28 |
+
+Tons are refrigeration tons (1 ton = 3.517 kW, by definition).
+
+### 1.1 Google Hamina [L5, L6]
+
+- Google bought a former paper mill and runs seawater from the Bay of Finland through the mill's existing tunnels and heat exchangers [S1, S2, S4]. The tunnels date from the 1950s [S2, S3].
+- Warm return water is mixed with cold seawater so that the discharge is close to the temperature of the receiving water [S2]. Hamina is the only reference system here whose stated rule for return temperature is to match ambient.
+- One column states that the intake is about 25 ft deep. This is an opinion piece, and Google has not published the figures, so the depth is treated as a claim [S3]. A search snippet gives the tunnel as about a quarter-mile long; the page itself was not read [S41].
+- Google built the site in 2009, opened it in 2011, and announced a seventh data centre there in 2024. It reports €3.5 billion invested in the region to date [S1]. This is total investment, not the cost of the cooling system.
+- Heat recovered from the site is expected to supply 80 per cent of the annual demand of the local district-heating network. The site runs on 97 per cent carbon-free energy [S5]. Cooling and heat export can therefore share one water and heat system.
+- No public source gives the seawater flow, the temperatures, the heat-exchanger material or the permit's limit on discharge temperature. These are open questions.
+
+### 1.2 Norwegian fjord-cooled data centres [L5, L6]
+
+- Green Mountain (SVG1, Rennesøy) brings fjord water by gravity through pipes from 100 m. Below 75 m the water stays at 8 °C, and it passes through a titanium heat exchanger before it returns to the fjord [S6].
+- Green Mountain claims a design PUE of 1.2 or less, with values close to 1.10 in operation. It also claims that 3 kW of power gives 1,000 kW of cooling. Both are vendor claims [S6].
+- At Lefdal Mine, seawater from the fjord at a steady 8 °C cools a freshwater loop [S7, S8]. The site is planned for up to 200 MW [S7, S8]. The cooling designer claims a PUE of 1.08 to 1.1 for a 5 kW rack [S7]. No read source gives the intake depth.
+
+### 1.3 Toronto Deep Lake Water Cooling [L5, L6]
+
+- Three intake pipes draw 4 °C water from 83 m depth, 5 km offshore. The water passes the City's Island Filtration Plant to the John Street Pumping Station, where heat exchangers transfer cold to Enwave's closed loop. The water then continues into the drinking-water supply [S9]. Because the cooling water becomes drinking water, there is no thermal discharge to the lake.
+- City-side water enters the heat exchangers at 4.4 °C and leaves at 12.5 °C, a rise of 8.1 K [S9]. The 2000 design basis capped the water returned to the City at no more than 13 °C [S10].
+- The energy transfer station has 36 heat exchangers [S9].
+- The pipes are HDPE, 1,600 mm (63 in) in diameter [S11]. The design maximum raw-water flow is 453 million litres per day [S11]. That is 5.24 m3/s, or about 1.75 m3/s per pipe (computed: 453,000 m3/day ÷ 86,400 s, then ÷ 3).
+- Published capacity figures differ, and this note does not resolve them:
+  - 75,000 tons maximum [S9];
+  - 59,000 tons (207 MW) [S24];
+  - 58,000 tons [S17].
+- Check (computed): 5.24 m3/s × 4.19 MJ/m3K × 8.1 K = 178 MW, which is about 50,600 tons at the design flow. The higher figures probably include customer-side chillers or a diversified load.
+- Before construction, daily temperature monitoring at 70 m between May and October found excursions of a few degrees above 4 °C that lasted up to several days. The excursions were smaller at greater depth. Because of this, the intake moved deeper and a large-diameter PE pipe was assessed in place of a tunnel as the lower-cost option [S10]. Intake depth sets the guaranteed temperature, and therefore the firm capacity.
+- The fourth intake (construction 2021-2024) adds a 3.3 km pipe to 70 m, plus a 3 km tunnel and shaft 90 m below ground. It raises capacity by 251 million litres per day, to 704 million litres per day [S11]. 704 million litres per day is 8.15 m3/s (computed).
+
+### 1.4 Cornell Lake Source Cooling [L5, L6]
+
+- The intake is a 63 in HDPE pipe with a 3 in wall, 10,400 ft long, ending 10 ft above the bed in 250 ft of water. The water there is about 39-40 °F all year [S12, S14]. The wall ratio gives an SDR of 21 (computed: 63 ÷ 3).
+- The intake screen is an octagonal 2 mm wedge-wire screen with a through-slot velocity below 0.5 ft/s. The regulator found that it achieves at least a 95 per cent reduction in fish entrainment and impingement mortality [S16]. Lights and high-frequency sound repel alewives [S14].
+- Three lake-water pumps are rated 13,000 gpm at 80 ft of head [S12, S14]. There are seven counterflow plate-and-frame heat exchangers with 665 plates each [S12, S14].
+- Lake water warms from 40 °F to 52 °F. Campus water is cooled from 60 °F to 45 °F [S14]. The plant can deliver up to 20,000 tons [S13, S14].
+- The outfall is a 48 in HDPE pipe about 750 ft long, with 38 six-inch nozzles in 14 ft of water [S12, S14].
+- Check (computed): the permit's 2.0 m3/s maximum flow [S16] × 4.19 MJ/m3K × 6.7 K (12 °F) = 56 MW, against the rated 70 MW (20,000 tons). Wikipedia gives a cooled load of 14,500 tons (51 MW) [S24].
+- The project cost $58 million and was expected to pay back in 10 to 12 years [S14]. Construction began in spring 1999, and the plant started in summer 2000 [S14].
+- Reported energy savings: 86 per cent and more than 20 million kWh a year [S13]; about 85 per cent [S12]; 80 per cent [S14].
+
+### 1.5 Seawater air conditioning in Bora Bora, Tahiti and Hawaii [L6]
+
+- At the InterContinental Bora Bora, Makai's system supplies 450 tons from a 2,300 m intake pipe that reaches 900 m depth, at 1,200 gpm. It has run since 2006 [S17].
+- The hotel operator says seawater from 3,000 ft is pumped through a 2,400 m pipe to a titanium heat exchanger. It reports about 90 per cent energy savings and a return on investment after seven years against ten budgeted [S18].
+- Implied seawater temperature rise at Bora Bora (computed): 1.58 MW ÷ (0.0757 m3/s × 4.09 MJ/m3K) = 5.1 K. The inputs are 450 tons = 1.58 MW and 1,200 gpm = 0.0757 m3/s; the volumetric heat capacity of seawater is assumed.
+- A search snippet describes a 6,000 kW SWAC at the Tahiti hospital (CHPF), built in 2022 with a 3,800 m intake from 900 m. That page was not read [S42].
+- Honolulu SWAC was planned to use a 4.7 mile (7.6 km) pipe drawing 44 °F seawater from more than 1,700 ft [S19]. It would have returned water warmed to 53-58 °F at 120-150 ft depth [S20].
+  - It stopped in December 2020 after 16 years and $25 million spent, when the construction estimate rose from $275 million to $400 million [S19].
+  - The environmental impact statement expected savings of 77.5 million kWh a year [S20].
+  - A federal document, seen only as a search snippet, gives the intake as 63 in and about 25,000 ft long, ending near 1,755 ft [S43].
+- NELHA at Keahole Point has the largest OTEC-type cold-water conduit: HDPE, 1.4 m by 2.8 km, to 900 m, laid in 2001 [S27]. A 100 kW OTEC plant there was connected to the grid in 2015 [S28].
+
+### 1.6 OTEC cold-water pipes [L6]
+
+- An OTEC plant needs about 2.5 to 3 m3/s of cold seawater per net megawatt, and works across a temperature difference of about 20 °C [S27].
+- The OTEC literature describes the history of cold-water pipes as "rife with CWP failures" [S27]. Two examples:
+  - OTEC-1 (1980-81) hung three 2,200 ft, 4 ft pipes, and their installation proved harder than expected [S26].
+  - In the 1983 recovery, a joint failed, a flotation-bag rupture sank the pipe, and one 2,200 ft section was lost [S26].
+- Kumejima, Okinawa, pumps 13,000 t/day from 612 m [S33, search snippet]. That is about 0.15 m3/s (computed). The water serves a 100 kW OTEC demonstration plant, which is planned to reach 1 MW by 2026, as well as aquaculture and other uses [S32].
+- A thesis on a typical OTEC cold-water pipe, about 1,000 m long and 2.5 m in diameter [S25]:
+  - Among steel, FRP and HDPE, it found that HDPE had the best fatigue resistance.
+  - Cross-flow VIV amplitude was 0.6 to 1.0 diameters, with negligible fatigue damage.
+  - In-line bending from drag reached dangerous levels in a 0.8 m/s current, against a 0.4 m/s base case.
+  - The modelled pipe carried a ballast mass of about 350 t.
+
+## 2. Intake pipes treated as risers [L6]
+
+### 2.1 Two types of pipe
+
+- **Bed-laid intake.** Cornell, Toronto, Bora Bora, NELHA and the planned Honolulu pipe all run down the slope on the bed. The pipe is supported along its length, so it does not carry its own weight as a hanging column.
+  - The governing loads are the differential pressure from suction, bending at spans over uneven ground, and the loads of installation.
+  - Cornell holds its pipe down with concrete collars and steel shear plates coupled to concrete anchors [S12, S14]. Ductile iron stiffener rings on the outside give ballast and stiffness [S15].
+- **Free-hanging cold-water pipe.** A floating OTEC plant or offshore platform hangs a vertical pipe from the hull. This is a true riser. It carries top tension, VIV, in-line drag bending and the motions of the hull. The OTEC failures above all come from this type [S26, S27].
+
+### 2.2 Suction and collapse
+
+- Pumping lowers the pressure inside the pipe below the pressure outside it. The deficit is largest at the pump end and grows with the friction loss along the pipe [S31].
+- With a cold intake column in warmer water, the density difference adds to the deficit. One public design note gives a buckling safety factor of typically 2 for HDPE pipe [S31].
+- Worked example for Cornell (computed). The inputs are:
+  - flow 2.0 m3/s [S16];
+  - outside diameter 63 in and wall 3 in, so bore 1.448 m [S14];
+  - length 3,170 m [S12].
+
+  Velocity: 1.21 m/s. Reynolds number: 1.1 × 10^6, using an assumed kinematic viscosity of 1.57 × 10^-6 m2/s at 4 °C. Smooth-pipe friction factor (Haaland): 0.0114.
+
+  Friction loss: h = 0.0114 × (3,170 ÷ 1.448) × 1.21² ÷ (2 × 9.81) = 1.9 m of water, about 19 kPa. The entry and screen loss (assumed K = 1) adds 0.07 m.
+- Collapse of an SDR 21 ring (computed). This uses the elastic ring formula Pc = 2E ÷ (1 − ν²) × (1 ÷ (SDR − 1))³ with these assumed values:
+  - short-term modulus E = 800 MPa;
+  - long-term modulus E = 200 MPa;
+  - Poisson's ratio ν = 0.45.
+
+  | Case | Collapse head Pc | Allowable at a safety factor of 2 |
+  |---|---|---|
+  | Short-term | 25 m of water | 12.5 m |
+  | Long-term | 6.4 m of water | 3.2 m |
+
+  The sustained suction of about 2 m is close to the long-term allowable, before any allowance for ovality. That is consistent with Cornell fitting stiffener rings [S15]. A suction surge when a pump trips or starts can briefly exceed the steady value. The moduli are assumed, so the Plastics Pipe Institute handbook values must be checked before this is used.
+- Seawater intakes from 900 m add a density head. With assumed densities of 1,027.5 kg/m3 inside the pipe and a mean of 1,025 kg/m3 outside, over 900 m, the deficit is about 22 kPa (2.2 m) (computed). For deep SWAC, density head and friction are of the same order.
+
+### 2.3 VIV and currents
+
+- For bed-laid pipes, VIV matters only where the pipe spans gaps in the bed or crosses the surf zone. The usual answer is to trench the pipe or tunnel under the shore crossing. Toronto's fourth intake uses a 3 km tunnel and a shaft 90 m below ground [S11].
+- No public measured data on spans or currents for the reference intakes were found. This is an open question.
+- For free-hanging pipes, VIV fatigue in HDPE appears small, but in-line drag bending in strong currents governs [S25]. The design current and the top connection therefore drive the riser design.
+- The DOE and Naval Research Laboratory reports on vortex-excited oscillation of OTEC pipes, and NOAA's 1980 review of the cold-water pipe programme, were found but could not be read as text [S45, S46].
+
+### 2.4 Installation
+
+- Cornell fused its HDPE pipe into lengths of 1,200 to 2,000 ft [S15] by heat-fusion welding [S14]. A pull barge was needed for more than 5,000 ft of it [S15].
+- Cornell sank the pipe in a controlled way: water was pumped in at the shallow end while air was released at the far end [S12].
+- Toronto placed its intakes in the lake in 2003, a year after construction began in 2002 [S9].
+- The OTEC-1 losses show that tow-out, upending and recovery of long pipes are where pipes are lost [S26].
+
+## 3. Heat exchangers, biofouling and corrosion [L6]
+
+- **Titanium for seawater.** Titanium heat exchangers are standard where seawater is used:
+  - Bora Bora [S18];
+  - Green Mountain fjord water [S6];
+  - the generic SWAC plant [S23].
+- **Freshwater lakes.** Cornell uses stainless steel plate-and-frame units [S13, S14], and Toronto uses 36 heat exchangers on potable water [S9].
+- **Deep seawater fouls negligibly.** Tests at Keahole Point from 1981 to 1987 drew cold water from about 600 m. They found biofouling from deep water negligible, and judged that no routine biofouling control was needed [S29].
+- **Warm surface seawater fouls.** Intermittent chlorination at 50-100 ppb for 1 hour a day kept fouling within limits on titanium, stainless steel and aluminium [S29]. An earlier study also found that biofouling in deep cold seawater was much slower than in warm surface water [S30].
+- **Aluminium.** Uniform corrosion was about 0.02 mm a year in both warm and cold seawater, and service lives of 15-20 years look possible [S29].
+  - In cold water, a corrosion-fouling layer grew on aluminium and reached about 3 fouling-resistance units after 12-18 months or more. One unit is 0.0176 m2K/kW, so this is about 0.053 m2K/kW (computed). At that point the tubes needed cleaning.
+  - One hour of 20 per cent acetic acid removed three years of this buildup [S29].
+  - Titanium and stainless steel showed excellent corrosion resistance [S29].
+- **Lakes.** The Cornell permit bans biocides and any chemical control of zebra or quagga mussels without the regulator's express permission [S16]. Cornell tracks fouling through the pressure drop across its heat exchangers [S12].
+- **Heat-exchanger cost.** Heat exchangers were once estimated at up to half the capital cost of an OTEC plant [S29]. Makai's figure is about a third [S28], which is a vendor statement. In SWAC the heat exchangers are a smaller share, because the pipe dominates. No read source quantifies that split.
+
+## 4. Discharge, permits and temperature limits [L5, L6]
+
+### 4.1 What the reference systems were required to do
+
+- **Cornell.** The State Pollutant Discharge Elimination System (SPDES) permit NY0244741, as modified on 1 Jun 2020, covers non-contact cooling water to the southern basin of Cayuga Lake [S16]. It sets:
+  - flow: 2.0 m3/s daily maximum;
+  - effluent temperature: 21.1 °C daily maximum, measured continuously;
+  - pH: 6.5 to 8.5;
+  - total phosphorus: 6.4 lb/day monthly average, to be replaced by the Cayuga Lake total maximum daily load allocation once that is approved.
+- **Cornell's phosphorus offset.** The same modification requires that any expansion to buildings not connected by 1 Jun 2020 be offset at 2:1 for total phosphorus, through measures that reduce nutrient run-off. The plan is due at least 90 days before the expansion [S16]. Deep water carries nutrients, and returning it to a shallow, sunlit zone is what the regulator controls.
+- **Honolulu.** The design returned water at 120-150 ft [S20]. Mesocosm tests with added phosphate gave about twice the phytoplankton biomass of the test without phosphate, and about four times the control. The study concluded that an algal bloom is likely if nutrient-rich effluent enters the euphotic zone, and that "the deeper and more diffuse the effluent the better" [S20].
+- **Toronto.** The water joins the drinking-water supply, so the City limit is a supply temperature of no more than 13 °C [S10]. There is no thermal outfall to the lake.
+- **Hamina.** Return water is mixed to near the intake temperature [S2]. The permit conditions were not found.
+
+### 4.2 Provisions (values and clause numbers only)
+
+Under PROGRAM rule 4, a provision is marked "confirmed" when two or more independent sources agree, and "assumed" otherwise.
+
+| Jurisdiction | Provision | Value | Clause | Status | Source ids |
+|---|---|---|---|---|---|
+| USA (federal) | Applies to existing facilities with design intake flow above | 2 MGD | 40 CFR 125.94(a); coverage 125.91 | Confirmed | S34, S38 |
+| USA (federal) | Maximum through-screen velocity (impingement option) | 0.5 ft/s design or actual | 40 CFR 125.94(c)(2), (c)(3) | Confirmed | S34, S16 |
+| New York (Cornell permit) | Intake screen accepted as best technology available | 2 mm wedge wire, below 0.5 ft/s, at least 95 % reduction in mortality | Permit special condition, 6 NYCRR 704.5 | Permit read; provision not re-checked | S16 |
+| Hawaii | Temperature in marine waters (embayments, open coastal, oceanic, Kona coast) | No more than 1 °C from ambient | HAR 11-54-6(a)(3), (b)(3), (c)(3), (d)(1) | Assumed (one source read) | S35 |
+| Hawaii | New or increased source inside a zone of mixing | No more than 3 °C above ambient or 30 °C, whichever is less, within 1 m of the bottom | HAR 11-54-9(c)(6)(D) | Assumed (one source read) | S36 |
+| UK (from EU 78/659/EEC) | Rise at the edge of the mixing zone | 1.5 °C salmonid, 3 °C cyprinid | SI 1997/1331 Schedule Part I, parameter 1 | Assumed (one source read; the EU text was not retrieved) | S37, S47 |
+| UK (from EU 78/659/EEC) | Maximum downstream temperature | 21.5 °C salmonid, 28 °C cyprinid; 10 °C in the breeding season for cold-water spawners; may be exceeded 2 % of the time | Same | Assumed | S37 |
+| EU | Directive 2006/44/EC (the codified fish-water directive) | Repealed 21 Dec 2013, under the Water Framework Directive | n/a | Assumed (search snippet only) | S47 |
+
+Two notes on the table:
+
+- Hawaii's 2022 triennial review proposed moving the zone-of-mixing rules to chapter 11-55. Whether that change took effect was not checked.
+- US alternative thermal limits under Clean Water Act section 316(a) (40 CFR 125 subpart H) could not be read, because eCFR redirected the fetch. They are marked as an open question.
+
+## 5. Engineering view [L5, L6]
+
+1. **Firm capacity follows depth.** Toronto moved its intake deeper because excursions at 70 m would have needed backup chillers [S10]. Take the design temperature from at least a year of monitoring at the intake depth.
+2. **Flow and pipe count scale linearly.** At an 8.1 K rise (Toronto [S9]), 1 MW of heat needs 0.0295 m3/s of fresh water (computed: 1 ÷ (4.19 × 8.1)).
+   - For seawater at an 8 K rise, with assumed density 1,025 kg/m3 and heat capacity 3,990 J/kgK, 1 GW needs 30.6 m3/s (computed).
+   - That is 3.75 times Toronto's expanded 8.15 m3/s [S11], or about 18 pipes the size of Toronto's at its original flow per pipe of about 1.75 m3/s (computed).
+3. **The pipe is a structure, not a utility.** Collapse under suction governs bed-laid HDPE intakes (section 2.2). Drag, VIV and the top connection govern free-hanging pipes [S25, S26].
+4. **Warm-water liquid cooling changes the case.** Liquid-cooled AI racks accept warm facility water (AIC-03 and AIC-04 cover the water classes). Most of the heat can then be rejected with dry coolers and no chillers. Cold water then saves mainly fan power and peak-day chiller energy, plus the air-cooled share. A fair comparison sets cold water against dry coolers, not against chillers.
+5. **Heat reuse is compatible.** Hamina exports heat for 80 per cent of a local district-heating demand while it rejects heat to the sea [S5].
+6. **Discharge design is the critical path.** The return depth, the diffuser and the nutrient load set the permit (section 4). A long return pipe to below the euphotic zone costs nearly as much as the intake [S20].
+
+## 6. Economic view [L5, L6]
+
+### 6.1 Capital cost per MW of cooling (computed)
+
+| System | Capex (as published) | Capacity | Capex per MW (computed) | Basis and source ids |
+|---|---|---|---|---|
+| Cornell LSC (2000) | US$58 million | 20,000 tons = 70.3 MW | US$0.83 million/MW | Built cost [S14] |
+| Toronto DLWC (2004) | C$230 million | 59,000 tons = 207 MW | C$1.11 million/MW | Built cost [S11]; capacity [S24] |
+| Toronto DLWC (2004) | C$200 million | 75,000 tons = 264 MW | C$0.76 million/MW | NYC summary; wording ambiguous [S9] |
+| Toronto DLWC (2000 estimate) | C$120 million | 40,000 tons = 141 MW | C$0.85 million/MW | Pre-design estimate [S10] |
+| Pedernales, Dominican Republic (proposed) | US$70 million | 7,100 tons = 25.0 MW | US$2.8 million/MW | Project estimate [S21] |
+| Grenada district SWAC (proposed) | US$50 million | 3,500 tons = 12.3 MW | US$4.1 million/MW | Project estimate [S21] |
+| Sandals Runaway Bay, Jamaica (proposed) | US$16.5 million | 854 tons = 3.0 MW | US$5.5 million/MW | Project estimate [S21, S22]; 4,418 m pipe [S39, snippet] |
+
+- Costs are in the money of their year and have not been escalated. Lake systems at 70-260 MW cost roughly one-fifth to one-third as much per MW as island SWAC at 3-25 MW, in nominal terms and mixed currencies.
+- Honolulu's $400 million estimate [S19] had no capacity figure in the sources read, so it is not in the table.
+
+### 6.2 Savings against chillers
+
+- **Electricity.** Reported savings against conventional chillers are:
+  - 90 per cent for Toronto, freeing more than 61 MW and saving 85 million kWh a year [S9];
+  - 86 per cent and more than 20 million kWh a year for Cornell [S13];
+  - 80 to 90 per cent as Makai's claim [S17];
+  - operation at about 15 per cent of chiller power for SWAC generally [S23].
+- **Toronto peak demand avoided (computed).** 61 MW freed ÷ 264 MW maximum capacity = 0.23 kW of electricity per kW of cooling.
+- **Total cost.**
+  - The Caribbean estimates are 25-30 per cent lower in all-in cost than chillers: Jamaica saves 25.4 per cent on air-conditioning cost, and Pedernales 30 per cent overall [S21, S22].
+  - Paybacks are 10-12 years at Cornell [S14] and 7 years at Bora Bora [S18], against Makai's claim of 3-7 years [S17].
+  - Honolulu failed on cost escalation [S19].
+- **Illustration for a 100 MW steady heat load (computed, assumed inputs).** The assumptions are a chiller plant at 0.2 kW per kW of cooling, an 85 per cent saving, and 8,760 hours a year.
+  - The saving is about 149 GWh a year.
+  - At US$0.04 per kWh, which is the Lefdal figure for Norway in 2021 [S8], that is about US$6 million a year. Against a capex of US$80-110 million (lake-class cost per MW), simple payback is 13-18 years.
+  - At US$0.16 per kWh, payback is 3-5 years.
+  - If the alternative is dry coolers for liquid-cooled racks, the chiller energy avoided may be a small fraction of this. Payback then lengthens a great deal.
+- **Financing and structure.** Toronto's feasibility and engineering cost C$3.5 million, with a C$1 million federal grant (half repayable) and a C$10 million loan from the Federation of Canadian Municipalities at market rates [S9]. The City earns about C$1 million a year as an energy transfer fee [S9]. A shared-utility model (water utility and cooling company) spread the pipe cost over two uses.
+
+## 7. CFD cross-references
+
+These items point to `docs/domains/cfd/cfd-programme-2026-12-cases.yaml` and to AIC-14. They are proposals for AIC-14 to take up, and no case ids are created here.
+
+- **HT-07 to HT-10 (rooms and halls).** Unchanged. The air side of a seawater-cooled hall is the same as for any other chilled-water source.
+- **HT-14 (subsea vessel).** No direct link. The conjugate heat-transfer method carries over to outfall-pipe heat pick-up.
+- **Proposal P07-1: outfall plume.** A negatively buoyant cold jet with nutrients, discharged from a multiport diffuser into a stratified ambient. The plume dilution at the edge of the mixing zone is checked against the 1 °C (Hawaii) and 1.5/3 °C (UK) rises. The geometry template is Cornell's 38 six-inch nozzles in 14 ft of water [S12]. Proposed solution: OpenFOAM buoyant RANS with a Boussinesq density model, then a near-field integral-model check.
+- **Proposal P07-2: intake screen approach flow.** Velocity uniformity through an octagonal 2 mm wedge-wire screen against the 0.5 ft/s limit [S16, S34]. Proposed solution: a porous-media model of the screen, with refined resolution near the slots.
+- **Proposal P07-3: VIV of a free-hanging cold-water pipe.** A 2D strip method (pimpleFoam strips coupled to a beam model), compared with the published HDPE amplitude of 0.6-1.0 diameters and the in-line drag results [S25]. This is validation-limited, and open measured data are needed.
+- **Proposal P07-4: return-water mixing chamber (Hamina type).** Mixing of warm return water with cold bypass seawater to meet a return limit tied to ambient [S2]. Proposed solution: a steady-state RANS mixing case with conjugate heat transfer.
+
+## 8. Open questions
+
+1. Hamina: seawater flow, temperatures, heat-exchanger material, filtration, and the discharge-temperature conditions in its environmental permit (Finnish permit decisions were not found).
+2. Toronto: why the capacity figures differ (75,000, 59,000 and 58,000 tons), and the cost and pipe diameter of the fourth intake.
+3. Honolulu SWAC: the design capacity in tons, the cost split between pipe and plant, and whether the permit set the return-diffuser depth at 326-423 ft (search snippet only, not traced).
+4. US section 316(a) and 40 CFR 125 subpart H values, which could not be read; Finnish, Norwegian and Ontario limits on discharge temperature.
+5. Measured suction-surge pressures and ovality of large HDPE intakes, to replace the assumed moduli in section 2.2.
+6. Full text of the 2017 TU Delft VIV thesis (more than 10 MB, not fetched) and of the DOE/NRL OTEC VIV reports (scanned, unreadable) [S25, S45].
+7. The ESMAP Caribbean SWAC pre-feasibility report (403 response): capex per ton and the pipeline share of capex [S40].
+8. Whether any AI-scale campus (above 100 MW) plans deep-water cooling. None was found in this pass.
+
+## Continual improvement
+
+- **What to check next.**
+  - Get the Hamina permit from the Southern Finland Regional State Administrative Agency.
+  - Get the Enwave fourth-intake cost and the Honolulu final environmental impact statement (capacity, diffuser depth).
+  - Read 40 CFR 125 subpart H from govinfo.
+  - Read the PPI handbook chapter on marine installations, for the collapse and ballast values.
+  - Ask AIC-04 for chiller and dry-cooler electricity per kW for liquid-cooled racks, so that section 6.2 can use sourced values instead of assumed ones.
+- **What would change the conclusions.**
+  - A published capex for a large (100 MW or more) seawater system under US$1.5 million per MW would make deep seawater competitive for AI campuses on coastal sites.
+  - Evidence that warm-water liquid cooling removes almost all chiller energy would reduce the value of deep water to fan savings and water savings.
+  - A regulatory decision that sets return depth below the euphotic zone as the norm would raise SWAC capex. The Honolulu record suggests that this is the main cost risk.
+- **Digest-pass items.** Use the same ton-to-MW conversion (3.517 kW per ton) in every note. Cross-check any capacity figures that AIC-08 and AIC-09 cite for seawater cooling against this note.
