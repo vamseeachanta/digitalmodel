@@ -546,3 +546,91 @@ def test_spacing_2_46_with_exact_load_split():
     assert out["determinate"] is False and out["optimal"] is False
     if out["optimal"]:
         assert out["tension"] == pytest.approx([200.0, 100.0], abs=1e-6)
+
+
+# Fix round 4, point 1: line 4 (180 deg at (0, -100)) sits at its 0 kN bound
+# and lines 1-3 (0 deg) have arms d, -3d, d. With T4 = t, surge gives
+# T1 + T2 + T3 = 450 + t and yaw d (T1 - 3 T2 + T3) = 100 t, so
+# T2 = 112.5 + b t with b = (1 - 100 / d) / 4 < 0 and T1 = T3. The squared
+# distance to 50 kN has slope 137.5 - 112.5 b > 0 at t = 0: the nearest
+# balance is [168.75, 112.5, 168.75, 0]. Four-line [150, 150, 150, 0] leaves
+# 150 d = 9.527e-9 kN.m. The free set's second singular value lies at the
+# cutoff, so the count and the projection must use one decomposition.
+CUT4_D = 6.351261418311653e-11
+CUT4 = {
+    "x": [0] * 4,
+    "y": [-CUT4_D, 3 * CUT4_D, -CUT4_D, -100],
+    "heading_deg": [0, 0, 0, 180],
+}
+CUT4_LOAD = (-450, 0, 0)
+CUT4_EXACT = [168.75, 112.5, 168.75, 0.0]
+
+
+@pytest.mark.parametrize("int_type", [None, np.int32, np.int64])
+def test_cutoff_singular_value_split_is_not_certified_wrong(int_type):
+    lines = dict(CUT4)
+    if int_type is not None:
+        lines["x"] = np.asarray(lines["x"], dtype=int_type)
+        lines["heading_deg"] = np.asarray(lines["heading_deg"], dtype=int_type)
+    out = balance_pretension(lines, 50, 0, 500, CUT4_LOAD)
+    assert out["rank"] == 2 and out["feasible"] is True
+    assert out["tension"] != pytest.approx([150.0, 150.0, 150.0, 0.0], abs=1e-3)
+    assert out["tension"] == pytest.approx(CUT4_EXACT, abs=1e-6)
+    assert out["moment_residual"] <= 1e-12
+
+
+def test_cutoff_singular_value_active_set_keeps_exact_balance():
+    pb, a_s, exact = _bound(CUT4)
+    _, cut, _ = pb._independent_rows(a_s, exact)
+    t, converged = pb._nearest(
+        a_s, np.array(CUT4_EXACT), 50.0, 0.0, 500.0, cut, 5e-4, exact
+    )
+    assert t == pytest.approx(CUT4_EXACT, abs=1e-6)  # never the 150s
+    free = np.array([True, True, True, False])
+    kept = pb._Kept(a_s[:, free], cut)
+    assert kept.u.shape[1] == kept.s.size == kept.vt.shape[0] == kept.count
+    if converged:
+        assert kept.count == 2
+
+
+# Fix round 4, point 2: headings h and -2h with h = 2**-1070 deg. The old
+# quotient test h / 90 underflowed to zero and took both as 0 deg (exact,
+# parallel). For theta = h pi / 180 the force determinant is -sin(3 theta),
+# nonzero, so sway gives T1 = 2 cos(theta) T2 and surge T2 = 300 /
+# (4 cos^2 theta - 1): [200, 100] to rounding. The floats cannot resolve it,
+# so no certificate may be given.
+SUBNORMAL_H = 2.0**-1070
+
+
+def test_subnormal_headings_are_not_exact():
+    from digitalmodel.marine_ops import pretension_balance as pb
+
+    _, _, (mask, *_rest) = pb._matrix(
+        {
+            "x": [0, 0, 0, 0, 0],
+            "y": [0] * 5,
+            "heading_deg": [SUBNORMAL_H, -2 * SUBNORMAL_H, -0.0, 270.0, -720.0],
+        }
+    )
+    assert mask.tolist() == [False, False, True, True, True]
+
+
+def test_subnormal_headings_not_certified_parallel():
+    lines = {"x": [0, 0], "y": [0, 0], "heading_deg": [SUBNORMAL_H, -2 * SUBNORMAL_H]}
+    out = balance_pretension(lines, 150, 50, 500, (-300, 0, 0))
+    assert out["determinate"] is False and out["optimal"] is False
+    assert out["feasible"] is True
+
+
+def test_exact_quadrant_entries_numpy_int32():
+    from digitalmodel.marine_ops import pretension_balance as pb
+
+    a, _, (mask, *_rest) = pb._matrix(
+        {
+            "x": np.array([1, 0, 0], dtype=np.int32),
+            "y": np.array([0, 2, 0], dtype=np.int32),
+            "heading_deg": np.array([90, -270, 540], dtype=np.int32),
+        }
+    )
+    assert mask.all()
+    assert a.tolist() == [[0.0, 0.0, -1.0], [1.0, 1.0, 0.0], [1.0, 0.0, 0.0]]

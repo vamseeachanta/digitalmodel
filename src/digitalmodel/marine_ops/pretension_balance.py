@@ -78,9 +78,12 @@ def _matrix(
     x, y = cols[0], cols[1]
     deg = np.fmod(cols[2], 360.0)  # exact
     rad = np.radians(deg)
-    quarter = deg / 90.0  # exact for multiples of 90 in (-360, 360)
-    exact = quarter == np.floor(quarter)
-    k = np.mod(np.where(exact, quarter, 0.0).astype(int), 4)
+    # fmod is exact, so this tests the supplied heading itself. A quotient
+    # test (deg / 90 == floor) fails for subnormal headings: 2**-1070 / 90
+    # underflows to zero and a nonzero angle would be taken as 0 deg.
+    exact = np.fmod(deg, 90.0) == 0.0
+    quarter = np.where(exact, deg, 0.0) / 90.0  # an exact integer in (-4, 4)
+    k = np.mod(quarter.astype(int), 4)
     c = np.where(exact, _QUADRANT_COS[k], np.cos(rad))
     s = np.where(exact, _QUADRANT_SIN[k], np.sin(rad))
     moment = x * s - y * c  # exact when one of c, s is 0 and the other +-1
@@ -214,20 +217,33 @@ def _independent_rows(
     return u[:, s > cut], cut, clean
 
 
-def _kept(a: np.ndarray, cut: float) -> int:
-    """Number of singular values of ``a`` above the absolute cutoff ``cut``."""
-    if a.size == 0:
-        return 0
-    return int(np.sum(np.linalg.svd(a, compute_uv=False) > cut))
+class _Kept:
+    """One SVD of ``a`` and its retained directions (singular value > ``cut``).
 
+    The count, the null-space projection and the transposed multiplier solve
+    all use this single decomposition and mask. Separate SVD calls (with and
+    without vectors) can round a singular value at the cutoff to opposite
+    sides, so the count could keep a direction that the projection drops.
+    """
 
-def _pinv(a: np.ndarray, cut: float) -> np.ndarray:
-    """Pseudo-inverse with an absolute singular-value cutoff ``cut``."""
-    if a.size == 0:
-        return np.zeros((a.shape[1], a.shape[0]))
-    u, s, vt = np.linalg.svd(a, full_matrices=False)
-    keep = s > cut
-    return (vt[keep].T / s[keep]) @ u[:, keep].T
+    def __init__(self, a: np.ndarray, cut: float) -> None:
+        if a.size == 0:
+            self.u = np.zeros((a.shape[0], 0))
+            self.s = np.zeros(0)
+            self.vt = np.zeros((0, a.shape[1]))
+        else:
+            u, s, vt = np.linalg.svd(a, full_matrices=False)
+            keep = s > cut
+            self.u, self.s, self.vt = u[:, keep], s[keep], vt[keep]
+        self.count = int(self.s.size)
+
+    def project(self, d: np.ndarray) -> np.ndarray:
+        """``d`` minus its component in the retained row space of ``a``."""
+        return d - self.vt.T @ (self.vt @ d)
+
+    def multipliers(self, g: np.ndarray) -> np.ndarray:
+        """Least-squares ``mu`` with ``a^T mu = g`` on the retained directions."""
+        return self.u @ ((self.vt @ g) / self.s)
 
 
 def _scipy(a, b, target, t_min, t_max, start=None):
@@ -288,10 +304,11 @@ def _stationary(t, a, target, t_min, t_max, cut, tol, exact) -> bool:
     lo = t <= t_min + tol
     hi = t >= t_max - tol
     free = ~(lo | hi)
-    if exact.lost(free, _kept(a[:, free], cut)):
+    kept = _Kept(a[:, free], cut)
+    if exact.lost(free, kept.count):
         return False
     g = t - target
-    mu = _pinv(a[:, free].T, cut) @ g[free]
+    mu = kept.multipliers(g[free])
     nu = g - a.T @ mu
     return bool(
         np.all(np.abs(nu[free]) <= tol)
@@ -320,14 +337,13 @@ def _nearest(a, t0, target, t_min, t_max, cut, tol, exact):
     t[lo], t[hi] = t_min, t_max
     for _ in range(50 * (n + 3)):
         free = ~(lo | hi)
-        af = a[:, free]
-        if exact.lost(free, _kept(af, cut)):
+        kept = _Kept(a[:, free], cut)
+        if exact.lost(free, kept.count):
             return t, False
-        d = target - t[free]
-        p = d - _pinv(af, cut) @ (af @ d)
+        p = kept.project(target - t[free])
         if np.max(np.abs(p), initial=0.0) <= tol * 1e-3:
             g = t - target
-            mu = _pinv(af.T, cut) @ g[free]
+            mu = kept.multipliers(g[free])
             nu = g - a.T @ mu
             bad = np.where(lo, -nu, 0.0) + np.where(hi, nu, 0.0)
             k = int(np.argmax(bad))
