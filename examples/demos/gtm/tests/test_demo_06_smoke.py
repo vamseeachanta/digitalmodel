@@ -540,3 +540,71 @@ def test_fractional_life_is_kept_in_titles_summary_and_inputs(tmp_path, monkeypa
     for name in ("fig1", "fig3", "fig4", "fig5"):
         title = figs[name].layout.title.text
         assert "15.75 yr)" in title and "15 yr)" not in title, (name, title)
+
+
+# ---------------------------------------------------------------------------
+# #5744 round 6: cached summary rebuilt after screening; unexpected zone keys
+# ---------------------------------------------------------------------------
+
+def _summary_rows(body):
+    """Data rows of the report's summary table, as lists of cell texts."""
+    table = body.split("Summary: CP Design at", 1)[1].split("</table>", 1)[0]
+    rows = re.findall(r"<tr>(.*?)</tr>", table, flags=re.S)
+    return [re.findall(r"<td[^>]*>(.*?)</td>", row, flags=re.S) for row in rows if "<td" in row]
+
+
+@pytest.mark.parametrize("variant", ["deleted", "null"])
+def test_cached_summary_drops_rejected_case(tmp_path, variant):
+    """Review round 6, item 1: the summary is rebuilt from the screened cache, not copied."""
+    data = json.loads((demo.RESULTS_DIR / demo.RESULTS_NAME).read_text(encoding="utf-8"))
+    jacket = _ref_case(data["results"], "4-leg jacket")
+    if variant == "deleted":
+        del jacket["anode_distribution"]["submerged"]
+    else:
+        jacket["anode_distribution"]["submerged"] = None
+    results_path = tmp_path / "results.json"
+    results_path.write_text(json.dumps(data), encoding="utf-8")
+    report_path = tmp_path / "report.html"
+    demo.run_pipeline(from_cache=True, output_path=report_path, results_path=results_path)
+    body = report_path.read_text(encoding="utf-8").split("</head>", 1)[1]
+    rows = _summary_rows(body)
+    # 3 structures x 4 climates = 12 reference rows, less the rejected jacket = 11.
+    assert len(rows) == 11
+    assert not any(r[0] == "4-leg jacket" and r[1] == "temperate" for r in rows)
+    # The ERROR case's old figures (229.6 A, 27,934.7 kg, 140 anodes) are not shown.
+    assert not any("27934.7" in c or "27,934.7" in c for r in rows for c in r)
+    assert "Not in the table (fails the screening check): 4-leg jacket, temperate" in body
+
+
+def test_unexpected_zone_key_is_error_and_a_named_gap(tmp_path, monkeypatch):
+    """Review round 6, item 2: Chart 5 never plots a count screening did not check."""
+    data = json.loads((demo.RESULTS_DIR / demo.RESULTS_NAME).read_text(encoding="utf-8"))
+    plet = _ref_case(data["results"], "subsea PLET frame")
+    assert plet["anode_distribution"] == {"submerged": 17, "buried_mudline": 1}
+    assert plet["number_of_anodes"] == 18
+    plet["anode_distribution"]["tidal"] = 1  # 1 + 17 + 1 = 19 against 18 sized
+    status, reasons = demo.screening_status(plet)
+    assert status == "ERROR"
+    assert any("unexpected zones ['tidal']" in r for r in reasons), reasons
+    results_path = tmp_path / "results.json"
+    results_path.write_text(json.dumps(data), encoding="utf-8")
+    figs = _capture_figures(monkeypatch)
+    report_path = tmp_path / "report.html"
+    demo.run_pipeline(from_cache=True, output_path=report_path, results_path=results_path)
+    fig5 = figs["fig5"]
+    for trace in fig5.data:
+        assert trace.y[list(trace.x).index("subsea PLET frame")] is None, trace.name
+    notes = [a.text for a in fig5.layout.annotations]
+    assert len(notes) == 1 and "subsea PLET frame" in notes[0]
+    body = report_path.read_text(encoding="utf-8").split("</head>", 1)[1]
+    assert "143 of 144" in body
+    assert not any(r[0] == "subsea PLET frame" and r[1] == "temperate" for r in _summary_rows(body))
+
+
+def test_valid_plet_keeps_absent_zones_blank(monkeypatch):
+    """The valid PLET has no splash or tidal zone: blank, not zero, and still SIZED."""
+    data = json.loads((demo.RESULTS_DIR / demo.RESULTS_NAME).read_text(encoding="utf-8"))
+    demo.attach_screening_status(data["results"])
+    fig5 = demo.build_chart_5_anode_distribution(data["results"])
+    plet = {t.name: t.y[list(t.x).index("subsea PLET frame")] for t in fig5.data}
+    assert plet == {"Splash": None, "Tidal": None, "Submerged": 17, "Buried Mudline": 1}

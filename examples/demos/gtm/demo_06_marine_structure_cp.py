@@ -300,8 +300,9 @@ def screening_status(result: Dict[str, Any]) -> Tuple[str, List[str]]:
     ``SIZED`` means the backing module returned a complete sizing: anode mass
     above zero, at least one anode, a zone detail for every exposure zone of
     the structure, and an anode-distribution entry for every zone that is a
-    whole count of zero or more, the counts totalling the anode count (a null
-    or missing count is ERROR, a real zero is not). It checks that the
+    whole count of zero or more, no zone the structure does not have, the
+    counts totalling the anode count (a null or missing count is ERROR, a real
+    zero is not). It checks that the
     calculation completed; it applies no engineering acceptance limit, because
     the backing module defines none.
     """
@@ -323,6 +324,9 @@ def screening_status(result: Dict[str, Any]) -> Tuple[str, List[str]]:
     distributed = set(distribution)
     if expected - distributed:
         reasons.append(f"anode distribution missing for {sorted(expected - distributed)}")
+    # A zone the structure does not have would be plotted but not checked (#5744 round 6).
+    if spec and distributed - expected:
+        reasons.append(f"anode distribution has unexpected zones {sorted(distributed - expected)}")
     # A zone key with a null or non-whole count is not a sizing (#5744 round 5).
     unusable = sorted(z for z in expected & distributed if not _is_count(distribution[z]))
     if unusable:
@@ -601,6 +605,14 @@ def build_summary_table(
     return df
 
 
+def summary_gaps(all_results: List[Dict[str, Any]], ref_life: float, ref_coating: str,
+                 axes: Optional[Dict[str, Any]] = None) -> List[str]:
+    """``"structure, climate"`` for each reference case the summary leaves out."""
+    axes = _axes(axes)
+    return [f"{s}, {c}" for s in axes["structures"] for c in axes["climate_regions"]
+            if _find_case(all_results, s, c, ref_life, ref_coating) is None]
+
+
 # ---------------------------------------------------------------------------
 # Chart helpers: plotted axes and missing cases
 # ---------------------------------------------------------------------------
@@ -645,15 +657,15 @@ def chart_1_structure(axes: Optional[Dict[str, Any]] = None) -> str:
     return "4-leg jacket" if "4-leg jacket" in structures else structures[0]
 
 
-def _zone_order(structures: List[str], cases: List[Optional[Dict[str, Any]]]) -> List[str]:
-    """Zone names from the script's structure specs, then any others the cases hold."""
+def _zone_order(structures: List[str]) -> List[str]:
+    """Zone names from the script's structure specs.
+
+    Screening rejects a case whose distribution names any other zone, so every
+    plotted case's zones are among these (#5744 round 6).
+    """
     order: List[str] = []
     for key in structures:
         for zone_name, _, _ in STRUCTURES.get(key, {}).get("zones", []):
-            if zone_name not in order:
-                order.append(zone_name)
-    for case in cases:
-        for zone_name in (case or {}).get("anode_distribution", {}):
             if zone_name not in order:
                 order.append(zone_name)
     return order
@@ -680,7 +692,7 @@ def build_chart_1_zone_heatmap(
     ref_structure = chart_1_structure(axes)
     climates = list(axes["climate_regions"])
     cases = [_find_case(all_results, ref_structure, c, ref_life, ref_coating) for c in climates]
-    zone_order = _zone_order([ref_structure], cases)
+    zone_order = _zone_order([ref_structure])
     missing = [f"{ref_structure}, {c}" for c, case in zip(climates, cases) if case is None]
 
     z_matrix: List[List[Optional[float]]] = []
@@ -906,7 +918,7 @@ def build_chart_5_anode_distribution(
     ref_climate = ClimateRegion.TEMPERATE.value
     structures = list(_axes(axes)["structures"])
     found = [_find_case(all_results, k, ref_climate, ref_life, ref_coating) for k in structures]
-    zone_order = _zone_order(structures, found)
+    zone_order = _zone_order(structures)
     cases = {k: (None if case is None else case["anode_distribution"])
              for k, case in zip(structures, found)}
     missing = [k for k in structures if cases[k] is None]
@@ -1084,10 +1096,16 @@ def build_report(
         ),
     )
 
+    left_out = summary_gaps(all_results, ref_life, ref_coating, axes)
     report.add_table(
         f"Summary: CP Design at {ref_life:g}-yr Life, {ref_coating}",
         summary_df,
-        subtitle="Mean current demand, total anode mass, and anode count per structure and climate region.",
+        subtitle=(
+            "Mean current demand, total anode mass, and anode count per structure and "
+            "climate region, SIZED cases only."
+            + (" Not in the table (fails the screening check): " + "; ".join(left_out) + "."
+               if left_out else "")
+        ),
     )
 
     report.add_live_mode_teaser(analysis_type="this CP design screening")
@@ -1256,12 +1274,17 @@ def run_pipeline(
         all_results = data["results"]
         # Older caches predate the verdict; recompute it from the cached values.
         attach_screening_status(all_results)
-        summary_df = pd.DataFrame(data["summary"])
         metadata = data.get("metadata", {})
         generated_utc = metadata.get("generated_utc")
         inputs, input_notes = cached_inputs(metadata)
         reference, reference_notes = cached_reference(metadata, data["summary"], inputs)
         input_notes = input_notes + reference_notes
+        # #5744 round 6: rebuild the summary from the screened results at the
+        # saved reference; the cached rows are never shown, so a case that now
+        # fails screening (or an old truncated life label) cannot survive.
+        summary_df = build_summary_table(
+            all_results, ref_life=float(reference["reference_design_life_years"]),
+            ref_coating=reference["reference_coating"])
         provenance = {
             "run_mode": "rebuilt from cache (--from-cache); sweep not re-run",
             "generated_utc": generated_utc or "not recorded in cache",

@@ -36,10 +36,12 @@ PYTHONPATH=examples/demos/gtm:src uv run python \
 `screening_status` is `SIZED` when the anode mass is above zero, the anode
 count is at least one, and every exposure zone of the structure has a zone
 detail and an anode-distribution entry that is a whole count of zero or more,
-the counts totalling the anode count. A missing or null count is `ERROR`; a
-real zero (the jacket splash zone) is not. Otherwise it is `ERROR`, with the
+the counts totalling the anode count. A missing or null count, or a zone the
+structure does not have, is `ERROR`; a real zero (the jacket splash zone) is not. Otherwise it is `ERROR`, with the
 reasons in `screening_reasons`. The charts and summary show `SIZED` cases only;
-any other case is a gap, named below each chart that would plot it. Design
+any other case is a gap, named below each chart that would plot it. A
+`--from-cache` run rebuilds the summary from the screened cached results at the
+saved reference, and names the reference cases it leaves out. Design
 lives are shown as given (15.75 stays 15.75). `SIZED` is a calculation-integrity check. The
 backing module defines no engineering acceptance limit, so none is applied.
 All numbers are screening estimates for review by a qualified CP engineer.
