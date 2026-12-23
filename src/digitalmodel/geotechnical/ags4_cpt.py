@@ -38,18 +38,34 @@ TEST_KEY = "SCPG_TESN"
 RATIO_UNITS = ("",)
 
 
+_MISSING = object()
+
+
+def _unwrap(value: Any) -> Any:
+    """A zero-dimensional NumPy value as its own scalar, without ``.item()``.
+
+    A masked entry (``np.ma``) is missing, so its hidden value is never read.
+    ``value[()]`` keeps the NumPy scalar type, so float32(0.1) stays text
+    "0.1"; ``.item()`` would widen it to 0.10000000149011612.
+    """
+    if getattr(value, "ndim", None) != 0 or not hasattr(value, "dtype"):
+        return value
+    if bool(getattr(value, "mask", False)):
+        return _MISSING
+    return value[()]
+
+
 def _key(value: Any) -> str:
     """Identifier text; NumPy integers and plain ints give the same key.
 
-    None, pandas NA and any numeric NaN (float, NumPy float16/32/64; a blank
-    cell as pandas writes it), a Decimal NaN (quiet or signalling) and a
-    zero-dimensional NumPy array holding NaN give the blank key. They are
-    caught before text conversion, so they never match the literal
-    identifiers "nan" or "NaN". A zero-dimensional array is unwrapped first.
+    None, pandas NA, a masked entry and any numeric NaN (float, NumPy
+    float16/32/64; a blank cell as pandas writes it), a Decimal NaN (quiet or
+    signalling) and a zero-dimensional NumPy array holding NaN give the blank
+    key. They are caught before text conversion, so they never match the
+    literal identifiers "nan" or "NaN".
     """
-    if getattr(value, "ndim", None) == 0 and hasattr(value, "item"):
-        value = value.item()
-    if value is None or type(value).__name__ == "NAType":
+    value = _unwrap(value)
+    if value is None or value is _MISSING or type(value).__name__ == "NAType":
         return ""
     if isinstance(value, Decimal):
         return "" if value.is_nan() else str(value).strip()
@@ -62,13 +78,15 @@ def _selector(test_id: Any) -> str:
     """Key of the ``test_id`` argument; refuses what is not one identifier.
 
     Accepted: text, integers (Python or NumPy), real numbers, Decimal, None-like
-    nulls and zero-dimensional NumPy arrays of these. Arrays with one or more
-    dimensions, lists, tuples, sets, mappings, bytes and booleans are refused,
-    since their text form could match an identifier by accident.
+    nulls and zero-dimensional NumPy arrays of these; a masked entry is a null.
+    Arrays with one or more dimensions, lists, tuples, sets, mappings, bytes,
+    booleans and NumPy dates and durations are refused, since their text or
+    integer form could match an identifier by accident.
     """
-    value = test_id.item() if getattr(test_id, "ndim", None) == 0 and hasattr(test_id, "item") else test_id
-    null = value is None or type(value).__name__ == "NAType"
-    if isinstance(value, bool) or not (
+    value = _unwrap(test_id)
+    null = value is None or value is _MISSING or type(value).__name__ == "NAType"
+    temporal = getattr(getattr(value, "dtype", None), "kind", "") in ("m", "M")
+    if temporal or isinstance(value, bool) or not (
         null or isinstance(value, (str, Integral, Real, Decimal))
     ):
         raise AGS4CPTError(f"test_id {test_id!r} is not one text or number identifier")

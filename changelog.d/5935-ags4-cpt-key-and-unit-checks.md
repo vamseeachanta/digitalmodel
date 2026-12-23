@@ -4,7 +4,9 @@
   group (SCPG is SCPT's parent group, AGS 4.1.1 Rule 10c), conflicting UNIT rows
   in one group, and an SCPG_CAR unit other than blank. Blank, None, pandas NA and
   numeric NaN test keys (including NumPy float32, Decimal NaN and zero-dimensional
-  NumPy arrays holding NaN) match each other and never the literal text "nan" or
-  "NaN". A `test_id` that is not one text or number identifier (a list, tuple,
-  set, bytes, bool or array with dimensions) is refused. No published number
-  changes.
+  NumPy arrays holding NaN) and masked NumPy entries match each other and never
+  the literal text "nan" or "NaN"; a masked entry's hidden value is never read.
+  A zero-dimensional NumPy float keeps its own text (float32 0.1 is "0.1"). A
+  `test_id` that is not one text or number identifier (a list, tuple, set,
+  bytes, bool, array with dimensions, or NumPy date or duration) is refused. No
+  published number changes.

@@ -394,3 +394,59 @@ def test_zero_dim_integer_and_decimal_selectors_match_text_key(key):
 def test_non_scalar_or_bytes_selector_is_refused(key):
     with pytest.raises(AGS4CPTError, match="test_id"):
         cpt_from_ags4_tables(_tables(), loca_id="CPT01", test_id=key)
+
+
+def _pushes(key1, key2):
+    t = _blank_and_literal_nan_pushes()
+    for frame in t.values():
+        frame.loc[1, "SCPG_TESN"] = key1
+        frame.loc[2, "SCPG_TESN"] = key2
+    return t
+
+
+# Round 4 of the second reader's review, point 1: a masked entry is missing,
+# so its hidden value never selects a push; a temporal selector is refused.
+@pytest.mark.parametrize("key", [np.ma.array(1, mask=True), np.ma.array(2, mask=True), np.ma.masked])
+def test_masked_selector_is_missing_not_its_hidden_value(key):
+    t = _pushes("1", "2")
+    with pytest.raises(AGS4CPTError, match="no SCPT rows for test $"):
+        cpt_from_ags4_tables(t, loca_id="CPT01", test_id=key)
+    t = _pushes("", "2")
+    # As a missing key it picks the null-key push: 1 m, a = 0.80.
+    d = cpt_from_ags4_tables(t, loca_id="CPT01", test_id=key)
+    assert (d.depth_m, d.area_ratio) == ((1.0,), pytest.approx(0.80))
+
+
+def test_unmasked_zero_dim_masked_array_selects_its_value():
+    d = cpt_from_ags4_tables(_pushes("1", "2"), loca_id="CPT01", test_id=np.ma.array(2, mask=False))
+    # Push 2 at 2 m, a = 0.75: qt = 3,000,000 + 65,000 * 0.25 = 3,016,250 Pa.
+    assert (d.depth_m, d.area_ratio) == ((2.0,), pytest.approx(0.75))
+
+
+def test_masked_key_cell_does_not_match_its_hidden_value():
+    t = _pushes("1", "2")
+    t["SCPT"] = t["SCPT"].astype(object)
+    t["SCPT"].at[1, "SCPG_TESN"] = np.ma.array(1, mask=True)
+    with pytest.raises(AGS4CPTError, match="no SCPT rows for test 1"):
+        cpt_from_ags4_tables(t, loca_id="CPT01", test_id="1")
+
+
+@pytest.mark.parametrize("key", [
+    np.datetime64(1, "ns"), np.timedelta64(1, "ns"), np.array(np.datetime64(1, "ns")),
+    np.array(np.timedelta64(1, "ns")), np.datetime64("NaT"), np.timedelta64("NaT"),
+])
+def test_temporal_selector_is_refused(key):
+    with pytest.raises(AGS4CPTError, match="test_id"):
+        cpt_from_ags4_tables(_pushes("1", "2"), loca_id="CPT01", test_id=key)
+
+
+# Point 2: a NumPy float keeps its own short text, as str() of the scalar.
+@pytest.mark.parametrize("key", ["0.1", np.float32("0.1"), np.array(np.float32("0.1")),
+                                 np.float64("0.1"), np.array(0.1), 0.1])
+def test_float_selector_keeps_its_own_text(key):
+    # Both labels exist; 13,421,773 / 134,217,728 = 0.10000000149011612 is float32(0.1).
+    t = _pushes("0.1", "0.10000000149011612")
+    d = cpt_from_ags4_tables(t, loca_id="CPT01", test_id=key)
+    assert (d.depth_m, d.area_ratio) == ((1.0,), pytest.approx(0.80))
+    d = cpt_from_ags4_tables(t, loca_id="CPT01", test_id="0.10000000149011612")
+    assert (d.depth_m, d.area_ratio) == ((2.0,), pytest.approx(0.75))
