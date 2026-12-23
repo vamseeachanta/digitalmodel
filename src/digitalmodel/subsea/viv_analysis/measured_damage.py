@@ -24,6 +24,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 import math
+from numbers import Integral
 
 import numpy as np
 
@@ -34,6 +35,9 @@ from .models import TubularMember, VIVScreeningResult
 from .modal_reconstruction import _positive_scalar, _real_array
 
 HOURS_PER_YEAR = 8766.0  # 365.25 days
+# Relative tolerance under which a measured and a predicted rate count as equal:
+# roundoff only (two routes to the same rate differ by about 1e-16 relative).
+EQUAL_RATE_RTOL = 1e-12
 
 
 @dataclass(frozen=True)
@@ -172,7 +176,13 @@ def compare_with_prediction(
 
     The measured side is the governing row of ``measured``; the predicted side
     is the curvature antinode, so the two are compared at their peaks.
-    A ratio above 1 means the prediction under-predicts (unconservative).
+    A ratio above 1 means the prediction under-predicts (unconservative);
+    rates within a relative ``EQUAL_RATE_RTOL`` (roundoff) are reported equal.
+
+    ``screening.details["mode"]`` is required and must be a positive integer
+    (Python or NumPy, not Boolean): it is not assumed. Every measured rate must
+    be finite and >= 0; the no-damage verdict (``nan`` ratio) needs both rates
+    to be exactly zero.
     """
     if screening.lock_in_status not in _LOCK_IN_STATES:
         raise ValueError(
@@ -183,7 +193,17 @@ def compare_with_prediction(
         raise ValueError(f"viv_amplitude_ratio must be one finite number >= 0, got {viv_amplitude_ratio!r}")
     ad = float(ad)
     f_n = _positive_scalar("natural_frequency", screening.natural_frequency)
-    mode = int(screening.details.get("mode", 1))
+    if "mode" not in screening.details:
+        raise ValueError("screening.details has no 'mode'; the screened mode is required, not assumed")
+    raw_mode = screening.details["mode"]
+    if isinstance(raw_mode, (bool, np.bool_)) or not isinstance(raw_mode, Integral) or raw_mode < 1:
+        raise ValueError(f"screening mode must be a positive integer, got {raw_mode!r}")
+    mode = int(raw_mode)
+    rates = _real_array("damage_per_hour", measured.damage_per_hour).astype(float)
+    if rates.ndim != 1 or rates.size == 0:
+        raise ValueError(f"damage_per_hour must be a non-empty 1-D array, got shape {rates.shape}")
+    if not np.all(np.isfinite(rates)) or np.any(rates < 0.0):
+        raise ValueError(f"damage_per_hour must be finite and >= 0, got {rates!r}")
     current = screening.details.get("current_velocity")
 
     calc = VIVFatigueCalculator()
@@ -194,7 +214,7 @@ def compare_with_prediction(
         predicted = 0.0
     else:
         predicted = f_n * 3600.0 / calc.calculate_allowable_cycles(stress, measured.sn_curve)
-    meas = float(measured.damage_per_hour[measured.governing_index])
+    meas = float(rates.max())  # governing row
 
     if predicted > 0.0:
         ratio = meas / predicted
@@ -202,6 +222,8 @@ def compare_with_prediction(
         ratio = math.inf if meas > 0.0 else math.nan
     if math.isnan(ratio):
         verdict = "no damage measured or predicted"
+    elif predicted > 0.0 and math.isclose(meas, predicted, rel_tol=EQUAL_RATE_RTOL):
+        verdict = "prediction equals measured damage"
     elif ratio > 1.0:
         verdict = f"prediction under-predicts measured damage by {ratio:.3g}x (unconservative)"
     elif ratio < 1.0:
