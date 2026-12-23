@@ -63,20 +63,69 @@ def test_missing_submission_renders_dash_not_none_or_nan():
     assert "| — | — |" in row
 
 
-def test_nan_utilisation_is_not_computed_and_not_a_pass():
+@pytest.mark.parametrize("bad", [float("nan"), None, float("inf"), np.float32("nan")])
+def test_unavailable_utilisation_withholds_every_affirmative_verdict(bad):
     result = run_appraisal(PACKET)
-    result["checks"][0]["utilization"] = float("nan")
-    result["checks"][0]["passes"] = True
-    row = _table_rows(appraisal_markdown(result))[0]
-    assert "not computed" in row
-    assert "| pass |" not in row and "nan" not in row.lower()
+    result["checks"][0].update(utilization=bad, passes=True)
+    text = appraisal_markdown(result)
+    row = _table_rows(text)[0]
+    assert (
+        "| not computed | not computed | 0.5000 | not computed | not computed |" in row
+    )
+    assert "| pass |" not in row and "nan" not in row.lower() and "inf" not in row
+    # The summary must not carry the stale governing value or a pass.
+    assert "0.7556" not in text and "-0.2556" not in text
+    assert ("- Governing: not determined (utilisation not computed for "
+            "operation / pressure_containment)") in text  # fmt: skip
+    assert "- Recomputed checks within unity: not determined" in text
+    assert "- Code pass: not determined" in text
+    assert "- Submission agrees: not determined" in text
+    assert ": yes" not in text
+
+
+def test_unavailable_utilisation_keeps_a_computed_failure():
+    result = run_appraisal(PACKET)
+    result["checks"][0].update(utilization=float("nan"), passes=True)
+    result["checks"][1].update(utilization=1.2, passes=False)
+    result.update(passes=False, code_pass=False)
+    text = appraisal_markdown(result)
+    assert "- Recomputed checks within unity: no" in text
+    assert "- Code pass: no" in text
+    assert "- Governing: not determined" in text
+
+
+def test_unavailable_utilisation_on_a_screen_is_still_not_assessed():
+    packet = json.loads(json.dumps(PACKET))
+    del packet["load_cases"][0]["resistance_factors"]
+    result = run_appraisal(packet)
+    result["checks"][1]["utilization"] = float("nan")
+    text = appraisal_markdown(result)
+    assert "Code pass: not assessed (unfactored screen)" in text
+    assert "- Recomputed checks within unity: not determined" in text
+    # Containment is still computed and compared: 25 / 43.30127019 = 0.5774.
+    assert "- Submission agrees: no (1 of 1" in text
+
+
+def test_ratio_just_above_unity_shows_why_it_failed():
+    packet = json.loads(json.dumps(PACKET))
+    # 1.3087 x (38.08856287921564 - 5) / 43.30127019 = 1.00004
+    packet["load_cases"][0]["internal_pressure"] = 38.08856287921564
+    packet["load_cases"][0]["submitted"] = {}
+    result = run_appraisal(packet)
+    assert result["checks"][0]["utilization"] == pytest.approx(1.00004, abs=1e-9)
+    text = appraisal_markdown(result)
+    assert "utilisation 1.00004" in text
+    assert "| 1.00004 | FAIL |" in _table_rows(text)[0]
+    assert "1.0000 |" not in text and "Code pass: no" in text
 
 
 def test_numpy_scalars_render_like_python_numbers():
     result = run_appraisal(PACKET)
     plain = appraisal_markdown(result)
     row = result["checks"][1]
-    row["demand"] = np.int32(row["demand"])  # 0 for this case
+    # Collapse demand is 5 - 0 = 5 MPa (default minimum internal pressure 0).
+    assert row["demand"] == 5.0
+    row["demand"] = np.int32(row["demand"])
     row["utilization"] = np.float32(row["utilization"])
     row["passes"] = np.bool_(row["passes"])
     result["submitted_checks"] = np.int64(1)
@@ -135,3 +184,43 @@ def test_yaml_nan_reaches_the_runner_and_is_rejected(tmp_path):
     )
     with pytest.raises(ValueError, match="pipe.diameter must be finite"):
         run_appraisal(load_packet(y))
+
+
+@pytest.mark.parametrize("suffix", [".json", ".yaml"])
+def test_duplicate_top_case_key_is_rejected_not_silently_dropped(tmp_path, suffix):
+    # With the 50 MPa entry alone: 1.3087 x 45 / 43.30127019 = 1.360041 (fail).
+    assert 1.3087 * 45.0 / PB == pytest.approx(1.360041, abs=1e-6)
+    text = json.dumps(PACKET).replace(
+        '"internal_pressure": 30.0',
+        '"internal_pressure": 50.0, "internal_pressure": 30.0',
+    )
+    assert text.count("internal_pressure") == 2
+    path = tmp_path / f"packet{suffix}"
+    path.write_text(text)
+    with pytest.raises(ValueError, match="duplicate key 'internal_pressure'"):
+        load_packet(path)
+
+
+@pytest.mark.parametrize("text", [
+    "code: DNV-ST-F101\ncode: DNV-OS-F101\n",
+    "pipe:\n  t: 20\n  t: 10\n",
+    "load_cases:\n- name: a\n  submitted: {collapse: 0.1, collapse: 0.9}\n",
+])  # fmt: skip
+def test_duplicate_yaml_key_rejected_at_every_level(tmp_path, text):
+    path = tmp_path / "dup.yml"
+    path.write_text(text)
+    with pytest.raises(ValueError, match="duplicate key"):
+        load_packet(path)
+
+
+def test_duplicate_json_key_rejected_at_nested_level(tmp_path):
+    path = tmp_path / "dup.json"
+    path.write_text('{"pipe": {"t": 20, "t": 10}}')
+    with pytest.raises(ValueError, match="duplicate key 't'"):
+        load_packet(path)
+
+
+def test_yaml_merge_key_still_loads(tmp_path):
+    path = tmp_path / "merge.yaml"
+    path.write_text("base: &b {t: 20, E: 1}\npipe:\n  <<: *b\n  t: 25\n")
+    assert load_packet(path)["pipe"] == {"t": 25, "E": 1}
