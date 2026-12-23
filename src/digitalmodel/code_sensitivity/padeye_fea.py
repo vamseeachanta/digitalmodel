@@ -17,8 +17,10 @@ down to a fixed base, no cheek plates, loaded in plane along the plate axis.
 * Elastic-plastic (``yield_mpa`` set, r4): the plate is bilinear (yield, tangent modulus), the pin
   stays elastic, small displacement. The load is applied by force to ``load_kn``, then the pin is
   driven ``pin_travel_mm`` further by displacement; every substep is written to the
-  load-displacement curve. The committed curves flatten and end at their largest load: no step is
-  recorded past a peak. ``limit_load`` reads the plateau of that curve (ASME VIII-2 5.2.3).
+  load-displacement curve. The committed curves flatten; the two 1 mm curves end at their largest load,
+  so no step past their peak is recorded. A coarser curve may peak a little before the end and fall
+  slightly while still flat (the 2 mm zero-tangent check). ``limit_load`` reads the plateau of the curve
+  in the ASME VIII-2 5.2.3 format.
 
 ``apdl_deck`` writes the deck; ``read_run`` reads the CSV files the deck writes; ``metrics``
 linearises the stresses on the two sections the codes check (ligament above the hole for
@@ -30,6 +32,7 @@ from __future__ import annotations
 
 import csv
 import math
+import numbers
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Mapping
@@ -743,6 +746,11 @@ def _plastic_runs(results: Mapping) -> tuple[list[dict], dict | None, dict | Non
     """The tangent-modulus ladder (coarse to fine), the zero-tangent check, the 1.5S = Su/2.4 run."""
     block = results["plastic"]
     runs = block["runs"]
+    for r in runs:  # every run's travel is printed in its method cell: refuse it rather than print "nan mm"
+        travel = r.get("pin_travel_mm")
+        if isinstance(travel, bool) or not isinstance(travel, numbers.Real) or not (
+                math.isfinite(travel) and travel > 0.0):
+            raise ValueError(f"pin_travel_mm must be a finite positive number, got {travel!r}")
     ladder = sorted((r for r in runs if r["tangent_mpa"] == TANGENT_MPA and r["yield_mpa"] == YIELD_MPA),
                     key=lambda r: -r["element_mm"])
     zero = next((r for r in runs if r["tangent_mpa"] == 0.0), None)
@@ -989,8 +997,8 @@ def report_parts(results: Mapping, result: Mapping, contour_png: bytes | None = 
         f"FEA, conditional comparison (no code verdict): the elastic-plastic solve (MAPDL, "
         f"{fine['element_mm']:g} mm mesh, pin contact, yield {fy:g} MPa as the case input, tangent "
         f"{fine['tangent_mpa']:g} MPa) reaches a limit load of {pl:.0f} kN, the largest load on its curve, "
-        f"{pl / design[n]:.2f} times the N001 design load and {pl / design[d]:.2f} times the 2.7-3 load, with the "
-        f"head above the hole shearing out. The ratio 1.5 x design load / that load, in the ASME VIII-2 5.2.3 "
+        f"{pl / design[n]:.2f} times the N001 design load and {pl / design[d]:.2f} times the 2.7-3 load; the "
+        f"strain pattern suggests incipient shear-out of the head above the hole. The ratio 1.5 x design load / that load, in the ASME VIII-2 5.2.3 "
         f"format, is {fr(u523[n])} for N001 and {fr(u523[d])} for 2.7-3"
         + (f" ({fr(u523_su[n])} and {fr(u523_su[d])} with 1.5S = 1.5 Su/2.4, Su {SU_MIN_MPA:g} MPa)" if pl_su else "")
         + ". These are not 5.2.3 results: the tangent modulus, the stopping rule, the allowable stress and "
@@ -1094,6 +1102,14 @@ def report_parts(results: Mapping, result: Mapping, contour_png: bytes | None = 
         "bars carry a verdict. The FEA bars are conditional comparisons: 1.5 x design load over the largest "
         "load on the curve, and the same load with the code's own factor.",
         svg=spread_svg(bars, "Code spread and FEA utilisation against 1.0"), link="fea-comparison")
+    curve_ends = "the two 1 mm curves end at their largest load, so no step past their peak is recorded"
+    if zero:
+        zc = zero["curve"]
+        zi = max(range(len(zc)), key=lambda j: zc[j][0])
+        if zi < len(zc) - 1:
+            curve_ends += (f"; the {zero['element_mm']:g} mm zero-tangent check peaks at {zc[zi][0]:.2f} kN at "
+                           f"{zc[zi][1]:.2f} mm and ends {zc[-1][1] - zc[zi][1]:.2f} mm later "
+                           f"{100 * (zc[zi][0] - zc[-1][0]) / zc[zi][0]:.2f} % lower, within the flatness test")
     detail = FeaDetail(
         headline=headline,
         method=(f"Model: half of the padeye about the load axis, PLANE183 plane stress, t = {t:.3f} mm, "
@@ -1103,7 +1119,7 @@ def report_parts(results: Mapping, result: Mapping, contour_png: bytes | None = 
                 "cosine pressure check. Elastic-plastic ladder (r4): 4, 2, 1 mm, bilinear plate (yield "
                 f"{fy:g} MPa, tangent {fine['tangent_mpa']:g} MPa), pin elastic; the N001 load is applied by force, "
                 f"then the pin is driven a further {fine['pin_travel_mm']:g} mm and the load flattens (the curve "
-                "ends at its largest load; no step past a peak is recorded). "
+                f"{curve_ends}). "
                 f"Solved with {fine['program']} batch MAPDL on {results['solved']} (linear) and {block['solved']} "
                 "(elastic-plastic)."),
         comparison=comparison,

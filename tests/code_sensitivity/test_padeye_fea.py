@@ -389,7 +389,8 @@ def test_committed_pictures_are_small():
 
 # review round 3, point 1: the curves end at their first maximum, so no text may say the pin went past it
 PAST_PEAK = ("past the largest load", "past collapse", "past the limit load", "shears out between them",
-             "head above the hole shears out", "until the head shears out", "on the limit-load plateau")
+             "head above the hole shears out", "until the head shears out", "on the limit-load plateau",
+             "shearing out", "the curve ends at its largest load; no step past a peak")
 
 
 def test_reported_curves_end_at_their_largest_load():
@@ -411,6 +412,46 @@ def test_report_does_not_claim_a_step_past_the_peak():
     assert "pin driven a further 6 mm and the load flattened" in doc
     assert "model interpretation" in doc and "model interpretation" in template
     assert "P_L 1451.91 kN at 355 MPa" in template and "Class 2" in template and "Class 2" in doc
+
+
+def test_end_at_maximum_claim_is_scoped_to_the_two_1mm_runs():
+    """Review round 4, point 1: only the 1 mm curves end at their maximum; the 2 mm zero-tangent check
+    peaks at 5.78334 mm (1444.76 kN) and ends at 6.58334 mm (1444.15 kN), still flat."""
+    zero = next(r for r in results()["plastic"]["runs"] if r["tangent_mpa"] == 0.0)
+    loads = [p[0] for p in zero["curve"]]
+    assert loads.index(max(loads)) + 1 == 145 and len(loads) == 165
+    assert limit_load(zero)["limit_kn"] == max(loads)
+    result = code_sensitivity("lifting_padeye", PADEYE, N001)
+    doc = visible_text(render_report(result, revision="r4", improvements=IMPROVEMENTS,
+                                     **report_parts(results(), result, b"\x89PNG")))
+    assert "the two 1 mm curves end at their largest load" in doc
+    assert ("the 2 mm zero-tangent check peaks at 1444.76 kN at 5.78 mm and ends 0.80 mm later "
+            "0.04 % lower, within the flatness test") in doc
+    assert "two 1 mm curves end at their largest load" in (ROOT / "src/digitalmodel/code_sensitivity/"
+                                                            "padeye_fea.py").read_text(encoding="utf-8")
+
+
+def test_page_one_mechanism_is_a_suggestion_not_a_record():
+    """Review round 4, point 2: page 1 says the strain pattern suggests incipient shear-out."""
+    result = code_sensitivity("lifting_padeye", PADEYE, N001)
+    parts = report_parts(results(), result, b"\x89PNG")
+    assert "the strain pattern suggests incipient shear-out" in parts["fea_detail"].headline
+    committed = (ROOT / "docs/domains/lifting/code-spread-40t.html").read_text(encoding="utf-8")
+    assert committed.count("the strain pattern suggests incipient shear-out") == 2
+    assert "shearing out" not in committed
+
+
+@pytest.mark.parametrize("travel", [float("nan"), None, 0.0, -1.0, "6"])
+def test_each_run_needs_a_finite_pin_travel(travel):
+    """Review round 4 note: one bad run (the 293.75 MPa one, last) is refused, not printed as 'nan mm'."""
+    result = code_sensitivity("lifting_padeye", PADEYE, N001)
+    data = json.loads(json.dumps(results()))
+    if travel is None:
+        del data["plastic"]["runs"][-1]["pin_travel_mm"]
+    else:
+        data["plastic"]["runs"][-1]["pin_travel_mm"] = travel
+    with pytest.raises(ValueError, match="pin_travel_mm"):
+        report_parts(data, result)
 
 
 def test_committed_contour_titles_name_the_drawn_level():
