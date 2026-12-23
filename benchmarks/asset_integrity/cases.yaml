@@ -1,0 +1,2998 @@
+# Asset integrity benchmark: corroded-pipe remaining strength (ASME B31G,
+# Modified B31G 0.85 dL, RSTRENG effective area), DNV-RP-F101 Part B single
+# and interacting defects, API 579-1 Part 4 and Part 5 metal-loss helpers
+# (RSF, re-rated pressure, remaining life, Part 5 longitudinal RSF and
+# circumferential net section), cylinder pressure limits, shell metal loss,
+# flaw extents, thickness statistics, dent strain (ASME B31.8 App. R), NDE
+# pulse timing and the residual-correction model. Run with
+# benchmarks/asset_integrity/run.py.
+#
+# Out of scope: dnv_f101_psf (DNV-RP-F101 Part A), scored cell by cell in the
+# lookup-table pilot (#5801), and dnv_f101_combined_loading, which calls it.
+#
+# Deckhand MCP tool: corrosion_capacity calls
+# digitalmodel.asset_integrity.dnv_rp_f101.dnv_f101_single_defect (cases
+# dnv-mcp-corrosion-capacity-*). No other tool calls these modules.
+#
+# One entry per case (format of benchmarks/hydrodynamics, plus two keys):
+#   id           unique, prefixed by topic
+#   function     the public function, method or property the case scores
+#   call / instance / args / kwargs   (see run.py)
+#   outputs      output name -> path into the result
+#   expected     output name -> expected value (.inf = no limit)
+#   raises       exception class name the call must raise (input refused)
+#   assumed      true when the expected value could not be confirmed in two
+#                public sources; the case runs but is kept out of the score
+#   tolerance    {rel: x} and/or {abs: x}
+#   units        unit of every input key and expected output ("-" = none)
+#   source       type: published_table | standard | hand_calculation
+#                ref: publication, by section, table or equation (values only)
+#   hand_calculation   the arithmetic behind the expected value
+#
+# Sources checked for this file:
+#   * Kiefner and Zelenak (2002), Table 1: 149 burst tests with the B31G,
+#     Modified B31G and DNV predictions printed to 1 psi. The B31G, Modified
+#     B31G and DNV functions reproduce all 447 printed values within 1.1 psi;
+#     nine rows across the length range are scored here.
+#   * ORNL/TM-2019/1192 (2019): B31G Eqs. 3-8, Modified criterion Eqs. 10-15,
+#     effective area Sect. 2.4.2.2, factor of safety 1.39.
+#   * 49 CFR 192.105, 192.111 and 192.309(b) (eCFR).
+#
+# Units: US customary (in, psi) for the pipe methods, SI where the module is
+# SI (cylinder limits in m and Pa, shell loss in mm and MPa).
+#
+# Tolerances: closed forms in double precision get rel 1e-9; values read from
+# a printed table get the table's rounding; bisection gets its own tolerance.
+
+cases:
+- id: b31g-kiefner-bt1
+  function: digitalmodel.asset_integrity.corroded_pipe:b31g_original
+  call: digitalmodel.asset_integrity.corroded_pipe:b31g_original
+  kwargs:
+    D: 30
+    t: 0.382
+    d: 0.146
+    L: 2.5
+    smys_psi: 58700
+  outputs:
+    Pf: failure_pressure_psi
+  expected:
+    Pf: 1556
+  tolerance:
+    abs: 1.5
+  units:
+    D: in
+    t: in
+    d: in
+    L: in
+    smys_psi: psi
+    Pf: psi
+  source:
+    type: published_table
+    ref: Kiefner, J. F. and Zelenak, P. A., Comparison of the Accuracy of Nine Methods for Determining the Remaining
+      Strength of Corroded Pipe, final report to Winmar Consulting Services, 10 Oct 2002 (PHMSA R&D record, Performance
+      of Offshore Pipelines report 02-48, Section 8), Table 1, burst test 1; equations p. 5-6 of the same report
+      and Oland, Lower and Rose, Review of Methods for Determining the Strength of Corroded Natural Gas Pipelines
+      Based on Actual Remaining Wall Thickness, ORNL/TM-2019/1192 (May 2019), Eqs. 2, 5, 6, 8, 10, 11
+  hand_calculation: 'Published B31G prediction 1556 psi (actual yield strength used as SMYS). Recomputed: flow 1.1
+    x 58700 = 64570 psi; z = L^2/(D t) = 0.54538 <= 20; M = sqrt(1 + 0.8 z) = 1.19846; A/A0 = (2/3)(d/t) = 0.254799;
+    Pf = 2 S t/D (1 - A/A0)/(1 - A/A0/M) = 1644.38 x 0.946414 = 1556.3 psi. Table values are rounded to 1 psi and
+    inputs to 3 decimals, so tolerance is 1.5 psi.'
+- id: modb31g-kiefner-bt1
+  function: digitalmodel.asset_integrity.corroded_pipe:modified_b31g
+  call: digitalmodel.asset_integrity.corroded_pipe:modified_b31g
+  kwargs:
+    D: 30
+    t: 0.382
+    d: 0.146
+    L: 2.5
+    smys_psi: 58700
+  outputs:
+    Pf: failure_pressure_psi
+  expected:
+    Pf: 1642
+  tolerance:
+    abs: 1.5
+  units:
+    D: in
+    t: in
+    d: in
+    L: in
+    smys_psi: psi
+    Pf: psi
+  source:
+    type: published_table
+    ref: Kiefner, J. F. and Zelenak, P. A., Comparison of the Accuracy of Nine Methods for Determining the Remaining
+      Strength of Corroded Pipe, final report to Winmar Consulting Services, 10 Oct 2002 (PHMSA R&D record, Performance
+      of Offshore Pipelines report 02-48, Section 8), Table 1, burst test 1; equations p. 5-6 of the same report
+      and Oland, Lower and Rose, Review of Methods for Determining the Strength of Corroded Natural Gas Pipelines
+      Based on Actual Remaining Wall Thickness, ORNL/TM-2019/1192 (May 2019), Eqs. 2, 5, 6, 8, 10, 11
+  hand_calculation: 'Published Modified B31G prediction 1642 psi. Recomputed: flow SMYS + 10 ksi = 68700 psi; z
+    = 0.54538; M = sqrt(1 + 0.6275 z - 0.003375 z^2) = 1.15811; A/A0 = 0.85 d/t = 0.324869; Pf = 1749.56 x 0.938355
+    = 1641.7 psi. Table values are rounded to 1 psi and inputs to 3 decimals, so tolerance is 1.5 psi.'
+- id: dnv-partb-kiefner-bt1
+  function: digitalmodel.asset_integrity.dnv_rp_f101:dnv_f101_single_defect
+  call: digitalmodel.asset_integrity.dnv_rp_f101:dnv_f101_single_defect
+  kwargs:
+    D: 30
+    t: 0.382
+    d: 0.146
+    L: 2.5
+    smts_psi: 76100
+  outputs:
+    Pf: capacity_pressure_psi
+  expected:
+    Pf: 1876
+  tolerance:
+    abs: 1.5
+  units:
+    D: in
+    t: in
+    d: in
+    L: in
+    smts_psi: psi
+    Pf: psi
+  source:
+    type: published_table
+    ref: Kiefner, J. F. and Zelenak, P. A., Comparison of the Accuracy of Nine Methods for Determining the Remaining
+      Strength of Corroded Pipe, final report to Winmar Consulting Services, 10 Oct 2002 (PHMSA R&D record, Performance
+      of Offshore Pipelines report 02-48, Section 8), Table 1, burst test 1; equations p. 5-6 of the same report
+      and Oland, Lower and Rose, Review of Methods for Determining the Strength of Corroded Natural Gas Pipelines
+      Based on Actual Remaining Wall Thickness, ORNL/TM-2019/1192 (May 2019), Eqs. 2, 5, 6, 8, 10, 11
+  hand_calculation: 'Published ''DNV 2000'' prediction 1876 psi (actual UTS as fu). Recomputed: Q = sqrt(1 + 0.31
+    L^2/(D t)) = 1.08123; 2 t fu/(D - t) = 1963.01; d/t = 0.382199; Pf = 1963.01 x (1 - d/t)/(1 - d/(t Q)) = 1963.01
+    x 0.955585 = 1875.8 psi. Table values are rounded to 1 psi and inputs to 3 decimals, so tolerance is 1.5 psi.'
+- id: b31g-kiefner-bt4
+  function: digitalmodel.asset_integrity.corroded_pipe:b31g_original
+  call: digitalmodel.asset_integrity.corroded_pipe:b31g_original
+  kwargs:
+    D: 30
+    t: 0.375
+    d: 0.24
+    L: 5.5
+    smys_psi: 63800
+  outputs:
+    Pf: failure_pressure_psi
+  expected:
+    Pf: 1325
+  tolerance:
+    abs: 1.5
+  units:
+    D: in
+    t: in
+    d: in
+    L: in
+    smys_psi: psi
+    Pf: psi
+  source:
+    type: published_table
+    ref: Kiefner, J. F. and Zelenak, P. A., Comparison of the Accuracy of Nine Methods for Determining the Remaining
+      Strength of Corroded Pipe, final report to Winmar Consulting Services, 10 Oct 2002 (PHMSA R&D record, Performance
+      of Offshore Pipelines report 02-48, Section 8), Table 1, burst test 4; equations p. 5-6 of the same report
+      and Oland, Lower and Rose, Review of Methods for Determining the Strength of Corroded Natural Gas Pipelines
+      Based on Actual Remaining Wall Thickness, ORNL/TM-2019/1192 (May 2019), Eqs. 2, 5, 6, 8, 10, 11
+  hand_calculation: 'Published B31G prediction 1325 psi (actual yield strength used as SMYS). Recomputed: flow 1.1
+    x 63800 = 70180 psi; z = L^2/(D t) = 2.6889 <= 20; M = sqrt(1 + 0.8 z) = 1.77514; A/A0 = (2/3)(d/t) = 0.426667;
+    Pf = 2 S t/D (1 - A/A0)/(1 - A/A0/M) = 1754.5 x 0.754741 = 1324.2 psi. Table values are rounded to 1 psi and
+    inputs to 3 decimals, so tolerance is 1.5 psi.'
+- id: modb31g-kiefner-bt4
+  function: digitalmodel.asset_integrity.corroded_pipe:modified_b31g
+  call: digitalmodel.asset_integrity.corroded_pipe:modified_b31g
+  kwargs:
+    D: 30
+    t: 0.375
+    d: 0.24
+    L: 5.5
+    smys_psi: 63800
+  outputs:
+    Pf: failure_pressure_psi
+  expected:
+    Pf: 1262
+  tolerance:
+    abs: 1.5
+  units:
+    D: in
+    t: in
+    d: in
+    L: in
+    smys_psi: psi
+    Pf: psi
+  source:
+    type: published_table
+    ref: Kiefner, J. F. and Zelenak, P. A., Comparison of the Accuracy of Nine Methods for Determining the Remaining
+      Strength of Corroded Pipe, final report to Winmar Consulting Services, 10 Oct 2002 (PHMSA R&D record, Performance
+      of Offshore Pipelines report 02-48, Section 8), Table 1, burst test 4; equations p. 5-6 of the same report
+      and Oland, Lower and Rose, Review of Methods for Determining the Strength of Corroded Natural Gas Pipelines
+      Based on Actual Remaining Wall Thickness, ORNL/TM-2019/1192 (May 2019), Eqs. 2, 5, 6, 8, 10, 11
+  hand_calculation: 'Published Modified B31G prediction 1262 psi. Recomputed: flow SMYS + 10 ksi = 73800 psi; z
+    = 2.6889; M = sqrt(1 + 0.6275 z - 0.003375 z^2) = 1.63183; A/A0 = 0.85 d/t = 0.544; Pf = 1845 x 0.684035 = 1262.0
+    psi. Table values are rounded to 1 psi and inputs to 3 decimals, so tolerance is 1.5 psi.'
+- id: dnv-partb-kiefner-bt4
+  function: digitalmodel.asset_integrity.dnv_rp_f101:dnv_f101_single_defect
+  call: digitalmodel.asset_integrity.dnv_rp_f101:dnv_f101_single_defect
+  kwargs:
+    D: 30
+    t: 0.375
+    d: 0.24
+    L: 5.5
+    smts_psi: 80600
+  outputs:
+    Pf: capacity_pressure_psi
+  expected:
+    Pf: 1393
+  tolerance:
+    abs: 1.5
+  units:
+    D: in
+    t: in
+    d: in
+    L: in
+    smts_psi: psi
+    Pf: psi
+  source:
+    type: published_table
+    ref: Kiefner, J. F. and Zelenak, P. A., Comparison of the Accuracy of Nine Methods for Determining the Remaining
+      Strength of Corroded Pipe, final report to Winmar Consulting Services, 10 Oct 2002 (PHMSA R&D record, Performance
+      of Offshore Pipelines report 02-48, Section 8), Table 1, burst test 4; equations p. 5-6 of the same report
+      and Oland, Lower and Rose, Review of Methods for Determining the Strength of Corroded Natural Gas Pipelines
+      Based on Actual Remaining Wall Thickness, ORNL/TM-2019/1192 (May 2019), Eqs. 2, 5, 6, 8, 10, 11
+  hand_calculation: 'Published ''DNV 2000'' prediction 1393 psi (actual UTS as fu). Recomputed: Q = sqrt(1 + 0.31
+    L^2/(D t)) = 1.35409; 2 t fu/(D - t) = 2040.51; d/t = 0.64; Pf = 2040.51 x (1 - d/t)/(1 - d/(t Q)) = 2040.51
+    x 0.682649 = 1392.9 psi. Table values are rounded to 1 psi and inputs to 3 decimals, so tolerance is 1.5 psi.'
+- id: b31g-kiefner-bt35
+  function: digitalmodel.asset_integrity.corroded_pipe:b31g_original
+  call: digitalmodel.asset_integrity.corroded_pipe:b31g_original
+  kwargs:
+    D: 16
+    t: 0.31
+    d: 0.24
+    L: 5.0
+    smys_psi: 28600
+  outputs:
+    Pf: failure_pressure_psi
+  expected:
+    Pf: 766
+  tolerance:
+    abs: 1.5
+  units:
+    D: in
+    t: in
+    d: in
+    L: in
+    smys_psi: psi
+    Pf: psi
+  source:
+    type: published_table
+    ref: Kiefner, J. F. and Zelenak, P. A., Comparison of the Accuracy of Nine Methods for Determining the Remaining
+      Strength of Corroded Pipe, final report to Winmar Consulting Services, 10 Oct 2002 (PHMSA R&D record, Performance
+      of Offshore Pipelines report 02-48, Section 8), Table 1, burst test 35; equations p. 5-6 of the same report
+      and Oland, Lower and Rose, Review of Methods for Determining the Strength of Corroded Natural Gas Pipelines
+      Based on Actual Remaining Wall Thickness, ORNL/TM-2019/1192 (May 2019), Eqs. 2, 5, 6, 8, 10, 11
+  hand_calculation: 'Published B31G prediction 766 psi (actual yield strength used as SMYS). Recomputed: flow 1.1
+    x 28600 = 31460 psi; z = L^2/(D t) = 5.0403 <= 20; M = sqrt(1 + 0.8 z) = 2.24327; A/A0 = (2/3)(d/t) = 0.516129;
+    Pf = 2 S t/D (1 - A/A0)/(1 - A/A0/M) = 1219.08 x 0.628468 = 766.1 psi. Table values are rounded to 1 psi and
+    inputs to 3 decimals, so tolerance is 1.5 psi.'
+- id: modb31g-kiefner-bt35
+  function: digitalmodel.asset_integrity.corroded_pipe:modified_b31g
+  call: digitalmodel.asset_integrity.corroded_pipe:modified_b31g
+  kwargs:
+    D: 16
+    t: 0.31
+    d: 0.24
+    L: 5.0
+    smys_psi: 28600
+  outputs:
+    Pf: failure_pressure_psi
+  expected:
+    Pf: 759
+  tolerance:
+    abs: 1.5
+  units:
+    D: in
+    t: in
+    d: in
+    L: in
+    smys_psi: psi
+    Pf: psi
+  source:
+    type: published_table
+    ref: Kiefner, J. F. and Zelenak, P. A., Comparison of the Accuracy of Nine Methods for Determining the Remaining
+      Strength of Corroded Pipe, final report to Winmar Consulting Services, 10 Oct 2002 (PHMSA R&D record, Performance
+      of Offshore Pipelines report 02-48, Section 8), Table 1, burst test 35; equations p. 5-6 of the same report
+      and Oland, Lower and Rose, Review of Methods for Determining the Strength of Corroded Natural Gas Pipelines
+      Based on Actual Remaining Wall Thickness, ORNL/TM-2019/1192 (May 2019), Eqs. 2, 5, 6, 8, 10, 11
+  hand_calculation: 'Published Modified B31G prediction 759 psi. Recomputed: flow SMYS + 10 ksi = 38600 psi; z =
+    5.0403; M = sqrt(1 + 0.6275 z - 0.003375 z^2) = 2.01917; A/A0 = 0.85 d/t = 0.658065; Pf = 1495.75 x 0.507253
+    = 758.7 psi. Table values are rounded to 1 psi and inputs to 3 decimals, so tolerance is 1.5 psi.'
+- id: dnv-partb-kiefner-bt35
+  function: digitalmodel.asset_integrity.dnv_rp_f101:dnv_f101_single_defect
+  call: digitalmodel.asset_integrity.dnv_rp_f101:dnv_f101_single_defect
+  kwargs:
+    D: 16
+    t: 0.31
+    d: 0.24
+    L: 5.0
+    smts_psi: 47500
+  outputs:
+    Pf: capacity_pressure_psi
+  expected:
+    Pf: 821
+  tolerance:
+    abs: 1.5
+  units:
+    D: in
+    t: in
+    d: in
+    L: in
+    smts_psi: psi
+    Pf: psi
+  source:
+    type: published_table
+    ref: Kiefner, J. F. and Zelenak, P. A., Comparison of the Accuracy of Nine Methods for Determining the Remaining
+      Strength of Corroded Pipe, final report to Winmar Consulting Services, 10 Oct 2002 (PHMSA R&D record, Performance
+      of Offshore Pipelines report 02-48, Section 8), Table 1, burst test 35; equations p. 5-6 of the same report
+      and Oland, Lower and Rose, Review of Methods for Determining the Strength of Corroded Natural Gas Pipelines
+      Based on Actual Remaining Wall Thickness, ORNL/TM-2019/1192 (May 2019), Eqs. 2, 5, 6, 8, 10, 11
+  hand_calculation: 'Published ''DNV 2000'' prediction 821 psi (actual UTS as fu). Recomputed: Q = sqrt(1 + 0.31
+    L^2/(D t)) = 1.60078; 2 t fu/(D - t) = 1876.99; d/t = 0.774194; Pf = 1876.99 x (1 - d/t)/(1 - d/(t Q)) = 1876.99
+    x 0.4373 = 820.8 psi. Table values are rounded to 1 psi and inputs to 3 decimals, so tolerance is 1.5 psi.'
+- id: b31g-kiefner-bt44
+  function: digitalmodel.asset_integrity.corroded_pipe:b31g_original
+  call: digitalmodel.asset_integrity.corroded_pipe:b31g_original
+  kwargs:
+    D: 24
+    t: 0.364
+    d: 0.254
+    L: 13.0
+    smys_psi: 52000
+  outputs:
+    Pf: failure_pressure_psi
+  expected:
+    Pf: 1048
+  tolerance:
+    abs: 1.5
+  units:
+    D: in
+    t: in
+    d: in
+    L: in
+    smys_psi: psi
+    Pf: psi
+  source:
+    type: published_table
+    ref: Kiefner, J. F. and Zelenak, P. A., Comparison of the Accuracy of Nine Methods for Determining the Remaining
+      Strength of Corroded Pipe, final report to Winmar Consulting Services, 10 Oct 2002 (PHMSA R&D record, Performance
+      of Offshore Pipelines report 02-48, Section 8), Table 1, burst test 44; equations p. 5-6 of the same report
+      and Oland, Lower and Rose, Review of Methods for Determining the Strength of Corroded Natural Gas Pipelines
+      Based on Actual Remaining Wall Thickness, ORNL/TM-2019/1192 (May 2019), Eqs. 2, 5, 6, 8, 10, 11
+  hand_calculation: 'Published B31G prediction 1048 psi (actual yield strength used as SMYS). Recomputed: flow 1.1
+    x 52000 = 57200 psi; z = L^2/(D t) = 19.345 <= 20; M = sqrt(1 + 0.8 z) = 4.05909; A/A0 = (2/3)(d/t) = 0.465201;
+    Pf = 2 S t/D (1 - A/A0)/(1 - A/A0/M) = 1735.07 x 0.604024 = 1048.0 psi. Table values are rounded to 1 psi and
+    inputs to 3 decimals, so tolerance is 1.5 psi.'
+- id: modb31g-kiefner-bt44
+  function: digitalmodel.asset_integrity.corroded_pipe:modified_b31g
+  call: digitalmodel.asset_integrity.corroded_pipe:modified_b31g
+  kwargs:
+    D: 24
+    t: 0.364
+    d: 0.254
+    L: 13.0
+    smys_psi: 52000
+  outputs:
+    Pf: failure_pressure_psi
+  expected:
+    Pf: 924
+  tolerance:
+    abs: 1.5
+  units:
+    D: in
+    t: in
+    d: in
+    L: in
+    smys_psi: psi
+    Pf: psi
+  source:
+    type: published_table
+    ref: Kiefner, J. F. and Zelenak, P. A., Comparison of the Accuracy of Nine Methods for Determining the Remaining
+      Strength of Corroded Pipe, final report to Winmar Consulting Services, 10 Oct 2002 (PHMSA R&D record, Performance
+      of Offshore Pipelines report 02-48, Section 8), Table 1, burst test 44; equations p. 5-6 of the same report
+      and Oland, Lower and Rose, Review of Methods for Determining the Strength of Corroded Natural Gas Pipelines
+      Based on Actual Remaining Wall Thickness, ORNL/TM-2019/1192 (May 2019), Eqs. 2, 5, 6, 8, 10, 11
+  hand_calculation: 'Published Modified B31G prediction 924 psi. Recomputed: flow SMYS + 10 ksi = 62000 psi; z =
+    19.345; M = sqrt(1 + 0.6275 z - 0.003375 z^2) = 3.44617; A/A0 = 0.85 d/t = 0.593132; Pf = 1880.67 x 0.491454
+    = 924.3 psi. Table values are rounded to 1 psi and inputs to 3 decimals, so tolerance is 1.5 psi.'
+- id: dnv-partb-kiefner-bt44
+  function: digitalmodel.asset_integrity.dnv_rp_f101:dnv_f101_single_defect
+  call: digitalmodel.asset_integrity.dnv_rp_f101:dnv_f101_single_defect
+  kwargs:
+    D: 24
+    t: 0.364
+    d: 0.254
+    L: 13.0
+    smts_psi: 60000
+  outputs:
+    Pf: capacity_pressure_psi
+  expected:
+    Pf: 759
+  tolerance:
+    abs: 1.5
+  units:
+    D: in
+    t: in
+    d: in
+    L: in
+    smts_psi: psi
+    Pf: psi
+  source:
+    type: published_table
+    ref: Kiefner, J. F. and Zelenak, P. A., Comparison of the Accuracy of Nine Methods for Determining the Remaining
+      Strength of Corroded Pipe, final report to Winmar Consulting Services, 10 Oct 2002 (PHMSA R&D record, Performance
+      of Offshore Pipelines report 02-48, Section 8), Table 1, burst test 44; equations p. 5-6 of the same report
+      and Oland, Lower and Rose, Review of Methods for Determining the Strength of Corroded Natural Gas Pipelines
+      Based on Actual Remaining Wall Thickness, ORNL/TM-2019/1192 (May 2019), Eqs. 2, 5, 6, 8, 10, 11
+  hand_calculation: 'Published ''DNV 2000'' prediction 759 psi (actual UTS as fu). Recomputed: Q = sqrt(1 + 0.31
+    L^2/(D t)) = 2.64519; 2 t fu/(D - t) = 1848.03; d/t = 0.697802; Pf = 1848.03 x (1 - d/t)/(1 - d/(t Q)) = 1848.03
+    x 0.410484 = 758.6 psi. Table values are rounded to 1 psi and inputs to 3 decimals, so tolerance is 1.5 psi.'
+- id: b31g-kiefner-bt204
+  function: digitalmodel.asset_integrity.corroded_pipe:b31g_original
+  call: digitalmodel.asset_integrity.corroded_pipe:b31g_original
+  kwargs:
+    D: 24
+    t: 0.37
+    d: 0.22
+    L: 14.0
+    smys_psi: 52200
+  outputs:
+    Pf: failure_pressure_psi
+  expected:
+    Pf: 718
+  tolerance:
+    abs: 1.5
+  units:
+    D: in
+    t: in
+    d: in
+    L: in
+    smys_psi: psi
+    Pf: psi
+  source:
+    type: published_table
+    ref: Kiefner, J. F. and Zelenak, P. A., Comparison of the Accuracy of Nine Methods for Determining the Remaining
+      Strength of Corroded Pipe, final report to Winmar Consulting Services, 10 Oct 2002 (PHMSA R&D record, Performance
+      of Offshore Pipelines report 02-48, Section 8), Table 1, burst test 204; equations p. 5-6 of the same report
+      and Oland, Lower and Rose, Review of Methods for Determining the Strength of Corroded Natural Gas Pipelines
+      Based on Actual Remaining Wall Thickness, ORNL/TM-2019/1192 (May 2019), Eqs. 2, 5, 6, 8, 10, 11
+  hand_calculation: 'Published B31G prediction 718 psi (actual yield strength used as SMYS). Recomputed: flow 1.1
+    x 52200 = 57420 psi; z = 22.072 > 20, long-flaw branch Pf = 2 S t/D (1 - d/t) = 1770.45 x 0.405405 = 717.8 psi.
+    Table values are rounded to 1 psi and inputs to 3 decimals, so tolerance is 1.5 psi.'
+- id: modb31g-kiefner-bt204
+  function: digitalmodel.asset_integrity.corroded_pipe:modified_b31g
+  call: digitalmodel.asset_integrity.corroded_pipe:modified_b31g
+  kwargs:
+    D: 24
+    t: 0.37
+    d: 0.22
+    L: 14.0
+    smys_psi: 52200
+  outputs:
+    Pf: failure_pressure_psi
+  expected:
+    Pf: 1102
+  tolerance:
+    abs: 1.5
+  units:
+    D: in
+    t: in
+    d: in
+    L: in
+    smys_psi: psi
+    Pf: psi
+  source:
+    type: published_table
+    ref: Kiefner, J. F. and Zelenak, P. A., Comparison of the Accuracy of Nine Methods for Determining the Remaining
+      Strength of Corroded Pipe, final report to Winmar Consulting Services, 10 Oct 2002 (PHMSA R&D record, Performance
+      of Offshore Pipelines report 02-48, Section 8), Table 1, burst test 204; equations p. 5-6 of the same report
+      and Oland, Lower and Rose, Review of Methods for Determining the Strength of Corroded Natural Gas Pipelines
+      Based on Actual Remaining Wall Thickness, ORNL/TM-2019/1192 (May 2019), Eqs. 2, 5, 6, 8, 10, 11
+  hand_calculation: 'Published Modified B31G prediction 1102 psi. Recomputed: flow SMYS + 10 ksi = 62200 psi; z
+    = 22.072; M = sqrt(1 + 0.6275 z - 0.003375 z^2) = 3.63401; A/A0 = 0.85 d/t = 0.505405; Pf = 1917.83 x 0.574493
+    = 1101.8 psi. Table values are rounded to 1 psi and inputs to 3 decimals, so tolerance is 1.5 psi.'
+- id: dnv-partb-kiefner-bt204
+  function: digitalmodel.asset_integrity.dnv_rp_f101:dnv_f101_single_defect
+  call: digitalmodel.asset_integrity.dnv_rp_f101:dnv_f101_single_defect
+  kwargs:
+    D: 24
+    t: 0.37
+    d: 0.22
+    L: 14.0
+    smts_psi: 66000
+  outputs:
+    Pf: capacity_pressure_psi
+  expected:
+    Pf: 1064
+  tolerance:
+    abs: 1.5
+  units:
+    D: in
+    t: in
+    d: in
+    L: in
+    smts_psi: psi
+    Pf: psi
+  source:
+    type: published_table
+    ref: Kiefner, J. F. and Zelenak, P. A., Comparison of the Accuracy of Nine Methods for Determining the Remaining
+      Strength of Corroded Pipe, final report to Winmar Consulting Services, 10 Oct 2002 (PHMSA R&D record, Performance
+      of Offshore Pipelines report 02-48, Section 8), Table 1, burst test 204; equations p. 5-6 of the same report
+      and Oland, Lower and Rose, Review of Methods for Determining the Strength of Corroded Natural Gas Pipelines
+      Based on Actual Remaining Wall Thickness, ORNL/TM-2019/1192 (May 2019), Eqs. 2, 5, 6, 8, 10, 11
+  hand_calculation: 'Published ''DNV 2000'' prediction 1064 psi (actual UTS as fu). Recomputed: Q = sqrt(1 + 0.31
+    L^2/(D t)) = 2.80042; 2 t fu/(D - t) = 2066.86; d/t = 0.594595; Pf = 2066.86 x (1 - d/t)/(1 - d/(t Q)) = 2066.86
+    x 0.514685 = 1063.8 psi. Table values are rounded to 1 psi and inputs to 3 decimals, so tolerance is 1.5 psi.'
+- id: b31g-kiefner-bt92
+  function: digitalmodel.asset_integrity.corroded_pipe:b31g_original
+  call: digitalmodel.asset_integrity.corroded_pipe:b31g_original
+  kwargs:
+    D: 24
+    t: 0.319
+    d: 0.09
+    L: 19.0
+    smys_psi: 57500
+  outputs:
+    Pf: failure_pressure_psi
+  expected:
+    Pf: 1207
+  tolerance:
+    abs: 1.5
+  units:
+    D: in
+    t: in
+    d: in
+    L: in
+    smys_psi: psi
+    Pf: psi
+  source:
+    type: published_table
+    ref: Kiefner, J. F. and Zelenak, P. A., Comparison of the Accuracy of Nine Methods for Determining the Remaining
+      Strength of Corroded Pipe, final report to Winmar Consulting Services, 10 Oct 2002 (PHMSA R&D record, Performance
+      of Offshore Pipelines report 02-48, Section 8), Table 1, burst test 92; equations p. 5-6 of the same report
+      and Oland, Lower and Rose, Review of Methods for Determining the Strength of Corroded Natural Gas Pipelines
+      Based on Actual Remaining Wall Thickness, ORNL/TM-2019/1192 (May 2019), Eqs. 2, 5, 6, 8, 10, 11
+  hand_calculation: 'Published B31G prediction 1207 psi (actual yield strength used as SMYS). Recomputed: flow 1.1
+    x 57500 = 63250 psi; z = 47.153 > 20, long-flaw branch Pf = 2 S t/D (1 - d/t) = 1681.4 x 0.717868 = 1207.0 psi.
+    Table values are rounded to 1 psi and inputs to 3 decimals, so tolerance is 1.5 psi.'
+- id: modb31g-kiefner-bt92
+  function: digitalmodel.asset_integrity.corroded_pipe:modified_b31g
+  call: digitalmodel.asset_integrity.corroded_pipe:modified_b31g
+  kwargs:
+    D: 24
+    t: 0.319
+    d: 0.09
+    L: 19.0
+    smys_psi: 57500
+  outputs:
+    Pf: failure_pressure_psi
+  expected:
+    Pf: 1436
+  tolerance:
+    abs: 1.5
+  units:
+    D: in
+    t: in
+    d: in
+    L: in
+    smys_psi: psi
+    Pf: psi
+  source:
+    type: published_table
+    ref: Kiefner, J. F. and Zelenak, P. A., Comparison of the Accuracy of Nine Methods for Determining the Remaining
+      Strength of Corroded Pipe, final report to Winmar Consulting Services, 10 Oct 2002 (PHMSA R&D record, Performance
+      of Offshore Pipelines report 02-48, Section 8), Table 1, burst test 92; equations p. 5-6 of the same report
+      and Oland, Lower and Rose, Review of Methods for Determining the Strength of Corroded Natural Gas Pipelines
+      Based on Actual Remaining Wall Thickness, ORNL/TM-2019/1192 (May 2019), Eqs. 2, 5, 6, 8, 10, 11
+  hand_calculation: 'Published Modified B31G prediction 1436 psi. Recomputed: flow SMYS + 10 ksi = 67500 psi; z
+    = 47.153; M = sqrt(1 + 0.6275 z - 0.003375 z^2) = 4.80462; A/A0 = 0.85 d/t = 0.239812; Pf = 1794.38 x 0.800125
+    = 1435.7 psi. Table values are rounded to 1 psi and inputs to 3 decimals, so tolerance is 1.5 psi.'
+- id: dnv-partb-kiefner-bt92
+  function: digitalmodel.asset_integrity.dnv_rp_f101:dnv_f101_single_defect
+  call: digitalmodel.asset_integrity.dnv_rp_f101:dnv_f101_single_defect
+  kwargs:
+    D: 24
+    t: 0.319
+    d: 0.09
+    L: 19.0
+    smts_psi: 76600
+  outputs:
+    Pf: capacity_pressure_psi
+  expected:
+    Pf: 1595
+  tolerance:
+    abs: 1.5
+  units:
+    D: in
+    t: in
+    d: in
+    L: in
+    smts_psi: psi
+    Pf: psi
+  source:
+    type: published_table
+    ref: Kiefner, J. F. and Zelenak, P. A., Comparison of the Accuracy of Nine Methods for Determining the Remaining
+      Strength of Corroded Pipe, final report to Winmar Consulting Services, 10 Oct 2002 (PHMSA R&D record, Performance
+      of Offshore Pipelines report 02-48, Section 8), Table 1, burst test 92; equations p. 5-6 of the same report
+      and Oland, Lower and Rose, Review of Methods for Determining the Strength of Corroded Natural Gas Pipelines
+      Based on Actual Remaining Wall Thickness, ORNL/TM-2019/1192 (May 2019), Eqs. 2, 5, 6, 8, 10, 11
+  hand_calculation: 'Published ''DNV 2000'' prediction 1595 psi (actual UTS as fu). Recomputed: Q = sqrt(1 + 0.31
+    L^2/(D t)) = 3.95187; 2 t fu/(D - t) = 2063.71; d/t = 0.282132; Pf = 2063.71 x (1 - d/t)/(1 - d/(t Q)) = 2063.71
+    x 0.773058 = 1595.4 psi. Table values are rounded to 1 psi and inputs to 3 decimals, so tolerance is 1.5 psi.'
+- id: b31g-kiefner-bt57
+  function: digitalmodel.asset_integrity.corroded_pipe:b31g_original
+  call: digitalmodel.asset_integrity.corroded_pipe:b31g_original
+  kwargs:
+    D: 24
+    t: 0.372
+    d: 0.284
+    L: 22.0
+    smys_psi: 48200
+  outputs:
+    Pf: failure_pressure_psi
+  expected:
+    Pf: 389
+  tolerance:
+    abs: 1.5
+  units:
+    D: in
+    t: in
+    d: in
+    L: in
+    smys_psi: psi
+    Pf: psi
+  source:
+    type: published_table
+    ref: Kiefner, J. F. and Zelenak, P. A., Comparison of the Accuracy of Nine Methods for Determining the Remaining
+      Strength of Corroded Pipe, final report to Winmar Consulting Services, 10 Oct 2002 (PHMSA R&D record, Performance
+      of Offshore Pipelines report 02-48, Section 8), Table 1, burst test 57; equations p. 5-6 of the same report
+      and Oland, Lower and Rose, Review of Methods for Determining the Strength of Corroded Natural Gas Pipelines
+      Based on Actual Remaining Wall Thickness, ORNL/TM-2019/1192 (May 2019), Eqs. 2, 5, 6, 8, 10, 11
+  hand_calculation: 'Published B31G prediction 389 psi (actual yield strength used as SMYS). Recomputed: flow 1.1
+    x 48200 = 53020 psi; z = 54.211 > 20, long-flaw branch Pf = 2 S t/D (1 - d/t) = 1643.62 x 0.236559 = 388.8 psi.
+    Table values are rounded to 1 psi and inputs to 3 decimals, so tolerance is 1.5 psi.'
+- id: modb31g-kiefner-bt57
+  function: digitalmodel.asset_integrity.corroded_pipe:modified_b31g
+  call: digitalmodel.asset_integrity.corroded_pipe:modified_b31g
+  kwargs:
+    D: 24
+    t: 0.372
+    d: 0.284
+    L: 22.0
+    smys_psi: 48200
+  outputs:
+    Pf: failure_pressure_psi
+  expected:
+    Pf: 727
+  tolerance:
+    abs: 1.5
+  units:
+    D: in
+    t: in
+    d: in
+    L: in
+    smys_psi: psi
+    Pf: psi
+  source:
+    type: published_table
+    ref: Kiefner, J. F. and Zelenak, P. A., Comparison of the Accuracy of Nine Methods for Determining the Remaining
+      Strength of Corroded Pipe, final report to Winmar Consulting Services, 10 Oct 2002 (PHMSA R&D record, Performance
+      of Offshore Pipelines report 02-48, Section 8), Table 1, burst test 57; equations p. 5-6 of the same report
+      and Oland, Lower and Rose, Review of Methods for Determining the Strength of Corroded Natural Gas Pipelines
+      Based on Actual Remaining Wall Thickness, ORNL/TM-2019/1192 (May 2019), Eqs. 2, 5, 6, 8, 10, 11
+  hand_calculation: 'Published Modified B31G prediction 727 psi. Recomputed: flow SMYS + 10 ksi = 58200 psi; z =
+    54.211; M = 0.032 z + 3.3 = 5.03477; A/A0 = 0.85 d/t = 0.648925; Pf = 1804.2 x 0.40302 = 727.1 psi. Table values
+    are rounded to 1 psi and inputs to 3 decimals, so tolerance is 1.5 psi.'
+- id: dnv-partb-kiefner-bt57
+  function: digitalmodel.asset_integrity.dnv_rp_f101:dnv_f101_single_defect
+  call: digitalmodel.asset_integrity.dnv_rp_f101:dnv_f101_single_defect
+  kwargs:
+    D: 24
+    t: 0.372
+    d: 0.284
+    L: 22.0
+    smts_psi: 63300
+  outputs:
+    Pf: capacity_pressure_psi
+  expected:
+    Pf: 576
+  tolerance:
+    abs: 1.5
+  units:
+    D: in
+    t: in
+    d: in
+    L: in
+    smts_psi: psi
+    Pf: psi
+  source:
+    type: published_table
+    ref: Kiefner, J. F. and Zelenak, P. A., Comparison of the Accuracy of Nine Methods for Determining the Remaining
+      Strength of Corroded Pipe, final report to Winmar Consulting Services, 10 Oct 2002 (PHMSA R&D record, Performance
+      of Offshore Pipelines report 02-48, Section 8), Table 1, burst test 57; equations p. 5-6 of the same report
+      and Oland, Lower and Rose, Review of Methods for Determining the Strength of Corroded Natural Gas Pipelines
+      Based on Actual Remaining Wall Thickness, ORNL/TM-2019/1192 (May 2019), Eqs. 2, 5, 6, 8, 10, 11
+  hand_calculation: 'Published ''DNV 2000'' prediction 576 psi (actual UTS as fu). Recomputed: Q = sqrt(1 + 0.31
+    L^2/(D t)) = 4.21966; 2 t fu/(D - t) = 1993.19; d/t = 0.763441; Pf = 1993.19 x (1 - d/t)/(1 - d/(t Q)) = 1993.19
+    x 0.288812 = 575.7 psi. Table values are rounded to 1 psi and inputs to 3 decimals, so tolerance is 1.5 psi.'
+- id: b31g-kiefner-mf125
+  function: digitalmodel.asset_integrity.corroded_pipe:b31g_original
+  call: digitalmodel.asset_integrity.corroded_pipe:b31g_original
+  kwargs:
+    D: 24
+    t: 0.486
+    d: 0.194
+    L: 120.0
+    smys_psi: 65400
+  outputs:
+    Pf: failure_pressure_psi
+  expected:
+    Pf: 1751
+  tolerance:
+    abs: 1.5
+  units:
+    D: in
+    t: in
+    d: in
+    L: in
+    smys_psi: psi
+    Pf: psi
+  source:
+    type: published_table
+    ref: Kiefner, J. F. and Zelenak, P. A., Comparison of the Accuracy of Nine Methods for Determining the Remaining
+      Strength of Corroded Pipe, final report to Winmar Consulting Services, 10 Oct 2002 (PHMSA R&D record, Performance
+      of Offshore Pipelines report 02-48, Section 8), Table 1, machined flaw 125; equations p. 5-6 of the same report
+      and Oland, Lower and Rose, Review of Methods for Determining the Strength of Corroded Natural Gas Pipelines
+      Based on Actual Remaining Wall Thickness, ORNL/TM-2019/1192 (May 2019), Eqs. 2, 5, 6, 8, 10, 11
+  hand_calculation: 'Published B31G prediction 1751 psi (actual yield strength used as SMYS). Recomputed: flow 1.1
+    x 65400 = 71940 psi; z = 1234.6 > 20, long-flaw branch Pf = 2 S t/D (1 - d/t) = 2913.57 x 0.600823 = 1750.5
+    psi. Table values are rounded to 1 psi and inputs to 3 decimals, so tolerance is 1.5 psi.'
+- id: modb31g-kiefner-mf125
+  function: digitalmodel.asset_integrity.corroded_pipe:modified_b31g
+  call: digitalmodel.asset_integrity.corroded_pipe:modified_b31g
+  kwargs:
+    D: 24
+    t: 0.486
+    d: 0.194
+    L: 120.0
+    smys_psi: 65400
+  outputs:
+    Pf: failure_pressure_psi
+  expected:
+    Pf: 2034
+  tolerance:
+    abs: 1.5
+  units:
+    D: in
+    t: in
+    d: in
+    L: in
+    smys_psi: psi
+    Pf: psi
+  source:
+    type: published_table
+    ref: Kiefner, J. F. and Zelenak, P. A., Comparison of the Accuracy of Nine Methods for Determining the Remaining
+      Strength of Corroded Pipe, final report to Winmar Consulting Services, 10 Oct 2002 (PHMSA R&D record, Performance
+      of Offshore Pipelines report 02-48, Section 8), Table 1, machined flaw 125; equations p. 5-6 of the same report
+      and Oland, Lower and Rose, Review of Methods for Determining the Strength of Corroded Natural Gas Pipelines
+      Based on Actual Remaining Wall Thickness, ORNL/TM-2019/1192 (May 2019), Eqs. 2, 5, 6, 8, 10, 11
+  hand_calculation: 'Published Modified B31G prediction 2034 psi. Recomputed: flow SMYS + 10 ksi = 75400 psi; z
+    = 1234.6; M = 0.032 z + 3.3 = 42.8062; A/A0 = 0.85 d/t = 0.3393; Pf = 3053.7 x 0.665978 = 2033.7 psi. Table
+    values are rounded to 1 psi and inputs to 3 decimals, so tolerance is 1.5 psi.'
+- id: dnv-partb-kiefner-mf125
+  function: digitalmodel.asset_integrity.dnv_rp_f101:dnv_f101_single_defect
+  call: digitalmodel.asset_integrity.dnv_rp_f101:dnv_f101_single_defect
+  kwargs:
+    D: 24
+    t: 0.486
+    d: 0.194
+    L: 120.0
+    smts_psi: 66000
+  outputs:
+    Pf: capacity_pressure_psi
+  expected:
+    Pf: 1673
+  tolerance:
+    abs: 1.5
+  units:
+    D: in
+    t: in
+    d: in
+    L: in
+    smts_psi: psi
+    Pf: psi
+  source:
+    type: published_table
+    ref: Kiefner, J. F. and Zelenak, P. A., Comparison of the Accuracy of Nine Methods for Determining the Remaining
+      Strength of Corroded Pipe, final report to Winmar Consulting Services, 10 Oct 2002 (PHMSA R&D record, Performance
+      of Offshore Pipelines report 02-48, Section 8), Table 1, machined flaw 125; equations p. 5-6 of the same report
+      and Oland, Lower and Rose, Review of Methods for Determining the Strength of Corroded Natural Gas Pipelines
+      Based on Actual Remaining Wall Thickness, ORNL/TM-2019/1192 (May 2019), Eqs. 2, 5, 6, 8, 10, 11
+  hand_calculation: 'Published ''DNV 2000'' prediction 1673 psi (actual UTS as fu). Recomputed: Q = sqrt(1 + 0.31
+    L^2/(D t)) = 19.5887; 2 t fu/(D - t) = 2728.25; d/t = 0.399177; Pf = 2728.25 x (1 - d/t)/(1 - d/(t Q)) = 2728.25
+    x 0.613321 = 1673.3 psi. Table values are rounded to 1 psi and inputs to 3 decimals, so tolerance is 1.5 psi.'
+- id: b31g-kiefner-bt62
+  function: digitalmodel.asset_integrity.corroded_pipe:b31g_original
+  call: digitalmodel.asset_integrity.corroded_pipe:b31g_original
+  kwargs:
+    D: 20
+    t: 0.283
+    d: 0.274
+    L: 30.0
+    smys_psi: 37900
+  outputs:
+    Pf: failure_pressure_psi
+  expected:
+    Pf: 38
+  tolerance:
+    abs: 1.5
+  units:
+    D: in
+    t: in
+    d: in
+    L: in
+    smys_psi: psi
+    Pf: psi
+  source:
+    type: published_table
+    ref: Kiefner, J. F. and Zelenak, P. A., Comparison of the Accuracy of Nine Methods for Determining the Remaining
+      Strength of Corroded Pipe, final report to Winmar Consulting Services, 10 Oct 2002 (PHMSA R&D record, Performance
+      of Offshore Pipelines report 02-48, Section 8), Table 1, burst test 62; equations p. 5-6 of the same report
+      and Oland, Lower and Rose, Review of Methods for Determining the Strength of Corroded Natural Gas Pipelines
+      Based on Actual Remaining Wall Thickness, ORNL/TM-2019/1192 (May 2019), Eqs. 2, 5, 6, 8, 10, 11
+  hand_calculation: 'Published B31G prediction 38 psi (actual yield strength used as SMYS). Recomputed: flow 1.1
+    x 37900 = 41690 psi; z = 159.01 > 20, long-flaw branch Pf = 2 S t/D (1 - d/t) = 1179.83 x 0.0318021 = 37.5 psi.
+    Table values are rounded to 1 psi and inputs to 3 decimals, so tolerance is 1.5 psi.'
+- id: modb31g-kiefner-bt62
+  function: digitalmodel.asset_integrity.corroded_pipe:modified_b31g
+  call: digitalmodel.asset_integrity.corroded_pipe:modified_b31g
+  kwargs:
+    D: 20
+    t: 0.283
+    d: 0.274
+    L: 30.0
+    smys_psi: 37900
+  outputs:
+    Pf: failure_pressure_psi
+  expected:
+    Pf: 266
+  tolerance:
+    abs: 1.5
+  units:
+    D: in
+    t: in
+    d: in
+    L: in
+    smys_psi: psi
+    Pf: psi
+  source:
+    type: published_table
+    ref: Kiefner, J. F. and Zelenak, P. A., Comparison of the Accuracy of Nine Methods for Determining the Remaining
+      Strength of Corroded Pipe, final report to Winmar Consulting Services, 10 Oct 2002 (PHMSA R&D record, Performance
+      of Offshore Pipelines report 02-48, Section 8), Table 1, burst test 62; equations p. 5-6 of the same report
+      and Oland, Lower and Rose, Review of Methods for Determining the Strength of Corroded Natural Gas Pipelines
+      Based on Actual Remaining Wall Thickness, ORNL/TM-2019/1192 (May 2019), Eqs. 2, 5, 6, 8, 10, 11
+  hand_calculation: 'Published Modified B31G prediction 266 psi. Recomputed: flow SMYS + 10 ksi = 47900 psi; z =
+    159.01; M = 0.032 z + 3.3 = 8.38834; A/A0 = 0.85 d/t = 0.822968; Pf = 1355.57 x 0.196289 = 266.1 psi. Table
+    values are rounded to 1 psi and inputs to 3 decimals, so tolerance is 1.5 psi.'
+- id: dnv-partb-kiefner-bt62
+  function: digitalmodel.asset_integrity.dnv_rp_f101:dnv_f101_single_defect
+  call: digitalmodel.asset_integrity.dnv_rp_f101:dnv_f101_single_defect
+  kwargs:
+    D: 20
+    t: 0.283
+    d: 0.274
+    L: 30.0
+    smts_psi: 60800
+  outputs:
+    Pf: capacity_pressure_psi
+  expected:
+    Pf: 64
+  tolerance:
+    abs: 1.5
+  units:
+    D: in
+    t: in
+    d: in
+    L: in
+    smts_psi: psi
+    Pf: psi
+  source:
+    type: published_table
+    ref: Kiefner, J. F. and Zelenak, P. A., Comparison of the Accuracy of Nine Methods for Determining the Remaining
+      Strength of Corroded Pipe, final report to Winmar Consulting Services, 10 Oct 2002 (PHMSA R&D record, Performance
+      of Offshore Pipelines report 02-48, Section 8), Table 1, burst test 62; equations p. 5-6 of the same report
+      and Oland, Lower and Rose, Review of Methods for Determining the Strength of Corroded Natural Gas Pipelines
+      Based on Actual Remaining Wall Thickness, ORNL/TM-2019/1192 (May 2019), Eqs. 2, 5, 6, 8, 10, 11
+  hand_calculation: 'Published ''DNV 2000'' prediction 64 psi (actual UTS as fu). Recomputed: Q = sqrt(1 + 0.31
+    L^2/(D t)) = 7.09178; 2 t fu/(D - t) = 1745.34; d/t = 0.968198; Pf = 1745.34 x (1 - d/t)/(1 - d/(t Q)) = 1745.34
+    x 0.0368303 = 64.3 psi. Table values are rounded to 1 psi and inputs to 3 decimals, so tolerance is 1.5 psi.'
+- id: folias-modified-z50-boundary
+  function: digitalmodel.asset_integrity.corroded_pipe:folias_modified
+  call: digitalmodel.asset_integrity.corroded_pipe:folias_modified
+  kwargs:
+    z: 50.0
+  expected:
+    M: 4.89259644769523
+  outputs:
+    M: ''
+  tolerance:
+    rel: 1.0e-09
+  units:
+    z: '-'
+    M: '-'
+  source:
+    type: hand_calculation
+    ref: Oland, Lower and Rose, Review of Methods for Determining the Strength of Corroded Natural Gas Pipelines
+      Based on Actual Remaining Wall Thickness, ORNL/TM-2019/1192 (May 2019), Sect. 2.2.2 and 2.4.2, Eqs. 2, 10,
+      11; Kiefner, J. F. and Zelenak, P. A., Comparison of the Accuracy of Nine Methods for Determining the Remaining
+      Strength of Corroded Pipe, final report to Winmar Consulting Services, 10 Oct 2002 (PHMSA R&D record, Performance
+      of Offshore Pipelines report 02-48, Section 8), Table 1, p. 6
+  hand_calculation: 'z = 50 uses the three-term form: sqrt(1 + 31.375 - 8.4375) = sqrt(23.9375) = 4.892596; the
+    two-term form would give 0.032 x 50 + 3.3 = 4.9 (0.15 % step at the boundary).'
+- id: folias-modified-z100-long
+  function: digitalmodel.asset_integrity.corroded_pipe:folias_modified
+  call: digitalmodel.asset_integrity.corroded_pipe:folias_modified
+  kwargs:
+    z: 100.0
+  expected:
+    M: 6.5
+  outputs:
+    M: ''
+  tolerance:
+    rel: 1.0e-09
+  units:
+    z: '-'
+    M: '-'
+  source:
+    type: hand_calculation
+    ref: Oland, Lower and Rose, Review of Methods for Determining the Strength of Corroded Natural Gas Pipelines
+      Based on Actual Remaining Wall Thickness, ORNL/TM-2019/1192 (May 2019), Sect. 2.2.2 and 2.4.2, Eqs. 2, 10,
+      11; Kiefner, J. F. and Zelenak, P. A., Comparison of the Accuracy of Nine Methods for Determining the Remaining
+      Strength of Corroded Pipe, final report to Winmar Consulting Services, 10 Oct 2002 (PHMSA R&D record, Performance
+      of Offshore Pipelines report 02-48, Section 8), Table 1, p. 6
+  hand_calculation: 'z > 50: M = 0.032 x 100 + 3.3 = 6.5.'
+- id: folias-original-z20-boundary
+  function: digitalmodel.asset_integrity.corroded_pipe:folias_original
+  call: digitalmodel.asset_integrity.corroded_pipe:folias_original
+  kwargs:
+    z: 20.0
+  expected:
+    M: 4.12310562561766
+  outputs:
+    M: ''
+  tolerance:
+    rel: 1.0e-09
+  units:
+    z: '-'
+    M: '-'
+  source:
+    type: hand_calculation
+    ref: Oland, Lower and Rose, Review of Methods for Determining the Strength of Corroded Natural Gas Pipelines
+      Based on Actual Remaining Wall Thickness, ORNL/TM-2019/1192 (May 2019), Sect. 2.4.1, Eqs. 3-8; Kiefner, J.
+      F. and Zelenak, P. A., Comparison of the Accuracy of Nine Methods for Determining the Remaining Strength of
+      Corroded Pipe, final report to Winmar Consulting Services, 10 Oct 2002 (PHMSA R&D record, Performance of Offshore
+      Pipelines report 02-48, Section 8), Table 1, p. 6
+  hand_calculation: 'L^2/(D t) = 20 (A = 4.0) is still the parabolic regime: M = sqrt(1 + 0.8 x 20) = sqrt(17) =
+    4.1231056.'
+- id: folias-original-z20p5-infinite
+  function: digitalmodel.asset_integrity.corroded_pipe:folias_original
+  call: digitalmodel.asset_integrity.corroded_pipe:folias_original
+  kwargs:
+    z: 20.5
+  expected:
+    M: null
+  outputs:
+    M: ''
+  units:
+    z: '-'
+    M: '-'
+  source:
+    type: hand_calculation
+    ref: Oland, Lower and Rose, Review of Methods for Determining the Strength of Corroded Natural Gas Pipelines
+      Based on Actual Remaining Wall Thickness, ORNL/TM-2019/1192 (May 2019), Sect. 2.4.1, Eqs. 3-8; Kiefner, J.
+      F. and Zelenak, P. A., Comparison of the Accuracy of Nine Methods for Determining the Remaining Strength of
+      Corroded Pipe, final report to Winmar Consulting Services, 10 Oct 2002 (PHMSA R&D record, Performance of Offshore
+      Pipelines report 02-48, Section 8), Table 1, p. 6
+  hand_calculation: 'L^2/(D t) > 20 (A > 4.0): Eq. 6 long-flaw branch has no Folias factor; the function signals
+    it with None.'
+- id: b31g-z20-parabolic-edge
+  function: digitalmodel.asset_integrity.corroded_pipe:b31g_original
+  call: digitalmodel.asset_integrity.corroded_pipe:b31g_original
+  kwargs:
+    D: 20.0
+    t: 0.25
+    d: 0.1
+    L: 10.0
+    smys_psi: 52000.0
+  outputs:
+    Pf: failure_pressure_psi
+  expected:
+    Pf: 1121.18031135833
+  tolerance:
+    rel: 1.0e-09
+  units:
+    D: in
+    t: in
+    d: in
+    L: in
+    smys_psi: psi
+    Pf: psi
+  source:
+    type: hand_calculation
+    ref: Oland, Lower and Rose, Review of Methods for Determining the Strength of Corroded Natural Gas Pipelines
+      Based on Actual Remaining Wall Thickness, ORNL/TM-2019/1192 (May 2019), Sect. 2.4.1, Eqs. 3-8; Kiefner, J.
+      F. and Zelenak, P. A., Comparison of the Accuracy of Nine Methods for Determining the Remaining Strength of
+      Corroded Pipe, final report to Winmar Consulting Services, 10 Oct 2002 (PHMSA R&D record, Performance of Offshore
+      Pipelines report 02-48, Section 8), Table 1, p. 6
+  hand_calculation: 'L = sqrt(20 D t) = 10 in exactly, so z = 20: flow 1.1 x 52000.0 = 57200 psi; z = L^2/(D t)
+    = 20 <= 20; M = sqrt(1 + 0.8 z) = 4.12311; A/A0 = (2/3)(d/t) = 0.266667; Pf = 2 S t/D (1 - A/A0)/(1 - A/A0/M)
+    = 1430 x 0.784042 = 1121.180311 psi.'
+- id: b31g-z20p1-long-branch
+  function: digitalmodel.asset_integrity.corroded_pipe:b31g_original
+  call: digitalmodel.asset_integrity.corroded_pipe:b31g_original
+  kwargs:
+    D: 20.0
+    t: 0.25
+    d: 0.1
+    L: 10.05
+    smys_psi: 52000.0
+  outputs:
+    Pf: failure_pressure_psi
+  expected:
+    Pf: 858.0
+  tolerance:
+    rel: 1.0e-09
+  units:
+    D: in
+    t: in
+    d: in
+    L: in
+    smys_psi: psi
+    Pf: psi
+  source:
+    type: hand_calculation
+    ref: Oland, Lower and Rose, Review of Methods for Determining the Strength of Corroded Natural Gas Pipelines
+      Based on Actual Remaining Wall Thickness, ORNL/TM-2019/1192 (May 2019), Sect. 2.4.1, Eqs. 3-8; Kiefner, J.
+      F. and Zelenak, P. A., Comparison of the Accuracy of Nine Methods for Determining the Remaining Strength of
+      Corroded Pipe, final report to Winmar Consulting Services, 10 Oct 2002 (PHMSA R&D record, Performance of Offshore
+      Pipelines report 02-48, Section 8), Table 1, p. 6
+  hand_calculation: 'L = 10.05 in, z = 20.2 > 20: flow 1.1 x 52000.0 = 57200 psi; z = 20.201 > 20, long-flaw branch
+    Pf = 2 S t/D (1 - d/t) = 1430 x 0.6 = 858.000000 psi (the published method steps down from 1121.2 psi at z =
+    20).'
+- id: modb31g-zero-depth-intact
+  function: digitalmodel.asset_integrity.corroded_pipe:modified_b31g
+  call: digitalmodel.asset_integrity.corroded_pipe:modified_b31g
+  kwargs:
+    D: 24.0
+    t: 0.5
+    d: 0.0
+    L: 0.0
+    smys_psi: 52000.0
+  outputs:
+    Pf: failure_pressure_psi
+    rsf: rsf
+  expected:
+    Pf: 2583.33333333333
+    rsf: 1.0
+  tolerance:
+    rel: 1.0e-09
+  units:
+    D: in
+    t: in
+    d: in
+    L: in
+    smys_psi: psi
+    Pf: psi
+    rsf: '-'
+  source:
+    type: hand_calculation
+    ref: Oland, Lower and Rose, Review of Methods for Determining the Strength of Corroded Natural Gas Pipelines
+      Based on Actual Remaining Wall Thickness, ORNL/TM-2019/1192 (May 2019), Sect. 2.2.2 and 2.4.2, Eqs. 2, 10,
+      11; Kiefner, J. F. and Zelenak, P. A., Comparison of the Accuracy of Nine Methods for Determining the Remaining
+      Strength of Corroded Pipe, final report to Winmar Consulting Services, 10 Oct 2002 (PHMSA R&D record, Performance
+      of Offshore Pipelines report 02-48, Section 8), Table 1, p. 6
+  hand_calculation: 'd = 0, L = 0: no metal loss, Pf = 2 (52000 + 10000) 0.5/24 = 2583.333 psi, RSF = 1.'
+- id: modb31g-numpy-int-inputs
+  function: digitalmodel.asset_integrity.corroded_pipe:modified_b31g
+  call: digitalmodel.asset_integrity.corroded_pipe:modified_b31g
+  kwargs:
+    D:
+      new: numpy:int64
+      args:
+      - 24
+    t: 0.5
+    d: 0.2
+    L:
+      new: numpy:int64
+      args:
+      - 10
+    smys_psi:
+      new: numpy:int64
+      args:
+      - 52000
+  outputs:
+    Pf: failure_pressure_psi
+  expected:
+    Pf: 1979.94438957877
+  tolerance:
+    rel: 1.0e-09
+  units:
+    D: in
+    t: in
+    d: in
+    L: in
+    smys_psi: psi
+    Pf: psi
+  source:
+    type: hand_calculation
+    ref: Oland, Lower and Rose, Review of Methods for Determining the Strength of Corroded Natural Gas Pipelines
+      Based on Actual Remaining Wall Thickness, ORNL/TM-2019/1192 (May 2019), Sect. 2.2.2 and 2.4.2, Eqs. 2, 10,
+      11; Kiefner, J. F. and Zelenak, P. A., Comparison of the Accuracy of Nine Methods for Determining the Remaining
+      Strength of Corroded Pipe, final report to Winmar Consulting Services, 10 Oct 2002 (PHMSA R&D record, Performance
+      of Offshore Pipelines report 02-48, Section 8), Table 1, p. 6
+  hand_calculation: 'D, L and SMYS given as numpy.int64: flow SMYS + 10 ksi = 62000 psi; z = 8.3333; M = sqrt(1
+    + 0.6275 z - 0.003375 z^2) = 2.44843; A/A0 = 0.85 d/t = 0.34; Pf = 2583.33 x 0.76643 = 1979.944390 psi, as for
+    Python numbers.'
+- id: modb31g-nan-depth-refused
+  function: digitalmodel.asset_integrity.corroded_pipe:modified_b31g
+  call: digitalmodel.asset_integrity.corroded_pipe:modified_b31g
+  kwargs:
+    D: 24.0
+    t: 0.5
+    d: .nan
+    L: 10.0
+    smys_psi: 52000.0
+  raises: ValueError
+  expected:
+    error: ValueError
+  units:
+    D: in
+    t: in
+    d: in
+    L: in
+    smys_psi: psi
+    error: '-'
+  source:
+    type: hand_calculation
+    ref: Oland, Lower and Rose, Review of Methods for Determining the Strength of Corroded Natural Gas Pipelines
+      Based on Actual Remaining Wall Thickness, ORNL/TM-2019/1192 (May 2019), Sect. 2.2.2 and 2.4.2, Eqs. 2, 10,
+      11; Kiefner, J. F. and Zelenak, P. A., Comparison of the Accuracy of Nine Methods for Determining the Remaining
+      Strength of Corroded Pipe, final report to Winmar Consulting Services, 10 Oct 2002 (PHMSA R&D record, Performance
+      of Offshore Pipelines report 02-48, Section 8), Table 1, p. 6
+  hand_calculation: A NaN depth has no failure pressure; the method needs a measured depth (ValueError, not a number).
+- id: modb31g-safe-pressure-fs139
+  function: digitalmodel.asset_integrity.corroded_pipe:modified_b31g
+  call: digitalmodel.asset_integrity.corroded_pipe:modified_b31g
+  kwargs:
+    D: 30
+    t: 0.382
+    d: 0.146
+    L: 2.5
+    smys_psi: 58700
+  outputs:
+    P_safe: safe_pressure_psi
+  expected:
+    P_safe: 1181.08522352027
+  tolerance:
+    rel: 1.0e-09
+  units:
+    D: in
+    t: in
+    d: in
+    L: in
+    smys_psi: psi
+    P_safe: psi
+  source:
+    type: hand_calculation
+    ref: Oland, Lower and Rose, Review of Methods for Determining the Strength of Corroded Natural Gas Pipelines
+      Based on Actual Remaining Wall Thickness, ORNL/TM-2019/1192 (May 2019), Sect. 2.4.1 (Fs = 1.0/0.72 = 1.39)
+      and Eq. 15
+  hand_calculation: flow SMYS + 10 ksi = 68700 psi; z = 0.54538; M = sqrt(1 + 0.6275 z - 0.003375 z^2) = 1.15811;
+    A/A0 = 0.85 d/t = 0.324869; Pf = 1749.56 x 0.938355 = 1641.708461 psi; safe pressure P' = Pf / Fs = 1641.708461/1.39
+    = 1181.085224 psi.
+- id: safety-factor-class1
+  function: digitalmodel.asset_integrity.corroded_pipe:safety_factor_for_location_class
+  call: digitalmodel.asset_integrity.corroded_pipe:safety_factor_for_location_class
+  kwargs:
+    location_class: 1
+  outputs:
+    Fs: ''
+  expected:
+    Fs: 1.39
+  tolerance:
+    rel: 1.0e-09
+  units:
+    location_class: '-'
+    Fs: '-'
+  source:
+    type: standard
+    ref: 49 CFR 192.105 (design formula P = (2 S t / D) F E T) and 192.111 (design factor F by class); Oland, Lower
+      and Rose, Review of Methods for Determining the Strength of Corroded Natural Gas Pipelines Based on Actual
+      Remaining Wall Thickness, ORNL/TM-2019/1192 (May 2019), Sect. 2.4.1 (Fs = 1/0.72 = 1.39)
+  hand_calculation: 'Class 1: F = 0.72; Fs = 1/F = 1.39 (class 1 quoted as 1.39).'
+- id: safety-factor-class3
+  function: digitalmodel.asset_integrity.corroded_pipe:safety_factor_for_location_class
+  call: digitalmodel.asset_integrity.corroded_pipe:safety_factor_for_location_class
+  kwargs:
+    location_class: 3
+  outputs:
+    Fs: ''
+  expected:
+    Fs: 2.0
+  tolerance:
+    rel: 1.0e-09
+  units:
+    location_class: '-'
+    Fs: '-'
+  source:
+    type: standard
+    ref: 49 CFR 192.105 (design formula P = (2 S t / D) F E T) and 192.111 (design factor F by class); Oland, Lower
+      and Rose, Review of Methods for Determining the Strength of Corroded Natural Gas Pipelines Based on Actual
+      Remaining Wall Thickness, ORNL/TM-2019/1192 (May 2019), Sect. 2.4.1 (Fs = 1/0.72 = 1.39)
+  hand_calculation: 'Class 3: F = 0.5; Fs = 1/F = 2.0 (class 1 quoted as 1.39).'
+- id: b31g-allowable-length-dt30
+  function: digitalmodel.asset_integrity.corroded_pipe:b31g_original_allowable_length
+  call: digitalmodel.asset_integrity.corroded_pipe:b31g_original_allowable_length
+  kwargs:
+    D: 24.0
+    t: 0.5
+    d: 0.15
+  outputs:
+    L_allow: ''
+  expected:
+    L_allow: 5.17305841193905
+  tolerance:
+    rel: 1.0e-09
+  units:
+    D: in
+    t: in
+    d: in
+    L_allow: in
+  source:
+    type: hand_calculation
+    ref: Oland, Lower and Rose, Review of Methods for Determining the Strength of Corroded Natural Gas Pipelines
+      Based on Actual Remaining Wall Thickness, ORNL/TM-2019/1192 (May 2019), Sect. 2.4.1, Eqs. 3-8; Kiefner, J.
+      F. and Zelenak, P. A., Comparison of the Accuracy of Nine Methods for Determining the Remaining Strength of
+      Corroded Pipe, final report to Winmar Consulting Services, 10 Oct 2002 (PHMSA R&D record, Performance of Offshore
+      Pipelines report 02-48, Section 8), Table 1, p. 6
+  hand_calculation: 'd/t = 0.3: B = sqrt((d/t/(1.1 d/t - 0.15))^2 - 1) = 1.33333, capped at 4.0 -> B = 1.33333;
+    L = 1.12 B sqrt(D t) = 1.12 x 1.33333 x 3.4641 = 5.173058 in.'
+- id: b31g-allowable-length-dt60
+  function: digitalmodel.asset_integrity.corroded_pipe:b31g_original_allowable_length
+  call: digitalmodel.asset_integrity.corroded_pipe:b31g_original_allowable_length
+  kwargs:
+    D: 24.0
+    t: 0.5
+    d: 0.3
+  outputs:
+    L_allow: ''
+  expected:
+    L_allow: 2.40448024727083
+  tolerance:
+    rel: 1.0e-09
+  units:
+    D: in
+    t: in
+    d: in
+    L_allow: in
+  source:
+    type: hand_calculation
+    ref: Oland, Lower and Rose, Review of Methods for Determining the Strength of Corroded Natural Gas Pipelines
+      Based on Actual Remaining Wall Thickness, ORNL/TM-2019/1192 (May 2019), Sect. 2.4.1, Eqs. 3-8; Kiefner, J.
+      F. and Zelenak, P. A., Comparison of the Accuracy of Nine Methods for Determining the Remaining Strength of
+      Corroded Pipe, final report to Winmar Consulting Services, 10 Oct 2002 (PHMSA R&D record, Performance of Offshore
+      Pipelines report 02-48, Section 8), Table 1, p. 6
+  hand_calculation: 'd/t = 0.6: B = sqrt((d/t/(1.1 d/t - 0.15))^2 - 1) = 0.619744, capped at 4.0 -> B = 0.619744;
+    L = 1.12 B sqrt(D t) = 1.12 x 0.619744 x 3.4641 = 2.404480 in.'
+- id: b31g-allowable-length-dt15
+  function: digitalmodel.asset_integrity.corroded_pipe:b31g_original_allowable_length
+  call: digitalmodel.asset_integrity.corroded_pipe:b31g_original_allowable_length
+  kwargs:
+    D: 24.0
+    t: 0.5
+    d: 0.075
+  outputs:
+    L_allow: ''
+  expected:
+    L_allow: 15.5191752358171
+  tolerance:
+    rel: 1.0e-09
+  units:
+    D: in
+    t: in
+    d: in
+    L_allow: in
+  source:
+    type: hand_calculation
+    ref: Oland, Lower and Rose, Review of Methods for Determining the Strength of Corroded Natural Gas Pipelines
+      Based on Actual Remaining Wall Thickness, ORNL/TM-2019/1192 (May 2019), Sect. 2.4.1, Eqs. 3-8; Kiefner, J.
+      F. and Zelenak, P. A., Comparison of the Accuracy of Nine Methods for Determining the Remaining Strength of
+      Corroded Pipe, final report to Winmar Consulting Services, 10 Oct 2002 (PHMSA R&D record, Performance of Offshore
+      Pipelines report 02-48, Section 8), Table 1, p. 6
+  hand_calculation: 'd/t = 0.15: B = sqrt((d/t/(1.1 d/t - 0.15))^2 - 1) = 9.94987, capped at 4.0 -> B = 4; L = 1.12
+    B sqrt(D t) = 1.12 x 4 x 3.4641 = 15.519175 in.'
+- id: b31g-allowable-length-dt80
+  function: digitalmodel.asset_integrity.corroded_pipe:b31g_original_allowable_length
+  call: digitalmodel.asset_integrity.corroded_pipe:b31g_original_allowable_length
+  kwargs:
+    D: 24.0
+    t: 0.5
+    d: 0.4
+  outputs:
+    L_allow: ''
+  expected:
+    L_allow: 1.73932412572719
+  tolerance:
+    rel: 1.0e-09
+  units:
+    D: in
+    t: in
+    d: in
+    L_allow: in
+  source:
+    type: hand_calculation
+    ref: Oland, Lower and Rose, Review of Methods for Determining the Strength of Corroded Natural Gas Pipelines
+      Based on Actual Remaining Wall Thickness, ORNL/TM-2019/1192 (May 2019), Sect. 2.4.1, Eqs. 3-8; Kiefner, J.
+      F. and Zelenak, P. A., Comparison of the Accuracy of Nine Methods for Determining the Remaining Strength of
+      Corroded Pipe, final report to Winmar Consulting Services, 10 Oct 2002 (PHMSA R&D record, Performance of Offshore
+      Pipelines report 02-48, Section 8), Table 1, p. 6
+  hand_calculation: 'd/t = 0.8: B = sqrt((d/t/(1.1 d/t - 0.15))^2 - 1) = 0.448303, capped at 4.0 -> B = 0.448303;
+    L = 1.12 B sqrt(D t) = 1.12 x 0.448303 x 3.4641 = 1.739324 in.'
+- id: b31g-allowable-length-dt5-no-limit
+  assumed: true
+  function: digitalmodel.asset_integrity.corroded_pipe:b31g_original_allowable_length
+  call: digitalmodel.asset_integrity.corroded_pipe:b31g_original_allowable_length
+  kwargs:
+    D: 24.0
+    t: 0.5
+    d: 0.025
+  outputs:
+    L_allow: ''
+  expected:
+    L_allow: .inf
+  units:
+    D: in
+    t: in
+    d: in
+    L_allow: in
+  source:
+    type: hand_calculation
+    ref: Oland, Lower and Rose, Review of Methods for Determining the Strength of Corroded Natural Gas Pipelines
+      Based on Actual Remaining Wall Thickness, ORNL/TM-2019/1192 (May 2019), Sect. 2.4.1, Eqs. 3-8; Kiefner, J.
+      F. and Zelenak, P. A., Comparison of the Accuracy of Nine Methods for Determining the Remaining Strength of
+      Corroded Pipe, final report to Winmar Consulting Services, 10 Oct 2002 (PHMSA R&D record, Performance of Offshore
+      Pipelines report 02-48, Section 8), Table 1, p. 6
+  hand_calculation: 'd/t = 0.05: the length limit of Eq. 3 applies to depths of more than 10 % and less than 80
+    % of the wall (ORNL Sect. 2.4.1); a 5 % deep area has no length limit. The code returns 1.12 x 4 x sqrt(12)
+    = 15.52 in (conservative). ASSUMED: one source only, kept out of the score.'
+- id: b31g-allowable-length-dt85-repair
+  assumed: true
+  function: digitalmodel.asset_integrity.corroded_pipe:b31g_original_allowable_length
+  call: digitalmodel.asset_integrity.corroded_pipe:b31g_original_allowable_length
+  kwargs:
+    D: 24.0
+    t: 0.5
+    d: 0.425
+  outputs:
+    L_allow: ''
+  expected:
+    L_allow: 0.0
+  tolerance:
+    abs: 1.0e-12
+  units:
+    D: in
+    t: in
+    d: in
+    L_allow: in
+  source:
+    type: hand_calculation
+    ref: Oland, Lower and Rose, Review of Methods for Determining the Strength of Corroded Natural Gas Pipelines
+      Based on Actual Remaining Wall Thickness, ORNL/TM-2019/1192 (May 2019), Sect. 2.4.1, Eqs. 3-8; Kiefner, J.
+      F. and Zelenak, P. A., Comparison of the Accuracy of Nine Methods for Determining the Remaining Strength of
+      Corroded Pipe, final report to Winmar Consulting Services, 10 Oct 2002 (PHMSA R&D record, Performance of Offshore
+      Pipelines report 02-48, Section 8), Table 1, p. 6
+  hand_calculation: 'd/t = 0.85 > 0.80: B31G does not permit the area (ORNL Sect. 2.4.1, depth limited to 80 %);
+    no acceptable length, 0 in. ASSUMED: one source only.'
+- id: modb31g-allowable-length-inverse
+  function: digitalmodel.asset_integrity.corroded_pipe:allowable_flaw_length
+  call: digitalmodel.asset_integrity.corroded_pipe:allowable_flaw_length
+  kwargs:
+    D: 24.0
+    t: 0.5
+    d: 0.35
+    smys_psi: 52000.0
+    design_pressure_psi: 1000.0
+  outputs:
+    L: ''
+  expected:
+    L: 9.78156916727654
+  tolerance:
+    rel: 1.0e-06
+  units:
+    D: in
+    t: in
+    d: in
+    smys_psi: psi
+    design_pressure_psi: psi
+    L: in
+  source:
+    type: hand_calculation
+    ref: Oland, Lower and Rose, Review of Methods for Determining the Strength of Corroded Natural Gas Pipelines
+      Based on Actual Remaining Wall Thickness, ORNL/TM-2019/1192 (May 2019), Eqs. 10, 13 and 15 (Modified criterion
+      solved for L)
+  hand_calculation: 'Required Pf = 1.39 x 1000 = 1390 psi; P0 = 2583.33; A/A0 = 0.85 x 0.7 = 0.595; (1 - a)/(1 -
+    a/M) = Pf/P0 = 0.538065 gives M = 2.40596; 0.003375 z^2 - 0.6275 z + (M^2 - 1) = 0, smaller root z = 7.97326;
+    L = sqrt(z D t) = 9.781569 in. Bisection tolerance in the code: rel 1e-6.'
+- id: rstreng-uniform-two-point
+  function: digitalmodel.asset_integrity.corroded_pipe:rstreng_effective_area
+  call: digitalmodel.asset_integrity.corroded_pipe:rstreng_effective_area
+  kwargs:
+    D: 24.0
+    t: 0.5
+    positions_in:
+    - 0.0
+    - 10.0
+    depths_in:
+    - 0.2
+    - 0.2
+    smys_psi: 52000.0
+  outputs:
+    Pf: failure_pressure_psi
+  expected:
+    Pf: 1852.67136299346
+  tolerance:
+    rel: 1.0e-09
+  units:
+    D: in
+    t: in
+    positions_in: in
+    depths_in: in
+    smys_psi: psi
+    Pf: psi
+  source:
+    type: hand_calculation
+    ref: Oland, Lower and Rose, Review of Methods for Determining the Strength of Corroded Natural Gas Pipelines
+      Based on Actual Remaining Wall Thickness, ORNL/TM-2019/1192 (May 2019), Sect. 2.4.2.2 (Effective Area, Eq.
+      2 with Eqs. 10-11, flow SMYS + 10 ksi); Technical Toolboxes knowledge base, The Development of the Modified
+      B31G Criterion, RSTRENG (effective-area form)
+  hand_calculation: 'A uniform 0.2 in loss over 10 in, D = 24 in, t = 0.5 in, SMYS 52 ksi. Every sub-segment (x_i,
+    x_j) evaluated with trapezoid area; the lowest is x0-x1: A/A0 = 0.4, L = 10 in, M = 2.44843, Pf = 2583.333 x
+    (1 - A/A0)/(1 - A/A0/M) = 1852.671363 psi.'
+- id: rstreng-triangle-profile
+  function: digitalmodel.asset_integrity.corroded_pipe:rstreng_effective_area
+  call: digitalmodel.asset_integrity.corroded_pipe:rstreng_effective_area
+  kwargs:
+    D: 24.0
+    t: 0.5
+    positions_in:
+    - 0.0
+    - 5.0
+    - 10.0
+    depths_in:
+    - 0.0
+    - 0.3
+    - 0.0
+    smys_psi: 52000.0
+  outputs:
+    Pf: failure_pressure_psi
+  expected:
+    Pf: 2060.84373291835
+  tolerance:
+    rel: 1.0e-09
+  units:
+    D: in
+    t: in
+    positions_in: in
+    depths_in: in
+    smys_psi: psi
+    Pf: psi
+  source:
+    type: hand_calculation
+    ref: Oland, Lower and Rose, Review of Methods for Determining the Strength of Corroded Natural Gas Pipelines
+      Based on Actual Remaining Wall Thickness, ORNL/TM-2019/1192 (May 2019), Sect. 2.4.2.2 (Effective Area, Eq.
+      2 with Eqs. 10-11, flow SMYS + 10 ksi); Technical Toolboxes knowledge base, The Development of the Modified
+      B31G Criterion, RSTRENG (effective-area form)
+  hand_calculation: 'Triangular profile 0-0.3-0 in, D = 24 in, t = 0.5 in, SMYS 52 ksi. Every sub-segment (x_i,
+    x_j) evaluated with trapezoid area; the lowest is x0-x2: A/A0 = 0.3, L = 10 in, M = 2.44843, Pf = 2583.333 x
+    (1 - A/A0)/(1 - A/A0/M) = 2060.843733 psi.'
+- id: rstreng-pit-in-shallow-area
+  function: digitalmodel.asset_integrity.corroded_pipe:rstreng_effective_area
+  call: digitalmodel.asset_integrity.corroded_pipe:rstreng_effective_area
+  kwargs:
+    D: 24.0
+    t: 0.5
+    positions_in:
+    - 0.0
+    - 2.0
+    - 3.0
+    - 4.0
+    - 12.0
+    depths_in:
+    - 0.05
+    - 0.05
+    - 0.35
+    - 0.05
+    - 0.05
+    smys_psi: 52000.0
+  outputs:
+    Pf: failure_pressure_psi
+  expected:
+    Pf: 2318.45103045503
+  tolerance:
+    rel: 1.0e-09
+  units:
+    D: in
+    t: in
+    positions_in: in
+    depths_in: in
+    smys_psi: psi
+    Pf: psi
+  source:
+    type: hand_calculation
+    ref: Oland, Lower and Rose, Review of Methods for Determining the Strength of Corroded Natural Gas Pipelines
+      Based on Actual Remaining Wall Thickness, ORNL/TM-2019/1192 (May 2019), Sect. 2.4.2.2 (Effective Area, Eq.
+      2 with Eqs. 10-11, flow SMYS + 10 ksi); Technical Toolboxes knowledge base, The Development of the Modified
+      B31G Criterion, RSTRENG (effective-area form)
+  hand_calculation: 'A 0.35 in pit inside a 0.05 in area, D = 24 in, t = 0.5 in, SMYS 52 ksi. Every sub-segment
+    (x_i, x_j) evaluated with trapezoid area; the lowest is x0-x4: A/A0 = 0.15, L = 12 in, M = 2.83619, Pf = 2583.333
+    x (1 - A/A0)/(1 - A/A0/M) = 2318.451030 psi.'
+- id: rstreng-through-wall-zero
+  function: digitalmodel.asset_integrity.corroded_pipe:rstreng_effective_area
+  call: digitalmodel.asset_integrity.corroded_pipe:rstreng_effective_area
+  kwargs:
+    D: 24.0
+    t: 0.5
+    positions_in:
+    - 0.0
+    - 10.0
+    depths_in:
+    - 0.5
+    - 0.5
+    smys_psi: 52000.0
+  outputs:
+    Pf: failure_pressure_psi
+  expected:
+    Pf: 0.0
+  tolerance:
+    abs: 0.01
+  units:
+    D: in
+    t: in
+    positions_in: in
+    depths_in: in
+    smys_psi: psi
+    Pf: psi
+  source:
+    type: hand_calculation
+    ref: Oland, Lower and Rose, Review of Methods for Determining the Strength of Corroded Natural Gas Pipelines
+      Based on Actual Remaining Wall Thickness, ORNL/TM-2019/1192 (May 2019), Sect. 2.4.2.2 (Effective Area, Eq.
+      2 with Eqs. 10-11, flow SMYS + 10 ksi); Technical Toolboxes knowledge base, The Development of the Modified
+      B31G Criterion, RSTRENG (effective-area form)
+  hand_calculation: 'Full-wall loss over 10 in: A/A0 = 1, so (1 - A/A0) = 0 and Pf = 0 psi (through-wall, leaks).'
+- id: rstreng-nan-depth-refused
+  function: digitalmodel.asset_integrity.corroded_pipe:rstreng_effective_area
+  call: digitalmodel.asset_integrity.corroded_pipe:rstreng_effective_area
+  kwargs:
+    D: 24.0
+    t: 0.5
+    positions_in:
+    - 0.0
+    - 5.0
+    - 10.0
+    depths_in:
+    - 0.1
+    - .nan
+    - 0.1
+    smys_psi: 52000.0
+  raises: ValueError
+  expected:
+    error: ValueError
+  units:
+    D: in
+    t: in
+    positions_in: in
+    depths_in: in
+    smys_psi: psi
+    error: '-'
+  source:
+    type: hand_calculation
+    ref: Oland, Lower and Rose, Review of Methods for Determining the Strength of Corroded Natural Gas Pipelines
+      Based on Actual Remaining Wall Thickness, ORNL/TM-2019/1192 (May 2019), Sect. 2.4.2.2 (Effective Area, Eq.
+      2 with Eqs. 10-11, flow SMYS + 10 ksi); Technical Toolboxes knowledge base, The Development of the Modified
+      B31G Criterion, RSTRENG (effective-area form)
+  hand_calculation: A NaN reading leaves the effective area undefined; the profile must be refused.
+- id: dnv-q-factor
+  function: digitalmodel.asset_integrity.dnv_rp_f101:length_correction_factor
+  call: digitalmodel.asset_integrity.dnv_rp_f101:length_correction_factor
+  kwargs:
+    D: 20.0
+    t: 0.5
+    L: 10.0
+  outputs:
+    Q: ''
+  expected:
+    Q: 2.02484567313166
+  tolerance:
+    rel: 1.0e-09
+  units:
+    D: in
+    t: in
+    L: in
+    Q: '-'
+  source:
+    type: hand_calculation
+    ref: Kiefner, J. F. and Zelenak, P. A., Comparison of the Accuracy of Nine Methods for Determining the Remaining
+      Strength of Corroded Pipe, final report to Winmar Consulting Services, 10 Oct 2002 (PHMSA R&D record, Performance
+      of Offshore Pipelines report 02-48, Section 8), Table 1, p. 6 ('DNV 2000' equation, Pf and Q), checked against
+      the 149 rows of Table 1; DNV-RP-F101 Part B single-defect capacity
+  hand_calculation: Q = sqrt(1 + 0.31 x 10^2/(20 x 0.5)) = sqrt(4.1) = 2.0248457.
+- id: dnv-zero-depth-intact
+  function: digitalmodel.asset_integrity.dnv_rp_f101:dnv_f101_single_defect
+  call: digitalmodel.asset_integrity.dnv_rp_f101:dnv_f101_single_defect
+  kwargs:
+    D: 20.0
+    t: 0.5
+    d: 0.0
+    L: 0.0
+    smts_psi: 77500.0
+  outputs:
+    Pf: capacity_pressure_psi
+    P0: intact_pressure_psi
+  expected:
+    Pf: 3974.35897435897
+    P0: 3974.35897435897
+  tolerance:
+    rel: 1.0e-09
+  units:
+    D: in
+    t: in
+    d: in
+    L: in
+    smts_psi: psi
+    Pf: psi
+    P0: psi
+  source:
+    type: hand_calculation
+    ref: Kiefner, J. F. and Zelenak, P. A., Comparison of the Accuracy of Nine Methods for Determining the Remaining
+      Strength of Corroded Pipe, final report to Winmar Consulting Services, 10 Oct 2002 (PHMSA R&D record, Performance
+      of Offshore Pipelines report 02-48, Section 8), Table 1, p. 6 ('DNV 2000' equation, Pf and Q), checked against
+      the 149 rows of Table 1; DNV-RP-F101 Part B single-defect capacity
+  hand_calculation: 'd = 0: Pf = 2 t fu/(D - t) = 2 x 0.5 x 77500/19.5 = 3974.359 psi.'
+- id: dnv-numpy-int-inputs
+  function: digitalmodel.asset_integrity.dnv_rp_f101:dnv_f101_single_defect
+  call: digitalmodel.asset_integrity.dnv_rp_f101:dnv_f101_single_defect
+  kwargs:
+    D:
+      new: numpy:int64
+      args:
+      - 20
+    t: 0.5
+    d: 0.25
+    L:
+      new: numpy:int64
+      args:
+      - 10
+    smts_psi:
+      new: numpy:int64
+      args:
+      - 77500
+  outputs:
+    Pf: capacity_pressure_psi
+  expected:
+    Pf: 2638.77968587314
+  tolerance:
+    rel: 1.0e-09
+  units:
+    D: in
+    t: in
+    d: in
+    L: in
+    smts_psi: psi
+    Pf: psi
+  source:
+    type: hand_calculation
+    ref: Kiefner, J. F. and Zelenak, P. A., Comparison of the Accuracy of Nine Methods for Determining the Remaining
+      Strength of Corroded Pipe, final report to Winmar Consulting Services, 10 Oct 2002 (PHMSA R&D record, Performance
+      of Offshore Pipelines report 02-48, Section 8), Table 1, p. 6 ('DNV 2000' equation, Pf and Q), checked against
+      the 149 rows of Table 1; DNV-RP-F101 Part B single-defect capacity
+  hand_calculation: 'numpy.int64 D, L, SMTS: Q = sqrt(1 + 0.31 L^2/(D t)) = 2.02485; 2 t fu/(D - t) = 3974.36; d/t
+    = 0.5; Pf = 3974.36 x (1 - d/t)/(1 - d/(t Q)) = 3974.36 x 0.663951 = 2638.779686 psi.'
+- id: dnv-depth-at-085-limit
+  function: digitalmodel.asset_integrity.dnv_rp_f101:dnv_f101_single_defect
+  call: digitalmodel.asset_integrity.dnv_rp_f101:dnv_f101_single_defect
+  kwargs:
+    D: 20.0
+    t: 0.5
+    d: 0.425
+    L: 10.0
+    smts_psi: 77500.0
+  outputs:
+    Pf: capacity_pressure_psi
+  expected:
+    Pf: 1027.47072531469
+  tolerance:
+    rel: 1.0e-09
+  units:
+    D: in
+    t: in
+    d: in
+    L: in
+    smts_psi: psi
+    Pf: psi
+  source:
+    type: hand_calculation
+    ref: Kiefner, J. F. and Zelenak, P. A., Comparison of the Accuracy of Nine Methods for Determining the Remaining
+      Strength of Corroded Pipe, final report to Winmar Consulting Services, 10 Oct 2002 (PHMSA R&D record, Performance
+      of Offshore Pipelines report 02-48, Section 8), Table 1, p. 6 ('DNV 2000' equation, Pf and Q), checked against
+      the 149 rows of Table 1; DNV-RP-F101 Part B single-defect capacity
+  hand_calculation: 'd/t = 0.85 (the validity limit): Q = sqrt(1 + 0.31 L^2/(D t)) = 2.02485; 2 t fu/(D - t) = 3974.36;
+    d/t = 0.85; Pf = 3974.36 x (1 - d/t)/(1 - d/(t Q)) = 3974.36 x 0.258525 = 1027.470725 psi.'
+- id: dnv-through-wall-zero-capacity
+  function: digitalmodel.asset_integrity.dnv_rp_f101:dnv_f101_single_defect
+  call: digitalmodel.asset_integrity.dnv_rp_f101:dnv_f101_single_defect
+  kwargs:
+    D: 20.0
+    t: 0.5
+    d: 0.5
+    L: 10.0
+    smts_psi: 77500.0
+  outputs:
+    Pf: capacity_pressure_psi
+  expected:
+    Pf: 0.0
+  tolerance:
+    abs: 0.01
+  units:
+    D: in
+    t: in
+    d: in
+    L: in
+    smts_psi: psi
+    Pf: psi
+  source:
+    type: hand_calculation
+    ref: Kiefner, J. F. and Zelenak, P. A., Comparison of the Accuracy of Nine Methods for Determining the Remaining
+      Strength of Corroded Pipe, final report to Winmar Consulting Services, 10 Oct 2002 (PHMSA R&D record, Performance
+      of Offshore Pipelines report 02-48, Section 8), Table 1, p. 6 ('DNV 2000' equation, Pf and Q), checked against
+      the 149 rows of Table 1; DNV-RP-F101 Part B single-defect capacity
+  hand_calculation: 'd = t (through wall): the factor (1 - d/t) is 0, so Pf = 3974.36 x 0/(1 - 1/2.0248) = 0 psi;
+    a through-wall defect has no burst capacity (it leaks).'
+- id: dnv-nan-strength-refused
+  function: digitalmodel.asset_integrity.dnv_rp_f101:dnv_f101_single_defect
+  call: digitalmodel.asset_integrity.dnv_rp_f101:dnv_f101_single_defect
+  kwargs:
+    D: 20.0
+    t: 0.5
+    d: 0.2
+    L: 5.0
+    smts_psi: .nan
+  raises: ValueError
+  expected:
+    error: ValueError
+  units:
+    D: in
+    t: in
+    d: in
+    L: in
+    smts_psi: psi
+    error: '-'
+  source:
+    type: hand_calculation
+    ref: Kiefner, J. F. and Zelenak, P. A., Comparison of the Accuracy of Nine Methods for Determining the Remaining
+      Strength of Corroded Pipe, final report to Winmar Consulting Services, 10 Oct 2002 (PHMSA R&D record, Performance
+      of Offshore Pipelines report 02-48, Section 8), Table 1, p. 6 ('DNV 2000' equation, Pf and Q), checked against
+      the 149 rows of Table 1; DNV-RP-F101 Part B single-defect capacity
+  hand_calculation: 'NaN tensile strength: no capacity can be computed; ValueError expected, not NaN.'
+- id: dnv-mcp-corrosion-capacity-50c
+  function: digitalmodel.asset_integrity.dnv_rp_f101:dnv_f101_single_defect
+  call: digitalmodel.asset_integrity.dnv_rp_f101:dnv_f101_single_defect
+  kwargs:
+    D: 22.0
+    t: 0.5
+    d: 0.177
+    L: 7.3
+    smts_psi: 70400.0
+    temperature_c: 50.0
+  outputs:
+    Pf: capacity_pressure_psi
+    fu: details.f_u_psi
+  expected:
+    Pf: 2725.19585713164
+    fu: 70400.0
+  tolerance:
+    rel: 1.0e-09
+  units:
+    D: in
+    t: in
+    d: in
+    L: in
+    smts_psi: psi
+    temperature_c: degC
+    smts_derating_psi: psi
+    Pf: psi
+    fu: psi
+  source:
+    type: hand_calculation
+    ref: Kiefner, J. F. and Zelenak, P. A., Comparison of the Accuracy of Nine Methods for Determining the Remaining
+      Strength of Corroded Pipe, final report to Winmar Consulting Services, 10 Oct 2002 (PHMSA R&D record, Performance
+      of Offshore Pipelines report 02-48, Section 8), Table 1, p. 6 ('DNV 2000' equation, Pf and Q), checked against
+      the 149 rows of Table 1; DNV-RP-F101 Part B single-defect capacity
+  hand_calculation: 'Arguments of the Deckhand MCP tool corrosion_capacity (22 in x 0.5 in, d 0.177 in, L 7.3 in,
+    SMTS 70.4 ksi, 50 degC): fu = 70400 psi; Q = sqrt(1 + 0.31 L^2/(D t)) = 1.58171; 2 t fu/(D - t) = 3274.42; d/t
+    = 0.354; Pf = 3274.42 x (1 - d/t)/(1 - d/(t Q)) = 3274.42 x 0.832269 = 2725.195857 psi.'
+- id: dnv-mcp-corrosion-capacity-100c-derated
+  function: digitalmodel.asset_integrity.dnv_rp_f101:dnv_f101_single_defect
+  call: digitalmodel.asset_integrity.dnv_rp_f101:dnv_f101_single_defect
+  kwargs:
+    D: 22.0
+    t: 0.5
+    d: 0.177
+    L: 7.3
+    smts_psi: 70400.0
+    temperature_c: 100.0
+    smts_derating_psi: 4000.0
+  outputs:
+    Pf: capacity_pressure_psi
+    fu: details.f_u_psi
+  expected:
+    Pf: 2570.35518343098
+    fu: 66400.0
+  tolerance:
+    rel: 1.0e-09
+  units:
+    D: in
+    t: in
+    d: in
+    L: in
+    smts_psi: psi
+    temperature_c: degC
+    smts_derating_psi: psi
+    Pf: psi
+    fu: psi
+  source:
+    type: hand_calculation
+    ref: Kiefner, J. F. and Zelenak, P. A., Comparison of the Accuracy of Nine Methods for Determining the Remaining
+      Strength of Corroded Pipe, final report to Winmar Consulting Services, 10 Oct 2002 (PHMSA R&D record, Performance
+      of Offshore Pipelines report 02-48, Section 8), Table 1, p. 6 ('DNV 2000' equation, Pf and Q), checked against
+      the 149 rows of Table 1; DNV-RP-F101 Part B single-defect capacity
+  hand_calculation: 'Arguments of the Deckhand MCP tool corrosion_capacity (22 in x 0.5 in, d 0.177 in, L 7.3 in,
+    SMTS 70.4 ksi, 100 degC, SMTS reduced by 4000 psi): fu = 66400 psi; Q = sqrt(1 + 0.31 L^2/(D t)) = 1.58171;
+    2 t fu/(D - t) = 3088.37; d/t = 0.354; Pf = 3088.37 x (1 - d/t)/(1 - d/(t Q)) = 3088.37 x 0.832269 = 2570.355183
+    psi.'
+- id: dnv-above-50c-needs-derating
+  assumed: true
+  function: digitalmodel.asset_integrity.dnv_rp_f101:dnv_f101_single_defect
+  call: digitalmodel.asset_integrity.dnv_rp_f101:dnv_f101_single_defect
+  kwargs:
+    D: 22.0
+    t: 0.5
+    d: 0.177
+    L: 7.3
+    smts_psi: 70400.0
+    temperature_c: 100.0
+  raises: ValueError
+  expected:
+    error: ValueError
+  units:
+    D: in
+    t: in
+    d: in
+    L: in
+    smts_psi: psi
+    temperature_c: degC
+    error: '-'
+  source:
+    type: standard
+    ref: DNV-RP-F101 (Oct 2010) Sec. 2.6, tensile strength reduced above 50 degC
+  hand_calculation: 'At 100 degC the tensile strength must be reduced and the reduction is material data, so a missing
+    value is refused. ASSUMED: the clause could not be read in a second public source.'
+- id: dnv-partb-safe-pressure-default-f
+  assumed: true
+  function: digitalmodel.asset_integrity.dnv_rp_f101:dnv_f101_single_defect
+  call: digitalmodel.asset_integrity.dnv_rp_f101:dnv_f101_single_defect
+  kwargs:
+    D: 20.0
+    t: 0.5
+    d: 0.25
+    L: 10.0
+    smts_psi: 77500.0
+  outputs:
+    P_sw: allowable_pressure_psi
+  expected:
+    P_sw: 1709.92923644579
+  tolerance:
+    rel: 1.0e-09
+  units:
+    D: in
+    t: in
+    d: in
+    L: in
+    smts_psi: psi
+    P_sw: psi
+  source:
+    type: standard
+    ref: DNV-RP-F101 (Oct 2010) Sec. 8.2, F = F1 F2, F1 = 0.9, F2 = design factor 0.72
+  hand_calculation: 'Q = sqrt(1 + 0.31 L^2/(D t)) = 2.02485; 2 t fu/(D - t) = 3974.36; d/t = 0.5; Pf = 3974.36 x
+    (1 - d/t)/(1 - d/(t Q)) = 3974.36 x 0.663951 = 2638.779686 psi; P_sw = 0.9 x 0.72 x Pf = 1709.929236 psi. ASSUMED:
+    F1 not confirmed in a second public source.'
+- id: dnv-interacting-gap-1in
+  assumed: true
+  function: digitalmodel.asset_integrity.dnv_rp_f101:dnv_f101_interacting
+  call: digitalmodel.asset_integrity.dnv_rp_f101:dnv_f101_interacting
+  kwargs:
+    D: 20.0
+    t: 0.5
+    defects:
+    - - 0.0
+      - 4.0
+      - 0.2
+    - - 5.0
+      - 4.0
+      - 0.1
+    smts_psi: 77500.0
+  outputs:
+    Pf: capacity_pressure_psi
+  expected:
+    Pf: 3398.13900761889
+  tolerance:
+    rel: 1.0e-09
+  units:
+    D: in
+    t: in
+    defects: in (start, length, depth)
+    smts_psi: psi
+    Pf: psi
+  source:
+    type: standard
+    ref: DNV-RP-F101 (Oct 2010) Part B Sec. 8.3, interacting defects (axial spacing limit 2 sqrt(D t), combined
+      length and length-weighted depth)
+  hand_calculation: 'Limit 2 sqrt(D t) = 6.32456 in. Governing candidate: combined 0-1: L = 9, d = 0.133333; Pf
+    = 3398.139008 psi. ASSUMED: the interaction rule could not be confirmed in a second public source.'
+- id: dnv-interacting-gap-7in-no-interaction
+  assumed: true
+  function: digitalmodel.asset_integrity.dnv_rp_f101:dnv_f101_interacting
+  call: digitalmodel.asset_integrity.dnv_rp_f101:dnv_f101_interacting
+  kwargs:
+    D: 20.0
+    t: 0.5
+    defects:
+    - - 0.0
+      - 4.0
+      - 0.2
+    - - 11.0
+      - 4.0
+      - 0.1
+    smts_psi: 77500.0
+  outputs:
+    Pf: capacity_pressure_psi
+  expected:
+    Pf: 3543.44620984623
+  tolerance:
+    rel: 1.0e-09
+  units:
+    D: in
+    t: in
+    defects: in (start, length, depth)
+    smts_psi: psi
+    Pf: psi
+  source:
+    type: standard
+    ref: DNV-RP-F101 (Oct 2010) Part B Sec. 8.3, interacting defects (axial spacing limit 2 sqrt(D t), combined
+      length and length-weighted depth)
+  hand_calculation: 'Limit 2 sqrt(D t) = 6.32456 in. Governing candidate: single; Pf = 3543.446210 psi. ASSUMED:
+    the interaction rule could not be confirmed in a second public source.'
+- id: ffs-level1-mawp-design-factor
+  function: digitalmodel.asset_integrity.rsf_calculations:check_ffs_level1
+  call: digitalmodel.asset_integrity.rsf_calculations:check_ffs_level1
+  kwargs:
+    t_measured: 0.3
+    t_required: 0.25
+    t_nominal: 0.312
+    design_pressure_psi: 1200.0
+    smys_psi: 52000.0
+    outer_diameter_in: 20.0
+  outputs:
+    mawp: mawp_psi
+  expected:
+    mawp: 1123.2
+  tolerance:
+    rel: 1.0e-09
+  units:
+    t_measured: in
+    t_required: in
+    t_nominal: in
+    design_pressure_psi: psi
+    smys_psi: psi
+    outer_diameter_in: in
+    mawp: psi
+  source:
+    type: standard
+    ref: 49 CFR 192.105 (design formula P = (2 S t / D) F E T) and 192.111 (design factor F by class); Oland, Lower
+      and Rose, Review of Methods for Determining the Strength of Corroded Natural Gas Pipelines Based on Actual
+      Remaining Wall Thickness, ORNL/TM-2019/1192 (May 2019), Sect. 2.4.1 (P = 2 S t F T / D)
+  hand_calculation: 'Re-rated pressure of a 20 in X52 pipe with 0.30 in remaining, most lenient code factor (class
+    1, F = 0.72, E = T = 1): P = 2 x 52000 x 0.30/20 x 0.72 = 1123.2 psi. 2 S t/D alone (1560 psi) is the pressure
+    at which hoop stress reaches SMYS, not an allowable pressure.'
+- id: ffs-calculate-rsf-ratios
+  function: digitalmodel.asset_integrity.rsf_calculations:calculate_rsf
+  call: digitalmodel.asset_integrity.rsf_calculations:calculate_rsf
+  kwargs:
+    t_measured: 0.45
+    t_required: 0.4
+    t_nominal: 0.5
+  outputs:
+    rsf: rsf
+    rsf_refined: rsf_refined
+    loss: metal_loss_fraction
+  expected:
+    rsf: 0.9
+    rsf_refined: 1.125
+    loss: 0.1
+  tolerance:
+    rel: 1.0e-09
+  units:
+    t_measured: in
+    t_required: in
+    t_nominal: in
+    rsf: '-'
+    rsf_refined: '-'
+    loss: '-'
+  source:
+    type: hand_calculation
+    ref: Closed form of the ratios the function defines (thickness ratios)
+  hand_calculation: 0.45/0.50 = 0.9; 0.45/0.40 = 1.125; (0.50 - 0.45)/0.50 = 0.1.
+- id: remaining-life-linear
+  function: digitalmodel.asset_integrity.rsf_calculations:remaining_life
+  call: digitalmodel.asset_integrity.rsf_calculations:remaining_life
+  kwargs:
+    t_current: 0.45
+    t_minimum: 0.3
+    corrosion_rate_in_per_yr: 0.01
+    reference_date:
+      new: datetime:date
+      args:
+      - 2026
+      - 1
+      - 1
+  outputs:
+    years: remaining_years
+    date: inspection_date
+  expected:
+    years: 15.0
+    date: '2040-12-28'
+  tolerance:
+    rel: 1.0e-09
+  units:
+    t_current: in
+    t_minimum: in
+    corrosion_rate_in_per_yr: in/yr
+    model: '-'
+    power_law_exponent: '-'
+    reference_date: date
+    years: yr
+    date: '-'
+    below: '-'
+  source:
+    type: hand_calculation
+    ref: 'Closed form of the stated loss model: linear life = (t_now - t_min)/rate; power law loss (k/n) t^n gives
+      t = (n margin/k)^(1/n)'
+  hand_calculation: (0.45 - 0.30)/0.01 = 15 yr; date = 1 Jan 2026 + int(15 x 365) = 5475 days = 28 Dec 2040.
+- id: remaining-life-power-law-n2
+  function: digitalmodel.asset_integrity.rsf_calculations:remaining_life
+  call: digitalmodel.asset_integrity.rsf_calculations:remaining_life
+  kwargs:
+    t_current: 0.45
+    t_minimum: 0.3
+    corrosion_rate_in_per_yr: 0.01
+    model: power_law
+    power_law_exponent: 2.0
+    reference_date:
+      new: datetime:date
+      args:
+      - 2026
+      - 1
+      - 1
+  outputs:
+    years: remaining_years
+  expected:
+    years: 5.47722557505166
+  tolerance:
+    rel: 1.0e-09
+  units:
+    t_current: in
+    t_minimum: in
+    corrosion_rate_in_per_yr: in/yr
+    model: '-'
+    power_law_exponent: '-'
+    reference_date: date
+    years: yr
+    date: '-'
+    below: '-'
+  source:
+    type: hand_calculation
+    ref: 'Closed form of the stated loss model: linear life = (t_now - t_min)/rate; power law loss (k/n) t^n gives
+      t = (n margin/k)^(1/n)'
+  hand_calculation: t = (2 x 0.15/0.01)^(1/2) = sqrt(30) = 5.4772256 yr.
+- id: remaining-life-power-law-n05
+  function: digitalmodel.asset_integrity.rsf_calculations:remaining_life
+  call: digitalmodel.asset_integrity.rsf_calculations:remaining_life
+  kwargs:
+    t_current: 0.45
+    t_minimum: 0.3
+    corrosion_rate_in_per_yr: 0.05
+    model: power_law
+    power_law_exponent: 0.5
+    reference_date:
+      new: datetime:date
+      args:
+      - 2026
+      - 1
+      - 1
+  outputs:
+    years: remaining_years
+  expected:
+    years: 2.25
+  tolerance:
+    rel: 1.0e-09
+  units:
+    t_current: in
+    t_minimum: in
+    corrosion_rate_in_per_yr: in/yr
+    model: '-'
+    power_law_exponent: '-'
+    reference_date: date
+    years: yr
+    date: '-'
+    below: '-'
+  source:
+    type: hand_calculation
+    ref: 'Closed form of the stated loss model: linear life = (t_now - t_min)/rate; power law loss (k/n) t^n gives
+      t = (n margin/k)^(1/n)'
+  hand_calculation: 'Decelerating loss: t = (0.5 x 0.15/0.05)^2 = 1.5^2 = 2.25 yr.'
+- id: remaining-life-already-below
+  function: digitalmodel.asset_integrity.rsf_calculations:remaining_life
+  call: digitalmodel.asset_integrity.rsf_calculations:remaining_life
+  kwargs:
+    t_current: 0.28
+    t_minimum: 0.3
+    corrosion_rate_in_per_yr: 0.01
+  outputs:
+    years: remaining_years
+    below: already_below_minimum
+  expected:
+    years: 0.0
+    below: true
+  tolerance:
+    abs: 0.0
+  units:
+    t_current: in
+    t_minimum: in
+    corrosion_rate_in_per_yr: in/yr
+    model: '-'
+    power_law_exponent: '-'
+    reference_date: date
+    years: yr
+    date: '-'
+    below: '-'
+  source:
+    type: hand_calculation
+    ref: 'Closed form of the stated loss model: linear life = (t_now - t_min)/rate; power law loss (k/n) t^n gives
+      t = (n margin/k)^(1/n)'
+  hand_calculation: 't_now 0.28 < t_min 0.30: no remaining life, flagged below minimum.'
+- id: remaining-life-nan-rate-refused
+  function: digitalmodel.asset_integrity.rsf_calculations:remaining_life
+  call: digitalmodel.asset_integrity.rsf_calculations:remaining_life
+  kwargs:
+    t_current: 0.45
+    t_minimum: 0.3
+    corrosion_rate_in_per_yr: .nan
+  raises: ValueError
+  expected:
+    error: ValueError
+  units:
+    t_current: in
+    t_minimum: in
+    corrosion_rate_in_per_yr: in/yr
+    model: '-'
+    power_law_exponent: '-'
+    reference_date: date
+    years: yr
+    date: '-'
+    below: '-'
+    error: '-'
+  source:
+    type: hand_calculation
+    ref: 'Closed form of the stated loss model: linear life = (t_now - t_min)/rate; power law loss (k/n) t^n gives
+      t = (n margin/k)^(1/n)'
+  hand_calculation: A NaN rate gives no life; ValueError expected.
+- id: api579-part5-rsf-lambda1p57
+  assumed: true
+  function: digitalmodel.asset_integrity.circumferential_defect:api579_part5_longitudinal_rsf
+  call: digitalmodel.asset_integrity.circumferential_defect:api579_part5_longitudinal_rsf
+  kwargs:
+    D: 48.0
+    Tc: 0.5
+    s: 6.0
+    tmm: 0.3
+    MAWP_psi: 500.0
+  outputs:
+    rsf: rsf
+    Mt: folias_Mt
+    MAWPr: mawp_reduced_psi
+  expected:
+    rsf: 0.833902358727995
+    Mt: 1.42606917392867
+    MAWPr: 463.279088182219
+  tolerance:
+    rel: 1.0e-09
+  units:
+    D: in
+    Tc: in
+    s: in
+    tmm: in
+    MAWP_psi: psi
+    rsf: '-'
+    Mt: '-'
+    MAWPr: psi
+  source:
+    type: standard
+    ref: API 579-1/ASME FFS-1 Part 5, longitudinal extent Level 1 (lambda, Mt polynomial for cylinders, RSF, MAWPr)
+  hand_calculation: 'lambda = 1.285 x 6/sqrt(48 x 0.5) = 1.5738; Mt (10th-order polynomial) = 1.42607; Rt = 0.3/0.5
+    = 0.6; RSF = Rt/(1 - (1 - Rt)/Mt) = 0.833902 < 0.9, MAWPr = 500 x RSF/0.9 = 463.279 psi. ASSUMED: the Mt coefficients
+    could not be read in a public source.'
+- id: api579-part5-rsf-no-loss
+  function: digitalmodel.asset_integrity.circumferential_defect:api579_part5_longitudinal_rsf
+  call: digitalmodel.asset_integrity.circumferential_defect:api579_part5_longitudinal_rsf
+  kwargs:
+    D: 48.0
+    Tc: 0.5
+    s: 6.0
+    tmm: 0.5
+  outputs:
+    rsf: rsf
+    ok: acceptable
+  expected:
+    rsf: 1.0
+    ok: true
+  tolerance:
+    rel: 1.0e-12
+  units:
+    D: in
+    Tc: in
+    s: in
+    tmm: in
+    rsf: '-'
+    ok: '-'
+  source:
+    type: hand_calculation
+    ref: 'Folias-form RSF (1 - d/t)/(1 - (d/t)/M): Kiefner, J. F. and Zelenak, P. A., Comparison of the Accuracy
+      of Nine Methods for Determining the Remaining Strength of Corroded Pipe, final report to Winmar Consulting
+      Services, 10 Oct 2002 (PHMSA R&D record, Performance of Offshore Pipelines report 02-48, Section 8), Table
+      1, p. 6 (API RP 579 Level 1); Oland, Lower and Rose, Review of Methods for Determining the Strength of Corroded
+      Natural Gas Pipelines Based on Actual Remaining Wall Thickness, ORNL/TM-2019/1192 (May 2019), Eq. 2'
+  hand_calculation: 'tmm = Tc: Rt = 1 so RSF = 1/(1 - 0) = 1 for any Mt; acceptable (RSF >= 0.9).'
+- id: api579-part5-rsf-nan-refused
+  function: digitalmodel.asset_integrity.circumferential_defect:api579_part5_longitudinal_rsf
+  call: digitalmodel.asset_integrity.circumferential_defect:api579_part5_longitudinal_rsf
+  kwargs:
+    D: 48.0
+    Tc: 0.5
+    s: .nan
+    tmm: 0.3
+  raises: ValueError
+  expected:
+    error: ValueError
+  units:
+    D: in
+    Tc: in
+    s: in
+    tmm: in
+    error: '-'
+  source:
+    type: hand_calculation
+    ref: 'Input domain: a NaN length has no shell parameter'
+  hand_calculation: 's = NaN: lambda undefined; ValueError expected.'
+- id: api579-part5-circ-netsection
+  function: digitalmodel.asset_integrity.circumferential_defect:api579_part5_circumferential_netsection
+  call: digitalmodel.asset_integrity.circumferential_defect:api579_part5_circumferential_netsection
+  kwargs:
+    Dm: 20.0
+    t: 0.5
+    d: 0.25
+    c: 10.0
+    sigma_flow_psi: 60000.0
+    s: 4.0
+  outputs:
+    rsf: rsf_netsection
+    allow: allowable_axial_stress_psi
+    screen: level1_screen_ok
+  expected:
+    rsf: 0.920422528454052
+    allow: 55225.3517072431
+    screen: false
+  tolerance:
+    rel: 1.0e-09
+  units:
+    Dm: in
+    t: in
+    d: in
+    c: in
+    sigma_flow_psi: psi
+    s: in
+    rsf: '-'
+    allow: psi
+    screen: '-'
+  source:
+    type: hand_calculation
+    ref: 'Net-section area balance of a thin ring: lost area d c over full area pi Dm t'
+  hand_calculation: 'RSF = 1 - (d/t)(c/(pi Dm)) = 1 - 0.5 x 10/62.83185 = 0.92042253; allowable = 55225.3517 psi;
+    screen c <= 2 s: 10 <= 8 is false.'
+- id: cyl-hoop-limits
+  function: digitalmodel.asset_integrity.cylinder_pressure_limits:hoop_pressure_limits
+  call: digitalmodel.asset_integrity.cylinder_pressure_limits:hoop_pressure_limits
+  kwargs:
+    inputs:
+      new: digitalmodel.asset_integrity.cylinder_pressure_limits:CylinderPressureInputs
+      kwargs:
+        inner_radius_m: 1.0
+        wall_thickness_m: 0.025
+        pressure_pa: 2000000.0
+        allowable_stress_pa: 138000000.0
+        joint_efficiency_ratio: 1.0
+        supplemental_thickness_m: 0.0
+        longitudinal_pressure_coefficient_ratio: 0.4
+  outputs:
+    p_rat: rational_pressure_limit_pa
+    t_rat: rational_required_thickness_m
+    p_thick: thick_pressure_limit_pa
+    t_thick: thick_required_thickness_m
+  expected:
+    p_rat: 3399014.77832512
+    t_rat: 0.0146198830409357
+    p_thick: 3407580.53747127
+    t_thick: 0.014598282763291
+  tolerance:
+    rel: 1.0e-09
+  units:
+    inputs: SI (m, Pa)
+    p_rat: Pa
+    t_rat: m
+    p_thick: Pa
+    t_thick: m
+  source:
+    type: hand_calculation
+    ref: 'Thin and thick cylinder equations stated in the module (API 579-1 Annex 2C form): hoop p = S E t/(R +
+      0.6 t) and S E ln(1 + t/R); longitudinal p = 2 S E h/(R - 0.4 h) and S E((1 + h/R)^2 - 1)'
+  hand_calculation: 'R 1 m, t 25 mm, S 138 MPa, E 1, p 2 MPa: 138e6 x 0.025/1.015 = 3.39901e+06 Pa; t = 2e6/(138e6
+    - 1.2e6) = 0.0146199 m; 138e6 ln(1.025) = 3.40758e+06 Pa; t = expm1(2/138) = 0.0145983 m.'
+- id: cyl-longitudinal-limits
+  function: digitalmodel.asset_integrity.cylinder_pressure_limits:longitudinal_pressure_limits
+  call: digitalmodel.asset_integrity.cylinder_pressure_limits:longitudinal_pressure_limits
+  kwargs:
+    inputs:
+      new: digitalmodel.asset_integrity.cylinder_pressure_limits:CylinderPressureInputs
+      kwargs:
+        inner_radius_m: 1.0
+        wall_thickness_m: 0.025
+        pressure_pa: 2000000.0
+        allowable_stress_pa: 138000000.0
+        joint_efficiency_ratio: 1.0
+        supplemental_thickness_m: 0.0
+        longitudinal_pressure_coefficient_ratio: 0.4
+  outputs:
+    p_rat: rational_pressure_limit_pa
+    t_rat: rational_required_thickness_m
+    p_thick: thick_pressure_limit_pa
+    t_thick: thick_required_thickness_m
+  expected:
+    p_rat: 6969696.96969697
+    t_rat: 0.00722543352601156
+    p_thick: 6986249.99999999
+    t_thick: 0.00722031037066984
+  tolerance:
+    rel: 1.0e-09
+  units:
+    inputs: SI (m, Pa)
+    p_rat: Pa
+    t_rat: m
+    p_thick: Pa
+    t_thick: m
+  source:
+    type: hand_calculation
+    ref: 'Thin and thick cylinder equations stated in the module (API 579-1 Annex 2C form): hoop p = S E t/(R +
+      0.6 t) and S E ln(1 + t/R); longitudinal p = 2 S E h/(R - 0.4 h) and S E((1 + h/R)^2 - 1)'
+  hand_calculation: 2 x 138e6 x 0.025/0.99 = 6.9697e+06 Pa; t = 2e6/(276e6 + 0.8e6) = 0.00722543 m; 138e6 (1.025^2
+    - 1) = 6.98625e+06 Pa; t = sqrt(1 + 2/138) - 1 = 0.00722031 m.
+- id: cyl-hoop-numpy-int-inputs
+  function: digitalmodel.asset_integrity.cylinder_pressure_limits:hoop_pressure_limits
+  call: digitalmodel.asset_integrity.cylinder_pressure_limits:hoop_pressure_limits
+  kwargs:
+    inputs:
+      new: digitalmodel.asset_integrity.cylinder_pressure_limits:CylinderPressureInputs
+      kwargs:
+        inner_radius_m:
+          new: numpy:int64
+          args:
+          - 1
+        wall_thickness_m: 0.025
+        pressure_pa:
+          new: numpy:int64
+          args:
+          - 2000000
+        allowable_stress_pa:
+          new: numpy:int64
+          args:
+          - 138000000
+        joint_efficiency_ratio: 1.0
+        supplemental_thickness_m: 0.0
+        longitudinal_pressure_coefficient_ratio: 0.4
+  outputs:
+    p_rat: rational_pressure_limit_pa
+  expected:
+    p_rat: 3399014.77832512
+  tolerance:
+    rel: 1.0e-09
+  units:
+    inputs: SI (m, Pa)
+    p_rat: Pa
+    t_rat: m
+    p_thick: Pa
+    t_thick: m
+  source:
+    type: hand_calculation
+    ref: 'Thin and thick cylinder equations stated in the module (API 579-1 Annex 2C form): hoop p = S E t/(R +
+      0.6 t) and S E ln(1 + t/R); longitudinal p = 2 S E h/(R - 0.4 h) and S E((1 + h/R)^2 - 1)'
+  hand_calculation: 'Same cylinder with radius, pressure and stress as numpy.int64 (as read from an integer array):
+    3.39901e+06 Pa.'
+- id: pv-shell-loss-2mm
+  function: digitalmodel.asset_integrity.pressure_vessel_metal_loss:evaluate_shell_loss
+  call: digitalmodel.asset_integrity.pressure_vessel_metal_loss:evaluate_shell_loss
+  kwargs:
+    inputs:
+      new: digitalmodel.asset_integrity.pressure_vessel_metal_loss:ShellInputs
+      kwargs:
+        pressure_mpa: 2.0
+        inner_radius_mm: 500.0
+        nominal_thickness_mm: 12.0
+    metal_loss_mm: 2.0
+  outputs:
+    sh: hoop_stress_mpa
+    sl: longitudinal_stress_mpa
+    trem: remaining_thickness_mm
+  expected:
+    sh: 100.0
+    sl: 50.0
+    trem: 10.0
+  tolerance:
+    rel: 1.0e-12
+  units:
+    inputs: mm, MPa
+    metal_loss_mm: mm
+    sh: MPa
+    sl: MPa
+    trem: mm
+  source:
+    type: hand_calculation
+    ref: 'Thin-shell force balance: sigma_h = p r/t, sigma_l = p r/(2 t) (module docstring; MIT 3.11 notes, Eqs.
+      2-3)'
+  hand_calculation: t = 12 - 2 = 10 mm; sigma_h = 2 x 500/10 = 100 MPa; sigma_l = half.
+- id: pv-shell-loss-zero
+  function: digitalmodel.asset_integrity.pressure_vessel_metal_loss:evaluate_shell_loss
+  call: digitalmodel.asset_integrity.pressure_vessel_metal_loss:evaluate_shell_loss
+  kwargs:
+    inputs:
+      new: digitalmodel.asset_integrity.pressure_vessel_metal_loss:ShellInputs
+      kwargs:
+        pressure_mpa: 2.0
+        inner_radius_mm: 500.0
+        nominal_thickness_mm: 12.0
+    metal_loss_mm: 0.0
+  outputs:
+    sh: hoop_stress_mpa
+    sl: longitudinal_stress_mpa
+    trem: remaining_thickness_mm
+  expected:
+    sh: 83.3333333333333
+    sl: 41.6666666666667
+    trem: 12.0
+  tolerance:
+    rel: 1.0e-12
+  units:
+    inputs: mm, MPa
+    metal_loss_mm: mm
+    sh: MPa
+    sl: MPa
+    trem: mm
+  source:
+    type: hand_calculation
+    ref: 'Thin-shell force balance: sigma_h = p r/t, sigma_l = p r/(2 t) (module docstring; MIT 3.11 notes, Eqs.
+      2-3)'
+  hand_calculation: t = 12 - 0 = 12 mm; sigma_h = 2 x 500/12 = 83.3333 MPa; sigma_l = half.
+- id: pv-shell-loss-numpy-int
+  function: digitalmodel.asset_integrity.pressure_vessel_metal_loss:evaluate_shell_loss
+  call: digitalmodel.asset_integrity.pressure_vessel_metal_loss:evaluate_shell_loss
+  kwargs:
+    inputs:
+      new: digitalmodel.asset_integrity.pressure_vessel_metal_loss:ShellInputs
+      kwargs:
+        pressure_mpa:
+          new: numpy:int64
+          args:
+          - 2
+        inner_radius_mm:
+          new: numpy:int64
+          args:
+          - 500
+        nominal_thickness_mm:
+          new: numpy:int64
+          args:
+          - 12
+    metal_loss_mm:
+      new: numpy:int64
+      args:
+      - 2
+  outputs:
+    sh: hoop_stress_mpa
+    sl: longitudinal_stress_mpa
+    trem: remaining_thickness_mm
+  expected:
+    sh: 100.0
+    sl: 50.0
+    trem: 10.0
+  tolerance:
+    rel: 1.0e-12
+  units:
+    inputs: mm, MPa
+    metal_loss_mm: mm
+    sh: MPa
+    sl: MPa
+    trem: mm
+  source:
+    type: hand_calculation
+    ref: 'Thin-shell force balance: sigma_h = p r/t, sigma_l = p r/(2 t) (module docstring; MIT 3.11 notes, Eqs.
+      2-3)'
+  hand_calculation: t = 12 - 2 = 10 mm; sigma_h = 2 x 500/10 = 100 MPa; sigma_l = half. Inputs as numpy.int64.
+- id: flaw-extents-beta0
+  function: digitalmodel.asset_integrity.metal_loss_flaw_geometry:project_flaw_extents
+  call: digitalmodel.asset_integrity.metal_loss_flaw_geometry:project_flaw_extents
+  kwargs:
+    inputs:
+      new: digitalmodel.asset_integrity.metal_loss_flaw_geometry:FlawFootprint
+      kwargs:
+        length_m: 0.1
+        width_m: 0.04
+        orientation_rad: 0.0
+  outputs:
+    s: longitudinal_m
+    c: circumferential_m
+  expected:
+    s: 0.1
+    c: 0.04
+  tolerance:
+    rel: 1.0e-09
+  units:
+    inputs: m, rad
+    s: m
+    c: m
+  source:
+    type: hand_calculation
+    ref: Projection of a rectangle a x b rotated by beta onto the axial and hoop axes
+  hand_calculation: 'a = 0.1 m, b = 0.04 m, beta = 0 deg: s = a cos + b sin = 0.1 m; c = a sin + b cos = 0.04 m.'
+- id: flaw-extents-beta30
+  function: digitalmodel.asset_integrity.metal_loss_flaw_geometry:project_flaw_extents
+  call: digitalmodel.asset_integrity.metal_loss_flaw_geometry:project_flaw_extents
+  kwargs:
+    inputs:
+      new: digitalmodel.asset_integrity.metal_loss_flaw_geometry:FlawFootprint
+      kwargs:
+        length_m: 0.1
+        width_m: 0.04
+        orientation_rad: 0.5235987755982988
+  outputs:
+    s: longitudinal_m
+    c: circumferential_m
+  expected:
+    s: 0.106602540378444
+    c: 0.0846410161513775
+  tolerance:
+    rel: 1.0e-09
+  units:
+    inputs: m, rad
+    s: m
+    c: m
+  source:
+    type: hand_calculation
+    ref: Projection of a rectangle a x b rotated by beta onto the axial and hoop axes
+  hand_calculation: 'a = 0.1 m, b = 0.04 m, beta = 30 deg: s = a cos + b sin = 0.10660254 m; c = a sin + b cos =
+    0.084641016 m.'
+- id: flaw-extents-numpy-int-length
+  function: digitalmodel.asset_integrity.metal_loss_flaw_geometry:project_flaw_extents
+  call: digitalmodel.asset_integrity.metal_loss_flaw_geometry:project_flaw_extents
+  kwargs:
+    inputs:
+      new: digitalmodel.asset_integrity.metal_loss_flaw_geometry:FlawFootprint
+      kwargs:
+        length_m:
+          new: numpy:int64
+          args:
+          - 1
+        width_m: 0.04
+        orientation_rad: 0.0
+  outputs:
+    s: longitudinal_m
+    c: circumferential_m
+  expected:
+    s: 1.0
+    c: 0.04
+  tolerance:
+    rel: 1.0e-12
+  units:
+    inputs: m, rad
+    s: m
+    c: m
+  source:
+    type: hand_calculation
+    ref: Projection of a rectangle a x b rotated by beta onto the axial and hoop axes
+  hand_calculation: 'A 1 m long groove (numpy.int64 length), 0.04 m wide, axial: s = 1 m, c = 0.04 m.'
+- id: thickness-profile-statistics
+  function: digitalmodel.asset_integrity.thickness_profile_statistics:sample_thickness_statistics
+  call: digitalmodel.asset_integrity.thickness_profile_statistics:sample_thickness_statistics
+  kwargs:
+    inputs:
+      new: digitalmodel.asset_integrity.thickness_profile_statistics:ThicknessReadings
+      args:
+      - new: builtins:tuple
+        args:
+        - - 0.01
+          - 0.012
+          - 0.011
+          - 0.009
+  outputs:
+    tmin: minimum_m
+    tmean: mean_m
+    var: sample_variance_m2
+    cov: coefficient_of_variation_ratio
+  expected:
+    tmin: 0.009
+    tmean: 0.0105
+    var: 1.66666666666667e-06
+    cov: 0.122951852260553
+  tolerance:
+    rel: 1.0e-09
+  units:
+    inputs: m
+    tmin: m
+    tmean: m
+    var: m2
+    cov: '-'
+  source:
+    type: hand_calculation
+    ref: Sample statistics (n - 1 variance) as used in API 579-1 Part 4 COV screening
+  hand_calculation: 'Readings 10, 12, 11, 9 mm: mean 10.5 mm; squared residuals 0.25, 2.25, 0.25, 2.25 mm^2; variance
+    5/3 mm^2 = 1.66667e-06 m^2; COV = 0.12295185.'
+- id: dent-strain-b31-8-appR
+  function: digitalmodel.asset_integrity.dent_assessment:dent_strain_b31_8
+  call: digitalmodel.asset_integrity.dent_assessment:dent_strain_b31_8
+  kwargs:
+    od_in: 24.0
+    wt_in: 0.375
+    dent_depth_in: 0.72
+    dent_length_axial_in: 12.0
+    dent_length_circ_in: 8.0
+  outputs:
+    e1: eps_circ_bending
+    e2: eps_long_bending
+    e3: eps_long_membrane
+    emax: eps_max
+  expected:
+    e1: 0.0325
+    e2: 0.0075
+    e3: 0.0018
+    emax: 0.0438936593750548
+  tolerance:
+    rel: 1.0e-09
+  units:
+    od_in: in
+    wt_in: in
+    dent_depth_in: in
+    dent_length_axial_in: in
+    dent_length_circ_in: in
+    e1: '-'
+    e2: '-'
+    e3: '-'
+    emax: '-'
+  source:
+    type: standard
+    ref: ASME B31.8 (2018) Nonmandatory Appendix R strain equations, as printed in PRCI PR-214-203806-R01 Eqs. 4.1-4.4;
+      apex radii from the parabola R = L^2/(8 d), reversed curvature
+  hand_calculation: 'R0 = 12 in, R1 = -8^2/(8 x 0.72) = -11.1111 in, R2 = -12^2/(8 x 0.72) = -25 in; e1 = (t/2)(1/R0
+    - 1/R1) = 0.0325; e2 = -(t/2)/R2 = 0.0075; e3 = 0.5 (0.72/12)^2 = 0.0018; inside (2/sqrt3) sqrt(x^2 + x y +
+    y^2) with x = e1, y = e2 + e3: 0.0438937; outside 0.0412147.'
+- id: dent-on-weld-3pct-reject
+  function: digitalmodel.asset_integrity.dent_assessment:assess_dent
+  call: digitalmodel.asset_integrity.dent_assessment:assess_dent
+  kwargs:
+    od_in: 24.0
+    wt_in: 0.375
+    dent_depth_in: 0.72
+    dent_length_axial_in: 12.0
+    dent_length_circ_in: 8.0
+    on_weld: true
+    restrained: false
+    with_gouge_or_metal_loss: false
+  outputs:
+    verdict: verdict
+  expected:
+    verdict: REJECT
+  units:
+    od_in: in
+    wt_in: in
+    dent_depth_in: in
+    dent_length_axial_in: in
+    dent_length_circ_in: in
+    on_weld: '-'
+    restrained: '-'
+    with_gouge_or_metal_loss: '-'
+    verdict: '-'
+  source:
+    type: standard
+    ref: '49 CFR 192.309(b)(2)-(3): a dent affecting a longitudinal or girth weld, or deeper than 2 % of the diameter
+      in pipe over 12.75 in, is removed or repaired'
+  hand_calculation: '0.72/24 = 3 % of the diameter, on a weld: removal or repair, so the screen rejects.'
+- id: nde-pulse-peak-signed
+  function: digitalmodel.nde.pulse_timing:pulse_peak_time
+  call: digitalmodel.nde.pulse_timing:pulse_peak_time
+  kwargs:
+    time_s:
+    - 0.0
+    - 1.0e-06
+    - 2.0e-06
+    - 3.0e-06
+    pressure:
+    - 0.1
+    - -0.8
+    - 0.5
+    - 0.2
+  outputs:
+    t: ''
+  expected:
+    t: 1.0e-06
+  tolerance:
+    rel: 1.0e-12
+  units:
+    time_s: s
+    pressure: Pa
+    t: s
+  source:
+    type: hand_calculation
+    ref: Largest absolute sample (sign ignored); OpenStax College Physics 2e Sec. 2.3 (t = x/v)
+  hand_calculation: '|-0.8| is the largest magnitude, at 1 us.'
+- id: nde-pulse-steel-transit-numpy
+  function: digitalmodel.nde.pulse_timing:pulse_peak_time
+  call: digitalmodel.nde.pulse_timing:pulse_peak_time
+  kwargs:
+    time_s:
+      array:
+      - 0.0
+      - 1.0e-06
+      - 2.0e-06
+      - 3.0e-06
+      - 4.0e-06
+      - 4.9999999999999996e-06
+      - 6.0e-06
+      - 7.0e-06
+      - 8.0e-06
+      - 9.0e-06
+      - 9.999999999999999e-06
+      - 1.1e-05
+      - 1.2e-05
+      - 1.3e-05
+      - 1.4e-05
+      - 1.4999999999999999e-05
+      - 1.6e-05
+      - 1.7e-05
+      - 1.8e-05
+      - 1.8999999999999998e-05
+    pressure:
+      array:
+      - 0.0
+      - 0.0
+      - 0.0
+      - 0.0
+      - 0.0
+      - 0.0
+      - 0.0
+      - 0.0
+      - 0.0
+      - 0.0
+      - 0.0
+      - 0.0
+      - 0.0
+      - 0.0
+      - 0.0
+      - 0.0
+      - 0.4
+      - 1.0
+      - 0.0
+      - 0.0
+  outputs:
+    t: ''
+  expected:
+    t: 1.7e-05
+  tolerance:
+    rel: 1.0e-09
+  units:
+    time_s: s
+    pressure: Pa
+    t: s
+  source:
+    type: hand_calculation
+    ref: OpenStax College Physics 2e Sec. 2.3, Eq. 2.5 (t = distance/speed)
+  hand_calculation: 0.1003 m path at 5900 m/s (steel, longitudinal) = 17.0 us; peak sample placed at index 17 of
+    a 1 MHz NumPy array; returned timestamp 1.7e-5 s.
+- id: residual-fit-exact-line
+  function: digitalmodel.residual.model:ResidualModel.fit
+  call: digitalmodel.residual.model:ResidualModel.fit
+  args:
+  - - 1.3
+    - 2.4000000000000004
+    - 3.5000000000000004
+    - 4.6000000000000005
+    - 5.7
+    - 6.800000000000001
+    - 7.900000000000001
+    - 9.0
+    - 10.1
+    - 11.2
+  - - 1.0
+    - 2.0
+    - 3.0
+    - 4.0
+    - 5.0
+    - 6.0
+    - 7.0
+    - 8.0
+    - 9.0
+    - 10.0
+  outputs:
+    scale: scale
+    bias: bias
+    status: status
+  expected:
+    scale: 1.1
+    bias: 0.2
+    status: active
+  tolerance:
+    abs: 1.0e-09
+  units:
+    scale: '-'
+    bias: same as predicted
+    status: '-'
+  source:
+    type: hand_calculation
+    ref: Ordinary least squares of measured on predicted (exact line recovers its slope and intercept)
+  hand_calculation: 'measured = 1.1 p + 0.2 for p = 1..10, 10 pairs >= 8: slope 1.1, intercept 0.2, inside bounds
+    (0.5-2, |b| <= 1).'
+- id: residual-apply-in-domain
+  function: digitalmodel.residual.model:ResidualModel.apply
+  call: digitalmodel.residual.model:ResidualModel.apply
+  instance:
+    new: digitalmodel.residual.model:ResidualModel.fit
+    args:
+    - - 1.3
+      - 2.4000000000000004
+      - 3.5000000000000004
+      - 4.6000000000000005
+      - 5.7
+      - 6.800000000000001
+      - 7.900000000000001
+      - 9.0
+      - 10.1
+      - 11.2
+    - - 1.0
+      - 2.0
+      - 3.0
+      - 4.0
+      - 5.0
+      - 6.0
+      - 7.0
+      - 8.0
+      - 9.0
+      - 10.0
+  args:
+  - 5.0
+  outputs:
+    value: value
+  expected:
+    value: 5.7
+  tolerance:
+    abs: 1.0e-09
+  units:
+    value: same as predicted
+  source:
+    type: hand_calculation
+    ref: Ordinary least squares of measured on predicted (exact line recovers its slope and intercept)
+  hand_calculation: 1.1 x 5 + 0.2 = 5.7 (5 is inside the fitted 1-10 domain).
+- id: residual-apply-out-of-domain-escalates
+  function: digitalmodel.residual.model:ResidualModel.apply
+  call: digitalmodel.residual.model:ResidualModel.apply
+  instance:
+    new: digitalmodel.residual.model:ResidualModel.fit
+    args:
+    - - 1.3
+      - 2.4000000000000004
+      - 3.5000000000000004
+      - 4.6000000000000005
+      - 5.7
+      - 6.800000000000001
+      - 7.900000000000001
+      - 9.0
+      - 10.1
+      - 11.2
+    - - 1.0
+      - 2.0
+      - 3.0
+      - 4.0
+      - 5.0
+      - 6.0
+      - 7.0
+      - 8.0
+      - 9.0
+      - 10.0
+  args:
+  - 11.0
+  outputs:
+    value: value
+    escalated: escalated
+  expected:
+    value: 11.0
+    escalated: true
+  tolerance:
+    abs: 0.0
+  units:
+    value: same as predicted
+    escalated: '-'
+  source:
+    type: hand_calculation
+    ref: Ordinary least squares of measured on predicted (exact line recovers its slope and intercept)
+  hand_calculation: '11 is outside the fitted predicted range 1-10: the raw value is returned with an escalate status.'
+- id: residual-fit-too-few-pairs
+  function: digitalmodel.residual.model:ResidualModel.fit
+  call: digitalmodel.residual.model:ResidualModel.fit
+  args:
+  - - 1.3
+    - 2.4000000000000004
+    - 3.5000000000000004
+    - 4.6000000000000005
+    - 5.7
+    - 6.800000000000001
+    - 7.900000000000001
+  - - 1.0
+    - 2.0
+    - 3.0
+    - 4.0
+    - 5.0
+    - 6.0
+    - 7.0
+  outputs:
+    scale: scale
+    status: status
+  expected:
+    scale: 1.0
+    status: escalate:insufficient_pairs(7<8)
+  tolerance:
+    abs: 0.0
+  units:
+    scale: '-'
+    status: '-'
+  source:
+    type: hand_calculation
+    ref: Ordinary least squares of measured on predicted (exact line recovers its slope and intercept)
+  hand_calculation: '7 pairs < 8: identity model (scale 1) with escalate status.'
