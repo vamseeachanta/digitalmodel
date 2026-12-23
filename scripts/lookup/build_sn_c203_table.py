@@ -58,11 +58,17 @@ def _knee_steps(cls):
     return out
 
 
+def _benchmark_classes(loaded):
+    """Classes to sample: the loaded ones, in CLASSES order (so a full run draws the same points)."""
+    return [c for c in sn.CLASSES if c in set(loaded)]
+
+
 def _time_lookups(tables, n=600, seed=169):
     rng = random.Random(seed)
+    classes = _benchmark_classes(tables)
     pts = []
     for _ in range(n):
-        pts.append((rng.choice(sn.CLASSES), rng.choice(sn.ENVIRONMENTS), 10 ** rng.uniform(0.0, 3.0),
+        pts.append((rng.choice(classes), rng.choice(sn.ENVIRONMENTS), 10 ** rng.uniform(0.0, 3.0),
                     10 ** rng.uniform(math.log10(3.0), math.log10(200.0)), rng.uniform(1.0, 5.0)))
     t0 = time.perf_counter()
     looked = [sn.sn_lookup(tables, *p) for p in pts]
@@ -121,7 +127,7 @@ def main(argv=None):
     ap.add_argument("--docs", default=str(ROOT / "docs" / "lookup" / "sn_c203"))
     ap.add_argument("--max-cells", type=int, default=20_000)
     ap.add_argument("--workers", type=int, default=6)
-    ap.add_argument("--classes", nargs="*", default=list(sn.CLASSES))
+    ap.add_argument("--classes", nargs="*", default=list(sn.CLASSES), type=str.upper)
     args = ap.parse_args(argv)
     warnings.simplefilter("ignore")
     out, docs = Path(args.out), Path(args.docs)

@@ -35,7 +35,9 @@ Invariants (physical expectations of an S-N life):
    is never better; at and below it the life is flat);
 4. free corrosion never gives more life than seawater with CP, which never
    gives more life than air, at the same class and inputs (checked as free
-   corrosion against CP, CP against air and free corrosion against air);
+   corrosion against CP, CP against air and free corrosion against air).
+   This is a proposed check, not a rule of DNV-RP-C203: the published 2011
+   B1 and B2 curves break it below 1e5 cycles (#6186);
 5. no NaN or infinite life.
 """
 
@@ -268,7 +270,8 @@ def sn_lookup(
 
     ``tables`` maps a class name to its table. The result is not to be trusted
     when ``trusted`` is False: the point is outside the grid or its cell spans
-    a pass, refusal, knee or thickness-correction edge.
+    a pass, refusal, knee or thickness-correction edge, or the life is not
+    finite. A NaN, infinite, zero or negative input raises ``ValueError``.
     """
     key = ENV_KEYS.get(environment)
     if key is None:
@@ -277,13 +280,22 @@ def sn_lookup(
     if table is None:
         raise KeyError(f"no table for class {weld_class!r}")
     point = {"stress_range": float(stress_range), "thickness_mm": float(thickness_mm), "scf": float(scf)}
+    # NaN fails both range tests in the interpolation and gives a NaN weight, while
+    # the corner flags still agree; refuse it here, as sn_cell does.
+    for name, v in point.items():
+        if not math.isfinite(v) or v <= 0:
+            raise ValueError(f"{name} must be finite and positive, got {v!r}")
     lr = lookup(table, point, [f"log10_N_{key}"])
+    log_n = float(lr.values[f"log10_N_{key}"])
+    finite = math.isfinite(log_n)
+    passes = lr.flags.get(f"pass_{key}")
     return {
-        "allowable_cycles": 10 ** lr.values[f"log10_N_{key}"],
-        "log10_N": lr.values[f"log10_N_{key}"],
-        "trusted": lr.trusted,
+        "allowable_cycles": 10**log_n,
+        "log10_N": log_n,
+        # A non-finite life is never trusted and never a PASS.
+        "trusted": lr.trusted and finite,
         "outside_grid": lr.outside_grid,
         "flag_boundary": lr.flag_boundary,
-        "passes": lr.flags.get(f"pass_{key}"),
+        "passes": passes if finite else False,
         "refused": lr.flags.get(f"refused_{key}"),
     }

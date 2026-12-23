@@ -9,7 +9,9 @@ docs/lookup/sn_c203/README.md:
   exactly, so either life rises with stress across the knee or seawater with
   CP gives more life than air at the air knee;
 * B1 and B2 below 1e5 cycles, where the single-slope free-corrosion curve
-  gives more life than the m = 4 curves in air and with CP.
+  gives more life than the m = 4 curves in air and with CP. The published 2011
+  curves cross there, so this is a failure of the proposed ordering check, not
+  a module defect.
 
 A break of any other kind fails. When the module is fixed these tests stay
 green, because they only require that every break is explained.
@@ -163,3 +165,65 @@ def test_lookup_flags_outside_grid_and_bad_environment(tables):
         sn.sn_lookup(tables, "F", "seawater", 100.0, 25.0, 1.0)
     with pytest.raises(KeyError):
         sn.sn_lookup(tables, "W2", "air", 100.0, 25.0, 1.0)
+
+
+@pytest.mark.parametrize("bad", [math.nan, math.inf, -math.inf, 0.0, -1.0])
+@pytest.mark.parametrize("field", ["stress_range", "thickness_mm", "scf"])
+def test_lookup_refuses_non_finite_and_non_positive(tables, field, bad):
+    # Review round 2: a NaN thickness gave allowable_cycles nan with trusted and passes True.
+    kw = {"stress_range": 100.0, "thickness_mm": 25.0, "scf": 1.0}
+    kw[field] = bad
+    with pytest.raises(ValueError, match=field):
+        sn.sn_lookup(tables, "F", "air", **kw)
+
+
+def test_lookup_nan_thickness_repro_from_review():
+    t = sn.build_table("F", stress=[1, 2], thickness=[150, 200], scf=[1], probes=False, refine=False)
+    with pytest.raises(ValueError):
+        sn.sn_lookup({"F": t}, "F", "air", 1, float("nan"))
+
+
+def test_lookup_accepts_numpy_integer_inputs(tables):
+    ref = sn.sn_lookup(tables, "F", "air", 100.0, 25.0, 1.0)
+    for alt in (
+        sn.sn_lookup(tables, np.str_("f"), "air", np.int32(100), np.int32(25), np.int32(1)),
+        sn.sn_lookup(tables, "F", "air", np.int64(100), np.float32(25.0), np.int8(1)),
+    ):
+        assert alt["log10_N"] == ref["log10_N"]
+        assert alt["trusted"] is ref["trusted"] and alt["passes"] == ref["passes"]
+
+
+def test_lookup_never_trusts_a_non_finite_life(tables):
+    # A table with a NaN life (a broken build or a hand-edited CSV) must not give a trusted PASS.
+    import copy
+
+    t = copy.deepcopy(tables["F"])
+    for row in t:
+        row["log10_N_air"] = math.nan
+    lr = sn.sn_lookup({"F": t}, "F", "air", 100.0, 25.0, 1.0)
+    assert lr["trusted"] is False and lr["passes"] is not True
+
+
+def test_lookup_with_a_missing_life_column_is_not_trusted(tables):
+    import copy
+
+    t = copy.deepcopy(tables["F"])
+    for row in t:
+        row.pop("log10_N_air")
+    lr = sn.sn_lookup({"F": t}, "F", "air", 100.0, 25.0, 1.0)
+    assert math.isnan(lr["log10_N"])
+    assert lr["trusted"] is False and lr["passes"] is False
+
+
+def test_build_script_benchmark_samples_only_the_loaded_classes(tables):
+    # Review round 2: --classes F sampled all 14 classes and raised KeyError.
+    import importlib.util
+    from pathlib import Path
+
+    path = Path(__file__).resolve().parents[2] / "scripts" / "lookup" / "build_sn_c203_table.py"
+    spec = importlib.util.spec_from_file_location("build_sn_c203_table", path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    out = mod._time_lookups({"F": tables["F"]}, n=20)
+    assert out["points"] == 20
+    assert mod._benchmark_classes(sn.CLASSES) == list(sn.CLASSES)  # the full run draws the same points
