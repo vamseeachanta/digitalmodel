@@ -17,6 +17,7 @@ from .flange_rating import (
     shell_test_pressure,
 )
 from .line_sizing import Flow, evaluate_line, size_line, service_velocity_limit
+from .npsh import SuctionNPSH, check_suction, npsh_available
 
 __all__ = [
     "PressureDesign",
@@ -40,4 +41,7 @@ __all__ = [
     "evaluate_line",
     "size_line",
     "service_velocity_limit",
+    "SuctionNPSH",
+    "check_suction",
+    "npsh_available",
 ]

@@ -380,7 +380,8 @@ class WallThicknessSizingWorkflow:
 
         Returns:
             Dict with keys: ``t_min_m``, ``t_min_dnv_m``, ``t_min_collapse_m``,
-            ``governing_mode``, ``material_grade``, ``dnv_pressure_containment``,
+            ``t_dnv_collapse_m`` (minimum wall t1 used by
+            ``dnv_external_collapse``), ``governing_mode``, ``material_grade``, ``dnv_pressure_containment``,
             ``api_external_collapse``, ``api_propagating_buckle``,
             ``dnv_external_collapse``, ``dnv_propagating_buckle``.
         """
@@ -434,8 +435,12 @@ class WallThicknessSizingWorkflow:
         api_prop_result = api_propagating_buckle_check(
             depth=depth, D=D, t=t_min, SMYS=mat.SMYS
         )
+        # System collapse is checked on the minimum wall t1 = t(1 - f) - c,
+        # the basis of dnv_wall_thickness (DNV-OS-F101, October 2013, Sec. 5
+        # D401 and Table 5-6, assumed pending verification), not on t_nom.
+        t_collapse = t_min * (1.0 - fab_tol / 100.0) - t_corr
         dnv_collapse_result = dnv_external_collapse_check(
-            depth=depth, D=D, t=t_min, mat=mat, safety_class=safety_class,
+            depth=depth, D=D, t=t_collapse, mat=mat, safety_class=safety_class,
         )
         dnv_prop_result = dnv_propagating_buckle_check(
             depth=depth, D=D, t=t_min, mat=mat, safety_class=safety_class,
@@ -445,6 +450,7 @@ class WallThicknessSizingWorkflow:
             "t_min_m": t_min,
             "t_min_dnv_m": t_min_dnv,
             "t_min_collapse_m": t_min_collapse,
+            "t_dnv_collapse_m": t_collapse,
             "governing_mode": governing,
             "material_grade": grade,
             "dnv_pressure_containment": dnv_cont,

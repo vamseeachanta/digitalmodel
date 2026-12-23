@@ -167,13 +167,16 @@ pressures. Neither is a global buckling threshold.
 
 | Local response (MPa) | DNV | API RP 1111 | DNV minus API |
 |---|---:|---:|---:|
-| Collapse | 34.89334 | 32.33825 | 2.55509 |
+| Collapse | 33.74494 | 32.33825 | 1.40669 |
 | Propagation | 7.51319 | 7.24101 | 0.27218 |
 
-- For the DNV-ST-F101 collapse model, elastic and plastic pressures are
-  54.94505 and 40 MPa. With ovality 0.005 the cubic
-  (p − 54.94505)(p² − 40²) − 0.1p × 54.94505 × 40 changes sign between
-  34.89334 and 34.89335 MPa. API combines the two components by the
+- For the DNV-OS-F101 (2013) collapse model, elastic and plastic pressures
+  are 54.94505 and 38.4 MPa; the plastic term uses 0.96 times yield, 384 MPa
+  (#5792). Fabrication factor 1, zero temperature de-rating and no elevation
+  correction are assumed, and the 2013 clause numbers are assumed pending
+  verification; compliance with DNV-ST-F101 (2021) is not established. With ovality 0.005 the cubic
+  (p − 54.94505)(p² − 38.4²) − 0.1p × 54.94505 × 38.4 changes sign between
+  33.74494 and 33.74495 MPa. API combines the two components by the
   inverse square root of the sum of their inverse squares.
 - For propagation, the repository uses DNV-OS-F101 (2013), seamless
   manufacture and 0.96 times yield. The two [propagation relations](https://www.sciencedirect.com/science/article/pii/S0951833912000688)
