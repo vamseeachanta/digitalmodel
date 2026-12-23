@@ -363,16 +363,95 @@ def _one(points, kind, indices):
 BENT = tuple((i / 64, j / 64, 1e6 + 1 / 128 + (i + j) / 64) for i, j in ((0, 0), (1, 0), (1, 1), (0, 1)))
 
 
+def _fan_normals(points):
+    """Exact cross products of the fan (0,1,2), (0,2,3) on the stored vertices."""
+    from fractions import Fraction
+
+    from digitalmodel.cad.export import stored_point
+
+    s = [[Fraction(c) for c in stored_point(p)] for p in points]
+
+    def cross(a, b, c):
+        u = [b[i] - a[i] for i in range(3)]
+        v = [c[i] - a[i] for i in range(3)]
+        return (u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0])
+
+    return s, cross(s[0], s[1], s[2]), cross(s[0], s[2], s[3])
+
+
+def _angle_and_area_ratio(n1, n2, input_area):
+    dot = sum(float(a * b) for a, b in zip(n1, n2))
+    l1, l2 = (math.sqrt(float(sum(c * c for c in n))) for n in (n1, n2))
+    return math.degrees(math.acos(dot / (l1 * l2))), (l1 + l2) / 2 / input_area
+
+
 def test_flat_polygon_is_bent_by_float32_as_the_review_states():
     """Hand: stored fans (0,1,2), (0,2,3) have cross products (0,-4,1)/4096 and
     (-4,0,1)/4096: cos = 1/17, angle 86.63 deg; area sqrt(17)/4096 against the
-    input's sqrt(3)/4096 m^2 (ratio 2.38)."""
-    from digitalmodel.cad.export import stored_point
+    input's sqrt(3)/4096 m^2 (ratio 2.38). Derived here from the stored vertices."""
+    from fractions import Fraction
 
-    stored = [stored_point(p) for p in BENT]
-    assert [z - 1e6 for _, _, z in stored] == [0.0, 0.0, 1 / 16, 0.0]
-    assert math.degrees(math.acos(1 / 17)) == pytest.approx(86.63, abs=0.005)
-    assert math.sqrt(17 / 3) == pytest.approx(2.380, abs=0.0005)
+    s, n1, n2 = _fan_normals(BENT)
+    assert [z - 10**6 for _, _, z in s] == [0, 0, Fraction(1, 16), 0]
+    assert n1 == (0, Fraction(-4, 4096), Fraction(1, 4096))
+    assert n2 == (Fraction(-4, 4096), 0, Fraction(1, 4096))
+    angle, ratio = _angle_and_area_ratio(n1, n2, math.sqrt(3) / 4096)
+    assert angle == pytest.approx(math.degrees(math.acos(1 / 17)), abs=1e-9)  # 86.62771
+    assert ratio == pytest.approx(math.sqrt(17 / 3), rel=1e-12)  # 2.380476
+
+
+# Round 2, point 1. Heights z + (3 + 2x) u/8 lie on one plane. Float32 spacing
+# at 8192 m is 2**(13 - 23) = u, so offsets u/8, 3u/8, 5u/8, 3u/8 are stored as
+# 0, 0, u, 0 (5u/8 > u/2 rounds up; 3u/8 < u/2 rounds down). The diamond is
+# 2 m long and u/2 = 2**-11 m wide, so the plane ratio and turn sum pass.
+U, Z = 2**-10, 8192
+DIAMOND = ((-1, 0, Z + U / 8), (0, -U / 4, Z + 3 * U / 8), (1, 0, Z + 5 * U / 8), (0, U / 4, Z + 3 * U / 8))
+
+
+def test_narrow_diamond_is_folded_by_float32_as_the_review_states():
+    """Hand, from the stored vertices: fan crosses (-2**-22, -+2**-10, 2**-11);
+    dot = 2**-44 - 2**-20 + 2**-22, lengths sqrt(2**-44 + 2**-20 + 2**-22):
+    angle 126.869892 deg. Input area 2 x 2**-11 / 2 = 2**-11 = 0.00048828 m^2;
+    stored area sqrt(5 + 2**-22) x 2**-11 = 0.00109183 m^2, ratio 2.23607."""
+    from fractions import Fraction
+
+    s, n1, n2 = _fan_normals(DIAMOND)
+    assert [z - Z for _, _, z in s] == [0, 0, Fraction(U), 0]
+    assert n1 == (Fraction(-1, 2**22), Fraction(-1, 2**10), Fraction(1, 2**11))
+    assert n2 == (Fraction(-1, 2**22), Fraction(1, 2**10), Fraction(1, 2**11))
+    angle, ratio = _angle_and_area_ratio(n1, n2, 2**-11)
+    assert angle == pytest.approx(126.869892, abs=5e-7)
+    assert ratio == pytest.approx(math.sqrt(5), rel=1e-6)
+    assert 2**-11 * ratio == pytest.approx(0.0010918301, abs=1e-10)
+
+
+@pytest.mark.parametrize("writer", [write_stl, write_gltf])
+def test_refuses_narrow_polygon_that_float32_folds(tmp_path, writer):
+    """Round 2, point 1: the plane and turn tests passed this diamond and both
+    writers wrote two facets folded by 126.87 deg."""
+    with pytest.raises(CadExportError, match="fold"):
+        writer(_one(DIAMOND, "polygon", range(4)), tmp_path / "fold")
+    assert not (tmp_path / "fold").exists()
+
+
+def _ngon(n, off):
+    a, b = math.radians(20), math.radians(47)
+    pts = []
+    for k in range(n):
+        x, y, z = math.cos(2 * math.pi * k / n), math.sin(2 * math.pi * k / n), 0.0
+        y, z = y * math.cos(a) - z * math.sin(a), y * math.sin(a) + z * math.cos(a)
+        x, z = x * math.cos(b) + z * math.sin(b), -x * math.sin(b) + z * math.cos(b)
+        pts.append((off + x, off + y, off + z))
+    return pts
+
+
+def test_fold_limit_keeps_tessellated_circle_near_site_origin(tmp_path):
+    """Guard on the 0.02 rad fold limit: a 1 m 64-gon at 1 km folds by under
+    0.015 rad as stored and is exported as 62 fan facets; at 10 km its stored
+    fans fold by up to ~0.24 rad and the export is refused."""
+    assert write_stl(_one(_ngon(64, 1e3), "polygon", range(64)), tmp_path / "c1")["facets"] == 62
+    with pytest.raises(CadExportError, match="fold"):
+        write_stl(_one(_ngon(64, 1e4), "polygon", range(64)), tmp_path / "c2")
 
 
 @pytest.mark.parametrize("writer", [write_stl, write_gltf])
@@ -502,13 +581,33 @@ def test_numpy_integer_indices_are_exported(tmp_path, writer):
     ((0, None, 0), "not a number"),
     ((0, float("nan"), 0), "not finite"),
     ("column", "three coordinates"),
+    ("010", "not a sequence"),
+    (b"010", "not a sequence"),
+    (None, "not a sequence"),
+    ((0, "1", 0), "not a number"),
+    ((0, b"1", 0), "not a number"),
+    ("numpy-text", "not a number"),
 ])
 def test_refuses_malformed_triangle_coordinate(tmp_path, writer, third, match):
     """Review note. On main a standalone triangle with a short or None point
-    raised struct.error; "column" drops Z from every point."""
+    raised struct.error; "column" drops Z from every point. Round 2, point 2:
+    the text point "010" (and b"010", NumPy text) was read as (0, 1, 0) and
+    both writers emitted a 0.5 m^2 triangle; a None point raised TypeError."""
     pts = [(0, 0, 0), (1, 0, 0), third]
     if third == "column":
         pts = [(0, 0), (1, 0), (0, 1)]
+    if third == "numpy-text":
+        np = pytest.importorskip("numpy")
+        pts[2] = np.array(["0", "1", "0"])
     with pytest.raises(CadExportError, match=match):
         writer(_one(pts, "triangle", (0, 1, 2)), tmp_path / "tri")
     assert not (tmp_path / "tri").exists()
+
+
+@pytest.mark.parametrize("writer", [write_stl, write_gltf])
+def test_numpy_int32_point_rows_are_exported(tmp_path, writer):
+    """Hand: int32 rows (0,0,0), (1,0,0), (0,1,0) are one 0.5 m^2 triangle."""
+    np = pytest.importorskip("numpy")
+    pts = tuple(np.array(p, dtype=np.int32) for p in ((0, 0, 0), (1, 0, 0), (0, 1, 0)))
+    info = writer(_one(pts, "triangle", range(3)), tmp_path / "tri")
+    assert info.get("facets", info.get("triangles")) == 1

@@ -18,8 +18,10 @@ is refused however binary64 cancellation would round it; one exact Newell
 normal serves the planarity, turn and fan tests, so translation cannot make a
 flat face non-planar. Polygon shape is checked again on the float32 points
 that are written, with a planarity limit for float32 noise, so rounding cannot
-fold a flat polygon. Each exact coordinate (int, NumPy integer, Fraction,
-Decimal) is rounded once to binary32, not through binary64 first. Point
+fold a flat polygon, and the normals of adjacent fan triangles shall lie
+within 0.02 rad of each other, in the input and as stored. Each exact coordinate (int, NumPy integer, Fraction,
+Decimal) is rounded once to binary32, not through binary64 first; text
+points and coordinates are refused, not parsed. Point
 indices shall lie in 0 <= i < len(points). Areas and STL normals
 are computed from the float32 coordinates that are written, so a triangle
 that collapses on rounding (e.g. two vertices 0.01 m apart near x = 1e6 m,
@@ -60,18 +62,32 @@ class CadExportError(ValueError):
     """Geometry cannot be exported without changing it."""
 
 
+_TEXT = (str, bytes, bytearray, memoryview)
+
+
 def _exact(point) -> list[Fraction]:
     """The point's coordinates as exact rationals.
 
     Integers (including NumPy integer types) are taken whole, so no fixed-width
     product can overflow; Fraction and Decimal values are kept exact, so a
     collinear rational face stays collinear; any other real (float, NumPy
-    float32) through its exact binary value. A missing or non-finite coordinate refuses the export.
+    float32) through its exact binary value. A missing, text or non-finite
+    coordinate refuses the export, and so does a point that is text or not a
+    sequence.
     """
-    if len(point) != 3:
-        raise CadExportError(f"point {tuple(point)!r} does not have three coordinates")
+    # Text is iterable: "010" would read as the coordinates 0, 1, 0, and
+    # float("1") parses, so a str or bytes point or coordinate is refused here.
+    if point is None or isinstance(point, _TEXT):
+        raise CadExportError(f"point {point!r} is not a sequence of three numbers")
+    try:
+        if len(point) != 3:
+            raise CadExportError(f"point {tuple(point)!r} does not have three coordinates")
+    except TypeError as exc:
+        raise CadExportError(f"point {point!r} is not a sequence of three numbers") from exc
     out = []
     for x in point:
+        if isinstance(x, _TEXT):
+            raise CadExportError(f"coordinate {tuple(point)!r} is not a number")
         if isinstance(x, numbers.Integral):
             out.append(Fraction(int(x)))
             continue
@@ -166,7 +182,7 @@ def stored_point(point: Point3D) -> tuple[float, float, float]:
 
 _PLANAR_TOL = 1e-9  # out-of-plane distance / polygon size, input coordinates
 # The same ratio for the float32 coordinates that are written. Rounding alone
-# moves a coordinate by up to 2**-24 of its magnitude, so a tilted 1 m polygon
+# moves a normal-range coordinate by up to 2**-24 of its magnitude, so a tilted 1 m polygon
 # at the origin is off its plane by ~1e-7 as stored and _PLANAR_TOL would refuse
 # most of them. 1e-3 (a fold of about 1 mrad between fan triangles) is an
 # implementation choice: it admits such a polygon up to ~1e4 m from the origin
@@ -176,6 +192,29 @@ _TURN_TOL = 1e-6  # |sum of turning angles - 2 pi|, rad, input coordinates
 # As stored, a polygon within _STORED_PLANAR_TOL can miss 2 pi by ~2e-5 rad
 # (1 m hexagons at 1e5 m); a star misses it by at least 2 pi.
 _STORED_TURN_TOL = 1e-2
+# Largest angle between the normals of adjacent fan triangles, rad, input and
+# stored. The plane and turn tests scale with the polygon's size, so a narrow
+# polygon can pass them and still fold (a 2 m by 2**-11 m diamond at 8192 m
+# folds by 126.87 deg as stored). 2e-2 rad (1.15 deg; area excess
+# 1/cos(0.01) - 1 = 5.0e-5 for two equal triangles) is an implementation
+# choice: tilted 1 m regular 6-, 16- and 64-gons that pass the stored plane
+# test fold by at most 6.0e-3, 1.26e-2 and 1.48e-2 rad (at 1e5, 1e4 and 1e3 m),
+# while 64-gons at 1e4 m fold by up to 0.24 rad as stored and are refused.
+_FOLD_TOL = 2e-2
+_FOLD_TAN2 = Fraction(math.tan(_FOLD_TOL)) ** 2
+
+
+def _folds(a, b) -> bool:
+    """True if normals ``a`` and ``b`` are more than ``_FOLD_TOL`` apart.
+
+    Exact: the angle exceeds the limit when a . b <= 0 or when
+    |a x b|**2 > tan(limit)**2 (a . b)**2, so tiny normals cannot underflow.
+    """
+    d = _dot(a, b)
+    if d <= 0:
+        return True
+    c = (a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0])
+    return _dot(c, c) > _FOLD_TAN2 * d * d
 
 
 def _newell(pts) -> list[Fraction]:
@@ -297,6 +336,7 @@ def surface_triangles(geometry: CadGeometry) -> tuple[list[tuple[int, int, int]]
         if len(indices) < 3:
             raise CadExportError("a surface entity needs at least three vertices")
         unit = None
+        prev = None  # (stored, input) normals of the previous fan triangle
         if len(indices) > 3:
             unit = _check_convex_planar([geometry.points[i] for i in indices])
             # The same shape tests on the float32 points that are written: rounding
@@ -317,6 +357,12 @@ def surface_triangles(geometry: CadGeometry) -> tuple[list[tuple[int, int, int]]
             if unit is not None and not (_dot(n_in, unit) > 0.0 and _dot(n, unit) > 0.0):
                 raise CadExportError("fan triangle opposes the polygon normal; "
                                      "the polygon is self-intersecting or concave")
+            # Adjacent fan triangles shall lie flat against each other, input and
+            # stored: the plane test alone admits a fold in a narrow polygon.
+            if prev is not None and (_folds(prev[0], n) or _folds(prev[1], n_in)):
+                raise CadExportError("adjacent fan triangles fold by more than "
+                                     f"{_FOLD_TOL} rad; the polygon is not flat as stored")
+            prev = (n, n_in)
             triangles.append(tri)
     if not triangles:
         raise CadExportError("geometry has no triangle or polygon faces to export")
