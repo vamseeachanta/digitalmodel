@@ -1,1 +1,2 @@
-- FLife pilot follow-up: purely relative test tolerances, d-geolib 2.9.1 date corrected to 13 Jul 2026, two-band estimates stated as all above the rainflow reference, pilot skips only when FLife itself is absent.
+- FLife pilot follow-up: purely relative test tolerances, d-geolib 2.9.1 date corrected to 13 Jul 2026, two-band estimates stated as all above the rainflow reference, pilot skips only when FLife itself is absent; tests fail (not skip) when FLife imports but a dependency is missing.
+- Pilot JSON output: `flife_version_tested` is replaced by `flife_version.tested`, with `flife_version.installed` added beside it; update any external reader of the old key.
