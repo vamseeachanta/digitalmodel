@@ -297,13 +297,13 @@ SPECS: list[dict] = [
                               "Availability and reliability scenarios applied to the cost of energy",
                               "Turbine- and farm-scale economies-of-scale sweeps"]),
     dict(id="mooring-resilience", kind="work", title="Mooring resilience screen",
-         std="API RP 2SK · DNV-OS-E301",
+         std="ABS Position Mooring (Apr 2022) · DNVGL-OS-E301 chain fatigue",
          path="https://github.com/vamseeachanta/digitalmodel/tree/main/examples/marine_ops/"
               "mooring_resilience",
          blurb="Intact / one-line-damaged tension, anchor-foundation and chain-fatigue checks "
                "composed from the pre-computed mooring and anchor atlases into a single "
                "traffic-light — out-of-range cases are escalated, never extrapolated.",
-         figures=[], bullets=["Intact 1.67 / damaged 1.25 ASD factors per API RP 2SK",
+         figures=[], bullets=["Intact 2.00 / damaged 1.43 line factors, ABS Table 3 DEC quasi-static",
                               "Anchor-foundation check at an assumed 1.5 screening factor",
                               "GREEN / AMBER / RED / ESCALATE traffic-light per case"]),
     dict(id="short-horizon-motion-forecast", kind="work",
