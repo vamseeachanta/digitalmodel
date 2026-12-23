@@ -123,21 +123,6 @@ stage_efficiency:
   value: up to +5 % end to end
   status: vendor claim
   sources: [S1]
-- stage: worked chain, AC + double conversion + PSU
-  value: 0.913
-  status: computed
-  note: 0.985 x 0.96 x 0.965
-  sources: [S12]
-- stage: worked chain, AC + eConversion + PSU
-  value: 0.941
-  status: computed
-  note: 0.985 x 0.99 x 0.965
-  sources: [S12, S21]
-- stage: worked chain, transformer + Mt. Diablo power rack at 50 % load
-  value: '>0.965 (lower bound)'
-  status: computed
-  note: 0.985 x 0.98 = 0.96530 using the Table 9 minimum (>98 % at 50 % load, 480 VAC), so a compliant rack gives more; at 100 % load 0.985 x 0.97 = 0.95545, also a lower bound
-  sources: [S10]
 pulse_requirements:
   note: Mt. Diablo 1.0.0 Table 5, rack power capabilities; vendor cells are merged and read down the column (S10 p. 16)
   rows:
@@ -215,6 +200,16 @@ computed_checks:
   inputs: {contract_mw: 50, hpd_11m_mw: 45}
   value: 38.25
   note: Schedule DCT sheet 223, after the load ramp (S27)
+- id: worked_chain_double_conversion
+  formula: eff_transformer * eff_ups * eff_psu
+  inputs: {eff_transformer: 0.985, eff_ups: 0.96, eff_psu: 0.965}
+  value: 0.912504
+  note: F9; transformer and double-conversion UPS assumed; PSU 96.5 % at 30-100 % load, 277 VAC (S12)
+- id: worked_chain_econversion
+  formula: eff_transformer * eff_ups * eff_psu
+  inputs: {eff_transformer: 0.985, eff_ups: 0.99, eff_psu: 0.965}
+  value: 0.94102
+  note: F9; UPS 0.99 is the S21 vendor claim; 2.85 points above the double-conversion chain (0.94101975 - 0.912504 = 0.02851575)
 - id: bbu_energy_kwh
   formula: p_kw * seconds / 3600
   inputs: {p_kw: 1000, seconds: [45, 90]}

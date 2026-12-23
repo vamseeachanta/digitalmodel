@@ -110,7 +110,7 @@ The note follows the power path from the utility point of interconnection, throu
   - GB200 GPU firmware smoothing, with ramp limits and a minimum power floor of at most 90 % of TDP [S7]. At a 90 % floor, the simulated energy overhead is 10.5 % [S7]. GPU smoothing alone cannot meet a 10 % dynamic-range limit on a 100 MW job [S7].
   - Energy storage at the rack, judged the best place for steady fluctuations, with BESS at larger scale [S7].
 - GB300 NVL72 power shelves store about 65 J per GPU in electrolytic capacitors, which take about half of the PSU volume. NVIDIA reports up to 30 % lower peak grid demand on a Megatron training run [S13]. This is a vendor measurement on one rack.
-- Computed: 72 GPUs x 65 J = 4.7 kJ per rack. That buffers a 100 kW step for about 47 ms. So rack capacitors smooth sub-second edges only, and seconds-scale swings need batteries (from [S13]).
+- Computed from [S13]: 72 x 65 J = 4,680 J per rack. If all of it were usable, it would carry a 100 kW step for 4,680 / 100,000 = 0.0468 s, about 47 ms (an ideal estimate). A 100 kW step lasting one second needs 100 kJ, so at least 95.3 kJ more must come from elsewhere. S13 names no storage for that; NVIDIA's 800 VDC post lists supercapacitors for milliseconds to seconds and a facility BESS for seconds to minutes [S3]. Batteries are therefore one option, not the only one.
 - Recorded events are listed in records.yaml, table `grid_events`. Key ones:
   - **10 Jul 2024, Virginia** [S4]. A failed lightning arrester on a 230 kV line caused six faults in 82 s, each lasting 42 to 66 ms, with voltage at 0.25 to 0.40 pu. About 1,500 MW of data-centre load moved to backup. Frequency peaked at 60.047 Hz and voltage at 1.07 pu. About 1,260 MW left the grid at the third reclose and stayed off for hours. The cause was customer logic that moves to backup after three disturbances within about one minute and needs a manual transfer back. A later review puts the loss across roughly 25 to 30 substations and 60 load points [S9].
   - **17 Feb 2025, Dominion zone**. About 1,500 MW in PJM's August 2026 summary [S5]; about 1.8 GW (1,800 MW) in PJM's 16 Nov 2026 filing, the later estimate [S26].
@@ -153,12 +153,12 @@ The note follows the power path from the utility point of interconnection, throu
 
 ### F9 Efficiency at each stage (L2 to L4)
 
-See records.yaml, table `stage_efficiency`. Worked example, computed, with the assumed values labelled:
+Stage values are in records.yaml, table `stage_efficiency`. The worked example below is recomputed in table `computed_checks` (`worked_chain_double_conversion`, `worked_chain_econversion`, `pair_efficiency_lower_bound_50pct_load`); assumed values are labelled:
 
 | Path | Stages and values | Product to the rack DC bus |
 |---|---|---|
-| AC with double-conversion UPS | transformer 0.985 (assumed) x UPS 0.96 (assumed, typical double conversion) x ORv3 PSU 0.965 [S12] | 0.913 |
-| AC with high-efficiency UPS mode | transformer 0.985 (assumed) x UPS 0.99 [S21, vendor] x PSU 0.965 [S12] | 0.941 |
+| AC with double-conversion UPS | transformer 0.985 (assumed) x UPS 0.96 (assumed, typical double conversion) x ORv3 PSU 0.965 [S12] | 0.9125 |
+| AC with high-efficiency UPS mode | transformer 0.985 (assumed) x UPS 0.99 [S21, vendor] x PSU 0.965 [S12] | 0.9410 (2.85 points above the row before) |
 | Mt. Diablo +/-400 VDC power rack | transformer 0.985 (assumed) x power rack above 0.98 at 50 % load [S10] | above 0.965 (lower bound) |
 
 - The Mt. Diablo row uses the Table 9 minimum at 50 % load, measured from AC PDU input to DC PDU output including cooling and control losses [S10]. Table 9 requires more than 98 %, so 0.965 is a lower bound for a compliant rack, not its expected value. At 100 % load the minimum of more than 0.97 gives 0.985 x 0.97 = 0.955, also a lower bound. The other rows are not on the same load point, so the comparison is indicative only.

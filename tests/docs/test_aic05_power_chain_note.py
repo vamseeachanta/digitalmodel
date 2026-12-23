@@ -52,6 +52,12 @@ TRANSFORMER, RACK_50PCT, RACK_FULL = 0.985, 0.98, 0.97
 PSUS_PER_SHELF, PSU_KW_HIGH_LINE, PSU_KW_LOW_LINE = 6, 5.5, 4.5
 # Assumed double-conversion UPS and the S21 eConversion vendor claim.
 UPS_OLD, UPS_NEW = 0.96, 0.99
+# S12: 96.5 % PSU efficiency from 30 to 100 % load at 277 VAC.
+PSU_EFF = 0.965
+
+
+def _chain(i):
+    return i["eff_transformer"] * i["eff_ups"] * i["eff_psu"]
 
 # id -> (pinned inputs, recomputation from them, absolute tolerance on the stored rounded value).
 # The record's inputs must equal the pins, so a wrong rating fails even when the stored
@@ -88,6 +94,11 @@ CHECKS = {
     "ohio_dct_floor_example_mw": (
         {"contract_mw": 50, "hpd_11m_mw": 45},
         lambda i: max(0.85 * i["hpd_11m_mw"], ohio_dct_minimum_demand(i["contract_mw"])), 1e-9),
+    # F9 worked chains: assumed transformer x UPS x S12 PSU.
+    "worked_chain_double_conversion": (
+        {"eff_transformer": TRANSFORMER, "eff_ups": UPS_OLD, "eff_psu": PSU_EFF}, _chain, 5e-6),
+    "worked_chain_econversion": (
+        {"eff_transformer": TRANSFORMER, "eff_ups": UPS_NEW, "eff_psu": PSU_EFF}, _chain, 5e-6),
     # S10 sections 7-8: 45-90 s of battery backup at 1 MW.
     "bbu_energy_kwh": (
         {"p_kw": 1000, "seconds": [45, 90]},
@@ -187,8 +198,15 @@ def grid_event_errors(records):
     return errors
 
 
+def stage_status_errors(records):
+    """Computed results live only in computed_checks, where they are recomputed."""
+    return [f"stage_efficiency {r.get('stage')!r}: status computed is not checked here"
+            for r in records.get("stage_efficiency") or [] if r.get("status") == "computed"]
+
+
 def record_errors(records):
-    return computed_check_errors(records) + pulse_row_errors(records) + grid_event_errors(records)
+    return (computed_check_errors(records) + pulse_row_errors(records)
+            + grid_event_errors(records) + stage_status_errors(records))
 
 
 def test_sources_are_complete_and_cited(note):
@@ -210,6 +228,11 @@ def test_computed_checks_reproduce(note):
 def test_pulse_rows_match_table_5(note):
     _, records, _ = note
     assert pulse_row_errors(records) == []
+
+
+def test_no_unchecked_computed_stage_rows(note):
+    _, records, _ = note
+    assert stage_status_errors(records) == []
 
 
 def test_grid_event_values_and_bases(note):
@@ -348,6 +371,15 @@ MUTATIONS = {
     "event_load_column_missing": _drop_column("load_mw", "grid_events"),
     "event_source_dropped": _set_event("2024-07-10", "sources", ["S9"]),
     "events_table_missing": lambda r: r.pop("grid_events"),
+    # Round 4 repros: the worked chain results must be recomputed.
+    "worked_chain_double_conversion_zero": _set_value("worked_chain_double_conversion", 0),
+    "worked_chain_econversion_equals_old": _set_value("worked_chain_econversion", 0.912504),
+    "worked_chain_econversion_ups_nan": _set_input("worked_chain_econversion", "eff_ups", float("nan")),
+    "worked_chain_ups_swapped_consistently": lambda r: (
+        _set_input("worked_chain_econversion", "eff_ups", UPS_OLD)(r),
+        _set_value("worked_chain_econversion", 0.912504)(r)),
+    "stage_row_marked_computed": lambda r: r["stage_efficiency"].append(
+        {"stage": "worked chain", "value": 0, "status": "computed"}),
 }
 
 
@@ -394,10 +426,13 @@ def test_note_states_corrected_figures(note):
                    "lower bound for a compliant pair", "0.97 / 0.985 = 98.48 %",
                    "0.985 x 0.986 = 97.121 %", "loses by 0.121 point", "unknown at both loads",
                    "at 220 to 277 VAC input and 100 % load", "4.5 kW at 195 VAC or less",
-                   "5 x 4.5 = 22.5 kW", "at least 2.5 kW short"):
+                   "5 x 4.5 = 22.5 kW", "at least 2.5 kW short",
+                   "72 x 65 J = 4,680 J", "about 47 ms", "100 kJ", "one option",
+                   "| 0.9125 |", "| 0.9410 (2.85 points"):
         assert phrase.lower() in markdown.lower(), phrase
     for stale in ("liquid-cooled load", "about 97.5 %", "about 263 GWh",
                   "earns the large-load treatment", "up to 2,500 kVA",
                   "75 % of the market", "wins by 0.47 point", "SST break-even",
-                  "each fed by single-phase 180 to 305 VAC", "It holds up for at least 20 ms."):
+                  "each fed by single-phase 180 to 305 VAC", "It holds up for at least 20 ms.",
+                  "need batteries (from [S13])"):
         assert stale not in markdown, stale
