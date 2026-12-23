@@ -209,14 +209,14 @@ sources:
   status: read
 - id: S50
   citation: '2024 United States Data Center Energy Usage Report, LBNL-2001637 (site WUE per kWh of IT energy, p. 39; indirect water per kWh of data-centre electricity, p. 57; 2023 volumes 66 and nearly 800 billion L, pp. 55, 57). Lawrence Berkeley National Laboratory, Dec 2024.'
-  url: https://eta-publications.lbl.gov/sites/default/files/2024-12/us_data_center_energy_usage_report_lbnl-2001637.pdf
+  url: https://eta-publications.lbl.gov/sites/default/files/2024-12/us_data_center_energy_usage_report_lbnl-2001637_0.pdf
   status: read
 - id: S51
   citation: AI environmental costs (slides summarising LBNL 2024 water rates 0.38 direct, 4.52 indirect L/kWh). Brookhaven National Laboratory Indico.
   url: https://indico.bnl.gov/event/31338/attachments/68741/118053/dotson-ai-environmental-costs.pdf
   status: read
 - id: S52
-  citation: 'Meta: surplus heat to district heating (Odense, Fjernvarme Fyn heat pumps). Ramboll project page.'
+  citation: 'Meta: surplus heat to district heating (Odense, Fjernvarme Fyn; completion 2019, expansion planning from 2020, 215,000 MWh a year, more than 12,000 homes in 2023, about 45 MW, 70-75 °C). Ramboll project page, undated.'
   url: https://www.ramboll.com/en-gb/technology/projects/energy/meta-surplus-heat-to-district-heating
   status: read
 - id: S53
@@ -276,8 +276,8 @@ sources:
   url: https://datacentrereview.com/2026/06/liquid-cooling-retrofits-could-cut-ai-data-centre-upgrade-costs-by-around-80/
   status: read
 - id: S67
-  citation: NVIDIA Blackwell platform water efficiency and liquid cooling (120 kW rack; annual spend per MW and its cooling energy and water share; CoolIT CHx2000 2 MW CDU at 5 °C approach). NVIDIA blog, 2024.
-  url: https://blogs.nvidia.com/blog/blackwell-platform-water-efficiency-liquid-cooling/
+  citation: NVIDIA Blackwell platform water efficiency and liquid cooling (120 kW rack; annual spend per MW and its cooling energy and water share; CoolIT CHx2000 2 MW CDU at 5 °C approach; the 50 MW saving is a vendor claim). NVIDIA blog, 22 Apr 2025.
+  url: https://blogs.nvidia.com/blog/blackwell-platform-water-efficiency-liquid-cooling-data-centers-ai-factories/
   status: read
 - id: S68
   citation: Gigawatt AI factories, OCP and Vera Rubin (45 °C liquid cooling; liquid-cooled busbar; NVL72). NVIDIA blog, Oct 2025.
@@ -324,7 +324,7 @@ sources:
   url: https://blog.google/around-the-globe/google-europe/our-first-offsite-heat-recovery-project-lands-in-finland/
   status: read
 - id: S79
-  citation: Waste heat from Odense data center to warm local community (100,000 MWh a year, about 7,000 homes). Alfa Laval.
+  citation: 'Waste heat from Odense data center to warm local community (IESenergy ApS delivered the heat pumps; Alfa Laval supplied evaporators, condensers, subcoolers and oil coolers; 100,000 MWh a year, about 7,000 homes). Alfa Laval story, page dated 8 Jan 2026.'
   url: https://www.alfalaval.com/media/stories/industrial-heat-pumps/waste-heat-from-odense-data-center-to-warm-local-community/
   status: read
 - id: S80
@@ -360,7 +360,7 @@ sources:
   url: https://datacenters.atmeta.com/2020/10/we-are-expanding-facebooks-odense-data-center/
   status: read
 - id: S88
-  citation: 'Gesetz zur Beschleunigung der Umsetzung der Energieeffizienzrichtlinie, as passed by the Bundestag on 10 Dec 2026 (amended EnEfG § 11, PDF pp. 10-11; Art. 6 in force the day after promulgation). Bundesrat print 733/26, 11 Dec 2026.'
+  citation: 'Gesetz zur Beschleunigung der Umsetzung der Energieeffizienzrichtlinie, as passed by the Bundestag on 10 Dec 2026 (amended EnEfG § 11, PDF pp. 10-11; Art. 6 in force the day after promulgation). Bundesrat print 733/26, 11 Dec 2026; data-centre definition § 2 no. 19 with 500 kW installed IT on PDF p. 5.'
   url: https://dserver.bundestag.de/brd/2026/0733-26.pdf
   status: read
 - id: S89
@@ -368,7 +368,7 @@ sources:
   url: https://dserver.bundestag.de/brd/2026/0733-26B.pdf
   status: read
 - id: S90
-  citation: Energieeffizienzgesetz (EnEfG) § 3 no. 24, definition of a data centre (non-redundant rated electrical connection of 300 kW or more). Gesetze im Internet.
+  citation: Energieeffizienzgesetz (EnEfG) § 3 no. 24, definition of a data centre (non-redundant rated electrical connection of 300 kW or more; network nodes excluded). Gesetze im Internet.
   url: https://www.gesetze-im-internet.de/enefg/__3.html
   status: read
 - id: S91

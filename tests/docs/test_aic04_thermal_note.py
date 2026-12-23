@@ -145,3 +145,71 @@ def test_point8_enefg_versions_separated(files):
     g5 = _record(records, "G5")
     assert "1.6" in g5["value"] and "1.4" in g5["value"] and "four years" in g5["value"]
     assert g5["status"].startswith("passed")
+
+
+# Round 3 (Codex Acma, third read): German scope, ERF exemptions, Odense.
+
+
+def _in_scope(record, site):
+    """Apply one EnEfG scope record to a site described by power bases in kW."""
+    scope = record["scope"]
+    if site.get("network_node_only") and scope.get("excludes_network_nodes"):
+        return False
+    return site[scope["power_basis"]] >= scope["threshold_kw"]
+
+
+def test_r3_point1_german_scope_tests_are_separate(files):
+    md, records, _, _, _ = files
+    g0, g5 = _record(records, "G0"), _record(records, "G5")
+    assert g0["version"] == "published"
+    assert g0["scope"] == {
+        "power_basis": "non_redundant_rated_connection_kw",
+        "threshold_kw": 300,
+        "excludes_network_nodes": True,
+    }
+    assert g5["scope"]["power_basis"] == "installed_it_kw"
+    assert g5["scope"]["threshold_kw"] == 500
+    assert "1099/2008" in g5["scope"]["definition"]
+    # Reviewer's case: 600 kW non-redundant connection, 400 kW installed IT.
+    site = {"non_redundant_rated_connection_kw": 600, "installed_it_kw": 400}
+    assert _in_scope(g0, site) and not _in_scope(g5, site)
+    assert not _in_scope(g0, dict(site, network_node_only=True))
+    reuse = _section(md, 6)
+    assert "500 kW of installed IT" in reuse and "network node" in reuse
+
+
+def test_r3_point2_erf_exemptions_keep_statutory_conditions(files):
+    md, records, _, _, _ = files
+    g3 = " ".join(_record(records, "G3")["erf_exemptions"])
+    for phrase in ("investment plan", "connection-line costs", "waste-heat price",
+                   "concrete intention", "heat transfer station"):
+        assert phrase in g3, phrase
+    g5 = " ".join(_record(records, "G5")["erf_exemptions"])
+    for phrase in ("heat-network connection exists", "cost-benefit analysis",
+                   "nos. 2 to 4", "space"):
+        assert phrase in g5, phrase
+    reuse = _section(md, 6)
+    assert "heat transfer station" in reuse and "investment plan" in reuse
+    assert "covers ten years, or" not in reuse
+
+
+def test_r3_point3_odense_supplier_and_dates(files):
+    md, _, sources, _, _ = files
+    odense = next(line for line in md.splitlines() if "Odense site" in line)
+    for phrase in ("IESenergy", "8 Jan 2026", "completed in 2019", "in 2023", "13 Oct 2020"):
+        assert phrase in odense, phrase
+    assert "heat-pump supplier" not in odense and "carry no date" not in odense
+    s79 = next(s for s in sources["sources"] if s["id"] == "S79")
+    assert "IESenergy" in s79["citation"] and "8 Jan 2026" in s79["citation"]
+
+
+def test_r3_notes_sources_and_bases(files):
+    md, records, sources, _, _ = files
+    by_id = {s["id"]: s for s in sources["sources"]}
+    assert by_id["S50"]["url"].endswith("lbnl-2001637_0.pdf")
+    assert "22 Apr 2025" in by_id["S67"]["citation"]
+    assert "10 kW per rack air" in _record(records, "C13")["inputs"]
+    assert "continuous 1 MW" in _record(records, "C6")["inputs"]
+    assert _record(records, "H4")["mode"].startswith("continuous spray")
+    for rid in ("G3", "G4"):
+        assert "commencement of the amendment unconfirmed" in _record(records, rid)["status"]

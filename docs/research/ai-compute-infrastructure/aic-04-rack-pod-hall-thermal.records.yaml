@@ -11,6 +11,8 @@ companion_file: aic-04-rack-pod-hall-thermal.sources.yaml
 # be opened (status located_not_read).
 # Second-reader fixes, 22 Dec 2026: C5, C8, C11, M5, G3-G5 revised; C12, C13 and
 # G0 added; inequalities kept with value_qualifier.
+# Third-reader fixes, 22 Dec 2026: G0 and G5 carry separate scope tests; G3 and
+# G5 list the statutory ERF exemption conditions; C6, C13 and H4 bases stated.
 rack_density:
 - id: R1
   year: 2024
@@ -219,6 +221,7 @@ heat_rejection:
   heat_rejection_electricity_cut_median: 0.305
   heat_rejection_electricity_cut_max: 0.41
   water_gal_per_kwh_saved_range: [8, 56]
+  mode: continuous spray with fan modulation (as modelled by S40)
   kind: projection
   sources: [S40]
 - id: H5
@@ -255,9 +258,15 @@ efficiency_metrics:
   note: The two intensities have different denominators (IT energy and total facility electricity); do not divide them.
 regulation:
 - id: G0
-  item: EnEfG § 3 no. 24, data-centre definition (applicability of § 11)
-  value: non-redundant rated electrical connection of 300 kW or more
+  item: EnEfG § 3 no. 24 as published, data-centre definition (applicability of the published § 11)
+  version: published
+  value: non-redundant rated electrical connection of 300 kW or more; network nodes that only connect other data centres and mainly do no data processing are excluded
+  scope:
+    power_basis: non_redundant_rated_connection_kw
+    threshold_kw: 300
+    excludes_network_nodes: true
   sources: [S90]
+  note: Applies only to the published text (G3, G4). The passed amendment has its own scope test (G5). The 10 MW split in G5 selects a PUE limit only after applicability is established.
 - id: G1
   item: EU EED 2023/1791 Art. 12(1), reporting threshold
   value: installed IT power demand of at least 500 kW
@@ -268,18 +277,36 @@ regulation:
   sources: [S80, S57]
 - id: G3
   item: EnEfG § 11(2) as published, new data centres (start from 1 Jul 2026, 1 Jul 2027, 1 Jul 2028)
-  value: PUE 1.2 or lower; reused-energy share at least 10 %, then planned shares of at least 15 % and 20 %; within two years of start; § 11(3) ERF exemptions
-  status: in force on 22 Dec 2026
+  value: PUE 1.2 or lower; reused-energy share at least 10 %, then planned shares of at least 15 % and 20 %; annual average, within two years of start
+  erf_exemptions:
+  - no. 1, the share later falls short through subsequent events without fault of the operator
+  - no. 2, an agreement with a nearby municipality or heat-network operator in which it declares a concrete intention to build or permit one or more heat networks so that the share can be met within ten years; the agreement includes an investment plan and rules on who bears the connection-line costs and on the waste-heat price
+  - no. 3, a nearby heat-network operator does not accept within six months an offer of reused energy at cost, although the operator has the necessary infrastructure ready, in particular a heat transfer station
+  status: published text; in force on 22 Dec 2026; commencement of the amendment unconfirmed (no promulgation found by 22 Dec 2026)
+  scope_record: G0
   sources: [S81]
 - id: G4
   item: EnEfG § 11(1) as published, existing data centres (operating before 1 Jul 2026)
   value: PUE 1.5 or lower from 1 Jul 2027; 1.3 from 1 Jul 2030
-  status: in force on 22 Dec 2026
+  status: published text; in force on 22 Dec 2026; commencement of the amendment unconfirmed (no promulgation found by 22 Dec 2026)
+  scope_record: G0
   sources: [S81]
 - id: G5
-  item: EnEfG § 11 as passed by the Bundestag on 10 Dec 2026 (Bundesrat print 733/26, PDF pp. 10-11)
-  value: existing sites PUE 1.6 from 1 Jul 2027 and 1.4 from 1 Jul 2030; new sites from 1 Jul 2026 PUE 1.3 below 10 MW installed IT and 1.2 from 10 MW; 10 % share, planned 15 % and 20 %; within four years of start; added exemption where no reasonable heat-network connection exists (cost-benefit analysis)
-  status: passed; Bundesrat did not request mediation on 18 Dec 2026; in force the day after promulgation (Art. 6); promulgation by 22 Dec 2026 not found
+  item: EnEfG as passed by the Bundestag on 10 Dec 2026 (Bundesrat print 733/26; § 2 no. 19 on PDF p. 5, § 11 on PDF pp. 10-11)
+  version: passed
+  scope:
+    definition: data centre as in Regulation (EC) No 1099/2008 Annex A point 2.6.3.1.16, with installed IT electrical power of 500 kW or more (§ 2 no. 19)
+    power_basis: installed_it_kw
+    threshold_kw: 500
+  value: existing sites PUE 1.6 from 1 Jul 2027 and 1.4 from 1 Jul 2030; new sites from 1 Jul 2026 PUE 1.3 below 10 MW installed IT and 1.2 from 10 MW; 10 % share, planned 15 % and 20 %; within four years of start
+  erf_exemptions:
+  - § 11(2), the share may fall short where a heat-network connection exists
+  - no. 1, the share later falls short through subsequent events without fault of the operator
+  - no. 2, an agreement with a nearby municipality or heat-network operator declaring a concrete intention to build or permit heat networks so that the share can be met within ten years
+  - no. 3, a nearby heat-network operator does not accept within six months an offer of reused energy at cost
+  - no. 4, no technically and economically reasonable connection to an existing or planned heat network exists, shown by a cost-benefit analysis under § 16(3) and (4)
+  - in cases of nos. 2 to 4 the data centre must be built with enough space for the infrastructure needed to supply the heat
+  status: passed; Bundesrat did not request mediation on 18 Dec 2026; in force the day after promulgation (Art. 6); commencement unconfirmed (no promulgation found by 22 Dec 2026)
   sources: [S88, S89, S54, S58]
 computed:
 - id: C1
@@ -309,7 +336,7 @@ computed:
 - id: C6
   item: NVIDIA evaporative baseline expressed per IT energy
   value: 1.12 L/kWh
-  inputs: 2.6 million gal per MW-year x 3.785 L/gal / 8,760 MWh [S15]
+  inputs: 2.6 million gal per MW-year x 3.785 L/gal / 8,760 MWh [S15]; assumes continuous 1 MW IT load for the year (assumed, not stated by S15)
 - id: C7
   item: TCS buffer per 1 m3 of water at 1 MW and 5 K allowed rise, pumps running, rejection lost
   value: 20.9 s
@@ -346,5 +373,5 @@ computed:
 - id: C13
   item: Relative capital cost, liquid against air-cooled, 2 MW vendor study (2020 cost basis)
   value: liquid 0.57 % lower at 10 kW per rack, 9.83 % at 20 kW, 14.25 % at 40 kW
-  inputs: 1 - liquid / air unit cost from [S65]; 2 MW at 10, 20 and 40 kW gives 200, 100 and 50 racks
+  inputs: 1 - liquid / air unit cost from [S65], each against a single 10 kW per rack air-cooled baseline; 2 MW at 10, 20 and 40 kW gives 200, 100 and 50 racks
   note: Unit costs are not reproduced (repository rule on prices in public files).
