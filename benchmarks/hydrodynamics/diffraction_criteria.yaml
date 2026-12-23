@@ -1,0 +1,118 @@
+# Solver-neutral acceptance criteria for diffraction (BEM) results.
+#
+# Every diffraction program used in this repository (AQWA and OrcaWave,
+# licensed; Capytaine and HAMS, open source; others as they are used) is
+# judged against these criteria on the same body, by the scorer
+# src/digitalmodel/hydrodynamics/diffraction/diffraction_scorer.py.
+# The criteria name quantities, not programs, so any pair of results is
+# judged the same way.
+#
+# STATUS: the limits below are DEFAULTS PENDING THE OWNER'S CONFIRMATION
+# (direction of 23 Dec 2026, epic #1825). Change a limit here, not in code.
+#
+# Difference measures (the scorer applies them; listed so a reader can
+# reproduce a verdict by hand):
+#   absolute      |a - b| in the stated unit.
+#   relative      |a - b| / max(|a|, |b|): symmetric, so the verdict on a pair
+#                 does not depend on which program is listed first.
+#   peak_relative max over the grid of |a_i - b_i| / max(max|a|, max|b|),
+#                 taken per series (one DOF, one heading). Normalising by the
+#                 series peak keeps a small difference on a near-zero value
+#                 (damping at long periods, excitation at a cancellation
+#                 period) from reading as a large one. The worst local
+#                 relative difference is reported alongside for information.
+#   grid_steps    difference in index on the common period grid.
+#
+# Verdicts per criterion and pair:
+#   agree         difference at or below agreement_band (about 1 % or less)
+#   pass          above the band, at or below the limit
+#   fail          above the limit, or a quantity that is not finite
+#   not_compared  one of the two results does not report the quantity
+#
+# A result set passes only when no criterion fails. A pair that passes
+# without the mesh-convergence check on both programs is a representation
+# check, not a validation (.claude/rules/geometry-validation.md).
+
+version: 1
+status: defaults pending owner confirmation
+agreement_band: 0.01   # fraction; differences of about 1 % or less are reported as agreement
+
+criteria:
+  - id: grid_identical
+    applies_to: [periods_s, headings_deg]
+    measure: absolute
+    limit: 1.0e-6        # s and deg; the grids shall be identical
+    unit: s, deg
+    note: >-
+      The period and heading grids shall be identical. Results on different
+      grids are not interpolated; they are not compared.
+
+  - id: cog
+    applies_to: [cog_m]
+    measure: absolute
+    limit: 0.001          # m (1 mm), on each coordinate
+    unit: m
+
+  - id: hydrostatics
+    applies_to: [displacement_m3, waterplane_area_m2, C33, C44, C55]
+    measure: relative
+    limit: 0.02
+    unit: "-"
+    note: Displacement, waterplane area and the diagonal restoring terms.
+
+  - id: added_mass
+    applies_to: [added_mass]
+    measure: peak_relative
+    limit: 0.05
+    unit: "-"
+    note: Diagonal terms, every period.
+
+  - id: damping
+    applies_to: [damping]
+    measure: peak_relative
+    limit: 0.05
+    unit: "-"
+    note: Diagonal radiation damping terms, every period.
+
+  - id: excitation
+    applies_to: [excitation]
+    measure: peak_relative
+    limit: 0.05
+    unit: "-"
+    note: First-order excitation force amplitude per unit wave amplitude, every period and heading.
+
+  - id: rao
+    applies_to: [rao]
+    measure: peak_relative
+    limit: 0.05
+    unit: "-"
+    note: First-order RAO amplitude, every period and heading.
+
+  - id: rao_peak_period
+    applies_to: [rao]
+    measure: grid_steps
+    limit: 1              # one step of the common period grid
+    unit: grid step
+
+  - id: rao_peak_amplitude
+    applies_to: [rao]
+    measure: relative
+    limit: 0.05
+    unit: "-"
+
+  - id: natural_period
+    applies_to: [natural_periods_s]
+    measure: relative
+    limit: 0.02
+    unit: "-"
+
+  - id: mesh_convergence
+    applies_to: [added_mass, damping, excitation, rao]
+    measure: peak_relative
+    limit: 0.05           # the dynamic limit
+    unit: "-"
+    note: >-
+      Each program runs the body on two meshes (the finer with at least 1.5
+      times the panels of the coarser); every dynamic quantity shall change by
+      less than the dynamic limit between them. A pair of programs is judged
+      on the finer mesh.
