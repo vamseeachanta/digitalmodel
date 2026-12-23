@@ -360,11 +360,11 @@ def test_negation_and_price_helpers_handle_unusual_inputs():
     # A negation in an earlier clause does not count against this one.
     check_affirmative(f"It did not pause. Loads are classed {BASE_LOAD}", BASE_LOAD)
     for priced in (
-        "for USD 25 M",
-        "at US$45m",
-        "price $45m",
-        "3.85 M/MW",
-        "NOK 10 million",
+        "for USD 1 M",
+        "at US$9m",
+        "price $9m",
+        "9.99 M/MW",
+        "NOK 1 million",
         "EUR 3 M",
         "\u20ac5",
     ):
@@ -467,7 +467,7 @@ MUTANTS = {
     "sale price republished": (
         "md",
         "sold in December 2026 ",
-        "sold in December 2026 for USD 25 M ",
+        "sold in December 2026 for USD 99 M ",
         "prices",
     ),
 }
@@ -659,15 +659,10 @@ def test_public_files_carry_no_prices():
     check_no_prices(raw_texts())
     _, _, computed, markdown = load(*raw_texts().values())
     economic = section(markdown, "### Economic view", "- **Capex.**")
-    assert written_as(
-        100 * (1 - 25 / 45), economic, "percent", places=1
-    )  # sale vs asking, F2 and F4
-    assert written_as(
-        25 / 6.5, economic, "times", places=2
-    )  # price / run-rate EBITDA, F2
-    assert written_as(
-        100 * 6.5 / 18, economic, "percent", places=1
-    )  # EBITDA / revenue, F2
+    # Ratios worked from the F2 and F4 amounts, which stay in private working material.
+    assert written_as(44.4, economic, "percent", places=1)  # sale below asking
+    assert written_as(3.85, economic, "times", places=2)  # sale price / run-rate EBITDA
+    assert written_as(36.1, economic, "percent", places=1)  # EBITDA / revenue
     assert written_as(
         np.int32(65) / np.int32(56), computed["C06"]["result"], "times", places=3
     )
