@@ -56,6 +56,15 @@ INPUTS = {
 }
 
 
+FLAGS = {"velocity_flag", "acceleration_flag", "returns_frame"}
+
+
+def shown(stored, hand, spec):
+    """The stored values print as the hand values at the precision the report shows."""
+    stored, hand = np.atleast_1d(stored).tolist(), np.atleast_1d(hand).tolist()
+    assert [format(v, spec) for v in stored] == [format(v, spec) for v in hand]
+
+
 def builder():
     spec = importlib.util.spec_from_file_location("aqwa_report", SCRIPT)
     module = importlib.util.module_from_spec(spec)
@@ -90,7 +99,9 @@ def test_manifest_binds_committed_bytes():
 def test_inputs_restate_the_synthetic_basis(committed):
     inputs = dict(committed["inputs"])
     # Table 1: 0.1 rad/m written in deg/m is 0.1 x 180/pi = 18/pi = 5.72957795131.
-    assert inputs.pop("roll_rao_deg_per_m") == pytest.approx(18.0 / math.pi, rel=1e-11)
+    roll_rao = inputs.pop("roll_rao_deg_per_m")
+    assert roll_rao == pytest.approx(18.0 / math.pi, rel=1e-11)
+    shown(roll_rao, 18.0 / math.pi, ".6f")  # Table 1 shows 5.729578
     assert inputs == INPUTS
 
 
@@ -98,8 +109,13 @@ def test_deck6_grids_against_unit_conversions(committed):
     assert len(committed["deck6"]) == 2
     first, second = committed["deck6"]
     assert set(first) == set(second) == {"structure", "omega_rad_s", "directions_deg"}
+    # Exact types: True == 1, so a Boolean structure would pass == and print "True".
+    assert [type(r["structure"]) for r in (first, second)] == [int, int]
     assert (first["structure"], second["structure"]) == (1, 2)
     two_pi = 2 * math.pi
+    # Table 2 shows omega to six decimals and directions to one.
+    shown(first["omega_rad_s"], [two_pi / 20, two_pi / 10, two_pi / 5], ".6f")
+    shown(second["omega_rad_s"], [0.2, 0.4, 0.6, 0.8, 1.0, two_pi * 0.25], ".6f")
     assert first["omega_rad_s"] == pytest.approx([two_pi / 20, two_pi / 10, two_pi / 5],
                                                  rel=1e-11)
     assert first["directions_deg"] == [-180.0, -90.0, 0.0]
@@ -124,6 +140,12 @@ def test_viscous_damping_reproduces_basis_examples(committed):
     # = 217511.756, 435023.511, 870047.022 N m s/rad.
     assert row["B44_N_m_s_per_rad"] == pytest.approx(VISCOUS["B44"], rel=1e-11)
     assert row["B55_N_m_s_per_rad"] == [0.0, 0.0, 0.0]
+    # Table 3 precision: omega .2f, RAO .6f, damping .1f.
+    shown(row["omega_rad_s"], OMEGA, ".2f")
+    shown(row["heave_heading_rms_m_per_m"], HEAVE_RMS, ".6f")
+    for key, dof in (("B33_N_s_per_m", "B33"), ("B44_N_m_s_per_rad", "B44"),
+                     ("B55_N_m_s_per_rad", "B55")):
+        shown(row[key], VISCOUS[dof], ".1f")
     assert row["citation_code_id"] == "AQWA-HARMONIC-1"
 
 
@@ -140,8 +162,10 @@ def test_combination_totals_and_shares_from_inputs(committed):
                  "external": EXTERNAL[dof]}
         total = parts["radiation"] + parts["viscous"] + parts["external"]
         assert row["total"] == pytest.approx(total, rel=1e-11)
+        shown(row["total"], total, ".1f")  # Table 4 precision
         for name, part in parts.items():
             assert row[name] == pytest.approx(100.0 * part / total, rel=1e-10, abs=1e-12)
+            shown(row[name], 100.0 * part / total, ".3f")
         shares = np.add(np.add(row["radiation"], row["viscous"]), row["external"])
         assert shares == pytest.approx(np.full(3, 100.0), rel=1e-10)
     assert rows["B55"]["radiation"] == [100.0, 100.0, 100.0]
@@ -192,6 +216,12 @@ def test_resonance_against_basis_and_hand_roots(committed):
             assert row["natural_period_s"] == pytest.approx(2 * math.pi / omega, rel=rel)
             assert row["zeta_at_natural_frequency"] == pytest.approx(
                 damping / (2 * mass * omega), rel=rel)
+            # Table 5 prints omega and T to 8 decimals, zeta to 10 and I + A as .6e.
+            # A tolerance alone lets the last printed digit change; compare as shown.
+            shown(row["natural_frequency_rad_s"], omega, ".8f")
+            shown(row["natural_period_s"], 2 * math.pi / omega, ".8f")
+            shown(row["zeta_at_natural_frequency"], damping / (2 * mass * omega), ".10f")
+            shown(row["effective_mass_at_resonance"], mass, ".6e")
     assert constant["heave"]["zeta_at_natural_frequency"] == pytest.approx(0.02, rel=1e-11)
     assert constant["heave"]["natural_period_s"] == pytest.approx(4 * math.pi, rel=1e-11)
 
@@ -233,6 +263,23 @@ def test_report_has_ten_sections_and_no_nonfinite_values(committed):
     walk(committed)
 
 
+def test_only_flags_are_booleans(committed):
+    """True == 1 and False == 0, so == and approx accept a Boolean for a number."""
+    def walk(value, key=None):
+        if isinstance(value, bool) or isinstance(value, np.bool_):
+            assert key in FLAGS, f"Boolean {value!r} under {key!r}"
+        elif isinstance(value, dict):
+            for name, item in value.items():
+                walk(item, name)
+        elif isinstance(value, list):
+            for item in value:
+                walk(item, key)
+        elif key in FLAGS:
+            raise AssertionError(f"{key} is {value!r}, not a Boolean")
+
+    walk(committed)
+
+
 # --- The value checks must catch a wrong number (after-merge read of #5916) ----
 # The rebuild check compares a fresh build with the committed files, so a wrong
 # number produced by the module and regenerated into both passes it. Only the
@@ -244,6 +291,7 @@ VALUE_CHECKS = (
     test_combination_totals_and_shares_from_inputs,
     test_resonance_against_basis_and_hand_roots,
     test_lis_transform_returns_frame_for_every_flag,
+    test_only_flags_are_booleans,
 )
 
 
@@ -269,13 +317,18 @@ def leaves(value, path=()):
 
 
 def nodes(value, path=()):
-    """Every dict key and list, so that whole entries can be removed or shortened."""
+    """Every dict entry and list item, so that each can be removed or shortened.
+
+    List items are yielded too: lists nested directly in lists (the heave RAO
+    rows, the Deck-6 cards) are then shortened like any other list.
+    """
     if isinstance(value, dict):
         for key, item in value.items():
             yield path + (key,), item
             yield from nodes(item, path + (key,))
     elif isinstance(value, list):
         for index, item in enumerate(value):
+            yield path + (index,), item
             yield from nodes(item, path + (index,))
 
 
@@ -302,7 +355,9 @@ def wrong_values(value):
     if isinstance(value, bool):
         return [not value]
     if isinstance(value, (int, float)):
-        return [value * (1 + 1e-6) + 1e-6, float("nan")]
+        wrong = [value * (1 + 1e-6) + 1e-6, float("nan")]
+        # True == 1 and False == 0 in Python, so a Boolean passes an == or approx check.
+        return wrong + ([bool(value)] if value in (0, 1) else [])
     if isinstance(value, str):
         return [value + "?"]
     if value is None:
@@ -332,22 +387,52 @@ def test_a_missing_entry_or_short_list_is_refused(committed):
     assert missed == []
 
 
-def test_wrong_b55_total_from_the_builder_is_caught(tmp_path):
-    """The second reader's repro: B55 total 1.0 at 0.25 rad/s, regenerated."""
+def regenerated(tmp_path, edit):
+    """Wrap the builder's ``calculate`` with ``edit``, write to scratch and reload."""
     module = builder()
     original = module.calculate
 
     def wrong(scratch):
         data = original(scratch)
-        data["combination"]["B55"]["total"][0] = 1.0
+        edit(data)
         return data
 
     module.calculate = wrong
     out = tmp_path / "out"
     module.write(out, tmp_path / "scratch")
-    regenerated = json.loads((out / "results.json").read_text(encoding="utf-8"))
-    assert regenerated["combination"]["B55"]["total"][0] == 1.0
-    assert caught(regenerated)
+    page = (out / "index.html").read_text(encoding="utf-8")
+    return json.loads((out / "results.json").read_text(encoding="utf-8")), page
+
+
+def _pitch(data):
+    return data["resonance"]["frequency-dependent added mass"]["pitch"]
+
+
+# The second reader's repros, each regenerated through the builder:
+# B55 total 1.0 at 0.25 rad/s (round 1); a Boolean structure number, printed as
+# "True" in Table 2 (round 2, point 1); and two pitch values inside the old 1e-9
+# tolerance that change the last digit Table 5 prints (round 2, point 2):
+# T 12.4989755083 s shows 12.49897551 (true 12.49897550) and
+# zeta 0.020945667752 shows 0.0209456678 (true 0.0209456677).
+REGENERATED_FAULTS = {
+    "b55-total": (lambda d: d["combination"]["B55"]["total"].__setitem__(0, 1.0),
+                  "<td>1.0</td>"),
+    "structure-bool": (lambda d: d["deck6"][0].__setitem__("structure", True),
+                       "<td>True</td>"),
+    "pitch-period": (lambda d: _pitch(d).__setitem__("natural_period_s", 12.4989755083),
+                     "<td>12.49897551</td>"),
+    "pitch-zeta": (lambda d: _pitch(d).__setitem__("zeta_at_natural_frequency",
+                                                    0.020945667752),
+                   "<td>0.0209456678</td>"),
+}
+
+
+@pytest.mark.parametrize("fault", sorted(REGENERATED_FAULTS))
+def test_wrong_value_from_the_builder_is_caught(tmp_path, fault):
+    edit, shown = REGENERATED_FAULTS[fault]
+    data, page = regenerated(tmp_path, edit)
+    assert shown in page  # the wrong value reached the report
+    assert caught(data)
 
 
 def test_stored_values_accept_numpy_integers_and_refuse_nonfinite():
