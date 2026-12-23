@@ -39,8 +39,10 @@ Additions for the wind cases (the hydrodynamics format is otherwise unchanged):
   YAML is a float NaN.
 * ``raises: ValueError`` in place of ``expected``: the case passes when the call
   raises that exception or a subclass, and fails when it returns.
-* ``timeout_s``: the case runs in a child process and fails if it gives no
-  result within that time (a call that never returns is a finding too).
+* ``timeout_s``: the case runs in a child Python process (``run.py --child``,
+  no ``fork`` needed) and fails if it gives no result within that time (a call
+  that never returns is a finding too). A child that ends without a result is
+  reported as a harness error (``harness_error: True``), not as a case failure.
 * ``assumed: true``: the expected value could not be confirmed from two sources.
   The case runs and is reported, but it is kept out of the pass count.
 """
@@ -204,31 +206,62 @@ def run_case(case: dict) -> dict:
     return _run_case(case)
 
 
-def _child(case: dict, queue) -> None:
+class HarnessError(RuntimeError):
+    """The benchmark harness, not the code under test, failed to run a case."""
+
+
+def _child_main() -> int:
+    """Child entry point: read a pickled case on stdin, write a pickled result on stdout.
+
+    Started with ``python run.py --child`` so that it works with any start
+    method and on any platform (Windows has no ``fork``). Anything the code
+    under test prints goes to stderr, so stdout carries only the result.
+    """
+    import pickle
+
+    out = sys.stdout.buffer
+    sys.stdout = sys.stderr
+    case = pickle.loads(sys.stdin.buffer.read())
     try:
-        queue.put(_run_case(case))
-    except Exception as exc:  # reported by the parent like any crash
-        queue.put({"id": case["id"], "passes": False, "rows": [],
-                   "error": f"{type(exc).__name__}: {exc}"})
+        result = _run_case(case)
+    except Exception as exc:  # a crash of the call is a failing case, as in run()
+        result = {"id": case["id"], "passes": False, "rows": [],
+                  "error": f"{type(exc).__name__}: {exc}"}
+    out.write(pickle.dumps(result))
+    out.flush()
+    return 0
 
 
 def _run_with_timeout(case: dict) -> dict:
-    import multiprocessing
-    import queue as queue_module
+    """Run the case in a child Python process; a call that does not return fails.
 
-    ctx = multiprocessing.get_context("fork")
-    results = ctx.Queue()
-    child = ctx.Process(target=_child, args=(case, results), daemon=True)
-    child.start()
+    A child that ends without a readable result is a harness error
+    (``harness_error: True``), kept apart from a timeout or a wrong value,
+    which are findings about the code under test.
+    """
+    import pickle
+    import subprocess
+
+    timeout = float(case["timeout_s"])
     try:
-        result = results.get(timeout=float(case["timeout_s"]))
-    except queue_module.Empty:
-        result = {"id": case["id"], "passes": False, "rows": [],
-                  "error": f"TimeoutError: no result within {case['timeout_s']} s (the call did not return)"}
-    child.join(1.0)
-    if child.is_alive():
-        child.kill()
-        child.join()
+        done = subprocess.run([sys.executable, str(Path(__file__).resolve()), "--child"],
+                              input=pickle.dumps(case), capture_output=True, timeout=timeout,
+                              cwd=str(HERE))
+    except subprocess.TimeoutExpired:  # subprocess.run kills the child
+        return {"id": case["id"], "passes": False, "rows": [],
+                "error": f"TimeoutError: no result within {case['timeout_s']} s (the call did not return)"}
+    except OSError as exc:
+        return {"id": case["id"], "passes": False, "rows": [], "harness_error": True,
+                "error": f"HarnessError: child process did not start: {exc}"}
+    try:
+        result = pickle.loads(done.stdout) if done.returncode == 0 else None
+    except Exception:  # truncated or foreign output
+        result = None
+    if not isinstance(result, dict):
+        tail = done.stderr.decode("utf-8", "replace").strip().splitlines()[-3:]
+        return {"id": case["id"], "passes": False, "rows": [], "harness_error": True,
+                "error": f"HarnessError: child exited with status {done.returncode} "
+                         f"without a result; {' | '.join(tail) or 'no stderr'}"}
     return result
 
 
@@ -321,6 +354,8 @@ def report(results: list[dict], out=sys.stdout) -> int:
     passed = sum(r["passes"] for r in scored)
     for r in results:
         tag = "PASS" if r["passes"] else "FAIL"
+        if r.get("harness_error"):
+            tag = "HARNESS-ERROR"
         if r.get("assumed"):
             tag = f"ASSUMED-{tag}"
         if "error" in r:
@@ -341,6 +376,8 @@ def report(results: list[dict], out=sys.stdout) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
+    if (argv if argv is not None else sys.argv[1:]) == ["--child"]:
+        return _child_main()
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--cases", type=Path, default=DEFAULT_CASES)
     parser.add_argument("--id", action="append", help="run only these case ids")

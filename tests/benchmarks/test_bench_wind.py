@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import importlib.util
 import io
+import math
 import sys
 from pathlib import Path
 
@@ -47,13 +48,16 @@ TOPICS = {"atmos-": 8, "profile-": 8, "averaging-": 8, "loads-": 5, "vortex-": 7
           "tube-": 2, "cable-": 1}
 
 # Unusual inputs the benchmark must keep exercising.
-UNUSUAL = {"nan": 8, "numpy-int": 6, "zero": 4}
+UNUSUAL = {"nan": 8, "numpy-int": 6, "numpy-int32": 2, "zero": 4}
 
 
 def _param(case):
     marks = []
     if case["id"] in KNOWN_GAPS:
-        marks.append(pytest.mark.xfail(reason=KNOWN_GAPS[case["id"]], strict=True))
+        # raises=AssertionError: only a case failure counts as the known gap;
+        # a harness error (run.HarnessError) is reported as a plain failure.
+        marks.append(pytest.mark.xfail(reason=KNOWN_GAPS[case["id"]], strict=True,
+                                       raises=AssertionError))
     elif case.get("assumed"):
         marks.append(pytest.mark.xfail(reason="assumed value, not scored", strict=False))
     return pytest.param(case, id=case["id"], marks=marks)
@@ -61,9 +65,15 @@ def _param(case):
 
 @pytest.mark.parametrize("case", [_param(c) for c in CASES])
 def test_case_matches_reference(case):
-    result = run.run_case(case)
+    _check_result(run.run_case(case))
+
+
+def _check_result(result):
+    """Raise AssertionError for a case failure and run.HarnessError for a harness error."""
+    if result.get("harness_error"):
+        raise run.HarnessError(result["error"])
     if "error" in result:
-        pytest.fail(result["error"])
+        raise AssertionError(result["error"])
     failures = [
         f"{row['output']}: expected {row['expected']!r}, got {row['actual']!r}"
         for row in result["rows"] if not row["passes"]
@@ -140,3 +150,97 @@ def test_numpy_scalar_builder():
 
     value = run._build({"np": "int64", "value": 8})
     assert isinstance(value, np.int64) and value == 8
+
+
+def test_timeout_case_runs_without_fork(monkeypatch):
+    """The timeout child shall not need the POSIX-only "fork" start method (#6017 review)."""
+    import multiprocessing
+
+    real = multiprocessing.get_context
+
+    def no_fork(method=None):
+        if method == "fork":
+            raise ValueError("cannot find context for 'fork'")  # as on Windows
+        return real(method)
+
+    monkeypatch.setattr(multiprocessing, "get_context", no_fork)
+    case = {"id": "probe", "function": "math:sqrt", "call": "math:sqrt",
+            "args": [16.0], "kwargs": {}, "expected": {"x": 4.0}, "units": {"x": "-"},
+            "timeout_s": 60}
+    result = run.run_case(case)
+    assert result["passes"], result
+    assert not result.get("harness_error")
+
+
+def test_timeout_case_keeps_numpy_and_nan_results():
+    case = {"id": "probe", "function": "numpy:float64", "call": "numpy:float64",
+            "args": [float("nan")], "kwargs": {}, "expected": {"x": 0.0}, "units": {"x": "-"},
+            "timeout_s": 60}
+    result = run.run_case(case)
+    assert not result["passes"] and not result.get("harness_error")
+    assert math.isnan(result["rows"][0]["actual"])
+
+
+def test_harness_error_is_not_a_case_failure():
+    """A child that dies without a result is a harness error, not a timeout or a known gap."""
+    case = {"id": "probe", "function": "os:_exit", "call": "os:_exit",
+            "args": [3], "kwargs": {}, "expected": {"x": 0.0}, "units": {"x": "-"},
+            "timeout_s": 60}
+    result = run.run_case(case)
+    assert not result["passes"]
+    assert result.get("harness_error") is True
+    assert not result["error"].startswith("TimeoutError")
+    with pytest.raises(run.HarnessError):
+        _check_result(result)
+
+
+def test_known_gaps_expect_only_case_failures():
+    """A strict xfail for a known gap shall not swallow a harness error."""
+    for case in CASES:
+        if case["id"] in KNOWN_GAPS:
+            (mark,) = _param(case).marks
+            assert mark.kwargs.get("raises") is AssertionError
+
+
+# Worked intermediates corrected in review round 2: each printed value shall
+# appear in its case and reproduce from the formula to the printed precision.
+_F = 0.41 * 0.06
+_B60 = _F * math.log(60.0)
+WORKED = [
+    ("atmos-density-height-1000m", "4.2558798", 9.80665 / (287.05287 * 0.0065) - 1.0),
+    ("atmos-density-height-tropopause", "0.3639176",
+     1.225 * (1 - 0.0065 * 11000 / 288.15) ** (9.80665 / (287.05287 * 0.0065) - 1.0)),
+    ("averaging-froya-dnv-10min-at-10m", "1.10093698", 1 + _F * (1 + 0.043 * 30) * math.log(6.0)),
+    ("averaging-froya-iso-c-10min-at-50m", "0.70182139", 5.0 ** -0.22),
+    ("averaging-froya-iso-c-10min-at-50m", "0.11453725", 0.06 * 2.72 * 5.0 ** -0.22),
+    ("averaging-froya-iso-c-10min-at-50m", "1.0841415",
+     1 + 0.41 * 0.06 * 2.72 * 5.0 ** -0.22 * math.log(6.0)),
+    ("averaging-froya-dnv-1min-at-50m", "1.1922715",
+     1 + 0.41 * 0.06 * 2.72 * 5.0 ** -0.22 * math.log(60.0)),
+    ("averaging-froya-convert-1min-to-10min", "39.336417",
+     (-(1 + _B60) + math.sqrt((1 + _B60) ** 2 + 4 * 0.043 * _B60 * 50.0)) / (2 * 0.043 * _B60)),
+    ("profile-en1991-cat4-terrain-factor", "1.23330956", 20.0 ** 0.07),
+    ("turbine-density-correction-cut-in", "3.10958469", 3.0 * (1.225 / 1.1) ** (1 / 3)),
+    ("wake-gaussian-10d-rotor-average", "0.86727670",
+     8 * 0.65440393 ** 2 * (1 - math.exp(-1 / (8 * 0.65440393 ** 2)))),
+]
+
+
+@pytest.mark.parametrize("case_id, printed, value", WORKED, ids=[f"{w[0]}={w[1]}" for w in WORKED])
+def test_worked_intermediates_reproduce(case_id, printed, value):
+    case = next(c for c in CASES if c["id"] == case_id)
+    assert printed in case["hand_calculation"]
+    decimals = len(printed.split(".")[1])
+    assert abs(value - float(printed)) <= 0.5 * 10.0 ** -decimals
+
+
+def test_froya_convert_root_reproduces_the_input_speed():
+    u0 = 39.33641653
+    assert u0 * (1 + _B60 * (1 + 0.043 * u0)) == pytest.approx(50.0, rel=1e-9)
+    assert u0 * (1 + _F * (1 + 0.043 * u0) * math.log(6.0)) == pytest.approx(44.002994, rel=1e-7)
+
+
+def test_sail_force_rotation_is_not_credited_to_circ896():
+    case = next(c for c in CASES if c["id"] == "propulsion-sail-forces-60deg")
+    assert case["source"]["type"] == "hand_calculation"
+    assert "not an MEPC.1/Circ.896 result" in case["source"]["ref"]
