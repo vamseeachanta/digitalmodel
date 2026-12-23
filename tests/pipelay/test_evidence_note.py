@@ -119,3 +119,52 @@ def test_note_output_that_aliases_template_or_bundle_is_refused(
     assert not work.exists()
     assert sorted(p.name for p in tmp_path.rglob("*") if p.is_file()) == sorted(
         {template.name} | ({"note.md"} if target == "template-link" else set()))
+
+
+@pytest.mark.parametrize("ending", (".", " "), ids=("period", "space"))
+@pytest.mark.parametrize("target", _BUNDLE)
+def test_note_output_with_windows_trimmed_ending_is_refused(
+        tmp_path, monkeypatch, target, ending):
+    """Windows trims a final period or space, so these names reach the bundle file."""
+    note = _load_generator()
+    work = tmp_path / "fresh"
+    output = work / (target + ending)
+    monkeypatch.setattr(sys, "argv", [
+        "note", "--work-dir", str(work), "--output", str(output)])
+
+    with pytest.raises(SystemExit):
+        note.main()
+
+    assert not work.exists()
+    assert not list(tmp_path.iterdir())
+
+
+def test_note_output_that_becomes_a_bundle_file_is_refused_before_writing(
+        tmp_path, monkeypatch):
+    """A destination that is a bundle file only once the bundle exists is refused."""
+    note = _load_generator()
+    work = tmp_path / "fresh"
+    output = tmp_path / "note.md"
+    summary = work / "issued/screening.json"
+    build_note = note.build_note
+
+    def build_then_alias(work_dir):
+        # Stands in for a filesystem alias that appears only after creation,
+        # such as a Windows name with a trimmed final period.
+        text = build_note(work_dir)
+        try:
+            output.hardlink_to(summary)
+        except OSError as error:  # Filesystem without hard links.
+            pytest.skip(f"Hard links unavailable: {error}")
+        return text
+
+    monkeypatch.setattr(note, "build_note", build_then_alias)
+    monkeypatch.setattr(sys, "argv", [
+        "note", "--work-dir", str(work), "--output", str(output)])
+
+    with pytest.raises(SystemExit):
+        note.main()
+
+    assert summary.read_bytes().startswith(b"{")
+    manifest = summary.with_name("screening.json.manifest.json")
+    assert note.verify_evidence_manifest(manifest) == {"ok": True, "failures": []}

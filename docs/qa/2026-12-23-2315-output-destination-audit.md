@@ -11,7 +11,9 @@ The first version of this record named only the first. The second reader found
 the forecast and jacket defects after merge, then reproduced the pipelay and
 FOWT defects, and then the note generator's; earlier revisions of this record
 had listed the last three as distinct by name or as covered by the pipelay
-fix. All five predate #5924. Six is a lower bound: several rows below were
+fix. All five predate #5924. The note generator's first fix (round 4) still
+let a Windows name ending in a period or space, such as `screening.json.`,
+reach the summary; round 5 closes that (see the follow-up). Six is a lower bound: several rows below were
 checked for name collisions only, not for a destination hard-linked to an input
 (see "Not covered").
 
@@ -51,7 +53,7 @@ were read but not changed (licensed solvers).
 | `subsea/catenary_riser/report.py`, `reporting/engine.py`, `visualization/reporting/exporters.py` | `.md` twin; `{stem}_*.json` | `digitalmodel._output_paths.validate_output_paths` runs before writing. |
 | `report_pack/workflow.py` | `{stem}_report.*`, `{stem}_citations.json`, `{stem}_manifest.json` | Distinct by construction (fixed, differing suffixes). |
 | `pipelay/evidence.py` (`write_evidence_manifest`, called by the pipelay router) | `name + ".input.json"`, `name + ".manifest.json"` | **Defect, fixed in the follow-up.** The appended suffixes keep the names distinct, but not the files. The received config was written first, so an `.input.json` hard-linked to the summary replaced the summary; both digests then described the config and verification still passed. Through the router the summary was written first, so a summary hard-linked to earlier evidence replaced that file even after the writer's own check was added. `evidence_paths` now derives the summary, input and manifest paths and compares them by name and identity; the router calls it before the summary write, and the writer calls it again for direct callers. |
-| `scripts/pipelay/generate_evidence_note.py` | `--output` note beside the YAML template it reads and the bundle under a fresh `--work-dir` (summary, input copy, manifest, `.tampered` copy) | **Defect, fixed in the follow-up.** The fresh work directory protects the bundle from earlier files, but the note is written last, after verification, to an unchecked `--output`. A note hard-linked to the template replaced the 1,443-byte YAML; a note named as the summary replaced the summary it had just verified. `main` now compares `--output` with the template and all four bundle paths, by name and identity, before the work directory is created. |
+| `scripts/pipelay/generate_evidence_note.py` | `--output` note beside the YAML template it reads and the bundle under a fresh `--work-dir` (summary, input copy, manifest, `.tampered` copy) | **Defect, fixed in the follow-up.** The fresh work directory protects the bundle from earlier files, but the note is written last, after verification, to an unchecked `--output`. A note hard-linked to the template replaced the 1,443-byte YAML; a note named as the summary replaced the summary it had just verified. `main` now compares `--output` with the template and all four bundle paths, by name and identity, before the work directory is created, and again by identity after the bundle exists and before the note is written. Names are compared without the trailing periods and spaces that Windows trims, so `issued/screening.json.` no longer passes as a distinct name and then opens the summary on Windows. |
 | `marine_ops/fowt_quasi_static/report.py` | `.manifest.json` sibling | **Defect, fixed in the follow-up.** Both output names are fixed and differ from the three inputs (2 YAML files and 1 Markdown file), but a destination hard-linked to an input was not refused: the write replaced the input, whose recorded digest then no longer matched it. Both destinations are now compared with each other and with all three inputs, by name and identity, before anything is read or written. |
 | `scripts/capabilities/build_installation_forecast_page.py` | `.manifest.json` sibling | **Defect, fixed in the follow-up.** The manifest name never equals the page, but the payload, config and scan file are separate arguments, and any of them could be named `<page stem>.manifest.json` or be the page itself. The build then replaced that input, and the final check covered only the page. Both destinations are now compared with each other and with each input, by name and identity, before any read or write. |
 | `wind/spread_report.py`, `wind/benchmark_report.py` | `.csv` and `.png` from fixed internal stems | The stems are internal and have no suffix, so the names are distinct. |
@@ -108,7 +110,16 @@ plus `samefile` for existing files). None changes a default build.
   and the three inputs, before any of them is read.
 - `scripts/pipelay/generate_evidence_note.main` calls it with `--output`, the
   YAML template and the four bundle paths (the three from `evidence_paths` and
-  the `.tampered` copy), before `build_note` creates the work directory.
+  the `.tampered` copy), before `build_note` creates the work directory,
+  and again after `build_note` returns, before the note is written.
+
+`validate_output_paths` itself now compares names case-folded and with
+trailing periods and spaces removed from every segment, because Windows trims
+them ([path normalization](https://learn.microsoft.com/en-us/dotnet/standard/io/file-path-formats#trim-characters))
+while `Path.resolve` keeps them, and `samefile` cannot compare a file that does
+not exist yet. Like case folding, this is applied on every filesystem, so two
+POSIX names differing only by such an ending are refused as well. Every caller
+of the helper gains the check.
 
 Tests:
 
@@ -139,12 +150,20 @@ Tests:
   temporary repository root holding a copy of the template, and an `--output`
   that is a hard link to the template, a case-only `..` alias of it, or one of
   the four bundle paths (6 cases). Each refusal must leave the template
-  byte-unchanged, create no work directory and write no other file.
+  byte-unchanged, create no work directory and write no other file. Round 5
+  adds each of the four bundle names with a final period and with a final space
+  (8 cases, no work directory created), and a destination that becomes a hard
+  link to the summary only after `build_note` returns (the summary must still
+  verify).
+- `tests/test_output_paths.py` adds a file name and a folder name ending in
+  `.`, ` `, `. ` and ` ..` (8 cases) and a guard that `report.json.md`,
+  `report` and `...` stay distinct from `report.json`.
 
 The 11 forecast refusals, 2 jacket hard-link refusals, 6 pipelay refusals
 (3 direct, 3 through the router), 6 FOWT refusals and 6 note-generator
-refusals (11 + 2 + 6 + 6 + 6 = 31 in all) fail on the unfixed code and pass
-with the fix. The 3 router refusals
+refusals (11 + 2 + 6 + 6 + 15 = 40 in all; the note generator's 15 are
+6 from round 4, 8 Windows endings and 1 recheck) fail on the unfixed code and
+pass with the fix. The 8 helper cases fail on the round 4 helper too. The 3 router refusals
 failed against the first pipelay fix too, which checked only in the writer.
 
 ## Not covered

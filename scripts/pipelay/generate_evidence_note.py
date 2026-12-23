@@ -223,14 +223,23 @@ def main():
         parser.error("work-dir must be outside the repository")
     # The note is written last, after verification, so check it first against
     # the template it reads and every bundle file, including the tamper copy.
+    # Names are compared case-folded and without the trailing periods and
+    # spaces Windows trims, so the check also covers files not yet created.
     try:
         summary, input_copy, manifest = evidence_paths(args.work_dir / ISSUED / SUMMARY)
         tampered = input_copy.with_name(input_copy.name + ".tampered")
-        validate_output_paths(
+        destinations = (
             args.output, ROOT / TEMPLATE, summary, input_copy, manifest, tampered)
+        validate_output_paths(*destinations)
     except ValueError:
         parser.error("output must not be the template or a file of the bundle")
-    args.output.write_text(build_note(args.work_dir), encoding="utf-8")
+    text = build_note(args.work_dir)
+    # Recheck the files that now exist, by identity, before the only write.
+    try:
+        validate_output_paths(*destinations)
+    except ValueError:
+        parser.error("output is the same file as the template or a bundle file")
+    args.output.write_text(text, encoding="utf-8")
 
 
 if __name__ == "__main__":
