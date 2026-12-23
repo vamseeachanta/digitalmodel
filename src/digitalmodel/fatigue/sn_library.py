@@ -1208,8 +1208,7 @@ _ALL_BUILDERS = [
 _CURVE_LIST: Optional[List[SNCurveRecord]] = None
 _CURVE_DICT: Optional[Dict[str, SNCurveRecord]] = None
 #: Withdrawn curve id -> refusal text, read-only and built at load time from
-#: the builders' output. It is held apart from the records, which
-#: :func:`search_curves` and :func:`get_catalog` hand to callers, so editing a
+#: the builders' output. It is held apart from the records, so editing a
 #: returned record cannot lift a withdrawal (#5898 review).
 _WITHDRAWN: Mapping[str, str] = MappingProxyType({})
 
@@ -1263,6 +1262,16 @@ def _ensure_loaded() -> None:
     _CURVE_DICT = {c.curve_id: c for c in curves}
 
 
+def _detached(curves: List[SNCurveRecord]) -> List[SNCurveRecord]:
+    """Copies of cached records for a caller.
+
+    The cache is never handed out, so a caller who edits a returned record
+    (clears ``unconfirmed``, renames ``curve_id``, changes a constant) cannot
+    change what another caller reads from the library (#5898 review r3).
+    """
+    return [c.model_copy(deep=True) for c in curves]
+
+
 # ---------------------------------------------------------------------------
 # Public API
 # ---------------------------------------------------------------------------
@@ -1286,7 +1295,7 @@ def get_catalog() -> SNCatalog:
     """
     _ensure_loaded()
     assert _CURVE_LIST is not None
-    return SNCatalog(curves=_CURVE_LIST, total_count=len(_CURVE_LIST))
+    return SNCatalog(curves=_detached(_CURVE_LIST), total_count=len(_CURVE_LIST))
 
 
 def require_confirmed_curve(curve_id: str, unconfirmed: Optional[str] = None) -> None:
@@ -1324,6 +1333,7 @@ def get_library_curve(curve_id: str) -> SNCurveRecord:
     Returns
     -------
     SNCurveRecord
+        A copy; editing it leaves the library unchanged.
 
     Raises
     ------
@@ -1344,7 +1354,7 @@ def get_library_curve(curve_id: str) -> SNCurveRecord:
     # whose curve_id or unconfirmed field was edited still refuses.
     require_confirmed_curve(curve_id)
     record.require_confirmed()
-    return record
+    return record.model_copy(deep=True)
 
 
 def search_curves(
@@ -1370,10 +1380,11 @@ def search_curves(
     Returns
     -------
     list[SNCurveRecord]
+        Copies; editing one leaves the library unchanged.
     """
     _ensure_loaded()
     assert _CURVE_LIST is not None
-    result = _CURVE_LIST
+    result: List[SNCurveRecord] = _CURVE_LIST
     if standard is not None:
         result = [c for c in result if c.standard == standard]
     if environment is not None:
@@ -1384,7 +1395,7 @@ def search_curves(
         result = [c for c in result if c.m1 >= min_slope]
     if max_slope is not None:
         result = [c for c in result if c.m1 <= max_slope]
-    return result
+    return _detached(result)
 
 
 def list_standards() -> List[str]:
