@@ -273,3 +273,34 @@ def test_other_routes_do_not_gain_f101_review_labels():
     )
     assert LABEL not in html
     assert SCREENING not in html
+
+
+def _blob_digest(revision, path):
+    import subprocess
+
+    try:
+        data = subprocess.run(["git", "show", f"{revision}:{path}"], cwd=ROOT,
+                              capture_output=True, check=True).stdout
+    except (OSError, subprocess.CalledProcessError):
+        pytest.skip(f"Revision {revision[:8]} not in this checkout's history")
+    return hashlib.sha256(data).hexdigest()
+
+
+def test_recorded_revision_holds_the_recorded_digest():
+    """A fixed revision identifies one file content: the cited commit must hold the
+    digest, and the original review is kept apart from the current binding."""
+    record = json.loads(RECORD.read_text(encoding="utf-8"))
+    form = record["form"]
+    path = form["implementation"]
+    original = form["original_review"]
+    assert original["revision"] != form["reviewed_revision"]
+    assert form["bindings"][-1] == {"review_revision": 7, "revision": form["reviewed_revision"],
+                                    "sha256": form["sha256"]}
+    assert form["bindings"][0]["revision"] == original["revision"]
+    document = DOCUMENT.read_text(encoding="utf-8")
+    assert form["reviewed_revision"] in document and original["revision"] in document
+    assert "squared net-pressure" not in json.dumps(record)
+    assert _blob_digest(form["reviewed_revision"], path) == form["sha256"]
+    assert _blob_digest(original["revision"], path) == original["sha256"]
+    for binding in form["bindings"]:
+        assert _blob_digest(binding["revision"], path) == binding["sha256"], binding

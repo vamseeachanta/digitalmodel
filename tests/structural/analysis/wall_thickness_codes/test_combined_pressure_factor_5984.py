@@ -148,7 +148,7 @@ def test_strategy_and_analyzer_agree():
 def test_internal_overpressure_term_stays_unfactored():
     # Eq. 5.20 regime (p_i > p_e): no gamma_m gamma_SC on the pressure term.
     # Internal (15 - 5) / 15.03585 = 0.665077 exceeds external 1.311 x 5 /
-    # 15.03585 = 0.435951, so the unfactored internal term governs.
+    # 15.03585 = 0.435958, so the unfactored internal term governs.
     util, details = run(p_e=5e6, p_i=15e6).check_combined_loading()
     assert util == pytest.approx(10e6 / P_C, rel=1e-6)
     assert util == pytest.approx(0.665077, abs=1e-6)

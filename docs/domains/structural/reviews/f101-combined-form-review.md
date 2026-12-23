@@ -22,6 +22,7 @@ with the code strategy. No strategy calculation changes accompany this record.
 | 4 | 2026-12-19 | Bind the record to the strategy after #5141. The collapse check now uses the minimum wall t1. The pressure term here keeps t2, and its collapse pressure now includes the 0.96 material strength factor. The interaction form and the finding do not change. |
 | 5 | 2026-12-19 | Bind the record to the strategy after the pressure containment check took the system pressure test factor in safety class low. The combined check, its factors, the interaction form and the finding do not change. |
 | 6 | 2026-12-20 | Bind the record to the strategy after #1588 relabelled its edition keys to DNV-OS-F101 (2013), the edition the factors were checked against. `_check_combined_loading` and every other check method are unchanged; the interaction form and the finding do not change. |
+| 7 | 2026-12-23 | Bind the record to the strategy after #5984: the moment and tension terms take the safety class factor for the other limit states, and the pressure term is the larger of the unfactored internal overpressure and the factored external pressure with no internal pressure credited. The root-sum-square form and the finding do not change. Revisions 4 to 6 updated the digest but kept the original revision `3a5ea5e7`, which does not hold those bytes; the record now names the commit that holds the current digest and lists every earlier binding. |
 
 Table 1. Review issues.
 
@@ -30,9 +31,13 @@ Table 1. Review issues.
 The companion [JSON record](f101-combined-form-review.json) identifies the form,
 source, comparison points, agreement and status with reasons. The inspected
 implementation is `DnvStF101Strategy._check_combined_loading` in
-`src/digitalmodel/structural/analysis/wall_thickness_codes/dnv_st_f101.py`, at
-revision `3a5ea5e79f1197335d032c6d6b17cb8751d9911f`. Its content digest is recorded
-in JSON so that a changed strategy needs a new review.
+`src/digitalmodel/structural/analysis/wall_thickness_codes/dnv_st_f101.py`.
+The original review on 2026-10-26 inspected revision
+`3a5ea5e79f1197335d032c6d6b17cb8751d9911f` (file digest `1ecb39c1…`). The current
+record (revision 7) binds revision `11f4c8e7f4a8dfc02c133f6624a84503bf37d0f8`, whose
+file digest `9b0d30ae…` holds the #5984 combined term. The JSON lists every
+binding as a commit and the digest of the file at that commit, so a changed
+strategy needs a new review.
 
 The secondary source is *Yield and Plastic Flow*, **2001**,
 *Modules in Mechanics of Materials*, Massachusetts Institute of Technology,
@@ -75,7 +80,7 @@ capacity branches are outside this review's mathematical comparison.
 | --- | --- | --- |
 | Individual load axes | The root-sum-square form reaches unity on each independently normalised axis. This does not validate the chosen capacities. | Endpoint algebra only |
 | Mixed tension and bending | Independent ring equilibrium gives a cosine boundary; the implemented root-sum-square form gives a circular boundary at zero pressure. | No |
-| Pressure coupling | The source's plane-stress reduction contains an axial-hoop cross term. Adding the square of net pressure divided by collapse pressure has no demonstrated equivalence to that criterion. | Not established |
+| Pressure coupling | The source's plane-stress reduction contains an axial-hoop cross term. Adding the square of `q`, the larger of the unfactored internal overpressure and the factored external pressure, each divided by collapse pressure, has no demonstrated equivalence to that criterion. | Not established |
 | Report envelope | The report uses a separate elastic stress calculation on nominal wall with report factors; the strategy uses plastic capacities on corroded wall. | Not reconciled |
 
 Table 2. Comparison scope and findings.

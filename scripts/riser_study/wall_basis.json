@@ -55,6 +55,7 @@
     "reference": "previous_basis"
   },
   "schema_version": 2,
+  "references_scope": "Revisions and digests pin the original basis of 25 October 2026; later source changes, including the F101 combined term (#5984), are bound by the sources digests of tab-wt.manifest.json",
   "references": {
     "matrix": {
       "path": "scripts/riser_study/wall_basis_matrix.csv",
@@ -132,6 +133,6 @@
     ],
     "mechanical": "Zero bending moment and effective tension; ambient temperature; seamless fabrication with alpha_fab = 1",
     "selection": "All returned checks must pass; no buckle arrestors are credited; propagation as a wall selection constraint is a study convention",
-    "factors": "Use repository implementation defaults and explicit RP 1111 (2015) and F101 (2021) editions; not independently qualified against licensed standards"
+    "factors": "Use repository implementation defaults and explicit RP 1111 (2015) and F101 (2013) editions; F101 runs as DNV-OS-F101 (2013), the checked edition; not independently qualified against licensed standards"
   }
 }

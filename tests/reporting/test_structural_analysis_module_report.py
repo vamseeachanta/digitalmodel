@@ -30,7 +30,8 @@ ROOT = Path(__file__).resolve().parents[2]
 SCRIPT = ROOT / "scripts/reports/build_structural_analysis_module_report.py"
 REPORT = ROOT / "docs/reports/modules/structural_analysis"
 ARTIFACTS = {"index.html", "results.json", "changes.json", "manifest.json", "README.md"}
-REVISION = "d962227bab3fd67b1eace7e877f2fe7d62674132"
+REVISION = "11f4c8e7f4a8dfc02c133f6624a84503bf37d0f8"  # holds the revision D package bytes
+ORIGINAL_REVISION = "d962227bab3fd67b1eace7e877f2fe7d62674132"  # cited by revisions A to C
 
 # Synthetic inputs [H], repeated here rather than read from the builder.
 D, T, C, F = 0.324, 0.018, 0.001, 0.125
@@ -190,6 +191,7 @@ def assert_manifest(directory):
     manifest = json.loads((directory / "manifest.json").read_text())
     assert set(manifest["artifacts"]) == ARTIFACTS - {"manifest.json"}
     assert manifest["reviewed_source_revision"] == REVISION
+    assert manifest["original_source_revision"] == ORIGINAL_REVISION
     assert manifest["sources"]
     for name, digest in manifest["artifacts"].items():
         assert hashlib.sha256((directory / name).read_bytes()).hexdigest() == digest
@@ -314,3 +316,20 @@ def test_embedded_values_are_escaped(tmp_path, monkeypatch):
     assert "&lt;/script&gt;" in page
     embedded = re.search(r'<script id="calculation" type="application/json">(.*?)</script>', page, re.S)
     assert json.loads(embedded[1])["inputs"]["pressure_reference"].startswith("</script>")
+
+
+def test_reviewed_revision_holds_the_package_source_bytes():
+    """A cited revision identifies one content: every package source digest in the
+    committed manifest must be the file at that commit, when history is available."""
+    manifest = json.loads((REPORT / "manifest.json").read_text())
+    package = {name: digest for name, digest in manifest["sources"].items() if name.startswith("src/")}
+    assert "src/digitalmodel/structural/analysis/wall_thickness_codes/dnv_st_f101.py" in package
+    for name, digest in package.items():
+        try:
+            data = subprocess.run(["git", "show", f'{manifest["reviewed_source_revision"]}:{name}'],
+                                  cwd=ROOT, capture_output=True, check=True).stdout
+        except (OSError, subprocess.CalledProcessError):
+            pytest.skip("Reviewed revision not in this checkout's history")
+        assert hashlib.sha256(data).hexdigest() == digest, name
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert page.count(REVISION) >= 2 and ORIGINAL_REVISION in page

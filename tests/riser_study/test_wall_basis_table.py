@@ -325,6 +325,9 @@ def test_committed_bundle_matches_a_fresh_build(adapter, tmp_path):
         assert {row["commit"] for row in csv.DictReader(stream)} == {manifest["commit"]}
     assert manifest["selections"] == json.loads(json.dumps(fresh["selections"]))
     assert manifest["limits"] == fresh["limits"]
+    # The embedded basis and source digests are current, not only the outputs.
+    assert manifest["basis"] == fresh["basis"]
+    assert manifest["sources"] == fresh["sources"]
     assert manifest["source_tree_dirty"] is False
 
 
@@ -333,3 +336,43 @@ def test_f101_rows_name_the_checked_edition(adapter, tmp_path):
     with (tmp_path / "tab-wt-checks.csv").open() as stream:
         labels = {row["code_label"] for row in csv.DictReader(stream) if row["check_id"].startswith("F101_")}
     assert labels == {"DNV-ST-F101, DNV-OS-F101 (2013)"}
+
+
+def test_basis_and_derivation_name_the_checked_edition_and_current_combined_term(adapter):
+    """The basis inputs prescribe the edition the rows run as, and the derivation
+    gives the implemented combined term, not the pre-#5984 abs(n)/Pcd.
+
+    R08-W1, empty at 1500 m: 1.311 x 15.077724 / 58.052910 = 0.340498; the old
+    text gave 15.077724 / 58.052910 = 0.259724.
+    """
+    from digitalmodel.structural.analysis.wall_thickness_codes.dnv_st_f101 import CHECKED_EDITION
+
+    assert CHECKED_EDITION == 2013
+    factors = adapter.load_basis()["load_conventions"]["factors"]
+    assert "F101 (2013)" in factors and "DNV-OS-F101 (2013)" in factors
+    assert "2021" not in factors
+    text = (adapter.DATA / "wall_basis_derivation.md").read_text(encoding="utf-8")
+    assert "F101 (2021)" not in text and "EDITION_FACTORS[2021]" not in text
+    assert "EDITION_FACTORS[2013]" in text and "DNV-OS-F101 (2013)" in text
+    assert "abs(n)/Pcd" not in text
+    assert "combined max(max(n, 0), Ge*external)/Pcd" in text
+    reference = _independent_checks(219.1, 21.2)
+    empty = reference[("DNV-ST-F101", "empty_1500m", "combined_loading")]
+    loaded = reference[("DNV-ST-F101", "pressure_only", "combined_loading")]
+    assert f"= {empty:.6f} empty" in text and f"= {loaded:.6f}" in text
+    assert empty == pytest.approx(reference[("DNV-ST-F101", "empty_1500m", "collapse")], rel=1e-12)
+    assert empty == pytest.approx(0.340498, abs=5e-7)
+
+
+def test_basis_references_pin_the_bytes_of_their_revision(adapter):
+    """Each pinned revision holds the recorded digest, when history is available."""
+    import subprocess
+
+    for reference in adapter.load_basis()["references"].values():
+        try:
+            data = subprocess.run(["git", "show", f'{reference["revision"]}:{reference["path"]}'],
+                                  cwd=adapter.ROOT, capture_output=True, check=True).stdout
+        except (OSError, subprocess.CalledProcessError):
+            pytest.skip("Pinned revision not in this checkout's history")
+        assert hashlib.sha256(data).hexdigest() == reference["sha256"], reference["path"]
+    assert "sources digests" in adapter.load_basis()["references_scope"]

@@ -6,8 +6,22 @@
     "id": "f101-root-sum-square",
     "implementation": "src/digitalmodel/structural/analysis/wall_thickness_codes/dnv_st_f101.py",
     "symbol": "DnvStF101Strategy._check_combined_loading",
-    "reviewed_revision": "3a5ea5e79f1197335d032c6d6b17cb8751d9911f",
+    "reviewed_revision": "11f4c8e7f4a8dfc02c133f6624a84503bf37d0f8",
     "sha256": "9b0d30ae1996532529376304e95dea52e62f0dd21ca4e39533d40cdf8d997fa1",
+    "revision_scope": "reviewed_revision is the commit whose file bytes have the sha256 above (the #5984 combined term, review revision 7). The original 2026-10-26 review inspected original_review; bindings lists each recorded digest with the commit that recorded it and holds those bytes.",
+    "original_review": {
+      "date": "2026-10-26",
+      "revision": "3a5ea5e79f1197335d032c6d6b17cb8751d9911f",
+      "sha256": "1ecb39c1bf52a2b64bc3a71933324cdaf48c63c13b142d5e155f702cc1eb506e"
+    },
+    "bindings": [
+      {"review_revision": 1, "revision": "3a5ea5e79f1197335d032c6d6b17cb8751d9911f", "sha256": "1ecb39c1bf52a2b64bc3a71933324cdaf48c63c13b142d5e155f702cc1eb506e"},
+      {"review_revision": 4, "revision": "e2b13618ca4e38176822a70d66b603a1c84535bb", "sha256": "f772dabe9282313d7b9b72f85b3b5c0b48eeaa05954cff7717075763ab9cd9f7"},
+      {"review_revision": 5, "revision": "1078bf40aabb580f204501637bb998d1e1fde87b", "sha256": "2a5b1997f47530e295366ab409da8eaeaa4940cfec3697b1ecbb66f473fc5035"},
+      {"review_revision": 6, "revision": "31d90f093eec5760b493debe91b8076fbd499198", "sha256": "b6713e2b4a0f77c84fbcbf09e20d257f945435f5c319b32b0d45f3ef831dae92"},
+      {"review_revision": 6, "revision": "9d1ea4087129244b36a1be08cb5e54206ef3d8d3", "sha256": "0daf38f97b7e15c85a97c4467683a77cf02cded09fc41d5a0da7073d70635a19", "note": "digest refresh with #5704; the combined check is unchanged"},
+      {"review_revision": 7, "revision": "11f4c8e7f4a8dfc02c133f6624a84503bf37d0f8", "sha256": "9b0d30ae1996532529376304e95dea52e62f0dd21ca4e39533d40cdf8d997fa1"}
+    ],
     "expression": "sqrt(m**2 + n**2 + q**2)",
     "terms": {
       "m": "gamma_sc_other * gamma_m * abs(bending_moment) / M_p (#5984)",
@@ -55,7 +69,7 @@
     {
       "id": "pressure-coupling",
       "agreement": false,
-      "reason": "The source's principal-stress differences produce an axial-hoop cross term in plane stress. The implementation instead adds a squared net-pressure/collapse-pressure ratio. The source supplies no mapping from collapse resistance to the yield stress normalisation or validation of that substitution."
+      "reason": "The source's principal-stress differences produce an axial-hoop cross term in plane stress. The implementation instead adds the square of a pressure ratio q, the larger of the unfactored net internal overpressure max(p_i - p_e, 0) / p_c and the factored external pressure gamma_m gamma_sc_other p_e / p_c (#5984); at equal internal and external pressure q is the external term, not zero. The source supplies no mapping from collapse resistance to the yield stress normalisation or validation of that substitution."
     },
     {
       "id": "report-envelope",
