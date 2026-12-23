@@ -35,6 +35,7 @@ paths = [
     "tests/cad/test_reader.py",
     "tests/cad/test_units.py",
     "tests/cfd/test_cav02_tall_cavity.py",
+    "tests/cfd/test_dc07_data_centre.py",
     "tests/cfd/test_ht00c_parallel_plates.py",
     "tests/cfd/test_ht01_tall_cavity.py",
     "tests/cfd/test_ht02_hot_water_pipe.py",
