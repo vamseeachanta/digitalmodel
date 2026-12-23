@@ -121,11 +121,19 @@ records:
       alpha-method rows (33 values) is still to be checked. The API RP 2GEO
       2011 citation gives the clause numbers (page proof 1, see piles.py);
       this record covers the 2A-WSD comparison only, and API RP 2GEO
-      conformance of py_curves.py stays NOT_EVALUATED.
+      conformance of py_curves.py stays NOT_EVALUATED. Multi-source check,
+      23 Dec 2026: API RP 2GEO is confirmed as 1st edition, April 2011,
+      Addendum 1 October 2014 (API catalogue; Lehane et al. 2022); piles.py
+      names a "Spec 2GEO" page proof (#6183). Of the values, only the 9 su end
+      bearing has a peer-reviewed public source; the alpha method, the sand
+      table and the p-y points stay assumed, and the page-image check above is
+      still open.
     evidence:
       - "#5735"
+      - "#6183"
       - tests/geotechnical/test_geotechnical.py
       - tests/geotechnical/test_py_curves.py
+      - docs/standards/code-provision-source-check-geotechnical-drilling.yaml
     files:
       - src/digitalmodel/geotechnical/piles.py
       - src/digitalmodel/geotechnical/pile_capacity.py

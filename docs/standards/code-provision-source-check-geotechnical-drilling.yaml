@@ -1,0 +1,553 @@
+# Multi-source check of unconfirmed code provisions, part 3: geotechnical
+# (pile and foundation capacity, p-y curves, mudmats, suction caissons,
+# spudcans), drilling risers (stack-up and tension), well (casing and tubing
+# ratings, kick tolerance, barriers), well_access and bha_database.
+# Observed 23 Dec 2026. Part 1 (structural, fatigue, materials, cathodic
+# protection, corrosion) is docs/standards/code-provision-source-check-structural-fatigue-cp.yaml;
+# part 2 (pipelines, risers, VIV, wind, hydrodynamics, mooring, marine
+# operations) is docs/standards/code-provision-source-check-pipelines-risers-hydro-mooring.yaml.
+#
+# One row per provision that the source files, citation records or docs in
+# this scope mark unconfirmed, unverified, "to confirm", "pending held-edition
+# check", NOT_EVALUATED for standard conformance or assumed, plus the edition
+# evidence record in this scope that lacks full evidence
+# (api-rp-2a-wsd-2000-pile-soil). Provisions in these packages that carry a
+# standard and a value but no unconfirmed marker are not listed (see
+# meta.not_covered). The API RP 16Q edition row and the API Std 53 rows of
+# part 2 are not repeated here.
+#
+# Rules followed: public sources only (standards bodies' catalogue pages and
+# change notes; regulators and government research reports; publishers;
+# peer-reviewed papers; industry bodies); no unofficial copy of a standard was
+# used (copies found on document-sharing sites were skipped); values and
+# locators only, no text of a standard is reproduced. No number in the code is
+# changed here: where a source disagrees, an issue holds the evidence.
+#
+# verdict
+#   confirmed  two or more independent public sources agree with the value,
+#              and with the clause and edition where the code states them
+#   issue      a public source disagrees with the value, clause or edition;
+#              the issue named in ``issue`` holds the evidence
+#   assumed    could not be confirmed from two public sources; ``tried`` says
+#              what was searched or fetched and why it failed. A finding may
+#              still record a part that was confirmed (for example the value
+#              but not the clause).
+# kind (of each source): standards-body, regulator, government, publisher,
+#   peer-reviewed, university, industry-body, catalogue (weak),
+#   software-vendor (weak), practitioner (weak)
+# seen: opened (the page or PDF was read) or search (search-result text only)
+#
+# "independent" excludes the source the code already cites. Where the only
+# source is the one the code cites (for example the ABS drilling riser
+# guidance notes for the API RP 16Q factors), the row stays assumed.
+#
+# checks (optional, per row): arithmetic behind a finding, as an expression in
+# numbers and sqrt, log, log10, min, max only, and the value it gives (rounded
+# as shown). tests/citations/test_provision_source_check_geotech_drilling.py
+# recomputes every check and the verdict counts in ``meta``.
+
+meta:
+  observed_on: "2026-12-23"
+  scope: geotechnical, drilling riser, well, well_access, bha_database
+  part: 3
+  counts: {provisions: 48, confirmed: 4, issue: 4, assumed: 40}
+  issues: ["#6183", "#6184"]
+  not_covered: >-
+    Values that name a standard but carry no unconfirmed marker were not
+    checked: geotechnical/gravity_anchor_sliding.py (API RP 2GEO 7.5, DNV
+    Classification Note 30.4), geotechnical/liquefaction.py (MSF and the 0.65
+    CSR factor), the NACE MR0175 sour-service limits and the connection
+    efficiencies in well/tubulars/casing_design.py, well/tubulars/sucker_rod.py
+    (API 11B), the 1.2 drag coefficient in drilling_riser/envelope.py.
+    well_access holds no standard-attributed provision. The 16Q f_wt / f_bt
+    labels in riser_database (1st edition 1993, Sec. 3.3) belong to the
+    risers domain of part 2 and are recorded only as a note below.
+
+common_sources:
+  api_catalog_2024: &api_catalog_2024
+    title: "API 2024 Publications Catalog"
+    publisher: API
+    year: 2024
+    url: "https://www.api.org/-/media/files/publications/2024-catalog/2024-publication-catalog.pdf"
+    kind: standards-body
+    seen: opened
+  lehane_2022: &lehane_2022
+    title: "Lehane et al., CPT-based axial capacity design method for driven piles in clay, J. Geotech. Geoenviron. Eng. 148(9) 04022069 (open-access copy)"
+    publisher: "ASCE (TU Delft repository)"
+    year: 2022
+    url: "https://pure.tudelft.nl/ws/portalfiles/portal/126281645/_ASCE_GT.1943_5606.0002847.pdf"
+    kind: peer-reviewed
+    seen: opened
+  edafos_docs: &edafos_docs
+    title: "edafos documentation, Capacity of Single Piles (N. Machairas, 2018)"
+    publisher: "edafos (open-source library)"
+    year: 2018
+    url: "https://nickmachairas.github.io/temp-edafos-docs/deepfoundations/capacity.html"
+    kind: software-vendor
+    seen: opened
+  groundhog_docs: &groundhog_docs
+    title: "groundhog source, deepfoundations.axialcapacity.skinfriction (B. Stuyts)"
+    publisher: "groundhog (open-source library)"
+    url: "https://groundhog.readthedocs.io/en/dev/_modules/groundhog/deepfoundations/axialcapacity/skinfriction.html"
+    kind: software-vendor
+    seen: opened
+  libretexts_pile: &libretexts_pile
+    title: "Kouretzis, Fundamentals of Foundation Engineering and their Applications 2e, 6.10 beta method, Table 6.4"
+    publisher: "University of Newcastle / CAUL, Engineering LibreTexts (CC BY 4.0)"
+    year: 2025
+    url: "https://eng.libretexts.org/Bookshelves/Civil_Engineering/Fundamentals_of_Foundation_Engineering_and_their_Applications_2e/06%3A_PILE_FOUNDATIONS/6.10%3A_Ultimate_geotechnical_strength_of_piles_subjected_to_axial_compressive_load_under_drained_conditions_(-Method)"
+    kind: university
+    seen: opened
+  ctr_244_1: &ctr_244_1
+    title: "Meyer and Reese, Analysis of Single Piles under Lateral Loading, Research Report 244-1 (FHWA/TX-79/38+244-1)"
+    publisher: "Center for Transportation Research, Univ. of Texas at Austin, for Texas SDHPT and FHWA"
+    year: 1979
+    url: "https://library.ctr.utexas.edu/digitized/texasarchive/phase1/244-1-ctr.pdf"
+    locator: "pp. 21-24, Eqs. 2.1-2.4 and Fig. 2.1 (Matlock 1970 soft clay)"
+    kind: government
+    seen: opened
+  abs_riser_gn_2017: &abs_riser_gn_2017
+    title: "ABS Guidance Notes on Drilling Riser Analysis, July 2017"
+    publisher: ABS
+    year: 2017
+    url: "https://ww2.eagle.org/content/dam/eagle/rules-and-guides/current/offshore/280_Guidance_Notes_on_Drilling_Riser_Analysis_2017/Drilling_Riser_Analysis_GN_e-July17.pdf"
+    locator: "Section 3, 3 i) to iii), printed pp. 7-8, Eqs. (3.1)-(3.3); reference [3] API RP 16Q, Second Edition, April 2017"
+    kind: publisher
+    seen: opened
+  iadc_wsp_rev4: &iadc_wsp_rev4
+    title: "IADC WellSharp formula sheet, field units, Revision 4 (26 March 2025)"
+    publisher: IADC
+    year: 2025
+    url: "https://iadc.org/wp-content/uploads/2025/04/WSP-FormulaSheet_FieldUnits_rev4.pdf"
+    locator: "p. 2 items 10, 11, 13, 14; p. 3 items 24, 25"
+    kind: industry-body
+    seen: opened
+  drillingformulas_1029: &drillingformulas_1029
+    title: "How Does 1029.4 Come From? and Calculate Annular Capacity"
+    publisher: "DrillingFormulas.com"
+    year: 2015
+    url: "https://www.drillingformulas.com/how-does-1029-4-come-from/"
+    kind: practitioner
+    seen: opened
+  standard_no_d010: &standard_no_d010
+    title: "NORSOK D-010:2021, Well integrity in drilling and well operations (catalogue page with version history)"
+    publisher: "Standard Norge"
+    url: "https://online.standard.no/en/norsok-d-010-2021"
+    kind: standards-body
+    seen: opened
+  havtil_2021: &havtil_2021
+    title: "Regelverksendringer 2021 til fastsettelse (regulation changes 2021)"
+    publisher: "Havindustritilsynet (Norwegian Ocean Industry Authority)"
+    year: 2021
+    url: "https://www.havtil.no/contentassets/6622e9417ff1448995c0acbb7109d2c8/regelverksendringer-2021-til-fastsettelse.pdf"
+    locator: "p. 2, list of NORSOK standards"
+    kind: regulator
+    seen: opened
+  ogj_1995: &ogj_1995
+    title: "Avakov, Equations shorten pipe collapse calculations, Oil & Gas Journal, 10 April 1995"
+    publisher: "Oil & Gas Journal"
+    year: 1995
+    url: "https://www.ogj.com/home/article/17216831/equations-shorten-pipe-collapse-calculations"
+    locator: "reference 1: API Bulletin 5C3, Sixth Edition, 1 Oct. 1994; equations only in an image (link dead)"
+    kind: publisher
+    seen: opened
+
+provisions:
+  # ------------------------------------------------------ geotechnical: piles
+  - id: edition.api-rp-2a-wsd-2000-pile-soil
+    file: src/digitalmodel/citations/edition_evidence.yaml
+    provision: "api-rp-2a-wsd-2000-pile-soil: 40 values verified against API RP 2A-WSD 21st edition from the text layer; 33 page-image values (sand table, p-y tables, two alpha rows) still to check; API RP 2GEO conformance NOT_EVALUATED"
+    verdict: assumed
+    finding: "The record's label edition is confirmed: API RP 2GEO is a Recommended Practice, 1st edition April 2011 (modified adoption of ISO 19901-4:2003), Addendum 1 October 2014, reaffirmed January 2021 (API catalogue p. 8; Lehane et al. 2022 reference list). The values are taken row by row below (geotech.piles.*, geotech.py_curves.*): the 9 su end bearing has one peer-reviewed source, the alpha method and the beta column only open-source software docs, the limiting values older API tables. The page-image check the record asks for needs the licensed text and is not replaced by this check."
+    sources: [*api_catalog_2024, *lehane_2022]
+    tried: "API RP 2GEO and 2A-WSD text is not public; copies on sharing sites skipped"
+  - id: geotech.api2geo.edition_label
+    file: src/digitalmodel/geotechnical/piles.py
+    provision: "Clauses of 'API Spec 2GEO / ISO 19901-4, 1st edition, page proof 1 (January 2011)'"
+    verdict: issue
+    issue: "#6183"
+    finding: "API publishes 2GEO as RP 2GEO (not a Spec), 1st edition, April 2011, with Addendum 1 October 2014; clause numbers from a page proof are not shown to match the published edition."
+    sources: [*api_catalog_2024, *lehane_2022]
+  - id: geotech.piles.alpha_method
+    file: src/digitalmodel/geotechnical/piles.py
+    provision: "alpha = 0.5 psi^-0.5 (psi <= 1), 0.5 psi^-0.25 (psi > 1), alpha <= 1; API RP 2GEO Sec. 8.1.3 Eq. 17-18; 2A-WSD Eq. 6.4.2-2"
+    verdict: assumed
+    finding: "Both branches appear in two open-source library docs: edafos (attributed to 'revised API (1987)', with the cap at 1) and groundhog (attributed to RP 2GEO 2011, no cap in its code). Lehane et al. (2022) name Randolph and Murphy (1985) as the basis of the API alpha but do not print it. No standards body, regulator or peer-reviewed source opened gives the formula; clause and equation numbers not seen."
+    sources: [*edafos_docs, *groundhog_docs, *lehane_2022]
+    tried: "searches for open copies of Randolph and Murphy (1985) and for papers printing the API alpha; Newcastle OER alpha chapter (403); BSEE TAP 612 (Chen et al. 2009) and 806 name the alpha method without the formula"
+  - id: geotech.piles.nc_9
+    file: src/digitalmodel/geotechnical/piles.py
+    provision: "DEFAULT_NC 9.0, clay end bearing q = 9 su; API RP 2GEO Sec. 8.1.3 Eq. 20; also pile_capacity.py and drilling_riser/conductor_capacity.py"
+    verdict: assumed
+    finding: "Value confirmed: Lehane et al. (2022) give API (2011) plugged end bearing as 9 su (p. 5); edafos gives q_p = 9 su. The Eq. 20 locator is not shown by any public source, so the row stays assumed."
+    sources: [*lehane_2022, *edafos_docs]
+    tried: "as geotech.piles.alpha_method"
+  - id: geotech.piles.sand_table
+    file: src/digitalmodel/geotechnical/piles.py
+    provision: "SAND_TABLE_1 (beta, f_lim kPa, Nq, q_lim kPa): medium dense sand-silt 0.29/67/12/3000; medium dense sand, dense sand-silt 0.37/81/20/5000; dense sand, very dense sand-silt 0.46/96/40/10000; very dense sand 0.56/115/50/12000; API RP 2GEO Sec. 8.1.4 Table 1"
+    verdict: assumed
+    finding: "Beta and f_lim match groundhog's RP 2GEO 2011 table for all six rows (software, no Nq or q_lim). The f_lim, Nq and q_lim values match the older delta-based API table (LibreTexts Table 6.4, 'API RP2A (2000)'; edafos), whose SI values are 67.0, 81.3, 95.7 and 114.8 kPa and 2.9, 4.8, 9.6 and 12.0 MPa, i.e. 1.4 to 2.4 kips/ft2 and 60 to 250 kips/ft2 converted; the code holds the rounded SI values (3, 5, 10, 12 MPa) and the newer row grouping. No standards body or peer-reviewed source opened gives the beta column."
+    checks:
+      - {what: "1.4 kips/ft2 in kPa", expr: "1.4*47.880258", value: 67.03}
+      - {what: "1.7 kips/ft2 in kPa", expr: "1.7*47.880258", value: 81.40}
+      - {what: "2.0 kips/ft2 in kPa", expr: "2.0*47.880258", value: 95.76}
+      - {what: "2.4 kips/ft2 in kPa", expr: "2.4*47.880258", value: 114.91}
+      - {what: "60 kips/ft2 in MPa", expr: "60*47.880258/1000", value: 2.873}
+      - {what: "100 kips/ft2 in MPa", expr: "100*47.880258/1000", value: 4.788}
+      - {what: "200 kips/ft2 in MPa", expr: "200*47.880258/1000", value: 9.576}
+      - {what: "250 kips/ft2 in MPa", expr: "250*47.880258/1000", value: 11.970}
+    sources:
+      - *groundhog_docs
+      - *libretexts_pile
+      - *edafos_docs
+      - {title: "RSPile help, API Sand (API 2002 table)", publisher: "Rocscience", url: "https://www.rocscience.com/help/rspile/documentation/soil-properties/axial-analysis/api-sand", kind: software-vendor, seen: opened}
+    tried: "a TU Delft paper on limiting pile resistances seen in search only (not opened); BSEE TAP 612 (Chen et al. 2009) Table 2.1 lists the parameters without values; BOEMRE TA&R 677 says API and ISO prescribe the same methods without values; HSE and Imperial College MTD reports seen in search only; Newcastle OER copy (403)"
+  - id: geotech.py_curves.matlock
+    file: src/digitalmodel/geotechnical/py_curves.py
+    provision: "Matlock (1970) soft clay p-y: Np = 3 + gamma' z/su + J z/D <= 9, J 0.5, y50 = 2.5 eps50 D, p/pu = 0.5 (y/y50)^(1/3) to 8 y50, cyclic 0.72 pu with 3 and 15 y50; also lateral_soil_response.py; API RP 2GEO conformance NOT_EVALUATED"
+    verdict: assumed
+    finding: "Meyer and Reese (1979) give Matlock's 3, J = 0.5, the limit 9, p/pu = 0.5 (y/y50)^(1/3), cyclic 0.72 pu and the 3 and 15 y50 knots (Fig. 2.1), and the transition depth x_r = 6D / (gamma' D / c + J) with no floor; the 2.5 factor in y50 and the 8 y50 end of the static curve are in figures not read. The other source (OpenPile) is the one the code cites. The citation record's 2.5 D floor on the cyclic transition is not in Matlock's x_r; open PR #6087 (#5993) already removes it from py_curves.py."
+    sources:
+      - *ctr_244_1
+      - {title: "RSPile help, Soft Clay Soil (Matlock)", publisher: "Rocscience", url: "https://rocscience.com/help/rspile/documentation/soil-properties/lateral-analysis/soft-clay-soil", kind: software-vendor, seen: search}
+    tried: "Matlock OTC 1204 (1970) is not openly published; Caltrans p-y design parameters (July 2026) cite Matlock without constants; BSEE TAP 806 names the API p-y curves without constants"
+  - id: geotech.lateral.edition_label
+    file: src/digitalmodel/geotechnical/lateral_soil_response.citations.json
+    provision: "edition_clause_conformance: 'API RP 2GEO/ISO 19901-4, First Edition, October 2014' (from the OpenPile bibliography)"
+    verdict: issue
+    issue: "#6183"
+    finding: "The 1st edition is dated April 2011; October 2014 is the date of Addendum 1."
+    sources: [*api_catalog_2024, *lehane_2022]
+  - id: geotech.py_curves.api_clay_table
+    file: src/digitalmodel/geotechnical/crosscheck.py
+    provision: "API RP 2GEO static soft clay p-y table (y/y50, p/pu): (0.1, 0.23), (0.3, 0.33), (1.0, 0.50), (3.0, 0.72), (8.0, 1.00); no edition"
+    verdict: assumed
+    finding: "The points are the Matlock static curve 0.5 (y/y50)^(1/3) rounded to two places, which Meyer and Reese (1979) confirm; the API table itself was not seen in a public source."
+    checks:
+      - {what: "0.5 (0.1)^(1/3)", expr: "0.5*0.1**(1/3)", value: 0.23}
+      - {what: "0.5 (0.3)^(1/3)", expr: "0.5*0.3**(1/3)", value: 0.33}
+      - {what: "0.5 (3)^(1/3)", expr: "0.5*3**(1/3)", value: 0.72}
+      - {what: "0.5 (8)^(1/3)", expr: "0.5*8**(1/3)", value: 1.0}
+    sources: [*ctr_244_1]
+    tried: "as geotech.py_curves.matlock"
+  - id: geotech.py_curves.tz_qz_tables
+    file: src/digitalmodel/geotechnical/py_curves.py
+    provision: "API RP 2GEO (2011) t-z and Q-z table forms; table conformance NOT_EVALUATED; no licensed table embedded"
+    verdict: assumed
+    finding: "No value is held; the caller supplies the table. No public source of the 2GEO t-z and Q-z tables was found."
+    sources: []
+    tried: "the searches for the sand table above; no public copy"
+  - id: geotech.lateral.sand_factor_a
+    file: src/digitalmodel/geotechnical/lateral_soil_response.py
+    provision: "API sand p-y factor A: 0.9 cyclic, max(3 - 0.8 z/D, 0.9) static; tanh law; C1-C3 supplied by the caller"
+    verdict: assumed
+    finding: "Only the OpenPile notes, the code's cited source, give the factor; Meyer and Reese (1979) cover Reese et al. (1974) sand without the API A factor in the text read."
+    sources: [*ctr_244_1]
+    tried: "Reese, Cox and Koop (1974) OTC 2080 is not openly published"
+  - id: geotech.monopile_scour.reese_coefficients
+    file: src/digitalmodel/geotechnical/monopile_scour_lateral.py
+    provision: "C1, C2, C3 from the Reese, Cox and Koop (1974) wedge and flow equations behind the API sand chart; chart conformance NOT_EVALUATED"
+    verdict: assumed
+    finding: "Not confirmed; the 1974 paper is not openly published and the API chart is in the licensed text."
+    sources: []
+    tried: "as geotech.lateral.sand_factor_a"
+  - id: geotech.pile_resistance.api_19th
+    file: src/digitalmodel/geotechnical/pile_resistance.py
+    provision: "API RP 2A 'nineteenth edition', eqn. 6.7.2-1 and table 6.4.3-1; clause not stated in source; coefficients are caller inputs"
+    verdict: assumed
+    finding: "No value is held. The 19th edition and its clause numbers were not reached in a public source; the API catalogue lists current editions only."
+    sources: [*api_catalog_2024]
+    tried: "API catalogue (22nd edition, November 2014, reaffirmed September 2020, only)"
+  - id: geotech.tabulated_py.workbook
+    file: src/digitalmodel/geotechnical/tabulated_py.py
+    provision: "ratio tables from a legacy workbook that names API RP 2GEO; clauses not established"
+    verdict: assumed
+    finding: "No source clause to check; the tables are caller or workbook data."
+    sources: []
+    tried: "none: no clause or edition is named"
+  - id: geotech.spudcan.sname_iso_clauses
+    file: src/digitalmodel/geotechnical/spudcan.py
+    provision: "SNAME T&RB 5-5A Rev 3 (2008), clause TO CONFIRM; ISO 19905-1:2012, clause TO CONFIRM; also docs/domains/geotechnical/jackup-*.md"
+    verdict: assumed
+    finding: "SNAME lists T&R Bulletin 5-5A (2008), superseding 5-5 (1991); the 'Rev 3' label is not shown. ISO 19905-1:2012 is edition 1, withdrawn; edition 2 is 2016 and edition 3 is 2023 (corrected 2024, Amendment 1 2025), per ISO search results. Clauses are in the licensed texts."
+    sources:
+      - {title: "T&R Bulletin 5-5A: Guidelines for Site Specific Assessment of Mobile Jack-Up Units (2008)", publisher: SNAME, year: 2008, url: "https://sname.org/node/1810", kind: standards-body, seen: opened}
+      - {title: "ISO 19905-1:2023 catalogue entry", publisher: ISO, year: 2023, url: "https://www.iso.org/standard/79590.html", kind: standards-body, seen: search}
+    tried: "iso.org pages refused automated fetches (403); HSE RR 037 and RR 289 seen in search only"
+  - id: geotech.spudcan.hu_factors
+    file: src/digitalmodel/geotechnical/spudcan.py
+    provision: "q = 6.34 su + 0.56 k D (Hu et al. 2015 eq. 5); 6.05 in the 2015 weak-layer paper; also weak_pocket.py q = 6.34 su"
+    verdict: assumed
+    finding: "Research factors, marked by the module as without standard-conformance qualification; the papers were not reopened in this check."
+    sources: []
+    tried: "not sought in this pass"
+  - id: geotech.spudcan.sand_plate
+    file: src/digitalmodel/geotechnical/spudcan.py
+    provision: "q = 0.3 gamma B Ngamma + 1.2 gamma d (1 + 0.1 d/B) Nq; d/B <= 1 and phi < 50 deg assumed"
+    verdict: assumed
+    finding: "Research formula and assumed limits; not sought in this pass."
+    sources: []
+    tried: "not sought in this pass"
+  - id: geotech.mudmat.brinch_hansen
+    file: src/digitalmodel/geotechnical/mudmat.py
+    provision: "DNV-RP-C212 / Brinch Hansen (1970), no edition: Nc = 2 + pi, Nq = e^(pi tan phi) tan^2(45 + phi/2), Ngamma = 1.5 (Nq - 1) tan phi, sc = 1 + 0.2 B/L, dc = 1 + 0.4 k, drained iq and igamma exponent 5"
+    verdict: assumed
+    finding: "The Ngamma form is attributed to Brinch Hansen by a Taylor & Francis chapter (search result); the 1970 DGI Bulletin 28 exists (TRID record). The shape, depth and inclination factors were found only on sharing sites (skipped). DNV-RP-C212 editions: DNVGL 2017-08 (inactive), 2019-09 amended 2021-09, and 2026-09 current (DNV page); the module names none, and mudmat-sizing.html says the examples were not compared. Open PRs #6073 and #6109 change mudmat.py."
+    checks:
+      - {what: "Nc at phi = 0, 2 + pi", expr: "2+3.141592653589793", value: 5.14}
+      - {what: "Nq at phi = 30 deg", expr: "2.718281828459045**(3.141592653589793*0.5773502691896258)*3.0", value: 18.40}
+      - {what: "Ngamma (Hansen) at phi = 30 deg", expr: "1.5*(2.718281828459045**(3.141592653589793*0.5773502691896258)*3.0-1)*0.5773502691896258", value: 15.07}
+    sources:
+      - {title: "DNV-RP-C212 Offshore soil mechanics and geotechnical engineering", publisher: DNV, url: "https://www.dnv.com/energy/standards-guidelines/dnv-rp-c212-offshore-soil-mechanics-and-geotechnical-engineering/", locator: "Edition 2026-09", kind: standards-body, seen: opened}
+      - {title: "Brinch Hansen, A revised and extended formula for bearing capacity, DGI Bulletin 28 (TRID record)", publisher: "TRB TRID", year: 1970, url: "https://trid.trb.org/View/125005", kind: publisher, seen: search}
+      - {title: "Shallow foundation bearing capacity chapter", publisher: "Taylor & Francis", url: "https://www.taylorfrancis.com/books/9780429213038/chapters/10.1201/b10132-138", kind: publisher, seen: search}
+    tried: "DNV CN 30.4 (1992) PDF URL patterns on rules.dnv.com (not a PDF); DNV-RP-C212 text needs a subscription; lecture-note copies on sharing sites skipped"
+  - id: geotech.anchors.suction_defaults
+    file: src/digitalmodel/geotechnical/anchors.py
+    provision: "suction caisson alpha 0.65, Nc 9.0, wall 0.04 m defaults; DNV-RP-E303 by title only, no edition"
+    verdict: assumed
+    finding: "DNV-RP-E303 current edition is 2017-04, amended 2021-10 (DNV page); the 2005 edition is inactive (catalogue). The defaults are not attributed to a clause in the code and no public source was found that gives them."
+    sources:
+      - {title: "DNV-RP-E303 Geotechnical design and installation of suction anchors in clay", publisher: DNV, url: "https://www.dnv.com/energy/standards-guidelines/dnv-rp-e303-geotechnical-design-and-installation-of-suction-anchors-in-clay/", locator: "Edition 2017-04, amended 2021-10", kind: standards-body, seen: opened}
+    tried: "rules.dnv.com 2005-04 PDF URL (not a PDF); full text needs a login"
+  - id: geotech.scour.dnv_rp_0618
+    file: src/digitalmodel/geotechnical/scour.py
+    provision: "DNV-RP-0618 (2022) reference; licensed calculation clauses not verified; STANDARD = NOT_ESTABLISHED"
+    verdict: assumed
+    finding: "No value is attributed to the RP; nothing to confirm."
+    sources: []
+    tried: "none: no value held"
+  - id: geotech.database.open_references
+    file: data/geotechnical/geotech_database.yaml
+    provision: "originating open references for the clay adhesion method and the soft-clay lateral curves: unverified"
+    verdict: assumed
+    finding: "The clay adhesion and soft-clay lateral rows are taken in geotech.piles.alpha_method and geotech.py_curves.matlock."
+    sources: [*ctr_244_1]
+    tried: "as those rows"
+
+  # ---------------------------------------------- drilling riser: stack-up and tension
+  - id: riser.16q.fwt_fbt
+    file: src/digitalmodel/drilling_riser/stackup.py
+    provision: "F_WT_DEFAULT 1.05 and F_BT_DEFAULT 0.96; ABS 2017 Section 3/3 iii); API RP 16Q 2nd edition (2017), clause text pending held-edition check"
+    verdict: assumed
+    finding: "ABS (the code's cited source) gives f_wt minimum 1.05 unless accurately weighed and f_bt maximum 0.96 unless measured by submerged weighing at rated depth (p. 8), taken from API RP 16Q 2nd edition, April 2017. No independent public source found. riser_database labels the same values API RP 16Q 1st edition (1993) Sec. 3.3; whether 1993 and 2017 agree is not established (risers domain, not changed here)."
+    sources: [*abs_riser_gn_2017]
+    tried: "searches for theses, papers and regulator reports with the 16Q tolerance factors; a US patent on riser dimensioning (USPTO PDF 403); an SPE paper on a sharing site skipped"
+  - id: riser.16q.slip_ring_equation
+    file: src/digitalmodel/drilling_riser/stackup.py
+    provision: "T_SRmin = Ws fwt - Bn fbt + Ai (dm Hm - dw Hw); ABS 2017 Eq. (3.2)"
+    verdict: assumed
+    finding: "Matches ABS Eq. (3.2) p. 8 term by term, the code's cited source only."
+    sources: [*abs_riser_gn_2017]
+    tried: "as riser.16q.fwt_fbt"
+  - id: riser.16q.tensioner_factor
+    file: src/digitalmodel/drilling_riser/assembly.py
+    provision: "T_min = T_SRmin N / (Rf (N - n)); ABS 2017 Eq. (3.1); Rf split into efficiency and fleet-angle factor"
+    verdict: assumed
+    finding: "Matches ABS Eq. (3.1) p. 8; ABS defines Rf as one factor for fleet angle and mechanical and hydraulic variation, typically 0.9 to 0.95; the split into two factors is the module's choice and reduces to ABS when their product is Rf. Code's cited source only."
+    sources: [*abs_riser_gn_2017]
+    tried: "as riser.16q.fwt_fbt"
+  - id: riser.ops.reduction_factor
+    file: src/digitalmodel/drilling_riser/operations_generic.yml
+    provision: "tensioner reduction_factor 0.95, 'factor range cited: ABS 2017 Section 3'"
+    verdict: assumed
+    finding: "0.95 is the upper end of the ABS typical range 0.9 to 0.95 (p. 8); the lower end gives a higher minimum tension (1/0.9 against 1/0.95, about 5.6 % more). Code's cited source only."
+    checks:
+      - {what: "tension ratio Rf 0.9 against 0.95", expr: "0.95/0.9", value: 1.056}
+    sources: [*abs_riser_gn_2017]
+    tried: "as riser.16q.fwt_fbt"
+  - id: riser.16q.flexjoint_angles
+    file: src/digitalmodel/drilling_riser/operability_configs.yml
+    provision: "flexjoint_angle_mean_deg 2.0, max 4.0, 'API-RP-16Q edition 1993'; also operations_generic.yml"
+    verdict: assumed
+    finding: "ABS gives mean 2 deg and maximum 4 deg for normal drilling and 90 % of flex joint capacity when connected and not drilling or disconnected (p. 7), from API RP 16Q 2nd edition (2017). One source; the 1993 label is not confirmed."
+    sources: [*abs_riser_gn_2017]
+    tried: "as riser.16q.fwt_fbt; patents on flex joints give no angles"
+  - id: riser.16q.von_mises_factor
+    file: src/digitalmodel/drilling_riser/operability_configs.yml
+    provision: "von_mises_design_factor 0.67, labelled 'API-STD-2RD 2e-2013'"
+    verdict: assumed
+    finding: "ABS gives a maximum allowable nominal von Mises stress of 0.67 SMYS for all conditions at mid-wall (p. 7) and attributes it to API RP 16Q, not to API Std 2RD. One source; neither label confirmed independently."
+    sources: [*abs_riser_gn_2017]
+    tried: "as riser.16q.fwt_fbt"
+  - id: riser.16q.stress_range
+    file: src/digitalmodel/drilling_riser/postprocess/stress_range.py
+    provision: "significant stress range 10 ksi, or 15/SAF ksi above SAF 1.5; 'API RP 16Q 1993 Table 3.1 note [5]'; H1/3"
+    verdict: assumed
+    finding: "ABS gives 10 ksi for nominal and 15 ksi for local peak stresses, as the average of the highest one third of ranges (p. 7), which the code's min(10, 15/SAF) reproduces at SAF 1.5. One source; the 1993 table locator is not confirmed."
+    checks:
+      - {what: "15 ksi peak over SAF 1.5", expr: "15/1.5", value: 10.0}
+    sources: [*abs_riser_gn_2017]
+    tried: "as riser.16q.fwt_fbt"
+  - id: riser.global_model.standard_candidates
+    file: src/digitalmodel/drilling_riser/global_model/method_provenance.py
+    provision: "standard_candidates API RP 16Q and ISO 13624-1, revision None, NOT_EVALUATED; also hand_checks.py, hang_off.py, events.py"
+    verdict: assumed
+    finding: "API RP 16Q is 2nd edition, April 2017, with Addendum 1 March 2023 (API catalogue p. 36; part 2 row riser.api_rp_16q.edition_and_clause). ISO 13624-1 was not checked. No clause applicability is claimed by the code."
+    sources: [*api_catalog_2024, *abs_riser_gn_2017]
+    tried: "ISO 13624-1 edition not searched"
+  - id: riser.global_model.assumed_inputs
+    file: src/digitalmodel/drilling_riser/global_model/events.py
+    provision: "wave drift Hs^2/16 and R = 1/(1 + (lambda_p/2B)^2) (events.py), hang-off stiffness fraction 0.10 (hang_off.py), anti-recoil closure 2.5 s (campaign.py): class-typical, ASSUMED (owner decisions)"
+    verdict: assumed
+    finding: "Owner-decided module inputs, not code values; nothing to confirm."
+    sources: []
+    tried: "not a code value"
+  - id: riser.screening.gardner_1982
+    file: src/digitalmodel/drilling_riser/screening.py
+    provision: "T_top = T_bottom + sum(w), Gardner et al. (1982) OTC, not checked against the paper"
+    verdict: assumed
+    finding: "Static force balance; the OTC paper is not openly published."
+    sources: []
+    tried: "OnePetro requires a login"
+  - id: riser.screening.kim_1975
+    file: src/digitalmodel/drilling_riser/screening.py
+    provision: "pressure-corrected natural frequency, Kim et al. (1975) OTC"
+    verdict: assumed
+    finding: "The OTC paper is not openly published."
+    sources: []
+    tried: "OnePetro requires a login"
+  - id: riser.screening.imas
+    file: src/digitalmodel/drilling_riser/screening.py
+    provision: "amplification A U^B, Imas et al. (OTC, no year); A and B are caller inputs"
+    verdict: assumed
+    finding: "No value held; the paper is not openly published."
+    sources: []
+    tried: "OnePetro requires a login"
+  - id: riser.pressure.api2rd_burst_collapse
+    file: src/digitalmodel/drilling_riser/postprocess/pressure.py
+    provision: "p_b = 0.45 (S + U) ln(D/Di); collapse p_y p_el / sqrt(p_y^2 + p_el^2); E 207000 MPa, nu 0.3; API Std 2RD 2nd edition (2013) 5.3.2 and 5.3.3"
+    verdict: assumed
+    finding: "The 2RD edition (2nd, September 2013, reaffirmed 2020; 3rd edition October 2025) is recorded in part 2 (riser.api_std_2rd.edition); the clause text and formulas were not reached in a public source here."
+    sources: []
+    tried: "not sought beyond part 2"
+  - id: riser.stackup_static_weights.no_clause
+    file: src/digitalmodel/drilling_riser/stackup_static_weights.py
+    provision: "API-RP-16Q weight and tension arithmetic; clause not stated, no edition; factors are inputs"
+    verdict: assumed
+    finding: "No value attributed; nothing to confirm."
+    sources: []
+    tried: "none: no value held"
+
+  # ------------------------------------------------------- well: kick tolerance
+  - id: well.kick.unit_constants
+    file: src/digitalmodel/well/drilling/casing_seats.py
+    provision: "0.052 psi/ft/ppg and 1029.4 in^2 ft/bbl, rounded oilfield unit conversions"
+    verdict: confirmed
+    finding: "IADC gives hydrostatic pressure = MW x 0.052 x TVD and annular capacity = (D^2 - d^2) / 1029.4 bbl/ft; DrillingFormulas derives 1029.4 from 9702 in^3/bbl, pi/4 and 12 in/ft. The exact values are 12/231 = 0.051948 and 1029.41."
+    checks:
+      - {what: "0.052: 12 in/ft over 231 in^3/US gal", expr: "12/231", value: 0.051948}
+      - {what: "1029.4: 9702 in^3/bbl over (pi/4) x 12 in/ft", expr: "4*9702/(12*3.141592653589793)", value: 1029.41}
+    sources: [*iadc_wsp_rev4, *drillingformulas_1029]
+  - id: well.kick.method
+    file: src/digitalmodel/well/drilling/casing_seats.py
+    provision: "dP = 0.052 D_shoe (FG_shoe - MW); KI_0 = D_shoe (FG_shoe - MW) / D_bottom; H = (D_shoe (FG_shoe - MW) - D_bottom KI) / (MW - rho_influx); V = H (Dh^2 - Dp^2) / 1029.4; 'standard method, citation to confirm' (#3842)"
+    verdict: assumed
+    finding: "The shoe margin is the IADC MAASP form (item 25) with the maximum allowable mud weight taken as the shoe fracture EMW; the volume uses the IADC annular capacity. No public source opened gives the kick intensity and influx height forms. The #3842 worked case reproduces (228.8 psi, 0.367 ppg, 325.9 ft, 15.0 bbl, and -118.5 ft at 0.5 ppg)."
+    checks:
+      - {what: "#3842 shoe margin, psi", expr: "0.052*8800*(16.0-15.5)", value: 228.8}
+      - {what: "#3842 KI at zero volume, ppg", expr: "8800*(16.0-15.5)/12000", value: 0.367}
+      - {what: "#3842 influx height at KI 0, ft", expr: "8800*(16.0-15.5)/(15.5-2.0)", value: 325.9}
+      - {what: "#3842 volume at KI 0, bbl", expr: "8800*(16.0-15.5)/(15.5-2.0)*(8.5**2-5**2)/1029.4", value: 15.0}
+      - {what: "#3842 influx height at KI 0.5 ppg, ft (no tolerance)", expr: "(8800*(16.0-15.5)-12000*0.5)/(15.5-2.0)", value: -118.5}
+    sources: [*iadc_wsp_rev4]
+    tried: "PetroWiki kick tolerance and hole geometry pages redirect to OnePetro; Bourgoyne et al. (1986), Rabia (2002) and Aadnoy (2010) are not open; the NORSOK D-010 kick tolerance definition was seen only on a sharing site (skipped)"
+  - id: well.kick.norsok_d010_rev5
+    file: src/digitalmodel/well/drilling/casing_seats.py
+    provision: "NORSOK D-010 Rev. 5 (2021), named in #3842 as the kick-tolerance reference"
+    verdict: confirmed
+    finding: "Edition 5, January 2021 (Havtil 2021, p. 2); NORSOK D-010:2021 published 11 January 2021 (Standard Norge). Standard Norge now lists NORSOK D-010:2021+AC:2024 (September 2024) as the current version; the kick-tolerance clause was not checked."
+    sources: [*havtil_2021, *standard_no_d010]
+  - id: well.kick.api_rp96
+    file: src/digitalmodel/well/drilling/casing_seats.py
+    provision: "API RP 96 (2013), Deepwater Well Design and Construction, named in #3842"
+    verdict: confirmed
+    finding: "1st edition, March 2013 (API catalogue p. 50); Offshore Magazine reported its publication on 5 April 2013. The catalogue states it gives no specific casing designs or design factors."
+    sources:
+      - *api_catalog_2024
+      - {title: "New deepwater and HP/HT standards now available from API", publisher: "Offshore Magazine", year: 2013, url: "https://www.offshore-mag.com/deepwater/article/16772954/new-deepwater-and-hp-ht-standards-now-available-from-api", kind: publisher, seen: opened}
+  - id: well.barriers.norsok_d010_rev4
+    file: src/digitalmodel/well/barriers/basis.py
+    provision: "NORSOK D-010, revision 4 (2013), label only; does not establish compliance with this or any current edition"
+    verdict: confirmed
+    finding: "Standard Norge lists D-010:2013 (June 2013, withdrawn), replaced by D-010:2021, after the 1997, 1998 and 2004 editions, so 2013 is the fourth; Havtil numbers the 2021 document Edition 5. The label is a past edition; the current version is D-010:2021+AC:2024."
+    sources: [*standard_no_d010, *havtil_2021]
+
+  # ------------------------------------------------- well: casing and tubing ratings
+  - id: well.tubulars.api5c3_factors
+    file: src/digitalmodel/well/tubulars/api_5c3_collapse.py
+    provision: "API Bulletin 5C3 6th edition (1994) Formulas (21)-(27): A, B, C, F, G polynomials in Yp; elastic constant 46.95e6; burst factor 0.875 (Formula 31)"
+    verdict: assumed
+    finding: "The OGJ articles (1995) use the 6th edition factors but print them only in images (link dead). Their stated basis, E = 30e6 psi, Poisson 0.3 and the 0.95 x 0.75 elastic factor, gives 46.98e6, within 0.06 % of 46.95e6. No public source opened prints the coefficients."
+    checks:
+      - {what: "elastic constant 0.7125 x 2E/(1 - nu^2)", expr: "0.95*0.75*2*30e6/(1-0.3**2)", value: 46978022.0}
+    sources:
+      - *ogj_1995
+      - {title: "Avakov and Taliaferro, Equations determine coiled tubing collapse pressure, Oil & Gas Journal, 24 July 1995", publisher: "Oil & Gas Journal", year: 1995, url: "https://www.ogj.com/home/article/17217210/equations-determine-coiled-tubing-collapse-pressure", kind: publisher, seen: opened}
+    tried: "PetroWiki 'Strength of casing and tubing' redirects to OnePetro; Univ. of Oklahoma thesis (Collins 2018) has its equations and tables as images; UiS thesis host did not resolve; copies of ISO 10400 and 5C3 on sharing sites skipped"
+  - id: well.tubulars.api5c3_edition
+    file: src/digitalmodel/well/tubulars/api_5c3_collapse.py
+    provision: "'API Bulletin 5C3, 6th edition (1994)' in the module; 'API 5C3 / API TR 5C3 2018' and 'API 5CT 2018' in docs/domains/codes-register.md for casing.py"
+    verdict: issue
+    issue: "#6184"
+    finding: "Both editions exist (Bulletin 5C3 6th edition, 1 October 1994; TR 5C3 7th edition, June 2018); the module and the register name different documents for one calculation."
+    sources: [*ogj_1995, *api_catalog_2024]
+  - id: well.tubulars.iso10400_label
+    file: src/digitalmodel/well/tubulars/design_envelope.py
+    provision: "'API TR 5C3 / ISO 10400:2011'"
+    verdict: issue
+    issue: "#6184"
+    finding: "ISO publishes ISO/TR 10400:2007, edition 1; 2011 is CEN ISO/TR 10400:2011, listed as identical. No ISO 10400:2011 was found."
+    sources:
+      - {title: "ISO/TR 10400:2007 catalogue entry", publisher: ISO, year: 2007, url: "https://www.iso.org/standard/44107.html", kind: standards-body, seen: search}
+      - {title: "ISO/TR 10400:2007 (identical to CEN ISO/TR 10400:2011)", publisher: "NSAI", url: "https://shop.standards.ie/en-ie/standards/iso-tr-10400-2007-593760_saig_iso_iso_1360101", kind: standards-body, seen: search}
+    tried: "iso.org and the NSAI shop refused automated fetches (403); the NZ standards page renders by script"
+  - id: well.tubulars.grade_table
+    file: src/digitalmodel/well/tubulars/casing.py
+    provision: "API 5CT grade table (min yield, max yield, min tensile, ksi) H40 to Q125; edition unspecified (register: 2018)"
+    verdict: assumed
+    finding: "API Spec 5CT is 11th edition, December 2023, effective 19 December 2024 (API catalogue p. 14); the grade values were not seen in a public source."
+    sources: [*api_catalog_2024]
+    tried: "Univ. of Oklahoma thesis Table 4.1 (API 5CT 2006) is an image; manufacturer catalogues not used as confirmation"
+  - id: well.tubulars.benchmark_7in_26ppf_p110
+    file: src/digitalmodel/well/tubulars/casing.py
+    provision: "7 in 26 lb/ft P110: collapse 6230 psi, burst 9960 psi, body yield 830,000 lbf; not independently opened"
+    verdict: assumed
+    finding: "With a 0.362 in wall the burst formula gives 9955 psi (9960 rounded to 10 psi) and the body yield 830,402 lbf (830,000 rounded). The collapse value and the wall were not seen in a public source."
+    checks:
+      - {what: "burst 0.875 x 2 Yp t / D", expr: "0.875*2*110000*0.362/7", value: 9955.0}
+      - {what: "body yield (pi/4)(D^2 - d^2) Yp", expr: "3.141592653589793/4*(7**2-(7-2*0.362)**2)*110000", value: 830402.0}
+    sources: []
+    tried: "search results gave manufacturer tables and a sharing-site copy only"
+  - id: well.pump_down.drift_allowance
+    file: src/digitalmodel/well/completion/pump_down/geometry.py
+    provision: "drift = ID - 0.125 in, API Spec 5CT drift mandrel for casing below 9-5/8 in OD, no edition; also casing.py"
+    verdict: assumed
+    finding: "Not seen in a public source; the module itself says to verify against the casing tally."
+    sources: []
+    tried: "not sought beyond the 5CT catalogue entry"
+  - id: well.drilling.rp13d_rp92_labels
+    file: src/digitalmodel/well/drilling/hydraulics.py
+    provision: "API RP 13D (hydraulics, swab and surge) and API RP 92 (dual gradient), no edition; titles and editions UNVERIFIED"
+    verdict: assumed
+    finding: "No value is attributed to either RP; editions not checked."
+    sources: []
+    tried: "none: no value held"
+  - id: well.intervention.endpoints
+    file: src/digitalmodel/well/intervention/methods.py
+    provision: "slickline lower and HWU upper duration endpoints unverified, so no default"
+    verdict: assumed
+    finding: "No value is held; nothing to confirm."
+    sources: []
+    tried: "none: no value held"
+
+  # ------------------------------------------------------------- bha_database
+  - id: bha.iso10424_table14
+    file: data/bha_standards/drill_collars_std.yml
+    provision: "ISO 10424-1:2004 Table 14 (pp. 40-41), 138 cells; DC-STD-6-5_8-REG-B71.4 bevel_diameter 195.6 mm pending (#2629); 137 cells unmarked"
+    verdict: assumed
+    finding: "ISO 10424-1:2004 is edition 1, September 2004, now withdrawn without a replacement (ISO, NZ Standards and ISS search results; the withdrawal date differs between listings). The table is licensed; no public source gives the cell values."
+    sources:
+      - {title: "ISO 10424-1:2004 catalogue entry", publisher: ISO, year: 2004, url: "https://www.iso.org/standard/33266.html", kind: standards-body, seen: search}
+      - {title: "ISO 10424-1:2004 (withdrawn without replacement)", publisher: "Standards New Zealand", url: "https://www.standards.govt.nz/shop/iso-10424-12004", kind: standards-body, seen: search}
+    tried: "iso.org and the NSAI shop refused automated fetches (403)"
