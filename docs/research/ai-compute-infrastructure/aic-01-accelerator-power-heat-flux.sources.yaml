@@ -9,7 +9,7 @@ status_note: status read means the page was fetched and the cited values were fo
   page could not be fetched; values resting only on such a source are marked unverified in the note and records.
 sources:
 - id: A1
-  citation: NVIDIA Tesla V100 datasheet (letter, web).
+  citation: NVIDIA Tesla V100 datasheet (letter, web), dated Mar 2018.
   url: https://images.nvidia.com/content/technologies/volta/pdf/tesla-volta-v100-datasheet-letter-fnl-web.pdf
   status: read
   evidence: page fetched and read on 22 Dec 2026; cited values found on the page
@@ -148,7 +148,8 @@ sources:
   citation: AMD Instinct MI250X product page.
   url: https://www.amd.com/en/products/accelerators/instinct/mi200/mi250x.html
   status: read
-  evidence: page fetched and read on 22 Dec 2026; cited values found on the page
+  evidence: page fetched and read on 22 Dec 2026; cited values found on the page; the cooling field reads Passive OAM,
+    which describes the module, not the system
 - id: A29
   citation: AMD vendor page (MI300X 750 W, eight 24 GB HBM). TechInsights.
   url: https://techinsights.com/vendor/amd
@@ -173,7 +174,8 @@ sources:
   citation: AMD Instinct MI325X product page.
   url: https://amd.com/en/products/accelerators/instinct/mi300/mi325x.html
   status: read
-  evidence: page fetched and read on 22 Dec 2026; cited values found on the page
+  evidence: page fetched and read on 22 Dec 2026; cited values found on the page; the cooling field describes the passive
+    OAM module, not the system
 - id: A34
   citation: 'AMD''s Instinct MI325X smiles for the camera: 256 GB of HBM3E. Tom''s Hardware, 2024.'
   url: https://www.tomshardware.com/tech-industry/artificial-intelligence/amds-instinct-mi325x-smiles-for-the-camera-256-gb-of-hbm3e
@@ -208,7 +210,9 @@ sources:
   citation: 'AMD Helios: full guide to the MI455X rack. Inside Deep Tech, 2026.'
   url: https://www.insidedeeptech.com/amd-helios-mi455x-rack-full-guide/
   status: read
-  evidence: page fetched and read on 22 Dec 2026; cited values found on the page
+  evidence: 'page fetched and re-read on 22 Dec 2026: the MI455X module is direct liquid cooled only; the partner hall
+    design pairs the liquid loop with rear-door heat exchangers and fan walls for the air-side heat; 225-245 kW per rack
+    is attributed to StorageReview'
 - id: A41
   citation: Jouppi N. et al. Ten lessons from three generations shaped Google's TPUv4i. ISCA 2021.
   url: https://markgottscho.com/cv/papers/2021_NJouppi_ISCA.pdf
@@ -244,7 +248,7 @@ sources:
   citation: TPU7x (Ironwood). Google Cloud documentation.
   url: https://docs.cloud.google.com/tpu/docs/tpu7x
   status: read
-  evidence: page fetched and read on 22 Dec 2026; cited values found on the page
+  evidence: page fetched and read on 22 Dec 2026; HBM capacity per chip is given in GiB (95, 32 and 192 GiB)
 - id: A48
   citation: 'Ironwood: the first Google TPU for the age of inference. Google blog, Apr 2025.'
   url: https://blog.google/products/google-cloud/ironwood-tpu-age-of-inference/
@@ -326,7 +330,8 @@ sources:
   citation: Nvidia's Vera Rubin CPU, GPU roadmap charts course for hot-hot-hot 600 kW racks. The Register, 19 Mar 2025.
   url: https://www.theregister.com/2025/03/19/nvidia_charts_course_for_600kw
   status: read
-  evidence: added in the verification pass; page fetched and read on 22 Dec 2026
+  evidence: added in the verification pass; page fetched and read on 22 Dec 2026; memory given as 1 TB per package; on
+    22 Dec 2026 a re-fetch redirected to a licensing host and was not read
 - id: A64
   citation: AMD's MI355X is a 1.4 kW liquid-cooled monster built to battle Nvidia's Blackwell. The Register, 12 Jun 2025.
   url: https://www.theregister.com/2025/06/12/amd_mi355x/
@@ -343,16 +348,17 @@ sources:
   status: read
   evidence: added in the verification pass; page fetched and read on 22 Dec 2026
 - id: A67
-  citation: ASML throws weight behind bigger EUV masks. Bits&Chips, Dec 2026 (26 mm x 33 mm field; 26 mm x 16.5 mm high-NA
-    half field).
+  citation: ASML throws weight behind bigger EUV masks. Bits&Chips, 9 Oct 2024 (26 mm x 33 mm field; 26 mm x 16.5 mm
+    high-NA half field; stitching needed for full-sized chips unless 6 x 12 inch masks restore the field).
   url: https://bits-chips.com/article/asml-throws-weight-behind-bigger-euv-masks/
   status: read
-  evidence: added in the verification pass; page fetched and read on 22 Dec 2026
+  evidence: page fetched and re-read on 22 Dec 2026 (dated 9 October 2024; paywalled after the opening)
 - id: A68
   citation: 5 things you should know about High NA EUV lithography. ASML, 2024.
   url: https://www.asml.com/en/news/stories/2024/5-things-high-na-euv
   status: read
-  evidence: added in the verification pass; page fetched and read on 22 Dec 2026
+  evidence: 'added in the verification pass; page fetched and re-read on 22 Dec 2026 (25 Jan 2024): EXE exposure fields
+    are half the size of NXE fields; the page does not discuss stitching'
 - id: A69
   citation: NVIDIA supercharges Hopper, the world's leading AI computing platform. NVIDIA press release, 13 Nov 2023.
   url: https://nvidianews.nvidia.com/news/nvidia-supercharges-hopper-the-worlds-leading-ai-computing-platform
@@ -400,3 +406,65 @@ sources:
   url: https://www.nvidia.com/content/dam/en-zz/Solutions/Data-Center/tesla-product-literature/Tesla-K80-BoardSpec-07317-001-v05.pdf
   status: read
   evidence: added in the verification pass; page fetched and read on 22 Dec 2026
+- id: A78
+  citation: NVIDIA launches revolutionary Volta GPU platform. NVIDIA press release, 10 May 2017.
+  url: https://nvidianews.nvidia.com/news/nvidia-launches-revolutionary-volta-gpu-platform-fueling-next-era-of-ai-and-high-performance-computing
+  status: read
+  evidence: page fetched and read on 22 Dec 2026; dated May 10, 2017; 21 billion transistors
+- id: A79
+  citation: NVIDIA Tesla V100 GPU architecture white paper, 2017, p. 7.
+  url: https://www.nvidia.com/content/dam/en-zz/Solutions/Data-Center/tesla-product-literature/volta-architecture-whitepaper.pdf#page=7
+  status: read
+  evidence: 'PDF fetched and read on 22 Dec 2026; p. 7: 21.1 billion transistors, die size 815 mm2; 300 W TDP'
+- id: A80
+  citation: NVIDIA Blackwell Ultra datasheet, individual GPU specifications, p. 5.
+  url: https://resources.nvidia.com/en-us-gpu-resources/blackwell-ultra-datasheet?xs=443995
+  status: located_not_read
+  evidence: the viewer asked for a PDF password on 22 Dec 2026; the 1,100 W HGX B300 and 1,400 W GB300 NVL72 configurable
+    maxima and the 270 GB and 279 GB per-GPU values are as reported by the second reader; 1,100 W and 270 GB are confirmed
+    by A81 and A82
+- id: A81
+  citation: Supermicro expands NVIDIA Blackwell portfolio with new 4U and 2-OU OCP liquid-cooled NVIDIA HGX B300 solutions.
+    Supermicro press release, 9 Dec 2025.
+  url: https://www.supermicro.com/en/pressreleases/supermicro-expands-nvidia-blackwell-portfolio-new-4u-and-2-ou-ocp-liquid-cooled
+  status: read
+  evidence: page fetched and read on 22 Dec 2026; eight Blackwell Ultra GPUs at up to 1,100W TDP each; 2.1TB HBM3e per
+    system
+- id: A82
+  citation: Supermicro NVIDIA accelerator systems page (HGX B300).
+  url: https://www.supermicro.com/en/accelerators/nvidia
+  status: read
+  evidence: page fetched and read on 22 Dec 2026; each B300 GPU at up to 1,100W TDP; 270 GB HBM3e per GPU; 8U air-cooled
+    and DLC-2 liquid-cooled HGX B300 systems
+- id: A83
+  citation: AMD Instinct MI200 series datasheet.
+  url: https://www.amd.com/content/dam/amd/en/documents/instinct-tech-docs/instinct-mi200-datasheet.pdf
+  status: read
+  evidence: PDF fetched and read on 22 Dec 2026; MI250X OAM, thermal Passive & Liquid, max power 500W & 560W TDP
+- id: A84
+  citation: Facts about Frontier. Oak Ridge National Laboratory, 7 Nov 2023.
+  url: https://www.ornl.gov/news/facts-about-frontier/
+  status: read
+  evidence: page fetched and read on 22 Dec 2026; four AMD Instinct MI250X accelerators per node; Frontier is liquid
+    cooled
+- id: A85
+  citation: NVIDIA DGX B200 user guide, introduction.
+  url: https://docs.nvidia.com/dgx/dgxb200-user-guide/introduction-to-dgxb200.html
+  status: read
+  evidence: page fetched and read on 22 Dec 2026; 14.3 kW max; 1,440 GB total GPU memory; airflow 1,550 CFM
+- id: A86
+  citation: 'Intel Vision 2024: Gaudi 3 AI accelerator. Intel newsroom.'
+  url: https://www.intel.com/content/www/us/en/newsroom/news/vision-2024-gaudi-3-ai-accelerator.html
+  status: read
+  evidence: page fetched and read on 22 Dec 2026; introduced April 9, 2024; 5 nm; 128 GB HBM2e; PCIe card 600 W
+- id: A87
+  citation: AMD Instinct MI350 series GPU architecture. ROCm documentation.
+  url: https://rocmdocs.amd.com/en/latest/reference/gpu-arch/mi350.html
+  status: read
+  evidence: page fetched and read on 22 Dec 2026; MI350X 1000W air-cooled, MI355X 1400W direct liquid-cooled, both OAM;
+    eight XCDs (N3P) on two IODs (N6); eight 12-Hi HBM3E stacks, 288GB
+- id: A88
+  citation: NVIDIA HGX platform page.
+  url: https://www.nvidia.com/en-us/data-center/hgx/
+  status: read
+  evidence: page fetched and read on 22 Dec 2026; HGX B300 total memory 2.1 TB

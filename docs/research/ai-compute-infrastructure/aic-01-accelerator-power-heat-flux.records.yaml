@@ -8,29 +8,40 @@ companion_file: aic-01-accelerator-power-heat-flux.sources.yaml
 units:
   power_w: W
   area: mm2
-  heat_flux: W/cm2
-  hbm_capacity_gb: GB unless GiB stated
+  rated_power_per_area_w_per_cm2: W/cm2
+  hbm_capacity: unit given in each record as reported (GB = 10^9 B, GiB = 2^30 B, TB not converted)
+metric_definition: 'rated_power_per_area_w_per_cm2 is the rated power (TDP, TBP or board power as published) divided
+  by the compute-die area. It is a comparison value, not the heat dissipated in the compute dies: the HBM, I/O and board
+  share of the rating is not established. A CFD case that applies the full rating to the compute dies makes that assignment
+  as an assumption.'
 records:
 - id: R01
   vendor: NVIDIA
   device: V100 SXM2
   year: 2017
-  year_basis: datasheet date [A1]; die and node from launch report [A2]
+  year_basis: launched 10 May 2017 [A78]; the datasheet [A1] is dated Mar 2018
   node: TSMC 12 nm FFN
   power_w: 300
   power_basis: datasheet maximum power, SXM2 (PCIe 250 W)
   compute_die_area_mm2: 815
-  area_basis: single die, launch report [A2]
+  area_basis: single die, 815 mm2 and 21.1 billion transistors, vendor white paper p. 7 [A79]; launch report [A2]
   hbm_type: HBM2
   hbm_stacks: null
-  hbm_capacity_gb: 16 or 32
-  cooling_shipped: air (passive heat sink in server airflow); assumed from datasheet form factor
-  heat_flux_w_per_cm2_computed: 36.8
-  heat_flux_basis: 'computed: power_w / compute_die_area_mm2 x 100'
+  hbm_capacity:
+    value:
+    - 16
+    - 32
+    unit: GB
+  cooling_module: passive heat sink (SXM2), assumed from the datasheet form factor [A1]
+  cooling_system: air (assumed)
+  rated_power_per_area_w_per_cm2: 36.8
+  ratio_basis: 'computed: rated power_w / compute_die_area_mm2 x 100 (not die heat dissipation)'
   level: L0
   sources:
   - A1
   - A2
+  - A78
+  - A79
 - id: R02
   vendor: NVIDIA
   device: A100 SXM4
@@ -43,10 +54,15 @@ records:
   area_basis: single die, launch report [A3]; same value in vendor paper table [A43]
   hbm_type: HBM2 (40 GB), HBM2e (80 GB)
   hbm_stacks: 5 active of 6 sites
-  hbm_capacity_gb: 40 or 80
-  cooling_shipped: air; liquid variants not established here
-  heat_flux_w_per_cm2_computed: 48.4
-  heat_flux_basis: 'computed: power_w / compute_die_area_mm2 x 100'
+  hbm_capacity:
+    value:
+    - 40
+    - 80
+    unit: GB
+  cooling_module: not established in the sources read
+  cooling_system: air (assumed); liquid variants not established here
+  rated_power_per_area_w_per_cm2: 48.4
+  ratio_basis: 'computed: rated power_w / compute_die_area_mm2 x 100 (not die heat dissipation)'
   level: L0
   sources:
   - A3
@@ -64,10 +80,13 @@ records:
   area_basis: single die, vendor architecture blog [A72]
   hbm_type: HBM3
   hbm_stacks: 5 active of 6 sites
-  hbm_capacity_gb: 80
-  cooling_shipped: air and liquid both offered; split not established
-  heat_flux_w_per_cm2_computed: 86.0
-  heat_flux_basis: 'computed: power_w / compute_die_area_mm2 x 100'
+  hbm_capacity:
+    value: 80
+    unit: GB
+  cooling_module: air and liquid both offered; split not established
+  cooling_system: air and liquid both offered; split not established
+  rated_power_per_area_w_per_cm2: 86.0
+  ratio_basis: 'computed: rated power_w / compute_die_area_mm2 x 100 (not die heat dissipation)'
   level: L0
   sources:
   - A70
@@ -85,10 +104,15 @@ records:
   area_basis: same GH100 die as H100 [A8]
   hbm_type: HBM3e
   hbm_stacks: 6 (144 GB physical, 141 GB usable) [A8]
-  hbm_capacity_gb: 141
-  cooling_shipped: air and liquid both offered; split not established
-  heat_flux_w_per_cm2_computed: 86.0
-  heat_flux_basis: 'computed: power_w / compute_die_area_mm2 x 100'
+  hbm_capacity:
+    value: 144
+    usable: 141
+    unit: GB
+    note: 141 GB exposed [A7]; 144 GB physical [A8]
+  cooling_module: air and liquid both offered; split not established
+  cooling_system: air and liquid both offered; split not established
+  rated_power_per_area_w_per_cm2: 86.0
+  ratio_basis: 'computed: rated power_w / compute_die_area_mm2 x 100 (not die heat dissipation)'
   level: L0
   sources:
   - A7
@@ -110,12 +134,17 @@ records:
     ''over 800 mm2 each'' rests on unread A15) to 2 x 858 mm2 (26 mm x 33 mm field [A67])'
   hbm_type: HBM3e
   hbm_stacks: 8 x 24 GB [A9]
-  hbm_capacity_gb: 192 (180 usable in HGX B200 [A21][A22])
-  cooling_shipped: air
-  heat_flux_w_per_cm2_computed:
+  hbm_capacity:
+    value: 192
+    usable: 180
+    unit: GB
+    note: 8 x 24 GB [A9]; 180 GB exposed in HGX B200 [A21][A22]
+  cooling_module: air at about 1 kW per GPU [A11]
+  cooling_system: air-cooled 8U/10U HGX B200 systems [A12]; DGX B200 14.3 kW maximum with 1,550 CFM airflow [A85]
+  rated_power_per_area_w_per_cm2:
   - 58.3
   - 62.5
-  heat_flux_basis: 'computed: power_w / compute_die_area_mm2 x 100'
+  ratio_basis: 'computed: rated power_w / compute_die_area_mm2 x 100 (not die heat dissipation)'
   level: L0
   sources:
   - A9
@@ -125,6 +154,7 @@ records:
   - A13
   - A67
   - A71
+  - A85
 - id: R06
   vendor: NVIDIA
   device: B200 in GB200 NVL72
@@ -140,12 +170,17 @@ records:
     ''over 800 mm2 each'' rests on unread A15) to 2 x 858 mm2 (26 mm x 33 mm field [A67])'
   hbm_type: HBM3e
   hbm_stacks: 8 x 24 GB [A9]
-  hbm_capacity_gb: 192 (186 per GPU in GB200 NVL72 [A22])
-  cooling_shipped: direct liquid (GB200 NVL72 rack about 120 kW [A18])
-  heat_flux_w_per_cm2_computed:
+  hbm_capacity:
+    value: 192
+    usable: 186
+    unit: GB
+    note: 8 x 24 GB [A9]; 186 GB per GPU in GB200 NVL72 [A22]
+  cooling_module: direct liquid at 1,200 W [A11]
+  cooling_system: liquid; GB200 NVL72 rack about 120 kW [A18]
+  rated_power_per_area_w_per_cm2:
   - 69.9
   - 75.0
-  heat_flux_basis: 'computed: power_w / compute_die_area_mm2 x 100'
+  ratio_basis: 'computed: rated power_w / compute_die_area_mm2 x 100 (not die heat dissipation)'
   level: L0
   sources:
   - A9
@@ -156,13 +191,13 @@ records:
   - A71
 - id: R07
   vendor: NVIDIA
-  device: B300 / GB300 (Blackwell Ultra)
+  device: B300 in GB300 NVL72 (Blackwell Ultra)
   year: 2025
   year_basis: announced Mar 2025 [A9]
   node: TSMC 4NP
   power_w: 1400
-  power_basis: press report of 1400 W TDP [A14]; operator gives about 1.4 kW per GPU [A16]; no NVIDIA-published per-GPU
-    figure found
+  power_basis: configurable maximum 1400 W for GB300 NVL72 in the vendor datasheet as reported by the second reader [A80]
+    (password-protected, not read here); press report of 1400 W TDP [A14]; operator gives about 1.4 kW per GPU [A16]
   compute_die_area_mm2:
   - 1600
   - 1716
@@ -170,12 +205,18 @@ records:
     ''over 800 mm2 each'' rests on unread A15) to 2 x 858 mm2 (26 mm x 33 mm field [A67])'
   hbm_type: HBM3e
   hbm_stacks: 8 x 36 GB [A9], 12-high [A14]
-  hbm_capacity_gb: 288
-  cooling_shipped: direct liquid (GB300 NVL72 fully liquid-cooled, about 136 kW rack)
-  heat_flux_w_per_cm2_computed:
+  hbm_capacity:
+    value: 288
+    usable: 279
+    unit: GB
+    note: '8 x 36 GB installed [A9]; 279 GB per GPU for GB300 NVL72 in the vendor datasheet as reported by the second
+      reader [A80], not read here; consistent with 20 TB per 72-GPU rack [A17] (computed: 20,000 / 72 = 277.8 GB)'
+  cooling_module: direct liquid
+  cooling_system: GB300 NVL72 fully liquid-cooled [A17]; about 136 kW IT load per rack [A16]
+  rated_power_per_area_w_per_cm2:
   - 81.6
   - 87.5
-  heat_flux_basis: 'computed: power_w / compute_die_area_mm2 x 100'
+  ratio_basis: 'computed: rated power_w / compute_die_area_mm2 x 100 (not die heat dissipation)'
   level: L0
   sources:
   - A9
@@ -184,6 +225,44 @@ records:
   - A16
   - A17
   - A67
+  - A80
+- id: R36
+  vendor: NVIDIA
+  device: B300 in HGX B300 (Blackwell Ultra, 8-GPU board)
+  year: 2025
+  year_basis: announced Mar 2025 [A9]
+  node: TSMC 4NP
+  power_w: 1100
+  power_basis: 'OEM: eight Blackwell Ultra GPUs at up to 1100 W TDP each [A81][A82]; configurable maximum 1100 W for
+    HGX B300 in the vendor datasheet as reported by the second reader [A80] (not read here)'
+  compute_die_area_mm2:
+  - 1600
+  - 1716
+  area_basis: 'two reticle-limited dies [A11][A71]; area not disclosed by NVIDIA; band from 2 x 800 mm2 (unverified:
+    ''over 800 mm2 each'' rests on unread A15) to 2 x 858 mm2 (26 mm x 33 mm field [A67])'
+  hbm_type: HBM3e
+  hbm_stacks: 8 x 36 GB [A9], 12-high [A14]
+  hbm_capacity:
+    value: 288
+    usable: 270
+    unit: GB
+    note: '8 x 36 GB installed [A9]; 270 GB per GPU [A82]; HGX B300 total 2.1 TB [A88] (computed: 8 x 270 = 2,160 GB)'
+  cooling_module: air or direct liquid by system [A82]
+  cooling_system: 8U air-cooled and 2-OU/4U direct-liquid-cooled HGX B300 systems at up to 1100 W per GPU [A81][A82]
+  rated_power_per_area_w_per_cm2:
+  - 64.1
+  - 68.8
+  ratio_basis: 'computed: rated power_w / compute_die_area_mm2 x 100 (not die heat dissipation)'
+  level: L0
+  sources:
+  - A9
+  - A10
+  - A14
+  - A67
+  - A80
+  - A81
+  - A82
+  - A88
 - id: R08
   vendor: NVIDIA
   device: Rubin (Vera Rubin NVL72)
@@ -200,12 +279,15 @@ records:
   area_basis: assumed two reticle-class dies (dual-die design [A20]); die area not disclosed
   hbm_type: HBM4
   hbm_stacks: 12-high stacks [A21]; stack count not established
-  hbm_capacity_gb: 288
-  cooling_shipped: direct liquid; rack 187 kW (Max-Q) to 227 kW (Max-P) at 45 C inlet, secondary report
-  heat_flux_w_per_cm2_computed:
+  hbm_capacity:
+    value: 288
+    unit: GB
+  cooling_module: direct liquid
+  cooling_system: liquid; rack 187 kW (Max-Q) to 227 kW (Max-P) at 45 C inlet, secondary report [A22]
+  rated_power_per_area_w_per_cm2:
   - 104.9
   - 143.8
-  heat_flux_basis: 'computed: power_w / compute_die_area_mm2 x 100'
+  ratio_basis: 'computed: rated power_w / compute_die_area_mm2 x 100 (not die heat dissipation)'
   level: L0
   sources:
   - A19
@@ -227,10 +309,14 @@ records:
     reticles [A25]; NVIDIA has not confirmed
   hbm_type: HBM4e [A63][A24]
   hbm_stacks: 16 (announced) [A63]; 8 in the reported two-die design [A24]
-  hbm_capacity_gb: 1024 (announced, 1 TB) [A63]
-  cooling_shipped: direct liquid (Kyber rack) [A24]
-  heat_flux_w_per_cm2_computed: null
-  heat_flux_basis: 'not established: power or area not public'
+  hbm_capacity:
+    value: 1
+    unit: TB
+    note: 1 TB per package as announced [A63]; reported unit kept, not converted
+  cooling_module: not established
+  cooling_system: liquid (Kyber rack) [A24]
+  rated_power_per_area_w_per_cm2: null
+  ratio_basis: 'not established: power or area not public'
   level: L0
   sources:
   - A24
@@ -248,10 +334,13 @@ records:
   area_basis: single die, encyclopaedia table [A27]
   hbm_type: HBM2
   hbm_stacks: 4
-  hbm_capacity_gb: 32
-  cooling_shipped: air (PCIe card)
-  heat_flux_w_per_cm2_computed: 40.0
-  heat_flux_basis: 'computed: power_w / compute_die_area_mm2 x 100'
+  hbm_capacity:
+    value: 32
+    unit: GB
+  cooling_module: PCIe card; cooling field not checked
+  cooling_system: air (assumed from the PCIe card form factor)
+  rated_power_per_area_w_per_cm2: 40.0
+  ratio_basis: 'computed: rated power_w / compute_die_area_mm2 x 100 (not die heat dissipation)'
   level: L0
   sources:
   - A26
@@ -268,14 +357,21 @@ records:
   area_basis: two dies (GCD), 1540 mm2 in total, encyclopaedia table [A27]
   hbm_type: HBM2e
   hbm_stacks: null
-  hbm_capacity_gb: 128
-  cooling_shipped: passive OAM (air) per vendor page [A28]; liquid-cooled systems not established here
-  heat_flux_w_per_cm2_computed: 36.4
-  heat_flux_basis: 'computed: power_w / compute_die_area_mm2 x 100'
+  hbm_capacity:
+    value: 128
+    unit: GB
+  cooling_module: Passive OAM on the vendor product page [A28]; the vendor datasheet lists passive and liquid at 500
+    W and 560 W [A83]
+  cooling_system: liquid in Frontier, whose nodes carry four MI250X each [A84]; air-cooled systems are an inference and
+    are not established
+  rated_power_per_area_w_per_cm2: 36.4
+  ratio_basis: 'computed: rated power_w / compute_die_area_mm2 x 100 (not die heat dissipation)'
   level: L0
   sources:
   - A27
   - A28
+  - A83
+  - A84
 - id: R12
   vendor: AMD
   device: MI300X
@@ -289,11 +385,15 @@ records:
   package_area_mm2: 5529.6
   hbm_type: HBM3
   hbm_stacks: 8
-  hbm_capacity_gb: 192 (8 x 24 GB [A29]; 192 GiB in vendor docs [A30])
-  cooling_shipped: not established in the sources read
-  heat_flux_w_per_cm2_computed: null
-  package_heat_flux_w_per_cm2_computed: 13.6
-  heat_flux_basis: 'computed over package footprint only: power_w / package_area_mm2 x 100'
+  hbm_capacity:
+    value: 192
+    unit: GB
+    note: 8 x 24 GB [A29]; 192 GiB in vendor docs [A30]
+  cooling_module: not established in the sources read
+  cooling_system: not established in the sources read
+  rated_power_per_area_w_per_cm2: null
+  package_rated_power_per_area_w_per_cm2: 13.6
+  ratio_basis: 'computed over package footprint only: rated power_w / package_area_mm2 x 100'
   level: L0
   sources:
   - A29
@@ -312,10 +412,13 @@ records:
   area_basis: not established
   hbm_type: HBM3E
   hbm_stacks: null
-  hbm_capacity_gb: 256
-  cooling_shipped: passive OAM (air) per vendor page [A33]
-  heat_flux_w_per_cm2_computed: null
-  heat_flux_basis: 'not established: power or area not public'
+  hbm_capacity:
+    value: 256
+    unit: GB
+  cooling_module: Passive OAM on the vendor product page [A33]
+  cooling_system: not established; air is an inference from the passive module
+  rated_power_per_area_w_per_cm2: null
+  ratio_basis: 'not established: power or area not public'
   level: L0
   sources:
   - A33
@@ -332,16 +435,20 @@ records:
   area_basis: not established
   hbm_type: HBM3E
   hbm_stacks: 8
-  hbm_capacity_gb: 288
-  cooling_shipped: passive OAM (air) [A36]; air racks up to 64 GPUs [A38][A65]
-  heat_flux_w_per_cm2_computed: null
-  heat_flux_basis: 'not established: power or area not public'
+  hbm_capacity:
+    value: 288
+    unit: GB
+  cooling_module: passive OAM [A36]; air-cooled per vendor architecture documentation [A87]
+  cooling_system: air racks up to 64 GPUs [A38][A65]
+  rated_power_per_area_w_per_cm2: null
+  ratio_basis: 'not established: power or area not public'
   level: L0
   sources:
   - A36
   - A38
   - A64
   - A65
+  - A87
 - id: R15
   vendor: AMD
   device: MI355X
@@ -354,10 +461,14 @@ records:
   area_basis: not established
   hbm_type: HBM3E
   hbm_stacks: 8
-  hbm_capacity_gb: 288
-  cooling_shipped: direct liquid, racks up to 128 GPUs [A38][A65]; vendor page lists passive and active cooling [A35]
-  heat_flux_w_per_cm2_computed: null
-  heat_flux_basis: 'not established: power or area not public'
+  hbm_capacity:
+    value: 288
+    unit: GB
+  cooling_module: direct liquid-cooled per vendor architecture documentation [A87]; the product page lists passive and
+    active cooling [A35]
+  cooling_system: liquid racks up to 128 GPUs [A38][A65]
+  rated_power_per_area_w_per_cm2: null
+  ratio_basis: 'not established: power or area not public'
   level: L0
   sources:
   - A35
@@ -365,6 +476,7 @@ records:
   - A38
   - A64
   - A65
+  - A87
 - id: R16
   vendor: AMD
   device: MI450 / MI455X (Helios)
@@ -378,10 +490,14 @@ records:
   area_basis: not established
   hbm_type: HBM4
   hbm_stacks: 12
-  hbm_capacity_gb: 432
-  cooling_shipped: direct liquid only (72-GPU Helios rack) [A40]
-  heat_flux_w_per_cm2_computed: null
-  heat_flux_basis: 'not established: power or area not public'
+  hbm_capacity:
+    value: 432
+    unit: GB
+  cooling_module: direct liquid only [A40]
+  cooling_system: 'Helios rack: liquid loop for the accelerators plus rear-door heat exchangers and fan walls for the
+    air-side heat, a hybrid hall (partner design, secondary report) [A40]'
+  rated_power_per_area_w_per_cm2: null
+  ratio_basis: 'not established: power or area not public'
   level: L0
   sources:
   - A19
@@ -398,12 +514,15 @@ records:
   power_basis: TDP from vendor paper
   compute_die_area_mm2: 625
   area_basis: die < 625 mm2 (upper bound); flux is a lower bound
+  area_bound: upper
   hbm_type: HBM
   hbm_stacks: null
-  hbm_capacity_gb: null
-  cooling_shipped: air
-  heat_flux_w_per_cm2_computed: 44.8
-  heat_flux_basis: 'computed: power_w / compute_die_area_mm2 x 100'
+  hbm_capacity: null
+  cooling_module: air [A46]
+  cooling_system: air [A46]
+  rated_power_per_area_w_per_cm2: 44.8
+  ratio_basis: 'computed: power_w / compute_die_area_mm2 x 100, rounded down; the area is a strict upper bound, so the
+    ratio is a strict lower bound'
   level: L0
   sources:
   - A41
@@ -419,12 +538,15 @@ records:
   power_basis: TDP from vendor paper
   compute_die_area_mm2: 700
   area_basis: die < 700 mm2 (upper bound); flux is a lower bound
+  area_bound: upper
   hbm_type: HBM
   hbm_stacks: null
-  hbm_capacity_gb: null
-  cooling_shipped: liquid (Google announced liquid cooling for TPUv3 in 2018) [A46]
-  heat_flux_w_per_cm2_computed: 64.3
-  heat_flux_basis: 'computed: power_w / compute_die_area_mm2 x 100'
+  hbm_capacity: null
+  cooling_module: liquid [A46]
+  cooling_system: liquid; Google announced liquid cooling for TPU v3 in 2018 [A46]
+  rated_power_per_area_w_per_cm2: 64.2
+  ratio_basis: 'computed: power_w / compute_die_area_mm2 x 100, rounded down; the area is a strict upper bound, so the
+    ratio is a strict lower bound'
   level: L0
   sources:
   - A41
@@ -441,12 +563,15 @@ records:
   power_basis: TDP from vendor paper
   compute_die_area_mm2: 400
   area_basis: die < 400 mm2 (upper bound); flux is a lower bound
+  area_bound: upper
   hbm_type: HBM
   hbm_stacks: null
-  hbm_capacity_gb: null
-  cooling_shipped: air (not established in gathered sources)
-  heat_flux_w_per_cm2_computed: 43.8
-  heat_flux_basis: 'computed: power_w / compute_die_area_mm2 x 100'
+  hbm_capacity: null
+  cooling_module: not established in the sources read
+  cooling_system: air (assumed; not established in the sources read)
+  rated_power_per_area_w_per_cm2: 43.7
+  ratio_basis: 'computed: power_w / compute_die_area_mm2 x 100, rounded down; the area is a strict upper bound, so the
+    ratio is a strict lower bound'
   level: L0
   sources:
   - A41
@@ -462,12 +587,15 @@ records:
     W; TDP listed N.A. [A43]
   compute_die_area_mm2: 600
   area_basis: die < 600 mm2 (upper bound); flux is a lower bound of typical flux
+  area_bound: upper
   hbm_type: HBM
   hbm_stacks: null
-  hbm_capacity_gb: null
-  cooling_shipped: liquid [A45][A46]
-  heat_flux_w_per_cm2_computed: 33.3
-  heat_flux_basis: 'computed: power_w / compute_die_area_mm2 x 100'
+  hbm_capacity: null
+  cooling_module: liquid [A45][A46]
+  cooling_system: liquid [A45][A46]
+  rated_power_per_area_w_per_cm2: 33.3
+  ratio_basis: 'computed: power_w / compute_die_area_mm2 x 100, rounded down; the area is a strict upper bound, so the
+    ratio is a strict lower bound'
   level: L0
   sources:
   - A43
@@ -485,10 +613,15 @@ records:
   area_basis: not established
   hbm_type: HBM
   hbm_stacks: null
-  hbm_capacity_gb: 95 GiB usable of 96
-  cooling_shipped: not established in the sources read
-  heat_flux_w_per_cm2_computed: null
-  heat_flux_basis: 'not established: power or area not public'
+  hbm_capacity:
+    value: 96
+    usable: 95
+    unit: GiB
+    note: 95 GiB per chip [A47]; 96 physical
+  cooling_module: not established in the sources read
+  cooling_system: not established in the sources read
+  rated_power_per_area_w_per_cm2: null
+  ratio_basis: 'not established: power or area not public'
   level: L0
   sources:
   - A47
@@ -504,10 +637,13 @@ records:
   area_basis: not established
   hbm_type: HBM
   hbm_stacks: null
-  hbm_capacity_gb: 32 GiB
-  cooling_shipped: not established in the sources read
-  heat_flux_w_per_cm2_computed: null
-  heat_flux_basis: 'not established: power or area not public'
+  hbm_capacity:
+    value: 32
+    unit: GiB
+  cooling_module: not established in the sources read
+  cooling_system: not established in the sources read
+  rated_power_per_area_w_per_cm2: null
+  ratio_basis: 'not established: power or area not public'
   level: L0
   sources:
   - A47
@@ -524,10 +660,13 @@ records:
   area_basis: not established
   hbm_type: HBM
   hbm_stacks: null
-  hbm_capacity_gb: 192
-  cooling_shipped: liquid
-  heat_flux_w_per_cm2_computed: null
-  heat_flux_basis: 'not established: power or area not public'
+  hbm_capacity:
+    value: 192
+    unit: GiB
+  cooling_module: liquid [A48]
+  cooling_system: liquid-cooled pods of 9,216 chips [A48]
+  rated_power_per_area_w_per_cm2: null
+  ratio_basis: 'not established: power or area not public'
   level: L0
   sources:
   - A47
@@ -544,10 +683,13 @@ records:
   area_basis: not established
   hbm_type: HBM
   hbm_stacks: null
-  hbm_capacity_gb: 32 [A51]
-  cooling_shipped: not established
-  heat_flux_w_per_cm2_computed: null
-  heat_flux_basis: 'not established: power or area not public'
+  hbm_capacity:
+    value: 32
+    unit: GB
+  cooling_module: not established
+  cooling_system: not established
+  rated_power_per_area_w_per_cm2: null
+  ratio_basis: 'not established: power or area not public'
   level: L0
   sources:
   - A51
@@ -563,10 +705,13 @@ records:
   area_basis: two compute chiplets; area not established
   hbm_type: HBM3 (HBM3e parts run at HBM3 speed)
   hbm_stacks: 4
-  hbm_capacity_gb: 96 [A49]
-  cooling_shipped: air (AWS statement that liquid is not required, reported speech) [A53]
-  heat_flux_w_per_cm2_computed: null
-  heat_flux_basis: 'not established: power or area not public'
+  hbm_capacity:
+    value: 96
+    unit: GB
+  cooling_module: not established
+  cooling_system: air (AWS statement that liquid is not required, reported speech) [A53]
+  rated_power_per_area_w_per_cm2: null
+  ratio_basis: 'not established: power or area not public'
   level: L0
   sources:
   - A49
@@ -584,10 +729,13 @@ records:
   area_basis: not established
   hbm_type: HBM3e
   hbm_stacks: 4
-  hbm_capacity_gb: 144
-  cooling_shipped: not established; AWS said the next generation would need liquid (reported speech) [A53]
-  heat_flux_w_per_cm2_computed: null
-  heat_flux_basis: 'not established: power or area not public'
+  hbm_capacity:
+    value: 144
+    unit: GB
+  cooling_module: not established
+  cooling_system: not established; AWS said the next generation would need liquid (reported speech) [A53]
+  rated_power_per_area_w_per_cm2: null
+  ratio_basis: 'not established: power or area not public'
   level: L0
   sources:
   - A52
@@ -604,10 +752,13 @@ records:
   area_basis: not established
   hbm_type: HBM2
   hbm_stacks: null
-  hbm_capacity_gb: 32
-  cooling_shipped: air
-  heat_flux_w_per_cm2_computed: null
-  heat_flux_basis: 'not established: power or area not public'
+  hbm_capacity:
+    value: 32
+    unit: GB
+  cooling_module: air (assumed)
+  cooling_system: air (assumed)
+  rated_power_per_area_w_per_cm2: null
+  ratio_basis: 'not established: power or area not public'
   level: L0
   sources:
   - A54
@@ -624,10 +775,13 @@ records:
   area_basis: not established
   hbm_type: HBM2E
   hbm_stacks: null
-  hbm_capacity_gb: 96
-  cooling_shipped: air
-  heat_flux_w_per_cm2_computed: null
-  heat_flux_basis: 'not established: power or area not public'
+  hbm_capacity:
+    value: 96
+    unit: GB
+  cooling_module: air (assumed)
+  cooling_system: air (assumed)
+  rated_power_per_area_w_per_cm2: null
+  ratio_basis: 'not established: power or area not public'
   level: L0
   sources:
   - A55
@@ -636,7 +790,7 @@ records:
   vendor: Intel
   device: Gaudi 3
   year: 2024
-  year_basis: introduced 9 Apr 2024 [A73]
+  year_basis: introduced 9 Apr 2024 [A73][A86]
   node: TSMC 5 nm
   power_w: 900
   power_w_high: 1200
@@ -645,16 +799,20 @@ records:
   area_basis: not established
   hbm_type: HBM2e
   hbm_stacks: null
-  hbm_capacity_gb: 128
-  cooling_shipped: air and liquid OAM
-  heat_flux_w_per_cm2_computed: null
-  heat_flux_basis: 'not established: power or area not public'
+  hbm_capacity:
+    value: 128
+    unit: GB
+  cooling_module: OAM 900 W air, 1,200 W liquid [A55]
+  cooling_system: air and liquid OAM systems [A55][A56]
+  rated_power_per_area_w_per_cm2: null
+  ratio_basis: 'not established: power or area not public'
   level: L0
   sources:
   - A55
   - A56
   - A57
   - A73
+  - A86
 - id: R30
   vendor: Cerebras
   device: WSE-3 (CS-3)
@@ -668,10 +826,17 @@ records:
   area_basis: wafer-scale die, vendor chip page [A66]
   hbm_type: none (44 GB on-chip SRAM)
   hbm_stacks: 0
-  hbm_capacity_gb: 0
-  cooling_shipped: liquid (built into CS-3) [A60]
-  heat_flux_w_per_cm2_computed: 32.4
-  heat_flux_basis: 'computed: power_w / compute_die_area_mm2 x 100'
+  hbm_capacity:
+    value: 0
+    unit: GB
+  other_memory:
+    value: 44
+    unit: GB
+    type: on-chip SRAM
+  cooling_module: liquid, built into the CS-3 [A60]
+  cooling_system: liquid, built into the CS-3 [A60]
+  rated_power_per_area_w_per_cm2: 32.4
+  ratio_basis: 'computed: rated power_w / compute_die_area_mm2 x 100 (not die heat dissipation)'
   level: L0/L1
   sources:
   - A58
@@ -690,10 +855,15 @@ records:
   area_basis: GK110 die, vendor white paper table [A74]
   hbm_type: none (GDDR5)
   hbm_stacks: 0
-  hbm_capacity_gb: 6 GB GDDR5 [A76]
-  cooling_shipped: air (passive server module) [A76]
-  heat_flux_w_per_cm2_computed: 42.6
-  heat_flux_basis: 'computed: power_w / compute_die_area_mm2 x 100'
+  hbm_capacity: null
+  other_memory:
+    value: 6
+    unit: GB
+    type: GDDR5
+  cooling_module: passive server module [A76]
+  cooling_system: air (server airflow; inferred from the passive module)
+  rated_power_per_area_w_per_cm2: 42.6
+  ratio_basis: 'computed: rated power_w / compute_die_area_mm2 x 100 (not die heat dissipation)'
   level: L0
   sources:
   - A74
@@ -710,10 +880,15 @@ records:
   area_basis: two GK210 dies; area not in the sources read
   hbm_type: none (GDDR5)
   hbm_stacks: 0
-  hbm_capacity_gb: 24 GB GDDR5 (12 per GPU) [A77]
-  cooling_shipped: air (passive heat sink only) [A77]
-  heat_flux_w_per_cm2_computed: null
-  heat_flux_basis: 'not established: area not in the sources read'
+  hbm_capacity: null
+  other_memory:
+    value: 24
+    unit: GB
+    type: GDDR5
+  cooling_module: passive heat sink only [A77]
+  cooling_system: air (server airflow; inferred from the passive module)
+  rated_power_per_area_w_per_cm2: null
+  ratio_basis: 'not established: area not in the sources read'
   level: L0
   sources:
   - A77
@@ -727,12 +902,15 @@ records:
   power_basis: TDP from vendor paper [A41]
   compute_die_area_mm2: 330
   area_basis: die < 330 mm2 (upper bound); flux is a lower bound [A41]
+  area_bound: upper
   hbm_type: none (DDR3)
   hbm_stacks: 0
-  hbm_capacity_gb: null
-  cooling_shipped: air (not established in the sources read)
-  heat_flux_w_per_cm2_computed: 22.7
-  heat_flux_basis: 'computed: power_w / compute_die_area_mm2 x 100'
+  hbm_capacity: null
+  cooling_module: not established in the sources read
+  cooling_system: air (assumed; not established in the sources read)
+  rated_power_per_area_w_per_cm2: 22.7
+  ratio_basis: 'computed: power_w / compute_die_area_mm2 x 100, rounded down; the area is a strict upper bound, so the
+    ratio is a strict lower bound'
   level: L0
   sources:
   - A41
@@ -749,10 +927,13 @@ records:
   area_basis: GP100 die, vendor white paper table [A74]
   hbm_type: HBM2
   hbm_stacks: 4
-  hbm_capacity_gb: 16 [A75]
-  cooling_shipped: air (passive heat sink); assumed from form factor
-  heat_flux_w_per_cm2_computed: 49.2
-  heat_flux_basis: 'computed: power_w / compute_die_area_mm2 x 100'
+  hbm_capacity:
+    value: 16
+    unit: GB
+  cooling_module: passive heat sink, assumed from the form factor
+  cooling_system: air (assumed)
+  rated_power_per_area_w_per_cm2: 49.2
+  ratio_basis: 'computed: rated power_w / compute_die_area_mm2 x 100 (not die heat dissipation)'
   level: L0
   sources:
   - A74
@@ -769,10 +950,17 @@ records:
   area_basis: wafer-scale die, vendor chip page [A66]
   hbm_type: none (44 GB on-chip SRAM)
   hbm_stacks: 0
-  hbm_capacity_gb: 0
-  cooling_shipped: liquid (assumed, as CS-3)
-  heat_flux_w_per_cm2_computed: 71.4
-  heat_flux_basis: 'computed: power_w / compute_die_area_mm2 x 100'
+  hbm_capacity:
+    value: 0
+    unit: GB
+  other_memory:
+    value: 44
+    unit: GB
+    type: on-chip SRAM
+  cooling_module: liquid (assumed, as CS-3)
+  cooling_system: liquid (assumed, as CS-3)
+  rated_power_per_area_w_per_cm2: 71.4
+  ratio_basis: 'computed: rated power_w / compute_die_area_mm2 x 100 (not die heat dissipation)'
   level: L0/L1
   sources:
   - A58
