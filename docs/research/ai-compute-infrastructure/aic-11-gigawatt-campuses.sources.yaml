@@ -5,8 +5,11 @@ source_of_entries: AIC-11 work package of the AI compute research programme
 checked: '2026-12-22'
 companion_file: aic-11-gigawatt-campuses.records.yaml
 access_note: >-
-  Second-reader pass, 22 Dec 2026. Each page was fetched and its text read;
-  status read means the cited value was checked against the page text.
+  Second-reader pass, 22 Dec 2026; third pass 22 Dec 2026. Status read means
+  the cited value was checked against page text that was fetched, with these
+  limits: S44 was read as indexed text only, S25 as an excerpt, and the PDFs
+  S74 to S76 were read as text extracted locally from the publisher's file.
+  S71 and S72 are located_not_read and rest on the second reader's check.
   located_not_read means every fetch was refused (HTTP 403, bot wall or empty
   body); the values that rest only on such a source are marked unverified in
   the note. Epoch AI directory pages change over time; values are as shown on
@@ -254,6 +257,7 @@ sources:
   citation: GE Vernova expects to end 2025 with an 80 GW gas turbine backlog that stretches into 2029. Utility Dive, 11 December 2025.
   url: https://www.utilitydive.com/news/ge-vernova-expects-to-end-2025-with-an-80-gw-gas-turbine-backlog-that-stretches-into-2029/807662/
   status: read
+  note: The article headline calls the 80 GW a backlog; GE Vernova's release (S75) states it is backlog and slot reservation agreements combined. S75 and S76 are used for the scope.
 - id: S60
   citation: US transformer market faces severe supply constraints as lead times extend to four years. pv magazine USA, 11 May 2026.
   url: https://pv-magazine-usa.com/2026/05/11/u-s-transformer-market-faces-severe-supply-constraints-as-lead-times-extend-to-four-years/
@@ -301,7 +305,7 @@ sources:
   citation: HEA 1406 Section 27 data center report. Indiana Finance Authority, 2026, p. 51.
   url: https://www.in.gov/ifa/files/HEA%201406%20%C2%A727%20-%20Data%20Center%20Report_.pdf#page=51
   status: read
-  note: I&M large-load tariff (Cause 46097, Feb 2025) - minimum monthly billing demand 80 % of contract capacity (previously 60 %), initial term at least 12 years after any ramp of up to five years.
+  note: Summary of the I&M large-load tariff (Cause 46097, Feb 2025) - gives the 80 % of contract capacity component only (previously 60 %) and the 12-year term after a ramp of up to five years. The full minimum, with the 11-month lookback, is cited to S74.
 - id: S71
   citation: The Williams Companies, Inc. Form 10-Q for the quarter ended 31 March 2025. US SEC.
   url: https://www.sec.gov/Archives/edgar/data/107263/000010726325000102/wmb-20250331.htm
@@ -313,7 +317,27 @@ sources:
   status: located_not_read
   note: Not read in this pass. The second reader reports late July 2026 service and 556 MW expected, identified as ISO capacity on slide 20 (https://investor.williams.com/static-files/2f9652f4-03fd-4b3a-b395-fbbcb5c7f642#page=20). The 556 MW is marked assumed.
 - id: S73
-  citation: Vogtle Unit 3, first new US nuclear reactor since 2016, begins commercial operation. US Energy Information Administration, Today in Energy, August 2023.
+  citation: First new U.S. nuclear reactor since 2016 is now in operation. US Energy Information Administration, Today in Energy, 1 August 2023.
   url: https://www.eia.gov/todayinenergy/detail.php?id=57280
   status: read
-  note: Read through search-result text; gives Unit 3 as 1,114 MW.
+  note: Page fetched and read in the third pass; gives "the new 1,114 megawatt (MW) Unit 3 reactor".
+- id: S74
+  citation: Indiana Michigan Power Company, I.U.R.C. No. 20, Tariff I.P., First Revised Sheet No. 21.3 and Original Sheet No. 21.5 (Large Load Customers), effective 19 February 2025, Cause No. 46097.
+  url: https://www.indianamichiganpower.com/lib/docs/ratesandtariffs/Indiana/IM_IN_TB_20_10-28-2026v1.pdf#page=88
+  status: read
+  note: PDF pages 88 and 90. Sheet 21.3 - Initial Contract Term not less than 12 years; Load Ramp Period no greater than five years, after which the term begins. Sheet 21.5 - Monthly Billing Demand not less than the greater of (a) 80 percent of contract capacity for the period or (b) 80 percent of the highest Monthly Billing Demand in the past 11 months.
+- id: S75
+  citation: GE Vernova raises multi-year financial outlook, doubles dividend and increases buyback authorization. GE Vernova press release, 9 December 2025.
+  url: https://www.gevernova.com/sites/default/files/gev_webcast_pressrelease_12092025.pdf#page=1
+  status: read
+  note: '"expects to reach 80 GW of combined slot reservation agreements and backlog by year-end" - a forecast of the combined figure.'
+- id: S76
+  citation: GE Vernova 4Q and full year 2025 financial results and outlook, webcast transcript, 28 January 2026, p. 3.
+  url: https://www.gevernova.com/sites/default/files/gev_webcast_transcript_01282026.pdf#page=3
+  status: read
+  note: Gas Power equipment backlog and slot reservations rose from 62 GW to 83 GW in 4Q 2025; backlog 33 to 40 GW, slot reservation agreements 29 to 43 GW.
+- id: S77
+  citation: Venture Global's Plaquemines LNG achieves historic first LNG production. Venture Global, 14 December 2024.
+  url: https://ventureglobal.com/2024/12/14/venture-globals-plaquemines-lng-achieves-historic-first-lng-production/
+  status: read
+  note: First LNG production for the 20 MTPA project "30 months from its Final Investment Decision"; no exact production day is given beyond the release date.

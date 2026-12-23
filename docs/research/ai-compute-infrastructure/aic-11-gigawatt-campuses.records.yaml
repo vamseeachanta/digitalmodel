@@ -48,6 +48,7 @@ campuses:
   capex_disclosed: not established; no campus figure found
   build_time: first five permanent buildings two to three years [S20]; five tents of about 125,000 sq ft each built April-June 2026, about three months [S20, S21]
   power_supply: Williams Socrates South 200 MW behind-the-meter gas plant, in service late July 2026 per Epoch reading of Williams filings [S18]; two 200 MW sites planned [S19]; about USD 1.6 billion for committed power generation and associated gas pipeline infrastructure, 400 MW committed (Williams Q1 2025) [S71, S20]; about 556 MW ISO capacity expected (Williams Q3 2026; assumed, second reader's check) [S72]
+  water: not established; no campus-specific figure found
   power_supply_cost_computed: 4.0 MUSD per committed MW (1.6e9 / 400 MW, pipeline included); 2.88 MUSD per rated MW (1.6e9 / 556 MW); unit rates of generating capacity, not a campus premium
 - id: C4
   name: xAI Colossus 1, Memphis, Tennessee
@@ -70,6 +71,7 @@ campuses:
   build_time: 1 million sq ft warehouse bought 7 March 2025; about 200 MW of cooling about six months later [S23]
   power_supply: Southaven, Mississippi, seven 35 MW turbines operating Sep 2025 [S23]; 41 permanent turbines permitted March 2026 [S22]
   power_supply_computed: 245 MW (7 x 35 MW)
+  water: not established for Colossus 2; the reuse plant and billed water in C4 are for the Memphis site [S63, S25]
 - id: C6
   name: Microsoft Fairwater 1, Mount Pleasant, Wisconsin
   level: L5
@@ -82,6 +84,7 @@ campuses:
   site: 315 acres, three buildings, 1.2 million sq ft under roof [S30]
   cooling: closed-loop liquid cooling for more than 90 % of capacity, filled once; remainder outside air with water only on the hottest days; second-largest water-cooled chiller plant (company) [S28, S30]
   rack_density: about 140 kW per rack, 1,360 kW per row (company) [S31]
+  water: closed loop filled once for more than 90 % of capacity; water for the rest on the hottest days only (company) [S28, S30]; no measured withdrawal found
   power_supply: Building 2 projected to operate 2028; the wait is "probably due to power supply" (Epoch) with new gas plants at Oak Creek (1,100 MW) and Paris (128 MW) due 2027 to mid-2028 [S34]
 - id: C7
   name: Microsoft Fairwater 2, Atlanta, Georgia
@@ -108,7 +111,7 @@ campuses:
   it_power_per_building: about 65 MW (phase 1) [S41]
   cooling: air-cooled, no cooling water October-March, a few hours a day April-September [S37, S41]; estimated PUE 1.15 [S41]; AWS fleet WUE 0.15 L/kWh (company) [S37]
   water: phase 1 cooling-water discharge permitted 1.58 million gal/day, average about 0.8 million gal/day, returned to sewer [S41]; AWS funds about USD 114 million of water and sewer works [S41]
-  tariff: I&M large-load tariff, initial term at least 12 years after any ramp of up to five years; minimum monthly billing demand 80 % of contract capacity, a kW floor, not an invoice floor [S70, S41]
+  tariff: I&M large-load tariff, initial term at least 12 years after any ramp of up to five years; minimum monthly billing demand the greater of 80 % of contract capacity for the period and 80 % of the highest monthly billing demand in the past 11 months, a kW floor, not an invoice floor [S74 sheets 21.3, 21.5; S70, S41]; example 100 MW contract, 110 MW prior high, 70 MW peak gives 88 MW (computed as max(80, 88))
 analogues:
 - id: A1
   name: Vogtle units 3 and 4, Georgia (AP1000 nuclear)
@@ -123,7 +126,8 @@ analogues:
   capacity: phase 1 13.33 mtpa; full project 20.0 mtpa [S65]; 2.6 Bcf/d nominal, 3.2 Bcf/d peak [S47]; 27 mtpa total production capacity before expansion [S49]
   cost: phase 1 project financing USD 13.2 billion, incl. Gator Express pipeline [S65]; phase 1 cost not established; whole facility USD 23.3-23.8 billion [S49]
   cost_per_tpa_computed: about USD 990/tpa of phase 1 financing (13.2e9 / 13.33 mtpa); USD 1,165-1,190/tpa (23.3-23.8e9 / 20 mtpa nameplate)
-  build_time: FID 25 May 2022 [S65]; first LNG mid-December 2024, first cargo 26 December 2024, about 30 months after FID [S47]
+  build_time: FID 25 May 2022 [S65]; first LNG production announced 14 December 2024, 30 months from FID (sponsor) [S77]; first LNG mid-December 2024, first cargo 26 December 2024, some 30 months after FID [S47]
+  build_time_computed: 934 days, 30.7 months, FID to 14 Dec 2024; 946 days, 31.1 months, FID to first cargo (365.25 / 12 days per month)
 - id: A3
   name: Petrobras P-84 and P-85 FPSOs
   level: L7
@@ -154,14 +158,14 @@ benchmarks:
   value: USD 37,883 million capex per GW of IT power, of which servers 21,188, facility 11,433, network 4,925, land 172 and utility works 164; IT life 5 years, facility 14 years; TCO USD 8.5 billion per year per GW [S42]; earlier USD 44 billion per GW of server power, of which USD 30 billion IT hardware, about USD 30 billion per GW of total facility power [S36]
   it_share_computed: 69 % ((21,188 + 4,925) / 37,883); 68 % (30 / 44)
 - id: B2
-  item: Facility (non-IT) construction cost
-  value: cloud USD 8-10 million/MW; GW-scale AI up to USD 17 million/MW, exclusion of chips not established in the passage read [S44]; AI data centres 7-10 % above traditional data centres of similar IT capacity (US) [S43]; Silicon Valley USD 13.3/W [S43]
+  item: Published construction cost estimates
+  value: cloud USD 8-10 million/MW; GW-scale AI up to USD 17 million/MW [S44]; scope not established - the passage read discusses chips, supporting equipment and cooling beside these figures, and does not state whether chips are excluded; AI data centres 7-10 % above traditional data centres of similar IT capacity (US) [S43]; Silicon Valley USD 13.3/W [S43]
 - id: B3
   item: Megaproject cost overrun by class (Flyvbjerg database, about 16,000 projects)
   value: nuclear 120 %, hydro 75 %, fossil 16 %, wind 13 %, transmission 8 %, solar 1 % average cost overrun (secondary report); solar best, transmission second best; no schedule ranking [S56]
 - id: B4
   item: Long-lead equipment
-  value: GE Vernova 80 GW gas turbine backlog stretching into 2029 (Dec 2025); slots expected sold out through 2030 by end 2026 [S59]; large power transformers up to four years [S60]
+  value: GE Vernova forecast (9 Dec 2025) of 80 GW gas turbine backlog plus slot reservation agreements combined by year-end 2025, stretching into 2029 [S75, S59]; actual year-end 2025 83 GW, of which 40 GW backlog and 43 GW slot reservations (check, 40 + 43 = 83) [S76]; slots expected sold out through 2030 by end 2026, a forecast [S59]; large power transformers up to four years [S60]
 - id: B5
   item: Data centre electricity
   value: US 176 TWh in 2023, 4.4 % of US use; 325-580 TWh by 2028 [S67, S58]; world 415 TWh in 2024, about 945 TWh in 2030 [S57]
