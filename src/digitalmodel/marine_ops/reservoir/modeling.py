@@ -147,6 +147,9 @@ class MaterialBalance:
         ])
         
         df = df.sort_values('date').reset_index(drop=True)
+        # A missing rate (None) becomes NaN, so its cumulative is NaN, not an error.
+        for column in ('oil_rate', 'gas_rate', 'water_rate'):
+            df[column] = pd.to_numeric(df[column], errors='coerce').astype(float)
         df['days'] = (df['date'] - df['date'].iloc[0]).dt.days
         
         # Calculate cumulative production using trapezoidal rule
@@ -161,19 +164,28 @@ class MaterialBalance:
         }
     
     def tank_material_balance(self, current_pressure: float,
-                              initial_oil_fvf: Optional[float] = None) -> Dict[str, float]:
+                              initial_oil_fvf: Optional[float] = None,
+                              water_fvf: Optional[float] = None) -> Dict[str, float]:
         """Perform tank-type material balance.
 
         The OOIP estimate is the Havlena-Odeh form for an undersaturated oil
         reservoir (above the bubble point, no gas cap or aquifer):
-        N = F / (Eo + Efw), with Eo = Bo - Boi and
+        N = F / (Eo + Efw), with F = Np Bo + Wp Bw, Eo = Bo - Boi and
         Efw = Boi (cw Swi + cf) / (1 - Swi) dp (Havlena and Odeh, JPT 15(8)
         896, 1963, doi:10.2118/559-PA). Swi is ``reservoir.water_saturation``.
+
+        Above the bubble point the produced gas is the gas dissolved in the
+        produced oil (Rp = Rs), so its term (Rp - Rs) Bg is zero and Bo already
+        carries it. Produced gas above Np Rs means free gas, which this balance
+        does not cover: no estimate is made. Produced water needs Bw. Without a
+        supported withdrawal the method warns and ``ooip_estimate`` is None.
 
         Args:
             current_pressure: Current reservoir pressure (psi)
             initial_oil_fvf: Oil FVF at initial pressure, Boi (rb/STB). Without
                 it no OOIP estimate is made (``ooip_estimate`` is None).
+            water_fvf: Water FVF, Bw (rb/STB). Needed only when water was
+                produced.
 
         Returns:
             Dictionary with OOIP, drive mechanism analysis
@@ -181,54 +193,55 @@ class MaterialBalance:
         initial_pressure = self.reservoir.pvt.initial_pressure
         if initial_pressure is None:
             raise ValueError("Initial pressure required for material balance")
-        if initial_oil_fvf is not None:
-            initial_oil_fvf = float(initial_oil_fvf)
-            if not np.isfinite(initial_oil_fvf) or initial_oil_fvf <= 0.0:
-                raise ValueError(
-                    f"initial_oil_fvf must be finite and > 0, got {initial_oil_fvf}")
+        initial_oil_fvf = self._positive_fvf("initial_oil_fvf", initial_oil_fvf)
+        water_fvf = self._positive_fvf("water_fvf", water_fvf)
         swi = float(self.reservoir.water_saturation)
         if not (0.0 <= swi < 1.0):
             raise ValueError(
                 f"Initial water saturation must be in [0, 1), got {swi}")
-        
+        cw = float(self.reservoir.fluids.water_compressibility)
+        cf = self.reservoir.rock.compressibility
+        # None means not given: use 3e-6 1/psi. An explicit zero is kept.
+        cf = 3e-6 if cf is None else float(cf)
+        for name, value in (("water compressibility", cw), ("rock compressibility", cf)):
+            if not np.isfinite(value) or value < 0.0:
+                raise ValueError(f"{name} must be finite and >= 0, got {value}")
+
         # Calculate pressure depletion
         pressure_drop = initial_pressure - current_pressure
-        
+
         # Get cumulative production
         cum_prod = self.calculate_cumulative_production()
         cumulative_oil = self._cumulative_value(cum_prod['oil'])
         cumulative_gas = self._cumulative_value(cum_prod['gas'])
         cumulative_water = self._cumulative_value(cum_prod['water'])
-        
+
         # Calculate expansion terms
         oil_expansion = self.reservoir.fluids.oil_formation_volume_factor
         gas_expansion = self.reservoir.pvt.calculate_gas_expansion_factor()
-        water_expansion = 1 + self.reservoir.fluids.water_compressibility * pressure_drop
-        rock_expansion = 1 + (self.reservoir.rock.compressibility or 3e-6) * pressure_drop
-        
-        # Material balance equation: Np*Bo + Np*Rs*Bg = N*Bo*[(Bo-Boi)/Boi + Co*ΔP] + m*N*Boi*[(Bg/Bgi-1)]
-        # Simplified for oil reservoir
-        if cumulative_oil > 0 and initial_oil_fvf is None:
-            warnings.warn(
-                "tank_material_balance needs initial_oil_fvf (Boi) for an OOIP "
-                "estimate; ooip_estimate is None", UserWarning, stacklevel=2)
-            ooip_estimate = None
-        elif cumulative_oil > 0:
-            # Estimate OOIP from material balance
-            withdrawal = cumulative_oil * oil_expansion + cumulative_gas * self.reservoir.fluids.gas_formation_volume_factor
-            cw = self.reservoir.fluids.water_compressibility
-            cf = self.reservoir.rock.compressibility or 3e-6
-            eo = oil_expansion - initial_oil_fvf
-            efw = initial_oil_fvf * (cw * swi + cf) / (1.0 - swi) * pressure_drop
-            expansion_factor = eo + efw
+        water_expansion = 1 + cw * pressure_drop
+        rock_expansion = 1 + cf * pressure_drop
 
-            if expansion_factor > 0:
-                ooip_estimate = withdrawal / expansion_factor
+        ooip_estimate = None
+        if cumulative_oil > 0 or not np.isfinite(cumulative_oil):
+            reason = self._unsupported_withdrawal(
+                cumulative_oil, cumulative_gas, cumulative_water,
+                initial_oil_fvf, water_fvf)
+            if reason is not None:
+                warnings.warn(
+                    f"tank_material_balance gives no OOIP estimate "
+                    f"(ooip_estimate is None): {reason}", UserWarning, stacklevel=2)
             else:
-                ooip_estimate = None
-        else:
-            ooip_estimate = None
-        
+                # F = Np Bo + Wp Bw; the solution-gas term (Rp - Rs) Bg is zero.
+                withdrawal = cumulative_oil * oil_expansion
+                if cumulative_water > 0:
+                    withdrawal += cumulative_water * water_fvf
+                eo = oil_expansion - initial_oil_fvf
+                efw = initial_oil_fvf * (cw * swi + cf) / (1.0 - swi) * pressure_drop
+                expansion_factor = eo + efw
+                if expansion_factor > 0:
+                    ooip_estimate = withdrawal / expansion_factor
+
         return {
             'pressure_drop': pressure_drop,
             'oil_expansion_factor': oil_expansion,
@@ -240,6 +253,42 @@ class MaterialBalance:
             'cumulative_gas': cumulative_gas,
             'cumulative_water': cumulative_water
         }
+
+    @staticmethod
+    def _positive_fvf(name: str, value: Optional[float]) -> Optional[float]:
+        """Return a formation volume factor as float; None stays None."""
+        if value is None:
+            return None
+        value = float(value)
+        if not np.isfinite(value) or value <= 0.0:
+            raise ValueError(f"{name} must be finite and > 0, got {value}")
+        return value
+
+    def _unsupported_withdrawal(self, oil: float, gas: float, water: float,
+                                initial_oil_fvf: Optional[float],
+                                water_fvf: Optional[float]) -> Optional[str]:
+        """Say why the undersaturated oil balance cannot use this history.
+
+        Gas is in Mscf, oil and water in STB. Returns None when supported.
+        """
+        for label, value in (("oil", oil), ("gas", gas), ("water", water)):
+            if not np.isfinite(value) or value < 0.0:
+                return (f"cumulative {label} is {value} (missing, NaN or "
+                        f"negative rates)")
+        if initial_oil_fvf is None:
+            return "needs initial_oil_fvf (Boi)"
+        if gas > 0.0:
+            rs = float(self.reservoir.fluids.solution_gor)
+            produced_scf = gas * 1000.0
+            if not np.isfinite(rs) or rs < 0.0:
+                return f"gas was produced but solution_gor is {rs}"
+            if produced_scf > oil * rs * (1.0 + 1e-9):
+                return (f"produced gas {produced_scf:.6g} scf exceeds the solution "
+                        f"gas Np Rs = {oil * rs:.6g} scf; free gas is outside the "
+                        f"undersaturated balance")
+        if water > 0.0 and water_fvf is None:
+            return "water was produced; needs water_fvf (Bw)"
+        return None
 
     @staticmethod
     def _cumulative_value(value: Union[float, np.ndarray]) -> float:

@@ -356,9 +356,12 @@ class TestMaterialBalance:
         mb = MaterialBalance(rp)
         prod = _make_production_series(n_points=12, qi=1000.0)
         mb.add_production_data(prod)
-        result = mb.tank_material_balance(current_pressure=4000.0)
-        if result['ooip_estimate'] is not None:
-            assert result['ooip_estimate'] > 0
+        result = mb.tank_material_balance(
+            current_pressure=4000.0, initial_oil_fvf=1.19, water_fvf=1.0)
+        # Np = 304,218.30 STB (trapezoid of 1000 exp(-0.015 i), 30-day steps),
+        # Wp = 0.1 Np, gas = 500 scf/STB = Rs. F = 1.2 Np + 1.0 Wp = 395,483.78 rb.
+        # Eo = 0.01, Efw = 1.19 (3e-6 x 0.25 + 3e-6) / 0.75 x 1000 = 0.00595.
+        assert result['ooip_estimate'] == pytest.approx(24795221.600347195, rel=1e-6)
 
     def test_expansion_factors_reasonable(self):
         rp = _make_reservoir()
@@ -382,7 +385,8 @@ class TestTankMaterialBalanceHavlenaOdeh:
     """
 
     @staticmethod
-    def _mb(Bo=1.52, cw=3.7e-6, cf=3.7e-6, Swi=0.23, Np=100000.0, days=100.0):
+    def _mb(Bo=1.52, cw=3.7e-6, cf=3.7e-6, Swi=0.23, Np=100000.0, days=100.0,
+            gas_rate=0.0, water_rate=0.0):
         reservoir = ReservoirProperties(
             rock=RockProperties(porosity=0.21, permeability=100.0, compressibility=cf),
             fluids=FluidProperties(oil_formation_volume_factor=Bo, water_compressibility=cw),
@@ -393,8 +397,9 @@ class TestTankMaterialBalanceHavlenaOdeh:
         rate = Np / days
         start = datetime(2024, 1, 1)
         mb.add_production_data([
-            ProductionData(well_id="W1", date=start, oil_rate=rate),
-            ProductionData(well_id="W1", date=start + timedelta(days=days), oil_rate=rate),
+            ProductionData(well_id="W1", date=start + timedelta(days=d), oil_rate=rate,
+                           gas_rate=gas_rate, water_rate=water_rate)
+            for d in (0.0, days)
         ])
         return mb
 
@@ -417,6 +422,87 @@ class TestTankMaterialBalanceHavlenaOdeh:
         with pytest.warns(UserWarning, match="initial_oil_fvf"):
             result = self._mb().tank_material_balance(4600.0)
         assert result['ooip_estimate'] is None
+
+    def test_solution_gas_is_not_counted_twice(self):
+        # Gp = 500 Mscf/d x 100 d = 50,000 Mscf = 100,000 STB x 500 scf/STB = Np Rs,
+        # so (Rp - Rs) Bg = 0 and N is the oil-only 11,201,281.98 STB.
+        mb = self._mb(gas_rate=500.0)
+        mb.reservoir.fluids.solution_gor = 500.0
+        mb.reservoir.fluids.gas_formation_volume_factor = 0.005
+        result = mb.tank_material_balance(4600.0, initial_oil_fvf=1.51)
+        assert result['ooip_estimate'] == pytest.approx(11201281.984043341, rel=1e-6)
+
+    def test_free_gas_withholds_estimate(self):
+        # 600 Mscf/d gives 60,000,000 scf > Np Rs = 50,000,000 scf.
+        mb = self._mb(gas_rate=600.0)
+        mb.reservoir.fluids.solution_gor = 500.0
+        with pytest.warns(UserWarning, match="free gas"):
+            result = mb.tank_material_balance(4600.0, initial_oil_fvf=1.51)
+        assert result['ooip_estimate'] is None
+
+    def test_gas_with_default_zero_solution_gor_withholds_estimate(self):
+        with pytest.warns(UserWarning, match="free gas"):
+            result = self._mb(gas_rate=1.0).tank_material_balance(
+                4600.0, initial_oil_fvf=1.51)
+        assert result['ooip_estimate'] is None
+
+    def test_produced_water_counted_with_bw(self):
+        # Wp = 100 x 100 = 10,000 STB; F = 152,000 + 10,000 x 1.0 = 162,000 rb.
+        result = self._mb(water_rate=100.0).tank_material_balance(
+            4600.0, initial_oil_fvf=1.51, water_fvf=1.0)
+        assert result['ooip_estimate'] == pytest.approx(11938208.430361982, rel=1e-6)
+
+    def test_produced_water_without_bw_withholds_estimate(self):
+        with pytest.warns(UserWarning, match="water_fvf"):
+            result = self._mb(water_rate=100.0).tank_material_balance(
+                4600.0, initial_oil_fvf=1.51)
+        assert result['ooip_estimate'] is None
+
+    @pytest.mark.parametrize("column", ["gas_rate", "water_rate", "oil_rate"])
+    def test_nan_rate_withholds_estimate(self, column):
+        mb = self._mb()
+        setattr(mb.production_history[1], column, float("nan"))
+        with pytest.warns(UserWarning, match="NaN"):
+            result = mb.tank_material_balance(4600.0, initial_oil_fvf=1.51, water_fvf=1.0)
+        assert result['ooip_estimate'] is None
+
+    @pytest.mark.parametrize("column", ["gas_rate", "water_rate"])
+    def test_fully_missing_rate_column_withholds_estimate(self, column):
+        mb = self._mb()
+        for record in mb.production_history:
+            setattr(record, column, None)
+        with pytest.warns(UserWarning, match="missing"):
+            result = mb.tank_material_balance(4600.0, initial_oil_fvf=1.51, water_fvf=1.0)
+        assert result['ooip_estimate'] is None
+
+    def test_zero_rock_compressibility_is_kept(self):
+        # Efw = 0, so N = 20,000 x 1.004 / 0.004 = 5,020,000 STB.
+        mb = self._mb(Bo=1.004, cw=0.0, cf=0.0, Swi=0.0, Np=20000.0)
+        result = mb.tank_material_balance(4600.0, initial_oil_fvf=1.0)
+        assert result['ooip_estimate'] == pytest.approx(5020000.0, rel=1e-6)
+        assert result['rock_expansion_factor'] == 1.0
+
+    def test_missing_rock_compressibility_uses_default(self):
+        # cf = 3e-6 1/psi: Efw = 3e-6 x 400 = 0.0012; N = 20,080 / 0.0052.
+        mb = self._mb(Bo=1.004, cw=0.0, cf=None, Swi=0.0, Np=20000.0)
+        result = mb.tank_material_balance(4600.0, initial_oil_fvf=1.0)
+        assert result['ooip_estimate'] == pytest.approx(3861538.4615384615, rel=1e-6)
+        assert result['rock_expansion_factor'] == pytest.approx(1.0012)
+
+    @pytest.mark.parametrize("cf", [float("nan"), -1e-6])
+    def test_invalid_rock_compressibility_rejected(self, cf):
+        with pytest.raises(ValueError, match="rock compressibility"):
+            self._mb(cf=cf).tank_material_balance(4600.0, initial_oil_fvf=1.51)
+
+    @pytest.mark.parametrize("bw", [float("nan"), 0.0, -1.0])
+    def test_invalid_water_fvf_rejected(self, bw):
+        with pytest.raises(ValueError, match="water_fvf"):
+            self._mb().tank_material_balance(4600.0, initial_oil_fvf=1.51, water_fvf=bw)
+
+    def test_numpy_int32_water_fvf_accepted(self):
+        result = self._mb(water_rate=100.0).tank_material_balance(
+            np.int32(4600), initial_oil_fvf=1.51, water_fvf=np.int32(1))
+        assert result['ooip_estimate'] == pytest.approx(11938208.430361982, rel=1e-6)
 
     @pytest.mark.parametrize("boi", [float("nan"), float("inf"), 0.0, -1.2])
     def test_invalid_boi_rejected(self, boi):
