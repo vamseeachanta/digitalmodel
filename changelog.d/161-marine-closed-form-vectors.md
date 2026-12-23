@@ -1,0 +1,1 @@
+- Closed-form marine resistance test vectors (ITTC-1957 line, Reynolds and Froude numbers) run against the engines that implement them (#161, one slice; in progress).
