@@ -1,2 +1,2 @@
-- lookup (#6170): `lookup` and `spread` raise ValueError naming the axis for a
-  NaN or infinite coordinate, instead of returning NaN marked as trusted.
+- lookup (#6170): `lookup` and `spread` now raise `ValueError` naming the axis
+  when a coordinate is NaN or infinite.

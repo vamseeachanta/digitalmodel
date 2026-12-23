@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+from pathlib import Path
 
 import pytest
 
@@ -169,3 +170,21 @@ def test_lookup_still_raises_key_error_for_a_missing_axis():
     t = sweep(plane, {"x": [0.0, 1.0], "y": [0.0, 1.0]}, refine=False)
     with pytest.raises(KeyError):
         lookup(t, {"x": 0.5})
+
+
+# After-merge read of #6204: the release note must state only what shipped.
+# Before #6204, ``lookup`` returned NaN marked trusted for a NaN coordinate but
+# clamped an infinite one (untrusted, listed in ``outside_grid``), and ``spread``
+# has no ``trusted`` field, so the note may not say both "returned NaN marked as
+# trusted".
+def test_release_note_6170_states_only_the_shipped_behaviour():
+    note = (Path(__file__).resolve().parents[2] / "changelog.d"
+            / "6170-lookup-non-finite.md").read_text(encoding="utf-8")
+    assert "trusted" not in note
+    for claim in ("`lookup`", "`spread`", "`ValueError`", "naming the axis", "NaN", "infinite"):
+        assert claim in note
+    t = sweep(plane, {"x": [0.0, 0.5, 1.0], "y": [0.0, 1.0]}, refine=False)
+    for bad in (math.nan, math.inf, -math.inf):
+        for call in (lambda p: lookup(t, p), lambda p: spread(t, p, "z")):
+            with pytest.raises(ValueError, match="'x'"):
+                call({"x": bad, "y": 0.4})
