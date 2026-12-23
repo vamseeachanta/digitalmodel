@@ -1,0 +1,165 @@
+{
+ "function": "digitalmodel.subsea.mooring_analysis.catenary.CatenaryAnalyzer.solve_catenary and .calculate_stiffness",
+ "model": "inextensible grounded catenary, horizontal touchdown tangent; EA enters the series horizontal stiffness only",
+ "gravity_m_s2": 9.81,
+ "near_liftoff_fraction": 0.05,
+ "base_grid": {
+  "axes": {
+   "weight_kg_m": 5,
+   "ea_kn": 3,
+   "depth_m": 5,
+   "h_kn": 7,
+   "length_m": 6
+  },
+  "cells": 3150,
+  "build_seconds": 0.05983350899987272,
+  "violations": {
+   "valid cell is finite": 0,
+   "fairlead tension at least H": 0,
+   "offset non-decreasing in H": 0,
+   "fairlead tension non-decreasing in H": 0,
+   "vertical load non-decreasing in weight": 0,
+   "arc length non-increasing in weight": 0,
+   "elastic not stiffer than inextensible": 0,
+   "grounded length and span consistent": 0
+  }
+ },
+ "refined_table": {
+  "axes": {
+   "weight_kg_m": 15,
+   "ea_kn": 3,
+   "depth_m": 9,
+   "h_kn": 13,
+   "length_m": 11
+  },
+  "axis_values": {
+   "weight_kg_m": [
+    10.0,
+    13.160740129524925,
+    17.320508075688775,
+    22.795070569547775,
+    30.0,
+    40.53600464421103,
+    54.772255750516614,
+    74.00828044922852,
+    100.0,
+    131.60740129524925,
+    173.20508075688772,
+    227.95070569547775,
+    300.0,
+    458.257569495584,
+    700.0
+   ],
+   "ea_kn": [
+    100000.0,
+    500000.0,
+    2000000.0
+   ],
+   "depth_m": [
+    50.0,
+    75.0,
+    100.0,
+    200.0,
+    300.0,
+    650.0,
+    1000.0,
+    1500.0,
+    2000.0
+   ],
+   "h_kn": [
+    10.0,
+    17.782794100478135,
+    31.622776602,
+    56.234132519316056,
+    100.0,
+    177.82794100393787,
+    316.227766017,
+    562.3413251904932,
+    1000.0,
+    1778.279410038816,
+    3162.277660168,
+    5623.413251903154,
+    10000.0
+   ],
+   "length_m": [
+    200.0,
+    350.0,
+    500.0,
+    750.0,
+    1000.0,
+    1500.0,
+    2000.0,
+    3000.0,
+    4000.0,
+    5000.0,
+    6000.0
+   ]
+  },
+  "cells": 57915,
+  "status": {
+   "ok": 35208,
+   "lift-off": 22707
+  },
+  "near_liftoff_cells": 519,
+  "build_seconds": 2.2772014930001205,
+  "refine_capped": true,
+  "violations": {
+   "valid cell is finite": 0,
+   "fairlead tension at least H": 0,
+   "offset non-decreasing in H": 0,
+   "fairlead tension non-decreasing in H": 0,
+   "vertical load non-decreasing in weight": 0,
+   "arc length non-increasing in weight": 0,
+   "elastic not stiffer than inextensible": 0,
+   "grounded length and span consistent": 0
+  },
+  "checked": {
+   "valid cell is finite": 57915,
+   "fairlead tension at least H": 57915,
+   "offset non-decreasing in H": 31797,
+   "fairlead tension non-decreasing in H": 31797,
+   "vertical load non-decreasing in weight": 32391,
+   "arc length non-increasing in weight": 32391,
+   "elastic not stiffer than inextensible": 57915,
+   "grounded length and span consistent": 57915
+  }
+ },
+ "issue_wording_invariant_3": {
+  "pairs_longer": 0,
+  "pairs_shorter": 32391,
+  "pairs_equal": 0
+ },
+ "timing": {
+  "points": 2000,
+  "lookup_us": 120.95234499997787,
+  "direct_call_us": 14.827475499942011,
+  "trusted_points_away_from_flags": 1075,
+  "rel_error_fairlead_tension_median": 2.220446049250313e-16,
+  "rel_error_fairlead_tension_p99": 6.661338147750939e-16,
+  "rel_error_fairlead_tension_max": 8.881784197001252e-16
+ },
+ "website_tool": {
+  "compared": 11736,
+  "lift_off_refused": 7569,
+  "lift_off_accepted": 0,
+  "valid_refused": 0,
+  "worst_rel": {
+   "fairlead_tension_kn": 0,
+   "arc_length_m": 0,
+   "span_m": 3.2562927938479293e-16,
+   "grounded_length_m": 0,
+   "fairlead_angle_deg": 4.386052772867488e-16
+  },
+  "website_revision": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+  "tool_file": "mcp-server/tools/mooring-catenary.js",
+  "cells_sent": 19305,
+  "ea_kn": 100000.0
+ },
+ "chart": {
+  "path": "catenary_tension_vs_offset.png",
+  "ea_kn": 2000000.0,
+  "depth_m": 300.0,
+  "length_m": 1000.0,
+  "bytes": 65749
+ }
+}

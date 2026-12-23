@@ -1,0 +1,115 @@
+{
+ "website_revision": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+ "tool_file": "mcp-server/tools/mooring-catenary.js",
+ "recorded": "2026-12-23, node v22 offline run of compute()",
+ "cells": [
+  {
+   "weight_kg_m": 100,
+   "depth_m": 100,
+   "h_kn": 1000,
+   "length_m": 1000,
+   "refused": false,
+   "fairlead_tension_kn": 1098.1,
+   "arc_length_m": 462.46469959231615,
+   "horizontal_distance_m": 447.9116072487601,
+   "grounded_length_m": 537.5353004076838,
+   "fairlead_angle_deg": 24.40274420367017
+  },
+  {
+   "weight_kg_m": 300,
+   "depth_m": 300,
+   "h_kn": 316.227766017,
+   "length_m": 2000,
+   "refused": false,
+   "fairlead_tension_kn": 1199.1277660169999,
+   "arc_length_m": 393.0273432753496,
+   "horizontal_distance_m": 215.780158834012,
+   "grounded_length_m": 1606.9726567246503,
+   "fairlead_angle_deg": 74.70939867360781
+  },
+  {
+   "weight_kg_m": 10,
+   "depth_m": 2000,
+   "h_kn": 100,
+   "length_m": 4000,
+   "refused": false,
+   "fairlead_tension_kn": 296.20000000000005,
+   "arc_length_m": 2842.089366536567,
+   "horizontal_distance_m": 1783.0942397777685,
+   "grounded_length_m": 1157.910633463433,
+   "fairlead_angle_deg": 70.26868776831853
+  },
+  {
+   "weight_kg_m": 700,
+   "depth_m": 50,
+   "h_kn": 10000,
+   "length_m": 500,
+   "refused": false,
+   "fairlead_tension_kn": 10343.35,
+   "arc_length_m": 384.8688073032264,
+   "horizontal_distance_m": 380.5236028289054,
+   "grounded_length_m": 115.13119269677361,
+   "fairlead_angle_deg": 14.80417807917392
+  },
+  {
+   "weight_kg_m": 30,
+   "depth_m": 1000,
+   "h_kn": 3162.27766017,
+   "length_m": 6000,
+   "refused": false,
+   "fairlead_tension_kn": 3456.57766017,
+   "arc_length_m": 4742.379591234746,
+   "horizontal_distance_m": 4600.528645526656,
+   "grounded_length_m": 1257.620408765254,
+   "fairlead_angle_deg": 23.814433449040806
+  },
+  {
+   "weight_kg_m": 100,
+   "depth_m": 100,
+   "h_kn": 1000,
+   "length_m": 200,
+   "refused": true,
+   "message": "length_m must be at least the suspended arc length for the given tension, height and weight, 462.465 m. Give a longer line, or check horizontal_tension_kn (kN) and submerged_weight_kg_per_m (kg/m)"
+  },
+  {
+   "weight_kg_m": 700,
+   "depth_m": 2000,
+   "h_kn": 10000,
+   "length_m": 2000,
+   "refused": true,
+   "message": "length_m must be at least the suspended arc length for the given tension, height and weight, 3134.48 m. Give a longer line, or check horizontal_tension_kn (kN) and submerged_weight_kg_per_m (kg/m)"
+  },
+  {
+   "weight_kg_m": 10,
+   "depth_m": 50,
+   "h_kn": 10,
+   "length_m": 200,
+   "refused": false,
+   "fairlead_tension_kn": 14.905000000000001,
+   "arc_length_m": 112.66623237887455,
+   "horizontal_distance_m": 97.2352398945962,
+   "grounded_length_m": 87.33376762112545,
+   "fairlead_angle_deg": 47.862213906715745
+  },
+  {
+   "weight_kg_m": 30,
+   "depth_m": 300,
+   "h_kn": 31.622776602,
+   "length_m": 500,
+   "refused": false,
+   "fairlead_tension_kn": 119.912776602,
+   "arc_length_m": 393.0273432761277,
+   "horizontal_distance_m": 215.78015883528101,
+   "grounded_length_m": 106.97265672387232,
+   "fairlead_angle_deg": 74.70939867349841
+  },
+  {
+   "weight_kg_m": 300,
+   "depth_m": 1000,
+   "h_kn": 3162.27766017,
+   "length_m": 1000,
+   "refused": true,
+   "message": "length_m must be at least the suspended arc length for the given tension, height and weight, 1774.55 m. Give a longer line, or check horizontal_tension_kn (kN) and submerged_weight_kg_per_m (kg/m)"
+  }
+ ]
+}
