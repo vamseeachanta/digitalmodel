@@ -1,3 +1,79 @@
 # Multi-output generator destination audit (#2315)
 
-Work in progress on branch `pump/digitalmodel-2315-202612231223`.
+One generator in the audited set could overwrite one of its own files or its
+input: `scripts/capabilities/build_wall_thickness_3d_page.py`. This change fixes
+it. In every other generator audited, the destinations are distinct by
+construction, or the code checks them before writing.
+
+Base: `origin/main` at `1dd4606c` (23 Dec 2026). Issue:
+[#2315](https://github.com/vamseeachanta/digitalmodel/issues/2315). Reference
+fix: `scripts/maintenance/archive_candidates.py` (PR #2293).
+
+## Defect class
+
+A generator writes a primary file and derives a second file name from it, for
+example a JSON sidecar from `output.with_suffix(".json")` or a detail file from
+string replacement. The defect occurs when the derived name equals the primary
+file, the input, or another output. The later write then silently replaces the
+earlier one. A related defect is a link that records only a basename when the
+linked file is in a different directory.
+
+## Method
+
+The audit used a text search of `src/` and `scripts/` (tests excluded) for
+`with_suffix(`, `with_name(... stem ...)`, `os.path.splitext(`,
+`.replace(".<ext>"`, `sidecar =`, `manifest_path =` and `detail... =`. Each
+generator that writes more than one file was read at the derivation site. Calls
+that only parse input names (for example `filename.replace('.csv', '')` before
+`split`) are not output derivations and are excluded. ANSYS and OrcaFlex runners
+were read but not changed (licensed solvers).
+
+## Findings
+
+| Generator | Derived destination | Disposition |
+|---|---|---|
+| `scripts/capabilities/build_wall_thickness_3d_page.py` | sidecar `output.with_suffix(".json")` | **Defect, fixed here.** `--output x.json` made the page its own sidecar. The page was written last, so the data file the page fetches was lost. `--output <dir>/wall-thickness-3d.html` beside the default `--source <dir>/wall-thickness-3d.json` overwrote the full study with the down-sampled payload. |
+| `workflows/installation_seastate_report.py`, `installation_partial_report.py`, `installation_full_report.py`, `vessel_capability_report.py`, `vessel_capability_snapshot.py` | `output.with_suffix('.json')` | Checked before writing: existing or equal destinations are refused. Evidence links use `os.path.relpath` to the report folder. |
+| `workflows/vessel_capability_postcampaign.py` | five `with_suffix` siblings of a required `.html` | Distinct by construction (each suffix differs from `.html` and from the others), and existing paths are refused. |
+| `workflows/installation_event_audit.py`, `asset_integrity/mooring_chain_cli.py`, `structural/jacket_topside/damaged_member_screen.py` | `.html` sibling of a required `.json` | Distinct by construction. Input collisions are refused in the last two. |
+| `solvers/orcaflex/fixed_bottom_workflow.py` | `output.with_suffix(".json")` | Equal paths are refused; both files are created exclusively. |
+| `subsea/catenary_riser/report.py`, `reporting/engine.py`, `visualization/reporting/exporters.py` | `.md` twin; `{stem}_*.json` | `digitalmodel._output_paths.validate_output_paths` runs before writing. |
+| `report_pack/workflow.py` | `{stem}_report.*`, `{stem}_citations.json`, `{stem}_manifest.json` | Distinct by construction (fixed, differing suffixes). |
+| `pipelay/evidence.py`, `scripts/pipelay/generate_evidence_note.py` | `name + ".input.json"`, `name + ".manifest.json"` | The suffix is appended, not substituted, so names stay distinct. |
+| `marine_ops/fowt_quasi_static/report.py`, `scripts/capabilities/build_installation_forecast_page.py` | `.manifest.json` sibling | `with_suffix(".manifest.json")` never equals its source path. |
+| `wind/spread_report.py`, `wind/benchmark_report.py` | `.csv` and `.png` from fixed internal stems | The stems are internal and have no suffix, so the names are distinct. |
+| `scripts/hull_library/diagnose_form_brep.py` | `.step` and `.log` from internal `{name}.json` | Distinct by construction. |
+| `scripts/maintenance/archive_candidates.py` | `.holds.json` detail | The reference fix already validates the destinations. |
+
+Table 1. Multi-output generators audited and the disposition of each derived destination.
+
+## Fix
+
+`_require_distinct_destinations` runs in `main` before the source is read or any
+file is written. It refuses a `.json` page and refuses any two of source, page
+and sidecar that name the same file. Paths are compared after `resolve()` and
+case-folding, and existing files are also compared with `samefile`, which
+catches hard links. The default build
+(`wall-thickness-3d.json` to `wall-thickness-3d-explorer.html` and
+`wall-thickness-3d-explorer.json`) is unchanged.
+
+## Tests
+
+`tests/capabilities/test_wall_thickness_3d_page.py` adds:
+
+- a refusal before any write for a page named after the study, the same name
+  differing only in case, a `..` alias, and `.json` and `.JSON` pages. A digest
+  of the whole fixture tree must be unchanged;
+- a refusal when the sidecar destination is a hard link to the source;
+- a sidecar that stays beside the page with a resolvable `fetch` link, and a
+  source left byte-unchanged, for an extensionless page, a page inside a folder
+  named `v1.2.html`, and a page in a different folder from the source.
+
+The six refusal cases fail against the unfixed script and pass with the fix.
+All 51 tests in the file pass on Python 3.12.
+
+## Not covered
+
+The audit searched for name derivation patterns. It did not cover generators
+that take separate, independent destination arguments, which can collide only if
+the caller supplies equal paths. Those were not enumerated.
