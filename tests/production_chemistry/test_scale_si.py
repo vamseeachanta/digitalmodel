@@ -538,4 +538,7 @@ def test_mix_brines_nan_ion_zero_weight_and_numpy_endpoint():
     nan_na = BrineComposition(na=float("nan"), cl=15.0, density_g_ml=1.0)
     assert mix_brines(a, nan_na, np.int32(0)).na == a.na
     assert mix_brines(nan_na, a, np.int32(1)).na == a.na
-    assert math.isnan(mix_brines(a, nan_na, 0.5).na)
+    # At a positive weight the NaN ion makes that stream's TDS and water
+    # mass NaN, so the mix is rejected rather than carried as NaN.
+    with pytest.raises(ValueError, match="water mass"):
+        mix_brines(a, nan_na, 0.5)
