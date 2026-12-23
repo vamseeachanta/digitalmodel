@@ -23,6 +23,7 @@ import math
 import multiprocessing as mp
 import os
 import sys
+import time
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
@@ -169,7 +170,8 @@ def run(row, cfg):
         return type(exc).__name__, []
 
 
-def isolated(seconds, row, cfg):
+def _start(row, cfg):
+    """Fork one run of ``cfg``; return the pipe its result arrives on and the process."""
     context = mp.get_context("fork")
     reader, writer = context.Pipe(duplex=False)
 
@@ -180,8 +182,12 @@ def isolated(seconds, row, cfg):
     process = context.Process(target=child)
     process.start()
     writer.close()
+    return reader, process
+
+
+def _finish(reader, process, timed_out):
     try:
-        if not reader.poll(seconds):
+        if timed_out:
             return "timeout", []
         return reader.recv()
     except EOFError:
@@ -192,49 +198,95 @@ def isolated(seconds, row, cfg):
         process.join()
 
 
-def audit(job):
-    from digitalmodel.workflow_api import runner
+def isolated(seconds, row, cfg):
+    reader, process = _start(row, cfg)
+    return _finish(reader, process, not reader.poll(seconds))
 
-    row, seconds = job
-    name, version = row["id"], row.get("version", 1)
-    rows = []
+
+def _idle_cpus():
+    """Processors not in use by any process on the machine, by the one-minute load."""
     try:
-        cfg = runner.build_cfg(row, None)
-    except Exception as exc:  # noqa: BLE001
-        return [(name, version, "", "baseline", type(exc).__name__, "not run")]
-    first, _ = isolated(seconds, row, cfg)
-    second, _ = isolated(seconds, row, cfg)
-    if len(first) != 64 or first != second:
-        effect = first if len(first) != 64 else "baseline not reproducible"
-        return [(name, version, "", "baseline", effect, "not run")]
+        return (os.cpu_count() or 1) - os.getloadavg()[0]
+    except OSError:
+        return 0.0
+
+
+def isolated_all(seconds, row, cfgs, workers=1):
+    """``isolated`` of each cfg, in order; up to ``workers`` forked runs at a time.
+
+    Each run is the same fork with the same deadline as ``isolated``. A run
+    beyond the first starts only while at least one processor is idle, so the
+    overlap never slows a run towards its deadline: a timed-out run counts as
+    refused and would hide a silent input. On a busy machine the runs go one
+    at a time, as before.
+    """
+    from multiprocessing.connection import wait
+
+    results = [None] * len(cfgs)
+    queue = list(enumerate(cfgs))[::-1]
+    running = {}  # reader -> (index, process, deadline)
+    while queue or running:
+        while queue and (not running or (len(running) < workers and _idle_cpus() >= 1.0)):
+            index, cfg = queue.pop()
+            reader, process = _start(row, cfg)
+            running[reader] = (index, process, time.monotonic() + seconds)
+        soonest = min(deadline for _, _, deadline in running.values())
+        # Wake at least every second to start another run if a processor came free.
+        ready = set(wait(list(running), timeout=max(0.0, min(soonest - time.monotonic(), 1.0))))
+        now = time.monotonic()
+        for reader, (index, process, deadline) in list(running.items()):
+            if reader in ready or now >= deadline:
+                del running[reader]
+                results[index] = _finish(reader, process, reader not in ready)
+    return results
+
+
+def trials(cfg):
+    """(input, change, trial cfg) of each run after the baseline, in report order."""
+    out = []
     sections = [k for k, v in cfg.items() if isinstance(v, dict)]
     for where in [()] + [(k,) for k in sections]:
         trial = copy.deepcopy(cfg)
         put(trial, where + (TYPO,), 1)
-        result, warns = isolated(seconds, row, trial)
-        if len(result) != 64:
-            effect = f"refused ({result})"
-        elif any(TYPO in w for w in warns):
-            effect = "reported beside the result"
-        elif result == first:
-            effect = "accepted silently"
-        else:
-            effect = "changed the result"
-        rows.append((name, version, label(where + (TYPO,)), "added", effect, "open"))
+        out.append((label(where + (TYPO,)), "added", trial))
     for path, value in leaves(cfg):
         new = changed(value)
         if new is None or path == ("basename",):
             continue
         trial = copy.deepcopy(cfg)
         put(trial, path, new)
-        result, _ = isolated(seconds, row, trial)
+        out.append((label(path), "changed", trial))
+    return out
+
+
+def audit(job):
+    """Rows of one workflow. ``job`` is (row, seconds per run[, runs at a time])."""
+    from digitalmodel.workflow_api import runner
+
+    row, seconds = job[:2]
+    workers = job[2] if len(job) > 2 else 1
+    name, version = row["id"], row.get("version", 1)
+    rows = []
+    try:
+        cfg = runner.build_cfg(row, None)
+    except Exception as exc:  # noqa: BLE001
+        return [(name, version, "", "baseline", type(exc).__name__, "not run")]
+    (first, _), (second, _) = isolated_all(seconds, row, [cfg, cfg], workers)
+    if len(first) != 64 or first != second:
+        effect = first if len(first) != 64 else "baseline not reproducible"
+        return [(name, version, "", "baseline", effect, "not run")]
+    todo = trials(cfg)
+    results = isolated_all(seconds, row, [trial for _, _, trial in todo], workers)
+    for (input_name, change, _), (result, warns) in zip(todo, results):
         if len(result) != 64:
             effect = f"refused ({result})"
+        elif change == "added" and any(TYPO in w for w in warns):
+            effect = "reported beside the result"
         elif result == first:
-            effect = "no effect"
+            effect = "accepted silently" if change == "added" else "no effect"
         else:
             effect = "changed the result"
-        rows.append((name, version, label(path), "changed", effect, "open"))
+        rows.append((name, version, input_name, change, effect, "open"))
     return rows
 
 

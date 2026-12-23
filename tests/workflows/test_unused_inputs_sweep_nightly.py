@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import csv
 import importlib.util
+import os
 import sys
 from pathlib import Path
 
@@ -68,10 +69,15 @@ def listed():
 
 ROWS = _rows()
 
+# Runs of one workflow overlap only while processors are idle (``isolated_all``),
+# so the sweep's last, longest workflows no longer run one at a time at the end
+# of a full run. Each run keeps its own fork and deadline.
+RUNS_AT_A_TIME = max(1, (os.cpu_count() or 1) // 4)
+
 
 @pytest.mark.parametrize("row", ROWS, ids=[row["id"] for row in ROWS])
 def test_no_new_silent_input(row, sweep, listed):
-    found = sweep.audit((row, 60.0))
+    found = sweep.audit((row, 60.0, RUNS_AT_A_TIME))
     if found and found[0][3] == "baseline":
         pytest.skip(f"{row['id']}: no reproducible baseline here ({found[0][4]})")
     new = []
