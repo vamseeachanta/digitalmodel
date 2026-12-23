@@ -61,13 +61,19 @@ def written_as(value, text, unit, places=2):
     value = float(value)
     if not math.isfinite(value):
         return False
-    return any(abs(n - round(value, places)) < 0.5 * 10**-places for n in numbers_before(text, unit))
+    return any(
+        abs(n - round(value, places)) < 0.5 * 10**-places
+        for n in numbers_before(text, unit)
+    )
 
 
 def heat_pairs(text):
     """Each ``<Q> MW at ... <dT> K`` written in ``text``, as (Q, dT) pairs."""
     pattern = NUMBER + r"\s*MW at [^,;]*?" + NUMBER + r"\s*K\b"
-    return [(to_number(m.group(1)), to_number(m.group(2))) for m in re.finditer(pattern, text or "")]
+    return [
+        (to_number(m.group(1)), to_number(m.group(2)))
+        for m in re.finditer(pattern, text or "")
+    ]
 
 
 def temperature_roles(text):
@@ -99,7 +105,9 @@ def stockton_flows():
     """The three Stockton flows in m3/h, each computed from its own source value."""
     return {
         "full-load": round(7e6 / (RHO_CP * 2.2) * 3600),  # C01, 7 MW at 2.2 K
-        "estimate": round(6.5e6 * US_GAL_M3 / 86_400 * 3600),  # F64, 6.5 million gal/day
+        "estimate": round(
+            6.5e6 * US_GAL_M3 / 86_400 * 3600
+        ),  # F64, 6.5 million gal/day
         "typical": round(4500 / GPM_PER_M3H),  # F58, 4,500 gpm
     }
 
@@ -187,7 +195,9 @@ def check_stockton_heat(markdown, computed):
 
 def cfd_nautilus(markdown):
     cfd = section(markdown, "## CFD cross-references", "## Continual improvement")
-    return next(line for line in cfd.splitlines() if line.strip().startswith("- Nautilus:"))
+    return next(
+        line for line in cfd.splitlines() if line.strip().startswith("- Nautilus:")
+    )
 
 
 def check_temperature_roles(markdown, projects, computed, sources=None):
@@ -198,7 +208,9 @@ def check_temperature_roles(markdown, projects, computed, sources=None):
     if sources is not None:
         for s in sources["sources"]:
             check_degrees(s.get("note"))
-    check_degrees(section(markdown, "**Nautilus Stockton", "**Keppel"), {"estimate", "limit"})
+    check_degrees(
+        section(markdown, "**Nautilus Stockton", "**Keppel"), {"estimate", "limit"}
+    )
     check_degrees(projects["P01"].get("cooling"), {"estimate", "limit"})
     check_degrees(computed["C01"].get("check"), {"estimate", "limit"})
     check_degrees(cfd_nautilus(markdown), {"estimate", "limit"})
@@ -210,7 +222,9 @@ def check_stockton_flows(markdown, computed):
     check_flow_roles(cooling, {"full-load", "estimate", "typical"})
     check_flow_roles(cfd_nautilus(markdown), {"full-load", "estimate"})
     check_flow_roles(computed["C01"].get("check"), {"estimate", "typical"})
-    assert numbers_before(computed["C01"].get("result"), "m3/h") == [stockton_flows()["full-load"]]
+    assert numbers_before(computed["C01"].get("result"), "m3/h") == [
+        stockton_flows()["full-load"]
+    ]
 
 
 def check_c05(computed):
@@ -234,24 +248,38 @@ def check_fire(markdown, sources):
     fire = section(markdown, "**Fire.**", "**FPSO")
     assert "approved water mist or clean agent" not in fire
     distributed = next(line for line in fire.splitlines() if "in the racks" in line)
-    assert distributed.strip().removeprefix("- ").startswith(FIRE_EXCLUSION), distributed
+    assert distributed.strip().removeprefix("- ").startswith(FIRE_EXCLUSION), (
+        distributed
+    )
     assert FIRE_SPECIFIED in distributed, distributed
-    assert re.search(r"\b(recommends|permits|allows|uses)\s+clean[- ]agent", distributed) is None
+    assert (
+        re.search(r"\b(recommends|permits|allows|uses)\s+clean[- ]agent", distributed)
+        is None
+    )
     # FM names no metal for the rack barrier; steel may appear only as a design choice.
     for sentence in re.split(r"(?<=[.\]])\s+(?=[A-Z])", markdown + str(sources)):
         if re.search(r"\bsteel\b", sentence, re.I) and "rack" in sentence:
             assert "design choice" in sentence, sentence
     # HKA (April 2024) predates the July 2026 revision; its mist exclusion is historical only.
-    assert "F63" not in distributed or ("predates" in distributed and "historical" in distributed)
+    assert "F63" not in distributed or (
+        "predates" in distributed and "historical" in distributed
+    )
     f60 = {s["id"]: s for s in sources["sources"]}["F60"]["note"]
-    assert "it excludes clean-agent and hybrid (water and inert gas) systems (2.4.3.6.4.1)" in f60
+    assert (
+        "it excludes clean-agent and hybrid (water and inert gas) systems (2.4.3.6.4.1)"
+        in f60
+    )
     assert "20 gauge (0.9 mm)" in f60 and "no particular metal" in f60
 
 
 def check_texas(markdown, projects, sources):
     by_id = {s["id"]: s for s in sources["sources"]}
     f52 = by_id["F52"]["note"]
-    for condition in ("section 9.6", "Base Load not Subject to Additional Study", "eligibility verification"):
+    for condition in (
+        "section 9.6",
+        "Base Load not Subject to Additional Study",
+        "eligibility verification",
+    ):
         assert condition in f52, condition
     assert "service delivery points" in by_id["F65"]["note"]
     texas = section(markdown, "- Texas grid queue and pause:", "**Korean designs")
@@ -277,12 +305,16 @@ def test_number_helpers_handle_unusual_inputs():
 
 def test_pair_helpers_handle_unusual_inputs():
     assert heat_pairs(None) == [] and heat_pairs("nan MW at 2.2 K") == []
-    assert heat_pairs("2.56 MW at a 2.2 K rise, or 2.59 MW at the exact 4 x 5/9 = 2.222 K") == [
+    assert heat_pairs(
+        "2.56 MW at a 2.2 K rise, or 2.59 MW at the exact 4 x 5/9 = 2.222 K"
+    ) == [
         (2.56, 2.2),
         (2.59, 2.222),
     ]
     assert heat_pairs("-2.56 MW at 2.2 K") == [(-2.56, 2.2)]
-    assert temperature_roles(None) == [] and temperature_roles("4 F (2.2 K)") == [(None, 4, 2.2)]
+    assert temperature_roles(None) == [] and temperature_roles("4 F (2.2 K)") == [
+        (None, 4, 2.2)
+    ]
     assert temperature_roles("the limit is 20 F (11.1 K)") == [("limit", 20, 11.1)]
     assert temperature_roles("the limit is 4 F [F64]") == [("limit", 4, None)]
     assert temperature_roles("4 F64 and 4 Fahrenheit") == []
@@ -293,11 +325,16 @@ def test_pair_helpers_handle_unusual_inputs():
         check_degrees("a 5 F rise")  # no role
     check_degrees("For example, a 5 F rise", {"example"})
     assert flow_roles(None) == [] and flow_roles("nan m3/h") == []
-    assert flow_roles("about 6.5 million U.S. gallons a day as the project estimate, or 1,025 m3/h") == [
+    assert flow_roles(
+        "about 6.5 million U.S. gallons a day as the project estimate, or 1,025 m3/h"
+    ) == [("estimate", 1025)]
+    assert flow_roles("A full-load case. The estimate is 1,025 m3/h") == [
         ("estimate", 1025)
     ]
-    assert flow_roles("A full-load case. The estimate is 1,025 m3/h") == [("estimate", 1025)]
-    assert flow_roles("A full-load case of 2,801 m3/h. Then 1,025 m3/h") == [("full-load", 2801), (None, 1025)]
+    assert flow_roles("A full-load case of 2,801 m3/h. Then 1,025 m3/h") == [
+        ("full-load", 2801),
+        (None, 1025),
+    ]
     assert stockton_flows() == {"full-load": 2801, "estimate": 1025, "typical": 1022}
     assert all(isinstance(v, int) for v in stockton_flows().values())
     with pytest.raises(AssertionError):
@@ -307,24 +344,46 @@ def test_pair_helpers_handle_unusual_inputs():
 
 
 def test_negation_and_price_helpers_handle_unusual_inputs():
-    check_affirmative("loads that are classed Base Load not Subject to Additional Study", BASE_LOAD)
-    for negated in ("are not classed", "are no longer classed", "are unclassed as", "were never classed"):
+    check_affirmative(
+        "loads that are classed Base Load not Subject to Additional Study", BASE_LOAD
+    )
+    for negated in (
+        "are not classed",
+        "are no longer classed",
+        "are unclassed as",
+        "were never classed",
+    ):
         with pytest.raises(AssertionError):
             check_affirmative(f"loads that {negated} {BASE_LOAD}", BASE_LOAD)
     with pytest.raises(AssertionError):
         check_affirmative(None, BASE_LOAD)
     # A negation in an earlier clause does not count against this one.
     check_affirmative(f"It did not pause. Loads are classed {BASE_LOAD}", BASE_LOAD)
-    for priced in ("for USD 25 M", "at US$45m", "price $45m", "3.85 M/MW", "NOK 10 million", "EUR 3 M", "\u20ac5"):
+    for priced in (
+        "for USD 25 M",
+        "at US$45m",
+        "price $45m",
+        "3.85 M/MW",
+        "NOK 10 million",
+        "EUR 3 M",
+        "\u20ac5",
+    ):
         with pytest.raises(AssertionError):
             check_no_prices({"md": priced})
-    check_no_prices({"md": "44.4 percent below asking; 3.85 times EBITDA; 6.5 million US gal/day; 7 MW"})
+    check_no_prices(
+        {
+            "md": "44.4 percent below asking; 3.85 times EBITDA; 6.5 million US gal/day; 7 MW"
+        }
+    )
     check_no_prices({"sources": "  url: https://example.org/sale-at-45m/"})
 
 
 def test_missing_or_nan_record_fields_fail_cleanly(note):
     sources, projects, computed, markdown = note
-    no_check = {**computed, "C01": {k: v for k, v in computed["C01"].items() if k != "check"}}
+    no_check = {
+        **computed,
+        "C01": {k: v for k, v in computed["C01"].items() if k != "check"},
+    }
     with pytest.raises(AssertionError):
         check_stockton_heat(markdown, no_check)
     nan_c05 = {**computed, "C05": {**computed["C05"], "result": "nan kW/m2"}}
@@ -349,7 +408,12 @@ MUTANTS = {
         "= 2.59 MW at 2.2 K, or 2.56 MW at approximately 2.222 K (20/9 K exactly)",
         "heat",
     ),
-    "C01 estimated flow changed": ("records", "= 1,025 m3/h, at up to 4 F", "= 9,999 m3/h, at up to 4 F", "heat"),
+    "C01 estimated flow changed": (
+        "records",
+        "= 1,025 m3/h, at up to 4 F",
+        "= 9,999 m3/h, at up to 4 F",
+        "heat",
+    ),
     "estimate and limit exchanged": (
         "md",
         "4 F (2.2 K) above the intake|20 F (11.1 K), judged",
@@ -357,7 +421,12 @@ MUTANTS = {
         "roles",
     ),
     "C05 density sign flipped": ("records", "= 3.34 kW/m2", "= -3.34 kW/m2", "c05"),
-    "barrier called steel": ("md", "and a vertical barrier after", "and a steel barrier after", "fire"),
+    "barrier called steel": (
+        "md",
+        "and a vertical barrier after",
+        "and a steel barrier after",
+        "fire",
+    ),
     "F52 third condition dropped": (
         "sources",
         "are classified as Base Load not Subject to Additional Study in the Batch Zero Process, and ",
@@ -383,9 +452,24 @@ MUTANTS = {
         "about 1,025 m3/h at up to 20 F|compliance limit is 4 F over the receiving water [F64];",
         "roles",
     ),
-    "C01 limit reversed, kelvin dropped": ("records", "limit is 20 F (11.1 K)", "limit is 4 F", "roles"),
-    "P09 eligibility negated": ("records", "and are classed Base Load", "and are not classed Base Load", "texas"),
-    "sale price republished": ("md", "sold in December 2026 ", "sold in December 2026 for USD 25 M ", "prices"),
+    "C01 limit reversed, kelvin dropped": (
+        "records",
+        "limit is 20 F (11.1 K)",
+        "limit is 4 F",
+        "roles",
+    ),
+    "P09 eligibility negated": (
+        "records",
+        "and are classed Base Load",
+        "and are not classed Base Load",
+        "texas",
+    ),
+    "sale price republished": (
+        "md",
+        "sold in December 2026 ",
+        "sold in December 2026 for USD 25 M ",
+        "prices",
+    ),
 }
 
 
@@ -395,14 +479,20 @@ def run_check(name, sources, projects, computed, markdown):
         "heat": lambda: check_stockton_heat(markdown, computed),
         "roles": lambda: check_temperature_roles(markdown, projects, computed, sources),
         "flows": lambda: check_stockton_flows(markdown, computed),
-        "prices": lambda: check_no_prices(raw_texts_from(markdown, projects, computed, sources)),
+        "prices": lambda: check_no_prices(
+            raw_texts_from(markdown, projects, computed, sources)
+        ),
         "c05": lambda: check_c05(computed),
         "texas": lambda: check_texas(markdown, projects, sources),
     }[name]()
 
 
 def raw_texts_from(markdown, projects, computed, sources):
-    return {"md": markdown, "records": yaml.safe_dump([projects, computed]), "sources": yaml.safe_dump(sources)}
+    return {
+        "md": markdown,
+        "records": yaml.safe_dump([projects, computed]),
+        "sources": yaml.safe_dump(sources),
+    }
 
 
 @pytest.mark.parametrize("label", sorted(MUTANTS))
@@ -457,13 +547,18 @@ def test_stockton_heat_at_the_estimated_flow_is_computed_independently(note):
 def test_stockton_estimate_is_kept_apart_from_the_permit_limit(note):
     sources, projects, computed, markdown = note
     by_id = {s["id"]: s for s in sources["sources"]}
-    assert "8 Jan 2024" in by_id["F64"]["citation"] and "supersede" in by_id["F64"]["note"]
+    assert (
+        "8 Jan 2024" in by_id["F64"]["citation"] and "supersede" in by_id["F64"]["note"]
+    )
     assert "F64" in by_id["F59"]["note"]
     stockton = section(markdown, "**Nautilus Stockton", "**Keppel")
     assert "project estimate" in stockton and "F64" in stockton
     assert "EFF-001" in stockton and "INF-001" in stockton and "same day" in stockton
     check_temperature_roles(markdown, projects, computed)
-    assert "permitted discharge" not in (markdown + str(projects["P01"]) + str(computed["C01"])).lower()
+    assert (
+        "permitted discharge"
+        not in (markdown + str(projects["P01"]) + str(computed["C01"])).lower()
+    )
     cfd = section(markdown, "## CFD cross-references", "## Continual improvement")
     assert "project estimate" in cfd and "F64" in cfd
 
@@ -499,7 +594,9 @@ def test_texas_single_unit_exemption_is_not_claimed(note):
         assert "below the 75 MW threshold" not in text and "is below 75 MW" not in text
     assert "not on a single unit" not in markdown
     check_texas(markdown, projects, note[0])
-    assert written_as(50 + 25, texas, "MW", places=0) and written_as(2 * 50, texas, "MW", places=0)
+    assert written_as(50 + 25, texas, "MW", places=0) and written_as(
+        2 * 50, texas, "MW", places=0
+    )
 
 
 def test_yokohama_ratings_are_recorded(note):
@@ -562,7 +659,15 @@ def test_public_files_carry_no_prices():
     check_no_prices(raw_texts())
     _, _, computed, markdown = load(*raw_texts().values())
     economic = section(markdown, "### Economic view", "- **Capex.**")
-    assert written_as(100 * (1 - 25 / 45), economic, "percent", places=1)  # sale vs asking, F2 and F4
-    assert written_as(25 / 6.5, economic, "times", places=2)  # price / run-rate EBITDA, F2
-    assert written_as(100 * 6.5 / 18, economic, "percent", places=1)  # EBITDA / revenue, F2
-    assert written_as(np.int32(65) / np.int32(56), computed["C06"]["result"], "times", places=3)
+    assert written_as(
+        100 * (1 - 25 / 45), economic, "percent", places=1
+    )  # sale vs asking, F2 and F4
+    assert written_as(
+        25 / 6.5, economic, "times", places=2
+    )  # price / run-rate EBITDA, F2
+    assert written_as(
+        100 * 6.5 / 18, economic, "percent", places=1
+    )  # EBITDA / revenue, F2
+    assert written_as(
+        np.int32(65) / np.int32(56), computed["C06"]["result"], "times", places=3
+    )
