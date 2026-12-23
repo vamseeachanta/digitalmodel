@@ -1,0 +1,1 @@
+- Add `spud_pile`: lateral stiffness of a spud in a guide with clearance (gap then cantilever 3EI/L³), load-deflection spring table, fixity-point moment and stress, length by tide and draft, and sensitivity to fixity depth and clearance (#5650).

@@ -873,7 +873,7 @@ class TestPandasChainedAssignment:
         assert pd.options.mode.chained_assignment == original
 
     def test_invalid_value_raises(self):
-        with pytest.raises(AssertionError):
+        with pytest.raises(ValueError, match="chained must be in"):
             PandasChainedAssignent("invalid")
 
 

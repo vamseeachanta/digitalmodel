@@ -56,9 +56,43 @@ The benchmark contract tests supply controlled timings while executing the
 workload, checking success, failure and the original strict boundary. These
 timings are test inputs, not measured performance or proposed limits.
 
-## Later slices
+## Controlled affinity and load, 21 December 2026
 
-Controlled CPU affinity, quota and contention experiments remain outstanding.
-The new observations do not reproduce the hosted failure or prove a root cause.
-A proposed stable CI performance contract requires those experiments and review;
-the current timing gate remains active. No CI check is removed or skipped.
+The same test failed on one allowed CPU and passed on two. Adding a CPU-bound
+competitor on the second CPU brought the result close to the existing limit.
+The [raw wall times](parallel-speedup-samples.json) record five samples per
+path on Linux with Python 3.12.15 at revision `a52f0ca2f`.
+
+| Allowed CPUs | Added competitors | Sequential mean (s) | Pool mean (s) | Speedup | Gate |
+|---|---|---|---|---|---|
+| 1 | 0 | 0.3669 | 0.3781 | 0.9704 | Fail |
+| 2 | 0 | 0.3695 | 0.1900 | 1.9443 | Pass |
+| 2 | 1 | 0.3659 | 0.2955 | 1.2381 | Pass |
+
+Table 1. Speedup is the ratio of the unrounded means. The existing gate
+requires a ratio strictly above 1.2.
+
+To reproduce, select two CPUs allowed by the current affinity mask. Here the
+first two were 0 and 1. Run each command from the checkout with the test
+environment active. Expect the single-CPU run to fail the timing assertion.
+
+```bash
+test_id=tests/infrastructure/performance/test_benchmarks.py::TestConcurrencyBenchmarks::test_parallel_processing_speedup
+taskset -c 0 python -m pytest -o addopts= -q -s "$test_id"
+taskset -c 0,1 python -m pytest -o addopts= -q -s "$test_id"
+```
+
+For the third run, repeat the two-CPU command with one additional Python
+process spinning on CPU 1 for the duration of the run. The competitor was
+still running when pytest finished. Host background load was uncontrolled.
+CPU quota and the cause of the original hosted failure remain unestablished.
+
+## Proposed CI contract for review
+
+Keep the deterministic result and ordering checks on every runner. Run the
+unchanged timing assertion on a worker reserved for the benchmark with at
+least two dedicated CPUs and a verified quota of at least two CPU equivalents
+or no quota. Record the actual allocation, samples and contention alongside
+each result. Treat unverifiable capacity as an infrastructure failure requiring
+a new measurement on a qualified worker. Keep the first result for review.
+This proposal leaves the current CI job and threshold in force.

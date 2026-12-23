@@ -119,8 +119,10 @@ def _build_stability_html(data: DiffractionReportData) -> str:
             '<table style="max-width:700px;">'
             "<thead><tr><th>Parameter</th><th>Value</th><th>Status</th></tr></thead>"
             f"<tbody>{''.join(stab_rows)}</tbody></table>"
-            '<p style="font-size:0.85em;color:#666;">Reference: DNV-OS-C301 requires '
-            'GM_T &gt; 1.0m for intact stability of mobile offshore units.</p>'
+            '<p style="font-size:0.85em;color:#666;">Reference: the 1.0 m GM_T screening floor '
+            'follows Noble Denton 0030/ND (Rev 6.1) 10.2.4, which normally requires an effective '
+            'GM0 of about 1.0 m for marine transportations; DNV-OS-C301 (April 2011) states no '
+            'GM minimum.</p>'
             f'{crosscheck_html}'
         )
 

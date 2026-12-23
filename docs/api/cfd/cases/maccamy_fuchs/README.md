@@ -70,7 +70,9 @@ end-to-end solve is opt-in on a solver-capable host with
 ## Reproduce
 
 ```bash
-# 1. build the case from the in-repo builder (solver host, OpenFOAM ESI v2312):
+source scripts/cfd/lib/cfd_chain.sh
+cfd_load_openfoam
+# 1. build the case from the in-repo builder (solver host, selected OpenCFD release):
 uv run python -c "
 from digitalmodel.solvers.openfoam.validation.maccamy_fuchs import (
     CylinderWaveLoadingConfig, build_maccamy_fuchs_case)

@@ -1,0 +1,1 @@
+- FFS decisions report `rsf`/`rsf_a` only for RSF margins and `rerated_mawp_psi` only for a MAWP re-rating, adding `margin_label` and `derated_rating`; the FFS report footer takes an explicit methodology statement (#2331).

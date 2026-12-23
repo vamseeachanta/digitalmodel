@@ -1,16 +1,20 @@
 name: Warm the uv cache
 
 # Builds the PR fast-gate test environment on main and saves the uv cache under
-# the key that pr-fast.yml restores. A pull request can restore a cache saved on
-# its base branch, but not one saved by another pull request. The setup-uv
-# inputs match pr-fast.yml except save-cache.
+# the key that pr-fast.yml restores when no CI image matches. The ci-image job
+# builds that image (.github/workflows/ci-image.yml) with a new snapshot of main.
+# A pull request can restore a cache saved on its base branch, but not one saved
+# by another pull request. The setup-uv inputs match pr-fast.yml except save-cache.
 
 on:
   push:
     branches: [main]
-    paths: [uv.lock, pyproject.toml, .github/workflows/uv-cache-warm.yml]
+    paths: [uv.lock, pyproject.toml, .github/workflows/uv-cache-warm.yml, .github/workflows/ci-image.yml,
+            scripts/ci/ci_image.sh]
   schedule:
-    - cron: "17 5 * * *"  # keeps the entry inside the 7-day eviction window
+    # Keeps the uv entry inside the 7-day eviction window and the CI image's
+    # snapshot of main at most six hours old (a smaller delta for PR jobs to fetch).
+    - cron: "17 */6 * * *"
   workflow_dispatch:
 
 concurrency:
@@ -45,3 +49,38 @@ jobs:
           uv run --no-sources --extra test \
             --with "assetutilities @ git+https://github.com/vamseeachanta/assetutilities.git@v0.2.1" \
             python -c "import digitalmodel, pytest; print('environment ready')"
+
+  ci-image:
+    name: CI image
+    uses: ./.github/workflows/ci-image.yml
+    with:
+      refresh: true
+
+  # Each image is about 1 GB of the repository's 10 GB cache. Keep the newest two
+  # on main for each lockfile (a job may still be restoring the older one).
+  prune-ci-images:
+    name: Remove superseded CI images
+    needs: ci-image
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: Delete all but the newest two images on main
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PREFIX: ${{ needs.ci-image.outputs.key }}
+        run: |
+          keep=0
+          gh api "repos/$GITHUB_REPOSITORY/actions/caches?key=$PREFIX&ref=refs/heads/main&sort=created_at&direction=desc&per_page=100" \
+            --jq '.actions_caches[].id' | while read -r id; do
+              keep=$((keep + 1))
+              if [ "$keep" -gt 2 ]; then
+                gh api -X DELETE "repos/$GITHUB_REPOSITORY/actions/caches/$id" && echo "deleted cache $id"
+              fi
+            done
+          # Images for a lockfile main no longer has.
+          gh api "repos/$GITHUB_REPOSITORY/actions/caches?key=ci-image-v1-&ref=refs/heads/main&per_page=100" \
+            --jq ".actions_caches[] | select(.key | startswith(\"$PREFIX\") | not) | .id" | while read -r id; do
+              gh api -X DELETE "repos/$GITHUB_REPOSITORY/actions/caches/$id" && echo "deleted cache $id"
+            done

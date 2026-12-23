@@ -23,9 +23,10 @@ match the existing `processor*` decomposition — 8 for `kcs_fine`, 16 for
 `kcs_prod_yplus`. Decomposing again would discard the paused fields.
 
 ```bash
+source scripts/cfd/lib/cfd_chain.sh
+cfd_load_openfoam
 cd "$HOME/cfd/dm1173/kcs_cases/<case>"          # GPU host: kcs_fine
                                                  # Linux workstation: <data-root>/cfd/dm1173/kcs_prod_yplus
-source /usr/lib/openfoam/openfoam2312/etc/bashrc   # no set -e / set -u; it trips both
 setsid nohup mpirun -np NRANKS interFoam -parallel \
   < /dev/null > log.interFoam.resume 2>&1 &
 ```

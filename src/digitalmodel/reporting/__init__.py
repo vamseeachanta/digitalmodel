@@ -63,25 +63,13 @@ from digitalmodel.reporting.spec import (
     TableBlock,
     TextBlock,
 )
-from digitalmodel.reporting.engine import (
-    ReportArtifacts,
-    markdown_to_html,
-    render_html,
-    write_report,
-)
 from digitalmodel.reporting.figures import (
     figure_from_columns,
     inline_plotlyjs,
     plotly_div,
 )
 from digitalmodel.reporting.pdf import PdfRenderError, PdfStatus, render_pdf
-from digitalmodel.reporting.adapters import (
-    ADAPTERS,
-    AdapterError,
-    build_spec,
-    maybe_render_report,
-    report_adapter,
-)
+
 from digitalmodel.reporting.skeleton import (
     BlockSpec,
     Completeness,
@@ -159,3 +147,19 @@ __all__ = [
     "maybe_render_report",
     "report_adapter",
 ]
+
+
+# The block renderer works without the optional Jinja2 standard engine.
+_LAZY_EXPORTS = {
+    **dict.fromkeys(("ReportArtifacts", "markdown_to_html", "render_html", "write_report"), "engine"),
+    **dict.fromkeys(("ADAPTERS", "AdapterError", "build_spec", "maybe_render_report", "report_adapter"), "adapters"),
+}
+
+
+def __getattr__(name):
+    if name not in _LAZY_EXPORTS:
+        raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+    from importlib import import_module
+    value = getattr(import_module(f"{__name__}.{_LAZY_EXPORTS[name]}"), name)
+    globals()[name] = value
+    return value

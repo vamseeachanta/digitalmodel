@@ -18,7 +18,8 @@ class DatStressFrame:
     """Global stresses in deck units, keyed by (element, integration point).
 
     Tensors follow stress_linearization.equivalent order (xx, yy, zz, xy, yz, zx).
-    Step and increment come from STA, total time and element set from DAT.
+    Step and increment come from STA and are checked against DAT labels when
+    present. Total time and element set come from DAT.
     """
 
     solver_version: str
@@ -148,6 +149,7 @@ class CalculiXResultParser:
         row = matches[0]
         if row["step"] < 1 or row["increment"] < 1:
             raise ValueError("Invalid STA step or increment")
+        self._check_dat_identity(lines[:start], row["step"], row["increment"])
         return DatStressFrame(solver_version, element_set, row["step"], row["increment"],
                               total_time, stresses)
 
@@ -302,6 +304,30 @@ class CalculiXResultParser:
     # ------------------------------------------------------------------
     # DAT parsing
     # ------------------------------------------------------------------
+
+    @staticmethod
+    def _check_dat_identity(lines: list[str], step: int, increment: int) -> None:
+        """Cross-check optional explicit labels preceding the stress table.
+
+        Earlier output may belong to earlier increments. A new step resets the
+        increment: never carry a previous step's label into the current frame.
+        Headerless tables still require the unique STA time match.
+        """
+        dat_step = dat_increment = None
+        for line in lines:
+            compact = "".join(line.split())
+            if compact.startswith("STEP"):
+                value = compact.removeprefix("STEP")
+                if not value.isdecimal() or int(value) < 1:
+                    raise ValueError("Invalid DAT step identity")
+                dat_step, dat_increment = int(value), None
+            elif compact.startswith("INCREMENT"):
+                value = compact.removeprefix("INCREMENT")
+                if not value.isdecimal() or int(value) < 1 or dat_step is None:
+                    raise ValueError("Invalid DAT increment identity")
+                dat_increment = int(value)
+        if dat_step is not None and (dat_step, dat_increment) != (step, increment):
+            raise ValueError("DAT frame identity disagrees with converged STA identity")
 
     @staticmethod
     def _read_dat_stresses(lines: list[str], start: int) -> dict:

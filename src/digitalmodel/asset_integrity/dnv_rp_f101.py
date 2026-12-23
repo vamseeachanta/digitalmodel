@@ -76,6 +76,7 @@ from digitalmodel.asset_integrity.applicability import (
     DNV_F101_SIZING_STD_FLAG,
     Applicability,
     check_upper_limit,
+    flagged,
     merge,
 )
 from digitalmodel.asset_integrity.corroded_pipe import (
@@ -122,6 +123,28 @@ PSF_TABLE_EDITIONS = {
     ),
 }
 _CHECKED_EDITIONS = frozenset({"2010"})
+
+DNV_F101_FACTORED_DEPTH_FLAG = "DNV_F101_FACTORED_DEPTH_GE_1"
+"""Part A PSF: gamma_d*(d/t)* >= 1, no pressure capacity (allowable 0)."""
+
+FACTORED_DEPTH_LIMIT_TOL = 1e-9
+"""Absolute tolerance on gamma_d*(d/t)* at the limit of 1 (#5749 round 3).
+
+A decimal adjusted depth of exactly 1 can evaluate to 0.9999999999999999
+(e.g. 0.3/0.4 + 2*0.125).  A factored depth within this tolerance of 1 is
+treated as at the limit, so the boundary decision falls on the side of no
+capacity.
+"""
+
+
+def factored_depth_at_limit(factored_depth: float) -> bool:
+    """True when gamma_d*(d/t)* is at or above 1, within FACTORED_DEPTH_LIMIT_TOL.
+
+    The single boundary decision for DNV-RP-F101 Part A: ``dnv_f101_psf`` and
+    ``dnv_f101_combined_loading`` both use it.  At the limit the allowable
+    pressure is zero, the depth flag is set and acceptance is False.
+    """
+    return factored_depth >= 1.0 - FACTORED_DEPTH_LIMIT_TOL
 
 # ---------------------------------------------------------------------------
 # DNV-RP-F101 Part-A partial-safety-factor (LRFD) tables.
@@ -557,16 +580,33 @@ def dnv_f101_psf(
         gamma_d = gamma_d_factor(std_rel_depth, safety_class, edition=edition)
     if epsilon_d is None:
         epsilon_d = epsilon_d_fractile(std_rel_depth)
+    # #5749 review: the guard uses the adjusted depth as calculated.  The old
+    # 0.999 clip ran first, so gamma_d = 1 with (d/t)* >= 1 was tested as
+    # 0.999 and returned a positive allowable with no depth flag.  Below the
+    # guard gamma_d (d/t)* < 1 with gamma_d >= 1, so no clip is needed.
     dt_star = dt + epsilon_d * std_rel_depth
-    dt_star = min(dt_star, 0.999)
     Q = length_correction_factor(D, t, L)
     intact = _intact_pressure(t, f_u, D)
-    p_corr = (
-        gamma_m * intact * (1.0 - gamma_d * dt_star) / (1.0 - gamma_d * dt_star / Q)
-    )
-    p_corr = max(p_corr, 0.0)
+    # #1146 follow-up: guard the factored depth before the division.  At
+    # gamma_d (d/t)* >= 1 the numerator is <= 0.  At gamma_d (d/t)* = Q the
+    # denominator is zero (ZeroDivisionError); above Q both terms are
+    # negative and the ratio was a positive (false) capacity.  Excessive
+    # factored depth leaves no capacity (BSEE TAP 265AH Sec. 3.3).
+    factored_depth = gamma_d * dt_star
+    depth_limit = factored_depth_at_limit(factored_depth)
+    if depth_limit:
+        p_corr = 0.0
+    else:
+        p_corr = gamma_m * intact * (1.0 - factored_depth) / (1.0 - factored_depth / Q)
+        p_corr = max(p_corr, 0.0)
     p_cap = _capacity(t, f_u, D, dt, Q)  # un-factored mean capacity, for reference
     applicability = merge(
+        flagged(
+            DNV_F101_FACTORED_DEPTH_FLAG,
+            f"gamma_d*(d/t)* = {factored_depth!r} >= 1 (within "
+            f"{FACTORED_DEPTH_LIMIT_TOL:g}): no Part A pressure "
+            "capacity (allowable set to 0)",
+        ) if depth_limit else None,
         _depth_applicability(dt),
         _grade_applicability(smts_psi),
         check_upper_limit(
@@ -602,6 +642,7 @@ def dnv_f101_psf(
             "epsilon_d": epsilon_d,
             "std_rel_depth": std_rel_depth,
             "d_over_t_star": dt_star,
+            "factored_depth": factored_depth,
             "safety_class": (
                 _normalise_safety_class(safety_class, edition)
                 if {"gamma_m", "gamma_d"} & set(from_table) else None

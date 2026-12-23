@@ -12,7 +12,7 @@ The calculation is `balance_pretension` in `digitalmodel.subsea.mooring_analysis
 | OCIMF MEG4 (2018), 1.4.3 (p. 11) | No percentage. Opposing springs work against each other, so too much pretension weakens their hold. Springs at different vertical angles can make the ship surge along the jetty |
 | OCIMF MEG4 (2018), 1.7.1 (p. 19) | No percentage. Pretension reduces movement and improves load sharing. Tend spring lines together and keep the ship from moving along the berth |
 | OCIMF MEG4 (2018), 6.2.1.2 (p. 147) | Constant-tension winches should not be left in automatic mode with the cargo system connected, because the ship can move out of position |
-| UFC 4-159-03 (2020) | No percentage found for ships at piers in a text search of the document |
+| UFC 4-159-03 (Digital UFC, version 12/04/2026) | No percentage found for ships at piers in a text search of the document, nor of the 12 March 2020 edition |
 
 Table 1. Paraphrased. Check the source before citing it. BS 6349-4 and PIANC WG 186 are not checked: `not established`.
 
@@ -82,6 +82,14 @@ Table 4. OCIMF MEG4 (2018), figure 1.3, pp. 8 and 9. SWL is the rated working lo
 IMO MSC.1/Circ.1175/Rev.2, annex, appendix A, 3.2.1 gives the ship design MBL of ships with an equipment number above 2,000 as 0.1 × A₁ + 350 kN. A₁ is the side area above water in m² at ballast draft. A 3,000 m² ship gives 650 kN. The rule assumes 25 m/s wind and a solid pier. `digitalmodel.subsea.mooring_analysis.line_strength` calculates it, and the number of lines.
 
 The rope tables in `src/digitalmodel/data/marine_engineering/aqwa/rope.csv` list sizes and breaking loads by maker. Two ropes of equal strength can differ widely in stretch. HMPE stretches far less than polypropylene or polyester of the same strength, so changing the fibre changes line loads and the effect of tide even when the breaking load stays the same.
+
+## Line lengths and angles at every tide and draft
+
+`digitalmodel.subsea.mooring_analysis.berth_geometry` places each body (ship, barge, jetty) from its body-fixed fittings and sweeps water level and draft. A floating body is set by plan position, heading, draft and trim; a fixed body stays at its datum. For each line it returns the chock-to-hook length, the vertical angle (below horizontal at the chock) and the plan angle to the ship's bow direction, and picks the steepest case per line. `Sweep.berth_lines` returns `BerthLine` objects at those cases. Lines between two floating bodies do not change with tide; lines to a fixed body do. OCIMF MEG4 (2018), 3.4.2 takes the vertical angle at the lightest ballasted condition, so include that draft in the sweep.
+
+## Checking each line against its limits
+
+`digitalmodel.subsea.mooring_analysis.berth_limits.check_lines` takes the lines, the tension of each and a `Limits` object, and returns one row per line: tension, utilisation of the line (tension over fraction × line MBL), utilisation of the winch brake (tension over brake holding load, a fraction of the ship design MBL), the ratio of brake holding load to line MBL (must stay below 1.0 so the brake renders before the line parts), the vertical angle with its utilisation and cos(angle), and the governing check. Every limit is a `Limit(value, source)` with no default; a limit left out gives `not evaluated`. `MEG4_EXAMPLE_LIMITS` holds the values of tables 3 and 4 above for a user who has checked them against the book. The clause for the line limit by material is not confirmed from the book.
 
 ## Next improvements
 

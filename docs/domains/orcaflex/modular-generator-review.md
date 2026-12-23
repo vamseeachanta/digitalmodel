@@ -60,7 +60,7 @@ Paths are relative to the generator package unless they start with `docs/` or
 | Hybrid riser tower | none typed | none | `model_library/a03_jumper_to_high_tower` (generic) | generic only | Typed riser has no buoy object; the `buoy` end connection references an object that no typed builder creates (G3, #3974). Related #3949. |
 | Catenary chain mooring | `routers/mooring_router.py` | `schema/mooring.py` | none (no `mooring:` specification exists under `docs/`) | `routers/test_mooring_router.py`, `test_routing_integration.py` | A fairlead cannot reference its host vessel: generation fails (G1, #3972). Chain hydrodynamic defaults (D2, #3982). |
 | Taut / semi-taut | `mooring_router.py` | `MooringSegmentType.POLYESTER` | none | router unit tests | Unbuildable for the same reason (G1, #3972); polyester mass default about 14 times high (D1, #3981). |
-| Synthetic rope | `mooring_router.py` | polyester only | none | router unit tests | No HMPE or nylon type and no load-dependent stiffness (G6, #3977). |
+| Synthetic rope | `mooring_router.py` | polyester; HMPE and nylon with caller data only | none | router unit tests | HMPE and nylon have no material defaults (every property is an input with its basis); no load-dependent stiffness yet (G6, #3977). |
 | Buoy-supported mooring | none typed | none | `model_library/c07_metocean_buoy`, `h01_chinese_lantern` (generic) | generic only | No line attachments (clump weights, submerged buoys) in the mooring schema (G4, #3975). |
 | Buoys, CALM, SPM | none typed | none | `model_library/c05_single_point_mooring`, `c06_calm_buoy`, `c06_discretised_calm_buoy`, `library/templates/calm_buoy_moored` (generic) | `goldens/basefile/cases/calm_buoy_deep_water.yml`, `salm_wire_rope.yml` (template-generator base-file goldens, not modular output) | Typed mooring cannot host on a buoy (G1, #3972); no typed buoy (G3, #3974). |
 | S-lay | `lines_builder.py`, `vessel_builder.py`, `vessel_type_builder.py`, `winch_builder.py`, `buoys_builder.py`, `roller_builder.py`, `slay_*.py` | `schema/pipeline.py`, `schema/equipment.py` (`vessel`, `stinger`, `tensioner`) | `library/templates/pipeline_installation/spec.yml`; `examples/modular/E01`-`E04` (generic) | `test_slay_builders.py`, `test_slay_schema.py`, `test_24in_spec.py` | Unknown material grade falls back to X65 (D4, #3984). |
@@ -128,7 +128,7 @@ on `78179a8c2` (Windows, no licence): 1352 passed, 17 failed, 5 skipped, 34 erro
 | G3 | #3974 | Enhancement PR: typed riser buoys |
 | G4 | #3975 | Enhancement PR: mooring clump and buoy attachments |
 | G5 | #3976 | Issue only |
-| G6 | #3977 | Issue only |
+| G6 | #3977 | HMPE and nylon types landed; tension-strain EA open |
 | G7 | #3978 | Issue only |
 | G8 | #3979 | Issue only |
 | G14 | #3980 | Issue only |

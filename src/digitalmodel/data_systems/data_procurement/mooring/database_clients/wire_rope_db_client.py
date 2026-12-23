@@ -358,6 +358,8 @@ class WireRopeDatabaseClient(BaseAPIClient):
         """
         import yaml
 
+        from digitalmodel.common.yaml_dump import NoAliasDumper
+
         if name is None:
             name = f"WireRope_{rope['construction'].replace(' ', '_')}_{rope['diameter']}mm"
 
@@ -383,6 +385,7 @@ class WireRopeDatabaseClient(BaseAPIClient):
         }
 
         return yaml.dump({'LineType': orcaflex_line},
+                        Dumper=NoAliasDumper,
                         default_flow_style=False,
                         sort_keys=False)
 
