@@ -168,15 +168,18 @@ sources:
   citation: Haw. Code R. 11-54-9 - zones of mixing (Cornell LII copy).
   url: https://www.law.cornell.edu/regulations/hawaii/Haw-Code-R-SS-11-54-9
   status: read
+  note: Superseded. Section 11-54-9 is repealed (contents of the 2021 chapter, S58); the rule now sits in HAR 11-55-41(c)(5)(D) (S59).
 - id: S37
   citation: The Surface Waters (Fishlife) (Classification) Regulations 1997, SI 1997/1331, Schedules (as made).
     legislation.gov.uk.
   url: https://www.legislation.gov.uk/uksi/1997/1331/schedules/made
   status: read
+  note: Historical. SI 1997/1331 was revoked on 6 April 2015 by SI 2015/524 reg 2(f) (S57).
 - id: S38
   citation: Cooling Water Intakes (web page, updated 13 Nov 2026). US EPA.
   url: https://www.epa.gov/cooling-water-intakes
   status: read
+  note: Links to the section 316(b) rules; does not itself state the 2 MGD threshold.
 - id: S39
   citation: Coony J., Johnson R. SWAC presentation (ESMAP event, Oct 2024). ESMAP / World Bank.
   url: https://esmap.org/sites/default/files/2022/Presentations/SWAC-J-Coony-R-Johnson-Event-Oct-2024.pdf
@@ -219,3 +222,76 @@ sources:
   url: https://eur-lex.europa.eu/eli/dir/2006/44/oj/eng
   status: search-snippet
   note: fetch returned an empty body; snippet gave end of validity 21/12/2013, implicitly repealed by 2000/60/EC
+- id: S48
+  citation: 'Deep Lake Water Cooling Expansion Project (staff report and background file 140486), pp. 6-8. City of Toronto,
+    Infrastructure and Environment Committee, 2019.'
+  url: https://www.toronto.ca/legdocs/mmis/2019/ie/bgrd/backgroundfile-140486.pdf
+  status: read
+  note: 'p. 7: expansion raw water passes Enwave heat exchangers at John Street, then the Simcoe Street Cooling Plant, then
+    is discharged by permit via the Simcoe Street sewer to the inner harbour; fourth intake 1450 mm HDPE.'
+- id: S49
+  citation: DLWC Supply Expansion Municipal Class Environmental Assessment, Phase 1 and 2 Project File Report, Executive
+    Summary, pp. ES-5 to ES-6. City of Toronto and Enwave Energy Corporation, 10 Sep 2020.
+  url: https://www.toronto.ca/wp-content/uploads/2020/09/86d2-2020Sept-DLWC-EAPhase12_Report-Exec-Summary-AODA.pdf
+  status: read
+  note: New intakes bypass the Island WTP in a raw-water tunnel separate from drinking water; warmed raw water is discharged
+    to Lake Ontario via the City stormwater system.
+- id: S50
+  citation: Honolulu Seawater Air Conditioning Final Environmental Impact Statement (federal), June 2014, abstract, ES and
+    section 2. Filed as DLNR exhibit F-4-5, 2019.
+  url: https://dlnr.hawaii.gov/wp-content/uploads/2019/03/F-4-Exhibit-5-Final-EIS-for-HSWAC.pdf
+  status: read
+  note: 'Preferred Alternative 4: 63 in intake about 25,000 ft to 1,755 ft, drawing from 1,741 ft; 54 in return to a 25-port
+    diffuser at 326-423 ft; 44,000 gpm maximum. Alternative 1 (DEIS preferred) diffuser at 120-150 ft. Design document,
+    not a permit condition.'
+- id: S51
+  citation: Honolulu Seawater Air Conditioning Final EIS (state, HRS chapter 343), accepted Sep 2009. Hawaii Office of
+    Environmental Quality Control library.
+  url: https://files.hawaii.gov/dbedt/erp/EA_EIS_Library/2009-09-23-OA-FEIS-Acceptance-Honolulu-Seawater-Airconditioning.pdf
+  status: read
+  note: Project would provide 25,000 tons of centralized air conditioning for downtown Honolulu.
+- id: S52
+  citation: 'Solution File: Toronto''s District Energy. International District Energy Association blog (summary of Urban
+    Land), 14 Dec 2022.'
+  url: https://www.districtenergy.org/blogs/district-energy/2022/12/14/solution-file-torontos-district-energy
+  status: read
+  note: Gives a C$230 million cost for DLWC launched in 2004; gives no tonnage.
+- id: S53
+  citation: Total Maximum Daily Load for Phosphorus in Cayuga Lake, section 7.5.2, p. 86. New York State Department of
+    Environmental Conservation, 2024.
+  url: https://dec.ny.gov/sites/default/files/2024-08/tmdl_phos_cayuga.pdf
+  status: read
+  note: Wasteload allocation for Lake Source Cooling keeps the existing 6.4 lb/day limit.
+- id: S54
+  citation: 40 CFR 125.91 - Applicability (existing facilities, subpart J). Cornell LII copy of the eCFR text.
+  url: https://www.law.cornell.edu/cfr/text/40/125.91
+  status: read
+  note: eCFR URL redirected; LII copy read.
+- id: S55
+  citation: 40 CFR 125.81 - Who is subject to this subpart (new facilities, subpart I). Cornell LII copy of the eCFR text.
+  url: https://www.law.cornell.edu/cfr/text/40/125.81
+  status: read
+- id: S56
+  citation: 40 CFR 125.73 - Criteria and standards for the determination of alternative effluent limitations under section
+    316(a). Cornell LII copy of the eCFR text.
+  url: https://www.law.cornell.edu/cfr/text/40/125.73
+  status: read
+- id: S57
+  citation: The Surface Waters and Water Resources (Miscellaneous Revocations) Regulations 2015, SI 2015/524, regs 1 and
+    2(f). legislation.gov.uk.
+  url: https://www.legislation.gov.uk/uksi/2015/524/made
+  status: read
+  note: Revokes SI 1997/1331 from 6 April 2015.
+- id: S58
+  citation: Hawaii Administrative Rules chapter 11-54, Water Quality Standards, effective 22 Oct 2021 (contents and section
+    11-54-6). Hawaii Department of Health.
+  url: https://health.hawaii.gov/opppd/files/2026/08/chapter-11-54-HAR-effective-2021.10.22.pdf
+  status: read
+  note: Contents list section 11-54-9 as repealed. Temperature "shall not vary more than one degree Celsius from ambient"
+    in 11-54-6(a)(3), (b)(3), (c)(3) and Kona coast (d)(3); (d)(1) defines the Kona coast area.
+- id: S59
+  citation: Hawaii Administrative Rules chapter 11-55, Water Pollution Control, effective 29 Jan 2024, section 11-55-41
+    (zones of mixing), pp. 55-106 to 55-108. Hawaii Department of Health.
+  url: https://health.hawaii.gov/opppd/files/2026/08/chapter-11-55-HAR-effective-2024.01.29_main-appendices-A-C-to-M.pdf
+  status: read
+  note: 11-55-41(c)(5)(D) holds the within-1-m-of-bottom temperature rule and its limited allowance.

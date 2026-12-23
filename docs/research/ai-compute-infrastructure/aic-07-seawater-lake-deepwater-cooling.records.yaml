@@ -29,8 +29,9 @@ tables:
     energy_saving: null
     level: L5/L6
     sources: [S1, S2, S3, S5, S41]
-    note: Return water mixed to near intake temperature [S2]; intake about 25 ft is an opinion-column claim [S3]; quarter-mile
-      tunnel from a snippet [S41]; heat recovery 80% of local district heat demand [S5].
+    note: Return water mixed to near the temperature of the receiving water, which can differ from intake temperature [S2];
+      intake about 25 ft is an opinion-column claim [S3]; quarter-mile tunnel from a snippet [S41]; recovered heat forecast
+      to be 80% of local district heat demand, not a measured delivery [S5]; no chiller-saving figure published.
   - name: Green Mountain SVG1
     location: Rennesoy, Norway
     water_body: threshold fjord
@@ -79,12 +80,13 @@ tables:
     pipe_material: HDPE (3 pipes)
     intake_temp_c: 4
     capacity: 75,000 tons maximum [S9]; 59,000 tons [S24]; 58,000 tons [S17]
-    capacity_mw_computed: 264 / 207 / 204
-    capex: C$230 million [S11]; C$200 million [S9]
+    capacity_mw_computed: 264 / 208 / 204
+    capex: C$230 million system cost [S11, S52]; S9's C$200 million is attached to the Metro Hall retrofit and is not used
     energy_saving: 90%, more than 61 MW freed, 85 million kWh/yr [S9]
     level: L5/L6
-    sources: [S9, S10, S11, S17, S24]
-    note: 453 ML/day raw water [S11]; city-side water 4.4 to 12.5 C [S9]; return to City no more than 13 C [S10].
+    sources: [S9, S10, S11, S17, S24, S52]
+    note: 453 ML/day raw water [S11]; city-side water 4.4 to 12.5 C [S9]; potable route, return to City no more than 13 C
+      [S10]; no thermal outfall on this route.
   - name: Toronto Deep Lake Water Cooling (fourth intake)
     location: Toronto, Canada
     water_body: Lake Ontario
@@ -93,16 +95,18 @@ tables:
     year: 2024
     intake_depth_m: 70
     intake_length_km: 3.3
-    intake_diameter_m: null
-    pipe_material: pipe plus 3 km tunnel and shaft 90 m below ground
+    intake_diameter_m: 1.45
+    pipe_material: HDPE 1450 mm [S48], plus 3 km tunnel and shaft 90 m below ground [S11]
     intake_temp_c: null
     capacity: +251 ML/day, to 704 ML/day total
     capacity_mw_computed: null
     capex: null
     energy_saving: null
     level: L5/L6
-    sources: [S11]
-    note: Construction 2021-2024.
+    sources: [S11, S48, S49]
+    note: Construction 2021-2024. Raw water bypasses the filtration plant, passes Enwave heat exchangers and the Simcoe Street
+      Cooling Plant, then is discharged by permit via the Simcoe Street sewer to the inner harbour [S48, S49]; permit limits
+      not found.
   - name: Cornell Lake Source Cooling
     location: Ithaca, New York, USA
     water_body: Cayuga Lake
@@ -164,18 +168,22 @@ tables:
     use: downtown district cooling
     status: stopped December 2020, not built
     year: null
-    intake_depth_m: 518
-    intake_length_km: 7.6
+    intake_depth_m: 534.9
+    intake_length_km: 7.62
     intake_diameter_m: 1.6
-    pipe_material: null
-    intake_temp_c: 7
-    capacity: null
-    capacity_mw_computed: null
+    pipe_material: HDPE
+    intake_temp_c: 6.7
+    capacity: 25,000 tons design [S51]
+    capacity_mw_computed: 87.9
     capex: estimate rose from US$275 million to US$400 million; US$25 million spent [S19]
     energy_saving: 77.5 million kWh/yr expected [S20]
     level: L6
-    sources: [S19, S20, S43]
-    note: 63 in, about 25,000 ft, ending near 1,755 ft per snippet [S43]; return at 120-150 ft, 53-58 F [S20].
+    sources: [S19, S20, S43, S50, S51]
+    note: 'Design (2014 final EIS, preferred Alternative 4) [S50]: 63 in (1.6002 m) intake about 25,000 ft (7.62 km), pipe end
+      1,755 ft (534.92 m), drawing from 1,741 ft (530.66 m), 44 F (6.67 C), 44,000 gpm; 54 in return to a 25-port diffuser
+      at 326-423 ft (99.36-128.93 m). Design values, not permit conditions. S19 gives a 4.7 mile (7.564 km) pipe from more
+      than 1,700 ft (>518.16 m). The 120-150 ft return in S20 is Alternative 1. Return 53-58 F (11.67-14.44 C) [S20]. Snippet
+      S43 agrees with S50. 25,000 tons x 3.517 kW = 87.925 MW (computed). Scope of the US$400 million estimate not stated.'
   - name: NELHA deep seawater conduit
     location: Keahole Point, Hawaii, USA
     water_body: Pacific Ocean
@@ -229,7 +237,9 @@ tables:
     energy_saving: null
     level: L6
     sources: [S26]
-    note: Three 2,200 ft, 4 ft pipes; in the 1983 recovery a joint failed and one section was lost.
+    note: Three 2,200 ft, 4 ft pipes (670.56 x 1.2192 m each); operations ended April 1981. In 1983 the salvaged lengths
+      were welded end to end for placement off Keahole; a joint failure and a flotation-bag rupture occurred during that
+      installation and one section was lost [S26]. Installation failures, not in-service riser failures.
   - name: Kumejima deep ocean water and OTEC
     location: Kumejima, Okinawa, Japan
     water_body: Pacific Ocean
@@ -247,7 +257,8 @@ tables:
     energy_saving: null
     level: L6
     sources: [S32, S33]
-    note: Depth and flow from a search snippet only.
+    note: Depth and flow from a search snippet only; 13,000 t/day / 1,025 kg/m3 = 0.1468 m3/s (computed). The 1 MW expansion
+      is a plan; completion not confirmed, and 1 MW net at 2.5-3 m3/s per MW [S27] needs far more water than 0.15 m3/s.
   - name: Sandals Runaway Bay SWAC
     location: Runaway Bay, Jamaica
     water_body: Caribbean Sea
