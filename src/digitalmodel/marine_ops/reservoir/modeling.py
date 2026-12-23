@@ -25,10 +25,13 @@ from .properties import ReservoirProperties, RockProperties, FluidProperties, PV
 
 _trapezoid = getattr(np, "trapezoid", None) or np.trapz
 
-# Relative size below which p* - pwf is rounding in the fitted pressures, not
-# drawdown: 1e-9 of 4000 psi is 4e-6 psi, far below gauge resolution and far
-# above the least-squares rounding in p* (at most 7.4e-15 relative over the
-# test fixtures: tp 1 to 5000 h, 3 to 21 records).
+# Relative perturbation of each input below which p* - pwf is not resolved:
+# 1e-9 of 4000 psi is 4e-6 psi, far below gauge resolution and about 4.5e6
+# times double-precision rounding. It is applied to pwf and, through the
+# sensitivity of the fitted intercept to each fitted pressure and Horner
+# coordinate, to p*. A well-spaced fit keeps the bound near 1e-9 of the
+# pressures; closely spaced shut-in times make p* ill-conditioned and widen
+# the bound with it.
 _DRAWDOWN_RTOL = 1e-9
 
 
@@ -329,6 +332,11 @@ class WellTestAnalysis:
         
         # Horner time function for buildup analysis
         log_horner = np.log10((tp + fit_times) / fit_times)
+        x_dev = log_horner - log_horner.mean()
+        s_xx = float(np.sum(x_dev ** 2))
+        if not s_xx > 0:
+            raise ValueError("Horner coordinates of the fitted shut-in times "
+                             "are equal; p* is undefined")
         
         # Fit straight line: P = m * log10((tp + dt)/dt) + b
         coeffs = np.polyfit(log_horner, p_buildup, 1)
@@ -369,10 +377,17 @@ class WellTestAnalysis:
         # Flow efficiency = actual / ideal productivity
         #   = (p_bar - pwf - dp_skin) / (p_bar - pwf), dp_skin = |m| s / 1.151,
         # with p_bar estimated by the extrapolated pressure p* (intercept).
-        # A drawdown within rounding of the fitted pressures is zero: reject
-        # it, so rounding in p* cannot yield an unbounded efficiency.
+        # A drawdown the fit cannot resolve is zero: reject it, so rounding
+        # in p* cannot yield an unbounded efficiency. The bound is the change
+        # in p* - pwf when pwf, every fitted pressure and every Horner
+        # coordinate moves by _DRAWDOWN_RTOL of its size. The least-squares
+        # intercept is sum(w_i p_i), w_i = 1/n - xbar (x_i - xbar)/Sxx, and a
+        # shift d in x_i moves p* by about w_i |m| d on a near-exact line.
         drawdown = intercept - pwf
-        drawdown_tol = _DRAWDOWN_RTOL * max(abs(intercept), abs(pwf))
+        weights = 1.0 / len(log_horner) - log_horner.mean() * x_dev / s_xx
+        intercept_scale = float(np.sum(np.abs(weights) * (
+            np.abs(p_buildup) + abs(slope) * np.abs(log_horner))))
+        drawdown_tol = _DRAWDOWN_RTOL * (abs(pwf) + intercept_scale)
         if not drawdown > drawdown_tol:
             raise ValueError("drawdown p* - pwf must be positive for flow "
                              f"efficiency (above {drawdown_tol:.3g} psi), "

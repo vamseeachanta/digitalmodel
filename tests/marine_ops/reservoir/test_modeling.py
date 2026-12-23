@@ -700,6 +700,47 @@ class TestBuildupSkinUsesP1hr:
         w.test_data[0] = (0.001, 3999.99)
         assert np.isfinite(w.analyze_buildup_test()["flow_efficiency"])
 
+    # Round 5, point 1: an ill-conditioned fit cannot resolve a zero drawdown.
+    @pytest.mark.parametrize("tp,dt0", [(5000.0, 99.0), (240.0, 96.0), (24.0, 1.0)])
+    def test_review_repro_close_times_zero_drawdown_raises(self, tp, dt0):
+        # Second reader's case: both readings on the line with p* = pwf =
+        # 4000 psi, 0.1 s apart. Before the fix FE was 12,547,763.87 at
+        # 5000 h and 25,235,175.17 at 240 h.
+        ref = _horner_buildup_with_skin(2.0, tp)
+        w = WellTestAnalysis(ref.reservoir, ref.well, flow_rate_stb_d=100.0,
+                             producing_time_hours=tp)
+        w.add_test_data(0.0, 4000.0)
+        for dt in (dt0, dt0 + 0.1 / 3600):
+            w.add_test_data(dt, 4000.0 - 15.6096 * np.log10((tp + dt) / dt))
+        with pytest.raises(ValueError, match="drawdown"):
+            w.analyze_buildup_test()
+
+    def test_close_times_real_drawdown_accepted(self):
+        # Same 0.1 s spacing at 1 h, pwf 124.638609 psi below p*. Horner
+        # coordinates 1.1581e-5 apart give weights about +/-1.2071e5, so the
+        # bound is 1e-9 x (3875.36 + 2.4142e5 x 4000) = 0.966 psi, well
+        # below the drawdown.
+        tp = 24.0
+        w = WellTestAnalysis(_make_reservoir(), _make_well(),
+                             flow_rate_stb_d=np.int32(100),
+                             producing_time_hours=np.int32(24))
+        w.add_test_data(0.0, 3875.361391318627)
+        for dt in (1.0, 1.0 + 0.1 / 3600):
+            w.add_test_data(dt, 4000.0 - 15.6096 * np.log10((tp + dt) / dt))
+        r = w.analyze_buildup_test()
+        assert r["permeability"] == pytest.approx(50.0, rel=1e-4)
+        assert np.isfinite(r["flow_efficiency"])
+
+    def test_equal_horner_coordinates_raise(self):
+        # Distinct times whose Horner coordinates round to the same value.
+        w = WellTestAnalysis(_make_reservoir(), _make_well(),
+                             flow_rate_stb_d=100.0, producing_time_hours=24.0)
+        w.add_test_data(0.0, 3875.0)
+        w.add_test_data(1e20, 4000.0)
+        w.add_test_data(2e20, 4000.0)
+        with pytest.raises(ValueError, match="Horner coordinates"):
+            w.analyze_buildup_test()
+
     # Round 4, point 1: pwf is the first record added, whatever its time.
     def test_review_repro_reading_before_placeholder(self):
         # Second reader's case: a reading on the ideal line 1 s after
