@@ -607,7 +607,8 @@ class TestVectorFiles:
                      "\n\ndef test_loop(loop):\n    import asyncio\n"
                      "    loop.run_until_complete(asyncio.sleep(0))\n", id="fixture-task"),
         # Round 8 review: a deep copy of the recording mapping, read by a passing test.
-        pytest.param("", "\n\nimport copy\n\n\n@pytest.fixture\ndef copied():\n"
+        pytest.param("", "\n\nimport copy\n\n\n"
+                     "@pytest.fixture\ndef copied():\n"
                      "    clone = copy.deepcopy(VECTORS)\n"
                      '    assert clone["equivalent_radius_1"] is not VECTORS["equivalent_radius_1"]\n'
                      "    return clone\n\n\ndef test_copy(copied):\n"
@@ -617,7 +618,8 @@ class TestVectorFiles:
                      '    assert copy.copy(VECTORS)["equivalent_radius_1"]\n', id="shallow-copy"),
         # Round 8 review: a fixture set up during the call reads it through an
         # asyncio.Runner the test entered, so the read runs in a copy of the test's context.
-        pytest.param("", "\n\nimport asyncio\n\n_RUNNERS = []\n\n\n@pytest.fixture\ndef probe():\n"
+        pytest.param("", "\n\nimport asyncio\n\n_RUNNERS = []\n\n\n"
+                     "@pytest.fixture\ndef probe():\n"
                      "    async def read():\n"
                      '        assert VECTORS["equivalent_radius_1"]\n\n'
                      "    _RUNNERS[-1].run(read())\n\n\ndef test_probe(request):\n"
