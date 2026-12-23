@@ -242,3 +242,33 @@ def test_choice_tree_names_held_codes_and_every_leaf_is_reachable():
     for leaf_id in ids:
         assert f'data-leaf="{leaf_id}"' in svg
         assert f'data-leaf="{leaf_id}"' in widget and f'id="choice-{leaf_id}"' in widget
+
+
+def test_decision_tree_first_node_is_the_design_intent():
+    """Revision 6: the design intent, standard or project-specific, is the first decision."""
+    from digitalmodel.wind.mooring_figures import CHOICE_GROUPS, CHOICES, GROUP_INTENT, INTENTS, choose_chart, choose_widget
+
+    assert list(INTENTS) == ["standard", "project"]
+    assert set(GROUP_INTENT) == set(CHOICE_GROUPS) and set(GROUP_INTENT.values()) == set(INTENTS)
+    svg, widget = choose_chart(), choose_widget(9)
+    # First node drawn after the title is the design-intent root, before any intent, group or leaf.
+    first = re.search(r'<g id="choose-([a-z0-9-]+)"', svg)
+    assert first[1] == "intent" and 'data-node="design-intent"' in svg[first.start():first.start() + 80]
+    assert "Set the design" in svg[first.start():svg.index("</g>", first.start())]
+    # The picker's first question is the intent, before what is moored.
+    questions = re.findall(r'<p class="q"><strong>(.*?)</strong>', widget)
+    assert questions[0].startswith("1. Set the design intent") and questions[1].startswith("2. What is moored")
+    # Standard leads only to the MEG4 and PIANC steady branch.
+    standard = [c for c in CHOICES if GROUP_INTENT[c[1]] == "standard"]
+    assert {c[3] for c in standard} == {"OCIMF MEG4", "PIANC WG 153B"}
+    assert all("steady" in c[4] for c in standard)
+    # Project-specific keeps the existing code choices, including the dynamic ones.
+    project = {c[0] for c in CHOICES if GROUP_INTENT[c[1]] == "project"}
+    assert {"pianc", "ufc", "ufc-dynamic", "bs", "api2sk-perm", "api2sk-mobile", "member", "structure", "building", "squall"} == project
+    for leaf_id in project | {c[0] for c in standard}:
+        intent = GROUP_INTENT[next(c[1] for c in CHOICES if c[0] == leaf_id)]
+        assert f'data-leaf="{leaf_id}" data-intent="{intent}"' in svg
+    # The page sets the intent as step 1, before the code.
+    page = (DOCS/"mooring-wind-basis.md").read_text(encoding="utf-8")
+    steps = page[page.index("## How to choose a code"):]
+    assert steps.index("1. **Set the design intent") < steps.index("2. **Take the code")

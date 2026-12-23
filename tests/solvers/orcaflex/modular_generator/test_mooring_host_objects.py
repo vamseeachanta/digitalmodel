@@ -480,3 +480,74 @@ def test_example_matches_golden(example, tmp_path):
         got = yaml.safe_load((includes / name).read_text(encoding="utf-8"))
         want = yaml.safe_load((GOLDEN / name).read_text(encoding="utf-8"))
         assert got == want, name
+
+
+def test_anchor_above_bed_requires_explicit_fixed_endpoint(example):
+    anchor = example["mooring"]["lines"][1]["anchor"]
+    anchor["position"][2] = -199.9
+    with pytest.raises(ValidationError, match=r"Leg2.*-199.9.*seabed.*-200"):
+        ProjectInputSpec(**example)
+    anchor["type"] = "fixed"
+    assert ProjectInputSpec(**example).mooring.lines[1].anchor.position[2] == -199.9
+
+
+def test_anchor_uses_local_bed_elevation(example):
+    # Orcina, Environment / Seabed data. Rise 1 m per 10 m along global Y.
+    example["environment"]["raw_properties"] = {
+        "WaterSurfaceZ": 5, "SeabedOrigin": [10, 20], "SeabedSlopeDirection": 90,
+    }
+    example["environment"]["seabed"]["slope"] = math.degrees(math.atan(0.1))
+    for leg in example["mooring"]["lines"]:
+        leg["anchor"]["position"] = [100, 70, -190]  # 5 - 200 + (70 - 20)/10
+    ProjectInputSpec(**example)
+    example["mooring"]["lines"][0]["anchor"]["position"][1] = -30
+    with pytest.raises(ValidationError, match=r"Leg1.*seabed.*-200"):
+        ProjectInputSpec(**example)
+
+
+@pytest.mark.parametrize("z", [math.nan, -math.inf])
+def test_invalid_anchor_elevation_is_refused(example, z):
+    example["mooring"]["lines"][0]["anchor"]["position"][2] = z
+    with pytest.raises(ValidationError, match="finite"):
+        ProjectInputSpec(**example)
+
+
+def test_profile_requires_local_bathymetry(example):
+    example["environment"]["raw_properties"] = {"SeabedType": "Profile"}
+    example["mooring"]["lines"][0]["anchor"]["position"][2] = -150
+    with pytest.warns(UserWarning, match="local bathymetry"):
+        ProjectInputSpec(**example)
+
+
+def test_raised_surface_datum_accepts_anchor_on_level_bed(example):
+    # Surface +105 m, depth 100 m, level bed: bed z = 105 - 100 = +5 m.
+    example["environment"]["raw_properties"] = {"WaterSurfaceZ": 105}
+    example["environment"]["water"]["depth"] = 100
+    example["environment"]["seabed"]["slope"] = 0
+    for leg in example["mooring"]["lines"]:
+        leg["anchor"]["position"][2] = 5
+    spec = ProjectInputSpec(**example)
+    assert all(leg.anchor.position[2] == 5 for leg in spec.mooring.lines)
+    example["mooring"]["lines"][0]["anchor"]["position"][2] = 5.1
+    with pytest.raises(ValidationError, match=r"Leg1.*5.1.*seabed.*z=5 m"):
+        ProjectInputSpec(**example)
+
+
+def test_lowered_surface_datum_refuses_anchor_above_water_on_profile(example):
+    # Surface -10 m: z = -5 m is 5 m above the water, whatever the bathymetry.
+    example["environment"]["raw_properties"] = {
+        "WaterSurfaceZ": -10, "SeabedType": "Profile",
+    }
+    example["mooring"]["lines"][0]["anchor"]["position"][2] = -5
+    with pytest.raises(ValidationError, match=r"Leg1.*-5.*water surface z=-10"):
+        ProjectInputSpec(**example)
+    example["mooring"]["lines"][0]["anchor"]["position"][2] = -10
+    with pytest.raises(ValidationError, match=r"Leg1.*water surface"):
+        ProjectInputSpec(**example)
+
+
+def test_anchor_exactly_at_surface_is_refused(example):
+    """z = 0 is the boundary: the mean water level is not a mooring anchor (#3988)."""
+    example["mooring"]["lines"][0]["anchor"]["position"][2] = 0.0
+    with pytest.raises(ValidationError, match="at or above the water surface"):
+        ProjectInputSpec(**example)

@@ -1,0 +1,72 @@
+{
+  "crushing": {
+    "allowable_strain": 0.002,
+    "bending_strain": 0.001079666666667,
+    "concrete_strain": 0.0012956,
+    "passes": true,
+    "utilisation": 0.6478
+  },
+  "inputs": {
+    "bottom_tension_N": 200000.0,
+    "coated_diameter_m": 0.4239,
+    "concrete_crushing_strain": 0.002,
+    "crushing_factor_of_safety": 1.0,
+    "dry_weight_N_per_m": 2600.0,
+    "gravity_m_s2": 9.80665,
+    "lateral_friction": 0.5,
+    "outer_diameter_m": 0.3239,
+    "overbend_fraction": 0.85,
+    "overbend_radius_m": 150.0,
+    "overbend_wall_force_N": 400000.0,
+    "planned_route_radius_m": 1000.0,
+    "sagbend_fraction": 0.72,
+    "sagbend_radius_m": 600.0,
+    "sagbend_wall_force_N": -400000.0,
+    "smys_MPa": 450.0,
+    "strain_concentration_factor": 1.2,
+    "wall_thickness_m": 0.0159,
+    "water_density_kg_m3": 1025.0,
+    "water_depth_m": 50.0,
+    "weld_repair_fraction": 0.3,
+    "weld_repair_length_m": 0.25,
+    "youngs_modulus_MPa": 207000.0
+  },
+  "overbend": {
+    "allowable_stress_MPa": 382.5,
+    "axial_stress_MPa": 25.99933726895,
+    "bending_stress_MPa": 223.491,
+    "longitudinal_stress_MPa": 249.490337269,
+    "passes": true,
+    "percent_smys": 55.44229717088,
+    "utilisation": 0.6522623196574
+  },
+  "overbend_minimum_radius_m": 87.64352941176,
+  "route": {
+    "factor_of_safety": 2.953489384364,
+    "minimum_radius_m": 338.5825611204
+  },
+  "sagbend": {
+    "allowable_stress_MPa": 324.0,
+    "axial_stress_MPa": -25.99933726895,
+    "bending_stress_MPa": 55.87275,
+    "longitudinal_stress_MPa": 81.87208726895,
+    "passes": true,
+    "percent_smys": 18.19379717088,
+    "utilisation": 0.2526916273733
+  },
+  "sagbend_minimum_radius_m": 103.4680555556,
+  "steel_area_m2": 0.01538500754316,
+  "tension": {
+    "horizontal_N": 708837.4522474,
+    "top_N": 767907.2399347
+  },
+  "weight": {
+    "displaced_N_per_m": 1418.604246254,
+    "submerged_N_per_m": 1181.395753746
+  },
+  "weld": {
+    "allowable_length_m": 0.3052685581493,
+    "repair_accepted": true,
+    "total_length_m": 1.017561860498
+  }
+}

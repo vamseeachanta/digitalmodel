@@ -3,6 +3,8 @@
 """Tests for digitalmodel.asset_integrity.ffs_acceptance_curves."""
 
 import math
+from decimal import Decimal
+from fractions import Fraction
 
 import pytest
 
@@ -79,3 +81,148 @@ def test_general_curves_life_decreases_with_rate():
     life = c["remaining_life_yr"]
     assert all(life[i] >= life[i + 1] for i in range(len(life) - 1))
     assert all(x >= 0 for x in life)
+
+
+# --- #3279 A51: invalid rates, FCA and current wall fail closed ------------
+@pytest.mark.parametrize("rate", [math.nan, math.inf, -0.01, None])
+def test_general_curves_reject_invalid_corrosion_rate(rate):
+    # Before: NaN / negative rate gave remaining_life_yr = [inf].
+    with pytest.raises((ValueError, TypeError)):
+        general_metal_loss_curves(12.0, 0.5, "X52", 0.2, corrosion_rates_in_yr=[rate])
+
+
+@pytest.mark.parametrize("fca", [math.nan, -0.05])
+def test_general_curves_reject_invalid_fca(fca):
+    # Before: FCA = -0.05 raised MAWP above the nominal-wall Barlow value.
+    with pytest.raises(ValueError):
+        general_metal_loss_curves(12.0, 0.5, "X52", 0.2, fca_values_in=[fca])
+
+
+@pytest.mark.parametrize("wall", [math.nan, 0.0, -0.4])
+def test_general_curves_reject_invalid_current_wall(wall):
+    with pytest.raises(ValueError):
+        general_metal_loss_curves(12.0, 0.5, "X52", 0.2, current_t_in=wall)
+
+
+@pytest.mark.parametrize("kw", ["fca_values_in", "corrosion_rates_in_yr"])
+def test_general_curves_reject_empty_explicit_list(kw):
+    # Before: an explicit [] silently became the default sweep.
+    with pytest.raises(ValueError):
+        general_metal_loss_curves(12.0, 0.5, "X52", 0.2, **{kw: []})
+
+
+def test_general_curves_reject_unknown_grade():
+    with pytest.raises(ValueError, match="grade"):
+        general_metal_loss_curves(12.0, 0.5, "X999", 0.2)
+
+
+def test_general_curves_zero_rate_is_measured_zero():
+    c = general_metal_loss_curves(12.0, 0.5, "X52", 0.2,
+                                  corrosion_rates_in_yr=[0.0], current_t_in=0.4)
+    assert c["remaining_life_yr"] == [math.inf]
+    assert c["current_wall_basis"] == "supplied"
+    assert c["assumptions"] == []
+    # Positive margin: 0.40 - 0.20 = 0.20 in.
+    assert c["wall_margin_in"] == 0.2
+    assert c["wall_margin_exhausted"] is False
+
+
+# --- Wall already at or below minimum: no remaining life at any rate -------
+@pytest.mark.parametrize("wall, margin", [(0.19, -0.01), (0.2, 0.0)])
+def test_general_curves_exhausted_margin_gives_zero_life(wall, margin):
+    # Before: 0.19 in wall, 0.20 in minimum, rates [0, 0.01] gave [inf, 0.0].
+    c = general_metal_loss_curves(12.0, 0.5, "X52", 0.2, current_t_in=wall,
+                                  corrosion_rates_in_yr=[0.0, 0.01])
+    assert c["remaining_life_yr"] == [0.0, 0.0]
+    assert c["wall_margin_in"] == margin
+    assert c["wall_margin_exhausted"] is True
+
+
+# --- Nonzero inputs that underflow to a float zero are not a measured zero --
+@pytest.mark.parametrize("value", [Decimal("-1e-400"), Decimal("1e-400"),
+                                   Fraction(-1, 10**400)])
+def test_general_curves_reject_rate_that_underflows_to_zero(value):
+    # Before: Decimal("-1e-400") became rate -0.0 and remaining life inf.
+    with pytest.raises(ValueError):
+        general_metal_loss_curves(12.0, 0.5, "X52", 0.2,
+                                  corrosion_rates_in_yr=[value])
+
+
+@pytest.mark.parametrize("value", [Decimal("-1e-400"), Decimal("1e-400"),
+                                   Fraction(-1, 10**400)])
+def test_general_curves_reject_fca_that_underflows_to_zero(value):
+    # Before: Decimal("-1e-400") became FCA -0.0 and was accepted.
+    with pytest.raises(ValueError):
+        general_metal_loss_curves(12.0, 0.5, "X52", 0.2, fca_values_in=[value])
+
+
+@pytest.mark.parametrize("zero", [0, 0.0, -0.0, Decimal("0"), Decimal("-0")])
+def test_general_curves_exact_zero_inputs_are_accepted_as_plain_zero(zero):
+    c = general_metal_loss_curves(12.0, 0.5, "X52", 0.2, current_t_in=0.4,
+                                  corrosion_rates_in_yr=[zero], fca_values_in=[zero])
+    assert c["corrosion_rate_in_yr"] == [0.0]
+    assert math.copysign(1.0, c["corrosion_rate_in_yr"][0]) == 1.0
+    assert c["fca_in"] == [0.0]
+    assert math.copysign(1.0, c["fca_in"][0]) == 1.0
+    assert c["remaining_life_yr"] == [math.inf]
+
+
+def test_general_curves_flag_nominal_wall_assumption():
+    # Hand check: (0.5 - 0.2) in / 0.01 in/yr = 30.0 yr on the nominal wall.
+    c = general_metal_loss_curves(12.0, 0.5, "X52", 0.2,
+                                  corrosion_rates_in_yr=[0.01])
+    assert c["remaining_life_yr"] == [30.0]
+    assert c["current_t_in"] == 0.5
+    assert c["current_wall_basis"] == "nominal_assumed"
+    assert c["assumptions"] == ["CURRENT_WALL_NOT_SUPPLIED_NOMINAL_USED"]
+    # Supplied measured wall: (0.35 - 0.2) / 0.01 = 15.0 yr.
+    m = general_metal_loss_curves(12.0, 0.5, "X52", 0.2,
+                                  corrosion_rates_in_yr=[0.01], current_t_in=0.35)
+    assert m["remaining_life_yr"] == [15.0]
+
+
+# --- A positive rate whose life overflows the float range is not a zero ----
+@pytest.mark.parametrize("rate", [1e-309, 5e-324])
+def test_general_curves_reject_rate_whose_life_overflows(rate):
+    # Before: margin 0.30 in / 1e-309 in/yr = 3e308 yr overflowed to inf,
+    # the result reserved for a measured zero rate.
+    with pytest.raises(ValueError, match="overflow"):
+        general_metal_loss_curves(12.0, 0.5, "X52", 0.2, current_t_in=0.5,
+                                  corrosion_rates_in_yr=[rate])
+
+
+def test_general_curves_tiny_rate_keeps_finite_life_and_zero_keeps_inf():
+    # 0.30 in / 1e-308 in/yr = 3e307 yr, below the float maximum (~1.798e308).
+    c = general_metal_loss_curves(12.0, 0.5, "X52", 0.2, current_t_in=0.5,
+                                  corrosion_rates_in_yr=[1e-308, 0.0])
+    finite, zero = c["remaining_life_yr"]
+    assert math.isfinite(finite)
+    assert finite == pytest.approx(3e307, rel=1e-12)
+    assert zero == math.inf
+
+
+# --- NumPy scalar inputs must not reach round() (R3 point 1) ---------------
+@pytest.mark.parametrize("kwargs", [
+    # NumPy minimum wall, measured wall 0.5 in.
+    dict(t=0.5, t_min_in="np", current_t_in=0.5),
+    # NumPy nominal wall, plain minimum, no measured wall.
+    dict(t="np", t_min_in=0.2, current_t_in=None),
+])
+def test_general_curves_numpy_scalar_walls_keep_finite_life(kwargs):
+    np = pytest.importorskip("numpy")
+    t = np.float64(0.5) if kwargs["t"] == "np" else kwargs["t"]
+    t_min = np.float64(0.2) if kwargs["t_min_in"] == "np" else kwargs["t_min_in"]
+    # Margin 0.30 in / 1e-308 in/yr = 3e307 yr. NumPy's round() to 1 place
+    # scales by 10 first, 3e308 > 1.798e308, so it used to return inf.
+    c = general_metal_loss_curves(12.0, t, "X52", t_min,
+                                  current_t_in=kwargs["current_t_in"],
+                                  corrosion_rates_in_yr=[1e-308, 0.0])
+    finite, zero = c["remaining_life_yr"]
+    assert type(finite) is float
+    assert math.isfinite(finite)
+    assert finite == pytest.approx(3e307, rel=1e-12)
+    assert zero == math.inf
+    with pytest.raises(ValueError, match="overflow"):
+        general_metal_loss_curves(12.0, t, "X52", t_min,
+                                  current_t_in=kwargs["current_t_in"],
+                                  corrosion_rates_in_yr=[1e-309])

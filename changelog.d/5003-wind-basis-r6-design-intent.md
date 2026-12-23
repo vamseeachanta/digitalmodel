@@ -1,0 +1,1 @@
+- Wind: mooring wind basis revision 6 sets the design intent, standard (OCIMF MEG4 and PIANC criteria, quasi-static) or project-specific (site environment, dynamic multi-body analysis, foundation data), as step 1 and as the first decision of the code-choice tree (Figure 9) and its picker; new rows in Tables 12 and 14, all new provisions marked assumed.

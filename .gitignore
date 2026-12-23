@@ -21,6 +21,7 @@
 # Prevent temporary files in root
 /FIX-NOTE.md
 /atlases/.refresh-*/
+/atlases/.failed-builds/
 /tmp*
 /temp*
 /*.tmp
@@ -33,7 +34,7 @@
 tmpclaude-*-cwd
 
 # AI agent session working directories (Codex, Gemini)
-# Transient per-session dirs; aggregated output lives in workspace-hub/.claude/skills/session-logs/
+# Transient per-session dirs
 .codex/Cu*/
 .gemini/Cu*/
 
@@ -307,6 +308,24 @@ docs/reports/*
 !/docs/reports/modules/passing_ship/results.json
 !/docs/reports/modules/passing_ship/manifest.json
 
+# Retain the deterministic subsea pipeline module report deliverables (#3313).
+!/docs/reports/modules/subsea_pipeline/
+/docs/reports/modules/subsea_pipeline/*
+!/docs/reports/modules/subsea_pipeline/README.md
+!/docs/reports/modules/subsea_pipeline/index.html
+!/docs/reports/modules/subsea_pipeline/changes.json
+!/docs/reports/modules/subsea_pipeline/results.json
+!/docs/reports/modules/subsea_pipeline/manifest.json
+
+# Retain the deterministic pipelay module report deliverables (#3312).
+!/docs/reports/modules/pipelay/
+/docs/reports/modules/pipelay/*
+!/docs/reports/modules/pipelay/README.md
+!/docs/reports/modules/pipelay/index.html
+!/docs/reports/modules/pipelay/changes.json
+!/docs/reports/modules/pipelay/results.json
+!/docs/reports/modules/pipelay/manifest.json
+
 # Retain the deterministic river-currents module report deliverables (#3328).
 !/docs/reports/modules/river_currents/
 /docs/reports/modules/river_currents/*
@@ -347,6 +366,10 @@ docs/reports/*
 /docs/reports/modules/pipe_capacity/*
 !/docs/reports/modules/pipe_capacity/build_worked_example.py
 !/docs/reports/modules/pipe_capacity/README.md
+!/docs/reports/modules/pipe_capacity/index.html
+!/docs/reports/modules/pipe_capacity/changes.json
+!/docs/reports/modules/pipe_capacity/results.json
+!/docs/reports/modules/pipe_capacity/manifest.json
 
 !/docs/reports/modules/riserfatigue/
 /docs/reports/modules/riserfatigue/*
@@ -438,6 +461,42 @@ docs/reports/*
 !/docs/reports/modules/jacket_topside/manifest.json
 !/docs/reports/modules/jacket_topside/README.md
 
+# Retain the deterministic fatigue module report deliverables (#3321).
+!/docs/reports/modules/fatigue/
+/docs/reports/modules/fatigue/*
+!/docs/reports/modules/fatigue/index.html
+!/docs/reports/modules/fatigue/changes.json
+!/docs/reports/modules/fatigue/results.json
+!/docs/reports/modules/fatigue/manifest.json
+!/docs/reports/modules/fatigue/README.md
+
+# Retain the deterministic fatigue_apps module report deliverables (#3322).
+!/docs/reports/modules/fatigue_apps/
+/docs/reports/modules/fatigue_apps/*
+!/docs/reports/modules/fatigue_apps/index.html
+!/docs/reports/modules/fatigue_apps/changes.json
+!/docs/reports/modules/fatigue_apps/results.json
+!/docs/reports/modules/fatigue_apps/manifest.json
+!/docs/reports/modules/fatigue_apps/README.md
+
+# Retain the deterministic parametric_hull_analysis module report deliverables (#3327).
+!/docs/reports/modules/parametric_hull_analysis/
+/docs/reports/modules/parametric_hull_analysis/*
+!/docs/reports/modules/parametric_hull_analysis/index.html
+!/docs/reports/modules/parametric_hull_analysis/changes.json
+!/docs/reports/modules/parametric_hull_analysis/results.json
+!/docs/reports/modules/parametric_hull_analysis/manifest.json
+!/docs/reports/modules/parametric_hull_analysis/README.md
+
+# Retain the deterministic structural_analysis_buckling module report deliverables (#3311).
+!/docs/reports/modules/structural_analysis_buckling/
+/docs/reports/modules/structural_analysis_buckling/*
+!/docs/reports/modules/structural_analysis_buckling/index.html
+!/docs/reports/modules/structural_analysis_buckling/changes.json
+!/docs/reports/modules/structural_analysis_buckling/results.json
+!/docs/reports/modules/structural_analysis_buckling/manifest.json
+!/docs/reports/modules/structural_analysis_buckling/README.md
+
 # Retain the deterministic HIPPS module report deliverables (#3340).
 !/docs/reports/modules/hipps/
 /docs/reports/modules/hipps/*
@@ -455,6 +514,36 @@ docs/reports/*
 !/docs/reports/modules/pipe_cross_section/changes.json
 !/docs/reports/modules/pipe_cross_section/results.json
 !/docs/reports/modules/pipe_cross_section/manifest.json
+# Flexible-pipe module report: builder, README and runtime-qualified goldens (#3343).
+!/docs/reports/modules/flexible_pipes/
+/docs/reports/modules/flexible_pipes/*
+!/docs/reports/modules/flexible_pipes/README.md
+!/docs/reports/modules/flexible_pipes/build_report.py
+!/docs/reports/modules/flexible_pipes/index.html
+!/docs/reports/modules/flexible_pipes/changes.json
+!/docs/reports/modules/flexible_pipes/source_register.json
+!/docs/reports/modules/flexible_pipes/cpython-3.12/
+/docs/reports/modules/flexible_pipes/cpython-3.12/*
+!/docs/reports/modules/flexible_pipes/cpython-3.12/index.html
+!/docs/reports/modules/flexible_pipes/cpython-3.12/changes.json
+!/docs/reports/modules/flexible_pipes/cpython-3.12/source_register.json
+
+# Planing hull hydrostatic module report and its rebuild inputs, excluding scratch (#3329).
+!/docs/reports/modules/planing_hull/
+/docs/reports/modules/planing_hull/*
+!/docs/reports/modules/planing_hull/README.md
+!/docs/reports/modules/planing_hull/build_report.py
+!/docs/reports/modules/planing_hull/changes.json
+!/docs/reports/modules/planing_hull/index.html
+!/docs/reports/modules/planing_hull/source_register.json
+
+# Offshore resilience module report deliverables (#3308).
+!/docs/reports/modules/offshore_resilience/
+/docs/reports/modules/offshore_resilience/*
+!/docs/reports/modules/offshore_resilience/README.md
+!/docs/reports/modules/offshore_resilience/index.html
+!/docs/reports/modules/offshore_resilience/changes.json
+!/docs/reports/modules/offshore_resilience/manifest.json
 
 # Subsea trees and connectors worked example (#3342)
 !/docs/reports/modules/subsea_trees_connectors/
@@ -464,6 +553,25 @@ docs/reports/*
 !/docs/reports/modules/subsea_trees_connectors/changes.json
 !/docs/reports/modules/subsea_trees_connectors/results.json
 !/docs/reports/modules/subsea_trees_connectors/manifest.json
+# Retain the FOWT quasi-static module report and its rebuild sources (#3318).
+!/docs/reports/modules/fowt_quasi_static/
+/docs/reports/modules/fowt_quasi_static/*
+!/docs/reports/modules/fowt_quasi_static/README.md
+!/docs/reports/modules/fowt_quasi_static/build_report.py
+!/docs/reports/modules/fowt_quasi_static/changes.json
+!/docs/reports/modules/fowt_quasi_static/results.json
+!/docs/reports/modules/fowt_quasi_static/manifest.json
+!/docs/reports/modules/fowt_quasi_static/index.html
+
+# Retain the AQWA module report and its rebuild sources (#3314).
+!/docs/reports/modules/aqwa/
+/docs/reports/modules/aqwa/*
+!/docs/reports/modules/aqwa/index.html
+!/docs/reports/modules/aqwa/changes.json
+!/docs/reports/modules/aqwa/results.json
+!/docs/reports/modules/aqwa/manifest.json
+!/docs/reports/modules/aqwa/README.md
+
 # END shared module-report retention rules
 !docs/domains/cathodic_protection/reports/
 !docs/domains/cathodic_protection/reports/**
@@ -587,7 +695,7 @@ docs/domains/orcaflex/pipeline/installation/floating/24in_pipeline/monolithic/ru
 .swarm/
 
 # Windows-path directory artifacts (cross-platform path bug — WRK-364)
-# Matches dirs like: <drive>:\workspace-hub\... created on Windows and synced to Linux
+# Matches dirs like: <drive>:\folder\... created on Windows and synced to Linux
 [A-Z]:\*
 tests/outputs/
 
@@ -798,13 +906,23 @@ docs/reports/abstracted-hulls/*
 !/scripts/reports/build_parachute_module_report.py
 !/scripts/reports/build_well_tubulars_module_report.py
 !/scripts/reports/build_bemrosetta_module_report.py
+!/scripts/reports/build_aqwa_module_report.py
 !/scripts/reports/build_passing_ship_module_report.py
 !/scripts/reports/build_river_currents_module_report.py
+!/scripts/reports/build_pipelay_module_report.py
+!/scripts/reports/build_subsea_pipeline_module_report.py
 !/scripts/reports/build_pipe_cross_section_module_report.py
 !/scripts/reports/build_hipps_module_report.py
 !/scripts/reports/build_subsea_trees_connectors_module_report.py
 !/scripts/reports/build_jacket_topside_module_report.py
 !/scripts/reports/build_vertical_riser_module_report.py
+!/scripts/reports/build_structural_analysis_buckling_module_report.py
+!/scripts/reports/build_parametric_hull_analysis_module_report.py
+!/scripts/reports/build_pipe_capacity_module_report.py
+!/scripts/reports/build_fatigue_apps_module_report.py
+!/scripts/reports/module_report_kit.py
+!/scripts/reports/build_fatigue_module_report.py
+!/scripts/reports/build_offshore_resilience_module_report.py
 !/docs/reports/
 
 # Runtime state of the solver queue (docs/solver/README.md)

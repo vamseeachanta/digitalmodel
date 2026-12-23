@@ -4304,13 +4304,13 @@ families:
     body_sha256: 829a3cf4ab8aeed6b606e249bb10b416409f825a4071fbbe5d0f4d8173032ed1
   - path: &aff9050a46a src/digitalmodel/structural/pipe_capacity/custom/DNV_OS_F101/RigidPipe.py
     symbol: *a4bf0cbdc7a
-    line: 469
+    line: 495
     kind: function
     what: *a4cbd82cf2b
     signals: *ac227a1b9d3
     relation: copy
     module: structural/pipe_capacity
-    file_sha256: 2aa22fbd3033b8343b63762117979a843d704fd9b6ff5b1d35ec9fb8768f1169
+    file_sha256: 1e1a7b064cbe8f05ae597f8cba685f4664c35d333b28254dad7b72a5f6c1f060
     body_sha256: 0d647fe8175d857bb3c9d6473856afccb9dbc88c7a494dc9de026236b96f12cd
   - path: &a6fd4a39df1 src/digitalmodel/structural/pipe_capacity/custom/PipeCapacity.py
     symbol: *a2d5384007c
@@ -26917,17 +26917,17 @@ families:
     what: Evaluates a Gumbel quantile from explicit location, scale and probability.
     relation: independent
     module: drilling_riser/postprocess/extremes.py
-    file_sha256: 6e56157a945a4b45fae1f46dd88b30471dfa70b60a9f1d69a3394d78d05f3d29
-    body_sha256: e748560d4f596d31720e99791fe00b36d5ce972f3f91caeba0d5f2a46426dc6d
+    file_sha256: 2121411e3ccfd5eadacd858086879339e9d57b4633b8bb39865c12366b7ea4f4
+    body_sha256: 1ac64c3fc2f56028fc51c566f3ab74b1725963c19a6346b14ba9c3c482c7ae82
     signals: []
   - path: src/digitalmodel/drilling_riser/postprocess/extremes.py
     symbol: gumbel_fit
-    line: 117
+    line: 122
     kind: function
     what: Fits maxima or sign-transformed minima and estimates confidence bounds.
     relation: independent
     module: drilling_riser/postprocess/extremes.py
-    file_sha256: 6e56157a945a4b45fae1f46dd88b30471dfa70b60a9f1d69a3394d78d05f3d29
+    file_sha256: 2121411e3ccfd5eadacd858086879339e9d57b4633b8bb39865c12366b7ea4f4
     body_sha256: 60620ad75b031880b1c5a1572ef6e7e45fb64ebd3b379ca11ea1a049cc2a8006
     signals: []
   - path: src/digitalmodel/orcawave/motion_statistics.py
@@ -27390,37 +27390,37 @@ families:
     what: Routes anchor-capacity configuration to pure calculators.
     relation: delegate
     module: geotechnical/cfg_workflows.py
-    file_sha256: 14badfb7fecb77ad0ac68493c215b897238a4089aea25c7005d578a206b4bbf2
-    body_sha256: fd547dfdd35ea83dc0cd63c31fd2cf30597f013560b12df870f90125b04a7491
+    file_sha256: 12aa8b4aaa0744aa80b46a6fba29286fbe9a8a416ce678501e9c95e12e5cfe68
+    body_sha256: 1b71a8cb44843bba91351a52ded6c7c0f45b1bb5bd2074c2a5abfd843c4ad6c2
     signals: []
   - path: src/digitalmodel/geotechnical/cfg_workflows.py
     symbol: PileCapacityWorkflow.router
-    line: 121
+    line: 130
     kind: function
     what: Routes pile-capacity configuration to pure calculators.
     relation: delegate
     module: geotechnical/cfg_workflows.py
-    file_sha256: 14badfb7fecb77ad0ac68493c215b897238a4089aea25c7005d578a206b4bbf2
+    file_sha256: 12aa8b4aaa0744aa80b46a6fba29286fbe9a8a416ce678501e9c95e12e5cfe68
     body_sha256: 74fa2ae179af3378fb270a127e1f5190521c3f5d3227f753b60a3e1de57279c4
     signals: []
   - path: src/digitalmodel/geotechnical/cfg_workflows.py
     symbol: MudmatBearingCapacityWorkflow.router
-    line: 221
+    line: 230
     kind: function
     what: Routes foundation-capacity configuration to the mudmat calculator.
     relation: delegate
     module: geotechnical/cfg_workflows.py
-    file_sha256: 14badfb7fecb77ad0ac68493c215b897238a4089aea25c7005d578a206b4bbf2
+    file_sha256: 12aa8b4aaa0744aa80b46a6fba29286fbe9a8a416ce678501e9c95e12e5cfe68
     body_sha256: 0672ad6dba8789d8b8147f7aa1a6e1dad54291e90fcb51ff27a09ad0fb693717
     signals: []
   - path: src/digitalmodel/geotechnical/cfg_workflows.py
     symbol: LiquefactionWorkflow.router
-    line: 316
+    line: 325
     kind: function
     what: Routes soil-layer configuration to liquefaction screening.
     relation: delegate
     module: geotechnical/cfg_workflows.py
-    file_sha256: 14badfb7fecb77ad0ac68493c215b897238a4089aea25c7005d578a206b4bbf2
+    file_sha256: 12aa8b4aaa0744aa80b46a6fba29286fbe9a8a416ce678501e9c95e12e5cfe68
     body_sha256: 60079031f10d394116eebaa26f5953b8312483132bab33b6cca6e6fd64ea43b8
     signals: []
   - path: src/digitalmodel/geotechnical/workflow.py
@@ -27482,7 +27482,7 @@ families:
     what: Converts explicit noncohesive thresholds into shear and friction-velocity thresholds; does not predict scour.
     relation: independent
     module: geotechnical/scour.py
-    file_sha256: e991c3e6a8f55ad03006a115ae7e75a500e406a664187084d783640f592f8d78
+    file_sha256: 2128a61012e6323f3f30b03d744360757f9f0ff28ea2413bc0fbbcfe2d54d458
     body_sha256: 23615bab66828529b10f25e57b748aaebd525392b2a8071f91601b51dcb10470
     signals: []
   - path: src/digitalmodel/geotechnical/scour.py
@@ -27492,7 +27492,7 @@ families:
     what: Evaluates the existing pipeline equilibrium-scour screen with burial adjustment.
     relation: independent
     module: geotechnical/scour.py
-    file_sha256: e991c3e6a8f55ad03006a115ae7e75a500e406a664187084d783640f592f8d78
+    file_sha256: 2128a61012e6323f3f30b03d744360757f9f0ff28ea2413bc0fbbcfe2d54d458
     body_sha256: 9428fbcc7de4c1df9c59ebf9065ddd06ae2cf79c091c7d4b4786338765c80aa2
     signals: []
   - path: src/digitalmodel/geotechnical/scour.py
@@ -27502,7 +27502,7 @@ families:
     what: Evaluates the existing monopile equilibrium-scour screen.
     relation: independent
     module: geotechnical/scour.py
-    file_sha256: e991c3e6a8f55ad03006a115ae7e75a500e406a664187084d783640f592f8d78
+    file_sha256: 2128a61012e6323f3f30b03d744360757f9f0ff28ea2413bc0fbbcfe2d54d458
     body_sha256: f6664d99cbb93559738abcfafd0a61f26ee7991b0aaf38882c460a32586621ae
     signals: []
   - path: src/digitalmodel/geotechnical/scour.py
@@ -27512,7 +27512,7 @@ families:
     what: Screens maximum local scour at a single circular pier using HEC-18; marine use is limited to steady-current screening.
     relation: independent
     module: geotechnical/scour.py
-    file_sha256: e991c3e6a8f55ad03006a115ae7e75a500e406a664187084d783640f592f8d78
+    file_sha256: 2128a61012e6323f3f30b03d744360757f9f0ff28ea2413bc0fbbcfe2d54d458
     body_sha256: a0d679251ff184ae8331326472b4ee3fcc7a5659123236957374cd58124b4ff5
     signals: []
   - path: src/digitalmodel/geotechnical/scour.py
@@ -27522,17 +27522,27 @@ families:
     what: Evaluates the existing simplified rock-armour thickness screen.
     relation: independent
     module: geotechnical/scour.py
-    file_sha256: e991c3e6a8f55ad03006a115ae7e75a500e406a664187084d783640f592f8d78
+    file_sha256: 2128a61012e6323f3f30b03d744360757f9f0ff28ea2413bc0fbbcfe2d54d458
     body_sha256: e4845f9e5d77acce8d253d4d1ec3ea4a73e6a556d87492c9310668a597e9e4c4
+    signals: []
+  - path: src/digitalmodel/geotechnical/scour.py
+    symbol: post_scour_vertical_stress_kpa
+    line: 514
+    kind: function
+    what: Vertical effective stress at the pile face below general scour or a conical local scour hole (Boussinesq surcharge); does not predict scour depth.
+    relation: independent
+    module: geotechnical/scour.py
+    file_sha256: 2128a61012e6323f3f30b03d744360757f9f0ff28ea2413bc0fbbcfe2d54d458
+    body_sha256: 46a7f13c2bef28886e5fef3b4644bbfcad7ac3f43ee74a9de92973bfd318310b
     signals: []
   - path: src/digitalmodel/geotechnical/cfg_workflows.py
     symbol: ScourWorkflow.router
-    line: 185
+    line: 194
     kind: function
     what: Routes configuration to pipeline and monopile scour calculators and records results.
     relation: delegate
     module: geotechnical/cfg_workflows.py
-    file_sha256: 14badfb7fecb77ad0ac68493c215b897238a4089aea25c7005d578a206b4bbf2
+    file_sha256: 12aa8b4aaa0744aa80b46a6fba29286fbe9a8a416ce678501e9c95e12e5cfe68
     body_sha256: 327c48b3d1dca144be65f4fb3ee8b343e68f5cd3ff31d4133a1f56924ef345f3
     signals: []
   identical_groups: []
@@ -27544,7 +27554,7 @@ families:
   - search: constants_or_keys
     matching_files: 1
   reconciliation:
-    matched_definitions: 9
+    matched_definitions: 10
     unresolved_definitions: 0
   coverage_reason: Only the listed source paths were inspected; name reconciliation does not establish semantic completeness.
 - id: pipelay-screening
@@ -49865,8 +49875,8 @@ rejected_candidates:
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *a6849727743
-  symbol: OrcaWaveMCPServer._setup_lifecycle
-  line: 133
+  symbol: OrcaWaveMCPServer._lifespan
+  line: 137
   families:
   - *a39dabc73ba
   disposition: needs_review

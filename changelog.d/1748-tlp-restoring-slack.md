@@ -1,0 +1,1 @@
+- TLP helpers add the horizontal restoring force and vertical tendon force at an offset for a supplied total tension, and a tendon slack screen of a tension record against minimum tension > 0 N (#1748).

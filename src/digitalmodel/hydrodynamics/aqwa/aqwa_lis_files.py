@@ -265,7 +265,8 @@ class AqwaLISFiles:
                         axis=1,
                     )
 
-            return df
+        # Returned for both flag states: a disabled transform keeps the frame.
+        return df
 
     def save_to_csv(self, df, result_item, cfg, input_file):
         save_csv = result_item.get("save_csv", True)

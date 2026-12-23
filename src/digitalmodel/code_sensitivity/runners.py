@@ -373,8 +373,9 @@ def cp_iso_15589_2(inputs: Mapping[str, Any]) -> CodeRun:
                                       iso.ANODE_UTILIZATION_FACTOR)
     return CodeRun(mass, None, _anode_steps(density, iso.ANODE_CAPACITY_ALZNI, iso.ANODE_UTILIZATION_FACTOR),
                    "cathodic_protection.iso_15589_2 module constants IM, ANODE_CAPACITY_ALZNI, ANODE_UTILIZATION_FACTOR",
-                   ("The module's ISO 15589-2 constants are not those of the 2004 edition (digitalmodel issue 4276); "
-                    "the row shows what the module computes.",))
+                   ("Capacity 2500 A-h/kg is ISO 15589-2:2004 Table 4 and utilisation 0.90 is 7.4 (sled anode). "
+                    "The mean current density 100 mA/m2 is not the 2004 edition's Fig. 2 value (about 85 mA/m2 "
+                    "at 10 degC, upper curve; digitalmodel issue 4276); the row shows what the module computes.",))
 
 
 def wind_basis(label):

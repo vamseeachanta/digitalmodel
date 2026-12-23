@@ -241,3 +241,37 @@ def test_burst_requires_positive_inside_diameter():
     """API RP 1111 §4.3.1 logarithm requires D - 2t > 0."""
     with pytest.raises(ValueError, match="inside diameter"):
         api_burst_pressure(0.0625, 0.03125, PipeMaterial("X65", 448.16, 530.9))
+
+
+# Fail-open audit 2026-12-22: with t >= D/2 the t/D terms inflated p_c and p_p,
+# so a 3000 m case that fails at t = 20.6 mm passed at t = D (utilisation 0.0036).
+from digitalmodel.subsea.pipeline import pipeline_pressure as _pp  # noqa: E402
+
+_D_AUDIT = 0.3239
+
+
+@pytest.mark.parametrize("t", [_D_AUDIT / 2.0, _D_AUDIT, 1.0])
+@pytest.mark.parametrize("call", [
+    lambda t: _pp.api_collapse_pressure(_D_AUDIT, t, 450.0),
+    lambda t: _pp.api_propagating_buckle_pressure(_D_AUDIT, t, 450.0),
+    lambda t: _pp.api_external_collapse_check(3000.0, _D_AUDIT, t, 450.0),
+    lambda t: _pp.api_propagating_buckle_check(3000.0, _D_AUDIT, t, 450.0),
+    lambda t: _pp.api_transition_water_depth(_D_AUDIT, t, 450.0),
+    lambda t: _pp.api_arrestor_limit(_D_AUDIT, t, 450.0),
+])
+def test_wall_of_half_diameter_or_more_is_refused(call, t):
+    with pytest.raises(ValueError, match="less than D/2"):
+        call(t)
+
+
+@pytest.mark.parametrize("D, t", [(-_D_AUDIT, 0.0206), (_D_AUDIT, -0.0206), (float("nan"), 0.0206)])
+def test_propagating_buckle_pressure_refuses_bad_geometry(D, t):
+    """A negative D used to return a complex pressure; NaN returned NaN."""
+    with pytest.raises(ValueError):
+        _pp.api_propagating_buckle_pressure(D, t, 450.0)
+
+
+def test_valid_wall_still_fails_at_depth():
+    res = _pp.api_propagating_buckle_check(3000.0, _D_AUDIT, 0.0206, 450.0)
+    assert res["pass"] is False
+    assert res["utilization"] > 1.0
