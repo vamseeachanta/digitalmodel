@@ -5,9 +5,13 @@
   relative to the table's own heading and +y convention and assumes a hull
   symmetric about its centreline. A table with any sample between 180 and
   360 deg is read directly; a 360 row that differs from the 0 row with no other
-  port sample raises `ValueError`. Callers that negated CY/CM themselves for
-  such headings must remove that correction. `OCIMFCoefficients.heading` is now
-  the wrapped requested heading and the new `table_heading` is the lookup angle.
+  port sample raises `ValueError`, as do port samples at some displacements
+  only. Callers that negated CY/CM themselves for such headings must remove
+  that correction. Full 0-360 tables were previously folded to 360 - h, so
+  their port rows were ignored; they now take effect, and workarounds for the
+  old fold must be removed. `OCIMFCoefficients.heading` is now
+  the wrapped requested heading and the new `table_heading` is the lookup angle
+  after clamping to the table's heading range.
   `calculate_total_forces` reports wind coefficients at the wind heading and
   current coefficients at the current heading (`wind_coefficients`,
   `current_coefficients` added).

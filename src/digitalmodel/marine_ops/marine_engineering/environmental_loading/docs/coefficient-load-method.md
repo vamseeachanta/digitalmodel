@@ -58,6 +58,13 @@ When it applies:
   port data and is read directly, without mirroring.
 - A 360 row that differs from the 0 row, with no other port sample, is
   ambiguous and is rejected with `ValueError`.
+- Port samples must cover every displacement or none. A table with port
+  samples at some displacements only is rejected with `ValueError`, because
+  interpolation across displacements cannot mix mirrored and directly read
+  samples.
+- `table_heading` is the angle actually used: a heading outside the table's
+  range is clamped to it (with a warning), and `table_heading` records the
+  clamped angle while `heading` keeps the request.
 - An asymmetric hull or load (for example an offset superstructure) does not
   satisfy the symmetry assumption; supply a full 0–360 table for it.
 
@@ -67,7 +74,16 @@ for port headings. A caller that negated `CY`/`CM` itself for headings above
 reversed twice. Example: wind 30 m/s at 315 degrees, `rho = 1.225`,
 lateral area 5,000 m², `CY(45) = 0.25`: the database now gives
 `Fy = -551.25 × 5,000 × 0.25 = -689,062.5 N`; applying the old correction
-again gives `+689,062.5 N`. Callers using full 0–360 tables are unaffected.
+again gives `+689,062.5 N`.
+
+Full 0–360 tables are also affected. Before #5974 the database folded every
+heading above 180 to `360 - h` even when the table held port rows, so those
+rows were never used. Port rows now take effect. Example: a table whose
+315-degree row has `CYw = -0.50` and whose 45-degree row has `CYw = 0.25` gave
+`+0.25` at 315 degrees, `Fy = 551.25 × 5,000 × 0.25 = +689,062.5 N`; it now
+gives `-0.50`, `Fy = 551.25 × 5,000 × -0.50 = -1,378,125 N`. A caller that
+kept a manual negation for the old fold gets `+1,378,125 N`. Users of full
+tables should remove any workaround for the old fold.
 
 `calculate_total_forces` reports the coefficients each load used:
 `coefficients` holds the wind fields at the wind heading and the current
