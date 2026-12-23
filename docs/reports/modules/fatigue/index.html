@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Structural fatigue module analysis</title><style>
+
+:root{
+
+  --ground:#eef3fa; --panel:#ffffff; --panel-2:#f3f6fc; --edge:#dbe4f0;
+
+  --ink:#13233f; --muted:#5b6b86; --faint:#8593ab; --grid:rgba(19,35,63,.09);
+
+  --brand:#0b3d91; --accent:#0f8a7e;
+
+  --go:#12905a; --caution:#c07d12; --nogo:#d8443f;
+
+  --shadow:0 1px 2px rgba(19,35,63,.06), 0 10px 26px rgba(19,35,63,.09);
+  --r:12px; --wrap:1240px;
+}
+
+@media (prefers-color-scheme: dark){
+  :root{
+    --ground:#0b1826; --panel:#10222f; --panel-2:#16293733; --edge:rgba(120,160,190,.17);
+    --ink:#e6eef6; --muted:#93a8bd; --faint:#66809a; --grid:rgba(140,170,200,.12);
+    --brand:#84a9e8; --accent:#3fb6c9;
+    --go:#2fce8f; --caution:#f4b93a; --nogo:#ff6b6b;
+    --shadow:0 1px 0 rgba(255,255,255,.03), 0 12px 30px rgba(0,0,0,.4);
+  }
+}
+
+
+:root[data-theme="light"]{
+  --ground:#eef3fa; --panel:#ffffff; --panel-2:#f3f6fc; --edge:#dbe4f0;
+  --ink:#13233f; --muted:#5b6b86; --faint:#8593ab; --grid:rgba(19,35,63,.09);
+  --brand:#0b3d91; --accent:#0f8a7e;
+  --go:#12905a; --caution:#c07d12; --nogo:#d8443f;
+  --shadow:0 1px 2px rgba(19,35,63,.06), 0 10px 26px rgba(19,35,63,.09);
+}
+:root[data-theme="dark"]{
+  --ground:#0b1826; --panel:#10222f; --panel-2:#16293733; --edge:rgba(120,160,190,.17);
+  --ink:#e6eef6; --muted:#93a8bd; --faint:#66809a; --grid:rgba(140,170,200,.12);
+  --brand:#84a9e8; --accent:#3fb6c9;
+  --go:#2fce8f; --caution:#f4b93a; --nogo:#ff6b6b;
+  --shadow:0 1px 0 rgba(255,255,255,.03), 0 12px 30px rgba(0,0,0,.4);
+}
+
+
+:root{
+  --navy:var(--brand);  --teal:var(--accent);
+  --line:var(--edge);   --soft:var(--panel-2);  --bg:var(--ground);
+  --mut:var(--muted);   --good:var(--go);  --warn:var(--caution);  --red:var(--nogo);
+}
+
+
+*{box-sizing:border-box}
+body{
+  margin:0; background:var(--ground); color:var(--ink);
+  font-family:-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+  line-height:1.55; -webkit-font-smoothing:antialiased;
+}
+.mono{font-family:ui-monospace,"SF Mono","Cascadia Code",Menlo,Consolas,monospace; font-variant-numeric:tabular-nums}
+.lbl{font-size:10.5px; letter-spacing:.14em; text-transform:uppercase; color:var(--muted); font-weight:600}
+
+
+a.brandmark{text-decoration:none; color:inherit; display:inline-flex; align-items:center; border-radius:6px}
+a.brandmark:hover .lbl{color:var(--ink)}
+a.brandmark:focus-visible{outline:2px solid var(--accent); outline-offset:3px}
+
+
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible{
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+.sr-only{
+  position:absolute !important; width:1px; height:1px; padding:0; margin:-1px;
+  overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; border:0;
+}
+
+
+
+*{box-sizing:border-box} body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:var(--ink);line-height:1.6;margin:0;background:var(--bg);}
+.wrap{max-width:920px;margin:0 auto;padding:0 24px 80px;background:#fff;box-shadow:0 0 40px rgba(0,0,0,.04);}
+header{border-bottom:3px solid var(--accent);padding:38px 0 22px;margin-bottom:8px}
+.kicker{text-transform:uppercase;letter-spacing:.12em;font-size:.72rem;color:var(--accent);font-weight:700}
+h1{font-size:1.8rem;line-height:1.2;margin:.3em 0 .15em} h2{font-size:1.25rem;margin:2.2em 0 .6em;padding-bottom:.3em;border-bottom:1px solid var(--line)}
+h3{font-size:1.02rem;margin:1.4em 0 .4em;color:var(--accent)} .sub{color:var(--mut);font-size:.95rem}
+.badge{display:inline-block;background:var(--good);color:#fff;font-weight:700;font-size:.8rem;padding:5px 12px;border-radius:4px}
+.meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:20px 0}
+.meta div{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:10px 12px}
+.meta b{display:block;font-size:.68rem;text-transform:uppercase;letter-spacing:.06em;color:var(--mut)} .meta span{font-size:.95rem;font-weight:600}
+table{width:100%;border-collapse:collapse;margin:14px 0;font-size:.9rem} th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line)}
+th{background:var(--bg);font-size:.74rem;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)} td.good{color:var(--good);font-weight:700} td.warn{color:var(--warn);font-weight:700}
+figure{margin:18px 0;text-align:center} figure img{max-width:100%;border:1px solid var(--line);border-radius:6px} figcaption{font-size:.84rem;color:var(--mut);margin-top:8px}
+.eq{background:var(--bg);border-left:3px solid var(--accent);padding:10px 16px;margin:12px 0;font-family:'Cambria Math',Georgia,serif;font-size:1.05rem;overflow-x:auto}
+.callout{background:#eef6fb;border:1px solid #cce3f0;border-radius:8px;padding:14px 18px;margin:16px 0} .callout.key{background:#eefaf2;border-color:#bfe6cd}
+code{background:var(--bg);padding:1px 6px;border-radius:4px;font-size:.88em} footer{margin-top:40px;padding-top:18px;border-top:1px solid var(--line);font-size:.82rem;color:var(--mut)}
+.refs li{font-size:.86rem;margin:.35em 0}</style></head>
+<body class="hs-doc"><main class="wrap">
+<header><h1>Structural fatigue module analysis</h1><p>S-N curves, rainflow counting, Miner damage and narrow-band spectral damage</p></header>
+<nav aria-label="Evidence"><a href="results.json">Canonical results</a> · <a href="manifest.json">Byte manifest</a> · <a href="README.md">Rebuild instructions</a> · <a href="#changes-panel">Change history</a></nav>
+<h2 id="s1">1. Summary</h2>
+<p>The public functions of <code>structural/fatigue</code> reproduce independent hand values for every number in this report: a synthetic power-law S-N curve [H1], ASTM E1049 rainflow counting of a seven-point history [H2], Palmgren-Miner damage 1.000000e-05 [H3], the Goodman mean-stress correction [H4] and the closed-form narrow-band (Rayleigh) damage rate 1.452980e-10 1/s [H5]. One open finding (F1, section 8): with the default cycle cap the single-slope forward and inverse curve functions disagree. Standard S-N tables, thickness rules and physical validation are NOT_EVALUATED.</p>
+<h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody><tr><td>A</td><td>2026-12-22</td><td>Initial module report for #3321: public API inventory, a synthetic S-N, rainflow, Miner and narrow-band worked example checked against hand calculations, open finding F1 on the single-slope cycle cap.</td></tr></tbody></table>
+<h2 id="s2">2. Context and scope</h2>
+<p>Reviewed source revision: <code>7b434eb4ded08a52c121bd37975f2119a723cb2c</code>. The package supplies S-N curve models and libraries, rainflow counting, linear and nonlinear damage accumulation and frequency-domain damage methods. Report scope is the four calculation modules below; the plotting, sweep, worked-example, reliability and report-writer modules are listed in the knowledge pack [A] and are not exercised here. Value checks of the rainflow and spectral methods against published examples are in the module test suite (#4813, #4970).</p><table><thead><tr><th>Source</th><th>Public functions and classes (parameters)</th><th>Inputs → outputs and units</th></tr></thead><tbody><tr><td><a href="../../../../src/digitalmodel/structural/fatigue/sn_curves.py">sn_curves</a></td><td><code>MaterialProperties [line 48]<br>SNPoint [line 59]<br>SNCurveBase [line 66]<br>SNCurveBase.get_allowable_cycles(stress_range) [line 78]<br>SNCurveBase.get_stress_range(cycles) [line 83]<br>PowerLawSNCurve [line 91]<br>PowerLawSNCurve.knee_stress() [line 165]<br>PowerLawSNCurve.get_allowable_cycles(stress_range) [line 171]<br>PowerLawSNCurve.get_stress_range(cycles) [line 206]<br>BilinearSNCurve [line 239]<br>BilinearSNCurve.get_allowable_cycles(stress_range) [line 299]<br>BilinearSNCurve.get_stress_range(cycles) [line 317]<br>StandardSNCurves [line 339]<br>StandardSNCurves.register_custom_curve(name, A, m, fatigue_limit, cutoff_cycles, A2, m2, knee_cycles) [line 536]<br>StandardSNCurves.get_dnv_c203_curve(curve_class, environment, material) [line 580]<br>StandardSNCurves.get_curve(standard, curve_class, material) [line 637]<br>StandardSNCurves.get_multislope_curve(standard, curve_class, material) [line 697]<br>StandardSNCurves.list_curves(standard) [line 742]<br>MeanStressCorrection [line 766]<br>MeanStressCorrection.goodman(stress_amplitude, mean_stress, ultimate_strength) [line 774]<br>MeanStressCorrection.gerber(stress_amplitude, mean_stress, ultimate_strength) [line 800]<br>MeanStressCorrection.soderberg(stress_amplitude, mean_stress, yield_strength) [line 826]<br>MeanStressCorrection.walker(stress_amplitude, mean_stress, ultimate_strength, gamma) [line 852]<br>ThicknessCorrection [line 898]<br>ThicknessCorrection.apply_thickness_effect(base_curve, actual_thickness, reference_thickness, thickness_exponent) [line 906]<br>SNDataFitting [line 970]<br>SNDataFitting.fit_power_law(test_data, stress_col, cycles_col) [line 978]<br>plot_sn_curve(curve, cycles_range, n_points, log_scale) [line 1059]<br>get_dnv_curve(curve_class, thickness) [line 1110]<br>get_api_curve(curve_class) [line 1125]<br>get_bs_curve(curve_class) [line 1130]</code></td><td>stress range MPa ↔ allowable cycles; A in MPa^m; thickness mm</td></tr><tr><td><a href="../../../../src/digitalmodel/structural/fatigue/rainflow.py">rainflow</a></td><td><code>RainflowParameters [line 44]<br>CycleStatistics [line 54]<br>RainflowCounter [line 92]<br>RainflowCounter.count_cycles(time_series, time_array) [line 112]<br>RainflowCounter.create_histogram(n_bins, range_limits) [line 340]<br>RainflowCounter.extract_cycles_with_means(time_series, extract_means) [line 389]<br>RainflowBatch [line 458]<br>RainflowBatch.process_files(file_paths, data_column, time_column) [line 471]<br>RainflowBatch.get_combined_cycles() [line 541]<br>rainflow_count(time_series, gate_value, gate_type) [line 575]<br>rainflow_with_means(time_series) [line 601]</code></td><td>stress or load history (any unit) → ranges, means and counts (half cycles 0.5)</td></tr><tr><td><a href="../../../../src/digitalmodel/structural/fatigue/damage_accumulation.py">damage_accumulation</a></td><td><code>LoadCycle [line 42]<br>DamageState [line 53]<br>DamageAccumulationBase [line 71]<br>DamageAccumulationBase.calculate_damage(cycles, sn_curve) [line 79]<br>DamageAccumulationBase.reset_history() [line 86]<br>LinearDamageAccumulation [line 91]<br>LinearDamageAccumulation.calculate_damage(cycles, sn_curve) [line 118]<br>ModifiedMinersRule [line 275]<br>ModifiedMinersRule.calculate_damage(cycles, sn_curve) [line 308]<br>NonlinearDamageAccumulation [line 376]<br>NonlinearDamageAccumulation.calculate_damage(cycles, sn_curve) [line 401]<br>CriticalPlaneAnalysis [line 587]<br>CriticalPlaneAnalysis.calculate_equivalent_stress(stress_tensor_history, material_constants) [line 608]<br>compare_damage_methods(cycles, sn_curve, methods) [line 672]</code></td><td>cycle table (range MPa, count) and S-N curve → damage (dimensionless)</td></tr><tr><td><a href="../../../../src/digitalmodel/structural/fatigue/frequency_domain.py">frequency_domain</a></td><td><code>SpectralMoments [line 65]<br>FrequencyDomainResult [line 79]<br>FrequencyDomainBase [line 90]<br>FrequencyDomainBase.calculate_damage_rate(frequency, psd, sn_curve) [line 97]<br>NarrowBandMethod [line 290]<br>NarrowBandMethod.calculate_damage_rate(frequency, psd, sn_curve) [line 301]<br>DirlikMethod [line 342]<br>DirlikMethod.calculate_damage_rate(frequency, psd, sn_curve) [line 353]<br>TovoBenasciuttiMethod [line 420]<br>TovoBenasciuttiMethod.calculate_damage_rate(frequency, psd, sn_curve) [line 431]<br>SingleMomentMethod [line 474]<br>SingleMomentMethod.calculate_damage_rate(frequency, psd, sn_curve) [line 484]<br>ResponsePSDCalculator [line 522]<br>ResponsePSDCalculator.calculate_response_psd(input_frequency, input_psd, transfer_function, response_frequency) [line 532]<br>ResponsePSDCalculator.sdof_transfer_function(frequency, natural_frequency, damping_ratio) [line 612]<br>ResponsePSDCalculator.mdof_transfer_function(frequency, modal_frequencies, modal_damping, mode_shapes) [line 641]<br>compare_frequency_methods(frequency, psd, sn_curve) [line 682]</code></td><td>frequency Hz and one-sided PSD MPa²/Hz → moments, rate Hz, damage 1/s, life s</td></tr></tbody></table>
+<h2 id="s3">3. Input basis</h2>
+<p>All inputs are synthetic and chosen so every result is a short closed form. No standard curve, no measured history and no licensed table is used.</p><table><thead><tr><th>Input</th><th>Value and units</th><th>Basis</th></tr></thead><tbody><tr><td>S-N curve N = A S^−m</td><td>A = 10¹² MPa³, m = 3, no fatigue limit, cap removed (cutoff_cycles = ∞)</td><td>Synthetic</td></tr><tr><td>Stress history</td><td>0, 100, −100, 50, −50, 100, 0 MPa</td><td>Synthetic</td></tr><tr><td>Goodman probe</td><td>amplitude 50 MPa, mean 100 MPa, ultimate strength 500 MPa</td><td>Synthetic</td></tr><tr><td>Response PSD</td><td>100 MPa²/Hz, flat from 0.1 Hz to 0.2 Hz, 2001 points</td><td>Synthetic</td></tr><tr><td>Cap probe (F1)</td><td>same curve with the default cutoff_cycles = 10⁷; stress range 10 MPa</td><td>Synthetic</td></tr></tbody></table><p class="caption">Table 3.1. Synthetic inputs.</p>
+<h2 id="s4">4. Method</h2>
+<p>[S] N = A S^−m. [R] Rainflow counting by the three-point rule of ASTM E1049-85, section 5.4.4, with residue half cycles counted 0.5. [D] Palmgren-Miner D = Σ nᵢ/Nᵢ. [S] Modified Goodman S_a,eq = S_a/(1 − S_m/S_u). [F] Spectral moments use circular frequency with a PSD per hertz: mₙ = ∫ (2πf)ⁿ G(f) df; ν0 = √(m2/m0)/(2π); the narrow-band rate takes Rayleigh-distributed ranges of scale 2√m0, giving D/T = ν0 (2√(2 m0))^m Γ(1 + m/2)/A (Bendat 1964; Wirsching and Light 1980).</p>
+<h2 id="s5">5. Worked calculation</h2>
+<p>[H1] N(100) = 10¹²/10⁶ = 10⁶; N(200) = 10¹²/(8 × 10⁶) = 1.25 × 10⁵; S(10⁶) = (10¹²/10⁶)^(1/3) = 100 MPa.</p><p>[H2] Reversals 0, 100, −100, 50, −50, 100, 0. The first triple gives range 200 ≥ 100 with the start inside, so 0→100 is a half cycle of 100. 50→−50 closes a full cycle of 100. Then 100, −100, 100 gives a half cycle of 200 including the start. The residue −100, 100, 0 gives half cycles of 200 and 100. Totals: 2 cycles of 100 MPa and 1 cycle of 200 MPa.</p><p>[H3] D = 2/10⁶ + 1/(1.25 × 10⁵) = 2 × 10⁻⁶ + 8 × 10⁻⁶ = 10⁻⁵.</p><p>[H4] 50/(1 − 100/500) = 62.5 MPa.</p><p>[H5] m0 = 100 × 0.1 = 10 MPa²; m2/m0 = 4π² (0.2³ − 0.1³)/(3 × 0.1), so ν0 = √(0.007/0.3) = 0.152753 Hz. D/T = ν0 (2√20)³ Γ(2.5)/10¹² with Γ(2.5) = 3√π/4, giving 1.452980 × 10⁻¹⁰ 1/s and a life of 1/(D/T) s.</p>
+<h2 id="s6">6. Checks</h2>
+<p>The report test [Q] compares the delivered results and a fresh run of the public functions with H1 to H5. Tolerance is relative 1e-12 for closed forms and 1e-6 for the spectral moments, which use trapezoidal quadrature of f² over 2001 points (relative error below 1e-7). A negative control regenerates a consistent report with a wrong damage value and requires the hand checks to fail. Two clean builds must give identical bytes, equal to the committed files, and every manifest digest is read back.</p>
+<h2 id="s7">7. Results</h2>
+<p>Every cell is formatted from the canonical results; values carry 13 significant digits in <a href="results.json">results.json</a>.</p><table><thead><tr><th>Quantity</th><th>Value</th><th>Unit</th><th>Source</th></tr></thead><tbody><tr><td>N at 100 MPa</td><td>1000000.000</td><td>cycles</td><td>[S, H1]</td></tr><tr><td>N at 200 MPa</td><td>125000.000</td><td>cycles</td><td>[S, H1]</td></tr><tr><td>S at 10⁶ cycles</td><td>100.000</td><td>MPa</td><td>[S, H1]</td></tr><tr><td>Rainflow count at 100 MPa</td><td>2.000</td><td>cycles</td><td>[R, H2]</td></tr><tr><td>Rainflow count at 200 MPa</td><td>1.000</td><td>cycles</td><td>[R, H2]</td></tr><tr><td>Miner damage of the history</td><td>1.000000e-05</td><td>dimensionless</td><td>[D, H3]</td></tr><tr><td>Goodman equivalent amplitude</td><td>62.500</td><td>MPa</td><td>[S, H4]</td></tr><tr><td>Spectral moment m0</td><td>10.000</td><td>MPa²</td><td>[F, H5]</td></tr><tr><td>Zero up-crossing rate ν0</td><td>0.152753</td><td>Hz</td><td>[F, H5]</td></tr><tr><td>Narrow-band damage rate</td><td>1.452980e-10</td><td>1/s</td><td>[F, H5]</td></tr><tr><td>Narrow-band life</td><td>218.1</td><td>years</td><td>[F, H5]</td></tr></tbody></table><p class="caption">Table 7.1. Numbers in this report with their sources (section 10).</p>
+<h2 id="s8">8. Limits / NOT_EVALUATED and review findings</h2>
+<p>F1 (open, not changed). <code>PowerLawSNCurve</code> with one slope caps allowable cycles at <code>cutoff_cycles</code> (default 10⁷) even with no fatigue limit: at 10 MPa the forward call returns 10000000 cycles, not A S^−m = 10⁹. The inverse <code>get_stress_range(10⁹)</code> returns 10.000 MPa, so the two directions disagree. The cap overstates damage of small ranges by up to A S^−m / cutoff. The frequency-domain module treats the cap as intended (<code>_capped_single_slope</code>), so a change alters published damage values and needs a decision on the cut-off meaning: an infinite-life threshold at the cap stress, or a cycle cap with a matching inverse. Until then callers should pass <code>cutoff_cycles=math.inf</code> or an explicit fatigue limit, as this report does.</p><p>NOT_EVALUATED: standard S-N curve values (DNV-RP-C203, API RP 2A, BS 7608) against licensed tables; thickness and mean-stress rules against a standard; nonlinear damage methods; Dirlik and Tovo-Benasciutti against published examples (covered by #4813, not repeated here); physical validation against test data.</p>
+<h2 id="s9">9. Way forward</h2>
+<p>A decision on F1 should precede any change to the single-slope cap; a regression test of both directions should then pin the chosen meaning. Standard-curve qualification should cite edition and table for each curve before a design use.</p>
+<h2 id="s10">10. References and evidence</h2>
+<ul><li>[S] <a href="../../../../src/digitalmodel/structural/fatigue/sn_curves.py">src/digitalmodel/structural/fatigue/sn_curves.py</a>: S-N curves and mean-stress corrections.</li><li>[R] <a href="../../../../src/digitalmodel/structural/fatigue/rainflow.py">src/digitalmodel/structural/fatigue/rainflow.py</a>: rainflow counting; ASTM E1049-85 (reapproved 2017), Standard Practices for Cycle Counting in Fatigue Analysis, section 5.4.4.</li><li>[D] <a href="../../../../src/digitalmodel/structural/fatigue/damage_accumulation.py">src/digitalmodel/structural/fatigue/damage_accumulation.py</a>: Palmgren-Miner accumulation.</li><li>[F] <a href="../../../../src/digitalmodel/structural/fatigue/frequency_domain.py">src/digitalmodel/structural/fatigue/frequency_domain.py</a>: spectral moments and narrow-band damage; Bendat (1964), NASA CR-33; Wirsching and Light (1980), J. Struct. Div. ASCE 106(7).</li><li>[A] <a href="../../../../src/digitalmodel/structural/fatigue/docs/agent-pack.md">src/digitalmodel/structural/fatigue/docs/agent-pack.md</a>: module knowledge pack.</li><li>[Q] <a href="../../../../tests/reporting/test_fatigue_module_report.py">tests/reporting/test_fatigue_module_report.py</a>: hand checks, negative control, links and byte rebuild.</li><li>[H1] to [H5]: hand calculations in section 5.</li></ul>
+<p>Source register bound by the manifest:</p><ul><li><a href="../../../../src/digitalmodel/structural/fatigue/__init__.py">src/digitalmodel/structural/fatigue/__init__.py</a>; SHA-256: <code>15337d0f7106f84018a5420b914274bad3eb41f55b4892818b0855c636602ad2</code></li><li><a href="../../../../src/digitalmodel/structural/fatigue/sn_curves.py">src/digitalmodel/structural/fatigue/sn_curves.py</a>; SHA-256: <code>a6118b2d0d41aae7ccaa89a97b9e25520f82762f791c79704029593691774c0b</code></li><li><a href="../../../../src/digitalmodel/structural/fatigue/rainflow.py">src/digitalmodel/structural/fatigue/rainflow.py</a>; SHA-256: <code>348ec8ed4ef1fe9d34940879acc59653f5b665771079000194da57f7b74773ed</code></li><li><a href="../../../../src/digitalmodel/structural/fatigue/damage_accumulation.py">src/digitalmodel/structural/fatigue/damage_accumulation.py</a>; SHA-256: <code>3756b547943b0ec0f8b42f65c852c343788dbf8474e4aeefd4ddb47be377fdf6</code></li><li><a href="../../../../src/digitalmodel/structural/fatigue/frequency_domain.py">src/digitalmodel/structural/fatigue/frequency_domain.py</a>; SHA-256: <code>4709066cc0769ece38422a848f49bb25594f9386fe3a8b95ba4ddbfdee22b1b3</code></li><li><a href="../../../../src/digitalmodel/structural/fatigue/docs/agent-pack.md">src/digitalmodel/structural/fatigue/docs/agent-pack.md</a>; SHA-256: <code>c9227983e92534e908a5dc49ed01c3c5e459c59eb52634f3a2942384695c3716</code></li><li><a href="../../../../tests/reporting/test_fatigue_module_report.py">tests/reporting/test_fatigue_module_report.py</a>; SHA-256: <code>48d3f048a11c899e6f2de76704857f75b0e69345c215bf054c999667663fa737</code></li><li><a href="../../../../docs/api/_assets/brand.css">docs/api/_assets/brand.css</a>; SHA-256: <code>a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a</code></li><li><a href="../../../../docs/api/cfd/turbulent-flat-plate-verification.html">docs/api/cfd/turbulent-flat-plate-verification.html</a>; SHA-256: <code>bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25</code></li></ul>
+<details><summary>Canonical calculation data</summary><pre>{
+  &quot;allowable_cycles_100_MPa&quot;: 1000000.0,
+  &quot;allowable_cycles_200_MPa&quot;: 125000.0,
+  &quot;cap_probe&quot;: {
+    &quot;forward_cycles&quot;: 10000000.0,
+    &quot;inverse_stress_at_A_over_S_m_MPa&quot;: 10.0
+  },
+  &quot;goodman_equivalent_amplitude_MPa&quot;: 62.5,
+  &quot;inputs&quot;: {
+    &quot;cap_probe&quot;: {
+      &quot;default_cutoff_cycles&quot;: 10000000.0,
+      &quot;stress_range_MPa&quot;: 10.0
+    },
+    &quot;goodman&quot;: {
+      &quot;amplitude_MPa&quot;: 50.0,
+      &quot;mean_MPa&quot;: 100.0,
+      &quot;ultimate_MPa&quot;: 500.0
+    },
+    &quot;psd&quot;: {
+      &quot;f_high_Hz&quot;: 0.2,
+      &quot;f_low_Hz&quot;: 0.1,
+      &quot;level_MPa2_per_Hz&quot;: 100.0,
+      &quot;points&quot;: 2001
+    },
+    &quot;sn_curve&quot;: {
+      &quot;A_MPa_m&quot;: 1000000000000.0,
+      &quot;cutoff_cycles&quot;: &quot;inf&quot;,
+      &quot;fatigue_limit_MPa&quot;: 0.0,
+      &quot;m&quot;: 3.0
+    },
+    &quot;stress_history_MPa&quot;: [
+      0.0,
+      100.0,
+      -100.0,
+      50.0,
+      -50.0,
+      100.0,
+      0.0
+    ]
+  },
+  &quot;miner_cycles_processed&quot;: 3.0,
+  &quot;miner_damage&quot;: 1e-05,
+  &quot;narrow_band&quot;: {
+    &quot;damage_rate_per_s&quot;: 1.452979800586e-10,
+    &quot;life_s&quot;: 6882408135.313,
+    &quot;m0_MPa2&quot;: 10.0,
+    &quot;zero_crossing_rate_Hz&quot;: 0.1527525245291
+  },
+  &quot;rainflow&quot;: {
+    &quot;100&quot;: 2.0,
+    &quot;200&quot;: 1.0
+  },
+  &quot;stress_range_at_1e6_cycles_MPa&quot;: 100.0
+}
+</pre></details>
+<details id="changes-panel"><summary>Change history</summary><pre>[
+  {
+    &quot;change&quot;: &quot;Initial module report for #3321: public API inventory, a synthetic S-N, rainflow, Miner and narrow-band worked example checked against hand calculations, open finding F1 on the single-slope cycle cap.&quot;,
+    &quot;date&quot;: &quot;2026-12-22&quot;,
+    &quot;revision&quot;: &quot;A&quot;
+  }
+]
+</pre><a href="changes.json">Machine-readable change history</a></details>
+<script id="calculation" type="application/json">{
+  "allowable_cycles_100_MPa": 1000000.0,
+  "allowable_cycles_200_MPa": 125000.0,
+  "cap_probe": {
+    "forward_cycles": 10000000.0,
+    "inverse_stress_at_A_over_S_m_MPa": 10.0
+  },
+  "goodman_equivalent_amplitude_MPa": 62.5,
+  "inputs": {
+    "cap_probe": {
+      "default_cutoff_cycles": 10000000.0,
+      "stress_range_MPa": 10.0
+    },
+    "goodman": {
+      "amplitude_MPa": 50.0,
+      "mean_MPa": 100.0,
+      "ultimate_MPa": 500.0
+    },
+    "psd": {
+      "f_high_Hz": 0.2,
+      "f_low_Hz": 0.1,
+      "level_MPa2_per_Hz": 100.0,
+      "points": 2001
+    },
+    "sn_curve": {
+      "A_MPa_m": 1000000000000.0,
+      "cutoff_cycles": "inf",
+      "fatigue_limit_MPa": 0.0,
+      "m": 3.0
+    },
+    "stress_history_MPa": [
+      0.0,
+      100.0,
+      -100.0,
+      50.0,
+      -50.0,
+      100.0,
+      0.0
+    ]
+  },
+  "miner_cycles_processed": 3.0,
+  "miner_damage": 1e-05,
+  "narrow_band": {
+    "damage_rate_per_s": 1.452979800586e-10,
+    "life_s": 6882408135.313,
+    "m0_MPa2": 10.0,
+    "zero_crossing_rate_Hz": 0.1527525245291
+  },
+  "rainflow": {
+    "100": 2.0,
+    "200": 1.0
+  },
+  "stress_range_at_1e6_cycles_MPa": 100.0
+}
+</script>
+</main></body></html>

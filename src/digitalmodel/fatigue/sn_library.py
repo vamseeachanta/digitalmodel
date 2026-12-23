@@ -767,10 +767,25 @@ def _build_aws_curves() -> List[SNCurveRecord]:
     return out
 
 
-def _build_asme_curves() -> List[SNCurveRecord]:
-    """ASME Section VIII, Div 2 (2021) — 6 design fatigue curves.
+#: Why the ASME VIII-2 library curves refuse to run (#5621).
+_ASME_UNCONFIRMED = (
+    "ASME VIII-2 Annex 3-F is not held in readable form, so these constants "
+    "cannot be confirmed. They do not agree with themselves: the stated knee "
+    "is 1e6 cycles, but the first segment reaches the stated fatigue limit "
+    "only between 4e6 and 3e9 cycles. The Annex 3-F smooth-bar curves are in "
+    "stress amplitude, while cycles() takes stress range (a factor 2 on "
+    "stress), and they are not single power laws; no fit error is recorded. "
+    "The class names Welded-63 and Welded-40 are not confirmed as Annex 3-F "
+    "curves. Use a curve record checked against the held edition (#5621)."
+)
 
-    Annex 3-F, Figures 3-F.1 through 3-F.6.
+
+def _build_asme_curves() -> List[SNCurveRecord]:
+    """ASME Section VIII, Div 2 (2021) — 7 curves, all unconfirmed.
+
+    Labelled Annex 3-F, Figures 3-F.1 through 3-F.6, but the table holds seven
+    rows and none is checked against the source. They are kept for
+    traceability and refuse to run (:class:`UnconfirmedSNCurveError`, #5621).
     """
     data = {
         "Ferritic-110":  {"m1": 3.5, "log_a1": 13.60, "cafl": 82.7, "note": "Carbon/low-alloy ≤552 MPa UTS"},
@@ -793,6 +808,7 @@ def _build_asme_curves() -> List[SNCurveRecord]:
             n_transition=1e6,
             endurance_limit=d["cafl"],
             note=f"ASME VIII Div 2 Annex 3-F, {d['note']}",
+            unconfirmed=_ASME_UNCONFIRMED,
         ))
     return out
 
@@ -1170,7 +1186,7 @@ _ALL_BUILDERS = [
     _build_eurocode3_curves, # 14
     _build_norsok_curves,    # 14
     _build_aws_curves,       # 7
-    _build_asme_curves,      # 6
+    _build_asme_curves,      # 7 (unconfirmed)
     _build_en13445_curves,   # 8
     _build_pd5500_curves,    # 8
     _build_abs_curves,       # 7

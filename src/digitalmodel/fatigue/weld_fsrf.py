@@ -82,14 +82,15 @@ class WeldFatigueResult:
 
 
 def _curve(curve: SNCurveRecord | str) -> SNCurveRecord:
-    record = get_library_curve(curve) if isinstance(curve, str) else curve
-    if record.curve_id.startswith(UNCHECKED_CURVE_PREFIX):
+    curve_id = curve if isinstance(curve, str) else curve.curve_id
+    # Checked before the library lookup, which refuses these curves too.
+    if curve_id.startswith(UNCHECKED_CURVE_PREFIX):
         raise WeldFactorInputError(
-            f"{record.curve_id}: the ASME VIII-2 library curves are not yet checked "
+            f"{curve_id}: the ASME VIII-2 library curves are not yet checked "
             "against the source (constants, amplitude or range, fit error); pass a "
             "curve record whose source has been checked (#5621)."
         )
-    return record
+    return get_library_curve(curve) if isinstance(curve, str) else curve
 
 
 def weld_fatigue_life(

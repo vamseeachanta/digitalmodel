@@ -1,32 +1,38 @@
 source_type: standard
 source_description: "ISO 15589-2 offshore pipeline cathodic protection calculations with temperature-dependent current density"
 extracted_date: "2026-03-16"
-revised_date: "2026-09-25"
+revised_date: "2026-12-22"
 revision_note: >-
   #2213: the anode-resistance example (0.4785 ohm) was produced by the earlier
   ln(2L/r) - 0.5 expression, which is in neither ISO 15589-2 Annex A nor
   DNV-RP-B401 Table 10-7 (review 2026-09-24, #2211). It is re-derived from the
   long slender stand-off formula; the anode-output example that took that
   resistance as input is updated to match.
+  #4276: the references no longer cite Table 1 for current densities, section
+  5.2 for potentials or section 7.3 for temperature interpolation. Potentials
+  are cited to ISO 15589-2:2004 Table 1 / 6.2.2; the 150/200 mA/m2 densities
+  and their interpolation are the module basis. Sections 8.2-8.5 of the 2004
+  edition cover anode manufacture; coating breakdown is cited to 6.5 and the
+  other design steps carry no clause locator. No expected value changes.
 legal_scan_passed: true
 category: "cathodic_protection"
 subcategory: "offshore_pipeline"
 equations:
   - name: "Temperature-Interpolated Initial Current Density"
     latex: "i_c = 150 + 50 \\cdot \\frac{\\max(0,\\, 15 - T)}{15 - 7}"
-    description: "Initial current density interpolated between warm (150 mA/m2) and cold (200 mA/m2) per ISO 15589-2 Table 1"
+    description: "Initial current density interpolated between warm (150 mA/m2) and cold (200 mA/m2) (module basis; not an ISO 15589-2:2004 rule, whose Table 1 holds potential criteria, #4276)"
   - name: "Coating Breakdown Factor"
     latex: "f_c(t) = f_{ci} + (f_{cf} - f_{ci}) \\cdot \\frac{t}{T_{design}}"
-    description: "Linear interpolation of coating breakdown factor per ISO 15589-2 section 8.2"
+    description: "Linear interpolation of coating breakdown factor per ISO 15589-2:2004 6.5"
   - name: "Pipeline Current Demand"
     latex: "I_c = \\pi D L f_c i_c"
-    description: "Current demand for a coated pipeline section per ISO 15589-2 section 8.3"
+    description: "Current demand for a coated pipeline section (no clause locator verified)"
   - name: "Slender Stand-off Anode Resistance"
     latex: "R_a = \\frac{\\rho}{2\\pi L_a} \\left( \\ln\\frac{4L_a}{r_a} - 1 \\right)"
     description: "Long slender stand-off anode (L >= 4r) per ISO 15589-2 Annex A / DNV-RP-B401 Table 10-7"
   - name: "Anode Mass Requirement"
     latex: "M_a = \\frac{I_{mean} \\cdot T \\cdot 8760}{\\varepsilon \\cdot u_f}"
-    description: "Total anode mass requirement per ISO 15589-2 section 8.5"
+    description: "Total anode mass requirement (no clause locator verified)"
 inputs:
   - name: "Pipeline outer diameter"
     symbol: "D"
@@ -51,21 +57,21 @@ outputs:
     test_expected: 22.90
     tolerance: 0.1
 worked_examples:
-  - description: "Warm water initial current density (T=20 degC, above 15 degC threshold)"
+  - description: "Warm water initial current density, module basis (T=20 degC, above 15 degC threshold)"
     inputs:
       T_seawater_C: 20.0
     outputs:
       current_density_mA_m2: 150.0
     tolerance: 0.0
     use_as_test: true
-  - description: "Cold water initial current density (T=0 degC, below 7 degC threshold)"
+  - description: "Cold water initial current density, module basis (T=0 degC, below 7 degC threshold)"
     inputs:
       T_seawater_C: 0.0
     outputs:
       current_density_mA_m2: 200.0
     tolerance: 0.0
     use_as_test: true
-  - description: "Interpolated current density at 11 degC (150 + 50*(15-11)/(15-7) = 175)"
+  - description: "Interpolated current density at 11 degC, module basis (150 + 50*(15-11)/(15-7) = 175)"
     inputs:
       T_seawater_C: 11.0
     outputs:
@@ -139,13 +145,11 @@ assumptions:
   - "Al-Zn-In anode: open-circuit potential -1.050 V vs Ag/AgCl"
   - "Protection potential -0.800 V vs Ag/AgCl"
   - "Maximum protection potential -1.100 V (hydrogen embrittlement limit)"
-  - "Electrochemical capacity 2000 A-h/kg, utilization factor 0.90"
-  - "Temperature interpolation between 7 degC and 15 degC boundaries"
+  - "The mass example passes 2000 A-h/kg explicitly; the module default is 2500 A-h/kg (ISO 15589-2:2004 Table 4, #4276), utilization factor 0.90 (7.4, sled anode)"
+  - "Temperature interpolation between 7 degC and 15 degC boundaries (module basis, no ISO 15589-2:2004 clause, #4276)"
 references:
-  - "ISO 15589-2 (2004), Section 5.2 (protection potentials)"
-  - "ISO 15589-2, Table 1 (current densities)"
-  - "ISO 15589-2, Section 7.3 (temperature dependence)"
-  - "ISO 15589-2, Section 8.2 (coating breakdown)"
-  - "ISO 15589-2, Section 8.3 (pipeline current demand)"
-  - "ISO 15589-2, Section 8.4, Annex A (anode resistance)"
-  - "ISO 15589-2, Section 8.5 (mass requirement)"
+  - "ISO 15589-2:2004, Table 1 and 6.2.2 (protection potential criteria)"
+  - "Initial current densities 150/200 mA/m2 and their 7-15 degC interpolation: module basis (iso_15589_2.IC_WARM, IC_COLD), not ISO 15589-2:2004 values or clauses (#4276)"
+  - "ISO 15589-2:2004, 6.5 (coating breakdown)"
+  - "ISO 15589-2, Annex A (anode resistance)"
+  - "Current demand, anode output and mass: no clause locator; 2004 sections 8.2-8.5 are anode manufacture (#4276)"
