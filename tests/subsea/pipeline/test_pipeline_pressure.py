@@ -561,11 +561,35 @@ class TestDnvPressureContainmentCheck:
 # ---------------------------------------------------------------------------
 
 class TestDnvSystemPressureTest:
-    """System pressure test: p_test = factor * p_d (min factor = 1.25)."""
+    """System pressure test: p_test = alpha_spt x gamma_inc x p_d (#5791)."""
 
-    def test_default_factor_is_1_25(self):
+    def test_docstring_marks_factors_and_clauses_assumed(self):
+        # Round-2 review point 1: the 1.155 p_d minimum rests on unverified
+        # factors, so the public API must not present it as established.
+        doc = " ".join(dnv_system_pressure_test.__doc__.split())
+        assert "OS-F101 (October 2013)" in doc
+        assert "ASSUMED, pending verification" in doc
+        assert "not an established DNV minimum" in doc
+        assert "ST-F101" not in doc
+
+    def test_default_is_alpha_spt_times_incidental(self):
+        """DNV-OS-F101 (2013) Table 5-9, normal (medium): 1.05 x 1.10 x 20 = 23.1 MPa."""
         p_test = dnv_system_pressure_test(p_d=20.0)
-        assert p_test == pytest.approx(1.25 * 20.0, rel=1e-9)
+        assert p_test == pytest.approx(23.1, rel=1e-12)
+
+    @pytest.mark.parametrize("safety_class, expected", [
+        ("low", 1.03 * 1.10 * 20.0),   # 22.66 MPa
+        ("normal", 23.1),
+        ("high", 23.1),
+    ])
+    def test_alpha_spt_by_safety_class(self, safety_class, expected):
+        assert dnv_system_pressure_test(20.0, safety_class=safety_class) == pytest.approx(
+            expected, rel=1e-12
+        )
+
+    def test_unknown_safety_class_rejected(self):
+        with pytest.raises(ValueError, match="safety_class"):
+            dnv_system_pressure_test(20.0, safety_class="medium-high")
 
     def test_custom_factor(self):
         p_test = dnv_system_pressure_test(p_d=20.0, factor=1.5)

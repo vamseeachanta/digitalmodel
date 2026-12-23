@@ -52,6 +52,26 @@ class TestTemperatureDerating:
         assert f < 1.0
         assert f > 0.8  # roughly 0.93
 
+    @pytest.mark.parametrize("temperature, expected", [
+        (150.0, 0.97088), (200.0, 0.93492), (250.0, 0.89210), (300.0, 0.84242),
+    ])
+    def test_dnv_is_c203_section_1_2_2(self, temperature, expected):
+        """#5787: R_T = 1.0376 - 0.239e-3 T - 1.372e-6 T^2 (DNV-RP-C203, Oct 2011).
+        Hand values: 200 C, 1.0376 - 0.0478 - 0.05488 = 0.93492;
+        300 C, 1.0376 - 0.0717 - 0.12348 = 0.84242."""
+        assert temperature_derating_factor(temperature, standard="DNV") == pytest.approx(
+            expected, abs=5e-6
+        )
+
+    def test_dnv_matches_the_free_corrosion_factor(self):
+        """The DNV option and the free-corrosion curve use one equation (#5787)."""
+        from digitalmodel.fatigue.environmental_correction import (
+            _environment_temperature_factor,
+        )
+        for env in ("air", "seawater_cp", "free_corrosion"):
+            inp = EnvironmentInput(environment=env, temperature=250.0)
+            assert _environment_temperature_factor(inp) == temperature_derating_factor(250.0)
+
     def test_api_derating(self):
         """API derating at 200°C."""
         f_api = temperature_derating_factor(200.0, standard="API")
@@ -172,7 +192,7 @@ class TestApplyToSN:
         assert "life_factor" not in out
 
     @pytest.mark.parametrize("environment, ambient_factor", [("air", 1.0), ("seawater_cp", 0.3981)])
-    @pytest.mark.parametrize("temperature, stress_factor", [(200.0, 0.93), (300.0, 0.86)])
+    @pytest.mark.parametrize("temperature, stress_factor", [(200.0, 0.93492), (300.0, 0.84242)])
     def test_temperature_changes_only_life_factor(self, environment, ambient_factor,
                                                 temperature, stress_factor):
         air = c203.BILINEAR["D"]
@@ -187,7 +207,7 @@ class TestApplyToSN:
         for key in ("log_a", "m", "endurance_limit"):
             assert heated[key] == ambient[key]
         assert ambient["life_factor"] == ambient_factor
-        assert heated["life_factor"] == round(ambient_factor * stress_factor**3, 4)
+        assert heated["life_factor"] == pytest.approx(ambient_factor * stress_factor**3, abs=1.5e-4)
 
     def test_seawater_cp_reduces_intercept(self):
         inp = EnvironmentInput(environment="seawater_cp")

@@ -250,6 +250,12 @@ class TestDesignGroundBed:
             )
             assert gb.ground_bed_resistance_ohm < single.ground_bed_resistance_ohm
 
+    def test_resistance_falls_with_anode_count_and_interference_grows(self):
+        """The mutual term grows with N, so R x N rises with N (no fixed 0.8)."""
+        r = [design_ground_bed(2.0 * n, 30.0).ground_bed_resistance_ohm for n in (2, 3, 4)]
+        assert r[0] > r[1] > r[2]
+        assert r[0] * 2 < r[1] * 3 < r[2] * 4
+
 
 # ---- Rectifier design ----
 

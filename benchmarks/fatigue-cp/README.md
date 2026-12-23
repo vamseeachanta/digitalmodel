@@ -1,11 +1,6 @@
 # Fatigue and corrosion protection benchmark (fatigue-cp)
 
-**186 of 188 cases pass.** The 2 failures are 1 confirmed discrepancy with an open issue (label `benchmark-gap`):
-
-| Case | Expected | Computed | Issue |
-|---|---|---|---|
-| `fat-env-temperature-derating-dnv-200c` | 0.93492 (DNV-RP-C203 Sec. 1.2.2) | 0.930 | [#5787](https://github.com/vamseeachanta/digitalmodel/issues/5787) |
-| `fat-env-temperature-derating-dnv-300c` | 0.84242 | 0.860 (unconservative) | #5787 |
+**188 of 188 cases pass.** No case has an open discrepancy (label `benchmark-gap`).
 
 ```sh
 python benchmarks/fatigue-cp/run.py            # every case, then the score
