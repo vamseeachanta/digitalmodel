@@ -29,20 +29,15 @@ _spec.loader.exec_module(run)
 CASES = run.load_cases()
 SCORED = [c for c in CASES if not c.get("assumed")]
 
-_NUMPY_PIPING = "#5992: process_piping._basis positive/nonnegative refuse numpy.int64"
 _NUMPY_WATER = "#5995: water_pipelines validators refuse numpy.int64 and accept bool"
 
 # Case id -> issue for a known discrepancy (do not change the module here).
+# #5992, #5997 and #5998 were fixed on main (#6166, #6089, #6197); their cases now pass.
 KNOWN_GAPS: dict[str, str] = {
-    "b313-numpy-int64-pressure": _NUMPY_PIPING,
-    "b31-numpy-int64-pressure": _NUMPY_PIPING,
-    "npsh-numpy-int64-pressure": _NUMPY_PIPING,
     "dw-numpy-int64-length": _NUMPY_WATER,
     "hw-numpy-int64-length": _NUMPY_WATER,
     "joukowsky-numpy-int64": _NUMPY_WATER,
     "dw-bool-length-refused": _NUMPY_WATER,
-    "ca-b314-nominal-wall-nan-refused": "#5997: b314_nominal_wall returns NaN for a NaN wall",
-    "ca-allowance-bool-rate-refused": "#5998: allowance_from_rate accepts True as 1 mm/yr",
     "mat-en10025-s355-tensile-3-16mm": "#5999: S355 SMTS 510 MPa is the t < 3 mm value; 470 MPa for 3-16 mm",
     "mat-en10025-s275-tensile-3-16mm": "#5999: S275 SMTS 430 MPa is the t < 3 mm value; 410 MPa for 3-16 mm",
     "lp-nan-od-refused": "#6001: LinePipe accepts a NaN outside diameter",
