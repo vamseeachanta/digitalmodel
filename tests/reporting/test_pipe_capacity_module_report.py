@@ -118,3 +118,22 @@ def test_misrounded_hand_step_fails_the_step_check():
     page = (REPORT / "index.html").read_text(encoding="utf-8")
     with pytest.raises(AssertionError):
         hand_steps(page.replace("15/285 = 41.992 MPa", "15/285 = 41.993 MPa"))
+
+
+def test_factored_pressure_is_not_called_the_rp1111_burst_pressure():
+    """[B] takes f_d (SMYS + SMUS), so it returns f_d x P_b, not the minimum burst P_b.
+
+    300 mm pipe, SMYS + SMUS = 985 MPa: the unfactored Eqs. (4)/(5) give
+    0.90 x 985 x 15/285 = 46.657895 MPa and 0.45 x 985 x ln(300/250) = 80.814030 MPa;
+    only f_d = 0.9 times those gives the package outputs 41.992105 and 72.732627 MPa.
+    """
+    assert 0.90 * 985 * 15 / 285 == pytest.approx(46.657895, abs=5e-7)
+    assert 0.45 * 985 * math.log(300 / 250) == pytest.approx(80.814030, abs=5e-7)
+    assert 0.9 * 46.657895 == pytest.approx(41.992105, abs=5e-7)
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    for label in ("RP 1111 burst, t = 15 mm", "RP 1111 burst, t = 25 mm", "RP 1111 burst of that wall",
+                  "API RP 1111 burst 41", "return their design pressure", "as coded: P_b = 0.45 f_d"):
+        assert label not in page, label
+    for label in ("f_d × P_b, t = 15 mm", "f_d × P_b, t = 25 mm", "synthetic targets",
+                  "46.658 MPa", "80.814 MPa"):
+        assert label in page, label

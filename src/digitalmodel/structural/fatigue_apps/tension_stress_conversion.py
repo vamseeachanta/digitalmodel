@@ -70,9 +70,11 @@ class TensionStressConverter:
     def _load_lookup_table(self):
         """Load the FEA tension to stress lookup table; refuse a missing or unreadable one.
 
-        A missing table, unrecognised columns or fewer than two rows used to be
-        replaced by an invented Stress = Tension / 4 relation (written back to
-        disk), so every stress range came from an assumed cross-section (#3322 F1).
+        A missing table or unrecognised columns used to be replaced by an
+        invented Stress = Tension / 4 table written back to disk. A recognised
+        table of fewer than two rows kept its bytes but was interpolated by the
+        same Tension / 4 relation in memory. Either way every stress range came
+        from an assumed cross-section (#3322 F1).
         """
         logger.info(f"Loading lookup table from {self.lookup_table_path}")
         path = Path(self.lookup_table_path)

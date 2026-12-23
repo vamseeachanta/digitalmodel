@@ -9,7 +9,11 @@ All inputs are synthetic; standard conformance is `NOT_EVALUATED`.
 The earlier geometry example, `build_worked_example.py` in this folder,
 writes `worked_example.html` (section area and moments of a 4 m by 2 m
 probe) to a caller-selected directory and is tested by
-`tests/structural/pipe_capacity/test_worked_example.py`.
+`tests/structural/pipe_capacity/test_worked_example.py`. From the repository root:
+
+```sh
+PYTHONPATH=src python docs/reports/modules/pipe_capacity/build_worked_example.py --output-dir <external-dir>
+```
 
 ## Rebuild
 

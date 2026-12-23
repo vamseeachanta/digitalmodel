@@ -1,13 +1,13 @@
 {
   "artifacts": {
-    "README.md": "bca1c67220d86485b36246ceab29394a7e930282f703462c3418ae45fae503da",
-    "changes.json": "93e7c75eaa4908759bc052cd54a40f92650bee6adb38d2e017472f9bff3bd990",
-    "index.html": "27eaca54390b0bf518ac8837cb9001693f4a9a2f2dc3a75cb6d86ab56ffa1056",
+    "README.md": "bd83c758a3f0669ea08c538726bed1a598acce35d221aa2ae7305e68fa6aafe9",
+    "changes.json": "830685402cd3e805bc45ad7a93628b4eab6f368bebce6ac7bebc7daf9d607cf8",
+    "index.html": "5baa72c35ac042f56a153f5255993c3378cd5d20965777daa3bafe2000f3235e",
     "results.json": "cccd4e2bc8473a188ea12c93f154a117eb1385013db5b595cbb9829d9d4497a0"
   },
   "digest_convention": "SHA-256 over exact UTF-8 delivered bytes with LF line endings; manifest excludes itself.",
   "generator": "scripts/reports/build_pipe_capacity_module_report.py",
-  "generator_sha256": "4ea57ef02b12890fc439a07f18c1c62fba100eba81b91749b5394e7f4828b733",
+  "generator_sha256": "a4215897fd29badc25430fe9152173e1ba7999ac3901601bb41f047b791535ce",
   "kit": "scripts/reports/module_report_kit.py",
   "kit_sha256": "3a810851c491de3cc2f5c341991d77fa5aad8c75a0119b1d00c121d8f5520ebb",
   "reviewed_source_revision": "7b434eb4ded08a52c121bd37975f2119a723cb2c",
@@ -19,10 +19,10 @@
     "src/digitalmodel/structural/pipe_capacity/PipeSizing.py": "882300426f6c32c1bc4d2505051bf151a9c8ebf87dfd91b062352a683bd01c42",
     "src/digitalmodel/structural/pipe_capacity/api_std_2rd.py": "5ada5b333349f00b3425467cb6226f262b100b58aaf9ef87c7d6aff5e2350fa7",
     "src/digitalmodel/structural/pipe_capacity/api_tr_5c3.py": "1237f2cdbff20f2cab2610bdf30de8efb32ca937d4d731ee202880650599b9ef",
-    "src/digitalmodel/structural/pipe_capacity/burst_regime.py": "26371f541a0f088997e55002debe0654bc404744fdf2d07ef611eba0d3e33355",
+    "src/digitalmodel/structural/pipe_capacity/burst_regime.py": "2df24a8633d080847444709319b7cddc38359e94bda609eaefeaac853c16112f",
     "src/digitalmodel/structural/pipe_capacity/common/PipeCapacity.py": "a5101323ddd70bee5e5ce7facf2d3b484f64d8d07325eec31fa04ce1efae159f",
     "src/digitalmodel/structural/pipe_capacity/pipe_capacity.py": "eca64539b987cd01bd8925cda6b6eb44e83ba16fa5f1cde215c42a2604c7fa16",
-    "tests/reporting/test_pipe_capacity_module_report.py": "d34fbcf6b407e7d1fd06427e922e6728a1822c4b693ab0da12701a0458e1c923",
+    "tests/reporting/test_pipe_capacity_module_report.py": "1083c71fa31c4b3e837b28f25bd6de808686d4660d708e816bc5babce71802f0",
     "tests/structural/pipe_capacity/test_review_fixes_3323.py": "5c708637e74b261126bdf01354ec3f158114ef65e1f76129f58e32410d4bc448"
   }
 }
