@@ -85,7 +85,7 @@ The tool `berthing_energy` (server aceengineer 1.0.0, commit c6f946f) is a JavaS
 
 ## How to read the table
 
-- **Build.** `python scripts/lookup/build_berthing_table.py` writes the tables (CSV, Parquet, meta JSON) and their violation lists to `reports/lookup/berthing/` (git-ignored), and `summary.json` here. The full build takes about 15 s.
+- **Build.** `python scripts/lookup/build_berthing_table.py` writes the tables (CSV, Parquet, meta JSON) and their violation lists to `reports/lookup/berthing/` (git-ignored), and `summary.json` here. The full build takes 15 to 20 s.
 - **Look up.** `berthing.lookup_energy(table, outputs, **point)` interpolates multilinearly.
   - It refuses NaN, infinite, negative and boolean inputs, and zero where the input must be positive.
   - Its result has `trusted = False` outside the grid or across a flag edge. Then call the cell function directly (`energy_cell`, `pianc_cell`).
@@ -97,7 +97,7 @@ The tool `berthing_energy` (server aceengineer 1.0.0, commit c6f946f) is a JavaS
   | `pianc2002`, `factor_product` | 386 | 0.20 % | 1.15 % | 1.4 % |
   | `pianc2002`, Ce | 382 | 0.21 % | 1.08 % | 1.3 % |
 
-  E is quadratic in v, so the `energy` table is a verification table. A direct call takes about 5 µs. In `pianc2002`, interpolate `factor_product` (Ce × Cm × Cs × Cc) and multiply it by 0.5 M v². Do not interpolate the energy across the two-value velocity axis.
+  E is quadratic in v, so the `energy` table is a verification table. A direct call takes 5 to 7 µs. In `pianc2002`, interpolate `factor_product` (Ce × Cm × Cs × Cc) and multiply it by 0.5 M v². Do not interpolate the energy across the two-value velocity axis.
 - **Ranges and refusals.** `range_probes()` lists what each energy function does with an out-of-range factor or a boolean. `KNOWN_CAUSES` gives the issue for each probe that is accepted.
 
 ## Sources
