@@ -2,7 +2,8 @@
  "mesh_topology_cavity_hex": {
   "case": "mesh_topology cavity (hex)",
   "case_type": "natural_convection_cavity",
-  "verdict": "accepted",
+  "verdict": "verified",
+  "validated": false,
   "reasons": [],
   "checks": {
    "balance": {
@@ -74,7 +75,12 @@
       "r32": 1.5,
       "warnings": [],
       "status": "pass",
-      "reason": "monotone, observed order 1.8, GCI fine 0.272 %"
+      "reason": "monotone, observed order 1.8, GCI fine 0.272 %",
+      "runs": [
+       "hex-fine",
+       "hex-medium",
+       "hex-coarse"
+      ]
      },
      "u_max": {
       "h": [
@@ -97,7 +103,12 @@
       "r32": 1.5,
       "warnings": [],
       "status": "pass",
-      "reason": "monotone, observed order 1.89, GCI fine 0.0784 %"
+      "reason": "monotone, observed order 1.89, GCI fine 0.0784 %",
+      "runs": [
+       "hex-fine",
+       "hex-medium",
+       "hex-coarse"
+      ]
      },
      "v_max": {
       "h": [
@@ -120,73 +131,88 @@
       "r32": 1.5,
       "warnings": [],
       "status": "pass",
-      "reason": "monotone, observed order 1.99, GCI fine 0.244 %"
+      "reason": "monotone, observed order 1.99, GCI fine 0.244 %",
+      "runs": [
+       "hex-fine",
+       "hex-medium",
+       "hex-coarse"
+      ]
      }
     },
+    "diagnostics": [],
     "reason": "GCI and observed order stated for every quantity"
    },
    "validation": {
-    "status": "pass",
+    "status": "verified (not validated)",
     "quantities": {
      "Nu_avg": {
-      "basis": "de Vahl Davis (1983), Ra 1e5; u_input 0 (benchmark inputs exact by definition); u_D 0.5 % of D (local assumption)",
+      "basis": "de Vahl Davis (1983), Ra 1e5, an extrapolated numerical solution (verification, not validation); u_input 0 (benchmark inputs exact by definition); u_D 0.5 % of D (local assumption)",
       "S": 4.5287,
       "D": 4.519,
       "u_num": 0.012300273164338774,
       "u_input": 0.0,
       "u_D": 0.022595,
       "k": 2.0,
+      "reference_kind": "numerical benchmark",
       "E": 0.009699999999999598,
       "E_pct_of_D": 0.214649258685541,
       "u_val": 0.025726071307476246,
-      "model_error_interval": [
+      "model_error_interval": null,
+      "model_error_resolved": null,
+      "benchmark_difference_interval": [
        -0.04175214261495289,
        0.06115214261495209
       ],
-      "model_error_resolved": false,
-      "status": "pass",
-      "reason": "E = 0.0097, u_val = 0.02573; model error not resolved above the validation uncertainty"
+      "benchmark_difference_resolved": false,
+      "status": "verified (not validated)",
+      "reason": "E = 0.0097, u_val = 0.02573; the difference from the numerical benchmark is within 2 u_val: a code-to-code verification, not a physical validation"
      },
      "u_max": {
-      "basis": "de Vahl Davis (1983), Ra 1e5; u_input 0 (benchmark inputs exact by definition); u_D 0.5 % of D (local assumption)",
+      "basis": "de Vahl Davis (1983), Ra 1e5, an extrapolated numerical solution (verification, not validation); u_input 0 (benchmark inputs exact by definition); u_D 0.5 % of D (local assumption)",
       "S": 34.7688,
       "D": 34.73,
       "u_num": 0.02724956747405243,
       "u_input": 0.0,
       "u_D": 0.17365,
       "k": 2.0,
+      "reference_kind": "numerical benchmark",
       "E": 0.038800000000001944,
       "E_pct_of_D": 0.1117189749496169,
       "u_val": 0.17577503072826622,
-      "model_error_interval": [
+      "model_error_interval": null,
+      "model_error_resolved": null,
+      "benchmark_difference_interval": [
        -0.3127500614565305,
        0.3903500614565344
       ],
-      "model_error_resolved": false,
-      "status": "pass",
-      "reason": "E = 0.0388, u_val = 0.1758; model error not resolved above the validation uncertainty"
+      "benchmark_difference_resolved": false,
+      "status": "verified (not validated)",
+      "reason": "E = 0.0388, u_val = 0.1758; the difference from the numerical benchmark is within 2 u_val: a code-to-code verification, not a physical validation"
      },
      "v_max": {
-      "basis": "de Vahl Davis (1983), Ra 1e5; u_input 0 (benchmark inputs exact by definition); u_D 0.5 % of D (local assumption)",
+      "basis": "de Vahl Davis (1983), Ra 1e5, an extrapolated numerical solution (verification, not validation); u_input 0 (benchmark inputs exact by definition); u_D 0.5 % of D (local assumption)",
       "S": 68.4688,
       "D": 68.59,
       "u_num": 0.16688997078869106,
       "u_input": 0.0,
       "u_D": 0.34295000000000003,
       "k": 2.0,
+      "reference_kind": "numerical benchmark",
       "E": -0.12120000000000175,
       "E_pct_of_D": -0.1767021431695608,
       "u_val": 0.3814013173153053,
-      "model_error_interval": [
+      "model_error_interval": null,
+      "model_error_resolved": null,
+      "benchmark_difference_interval": [
        -0.8840026346306123,
        0.6416026346306088
       ],
-      "model_error_resolved": false,
-      "status": "pass",
-      "reason": "E = -0.1212, u_val = 0.3814; model error not resolved above the validation uncertainty"
+      "benchmark_difference_resolved": false,
+      "status": "verified (not validated)",
+      "reason": "E = -0.1212, u_val = 0.3814; the difference from the numerical benchmark is within 2 u_val: a code-to-code verification, not a physical validation"
      }
     },
-    "reason": "E and u_val stated for every quantity"
+    "reason": "compared with numerical benchmarks only (Nu_avg, u_max, v_max): verification, not a physical validation; no experimental evidence"
    },
    "range_guard": {
     "status": "pass",
@@ -201,6 +227,15 @@
      "reason": "inside the training range"
     },
     "baseline": {
+     "quantity": "Nu_avg",
+     "query": {
+      "rayleigh": 100000.0,
+      "aspect_ratio": 1.0
+     },
+     "point": {
+      "rayleigh": 100000.0,
+      "aspect_ratio": 1.0
+     },
      "value": 4.519,
      "baseline": 4.5287,
      "baseline_kind": "full solver at the same point",
@@ -218,6 +253,7 @@
   "case": "HT-01 tall cavity",
   "case_type": "natural_convection_cavity",
   "verdict": "rejected",
+  "validated": false,
   "reasons": [
    "grid: GCI not established for nusselt",
    "validation: comparison withheld: no u_num for nusselt"
@@ -292,22 +328,29 @@
       "r32": null,
       "warnings": [],
       "status": "fail",
-      "reason": "GCI not established: no positive observed order for these spacings"
+      "reason": "GCI not established: no positive observed order for these spacings",
+      "runs": [
+       "fine",
+       "medium",
+       "coarse"
+      ]
      }
     },
+    "diagnostics": [],
     "reason": "GCI not established for nusselt"
    },
    "validation": {
     "status": "withheld",
     "quantities": {
      "nusselt": {
-      "basis": "ERCOFTAC UFR 4-10 mean Nu 5.85 (case.yaml); u_input and u_D not stated in the source and must be stated before a comparison",
+      "basis": "ERCOFTAC UFR 4-10 mean Nu 5.85 (case.yaml), the Betts and Bokhari tall-cavity experiment; u_input and u_D not stated in the source and must be stated before a comparison",
       "S": 4.68293,
       "D": 5.85,
       "u_num": null,
       "u_input": null,
       "u_D": null,
       "k": 2.0,
+      "reference_kind": "experiment",
       "status": "withheld",
       "reason": "no numerical uncertainty u_num (grid check did not pass)"
      }
@@ -325,6 +368,7 @@
   "case": "DC-07b cooler boundary",
   "case_type": "room_airflow",
   "verdict": "rejected",
+  "validated": false,
   "reasons": [
    "balance: 8 of 8 runs fail the balance; kept as failed diagnostics and never used in a comparison",
    "grid: a run failed the balance",

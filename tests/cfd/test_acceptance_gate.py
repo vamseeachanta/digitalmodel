@@ -128,7 +128,8 @@ def test_representative_size_follows_celik_eq_1():
 # --------------------------------------------------------------------------- 3. V&V 20 comparison
 
 def test_validation_states_e_and_u_val():
-    r = ag.validation_check(S=4.5287, D=4.519, u_num=0.0123, u_input=0.0, u_D=0.0226)
+    r = ag.validation_check(S=4.5287, D=4.519, u_num=0.0123, u_input=0.0, u_D=0.0226,
+                            reference_kind="experiment")
     assert r["status"] == "pass"
     assert r["E"] == pytest.approx(0.0097, abs=1e-12)
     assert r["u_val"] == pytest.approx(math.sqrt(0.0123**2 + 0.0226**2), rel=1e-12)
@@ -137,7 +138,7 @@ def test_validation_states_e_and_u_val():
 
 
 def test_validation_flags_a_resolved_model_error():
-    r = ag.validation_check(S=4.68293, D=5.85, u_num=0.01, u_input=0.0, u_D=0.1)
+    r = ag.validation_check(S=4.68293, D=5.85, u_num=0.01, u_input=0.0, u_D=0.1, reference_kind="experiment")
     assert r["model_error_resolved"] is True
     lo, hi = r["model_error_interval"]
     assert hi < 0
@@ -145,19 +146,20 @@ def test_validation_flags_a_resolved_model_error():
 
 
 def test_validation_is_withheld_without_a_numerical_uncertainty():
-    r = ag.validation_check(S=4.68293, D=5.85, u_num=None, u_input=0.0, u_D=0.1)
+    r = ag.validation_check(S=4.68293, D=5.85, u_num=None, u_input=0.0, u_D=0.1, reference_kind="experiment")
     assert r["status"] == "withheld"
     assert "u_num" in r["reason"]
 
 
 @pytest.mark.parametrize("u_input,u_D", [(None, 0.1), (0.0, None), (0.0, -0.1), (math.nan, 0.1)])
 def test_validation_needs_every_uncertainty_stated(u_input, u_D):
-    r = ag.validation_check(S=1.0, D=1.0, u_num=0.01, u_input=u_input, u_D=u_D)
+    r = ag.validation_check(S=1.0, D=1.0, u_num=0.01, u_input=u_input, u_D=u_D, reference_kind="experiment")
     assert r["status"] == "fail"
 
 
 def test_validation_fails_when_the_error_bound_exceeds_the_required_accuracy():
-    r = ag.validation_check(S=1.05, D=1.0, u_num=0.01, u_input=0.0, u_D=0.01, required_abs=0.06)
+    r = ag.validation_check(S=1.05, D=1.0, u_num=0.01, u_input=0.0, u_D=0.01, required_abs=0.06,
+                            reference_kind="experiment")
     assert r["status"] == "fail"
     assert "required" in r["reason"]
 
@@ -231,11 +233,19 @@ def test_gate_rejects_every_dc07b_record():
     assert rec["checks"]["validation"]["status"] == "withheld"
 
 
-def test_gate_accepts_the_mesh_topology_cavity():
+def test_gate_verifies_but_does_not_validate_the_mesh_topology_cavity():
+    # de Vahl Davis (1983) is an extrapolated numerical solution: a code-to-code check, not an experiment.
     rec = apply_gate.mesh_topology_case()
-    assert rec["verdict"] == "accepted", rec["reasons"]
+    assert rec["verdict"] == "verified", rec["reasons"]
+    assert rec["validated"] is False
     assert set(rec["checks"]["grid"]["quantities"]) == {"Nu_avg", "u_max", "v_max"}
+    assert rec["checks"]["validation"]["status"] == ag.VERIFIED
+    for q in rec["checks"]["validation"]["quantities"].values():
+        assert q["model_error_resolved"] is None
+        lo, hi = q["benchmark_difference_interval"]
+        assert lo < 0 < hi
     assert rec["checks"]["range_guard"]["status"] == "pass"
+    assert rec["checks"]["range_guard"]["baseline"]["baseline"] == pytest.approx(4.5287)
 
 
 def test_gate_rejects_ht01_on_grid_convergence():
@@ -269,3 +279,182 @@ def test_a_failed_run_is_never_used_in_a_comparison():
 def test_stored_verdicts_match_the_gate():
     stored = json.loads((GATE_DOC / "verdicts.json").read_text(encoding="utf-8"))
     assert stored == json.loads(json.dumps(apply_gate.all_cases()))
+
+
+# --------------------------------------------------------------------------- review round 1 (Codex Acma, 23 Dec)
+# A fresh fixture per test. h = 1, 2, 4 and f = 10, 11, 15 give r = 2, differences 1 and 4, so p = log(4)/log(2) = 2;
+# GCI fine = 1.25 * (1/10) / (2^2 - 1) = 4.1667 %, so u_num = 10 * 0.041667 = 1.25/3 = 0.41667.
+
+def _fixture():
+    runs = [dict(name=n, inflow=100, outflow=100) for n in ("fine", "medium", "coarse")]
+    grid = dict(h=[1, 2, 4], f=[10, 11, 15], runs=["fine", "medium", "coarse"])
+    val = dict(D=10, u_input=0, u_D=0, reference_kind="experiment")
+    sur = dict(guard=ag.RangeGuard("q", {"x": (1, 1)}), query={"x": 1}, value=10, quantity="q",
+               tolerance_pct=1, baseline_kind=ag.STRONG_BASELINE)
+    return runs, grid, val, sur
+
+
+def _gate(**changes):
+    runs, grid, val, _ = _fixture()
+    args = dict(runs=runs, grid={"q": grid}, validation={"q": val}, point={"x": 1})
+    args.update(changes)
+    return ag.gate("x=1", "natural_convection_cavity", **args)
+
+
+def test_review_fixture_is_accepted_as_it_stands():
+    rec = _gate()
+    assert rec["verdict"] == "accepted", rec["reasons"]
+    q = rec["checks"]["validation"]["quantities"]["q"]
+    assert q["u_num"] == pytest.approx(1.25 / 3, rel=1e-12)
+    assert q["model_error_interval"] == pytest.approx([-2.5 / 3, 2.5 / 3], rel=1e-12)
+
+
+def test_a_numerical_benchmark_is_verification_not_validation():
+    # Point 1: de Vahl Davis is an extrapolated numerical solution, not an experiment.
+    _, _, val, _ = _fixture()
+    rec = _gate(validation={"q": dict(val, reference_kind="numerical benchmark")})
+    assert ag.EXPERIMENT == "experiment" and ag.NUMERICAL_BENCHMARK == "numerical benchmark"
+    assert rec["verdict"] == "verified"
+    assert rec["validated"] is False
+    assert rec["checks"]["validation"]["status"] == ag.VERIFIED
+    q = rec["checks"]["validation"]["quantities"]["q"]
+    assert q["model_error_interval"] is None and q["model_error_resolved"] is None
+    assert q["benchmark_difference_interval"] == pytest.approx([-2.5 / 3, 2.5 / 3], rel=1e-12)
+    assert "not a physical validation" in q["reason"]
+
+
+def test_a_reference_of_unstated_kind_fails():
+    _, _, val, _ = _fixture()
+    del val["reference_kind"]
+    rec = _gate(validation={"q": val})
+    assert rec["verdict"] == "rejected"
+    assert "reference_kind" in rec["checks"]["validation"]["quantities"]["q"]["reason"]
+
+
+def test_every_mesh_of_the_study_needs_its_own_passing_run():
+    # Point 2: one balanced run must not clear three meshes.
+    runs, grid, _, _ = _fixture()
+    rec = _gate(runs=runs[:1])
+    assert rec["verdict"] == "rejected"
+    assert rec["checks"]["grid"]["status"] == "fail"
+    assert "medium" in rec["checks"]["grid"]["quantities"]["q"]["reason"]
+    no_link = dict(grid)
+    del no_link["runs"]
+    assert _gate(grid={"q": no_link})["verdict"] == "rejected"
+    assert _gate(grid={"q": dict(grid, runs=["fine", "fine", "coarse"])})["verdict"] == "rejected"
+    assert _gate(runs=runs + [dict(runs[0])])["verdict"] == "rejected"  # two runs named "fine"
+
+
+def test_an_explicit_s_must_be_the_value_u_num_belongs_to():
+    # Point 3: |E| + 2 u_num = |10 - 8| + 2 (1.25/3) = 2.833333 > 1, so the case fails; S = 8 must not rescue it.
+    _, _, val, _ = _fixture()
+    plain = _gate(validation={"q": dict(val, D=8, required_abs=1)})
+    assert plain["verdict"] == "rejected"
+    assert "2.833" in plain["checks"]["validation"]["quantities"]["q"]["reason"]
+    swapped = _gate(validation={"q": dict(val, D=8, required_abs=1, S=8)})
+    assert swapped["verdict"] == "rejected"
+    assert "fine-grid value" in swapped["checks"]["validation"]["quantities"]["q"]["reason"]
+    same = _gate(validation={"q": dict(val, S=10)})
+    assert same["verdict"] == "accepted"
+
+
+def test_a_grid_with_an_undefined_relative_gci_fails():
+    # Point 4: f = 0, 1, 5 gives p = 2 but the fine value is 0, so the relative GCI divides by zero.
+    r = ag.grid_check([1, 2, 4], [0, 1, 5])
+    assert r["status"] == "fail"
+    assert r["observed_order"] == pytest.approx(2.0, rel=1e-12)
+    assert r["u_num"] is None
+    _, grid, _, _ = _fixture()
+    rec = _gate(grid={"q": grid, "z": dict(grid, f=[0, 1, 5])})
+    assert rec["verdict"] == "rejected"
+    assert rec["checks"]["grid"]["status"] == "fail"
+
+
+def test_every_grid_quantity_is_validated_or_named_a_diagnostic():
+    _, grid, val, _ = _fixture()
+    z = dict(grid, f=[20, 22, 30])  # differences 2 and 8: p = 2, monotone
+    rec = _gate(grid={"q": grid, "z": z})
+    assert rec["verdict"] == "rejected"
+    assert "z" in rec["checks"]["validation"]["reason"]
+    diag = _gate(grid={"q": grid, "z": z}, diagnostics=("z",))
+    assert diag["verdict"] == "accepted", diag["reasons"]
+    assert diag["checks"]["grid"]["diagnostics"] == ["z"]
+    both = _gate(grid={"q": grid, "z": z}, validation={"q": val, "z": dict(val, D=20)}, diagnostics=("z",))
+    assert both["verdict"] == "rejected"
+
+
+@pytest.mark.parametrize("limit", [math.nan, math.inf, -1.0, "1"])
+def test_a_required_accuracy_must_be_finite_and_nonnegative(limit):
+    # Point 5: NaN compares false, so a NaN limit used to pass.
+    _, _, val, _ = _fixture()
+    rec = _gate(validation={"q": dict(val, D=8, required_abs=limit)})
+    assert rec["verdict"] == "rejected"
+    assert "required_abs" in rec["checks"]["validation"]["quantities"]["q"]["reason"]
+
+
+def test_the_baseline_is_the_solver_record_of_the_same_quantity_and_point():
+    # Point 6: the table says 8, the case's fine solver says 10: 100 (8 - 10) / 10 = -20 %, outside 1 %.
+    _, _, _, sur = _fixture()
+    rec = _gate(surrogate=dict(sur, value=8))
+    assert rec["verdict"] == "rejected"
+    base = rec["checks"]["range_guard"]["baseline"]
+    assert base["baseline"] == 10
+    assert base["error_pct"] == pytest.approx(-20.0, rel=1e-12)
+    detached = _gate(surrogate=dict(sur, value=8, solver_value=8))  # a scalar that contradicts the record
+    assert detached["verdict"] == "rejected"
+    assert "contradicts" in detached["checks"]["range_guard"]["baseline"]["reason"]
+    close = _gate(surrogate=dict(sur, value=10.05))  # +0.5 %
+    assert close["verdict"] == "accepted", close["reasons"]
+
+
+def test_the_baseline_is_withheld_when_the_match_cannot_be_established():
+    _, _, _, sur = _fixture()
+    no_quantity = dict(sur)
+    del no_quantity["quantity"]
+    rec = _gate(surrogate=no_quantity)
+    assert rec["verdict"] == "rejected"
+    assert rec["checks"]["range_guard"]["status"] == "withheld"
+    assert _gate(surrogate=dict(sur, quantity="nope"))["checks"]["range_guard"]["status"] == "withheld"
+    assert _gate(surrogate=sur, point=None)["checks"]["range_guard"]["status"] == "withheld"
+    other_point = _gate(surrogate=dict(sur, query={"x": 1}), point={"x": 2})
+    assert other_point["checks"]["range_guard"]["status"] == "fail"
+
+
+# --------------------------------------------------------------------------- unusual inputs
+
+def test_numpy_integer_and_float32_inputs_are_numbers():
+    np = pytest.importorskip("numpy")
+    r = ag.balance_check("natural_convection_cavity", inflow=np.int32(100), outflow=np.int64(100))
+    assert r["status"] == "pass"
+    assert ag.representative_size(np.int32(18225), 1.0, dims=2) == pytest.approx(1 / 135)
+    assert ag.grid_check(np.array([1, 2, 4], dtype=np.int32), np.array([10, 11, 15], dtype=np.int32))["status"] == "pass"
+    assert ag.validation_check(np.float32(10), np.int32(10), 0.1, np.int32(0), np.int32(0),
+                               reference_kind="experiment")["status"] == "pass"
+    assert ag.RangeGuard("q", {"x": (1, 1)}).check({"x": np.int32(1)})["status"] == "pass"
+    assert ag.balance_check("natural_convection_cavity", inflow=np.bool_(True), outflow=1.0)["status"] == "fail"
+    json.dumps(ag.grid_check(np.array([1, 2, 4], dtype=np.int32), [10, 11, 15]))  # the record serialises
+
+
+@pytest.mark.parametrize("f", [None, [math.nan] * 3, [10, None, 15], [10, 11], "abc"])
+def test_a_missing_or_nan_grid_column_fails_without_crashing(f):
+    r = ag.grid_check([1, 2, 4], f)
+    assert r["status"] == "fail"
+    assert r["u_num"] is None
+
+
+def test_a_fully_missing_column_in_the_case_fails_without_crashing():
+    runs, grid, _, _ = _fixture()
+    no_f = dict(grid)
+    del no_f["f"]
+    assert _gate(grid={"q": no_f})["verdict"] == "rejected"
+    nameless = [dict(r) for r in runs]
+    del nameless[1]["name"]
+    assert _gate(runs=nameless)["verdict"] == "rejected"
+    no_outflow = [{k: v for k, v in r.items() if k != "outflow"} for r in runs]
+    assert _gate(runs=no_outflow)["checks"]["balance"]["status"] == "fail"
+
+
+@pytest.mark.parametrize("tol", [math.nan, -1.0, None])
+def test_a_baseline_tolerance_must_be_finite_and_nonnegative(tol):
+    r = ag.baseline_check(10.0, 10.0, tolerance_pct=tol, baseline_kind=ag.STRONG_BASELINE)
+    assert r["status"] == "fail"

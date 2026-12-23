@@ -1,6 +1,6 @@
-| Case | Verdict | 1 Balance | 2 Grid (GCI) | 3 Validation (V&V 20) | 4 Range guard |
+| Case | Verdict | 1 Balance | 2 Grid (GCI) | 3 Comparison (V&V 20) | 4 Range guard |
 |---|---|---|---|---|---|
-| mesh_topology cavity (hex) | **accepted** | pass | pass | pass | pass |
+| mesh_topology cavity (hex) | **verified** | pass | pass | verified (not validated) | pass |
 | HT-01 tall cavity | **rejected** | pass | fail | withheld | n/a |
 | DC-07b cooler boundary | **rejected** | fail | withheld | withheld | n/a |
 
@@ -23,11 +23,11 @@ Balance per run:
 | DC-07b cooler boundary | log_load-medium, 4000 it | -1.109 | 1.0 | fail |
 | DC-07b cooler boundary | log_load-fine, 4000 it | -4.987 | 1.0 | fail |
 
-Grid and validation per quantity:
+Grid and comparison per quantity:
 
-| Case | Quantity | Observed p | GCI fine (%) | u_num | Grid | E | u_val | Model error resolved | Validation |
-|---|---|---:|---:|---:|---|---:|---:|---|---|
-| mesh_topology cavity (hex) | Nu_avg | 1.804 | 0.2716 | 0.0123 | pass | 0.0097 | 0.02573 | False | pass |
-| mesh_topology cavity (hex) | u_max | 1.889 | 0.07837 | 0.02725 | pass | 0.0388 | 0.1758 | False | pass |
-| mesh_topology cavity (hex) | v_max | 1.989 | 0.2437 | 0.1669 | pass | -0.1212 | 0.3814 | False | pass |
-| HT-01 tall cavity | nusselt | n/a | n/a | n/a | fail | n/a | n/a | n/a | withheld |
+| Case | Quantity | Observed p | GCI fine (%) | u_num | Grid | Reference | E | u_val | \|E\| > 2 u_val | Comparison |
+|---|---|---:|---:|---:|---|---|---:|---:|---|---|
+| mesh_topology cavity (hex) | Nu_avg | 1.804 | 0.2716 | 0.0123 | pass | numerical benchmark | 0.0097 | 0.02573 | False | verified (not validated) |
+| mesh_topology cavity (hex) | u_max | 1.889 | 0.07837 | 0.02725 | pass | numerical benchmark | 0.0388 | 0.1758 | False | verified (not validated) |
+| mesh_topology cavity (hex) | v_max | 1.989 | 0.2437 | 0.1669 | pass | numerical benchmark | -0.1212 | 0.3814 | False | verified (not validated) |
+| HT-01 tall cavity | nusselt | n/a | n/a | n/a | fail | experiment | n/a | n/a | n/a | withheld |

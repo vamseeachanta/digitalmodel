@@ -10,28 +10,40 @@ of them is missing or fails:
    out, within a stated limit per case type (:data:`BALANCE_LIMITS`). The balance is
    recomputed from its terms, and a recorded balance that disagrees with its own
    terms is refused. A run that fails is kept as a failed diagnostic and is never
-   used in a grid study or a comparison.
+   used in a grid study or a comparison. Every run has its own name.
 2. **Numerical uncertainty** (:func:`grid_check`). Three-mesh grid convergence index
    by the procedure of Celik et al. (2008), J. Fluids Eng. 130(7) 078001, through
    :func:`digitalmodel.verification.grid_convergence`: representative size h
-   (eq. 1), observed order p (iterated for unequal ratios), extrapolated value
-   and fine-grid GCI with Fs = 1.25. The observed order is always reported.
-   Oscillatory or diverging triplets give no GCI and fail. The order used for
-   u_num is capped at the scheme's formal order so an unusually high observed
-   order cannot shrink the uncertainty.
-3. **Validation error** (:func:`validation_check`). ASME V&V 20-2009 comparison
-   error E = S - D and validation uncertainty
-   u_val = sqrt(u_num^2 + u_input^2 + u_D^2), per quantity. The model error lies in
-   E +/- k u_val (k = 2 by default). Every uncertainty must be stated; u_num comes
-   from check 2, so a comparison without a grid study is withheld.
+   (eq. 1 in 3-D, eq. 2 in 2-D), observed order p (iterated for unequal ratios),
+   extrapolated value and fine-grid GCI with Fs = 1.25 (eq. 7). The observed order is
+   always reported. Oscillatory or diverging triplets, and triplets whose GCI is not
+   finite (a fine-grid value of 0), give no GCI and fail. The order used for u_num is
+   capped at the scheme's formal order so an unusually high observed order cannot
+   shrink the uncertainty. Each of the three meshes names its own run, and that run
+   must have passed check 1.
+3. **Comparison error** (:func:`validation_check`). ASME V&V 20-2009 comparison
+   error E = S - D and u_val = sqrt(u_num^2 + u_input^2 + u_D^2), per quantity, with
+   S the fine-grid value that u_num belongs to. Every reference states its kind.
+   Against an **experiment** this is a validation: the model error is estimated to
+   lie in E +/- k u_val (k = 2 by default), assuming independent error sources; it is
+   an estimate, not a guaranteed bound. Against a **numerical benchmark** (another
+   calculation, which can share the same modelling error) it is a code-to-code
+   verification only, and no model-error or physical-validation claim is made. Every
+   quantity of the grid study is compared, or is named a diagnostic and excluded
+   from the verdict.
 4. **Surrogates and lookup tables** (:class:`RangeGuard`, :func:`baseline_check`).
    A query outside the training range of any input, or naming an input the table
    was not trained on, is refused (or, in flag mode, answered with a loud warning
    and a flag in the record). A surrogate is compared with a strong baseline only:
-   the full solver at the same point.
+   the full solver at the same point. The gate takes the solver value from the
+   case's own grid record of the named quantity, and requires the query to be the
+   point the case ran at; when either cannot be established, the comparison is
+   withheld.
 
 :func:`gate` runs the four checks in order and returns the record the run report
-(#4836) shows. Its verdict is ``accepted`` only when no check fails or is withheld.
+(#4836) shows. Its verdict is ``accepted`` only when no check fails or is withheld
+and every comparison is against an experiment; ``verified`` when the only
+comparisons are against numerical benchmarks; ``rejected`` otherwise.
 
 Limits and choices that are local to this gate, not taken from a standard, are
 labelled as such in :data:`BALANCE_LIMITS` and in the function docstrings.
@@ -40,6 +52,7 @@ labelled as such in :data:`BALANCE_LIMITS` and in the function docstrings.
 from __future__ import annotations
 
 import math
+import numbers
 import warnings
 from dataclasses import dataclass, field
 from typing import Iterable, Mapping, Sequence
@@ -47,18 +60,27 @@ from typing import Iterable, Mapping, Sequence
 from digitalmodel.verification import FS_THREE_MESH, GridConvergenceError, grid_convergence
 
 __all__ = [
-    "BALANCE_LIMITS", "BalanceLimit", "STRONG_BASELINE", "OutOfTrainingRange", "OutOfTrainingRangeWarning",
-    "RangeGuard", "balance_check", "baseline_check", "gate", "grid_check", "representative_size",
-    "validation_check",
+    "BALANCE_LIMITS", "BalanceLimit", "EXPERIMENT", "NUMERICAL_BENCHMARK", "STRONG_BASELINE", "VERIFIED",
+    "OutOfTrainingRange", "OutOfTrainingRangeWarning", "RangeGuard", "balance_check", "baseline_check", "gate",
+    "grid_check", "representative_size", "validation_check",
 ]
 
 PASS, FAIL, WITHHELD, NA, FLAGGED = "pass", "fail", "withheld", "n/a", "flagged"
+#: Status of a comparison against a numerical benchmark: verified, not validated.
+VERIFIED = "verified (not validated)"
+#: Kinds of reference a comparison may use.
+EXPERIMENT = "experiment"
+NUMERICAL_BENCHMARK = "numerical benchmark"
+REFERENCE_KINDS = (EXPERIMENT, NUMERICAL_BENCHMARK)
+LEVELS = ("fine", "medium", "coarse")
 
 #: Celik et al. (2008): "it is desirable that r be greater than 1.3".
 CELIK_MIN_RATIO = 1.3
 #: A recorded balance may differ from the one recomputed from its rounded terms by this much
 #: (percentage points). Local choice: six significant figures on each term give < 1e-3.
 RECORD_TOLERANCE_PCT_POINTS = 5e-3
+#: Two values are "the same" solver result, or the same query point, within this relative tolerance.
+SAME_VALUE_REL = 1e-9
 #: The only baseline a surrogate or table is compared with.
 STRONG_BASELINE = "full solver at the same point"
 
@@ -81,7 +103,41 @@ BALANCE_LIMITS: dict[str, BalanceLimit] = {
 
 
 def _finite(x) -> bool:
-    return isinstance(x, (int, float)) and not isinstance(x, bool) and math.isfinite(x)
+    """A finite real number: Python or NumPy int and float types; never a bool."""
+    return isinstance(x, numbers.Real) and not isinstance(x, bool) and math.isfinite(x)
+
+
+def _three_finite(seq) -> list[float] | None:
+    """Three finite reals as floats, or None for a missing, short, long or non-finite column."""
+    if seq is None or isinstance(seq, (str, bytes)):
+        return None
+    try:
+        vals = list(seq)
+    except TypeError:
+        return None
+    if len(vals) != 3 or not all(_finite(v) for v in vals):
+        return None
+    return [float(v) for v in vals]
+
+
+def _as_record(seq):
+    """A JSON-friendly copy of an input column for the record (NumPy scalars become floats)."""
+    if seq is None or isinstance(seq, (str, bytes)):
+        return seq
+    try:
+        return [float(v) if isinstance(v, numbers.Real) and not isinstance(v, bool) else v for v in seq]
+    except TypeError:
+        return seq
+
+
+def _same(a: float, b: float) -> bool:
+    return _finite(a) and _finite(b) and math.isclose(float(a), float(b), rel_tol=SAME_VALUE_REL, abs_tol=0.0)
+
+
+def _same_point(a: Mapping, b: Mapping) -> bool:
+    if set(a) != set(b):
+        return False
+    return all(_same(a[k], b[k]) if _finite(a[k]) or _finite(b[k]) else a[k] == b[k] for k in a)
 
 
 # --------------------------------------------------------------------------- 1. balance closure
@@ -105,7 +161,7 @@ def balance_check(case_type: str, inflow: float, outflow: float, recorded_pct: f
         return {**out, "status": FAIL, "reason": "balance term missing or not finite"}
     if inflow <= 0 or outflow < 0:
         return {**out, "status": FAIL, "reason": "balance terms must be positive magnitudes"}
-    pct = 100.0 * (outflow - inflow) / inflow
+    pct = 100.0 * (float(outflow) - float(inflow)) / float(inflow)
     out["imbalance_pct"] = pct
     if recorded_pct is not None:
         if not _finite(recorded_pct) or abs(abs(recorded_pct) - abs(pct)) > RECORD_TOLERANCE_PCT_POINTS:
@@ -120,35 +176,49 @@ def balance_check(case_type: str, inflow: float, outflow: float, recorded_pct: f
 # --------------------------------------------------------------------------- 2. three-mesh GCI
 
 def representative_size(cells: int, extent: float, dims: int = 3) -> float:
-    """Celik et al. (2008) eq. 1: h = (V / N)^(1/3) in 3-D, (A / N)^(1/2) in 2-D."""
-    if not (isinstance(cells, int) and cells > 0) or not (_finite(extent) and extent > 0) or dims not in (2, 3):
+    """Celik et al. (2008): h = (V / N)^(1/3) in 3-D (eq. 1), (A / N)^(1/2) in 2-D (eq. 2)."""
+    ok_cells = isinstance(cells, numbers.Integral) and not isinstance(cells, bool) and cells > 0
+    if not ok_cells or not (_finite(extent) and extent > 0) or dims not in (2, 3):
         raise ValueError(f"need cells > 0, extent > 0 and dims 2 or 3; got {cells}, {extent}, {dims}")
-    return (extent / cells) ** (1.0 / dims)
+    return (float(extent) / int(cells)) ** (1.0 / dims)
 
 
 def grid_check(h: Sequence[float], f: Sequence[float], formal_order: float = 2.0,
                fs: float = FS_THREE_MESH) -> dict:
     """Three-mesh GCI of one quantity; ``h`` and ``f`` ordered fine, medium, coarse.
 
-    ``u_num`` is the absolute fine-grid GCI with the order capped at ``formal_order``
-    (the larger of the observed-order and capped-order GCIs). Taking the GCI itself as
-    u_num, with no division by an expansion factor, is a local, conservative choice.
+    ``u_num`` is the absolute fine-grid GCI (Celik et al. 2008, eq. 7, Fs = 1.25) with
+    the order capped at ``formal_order`` (the larger of the observed-order and
+    capped-order GCIs). Taking the GCI itself as u_num, with no division by an
+    expansion factor, is a local, conservative choice. A missing, short or
+    non-finite column fails, and so does a GCI that is not finite (a fine-grid
+    value of 0 makes the relative GCI undefined).
     """
-    out = {"h": list(h), "f": list(f), "formal_order": formal_order, "observed_order": None,
+    out = {"h": _as_record(h), "f": _as_record(f), "formal_order": formal_order, "observed_order": None,
            "extrapolated": None, "gci_fine_pct": None, "gci_fine_capped_pct": None, "u_num": None,
            "r21": None, "r32": None, "warnings": []}
+    if not (_finite(formal_order) and formal_order > 0):
+        return {**out, "status": FAIL, "reason": f"formal order must be finite and > 0; got {formal_order!r}"}
+    hh, ff = _three_finite(h), _three_finite(f)
+    if hh is None or ff is None:
+        return {**out, "status": FAIL, "reason": "grid column missing, not three values, or not finite"}
+    out.update(h=hh, f=ff)
     try:
-        g = grid_convergence(h, f, fs=fs)
+        g = grid_convergence(hh, ff, fs=fs)
     except GridConvergenceError as exc:
         return {**out, "status": FAIL, "reason": f"GCI not established: {exc}"}
-    out.update(observed_order=g.p, extrapolated=g.f_ext, gci_fine_pct=g.gci_fine_pct, r21=g.r21, r32=g.r32)
+    out.update(observed_order=g.p, r21=g.r21, r32=g.r32)
     if g.oscillatory:
         return {**out, "status": FAIL,
                 "reason": f"oscillatory convergence (observed order {g.p:.3g} is a diagnostic only)"}
-    p_used = min(g.p, formal_order)
+    p_used = min(g.p, float(formal_order))
     capped = 100 * fs * (g.e21_pct / 100) / (g.r21**p_used - 1.0)
-    out["gci_fine_capped_pct"] = capped
-    out["u_num"] = max(g.gci_fine_pct, capped) / 100 * abs(g.f[0])
+    u_num = max(g.gci_fine_pct, capped) / 100 * abs(g.f[0])
+    if g.f[0] == 0 or not all(math.isfinite(x) for x in (g.f_ext, g.gci_fine_pct, capped, u_num)):
+        return {**out, "status": FAIL,
+                "reason": f"GCI not finite (fine-grid value {g.f[0]:.6g}; the relative GCI divides by it), "
+                          f"although the observed order is {g.p:.3g}"}
+    out.update(extrapolated=g.f_ext, gci_fine_pct=g.gci_fine_pct, gci_fine_capped_pct=capped, u_num=u_num)
     if min(g.r21, g.r32) < CELIK_MIN_RATIO:
         out["warnings"].append(f"refinement ratio {min(g.r21, g.r32):.3f} below the 1.3 Celik et al. recommend")
     if g.p > formal_order:
@@ -160,34 +230,66 @@ def grid_check(h: Sequence[float], f: Sequence[float], formal_order: float = 2.0
 # --------------------------------------------------------------------------- 3. V&V 20 comparison
 
 def validation_check(S: float, D: float, u_num: float | None, u_input: float | None, u_D: float | None,
-                     k: float = 2.0, required_abs: float | None = None) -> dict:
+                     k: float = 2.0, required_abs: float | None = None, reference_kind: str | None = None) -> dict:
     """ASME V&V 20 comparison of one quantity.
 
-    E = S - D; u_val = sqrt(u_num^2 + u_input^2 + u_D^2); the model error lies in
-    E +/- k u_val. ``model_error_resolved`` is True when |E| > k u_val, i.e. the
-    comparison shows a model error above the noise of the validation. With
-    ``required_abs`` the check fails when the bound |E| + k u_val exceeds it.
+    E = S - D; u_val = sqrt(u_num^2 + u_input^2 + u_D^2), assuming the three error
+    sources are independent. ``reference_kind`` must be :data:`EXPERIMENT` or
+    :data:`NUMERICAL_BENCHMARK`.
+
+    - Experiment: a validation. The model error is estimated to lie in
+      E +/- k u_val (an estimate, not a guaranteed bound); ``model_error_resolved``
+      is True when |E| > k u_val. Status ``pass``.
+    - Numerical benchmark: a code-to-code verification. The same arithmetic gives
+      ``benchmark_difference_interval``; no model-error claim is made, because two
+      solutions can share the same physical modelling error. Status :data:`VERIFIED`.
+
+    With ``required_abs`` (None, or finite and >= 0) the check fails when the bound
+    |E| + k u_val exceeds it.
     """
-    out = {"S": S, "D": D, "u_num": u_num, "u_input": u_input, "u_D": u_D, "k": k}
+    out = {"S": S, "D": D, "u_num": u_num, "u_input": u_input, "u_D": u_D, "k": k,
+           "reference_kind": reference_kind}
     if u_num is None:
         return {**out, "status": WITHHELD, "reason": "no numerical uncertainty u_num (grid check did not pass)"}
+    if reference_kind not in REFERENCE_KINDS:
+        return {**out, "status": FAIL,
+                "reason": f"reference_kind must be {EXPERIMENT!r} or {NUMERICAL_BENCHMARK!r}; got {reference_kind!r}"}
     for name, val in (("S", S), ("D", D)):
         if not _finite(val):
             return {**out, "status": FAIL, "reason": f"{name} missing or not finite"}
     for name, val in (("u_num", u_num), ("u_input", u_input), ("u_D", u_D)):
         if not _finite(val) or val < 0:
             return {**out, "status": FAIL, "reason": f"{name} must be stated, finite and >= 0; got {val!r}"}
+    if not (_finite(k) and k > 0):
+        return {**out, "status": FAIL, "reason": f"coverage factor k must be finite and > 0; got {k!r}"}
+    if required_abs is not None and not (_finite(required_abs) and required_abs >= 0):
+        return {**out, "status": FAIL,
+                "reason": f"required_abs must be None (no requirement) or finite and >= 0; got {required_abs!r}"}
+    S, D = float(S), float(D)
     E = S - D
-    u_val = math.sqrt(u_num**2 + u_input**2 + u_D**2)
-    res = {**out, "E": E, "E_pct_of_D": 100 * E / D if D else None, "u_val": u_val,
-           "model_error_interval": [E - k * u_val, E + k * u_val], "model_error_resolved": abs(E) > k * u_val}
+    u_val = math.sqrt(float(u_num)**2 + float(u_input)**2 + float(u_D)**2)
+    interval = [E - k * u_val, E + k * u_val]
+    resolved = abs(E) > k * u_val
+    experiment = reference_kind == EXPERIMENT
+    res = {**out, "S": S, "D": D, "E": E, "E_pct_of_D": 100 * E / D if D else None, "u_val": u_val,
+           "model_error_interval": interval if experiment else None,
+           "model_error_resolved": resolved if experiment else None,
+           "benchmark_difference_interval": None if experiment else interval,
+           "benchmark_difference_resolved": None if experiment else resolved}
     if required_abs is not None:
         res["required_abs"] = required_abs
         if abs(E) + k * u_val > required_abs:
             return {**res, "status": FAIL,
-                    "reason": f"|E| + {k} u_val = {abs(E) + k * u_val:.4g} exceeds the required {required_abs}"}
-    word = "resolved" if res["model_error_resolved"] else "not resolved above the validation uncertainty"
-    return {**res, "status": PASS, "reason": f"E = {E:.4g}, u_val = {u_val:.4g}; model error {word}"}
+                    "reason": f"|E| + {k:g} u_val = {abs(E) + k * u_val:.7g} exceeds the required {required_abs}"}
+    if experiment:
+        word = "resolved" if resolved else "not resolved above the validation uncertainty"
+        return {**res, "status": PASS,
+                "reason": f"E = {E:.4g}, u_val = {u_val:.4g}; model error {word} (estimate; independent error "
+                          f"sources assumed)"}
+    word = "outside" if resolved else "within"
+    return {**res, "status": VERIFIED,
+            "reason": f"E = {E:.4g}, u_val = {u_val:.4g}; the difference from the numerical benchmark is {word} "
+                      f"{k:g} u_val: a code-to-code verification, not a physical validation"}
 
 
 # --------------------------------------------------------------------------- 4. range guard and baseline
@@ -257,13 +359,19 @@ class RangeGuard:
 
 
 def baseline_check(value: float, solver_value: float, tolerance_pct: float, baseline_kind: str) -> dict:
-    """Surrogate or table value against the strong baseline: the full solver at the same point."""
+    """Surrogate or table value against the strong baseline: the full solver at the same point.
+
+    :func:`gate` passes the solver value from the case's own grid record; called
+    directly, the caller is responsible for that match.
+    """
     out = {"value": value, "baseline": solver_value, "baseline_kind": baseline_kind, "tolerance_pct": tolerance_pct}
     if baseline_kind != STRONG_BASELINE:
         return {**out, "status": FAIL, "reason": f"weak baseline {baseline_kind!r}; need the {STRONG_BASELINE}"}
+    if not (_finite(tolerance_pct) and tolerance_pct >= 0):
+        return {**out, "status": FAIL, "reason": f"tolerance_pct must be finite and >= 0; got {tolerance_pct!r}"}
     if not (_finite(value) and _finite(solver_value) and solver_value != 0):
         return {**out, "status": FAIL, "reason": "value or baseline missing, not finite or zero"}
-    err = 100 * (value - solver_value) / solver_value
+    err = 100 * (float(value) - float(solver_value)) / float(solver_value)
     status = PASS if abs(err) <= tolerance_pct else FAIL
     return {**out, "error_pct": err, "status": status,
             "reason": f"{err:.3g} % from the solver at the same point (limit {tolerance_pct} %)"}
@@ -271,23 +379,59 @@ def baseline_check(value: float, solver_value: float, tolerance_pct: float, base
 
 # --------------------------------------------------------------------------- the gate
 
+def _balance_runs(case_type: str, runs: Sequence[Mapping]) -> list[dict]:
+    recs, seen = [], {}
+    for r in runs:
+        r = r if isinstance(r, Mapping) else {}
+        name = r.get("name")
+        rec = {"name": name, **balance_check(case_type, r.get("inflow"), r.get("outflow"), r.get("recorded_pct"))}
+        if not isinstance(name, str) or not name:
+            rec.update(status=FAIL, reason="run has no name, so no mesh can be linked to it")
+        else:
+            seen[name] = seen.get(name, 0) + 1
+        recs.append(rec)
+    for rec in recs:
+        if seen.get(rec["name"] if isinstance(rec["name"], str) else None, 0) > 1:
+            rec.update(status=FAIL, reason=f"run name {rec['name']!r} is used by {seen[rec['name']]} runs")
+    return recs
+
+
+def _link_runs(link, passing: set) -> str | None:
+    """Why the meshes of a grid study are not each linked to their own passing run, or None."""
+    if link is None or isinstance(link, (str, bytes)) or not isinstance(link, Sequence) or len(link) != 3:
+        return "the grid study does not name one run per mesh (grid 'runs': [fine, medium, coarse])"
+    if len(set(map(repr, link))) != 3:
+        return f"the three meshes must link to three distinct runs; got {list(link)}"
+    for level, name in zip(LEVELS, link):
+        if not isinstance(name, str) or name not in passing:
+            return f"no run named {name!r} with a passing balance for the {level} mesh"
+    return None
+
+
 def gate(case_id: str, case_type: str, runs: Sequence[Mapping], grid: Mapping | None = None,
          validation: Mapping | None = None, surrogate: Mapping | None = None,
-         formal_order: float = 2.0) -> dict:
+         formal_order: float = 2.0, point: Mapping | None = None, diagnostics: Sequence[str] = ()) -> dict:
     """Run the four checks on one case and return its gate record.
 
-    ``runs``: one mapping per run with ``name``, ``inflow``, ``outflow`` and, when the
-    record states one, ``recorded_pct``.
-    ``grid``: ``{quantity: {"h": [fine, medium, coarse], "f": [...]}}``.
-    ``validation``: ``{quantity: {"D", "u_input", "u_D", optional "S", "required_abs", "basis"}}``;
-    S defaults to the fine-grid value of the same quantity.
-    ``surrogate``: ``{"guard": RangeGuard, "query", "value", "solver_value", "baseline_kind",
-    "tolerance_pct"}``, or None when the case uses no surrogate or table.
+    ``runs``: one mapping per run with a unique ``name``, ``inflow``, ``outflow`` and,
+    when the record states one, ``recorded_pct``.
+    ``grid``: ``{quantity: {"h": [fine, medium, coarse], "f": [...], "runs": [fine run,
+    medium run, coarse run]}}``; each mesh names its own run, which must pass check 1.
+    ``validation``: ``{quantity: {"D", "u_input", "u_D", "reference_kind", optional
+    "S", "required_abs", "basis"}}``. S is the fine-grid value of the same quantity,
+    the value u_num belongs to; an explicit S that differs from it fails.
+    ``diagnostics``: grid quantities reported but excluded from the verdict; every
+    other grid quantity must have a validation entry.
+    ``surrogate``: ``{"guard": RangeGuard, "query", "value", "quantity",
+    "baseline_kind", "tolerance_pct"}``, or None when the case uses no surrogate or
+    table. The solver value is the fine-grid value of ``quantity`` in this case's
+    grid record; an optional ``solver_value`` must agree with it.
+    ``point``: the inputs the case's solver ran at; the surrogate query must be this point.
     """
     checks, reasons = {}, []
+    diagnostics = (diagnostics,) if isinstance(diagnostics, str) else tuple(diagnostics or ())
 
-    bal_runs = [{"name": r["name"], **balance_check(case_type, r.get("inflow"), r.get("outflow"),
-                                                     r.get("recorded_pct"))} for r in runs]
+    bal_runs = _balance_runs(case_type, runs or [])
     failed = [r["name"] for r in bal_runs if r["status"] != PASS]
     if not bal_runs:
         checks["balance"] = {"status": FAIL, "runs": [], "reason": "no run stated a balance"}
@@ -298,15 +442,27 @@ def gate(case_id: str, case_type: str, runs: Sequence[Mapping], grid: Mapping | 
     else:
         checks["balance"] = {"status": PASS, "runs": bal_runs, "reason": f"{len(bal_runs)} runs close"}
     balance_ok = checks["balance"]["status"] == PASS
+    passing = {r["name"] for r in bal_runs if r["status"] == PASS}
 
+    diag: list[str] = []
     if not balance_ok:
         checks["grid"] = {"status": WITHHELD, "reason": "a run failed the balance"}
     elif not grid:
         checks["grid"] = {"status": FAIL, "reason": "no three-mesh grid study stated"}
     else:
-        per = {q: grid_check(v["h"], v["f"], formal_order=formal_order) for q, v in grid.items()}
-        bad = [q for q, v in per.items() if v["status"] != PASS]
-        checks["grid"] = {"status": FAIL if bad else PASS, "quantities": per,
+        per = {}
+        for q, v in grid.items():
+            v = v if isinstance(v, Mapping) else {}
+            rec = grid_check(v.get("h"), v.get("f"), formal_order=formal_order)
+            rec["runs"] = _as_record(v.get("runs"))
+            if rec["status"] == PASS:
+                why = _link_runs(v.get("runs"), passing)
+                if why:
+                    rec.update(status=FAIL, reason=why)
+            per[q] = rec
+        diag = [q for q in diagnostics if q in per]
+        bad = [q for q, v in per.items() if v["status"] != PASS and q not in diag]
+        checks["grid"] = {"status": FAIL if bad else PASS, "quantities": per, "diagnostics": diag,
                           "reason": ("GCI not established for " + ", ".join(bad)) if bad
                           else "GCI and observed order stated for every quantity"}
 
@@ -315,35 +471,96 @@ def gate(case_id: str, case_type: str, runs: Sequence[Mapping], grid: Mapping | 
     elif not validation:
         checks["validation"] = {"status": FAIL, "reason": "no validation quantity stated"}
     else:
+        gq = checks["grid"].get("quantities", {})
         per = {}
         for q, v in validation.items():
-            g = checks["grid"].get("quantities", {}).get(q, {})
-            S = v.get("S", g.get("f", [None])[0] if g.get("f") else None)
+            v = v if isinstance(v, Mapping) else {}
+            g = gq.get(q, {})
+            u_num = g.get("u_num") if g.get("status") == PASS else None
+            gf = g.get("f")
+            fine = float(gf[0]) if isinstance(gf, list) and len(gf) == 3 and _finite(gf[0]) else None
+            if q in diag:
+                per[q] = {"basis": v.get("basis"), "status": FAIL,
+                          "reason": f"{q} is named a diagnostic, so it cannot also be compared"}
+                continue
+            if "S" in v and u_num is not None and not _same(v["S"], fine):
+                per[q] = {"basis": v.get("basis"), "S": v["S"], "fine_grid_value": fine, "status": FAIL,
+                          "reason": f"S = {v['S']!r} is not the fine-grid value {fine:.6g} that u_num belongs to; "
+                                    f"S and u_num must come from the same grid study"}
+                continue
+            S = fine if fine is not None else v.get("S")
             per[q] = {"basis": v.get("basis"),
-                      **validation_check(S, v.get("D"), g.get("u_num"), v.get("u_input"), v.get("u_D"),
-                                         required_abs=v.get("required_abs"))}
+                      **validation_check(S, v.get("D"), u_num, v.get("u_input"), v.get("u_D"),
+                                         required_abs=v.get("required_abs"), reference_kind=v.get("reference_kind"))}
+        missing = [q for q in gq if q not in validation and q not in diag]
         states = {v["status"] for v in per.values()}
-        status = FAIL if FAIL in states else WITHHELD if WITHHELD in states else PASS
-        checks["validation"] = {"status": status, "quantities": per,
-                                "reason": {PASS: "E and u_val stated for every quantity",
-                                           WITHHELD: "comparison withheld: no u_num for "
-                                           + ", ".join(q for q, v in per.items() if v["status"] == WITHHELD),
-                                           FAIL: "comparison fails for "
-                                           + ", ".join(q for q, v in per.items() if v["status"] == FAIL)}[status]}
+        status = (FAIL if FAIL in states or missing else WITHHELD if WITHHELD in states
+                  else VERIFIED if VERIFIED in states else PASS)
+        names = {s: ", ".join(q for q, v in per.items() if v["status"] == s) for s in (FAIL, WITHHELD, VERIFIED)}
+        if status == FAIL:
+            parts = ([f"comparison fails for {names[FAIL]}"] if names[FAIL] else []) + (
+                [f"no comparison stated for grid quantity {', '.join(missing)} (name it in diagnostics to exclude "
+                 f"it from the verdict)"] if missing else [])
+            reason = "; ".join(parts)
+        elif status == WITHHELD:
+            reason = f"comparison withheld: no u_num for {names[WITHHELD]}"
+        elif status == VERIFIED:
+            reason = (f"compared with numerical benchmarks only ({names[VERIFIED]}): verification, not a physical "
+                      f"validation; no experimental evidence")
+        else:
+            reason = "E and u_val stated against experiment for every quantity"
+        checks["validation"] = {"status": status, "quantities": per, "reason": reason}
 
     if surrogate is None:
         checks["range_guard"] = {"status": NA, "reason": "the case uses no surrogate or lookup table"}
     else:
-        guard: RangeGuard = surrogate["guard"]
-        rg = guard.check(surrogate["query"])
-        base = baseline_check(surrogate["value"], surrogate["solver_value"], surrogate["tolerance_pct"],
-                              surrogate["baseline_kind"])
-        status = PASS if rg["status"] == PASS and base["status"] == PASS else FAIL
-        checks["range_guard"] = {"status": status, "range": rg, "baseline": base,
-                                 "reason": f"{rg['reason']}; {base['reason']}"}
+        checks["range_guard"] = _surrogate_check(surrogate, checks["grid"].get("quantities", {}), point)
 
     for name in ("balance", "grid", "validation", "range_guard"):
         if checks[name]["status"] in (FAIL, WITHHELD):
             reasons.append(f"{name}: {checks[name]['reason']}")
-    return {"case": case_id, "case_type": case_type, "verdict": "rejected" if reasons else "accepted",
+    validated = not reasons and checks["validation"]["status"] == PASS
+    verdict = "rejected" if reasons else "accepted" if validated else "verified"
+    return {"case": case_id, "case_type": case_type, "verdict": verdict, "validated": validated,
             "reasons": reasons, "checks": checks}
+
+
+def _surrogate_check(surrogate: Mapping, grid_quantities: Mapping, point: Mapping | None) -> dict:
+    guard = surrogate.get("guard")
+    if not isinstance(guard, RangeGuard):
+        return {"status": FAIL, "reason": "surrogate states no RangeGuard"}
+    query = surrogate.get("query")
+    query = dict(query) if isinstance(query, Mapping) else {}
+    rg = guard.check(query)
+    q = surrogate.get("quantity")
+    rec = grid_quantities.get(q) if isinstance(q, str) else None
+    head = {"quantity": q, "query": query, "point": dict(point) if isinstance(point, Mapping) else None,
+            "value": surrogate.get("value"), "baseline_kind": surrogate.get("baseline_kind"),
+            "tolerance_pct": surrogate.get("tolerance_pct")}
+    if rec is None or rec.get("status") != PASS:
+        base = {**head, "status": WITHHELD,
+                "reason": f"no passing solver result for quantity {q!r} in this case's grid record; "
+                          f"the comparison is withheld"}
+    elif not isinstance(point, Mapping):
+        base = {**head, "status": WITHHELD,
+                "reason": "the case does not state the point its solver ran at; the comparison is withheld"}
+    elif not _same_point(query, point):
+        base = {**head, "status": FAIL, "reason": f"the table was queried at {query}, but the solver ran at "
+                                                  f"{dict(point)}"}
+    else:
+        solver = rec["f"][0]
+        sv = surrogate.get("solver_value")
+        if "solver_value" in surrogate and not _same(sv, solver):
+            base = {**head, "baseline": solver, "status": FAIL,
+                    "reason": f"solver_value {sv!r} contradicts the solver record of {q} ({solver:.6g})"}
+        else:
+            base = {"quantity": q, "query": query, "point": dict(point),
+                    **baseline_check(surrogate.get("value"), solver, surrogate.get("tolerance_pct"),
+                                     surrogate.get("baseline_kind"))}
+    if rg["status"] != PASS or base["status"] == FAIL:
+        status = FAIL
+    elif base["status"] == WITHHELD:
+        status = WITHHELD
+    else:
+        status = PASS
+    return {"status": status, "range": rg, "baseline": base, "reason": f"{rg['reason']}; {base['reason']}"}
