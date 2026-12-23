@@ -109,8 +109,15 @@ class TestOrcaWaveMCPIntegration(unittest.TestCase):
         self.assertEqual(ControlMode.HYBRID.value, "hybrid")
     
     @patch('digitalmodel.workflows.mcp_server.orcawave.core.hybrid_coordinator.HybridCoordinator')
-    async def test_hybrid_coordinator_execution(self, mock_coordinator):
+    def test_hybrid_coordinator_execution(self, mock_coordinator):
         """Test hybrid coordinator operation execution"""
+        # A coroutine test method on a plain TestCase is never awaited and
+        # passes without running (#5816 review), so the body runs on self.loop.
+        self.loop.run_until_complete(
+            self._hybrid_coordinator_execution(mock_coordinator)
+        )
+
+    async def _hybrid_coordinator_execution(self, mock_coordinator):
         # Setup mock
         mock_instance = Mock()
         mock_result = Mock()
@@ -139,8 +146,11 @@ class TestOrcaWaveMCPIntegration(unittest.TestCase):
         # Verify execution
         mock_instance.execute_operation.assert_called_once()
     
-    async def test_analysis_workflow(self):
+    def test_analysis_workflow(self):
         """Test complete analysis workflow (mocked)"""
+        self.loop.run_until_complete(self._analysis_workflow())
+
+    async def _analysis_workflow(self):
         server = IntegratedOrcaWaveMCP()
         
         # Mock the API
