@@ -1,0 +1,82 @@
+# HT-00c: natural convection between vertical parallel plates and in a plate-fin heat sink.
+# Third rung of the closed-enclosure validation ladder (HT-00 square cavity first).
+# Read by scripts/cfd/heat_transfer/ht00c_parallel_plates.py.
+id: HT-00c
+name: Vertical parallel plates and plate-fin heat sink in still air, laminar (Elenbaas 1942; Bar-Cohen and Rohsenow 1984)
+
+# Channel Rayleigh number Ra* = g beta dT b^4 / (nu alpha L) = Ra_b (b / L); Nu_b = q b / (k dT),
+# q the mean heat flux of one plate face, dT = plate minus ambient temperature.
+correlations:
+  elenbaas_1942: "Nu_b = Ra*/24 (1 - exp(-35/Ra*))^(3/4)"
+  bar_cohen_rohsenow_1984: "Nu_b = (576/Ra*^2 + 2.873/Ra*^0.5)^(-1/2), symmetric isothermal plates"
+  optimum_spacing: "b_opt = 2.714 P^(-1/4), P = g beta dT / (nu alpha L): largest heat per unit array width, thin plates; Ra*_opt = 54.3, Nu_b(b_opt) = 1.31"
+  # u_D in the project screen (a project comparison, not an ASME V&V 20 validation result). Neither
+  # paper states an uncertainty for its correlation in the restatements used here; 10 % is an
+  # assumption (Elenbaas data scatter visibly about the curve). Combined with the GCI after both are
+  # expressed relative to the correlation value.
+  assumed_correlation_uncertainty_pct: 10
+
+# Part A: isothermal plates, 2-D half channel (centre line to one plate face), buoyantBoussinesqSimpleFoam.
+# The channel only: still ambient air enters at the bottom through a total-pressure (Bernoulli) opening
+# and leaves at the top. totalPressure on p_rgh (p0 = 0, hRef at the outlet): outflow faces carry the ambient
+# hydrostatic pressure, inflow faces lie below it by the dynamic head |U|^2/2. Ra* is set through nu
+# (alpha = nu/Pr) with b, L and dT fixed.
+plates:
+  solver: buoyantBoussinesqSimpleFoam
+  spacing_m: 0.01
+  height_m: 0.1          # L/b = 10
+  entry_length_m: 0.03   # adiabatic entry section below the plates (symmetry sides), 3 b
+  depth_m: 0.001         # one cell, front and back empty
+  delta_t_k: 10.0
+  t_ambient_k: 300.0
+  gravity: 9.81
+  beta: 3.333333333e-3
+  prandtl: 0.71
+  rayleigh_star: [2, 5, 10, 20, 30, 50, 70, 100, 150, 200, 500, 1000, 2000, 5000]
+  # cells across the half channel, cells along the plate; r = 2 between grids
+  grids: {coarse: [12, 60], medium: [24, 120], fine: [48, 240]}
+  wall_cell_ratio_x: 0.25      # last (wall) cell over first (centre-line) cell
+  inlet_cell_ratio_y: 4.0      # last (outlet) cell over first (leading-edge) cell
+  max_iterations: 40000
+  residual_control: {p_rgh: 1.0e-7, U: 1.0e-8, T: 1.0e-9}
+  relaxation: {p_rgh: 0.7, U: 0.7, T: 0.9}
+  time_limit_s: 840
+
+# Part B: plate-fin heat sink, chtMultiRegionSimpleFoam (steady member of the chtMultiRegionFoam family).
+# Unit cell of an array: half an aluminium fin (solid region, conduction solved) and half a gap, between
+# two symmetry planes, on an isothermal vertical base; the fluid region reaches past the fin tips to an
+# open front face. Air is an ideal gas at constant viscosity and conductivity (not Boussinesq).
+sink:
+  solver: chtMultiRegionSimpleFoam
+  fin_height_flow_m: 0.05      # L, along gravity
+  fin_length_m: 0.02           # H, base to tip
+  fin_thickness_m: 0.001       # t
+  front_gap_m: 0.01            # air beyond the tips
+  entry_length_m: 0.015        # adiabatic entry section below the fins, 0.3 L
+  t_ambient_k: 300.0
+  t_base_k: 310.0
+  p_ambient_pa: 1.0e5
+  air: {molar_mass: 28.96, cp: 1007.0, mu: 1.846e-5, k: 0.0263}     # 300 K, Incropera Table A.4
+  fin: {k: 200.0, rho: 2700.0, cp: 900.0}                             # aluminium 6063
+  gravity: 9.81
+  spacings_mm: [3.5, 5.0, 7.5, 10.0, 14.0]    # gap s between fin faces
+  study_spacing_mm: 7.5
+  sweep_grid: medium
+  # cells: fin half thickness, half gap, fin length, front gap, flow direction; grids scale by 1.4
+  base_cells: {fin: 2, gap: 9, length: 16, front: 6, flow: 28}
+  grids: {coarse: 1.0, medium: 1.4, fine: 1.96}
+  iterations: 4000
+  relaxation: {p_rgh: 0.7, U: 0.5, h: 0.8}
+  ranks: 3
+  time_limit_s: 840
+
+reference:
+  elenbaas: >-
+    W. Elenbaas, Heat dissipation of parallel plates by free convection, Physica 9 (1942) 1-28,
+    doi:10.1016/S0031-8914(42)90053-3. Correlation as restated in Bar-Cohen and Rohsenow (1984)
+    and in Incropera et al., Fundamentals of Heat and Mass Transfer, section 9.7 (parallel-plate channels).
+  bar_cohen_rohsenow: >-
+    A. Bar-Cohen, W. M. Rohsenow, Thermally optimum spacing of vertical, natural convection cooled,
+    parallel plates, J. Heat Transfer 106 (1984) 116-123, doi:10.1115/1.3246622. Composite relation for
+    symmetric isothermal plates (C1 = 24, C2 = 2.873) and the optimum spacing for the largest heat per
+    unit array width, as restated in Incropera et al., section 9.7.

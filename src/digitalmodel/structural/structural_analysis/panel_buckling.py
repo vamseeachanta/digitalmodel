@@ -72,7 +72,7 @@ from typing import Dict, Optional
 from digitalmodel.common.limits import within_limit
 
 from .models import MaterialProperties, PlateGeometry
-from .buckling import PlateBucklingAnalyzer, ColumnBucklingAnalyzer
+from .buckling import PlateBucklingAnalyzer, ColumnBucklingAnalyzer, _require_gamma_m
 from digitalmodel.codes import DNV_RP_C201
 
 
@@ -659,6 +659,8 @@ class StiffenedPanelBucklingAnalyzer:
         states that the stiffener is checked neglecting sigma_y (Sec. 7.1,
         method 2 of Sec. 8.4). Sniped stiffeners (Sec. 7.7.2) are not covered.
         """
+        # A negative gamma_m turned a failing column mode into a pass.
+        _require_gamma_m(gamma_m)
         if sigma_y != 0.0 and not sigma_y_carried_by_girder:
             raise ValueError(
                 "sigma_y != 0: DNV-RP-C201 Sec. 7.3 Cys (Eq. 7.16) and p0 "

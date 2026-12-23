@@ -193,31 +193,31 @@ The API RP 2SK, DNV, ISO and API RP 2A clauses behind Tables 4 and 5 were read a
 | Basis | Locator | Document and edition |
 | --- | --- | --- |
 | One-hour mean | 2.3.2.12, p. 16-17 | DNV-RP-C205 Environmental conditions and environmental loads (October 2010) |
-| BS 6349-1 (2000) | 34 p100 | BS 6349-1 (2000) |
+| BS 6349-1 (2000) | 34 p79 (July 2000 print) | BS 6349-1 (2000) |
 | API RP 2SK (2005) Method 1 | 3.3 p15; Appendix B B.2.1 p59 | API RP 2SK (2005) |
 | PIANC WG 153B (2022), 60 s | 7.3 p7-152 | PIANC WG 153B (2022) |
 | PIANC WG 153B (2022), 30 s | 7.3 p7-152 | PIANC WG 153B (2022) |
 | OCIMF MEG4 (2018) | 3.2.2 p49-50; 9.3.4.1 p208 | OCIMF Mooring Equipment Guidelines (4 (2018)) |
-| UFC (2016), non hurricane | Figure 3-5 | UFC 4-159-03 (2016 change) |
-| UFC (2016), hurricane | Figure 3-5 | UFC 4-159-03 (2016 change) |
+| UFC (2016), non hurricane | Figure 3-5, p39 | UFC 4-159-03 (2016 Change 2) |
+| UFC (2016), hurricane | Figure 3-5, p39 | UFC 4-159-03 (2016 Change 2) |
 | DNV-RP-C205 (2010), global | 2.1.1 p14; 5.1 p47 | DNV-RP-C205 Environmental conditions and environmental loads (October 2010) |
 | ISO 19901-1 (2005), local | 7.2 p18; A.7.2 p37 | ISO 19901-1 Petroleum and natural gas industries - Specific requirements for offshore structures - Part 1 Metocean design and operating considerations (2005) |
 | ISO 19901-1 (2005), global minute | 7.2 p18; A.7.2 p37 | ISO 19901-1 Petroleum and natural gas industries - Specific requirements for offshore structures - Part 1 Metocean design and operating considerations (2005) |
 | ISO 19901-1 (2005), global hour | 7.2 p18; A.7.2 p37 | ISO 19901-1 Petroleum and natural gas industries - Specific requirements for offshore structures - Part 1 Metocean design and operating considerations (2005) |
 | API RP 2A-WSD, component | 2.3.2.b.3, p. 19 | API RP 2A-WSD Planning, Designing and Constructing Fixed Offshore Platforms - Working Stress Design (21st edition with Errata and Supplements 1-3 (2000-2007)) |
-| UFC (2016) Figure 3-5, 3 s speed step | Figure 3-5 | UFC 4-159-03 (2016 change) |
+| UFC (2016) Figure 3-5, 3 s speed step | Figure 3-5, p39 | UFC 4-159-03 (2016 Change 2) |
 <!-- /generated:sources -->
 
 Table 3. Editions and locators; value-only transcription.
 
-- MEG4 native density is 1.28 kg/m3 (2018, Appendix A p234), compared with
+- MEG4 native density is 1.28 kg/m3 (2018, Appendix A2 p235), compared with
   1.225 here. Existing DNV density 1.226, API 1.2198 and UFC 1.221 are retained.
 - DNV's existing lookup member row uses 3 s borrowed from API. The confirmed
   sustained global basis is 60 s: 5.1 p47 asks for a sustained speed on the
   whole structure, and 2.1.1 p14 gives one minute as the usual meaning of sustained.
   Revision 1 cited 5.2.1, which is the pressure formula. Both remain
   labelled; the global evidence does not establish a DNV local component period.
-- UFC's registered 2020 period is 30 s (3-6 p36; Table 3-9 p27), agreeing with
+- UFC's registered 2020 period is 30 s (3-8.1 p36; Table 3-9 p27), agreeing with
   the supplied 2016 period. The 2016 Figure 3-5 readings are V3600/V30 =
   0.753 non-hurricane and 0.706 hurricane, V3/V30 = 1.145 and 1.175.
   The check against the 2020 edition, 22 December 2026: the 2020 edition (12 March 2020) keeps
@@ -249,7 +249,7 @@ documents, so their text is not reproduced here; open your own copy at the page 
 | DNV-OS-E301 | Hourly mean plus NPD/ISO spectrum. A steady one-minute wind is accepted only in place of a missing squall record (Ch.2 Sec.1 B302 to B307, p24-25) | One-hour mean at 10 m, normally the 100-year value (Ch.2 Sec.1 B301, p23, and B304, p24) | Hourly mean plus a gust part that drives slow motion. The mean and the gust force are both included (Ch.2 Sec.1 B302, p24, and C103, p29) |
 | OCIMF MEG4 | Steady 60 kn check of the ship's lines for a standard berth (3.2.2, p49-50) | 60 kn from any direction, as a 30 s mean at 10 m (3.2.2, p49-50) | The 30 s speed is held constant. Shorter gusts are left out on the basis that a typical moored ship responds too slowly to follow them; whether a given ship follows them depends on its natural periods, damping and line stiffness (9.3.4.1, p208) |
 | PIANC WG 153B | Static check early, dynamic mooring analysis before the design is final (p7-152 and p7-163) | Site wind. 30 s to 60 s mean where no other guidance applies (7.3, p7-152) | Constant speed for the static check, wind time series for the dynamic one (7.3, p7-152) |
-| BS 6349-1 | Steady one-minute wind on the ship (34, p100) | One-minute speed for ships, taken as 0.85 of the 3 s gust (34, p100) | The one-minute speed is held constant (34, p100) |
+| BS 6349-1 | Steady one-minute wind on the ship (34, p79) | One-minute speed for ships, taken as 0.85 of the 3 s gust (34, p79) | The one-minute speed is held constant (34, p79) |
 | UFC 4-159-03 | Steady 30 s wind for service types 1 and 2, dynamic analysis considered above them (3-3.1 and 3-3.2, p28-29) | 30 s mean at 10 m for ships of about 1000 tons displacement and above. Smaller craft follow shorter gusts (3-8.1, p38) | The 30 s speed is held constant for mooring service types 1 and 2 (3-3.1, p28) |
 | DNV-RP-C205 | Slow wind force on an anchored floater comes from a wind spectrum (5.6.1.2, p51) | Climate given as a ten-minute mean at 10 m. Names the one-minute mean as the usual meaning of sustained wind (2.1.1 and 2.1.2.1, p14) | Sustained speed for the load on the whole structure, a shorter mean for one component (5.1, p47) |
 | ISO 19901-1 | Floating structures: wind in detail, with the gust spectrum about the hourly mean (7.2, p18; A.7.2, p36-37) | One-hour mean at 10 m. Defines sustained wind as a mean over ten minutes or longer (3.37, p7; A.7.3, p37) | Local load: 3 s gust. Whole structure: 5 s below 50 m wide, 15 s above. With extreme waves: one minute, or one hour if the structure hardly responds (A.7.2, p37) |
@@ -268,7 +268,7 @@ Table 4. Mooring requirement, reference speed and what is held steady.
 | DNV-OS-E301 | Refers to DNV-RP-C205 (Ch.2 Sec.1 B305, p24) | NPD/ISO spectrum at every location. Stated range is periods of 2 s to 600 s; longer periods are flagged as uncertain (Ch.2 Sec.1 B303 and its guidance note, p24) | Always for the gust part, because the load is defined as mean plus spectrum (Ch.2 Sec.1 B302, p24) | Time history of speed and direction, about one hour long. Without one, a constant one-minute 100-year speed and no spectrum (Ch.2 Sec.1 B306, p24, and B307, p25) |
 | OCIMF MEG4 | None of its own (9.3.4.1, p208) | none; the standard criteria are steady (3.2.2, p49-50) | Not needed for the standard criteria (3.2.2, p49-50; 9.3.4.1, p208) | not established |
 | PIANC WG 153B | Refers to other documents (7.3, p7-152) | Time series asked for; the spectrum is not established (7.3, p7-152) | Recommended in the later design phases unless the site is benign (p7-163) | not established |
-| BS 6349-1 | One factor, 0.85, from 3 s to one minute (34, p100) | not established | not established | not established |
+| BS 6349-1 | One factor, 0.85, from 3 s to one minute (34, p79) | not established | not established | not established |
 | UFC 4-159-03 | Ratios to the 30 s speed, separate for hurricane and other winds, independent of speed (Figure 3-5, p39) | not established | Discussed for service types 3 and 4 and for extreme events (3-3.2, p29) | Short-lived events such as gust fronts are treated as non-stationary, outside the 30 s method (3-8.1, p38) |
 | DNV-RP-C205 | Froya model from the hourly mean, which keeps the return period. A second formula from the ten-minute mean does not. Suggests adding a margin for conversion uncertainty (2.3.2.11 and 2.3.2.12, p16; 2.3.2.21, p17) | Froya spectrum over water when slow response matters, down to a period of 40 minutes (2.3.4.12, p20) | When the wind has energy near a natural frequency. Notes slow surge, sway and yaw of anchored floaters (5.1, p47; 5.6.1.2, p51) | The conversions do not apply (2.3.2.18, p17) |
 | ISO 19901-1 | Shorter means from the hourly mean, falling with the logarithm of the period. Turbulence grows with speed (A.7.3, Eq. A.3 and A.4, p38) | One-point spectrum stated for periods of 2 s to 600 s (A.7.4, p38-39) | Considered when the structure responds strongly at periods above 20 s. Floating structures need the wind studied in detail (7.2, p18; A.7.2, p37) | Needs a time series; neither the conversion nor a spectrum applies (7.4, p19; A.7.3 Note 3, p38) |

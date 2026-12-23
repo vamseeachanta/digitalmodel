@@ -66,3 +66,31 @@ def test_triplet_rejects_bad_inputs():
         Triplet("x", (1, 2, 4), (1, 2, 3), dt=(0.1, float("nan"), 0.3))
     with pytest.raises(ValueError):
         Triplet("x", (1, 2, 4), (1, 2, 3), max_courant=(0.5, 0.5, 0.5))
+
+
+def test_gci_extra_pins_the_pygcs_version_the_guard_uses():
+    import tomllib
+    from pathlib import Path
+
+    from packaging.requirements import Requirement
+
+    from digitalmodel.solvers.openfoam.convergence_guard import PYGCS_VERSION
+
+    meta = tomllib.loads((Path(__file__).parents[3] / "pyproject.toml").read_text())["project"]
+    pins = {r.name.lower(): r for r in map(Requirement, meta["optional-dependencies"]["gci"])}
+    assert str(pins["pygcs"].specifier) == f"=={PYGCS_VERSION}"
+    assert "pygcs" not in {Requirement(d).name.lower() for d in meta["dependencies"]}
+
+
+def test_nparc_with_pygcs_agrees_and_governs_with_order_capped_gci():
+    from digitalmodel.solvers.openfoam.convergence_guard import pygcs_available
+
+    if not pygcs_available():
+        pytest.skip("pyGCS 1.1.1 not installed (extra 'gci')")
+    result = guard(NPARC)
+    assert result["verdict"] == "PASS"
+    assert max(result["relative_difference"].values()) < 1e-6
+    assert result["governing_basis"].startswith("pyGCS order-capped")
+    # Oberkampf and Roy: |p - 2| / 2 = 0.107 > 0.10, so Fs 3 with p 1.786170:
+    # 3 * |0.96854 - 0.97050| / 0.97050 / (2^1.786170 - 1) = 0.24740 %.
+    assert result["governing_gci_fine_pct"] == pytest.approx(0.24740, abs=5e-5)

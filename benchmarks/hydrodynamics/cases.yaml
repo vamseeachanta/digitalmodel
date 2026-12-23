@@ -1,0 +1,1370 @@
+# Hydrodynamics benchmark: wave dispersion, linear and nonlinear (stream
+# function / Stokes) wave kinematics, Morison loads, drag and added-mass
+# coefficients, RAO and response helpers, current profiles and current drag.
+# Run with benchmarks/hydrodynamics/run.py. DNV-RP-F105 VIV is out of scope
+# (compute_wave_velocity and the free-span VIV screens are not scored here).
+#
+# One entry per case:
+#   id           unique, prefixed by topic
+#   function     the public function, method or property the case scores
+#   call / instance / args / kwargs, or adapter / inputs   (see run.py)
+#   outputs      output name -> path into the result (call cases)
+#   expected     output name -> expected value
+#   tolerance    {rel: x} and/or {abs: x}; a key per output overrides
+#   units        unit of every input key and expected output ("-" = none)
+#   source       type: textbook | standard | published_table | hand_calculation
+#                ref: the publication, by section or equation number only
+#                (no text from paid standards)
+#   hand_calculation   the arithmetic behind the expected value
+#
+# Constants: g = 9.80665 m/s2 (standard gravity, the value the modules use)
+# unless a case says g = 9.81; sea water rho = 1025 kg/m3 unless stated.
+# Dispersion roots below were solved by bracketing (Brent) to 1e-15 and are
+# shown with the residual check g k tanh(k d) = omega^2.
+#
+# Tolerances: a closed-form evaluation in double precision gets rel 1e-9;
+# a quadrature in the module (Gauss or trapezoid over depth, phase or
+# frequency) gets a tolerance stated with the case; a truncated textbook
+# theory (Stokes 2nd or 3rd order) gets a tolerance from the size of its
+# first neglected term.
+
+cases:
+
+# ===========================================================================
+# Linear dispersion  omega^2 = g k tanh(k d)
+# ===========================================================================
+- id: dispersion-deep-T10-d1000
+  function: digitalmodel.wave_loads.theory:wave_number
+  call: digitalmodel.wave_loads.theory:wave_number
+  kwargs: {period: 10.0, depth: 1000.0}
+  expected: {k: 0.04025678249}
+  tolerance: {rel: 1.0e-9}
+  units: {period: s, depth: m, k: 1/m}
+  source:
+    type: textbook
+    ref: Dean & Dalrymple, Water Wave Mechanics for Engineers and Scientists (1991), Sec. 3.4, deep-water limit L0 = g T^2 / (2 pi)
+  hand_calculation: >-
+    kd = 40 so tanh(kd) = 1: k = omega^2 / g = (2 pi / 10)^2 / 9.80665 =
+    0.394784176 / 9.80665 = 0.04025678249 1/m; L0 = 156.0777 m.
+
+- id: dispersion-intermediate-T10-d50
+  function: digitalmodel.wave_loads.theory:wave_number
+  call: digitalmodel.wave_loads.theory:wave_number
+  kwargs: {period: 10.0, depth: 50.0}
+  expected: {k: 0.04154100063}
+  tolerance: {rel: 1.0e-9}
+  units: {period: s, depth: m, k: 1/m}
+  source:
+    type: hand_calculation
+    ref: Dean & Dalrymple (1991), Sec. 3.4, Eq. 3.32 (linear dispersion relation)
+  hand_calculation: >-
+    Root k = 0.04154100063 1/m (L = 151.2526 m, kd = 2.077050). Check: tanh(2.077050)
+    = 0.9690855271; g k tanh = 9.80665 x 0.04154100063 x 0.9690855271 = 0.394784176
+    = (2 pi / 10)^2.
+
+- id: dispersion-intermediate-T8-d20
+  function: digitalmodel.wave_loads.theory:wave_number
+  call: digitalmodel.wave_loads.theory:wave_number
+  kwargs: {period: 8.0, depth: 20.0}
+  expected: {k: 0.07078053498}
+  tolerance: {rel: 1.0e-9}
+  units: {period: s, depth: m, k: 1/m}
+  source:
+    type: hand_calculation
+    ref: Dean & Dalrymple (1991), Sec. 3.4, Eq. 3.32
+  hand_calculation: >-
+    Root k = 0.07078053498 (L = 88.76996 m, kd = 1.415611). Check: tanh = 0.8886796725;
+    9.80665 x 0.07078053498 x 0.8886796725 = 0.6168502751 = (2 pi / 8)^2.
+
+- id: dispersion-shallow-T12-d10
+  function: digitalmodel.wave_loads.theory:wave_number
+  call: digitalmodel.wave_loads.theory:wave_number
+  kwargs: {period: 12.0, depth: 10.0}
+  expected: {k: 0.05546706558}
+  tolerance: {rel: 1.0e-9}
+  units: {period: s, depth: m, k: 1/m}
+  source:
+    type: hand_calculation
+    ref: Dean & Dalrymple (1991), Sec. 3.4, Eq. 3.32
+  hand_calculation: >-
+    Root k = 0.05546706558 (L = 113.2778 m, kd = 0.554671). Check: tanh = 0.5040125823;
+    9.80665 x 0.05546706558 x 0.5040125823 = 0.2741556778 = (2 pi / 12)^2.
+
+- id: dispersion-very-shallow-T100-d5
+  function: digitalmodel.wave_loads.theory:wave_number
+  call: digitalmodel.wave_loads.theory:wave_number
+  kwargs: {period: 100.0, depth: 5.0}
+  expected: {k: 0.008975946428}
+  tolerance: {rel: 1.0e-9}
+  units: {period: s, depth: m, k: 1/m}
+  source:
+    type: hand_calculation
+    ref: Dean & Dalrymple (1991), Sec. 3.4; shallow-water limit c = sqrt(g d) = 7.0024 m/s
+  hand_calculation: >-
+    Root k = 0.008975946428 (L = 700.0025 m, kd = 0.04488). Check: tanh = 0.04484962429;
+    9.80665 x 0.008975946428 x 0.04484962429 = 0.00394784176 = (2 pi / 100)^2. Shallow
+    limit L = T sqrt(g d) = 700.24 m, 0.03 % above, as expected for kd = 0.045.
+
+- id: dispersion-solve-dispersion-T10-d50
+  function: digitalmodel.subsea.pipeline.free_span.wave_velocity:solve_dispersion
+  call: digitalmodel.subsea.pipeline.free_span.wave_velocity:solve_dispersion
+  kwargs: {omega: {array: [0.6283185307179586]}, depth: 50.0, tol: 1.0e-12}
+  outputs: {k: "0"}
+  expected: {k: 0.04154100063}
+  tolerance: {rel: 1.0e-9}
+  units: {omega: rad/s, depth: m, tol: "-", k: 1/m}
+  source:
+    type: hand_calculation
+    ref: Dean & Dalrymple (1991), Sec. 3.4, Eq. 3.32
+  hand_calculation: Same root as dispersion-intermediate-T10-d50 (omega = 2 pi / 10 = 0.6283185 rad/s).
+
+- id: dispersion-solve-dispersion-T6-d30
+  function: digitalmodel.subsea.pipeline.free_span.wave_velocity:solve_dispersion
+  call: digitalmodel.subsea.pipeline.free_span.wave_velocity:solve_dispersion
+  kwargs: {omega: {array: [1.0471975511965976]}, depth: 30.0, tol: 1.0e-12}
+  outputs: {k: "0"}
+  expected: {k: 0.1120930565}
+  tolerance: {rel: 1.0e-9}
+  units: {omega: rad/s, depth: m, tol: "-", k: 1/m}
+  source:
+    type: hand_calculation
+    ref: Dean & Dalrymple (1991), Sec. 3.4, Eq. 3.32
+  hand_calculation: >-
+    omega = 2 pi / 6 = 1.047198. Root k = 0.1120930565 (L = 56.0533 m, kd = 3.362792).
+    Check: tanh = 0.9976032349; 9.80665 x 0.1120930565 x 0.9976032349 = 1.096622711 = omega^2.
+
+- id: dispersion-long-wave-limits-T14-d100
+  function: digitalmodel.hydrodynamics.diffraction.long_wave_limits:wavenumber
+  call: digitalmodel.hydrodynamics.diffraction.long_wave_limits:wavenumber
+  kwargs: {omega: 0.4487989505128276, depth: 100.0}
+  expected: {k: 0.02114625222}
+  tolerance: {rel: 1.0e-9}
+  units: {omega: rad/s, depth: m, k: 1/m}
+  source:
+    type: hand_calculation
+    ref: Dean & Dalrymple (1991), Sec. 3.4, Eq. 3.32
+  hand_calculation: >-
+    omega = 2 pi / 14 = 0.4487990. Root k = 0.02114625222 (L = 297.1300 m). Check:
+    tanh(2.114625) = 0.9712914859; 9.80665 x 0.02114625222 x 0.9712914859 = 0.201420498 = omega^2.
+
+- id: dispersion-long-wave-limits-deep-infinite
+  function: digitalmodel.hydrodynamics.diffraction.long_wave_limits:wavenumber
+  call: digitalmodel.hydrodynamics.diffraction.long_wave_limits:wavenumber
+  kwargs: {omega: 0.2, depth: .inf}
+  expected: {k: 0.004078864852}
+  tolerance: {rel: 1.0e-9}
+  units: {omega: rad/s, depth: m, k: 1/m}
+  source:
+    type: textbook
+    ref: Newman, Marine Hydrodynamics (1977), Sec. 6.2, deep-water dispersion K = omega^2 / g
+  hand_calculation: k = 0.2^2 / 9.80665 = 0.04 / 9.80665 = 0.004078864852 1/m.
+
+- id: dispersion-wind-energy-T10-d20
+  function: digitalmodel.wind_energy.waves:wave_number
+  call: digitalmodel.wind_energy.waves:wave_number
+  kwargs: {period_s: 10.0, depth_m: 20.0}
+  expected: {k: 0.05183725263}
+  tolerance: {rel: 1.0e-7}
+  units: {period_s: s, depth_m: m, k: 1/m}
+  source:
+    type: hand_calculation
+    ref: Dean & Dalrymple (1991), Sec. 3.4, Eq. 3.32
+  hand_calculation: >-
+    Root k = 0.05183725263 (L = 121.2098 m, kd = 1.036745). Check: tanh = 0.7765994617;
+    9.80665 x 0.05183725263 x 0.7765994617 = 0.394784176 = (2 pi / 10)^2. Tolerance
+    1e-7: the shared solver stops at |dk d| < 1e-8 (its default).
+
+- id: dispersion-openfoam-wave-tank-g981
+  function: digitalmodel.solvers.openfoam.validation.wave_tank:dispersion_wavenumber
+  call: digitalmodel.solvers.openfoam.validation.wave_tank:dispersion_wavenumber
+  kwargs: {period: 8.0, depth: 20.0}
+  expected: {k: 0.07076242868}
+  tolerance: {rel: 1.0e-9}
+  units: {period: s, depth: m, k: 1/m}
+  source:
+    type: hand_calculation
+    ref: Dean & Dalrymple (1991), Sec. 3.4, Eq. 3.32, with g = 9.81 m/s2 (the module's stated gravity)
+  hand_calculation: >-
+    g = 9.81. Root k = 0.07076242868 (L = 88.79267 m). Check: 9.81 x 0.07076242868 x
+    tanh(1.415249) = 0.6168502751 = (2 pi / 8)^2.
+
+- id: dispersion-openfoam-regular-wave-bc-g981
+  function: digitalmodel.solvers.openfoam.wave_models:RegularWaveBC.wave_length
+  call: digitalmodel.solvers.openfoam.wave_models:RegularWaveBC.wave_length
+  instance: {new: digitalmodel.solvers.openfoam.wave_models:RegularWaveBC, kwargs: {wave_height: 2.0, wave_period: 8.0, water_depth: 20.0}}
+  expected: {L: 88.79267464}
+  tolerance: {rel: 1.0e-7}
+  units: {L: m}
+  source:
+    type: hand_calculation
+    ref: Dean & Dalrymple (1991), Sec. 3.4, Eq. 3.32, with g = 9.81 m/s2
+  hand_calculation: L = 2 pi / 0.07076242868 = 88.79267 m (root of dispersion-openfoam-wave-tank-g981).
+
+- id: dispersion-evanescent-roots-omega1-d10
+  function: digitalmodel.hydrodynamics.diffraction.analytical_cylinder:wavenumbers
+  call: digitalmodel.hydrodynamics.diffraction.analytical_cylinder:wavenumbers
+  kwargs: {omega: 1.0, water_depth: 10.0, count: 2}
+  outputs: {k0: "0", k1: "1.0", k2: "1.1"}
+  expected: {k0: 0.1216113664, k1: 0.2791340612, k2: 0.6118029533}
+  tolerance: {rel: 1.0e-8}
+  units: {omega: rad/s, water_depth: m, count: "-", k0: 1/m, k1: 1/m, k2: 1/m}
+  source:
+    type: textbook
+    ref: Newman, Marine Hydrodynamics (1977), Sec. 6.17 / Linton & McIver (2001), Sec. 1.3, evanescent modes k_n d tan(k_n d) = -omega^2 d / g
+  hand_calculation: >-
+    nu d = omega^2 d / g = 10 / 9.80665 = 1.019716. Propagating: k0 d tanh(k0 d) = 1.019716
+    -> k0 = 0.1216113664. Evanescent: x tan x = -1.019716 with x in (pi/2, pi) -> x =
+    2.791341, k1 = 0.2791340612; x in (3 pi/2, 2 pi) -> x = 6.118030, k2 = 0.6118029533.
+
+# ===========================================================================
+# Linear (Airy) wave kinematics  u = omega a cosh(k(z+d))/sinh(kd) cos(theta)
+# ===========================================================================
+- id: airy-crest-velocity-swl-T10-d50-H4
+  function: digitalmodel.wave_loads.theory:AiryWave.kinematics
+  adapter: airy
+  inputs: {H: 4.0, T: 10.0, d: 50.0, theta_deg: 0.0, z: 0.0, stretching: none}
+  expected: {u: 1.296724619, dudt: 0.0}
+  tolerance: {rel: 1.0e-9, dudt: {abs: 1.0e-12}}
+  units: {H: m, T: s, d: m, theta_deg: deg, z: m, stretching: "-", u: m/s, dudt: m/s2}
+  source:
+    type: textbook
+    ref: Dean & Dalrymple (1991), Sec. 4.4, Eq. 4.15 (horizontal velocity, progressive wave)
+  hand_calculation: >-
+    k = 0.04154100063, kd = 2.077050, omega = 0.6283185, a = 2. u(z=0) = omega a
+    coth(kd) = 0.6283185 x 2 / 0.9690855 = 1.296724619 m/s; du/dt = 0 under the crest.
+
+- id: airy-crest-velocity-mid-depth
+  function: digitalmodel.wave_loads.theory:AiryWave.kinematics
+  adapter: airy
+  inputs: {H: 4.0, T: 10.0, d: 50.0, theta_deg: 0.0, z: -25.0, stretching: none}
+  expected: {u: 0.5085395150}
+  tolerance: {rel: 1.0e-9}
+  units: {H: m, T: s, d: m, theta_deg: deg, z: m, stretching: "-", u: m/s}
+  source:
+    type: textbook
+    ref: Dean & Dalrymple (1991), Sec. 4.4, Eq. 4.15
+  hand_calculation: >-
+    u = omega a cosh(k x 25) / sinh(kd) = 1.256637 x cosh(1.038525) / sinh(2.077050)
+    = 1.256637 x 1.589512 / 3.927796 = 0.5085395 m/s.
+
+- id: airy-crest-velocity-seabed
+  function: digitalmodel.wave_loads.theory:AiryWave.kinematics
+  adapter: airy
+  inputs: {H: 4.0, T: 10.0, d: 50.0, theta_deg: 0.0, z: -50.0, stretching: none}
+  expected: {u: 0.3199344224}
+  tolerance: {rel: 1.0e-9}
+  units: {H: m, T: s, d: m, theta_deg: deg, z: m, stretching: "-", u: m/s}
+  source:
+    type: textbook
+    ref: Dean & Dalrymple (1991), Sec. 4.4, Eq. 4.15
+  hand_calculation: u = omega a / sinh(kd) = 1.256637 / 3.927796 = 0.3199344 m/s.
+
+- id: airy-acceleration-quarter-phase
+  function: digitalmodel.wave_loads.theory:AiryWave.kinematics
+  adapter: airy
+  inputs: {H: 4.0, T: 10.0, d: 50.0, theta_deg: 90.0, z: 0.0, stretching: none}
+  expected: {u: 0.0, dudt: 0.8147561077}
+  tolerance: {rel: 1.0e-9, u: {abs: 1.0e-12}}
+  units: {H: m, T: s, d: m, theta_deg: deg, z: m, stretching: "-", u: m/s, dudt: m/s2}
+  source:
+    type: textbook
+    ref: Dean & Dalrymple (1991), Sec. 4.4, Eq. 4.17 (local acceleration)
+  hand_calculation: >-
+    theta = k x - omega t = 90 deg: du/dt = omega^2 a coth(kd) sin(theta) = 0.3947842 x 2
+    / 0.9690855 = 0.8147561 m/s2; u = 0.
+
+- id: airy-deep-water-exponential-decay
+  function: digitalmodel.wave_loads.theory:AiryWave.kinematics
+  adapter: airy
+  inputs: {H: 3.0, T: 8.0, d: 200.0, theta_deg: 0.0, z: -10.0, stretching: none}
+  expected: {u: 0.6280650132}
+  tolerance: {rel: 1.0e-9}
+  units: {H: m, T: s, d: m, theta_deg: deg, z: m, stretching: "-", u: m/s}
+  source:
+    type: textbook
+    ref: Newman (1977), Sec. 6.2; deep water u = omega a exp(k z)
+  hand_calculation: >-
+    kd = 12.58 (deep). k = 0.06290122265, omega = 0.7853982, a = 1.5: u = 1.1780972 x
+    exp(-0.6290122) = 1.1780972 x 0.5331183 = 0.6280650 m/s.
+
+- id: airy-wheeler-stretched-crest
+  function: digitalmodel.wave_loads.theory:AiryWave.kinematics
+  adapter: airy
+  inputs: {H: 4.0, T: 10.0, d: 50.0, theta_deg: 0.0, z: 2.0, stretching: wheeler}
+  expected: {u: 1.296724619}
+  tolerance: {rel: 1.0e-9}
+  units: {H: m, T: s, d: m, theta_deg: deg, z: m, stretching: "-", u: m/s}
+  source:
+    type: published_table
+    ref: Wheeler (1970), J. Petroleum Technology 22(3), stretching z' = d (z - eta)/(d + eta); DNV-RP-C205 (2010) Sec. 3.2.4 lists the method
+  hand_calculation: >-
+    At the crest eta = 2 m, z = 2 m maps to z' = 50 (2 - 2)/52 = 0, so u equals the
+    linear still-water-level value omega a coth(kd) = 1.296724619 m/s.
+
+- id: airy-celerity-and-length-T10-d50
+  function: digitalmodel.wave_loads.theory:AiryWave.celerity
+  adapter: airy
+  inputs: {H: 4.0, T: 10.0, d: 50.0, theta_deg: 0.0, z: 0.0}
+  expected: {c: 15.12526230, L: 151.2526230}
+  tolerance: {rel: 1.0e-9}
+  units: {H: m, T: s, d: m, theta_deg: deg, z: m, c: m/s, L: m}
+  source:
+    type: hand_calculation
+    ref: Dean & Dalrymple (1991), Sec. 3.4, c = L / T
+  hand_calculation: L = 2 pi / 0.04154100063 = 151.252623 m; c = L / T = 15.1252623 m/s.
+
+- id: airy-wind-energy-kinematics-crest
+  function: digitalmodel.wind_energy.waves:kinematics
+  call: digitalmodel.wind_energy.waves:kinematics
+  kwargs: {height_m: 4.0, period_s: 10.0, depth_m: 50.0, z: {array: [0.0]}, phase: {array: [0.0]}}
+  outputs: {u: "0.0", a: "1.0"}
+  expected: {u: 1.296724619, a: 0.0}
+  tolerance: {rel: 1.0e-7, a: {abs: 1.0e-12}}
+  units: {height_m: m, period_s: s, depth_m: m, z: m, phase: rad, u: m/s, a: m/s2}
+  source:
+    type: textbook
+    ref: Dean & Dalrymple (1991), Sec. 4.4, Eq. 4.15 and 4.17
+  hand_calculation: Same as airy-crest-velocity-swl-T10-d50-H4 (tolerance 1e-7 for the solver's 1e-8 stop).
+
+- id: airy-velocity-transfer-seabed
+  function: digitalmodel.subsea.pipeline.free_span.wave_velocity:velocity_transfer
+  call: digitalmodel.subsea.pipeline.free_span.wave_velocity:velocity_transfer
+  kwargs: {omega: {array: [0.6283185307179586]}, k: {array: [0.04154100063032464]}, depth: 50.0, z_pipe: 0.0}
+  outputs: {G: "0"}
+  expected: {G: 0.1599672112}
+  tolerance: {rel: 1.0e-9}
+  units: {omega: rad/s, k: 1/m, depth: m, z_pipe: m, G: 1/s}
+  source:
+    type: textbook
+    ref: Dean & Dalrymple (1991), Sec. 4.4, Eq. 4.15 per unit amplitude
+  hand_calculation: G = omega cosh(0) / sinh(kd) = 0.6283185 / 3.927796 = 0.1599672 1/s.
+
+- id: airy-velocity-transfer-surface
+  function: digitalmodel.subsea.pipeline.free_span.wave_velocity:velocity_transfer
+  call: digitalmodel.subsea.pipeline.free_span.wave_velocity:velocity_transfer
+  kwargs: {omega: {array: [0.6283185307179586]}, k: {array: [0.04154100063032464]}, depth: 50.0, z_pipe: 50.0}
+  outputs: {G: "0"}
+  expected: {G: 0.6483623097}
+  tolerance: {rel: 1.0e-9}
+  units: {omega: rad/s, k: 1/m, depth: m, z_pipe: m, G: 1/s}
+  source:
+    type: textbook
+    ref: Dean & Dalrymple (1991), Sec. 4.4, Eq. 4.15 per unit amplitude
+  hand_calculation: G = omega coth(kd) = 0.6283185 / 0.9690855 = 0.6483623 1/s.
+
+# ===========================================================================
+# Nonlinear waves: stream function (Fenton 1988) against Stokes expansions.
+# The module has no separate Stokes 5th solver; its stream function serves the
+# Stokes region of the selection chart. Stokes 3rd order (deep water):
+#   eta = a cos + (k a^2/2) cos 2 + (3/8) k^2 a^3 cos 3,  H = 2a + (3/4) k^2 a^3,
+#   omega^2 = g k (1 + k^2 a^2),  u(z) = omega a (1 - (5/8) (ka)^2) exp(k z)
+# (u referred to mean water level and zero Eulerian mean current). Neglected
+# terms are O((ka)^4) in k and O((ka)^3) relative in eta and u.
+# ===========================================================================
+- id: stokes3-deep-H3-T10-wavenumber
+  function: digitalmodel.wave_loads.theory:StreamFunctionWave
+  adapter: stream_function
+  inputs: {H: 3.0, T: 10.0, d: 500.0}
+  expected: {k: 0.04011196232, L: 156.64118}
+  tolerance: {rel: 1.0e-4}
+  units: {H: m, T: s, d: m, k: 1/m, L: m}
+  source:
+    type: textbook
+    ref: Lamb, Hydrodynamics (6th ed. 1932), Art. 250; Dean & Dalrymple (1991), Sec. 11.2 (Stokes third-order deep-water dispersion)
+  hand_calculation: >-
+    Solve omega^2 = g k (1 + k^2 a^2) and H = 2a + 0.75 k^2 a^3 with omega = 0.6283185,
+    H = 3: a = 1.497972, k = 0.04011196 (ka = 0.0601, (ka)^4 = 1.3e-5); L = 156.641 m,
+    0.36 % longer than linear 156.078 m.
+
+- id: stokes3-deep-H3-T10-crest-trough
+  function: digitalmodel.wave_loads.theory:StreamFunctionWave.surface
+  adapter: stream_function
+  inputs: {H: 3.0, T: 10.0, d: 500.0}
+  expected: {crest: 1.545004, trough: -1.454996}
+  tolerance: {rel: 1.0e-3}
+  units: {H: m, T: s, d: m, crest: m, trough: m}
+  source:
+    type: textbook
+    ref: Lamb (1932), Art. 250; Dean & Dalrymple (1991), Sec. 11.2
+  hand_calculation: >-
+    crest = a + k a^2 / 2 + 3/8 k^2 a^3 = 1.497972 + 0.045004 + 0.002028 = 1.545004 m;
+    trough = -a + k a^2/2 - 3/8 k^2 a^3 = -1.454996 m. Tolerance 1e-3 covers the
+    O((ka)^3) = 2e-4 relative 4th-order term.
+
+- id: stokes3-deep-H3-T10-crest-velocity
+  function: digitalmodel.wave_loads.theory:StreamFunctionWave.kinematics
+  adapter: stream_function
+  inputs: {H: 3.0, T: 10.0, d: 500.0, z: 0.0}
+  expected: {u_crest_z: 0.939080}
+  tolerance: {rel: 1.0e-3}
+  units: {H: m, T: s, d: m, z: m, u_crest_z: m/s}
+  source:
+    type: hand_calculation
+    ref: Lamb (1932), Art. 250, deep-water stream function psi = -c y + c b exp(k y) cos kx, reduced to mean water level
+  hand_calculation: >-
+    With b = a - 9/8 k^2 a^3 and the origin of y at k b^2/2 below mean level,
+    u = omega a (1 - 5/8 (ka)^2) exp(k z) to third order. z = 0: u = 0.6283185 x 1.497972
+    x (1 - 0.625 x 0.0036105) = 0.9412035 x 0.9977434 = 0.939080 m/s.
+
+- id: stokes3-deep-H3-T10-velocity-z-20
+  function: digitalmodel.wave_loads.theory:StreamFunctionWave.kinematics
+  adapter: stream_function
+  inputs: {H: 3.0, T: 10.0, d: 500.0, z: -20.0}
+  expected: {u_crest_z: 0.421012}
+  tolerance: {rel: 1.0e-3}
+  units: {H: m, T: s, d: m, z: m, u_crest_z: m/s}
+  source:
+    type: hand_calculation
+    ref: Lamb (1932), Art. 250 (as stokes3-deep-H3-T10-crest-velocity)
+  hand_calculation: u = 0.939080 x exp(-20 x 0.04011196) = 0.939080 x 0.448324 = 0.421012 m/s.
+
+- id: stokes3-deep-H6-T10-steeper
+  function: digitalmodel.wave_loads.theory:StreamFunctionWave
+  adapter: stream_function
+  inputs: {H: 6.0, T: 10.0, d: 500.0, z: 0.0}
+  expected: {k: 0.03969954644, crest: 3.176782, u_crest_z: 1.858630}
+  tolerance: {k: {rel: 1.0e-3}, crest: {rel: 5.0e-3}, u_crest_z: {rel: 5.0e-3}}
+  units: {H: m, T: s, d: m, z: m, k: 1/m, crest: m, u_crest_z: m/s}
+  source:
+    type: textbook
+    ref: Lamb (1932), Art. 250; Dean & Dalrymple (1991), Sec. 11.2
+  hand_calculation: >-
+    H = 6: a = 2.984292, k = 0.03969955, ka = 0.1185 ((ka)^3 = 1.7e-3, so tolerance 5e-3).
+    crest = 2.984292 + 0.176769 + 0.015721 = 3.176782 m; u(0) = 0.6283185 x 2.984292 x
+    (1 - 0.625 x 0.014038) = 1.875086 x 0.991226 = 1.858630 m/s.
+
+- id: stokes2-finite-depth-H1-T8-d20-crest
+  function: digitalmodel.wave_loads.theory:StreamFunctionWave.surface
+  adapter: stream_function
+  inputs: {H: 1.0, T: 8.0, d: 20.0}
+  expected: {crest: 0.5139315, trough: -0.4860685}
+  tolerance: {rel: 5.0e-4}
+  units: {H: m, T: s, d: m, crest: m, trough: m}
+  source:
+    type: textbook
+    ref: Dean & Dalrymple (1991), Sec. 11.2, Stokes second-order surface eta2 = (H^2 k / 16) cosh(kd)(2 + cosh 2kd)/sinh^3(kd) cos 2 theta
+  hand_calculation: >-
+    k = 0.07078053, kd = 1.415611, ka = 0.0354. eta2 amplitude = a^2 k/4 x cosh(kd)(2 +
+    cosh 2kd)/sinh^3 kd = 0.25 x 0.07078053 / 4 x 2.180889 x (2 + 8.512556) / 7.280087 =
+    0.0139315 m. crest = 0.5 + 0.0139315 = 0.5139315 m; trough = -0.4860685 m. Tolerance
+    5e-4 for the O((ka)^2) third-order term.
+
+# ===========================================================================
+# Doppler shift, breaking limit, theory selection
+# ===========================================================================
+- id: doppler-following-current-T10-d50-U1
+  function: digitalmodel.wave_loads.theory:apparent_period
+  call: digitalmodel.wave_loads.theory:apparent_period
+  kwargs: {period: 10.0, depth: 50.0, current: 1.0}
+  outputs: {T_app: "0", k: "1", V_I: "2"}
+  expected: {T_app: 10.63208135, k: 0.03735377966, V_I: 1.0}
+  tolerance: {rel: 1.0e-9}
+  units: {period: s, depth: m, current: m/s, T_app: s, k: 1/m, V_I: m/s}
+  source:
+    type: standard
+    ref: API RP 2A-WSD 21st ed., Sec. 2.3.1b.2 and Fig. 2.3.1-2 (apparent period, Doppler relation (omega - k V_I)^2 = g k tanh kd)
+  hand_calculation: >-
+    omega = 0.6283185. Root k = 0.03735377966: sigma = omega - k U = 0.5909648; sigma^2 =
+    0.3492393 = 9.80665 x 0.03735378 x tanh(1.867689). T_app = 2 pi / sigma = 10.63208 s.
+
+- id: doppler-opposing-current-T10-d50-U-0.5
+  function: digitalmodel.wave_loads.theory:apparent_period
+  call: digitalmodel.wave_loads.theory:apparent_period
+  kwargs: {period: 10.0, depth: 50.0, current: -0.5}
+  outputs: {T_app: "0", k: "1"}
+  expected: {T_app: 9.660294338, k: 0.04418982592}
+  tolerance: {rel: 1.0e-9}
+  units: {period: s, depth: m, current: m/s, T_app: s, k: 1/m}
+  source:
+    type: standard
+    ref: API RP 2A-WSD 21st ed., Sec. 2.3.1b.2 (apparent period)
+  hand_calculation: >-
+    U = -0.5: root k = 0.04418982592, sigma = 0.6283185 + 0.5 x 0.0441898 = 0.6504134;
+    sigma^2 = 0.4230376 = g k tanh(2.209491). T_app = 2 pi / 0.6504134 = 9.660294 s.
+
+- id: doppler-effective-current-linear-profile
+  function: digitalmodel.wave_loads.theory:effective_inline_current
+  call: digitalmodel.wave_loads.theory:effective_inline_current
+  kwargs:
+    current:
+      attr: speed
+      of: {new: digitalmodel.current_loads.profiles:linear_shear_profile, kwargs: {surface_speed: 1.0, water_depth: 50.0}}
+    k: 0.04154100063032464
+    depth: 50.0
+  expected: {V_I: 0.7667158921}
+  tolerance: {rel: 1.0e-9}
+  units: {current: m/s, k: 1/m, depth: m, V_I: m/s}
+  source:
+    type: standard
+    ref: API RP 2A-WSD 21st ed., Sec. 2.3.1b.2, effective in-line current V_I = (2k/sinh 2kd) int U(z) cosh(2k(z+d)) dz
+  hand_calculation: >-
+    U = h/d (h above seabed). int_0^d (h/d) cosh(2kh) dh = sinh(2kd)/(2k) - (cosh 2kd - 1)/(4 k^2 d),
+    so V_I = 1 - tanh(kd)/(2 kd) = 1 - 0.9690855 / 4.154100 = 0.7667159 m/s.
+  note: current(s) is the bound speed() method of the linear_shear_profile result (s = depth below still water).
+
+- id: breaking-height-miche-T10-d20
+  function: digitalmodel.wave_loads.theory:breaking_height
+  call: digitalmodel.wave_loads.theory:breaking_height
+  kwargs: {period: 10.0, depth: 20.0}
+  expected: {Hb: 13.36667295}
+  tolerance: {rel: 1.0e-9}
+  units: {period: s, depth: m, Hb: m}
+  source:
+    type: textbook
+    ref: Miche (1944) limiting steepness H/L = 0.142 tanh(kd); McCowan (1894) H/d = 0.78; both in Dean & Dalrymple (1991), Sec. 11.4
+  hand_calculation: >-
+    L = 121.2098 m, tanh(kd) = 0.7765995: Miche 0.142 x 121.2098 x 0.7765995 = 13.36667 m;
+    McCowan 0.78 x 20 = 15.6 m; the lower governs: 13.36667 m.
+
+- id: breaking-height-mccowan-T14-d8
+  function: digitalmodel.wave_loads.theory:breaking_height
+  call: digitalmodel.wave_loads.theory:breaking_height
+  kwargs: {period: 14.0, depth: 8.0}
+  expected: {Hb: 6.24}
+  tolerance: {rel: 1.0e-9}
+  units: {period: s, depth: m, Hb: m}
+  source:
+    type: textbook
+    ref: McCowan (1894), H_b/d = 0.78; Dean & Dalrymple (1991), Sec. 11.4
+  hand_calculation: >-
+    Shallow: k = 0.05210 (L = 120.60 m), Miche 0.142 x 120.60 x tanh(0.41680) = 6.75 m >
+    0.78 x 8 = 6.24 m, so McCowan governs: 6.24 m.
+
+- id: theory-selection-linear-low-steepness
+  function: digitalmodel.wave_loads.theory:select_theory
+  call: digitalmodel.wave_loads.theory:select_theory
+  kwargs: {height: 0.2, period: 10.0, depth: 500.0}
+  outputs: {region: region}
+  expected: {region: linear}
+  units: {height: m, period: s, depth: m, region: "-"}
+  source:
+    type: standard
+    ref: DNV-RP-C205 (2010), Sec. 3.2.3 and Fig. 3-2 (deep water, H/(g T^2) = 2.0e-4 lies in the linear region)
+  hand_calculation: H/(g T^2) = 0.2 / 980.665 = 2.04e-4; d/(g T^2) = 0.51 (deep); chart region linear (Airy).
+
+- id: theory-selection-shallow-ursell-above-30
+  function: digitalmodel.wave_loads.theory:select_theory
+  call: digitalmodel.wave_loads.theory:select_theory
+  kwargs: {height: 3.0, period: 12.0, depth: 10.0}
+  outputs: {region: region, ursell: ursell}
+  expected: {region: stream_function, ursell: 38.4955572}
+  tolerance: {rel: 1.0e-7}
+  units: {height: m, period: s, depth: m, region: "-", ursell: "-"}
+  source:
+    type: standard
+    ref: DNV-RP-C205 (2010), Sec. 3.2.1 (Ursell number U_R = H L^2 / d^3) and Sec. 3.2.3.6 (U_R > 30 -> stream function or cnoidal)
+  hand_calculation: L = 113.27777 m (dispersion-shallow-T12-d10); U_R = 3 x 113.27777^2 / 1000 = 38.4956 > 30.
+
+- id: theory-selection-deep-stokes5
+  function: digitalmodel.wave_loads.theory:select_theory
+  call: digitalmodel.wave_loads.theory:select_theory
+  kwargs: {height: 12.0, period: 12.0, depth: 200.0}
+  outputs: {region: region, steepness: steepness}
+  expected: {region: stokes_5th, steepness: 0.008497635}
+  tolerance: {rel: 1.0e-6}
+  units: {height: m, period: s, depth: m, region: "-", steepness: "-"}
+  source:
+    type: standard
+    ref: DNV-RP-C205 (2010), Sec. 3.2.3.6 and Fig. 3-2 (deep water, steep but not breaking -> Stokes 5th)
+  hand_calculation: >-
+    H/(g T^2) = 12 / (9.80665 x 144) = 0.0084976; d/(g T^2) = 0.142 (deep); H/H_b = 12 /
+    (0.142 x 224.8 x 0.9998) = 0.376, U_R = 0.076: Stokes 5th region of the chart.
+
+# ===========================================================================
+# Morison loads  f = 0.5 rho Cd D u|u| + rho Cm (pi D^2/4) du/dt
+# Airy wave, vertical cylinder seabed to still water level (no stretching).
+# ===========================================================================
+- id: morison-inertia-only-base-shear
+  function: digitalmodel.wave_loads.loads:morison_member_load
+  adapter: morison_member
+  inputs: {H: 4.0, T: 10.0, d: 50.0, D: 2.0, Cd: 0.0, Cm: 2.0, rho: 1025.0, stretching: none}
+  expected: {F: 122409.8914, M: 3829990.923, phase_F_deg: 90.0}
+  tolerance: {rel: 1.0e-7, phase_F_deg: {abs: 1.0e-4}}
+  units: {H: m, T: s, d: m, D: m, Cd: "-", Cm: "-", rho: kg/m3, stretching: "-", F: N, M: N m, phase_F_deg: deg}
+  source:
+    type: textbook
+    ref: Dean & Dalrymple (1991), Sec. 12.2; Chakrabarti, Hydrodynamics of Offshore Structures (1987), Sec. 6.3 (depth-integrated Morison inertia force)
+  hand_calculation: >-
+    A = pi D^2/4 = 3.141593 m2. F = rho Cm A omega^2 a / k = rho Cm A g a tanh(kd) =
+    1025 x 2 x 3.141593 x 9.80665 x 2 x 0.9690855 = 122409.89 N at theta = 90 deg.
+    M = rho Cm A omega^2 a [kd sinh kd - cosh kd + 1] / (k^2 sinh kd) = 3829990.9 N m.
+
+- id: morison-drag-only-base-shear
+  function: digitalmodel.wave_loads.loads:morison_member_load
+  adapter: morison_member
+  inputs: {H: 4.0, T: 10.0, d: 50.0, D: 2.0, Cd: 1.0, Cm: 0.0, rho: 1025.0, stretching: none}
+  expected: {F: 22726.55714, M: 836261.8423, phase_F_deg: 0.0}
+  tolerance: {rel: 1.0e-7, phase_F_deg: {abs: 1.0e-4}}
+  units: {H: m, T: s, d: m, D: m, Cd: "-", Cm: "-", rho: kg/m3, stretching: "-", F: N, M: N m, phase_F_deg: deg}
+  source:
+    type: textbook
+    ref: Dean & Dalrymple (1991), Sec. 12.2 (depth-integrated Morison drag force)
+  hand_calculation: >-
+    F = 0.5 rho Cd D (omega a)^2 / sinh^2 kd x [sinh(2kd)/(4k) + d/2] = 1025 x 1.579137 /
+    15.42758 x [31.83946 / 0.166164 + 25] = 22726.557 N at the crest. M = 0.5 rho Cd D
+    (omega a)^2 / sinh^2 kd x [d^2/4 + (2kd sinh 2kd - cosh 2kd + 1)/(8k^2)] = 836261.84 N m.
+
+- id: morison-drag-wave-plus-uniform-current
+  function: digitalmodel.wave_loads.loads:morison_member_load
+  adapter: morison_member
+  inputs: {H: 4.0, T: 10.0, d: 50.0, D: 2.0, Cd: 1.0, Cm: 0.0, U: 0.5, rho: 1025.0, stretching: none}
+  expected: {F: 66545.84485, M: 2126722.376}
+  tolerance: {rel: 1.0e-6}
+  units: {H: m, T: s, d: m, D: m, Cd: "-", Cm: "-", U: m/s, rho: kg/m3, stretching: "-", F: N, M: N m}
+  source:
+    type: hand_calculation
+    ref: Dean & Dalrymple (1991), Sec. 12.2, Morison drag on the vector sum u_w + U (API RP 2A-WSD 21st ed., Sec. 2.3.1b.6)
+  hand_calculation: >-
+    Under the crest u_w + U > 0 everywhere and is largest, so the maximum is at theta = 0.
+    F = F_drag,wave + 0.5 rho Cd D [2 U omega a / k + U^2 d] = 22726.557 + 1025 x
+    [2 x 0.5 x 1.256637 / 0.041541 + 0.25 x 50] = 22726.557 + 43819.288 = 66545.845 N.
+    M adds 0.5 rho Cd D [2 U omega a (kd sinh kd - cosh kd + 1)/(k^2 sinh kd) + U^2 d^2/2]
+    to 836261.84: 2126722.4 N m.
+
+- id: morison-line-load-inertia-point
+  function: digitalmodel.wave_loads.loads:line_load
+  call: digitalmodel.wave_loads.loads:line_load
+  kwargs:
+    wave: {new: digitalmodel.wave_loads.theory:AiryWave, args: [4.0, 10.0, 50.0, none]}
+    theta: 1.5707963267948966
+    z: {array: [0.0]}
+    diameter: 2.0
+    cd: 1.0
+    cm: 2.0
+  outputs: {f: "0"}
+  expected: {f: 5247.245195}
+  tolerance: {rel: 1.0e-8}
+  units: {wave: "-", theta: rad, z: m, diameter: m, cd: "-", cm: "-", f: N/m}
+  source:
+    type: textbook
+    ref: Morison, O'Brien, Johnson & Schaaf (1950), J. Petroleum Technology 2(5); Dean & Dalrymple (1991), Eq. 12.1
+  hand_calculation: >-
+    theta = 90 deg, z = 0: u = 0, du/dt = 0.8147561. f = rho Cm (pi D^2/4) du/dt = 1025 x 2
+    x 3.141593 x 0.8147561 = 5247.245 N/m.
+
+- id: morison-line-load-drag-point
+  function: digitalmodel.wave_loads.loads:line_load
+  call: digitalmodel.wave_loads.loads:line_load
+  kwargs:
+    wave: {new: digitalmodel.wave_loads.theory:AiryWave, args: [4.0, 10.0, 50.0, none]}
+    theta: 0.0
+    z: {array: [0.0]}
+    diameter: 2.0
+    cd: 1.0
+    cm: 2.0
+  outputs: {f: "0"}
+  expected: {f: 1723.532107}
+  tolerance: {rel: 1.0e-8}
+  units: {wave: "-", theta: rad, z: m, diameter: m, cd: "-", cm: "-", f: N/m}
+  source:
+    type: textbook
+    ref: Dean & Dalrymple (1991), Eq. 12.1
+  hand_calculation: f = 0.5 rho Cd D u^2 = 0.5 x 1025 x 1 x 2 x 1.2967246^2 = 1025 x 1.681495 = 1723.532 N/m.
+
+- id: morison-wind-energy-pile-inertia
+  function: digitalmodel.wind_energy.waves:morison_pile_load
+  call: digitalmodel.wind_energy.waves:morison_pile_load
+  kwargs: {height_m: 4.0, period_s: 10.0, depth_m: 50.0, diameter_m: 2.0, cd: 0.0, cm: 2.0, stretching: none}
+  outputs: {F: base_shear_kn, M: mudline_moment_knm, F_amp: inertia_amplitude_kn}
+  expected: {F: 122.4098914, M: 3829.990923, F_amp: 122.4098914}
+  tolerance: {F: {rel: 1.0e-3}, M: {rel: 1.0e-3}, F_amp: {rel: 1.0e-7}}
+  units: {height_m: m, period_s: s, depth_m: m, diameter_m: m, cd: "-", cm: "-", stretching: "-", F: kN, M: kN m, F_amp: kN}
+  source:
+    type: textbook
+    ref: Dean & Dalrymple (1991), Sec. 12.2 (as morison-inertia-only-base-shear)
+  hand_calculation: >-
+    122409.89 N = 122.40989 kN; 3829990.9 N m = 3829.9909 kN m. Tolerance 1e-3 on the
+    shear and moment: the module integrates by the trapezoid rule on 80 depth points.
+
+- id: morison-maccamy-fuchs-diffraction-force
+  function: digitalmodel.solvers.openfoam.validation.maccamy_fuchs:maccamy_fuchs_force
+  call: digitalmodel.solvers.openfoam.validation.maccamy_fuchs:maccamy_fuchs_force
+  kwargs: {wave_height: 2.0, wave_period: 8.0, depth: 20.0, diameter: 10.0}
+  outputs: {F: F_amplitude, Cm_eff: Cm_eff, delta: phase_delta_deg}
+  expected: {F: 1412269.806, Cm_eff: 2.062769780, delta: 5.548320521}
+  tolerance: {rel: 1.0e-8}
+  units: {wave_height: m, wave_period: s, depth: m, diameter: m, F: N, Cm_eff: "-", delta: deg}
+  source:
+    type: textbook
+    ref: MacCamy & Fuchs (1954), Beach Erosion Board TM-69; Dean & Dalrymple (1991), Sec. 12.4, F = (2 rho g H / k^2) tanh(kd) A(ka)
+  hand_calculation: >-
+    g = 9.81, rho = 1000 (module defaults). k = 0.07076243, ka = 0.3538121; J1'(ka) =
+    0.47673, Y1'(ka) = 4.90766 -> A = 1/sqrt(J1'^2 + Y1'^2) = 0.2028085. F = 2 x 1000 x
+    9.81 x 2 / 0.0050073 x 0.888663 x 0.2028085 = 1412270 N; Cm_eff = 4A/(pi ka^2) = 2.0628;
+    delta = atan2(J1', Y1') = 5.548 deg.
+
+- id: morison-inertia-small-ka-anchor
+  function: digitalmodel.solvers.openfoam.validation.maccamy_fuchs:morison_inertia_force
+  call: digitalmodel.solvers.openfoam.validation.maccamy_fuchs:morison_inertia_force
+  kwargs: {wave_height: 2.0, wave_period: 8.0, depth: 20.0, diameter: 10.0}
+  expected: {F: 1369294.644}
+  tolerance: {rel: 1.0e-8}
+  units: {wave_height: m, wave_period: s, depth: m, diameter: m, F: N}
+  source:
+    type: textbook
+    ref: Dean & Dalrymple (1991), Sec. 12.2, inertia force Cm rho pi a^2 g (H/2) tanh(kd)
+  hand_calculation: F = 2 x 1000 x pi x 25 x 9.81 x 1 x tanh(1.415249) = 1540863 x 0.888663 = 1369294.6 N.
+
+# ===========================================================================
+# Drag, inertia and added-mass coefficients
+# ===========================================================================
+- id: coeff-keulegan-carpenter
+  function: digitalmodel.wave_loads.coefficients:keulegan_carpenter
+  call: digitalmodel.wave_loads.coefficients:keulegan_carpenter
+  kwargs: {u_max: 1.3, period: 10.0, diameter: 2.0}
+  expected: {KC: 6.5}
+  tolerance: {rel: 1.0e-12}
+  units: {u_max: m/s, period: s, diameter: m, KC: "-"}
+  source:
+    type: textbook
+    ref: Keulegan & Carpenter (1958), J. Res. NBS 60(5); Sarpkaya & Isaacson (1981), Sec. 3.4, KC = u_m T / D
+  hand_calculation: KC = 1.3 x 10 / 2 = 6.5.
+
+- id: coeff-dnv-cds-smooth
+  function: digitalmodel.current_loads.codes:dnv_cd_steady
+  call: digitalmodel.current_loads.codes:dnv_cd_steady
+  kwargs: {roughness_ratio: 0.0}
+  expected: {CDS: 0.65}
+  tolerance: {rel: 1.0e-12}
+  units: {roughness_ratio: "-", CDS: "-"}
+  source:
+    type: standard
+    ref: DNV-RP-C205 (2010), Sec. 6.7.1.5, C_DS = 0.65 for Delta < 1e-4 (smooth)
+  hand_calculation: Delta = 0 < 1e-4 -> C_DS = 0.65.
+
+- id: coeff-dnv-cds-intermediate
+  function: digitalmodel.current_loads.codes:dnv_cd_steady
+  call: digitalmodel.current_loads.codes:dnv_cd_steady
+  kwargs: {roughness_ratio: 0.005}
+  expected: {CDS: 0.9897940009}
+  tolerance: {rel: 1.0e-9}
+  units: {roughness_ratio: "-", CDS: "-"}
+  source:
+    type: standard
+    ref: DNV-RP-C205 (2010), Sec. 6.7.1.5, C_DS = (29 + 4 log10 Delta)/20 for 1e-4 < Delta < 1e-2
+  hand_calculation: (29 + 4 x log10(0.005)) / 20 = (29 - 9.204120) / 20 = 0.989794.
+
+- id: coeff-dnv-cds-rough
+  function: digitalmodel.current_loads.codes:dnv_cd_steady
+  call: digitalmodel.current_loads.codes:dnv_cd_steady
+  kwargs: {roughness_ratio: 0.02}
+  expected: {CDS: 1.05}
+  tolerance: {rel: 1.0e-12}
+  units: {roughness_ratio: "-", CDS: "-"}
+  source:
+    type: standard
+    ref: DNV-RP-C205 (2010), Sec. 6.7.1.5, C_DS = 1.05 for Delta > 1e-2 (rough)
+  hand_calculation: Delta = 0.02 > 1e-2 -> C_DS = 1.05.
+
+- id: coeff-dnv-wake-amplification-kc6-smooth
+  function: digitalmodel.wave_loads.coefficients:dnv_coefficients
+  call: digitalmodel.wave_loads.coefficients:dnv_coefficients
+  kwargs: {kc: 6.0, roughness_ratio: 0.0}
+  outputs: {cd: cd, cm: cm}
+  expected: {cd: 0.453, cm: 1.868}
+  tolerance: {rel: 1.0e-9}
+  units: {kc: "-", roughness_ratio: "-", cd: "-", cm: "-"}
+  source:
+    type: standard
+    ref: DNV-RP-C205 (2010), Sec. 6.7.2.2 (wake amplification psi(KC) for 2 <= KC < 12, C_pi) and Sec. 6.7.2.3 (C_M for KC > 3)
+  hand_calculation: >-
+    C_pi = 1.50 - 0.024 (12/0.65 - 10) = 1.296923; psi = C_pi + 0.10 (6 - 12) = 0.696923;
+    C_D = 0.65 x 0.696923 = 0.453. C_M = max(2.0 - 0.044 (6 - 3), 1.6 - (0.65 - 0.65)) = 1.868.
+
+- id: coeff-dnv-wake-amplification-kc8-rough
+  function: digitalmodel.wave_loads.coefficients:dnv_coefficients
+  call: digitalmodel.wave_loads.coefficients:dnv_coefficients
+  kwargs: {kc: 8.0, roughness_ratio: 0.05}
+  outputs: {cd: cd, cm: cm}
+  expected: {cd: 1.119, cm: 1.78}
+  tolerance: {rel: 1.0e-9}
+  units: {kc: "-", roughness_ratio: "-", cd: "-", cm: "-"}
+  source:
+    type: standard
+    ref: DNV-RP-C205 (2010), Sec. 6.7.2.2 and 6.7.2.3
+  hand_calculation: >-
+    C_DS = 1.05; C_pi = 1.50 - 0.024 (12/1.05 - 10) = 1.465714; psi = 1.465714 - 0.4 =
+    1.065714; C_D = 1.119. C_M = max(2.0 - 0.044 x 5, 1.6 - 0.40) = max(1.78, 1.20) = 1.78.
+
+- id: coeff-dnv-wake-amplification-low-kc
+  function: digitalmodel.wave_loads.coefficients:dnv_wake_amplification
+  call: digitalmodel.wave_loads.coefficients:dnv_wake_amplification
+  kwargs: {kc: 1.0, cds: 0.65}
+  expected: {psi: 0.2969230769}
+  tolerance: {rel: 1.0e-9}
+  units: {kc: "-", cds: "-", psi: "-"}
+  source:
+    type: standard
+    ref: DNV-RP-C205 (2010), Sec. 6.7.2.2, psi = C_pi - 1 for 0.75 <= KC < 2
+  hand_calculation: psi = 1.296923 - 1 = 0.296923.
+
+- id: coeff-dnv-wake-amplification-very-low-kc
+  function: digitalmodel.wave_loads.coefficients:dnv_wake_amplification
+  call: digitalmodel.wave_loads.coefficients:dnv_wake_amplification
+  kwargs: {kc: 0.5, cds: 0.65}
+  expected: {psi: 0.7969230769}
+  tolerance: {rel: 1.0e-9}
+  units: {kc: "-", cds: "-", psi: "-"}
+  source:
+    type: standard
+    ref: DNV-RP-C205 (2010), Sec. 6.7.2.2, psi = C_pi - 1 - 2 (KC - 0.75) for KC <= 0.75
+  hand_calculation: psi = 1.296923 - 1 - 2 (0.5 - 0.75) = 0.796923.
+
+- id: coeff-dnv-cm-low-kc
+  function: digitalmodel.wave_loads.coefficients:dnv_cm
+  call: digitalmodel.wave_loads.coefficients:dnv_cm
+  kwargs: {kc: 2.0, cds: 0.65}
+  expected: {cm: 2.0}
+  tolerance: {rel: 1.0e-12}
+  units: {kc: "-", cds: "-", cm: "-"}
+  source:
+    type: standard
+    ref: DNV-RP-C205 (2010), Sec. 6.7.2.3, C_M = 2.0 for KC < 3 (potential-flow value, C_A = 1)
+  hand_calculation: KC = 2 < 3 -> C_M = 2.0.
+
+- id: coeff-dnv-cm-high-kc-rough-floor
+  function: digitalmodel.wave_loads.coefficients:dnv_cm
+  call: digitalmodel.wave_loads.coefficients:dnv_cm
+  kwargs: {kc: 25.0, cds: 1.05}
+  expected: {cm: 1.2}
+  tolerance: {rel: 1.0e-12}
+  units: {kc: "-", cds: "-", cm: "-"}
+  source:
+    type: standard
+    ref: DNV-RP-C205 (2010), Sec. 6.7.2.3
+  hand_calculation: max(2.0 - 0.044 x 22, 1.6 - (1.05 - 0.65)) = max(1.032, 1.20) = 1.20.
+
+- id: coeff-api-smooth
+  function: digitalmodel.wave_loads.coefficients:api_coefficients
+  call: digitalmodel.wave_loads.coefficients:api_coefficients
+  kwargs: {surface: smooth}
+  outputs: {cd: cd, cm: cm}
+  expected: {cd: 0.65, cm: 1.6}
+  tolerance: {rel: 1.0e-12}
+  units: {surface: "-", cd: "-", cm: "-"}
+  source:
+    type: standard
+    ref: API RP 2A-WSD 21st ed., Sec. 2.3.1b.7, storm design values (smooth Cd 0.65, Cm 1.6)
+  hand_calculation: Values read from the clause.
+
+- id: coeff-api-rough
+  function: digitalmodel.wave_loads.coefficients:api_coefficients
+  call: digitalmodel.wave_loads.coefficients:api_coefficients
+  kwargs: {surface: rough}
+  outputs: {cd: cd, cm: cm}
+  expected: {cd: 1.05, cm: 1.2}
+  tolerance: {rel: 1.0e-12}
+  units: {surface: "-", cd: "-", cm: "-"}
+  source:
+    type: standard
+    ref: API RP 2A-WSD 21st ed., Sec. 2.3.1b.7 (rough Cd 1.05, Cm 1.2)
+  hand_calculation: Values read from the clause.
+
+- id: coeff-iso19902-rough
+  function: digitalmodel.wave_loads.coefficients:iso_coefficients
+  call: digitalmodel.wave_loads.coefficients:iso_coefficients
+  kwargs: {surface: rough}
+  outputs: {cd: cd, cm: cm}
+  expected: {cd: 1.05, cm: 1.2}
+  tolerance: {rel: 1.0e-12}
+  units: {surface: "-", cd: "-", cm: "-"}
+  source:
+    type: standard
+    ref: ISO 19902:2007, Sec. 9.5.2.3 (rough Cd 1.05, Cm 1.2; same values as API RP 2A-WSD)
+  hand_calculation: Values read from the clause.
+
+- id: coeff-added-mass-circular-cylinder
+  function: digitalmodel.subsea.riser.dynamics:vandiver_added_mass_coefficient
+  call: digitalmodel.subsea.riser.dynamics:vandiver_added_mass_coefficient
+  kwargs: {shape: circular, kc_number: 5.0}
+  expected: {Ca: 1.0}
+  tolerance: {rel: 1.0e-12}
+  units: {shape: "-", kc_number: "-", Ca: "-"}
+  source:
+    type: textbook
+    ref: Newman, Marine Hydrodynamics (1977), Sec. 4.13, added mass of a circle m_a = rho pi r^2 (C_A = 1); DNV-RP-C205 (2010), Table A-1
+  hand_calculation: Potential flow around a circle gives m_a = rho pi r^2 = rho x area, C_A = 1.0.
+
+- id: coeff-drag-smooth-cylinder-subcritical
+  function: digitalmodel.subsea.viv_analysis.riser:drag_coefficient_smooth_cylinder
+  call: digitalmodel.subsea.viv_analysis.riser:drag_coefficient_smooth_cylinder
+  kwargs: {Re: 1.0e+5}
+  expected: {Cd: 1.2}
+  tolerance: {abs: 0.05}
+  units: {Re: "-", Cd: "-"}
+  source:
+    type: published_table
+    ref: Achenbach (1968), J. Fluid Mech. 34(4), Fig. 4; Blevins, Applied Fluid Dynamics Handbook (1984), Table 10-17 (smooth circle, subcritical Cd about 1.2)
+  hand_calculation: Re = 1e5 is subcritical (below the drag crisis near 2-5e5); measured Cd 1.1-1.25, read as 1.2 +/- 0.05.
+
+- id: coeff-reynolds-number-seawater
+  function: digitalmodel.current_loads.loads:reynolds_number
+  call: digitalmodel.current_loads.loads:reynolds_number
+  kwargs: {speed: 1.0, diameter: 1.0}
+  expected: {Re: 841531.0}
+  tolerance: {rel: 5.0e-3}
+  units: {speed: m/s, diameter: m, Re: "-"}
+  source:
+    type: published_table
+    ref: ITTC Recommended Procedure 7.5-02-01-03 (2011), sea water kinematic viscosity 1.18831e-6 m2/s at 15 degC, salinity 35 g/kg
+  hand_calculation: Re = V D / nu = 1 x 1 / 1.18831e-6 = 841531. Tolerance 0.5 % for the module's rounded nu = 1.19e-6.
+
+- id: coeff-dnv-reynolds-check-below-range
+  function: digitalmodel.current_loads.codes:dnv_cd_reynolds_check
+  call: digitalmodel.current_loads.codes:dnv_cd_reynolds_check
+  kwargs: {diameter: 0.5, speed: 1.0}
+  outputs: {below: below_range, reynolds_min: reynolds_min}
+  expected: {below: true, reynolds_min: 1.0e+6}
+  tolerance: {rel: 1.0e-12}
+  units: {diameter: m, speed: m/s, below: "-", reynolds_min: "-"}
+  source:
+    type: standard
+    ref: DNV-RP-C205 (2010), Sec. 6.7.1.5 (C_DS(Delta) given for post-critical Re > 1e6)
+  hand_calculation: Re = 1 x 0.5 / 1.19e-6 = 4.2e5 < 1e6, so below the range.
+
+# ===========================================================================
+# RAO and response helpers
+# ===========================================================================
+- id: rao-long-wave-heave
+  function: digitalmodel.hydrodynamics.diffraction.long_wave_limits:expected_rao
+  call: digitalmodel.hydrodynamics.diffraction.long_wave_limits:expected_rao
+  kwargs: {mode: heave, omega: 0.1, heading_deg: 45.0, depth: 100.0}
+  expected: {rao: 1.0}
+  tolerance: {rel: 1.0e-12}
+  units: {mode: "-", omega: rad/s, heading_deg: deg, depth: m, rao: m/m}
+  source:
+    type: textbook
+    ref: Newman (1977), Sec. 6.18; Faltinsen, Sea Loads on Ships and Offshore Structures (1990), Sec. 3.2 (a free body follows the surface as omega -> 0)
+  hand_calculation: Long-wave limit of heave RAO = 1 m/m.
+
+- id: rao-long-wave-surge-finite-depth
+  function: digitalmodel.hydrodynamics.diffraction.long_wave_limits:expected_rao
+  call: digitalmodel.hydrodynamics.diffraction.long_wave_limits:expected_rao
+  kwargs: {mode: surge, omega: 0.06283185307179587, heading_deg: 30.0, depth: 50.0}
+  expected: {rao: 6.124716239}
+  tolerance: {rel: 1.0e-9}
+  units: {mode: "-", omega: rad/s, heading_deg: deg, depth: m, rao: m/m}
+  source:
+    type: textbook
+    ref: Dean & Dalrymple (1991), Sec. 4.4, horizontal particle excursion at the surface a coth(kd)
+  hand_calculation: >-
+    T = 100 s, d = 50: k = 0.002847045, kd = 0.1423523, coth = 7.072212. RAO = coth(kd)
+    cos 30 = 7.072212 x 0.8660254 = 6.124716 m/m.
+
+- id: rao-long-wave-pitch-deep-amplified
+  function: digitalmodel.hydrodynamics.diffraction.long_wave_limits:expected_rao
+  call: digitalmodel.hydrodynamics.diffraction.long_wave_limits:expected_rao
+  kwargs: {mode: pitch, omega: 0.2, heading_deg: 0.0, depth: .inf, natural_frequency: 0.4}
+  expected: {rao: 0.005438486469}
+  tolerance: {rel: 1.0e-9}
+  units: {mode: "-", omega: rad/s, heading_deg: deg, depth: m, natural_frequency: rad/s, rao: rad/m}
+  source:
+    type: textbook
+    ref: Newman (1977), Sec. 6.18 (wave slope k a); single-degree oscillator amplification 1/|1 - r^2| (Thomson, Theory of Vibration, Sec. 3.1)
+  hand_calculation: k = 0.04/9.80665 = 0.004078865 rad/m; x 1/(1 - 0.25) = 0.005438486 rad/m.
+
+- id: rao-dynamic-amplification
+  function: digitalmodel.hydrodynamics.diffraction.long_wave_limits:dynamic_amplification
+  call: digitalmodel.hydrodynamics.diffraction.long_wave_limits:dynamic_amplification
+  kwargs: {omega: 1.5, natural_frequency: 1.0}
+  expected: {daf: 0.8}
+  tolerance: {rel: 1.0e-12}
+  units: {omega: rad/s, natural_frequency: rad/s, daf: "-"}
+  source:
+    type: textbook
+    ref: Thomson, Theory of Vibration with Applications, Sec. 3.1, undamped magnification 1/|1 - r^2|
+  hand_calculation: r = 1.5; 1/|1 - 2.25| = 0.8.
+
+- id: rao-long-wave-phase-surge
+  function: digitalmodel.hydrodynamics.rao_analysis.rao_checks:expected_phase_lag
+  call: digitalmodel.hydrodynamics.rao_analysis.rao_checks:expected_phase_lag
+  kwargs: {dof: surge, heading_deg: 0.0}
+  expected: {lag: 90.0}
+  tolerance: {rel: 1.0e-12}
+  units: {dof: "-", heading_deg: deg, lag: deg}
+  source:
+    type: hand_calculation
+    ref: Dean & Dalrymple (1991), Sec. 4.4 (particle displacement xi = -a coth(kd) sin(kx - omega t))
+  hand_calculation: >-
+    eta = a cos(omega t) at x = 0; xi = a coth(kd) sin(omega t) = a coth(kd) cos(omega t -
+    90 deg): surge lags the crest by 90 deg in following seas.
+
+- id: rao-long-wave-phase-pitch
+  function: digitalmodel.hydrodynamics.rao_analysis.rao_checks:expected_phase_lag
+  call: digitalmodel.hydrodynamics.rao_analysis.rao_checks:expected_phase_lag
+  kwargs: {dof: pitch, heading_deg: 0.0}
+  expected: {lag: 270.0}
+  tolerance: {rel: 1.0e-12}
+  units: {dof: "-", heading_deg: deg, lag: deg}
+  source:
+    type: hand_calculation
+    ref: Newman (1977), Sec. 6.18 (body follows the wave slope)
+  hand_calculation: >-
+    Pitch bow down positive = -d eta/dx = -(-k a sin(kx - omega t)) at x = 0 = -k a sin(omega t)
+    = k a cos(omega t - 270 deg): lag 270 deg.
+
+- id: rao-long-wave-phase-sway-head-seas-undefined
+  function: digitalmodel.hydrodynamics.rao_analysis.rao_checks:expected_phase_lag
+  call: digitalmodel.hydrodynamics.rao_analysis.rao_checks:expected_phase_lag
+  kwargs: {dof: sway, heading_deg: 180.0}
+  expected: {lag: null}
+  units: {dof: "-", heading_deg: deg, lag: deg}
+  source:
+    type: hand_calculation
+    ref: Dean & Dalrymple (1991), Sec. 4.4
+  hand_calculation: sin(180 deg) = 0, so the long-wave sway amplitude is zero and its phase is undefined.
+
+- id: response-spectrum-rao-squared
+  function: digitalmodel.hydrodynamics.seakeeping:compute_response_spectrum
+  call: digitalmodel.hydrodynamics.seakeeping:compute_response_spectrum
+  kwargs: {rao_amplitudes: {array: [0.5, 2.0]}, wave_spectrum: {array: [4.0, 1.5]}}
+  outputs: {S0: "0", S1: "1"}
+  expected: {S0: 1.0, S1: 6.0}
+  tolerance: {rel: 1.0e-12}
+  units: {rao_amplitudes: m/m, wave_spectrum: m2 s, S0: m2 s, S1: m2 s}
+  source:
+    type: textbook
+    ref: Journee & Massie, Offshore Hydromechanics (2001), Sec. 6.3, S_r(omega) = |RAO|^2 S_eta(omega)
+  hand_calculation: 0.5^2 x 4 = 1.0; 2^2 x 1.5 = 6.0.
+
+- id: response-moments-flat-band
+  function: digitalmodel.hydrodynamics.seakeeping:spectral_moments
+  adapter: response_moments
+  inputs: {rao: 2.0, S: 0.5, w_min: 0.5, w_max: 1.5, n: 1001}
+  expected: {m0: 2.0, m2: 2.166666667, m4: 3.025, s13: 2.828427125}
+  tolerance: {rel: 1.0e-5}
+  units: {rao: m/m, S: m2 s, w_min: rad/s, w_max: rad/s, n: "-", m0: m2, m2: m2/s2, m4: m2/s4, s13: m}
+  source:
+    type: hand_calculation
+    ref: Journee & Massie (2001), Sec. 5.2 and 6.3 (m_n = int omega^n S dw; significant amplitude 2 sqrt(m0))
+  hand_calculation: >-
+    S_r = 4 x 0.5 = 2 on 0.5-1.5 rad/s. m0 = 2 x 1 = 2; m2 = 2 (1.5^3 - 0.5^3)/3 = 2.166667;
+    m4 = 2 (1.5^5 - 0.5^5)/5 = 3.025; s1/3 = 2 sqrt(2) = 2.828427. Tolerance 1e-5 covers the
+    trapezoid error h^2/12 [f'(b) - f'(a)] = 2.2e-6 on 1001 points.
+
+- id: response-significant-amplitude
+  function: digitalmodel.hydrodynamics.seakeeping:significant_amplitude
+  call: digitalmodel.hydrodynamics.seakeeping:significant_amplitude
+  kwargs: {m0: 0.25}
+  expected: {s13: 1.0}
+  tolerance: {rel: 1.0e-12}
+  units: {m0: m2, s13: m}
+  source:
+    type: textbook
+    ref: Journee & Massie (2001), Sec. 5.2, significant amplitude 2 sqrt(m0) (Rayleigh)
+  hand_calculation: 2 sqrt(0.25) = 1.0 m.
+
+- id: response-rayleigh-exceedance
+  function: digitalmodel.hydrodynamics.seakeeping:motion_exceedance
+  call: digitalmodel.hydrodynamics.seakeeping:motion_exceedance
+  kwargs: {m0: 1.0, threshold: 2.0}
+  expected: {P: 0.1353352832}
+  tolerance: {rel: 1.0e-9}
+  units: {m0: m2, threshold: m, P: "-"}
+  source:
+    type: textbook
+    ref: Journee & Massie (2001), Sec. 5.2, Rayleigh exceedance P(a > A) = exp(-A^2 / (2 m0))
+  hand_calculation: exp(-4/2) = exp(-2) = 0.1353353.
+
+- id: response-pm-spectrum-periods
+  function: digitalmodel.hydrodynamics.wave_spectra:WaveSpectra.zero_crossing_period_from_spectrum
+  adapter: wave_spectra_periods
+  inputs: {Hs: 4.0, Tp: 10.0, freq_min: 0.02, freq_max_over_wp: 60.0, n_points: 30000}
+  expected: {Tz_over_Tp: 0.7103706810, T1_over_Tp: 0.7717714367, Hs_out: 4.0}
+  tolerance: {Tz_over_Tp: {rel: 1.0e-3}, T1_over_Tp: {rel: 1.0e-3}, Hs_out: {rel: 1.0e-9}}
+  units: {Hs: m, Tp: s, freq_min: rad/s, freq_max_over_wp: "-", n_points: "-", Tz_over_Tp: "-", T1_over_Tp: "-", Hs_out: m}
+  source:
+    type: standard
+    ref: DNV-RP-C205 (2010), Sec. 3.5.5 (Pierson-Moskowitz Tz = 0.7104 Tp, T1 = 0.7718 Tp)
+  hand_calculation: >-
+    PM: int omega^(n-5) exp(-B omega^-4) d omega = B^((n-4)/4) Gamma((4-n)/4)/4, B = 1.25 wp^4.
+    Tz/Tp = (1.25 pi)^(-1/4) = 0.710371; T1/Tp = 1/(1.25^(1/4) Gamma(3/4)) = 0.771771.
+    Tolerance 1e-3: the 60 wp cut-off drops 0.035 % of m2.
+
+- id: response-jonswap-spectrum-periods
+  function: digitalmodel.hydrodynamics.wave_spectra:WaveSpectra.zero_crossing_period_from_spectrum
+  adapter: wave_spectra_periods
+  inputs: {Hs: 4.0, Tp: 10.0, gamma: 3.3, freq_min: 0.02, freq_max_over_wp: 60.0, n_points: 30000}
+  expected: {Tz_over_Tp: 0.7776828517, T1_over_Tp: 0.834766417}
+  tolerance: {rel: 3.0e-3}
+  units: {Hs: m, Tp: s, gamma: "-", freq_min: rad/s, freq_max_over_wp: "-", n_points: "-", Tz_over_Tp: "-", T1_over_Tp: "-"}
+  source:
+    type: standard
+    ref: DNV-RP-C205 (2010), Sec. 3.5.5.5 (Tz/Tp = 0.6673 + 0.05037 g - 0.006230 g^2 + 0.0003341 g^3; T1/Tp = 0.7303 + 0.04936 g - 0.006556 g^2 + 0.0003610 g^3)
+  hand_calculation: >-
+    gamma = 3.3: Tz/Tp = 0.6673 + 0.166221 - 0.067845 + 0.012007 = 0.777683; T1/Tp = 0.7303
+    + 0.162888 - 0.071395 + 0.012973 = 0.834766. Tolerance 3e-3 for the curve fit.
+
+- id: response-orcaflex-pm-tz
+  function: digitalmodel.orcaflex.environment:WaveSpectrumParams.tz
+  call: digitalmodel.orcaflex.environment:WaveSpectrumParams.tz
+  instance: {new: digitalmodel.orcaflex.environment:WaveSpectrumParams, kwargs: {spectrum_type: Pierson-Moskowitz, hs: 4.0, tp: 10.0}}
+  expected: {Tz: 7.103706810}
+  tolerance: {rel: 1.0e-4}
+  units: {Tz: s}
+  source:
+    type: standard
+    ref: DNV-RP-C205 (2010), Sec. 3.5.5 (PM Tz = 0.7104 Tp)
+  hand_calculation: Tz = (1.25 pi)^(-1/4) Tp = 0.710371 x 10 = 7.10371 s.
+
+- id: response-orcaflex-jonswap-tz
+  function: digitalmodel.orcaflex.environment:WaveSpectrumParams.tz
+  call: digitalmodel.orcaflex.environment:WaveSpectrumParams.tz
+  instance: {new: digitalmodel.orcaflex.environment:WaveSpectrumParams, kwargs: {spectrum_type: JONSWAP, hs: 4.0, tp: 10.0, gamma: 3.3}}
+  expected: {Tz: 7.776828517}
+  tolerance: {rel: 3.0e-3}
+  units: {Tz: s}
+  source:
+    type: standard
+    ref: DNV-RP-C205 (2010), Sec. 3.5.5.5 (curve fit as response-jonswap-spectrum-periods)
+  hand_calculation: Tz = 0.777683 x 10 = 7.77683 s; tolerance 3e-3 for the curve fit.
+
+# ===========================================================================
+# Current profiles and steady current drag
+# ===========================================================================
+- id: current-power-law-1-7-speed-mid-depth
+  function: digitalmodel.current_loads.profiles:PowerLawProfile.speed
+  call: digitalmodel.current_loads.profiles:PowerLawProfile.speed
+  instance: {new: digitalmodel.current_loads.profiles:PowerLawProfile, args: [1.0, 100.0]}
+  kwargs: {depth: 50.0}
+  expected: {V: 0.9057236643}
+  tolerance: {rel: 1.0e-9}
+  units: {depth: m, V: m/s}
+  source:
+    type: standard
+    ref: DNV-RP-C205 (2010), Sec. 4.1.4.1, tidal current v(z) = v(0) ((d + z)/d)^alpha, alpha = 1/7
+  hand_calculation: v = 1.0 x (50/100)^(1/7) = 0.5^0.142857 = 0.905724 m/s.
+
+- id: current-power-law-member-drag
+  function: digitalmodel.current_loads.loads:member_load
+  call: digitalmodel.current_loads.loads:member_load
+  kwargs:
+    profile: {new: digitalmodel.current_loads.profiles:PowerLawProfile, args: [1.0, 100.0]}
+    diameter: 1.0
+    cd: 1.0
+  outputs: {F: force, M: moment_seabed}
+  expected: {F: 39861.11111, M: 2242187.5}
+  tolerance: {rel: 1.0e-9}
+  units: {profile: "-", diameter: m, cd: "-", F: N, M: N m}
+  source:
+    type: hand_calculation
+    ref: DNV-RP-C205 (2010), Sec. 4.1.4.1 profile with drag 0.5 rho Cd D V^2 (Sec. 6.2.1)
+  hand_calculation: >-
+    int_0^d V^2 ds = d/(1 + 2/7) = 77.7778 m3/s2; F = 0.5 x 1025 x 1 x 1 x 77.7778 =
+    39861.11 N. int h V^2 dh = d^2/(2 + 2/7) = 4375; M = 512.5 x 4375 = 2242187.5 N m.
+
+- id: current-slab-member-drag
+  function: digitalmodel.current_loads.loads:member_load
+  call: digitalmodel.current_loads.loads:member_load
+  kwargs:
+    profile: {new: digitalmodel.current_loads.profiles:slab_profile, args: [1.0, 100.0]}
+    diameter: 1.0
+    cd: 1.0
+  outputs: {F: force, M: moment_seabed, lever: lever_above_seabed}
+  expected: {F: 51250.0, M: 2562500.0, lever: 50.0}
+  tolerance: {rel: 1.0e-9}
+  units: {profile: "-", diameter: m, cd: "-", F: N, M: N m, lever: m}
+  source:
+    type: hand_calculation
+    ref: Morison drag term for a steady current, Dean & Dalrymple (1991), Eq. 12.1 with du/dt = 0
+  hand_calculation: F = 0.5 x 1025 x 1 x 1 x 1^2 x 100 = 51250 N; lever 50 m; M = 2562500 N m.
+
+- id: current-slab-partial-member
+  function: digitalmodel.current_loads.loads:member_load
+  call: digitalmodel.current_loads.loads:member_load
+  kwargs:
+    profile: {new: digitalmodel.current_loads.profiles:slab_profile, args: [1.5, 100.0]}
+    diameter: 0.5
+    cd: 1.2
+    s_top: 10.0
+    s_bottom: 60.0
+  outputs: {F: force, M: moment_bottom, centre: centre_depth}
+  expected: {F: 34593.75, M: 864843.75, centre: 35.0}
+  tolerance: {rel: 1.0e-9}
+  units: {profile: "-", diameter: m, cd: "-", s_top: m, s_bottom: m, F: N, M: N m, centre: m}
+  source:
+    type: hand_calculation
+    ref: Dean & Dalrymple (1991), Eq. 12.1 with du/dt = 0
+  hand_calculation: >-
+    f = 0.5 x 1025 x 1.2 x 0.5 x 1.5^2 = 691.875 N/m over 50 m: F = 34593.75 N, centre at
+    35 m depth, moment about the lower end 34593.75 x 25 = 864843.75 N m.
+
+- id: current-drag-per-metre
+  function: digitalmodel.current_loads.loads:drag_per_metre
+  call: digitalmodel.current_loads.loads:drag_per_metre
+  kwargs: {speed: 1.5, diameter: 0.5, cd: 1.2}
+  expected: {f: 691.875}
+  tolerance: {rel: 1.0e-12}
+  units: {speed: m/s, diameter: m, cd: "-", f: N/m}
+  source:
+    type: textbook
+    ref: Dean & Dalrymple (1991), Eq. 12.1 (drag term)
+  hand_calculation: 0.5 x 1025 x 1.2 x 0.5 x 2.25 = 691.875 N/m.
+
+- id: current-linear-shear-full-depth
+  function: digitalmodel.current_loads.loads:member_load
+  call: digitalmodel.current_loads.loads:member_load
+  kwargs:
+    profile: {new: digitalmodel.current_loads.profiles:linear_shear_profile, args: [1.0, 100.0]}
+    diameter: 1.0
+    cd: 1.0
+  outputs: {F: force, M: moment_seabed}
+  expected: {F: 17083.33333, M: 1281250.0}
+  tolerance: {rel: 1.0e-9}
+  units: {profile: "-", diameter: m, cd: "-", F: N, M: N m}
+  source:
+    type: hand_calculation
+    ref: Dean & Dalrymple (1991), Eq. 12.1 with du/dt = 0
+  hand_calculation: >-
+    V = h/d: int V^2 = d/3 = 33.333; F = 512.5 x 33.333 = 17083.33 N. int h V^2 dh = d^2/4 =
+    2500; M = 512.5 x 2500 = 1281250 N m.
+
+- id: current-dnv-wind-generated-d0-50
+  function: digitalmodel.current_loads.loads:member_load
+  call: digitalmodel.current_loads.loads:member_load
+  kwargs:
+    profile: {new: digitalmodel.current_loads.profiles:linear_shear_profile, args: [1.0, 100.0, 0.0, 50.0]}
+    diameter: 1.0
+    cd: 1.0
+  outputs: {F: force, centre: centre_depth, M: moment_seabed}
+  expected: {F: 8541.666667, centre: 12.5, M: 747395.8333}
+  tolerance: {rel: 1.0e-9}
+  units: {profile: "-", diameter: m, cd: "-", F: N, centre: m, M: N m}
+  source:
+    type: standard
+    ref: DNV-RP-C205 (2010), Sec. 4.1.4.2-4.1.4.3, wind-generated current v(z) = v(0)(d0 + z)/d0, d0 = 50 m
+  hand_calculation: >-
+    int_0^50 (1 - s/50)^2 ds = 50/3; F = 512.5 x 16.667 = 8541.67 N. Centre = int s(1 -
+    s/50)^2 ds / (50/3) = (2500/12)/(50/3) = 12.5 m; M = 8541.67 x 87.5 = 747395.83 N m.
+
+- id: current-sum-tidal-plus-wind
+  function: digitalmodel.current_loads.profiles:SumProfile.speed
+  call: digitalmodel.current_loads.profiles:SumProfile.speed
+  instance:
+    new: digitalmodel.current_loads.profiles:SumProfile
+    args:
+      - - {new: digitalmodel.current_loads.profiles:PowerLawProfile, args: [1.0, 100.0]}
+        - {new: digitalmodel.current_loads.profiles:linear_shear_profile, args: [0.5, 100.0, 0.0, 50.0]}
+  kwargs: {depth: 25.0}
+  expected: {V: 1.209735610}
+  tolerance: {rel: 1.0e-9}
+  units: {depth: m, V: m/s}
+  source:
+    type: standard
+    ref: DNV-RP-C205 (2010), Sec. 4.1.4.1-4.1.4.3 (total current = tidal + wind-generated)
+  hand_calculation: v = 1.0 x 0.75^(1/7) + 0.5 x (1 - 25/50) = 0.959736 + 0.25 = 1.209736 m/s.
+
+- id: current-river-power-law
+  function: digitalmodel.hydrodynamics.river_currents.profiles:power_law_profile
+  call: digitalmodel.hydrodynamics.river_currents.profiles:power_law_profile
+  kwargs: {height_above_bed: 2.0, total_depth: 10.0, surface_velocity: 2.0, exponent_m: 6.0}
+  expected: {u: 1.529448983}
+  tolerance: {rel: 1.0e-9}
+  units: {height_above_bed: m, total_depth: m, surface_velocity: m/s, exponent_m: "-", u: m/s}
+  source:
+    type: textbook
+    ref: Chow, Open-Channel Hydraulics (1959), Sec. 8-2; Chen (1991), J. Hydraul. Eng. 117(3)
+  hand_calculation: u = 2.0 x (2/10)^(1/6) = 2 x 0.7647245 = 1.529449 m/s.
+
+- id: current-river-power-law-depth-average
+  function: digitalmodel.hydrodynamics.river_currents.profiles:power_law_depth_averaged
+  call: digitalmodel.hydrodynamics.river_currents.profiles:power_law_depth_averaged
+  kwargs: {total_depth: 10.0, surface_velocity: 2.0, exponent_m: 6.0}
+  expected: {u_mean: 1.714285714}
+  tolerance: {rel: 1.0e-9}
+  units: {total_depth: m, surface_velocity: m/s, exponent_m: "-", u_mean: m/s}
+  source:
+    type: hand_calculation
+    ref: Chow (1959), Sec. 8-2 (power law integrated over depth)
+  hand_calculation: u_mean = u_s m/(m + 1) = 2 x 6/7 = 1.714286 m/s.
+
+- id: current-river-log-law
+  function: digitalmodel.hydrodynamics.river_currents.profiles:log_law_profile
+  call: digitalmodel.hydrodynamics.river_currents.profiles:log_law_profile
+  kwargs: {height_above_bed: 1.0, shear_velocity: 0.1, roughness_height: 0.01, von_karman: 0.41}
+  expected: {u: 1.123212240}
+  tolerance: {rel: 1.0e-9}
+  units: {height_above_bed: m, shear_velocity: m/s, roughness_height: m, von_karman: "-", u: m/s}
+  source:
+    type: textbook
+    ref: Julien, River Mechanics (2002), Ch. 6, u = (u*/kappa) ln(z/z0)
+  hand_calculation: u = 0.1/0.41 x ln(100) = 0.2439024 x 4.6051702 = 1.123212 m/s.
+
+- id: current-river-log-law-depth-average
+  function: digitalmodel.hydrodynamics.river_currents.profiles:log_law_depth_averaged
+  call: digitalmodel.hydrodynamics.river_currents.profiles:log_law_depth_averaged
+  kwargs: {total_depth: 10.0, shear_velocity: 0.1, roughness_height: 0.01, von_karman: 0.41}
+  expected: {u_mean: 1.441159824}
+  tolerance: {rel: 1.0e-9}
+  units: {total_depth: m, shear_velocity: m/s, roughness_height: m, von_karman: "-", u_mean: m/s}
+  source:
+    type: hand_calculation
+    ref: Julien (2002), Ch. 6 (log law integrated from z0 to H, divided by H)
+  hand_calculation: >-
+    (u*/(kappa H)) [H ln(H/z0) - (H - z0)] = 0.1/4.1 x [10 x 6.9077553 - 9.99] = 0.0243902
+    x 59.087553 = 1.441160 m/s.
+
+- id: current-openfoam-power-law
+  function: digitalmodel.solvers.openfoam.wave_models:CurrentProfile.speed_at_depth
+  call: digitalmodel.solvers.openfoam.wave_models:CurrentProfile.speed_at_depth
+  instance:
+    new: digitalmodel.solvers.openfoam.wave_models:CurrentProfile
+    kwargs:
+      surface_speed: 1.0
+      profile_type: {new: digitalmodel.solvers.openfoam.wave_models:CurrentProfileType, args: [powerLaw]}
+      reference_depth: 30.0
+  kwargs: {depth_below_surface: 15.0}
+  expected: {V: 0.9057236643}
+  tolerance: {rel: 1.0e-9}
+  units: {depth_below_surface: m, V: m/s}
+  source:
+    type: standard
+    ref: DNV-RP-C205 (2010), Sec. 4.1.4.1, alpha = 1/7
+  hand_calculation: v = 1.0 x (15/30)^(1/7) = 0.905724 m/s.
+
+- id: current-openfoam-log-law
+  function: digitalmodel.solvers.openfoam.wave_models:CurrentProfile.speed_at_depth
+  call: digitalmodel.solvers.openfoam.wave_models:CurrentProfile.speed_at_depth
+  instance:
+    new: digitalmodel.solvers.openfoam.wave_models:CurrentProfile
+    kwargs:
+      surface_speed: 1.0
+      profile_type: {new: digitalmodel.solvers.openfoam.wave_models:CurrentProfileType, args: [logLaw]}
+      reference_depth: 30.0
+      roughness_length: 0.05
+  kwargs: {depth_below_surface: 20.0}
+  expected: {V: 0.8288233530}
+  tolerance: {rel: 1.0e-9}
+  units: {depth_below_surface: m, V: m/s}
+  source:
+    type: hand_calculation
+    ref: Julien (2002), Ch. 6, log law u = (u*/kappa) ln((h + z0)/z0) scaled to the surface speed
+  hand_calculation: >-
+    h above bed = 30 - 20 = 10 m. u* / kappa = 1 / ln(30.05/0.05) = 1/6.398595; u = ln(10.05/0.05)
+    / 6.398595 = 5.303305 / 6.398595 = 0.828823 m/s.
+
+- id: current-orcaflex-power-law-profile-point
+  function: digitalmodel.orcaflex.environment:CurrentProfile.generate_profile
+  call: digitalmodel.orcaflex.environment:CurrentProfile.generate_profile
+  instance: {new: digitalmodel.orcaflex.environment:CurrentProfile, kwargs: {profile_type: power_law, surface_speed: 1.2, water_depth: 100.0, n_points: 5}}
+  outputs: {depth: "2.depth", V: "2.speed", V_seabed: "4.speed"}
+  expected: {depth: 50.0, V: 1.086868397, V_seabed: 0.0}
+  tolerance: {rel: 1.0e-9, V_seabed: {abs: 1.0e-12}}
+  units: {depth: m, V: m/s, V_seabed: m/s}
+  source:
+    type: standard
+    ref: DNV-RP-C205 (2010), Sec. 4.1.4.1, alpha = 1/7
+  hand_calculation: Points at 0, 25, 50, 75, 100 m. v(50) = 1.2 x 0.5^(1/7) = 1.086868 m/s; v(100) = 0.
+
+- id: current-orcaflex-linear-profile-point
+  function: digitalmodel.orcaflex.environment:CurrentProfile.generate_profile
+  call: digitalmodel.orcaflex.environment:CurrentProfile.generate_profile
+  instance: {new: digitalmodel.orcaflex.environment:CurrentProfile, kwargs: {profile_type: linear, surface_speed: 1.0, water_depth: 100.0, seabed_speed_fraction: 0.2, n_points: 5}}
+  outputs: {V: "1.speed", V_seabed: "4.speed"}
+  expected: {V: 0.8, V_seabed: 0.2}
+  tolerance: {rel: 1.0e-9}
+  units: {V: m/s, V_seabed: m/s}
+  source:
+    type: hand_calculation
+    ref: Linear interpolation between surface speed and seabed speed
+  hand_calculation: v(25) = 1.0 - (0.25)(1 - 0.2) = 0.8 m/s; v(100) = 0.2 m/s.

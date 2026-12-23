@@ -188,7 +188,6 @@ def test_transverse_only_loading_requires_nonzero_usage(material):
     assert result.utilization > 0
 
 
-@pytest.mark.xfail(strict=True, reason="Existing combined-load API accepts a zero material factor; tracked for method review")
 def test_combined_api_requires_positive_material_factor(material):
     with pytest.raises(ValueError):
         PlateBucklingAnalyzer(material).check_plate_buckling(

@@ -1,6 +1,6 @@
 #!/bin/bash
 # Portable statusline for Claude Code - works across machines/users
-# Location: workspace-hub/.claude/statusline-command.sh
+# Location: .claude/statusline-command.sh
 # Shows: model | workspace | [context bar] percentage
 
 # Read JSON input from stdin
