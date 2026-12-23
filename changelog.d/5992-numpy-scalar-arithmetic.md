@@ -1,1 +1,2 @@
 - Process piping converts NumPy scalars to Python numbers before arithmetic, so the hydrotest yield-margin check, the NPSH acceptance comparison and the isothermal gas outlet no longer wrap on fixed-width overflow (follow-up to #6166).
+- Process piping refuses NumPy durations (timedelta64) as numeric inputs and refuses a NumPy float that float64 cannot hold exactly (such as an 80-bit long double), so neither can pass a failing check.

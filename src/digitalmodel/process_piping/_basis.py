@@ -86,8 +86,12 @@ def citations(*keys: str) -> tuple[Citation, ...]:
 
 
 def is_real(value: object) -> bool:
-    """True for a Python or NumPy real scalar; False for Booleans (#5992)."""
-    if isinstance(value, (bool, np.bool_)):
+    """True for a Python or NumPy real scalar; False for Booleans (#5992).
+
+    A NumPy duration (np.timedelta64) is a subclass of np.integer but carries
+    a time unit, so it is not a number of metres or pascals: refused.
+    """
+    if isinstance(value, (bool, np.bool_, np.timedelta64)):
         return False
     return isinstance(value, (int, float, np.integer, np.floating))
 
@@ -100,11 +104,23 @@ def as_python(value: object) -> object:
     NumPy integer keeps it as the numerator. Convert after validation and
     before arithmetic so results equal those for Python numbers. Any other
     value is returned unchanged.
+
+    Raises ValueError for a NumPy duration (int() would strip its unit) and
+    for a NumPy float that float64 cannot hold exactly (an 80-bit long double
+    such as 1 + 2**-55 would round to 1 and could pass a failing check).
     """
+    if isinstance(value, np.timedelta64):
+        raise ValueError("a NumPy duration (timedelta64) is not a number")
     if isinstance(value, np.integer):
         return int(value)
     if isinstance(value, np.floating):
-        return float(value)
+        converted = float(value)
+        if value == value and converted != value:
+            raise ValueError(
+                f"{value!r} cannot be held exactly as a float64; "
+                "pass a float64 or Python float"
+            )
+        return converted
     return value
 
 

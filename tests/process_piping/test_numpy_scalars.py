@@ -271,3 +271,93 @@ def test_gas_line_numpy_inlet_pressure_matches_python(kind):
     result = run(kind(5_000_000))
     assert expected.method == "isothermal"
     assert result.outlet_pressure_pa_abs == expected.outlet_pressure_pa_abs
+
+
+# Round 2 of the second reader's review on the follow-up to #6166.
+
+DURATION = np.timedelta64(5, "ns")
+
+
+@pytest.mark.parametrize("name", ["npshr_m", "required_ratio"])
+def test_check_suction_duration_refused_at_validation(name):
+    # np.timedelta64 subclasses np.integer; it was taken as 5 and passed
+    # 5.9119644418 m against a fictitious 5 m requirement.
+    values = dict(SUCTION, required_ratio=1, npshr_m=5)
+    values[name] = DURATION
+    with pytest.raises(ValueError):
+        check_suction(**values)
+
+
+@pytest.mark.parametrize("name", ["surface_height_m", "suction_loss_m"])
+def test_check_suction_duration_refused_at_conversion(name):
+    # These heads are converted in check_suction before npsh_available
+    # validates them; int() would strip the unit first.
+    values = dict(SUCTION, required_ratio=1, npshr_m=5)
+    values[name] = DURATION
+    with pytest.raises(ValueError):
+        check_suction(**values)
+
+
+@pytest.mark.parametrize(
+    "name", ["surface_pressure_pa_abs", "density_kg_m3", "surface_height_m", "suction_loss_m"]
+)
+def test_npsh_available_duration_refused(name):
+    values = {k: v for k, v in SUCTION.items() if not k.startswith("required")}
+    values[name] = DURATION
+    with pytest.raises(ValueError):
+        npsh_available(**values)
+
+
+def test_hydro_duration_stress_refused():
+    with pytest.raises(ValueError):
+        hydrotest_pressure(
+            **HYDRO_VALUES, test_yield_pa=240e6, other_longitudinal_stress_pa=DURATION
+        )
+
+
+def test_gas_line_duration_inlet_pressure_refused():
+    from digitalmodel.process_piping.line_sizing import Flow, evaluate_line
+
+    flow = Flow("gas", 0.1, 40.0, 1.1e-5, 20_000.0, 4.6e-5, inlet_pressure_pa_abs=DURATION)
+    with pytest.raises(ValueError):
+        evaluate_line(flow, nps=6, schedule="40", velocity_limit_m_s=200)
+
+
+@pytest.mark.skipif(
+    np.finfo(np.longdouble).nmant <= np.finfo(np.float64).nmant,
+    reason="long double is float64 on this platform",
+)
+def test_check_suction_long_double_ratio_not_rounded():
+    # Equal pressures: NPSHa = 0 + 5 - 0 = 5 m exactly. Requirement
+    # 5 x (1 + 2**-55) = 5 + 5/2**55 m > 5 m, a shortfall. float(ratio) == 1
+    # compared 5 >= 5 and passed; a lossy ratio is now refused.
+    ratio = np.longdouble(1) + np.longdouble(2) ** -55
+    assert ratio > 1 and float(ratio) == 1
+    case = dict(
+        SUCTION,
+        surface_pressure_pa_abs=2339,
+        surface_height_m=5,
+        suction_loss_m=0,
+        required_ratio=ratio,
+    )
+    with pytest.raises(ValueError, match="float64"):
+        check_suction(**case, npshr_m=5)
+
+
+@pytest.mark.skipif(
+    np.finfo(np.longdouble).nmant <= np.finfo(np.float64).nmant,
+    reason="long double is float64 on this platform",
+)
+def test_hydro_long_double_stress_not_rounded():
+    stress = np.longdouble(10_000_000) + np.longdouble(2) ** -40
+    assert float(stress) == 10_000_000
+    with pytest.raises(ValueError, match="float64"):
+        hydrotest_pressure(**HYDRO_VALUES, test_yield_pa=240e6, other_longitudinal_stress_pa=stress)
+
+
+def test_check_suction_long_double_exact_value_accepted():
+    # A long double that float64 holds exactly gives the float64 result:
+    # 5.9119644418 m against 1.2 x 5 = 6 m, short.
+    result = check_suction(**dict(SUCTION, required_ratio=np.longdouble(1.2)), npshr_m=5)
+    assert result.acceptable is False
+    assert result.npsha_m == pytest.approx(5.9119644418, abs=1e-10)
