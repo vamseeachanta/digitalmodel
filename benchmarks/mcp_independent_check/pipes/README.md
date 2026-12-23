@@ -50,14 +50,14 @@ Each formula was checked against public sources; their links are at the top of `
 | pipe_burst | thick_wall | nonlinear | burst_pressure_mpa = 108.694 MPa | pass | pass | 0.0e+00 | api1111-burst |
 | pipe_burst | d_over_t_15 | limit | burst_pressure_mpa = 63.4294 MPa | pass | pass | 0.0e+00 | api1111-burst |
 | pipe_burst | bsee_1999_example | typical | burst_pressure_mpa = 17.8236 MPa | pass | pass | 1.3e-05 | bsee-smith-1999 |
-| pipe_burst | design_pass | typical | allowable_pressure_mpa = 32.9502 MPa | pass | pass | 2.9e-16 | api1111-burst |
+| pipe_burst | design_pass | typical | allowable_pressure_mpa = 32.9502 MPa | pass | pass | 0.0e+00 | api1111-burst |
 | pipe_burst | riser_incidental_fail | typical | allowable_pressure_mpa = 30.8908 MPa | pass | pass | 0.0e+00 | api1111-burst |
-| pipe_burst | test_at_limit | limit | burst_pressure_mpa = 28.26 MPa | pass | pass | 2.2e-16 | api1111-burst |
+| pipe_burst | test_at_limit | limit | burst_pressure_mpa = 28.26 MPa | pass | pass | 0.0e+00 | api1111-burst |
 | pipe_burst | zero_pressure_integers | unusual | burst_pressure_mpa = 22.7308 MPa | pass | pass | 0.0e+00 | api1111-burst |
 | pipe_burst | factor_without_type | unusual | refuse | pass | pass | 0.0e+00 | api1111-burst |
 | pipe_collapse | typical | typical | collapse_pressure_mpa = 34.1475 MPa | pass | pass | 0.0e+00 | api1111-collapse |
 | pipe_collapse | thin_elastic | nonlinear | collapse_pressure_mpa = 3.56737 MPa | pass | pass | 0.0e+00 | api1111-collapse |
-| pipe_collapse | thick_yield | nonlinear | collapse_pressure_mpa = 88.289 MPa | pass | pass | 1.6e-16 | api1111-collapse |
+| pipe_collapse | thick_yield | nonlinear | collapse_pressure_mpa = 88.289 MPa | pass | pass | 0.0e+00 | api1111-collapse |
 | pipe_collapse | seamless_1500m | typical | water_pressure_mpa = 15.0829 MPa | pass | pass | 0.0e+00 | api1111-collapse |
 | pipe_collapse | dsaw_2500m | typical | allowable_pressure_mpa = 20.4885 MPa | pass | pass | 0.0e+00 | api1111-collapse |
 | pipe_collapse | zero_depth | limit | water_pressure_mpa = 0 MPa | pass | pass | 0.0e+00 | api1111-collapse |
@@ -65,9 +65,9 @@ Each formula was checked against public sources; their links are at the top of `
 | pipe_combined_loading | operational | typical | burst_pressure_mpa = 45.7641 MPa | pass | pass | 0.0e+00 | api1111-combined |
 | pipe_combined_loading | extreme | typical | burst_pressure_mpa = 45.7641 MPa | pass | pass | 0.0e+00 | api1111-combined |
 | pipe_combined_loading | hydrotest | typical | burst_pressure_mpa = 45.7641 MPa | pass | pass | 0.0e+00 | api1111-combined |
-| pipe_combined_loading | pressure_at_limit | limit | burst_pressure_mpa = 28.26 MPa | pass | pass | 2.2e-16 | api1111-combined |
+| pipe_combined_loading | pressure_at_limit | limit | burst_pressure_mpa = 28.26 MPa | pass | pass | 0.0e+00 | api1111-combined |
 | pipe_combined_loading | compression | unusual | utilisation = 0.485448 - | pass | pass | 0.0e+00 | api1111-combined |
-| pipe_combined_loading | thick_wall | nonlinear | burst_pressure_mpa = 108.694 MPa | pass | pass | 3.3e-16 | api1111-combined |
+| pipe_combined_loading | thick_wall | nonlinear | burst_pressure_mpa = 108.694 MPa | pass | pass | 0.0e+00 | api1111-combined |
 | pipe_combined_loading | tension_only | limit | burst_pressure_mpa = 45.7641 MPa | pass | pass | 0.0e+00 | api1111-combined |
 | pipe_bending_external_pressure | installation | typical | utilisation = 0.453952 - | pass | pass | 0.0e+00 | api1111-bending |
 | pipe_bending_external_pressure | in_place | typical | utilisation = 0.597182 - | pass | pass | 0.0e+00 | api1111-bending |
@@ -103,13 +103,13 @@ Each formula was checked against public sources; their links are at the top of `
 | pipe_wall_thickness | all_four | nonlinear | governing_code = ASME B31.1 - | pass | pass | 0.0e+00 | asme-b31 |
 | pipe_wall_thickness | b31_4_f_max | limit | governing_nominal_thickness_mm = 10.9558 mm | pass | pass | 0.0e+00 | asme-b31 |
 | pipe_wall_thickness | small_bore_integers | unusual | governing_nominal_thickness_mm = 1.73611 mm | pass | pass | 0.0e+00 | asme-b31 |
-| submerged_pipe_weight | bare_empty | typical | submerged_weight_n_per_m = 356.253 N/m | pass | pass | 1.6e-16 | archimedes |
-| submerged_pipe_weight | concrete_flooded | typical | submerged_weight_n_per_m = 4080.53 N/m | pass | pass | 1.1e-16 | archimedes |
-| submerged_pipe_weight | buoyant | nonlinear | submerged_weight_n_per_m = -1107.89 N/m | pass | pass | 4.1e-16 | archimedes |
-| submerged_pipe_weight | gas_filled | typical | submerged_weight_n_per_m = 432.571 N/m | pass | pass | 1.3e-16 | archimedes |
-| submerged_pipe_weight | fresh_water | unusual | submerged_weight_n_per_m = 241.62 N/m | pass | pass | 2.4e-16 | archimedes |
-| submerged_pipe_weight | integers | unusual | submerged_weight_n_per_m = -2000.35 N/m | pass | pass | 1.1e-16 | archimedes |
-| submerged_pipe_weight | tool_minima | limit | submerged_weight_n_per_m = 1.88073 N/m | pass | pass | 2.4e-16 | archimedes |
+| submerged_pipe_weight | bare_empty | typical | submerged_weight_n_per_m = 356.253 N/m | pass | pass | 0.0e+00 | archimedes |
+| submerged_pipe_weight | concrete_flooded | typical | submerged_weight_n_per_m = 4080.53 N/m | pass | pass | 0.0e+00 | archimedes |
+| submerged_pipe_weight | buoyant | nonlinear | submerged_weight_n_per_m = -1107.89 N/m | pass | pass | 0.0e+00 | archimedes |
+| submerged_pipe_weight | gas_filled | typical | submerged_weight_n_per_m = 432.571 N/m | pass | pass | 0.0e+00 | archimedes |
+| submerged_pipe_weight | fresh_water | unusual | submerged_weight_n_per_m = 241.62 N/m | pass | pass | 0.0e+00 | archimedes |
+| submerged_pipe_weight | integers | unusual | submerged_weight_n_per_m = -2000.35 N/m | pass | pass | 0.0e+00 | archimedes |
+| submerged_pipe_weight | tool_minima | limit | submerged_weight_n_per_m = 1.88073 N/m | pass | pass | 0.0e+00 | archimedes |
 | slay_strain | geometry_only | typical | sagbend_strain = 0.00107967 - | pass | pass | 0.0e+00 | bend-strain |
 | slay_strain | checked | typical | sagbend_strain = 0.00107967 - | pass | pass | 0.0e+00 | api1111-bending |
 | slay_strain | radius_10d | limit | sagbend_strain = 0.05 - | pass | pass | 0.0e+00 | bend-strain |
@@ -124,7 +124,7 @@ Each formula was checked against public sources; their links are at the top of `
 | thermal_growth | upper_limits | limit | free_growth_m = 5000 m | pass | pass | 0.0e+00 | openstax-thermal |
 | thermal_growth | integers_zero_alpha | unusual | free_growth_m = 0 m | pass | pass | 0.0e+00 | openstax-thermal |
 | seabed_pressure | openstax_dam | typical | seabed_pressure_pa = 392000 Pa | pass | pass | 0.0e+00 | openstax-pressure |
-| seabed_pressure | seawater_1000m_abs | typical | seabed_pressure_pa = 1.01531e+07 Pa | pass | pass | 1.5e-16 | openstax-pressure |
+| seabed_pressure | seawater_1000m_abs | typical | seabed_pressure_pa = 1.01531e+07 Pa | pass | pass | 0.0e+00 | openstax-pressure |
 | seabed_pressure | zero_height | limit | seabed_pressure_pa = 101325 Pa | pass | pass | 0.0e+00 | openstax-pressure |
 | seabed_pressure | trench_12000m | limit | seabed_pressure_pa = 1.23858e+08 Pa | pass | pass | 0.0e+00 | openstax-pressure |
 | seabed_pressure | one_psi | unusual | seabed_pressure_psi = 1 psi | pass | pass | 0.0e+00 | psi |
@@ -136,11 +136,11 @@ Each formula was checked against public sources; their links are at the top of `
 | morison_pipe_loads | opposed | nonlinear | drag_n_per_m = 123.984 N/m | pass | pass | 0.0e+00 | morison |
 | morison_pipe_loads | max_velocity | limit | drag_n_per_m = 43050 N/m | pass | pass | 0.0e+00 | morison |
 | jtube_pull_in | vertical_lift | typical | top_tension_kn = 140 kN | pass | pass | 0.0e+00 | capstan |
-| jtube_pull_in | incline_30 | typical | top_tension_kn = 38.6603 kN | pass | pass | 1.8e-16 | capstan |
+| jtube_pull_in | incline_30 | typical | top_tension_kn = 38.6603 kN | pass | pass | 0.0e+00 | capstan |
 | jtube_pull_in | capstan_quarter | nonlinear | top_tension_kn = 68.4554 kN | pass | pass | 0.0e+00 | capstan |
-| jtube_pull_in | j_shape_weighted | nonlinear | top_tension_kn = 145.759 kN | pass | pass | 4.3e-15 | string-ode |
+| jtube_pull_in | j_shape_weighted | nonlinear | top_tension_kn = 145.759 kN | pass | pass | 0.0e+00 | string-ode |
 | jtube_pull_in | no_friction_no_back | limit | top_tension_kn = 90 kN | pass | pass | 0.0e+00 | capstan |
-| jtube_pull_in | product_bending | typical | peak_bending_stress_mpa = 183.289 MPa | pass | pass | 1.8e-16 | bend-strain |
+| jtube_pull_in | product_bending | typical | peak_bending_stress_mpa = 183.289 MPa | pass | pass | 0.0e+00 | bend-strain |
 | jtube_pull_in | short_line | unusual | refuse | pass | pass | 0.0e+00 | capstan |
 | jtube_pull_in | kinked_path | unusual | refuse | pass | pass | 0.0e+00 | capstan |
 

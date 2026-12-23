@@ -87,7 +87,10 @@ def compare(expected, actual, tol):
         ok = abs(actual) <= 1e-12
         return ("match" if ok else "wrong"), ""
     rel = (actual - expected) / abs(expected)
-    return ("match" if abs(rel) <= tol else "wrong"), f"{rel:.3e}"
+    # Below 1e-12 the difference is last-digit rounding, which can differ between
+    # platform maths libraries; report it as 0 so the table is the same everywhere.
+    shown = "0" if abs(rel) < 1e-12 else f"{rel:.3e}"
+    return ("match" if abs(rel) <= tol else "wrong"), shown
 
 
 def engine_items():
@@ -239,8 +242,14 @@ def table(rows):
             "verdict",
         ]
     )
-    writer.writerows(rows)
+    # 12 significant figures: enough to show any tolerance used here, and free of the
+    # last-bit differences between platform maths libraries.
+    writer.writerows([[_fixed(v) for v in r] for r in rows])
     return stream.getvalue()
+
+
+def _fixed(v):
+    return f"{float(v):.12g}" if is_number(v) and not isinstance(v, int) else v
 
 
 def summary(outcomes):
