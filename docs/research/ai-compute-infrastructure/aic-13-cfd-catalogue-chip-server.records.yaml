@@ -9,15 +9,18 @@ notes:
 - 'run_hours_m3 is computed: sum over grids of cells x iterations x rate / 3600, with the case-matrix M3 rates [R2]: steady_cht
   0.6, steady_simple 1.0, transient_interfoam 1.45, transient_buoyant 4.5 microseconds per cell-iteration. Planning estimates,
   good to about a factor of two.'
-- memory_gb_largest is computed with 2.5 GB per million cells for CHT kernels and 2.0 for the others [R2].
-- 'Effort scale: S under 5 M3 hours and under 3 days of set-up; M 5 to 25 hours or up to 2 weeks of set-up; L over 25
+- 'memory_gb_largest is computed as the largest grid in million cells x memory_gb_per_million_cells of the named kernel in
+  R2: steady_cht 2.5, steady_simple 1.5, transient_interfoam 2.0, transient_buoyant 2.0. No padding is added.'
+- run_hours_m3 of the existing cases P01 to P04 is per operating point [R2]; added powers, inlets or flows multiply it.
+- 'Effort scale: S under 5 M3 hours (5.0 exactly is M) and under 3 days of set-up; M 5 to 25 hours or up to 2 weeks of set-up; L over 25
   hours or needs a new solver.'
 common_kpis:
 - R_base_inlet = (T_base - T_inlet) / P, as in the OCP cold plate test specification [C7]
 - R_case_inlet, as in the OAI guideline [C11]
 - R_junction_inlet, maximum die temperature minus inlet temperature, over power
-- pressure drop curve dp = A Q + B Q^2 at six or more flows from 25 to 150 % of rated flow [C7]
-- heat balance within 1 % (programme rule [R1])
+- pressure drop at six or more flows from 25 to 150 % of rated flow, including 100 % [C7]; fitted as dp = A Q + B Q^2,
+  a programme choice (C7 names coefficients A and B but not the form)
+- heat balance within 1 % (programme rule [R1]), or the tighter case limit in R2 (HT-05 0.5 %)
 problems:
 - id: P01
   case_id: HT-03
@@ -30,9 +33,9 @@ problems:
   solver: chtMultiRegionSimpleFoam
   mesh: unit cell 0.35 / 1.0 / 2.8 M cells [R2]
   validation: Qu and Mudawar 2002 measured pressure drop and thermocouple temperatures [C1]
-  status: 'run; limits not met: temperature rise up to +14 %, pressure drop +23 to +29 % [R2]'
-  proposed_solution: Add the inlet and outlet plenums, or apply the paper's contraction and expansion losses with stated
-    coefficients; recheck thermocouple depth and heat-loss correction
+  status: 'run; limits not met on the fine grid: temperature rise up to +13.6 %, pressure drop +22.5 to +29.3 % [R2]'
+  proposed_solution: The reported pressure already includes plenum contraction and expansion losses; if plenums are
+    meshed they replace those terms, not add to them; recheck thermocouple depth and heat-loss correction
   run_hours_m3: 2.8
   effort: S
 - id: P02
@@ -47,7 +50,8 @@ problems:
   mesh: 0.24 / 0.81 / 2.7 M cells [R2]
   validation: Shah and London friction; OAI 1 kW test vehicle measured 0.015 to 0.020 K/W case to inlet [C11]
   status: coarse grid run; fine grid stopped at iteration 3 465 of 4 000 [R3]
-  proposed_solution: Finish the grid study; then run the power and inlet matrix and report all three resistances
+  proposed_solution: Finish the grid study; then run the power and inlet matrix and report all three resistances; six
+    added points cost about 15 M3 hours if every grid repeats (6 x 2.5)
   run_hours_m3: 2.5
   effort: S
 - id: P03
@@ -56,13 +60,14 @@ problems:
   title: Production-pitch cold plate with manifold, resolved and porous
   level: L1
   physics: laminar conjugate heat transfer; Darcy-Forchheimer fin block; manifold flow split
-  inputs: production fin pitch; six flows from 25 to 150 % of rated; 45 C fluid [C7]
+  inputs: production fin pitch; six or more flows from 25 to 150 % of rated, including 100 %; fluid typically 45 C [C7]
   kpis: [R_base_inlet, pressure drop curve A and B, manifold flow split]
   solver: chtMultiRegionSimpleFoam
   mesh: 6.0 M resolved, 0.8 M porous [R2]
   validation: own resolved model; no public vendor curve [R2]
   status: not run [R2]
-  proposed_solution: Use the OCP flow points and fit; derive porous coefficients from the resolved run
+  proposed_solution: Use the OCP flow points and fit; derive porous coefficients from the resolved run; six flows cost
+    about 34 M3 hours if both models repeat (6 x 5.667)
   run_hours_m3: 5.7
   effort: M
 - id: P04
@@ -91,7 +96,8 @@ problems:
   kpis: [R_junction_case, R_junction_inlet, hot-spot temperature rise, spreading resistance]
   solver: chtMultiRegionSimpleFoam, solid regions only; contact layers with thickness and conductivity [C22]
   mesh: 0.5 / 1.5 / 4.0 M cells; cells no larger than a quarter of the hot-spot side (assumed)
-  validation: known answer, spreading resistance of isoflux rectangles on two-layer flux channels [C19]
+  validation: known answer (analytical solution, not measurement), spreading resistance of isoflux rectangles on two-layer
+    flux channels [C19]
   proposed_solution: Build a parametric solid stack; match the analytical spreading resistance within 2 %; then add the
     power map and bond-line sensitivity
   iterations: 2000
@@ -106,12 +112,14 @@ problems:
   title: HBM stack beside the logic die
   level: L0
   physics: anisotropic conduction through stacked DRAM with polymer and solder layers
-  inputs: effective conductivity 100 W/m K in-plane and 7 W/m K through-plane; solder bump layer about 2 W/m K [C20]
+  inputs: effective in-plane and through-plane conductivity of the HBM stack (assumed; no sound source found, C20 withdrawn)
   kpis: [HBM top-die temperature, share of heat leaving through the HBM path]
   solver: as CS-01, anisotropic solid
   mesh: 0.3 / 1.0 / 3.0 M cells
-  validation: measured layer conductivities [C20]; no measured package temperatures found
-  proposed_solution: Lumped anisotropic block first, layer-resolved block second; compare both at the same power map
+  validation: none; unvalidated pending a sound source. C20 was withdrawn by its authors (wrong X-ray scale bar) and is
+    not used as evidence
+  proposed_solution: Lumped anisotropic block first, layer-resolved block second; compare both at the same power map;
+    run as a sensitivity study until conductivities are sourced
   iterations: 2000
   kernel: steady_cht
   run_hours_m3: 1.4
@@ -163,10 +171,12 @@ problems:
   physics: saturated flow boiling, annular flow, phase change, conjugate heat transfer
   inputs: 21 channels of 231 x 713 micrometres; water; 135 to 402 kg/m2 s; inlet 30 and 60 C; outlet 1.17 bar [C2]
   kpis: [two-phase heat-transfer coefficient against quality, pressure drop, wall temperature]
-  solver: custom VOF with phase change [C25] or Eulerian two-fluid with RPI wall partitioning [C24]
+  solver: VOF with added phase-change libraries on OpenFOAM v2106 [C25], or the standard OpenFOAM 8 Eulerian two-fluid
+    solver with RPI wall partitioning and tuned closures, micro-channel limits reported [C24]
   mesh: 0.5 / 1.0 / 2.0 M cells, one channel; 100 000 time steps (assumed)
   validation: Qu and Mudawar 2003 [C2]
-  proposed_solution: Screen with correlations first; run CFD only if a non-PFAS fluid case needs it
+  proposed_solution: Screen with correlations first; defer CFD on cost (141 M3 hours) and model limits [C24][C25]. The
+    benchmark fluid is deionized water [C2], so PFAS limits do not apply to it
   iterations: 100000
   kernel: transient_interfoam
   run_hours_m3: 141.0
@@ -179,12 +189,14 @@ problems:
   title: Two-phase immersion, pool boiling on a chip lid
   level: L1
   physics: nucleate pool boiling, critical heat flux, vapour condensation
-  inputs: HFE-7100 on copper; roughness 0.480 to 7.564 micrometres; nucleation holes [C18]
+  inputs: HFE-7100 on copper; roughness 0.480 to 7.564 micrometres; 1 to 3 mm holes at pitch ratios 1.75 to 3.5 [C18]
   kpis: [boiling curve, critical heat flux]
   solver: none recommended now; correlation screening
   mesh: not estimated
-  validation: Mlakar et al. 2023 [C18]
-  proposed_solution: Defer; two-phase immersion growth has stalled after the 3M PFAS exit [C16][C17]
+  validation: 'Mlakar et al. 2023 [C18]: coefficient rises with roughness; 1 mm holes at pitch ratio 2.5 beat, and at 3.5
+    fall below, a 0.480 micrometre bare surface; every enhancement lowered critical heat flux'
+  proposed_solution: Defer; two-phase immersion growth has halted after the 3M PFAS exit, as reported by Schneider Electric
+    [C16][C17]; a halt is not evidence of shrinkage
   run_hours_m3: null
   effort: L
   priority: defer
@@ -218,13 +230,14 @@ problems:
   kpis: [flow per plate, inlet temperature per plate, tray pressure drop, highest case temperature]
   solver: 1D network in Python; simpleFoam for manifold and quick-disconnect loss curves
   mesh: 2.0 / 4.0 M cells for the manifold
-  validation: OAI 4 x 2 loop test with flow maldistribution noted, figures only [C11]
+  validation: 'prototype only: OAI 4 x 2 loop, 17 psi QD to QD at 8 L/min, staged heater loading, flow uniformity inferred
+    from case temperatures [C11, section 6.3]; no measured branch flows or production curves'
   proposed_solution: Network model fed by CFD loss curves and the porous coefficients of HT-06 and CS-03
   iterations: 3000
   kernel: steady_simple
   run_hours_m3: 5.0
-  memory_gb_largest: 8.0
-  effort: S
+  memory_gb_largest: 6.0
+  effort: M
   priority: 1
 - id: P13
   case_id: CS-09
@@ -254,11 +267,13 @@ problems:
   kpis: [junction temperature overshoot, time constants]
   solver: chtMultiRegionFoam, transient
   mesh: 0.8 M cells; 20 000 time steps (assumed)
-  validation: known answer, RC network fitted to the steady case; the JESD51-14 transient method shows the approach [C21]
-  proposed_solution: Fit a Foster RC network for use in AIC-05 load-swing work
+  validation: 'none yet: a steady fit fixes R but not C, so it cannot check the transient (20 to 100 % step on 1 kW,
+    R 0.020 K/W: C 50 and 500 J/K both end 16 K higher, but at 1 s give 10.11 and 1.52 K). Needs independently specified
+    R and C or a measured step trace. JESD51-14 measures junction-to-case resistance only [C21]'
+  proposed_solution: Run the transient; fit a Foster RC network as an output for AIC-05 load-swing work, not as validation
   iterations: 20000
   kernel: transient_buoyant
   run_hours_m3: 20.0
-  memory_gb_largest: 2.0
+  memory_gb_largest: 1.6
   effort: M
   priority: 2

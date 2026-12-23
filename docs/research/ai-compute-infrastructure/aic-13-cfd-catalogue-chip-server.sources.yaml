@@ -95,9 +95,11 @@ sources:
   url: https://uwaterloo.ca/microelectronics-heat-transfer-laboratory/sites/default/files/uploads/documents/spreading_resistance_3-mhtl99-2.pdf
   status: read
 - id: C20
-  citation: Chalise, D. et al. (2023). Anisotropic thermal conductivity of high bandwidth memory. arXiv 2303.06785v2 (abstract).
+  citation: Chalise, D., Cahill, D. G. (2023). Anisotropic thermal conductivity of high bandwidth memory. arXiv 2303.06785.
+    Withdrawn by the authors (v2, 27 Apr 2023) because the X-ray tomography had a wrong scale bar, so the analysed
+    lengths were wrong. Not used as evidence.
   url: https://arxiv.org/abs/2303.06785v2
-  status: read
+  status: withdrawn
 - id: C21
   citation: Electronics Cooling (2011). New thermal testing standard (JESD51-14, transient dual interface method).
   url: https://www.electronics-cooling.com/2011/04/new-thermal-testing-standard/
@@ -124,11 +126,12 @@ sources:
   status: read
 - id: C26
   citation: 3M (20 Dec 2022). 3M to exit PFAS manufacturing by the end of 2025. Press release; the site refused automated
-    access.
+    access to this job; the second reader confirmed the announcement on 22 Dec 2026.
   url: https://news.3m.com/2022-12-20-3M-to-Exit-PFAS-Manufacturing-by-the-End-of-2025
-  status: located_not_read
+  status: confirmed_by_reviewer
 - id: C27
-  citation: Walsh, P. (2018). Microjet impingement cooling of high power-density electronics. MIT thesis, DSpace@MIT 1721.1/118677.
+  citation: Walsh, S. M. (Stephen Michael) (2018). Microjet impingement cooling of high power-density electronics. S.M.
+    thesis, MIT Department of Mechanical Engineering, DSpace@MIT 1721.1/118677.
   url: https://dspace.mit.edu/handle/1721.1/118677
   status: located_not_read
 - id: R1
