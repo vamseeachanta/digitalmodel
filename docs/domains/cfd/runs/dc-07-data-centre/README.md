@@ -1,8 +1,8 @@
 # DC-07: air-cooled data centre, rack-rear temperatures (ladder rung 7)
 
-**Answer.** The rung fails. On the fine grid (1 328 835 cells) the twelve rack-3 rear temperatures differ from the 2-hour measured means by a mean absolute 2.46 K and at most 8.13 K, against a band of 1.5 K per sensor. No sensor passes the interval rule. Under the ladder, 2 fail (20U and 36U, the only sensors whose three grids converge monotonically) and 10 are unresolved: at the other 10 the grids oscillate or diverge, and the ladder's three-grid method then leaves the numerical uncertainty unresolved. A local diagnostic that substitutes 3 x the grid spread gives 4 fail (adding 24U and 26U) and 8 unresolved; it is not a ladder verdict. The mean bias is -2.01 K against a 0.5 K band; this test is unresolved (k u_val = 2.56 K). At 20U the error exceeds 1.5 K plus the full uncertainty; at 38U it does so only with the local 3 x spread uncertainty. The model is too cold where the measured exhaust is hottest (34U to 42U, up to -8.13 K at 38U).
+**Answer.** The rung is unresolved; the measured discrepancies are large. On the fine grid (1 328 835 cells) the twelve rack-3 rear temperatures differ from the 2-hour measured means by a mean absolute 2.46 K and at most 8.13 K, against a band of 1.5 K per sensor. No sensor passes the interval rule. The ladder's three-grid method needs a constant refinement ratio of at least 1.3. These grids refine by 1.499 and then 1.341 (cells^1/3), so the ratio is not constant and every ladder test is unresolved until a qualifying grid study exists. Two local diagnostics, which are not ladder verdicts, bound the result. With the grid convergence index on these unequal-ratio grids, where the three grids converge monotonically, 2 sensors fail (20U and 36U) and 10 are unresolved. Substituting 3 x the grid spread at the other sensors gives 4 fail (adding 24U and 26U) and 8 unresolved. The mean bias is -2.01 K against a 0.5 K band; this test is unresolved (k u_val = 2.56 K). At 20U the error exceeds 1.5 K plus the monotone-grid diagnostic uncertainty; at 38U it does so only with the 3 x spread uncertainty. The model is too cold where the measured exhaust is hottest (34U to 42U, up to -8.13 K at 38U).
 
-The mesh rebuild is not the cause. With the authors' own inputs, the rebuilt medium grid and the authors' mesh, both run here, differ by at most 0.73 K at every sensor. This check cannot exclude an error shared by both runs (the ported case set-up, solver and boundary conditions are common to them). The authors' own published CFD line, a transient mean, also misses the measurements at the 11 sensors it reaches (20U to 40U: mean absolute 1.97 K, max 5.52 K; the line ends 56.9 mm below 42U). The cooler's own log points to a cause, which is suspected but not established. It shows the return air 4.62 K above the supply. That is about twice the rise the 2 kW Table 1 load gives at the modelled cooler flow, and the CFD return air (23.04 degC) is 2.55 K below the logged 25.59 degC.
+The mesh rebuild accounts for at most 0.73 K of the steady result. With the authors' own inputs, the rebuilt medium grid and the authors' mesh, both run here, differ by at most 0.73 K at every sensor (mean -0.08 K). This check cannot exclude an error shared by both runs (the ported case set-up, solver and boundary conditions are common to them). The authors' own published CFD line, a transient mean, also misses the measurements at the 11 sensors it reaches (20U to 40U: mean absolute 1.97 K, max 5.52 K; the line ends 56.9 mm below 42U). The cooler's own log points to a cause, which is suspected but not established. It shows the return air 4.62 K above the supply. That is about twice the rise the 2 kW Table 1 load gives at the modelled cooler flow, and the CFD return air (23.04 degC) is 2.55 K below the logged 25.59 degC.
 
 Rung 7 of the [thermal-enclosure validation ladder](https://github.com/vamseeachanta/llm-wiki/pull/1197) (`wikis/engineering/wiki/concepts/thermal-enclosure-cfd-validation-ladder.md`). Inputs: [case.yaml](case.yaml). Generated tables: [results.md](results.md). Full numbers: [results.json](results.json). Driver: `scripts/cfd/heat_transfer/dc07_data_centre.py`.
 
@@ -26,7 +26,8 @@ From the ladder, rung 7, with its interval rule:
 - Mean bias over the sensors: |E| + k u_val <= 0.5 K.
 - u_val = sqrt(u_num^2 + u_D^2). u_num is half the three-grid uncertainty of the temperature rise above the supply (GCI with factor 1.25 and order capped at 2 when the three grids are monotone, `htlib.gci`; for oscillatory or divergent grids the ladder's method leaves it unresolved, and the 3 x spread that `htlib.gci` substitutes is used only for a local diagnostic), combined with the iterative half-range over the last 1 000 iterations. u_D combines the sensor accuracy as a rectangular bound (±1 K, so 0.577 K) with the standard error of the 2-hour mean.
 - The paper does not state the sensor accuracy. ±1 K is the ladder's assumption. ±2 K, a figure quoted for the APC AP9335T on the vendor's forum (not a data sheet), is reported as a sensitivity. At ±2 K every sensor test is unresolved, because k u_D = 2.31 K > 1.5 K.
-- A test is "unresolved" when k u_val alone exceeds the band, or when the three grids do not converge monotonically: R = (medium - fine) / (coarse - medium) outside (0, 1). The bias test is unresolved when any sensor's grids fail that requirement. The rung passes only if every sensor and the bias pass.
+- A test is "unresolved" when k u_val alone exceeds the band, when the grid set lacks a constant refinement ratio of at least 1.3 (the ladder's three-grid condition; "constant" is taken locally as the two ratios agreeing within 1 %), or when the three grids do not converge monotonically: R = (medium - fine) / (coarse - medium) outside (0, 1). The bias test is unresolved when any sensor fails that requirement. The rung passes only if every sensor and the bias pass.
+- Two local diagnostics are reported beside the ladder verdict and are not ladder verdicts: the monotone-grid diagnostic applies the GCI above to these grids whatever their ratios, where 0 < R < 1; the spread diagnostic also uses 3 x the grid spread where the grids are not monotone. Neither has the ladder's input or placement terms.
 
 ## 3. Source data used
 
@@ -81,22 +82,22 @@ The heat balance closes within 0.51 % on every Cartesian grid and within 0.86 % 
 
 ## 5. Comparison
 
-| U | Measured (degC) | coarse | medium | fine | E fine (K) | R | k u_val (K) | Verdict | Local diagnostic |
-|---:|---:|---:|---:|---:|---:|---:|---:|---|---|
-| 20 | 24.71 | 21.50 | 21.83 | 21.94 | -2.77 | 0.320 | 1.17 | fail | fail |
-| 22 | 25.06 | 23.38 | 23.22 | 23.73 | -1.32 | -3.244 | 1.93 | unresolved | unresolved |
-| 24 | 24.56 | 25.12 | 24.98 | 25.09 | 0.53 | -0.780 | 1.23 | unresolved | fail |
-| 26 | 23.74 | 25.31 | 25.18 | 25.05 | 1.31 | 1.021 | 1.38 | unresolved | fail |
-| 28 | 25.19 | 25.35 | 25.22 | 24.20 | -0.99 | 7.986 | 3.64 | unresolved | unresolved |
-| 30 | 24.37 | 24.57 | 25.21 | 25.20 | 0.82 | -0.015 | 2.22 | unresolved | unresolved |
-| 32 | 25.30 | 25.04 | 24.22 | 24.28 | -1.02 | -0.075 | 2.72 | unresolved | unresolved |
-| 34 | 32.95 | 29.17 | 26.07 | 26.08 | -6.87 | -0.004 | 9.37 | unresolved | unresolved |
-| 36 | 31.48 | 28.68 | 29.39 | 29.57 | -1.91 | 0.253 | 1.29 | fail | fail |
-| 38 | 33.30 | 24.94 | 25.32 | 25.16 | -8.13 | -0.422 | 1.66 | unresolved | unresolved |
-| 40 | 27.39 | 25.25 | 26.35 | 26.20 | -1.19 | -0.138 | 3.51 | unresolved | unresolved |
-| 42 | 28.63 | 25.50 | 26.30 | 25.99 | -2.64 | -0.388 | 2.66 | unresolved | unresolved |
+| U | Measured (degC) | coarse | medium | fine | E fine (K) | R | k u_val (K) | Verdict | Monotone-grid diagnostic | Spread diagnostic |
+|---:|---:|---:|---:|---:|---:|---:|---:|---|---|---|
+| 20 | 24.71 | 21.50 | 21.83 | 21.94 | -2.77 | 0.320 | 1.17 | unresolved | fail | fail |
+| 22 | 25.06 | 23.38 | 23.22 | 23.73 | -1.32 | -3.244 | 1.93 | unresolved | unresolved | unresolved |
+| 24 | 24.56 | 25.12 | 24.98 | 25.09 | 0.53 | -0.780 | 1.23 | unresolved | unresolved | fail |
+| 26 | 23.74 | 25.31 | 25.18 | 25.05 | 1.31 | 1.021 | 1.38 | unresolved | unresolved | fail |
+| 28 | 25.19 | 25.35 | 25.22 | 24.20 | -0.99 | 7.986 | 3.64 | unresolved | unresolved | unresolved |
+| 30 | 24.37 | 24.57 | 25.21 | 25.20 | 0.82 | -0.015 | 2.22 | unresolved | unresolved | unresolved |
+| 32 | 25.30 | 25.04 | 24.22 | 24.28 | -1.02 | -0.075 | 2.72 | unresolved | unresolved | unresolved |
+| 34 | 32.95 | 29.17 | 26.07 | 26.08 | -6.87 | -0.004 | 9.37 | unresolved | unresolved | unresolved |
+| 36 | 31.48 | 28.68 | 29.39 | 29.57 | -1.91 | 0.253 | 1.29 | unresolved | fail | fail |
+| 38 | 33.30 | 24.94 | 25.32 | 25.16 | -8.13 | -0.422 | 1.66 | unresolved | unresolved | unresolved |
+| 40 | 27.39 | 25.25 | 26.35 | 26.20 | -1.19 | -0.138 | 3.51 | unresolved | unresolved | unresolved |
+| 42 | 28.63 | 25.50 | 26.30 | 25.99 | -2.64 | -0.388 | 2.66 | unresolved | unresolved | unresolved |
 
-Table 4. Rack-3 rear temperatures against the 1.5 K band (k = 2, ±1 K sensor). Measured values are 2-hour means (721 samples at 0.1 Hz; standard deviations 0.03 to 0.27 K). R = (medium - fine) / (coarse - medium); the ladder verdict needs 0 < R < 1 and is otherwise unresolved. The local diagnostic uses 3 x the grid spread where the grids are not monotone (24U: 3 x 0.137 = 0.41 K; 26U: 3 x 0.251 = 0.75 K) and is not a ladder verdict. Grid status, U_num and the ±2 K sensitivity are in results.md, Table 3. At 38U the error (8.13 K) exceeds 1.5 K + k u_val (3.16 K) with the local uncertainty; its grids oscillate (R = -0.42), so the ladder test is unresolved.
+Table 4. Rack-3 rear temperatures against the 1.5 K band (k = 2, ±1 K sensor). Measured values are 2-hour means (721 samples at 0.1 Hz; standard deviations 0.03 to 0.27 K). Every ladder verdict is unresolved: the refinement ratios 1.499 and 1.341 are not constant. R = (medium - fine) / (coarse - medium); the monotone-grid diagnostic needs 0 < R < 1 and is otherwise unresolved. The spread diagnostic uses 3 x the grid spread where the grids are not monotone (24U: 3 x 0.137 = 0.41 K; 26U: 3 x 0.251 = 0.75 K). Neither diagnostic is a ladder verdict. Grid status, U_num and the ±2 K sensitivity are in results.md, Table 3. At 38U the error (8.13 K) exceeds 1.5 K + k u_val (3.16 K) with the spread uncertainty; its grids oscillate (R = -0.42), so the monotone-grid diagnostic is unresolved too.
 
 ![Temperature along the sensor line](profiles.png)
 
@@ -115,7 +116,7 @@ Table 5. Error of each set against the measured means, before uncertainty. The a
 
 **Reading the result.**
 
-- Grid. Coarse to fine moves the bias by 0.10 K and the mean absolute error by 0.14 K. Single sensors move by up to 1.15 K, except 34U, which moves by 3.09 K. The sensors sit on steep gradients at the edges of server exhaust jets, so most of them show no monotone order. Only 20U and 36U converge monotonically, so the other 10 ladder tests are unresolved. The local substitute of 3 x the grid spread leaves 8 unresolved and turns 24U and 26U into failures.
+- Grid. Coarse to fine moves the bias by 0.10 K and the mean absolute error by 0.14 K. Single sensors move by up to 1.15 K, except 34U, which moves by 3.09 K. The sensors sit on steep gradients at the edges of server exhaust jets, so most of them show no monotone order. Only 20U and 36U converge monotonically. The grids refine by 1.499 and then 1.341, not by a constant ratio, so no ladder test can be resolved on them; a fourth grid that makes the ratio constant (or a project revision of the ladder that permits unequal ratios) is the missing evidence. As diagnostics only: the GCI on these grids gives 20U and 36U as failures; the 3 x spread substitute leaves 8 unresolved and adds 24U and 26U.
 - Port. With the authors' inputs, the medium Cartesian grid and the authors' mesh agree within 0.73 K at every sensor (mean -0.08 K). The rebuilt geometry therefore carries the authors' model. What remains is the difference between this steady run and the authors' transient mean: 0.02 to 5.33 K at the 11 sensors their line reaches, largest at 26U and 36U, where their curve has peaks the steady run does not have. Their averaging window is 450 s; this rung has not run the transient.
 - Inputs. Changing from the authors' file to Table 1 (+311.5 W, row 35 instead of row 33) warms 36U by 3.78 K and 38U to 42U by 1.20 to 1.30 K, and cools 34U by 2.47 K. Neither input set reaches the measured 33.30 degC at 38U or 28.63 degC at 42U.
 - Energy. Every run returns 22.7 to 23.1 degC air to the cooler against 25.59 degC logged. Together with finding 5, this suggests that more heat enters the room than Table 1 lists, or that less air passes the cooler. That would explain a model that is too cold at the top of the rack. It is not established: the cooler's flow reading and the heat from the idle equipment are not documented. DC-07b ([results](../dc-07b-cooler-boundary/results.md)) set the cooler boundary from the log, but none of its eight runs closes its heat balance within 1 % (-1.11 % to -29.64 %), so they are kept as failed diagnostics and give no comparison with the measurements.

@@ -2241,8 +2241,9 @@
           "u_val": 0.583478,
           "k_u_val": 1.16696,
           "tolerance": 1.5,
-          "verdict": "fail",
-          "local_verdict": "fail"
+          "verdict": "unresolved",
+          "local_verdict": "fail",
+          "monotone_verdict": "fail"
         },
         "check_alt_accuracy": {
           "E": -2.76864,
@@ -2252,10 +2253,12 @@
           "k_u_val": 2.31555,
           "tolerance": 1.5,
           "verdict": "unresolved",
-          "local_verdict": "unresolved"
+          "local_verdict": "unresolved",
+          "monotone_verdict": "unresolved"
         },
         "convergence_ratio": 0.319662,
-        "grid_requirement_met": true
+        "grid_requirement_met": false,
+        "monotone": true
       },
       {
         "unit": 22,
@@ -2291,7 +2294,8 @@
           "k_u_val": 1.92505,
           "tolerance": 1.5,
           "verdict": "unresolved",
-          "local_verdict": "unresolved"
+          "local_verdict": "unresolved",
+          "monotone_verdict": "unresolved"
         },
         "check_alt_accuracy": {
           "E": -1.3242,
@@ -2301,10 +2305,12 @@
           "k_u_val": 2.77594,
           "tolerance": 1.5,
           "verdict": "unresolved",
-          "local_verdict": "unresolved"
+          "local_verdict": "unresolved",
+          "monotone_verdict": "unresolved"
         },
         "convergence_ratio": -3.2436,
-        "grid_requirement_met": false
+        "grid_requirement_met": false,
+        "monotone": false
       },
       {
         "unit": 24,
@@ -2340,7 +2346,8 @@
           "k_u_val": 1.22541,
           "tolerance": 1.5,
           "verdict": "unresolved",
-          "local_verdict": "fail"
+          "local_verdict": "fail",
+          "monotone_verdict": "unresolved"
         },
         "check_alt_accuracy": {
           "E": 0.526923,
@@ -2350,10 +2357,12 @@
           "k_u_val": 2.34556,
           "tolerance": 1.5,
           "verdict": "unresolved",
-          "local_verdict": "unresolved"
+          "local_verdict": "unresolved",
+          "monotone_verdict": "unresolved"
         },
         "convergence_ratio": -0.780468,
-        "grid_requirement_met": false
+        "grid_requirement_met": false,
+        "monotone": false
       },
       {
         "unit": 26,
@@ -2386,7 +2395,8 @@
           "k_u_val": 1.37837,
           "tolerance": 1.5,
           "verdict": "unresolved",
-          "local_verdict": "fail"
+          "local_verdict": "fail",
+          "monotone_verdict": "unresolved"
         },
         "check_alt_accuracy": {
           "E": 1.31203,
@@ -2396,10 +2406,12 @@
           "k_u_val": 2.42897,
           "tolerance": 1.5,
           "verdict": "unresolved",
-          "local_verdict": "unresolved"
+          "local_verdict": "unresolved",
+          "monotone_verdict": "unresolved"
         },
         "convergence_ratio": 1.02086,
-        "grid_requirement_met": false
+        "grid_requirement_met": false,
+        "monotone": false
       },
       {
         "unit": 28,
@@ -2432,7 +2444,8 @@
           "k_u_val": 3.63865,
           "tolerance": 1.5,
           "verdict": "unresolved",
-          "local_verdict": "unresolved"
+          "local_verdict": "unresolved",
+          "monotone_verdict": "unresolved"
         },
         "check_alt_accuracy": {
           "E": -0.994855,
@@ -2442,10 +2455,12 @@
           "k_u_val": 4.15208,
           "tolerance": 1.5,
           "verdict": "unresolved",
-          "local_verdict": "unresolved"
+          "local_verdict": "unresolved",
+          "monotone_verdict": "unresolved"
         },
         "convergence_ratio": 7.98586,
-        "grid_requirement_met": false
+        "grid_requirement_met": false,
+        "monotone": false
       },
       {
         "unit": 30,
@@ -2481,7 +2496,8 @@
           "k_u_val": 2.22147,
           "tolerance": 1.5,
           "verdict": "unresolved",
-          "local_verdict": "unresolved"
+          "local_verdict": "unresolved",
+          "monotone_verdict": "unresolved"
         },
         "check_alt_accuracy": {
           "E": 0.824136,
@@ -2491,10 +2507,12 @@
           "k_u_val": 2.98913,
           "tolerance": 1.5,
           "verdict": "unresolved",
-          "local_verdict": "unresolved"
+          "local_verdict": "unresolved",
+          "monotone_verdict": "unresolved"
         },
         "convergence_ratio": -0.0146224,
-        "grid_requirement_met": false
+        "grid_requirement_met": false,
+        "monotone": false
       },
       {
         "unit": 32,
@@ -2530,7 +2548,8 @@
           "k_u_val": 2.72254,
           "tolerance": 1.5,
           "verdict": "unresolved",
-          "local_verdict": "unresolved"
+          "local_verdict": "unresolved",
+          "monotone_verdict": "unresolved"
         },
         "check_alt_accuracy": {
           "E": -1.02063,
@@ -2540,10 +2559,12 @@
           "k_u_val": 3.37819,
           "tolerance": 1.5,
           "verdict": "unresolved",
-          "local_verdict": "unresolved"
+          "local_verdict": "unresolved",
+          "monotone_verdict": "unresolved"
         },
         "convergence_ratio": -0.0752701,
-        "grid_requirement_met": false
+        "grid_requirement_met": false,
+        "monotone": false
       },
       {
         "unit": 34,
@@ -2579,7 +2600,8 @@
           "k_u_val": 9.3692,
           "tolerance": 1.5,
           "verdict": "unresolved",
-          "local_verdict": "unresolved"
+          "local_verdict": "unresolved",
+          "monotone_verdict": "unresolved"
         },
         "check_alt_accuracy": {
           "E": -6.86948,
@@ -2589,10 +2611,12 @@
           "k_u_val": 9.58029,
           "tolerance": 1.5,
           "verdict": "unresolved",
-          "local_verdict": "unresolved"
+          "local_verdict": "unresolved",
+          "monotone_verdict": "unresolved"
         },
         "convergence_ratio": -0.00387228,
-        "grid_requirement_met": false
+        "grid_requirement_met": false,
+        "monotone": false
       },
       {
         "unit": 36,
@@ -2627,8 +2651,9 @@
           "u_val": 0.646971,
           "k_u_val": 1.29394,
           "tolerance": 1.5,
-          "verdict": "fail",
-          "local_verdict": "fail"
+          "verdict": "unresolved",
+          "local_verdict": "fail",
+          "monotone_verdict": "fail"
         },
         "check_alt_accuracy": {
           "E": -1.90924,
@@ -2638,10 +2663,12 @@
           "k_u_val": 2.38208,
           "tolerance": 1.5,
           "verdict": "unresolved",
-          "local_verdict": "unresolved"
+          "local_verdict": "unresolved",
+          "monotone_verdict": "unresolved"
         },
         "convergence_ratio": 0.253376,
-        "grid_requirement_met": true
+        "grid_requirement_met": false,
+        "monotone": true
       },
       {
         "unit": 38,
@@ -2677,7 +2704,8 @@
           "k_u_val": 1.65566,
           "tolerance": 1.5,
           "verdict": "unresolved",
-          "local_verdict": "unresolved"
+          "local_verdict": "unresolved",
+          "monotone_verdict": "unresolved"
         },
         "check_alt_accuracy": {
           "E": -8.13158,
@@ -2687,10 +2715,12 @@
           "k_u_val": 2.59639,
           "tolerance": 1.5,
           "verdict": "unresolved",
-          "local_verdict": "unresolved"
+          "local_verdict": "unresolved",
+          "monotone_verdict": "unresolved"
         },
         "convergence_ratio": -0.421512,
-        "grid_requirement_met": false
+        "grid_requirement_met": false,
+        "monotone": false
       },
       {
         "unit": 40,
@@ -2726,7 +2756,8 @@
           "k_u_val": 3.51158,
           "tolerance": 1.5,
           "verdict": "unresolved",
-          "local_verdict": "unresolved"
+          "local_verdict": "unresolved",
+          "monotone_verdict": "unresolved"
         },
         "check_alt_accuracy": {
           "E": -1.18855,
@@ -2736,10 +2767,12 @@
           "k_u_val": 4.04119,
           "tolerance": 1.5,
           "verdict": "unresolved",
-          "local_verdict": "unresolved"
+          "local_verdict": "unresolved",
+          "monotone_verdict": "unresolved"
         },
         "convergence_ratio": -0.137512,
-        "grid_requirement_met": false
+        "grid_requirement_met": false,
+        "monotone": false
       },
       {
         "unit": 42,
@@ -2775,7 +2808,8 @@
           "k_u_val": 2.66261,
           "tolerance": 1.5,
           "verdict": "unresolved",
-          "local_verdict": "unresolved"
+          "local_verdict": "unresolved",
+          "monotone_verdict": "unresolved"
         },
         "check_alt_accuracy": {
           "E": -2.63565,
@@ -2785,15 +2819,15 @@
           "k_u_val": 3.33009,
           "tolerance": 1.5,
           "verdict": "unresolved",
-          "local_verdict": "unresolved"
+          "local_verdict": "unresolved",
+          "monotone_verdict": "unresolved"
         },
         "convergence_ratio": -0.387522,
-        "grid_requirement_met": false
+        "grid_requirement_met": false,
+        "monotone": false
       }
     ],
-    "outside_band_beyond_uncertainty": [
-      20
-    ],
+    "outside_band_beyond_uncertainty": [],
     "error_summary": {
       "published file (retrofitted column)": {
         "bias_k": 1.01026,
@@ -2878,22 +2912,24 @@
       "k_u_val": 2.5638,
       "tolerance": 0.5,
       "verdict": "unresolved",
-      "local_verdict": "unresolved"
+      "local_verdict": "unresolved",
+      "monotone_verdict": "unresolved"
     },
     "mean_abs_error_k": 2.45883,
     "max_abs_error_k": 8.13158,
     "rms_error_k": 3.40888,
     "verdict_counts": {
       "pass": 0,
-      "fail": 2,
-      "unresolved": 10
+      "fail": 0,
+      "unresolved": 12
     },
-    "rung": "fail",
+    "rung": "unresolved",
     "outside_band_beyond_local_uncertainty": [
       20,
       38
     ],
     "grid_requirement_unmet": [
+      20,
       22,
       24,
       26,
@@ -2901,6 +2937,7 @@
       30,
       32,
       34,
+      36,
       38,
       40,
       42
@@ -2909,6 +2946,28 @@
       "pass": 0,
       "fail": 4,
       "unresolved": 8
+    },
+    "grid_set": {
+      "cells": [
+        163843,
+        551449,
+        1328835
+      ],
+      "ratios_coarse_to_fine": [
+        1.49862,
+        1.34067
+      ],
+      "constant_ratio": false,
+      "ratio_at_least_1p3": true,
+      "met": false
+    },
+    "outside_band_beyond_monotone_uncertainty": [
+      20
+    ],
+    "monotone_verdict_counts": {
+      "pass": 0,
+      "fail": 2,
+      "unresolved": 10
     }
   },
   "authors_cfd_z_range_m": [

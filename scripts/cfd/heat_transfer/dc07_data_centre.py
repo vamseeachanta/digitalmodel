@@ -524,7 +524,34 @@ def probe_points(cfg: dict) -> list[str]:
     return pts
 
 
-def setup(root: Path, cfg: dict, grid: str, variant: str) -> Path:
+SETUP_WRITER = "dc07_data_centre.py setup"     # recorded in every case_setup.json this script writes
+
+
+def owned_case(case: Path, identity: dict) -> bool:
+    """True only when ``case`` is a real folder whose case_setup.json names this driver and ``identity``.
+
+    A case_setup.json alone proves nothing (any folder can carry one), so the writer and every identity
+    key (grid, variant and the caller's own keys) must match. Folders written before the writer was
+    recorded are refused and are removed by hand, never by this script.
+    """
+    rec_path = case / "case_setup.json"
+    if case.is_symlink() or not case.is_dir() or rec_path.is_symlink() or not rec_path.is_file():
+        return False
+    try:
+        rec = json.loads(rec_path.read_text())
+    except ValueError:
+        return False
+    return (isinstance(rec, dict) and rec.get("writer") == SETUP_WRITER
+            and all(rec.get(k) == v for k, v in identity.items()))
+
+
+def setup(root: Path, cfg: dict, grid: str, variant: str, identity: dict | None = None) -> Path:
+    """Write the case ``root/<variant>-<grid>``; ``identity`` adds a caller's keys to its set-up record.
+
+    An existing folder there is replaced only when it is this driver's case with the same grid, variant
+    and identity (``owned_case``); anything else is refused before any file is touched.
+    """
+    identity = {"grid": grid, "variant": variant} | (identity or {})
     auth = json.loads((DOC / "authors_mesh.json").read_text())
     if grid == "authors":          # port check: the authors' own snappyHexMesh grid and zones
         mesh_case = root / "ref" / CASE_REL
@@ -534,11 +561,12 @@ def setup(root: Path, cfg: dict, grid: str, variant: str) -> Path:
     else:
         mesh_case = root / f"mesh-{grid}"
         mesh = json.loads((mesh_case / "mesh.json").read_text())
-    opts = fv_options(root / "ref" / CASE_REL / "constant/fvOptionsInclude")
     case = root / f"{variant}-{grid}"
+    if (case.exists() or case.is_symlink()) and not owned_case(case, identity):
+        raise RuntimeError(f"{case} exists and is not this script's {variant}-{grid} case "
+                           f"({identity}); remove it by hand")
+    opts = fv_options(root / "ref" / CASE_REL / "constant/fvOptionsInclude")
     if case.exists():
-        if not (case / "case_setup.json").is_file():
-            raise RuntimeError(f"{case} exists and was not written by this script")
         shutil.rmtree(case)
     (case / "constant").mkdir(parents=True)
     shutil.copytree(mesh_case / "constant/polyMesh", case / "constant/polyMesh",
@@ -628,7 +656,7 @@ def setup(root: Path, cfg: dict, grid: str, variant: str) -> Path:
         "endTime": iters, "deltaT": 1, "writeControl": "timeStep", "writeInterval": iters,
         "purgeWrite": 0, "writeFormat": "binary", "writePrecision": 8, "timeFormat": "general",
         "runTimeModifiable": "true", "functions": funcs})
-    record = {"grid": grid, "variant": variant, "iterations": iters, "servers": servers,
+    record = identity | {"writer": SETUP_WRITER, "iterations": iters, "servers": servers,
               "total_power_w": sum(s["power_w"] for s in servers), "mesh": mesh}
     (case / "case_setup.json").write_text(json.dumps(record, indent=2))
     return case
@@ -657,8 +685,18 @@ def probe_history(case: Path) -> tuple[np.ndarray, np.ndarray]:
     return arr[:, 0], arr[:, 1:] - 273.15
 
 
+# OpenFOAM's probes write -VGREAT (1e300 in double precision) for a probe outside the mesh; a value this
+# far from room temperature (deg C) is that marker, never a temperature
+UNSET_C = 1e3
+
+
 def window_stats(it: np.ndarray, temps: np.ndarray, window: int) -> dict:
-    """Mean over the last window, half its range, and the change from the window before."""
+    """Mean over the last window, half its range, and the change from the window before.
+
+    Unset samples (|T| > UNSET_C) are removed before averaging: a probe with any unset sample in the two
+    windows gets NaN for all three values, so that it counts as missing and never as a temperature.
+    """
+    temps = np.where(np.abs(temps) > UNSET_C, np.nan, temps)
     end = it[-1]
     last = temps[it > end - window]
     prev = temps[(it > end - 2 * window) & (it <= end - window)]
@@ -700,30 +738,53 @@ def convergence_ratio(fine_to_coarse: list[float]) -> float:
     return (f2 - f1) / (f3 - f2) if f3 != f2 else math.inf
 
 
-def apply_grid_requirement(comp: dict) -> dict:
-    """Withhold the ladder verdict of every test whose three grids do not converge monotonically.
+# The ladder's three-grid method (llm-wiki PR 1197) needs a constant refinement ratio of at least 1.3.
+# Cartesian grids with whole cell counts cannot match exactly, so "constant" is taken as the two ratios
+# agreeing within this relative tolerance (a local choice; the ladder gives none).
+MIN_RATIO, RATIO_TOLERANCE = 1.3, 0.01
 
-    The ladder's three-grid method (llm-wiki PR 1197) leaves the numerical uncertainty unresolved for
-    oscillatory or divergent grids. The 3 x spread substitute of ``htlib.gci`` is a local choice, so a
-    verdict that rests on it is kept only as ``local_verdict`` (a local diagnostic) and the ladder
-    verdict is "unresolved". Idempotent: it can be applied again to a stored comparison.
+
+def grid_set(cells: list[int]) -> dict:
+    """Refinement ratios (cells^1/3) of a coarse-to-fine grid set and whether they meet the ladder's condition."""
+    r = [(cells[i + 1] / cells[i]) ** (1 / 3) for i in range(len(cells) - 1)]
+    constant = abs(r[0] / r[1] - 1) <= RATIO_TOLERANCE
+    least = min(r) >= MIN_RATIO
+    return {"cells": list(cells), "ratios_coarse_to_fine": r, "constant_ratio": constant,
+            "ratio_at_least_1p3": least, "met": constant and least}
+
+
+def apply_grid_requirement(comp: dict, cells: list[int]) -> dict:
+    """Withhold every ladder verdict the ladder's three-grid method does not support.
+
+    ``cells`` are the grid sizes, coarse to fine. The ladder (llm-wiki PR 1197) needs a constant
+    refinement ratio of at least 1.3 and leaves the validation uncertainty unresolved when the grid
+    uncertainty is unresolved. A test keeps a ladder verdict only when the grid set meets that ratio
+    condition and the three grids converge monotonically (0 < R < 1). Two local diagnostics are kept
+    beside it and are not ladder verdicts: ``monotone_verdict`` (the GCI of ``htlib.gci`` on these grids,
+    whatever their ratios, where 0 < R < 1) and ``local_verdict`` (also the 3 x spread substitute where
+    the grids are not monotone). Idempotent: it can be applied again to a stored comparison.
     """
+    gs = grid_set(cells)
+    comp["grid_set"] = gs
     rows = comp["rows"]
     for r in rows:
         ratio = convergence_ratio(r["numerical"]["values_fine_to_coarse"])
-        met = r["numerical"]["status"] == "monotone" and 0 < ratio < 1
-        r["convergence_ratio"], r["grid_requirement_met"] = ratio, met
+        mono = r["numerical"]["status"] == "monotone" and 0 < ratio < 1
+        r["convergence_ratio"], r["monotone"] = ratio, mono
+        r["grid_requirement_met"] = mono and gs["met"]
         for key in ("check", "check_alt_accuracy"):
             ch = r[key]
             ch["local_verdict"] = ch.get("local_verdict", ch["verdict"])
-            ch["verdict"] = ch["local_verdict"] if met else "unresolved"
-    every = all(r["grid_requirement_met"] for r in rows)
-    bias = comp["mean_bias"]
+            ch["monotone_verdict"] = ch["local_verdict"] if mono else "unresolved"
+            ch["verdict"] = ch["local_verdict"] if r["grid_requirement_met"] else "unresolved"
+    bias = comp["mean_bias"]          # its u_num averages every sensor
     bias["local_verdict"] = bias.get("local_verdict", bias["verdict"])
-    bias["verdict"] = bias["local_verdict"] if every else "unresolved"     # its u_num averages every sensor
+    bias["monotone_verdict"] = bias["local_verdict"] if all(r["monotone"] for r in rows) else "unresolved"
+    bias["verdict"] = bias["local_verdict"] if all(r["grid_requirement_met"] for r in rows) else "unresolved"
     band = rows[0]["check"]["tolerance"]
     beyond = [r for r in rows if abs(r["E_k"]) - r["check"]["k_u_val"] > band]
     comp["outside_band_beyond_uncertainty"] = [r["unit"] for r in beyond if r["grid_requirement_met"]]
+    comp["outside_band_beyond_monotone_uncertainty"] = [r["unit"] for r in beyond if r["monotone"]]
     comp["outside_band_beyond_local_uncertainty"] = [r["unit"] for r in beyond]
     comp["grid_requirement_unmet"] = [r["unit"] for r in rows if not r["grid_requirement_met"]]
 
@@ -731,7 +792,8 @@ def apply_grid_requirement(comp: dict) -> dict:
         v = [r["check"][key] for r in rows]
         return {x: v.count(x) for x in ("pass", "fail", "unresolved")}
 
-    comp["verdict_counts"], comp["local_verdict_counts"] = counts("verdict"), counts("local_verdict")
+    comp["verdict_counts"] = counts("verdict")
+    comp["monotone_verdict_counts"], comp["local_verdict_counts"] = counts("monotone_verdict"), counts("local_verdict")
     verdicts = [r["check"]["verdict"] for r in rows]
     comp["rung"] = ("pass" if all(v == "pass" for v in verdicts) and bias["verdict"] == "pass" else
                     ("fail" if "fail" in verdicts or bias["verdict"] == "fail" else "unresolved"))
@@ -756,9 +818,11 @@ def run_record(case: Path, cfg: dict) -> dict:
     m_out = patch_value(case, "inrowInletFlow")            # kg/s leaving the room through the cooler return
     t_ret = patch_value(case, "inrowInletT")
     mesh = setup_rec["mesh"]
+    n = len(cfg["sensors"]["Z_m"])     # the rack probes come first; a missing one leaves a short list
     return {"variant": setup_rec["variant"], "grid": setup_rec["grid"], "cells": mesh["cells"],
-            "sensor_c": st["mean"][:12].tolist(), "sensor_half_range_k": st["half_range"][:12].tolist(),
-            "sensor_drift_k": st["drift"][:12].tolist(), "line_c": [None if abs(v) > 1e3 else float(v) for v in st["mean"][12:]],   # 1e300: probe not in a cell
+            "sensor_c": st["mean"][:n].tolist(), "sensor_half_range_k": st["half_range"][:n].tolist(),
+            "sensor_drift_k": st["drift"][:n].tolist(),
+            "line_c": [float(v) if math.isfinite(v) else None for v in st["mean"][n:]],   # None: probe not in a cell
             "return_c": t_ret - 273.15, "power_w": setup_rec["total_power_w"],
             "cooler_heat_w": m_out * cfg["air"]["cp"] * (t_ret - cfg["cooler"]["supply_k"]),
             "return_mass_flow_kg_s": m_out, "servers": setup_rec["servers"],
@@ -832,7 +896,8 @@ def retable(root: Path, cfg: dict) -> dict:
         for name, row in stored.items():
             row["sensors_compared"] = fresh[name]["sensors_compared"]
         stored[AUTHORS_SET] = fresh[AUTHORS_SET]
-        apply_grid_requirement(out["comparison"])
+        cells = [out["runs"][f"table1-{g}"]["cells"] for g in cfg["grid"]["levels"]]
+        apply_grid_requirement(out["comparison"], cells)
     ht.write_json(DOC / "results.json", out)
     write_tables(cfg, out)
     plot(cfg, out)
@@ -869,7 +934,8 @@ def compare(cfg: dict, out: dict) -> dict:
     return apply_grid_requirement(
         {"rows": rows, "error_summary": error_summary(out), "mapping_check_medium_vs_authors_mesh": port,
          "mean_bias": bias, "mean_abs_error_k": float(np.abs(errors).mean()),
-         "max_abs_error_k": float(np.abs(errors).max()), "rms_error_k": float(np.sqrt((errors ** 2).mean()))})
+         "max_abs_error_k": float(np.abs(errors).max()), "rms_error_k": float(np.sqrt((errors ** 2).mean()))},
+        cells)
 
 
 def error_summary(out: dict) -> dict:
@@ -924,29 +990,38 @@ def write_tables(cfg: dict, out: dict) -> None:
               f"({out['authors_cfd_z_range_m'][1]:.4f} m above z = 0.33 m), where it is not extrapolated.", ""]
     if "comparison" in out:
         c = out["comparison"]
+        gs = c["grid_set"]
         lines += ["| U | E fine (K) | Grid status | R | U_num (K) | u_val (K) | k u_val (K) | abs(E) + k u_val (K) | "
-                  "Verdict (1 K sensor) | Local diagnostic (1 K sensor) | Verdict (2 K sensor) |",
-                  "|---:|---:|---|---:|---:|---:|---:|---:|---|---|---|"]
+                  "Verdict (1 K sensor) | Monotone-grid diagnostic | Spread diagnostic | Verdict (2 K sensor) |",
+                  "|---:|---:|---|---:|---:|---:|---:|---:|---|---|---|---|"]
         for r in c["rows"]:
             ch = r["check"]
             lines.append(f"| {r['unit']} | {_f(r['E_k'])} | {r['numerical']['status'].split(':')[0]} | "
                          f"{_f(r['convergence_ratio'], 3)} | "
                          f"{_f(r['numerical']['U_num_k'])} | {_f(ch['u_val'])} | {_f(ch['k_u_val'])} | "
-                         f"{_f(abs(ch['E']) + ch['k_u_val'])} | {ch['verdict']} | {ch['local_verdict']} | "
-                         f"{r['check_alt_accuracy']['verdict']} |")
-        b, vc, lc = c["mean_bias"], c["verdict_counts"], c["local_verdict_counts"]
+                         f"{_f(abs(ch['E']) + ch['k_u_val'])} | {ch['verdict']} | {ch['monotone_verdict']} | "
+                         f"{ch['local_verdict']} | {r['check_alt_accuracy']['verdict']} |")
+        b, vc = c["mean_bias"], c["verdict_counts"]
+        mc, lc = c["monotone_verdict_counts"], c["local_verdict_counts"]
+        ratios = ", ".join(f"{x:.6f}" for x in gs["ratios_coarse_to_fine"])
         lines += ["", f"Table 3. Fine-grid error against the 1.5 K band, k = {cfg['band']['coverage_k']}. "
-                  "R = (medium - fine) / (coarse - medium). The ladder's three-grid method needs monotone "
-                  "convergence (0 < R < 1); where it is not met the ladder verdict is unresolved. The local "
-                  "diagnostic replaces the missing uncertainty by 3 x the grid spread (a local choice, not the "
-                  f"ladder's rule): {lc['pass']} pass, {lc['fail']} fail, {lc['unresolved']} unresolved, against "
-                  f"{vc['pass']} pass, {vc['fail']} fail, {vc['unresolved']} unresolved under the ladder. "
+                  f"Ladder verdict: {vc['pass']} pass, {vc['fail']} fail, {vc['unresolved']} unresolved. The "
+                  "ladder's three-grid method needs a constant refinement ratio of at least 1.3 and monotone "
+                  "convergence; otherwise the grid uncertainty, and so the verdict, is unresolved. Refinement "
+                  f"ratios (cells^1/3, coarse to medium, medium to fine): {ratios}"
+                  + (" (constant within 1 %, at least 1.3)." if gs["met"] else
+                     ", not constant: no ladder verdict on these grids.")
+                  + " R = (medium - fine) / (coarse - medium). Two local diagnostics, not ladder verdicts: "
+                  "monotone-grid (GCI on these unequal-ratio grids, order capped at 2, where 0 < R < 1; otherwise "
+                  f"unresolved): {mc['pass']} pass, {mc['fail']} fail, {mc['unresolved']} unresolved; spread "
+                  f"(also 3 x the grid spread where not monotone): {lc['pass']} pass, {lc['fail']} fail, "
+                  f"{lc['unresolved']} unresolved. "
                   f"Mean bias {_f(b['E'])} K against 0.5 K: k u_val = {_f(b['k_u_val'])} K, {b['verdict']}. "
                   f"Mean |E| {_f(c['mean_abs_error_k'])} K, RMS {_f(c['rms_error_k'])} K, "
-                  f"max |E| {_f(c['max_abs_error_k'])} K. Sensors on monotone grids whose |E| exceeds 1.5 K + "
-                  f"k u_val: {', '.join(f'{u}U' for u in c['outside_band_beyond_uncertainty']) or 'none'}; with "
-                  "the local uncertainty also: "
-                  f"{', '.join(f'{u}U' for u in c['outside_band_beyond_local_uncertainty']) or 'none'}. "
+                  f"max |E| {_f(c['max_abs_error_k'])} K. |E| beyond 1.5 K + k u_val: ladder "
+                  f"{', '.join(f'{u}U' for u in c['outside_band_beyond_uncertainty']) or 'none'}; monotone-grid "
+                  f"diagnostic {', '.join(f'{u}U' for u in c['outside_band_beyond_monotone_uncertainty']) or 'none'}; "
+                  f"spread diagnostic {', '.join(f'{u}U' for u in c['outside_band_beyond_local_uncertainty']) or 'none'}. "
                   f"Rung: {c['rung']}.", ""]
         lines += ["| Temperature set | Bias (K) | Mean abs error (K) | Max abs error (K) | Sensors within 1.5 K |",
                   "|---|---:|---:|---:|---:|"]

@@ -154,6 +154,7 @@ def test_stored_comparison_is_consistent():
                                   band["coverage_k"])
         assert check["verdict"] == row["check"]["local_verdict"]
         assert row["check"]["verdict"] == (check["verdict"] if row["grid_requirement_met"] else "unresolved")
+        assert row["check"]["monotone_verdict"] == (check["verdict"] if row["monotone"] else "unresolved")
     errors = [r["E_k"] for r in comp["rows"]]
     assert comp["mean_bias"]["E"] == pytest.approx(np.mean(errors), abs=1e-4)
     assert comp["max_abs_error_k"] == pytest.approx(max(map(abs, errors)), abs=1e-4)
@@ -271,18 +272,75 @@ def test_ladder_verdict_is_unresolved_where_the_grids_do_not_converge_monotonica
     assert rows[26]["convergence_ratio"] == pytest.approx(1.020, abs=1e-3)
     for unit in (24, 26):
         assert rows[unit]["check"]["local_verdict"] == "fail"
-        assert rows[unit]["check"]["verdict"] == "unresolved" and not rows[unit]["grid_requirement_met"]
-    met = sorted(u for u, r in rows.items() if r["grid_requirement_met"])
-    assert met == [20, 36] and all(0 < rows[u]["convergence_ratio"] < 1 for u in met)
+        assert rows[unit]["check"]["monotone_verdict"] == "unresolved" and not rows[unit]["monotone"]
+    mono = sorted(u for u, r in rows.items() if r["monotone"])
+    assert mono == [20, 36] and all(0 < rows[u]["convergence_ratio"] < 1 for u in mono)
     assert comp["local_verdict_counts"] == {"pass": 0, "fail": 4, "unresolved": 8}
-    assert comp["verdict_counts"] == {"pass": 0, "fail": 2, "unresolved": 10}
-    assert [u for u, r in rows.items() if r["check"]["verdict"] == "fail"] == [20, 36]
-    assert comp["mean_bias"]["verdict"] == "unresolved" and comp["rung"] == "fail"
-    assert comp["outside_band_beyond_uncertainty"] == [20]
+    assert comp["monotone_verdict_counts"] == {"pass": 0, "fail": 2, "unresolved": 10}
+    assert [u for u, r in rows.items() if r["check"]["monotone_verdict"] == "fail"] == [20, 36]
+    assert comp["outside_band_beyond_monotone_uncertainty"] == [20]
     assert comp["outside_band_beyond_local_uncertainty"] == [20, 38]
-    again = dc.apply_grid_requirement(json.loads(json.dumps(comp)))          # idempotent on a stored record
-    assert again["verdict_counts"] == comp["verdict_counts"]
-    assert again["local_verdict_counts"] == comp["local_verdict_counts"]
+    # review round 4, point 1: the ratios differ (1.498623 then 1.340670), so no ladder verdict
+    gs = comp["grid_set"]
+    assert gs["ratios_coarse_to_fine"] == pytest.approx([(551449 / 163843) ** (1 / 3), (1328835 / 551449) ** (1 / 3)], rel=1e-5)   # 6 significant figures stored
+    assert gs["ratios_coarse_to_fine"] == pytest.approx([1.49862, 1.34067], abs=1e-5)
+    assert gs["ratio_at_least_1p3"] and not gs["constant_ratio"] and not gs["met"]
+    assert comp["verdict_counts"] == {"pass": 0, "fail": 0, "unresolved": 12}
+    assert not any(r["grid_requirement_met"] for r in rows.values())
+    assert comp["mean_bias"]["verdict"] == "unresolved" and comp["rung"] == "unresolved"
+    assert comp["outside_band_beyond_uncertainty"] == []
+    again = dc.apply_grid_requirement(json.loads(json.dumps(comp)), gs["cells"])   # idempotent on a stored record
+    for key in ("verdict_counts", "monotone_verdict_counts", "local_verdict_counts", "rung"):
+        assert again[key] == comp[key]
+
+
+def test_a_constant_ratio_grid_set_keeps_the_ladder_verdict():
+    comp = json.loads(RESULTS_PATH.read_text())["comparison"] if RESULTS_PATH.is_file() else None
+    if comp is None:
+        pytest.skip("no stored results")
+    # 1.5^3 = 3.375: 100 000, 337 500, 1 139 062 cells give ratios 1.5 and 1.4999999
+    out = dc.apply_grid_requirement(json.loads(json.dumps(comp)), [100000, 337500, 1139062])
+    assert out["grid_set"]["met"]
+    assert out["verdict_counts"] == out["monotone_verdict_counts"] == {"pass": 0, "fail": 2, "unresolved": 10}
+    assert out["rung"] == "fail"
+    assert not dc.grid_set([100000, 120000, 144000])["met"]          # constant 1.2^(1/3) = 1.063 < 1.3
+
+
+class _Gone(Exception):
+    pass
+
+
+def _case_root(tmp_path, monkeypatch, record):
+    """Review round 4, point 3: an unrelated folder carrying a case_setup.json at the case path."""
+    (tmp_path / "mesh-coarse").mkdir()
+    (tmp_path / "mesh-coarse/mesh.json").write_text("{}")
+    case = tmp_path / "table1-coarse"
+    case.mkdir()
+    (case / "keep").write_text("unrelated")
+    (case / "case_setup.json").write_text(json.dumps(record))
+    monkeypatch.setattr(dc, "fv_options", lambda path: {})
+
+    def rmtree(path, *a, **k):
+        raise _Gone(path)
+
+    monkeypatch.setattr(dc.shutil, "rmtree", rmtree)
+    return case
+
+
+@pytest.mark.parametrize("record", [{}, {"grid": "coarse", "variant": "table1"},
+                                    {"writer": "dc07_data_centre.py setup", "grid": "fine", "variant": "table1"}])
+def test_setup_refuses_a_folder_it_cannot_identify(tmp_path, monkeypatch, record):
+    case = _case_root(tmp_path, monkeypatch, record)
+    with pytest.raises(RuntimeError, match="remove it by hand"):
+        dc.setup(tmp_path, CFG, "coarse", "table1")
+    assert (case / "keep").read_text() == "unrelated"
+
+
+def test_setup_replaces_its_own_case(tmp_path, monkeypatch):
+    case = _case_root(tmp_path, monkeypatch, {"writer": dc.SETUP_WRITER, "grid": "coarse", "variant": "table1"})
+    with pytest.raises(_Gone) as hit:
+        dc.setup(tmp_path, CFG, "coarse", "table1")
+    assert hit.value.args[0] == case
 
 
 def test_mesh_rebuild_replaces_its_own_folder(tmp_path, monkeypatch):

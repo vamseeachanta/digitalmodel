@@ -77,12 +77,19 @@ def variant_cfg(base: dict, variant: str, terms: dict) -> dict:
 def variant_root(root: Path, variant: str) -> Path:
     """DIR/<variant> with links to the shared downloads and meshes."""
     vroot = root / variant
+    if vroot.is_symlink():
+        raise RuntimeError(f"{vroot} is a link; runs are written only into a real folder")
     vroot.mkdir(parents=True, exist_ok=True)
     for name in ["ref"] + [f"mesh-{g}" for g in ("coarse", "medium", "fine")]:
         link = vroot / name
         if not link.exists() and (root / name).exists():
             link.symlink_to((root / name).resolve())
     return vroot
+
+
+def identity(variant: str) -> dict:
+    """The keys that mark a case_setup.json as one of this driver's runs of ``variant``."""
+    return {"variant": "table1", "dc07b_variant": variant}
 
 
 def terms_for(root: Path, base: dict) -> dict:
@@ -94,7 +101,7 @@ def run(root: Path, variant: str, grid: str, iterations: int | None = None) -> d
     cfg = variant_cfg(base, variant, terms_for(root, base))
     if iterations:
         cfg["iterations"] = {g: iterations for g in cfg["iterations"]}
-    case = dc07.setup(variant_root(root, variant), cfg, grid, "table1")
+    case = dc07.setup(variant_root(root, variant), cfg, grid, "table1", identity(variant))
     _periodic_writes(case / "system/controlDict", cfg["iterations"][grid])
     env = ht.foam_env()
     split = cfg["decomposition"]
@@ -124,6 +131,24 @@ def _time_name(name: str) -> bool:
 def _real_dir(path: Path, case: Path) -> bool:
     """A directory that is not a link and lies inside ``case``."""
     return path.is_dir() and not path.is_symlink() and path.resolve().is_relative_to(case.resolve())
+
+
+def _real_file(path: Path, case: Path) -> bool:
+    """A regular file that is not a link, in a folder that resolves inside ``case``."""
+    return path.is_file() and not path.is_symlink() and path.resolve().is_relative_to(case.resolve())
+
+
+FOAM_HEADER = re.compile(rb"FoamFile\s*\{")
+FOAM_END = re.compile(rb"//\s*\*{20,}\s*//\s*$")       # the divider OpenFOAM writes after every field
+
+
+def _complete_field(path: Path) -> bool:
+    """A field file with OpenFOAM's header and its closing divider, so not empty and not cut short.
+
+    This cannot prove that the solver reads the data between them; a resume that fails is undone (resume).
+    """
+    data = path.read_bytes()
+    return FOAM_HEADER.search(data[:4096]) is not None and FOAM_END.search(data[-512:]) is not None
 
 
 def _trimmed(path: Path, start: float) -> str:
@@ -157,6 +182,12 @@ def resume_plan(case: Path) -> dict:
     setup_rec = json.loads(setup_path.read_text())
     if "mesh" not in setup_rec or "iterations" not in setup_rec:
         raise RuntimeError(f"{setup_path} is not a DC-07 set-up record")
+    ctrl = case / "system/controlDict"
+    if not _real_dir(case / "system", case) or not _real_file(ctrl, case):
+        raise RuntimeError(f"{ctrl} is a link, outside the case or missing; not edited")
+    for name in ("manifest.json", SOLVER_LOG):
+        if (case / name).is_symlink():
+            raise RuntimeError(f"{case / name} is a link; not edited")
     split = dc07.load()["decomposition"]
     ranks = split[0] * split[1] * split[2]
     want = {f"processor{i}" for i in range(ranks)}
@@ -184,11 +215,14 @@ def resume_plan(case: Path) -> dict:
     start_name = latest[0]
     start = float(start_name)
     for proc in procs:
-        missing = [f for f in fields if not (proc / start_name / f).is_file()
-                   or (proc / start_name / f).stat().st_size == 0]
+        missing = [f for f in fields if not _real_file(proc / start_name / f, case)]
         if not _real_dir(proc / start_name, case) or missing:
             raise RuntimeError(f"{proc / start_name} lacks fields {missing}")
-    text = (case / "system/controlDict").read_text()
+        cut = [f for f in fields if not _complete_field(proc / start_name / f)]
+        if cut:
+            raise RuntimeError(f"{proc / start_name}: fields {cut} lack the OpenFOAM header or end divider "
+                               "(empty or cut short); not resumed")
+    text = ctrl.read_text()
     end = int(re.search(r"\bendTime\s+(\d+);", text).group(1))
     if end != setup_rec["iterations"]:
         raise RuntimeError(f"{case}: endTime {end} differs from the set-up's {setup_rec['iterations']} iterations")
@@ -237,8 +271,10 @@ def _restart_at(text: str, start_name: str) -> str:
 def resume(case: Path) -> dict:
     """Continue a stopped run in place from its validated checkpoint to the end time in its controlDict.
 
-    Ownership, the processor set and the checkpoint are checked before anything is changed; the restart
-    time is written into controlDict explicitly. Only the driver's own history files (DRIVER_HISTORIES)
+    Ownership, the processor set, the checkpoint's field files (header and end divider) and the files to
+    be edited (no links, nothing outside the case) are checked before anything is changed; the restart
+    time is written into controlDict explicitly. If the solve or the reconstruction then fails, controlDict,
+    the histories and the log name are put back as they were, so a failed restart loses no history. Only the driver's own history files (DRIVER_HISTORIES)
     are edited: their rows after the restart are dropped, so the history has no repeated iterations, and
     the same files written after the restart are removed. Other files are left alone. The wall time adds
     the last ClockTime of each stopped part of this case's own solve; for an extension, the time of the
@@ -247,19 +283,27 @@ def resume(case: Path) -> dict:
     plan = resume_plan(case)
     end, setup_rec = plan["end"], plan["setup"]
     ctrl = case / "system/controlDict"
-    ctrl.write_text(_restart_at(ctrl.read_text(), plan["start_name"]))
-    for path in plan["drop"]:
-        path.unlink()
-    for path, text in plan["trim"].items():
-        path.write_text(text)
-    parts = _own_parts(case)
-    (case / SOLVER_LOG).rename(case / f"{SOLVER_LOG}.part{len(parts) + 1}")
-    before = sum(_clock(p) for p in _own_parts(case))
     prior = json.loads((case / "manifest.json").read_text())["solver_wall_s"] if "extended_from" in setup_rec else 0.0
-    env = ht.foam_env()
-    split, ranks = plan["split"], plan["ranks"]
-    seconds = ht.solve(case, env, "buoyantSimpleFoam", ranks)
-    ht.sh(case, env, "reconstructPar", ["reconstructPar", "-latestTime"])
+    saved = {p: p.read_bytes() for p in [ctrl, *plan["drop"], *plan["trim"]]}
+    part = case / f"{SOLVER_LOG}.part{len(_own_parts(case)) + 1}"
+    try:
+        ctrl.write_text(_restart_at(ctrl.read_text(), plan["start_name"]))
+        for path in plan["drop"]:
+            path.unlink()
+        for path, text in plan["trim"].items():
+            path.write_text(text)
+        (case / SOLVER_LOG).rename(part)
+        before = sum(_clock(p) for p in _own_parts(case))
+        env = ht.foam_env()
+        split, ranks = plan["split"], plan["ranks"]
+        seconds = ht.solve(case, env, "buoyantSimpleFoam", ranks)
+        ht.sh(case, env, "reconstructPar", ["reconstructPar", "-latestTime"])
+    except BaseException:
+        for path, data in saved.items():
+            path.write_bytes(data)
+        if part.is_file() and not (case / SOLVER_LOG).exists():      # the solver never started
+            part.rename(case / SOLVER_LOG)
+        raise
     return ht.manifest(case, env, "buoyantSimpleFoam", ranks, split, prior + before + seconds, end,
                        setup_rec["mesh"]["cells"])
 
@@ -282,9 +326,17 @@ def extend(root: Path, variant: str, grid: str, end: int) -> dict:
     """
     src = root / variant / f"table1-{grid}"
     dst = root / f"{variant}-ext" / f"table1-{grid}"
+    own = identity(variant) | {"grid": grid}
+    if not dc07.owned_case(src, own):
+        raise RuntimeError(f"{src} is not this script's {variant} {grid} run")
+    if dst.parent.is_symlink():
+        raise RuntimeError(f"{dst.parent} is a link; extensions are written only into a real folder")
+    if dst.exists() or dst.is_symlink():
+        if not (dc07.owned_case(dst, own) and "extended_from" in json.loads((dst / "case_setup.json").read_text())):
+            raise RuntimeError(f"{dst} exists and is not this script's extension of {src}; remove it by hand")
+        shutil.rmtree(dst)
     first = json.loads((src / "manifest.json").read_text())
-    ht.fresh(dst)
-    dst.rmdir()
+    dst.parent.mkdir(parents=True, exist_ok=True)
     shutil.copytree(src, dst, ignore=shutil.ignore_patterns("processor*"))
     # the first run's logs: its time is in its manifest, so resume must not count its parts again
     (dst / SOLVER_LOG).rename(dst / f"{SOLVER_LOG}.first")
@@ -345,28 +397,33 @@ def assess(base: dict, band: dict, meas: dict, runs: dict[str, dict], supply_c: 
     return dc07.apply_grid_requirement(
         {"rows": rows, "mean_bias": bias, "mean_abs_error_k": float(np.abs(e).mean()),
          "max_abs_error_k": float(np.abs(e).max()), "rms_error_k": float(np.sqrt((e ** 2).mean())),
-         "within_band_before_uncertainty": int((np.abs(e) <= band["per_sensor_k"]).sum())})
+         "within_band_before_uncertainty": int((np.abs(e) <= band["per_sensor_k"]).sum())}, cells)
 
 
 def _finite(x) -> bool:
     return isinstance(x, (int, float)) and not isinstance(x, bool) and math.isfinite(x)
 
 
-def run_checks(run: dict, terms: dict, acc: dict) -> dict:
+def _sensor_list(values, n: int, unset: bool = False) -> bool:
+    """One finite value for each of the ``n`` configured sensors (and no probe's unset marker)."""
+    return (isinstance(values, list) and len(values) == n and all(_finite(x) for x in values)
+            and not (unset and any(abs(x) > dc07.UNSET_C for x in values)))
+
+
+def run_checks(run: dict, terms: dict, acc: dict, n_sensors: int) -> dict:
     """The three run checks of case.yaml ``run_acceptance``; ``failed`` names the ones a run misses.
 
     A missing or non-finite input (NaN compares false, so it would pass a plain limit test) fails the run
-    as "missing data", and a check that cannot be formed records None, never a pass.
+    as "missing data", and a check that cannot be formed records None, never a pass. The rack sensors
+    need one temperature, half-range and drift each for all ``n_sensors`` configured sensors; a short
+    list, or a temperature that is the probes' unset marker (-1e300), is missing data.
     """
     missing = [k for k in ("cooler_heat_w", "power_w", "return_c") if not _finite(run.get(k))]
     if "power_w" not in missing and run["power_w"] <= 0:
         missing.append("power_w")
     drifts = run.get("sensor_drift_k")
-    if not isinstance(drifts, list) or not drifts or not all(_finite(x) for x in drifts):
-        missing.append("sensor_drift_k")
-    for key in ("sensor_c", "sensor_half_range_k"):        # used by the comparison when present
-        if key in run and (not isinstance(run[key], list) or not run[key] or not all(_finite(x) for x in run[key])):
-            missing.append(key)
+    missing += [key for key in ("sensor_c", "sensor_half_range_k", "sensor_drift_k")
+                if not _sensor_list(run.get(key), n_sensors, unset=key == "sensor_c")]
     balance = (100 * (run["cooler_heat_w"] / run["power_w"] - 1)
                if not {"cooler_heat_w", "power_w"} & set(missing) else None)
     ret = run["return_c"] - (terms["supply_k"] - 273.15 + terms["rise_k"]) if "return_c" not in missing else None
@@ -397,7 +454,7 @@ def evaluate(base: dict, own: dict, out: dict) -> dict:
             entry.pop(key, None)
         for runs in [entry["runs"], *entry["other_runs"].values()]:
             for r in runs.values():
-                r["checks"] = run_checks(r, terms, acc)
+                r["checks"] = run_checks(r, terms, acc, len(meas["unit"]))
         sets = [("comparison", entry["runs"])]
         if entry["iterations"] == "extended":
             sets.append(("comparison_first_runs", entry["other_runs"].get(variant, {})))
@@ -552,24 +609,27 @@ def write_tables(base: dict, out: dict) -> None:
         if not c:
             continue
         lines += ["| U | E fine (K) | Grid status | R | U_num (K) | k u_val (K) | abs(E) + k u_val (K) | "
-                  "Verdict (1 K sensor) | Local diagnostic (1 K sensor) | Verdict (2 K sensor) |",
-                  "|---:|---:|---|---:|---:|---:|---:|---|---|---|"]
+                  "Verdict (1 K sensor) | Monotone-grid diagnostic | Spread diagnostic | Verdict (2 K sensor) |",
+                  "|---:|---:|---|---:|---:|---:|---:|---|---|---|---|"]
         for r in c["rows"]:
             ch = r["check"]
             lines.append(f"| {r['unit']} | {_f(r['E_k'])} | {r['numerical']['status'].split(':')[0]} | "
                          f"{_f(r['convergence_ratio'], 3)} | "
                          f"{_f(r['numerical']['U_num_k'])} | {_f(ch['k_u_val'])} | {_f(abs(ch['E']) + ch['k_u_val'])} | "
-                         f"{ch['verdict']} | {ch['local_verdict']} | {r['check_alt_accuracy']['verdict']} |")
+                         f"{ch['verdict']} | {ch['monotone_verdict']} | {ch['local_verdict']} | "
+                         f"{r['check_alt_accuracy']['verdict']} |")
         b = c["mean_bias"]
-        vc, lc = c["verdict_counts"], c["local_verdict_counts"]
+        vc, mc, lc = c["verdict_counts"], c["monotone_verdict_counts"], c["local_verdict_counts"]
         lines += ["", f"Table {n_table}. {v}: fine-grid error against the 1.5 K band, "
                   f"k = {out['band']['coverage_k']}. Mean bias {_f(b['E'])} K against 0.5 K: k u_val = "
                   f"{_f(b['k_u_val'])} K, {b['verdict']}. Mean |E| {_f(c['mean_abs_error_k'])} K, max |E| "
                   f"{_f(c['max_abs_error_k'])} K, {c['within_band_before_uncertainty']} of 12 within 1.5 K before "
                   f"uncertainty. Sensors: {vc['pass']} pass, {vc['fail']} fail, {vc['unresolved']} unresolved "
-                  "(ladder; unresolved where the grids do not converge monotonically, 0 < R < 1); local diagnostic "
-                  f"with 3 x the grid spread: {lc['pass']} pass, {lc['fail']} fail, {lc['unresolved']} unresolved. "
-                  f"|E| beyond 1.5 K + k u_val (monotone grids): "
+                  "(ladder; unresolved unless the grid set has a constant refinement ratio of at least 1.3 and the "
+                  f"grids converge monotonically, 0 < R < 1; ratio condition met: {c['grid_set']['met']}); "
+                  f"monotone-grid diagnostic: {mc['pass']} pass, {mc['fail']} fail, {mc['unresolved']} unresolved; "
+                  f"spread diagnostic with 3 x the grid spread: {lc['pass']} pass, {lc['fail']} fail, "
+                  f"{lc['unresolved']} unresolved. |E| beyond 1.5 K + k u_val (ladder): "
                   f"{', '.join(f'{u}U' for u in c['outside_band_beyond_uncertainty']) or 'none'}. Rung: {c['rung']}.",
                   ""]
         n_table += 1

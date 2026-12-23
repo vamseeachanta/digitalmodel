@@ -10,6 +10,7 @@ import json
 import sys
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -84,7 +85,7 @@ def test_stored_record_is_consistent():
         base = dc07["runs"][f"table1-{g}"]["sensor_c"]
         # results.json keeps 6 significant figures
         assert r["sensitivity_k"] == pytest.approx([x - y for x, y in zip(r["sensor_c"], base)], abs=1e-4)
-        fresh = b.run_checks(r, out["cooler_terms"], OWN["run_acceptance"])
+        fresh = b.run_checks(r, out["cooler_terms"], OWN["run_acceptance"], 12)
         assert (r["checks"]["failed"], r["checks"]["status"]) == (fresh["failed"], fresh["status"])
         for key in ("heat_balance_pct", "return_minus_log_k", "max_drift_k"):
             assert r["checks"][key] == pytest.approx(fresh[key], rel=1e-5, abs=1e-6)
@@ -132,22 +133,25 @@ def test_failed_runs_are_kept_and_every_comparison_that_needs_them_is_withheld()
     assert "neither confirms nor rules out" in md
 
 
+SENSORS = {"sensor_c": [25.0] * 12, "sensor_half_range_k": [0.01] * 12, "sensor_drift_k": [0.0] * 12}
+
+
 def test_run_checks_reproduce_the_review_figures():
     acc = OWN["run_acceptance"]
     assert acc == {"heat_balance_pct": 1.0, "return_k": 0.1, "max_drift_k": 1.5}
     power = {"cooler_balance": 1999.0, "log_load": TERMS["log_load_w"]}
     for (variant, _), rows in REVIEWED.items():
         for heat, ret in rows:
-            ch = b.run_checks({"cooler_heat_w": heat, "power_w": power[variant], "return_c": ret,
-                               "sensor_drift_k": [0.0]}, TERMS, acc)
+            ch = b.run_checks({"cooler_heat_w": heat, "power_w": power[variant], "return_c": ret} | SENSORS,
+                              TERMS, acc, 12)
             assert "heat balance" in ch["failed"] and ch["status"] == "failed diagnostic"
     # (1945.58 - 1999) / 1999 = -2.672 %; 25.4661 - 25.58884 = -0.1227 K
-    ch = b.run_checks({"cooler_heat_w": 1945.58, "power_w": 1999.0, "return_c": 25.4661,
-                       "sensor_drift_k": [0.123]}, TERMS, acc)
+    ch = b.run_checks({"cooler_heat_w": 1945.58, "power_w": 1999.0, "return_c": 25.4661} | SENSORS
+                      | {"sensor_drift_k": [0.123] * 12}, TERMS, acc, 12)
     assert ch["heat_balance_pct"] == pytest.approx(-2.672, abs=1e-3)
     assert ch["return_minus_log_k"] == pytest.approx(-0.1227, abs=1e-4)
-    ok = b.run_checks({"cooler_heat_w": 1990.0, "power_w": 1999.0, "return_c": 25.55, "sensor_drift_k": [-1.5]},
-                      TERMS, acc)
+    ok = b.run_checks({"cooler_heat_w": 1990.0, "power_w": 1999.0, "return_c": 25.55} | SENSORS
+                      | {"sensor_drift_k": [-1.5] * 12}, TERMS, acc, 12)
     assert ok["failed"] == [] and b.accepted({"checks": ok})
 
 
@@ -172,7 +176,10 @@ def test_one_failed_grid_withholds_the_comparison_and_balanced_runs_restore_it()
 @pytest.mark.skipif(not RESULTS.is_file(), reason="no stored results")
 @pytest.mark.parametrize("key, value", [("cooler_heat_w", float("nan")), ("cooler_heat_w", None),
                                         ("return_c", float("nan")), ("sensor_drift_k", [0.01] * 11 + [float("nan")]),
-                                        ("sensor_drift_k", []), ("sensor_c", [float("nan")] * 12)])
+                                        ("sensor_drift_k", []), ("sensor_c", [float("nan")] * 12),
+                                        # review round 4, point 2: a dropped probe or the probes' unset marker
+                                        ("sensor_drift_k", [0.01] * 11), ("sensor_c", None),
+                                        ("sensor_half_range_k", [0.0] * 11), ("sensor_c", "unset slot 0")])
 def test_missing_data_withholds_the_comparison(key, value):
     # review round 3, point 1: NaN compares false with every limit, so it must not pass the checks
     out = json.loads(RESULTS.read_text())
@@ -182,6 +189,9 @@ def test_missing_data_withholds_the_comparison(key, value):
     logged = out["cooler_terms"]["supply_k"] - 273.15 + out["cooler_terms"]["rise_k"]
     for r in entry["runs"].values():
         r |= {"cooler_heat_w": r["power_w"], "return_c": logged, "sensor_drift_k": [0.01] * 12}
+    if value == "unset slot 0":            # what window_stats gave for a probe reporting -1e300
+        value = [-1e300] + entry["runs"]["medium"]["sensor_c"][1:]
+        entry["runs"]["medium"]["sensor_half_range_k"][0] = entry["runs"]["medium"]["sensor_drift_k"][0] = 0.0
     entry["runs"]["medium"][key] = value
     b.evaluate(BASE, OWN, out)
     assert "comparison" not in entry
@@ -191,14 +201,15 @@ def test_missing_data_withholds_the_comparison(key, value):
 
 def test_run_checks_never_pass_a_non_finite_value():
     acc = OWN["run_acceptance"]
-    good = {"cooler_heat_w": 1990.0, "power_w": 1999.0, "return_c": 25.55, "sensor_drift_k": [0.1, -0.2]}
-    assert b.run_checks(good, TERMS, acc)["failed"] == []
+    good = {"cooler_heat_w": 1990.0, "power_w": 1999.0, "return_c": 25.55} | SENSORS | {
+        "sensor_drift_k": [0.1, -0.2] * 6}
+    assert b.run_checks(good, TERMS, acc, 12)["failed"] == []
     nan = float("nan")
     for bad in ({"cooler_heat_w": nan}, {"power_w": 0.0}, {"return_c": float("inf")},
-                {"sensor_drift_k": [nan, 0.1]}, {"sensor_drift_k": [0.1, nan]}):
-        ch = b.run_checks(good | bad, TERMS, acc)
+                {"sensor_drift_k": [nan] + [0.1] * 11}, {"sensor_drift_k": [0.1] * 11 + [nan]}):
+        ch = b.run_checks(good | bad, TERMS, acc, 12)
         assert ch["failed"][0] == "missing data" and ch["status"] == "failed diagnostic"
-    ch = b.run_checks(good | {"cooler_heat_w": nan}, TERMS, acc)
+    ch = b.run_checks(good | {"cooler_heat_w": nan}, TERMS, acc, 12)
     assert ch["heat_balance_pct"] is None and ch["max_drift_k"] == pytest.approx(0.2)
 
 
@@ -242,13 +253,15 @@ def test_an_extension_in_progress_is_not_finished(tmp_path):
 CTRL = "startFrom startTime;\nstartTime 0;\nendTime {end};\nwriteInterval 1000;\npurgeWrite 2;\n"
 RANKS = BASE["decomposition"][0] * BASE["decomposition"][1] * BASE["decomposition"][2]
 FIELDS = ("T", "U", "p_rgh")
+# a field file as OpenFOAM writes it: header, data, end divider
+FIELD = "FoamFile\n{\n    version 2.0;\n    class volScalarField;\n}\ninternalField uniform 300;\n\n// " + "*" * 73 + " //\n"
 
 
 def _checkpoint(case: Path, time: str, ranks=range(RANKS), fields=FIELDS) -> None:
     for i in ranks:
         (case / f"processor{i}" / time).mkdir(parents=True, exist_ok=True)
         for f in fields:
-            (case / f"processor{i}" / time / f).write_text("field")
+            (case / f"processor{i}" / time / f).write_text(FIELD)
 
 
 def _stopped_case(case: Path, end: int = 4000, setup: bool = True) -> Path:
@@ -389,7 +402,9 @@ def test_extension_time_counts_the_first_run_once(tmp_path, monkeypatch):
         (src / "0" / f).write_text("initial")
     (src / "system").mkdir(parents=True)
     (src / "system/controlDict").write_text(CTRL.format(end=4000))
-    (src / "case_setup.json").write_text(json.dumps({"iterations": 4000, "mesh": {"cells": 10}}))
+    (src / "case_setup.json").write_text(json.dumps(
+        {"iterations": 4000, "mesh": {"cells": 10}, "writer": b.dc07.SETUP_WRITER, "grid": "coarse"}
+        | b.identity("log_load")))
     (src / "manifest.json").write_text(json.dumps({"iterations": 4000, "solver_wall_s": 100.0}))
     (src / "log.buoyantSimpleFoam").write_text("ClockTime = 70 s\n")
     (src / "log.buoyantSimpleFoam.part1").write_text("ClockTime = 30 s\n")
@@ -403,3 +418,125 @@ def test_extension_time_counts_the_first_run_once(tmp_path, monkeypatch):
     assert captured == [pytest.approx(170.0)]                        # not 100 + 30 + 20 + 50 = 200
     assert (dst / "log.buoyantSimpleFoam.first.part1").is_file()     # inherited, not one of its own parts
     assert (src / "log.buoyantSimpleFoam.part1").is_file()           # the first run is not touched
+
+
+# ------------------------------------------------------------- review round 4 ---
+def _cut_u(case):                       # point 4: one byte, then a field cut short before its end divider
+    (case / "processor3/1000/U").write_text("x")
+
+
+def _truncated_u(case):
+    (case / "processor3/1000/U").write_text(FIELD[: len(FIELD) // 2])
+
+
+@pytest.mark.parametrize("damage", [_cut_u, _truncated_u])
+def test_resume_refuses_a_cut_checkpoint_field_before_editing_any_history(tmp_path, monkeypatch, damage):
+    case = _stopped_case(tmp_path / "table1-coarse")
+    damage(case)
+    before = _snapshot(case)
+    monkeypatch.setattr(b.ht, "foam_env", lambda: {})
+    monkeypatch.setattr(b.ht, "solve", lambda *a, **k: pytest.fail("solver launched"))
+    with pytest.raises(RuntimeError, match="end divider"):
+        b.resume(case)
+    assert _snapshot(case) == before           # sensors/0/T keeps 120 rows, sensors/1000/T and the log stay
+
+
+def test_a_failed_restart_puts_the_histories_and_control_dict_back(tmp_path, monkeypatch):
+    case = _stopped_case(tmp_path / "table1-coarse")
+    before = _snapshot(case)
+    monkeypatch.setattr(b.ht, "foam_env", lambda: {})
+
+    def solve(*_a, **_k):
+        raise RuntimeError("solver refused the checkpoint")
+
+    monkeypatch.setattr(b.ht, "solve", solve)
+    with pytest.raises(RuntimeError, match="refused"):
+        b.resume(case)
+    assert _snapshot(case) == before
+
+
+def test_resume_refuses_a_control_dict_that_links_outside_the_case(tmp_path, monkeypatch):
+    # point 5: system/controlDict linked to a file outside the case is never written
+    case = _stopped_case(tmp_path / "table1-coarse")
+    outside = tmp_path / "outside_controlDict"
+    (case / "system/controlDict").rename(outside)
+    (case / "system/controlDict").symlink_to(outside)
+    text = outside.read_text()
+    monkeypatch.setattr(b.ht, "foam_env", lambda: {})
+    monkeypatch.setattr(b.ht, "solve", lambda *a, **k: pytest.fail("solver launched"))
+    with pytest.raises(RuntimeError, match="controlDict"):
+        b.resume(case)
+    assert outside.read_text() == text and "startTime 0;" in text
+
+
+def test_resume_refuses_a_system_folder_that_is_a_link(tmp_path, monkeypatch):
+    case = _stopped_case(tmp_path / "table1-coarse")
+    outside = tmp_path / "outside_system"
+    (case / "system").rename(outside)
+    (case / "system").symlink_to(outside)
+    monkeypatch.setattr(b.ht, "solve", lambda *a, **k: pytest.fail("solver launched"))
+    with pytest.raises(RuntimeError, match="controlDict"):
+        b.resume(case)
+    assert "startTime 0;" in (outside / "controlDict").read_text()
+
+
+class _Removed(Exception):
+    pass
+
+
+def _record_rmtree(path, *a, **k):
+    raise _Removed(path)
+
+
+def _ext_root(tmp_path, dst_setup: dict) -> Path:
+    """Point 3: a finished first run and a folder at the extension's destination."""
+    src = tmp_path / "log_load" / "table1-coarse"
+    src.mkdir(parents=True)
+    (src / "manifest.json").write_text("{}")
+    own = {"iterations": 4000, "mesh": {"cells": 10}, "writer": b.dc07.SETUP_WRITER, "grid": "coarse"}
+    (src / "case_setup.json").write_text(json.dumps(own | b.identity("log_load")))
+    dst = tmp_path / "log_load-ext" / "table1-coarse"
+    dst.mkdir(parents=True)
+    (dst / "keep").write_text("unrelated")
+    (dst / "case_setup.json").write_text(json.dumps(dst_setup))
+    return dst
+
+
+@pytest.mark.parametrize("dst_setup", [{}, {"writer": "dc07_data_centre.py setup", "grid": "coarse"},
+                                       {"writer": "dc07_data_centre.py setup", "grid": "coarse", "variant": "table1",
+                                        "dc07b_variant": "cooler_balance", "extended_from": 4000}])
+def test_extend_refuses_a_destination_that_is_not_its_own_extension(tmp_path, monkeypatch, dst_setup):
+    dst = _ext_root(tmp_path, dst_setup)
+    monkeypatch.setattr(b.shutil, "rmtree", _record_rmtree)
+    with pytest.raises(RuntimeError, match="remove it by hand"):
+        b.extend(tmp_path, "log_load", "coarse", 8000)
+    assert (dst / "keep").read_text() == "unrelated"
+
+
+def test_extend_replaces_its_own_extension(tmp_path, monkeypatch):
+    dst = _ext_root(tmp_path, {"writer": b.dc07.SETUP_WRITER, "grid": "coarse", "extended_from": 4000}
+                    | b.identity("log_load"))
+    monkeypatch.setattr(b.shutil, "rmtree", _record_rmtree)
+    with pytest.raises(_Removed) as hit:
+        b.extend(tmp_path, "log_load", "coarse", 8000)
+    assert hit.value.args[0] == dst
+
+
+def test_extend_refuses_a_first_run_it_did_not_write(tmp_path, monkeypatch):
+    dst = _ext_root(tmp_path, {})
+    (tmp_path / "log_load/table1-coarse/case_setup.json").write_text("{}")
+    monkeypatch.setattr(b.shutil, "rmtree", _record_rmtree)
+    with pytest.raises(RuntimeError, match="not this script's log_load coarse run"):
+        b.extend(tmp_path, "log_load", "coarse", 8000)
+    assert (dst / "keep").is_file()
+
+
+def test_window_stats_never_average_the_unset_marker():
+    # point 2: a probe reporting -1e300 (OpenFOAM's -VGREAT) every ten iterations through 4000
+    it = np.arange(10, 4010, 10, dtype=float)
+    temps = np.column_stack([np.full(it.size, -1e300), np.full(it.size, 25.0)])
+    st = b.dc07.window_stats(it, temps, 1000)
+    assert all(np.isnan(st[k][0]) for k in ("mean", "half_range", "drift"))
+    assert st["mean"][1] == 25.0 and st["drift"][1] == 0.0
+    temps[::7, 1] = -1e300                     # an unset sample now and then in a real probe
+    assert np.isnan(b.dc07.window_stats(it, temps, 1000)["mean"][1])
