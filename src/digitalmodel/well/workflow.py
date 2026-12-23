@@ -435,8 +435,10 @@ def run_casing_design(cfg: dict[str, Any]) -> dict[str, Any]:
             well_type=sour_cfg.get("well_type", "gas"),
             service_temp_f=sour_cfg.get("service_temp_f"),
             gas_oil_ratio_scf_bbl=sour_cfg.get("gas_oil_ratio_scf_bbl"),
-            sour_crude_service_confirmed=bool(
-                sour_cfg.get("sour_crude_service_confirmed", False)),
+            # Raw value: the screen accepts only a boolean (bool("false")
+            # is True).
+            sour_crude_service_confirmed=sour_cfg.get(
+                "sour_crude_service_confirmed"),
         )
         acceptable = set(assessment.acceptable_grades)
         for row in rows:

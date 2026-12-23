@@ -533,8 +533,10 @@ def max_frac_surface_pressure(
 # Sour service (legacy NACE MR0175-97 screen; not ISO 15156)
 # ---------------------------------------------------------------------------
 #: Minimum service temperature (deg F) for SSC resistance per NACE MR0175
-#: Table A.3.  ``0`` = acceptable at all temperatures.  N80 quenched &
-#: tempered (type Q) differs from N80 type 1 — both entries are provided.
+#: Table A.3.  ``0`` = acceptable at all temperatures (a sentinel, not a
+#: 0 degF limit; low-temperature toughness is a separate check).  N80
+#: quenched & tempered (type Q) differs from N80 type 1 — both entries are
+#: provided.  L80, C90 and T95 entries are for type 1.
 NACE_MIN_SERVICE_TEMP_F: dict[str, float] = {
     "H40": 0.0, "J55": 0.0, "K55": 0.0, "M65": 0.0,
     "L80": 0.0,     # type 1
@@ -544,6 +546,31 @@ NACE_MIN_SERVICE_TEMP_F: dict[str, float] = {
     "N80": 175.0, "P110": 175.0,
     "Q125": 225.0,
 }
+
+#: Grades whose table entry covers only some types of the grade.  The catalog
+#: gives a strength range but no type or chemistry, so the screen never
+#: admits them: qualification has to be shown outside this screen.
+NACE_TYPE_QUALIFICATION_REQUIRED: dict[str, str] = {
+    "Q125": ("Q125 entry covers only quenched and tempered Cr-Mo types 1 "
+             "and 2 with maximum yield 150 ksi (Table A.3 note b); the "
+             "catalog gives no type or chemistry, so Q125 is withheld "
+             "pending material qualification"),
+}
+
+
+def _grade_temp_ok(min_temp_f: float, service_temp_f: float) -> bool:
+    """Table A.3 window: ``0`` means all temperatures."""
+    return min_temp_f == 0.0 or within_limit(min_temp_f, service_temp_f)
+
+
+def _confirmation_flag(value: object) -> bool:
+    """Only a real boolean confirms service; ``None`` means not confirmed."""
+    if value is None:
+        return False
+    if isinstance(value, (bool, np.bool_)):
+        return bool(value)
+    raise TypeError("sour_crude_service_confirmed must be a boolean "
+                    f"(True or False), got {value!r}")
 
 #: NACE MR0175 sour-service definition thresholds.
 H2S_PARTIAL_PRESSURE_THRESHOLD_PSIA = 0.05
@@ -613,13 +640,21 @@ def sour_service_screen(h2s_ppm: float, total_pressure_psia: float,
     alone cannot show that, so a numerically exempt oil system is returned
     with ``is_sour`` False but ``exemption_provisional`` and
     ``review_required`` True, and the grade list restricted as for sour
-    service, unless the caller sets ``sour_crude_service_confirmed``.  When
+    service, unless the caller sets ``sour_crude_service_confirmed`` to a
+    boolean True.  Any non-boolean value (for example the string "false")
+    raises ``TypeError``; ``None`` counts as not confirmed.  When
     ``service_temp_f`` is given, the restricted grade list is filtered by the
-    NACE minimum service temperatures.
+    NACE minimum service temperatures; all-temperature grades stay listed at
+    any temperature.  A restricted list never contains Q125, whose entry
+    covers only some Q125 types; ``review_required`` is set and a note added
+    when its temperature window alone would have admitted it.
     """
     wt = well_type.strip().lower()
     if wt not in ("gas", "oil"):
         raise ValueError("well_type must be 'gas' or 'oil'")
+    confirmed = _confirmation_flag(sour_crude_service_confirmed)
+    temp_f = (None if service_temp_f is None
+              else _v.finite("service_temp_f", service_temp_f))
     pp = h2s_partial_pressure_psia(h2s_ppm, total_pressure_psia)
     ppm = float(h2s_ppm)
     p_total = float(total_pressure_psia)
@@ -651,7 +686,7 @@ def sour_service_screen(h2s_ppm: float, total_pressure_psia: float,
                          "applied")
         else:
             is_sour = crude_sour
-        if (not is_sour and above_h2s and not sour_crude_service_confirmed
+        if (not is_sour and above_h2s and not confirmed
                 and (gor is None or gor <= SOUR_CRUDE_MAX_GOR_SCF_BBL)):
             provisional = True
             review_required = True
@@ -662,12 +697,19 @@ def sour_service_screen(h2s_ppm: float, total_pressure_psia: float,
     restrict = is_sour or provisional
     if not restrict:
         grades = tuple(sorted(NACE_MIN_SERVICE_TEMP_F))
-    elif service_temp_f is None:
+    elif temp_f is None:
         grades = tuple(g for g, t in sorted(NACE_MIN_SERVICE_TEMP_F.items())
                        if t == 0.0)
     else:
         grades = tuple(g for g, t in sorted(NACE_MIN_SERVICE_TEMP_F.items())
-                       if service_temp_f >= t)
+                       if _grade_temp_ok(t, temp_f))
+    if restrict:
+        for g, why in NACE_TYPE_QUALIFICATION_REQUIRED.items():
+            if g in grades:
+                review_required = True
+                notes.append(why)
+        grades = tuple(g for g in grades
+                       if g not in NACE_TYPE_QUALIFICATION_REQUIRED)
     return SourServiceAssessment(is_sour=is_sour, h2s_partial_psia=pp,
                                  total_pressure_psia=total_pressure_psia,
                                  well_type=wt, acceptable_grades=grades,
@@ -677,11 +719,19 @@ def sour_service_screen(h2s_ppm: float, total_pressure_psia: float,
 
 
 def grade_sour_ok(grade_name: str, service_temp_f: float) -> bool:
-    """Is a grade SSC-acceptable at the given service temperature (deg F)?"""
+    """Is a grade SSC-acceptable at the given service temperature (deg F)?
+
+    All-temperature grades (table value ``0``) pass at any temperature.
+    Grades in ``NACE_TYPE_QUALIFICATION_REQUIRED`` (Q125) return False:
+    the catalog cannot show the qualifying type.
+    """
     key = grade_name.strip().upper()
     if key not in NACE_MIN_SERVICE_TEMP_F:
         raise KeyError(f"No NACE MR0175 entry for grade {grade_name!r}")
-    return within_limit(NACE_MIN_SERVICE_TEMP_F[key], service_temp_f)
+    temp_f = _v.finite("service_temp_f", service_temp_f)
+    if key in NACE_TYPE_QUALIFICATION_REQUIRED:
+        return False
+    return _grade_temp_ok(NACE_MIN_SERVICE_TEMP_F[key], temp_f)
 
 
 # ---------------------------------------------------------------------------
