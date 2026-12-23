@@ -1,0 +1,1 @@
+- pyHAMS matched cases `scripts/oss_pilots/pyhams_matched_cases.py`: on a floating hemisphere pyHAMS 1.3.1 is within 0.20 % of the closed-form heave and surge limit added masses at 1024 panels (+0.71 % for surge at infinite frequency); Capytaine's default indirect method is 1.5 % to 3.6 % off on the same panels and its direct method matches pyHAMS (#5779).

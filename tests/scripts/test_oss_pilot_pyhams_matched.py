@@ -1,0 +1,153 @@
+"""pyHAMS matched cases (scripts/oss_pilots/pyhams_matched_cases.py, #5779, pilot P15).
+
+References are closed-form values derived in the script docstring:
+
+- Floating hemisphere, radius a, infinite depth, added mass / (rho 2/3 pi a^3):
+  heave 0.830951 (omega -> 0) and 0.5 (omega -> infinity); surge 0.5
+  (omega -> 0) and 0.273240 (omega -> infinity), from Legendre series of the
+  reflected rigid-lid and phi = 0 problems.
+- Haskind relation for an axisymmetric body, deep water:
+  B_33 = omega^3 |X_3|^2 / (2 rho g^3) and B_11 = omega^3 |X_1|^2 / (4 rho g^3).
+- Truncated cylinder heave: hydrodynamics.diffraction.analytical_cylinder
+  (covered by test_oss_pilot_pyhams.py; only surge Haskind is added here).
+
+Solver tests skip when pyhams or capytaine is absent. Tolerances are this
+pilot's screening limits, set from the recorded mesh convergence (256 panels
+on the hemisphere); they do not come from a standard.
+"""
+
+import importlib.util
+import math
+import sys
+from pathlib import Path
+
+import pytest
+
+SCRIPT = Path(__file__).resolve().parents[2] / "scripts/oss_pilots/pyhams_matched_cases.py"
+V = 2 / 3 * math.pi  # hemisphere volume, a = 1 m
+
+
+@pytest.fixture(scope="module")
+def cases():
+    spec = importlib.util.spec_from_file_location("_pyhams_matched_cases", SCRIPT)
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module
+    spec.loader.exec_module(module)
+    yield module
+    sys.modules.pop(spec.name, None)
+
+
+# --- closed-form references, no solver --------------------------------------
+
+def test_single_dipole_limits_are_half_the_displaced_mass(cases):
+    # Heave at omega -> inf and surge at omega -> 0 reflect to a full sphere in
+    # translation, whose added mass is half its displaced mass.
+    assert cases.hemisphere_limit("heave", "infinite") == pytest.approx(0.5, abs=1e-10)
+    assert cases.hemisphere_limit("surge", "zero") == pytest.approx(0.5, abs=1e-10)
+
+
+def test_heave_zero_frequency_series(cases):
+    # Hand calculation: c_0 = 1/2 gives 3 c_0^2 = 0.75, c_2 = 5/8 adds
+    # 3 c_2^2 / 15 = 0.078125; the converged sum is 0.830951.
+    assert cases._series("heave", "zero", 2) == pytest.approx(0.75 + 0.078125, rel=1e-9)
+    assert cases.hemisphere_limit("heave", "zero") == pytest.approx(0.830951, abs=2e-6)
+
+
+def test_surge_infinite_frequency_series(cases):
+    # Terms fall as n^-3; the extrapolated sums at n = 400 and 800 agree.
+    value = cases.hemisphere_limit("surge", "infinite")
+    assert value == pytest.approx(0.273240, abs=2e-6)
+    assert cases.hemisphere_limit("surge", "infinite", 800) == pytest.approx(value, abs=1e-6)
+
+
+def test_haskind_deep_water_closed_form(cases):
+    omega, x = 1.4, 23000.0
+    rho, g = cases.RHO, cases.G
+    assert cases.haskind_damping(omega, x, "heave", math.inf) == pytest.approx(
+        omega**3 * x * x / (2 * rho * g**3), rel=1e-12)
+    assert cases.haskind_damping(omega, x, "surge", math.inf) == pytest.approx(
+        omega**3 * x * x / (4 * rho * g**3), rel=1e-12)
+    # kh = 200 m * 0.2 = 40: finite depth reduces to deep water.
+    assert cases.haskind_damping(omega, x, "heave", 200.0) == pytest.approx(
+        cases.haskind_damping(omega, x, "heave", math.inf), rel=1e-9)
+
+
+def test_finite_depth_wave_number(cases):
+    k = cases.deep_or_finite_k(1.0, 10.0)
+    assert cases.G * k * math.tanh(k * 10.0) == pytest.approx(1.0, rel=1e-12)
+
+
+def test_hemisphere_mesh_area_and_outward_normals(cases):
+    nodes, panels = cases.hemisphere_panels(1.0, 64, 16)
+    assert len(panels) == 64 * 16
+    geometry = cases.cyl.panel_normals_and_areas(nodes, panels)
+    area = sum(a for _, a in geometry)
+    assert area < 2 * math.pi  # inscribed panels
+    assert area == pytest.approx(2 * math.pi, rel=3e-3)
+    for p, (n, _) in zip(panels, geometry):
+        centre = [sum(nodes[v - 1][i] for v in p) / len(p) for i in range(3)]
+        assert sum(n[i] * centre[i] for i in range(3)) > 0
+        assert all(nodes[v - 1][2] <= 1e-12 for v in p)
+
+
+def test_missing_pyhams_raises_import_error(cases, monkeypatch):
+    monkeypatch.setitem(sys.modules, "pyhams", None)
+    nodes, panels = cases.hemisphere_panels(1.0, 8, 2)
+    with pytest.raises(ImportError):
+        cases.run_pyhams(nodes, panels, math.inf, (1.0,))
+
+
+def test_unknown_solver_is_refused(cases):
+    with pytest.raises(ValueError, match="unknown solver"):
+        cases.hemisphere_case("nemoh", (8, 2), (1.0,))
+
+
+# --- solvers ------------------------------------------------------------------
+
+# Relative limits at 256 panels. Recorded (x86_64, pyHAMS 1.3.1 and
+# Capytaine 3.1.0 direct): A33_0 -0.79 %, A33_inf -0.85 / -0.98 %,
+# A11_0 -0.24 / -0.43 %, A11_inf +2.20 / +2.17 %.
+LIMIT_TOLERANCE = {"A33_0": 0.015, "A33_inf": 0.015, "A11_0": 0.015, "A11_inf": 0.03}
+HEMISPHERE_MESH = (32, 8)
+
+
+def _assert_limits(out):
+    for key, tol in LIMIT_TOLERANCE.items():
+        assert abs(out["limit_rel"][key]) < tol, (key, out["limit_rel"][key])
+
+
+def test_pyhams_hemisphere_limits_and_haskind(cases):
+    pytest.importorskip("pyhams")
+    out = cases.hemisphere_case("pyhams", HEMISPHERE_MESH, (0.99, 1.98))
+    _assert_limits(out)
+    # Recorded: heave +0.06 to +0.09 %, surge -0.71 to -0.81 %.
+    assert all(abs(v) < 0.005 for v in out["haskind_rel"]["B33_Ns_m"])
+    assert all(abs(v) < 0.015 for v in out["haskind_rel"]["B11_Ns_m"])
+
+
+def test_pyhams_hemisphere_converges_towards_the_series(cases):
+    pytest.importorskip("pyhams")
+    coarse = cases.hemisphere_case("pyhams", (16, 4), (1.4,))["limit_rel"]
+    fine = cases.hemisphere_case("pyhams", HEMISPHERE_MESH, (1.4,))["limit_rel"]
+    for key in LIMIT_TOLERANCE:
+        assert abs(fine[key]) < abs(coarse[key]) / 2, key
+
+
+def test_pyhams_cylinder_surge_haskind(cases):
+    pytest.importorskip("pyhams")
+    # 192 panels, 10 m depth; recorded at 384 panels: surge -0.58 to -0.69 %.
+    out = cases.cylinder_case("pyhams", (24, 4, 4), (1.0,))
+    assert abs(out["haskind_rel"]["B11_Ns_m"][0]) < 0.02
+    assert abs(out["haskind_rel"]["B33_Ns_m"][0]) < 0.01
+
+
+def test_capytaine_direct_matches_the_series_and_indirect_lags(cases):
+    pytest.importorskip("capytaine")
+    direct = cases.hemisphere_case("capytaine-direct", HEMISPHERE_MESH, (1.4,))
+    _assert_limits(direct)
+    # The default indirect formulation is further from every limit on the same
+    # panels. Recorded: A33_0 +2.39 %, A33_inf +3.44 %, A11_0 +4.89 %, A11_inf +7.13 %.
+    indirect = cases.hemisphere_case("capytaine", HEMISPHERE_MESH, (1.4,))
+    for key in LIMIT_TOLERANCE:
+        assert abs(indirect["limit_rel"][key]) > abs(direct["limit_rel"][key]), key
+
