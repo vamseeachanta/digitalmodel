@@ -192,7 +192,7 @@ releases not covered in the 22 December section are listed.
    2.9e-15. It also supplies methods this repository does not have
    (Zhao-Baker, alpha-0.75, Jiao-Moan, Lotsberg, bands method, multiaxial PSD
    criteria).
-2. **ADD python-ags4 1.2.0 (LGPL-3.0) as an optional AGS4 reader** for CPT
+2. **ADD python-ags4 1.2.0 (LGPLv3) as an optional AGS4 reader** for CPT
    and borehole data. It closes the AGS4 gap left by pygef (#5774). No pilot
    was run today.
 3. No new open-source code for free span, on-bottom stability, wall thickness
@@ -209,12 +209,12 @@ alpha-0.75 1.004. No existing engineering number changes.
 | Name | URL | Licence (SPDX) | Activity (23 Dec 2026) | Validation evidence | Plug-in route | Recommendation |
 |---|---|---|---|---|---|---|
 | FLife | https://github.com/ladisk/FLife | MIT | 3.0.1, 10 Nov 2026; 2.3, 3.0, 3.0.1 since 22 Oct 2026 | Review paper with open-source support: Zorman, Slavič, Boltežar, Mech. Syst. Signal Process. (2023), doi 10.1016/j.ymssp.2023.110149; pilot below | Optional adapter (`scripts/oss_pilots/flife_pilot.py`) | **ADD** |
-| python-ags4 | https://gitlab.com/ags-data-format-wg/ags-python-library | LGPL-3.0 | 1.2.0, 25 Mar 2026; 3 releases since Sep 2024 | Maintained by the AGS data-format working group; ships the AGS4 rule checker | Optional reader for `geotechnical/cpt.py` | **ADD** |
+| python-ags4 | https://gitlab.com/ags-data-format-wg/ags-python-library | LGPLv3 per PyPI classifier (SPDX LGPL-3.0-only or -or-later not stated; LGPL-3.0 is a deprecated SPDX id) | 1.2.0, 25 Mar 2026; 3 releases since Sep 2024 | Maintained by the AGS data-format working group; ships the AGS4 rule checker | Optional reader for `geotechnical/cpt.py` | **ADD** |
 | FatigueDS | https://github.com/ladisk/FatigueDS | MIT | 1.0.1, 16 Nov 2026; 3 releases since 28 Oct 2026 | Documentation examples; no benchmark found | Dependency | WATCH (fatigue damage and extreme response spectra for test specifications; low offshore fit) |
 | pystra | https://github.com/pystra/pystra | GPL-3.0-or-later | 2.1.0, 15 Dec 2026; 2.0.0 on 22 Oct 2026 | Textbook FORM/SORM examples in tests | Subprocess only (GPL) | WATCH (second opinion for `subsea/pipeline` reliability) |
 | geofound | https://github.com/eng-tools/geofound | MIT | 1.1.4, 28 Mar 2024; no release since | Unit tests | Dependency | WATCH (shallow-foundation bearing capacity cross-check for mudmats; inactive) |
 | liquepy | https://pypi.org/project/liquepy/ | MIT | 0.6.34, 12 Jan 2026 | Unit tests | Dependency | SKIP (onshore liquefaction triggering; low fit) |
-| d-geolib | https://github.com/Deltares/GEOLib | MIT | 2.9.1, 13 Jul 2025 per PyPI upload | Not assessed | Wrapper only | SKIP (calculations need separately licensed Deltares kernels) |
+| d-geolib | https://github.com/Deltares/GEOLib | MIT | 2.9.1, 13 Jul 2026 per PyPI upload | Not assessed | Wrapper only | SKIP (calculations need separately licensed Deltares kernels) |
 
 Table 4. Candidates found on 23 Dec 2026. Licence and release dates come from
 the PyPI JSON API. GitHub star counts and commit activity are not established:
@@ -261,8 +261,11 @@ random-phase Gaussian histories of 2000 s at 20 Hz each.
 Table 5. Pilot damage rates. Time-domain means: narrow 2.62857e-08 1/s
 (per-seed standard deviation 5.4 %, standard error of the mean 1.2 %);
 bimodal 4.65352e-08 1/s (1.0 %, 0.23 %). Each history has about 320 narrow-band
-cycles, so the narrow-case ratios are within the reference's sampling
-uncertainty.
+cycles. The two-sided 95 % t interval of the narrow mean (19 degrees of
+freedom, t = 2.093) is 2.56185e-08 to 2.69529e-08 1/s (±2.54 %); all six
+narrow-case FLife rates lie inside it, Wirsching-Light (2.05 standard errors
+below the mean) nearest its lower edge. The bimodal ratios apply to the 20 Hz
+sampling rate used here.
 
 Findings.
 
@@ -270,9 +273,11 @@ Findings.
   which independently confirms the in-house Dirlik and Benasciutti-Tovo
   (fitted weight, FLife `method 2`) coefficients and the moment convention
   (both use angular-frequency moments of a per-Hz PSD).
-- Method choice for bimodal riser and jumper spectra: Dirlik underestimates
-  the time-domain damage by 7.3 % here; Benasciutti-Tovo, alpha-0.75 and
-  Jiao-Moan bracket the reference within +5 %. This is one spectrum and one
+- Method choice for bimodal riser and jumper spectra: Dirlik is 7.29 %
+  below the time-domain damage here (ratio 0.927111). Benasciutti-Tovo,
+  alpha-0.75 and Jiao-Moan (split at 0.5 Hz) do not bracket the reference:
+  all three exceed it, by 1.57 %, 0.38 % and 4.90 % (ratios 1.015652,
+  1.003819 and 1.048981). This is one spectrum and one
   S-N slope; it is a reason to report a second method, not a general error
   bound.
 - Band splitting: FLife's two-band methods default to an equal-variance split,
@@ -290,7 +295,7 @@ Issues: FLife #5934, python-ags4 #5935 (label `adopt-oss`).
   maintainer set; three releases in three weeks (API churn; the tuple input
   is already deprecated); FLife amplitude-based S-N convention needs the
   C = a / 2^m conversion at the boundary.
-- **python-ags4, ADD.** Optional reader only, beside pygef. Risks: LGPL-3.0
+- **python-ags4, ADD.** Optional reader only, beside pygef. Risks: LGPLv3
   (dynamic import as an optional dependency is compatible with this MIT
   repository; do not vendor); depends on pandas; CPT groups (SCPG, SCPT)
   need mapping to the `geotechnical/cpt.py` input columns.
