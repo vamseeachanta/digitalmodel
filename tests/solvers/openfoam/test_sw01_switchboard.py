@@ -839,3 +839,106 @@ def test_consistent_int32_region_cells_keep_the_uncertainty():
         m["cells"] = {x: np.int32(v) for x, v in m["cells"].items()}
     assert r.grid_fault(out["grids"]) is None
     assert r.checks(out)["numerical_uncertainty_mid_height_pct"] == pytest.approx(1.57405, abs=5e-5)
+
+
+# --------------------------------------------------------------------------- round 8, point 1
+@pytest.mark.parametrize("damage", ["empty_dict", "dict_value", "list", "string", "bool", "none", "nan", "int32_ok"])
+def test_scalar_inputs_must_be_finite_scalars(tmp_path, damage):
+    """The review's repro: emissivity_bars = {} on all three grids gave 1.574046 %, true. No emissivity can be read
+    from an empty object, so the three grids are not shown to share it; uncertainty withheld. int32 is a scalar."""
+    r, out = load("reduce"), _windowed()
+    bad = {"empty_dict": {}, "dict_value": {"value": 0.5}, "list": [0.5], "string": "0.5", "bool": True,
+           "none": None, "nan": float("nan"), "int32_ok": None}[damage]
+    for g in out["grids"].values():
+        if damage == "int32_ok":
+            g["setup"]["h_out_wall"] = np.int32(3)          # same finite scalar on every grid: no fault
+        else:
+            g["setup"]["emissivity_bars"] = bad
+    if damage == "int32_ok":
+        assert r.grid_fault(out["grids"]) is None
+        return
+    assert "physical inputs" in r.grid_fault(out["grids"])
+    (tmp_path / "results.json").write_text(json.dumps(out, default=str))
+    r.regate(tmp_path)
+    c = json.loads((tmp_path / "results.json").read_text())["checks_on_fine_grid"]
+    assert c["mid_height_rise_within_limit"] is False                   # -27.5458 % still fails
+    assert c["numerical_uncertainty_mid_height_pct"] is None
+    assert c["numerical_uncertainty_within_limit"] is None
+
+
+@pytest.mark.parametrize("damage", ["no_total", "empty", "nan_total", "scalar", "nan_other_field", "bool_total"])
+def test_power_record_needs_a_finite_total(damage):
+    """The review's repro: setup.power.total_w deleted on all grids gave 1.574046 %, true from checks()."""
+    r, out = load("reduce"), _windowed()
+    for g in out["grids"].values():
+        p = g["setup"]["power"]
+        if damage == "no_total":
+            del p["total_w"]
+        elif damage == "empty":
+            g["setup"]["power"] = {}
+        elif damage == "nan_total":
+            p["total_w"] = float("nan")
+        elif damage == "scalar":
+            g["setup"]["power"] = 145.04664726562498
+        elif damage == "nan_other_field":
+            p["per_bar_w"] = float("nan")
+        else:
+            p["total_w"] = True
+    assert "physical inputs" in r.grid_fault(out["grids"])
+    c = r.checks(out)
+    assert c["numerical_uncertainty_mid_height_pct"] is None
+    assert c["numerical_uncertainty_within_limit"] is None
+
+
+def test_power_fields_still_compared_across_grids():
+    r, out = load("reduce"), _windowed()
+    out["grids"]["coarse"]["setup"]["power"]["resistivity_ohm_m"] *= 1.01
+    assert "differ between grids" in r.grid_fault(out["grids"])
+
+
+def test_fresh_reduction_with_empty_emissivity_gives_no_uncertainty(tmp_path):
+    """Rises 13.12, 12.1, 12 K, emissivity_bars = {} in every case_setup.json: was all four checks true
+    (U = 125 x 0.10 / [12 (1.259839773^2 - 1)] = 1.773967 %); now the uncertainty is not established."""
+    r, runs = _grid_runs(tmp_path, (13.12, 12.1, 12.0))
+    for k in r.GRIDS:
+        s = json.loads((runs / k / "case_setup.json").read_text())
+        s["emissivity_bars"] = {}
+        (runs / k / "case_setup.json").write_text(json.dumps(s))
+    c = r.checks({"grids": {k: r.reduce_case(runs / k, 3000) for k in r.GRIDS}})
+    assert c["numerical_uncertainty_mid_height_pct"] is None
+    assert c["numerical_uncertainty_within_limit"] is None
+    assert c["heat_balance_within_limit"] is True                     # unrelated checks unchanged
+
+
+# --------------------------------------------------------------------------- round 8, point 2
+@pytest.mark.parametrize("cells", [{"air": 402948, "bars": 0}, {"air": 402949, "bars": -1}, {"air": 402948},
+                                   {"air": 402948, "bars": 0, "x": 0}, {"air": 392448, "copper": 10500},
+                                   {"air": 392448.5, "bars": 10499.5}, {}])
+@pytest.mark.parametrize("where", ["both", "setup", "manifest"])
+def test_region_breakdown_needs_both_regions_positive(tmp_path, cells, where):
+    """The review's repro: fine air 402 948 + bars 0 = 402 948 in setup and manifest gave 1.574046 %, true. The case
+    has an air and a copper region (make_case.REGIONS); a mesh without copper cells cannot give the bar temperatures."""
+    r, out = load("reduce"), _windowed()
+    fine = out["grids"]["fine"]
+    for source in (("setup", "manifest") if where == "both" else (where,)):
+        fine[source]["cells"] = dict(cells)
+    assert "region cells" in r.grid_fault(out["grids"])
+    (tmp_path / "results.json").write_text(json.dumps(out))
+    r.regate(tmp_path)
+    c = json.loads((tmp_path / "results.json").read_text())["checks_on_fine_grid"]
+    assert c["numerical_uncertainty_mid_height_pct"] is None
+    assert c["numerical_uncertainty_within_limit"] is None
+
+
+def test_published_region_breakdowns_pass_the_new_gate():
+    r, out = load("reduce"), _windowed()
+    for g in out["grids"].values():
+        assert set(g["setup"]["cells"]) == set(g["manifest"]["cells"]) == {"air", "bars"}
+    assert r.grid_fault(out["grids"]) is None
+
+
+@pytest.mark.parametrize("source", ["setup", "manifest"])
+def test_region_breakdown_recorded_as_null_is_a_fault(source):
+    r, out = load("reduce"), _windowed()
+    out["grids"]["fine"][source]["cells"] = None
+    assert "region cells" in r.grid_fault(out["grids"])

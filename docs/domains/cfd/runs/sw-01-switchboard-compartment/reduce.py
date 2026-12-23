@@ -229,26 +229,41 @@ PHYSICAL_INPUTS = ("power", "ambient_k", "h_out_wall", "h_out_roof", "emissivity
 _ABSENT = object()
 
 
-def _physical(v):
-    """A recorded input in comparable form: finite numbers as float, dicts of them by key; None if malformed."""
+def _physical(key, v):
+    """A recorded input in comparable form, _ABSENT if unrecorded, None if malformed.
+
+    The five scalar inputs must be finite numbers (Python or NumPy, not bool). The power record must be a flat
+    mapping of finite numbers that includes total_w; its fields are compared across grids.
+    """
     if v is _ABSENT:
         return v
-    if isinstance(v, dict):
-        out = {k: _physical(x) for k, x in v.items()}
-        return None if any(x is None for x in out.values()) else out
+    if key == "power":
+        if not isinstance(v, dict) or not _finite(v.get("total_w")) or not all(_finite(x) for x in v.values()):
+            return None
+        return {k: float(x) for k, x in v.items()}
     return float(v) if _finite(v) else None
+
+
+def _regions(cells) -> dict | None:
+    """A per-region cell breakdown as ints if it names exactly make_case.REGIONS (air, bars) with positive whole
+    counts, else None. A mesh with no copper cells cannot give the reported bar temperatures."""
+    if not isinstance(cells, dict) or set(cells) != set(mc.REGIONS):
+        return None
+    out = {k: _whole(v) for k, v in cells.items()}
+    return out if all(v is not None and v > 0 for v in out.values()) else None
 
 
 def grid_fault(res: dict) -> str | None:
     """Why the three folders are not a refinement sequence, or None.
 
     The cell counts must be positive whole numbers that increase strictly from coarse to fine, and where a
-    run's setup records its grid name or cell counts they must match the folder and the manifest. Where the
-    manifest records the measured (checkMesh) cells per region, they must add up to its total and match the
-    setup region by region. Copies of one solution give no evidence of discretization error. The physical
-    inputs (PHYSICAL_INPUTS: power, ambient, exterior coefficients, emissivities) must be recorded, and recorded
-    identically, on all three grids, or the change between grids is not shown to be discretization error alone
-    (ITTC 7.5-03-01-01 rev. 05, 3.3: other parameters held fixed); an unrecorded input withholds the study.
+    run's setup records its grid name or cell counts they must match the folder and the manifest. Every
+    per-region breakdown that is recorded (setup lattice counts, manifest checkMesh counts) must name exactly
+    the air and bars regions with positive whole counts, add up to the manifest total and agree region by
+    region. Copies of one solution give no evidence of discretization error. The physical inputs
+    (PHYSICAL_INPUTS: power, ambient, exterior coefficients, emissivities) must be recorded, and recorded
+    identically, on all three grids: the five scalars as finite numbers, power as finite fields including
+    total_w. Otherwise the change between grids is not shown to be discretization error alone (ITTC 7.5-03-01-01 rev. 05, 3.3: other parameters held fixed); an unrecorded input withholds the study.
     """
     faults, n = [], []
     for g in GRIDS:
@@ -258,25 +273,32 @@ def grid_fault(res: dict) -> str | None:
         s = r.get("setup") or {}
         if "grid" in s and s["grid"] != g:
             faults.append(f"the {g} folder holds the {s['grid']!r} setup")
-        cs = s.get("cells")
-        if isinstance(cs, dict) and c is not None:
-            parts = [_whole(v) for v in cs.values()]
-            if None in parts or sum(parts) != c:
+        cs = s.get("cells", _ABSENT)
+        if cs is _ABSENT:
+            cs = None
+        else:                                      # lattice counts per region (make_case.setup)
+            cs = _regions(cs)
+            if cs is None:
+                faults.append(f"the {g} setup region cells are not positive whole counts for {mc.REGIONS}")
+            elif c is not None and sum(cs.values()) != c:
                 faults.append(f"the {g} setup cells do not add up to the manifest total {c}")
-        mcells = (r.get("manifest") or {}).get("cells")
-        if mcells is not None:                     # checkMesh counts per region (make_case.execute)
-            parts = [_whole(v) for v in mcells.values()] if isinstance(mcells, dict) else [None]
-            if None in parts or c is None or sum(parts) != c:
+        mcells = (r.get("manifest") or {}).get("cells", _ABSENT)
+        if mcells is not _ABSENT:                  # checkMesh counts per region (make_case.execute)
+            mcells = _regions(mcells)
+            if mcells is None:
+                faults.append(f"the {g} measured region cells are not positive whole counts for {mc.REGIONS}")
+            elif c is None or sum(mcells.values()) != c:
                 faults.append(f"the {g} measured region cells do not add up to the manifest total {c}")
-            if isinstance(cs, dict) and isinstance(mcells, dict) and (
-                    set(cs) != set(mcells) or any(_whole(cs[k]) != _whole(mcells[k]) for k in cs)):
+            elif cs is not None and cs != mcells:
                 faults.append(f"the {g} measured region cells differ from the setup")
     setups = [(res.get(g) or {}).get("setup") or {} for g in GRIDS]
     for key in PHYSICAL_INPUTS:
-        vals = [_physical(s.get(key, _ABSENT)) for s in setups]
+        vals = [_physical(key, s.get(key, _ABSENT)) for s in setups]
         if any(v is _ABSENT for v in vals):
             faults.append(f"the physical inputs are not recorded on every grid ({key})")
-        elif any(v is None for v in vals) or any(v != vals[0] for v in vals):
+        elif any(v is None for v in vals):
+            faults.append(f"the physical inputs are not finite values on every grid ({key})")
+        elif any(v != vals[0] for v in vals):
             faults.append(f"the physical inputs differ between grids ({key})")
     if any(c is None or c <= 0 for c in n):
         faults.append("cell counts are not positive whole numbers")
