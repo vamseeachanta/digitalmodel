@@ -272,16 +272,20 @@ def capability_polar(
             raise ValueError("headings must be finite")
         fixed = _load(fixed_load, heading)
         raw_scaled = _load(scaled_load, heading)
-        # The program is solved for a unit-length scaled load and q rescaled on
-        # return, so the level does not depend on the load's unit: HiGHS drops
-        # matrix entries below 1e-9, which removed a small sway component and
-        # returned q = 1e10 for a load it cannot oppose (#3929 r4).
-        load_norm = float(np.linalg.norm(raw_scaled))
-        scaled = raw_scaled / load_norm if load_norm > 0.0 else raw_scaled
+        # The program is solved for the scaled load divided by its largest
+        # absolute component and q rescaled on return, so the level does not
+        # depend on the load's unit: HiGHS drops matrix entries below 1e-9,
+        # which removed a small sway component and returned q = 1e10 for a
+        # load it cannot oppose (#3929 r4). The largest component is used, not
+        # the Euclidean norm, because squaring overflows or underflows for
+        # extreme units (1e155 gave inf, 1e-165 gave 0; #3929 r5).
+        load_scale = float(np.max(np.abs(raw_scaled)))
         # With no scaled load q is free, so only the fixed load decides: it
         # is held (level inf) or not (level 0, infeasible). q is pinned to 0
-        # for that check so the program stays bounded (#3929 review).
-        unlimited = not np.any(scaled)
+        # for that check so the program stays bounded (#3929 review). Zero is
+        # judged on the caller's vector, not the rescaled one.
+        unlimited = load_scale == 0.0
+        scaled = raw_scaled if unlimited else raw_scaled / load_scale
         # The fixed load alone must be held (q = 0) in some allowed sector
         # combination; an opposing scaled load could otherwise lift the
         # maximum above zero while the fixed load is not held (#3929 review).
@@ -300,7 +304,7 @@ def capability_polar(
             continue
         thrust = {t.name: (float(best.x[2 * i]), float(best.x[2 * i + 1]))
                   for i, t in enumerate(thrusters)}
-        level = math.inf if unlimited else max(0.0, float(best.x[-1])) / load_norm
+        level = math.inf if unlimited else max(0.0, float(best.x[-1])) / load_scale
         _check_balance(thrusters, thrust, fixed, raw_scaled, 0.0 if unlimited else level)
         points.append(CapabilityPoint(heading, level, True, thrust))
     return points
@@ -352,6 +356,13 @@ def worst_case_failure_polar(
     or engine room). The lowest level governs; at equal levels an infeasible
     case (fixed load not held) governs a feasible one. The group definitions are the caller's redundancy
     analysis; none is assumed.
+
+    The result is the minimum of each case's largest held level. With forbidden
+    sectors a case can hold disjoint level ranges, so a level below that
+    minimum is not necessarily held after every failure (two cases holding
+    [0, 20] U [60, 138] and [0, 40] give 40 here, while 20 is the largest level
+    held after either). Check the held ranges before using the result as an
+    operating limit.
     """
     if not failure_groups:
         raise ValueError("at least one failure group is required")

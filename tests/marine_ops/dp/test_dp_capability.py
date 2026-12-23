@@ -260,3 +260,15 @@ def test_level_rescales_with_the_unit_of_the_scaled_load(k):
     t = [Thruster("A", 0.0, 0.0, 100.0)]
     p = capability_polar(t, [0.0], lambda h: (-k, 0.0, 0.0))[0]
     assert p.level == pytest.approx(100.0 / k, rel=1e-9)
+
+
+@pytest.mark.parametrize("k", [1e155, 1e-165])
+def test_level_at_extreme_units_of_the_scaled_load(k):
+    """#3929 r5: one 100 kN azimuth against (-k, 0, 0), vertex on +x, holds
+    0 <= k q <= 100, so q = 100 / k (1e-153 and 1e167). Normalising by the
+    Euclidean norm overflowed at 1e155 (k**2 = inf: True, inf) and underflowed
+    at 1e-165 (norm 0: False, 0)."""
+    t = [Thruster("A", 0.0, 0.0, 100.0)]
+    p = capability_polar(t, [0.0], lambda h: (-k, 0.0, 0.0))[0]
+    assert p.feasible
+    assert p.level == pytest.approx(100.0 / k, rel=1e-9, abs=0.0)
