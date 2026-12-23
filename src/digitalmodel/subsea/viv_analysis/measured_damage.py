@@ -24,6 +24,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 import math
+import numbers
 
 import numpy as np
 
@@ -31,7 +32,7 @@ from digitalmodel.fatigue.rainflow import rainflow_count
 
 from .fatigue import VIVFatigueCalculator
 from .models import TubularMember, VIVScreeningResult
-from .modal_reconstruction import _positive_scalar, _real_array
+from .modal_reconstruction import _check_inspectable, _positive_scalar, _real_array
 
 HOURS_PER_YEAR = 8766.0  # 365.25 days
 
@@ -58,6 +59,60 @@ class MeasuredDamage:
     scf: float
 
 
+def _integer_sequence(name: str, obj: object) -> list[int] | None:
+    """A 1-D list or tuple of integers as Python ints; ``None`` for anything else.
+
+    ``np.asarray`` promotes a list holding values on both sides of the int64
+    limit (signed and unsigned, or past uint64) to float64 or object, which
+    rounds or refuses exact times. Booleans and masks are refused first.
+    """
+    if not isinstance(obj, (list, tuple)):
+        return None
+    _check_inspectable(name, obj)
+    if obj and all(isinstance(v, numbers.Integral) for v in obj):
+        return [int(v) for v in obj]
+    return None
+
+
+def _record_duration(time_s: object, n_times: int) -> float:
+    """Span of ``time_s`` [s]: 1-D, ``n_times`` long, strictly increasing, finite.
+
+    Integer times are compared and differenced as integers and only the span
+    becomes a float: float64 rounds values past 2**53 (a large epoch origin),
+    and Python ints avoid int64 overflow and unsigned wrap-around.
+    """
+    shape_error = "time_s must be 1-D with the same length as the strain record ({n}), got {shape}"
+    ints = _integer_sequence("time_s", time_s)
+    if ints is not None:
+        if len(ints) != n_times:
+            raise ValueError(shape_error.format(n=n_times, shape=(len(ints),)))
+        increasing = all(b > a for a, b in zip(ints, ints[1:]))
+        span: object = ints[-1] - ints[0]
+    else:
+        t = np.atleast_1d(_real_array("time_s", time_s))
+        if t.ndim != 1 or t.size != n_times:
+            raise ValueError(shape_error.format(n=n_times, shape=t.shape))
+        if t.dtype.kind in "iu":
+            increasing = bool(np.all(t[1:] > t[:-1]))
+            span = int(t[-1]) - int(t[0])
+        else:
+            t = t.astype(float)
+            if not np.all(np.isfinite(t)):
+                raise ValueError("time_s must be finite")
+            increasing = bool(np.all(t[1:] > t[:-1]))
+            with np.errstate(over="ignore"):  # an overflowing span is refused below
+                span = t[-1] - t[0]
+    if not increasing:
+        raise ValueError("time_s must be strictly increasing")
+    try:
+        duration = float(span)
+    except OverflowError:  # an integer span past 1.8e308 s
+        duration = math.inf
+    if not math.isfinite(duration):
+        raise ValueError(f"time_s must span a finite duration, got {duration!r} s")
+    return duration
+
+
 def strain_damage_rate(
     strain,
     time_s,
@@ -72,6 +127,8 @@ def strain_damage_rate(
             Every value must be finite; a missing sample or channel (NaN) is
             refused, not skipped.
         time_s: Sample times [s], 1-D, strictly increasing, ``n_times`` long.
+            Integer times (integer arrays, or a list or tuple of integers of
+            any size) give an exact span; only the span becomes a float.
         youngs_modulus_mpa: Young's modulus [MPa].
         sn_curve: In-air DNV-RP-C203 curve name, for example ``"DNV-D"``.
         scf: Stress concentration factor on ``E * strain`` (1.0 = none).
@@ -93,26 +150,7 @@ def strain_damage_rate(
     if not np.all(np.isfinite(eps)):
         raise ValueError("strain must be finite (no NaN or missing channels)")
 
-    t = np.atleast_1d(_real_array("time_s", time_s))
-    if t.ndim != 1 or t.size != eps.shape[1]:
-        raise ValueError(f"time_s must be 1-D with the same length as the strain record ({eps.shape[1]}), got {t.shape}")
-    if t.dtype.kind in "iu":
-        # Integer times are compared and differenced as integers: float64 rounds
-        # values past 2**53 (a large epoch origin) and would change the duration.
-        # Python ints also avoid int64 overflow and unsigned wrap-around.
-        increasing = bool(np.all(t[1:] > t[:-1]))
-        duration = float(int(t[-1]) - int(t[0]))
-    else:
-        t = t.astype(float)
-        if not np.all(np.isfinite(t)):
-            raise ValueError("time_s must be finite")
-        increasing = bool(np.all(t[1:] > t[:-1]))
-        with np.errstate(over="ignore"):  # an overflowing span is refused below
-            duration = float(t[-1] - t[0])
-    if not increasing:
-        raise ValueError("time_s must be strictly increasing")
-    if not math.isfinite(duration):
-        raise ValueError(f"time_s must span a finite duration, got {duration!r} s")
+    duration = _record_duration(time_s, eps.shape[1])
 
     rate = np.zeros(eps.shape[0])
     for i, row in enumerate(eps):

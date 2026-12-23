@@ -54,7 +54,7 @@ def test_rows_are_positions_and_governing_is_largest():
     # 50 MPa is past the 1e7 knee: curve D second branch, log a2 = 15.606, m2 = 5.
     n_d_50 = 10 ** (15.606 - 5 * math.log10(50.0))  # 12,916,652.575 = 1.2917e7 cycles
     assert out.damage_per_hour[2] / out.damage_per_hour[1] == pytest.approx(n_d_50 / N_D_100, rel=1e-9)
-    # Hand values: 12,916,652.575 / 1,458,814.260 = 8.8542133; 2.467757615e-3 / 8.8542133 = 2.787099815e-4/h.
+    # Hand values: 12,916,652.575 / 1,458,814.260 = 8.8542133; 100 cycles in 100 s: 3600 / 12,916,652.575 = 2.787099815e-4/h.
     assert n_d_50 == pytest.approx(1.2917e7, rel=1e-4)
     assert n_d_50 / N_D_100 == pytest.approx(8.8542, rel=1e-5)
     assert out.damage_per_hour[1] == pytest.approx(2.787099815e-4, rel=1e-9)
@@ -173,3 +173,61 @@ def test_infinite_float_span_refused():
     # -1e308 to 1e308 overflows to an infinite duration: a zero rate, not a result.
     with pytest.raises(ValueError, match="finite duration"):
         strain_damage_rate(_ONE_CYCLE, [-1e308, 0.0, 1e308], E_MPA)
+
+
+# --- #5942 review round 2: a Python integer list across the int64 limit ---------
+# np.asarray([2^63 - 513, 2^63, 2^63 + 1025]) mixes int64 and uint64 and promotes
+# to float64: the steps round to 1,024 and 2,048 s (3,072 s), not 513 + 1,025 =
+# 1,538 s. One 100 MPa cycle in 1,538 s: 3600 / (1538 * 1,458,814.260) =
+# 1.604523807e-6/h; life = 1 / (1.604523807e-6 * 8766) = 71.0972 years.
+# At 3,072 s it would read 8.033065154e-7/h and 142.0094 years.
+_P63 = 2**63
+_LIST_RATE = 3600.0 / 1538.0 / N_D_100
+
+
+@pytest.mark.parametrize(
+    "time_s",
+    [
+        [_P63 - 513, _P63, _P63 + 1025],
+        (_P63 - 513, _P63, _P63 + 1025),
+        [np.int64(_P63 - 513), np.uint64(_P63), np.uint64(_P63 + 1025)],
+        np.array([_P63 - 513, _P63, _P63 + 1025], dtype=np.uint64),
+    ],
+    ids=["list", "tuple", "numpy-scalars-list", "uint64-array"],
+)
+def test_integer_list_across_int64_limit_keeps_duration(time_s):
+    out = strain_damage_rate(_ONE_CYCLE, time_s, E_MPA)
+    assert out.duration_s == 1538.0
+    assert out.damage_per_hour[0] == pytest.approx(_LIST_RATE, rel=1e-12)
+    assert out.damage_per_hour[0] == pytest.approx(1.604523807e-6, rel=1e-9)
+    assert out.fatigue_life_years[0] == pytest.approx(71.0972, rel=1e-6)
+
+
+def test_integer_list_matches_uint64_array():
+    t = [_P63 - 513, _P63, _P63 + 1025]
+    a = strain_damage_rate(_ONE_CYCLE, t, E_MPA)
+    b = strain_damage_rate(_ONE_CYCLE, np.array(t, dtype=np.uint64), E_MPA)
+    assert a.duration_s == b.duration_s == 1538
+
+
+def test_integer_list_beyond_uint64_is_exact():
+    # 2^64 + 1 fits no NumPy integer type; the exact span is still 2 s.
+    out = strain_damage_rate(_ONE_CYCLE, [2**64 + 1, 2**64 + 2, 2**64 + 3], E_MPA)
+    assert out.duration_s == 2.0
+    assert out.damage_per_hour[0] == pytest.approx(_OFFSET_RATE, rel=1e-12)
+
+
+@pytest.mark.parametrize(
+    "time_s, match",
+    [
+        ([_P63 - 513, _P63 - 513, _P63 + 1025], "increasing"),  # repeat
+        ([_P63, _P63 - 513, _P63 + 1025], "increasing"),  # step back
+        ([0, 1], "length"),
+        ([0, 1, 10**400], "finite duration"),  # the span overflows float
+        ([0, True, 2], "Boolean"),
+        ([0, np.nan, 2], "finite"),
+    ],
+)
+def test_bad_integer_lists_refused(time_s, match):
+    with pytest.raises(ValueError, match=match):
+        strain_damage_rate(_ONE_CYCLE, time_s, E_MPA)
