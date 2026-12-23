@@ -16,6 +16,9 @@ def test_wind_pressure_and_drag():
 def test_heading_split():
     assert E.exposed_current_area(100.0, 30.0, 5.0, 0.0) == pytest.approx(150.0)
     assert E.exposed_current_area(100.0, 30.0, 5.0, math.pi / 2) == pytest.approx(500.0)
+    # Magnitudes in every quadrant: 135 deg gives (30 + 100) * sqrt(2)/2 * 5, as at 45 deg.
+    assert E.exposed_current_area(100.0, 30.0, 5.0, 3 * math.pi / 4) == pytest.approx(650 / math.sqrt(2))
+    assert "|cos beta|" in E.__doc__ and "|sin beta|" in E.__doc__
     assert E.force_at_heading(10.0, 20.0, math.pi / 6) == pytest.approx(10 * math.sqrt(3) / 2 + 10)
     r, ang = E.resultant_force(3.0, 4.0)
     assert r == pytest.approx(5.0) and ang == pytest.approx(math.degrees(math.atan(0.75)))
