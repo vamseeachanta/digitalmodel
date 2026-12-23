@@ -1,0 +1,1365 @@
+# Wind benchmark: air density, height profiles, averaging-period conversion,
+# wind pressure and force, vortex shedding, turbine power and thrust curves,
+# density correction, annual energy, wind resource statistics, levelised cost,
+# wake deficits, wind-assisted propulsion and the tube and cable helpers.
+# Run with benchmarks/wind/run.py. Modules covered: digitalmodel.wind,
+# digitalmodel.wind_energy, digitalmodel.floating_wind (economics) and
+# digitalmodel.wind_propulsion. Deckhand MCP tool covered: wind_lcoe
+# (digitalmodel.wind_energy.costing:lcoe_fcr, docs/domains/sensitivity-map.yaml).
+#
+# One entry per case (format of benchmarks/hydrodynamics/cases.yaml):
+#   id           unique, prefixed by topic
+#   function     the public function, method or property the case scores
+#   call / instance / args / kwargs     (see run.py)
+#   outputs      output name -> path into the result
+#   expected     output name -> expected value, or
+#   raises       the exception an invalid input shall raise
+#   tolerance    {rel: x} and/or {abs: x}
+#   units        unit of every input key and expected output ("-" = none)
+#   source       type: textbook | standard | published_table | hand_calculation
+#                ref: the publication, by section or equation number only
+#                (values only; no text from paid standards)
+#                checked: how the value or formula was confirmed (two sources)
+#   assumed      true when a value could not be confirmed from two sources:
+#                the case runs and is reported but is kept out of the score
+#   hand_calculation   the arithmetic behind the expected value
+#
+# Constants: standard gravity g0 = 9.80665 m/s2; specific gas constant of dry
+# air R = 287.05287 J/(kg K) (U.S. Standard Atmosphere 1976 value); the module
+# uses 287.05, a relative difference of 1.0e-5, inside the density tolerances.
+#
+# Tolerances: expected values are written to 8 significant figures, so a
+# closed-form evaluation gets rel 1e-7 (rel 1e-12 where the value is exact); a
+# value that depends on a rounded constant or a table interpolation gets a
+# tolerance stated with the case.
+#
+# Source checking (23 Dec 2026): the standards and the NREL and DNV documents
+# could not be downloaded in the session that wrote this file, so every
+# published number was checked against two independent search results. A value
+# confirmed by fewer than two is marked assumed. Formulas are cited by clause
+# and evaluated independently in hand_calculation.
+
+cases:
+
+# ===========================================================================
+# Air density (wind_energy.atmosphere)
+# ===========================================================================
+- id: atmos-density-isa-sea-level
+  function: digitalmodel.wind_energy.atmosphere:air_density
+  call: digitalmodel.wind_energy.atmosphere:air_density
+  kwargs: {temperature_c: 15.0, pressure_hpa: 1013.25}
+  expected: {rho: 1.2250}
+  tolerance: {rel: 2.0e-5}
+  units: {temperature_c: degC, pressure_hpa: hPa, rho: kg/m3}
+  source:
+    type: published_table
+    ref: U.S. Standard Atmosphere 1976 (NOAA/NASA/USAF), sea-level density; ISO 2533 standard atmosphere
+    checked: sea-level density 1.225 kg/m3 in the U.S. Standard Atmosphere table (Engineering Toolbox reproduction) and in the ISA summary (ISO 2533)
+  hand_calculation: >-
+    rho = p / (R T) = 101325 / (287.05287 x 288.15) = 1.2250000 kg/m3.
+
+- id: atmos-density-zero-celsius
+  function: digitalmodel.wind_energy.atmosphere:air_density
+  call: digitalmodel.wind_energy.atmosphere:air_density
+  kwargs: {temperature_c: 0.0, pressure_hpa: 1013.25}
+  expected: {rho: 1.2922707}
+  tolerance: {rel: 5.0e-5}
+  units: {temperature_c: degC, pressure_hpa: hPa, rho: kg/m3}
+  source:
+    type: hand_calculation
+    ref: ideal gas law for dry air, R from U.S. Standard Atmosphere 1976
+  hand_calculation: 101325 / (287.05287 x 273.15) = 1.2922707 kg/m3.
+
+- id: atmos-density-30c-1000hpa
+  function: digitalmodel.wind_energy.atmosphere:air_density
+  call: digitalmodel.wind_energy.atmosphere:air_density
+  kwargs: {temperature_c: 30.0, pressure_hpa: 1000.0}
+  expected: {rho: 1.1491601}
+  tolerance: {rel: 5.0e-5}
+  units: {temperature_c: degC, pressure_hpa: hPa, rho: kg/m3}
+  source:
+    type: hand_calculation
+    ref: ideal gas law for dry air
+  hand_calculation: 100000 / (287.05287 x 303.15) = 1.1491601 kg/m3.
+
+- id: atmos-density-numpy-int-inputs
+  function: digitalmodel.wind_energy.atmosphere:air_density
+  call: digitalmodel.wind_energy.atmosphere:air_density
+  kwargs: {temperature_c: {np: int64, value: 15}, pressure_hpa: {np: int64, value: 1013}}
+  expected: {rho: 1.2246978}
+  tolerance: {rel: 5.0e-5}
+  units: {temperature_c: degC, pressure_hpa: hPa, rho: kg/m3}
+  source:
+    type: hand_calculation
+    ref: ideal gas law for dry air; NumPy int64 inputs shall give the float result
+  hand_calculation: 101300 / (287.05287 x 288.15) = 1.2246978 kg/m3.
+
+- id: atmos-density-absolute-zero-refused
+  function: digitalmodel.wind_energy.atmosphere:air_density
+  call: digitalmodel.wind_energy.atmosphere:air_density
+  kwargs: {temperature_c: -273.15, pressure_hpa: 1013.25}
+  raises: ValueError
+  units: {temperature_c: degC, pressure_hpa: hPa}
+  source:
+    type: hand_calculation
+    ref: ideal gas law; T = 0 K is outside its domain
+  hand_calculation: T = -273.15 + 273.15 = 0 K, so p / (R T) is undefined; the call shall refuse.
+
+- id: atmos-density-height-1000m
+  function: digitalmodel.wind_energy.atmosphere:air_density_at_height
+  call: digitalmodel.wind_energy.atmosphere:air_density_at_height
+  kwargs: {rho_surface: 1.225, height_m: 1000.0}
+  expected: {rho: 1.1116425}
+  tolerance: {rel: 5.0e-5}
+  units: {rho_surface: kg/m3, height_m: m, rho: kg/m3}
+  source:
+    type: published_table
+    ref: U.S. Standard Atmosphere 1976, troposphere (lapse rate 6.5 K/km); table value 1.112 kg/m3 at 1000 m
+    checked: 1.112 kg/m3 at 1000 m in the U.S. Standard Atmosphere table (Engineering Toolbox reproduction); same as the 1962 edition below 50 km (COESA)
+  hand_calculation: >-
+    rho = rho0 (1 - L h / T0)^(g0 / (R L) - 1) = 1.225 (1 - 0.0065 x 1000 / 288.15)^(5.255877 - 1)
+    = 1.225 x 0.9774423^4.255877 = 1.1116425 kg/m3 (table 1.112 to three figures).
+
+- id: atmos-density-height-2000m
+  function: digitalmodel.wind_energy.atmosphere:air_density_at_height
+  call: digitalmodel.wind_energy.atmosphere:air_density_at_height
+  kwargs: {rho_surface: 1.225, height_m: 2000.0}
+  expected: {rho: 1.0064901}
+  tolerance: {rel: 5.0e-5}
+  units: {rho_surface: kg/m3, height_m: m, rho: kg/m3}
+  source:
+    type: published_table
+    ref: U.S. Standard Atmosphere 1976, troposphere; table value 1.007 kg/m3 at 2000 m
+    checked: 1.007 kg/m3 at 2000 m in the U.S. Standard Atmosphere table (Engineering Toolbox reproduction)
+  hand_calculation: 1.225 x (1 - 13 / 288.15)^4.255877 = 1.225 x 0.9548846^4.255877 = 1.0064901 kg/m3.
+
+- id: atmos-density-height-tropopause
+  function: digitalmodel.wind_energy.atmosphere:air_density_at_height
+  call: digitalmodel.wind_energy.atmosphere:air_density_at_height
+  kwargs: {rho_surface: 1.225, height_m: 11000.0}
+  expected: {rho: 0.3639176}
+  tolerance: {rel: 5.0e-5}
+  units: {rho_surface: kg/m3, height_m: m, rho: kg/m3}
+  source:
+    type: hand_calculation
+    ref: U.S. Standard Atmosphere 1976, troposphere to 11 km (top of the linear lapse-rate layer)
+  hand_calculation: 1.225 x (1 - 71.5 / 288.15)^4.255877 = 1.225 x 0.7518653^4.255877 = 0.3639176 kg/m3.
+
+- id: atmos-density-height-zero
+  function: digitalmodel.wind_energy.atmosphere:air_density_at_height
+  call: digitalmodel.wind_energy.atmosphere:air_density_at_height
+  kwargs: {rho_surface: 1.225, height_m: 0.0}
+  expected: {rho: 1.225}
+  tolerance: {rel: 1.0e-12}
+  units: {rho_surface: kg/m3, height_m: m, rho: kg/m3}
+  source:
+    type: hand_calculation
+    ref: U.S. Standard Atmosphere 1976 (limit h = 0)
+  hand_calculation: (1 - 0)^4.2559 = 1, so rho = rho_surface = 1.225 kg/m3.
+
+- id: atmos-density-height-nan-refused
+  function: digitalmodel.wind_energy.atmosphere:air_density_at_height
+  call: digitalmodel.wind_energy.atmosphere:air_density_at_height
+  kwargs: {rho_surface: 1.225, height_m: .nan}
+  raises: ValueError
+  units: {rho_surface: kg/m3, height_m: m}
+  source:
+    type: hand_calculation
+    ref: input validation; a NaN height has no density
+  hand_calculation: NaN height shall be refused.
+
+# ===========================================================================
+# Height profiles (wind_energy.atmosphere, wind.coefficients)
+# ===========================================================================
+- id: profile-power-law-iec61400-1-alpha-0p2
+  function: digitalmodel.wind_energy.atmosphere:power_law
+  call: digitalmodel.wind_energy.atmosphere:power_law
+  kwargs: {u_ref: 10.0, z_ref: 10.0, z: 100.0, alpha: 0.2}
+  expected: {u: 15.848932}
+  tolerance: {rel: 1.0e-7}
+  units: {u_ref: m/s, z_ref: m, z: m, alpha: "-", u: m/s}
+  source:
+    type: standard
+    ref: IEC 61400-1, normal wind profile model V(z) = Vhub (z / zhub)^alpha, alpha = 0.2
+    checked: alpha = 0.2 for the IEC 61400-1 normal profile in a DTU course note and in the NREL TurbSim user's guide context (search results)
+  hand_calculation: 10 x (100/10)^0.2 = 10 x 1.5848932 = 15.848932 m/s.
+
+- id: profile-power-law-iec61400-3-alpha-0p14
+  function: digitalmodel.wind_energy.atmosphere:power_law
+  call: digitalmodel.wind_energy.atmosphere:power_law
+  kwargs: {u_ref: 10.0, z_ref: 10.0, z: 100.0, alpha: 0.14}
+  expected: {u: 13.803843}
+  tolerance: {rel: 1.0e-7}
+  units: {u_ref: m/s, z_ref: m, z: m, alpha: "-", u: m/s}
+  source:
+    type: standard
+    ref: IEC 61400-3-1 (and IEC 61400-3 Ed. 1, Eq. 3), offshore normal wind profile, alpha = 0.14
+    checked: alpha = 0.14 offshore in Jeans, Wind Energy Science 9 (2024) 2001 and in the NREL forum note on IEC 61400-3 Ed. 1 Eq. 3
+  hand_calculation: 10 x 10^0.14 = 10 x 1.3803843 = 13.803843 m/s.
+
+- id: profile-power-law-numpy-int-inputs
+  function: digitalmodel.wind_energy.atmosphere:power_law
+  call: digitalmodel.wind_energy.atmosphere:power_law
+  kwargs: {u_ref: {np: int64, value: 8}, z_ref: {np: int64, value: 10}, z: {np: int64, value: 150}, alpha: 0.14}
+  expected: {u: 11.688069}
+  tolerance: {rel: 1.0e-7}
+  units: {u_ref: m/s, z_ref: m, z: m, alpha: "-", u: m/s}
+  source:
+    type: hand_calculation
+    ref: power law, IEC 61400-3-1 alpha = 0.14; NumPy int64 inputs
+  hand_calculation: 8 x 15^0.14 = 8 x exp(0.14 x 2.7080502) = 8 x 1.4610086 = 11.688069 m/s.
+
+- id: profile-power-law-zero-speed
+  function: digitalmodel.wind_energy.atmosphere:power_law
+  call: digitalmodel.wind_energy.atmosphere:power_law
+  kwargs: {u_ref: 0.0, z_ref: 10.0, z: 100.0, alpha: 0.14}
+  expected: {u: 0.0}
+  tolerance: {abs: 1.0e-12}
+  units: {u_ref: m/s, z_ref: m, z: m, alpha: "-", u: m/s}
+  source:
+    type: hand_calculation
+    ref: power law (calm)
+  hand_calculation: 0 x 10^0.14 = 0.
+
+- id: profile-power-law-nan-refused
+  function: digitalmodel.wind_energy.atmosphere:power_law
+  call: digitalmodel.wind_energy.atmosphere:power_law
+  kwargs: {u_ref: .nan, z_ref: 10.0, z: 100.0, alpha: 0.14}
+  raises: ValueError
+  units: {u_ref: m/s, z_ref: m, z: m, alpha: "-"}
+  source:
+    type: hand_calculation
+    ref: input validation
+  hand_calculation: A NaN reference speed shall be refused.
+
+- id: profile-log-law-open-sea
+  function: digitalmodel.wind_energy.atmosphere:log_law
+  call: digitalmodel.wind_energy.atmosphere:log_law
+  kwargs: {u_ref: 10.0, z_ref: 10.0, z: 100.0, z0: 0.0002}
+  expected: {u: 12.128126}
+  tolerance: {rel: 1.0e-7}
+  units: {u_ref: m/s, z_ref: m, z: m, z0: m, u: m/s}
+  source:
+    type: textbook
+    ref: neutral logarithmic profile U(z) = U(zr) ln(z/z0) / ln(zr/z0) (DNV-RP-C205 Oct 2010, 2.3.2; Manwell et al., Wind Energy Explained, 2nd ed., 2.3.3); z0 is an input
+  hand_calculation: 10 x ln(100/0.0002) / ln(10/0.0002) = 10 x 13.122363 / 10.819778 = 12.128126 m/s.
+
+- id: profile-log-law-roughness-above-height-refused
+  function: digitalmodel.wind_energy.atmosphere:log_law
+  call: digitalmodel.wind_energy.atmosphere:log_law
+  kwargs: {u_ref: 10.0, z_ref: 10.0, z: 100.0, z0: 20.0}
+  raises: ValueError
+  units: {u_ref: m/s, z_ref: m, z: m, z0: m}
+  source:
+    type: hand_calculation
+    ref: log law is defined only for z > z0
+  hand_calculation: z0 = 20 m is above z_ref = 10 m; ln(10/20) < 0, so the profile is undefined and the call shall refuse.
+
+- id: profile-en1991-cat2-roughness-50m
+  function: digitalmodel.wind.coefficients:EN1991Profile.roughness_factor
+  call: digitalmodel.wind.coefficients:EN1991Profile.roughness_factor
+  instance: {new: "digitalmodel.wind.coefficients:EN1991Profile.from_register", args: [{new: "digitalmodel.wind.sources:load_register"}], kwargs: {category: II}}
+  kwargs: {z: 50.0}
+  expected: {cr: 1.3124735}
+  tolerance: {rel: 1.0e-7}
+  units: {z: m, cr: "-"}
+  source:
+    type: standard
+    ref: EN 1991-1-4:2005, Expressions (4.4) and (4.5), terrain category II (z0 = 0.05 m, kr = 0.19)
+    checked: kr = 0.19 (z0 / 0.05)^0.07 and cr = kr ln(z / z0) for z >= zmin in the FIN EC help page and a Eurocode wind calculator reference page
+  hand_calculation: cr = 0.19 x ln(50/0.05) = 0.19 x 6.9077553 = 1.3124735.
+
+- id: profile-en1991-cat2-below-zmin
+  function: digitalmodel.wind.coefficients:EN1991Profile.roughness_factor
+  call: digitalmodel.wind.coefficients:EN1991Profile.roughness_factor
+  instance: {new: "digitalmodel.wind.coefficients:EN1991Profile.from_register", args: [{new: "digitalmodel.wind.sources:load_register"}], kwargs: {category: II}}
+  kwargs: {z: 1.0}
+  expected: {cr: 0.7008871}
+  tolerance: {rel: 1.0e-7}
+  units: {z: m, cr: "-"}
+  source:
+    type: standard
+    ref: EN 1991-1-4:2005, Expression (4.4), z < zmin uses cr(zmin); category II zmin = 2 m
+    checked: cr(zmin) below zmin and zmin = 2 m for category II in a Eurocode wind calculator reference page and the FIN EC help page
+  hand_calculation: cr(2 m) = 0.19 x ln(2/0.05) = 0.19 x 3.6888795 = 0.7008871.
+
+- id: profile-en1991-cat2-turbulence-50m
+  function: digitalmodel.wind.coefficients:EN1991Profile.turbulence_intensity
+  call: digitalmodel.wind.coefficients:EN1991Profile.turbulence_intensity
+  instance: {new: "digitalmodel.wind.coefficients:EN1991Profile.from_register", args: [{new: "digitalmodel.wind.sources:load_register"}], kwargs: {category: II}}
+  kwargs: {z: 50.0}
+  expected: {Iv: 0.14476483}
+  tolerance: {rel: 1.0e-7}
+  units: {z: m, Iv: "-"}
+  source:
+    type: standard
+    ref: EN 1991-1-4:2005, Expression (4.7), kI = 1, c0 = 1
+    checked: Iv = kI / (c0 ln(z/z0)) with kI = 1 in the FIN EC help page and a Eurocode wind calculator page (0.189 at 10 m, category II)
+  hand_calculation: Iv = 1 / ln(50/0.05) = 1 / 6.9077553 = 0.14476483.
+
+- id: profile-en1991-cat4-terrain-factor
+  function: digitalmodel.wind.coefficients:EN1991Profile.kr
+  call: digitalmodel.wind.coefficients:EN1991Profile.kr
+  instance: {new: "digitalmodel.wind.coefficients:EN1991Profile.from_register", args: [{new: "digitalmodel.wind.sources:load_register"}], kwargs: {category: IV}}
+  expected: {kr: 0.23432882}
+  tolerance: {rel: 1.0e-7}
+  units: {kr: "-"}
+  assumed: true
+  source:
+    type: standard
+    ref: EN 1991-1-4:2005, Expression (4.5) and Table 4.1, category IV z0 = 1.0 m
+    checked: the kr formula is confirmed; z0 = 1.0 m for category IV was not confirmed by two citable sources
+  hand_calculation: kr = 0.19 x (1.0/0.05)^0.07 = 0.19 x 1.2333087 = 0.23432882.
+
+- id: profile-asce7-kz-exposure-c-30ft
+  function: digitalmodel.wind.coefficients:ASCE7Profile.kz
+  call: digitalmodel.wind.coefficients:ASCE7Profile.kz
+  instance: {new: "digitalmodel.wind.coefficients:ASCE7Profile.from_register", args: [{new: "digitalmodel.wind.sources:load_register"}]}
+  kwargs: {z: 9.144}
+  expected: {Kz: 0.98}
+  tolerance: {abs: 0.005}
+  units: {z: m, Kz: "-"}
+  assumed: true
+  source:
+    type: published_table
+    ref: ASCE 7-02 Table 6-3, Exposure C, 30 ft (the same column is Table 26.10-1 in ASCE 7-10 and 7-16)
+    checked: one search summary gives 0.98 at 30 ft; no second citable copy of the table was found
+  hand_calculation: 2.01 x (30/900)^(2/9.5) = 0.98225; the table prints 0.98.
+
+# ===========================================================================
+# Averaging period (wind.averaging): Froya-type model and gust curve
+# ===========================================================================
+- id: averaging-froya-dnv-10min-at-10m
+  function: digitalmodel.wind.averaging:FroyaTypeModel.speed
+  call: digitalmodel.wind.averaging:FroyaTypeModel.speed
+  instance: {new: "digitalmodel.wind.averaging:FroyaTypeModel.from_mapping", args: [dnv, {item: froya.dnv.coefficients, of: {new: "digitalmodel.wind.sources:load_register"}}]}
+  kwargs: {u0: 30.0, t: 600.0, z: 10.0}
+  expected: {u: 33.028109}
+  tolerance: {rel: 1.0e-7}
+  units: {u0: m/s, t: s, z: m, u: m/s}
+  source:
+    type: standard
+    ref: DNV-RP-C205 (Oct 2010) 2.3.2.12 and ISO 19901-1, Froya gust model U(t, z) = U0 [1 + C ln(z/10)] [1 - 0.41 I_U ln(t/3600)], I_U = 0.06 (1 + 0.043 U0)(z/10)^-0.22
+    checked: I_U = 0.06 [1 + 0.043 U] (z/10)^-0.22 and f = 0.41 in Jeans, Wind Energy Science 9 (2024) 2001 and Guo Larsen et al., WES preprint wes-2025-245
+  hand_calculation: >-
+    At z = 10 m the profile term is 1. I_U = 0.06 x (1 + 0.043 x 30) = 0.1374;
+    gust term = 1 - 0.41 x 0.1374 x ln(600/3600) = 1 + 0.41 x 0.1374 x 1.7917595 = 1.1009364;
+    U = 30 x 1.1009364 = 33.028109 m/s.
+
+- id: averaging-froya-dnv-3s-at-10m
+  function: digitalmodel.wind.averaging:FroyaTypeModel.speed
+  call: digitalmodel.wind.averaging:FroyaTypeModel.speed
+  instance: {new: "digitalmodel.wind.averaging:FroyaTypeModel.from_mapping", args: [dnv, {item: froya.dnv.coefficients, of: {new: "digitalmodel.wind.sources:load_register"}}]}
+  kwargs: {u0: 40.0, t: 3.0, z: 10.0}
+  expected: {u: 58.976449}
+  tolerance: {rel: 1.0e-7}
+  units: {u0: m/s, t: s, z: m, u: m/s}
+  source:
+    type: standard
+    ref: DNV-RP-C205 (Oct 2010) 2.3.2.12; ISO 19901-1 Froya gust model
+    checked: as averaging-froya-dnv-10min-at-10m
+  hand_calculation: >-
+    I_U = 0.06 x 2.72 = 0.1632; ln(3/3600) = -7.0900768; gust = 1 + 0.41 x 0.1632 x 7.0900768 = 1.4744112;
+    U = 40 x 1.4744112 = 58.976449 m/s.
+
+- id: averaging-froya-dnv-1min-at-10m
+  function: digitalmodel.wind.averaging:FroyaTypeModel.speed
+  call: digitalmodel.wind.averaging:FroyaTypeModel.speed
+  instance: {new: "digitalmodel.wind.averaging:FroyaTypeModel.from_mapping", args: [dnv, {item: froya.dnv.coefficients, of: {new: "digitalmodel.wind.sources:load_register"}}]}
+  kwargs: {u0: 25.0, t: 60.0, z: 10.0}
+  expected: {u: 30.224895}
+  tolerance: {rel: 1.0e-7}
+  units: {u0: m/s, t: s, z: m, u: m/s}
+  source:
+    type: standard
+    ref: DNV-RP-C205 (Oct 2010) 2.3.2.12; ISO 19901-1 Froya gust model
+    checked: as averaging-froya-dnv-10min-at-10m
+  hand_calculation: >-
+    I_U = 0.06 x (1 + 1.075) = 0.1245; ln(60/3600) = -4.0943446;
+    gust = 1 + 0.41 x 0.1245 x 4.0943446 = 1.2089958; U = 25 x 1.2089958 = 30.224895 m/s.
+
+- id: averaging-froya-iso-c-10min-at-50m
+  function: digitalmodel.wind.averaging:FroyaTypeModel.speed
+  call: digitalmodel.wind.averaging:FroyaTypeModel.speed
+  instance: {new: "digitalmodel.wind.averaging:FroyaTypeModel.from_mapping", args: [api2int, {item: froya.api2int.coefficients, of: {new: "digitalmodel.wind.sources:load_register"}}]}
+  kwargs: {u0: 40.0, t: 600.0, z: 50.0}
+  expected: {u: 53.946590}
+  tolerance: {rel: 1.0e-7}
+  units: {u0: m/s, t: s, z: m, u: m/s}
+  source:
+    type: standard
+    ref: ISO 19901-1 Froya profile C = 0.0573 (1 + 0.15 U0)^0.5 (the SI form also used by API Bulletin 2INT-MET 4.1.1)
+    checked: C = 0.0573 sqrt(1 + 0.15 U) in Jeans, WES preprint wes-2023-35 and Jeans, Wind Energy Science 9 (2024) 2001; I_U as above
+  hand_calculation: >-
+    C = 0.0573 x sqrt(1 + 0.15 x 40) = 0.0573 x 2.6457513 = 0.1516015; profile = 1 + 0.1516015 x ln 5 = 1.2439932;
+    I_U = 0.06 x 2.72 x 5^-0.22 = 0.1632 x 0.7019870 = 0.1145643; gust = 1 + 0.41 x 0.1145643 x 1.7917595 = 1.0841603;
+    U = 40 x 1.2439932 x 1.0841603 = 53.946590 m/s.
+
+- id: averaging-froya-dnv-1min-at-50m
+  function: digitalmodel.wind.averaging:FroyaTypeModel.speed
+  call: digitalmodel.wind.averaging:FroyaTypeModel.speed
+  instance: {new: "digitalmodel.wind.averaging:FroyaTypeModel.from_mapping", args: [dnv, {item: froya.dnv.coefficients, of: {new: "digitalmodel.wind.sources:load_register"}}]}
+  kwargs: {u0: 40.0, t: 60.0, z: 50.0}
+  expected: {u: 59.260427}
+  tolerance: {rel: 1.0e-7}
+  units: {u0: m/s, t: s, z: m, u: m/s}
+  assumed: true
+  source:
+    type: standard
+    ref: DNV-RP-C205 (Oct 2010) 2.3.2.12, profile coefficient C = 0.0573 (1 + 0.148 U0)^0.5
+    checked: the ISO and API form uses 0.15; the DNV value 0.148 held in the register was not confirmed by two sources
+  hand_calculation: >-
+    C = 0.0573 x sqrt(6.92) = 0.1507328; profile = 1 + 0.1507328 x 1.6094379 = 1.2425951; I_U = 0.1145643;
+    gust = 1 + 0.41 x 0.1145643 x 4.0943446 = 1.1923131; U = 40 x 1.2425951 x 1.1923131 = 59.260427 m/s.
+
+- id: averaging-froya-convert-10min-to-1h
+  function: digitalmodel.wind.averaging:FroyaTypeModel.convert
+  call: digitalmodel.wind.averaging:FroyaTypeModel.convert
+  instance: {new: "digitalmodel.wind.averaging:FroyaTypeModel.from_mapping", args: [dnv, {item: froya.dnv.coefficients, of: {new: "digitalmodel.wind.sources:load_register"}}]}
+  kwargs: {speed: 35.0, t_from: 600.0, t_to: 3600.0, z: 10.0}
+  expected: {u: 31.698419}
+  tolerance: {rel: 1.0e-7}
+  units: {speed: m/s, t_from: s, t_to: s, z: m, u: m/s}
+  source:
+    type: hand_calculation
+    ref: inversion of the Froya gust model (DNV-RP-C205 2.3.2.12) for U0
+  hand_calculation: >-
+    Solve U0 [1 + 0.41 x 0.06 (1 + 0.043 U0) x 1.7917595] = 35, i.e. 0.00189532 U0^2 + 1.0440773 U0 - 35 = 0
+    (Brent root to 1e-12): U0 = 31.698419 m/s; the 1 h speed at 10 m is U0.
+
+- id: averaging-froya-convert-1min-to-10min
+  function: digitalmodel.wind.averaging:FroyaTypeModel.convert
+  call: digitalmodel.wind.averaging:FroyaTypeModel.convert
+  instance: {new: "digitalmodel.wind.averaging:FroyaTypeModel.from_mapping", args: [dnv, {item: froya.dnv.coefficients, of: {new: "digitalmodel.wind.sources:load_register"}}]}
+  kwargs: {speed: 50.0, t_from: 60.0, t_to: 600.0, z: 10.0}
+  expected: {u: 44.002994}
+  tolerance: {rel: 1.0e-7}
+  units: {speed: m/s, t_from: s, t_to: s, z: m, u: m/s}
+  source:
+    type: hand_calculation
+    ref: Froya gust model (DNV-RP-C205 2.3.2.12), 1 min to 10 min at 10 m
+  hand_calculation: >-
+    U0 from U0 [1 + 0.41 x 0.06 (1 + 0.043 U0) x 4.0943446] = 50 is 39.968829 m/s (Brent);
+    U(600 s) = U0 [1 + 0.41 x 0.06 (1 + 0.043 U0) x 1.7917595] = 44.002994 m/s.
+
+- id: averaging-froya-convert-numpy-int
+  function: digitalmodel.wind.averaging:FroyaTypeModel.convert
+  call: digitalmodel.wind.averaging:FroyaTypeModel.convert
+  instance: {new: "digitalmodel.wind.averaging:FroyaTypeModel.from_mapping", args: [dnv, {item: froya.dnv.coefficients, of: {new: "digitalmodel.wind.sources:load_register"}}]}
+  kwargs: {speed: {np: int64, value: 35}, t_from: {np: int64, value: 600}, t_to: {np: int64, value: 3600}, z: {np: int64, value: 10}}
+  expected: {u: 31.698419}
+  tolerance: {rel: 1.0e-7}
+  units: {speed: m/s, t_from: s, t_to: s, z: m, u: m/s}
+  source:
+    type: hand_calculation
+    ref: as averaging-froya-convert-10min-to-1h with NumPy int64 inputs
+  hand_calculation: Same root, U0 = 31.698419 m/s.
+
+- id: averaging-froya-convert-zero
+  function: digitalmodel.wind.averaging:FroyaTypeModel.convert
+  call: digitalmodel.wind.averaging:FroyaTypeModel.convert
+  instance: {new: "digitalmodel.wind.averaging:FroyaTypeModel.from_mapping", args: [dnv, {item: froya.dnv.coefficients, of: {new: "digitalmodel.wind.sources:load_register"}}]}
+  kwargs: {speed: 0.0, t_from: 600.0, t_to: 3600.0, z: 10.0}
+  expected: {u: 0.0}
+  tolerance: {abs: 1.0e-12}
+  units: {speed: m/s, t_from: s, t_to: s, z: m, u: m/s}
+  source:
+    type: hand_calculation
+    ref: Froya gust model at calm
+  hand_calculation: U = 0 for U0 = 0 at every period.
+
+- id: averaging-froya-convert-nan-refused
+  function: digitalmodel.wind.averaging:FroyaTypeModel.convert
+  call: digitalmodel.wind.averaging:FroyaTypeModel.convert
+  instance: {new: "digitalmodel.wind.averaging:FroyaTypeModel.from_mapping", args: [dnv, {item: froya.dnv.coefficients, of: {new: "digitalmodel.wind.sources:load_register"}}]}
+  kwargs: {speed: .nan, t_from: 600.0, t_to: 3600.0, z: 10.0}
+  raises: ValueError
+  timeout_s: 10
+  units: {speed: m/s, t_from: s, t_to: s, z: m}
+  source:
+    type: hand_calculation
+    ref: input validation; a NaN speed has no reference speed
+  hand_calculation: A NaN speed shall be refused (or at least the call shall return); it shall not run without end.
+
+- id: averaging-period-label
+  function: digitalmodel.wind.averaging:period_seconds
+  call: digitalmodel.wind.averaging:period_seconds
+  kwargs: {period: "10 min"}
+  expected: {t: 600.0}
+  tolerance: {rel: 1.0e-12}
+  units: {period: "-", t: s}
+  source:
+    type: hand_calculation
+    ref: definition of the label
+  hand_calculation: 10 min = 600 s.
+
+- id: averaging-durst-3s-from-1h
+  function: digitalmodel.wind.averaging:GustCurveModel.convert
+  call: digitalmodel.wind.averaging:GustCurveModel.convert
+  instance: {new: "digitalmodel.wind.averaging:GustCurveModel.from_sourced", args: [durst, {item: durst.asce7.curve, of: {new: "digitalmodel.wind.sources:load_register"}}]}
+  kwargs: {speed: 30.0, t_from: 3600.0, t_to: 3.0}
+  expected: {u: 45.6}
+  tolerance: {rel: 0.002}
+  units: {speed: m/s, t_from: s, t_to: s, u: m/s}
+  assumed: true
+  source:
+    type: published_table
+    ref: Durst (1960), Meteorological Magazine 89; ASCE 7 commentary gust-factor curve, 3 s / 1 h ratio 1.52
+    checked: the Durst curve and its open-terrain limit are confirmed; the 1.52 ratio read from the curve was not confirmed by two sources
+  hand_calculation: 30 x 1.52 = 45.6 m/s.
+
+# ===========================================================================
+# Wind pressure and force (wind.loads)
+# ===========================================================================
+- id: loads-pressure-40ms
+  function: digitalmodel.wind.loads:dynamic_pressure
+  call: digitalmodel.wind.loads:dynamic_pressure
+  kwargs: {rho: 1.226, speed: 40.0}
+  expected: {q: 980.8}
+  tolerance: {rel: 1.0e-12}
+  units: {rho: kg/m3, speed: m/s, q: Pa}
+  source:
+    type: standard
+    ref: DNV-RP-C205 (Oct 2010) 5.2.1, q = 0.5 rho_a U^2 (Bernoulli); API RP 2A-WSD 2.3.2 same form
+    checked: F = 0.5 rho v^2 C A as the basis of the API RP 2A wind force (City St George's jack-up note) and the DNV 5.2.1 form cited in the module
+  hand_calculation: 0.5 x 1.226 x 40^2 = 980.8 Pa.
+
+- id: loads-pressure-numpy-int-speed
+  function: digitalmodel.wind.loads:dynamic_pressure
+  call: digitalmodel.wind.loads:dynamic_pressure
+  kwargs: {rho: 1.226, speed: {np: int64, value: 40}}
+  expected: {q: 980.8}
+  tolerance: {rel: 1.0e-12}
+  units: {rho: kg/m3, speed: m/s, q: Pa}
+  source:
+    type: hand_calculation
+    ref: q = 0.5 rho U^2 with a NumPy int64 speed
+  hand_calculation: 0.5 x 1.226 x 1600 = 980.8 Pa.
+
+- id: loads-pressure-nan-refused
+  function: digitalmodel.wind.loads:dynamic_pressure
+  call: digitalmodel.wind.loads:dynamic_pressure
+  kwargs: {rho: 1.226, speed: .nan}
+  raises: ValueError
+  units: {rho: kg/m3, speed: m/s}
+  source:
+    type: hand_calculation
+    ref: input validation
+  hand_calculation: A NaN speed shall be refused.
+
+- id: loads-force-cylinder
+  function: digitalmodel.wind.loads:wind_force
+  call: digitalmodel.wind.loads:wind_force
+  kwargs: {rho: 1.2198, speed: 40.0, coefficient: 0.5, area: 10.0}
+  outputs: {F: force, q: pressure}
+  expected: {F: 4879.2, q: 975.84}
+  tolerance: {rel: 1.0e-12}
+  units: {rho: kg/m3, speed: m/s, coefficient: "-", area: m2, F: N, q: Pa}
+  source:
+    type: hand_calculation
+    ref: F = C q A (DNV-RP-C205 5.3.1; API RP 2A-WSD 2.3.2.e form); rho = 0.0023668 slug/ft3 x 515.379 = 1.2198 kg/m3
+  hand_calculation: q = 0.5 x 1.2198 x 1600 = 975.84 Pa; F = 0.5 x 975.84 x 10 = 4879.2 N.
+
+- id: loads-force-with-factor
+  function: digitalmodel.wind.loads:wind_force
+  call: digitalmodel.wind.loads:wind_force
+  kwargs: {rho: 1.225, speed: 30.0, coefficient: 1.0, area: 20.0, factors: {gust: 1.2}}
+  outputs: {F: force}
+  expected: {F: 13230.0}
+  tolerance: {rel: 1.0e-12}
+  units: {rho: kg/m3, speed: m/s, coefficient: "-", area: m2, factors: "-", F: N}
+  source:
+    type: hand_calculation
+    ref: F = (product of code factors) C q A
+  hand_calculation: q = 0.5 x 1.225 x 900 = 551.25 Pa; F = 1.2 x 1.0 x 551.25 x 20 = 13230 N.
+
+- id: loads-force-zero-area
+  function: digitalmodel.wind.loads:wind_force
+  call: digitalmodel.wind.loads:wind_force
+  kwargs: {rho: 1.225, speed: 30.0, coefficient: 1.0, area: 0.0}
+  outputs: {F: force}
+  expected: {F: 0.0}
+  tolerance: {abs: 1.0e-12}
+  units: {rho: kg/m3, speed: m/s, coefficient: "-", area: m2, F: N}
+  source:
+    type: hand_calculation
+    ref: F = C q A with A = 0
+  hand_calculation: F = 0.
+
+- id: loads-force-negative-area-refused
+  function: digitalmodel.wind.loads:wind_force
+  call: digitalmodel.wind.loads:wind_force
+  kwargs: {rho: 1.225, speed: 30.0, coefficient: 1.0, area: -5.0}
+  raises: ValueError
+  units: {rho: kg/m3, speed: m/s, coefficient: "-", area: m2}
+  source:
+    type: hand_calculation
+    ref: input validation
+  hand_calculation: A projected area cannot be negative; the call shall refuse.
+
+# ===========================================================================
+# Vortex shedding (wind.vortex)
+# ===========================================================================
+- id: vortex-shedding-frequency
+  function: digitalmodel.wind.vortex:shedding_frequency
+  call: digitalmodel.wind.vortex:shedding_frequency
+  kwargs: {strouhal: 0.2, speed: 10.0, diameter: 0.5}
+  expected: {fs: 4.0}
+  tolerance: {rel: 1.0e-12}
+  units: {strouhal: "-", speed: m/s, diameter: m, fs: Hz}
+  source:
+    type: textbook
+    ref: Strouhal number St = fs D / U (Blevins, Flow-Induced Vibration, 2nd ed., Ch. 3)
+    checked: St between 0.18 and 0.22 for 1e2 < Re < 1e5 and fs = St U / D (Wikipedia, vortex shedding; Hansen 2007)
+  hand_calculation: fs = 0.2 x 10 / 0.5 = 4.0 Hz.
+
+- id: vortex-critical-speed
+  function: digitalmodel.wind.vortex:critical_speed
+  call: digitalmodel.wind.vortex:critical_speed
+  kwargs: {natural_frequency: 1.0, diameter: 0.5, strouhal: 0.2}
+  expected: {v_crit: 2.5}
+  tolerance: {rel: 1.0e-12}
+  units: {natural_frequency: Hz, diameter: m, strouhal: "-", v_crit: m/s}
+  source:
+    type: standard
+    ref: EN 1991-1-4:2005, Expression (E.2), v_crit = b n / St
+    checked: v_crit = n b / St in Hansen (2007), vortex-induced vibrations of structures, and the hrcak.srce.hr paper on EN 1991-1-4 Annex E
+  hand_calculation: 1.0 x 0.5 / 0.2 = 2.5 m/s.
+
+- id: vortex-scruton-number
+  function: digitalmodel.wind.vortex:scruton_number
+  call: digitalmodel.wind.vortex:scruton_number
+  kwargs: {mass_per_length: 100.0, log_decrement: 0.05, rho: 1.25, diameter: 0.5}
+  expected: {Sc: 32.0}
+  tolerance: {rel: 1.0e-12}
+  units: {mass_per_length: kg/m, log_decrement: "-", rho: kg/m3, diameter: m, Sc: "-"}
+  source:
+    type: standard
+    ref: EN 1991-1-4:2005, Expression (E.4), Sc = 2 delta_s m_ie / (rho b^2)
+    checked: Sc = 4 pi m_e xi / (rho b^2), equal to 2 delta m / (rho b^2) with delta = 2 pi xi, in Wikipedia (Scruton number) and Hansen (2007)
+  hand_calculation: 2 x 100 x 0.05 / (1.25 x 0.25) = 10 / 0.3125 = 32.0.
+
+- id: vortex-log-decrement-from-damping-ratio
+  function: digitalmodel.wind.vortex:log_decrement_from_damping_ratio
+  call: digitalmodel.wind.vortex:log_decrement_from_damping_ratio
+  kwargs: {zeta: 0.01}
+  expected: {delta: 0.062834995}
+  tolerance: {rel: 1.0e-7}
+  units: {zeta: "-", delta: "-"}
+  source:
+    type: textbook
+    ref: viscous damping, delta = 2 pi zeta / sqrt(1 - zeta^2) (Clough and Penzien, Dynamics of Structures, Eq. 2-32)
+  hand_calculation: 2 pi x 0.01 / sqrt(0.9999) = 0.062831853 / 0.99995 = 0.062834995.
+
+- id: vortex-check-lock-in
+  function: digitalmodel.wind.vortex:vortex_check
+  call: digitalmodel.wind.vortex:vortex_check
+  kwargs: {speed: 2.5, diameter: 0.5, natural_frequency: 1.0, mass_per_length: 100.0, rho: 1.25, strouhal: 0.2, lock_in_band: [4.0, 8.0], log_decrement: 0.05}
+  outputs: {Vr: reduced_velocity, Sc: scruton, lock_in: lock_in}
+  expected: {Vr: 5.0, Sc: 32.0, lock_in: true}
+  tolerance: {rel: 1.0e-12}
+  units: {speed: m/s, diameter: m, natural_frequency: Hz, mass_per_length: kg/m, rho: kg/m3, strouhal: "-", lock_in_band: "-", log_decrement: "-", Vr: "-", Sc: "-", lock_in: "-"}
+  source:
+    type: hand_calculation
+    ref: reduced velocity Vr = U / (fn D); band 0.8/St to 1.6/St = 4 to 8 for St = 0.2 (input)
+  hand_calculation: Vr = 2.5 / (1 x 0.5) = 5.0, inside [4, 8], no Scruton limit given, so lock-in is flagged.
+
+- id: vortex-check-scruton-limit
+  function: digitalmodel.wind.vortex:vortex_check
+  call: digitalmodel.wind.vortex:vortex_check
+  kwargs: {speed: 5.0, diameter: 1.0, natural_frequency: 1.0, mass_per_length: 100.0, rho: 1.25, strouhal: 0.2, lock_in_band: [4.0, 8.0], log_decrement: 0.1, scruton_limit: 15.0}
+  outputs: {Sc: scruton, lock_in: lock_in}
+  expected: {Sc: 16.0, lock_in: false}
+  tolerance: {rel: 1.0e-12}
+  units: {speed: m/s, diameter: m, natural_frequency: Hz, mass_per_length: kg/m, rho: kg/m3, strouhal: "-", lock_in_band: "-", log_decrement: "-", scruton_limit: "-", Sc: "-", lock_in: "-"}
+  source:
+    type: hand_calculation
+    ref: module rule (input limit), no lock-in flag when Sc is at or above the given limit
+  hand_calculation: Sc = 2 x 100 x 0.1 / (1.25 x 1) = 16 >= 15, so lock-in is not flagged although Vr = 5 lies in the band.
+
+- id: vortex-check-numpy-int
+  function: digitalmodel.wind.vortex:vortex_check
+  call: digitalmodel.wind.vortex:vortex_check
+  kwargs: {speed: {np: int64, value: 5}, diameter: {np: int64, value: 1}, natural_frequency: {np: int64, value: 1}, mass_per_length: {np: int64, value: 100}, rho: 1.25, strouhal: 0.2, lock_in_band: [4.0, 8.0], log_decrement: 0.05}
+  outputs: {Vr: reduced_velocity, lock_in: lock_in}
+  expected: {Vr: 5.0, lock_in: true}
+  tolerance: {rel: 1.0e-12}
+  units: {speed: m/s, diameter: m, natural_frequency: Hz, mass_per_length: kg/m, rho: kg/m3, strouhal: "-", lock_in_band: "-", log_decrement: "-", Vr: "-", lock_in: "-"}
+  source:
+    type: hand_calculation
+    ref: as vortex-check-lock-in with NumPy int64 inputs
+  hand_calculation: Vr = 5 / (1 x 1) = 5.0 in [4, 8]; lock-in flagged.
+
+- id: vortex-check-nan-diameter-refused
+  function: digitalmodel.wind.vortex:vortex_check
+  call: digitalmodel.wind.vortex:vortex_check
+  kwargs: {speed: 2.5, diameter: .nan, natural_frequency: 1.0, mass_per_length: 100.0, rho: 1.25, strouhal: 0.2, lock_in_band: [4.0, 8.0], log_decrement: 0.05}
+  outputs: {lock_in: lock_in}
+  raises: ValueError
+  units: {speed: m/s, diameter: m, natural_frequency: Hz, mass_per_length: kg/m, rho: kg/m3, strouhal: "-", lock_in_band: "-", log_decrement: "-"}
+  source:
+    type: hand_calculation
+    ref: input validation (the function refuses a non-positive diameter and a non-finite speed)
+  hand_calculation: >-
+    A NaN diameter has no reduced velocity; the check shall refuse it, not return
+    lock_in = false (a "no vortex-induced vibration" verdict on missing data).
+
+- id: vortex-check-nan-frequency-refused
+  function: digitalmodel.wind.vortex:vortex_check
+  call: digitalmodel.wind.vortex:vortex_check
+  kwargs: {speed: 2.5, diameter: 0.5, natural_frequency: .nan, mass_per_length: 100.0, rho: 1.25, strouhal: 0.2, lock_in_band: [4.0, 8.0], log_decrement: 0.05}
+  outputs: {lock_in: lock_in}
+  raises: ValueError
+  units: {speed: m/s, diameter: m, natural_frequency: Hz, mass_per_length: kg/m, rho: kg/m3, strouhal: "-", lock_in_band: "-", log_decrement: "-"}
+  source:
+    type: hand_calculation
+    ref: input validation (the function refuses a non-positive natural frequency)
+  hand_calculation: A NaN natural frequency shall be refused, not reported as lock_in = false.
+
+# ===========================================================================
+# Turbine power and thrust curves (wind_energy.power_curve)
+# ===========================================================================
+- id: turbine-iea15-rated-power
+  function: digitalmodel.wind_energy.power_curve:PowerCurve.rated_kw
+  call: digitalmodel.wind_energy.power_curve:PowerCurve.rated_kw
+  instance: {new: "digitalmodel.wind_energy.power_curve:PowerCurve.iea_15mw"}
+  expected: {P: 15000.0}
+  tolerance: {rel: 1.0e-12}
+  units: {P: kW}
+  source:
+    type: published_table
+    ref: Gaertner et al., Definition of the IEA 15-Megawatt Offshore Reference Wind Turbine, NREL/TP-5000-75698 (2020), Table 1
+    checked: 15 MW rated power in the NREL turbine archive entry IEA_15MW_240_RWT and the NREL research-hub record of NREL/TP-5000-75698
+  hand_calculation: Rated power 15,000 kW.
+
+- id: turbine-iea15-cut-in-cut-out
+  function: digitalmodel.wind_energy.power_curve:PowerCurve.cut_in
+  call: digitalmodel.wind_energy.power_curve:PowerCurve.iea_15mw
+  outputs: {cut_in: cut_in, cut_out: cut_out, D: rotor_diameter_m, hub: hub_height_m}
+  expected: {cut_in: 3.0, cut_out: 25.0, D: 240.0, hub: 150.0}
+  tolerance: {rel: 1.0e-12}
+  units: {cut_in: m/s, cut_out: m/s, D: m, hub: m}
+  source:
+    type: published_table
+    ref: NREL/TP-5000-75698 (2020), Table 1
+    checked: cut-in 3 m/s, cut-out 25 m/s, rotor 240 m, hub 150 m in the NREL turbine archive and the IEAWindTask37 IEA-15-240-RWT repository description
+  hand_calculation: Values as published.
+
+- id: turbine-iea15-rotor-area
+  function: digitalmodel.wind_energy.power_curve:PowerCurve.rotor_area_m2
+  call: digitalmodel.wind_energy.power_curve:PowerCurve.rotor_area_m2
+  instance: {new: "digitalmodel.wind_energy.power_curve:PowerCurve.iea_15mw"}
+  expected: {A: 45238.934}
+  tolerance: {rel: 1.0e-7}
+  units: {A: m2}
+  source:
+    type: hand_calculation
+    ref: swept area pi D^2 / 4, D = 240 m (NREL/TP-5000-75698)
+  hand_calculation: pi x 120^2 = 45238.934 m2.
+
+- id: turbine-iea15-power-above-rated
+  function: digitalmodel.wind_energy.power_curve:PowerCurve.power
+  call: digitalmodel.wind_energy.power_curve:PowerCurve.power
+  instance: {new: "digitalmodel.wind_energy.power_curve:PowerCurve.iea_15mw"}
+  kwargs: {u: 20.0}
+  expected: {P: 15000.0}
+  tolerance: {rel: 1.0e-7}
+  units: {u: m/s, P: kW}
+  source:
+    type: published_table
+    ref: NREL/TP-5000-75698 (2020), rated power held from rated speed (10.6 m/s) to cut-out
+    checked: rated wind speed 10.6 m/s and 15 MW in the NREL turbine archive; 10.59 m/s in the report
+  hand_calculation: 20 m/s lies between rated speed and cut-out, so P = 15,000 kW.
+
+- id: turbine-iea15-power-below-cut-in
+  function: digitalmodel.wind_energy.power_curve:PowerCurve.power
+  call: digitalmodel.wind_energy.power_curve:PowerCurve.power
+  instance: {new: "digitalmodel.wind_energy.power_curve:PowerCurve.iea_15mw"}
+  kwargs: {u: 2.0}
+  expected: {P: 0.0}
+  tolerance: {abs: 1.0e-12}
+  units: {u: m/s, P: kW}
+  source:
+    type: published_table
+    ref: NREL/TP-5000-75698 (2020), cut-in 3 m/s
+    checked: as turbine-iea15-cut-in-cut-out
+  hand_calculation: 2 m/s < cut-in 3 m/s, so P = 0.
+
+- id: turbine-iea15-power-above-cut-out
+  function: digitalmodel.wind_energy.power_curve:PowerCurve.power
+  call: digitalmodel.wind_energy.power_curve:PowerCurve.power
+  instance: {new: "digitalmodel.wind_energy.power_curve:PowerCurve.iea_15mw"}
+  kwargs: {u: 26.0}
+  expected: {P: 0.0}
+  tolerance: {abs: 1.0e-12}
+  units: {u: m/s, P: kW}
+  source:
+    type: published_table
+    ref: NREL/TP-5000-75698 (2020), cut-out 25 m/s
+    checked: as turbine-iea15-cut-in-cut-out
+  hand_calculation: 26 m/s > cut-out 25 m/s, so the rotor is parked and P = 0.
+
+- id: turbine-iea15-power-numpy-int
+  function: digitalmodel.wind_energy.power_curve:PowerCurve.power
+  call: digitalmodel.wind_energy.power_curve:PowerCurve.power
+  instance: {new: "digitalmodel.wind_energy.power_curve:PowerCurve.iea_15mw"}
+  kwargs: {u: {np: int64, value: 25}}
+  expected: {P: 15000.0}
+  tolerance: {rel: 1.0e-7}
+  units: {u: m/s, P: kW}
+  source:
+    type: published_table
+    ref: NREL/TP-5000-75698 (2020); NumPy int64 speed exactly at cut-out
+    checked: as turbine-iea15-cut-in-cut-out
+  hand_calculation: 25 m/s is the last operating speed, P = 15,000 kW.
+
+- id: turbine-generic-cubic-8ms
+  function: digitalmodel.wind_energy.power_curve:PowerCurve.power
+  call: digitalmodel.wind_energy.power_curve:PowerCurve.power
+  instance: {new: "digitalmodel.wind_energy.power_curve:PowerCurve.generic", kwargs: {rated_kw: 5000.0, rotor_diameter_m: 126.0, hub_height_m: 90.0}}
+  kwargs: {u: 8.0}
+  expected: {P: 1759.6226}
+  tolerance: {rel: 1.0e-7}
+  units: {u: m/s, P: kW}
+  source:
+    type: textbook
+    ref: rotor power P = 0.5 rho A Cp U^3 (Manwell et al., Wind Energy Explained, 2nd ed., 3.2); Cp = 0.45, rho = 1.225 (generic curve inputs)
+  hand_calculation: 0.5 x 1.225 x (pi x 63^2 = 12468.981) x 0.45 x 512 / 1000 = 1759.6226 kW (8 m/s is a table point).
+
+- id: turbine-generic-thrust-8ms
+  function: digitalmodel.wind_energy.power_curve:PowerCurve.thrust_kn
+  call: digitalmodel.wind_energy.power_curve:PowerCurve.thrust_kn
+  instance: {new: "digitalmodel.wind_energy.power_curve:PowerCurve.generic", kwargs: {rated_kw: 5000.0, rotor_diameter_m: 126.0, hub_height_m: 90.0}}
+  kwargs: {u: 8.0}
+  expected: {T: 391.02725}
+  tolerance: {rel: 1.0e-7}
+  units: {u: m/s, T: kN}
+  source:
+    type: textbook
+    ref: rotor thrust T = 0.5 rho A Ct U^2 (Manwell et al., 3.2); Ct = 0.8 below rated (input)
+  hand_calculation: 0.5 x 1.225 x 12468.981 x 0.8 x 64 / 1000 = 391.02725 kN.
+
+- id: turbine-density-correction-8ms
+  function: digitalmodel.wind_energy.power_curve:PowerCurve.at_density
+  call: digitalmodel.wind_energy.power_curve:PowerCurve.at_density
+  instance: {new: "digitalmodel.wind_energy.power_curve:PowerCurve.generic", kwargs: {rated_kw: 5000.0, rotor_diameter_m: 126.0, hub_height_m: 90.0}}
+  kwargs: {rho: 1.1}
+  outputs: {P: power_kw.20}
+  expected: {P: 1580.0693}
+  tolerance: {rel: 1.0e-3}
+  units: {rho: kg/m3, P: kW}
+  source:
+    type: standard
+    ref: IEC 61400-12-1, air density normalisation V_n = V (rho / rho_0)^(1/3) (pitch regulated); applied to the Cp curve it gives P proportional to rho below rated
+    checked: the cube-root normalisation citing IEC 61400-12-1 in arXiv 2304.09835 and in the TU Delft repository study on density normalisation
+  hand_calculation: >-
+    Table point 20 is 3 + 20 x 0.25 = 8 m/s. P_site(8) = P_ref(8 x (1.1/1.225)^(1/3)) = 0.5 x 1.1 x A x 0.45 x 512 / 1000
+    = 1580.0693 kW. Tolerance 1e-3: the module re-tabulates by linear interpolation on 0.25 m/s steps (error about 4e-4 here).
+
+- id: turbine-density-correction-cut-in
+  function: digitalmodel.wind_energy.power_curve:PowerCurve.at_density
+  call: digitalmodel.wind_energy.power_curve:PowerCurve.at_density
+  instance: {new: "digitalmodel.wind_energy.power_curve:PowerCurve.generic", kwargs: {rated_kw: 5000.0, rotor_diameter_m: 126.0, hub_height_m: 90.0}}
+  kwargs: {rho: 1.1}
+  outputs: {P: power_kw.0}
+  expected: {P: 0.0}
+  tolerance: {abs: 1.0e-9}
+  units: {rho: kg/m3, P: kW}
+  source:
+    type: standard
+    ref: IEC 61400-12-1 density normalisation as turbine-density-correction-8ms, at the first table point (cut-in 3 m/s); the reference curve gives zero power below its first point (PowerCurve.power)
+    checked: as turbine-density-correction-8ms
+  hand_calculation: >-
+    P_site(3) = P_ref(3 x (1.1/1.225)^(1/3)) = P_ref(2.8943 m/s) = 0, because 2.8943 m/s is below the reference
+    cut-in of 3 m/s, where the reference curve is zero. The site turbine cuts in at 3 x (1.225/1.1)^(1/3) = 3.1094 m/s.
+    The unadjusted reference value at 3 m/s is 92.79 kW; the constant-Cp law at rho = 1.1 would give 83.32 kW.
+
+- id: turbine-density-correction-near-rated
+  function: digitalmodel.wind_energy.power_curve:PowerCurve.at_density
+  call: digitalmodel.wind_energy.power_curve:PowerCurve.at_density
+  instance: {new: "digitalmodel.wind_energy.power_curve:PowerCurve.generic", kwargs: {rated_kw: 5000.0, rotor_diameter_m: 126.0, hub_height_m: 90.0}}
+  kwargs: {rho: 1.1}
+  outputs: {P: power_kw.34}
+  expected: {P: 4693.5311}
+  tolerance: {rel: 1.0e-3}
+  units: {rho: kg/m3, P: kW}
+  source:
+    type: standard
+    ref: IEC 61400-12-1 density normalisation; rated speed rises from 11.331 to 11.745 m/s at rho = 1.1
+    checked: as turbine-density-correction-8ms
+  hand_calculation: >-
+    Table point 34 is 11.5 m/s. There the site turbine is below its rated speed (11.331 x (1.225/1.1)^(1/3) = 11.745 m/s), so
+    P = 0.5 x 1.1 x 12468.981 x 0.45 x 11.5^3 / 1000 = 4693.5311 kW (the reference curve gives 5000 kW).
+
+- id: turbine-aep-weibull-ramp
+  function: digitalmodel.wind_energy.power_curve:PowerCurve.aep_mwh_from_weibull
+  call: digitalmodel.wind_energy.power_curve:PowerCurve.aep_mwh_from_weibull
+  instance: {new: "digitalmodel.wind_energy.power_curve:PowerCurve", kwargs: {wind_speed: {array: [3.0, 25.0]}, power_kw: {array: [0.0, 22000.0]}, ct: {array: [0.8, 0.8]}, rotor_diameter_m: 100.0, hub_height_m: 80.0, rated_kw: 22000.0}}
+  kwargs: {weibull: {new: "digitalmodel.wind_energy.resource:Weibull", kwargs: {k: 2.0, A: 5.0}}}
+  expected: {AEP: 15377.015}
+  tolerance: {rel: 1.0e-3}
+  units: {weibull: "-", AEP: MWh}
+  source:
+    type: hand_calculation
+    ref: AEP = 8760 h x integral P(U) f(U) dU (IEC 61400-12-1 AEP definition; Manwell et al., 2.4); Rayleigh pdf k = 2
+  hand_calculation: >-
+    P = 1000 (U - 3) kW on [3, 25]. Integral (U - 3) f dU = -22 S(25) + integral_3^25 S dU with S = exp(-(U/5)^2)
+    = 0 + 5 (sqrt(pi)/2)(erf 5 - erf 0.6) = 1.7553670 m/s; AEP = 1000 x 1.7553670 x 8.76 = 15377.015 MWh.
+    Tolerance 1e-3 covers the module's trapezoid rule on 0.05 m/s steps.
+
+- id: turbine-aep-series
+  function: digitalmodel.wind_energy.power_curve:PowerCurve.aep_mwh_from_series
+  call: digitalmodel.wind_energy.power_curve:PowerCurve.aep_mwh_from_series
+  instance: {new: "digitalmodel.wind_energy.power_curve:PowerCurve", kwargs: {wind_speed: {array: [3.0, 25.0]}, power_kw: {array: [1000.0, 1000.0]}, ct: {array: [0.8, 0.8]}, rotor_diameter_m: 100.0, hub_height_m: 80.0}}
+  kwargs: {u_series: [0.0, 10.0, 30.0, .nan]}
+  expected: {AEP: 2920.0}
+  tolerance: {rel: 1.0e-12}
+  units: {u_series: m/s, AEP: MWh}
+  source:
+    type: hand_calculation
+    ref: mean power of the finite records times 8760 h
+  hand_calculation: Powers 0, 1000, 0 kW (NaN dropped); mean 333.33 kW; x 8760 / 1000 = 2920 MWh.
+
+# ===========================================================================
+# Wind resource statistics (wind_energy.resource)
+# ===========================================================================
+- id: resource-weibull-mean
+  function: digitalmodel.wind_energy.resource:Weibull.mean
+  call: digitalmodel.wind_energy.resource:Weibull.mean
+  instance: {new: "digitalmodel.wind_energy.resource:Weibull", kwargs: {k: 2.0, A: 10.0}}
+  expected: {mean: 8.8622693}
+  tolerance: {rel: 1.0e-7}
+  units: {mean: m/s}
+  source:
+    type: textbook
+    ref: Weibull mean A Gamma(1 + 1/k) (Manwell et al., Wind Energy Explained, 2nd ed., 2.4.3; IEC 61400-1 Rayleigh distribution for k = 2)
+  hand_calculation: 10 x Gamma(1.5) = 10 x 0.88622693 = 8.8622693 m/s.
+
+- id: resource-weibull-cdf
+  function: digitalmodel.wind_energy.resource:Weibull.cdf
+  call: digitalmodel.wind_energy.resource:Weibull.cdf
+  instance: {new: "digitalmodel.wind_energy.resource:Weibull", kwargs: {k: 2.0, A: 10.0}}
+  kwargs: {u: 10.0}
+  expected: {F: 0.63212056}
+  tolerance: {rel: 1.0e-7}
+  units: {u: m/s, F: "-"}
+  source:
+    type: textbook
+    ref: Weibull cdf 1 - exp(-(U/A)^k)
+  hand_calculation: 1 - exp(-1) = 0.63212056.
+
+- id: resource-weibull-moments-fit
+  function: digitalmodel.wind_energy.resource:fit_weibull_moments
+  call: digitalmodel.wind_energy.resource:fit_weibull_moments
+  kwargs: {speeds: [5.0, 15.0]}
+  outputs: {k: k, A: A}
+  expected: {k: 2.1013491, A: 11.290634}
+  tolerance: {rel: 1.0e-7}
+  units: {speeds: m/s, k: "-", A: m/s}
+  source:
+    type: hand_calculation
+    ref: method of moments, Gamma(1 + 2/k) / Gamma(1 + 1/k)^2 - 1 = (sigma / mean)^2 (Justus et al. 1978; Manwell et al., 2.4.3)
+  hand_calculation: >-
+    mean 10, population sigma 5, cv^2 = 0.25; Brent root k = 2.1013491; A = 10 / Gamma(1 + 1/2.1013491) = 11.290634 m/s.
+
+- id: resource-sector-frequencies
+  function: digitalmodel.wind_energy.resource:sector_frequencies
+  call: digitalmodel.wind_energy.resource:sector_frequencies
+  kwargs: {direction_deg: [0.0, 15.0, 30.0, 345.0, 359.0], n_sectors: 12}
+  outputs: {north: "0", next: "1", east: "3"}
+  expected: {north: 0.6, next: 0.4, east: 0.0}
+  tolerance: {abs: 1.0e-12}
+  units: {direction_deg: deg, n_sectors: "-", north: "-", next: "-", east: "-"}
+  source:
+    type: hand_calculation
+    ref: 30 deg sectors, sector 0 centred on north ([-15, 15) deg)
+  hand_calculation: 0, 345, 359 in sector 0 (3 of 5 = 0.6); 15 and 30 in sector 1 ([15, 45)), 0.4.
+
+# ===========================================================================
+# Levelised cost (wind_energy.costing; floating_wind.economics)
+# ===========================================================================
+- id: cost-lcoe-fcr-mcp-wind-lcoe
+  function: digitalmodel.wind_energy.costing:lcoe_fcr
+  call: digitalmodel.wind_energy.costing:lcoe_fcr
+  kwargs: {capex_usd_per_kw: 2940.0, opex_usd_per_kw_yr: 83.0, net_mwh_per_mw_yr: 3741.0, fcr: 0.074}
+  expected: {lcoe: 80.342155}
+  tolerance: {rel: 1.0e-7}
+  units: {capex_usd_per_kw: USD/kW, opex_usd_per_kw_yr: USD/kW/yr, net_mwh_per_mw_yr: MWh/MW/yr, fcr: 1/yr, lcoe: USD/MWh}
+  source:
+    type: standard
+    ref: NREL Cost of Wind Energy Review, LCOE = (FCR x CapEx + OpEx) / (AEP_net / 1000); inputs of the wind_lcoe MCP reference case (benchmarks/mcp_independent_check/cases.py)
+    checked: fixed-charge-rate LCOE form in the NREL SAM LCOE calculator and the NREL Cost of Wind Energy Review variable definitions (CapEx USD/kW, AEP MWh/MW)
+  hand_calculation: (0.074 x 2940 + 83) / 3.741 = (217.56 + 83) / 3.741 = 80.342155 USD/MWh.
+
+- id: cost-lcoe-fcr-zero-fcr
+  function: digitalmodel.wind_energy.costing:lcoe_fcr
+  call: digitalmodel.wind_energy.costing:lcoe_fcr
+  kwargs: {capex_usd_per_kw: 3000.0, opex_usd_per_kw_yr: 80.0, net_mwh_per_mw_yr: 4000.0, fcr: 0.0}
+  expected: {lcoe: 20.0}
+  tolerance: {rel: 1.0e-12}
+  units: {capex_usd_per_kw: USD/kW, opex_usd_per_kw_yr: USD/kW/yr, net_mwh_per_mw_yr: MWh/MW/yr, fcr: 1/yr, lcoe: USD/MWh}
+  source:
+    type: hand_calculation
+    ref: FCR method with no capital charge
+  hand_calculation: (0 + 80) / 4.0 = 20 USD/MWh.
+
+- id: cost-lcoe-fcr-numpy-int
+  function: digitalmodel.wind_energy.costing:lcoe_fcr
+  call: digitalmodel.wind_energy.costing:lcoe_fcr
+  kwargs: {capex_usd_per_kw: {np: int64, value: 2940}, opex_usd_per_kw_yr: {np: int64, value: 83}, net_mwh_per_mw_yr: {np: int64, value: 3741}, fcr: 0.074}
+  expected: {lcoe: 80.342155}
+  tolerance: {rel: 1.0e-7}
+  units: {capex_usd_per_kw: USD/kW, opex_usd_per_kw_yr: USD/kW/yr, net_mwh_per_mw_yr: MWh/MW/yr, fcr: 1/yr, lcoe: USD/MWh}
+  source:
+    type: hand_calculation
+    ref: as cost-lcoe-fcr-mcp-wind-lcoe with NumPy int64 inputs
+  hand_calculation: 80.342155 USD/MWh.
+
+- id: cost-lcoe-fcr-zero-energy-refused
+  function: digitalmodel.wind_energy.costing:lcoe_fcr
+  call: digitalmodel.wind_energy.costing:lcoe_fcr
+  kwargs: {capex_usd_per_kw: 2940.0, opex_usd_per_kw_yr: 83.0, net_mwh_per_mw_yr: 0.0, fcr: 0.074}
+  raises: ValueError
+  units: {capex_usd_per_kw: USD/kW, opex_usd_per_kw_yr: USD/kW/yr, net_mwh_per_mw_yr: MWh/MW/yr, fcr: 1/yr}
+  source:
+    type: hand_calculation
+    ref: division by zero energy
+  hand_calculation: Zero net energy has no levelised cost; the call shall refuse.
+
+- id: cost-lcoe-fcr-nan-refused
+  function: digitalmodel.wind_energy.costing:lcoe_fcr
+  call: digitalmodel.wind_energy.costing:lcoe_fcr
+  kwargs: {capex_usd_per_kw: .nan, opex_usd_per_kw_yr: 83.0, net_mwh_per_mw_yr: 3741.0, fcr: 0.074}
+  raises: ValueError
+  units: {capex_usd_per_kw: USD/kW, opex_usd_per_kw_yr: USD/kW/yr, net_mwh_per_mw_yr: MWh/MW/yr, fcr: 1/yr}
+  source:
+    type: hand_calculation
+    ref: input validation
+  hand_calculation: A NaN capital cost shall be refused.
+
+- id: cost-lcoe-discounted-crf
+  function: digitalmodel.wind_energy.costing:lcoe_discounted
+  call: digitalmodel.wind_energy.costing:lcoe_discounted
+  kwargs: {capex_usd_per_kw: 4000.0, opex_usd_per_kw_yr: 100.0, net_cf: 0.45, turbine_mw: 15.0, n_turbines: 1, rate: 0.06, life: 25}
+  expected: {lcoe: 104.74553}
+  tolerance: {rel: 1.0e-7}
+  units: {capex_usd_per_kw: USD/kW, opex_usd_per_kw_yr: USD/kW/yr, net_cf: "-", turbine_mw: MW, n_turbines: "-", rate: 1/yr, life: yr, lcoe: USD/MWh}
+  source:
+    type: textbook
+    ref: discounted LCOE with capital recovery factor CRF = d / (1 - (1 + d)^-N) (Short, Packey and Holt, NREL/TP-462-5173, 1995)
+  hand_calculation: >-
+    CRF(6 %, 25) = 0.06 / (1 - 1.06^-25) = 0.0782267; energy 0.45 x 8.76 = 3.942 MWh/kW/yr;
+    LCOE = (4000 x 0.0782267 + 100) / 3.942 = 104.74553 USD/MWh.
+
+- id: cost-floating-lcoe-escalation-decommissioning
+  function: digitalmodel.floating_wind.economics:compute_lcoe
+  call: digitalmodel.floating_wind.economics:compute_lcoe
+  kwargs:
+    econ:
+      new: "digitalmodel.floating_wind.economics:ProjectEconomics"
+      kwargs:
+        turbine_rating_mw: 15.0
+        turbine_count: 10
+        capacity_factor: 0.4
+        opex_per_kw_year: 100.0
+        decomex_per_kw: 200.0
+        financial: {new: "digitalmodel.floating_wind.economics:FinancialParameters", kwargs: {discount_rate: 0.06, inflation_rate: 0.02, design_life_years: 25}}
+        capex: {new: "digitalmodel.floating_wind.economics:CapexBreakdown", kwargs: {turbine: 4000.0, substructure: 0.0, mooring: 0.0, array_cable: 0.0, export_cable: 0.0, installation: 0.0, development: 0.0}}
+  outputs: {lcoe: lcoe_usd_per_mwh, capex_part: capex_per_mwh, aep: aep_mwh}
+  expected: {lcoe: 124.81788, capex_part: 89.299907, aep: 525600.0}
+  tolerance: {rel: 1.0e-7}
+  units: {econ: "-", lcoe: USD/MWh, capex_part: USD/MWh, aep: MWh}
+  source:
+    type: textbook
+    ref: discounted LCOE with a growing annuity for escalating OPEX, sum (1+i)^(t-1)/(1+d)^t = (1 - ((1+i)/(1+d))^N) / (d - i) (Brealey, Myers and Allen, Principles of Corporate Finance, growing annuity)
+  hand_calculation: >-
+    AF = (1 - 1.06^-25)/0.06 = 12.783356; GAF = (1 - (1.02/1.06)^25)/0.04 = 15.443526; E = 0.4 x 8.76 = 3.504 MWh/kW/yr;
+    LCOE = (4000 + 100 x 15.443526 + 200 x 1.06^-25) / (3.504 x 12.783356) = 124.81788 USD/MWh; capital part
+    4000 / 44.792880 = 89.299907; AEP = 150 MW x 8760 x 0.4 = 525,600 MWh.
+
+- id: cost-floating-base-case-wood
+  function: digitalmodel.floating_wind.economics:compute_lcoe
+  call: digitalmodel.floating_wind.economics:compute_lcoe
+  kwargs: {econ: {new: "digitalmodel.floating_wind.economics:base_case"}}
+  outputs: {lcoe: lcoe_usd_per_mwh}
+  expected: {lcoe: 184.0}
+  tolerance: {abs: 0.5}
+  units: {econ: "-", lcoe: USD/MWh}
+  assumed: true
+  source:
+    type: published_table
+    ref: Wood plc (Whooley), Translating oil and gas cost reduction experience into floating offshore wind (2021), base case 495 MW
+    checked: the Wood presentation and its TOTEX method were found; the 184 USD/MWh base-case value was not confirmed by two sources
+  hand_calculation: Published base case 184 USD/MWh.
+
+# ===========================================================================
+# Wake deficits (wind_energy.wake)
+# ===========================================================================
+- id: wake-jensen-5d
+  function: digitalmodel.wind_energy.wake:jensen_deficit
+  call: digitalmodel.wind_energy.wake:jensen_deficit
+  kwargs: {ct: 0.8, dx: 500.0, dr: 0.0, D: 100.0, k: 0.04}
+  expected: {deficit: 0.28203388}
+  tolerance: {rel: 1.0e-7}
+  units: {ct: "-", dx: m, dr: m, D: m, k: "-", deficit: "-"}
+  source:
+    type: textbook
+    ref: Katic, Hojstrup and Jensen (1986), EWEC; deficit (1 - sqrt(1 - Ct)) (D / (D + 2 k x))^2; k = 0.04 offshore
+    checked: the deficit form in a WES preprint (wes-2023-98) and the DTU WAsP wake model page (Katic et al. 1986; k = 0.04 offshore)
+  hand_calculation: (1 - sqrt(0.2)) x (100 / 140)^2 = 0.55278640 x 0.51020408 = 0.28203388.
+
+- id: wake-jensen-onshore-k
+  function: digitalmodel.wind_energy.wake:jensen_deficit
+  call: digitalmodel.wind_energy.wake:jensen_deficit
+  kwargs: {ct: 0.6, dx: 700.0, dr: 0.0, D: 126.0, k: 0.075}
+  expected: {deficit: 0.10935207}
+  tolerance: {rel: 1.0e-7}
+  units: {ct: "-", dx: m, dr: m, D: m, k: "-", deficit: "-"}
+  source:
+    type: textbook
+    ref: Katic et al. (1986); WAsP default k = 0.075 onshore
+    checked: as wake-jensen-5d
+  hand_calculation: (1 - sqrt(0.4)) x (126 / (126 + 105))^2 = 0.36754447 x 0.29752066 = 0.10935207.
+
+- id: wake-jensen-upstream
+  function: digitalmodel.wind_energy.wake:jensen_deficit
+  call: digitalmodel.wind_energy.wake:jensen_deficit
+  kwargs: {ct: 0.8, dx: -500.0, dr: 0.0, D: 100.0, k: 0.04}
+  expected: {deficit: 0.0}
+  tolerance: {abs: 1.0e-12}
+  units: {ct: "-", dx: m, dr: m, D: m, k: "-", deficit: "-"}
+  source:
+    type: hand_calculation
+    ref: a wake acts only downstream
+  hand_calculation: dx < 0, deficit 0.
+
+- id: wake-gaussian-10d-rotor-average
+  function: digitalmodel.wind_energy.wake:gaussian_deficit
+  call: digitalmodel.wind_energy.wake:gaussian_deficit
+  kwargs: {ct: 0.8, dx: 1000.0, dr: 0.0, D: 100.0, k: 0.04}
+  expected: {deficit: 0.10798175}
+  tolerance: {rel: 1.0e-3}
+  units: {ct: "-", dx: m, dr: m, D: m, k: "-", deficit: "-"}
+  source:
+    type: textbook
+    ref: Bastankhah and Porte-Agel (2014), Renewable Energy 70, 116-123, Eqs. for C, beta, epsilon and sigma/D = k x/D + epsilon
+  hand_calculation: >-
+    beta = 0.5 (1 + 0.4472136)/0.4472136 = 1.6180340; eps = 0.2 sqrt(beta) = 0.2544039; sigma/D = 0.4 + 0.2544039 = 0.6544039;
+    C = 1 - sqrt(1 - 0.8/(8 x 0.4282444)) = 0.12450669; rotor-disc average of exp(-r^2/2 sigma^2) on the centreline
+    = (2 sigma^2/R^2)(1 - exp(-R^2/2 sigma^2)) = 0.8673070 (R = 50, sigma = 65.44039); deficit = 0.10798175.
+    Tolerance 1e-3 covers the module's 32-point rotor quadrature.
+
+- id: wake-overlap-lens
+  function: digitalmodel.wind_energy.wake:circle_overlap_fraction
+  call: digitalmodel.wind_energy.wake:circle_overlap_fraction
+  kwargs: {r_wake: 1.0, r_rotor: 1.0, d: 1.0}
+  expected: {fraction: 0.39100222}
+  tolerance: {rel: 1.0e-7}
+  units: {r_wake: m, r_rotor: m, d: m, fraction: "-"}
+  source:
+    type: textbook
+    ref: lens area of two equal circles, 2 r^2 acos(d/2r) - (d/2) sqrt(4 r^2 - d^2)
+  hand_calculation: (2 x 1.0471976 - 0.5 x 1.7320508) / pi = 1.2283697 / 3.1415927 = 0.39100222.
+
+- id: wake-overlap-disjoint
+  function: digitalmodel.wind_energy.wake:circle_overlap_fraction
+  call: digitalmodel.wind_energy.wake:circle_overlap_fraction
+  kwargs: {r_wake: 1.0, r_rotor: 1.0, d: 2.0}
+  expected: {fraction: 0.0}
+  tolerance: {abs: 1.0e-12}
+  units: {r_wake: m, r_rotor: m, d: m, fraction: "-"}
+  source:
+    type: hand_calculation
+    ref: tangent circles share no area
+  hand_calculation: d = r_wake + r_rotor, overlap 0.
+
+# ===========================================================================
+# Wind-assisted propulsion (wind_propulsion.aero)
+# ===========================================================================
+- id: propulsion-apparent-wind-beam
+  function: digitalmodel.wind_propulsion.aero:apparent_wind
+  call: digitalmodel.wind_propulsion.aero:apparent_wind
+  kwargs: {ship_speed_mps: 10.0, tws_mps: 10.0, twa_deg: 90.0}
+  outputs: {aws: speed_mps, awa: angle_deg}
+  expected: {aws: 14.142136, awa: 45.0}
+  tolerance: {rel: 1.0e-7}
+  units: {ship_speed_mps: m/s, tws_mps: m/s, twa_deg: deg, aws: m/s, awa: deg}
+  source:
+    type: textbook
+    ref: apparent wind velocity triangle (MEPC.1/Circ.896, 2.4.3.1.4; Marchaj, Aero-Hydrodynamics of Sailing)
+  hand_calculation: u = 10 + 10 cos 90 = 10, v = 10; AWS = 14.142136, AWA = atan2(10, 10) = 45 deg.
+
+- id: propulsion-apparent-wind-port
+  function: digitalmodel.wind_propulsion.aero:apparent_wind
+  call: digitalmodel.wind_propulsion.aero:apparent_wind
+  kwargs: {ship_speed_mps: 5.0, tws_mps: 10.0, twa_deg: -90.0}
+  outputs: {aws: speed_mps, awa: angle_deg}
+  expected: {aws: 11.180340, awa: 63.434949}
+  tolerance: {rel: 1.0e-7}
+  units: {ship_speed_mps: m/s, tws_mps: m/s, twa_deg: deg, aws: m/s, awa: deg}
+  source:
+    type: textbook
+    ref: velocity triangle; port and starboard folded by symmetry
+  hand_calculation: u = 5, v = 10; AWS = sqrt(125) = 11.180340; AWA = atan2(10, 5) = 63.434949 deg.
+
+- id: propulsion-apparent-wind-60deg
+  function: digitalmodel.wind_propulsion.aero:apparent_wind
+  call: digitalmodel.wind_propulsion.aero:apparent_wind
+  kwargs: {ship_speed_mps: 8.0, tws_mps: 12.0, twa_deg: 60.0}
+  outputs: {aws: speed_mps, awa: angle_deg}
+  expected: {aws: 17.435596, awa: 36.586776}
+  tolerance: {rel: 1.0e-7}
+  units: {ship_speed_mps: m/s, tws_mps: m/s, twa_deg: deg, aws: m/s, awa: deg}
+  source:
+    type: textbook
+    ref: velocity triangle
+  hand_calculation: u = 8 + 12 x 0.5 = 14, v = 12 x 0.8660254 = 10.392305; AWS = 17.435596; AWA = 36.586776 deg.
+
+- id: propulsion-apparent-wind-following
+  function: digitalmodel.wind_propulsion.aero:apparent_wind
+  call: digitalmodel.wind_propulsion.aero:apparent_wind
+  kwargs: {ship_speed_mps: 6.0, tws_mps: 10.0, twa_deg: 180.0}
+  outputs: {aws: speed_mps, awa: angle_deg}
+  expected: {aws: 4.0, awa: 180.0}
+  tolerance: {rel: 1.0e-7}
+  units: {ship_speed_mps: m/s, tws_mps: m/s, twa_deg: deg, aws: m/s, awa: deg}
+  source:
+    type: textbook
+    ref: velocity triangle, wind from astern
+  hand_calculation: u = 6 - 10 = -4, v = 0; AWS = 4, AWA = 180 deg.
+
+- id: propulsion-wind-at-height-40m
+  function: digitalmodel.wind_propulsion.aero:wind_at_height
+  call: digitalmodel.wind_propulsion.aero:wind_at_height
+  kwargs: {v10_mps: 10.0, z_m: 40.0}
+  expected: {v: 11.665290}
+  tolerance: {rel: 1.0e-7}
+  units: {v10_mps: m/s, z_m: m, v: m/s}
+  source:
+    type: standard
+    ref: MEPC.1/Circ.896 (14 Dec 2021), 2.4.3.1.3, power law from 10 m with exponent 1/9
+    checked: exponent 1/9 from the 10 m wind in MEPC 81/INF.40 (RINA and IWSA review of Circ.896) and the ClassNK technical journal paper on EEDI verification of wind-assisted propulsion
+  hand_calculation: 10 x 4^(1/9) = 10 x 1.1665290 = 11.665290 m/s.
+
+- id: propulsion-wind-at-height-cap
+  function: digitalmodel.wind_propulsion.aero:wind_at_height
+  call: digitalmodel.wind_propulsion.aero:wind_at_height
+  kwargs: {v10_mps: 10.0, z_m: 400.0}
+  expected: {v: 14.592328}
+  tolerance: {rel: 1.0e-7}
+  units: {v10_mps: m/s, z_m: m, v: m/s}
+  assumed: true
+  source:
+    type: standard
+    ref: MEPC.1/Circ.896, 2.4.3.1.3, wind held constant above 300 m (module constant Z_CAP_CIRC896)
+    checked: the 300 m cap was not confirmed by two sources
+  hand_calculation: 10 x 30^(1/9) = 14.592328 m/s.
+
+- id: propulsion-force-from-cfx
+  function: digitalmodel.wind_propulsion.aero:force_from_coefficient
+  call: digitalmodel.wind_propulsion.aero:force_from_coefficient
+  kwargs: {coefficient: 1.5, aws_mps: 12.0, area_m2: 500.0}
+  expected: {F: 66150.0}
+  tolerance: {rel: 1.0e-12}
+  units: {coefficient: "-", aws_mps: m/s, area_m2: m2, F: N}
+  source:
+    type: standard
+    ref: MEPC.1/Circ.896, 2.4.3.1.6, F = CFx 0.5 rho Vk^2 A with rho = 1.225 kg/m3
+    checked: force form F = C 0.5 rho v^2 A as loads-pressure-40ms; rho = 1.225 kg/m3 as atmos-density-isa-sea-level
+  hand_calculation: 1.5 x 0.5 x 1.225 x 144 x 500 = 66150 N.
+
+- id: propulsion-heel-angle
+  function: digitalmodel.wind_propulsion.aero:heel_angle_deg
+  call: digitalmodel.wind_propulsion.aero:heel_angle_deg
+  kwargs: {heel_moment_nm: 1.0e+6, displacement_t: 10000.0, gm_m: 1.0}
+  expected: {phi: 0.58426448}
+  tolerance: {rel: 1.0e-7}
+  units: {heel_moment_nm: N m, displacement_t: t, gm_m: m, phi: deg}
+  source:
+    type: textbook
+    ref: small-angle righting moment Delta g GM sin(phi) (Rawson and Tupper, Basic Ship Theory, Ch. 4)
+  hand_calculation: sin(phi) = 1e6 / (1e7 x 9.80665 x 1) = 0.010197162; phi = 0.58426448 deg.
+
+- id: propulsion-sail-forces-60deg
+  function: digitalmodel.wind_propulsion.aero:sail_forces
+  call: digitalmodel.wind_propulsion.aero:sail_forces
+  kwargs:
+    rig:
+      new: "digitalmodel.wind_propulsion.aero:Rig"
+      kwargs:
+        rig_type: wing_sail
+        area_m2: 300.0
+        z_ref_m: 30.0
+        heel_lever_m: 20.0
+        coefficients:
+          new: "digitalmodel.wind_propulsion.aero:AngleCoefficients"
+          kwargs:
+            awa_deg: [0.0, 180.0]
+            cl: [1.2, 1.2]
+            cd: [0.2, 0.2]
+            source: {new: "digitalmodel.wind_propulsion.sources:Source", kwargs: {document: benchmark constant polar, locator: cases.yaml}}
+    aws_mps: 10.0
+    awa_deg: 60.0
+  outputs: {X: thrust_n, Y: side_force_n, M: heel_moment_nm}
+  expected: {X: 17258.360, Y: 14207.643, M: 284152.87}
+  tolerance: {rel: 1.0e-7}
+  units: {rig: "-", aws_mps: m/s, awa_deg: deg, X: N, Y: N, M: N m}
+  source:
+    type: standard
+    ref: MEPC.1/Circ.896, 2.4.2, thrust X = L sin(AWA) - D cos(AWA); side force Y = L cos(AWA) + D sin(AWA)
+  hand_calculation: >-
+    q A = 0.5 x 1.225 x 100 x 300 = 18375 N; X = 18375 (1.2 x 0.8660254 - 0.2 x 0.5) = 17258.360 N;
+    Y = 18375 (1.2 x 0.5 + 0.2 x 0.8660254) = 14207.643 N; M = 20 Y = 284152.87 N m.
+
+# ===========================================================================
+# Tube and cable helpers (wind.tubular_vortex, wind.cable_vibration)
+# ===========================================================================
+- id: tube-second-moment
+  function: digitalmodel.wind.tubular_vortex:tube_second_moment
+  call: digitalmodel.wind.tubular_vortex:tube_second_moment
+  kwargs: {diameter: 0.5, wall: 0.01}
+  expected: {I: 4.6219897e-4}
+  tolerance: {rel: 1.0e-7}
+  units: {diameter: m, wall: m, I: m4}
+  source:
+    type: textbook
+    ref: I = pi (D^4 - d^4) / 64 (Roark's Formulas for Stress and Strain, Table A.1)
+  hand_calculation: pi / 64 x (0.0625 - 0.48^4 = 0.05308416) = 4.6219897e-4 m4.
+
+- id: tube-cantilever-frequency
+  function: digitalmodel.wind.tubular_vortex:beam_natural_frequency
+  call: digitalmodel.wind.tubular_vortex:beam_natural_frequency
+  kwargs: {eigenvalue: 3.5160150, length: 10.0, bending_stiffness: 9.7061784e+7, mass_per_length: 120.84136}
+  expected: {fn: 5.0151876}
+  tolerance: {rel: 1.0e-6}
+  units: {eigenvalue: "-", length: m, bending_stiffness: N m2, mass_per_length: kg/m, fn: Hz}
+  source:
+    type: textbook
+    ref: Blevins, Formulas for Natural Frequency and Mode Shape (1979), Table 8-1, cantilever (beta1 L)^2 = 1.875104^2
+  hand_calculation: >-
+    EI = 2.1e11 x 4.6219897e-4 = 9.7061784e7 N m2; m = 7850 x 0.015393804 = 120.84136 kg/m;
+    fn = 3.5160150 / (2 pi x 100) x sqrt(9.7061784e7 / 120.84136) = 5.0151876 Hz.
+
+- id: cable-scruton-fhwa
+  function: digitalmodel.wind.cable_vibration:cable_scruton_number
+  call: digitalmodel.wind.cable_vibration:cable_scruton_number
+  kwargs: {mass_per_length: 100.0, damping_ratio: 0.005, air_density: 1.25, diameter: 0.2}
+  expected: {Sc: 10.0}
+  tolerance: {rel: 1.0e-12}
+  units: {mass_per_length: kg/m, damping_ratio: "-", air_density: kg/m3, diameter: m, Sc: "-"}
+  source:
+    type: standard
+    ref: FHWA-HRT-05-083 (2007), Wind-Induced Vibration of Stay Cables, Ch. 4, Scruton number m zeta / (rho D^2), guideline Sc > 10
+    checked: m zeta / (rho D^2) and the Sc > 10 guideline in FHWA-HRT-05-083 chapters 3 and 4 and the FHWA-HRT-05-084 tech brief
+  hand_calculation: 100 x 0.005 / (1.25 x 0.04) = 10.0.
+
+- id: cable-scruton-nan-refused
+  function: digitalmodel.wind.cable_vibration:cable_scruton_number
+  call: digitalmodel.wind.cable_vibration:cable_scruton_number
+  kwargs: {mass_per_length: .nan, damping_ratio: 0.005, air_density: 1.25, diameter: 0.2}
+  raises: ValueError
+  units: {mass_per_length: kg/m, damping_ratio: "-", air_density: kg/m3, diameter: m}
+  source:
+    type: hand_calculation
+    ref: input validation
+  hand_calculation: A NaN mass shall be refused.
