@@ -16,15 +16,16 @@ Packet (consistent units, e.g. mm / MPa); unknown keys are rejected::
                      default 0, must not exceed internal_pressure),
                      optional "resistance_factors": {check_name: gamma_m *
                      gamma_SC for that check, >= 1},
-                     optional "submitted": {check_name: ratio}}],
+                     optional "submitted": {check_name: ratio >= 0}}],
      optional "tolerance": relative discrepancy limit, default 0.01}
 
 Check names are ``pressure_containment`` and ``collapse``. Each check takes its
 own resistance factor because the code's factors differ between the two
 (e.g. gamma_m * gamma_SC, medium class: containment 1.15 x 1.138, collapse
-1.15 x 1.14). A check without a factor is computed with 1.0 and reported as an
-unfactored screen, never as a code pass. Capacities are the characteristic
-resistances of ``dnv_os_f101``; the clause references follow that module and
+1.15 x 1.14). A check without a factor, or with one below the lowest code value
+(CODE_MINIMUM_FACTORS), is reported as an unfactored screen, never as a code
+pass; its utilisation uses the supplied factor or 1.0. Capacities are the
+characteristic resistances of ``dnv_os_f101``; the clause references follow that module and
 are not verified against the licensed text, which the output states.
 """
 
@@ -35,6 +36,7 @@ from numbers import Real
 from typing import Any
 
 from digitalmodel.code_checks.dnv_os_f101 import (
+    MINIMUM_OVALITY,
     collapse_pressure,
     pressure_containment_resistance,
 )
@@ -53,6 +55,11 @@ _PIPE_KEYS = {"diameter", "t", "SMYS", "Fu", "E", "ovality", "poisson_ratio",
 _CASE_KEYS = {"name", "internal_pressure", "external_pressure",
               "min_internal_pressure", "resistance_factors", "submitted"}  # fmt: skip
 FACTORED, SCREEN = "factored code check", "unfactored screen"
+# Lowest gamma_m * gamma_SC per check at ULS (gamma_m = 1.15, low safety class):
+# containment 1.15 x 1.046 = 1.2029, collapse 1.15 x 1.04 = 1.196. A supplied
+# factor below this cannot be a code check of any safety class, so the row stays
+# a screen and code_pass stays None; its own utilisation and passes are kept.
+CODE_MINIMUM_FACTORS = {"pressure_containment": 1.2029, "collapse": 1.196}
 
 
 def _number(value: Any, name: str, *, positive: bool = False,
@@ -98,14 +105,22 @@ def _per_check(case: dict, key: str, name: str, **kwargs: Any) -> dict[str, floa
 
 def _row(case, check, demand, capacity, factor, declared, tol) -> dict[str, Any]:
     gamma = 1.0 if factor is None else factor
-    utilization = gamma * demand / capacity
+    # Divide first: gamma * demand can overflow when the ratio itself is finite.
+    utilization = gamma * (demand / capacity)
+    if not math.isfinite(utilization):
+        raise ValueError(
+            f"{case}.{check} utilisation is not representable "
+            f"({gamma} x {demand} / {capacity})"
+        )
+    minimum = CODE_MINIMUM_FACTORS[check]
+    factored = factor is not None and factor >= minimum
     delta = discrepancy = None
     if declared is not None:
         delta = declared - utilization
         discrepancy = abs(delta) > tol * max(abs(utilization), 1e-12)
     return dict(case=case, check=check, demand=demand, capacity=capacity,
-                resistance_factor=gamma,
-                basis=SCREEN if factor is None else FACTORED,
+                resistance_factor=gamma, code_minimum_factor=minimum,
+                basis=FACTORED if factored else SCREEN,
                 utilization=utilization, passes=utilization <= 1.0,
                 submitted=declared, delta=delta, discrepancy=discrepancy,
                 reference=_REFERENCES[check])  # fmt: skip
@@ -130,7 +145,10 @@ def run_appraisal(packet: dict) -> dict[str, Any]:
     f_y = _field(pipe, "SMYS", "pipe", positive=True)
     f_u = _field(pipe, "Fu", "pipe", positive=True)
     e = _field(pipe, "E", "pipe", positive=True)
-    ovality = _number(pipe.get("ovality", 0.005), "pipe.ovality")
+    ovality_input = _number(pipe.get("ovality", MINIMUM_OVALITY), "pipe.ovality",
+                            minimum=0.0)  # fmt: skip
+    # The solver floors ovality at the code minimum; report the value it used.
+    ovality = max(ovality_input, MINIMUM_OVALITY)
     nu = _number(pipe.get("poisson_ratio", 0.3), "pipe.poisson_ratio")
     alpha_fab = _number(pipe.get("alpha_fab", 1.0), "pipe.alpha_fab", positive=True)
     tolerance = _number(packet.get("tolerance", 0.01), "tolerance", positive=True)
@@ -156,13 +174,17 @@ def run_appraisal(packet: dict) -> dict[str, Any]:
                 f"({p_i}); the case itself reaches a lower internal pressure"
             )
         factors = _per_check(case, "resistance_factors", name, minimum=1.0)
-        submitted = _per_check(case, "submitted", name)
+        submitted = _per_check(case, "submitted", name, minimum=0.0)
         parsed.append((name, p_i, p_e, p_min, factors, submitted))
 
     p_b = pressure_containment_resistance(d, t, f_y, f_u)
     p_c = collapse_pressure(
         d, t, f_y, e, ovality=ovality, poisson_ratio=nu, alpha_fab=alpha_fab
     )
+    for label, capacity in (("pressure containment", p_b), ("collapse", p_c)):
+        if not (math.isfinite(capacity) and capacity > 0.0):
+            raise ValueError(f"{label} capacity must be finite and positive, "
+                             f"got {capacity!r}")  # fmt: skip
     rows = []
     for name, p_i, p_e, p_min, factors, submitted in parsed:
         for check, demand, capacity in (
@@ -202,6 +224,7 @@ def run_appraisal(packet: dict) -> dict[str, Any]:
             "assumptions": {
                 "fy": "SMYS used unadjusted (no derating, no alpha_U)",
                 "ovality": ovality,
+                "ovality_input": ovality_input,
                 "alpha_fab": alpha_fab,
                 "poisson_ratio": nu,
             },

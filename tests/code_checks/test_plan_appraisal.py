@@ -17,7 +17,7 @@ from digitalmodel.code_checks.plan_appraisal import run_appraisal
 # Pb = (2 t / (D - t)) * min(fy, fu/1.15) * 2/sqrt(3); D=500, t=20, fy=450
 PB = (2.0 * 20.0 / 480.0) * 450.0 * (2.0 / math.sqrt(3.0))
 # Pel = 2 E (t/D)^3 / (1 - nu^2) = 2*207000*0.04^3/0.91 = 29.11648352
-# Pp = fy * 2t/D = 450 * 0.04 = 36; f0 = 0.005, D/t = 25.
+# Pp = fy * 2t/D = 450 * 0.08 = 36; f0 = 0.005, D/t = 25.
 # Smallest root on [0, Pel] of (x - Pel)(x^2 - Pp^2) - x Pel Pp f0 D/t.
 PC = 24.50173434
 
@@ -268,3 +268,105 @@ def test_output_states_basis_and_unverified_clauses():
     assert basis["assumptions"]["alpha_fab"] == 1.0
     assert all("not verified" in r["reference"] for r in result["checks"])
     json.dumps(result)
+
+
+# --- second-reader round 2 -------------------------------------------------
+
+
+@pytest.mark.parametrize("factors", [
+    None,
+    {"pressure_containment": 1, "collapse": 1},
+    {"pressure_containment": np.int64(1), "collapse": np.int32(1)},
+    {"pressure_containment": 1.2029, "collapse": 1.195},
+])  # fmt: skip
+def test_factors_below_code_minimum_are_not_a_code_pass(factors):
+    # 22 / 24.50173434 = 0.897896 passes as supplied, but the lowest ULS
+    # collapse factor 1.15 x 1.04 = 1.196 gives 26.312 / Pc = 1.073883, fail.
+    case = {"internal_pressure": 0, "external_pressure": 22}
+    if factors is not None:
+        case["resistance_factors"] = factors
+    result = run_appraisal(_packet(**case))
+    assert result["passes"] is bool(factors is None or factors["collapse"] <= 1)
+    assert result["code_pass"] is None
+    assert result["basis"] == "unfactored screen"
+    assert _row(result, "collapse")["basis"] == "unfactored screen"
+
+
+def test_lowest_code_factors_give_a_factored_code_fail():
+    case = {"internal_pressure": 0, "external_pressure": 22,
+            "resistance_factors": {"pressure_containment": 1.2029,
+                                   "collapse": 1.196}}  # fmt: skip
+    result = run_appraisal(_packet(**case))
+    assert _row(result, "collapse")["utilization"] == pytest.approx(1.0738832, abs=1e-7)
+    assert result["basis"] == "factored code check"
+    assert result["code_pass"] is False
+
+
+def test_code_minimum_factors_are_reported():
+    result = run_appraisal(_packet())
+    assert _row(result, "collapse")["code_minimum_factor"] == 1.196
+    assert _row(result, "pressure_containment")["code_minimum_factor"] == 1.2029
+
+
+@pytest.mark.parametrize("ovality, effective, pc", [
+    (0.001, 0.005, 24.50173434),
+    (0, 0.005, 24.50173434),
+    (np.float32(0.004), 0.005, 24.50173434),
+    (np.int32(0), 0.005, 24.50173434),
+    (0.005, 0.005, 24.50173434),
+])  # fmt: skip
+def test_reported_ovality_is_the_value_the_solver_used(ovality, effective, pc):
+    # Pc at the raw 0.001 would be 27.73648153 (bisection); the solver floors
+    # to 0.005, so the report must say 0.005 and keep the input separately.
+    packet = _packet()
+    packet["pipe"]["ovality"] = ovality
+    result = run_appraisal(packet)
+    assumptions = result["calculation_basis"]["assumptions"]
+    assert assumptions["ovality"] == effective
+    assert assumptions["ovality_input"] == pytest.approx(float(ovality))
+    assert _row(result, "collapse")["capacity"] == pytest.approx(pc, abs=1e-8)
+    json.dumps(result)
+
+
+@pytest.mark.parametrize("value", [-0.001, float("nan"), None, "0.01"])
+def test_bad_ovality_rejected_by_name(value):
+    packet = _packet()
+    packet["pipe"]["ovality"] = value
+    with pytest.raises(ValueError, match="pipe.ovality"):
+        run_appraisal(packet)
+
+
+def test_large_finite_inputs_cannot_report_agreement():
+    # Correct ratio 2 x (1e308 / 43.30127019) = 4.61880215e306; multiplying
+    # first gives inf and inf > inf would hide the discrepancy.
+    result = run_appraisal(
+        _packet(internal_pressure=1e308,
+                resistance_factors={"pressure_containment": 2},
+                submitted={"pressure_containment": 0})
+    )  # fmt: skip
+    row = _row(result, "pressure_containment")
+    assert row["utilization"] == pytest.approx(4.61880215e306, rel=1e-8)
+    assert row["discrepancy"] is True
+    assert result["submission_agrees"] is False
+    assert result["passes"] is False
+
+
+def test_unrepresentable_utilisation_rejected():
+    with pytest.raises(ValueError, match="utilisation"):
+        run_appraisal(
+            _packet(internal_pressure=1.7e308,
+                    resistance_factors={"pressure_containment": 1e10})
+        )  # fmt: skip
+
+
+def test_non_finite_capacity_rejected():
+    packet = _packet()
+    packet["pipe"]["E"] = 1e308  # Pel = 2 E (t/D)^3 overflows to inf
+    with pytest.raises(ValueError, match="capacity|finite"):
+        run_appraisal(packet)
+
+
+@pytest.mark.parametrize("value", [-1, np.int32(-1), -1e-9])
+def test_negative_submitted_ratio_rejected(value):
+    with pytest.raises(ValueError, match="submitted"):
+        run_appraisal(_packet(submitted={"collapse": value}))
