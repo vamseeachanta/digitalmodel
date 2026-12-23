@@ -121,3 +121,48 @@ def test_rstreng_single_full_depth_sample_stays_continuous():
 def test_rstreng_fully_missing_depth_column_refused():
     with pytest.raises(ValueError):
         rstreng_effective_area(24, 0.5, [0, 5, 10], [math.nan] * 3, 52000)
+
+
+# Round 3: a window whose samples are all just shallower than the wall must not
+# round up to A/A0 = 1 through cancellation in the prefix-sum difference.
+_D_NEAR = 0.499999999999
+# 50-digit reference from the float inputs: r = d/t = 0.999999999998,
+# L = 10.0001 - 10 = 9.999999999976694e-05 in, M = 1.0000000002614583,
+# Pf = 2(62000)(0.5)/24 (1 - r)/(1 - r/M) = 19.6105136454 psi.
+_PF_NEAR = 19.6105136454
+
+
+def test_rstreng_near_full_partial_window_not_rounded_to_zero():
+    a = rstreng_effective_area(24, 0.5, [0, 10, 10.0001], [0.4, _D_NEAR, _D_NEAR],
+                               52000, maop_psi=100)
+    b = rstreng_effective_area(24, 0.5, [10, 10.0001], [_D_NEAR, _D_NEAR], 52000,
+                               maop_psi=100)
+    assert a.details["critical_segment"] == (1, 2)
+    assert a.area_ratio < 1
+    assert abs(a.failure_pressure_psi - b.failure_pressure_psi) < 0.001
+    assert a.failure_pressure_psi == pytest.approx(_PF_NEAR, abs=1e-6)
+    assert b.failure_pressure_psi == pytest.approx(_PF_NEAR, abs=1e-6)
+    assert a.acceptable is False and b.acceptable is False
+
+
+def test_rstreng_near_full_partial_window_numpy_int32_positions():
+    x = np.array([0, 10, 20], dtype=np.int32)
+    d = np.array([0.4, _D_NEAR, _D_NEAR])
+    r = rstreng_effective_area(np.int32(24), 0.5, x, d, np.int32(52000))
+    # Window (1, 2), L = 10 in: rem = (t - d)/t = 1.999955756559757e-12 from the
+    # float inputs, z = 100/12, M = 2.448426365, P0 = 2583.333333 psi;
+    # Pf = P0 rem M/((M - 1) + rem) = 8.73e-9 psi, small and positive.  The
+    # prefix sum happens to be accurate here; this pins the near-full branch.
+    z = 100 / 12
+    M = math.sqrt(1 + 0.6275 * z - 0.003375 * z * z)
+    rem = (0.5 - _D_NEAR) / 0.5
+    expected = 2 * 62000 * 0.5 / 24 * rem * M / ((M - 1) + rem)
+    assert r.details["critical_segment"] == (1, 2)
+    assert r.area_ratio < 1.0
+    assert r.failure_pressure_psi == pytest.approx(expected, rel=1e-9)
+
+
+def test_rstreng_near_full_nan_in_window_refused():
+    with pytest.raises(ValueError):
+        rstreng_effective_area(24, 0.5, [0, 10, 10.0001], [0.4, _D_NEAR, math.nan],
+                               52000)

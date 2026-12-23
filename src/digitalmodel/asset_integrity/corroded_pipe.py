@@ -128,6 +128,28 @@ def _failure_pressure(flow: float, t: float, D: float, ar: float, M: float) -> f
     return (2.0 * flow * t / D) * (1.0 - ar) / (1.0 - ar / M)
 
 
+def _folias_modified_minus_one(z: float) -> float:
+    """``folias_modified(z) - 1`` without cancellation for short windows."""
+    if z <= 50.0:
+        q = 0.6275 * z - 0.003375 * z * z
+        return q / (math.sqrt(1.0 + q) + 1.0)
+    return 0.032 * z + 2.3
+
+
+def _failure_pressure_remaining(flow: float, t: float, D: float, rem: float,
+                                M: float, z: float) -> float:
+    """:func:`_failure_pressure` written with the remaining fraction ``1 - A/A0``.
+
+    (1 - ar)/(1 - ar/M) = rem M / ((M - 1) + rem).  Used near full loss, where
+    forming ``ar`` first and subtracting it from 1 loses the small ``rem``.
+    ``M - 1`` is taken from :func:`_folias_modified_minus_one` so that a short
+    window (M -> 1) does not lose it either.
+    """
+    if rem <= 0.0:
+        return 0.0
+    return (2.0 * flow * t / D) * rem * M / (_folias_modified_minus_one(z) + rem)
+
+
 def _finalise(method, pf, intact, flow, M, ar, *, maop_psi, safety_factor, details,
               d_over_t=None):
     _validate_demand(maop_psi, safety_factor)
@@ -250,6 +272,11 @@ def modified_b31g(
     )
 
 
+# Above this prefix-sum A/A0 an RSTRENG window is re-integrated from the wall
+# ligaments (#6035); below it the cancellation error is negligible.
+_NEAR_FULL_LOSS = 0.99
+
+
 def rstreng_effective_area(
     D: float, t: float, positions_in: Sequence[float], depths_in: Sequence[float],
     smys_psi: float, *, maop_psi: Optional[float] = None,
@@ -285,10 +312,13 @@ def rstreng_effective_area(
     # Prefix trapezoidal integral of metal-loss depth for O(1) sub-segment area.
     seg = np.diff(x) * 0.5 * (d[:-1] + d[1:])           # area of each interval
     cum = np.concatenate(([0.0], np.cumsum(seg)))        # cum[k] = area up to x[k]
-    # #6035: a window whose every sample is at full depth has A/A0 = 1 exactly.
-    # Prefix differences of ``cum`` can round it to 0.9999999999999999 and
-    # leave a tiny positive pressure, so such windows are detected directly.
-    full = np.concatenate(([0], np.cumsum(d >= t)))      # full[k] = count in d[:k]
+    # #6035: near full loss the prefix difference cum[j] - cum[i] cancels: a
+    # full-depth window can round to A/A0 = 0.9999999999999999 (tiny positive
+    # pressure) and a window just shallower than the wall can round up to 1
+    # (zero pressure).  Such windows are re-integrated from the local wall
+    # ligaments t - d, which are exact for d in [t/2, t].
+    dx = np.diff(x)
+    lig = t - d                                          # remaining wall
 
     n = x.size
     worst_pf = math.inf
@@ -300,13 +330,16 @@ def rstreng_effective_area(
                 continue
             A = cum[j] - cum[i]            # effective metal-loss area
             A0 = t * L
-            if full[j + 1] - full[i] == j - i + 1:
-                ar = 1.0                   # all samples through-wall
-            else:
-                ar = A / A0 if A0 > 0 else 0.0
+            ar = A / A0 if A0 > 0 else 0.0
             z = L * L / (D * t)
             M = folias_modified(z)
-            pf = _failure_pressure(flow, t, D, ar, M)
+            if ar > _NEAR_FULL_LOSS:
+                rem = float(np.sum(dx[i:j] * 0.5 * (lig[i:j] + lig[i + 1:j + 1])))
+                rem = max(rem, 0.0) / A0           # remaining fraction 1 - A/A0
+                ar = 1.0 - rem
+                pf = _failure_pressure_remaining(flow, t, D, rem, M, z)
+            else:
+                pf = _failure_pressure(flow, t, D, ar, M)
             if pf < worst_pf:
                 worst_pf = pf
                 worst = {"L": float(L), "ar": float(ar), "M": float(M),
