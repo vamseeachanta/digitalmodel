@@ -44,6 +44,10 @@ WS_STATE_TIMEOUT_S = 6
 #: (core/integrated_server.py); the dashboard reports "running" and "started"
 #: (client/serve_dashboard.py).
 ACCEPTED_START_STATES = frozenset({"initializing", "running", "started", "completed"})
+#: The four AnalysisSession statuses (core/websocket_monitor.py). The monitor
+#: always sends one in session_state; a failed analysis is a valid state. A
+#: tuple, so an unhashable reply such as [] fails the check, not the run.
+SESSION_STATES = ("initializing", "running", "completed", "failed")
 #: Ports written into in-memory configs only; nothing listens on them.
 CONFIG_MCP_PORT = 3100
 CONFIG_WS_PORT = 8765
@@ -301,7 +305,9 @@ class TestEndToEnd(_IsolatedCwd):
         session = state.get("session")
         self.assertIsInstance(session, dict)
         self.assertEqual(session.get("id"), session_id)
-    
+        # An echoed ID says nothing about the analysis (#5816 review, round 7).
+        self.assertIn(session.get("status"), SESSION_STATES)
+
     def test_09_error_handling(self):
         """Test error handling and recovery"""
         from digitalmodel.workflows.mcp_server.orcawave.core.integrated_server import IntegratedOrcaWaveMCP

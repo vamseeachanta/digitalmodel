@@ -43,6 +43,12 @@ failed against it:
 10. the dashboard test reached the installer when aiohttp_cors was found but
     failed to load, and both execution tests passed when the coordinator
     received no operation.
+
+Section 11 (5 cases) covers the seventh version (#5816 review, round 7); 4
+of those cases failed against it, and 1 is a pass control:
+
+11. the monitor test passed on a session_state reply holding only the
+    session ID, or a status of [], "impossible" or NaN.
 """
 
 from __future__ import annotations
@@ -306,6 +312,13 @@ def _state(session_id):
     (['{"type": "progress"}', _state("test_session")], True),
 ])
 def test_live_subscribe_needs_the_session_state(end_to_end, monkeypatch, frames, passes):
+    result = _subscribe(end_to_end, monkeypatch, frames)
+    assert not result.skipped and not result.errors
+    assert result.wasSuccessful() is passes
+
+
+def _subscribe(end_to_end, monkeypatch, frames):
+    # Run test_08 against a local monitor that answers a subscribe with frames.
     from websockets.sync.server import serve
 
     monkeypatch.setattr(end_to_end, "WS_STATE_TIMEOUT_S", 1, raising=False)
@@ -328,8 +341,7 @@ def test_live_subscribe_needs_the_session_state(end_to_end, monkeypatch, frames,
         case.ws_session = "test_session"
         result = _run(case)
         server.shutdown()
-    assert not result.skipped and not result.errors
-    assert result.wasSuccessful() is passes
+    return result
 
 
 # -- 7. the tools test checks the registrations --------------------------------
@@ -550,3 +562,25 @@ def test_execution_tests_need_the_operation(method):
     with patch(f"{SERVER}.IntegratedOrcaWaveMCP._execute_stage", _without_operation()):
         result = _run(case)
     assert len(result.failures) == 1 and not result.errors
+
+
+# -- 11. the subscribe reply must carry a session status -----------------------
+
+def _session(fields):
+    return '{"type": "session_state", "session": {"id": "test_session"%s}}' % fields
+
+
+@pytest.mark.parametrize("frames, passes", [
+    ([_session("")], False),
+    ([_session(', "status": []')], False),
+    ([_session(', "status": "impossible"')], False),
+    ([_session(', "status": NaN')], False),
+    ([_session(', "status": "failed"')], True),
+])
+def test_live_subscribe_needs_a_session_status(end_to_end, monkeypatch, frames, passes):
+    # The reviewer's frames (#5816 review, round 7): an echoed ID alone, or a
+    # status that is not one of AnalysisSession's four, must fail. A failed
+    # analysis is a valid state for the monitor to report.
+    result = _subscribe(end_to_end, monkeypatch, frames)
+    assert not result.skipped and not result.errors
+    assert result.wasSuccessful() is passes
