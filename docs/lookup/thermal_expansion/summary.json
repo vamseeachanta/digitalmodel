@@ -1,0 +1,654 @@
+{
+ "tables": {
+  "main": {
+   "cells": 299376,
+   "function": "digitalmodel.lookup.thermal_expansion.thermal_cell",
+   "axes": {
+    "delta_t_k": {
+     "values": 11,
+     "min": 0.0,
+     "max": 200.0
+    },
+    "delta_p_mpa": {
+     "values": 9,
+     "min": 0.0,
+     "max": 50.0
+    },
+    "od_m": {
+     "values": 4,
+     "min": 0.1143,
+     "max": 1.219
+    },
+    "d_over_t": {
+     "values": 7,
+     "min": 10.0,
+     "max": 60.0
+    },
+    "smys_mpa": {
+     "values": 12,
+     "min": 245.0,
+     "max": 555.0
+    },
+    "axial_friction": {
+     "values": 3,
+     "min": 0.1,
+     "max": 1.0
+    },
+    "submerged_weight_n_m": {
+     "values": 3,
+     "min": 100.0,
+     "max": 10000.0
+    }
+   },
+   "refine_passes": 1,
+   "refine_capped": true,
+   "max_cells": 300000,
+   "invariants": 38,
+   "checks": 9199332,
+   "invariants_checked": {
+    "no NaN": 299376,
+    "restrained_force_mn non_decreasing in delta_t_k": 272160,
+    "anchor_length_m non_decreasing in delta_t_k": 272160,
+    "end_expansion_m non_decreasing in delta_t_k": 272160,
+    "free_growth_anchor_m non_decreasing in delta_t_k": 272160,
+    "von_mises_ratio non_decreasing in delta_t_k": 272160,
+    "elastic non_increasing in delta_t_k": 272160,
+    "restrained_force_mn non_decreasing in delta_p_mpa": 266112,
+    "anchor_length_m non_decreasing in delta_p_mpa": 266112,
+    "end_expansion_m non_decreasing in delta_p_mpa": 266112,
+    "free_growth_anchor_m non_decreasing in delta_p_mpa": 266112,
+    "von_mises_ratio non_decreasing in delta_p_mpa": 266112,
+    "elastic non_increasing in delta_p_mpa": 266112,
+    "anchor_length_m non_increasing in axial_friction": 199584,
+    "end_expansion_m non_increasing in axial_friction": 199584,
+    "free_growth_anchor_m non_increasing in axial_friction": 199584,
+    "restrained_force_mn independent of axial_friction": 199584,
+    "end_expansion_x_fa_n independent of axial_friction (non_increasing)": 199584,
+    "end_expansion_x_fa_n independent of axial_friction (non_decreasing)": 199584,
+    "anchor_length_m non_increasing in submerged_weight_n_m": 199584,
+    "end_expansion_m non_increasing in submerged_weight_n_m": 199584,
+    "free_growth_anchor_m non_increasing in submerged_weight_n_m": 199584,
+    "restrained_force_mn independent of submerged_weight_n_m": 199584,
+    "end_expansion_x_fa_n independent of submerged_weight_n_m (non_increasing)": 199584,
+    "end_expansion_x_fa_n independent of submerged_weight_n_m (non_decreasing)": 199584,
+    "restrained_force_mn independent of smys_mpa": 274428,
+    "restrained_force_mn non_decreasing in od_m": 224532,
+    "anchor_length_m non_decreasing in od_m": 224532,
+    "end_expansion_m non_decreasing in od_m": 224532,
+    "restrained_force_per_od2_mn_m2 independent of od_m (non_increasing)": 224532,
+    "restrained_force_per_od2_mn_m2 independent of od_m (non_decreasing)": 224532,
+    "end_expansion_x_fa_per_od2_n_m2 independent of od_m (non_increasing)": 224532,
+    "end_expansion_x_fa_per_od2_n_m2 independent of od_m (non_decreasing)": 224532,
+    "elastic non_decreasing in smys_mpa": 274428,
+    "elastic non_increasing in d_over_t": 256608,
+    "anchor length times friction equals S_fr": 299376,
+    "end expansion is half the free growth over L_a when dp = 0 and H = 0": 299376,
+    "S_fr not negative": 299376
+   },
+   "invariant_breaks": {
+    "no NaN": 0,
+    "restrained_force_mn non_decreasing in delta_t_k": 0,
+    "anchor_length_m non_decreasing in delta_t_k": 0,
+    "end_expansion_m non_decreasing in delta_t_k": 0,
+    "free_growth_anchor_m non_decreasing in delta_t_k": 0,
+    "von_mises_ratio non_decreasing in delta_t_k": 0,
+    "elastic non_increasing in delta_t_k": 0,
+    "restrained_force_mn non_decreasing in delta_p_mpa": 0,
+    "anchor_length_m non_decreasing in delta_p_mpa": 0,
+    "end_expansion_m non_decreasing in delta_p_mpa": 0,
+    "free_growth_anchor_m non_decreasing in delta_p_mpa": 0,
+    "von_mises_ratio non_decreasing in delta_p_mpa": 0,
+    "elastic non_increasing in delta_p_mpa": 0,
+    "anchor_length_m non_increasing in axial_friction": 0,
+    "end_expansion_m non_increasing in axial_friction": 0,
+    "free_growth_anchor_m non_increasing in axial_friction": 0,
+    "restrained_force_mn independent of axial_friction": 0,
+    "end_expansion_x_fa_n independent of axial_friction (non_increasing)": 0,
+    "end_expansion_x_fa_n independent of axial_friction (non_decreasing)": 0,
+    "anchor_length_m non_increasing in submerged_weight_n_m": 0,
+    "end_expansion_m non_increasing in submerged_weight_n_m": 0,
+    "free_growth_anchor_m non_increasing in submerged_weight_n_m": 0,
+    "restrained_force_mn independent of submerged_weight_n_m": 0,
+    "end_expansion_x_fa_n independent of submerged_weight_n_m (non_increasing)": 0,
+    "end_expansion_x_fa_n independent of submerged_weight_n_m (non_decreasing)": 0,
+    "restrained_force_mn independent of smys_mpa": 0,
+    "restrained_force_mn non_decreasing in od_m": 0,
+    "anchor_length_m non_decreasing in od_m": 0,
+    "end_expansion_m non_decreasing in od_m": 0,
+    "restrained_force_per_od2_mn_m2 independent of od_m (non_increasing)": 0,
+    "restrained_force_per_od2_mn_m2 independent of od_m (non_decreasing)": 0,
+    "end_expansion_x_fa_per_od2_n_m2 independent of od_m (non_increasing)": 0,
+    "end_expansion_x_fa_per_od2_n_m2 independent of od_m (non_decreasing)": 0,
+    "elastic non_decreasing in smys_mpa": 0,
+    "elastic non_increasing in d_over_t": 0,
+    "anchor length times friction equals S_fr": 0,
+    "end expansion is half the free growth over L_a when dp = 0 and H = 0": 0,
+    "S_fr not negative": 0
+   },
+   "breaks_total": 0,
+   "elastic_cells": 158220
+  },
+  "scaled": {
+   "cells": 59940,
+   "function": "digitalmodel.lookup.thermal_expansion.scaled_cell",
+   "axes": {
+    "delta_t_k": {
+     "values": 37,
+     "min": 0.0,
+     "max": 200.0
+    },
+    "delta_p_mpa": {
+     "values": 36,
+     "min": 0.0,
+     "max": 50.0
+    },
+    "d_over_t": {
+     "values": 45,
+     "min": 10.0,
+     "max": 60.0
+    }
+   },
+   "refine_passes": 3,
+   "refine_capped": true,
+   "max_cells": 60000,
+   "invariants": 9,
+   "checks": 526608,
+   "invariants_checked": {
+    "no NaN": 59940,
+    "restrained_force_per_od2_mn_m2 non_decreasing in delta_t_k": 58320,
+    "end_expansion_x_fa_per_od2_n_m2 non_decreasing in delta_t_k": 58320,
+    "von_mises_mpa non_decreasing in delta_t_k": 58320,
+    "restrained_force_per_od2_mn_m2 non_decreasing in delta_p_mpa": 58275,
+    "end_expansion_x_fa_per_od2_n_m2 non_decreasing in delta_p_mpa": 58275,
+    "von_mises_mpa non_decreasing in delta_p_mpa": 58275,
+    "hoop_stress_mpa non_decreasing in delta_p_mpa": 58275,
+    "hoop_stress_mpa non_decreasing in d_over_t": 58608
+   },
+   "invariant_breaks": {
+    "no NaN": 0,
+    "restrained_force_per_od2_mn_m2 non_decreasing in delta_t_k": 0,
+    "end_expansion_x_fa_per_od2_n_m2 non_decreasing in delta_t_k": 0,
+    "von_mises_mpa non_decreasing in delta_t_k": 0,
+    "restrained_force_per_od2_mn_m2 non_decreasing in delta_p_mpa": 0,
+    "end_expansion_x_fa_per_od2_n_m2 non_decreasing in delta_p_mpa": 0,
+    "von_mises_mpa non_decreasing in delta_p_mpa": 0,
+    "hoop_stress_mpa non_decreasing in delta_p_mpa": 0,
+    "hoop_stress_mpa non_decreasing in d_over_t": 0
+   },
+   "breaks_total": 0
+  },
+  "lay": {
+   "cells": 20000,
+   "function": "digitalmodel.lookup.thermal_expansion.lay_cell",
+   "axes": {
+    "delta_t_k": {
+     "values": 50,
+     "min": 0.0,
+     "max": 200.0
+    },
+    "delta_p_mpa": {
+     "values": 16,
+     "min": 0.0,
+     "max": 50.0
+    },
+    "lay_tension_mn": {
+     "values": 25,
+     "min": 0.0,
+     "max": 20.0
+    }
+   },
+   "refine_passes": 4,
+   "refine_capped": true,
+   "max_cells": 20000,
+   "invariants": 15,
+   "checks": 291450,
+   "invariants_checked": {
+    "no NaN": 20000,
+    "restrained_force_mn non_decreasing in delta_t_k": 19600,
+    "anchor_length_m non_decreasing in delta_t_k": 19600,
+    "end_expansion_m non_decreasing in delta_t_k": 19600,
+    "restrained_force_mn non_decreasing in delta_p_mpa": 18750,
+    "anchor_length_m non_decreasing in delta_p_mpa": 18750,
+    "end_expansion_m non_decreasing in delta_p_mpa": 18750,
+    "restrained_force_mn non_increasing in lay_tension_mn": 19200,
+    "anchor_length_m non_increasing in lay_tension_mn": 19200,
+    "end_expansion_m non_increasing in lay_tension_mn": 19200,
+    "in_compression non_increasing in lay_tension_mn": 19200,
+    "in_compression non_decreasing in delta_t_k": 19600,
+    "anchor length times friction equals S_fr": 20000,
+    "end expansion is half the free growth over L_a when dp = 0 and H = 0": 20000,
+    "S_fr not negative": 20000
+   },
+   "invariant_breaks": {
+    "no NaN": 0,
+    "restrained_force_mn non_decreasing in delta_t_k": 0,
+    "anchor_length_m non_decreasing in delta_t_k": 0,
+    "end_expansion_m non_decreasing in delta_t_k": 0,
+    "restrained_force_mn non_decreasing in delta_p_mpa": 0,
+    "anchor_length_m non_decreasing in delta_p_mpa": 0,
+    "end_expansion_m non_decreasing in delta_p_mpa": 0,
+    "restrained_force_mn non_increasing in lay_tension_mn": 0,
+    "anchor_length_m non_increasing in lay_tension_mn": 0,
+    "end_expansion_m non_increasing in lay_tension_mn": 0,
+    "in_compression non_increasing in lay_tension_mn": 0,
+    "in_compression non_decreasing in delta_t_k": 0,
+    "anchor length times friction equals S_fr": 0,
+    "end expansion is half the free growth over L_a when dp = 0 and H = 0": 0,
+    "S_fr not negative": 0
+   },
+   "breaks_total": 0,
+   "elastic_cells": 18392,
+   "pipe": {
+    "od_m": 0.508,
+    "d_over_t": 20.0,
+    "smys_mpa": 450.0,
+    "axial_friction": 0.5,
+    "submerged_weight_n_m": 2000.0
+   },
+   "clipped_cells": 6236
+  }
+ },
+ "total_cells": 379316,
+ "constants": {
+  "E_pa": 207000000000.0,
+  "nu": 0.3,
+  "alpha_per_k": 1.17e-05
+ },
+ "grades_smys_mpa": {
+  "B": 245.0,
+  "X42": 290.0,
+  "X52": 360.0,
+  "X60": 415.0,
+  "X65": 450.0,
+  "X70": 485.0,
+  "X80": 555.0
+ },
+ "build_seconds": 71.4,
+ "hand_cells": [
+  {
+   "cell": "H1 thermal force E A alpha dT",
+   "table": "main",
+   "inputs": {
+    "delta_t_k": 100.0,
+    "delta_p_mpa": 0.0,
+    "od_m": 0.6096,
+    "d_over_t": 20.0,
+    "smys_mpa": 450.0,
+    "axial_friction": 0.3,
+    "submerged_weight_n_m": 1000.0
+   },
+   "output": "restrained_force_mn",
+   "hand": 13.4304204,
+   "table_value": 13.430420368645454,
+   "rel_diff": 2.3345915201034018e-09,
+   "agrees": true,
+   "table_node": true
+  },
+  {
+   "cell": "H2 restrained force with 20 MPa",
+   "table": "main",
+   "inputs": {
+    "delta_t_k": 100.0,
+    "delta_p_mpa": 20.0,
+    "od_m": 0.6096,
+    "d_over_t": 20.0,
+    "smys_mpa": 450.0,
+    "axial_friction": 0.3,
+    "submerged_weight_n_m": 1000.0
+   },
+   "output": "restrained_force_mn",
+   "hand": 15.3216959,
+   "table_value": 15.321695900227283,
+   "rel_diff": 1.4834133921226567e-11,
+   "agrees": true,
+   "table_node": true
+  },
+  {
+   "cell": "H3 anchor length S_fr / (mu W)",
+   "table": "main",
+   "inputs": {
+    "delta_t_k": 100.0,
+    "delta_p_mpa": 0.0,
+    "od_m": 0.6096,
+    "d_over_t": 20.0,
+    "smys_mpa": 450.0,
+    "axial_friction": 0.3,
+    "submerged_weight_n_m": 1000.0
+   },
+   "output": "anchor_length_m",
+   "hand": 44768.0679,
+   "table_value": 44768.06789548485,
+   "rel_diff": 1.0085654533753541e-10,
+   "agrees": true,
+   "table_node": true
+  },
+  {
+   "cell": "H4 end expansion alpha dT L_a / 2",
+   "table": "main",
+   "inputs": {
+    "delta_t_k": 100.0,
+    "delta_p_mpa": 0.0,
+    "od_m": 0.6096,
+    "d_over_t": 20.0,
+    "smys_mpa": 450.0,
+    "axial_friction": 0.3,
+    "submerged_weight_n_m": 1000.0
+   },
+   "output": "end_expansion_m",
+   "hand": 26.1893197,
+   "table_value": 26.18931971885863,
+   "rel_diff": 7.200886553704322e-10,
+   "agrees": true,
+   "table_node": true
+  },
+  {
+   "cell": "H5 hoop stress 2 dp A_i / A_s",
+   "table": "main",
+   "inputs": {
+    "delta_t_k": 100.0,
+    "delta_p_mpa": 20.0,
+    "od_m": 0.6096,
+    "d_over_t": 20.0,
+    "smys_mpa": 450.0,
+    "axial_friction": 0.3,
+    "submerged_weight_n_m": 1000.0
+   },
+   "output": "hoop_stress_mpa",
+   "hand": 170.526316,
+   "table_value": 170.52631578947378,
+   "rel_diff": 1.2345673372493593e-09,
+   "agrees": true,
+   "table_node": true
+  },
+  {
+   "cell": "H5 true longitudinal stress",
+   "table": "main",
+   "inputs": {
+    "delta_t_k": 100.0,
+    "delta_p_mpa": 20.0,
+    "od_m": 0.6096,
+    "d_over_t": 20.0,
+    "smys_mpa": 450.0,
+    "axial_friction": 0.3,
+    "submerged_weight_n_m": 1000.0
+   },
+   "output": "longitudinal_stress_mpa",
+   "hand": -191.032105,
+   "table_value": -191.03210526315783,
+   "rel_diff": 1.3775580676167465e-09,
+   "agrees": true,
+   "table_node": true
+  },
+  {
+   "cell": "H5 von Mises",
+   "table": "main",
+   "inputs": {
+    "delta_t_k": 100.0,
+    "delta_p_mpa": 20.0,
+    "od_m": 0.6096,
+    "d_over_t": 20.0,
+    "smys_mpa": 450.0,
+    "axial_friction": 0.3,
+    "submerged_weight_n_m": 1000.0
+   },
+   "output": "von_mises_mpa",
+   "hand": 313.286595,
+   "table_value": 313.2865951904722,
+   "rel_diff": 6.079807768344381e-10,
+   "agrees": true,
+   "table_node": true
+  },
+  {
+   "cell": "H6 lay tension above the thermal force: clipped",
+   "table": "lay",
+   "inputs": {
+    "delta_t_k": 10.0,
+    "delta_p_mpa": 0.0,
+    "lay_tension_mn": 5.0
+   },
+   "output": "restrained_force_mn",
+   "hand": 0.0,
+   "table_value": 0.0,
+   "rel_diff": 0.0,
+   "agrees": true,
+   "table_node": true
+  },
+  {
+   "cell": "H7 lay table S_fr",
+   "table": "lay",
+   "inputs": {
+    "delta_t_k": 100.0,
+    "delta_p_mpa": 25.0,
+    "lay_tension_mn": 5.0
+   },
+   "output": "restrained_force_mn",
+   "hand": 5.96841304,
+   "table_value": 5.968413043835241,
+   "rel_diff": 6.425897591810781e-10,
+   "agrees": true,
+   "table_node": true
+  },
+  {
+   "cell": "H7 lay table anchor length",
+   "table": "lay",
+   "inputs": {
+    "delta_t_k": 100.0,
+    "delta_p_mpa": 25.0,
+    "lay_tension_mn": 5.0
+   },
+   "output": "anchor_length_m",
+   "hand": 5968.41304,
+   "table_value": 5968.413043835241,
+   "rel_diff": 6.425897591810781e-10,
+   "agrees": true,
+   "table_node": true
+  },
+  {
+   "cell": "H7 lay table end expansion",
+   "table": "lay",
+   "inputs": {
+    "delta_t_k": 100.0,
+    "delta_p_mpa": 25.0,
+    "lay_tension_mn": 5.0
+   },
+   "output": "end_expansion_m",
+   "hand": 2.23432577,
+   "table_value": 2.234325765425455,
+   "rel_diff": 2.0473938100451505e-09,
+   "agrees": true,
+   "table_node": true
+  }
+ ],
+ "deckhand": {
+  "tool": "thermal_growth",
+  "captured": "2026-12-23T21:51Z",
+  "cells": 24,
+  "exact_matches": 24,
+  "max_rel_diff_free_growth": 0.0,
+  "zero_pressure_cells": 16,
+  "max_rel_diff_half_tool_vs_end_expansion": 1.695688221829905e-16
+ },
+ "accuracy": {
+  "main restrained_force_per_od2_mn_m2": {
+   "output": "restrained_force_per_od2_mn_m2",
+   "points": 400,
+   "trusted": 283,
+   "untrusted_flag_boundary": 117,
+   "direct_zero": 0,
+   "abs_error_max": 2.5337393200159397,
+   "rel_error_median": 0.00945769354769399,
+   "rel_error_p99": 0.02517975585861776,
+   "rel_error_max": 0.026408561060233593
+  },
+  "main end_expansion_x_fa_per_od2_n_m2": {
+   "output": "end_expansion_x_fa_per_od2_n_m2",
+   "points": 400,
+   "trusted": 283,
+   "untrusted_flag_boundary": 117,
+   "direct_zero": 0,
+   "abs_error_max": 3261.3808854642702,
+   "rel_error_median": 0.016302266352680617,
+   "rel_error_p99": 0.41113572453710456,
+   "rel_error_max": 1.0790348448376061
+  },
+  "main von_mises_ratio": {
+   "output": "von_mises_ratio",
+   "points": 400,
+   "trusted": 277,
+   "untrusted_flag_boundary": 123,
+   "direct_zero": 0,
+   "abs_error_max": 0.019800216665171982,
+   "rel_error_median": 0.003404782989271826,
+   "rel_error_p99": 0.03241435821673044,
+   "rel_error_max": 0.14390178666743525
+  },
+  "main restrained_force_mn": {
+   "output": "restrained_force_mn",
+   "points": 400,
+   "trusted": 293,
+   "untrusted_flag_boundary": 107,
+   "direct_zero": 0,
+   "abs_error_max": 12.794657564980398,
+   "rel_error_median": 0.10927326216819644,
+   "rel_error_p99": 0.30570713734064414,
+   "rel_error_max": 0.31886667498769317
+  },
+  "main end_expansion_m": {
+   "output": "end_expansion_m",
+   "points": 400,
+   "trusted": 271,
+   "untrusted_flag_boundary": 129,
+   "direct_zero": 0,
+   "abs_error_max": 2958.6209643831867,
+   "rel_error_median": 2.062030093957162,
+   "rel_error_p99": 4.292364428565897,
+   "rel_error_max": 5.38683874904948
+  },
+  "scaled restrained_force_per_od2_mn_m2": {
+   "output": "restrained_force_per_od2_mn_m2",
+   "points": 400,
+   "trusted": 400,
+   "untrusted_flag_boundary": 0,
+   "direct_zero": 0,
+   "abs_error_max": 0.08634908666141428,
+   "rel_error_median": 0.0001925536743152545,
+   "rel_error_p99": 0.00100367822449976,
+   "rel_error_max": 0.0011108192685982399
+  },
+  "scaled end_expansion_x_fa_per_od2_n_m2": {
+   "output": "end_expansion_x_fa_per_od2_n_m2",
+   "points": 400,
+   "trusted": 400,
+   "untrusted_flag_boundary": 0,
+   "direct_zero": 0,
+   "abs_error_max": 105.3199900688196,
+   "rel_error_median": 0.0007095676094032166,
+   "rel_error_p99": 0.019729181539005936,
+   "rel_error_max": 0.05265883525135462
+  },
+  "scaled von_mises_mpa": {
+   "output": "von_mises_mpa",
+   "points": 400,
+   "trusted": 400,
+   "untrusted_flag_boundary": 0,
+   "direct_zero": 0,
+   "abs_error_max": 0.2326946470138722,
+   "rel_error_median": 8.964699409508281e-05,
+   "rel_error_p99": 0.0019339300105796209,
+   "rel_error_max": 0.005813306265341822
+  }
+ },
+ "range_probes": [
+  {
+   "function": "PipeSection.fully_restrained_thermal_force",
+   "input": "temperature_rise_K=True",
+   "returns": 37260.94976877906,
+   "type": "float",
+   "known_cause_issue": 6352
+  },
+  {
+   "function": "effective_driving_force",
+   "input": "temperature_rise_K=True",
+   "returns": 37260.94976877906,
+   "type": "float",
+   "known_cause_issue": 6352
+  },
+  {
+   "function": "effective_driving_force",
+   "input": "internal_pressure_pa=True",
+   "raises": "TypeError",
+   "message": "internal_pressure_pa must be a real scalar, got True",
+   "known_cause_issue": null
+  },
+  {
+   "function": "PipeSection.from_dimensions",
+   "input": "submerged_weight_N_m=True",
+   "returns": true,
+   "type": "bool",
+   "known_cause_issue": 6352
+  },
+  {
+   "function": "PipeSection.from_dimensions",
+   "input": "thermal_expansion_per_K=True",
+   "returns": true,
+   "type": "bool",
+   "known_cause_issue": 6352
+  },
+  {
+   "function": "friction_force_per_length",
+   "input": "axial_friction=True",
+   "returns": 900.0,
+   "type": "float",
+   "known_cause_issue": 6352
+  },
+  {
+   "function": "anchor_length",
+   "input": "restrained_force_N=True",
+   "returns": 0.0022222222222222222,
+   "type": "float",
+   "known_cause_issue": 6352
+  },
+  {
+   "function": "feed_in_per_buckle",
+   "input": "post_buckle_force_N=True",
+   "returns": 0.7156901055652174,
+   "type": "float",
+   "known_cause_issue": 6352
+  },
+  {
+   "function": "effective_driving_force",
+   "input": "internal_pressure_pa=1e7, internal_area_m2 left at 0",
+   "returns": 1863047.488438953,
+   "type": "float",
+   "known_cause_issue": 6353
+  },
+  {
+   "function": "effective_driving_force",
+   "input": "internal_area_m2=10 (larger than the 0.3239 m pipe)",
+   "returns": 41863047.48843896,
+   "type": "float",
+   "known_cause_issue": 6353
+  },
+  {
+   "function": "anchor_length",
+   "input": "restrained_force_N=1e300, friction_N_m=1e-300",
+   "returns": "inf",
+   "type": "float",
+   "known_cause_issue": 6354
+  },
+  {
+   "function": "feed_in_per_buckle",
+   "input": "restrained_force_N=1e300, friction 1e-10, E A = 1",
+   "returns": "inf",
+   "type": "float",
+   "known_cause_issue": 6354
+  },
+  {
+   "function": "friction_force_per_length",
+   "input": "submerged_weight_N_m=1e-200, axial_friction=1e-200",
+   "returns": 0.0,
+   "type": "float",
+   "known_cause_issue": 6354
+  }
+ ]
+}

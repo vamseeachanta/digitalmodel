@@ -1,0 +1,190 @@
+"""Thermal expansion lookup tables (P14 module 15): invariants, hand cells, Deckhand tool."""
+
+from __future__ import annotations
+
+import json
+import math
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+from digitalmodel.lookup import Monotone, check
+from digitalmodel.lookup import thermal_expansion as te
+from digitalmodel.subsea.pipeline.thermal_expansion import free_thermal_expansion
+
+DATA = Path(__file__).parent / "data" / "thermal_deckhand_cells.json"
+SUMMARY = Path(__file__).resolve().parents[2] / "docs" / "lookup" / "thermal_expansion" / "summary.json"
+
+SMALL_MAIN = {
+    "delta_t_k": [0.0, 50.0, 200.0],
+    "delta_p_mpa": [0.0, 20.0, 50.0],
+    "od_m": [0.1143, 0.6096],
+    "d_over_t": [10.0, 20.0, 60.0],
+    "smys_mpa": [245.0, 450.0, 555.0],
+    "axial_friction": [0.1, 1.0],
+    "submerged_weight_n_m": [100.0, 10_000.0],
+}
+SMALL_SCALED = {"delta_t_k": [0.0, 25.0, 200.0], "delta_p_mpa": [0.0, 10.0, 50.0],
+                "d_over_t": [10.0, 20.0, 60.0]}
+SMALL_LAY = {"delta_t_k": [0.0, 10.0, 100.0], "delta_p_mpa": [0.0, 25.0],
+             "lay_tension_mn": [0.0, 5.0, 20.0]}
+
+H = {"delta_t_k": 100.0, "delta_p_mpa": 0.0, "od_m": 0.6096, "d_over_t": 20.0,
+     "smys_mpa": 450.0, "axial_friction": 0.3, "submerged_weight_n_m": 1_000.0}
+HP = {**H, "delta_p_mpa": 20.0}
+
+
+@pytest.fixture(scope="module")
+def main_small():
+    return te.build_main_table(SMALL_MAIN, refine=False)
+
+
+def test_main_small_has_no_invariant_breaks(main_small):
+    rep = check(main_small, te.main_invariants())
+    assert rep.ok, rep.violations[:3]
+    assert all(n > 0 for n in rep.checked.values()), rep.checked
+
+
+def test_scaled_and_lay_small_have_no_invariant_breaks():
+    for table, invs in ((te.build_scaled_table(SMALL_SCALED, refine=False), te.scaled_invariants()),
+                        (te.build_lay_table(SMALL_LAY, refine=False), te.lay_invariants())):
+        rep = check(table, invs)
+        assert rep.ok, rep.violations[:3]
+        assert all(n > 0 for n in rep.checked.values()), rep.checked
+
+
+def test_monotone_invariant_catches_a_planted_break(main_small):
+    row = next(r for r in main_small if r["delta_t_k"] == 50.0 and r["delta_p_mpa"] == 0.0)
+    saved = row["end_expansion_m"]
+    row["end_expansion_m"] = -1.0  # below the 0 K cell on the same line
+    try:
+        rep = check(main_small, [Monotone("end_expansion_m", "delta_t_k", "non_decreasing")])
+        assert not rep.ok
+    finally:
+        row["end_expansion_m"] = saved
+
+
+def test_identity_invariant_catches_a_planted_break(main_small):
+    row = next(r for r in main_small if r["delta_t_k"] == 200.0 and r["delta_p_mpa"] == 0.0)
+    saved = row["end_expansion_m"]
+    row["end_expansion_m"] = saved * (1 + 1e-9)
+    try:
+        rep = check(main_small, te.main_invariants()[-3:])
+        assert [v.invariant for v in rep.violations] == [
+            "end expansion is half the free growth over L_a when dp = 0 and H = 0"]
+    finally:
+        row["end_expansion_m"] = saved
+
+
+@pytest.mark.parametrize("point, output, hand", [
+    (H, "restrained_force_mn", 13.4304204),        # 207e9 x 0.0554541 x 1.17e-5 x 100
+    (HP, "restrained_force_mn", 15.3216959),       # + 20e6 x 0.236409 x 0.4
+    (H, "anchor_length_m", 44768.0679),            # 13.4304e6 / (0.3 x 1000)
+    (H, "end_expansion_m", 26.1893197),            # 1.17e-5 x 100 x 44768.07 / 2
+    (HP, "hoop_stress_mpa", 170.526316),           # 2 x 20 x 0.81 / 0.19
+    (HP, "longitudinal_stress_mpa", -191.032105),
+    (HP, "von_mises_mpa", 313.286595),
+])
+def test_hand_cells_main(point, output, hand):
+    assert te.thermal_cell(**point)[output] == pytest.approx(hand, rel=1e-7, abs=0)
+
+
+def test_hand_cells_lay_tension():
+    clipped = te.lay_cell(10.0, 0.0, 5.0)  # E A alpha dT = 0.93 MN < 5 MN
+    assert clipped["restrained_force_mn"] == 0.0
+    assert clipped["anchor_length_m"] == 0.0 and clipped["end_expansion_m"] == 0.0
+    assert clipped["in_compression"] is False
+    row = te.lay_cell(100.0, 25.0, 5.0)
+    assert row["restrained_force_mn"] == pytest.approx(5.96841304, rel=1e-7, abs=0)
+    assert row["anchor_length_m"] == pytest.approx(5968.41304, rel=1e-7, abs=0)
+    assert row["end_expansion_m"] == pytest.approx(2.23432577, rel=1e-7, abs=0)
+
+
+def test_elastic_flag_edges():
+    assert te.thermal_cell(**HP)["elastic"] is True  # von Mises 313 MPa < 450 MPa
+    thin_hot = {**HP, "delta_p_mpa": 50.0, "d_over_t": 60.0, "delta_t_k": 200.0}
+    out = te.thermal_cell(**thin_hot)
+    assert out["elastic"] is False and out["von_mises_ratio"] > 1.0
+
+
+def test_end_expansion_is_one_side_of_the_module_feed_in():
+    out = te.thermal_cell(**H)
+    from digitalmodel.subsea.pipeline.global_buckling import feed_in_per_buckle
+    both = feed_in_per_buckle(out["restrained_force_mn"] * 1e6, 0.0, out["friction_n_m"],
+                              te.E_PA, out["steel_area_m2"])
+    assert out["end_expansion_m"] == 0.5 * both
+
+
+def test_deckhand_thermal_growth_matches_the_table_cells():
+    doc = json.loads(DATA.read_text(encoding="utf-8"))
+    assert doc["tool"] == "thermal_growth" and len(doc["cells"]) == 24
+    for c in doc["cells"]:
+        row = te.thermal_cell(**c["inputs"])
+        assert c["tool_arguments"]["length_m"] == row["anchor_length_m"]
+        assert c["free_growth_m"] == row["free_growth_anchor_m"]
+        assert c["free_growth_m"] == free_thermal_expansion(
+            row["anchor_length_m"], te.ALPHA_PER_K, c["inputs"]["delta_t_k"])
+        if c["inputs"]["delta_p_mpa"] == 0.0:
+            assert 0.5 * c["free_growth_m"] == pytest.approx(row["end_expansion_m"], rel=1e-15, abs=0)
+
+
+@pytest.mark.parametrize("bad", [math.nan, math.inf, -math.inf, True, "1"])
+def test_lookup_refuses_bad_coordinates(main_small, bad):
+    point = {**H, "od_m": 0.3, "delta_t_k": bad}
+    with pytest.raises((TypeError, ValueError)):
+        te.lookup_thermal(main_small, ["restrained_force_mn"], **point)
+
+
+def test_lookup_refuses_missing_and_extra_inputs(main_small):
+    point = {k: v for k, v in H.items() if k != "od_m"}
+    with pytest.raises(KeyError):
+        te.lookup_thermal(main_small, None, **point)
+    with pytest.raises(KeyError):
+        te.lookup_thermal(main_small, None, **H, wall_m=0.02)
+
+
+def test_lookup_accepts_numpy_scalars_and_flags_outside_grid():
+    table = te.build_scaled_table(SMALL_SCALED, refine=False)
+    res = te.lookup_thermal(table, ["restrained_force_per_od2_mn_m2"], delta_t_k=np.int64(25),
+                            delta_p_mpa=np.float32(10.0), d_over_t=np.int32(20))
+    want = te.scaled_cell(25.0, 10.0, 20.0)["restrained_force_per_od2_mn_m2"]
+    assert res.trusted and res.values["restrained_force_per_od2_mn_m2"] == pytest.approx(want, rel=1e-12)
+    out = te.lookup_thermal(table, None, delta_t_k=300.0, delta_p_mpa=10.0, d_over_t=20.0)
+    assert out.outside_grid == ["delta_t_k"] and not out.trusted
+
+
+@pytest.mark.parametrize("field, bad", [
+    ("delta_t_k", math.nan), ("delta_t_k", -1.0), ("delta_t_k", True),
+    ("delta_p_mpa", math.inf), ("delta_p_mpa", -0.1), ("od_m", 0.0), ("d_over_t", 2.0),
+    ("d_over_t", np.bool_(True)), ("axial_friction", 0.0), ("submerged_weight_n_m", math.nan),
+    ("smys_mpa", 0),
+])
+def test_cell_refuses_bad_inputs(field, bad):
+    with pytest.raises((TypeError, ValueError)):
+        te.thermal_cell(**{**H, field: bad})
+
+
+def test_cell_accepts_numpy_integers_and_zero_load():
+    point = {k: np.int64(v) if float(v).is_integer() else np.float64(v) for k, v in H.items()}
+    assert te.thermal_cell(**point) == te.thermal_cell(**H)
+    zero = te.thermal_cell(**{**H, "delta_t_k": 0})
+    assert zero["restrained_force_mn"] == 0.0 and zero["end_expansion_m"] == 0.0
+    assert zero["free_growth_anchor_m"] == 0.0
+
+
+def test_every_probe_that_returns_has_a_known_cause():
+    """A probe that is accepted must be recorded; once a fix lands the probe raises instead."""
+    for probe in te.range_probes():
+        if "returns" in probe:
+            assert (probe["function"], probe["input"]) in te.KNOWN_CAUSES, probe
+
+
+def test_summary_matches_the_committed_build():
+    s = json.loads(SUMMARY.read_text(encoding="utf-8"))
+    assert s["total_cells"] == sum(t["cells"] for t in s["tables"].values())
+    assert all(t["breaks_total"] == 0 for t in s["tables"].values())
+    assert all(h["agrees"] and h["table_node"] for h in s["hand_cells"])
+    assert s["deckhand"]["exact_matches"] == s["deckhand"]["cells"] == 24
+    assert s["grades_smys_mpa"] == {"B": 245.0, "X42": 290.0, "X52": 360.0, "X60": 415.0,
+                                    "X65": 450.0, "X70": 485.0, "X80": 555.0}
