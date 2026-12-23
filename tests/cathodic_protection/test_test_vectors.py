@@ -15,10 +15,12 @@ expected values were re-derived and why.
 
 from __future__ import annotations
 
-import ast
+import json
 import math
+import os
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 from typing import Any, Callable
 
@@ -54,6 +56,7 @@ from digitalmodel.cathodic_protection.fuel_system_cp import (
 )
 
 VECTOR_DIR = Path(__file__).resolve().parents[1] / "fixtures" / "test_vectors" / "cathodic_protection"
+_RECORDER_DIR = Path(__file__).resolve().parent  # holds _vector_read_recorder.py
 B401_EDITION = "2021"
 F103_EDITION = "2010"
 
@@ -266,57 +269,60 @@ def _enabled_ids(yaml_path: Path) -> set[str]:
     return {ex["id"] for ex in data["worked_examples"] if ex.get("use_as_test", False)}
 
 
-def _collected_test_names(runner: Path) -> set[str]:
-    """Test function names pytest collects from ``runner`` (parameters stripped).
+def _executed_vector_reads(yaml_path: Path, runner: Path) -> tuple[int, dict]:
+    """Run ``runner`` under pytest and return (exit code, recorder result).
 
-    Runs ``pytest --collect-only`` in a child process, so a runner that only names
-    the YAML in a comment, or fails to import, collects nothing.
+    The ``_vector_read_recorder`` plugin checks that the runner's ``VECTORS`` is
+    the YAML-backed mapping of ``yaml_path`` and logs the ids its collected tests
+    read while they run (#5896 review round 2). A comment-only runner, or one
+    that fails to import, collects nothing (pytest exit code 5).
     """
-    proc = subprocess.run(
-        [sys.executable, "-m", "pytest", "--collect-only", "-q", "-o", "addopts=",
-         "-p", "no:cacheprovider", runner.name],
-        cwd=runner.parent, capture_output=True, text=True, timeout=300,
-    )
-    # Exit code 5 means "no tests collected"; anything else but 0 is an error.
-    assert proc.returncode in (0, 5), (
-        f"collecting {runner.name} failed ({proc.returncode}):\n{proc.stdout}{proc.stderr}"
-    )
-    names = set()
-    for line in proc.stdout.splitlines():
-        if "::" in line and line.split("::", 1)[0].endswith(runner.name):
-            names.add(line.rsplit("::", 1)[1].split("[", 1)[0])
-    return names
-
-
-def _vector_ids_by_test(runner: Path) -> dict[str, set[str]]:
-    """Literal ids each ``test_*`` function reads as ``VECTORS["<id>"]`` in ``runner``."""
-    tree = ast.parse(runner.read_text(encoding="utf-8"))
-    found: dict[str, set[str]] = {}
-    for node in ast.walk(tree):
-        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
-            ids = found.setdefault(node.name, set())
-            for sub in ast.walk(node):
-                if (isinstance(sub, ast.Subscript) and isinstance(sub.value, ast.Name)
-                        and sub.value.id == "VECTORS" and isinstance(sub.slice, ast.Constant)
-                        and isinstance(sub.slice.value, str)):
-                    ids.add(sub.slice.value)
-    return found
+    with tempfile.TemporaryDirectory() as tmp:
+        out = Path(tmp) / "reads.json"
+        env = dict(os.environ,
+                   VECTOR_RECORDER_YAML=str(yaml_path.resolve()),
+                   VECTOR_RECORDER_RUNNER=str(runner.resolve()),
+                   VECTOR_RECORDER_OUT=str(out))
+        env["PYTHONPATH"] = os.pathsep.join(
+            p for p in (str(_RECORDER_DIR), env.get("PYTHONPATH", "")) if p)
+        proc = subprocess.run(
+            [sys.executable, "-m", "pytest", "-q", "-o", "addopts=", "-p", "no:cacheprovider",
+             "-p", "_vector_read_recorder", runner.name],
+            cwd=runner.parent, env=env, capture_output=True, text=True, timeout=300,
+        )
+        # Exit code 5 means "no tests collected"; anything else but 0 is a failure.
+        assert proc.returncode in (0, 5), (
+            f"running {runner.name} failed ({proc.returncode}):\n{proc.stdout}{proc.stderr}"
+        )
+        result = json.loads(out.read_text(encoding="utf-8")) if out.is_file() else {}
+    return proc.returncode, result
 
 
 def _assert_runner_covers(yaml_path: Path, runner: Path) -> None:
-    """The runner's collected tests use exactly the enabled example ids of ``yaml_path``."""
+    """The runner's tests, when run, read exactly the enabled example ids of ``yaml_path``."""
     assert yaml_path.is_file(), f"missing vector file {yaml_path}"
     assert runner.is_file(), f"missing runner {runner}"
     enabled = _enabled_ids(yaml_path)
     assert enabled, f"{yaml_path.name} has no enabled (use_as_test) examples"
-    collected = _collected_test_names(runner)
-    assert collected, f"{runner.name} collects no tests"
-    by_test = _vector_ids_by_test(runner)
-    used = set().union(*(by_test.get(name, set()) for name in collected))
+    code, result = _executed_vector_reads(yaml_path, runner)
+    assert code != 5, f"{runner.name} collects no tests"
+    assert result, f"{runner.name}: the read recorder wrote no result"
+    assert result["error"] is None, result["error"]
+    used = set(result["reads"])
     missing = enabled - used
     assert not missing, f"{yaml_path.name} ids not used by any collected test: {sorted(missing)}"
     unknown = used - enabled
     assert not unknown, f"{runner.name} reads ids that are not enabled in the YAML: {sorted(unknown)}"
+
+
+# Two-example fixture and loader from the #5896 round 2 review repro.
+_AB_YAML = "worked_examples: [{id: A, use_as_test: true}, {id: B, use_as_test: true}]\n"
+_AB_LOADER = (
+    "import yaml\nfrom pathlib import Path\n"
+    'VECTORS = {ex["id"]: ex for ex in yaml.safe_load(\n'
+    '    Path(__file__).with_name("v.yaml").read_text()\n'
+    ')["worked_examples"]}\n\n\n'
+)
 
 
 class TestVectorFiles:
@@ -352,13 +358,54 @@ class TestVectorFiles:
         assert rest, "the fixture needs two or more enabled examples for this check"
         fake = tmp_path / runner
         fake.write_text(
-            f"# {name}\nVECTORS = {{}}\n\n\n"
-            f"def test_one():\n    VECTORS.get({first!r})\n    v = VECTORS[{first!r}]\n\n\n"
+            f"# {name}\nimport yaml\nfrom pathlib import Path\n"
+            f"VECTORS = {{ex['id']: ex for ex in yaml.safe_load(\n"
+            f"    Path(__file__).with_name({name!r}).read_text())['worked_examples']}}\n\n\n"
+            f"def test_one():\n    assert VECTORS[{first!r}]\n\n\n"
             f"def helper_not_collected():\n    return VECTORS[{rest[0]!r}]\n",
             encoding="utf-8",
         )
         with pytest.raises(AssertionError, match="not used by any collected test"):
             _assert_runner_covers(yaml_copy, fake)
+
+    @pytest.mark.parametrize("body,match", [
+        # Round 2 review, case 1: a dictionary not loaded from the YAML.
+        pytest.param(
+            'VECTORS = {"A": 1, "B": 2}\n\n\ndef test_one():\n'
+            '    assert VECTORS["A"] + VECTORS["B"] == 3\n',
+            "not the YAML-backed mapping", id="unrelated-dict"),
+        # Case 2: an uncollected class method with the same name as the test.
+        pytest.param(
+            _AB_LOADER + 'def test_one():\n    assert VECTORS["A"]\n\n\n'
+            'class Helper:\n    def test_one(self):\n        assert VECTORS["B"]\n',
+            r"not used by any collected test: \['B'\]", id="uncollected-method"),
+        # Case 3: a nested function the test never calls.
+        pytest.param(
+            _AB_LOADER + 'def test_one():\n    assert VECTORS["A"]\n\n'
+            '    def unused():\n        return VECTORS["B"]\n',
+            r"not used by any collected test: \['B'\]", id="uncalled-nested"),
+        # Case 4: a write to B, which reads nothing.
+        pytest.param(
+            _AB_LOADER + 'def test_one():\n    assert VECTORS["A"]\n    VECTORS["B"] = {}\n',
+            r"not used by any collected test: \['B'\]", id="write-not-read"),
+    ])
+    def test_own_runner_guard_counts_only_executed_reads(self, tmp_path, body, match):
+        """Regression (#5896 review round 2): only keys read while the tests run count."""
+        yaml_path = tmp_path / "v.yaml"
+        yaml_path.write_text(_AB_YAML, encoding="utf-8")
+        runner = tmp_path / "test_runner.py"
+        runner.write_text(body, encoding="utf-8")
+        with pytest.raises(AssertionError, match=match):
+            _assert_runner_covers(yaml_path, runner)
+
+    def test_own_runner_guard_accepts_complete_runner(self, tmp_path):
+        """The same A/B fixture passes when the running tests read both ids."""
+        (tmp_path / "v.yaml").write_text(_AB_YAML, encoding="utf-8")
+        runner = tmp_path / "test_runner.py"
+        runner.write_text(
+            _AB_LOADER + 'def test_a():\n    assert VECTORS["A"]\n\n\n'
+            'def test_b():\n    assert VECTORS.get("B")\n', encoding="utf-8")
+        _assert_runner_covers(tmp_path / "v.yaml", runner)
 
     @pytest.mark.parametrize("name,data", _VECTORS, ids=[n for n, _ in _VECTORS])
     def test_schema(self, name, data):
