@@ -92,8 +92,7 @@ cases:
   source: {type: hand_calculation, basis: "DNV-OS-F101 (Oct 2013) Sec. 5 B200, Table 5-9 alpha_spt 1.05 (medium/high class); Table 3-1 gamma_inc 1.10"}
   hand_calc: |
     p_lt >= alpha_spt x p_li = 1.05 x (1.10 x 20) = 23.1 MPa at the reference height.
-    The default factor of the function is 1.25 x p_d = 25.0 MPa, which is not a DNV factor.
-  known_gap: {issue: 5791, summary: "default test factor 1.25 on p_d is not the DNV alpha_spt x gamma_inc = 1.155"}
+    Before #5791 the function's default was 1.25 x p_d = 25.0 MPa, which is not a DNV factor.
 
 # ---------------------------------------------------------------------------
 # DNV collapse and propagating buckle (defined in subsea.pipeline.pipeline_pressure_dnv,
@@ -111,7 +110,6 @@ cases:
     p_p = f_y alpha_fab 2t/D = 432 x 2 x 0.0159/0.3239 = 42.413090 MPa
     smallest root of (p_c - p_el)(p_c^2 - p_p^2) = p_c p_el p_p f_0 D/t -> p_c = 36.294655 MPa
     With SMYS in place of f_y the root is 37.411563 MPa (+3.08 %).
-  known_gap: {issue: 5792, summary: "plastic collapse term uses SMYS, not f_y = alpha_U SMYS"}
 
 - id: dnv-external-collapse-util
   function: digitalmodel.subsea.pipeline.pipeline_pressure:dnv_external_collapse_check
@@ -122,8 +120,7 @@ cases:
   hand_calc: |
     p_e = 1025 x 9.81 x 1500 = 15.082875 MPa, p_min = 0
     U = p_e / (p_c / (gamma_m gamma_SC)) = 15.082875 / (36.294655 / (1.15 x 1.14)) = 0.544809
-    The function also divides by gamma_inc 1.10, uses gamma_SC 1.138 and p_c with SMYS: U = 0.5862.
-  known_gap: {issue: 5792, summary: "collapse check adds gamma_inc and uses the pressure-containment gamma_SC row"}
+    Before #5792 the function also divided by gamma_inc 1.10 and used gamma_SC 1.138 and p_c with SMYS: U = 0.5862.
 
 - id: dnv-propagating-buckle-pressure
   function: digitalmodel.subsea.pipeline.pipeline_pressure:dnv_propagating_buckle_pressure
@@ -153,12 +150,13 @@ cases:
   inputs: {D: *D_A, t: *t_A, mat: *mat_x65, M_Sd: {value: 3.0e+5, unit: N m}, S_Sd: {value: 1.0e+6, unit: N},
            p_li: {value: 10.0, unit: MPa}, p_e: {value: 5.0, unit: MPa}, safety_class: normal}
   output: utilization
-  expected: {value: 0.6230365835, unit: "-"}
+  expected: {value: 0.6239317610, unit: "-"}
   source: {type: hand_calculation, basis: "the screening interaction documented in the function (not a DNV equation; standard_compliance NOT_EVALUATED)"}
   hand_calc: |
     M_p = 450e+6 (0.308)^2 0.0159 = 678 752 N m; S_p = 450e+6 pi 0.308 0.0159 = 6.923253e+6 N
-    p_c (SMYS basis, f_0 0.005) = 37.411563 MPa; g = 1.138 x 1.15
-    U = sqrt((g 3e+5/M_p)^2 + (g 1e+6/S_p)^2 + (5/p_c)^2) = 0.623037
+    p_c (f_y basis, f_0 0.005) = 36.294655 MPa; g = 1.138 x 1.15
+    U = sqrt((g 3e+5/M_p)^2 + (g 1e+6/S_p)^2 + (5/p_c)^2) = 0.623932
+    (0.623037 with the SMYS-basis p_c 37.411563 MPa used before #5792)
 
 # ---------------------------------------------------------------------------
 # DNV-OS-F101 generic code checks (code_checks.dnv_os_f101); MPa and m, so forces in MN
@@ -242,8 +240,7 @@ cases:
     Capacities passed: alpha_c M_p = 0.718045, alpha_c S_p = 5.693025, alpha_c p_b / alpha_p = 34.270497
     Eq. 5.20: {g M/(a_c M_p) + (g S/(a_c S_p))^2}^2 + (alpha_p (p_i - p_e)/(alpha_c p_b))^2, g = 1.15 x 1.14
       = 0.314715 + 0.122609 = 0.437324
-    The pressure term of Eq. 5.20 carries no gamma_m gamma_SC; the function multiplies it by 1.311.
-  known_gap: {issue: 5793, summary: "internal-overpressure LCC multiplies the pressure term by gamma_m gamma_SC"}
+    The pressure term of Eq. 5.20 carries no gamma_m gamma_SC; before #5793 the function multiplied it by 1.311.
 
 - id: dnv-cc-lcc-external
   function: digitalmodel.code_checks.dnv_os_f101:local_buckling_lcc
