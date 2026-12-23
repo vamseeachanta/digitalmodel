@@ -46,6 +46,8 @@ AUTHORS_LINE = "data/Plots/retrofittedDesign/data.csv"
 WALLS = ".*"          # every patch but the two cooler openings, which are named explicitly
 ZONE_TRIM = 0.002     # m
 LINE_N = 198          # probes along the measurement line, 10 mm apart from z0
+TOOL_ID = "dc07_data_centre"   # written into every case_setup.json; checked before a case is replaced
+RUNS = ("table1-coarse", "table1-medium", "table1-fine", "authors_file-medium", "authors_file-authors")
 
 
 def load() -> dict:
@@ -524,7 +526,20 @@ def probe_points(cfg: dict) -> list[str]:
     return pts
 
 
+def owns_case(case: Path, grid: str, variant: str) -> bool:
+    """True only if ``case_setup.json`` is a DC-07 record for this grid and variant."""
+    try:
+        rec = json.loads((case / "case_setup.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return False
+    return (isinstance(rec, dict) and rec.get("tool") == TOOL_ID
+            and rec.get("grid") == grid and rec.get("variant") == variant)
+
+
 def setup(root: Path, cfg: dict, grid: str, variant: str) -> Path:
+    case = root / f"{variant}-{grid}"
+    if case.exists() and not owns_case(case, grid, variant):
+        raise RuntimeError(f"{case} exists and is not a DC-07 {variant}-{grid} case; remove it by hand")
     auth = json.loads((DOC / "authors_mesh.json").read_text(encoding="utf-8"))
     if grid == "authors":          # mesh check: the authors' own snappyHexMesh grid and zones
         mesh_case = root / "ref" / CASE_REL
@@ -535,10 +550,7 @@ def setup(root: Path, cfg: dict, grid: str, variant: str) -> Path:
         mesh_case = root / f"mesh-{grid}"
         mesh = json.loads((mesh_case / "mesh.json").read_text(encoding="utf-8"))
     opts = fv_options(root / "ref" / CASE_REL / "constant/fvOptionsInclude")
-    case = root / f"{variant}-{grid}"
     if case.exists():
-        if not (case / "case_setup.json").is_file():
-            raise RuntimeError(f"{case} exists and was not written by this script")
         shutil.rmtree(case)
     (case / "constant").mkdir(parents=True)
     shutil.copytree(mesh_case / "constant/polyMesh", case / "constant/polyMesh",
@@ -628,7 +640,7 @@ def setup(root: Path, cfg: dict, grid: str, variant: str) -> Path:
         "endTime": iters, "deltaT": 1, "writeControl": "timeStep", "writeInterval": iters,
         "purgeWrite": 0, "writeFormat": "binary", "writePrecision": 8, "timeFormat": "general",
         "runTimeModifiable": "true", "functions": funcs})
-    record = {"grid": grid, "variant": variant, "iterations": iters, "servers": servers,
+    record = {"tool": TOOL_ID, "grid": grid, "variant": variant, "iterations": iters, "servers": servers,
               "total_power_w": sum(s["power_w"] for s in servers), "mesh": mesh}
     (case / "case_setup.json").write_text(json.dumps(record, indent=2), encoding="utf-8")
     return case
@@ -737,18 +749,20 @@ def run_record(case: Path, cfg: dict) -> dict:
 
 
 def reduce(root: Path, cfg: dict) -> dict:
+    """Reduce the five runs into the stored record. With any run missing nothing under DOC is touched:
+    the runs found go to ``root/results.partial.json`` and the call fails."""
+    runs = {name: run_record(root / name, cfg) for name in RUNS if (root / name / "manifest.json").is_file()}
+    missing = [name for name in RUNS if name not in runs]
+    if missing:
+        ht.write_json(root / "results.partial.json", {"runs": runs, "missing": missing})
+        raise RuntimeError(f"{len(missing)} of {len(RUNS)} runs missing ({', '.join(missing)}); "
+                           f"partial output in {root / 'results.partial.json'}, stored results unchanged")
     ref = root / "ref"
     meas = sensor_log(ref / SENSOR_FILE)
     pub = np.genfromtxt(ref / PUBLISHED, delimiter=",", skip_header=1)
     units = cfg["sensors"]["rack_unit"]
     if meas["unit"] != units or [int(u) for u in pub[:, 0]] != units:
         raise RuntimeError("sensor order differs from case.yaml")
-    runs = {}
-    for variant, grids in (("table1", list(cfg["grid"]["levels"])), ("authors_file", ["medium", "authors"])):
-        for g in grids:
-            case = root / f"{variant}-{g}"
-            if (case / "manifest.json").is_file():
-                runs[f"{variant}-{g}"] = run_record(case, cfg)
     out = {"measured": meas, "published_file": {"retrofitted_column_c": pub[:, 3].tolist(),
                                                 "previous_column_c": pub[:, 2].tolist()},
            "cooler_log": cooler_log(ref / COOLER_LOG), "runs": runs}
@@ -766,13 +780,15 @@ def recompare(root: Path, cfg: dict) -> dict:
 
 
 def finish(root: Path, cfg: dict, out: dict) -> dict:
+    missing = [name for name in RUNS if name not in out.get("runs", {})]
+    if missing:                    # never replace the stored benchmark with a depleted one
+        raise RuntimeError(f"record lacks {', '.join(missing)}; stored results unchanged")
     line = np.genfromtxt(root / "ref" / AUTHORS_LINE, delimiter=",", skip_header=1)
     z_rel = np.array(cfg["sensors"]["Z_m"])
     out["authors_cfd_c"] = line_at(z_rel, line[:, 1], line[:, 0])     # None beyond the line's extent
     out["authors_cfd_line"] = {"z_rel_extent_m": [float(line[0, 1]), float(line[-1, 1])], "points": len(line),
                                "z_rel_m": line[::10, 1].tolist(), "t_c": line[::10, 0].tolist()}
-    if all(f"table1-{g}" in out["runs"] for g in cfg["grid"]["levels"]):
-        out["comparison"] = compare(cfg, out)
+    out["comparison"] = compare(cfg, out)
     ht.write_json(DOC / "results.json", out)
     write_tables(cfg, out)
     plot(cfg, out)

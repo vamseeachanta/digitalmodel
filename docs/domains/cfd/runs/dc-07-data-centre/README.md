@@ -134,11 +134,11 @@ for g in coarse medium fine; do python dc07_data_centre.py mesh --root DIR --gri
 for g in coarse medium fine; do python dc07_data_centre.py run --root DIR --grid $g; done
 python dc07_data_centre.py run --root DIR --grid medium  --variant authors_file
 python dc07_data_centre.py run --root DIR --grid authors --variant authors_file --iterations 1500
-python dc07_data_centre.py reduce --root DIR        # writes results.json, results.md and profiles.png
+python dc07_data_centre.py reduce --root DIR        # writes results.json, results.md and profiles.png; refuses unless all five runs exist
 python dc07_data_centre.py recompare --root DIR     # comparison only, from the stored results.json (needs data.tar.xz)
 ```
 
-Raw fields and meshes stay under `DIR`; only the reduced files here are kept. Total solver time on 6 ranks of a shared 20-core aarch64 host was 3.7 h. `tests/cfd/test_dc07_data_centre.py` checks the mapping, the source terms, the interval rule, the grid-order gate, the authors'-line coverage, the mesh-directory ownership and the stored record without running OpenFOAM.
+Raw fields and meshes stay under `DIR`; only the reduced files here are kept. Total solver time on 6 ranks of a shared 20-core aarch64 host was 3.7 h. `tests/cfd/test_dc07_data_centre.py` checks the mapping, the source terms, the interval rule, the grid-order gate, the authors'-line coverage, the mesh-directory and run-case ownership (a DC-07 record with the same grid and variant), the refusal of an incomplete reduction and the stored record without running OpenFOAM.
 
 The builder replaces an existing `mesh-<grid>` directory only if it carries the `.dc07_mesh` marker it writes first; any other directory under that name stops the build untouched.
 

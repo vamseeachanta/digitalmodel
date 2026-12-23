@@ -337,3 +337,92 @@ def test_geometry_with_the_archive_present_uses_a_throwaway_case(tmp_path, monke
     assert seen["case"] != case and seen["case"].parent == tmp_path
     assert seen["link"] == (src / "constant/polyMesh").resolve()
     assert not seen["case"].exists()
+
+
+# ---- review round 5 (Codex, 23 Dec 2026) ----
+
+def _no_rmtree(*_a, **_k):
+    raise AssertionError("rmtree reached on a case this script does not own")
+
+
+@pytest.mark.parametrize("text", [
+    "",                                                                   # empty
+    "not json",                                                           # invalid
+    '{"grid": "fine", "config": {}}',                                     # HT-05 style, foreign
+    '{"tool": "dc07_data_centre", "grid": "fine", "variant": "authors_file"}',   # DC-07, other grid
+    '{"tool": "dc07_data_centre", "grid": "authors", "variant": "table1"}',      # DC-07, other variant
+    '{"grid": "authors", "variant": "authors_file"}',                     # no DC-07 identifier
+])
+def test_setup_refuses_a_case_it_does_not_own(tmp_path, monkeypatch, text):
+    case = tmp_path / "authors_file-authors"
+    case.mkdir()
+    (case / "case_setup.json").write_text(text, encoding="utf-8")
+    (case / "keep.txt").write_text("keep me", encoding="utf-8")
+    monkeypatch.setattr(dc, "fv_options", lambda _p: {})
+    monkeypatch.setattr(dc.shutil, "rmtree", _no_rmtree)
+    with pytest.raises(RuntimeError, match="not a DC-07 authors_file-authors case"):
+        dc.setup(tmp_path, CFG, "authors", "authors_file")
+    assert (case / "keep.txt").read_text(encoding="utf-8") == "keep me"
+
+
+def test_setup_refuses_a_directory_without_a_record(tmp_path, monkeypatch):
+    case = tmp_path / "table1-fine"
+    case.mkdir()
+    monkeypatch.setattr(dc, "fv_options", lambda _p: {})
+    monkeypatch.setattr(dc.shutil, "rmtree", _no_rmtree)
+    with pytest.raises(RuntimeError, match="not a DC-07 table1-fine case"):
+        dc.setup(tmp_path, CFG, "fine", "table1")
+
+
+def test_setup_replaces_its_own_case(tmp_path, monkeypatch):
+    case = tmp_path / "authors_file-authors"
+    case.mkdir()
+    (case / "case_setup.json").write_text(json.dumps(
+        {"tool": dc.TOOL_ID, "grid": "authors", "variant": "authors_file"}), encoding="utf-8")
+    removed = []
+
+    def stop(path):
+        removed.append(path)
+        raise KeyboardInterrupt
+    monkeypatch.setattr(dc, "fv_options", lambda _p: {})
+    monkeypatch.setattr(dc.shutil, "rmtree", stop)
+    with pytest.raises(KeyboardInterrupt):
+        dc.setup(tmp_path, CFG, "authors", "authors_file")
+    assert removed == [case]
+
+
+@pytest.mark.skipif(not RESULTS_PATH.is_file(), reason="no stored results")
+def test_reduce_with_missing_runs_leaves_the_benchmark_alone(tmp_path, monkeypatch):
+    doc = tmp_path / "doc"
+    doc.mkdir()
+    saved = RESULTS_PATH.read_bytes()
+    (doc / "results.json").write_bytes(saved)
+    monkeypatch.setattr(dc, "DOC", doc)
+    root = tmp_path / "run"
+    (root / "ref").mkdir(parents=True)                    # fetched root, no solver manifests
+    with pytest.raises(RuntimeError, match="5 of 5 runs missing"):
+        dc.reduce(root, CFG)
+    assert (doc / "results.json").read_bytes() == saved
+    assert sorted(p.name for p in doc.iterdir()) == ["results.json"]
+    partial = json.loads((root / "results.partial.json").read_text(encoding="utf-8"))
+    assert partial["runs"] == {} and len(partial["missing"]) == 5
+
+
+@pytest.mark.skipif(not RESULTS_PATH.is_file(), reason="no stored results")
+def test_finish_refuses_a_depleted_record(tmp_path, monkeypatch):
+    doc = tmp_path / "doc"
+    doc.mkdir()
+    d = json.loads(RESULTS_PATH.read_text(encoding="utf-8"))
+    d["runs"].pop("table1-fine")
+    (doc / "results.json").write_text(json.dumps(d), encoding="utf-8")
+    before = (doc / "results.json").read_bytes()
+    monkeypatch.setattr(dc, "DOC", doc)
+    with pytest.raises(RuntimeError, match="table1-fine"):
+        dc.recompare(tmp_path, CFG)
+    assert (doc / "results.json").read_bytes() == before
+
+
+@pytest.mark.skipif(not RESULTS_PATH.is_file(), reason="no stored results")
+def test_stored_record_holds_all_five_runs():
+    d = json.loads(RESULTS_PATH.read_text(encoding="utf-8"))
+    assert sorted(d["runs"]) == sorted(dc.RUNS) and "comparison" in d
