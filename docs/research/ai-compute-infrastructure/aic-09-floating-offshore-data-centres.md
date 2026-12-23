@@ -77,7 +77,7 @@ Pointer: the project table is in the records file, and the open questions are li
   - Batteries smooth the supply, and the grid is the backup [F34].
 - The prototype was built in Louisiana. It has one rack above a fresh-water tank, which rejects heat to the sea [F33].
   - It will be installed near Stavanger in early 2027 for about two years [F33].
-  - It is reported as a 100 kW unit (press claim; Aikido's own 100 kW figure is for the original wind platform) [F34, F35], with a grant from Enova [F33].
+  - It is reported as a 100 kW unit (press claim; Aikido's own 100 kW figure is for its 1:4 scale floating wind platform) [F34, F35, F67], with a grant from Enova [F33].
 - Company expectation: a PUE of 1.08 [F34].
 - Computed: IT capacity is 0.67 of turbine nameplate at both ends of the ranges (10/15 and 12/18) [F34]. With the claimed PUE of 1.08 as a constant proxy, facility demand is 0.72 of nameplate (10.8/15 and 12.96/18). Neither ratio sets an instantaneous dispatch threshold: battery state, grid import and load profile govern that, and none has been published. No capacity factor or battery size has been published.
 

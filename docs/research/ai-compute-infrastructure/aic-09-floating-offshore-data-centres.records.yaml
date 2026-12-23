@@ -122,13 +122,13 @@ records:
     owner: Aikido Technologies [F33, F34]
     location: prototype near Stavanger, Norway; first commercial unit in UK waters [F33, F34]
     type: floating wind platform, centre column and three outer columns; data halls in the ballast legs [F33, F34]
-    it_capacity_mw: 0.1 prototype (press claim; Aikido's own 100 kW figure is for the original wind platform) [F34, F35]; 10 to 12 per platform commercial, 3 to 4 per leg [F34]
+    it_capacity_mw: 0.1 prototype (press claim; Aikido's own 100 kW figure is for its 1:4 scale floating wind platform) [F34, F35, F67]; 10 to 12 per platform commercial, 3 to 4 per leg [F34]
     power: 15 to 18 MW turbine, batteries, grid as backup [F34]; prototype grid-connected with batteries [F33]
     cooling: closed fresh-water loop, heat to sea through tank walls [F33, F34]
     pue: 1.08 (company expectation) [F34]
     status: prototype leaving Louisiana Dec 2026, installed early 2027, about two years at sea; commercial 2028 [F33, F34]
     cost: Enova grant for the prototype; amount not repeated here (repository rule on prices) [F33]
-    sources: [F33, F34, F35]
+    sources: [F33, F34, F35, F67]
   - id: P13
     name: Offshore Data Center LLC Gulf platforms
     owner: Offshore Data Center LLC, with Kalypso, Riverway, Horton do Brasil [F36, F37]

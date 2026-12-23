@@ -14,16 +14,17 @@ sources:
   url: https://www.datacenterfrontier.com/cooling/article/11428247/the-data-vessel-nautilus-data-launches-waterborne-data-center
   status: read
 - id: F2
-  citation: Elah buys floating data center in AI-infrastructure bet (headline shortened; it states the price). Dealroom news, 14 Dec 2026.
-  url: https://dealroom.co/news/181665-elah-buys-floating-data-center-in-25m-ai-infrastructure-bet/
+  citation: Elah Holdings Announces Transformative Acquisition and Partnership (press release). Elah Holdings, 14 Dec 2026.
+  url: https://www.elahholdings.com/press-releases/press-release-details/2026/Elah-Holdings-Announces-Transformative-Acquisition-and-Partnership/default.aspx
   status: read
+  note: Read 23 Dec 2026 (round 6); replaces a trade-press copy whose link spelled out the price. Purchase of Poseidon One, 40 percent cash and 60 percent seller debt, 6.5 MW capacity with 5.6 MW serving customers, a 230 ft x 55 ft barge, run-rate adjusted revenue and EBITDA before corporate overhead and management fees, and a possible total of about 12 MW in the first half of 2027. Amounts not repeated here (repository rule on prices).
 - id: F3
   citation: Nautilus Data Technologies. Wikipedia, revision 1382743053 (last edited 30 Oct 2026).
   url: https://en.wikipedia.org/wiki/Nautilus_Data_Technologies
   status: read
 - id: F4
   citation: Moss, S. Nautilus puts Stockton floating barge data center up for sale (headline shortened; it states the price). DatacenterDynamics, 4 Nov 2024.
-  url: https://www.datacenterdynamics.com/en/news/nautilus-puts-stockton-floating-barge-data-center-up-for-sale-at-45m/
+  locator: DatacenterDynamics news section, 4 Nov 2024, by S. Moss; search the shortened title. No link is given because the article address spells out the price; the site refused automated reading on 23 Dec 2026 (HTTP 403).
   status: read
   note: Read 23 Dec 2026 (round 3). Around 6.5 MW of critical IT load, 86 percent occupancy with 5.58 MW leased, and the asking price (amount not repeated here under the repository rule on prices).
 - id: F5
@@ -295,3 +296,8 @@ sources:
   url: https://www.fm.com/FMAApi/data/ApprovalStandardsDownload?isGated=false&itemId=%7B63308874-AD98-4F42-ACD7-D5FABAFC6A91%7D#page=4
   status: read
   note: Read 23 Dec 2026 (round 3). For Li-ion batteries, gas detection and ventilation per Data Sheet 5-33 (2.3.2.5), fire protection per Data Sheet 5-33 (2.4.1), and automatic controls that disconnect the battery from chargers or turn off rectifiers on signs of thermal runaway (2.3.7.3). No interlock between off-gas detection and the BMS is stated.
+- id: F67
+  citation: Aikido Selects Morrison Energy to Build the Aikido One Platform (news). Aikido Technologies, 16 Apr 2024.
+  url: https://www.aikidotechnologies.com/news-stories/aikido-announces-contract-award-for-fabrication-of-100kw-scale-floating-wind-platform
+  status: read
+  note: Read 23 Dec 2026 (round 6). Morrison fabricates "a 1:4 scale 100kW floating wind platform" (Aikido One) in Harvey, Louisiana; the 100 kW rates the wind platform, not a data centre.

@@ -1,4 +1,10 @@
-"""Offline checks for the AIC-09 floating data centre note (#5855, PR #5874)."""
+"""Offline checks for the AIC-09 floating data centre note (#5855, PR #5874).
+
+Each verified statement is pinned word for word, with its numbers computed here from
+the cited inputs, at every place it is written. A scan then rejects any temperature,
+Stockton flow, Texas condition or sale ratio written outside a pinned statement, so an
+edit can neither change a pinned statement nor add a competing one.
+"""
 
 import math
 import re
@@ -11,36 +17,46 @@ import yaml
 ROOT = Path(__file__).resolve().parents[2]
 DOC_DIR = ROOT / "docs/research/ai-compute-infrastructure"
 STEM = "aic-09-floating-offshore-data-centres"
-GPM_PER_M3H = 1 / 0.227124707  # US gallons per minute in one m3/h
-US_GAL_M3 = 0.003785411784
+US_GAL_M3 = 0.003785411784  # 231 cubic inches
+GPM_M3H = US_GAL_M3 * 60  # one US gpm in m3/h
 RHO_CP = 1025 * 3990  # assumed seawater rho (kg/m3) x cp (J/kg K)
 
 # A signed decimal: a sign directly before the digits is kept, so "-3.34" reads as -3.34,
 # while the "-" of a range such as "10-12" (a word character before it) is not a sign.
 NUMBER = r"(?<![\w.])([-+\u2212]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?)(?![\w.])"
-ROLE = re.compile(r"estimate|expected|limit|example", re.I)
-FLOW_ROLE = re.compile(r"full-load|estimate|typical", re.I)
-# A clause ends at "." or ";" followed by a capital, so "U.S. gallons" and "0.28 m3/s" stay whole.
-CLAUSE_END = re.compile(r"(?<=[a-z0-9\]\)][.;])\s+(?=[A-Z])")
-NEGATION = re.compile(r"\b(?:not|never|no longer|neither|nor|un\w+)\b", re.I)
-BASE_LOAD = "Base Load not Subject to Additional Study"
-# Money amounts are kept out of public files (repository AGENTS.md, "Repo rules", last bullet).
+
+# Money amounts stay out of public files (repository AGENTS.md, "Repo rules", last bullet),
+# links included.
+_SCALE = r"(?:k|m|mn|bn|thousand|million|billion)"
 PRICE = re.compile(
-    r"(?:\bUSD|US\$|\$|\bNOK|\bEUR|\bGBP|\u20ac|\u00a3)\s?\d|\bM/MW\b|\bM per MW\b|\bper (?:serving )?MW-year\b"
+    r"(?:\bUSD|US\$|\$|\bNOK|\bEUR|\bGBP|\u20ac|\u00a3)\s?\d"
+    r"|\d\s*" + _SCALE + r"?\s*(?:USD|US dollars|dollars|NOK|EUR|euros?|GBP|pounds)\b"
+    r"|\bM/MW\b|\bM per MW\b|\bper (?:serving )?MW-year\b"
+    r"|[-_/]\d+(?:\.\d+)?" + _SCALE + r"(?=[-_/.]|$)",
+    re.I | re.M,
 )
 
-# The distributed-backup recommendation of FM DS 5-32, pinned from subject to section.
-FIRE_EXCLUSION = (
-    "Processing rooms with battery units in the racks (distributed backup): FM Data Sheet 5-32 "
-    "(January 2026, interim revision July 2026) excludes clean-agent and hybrid (water and inert gas) "
-    "systems there, section 2.4.3.6.4.1 (p. 22)."
-)
-FIRE_SPECIFIED = (
-    "For the same rooms the sheet specifies quick-response sprinklers (section 2.4.3.6.2.1), "
-    "or FM Approved automatic water mist approved for HC-2 occupancies (section 2.4.3.6.3.1), "
-    "and a vertical barrier after every third rack: solid sheet metal of at least 20 gauge (0.9 mm) "
-    "covering the rack side (sections 2.4.3.6.1.1.1 to 2.4.3.6.1.1.3 and the figure) [F60]."
-)
+# What may appear only inside a pinned statement, per group.
+LEFTOVER = {
+    "cooling": re.compile(
+        r"\d\s*(?:\u00b0|\u00ba|deg(?:rees)?\.?)?\s*F\b|\u2109|\bFahrenheit\b"
+        r"|(?:2,801|1,025|1,022)\s*m3/h|\b12,332\b|\b4,514\b|\b2\.5[69] MW"
+    ),
+    "texas": re.compile(
+        r"eligibility verification|Base Load not Subject|\b90 percent|reaches \d+ MW"
+    ),
+    "ratios": re.compile(
+        r"\b(?:above|below) (?:its |the )?(?:2024 )?asking|times (?:run-rate )?EBITDA"
+        r"|EBITDA = |of run-rate revenue|percent (?:of the price )?in cash"
+    ),
+}
+
+
+def fmt(value, places=0):
+    """``value`` as written in the note: thousands commas, ``places`` decimals."""
+    value = float(value)
+    assert math.isfinite(value), value
+    return f"{value:,.{places}f}"
 
 
 def to_number(text):
@@ -48,10 +64,7 @@ def to_number(text):
 
 
 def numbers_before(text, unit):
-    """Every signed decimal number written directly before ``unit`` in ``text``.
-
-    Thousands separators are accepted; "nan", "inf" and empty text give none.
-    """
+    """Every signed decimal number written directly before ``unit`` in ``text``."""
     pattern = NUMBER + r"\s*" + re.escape(unit)
     return [to_number(m.group(1)) for m in re.finditer(pattern, text or "")]
 
@@ -67,88 +80,262 @@ def written_as(value, text, unit, places=2):
     )
 
 
-def heat_pairs(text):
-    """Each ``<Q> MW at ... <dT> K`` written in ``text``, as (Q, dT) pairs."""
-    pattern = NUMBER + r"\s*MW at [^,;]*?" + NUMBER + r"\s*K\b"
-    return [
-        (to_number(m.group(1)), to_number(m.group(2)))
-        for m in re.finditer(pattern, text or "")
-    ]
+def kelvin(deg_f):
+    """A Fahrenheit difference in kelvin, to one decimal as the note writes it."""
+    return fmt(deg_f * 5 / 9, 1)
 
 
-def temperature_roles(text):
-    """Each ``<F> F`` in ``text``, with or without a ``(<K> K)`` note, as (role, F, K or None).
+def claims():
+    """(group, location, exact text) for every pinned statement.
 
-    The role is the last role word before the number on its line; None when there is none.
+    A location is ("md", section start, section end) or (file, record id, field).
     """
-    found = []
-    for line in (text or "").splitlines():
-        for m in re.finditer(NUMBER + r"\s*F\b(?:\s*\(" + NUMBER + r"\s*K\))?", line):
-            words = [w.lower() for w in ROLE.findall(line[: m.start()])]
-            kelvin = to_number(m.group(2)) if m.group(2) else None
-            found.append((words[-1] if words else None, to_number(m.group(1)), kelvin))
-    return found
+    dt = 2.2  # K: the project estimate of 4 F (F64), as rounded in C01
+    est_f, limit_f, example_f = 4, 20, 5  # F64 estimate, F64 limit, worked example
+    assert est_f < example_f <= limit_f
+    assert fmt(est_f * 5 / 9, 1) == fmt(dt, 1)
+    full_m3s = 7e6 / (RHO_CP * dt)  # C01: 7 MW design load [F1]
+    full_m3h, full_gpm = full_m3s * 3600, full_m3s * 3600 / GPM_M3H
+    est_m3s = 6.5e6 * US_GAL_M3 / 86_400  # F64: about 6.5 million gal/day
+    over = 100 * (full_gpm / 12_000 - 1)  # F58: about 12,000 gpm from eight pumps
+    q_12k = 12_000 * GPM_M3H / 3600 * RHO_CP * dt / 1e6
+    q_est, q_exact = (est_m3s * RHO_CP * x / 1e6 for x in (dt, est_f * 5 / 9))
+    cooling = [
+        ("md", "**Nautilus Stockton", "**Keppel"),
+        ("md", "**Seawater cooling.**", "**Fire.**"),
+        ("md", "## CFD cross-references", "## Continual improvement"),
+    ]
+    stockton, sea, cfd = cooling
+    pins = [
+        (
+            stockton,
+            f"with the effluent not expected to rise more than {est_f} F "
+            f"({kelvin(est_f)} K) above the intake (p. 2) [F64].",
+        ),
+        (
+            stockton,
+            f"The discharge may not exceed the natural receiving water by more "
+            f"than {limit_f} F ({kelvin(limit_f)} K), judged on the daily average at EFF-001 "
+            "and the receiving water's daily average on the same day at INF-001 "
+            "(p. 3, section V.A.5.d) [F64].",
+        ),
+        (
+            stockton,
+            f"For example, a {example_f} F rise would exceed the estimate but "
+            "pass the limit. Neither number establishes actual operation.",
+        ),
+        (
+            sea,
+            f"removing the 7 MW design load [F1] at a {dt} K rise needs "
+            f"{fmt(full_m3h)} m3/h, or {fmt(full_gpm)} U.S. gpm. The {dt} K is the project "
+            f"estimate of {est_f} F [F64].",
+        ),
+        (
+            sea,
+            f"That is {fmt(over, 1)} percent above the eight pumps' approximate total "
+            f"capacity of 12,000 gpm; at 12,000 gpm the same model removes {fmt(q_12k, 2)} "
+            "MW [F58].",
+        ),
+        (
+            sea,
+            f"The typical raw-water flow is about 4,500 gpm ({fmt(4500 * GPM_M3H)} m3/h) "
+            "[F58]. The project estimate in the amended permit notice is about 6.5 million "
+            f"U.S. gallons a day, which is {fmt(6.5e6 / 1440)} gpm or {fmt(est_m3s * 3600)} "
+            f"m3/h, at a rise of not more than {est_f} F [F64]. At that flow the heat "
+            f"removed is about {fmt(q_est, 2)} MW at a {dt} K rise, or {fmt(q_exact, 2)} MW "
+            f"at approximately {fmt(est_f * 5 / 9, 3)} K ({est_f} x 5/9 K exactly).",
+        ),
+        (
+            sea,
+            f"the amended notice limits the discharge to {limit_f} F "
+            f"({kelvin(limit_f)} K) above the receiving water, compared as same-day daily "
+            "averages at EFF-001 and INF-001 [F64].",
+        ),
+        (
+            cfd,
+            f"a hypothetical full-load case of {fmt(full_m3h)} m3/h at a {dt} K rise "
+            "(computed, C01 in the records file). The project estimate in the amended "
+            f"permit notice is about {fmt(est_m3s * 3600)} m3/h at up to {est_f} F "
+            f"({kelvin(est_f)} K) over the intake [F64]. Neither is a measured operating "
+            f"condition, and the permit's compliance limit is {limit_f} F "
+            f"({kelvin(limit_f)} K) over the receiving water [F64];",
+        ),
+        (
+            ("records", "P01", "cooling"),
+            "typical raw flow about 4,500 gpm of an "
+            "approximate 12,000 gpm total capacity from eight pumps [F58]; project estimate "
+            f"in the amended permit notice about 6.5 million US gal/day ({fmt(6.5e6 / 1440)} "
+            f"gpm), effluent not expected to rise more than {est_f} F ({kelvin(est_f)} K) "
+            f"over intake [F64]; compliance limit {limit_f} F ({kelvin(limit_f)} K) over the "
+            "receiving water, same-day daily averages at EFF-001 and INF-001 [F64]; neither "
+            "is measured operation",
+        ),
+        (
+            ("records", "C01", "inputs"),
+            f"7 MW heat (Nautilus design IT [F1]); {dt} K rise "
+            f"(project estimate of {est_f} F over intake; {est_f} F x 5/9 = "
+            f"{fmt(est_f * 5 / 9, 3)} K) [F64]",
+        ),
+        (
+            ("records", "C01", "result"),
+            f"7,000,000 / (1,025 x 3,990 x {dt}) = "
+            f"{fmt(full_m3s, 3)} m3/s = {fmt(full_m3h)} m3/h = {fmt(full_gpm)} US gpm",
+        ),
+        (
+            ("records", "C01", "check"),
+            f"{fmt(over, 1)} percent above the approximate "
+            "12,000 gpm total capacity of eight pumps; at 12,000 gpm the same model removes "
+            f"{fmt(q_12k, 2)} MW [F58]. Typical raw flow about 4,500 gpm = "
+            f"{fmt(4500 * GPM_M3H)} m3/h [F58]. Project estimate in the amended permit "
+            f"notice 6.5 million US gal/day / 1,440 = {fmt(6.5e6 / 1440)} gpm; 6,500,000 x "
+            f"{US_GAL_M3} / 86,400 = {fmt(est_m3s, 5)} m3/s = {fmt(est_m3s * 3600)} m3/h, at "
+            f"up to {est_f} F [F64]. That flow removes {fmt(est_m3s, 5)} x 1,025 x 3,990 x "
+            f"{dt} / 1,000,000 = {fmt(q_est, 2)} MW at {dt} K, or {fmt(q_exact, 2)} MW at "
+            f"approximately {fmt(est_f * 5 / 9, 3)} K ({est_f * 5}/9 K exactly). The permit's "
+            f"compliance limit is {limit_f} F ({kelvin(limit_f)} K) over the receiving "
+            "water [F64]. Establishes neither the operating outfall nor a pump shortfall "
+            "in service.",
+        ),
+        (
+            ("sources", "F64", "note"),
+            f"effluent not expected to rise more than {est_f} F "
+            f"above intake. Compliance limit, section V.A.5.d, p. 3, discharge not more than "
+            f"{limit_f} F above natural receiving water, compliance by the daily average at "
+            "EFF-001 against the same-day daily average at INF-001.",
+        ),
+    ]
+    out = [("cooling", loc, text) for loc, text in pins]
 
+    # Texas: ERCOT counts data centres and crypto mining together [F51]; the 18 Dec
+    # notice resumes only loads meeting all three conditions [F52]; the threshold is
+    # aggregate site peak demand [F65].
+    threshold, unit_it, other = 75, 50, 25
+    assert unit_it + other >= threshold and 2 * unit_it >= threshold
+    texas = ("md", "- Texas grid queue and pause:", "**Korean designs")
+    pins = [
+        (
+            texas,
+            f"ERCOT tracked about 474,000 MW ({fmt(474_000 / 1000)} GW) of large "
+            "loads in its interconnection queue in June 2026. About 90 percent of those "
+            "projects were data centres and crypto-mining facilities combined; no "
+            "data-centre-only share is given [F51]. F31 reports the 90 percent as data "
+            "centres alone, which ERCOT's figure does not support.",
+        ),
+        (
+            texas,
+            f"aggregate peak demand of {threshold} MW or more behind one or more "
+            "common points of interconnection or service delivery points (Nodal Protocols "
+            f"section 2, p. 2-48) [F65]. Either is enough: a site with {threshold} MW behind "
+            "a common service delivery point qualifies even when no common point of "
+            "interconnection is identified.",
+        ),
+        (
+            texas,
+            "only for Large Loads that meet three conditions [F52]: they completed "
+            "Planning Guide section 9.6; they passed Batch Zero eligibility verification; "
+            "and Batch Zero classed them as Base Load not Subject to Additional Study. A "
+            "verified load that still needs additional study does not qualify.",
+        ),
+        (
+            texas,
+            f"One {unit_it} MW IT unit with {other} MW of coincident cooling and other "
+            f"load reaches {unit_it + other} MW exactly. Two units at full IT load behind a "
+            "shared point of interconnection or service delivery point reach "
+            f"{2 * unit_it} MW before auxiliaries. That a single unit falls outside the "
+            "definition is therefore unproven.",
+        ),
+        (
+            ("records", "P09", "grid_context"),
+            "ERCOT large-load queue about "
+            f"{fmt(474_000 / 1000)} GW (June 2026), about 90 percent data centres and crypto "
+            f"mining combined [F51]; a Large Load is {threshold} MW or more of aggregate site "
+            "peak demand behind one or more common points of interconnection or service "
+            "delivery points, so a common service delivery point alone is enough [F65]; "
+            "energization approvals for data-centre Large Loads paused after the letter of "
+            "3 Aug 2026 (exact start not confirmed), resumed 18 Dec 2026 only for loads that "
+            "completed Planning Guide 9.6, passed Batch Zero eligibility verification and "
+            f"are classed Base Load not Subject to Additional Study [F51, F52]; {unit_it} MW "
+            f"is critical IT [F29], so one unit plus {other} MW of coincident other load "
+            f"reaches {unit_it + other} MW and two units at full IT load reach "
+            f"{2 * unit_it} MW before auxiliaries; a single-unit exemption is unproven",
+        ),
+        (
+            ("sources", "F51", "note"),
+            "About 474,000 MW of large loads in the queue "
+            "(June 2026); about 90 percent data centres and crypto-mining facilities "
+            f"combined; pause covered data centres and crypto-mining facilities of "
+            f"{threshold} MW or more.",
+        ),
+        (
+            ("sources", "F52", "note"),
+            "Processing resumed only for Large Loads that meet "
+            "all three conditions. They completed Planning Guide section 9.6, are classified "
+            "as Base Load not Subject to Additional Study in the Batch Zero Process, and "
+            "passed Batch Zero eligibility verification.",
+        ),
+        (
+            ("sources", "F65", "note"),
+            f"aggregate peak demand of {threshold} MW or more "
+            "behind one or more common points of interconnection or service delivery "
+            "points.",
+        ),
+    ]
+    out += [("texas", loc, text) for loc, text in pins]
 
-def flow_roles(text):
-    """Each ``<Q> m3/h`` in ``text`` with the last flow role word before it in its clause."""
-    found = []
-    for line in (text or "").splitlines():
-        for clause in CLAUSE_END.split(line):
-            for m in re.finditer(NUMBER + r"\s*m3/h", clause):
-                words = [w.lower() for w in FLOW_ROLE.findall(clause[: m.start()])]
-                found.append((words[-1] if words else None, to_number(m.group(1))))
-    return found
-
-
-def stockton_flows():
-    """The three Stockton flows in m3/h, each computed from its own source value."""
-    return {
-        "full-load": round(7e6 / (RHO_CP * 2.2) * 3600),  # C01, 7 MW at 2.2 K
-        "estimate": round(
-            6.5e6 * US_GAL_M3 / 86_400 * 3600
-        ),  # F64, 6.5 million gal/day
-        "typical": round(4500 / GPM_PER_M3H),  # F58, 4,500 gpm
-    }
-
-
-def check_flow_roles(text, required):
-    """Every m3/h figure in ``text`` carries a role and the flow computed for that role."""
-    expected = stockton_flows()
-    found = flow_roles(text)
-    for role, flow in found:
-        assert role in expected and flow == expected[role], (role, flow, text)
-    assert {r for r, _ in found} >= set(required), (found, text)
-
-
-def check_degrees(text, required=()):
-    """Estimates are 4 F, limits 20 F and examples lie between; kelvin notes match."""
-    found = temperature_roles(text)
-    for role, deg_f, kelvin in found:
-        if role == "example":
-            assert 4 < deg_f <= 20, (role, deg_f)
-        else:
-            assert role in ("estimate", "expected", "limit"), (role, deg_f, text)
-            assert deg_f == (20 if role == "limit" else 4), (role, deg_f)
-        assert kelvin is None or kelvin == round(deg_f * 5 / 9, 1), (deg_f, kelvin)
-    roles = {"estimate" if r == "expected" else r for r, _, _ in found}
-    assert roles >= set(required), (found, text)
-
-
-def check_affirmative(text, phrase):
-    """Every ``phrase`` in ``text`` is stated, not negated, in the words just before it."""
-    assert phrase in (text or ""), phrase
-    for part in text.split(phrase)[:-1]:
-        lead = CLAUSE_END.split(part)[-1].rsplit(",", 1)[-1].rsplit(":", 1)[-1]
-        assert NEGATION.search(lead) is None, lead
-
-
-def check_no_prices(raw):
-    """No money amount or unit price in the public files; source URLs are only pointers."""
-    for name, text in raw.items():
-        lines = [ln for ln in text.splitlines() if not ln.strip().startswith("url:")]
-        hits = [ln.strip()[:80] for ln in lines if PRICE.search(ln)]
-        assert not hits, (name, hits)
+    # Sale ratios, reduced from the F2 (Elah) and F4 amounts, which stay out of public
+    # files: sale/asking = 5/9 on 6.5 MW; sale/adjusted EBITDA = 50/13; adjusted
+    # EBITDA/revenue = 13/36; cash 40 percent + seller debt 60 percent = 100.
+    sale_ask, multiple, margin = 5 / 9, 50 / 13, 13 / 36
+    cash, debt = 40, 60
+    assert cash + debt == 100
+    below = 100 * (1 - sale_ask)
+    serving = np.int32(65) / np.int32(56)  # 6.5 MW installed / 5.6 MW serving
+    pins = [
+        (
+            ("md", "## Executive summary", "## Findings"),
+            "sold in December 2026 at "
+            f"{fmt(below)} percent below its 2024 asking price [F1, F2, F4].",
+        ),
+        (
+            ("md", "**Nautilus Stockton", "**Keppel"),
+            f"paying {cash} percent of the price "
+            f"in cash and {debt} percent as seller financing.",
+        ),
+        (
+            ("md", "### Economic view", "- **Capex.**"),
+            f"the 2026 sale price was "
+            f"{fmt(below, 1)} percent below the 2024 asking price, on the same installed "
+            "basis of about 6.5 MW [F2, F4]. Counted per MW serving customers (5.6 MW) "
+            f"instead, the sale price per MW is {fmt(serving, 3)} times the installed-basis "
+            f"figure. The sale price is about {fmt(multiple, 2)} times run-rate EBITDA [F2].",
+        ),
+        (
+            ("md", "### Economic view", "- **Capex.**"),
+            "run-rate adjusted EBITDA, before "
+            f"overhead and fees, is about {fmt(100 * margin, 1)} percent of run-rate revenue, "
+            "from company estimates at 5.6 MW [F2].",
+        ),
+        (
+            ("md", "- **Risk to value.**", "## Open questions"),
+            "The Nautilus discount, "
+            f"{fmt(below)} percent below the asking price [F2, F4],",
+        ),
+        (
+            ("records", "C06", "result"),
+            f"sale / asking = {fmt(sale_ask, 4)} on the same "
+            f"installed basis, so {fmt(below, 1)} percent below asking; per serving MW the "
+            f"sale price per MW is 6.5 / 5.6 = {fmt(serving, 3)} times the installed-basis "
+            "figure",
+        ),
+        (
+            ("records", "C07", "result"),
+            "adjusted EBITDA before overhead and fees / "
+            f"revenue = {fmt(margin, 3)} ({fmt(100 * margin, 1)} percent); sale price / "
+            f"EBITDA = {fmt(multiple, 2)} times [F2]",
+        ),
+    ]
+    out += [("ratios", loc, text) for loc, text in pins]
+    return out
 
 
 def load(markdown, records_text, sources_text):
@@ -169,62 +356,67 @@ def raw_texts():
 
 @pytest.fixture(scope="module")
 def note():
-    raw = raw_texts()
-    return load(raw["md"], raw["records"], raw["sources"])
+    return load(*raw_texts().values())
 
 
 def section(markdown, start, end):
-    return markdown.split(start)[1].split(end)[0]
+    assert start in markdown and end in markdown.split(start, 1)[1], (start, end)
+    return markdown.split(start, 1)[1].split(end, 1)[0]
 
 
-def check_stockton_heat(markdown, computed):
-    """Each heat result matches its own rise, and the estimated flow is right in both files."""
-    flow_m3s = 6.5e6 * US_GAL_M3 / 86_400
-    cooling = section(markdown, "**Seawater cooling.**", "**Fire.**")
-    for text in (cooling, computed["C01"].get("check")):
-        assert text, "C01 check missing"
-        pairs = heat_pairs(text)
-        assert sorted(dt for _, dt in pairs) == [2.2, 2.222], pairs
-        for heat, dt in pairs:
-            assert heat == round(flow_m3s * RHO_CP * dt / 1e6, 2), (heat, dt)
-        estimate = text.split("6.5 million")[1].split("[F64]")[0]
-        assert numbers_before(estimate, "m3/h") == [round(flow_m3s * 3600)], estimate
-        assert numbers_before(estimate, "gpm") == [round(6.5e6 / 1440)], estimate
-        assert numbers_before(estimate, "m3/s") in ([], [round(flow_m3s, 5)]), estimate
+def field(note, file, rid, name):
+    """The text of one record field; missing records, fields and NaN give ''."""
+    sources, projects, computed, _ = note
+    if file == "sources":
+        table = {s.get("id"): s for s in sources["sources"]}
+    else:
+        table = {**projects, **computed}
+    value = (table.get(rid) or {}).get(name)
+    if value is None or (isinstance(value, float) and not math.isfinite(value)):
+        return ""
+    return str(value)
 
 
-def cfd_nautilus(markdown):
-    cfd = section(markdown, "## CFD cross-references", "## Continual improvement")
-    return next(
-        line for line in cfd.splitlines() if line.strip().startswith("- Nautilus:")
-    )
+def all_texts(note):
+    """The markdown and every string value in both YAML files."""
+    sources, projects, computed, markdown = note
+    out = [markdown]
+
+    def walk(node):
+        if isinstance(node, dict):
+            for v in node.values():
+                walk(v)
+        elif isinstance(node, list):
+            for v in node:
+                walk(v)
+        elif node is not None:
+            out.append(str(node))
+
+    walk([sources, projects, computed])
+    return out
 
 
-def check_temperature_roles(markdown, projects, computed, sources=None):
-    """Every Fahrenheit figure, with or without kelvin, is 4 F as estimate and 20 F as limit."""
-    check_degrees(markdown)
-    for text in (projects["P01"].get("cooling"), *computed["C01"].values()):
-        check_degrees(str(text))
-    if sources is not None:
-        for s in sources["sources"]:
-            check_degrees(s.get("note"))
-    check_degrees(
-        section(markdown, "**Nautilus Stockton", "**Keppel"), {"estimate", "limit"}
-    )
-    check_degrees(projects["P01"].get("cooling"), {"estimate", "limit"})
-    check_degrees(computed["C01"].get("check"), {"estimate", "limit"})
-    check_degrees(cfd_nautilus(markdown), {"estimate", "limit"})
+def check_claims(note, group):
+    """Each pinned statement of ``group`` is in place; nothing of its kind is outside."""
+    pins = [(loc, text) for g, loc, text in claims() if g == group]
+    for loc, text in pins:
+        if loc[0] == "md":
+            where = section(note[3], loc[1], loc[2])
+        else:
+            where = field(note, *loc)
+        assert text in where, (loc, text)
+    for text in all_texts(note):
+        for _, pinned in pins:
+            text = text.replace(pinned, "")
+        hits = LEFTOVER[group].findall(text)
+        assert not hits, (group, hits)
 
 
-def check_stockton_flows(markdown, computed):
-    """Full-load, estimated and typical flows each carry their own value, wherever written."""
-    cooling = section(markdown, "**Seawater cooling.**", "- Computed for 50 MW")
-    check_flow_roles(cooling, {"full-load", "estimate", "typical"})
-    check_flow_roles(cfd_nautilus(markdown), {"full-load", "estimate"})
-    check_flow_roles(computed["C01"].get("check"), {"estimate", "typical"})
-    assert numbers_before(computed["C01"].get("result"), "m3/h") == [
-        stockton_flows()["full-load"]
-    ]
+def check_no_prices(raw):
+    """No money amount, unit price or price in a link anywhere in the public files."""
+    for name, text in raw.items():
+        hits = [ln.strip()[:100] for ln in text.splitlines() if PRICE.search(ln)]
+        assert not hits, (name, hits)
 
 
 def check_c05(computed):
@@ -242,6 +434,20 @@ def check_c05(computed):
         assert shown == round(float(value), 2), (label, shown, value)
     uplift = (25_000 / 7_580) / (19_200 / 7_580) - 1
     assert written_as(100 * uplift, result, "percent", places=1)
+
+
+# The distributed-backup recommendation of FM DS 5-32, pinned from subject to section.
+FIRE_EXCLUSION = (
+    "Processing rooms with battery units in the racks (distributed backup): FM Data Sheet 5-32 "
+    "(January 2026, interim revision July 2026) excludes clean-agent and hybrid (water and inert gas) "
+    "systems there, section 2.4.3.6.4.1 (p. 22)."
+)
+FIRE_SPECIFIED = (
+    "For the same rooms the sheet specifies quick-response sprinklers (section 2.4.3.6.2.1), "
+    "or FM Approved automatic water mist approved for HC-2 occupancies (section 2.4.3.6.3.1), "
+    "and a vertical barrier after every third rack: solid sheet metal of at least 20 gauge (0.9 mm) "
+    "covering the rack side (sections 2.4.3.6.1.1.1 to 2.4.3.6.1.1.3 and the figure) [F60]."
+)
 
 
 def check_fire(markdown, sources):
@@ -272,25 +478,7 @@ def check_fire(markdown, sources):
     assert "20 gauge (0.9 mm)" in f60 and "no particular metal" in f60
 
 
-def check_texas(markdown, projects, sources):
-    by_id = {s["id"]: s for s in sources["sources"]}
-    f52 = by_id["F52"]["note"]
-    for condition in (
-        "section 9.6",
-        "Base Load not Subject to Additional Study",
-        "eligibility verification",
-    ):
-        assert condition in f52, condition
-    assert "service delivery points" in by_id["F65"]["note"]
-    texas = section(markdown, "- Texas grid queue and pause:", "**Korean designs")
-    check_affirmative(f52, BASE_LOAD)
-    for text in (texas, projects["P09"].get("grid_context") or ""):
-        check_affirmative(text, BASE_LOAD)
-        assert "points of interconnection or service delivery points" in text
-    assert "common service delivery point" in texas
-
-
-def test_number_helpers_handle_unusual_inputs():
+def test_helpers_handle_unusual_inputs():
     assert numbers_before("2,801 m3/h and 12,332.5 gpm", "gpm") == [12332.5]
     assert numbers_before("nan MW, inf MW and MW", "MW") == []
     assert numbers_before("", "MW") == [] and numbers_before(None, "MW") == []
@@ -298,67 +486,32 @@ def test_number_helpers_handle_unusual_inputs():
     assert numbers_before("10-12 MW", "MW") == [12]
     assert not written_as(float("nan"), "nan MW", "MW")
     assert written_as(np.int32(7), "7 MW", "MW", places=0)
-    assert written_as(np.float64(2.56231), "about 2.56 MW", "MW")
-    assert not written_as(2.56231, "about 99.99 MW", "MW")
     assert not written_as(3.34, "-3.34 kW/m2", "kW/m2")
-
-
-def test_pair_helpers_handle_unusual_inputs():
-    assert heat_pairs(None) == [] and heat_pairs("nan MW at 2.2 K") == []
-    assert heat_pairs(
-        "2.56 MW at a 2.2 K rise, or 2.59 MW at the exact 4 x 5/9 = 2.222 K"
-    ) == [
-        (2.56, 2.2),
-        (2.59, 2.222),
-    ]
-    assert heat_pairs("-2.56 MW at 2.2 K") == [(-2.56, 2.2)]
-    assert temperature_roles(None) == [] and temperature_roles("4 F (2.2 K)") == [
-        (None, 4, 2.2)
-    ]
-    assert temperature_roles("the limit is 20 F (11.1 K)") == [("limit", 20, 11.1)]
-    assert temperature_roles("the limit is 4 F [F64]") == [("limit", 4, None)]
-    assert temperature_roles("4 F64 and 4 Fahrenheit") == []
-    assert temperature_roles("nan F and inf F") == []
-    with pytest.raises(AssertionError):
-        check_degrees("the limit is 4 F")
-    with pytest.raises(AssertionError):
-        check_degrees("a 5 F rise")  # no role
-    check_degrees("For example, a 5 F rise", {"example"})
-    assert flow_roles(None) == [] and flow_roles("nan m3/h") == []
-    assert flow_roles(
-        "about 6.5 million U.S. gallons a day as the project estimate, or 1,025 m3/h"
-    ) == [("estimate", 1025)]
-    assert flow_roles("A full-load case. The estimate is 1,025 m3/h") == [
-        ("estimate", 1025)
-    ]
-    assert flow_roles("A full-load case of 2,801 m3/h. Then 1,025 m3/h") == [
-        ("full-load", 2801),
-        (None, 1025),
-    ]
-    assert stockton_flows() == {"full-load": 2801, "estimate": 1025, "typical": 1022}
-    assert all(isinstance(v, int) for v in stockton_flows().values())
-    with pytest.raises(AssertionError):
-        check_flow_roles("the project estimate is 2,801 m3/h", {"estimate"})
-    with pytest.raises(AssertionError):
-        check_flow_roles("1,025 m3/h", ())  # no role
-
-
-def test_negation_and_price_helpers_handle_unusual_inputs():
-    check_affirmative(
-        "loads that are classed Base Load not Subject to Additional Study", BASE_LOAD
+    assert fmt(np.int32(75)) == "75" and fmt(np.int64(2801)) == "2,801"
+    assert (
+        fmt(np.float32(2.2), 1) == "2.2"
+        and fmt(np.int32(65) / np.int32(56), 3) == "1.161"
     )
-    for negated in (
-        "are not classed",
-        "are no longer classed",
-        "are unclassed as",
-        "were never classed",
-    ):
+    for bad in (float("nan"), float("inf"), np.float64("nan")):
         with pytest.raises(AssertionError):
-            check_affirmative(f"loads that {negated} {BASE_LOAD}", BASE_LOAD)
-    with pytest.raises(AssertionError):
-        check_affirmative(None, BASE_LOAD)
-    # A negation in an earlier clause does not count against this one.
-    check_affirmative(f"It did not pause. Loads are classed {BASE_LOAD}", BASE_LOAD)
+            fmt(bad)
+    assert kelvin(4) == "2.2" and kelvin(np.int32(20)) == "11.1"
+    # Every way of writing a Fahrenheit figure counts as one.
+    for text in (
+        "4 F",
+        "4 \u00b0F",
+        "4\u00b0 F",
+        "4 deg F",
+        "4 degrees F",
+        "4\u2109",
+        "20 Fahrenheit",
+    ):
+        assert LEFTOVER["cooling"].search(text), text
+    for text in ("[F64]", "F1, F64", "4 Fire", "5 K", "5 C"):
+        assert not LEFTOVER["cooling"].search(text), text
+
+
+def test_price_rule_handles_unusual_inputs():
     for priced in (
         "for USD 1 M",
         "at US$9m",
@@ -367,35 +520,63 @@ def test_negation_and_price_helpers_handle_unusual_inputs():
         "NOK 1 million",
         "EUR 3 M",
         "\u20ac5",
+        "for 99 million USD",
+        "for 99 million dollars",
+        "for 99m USD",
+        "  url: https://example.org/sale-at-99m/",
+        "  url: https://example.org/bet-in-12m-ai",
+        "  url: https://example.org/a-1.5bn.html",
     ):
         with pytest.raises(AssertionError):
             check_no_prices({"md": priced})
     check_no_prices(
         {
-            "md": "44.4 percent below asking; 3.85 times EBITDA; 6.5 million US gal/day; 7 MW"
+            "md": "44.4 percent below asking; 3.85 times EBITDA; 6.5 million US gal/day; "
+            "7 MW; 101 m x 57 m; eight 1 m pipes from 150 m; millions of dollars a day; "
+            "https://example.org/50mw-design/ and /page=128"
         }
     )
-    check_no_prices({"sources": "  url: https://example.org/sale-at-45m/"})
 
 
-def test_missing_or_nan_record_fields_fail_cleanly(note):
+def test_missing_nan_or_int32_fields_fail_cleanly(note):
     sources, projects, computed, markdown = note
+    # A field missing from one record, NaN, or a whole column missing.
+    no_grid = {
+        **projects,
+        "P09": {k: v for k, v in projects["P09"].items() if k != "grid_context"},
+    }
+    nan_grid = {**projects, "P09": {**projects["P09"], "grid_context": float("nan")}}
+    no_column = {
+        k: {f: v for f, v in p.items() if f != "grid_context"}
+        for k, p in projects.items()
+    }
+    int_grid = {**projects, "P09": {**projects["P09"], "grid_context": np.int32(75)}}
+    for bad in (no_grid, nan_grid, no_column, int_grid):
+        with pytest.raises(AssertionError):
+            check_claims((sources, bad, computed, markdown), "texas")
     no_check = {
-        **computed,
-        "C01": {k: v for k, v in computed["C01"].items() if k != "check"},
+        k: {f: v for f, v in c.items() if f != "check"} for k, c in computed.items()
     }
     with pytest.raises(AssertionError):
-        check_stockton_heat(markdown, no_check)
-    nan_c05 = {**computed, "C05": {**computed["C05"], "result": "nan kW/m2"}}
+        check_claims((sources, projects, no_check, markdown), "cooling")
+    no_c06 = {k: c for k, c in computed.items() if k != "C06"}
     with pytest.raises(AssertionError):
-        check_c05(nan_c05)
+        check_claims((sources, projects, no_c06, markdown), "ratios")
+    with pytest.raises(AssertionError):
+        check_claims(
+            (sources, projects, computed, markdown.replace("**Keppel", "**K")),
+            "cooling",
+        )
+    with pytest.raises(AssertionError):
+        check_c05({**computed, "C05": {**computed["C05"], "result": "nan kW/m2"}})
     with pytest.raises(AssertionError):
         check_c05({**computed, "C05": {"id": "C05"}})
 
 
-# Edits the second reader showed passing the round 3 tests, plus two for round 4's fixes.
-# Each must now be rejected by the named check.
+# Every edit the second reader showed passing an earlier round's tests. Each must be
+# rejected by the named check. "|" separates replacements made together.
 MUTANTS = {
+    # Rounds 3 and 4.
     "fire exclusion negated": (
         "md",
         "July 2026) excludes clean-agent",
@@ -404,21 +585,21 @@ MUTANTS = {
     ),
     "C01 heat results exchanged": (
         "records",
-        "= 2.56 MW at 2.2 K, or 2.59 MW at approximately 2.222 K (20/9 K exactly)",
-        "= 2.59 MW at 2.2 K, or 2.56 MW at approximately 2.222 K (20/9 K exactly)",
-        "heat",
+        "= 2.56 MW at 2.2 K, or 2.59 MW",
+        "= 2.59 MW at 2.2 K, or 2.56 MW",
+        "cooling",
     ),
     "C01 estimated flow changed": (
         "records",
         "= 1,025 m3/h, at up to 4 F",
         "= 9,999 m3/h, at up to 4 F",
-        "heat",
+        "cooling",
     ),
     "estimate and limit exchanged": (
         "md",
         "4 F (2.2 K) above the intake|20 F (11.1 K), judged",
         "20 F (11.1 K) above the intake|4 F (2.2 K), judged",
-        "roles",
+        "cooling",
     ),
     "C05 density sign flipped": ("records", "= 3.34 kW/m2", "= -3.34 kW/m2", "c05"),
     "barrier called steel": (
@@ -439,24 +620,24 @@ MUTANTS = {
         "common points of interconnection (Nodal",
         "texas",
     ),
-    # Round 5: the second reader's edits that passed the round 4 tests, and the price rule.
+    # Round 5.
     "CFD flows exchanged": (
         "md",
         "full-load case of 2,801 m3/h|about 1,025 m3/h at up to 4 F",
         "full-load case of 1,025 m3/h|about 2,801 m3/h at up to 4 F",
-        "flows",
+        "cooling",
     ),
     "CFD estimate and limit exchanged, kelvin dropped": (
         "md",
         "about 1,025 m3/h at up to 4 F (2.2 K)|compliance limit is 20 F (11.1 K) over the receiving water [F64];",
         "about 1,025 m3/h at up to 20 F|compliance limit is 4 F over the receiving water [F64];",
-        "roles",
+        "cooling",
     ),
     "C01 limit reversed, kelvin dropped": (
         "records",
         "limit is 20 F (11.1 K)",
         "limit is 4 F",
-        "roles",
+        "cooling",
     ),
     "P09 eligibility negated": (
         "records",
@@ -470,44 +651,104 @@ MUTANTS = {
         "sold in December 2026 for USD 99 M ",
         "prices",
     ),
+    # Round 6.
+    "CFD rise changed to 5 K": (
+        "md",
+        "case of 2,801 m3/h at a 2.2 K rise",
+        "case of 2,801 m3/h at a 5 K rise",
+        "cooling",
+    ),
+    "cooling limit set to 4 degree F": (
+        "md",
+        "notice limits the discharge to 20 F (11.1 K)",
+        "notice limits the discharge to 4 \u00b0F",
+        "cooling",
+    ),
+    "cooling limit set to 4 deg F": (
+        "md",
+        "notice limits the discharge to 20 F (11.1 K)",
+        "notice limits the discharge to 4 deg F",
+        "cooling",
+    ),
+    "P09 verification failed": (
+        "records",
+        "passed Batch Zero eligibility verification",
+        "failed Batch Zero eligibility verification",
+        "texas",
+    ),
+    "F52 verification failed": (
+        "sources",
+        "passed Batch Zero eligibility verification",
+        "failed Batch Zero eligibility verification",
+        "texas",
+    ),
+    "P09 category narrowed": (
+        "records",
+        "90 percent data centres and crypto mining combined",
+        "90 percent data centres alone",
+        "texas",
+    ),
+    "worked sum changed": (
+        "md",
+        "load reaches 75 MW exactly",
+        "load reaches 65 MW exactly",
+        "texas",
+    ),
+    "C06 direction reversed": (
+        "records",
+        "44.4 percent below asking",
+        "44.4 percent above asking",
+        "ratios",
+    ),
+    "C07 multiple scaled": ("records", "3.85 times [F2]", "38.5 times [F2]", "ratios"),
+    "price with currency suffix": (
+        "md",
+        "bought the asset",
+        "bought the asset for 99 million USD",
+        "prices",
+    ),
+    "price in a link slug": (
+        "sources",
+        "url: https://w.media/singapores",
+        "url: https://w.media/sold-at-99m/singapores",
+        "prices",
+    ),
 }
 
 
-def run_check(name, sources, projects, computed, markdown):
+def run_check(name, raw):
+    note = load(raw["md"], raw["records"], raw["sources"])
+    sources, projects, computed, markdown = note
     {
         "fire": lambda: check_fire(markdown, sources),
-        "heat": lambda: check_stockton_heat(markdown, computed),
-        "roles": lambda: check_temperature_roles(markdown, projects, computed, sources),
-        "flows": lambda: check_stockton_flows(markdown, computed),
-        "prices": lambda: check_no_prices(
-            raw_texts_from(markdown, projects, computed, sources)
-        ),
         "c05": lambda: check_c05(computed),
-        "texas": lambda: check_texas(markdown, projects, sources),
+        "prices": lambda: check_no_prices(raw),
+        "cooling": lambda: check_claims(note, "cooling"),
+        "texas": lambda: check_claims(note, "texas"),
+        "ratios": lambda: check_claims(note, "ratios"),
     }[name]()
-
-
-def raw_texts_from(markdown, projects, computed, sources):
-    return {
-        "md": markdown,
-        "records": yaml.safe_dump([projects, computed]),
-        "sources": yaml.safe_dump(sources),
-    }
 
 
 @pytest.mark.parametrize("label", sorted(MUTANTS))
 def test_review_mutations_are_rejected(label):
     target, old, new, check = MUTANTS[label]
     raw = raw_texts()
+    run_check(check, raw)  # the real files pass
     text = raw[target]
     for before, after in zip(old.split("|"), new.split("|")):
         assert text.count(before) == 1, (label, before)
         text = text.replace(before, after)
-    raw[target] = text
-    mutated = load(raw["md"], raw["records"], raw["sources"])
-    run_check(check, *load(*raw_texts().values()))  # the real files pass
     with pytest.raises(AssertionError):
-        run_check(check, *mutated)
+        run_check(check, {**raw, target: text})
+
+
+@pytest.mark.parametrize("group", sorted(LEFTOVER))
+def test_pinned_statements_hold(note, group):
+    check_claims(note, group)
+
+
+def test_public_files_carry_no_prices():
+    check_no_prices(raw_texts())
 
 
 def test_every_cited_source_resolves_and_is_used(note):
@@ -518,30 +759,24 @@ def test_every_cited_source_resolves_and_is_used(note):
     cited = set(re.findall(r"\bF\d+\b", text))
     assert cited <= set(ids), sorted(cited - set(ids))
     assert set(ids) <= cited, sorted(set(ids) - cited)
+    # Every source can be found: a link, or a locator where a link would show a price.
+    for s in sources["sources"]:
+        assert s.get("url") or s.get("locator"), s["id"]
 
 
 def test_c01_is_a_hypothetical_full_load_case(note):
-    _, projects, computed, markdown = note
-    flow_m3h = 7e6 / (RHO_CP * 2.2) * 3600
-    gpm = flow_m3h * GPM_PER_M3H
-    assert round(gpm) == 12332
+    _, _, computed, markdown = note
     c01 = computed["C01"]
     assert "hypothetical" in c01["quantity"].lower()
-    assert "12,332" in c01["result"]
     assert "matches" not in markdown.split("**Seawater cooling.**")[1][:600]
-    # Project estimate: about 6.5 million gal/day and at most 4 F over intake [F64].
-    assert round(6.5e6 / 1440) == 4514
-    assert "4,514" in c01["check"] and "F64" in c01["check"]
-
-
-def test_stockton_heat_at_the_estimated_flow_is_computed_independently(note):
-    _, projects, computed, markdown = note
-    flow_m3s = 6.5e6 * US_GAL_M3 / 86_400
-    assert flow_m3s == pytest.approx(0.28478214, rel=1e-7)
-    assert flow_m3s * 3600 == pytest.approx(1025.21569, abs=5e-6)
-    assert flow_m3s * RHO_CP * 2.2 / 1e6 == pytest.approx(2.562313, abs=5e-7)
-    assert flow_m3s * RHO_CP * (4 * 5 / 9) / 1e6 == pytest.approx(2.588195, abs=5e-7)
-    check_stockton_heat(markdown, computed)
+    # Independent arithmetic, as checked by the second reader.
+    flow_m3s = 7e6 / (RHO_CP * 2.2)
+    assert flow_m3s * 3600 == pytest.approx(2800.794, abs=5e-4)
+    assert flow_m3s * 3600 / GPM_M3H == pytest.approx(12331.523, abs=5e-4)
+    est = 6.5e6 * US_GAL_M3 / 86_400
+    assert est == pytest.approx(0.2847821365, abs=1e-10)
+    assert est * RHO_CP * 2.2 / 1e6 == pytest.approx(2.562313, abs=5e-7)
+    assert est * RHO_CP * 20 / 9 / 1e6 == pytest.approx(2.588195, abs=5e-7)
 
 
 def test_stockton_estimate_is_kept_apart_from_the_permit_limit(note):
@@ -551,16 +786,10 @@ def test_stockton_estimate_is_kept_apart_from_the_permit_limit(note):
         "8 Jan 2024" in by_id["F64"]["citation"] and "supersede" in by_id["F64"]["note"]
     )
     assert "F64" in by_id["F59"]["note"]
-    stockton = section(markdown, "**Nautilus Stockton", "**Keppel")
-    assert "project estimate" in stockton and "F64" in stockton
-    assert "EFF-001" in stockton and "INF-001" in stockton and "same day" in stockton
-    check_temperature_roles(markdown, projects, computed)
     assert (
         "permitted discharge"
         not in (markdown + str(projects["P01"]) + str(computed["C01"])).lower()
     )
-    cfd = section(markdown, "## CFD cross-references", "## Continual improvement")
-    assert "project estimate" in cfd and "F64" in cfd
 
 
 def test_keppel_it_load_uses_the_eia_value(note):
@@ -572,31 +801,15 @@ def test_keppel_it_load_uses_the_eia_value(note):
 
 
 def test_c05_densities_match_independent_arithmetic(note):
-    _, _, computed, _ = note
-    check_c05(computed)
-
-
-def test_texas_queue_is_not_attributed_to_data_centres_alone(note):
-    _, projects, _, markdown = note
-    assert "90 percent of them from data centres" not in markdown
-    assert "crypto" in markdown and "75 MW" in markdown
-    assert "F51" in str(projects["P09"]) or "F51" in markdown
+    check_c05(note[2])
 
 
 def test_texas_single_unit_exemption_is_not_claimed(note):
     _, projects, _, markdown = note
-    texas = section(markdown, "- Texas grid queue and pause:", "**Korean designs")
-    p09 = projects["P09"]["grid_context"]
-    for text in (texas, p09):
-        assert "Base Load not Subject to Additional Study" in text
-        assert "aggregate" in text and "F65" in text
-        assert "unproven" in text
+    assert "90 percent of them from data centres" not in markdown
+    for text in (markdown, projects["P09"]["grid_context"]):
         assert "below the 75 MW threshold" not in text and "is below 75 MW" not in text
     assert "not on a single unit" not in markdown
-    check_texas(markdown, projects, note[0])
-    assert written_as(50 + 25, texas, "MW", places=0) and written_as(
-        2 * 50, texas, "MW", places=0
-    )
 
 
 def test_yokohama_ratings_are_recorded(note):
@@ -648,21 +861,3 @@ def test_fire_claims_outside_the_sources_are_labelled(note):
     status = {s["id"]: s["status"] for s in sources["sources"]}
     assert status["F48"] == "read" and status["F60"] == "read"
     assert "not read" not in fire
-
-
-def test_cfd_and_cooling_flows_keep_their_roles(note):
-    _, _, computed, markdown = note
-    check_stockton_flows(markdown, computed)
-
-
-def test_public_files_carry_no_prices():
-    check_no_prices(raw_texts())
-    _, _, computed, markdown = load(*raw_texts().values())
-    economic = section(markdown, "### Economic view", "- **Capex.**")
-    # Ratios worked from the F2 and F4 amounts, which stay in private working material.
-    assert written_as(44.4, economic, "percent", places=1)  # sale below asking
-    assert written_as(3.85, economic, "times", places=2)  # sale price / run-rate EBITDA
-    assert written_as(36.1, economic, "percent", places=1)  # EBITDA / revenue
-    assert written_as(
-        np.int32(65) / np.int32(56), computed["C06"]["result"], "times", places=3
-    )
