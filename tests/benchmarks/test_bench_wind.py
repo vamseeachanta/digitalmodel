@@ -30,12 +30,6 @@ CASES = run.load_cases()
 
 # Case id -> issue for a known discrepancy (do not change the module here).
 KNOWN_GAPS: dict[str, str] = {
-    "averaging-froya-convert-nan-refused":
-        "#6017: FroyaTypeModel.reference_speed loops without end for a NaN speed",
-    "vortex-check-nan-diameter-refused":
-        "#6018: vortex_check returns lock_in = False for a NaN diameter",
-    "vortex-check-nan-frequency-refused":
-        "#6018: vortex_check returns lock_in = False for a NaN natural frequency",
     "turbine-density-correction-cut-in":
         "#6019: PowerCurve.at_density keeps the reference power at the first table point",
 }
