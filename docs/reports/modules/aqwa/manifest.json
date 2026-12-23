@@ -9,7 +9,7 @@
     "src/digitalmodel/hydrodynamics/aqwa/damping_physics.py": "01147173923e0a74ae2a52b5c58f458337f8b7faa23a44ceb8276faba700ad1f",
     "src/digitalmodel/hydrodynamics/aqwa/aqwa_analysis_damping.py": "d11f596c004e674dba5cef15ba18f8382d1ec13647a5f526b66985d634b5943a",
     "src/digitalmodel/hydrodynamics/aqwa/aqwa_lis_files.py": "9606bc1254798953fe7e247bf358cd6e0bd07e778bbcaa812c2c5aa3859a3948",
-    "src/digitalmodel/hydrodynamics/aqwa/docs/agent-pack.md": "3796798b0c86a282a06889e3824d5fd9f4cbc9734927894b4c85e830a21b42a5"
+    "src/digitalmodel/hydrodynamics/aqwa/docs/agent-pack.md": "ba330b9d50429516c4e05eb7b0b831ecaf0681cb20f85b92e80a119cc5e346fb"
   },
   "artifacts": {
     "index.html": "1158e1d17e78f12dcdc4c7f5fb70e6b6bd4e6e2d7f7734447e4f5a07c1b77e71",
