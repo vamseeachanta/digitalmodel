@@ -44,7 +44,8 @@ evaluates, for each case's pipe, seabed and loads:
    `f_y / E = 0.00217`.
 
 A Hobbs index below the RC solver index marks the screening as
-non-conservative for that row.
+non-conservative for that row, with the criterion `Hobbs index >= RC solver
+index` (both are strain / (f_y / E)).
 
 | Case | S_eff [kN] | Governing mode | Utilisation (mode 3) | Hobbs index, modes 1 / 2 / 3 / 4 / periodic | RC solver index, 10 to 80 m |
 |---|---|---|---|---|---|
