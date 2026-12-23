@@ -1,0 +1,1 @@
+- installation.pipelay (#3312): module report in `docs/reports/modules/pipelay/` with its builder and rebuild test. `smys_stress_check` adds a compressive wall force to the bending stress in magnitude (governing compression fibre); it subtracted it and could pass a failing section.

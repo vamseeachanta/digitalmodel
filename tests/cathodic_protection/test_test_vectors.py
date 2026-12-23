@@ -207,8 +207,16 @@ _MAPPINGS: dict[str, dict[str, Resolver]] = {
 # ---------------------------------------------------------------------------
 
 
+# Vector files in VECTOR_DIR that use a different schema and are run by their own
+# test file, so they are not mapped here. Each must still exist with its runner.
+_OWN_RUNNER: dict[str, str] = {
+    # #5885 (#161): closed-form B401/F103 vectors keyed by example id.
+    "closed_form_b401.yaml": "test_closed_form_b401_vectors_161.py",
+}
+
+
 def _load_vectors() -> list[tuple[str, dict[str, Any]]]:
-    files = sorted(VECTOR_DIR.glob("*.yaml"))
+    files = sorted(p for p in VECTOR_DIR.glob("*.yaml") if p.name not in _OWN_RUNNER)
     assert files, f"no vector files under {VECTOR_DIR}"
     return [(path.name, yaml.safe_load(path.read_text(encoding="utf-8"))) for path in files]
 
@@ -253,6 +261,14 @@ class TestVectorFiles:
     def test_every_vector_file_is_mapped(self):
         """Every YAML under the vector directory has a resolver table here."""
         assert {name for name, _ in _VECTORS} == set(_MAPPINGS)
+
+    @pytest.mark.parametrize("name,runner", sorted(_OWN_RUNNER.items()))
+    def test_unmapped_file_has_its_own_runner(self, name, runner):
+        """A file left out of _MAPPINGS exists and is read by its named test."""
+        assert (VECTOR_DIR / name).is_file()
+        runner_path = Path(__file__).with_name(runner)
+        assert runner_path.is_file()
+        assert name in runner_path.read_text(encoding="utf-8")
 
     @pytest.mark.parametrize("name,data", _VECTORS, ids=[n for n, _ in _VECTORS])
     def test_schema(self, name, data):
