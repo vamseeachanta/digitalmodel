@@ -201,7 +201,7 @@ def test_halite_only_near_saturation_tds():
 
     near_sat = formation_water(
         na=140_000.0, cl=216_000.0, tds=360_000.0
-    )  # ~6.9 mol/kg Na, slightly above NaCl saturation (6.15 mol/kg)
+    )  # ~7.0 mol/kg Na, slightly above NaCl saturation (6.15 mol/kg)
     si_sat = saturation_indices(near_sat, 77.0, 1_000.0)["halite"].si
     assert si_sat > typical
     assert abs(si_sat) < 0.4
@@ -305,14 +305,19 @@ def test_mixing_fraction_out_of_range_rejected():
 # Halite on a molal basis (issue #6048)
 # ---------------------------------------------------------------------------
 
-# Saturated NaCl at 25 degC: 35.96 g per 100 g water = 6.153 mol/kg (NIST
-# solubility data); solution density 1.197 g/mL gives these mg/L values.
-SAT_NACL = dict(na=124_540.0, cl=192_054.0, ph=7.0)
+# Saturated NaCl at 25 degC: 35.96 g per 100 g water (6.153 mol/kg) at a
+# solution density of 1.1984 g/mL (IUPAC Solubility Data Series 47, p. 181).
+# 35.96 / 135.96 = 26.449 wt %; x 1198.4 g/L = 316,965 mg/L NaCl, split by
+# 22.990 / 58.443 into 124,686 mg/L Na and 192,279 mg/L Cl.
+SAT_NACL = dict(na=124_686.0, cl=192_279.0, ph=7.0)
+SAT_DENSITY = 1.1984
+LB_FT3_TO_G_ML = 0.45359237 / 0.3048**3 / 1000.0
 
 
 def test_halite_si_zero_for_saturated_nacl_with_density():
     """sourced value: a NaCl-saturated brine at 25 degC sits at SI = 0."""
-    brine = BrineComposition(**SAT_NACL, density_g_ml=1.197)
+    brine = BrineComposition(**SAT_NACL, density_g_ml=SAT_DENSITY)
+    assert brine.water_kg_per_l() == pytest.approx(0.881435, abs=1e-9)
     assert brine.molality("na") == pytest.approx(6.153, rel=2e-3)
     si = saturation_indices(brine, 77.0, 14.7)["halite"].si
     assert si == pytest.approx(0.0, abs=0.05)
@@ -320,17 +325,42 @@ def test_halite_si_zero_for_saturated_nacl_with_density():
 
 def test_halite_si_zero_for_saturated_nacl_density_estimated():
     """No density given: it is estimated from TDS and SI is still ~0."""
-    si = saturation_indices(BrineComposition(**SAT_NACL), 77.0, 14.7)["halite"].si
+    brine = BrineComposition(**SAT_NACL)
+    assert brine.solution_density_g_ml == pytest.approx(1.2021159, abs=1e-6)
+    si = saturation_indices(brine, 77.0, 14.7)["halite"].si
     assert si == pytest.approx(0.0, abs=0.05)
+
+
+def test_estimated_density_pure_water_is_correlation_intercept():
+    """62.368 lb/ft3 x 0.016018463 (g/mL)/(lb/ft3) = 0.99903952 g/mL."""
+    assert BrineComposition().solution_density_g_ml == pytest.approx(
+        62.368 * LB_FT3_TO_G_ML, abs=1e-12
+    )
+    assert BrineComposition().solution_density_g_ml == pytest.approx(
+        0.99903952, abs=1e-8
+    )
+
+
+def test_estimated_density_is_fixed_point_in_g_ml():
+    """Review repro 1: the estimate satisfies the correlation in g/mL, and
+    SI sign follows (1.20258564 g/mL, SI +0.000629)."""
+    brine = BrineComposition(na=125_000.0, cl=192_763.0, ph=7.0)
+    rho = brine.solution_density_g_ml
+    s_wt = brine.tds_mg_l / (1.0e4 * rho)
+    lb_ft3 = 62.368 + 0.438603 * s_wt + 1.60074e-3 * s_wt**2
+    assert rho == pytest.approx(lb_ft3 * LB_FT3_TO_G_ML, abs=1e-12)
+    assert rho == pytest.approx(1.20258564, abs=1e-8)
+    si = saturation_indices(brine, 77.0, 14.7)["halite"].si
+    assert si == pytest.approx(0.000629, abs=2e-6)
 
 
 @pytest.mark.parametrize("density", [1.19, 1.21])
 def test_halite_si_insensitive_to_density_in_plausible_band(density):
     """derivation-anchored: with mg/L held, 1.19-1.21 g/mL changes the water
-    mass by ~1.5 %, so SI moves by at most ~0.013 (well inside the 0.05
+    mass by ~1.0 %, so SI moves by at most ~0.010 (inside the 0.05
     benchmark tolerance)."""
     base = saturation_indices(
-        BrineComposition(**SAT_NACL, density_g_ml=1.197), 77.0, 14.7
+        BrineComposition(**SAT_NACL, density_g_ml=SAT_DENSITY), 77.0, 14.7
     )["halite"].si
     si = saturation_indices(
         BrineComposition(**SAT_NACL, density_g_ml=density), 77.0, 14.7
@@ -347,9 +377,13 @@ def test_density_nan_falls_back_to_estimate():
 def test_density_numpy_int_and_float32_accepted():
     np = pytest.importorskip("numpy")
     b = BrineComposition(
-        na=np.int32(124_540), cl=np.int32(192_054), density_g_ml=np.float32(1.197)
+        na=np.int32(124_686), cl=np.int32(192_279), density_g_ml=np.float32(1.1984)
     )
     assert b.molality("cl") == pytest.approx(6.153, rel=2e-3)
+    est = BrineComposition(na=np.int32(124_686), cl=np.int32(192_279))
+    assert est.solution_density_g_ml == pytest.approx(
+        BrineComposition(**SAT_NACL).solution_density_g_ml, abs=1e-12
+    )
 
 
 def test_density_too_low_for_tds_rejected():
@@ -357,6 +391,22 @@ def test_density_too_low_for_tds_rejected():
         BrineComposition(**SAT_NACL, density_g_ml=0.3)
     with pytest.raises(ValueError, match="density"):
         BrineComposition(na=1.0, density_g_ml=-1.0)
+
+
+def test_estimated_density_nonphysical_water_mass_rejected():
+    """Review repro 3: 2,000,000 mg/L TDS estimates ~1.974 g/mL, below the
+    2 kg/L of solids, so water mass is negative and SI must not be scored."""
+    brine = BrineComposition(**SAT_NACL, tds=2_000_000.0)
+    with pytest.raises(ValueError, match="water mass"):
+        brine.water_kg_per_l()
+    with pytest.raises(ValueError, match="water mass"):
+        saturation_indices(brine, 77.0, 14.7)
+
+
+@pytest.mark.parametrize("tds", [5.0e6, 1.0e9, float("inf")])
+def test_estimated_density_nonconvergence_rejected(tds):
+    with pytest.raises(ValueError, match="did not converge"):
+        BrineComposition(tds=tds).solution_density_g_ml
 
 
 def test_dilute_brine_molality_close_to_molarity():
@@ -370,7 +420,33 @@ def test_halite_absent_ions_give_nan():
 
 
 def test_mix_brines_carries_density():
-    a = BrineComposition(**SAT_NACL, density_g_ml=1.197)
+    a = BrineComposition(**SAT_NACL, density_g_ml=SAT_DENSITY)
     b = BrineComposition(na=10.0, cl=15.0, density_g_ml=1.0)
-    assert mix_brines(a, b, 0.5).density_g_ml == pytest.approx(1.0985)
-    assert mix_brines(a, BrineComposition(na=1.0), 0.5).density_g_ml is None
+    assert mix_brines(a, b, 0.5).density_g_ml == pytest.approx(1.0992)
+
+
+@pytest.mark.parametrize("missing", [None, float("nan")])
+def test_mix_brines_keeps_known_water_mass(missing):
+    """Review repro 2: 0.1 % pure water with no density keeps A's known water
+    mass; only the missing stream is estimated (0.99903952 g/mL)."""
+    a = BrineComposition(**SAT_NACL, density_g_ml=SAT_DENSITY)
+    water = BrineComposition(ph=7.0, density_g_ml=missing)
+    mixed = mix_brines(a, water, 0.001)
+    rho_w = 62.368 * LB_FT3_TO_G_ML
+    assert mixed.density_g_ml == pytest.approx(0.999 * SAT_DENSITY + 0.001 * rho_w)
+    assert mixed.water_kg_per_l() == pytest.approx(0.999 * 0.881435 + 0.001 * rho_w)
+    # Same mass balance with the stream order reversed.
+    rev = mix_brines(water, a, 0.999)
+    assert rev.water_kg_per_l() == pytest.approx(mixed.water_kg_per_l())
+    supplied = mix_brines(a, BrineComposition(ph=7.0, density_g_ml=rho_w), 0.001)
+    si_mixed = saturation_indices(mixed, 77.0, 14.7)["halite"].si
+    si_supplied = saturation_indices(supplied, 77.0, 14.7)["halite"].si
+    assert si_mixed == pytest.approx(si_supplied, abs=1e-12)
+
+
+def test_mix_brines_endpoints_keep_own_density():
+    a = BrineComposition(**SAT_NACL, density_g_ml=SAT_DENSITY)
+    b = BrineComposition(na=1.0)
+    assert mix_brines(a, b, 0.0).density_g_ml == SAT_DENSITY
+    assert mix_brines(a, b, 1.0).density_g_ml is None
+    assert mix_brines(BrineComposition(na=1.0), b, 0.5).density_g_ml is None

@@ -166,26 +166,48 @@ class BrineComposition:
     def solution_density_g_ml(self) -> float:
         """Solution density: the given value, else estimated from TDS.
 
-        The estimate solves the McCain (1990) brine-density correlation
-        ``rho [lb/ft3] = 62.368 + 0.438603 S + 1.60074e-3 S^2`` (S = wt %
-        solids) together with ``S = TDS / (10 * rho)``.  NaN counts as not
-        given.
+        The estimate solves the McCain brine-density correlation at standard
+        conditions, as published by Tomaszewska and Pajak (2012), eq. 3,
+        citing McCain (1991):
+        ``rho [lb/ft3] = 62.368 + 0.438603 S + 1.60074e-3 S^2``
+        (S = wt % solids), together with ``S = TDS / (10 * rho)`` for TDS in
+        g/L, i.e. ``S = TDS / (10000 * rho)`` for TDS in mg/L and rho in
+        g/mL.  Each iterate is converted from lb/ft3 to g/mL with
+        0.45359237 / 0.3048**3 / 1000 (NIST SP 811, B.8; 1 lb/ft3 =
+        16.01846 kg/m3), so pure water reads 0.99903952 g/mL.  NaN counts as
+        not given.  Raises ValueError if the iteration does not converge.
         """
         if _given(self.density_g_ml):
             return float(self.density_g_ml)
-        tds = self.tds_mg_l
+        tds = float(self.tds_mg_l)
         rho = 1.0
-        for _ in range(50):
+        for _ in range(_DENSITY_MAX_ITER):
             s_wt = tds / (1.0e4 * rho)
-            new = (62.368 + 0.438603 * s_wt + 1.60074e-3 * s_wt**2) / 62.368
-            if abs(new - rho) < 1e-12:
+            new = (
+                62.368 + 0.438603 * s_wt + 1.60074e-3 * s_wt**2
+            ) * _LB_FT3_TO_G_ML
+            if not math.isfinite(new) or new <= 0.0:
                 break
+            if abs(new - rho) < 1e-12:
+                return new
             rho = new
-        return rho
+        raise ValueError(
+            f"brine density estimate did not converge for TDS {tds:g} mg/L; "
+            "give density_g_ml"
+        )
 
     def water_kg_per_l(self) -> float:
-        """Mass of water per litre of solution: density minus TDS (kg/L)."""
-        return self.solution_density_g_ml - self.tds_mg_l / 1.0e6
+        """Mass of water per litre of solution: density minus TDS (kg/L).
+
+        Raises ValueError if the result is not finite and positive.
+        """
+        water = self.solution_density_g_ml - self.tds_mg_l / 1.0e6
+        if not (math.isfinite(water) and water > 0.0):
+            raise ValueError(
+                f"water mass {water:g} kg/L is not positive; density "
+                "estimate is nonphysical for this TDS"
+            )
+        return water
 
     def molality(self, ion: str) -> float:
         """Concentration of ``ion`` in mol/kg water (from mg/L and density)."""
@@ -208,6 +230,10 @@ class BrineComposition:
         return 0.5 * sum(
             self.molarity(name) * z * z for name, (_mw, z) in ION_PROPERTIES.items()
         )
+
+
+_LB_FT3_TO_G_ML = 0.45359237 / 0.3048**3 / 1000.0
+_DENSITY_MAX_ITER = 200
 
 
 def _given(x: Optional[float]) -> bool:
@@ -532,7 +558,9 @@ def mix_brines(
     linearly with volume fraction; hydrogen-ion concentration (10**-pH)
     mixes linearly (an approximation — no carbonate re-speciation); the gas
     CO2 mole fraction mixes linearly when both brines define it, else it is
-    dropped.  No precipitation during mixing is modeled.
+    dropped.  Solution density mixes linearly (mass conserved) when either
+    brine gives it, the other using its own estimate; with neither given the
+    mix estimates it from its TDS.  No precipitation during mixing is modeled.
     """
     if not 0.0 <= fraction_b <= 1.0:
         raise ValueError("fraction_b must be in [0, 1]")
@@ -543,8 +571,13 @@ def mix_brines(
     }
     kwargs["tds"] = fa * brine_a.tds_mg_l + fb * brine_b.tds_mg_l
     da, db = brine_a.density_g_ml, brine_b.density_g_ml
-    if _given(da) and _given(db):
-        kwargs["density_g_ml"] = fa * da + fb * db  # mass conserved
+    if fraction_b not in (0.0, 1.0) and (_given(da) or _given(db)):
+        # Volume-weight the two stream densities (mass conserved); a stream
+        # without a given density uses its own estimate, so the known one
+        # is kept.  With neither given, the mix estimates from its own TDS.
+        kwargs["density_g_ml"] = (
+            fa * brine_a.solution_density_g_ml + fb * brine_b.solution_density_g_ml
+        )
     elif fraction_b == 0.0:
         kwargs["density_g_ml"] = da
     elif fraction_b == 1.0:
