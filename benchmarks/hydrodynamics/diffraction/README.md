@@ -16,8 +16,9 @@ Programs run on each benchmark body. AQWA and OrcaWave (licensed) join under #18
   solution and the closed-form hydrostatics.
 
 The analytical heave coefficients truncate the eigenfunction series at 60 modes. The one failing
-analytical row, Capytaine heave damping at 3.25 rad/s, is 5.00793 % of the peak with 60 modes and
-5.14920 % with 120 modes against the 5 % limit, so that verdict does not depend on the truncation.
+analytical row, Capytaine heave damping at 3.25 rad/s, is 5.00793 % of the peak with 60 modes
+against the 5 % limit, and the fail persists at 120 modes (5.14920 %). The verdict sits on the
+limit: with 59 modes the difference is 4.99022 %, a pass. A test pins all three.
 
 Two programs on one mesh are a representation check, not an independent validation; the analytical
 column and the two-mesh convergence check are the independent evidence.

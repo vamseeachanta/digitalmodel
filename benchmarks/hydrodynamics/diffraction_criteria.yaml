@@ -27,7 +27,8 @@
 #   agree         difference at or below agreement_band (about 1 % or less)
 #   pass          above the band, at or below the limit
 #   fail          above the limit, or a quantity that is not finite
-#   not_compared  one of the two results does not report the quantity
+#   not_compared  one of the two results does not report the quantity (a value
+#                 the other result reports shall still be finite, or it fails)
 #
 # A result set passes only when no criterion fails. A pair that passes
 # without the mesh-convergence check on both programs is a representation
@@ -114,5 +115,5 @@ criteria:
     note: >-
       Each program runs the body on two meshes (the finer with at least 1.5
       times the panels of the coarser); every dynamic quantity shall change by
-      less than the dynamic limit between them. A pair of programs is judged
+      no more than the dynamic limit between them. A pair of programs is judged
       on the finer mesh.

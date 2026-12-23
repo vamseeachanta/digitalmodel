@@ -21,9 +21,17 @@ result lacks is reported as ``not_compared``)::
     excitation       {dof: [[per period] per heading]}   amplitude per m of wave
     rao              {dof: [[per period] per heading]}   amplitude, m/m or rad/m
     natural_periods_s {dof: T}               s
+    body, units      free text, not scored
 
 DOF names are ``surge sway heave roll pitch yaw``. Units shall match across
-results; the scorer compares numbers and does not convert.
+results; the scorer compares numbers and does not convert. A key, DOF or
+hydrostatic term outside these names is rejected, so a misspelling cannot hide
+a quantity as "reported by one only". A value that only one result reports is
+``not_compared`` when it is finite and fails when it is not.
+
+Criteria are checked on every path, whether read by :func:`load_criteria` or
+handed in directly: each required id present, every limit and the agreement
+band a finite non-negative real number (bool excluded), else ValueError.
 
 This scorer is the N-program, criteria-file companion of
 :mod:`cross_solver_acceptance`, which grades one pair by physics tier.
@@ -61,28 +69,46 @@ _REQUIRED_CRITERIA = ("grid_identical", "cog", "hydrostatics", "added_mass", "da
                       "excitation", "rao", "rao_peak_period", "rao_peak_amplitude",
                       "natural_period", "mesh_convergence")
 PAIR_SEPARATOR = " vs "
+_RESULT_KEYS = frozenset(("solver", "version", "mesh", "periods_s", "headings_deg", "cog_m",
+                          "hydrostatics", "natural_periods_s", "body", "units") + _SERIES + _GRIDDED)
 
 
 # ---------------------------------------------------------------------------
 # Criteria and schema
 # ---------------------------------------------------------------------------
+def _check_criteria(criteria: Mapping) -> None:
+    """Raise ValueError unless the criteria mapping is usable as given (raw values, no conversion)."""
+    band = criteria.get("agreement_band")
+    if not _finite(band) or band < 0:
+        raise ValueError(f"agreement_band {band!r} is not a finite non-negative number")
+    by_id = criteria.get("by_id")
+    if not isinstance(by_id, Mapping):
+        raise ValueError("criteria need a 'by_id' mapping")
+    missing = [cid for cid in _REQUIRED_CRITERIA if cid not in by_id]
+    if missing:
+        raise ValueError(f"criteria lack {missing}")
+    for cid, c in by_id.items():
+        limit = c.get("limit") if isinstance(c, Mapping) else None
+        if not _finite(limit) or limit < 0:
+            raise ValueError(f"criterion {cid!r}: limit {limit!r} is not a finite non-negative number")
+
+
 def load_criteria(path: str | Path | None = None) -> dict:
     """Read the criteria file; return ``{"agreement_band": x, "by_id": {id: criterion}}``."""
     data = yaml.safe_load(Path(path or DEFAULT_CRITERIA_PATH).read_text(encoding="utf-8"))
     if not isinstance(data, Mapping) or not isinstance(data.get("criteria"), list):
         raise ValueError("criteria file needs a 'criteria' list")
-    band = data.get("agreement_band")
-    if not _finite(band) or band < 0:
-        raise ValueError(f"agreement_band {band!r} is not a finite non-negative number")
-    by_id = {c["id"]: c for c in data["criteria"]}
-    missing = [cid for cid in _REQUIRED_CRITERIA if cid not in by_id]
-    if missing:
-        raise ValueError(f"criteria file lacks {missing}")
-    for cid, c in by_id.items():
-        limit = c.get("limit")
-        if not _finite(limit) or limit < 0:
-            raise ValueError(f"criterion {cid!r}: limit {limit!r} is not a finite non-negative number")
-    return {"agreement_band": float(band), "by_id": by_id, "status": data.get("status", "")}
+    by_id: dict = {}
+    for c in data["criteria"]:
+        if not isinstance(c, Mapping) or not isinstance(c.get("id"), str):
+            raise ValueError(f"criterion {c!r} needs a string 'id'")
+        if c["id"] in by_id:
+            raise ValueError(f"duplicate criterion id {c['id']!r}")
+        by_id[c["id"]] = c
+    criteria = {"agreement_band": data.get("agreement_band"), "by_id": by_id,
+                "status": data.get("status", "")}
+    _check_criteria(criteria)
+    return criteria
 
 
 def validate_result(result: Mapping[str, Any]) -> None:
@@ -90,6 +116,15 @@ def validate_result(result: Mapping[str, Any]) -> None:
     for key in ("solver", "periods_s", "headings_deg"):
         if key not in result:
             raise ValueError(f"result lacks {key!r}")
+    unknown = sorted(str(k) for k in result if k not in _RESULT_KEYS)
+    if unknown:
+        raise ValueError(f"{result['solver']}: unknown result keys {unknown}")
+    for dof in result.get("natural_periods_s") or {}:
+        if dof not in DOFS:
+            raise ValueError(f"{result['solver']}: unknown DOF {dof!r} in natural_periods_s")
+    for key in result.get("hydrostatics") or {}:
+        if key not in _HYDROSTATICS:
+            raise ValueError(f"{result['solver']}: unknown hydrostatics term {key!r}")
     n_p, n_h = len(result["periods_s"]), len(result["headings_deg"])
     if n_p == 0 or n_h == 0:
         raise ValueError(f"{result['solver']}: empty period or heading grid")
@@ -123,6 +158,11 @@ def _finite(*values: Any) -> bool:
     """True when every value is a finite real number (NumPy scalars included, bool excluded)."""
     return all(isinstance(v, numbers.Real) and not isinstance(v, bool) and math.isfinite(v)
                for v in values)
+
+
+def _count(value: Any) -> bool:
+    """True for a positive integer count (NumPy integers included; bool, floats and strings excluded)."""
+    return isinstance(value, numbers.Integral) and not isinstance(value, bool) and value > 0
 
 
 def _relative(a: float, b: float) -> float:
@@ -173,6 +213,22 @@ def _not_compared(pair: str, criterion: str, quantity: str, limit: float, why: s
             "limit": limit, "unit": unit, "bound": "max", "verdict": "not_compared", "detail": why}
 
 
+def _flatten(value: Any) -> list:
+    """Scalars, series and heading x period tables (lists or arrays) as one flat list of values."""
+    if isinstance(value, (str, bytes, Mapping)) or not isinstance(value, Iterable):
+        return [value]
+    return [v for item in value for v in _flatten(item)]
+
+
+def _skipped(pair: str, criterion: str, quantity: str, limit: float, why: str,
+             present: Iterable[Any], unit: str = "-") -> dict:
+    """``not_compared`` when every value that is present is finite; a failing row when one is not."""
+    if _finite(*present):
+        return _not_compared(pair, criterion, quantity, limit, why, unit=unit)
+    return _row(pair, criterion, quantity, math.nan, float(limit), None, unit=unit,
+                detail=f"{why}; a reported value is not finite")
+
+
 # ---------------------------------------------------------------------------
 # Pair comparison
 # ---------------------------------------------------------------------------
@@ -206,6 +262,7 @@ def _peak(values: Sequence[float]) -> tuple[int, float]:
 def compare_pair(a: Mapping[str, Any], b: Mapping[str, Any], criteria: Mapping | None = None) -> list[dict]:
     """Every criterion applied to one pair of results; one row per quantity compared."""
     criteria = criteria or load_criteria()
+    _check_criteria(criteria)
     validate_result(a)
     validate_result(b)
     by_id, band = criteria["by_id"], criteria["agreement_band"]
@@ -218,7 +275,8 @@ def compare_pair(a: Mapping[str, Any], b: Mapping[str, Any], criteria: Mapping |
             if _finite(*a["cog_m"], *b["cog_m"]) else math.nan
         rows.append(_row(pair, "cog", "cog_m", diff, float(crit["limit"]), None, unit="m"))
     else:
-        rows.append(_not_compared(pair, "cog", "cog_m", crit["limit"], "cog_m missing", unit="m"))
+        present = _flatten([r["cog_m"] for r in (a, b) if "cog_m" in r])
+        rows.append(_skipped(pair, "cog", "cog_m", crit["limit"], "cog_m missing", present, unit="m"))
 
     crit = by_id["hydrostatics"]
     ha, hb = a.get("hydrostatics") or {}, b.get("hydrostatics") or {}
@@ -227,7 +285,8 @@ def compare_pair(a: Mapping[str, Any], b: Mapping[str, Any], criteria: Mapping |
             rows.append(_row(pair, "hydrostatics", key, _relative(ha[key], hb[key]),
                              float(crit["limit"]), band))
         elif key in ha or key in hb:
-            rows.append(_not_compared(pair, "hydrostatics", key, crit["limit"], "reported by one only"))
+            rows.append(_skipped(pair, "hydrostatics", key, crit["limit"], "reported by one only",
+                                 [h[key] for h in (ha, hb) if key in h]))
 
     crit = by_id["natural_period"]
     na, nb = a.get("natural_periods_s") or {}, b.get("natural_periods_s") or {}
@@ -236,8 +295,8 @@ def compare_pair(a: Mapping[str, Any], b: Mapping[str, Any], criteria: Mapping |
             rows.append(_row(pair, "natural_period", f"natural_period.{dof}",
                              _relative(na[dof], nb[dof]), float(crit["limit"]), band))
         elif dof in na or dof in nb:
-            rows.append(_not_compared(pair, "natural_period", f"natural_period.{dof}",
-                                      crit["limit"], "reported by one only"))
+            rows.append(_skipped(pair, "natural_period", f"natural_period.{dof}", crit["limit"],
+                                 "reported by one only", [n[dof] for n in (na, nb) if dof in n]))
 
     periods = list(a["periods_s"])
     for block in _SERIES + _GRIDDED:
@@ -246,13 +305,14 @@ def compare_pair(a: Mapping[str, Any], b: Mapping[str, Any], criteria: Mapping |
         for dof in DOFS:
             if dof not in ba and dof not in bb:
                 continue
+            present = _flatten([s[dof] for s in (ba, bb) if dof in s])
             if dof not in ba or dof not in bb:
-                rows.append(_not_compared(pair, block, f"{block}.{dof}", crit["limit"],
-                                          "reported by one only"))
+                rows.append(_skipped(pair, block, f"{block}.{dof}", crit["limit"],
+                                     "reported by one only", present))
                 continue
             if not same_grid:
-                rows.append(_not_compared(pair, block, f"{block}.{dof}", crit["limit"],
-                                          "grids differ"))
+                rows.append(_skipped(pair, block, f"{block}.{dof}", crit["limit"],
+                                     "grids differ", present))
                 continue
             if block in _SERIES:
                 series = [("", ba[dof], bb[dof])]
@@ -310,8 +370,16 @@ def score(results: Iterable[Mapping[str, Any]], criteria: Mapping | None = None)
 
 def mesh_convergence(coarse: Mapping[str, Any], fine: Mapping[str, Any],
                      criteria: Mapping | None = None, min_panel_ratio: float = 1.5) -> list[dict]:
-    """One program on two meshes: every dynamic quantity shall move by less than the dynamic limit."""
+    """One program on two meshes: every dynamic quantity shall move by no more than the dynamic limit.
+
+    Panel counts shall be positive integers (Python or NumPy integers; bool,
+    floats and strings fail the panel-ratio row). ``min_panel_ratio`` shall be
+    a finite real number of at least 1 (bool excluded), else ValueError.
+    """
     criteria = criteria or load_criteria()
+    _check_criteria(criteria)
+    if not _finite(min_panel_ratio) or min_panel_ratio < 1:
+        raise ValueError(f"min_panel_ratio {min_panel_ratio!r} is not a finite number >= 1")
     if coarse["solver"] != fine["solver"]:
         raise ValueError("mesh convergence compares one program with itself")
     crit = criteria["by_id"]["mesh_convergence"]
@@ -319,7 +387,7 @@ def mesh_convergence(coarse: Mapping[str, Any], fine: Mapping[str, Any],
     pair = f"{_label(coarse)}{PAIR_SEPARATOR}{_label(fine)}"
     n_c = (coarse.get("mesh") or {}).get("panels")
     n_f = (fine.get("mesh") or {}).get("panels")
-    ratio = float(n_f) / float(n_c) if _finite(n_c, n_f) and n_c > 0 and n_f > 0 else math.nan
+    ratio = int(n_f) / int(n_c) if _count(n_c) and _count(n_f) else math.nan
     # The panel ratio is judged against its own minimum, not the dynamic limit.
     rows = [_row(pair, "mesh_convergence", "panel_ratio", ratio, float(min_panel_ratio), None,
                  unit="ratio", bound="min",
