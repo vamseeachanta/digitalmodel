@@ -1,0 +1,1 @@
+- fatigue: the seven `ASME-VIII:*` S-N library curves refuse to run until checked against ASME VIII-2 Annex 3-F; their knee and fatigue limit disagree, and the source curves are in stress amplitude, not range (#5621).

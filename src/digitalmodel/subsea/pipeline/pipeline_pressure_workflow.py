@@ -20,6 +20,7 @@ import os
 import warnings
 from typing import Any
 
+from digitalmodel.common import validate as _v
 from digitalmodel.common.limits import within_limit
 from digitalmodel.subsea.pipeline.pipeline_pressure import (
     MATERIAL_LIBRARY,
@@ -138,8 +139,15 @@ def api_internal_pressure_check(
 
     Raises:
         ValueError: If only one of ``df_burst`` and ``pressure_basis`` is given,
-            or either is invalid.
+            or either is invalid, or if p_i or p_e is negative or not finite.
+        TypeError: If a pressure or df_burst is not a real number (a bool included).
     """
+    # Absolute pressures: NaN, infinite or negative values made the utilisation
+    # NaN, -inf or negative and the check passed.
+    _v.non_negative("p_i", p_i)
+    _v.non_negative("p_e", p_e)
+    if df_burst is not None:
+        _v.finite("df_burst", df_burst)
     if (df_burst is None) != (pressure_basis is None):
         raise ValueError(
             "df_burst and pressure_basis go together: the burst design factor limits "
