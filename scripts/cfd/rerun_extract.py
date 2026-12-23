@@ -169,6 +169,28 @@ def hardware() -> dict:
     return hw
 
 
+def decomposition(case: Path, ranks: int) -> dict:
+    """Method, ranks and partition hash from ``decomposition-record.json`` (#4832).
+
+    Without a record (serial run, or recording failed) the method is read from
+    ``system/decomposeParDict`` and the partition hash is ``None``, so the run
+    reads as not comparable.
+    """
+    rec_path = case / "decomposition-record.json"
+    if rec_path.is_file():
+        rec = json.loads(rec_path.read_text(encoding="utf-8"))
+        return {"method": rec["method"], "ranks": rec["number_of_subdomains"],
+                "partition_sha256": rec["partition_sha256"], "mesh_sha256": rec["mesh_sha256"],
+                "record": "decomposition-record.json"}
+    method = None
+    dp = case / "system" / "decomposeParDict"
+    if dp.is_file():
+        m = re.search(r"^\s*method\s+(\w+)\s*;", dp.read_text(encoding="utf-8", errors="replace"),
+                      re.MULTILINE)
+        method = m.group(1) if m else None
+    return {"method": method, "ranks": ranks, "partition_sha256": None, "record": None}
+
+
 def main() -> None:
     if args.finalise:
         out = Path(args.finalise)
@@ -189,7 +211,7 @@ def main() -> None:
                      "dir": os.environ.get("WM_PROJECT_DIR"),
                      "build": logs["build"], "arch": logs["arch"]},
         "hardware": hardware(),
-        "decomposition": {"method": "scotch", "ranks": args.np},
+        "decomposition": decomposition(case, args.np),
         "mesh_cells": mesh_cells(case),
         "allrun_rc": args.rc,
         "wall_s": {"allrun": args.wall, **logs["clock_s"]},

@@ -314,6 +314,60 @@ def test_riser_bottom_position_scales_with_water_depth() -> None:
     assert deep_x > shallow_x
 
 
+def test_riser_touchdown_is_fixed_at_the_global_seabed_depth() -> None:
+    """The touchdown sits at z = -depth (global), so End B is Fixed, not Anchored.
+
+    Anchored measures z up from the seabed: z = -1500 there would place End B
+    1,500 m below a 1,500 m seabed (#3988).
+    """
+    spec, _ = resolve(Outcome.RISER_STATIC, RiserResolverInputs(water_depth=1500))
+    end_b = spec.riser.lines[0].end_b
+    assert end_b.type.value == "fixed"
+    assert end_b.position[2] == -1500.0
+
+
+def test_generated_riser_line_end_b_is_fixed_at_the_seabed(tmp_path: Path) -> None:
+    """The generated OrcaFlex line, not only the spec, has End B Fixed at z = -1500 (#3988)."""
+    import yaml
+
+    spec, _ = resolve(Outcome.RISER_STATIC, RiserResolverInputs(water_depth=1500))
+    out = tmp_path / "riser_model"
+    ModularModelGenerator.from_spec(spec).generate(out)
+    data = yaml.safe_load((out / "includes" / "07_riser_lines.yml").read_text(encoding="utf-8"))
+    line = data["Lines"][0]
+    key = next(k for k in line if str(k).startswith("Connection, ConnectionX"))
+    end_a, end_b = line[key]
+    assert end_b[:4] == ["Fixed", 1525.0, 0.0, -1500.0]
+    assert end_a[0] == "vessel_1"
+
+
+def test_caller_bottom_position_is_global_and_written_as_given(tmp_path: Path) -> None:
+    """A caller-supplied bottom position is a global point, written Fixed as given.
+
+    Behaviour from #5733, pinned here by #5749: before #5733 End B was Anchored,
+    so z = 0 meant 0 m above a 1,500 m seabed (global -1,500 m).  It is now
+    Fixed, so z = 0 is the global point at the surface and z = -1,500 is the
+    seabed.  The resolver does not move a caller's point to the seabed.
+    """
+    import yaml
+
+    for given in ([800.0, 10.0, -1500.0], [800.0, 10.0, 0.0]):
+        spec, _ = resolve(
+            Outcome.RISER_STATIC,
+            RiserResolverInputs(water_depth=1500, bottom_position=given),
+        )
+        end_b = spec.riser.lines[0].end_b
+        assert end_b.type.value == "fixed"
+        assert list(end_b.position) == given
+        out = tmp_path / f"riser_{int(given[2])}"
+        ModularModelGenerator.from_spec(spec).generate(out)
+        data = yaml.safe_load(
+            (out / "includes" / "07_riser_lines.yml").read_text(encoding="utf-8"))
+        line = data["Lines"][0]
+        key = next(k for k in line if str(k).startswith("Connection, ConnectionX"))
+        assert line[key][1][:4] == ["Fixed", *given]
+
+
 def test_partial_spec_riser_is_used_verbatim() -> None:
     partial = {
         "riser": {
@@ -332,7 +386,7 @@ def test_partial_spec_riser_is_used_verbatim() -> None:
                 {
                     "name": "R1",
                     "end_a": {"type": "vessel", "name": "v", "position": [40, 0, -10]},
-                    "end_b": {"type": "anchor", "position": [800, 0, -1000]},
+                    "end_b": {"type": "fixed", "position": [800, 0, -1000]},
                     "sections": [
                         {"line_type": "lt", "length": 1400, "segment_length": 10}
                     ],

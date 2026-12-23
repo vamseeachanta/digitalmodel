@@ -220,9 +220,10 @@ def test_inlet_initialization_distinguishes_submerged_and_dry_faces(built_case):
 @pytest.mark.parametrize("resume", [False, True], ids=["startup", "resume"])
 @pytest.mark.parametrize("changed_reference", [False, True], ids=["matching", "changed"])
 def test_smoke_binds_live_reference_before_tool_dispatch(
-    tmp_path, monkeypatch, resume, changed_reference
+    tmp_path, monkeypatch, resume, changed_reference, foam_install
 ):
     import hashlib
+    from types import SimpleNamespace
 
     reference = tmp_path / "reference.json"
     reference.write_bytes(disk.REFERENCE.read_bytes())
@@ -245,7 +246,7 @@ def test_smoke_binds_live_reference_before_tool_dispatch(
         raise RuntimeError("tool dispatch intercepted")
 
     monkeypatch.setattr(disk, "_run_tool", intercept)
-    monkeypatch.setattr(disk.subprocess, "run", intercept)
+    monkeypatch.setattr(disk, "subprocess", SimpleNamespace(run=intercept, STDOUT=disk.subprocess.STDOUT))
     if changed_reference:
         with pytest.raises(ValueError, match="reference digest mismatch"):
             disk.smoke(case)

@@ -39,8 +39,8 @@ GUIDANCE = (
         "springs at different vertical angles can make the ship surge along the jetty.",
     },
     {
-        "source": "UFC 4-159-03 (2020)",
-        "locator": "text search of the whole document",
+        "source": "UFC 4-159-03 (2026)",
+        "locator": "text search of the whole Digital UFC, version 12/04/2026 (and of the 2020 PDF)",
         "range_percent_mbl": None,
         "says": "No pretension percentage found for ships at piers.",
     },

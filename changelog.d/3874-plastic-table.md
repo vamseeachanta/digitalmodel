@@ -1,0 +1,1 @@
+- `solvers.calculix.plasticity` converts a measured engineering stress-strain curve to a CalculiX `*PLASTIC` table up to the UTS, with the yield-point plastic-strain offset reported (#3874).

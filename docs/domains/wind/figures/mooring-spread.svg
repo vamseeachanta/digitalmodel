@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1160" height="420" role="img">
+<title>Steady force of each mooring code against OCIMF MEG4 (2018), same storm</title>
+<rect width="100%" height="100%" fill="#fbfcfd"/>
+<style>text{font:13px sans-serif;fill:#1b1b1b}.t{font-size:15px;font-weight:600}.s{font-size:11.5px;fill:#5a5a5a}.b{font-weight:600}.h{paint-order:stroke;stroke:#fff;stroke-width:3px;stroke-linejoin:round}</style>
+<text class="t" x="15" y="26">Steady force of each mooring code against OCIMF MEG4 (2018), same storm</text>
+<line x1="465.0" x2="465.0" y1="70.0" y2="354.0" stroke="#d9dee5" stroke-width="1"/>
+<text x="465.0" y="370.0" class="s" text-anchor="middle">-15 %</text>
+<line x1="510.0" x2="510.0" y1="70.0" y2="354.0" stroke="#d9dee5" stroke-width="1"/>
+<text x="510.0" y="370.0" class="s" text-anchor="middle">-10 %</text>
+<line x1="555.0" x2="555.0" y1="70.0" y2="354.0" stroke="#d9dee5" stroke-width="1"/>
+<text x="555.0" y="370.0" class="s" text-anchor="middle">-5 %</text>
+<line x1="600.0" x2="600.0" y1="70.0" y2="354.0" stroke="#1b1b1b" stroke-width="1.5"/>
+<text x="600.0" y="370.0" class="s" text-anchor="middle">0</text>
+<line x1="645.0" x2="645.0" y1="70.0" y2="354.0" stroke="#d9dee5" stroke-width="1"/>
+<text x="645.0" y="370.0" class="s" text-anchor="middle">+5 %</text>
+<line x1="690.0" x2="690.0" y1="70.0" y2="354.0" stroke="#d9dee5" stroke-width="1"/>
+<text x="690.0" y="370.0" class="s" text-anchor="middle">+10 %</text>
+<line x1="735.0" x2="735.0" y1="70.0" y2="354.0" stroke="#d9dee5" stroke-width="1"/>
+<text x="735.0" y="370.0" class="s" text-anchor="middle">+15 %</text>
+<line x1="780.0" x2="780.0" y1="70.0" y2="354.0" stroke="#d9dee5" stroke-width="1"/>
+<text x="780.0" y="370.0" class="s" text-anchor="middle">+20 %</text>
+<line x1="825.0" x2="825.0" y1="70.0" y2="354.0" stroke="#d9dee5" stroke-width="1"/>
+<text x="825.0" y="370.0" class="s" text-anchor="middle">+25 %</text>
+<line x1="870.0" x2="870.0" y1="70.0" y2="354.0" stroke="#d9dee5" stroke-width="1"/>
+<text x="870.0" y="370.0" class="s" text-anchor="middle">+30 %</text>
+<text x="592.0" y="64.0" class="s" text-anchor="end">lower than the governing code</text>
+<text x="608.0" y="64.0" class="s">higher</text>
+<text x="15.0" y="95.0">BS 6349-1 (2000)</text>
+<text x="330.0" y="95.0" class="s">504.8 N</text>
+<text x="930.0" y="95.0" class="s">0.85 factor on the 3 s gust</text>
+<rect x="478.5" y="82.0" width="121.5" height="18.0" fill="#0072B2" stroke="#1b1b1b" stroke-width="0.6"><title>BS 6349-1 (2000): 504.8 N, -13.5 %</title></rect>
+<text x="470.5" y="96.0" class="b" text-anchor="end">-13.5 %</text>
+<text x="15.0" y="135.0">API RP 2SK (2005) Method 1</text>
+<text x="330.0" y="135.0" class="s">550.9 N</text>
+<text x="930.0" y="135.0" class="s">1 min mean, not 30 s</text>
+<rect x="549.7" y="122.0" width="50.3" height="18.0" fill="#0072B2" stroke="#1b1b1b" stroke-width="0.6"><title>API RP 2SK (2005) Method 1: 550.9 N, -5.6 %</title></rect>
+<text x="541.7" y="136.0" class="b" text-anchor="end">-5.6 %</text>
+<text x="15.0" y="175.0">PIANC WG 153B (2022), 60 s</text>
+<text x="330.0" y="175.0" class="s">550.9 N</text>
+<text x="930.0" y="175.0" class="s">1 min mean, not 30 s</text>
+<rect x="549.7" y="162.0" width="50.3" height="18.0" fill="#0072B2" stroke="#1b1b1b" stroke-width="0.6"><title>PIANC WG 153B (2022), 60 s: 550.9 N, -5.6 %</title></rect>
+<text x="541.7" y="176.0" class="b" text-anchor="end">-5.6 %</text>
+<text x="15.0" y="215.0">PIANC WG 153B (2022), 30 s</text>
+<text x="330.0" y="215.0" class="s">583.6 N</text>
+<text x="930.0" y="215.0" class="s">same period</text>
+<path d="M600 201 l8 9 l-8 9 l-8 -9 z" fill="#1b1b1b"><title>PIANC WG 153B (2022), 30 s: 583.6 N, 0 %</title></path>
+<text x="614.0" y="215.0" class="b">0 % (same period)</text>
+<text x="15.0" y="255.0" class="b">OCIMF MEG4 (2018)</text>
+<text x="330.0" y="255.0" class="s">583.6 N</text>
+<text x="930.0" y="255.0" class="s">governing</text>
+<path d="M600 241 l8 9 l-8 9 l-8 -9 z" fill="#1b1b1b"><title>OCIMF MEG4 (2018): 583.6 N, 0 %</title></path>
+<text x="614.0" y="255.0" class="b">0 % (governing)</text>
+<text x="15.0" y="295.0">UFC (2016), non hurricane</text>
+<text x="330.0" y="295.0" class="s">665.6 N</text>
+<text x="930.0" y="295.0" class="s">UFC gust ratio</text>
+<rect x="600.0" y="282.0" width="126.5" height="18.0" fill="#D55E00" stroke="#1b1b1b" stroke-width="0.6"><title>UFC (2016), non hurricane: 665.6 N, +14.1 %</title></rect>
+<text x="734.5" y="296.0" class="b">+14.1 %</text>
+<text x="15.0" y="335.0">UFC (2016), hurricane</text>
+<text x="330.0" y="335.0" class="s">757.2 N</text>
+<text x="930.0" y="335.0" class="s">hurricane gust ratio</text>
+<rect x="600.0" y="322.0" width="267.8" height="18.0" fill="#D55E00" stroke="#1b1b1b" stroke-width="0.6"><title>UFC (2016), hurricane: 757.2 N, +29.8 %</title></rect>
+<text x="875.8" y="336.0" class="b">+29.8 %</text>
+<text x="930.0" y="64.0" class="s b">Cause</text>
+<text x="15.0" y="404.0" class="s">Common density 1.225 kg/m3, A = 1 m2, Cf = 1. Blue: lower than the governing code; vermillion: higher. The table below the figure gives the cause of each gap.</text>
+</svg>

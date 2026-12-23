@@ -13,6 +13,8 @@ import pytest
 
 from digitalmodel.solvers.openfoam import doctor as doc
 
+pytestmark = pytest.mark.usefixtures("foam_install")
+
 
 def _statuses(checks):
     return {c.name: c.status for c in checks}
@@ -22,7 +24,7 @@ class TestDryRunOnlyHost:
     """No OpenFOAM on PATH -> dry-run-only, but not a hard failure."""
 
     def test_no_openfoam_is_dry_run_only(self, tmp_path: Path, monkeypatch):
-        monkeypatch.setattr(doc.shutil, "which", lambda _name: None)
+        monkeypatch.setattr(doc.shutil, "which", lambda _name, **kwargs: None)
         monkeypatch.setattr(doc, "_module_available", lambda _m: True)
         checks, capability = doc.run_doctor(output_dir=tmp_path)
         assert capability == "dry-run-only"
@@ -37,9 +39,8 @@ class TestSolverCapableHost:
     """All utilities + solvers present -> solver-capable."""
 
     def test_full_toolchain_is_solver_capable(self, tmp_path: Path, monkeypatch):
-        monkeypatch.setattr(doc.shutil, "which", lambda name: f"/usr/bin/{name}")
+        monkeypatch.setattr(doc.shutil, "which", lambda name, **kwargs: f"/usr/bin/{name}")
         monkeypatch.setattr(doc, "_module_available", lambda _m: True)
-        monkeypatch.setenv("WM_PROJECT_VERSION", "v2406")
         checks, capability = doc.run_doctor(output_dir=tmp_path)
         assert capability == "solver-capable"
         assert not doc.has_failure(checks)
@@ -54,7 +55,7 @@ class TestHardFailures:
     """Required Python deps or an unwritable output root are hard FAILs."""
 
     def test_missing_pyvista_is_hard_failure(self, tmp_path: Path, monkeypatch):
-        monkeypatch.setattr(doc.shutil, "which", lambda name: f"/usr/bin/{name}")
+        monkeypatch.setattr(doc.shutil, "which", lambda name, **kwargs: f"/usr/bin/{name}")
         monkeypatch.setattr(
             doc, "_module_available", lambda m: m != "pyvista"
         )
@@ -63,7 +64,7 @@ class TestHardFailures:
         assert _statuses(checks)["Python: pyvista"] == "FAIL"
 
     def test_unwritable_output_root_is_hard_failure(self, monkeypatch):
-        monkeypatch.setattr(doc.shutil, "which", lambda name: f"/usr/bin/{name}")
+        monkeypatch.setattr(doc.shutil, "which", lambda name, **kwargs: f"/usr/bin/{name}")
         monkeypatch.setattr(doc, "_module_available", lambda _m: True)
         # Point at an existing path, force the write probe to fail.
         def boom(*_a, **_k):
@@ -83,7 +84,7 @@ class TestMissingGmshIsWarn:
     """gmsh is optional (meshing) -> WARN, not FAIL."""
 
     def test_missing_gmsh_warns(self, tmp_path: Path, monkeypatch):
-        monkeypatch.setattr(doc.shutil, "which", lambda name: f"/usr/bin/{name}")
+        monkeypatch.setattr(doc.shutil, "which", lambda name, **kwargs: f"/usr/bin/{name}")
         monkeypatch.setattr(doc, "_module_available", lambda m: m != "gmsh")
         checks, _ = doc.run_doctor(output_dir=tmp_path)
         assert _statuses(checks)["Python: gmsh"] == "WARN"

@@ -4,7 +4,11 @@
       module: pressure_containment
       code: API RP 1111
       inputs: {...}
-      outputs: {directory: results/code_sensitivity, summary_json: code_sensitivity_summary.json}
+      outputs: {directory: results/code_sensitivity, summary_json: code_sensitivity_summary.json,
+                report_html: code_sensitivity_report.html, report_revision: r1}
+
+``report_html`` (optional) also writes the calculation-report template: one-page answer,
+code spread and sign-off, FEA capacity, working behind (``code_sensitivity.report``).
 """
 from __future__ import annotations
 
@@ -34,5 +38,11 @@ def router(cfg: dict) -> dict:
     path = directory / output_cfg.get("summary_json", "code_sensitivity_summary.json")
     path.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     payload["summary_json"] = str(path)
+    if output_cfg.get("report_html"):
+        from .report import write_report
+
+        report = write_report(result, directory / output_cfg["report_html"],
+                              revision=output_cfg.get("report_revision"))
+        payload["report_html"] = str(report)
     cfg["code_sensitivity"] = payload
     return cfg

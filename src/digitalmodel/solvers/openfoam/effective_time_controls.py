@@ -1,4 +1,4 @@
-"""Offline, fail-closed time-control evidence for OpenCFD v2312 interFoam.
+"""Offline, fail-closed time-control evidence for OpenCFD interFoam.
 
 The caller supplies resolved top-level readbacks, never included-file fragments.
 This module neither parses OpenFOAM syntax nor invokes a solver. Evidence is
@@ -10,6 +10,7 @@ from __future__ import annotations
 import hashlib
 import json
 import math
+import re
 from dataclasses import dataclass
 from pathlib import PurePosixPath, PureWindowsPath
 from types import MappingProxyType
@@ -168,7 +169,7 @@ def _positive(value: object) -> float | None:
 
 
 def resolve_time_controls(snapshot: SettingsSnapshot) -> dict[str, EffectiveControl]:
-    """Resolve only the pinned contract; never infer omitted solver defaults.
+    """Resolve the explicit OpenCFD interFoam contract; never infer omitted solver defaults.
 
     Euler deltaT is supported only with fixed global stepping. Its interaction
     with adaptive stepping and local pseudo-time is deliberately unevaluated.
@@ -181,7 +182,9 @@ def resolve_time_controls(snapshot: SettingsSnapshot) -> dict[str, EffectiveCont
     }
     entries = snapshot.resolved
     if (
-        snapshot.identity != SolverIdentity("OpenCFD", "v2312", "interFoam")
+        snapshot.identity.distribution != "OpenCFD"
+        or snapshot.identity.solver != "interFoam"
+        or not re.fullmatch(r"v[0-9]{4}", snapshot.identity.version)
         or entries.get(f"{_CD}/application") != snapshot.identity.solver
     ):
         return unknown

@@ -20,9 +20,9 @@
           "unit": "A"
         },
         {
-          "margin_percent": 271.60297693716234,
+          "margin_percent": 246.52318585115887,
           "passes": true,
-          "provided": 489.7203836336474,
+          "provided": 456.6687514499627,
           "quantity": "Final current output",
           "required": 131.7859150833602,
           "unit": "A"
@@ -49,9 +49,9 @@
           "unit": "A"
         },
         {
-          "margin_percent": 120.85837308529457,
+          "margin_percent": 105.9524595153114,
           "passes": true,
-          "provided": 291.0602280086772,
+          "provided": 271.4163334089401,
           "quantity": "Final current output",
           "required": 131.7859150833602,
           "unit": "A"
@@ -176,7 +176,7 @@
     }
   ],
   "input_sha256": "8e9f9eb9bcec7564b19950385a18e2c7e58ac872b65a5a35c79221eeb29bfb39",
-  "report_sha256": "579e016facfe66cc1307012f6b4291a6e7fa653637c633bbb024416f3aa96245",
+  "report_sha256": "3ab7897449f4be8cb5fb3fd1b83a9e0873b375c309a9b3fc8cadb4294d7637af",
   "reporting_standard_revision": "bc2472877b0af9e399ccb4b4fcb8eb8a8b7b5721",
   "sensitivity": [
     {
@@ -201,16 +201,16 @@
             "unit": "A"
           },
           {
-            "margin_percent": 154.88471164880778,
+            "margin_percent": 137.68233245406495,
             "passes": true,
-            "provided": 291.0602280086772,
+            "provided": 271.4163334089401,
             "quantity": "Final current output",
             "required": 114.19289376983653,
             "unit": "A"
           }
         ]
       },
-      "count_by_final_current": 99,
+      "count_by_final_current": 107,
       "count_by_initial_current": 31,
       "count_by_mass": 309,
       "evaluated_years": 20.0,
@@ -240,16 +240,16 @@
             "unit": "A"
           },
           {
-            "margin_percent": 120.85837308529457,
+            "margin_percent": 105.9524595153114,
             "passes": true,
-            "provided": 291.0602280086772,
+            "provided": 271.4163334089401,
             "quantity": "Final current output",
             "required": 131.7859150833602,
             "unit": "A"
           }
         ]
       },
-      "count_by_final_current": 115,
+      "count_by_final_current": 123,
       "count_by_initial_current": 31,
       "count_by_mass": 424,
       "evaluated_years": 25.0,
@@ -279,16 +279,16 @@
             "unit": "A"
           },
           {
-            "margin_percent": 94.84690079420648,
+            "margin_percent": 81.69652292061835,
             "passes": true,
-            "provided": 291.0602280086772,
+            "provided": 271.4163334089401,
             "quantity": "Final current output",
             "required": 149.37893639688392,
             "unit": "A"
           }
         ]
       },
-      "count_by_final_current": 130,
+      "count_by_final_current": 139,
       "count_by_initial_current": 31,
       "count_by_mass": 553,
       "evaluated_years": 30.0,
@@ -318,16 +318,16 @@
             "unit": "A"
           },
           {
-            "margin_percent": 32.449999923529774,
+            "margin_percent": 23.510840299991507,
             "passes": true,
-            "provided": 291.0602280086772,
+            "provided": 271.4163334089401,
             "quantity": "Final current output",
             "required": 219.7510216509787,
             "unit": "A"
           }
         ]
       },
-      "count_by_final_current": 191,
+      "count_by_final_current": 205,
       "count_by_initial_current": 31,
       "count_by_mass": 1219,
       "evaluated_years": 50.0,

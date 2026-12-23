@@ -17,6 +17,8 @@ from digitalmodel.solvers.openfoam.runner import (
     OpenFOAMRunStatus,
 )
 
+pytestmark = pytest.mark.usefixtures("foam_install")
+
 
 VALID_CHECK_MESH = """Mesh stats
     faces:            9
@@ -168,7 +170,7 @@ def _patch_execution(
     calls: list[tuple[list[str], Path]] = []
     monkeypatch.setattr(
         "digitalmodel.solvers.openfoam.runner.shutil.which",
-        lambda name: f"/usr/bin/{name}",
+        lambda name, **kwargs: f"/usr/bin/{name}",
     )
 
     def fake_run(argv, **kwargs):

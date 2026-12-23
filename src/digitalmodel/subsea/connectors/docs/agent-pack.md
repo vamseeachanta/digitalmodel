@@ -29,6 +29,36 @@ The export is a General line-type fragment plus, on main, one fixed-end line ass
 
 ## 2. Inputs and outputs
 
+The inventory below tracks the current package. Historical evidence retains its original revision.
+
+| Public symbol | Inputs and result | Source |
+| --- | --- | --- |
+| `BendingResult` | Curvature, stress, moment and utilisation | [src/digitalmodel/subsea/connectors/bending_analysis.py:L29-L36] |
+| `bending_from_radius` | Section and radius to elastic bending result | [src/digitalmodel/subsea/connectors/bending_analysis.py:L39-L79] |
+| `ConnectorType` | Connection category | [src/digitalmodel/subsea/connectors/connector_design.py:L76-L81] |
+| `ConnectorMaterial` | Strength and modulus in Pa | [src/digitalmodel/subsea/connectors/connector_design.py:L85-L90] |
+| `ConnectorCheckResult` | Force, stress and seal checks | [src/digitalmodel/subsea/connectors/connector_design.py:L94-L111] |
+| `ConnectorCheckResult.utilisation` | Greater of body and seal utilisation | [src/digitalmodel/subsea/connectors/connector_design.py:L109-L111] |
+| `end_cap_force` | Pressure and diameter to thrust in N | [src/digitalmodel/subsea/connectors/connector_design.py:L114-L131] |
+| `verify_connector` | Loads, section and material to governing check | [src/digitalmodel/subsea/connectors/connector_design.py:L134-L233] |
+| `JumperFatigueResult` | Stress history and fatigue result | [src/digitalmodel/subsea/connectors/fatigue.py:L26-L30] |
+| `assess_jumper_fatigue` | Signed radii and exposure to fatigue assessment | [src/digitalmodel/subsea/connectors/fatigue.py:L62-L106] |
+| `JumperType` | Jumper category | [src/digitalmodel/subsea/connectors/jumper_catalog.py:L20-L23] |
+| `JumperSpec` | Required checks and dynamic flag | [src/digitalmodel/subsea/connectors/jumper_catalog.py:L27-L33] |
+| `get_jumper_spec` | Category to catalogue entry | [src/digitalmodel/subsea/connectors/jumper_catalog.py:L58-L60] |
+| `build_jumper_line_type` | Structural properties to line type | [src/digitalmodel/subsea/connectors/orcaflex_export.py:L44-L111] |
+| `build_jumper_line` | Hub and section data to fixed-end line | [src/digitalmodel/subsea/connectors/orcaflex_export.py:L126-L235] |
+| `PipeSection` | Outer diameter and wall in m | [src/digitalmodel/subsea/connectors/section_properties.py:L22-L69] |
+| `PipeSection.inner_diameter` | Bore diameter in m | [src/digitalmodel/subsea/connectors/section_properties.py:L43-L45] |
+| `PipeSection.area` | Steel area in m² | [src/digitalmodel/subsea/connectors/section_properties.py:L48-L52] |
+| `PipeSection.bore_area` | Internal area in m² | [src/digitalmodel/subsea/connectors/section_properties.py:L55-L57] |
+| `PipeSection.moment_of_inertia` | Second moment in m⁴ | [src/digitalmodel/subsea/connectors/section_properties.py:L60-L64] |
+| `PipeSection.section_modulus` | Elastic modulus of section in m³ | [src/digitalmodel/subsea/connectors/section_properties.py:L67-L69] |
+| `ThermalResult` | Strain, growth, stress and force | [src/digitalmodel/subsea/connectors/thermal_expansion.py:L39-L45] |
+| `thermal_expansion_load` | Temperature change and restraint to growth and force | [src/digitalmodel/subsea/connectors/thermal_expansion.py:L48-L94] |
+
+Table 1. Public definitions and their implementation.
+
 ### Inputs
 
 | Input / entry point | Unit | Domain actually enforced | Default / source |

@@ -13,6 +13,13 @@ to see how changing the code edition changes the anode count for the same pipeli
 
 **Dedicated to Mark Cerkovnik**, Chief Engineer, mentor and inspiration.
 
+## CFD reruns
+
+Use the study pin for resistance reruns. Otherwise the host resolves OpenFOAM at run time
+and records the release and installation path per run, alongside hardware, mesh
+and wall time. See the [CFD rerun rules](scripts/cfd/README.md#cfd-rerun-rules)
+for selection, overrides and verification.
+
 ## What it holds
 
 | Item | Value (19 Dec 2026) |

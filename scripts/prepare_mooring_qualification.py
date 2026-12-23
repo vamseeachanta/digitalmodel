@@ -86,6 +86,58 @@ def _missing_member_hash_rule():
     }
 
 
+#: Representation classes for value_or_type rows (#2104). A class names a
+#: spelling correspondence only; it is not a waiver. ``reference_compatible``
+#: stays strict, and semantic equivalence in the installed product is not
+#: established by any class.
+REPRESENTATION_CLASSES = (
+    "equal_numeric_value",
+    "boolean_yes_no_spelling",
+    "null_empty_string",
+    "unclassified",
+)
+_YES_NO = {True: "Yes", False: "No"}
+
+
+def _is_number(value):
+    return isinstance(value, (int, float)) and not isinstance(value, bool)
+
+
+def _representation(reference, candidate):
+    """Classify one strict value_or_type row; never treats a value change as equal."""
+    if _is_number(reference) and _is_number(candidate):
+        # Python compares int and float exactly (no rounding to float), and NaN
+        # never equals itself, so only an identical numeric value passes.
+        if reference == candidate:
+            return "equal_numeric_value"
+        return "unclassified"
+    for flag, text in ((reference, candidate), (candidate, reference)):
+        if isinstance(flag, bool) and isinstance(text, str) and _YES_NO[flag] == text:
+            return "boolean_yes_no_spelling"
+    if {type(reference), type(candidate)} == {type(None), str} and (
+            reference == "" or candidate == ""):
+        return "null_empty_string"
+    return "unclassified"
+
+
+def _representation_rule():
+    return {
+        "id": "digitalmodel.reference-representation.v1",
+        "applies_to_kind": "value_or_type",
+        "classes": {
+            "equal_numeric_value": "both int or float (bool excluded), types differ, "
+                                   "exact Python numeric equality",
+            "boolean_yes_no_spelling": "JSON/YAML true or false against the string "
+                                       "'Yes' or 'No' with the same truth value",
+            "null_empty_string": "null against the empty string",
+            "unclassified": "any other value_or_type row, including value changes",
+        },
+        "waives_difference": False,
+        "establishes_product_semantics": False,
+        "missing_member_rows_classified": False,
+    }
+
+
 def _differences(reference, candidate, path=""):
     if isinstance(reference, dict) and isinstance(candidate, dict):
         for key in sorted(reference.keys() | candidate.keys(), key=str):
@@ -124,6 +176,7 @@ def _differences(reference, candidate, path=""):
                 yield from _differences(reference[index], candidate[index], f"{path}/{index}")
     elif type(reference) is not type(candidate) or reference != candidate:
         yield {"path": path, "kind": "value_or_type",
+               "representation": _representation(reference, candidate),
                "reference_value_sha256": _value_hash(reference),
                "candidate_value_sha256": _value_hash(candidate)}
 
@@ -132,8 +185,16 @@ def _reference_report(root, manifest):
     reference = read_yaml(REFERENCE)
     generated = _generated_sections(root / "bundle")
     differences = list(_differences(reference, generated))
-    report = {"schema_version": 2,
+    counts = {name: 0 for name in REPRESENTATION_CLASSES}
+    for item in differences:
+        if item["kind"] == "value_or_type":
+            counts[item["representation"]] += 1
+    report = {"schema_version": 3,
               "missing_member_hash_rule": _missing_member_hash_rule(),
+              "representation_rule": _representation_rule(),
+              "value_or_type_representation_counts": counts,
+              "missing_member_count": sum(
+                  item["kind"] in ("missing_key", "missing_item") for item in differences),
               "reference_sha256": digest(REFERENCE), "source_sha256": manifest["source"]["sha256"],
               "input_files": manifest["files"], "reference_compatible": not differences,
               "difference_count": len(differences), "differences": differences,
