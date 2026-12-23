@@ -41,7 +41,9 @@ def _fibre_grid_moment(sec: TubeSection, kappa: float, nr=400, nt=1600) -> float
     th = (np.arange(nt) + 0.5) * dt
     rr, tt = np.meshgrid(r, th, indexing="ij")
     y = rr * np.sin(tt)
-    sigma = np.clip(sec.youngs_modulus_pa * kappa * y, -sec.yield_stress_pa, sec.yield_stress_pa)
+    sigma = np.clip(
+        sec.youngs_modulus_pa * kappa * y, -sec.yield_stress_pa, sec.yield_stress_pa
+    )
     return float(np.sum(sigma * y * rr) * dr * dt)
 
 
@@ -63,7 +65,9 @@ class TestThinRing:
         phis = np.linspace(0.0, 20.0, 401)
         m = [thin_ring_moment_ratio(p) for p in phis]
         assert all(b >= a for a, b in zip(m, m[1:]))
-        assert thin_ring_moment_ratio(-3.0) == pytest.approx(-thin_ring_moment_ratio(3.0))
+        assert thin_ring_moment_ratio(-3.0) == pytest.approx(
+            -thin_ring_moment_ratio(3.0)
+        )
 
     def test_rejects_non_finite(self):
         with pytest.raises(ValueError):
@@ -74,9 +78,15 @@ class TestTubeSection:
     def test_section_properties(self):
         sec = _section()
         di = D - 2 * T
-        assert sec.second_moment_m4 == pytest.approx(math.pi * (D**4 - di**4) / 64.0, rel=1e-14)
-        assert sec.plastic_moment_nm == pytest.approx(SY * (D**3 - di**3) / 6.0, rel=1e-14)
-        assert sec.yield_curvature_1_per_m == pytest.approx(2.0 * SY / (E * D), rel=1e-14)
+        assert sec.second_moment_m4 == pytest.approx(
+            math.pi * (D**4 - di**4) / 64.0, rel=1e-14
+        )
+        assert sec.plastic_moment_nm == pytest.approx(
+            SY * (D**3 - di**3) / 6.0, rel=1e-14
+        )
+        assert sec.yield_curvature_1_per_m == pytest.approx(
+            2.0 * SY / (E * D), rel=1e-14
+        )
 
     @pytest.mark.parametrize(
         "kwargs",
@@ -89,7 +99,12 @@ class TestTubeSection:
         ],
     )
     def test_rejects_invalid_inputs(self, kwargs):
-        base = dict(outer_diameter_m=D, wall_thickness_m=T, youngs_modulus_pa=E, yield_stress_pa=SY)
+        base = dict(
+            outer_diameter_m=D,
+            wall_thickness_m=T,
+            youngs_modulus_pa=E,
+            yield_stress_pa=SY,
+        )
         base.update(kwargs)
         with pytest.raises(ValueError):
             TubeSection(**base)
@@ -100,7 +115,9 @@ class TestThickTubeMoment:
         sec = _section()
         for ratio in (0.1, 0.5, 1.0):
             kappa = ratio * sec.yield_curvature_1_per_m
-            assert epp_moment(sec, kappa) == pytest.approx(E * sec.second_moment_m4 * kappa, rel=1e-12)
+            assert epp_moment(sec, kappa) == pytest.approx(
+                E * sec.second_moment_m4 * kappa, rel=1e-12
+            )
 
     def test_plastic_limit_equals_plastic_modulus(self):
         sec = _section()
@@ -110,9 +127,13 @@ class TestThickTubeMoment:
     def test_solid_bar_shape_factor(self):
         # Solid circle: M_p / M_y = (D^3/6) / (pi D^3/32) = 16 / (3 pi).
         sec = TubeSection(0.1, 0.05, E, SY)
-        assert sec.plastic_moment_nm / sec.yield_moment_nm == pytest.approx(16.0 / (3.0 * math.pi), rel=1e-12)
+        assert sec.plastic_moment_nm / sec.yield_moment_nm == pytest.approx(
+            16.0 / (3.0 * math.pi), rel=1e-12
+        )
         m = epp_moment(sec, 1e5 * sec.yield_curvature_1_per_m)
-        assert m / sec.yield_moment_nm == pytest.approx(16.0 / (3.0 * math.pi), rel=1e-5)
+        assert m / sec.yield_moment_nm == pytest.approx(
+            16.0 / (3.0 * math.pi), rel=1e-5
+        )
 
     def test_thin_wall_approaches_ring_formula(self):
         sec = _section(t=D / 2000.0)
@@ -124,7 +145,9 @@ class TestThickTubeMoment:
     def test_matches_independent_fibre_grid(self, ratio):
         sec = _section()
         kappa = ratio * sec.yield_curvature_1_per_m
-        assert epp_moment(sec, kappa) == pytest.approx(_fibre_grid_moment(sec, kappa), rel=1e-4)
+        assert epp_moment(sec, kappa) == pytest.approx(
+            _fibre_grid_moment(sec, kappa), rel=1e-4
+        )
 
     def test_odd_in_curvature(self):
         sec = _section()
@@ -137,7 +160,9 @@ class TestSpringback:
     def test_no_residual_below_yield(self):
         sec = _section()
         k = 0.9 * sec.yield_curvature_1_per_m
-        assert springback_residual_curvature(sec, k) == pytest.approx(0.0, abs=1e-12 * k)
+        assert springback_residual_curvature(sec, k) == pytest.approx(
+            0.0, abs=1e-12 * k
+        )
 
     def test_thin_ring_residual_closed_form(self):
         # Thin ring: kappa_res / kappa_y = phi - M/M_y (elastic unloading).
@@ -164,4 +189,6 @@ class TestSpringback:
         assert rows[0]["moment_ratio"] == pytest.approx(0.5, rel=1e-12)
         assert rows[1]["moment_ratio"] == pytest.approx(1.0, rel=1e-12)
         assert rows[1]["residual_curvature_ratio"] == pytest.approx(0.0, abs=1e-10)
-        assert all(b["moment_ratio"] > a["moment_ratio"] for a, b in zip(rows, rows[1:]))
+        assert all(
+            b["moment_ratio"] > a["moment_ratio"] for a, b in zip(rows, rows[1:])
+        )

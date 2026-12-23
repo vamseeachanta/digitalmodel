@@ -102,9 +102,7 @@ class TubeSection:
         _finite_positive("youngs_modulus_pa", self.youngs_modulus_pa)
         _finite_positive("yield_stress_pa", self.yield_stress_pa)
         if t > d / 2.0:
-            raise ValueError(
-                f"wall_thickness_m {t!r} exceeds outer radius {d / 2.0!r}"
-            )
+            raise ValueError(f"wall_thickness_m {t!r} exceeds outer radius {d / 2.0!r}")
 
     @property
     def outer_radius_m(self) -> float:
