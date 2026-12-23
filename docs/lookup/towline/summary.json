@@ -1,0 +1,2202 @@
+{
+ "cells_refined_total": 694042,
+ "cells_base_total": 356059,
+ "invariants_total": 109,
+ "violations_total": 0,
+ "build_seconds": {
+  "base": 7.002295499958564,
+  "refined": 47.03504069999326
+ },
+ "tables": {
+  "pull": {
+   "function": "digitalmodel.tug.jackup_wet_tow._pull -> tug.bollard_pull.required_bollard_pull; marine_operations.towing.check_bollard_pull",
+   "base": {
+    "axes": {
+     "tow_speed_m_s": 5,
+     "wind_speed_m_s": 6,
+     "current_speed_m_s": 6,
+     "hs_m": 5,
+     "tug_efficiency": 4,
+     "reflection_coefficient": 3,
+     "wind_area_m2": 2,
+     "shape_coefficient": 2,
+     "bow_area_m2": 2,
+     "drag_coefficient": 2,
+     "beam_m": 2
+    },
+    "cells": 345600,
+    "violations": {}
+   },
+   "refined": {
+    "axes": {
+     "tow_speed_m_s": 5,
+     "wind_speed_m_s": 6,
+     "current_speed_m_s": 6,
+     "hs_m": 6,
+     "tug_efficiency": 4,
+     "reflection_coefficient": 3,
+     "wind_area_m2": 2,
+     "shape_coefficient": 2,
+     "bow_area_m2": 2,
+     "drag_coefficient": 2,
+     "beam_m": 2
+    },
+    "axis_ranges": {
+     "tow_speed_m_s": [
+      0.0,
+      5.0
+     ],
+     "wind_speed_m_s": [
+      0.0,
+      100.0
+     ],
+     "current_speed_m_s": [
+      0.0,
+      10.0
+     ],
+     "hs_m": [
+      0.0,
+      30.0
+     ],
+     "tug_efficiency": [
+      0.05,
+      1.0
+     ],
+     "reflection_coefficient": [
+      0.0,
+      1.0
+     ],
+     "wind_area_m2": [
+      0.0,
+      50000.0
+     ],
+     "shape_coefficient": [
+      0.0,
+      5.0
+     ],
+     "bow_area_m2": [
+      0.0,
+      20000.0
+     ],
+     "drag_coefficient": [
+      0.0,
+      5.0
+     ],
+     "beam_m": [
+      0.1,
+      500.0
+     ]
+    },
+    "cells": 414720,
+    "refine_passes": 1,
+    "refine_capped": true,
+    "invariants": 34,
+    "checked": {
+     "no NaN": 414720,
+     "towline load non-decreasing in tow_speed_m_s": 331776,
+     "required BP non-decreasing in tow_speed_m_s": 331776,
+     "towline load non-decreasing in wind_speed_m_s": 345600,
+     "required BP non-decreasing in wind_speed_m_s": 345600,
+     "towline load non-decreasing in current_speed_m_s": 345600,
+     "required BP non-decreasing in current_speed_m_s": 345600,
+     "towline load non-decreasing in hs_m": 345600,
+     "required BP non-decreasing in hs_m": 345600,
+     "towline load non-decreasing in reflection_coefficient": 276480,
+     "required BP non-decreasing in reflection_coefficient": 276480,
+     "towline load non-decreasing in wind_area_m2": 207360,
+     "required BP non-decreasing in wind_area_m2": 207360,
+     "towline load non-decreasing in shape_coefficient": 207360,
+     "required BP non-decreasing in shape_coefficient": 207360,
+     "towline load non-decreasing in bow_area_m2": 207360,
+     "required BP non-decreasing in bow_area_m2": 207360,
+     "towline load non-decreasing in drag_coefficient": 207360,
+     "required BP non-decreasing in drag_coefficient": 207360,
+     "towline load non-decreasing in beam_m": 207360,
+     "required BP non-decreasing in beam_m": 207360,
+     "towline load independent of efficiency (no rise)": 311040,
+     "towline load independent of efficiency (no fall)": 311040,
+     "required BP non-increasing in tug efficiency": 311040,
+     "required BP >= towline load / efficiency": 414720,
+     "required BP >= towline load": 414720,
+     "DNV-ST-N001 route gives the same required BP": 414720,
+     "towline load = wind + current + wave drift": 414720,
+     "components non-negative": 414720,
+     "wind = unit wind x A Cs Ch": 414720,
+     "current = unit current x A Cd": 414720,
+     "wave drift = unit drift x B": 414720,
+     "efficiency factor = 1 / efficiency": 414720,
+     "no wind, no current, no waves gives no load": 414720
+    },
+    "violations": {},
+    "violating_cells": 0,
+    "file_bytes": {
+     "csv": 71928128,
+     "meta": 1582,
+     "parquet": 726169
+    }
+   }
+  },
+  "speed_unit": {
+   "function": "digitalmodel.tug.jackup_wet_tow._pull (unit areas and coefficients)",
+   "base": {
+    "axes": {
+     "tow_speed_m_s": 11,
+     "wind_speed_m_s": 15,
+     "current_speed_m_s": 14
+    },
+    "cells": 2310,
+    "violations": {}
+   },
+   "refined": {
+    "axes": {
+     "tow_speed_m_s": 41,
+     "wind_speed_m_s": 53,
+     "current_speed_m_s": 55
+    },
+    "axis_ranges": {
+     "tow_speed_m_s": [
+      0.0,
+      5.0
+     ],
+     "wind_speed_m_s": [
+      0.0,
+      100.0
+     ],
+     "current_speed_m_s": [
+      0.0,
+      10.0
+     ]
+    },
+    "cells": 119515,
+    "refine_passes": 3,
+    "refine_capped": true,
+    "invariants": 10,
+    "checked": {
+     "no NaN": 119515,
+     "wind_unit_t_m2 non-decreasing in tow_speed_m_s": 116600,
+     "current_unit_t_m2 non-decreasing in tow_speed_m_s": 116600,
+     "wind_unit_t_m2 non-decreasing in wind_speed_m_s": 117260,
+     "current_unit_t_m2 non-decreasing in wind_speed_m_s": 117260,
+     "wind_unit_t_m2 non-decreasing in current_speed_m_s": 117342,
+     "current_unit_t_m2 non-decreasing in current_speed_m_s": 117342,
+     "wind independent of current": 117342,
+     "current independent of wind": 117260,
+     "still air and water at rest give no load": 119515
+    },
+    "violations": {},
+    "violating_cells": 0,
+    "file_bytes": {
+     "csv": 6781310,
+     "meta": 2266,
+     "parquet": 45337
+    }
+   }
+  },
+  "drift_unit": {
+   "function": "digitalmodel.tug.bollard_pull.required_bollard_pull (unit beam)",
+   "base": {
+    "axes": {
+     "hs_m": 17,
+     "reflection_coefficient": 11
+    },
+    "cells": 187,
+    "violations": {}
+   },
+   "refined": {
+    "axes": {
+     "hs_m": 145,
+     "reflection_coefficient": 137
+    },
+    "axis_ranges": {
+     "hs_m": [
+      0.0,
+      30.0
+     ],
+     "reflection_coefficient": [
+      0.0,
+      1.0
+     ]
+    },
+    "cells": 19865,
+    "refine_passes": 4,
+    "refine_capped": true,
+    "invariants": 4,
+    "checked": {
+     "no NaN": 19865,
+     "drift non-decreasing in Hs": 19728,
+     "drift non-decreasing in R": 19720,
+     "drift depends on R Hs only (drift / (R Hs)^2 is one constant)": 19865
+    },
+    "violations": {},
+    "violating_cells": 0,
+    "file_bytes": {
+     "csv": 1024885,
+     "meta": 4566,
+     "parquet": 254249
+    }
+   }
+  },
+  "gear": {
+   "function": "digitalmodel.marine_operations.towing.check_towing_gear; tug.towline.towline_load",
+   "base": {
+    "axes": {
+     "bp_t": 167,
+     "dynamic_factor": 6
+    },
+    "cells": 1002,
+    "violations": {}
+   },
+   "refined": {
+    "axes": {
+     "bp_t": 467,
+     "dynamic_factor": 6
+    },
+    "axis_ranges": {
+     "bp_t": [
+      0.1,
+      1000.0
+     ],
+     "dynamic_factor": [
+      1.0,
+      5.0
+     ]
+    },
+    "cells": 2802,
+    "refine_passes": 5,
+    "refine_capped": false,
+    "invariants": 19,
+    "checked": {
+     "no NaN": 2802,
+     "n001_mbl_other_t non-decreasing in BP": 2796,
+     "n001_mbl_benign_t non-decreasing in BP": 2796,
+     "n001_leg_other_t non-decreasing in BP": 2796,
+     "n001_leg_benign_t non-decreasing in BP": 2796,
+     "dnv2020_mbl_t non-decreasing in BP": 2796,
+     "dnv2010_mbl_t non-decreasing in BP": 2796,
+     "abs2014_mbl_t non-decreasing in BP": 2796,
+     "dnv2020_mbl_t non-decreasing in dynamic factor": 2335,
+     "dnv2010_mbl_t non-decreasing in dynamic factor": 2335,
+     "abs2014_mbl_t non-decreasing in dynamic factor": 2335,
+     "n001_factor_other non-increasing in BP": 2796,
+     "dnv2020_factor non-increasing in BP": 2796,
+     "dnv2010_factor non-increasing in BP": 2796,
+     "N001 factor in [2, 3] (other areas)": 2802,
+     "benign MBL = 2 BP <= other MBL": 2802,
+     "leg ULC = MBL + min(25 % MBL, 40 t)": 2802,
+     "class MBL >= 2 x design load": 2802,
+     "class design load = BP x dynamic factor": 2802
+    },
+    "violations": {},
+    "violating_cells": 0,
+    "file_bytes": {
+     "csv": 660570,
+     "meta": 10765,
+     "parquet": 173780
+    }
+   }
+  },
+  "gear_check": {
+   "function": "digitalmodel.marine_operations.towing.check_towing_gear",
+   "base": {
+    "axes": {
+     "bp_t": 8,
+     "selected_mbl_t": 6
+    },
+    "cells": 48,
+    "violations": {}
+   },
+   "refined": {
+    "axes": {
+     "bp_t": 268,
+     "selected_mbl_t": 223
+    },
+    "axis_ranges": {
+     "bp_t": [
+      0.1,
+      1000.0
+     ],
+     "selected_mbl_t": [
+      0.1,
+      10000.0
+     ]
+    },
+    "cells": 59764,
+    "refine_passes": 6,
+    "refine_capped": true,
+    "invariants": 7,
+    "checked": {
+     "no NaN": 59764,
+     "a stronger line never turns a pass into a fail": 59496,
+     "a stronger leg never turns a pass into a fail": 59496,
+     "a stronger tug never turns a fail into a pass": 59541,
+     "required MBL non-decreasing in BP": 59541,
+     "towline_ok = utilisation <= 1": 59764,
+     "bridle_ok implies towline_ok": 59764
+    },
+    "violations": {},
+    "violating_cells": 0,
+    "file_bytes": {
+     "csv": 6203193,
+     "meta": 11958,
+     "parquet": 361512
+    }
+   }
+  },
+  "drift_head": {
+   "function": "digitalmodel.marine_operations.towing.drift_force (flows from ahead); tug.bollard_pull.required_bollard_pull",
+   "base": {
+    "axes": {
+     "tow_speed_m_s": 6,
+     "current_speed_m_s": 6,
+     "wind_speed_m_s": 6,
+     "water_area_m2": 2,
+     "water_cd": 2,
+     "air_area_m2": 2,
+     "air_cd": 2
+    },
+    "cells": 3456,
+    "violations": {}
+   },
+   "refined": {
+    "axes": {
+     "tow_speed_m_s": 13,
+     "current_speed_m_s": 14,
+     "wind_speed_m_s": 13,
+     "water_area_m2": 2,
+     "water_cd": 2,
+     "air_area_m2": 2,
+     "air_cd": 2
+    },
+    "axis_ranges": {
+     "tow_speed_m_s": [
+      0.0,
+      5.0
+     ],
+     "current_speed_m_s": [
+      0.0,
+      10.0
+     ],
+     "wind_speed_m_s": [
+      0.0,
+      100.0
+     ],
+     "water_area_m2": [
+      0.0,
+      20000.0
+     ],
+     "water_cd": [
+      0.0,
+      5.0
+     ],
+     "air_area_m2": [
+      0.0,
+      50000.0
+     ],
+     "air_cd": [
+      0.0,
+      5.0
+     ]
+    },
+    "cells": 37856,
+    "refine_passes": 2,
+    "refine_capped": true,
+    "invariants": 18,
+    "checked": {
+     "no NaN": 37856,
+     "towline load non-decreasing in tow_speed_m_s": 34944,
+     "resultant non-decreasing in tow_speed_m_s": 34944,
+     "towline load non-decreasing in current_speed_m_s": 35152,
+     "resultant non-decreasing in current_speed_m_s": 35152,
+     "towline load non-decreasing in wind_speed_m_s": 34944,
+     "resultant non-decreasing in wind_speed_m_s": 34944,
+     "towline load non-decreasing in water_area_m2": 18928,
+     "resultant non-decreasing in water_area_m2": 18928,
+     "towline load non-decreasing in water_cd": 18928,
+     "resultant non-decreasing in water_cd": 18928,
+     "towline load non-decreasing in air_area_m2": 18928,
+     "resultant non-decreasing in air_area_m2": 18928,
+     "towline load non-decreasing in air_cd": 18928,
+     "resultant non-decreasing in air_cd": 18928,
+     "towline load >= 0": 37856,
+     "head flow gives no side force": 37856,
+     "drift_force = required_bollard_pull (head flow, no waves)": 37856
+    },
+    "violations": {},
+    "violating_cells": 0,
+    "file_bytes": {
+     "csv": 3779356,
+     "meta": 1453,
+     "parquet": 135905
+    }
+   }
+  },
+  "drift_beam": {
+   "function": "digitalmodel.marine_operations.towing.drift_force (flows from the beam)",
+   "base": {
+    "axes": {
+     "tow_speed_m_s": 6,
+     "current_speed_m_s": 6,
+     "wind_speed_m_s": 6,
+     "water_area_m2": 2,
+     "water_cd": 2,
+     "air_area_m2": 2,
+     "air_cd": 2
+    },
+    "cells": 3456,
+    "violations": {}
+   },
+   "refined": {
+    "axes": {
+     "tow_speed_m_s": 10,
+     "current_speed_m_s": 13,
+     "wind_speed_m_s": 19,
+     "water_area_m2": 2,
+     "water_cd": 2,
+     "air_area_m2": 2,
+     "air_cd": 2
+    },
+    "axis_ranges": {
+     "tow_speed_m_s": [
+      0.0,
+      5.0
+     ],
+     "current_speed_m_s": [
+      0.0,
+      10.0
+     ],
+     "wind_speed_m_s": [
+      0.0,
+      100.0
+     ],
+     "water_area_m2": [
+      0.0,
+      20000.0
+     ],
+     "water_cd": [
+      0.0,
+      5.0
+     ],
+     "air_area_m2": [
+      0.0,
+      50000.0
+     ],
+     "air_cd": [
+      0.0,
+      5.0
+     ]
+    },
+    "cells": 39520,
+    "refine_passes": 3,
+    "refine_capped": true,
+    "invariants": 17,
+    "checked": {
+     "no NaN": 39520,
+     "towline load non-decreasing in tow_speed_m_s": 35568,
+     "resultant non-decreasing in tow_speed_m_s": 35568,
+     "towline load non-decreasing in current_speed_m_s": 36480,
+     "resultant non-decreasing in current_speed_m_s": 36480,
+     "towline load non-decreasing in wind_speed_m_s": 37440,
+     "resultant non-decreasing in wind_speed_m_s": 37440,
+     "towline load non-decreasing in water_area_m2": 19760,
+     "resultant non-decreasing in water_area_m2": 19760,
+     "towline load non-decreasing in water_cd": 19760,
+     "resultant non-decreasing in water_cd": 19760,
+     "towline load non-decreasing in air_area_m2": 19760,
+     "resultant non-decreasing in air_area_m2": 19760,
+     "towline load non-decreasing in air_cd": 19760,
+     "resultant non-decreasing in air_cd": 19760,
+     "towline load >= 0": 39520,
+     "beam flow without tow speed loads no towline": 39520
+    },
+    "violations": {},
+    "violating_cells": 0,
+    "file_bytes": {
+     "csv": 4200547,
+     "meta": 1434,
+     "parquet": 146713
+    }
+   }
+  }
+ },
+ "accuracy": {
+  "points": 2000,
+  "ranges": "tow 0-3 m/s, wind 0-40 m/s, current 0-2 m/s, Hs 0-8 m, efficiency 0.4-1, R 0.4-1, areas, coefficients and beam uniform in ordinary ranges",
+  "pull_table_rel_error": {
+   "median": 0.13666351625320927,
+   "p99": 0.5918856204500178,
+   "max": 1.3525397825731122
+  },
+  "unit_tables_rel_error": {
+   "median": 0.00048168203455460716,
+   "p99": 0.0025688873684796155,
+   "max": 0.01258239312969641
+  },
+  "lookup_us": {
+   "pull_table": 7482.779099984327,
+   "unit_tables": 33.63200000603683,
+   "direct_cell": 9.986999997636303
+  }
+ },
+ "continuity": [
+  {
+   "factor": "n001_factor_other",
+   "bp_t": 40.0,
+   "below": 3.0000000000000004,
+   "at": 3.0,
+   "step": 4.440892098500626e-16
+  },
+  {
+   "factor": "n001_factor_other",
+   "bp_t": 100.0,
+   "below": 2.0000000016666664,
+   "at": 2.0,
+   "step": 1.6666663604780751e-09
+  },
+  {
+   "factor": "dnv2010_factor",
+   "bp_t": 40.0,
+   "below": 3.0,
+   "at": 3.0,
+   "step": 0.0
+  },
+  {
+   "factor": "dnv2010_factor",
+   "bp_t": 90.0,
+   "below": 2.20000000144,
+   "at": 2.2,
+   "step": 1.4399996750569244e-09
+  },
+  {
+   "factor": "dnv2020_factor",
+   "bp_t": 20.394324259558566,
+   "below": 2.5,
+   "at": 2.5,
+   "step": 0.0
+  },
+  {
+   "factor": "dnv2020_factor",
+   "bp_t": 101.97162129779284,
+   "below": 2.000000000625,
+   "at": 2.0,
+   "step": 6.250000517127319e-10
+  }
+ ],
+ "deckhand": {
+  "source": "Deckhand MCP tools bollard_pull_required and towline_load, tools/call on the local stdio server (mcp-server/local.js) at the live commit; one case of each also called on the public endpoint and equal",
+  "server_commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+  "retrieved_utc": "2026-12-23T22:56:49Z",
+  "pull_cells": [
+   {
+    "inputs": {
+     "tow_speed_m_s": 0.0,
+     "wind_speed_m_s": 36.0,
+     "current_speed_m_s": 1.0,
+     "hs_m": 5.0,
+     "tug_efficiency": 0.8,
+     "reflection_coefficient": 0.67,
+     "wind_area_m2": 2000.0,
+     "shape_coefficient": 1.2,
+     "bow_area_m2": 800.0,
+     "drag_coefficient": 1.0,
+     "beam_m": 40.0
+    },
+    "tool_required_bp_t": 365.9986513396681,
+    "module_required_bp_t": 365.9986513396681,
+    "table_lookup_t": 365.9986513396681,
+    "unit_tables_lookup_t": 365.9986513396681,
+    "lookup_outside_grid": [],
+    "rel_diff": {
+     "wind_t": 0.0,
+     "current_t": 0.0,
+     "wave_drift_t": 1.2353975052471465e-16,
+     "towline_load_t": 0.0,
+     "required_bp_t": 0.0,
+     "table_lookup": 0.0,
+     "unit_tables_lookup": 0.0
+    }
+   },
+   {
+    "inputs": {
+     "tow_speed_m_s": 0.0,
+     "wind_speed_m_s": 20.0,
+     "current_speed_m_s": 0.5,
+     "hs_m": 2.0,
+     "tug_efficiency": 0.8,
+     "reflection_coefficient": 0.67,
+     "wind_area_m2": 108.0,
+     "shape_coefficient": 1.0,
+     "bow_area_m2": 60.0,
+     "drag_coefficient": 0.8,
+     "beam_m": 24.0
+    },
+    "tool_required_bp_t": 11.044689544276078,
+    "module_required_bp_t": 11.044689544276078,
+    "table_lookup_t": 11.044689544276078,
+    "unit_tables_lookup_t": 11.044689544276078,
+    "lookup_outside_grid": [],
+    "rel_diff": {
+     "wind_t": 0.0,
+     "current_t": 0.0,
+     "wave_drift_t": 1.6085905016238883e-16,
+     "towline_load_t": 0.0,
+     "required_bp_t": 0.0,
+     "table_lookup": 0.0,
+     "unit_tables_lookup": 0.0
+    }
+   },
+   {
+    "inputs": {
+     "tow_speed_m_s": 0.0,
+     "wind_speed_m_s": 0.0,
+     "current_speed_m_s": 0.0,
+     "hs_m": 0.0,
+     "tug_efficiency": 1.0,
+     "reflection_coefficient": 0.0,
+     "wind_area_m2": 0.0,
+     "shape_coefficient": 0.0,
+     "bow_area_m2": 0.0,
+     "drag_coefficient": 0.0,
+     "beam_m": 0.1
+    },
+    "tool_required_bp_t": 0,
+    "module_required_bp_t": 0.0,
+    "table_lookup_t": 0.0,
+    "unit_tables_lookup_t": 0.0,
+    "lookup_outside_grid": [],
+    "rel_diff": {
+     "wind_t": 0.0,
+     "current_t": 0.0,
+     "wave_drift_t": 0.0,
+     "towline_load_t": 0.0,
+     "required_bp_t": 0.0,
+     "table_lookup": 0.0,
+     "unit_tables_lookup": 0.0
+    }
+   },
+   {
+    "inputs": {
+     "tow_speed_m_s": 0.0,
+     "wind_speed_m_s": 51.5,
+     "current_speed_m_s": 2.0,
+     "hs_m": 10.0,
+     "tug_efficiency": 0.4,
+     "reflection_coefficient": 1.0,
+     "wind_area_m2": 50000.0,
+     "shape_coefficient": 5.0,
+     "bow_area_m2": 20000.0,
+     "drag_coefficient": 5.0,
+     "beam_m": 500.0
+    },
+    "tool_required_bp_t": 171386.75708893963,
+    "module_required_bp_t": 171386.75708893963,
+    "table_lookup_t": 171386.75708893963,
+    "unit_tables_lookup_t": 171386.75708893963,
+    "lookup_outside_grid": [],
+    "rel_diff": {
+     "wind_t": 0.0,
+     "current_t": 0.0,
+     "wave_drift_t": 1.4196990466699367e-16,
+     "towline_load_t": 0.0,
+     "required_bp_t": 0.0,
+     "table_lookup": 0.0,
+     "unit_tables_lookup": 0.0
+    }
+   },
+   {
+    "inputs": {
+     "tow_speed_m_s": 0.0,
+     "wind_speed_m_s": 100.0,
+     "current_speed_m_s": 10.0,
+     "hs_m": 30.0,
+     "tug_efficiency": 0.05,
+     "reflection_coefficient": 1.0,
+     "wind_area_m2": 50000.0,
+     "shape_coefficient": 5.0,
+     "bow_area_m2": 20000.0,
+     "drag_coefficient": 5.0,
+     "beam_m": 500.0
+    },
+    "tool_required_bp_t": 14715350.632606443,
+    "module_required_bp_t": 14715350.632606443,
+    "table_lookup_t": 14715350.632606443,
+    "unit_tables_lookup_t": 14715350.632606447,
+    "lookup_outside_grid": [],
+    "rel_diff": {
+     "wind_t": 0.0,
+     "current_t": 0.0,
+     "wave_drift_t": 1.2619547081510548e-16,
+     "towline_load_t": 0.0,
+     "required_bp_t": 0.0,
+     "table_lookup": 0.0,
+     "unit_tables_lookup": 2.5315674709152856e-16
+    }
+   },
+   {
+    "inputs": {
+     "tow_speed_m_s": 0.0,
+     "wind_speed_m_s": 10.0,
+     "current_speed_m_s": 4.0,
+     "hs_m": 0.0,
+     "tug_efficiency": 1.0,
+     "reflection_coefficient": 0.0,
+     "wind_area_m2": 500.0,
+     "shape_coefficient": 1.5,
+     "bow_area_m2": 0.0,
+     "drag_coefficient": 0.0,
+     "beam_m": 30.0
+    },
+    "tool_required_bp_t": 4.665201674374022,
+    "module_required_bp_t": 4.665201674374022,
+    "table_lookup_t": 4.665201674374021,
+    "unit_tables_lookup_t": 4.665201674374022,
+    "lookup_outside_grid": [],
+    "rel_diff": {
+     "wind_t": 0.0,
+     "current_t": 0.0,
+     "wave_drift_t": 0.0,
+     "towline_load_t": 0.0,
+     "required_bp_t": 0.0,
+     "table_lookup": 1.9038371365141491e-16,
+     "unit_tables_lookup": 0.0
+    }
+   },
+   {
+    "inputs": {
+     "tow_speed_m_s": 1.0,
+     "wind_speed_m_s": 20.0,
+     "current_speed_m_s": 1.0,
+     "hs_m": 2.0,
+     "tug_efficiency": 0.8,
+     "reflection_coefficient": 0.67,
+     "wind_area_m2": 1500.0,
+     "shape_coefficient": 1.0,
+     "bow_area_m2": 600.0,
+     "drag_coefficient": 0.9,
+     "beam_m": 30.0
+    },
+    "tool_required_bp_t": 201.1643763057944,
+    "module_required_bp_t": 201.1643763057944,
+    "table_lookup_t": 201.16437630579432,
+    "unit_tables_lookup_t": 201.1643763057944,
+    "lookup_outside_grid": [],
+    "rel_diff": {
+     "wind_t": 0.0,
+     "current_t": 0.0,
+     "wave_drift_t": 0.0,
+     "towline_load_t": 0.0,
+     "required_bp_t": 0.0,
+     "table_lookup": 4.2385799045054885e-16,
+     "unit_tables_lookup": 0.0
+    }
+   },
+   {
+    "inputs": {
+     "tow_speed_m_s": 2.0,
+     "wind_speed_m_s": 10.0,
+     "current_speed_m_s": 0.5,
+     "hs_m": 5.0,
+     "tug_efficiency": 0.4,
+     "reflection_coefficient": 0.45,
+     "wind_area_m2": 800.0,
+     "shape_coefficient": 1.1,
+     "bow_area_m2": 400.0,
+     "drag_coefficient": 1.2,
+     "beam_m": 25.0
+    },
+    "tool_required_bp_t": 452.198782017197,
+    "module_required_bp_t": 452.198782017197,
+    "table_lookup_t": 472.0181179546969,
+    "unit_tables_lookup_t": 452.19878201719706,
+    "lookup_outside_grid": [],
+    "rel_diff": {
+     "wind_t": 0.0,
+     "current_t": 0.0,
+     "wave_drift_t": 0.0,
+     "towline_load_t": 0.0,
+     "required_bp_t": 0.0,
+     "table_lookup": 0.043828813180540944,
+     "unit_tables_lookup": 1.2570449351331131e-16
+    }
+   },
+   {
+    "inputs": {
+     "tow_speed_m_s": 3.0,
+     "wind_speed_m_s": 36.0,
+     "current_speed_m_s": 1.0,
+     "hs_m": 2.0,
+     "tug_efficiency": 0.8,
+     "reflection_coefficient": 0.88,
+     "wind_area_m2": 3000.0,
+     "shape_coefficient": 0.5,
+     "bow_area_m2": 1200.0,
+     "drag_coefficient": 0.6,
+     "beam_m": 60.0
+    },
+    "tool_required_bp_t": 959.7108588457833,
+    "module_required_bp_t": 959.7108588457833,
+    "table_lookup_t": 960.679483845783,
+    "unit_tables_lookup_t": 959.7108588457832,
+    "lookup_outside_grid": [],
+    "rel_diff": {
+     "wind_t": 0.0,
+     "current_t": 0.0,
+     "wave_drift_t": 0.0,
+     "towline_load_t": 0.0,
+     "required_bp_t": 0.0,
+     "table_lookup": 0.0010092883612515177,
+     "unit_tables_lookup": 1.1845946794677715e-16
+    }
+   },
+   {
+    "inputs": {
+     "tow_speed_m_s": 5.0,
+     "wind_speed_m_s": 0.0,
+     "current_speed_m_s": 0.0,
+     "hs_m": 0.0,
+     "tug_efficiency": 1.0,
+     "reflection_coefficient": 0.0,
+     "wind_area_m2": 0.0,
+     "shape_coefficient": 0.0,
+     "bow_area_m2": 1000.0,
+     "drag_coefficient": 1.0,
+     "beam_m": 10.0
+    },
+    "tool_required_bp_t": 1306.5113978779705,
+    "module_required_bp_t": 1306.5113978779705,
+    "table_lookup_t": 1306.5113978779707,
+    "unit_tables_lookup_t": 1306.5113978779705,
+    "lookup_outside_grid": [],
+    "rel_diff": {
+     "wind_t": 0.0,
+     "current_t": 0.0,
+     "wave_drift_t": 0.0,
+     "towline_load_t": 0.0,
+     "required_bp_t": 0.0,
+     "table_lookup": 1.740311457003217e-16,
+     "unit_tables_lookup": 0.0
+    }
+   },
+   {
+    "inputs": {
+     "tow_speed_m_s": 1.0,
+     "wind_speed_m_s": 0.0,
+     "current_speed_m_s": 2.0,
+     "hs_m": 10.0,
+     "tug_efficiency": 0.05,
+     "reflection_coefficient": 0.67,
+     "wind_area_m2": 0.0,
+     "shape_coefficient": 0.0,
+     "bow_area_m2": 300.0,
+     "drag_coefficient": 2.0,
+     "beam_m": 80.0
+    },
+    "tool_required_bp_t": 14846.579238832832,
+    "module_required_bp_t": 14846.579238832832,
+    "table_lookup_t": 14846.57923883283,
+    "unit_tables_lookup_t": 14846.579238832832,
+    "lookup_outside_grid": [],
+    "rel_diff": {
+     "wind_t": 0.0,
+     "current_t": 0.0,
+     "wave_drift_t": 1.2353975052471465e-16,
+     "towline_load_t": 0.0,
+     "required_bp_t": 0.0,
+     "table_lookup": 1.2251909172370785e-16,
+     "unit_tables_lookup": 0.0
+    }
+   },
+   {
+    "inputs": {
+     "tow_speed_m_s": 0.0,
+     "wind_speed_m_s": 36.0,
+     "current_speed_m_s": 0.0,
+     "hs_m": 0.0,
+     "tug_efficiency": 0.8,
+     "reflection_coefficient": 0.0,
+     "wind_area_m2": 1.0,
+     "shape_coefficient": 1.0,
+     "bow_area_m2": 0.0,
+     "drag_coefficient": 0.0,
+     "beam_m": 1.0
+    },
+    "tool_required_bp_t": 0.10076835616647886,
+    "module_required_bp_t": 0.10076835616647886,
+    "table_lookup_t": 0.10076835616647886,
+    "unit_tables_lookup_t": 0.10076835616647886,
+    "lookup_outside_grid": [],
+    "rel_diff": {
+     "wind_t": 0.0,
+     "current_t": 0.0,
+     "wave_drift_t": 0.0,
+     "towline_load_t": 0.0,
+     "required_bp_t": 0.0,
+     "table_lookup": 0.0,
+     "unit_tables_lookup": 0.0
+    }
+   },
+   {
+    "inputs": {
+     "tow_speed_m_s": 0.0,
+     "wind_speed_m_s": 0.0,
+     "current_speed_m_s": 1.0,
+     "hs_m": 0.0,
+     "tug_efficiency": 0.8,
+     "reflection_coefficient": 0.0,
+     "wind_area_m2": 0.0,
+     "shape_coefficient": 0.0,
+     "bow_area_m2": 1.0,
+     "drag_coefficient": 1.0,
+     "beam_m": 1.0
+    },
+    "tool_required_bp_t": 0.06532556989389852,
+    "module_required_bp_t": 0.06532556989389852,
+    "table_lookup_t": 0.06532556989389852,
+    "unit_tables_lookup_t": 0.06532556989389852,
+    "lookup_outside_grid": [],
+    "rel_diff": {
+     "wind_t": 0.0,
+     "current_t": 0.0,
+     "wave_drift_t": 0.0,
+     "towline_load_t": 0.0,
+     "required_bp_t": 0.0,
+     "table_lookup": 0.0,
+     "unit_tables_lookup": 0.0
+    }
+   },
+   {
+    "inputs": {
+     "tow_speed_m_s": 0.0,
+     "wind_speed_m_s": 0.0,
+     "current_speed_m_s": 0.0,
+     "hs_m": 5.0,
+     "tug_efficiency": 1.0,
+     "reflection_coefficient": 1.0,
+     "wind_area_m2": 0.0,
+     "shape_coefficient": 0.0,
+     "bow_area_m2": 0.0,
+     "drag_coefficient": 0.0,
+     "beam_m": 1.0
+    },
+    "tool_required_bp_t": 3.2031249999999996,
+    "module_required_bp_t": 3.2031249999999996,
+    "table_lookup_t": 3.203125,
+    "unit_tables_lookup_t": 3.2031249999999996,
+    "lookup_outside_grid": [],
+    "rel_diff": {
+     "wind_t": 0.0,
+     "current_t": 0.0,
+     "wave_drift_t": 0.0,
+     "towline_load_t": 0.0,
+     "required_bp_t": 0.0,
+     "table_lookup": 1.3864248502636104e-16,
+     "unit_tables_lookup": 0.0
+    }
+   },
+   {
+    "inputs": {
+     "tow_speed_m_s": 2.0,
+     "wind_speed_m_s": 51.5,
+     "current_speed_m_s": 4.0,
+     "hs_m": 5.0,
+     "tug_efficiency": 0.8,
+     "reflection_coefficient": 0.67,
+     "wind_area_m2": 10000.0,
+     "shape_coefficient": 1.3,
+     "bow_area_m2": 5000.0,
+     "drag_coefficient": 1.0,
+     "beam_m": 100.0
+    },
+    "tool_required_bp_t": 14831.482189167595,
+    "module_required_bp_t": 14831.482189167595,
+    "table_lookup_t": 14831.482189167598,
+    "unit_tables_lookup_t": 14831.482189167595,
+    "lookup_outside_grid": [],
+    "rel_diff": {
+     "wind_t": 0.0,
+     "current_t": 0.0,
+     "wave_drift_t": 0.0,
+     "towline_load_t": 0.0,
+     "required_bp_t": 0.0,
+     "table_lookup": 2.452876092012414e-16,
+     "unit_tables_lookup": 0.0
+    }
+   },
+   {
+    "inputs": {
+     "tow_speed_m_s": 0.0,
+     "wind_speed_m_s": 20.0,
+     "current_speed_m_s": 1.0,
+     "hs_m": 2.0,
+     "tug_efficiency": 0.8,
+     "reflection_coefficient": 0.55,
+     "wind_area_m2": 750.0,
+     "shape_coefficient": 1.25,
+     "bow_area_m2": 350.0,
+     "drag_coefficient": 0.7,
+     "beam_m": 18.0
+    },
+    "tool_required_bp_t": 48.650478213842774,
+    "module_required_bp_t": 48.650478213842774,
+    "table_lookup_t": 49.41154071384279,
+    "unit_tables_lookup_t": 48.65047821384277,
+    "lookup_outside_grid": [],
+    "rel_diff": {
+     "wind_t": 0.0,
+     "current_t": 0.0,
+     "wave_drift_t": 1.5913967519095613e-16,
+     "towline_load_t": 0.0,
+     "required_bp_t": 0.0,
+     "table_lookup": 0.01564347418446272,
+     "unit_tables_lookup": 1.46050514166976e-16
+    }
+   }
+  ],
+  "gear_cells": [
+   {
+    "inputs": {
+     "bp_t": 0.1,
+     "benign": false,
+     "selected_mbl_t": null
+    },
+    "tool_mbl_t": 0.30000000000000004,
+    "module_mbl_t": 0.3,
+    "rel_mbl": 1.850371707708594e-16,
+    "rel_leg": 1.480297366166875e-16
+   },
+   {
+    "inputs": {
+     "bp_t": 10.0,
+     "benign": false,
+     "selected_mbl_t": 30.0
+    },
+    "tool_mbl_t": 30,
+    "module_mbl_t": 30.0,
+    "rel_mbl": 0.0,
+    "rel_leg": 0.0,
+    "tool_strong_enough": true,
+    "module_towline_ok": true
+   },
+   {
+    "inputs": {
+     "bp_t": 39.99,
+     "benign": false,
+     "selected_mbl_t": 119.97
+    },
+    "tool_mbl_t": 119.97,
+    "module_mbl_t": 119.97,
+    "rel_mbl": 0.0,
+    "rel_leg": 0.0,
+    "tool_strong_enough": true,
+    "module_towline_ok": true
+   },
+   {
+    "inputs": {
+     "bp_t": 40.0,
+     "benign": false,
+     "selected_mbl_t": 120.0
+    },
+    "tool_mbl_t": 120,
+    "module_mbl_t": 120.0,
+    "rel_mbl": 0.0,
+    "rel_leg": 0.0,
+    "tool_strong_enough": true,
+    "module_towline_ok": true
+   },
+   {
+    "inputs": {
+     "bp_t": 40.0,
+     "benign": false,
+     "selected_mbl_t": 119.9
+    },
+    "tool_mbl_t": 120,
+    "module_mbl_t": 120.0,
+    "rel_mbl": 0.0,
+    "rel_leg": 0.0,
+    "tool_strong_enough": false,
+    "module_towline_ok": false
+   },
+   {
+    "inputs": {
+     "bp_t": 60.0,
+     "benign": false,
+     "selected_mbl_t": 160.0
+    },
+    "tool_mbl_t": 160,
+    "module_mbl_t": 160.0,
+    "rel_mbl": 0.0,
+    "rel_leg": 0.0,
+    "tool_strong_enough": true,
+    "module_towline_ok": true
+   },
+   {
+    "inputs": {
+     "bp_t": 70.0,
+     "benign": false,
+     "selected_mbl_t": 175.0
+    },
+    "tool_mbl_t": 175,
+    "module_mbl_t": 175.0,
+    "rel_mbl": 0.0,
+    "rel_leg": 0.0,
+    "tool_strong_enough": true,
+    "module_towline_ok": true
+   },
+   {
+    "inputs": {
+     "bp_t": 70.0,
+     "benign": true,
+     "selected_mbl_t": 140.0
+    },
+    "tool_mbl_t": 140,
+    "module_mbl_t": 140.0,
+    "rel_mbl": 0.0,
+    "rel_leg": 0.0,
+    "tool_strong_enough": true,
+    "module_towline_ok": true
+   },
+   {
+    "inputs": {
+     "bp_t": 90.0,
+     "benign": false,
+     "selected_mbl_t": 200.0
+    },
+    "tool_mbl_t": 195,
+    "module_mbl_t": 194.99999999999997,
+    "rel_mbl": 1.4575235605335388e-16,
+    "rel_leg": 0.0,
+    "tool_strong_enough": true,
+    "module_towline_ok": true
+   },
+   {
+    "inputs": {
+     "bp_t": 100.0,
+     "benign": false,
+     "selected_mbl_t": 200.0
+    },
+    "tool_mbl_t": 200,
+    "module_mbl_t": 200.0,
+    "rel_mbl": 0.0,
+    "rel_leg": 0.0,
+    "tool_strong_enough": true,
+    "module_towline_ok": true
+   },
+   {
+    "inputs": {
+     "bp_t": 100.0,
+     "benign": false,
+     "selected_mbl_t": 199.99
+    },
+    "tool_mbl_t": 200,
+    "module_mbl_t": 200.0,
+    "rel_mbl": 0.0,
+    "rel_leg": 0.0,
+    "tool_strong_enough": false,
+    "module_towline_ok": false
+   },
+   {
+    "inputs": {
+     "bp_t": 101.971621297793,
+     "benign": false,
+     "selected_mbl_t": null
+    },
+    "tool_mbl_t": 203.943242595586,
+    "module_mbl_t": 203.943242595586,
+    "rel_mbl": 0.0,
+    "rel_leg": 1.1650951724669039e-16
+   },
+   {
+    "inputs": {
+     "bp_t": 300.0,
+     "benign": false,
+     "selected_mbl_t": 600.0
+    },
+    "tool_mbl_t": 600,
+    "module_mbl_t": 600.0,
+    "rel_mbl": 0.0,
+    "rel_leg": 0.0,
+    "tool_strong_enough": true,
+    "module_towline_ok": true
+   },
+   {
+    "inputs": {
+     "bp_t": 300.0,
+     "benign": true,
+     "selected_mbl_t": 599.0
+    },
+    "tool_mbl_t": 600,
+    "module_mbl_t": 600.0,
+    "rel_mbl": 0.0,
+    "rel_leg": 0.0,
+    "tool_strong_enough": false,
+    "module_towline_ok": false
+   },
+   {
+    "inputs": {
+     "bp_t": 1000.0,
+     "benign": false,
+     "selected_mbl_t": 2000.0
+    },
+    "tool_mbl_t": 2000,
+    "module_mbl_t": 2000.0,
+    "rel_mbl": 0.0,
+    "rel_leg": 0.0,
+    "tool_strong_enough": null,
+    "module_towline_ok": true
+   },
+   {
+    "inputs": {
+     "bp_t": 1000.0,
+     "benign": true,
+     "selected_mbl_t": 10000.0
+    },
+    "tool_mbl_t": 2000,
+    "module_mbl_t": 2000.0,
+    "rel_mbl": 0.0,
+    "rel_leg": 0.0,
+    "tool_strong_enough": null,
+    "module_towline_ok": true
+   }
+  ],
+  "max_rel_diff": {
+   "wind_t": 0.0,
+   "current_t": 0.0,
+   "wave_drift_t": 1.6085905016238883e-16,
+   "towline_load_t": 0.0,
+   "required_bp_t": 0.0,
+   "table_lookup": 0.043828813180540944,
+   "unit_tables_lookup": 2.5315674709152856e-16,
+   "gear_mbl": 1.850371707708594e-16,
+   "gear_leg": 1.480297366166875e-16
+  },
+  "gear_verdicts_agree": 12,
+  "gear_verdicts_withheld_by_tool": 2,
+  "gear_verdicts_checked": 12
+ },
+ "hand_checks": [
+  {
+   "cell": "H1 stationary barge, 36 m/s wind (live Deckhand call)",
+   "table": "pull",
+   "inputs": {
+    "tow_speed_m_s": 0.0,
+    "wind_speed_m_s": 36.0,
+    "current_speed_m_s": 1.0,
+    "hs_m": 5.0,
+    "tug_efficiency": 0.8,
+    "reflection_coefficient": 0.67,
+    "wind_area_m2": 2000.0,
+    "shape_coefficient": 1.2,
+    "bow_area_m2": 800.0,
+    "drag_coefficient": 1.0,
+    "beam_m": 40.0
+   },
+   "output": "wind_t",
+   "hand": 193.4752438,
+   "module": 193.47524383963943,
+   "rel_diff": 2.0488122782652744e-10
+  },
+  {
+   "cell": "H1 stationary barge, 36 m/s wind (live Deckhand call)",
+   "table": "pull",
+   "inputs": {
+    "tow_speed_m_s": 0.0,
+    "wind_speed_m_s": 36.0,
+    "current_speed_m_s": 1.0,
+    "hs_m": 5.0,
+    "tug_efficiency": 0.8,
+    "reflection_coefficient": 0.67,
+    "wind_area_m2": 2000.0,
+    "shape_coefficient": 1.2,
+    "bow_area_m2": 800.0,
+    "drag_coefficient": 1.0,
+    "beam_m": 40.0
+   },
+   "output": "current_t",
+   "hand": 41.80836473,
+   "module": 41.80836473209506,
+   "rel_diff": 5.01109427790511e-11
+  },
+  {
+   "cell": "H1 stationary barge, 36 m/s wind (live Deckhand call)",
+   "table": "pull",
+   "inputs": {
+    "tow_speed_m_s": 0.0,
+    "wind_speed_m_s": 36.0,
+    "current_speed_m_s": 1.0,
+    "hs_m": 5.0,
+    "tug_efficiency": 0.8,
+    "reflection_coefficient": 0.67,
+    "wind_area_m2": 2000.0,
+    "shape_coefficient": 1.2,
+    "bow_area_m2": 800.0,
+    "drag_coefficient": 1.0,
+    "beam_m": 40.0
+   },
+   "output": "wave_drift_t",
+   "hand": 57.5153125,
+   "module": 57.51531249999999,
+   "rel_diff": 1.2353975052471465e-16
+  },
+  {
+   "cell": "H1 stationary barge, 36 m/s wind (live Deckhand call)",
+   "table": "pull",
+   "inputs": {
+    "tow_speed_m_s": 0.0,
+    "wind_speed_m_s": 36.0,
+    "current_speed_m_s": 1.0,
+    "hs_m": 5.0,
+    "tug_efficiency": 0.8,
+    "reflection_coefficient": 0.67,
+    "wind_area_m2": 2000.0,
+    "shape_coefficient": 1.2,
+    "bow_area_m2": 800.0,
+    "drag_coefficient": 1.0,
+    "beam_m": 40.0
+   },
+   "output": "towline_load_t",
+   "hand": 292.7989211,
+   "module": 292.79892107173447,
+   "rel_diff": 9.653554599581654e-11
+  },
+  {
+   "cell": "H1 stationary barge, 36 m/s wind (live Deckhand call)",
+   "table": "pull",
+   "inputs": {
+    "tow_speed_m_s": 0.0,
+    "wind_speed_m_s": 36.0,
+    "current_speed_m_s": 1.0,
+    "hs_m": 5.0,
+    "tug_efficiency": 0.8,
+    "reflection_coefficient": 0.67,
+    "wind_area_m2": 2000.0,
+    "shape_coefficient": 1.2,
+    "bow_area_m2": 800.0,
+    "drag_coefficient": 1.0,
+    "beam_m": 40.0
+   },
+   "output": "required_bp_t",
+   "hand": 365.9986513,
+   "module": 365.9986513396681,
+   "rel_diff": 1.083830938291142e-10
+  },
+  {
+   "cell": "H2 under way at 2 m/s",
+   "table": "pull",
+   "inputs": {
+    "tow_speed_m_s": 2.0,
+    "wind_speed_m_s": 10.0,
+    "current_speed_m_s": 0.5,
+    "hs_m": 5.0,
+    "tug_efficiency": 0.4,
+    "reflection_coefficient": 0.45,
+    "wind_area_m2": 800.0,
+    "shape_coefficient": 1.1,
+    "bow_area_m2": 400.0,
+    "drag_coefficient": 1.2,
+    "beam_m": 25.0
+   },
+   "output": "wind_t",
+   "hand": 7.882324749,
+   "module": 7.882324749022349,
+   "rel_diff": 2.8352479894119812e-12
+  },
+  {
+   "cell": "H2 under way at 2 m/s",
+   "table": "pull",
+   "inputs": {
+    "tow_speed_m_s": 2.0,
+    "wind_speed_m_s": 10.0,
+    "current_speed_m_s": 0.5,
+    "hs_m": 5.0,
+    "tug_efficiency": 0.4,
+    "reflection_coefficient": 0.45,
+    "wind_area_m2": 800.0,
+    "shape_coefficient": 1.1,
+    "bow_area_m2": 400.0,
+    "drag_coefficient": 1.2,
+    "beam_m": 25.0
+   },
+   "output": "current_t",
+   "hand": 156.7813677,
+   "module": 156.78136774535645,
+   "rel_diff": 2.892974120546409e-10
+  },
+  {
+   "cell": "H2 under way at 2 m/s",
+   "table": "pull",
+   "inputs": {
+    "tow_speed_m_s": 2.0,
+    "wind_speed_m_s": 10.0,
+    "current_speed_m_s": 0.5,
+    "hs_m": 5.0,
+    "tug_efficiency": 0.4,
+    "reflection_coefficient": 0.45,
+    "wind_area_m2": 800.0,
+    "shape_coefficient": 1.1,
+    "bow_area_m2": 400.0,
+    "drag_coefficient": 1.2,
+    "beam_m": 25.0
+   },
+   "output": "wave_drift_t",
+   "hand": 16.21582031,
+   "module": 16.215820312499996,
+   "rel_diff": 1.5417011473904333e-10
+  },
+  {
+   "cell": "H2 under way at 2 m/s",
+   "table": "pull",
+   "inputs": {
+    "tow_speed_m_s": 2.0,
+    "wind_speed_m_s": 10.0,
+    "current_speed_m_s": 0.5,
+    "hs_m": 5.0,
+    "tug_efficiency": 0.4,
+    "reflection_coefficient": 0.45,
+    "wind_area_m2": 800.0,
+    "shape_coefficient": 1.1,
+    "bow_area_m2": 400.0,
+    "drag_coefficient": 1.2,
+    "beam_m": 25.0
+   },
+   "output": "towline_load_t",
+   "hand": 180.8795128,
+   "module": 180.8795128068788,
+   "rel_diff": 3.802985181587901e-11
+  },
+  {
+   "cell": "H2 under way at 2 m/s",
+   "table": "pull",
+   "inputs": {
+    "tow_speed_m_s": 2.0,
+    "wind_speed_m_s": 10.0,
+    "current_speed_m_s": 0.5,
+    "hs_m": 5.0,
+    "tug_efficiency": 0.4,
+    "reflection_coefficient": 0.45,
+    "wind_area_m2": 800.0,
+    "shape_coefficient": 1.1,
+    "bow_area_m2": 400.0,
+    "drag_coefficient": 1.2,
+    "beam_m": 25.0
+   },
+   "output": "required_bp_t",
+   "hand": 452.198782,
+   "module": 452.198782017197,
+   "rel_diff": 3.8029757537508876e-11
+  },
+  {
+   "cell": "H3 gear, 70 t tug",
+   "table": "gear",
+   "inputs": {
+    "bp_t": 70.0,
+    "dynamic_factor": 1.0
+   },
+   "output": "n001_mbl_other_t",
+   "hand": 175.0,
+   "module": 175.0,
+   "rel_diff": 0.0
+  },
+  {
+   "cell": "H3 gear, 70 t tug",
+   "table": "gear",
+   "inputs": {
+    "bp_t": 70.0,
+    "dynamic_factor": 1.0
+   },
+   "output": "n001_leg_other_t",
+   "hand": 215.0,
+   "module": 215.0,
+   "rel_diff": 0.0
+  },
+  {
+   "cell": "H3 gear, 70 t tug",
+   "table": "gear",
+   "inputs": {
+    "bp_t": 70.0,
+    "dynamic_factor": 1.0
+   },
+   "output": "n001_mbl_benign_t",
+   "hand": 140.0,
+   "module": 140.0,
+   "rel_diff": 0.0
+  },
+  {
+   "cell": "H3 gear, 70 t tug",
+   "table": "gear",
+   "inputs": {
+    "bp_t": 70.0,
+    "dynamic_factor": 1.0
+   },
+   "output": "dnv2020_mbl_t",
+   "hand": 153.7171344,
+   "module": 153.717134375,
+   "rel_diff": 1.626363352917685e-10
+  },
+  {
+   "cell": "H3 gear, 70 t tug",
+   "table": "gear",
+   "inputs": {
+    "bp_t": 70.0,
+    "dynamic_factor": 1.0
+   },
+   "output": "dnv2010_mbl_t",
+   "hand": 176.4,
+   "module": 176.4,
+   "rel_diff": 0.0
+  },
+  {
+   "cell": "H3 gear, 70 t tug",
+   "table": "gear",
+   "inputs": {
+    "bp_t": 70.0,
+    "dynamic_factor": 1.0
+   },
+   "output": "abs2014_mbl_t",
+   "hand": 140.0,
+   "module": 140.0,
+   "rel_diff": 0.0
+  },
+  {
+   "cell": "H4 gear, 40 t tug, dynamic factor 1.5",
+   "table": "gear",
+   "inputs": {
+    "bp_t": 40.0,
+    "dynamic_factor": 1.5
+   },
+   "output": "n001_mbl_other_t",
+   "hand": 120.0,
+   "module": 120.0,
+   "rel_diff": 0.0
+  },
+  {
+   "cell": "H4 gear, 40 t tug, dynamic factor 1.5",
+   "table": "gear",
+   "inputs": {
+    "bp_t": 40.0,
+    "dynamic_factor": 1.5
+   },
+   "output": "n001_leg_other_t",
+   "hand": 150.0,
+   "module": 150.0,
+   "rel_diff": 0.0
+  },
+  {
+   "cell": "H4 gear, 40 t tug, dynamic factor 1.5",
+   "table": "gear",
+   "inputs": {
+    "bp_t": 40.0,
+    "dynamic_factor": 1.5
+   },
+   "output": "dnv2010_mbl_t",
+   "hand": 180.0,
+   "module": 180.0,
+   "rel_diff": 0.0
+  },
+  {
+   "cell": "H4 gear, 40 t tug, dynamic factor 1.5",
+   "table": "gear",
+   "inputs": {
+    "bp_t": 40.0,
+    "dynamic_factor": 1.5
+   },
+   "output": "abs2014_mbl_t",
+   "hand": 120.0,
+   "module": 120.0,
+   "rel_diff": 0.0
+  },
+  {
+   "cell": "H5 beam wind under way",
+   "table": "drift_beam",
+   "inputs": {
+    "tow_speed_m_s": 2.0,
+    "current_speed_m_s": 0.0,
+    "wind_speed_m_s": 25.0,
+    "water_area_m2": 0.0,
+    "water_cd": 0.0,
+    "air_area_m2": 3000.0,
+    "air_cd": 1.0
+   },
+   "output": "towline_load_n",
+   "hand": 91792.33301,
+   "module": 91792.3330131662,
+   "rel_diff": 3.449298061884865e-11
+  },
+  {
+   "cell": "H5 beam wind under way",
+   "table": "drift_beam",
+   "inputs": {
+    "tow_speed_m_s": 2.0,
+    "current_speed_m_s": 0.0,
+    "wind_speed_m_s": 25.0,
+    "water_area_m2": 0.0,
+    "water_cd": 0.0,
+    "air_area_m2": 3000.0,
+    "air_cd": 1.0
+   },
+   "output": "side_force_n",
+   "hand": 1147404.163,
+   "module": 1147404.1626645774,
+   "rel_diff": 2.9233167191884293e-10
+  },
+  {
+   "cell": "H5 beam wind under way",
+   "table": "drift_beam",
+   "inputs": {
+    "tow_speed_m_s": 2.0,
+    "current_speed_m_s": 0.0,
+    "wind_speed_m_s": 25.0,
+    "water_area_m2": 0.0,
+    "water_cd": 0.0,
+    "air_area_m2": 3000.0,
+    "air_cd": 1.0
+   },
+   "output": "resultant_n",
+   "hand": 1151070.0,
+   "module": 1151070.0,
+   "rel_diff": 0.0
+  },
+  {
+   "cell": "H6 drift per metre of beam",
+   "table": "drift_unit",
+   "inputs": {
+    "hs_m": 4.0,
+    "reflection_coefficient": 0.88
+   },
+   "output": "drift_unit_t_m",
+   "hand": 1.58752,
+   "module": 1.5875199999999998,
+   "rel_diff": 1.3986885514830132e-16
+  },
+  {
+   "cell": "H7 unit wind and current at 1 m/s tow speed",
+   "table": "speed_unit",
+   "inputs": {
+    "tow_speed_m_s": 1.0,
+    "wind_speed_m_s": 20.0,
+    "current_speed_m_s": 1.0
+   },
+   "output": "wind_unit_t_m2",
+   "hand": 0.02743138585,
+   "module": 0.027431385845319248,
+   "rel_diff": 1.706349193992304e-10
+  },
+  {
+   "cell": "H7 unit wind and current at 1 m/s tow speed",
+   "table": "speed_unit",
+   "inputs": {
+    "tow_speed_m_s": 1.0,
+    "wind_speed_m_s": 20.0,
+    "current_speed_m_s": 1.0
+   },
+   "output": "current_unit_t_m2",
+   "hand": 0.2090418237,
+   "module": 0.20904182366047527,
+   "rel_diff": 1.8907564109991454e-10
+  }
+ ],
+ "probes": [
+  {
+   "probe": "required_bollard_pull wind_speed_m_s=nan",
+   "expected": "refuse",
+   "outcome": "refused: ValueError: wind_speed_m_s must be finite and nonnegative",
+   "as_expected": true,
+   "known_cause": null,
+   "issue": null
+  },
+  {
+   "probe": "required_bollard_pull wind_speed_m_s=inf",
+   "expected": "refuse",
+   "outcome": "refused: ValueError: wind_speed_m_s must be finite and nonnegative",
+   "as_expected": true,
+   "known_cause": null,
+   "issue": null
+  },
+  {
+   "probe": "required_bollard_pull wind_speed_m_s=-1.0",
+   "expected": "refuse",
+   "outcome": "refused: ValueError: wind_speed_m_s must be finite and nonnegative",
+   "as_expected": true,
+   "known_cause": null,
+   "issue": null
+  },
+  {
+   "probe": "required_bollard_pull wind_speed_m_s=numpy.int64(1)",
+   "expected": "accept",
+   "outcome": "accepted",
+   "as_expected": true,
+   "known_cause": null,
+   "issue": null
+  },
+  {
+   "probe": "required_bollard_pull current_speed_m_s=nan",
+   "expected": "refuse",
+   "outcome": "refused: ValueError: current_speed_m_s must be finite and nonnegative",
+   "as_expected": true,
+   "known_cause": null,
+   "issue": null
+  },
+  {
+   "probe": "required_bollard_pull current_speed_m_s=inf",
+   "expected": "refuse",
+   "outcome": "refused: ValueError: current_speed_m_s must be finite and nonnegative",
+   "as_expected": true,
+   "known_cause": null,
+   "issue": null
+  },
+  {
+   "probe": "required_bollard_pull current_speed_m_s=-1.0",
+   "expected": "refuse",
+   "outcome": "refused: ValueError: current_speed_m_s must be finite and nonnegative",
+   "as_expected": true,
+   "known_cause": null,
+   "issue": null
+  },
+  {
+   "probe": "required_bollard_pull current_speed_m_s=numpy.int64(1)",
+   "expected": "accept",
+   "outcome": "accepted",
+   "as_expected": true,
+   "known_cause": null,
+   "issue": null
+  },
+  {
+   "probe": "required_bollard_pull bow_area_m2=nan",
+   "expected": "refuse",
+   "outcome": "refused: ValueError: bow_area_m2 must be finite and nonnegative",
+   "as_expected": true,
+   "known_cause": null,
+   "issue": null
+  },
+  {
+   "probe": "required_bollard_pull bow_area_m2=inf",
+   "expected": "refuse",
+   "outcome": "refused: ValueError: bow_area_m2 must be finite and nonnegative",
+   "as_expected": true,
+   "known_cause": null,
+   "issue": null
+  },
+  {
+   "probe": "required_bollard_pull bow_area_m2=-1.0",
+   "expected": "refuse",
+   "outcome": "refused: ValueError: bow_area_m2 must be finite and nonnegative",
+   "as_expected": true,
+   "known_cause": null,
+   "issue": null
+  },
+  {
+   "probe": "required_bollard_pull bow_area_m2=numpy.int64(1)",
+   "expected": "accept",
+   "outcome": "accepted",
+   "as_expected": true,
+   "known_cause": null,
+   "issue": null
+  },
+  {
+   "probe": "required_bollard_pull drag_coefficient=nan",
+   "expected": "refuse",
+   "outcome": "refused: ValueError: drag_coefficient must be finite and nonnegative",
+   "as_expected": true,
+   "known_cause": null,
+   "issue": null
+  },
+  {
+   "probe": "required_bollard_pull drag_coefficient=inf",
+   "expected": "refuse",
+   "outcome": "refused: ValueError: drag_coefficient must be finite and nonnegative",
+   "as_expected": true,
+   "known_cause": null,
+   "issue": null
+  },
+  {
+   "probe": "required_bollard_pull drag_coefficient=-1.0",
+   "expected": "refuse",
+   "outcome": "refused: ValueError: drag_coefficient must be finite and nonnegative",
+   "as_expected": true,
+   "known_cause": null,
+   "issue": null
+  },
+  {
+   "probe": "required_bollard_pull drag_coefficient=numpy.int64(1)",
+   "expected": "accept",
+   "outcome": "accepted",
+   "as_expected": true,
+   "known_cause": null,
+   "issue": null
+  },
+  {
+   "probe": "required_bollard_pull beam_m=nan",
+   "expected": "refuse",
+   "outcome": "refused: ValueError: beam_m and gravity_m_s2 must be finite and positive",
+   "as_expected": true,
+   "known_cause": null,
+   "issue": null
+  },
+  {
+   "probe": "required_bollard_pull beam_m=inf",
+   "expected": "refuse",
+   "outcome": "refused: ValueError: beam_m and gravity_m_s2 must be finite and positive",
+   "as_expected": true,
+   "known_cause": null,
+   "issue": null
+  },
+  {
+   "probe": "required_bollard_pull beam_m=-1.0",
+   "expected": "refuse",
+   "outcome": "refused: ValueError: beam_m and gravity_m_s2 must be finite and positive",
+   "as_expected": true,
+   "known_cause": null,
+   "issue": null
+  },
+  {
+   "probe": "required_bollard_pull beam_m=numpy.int64(1)",
+   "expected": "accept",
+   "outcome": "accepted",
+   "as_expected": true,
+   "known_cause": null,
+   "issue": null
+  },
+  {
+   "probe": "required_bollard_pull hs_m=nan",
+   "expected": "refuse",
+   "outcome": "refused: ValueError: hs_m must be finite and nonnegative",
+   "as_expected": true,
+   "known_cause": null,
+   "issue": null
+  },
+  {
+   "probe": "required_bollard_pull hs_m=inf",
+   "expected": "refuse",
+   "outcome": "refused: ValueError: hs_m must be finite and nonnegative",
+   "as_expected": true,
+   "known_cause": null,
+   "issue": null
+  },
+  {
+   "probe": "required_bollard_pull hs_m=-1.0",
+   "expected": "refuse",
+   "outcome": "refused: ValueError: hs_m must be finite and nonnegative",
+   "as_expected": true,
+   "known_cause": null,
+   "issue": null
+  },
+  {
+   "probe": "required_bollard_pull hs_m=numpy.int64(1)",
+   "expected": "accept",
+   "outcome": "accepted",
+   "as_expected": true,
+   "known_cause": null,
+   "issue": null
+  },
+  {
+   "probe": "required_bollard_pull reflection_coefficient=nan",
+   "expected": "refuse",
+   "outcome": "refused: ValueError: reflection_coefficient must be in [0, 1]",
+   "as_expected": true,
+   "known_cause": null,
+   "issue": null
+  },
+  {
+   "probe": "required_bollard_pull reflection_coefficient=inf",
+   "expected": "refuse",
+   "outcome": "refused: ValueError: reflection_coefficient must be in [0, 1]",
+   "as_expected": true,
+   "known_cause": null,
+   "issue": null
+  },
+  {
+   "probe": "required_bollard_pull reflection_coefficient=-1.0",
+   "expected": "refuse",
+   "outcome": "refused: ValueError: reflection_coefficient must be in [0, 1]",
+   "as_expected": true,
+   "known_cause": null,
+   "issue": null
+  },
+  {
+   "probe": "required_bollard_pull reflection_coefficient=numpy.int64(1)",
+   "expected": "accept",
+   "outcome": "accepted",
+   "as_expected": true,
+   "known_cause": null,
+   "issue": null
+  },
+  {
+   "probe": "required_bollard_pull tug_efficiency=nan",
+   "expected": "refuse",
+   "outcome": "refused: ValueError: tug_efficiency must be in (0, 1]",
+   "as_expected": true,
+   "known_cause": null,
+   "issue": null
+  },
+  {
+   "probe": "required_bollard_pull tug_efficiency=inf",
+   "expected": "refuse",
+   "outcome": "refused: ValueError: tug_efficiency must be in (0, 1]",
+   "as_expected": true,
+   "known_cause": null,
+   "issue": null
+  },
+  {
+   "probe": "required_bollard_pull tug_efficiency=-1.0",
+   "expected": "refuse",
+   "outcome": "refused: ValueError: tug_efficiency must be in (0, 1]",
+   "as_expected": true,
+   "known_cause": null,
+   "issue": null
+  },
+  {
+   "probe": "required_bollard_pull tug_efficiency=numpy.int64(1)",
+   "expected": "accept",
+   "outcome": "accepted",
+   "as_expected": true,
+   "known_cause": null,
+   "issue": null
+  },
+  {
+   "probe": "required_bollard_pull tug_efficiency=True",
+   "expected": "refuse",
+   "outcome": "accepted",
+   "as_expected": false,
+   "known_cause": "boolean read as a number",
+   "issue": 6399
+  },
+  {
+   "probe": "required_bollard_pull reflection_coefficient=True",
+   "expected": "refuse",
+   "outcome": "accepted",
+   "as_expected": false,
+   "known_cause": "boolean read as a number",
+   "issue": 6399
+  },
+  {
+   "probe": "required_bollard_pull hs_m=True",
+   "expected": "refuse",
+   "outcome": "accepted",
+   "as_expected": false,
+   "known_cause": "boolean read as a number",
+   "issue": 6399
+  },
+  {
+   "probe": "required_bollard_pull tug_efficiency=numpy.bool_(True)",
+   "expected": "refuse",
+   "outcome": "accepted",
+   "as_expected": false,
+   "known_cause": "boolean read as a number",
+   "issue": 6399
+  },
+  {
+   "probe": "required_bollard_pull WindPart(True, True, True)",
+   "expected": "refuse",
+   "outcome": "accepted",
+   "as_expected": false,
+   "known_cause": "boolean read as a number",
+   "issue": 6399
+  },
+  {
+   "probe": "required_bollard_pull tug_efficiency=0",
+   "expected": "refuse",
+   "outcome": "refused: ValueError: tug_efficiency must be in (0, 1]",
+   "as_expected": true,
+   "known_cause": null,
+   "issue": null
+  },
+  {
+   "probe": "required_bollard_pull tug_efficiency=1 + 1e-12",
+   "expected": "refuse",
+   "outcome": "refused: ValueError: tug_efficiency must be in (0, 1]",
+   "as_expected": true,
+   "known_cause": null,
+   "issue": null
+  },
+  {
+   "probe": "required_bollard_pull reflection_coefficient=1 + 1e-12",
+   "expected": "refuse",
+   "outcome": "refused: ValueError: reflection_coefficient must be in [0, 1]",
+   "as_expected": true,
+   "known_cause": null,
+   "issue": null
+  },
+  {
+   "probe": "required_bollard_pull beam_m=0",
+   "expected": "refuse",
+   "outcome": "refused: ValueError: beam_m and gravity_m_s2 must be finite and positive",
+   "as_expected": true,
+   "known_cause": null,
+   "issue": null
+  },
+  {
+   "probe": "required_bollard_pull WindPart NaN Cs",
+   "expected": "refuse",
+   "outcome": "refused: ValueError: wind areas and coefficients must be finite and nonnegative",
+   "as_expected": true,
+   "known_cause": null,
+   "issue": null
+  },
+  {
+   "probe": "required_bollard_pull no wind parts",
+   "expected": "accept",
+   "outcome": "accepted",
+   "as_expected": true,
+   "known_cause": null,
+   "issue": null
+  },
+  {
+   "probe": "required_bollard_pull gravity_m_s2=nan",
+   "expected": "refuse",
+   "outcome": "refused: ValueError: beam_m and gravity_m_s2 must be finite and positive",
+   "as_expected": true,
+   "known_cause": null,
+   "issue": null
+  },
+  {
+   "probe": "required_bollard_pull wind_speed_m_s=1e200",
+   "expected": "refuse",
+   "outcome": "raised OverflowError: (34, 'Result too large')",
+   "as_expected": false,
+   "known_cause": "overflow: OverflowError or infinite pull",
+   "issue": 6400
+  },
+  {
+   "probe": "required_bollard_pull hs_m=1e200",
+   "expected": "refuse",
+   "outcome": "raised OverflowError: (34, 'Result too large')",
+   "as_expected": false,
+   "known_cause": "overflow: OverflowError or infinite pull",
+   "issue": 6400
+  },
+  {
+   "probe": "required_bollard_pull wind_speed_m_s=numpy.float64(1e200)",
+   "expected": "refuse",
+   "outcome": "accepted, non-finite result",
+   "as_expected": false,
+   "known_cause": "overflow: OverflowError or infinite pull",
+   "issue": 6400
+  },
+  {
+   "probe": "required_bollard_pull beam_m=1e308, hs_m=30",
+   "expected": "refuse",
+   "outcome": "accepted, non-finite result",
+   "as_expected": false,
+   "known_cause": "overflow: OverflowError or infinite pull",
+   "issue": 6400
+  },
+  {
+   "probe": "required_bollard_pull WindPart(1e308, 5, 5)",
+   "expected": "refuse",
+   "outcome": "accepted, non-finite result",
+   "as_expected": false,
+   "known_cause": "overflow: OverflowError or infinite pull",
+   "issue": 6400
+  },
+  {
+   "probe": "towline_load bollard_pull_t=True",
+   "expected": "refuse",
+   "outcome": "accepted",
+   "as_expected": false,
+   "known_cause": "boolean read as a number",
+   "issue": 6399
+  },
+  {
+   "probe": "towline_load bollard_pull_t=nan",
+   "expected": "refuse",
+   "outcome": "refused: ValueError: bollard_pull_t must be positive and finite",
+   "as_expected": true,
+   "known_cause": null,
+   "issue": null
+  },
+  {
+   "probe": "towline_load bollard_pull_t=numpy.int64(60)",
+   "expected": "accept",
+   "outcome": "accepted",
+   "as_expected": true,
+   "known_cause": null,
+   "issue": null
+  },
+  {
+   "probe": "towline_load society='LR'",
+   "expected": "refuse",
+   "outcome": "refused: ValueError: no cited towline rule for society 'LR'; use one of ['DNV', 'DNV-2010', 'ABS']",
+   "as_expected": true,
+   "known_cause": null,
+   "issue": null
+  },
+  {
+   "probe": "towline_load dynamic_factor=0.99",
+   "expected": "refuse",
+   "outcome": "refused: ValueError: dynamic_factor must be finite and >= 1.0",
+   "as_expected": true,
+   "known_cause": null,
+   "issue": null
+  },
+  {
+   "probe": "check_bollard_pull efficiency=True",
+   "expected": "refuse",
+   "outcome": "accepted",
+   "as_expected": false,
+   "known_cause": "boolean read as a number",
+   "issue": 6399
+  },
+  {
+   "probe": "check_bollard_pull efficiency=nan",
+   "expected": "refuse",
+   "outcome": "refused: ValueError: efficiency must be in (0, 1]",
+   "as_expected": true,
+   "known_cause": null,
+   "issue": null
+  },
+  {
+   "probe": "check_towing_gear continuous_bp_n=True",
+   "expected": "refuse",
+   "outcome": "accepted",
+   "as_expected": false,
+   "known_cause": "boolean read as a number",
+   "issue": 6399
+  },
+  {
+   "probe": "check_towing_gear continuous_bp_n=nan",
+   "expected": "refuse",
+   "outcome": "refused: ValueError: continuous_bp_n must be finite and positive",
+   "as_expected": true,
+   "known_cause": null,
+   "issue": null
+  },
+  {
+   "probe": "check_towing_gear short_line_rtbl_n=inf",
+   "expected": "refuse",
+   "outcome": "refused: ValueError: short_line_rtbl_n must be finite and nonnegative",
+   "as_expected": true,
+   "known_cause": null,
+   "issue": null
+  },
+  {
+   "probe": "check_towing_gear benign_area=1",
+   "expected": "refuse",
+   "outcome": "refused: ValueError: benign_area must be a boolean",
+   "as_expected": true,
+   "known_cause": null,
+   "issue": null
+  },
+  {
+   "probe": "drift_force Flow area_m2=True",
+   "expected": "refuse",
+   "outcome": "accepted",
+   "as_expected": false,
+   "known_cause": "boolean read as a number",
+   "issue": 6399
+  },
+  {
+   "probe": "drift_force Flow area_m2=nan",
+   "expected": "refuse",
+   "outcome": "refused: ValueError: area_m2 must be finite and nonnegative",
+   "as_expected": true,
+   "known_cause": null,
+   "issue": null
+  },
+  {
+   "probe": "drift_force tow velocity nan",
+   "expected": "refuse",
+   "outcome": "refused: ValueError: tow velocity must be finite",
+   "as_expected": true,
+   "known_cause": null,
+   "issue": null
+  }
+ ]
+}
