@@ -39,10 +39,10 @@ sources:
   url: https://www.vopak.com/newsroom/news/news-keppel-data-centres-partners-toll-group-and-royal-vopak-explore-floating-data
   status: read
 - id: F8
-  citation: Environmental Impact Assessment list (entry for the Floating Data Centre at Loyang, Keppel Data Centre Fund II, 3 Jun 2025). Urban Redevelopment Authority, Singapore.
-  url: https://www.ura.gov.sg/Corporate/Planning/Our-Planning-Process/Bringing-plans-to-Reality/Environmental-Impact-Assessment
-  status: not_read
-  note: Entry and date seen in a search excerpt; the EIA report itself was not read.
+  citation: Aurecon Singapore. Environmental Impact Assessment (EIA) for the Floating Data Centre at Loyang, Singapore. EIA report P527466-ENV-RPT-001, Revision 6, 1 Jun 2025, for Keppel Data Centre Fund II.
+  url: https://www.keppeldatacentres.com/file/innovations/floating-dc-eia/eia-report-revised-2-jun-2025.pdf
+  status: read
+  note: Read 22 Dec 2026 (round 2). Executive summary and section 2.5 give up to 19.2 MW of IT load, 7,580 m2 of sea and 9,870 m2 of land, a 101 m x 57 m x 7 m hull with 4.0 m maximum draft, a retention pile mooring with rollers, and a 4,800 m3/h outfall with a rise of not more than 5 C.
 - id: F9
   citation: Parties Sign MoU to Realize Offshore Floating Green Data Center Utilizing 100% Renewable Energy (joint press release). NYK Line, 27 Mar 2025.
   url: https://www.nyk.com/english/news/2025/20250327_03.html
@@ -179,19 +179,20 @@ sources:
   url: https://worldoil.com/magazine/2026/october/features/floating-data-centers-uptime-is-the-product/
   status: read
 - id: F42
-  citation: 46 CFR 111.01-19, Inclination of the vessel. US Code of Federal Regulations (Cornell LII copy).
-  url: https://www.law.cornell.edu/cfr/text/46/111.01-19
+  citation: 46 CFR 111.01-19, Inclination of the vessel. US Code of Federal Regulations (eCFR).
+  url: https://www.ecfr.gov/current/title-46/chapter-I/subchapter-J/part-111/subpart-111.01/section-111.01-19
   status: read
+  note: Paragraphs (a) and (b) read through the eCFR renderer on 22 Dec 2026.
 - id: F43
   citation: IACS UR E10, Test specification for type approval, Rev.9 Aug 2023 (Rev.10 Aug 2024 also published).
   url: https://iacs.s3.af-south-1.amazonaws.com/wp-content/uploads/2022/02/19142351/UR-E10-Rev.9-Aug-2023-UL.pdf
   status: not_read
-  note: The Rev.10 PDF was fetched but its text could not be extracted; vibration values are from search excerpts only.
+  note: The Rev.10 PDF was fetched but its text could not be extracted; vibration values are from search excerpts only. The second reader (23 Dec 2026) reports item 7 of Rev.8 Corr.1 supports the sweep, with a +3/-0 Hz tolerance at the lower end; not re-read here.
 - id: F44
-  citation: Dell PowerEdge environmental specifications (C6520, DL1300, C5125 operating vibration; R640 and R660xs operating shock), as quoted in search excerpts.
-  url: https://www.manualowl.com/m/Dell/PowerEdge-C6520/Manual/647513?page=9
-  status: not_read
-  note: The R640 page fetched returned no data. Values are from search excerpts only.
+  citation: Dell EMC PowerEdge R640 Technical Guide, Tables 27 (maximum vibration) and 28 (maximum shock). Dell Inc., May 2021.
+  url: https://i.dell.com/sites/csdocuments/shared-content_data-sheets_documents/en/us/poweredge-r640-technical-guide.pdf#page=42
+  status: read
+  note: Replaces the earlier manualowl mirror. Read 22 Dec 2026; other server models were not checked.
 - id: F45
   citation: 'Tabakina, I. MTR 100: Royal Dutch Shell. Marine Technology News, 12 Sep 2014.'
   url: https://www.marinetechnologynews.com/news/royal-dutch-shell-500131
@@ -214,8 +215,68 @@ sources:
   citation: Nautilus Data Technologies Stockton floating data center (search excerpts reporting 4,500 gpm raw flow and 12,000 gpm from eight pumps). DatacenterDynamics and Data Center Frontier, 2021.
   url: https://datacenterdynamics.com/en/news/nautiluss-first-floating-data-center-finishes-construction-california
   status: not_read
-  note: DatacenterDynamics returned HTTP 403 on every fetch this session.
+  note: DatacenterDynamics returned HTTP 403 on every fetch this session. Superseded by F58 for the pump and raw-flow figures.
 - id: F50
   citation: Denv-R floating data center listing (200 kW in a 100 m2 container on a GEPS Techno float). Datacentermap.
   url: https://www.datacentermap.com/france/nantes/denv-r-floating-data-center/
   status: not_read
+- id: F51
+  citation: ERCOT Publishes Data on Large Load Interconnection Batch Zero (news release). ERCOT, 10 Dec 2026.
+  url: https://www.ercot.com/news/release/12102026-ercot-publishes-data
+  status: read
+  note: About 474,000 MW of large loads in the queue (June 2026); about 90 percent data centres and crypto-mining facilities combined; pause covered data centres and crypto-mining facilities of 75 MW or more.
+- id: F52
+  citation: Market notice M-E121826-01, resumption of approvals to energize Large Loads. ERCOT, 18 Dec 2026.
+  url: https://www.ercot.com/services/comm/mkt_notices/M-E121826-01
+  status: read
+  note: Pause followed the Governor's letter of 3 Aug 2026; processing resumed for loads that completed Planning Guide section 9.6 and passed Batch Zero eligibility verification.
+- id: F53
+  citation: Floating data center demonstration starts in Yokohama (project report). RTS Corporation PV blog, 29 Oct 2026.
+  url: https://www.rts-pv.com/en/blogs/16624/
+  status: read
+  note: 44 kW solar and 358 kWh battery storage; no IT capacity given.
+- id: F54
+  citation: Offshore floating data center demonstration (newsflash article 144, Japanese). MIRAIT ONE, 20 Apr 2026.
+  url: https://www.mirait-one.com/miraiz/newsflash/article144.html
+  status: read
+  note: Battery 80 kW output and 358 kWh; solar 44 kW; no IT capacity given.
+- id: F55
+  citation: Termination of Joint Development Agreement (RNS). Orcadian Energy plc, 5 Oct 2026.
+  url: https://orcadian.energy/termination-of-joint-development-agreement/
+  status: read
+- id: F56
+  citation: Letter of Intent with risercloud (RNS). Orcadian Energy plc, 14 Dec 2026.
+  url: https://orcadian.energy/letter-of-intent-with-risercloud/
+  status: read
+- id: F57
+  citation: Notice of Determination, Nautilus Data Technology, Inc., Data Storage Facility, SCH 2016062010. CEQAnet, State of California; lead and approving agency Port of Stockton, posted 21 Sep 2018.
+  url: https://ceqanet.lci.ca.gov/2016062010/2
+  status: read
+- id: F58
+  citation: Lind Marine completes waterborne data center project. Lind Marine, 13 Jul 2020.
+  url: https://lindmarine.com/design-construction/lind-marine-completes-waterborne-data-center-project/
+  status: read
+  note: 230 ft x 55 ft deck barge Eli M (1969); typical raw flow about 4,500 gpm of a total capacity of about 12,000 gpm from eight pumps.
+- id: F59
+  citation: Notice of Applicability, Limited Threat General Order R5-2016-0076-01, Nautilus Data Technologies Data Storage Facility Project. Central Valley Regional Water Quality Control Board, 24 Jan 2019.
+  url: https://www.waterboards.ca.gov/rwqcb5/board_decisions/adopted_orders/general_orders/r5-2016-0076-01/r5-2016-0076_noas/r5-2016-0076-040.pdf#page=2
+  status: read
+  note: About 6.5 MGD, effluent not expected to rise more than 4 F above intake; discharge limit 20 F above receiving water.
+- id: F60
+  citation: FM Property Loss Prevention Data Sheet 5-32, Data Centers and Related Facilities, July 2026 revision, sections 2.4.3.6.4.1 and 3.3.3.3.2. FM.
+  url: https://www.fm.com/FMAApi/data/ApprovalStandardsDownload?itemId=%7B2D62FBAB-83CA-4B26-A447-72D7EF6D574D%7D
+  status: not_read
+  note: Blocked by a Cloudflare challenge on 22 Dec 2026. Section numbers and content are as cited by the second reader (23 Dec 2026) and agree with F63.
+- id: F61
+  citation: Environmental Impact Assessment list, entry for the Floating Data Centre at Loyang (publication date 3 Jun 2025). Urban Redevelopment Authority, Singapore.
+  url: https://www.ura.gov.sg/land-planning/planning-strategies/greenery-and-heritage/environmental-impact-assessment/
+  status: read
+- id: F62
+  citation: Aker BP and Armada to deploy edge offshore data center (press release). Armada, 23 Mar 2026.
+  url: https://www.armada.ai/blog/aker-bp-armada-edge-offshore-data-center
+  status: read
+- id: F63
+  citation: Navigating data centre fire protection, understanding lithium-ion (Li-ion) battery hazards. HKA.
+  url: https://www.hka.com/article/navigating-data-centre-fire-protection-understanding-lithium-ion-li-ion-battery-hazards/
+  status: read
+  note: States that FM DS 5-32 says not to use clean agent or water mist for Li-ion distributed power, and that clean agent gives no cooling to stop thermal runaway. Edition of DS 5-32 it read is not stated.
