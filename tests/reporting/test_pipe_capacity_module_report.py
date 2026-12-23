@@ -84,3 +84,37 @@ def test_scratch_inside_checkout_is_refused():
 def test_delivery_rebuilds_byte_identical_with_valid_links(tmp_path):
     module = builder()
     module.kit.check_delivery(module.SPEC, module.build, tmp_path)
+
+
+def hand_steps(page):
+    """Section 5 of the rendered page; each printed step is rounded from H1 to H4."""
+    section = page.split('<h2 id="s5">', 1)[1].split('<h2 id="s6">', 1)[0]
+    r = 30 / (0.9 * STRENGTH)
+    t30 = r * D / (1 + r)
+    r60 = 60 / (0.9 * STRENGTH)
+    thin60 = r60 * D / (1 + r60)
+    t60 = D / 2 * (1 - math.exp(-60 / (0.45 * STRENGTH)))
+    k = 0.7 * 2 * 200000 / (1 - 0.3**2)
+    expected = [
+        f"0.9 × 886.5 × 15/285 = {0.9 * STRENGTH * 15 / 285:.3f} MPa",
+        f"0.45 × 886.5 × ln(300/250) = {0.45 * STRENGTH * math.log(300 / 250):.3f} MPa",
+        f"30/{0.9 * STRENGTH:g} = {r:.7f}, t = {t30:.3f} mm, D/t = {D / t30:.1f}",
+        f"thin solution {thin60:.2f} mm has D/t = {D / thin60:.1f}",
+        f"= {t60:.3f} mm, D/t = {D / t60:.2f}",
+        f"2 × 10 × 324/300 = {2 * 10 * 324 / 300:.1f} MPa",
+        f"20 × 300/(2 × 324) = {20 * 300 / 648:.3f} mm, D/t = {648 / 20:.1f}",
+        f"= {k:,.1f} MPa".replace(",", " "),
+        f"= {D * (10 / k) ** (1 / 3):.3f} mm",
+    ]
+    for text in expected:
+        assert text in section, text
+
+
+def test_rendered_hand_steps_match_independent_values():
+    hand_steps((REPORT / "index.html").read_text(encoding="utf-8"))
+
+
+def test_misrounded_hand_step_fails_the_step_check():
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    with pytest.raises(AssertionError):
+        hand_steps(page.replace("15/285 = 41.992 MPa", "15/285 = 41.993 MPa"))

@@ -3,9 +3,13 @@
 
 """Review fix F1 of the pipe_capacity module report (#3323).
 
-The regime-aware burst functions accepted any wall: a negative wall returned
-a negative burst pressure, and a wall of OD/2 raised ZeroDivisionError. Both
-now raise ValueError naming the valid range 0 < wall < OD/2.
+The regime-aware burst functions accepted any wall. A negative wall returned
+a negative burst pressure and a zero wall raised ZeroDivisionError (OD/0) in
+both. A wall of OD/2 raised ZeroDivisionError in the RP 1111 ln form, while
+the Barlow thick form returned 2 x 150 x 324 / 150 = 648 MPa. Both now raise
+ValueError naming the valid range 0 < wall < OD/2. Only the RP 1111 wrapper of
+the configuration routes returns 0 for a consumed wall first; the ASME B31
+route passes the wall straight to barlow_burst_pressure.
 """
 import math
 

@@ -81,3 +81,16 @@ def test_nonfinite_result_and_scratch_in_checkout_are_refused():
 def test_delivery_rebuilds_byte_identical_with_valid_links(tmp_path):
     module = builder()
     module.kit.check_delivery(module.SPEC, module.build, tmp_path)
+
+
+def test_existing_scratch_files_survive_and_do_not_feed_the_run(tmp_path):
+    # A scratch tree that already holds files of the builder's names: a
+    # sentinel config.yml and an absent.csv that would defeat the missing-file probe.
+    scratch = tmp_path / "shared"
+    scratch.mkdir()
+    (scratch / "config.yml").write_text("sentinel", encoding="utf-8")
+    (scratch / "absent.csv").write_text("tension_kn,stress_mpa\n0,0\n100,40\n", encoding="utf-8")
+    before = {p.name: p.read_bytes() for p in scratch.iterdir()}
+    data = builder().calculate(scratch)
+    assert {p.name: p.read_bytes() for p in scratch.iterdir() if p.is_file()} == before
+    assert_hand_values(data)

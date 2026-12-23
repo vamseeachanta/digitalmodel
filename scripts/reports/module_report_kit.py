@@ -19,6 +19,7 @@ import json
 import math
 from pathlib import Path
 import re
+import tempfile
 
 ROOT = Path(__file__).resolve().parents[2]
 STYLE = ["docs/api/_assets/brand.css", "docs/api/cfd/turbulent-flat-plate-verification.html"]
@@ -71,12 +72,17 @@ def canonical(value):
 
 
 def check_scratch(scratch):
-    """Calculation scratch must lie outside the checkout."""
+    """Return a fresh private directory inside the external scratch tree.
+
+    The scratch tree must lie outside the checkout. Every run writes into its
+    own new subdirectory, so files already in the tree are never overwritten
+    and cannot stand in for the run's own inputs or absent-file probes.
+    """
     scratch = Path(scratch).resolve()
     if scratch == ROOT or ROOT in scratch.parents:
         raise ValueError("Calculation scratch must be outside the checkout")
     scratch.mkdir(parents=True, exist_ok=True)
-    return scratch
+    return Path(tempfile.mkdtemp(prefix="module-report-", dir=scratch))
 
 
 def source_link(path, label=None):
@@ -179,8 +185,9 @@ From the repository root, in the project test environment:
 PYTHONPATH=src python {spec.builder} --scratch <external-scratch> --output-dir docs/reports/modules/{spec.slug}
 ```
 
-Scratch must be outside the checkout. Both arguments are required. The output
-directory receives `index.html`, `results.json`, `changes.json`, `README.md`
+Scratch must be outside the checkout. Each run writes only into a new private
+subdirectory of it, so existing files there are left untouched. Both arguments
+are required. The output directory receives `index.html`, `results.json`, `changes.json`, `README.md`
 and `manifest.json` only. [results.json](results.json) holds computed values at
 13 significant digits. [manifest.json](manifest.json) binds the delivered
 files, the builder, this kit and every source file by SHA-256; it excludes

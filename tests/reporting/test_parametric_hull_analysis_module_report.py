@@ -82,3 +82,17 @@ def test_scratch_inside_checkout_is_refused():
 def test_delivery_rebuilds_byte_identical_with_valid_links(tmp_path):
     module = builder()
     module.kit.check_delivery(module.SPEC, module.build, tmp_path)
+
+
+def test_rendered_depth_bands_follow_the_published_strict_bounds():
+    # ITTC (2002) p. 201 gives strict inequalities; 30, 15 and 12 m over a 10 m
+    # draft sit on the boundaries, which only the package convention assigns.
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    method = page.split('<h2 id="s4">', 1)[1].split('<h2 id="s5">', 1)[0]
+    steps = page.split('<h2 id="s5">', 1)[1].split('<h2 id="s6">', 1)[0]
+    assert [d / 10.0 for d in (30.0, 15.0, 12.0)] == [3.0, 1.5, 1.2]
+    assert "medium 1.5 &lt; h/T &lt; 3, shallow 1.2 &lt; h/T &lt; 1.5, very shallow h/T &lt; 1.2" in method
+    assert "test the package's local convention, not the source" in steps
+    findings = page.split('<h2 id="s8">', 1)[1].split('<h2 id="s9">', 1)[0]
+    assert 1e-12 * 10 * abs(math.cos(0.0)) == pytest.approx(1e-11, rel=1e-12)
+    assert "at most 10⁻¹² × 10 = 10⁻¹¹ rad/s" in findings

@@ -1,15 +1,15 @@
 {
   "artifacts": {
-    "README.md": "b3d85c1517a73ba54aa317cbe5d549a74a715c43cfd6b126eb341ffaafec9fc8",
+    "README.md": "05113087a65acc33cbe77e836babdaf16481f32dbfade1b6729306cc6e23ebed",
     "changes.json": "71d12cde78d936c516d6fbdc587d25f171c7ff883d31d6a2676defb2d9089305",
-    "index.html": "c35cad9a64c417e974b25d33e91613bf9daafa690e2b896f8ae5a3bc73a791da",
+    "index.html": "11837735934f8880b68d3ae6c52a369828e90936a54b59349f57c0b01e2e60eb",
     "results.json": "b52156e6c67fa1f5588081dd54fd51367f672a82f2cf08ace7da75c51aee24ef"
   },
   "digest_convention": "SHA-256 over exact UTF-8 delivered bytes with LF line endings; manifest excludes itself.",
   "generator": "scripts/reports/build_structural_analysis_buckling_module_report.py",
-  "generator_sha256": "73ab7caa3009249133eb60621e248f25584266eef878d31d4d0cbc9ebe75972b",
+  "generator_sha256": "b51830040a776710fa9db10d116420b8a58ffb2382138d5c35397ac0595eafba",
   "kit": "scripts/reports/module_report_kit.py",
-  "kit_sha256": "991f75b85cc79c8674063123fbeae35a313440246337b1978788aa7792dbdc50",
+  "kit_sha256": "3a810851c491de3cc2f5c341991d77fa5aad8c75a0119b1d00c121d8f5520ebb",
   "reviewed_source_revision": "7b434eb4ded08a52c121bd37975f2119a723cb2c",
   "schema_version": 1,
   "sources": {
@@ -22,7 +22,7 @@
     "src/digitalmodel/structural/structural_analysis/girder_web_frame.py": "7bdbfdf5a0f16b535edfe76d02f61ed7486fd7b8be38bf525eb18a0f12df8384",
     "src/digitalmodel/structural/structural_analysis/models.py": "cc680e5c1c2e0d26647803f25f4a8a3e126be1ef1511d993a8b6c320587a2544",
     "src/digitalmodel/structural/structural_analysis/stress_calculator.py": "cad9d53af1e983598fe4af8fde55819f1167a8b7829c11b100c8ce9d789b5fbb",
-    "tests/reporting/test_structural_analysis_buckling_module_report.py": "da28dbcdc3b8a9c26cd6872a0c29a4be56f36b8aa6fafbf62ae13a955fb92751",
+    "tests/reporting/test_structural_analysis_buckling_module_report.py": "0adf73a83d1da470ee1678d921c67092e87606b595cc0d0f8e76a9171cf6b36b",
     "tests/structural/structural_analysis/test_review_fixes_3311.py": "fd2d08bcf9094f37d47dabc8cc9fc1d984eb87c696ff206408c7993e4514e37a"
   }
 }

@@ -14,8 +14,9 @@ From the repository root, in the project test environment:
 PYTHONPATH=src python scripts/reports/build_structural_analysis_buckling_module_report.py --scratch <external-scratch> --output-dir docs/reports/modules/structural_analysis_buckling
 ```
 
-Scratch must be outside the checkout. Both arguments are required. The output
-directory receives `index.html`, `results.json`, `changes.json`, `README.md`
+Scratch must be outside the checkout. Each run writes only into a new private
+subdirectory of it, so existing files there are left untouched. Both arguments
+are required. The output directory receives `index.html`, `results.json`, `changes.json`, `README.md`
 and `manifest.json` only. [results.json](results.json) holds computed values at
 13 significant digits. [manifest.json](manifest.json) binds the delivered
 files, the builder, this kit and every source file by SHA-256; it excludes

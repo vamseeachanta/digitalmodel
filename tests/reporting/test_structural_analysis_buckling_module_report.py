@@ -46,7 +46,8 @@ def assert_hand_values(data):
     chi = 1 / (phi + math.sqrt(phi**2 - lam**2))
     assert data["column_design_stress_MPa"] == pytest.approx(chi * FY, **EXACT)
     assert data["column_utilization"] == pytest.approx(1e6 / (chi * 6000 * FY), **EXACT)
-    assert data["column_utilization"] == pytest.approx(0.91064, rel=1e-4)
+    # Printed to five decimals in H3: 0.91065 (exact 0.9106532095).
+    assert data["column_utilization"] == pytest.approx(0.91065, abs=5e-6)
     # H4: net section 0.9 x 5000 x 510 / 1.25 = 1836 kN governs.
     assert data["tension_capacity_N"] == pytest.approx(1.836e6, **EXACT)
     assert data["tension_governing"] == "net_section"
@@ -89,3 +90,43 @@ def test_scratch_inside_checkout_is_refused():
 def test_delivery_rebuilds_byte_identical_with_valid_links(tmp_path):
     module = builder()
     module.kit.check_delivery(module.SPEC, module.build, tmp_path)
+
+
+def hand_steps(page):
+    """Section 5 of the rendered page; each printed step is rounded from H1 to H5."""
+    section = page.split('<h2 id="s5">', 1)[1].split('<h2 id="s6">', 1)[0]
+    sigma_e = 4 * math.pi**2 * E / (12 * (1 - NU**2)) * (12 / 800) ** 2
+    tau_e = (5.34 + 4 / 9) / 4 * sigma_e
+    tau_y = FY / math.sqrt(3)
+    tau_cr = tau_y * (1 - tau_y / (4 * tau_e))
+    u_sigma, u_tau = 100 * 1.15 / sigma_e, (30 * 1.15 / tau_cr) ** 2
+    i = math.sqrt(2e7 / 6000)
+    lam = (5000 / i) / (math.pi * math.sqrt(E / FY))
+    phi = 0.5 * (1 + 0.34 * (lam - 0.2) + lam**2)
+    chi = 1 / (phi + math.sqrt(phi**2 - lam**2))
+    expected = [
+        f"√20 200 = {math.sqrt(20200):.3f} MPa",
+        f"= {25 + math.hypot(75, 30):.3f} and −{math.hypot(75, 30) - 25:.3f} MPa",
+        f"maximum shear {math.hypot(75, 30):.3f} MPa",
+        f"(12/800)² = {sigma_e:.3f} MPa",
+        f"τ_e = (k_τ/4) σ_e = {tau_e:.3f} MPa; τ_y = {tau_y:.3f} MPa",
+        f"= {tau_cr:.3f} MPa",
+        f"100 × 1.15/{sigma_e:.3f} + (30 × 1.15/{tau_cr:.3f})² = {u_sigma:.6f} + {u_tau:.6f} = {u_sigma + u_tau:.6f}",
+        f"i = √(2 × 10⁷/6000) = {i:.3f} mm; λ̄ = {5000 / i:.3f}/{math.pi * math.sqrt(E / FY):.3f} = {lam:.5f}",
+        f"= {phi:.5f}; χ = {chi:.5f}; χ f_y = {chi * FY:.3f} MPa",
+        f"10⁶/(6000 × 355 × χ) = {1e6 / (6000 * FY * chi):.5f}",
+        f"1500/1836 = {1500 / 1836:.5f}",
+        f"500/2130 + 100/177.5 = {500 / 2130:.5f} + {100 / 177.5:.5f} = {500 / 2130 + 100 / 177.5:.5f}",
+    ]
+    for text in expected:
+        assert text in section, text
+
+
+def test_rendered_hand_steps_match_independent_values():
+    hand_steps((REPORT / "index.html").read_text(encoding="utf-8"))
+
+
+def test_misrounded_hand_step_fails_the_step_check():
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    with pytest.raises(AssertionError):
+        hand_steps(page.replace("= 0.91065.", "= 0.91064."))

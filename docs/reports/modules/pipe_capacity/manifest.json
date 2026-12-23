@@ -1,15 +1,15 @@
 {
   "artifacts": {
-    "README.md": "b82ab80964b199a74fe74763f18266662b87850ca73ab79cb066922c8e5fa871",
+    "README.md": "bca1c67220d86485b36246ceab29394a7e930282f703462c3418ae45fae503da",
     "changes.json": "93e7c75eaa4908759bc052cd54a40f92650bee6adb38d2e017472f9bff3bd990",
-    "index.html": "376d3a3b157e766d42154f91018a05f40945158fb40f6f32a18926eac5d03538",
+    "index.html": "27eaca54390b0bf518ac8837cb9001693f4a9a2f2dc3a75cb6d86ab56ffa1056",
     "results.json": "cccd4e2bc8473a188ea12c93f154a117eb1385013db5b595cbb9829d9d4497a0"
   },
   "digest_convention": "SHA-256 over exact UTF-8 delivered bytes with LF line endings; manifest excludes itself.",
   "generator": "scripts/reports/build_pipe_capacity_module_report.py",
-  "generator_sha256": "5c68b4efeef7aad706ee3eb86a7bf72922879703a00a94224320f785a8de8fa1",
+  "generator_sha256": "4ea57ef02b12890fc439a07f18c1c62fba100eba81b91749b5394e7f4828b733",
   "kit": "scripts/reports/module_report_kit.py",
-  "kit_sha256": "991f75b85cc79c8674063123fbeae35a313440246337b1978788aa7792dbdc50",
+  "kit_sha256": "3a810851c491de3cc2f5c341991d77fa5aad8c75a0119b1d00c121d8f5520ebb",
   "reviewed_source_revision": "7b434eb4ded08a52c121bd37975f2119a723cb2c",
   "schema_version": 1,
   "sources": {
@@ -22,7 +22,7 @@
     "src/digitalmodel/structural/pipe_capacity/burst_regime.py": "26371f541a0f088997e55002debe0654bc404744fdf2d07ef611eba0d3e33355",
     "src/digitalmodel/structural/pipe_capacity/common/PipeCapacity.py": "a5101323ddd70bee5e5ce7facf2d3b484f64d8d07325eec31fa04ce1efae159f",
     "src/digitalmodel/structural/pipe_capacity/pipe_capacity.py": "eca64539b987cd01bd8925cda6b6eb44e83ba16fa5f1cde215c42a2604c7fa16",
-    "tests/reporting/test_pipe_capacity_module_report.py": "a2baac83e442260837b9a25aaf5dba92aa4ac4e3fad763a1cac2b1555dbd1cd6",
-    "tests/structural/pipe_capacity/test_review_fixes_3323.py": "02824d011738deee8769e94e8decfe42d2851b4f3e8a88b8c5f1ab0291dc2c63"
+    "tests/reporting/test_pipe_capacity_module_report.py": "d34fbcf6b407e7d1fd06427e922e6728a1822c4b693ab0da12701a0458e1c923",
+    "tests/structural/pipe_capacity/test_review_fixes_3323.py": "5c708637e74b261126bdf01354ec3f158114ef65e1f76129f58e32410d4bc448"
   }
 }

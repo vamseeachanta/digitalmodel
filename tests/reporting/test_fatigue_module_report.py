@@ -88,3 +88,11 @@ def test_nonfinite_result_and_scratch_in_checkout_are_refused():
 def test_delivery_rebuilds_byte_identical_with_valid_links(tmp_path):
     module = builder()
     module.kit.check_delivery(module.SPEC, module.build, tmp_path)
+
+
+def test_rendered_miner_step_is_unambiguous():
+    # 1/1.25 x 10^5 read left to right is 80 000, not 8 x 10^-6.
+    section = (REPORT / "index.html").read_text(encoding="utf-8").split('<h2 id="s5">', 1)[1].split('<h2 id="s6">', 1)[0]
+    assert 2 / 10**6 + 1 / (1.25 * 10**5) == pytest.approx(1e-5, rel=1e-12)
+    assert "D = 2/10⁶ + 1/(1.25 × 10⁵) = 2 × 10⁻⁶ + 8 × 10⁻⁶ = 10⁻⁵." in section
+    assert "1/1.25 × 10⁵" not in section

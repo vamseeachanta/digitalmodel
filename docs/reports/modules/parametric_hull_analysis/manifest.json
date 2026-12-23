@@ -1,15 +1,15 @@
 {
   "artifacts": {
-    "README.md": "22d420f443e05d003f7a45be8a67198ab91258971e096a25c386d637b5872cac",
+    "README.md": "ea79a5b2d496a4f1d65a8d3cb323e294545f2ec6b29a96f3c308beac66e6e196",
     "changes.json": "9ba7d285eb3ca7357b94f2269950032815f34da1e23c6cde0b9c475f93128290",
-    "index.html": "f4eb3aa34bea045f4454088c8633cc193f8b9e11f7e947319353be068396e1c6",
+    "index.html": "63173aaf8cab43c839cf808a7b5b144c6c45e43e08cd34ec83d8e1707fb78dc3",
     "results.json": "388aba694a6c3964e5fcd0065b2c62f6042763b3e2075d1391b246403daa2594"
   },
   "digest_convention": "SHA-256 over exact UTF-8 delivered bytes with LF line endings; manifest excludes itself.",
   "generator": "scripts/reports/build_parametric_hull_analysis_module_report.py",
-  "generator_sha256": "3368d52c402f24832f9e8f99e3bf1648fe9fc2c3ddf893b265b37b9cf98d32a0",
+  "generator_sha256": "ce06f1664251d1776d3473c0d8aac8e2bd29a7d042ce1e2ca6561fcdfddd5104",
   "kit": "scripts/reports/module_report_kit.py",
-  "kit_sha256": "991f75b85cc79c8674063123fbeae35a313440246337b1978788aa7792dbdc50",
+  "kit_sha256": "3a810851c491de3cc2f5c341991d77fa5aad8c75a0119b1d00c121d8f5520ebb",
   "reviewed_source_revision": "7b434eb4ded08a52c121bd37975f2119a723cb2c",
   "schema_version": 1,
   "sources": {
@@ -22,6 +22,6 @@
     "src/digitalmodel/hydrodynamics/parametric_hull_analysis/shallow_water.py": "75fc0b33ffb456664d101d9d96d860dda9fd488fe90b1fce994c8becede9f6fd",
     "src/digitalmodel/hydrodynamics/parametric_hull_analysis/sweep.py": "ac63a62d463756cd8c64aae353dd5cff154388174b610a414af719b09dc6695a",
     "tests/hydrodynamics/parametric_hull_analysis/test_review_fixes_3327.py": "bd4fd32206de33fd937158cbd5dd3d451f0ffce83ead9a8a6dd7303f427a9207",
-    "tests/reporting/test_parametric_hull_analysis_module_report.py": "cbf6c2833d4e8f840a910aa52e58945b78bc3e1335417bc8b370e93b4d973bbf"
+    "tests/reporting/test_parametric_hull_analysis_module_report.py": "36516c596653327493247ee041910a7fe9c62623c52dd5f3df831568cb64b268"
   }
 }
