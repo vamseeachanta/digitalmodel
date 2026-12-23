@@ -215,8 +215,12 @@ def profile_peak(pos, val, sign: float = 1.0,
 
     The fit uses the largest sample and its two neighbours. ``walls`` are the positions below and
     above the samples where the profile is zero (no slip); a wall serves as the neighbour of an
-    end sample. With no neighbour on one side, or no concave fit, the largest sample is kept.
-    Never clips the index inward: that fits three samples that need not contain the peak (#5958).
+    end sample with a positive value. With no neighbour on one side, an end sample of zero or less
+    next to a wall, or no concave fit, the largest sample is kept. The fit is made in a local
+    coordinate, centred on the largest sample and scaled by the bracket's half width, and the
+    largest sample is also kept when that fit is not finite, its vertex lies outside the bracket
+    or its value is below the sample. Never clips the index inward: that fits three samples that
+    need not contain the peak (#5958).
     """
     import numpy as np  # here, so the drivers that never fit a peak import htlib without it
 
@@ -237,11 +241,22 @@ def profile_peak(pos, val, sign: float = 1.0,
     j = i + (lo is not None)
     if j == 0 or j == len(xs) - 1 or s[i] < max(ys[j - 1], ys[j + 1]):
         return sampled
-    a, b, c = np.polyfit(xs[j - 1:j + 2], ys[j - 1:j + 2], 2)
-    if a >= 0:
+    if s[i] <= 0 and (i == 0 or i == len(s) - 1):
+        return sampled  # a zero wall beside an end sample of zero or less brackets no positive peak
+    # Local coordinate t = (x - x_i) / h: the parabola is c + b t + a t^2 with c the sample itself.
+    h = (xs[j + 1] - xs[j - 1]) / 2
+    ta, tb = (xs[j - 1] - xs[j]) / h, (xs[j + 1] - xs[j]) / h
+    c = s[i]
+    ga, gb = (ys[j - 1] - c) / ta, (ys[j + 1] - c) / tb  # chord slopes a t + b at each neighbour
+    a = (gb - ga) / (tb - ta)
+    b = ga - a * ta
+    if not (np.isfinite(a) and np.isfinite(b)) or a >= 0:
         return sampled
-    x = -b / (2 * a)
-    return Peak(float(x), float(a * x * x + b * x + c), True)
+    t = -b / (2 * a)
+    x, v = xs[j] + h * t, c - b * b / (4 * a)
+    if not (np.isfinite(x) and np.isfinite(v) and ta <= t <= tb and v >= c):
+        return sampled
+    return Peak(float(x), float(v), True)
 
 
 def interp(x: float, xs: list[float], ys: list[float]) -> float:

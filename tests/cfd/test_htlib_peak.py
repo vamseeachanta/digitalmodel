@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import importlib
 import sys
+import warnings
 from pathlib import Path
 
 import numpy as np
@@ -63,6 +64,29 @@ def test_negative_profile_at_a_wall_is_not_bracketed():
 def test_still_fluid_has_no_vertex():
     p = ht.profile_peak(CELLS, [0.0, 0.0, 0.0, 0.0], walls=WALLS)
     assert (p[0], p[1], p.fitted) == (0.125, 0.0, False)
+
+
+@pytest.mark.parametrize("dtype", [float, np.int32])
+@pytest.mark.parametrize("wall", ["low", "high"])
+def test_zero_end_sample_at_a_wall_is_not_bracketed(wall, dtype):
+    # A zero end sample ties the zero wall. The old fit through (0, 0), (1/8, 0), (3/8, -1) was
+    # -(32/3) x (x - 1/8), vertex (1/16, 1/24): a positive peak in a profile that is never positive.
+    val = [0, -1, -2, -3] if wall == "low" else [-3, -2, -1, 0]
+    p = ht.profile_peak(CELLS, np.array(val, dtype=dtype), walls=WALLS)
+    assert (p[0], p[1], p.fitted) == ((0.125 if wall == "low" else 0.875), 0.0, False)
+
+
+def test_fit_close_to_a_wall_is_made_in_local_coordinates():
+    # With t = (x - 0.99999999) / 1e-8 the points are (-1, 2), (0, 3) and the wall (1, 0):
+    # 3 - t - 2 t^2 peaks at t = -1/4, so x = 0.9999999875 and the value is 3.125.
+    # A fit in absolute x warned RankWarning and put the vertex at x = 4e-9 with value 5e7.
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        p = ht.profile_peak([0.99999998, 0.99999999], [2.0, 3.0], walls=WALLS)
+    assert 0.99999998 <= p[0] <= 1.0
+    assert p[0] == pytest.approx(0.9999999875, abs=1e-14)
+    assert p[1] == pytest.approx(3.125, rel=1e-6)
+    assert p.fitted
 
 
 def test_sign_finds_a_minimum_next_to_the_far_wall():
