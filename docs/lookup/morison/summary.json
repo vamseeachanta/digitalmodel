@@ -1,0 +1,1261 @@
+{
+ "tables": {
+  "member_u0": {
+   "cells": 3960,
+   "function": "digitalmodel.wave_loads.loads.morison_member_load (chart theory, Doppler, slab current)",
+   "fixed": {
+    "current_m_s": 0.0
+   },
+   "axes": {
+    "height_m": {
+     "values": 20,
+     "min": 1.0,
+     "max": 30.0
+    },
+    "period_s": {
+     "values": 18,
+     "min": 4.0,
+     "max": 20.0
+    },
+    "depth_m": {
+     "values": 11,
+     "min": 10.0,
+     "max": 300.0
+    }
+   },
+   "refine_passes": 1,
+   "refine_capped": true,
+   "max_cells": 4000,
+   "build_seconds": 805.8,
+   "invariants_checked": {
+    "a stream function that fails raises RuntimeError (documented)": 3960,
+    "loads finite unless breaking or not converged": 3960,
+    "drag_shear_kn non-decreasing in H": 2277,
+    "drag_otm_knm non-decreasing in H": 2277,
+    "inertia_shear_kn non-decreasing in H": 2277,
+    "inertia_otm_knm non-decreasing in H": 2277,
+    "smooth_shear_kn non-decreasing in H": 2277,
+    "smooth_otm_knm non-decreasing in H": 2277,
+    "rough_shear_kn non-decreasing in H": 2277,
+    "rough_otm_knm non-decreasing in H": 2277,
+    "smooth_shear_kn >= 0.65 x drag_shear_kn": 3960,
+    "smooth_shear_kn >= 1.6 x inertia_shear_kn": 3960,
+    "smooth_otm_knm >= 0.65 x drag_otm_knm": 3960,
+    "smooth_otm_knm >= 1.6 x inertia_otm_knm": 3960,
+    "rough_shear_kn >= 1.05 x drag_shear_kn": 3960,
+    "rough_shear_kn >= 1.2 x inertia_shear_kn": 3960,
+    "rough_otm_knm >= 1.05 x drag_otm_knm": 3960,
+    "rough_otm_knm >= 1.2 x inertia_otm_knm": 3960
+   },
+   "invariant_breaks": {
+    "a stream function that fails raises RuntimeError (documented)": 17
+   },
+   "breaks_total": 17,
+   "flag_cells": {
+    "breaking": 1461,
+    "stream_function": 2263,
+    "no_convergence": 24
+   },
+   "linalg_error_cells": 17,
+   "known_cause_issues": [
+    6377
+   ],
+   "accuracy": {
+    "rough_shear_kn": {
+     "points": 150,
+     "trusted": 130,
+     "untrusted_flag_boundary": 20,
+     "nan_or_zero": 32,
+     "rel_error_median": 0.011283509631329847,
+     "rel_error_p90": 0.03298104305953986,
+     "rel_error_max": 0.08923617797640548,
+     "lookup_us": 61.438672322159015,
+     "direct_ms": 211.42598845718356
+    },
+    "rough_otm_knm": {
+     "points": 150,
+     "trusted": 128,
+     "untrusted_flag_boundary": 22,
+     "nan_or_zero": 40,
+     "rel_error_median": 0.010081362449857023,
+     "rel_error_p90": 0.024659708732284846,
+     "rel_error_max": 0.06299018491055075,
+     "lookup_us": 67.4460028919081,
+     "direct_ms": 189.6807273392369
+    }
+   }
+  },
+  "member_u0p5": {
+   "cells": 3990,
+   "function": "digitalmodel.wave_loads.loads.morison_member_load (chart theory, Doppler, slab current)",
+   "fixed": {
+    "current_m_s": 0.5
+   },
+   "axes": {
+    "height_m": {
+     "values": 21,
+     "min": 1.0,
+     "max": 30.0
+    },
+    "period_s": {
+     "values": 19,
+     "min": 4.0,
+     "max": 20.0
+    },
+    "depth_m": {
+     "values": 10,
+     "min": 10.0,
+     "max": 300.0
+    }
+   },
+   "refine_passes": 1,
+   "refine_capped": true,
+   "max_cells": 4000,
+   "build_seconds": 860.7,
+   "invariants_checked": {
+    "a stream function that fails raises RuntimeError (documented)": 3990,
+    "loads finite unless breaking or not converged": 3990,
+    "drag_shear_kn non-decreasing in H": 2443,
+    "drag_otm_knm non-decreasing in H": 2443,
+    "inertia_shear_kn non-decreasing in H": 2443,
+    "inertia_otm_knm non-decreasing in H": 2443,
+    "smooth_shear_kn non-decreasing in H": 2443,
+    "smooth_otm_knm non-decreasing in H": 2443,
+    "rough_shear_kn non-decreasing in H": 2443,
+    "rough_otm_knm non-decreasing in H": 2443,
+    "smooth_shear_kn >= 0.65 x drag_shear_kn": 3990,
+    "smooth_shear_kn >= 1.6 x inertia_shear_kn": 3990,
+    "smooth_otm_knm >= 0.65 x drag_otm_knm": 3990,
+    "smooth_otm_knm >= 1.6 x inertia_otm_knm": 3990,
+    "rough_shear_kn >= 1.05 x drag_shear_kn": 3990,
+    "rough_shear_kn >= 1.2 x inertia_shear_kn": 3990,
+    "rough_otm_knm >= 1.05 x drag_otm_knm": 3990,
+    "rough_otm_knm >= 1.2 x inertia_otm_knm": 3990
+   },
+   "invariant_breaks": {
+    "a stream function that fails raises RuntimeError (documented)": 15
+   },
+   "breaks_total": 15,
+   "flag_cells": {
+    "breaking": 1335,
+    "stream_function": 2377,
+    "no_convergence": 22
+   },
+   "linalg_error_cells": 15,
+   "known_cause_issues": [
+    6377
+   ],
+   "accuracy": {
+    "rough_shear_kn": {
+     "points": 150,
+     "trusted": 128,
+     "untrusted_flag_boundary": 22,
+     "nan_or_zero": 40,
+     "rel_error_median": 0.006658563157683983,
+     "rel_error_p90": 0.018474018988342555,
+     "rel_error_max": 0.0649407742122301,
+     "lookup_us": 61.674665582055844,
+     "direct_ms": 215.21837265845534
+    },
+    "rough_otm_knm": {
+     "points": 150,
+     "trusted": 129,
+     "untrusted_flag_boundary": 21,
+     "nan_or_zero": 28,
+     "rel_error_median": 0.010585940855515785,
+     "rel_error_p90": 0.017968749601911416,
+     "rel_error_max": 0.05250820029857817,
+     "lookup_us": 68.80399848644932,
+     "direct_ms": 236.6787054257417
+    }
+   }
+  },
+  "member_u1": {
+   "cells": 3960,
+   "function": "digitalmodel.wave_loads.loads.morison_member_load (chart theory, Doppler, slab current)",
+   "fixed": {
+    "current_m_s": 1.0
+   },
+   "axes": {
+    "height_m": {
+     "values": 20,
+     "min": 1.0,
+     "max": 30.0
+    },
+    "period_s": {
+     "values": 18,
+     "min": 4.0,
+     "max": 20.0
+    },
+    "depth_m": {
+     "values": 11,
+     "min": 10.0,
+     "max": 300.0
+    }
+   },
+   "refine_passes": 1,
+   "refine_capped": true,
+   "max_cells": 4000,
+   "build_seconds": 890.0,
+   "invariants_checked": {
+    "a stream function that fails raises RuntimeError (documented)": 3960,
+    "loads finite unless breaking or not converged": 3960,
+    "drag_shear_kn non-decreasing in H": 2416,
+    "drag_otm_knm non-decreasing in H": 2416,
+    "inertia_shear_kn non-decreasing in H": 2416,
+    "inertia_otm_knm non-decreasing in H": 2416,
+    "smooth_shear_kn non-decreasing in H": 2416,
+    "smooth_otm_knm non-decreasing in H": 2416,
+    "rough_shear_kn non-decreasing in H": 2416,
+    "rough_otm_knm non-decreasing in H": 2416,
+    "smooth_shear_kn >= 0.65 x drag_shear_kn": 3960,
+    "smooth_shear_kn >= 1.6 x inertia_shear_kn": 3960,
+    "smooth_otm_knm >= 0.65 x drag_otm_knm": 3960,
+    "smooth_otm_knm >= 1.6 x inertia_otm_knm": 3960,
+    "rough_shear_kn >= 1.05 x drag_shear_kn": 3960,
+    "rough_shear_kn >= 1.2 x inertia_shear_kn": 3960,
+    "rough_otm_knm >= 1.05 x drag_otm_knm": 3960,
+    "rough_otm_knm >= 1.2 x inertia_otm_knm": 3960
+   },
+   "invariant_breaks": {
+    "a stream function that fails raises RuntimeError (documented)": 11,
+    "inertia_shear_kn non-decreasing in H": 1
+   },
+   "breaks_total": 12,
+   "flag_cells": {
+    "breaking": 1331,
+    "stream_function": 2340,
+    "no_convergence": 15
+   },
+   "linalg_error_cells": 11,
+   "known_cause_issues": [
+    6377,
+    6382
+   ],
+   "accuracy": {
+    "rough_shear_kn": {
+     "points": 150,
+     "trusted": 132,
+     "untrusted_flag_boundary": 18,
+     "nan_or_zero": 28,
+     "rel_error_median": 0.005603873567096462,
+     "rel_error_p90": 0.018760854809301675,
+     "rel_error_max": 0.06308099985552662,
+     "lookup_us": 66.7413359042257,
+     "direct_ms": 260.733085607309
+    },
+    "rough_otm_knm": {
+     "points": 150,
+     "trusted": 131,
+     "untrusted_flag_boundary": 19,
+     "nan_or_zero": 36,
+     "rel_error_median": 0.011033186088464708,
+     "rel_error_p90": 0.024445286479591433,
+     "rel_error_max": 0.048777521836381954,
+     "lookup_us": 65.86200014377634,
+     "direct_ms": 251.82648854754964
+    }
+   }
+  },
+  "member_u1p5": {
+   "cells": 3960,
+   "function": "digitalmodel.wave_loads.loads.morison_member_load (chart theory, Doppler, slab current)",
+   "fixed": {
+    "current_m_s": 1.5
+   },
+   "axes": {
+    "height_m": {
+     "values": 22,
+     "min": 1.0,
+     "max": 30.0
+    },
+    "period_s": {
+     "values": 18,
+     "min": 4.0,
+     "max": 20.0
+    },
+    "depth_m": {
+     "values": 10,
+     "min": 10.0,
+     "max": 300.0
+    }
+   },
+   "refine_passes": 2,
+   "refine_capped": true,
+   "max_cells": 4000,
+   "build_seconds": 908.2,
+   "invariants_checked": {
+    "a stream function that fails raises RuntimeError (documented)": 3960,
+    "loads finite unless breaking or not converged": 3960,
+    "drag_shear_kn non-decreasing in H": 2551,
+    "drag_otm_knm non-decreasing in H": 2551,
+    "inertia_shear_kn non-decreasing in H": 2551,
+    "inertia_otm_knm non-decreasing in H": 2551,
+    "smooth_shear_kn non-decreasing in H": 2551,
+    "smooth_otm_knm non-decreasing in H": 2551,
+    "rough_shear_kn non-decreasing in H": 2551,
+    "rough_otm_knm non-decreasing in H": 2551,
+    "smooth_shear_kn >= 0.65 x drag_shear_kn": 3960,
+    "smooth_shear_kn >= 1.6 x inertia_shear_kn": 3960,
+    "smooth_otm_knm >= 0.65 x drag_otm_knm": 3960,
+    "smooth_otm_knm >= 1.6 x inertia_otm_knm": 3960,
+    "rough_shear_kn >= 1.05 x drag_shear_kn": 3960,
+    "rough_shear_kn >= 1.2 x inertia_shear_kn": 3960,
+    "rough_otm_knm >= 1.05 x drag_otm_knm": 3960,
+    "rough_otm_knm >= 1.2 x inertia_otm_knm": 3960
+   },
+   "invariant_breaks": {
+    "a stream function that fails raises RuntimeError (documented)": 12
+   },
+   "breaks_total": 12,
+   "flag_cells": {
+    "breaking": 1209,
+    "stream_function": 2405,
+    "no_convergence": 20
+   },
+   "linalg_error_cells": 12,
+   "known_cause_issues": [
+    6377
+   ],
+   "accuracy": {
+    "rough_shear_kn": {
+     "points": 150,
+     "trusted": 130,
+     "untrusted_flag_boundary": 20,
+     "nan_or_zero": 36,
+     "rel_error_median": 0.0033224130064176682,
+     "rel_error_p90": 0.00991261542834354,
+     "rel_error_max": 0.04742611009132869,
+     "lookup_us": 63.45332910617193,
+     "direct_ms": 255.4679569282318
+    },
+    "rough_otm_knm": {
+     "points": 150,
+     "trusted": 125,
+     "untrusted_flag_boundary": 25,
+     "nan_or_zero": 21,
+     "rel_error_median": 0.012419901387848209,
+     "rel_error_p90": 0.023449501582580856,
+     "rel_error_max": 0.04090503841008819,
+     "lookup_us": 65.5093362244467,
+     "direct_ms": 288.86257199943066
+    }
+   }
+  },
+  "member_u2": {
+   "cells": 3990,
+   "function": "digitalmodel.wave_loads.loads.morison_member_load (chart theory, Doppler, slab current)",
+   "fixed": {
+    "current_m_s": 2.0
+   },
+   "axes": {
+    "height_m": {
+     "values": 21,
+     "min": 1.0,
+     "max": 30.0
+    },
+    "period_s": {
+     "values": 19,
+     "min": 4.0,
+     "max": 20.0
+    },
+    "depth_m": {
+     "values": 10,
+     "min": 10.0,
+     "max": 300.0
+    }
+   },
+   "refine_passes": 1,
+   "refine_capped": true,
+   "max_cells": 4000,
+   "build_seconds": 938.5,
+   "invariants_checked": {
+    "a stream function that fails raises RuntimeError (documented)": 3990,
+    "loads finite unless breaking or not converged": 3990,
+    "drag_shear_kn non-decreasing in H": 2578,
+    "drag_otm_knm non-decreasing in H": 2578,
+    "inertia_shear_kn non-decreasing in H": 2578,
+    "inertia_otm_knm non-decreasing in H": 2578,
+    "smooth_shear_kn non-decreasing in H": 2578,
+    "smooth_otm_knm non-decreasing in H": 2578,
+    "rough_shear_kn non-decreasing in H": 2578,
+    "rough_otm_knm non-decreasing in H": 2578,
+    "smooth_shear_kn >= 0.65 x drag_shear_kn": 3990,
+    "smooth_shear_kn >= 1.6 x inertia_shear_kn": 3990,
+    "smooth_otm_knm >= 0.65 x drag_otm_knm": 3990,
+    "smooth_otm_knm >= 1.6 x inertia_otm_knm": 3990,
+    "rough_shear_kn >= 1.05 x drag_shear_kn": 3990,
+    "rough_shear_kn >= 1.2 x inertia_shear_kn": 3990,
+    "rough_otm_knm >= 1.05 x drag_otm_knm": 3990,
+    "rough_otm_knm >= 1.2 x inertia_otm_knm": 3990
+   },
+   "invariant_breaks": {
+    "a stream function that fails raises RuntimeError (documented)": 20
+   },
+   "breaks_total": 20,
+   "flag_cells": {
+    "breaking": 1196,
+    "stream_function": 2485,
+    "no_convergence": 26
+   },
+   "linalg_error_cells": 20,
+   "known_cause_issues": [
+    6377
+   ],
+   "accuracy": {
+    "rough_shear_kn": {
+     "points": 150,
+     "trusted": 134,
+     "untrusted_flag_boundary": 16,
+     "nan_or_zero": 24,
+     "rel_error_median": 0.0024594939769966295,
+     "rel_error_p90": 0.013437690556147963,
+     "rel_error_max": 0.04612695020998592,
+     "lookup_us": 63.91000274258355,
+     "direct_ms": 284.4363746247185
+    },
+    "rough_otm_knm": {
+     "points": 150,
+     "trusted": 135,
+     "untrusted_flag_boundary": 15,
+     "nan_or_zero": 32,
+     "rel_error_median": 0.01308915794804233,
+     "rel_error_p90": 0.025899433611079603,
+     "rel_error_max": 0.040205017493720074,
+     "lookup_us": 63.2713339291513,
+     "direct_ms": 263.56173926076195
+    }
+   }
+  },
+  "coeff_reference": {
+   "cells": 2464,
+   "function": "digitalmodel.wave_loads.loads.morison_member_load",
+   "fixed": {
+    "case": "reference"
+   },
+   "axes": {
+    "diameter_m": {
+     "values": 14,
+     "min": 0.1,
+     "max": 8.0
+    },
+    "cd": {
+     "values": 16,
+     "min": 0.0,
+     "max": 2.0
+    },
+    "cm": {
+     "values": 11,
+     "min": 0.0,
+     "max": 2.5
+    }
+   },
+   "refine_passes": 2,
+   "refine_capped": true,
+   "max_cells": 2500,
+   "build_seconds": 411.4,
+   "invariants_checked": {
+    "no NaN": 2464,
+    "drag shear_kn proportional to D": 2145,
+    "inertia shear_kn proportional to D^2": 2080,
+    "drag shear_kn proportional to Cd": 2156,
+    "inertia shear_kn proportional to Cm": 2016,
+    "total_shear_kn >= drag_shear_kn": 2464,
+    "total_shear_kn >= inertia_shear_kn": 2464,
+    "total_shear_kn non_decreasing in diameter_m": 2288,
+    "total_shear_kn non_decreasing in cd": 2310,
+    "total_shear_kn non_decreasing in cm": 2240,
+    "drag otm_knm proportional to D": 2145,
+    "inertia otm_knm proportional to D^2": 2080,
+    "drag otm_knm proportional to Cd": 2156,
+    "inertia otm_knm proportional to Cm": 2016,
+    "total_otm_knm >= drag_otm_knm": 2464,
+    "total_otm_knm >= inertia_otm_knm": 2464,
+    "total_otm_knm non_decreasing in diameter_m": 2288,
+    "total_otm_knm non_decreasing in cd": 2310,
+    "total_otm_knm non_decreasing in cm": 2240
+   },
+   "invariant_breaks": {},
+   "breaks_total": 0,
+   "flag_cells": {
+    "diffraction": 0
+   },
+   "known_cause_issues": [],
+   "accuracy": {
+    "total_shear_kn": {
+     "points": 150,
+     "trusted": 150,
+     "untrusted_flag_boundary": 0,
+     "nan_or_zero": 0,
+     "rel_error_median": 0.004012065528136932,
+     "rel_error_p90": 0.02252577164952263,
+     "rel_error_max": 0.348965079419145,
+     "lookup_us": 71.46999860803287,
+     "direct_ms": 155.71671066844524
+    }
+   }
+  },
+  "coeff_shallow": {
+   "cells": 2475,
+   "function": "digitalmodel.wave_loads.loads.morison_member_load",
+   "fixed": {
+    "case": "shallow"
+   },
+   "axes": {
+    "diameter_m": {
+     "values": 15,
+     "min": 0.1,
+     "max": 8.0
+    },
+    "cd": {
+     "values": 15,
+     "min": 0.0,
+     "max": 2.0
+    },
+    "cm": {
+     "values": 11,
+     "min": 0.0,
+     "max": 2.5
+    }
+   },
+   "refine_passes": 1,
+   "refine_capped": true,
+   "max_cells": 2500,
+   "build_seconds": 402.3,
+   "invariants_checked": {
+    "no NaN": 2475,
+    "drag shear_kn proportional to D": 2156,
+    "inertia shear_kn proportional to D^2": 2100,
+    "drag shear_kn proportional to Cd": 2145,
+    "inertia shear_kn proportional to Cm": 2025,
+    "total_shear_kn >= drag_shear_kn": 2475,
+    "total_shear_kn >= inertia_shear_kn": 2475,
+    "total_shear_kn non_decreasing in diameter_m": 2310,
+    "total_shear_kn non_decreasing in cd": 2310,
+    "total_shear_kn non_decreasing in cm": 2250,
+    "drag otm_knm proportional to D": 2156,
+    "inertia otm_knm proportional to D^2": 2100,
+    "drag otm_knm proportional to Cd": 2145,
+    "inertia otm_knm proportional to Cm": 2025,
+    "total_otm_knm >= drag_otm_knm": 2475,
+    "total_otm_knm >= inertia_otm_knm": 2475,
+    "total_otm_knm non_decreasing in diameter_m": 2310,
+    "total_otm_knm non_decreasing in cd": 2310,
+    "total_otm_knm non_decreasing in cm": 2250
+   },
+   "invariant_breaks": {},
+   "breaks_total": 0,
+   "flag_cells": {
+    "diffraction": 0
+   },
+   "known_cause_issues": [],
+   "accuracy": {
+    "total_shear_kn": {
+     "points": 150,
+     "trusted": 150,
+     "untrusted_flag_boundary": 0,
+     "nan_or_zero": 0,
+     "rel_error_median": 0.007393649173272676,
+     "rel_error_p90": 0.029095994631837874,
+     "rel_error_max": 0.27812703679686956,
+     "lookup_us": 63.28466619985799,
+     "direct_ms": 153.28139000261822
+    }
+   }
+  },
+  "coeff_airy_none": {
+   "cells": 2448,
+   "function": "digitalmodel.wave_loads.loads.morison_member_load",
+   "fixed": {
+    "case": "airy_none"
+   },
+   "axes": {
+    "diameter_m": {
+     "values": 12,
+     "min": 0.1,
+     "max": 8.0
+    },
+    "cd": {
+     "values": 17,
+     "min": 0.0,
+     "max": 2.0
+    },
+    "cm": {
+     "values": 12,
+     "min": 0.0,
+     "max": 2.5
+    }
+   },
+   "refine_passes": 2,
+   "refine_capped": true,
+   "max_cells": 2500,
+   "build_seconds": 209.8,
+   "invariants_checked": {
+    "no NaN": 2448,
+    "drag shear_kn proportional to D": 2112,
+    "inertia shear_kn proportional to D^2": 2057,
+    "drag shear_kn proportional to Cd": 2160,
+    "inertia shear_kn proportional to Cm": 2040,
+    "total_shear_kn >= drag_shear_kn": 2448,
+    "total_shear_kn >= inertia_shear_kn": 2448,
+    "total_shear_kn non_decreasing in diameter_m": 2244,
+    "total_shear_kn non_decreasing in cd": 2304,
+    "total_shear_kn non_decreasing in cm": 2244,
+    "drag otm_knm proportional to D": 2112,
+    "inertia otm_knm proportional to D^2": 2057,
+    "drag otm_knm proportional to Cd": 2160,
+    "inertia otm_knm proportional to Cm": 2040,
+    "total_otm_knm >= drag_otm_knm": 2448,
+    "total_otm_knm >= inertia_otm_knm": 2448,
+    "total_otm_knm non_decreasing in diameter_m": 2244,
+    "total_otm_knm non_decreasing in cd": 2304,
+    "total_otm_knm non_decreasing in cm": 2244
+   },
+   "invariant_breaks": {},
+   "breaks_total": 0,
+   "flag_cells": {
+    "diffraction": 0
+   },
+   "known_cause_issues": [],
+   "accuracy": {
+    "total_shear_kn": {
+     "points": 150,
+     "trusted": 150,
+     "untrusted_flag_boundary": 0,
+     "nan_or_zero": 0,
+     "rel_error_median": 0.028434283900927837,
+     "rel_error_p90": 0.11217671675433571,
+     "rel_error_max": 0.2835492899100278,
+     "lookup_us": 67.94266635552049,
+     "direct_ms": 86.49383133277297
+    }
+   }
+  },
+  "elevation_u0": {
+   "cells": 7840,
+   "function": "digitalmodel.wave_loads.loads.line_load (chart theory, Doppler, slab current)",
+   "fixed": {
+    "current_m_s": 0.0
+   },
+   "axes": {
+    "z_over_d": {
+     "values": 8,
+     "min": -1.0,
+     "max": 0.0
+    },
+    "height_m": {
+     "values": 14,
+     "min": 1.0,
+     "max": 25.0
+    },
+    "period_s": {
+     "values": 10,
+     "min": 5.0,
+     "max": 18.0
+    },
+    "depth_m": {
+     "values": 7,
+     "min": 20.0,
+     "max": 200.0
+    }
+   },
+   "refine_passes": 2,
+   "refine_capped": true,
+   "max_cells": 8000,
+   "build_seconds": 607.6,
+   "invariants_checked": {
+    "a stream function that fails raises RuntimeError (documented)": 7840,
+    "loads finite unless breaking or not converged": 7840,
+    "drag_n_per_m non-decreasing in H": 5536,
+    "inertia_n_per_m non-decreasing in H": 5536,
+    "smooth_n_per_m non-decreasing in H": 5536,
+    "rough_n_per_m non-decreasing in H": 5536,
+    "smooth_n_per_m >= 0.65 x drag_n_per_m": 7840,
+    "smooth_n_per_m >= 1.6 x inertia_n_per_m": 7840,
+    "rough_n_per_m >= 1.05 x drag_n_per_m": 7840,
+    "rough_n_per_m >= 1.2 x inertia_n_per_m": 7840
+   },
+   "invariant_breaks": {
+    "a stream function that fails raises RuntimeError (documented)": 32
+   },
+   "breaks_total": 32,
+   "flag_cells": {
+    "breaking": 1704,
+    "stream_function": 5352,
+    "no_convergence": 40
+   },
+   "linalg_error_cells": 32,
+   "known_cause_issues": [
+    6377
+   ],
+   "accuracy": {
+    "rough_n_per_m": {
+     "points": 150,
+     "trusted": 120,
+     "untrusted_flag_boundary": 30,
+     "nan_or_zero": 16,
+     "rel_error_median": 0.0982586937359714,
+     "rel_error_p90": 0.719498660911498,
+     "rel_error_max": 28.2207216902433,
+     "lookup_us": 112.98799887299538,
+     "direct_ms": 170.88243499601958
+    }
+   }
+  },
+  "elevation_u1": {
+   "cells": 7722,
+   "function": "digitalmodel.wave_loads.loads.line_load (chart theory, Doppler, slab current)",
+   "fixed": {
+    "current_m_s": 1.0
+   },
+   "axes": {
+    "z_over_d": {
+     "values": 9,
+     "min": -1.0,
+     "max": 0.0
+    },
+    "height_m": {
+     "values": 13,
+     "min": 1.0,
+     "max": 25.0
+    },
+    "period_s": {
+     "values": 11,
+     "min": 5.0,
+     "max": 18.0
+    },
+    "depth_m": {
+     "values": 6,
+     "min": 20.0,
+     "max": 200.0
+    }
+   },
+   "refine_passes": 1,
+   "refine_capped": true,
+   "max_cells": 8000,
+   "build_seconds": 588.1,
+   "invariants_checked": {
+    "a stream function that fails raises RuntimeError (documented)": 7722,
+    "loads finite unless breaking or not converged": 7722,
+    "drag_n_per_m non-decreasing in H": 5535,
+    "inertia_n_per_m non-decreasing in H": 5535,
+    "smooth_n_per_m non-decreasing in H": 5535,
+    "rough_n_per_m non-decreasing in H": 5535,
+    "smooth_n_per_m >= 0.65 x drag_n_per_m": 7722,
+    "smooth_n_per_m >= 1.6 x inertia_n_per_m": 7722,
+    "rough_n_per_m >= 1.05 x drag_n_per_m": 7722,
+    "rough_n_per_m >= 1.2 x inertia_n_per_m": 7722
+   },
+   "invariant_breaks": {
+    "a stream function that fails raises RuntimeError (documented)": 72
+   },
+   "breaks_total": 72,
+   "flag_cells": {
+    "breaking": 1521,
+    "stream_function": 5346,
+    "no_convergence": 72
+   },
+   "linalg_error_cells": 72,
+   "known_cause_issues": [
+    6377
+   ],
+   "accuracy": {
+    "rough_n_per_m": {
+     "points": 150,
+     "trusted": 122,
+     "untrusted_flag_boundary": 28,
+     "nan_or_zero": 11,
+     "rel_error_median": 0.053050597634630936,
+     "rel_error_p90": 0.17452863216329884,
+     "rel_error_max": 0.4732138629353593,
+     "lookup_us": 109.41333215062816,
+     "direct_ms": 203.8707844287989
+    }
+   }
+  },
+  "pile": {
+   "cells": 7722,
+   "function": "digitalmodel.wind_energy.waves.morison_pile_load; wave_loads.loads.morison_member_load (Airy)",
+   "fixed": {},
+   "axes": {
+    "height_m": {
+     "values": 13,
+     "min": 1.0,
+     "max": 20.0
+    },
+    "period_s": {
+     "values": 11,
+     "min": 4.0,
+     "max": 20.0
+    },
+    "depth_m": {
+     "values": 6,
+     "min": 10.0,
+     "max": 200.0
+    },
+    "diameter_m": {
+     "values": 9,
+     "min": 0.5,
+     "max": 6.0
+    }
+   },
+   "refine_passes": 1,
+   "refine_capped": true,
+   "max_cells": 8000,
+   "build_seconds": 127.9,
+   "invariants_checked": {
+    "no NaN (pile)": 7722,
+    "drag shear proportional to D": 6776,
+    "drag moment proportional to D": 6776,
+    "inertia shear proportional to D^2": 6776,
+    "inertia moment proportional to D^2": 6776,
+    "shear_kn non-decreasing in H": 7029,
+    "moment_knm non-decreasing in H": 7029,
+    "drag_shear_kn non-decreasing in H": 7029,
+    "inertia_shear_kn non-decreasing in H": 7029,
+    "shear_kn >= drag_shear_kn": 7722,
+    "shear_kn >= inertia_shear_kn": 7722,
+    "moment_knm >= drag_moment_knm": 7722,
+    "moment_knm >= inertia_moment_knm": 7722,
+    "pile moment = wave_loads Airy moment within 0.5 %": 7722,
+    "pile shear = wave_loads Airy shear within 0.5 %": 7722
+   },
+   "invariant_breaks": {
+    "no NaN (pile)": 99,
+    "shear_kn >= inertia_shear_kn": 1714,
+    "pile moment = wave_loads Airy moment within 0.5 %": 520,
+    "pile shear = wave_loads Airy shear within 0.5 %": 2781
+   },
+   "breaks_total": 5114,
+   "flag_cells": {
+    "beyond_linear": 6885
+   },
+   "known_cause_issues": [
+    6374,
+    6375,
+    6376
+   ],
+   "accuracy": {
+    "shear_kn": {
+     "points": 150,
+     "trusted": 144,
+     "untrusted_flag_boundary": 6,
+     "nan_or_zero": 0,
+     "rel_error_median": 0.01639541930678856,
+     "rel_error_p90": 0.03894483509492663,
+     "rel_error_max": 0.12516816926967622,
+     "lookup_us": 95.71866714395583,
+     "direct_ms": 17.19121596923085
+    }
+   }
+  },
+  "instant": {
+   "cells": 56160,
+   "function": "digitalmodel.subsea.on_bottom_stability.simplified.hydrodynamic_loads",
+   "fixed": {},
+   "axes": {
+    "diameter_m": {
+     "values": 9,
+     "min": 0.05,
+     "max": 3.0
+    },
+    "velocity_m_s": {
+     "values": 13,
+     "min": -4.0,
+     "max": 4.0
+    },
+    "acceleration_m_s2": {
+     "values": 8,
+     "min": -5.0,
+     "max": 5.0
+    },
+    "cd": {
+     "values": 5,
+     "min": 0.0,
+     "max": 2.0
+    },
+    "cm": {
+     "values": 4,
+     "min": 0.0,
+     "max": 3.29
+    },
+    "cl": {
+     "values": 3,
+     "min": 0.0,
+     "max": 1.5
+    }
+   },
+   "refine_passes": 1,
+   "refine_capped": true,
+   "max_cells": 60000,
+   "build_seconds": 2.0,
+   "invariants_checked": {
+    "no NaN": 56160,
+    "drag proportional to D": 36864,
+    "inertia proportional to D^2": 32760,
+    "lift proportional to D": 30720,
+    "drag proportional to Cd": 31104,
+    "inertia proportional to Cm": 24570,
+    "lift proportional to Cl": 17280,
+    "inertia proportional to a": 26325,
+    "drag = (rho/2) Cd D |U| U": 56160,
+    "drag has the sign of U": 56160,
+    "lift >= 0": 56160,
+    "total = drag + inertia": 56160
+   },
+   "invariant_breaks": {},
+   "breaks_total": 0,
+   "known_cause_issues": [],
+   "accuracy": {
+    "total_n_per_m": {
+     "points": 150,
+     "trusted": 150,
+     "untrusted_flag_boundary": 0,
+     "nan_or_zero": 0,
+     "rel_error_median": 0.025096353283912576,
+     "rel_error_p90": 0.08241508234840378,
+     "rel_error_max": 4.222294602206036,
+     "lookup_us": 243.36533116487166,
+     "direct_ms": 0.005874002429967125
+    }
+   }
+  }
+ },
+ "total_cells": 106691,
+ "build_seconds": 1016.8,
+ "breaks_total": 5294,
+ "hand_cells": [
+  {
+   "cell": "H1 drag, Deckhand example",
+   "table": "instant",
+   "inputs": {
+    "diameter_m": 0.4239,
+    "velocity_m_s": 1.0,
+    "acceleration_m_s2": 0.5,
+    "cd": 0.7,
+    "cm": 3.29,
+    "cl": 0.9
+   },
+   "output": "drag_n_per_m",
+   "hand": 152.074125,
+   "table_value": 152.074125,
+   "module": 152.074125,
+   "rel_diff": 0.0,
+   "table_node": true
+  },
+  {
+   "cell": "H1 inertia, Deckhand example",
+   "table": "instant",
+   "inputs": {
+    "diameter_m": 0.4239,
+    "velocity_m_s": 1.0,
+    "acceleration_m_s2": 0.5,
+    "cd": 0.7,
+    "cm": 3.29,
+    "cl": 0.9
+   },
+   "output": "inertia_n_per_m",
+   "hand": 237.96138182644256,
+   "table_value": 237.96138182644256,
+   "module": 237.96138182644256,
+   "rel_diff": 0.0,
+   "table_node": true
+  },
+  {
+   "cell": "H1 lift, Deckhand example",
+   "table": "instant",
+   "inputs": {
+    "diameter_m": 0.4239,
+    "velocity_m_s": 1.0,
+    "acceleration_m_s2": 0.5,
+    "cd": 0.7,
+    "cm": 3.29,
+    "cl": 0.9
+   },
+   "output": "lift_n_per_m",
+   "hand": 195.523875,
+   "table_value": 195.523875,
+   "module": 195.523875,
+   "rel_diff": 0.0,
+   "table_node": true
+  },
+  {
+   "cell": "H2 inertia shear, Airy to SWL, D 1 m, Cm 1.6",
+   "table": "coeff_airy_none",
+   "inputs": {
+    "diameter_m": 1.0,
+    "cd": 0.0,
+    "cm": 1.6
+   },
+   "output": "inertia_shear_kn",
+   "hand": 12.629470423391908,
+   "table_value": 12.629470423391906,
+   "module": 12.629470423391906,
+   "rel_diff": 1.1102230246251565e-16,
+   "table_node": true
+  },
+  {
+   "cell": "H3 drag shear, Airy to SWL, D 2 m, Cd 1.05",
+   "table": "coeff_airy_none",
+   "inputs": {
+    "diameter_m": 2.0,
+    "cd": 1.05,
+    "cm": 0.0
+   },
+   "output": "drag_shear_kn",
+   "hand": 5.285145931889648,
+   "table_value": 5.285145931889647,
+   "module": 5.285145931889647,
+   "rel_diff": 2.220446049250313e-16,
+   "table_node": true
+  },
+  {
+   "cell": "H4 inertia moment, Airy to SWL, D 1 m, Cm 2.0",
+   "table": "coeff_airy_none",
+   "inputs": {
+    "diameter_m": 1.0,
+    "cd": 0.0,
+    "cm": 2.0
+   },
+   "output": "inertia_otm_knm",
+   "hand": 3750.0668177652287,
+   "table_value": 3750.066817765228,
+   "module": 3750.066817765228,
+   "rel_diff": 2.220446049250313e-16,
+   "table_node": true
+  },
+  {
+   "cell": "H5 seabed drag per metre, Cd 1, D 1 m",
+   "table": "elevation_u0",
+   "inputs": {
+    "z_over_d": -1.0,
+    "height_m": 2.0,
+    "period_s": 18.0,
+    "depth_m": 200.0
+   },
+   "output": "drag_n_per_m",
+   "hand": 1.6464081159732757,
+   "table_value": 1.6464081159732762,
+   "module": 1.6464081159732762,
+   "rel_diff": 2.220446049250313e-16,
+   "table_node": true
+  },
+  {
+   "cell": "H5 seabed inertia per metre, Cm 1, D 1 m",
+   "table": "elevation_u0",
+   "inputs": {
+    "z_over_d": -1.0,
+    "height_m": 2.0,
+    "period_s": 18.0,
+    "depth_m": 200.0
+   },
+   "output": "inertia_n_per_m",
+   "hand": 15.927328017482465,
+   "table_value": 15.927328017482466,
+   "module": 15.927328017482466,
+   "rel_diff": 2.220446049250313e-16,
+   "table_node": true
+  },
+  {
+   "cell": "H6 pile inertia amplitude, Cm 2, D 1 m",
+   "table": "pile",
+   "inputs": {
+    "height_m": 2.0,
+    "period_s": 8.0,
+    "depth_m": 100.0,
+    "diameter_m": 1.0
+   },
+   "output": "inertia_amplitude_kn",
+   "hand": 15.789247444433427,
+   "table_value": 15.789247444433427,
+   "module": 15.789247444433427,
+   "rel_diff": 0.0,
+   "table_node": true
+  }
+ ],
+ "deckhand": {
+  "tool": "morison_pipe_loads",
+  "cells": 24,
+  "values": 96,
+  "exact": 96,
+  "max_rel_diff": 0.0,
+  "code_commit": [
+   "c6f946f914a353106bfc9ce883aae396c6fa74b7"
+  ],
+  "retrieved": "2026-12-23T22:27:23+00:00",
+  "cells_with_warnings": 24
+ },
+ "range_probes": [
+  {
+   "function": "member",
+   "input": "diameter",
+   "value": "nan",
+   "refused": true,
+   "error": "ValueError",
+   "result": null,
+   "known_cause_issue": null
+  },
+  {
+   "function": "member",
+   "input": "diameter",
+   "value": "0.0",
+   "refused": true,
+   "error": "ValueError",
+   "result": null,
+   "known_cause_issue": null
+  },
+  {
+   "function": "member",
+   "input": "cd",
+   "value": "-1.0",
+   "refused": true,
+   "error": "ValueError",
+   "result": null,
+   "known_cause_issue": null
+  },
+  {
+   "function": "member",
+   "input": "diameter",
+   "value": "True",
+   "refused": false,
+   "error": null,
+   "result": 31800.49930039495,
+   "known_cause_issue": 6378
+  },
+  {
+   "function": "pile",
+   "input": "height_m",
+   "value": "nan",
+   "refused": false,
+   "error": null,
+   "result": NaN,
+   "known_cause_issue": 6376
+  },
+  {
+   "function": "pile",
+   "input": "height_m",
+   "value": "0.0",
+   "refused": false,
+   "error": null,
+   "result": 0.0,
+   "known_cause_issue": 6376
+  },
+  {
+   "function": "pile",
+   "input": "diameter_m",
+   "value": "nan",
+   "refused": false,
+   "error": null,
+   "result": NaN,
+   "known_cause_issue": 6376
+  },
+  {
+   "function": "pile",
+   "input": "diameter_m",
+   "value": "0.0",
+   "refused": false,
+   "error": null,
+   "result": 0.0,
+   "known_cause_issue": 6376
+  },
+  {
+   "function": "pile",
+   "input": "cd",
+   "value": "nan",
+   "refused": false,
+   "error": null,
+   "result": NaN,
+   "known_cause_issue": 6376
+  },
+  {
+   "function": "pile",
+   "input": "cd",
+   "value": "-1.0",
+   "refused": false,
+   "error": null,
+   "result": 38.055300347812995,
+   "known_cause_issue": 6376
+  },
+  {
+   "function": "pile",
+   "input": "cm",
+   "value": "-1.0",
+   "refused": false,
+   "error": null,
+   "result": 23.6979410140492,
+   "known_cause_issue": 6376
+  },
+  {
+   "function": "pile",
+   "input": "period_s",
+   "value": "0.0",
+   "refused": true,
+   "error": "ZeroDivisionError",
+   "result": null,
+   "known_cause_issue": 6376
+  },
+  {
+   "function": "pile",
+   "input": "depth_m",
+   "value": "0.0",
+   "refused": true,
+   "error": "ValueError",
+   "result": null,
+   "known_cause_issue": null
+  },
+  {
+   "function": "pile",
+   "input": "height_m",
+   "value": "True",
+   "refused": false,
+   "error": null,
+   "result": 7.6484631120687006,
+   "known_cause_issue": 6376
+  },
+  {
+   "function": "instant",
+   "input": "od_total_m",
+   "value": "nan",
+   "refused": true,
+   "error": "ValueError",
+   "result": null,
+   "known_cause_issue": null
+  },
+  {
+   "function": "instant",
+   "input": "od_total_m",
+   "value": "0.0",
+   "refused": true,
+   "error": "ValueError",
+   "result": null,
+   "known_cause_issue": null
+  },
+  {
+   "function": "instant",
+   "input": "cd",
+   "value": "-1.0",
+   "refused": true,
+   "error": "ValueError",
+   "result": null,
+   "known_cause_issue": null
+  },
+  {
+   "function": "instant",
+   "input": "water_velocity_m_s",
+   "value": "nan",
+   "refused": true,
+   "error": "ValueError",
+   "result": null,
+   "known_cause_issue": null
+  },
+  {
+   "function": "instant",
+   "input": "water_velocity_m_s",
+   "value": "True",
+   "refused": false,
+   "error": null,
+   "result": 152.074125,
+   "known_cause_issue": 6378
+  }
+ ]
+}
