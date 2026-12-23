@@ -132,3 +132,49 @@ def test_fully_nan_signal_gives_all_nan_power():
     )
     assert len(spectrum) == 5
     assert np.isnan(spectrum["power"]).all()
+
+
+@pytest.mark.parametrize("fs", [16, np.int32(16), 16.0])
+def test_nyquist_magnitude_is_signal_amplitude_not_doubled(fs):
+    """x[j] = 2 * (-1)**j, N = 16: X[8] = 32 is unpaired, amplitude 32/16 = 2.
+
+    The paired-bin factor 2/N would report 4. The DC row keeps its
+    existing 2/N factor (follow-up, outside this PR's scope).
+    """
+    spectrum = SpectralAnalyzer(sampling_rate=fs).compute_spectrum(
+        [2.0, -2.0] * 8, detrend="none"
+    )
+    assert spectrum["magnitude"].iloc[-1] == pytest.approx(2.0, rel=1e-12)
+    assert spectrum["magnitude"].iloc[:-1].abs().max() < 1e-12
+
+
+def test_odd_length_last_bin_keeps_paired_magnitude():
+    """N = 15, x = 2 cos(2 pi 7 j / 15): |X[7]| = 15, 2/N * 15 = 2."""
+    j = np.arange(15)
+    spectrum = SpectralAnalyzer(sampling_rate=15).compute_spectrum(
+        2.0 * np.cos(2 * np.pi * 7 * j / 15), detrend="none"
+    )
+    assert len(spectrum) == 8
+    assert spectrum["magnitude"].iloc[-1] == pytest.approx(2.0, rel=1e-12)
+
+
+def test_rejected_nyquist_row_clears_psd_column():
+    """x = [1, -1, 1, -1], fs = 4: psd = [0, 0, 1]; a 1 Hz low-pass leaves 0.
+
+    psd is a copy of power, so the filter must clear both under one mask.
+    """
+    analyzer = SpectralAnalyzer(sampling_rate=4)
+    psd = analyzer.compute_psd([1.0, -1.0, 1.0, -1.0], method="fft", detrend="none")
+    filtered = analyzer.filter_spectrum(psd, "lowpass", high_freq=1)
+    assert filtered["power"].tolist() == [0.0, 0.0, 0.0]
+    assert filtered["psd"].tolist() == filtered["power"].tolist()
+    assert psd["psd"].iloc[-1] == pytest.approx(1.0, rel=1e-12)
+
+
+def test_filter_without_psd_column_still_works():
+    """A spectrum without a psd column must not gain one when filtered."""
+    analyzer = SpectralAnalyzer(sampling_rate=4)
+    spectrum = analyzer.compute_spectrum([1.0, -1.0, 1.0, -1.0], detrend="none")
+    filtered = analyzer.filter_spectrum(spectrum, "lowpass", high_freq=1)
+    assert "psd" not in filtered.columns
+    assert filtered["power"].tolist() == [0.0, 0.0, 0.0]

@@ -118,6 +118,11 @@ class SpectralAnalyzer:
         # as scipy.signal.periodogram does (#6000).
         n_one_sided = n // 2 + 1
         frequency = np.fft.rfftfreq(n, d=1 / float(fs))
+        if n % 2 == 0:
+            # rfftfreq rounds k * (1 / (N d)); for N = 22 at 100 Hz it gives
+            # 50.00000000000001, so inclusive cutoffs at fs/2 would miss the
+            # row. The Nyquist frequency is fs/2 exactly.
+            frequency[-1] = float(fs) / 2
 
         spectrum_df = pd.DataFrame({
             'frequency': frequency,
@@ -139,7 +144,11 @@ class SpectralAnalyzer:
         spectrum_df.loc[0, 'power'] /= 2
         if n % 2 == 0:
             spectrum_df.loc[n // 2, 'power'] /= 2
+        # Amplitude: paired bins 2|X|/N; the unpaired even-length Nyquist
+        # bin |X|/N. The DC row keeps 2/N (existing behaviour, follow-up).
         spectrum_df['magnitude'] *= 2 / n
+        if n % 2 == 0:
+            spectrum_df.loc[n // 2, 'magnitude'] /= 2
         
         logger.info(f"Computed FFT spectrum with {len(spectrum_df)} frequency bins")
         
@@ -445,6 +454,9 @@ class SpectralAnalyzer:
         
         # Apply filter
         filtered_spectrum.loc[~mask, ['power', 'magnitude']] = 0
+        if 'psd' in filtered_spectrum.columns:
+            # compute_psd copies power into psd; clear it under the same mask.
+            filtered_spectrum.loc[~mask, 'psd'] = 0
         
         if 'fft_complex' in filtered_spectrum.columns:
             filtered_spectrum.loc[~mask, 'fft_complex'] = 0
