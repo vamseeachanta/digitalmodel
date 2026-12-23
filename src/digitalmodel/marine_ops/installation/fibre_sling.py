@@ -12,10 +12,15 @@ the reduction of load-elongation test records:
 * nominal rope area ``pi D**2 / 4`` and effective (load-bearing) area
   ``f * n * pi D**2 / 4`` for ``n`` parts and fill factor ``f``; apparent
   modulus ``EA / A``;
-* non-dimensional stiffness ``Kr = EA / MBS`` and the linear mean-load model
-  of the dynamic stiffness ``Krd = Krd0 + (Krd_ref - Krd0) * Lm / Lm_ref``
-  (ABS Guidance Notes on the Application of Fiber Rope for Offshore Mooring,
-  2014, Sec. 2; ISO 18692 and DNV-OS-E303 use the same normalisation);
+* non-dimensional stiffness ``Kr = EA / MBS`` (ABS Guidance Notes on the
+  Application of Fiber Rope for Offshore Mooring, August 2011, updated
+  February 2014, Sec. 3, Eqs. (3.1) and (3.2); ISO 18692 and DNV-OS-E303 use
+  the same normalisation) and a simplified mean-load interpolation of the
+  dynamic stiffness ``Krd = Krd0 + (Krd_ref - Krd0) * Lm / Lm_ref``. ABS
+  Sec. 3/4.1, Eq. (3.3), also carries load amplitude and period and warns
+  that dropping those terms needs supporting data; this helper drops them,
+  so it requires calibration to rope test data, and its reference mean load
+  (50 % of MBS by default) is the helper's assumption, not an ABS value;
 * fibre break stress from tenacity, ``sigma [MPa] = 1000 * tenacity [N/tex]
   * specific gravity`` (1 N/tex = 1 kN m/g; stress = tenacity * density);
 * secondary (steady) creep as a power law of load or stress,
@@ -149,7 +154,7 @@ def linear_density_to_density(mass_per_length: float, area: float) -> float:
 
 
 def non_dimensional_stiffness(axial_stiffness: float, break_strength: float) -> float:
-    """Non-dimensional rope stiffness ``Kr = EA / MBS`` (ABS 2014 fibre rope guidance)."""
+    """Non-dimensional rope stiffness ``Kr = EA / MBS`` (ABS fibre rope guidance, 2014, Sec. 3)."""
     return _finite("axial_stiffness", axial_stiffness) / _positive("break_strength", break_strength)
 
 
@@ -159,11 +164,17 @@ def dynamic_stiffness_linear_mean_load(
     mean_load: float,
     reference_mean_load: float = 50.0,
 ) -> float:
-    """Dynamic stiffness varying linearly with mean load.
+    """Dynamic stiffness interpolated linearly in mean load (simplified; calibrate it).
 
     ``Krd = Krd0 + (Krd_ref - Krd0) * Lm / Lm_ref`` - the linear form
     ``Krd = alpha + beta * Lm`` with the two constants given as stiffnesses at
     zero and at a reference mean load (both in percent of MBS by default).
+    The 50 % reference mean load is this helper's assumption. ABS fibre rope
+    guidance (2014) Sec. 3/4.1, Eq. (3.3), also includes the load amplitude
+    and period, and dropping them needs supporting data: this mean-load-only
+    form gives the same value at every amplitude and period (for example
+    ``(20, 30, 25)`` gives 20 + (30 - 20) * 25 / 50 = 25), so calibrate both
+    constants to test data for the rope and load range.
     """
     k0 = _finite("stiffness_at_zero", stiffness_at_zero)
     k_ref = _finite("stiffness_at_reference", stiffness_at_reference)
