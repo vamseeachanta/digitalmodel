@@ -1,6 +1,6 @@
 """Documented ``uv run --no-project`` commands that pull assetutilities still resolve (#6156).
 
-assetutilities v0.2.1 depends on ``wkhtmltopdf>=0.2``, and PyPI yanked 0.2, the only
+assetutilities (the v0.2.1 git tag and PyPI 0.1.0 alike) depends on ``wkhtmltopdf>=0.2``, and PyPI yanked 0.2, the only
 release. A fresh ``--no-project`` resolve then fails unless the command pins
 ``wkhtmltopdf==0.2`` exactly: an exact pin may select a yanked release (PEP 592).
 The locked project environment is not affected, since uv.lock already holds 0.2.
@@ -35,22 +35,40 @@ def _docstring_commands(path: Path) -> list[str]:
     return [" ".join(line.split()) for line in joined.splitlines() if "uv run --no-project" in line]
 
 
+def _installs_assetutilities(command: str) -> bool:
+    """assetutilities comes in directly, or as a dependency of digitalmodel itself."""
+    return "--no-project" in command and (
+        "assetutilities" in command or "--with-editable" in command
+        or re.search(r"--with \.(\s|$)", command) is not None)
+
+
 def _commands() -> list[tuple[str, str]]:
     found = [("AGENTS.md test_command", _agents_test_command())]
-    for path in sorted((ROOT / "scripts" / "oss_pilots").glob("*.py")):
+    paths = [ROOT / "README.md", ROOT / "Makefile",
+             *sorted((ROOT / "scripts" / "oss_pilots").glob("*.py"))]
+    for path in paths:
         rel = path.relative_to(ROOT).as_posix()
-        found += [(rel, command) for command in _docstring_commands(path)]
-    return [(name, command) for name, command in found
-            if "--no-project" in command and "assetutilities" in command]
+        found += [(f"{rel}#{i}", command) for i, command in enumerate(_docstring_commands(path))]
+    return [(name, command) for name, command in found if _installs_assetutilities(command)]
 
 
 COMMANDS = _commands()
 
 
-def test_the_agents_command_and_both_pilots_are_collected():
-    names = {name for name, _ in COMMANDS}
-    assert {"AGENTS.md test_command", "scripts/oss_pilots/fatpack_pilot.py",
-            "scripts/oss_pilots/flife_pilot.py"} <= names
+def test_every_known_command_is_collected():
+    files = {name.split("#")[0] for name, _ in COMMANDS}
+    assert {"AGENTS.md test_command", "README.md", "Makefile",
+            "scripts/oss_pilots/fatpack_pilot.py", "scripts/oss_pilots/flife_pilot.py"} <= files
+
+
+@pytest.mark.parametrize("command,expected", [
+    ("uv run --no-project --with . python x.py", True),
+    ("uv run --no-project --with-editable '.[test]' python -m pytest", True),
+    ("uv run --no-project --with pyyaml==6.0.2 python scripts/ci/fast_gate.py", False),
+    ("uv run --no-sources --with 'assetutilities @ git+x' python", False),
+])
+def test_selection_of_commands_that_install_assetutilities(command, expected):
+    assert _installs_assetutilities(command) is expected
 
 
 @pytest.mark.parametrize("name,command", COMMANDS, ids=[name for name, _ in COMMANDS])
