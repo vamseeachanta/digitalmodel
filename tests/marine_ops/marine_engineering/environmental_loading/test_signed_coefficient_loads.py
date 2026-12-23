@@ -114,11 +114,12 @@ def test_quadratic_speed_and_signed_moment(signed_database, explicit_geometry, s
                                     1000 * speed**2 / 2 * 700 * 120 * 0.5))
 
 
-@pytest.mark.parametrize("heading", [-45, 315, 405])
-def test_characterizes_current_even_heading_folding(signed_database, heading):
-    # Characterization of current behaviour, not a physical requirement; update if a signed port/starboard convention is adopted.
+@pytest.mark.parametrize("heading, sign", [(-45, -1), (315, -1), (405, 1)])
+def test_port_heading_mirrors_with_signed_lateral_terms(signed_database, heading, sign):
+    # Port headings mirror the starboard table: C_X keeps sign, C_Y and C_M flip (#5974).
     actual = signed_database.get_coefficients(heading, 20000)
-    assert (actual.CXw, actual.CYw, actual.CMw) == pytest.approx((-0.5, 0.75, -0.125))
+    assert (actual.CXw, actual.CYw, actual.CMw) == pytest.approx(
+        (-0.5, sign * 0.75, sign * -0.125))
 
 
 def test_existing_out_of_range_policy_warns_and_clamps():

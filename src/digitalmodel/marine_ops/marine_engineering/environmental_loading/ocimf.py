@@ -360,7 +360,7 @@ class OCIMFDatabase:
         Get interpolated coefficients for given heading and displacement.
 
         Args:
-            heading: Heading angle in degrees (0-180)
+            heading: Heading angle in degrees (any value; wrapped to 0-360)
             displacement: Vessel displacement in tonnes
             vessel_type: Optional vessel type filter
 
@@ -368,12 +368,17 @@ class OCIMFDatabase:
             OCIMFCoefficients object with interpolated values
 
         Note:
-            Heading is normalized to 0-180 degrees (port/starboard symmetry)
+            When the table only covers 0-180 degrees, a port heading h
+            (180-360 degrees) is read from the starboard heading 360 - h.
+            For a hull symmetric about its centreline the longitudinal
+            coefficients keep their sign and the transverse force and yaw
+            moment coefficients (CYw, CMw, CYc, CMc) change sign (#5974).
         """
-        # Normalize heading to 0-180 range (symmetry assumption)
-        heading_norm = heading % 360
-        if heading_norm > 180:
+        heading_norm = float(heading) % 360
+        lateral_sign = 1.0
+        if heading_norm > 180 and self.headings.max() <= 180:
             heading_norm = 360 - heading_norm
+            lateral_sign = -1.0
 
         # Check bounds
         if heading_norm < self.headings.min() or heading_norm > self.headings.max():
@@ -398,11 +403,11 @@ class OCIMFDatabase:
 
         return OCIMFCoefficients(
             CXw=coeffs['CXw'],
-            CYw=coeffs['CYw'],
-            CMw=coeffs['CMw'],
+            CYw=lateral_sign * coeffs['CYw'],
+            CMw=lateral_sign * coeffs['CMw'],
             CXc=coeffs['CXc'],
-            CYc=coeffs['CYc'],
-            CMc=coeffs['CMc'],
+            CYc=lateral_sign * coeffs['CYc'],
+            CMc=lateral_sign * coeffs['CMc'],
             heading=heading_norm,
             displacement=displacement
         )
