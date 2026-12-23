@@ -26,9 +26,13 @@ def _real_array(values: np.ndarray, name: str) -> np.ndarray:
 
     Casting complex to float drops the imaginary part with only a warning,
     so an imaginary NaN would pass the finiteness check that follows.
+    ``iscomplexobj`` reads only the dtype, so an object array is checked
+    element by element for complex scalars.
     """
     values = np.asarray(values)
-    if np.iscomplexobj(values):
+    if np.iscomplexobj(values) or (
+            values.dtype == object
+            and any(isinstance(v, (complex, np.complexfloating)) for v in values.flat)):
         raise ValueError(f"{name} must be real, not complex")
     return values.astype(float)
 

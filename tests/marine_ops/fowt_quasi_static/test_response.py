@@ -200,3 +200,35 @@ def test_wave_statistics_accepts_finite_complex_rao():
     # m2 = 0.5*(0.25+1)/2 = 0.3125
     assert result["m0"] == pytest.approx(0.5)
     assert result["m2"] == pytest.approx(0.3125)
+
+
+_OBJECT_COMPLEX_NAN = np.complex128(complex(1.0, NAN))
+
+
+@pytest.mark.parametrize("case", ["density", "omega", "spectrum"])
+def test_object_array_holding_complex_scalar_is_refused(case):
+    """Second read r2, point 1: an object array hides a complex scalar from
+    iscomplexobj, so the float cast dropped the imaginary NaN. Before the fix the
+    statistics returned m0 = 0.5, m2 = 0.3125, maximum = 2.685968 and the
+    spectrum about [0.00494478, 0.19616337], with only a ComplexWarning."""
+    from digitalmodel.marine_ops.fowt_quasi_static.response import spectrum, wave_statistics
+    w, u = np.array([0.5, 1.0]), np.ones(2)
+    f = np.array([0.5, _OBJECT_COMPLEX_NAN], dtype=object)
+    d = np.array([1.0, _OBJECT_COMPLEX_NAN], dtype=object)
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")  # a ComplexWarning means the cast ran first
+        with pytest.raises(ValueError, match="real"):
+            if case == "density":
+                wave_statistics(w, u, d, 10800.0)
+            elif case == "omega":
+                wave_statistics(f, u, u, 10800.0)
+            else:
+                spectrum(f, 2.0, 8.0, 3.3)
+
+
+def test_object_array_of_real_numbers_still_accepted():
+    from digitalmodel.marine_ops.fowt_quasi_static.response import wave_statistics
+    omega = np.array([0.5, 1.0], dtype=object)
+    result = wave_statistics(omega, np.ones(2), np.array([1.0, 1], dtype=object), 10800.0)
+    assert result["m0"] == pytest.approx(0.5)  # 0.5*(1+1)/2
+    assert result["m2"] == pytest.approx(0.3125)  # 0.5*(0.25+1)/2
