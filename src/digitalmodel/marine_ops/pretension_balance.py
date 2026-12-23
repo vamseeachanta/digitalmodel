@@ -20,14 +20,14 @@ The default solver is ``scipy.optimize`` (SLSQP, on variables scaled to order
 one). ``solver="gekko"`` runs the same problem in GEKKO with ``remote=False``;
 GEKKO is an optional install and is not a project dependency. Both see only
 the independent rows: directions with a singular value at or below 1e-12 of
-the largest are dropped. A dropped direction is round-off only if it lies
-within a proven bound on the matrix error (headings that are multiples of
-90 degrees give exact entries, so their bound is zero); the singular values
-are counted exactly in rational arithmetic, with rows and columns that have no
-error split off first so round-off elsewhere cannot hide an exact equation,
-and a real direction that was dropped makes the split indeterminate. Every answer is then
-checked: it must meet the equations and the first-order (KKT) optimality
-conditions. If the requested solver fails either check, the tensions are
+the largest are dropped. A dropped direction is accepted as round-off only
+when an upper bound on the rank of the true matrix, proven from exact facts
+about the supplied floats (exact entries for multiples of 90 degrees, exactly
+parallel headings, shared lines of action, rational arithmetic), equals the
+number of directions kept. Otherwise the dropped direction is real or
+unresolved, the split is indeterminate and no certificate is given. Every
+answer is then checked: it must meet the equations and the first-order (KKT)
+optimality conditions. If the requested solver fails either check, the tensions are
 recomputed exactly: bounded least squares (``lsq_linear``, BVLS) finds the
 smallest attainable unbalance, then an active-set step finds the tensions
 nearest the target that attain it. ``solver`` in the result names the method
@@ -50,22 +50,21 @@ from digitalmodel.marine_ops._checks import finite, finite_all, positive
 COLUMNS = ("x", "y", "heading_deg")
 _TOL = 1e-6  # relative equilibrium tolerance
 _RANK_TOL = 1e-12  # relative singular-value cutoff on the scaled rows
-_EPS = float(np.finfo(float).eps)
 _QUADRANT_COS = np.array([1.0, 0.0, -1.0, 0.0])
 _QUADRANT_SIN = np.array([0.0, 1.0, 0.0, -1.0])
 
 
 def _matrix(
     lines: Mapping[str, Sequence[float]],
-) -> tuple[np.ndarray, np.ndarray, float]:
-    """Return the equilibrium matrix (kN, kN, kN.m rows), its error bound and L (m).
+) -> tuple[np.ndarray, float, tuple[np.ndarray, ...]]:
+    """Return the equilibrium matrix (kN, kN, kN.m rows), L (m) and geometry.
+
+    The geometry is ``(exact, x, y, deg)``: the mask of exact columns, the
+    fairleads and the reduced headings, for ``_RankBound``.
 
     Headings are reduced with ``fmod(h, 360)`` (exact). Multiples of 90 deg
-    get exact cosines and sines, so their columns are exact and their error
-    bound is zero. Otherwise each trigonometric value is within
-    ``4 eps (1 + |rad|)`` of the true one (radian conversion and a few-ulp
-    library sine), and the moment ``x s - y c`` adds the propagated error
-    plus ``3 eps (|x s| + |y c|)`` for its two products and subtraction.
+    get exact cosines and sines; their moment ``x s - y c`` is then one exact
+    product, so the whole column is exact (``True`` in the mask).
     """
     for key in COLUMNS:
         if key not in lines:
@@ -85,14 +84,8 @@ def _matrix(
     c = np.where(exact, _QUADRANT_COS[k], np.cos(rad))
     s = np.where(exact, _QUADRANT_SIN[k], np.sin(rad))
     moment = x * s - y * c  # exact when one of c, s is 0 and the other +-1
-    e_trig = np.where(exact, 0.0, 4.0 * _EPS * (1.0 + np.abs(rad)))
-    e_moment = np.where(
-        exact,
-        0.0,
-        (np.abs(x) + np.abs(y)) * e_trig + 3.0 * _EPS * (np.abs(x * s) + np.abs(y * c)),
-    )
     lever = max(1.0, float(np.max(np.hypot(x, y))))
-    return np.vstack([c, s, moment]), np.vstack([e_trig, e_trig, e_moment]), lever
+    return np.vstack([c, s, moment]), lever, (exact, x, y, deg)
 
 
 def _rank(vectors: list[list[Fraction]]) -> int:
@@ -112,195 +105,96 @@ def _rank(vectors: list[list[Fraction]]) -> int:
     return rank
 
 
-def _basis(vectors: list[list[Fraction]]) -> list[int]:
-    """Indices of a maximal independent subset of ``vectors`` (greedy, exact)."""
-    keep: list[int] = []
-    for i in range(len(vectors)):
-        if _rank([vectors[k] for k in keep + [i]]) > len(keep):
-            keep.append(i)
-    return keep
+def _cross_zero(u: Fraction, v: Fraction, cls: Fraction) -> bool:
+    """True only if ``u sin h - v cos h`` is exactly zero for heading class ``cls``.
 
-
-def _inverse(m: list[list[Fraction]]) -> list[list[Fraction]]:
-    """Exact inverse of a nonsingular rational matrix (Gauss-Jordan)."""
-    k = len(m)
-    aug = [
-        list(row) + [Fraction(int(i == j)) for j in range(k)] for i, row in enumerate(m)
-    ]
-    for j in range(k):
-        piv = next(i for i in range(j, k) if aug[i][j] != 0)
-        aug[j], aug[piv] = aug[piv], aug[j]
-        p = aug[j][j]
-        aug[j] = [v / p for v in aug[j]]
-        for i in range(k):
-            if i != j and aug[i][j] != 0:
-                f = aug[i][j]
-                aug[i] = [a - f * b for a, b in zip(aug[i], aug[j])]
-    return [row[k:] for row in aug]
-
-
-def _above(g: list[list[Fraction]], tau: Fraction) -> int:
-    """Eigenvalues of the symmetric rational matrix ``g`` (size <= 3) above ``tau``.
-
-    ``g`` is padded to 3 x 3 with zeros; the positive roots of the
-    characteristic polynomial of ``g - tau I`` are counted by Descartes' rule
-    of signs, which is exact because all roots of a symmetric matrix's
-    characteristic polynomial are real (zero coefficients are skipped).
+    ``cls`` is the heading modulo 180 deg. At 0 and 90 the sine and cosine
+    are 0 and +-1; at 45 they are equal and at 135 opposite. Any other
+    heading proves zero only for ``u = v = 0``.
     """
-    k = len(g)
-    h = [
-        [g[i][j] if i < k and j < k else Fraction(0) for j in range(3)]
-        for i in range(3)
-    ]
-    for i in range(3):
-        h[i][i] -= tau
-    c1 = h[0][0] + h[1][1] + h[2][2]
-    c2 = (
-        h[0][0] * h[1][1]
-        - h[0][1] * h[1][0]
-        + h[0][0] * h[2][2]
-        - h[0][2] * h[2][0]
-        + h[1][1] * h[2][2]
-        - h[1][2] * h[2][1]
-    )
-    c3 = (
-        h[0][0] * (h[1][1] * h[2][2] - h[1][2] * h[2][1])
-        - h[0][1] * (h[1][0] * h[2][2] - h[1][2] * h[2][0])
-        + h[0][2] * (h[1][0] * h[2][1] - h[1][1] * h[2][0])
-    )
-    signs = [v > 0 for v in (Fraction(1), -c1, c2, -c3) if v != 0]
-    return sum(a != b for a, b in zip(signs, signs[1:]))
+    if cls == 0:
+        return v == 0
+    if cls == 90:
+        return u == 0
+    if cls == 45:
+        return u == v
+    if cls == 135:
+        return u == -v
+    return u == 0 and v == 0
 
 
-class _ExactRank:
-    """Proven lower bound on the rank of the true scaled equilibrium matrix.
+class _RankBound:
+    """Proven upper bound on the rank of the true equilibrium matrix.
 
-    The float matrix ``A`` (rows scaled exactly by ``(1, 1, 1/L)``) differs
-    from the true one by at most ``E`` entrywise. All arithmetic here is in
-    rational numbers on the float values, so every count is exact. Three
-    lower bounds are taken and the largest is used:
+    The float SVD drops directions below the cutoff. A dropped direction is
+    round-off only if the true matrix has no more independent directions
+    than were kept; a lower bound on the true rank cannot show that, since
+    any matrix near a deficient one is also near a full-rank one. So the
+    check needs an upper bound, and it uses only exact facts about the
+    supplied floats (rational arithmetic, no trigonometric error estimate):
 
-    - plain: by Weyl's inequality a true singular value is at least the
-      float one minus ``|E|_F``; count Gram eigenvalues above ``|E|_F^2``;
-    - exact rows: rows with zero error ``R`` contribute their exact rank,
-      plus the count for the other rows projected off their row space
-      (Schur complement of the Gram matrix), against those rows' ``|E|_F``;
-    - exact columns: columns with zero error ``C`` contribute their exact
-      rank, plus the count for the other columns projected off their span,
-      against those columns' ``|E|_F``.
+    - columns whose headings are multiples of 90 deg are exact, so a set of
+      such columns has its exact rational rank;
+    - headings that differ by a multiple of 180 deg (exactly) are parallel:
+      the force rows have rank at most the number of such classes (and 2);
+    - two lines that are parallel and whose fairlead offset lies along the
+      line (proved exactly: see ``_cross_zero``) share one line of action,
+      so their true columns are equal up to sign;
+    - the yaw row is zero when every line of action provably passes
+      through the origin.
 
-    A projection has norm at most 1, so the split bounds are valid; they keep
-    an exact equation (e.g. a yaw row or column with zero error) from being
-    hidden by round-off in unrelated entries. When the bound exceeds the rank
-    kept after the cutoff, a real equation was dropped.
+    The bound is the smallest of: the exact rank (all columns exact), the
+    number of lines of action, the force bound plus the yaw bound, and 3.
     """
 
-    def __init__(self, a: np.ndarray, err: np.ndarray, lever: float) -> None:
-        scale = (Fraction(1), Fraction(1), 1 / Fraction(lever))
-        self._cols = [
-            [Fraction(float(v)) * w for v, w in zip(col, scale)] for col in a.T
-        ]
-        self._errs = [
-            [Fraction(float(e)) * w for e, w in zip(col, scale)] for col in err.T
-        ]
+    def __init__(self, a: np.ndarray, geometry: tuple[np.ndarray, ...]) -> None:
+        exact, lines_x, lines_y, deg = geometry
+        self._cols = [[Fraction(float(v)) for v in col] for col in a.T]
+        self._exact = np.asarray(exact, dtype=bool)
+        self._x = [Fraction(float(v)) for v in lines_x]
+        self._y = [Fraction(float(v)) for v in lines_y]
+        self._cls = [Fraction(float(v)) % 180 for v in deg]
         self._cache: dict[bytes, int] = {}
 
-    def count(self, mask: np.ndarray) -> int:
-        """Proven lower bound on the rank of the columns in ``mask``."""
-        key = np.asarray(mask, dtype=bool).tobytes()
+    def upper(self, mask: np.ndarray) -> int:
+        """Proven upper bound on the true rank of the columns in ``mask``."""
+        mask = np.asarray(mask, dtype=bool)
+        key = mask.tobytes()
         if key not in self._cache:
-            idx = [int(i) for i in np.flatnonzero(mask)]
-            self._cache[key] = max(
-                self._plain(idx), self._exact_rows(idx), self._exact_cols(idx)
-            )
+            self._cache[key] = self._upper([int(i) for i in np.flatnonzero(mask)])
         return self._cache[key]
 
-    def _gram(self, idx: list[int]) -> list[list[Fraction]]:
-        cols = [self._cols[j] for j in idx]
-        return [
-            [sum((c[r] * c[q] for c in cols), Fraction(0)) for q in range(3)]
-            for r in range(3)
-        ]
-
-    def _tau(self, idx: list[int], rows: list[int]) -> Fraction:
-        return sum((self._errs[j][r] ** 2 for j in idx for r in rows), Fraction(0))
-
-    def _plain(self, idx: list[int]) -> int:
-        return _above(self._gram(idx), self._tau(idx, [0, 1, 2]))
-
-    def _exact_rows(self, idx: list[int]) -> int:
-        exact = [r for r in range(3) if all(self._errs[j][r] == 0 for j in idx)]
-        if not exact or not idx:
+    def _upper(self, idx: list[int]) -> int:
+        if not idx:
             return 0
-        vecs = [[self._cols[j][r] for j in idx] for r in exact]
-        base = [exact[i] for i in _basis(vecs)]
-        rest = [r for r in range(3) if r not in base]
-        if not base or not rest:
-            return len(base)
-        k = self._gram(idx)
-        kbb_inv = _inverse([[k[r][q] for q in base] for r in base])
-        schur = [
-            [
-                k[r][q]
-                - sum(
-                    (
-                        k[r][base[i]] * kbb_inv[i][m] * k[base[m]][q]
-                        for i in range(len(base))
-                        for m in range(len(base))
-                    ),
-                    Fraction(0),
+        if all(self._exact[j] for j in idx):
+            return _rank([self._cols[j] for j in idx])
+        reps: list[int] = []  # one line per line of action
+        for j in idx:
+            if not any(
+                self._cls[j] == self._cls[r]
+                and _cross_zero(
+                    self._x[j] - self._x[r], self._y[j] - self._y[r], self._cls[j]
                 )
-                for q in rest
-            ]
-            for r in rest
-        ]
-        return len(base) + _above(schur, self._tau(idx, rest))
-
-    def _exact_cols(self, idx: list[int]) -> int:
-        exact = [j for j in idx if all(e == 0 for e in self._errs[j])]
-        if not exact:
-            return 0
-        base = [exact[i] for i in _basis([self._cols[j] for j in exact])]
-        rest = [j for j in idx if j not in base]
-        if not rest or len(base) == 3:
-            return len(base)
-        b = [self._cols[j] for j in base]
-        btb_inv = _inverse(
-            [[sum((u[r] * v[r] for r in range(3)), Fraction(0)) for v in b] for u in b]
-        )
-        q = [
-            [
-                Fraction(int(r == s))
-                - sum(
-                    (
-                        b[i][r] * btb_inv[i][m] * b[m][s]
-                        for i in range(len(b))
-                        for m in range(len(b))
-                    ),
-                    Fraction(0),
-                )
-                for s in range(3)
-            ]
-            for r in range(3)
-        ]
-        g = self._gram(rest)
-        qg = [
-            [sum((q[r][t] * g[t][s] for t in range(3)), Fraction(0)) for s in range(3)]
-            for r in range(3)
-        ]
-        qgq = [
-            [sum((qg[r][t] * q[t][s] for t in range(3)), Fraction(0)) for s in range(3)]
-            for r in range(3)
-        ]
-        return len(base) + _above(qgq, self._tau(rest, [0, 1, 2]))
+                for r in reps
+            ):
+                reps.append(j)
+        classes = len({self._cls[j] for j in idx})
+        yaw = any(not _cross_zero(self._x[r], self._y[r], self._cls[r]) for r in reps)
+        return min(3, len(reps), min(2, classes) + int(yaw))
 
     def lost(self, mask: np.ndarray, kept: int) -> bool:
-        """True when the columns in ``mask`` have more real directions than ``kept``."""
-        return kept < 3 and self.count(mask) > kept
+        """True unless the columns in ``mask`` provably have only ``kept`` directions.
+
+        ``True`` covers both a real equation that was dropped and one whose
+        independence cannot be resolved from the supplied floats; either way
+        the dropped direction may decide the split.
+        """
+        return self.upper(mask) > kept
 
 
 def _independent_rows(
-    a: np.ndarray, exact: _ExactRank
+    a: np.ndarray, exact: _RankBound
 ) -> tuple[np.ndarray, float, bool]:
     """Orthonormal basis of the row space of the scaled rows ``a`` (all kN).
 
@@ -308,9 +202,9 @@ def _independent_rows(
     largest are dropped; a moment arm that differs by 2**-26 m on a 100 m
     lever (relative 3.7e-11) is kept. Returns the basis, the absolute cutoff
     (for the pseudo-inverses of the exact retry) and whether the drop was
-    clean: ``False`` when ``exact`` proves that a dropped direction is above
-    round-off, so a real but unresolvable equation was discarded and the
-    answer is indeterminate.
+    clean: ``False`` unless ``exact`` proves that the true matrix has no
+    more directions than were kept; a dropped direction that is real, or
+    whose independence is unresolved, makes the answer indeterminate.
     """
     u, s, _ = np.linalg.svd(a, full_matrices=False)
     s0 = max(float(s[0]), 1.0)
@@ -387,8 +281,9 @@ def _stationary(t, a, target, t_min, t_max, cut, tol, exact) -> bool:
     the remaining bound multipliers must have the right sign: at least
     ``-tol`` at the lower bound and at most ``tol`` at the upper bound (kN).
     The problem is convex, so a point that passes and satisfies the equations
-    is the minimum. If the cutoff drops a real direction of the free columns
-    (``exact``), the multipliers cannot be established and the check fails.
+    is the minimum. Unless ``exact`` proves that the cutoff dropped only
+    round-off from the free columns, the multipliers cannot be established
+    and the check fails.
     """
     lo = t <= t_min + tol
     hi = t >= t_max - tol
@@ -413,10 +308,10 @@ def _nearest(a, t0, target, t_min, t_max, cut, tol, exact):
     lines toward the target inside the null space of their columns, up to the
     first bound reached. When no step is possible, the bound multiplier with
     the wrong sign is released. Returns ``(T, converged)``; ``converged``
-    means the KKT conditions hold at ``T`` (so ``T`` is optimal). If the
-    cutoff would drop a real direction of the free columns (``exact``), a
-    step could change an equation that decides the split, so the method
-    stops unconverged and the caller keeps the attained balance.
+    means the KKT conditions hold at ``T`` (so ``T`` is optimal). Unless
+    ``exact`` proves that the cutoff drops only round-off from the free
+    columns, a step could change an equation that decides the split, so the
+    method stops unconverged and the caller keeps the attained balance.
     """
     n = t0.size
     t = np.clip(t0.astype(float), t_min, t_max)
@@ -487,10 +382,10 @@ def balance_pretension(
       ``t_min == t_max``;
     - ``rank``: number of independent equilibrium directions kept (0 when
       ``t_min == t_max``);
-    - ``determinate``: False when an equilibrium direction proven above
-      round-off but below the 1e-12 relative cutoff was dropped (e.g. two
-      moment arms differing by 3e-10 m, or by 2**-46 m with exact headings,
-      on a 100 m lever); ``optimal`` is then False;
+    - ``determinate``: False when a direction below the 1e-12 relative
+      cutoff was dropped and is not proven to be round-off (e.g. two moment
+      arms differing by 3e-10 m on a 100 m lever, or a 2**-42 m arm on a
+      60 deg line); ``optimal`` is then False;
     - ``seconds``: solve wall time.
     """
     if solver not in ("scipy", "gekko"):
@@ -506,7 +401,7 @@ def balance_pretension(
         raise ValueError("load must be (Fx, Fy, Mz)")
     finite_all("load", load_v)
 
-    a_full, err, lever = _matrix(lines)
+    a_full, lever, geometry = _matrix(lines)
     n = a_full.shape[1]
     scale = np.array([1.0, 1.0, 1.0 / lever])
     a_s, b_s = a_full * scale[:, None], -load_v * scale  # all rows in kN
@@ -528,7 +423,7 @@ def balance_pretension(
         # Only one tension vector is allowed; evaluate it directly.
         tension, used, optimal = np.full(n, t_min), "fixed", True
     else:
-        exact = _ExactRank(a_full, err, lever)
+        exact = _RankBound(a_full, geometry)
         basis, cut, determinate = _independent_rows(a_s, exact)
         rank = basis.shape[1]
         a_r, b_r = basis.T @ a_s, basis.T @ b_s

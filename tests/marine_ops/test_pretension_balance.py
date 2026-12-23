@@ -356,8 +356,11 @@ def test_round_off_rows_are_not_flagged(lines):
 
 # After-merge read of #5954, point 1: line 3 at its lower bound leaves the
 # free columns (1, 0, 0) and (1, 0, -d/L), singular value about d/(L sqrt 2).
-# Surge T1 + T2 - T3 = 300 and yaw d T2 + 100 T3 = 100 d with T3 >= 0 give
-# T3 = 0, T2 = 100, T1 = 200 (exact balance). [150, 150, 0] leaves 50 d kN.m.
+# Surge T1 + T2 - T3 = 300 and yaw d T2 + 100 T3 = 100 d balance exactly for
+# every T3 = t in [0, d]: T2 = 100 - 100 t / d, T1 = 200 + (1 + 100 / d) t.
+# The squared distance to the 50 kN target has slope 200 + 20000 / d > 0 at
+# t = 0, so the nearest balance is [200, 100, 0] (not the only one).
+# [150, 150, 0] leaves 50 d kN.m.
 POINT1 = {"x": [0, 0, 0], "y": [0, 2.0**-33, -100], "heading_deg": [0, 0, 180]}
 POINT1_LOAD = (-300, 0, 100 * 2.0**-33)
 
@@ -435,14 +438,17 @@ def test_exact_yaw_column_not_hidden_by_oblique_force_error(int_type):
         assert out["determinate"] is False
 
 
-def test_exact_yaw_column_rank_check_and_active_set():
+def _bound(lines):
     from digitalmodel.marine_ops import pretension_balance as pb
 
-    a, err, lever = pb._matrix(YAW2)
-    exact = pb._ExactRank(a, err, lever)
-    every = np.ones(4, dtype=bool)
-    assert exact.count(every) == 3  # sway, surge and the exact yaw equation
+    a, lever, geometry = pb._matrix(lines)
     a_s = a * np.array([1.0, 1.0, 1.0 / lever])[:, None]
+    return pb, a_s, pb._RankBound(a, geometry)
+
+
+def test_exact_yaw_column_rank_check_and_active_set():
+    pb, a_s, exact = _bound(YAW2)
+    assert exact.upper(np.ones(4, dtype=bool)) == 3  # surge, sway and yaw
     _, cut, clean = pb._independent_rows(a_s, exact)
     assert clean is False
     # The active set, started from the exact balance, must not certify the
@@ -455,17 +461,66 @@ def test_exact_yaw_column_rank_check_and_active_set():
     )
 
 
-def test_exact_rank_count_is_a_lower_bound_on_rank():
-    # Exact layouts: the count equals the exact rank (OPPOSED rank 1; two
-    # parallel x-axis lines with different y rank 2).
-    from digitalmodel.marine_ops import pretension_balance as pb
-
-    for lines, rank in [
-        (OPPOSED, 1),
+@pytest.mark.parametrize(
+    "lines, rank",
+    [
+        (OPPOSED, 1),  # exact: rank 1
         ({"x": [0, 0], "y": [100, 100 + 2.0**-46], "heading_deg": [0, 0]}, 2),
-    ]:
-        a, err, lever = pb._matrix(lines)
-        assert pb._ExactRank(a, err, lever).count(np.ones(2, dtype=bool)) == rank
+        # 45 and 225 deg are parallel, both lines pass through the origin.
+        ({"x": [10, -10], "y": [10, -10], "heading_deg": [45, 225]}, 1),
+        # One line of action at 45 deg (offset (10, 10) along it), off the origin.
+        ({"x": [0, 10], "y": [10, 20], "heading_deg": [45, 45]}, 1),
+        # Parallel at 30 deg through two different points: no proof of rank 1.
+        ({"x": [0, 1], "y": [0, 0], "heading_deg": [30, 30]}, 2),
+    ],
+)
+def test_rank_upper_bound(lines, rank):
+    _, _, exact = _bound(lines)
+    assert exact.upper(np.ones(2, dtype=bool)) == rank
+
+
+# Fix round 3, point 1: only line 2 (60 deg at (0, d)) supplies yaw. Its arm
+# is -d cos 60 = -d/2, so yaw gives -d T2 / 2 + 50 d = 0 and T2 = 100 kN;
+# sway (sin 60 T2 - sin 60 T3 = 0) gives T3 = T2 and surge
+# (-T1 + cos 60 (T2 + T3) = 0) gives T1 = 100 kN. The unique balance in
+# 50..500 kN is [100, 100, 100]. Three 150s leave 25 d = 5.684e-12 kN.m,
+# within the 0.015 kN.m tolerance but not the attainable zero. The smallest
+# singular value (about d / (200 sqrt 3) = 6.6e-16) is below the cutoff and
+# the lower bounds could not see the yaw row, so the old code certified 150s.
+YAW3_D = 2.0**-42
+YAW3 = {"x": [100, 0, 0], "y": [0, YAW3_D, 0], "heading_deg": [180, 60, -60]}
+YAW3_LOAD = (0, 0, 50 * YAW3_D)
+
+
+@pytest.mark.parametrize("int_type", [None, np.int32, np.int64])
+def test_angled_yaw_line_is_not_certified_away(int_type):
+    lines = dict(YAW3)
+    if int_type is not None:
+        lines["x"] = np.asarray(lines["x"], dtype=int_type)
+        lines["heading_deg"] = np.asarray(lines["heading_deg"], dtype=int_type)
+    out = balance_pretension(lines, 150, 50, 500, YAW3_LOAD)
+    assert out["rank"] == 2
+    assert out["determinate"] is False and out["optimal"] is False
+    assert out["tension"] != pytest.approx([150.0] * 3, abs=1e-3)
+    assert out["moment_residual"] < 1e-20  # BVLS attains the zero
+    assert out["tension"] == pytest.approx([100.0] * 3, abs=1e-6)
+
+
+def test_angled_yaw_line_internal_checks():
+    pb, a_s, exact = _bound(YAW3)
+    every = np.ones(3, dtype=bool)
+    assert exact.upper(every) == 3
+    _, cut, clean = pb._independent_rows(a_s, exact)
+    assert clean is False
+    tol = 5e-4  # 1e-6 * max(1, 150, 500) kN
+    assert (
+        pb._stationary(np.full(3, 150.0), a_s, 150, 50, 500, cut, tol, exact) is False
+    )
+    t, converged = pb._nearest(
+        a_s, np.full(3, 100.0), 150.0, 50.0, 500.0, cut, tol, exact
+    )
+    assert converged is False
+    assert t == pytest.approx([100.0] * 3, abs=1e-9)  # the attained balance is kept
 
 
 # Fix round 2, point 2: with load 30000 + 100 d at d = 2**-46 the increment
