@@ -40,7 +40,6 @@ KNOWN_GAPS: dict[str, str] = {
     "snapback-nan-elongation-refused": "#6028: NaN elongation passes the <= 0 guard",
     "snapback-negative-load-refused": "#6028: a compressive load returns positive energy",
     "seabed-pressure-nan-surface-refused": "#6029: surface pressure is not validated",
-    "weight-buildup-numpy-int-density": "#6030: Pipe refuses NumPy integer scalars",
     "seabed-ppg-to-kg-m3-exact-definition":
         "#6147: PPG_TO_KG_M3 = 119.826426627972, exact 119.826427316897 (rel -5.75e-9)",
 }
