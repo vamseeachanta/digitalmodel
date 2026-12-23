@@ -198,7 +198,7 @@ values:
     document: api-rp-2a-wsd
     clause: "Sec. 2.3.1b(7) unshielded circular members, smooth"
     clause_status: to verify
-    assumed: "not confirmed in the 23 Dec 2026 multi-source check: value confirmed (BOEMRE TA&R 677; CSI SAP2000), sub-item not public; docs/standards/code-provision-source-check-pipelines-risers-hydro-mooring.yaml (wave.api2a.cd_smooth)"
+    assumed: "not confirmed in the 23 Dec 2026 multi-source check: value and surface confirmed (BOEMRE TA&R 677; BSEE TAP 258 Sec. 5.2, 20th edition; CSI SAP2000 for the numbers only, both rows labelled smooth), 21st-edition sub-item not public; docs/standards/code-provision-source-check-pipelines-risers-hydro-mooring.yaml (wave.api2a.cd_smooth)"
     meaning: "drag coefficient, smooth"
   api2a.cd.rough:
     value: 1.05
@@ -206,7 +206,7 @@ values:
     document: api-rp-2a-wsd
     clause: "Sec. 2.3.1b(7) unshielded circular members, rough"
     clause_status: to verify
-    assumed: "not confirmed in the 23 Dec 2026 multi-source check: value confirmed (BOEMRE TA&R 677; CSI SAP2000), sub-item not public; docs/standards/code-provision-source-check-pipelines-risers-hydro-mooring.yaml (wave.api2a.cd_rough)"
+    assumed: "not confirmed in the 23 Dec 2026 multi-source check: value and surface confirmed (BOEMRE TA&R 677; BSEE TAP 258 Sec. 5.2, 20th edition; CSI SAP2000 for the numbers only, both rows labelled smooth), 21st-edition sub-item not public; docs/standards/code-provision-source-check-pipelines-risers-hydro-mooring.yaml (wave.api2a.cd_rough)"
     meaning: "drag coefficient, rough"
   api2a.cm.smooth:
     value: 1.6
@@ -214,7 +214,7 @@ values:
     document: api-rp-2a-wsd
     clause: "Sec. 2.3.1b(7) unshielded circular members, smooth"
     clause_status: to verify
-    assumed: "not confirmed in the 23 Dec 2026 multi-source check: value confirmed (BOEMRE TA&R 677; CSI SAP2000), sub-item not public; docs/standards/code-provision-source-check-pipelines-risers-hydro-mooring.yaml (wave.api2a.cm_smooth)"
+    assumed: "not confirmed in the 23 Dec 2026 multi-source check: value and surface confirmed (BOEMRE TA&R 677; BSEE TAP 258 Sec. 5.2, 20th edition; CSI SAP2000 for the numbers only, both rows labelled smooth), 21st-edition sub-item not public; docs/standards/code-provision-source-check-pipelines-risers-hydro-mooring.yaml (wave.api2a.cm_smooth)"
     meaning: "inertia coefficient, smooth"
   api2a.cm.rough:
     value: 1.2
@@ -222,7 +222,7 @@ values:
     document: api-rp-2a-wsd
     clause: "Sec. 2.3.1b(7) unshielded circular members, rough"
     clause_status: to verify
-    assumed: "not confirmed in the 23 Dec 2026 multi-source check: value confirmed (BOEMRE TA&R 677; CSI SAP2000), sub-item not public; docs/standards/code-provision-source-check-pipelines-risers-hydro-mooring.yaml (wave.api2a.cm_rough)"
+    assumed: "not confirmed in the 23 Dec 2026 multi-source check: value and surface confirmed (BOEMRE TA&R 677; BSEE TAP 258 Sec. 5.2, 20th edition; CSI SAP2000 for the numbers only, both rows labelled smooth), 21st-edition sub-item not public; docs/standards/code-provision-source-check-pipelines-risers-hydro-mooring.yaml (wave.api2a.cm_rough)"
     meaning: "inertia coefficient, rough"
   api2a.coeff.kc_adjustment:
     value: null

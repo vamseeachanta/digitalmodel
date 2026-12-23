@@ -38,7 +38,7 @@ meta:
   observed_on: "2026-12-23"
   scope: pipelines, risers, VIV, wind, hydrodynamics, mooring, marine operations
   part: 2 of 2
-  counts: {provisions: 52, confirmed: 7, issue: 5, assumed: 40}
+  counts: {provisions: 52, confirmed: 6, issue: 4, assumed: 42}
   not_covered: >-
     The four records of docs/standards/hydrodynamics-edition-verification.yaml
     other than DNV-OS-E301 and DNV-OS-C301 (IMO MODU Code, ABS air gap
@@ -60,6 +60,14 @@ common_sources:
     publisher: "Computers and Structures, Inc."
     url: "https://docs.csiamerica.com/help-files/sap/Menus/Define/Load_Pattern/Wave_Load/Drag_and_Inertia_Coefficients_Form.htm"
     kind: software-vendor
+    seen: opened
+  bsee_tap_258: &bsee_tap_258
+    title: "Benchmark Ultimate Strength Analysis - Sample Application of API RP 2A, Section 17 (TAP 258), September 1997"
+    publisher: "MMS / BSEE TAP (report by PMB Engineering for API and MMS)"
+    year: 1997
+    url: "https://www.bsee.gov/sites/bsee.gov/files/tap-technical-assessment-program/258aa.pdf"
+    locator: "Sec. 5.2, p. 5-2 (PDF p. 121): smooth tubular Cd 0.65, Cm 1.6; rough tubular Cd 1.05, Cm 1.2, from Section 2 (2.3.1b7) of API RP 2A 20th edition, for Um*Tapp/D >= 30"
+    kind: regulator
     seen: opened
   dnv_c205_2010: &dnv_c205_2010
     title: "DNV-RP-C205 Environmental conditions and environmental loads, October 2010"
@@ -142,9 +150,10 @@ provisions:
     key: api2a.cd.smooth
     provision: "API RP 2A-WSD 21st edition, Sec. 2.3.1b(7): Cd 0.65 smooth"
     verdict: assumed
-    finding: "Value confirmed by two sources (BOEMRE 677 Table 2-11: API 2.3.1 smooth Cd 0.65, same in ISO 19902 9.5.2 and NORSOK N-003; CSI SAP2000 API defaults). The sub-item (7) of 2.3.1b is not shown by any public source. Edition: 30 CFR 250.198 lists the 21st edition, Dec 2000, Supplements 1 (Dec 2002), 2 (Sept 2005), 3 (Oct 2007); the current CFR cites the 22nd edition (Nov 2014, reaffirmed Sept 2020), where Section 5 replaces Section 2 (BSEE 2014 workshop slides)."
+    finding: "Value and surface confirmed by two sources: BOEMRE 677 Table 2-11 (API 2.3.1 smooth Cd 0.65 and rough 1.05, same in ISO 19902 9.5.2 and NORSOK N-003) and BSEE TAP 258 Sec. 5.2 (smooth 0.65/1.6 and rough 1.05/1.2 from API RP 2A 20th edition 2.3.1b7). CSI SAP2000 gives the same two numeric pairs but labels both rows 'Smooth' and separates them by elevation (above / at or below high tide), so it supports the numbers only, not the smooth/rough assignment. The 21st-edition sub-item (7) of 2.3.1b is not shown by any public source. Edition: 30 CFR 250.198 lists the 21st edition, Dec 2000, Supplements 1 (Dec 2002), 2 (Sept 2005), 3 (Oct 2007); the current CFR cites the 22nd edition (Nov 2014, reaffirmed Sept 2020), where Section 5 replaces Section 2 (BSEE 2014 workshop slides)."
     sources:
       - *boemre_677
+      - *bsee_tap_258
       - *csi_sap2000
       - {title: "Future Editions of API RP 2A (2014 standards workshop)", publisher: BSEE, year: 2014, url: "https://www.bsee.gov/sites/bsee.gov/files/bsee-interim-document/reports/7-structures-ferrel-zwerneman.pdf", locator: "22nd edition Section 5 = 21st edition Section 2", kind: regulator, seen: opened}
     tried: "BSEE TAP 052, 204, 258, 549, 578 (scans or no hit); OnePetro and TRID refused automated access; Gudmestad and Moe, Marine Structures 9 (1996) seen in search only"
@@ -153,8 +162,8 @@ provisions:
     key: api2a.cd.rough
     provision: "API RP 2A-WSD 21st edition, Sec. 2.3.1b(7): Cd 1.05 rough"
     verdict: assumed
-    finding: "Value confirmed by BOEMRE 677 and CSI SAP2000 (as current.api2a.cd_smooth); sub-item (7) not shown publicly."
-    sources: [*boemre_677, *csi_sap2000]
+    finding: "Value and rough-surface assignment confirmed by BOEMRE 677 and BSEE TAP 258 Sec. 5.2 (20th edition), as current.api2a.cd_smooth; CSI SAP2000 labels both rows 'Smooth', so it is cited for the numbers only; the 21st-edition sub-item (7) is not shown publicly."
+    sources: [*boemre_677, *bsee_tap_258, *csi_sap2000]
     tried: "as current.api2a.cd_smooth"
   - id: current.api2a.profile_rule
     file: src/digitalmodel/current_loads/data/current_basis_register.yml
@@ -339,32 +348,32 @@ provisions:
     key: api2a.cd.smooth
     provision: "API RP 2A-WSD 2.3.1b(7) Cd 0.65 smooth"
     verdict: assumed
-    finding: "As current.api2a.cd_smooth: value confirmed by BOEMRE 677 and CSI SAP2000; sub-item not public."
-    sources: [*boemre_677, *csi_sap2000]
+    finding: "As current.api2a.cd_smooth: value and surface confirmed by BOEMRE 677 and BSEE TAP 258 Sec. 5.2 (20th edition); CSI SAP2000 labels both rows 'Smooth' (numbers only); 21st-edition sub-item not public."
+    sources: [*boemre_677, *bsee_tap_258, *csi_sap2000]
     tried: "as current.api2a.cd_smooth"
   - id: wave.api2a.cd_rough
     file: src/digitalmodel/wave_loads/data/wave_basis_register.yml
     key: api2a.cd.rough
     provision: "API RP 2A-WSD 2.3.1b(7) Cd 1.05 rough"
     verdict: assumed
-    finding: "As current.api2a.cd_rough."
-    sources: [*boemre_677, *csi_sap2000]
+    finding: "As current.api2a.cd_rough: BOEMRE 677 and BSEE TAP 258 Sec. 5.2 (20th edition) pair 1.05 with rough; CSI SAP2000 labels both rows 'Smooth' (numbers only); 21st-edition sub-item not public."
+    sources: [*boemre_677, *bsee_tap_258, *csi_sap2000]
     tried: "as current.api2a.cd_smooth"
   - id: wave.api2a.cm_smooth
     file: src/digitalmodel/wave_loads/data/wave_basis_register.yml
     key: api2a.cm.smooth
     provision: "API RP 2A-WSD 2.3.1b(7) Cm 1.6 smooth"
     verdict: assumed
-    finding: "Value confirmed by BOEMRE 677 (API 2.3.1, for UmoTapp/D > 30) and CSI SAP2000; sub-item not public."
-    sources: [*boemre_677, *csi_sap2000]
+    finding: "Value and surface confirmed by BOEMRE 677 (API 2.3.1, for UmoTapp/D > 30) and BSEE TAP 258 Sec. 5.2 (smooth 1.6, 20th edition); CSI SAP2000 labels both rows 'Smooth' (numbers only); 21st-edition sub-item not public."
+    sources: [*boemre_677, *bsee_tap_258, *csi_sap2000]
     tried: "as current.api2a.cd_smooth"
   - id: wave.api2a.cm_rough
     file: src/digitalmodel/wave_loads/data/wave_basis_register.yml
     key: api2a.cm.rough
     provision: "API RP 2A-WSD 2.3.1b(7) Cm 1.2 rough"
     verdict: assumed
-    finding: "Value confirmed by BOEMRE 677 and CSI SAP2000; sub-item not public."
-    sources: [*boemre_677, *csi_sap2000]
+    finding: "Value and rough-surface assignment confirmed by BOEMRE 677 and BSEE TAP 258 Sec. 5.2 (rough 1.2, 20th edition); CSI SAP2000 labels both rows 'Smooth' (numbers only); 21st-edition sub-item not public."
+    sources: [*boemre_677, *bsee_tap_258, *csi_sap2000]
     tried: "as current.api2a.cd_smooth"
   - id: wave.api2a.kc_adjustment
     file: src/digitalmodel/wave_loads/data/wave_basis_register.yml
@@ -525,19 +534,19 @@ provisions:
     tried: "no public text of the 16Q tension clause"
   - id: riser.api_std_53.eds_90s
     file: src/digitalmodel/drilling_riser/operations_generic.yml
-    provision: "API Std 53: emergency disconnect sequence completes in under 90 s"
-    verdict: confirmed
-    finding: "90 s confirmed for API Std 53 4th edition (Nov 2012), 7.4.13 with Tables 6 and 7. 30 CFR 250.734(a) gives no seconds and defers to API 53 response times. The current edition is the 5th (December 2018, reaffirmed 2023); whether it keeps 90 s, and under which clause, is not confirmed."
+    provision: "API Std 53: emergency disconnect sequence completes in under 90 s (EDS time < 90 s)"
+    verdict: assumed
+    finding: "One source only. Fleece slide 3 gives the API Std 53 4th edition (Nov 2012) 7.4.13 test acceptance, Tables 6 and 7, as completing the sequence in under 90 s, so the test is EDS time < 90 s and exactly 90 s fails it. Brekke slides 6-7 are not a second source: they set red at t - EDS time and yellow at t - EDS time - 90 s, so the 90 s there is the preparation interval between yellow and red for any EDS time (300 s to the point of disconnect with a 60 s sequence gives red 240 s and yellow 150 s, 90 s apart). 30 CFR 250.734(a)(4) covers API response times for ROV functions and (a)(6) describes the EDS; neither gives a second EDS limit. The current edition is the 5th (December 2018, reaffirmed 2023); whether it keeps < 90 s, and under which clause, is not confirmed. Kept assumed until a second independent source for the stated edition and clause is found."
     sources:
       - {title: "EDS presentation (Fleece), 8 May 2015", publisher: BSEE, year: 2015, url: "https://www.bsee.gov/sites/bsee.gov/files/technical-presentations/standards/fleece-eds-presentation-final-draft.pdf", locator: "API 53 7.4.13, Tables 6 and 7", kind: regulator, seen: opened}
-      - {title: "DP presentation (Brekke, ABS), BSEE workshop 8 May 2015", publisher: ABS, year: 2015, url: "https://www.bsee.gov/sites/bsee.gov/files/technical-presentations/bsee/brekke-abs-dp-presentation.pdf", locator: "EDS 90 s in watch-circle definitions", kind: publisher, seen: opened}
-      - {title: "30 CFR 250.734", publisher: "Cornell LII", url: "https://www.law.cornell.edu/cfr/text/30/250.734", kind: regulator, seen: opened}
-    tried: "IOGP Report 1240 needs a sign-up; BSEE report 752ab has no timing text"
+      - {title: "DP presentation (Brekke, ABS), BSEE workshop 8 May 2015", publisher: ABS, year: 2015, url: "https://www.bsee.gov/sites/bsee.gov/files/technical-presentations/bsee/brekke-abs-dp-presentation.pdf", locator: "slides 6-7: 90 s is the yellow-to-red preparation interval, not an EDS limit (context only)", kind: publisher, seen: opened}
+      - {title: "30 CFR 250.734", publisher: "Cornell LII", url: "https://www.law.cornell.edu/cfr/text/30/250.734", locator: "(a)(4) ROV function response times; (a)(6) EDS description; no EDS seconds (context only)", kind: regulator, seen: opened}
+    tried: "IOGP Report 1240 needs a sign-up; BSEE report 752ab has no timing text; Brekke slides 6-7 and 30 CFR 250.734 read again, 23 Dec 2026: neither gives an EDS limit"
   - id: riser.operations.disconnect_sequence_s
     file: src/digitalmodel/drilling_riser/operations_generic.yml
     provision: "disconnect_sequence_s 60.0 (assumed)"
     verdict: assumed
-    finding: "A module assumption inside the 90 s limit, not a code value; a shorter EDS time gives less margin on the watch circle."
+    finding: "A module assumption, not a code value: 60 s < 90 s leaves 30 s of headroom (90 - 60) against the single-source EDS test. Assuming a faster sequence moves the red trigger later (red = t - EDS time), so if the real sequence is slower the disconnect finishes past the point of disconnect; a sequence that actually completes faster than assumed, at a fixed red trigger, finishes earlier and adds margin."
     sources: []
     tried: "not a code value"
 
@@ -545,13 +554,13 @@ provisions:
   - id: mooring.e301.anchor_factor
     file: src/digitalmodel/citations/registry.py
     provision: "DNV-OS-E301 (2021-07) anchor resistance factor 1.5, 'Section 2', representative for screening"
-    verdict: issue
-    issue: "#6067"
-    finding: "DNV-RP-E301 (May 2000) Table 5-1 gives 1.3 for both consequence classes (ULS) and Table 5-2 1.0 / 1.3 (ALS), labelled tentative; DNV-OS-E301 2008 and 2010 have no anchor factor in Ch.2 Sec.2 (line tension) and place anchors in Ch.2 Sec.4. The 2021 table was not reachable."
+    verdict: assumed
+    finding: "No comparable public evidence; #6067 stays open as a verification question, not a contradiction. DNV-RP-E301 (May 2000) is a different document and design case: tentative factors for fluke anchors in clay, Tables 5-1 and 5-2, resistance factor 1.30 / 1.30 (ULS, consequence classes 1 / 2) and 1.00 / 1.30 (ALS); the 1.50 in the first dynamic ULS row there is a load factor, not a resistance factor. DNV-OS-E301 October 2010 and October 2013 (Ch.2 Sec.4 Sec. 3.4) treat fluke-anchor resistance apart from line tension (Ch.2 Sec.2) and place anchors in Ch.2 Sec.4, so the 'Section 2' locator may be wrong for those editions, but older locators and a different practice cannot disprove 1.5 or its locator in the unread July 2021 edition. For scale only: replacing 1.5 by 1.3 would raise R/gamma by 1.5/1.3 - 1 = 15.38%."
     sources:
       - {title: "DNV-RP-E301 Design and installation of fluke anchors in clay, May 2000", publisher: DNV, year: 2000, url: "https://rules.dnv.com/docs/pdf/dnvpm/codes/docs/2000-05/RP-E301.pdf", locator: "Tables 5-1 and 5-2", kind: standards-body, seen: opened}
       - {title: "DNV-OS-E301 Position mooring, October 2010", publisher: DNV, year: 2010, url: "https://rules.dnv.com/docs/pdf/DNVPM/codes/docs/2010-10/OS-E301.pdf", locator: "Ch.2 Sec.2 D (Table D1); Ch.2 Sec.4", kind: standards-body, seen: opened}
-    tried: "rules.dnv.com 2018 and 2021 PDFs (JavaScript shell or 404)"
+      - {title: "DNV-OS-E301 Position mooring, October 2013", publisher: DNV, year: 2013, url: "https://rules.dnv.com/docs/pdf/dnvpm/codes/docs/2013-10/OS-E301.pdf", locator: "Ch.2 Sec.4 Sec. 3.4 (PDF p. 64): fluke-anchor resistance apart from line tension", kind: standards-body, seen: opened}
+    tried: "rules.dnv.com 2018 and 2021 PDFs (JavaScript shell or 404); no public copy of the July 2021 anchor table"
   - id: mooring.e301.edition_2021_07
     file: src/digitalmodel/citations/registry.py
     provision: "DNV-OS-E301 revision 2021-07 (registry template); edition unresolved in hydrodynamics-edition-verification.yaml"

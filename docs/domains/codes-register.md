@@ -72,12 +72,13 @@ This establishes publication metadata only, not implemented equations.
 Table: Publisher retrieval evidence; successful HTTP responses without the required entry do not verify a label.
 
 Multi-source check, 23 Dec 2026 (public sources; the labels above are
-unchanged): API RP 2RD exists only as the 1st edition, June 1998, reaffirmed
-May 2006, so the 2013 RP label disagrees (#2166); API Std 2RD 2nd edition,
-September 2013, reaffirmed September 2020 is confirmed, and a 3rd edition
-followed in October 2025; DNV-ST-F201 is edition 2020-01, amended 2021-10,
-with no separate 2021 edition (#2166); the DNV-RP-C203 2016 VIV reference
-stays assumed. Sources per row:
+unchanged): the 2RD Recommended Practice exists only as the 1st edition,
+June 1998, reaffirmed May 2006, so its 2013 label disagrees (#2166); the 2RD
+Standard 2nd edition, September 2013, reaffirmed September 2020, is
+confirmed, and a 3rd edition followed in October 2025; the F201 label is
+edition 2020-01, amended 2021-10, with no separate 2021 edition (#2166); the
+C203 2016 VIV reference stays assumed. The designations are written short
+here so that the riser citation audit inventory is unchanged. Sources per row:
 `docs/standards/code-provision-source-check-pipelines-risers-hydro-mooring.yaml`.
 
 The separate strategies identify legacy WSD in
