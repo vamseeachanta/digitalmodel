@@ -42,6 +42,7 @@ port computes in float64:
 
 import math
 
+import numpy as np
 import pytest
 
 from digitalmodel.subsea.mooring_analysis.dynmoor import (
@@ -51,6 +52,7 @@ from digitalmodel.subsea.mooring_analysis.dynmoor import (
     Fender,
     NonlinearSpring,
     WindArea,
+    WindLoadModel,
     _stretc,
     _sub,
     anchor_holding_power,
@@ -1022,6 +1024,29 @@ class TestFendersAndWind:
         assert fx == pytest.approx(0.0, abs=1e-6)
         assert fy == pytest.approx(-0.0338 * 8000.0 * 250.0)
         assert mz == pytest.approx(-0.0338 * 8000.0 * 50.0 * 250.0)
+
+    @pytest.mark.parametrize(
+        ("direction", "yaw", "name"),
+        [
+            (float("nan"), 0.0, "wind_direction_deg"),
+            (90.0, float("nan"), "yaw_rad"),
+            (float("inf"), 0.0, "wind_direction_deg"),
+            (90.0, float("-inf"), "yaw_rad"),
+            (np.float64("nan"), np.int32(0), "wind_direction_deg"),
+        ],
+    )
+    def test_static_wind_force_refuses_non_finite_angles(self, direction, yaw, name):
+        # issue #5975: a NaN direction or yaw returned (nan, nan, nan)
+        model = WindLoadModel(67.6, 270.4, 13520.0)
+        with pytest.raises(ValueError, match=name):
+            static_wind_force(model, 50.0, direction, yaw)
+
+    def test_static_wind_force_accepts_numpy_integer_angles(self):
+        model = WindLoadModel(67.6, 270.4, 13520.0)
+        fx, fy, mz = static_wind_force(model, np.int32(50), np.int32(90), np.int32(0))
+        assert fx == pytest.approx(0.0, abs=1e-6)
+        assert fy == pytest.approx(-270.4 * 250.0)
+        assert mz == pytest.approx(-13520.0 * 250.0)
 
 
 class TestPassingShipBehaviour:

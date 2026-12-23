@@ -1240,6 +1240,7 @@ def static_wind_force(
     """Steady wind force (lb, lb, lb-ft) as applied in OSCILL:
     ``FWD = -(WNFF cos, WNFL sin, WNMY sin)(theta_rel) * V^2/10``."""
     _v.non_negative("wind_speed_knots", wind_speed_knots)
+    _require_finite(wind_direction_deg=wind_direction_deg, yaw_rad=yaw_rad)
     thetr = wind_direction_deg * _DEG - yaw_rad
     fac = wind_speed_knots * wind_speed_knots / 10.0
     return (
