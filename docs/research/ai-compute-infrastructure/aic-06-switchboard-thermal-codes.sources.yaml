@@ -207,3 +207,29 @@ sources:
     deadfront distribution switchboards rated 1000 V or less. ANSI webstore record.
   url: https://webstore.ansi.org/standards/nema/ansinemapb2023-2511354
   status: located_not_read
+- id: W45
+  citation: 'NFPA 70B: Equipment Condition Assessment, NFPA 70B-2023 Table 9.2.2 Maintenance Intervals chart (infrared
+    thermography, all equipment: 12, 12 and 6 months for conditions 1, 2 and 3; condition definitions 9.3.1.1 to
+    9.3.1.3). Electrical Reliability Services (Vertiv).'
+  url: https://www.electricalreliabilityservices.com/globalassets/documents/ers-website-documents/ers-nfpa-maintenance-chart-en-na-gr-00026-web.pdf
+  status: read
+- id: W46
+  citation: IEC 61439-1:2011, edition 2.0, sample pages (foreword list of changes, "new Annex O with guidance on
+    temperature rise verification"; contents, 7.1 Normal service conditions). iTeh Standards sample.
+  url: https://cdn.standards.iteh.ai/samples/17774/f362b5ebf47f43acae632afd452482ba/IEC-61439-1-2011.pdf
+  status: read
+- id: W47
+  citation: IEC TR 60890:2022 (BSI adoption), official preview, Figures 1 and 2 (curve families split at Ae 1.25 m2, per the
+    PR 5866 reviewer). ANSI webstore preview.
+  url: https://webstore.ansi.org/preview-pages/BSI/preview_30405360.pdf
+  status: located_not_read
+- id: W48
+  citation: 'ABB Electrical installation handbook, Volume 1, Protection and control devices, 4th edition 2006
+    (1SDC008001D0204), Annex B: Temperature rise evaluation according to IEC 60890 (PDF pp. 176-178).'
+  url: https://library.e.abb.com/public/7a93440e8c790852c125716c0033f7a9/1SDC010002D0204.pdf
+  status: read
+- id: W49
+  citation: Eaton white paper WP027024EN, NFPA 70B-2023, p. 2 summary of Table 9.2.2 (12, 12 and 6 months for conditions
+    1, 2 and 3 per the PR 5866 reviewer).
+  url: https://www.eaton.com/content/dam/eaton/services/eess/eess-documents/eaton-nfpa-70b-white-paper-wp027024Xen.pdf
+  status: located_not_read

@@ -21,7 +21,12 @@ provisions:
 - id: P02
   standard: IEC 61439-1
   clause: 10.10.4.2
-  provision: Power-loss method for a single-compartment assembly.
+  provision: >-
+    Power-loss method for a single-compartment assembly. Applicable only when power-loss data come from the component
+    makers, there is an approximately even distribution of power losses, air circulation is not significantly impeded,
+    conductors above 200 A and adjacent structural parts are arranged so that eddy-current and hysteresis losses are
+    minimised, Inc is not above 80 % of In and conductors are sized for 125 % (W1 7.2 point 3). If any fails, the
+    method does not apply, whatever the loss margin.
   value: rated current InA not above 630 A, f not above 60 Hz
   level: L3
   sources: [W1, W2, W3, W5]
@@ -29,7 +34,10 @@ provisions:
 - id: P03
   standard: IEC 61439-1
   clause: 10.10.4.3
-  provision: Calculation by IEC TR 60890 for single or multi-compartment assemblies.
+  provision: >-
+    Calculation by IEC TR 60890 for single or multi-compartment assemblies. The same prerequisites as P02 apply
+    (approximately even distribution of power losses, air circulation not significantly impeded, eddy-current and
+    hysteresis losses minimised for conductors above 200 A), plus P06 and P07 (W1 7.2 point 3).
   value: InA not above 1600 A, f not above 60 Hz
   level: L3
   sources: [W1, W2, W3, W5]
@@ -61,8 +69,13 @@ provisions:
 - id: P07
   standard: IEC 61439-1 and IEC TR 60890
   clause: 10.10.4.3; TR 60890 Clause 4
-  provision: Horizontal partitions allowed and their open area.
-  value: not more than 3 horizontal partitions (the 2022 TR redline also shows 5 in 5.1); each partition at least 50 % open
+  provision: >-
+    Horizontal partitions allowed and their open area. For enclosures with compartments and natural ventilation, the
+    ventilating openings in each horizontal partition are at least 50 % of the horizontal cross-section of the
+    compartment (W1 7.2 point 3).
+  value: >-
+    not more than 3 horizontal partitions (the 2022 TR redline also shows 5 in 5.1); with compartments and natural
+    ventilation, openings in each partition at least 50 % of the horizontal cross-section of the compartment
   level: L3
   sources: [W1, W2, W4]
   confirmation: confirmed (3 partitions and 50 %); the 2022 figure of 5 is assumed until the clean 2022 text is read
@@ -74,10 +87,17 @@ provisions:
     reference design and IEC TR 60890 calculation only when all of these hold: same manufacturer and same generic
     design and construction as the reference; rated current InA and group rated current Ing not higher than the
     reference (no uprating); every circuit with group rated current above 1600 A verified by test or comparison with
-    a reference design; power loss of those circuits, including main and distribution busbars, measured in the
-    reference temperature-rise test; circuits of the same general type. Calculation alone stays limited to 1600 A
-    (P03). Ordinary derivation from a tested reference design (10.10.3) has no current ceiling (W1 Fig. 7.2).
-  value: 1600 A threshold; route not available for actively cooled assemblies or for a rating above the reference
+    a reference design, considering their position and configuration in the assembly; power loss of those circuits,
+    including main and distribution busbars, measured in the reference temperature-rise test; circuits of the same
+    general type as those in the reference design (e.g. air circuit-breakers in both). The air temperature rise of
+    each section of both designs is then calculated by IEC TR 60890, and the variant is verified only if the
+    calculated air temperature at the mounting height of every device does not exceed both the calculated air
+    temperature at the corresponding height of the reference design and the permissible ambient air temperature
+    declared by the device manufacturer (W2 6.9.4.1.3, pp. 25-26). Calculation alone stays limited to 1600 A (P03).
+    Ordinary derivation from a tested reference design (10.10.3) has no current ceiling (W1 Fig. 7.2).
+  value: >-
+    1600 A threshold; route not available for actively cooled assemblies or for a rating above the reference; device
+    air temperature not above the reference at the same height and not above the device's permissible ambient
   level: L4
   sources: [W2, W43, W1]
   confirmation: >-
@@ -113,8 +133,10 @@ provisions:
   provision: Effective cooling surface Ae; mid-height rise and top rise; threshold that selects the curve family.
   value: Ae threshold 1.25 m2; split into fictitious sections above 11.5 m2 or about 1.5 m width
   level: L3
-  sources: [W4, W1]
-  confirmation: confirmed (1.25 m2 in W4 and in W1 figure captions); 11.5 m2 assumed (W4 only)
+  sources: [W4, W48, W47]
+  confirmation: >-
+    confirmed for 1.25 m2, 11.5 m2 and 1.5 m (W4 and the ABB installation handbook W48 Annex B, PDF pp. 176-178, on the
+    earlier IEC 60890 edition); the 2022 Figures 1 and 2 (W47) were not read here (HTTP 403)
 - id: P13
   standard: IEC 61439-1
   clause: Table 6
@@ -157,11 +179,13 @@ provisions:
   confirmation: confirmed (2011 edition basis)
 - id: P17
   standard: IEC 61439-1
-  clause: 7.1 and Annex O (service conditions)
-  provision: Reference ambient for the limits.
+  clause: 7.1 (normal service conditions)
+  provision: >-
+    Reference ambient for the limits. Clause 7.1 holds the normal service conditions (W46 contents); Annex O is
+    guidance on temperature-rise verification (W46 foreword), not a service-condition clause.
   value: daily average not above 35 degC, peak not above 40 degC; altitude up to 2000 m
   level: L4
-  sources: [W1, W2, W39]
+  sources: [W1, W2, W39, W46]
   confirmation: confirmed
 - id: P18
   standard: IEC 61439-1
@@ -316,12 +340,17 @@ provisions:
   confirmation: confirmed
 - id: P36
   standard: NFPA 70B-2023
-  clause: 7.4 (infrared thermography)
-  provision: Infrared inspection of connections; document delta-T to a reference and to ambient; base interval.
-  value: 12 months (shorter for poor equipment condition)
+  clause: 7.4 (infrared thermography measurement and documentation); Table 9.2.2 with 9.3 (interval)
+  provision: >-
+    7.4: infrared inspection of connections, documenting delta-T to similar components under similar load and to
+    ambient (W30). Table 9.2.2: maximum interval for infrared thermography of all equipment by equipment physical
+    condition, where the manufacturer gives no interval and failure presents an unacceptable risk (W45).
+  value: 12 months for condition 1, 12 months for condition 2, 6 months for condition 3
   level: L4
-  sources: [W30, W31]
-  confirmation: confirmed for 7.4 and annual interval (both vendor summaries); the exact interval clause number is assumed
+  sources: [W30, W45, W49, W31]
+  confirmation: >-
+    7.4 content from W30 only; the 12/12/6 month interval from W45 (read); Eaton W49 gives the same per the PR 5866
+    reviewer but returned HTTP 403 here; W31 gives only an annual inspection. Assumed until the NFPA text is read.
 - id: P37
   standard: IEC 60664-1 Table A.2 (via ABB high-altitude note)
   clause: Table A.2
