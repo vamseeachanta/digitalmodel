@@ -34,6 +34,7 @@ from digitalmodel.hydrodynamics.diffraction.orcawave_backend import OrcaWaveBack
 
 
 if TYPE_CHECKING:
+    from digitalmodel.hydrodynamics.diffraction.geometry_quality import GeometryQualityChecker
     from digitalmodel.hydrodynamics.diffraction.quality_gates import QualityGateResult
 
 
@@ -79,6 +80,7 @@ class SpecConverter:
         format: str = "single",
         output_dir: Path = Path("output"),
         quality_gates: bool = True,
+        quality_checker: GeometryQualityChecker | None = None,
     ) -> Path:
         """Convert spec to solver-specific input files.
 
@@ -141,6 +143,7 @@ class SpecConverter:
                 spec_dir=self.spec_path.parent,
                 solver=solver,
                 quality_gates=quality_gates,
+                quality_checker=quality_checker,
             )
 
         spec_dir = self.spec_path.parent if solver == "aqwa" else None
@@ -257,7 +260,9 @@ class SpecConverter:
                 )
         return issues
 
-    def check_mesh_quality(self) -> list["QualityGateResult"]:
+    def check_mesh_quality(
+        self, quality_checker: GeometryQualityChecker | None = None
+    ) -> list["QualityGateResult"]:
         """Run geometry quality gates on every resolvable mesh (#608).
 
         Source meshes are checked in place (no packaging side effects);
@@ -274,6 +279,8 @@ class SpecConverter:
             )
             if resolved.is_file():
                 results.append(
-                    run_mesh_quality_gate(resolved, label=reference.label)
+                    run_mesh_quality_gate(
+                        resolved, label=reference.label, checker=quality_checker
+                    )
                 )
         return results

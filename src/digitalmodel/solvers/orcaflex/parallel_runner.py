@@ -1,4 +1,8 @@
-"""Native parallel OrcaFlex runner: N worker processes, one licence and one solver thread each.
+"""Native parallel OrcaFlex runner: N worker processes, one licence per worker.
+
+Each model requests one native thread by default. The process count times
+the configured threads per model must fit the host CPU count. This limits
+requested solver threads and does not measure process-tree CPU usage.
 
 No queue service. The caller passes a list of cases and an *adapter* (``"module:attribute"``) that
 knows how to build a text-YAML model for a case and what to extract from the result. Per case, a
@@ -6,7 +10,7 @@ worker:
 
 1. builds the model (``adapter.build(case, model_dir) -> master.yml``) and hashes the input
    (the selected relative master path, every model file and the canonical case JSON);
-2. loads it with one solver thread, applies ``adapter.prepare(model, case)`` if present, and solves
+2. loads it with the requested solver thread count, applies ``adapter.prepare(model, case)`` if present, and solves
    statics (``adapter.statics(model, case)`` if present, else ``CalculateStatics``) and, for
    ``analysis == "dynamics"``, the simulation;
 3. saves the result (``.sim``), **reopens it** and verifies its state (static state, or a completed
@@ -45,6 +49,7 @@ from pathlib import Path
 from typing import Any, Iterable
 
 from .qa_admission import AdmissionContext, AdmissionRefused
+from .resource_audit import evaluate_budget
 
 DEFAULT_MAX_WORKERS = 57  # owner decision W325: 90 % of the 64 cores of the licensed host
 ANALYSES = ("statics", "dynamics")
@@ -106,27 +111,36 @@ class BatchGuard:
                 self.stop_reason = self.stop_reason or f"more than 5 % of the batch failed ({self.failed} cases)"
 
 
-def resolve_workers(max_workers: int | None, n_cases: int) -> int:
-    """Worker count for a batch of ``n_cases``.
-
-    ``None`` means the default: ``DEFAULT_MAX_WORKERS`` capped at the cores of
-    this host, so the default never raises on a smaller machine (#4957). An
-    explicit ``max_workers`` above the cores still raises in ``check_workers``.
-    """
-    # #5364: refuse NaN and values with no physical meaning.
-    v = float(n_cases)
-    if not (math.isfinite(v) and v >= 0 and float(v).is_integer()):
+def resolve_workers(max_workers: int | None, n_cases: int, *, threads: int = 1) -> int:
+    """Fit the default pool to the native budget and refuse excess demand."""
+    if type(n_cases) is not int or n_cases < 0:
         raise ValueError(f"n_cases must be a whole number >= 0, got {n_cases!r}")
+    if type(threads) is not int or threads < 1:
+        raise ValueError("threads must be a positive integer")
+    ceiling = os.cpu_count() or 1
     if max_workers is None:
-        max_workers = min(DEFAULT_MAX_WORKERS, os.cpu_count() or 1)
-    return check_workers(min(max_workers, max(1, n_cases)))
+        max_workers = min(DEFAULT_MAX_WORKERS, max(1, ceiling // threads))
+    if type(max_workers) is not int or max_workers < 1:
+        raise ValueError("max_workers must be a positive integer")
+    workers = check_workers(min(max_workers, max(1, n_cases)))
+    if evaluate_budget(workers, threads, ceiling)["status"] != "WITHIN_BUDGET":
+        raise ValueError(f"{workers} workers x {threads} threads exceed {ceiling} host CPUs")
+    return workers
 
 
 def check_workers(n: int) -> int:
     ceiling = os.cpu_count() or 1
-    if not 1 <= int(n) <= ceiling:
+    if type(n) is not int or not 1 <= n <= ceiling:
         raise ValueError(f"max_workers must be 1..{ceiling} (cores on this host), got {n}")
-    return int(n)
+    return n
+
+
+def _check_threads(model, record: dict, phase: str) -> None:
+    """Check OrcFxAPI.Model.threadCount before each native operation."""
+    actual = model.threadCount
+    record.setdefault("observed_threads", {})[phase] = actual
+    if type(actual) is not int or actual != record["threads"]:
+        raise CaseFailed("thread_mismatch", f"{phase}: requested {record['threads']} threads, got {actual}")
 
 
 def check_cases(cases: Iterable[dict], *, qa: AdmissionContext | None = None,
@@ -269,6 +283,7 @@ def run_one(case: dict, *, adapter: str, out_dir: str, attempt: int = 1, pin: st
     try:
         if not admitted_input_sha256 or not qa_evidence_sha256:
             raise AdmissionRefused("B1", "worker is missing parent admission identities")
+        resolve_workers(1, 1, threads=threads)
         phase = "load"
         ad = _adapter(adapter)
         if work.exists():
@@ -291,8 +306,8 @@ def run_one(case: dict, *, adapter: str, out_dir: str, attempt: int = 1, pin: st
             rec.update(status="version_drift", retry=False, message=f"DLL {dll} != pinned {expected_dll}")
             return rec
         t = time.perf_counter()
-        model = ofx.Model(str(master))
-        model.threadCount = threads
+        model = ofx.Model(str(master), threadCount=threads)
+        _check_threads(model, rec, "load")
         timings["load"] = time.perf_counter() - t
         phase = "prepare"
         if hasattr(ad, "prepare"):
@@ -300,6 +315,7 @@ def run_one(case: dict, *, adapter: str, out_dir: str, attempt: int = 1, pin: st
 
         phase = "statics"
         t = time.perf_counter()
+        _check_threads(model, rec, "statics")
         info = ad.statics(model, case) if hasattr(ad, "statics") else None
         if not hasattr(ad, "statics"):
             model.CalculateStatics()
@@ -308,6 +324,7 @@ def run_one(case: dict, *, adapter: str, out_dir: str, attempt: int = 1, pin: st
         if case["analysis"] == "dynamics":
             phase = "dynamics"
             t = time.perf_counter()
+            _check_threads(model, rec, "dynamics")
             model.RunSimulation()
             timings["dynamics"] = time.perf_counter() - t
             if model.state == ofx.ModelState.SimulationStoppedUnstable:
@@ -323,7 +340,8 @@ def run_one(case: dict, *, adapter: str, out_dir: str, attempt: int = 1, pin: st
 
         phase = "reopen"
         t = time.perf_counter()
-        reopened = ofx.Model(str(sim))
+        reopened = ofx.Model(str(sim), threadCount=threads)
+        _check_threads(reopened, rec, "reopen")
         timings["reopen"] = time.perf_counter() - t
         phase = "verify"
         _verify(ofx, reopened, case["analysis"])
@@ -390,7 +408,9 @@ def reextract(case: dict, *, adapter: str, out_dir: str | Path, ledger_record: d
         ofx, dll = _api(pin, expected_dll)
         if dll != ledger_record["orcaflex_dll"]:
             raise RuntimeError(f"DLL {dll} != recorded {ledger_record['orcaflex_dll']}")
-        model = ofx.Model(str(sim))
+        resolve_workers(1, 1, threads=rec["threads"])
+        model = ofx.Model(str(sim), threadCount=rec["threads"])
+        _check_threads(model, rec, "reextract")
         _verify(ofx, model, case["analysis"])
         channels = _adapter(adapter).extract(model, case)
         del model
@@ -455,7 +475,7 @@ def run_cases(cases: Iterable[dict], *, adapter: str, out_dir: Path | str, max_w
     are recorded as ``infra_fault`` attempts (retried within ``max_attempts``), nothing more is submitted to it,
     and a new pool is started once they are drained; after ``MAX_POOL_RESTARTS`` restarts the batch stops."""
     cases, bindings = check_cases(cases, qa=qa, expected_dll=expected_dll)
-    workers = resolve_workers(max_workers, len(cases))
+    workers = resolve_workers(max_workers, len(cases), threads=threads)
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
     ledger = out / "ledger.jsonl"
