@@ -270,6 +270,9 @@ class WellTestAnalysis:
             producing_time_hours: Producing time before shut-in, tp (hours);
                 defaults to the value given to the constructor. Required.
         
+        The first record is taken as the flowing pressure at shut-in, pwf,
+        for the skin factor.
+        
         Returns:
             Dictionary with test results including permeability and skin
         """
@@ -313,9 +316,14 @@ class WellTestAnalysis:
         thickness = self.reservoir.rock.thickness or 100  # Default thickness
         permeability = (162.6 * flow_rate * formation_volume_factor * viscosity) / (abs(slope) * thickness)
         
-        # Calculate skin factor
-        # s = 1.151 * [(Pi - Pwf@1hr)/m - log10(k/(phi*mu*ct*rw^2)) + 3.23]
+        # Calculate skin factor (Earlougher, SPE Monograph 5, 1977, Ch. 5)
+        # s = 1.151 * [(p1hr - pwf)/m - log10(k/(phi*mu*ct*rw^2)) + 3.23]
+        # p1hr is read off the Horner line at dt = 1 h; pwf is the first record.
         p_1hr = intercept + slope * np.log10((tp + 1) / 1)
+        pwf = float(pressures[0])
+        if not np.isfinite(pwf) or pwf <= 0:
+            raise ValueError("flowing pressure at shut-in (first record) must be "
+                             f"finite and positive, got {pwf}")
         
         # Estimate total compressibility
         ct = (self.reservoir.fluids.water_compressibility + 
@@ -323,7 +331,7 @@ class WellTestAnalysis:
               1e-5)  # oil compressibility estimate
         
         skin_term = np.log10(permeability / (self.reservoir.rock.porosity * viscosity * ct * self.well.wellbore_radius**2))
-        skin_factor = 1.151 * ((intercept - (pressures[0] if pressures[0] > 0 else intercept)) / abs(slope) - skin_term + 3.23)
+        skin_factor = 1.151 * ((p_1hr - pwf) / abs(slope) - skin_term + 3.23)
         
         return {
             'permeability': permeability,

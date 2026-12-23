@@ -551,6 +551,53 @@ class TestBuildupRateAndProducingTime:
             wta.analyze_buildup_test(flow_rate_stb_d=100.0, producing_time_hours=bad)
 
 
+def _horner_buildup_with_skin(skin, tp_hours, q_stb_d=100.0, k_md=50.0, p_star=4000.0):
+    """Ideal Horner buildup whose first record is the flowing pressure.
+
+    pwf comes from the skin equation with p1hr read off the Horner line,
+    s = 1.151 [(p1hr - pwf)/m - log10(k/(phi mu ct rw^2)) + 3.23]
+    (Earlougher, SPE Monograph 5, 1977, Ch. 5), with the fixture rock,
+    fluids and well and the module's ct = cw + cf + 1e-5.
+    """
+    rp = _make_reservoir()
+    wd = _make_well()
+    m = 162.6 * q_stb_d * 1.2 * 2.0 / (k_md * 50.0)
+    ct = 3e-6 + 3e-6 + 1e-5
+    p1hr = p_star - m * np.log10(tp_hours + 1.0)
+    log_term = np.log10(k_md / (0.20 * 2.0 * ct * 0.25 ** 2))
+    pwf = p1hr - m * (skin / 1.151 + log_term - 3.23)
+    wta = WellTestAnalysis(rp, wd, flow_rate_stb_d=q_stb_d, producing_time_hours=tp_hours)
+    wta.add_test_data(0.001, float(pwf))
+    for dt in np.logspace(0, 2, 20):
+        wta.add_test_data(float(dt), p_star - m * np.log10((tp_hours + dt) / dt))
+    return wta
+
+
+class TestBuildupSkinUsesP1hr:
+    """Issue #5978: Horner skin uses p1hr, not the extrapolated p*."""
+
+    @pytest.mark.parametrize("tp", [24.0, 240.0])
+    @pytest.mark.parametrize("skin", [2.0, 0.0, -1.5])
+    def test_skin_recovered(self, skin, tp):
+        result = _horner_buildup_with_skin(skin, tp).analyze_buildup_test()
+        assert result["skin_factor"] == pytest.approx(skin, abs=1e-6)
+        assert result["flow_efficiency"] == pytest.approx(1.0 / (1.0 + skin), rel=1e-6)
+
+    def test_numpy_int32_inputs(self):
+        ref = _horner_buildup_with_skin(2.0, 24.0)
+        wta = WellTestAnalysis(ref.reservoir, ref.well, flow_rate_stb_d=np.int32(100),
+                               producing_time_hours=np.int32(24))
+        wta.test_data = [(t, p) for t, p in ref.test_data]
+        assert wta.analyze_buildup_test()["skin_factor"] == pytest.approx(2.0, abs=1e-6)
+
+    @pytest.mark.parametrize("bad", [float("nan"), float("inf"), 0.0, -100.0])
+    def test_bad_flowing_pressure_raises(self, bad):
+        wta = _horner_buildup_with_skin(2.0, 24.0)
+        wta.test_data[0] = (wta.test_data[0][0], bad)
+        with pytest.raises(ValueError, match="flowing pressure"):
+            wta.analyze_buildup_test()
+
+
 # ===========================================================================
 # ReservoirSimulation Tests
 # ===========================================================================
