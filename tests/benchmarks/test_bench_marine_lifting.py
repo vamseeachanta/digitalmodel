@@ -1,0 +1,157 @@
+"""Marine lifting benchmark: every case in benchmarks/marine_lifting/cases.yaml.
+
+Each case runs through the public API (benchmarks/marine_lifting/run.py) and is
+compared with a standard, textbook or hand-checked closed-form value. A case
+that disagrees is a finding with an open issue; it is marked xfail (strict)
+here until the module is fixed, so a fix shows up as XPASS.
+"""
+
+from __future__ import annotations
+
+import importlib.util
+import io
+import sys
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[2]
+RUNNER = ROOT / "benchmarks" / "marine_lifting" / "run.py"
+
+_spec = importlib.util.spec_from_file_location("bench_marine_lifting_run", RUNNER)
+run = importlib.util.module_from_spec(_spec)
+sys.modules[_spec.name] = run
+_spec.loader.exec_module(run)
+
+CASES = run.load_cases()
+SCORED = run.scored(CASES)
+
+# Case id -> issue for a known discrepancy (do not change the module here).
+KNOWN_GAPS: dict[str, str] = {
+    "daf-refuses-nan-period":
+        "#6303: calculate_daf returns DAF NaN with both flags False for a NaN period",
+    "daf-refuses-nan-flag-limit":
+        "#6303: calculate_daf drops the resonance flag for a NaN flag limit",
+    "tiprao-refuses-nan-hs": "#6305: crane_tip_heave returns NaN m for a NaN Hs",
+    "tiprao-refuses-negative-hs": "#6305: crane_tip_heave returns 1.534 m for Hs = -2 m",
+    "tiprao-refuses-zero-period": "#6305: crane_tip_velocity raises ZeroDivisionError for Tp = 0",
+    "splashin-max-hook-load-with-added-mass":
+        "#6306: max hook load 641.2 kN leaves out the 59.3 kN added-mass force (700.4 kN)",
+    "splash-dnv-varying-buoyancy-hs2":
+        "#6307: varying buoyancy uses Hs/2, not 0.9 Hs: 502591 N against 904663 N",
+    "splash-dnv-slamming-hs2":
+        "#6307: slamming velocity not per DNV-RP-H103 4.3.5.2: 302048 N against 676662 N",
+    "splash-refuses-zero-tp": "#6308: splash_zone_assessment raises ZeroDivisionError for Tp = 0",
+    "splash-refuses-negative-tp": "#6308: splash_zone_assessment accepts Tp = -8 s",
+    "tipxfer-refuses-nan-rao": "#6309: crane_tip_raos returns a NaN tip RAO for a NaN heave RAO",
+}
+
+SOURCE_TYPES = {"textbook", "standard", "published_table", "hand_calculation"}
+
+# Topics the benchmark must keep covering (case id prefix -> minimum count).
+TOPICS = {"daf-": 8, "tiprao-": 5, "slingcfg-": 5, "splashin-": 3, "splash-": 6,
+          "tipxfer-": 4, "deriv-": 1, "tipacc-": 2, "stats-": 4, "harm-": 5, "oper-": 2,
+          "persist-": 6, "campaign-": 1, "downtime-": 1, "wetwin-": 6, "fibre-": 5,
+          "gonogo-": 3}
+
+# Functions benchmarked elsewhere (benchmarks/marine_operations, mooring, structural);
+# this set must not score them again.
+SCORED_ELSEWHERE = (
+    "lifting_lug", "tug.towline", "tug.bollard_pull", "tug.fendering",
+    "marine_operations.towing", "rigging.statics", "sling_equal_strain",
+    "splash_zone:slamming_force", "splash_zone:varying_buoyancy_force",
+    "crane_tip_significant_motion", "crane_tip_significant_velocity",
+    "weather_window_operability", "hs_limit_for_criterion", "weather_window.workflow",
+    "orcaflex.weather_window", "jtube_pull_in",
+)
+
+
+def _param(case):
+    marks = []
+    if case["id"] in KNOWN_GAPS:
+        marks.append(pytest.mark.xfail(reason=KNOWN_GAPS[case["id"]], strict=True))
+    return pytest.param(case, id=case["id"], marks=marks)
+
+
+@pytest.mark.parametrize("case", [_param(c) for c in SCORED])
+def test_case_matches_reference(case):
+    result = run.run_case(case)
+    failures = [
+        f"{row['output']}: expected {row['expected']!r}, got {row['actual']!r}"
+        for row in result["rows"] if not row["passes"]
+    ]
+    assert result["passes"], "; ".join(failures)
+
+
+@pytest.mark.parametrize("case", CASES, ids=[c["id"] for c in CASES])
+def test_case_is_documented(case):
+    source = case["source"]
+    assert source["type"] in SOURCE_TYPES
+    assert source["ref"].strip()
+    assert case.get("hand_calculation", "").strip(), "show the arithmetic"
+    assert case["function"].count(":") == 1
+    assert case["expected"]
+    run._check_units(case)  # every input and output carries a unit
+    if case.get("assumed"):
+        assert "not scored" in source["ref"], "say why an assumed case is not scored"
+
+
+def test_no_case_repeats_another_benchmark():
+    for case in CASES:
+        for name in SCORED_ELSEWHERE:
+            assert name not in case["function"], f"{case['id']} scores {name}, benchmarked elsewhere"
+
+
+def test_case_count_in_range():
+    assert 40 <= len(CASES) <= 100
+
+
+def test_topics_are_covered():
+    for prefix, minimum in TOPICS.items():
+        count = sum(c["id"].startswith(prefix) for c in CASES)
+        assert count >= minimum, f"{prefix}: {count} cases, want {minimum}"
+
+
+def test_unusual_inputs_are_covered():
+    ids = [c["id"] for c in CASES]
+    assert sum("int64" in i for i in ids) >= 8
+    assert sum("nan" in i for i in ids) >= 10
+    assert sum("zero" in i for i in ids) >= 8
+
+
+def test_known_gaps_name_existing_scored_cases():
+    ids = {c["id"] for c in SCORED}
+    assert set(KNOWN_GAPS) <= ids
+
+
+def test_runner_prints_pass_count():
+    out = io.StringIO()
+    results = run.run(CASES)
+    passed = run.report(results, out=out)
+    assumed = len(CASES) - len(SCORED)
+    assert f"{passed}/{len(SCORED)} cases pass ({assumed} assumed cases not scored)" in out.getvalue()
+    assert passed == len(SCORED) - len(KNOWN_GAPS)
+
+
+def test_refusal_adapter_does_not_swallow_other_errors():
+    with pytest.raises(TypeError):
+        run._refusal({"target": "math:sqrt", "args": ["not a number"]})
+    assert run._refusal({"target": "math:sqrt", "args": [-1.0]}) == {"refused": True}
+    assert run._refusal({"target": "math:sqrt", "args": [4.0]}) == {"refused": False}
+
+
+def test_wet_tow_refusal_builds_the_tow_outside_the_check():
+    """A ValueError while building the tow is a broken case, not a refusal."""
+    bad = {"hs_design_m": 4.0, "wind_m_s": 20.0, "route_m": 36000.0, "speed_m_s": 2.0,
+           "forecast": [[2.0, 10.0]], "step_h": 1.0, "hs_alpha": 0.8, "wind_alpha": 0.7,
+           "contingency_h": 2.0}
+    bad["wind_m_s"] = float("nan")  # ConstantDriftCase refuses it while the tow is built
+    with pytest.raises(ValueError):
+        run._wet_tow_window_refusal(bad)
+
+
+def test_numeric_strings_are_refused():
+    with pytest.raises(ValueError):
+        run._no_numeric_strings({"x": "1.0e8"}, "kwargs")
+    with pytest.raises(ValueError):
+        run._no_numeric_strings(["nan"], "kwargs")

@@ -1,0 +1,1662 @@
+# Marine lifting benchmark: lift dynamic amplification, sling tension, splash-zone
+# loads, crane-tip motion transfer and spectral statistics, vessel accelerations,
+# operability, hourly weather windows and the jack-up wet-tow weather window.
+# Run with benchmarks/marine_lifting/run.py.
+#
+# This is a second marine operations set. benchmarks/marine_operations scores
+# berthing energy, required bollard pull, snap-back energy, towing gear, the
+# two-leg statics and equal-strain sling functions, slamming_force,
+# varying_buoyancy_force, crane-tip significant motion and velocity, scatter
+# workability, assess_weather_window, analyse_persistence and pipelay.
+# benchmarks/mooring scores towline_load, bollard_pull, escort_force,
+# bridle_forces, check_bollard_pull, simulate_tow and solve_towline.
+# benchmarks/structural scores the padeye checks and n001_dynamic_factor. None of
+# those functions is scored again here.
+#
+# One entry per case:
+#   id           unique, prefixed by topic
+#   function     the public function, method or property the case scores
+#   call / instance / args / kwargs, or adapter / inputs   (see run.py)
+#   outputs      output name -> path into the result (call cases)
+#   expected     output name -> expected value
+#   tolerance    {rel: x} and/or {abs: x}; a key per output overrides
+#   units        unit of every input key and expected output ("-" = none)
+#   source       type: textbook | standard | published_table | hand_calculation
+#                ref: the publication, by section or equation number only
+#                (no text from standards)
+#   hand_calculation   the arithmetic behind the expected value
+#
+# Constants: g0 = 9.80665 m/s2 (the modules' value); sea water 1025 kg/m3.
+#
+# Refusal cases (adapter: refusal) expect a ValueError where no finite answer
+# exists: a NaN input, a zero or negative period, a negative wave height. A
+# returned number, NaN included, fails; any other exception is reported as an
+# error and fails. The repository's input rule (issue #5364) is to refuse NaN
+# and values with no physical meaning.
+#
+# Tolerances: closed-form arithmetic gets rel 1e-9 or tighter. Outputs the
+# module rounds for display (calculate_daf, calculate_sling_tension,
+# calculate_splash_zone_loads) get an absolute tolerance of half the last
+# printed digit. Quadrature on a grid gets the tolerance stated in the case.
+
+cases:
+
+# ===========================================================================
+# Lift dynamic amplification, undamped base-excited SDOF
+# (orcaflex.installation_analysis.DAFInput)
+# ===========================================================================
+- id: daf-natural-period-default
+  function: digitalmodel.orcaflex.installation_analysis:DAFInput.natural_period
+  call: digitalmodel.orcaflex.installation_analysis:DAFInput.natural_period
+  instance: {new: "digitalmodel.orcaflex.installation_analysis:DAFInput"}
+  expected: {Tn: 0.8885765876316732}
+  tolerance: {rel: 1.0e-12}
+  units: {Tn: s}
+  source:
+    type: textbook
+    ref: Natural period of a mass on a linear spring, T = 2 pi sqrt(M / K) (any vibration text)
+  hand_calculation: >-
+    Defaults: m = 50000 kg, added mass factor 1.0, so M' = 100000 kg; K = 5000 kN/m = 5.0e+6 N/m.
+    T = 2 pi sqrt(100000 / 5.0e+6) = 2 pi x 0.1414214 = 0.8885766 s.
+
+- id: daf-quasi-static-10s
+  function: digitalmodel.orcaflex.installation_analysis:DAFInput.calculate_daf
+  call: digitalmodel.orcaflex.installation_analysis:DAFInput.calculate_daf
+  instance: {new: "digitalmodel.orcaflex.installation_analysis:DAFInput"}
+  kwargs: {wave_period: 10.0}
+  outputs: {beta: frequency_ratio, F: dynamic_force_kN, daf: daf, slack: slack_sling, near: near_resonance}
+  expected: {beta: 0.08885766, F: 39.792607, daf: 1.397926, slack: false, near: false}
+  tolerance: {beta: {abs: 5.0e-5}, F: {abs: 0.05}, daf: {abs: 5.0e-4}}
+  units: {wave_period: s, beta: "-", F: kN, daf: "-", slack: "-", near: "-"}
+  source:
+    type: textbook
+    ref: >-
+      Undamped SDOF under harmonic support motion z sin(wt): relative stretch z beta^2 / |1 - beta^2|,
+      spring force K times the stretch (any vibration text, base excitation)
+  hand_calculation: >-
+    beta = Tn / T = 0.8885766 / 10 = 0.0888577; beta^2 = 0.0078957; 1 / (1 - beta^2) = 1.0079585.
+    F = K z beta^2 / (1 - beta^2) = 5000 x 1.0 x 0.0078957 x 1.0079585 = 39.7926 kN.
+    Check: M' w^2 z / (1 - beta^2) = 100000 x 0.3947842 x 1.0 x 1.0079585 / 1000 = 39.7926 kN.
+    DAF = 1 + 39.7926 / 100 = 1.397926. F < W, amplification 1.008 < 2: no flags.
+
+- id: daf-subsea-added-mass
+  function: digitalmodel.orcaflex.installation_analysis:DAFInput.calculate_daf
+  call: digitalmodel.orcaflex.installation_analysis:DAFInput.calculate_daf
+  instance:
+    new: "digitalmodel.orcaflex.installation_analysis:DAFInput"
+    kwargs: {static_weight_kN: 150.0, crane_tip_heave_m: 0.8, sling_stiffness_kN_per_m: 2000.0,
+             lifted_mass_kg: 20000.0, added_mass_factor: 1.5}
+  kwargs: {wave_period: 8.0}
+  outputs: {Tn: natural_period_s, F: dynamic_force_kN, daf: daf, hook: dynamic_hook_load_kN}
+  expected: {Tn: 0.9934588, F: 25.060475, daf: 1.167070, hook: 175.060475}
+  tolerance: {Tn: {abs: 5.0e-4}, F: {abs: 0.05}, daf: {abs: 5.0e-4}, hook: {abs: 0.05}}
+  units: {wave_period: s, Tn: s, F: kN, daf: "-", hook: kN}
+  source:
+    type: textbook
+    ref: Undamped base-excited SDOF, as in daf-quasi-static-10s
+  hand_calculation: >-
+    M' = 20000 x 2.5 = 50000 kg; K = 2.0e+6 N/m; Tn = 2 pi sqrt(0.025) = 0.9934588 s.
+    beta = 0.9934588 / 8 = 0.1241824; beta^2 = 0.0154213; 1 / (1 - beta^2) = 1.0156628.
+    F = 2000 x 0.8 x 0.0154213 x 1.0156628 = 25.0605 kN; DAF = 1 + 25.0605 / 150 = 1.167070;
+    hook load 150 x 1.167070 = 175.0605 kN.
+
+- id: daf-above-resonance-slack
+  function: digitalmodel.orcaflex.installation_analysis:DAFInput.calculate_daf
+  call: digitalmodel.orcaflex.installation_analysis:DAFInput.calculate_daf
+  instance: {new: "digitalmodel.orcaflex.installation_analysis:DAFInput"}
+  kwargs: {wave_period: 0.5}
+  outputs: {amp: amplification, F: dynamic_force_kN, slack: slack_sling, near: near_resonance}
+  expected: {amp: 0.4633333, F: 7316.6666, slack: true, near: false}
+  tolerance: {amp: {abs: 5.0e-5}, F: {abs: 0.05}}
+  units: {wave_period: s, amp: "-", F: kN, slack: "-", near: "-"}
+  source:
+    type: textbook
+    ref: Undamped base-excited SDOF, as in daf-quasi-static-10s
+  hand_calculation: >-
+    beta = 0.8885766 / 0.5 = 1.7771532; beta^2 = 3.1582734; 1 / |1 - beta^2| = 0.4633333.
+    F = 5000 x 3.1582734 x 0.4633333 = 7316.667 kN > W = 100 kN, so the sling goes slack;
+    amplification 0.46 < 2, so no resonance flag.
+
+- id: daf-near-resonance-flag
+  function: digitalmodel.orcaflex.installation_analysis:DAFInput.calculate_daf
+  call: digitalmodel.orcaflex.installation_analysis:DAFInput.calculate_daf
+  instance: {new: "digitalmodel.orcaflex.installation_analysis:DAFInput"}
+  kwargs: {wave_period: 1.1107207345395915}
+  outputs: {beta: frequency_ratio, amp: amplification, near: near_resonance}
+  expected: {beta: 0.8, amp: 2.7777778, near: true}
+  tolerance: {beta: {abs: 5.0e-5}, amp: {abs: 5.0e-5}}
+  units: {wave_period: s, beta: "-", amp: "-", near: "-"}
+  source:
+    type: textbook
+    ref: Undamped base-excited SDOF, as in daf-quasi-static-10s
+  hand_calculation: >-
+    T = Tn / 0.8 = 0.8885766 / 0.8 = 1.1107207 s, so beta = 0.8; 1 / (1 - 0.64) = 2.7777778 > 2.0
+    (the module's stated screening limit), so near_resonance is set.
+
+- id: daf-zero-heave
+  function: digitalmodel.orcaflex.installation_analysis:DAFInput.calculate_daf
+  call: digitalmodel.orcaflex.installation_analysis:DAFInput.calculate_daf
+  instance:
+    new: "digitalmodel.orcaflex.installation_analysis:DAFInput"
+    kwargs: {crane_tip_heave_m: 0.0}
+  kwargs: {wave_period: 10.0}
+  outputs: {F: dynamic_force_kN, daf: daf}
+  expected: {F: 0.0, daf: 1.0}
+  tolerance: {abs: 1.0e-12}
+  units: {wave_period: s, F: kN, daf: "-"}
+  source:
+    type: hand_calculation
+    ref: No support motion, no dynamic force
+  hand_calculation: z = 0 gives F = K x 0 x beta^2 / (1 - beta^2) = 0 and DAF = 1.
+
+- id: daf-int64-period
+  function: digitalmodel.orcaflex.installation_analysis:DAFInput.calculate_daf
+  call: digitalmodel.orcaflex.installation_analysis:DAFInput.calculate_daf
+  instance: {new: "digitalmodel.orcaflex.installation_analysis:DAFInput"}
+  kwargs: {wave_period: {new: "numpy:int64", args: [10]}}
+  outputs: {daf: daf}
+  expected: {daf: 1.397926}
+  tolerance: {abs: 5.0e-4}
+  units: {wave_period: s, daf: "-"}
+  source:
+    type: hand_calculation
+    ref: Same as daf-quasi-static-10s with the period as numpy.int64
+  hand_calculation: numpy.int64(10) must give the float result 1.397926.
+
+- id: daf-refuses-resonance
+  function: digitalmodel.orcaflex.installation_analysis:DAFInput.calculate_daf
+  adapter: refusal
+  inputs:
+    target: "digitalmodel.orcaflex.installation_analysis:DAFInput.calculate_daf"
+    args: [{new: "digitalmodel.orcaflex.installation_analysis:DAFInput"}, 0.8885765876316732]
+  expected: {refused: true}
+  units: {target: "-", args: "-", refused: "-"}
+  source:
+    type: textbook
+    ref: Undamped SDOF at beta = 1 has unbounded response
+  hand_calculation: T = Tn gives 1 - beta^2 = 0; no finite force exists, so a ValueError is expected.
+
+- id: daf-refuses-zero-period
+  function: digitalmodel.orcaflex.installation_analysis:DAFInput.calculate_daf
+  adapter: refusal
+  inputs:
+    target: "digitalmodel.orcaflex.installation_analysis:DAFInput.calculate_daf"
+    args: [{new: "digitalmodel.orcaflex.installation_analysis:DAFInput"}, 0.0]
+  expected: {refused: true}
+  units: {target: "-", args: "-", refused: "-"}
+  source:
+    type: hand_calculation
+    ref: A period must be positive
+  hand_calculation: w = 2 pi / 0 does not exist; a ValueError is expected.
+
+- id: daf-refuses-nan-period
+  function: digitalmodel.orcaflex.installation_analysis:DAFInput.calculate_daf
+  adapter: refusal
+  inputs:
+    target: "digitalmodel.orcaflex.installation_analysis:DAFInput.calculate_daf"
+    args: [{new: "digitalmodel.orcaflex.installation_analysis:DAFInput"}, .nan]
+  expected: {refused: true}
+  units: {target: "-", args: "-", refused: "-"}
+  source:
+    type: hand_calculation
+    ref: "Repository input rule, issue #5364 (refuse NaN)"
+  hand_calculation: >-
+    A NaN period has no DAF. The module returns DAF = NaN with near_resonance and slack_sling
+    both False, which reads as a clean result.
+
+- id: daf-refuses-nan-flag-limit
+  function: digitalmodel.orcaflex.installation_analysis:DAFInput.calculate_daf
+  adapter: refusal
+  inputs:
+    target: "digitalmodel.orcaflex.installation_analysis:DAFInput.calculate_daf"
+    args: [{new: "digitalmodel.orcaflex.installation_analysis:DAFInput"}, 1.1107207345395915, .nan]
+  expected: {refused: true}
+  units: {target: "-", args: "-", refused: "-"}
+  source:
+    type: hand_calculation
+    ref: "Repository input rule, issue #5364 (refuse NaN)"
+  hand_calculation: >-
+    amplification_flag_limit = NaN: amplification 2.78 > NaN is False, so the resonance warning is
+    silently dropped at beta = 0.8. A ValueError is expected.
+
+# ===========================================================================
+# Crane-tip heave screen from vessel RAOs (orcaflex.installation_analysis.VesselRAO)
+# ===========================================================================
+- id: tiprao-heave-default-hs2
+  function: digitalmodel.orcaflex.installation_analysis:VesselRAO.crane_tip_heave
+  call: digitalmodel.orcaflex.installation_analysis:VesselRAO.crane_tip_heave
+  instance: {new: "digitalmodel.orcaflex.installation_analysis:VesselRAO"}
+  kwargs: {hs: 2.0}
+  expected: {z: 1.533912234621279}
+  tolerance: {rel: 1.0e-12}
+  units: {hs: m, z: m}
+  source:
+    type: hand_calculation
+    ref: The module's stated SRSS of heave, R sin(pitch) and R sin(roll) at amplitude Hs/2
+  hand_calculation: >-
+    Defaults: heave 0.8 m/m, pitch 1.5 deg/m, roll 2.0 deg/m, R = 30 m. Amplitude 1 m:
+    0.8; 30 sin(1.5 deg) = 0.7853084; 30 sin(2.0 deg) = 1.0469849.
+    sqrt(0.64 + 0.6167094 + 1.0961774) = 1.5339122 m.
+
+- id: tiprao-velocity-default
+  function: digitalmodel.orcaflex.installation_analysis:VesselRAO.crane_tip_velocity
+  call: digitalmodel.orcaflex.installation_analysis:VesselRAO.crane_tip_velocity
+  instance: {new: "digitalmodel.orcaflex.installation_analysis:VesselRAO"}
+  kwargs: {hs: 2.0, tp: 10.0}
+  expected: {v: 0.9637854815075426}
+  tolerance: {rel: 1.0e-12}
+  units: {hs: m, tp: s, v: m/s}
+  source:
+    type: textbook
+    ref: Velocity amplitude of a harmonic motion, v = 2 pi z / T
+  hand_calculation: 2 pi x 1.5339122 / 10 = 0.9637855 m/s.
+
+- id: tiprao-heave-only
+  function: digitalmodel.orcaflex.installation_analysis:VesselRAO.crane_tip_heave
+  call: digitalmodel.orcaflex.installation_analysis:VesselRAO.crane_tip_heave
+  instance:
+    new: "digitalmodel.orcaflex.installation_analysis:VesselRAO"
+    kwargs: {pitch_rao: 0.0, roll_rao: 0.0}
+  kwargs: {hs: 3.0}
+  expected: {z: 1.2}
+  tolerance: {rel: 1.0e-12}
+  units: {hs: m, z: m}
+  source:
+    type: hand_calculation
+    ref: With no rotation the tip heave is the heave RAO times Hs/2
+  hand_calculation: 0.8 x 3.0 / 2 = 1.2 m.
+
+- id: tiprao-zero-hs
+  function: digitalmodel.orcaflex.installation_analysis:VesselRAO.crane_tip_heave
+  call: digitalmodel.orcaflex.installation_analysis:VesselRAO.crane_tip_heave
+  instance: {new: "digitalmodel.orcaflex.installation_analysis:VesselRAO"}
+  kwargs: {hs: 0.0}
+  expected: {z: 0.0}
+  tolerance: {abs: 1.0e-15}
+  units: {hs: m, z: m}
+  source:
+    type: hand_calculation
+    ref: Calm sea
+  hand_calculation: Hs = 0 gives every component 0.
+
+- id: tiprao-int64-hs
+  function: digitalmodel.orcaflex.installation_analysis:VesselRAO.crane_tip_heave
+  call: digitalmodel.orcaflex.installation_analysis:VesselRAO.crane_tip_heave
+  instance: {new: "digitalmodel.orcaflex.installation_analysis:VesselRAO"}
+  kwargs: {hs: {new: "numpy:int64", args: [2]}}
+  expected: {z: 1.533912234621279}
+  tolerance: {rel: 1.0e-12}
+  units: {hs: m, z: m}
+  source:
+    type: hand_calculation
+    ref: Same as tiprao-heave-default-hs2 with Hs as numpy.int64
+  hand_calculation: numpy.int64(2) must give 1.5339122 m.
+
+- id: tiprao-refuses-nan-hs
+  function: digitalmodel.orcaflex.installation_analysis:VesselRAO.crane_tip_heave
+  adapter: refusal
+  inputs:
+    target: "digitalmodel.orcaflex.installation_analysis:VesselRAO.crane_tip_heave"
+    args: [{new: "digitalmodel.orcaflex.installation_analysis:VesselRAO"}, .nan]
+  expected: {refused: true}
+  units: {target: "-", args: "-", refused: "-"}
+  source:
+    type: hand_calculation
+    ref: "Repository input rule, issue #5364 (refuse NaN)"
+  hand_calculation: A NaN Hs has no crane-tip heave; the module returns NaN m.
+
+- id: tiprao-refuses-negative-hs
+  function: digitalmodel.orcaflex.installation_analysis:VesselRAO.crane_tip_heave
+  adapter: refusal
+  inputs:
+    target: "digitalmodel.orcaflex.installation_analysis:VesselRAO.crane_tip_heave"
+    args: [{new: "digitalmodel.orcaflex.installation_analysis:VesselRAO"}, -2.0]
+  expected: {refused: true}
+  units: {target: "-", args: "-", refused: "-"}
+  source:
+    type: hand_calculation
+    ref: A significant wave height is not negative
+  hand_calculation: Hs = -2 m has no meaning; the module returns +1.5339 m, the value for +2 m.
+
+- id: tiprao-refuses-zero-period
+  function: digitalmodel.orcaflex.installation_analysis:VesselRAO.crane_tip_velocity
+  adapter: refusal
+  inputs:
+    target: "digitalmodel.orcaflex.installation_analysis:VesselRAO.crane_tip_velocity"
+    args: [{new: "digitalmodel.orcaflex.installation_analysis:VesselRAO"}, 2.0, 0.0]
+  expected: {refused: true}
+  units: {target: "-", args: "-", refused: "-"}
+  source:
+    type: hand_calculation
+    ref: A period must be positive
+  hand_calculation: >-
+    Tp = 0 has no velocity; a ValueError is expected. The module raises ZeroDivisionError, and
+    Tp = -10 s returns -0.964 m/s.
+
+# ===========================================================================
+# Sling tension screen (orcaflex.installation_analysis.SlingConfig)
+# Every case gives the skew load factor explicitly, so no table value enters.
+# ===========================================================================
+- id: slingcfg-four-leg-supplied-share
+  function: digitalmodel.orcaflex.installation_analysis:SlingConfig.calculate_sling_tension
+  call: digitalmodel.orcaflex.installation_analysis:SlingConfig.calculate_sling_tension
+  instance:
+    new: "digitalmodel.orcaflex.installation_analysis:SlingConfig"
+    kwargs: {num_slings: 4, sling_angle_deg: 60.0, sling_mbl_kN: 2000.0, most_loaded_share: 0.3,
+             skew_load_factor: 1.5}
+  kwargs: {hook_load_kN: 1000.0}
+  outputs: {static: static_sling_load_kN, T: sling_tension_per_leg_kN, util: sling_utilisation,
+            sf: achieved_safety_factor}
+  expected: {static: 346.41016, T: 545.596004, util: 0.2727980, sf: 3.6657160}
+  tolerance: {static: {abs: 0.05}, T: {abs: 0.05}, util: {abs: 5.0e-5}, sf: {abs: 0.005}}
+  units: {hook_load_kN: kN, static: kN, T: kN, util: "-", sf: "-"}
+  source:
+    type: textbook
+    ref: Equilibrium of an inclined leg, T sin(theta) = vertical share (Baker and Haynes, Engineering Statics, 2020, 3.4)
+  hand_calculation: >-
+    Static leg load 1000 x 0.3 / sin 60 = 346.4102 kN; with SKL 1.5 and the module's tilt factor
+    1.05: 545.5960 kN; utilisation 545.596 / 2000 = 0.272798; MBL / T = 3.665716.
+
+- id: slingcfg-two-leg-cog-statics
+  function: digitalmodel.orcaflex.installation_analysis:SlingConfig.calculate_sling_tension
+  call: digitalmodel.orcaflex.installation_analysis:SlingConfig.calculate_sling_tension
+  instance:
+    new: "digitalmodel.orcaflex.installation_analysis:SlingConfig"
+    kwargs: {num_slings: 2, sling_angle_deg: 45.0, sling_mbl_kN: 2000.0, skew_load_factor: 1.2,
+             lift_points_m: [[-5.0, 0.0], [5.0, 0.0]], cog_offset_m: [1.0, 0.0]}
+  kwargs: {hook_load_kN: 800.0}
+  outputs: {share: most_loaded_share, static: static_sling_load_kN, T: sling_tension_per_leg_kN}
+  expected: {share: 0.6, static: 678.82251, T: 855.316363}
+  tolerance: {share: {rel: 1.0e-9}, static: {abs: 0.05}, T: {abs: 0.05}}
+  units: {hook_load_kN: kN, share: "-", static: kN, T: kN}
+  source:
+    type: textbook
+    ref: Lever rule for a beam on two supports (Baker and Haynes, Engineering Statics, 2020, 3.4)
+  hand_calculation: >-
+    Supports at x = -5 and +5, CoG at +1: right share (1 + 5) / 10 = 0.6, left 0.4.
+    800 x 0.6 / sin 45 = 678.8225 kN; x 1.2 x 1.05 = 855.3164 kN.
+
+- id: slingcfg-three-leg-cog-statics
+  function: digitalmodel.orcaflex.installation_analysis:SlingConfig.calculate_sling_tension
+  call: digitalmodel.orcaflex.installation_analysis:SlingConfig.calculate_sling_tension
+  instance:
+    new: "digitalmodel.orcaflex.installation_analysis:SlingConfig"
+    kwargs: {num_slings: 3, sling_angle_deg: 60.0, sling_mbl_kN: 2000.0, skew_load_factor: 1.25,
+             lift_points_m: [[0.0, 0.0], [10.0, 0.0], [0.0, 10.0]], cog_offset_m: [1.0, 1.0]}
+  kwargs: {hook_load_kN: 600.0}
+  outputs: {share: most_loaded_share, T: sling_tension_per_leg_kN}
+  expected: {share: 0.43333333333333335, T: 394.041559}
+  tolerance: {share: {rel: 1.0e-9}, T: {abs: 0.05}}
+  units: {hook_load_kN: kN, share: "-", T: kN}
+  source:
+    type: textbook
+    ref: Three-point support, force and two moment equations (Baker and Haynes, Engineering Statics, 2020, 3.5)
+  hand_calculation: >-
+    Centroid (10/3, 10/3); CoG at (13/3, 13/3). Moments: 10 r2 = 13/3 and 10 r3 = 13/3, so
+    r2 = r3 = 0.433333 and r1 = 0.133333. 600 x 0.433333 / sin 60 = 300.2221 kN;
+    x 1.25 x 1.05 = 394.0416 kN.
+
+- id: slingcfg-zero-hook-load
+  function: digitalmodel.orcaflex.installation_analysis:SlingConfig.calculate_sling_tension
+  call: digitalmodel.orcaflex.installation_analysis:SlingConfig.calculate_sling_tension
+  instance:
+    new: "digitalmodel.orcaflex.installation_analysis:SlingConfig"
+    kwargs: {num_slings: 4, most_loaded_share: 0.3, skew_load_factor: 1.5}
+  kwargs: {hook_load_kN: 0.0}
+  outputs: {T: sling_tension_per_leg_kN}
+  expected: {T: 0.0}
+  tolerance: {abs: 1.0e-12}
+  units: {hook_load_kN: kN, T: kN}
+  source:
+    type: hand_calculation
+    ref: No load, no tension
+  hand_calculation: 0 x 0.3 / sin 60 x 1.5 x 1.05 = 0.
+
+- id: slingcfg-int64-hook-load
+  function: digitalmodel.orcaflex.installation_analysis:SlingConfig.calculate_sling_tension
+  call: digitalmodel.orcaflex.installation_analysis:SlingConfig.calculate_sling_tension
+  instance:
+    new: "digitalmodel.orcaflex.installation_analysis:SlingConfig"
+    kwargs: {num_slings: 4, sling_angle_deg: 60.0, sling_mbl_kN: 2000.0, most_loaded_share: 0.3,
+             skew_load_factor: 1.5}
+  kwargs: {hook_load_kN: {new: "numpy:int64", args: [1000]}}
+  outputs: {T: sling_tension_per_leg_kN}
+  expected: {T: 545.596004}
+  tolerance: {abs: 0.05}
+  units: {hook_load_kN: kN, T: kN}
+  source:
+    type: hand_calculation
+    ref: Same as slingcfg-four-leg-supplied-share with the load as numpy.int64
+  hand_calculation: numpy.int64(1000) must give 545.596 kN.
+
+- id: slingcfg-refuses-nan-hook-load
+  function: digitalmodel.orcaflex.installation_analysis:SlingConfig.calculate_sling_tension
+  adapter: refusal
+  inputs:
+    target: "digitalmodel.orcaflex.installation_analysis:SlingConfig.calculate_sling_tension"
+    args:
+      - new: "digitalmodel.orcaflex.installation_analysis:SlingConfig"
+        kwargs: {num_slings: 4, most_loaded_share: 0.3, skew_load_factor: 1.5}
+      - .nan
+  expected: {refused: true}
+  units: {target: "-", args: "-", refused: "-"}
+  source:
+    type: hand_calculation
+    ref: "Repository input rule, issue #5364 (refuse NaN)"
+  hand_calculation: A NaN hook load has no sling tension; a ValueError is expected.
+
+- id: slingcfg-refuses-cog-outside-supports
+  function: digitalmodel.orcaflex.installation_analysis:SlingConfig.calculate_sling_tension
+  adapter: refusal
+  inputs:
+    target: "digitalmodel.orcaflex.installation_analysis:SlingConfig.calculate_sling_tension"
+    args:
+      - new: "digitalmodel.orcaflex.installation_analysis:SlingConfig"
+        kwargs: {num_slings: 2, sling_angle_deg: 60.0, skew_load_factor: 1.2,
+                 lift_points_m: [[-5.0, 0.0], [5.0, 0.0]], cog_offset_m: [6.0, 0.0]}
+      - 1000.0
+  expected: {refused: true}
+  units: {target: "-", args: "-", refused: "-"}
+  source:
+    type: textbook
+    ref: Lever rule; a CoG beyond a support needs a compressive (negative) sling force
+  hand_calculation: CoG at +6 with supports at +/-5 gives a left share (5 - 6) / 10 = -0.1 < 0.
+
+# ===========================================================================
+# Splash-zone loads from crane-tip heave (orcaflex.installation_analysis.SplashZoneInput)
+# ===========================================================================
+- id: splashin-force-components
+  function: digitalmodel.orcaflex.installation_analysis:SplashZoneInput.calculate_splash_zone_loads
+  call: digitalmodel.orcaflex.installation_analysis:SplashZoneInput.calculate_splash_zone_loads
+  instance: {new: "digitalmodel.orcaflex.installation_analysis:SplashZoneInput"}
+  outputs: {v: crane_tip_velocity_mps, a: crane_tip_acceleration_mps2, slam: slamming_force_kN,
+            drag: drag_force_kN, am: added_mass_force_kN}
+  expected: {v: 1.1780972, a: 0.9252754, slam: 88.913184, drag: 52.261207, am: 59.275456}
+  tolerance: {v: {abs: 5.0e-4}, a: {abs: 5.0e-4}, slam: {abs: 0.05}, drag: {abs: 0.05}, am: {abs: 0.05}}
+  units: {v: m/s, a: m/s2, slam: kN, drag: kN, am: kN}
+  source:
+    type: hand_calculation
+    ref: The module's stated forces 0.5 rho Cs A v^2, 0.5 rho Cd A (v + 0.25)^2 and Ca rho V a, V = A h / 2
+  hand_calculation: >-
+    Defaults: z = 1.5 m, T = 8 s, A = 25 m2, h = 5 m, Cs 5, Cd 2, Ca 1, rho 1025.
+    w = 0.7853982; v = 1.1780972 m/s; a = w^2 z = 0.9252754 m/s2.
+    Slam 0.5 x 1025 x 5 x 25 x 1.3879131 = 88913.2 N; drag 0.5 x 1025 x 2 x 25 x 1.4280972^2 = 52261.2 N;
+    added mass 1 x 1025 x 62.5 x 0.9252754 = 59275.5 N.
+
+- id: splashin-max-hook-load-no-added-mass
+  function: digitalmodel.orcaflex.installation_analysis:SplashZoneInput.calculate_splash_zone_loads
+  call: digitalmodel.orcaflex.installation_analysis:SplashZoneInput.calculate_splash_zone_loads
+  instance:
+    new: "digitalmodel.orcaflex.installation_analysis:SplashZoneInput"
+    kwargs: {added_mass_coefficient: 0.0}
+  outputs: {max: max_dynamic_hook_load_kN}
+  expected: {max: 641.174391}
+  tolerance: {abs: 0.05}
+  units: {max: kN}
+  source:
+    type: hand_calculation
+    ref: The module's stated sum, max hook load = dry weight + slamming + drag + added-mass force
+  hand_calculation: With Ca = 0, 500 + 88.9132 + 52.2612 + 0 = 641.1744 kN.
+
+- id: splashin-max-hook-load-with-added-mass
+  function: digitalmodel.orcaflex.installation_analysis:SplashZoneInput.calculate_splash_zone_loads
+  call: digitalmodel.orcaflex.installation_analysis:SplashZoneInput.calculate_splash_zone_loads
+  instance: {new: "digitalmodel.orcaflex.installation_analysis:SplashZoneInput"}
+  outputs: {max: max_dynamic_hook_load_kN}
+  expected: {max: 700.449847}
+  tolerance: {abs: 0.05}
+  units: {max: kN}
+  source:
+    type: hand_calculation
+    ref: The module's stated sum, as in splashin-max-hook-load-no-added-mass
+  hand_calculation: >-
+    500 + 88.9132 + 52.2612 + 59.2755 = 700.4498 kN. The module adds the added-mass force after
+    dividing it by 1000 and then divides the sum by 1000 again, so it carries 0.06 kN of the
+    59.28 kN and reports 641.2 kN, the Ca = 0 value.
+
+- id: splashin-zero-heave
+  function: digitalmodel.orcaflex.installation_analysis:SplashZoneInput.calculate_splash_zone_loads
+  call: digitalmodel.orcaflex.installation_analysis:SplashZoneInput.calculate_splash_zone_loads
+  instance:
+    new: "digitalmodel.orcaflex.installation_analysis:SplashZoneInput"
+    kwargs: {crane_tip_heave_m: 0.0}
+  outputs: {slam: slamming_force_kN, drag: drag_force_kN, max: max_dynamic_hook_load_kN}
+  expected: {slam: 0.0, drag: 1.6015625, max: 501.6015625}
+  tolerance: {slam: {abs: 1.0e-12}, drag: {abs: 0.05}, max: {abs: 0.05}}
+  units: {slam: kN, drag: kN, max: kN}
+  source:
+    type: hand_calculation
+    ref: The module's stated forces with no crane-tip motion; only the 0.25 m/s lowering speed remains
+  hand_calculation: v = 0, a = 0; drag 0.5 x 1025 x 2 x 25 x 0.25^2 = 1601.6 N; max 500 + 1.6016 = 501.6016 kN.
+
+# ===========================================================================
+# Splash-zone assessment against the simplified method of DNV-RP-H103
+# (marine_ops.installation.splash_zone.splash_zone_assessment)
+# Box 10 x 5 x 2 m, 100 t in air, Cs 5.0, slamming area 50 m2.
+# ===========================================================================
+- id: splash-calm-water-slamming
+  function: digitalmodel.marine_ops.installation.splash_zone:splash_zone_assessment
+  adapter: splash_case
+  inputs: {length_m: 10.0, width_m: 5.0, height_m: 2.0, mass_air_kg: 100000.0, hs_m: 0.0, tp_s: 8.0,
+           crane_tip_velocity_m_s: 0.5, lowering_velocity_m_s: 0.25}
+  expected: {slamming_N: 72070.3125, varying_buoyancy_N: 0.0, snap_risk: false}
+  tolerance: {slamming_N: {rel: 1.0e-12}, varying_buoyancy_N: {abs: 1.0e-9}}
+  units: {length_m: m, width_m: m, height_m: m, mass_air_kg: kg, hs_m: m, tp_s: s,
+          crane_tip_velocity_m_s: m/s, lowering_velocity_m_s: m/s, slamming_N: N,
+          varying_buoyancy_N: N, snap_risk: "-"}
+  source:
+    type: standard
+    ref: >-
+      DNV-RP-H103 (April 2011 and February 2014 editions), 4.3.5.1 (slamming force 0.5 rho Cs As vs^2)
+      and 4.3.5.2 (vs = vc + sqrt(vct^2 + vw^2)); in calm water vw = 0
+  hand_calculation: >-
+    vs = 0.25 + sqrt(0.5^2 + 0) = 0.75 m/s; F = 0.5 x 1025 x 5 x 50 x 0.5625 = 72070.3125 N.
+    No wave, no varying buoyancy. Half-submerged weight 980665 - 0.5 x 1025 x 9.80665 x 100 = 478074 N > 0.
+
+- id: splash-calm-water-lowering-only
+  function: digitalmodel.marine_ops.installation.splash_zone:splash_zone_assessment
+  adapter: splash_case
+  inputs: {length_m: 10.0, width_m: 5.0, height_m: 2.0, mass_air_kg: 100000.0, hs_m: 0.0, tp_s: 8.0,
+           crane_tip_velocity_m_s: 0.0, lowering_velocity_m_s: 0.25}
+  expected: {slamming_N: 8007.8125, varying_buoyancy_N: 0.0}
+  tolerance: {slamming_N: {rel: 1.0e-12}, varying_buoyancy_N: {abs: 1.0e-9}}
+  units: {length_m: m, width_m: m, height_m: m, mass_air_kg: kg, hs_m: m, tp_s: s,
+          crane_tip_velocity_m_s: m/s, lowering_velocity_m_s: m/s, slamming_N: N, varying_buoyancy_N: N}
+  source:
+    type: standard
+    ref: DNV-RP-H103 (2011 and 2014), 4.3.5.1 and 4.3.5.2, with vct = vw = 0
+  hand_calculation: vs = 0.25 m/s; F = 0.5 x 1025 x 5 x 50 x 0.0625 = 8007.8125 N.
+
+- id: splash-int64-inputs
+  function: digitalmodel.marine_ops.installation.splash_zone:splash_zone_assessment
+  adapter: splash_case
+  inputs: {length_m: 10.0, width_m: 5.0, height_m: 2.0, mass_air_kg: 100000.0,
+           hs_m: {new: "numpy:int64", args: [0]}, tp_s: {new: "numpy:int64", args: [8]},
+           crane_tip_velocity_m_s: {new: "numpy:int64", args: [0]}, lowering_velocity_m_s: 0.25}
+  expected: {slamming_N: 8007.8125}
+  tolerance: {rel: 1.0e-12}
+  units: {length_m: m, width_m: m, height_m: m, mass_air_kg: kg, hs_m: m, tp_s: s,
+          crane_tip_velocity_m_s: m/s, lowering_velocity_m_s: m/s, slamming_N: N}
+  source:
+    type: hand_calculation
+    ref: Same as splash-calm-water-lowering-only with numpy.int64 Hs, Tp and crane-tip velocity
+  hand_calculation: numpy.int64 inputs must give 8007.8125 N.
+
+- id: splash-dnv-varying-buoyancy-hs2
+  function: digitalmodel.marine_ops.installation.splash_zone:splash_zone_assessment
+  adapter: splash_case
+  inputs: {length_m: 10.0, width_m: 5.0, height_m: 2.0, mass_air_kg: 100000.0, hs_m: 2.0, tp_s: 8.0,
+           crane_tip_velocity_m_s: 0.0, lowering_velocity_m_s: 0.25}
+  expected: {varying_buoyancy_N: 904663.4625}
+  tolerance: {rel: 1.0e-9}
+  units: {length_m: m, width_m: m, height_m: m, mass_air_kg: kg, hs_m: m, tp_s: s,
+          crane_tip_velocity_m_s: m/s, lowering_velocity_m_s: m/s, varying_buoyancy_N: N}
+  source:
+    type: standard
+    ref: >-
+      DNV-RP-H103 (April 2011 and February 2014 editions), 4.3.4.3 (characteristic wave amplitude
+      0.9 Hs, lowering within 30 min) and 4.3.6.1-4.3.6.2 (F = rho g dV, dV = Aw sqrt(zeta_a^2 + eta_ct^2));
+      the module cites DNV-RP-H103 Section 4
+  hand_calculation: >-
+    No crane-tip motion (eta_ct = 0): dV = 50 x 0.9 x 2.0 = 90 m3; F = 1025 x 9.80665 x 90 = 904663.46 N.
+    The module uses the amplitude Hs/2 = 1.0 m and reports 502590.8 N, 56 % of the value.
+
+- id: splash-dnv-slamming-hs2
+  function: digitalmodel.marine_ops.installation.splash_zone:splash_zone_assessment
+  adapter: splash_case
+  inputs: {length_m: 10.0, width_m: 5.0, height_m: 2.0, mass_air_kg: 100000.0, hs_m: 2.0, tp_s: 8.0,
+           crane_tip_velocity_m_s: 0.5, lowering_velocity_m_s: 0.25}
+  expected: {slamming_N: 676662.056}
+  tolerance: {rel: 0.01}
+  units: {length_m: m, width_m: m, height_m: m, mass_air_kg: kg, hs_m: m, tp_s: s,
+          crane_tip_velocity_m_s: m/s, lowering_velocity_m_s: m/s, slamming_N: N}
+  source:
+    type: standard
+    ref: >-
+      DNV-RP-H103 (2011 and 2014), 4.3.4.3, 4.3.4.4 (vw = zeta_a 2 pi / Tz at d = 0), 4.3.5.1-4.3.5.2;
+      Tp = 1.4049 Tz for the PM spectrum, DNV-RP-C205 (October 2010) 3.5.5.4, and Tp = 1.4 Tz in the
+      DNV-RP-H103 4.3.2.1 guidance note; the 1 % tolerance covers both ratios
+  hand_calculation: >-
+    Tz = 8 / 1.4049 = 5.69436 s; vw = 0.9 x 2.0 x 2 pi / 5.69436 = 1.98613 m/s;
+    vs = 0.25 + sqrt(0.25 + 3.94471) = 2.29810 m/s; F = 0.5 x 1025 x 5 x 50 x 5.28127 = 676662 N
+    (672712 N with Tp = 1.4 Tz). The module uses vw = (2 pi / Tp) Hs/2 = 0.7854 m/s and a linear
+    sum 0.25 + 0.5 + 0.7854 = 1.5354 m/s, and reports 302048 N, 45 % of the value.
+
+- id: splash-refuses-nan-tip-velocity
+  function: digitalmodel.marine_ops.installation.splash_zone:splash_zone_assessment
+  adapter: refusal
+  inputs:
+    target: "digitalmodel.marine_ops.installation.splash_zone:splash_zone_assessment"
+    args:
+      - new: "digitalmodel.marine_ops.installation.models:InstallationCase"
+        args:
+          - {new: "digitalmodel.marine_ops.installation.models:Structure", args: [box, 10.0, 5.0, 2.0, 100000.0]}
+          - null
+          - {new: "digitalmodel.marine_ops.installation.models:InstallationCriteria"}
+          - 2.0
+          - 8.0
+      - .nan
+  expected: {refused: true}
+  units: {target: "-", args: "-", refused: "-"}
+  source:
+    type: hand_calculation
+    ref: "Repository input rule, issue #5364 (refuse NaN); the vessel is not read by the function"
+  hand_calculation: A NaN crane-tip velocity has no slamming force; a ValueError is expected.
+
+- id: splash-refuses-zero-tp
+  function: digitalmodel.marine_ops.installation.splash_zone:splash_zone_assessment
+  adapter: refusal
+  inputs:
+    target: "digitalmodel.marine_ops.installation.splash_zone:splash_zone_assessment"
+    args:
+      - new: "digitalmodel.marine_ops.installation.models:InstallationCase"
+        args:
+          - {new: "digitalmodel.marine_ops.installation.models:Structure", args: [box, 10.0, 5.0, 2.0, 100000.0]}
+          - null
+          - {new: "digitalmodel.marine_ops.installation.models:InstallationCriteria"}
+          - 2.0
+          - 0.0
+      - 0.5
+  expected: {refused: true}
+  units: {target: "-", args: "-", refused: "-"}
+  source:
+    type: hand_calculation
+    ref: A wave period must be positive
+  hand_calculation: Tp = 0 has no wave frequency; a ValueError is expected. The module raises ZeroDivisionError.
+
+- id: splash-refuses-negative-tp
+  function: digitalmodel.marine_ops.installation.splash_zone:splash_zone_assessment
+  adapter: refusal
+  inputs:
+    target: "digitalmodel.marine_ops.installation.splash_zone:splash_zone_assessment"
+    args:
+      - new: "digitalmodel.marine_ops.installation.models:InstallationCase"
+        args:
+          - {new: "digitalmodel.marine_ops.installation.models:Structure", args: [box, 10.0, 5.0, 2.0, 100000.0]}
+          - null
+          - {new: "digitalmodel.marine_ops.installation.models:InstallationCriteria"}
+          - 2.0
+          - -8.0
+      - 0.5
+  expected: {refused: true}
+  units: {target: "-", args: "-", refused: "-"}
+  source:
+    type: hand_calculation
+    ref: A wave period must be positive
+  hand_calculation: >-
+    Tp = -8 s has no meaning. The module accepts it, turns the wave velocity negative and returns
+    a slamming force of 161 N (vs = 0.75 - 0.785 = -0.035 m/s) in place of 302048 N for Tp = +8 s.
+
+# ===========================================================================
+# Crane-tip motion transfer (marine_ops.installation.crane_tip_motion)
+# One frequency and heading; tip at x = 20 m forward, y = 10 m to port, z = 30 m up.
+# ===========================================================================
+- id: tipxfer-heave-from-roll-and-pitch
+  function: digitalmodel.marine_ops.installation.crane_tip_motion:crane_tip_raos
+  adapter: tip_transfer
+  inputs: {omega_rad_s: 0.5, heave: [1.0, 0.0], roll: [1.0, 90.0], pitch: [0.5, 0.0], tip_m: [20.0, 10.0, 30.0]}
+  expected: {heave_amp: 0.8437165599645866, heave_phase: 11.938522612705587}
+  tolerance: {heave_amp: {rel: 1.0e-12}, heave_phase: {abs: 1.0e-9}}
+  units: {omega_rad_s: rad/s, heave: "m/m, deg", roll: "deg/m, deg", pitch: "deg/m, deg", tip_m: m,
+          heave_amp: m/m, heave_phase: deg}
+  source:
+    type: textbook
+    ref: Small-rotation rigid-body motion of a point, u_P = u_G + theta x r (any dynamics text)
+  hand_calculation: >-
+    Vertical component of theta x r with x forward, y port, z up: heave + y roll - x pitch.
+    roll = 0.0174533 i rad/m (90 deg phase), pitch = 0.0087266 rad/m.
+    1 + 10 x 0.0174533 i - 20 x 0.0087266 = 0.8254667 + 0.1745329 i;
+    |.| = 0.8437166 m/m, phase atan(0.1745329 / 0.8254667) = 11.938523 deg.
+
+- id: tipxfer-surge-and-sway
+  function: digitalmodel.marine_ops.installation.crane_tip_motion:crane_tip_raos
+  adapter: tip_transfer
+  inputs: {omega_rad_s: 0.5, heave: [1.0, 0.0], roll: [1.0, 90.0], pitch: [0.5, 0.0], tip_m: [20.0, 10.0, 30.0]}
+  expected: {surge_amp: 0.2617993877991494, sway_amp: 0.5235987755982988, sway_phase: -90.0}
+  tolerance: {surge_amp: {rel: 1.0e-12}, sway_amp: {rel: 1.0e-12}, sway_phase: {abs: 1.0e-9}}
+  units: {omega_rad_s: rad/s, heave: "m/m, deg", roll: "deg/m, deg", pitch: "deg/m, deg", tip_m: m,
+          surge_amp: m/m, sway_amp: m/m, sway_phase: deg}
+  source:
+    type: textbook
+    ref: Small-rotation rigid-body motion of a point, u_P = u_G + theta x r
+  hand_calculation: >-
+    Surge: z pitch - y yaw = 30 x 0.0087266 = 0.2617994 m/m. Sway: -z roll + x yaw =
+    -30 x 0.0174533 i = -0.5235988 i, amplitude 0.5235988, phase -90 deg.
+
+- id: tipxfer-velocity-acceleration
+  function: digitalmodel.marine_ops.installation.crane_tip_motion:crane_tip_raos
+  adapter: tip_transfer
+  inputs: {omega_rad_s: 0.5, heave: [1.0, 0.0], roll: [1.0, 90.0], pitch: [0.5, 0.0], tip_m: [20.0, 10.0, 30.0]}
+  expected: {heave_vel_amp: 0.4218582799822933, heave_acc_amp: 0.21092913999114665}
+  tolerance: {rel: 1.0e-12}
+  units: {omega_rad_s: rad/s, heave: "m/m, deg", roll: "deg/m, deg", pitch: "deg/m, deg", tip_m: m,
+          heave_vel_amp: m/s per m, heave_acc_amp: m/s2 per m}
+  source:
+    type: textbook
+    ref: Harmonic motion X e^(iwt) has velocity amplitude w|X| and acceleration amplitude w^2|X|
+  hand_calculation: 0.5 x 0.8437166 = 0.4218583; 0.25 x 0.8437166 = 0.2109291.
+
+- id: tipxfer-tip-at-cog
+  function: digitalmodel.marine_ops.installation.crane_tip_motion:crane_tip_raos
+  adapter: tip_transfer
+  inputs: {omega_rad_s: 0.5, heave: [0.7, 30.0], roll: [1.0, 90.0], pitch: [0.5, 0.0], tip_m: [0.0, 0.0, 0.0]}
+  expected: {heave_amp: 0.7, heave_phase: 30.0, surge_amp: 0.0, sway_amp: 0.0}
+  tolerance: {heave_amp: {rel: 1.0e-12}, heave_phase: {abs: 1.0e-9}, surge_amp: {abs: 1.0e-15},
+              sway_amp: {abs: 1.0e-15}}
+  units: {omega_rad_s: rad/s, heave: "m/m, deg", roll: "deg/m, deg", pitch: "deg/m, deg", tip_m: m,
+          heave_amp: m/m, heave_phase: deg, surge_amp: m/m, sway_amp: m/m}
+  source:
+    type: hand_calculation
+    ref: A point at the centre of rotation has r = 0, so it moves with the centre
+  hand_calculation: r = 0 leaves heave 0.7 m/m at 30 deg; surge and sway RAOs are zero.
+
+- id: tipxfer-refuses-nan-rao
+  function: digitalmodel.marine_ops.installation.crane_tip_motion:crane_tip_raos
+  adapter: refusal
+  inputs:
+    target: "digitalmodel.marine_ops.installation.crane_tip_motion:crane_tip_raos"
+    args:
+      - new: "digitalmodel.marine_ops.installation.models:Vessel"
+        args:
+          - v
+          - {array: [0.5]}
+          - {array: [0.0]}
+          - surge: {amplitude: {array: [[0.0]]}, phase: {array: [[0.0]]}}
+            sway: {amplitude: {array: [[0.0]]}, phase: {array: [[0.0]]}}
+            heave: {amplitude: {array: [[.nan]]}, phase: {array: [[0.0]]}}
+            roll: {amplitude: {array: [[0.0]]}, phase: {array: [[0.0]]}}
+            pitch: {amplitude: {array: [[0.0]]}, phase: {array: [[0.0]]}}
+            yaw: {amplitude: {array: [[0.0]]}, phase: {array: [[0.0]]}}
+          - {new: "digitalmodel.marine_ops.installation.models:CraneTipConfig", args: [20.0, 10.0, 30.0]}
+  expected: {refused: true}
+  units: {target: "-", args: "-", refused: "-"}
+  source:
+    type: hand_calculation
+    ref: "Repository input rule, issue #5364 (refuse NaN)"
+  hand_calculation: >-
+    A NaN heave RAO has no tip motion. The module returns a NaN tip RAO, which then passes into
+    the significant-motion functions only to be refused there.
+
+- id: deriv-docstring-example
+  function: digitalmodel.marine_ops.installation.crane_tip_motion:point_derivative_raos
+  adapter: derivative_rao
+  inputs: {rao: 0.5, omega_rad_s: 0.6}
+  expected: {velocity_amp: 0.3, velocity_phase: 90.0, acceleration_amp: 0.18, acceleration_phase: 180.0}
+  tolerance: {velocity_amp: {rel: 1.0e-12}, acceleration_amp: {rel: 1.0e-12}, velocity_phase: {abs: 1.0e-9},
+              acceleration_phase: {abs: 1.0e-9}}
+  units: {rao: m/m, omega_rad_s: rad/s, velocity_amp: m/s per m, velocity_phase: deg,
+          acceleration_amp: m/s2 per m, acceleration_phase: deg}
+  source:
+    type: textbook
+    ref: d/dt X e^(iwt) = i w X e^(iwt); second derivative -w^2 X e^(iwt)
+  hand_calculation: 0.6 x 0.5 = 0.30 at +90 deg; 0.36 x 0.5 = 0.18 at 180 deg.
+
+- id: deriv-zero-frequency
+  function: digitalmodel.marine_ops.installation.crane_tip_motion:point_derivative_raos
+  adapter: derivative_rao
+  inputs: {rao: 0.5, omega_rad_s: 0.0}
+  expected: {velocity_amp: 0.0, acceleration_amp: 0.0}
+  tolerance: {abs: 1.0e-15}
+  units: {rao: m/m, omega_rad_s: rad/s, velocity_amp: m/s per m, acceleration_amp: m/s2 per m}
+  source:
+    type: hand_calculation
+    ref: A static displacement has no velocity or acceleration
+  hand_calculation: w = 0 gives 0 x 0.5 = 0.
+
+# ===========================================================================
+# Significant crane-tip acceleration on a Pierson-Moskowitz sea
+# ===========================================================================
+- id: tipacc-pm-truncated-grid
+  function: digitalmodel.marine_ops.installation.crane_tip_motion:crane_tip_significant_acceleration
+  adapter: tip_spectral_acceleration
+  inputs: {rao: 1.0, Hs: 2.0, Tp: 10.0, spectrum: pm, w_min: 0.05, w_max: 6.0, n: 20001}
+  expected: {acceleration: 1.2659021837028457}
+  tolerance: {rel: 1.0e-6}
+  units: {rao: m/m, Hs: m, Tp: s, spectrum: "-", w_min: rad/s, w_max: rad/s, n: "-", acceleration: m/s2}
+  source:
+    type: standard
+    ref: >-
+      PM spectrum S = (5/16) Hs^2 wp^4 w^-5 exp(-1.25 (wp/w)^4), DNV-RP-C205 (October 2010 and
+      April 2014 editions) 3.5.5.1, the form the module states; m4 of the PM spectrum does not converge
+      (DNV-RP-C205 3.5.3.6), so the value holds for this grid only
+  hand_calculation: >-
+    With u = 1.25 (wp/w)^4, w^4 S dw = -(5/64) Hs^2 wp^4 e^-u du / u, so
+    m4 = (5/64) Hs^2 wp^4 [E1(u(6.0)) - E1(u(0.05))]. wp = 0.6283185; u(6) = 1.5032e-4,
+    u(0.05) = 3.1250e+4; m4 = 0.4006271 m2/s4; 2 sqrt(m4) = 1.2659022 m/s2.
+    The trapezoid rule on 20001 points is within 1e-6 of this.
+
+- id: tipacc-zero-hs
+  function: digitalmodel.marine_ops.installation.crane_tip_motion:crane_tip_significant_acceleration
+  adapter: tip_spectral_acceleration
+  inputs: {rao: 1.0, Hs: 0.0, Tp: 10.0, spectrum: pm, w_min: 0.05, w_max: 6.0, n: 2001}
+  expected: {acceleration: 0.0}
+  tolerance: {abs: 1.0e-15}
+  units: {rao: m/m, Hs: m, Tp: s, spectrum: "-", w_min: rad/s, w_max: rad/s, n: "-", acceleration: m/s2}
+  source:
+    type: hand_calculation
+    ref: Calm sea
+  hand_calculation: Hs = 0 gives S = 0 and m4 = 0.
+
+- id: tipacc-int64-hs
+  function: digitalmodel.marine_ops.installation.crane_tip_motion:crane_tip_significant_acceleration
+  adapter: tip_spectral_acceleration
+  inputs: {rao: 1.0, Hs: {new: "numpy:int64", args: [2]}, Tp: 10.0, spectrum: pm, w_min: 0.05, w_max: 6.0, n: 20001}
+  expected: {acceleration: 1.2659021837028457}
+  tolerance: {rel: 1.0e-6}
+  units: {rao: m/m, Hs: m, Tp: s, spectrum: "-", w_min: rad/s, w_max: rad/s, n: "-", acceleration: m/s2}
+  source:
+    type: hand_calculation
+    ref: Same as tipacc-pm-truncated-grid with Hs as numpy.int64
+  hand_calculation: numpy.int64(2) must give 1.2659022 m/s2.
+
+- id: tipacc-refuses-nan-hs
+  function: digitalmodel.marine_ops.installation.crane_tip_motion:crane_tip_significant_acceleration
+  adapter: refusal
+  inputs:
+    target: "digitalmodel.marine_ops.installation.crane_tip_motion:crane_tip_significant_acceleration"
+    args: [{array: [1.0, 1.0, 1.0]}, .nan, 10.0, {array: [0.4, 0.6, 0.8]}]
+  expected: {refused: true}
+  units: {target: "-", args: "-", refused: "-"}
+  source:
+    type: hand_calculation
+    ref: "Repository input rule, issue #5364 (refuse NaN)"
+  hand_calculation: A NaN Hs has no spectrum; a ValueError is expected.
+
+# ===========================================================================
+# Response statistics on a triangular spectrum (crane_tip_motion.response_statistics)
+# w = [1.5, 2.0, 2.5] rad/s, S = [0, 1, 0] m2 s, RAO 1: trapezoid moments are exact.
+# ===========================================================================
+- id: stats-triangle-displacement
+  function: digitalmodel.marine_ops.installation.crane_tip_motion:response_statistics
+  call: digitalmodel.marine_ops.installation.crane_tip_motion:response_statistics
+  kwargs: {rao_amplitude: {array: [1.0, 1.0, 1.0]}, frequencies: {array: [1.5, 2.0, 2.5]},
+           wave_spectrum: {array: [0.0, 1.0, 0.0]}}
+  outputs: {m0: moments.m0, sig: displacement.significant, tz: displacement.tz_s, mpm: displacement.mpm}
+  expected: {m0: 0.5, sig: 1.4142135623730951, tz: 3.141592653589793, mpm: 2.853519147870382}
+  tolerance: {rel: 1.0e-12}
+  units: {rao_amplitude: m/m, frequencies: rad/s, wave_spectrum: m2 s, m0: m2, sig: m, tz: s, mpm: m}
+  source:
+    type: textbook
+    ref: >-
+      Hs-type significant amplitude 2 sqrt(m0) and Tz = 2 pi sqrt(m0/m2) (DNV-RP-C205, 2010, 3.5.3);
+      Rayleigh most probable largest of N peaks sigma sqrt(2 ln N)
+  hand_calculation: >-
+    m0 = 0.5 (triangle, base 1, height 1); m2 = 0.5 x 4 = 2; sig = 2 sqrt(0.5) = 1.4142136 m;
+    Tz = 2 pi sqrt(0.25) = pi s; N = 10800 / pi = 3437.75; mpm = 0.7071068 x sqrt(2 ln 3437.75)
+    = 0.7071068 x 4.0354704 = 2.8535191 m.
+
+- id: stats-triangle-velocity
+  function: digitalmodel.marine_ops.installation.crane_tip_motion:response_statistics
+  call: digitalmodel.marine_ops.installation.crane_tip_motion:response_statistics
+  kwargs: {rao_amplitude: {array: [1.0, 1.0, 1.0]}, frequencies: {array: [1.5, 2.0, 2.5]},
+           wave_spectrum: {array: [0.0, 1.0, 0.0]}}
+  outputs: {sig: velocity.significant, mpm: velocity.mpm}
+  expected: {sig: 2.8284271247461903, mpm: 5.707038295740764}
+  tolerance: {rel: 1.0e-12}
+  units: {rao_amplitude: m/m, frequencies: rad/s, wave_spectrum: m2 s, sig: m/s, mpm: m/s}
+  source:
+    type: textbook
+    ref: Velocity spectrum w^2 S; variance m2, next moment m4; as in stats-triangle-displacement
+  hand_calculation: >-
+    Variance m2 = 2, m4 = 0.5 x 16 = 8; sig = 2 sqrt(2) = 2.8284271; Tz = 2 pi sqrt(2/8) = pi;
+    mpm = sqrt(2) x 4.0354704 = 5.7070383 m/s.
+
+- id: stats-triangle-acceleration
+  function: digitalmodel.marine_ops.installation.crane_tip_motion:response_statistics
+  call: digitalmodel.marine_ops.installation.crane_tip_motion:response_statistics
+  kwargs: {rao_amplitude: {array: [1.0, 1.0, 1.0]}, frequencies: {array: [1.5, 2.0, 2.5]},
+           wave_spectrum: {array: [0.0, 1.0, 0.0]}}
+  outputs: {sig: acceleration.significant, tz: acceleration.tz_s, mpm: acceleration.mpm}
+  expected: {sig: 5.656854249492381, tz: 3.141592653589793, mpm: 11.414076591481528}
+  tolerance: {rel: 1.0e-12}
+  units: {rao_amplitude: m/m, frequencies: rad/s, wave_spectrum: m2 s, sig: m/s2, tz: s, mpm: m/s2}
+  source:
+    type: textbook
+    ref: Acceleration spectrum w^4 S; variance m4, next moment m6; as in stats-triangle-displacement
+  hand_calculation: >-
+    m4 = 8, m6 = 0.5 x 64 = 32; sig = 2 sqrt(8) = 5.6568542; Tz = 2 pi sqrt(8/32) = pi;
+    mpm = sqrt(8) x 4.0354704 = 11.4140766 m/s2.
+
+- id: stats-zero-response
+  function: digitalmodel.marine_ops.installation.crane_tip_motion:response_statistics
+  call: digitalmodel.marine_ops.installation.crane_tip_motion:response_statistics
+  kwargs: {rao_amplitude: {array: [0.0, 0.0, 0.0]}, frequencies: {array: [1.5, 2.0, 2.5]},
+           wave_spectrum: {array: [0.0, 1.0, 0.0]}}
+  outputs: {sig: displacement.significant, mpm: displacement.mpm, tz: displacement.tz_s}
+  expected: {sig: 0.0, mpm: 0.0, tz: null}
+  tolerance: {abs: 1.0e-15}
+  units: {rao_amplitude: m/m, frequencies: rad/s, wave_spectrum: m2 s, sig: m, mpm: m, tz: s}
+  source:
+    type: hand_calculation
+    ref: The module's stated rule, a zero response returns zeros and no period
+  hand_calculation: RAO 0 gives m0 = 0; no zero crossings, so Tz is not defined.
+
+- id: stats-refuses-nan-duration
+  function: digitalmodel.marine_ops.installation.crane_tip_motion:response_statistics
+  adapter: refusal
+  inputs:
+    target: "digitalmodel.marine_ops.installation.crane_tip_motion:response_statistics"
+    args: [{array: [1.0, 1.0, 1.0]}, {array: [1.5, 2.0, 2.5]}, {array: [0.0, 1.0, 0.0]}, .nan]
+  expected: {refused: true}
+  units: {target: "-", args: "-", refused: "-"}
+  source:
+    type: hand_calculation
+    ref: "Repository input rule, issue #5364 (refuse NaN)"
+  hand_calculation: A NaN duration has no peak count; a ValueError is expected.
+
+- id: stats-refuses-nan-rao
+  function: digitalmodel.marine_ops.installation.crane_tip_motion:response_statistics
+  adapter: refusal
+  inputs:
+    target: "digitalmodel.marine_ops.installation.crane_tip_motion:response_statistics"
+    args: [{array: [1.0, .nan, 1.0]}, {array: [1.5, 2.0, 2.5]}, {array: [0.0, 1.0, 0.0]}]
+  expected: {refused: true}
+  units: {target: "-", args: "-", refused: "-"}
+  source:
+    type: hand_calculation
+    ref: "Repository input rule, issue #5364 (refuse NaN)"
+  hand_calculation: A NaN RAO has no response spectrum; a ValueError is expected.
+
+# ===========================================================================
+# Vertical acceleration at a point from prescribed harmonics
+# (marine_ops.installation.motion_accelerations.harmonic_accelerations)
+# Only vertical components are scored: they hold no gravity projection.
+# ===========================================================================
+- id: harm-heave-only
+  function: digitalmodel.marine_ops.installation.motion_accelerations:harmonic_accelerations
+  call: digitalmodel.marine_ops.installation.motion_accelerations:harmonic_accelerations
+  kwargs:
+    points: {p: [0.0, 0.0, 0.0]}
+    heave_m: {new: "digitalmodel.marine_ops.installation.motion_accelerations:Harmonic", args: [1.0, 10.0]}
+  outputs: {a_z: p.vertical_m_s2}
+  expected: {a_z: -0.3947841760435743}
+  tolerance: {rel: 1.0e-12}
+  units: {points: m, heave_m: "m, s", a_z: m/s2}
+  source:
+    type: textbook
+    ref: Acceleration of x = A cos(wt) is -w^2 A cos(wt)
+  hand_calculation: At t = 0, -(2 pi / 10)^2 x 1.0 = -0.3947842 m/s2.
+
+- id: harm-pitch-at-bow
+  function: digitalmodel.marine_ops.installation.motion_accelerations:harmonic_accelerations
+  call: digitalmodel.marine_ops.installation.motion_accelerations:harmonic_accelerations
+  kwargs:
+    points: {p: [50.0, 0.0, 0.0]}
+    pitch_deg: {new: "digitalmodel.marine_ops.installation.motion_accelerations:Harmonic", args: [2.0, 8.0]}
+  outputs: {a_z: p.vertical_m_s2}
+  expected: {a_z: 1.076606829177077}
+  tolerance: {rel: 1.0e-12}
+  units: {points: m, pitch_deg: "deg, s", a_z: m/s2}
+  source:
+    type: textbook
+    ref: Small-rotation point motion, vertical = heave + y roll - x pitch; acceleration -w^2 times displacement
+  hand_calculation: >-
+    pitch = 2 deg = 0.0349066 rad at t = 0, positive bow down; pitch acceleration -w^2 x 0.0349066 =
+    -0.616850 x 0.0349066 = -0.0215321 rad/s2; vertical at x = 50: -50 x (-0.0215321) = 1.0766068 m/s2.
+
+- id: harm-roll-at-side
+  function: digitalmodel.marine_ops.installation.motion_accelerations:harmonic_accelerations
+  call: digitalmodel.marine_ops.installation.motion_accelerations:harmonic_accelerations
+  kwargs:
+    points: {p: [0.0, 10.0, 20.0]}
+    roll_deg: {new: "digitalmodel.marine_ops.installation.motion_accelerations:Harmonic", args: [5.0, 12.0]}
+  outputs: {a_z: p.vertical_m_s2}
+  expected: {a_z: -0.2392459620393504}
+  tolerance: {rel: 1.0e-12}
+  units: {points: m, roll_deg: "deg, s", a_z: m/s2}
+  source:
+    type: textbook
+    ref: Small-rotation point motion, vertical = heave + y roll - x pitch
+  hand_calculation: >-
+    roll 5 deg = 0.0872665 rad; w^2 = (2 pi / 12)^2 = 0.2741557; roll acceleration -0.0239246 rad/s2;
+    vertical at y = 10: 10 x (-0.0239246) = -0.2392460 m/s2. The height z does not enter.
+
+- id: harm-quarter-period-phase
+  function: digitalmodel.marine_ops.installation.motion_accelerations:harmonic_accelerations
+  call: digitalmodel.marine_ops.installation.motion_accelerations:harmonic_accelerations
+  kwargs:
+    points: {p: [0.0, 0.0, 0.0]}
+    heave_m: {new: "digitalmodel.marine_ops.installation.motion_accelerations:Harmonic", args: [1.0, 10.0, 90.0]}
+  outputs: {a_z: p.vertical_m_s2}
+  expected: {a_z: 0.0}
+  tolerance: {abs: 1.0e-12}
+  units: {points: m, heave_m: "m, s, deg", a_z: m/s2}
+  source:
+    type: hand_calculation
+    ref: cos(90 deg) = 0
+  hand_calculation: At t = 0 with a 90 deg lead the displacement is zero, so the acceleration is zero.
+
+- id: harm-int64-inputs
+  function: digitalmodel.marine_ops.installation.motion_accelerations:harmonic_accelerations
+  call: digitalmodel.marine_ops.installation.motion_accelerations:harmonic_accelerations
+  kwargs:
+    points: {p: [{new: "numpy:int64", args: [50]}, 0, 0]}
+    pitch_deg:
+      new: "digitalmodel.marine_ops.installation.motion_accelerations:Harmonic"
+      args: [{new: "numpy:int64", args: [2]}, {new: "numpy:int64", args: [8]}]
+  outputs: {a_z: p.vertical_m_s2}
+  expected: {a_z: 1.076606829177077}
+  tolerance: {rel: 1.0e-12}
+  units: {points: m, pitch_deg: "deg, s", a_z: m/s2}
+  source:
+    type: hand_calculation
+    ref: Same as harm-pitch-at-bow with numpy.int64 point, amplitude and period
+  hand_calculation: numpy.int64 inputs must give 1.0766068 m/s2.
+
+- id: harm-refuses-nan-time
+  function: digitalmodel.marine_ops.installation.motion_accelerations:harmonic_accelerations
+  adapter: refusal
+  inputs:
+    target: "digitalmodel.marine_ops.installation.motion_accelerations:harmonic_accelerations"
+    args: [{p: [0.0, 0.0, 0.0]}]
+    kwargs:
+      time_s: .nan
+      heave_m: {new: "digitalmodel.marine_ops.installation.motion_accelerations:Harmonic", args: [1.0, 10.0]}
+  expected: {refused: true}
+  units: {target: "-", args: "-", kwargs: "-", refused: "-"}
+  source:
+    type: hand_calculation
+    ref: "Repository input rule, issue #5364 (refuse NaN)"
+  hand_calculation: A NaN time has no phase; a ValueError is expected.
+
+- id: harm-refuses-zero-period
+  function: digitalmodel.marine_ops.installation.motion_accelerations:Harmonic
+  adapter: refusal
+  inputs:
+    target: "digitalmodel.marine_ops.installation.motion_accelerations:Harmonic"
+    args: [1.0, 0.0]
+  expected: {refused: true}
+  units: {target: "-", args: "-", refused: "-"}
+  source:
+    type: hand_calculation
+    ref: A period must be positive
+  hand_calculation: T = 0 has no frequency; a ValueError is expected.
+
+# ===========================================================================
+# Operability from a crane-tip heave limit (marine_ops.installation.operability.compute_operability)
+# Crane tip at CoG, constant heave RAO, JONSWAP sea on w = 0.05 to 6 rad/s.
+# ===========================================================================
+- id: oper-heave-limit-governs
+  function: digitalmodel.marine_ops.installation.operability:compute_operability
+  adapter: operability_constant_heave
+  inputs: {heave_rao: 1.0, w_min: 0.05, w_max: 6.0, n: 1200, tp_s: [8.0, 12.0], max_heave_m: 1.23,
+           max_velocity_m_s: 100.0}
+  expected: {hs_limit_m: 2.4, governing: crane_tip_heave}
+  tolerance: {hs_limit_m: {rel: 1.0e-9}}
+  units: {heave_rao: m/m, w_min: rad/s, w_max: rad/s, n: "-", tp_s: s, max_heave_m: m,
+          max_velocity_m_s: m/s, hs_limit_m: m, governing: "-"}
+  source:
+    type: standard
+    ref: Hs = 4 sqrt(m0), DNV-RP-C205 (2010) 3.5.3.1; significant single amplitude 2 sqrt(m0) as the module states
+  hand_calculation: >-
+    With RAO 1 the tip m0 is the sea m0 = Hs^2/16, so the significant heave is Hs/2 at any Tp.
+    Hs/2 <= 1.23 m gives Hs <= 2.46 m; on the module's 0.1 m search grid the last value is 2.4 m.
+    The spectrum outside the grid is under 0.1 % of m0, far from the 2.5 % margin to 2.5 m.
+    Velocity allowance 100 m/s never binds, so heave governs.
+
+- id: oper-alpha-factor
+  function: digitalmodel.marine_ops.installation.operability:compute_operability
+  adapter: operability_constant_heave
+  inputs: {heave_rao: 1.0, w_min: 0.05, w_max: 6.0, n: 1200, tp_s: [8.0, 12.0], max_heave_m: 1.23,
+           max_velocity_m_s: 100.0, alpha: 0.9}
+  expected: {hs_limit_m: 2.16}
+  tolerance: {rel: 1.0e-9}
+  units: {heave_rao: m/m, w_min: rad/s, w_max: rad/s, n: "-", tp_s: s, max_heave_m: m,
+          max_velocity_m_s: m/s, alpha: "-", hs_limit_m: m}
+  source:
+    type: hand_calculation
+    ref: The module multiplies the combined limit by alpha_operational
+  hand_calculation: 2.4 x 0.9 = 2.16 m.
+
+- id: oper-limit-below-search-grid
+  function: digitalmodel.marine_ops.installation.operability:compute_operability
+  adapter: operability_constant_heave
+  inputs: {heave_rao: 1.0, w_min: 0.05, w_max: 6.0, n: 1200, tp_s: [8.0], max_heave_m: 0.04,
+           max_velocity_m_s: 100.0}
+  expected: {hs_limit_m: 0.0}
+  tolerance: {abs: 1.0e-12}
+  units: {heave_rao: m/m, w_min: rad/s, w_max: rad/s, n: "-", tp_s: s, max_heave_m: m,
+          max_velocity_m_s: m/s, hs_limit_m: m}
+  source:
+    type: hand_calculation
+    ref: The module returns 0.0 when no Hs on its grid (from 0.1 m) is feasible
+  hand_calculation: Hs <= 2 x 0.04 = 0.08 m is below the first grid value 0.1 m, so 0.0.
+
+# ===========================================================================
+# Hourly weather windows (marine_ops.installation.weather_downtime)
+# Record from 2026-01-01 00:00 UTC, one value per hour; work needs Hs strictly below the limit.
+# ===========================================================================
+- id: persist-first-window
+  function: digitalmodel.marine_ops.installation.weather_downtime:find_persistence_window
+  adapter: persistence_window
+  inputs: {hs_m: [3.0, 1.0, 1.0, 2.0, 1.0, 1.0, 1.0, null, 1.0, 1.0, 1.0, 1.0], window_hours: 3, hs_limit_m: 2.0}
+  expected: {start_h: 4.0}
+  tolerance: {abs: 1.0e-12}
+  units: {hs_m: m, window_hours: h, hs_limit_m: m, start_h: h}
+  source:
+    type: hand_calculation
+    ref: The module's stated rule, the whole window strictly below the limit; counted by hand
+  hand_calculation: >-
+    Hours 1-2 are below 2.0 but hour 3 equals it, so no 3 h run there; hours 4-6 are below, so the
+    first window starts at hour 4.
+
+- id: persist-limit-equal-not-workable
+  function: digitalmodel.marine_ops.installation.weather_downtime:find_persistence_window
+  adapter: persistence_window
+  inputs: {hs_m: [2.0, 2.0, 2.0, 2.0], window_hours: 1, hs_limit_m: 2.0}
+  expected: {start_h: null}
+  units: {hs_m: m, window_hours: h, hs_limit_m: m, start_h: h}
+  source:
+    type: hand_calculation
+    ref: The module's stated rule, equality is unworkable
+  hand_calculation: Every hour equals the limit, so no hour is workable and there is no window.
+
+- id: persist-nan-breaks-window
+  function: digitalmodel.marine_ops.installation.weather_downtime:find_persistence_window
+  adapter: persistence_window
+  inputs: {hs_m: [3.0, 1.0, 1.0, 2.0, 1.0, 1.0, 1.0, null, 1.0, 1.0, 1.0, 1.0], window_hours: 4, hs_limit_m: 2.0}
+  expected: {start_h: 8.0}
+  tolerance: {abs: 1.0e-12}
+  units: {hs_m: m, window_hours: h, hs_limit_m: m, start_h: h}
+  source:
+    type: hand_calculation
+    ref: The module's stated rule, a NaN breaks a window
+  hand_calculation: Hours 4-6 are 3 h before the missing hour 7; hours 8-11 give the first 4 h window.
+
+- id: persist-record-ends-first
+  function: digitalmodel.marine_ops.installation.weather_downtime:find_persistence_window
+  adapter: persistence_window
+  inputs: {hs_m: [3.0, 1.0, 1.0, 2.0, 1.0, 1.0, 1.0, null, 1.0, 1.0, 1.0, 1.0], window_hours: 5, hs_limit_m: 2.0}
+  expected: {start_h: null}
+  units: {hs_m: m, window_hours: h, hs_limit_m: m, start_h: h}
+  source:
+    type: hand_calculation
+    ref: The module's stated rule, no weather beyond the last hour is assumed
+  hand_calculation: The longest run is 4 h (hours 8-11), so no 5 h window exists in the record.
+
+- id: persist-missing-timestamp-breaks
+  function: digitalmodel.marine_ops.installation.weather_downtime:find_persistence_window
+  adapter: persistence_window
+  inputs: {hs_m: [1.0, 1.0, 1.0, 1.0, 1.0], drop_hours: [2], window_hours: 3, hs_limit_m: 2.0}
+  expected: {start_h: null}
+  units: {hs_m: m, drop_hours: "-", window_hours: h, hs_limit_m: m, start_h: h}
+  source:
+    type: hand_calculation
+    ref: The module's stated rule, a missing timestamp breaks a window
+  hand_calculation: Hour 2 is absent, leaving runs of 2 h (0-1) and 2 h (3-4); no 3 h window.
+
+- id: persist-int64-hours-and-limit
+  function: digitalmodel.marine_ops.installation.weather_downtime:find_persistence_window
+  adapter: persistence_window
+  inputs:
+    hs_m: [3.0, 1.0, 1.0, 2.0, 1.0, 1.0, 1.0, null, 1.0, 1.0, 1.0, 1.0]
+    window_hours: {new: "numpy:int64", args: [3]}
+    hs_limit_m: {new: "numpy:int64", args: [2]}
+  expected: {start_h: 4.0}
+  tolerance: {abs: 1.0e-12}
+  units: {hs_m: m, window_hours: h, hs_limit_m: m, start_h: h}
+  source:
+    type: hand_calculation
+    ref: Same as persist-first-window with numpy.int64 hours and limit
+  hand_calculation: numpy.int64 inputs must give hour 4.
+
+- id: persist-int64-record
+  function: digitalmodel.marine_ops.installation.weather_downtime:find_persistence_window
+  adapter: persistence_window
+  inputs: {hs_m: [3.0, 1.0, 1.0, 1.0, 3.0, 3.0], dtype: int64, window_hours: 3, hs_limit_m: 2.0}
+  expected: {start_h: 1.0}
+  tolerance: {abs: 1.0e-12}
+  units: {hs_m: m, dtype: "-", window_hours: h, hs_limit_m: m, start_h: h}
+  source:
+    type: hand_calculation
+    ref: The module's stated rule; record passed as numpy.int64
+  hand_calculation: Hours 1-3 are 1 m < 2 m, so the window starts at hour 1.
+
+- id: persist-refuses-zero-hours
+  function: digitalmodel.marine_ops.installation.weather_downtime:Activity
+  adapter: refusal
+  inputs:
+    target: "digitalmodel.marine_ops.installation.weather_downtime:Activity"
+    args: [window, 0, 2.0]
+  expected: {refused: true}
+  units: {target: "-", args: "-", refused: "-"}
+  source:
+    type: hand_calculation
+    ref: A window has a positive length
+  hand_calculation: 0 h is not a window; a ValueError is expected.
+
+- id: persist-refuses-nan-limit
+  function: digitalmodel.marine_ops.installation.weather_downtime:Activity
+  adapter: refusal
+  inputs:
+    target: "digitalmodel.marine_ops.installation.weather_downtime:Activity"
+    args: [window, 3, .nan]
+  expected: {refused: true}
+  units: {target: "-", args: "-", refused: "-"}
+  source:
+    type: hand_calculation
+    ref: "Repository input rule, issue #5364 (refuse NaN)"
+  hand_calculation: A NaN limit has no workable hours; a ValueError is expected.
+
+- id: persist-refuses-negative-hs
+  function: digitalmodel.marine_ops.installation.weather_downtime:HourlyCampaign
+  adapter: refusal
+  inputs:
+    target: "digitalmodel.marine_ops.installation.weather_downtime:HourlyCampaign"
+    args:
+      - new: "pandas:Series"
+        args: [[1.0, -1.0, 1.0]]
+        kwargs: {index: {new: "pandas:date_range", args: ["2026-01-01"], kwargs: {periods: 3, freq: h}}}
+      - [{new: "digitalmodel.marine_ops.installation.weather_downtime:Activity", args: [a, 1, 2.0]}]
+  expected: {refused: true}
+  units: {target: "-", args: "-", refused: "-"}
+  source:
+    type: hand_calculation
+    ref: A wave height is not negative
+  hand_calculation: Hs = -1 m is not a reading; a ValueError is expected.
+
+- id: campaign-two-activities
+  function: digitalmodel.marine_ops.installation.weather_downtime:HourlyCampaign.simulate
+  adapter: hourly_campaign
+  inputs:
+    hs_m: [3.0, 1.0, 1.0, 2.0, 1.0, 1.0, 1.0, null, 1.0, 1.0, 1.0, 1.0]
+    activities: [[a, 2, 2.0, false], [b, 3, 1.5, true]]
+  expected: {finish_h: 7.0, wait_a_h: 1, wait_b_h: 1}
+  tolerance: {abs: 1.0e-12}
+  units: {hs_m: m, activities: "-", finish_h: h, wait_a_h: h, wait_b_h: h}
+  source:
+    type: hand_calculation
+    ref: The module's stated rules (sequential activities; interruptible work uses any workable hour); counted by hand
+  hand_calculation: >-
+    a (2 h below 2.0, uninterrupted): hours 1-2, ends at 3, waited 3 - 0 - 2 = 1 h.
+    b (3 h below 1.5, interruptible) from hour 3: hour 3 (2.0) is not workable; hours 4, 5, 6 are;
+    ends at 7, waited 7 - 3 - 3 = 1 h.
+
+- id: downtime-quantiles
+  function: digitalmodel.marine_ops.installation.weather_downtime:downtime_by_start_month
+  adapter: downtime_one_month
+  inputs: {wait_h: [24.0, 48.0, 72.0, 96.0, null]}
+  expected: {attempted: 5, completed: 4, p50_days: 2.5, p80_days: 3.4, p90_days: 3.7, mean_days: 2.5}
+  tolerance: {rel: 1.0e-12}
+  units: {wait_h: h, attempted: "-", completed: "-", p50_days: d, p80_days: d, p90_days: d, mean_days: d}
+  source:
+    type: textbook
+    ref: >-
+      Sample quantile by linear interpolation between order statistics, Hyndman and Fan (1996),
+      The American Statistician 50(4), definition 7
+  hand_calculation: >-
+    Days 1, 2, 3, 4; the null start is censored. p50 at rank 0.5 x 3 = 1.5: 2.5; p80 at 2.4: 3.4;
+    p90 at 2.7: 3.7; mean 2.5.
+
+- id: downtime-refuses-negative-wait
+  function: digitalmodel.marine_ops.installation.weather_downtime:downtime_by_start_month
+  adapter: refusal
+  inputs:
+    target: "digitalmodel.marine_ops.installation.weather_downtime:downtime_by_start_month"
+    args:
+      - new: "pandas:Series"
+        args: [[-1.0]]
+        kwargs: {index: {new: "pandas:date_range", args: ["2026-03-01"], kwargs: {periods: 1, freq: D}}}
+  expected: {refused: true}
+  units: {target: "-", args: "-", refused: "-"}
+  source:
+    type: hand_calculation
+    ref: A waiting time is not negative
+  hand_calculation: -1 h of downtime is not possible; a ValueError is expected.
+
+# ===========================================================================
+# Jack-up wet-tow weather window (tug.jackup_wet_tow.weather_window)
+# Design Hs 4.0 m, design wind 20 m/s, route 36 km at 2 m/s (5 h tow).
+# Forecast pairs [Hs m, wind m/s]: hour 4 has 15 m/s wind.
+# ===========================================================================
+- id: wetwin-typical
+  function: digitalmodel.tug.jackup_wet_tow:weather_window
+  adapter: wet_tow_window
+  inputs:
+    hs_design_m: 4.0
+    wind_m_s: 20.0
+    route_m: 36000.0
+    speed_m_s: 2.0
+    forecast: [[3.0, 10.0], [2.0, 10.0], [2.0, 10.0], [2.0, 10.0], [2.0, 15.0], [2.0, 10.0], [2.0, 10.0],
+               [2.0, 10.0], [2.0, 10.0], [2.0, 10.0], [2.0, 10.0], [2.0, 10.0], [2.0, 10.0], [2.0, 10.0]]
+    step_h: 1.0
+    hs_alpha: 0.8
+    wind_alpha: 0.7
+    contingency_h: 2.0
+  expected: {hs_limit_m: 3.2, wind_limit_m_s: 14.0, tow_h: 5.0, longest_h: 9.0, margin_h: 2.0, first_start_h: 5.0}
+  tolerance: {rel: 1.0e-12}
+  units: {hs_design_m: m, wind_m_s: m/s, route_m: m, speed_m_s: m/s, forecast: "m, m/s", step_h: h,
+          hs_alpha: "-", wind_alpha: "-", contingency_h: h, hs_limit_m: m, wind_limit_m_s: m/s, tow_h: h,
+          longest_h: h, margin_h: h, first_start_h: h}
+  source:
+    type: hand_calculation
+    ref: >-
+      The module's stated rule (limits reduced by caller alphas, windows at or below both limits);
+      counted by hand
+  hand_calculation: >-
+    Limits 4.0 x 0.8 = 3.2 m and 20 x 0.7 = 14 m/s. Hour 4 (15 m/s) breaks the record into
+    hours 0-3 (4 h) and 5-13 (9 h). Tow 36000 / 2 / 3600 = 5 h; with 2 h contingency 7 h are needed;
+    longest 9 h, margin 2 h, first start hour 5.
+
+- id: wetwin-target-missed
+  function: digitalmodel.tug.jackup_wet_tow:weather_window
+  adapter: wet_tow_window
+  inputs:
+    hs_design_m: 4.0
+    wind_m_s: 20.0
+    route_m: 36000.0
+    speed_m_s: 2.0
+    forecast: [[3.0, 10.0], [2.0, 10.0], [2.0, 10.0], [2.0, 10.0], [2.0, 15.0], [2.0, 10.0], [2.0, 10.0],
+               [2.0, 10.0], [2.0, 10.0], [2.0, 10.0], [2.0, 10.0], [2.0, 10.0], [2.0, 10.0], [2.0, 10.0]]
+    step_h: 1.0
+    hs_alpha: 0.8
+    wind_alpha: 0.7
+    contingency_h: 5.0
+  expected: {margin_h: -1.0, first_start_h: null}
+  tolerance: {abs: 1.0e-12}
+  units: {hs_design_m: m, wind_m_s: m/s, route_m: m, speed_m_s: m/s, forecast: "m, m/s", step_h: h,
+          hs_alpha: "-", wind_alpha: "-", contingency_h: h, margin_h: h, first_start_h: h}
+  source:
+    type: hand_calculation
+    ref: As wetwin-typical
+  hand_calculation: 5 + 5 = 10 h needed; longest 9 h; margin -1 h; no start.
+
+- id: wetwin-hs-at-limit-included
+  function: digitalmodel.tug.jackup_wet_tow:weather_window
+  adapter: wet_tow_window
+  inputs:
+    hs_design_m: 4.0
+    wind_m_s: 20.0
+    route_m: 36000.0
+    speed_m_s: 2.0
+    forecast: [[3.2, 14.0], [3.2, 14.0], [3.2, 14.0], [3.2, 14.0], [3.2, 14.0], [3.2, 14.0], [3.2, 14.0], [3.3, 1.0]]
+    step_h: 1.0
+    hs_alpha: 0.8
+    wind_alpha: 0.7
+    contingency_h: 2.0
+  expected: {longest_h: 7.0, first_start_h: 0.0}
+  tolerance: {abs: 1.0e-9}
+  units: {hs_design_m: m, wind_m_s: m/s, route_m: m, speed_m_s: m/s, forecast: "m, m/s", step_h: h,
+          hs_alpha: "-", wind_alpha: "-", contingency_h: h, longest_h: h, first_start_h: h}
+  source:
+    type: hand_calculation
+    ref: The module's stated rule, values at or below the limits are workable
+  hand_calculation: Hours 0-6 equal both limits and count; hour 7 (3.3 m) does not. 7 h = 7 h needed, start 0.
+
+- id: wetwin-nan-wind-breaks
+  function: digitalmodel.tug.jackup_wet_tow:weather_window
+  adapter: wet_tow_window
+  inputs:
+    hs_design_m: 4.0
+    wind_m_s: 20.0
+    route_m: 36000.0
+    speed_m_s: 2.0
+    forecast: [[2.0, null], [2.0, null], [2.0, null], [2.0, 10.0], [2.0, 10.0], [2.0, 10.0], [2.0, 10.0],
+               [2.0, 10.0], [2.0, 10.0], [2.0, 10.0], [2.0, 10.0], [2.0, 10.0], [2.0, 10.0], [2.0, 10.0],
+               [2.0, 10.0]]
+    step_h: 1.0
+    hs_alpha: 0.8
+    wind_alpha: 0.7
+    contingency_h: 2.0
+  expected: {longest_h: 12.0, margin_h: 5.0, first_start_h: 3.0}
+  tolerance: {abs: 1.0e-12}
+  units: {hs_design_m: m, wind_m_s: m/s, route_m: m, speed_m_s: m/s, forecast: "m, m/s", step_h: h,
+          hs_alpha: "-", wind_alpha: "-", contingency_h: h, longest_h: h, margin_h: h, first_start_h: h}
+  source:
+    type: hand_calculation
+    ref: The module's stated rule, gaps are NaN and break a window
+  hand_calculation: Hours 0-2 lack wind; hours 3-14 give 12 h; margin 12 - 7 = 5 h; start hour 3.
+
+- id: wetwin-half-hour-steps
+  function: digitalmodel.tug.jackup_wet_tow:weather_window
+  adapter: wet_tow_window
+  inputs:
+    hs_design_m: 4.0
+    wind_m_s: 20.0
+    route_m: 36000.0
+    speed_m_s: 2.0
+    forecast: [[3.0, 10.0], [2.0, 10.0], [2.0, 10.0], [2.0, 10.0], [2.0, 15.0], [2.0, 10.0], [2.0, 10.0],
+               [2.0, 10.0], [2.0, 10.0], [2.0, 10.0], [2.0, 10.0], [2.0, 10.0], [2.0, 10.0], [2.0, 10.0]]
+    step_h: 0.5
+    hs_alpha: 0.8
+    wind_alpha: 0.7
+    contingency_h: 2.0
+  expected: {longest_h: 4.5, margin_h: -2.5, first_start_h: null}
+  tolerance: {abs: 1.0e-12}
+  units: {hs_design_m: m, wind_m_s: m/s, route_m: m, speed_m_s: m/s, forecast: "m, m/s", step_h: h,
+          hs_alpha: "-", wind_alpha: "-", contingency_h: h, longest_h: h, margin_h: h, first_start_h: h}
+  source:
+    type: hand_calculation
+    ref: As wetwin-typical with 0.5 h intervals
+  hand_calculation: The 9-interval run lasts 4.5 h < 7 h; margin 4.5 - 7 = -2.5 h; no start.
+
+- id: wetwin-empty-forecast
+  function: digitalmodel.tug.jackup_wet_tow:weather_window
+  adapter: wet_tow_window
+  inputs: {hs_design_m: 4.0, wind_m_s: 20.0, route_m: 36000.0, speed_m_s: 2.0, forecast: [], step_h: 1.0,
+           hs_alpha: 0.8, wind_alpha: 0.7, contingency_h: 2.0}
+  expected: {longest_h: 0.0, margin_h: -7.0, first_start_h: null}
+  tolerance: {abs: 1.0e-12}
+  units: {hs_design_m: m, wind_m_s: m/s, route_m: m, speed_m_s: m/s, forecast: "m, m/s", step_h: h,
+          hs_alpha: "-", wind_alpha: "-", contingency_h: h, longest_h: h, margin_h: h, first_start_h: h}
+  source:
+    type: hand_calculation
+    ref: No forecast, no window
+  hand_calculation: Longest 0 h; margin 0 - 7 = -7 h; no start.
+
+- id: wetwin-int64-step
+  function: digitalmodel.tug.jackup_wet_tow:weather_window
+  adapter: wet_tow_window
+  inputs:
+    hs_design_m: 4.0
+    wind_m_s: 20.0
+    route_m: 36000.0
+    speed_m_s: 2.0
+    forecast: [[3.0, 10.0], [2.0, 10.0], [2.0, 10.0], [2.0, 10.0], [2.0, 15.0], [2.0, 10.0], [2.0, 10.0],
+               [2.0, 10.0], [2.0, 10.0], [2.0, 10.0], [2.0, 10.0], [2.0, 10.0], [2.0, 10.0], [2.0, 10.0]]
+    step_h: {new: "numpy:int64", args: [1]}
+    hs_alpha: 0.8
+    wind_alpha: 0.7
+    contingency_h: 2.0
+  expected: {longest_h: 9.0, margin_h: 2.0, first_start_h: 5.0}
+  tolerance: {abs: 1.0e-12}
+  units: {hs_design_m: m, wind_m_s: m/s, route_m: m, speed_m_s: m/s, forecast: "m, m/s", step_h: h,
+          hs_alpha: "-", wind_alpha: "-", contingency_h: h, longest_h: h, margin_h: h, first_start_h: h}
+  source:
+    type: hand_calculation
+    ref: Same as wetwin-typical with the step as numpy.int64
+  hand_calculation: numpy.int64(1) must give 9 h, 2 h and hour 5.
+
+- id: wetwin-refuses-nan-alpha
+  function: digitalmodel.tug.jackup_wet_tow:weather_window
+  adapter: wet_tow_window_refusal
+  inputs: {hs_design_m: 4.0, wind_m_s: 20.0, route_m: 36000.0, speed_m_s: 2.0, forecast: [[2.0, 10.0]],
+           step_h: 1.0, hs_alpha: .nan, wind_alpha: 0.7, contingency_h: 2.0}
+  expected: {refused: true}
+  units: {hs_design_m: m, wind_m_s: m/s, route_m: m, speed_m_s: m/s, forecast: "m, m/s", step_h: h,
+          hs_alpha: "-", wind_alpha: "-", contingency_h: h, refused: "-"}
+  source:
+    type: hand_calculation
+    ref: "Repository input rule, issue #5364 (refuse NaN)"
+  hand_calculation: A NaN alpha has no Hs limit; a ValueError is expected.
+
+- id: wetwin-refuses-zero-step
+  function: digitalmodel.tug.jackup_wet_tow:weather_window
+  adapter: wet_tow_window_refusal
+  inputs: {hs_design_m: 4.0, wind_m_s: 20.0, route_m: 36000.0, speed_m_s: 2.0, forecast: [[2.0, 10.0]],
+           step_h: 0.0, hs_alpha: 0.8, wind_alpha: 0.7, contingency_h: 2.0}
+  expected: {refused: true}
+  units: {hs_design_m: m, wind_m_s: m/s, route_m: m, speed_m_s: m/s, forecast: "m, m/s", step_h: h,
+          hs_alpha: "-", wind_alpha: "-", contingency_h: h, refused: "-"}
+  source:
+    type: hand_calculation
+    ref: A forecast interval has a positive length
+  hand_calculation: A 0 h step gives no durations; a ValueError is expected.
+
+# ===========================================================================
+# Fibre and wire sling stiffness (marine_ops.installation.fibre_sling)
+# ===========================================================================
+- id: fibre-line-stiffness
+  function: digitalmodel.marine_ops.installation.fibre_sling:line_stiffness
+  call: digitalmodel.marine_ops.installation.fibre_sling:line_stiffness
+  kwargs: {axial_stiffness: 50000.0, length: 25.0}
+  expected: {k: 2000.0}
+  tolerance: {rel: 1.0e-15}
+  units: {axial_stiffness: kN, length: m, k: kN/m}
+  source:
+    type: textbook
+    ref: Axial stiffness of a bar, k = EA / L (Gere and Goodno, Mechanics of Materials, Ch. 2)
+  hand_calculation: 50000 / 25 = 2000 kN/m.
+
+- id: fibre-elastic-elongation
+  function: digitalmodel.marine_ops.installation.fibre_sling:elastic_elongation
+  call: digitalmodel.marine_ops.installation.fibre_sling:elastic_elongation
+  kwargs: {tension: 1000.0, length: 25.0, axial_stiffness: 50000.0}
+  expected: {dL: 0.5}
+  tolerance: {rel: 1.0e-15}
+  units: {tension: kN, length: m, axial_stiffness: kN, dL: m}
+  source:
+    type: textbook
+    ref: Elongation of a bar, dL = T L / EA (Gere and Goodno, Mechanics of Materials, Ch. 2)
+  hand_calculation: 1000 x 25 / 50000 = 0.5 m.
+
+- id: fibre-springs-in-series
+  function: digitalmodel.marine_ops.installation.fibre_sling:springs_in_series
+  call: digitalmodel.marine_ops.installation.fibre_sling:springs_in_series
+  kwargs: {stiffness_1: 2000.0, stiffness_2: 6000.0}
+  expected: {k: 1500.0}
+  tolerance: {rel: 1.0e-15}
+  units: {stiffness_1: kN/m, stiffness_2: kN/m, k: kN/m}
+  source:
+    type: textbook
+    ref: Springs in series, 1/k = 1/k1 + 1/k2 (any vibration text)
+  hand_calculation: 2000 x 6000 / 8000 = 1500 kN/m.
+
+- id: fibre-stiffness-from-break-fraction
+  function: digitalmodel.marine_ops.installation.fibre_sling:axial_stiffness_from_break_fraction
+  call: digitalmodel.marine_ops.installation.fibre_sling:axial_stiffness_from_break_fraction
+  kwargs: {break_load: 1000.0, load_fraction_of_break: 0.2, strain: 0.0115}
+  expected: {EA: 17391.304347826088}
+  tolerance: {rel: 1.0e-12}
+  units: {break_load: kN, load_fraction_of_break: "-", strain: "-", EA: kN}
+  source:
+    type: textbook
+    ref: Hooke's law, EA = T / strain, at T = 0.2 MBL
+  hand_calculation: 0.2 x 1000 / 0.0115 = 17391.30 kN.
+
+- id: fibre-zero-tension
+  function: digitalmodel.marine_ops.installation.fibre_sling:elastic_elongation
+  call: digitalmodel.marine_ops.installation.fibre_sling:elastic_elongation
+  kwargs: {tension: 0.0, length: 25.0, axial_stiffness: 50000.0}
+  expected: {dL: 0.0}
+  tolerance: {abs: 1.0e-15}
+  units: {tension: kN, length: m, axial_stiffness: kN, dL: m}
+  source:
+    type: hand_calculation
+    ref: No load, no stretch
+  hand_calculation: 0 x 25 / 50000 = 0.
+
+- id: fibre-int64-inputs
+  function: digitalmodel.marine_ops.installation.fibre_sling:line_stiffness
+  call: digitalmodel.marine_ops.installation.fibre_sling:line_stiffness
+  kwargs: {axial_stiffness: {new: "numpy:int64", args: [50000]}, length: {new: "numpy:int64", args: [25]}}
+  expected: {k: 2000.0}
+  tolerance: {rel: 1.0e-15}
+  units: {axial_stiffness: kN, length: m, k: kN/m}
+  source:
+    type: hand_calculation
+    ref: Same as fibre-line-stiffness with numpy.int64 inputs
+  hand_calculation: numpy.int64 inputs must give 2000 kN/m.
+
+- id: fibre-refuses-nan-stiffness
+  function: digitalmodel.marine_ops.installation.fibre_sling:line_stiffness
+  adapter: refusal
+  inputs:
+    target: "digitalmodel.marine_ops.installation.fibre_sling:line_stiffness"
+    args: [.nan, 25.0]
+  expected: {refused: true}
+  units: {target: "-", args: "-", refused: "-"}
+  source:
+    type: hand_calculation
+    ref: "Repository input rule, issue #5364 (refuse NaN)"
+  hand_calculation: A NaN EA has no stiffness; a ValueError is expected.
+
+- id: fibre-refuses-zero-spring
+  function: digitalmodel.marine_ops.installation.fibre_sling:springs_in_series
+  adapter: refusal
+  inputs:
+    target: "digitalmodel.marine_ops.installation.fibre_sling:springs_in_series"
+    args: [0.0, 6000.0]
+  expected: {refused: true}
+  units: {target: "-", args: "-", refused: "-"}
+  source:
+    type: hand_calculation
+    ref: A zero-stiffness spring carries no load
+  hand_calculation: k1 = 0 gives a series stiffness of 0, a slack line; a ValueError is expected.
+
+# ===========================================================================
+# Jumper lift go/no-go arithmetic (marine_ops.installation.go_no_go.evaluate_go_no_go)
+# 50 t lift; SZ crane 100 t, DZ crane 120 t; sling MBL 300 t on a 25 t static sling load.
+# The dynamic-factor minimum is given (daf_min), so no table value enters.
+# ===========================================================================
+- id: gonogo-dynamic-utilisation
+  function: digitalmodel.marine_ops.installation.go_no_go:evaluate_go_no_go
+  call: digitalmodel.marine_ops.installation.go_no_go:evaluate_go_no_go
+  args: [jumper, {weight_check: {grand_total_kg: 50000.0}}]
+  kwargs: {conditions: {hs_m: 0.8}, sz_crane_swl_te: 100.0, dz_crane_swl_te: 120.0, sling_mbl_te: 300.0,
+           sling_static_load_te: 25.0, dynamic_factor: 1.4, daf_min: 1.35}
+  outputs: {sz_dyn: criteria.1.value, dz_dyn: criteria.3.value, sling_sf: criteria.4.value, daf_state: criteria.6.state}
+  expected: {sz_dyn: 0.7, dz_dyn: 0.5833333333333334, sling_sf: 12.0, daf_state: PASS}
+  tolerance: {rel: 1.0e-12}
+  units: {conditions: m, sz_crane_swl_te: t, dz_crane_swl_te: t, sling_mbl_te: t, sling_static_load_te: t,
+          dynamic_factor: "-", daf_min: "-", sz_dyn: "-", dz_dyn: "-", sling_sf: "-", daf_state: "-"}
+  source:
+    type: hand_calculation
+    ref: The module's stated rule, dynamic utilisation = static load x dynamic factor / SWL
+  hand_calculation: 50 x 1.4 / 100 = 0.7; 50 x 1.4 / 120 = 0.583333; 300 / 25 = 12; 1.4 >= 1.35.
+
+- id: gonogo-daf-below-minimum
+  function: digitalmodel.marine_ops.installation.go_no_go:evaluate_go_no_go
+  call: digitalmodel.marine_ops.installation.go_no_go:evaluate_go_no_go
+  args: [jumper, {weight_check: {grand_total_kg: 50000.0}}]
+  kwargs: {conditions: {hs_m: 0.8}, sz_crane_swl_te: 100.0, dz_crane_swl_te: 120.0, sling_mbl_te: 300.0,
+           sling_static_load_te: 25.0, dynamic_factor: 1.3, daf_min: 1.35}
+  outputs: {daf_state: criteria.6.state, overall: overall_state}
+  expected: {daf_state: FAIL, overall: NO_GO}
+  units: {conditions: m, sz_crane_swl_te: t, dz_crane_swl_te: t, sling_mbl_te: t, sling_static_load_te: t,
+          dynamic_factor: "-", daf_min: "-", daf_state: "-", overall: "-"}
+  source:
+    type: hand_calculation
+    ref: The module's stated rule, a factor below the least one fails and any failure is NO_GO
+  hand_calculation: 1.3 < 1.35, so the criterion fails and the lift is NO_GO.
+
+- id: gonogo-int64-dynamic-factor
+  function: digitalmodel.marine_ops.installation.go_no_go:evaluate_go_no_go
+  call: digitalmodel.marine_ops.installation.go_no_go:evaluate_go_no_go
+  args: [jumper, {weight_check: {grand_total_kg: 50000.0}}]
+  kwargs: {conditions: {hs_m: 0.8}, sz_crane_swl_te: 100.0, dz_crane_swl_te: 120.0, sling_mbl_te: 300.0,
+           sling_static_load_te: 25.0, dynamic_factor: {new: "numpy:int64", args: [2]}, daf_min: 1.35}
+  outputs: {sz_dyn: criteria.1.value}
+  expected: {sz_dyn: 1.0}
+  tolerance: {rel: 1.0e-12}
+  units: {conditions: m, sz_crane_swl_te: t, dz_crane_swl_te: t, sling_mbl_te: t, sling_static_load_te: t,
+          dynamic_factor: "-", daf_min: "-", sz_dyn: "-"}
+  source:
+    type: hand_calculation
+    ref: Same rule with the factor as numpy.int64
+  hand_calculation: 50 x 2 / 100 = 1.0.
+
+- id: gonogo-refuses-nan-dynamic-factor
+  function: digitalmodel.marine_ops.installation.go_no_go:evaluate_go_no_go
+  adapter: refusal
+  inputs:
+    target: "digitalmodel.marine_ops.installation.go_no_go:evaluate_go_no_go"
+    args: [jumper, {weight_check: {grand_total_kg: 50000.0}}]
+    kwargs: {conditions: {hs_m: 0.8}, sz_crane_swl_te: 100.0, dz_crane_swl_te: 120.0, sling_mbl_te: 300.0,
+             sling_static_load_te: 25.0, dynamic_factor: .nan, daf_min: 1.35}
+  expected: {refused: true}
+  units: {target: "-", args: "-", kwargs: "-", refused: "-"}
+  source:
+    type: hand_calculation
+    ref: "Repository input rule, issue #5364 (refuse NaN)"
+  hand_calculation: A NaN dynamic factor has no utilisation; a ValueError is expected.
