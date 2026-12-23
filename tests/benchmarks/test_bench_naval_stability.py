@@ -12,6 +12,7 @@ from __future__ import annotations
 import importlib.util
 import io
 import math
+import re
 import sys
 from pathlib import Path
 
@@ -141,3 +142,41 @@ def test_within_rejects_nan_and_accepts_numpy_integers():
 def test_numeric_strings_are_refused():
     with pytest.raises(ValueError):
         run._no_numeric_strings({"x": "1.0e8"}, "kwargs")
+
+
+# Wall-sided box cases: id -> (B m, T m, GM or KM m, heel deg). Second reader,
+# round 2, point 2: c = B^2 tan^2(phi) / (24 T), result = sin(phi) (base + c).
+WALL_SIDED = {
+    "section-box-gz-5deg-wall-sided": (20.0, 5.0, 2.5 + 400.0 / 60.0 - 6.0, 5.0),
+    "section-box-gz-20deg-wall-sided": (20.0, 5.0, 2.5 + 400.0 / 60.0 - 6.0, 20.0),
+    "section-box-gz-25deg-wall-sided": (20.0, 5.0, 2.5 + 400.0 / 60.0 - 6.0, 25.0),
+    "hullmesh-box-kn-10deg": (10.0, 3.0, 1.5 + 100.0 / 36.0, 10.0),
+    "hullmesh-box-kn-25deg": (10.0, 3.0, 1.5 + 100.0 / 36.0, 25.0),
+}
+_PRODUCT = re.compile(r"(\d+\.\d+) x (\d+\.\d+) = (\d+\.\d+)")
+
+
+@pytest.mark.parametrize("case_id", sorted(WALL_SIDED))
+def test_wall_sided_hand_calculation_reproduces_the_scored_value(case_id):
+    case = BY_ID[case_id]
+    b, t, base, deg = WALL_SIDED[case_id]
+    phi = math.radians(deg)
+    exact = math.sin(phi) * (base + b * b * math.tan(phi) ** 2 / (24.0 * t))
+    (expected,) = [v for k, v in case["expected"].items() if k in ("gz", "kn")]
+    assert expected == pytest.approx(exact, rel=1e-12)
+    rel = case.get("tolerance", {}).get("rel")
+    rel = rel if isinstance(rel, float) else 1e-8
+    text = " ".join(case["hand_calculation"].split())
+    products = _PRODUCT.findall(text)
+    assert products, "show the product"
+    for a, f, c in products:  # each printed product holds within the case tolerance
+        assert float(a) * float(f) == pytest.approx(float(c), rel=rel), (a, f, c)
+    assert float(products[-1][2]) == pytest.approx(exact, rel=rel)
+
+
+def test_small_angle_gz_cites_the_sine_law_slide():
+    # Delft slide 23 states GZ = GM sin(phi); slide 11 gives GM only.
+    case = BY_ID["fps-gz-small-angle-5deg"]
+    assert "slide 23" in case["source"]["ref"] and "slide 11" not in case["source"]["ref"]
+    assert case["expected"]["gz"] == pytest.approx(1.5 * math.sin(math.radians(5.0)), rel=1e-15)
+    assert abs(case["expected"]["gz"] - 1.5 * math.radians(5.0)) > 1e-4  # not GM phi

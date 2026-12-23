@@ -40,8 +40,9 @@
 #   Hydrostatics and wall-sided GZ: GM = KB + BM - KG, BM = I_T / V and the
 #         wall-sided righting lever GZ = sin(phi) (GM + BM tan^2(phi) / 2),
 #         from TU Delft OCW Offshore Hydromechanics, Floating Stability
-#         (slides 6 to 10), and the University of Rostock, Hydrostatics and
-#         Stability in a Nutshell (eqs. 8 and 12 and the wall-sided KN).
+#         (slides 6 to 10; slide 23 for the small-angle GZ = GM sin phi),
+#         and the University of Rostock, Hydrostatics and Stability in a
+#         Nutshell (eqs. 8 and 12, and eqs. 19 and 20 for the wall-sided KN).
 #         For a box these give KB = T/2 and BM = B^2/(12 T) by I = L B^3/12
 #         and V = L B T.
 #   Inclining: GM = 1 / (displacement x slope of tan(phi) against the
@@ -177,8 +178,10 @@ cases:
   outputs: {gz: "0.1"}
   expected: {gz: 0.13073361412148726}
   units: {gm_m: m, heel_angles_deg: deg, gz: m}
-  source: {type: textbook, ref: "TU Delft OCW Floating Stability slide 11 (initial stability GZ = GM sin phi); Rostock Nutshell eq. 8"}
-  hand_calculation: GZ = 1.5 x sin 5 deg = 1.5 x 0.08715574 = 0.1307336 m.
+  source: {type: textbook, ref: "TU Delft OCW Floating Stability slide 23 (small-angle GZ = GM sin phi, as distinct from GM phi)"}
+  hand_calculation: >
+    GZ = 1.5 x sin 5 deg = 1.5 x 0.08715574 = 0.1307336 m. The sine law is
+    scored, not GM phi (1.5 x 0.0872665 = 0.1308997 m).
 
 - id: fps-gz-zero-heel
   function: digitalmodel.naval_architecture.floating_platform_stability:compute_gz_curve
@@ -773,9 +776,10 @@ cases:
   units: {gz: m}
   source: {type: textbook, ref: "TU Delft OCW Floating Stability slide 10 (MN = BM tan^2 phi / 2); Rostock Nutshell wall-sided KN"}
   hand_calculation: >
-    GZ = sin 5 (GM + BM tan^2 5 / 2) = 0.0871557 x (3.1666667 + 6.6666667 x
-    0.0076524 / 2) = 0.0871557 x 3.1921747 = 0.2782169 m. Root find tolerance
-    rel 1e-8.
+    B = 20 m, T = 5 m. c = B^2 tan^2 phi / (24 T) = 400 x 0.0076542662 / 120
+    = 0.0255142208 m; GZ = sin 5 (GM + c) = 0.0871557427 x (3.1666666667 +
+    0.0255142208) = 0.0871557427 x 3.1921808875 = 0.2782168962 m. Root find
+    tolerance rel 1e-8.
 
 - id: section-box-gz-20deg-wall-sided
   function: digitalmodel.naval_architecture.topside_gz:SectionStability.state
@@ -788,8 +792,9 @@ cases:
   units: {gz: m}
   source: {type: textbook, ref: "TU Delft OCW Floating Stability slide 10; Rostock Nutshell wall-sided KN"}
   hand_calculation: >
-    GZ = sin 20 (3.1666667 + 6.6666667 x tan^2 20 / 2) = 0.3420201 x (3.1666667
-    + 0.4415801) = 1.2340934 m (wall-sided to 26.565 deg).
+    c = 400 x tan^2 20 / 120 = 400 x 0.1324743314 / 120 = 0.4415811048 m;
+    GZ = sin 20 (GM + c) = 0.3420201433 x (3.1666666667 + 0.4415811048) =
+    0.3420201433 x 3.6082477714 = 1.2340934199 m (wall-sided to 26.565 deg).
 
 - id: section-box-gz-25deg-wall-sided
   function: digitalmodel.naval_architecture.topside_gz:SectionStability.state
@@ -802,8 +807,9 @@ cases:
   units: {gz: m}
   source: {type: textbook, ref: "TU Delft OCW Floating Stability slide 10; Rostock Nutshell wall-sided KN"}
   hand_calculation: >
-    GZ = sin 25 (3.1666667 + 6.6666667 x tan^2 25 / 2) = 0.4226183 x (3.1666667
-    + 0.7248836) = 1.6446089 m; 25 deg is below 26.565 deg.
+    c = 400 x tan^2 25 / 120 = 400 x 0.2174428321 / 120 = 0.7248094402 m;
+    GZ = sin 25 (GM + c) = 0.4226182617 x (3.1666666667 + 0.7248094402) =
+    0.4226182617 x 3.8914761068 = 1.6446088679 m; 25 deg is below 26.565 deg.
 
 - id: section-box-gz-90deg
   function: digitalmodel.naval_architecture.topside_gz:SectionStability.state
@@ -946,8 +952,9 @@ cases:
   units: {mesh: "-", displacement_t: t, heel_deg: deg, lcg_m: m, kn: m, trim: m, draft_mid: m}
   source: {type: textbook, ref: "TU Delft OCW Floating Stability slide 10; Rostock Nutshell wall-sided KN (KG = 0 pole)"}
   hand_calculation: >
-    KN = sin 10 (KM + BM tan^2 10 / 2) = 0.1736482 x (4.2777778 + 2.7777778 x
-    0.0310912 / 2) = 0.1736482 x 4.3209601 = 0.7503268 m. LCG at mid-length:
+    B = 10 m, T = 3 m. c = B^2 tan^2 phi / (24 T) = 100 x 0.0310912041 / 72
+    = 0.0431822280 m; KN = sin 10 (KM + c) = 0.1736481777 x (4.2777777778 +
+    0.0431822280) = 0.1736481777 x 4.3209600057 = 0.7503268308 m. LCG at mid-length:
     no trim; the waterline at midships stays at 3 m.
 
 - id: hullmesh-box-kn-25deg
@@ -959,8 +966,10 @@ cases:
   units: {mesh: "-", displacement_t: t, heel_deg: deg, lcg_m: m, kn: m}
   source: {type: textbook, ref: "TU Delft OCW Floating Stability slide 10; Rostock Nutshell wall-sided KN"}
   hand_calculation: >
-    KN = sin 25 (4.2777778 + 2.7777778 x tan^2 25 / 2) = 0.4226183 x 4.5797954
-    = 1.9354994 m (25 deg is below the 30.96 deg wall-sided limit).
+    c = 100 x tan^2 25 / 72 = 100 x 0.2174428321 / 72 = 0.3020039334 m;
+    KN = sin 25 (KM + c) = 0.4226182617 x (4.2777777778 + 0.3020039334) =
+    0.4226182617 x 4.5797817112 = 1.9354993859 m (25 deg is below the
+    30.96 deg wall-sided limit).
 
 - id: hullmesh-box-gz-25deg-kg-3p5
   function: digitalmodel.naval_architecture.heeled_hydrostatics:FloatingPosition.gz_m
