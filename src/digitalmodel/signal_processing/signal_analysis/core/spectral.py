@@ -22,8 +22,9 @@ def _restore_legacy_nyquist_row(spectrum: pd.DataFrame) -> pd.DataFrame:
     kept the Nyquist coefficient in ``attrs['nyquist_coefficient']``. The
     current layout holds it as row N/2 at fs/2, scaled by 1/N (not doubled).
     An older FFT 'psd' column held power; it becomes power / fs, the density
-    per Hz, with fs = 2 * nyquist_frequency. Existing rows keep their older
-    scaling (DC still doubled). Any other frame is returned as an unchanged copy.
+    per Hz, with fs = 2 * nyquist_frequency. Existing rows keep their stored
+    scaling: frames saved before #6115 doubled DC, later ones did not, and
+    the frame does not record which. Any other frame is returned as an unchanged copy.
     """
     restored = spectrum.copy()
     attrs = spectrum.attrs
