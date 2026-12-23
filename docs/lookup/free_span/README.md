@@ -6,7 +6,7 @@ on main (DNV-RP-F105, February 2006, screening as the module states it):
 * **onset table**, 149,040 cells: frequency, onset flags and pass/fail at a given span length;
 * **allowable-span table**, 149,940 cells: the in-line, cross-flow and axial span limits.
 
-Across both grids no cell breaks an invariant: 61 invariants are checked on the onset table and
+Across both grids no cell breaks an invariant: 64 invariants are checked on the onset table and
 20 on the allowable-span table, on the base and the refined grids. Probes at the flow speeds where
 the in-line screen fails only in a narrow window break one invariant, "the module's in-line limit
 equals an independent search". Of the 5,400 probe rows that have such a window, 2,241 break it,
@@ -24,9 +24,20 @@ tools and none for free spans or VIV, so there is no MCP check against the table
 git ignores. Each table is a CSV with a `.meta.json` sidecar, plus Parquet. This folder keeps
 `summary.json` and the chart. Load a table with `digitalmodel.lookup.read_csv`, then:
 
-* `lookup(table, point)` interpolates multilinearly. `result.trusted` is False when the point is
-  outside the grid or the cell straddles a flag flip (pass/fail, onset, buckling). Do not use an
-  interpolated value across a flip: call the module.
+* `lookup(table, point)` interpolates multilinearly. `result.trusted` is False when any of these
+  holds, and the value shall then not be used without a direct module call:
+  * the point is outside the grid (`outside_grid`);
+  * the cell straddles a flag flip: pass/fail, onset, buckling (`flag_boundary`);
+  * a requested output mixes finite and infinite or NaN corners, or is NaN (`nonfinite_mix`).
+    Example: no limit at Uc = 0 and 54.37 m at Uc = 0.1 m/s interpolate to infinity at 0.05 m/s,
+    where the direct cross-flow limit is 76.89 m;
+  * an interpolated span limit (`L_IL`, `L_CF`, `L_allow` and the checks) is at or beyond the
+    Euler length at the requested inputs, by the module's own stability test (`checks_failed`).
+    Example: D 0.1 m, e/D 0.8, Uc 0.05 m/s, S -200 kN interpolates 4.6126 m between the
+    IL-governed limits at -300 and -100 kN, past the Euler length 4.1526 m (direct limit 4.1451 m).
+  Both tables carry this check in their metadata (`lookup_check`), so it also applies after
+  `read_csv`.
+* An output the table does not hold raises `KeyError`.
 * `spread(table, point, output)` gives the min and max over the neighbouring cells. This is the
   band to quote next to a value.
 * The boundary condition is a column suffix, not an axis: `_pp` pinned-pinned, `_fp`
@@ -42,9 +53,16 @@ git ignores. Each table is a CSV with a `.meta.json` sidecar, plus Parquet. This
 | `il_onset_k`, `cf_onset_k` | module onset flags; True where buckled (no frequency) |
 | `L_allow_k`, `gov_k` | allowable span and the screen that gives it (`IL`, `CF`, `axial`, `none`) |
 | `pass_k` | `L_m <= L_allow_k` |
-| `il_screen_k`, `cf_screen_k` | the two screens evaluated directly at `L_m` |
-| `Ks`, `Vr_onset_IL`, `Vr_onset_CF` | stability parameter and onset reduced velocities (support-independent) |
-| `beyond_L_D_140` | L/D > 140 (see Sources) |
+| `il_screen_k`, `cf_screen_k` | the two screens evaluated directly at `L_m`; both False where buckled, at any flow |
+| `Ks`, `Vr_onset_IL`, `Vr_onset_CF` | stability parameter and onset reduced velocities; they depend only on D and e/D, so every row holds them, buckled or not |
+| `beyond_L_D_140` | L/D >= 140, outside the L/D < 140 range of the frequency formula (see Sources) |
+| `wave_check_required` | U > 0 and Uc/U <= 2/3: wave-dominated flow, for which the module calls for its separate wave check |
+
+**Scope of `pass_k`.** `pass_k` is the span-length screen alone: `L_m <= L_allow_k` (in-line,
+cross-flow and Euler limits). It does not include the wave check, so a row with
+`wave_check_required` True and `pass_k` True is not established as acceptable until that check is
+run; in the onset table 33,658 of the 60,989 pinned-pinned passes are such rows. It does not
+apply the L/D < 140 range either: 2,857 pinned-pinned passes have `beyond_L_D_140` True.
 
 ### Allowable-span table (axes `od_m`, `S_kN`, `e_D`, `Uc`, `Uw`)
 
@@ -91,6 +109,8 @@ Per cell:
 6. A cross-flow screen pass means no cross-flow onset.
 7. Fixed-fixed >= fixed-pinned >= pinned-pinned for the frequency and the allowable span.
 8. No NaN limit; an infinite limit only where no screen applies.
+9. A buckled span fails both screens at every flow (onset table).
+10. No NaN in EI, m_e, `Ks`, `Vr_onset_IL` or `Vr_onset_CF` (onset table).
 
 Not declared: monotonicity in D at fixed S. With tension, the frequency can fall as D grows,
 because S L^2 / EI shrinks.
@@ -101,7 +121,7 @@ because S L^2 / EI shrinks.
 |---|---|---|
 | Base grid cells | 77,760 | 61,152 |
 | Refined cells | 149,040 | 149,940 |
-| Invariants | 61 | 20 |
+| Invariants | 64 | 20 |
 | Violating cells (base and refined) | 0 | 0 |
 | Governing screen, pinned-pinned (cells) | IL 131,675; CF 11,155; axial 2,760; none 3,450 | IL 142,846; CF 7,094 |
 
@@ -109,7 +129,8 @@ In the onset table, 116,760 cells are stable and 60,989 pass, both for pinned-pi
 
 **Tangency probes (#6261).** For S = 0, write the in-line margin with u = L/(250 D) as
 B (alpha/u^2 - (1 - u)). Its minimum, 1.5 (2 alpha)^(1/3) - 1, touches zero at alpha = 4/27,
-at L = 2/3 x 250 D. There are 10,827 probe rows: D 0.1, 0.3 and 1.0 m, e/D 0, 0.5 and 1.5, the
+at L = 2/3 x 250 D. Above the tangency speed (alpha below 4/27) the screen fails in a window
+around that length, narrow just above it; below the tangency speed there is no window. There are 10,827 probe rows: D 0.1, 0.3 and 1.0 m, e/D 0, 0.5 and 1.5, the
 three supports, and 401 speeds within 4e-4 of the tangency speed. Of the 5,400 rows with a
 failing window, the module reports a longer in-line limit (`inf`) in 2,241, at 1.000002 to
 1.000166 times the tangency speed. The allowable span is changed in none of them, because
@@ -147,34 +168,61 @@ states:
 
 ## Timing and interpolation error
 
-The figures are from 2,000 random points, with errors taken at trusted points only.
+The figures are from 2,000 random points (seed 105), with errors taken at trusted points only.
+The median is the ordinary sample median; p99 is the sorted error at index int(0.99 (n - 1)).
+Times are from one local run and vary between machines.
 
 | | Onset table (`fn_pp`) | Allowable-span table (`L_allow_pp`) |
 |---|---|---|
-| One lookup | 489 µs | 173 µs |
-| One module call | 11 µs (`SpanNaturalFrequency.compute`) | 824 µs (`SpanAllowableLength.limits`) |
-| Relative error, median / p99 / max | 3.6 % / 27 % / 52 % | 0.39 % / 4.4 % / 21 % |
+| Trusted points (errors taken) | 799 | 1,583 |
+| One lookup | 304 µs | 127 µs |
+| One module call | 8.0 µs (`SpanNaturalFrequency.compute`) | 638 µs (`SpanAllowableLength.limits`) |
+| Relative error, median / p99 / max | 3.58 % / 27.3 % / 52.1 % | 0.381 % / 4.36 % / 20.9 % |
+
+In the onset table a point is trusted only when every support is stable at every corner, because
+a buckled corner has a NaN frequency. Before the round-2 trust rules, 1,056 points passed the flag
+test and 257 of them had a buckled corner. In the allowable-span table, 17 of the former 1,600
+trusted points interpolated a limit past the Euler length and are no longer trusted; p99 and max
+are unchanged.
 
 Use the onset table as a map of flags and boundaries, not for frequency values, because fn
-varies as 1/L^2 between nodes. Call the module for a frequency. The allowable-span table is about
-five times faster than the module, with a median error of 0.4 %. Its largest errors are next to
-kinks, where the governing screen or the axial limit changes; quote `spread` there.
+varies as 1/L^2 between nodes: a frequency lookup is about 38 times slower than the module
+call and less accurate. Call the module for a frequency. The allowable-span table is about five
+times faster than the module (638/127 = 5.0), with a median error of 0.38 %. Its largest errors
+are next to kinks, where the governing screen or the axial limit changes; quote `spread` there.
 
 ![allowable span against current](free_span_allowable_vs_current.png)
 
 ## Sources and assumed values
 
-No official text of DNV-RP-F105 was reachable for this check. DNV's product page lists Edition
-2025-12 behind a subscription, and the older official PDF links return no document. So the
-values below are the module's, checked against what public sources could be read:
+No official text of DNV-RP-F105 was reachable for this check. DNV's catalogue lists Edition
+2025-12 behind a subscription. Two public sources were read:
 
-| Value in the module | Second source | Status |
-|---|---|---|
-| C1 = 9.87 (pinned), 22.4 (fixed) for fn = C1/(2 pi L^2) sqrt(EI/m_e), i.e. 1.57 and 3.56 in F105 notation | Phuor, Trapper and Ganz, *Mathematics* 2023, 11(21), 4481 (MDPI), citing DNVGL-RP-F105: 1.57 and 3.56 | one source: assumed |
-| C1 = 15.42, fixed-pinned | none | assumed (not in the F105 table the paper quotes) |
-| Euler factor 4 pi^2, fixed-fixed (module derives it from beam theory) | the same paper gives C2 = 0.25 for fixed-fixed in Pcr = (1+CSF) C2 pi^2 EI/L_eff^2 | not settled: one source disagrees with the derived value; no issue opened |
-| Frequency formula valid for L/D < 140 | same paper | one source: assumed; flagged as `beyond_L_D_140` (59,400 onset cells) |
-| Ca = 0.68 + 1.6/(1 + 5 e/D), psi_proxi = (4 + 1.25 e/D)/5, onset 1.0 / 0.6 + Ks / 2.2 (Ks 0.4 and 1.6), 3 psi, gamma_on 1.1 and 1.2, gamma_k 1.15, gamma_IL = gamma_CF = 1.4, the (1 - (L/D)/250) term | none readable | assumed |
+* **DNV, Sesam User Manual, PET v4.1, section 4.6 "Free Span"** (printed pp. 28-33, read from the
+  PDF text layer). It applies the screening of DNV-RP-F105 February 2006 and states that the
+  DNVGL-RP-F105 screening criterion is the same. It describes DNV's PET tool, not the RP text.
+* **Phuor, Trapper and Ganz, *Mathematics* 2023, 11(21), 4481** (MDPI), Eqs. 17 and 20, citing
+  the 2017 edition of DNVGL-RP-F105 (ref. 24).
 
-The module cites the 2006 edition; the current edition is 2025-12. The table checks the module
-against physics and against itself. It does not check the module against the current edition.
+| Value in the module | PET v4.1 section 4.6 | Phuor et al. 2023 | Status |
+|---|---|---|---|
+| C1 = 9.87 pinned-pinned, 22.4 fixed-fixed, in fn = C1/(2 pi L^2) sqrt(EI/m_e) | 1.57, 3.56 (Eq. 4.18 table) | 1.57, 3.56 | two sources; the conversions are approximate: 9.87/(2 pi) = 1.570859 and 22.4/(2 pi) = 3.565071 (3.57, against 3.56: 22.4 is 0.142 % above 3.56 x 2 pi = 22.368). 9.87 is 0.00401 % above pi^2 |
+| C1 = 15.42, fixed-pinned | not given | not given | beam theory: the root of tan q = tanh q gives q^2 = 15.418206, which rounds to 15.42; no F105 source |
+| Euler factor 4 pi^2, fixed-fixed | Eqs. 4.18-4.19: S/P_E times C2 = 0.25 with P_E = pi^2 EI/L^2 (CSF = 0), i.e. S/(4 pi^2 EI/L^2) | Eq. 20 prints C2 = 0.25 in the critical load | PET supports the module's factor; the paper's printed form differs |
+| Euler factor (pi/K)^2 = 20.190729, fixed-pinned (K = 0.69915566) | not given | not given | beam theory (first root of tan q = q); no F105 source |
+| Ca = 0.68 + 1.6/(1 + 5 e/D) for e/D < 0.8, else 1 | same | - | two sources (module, PET) |
+| In-line screen with the (1 - L/(250 D)) term; gamma_IL = gamma_CF = 1.4 (2006) | the same (1 - L/(250 D)) term and 1.4 (Eqs. 4.15-4.16), but as f0/gamma_f >= U gamma_IL/(V_R D) (1 - L/(250 D))/alpha, alpha = Uc/(Uc + Uw) | - | term and factor corroborated; the form **differs** (PET divides by alpha and applies gamma_f) |
+| In-line onset 1.0 / 0.6 + Ks / 2.2, breaks at Ks 0.4 and 1.6, gamma_on,IL 1.1 | same branches, gamma_on 1.10 (Eq. 4.20) | - | corroborated by PET |
+| Frequency used without a separate factor | gamma_f = 1.20 divides f0 (Eqs. 4.15-4.16) | - | **differs**: PET applies 1.20 |
+| Damping zeta_T = 0.005 + 0.010 = 1.5 %; gamma_k 1.15 | zeta_T = 1 %; gamma_k = 1.30 | - | **differs** |
+| Cross-flow onset 3 psi/gamma_on,CF, psi = (4 + 1.25 e/D)/5 below e/D 0.8 (0.8 at e = 0), gamma_on,CF 1.2 | 3 psi_proxi psi_mass psi_alpha psi_trench/gamma_on, psi_proxi = (3 + 1.25 e/D)/4 (0.75 at e = 0), gamma_on 1.10 (Eq. 4.21) | - | **differs**: PET has other corrections and other factors |
+| Frequency formula valid for L/D < 140 | not found in the text layer read here | stated | one source: assumed; flagged as `beyond_L_D_140` (59,400 onset cells) |
+| Wave check for Uc/U <= 2/3 | not found | - | the module's; threshold not established |
+
+The module cites the 2006 edition; the current edition is 2025-12. DNV's FatFree 13.3 release
+notes record proximity and trench changes in 2025-12 (per the second reader's source check; not
+re-read here). The licensed RP clauses, the module's full
+factor set, the equivalence of its equations to the RP, the wave threshold and compliance with the
+current edition are **not established**: the RP text was not read. The table checks the module
+against physics, against itself and against the values above; the differences from PET are
+reported, not changed here.

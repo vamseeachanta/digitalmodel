@@ -91,6 +91,7 @@ __all__ = [
     "build_table",
     "free_span_invariants",
     "classify",
+    "lookup_check",
 ]
 
 BCS = {
@@ -100,7 +101,7 @@ BCS = {
 }
 D_OVER_T = 20.0
 LD_DIVISOR = 250.0  # the L/D divisor of the in-line screen, as the module states it
-LD_FREQUENCY_LIMIT = 140.0  # reported, not applied: see docs/lookup/free_span/README.md
+LD_FREQUENCY_LIMIT = 140.0  # reported, not applied: valid for L/D < 140 (README)
 CHECK_STEP = 1.002  # step of the independent in-line scan (0.2 %)
 LIMIT_REL_TOL = 1e-6
 
@@ -137,6 +138,22 @@ def _section(od_m: float, e_D: float) -> tuple[float, float]:
 
 
 @functools.lru_cache(maxsize=None)
+def _onset_constants(od_m: float, e_D: float) -> tuple[float, float, float]:
+    """(Ks, Vr_onset_IL, Vr_onset_CF) from the module's onset screening.
+
+    None of the three depends on span length, axial force, flow or support
+    (Ks from m_e, damping and D; the onset velocities from Ks and the gap), so
+    they are taken at zero axial force, where every span is stable. A row
+    whose supports have buckled still gets them.
+    """
+    inp = span_input(10.0 * od_m, od_m, 0.0, e_D, 0.0, 0.0)
+    _, m_e = _section(od_m, e_D)
+    scr = SpanOnsetScreening(inp, 1.0, 1.0, m_e)
+    Ks = scr.stability_parameter()
+    return Ks, scr.il_onset_velocity(Ks), scr.cf_onset_velocity()
+
+
+@functools.lru_cache(maxsize=None)
 def _module_limits(od_m, S_kN, e_D, Uc, Uw, key) -> dict:
     """The module's span limits for one boundary condition (independent of L)."""
     inp = span_input(10.0 * od_m, od_m, S_kN, e_D, Uc, Uw, BCS[key])
@@ -167,7 +184,7 @@ def _euler_factor(key: str) -> float:
 
 
 # The module's C1 values (pinned-pinned 9.87, not pi^2), so that the check
-# compares the search, not a 0.003 % rounding of the coefficient. See README.
+# compares the search, not a 0.004 % rounding of the coefficient. See README.
 _C1 = {"pp": 9.87, "fp": 15.42, "ff": 22.4}
 
 
@@ -240,9 +257,11 @@ def free_span_cell(L_m, od_m, S_kN, e_D, Uc, Uw) -> dict:
     L_m, od_m, S_kN, e_D, Uc, Uw = (float(v) for v in (L_m, od_m, S_kN, e_D, Uc, Uw))
     EI, m_e = _section(od_m, e_D)
     U = Uc + Uw
-    row = {"L_over_D": L_m / od_m, "beyond_L_D_140": L_m / od_m > LD_FREQUENCY_LIMIT,
+    Ks, v_il, v_cf = _onset_constants(od_m, e_D)
+    row = {"L_over_D": L_m / od_m, "beyond_L_D_140": L_m / od_m >= LD_FREQUENCY_LIMIT,
            "EI_Nm2": EI, "m_e_kgm": m_e, "U": U,
-           "wave_check_required": U > 0.0 and Uc / U <= 2.0 / 3.0}
+           "wave_check_required": U > 0.0 and Uc / U <= 2.0 / 3.0,
+           "Ks": Ks, "Vr_onset_IL": v_il, "Vr_onset_CF": v_cf}
     for key, bc in BCS.items():
         inp = span_input(L_m, od_m, S_kN, e_D, Uc, Uw, bc)
         nf = SpanNaturalFrequency(inp)
@@ -251,21 +270,18 @@ def free_span_cell(L_m, od_m, S_kN, e_D, Uc, Uw) -> dict:
             fn = nf.compute().fn_IL_hz
             scr = SpanOnsetScreening(inp, fn, fn, m_e).screening_flags()
             Ur, il_on, cf_on = scr.Ur_IL, scr.il_viv_onset, scr.cf_viv_onset
-            Ks, v_il, v_cf = scr.Ks, scr.Ur_onset_IL, scr.Ur_onset_CF
         else:
             fn, Ur, il_on, cf_on = math.nan, math.nan, True, True
-            Ks = v_il = v_cf = math.nan
-        if key == "pp":
-            row.update({"Ks": Ks, "Vr_onset_IL": v_il, "Vr_onset_CF": v_cf})
         lim = _module_limits(od_m, S_kN, e_D, Uc, Uw, key)
         chk = independent_limits(od_m, S_kN, e_D, Uc, Uw, key)
-        f_at = fn if stable else 0.0
-        psi = 1.0 if e_D >= 0.8 else 0.2 * (4.0 + 1.25 * e_D)
-        il_screen = U <= 0.0 or f_at / inp.gamma_IL >= U * inp.gamma_on_IL / od_m * (
-            1.0 - L_m / (LD_DIVISOR * od_m))
-        cf_screen = U <= 0.0 or f_at / inp.gamma_CF >= U / (3.0 * psi / inp.gamma_on_CF * od_m)
-        if not stable and U <= 0.0:
-            il_screen = cf_screen = False  # a buckled span passes no screen
+        if not stable:
+            il_screen = cf_screen = False  # a buckled span passes no screen, at any flow
+        else:
+            psi = 1.0 if e_D >= 0.8 else 0.2 * (4.0 + 1.25 * e_D)
+            il_screen = U <= 0.0 or fn / inp.gamma_IL >= U * inp.gamma_on_IL / od_m * (
+                1.0 - L_m / (LD_DIVISOR * od_m))
+            cf_screen = U <= 0.0 or fn / inp.gamma_CF >= U / (
+                3.0 * psi / inp.gamma_on_CF * od_m)
         row.update({
             f"stable_{key}": stable,
             f"fn_{key}": fn,
@@ -327,8 +343,41 @@ def build_table(
         "wall": "od_m / 20",
         "other_inputs": "PipeSpanInput defaults",
         "boundary_conditions": {k: v.value for k, v in BCS.items()},
+        "lookup_check": LOOKUP_CHECK,
     })
     return table
+
+
+# Interpolated span limits that the generic lookup cannot judge from flags.
+LOOKUP_CHECK = "digitalmodel.lookup.free_span:lookup_check"
+_LIMIT_COLUMNS = tuple(f"L_{n}_{k}" for k in BCS
+                       for n in ("IL", "CF", "allow", "IL_check", "CF_check"))
+
+
+def lookup_check(point: dict, values: dict) -> list:
+    """Reasons not to trust interpolated span limits at ``point``.
+
+    A span limit can never exceed the Euler length, but interpolating it across
+    the axial force (or diameter) can: between two IL-governed nodes the
+    limit is a curve, and the straight chord can pass the buckling length at the
+    requested point (review round 2, point 1). Every interpolated limit column
+    is therefore checked with the module's own stability test
+    (``SpanNaturalFrequency.is_axially_stable``) at the requested inputs and the
+    interpolated length. A failure names the column; call the module there.
+    """
+    if float(point["S_kN"]) >= 0.0:
+        return []  # tension or zero force: no Euler length
+    out = []
+    for col in _LIMIT_COLUMNS:
+        v = values.get(col)
+        if v is None or not math.isfinite(v) or v <= 0.0:
+            continue
+        key = col.rsplit("_", 1)[-1]
+        inp = span_input(v, point["od_m"], point["S_kN"], point["e_D"], point["Uc"],
+                         point["Uw"], BCS[key])
+        if not SpanNaturalFrequency(inp).is_axially_stable:
+            out.append(f"{col} = {v:.6g} m is at or beyond the Euler length at this point")
+    return out
 
 
 # ---------------------------------------------------------------------------
@@ -402,6 +451,7 @@ def build_allowable_table(
         "wall": "od_m / 20",
         "other_inputs": "PipeSpanInput defaults",
         "boundary_conditions": {k: v.value for k, v in BCS.items()},
+        "lookup_check": LOOKUP_CHECK,
     })
     return table
 
@@ -451,6 +501,9 @@ def _rules_for(key: str) -> list:
     def stable_has_fn(r):
         return not r[f"stable_{key}"] or math.isfinite(r[f"fn_{key}"])
 
+    def buckled_fails_screens(r):
+        return r[f"stable_{key}"] or not (r[f"il_screen_{key}"] or r[f"cf_screen_{key}"])
+
     def d_below(r):
         return (f"L {r['L_m']:.6g} m <= L_allow {r[f'L_allow_{key}']:.6g} m but il_screen "
                 f"{r[f'il_screen_{key}']}, cf_screen {r[f'cf_screen_{key}']}")
@@ -467,6 +520,7 @@ def _rules_for(key: str) -> list:
         RowRule(f"cross-flow limit agrees {key}", cf_agrees, d_cf),
         RowRule(f"cross-flow pass means no onset {key}", cf_pass_no_onset),
         RowRule(f"stable span has a frequency {key}", stable_has_fn),
+        RowRule(f"buckled span fails both screens {key}", buckled_fails_screens),
     ]
 
 
@@ -495,7 +549,8 @@ def _bc_order(column: str):
 
 def free_span_invariants(with_axes: bool = True) -> list:
     """The declared free-span invariants (``with_axes=False`` keeps the per-cell rules)."""
-    out = [RowRule("no NaN limit", _no_nan_limit), NoNaN(["EI_Nm2", "m_e_kgm"]),
+    out = [RowRule("no NaN limit", _no_nan_limit),
+           NoNaN(["EI_Nm2", "m_e_kgm", "Ks", "Vr_onset_IL", "Vr_onset_CF"]),
            _bc_order("fn"), _bc_order("L_allow")]
     for k in BCS:
         out += _rules_for(k)
@@ -528,7 +583,8 @@ def il_tangency_speed(od_m: float, e_D: float, key: str) -> float:
     With ``u = L/(250 D)`` the margin is ``B (alpha/u^2 - (1 - u))`` where
     ``alpha = (a/gamma_IL) / (B (250 D)^2)`` and ``B = U gamma_on_IL / D``. Its
     minimum is ``1.5 (2 alpha)^(1/3) - 1``, zero at ``alpha = 4/27`` and
-    ``u = 2/3``. Just below that speed the failing window is narrow.
+    ``u = 2/3``. Just above that speed (alpha just below 4/27) the failing
+    window is narrow; below it there is none.
     """
     inp = span_input(10.0, od_m, 0.0, e_D, 0.0, 0.0, BCS[key])
     EI, m_e = _section(float(od_m), float(e_D))

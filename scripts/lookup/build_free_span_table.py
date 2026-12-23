@@ -17,6 +17,7 @@ import collections
 import json
 import math
 import random
+import statistics
 import sys
 import time
 import warnings
@@ -102,12 +103,14 @@ def _time_lookups(table, output, *, with_L, n=2000, seed=105):
     t_direct = (time.perf_counter() - t0) / n
     cell = fs.free_span_cell if with_L else fs.allowable_cell
     errs = []
+    flag_trusted = 0
     for p in pts:
         lr = lookup(table, p, [output])
         if not lr.trusted:
             continue
+        flag_trusted += 1
         if with_L and not all(lr.flags.get(f"stable_{k}") for k in fs.BCS):
-            continue
+            continue  # trusted, but buckled at every corner: no frequency to compare
         v, d = lr.values[output], cell(**p)[output]
         if math.isfinite(v) and math.isfinite(d) and d > 0:
             errs.append(abs(v - d) / d)
@@ -119,8 +122,12 @@ def _time_lookups(table, output, *, with_L, n=2000, seed=105):
         "module_call_us": t_direct * 1e6,
         "module_call": "SpanNaturalFrequency.compute, pinned-pinned" if with_L
                        else "SpanAllowableLength.limits, pinned-pinned",
-        "trusted_points": len(errs),
-        "rel_error_median": errs[len(errs) // 2] if errs else None,
+        "trusted_points": flag_trusted,
+        "error_points": len(errs),
+        "error_points_rule": "trusted, every support stable at every corner, finite values"
+                             if with_L else "trusted, finite values",
+        "rel_error_median": statistics.median(errs) if errs else None,
+        "rel_error_p99_rule": "sorted errors at index int(0.99 (n - 1))",
         "rel_error_p99": errs[int(0.99 * (len(errs) - 1))] if errs else None,
         "rel_error_max": errs[-1] if errs else None,
     }

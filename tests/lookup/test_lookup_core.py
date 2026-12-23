@@ -169,3 +169,28 @@ def test_lookup_still_raises_key_error_for_a_missing_axis():
     t = sweep(plane, {"x": [0.0, 1.0], "y": [0.0, 1.0]}, refine=False)
     with pytest.raises(KeyError):
         lookup(t, {"x": 0.5})
+
+
+def _recip(x):
+    return {"z": math.inf if x == 0.0 else 1.0 / x, "w": math.nan if x > 1.5 else x,
+            "name": "a" if x < 1.0 else "b"}
+
+
+def test_lookup_distrusts_a_mix_of_finite_and_infinite_or_nan_corners():
+    t = sweep(_recip, {"x": [0.0, 1.0, 2.0]}, refine=False)
+    r = lookup(t, {"x": 0.5}, ["z", "name"])
+    assert math.isinf(r.values["z"]) and r.nonfinite_mix == ["z"] and not r.trusted
+    r = lookup(t, {"x": 1.5}, ["w"])
+    assert math.isnan(r.values["w"]) and r.nonfinite_mix == ["w"] and not r.trusted
+    r = lookup(t, {"x": 0.0}, ["z"])  # at a node: inf is the value, not a mix
+    assert r.trusted and math.isinf(r.values["z"])
+    assert lookup(t, {"x": 1.5}, ["z"]).trusted  # text column not judged, finite z
+    with pytest.raises(KeyError):
+        lookup(t, {"x": 0.5}, ["missing"])
+
+
+def test_lookup_check_must_name_a_function_in_the_lookup_package():
+    t = sweep(plane, {"x": [0.0, 1.0], "y": [0.0, 1.0]}, refine=False)
+    t.meta["lookup_check"] = "os:system"
+    with pytest.raises(ValueError):
+        lookup(t, {"x": 0.5, "y": 0.5})

@@ -269,10 +269,13 @@ class LookupResult:
     flag_boundary: list = field(default_factory=list)  # flags that differ over the cell
     flags: dict = field(default_factory=dict)  # flag value where uniform over the cell
     cell: list = field(default_factory=list)  # inputs of the cell corners
+    nonfinite_mix: list = field(default_factory=list)  # finite and inf/NaN corners mixed, or NaN
+    checks_failed: list = field(default_factory=list)  # reasons from the table's lookup check
 
     @property
     def trusted(self) -> bool:
-        return not self.outside_grid and not self.flag_boundary
+        return not (self.outside_grid or self.flag_boundary or self.nonfinite_mix
+                    or self.checks_failed)
 
 
 def _coord(point: Mapping[str, Any], axis: str) -> float:
@@ -306,12 +309,22 @@ def lookup(
     listed in ``outside_grid``. Flags that are not equal at every corner of
     the enclosing cell are listed in ``flag_boundary``: the interpolated value
     then mixes two regimes and must not be used without a direct call.
+    Outputs whose corners mix finite and infinite or NaN values, or whose
+    value is NaN, are listed in ``nonfinite_mix`` (the interpolated value is
+    then infinite or NaN, not a blend). An output the table does not hold
+    raises ``KeyError``. When ``table.meta["lookup_check"]`` names a function
+    ``"digitalmodel.lookup.<module>:<name>"``, it is called with the point and
+    the interpolated values and returns reasons not to trust them, listed in
+    ``checks_failed``.
     A NaN or infinite coordinate raises ``ValueError`` naming the axis.
     """
     missing = [a for a in table.inputs if a not in point]
     if missing:
         raise KeyError(f"point lacks swept inputs {missing}")
     outputs = list(outputs or table.outputs)
+    unknown = [c for c in outputs if c not in table.outputs and c not in table.flags]
+    if unknown:
+        raise KeyError(f"table has no output columns {unknown}")
     brackets = {}
     outside = []
     for a in table.inputs:
@@ -322,6 +335,7 @@ def lookup(
     acc = {c: 0.0 for c in outputs}
     corners = []
     flag_vals: dict[str, set] = {f: set() for f in table.flags}
+    finite: dict[str, set] = {c: set() for c in outputs}
     choices = []
     for a in table.inputs:
         i, w = brackets[a]
@@ -338,10 +352,33 @@ def lookup(
         for f in table.flags:
             flag_vals[f].add(bool(row.get(f)))
         for c in outputs:
-            acc[c] += weight * _num(row.get(c))
+            raw = row.get(c)
+            v = _num(raw)
+            if not isinstance(raw, str):  # text columns (a governing-screen name) are not judged
+                finite[c].add(math.isfinite(v))
+            acc[c] += weight * v
     boundary = [f for f, s in flag_vals.items() if len(s) > 1]
     uniform = {f: next(iter(s)) for f, s in flag_vals.items() if len(s) == 1}
-    return LookupResult(acc, outside, boundary, uniform, corners)
+    mixed = [c for c, s in finite.items() if len(s) > 1 or (s and math.isnan(acc[c]))]
+    result = LookupResult(acc, outside, boundary, uniform, corners, mixed)
+    hook = _lookup_check(table)
+    if hook is not None:
+        pt = {a: _coord(point, a) for a in table.inputs}
+        result.checks_failed = list(hook(pt, dict(acc)))
+    return result
+
+
+def _lookup_check(table: Table) -> Optional[Callable]:
+    """The table's own post-lookup check, if its meta names one in this package."""
+    ref = table.meta.get("lookup_check")
+    if not ref:
+        return None
+    mod, _, name = str(ref).partition(":")
+    if not mod.startswith("digitalmodel.lookup.") or not name.isidentifier():
+        raise ValueError(f"lookup_check {ref!r} is not a digitalmodel.lookup function")
+    import importlib
+
+    return getattr(importlib.import_module(mod), name)
 
 
 def spread(
@@ -398,6 +435,8 @@ def spread(
         "nan_cells": n_nan,
         "outside_grid": centre.outside_grid,
         "flag_boundary": centre.flag_boundary,
+        "nonfinite_mix": centre.nonfinite_mix,
+        "checks_failed": centre.checks_failed,
     }
 
 

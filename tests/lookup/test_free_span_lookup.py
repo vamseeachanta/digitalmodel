@@ -16,7 +16,7 @@ from dataclasses import replace
 import numpy as np
 import pytest
 
-from digitalmodel.lookup import check, lookup
+from digitalmodel.lookup import check, lookup, read_csv, save
 from digitalmodel.lookup import free_span as fs
 from digitalmodel.subsea.pipeline.free_span.span_allowable_length import SpanAllowableLength
 from digitalmodel.subsea.pipeline.free_span.span_natural_frequency import SpanNaturalFrequency
@@ -67,7 +67,7 @@ def test_onset_table_breaks_only_with_known_cause(onset):
     report = check(onset, fs.free_span_invariants())
     unknown = [v for v in report.violations if fs.classify(v, onset) == "unexplained"]
     assert not unknown, unknown[:5]
-    assert len(report.checked) == 61
+    assert len(report.checked) == 64
 
 
 def test_allowable_table_breaks_only_with_known_cause(allow):
@@ -220,3 +220,108 @@ def test_zero_flow_has_no_screen_limit():
 def test_lookup_refuses_nan_point(allow):
     with pytest.raises(ValueError):
         lookup(allow, {"od_m": math.nan, "S_kN": 0.0, "e_D": 0.0, "Uc": 0.3, "Uw": 0.0})
+
+
+# -- review round 2 ------------------------------------------------------------
+EULER_GRID = {"od_m": [0.1, 0.2], "S_kN": [-300.0, -100.0], "e_D": [0.8],
+              "Uc": [0.05, 0.1], "Uw": [0.0]}
+EULER_POINT = {"od_m": 0.1, "S_kN": -200.0, "e_D": 0.8, "Uc": 0.05, "Uw": 0.0}
+
+
+@pytest.fixture(scope="module")
+def euler_table():
+    # The same corner nodes as the refined allowable table around EULER_POINT.
+    return fs.build_allowable_table(EULER_GRID, refine=False)
+
+
+def test_r2_p1_interpolated_limit_beyond_euler_length_is_not_trusted(euler_table, tmp_path):
+    EI, _, _ = _section(0.1, 0.8)
+    assert EI == pytest.approx(349439.842, rel=1e-8)
+    L_euler = math.sqrt(math.pi**2 * EI / 2e5)
+    assert L_euler == pytest.approx(4.152609, rel=1e-6)
+    for t in (euler_table, None):
+        if t is None:  # the check survives a save and a reload
+            save(euler_table, tmp_path / "allow")
+            t = read_csv(tmp_path / "allow.csv")
+        lr = lookup(t, EULER_POINT, ["L_allow_pp"])
+        # Both corners IL-governed: 3.387665 and 5.837461 m, midpoint 4.612563 m.
+        assert lr.values["L_allow_pp"] == pytest.approx((3.387665 + 5.837461) / 2, abs=1e-6)
+        assert lr.values["L_allow_pp"] > L_euler
+        assert not lr.flag_boundary
+        assert not lr.trusted
+        assert any(c.startswith("L_allow_pp ") for c in lr.checks_failed)
+        # A 4.5 m span cannot pass the lookup.
+        assert not (lr.trusted and 4.5 <= lr.values["L_allow_pp"])
+    assert fs.allowable_cell(**EULER_POINT)["L_allow_pp"] == pytest.approx(4.145126, rel=1e-6)
+
+
+def test_r2_p1_check_accepts_numpy_integers_and_tension(euler_table):
+    p = {**EULER_POINT, "S_kN": np.int32(-200), "Uw": np.int64(0)}
+    assert lookup(euler_table, p, ["L_allow_pp"]).checks_failed
+    # Under tension there is no Euler length, so the check is silent.
+    assert fs.lookup_check({**EULER_POINT, "S_kN": 100.0}, {"L_allow_pp": 1e6}) == []
+    # A NaN or infinite value is not a length to test.
+    assert fs.lookup_check(EULER_POINT, {"L_allow_pp": math.nan, "L_CF_pp": math.inf}) == []
+    # A length below the Euler length at the point passes the check.
+    assert fs.lookup_check(EULER_POINT, {"L_allow_pp": 4.10}) == []
+
+
+def test_r2_p2_buckled_span_fails_both_screens_at_any_flow():
+    EI, _, _ = _section(0.3, 1.5)
+    assert math.sqrt(math.pi**2 * EI / 2e5) == pytest.approx(37.373485, rel=1e-7)
+    for U in (0.0, 0.3, 1.0):
+        row = fs.free_span_cell(94.298841253093, 0.3, -200.0, 1.5, U, 0.0)
+        for k in fs.BCS:
+            assert row[f"stable_{k}"] is False
+            assert math.isnan(row[f"fn_{k}"])
+            assert row[f"il_screen_{k}"] is False and row[f"cf_screen_{k}"] is False
+            assert row[f"pass_{k}"] is False
+
+
+def test_r2_p3_mixed_finite_and_infinite_limits_are_not_trusted():
+    # S = 0 (no compression): Uc 0 has no limit, Uc 0.1 a finite one.
+    t = fs.build_table({"L_m": [2.0, 3.0], "od_m": [0.3], "S_kN": [0.0], "e_D": [1.5],
+                        "Uc": [0.0, 0.1], "Uw": [0.0]}, refine=False)
+    p = {"L_m": 2.0, "od_m": 0.3, "S_kN": 0.0, "e_D": 1.5, "Uc": 0.05, "Uw": 0.0}
+    lr = lookup(t, p, ["L_allow_pp"])
+    assert not lr.flag_boundary  # the 12 flags agree at Uc 0 and 0.1
+    assert math.isinf(lr.values["L_allow_pp"])
+    assert lr.nonfinite_mix == ["L_allow_pp"] and not lr.trusted
+    EI, m, _ = _section(0.3, 1.5)
+    a = 9.87 / (2 * math.pi) * math.sqrt(EI / m)
+    assert a == pytest.approx(551.771166, rel=1e-8)
+    L_cf = math.sqrt(a * 2.5 * 0.3 / (1.4 * 0.05))
+    assert L_cf == pytest.approx(76.888451, rel=1e-7)
+    assert fs.allowable_cell(0.3, 0.0, 1.5, 0.05, 0.0)["L_allow_pp"] == pytest.approx(L_cf, rel=1e-9)
+    # At a node the infinite value is not a mix and stays trusted.
+    lr0 = lookup(t, {**p, "Uc": 0.0}, ["L_allow_pp"])
+    assert lr0.trusted and math.isinf(lr0.values["L_allow_pp"])
+
+
+def test_r2_lookup_refuses_a_missing_column(allow):
+    p = {"od_m": 0.3, "S_kN": 0.0, "e_D": 1.5, "Uc": 0.3, "Uw": 0.5}
+    with pytest.raises(KeyError):
+        lookup(allow, p, ["no_such_column"])
+
+
+def test_r2_p4_onset_constants_kept_when_pinned_buckles():
+    EI, m, _ = _section(0.3, 1.5)
+    Ks = 4 * math.pi * m * 0.015 / (RHO_W * 0.3**2) / 1.15
+    assert Ks == pytest.approx(0.40761571, rel=1e-7)
+    assert (0.6 + Ks) / 1.1 == pytest.approx(0.91601428, rel=1e-7)
+    row = fs.free_span_cell(45.78566628716916, 0.3, -200.0, 1.5, 0.3, 0.0)
+    assert row["stable_pp"] is False and row["stable_fp"] is True and row["stable_ff"] is True
+    assert row["L_ax_fp"] == pytest.approx(53.455170, rel=1e-7)
+    assert row["L_ax_ff"] == pytest.approx(74.746970, rel=1e-7)
+    assert row["Ks"] == pytest.approx(Ks, rel=1e-12)
+    assert row["Vr_onset_IL"] == pytest.approx((0.6 + Ks) / 1.1, rel=1e-12)
+    assert row["Vr_onset_CF"] == pytest.approx(2.5, rel=1e-12)
+    # Every support buckled: the three values are still there.
+    allb = fs.free_span_cell(94.298841253093, 0.3, -200.0, 1.5, 0.3, 0.0)
+    assert (allb["Ks"], allb["Vr_onset_IL"], allb["Vr_onset_CF"]) == (
+        row["Ks"], row["Vr_onset_IL"], row["Vr_onset_CF"])
+
+
+def test_r2_ld_140_flag_includes_equality():
+    assert fs.free_span_cell(14.0, 0.1, 0.0, 1.5, 0.3, 0.0)["beyond_L_D_140"] is True
+    assert fs.free_span_cell(13.9, 0.1, 0.0, 1.5, 0.3, 0.0)["beyond_L_D_140"] is False

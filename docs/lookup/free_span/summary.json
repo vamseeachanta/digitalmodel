@@ -32,13 +32,13 @@
   "function_calls": 149040,
   "refine_passes": 1,
   "refine_capped": true,
-  "build_seconds": 23.243825100013055,
+  "build_seconds": 19.791082685813308,
   "file_bytes": {
-   "csv": 95985265,
-   "meta": 2290,
-   "parquet": 3171582
+   "csv": 97288737,
+   "meta": 2210,
+   "parquet": 3171532
   },
-  "invariants_checked": 61,
+  "invariants_checked": 64,
   "violations": {},
   "violations_by_cause": {},
   "violating_cells": 0,
@@ -122,11 +122,14 @@
   "timing": {
    "output": "fn_pp",
    "points": 2000,
-   "lookup_us": 489.33850001776585,
-   "module_call_us": 11.058849981054664,
+   "lookup_us": 304.29938342422247,
+   "module_call_us": 8.047952083870769,
    "module_call": "SpanNaturalFrequency.compute, pinned-pinned",
    "trusted_points": 799,
+   "error_points": 799,
+   "error_points_rule": "trusted, every support stable at every corner, finite values",
    "rel_error_median": 0.03579124565077041,
+   "rel_error_p99_rule": "sorted errors at index int(0.99 (n - 1))",
    "rel_error_p99": 0.27349630945919867,
    "rel_error_max": 0.5211537164623415
   }
@@ -151,11 +154,11 @@
   "function_calls": 149940,
   "refine_passes": 1,
   "refine_capped": true,
-  "build_seconds": 276.0294023999595,
+  "build_seconds": 213.9247511238791,
   "file_bytes": {
-   "csv": 79340300,
-   "meta": 1970,
-   "parquet": 15071058
+   "csv": 79340267,
+   "meta": 1908,
+   "parquet": 15065721
   },
   "invariants_checked": 20,
   "violations": {},
@@ -239,11 +242,14 @@
   "timing": {
    "output": "L_allow_pp",
    "points": 2000,
-   "lookup_us": 172.90730000240728,
-   "module_call_us": 824.3674000259489,
+   "lookup_us": 126.64584838785231,
+   "module_call_us": 637.8155106212944,
    "module_call": "SpanAllowableLength.limits, pinned-pinned",
-   "trusted_points": 1600,
-   "rel_error_median": 0.0038545037858958857,
+   "trusted_points": 1583,
+   "error_points": 1583,
+   "error_points_rule": "trusted, finite values",
+   "rel_error_median": 0.0038085509540637884,
+   "rel_error_p99_rule": "sorted errors at index int(0.99 (n - 1))",
    "rel_error_p99": 0.0436062383668577,
    "rel_error_max": 0.20863205958816938
   }
