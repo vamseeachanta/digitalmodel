@@ -72,6 +72,15 @@ def test_spec_without_unit_is_reported_not_guessed(scraper):
     assert "no unit" in specs["unparsed"]["Diameter"]
 
 
+def test_unit_ending_in_a_digit_is_read_whole(scraper):
+    specs = scraper.parse_fender_specifications({
+        "Foam density": "1000 kg/m3", "Diameter": "2.5 m2",
+    })
+    assert specs["foam_density_kg_m3"] == pytest.approx(1000)  # not cut to "kg/m"
+    assert "diameter_m" not in specs                           # m2 is not a length
+    assert "m2" in specs["unparsed"]["Diameter"]
+
+
 @pytest.mark.parametrize("text, value", [
     ("1,250 kN", 1250.0), ("12,345,678", 12345678.0), ("-3.5 m", -3.5),
     ("0.8", 0.8), ("12,5", None), ("", None), ("n/a", None),

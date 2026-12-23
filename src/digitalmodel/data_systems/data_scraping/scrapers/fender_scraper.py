@@ -137,10 +137,12 @@ class FenderScraper(EquipmentScraper):
     @staticmethod
     def _unit_of(value: Any, key: str) -> Optional[str]:
         """Unit text after the number in *value*, else in brackets in *key*."""
-        m = re.search(r'[-+]?[0-9][0-9,]*\.?[0-9]*\s*([A-Za-z%³/.\-0-9]*[A-Za-z%³])',
+        # The unit starts with a letter, % or ³ and may end in a digit, so
+        # "kg/m3" is read whole and "m2" is not cut back to the length unit "m".
+        m = re.search(r'[-+]?[0-9][0-9,]*\.?[0-9]*\s*([A-Za-z%³][A-Za-z%³/.\-0-9]*)',
                       str(value))
         if m:
-            return m.group(1).lower().replace(' ', '')
+            return m.group(1).rstrip('.-').lower().replace(' ', '')
         m = re.search(r'[(\[]\s*([^)\]]+?)\s*[)\]]', key)
         if m:
             return m.group(1).lower().replace(' ', '')
