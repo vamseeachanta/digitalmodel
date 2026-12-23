@@ -297,6 +297,37 @@ class TestSourService:
         res = sour_service_screen(10_000.0, 60.0, "gas")
         assert not res.is_sour
 
+    def test_gas_at_exactly_65_psia_is_sour_6050(self):
+        # MR0175-97 cl. 1.3.1.1: gas at 65 psia total *or greater* is in
+        # scope.  10,000 ppm at 65 psia -> pH2S 0.65 psia > 0.05 psia.
+        res = sour_service_screen(10_000.0, 65.0, "gas")
+        assert res.h2s_partial_psia == pytest.approx(0.65)
+        assert res.is_sour
+
+    def test_gas_boundary_accepts_numpy_types_6050(self):
+        np = pytest.importorskip("numpy")
+        assert sour_service_screen(np.int32(10_000), np.int32(65), "gas").is_sour
+        assert sour_service_screen(np.float64(10_000.0), np.float64(65.0),
+                                   "gas").is_sour
+
+    def test_gas_just_below_65_psia_not_sour_6050(self):
+        assert not sour_service_screen(10_000.0, 64.999, "gas").is_sour
+
+    def test_oil_at_exactly_265_psia_not_sour_6050(self):
+        # The sour-crude exemption runs up to a maximum of 265 psia; the oil
+        # limb stays strict.
+        assert not sour_service_screen(10_000.0, 265.0, "oil").is_sour
+        assert sour_service_screen(10_000.0, 265.001, "oil").is_sour
+
+    def test_partial_pressure_at_exactly_0p05_not_sour_6050(self):
+        # "greater than 0.05 psia": 500 ppm at 100 psia -> exactly 0.05 psia.
+        assert not sour_service_screen(500.0, 100.0, "gas").is_sour
+
+    @pytest.mark.parametrize("args", [(math.nan, 65.0), (10_000.0, math.nan)])
+    def test_nan_inputs_refused_6050(self, args):
+        with pytest.raises(ValueError):
+            sour_service_screen(*args, "gas")
+
     def test_oil_total_pressure_threshold_is_265(self):
         res_oil = sour_service_screen(10_000.0, 200.0, "oil")
         res_gas = sour_service_screen(10_000.0, 200.0, "gas")

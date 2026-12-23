@@ -20,8 +20,8 @@ take (burst / collapse / body-yield ratings).  This module computes what the
   burst design factor, plus the ballooning and cooling tension adders that a
   frac applies to the string.
 * **Sour-service screen** per NACE MR0175 / ISO 15156 — H2S partial-pressure
-  threshold (0.05 psia) with the 65 psia (gas) / 265 psia (oil) total-pressure
-  qualifiers, and the per-grade minimum service temperatures.
+  threshold (> 0.05 psia) with the >= 65 psia (gas) / > 265 psia (oil)
+  total-pressure qualifiers (MR0175-97 cl. 1.3.1), and the per-grade minimum service temperatures.
 * **Connection classes** — STC / LTC / BTC / MTC / IJ / FJ with tension
   efficiencies relative to the pipe body and the ultimate-vs-yield basis note.
 
@@ -574,8 +574,10 @@ def sour_service_screen(h2s_ppm: float, total_pressure_psia: float,
     """Screen an environment for sour service and list acceptable grades.
 
     Sour service requires the H2S partial pressure to exceed 0.05 psia *and*
-    the total pressure to exceed 65 psia for a gas well or 265 psia for an
-    oil well.  When ``service_temp_f`` is given, the acceptable-grade list is
+    the total pressure to be 65 psia or greater for a gas well, or to exceed
+    265 psia for an oil well.  Edition basis: NACE MR0175-97 cl. 1.3.1.1
+    (gas) and 1.3.1.2 (sour-crude exemption); the exemption's further
+    conditions (pH2S, H2S fraction, gas/oil ratio) are not screened.  When ``service_temp_f`` is given, the acceptable-grade list is
     filtered by the NACE minimum service temperatures.
     """
     wt = well_type.strip().lower()
@@ -584,8 +586,12 @@ def sour_service_screen(h2s_ppm: float, total_pressure_psia: float,
     pp = h2s_partial_pressure_psia(h2s_ppm, total_pressure_psia)
     p_min = (SOUR_TOTAL_PRESSURE_GAS_PSIA if wt == "gas"
              else SOUR_TOTAL_PRESSURE_OIL_PSIA)
-    is_sour = (pp > H2S_PARTIAL_PRESSURE_THRESHOLD_PSIA
-               and total_pressure_psia > p_min)
+    # Gas: in scope at 65 psia total or greater (MR0175-97 cl. 1.3.1.1).
+    # Oil: the sour-crude exemption runs up to a maximum of 265 psia, so only
+    # pressures above it are sour (cl. 1.3.1.2).  Issue #6050.
+    above_total = (total_pressure_psia >= p_min if wt == "gas"
+                   else total_pressure_psia > p_min)
+    is_sour = pp > H2S_PARTIAL_PRESSURE_THRESHOLD_PSIA and above_total
     if not is_sour:
         grades = tuple(sorted(NACE_MIN_SERVICE_TEMP_F))
     elif service_temp_f is None:
