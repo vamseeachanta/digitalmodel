@@ -371,13 +371,14 @@ class PipeStressAnalyzer:
             bending_moment: Applied bending moment (N⋅m)
 
         Returns:
-            Tuple of (tension_positive, tension_negative) in N
+            Tuple of (tension_positive, tension_negative) in N. A negative
+            tension_positive means the bending stress alone exceeds the
+            allowable stress, so no tension is admissible.
         """
         # Geometric properties
         pipe_area = self.geometry.cross_sectional_area
         pipe_I = self.geometry.moment_of_inertia
         ro = self.geometry.outer_diameter / 2
-        t = self.geometry.wall_thickness
 
         # Allowable stress
         sigma_allowable = self.calculate_allowable_stress()
@@ -386,8 +387,10 @@ class PipeStressAnalyzer:
         sigma_radial = 0.0
         sigma_circumferential = 0.0
 
-        # Bending stress component
-        bending_stress_term = (bending_moment / (2 * pipe_I)) * (ro - t)
+        # Full bending stress at the outer fibre, M * ro / I, the same fibre
+        # that calculate_combined_stress checks (#6316). With zero pressure
+        # the quadratic reduces to |T/A + sigma_b| = sigma_allowable.
+        bending_stress_term = (bending_moment / pipe_I) * ro
         tension_lhs = 2 * (bending_stress_term ** 2)
 
         # Right-hand side of equation

@@ -325,6 +325,25 @@ class BilinearModel(StressStrainModel):
         return ["elastic_modulus", "yield_strength", "hardening_modulus"]
 
 
+def _offset_yield_stress(strains, stresses, elastic_modulus: float,
+                         offset: float = 0.002) -> float:
+    """Offset yield stress: where the curve meets ``E * (strain - offset)``.
+
+    The offset line runs parallel to the elastic line and crosses zero stress
+    at ``strain = offset`` (0.2 % proof stress, #6316). The crossing is
+    interpolated linearly between the two samples that bracket it; without a
+    crossing the sample nearest the line is returned.
+    """
+    strains = np.asarray(strains, dtype=float)
+    stresses = np.asarray(stresses, dtype=float)
+    gap = stresses - elastic_modulus * (strains - offset)
+    for i in range(1, len(gap)):
+        if gap[i - 1] > 0 and gap[i] <= 0:
+            frac = gap[i - 1] / (gap[i - 1] - gap[i])
+            return float(stresses[i - 1] + frac * (stresses[i] - stresses[i - 1]))
+    return float(stresses[int(np.argmin(np.abs(gap)))])
+
+
 class StressStrainAnalyzer:
     """
     Comprehensive stress-strain analyzer
@@ -402,12 +421,7 @@ class StressStrainAnalyzer:
         elastic_modulus = experimental_data.get_elastic_modulus()
 
         # Estimate yield strength as stress at 0.2% offset
-        offset_strain = 0.002
-        offset_line_stresses = elastic_modulus * (strains + offset_strain)
-
-        # Find intersection (approximate yield strength)
-        yield_idx = np.argmin(np.abs(stresses - offset_line_stresses))
-        yield_strength = stresses[yield_idx]
+        yield_strength = _offset_yield_stress(strains, stresses, elastic_modulus)
 
         def ramberg_osgood_residual(params):
             """Residual function for curve fitting"""
@@ -487,13 +501,9 @@ class StressStrainAnalyzer:
         # Yield strength (0.2% offset method)
         if max(strains) >= 0.002:
             try:
-                offset_strain = 0.002
-                offset_stresses = properties['elastic_modulus'] * (strains + offset_strain)
-
-                # Find intersection
-                differences = np.abs(stresses - offset_stresses)
-                yield_idx = np.argmin(differences)
-                properties['yield_strength_02'] = stresses[yield_idx]
+                properties['yield_strength_02'] = _offset_yield_stress(
+                    strains, stresses, properties['elastic_modulus']
+                )
             except:
                 properties['yield_strength_02'] = None
 
