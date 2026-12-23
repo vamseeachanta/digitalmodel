@@ -31,6 +31,7 @@ The replay rebuilds the case table from `capture.json` and requires it to equal 
 - Every expected value is computed in `cases.py` from a closed form or a published worked example, never from digitalmodel or the port.
 - Each case states its units, a relative tolerance and its basis.
 - Closed forms use 1e-9 relative tolerance, and iterative heave solutions and the semisub hydrostatics 1e-6. Cases with wind and published examples use 0.2 to 0.5 %, because of the spread in air density and printed rounding. The sloshing cross-check against linear theory uses 1 %. Each case states its own tolerance.
+- A tolerance is relative to its reference: a field passes when |returned − expected| ≤ tolerance × |expected|, with no absolute allowance, however small the reference. Only a zero reference, which has no scale, takes an absolute tolerance, `ZERO_ABS` = 1e-12 in the field's units. The module-parity test uses the same rule.
 - Booleans, labels and nulls must match exactly.
 - A `refuse` case passes only when the tool's own refusal (`Input refused.`) names the invalid input. An HTTP, JSON-RPC or tool-not-listed error fails the case in the replay, and `--live` aborts without writing. A warning case passes when a returned warning contains the stated text.
 - `semisub_heave` cases check the tool's whole table, 5 to 30 s.

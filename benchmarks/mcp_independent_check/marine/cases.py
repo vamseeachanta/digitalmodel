@@ -14,6 +14,10 @@ from math import acosh, atan, cos, degrees, exp, log10, pi, radians, sin, sqrt, 
 REFUSE = "refuse"
 G0 = 9.80665  # standard gravity, tonne-force to kN (CGPM 1901, NIST CODATA)
 RHO_T = 1.025  # sea water, t/m3, the density every tool here states
+# A case's tolerance is relative to its nonzero reference: |returned - expected| <= rel |expected|.
+# A zero reference has no scale, so it alone takes this absolute tolerance, in the field's units.
+# 1e-12 sits above libm noise on a zero result but below the 1.8e-12 t ballast residual (#512).
+ZERO_ABS = 1e-12
 CASES = []
 
 

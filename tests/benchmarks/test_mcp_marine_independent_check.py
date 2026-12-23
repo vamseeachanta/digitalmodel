@@ -3,8 +3,8 @@
 The cases and the live capture live in benchmarks/mcp_independent_check/marine. This
 test (1) replays the capture against results.csv, (2) runs each digitalmodel function
 the tool is ported from on the same cases and compares it with the independent
-expected values, and (3) feeds the functions NaN, zero and NumPy integer inputs,
-which JSON cannot carry to the live tool.
+expected values, and (3) feeds the functions NaN and NumPy integer inputs, which JSON
+cannot carry to the live tool, and zero inputs.
 """
 
 from __future__ import annotations
@@ -257,8 +257,14 @@ def _close(expected, actual, rel):
     # A boolean is not a number here, though Python treats True as 1.
     if isinstance(actual, (bool, np.bool_)) or not isinstance(actual, (int, float, np.integer, np.floating)):
         return False
-    # Python returns -0.0 for the trim of a centred compartment; compare as numbers.
-    return math.isfinite(actual) and math.isclose(float(actual), expected, rel_tol=rel, abs_tol=1e-9)
+    # Python returns -0.0 for the trim of a centred compartment; compare as numbers. The limit is
+    # relative to a nonzero reference; only a zero reference takes the absolute ZERO_ABS.
+    actual = float(actual)
+    if not math.isfinite(actual):
+        return False
+    if expected == 0:
+        return abs(actual) <= CASES_MODULE.ZERO_ABS
+    return abs(actual - expected) <= rel * abs(expected)
 
 
 def _parity_problems(c, got):
@@ -483,3 +489,31 @@ def test_last_bit_differences_print_as_zero():
     assert CHECK.compare(-250.0, -250.0 * (1 - 2.3e-16), 1e-9) == ("0", True)
     assert CHECK.compare(0.0, 0.0, 1e-9) == ("0", True)
     assert CHECK.compare(1.0, 1.0 + 2e-12, 1e-9)[0] == "2e-12"
+
+
+@pytest.mark.parametrize("factor", [1.000001, 1.001, 1 - 1e-6])
+def test_small_nonzero_reference_uses_relative_tolerance(factor):
+    """Round 2, point 1: snapback tiny_load stores 4.903325e-7 kJ, so an absolute allowance of
+    1e-12 (replay) or 1e-9 (parity) is 2000 to 2e6 times its 1e-9 relative limit. Both checks
+    must reject 1e-6 and 1e-3 relative errors."""
+    tool, name, field = "snapback_energy", "tiny_load", "stored_energy_kj"
+    c = next(x for x in CASES if (x["tool"], x["case"]) == (tool, name))
+    assert c["rel"] == 1e-9 and c["expected"][field] == pytest.approx(0.5 * 0.001 * TF * 1e-4,
+                                                                      rel=1e-12)
+    y = c["expected"][field] * factor
+    cap = _capture()
+    cap[tool][name]["result"][field] = y
+    assert _row(cap, tool, name, field)[-1] == "FAIL"
+    assert [p[0] for p in _parity_problems(c, {field: y})] == [field]
+
+
+def test_zero_reference_uses_the_stated_absolute_tolerance():
+    """A zero reference has no relative scale: ZERO_ABS applies there, and only there."""
+    zero_abs = CASES_MODULE.ZERO_ABS
+    assert CHECK.compare(0.0, 0.5 * zero_abs, 1e-9)[1] and _close(0.0, -0.5 * zero_abs, 1e-9)
+    assert not CHECK.compare(0.0, 2 * zero_abs, 1e-9)[1] and not _close(0.0, 2 * zero_abs, 1e-9)
+    assert CHECK.compare(0.0, -0.0, 1e-9) == ("0", True) and _close(0.0, np.int32(0), 1e-9)
+    # A nonzero reference gets no absolute allowance at all, however small it is.
+    assert not CHECK.compare(1e-15, 2e-15, 1e-9)[1] and not _close(1e-15, 2e-15, 1e-9)
+    assert CHECK.compare(1e-15, 1e-15 * (1 + 5e-10), 1e-9)[1]
+    assert _close(1e-15, 1e-15 * (1 + 5e-10), 1e-9)

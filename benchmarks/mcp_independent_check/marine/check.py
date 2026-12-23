@@ -17,7 +17,7 @@ from pathlib import Path
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
-from cases import CASES, REFUSAL_PREFIX, REFUSE
+from cases import CASES, REFUSAL_PREFIX, REFUSE, ZERO_ABS
 
 ROOT = Path(__file__).resolve().parent
 CAPTURE = ROOT / "capture.json"
@@ -94,11 +94,12 @@ def compare(expected, actual, rel):
         return "", type(actual) is type(expected) and actual == expected
     if isinstance(actual, bool) or not isinstance(actual, (int, float)) or not math.isfinite(actual):
         return "", False
+    # Relative to a nonzero reference, absolute (ZERO_ABS) for a zero one; never both.
     d = (actual - expected) / expected if expected else actual - expected
     # Below 1e-12 the difference is the last bits of the platform's libm, not a result:
     # print 0 so the replay is the same on every platform. The smallest tolerance is 1e-9.
     diff = "0" if abs(d) < 1e-12 else f"{d:.3g}"
-    return diff, math.isclose(actual, expected, rel_tol=rel, abs_tol=1e-12)
+    return diff, abs(d) <= (rel if expected else ZERO_ABS)
 
 
 def fmt(x):
