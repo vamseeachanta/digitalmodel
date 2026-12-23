@@ -1,12 +1,12 @@
 {
  "Nc": 9.0,
  "profile_layer_m": 1.0,
- "cells_refined_total": 116420,
+ "cells_refined_total": 116960,
  "cells_base_total": 30016,
  "violations_total": 0,
  "build_seconds": {
-  "base": 0.3631003000191413,
-  "refined": 3.444068699958734
+  "base": 0.3849940961226821,
+  "refined": 3.514293238054961
  },
  "tables": {
   "uniform_plugged": {
@@ -77,9 +77,9 @@
     },
     "violating_cells": 0,
     "file_bytes": {
-     "csv": 4117566,
-     "meta": 1639,
-     "parquet": 215630
+     "csv": 4118042,
+     "meta": 1533,
+     "parquet": 215633
     }
    },
    "flag_counts": {
@@ -88,12 +88,15 @@
    },
    "timing": {
     "points": 1000,
-    "lookup_us": 77.4191000382416,
-    "direct_call_us": 4.170299973338842,
+    "lookup_us": 50.66593270748854,
+    "direct_call_us": 3.0747000128030777,
+    "rel_error_Q_median_all": 0.001165001527554363,
+    "rel_error_Q_p99_all": 0.016985003327529818,
+    "rel_error_Q_max_all": 0.035393677498015245,
     "trusted_points": 798,
-    "rel_error_Q_median": 0.0009768587052032785,
-    "rel_error_Q_p99": 0.006282174956299276,
-    "rel_error_Q_max": 0.012728215108071707,
+    "rel_error_Q_median_trusted": 0.0009768587052032785,
+    "rel_error_Q_p99_trusted": 0.006282174956299276,
+    "rel_error_Q_max_trusted": 0.012728215108071707,
     "flag_boundary_points": 202,
     "rel_error_Q_max_at_flag_boundary": 0.035393677498015245
    }
@@ -122,10 +125,10 @@
    },
    "refined": {
     "axes": {
-     "D": 14,
+     "D": 12,
      "L": 9,
      "Su": 15,
-     "sigma_v": 10
+     "sigma_v": 12
     },
     "axis_ranges": {
      "D": [
@@ -145,16 +148,16 @@
       500.0
      ]
     },
-    "cells": 18900,
+    "cells": 19440,
     "refine_passes": 1,
     "refine_capped": true,
     "checked": {
-     "no NaN": 18900,
-     "alpha <= 1.0": 18900,
-     "f <= Su": 18900,
-     "Q non-decreasing in L": 16800,
-     "Q non-decreasing in Su": 17640,
-     "total = shaft + tip": 18900
+     "no NaN": 19440,
+     "alpha <= 1.0": 19440,
+     "f <= Su": 19440,
+     "Q non-decreasing in L": 17280,
+     "Q non-decreasing in Su": 18144,
+     "total = shaft + tip": 19440
     },
     "violations": {
      "no NaN": 0,
@@ -166,26 +169,29 @@
     },
     "violating_cells": 0,
     "file_bytes": {
-     "csv": 4558556,
-     "meta": 1527,
-     "parquet": 232717
+     "csv": 4738669,
+     "meta": 1426,
+     "parquet": 250437
     }
    },
    "flag_counts": {
-    "alpha_capped": 5796,
-    "psi_above_1": 7308,
-    "tip_is_shaft": 3214
+    "alpha_capped": 5184,
+    "psi_above_1": 8100,
+    "tip_is_shaft": 720
    },
    "timing": {
     "points": 1000,
-    "lookup_us": 83.2370999851264,
-    "direct_call_us": 4.275100014638156,
-    "trusted_points": 343,
-    "rel_error_Q_median": 0.002381829784220379,
-    "rel_error_Q_p99": 0.01326778720504559,
-    "rel_error_Q_max": 0.015418520921474325,
-    "flag_boundary_points": 657,
-    "rel_error_Q_max_at_flag_boundary": 0.07513322149633786
+    "lookup_us": 81.29612822085619,
+    "direct_call_us": 5.1581971347332,
+    "rel_error_Q_median_all": 0.0017947049886564072,
+    "rel_error_Q_p99_all": 0.03640360915128478,
+    "rel_error_Q_max_all": 0.05096960472698701,
+    "trusted_points": 705,
+    "rel_error_Q_median_trusted": 0.0011931195553451857,
+    "rel_error_Q_p99_trusted": 0.007744172561584389,
+    "rel_error_Q_max_trusted": 0.012302587157124532,
+    "flag_boundary_points": 295,
+    "rel_error_Q_max_at_flag_boundary": 0.05096960472698701
    }
   },
   "uniform_wall": {
@@ -262,9 +268,9 @@
     },
     "violating_cells": 0,
     "file_bytes": {
-     "csv": 10417580,
-     "meta": 1425,
-     "parquet": 202742
+     "csv": 10416770,
+     "meta": 1323,
+     "parquet": 202744
     }
    },
    "flag_counts": {
@@ -274,12 +280,15 @@
    },
    "timing": {
     "points": 1000,
-    "lookup_us": 135.2012000279501,
-    "direct_call_us": 4.602800006978214,
+    "lookup_us": 101.68395703658462,
+    "direct_call_us": 5.584708880633116,
+    "rel_error_Q_median_all": 0.004735325838047713,
+    "rel_error_Q_p99_all": 0.05197878733559677,
+    "rel_error_Q_max_all": 0.0624063523137674,
     "trusted_points": 590,
-    "rel_error_Q_median": 0.0036547605893145164,
-    "rel_error_Q_p99": 0.014342187066690078,
-    "rel_error_Q_max": 0.015488183678881468,
+    "rel_error_Q_median_trusted": 0.0036547605893145164,
+    "rel_error_Q_p99_trusted": 0.014342187066690078,
+    "rel_error_Q_max_trusted": 0.015488183678881468,
     "flag_boundary_points": 410,
     "rel_error_Q_max_at_flag_boundary": 0.0624063523137674
    }
@@ -362,9 +371,9 @@
     },
     "violating_cells": 0,
     "file_bytes": {
-     "csv": 3667358,
-     "meta": 1287,
-     "parquet": 492948
+     "csv": 3667352,
+     "meta": 1192,
+     "parquet": 492945
     }
    },
    "flag_counts": {
@@ -373,12 +382,15 @@
    },
    "timing": {
     "points": 1000,
-    "lookup_us": 126.0290999780409,
-    "direct_call_us": 90.70689999498427,
+    "lookup_us": 91.2634520791471,
+    "direct_call_us": 71.12709293141961,
+    "rel_error_Q_median_all": 0.009417092065627547,
+    "rel_error_Q_p99_all": 0.03373303555285642,
+    "rel_error_Q_max_all": 0.04760309862653922,
     "trusted_points": 642,
-    "rel_error_Q_median": 0.010450227443706382,
-    "rel_error_Q_p99": 0.03373303555285642,
-    "rel_error_Q_max": 0.04760309862653922,
+    "rel_error_Q_median_trusted": 0.010450227443706382,
+    "rel_error_Q_p99_trusted": 0.03373303555285642,
+    "rel_error_Q_max_trusted": 0.04760309862653922,
     "flag_boundary_points": 358,
     "rel_error_Q_max_at_flag_boundary": 0.044901307153519664
    }
@@ -390,7 +402,7 @@
   "above_plugged": 0
  },
  "deckhand": {
-  "source": "Deckhand MCP tool pile_axial_capacity_clay (server aceengineer 1.0.0, commit c6f946f914a353106bfc9ce883aae396c6fa74b7, a JavaScript port of alpha_method_capacity and tip_resistance), called on 23 Dec 2026 at 12 nodes of the uniform tables. Values are the tool's own output, copied unrounded. Nc is the default 9.",
+  "source": "Deckhand MCP tool pile_axial_capacity_clay (server aceengineer 1.0.0, commit c6f946f914a353106bfc9ce883aae396c6fa74b7, a JavaScript port of alpha_method_capacity and tip_resistance), called on 23 Dec 2026 at 12 nodes of the uniform tables (cell 5 recalled with tip plugged on 23 Dec 2026; the earlier closed call at that node is kept under equivalences). Values are the tool's own output, copied unrounded. Nc is the default 9.",
   "cells": [
    {
     "table": "uniform_plugged",
@@ -403,6 +415,8 @@
     "tool_Q_kn": 4256.5786451415215,
     "table_Q_kn": 4256.5786451415215,
     "max_rel_diff": 0.0,
+    "tool_tip_basis": "plugged (stated by the caller)",
+    "table_tip_basis": "plugged (stated by the caller)",
     "tip_basis_match": true
    },
    {
@@ -416,6 +430,8 @@
     "tool_Q_kn": 100.60950473121312,
     "table_Q_kn": 100.60950473121312,
     "max_rel_diff": 1.3961282552377576e-16,
+    "tool_tip_basis": "plugged (stated by the caller)",
+    "table_tip_basis": "plugged (stated by the caller)",
     "tip_basis_match": true
    },
    {
@@ -429,6 +445,8 @@
     "tool_Q_kn": 57290.47361261718,
     "table_Q_kn": 57290.47361261718,
     "max_rel_diff": 0.0,
+    "tool_tip_basis": "plugged (stated by the caller)",
+    "table_tip_basis": "plugged (stated by the caller)",
     "tip_basis_match": true
    },
    {
@@ -442,6 +460,8 @@
     "tool_Q_kn": 28016.936087665774,
     "table_Q_kn": 28016.936087665774,
     "max_rel_diff": 0.0,
+    "tool_tip_basis": "plugged (stated by the caller)",
+    "table_tip_basis": "plugged (stated by the caller)",
     "tip_basis_match": true
    },
    {
@@ -455,6 +475,8 @@
     "tool_Q_kn": 11548.29824505523,
     "table_Q_kn": 11548.29824505523,
     "max_rel_diff": 0.0,
+    "tool_tip_basis": "plugged (stated by the caller)",
+    "table_tip_basis": "plugged (stated by the caller)",
     "tip_basis_match": true
    },
    {
@@ -468,6 +490,8 @@
     "tool_Q_kn": 829.5768100885548,
     "table_Q_kn": 829.5768100885548,
     "max_rel_diff": 0.0,
+    "tool_tip_basis": "open-ended, wall not given: lower bound for any wall",
+    "table_tip_basis": "open-ended, wall not given: lower bound for any wall",
     "tip_basis_match": true
    },
    {
@@ -481,6 +505,8 @@
     "tool_Q_kn": 942.4777960769379,
     "table_Q_kn": 942.4777960769379,
     "max_rel_diff": 0.0,
+    "tool_tip_basis": "open-ended, wall not given: lower bound for any wall",
+    "table_tip_basis": "open-ended, wall not given: lower bound for any wall",
     "tip_basis_match": true
    },
    {
@@ -494,6 +520,8 @@
     "tool_Q_kn": 2521.128104505809,
     "table_Q_kn": 2521.128104505809,
     "max_rel_diff": 1.78704416670433e-16,
+    "tool_tip_basis": "open-ended, wall not given: lower bound for any wall",
+    "table_tip_basis": "open-ended, wall not given: lower bound for any wall",
     "tip_basis_match": true
    },
    {
@@ -508,6 +536,8 @@
     "tool_Q_kn": 958.2454496053051,
     "table_Q_kn": 958.2454496053051,
     "max_rel_diff": 0.0,
+    "tool_tip_basis": "unplugged",
+    "table_tip_basis": "unplugged",
     "tip_basis_match": true
    },
    {
@@ -522,6 +552,8 @@
     "tool_Q_kn": 4256.5786451415215,
     "table_Q_kn": 4256.5786451415215,
     "max_rel_diff": 0.0,
+    "tool_tip_basis": "plugged",
+    "table_tip_basis": "plugged",
     "tip_basis_match": true
    },
    {
@@ -536,6 +568,8 @@
     "tool_Q_kn": 16198.83712007237,
     "table_Q_kn": 16198.83712007237,
     "max_rel_diff": 0.0,
+    "tool_tip_basis": "plugged",
+    "table_tip_basis": "plugged",
     "tip_basis_match": true
    },
    {
@@ -550,11 +584,30 @@
     "tool_Q_kn": 1054.774406037373,
     "table_Q_kn": 1054.774406037373,
     "max_rel_diff": 0.0,
+    "tool_tip_basis": "plugged",
+    "table_tip_basis": "plugged",
     "tip_basis_match": true
    }
   ],
   "max_rel_diff": 1.78704416670433e-16,
-  "all_tip_basis_match": true
+  "tip_basis_matches": 12,
+  "all_tip_basis_match": true,
+  "equivalences": [
+   {
+    "what": "closed and plugged tip give the same numbers (both use q on the full end area); a closed call is not a node of the plugged table",
+    "inputs": {
+     "D": 0.75,
+     "L": 80.0,
+     "Su": 60.0,
+     "sigma_v": 250.0
+    },
+    "bases": [
+     "closed (stated by the caller)",
+     "plugged (stated by the caller)"
+    ],
+    "max_rel_diff": 0.0
+   }
+  ]
  },
  "hand_checks": [
   {

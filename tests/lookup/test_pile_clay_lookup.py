@@ -7,6 +7,7 @@ docs/lookup/pile_clay/README.md. The Deckhand cells are outputs of the MCP tool
 
 from __future__ import annotations
 
+import importlib.util
 import json
 import math
 from pathlib import Path
@@ -20,6 +21,7 @@ from digitalmodel.lookup import pile_clay as pc
 
 DATA = Path(__file__).parent / "data" / "pile_clay_deckhand_cells.json"
 SUMMARY = Path(__file__).resolve().parents[2] / "docs" / "lookup" / "pile_clay" / "summary.json"
+BUILD = Path(__file__).resolve().parents[2] / "scripts" / "lookup" / "build_pile_clay_table.py"
 
 SMALL = {
     "D": [0.3, 1.0, 3.0],
@@ -103,6 +105,23 @@ def test_deckhand_tool_matches_the_table():
                                        **c["tool_args"])
         assert direct.total_capacity_kn == pytest.approx(c["total_capacity_kn"], rel=1e-12, abs=0)
         assert direct.tip_condition == c["tip_condition"]
+        # The table's own tip basis, compared strictly (review round 2, point 4).
+        assert row["tip_basis"] == c["tip_condition"], (name, point)
+
+
+def test_deckhand_closed_call_is_an_equivalence_not_a_table_match():
+    doc = json.loads(DATA.read_text(encoding="utf-8"))
+    tools = [c["tool_args"].get("tip_condition") for c in doc["cells"]]
+    assert "closed" not in tools
+    (eq,) = doc["equivalences"]
+    closed, plugged = eq["calls"]
+    assert closed["tip_condition"].startswith("closed") and plugged["tip_condition"].startswith("plugged")
+    for key in ("total_capacity_kn", "shaft_friction_kn", "end_bearing_kn", "alpha",
+                "unit_shaft_friction_kpa"):
+        assert closed[key] == plugged[key]
+    cell = pc.uniform_cell(**eq["inputs"], tip="closed")
+    assert cell["tip_basis"] == closed["tip_condition"]
+    assert cell["Q_total_kn"] == pytest.approx(closed["total_capacity_kn"], rel=1e-12, abs=0)
 
 
 def test_refinement_adds_nodes_at_the_alpha_regime_changes():
@@ -188,5 +207,129 @@ def test_summary_matches_a_rebuild():
     for name, t in tables.items():
         assert doc["tables"][name]["refined"]["cells"] == len(t)
         assert doc["tables"][name]["refined"]["axes"] == {k: len(v) for k, v in t.axes.items()}
+        assert doc["tables"][name]["flag_counts"] == {
+            f: sum(1 for r in t if r.get(f)) for f in t.flags}
         total += len(check(t, pc.invariants(name)).violations)
     assert doc["violations_total"] == total == 0
+    lb = tables["uniform_open_lower_bound"]
+    assert sum(r["tip_is_shaft"] and r["Q_tip_kn"] != r["Q_shaft_kn"] for r in lb) == 0
+    # Review round 2, point 6: the error statistics, all points and trusted only.
+    spec = importlib.util.spec_from_file_location("build_pile_clay_table", BUILD)
+    build = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(build)
+    timing = build._timing("uniform_open_lower_bound", lb)
+    saved = doc["tables"]["uniform_open_lower_bound"]["timing"]
+    for key in ("rel_error_Q_median_all", "rel_error_Q_p99_all", "rel_error_Q_max_all",
+                "trusted_points", "rel_error_Q_median_trusted", "rel_error_Q_p99_trusted",
+                "rel_error_Q_max_trusted", "rel_error_Q_max_at_flag_boundary"):
+        assert timing[key] == pytest.approx(saved[key], rel=1e-9), key
+
+
+# Review round 2, point 1: the lower-bound flag follows the branch the module took.
+def test_lower_bound_flag_is_the_module_branch():
+    shaft = pc.uniform_cell(3.0, 10.0, 200.0, 250.0, tip="open_lower_bound")
+    tip = pc.uniform_cell(3.0, 15.0, 200.0, 250.0, tip="open_lower_bound")
+    assert shaft["tip_is_shaft"] and shaft["Q_tip_kn"] == shaft["Q_shaft_kn"]
+    # At 15 m the plugged tip (12,723.45 kN) is below the shaft (15,805.83 kN).
+    assert tip["Q_tip_kn"] == pytest.approx(12723.450247038661, rel=1e-15)
+    assert tip["Q_shaft_kn"] == pytest.approx(15805.833145, rel=1e-9)
+    assert not tip["tip_is_shaft"]
+    assert tip["q_tip_plugged_kn"] == tip["Q_tip_kn"]
+
+
+def test_lower_bound_flag_matches_the_tip_on_every_small_grid_cell(small):
+    for r in small["uniform_open_lower_bound"]:
+        assert r["tip_is_shaft"] == (r["Q_tip_kn"] == r["Q_shaft_kn"] < r["q_tip_plugged_kn"]), r
+
+
+def test_lower_bound_change_of_branch_is_not_trusted_or_is_refined():
+    t = pc.build_table("uniform_open_lower_bound",
+                       {"D": [3.0], "L": [10.0, 15.0], "Su": [200.0], "sigma_v": [250.0]},
+                       max_cells=50)
+    r = pc.lookup_capacity(t, ["Q_total_kn"], D=3, L=12, Su=200, sigma_v=250)
+    direct = pc.uniform_cell(3, 12, 200, 250, tip="open_lower_bound")["Q_total_kn"]
+    assert direct == pytest.approx(25289.333032, rel=1e-9)
+    err = abs(r.values["Q_total_kn"] - direct) / direct
+    # Before the fix: trusted, no boundary, 24,056.38 kN (4.88 % low).
+    assert len(t.axes["L"]) > 2
+    assert (not r.trusted) or err < 0.01, (r.trusted, err)
+
+
+# Review round 2, point 2: arguments that are not inputs, or that conflict.
+def test_lookup_capacity_refuses_unexpected_and_conflicting_arguments(small):
+    plug, wall = small["uniform_plugged"], small["uniform_wall"]
+    p = dict(D=3, L=10, Su=10, sigma_v=10)
+    with pytest.raises(TypeError, match="not an input"):
+        pc.lookup_capacity(plug, ["Q_total_kn"], **p, tip="wall", t_D=0.01)
+    with pytest.raises(TypeError, match="not an input"):
+        pc.lookup_capacity(plug, ["Q_total_kn"], **p, t_D=0.01)
+    with pytest.raises(ValueError, match="conflicts"):
+        pc.lookup_capacity(plug, ["Q_total_kn"], **p, tip="wall")
+    with pytest.raises(ValueError, match="conflicts"):
+        pc.lookup_capacity(plug, ["Q_total_kn"], **p, tip="closed")
+    with pytest.raises(TypeError, match="not an input"):
+        pc.lookup_capacity(small["profile_plugged"], D=1, L=10, su0=10, k=2, gamma=8, Su=40)
+    ok = pc.lookup_capacity(plug, ["Q_total_kn"], **p, tip="plugged")
+    assert ok.trusted
+    w = pc.lookup_capacity(wall, ["Q_total_kn"], **p, tip="wall", t_D=0.01)
+    assert w.values["Q_total_kn"] == pytest.approx(958.245450, rel=1e-9)
+
+
+# Review round 2, point 3: default outputs are numeric and finite; text is refused.
+@pytest.mark.parametrize("name", pc.TABLES)
+def test_default_outputs_are_numeric_and_finite(small, name):
+    t = small[name]
+    row = t[len(t) // 2]
+    point = {a: row[a] for a in t.inputs}
+    r = pc.lookup_capacity(t, **point)
+    assert "tip_basis" not in r.values
+    assert set(r.values) == set(pc.numeric_outputs(t)) and r.values
+    for c, v in r.values.items():
+        assert math.isfinite(v) and v == pytest.approx(row[c], rel=1e-12, abs=1e-12), c
+    mid = {a: (t.axes[a][0] + t.axes[a][1]) / 2 if len(t.axes[a]) > 1 else t.axes[a][0]
+           for a in t.inputs}
+    assert all(math.isfinite(v) for v in pc.lookup_capacity(t, **mid).values.values())
+    with pytest.raises(ValueError, match="cannot interpolate"):
+        pc.lookup_capacity(t, ["tip_basis"], **point)
+    with pytest.raises(ValueError, match="cannot interpolate"):
+        pc.lookup_capacity(t, ["Q_total_kn", "no_such_column"], **point)
+
+
+def test_lookup_capacity_input_types(small):
+    t = small["uniform_plugged"]
+    node = dict(D=1.0, L=40.0, Su=40.0, sigma_v=100.0)
+    ref = pc.lookup_capacity(t, "Q_total_kn", **node).values["Q_total_kn"]
+    typed = pc.lookup_capacity(t, ["Q_total_kn"], D=np.int32(1), L=np.int32(40),
+                               Su=np.float32(40), sigma_v=np.int64(100))
+    assert typed.values["Q_total_kn"] == ref
+    for bad in ("1.0", True, np.bool_(True), None, [1.0]):
+        with pytest.raises(TypeError, match="real number"):
+            pc.lookup_capacity(t, ["Q_total_kn"], **{**node, "D": bad})
+    with pytest.raises(ValueError, match="must be finite"):
+        pc.lookup_capacity(t, ["Q_total_kn"], **{**node, "Su": np.float32("nan")})
+
+
+# Review round 2, point 5: which limits the axes share with the module and the tool.
+def test_axis_limits_against_the_module_and_the_tool():
+    from digitalmodel.geotechnical import piles
+
+    for axis, rng in (("D", piles._RANGE_PILE_DIAMETER_M), ("L", piles._RANGE_PILE_LENGTH_M),
+                      ("Su", piles._RANGE_SU_KPA), ("sigma_v", piles._RANGE_SIGMA_V_KPA)):
+        assert (pc.AXES[axis][0], pc.AXES[axis][-1]) == tuple(rng), axis
+    walls = [td * d for td in pc.AXES["t_D"] for d in pc.AXES["D"]]
+    assert min(walls) == pytest.approx(0.0015) and max(walls) == pytest.approx(0.24)
+    assert 0.001 <= min(walls) and max(walls) <= 0.25  # the tool's wall limits
+
+
+# Review round 2, point 7: H6 layer 1 (README, "Hand checks").
+def test_h6_first_layer():
+    from digitalmodel.geotechnical.piles import skin_friction_clay
+
+    _t, su, sv = pc.profile_layers(10.0, 10.0, 2.0, 8.0)[0]
+    sf = skin_friction_clay(su, sv)
+    assert (su, sv) == (11.0, 4.0)
+    assert sf.alpha == pytest.approx(0.388272678, rel=1e-9)
+    assert sf.unit_friction_kpa == pytest.approx(4.270999455, rel=1e-9)
+    total = sum(skin_friction_clay(s, v).unit_friction_kpa
+                for _, s, v in pc.profile_layers(10.0, 10.0, 2.0, 8.0))
+    assert total == pytest.approx(140.040777614, rel=1e-10)

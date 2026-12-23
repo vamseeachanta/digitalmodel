@@ -45,6 +45,11 @@ HAND_CELLS = [
 ]
 
 
+FIELDS = (("Q_total_kn", "total_capacity_kn"), ("Q_shaft_kn", "shaft_friction_kn"),
+          ("Q_tip_kn", "end_bearing_kn"), ("alpha", "alpha"),
+          ("f_kpa", "unit_shaft_friction_kpa"))
+
+
 def _call(name, point):
     if name == "profile_plugged":
         return pc.profile_cell(**point)
@@ -74,12 +79,13 @@ def _timing(name, table, n=1000, seed=146):
     t0 = time.perf_counter()
     direct = [_call(name, p)["Q_total_kn"] for p in pts]
     t_direct = (time.perf_counter() - t0) / n
-    errs, errs_boundary = [], []
+    errs_all, errs, errs_boundary = [], [], []
     for lr, q in zip(res, direct):
         e = abs(lr.values["Q_total_kn"] - q) / q
+        errs_all.append(e)
         (errs if lr.trusted else errs_boundary).append(e)
-    errs.sort()
-    errs_boundary.sort()
+    for xs in (errs_all, errs, errs_boundary):
+        xs.sort()
 
     def pct(xs, f):
         return xs[int(f * (len(xs) - 1))] if xs else None
@@ -88,10 +94,15 @@ def _timing(name, table, n=1000, seed=146):
         "points": n,
         "lookup_us": t_lookup * 1e6,
         "direct_call_us": t_direct * 1e6,
+        # Over all n points, trusted or not.
+        "rel_error_Q_median_all": pct(errs_all, 0.5),
+        "rel_error_Q_p99_all": pct(errs_all, 0.99),
+        "rel_error_Q_max_all": errs_all[-1],
+        # Over the points where trusted is True only.
         "trusted_points": len(errs),
-        "rel_error_Q_median": pct(errs, 0.5),
-        "rel_error_Q_p99": pct(errs, 0.99),
-        "rel_error_Q_max": errs[-1] if errs else None,
+        "rel_error_Q_median_trusted": pct(errs, 0.5),
+        "rel_error_Q_p99_trusted": pct(errs, 0.99),
+        "rel_error_Q_max_trusted": errs[-1] if errs else None,
         "flag_boundary_points": len(errs_boundary),
         "rel_error_Q_max_at_flag_boundary": errs_boundary[-1] if errs_boundary else None,
     }
@@ -102,28 +113,31 @@ def _row_at(table, point):
 
 
 def _deckhand(tables):
+    """Tool against table, with the tip basis compared strictly (no exemption).
+
+    The tool's "closed" call is not a table node: the plugged table states
+    "plugged". It is reported apart, as an equivalence of the two tool calls.
+    """
     doc = json.loads(DECKHAND.read_text(encoding="utf-8"))
     out, worst = [], 0.0
     for c in doc["cells"]:
         row = _row_at(tables[c["table"]], c["inputs"])
-        pairs = {
-            "total_capacity_kn": row["Q_total_kn"],
-            "shaft_friction_kn": row["Q_shaft_kn"],
-            "end_bearing_kn": row["Q_tip_kn"],
-            "alpha": row["alpha"],
-            "unit_shaft_friction_kpa": row["f_kpa"],
-        }
-        rel = max(abs(v - c[k]) / abs(c[k]) for k, v in pairs.items())
+        rel = max(abs(row[col] - c[key]) / abs(c[key]) for col, key in FIELDS)
         worst = max(worst, rel)
-        basis_tool = c["tip_condition"].split(" (")[0]
-        basis_table = row["tip_basis"].split(" (")[0]
         out.append({"table": c["table"], "inputs": c["inputs"], "tool_Q_kn": c["total_capacity_kn"],
                     "table_Q_kn": row["Q_total_kn"], "max_rel_diff": rel,
-                    "tip_basis_match": basis_tool == basis_table or (
-                        c["tool_args"].get("tip_condition") == "closed"
-                        and basis_table == "plugged")})
+                    "tool_tip_basis": c["tip_condition"], "table_tip_basis": row["tip_basis"],
+                    "tip_basis_match": c["tip_condition"] == row["tip_basis"]})
+    eq = []
+    for e in doc.get("equivalences", []):
+        a, b = e["calls"]
+        eq.append({"what": e["what"], "inputs": e["inputs"],
+                   "bases": [a["tip_condition"], b["tip_condition"]],
+                   "max_rel_diff": max(abs(a[k] - b[k]) / abs(b[k]) for _, k in FIELDS)})
     return {"source": doc["note"], "cells": out, "max_rel_diff": worst,
-            "all_tip_basis_match": all(o["tip_basis_match"] for o in out)}
+            "tip_basis_matches": sum(o["tip_basis_match"] for o in out),
+            "all_tip_basis_match": all(o["tip_basis_match"] for o in out),
+            "equivalences": eq}
 
 
 def _hand(tables):

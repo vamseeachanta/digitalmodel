@@ -24,9 +24,11 @@ Four tables share one design (see ``docs/lookup/pile_clay/README.md``):
     Su(z) = su0 + k z and sigma_v'(z) = gamma' z, cut into layers of at most
     :data:`PROFILE_LAYER_M`, each at its mid-depth values; plugged tip.
 
-The axis ranges of the uniform tables are the input limits of the Deckhand tool,
-which are the typical ranges in ``piles.validate_pile_inputs`` (project screening
-values, not limits of API RP 2GEO).
+The D, L, Su and sigma_v' ranges of the uniform tables are the typical ranges in
+``piles.validate_pile_inputs`` and the input limits of the Deckhand tool (project
+screening values, not limits of API RP 2GEO). ``validate_pile_inputs`` has no wall
+parameter; the tool takes a wall of 0.001 to 0.25 m, and the t/D axis gives
+0.0015 to 0.24 m.
 
 Invariants on every cell (the owner's three, plus two bookkeeping checks):
 
@@ -41,7 +43,10 @@ Invariants on every cell (the owner's three, plus two bookkeeping checks):
 from __future__ import annotations
 
 import math
+import numbers
 from typing import Mapping, Optional, Sequence
+
+import numpy as np
 
 from digitalmodel.geotechnical.pile_capacity import (
     alpha_method_capacity,
@@ -65,6 +70,7 @@ __all__ = [
     "invariants",
     "cross_table_checks",
     "lookup_capacity",
+    "numeric_outputs",
 ]
 
 NC = DEFAULT_NC  # 9.0, the module default; the Deckhand tool default too
@@ -139,12 +145,20 @@ def uniform_cell(
         if t_D is not None:
             raise ValueError("t_D is only used with tip='wall'")
         res = alpha_method_capacity(D, L, Su, sigma_v, Nc, tip_condition=tip)
+    # The plugged tip as the module computes it (``piles.tip_resistance``), so that
+    # a flag compares like with like: a tip recomputed here with other rounding
+    # can differ in the last bit and flip the flag (second reader, round 2).
+    if tip in ("plugged", "closed"):
+        q_plugged = res.end_bearing_kn
+    else:
+        q_plugged = alpha_method_capacity(D, L, Su, sigma_v, Nc,
+                                          tip_condition="plugged").end_bearing_kn
     psi = Su / sigma_v
     row = _result_row(res)
     row.update(
         {
             "psi": psi,
-            "q_tip_plugged_kn": Nc * Su * math.pi * D * D / 4.0,
+            "q_tip_plugged_kn": q_plugged,
             "alpha_capped": res.alpha >= 1.0,
             "psi_above_1": psi > 1.0,
         }
@@ -152,7 +166,9 @@ def uniform_cell(
     if tip == "wall":
         row["unplugged"] = res.tip_condition == "unplugged"
     if tip == "open_lower_bound":
-        row["tip_is_shaft"] = res.end_bearing_kn < row["q_tip_plugged_kn"]
+        # The branch the module took: min(plugged, shaft) is below plugged only
+        # when the shaft friction governs.
+        row["tip_is_shaft"] = res.end_bearing_kn < q_plugged
     return row
 
 
@@ -345,19 +361,57 @@ def cross_table_checks(tables: Mapping[str, Table], rel_tol: float = 1e-12) -> d
     return {"pairs": n, "below_lower_bound": below_lb, "above_plugged": above_plug}
 
 
-def lookup_capacity(table: Table, outputs: Optional[Sequence[str]] = None,
-                    **point: float) -> LookupResult:
-    """:func:`digitalmodel.lookup.lookup` that refuses a non-finite input.
+CATEGORICAL_OUTPUTS = ("tip_basis",)
 
-    The generic ``lookup`` gives NaN outputs for a NaN input without listing
-    the axis as outside the grid, so the result would read as trusted.
+
+def numeric_outputs(table: Table) -> list:
+    """Outputs that can be interpolated: every output except text such as ``tip_basis``."""
+    return [c for c in table.outputs if c not in CATEGORICAL_OUTPUTS]
+
+
+def _point_value(name: str, v) -> float:
+    if isinstance(v, (bool, np.bool_)) or not isinstance(v, numbers.Real):
+        raise TypeError(f"{name} must be a real number, got {v!r}")
+    x = float(v)
+    if not math.isfinite(x):
+        raise ValueError(f"{name} must be finite, got {v!r}")
+    return x
+
+
+def lookup_capacity(table: Table, outputs: Optional[Sequence[str]] = None,
+                    **point) -> LookupResult:
+    """:func:`digitalmodel.lookup.lookup` with the inputs and outputs checked.
+
+    * A NaN or infinite input is refused: the generic ``lookup`` gives NaN
+      outputs for it without listing the axis as outside the grid (#6170).
+    * An argument that is not a swept input is refused, and a fixed setting of
+      the table (``tip``) must match the table's value. Otherwise a wall given to
+      a plugged table would be dropped and the plugged result returned as trusted.
+    * Only numeric outputs are interpolated. ``tip_basis`` is text; the default
+      is every numeric output, and a text or unknown name is refused.
     """
+    unexpected = sorted(k for k in point if k not in table.inputs and k not in table.fixed)
+    if unexpected:
+        raise TypeError(f"{unexpected} not an input of this table; it takes {table.inputs}"
+                        f" with the fixed settings {table.fixed}")
+    for k, v in table.fixed.items():
+        if k in point and point[k] != v:
+            raise ValueError(f"{k}={point[k]!r} conflicts with the table's fixed {k}={v!r}")
     clean = {}
     for a in table.inputs:
         if a not in point:
             raise KeyError(f"point lacks swept input {a!r}; the table needs {table.inputs}")
-        v = float(point[a])
-        if not math.isfinite(v):
-            raise ValueError(f"{a} must be finite, got {point[a]!r}")
-        clean[a] = v
-    return lookup(table, clean, outputs)
+        clean[a] = _point_value(a, point[a])
+    numeric = numeric_outputs(table)
+    if outputs is None:
+        outputs = numeric
+    elif isinstance(outputs, str):
+        outputs = [outputs]
+    bad = [c for c in outputs if c not in numeric]
+    if bad:
+        raise ValueError(f"cannot interpolate {bad}; numeric outputs are {numeric}")
+    res = lookup(table, clean, list(outputs))
+    off = [c for c, v in res.values.items() if not math.isfinite(v)]
+    if off:
+        raise ValueError(f"non-finite interpolated output {off} at {clean}")
+    return res
