@@ -112,3 +112,61 @@ def test_bad_inputs_are_refused(kwargs, match):
     args.update(kwargs)
     with pytest.raises(ValueError, match=match):
         strain_damage_rate(**args)
+
+
+# --- #5931 after-merge read: integer times with a large origin -------------------
+# One 100 MPa cycle (-50, +50, -50 MPa) in 2 s. N = 10^12.164 / 100^3 =
+# 1,458,814.260; damage per hour = 1/N * 3600/2 = 1.233878808e-3/h; life =
+# 1/(1.233878808e-3 * 8766) = 0.09245407 years. Near 2^53, float64 rounds the
+# integer times [o, o+1, o+2] to two-second steps, so a float duration is 4 s.
+_ONE_CYCLE = np.array([-50.0, 50.0, -50.0]) / E_MPA
+_OFFSET_RATE = 3600.0 / 2.0 / N_D_100
+
+
+@pytest.mark.parametrize("origin", [0, 2**53 + 1, 2**62])
+@pytest.mark.parametrize("dtype", [np.int64, np.uint64])
+def test_integer_time_offset_keeps_duration(origin, dtype):
+    time_s = np.arange(3, dtype=dtype) + dtype(origin)
+    out = strain_damage_rate(_ONE_CYCLE, time_s, E_MPA)
+    assert out.duration_s == 2.0
+    assert out.damage_per_hour[0] == pytest.approx(_OFFSET_RATE, rel=1e-12)
+    assert out.damage_per_hour[0] == pytest.approx(1.233878808e-3, rel=1e-9)
+    assert out.fatigue_life_years[0] == pytest.approx(0.09245407, rel=1e-7)
+
+
+def test_integer_time_list_with_large_origin():
+    # Python ints become int64; 2^53 itself is exact, 2^53 + 1 is not.
+    out = strain_damage_rate(_ONE_CYCLE, [2**53, 2**53 + 1, 2**53 + 2], E_MPA)
+    assert out.duration_s == 2.0
+    assert out.damage_per_hour[0] == pytest.approx(_OFFSET_RATE, rel=1e-12)
+
+
+def test_integer_time_span_beyond_int64_difference():
+    # t[-1] - t[0] overflows int64 arithmetic; the duration must still be exact.
+    time_s = np.array([-(2**62), 0, 2**62], dtype=np.int64)
+    out = strain_damage_rate(_ONE_CYCLE, time_s, E_MPA)
+    assert out.duration_s == float(2**63)
+
+
+@pytest.mark.parametrize(
+    "time_s",
+    [
+        np.array([2**53 + 1, 2**53 + 1, 2**53 + 2], dtype=np.int64),  # repeat
+        np.array([2**53 + 2, 2**53 + 1, 2**53 + 3], dtype=np.int64),  # step back
+        np.array([5, 4, 6], dtype=np.uint64),  # unsigned step back, no wrap-around
+    ],
+)
+def test_non_increasing_integer_time_refused(time_s):
+    with pytest.raises(ValueError, match="increasing"):
+        strain_damage_rate(_ONE_CYCLE, time_s, E_MPA)
+
+
+def test_fully_missing_time_refused():
+    with pytest.raises(ValueError, match="finite"):
+        strain_damage_rate(_ONE_CYCLE, np.full(3, np.nan), E_MPA)
+
+
+def test_infinite_float_span_refused():
+    # -1e308 to 1e308 overflows to an infinite duration: a zero rate, not a result.
+    with pytest.raises(ValueError, match="finite duration"):
+        strain_damage_rate(_ONE_CYCLE, [-1e308, 0.0, 1e308], E_MPA)

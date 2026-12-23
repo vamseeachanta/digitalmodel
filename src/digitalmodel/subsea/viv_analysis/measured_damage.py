@@ -93,14 +93,26 @@ def strain_damage_rate(
     if not np.all(np.isfinite(eps)):
         raise ValueError("strain must be finite (no NaN or missing channels)")
 
-    t = np.atleast_1d(_real_array("time_s", time_s)).astype(float)
+    t = np.atleast_1d(_real_array("time_s", time_s))
     if t.ndim != 1 or t.size != eps.shape[1]:
         raise ValueError(f"time_s must be 1-D with the same length as the strain record ({eps.shape[1]}), got {t.shape}")
-    if not np.all(np.isfinite(t)):
-        raise ValueError("time_s must be finite")
-    if np.any(np.diff(t) <= 0.0):
+    if t.dtype.kind in "iu":
+        # Integer times are compared and differenced as integers: float64 rounds
+        # values past 2**53 (a large epoch origin) and would change the duration.
+        # Python ints also avoid int64 overflow and unsigned wrap-around.
+        increasing = bool(np.all(t[1:] > t[:-1]))
+        duration = float(int(t[-1]) - int(t[0]))
+    else:
+        t = t.astype(float)
+        if not np.all(np.isfinite(t)):
+            raise ValueError("time_s must be finite")
+        increasing = bool(np.all(t[1:] > t[:-1]))
+        with np.errstate(over="ignore"):  # an overflowing span is refused below
+            duration = float(t[-1] - t[0])
+    if not increasing:
         raise ValueError("time_s must be strictly increasing")
-    duration = float(t[-1] - t[0])
+    if not math.isfinite(duration):
+        raise ValueError(f"time_s must span a finite duration, got {duration!r} s")
 
     rate = np.zeros(eps.shape[0])
     for i, row in enumerate(eps):
