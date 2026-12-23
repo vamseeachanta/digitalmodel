@@ -64,22 +64,56 @@ def _xtract_numbers(df):
     return df
 
 
+def _incomplete_identity(label, identity):
+    """Why ``identity`` in state ``label`` cannot fix a location, or None.
+
+    The superelement must be present and all 12 nodal coordinates finite:
+    two missing values would otherwise compare equal (#5957 round 2).
+    """
+    superelement = identity["Superelement"]
+    if superelement is None or (isinstance(superelement, float) and not math.isfinite(superelement)):
+        return f"superelement missing in state {label}"
+    if isinstance(superelement, str) and not superelement.strip():
+        return f"superelement missing in state {label}"
+    xyz = np.array([identity[c] for c in _COORDINATE_COLUMNS], dtype=float)
+    if not np.isfinite(xyz).all():
+        return f"nodal coordinates incomplete in state {label}"
+    return None
+
+
 def _identity_problem(reference, label, identity):
-    """Why ``identity`` in state ``label`` is not the element of ``reference``, or None."""
+    """Why ``identity`` in state ``label`` is not the element of ``reference``, or None.
+
+    Both identities are complete (see ``_incomplete_identity``).
+    """
     ref_label, ref_identity = reference
-    if ref_identity.keys() != identity.keys():
-        return f"identity columns differ between states {ref_label} and {label}"
-    if ref_identity.get("Superelement") != identity.get("Superelement"):
+    if ref_identity["Superelement"] != identity["Superelement"]:
         return (
             f"superelement differs between states {ref_label} "
-            f"({ref_identity.get('Superelement')}) and {label} ({identity.get('Superelement')})"
+            f"({ref_identity['Superelement']}) and {label} ({identity['Superelement']})"
         )
-    columns = [c for c in _COORDINATE_COLUMNS if c in identity]
-    ref_xyz = np.array([ref_identity[c] for c in columns], dtype=float)
-    xyz = np.array([identity[c] for c in columns], dtype=float)
-    if not np.array_equal(ref_xyz, xyz, equal_nan=True):
+    ref_xyz = np.array([ref_identity[c] for c in _COORDINATE_COLUMNS], dtype=float)
+    xyz = np.array([identity[c] for c in _COORDINATE_COLUMNS], dtype=float)
+    if not np.array_equal(ref_xyz, xyz):
         return f"nodal coordinates differ between states {ref_label} and {label}"
     return None
+
+
+def _distinct_labels(fatigue_states):
+    """Refuse repeated state labels: frames are kept by label, so one would
+    silently replace another before any check (#5957 round 2)."""
+    labels = [state.get("label") for state in fatigue_states]
+    repeated = sorted({str(x) for x in labels if labels.count(x) > 1})
+    if repeated:
+        raise ValueError(
+            f"inputs.files.lcf.fatigue_states labels must be distinct; repeated: {repeated}"
+        )
+
+
+def _element_union(frames):
+    """Distinct element ids over all states, in order of first appearance."""
+    ids = pd.unique(pd.concat([frame["Element"] for frame in frames], ignore_index=True))
+    return [{"element": element} for element in ids]
 
 
 class ShipFatigueAnalysis:
@@ -292,6 +326,7 @@ class ShipFatigueAnalysis:
 
     def get_fatigue_states_and_stress_timetrace(self, cfg):
         fatigue_states = cfg["inputs"]["files"]["lcf"]["fatigue_states"]
+        _distinct_labels(fatigue_states)
 
         if "directory" in fatigue_states[0]:
             state_files = self.get_state_files_by_directory(fatigue_states)
@@ -625,9 +660,11 @@ class ShipFatigueAnalysis:
         logging.info("   Getting stress data by elements ... START")
         element_data = cfg["inputs"]["files"]["locations"]["element"]["data"]
         if element_data == "All":
-            df = fatigue_state_pair[labels[0] + "_df"]
-            element_data = list(df["Element"])
-            element_data = [{"element": element} for element in element_data]
+            # Every element of every state: one missing from the first state is
+            # still reported, not dropped (#5957 round 2).
+            element_data = _element_union(
+                [fatigue_state_pair[label + "_df"] for label in labels]
+            )
 
         element_output_array = []
         for element_dict in element_data:
@@ -648,6 +685,8 @@ class ShipFatigueAnalysis:
                     continue
                 if stress_output["rows"] != 1:
                     problem = f"element has {stress_output['rows']} rows in state {label}"
+                elif _incomplete_identity(label, stress_output["identity"]):
+                    problem = _incomplete_identity(label, stress_output["identity"])
                 elif reference is None:
                     reference = (label, stress_output["identity"])
                 else:
@@ -778,7 +817,6 @@ class ShipFatigueAnalysis:
 
         df_filter = df[df["Element"] == element_dict["element"]]
         rows = len(df_filter)
-        identity_columns = [c for c in _IDENTITY_COLUMNS if c in df_filter.columns]
 
         # Full precision: rounding here, in the input unit, before the scale to
         # MPa turned 31.0132 MPa into 31 MPa (#5913 follow-up).
@@ -787,7 +825,7 @@ class ShipFatigueAnalysis:
             "Element": element_dict["element"],
             "rows": rows,
             "identity": (
-                {c: df_filter[c].iloc[0] for c in identity_columns} if rows == 1 else None
+                {c: df_filter[c].iloc[0] for c in _IDENTITY_COLUMNS} if rows == 1 else None
             ),
         }
         stress_output.update({"element": element_dict.copy()})
@@ -855,10 +893,17 @@ class ShipFatigueAnalysis:
             "stress_method"
         ]
 
-        missing = [c for c in ["Element"] + _P1_COLUMNS if c not in df.columns]
+        # The identity columns are required too: without them two states
+        # could not be shown to hold the same material location.
+        required = ["Element"] + _P1_COLUMNS + _IDENTITY_COLUMNS
+        missing = [c for c in required if c not in df.columns]
         if missing:
             raise ValueError(
                 f"SESAM Xtract file {state_file['state_file']} lacks columns {missing}"
+            )
+        if df["Element"].isna().any():
+            raise ValueError(
+                f"SESAM Xtract file {state_file['state_file']} has rows without an element number"
             )
         df_stress = df[_P1_COLUMNS]
         # skipna=False: a node with N/A stress leaves the element without a
@@ -873,7 +918,7 @@ class ShipFatigueAnalysis:
         else:
             raise ValueError(f"Stress summary method NOT implemented: {stress_method}")
 
-        df = df[["Element", "S"] + [c for c in _IDENTITY_COLUMNS if c in df.columns]]
+        df = df[["Element", "S"] + _IDENTITY_COLUMNS]
 
         logging.info(f"      Transforming data for: {state_file['state_file']} ... END")
 

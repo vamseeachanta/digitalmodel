@@ -652,8 +652,12 @@ class TimeSeriesComponents:
         logging.debug("Rainflow count from time series ... BEGIN")
 
         df_columns = ["range", "mean", "count", "i_start", "i_end"]
-        cycles = list(rainflow.extract_cycles(time_series))
+        # Materialize once: an iterator would be used up by rainflow, leaving
+        # nothing for the two-point check below (#5957 round 2).
         series = list(time_series)
+        # A zero range is no stress cycle, and 0 ** -m has no fatigue life:
+        # rainflow 3.2.0 emits one for [5, 5, 5], and 3.3.0 also for [5, 5].
+        cycles = [c for c in rainflow.extract_cycles(series) if c[0] != 0]
         if not cycles and len(series) == 2 and series[0] != series[1]:
             # rainflow 3.2.0 reversals() yields the last point only after a
             # third sample, so a two-point series lost its one excursion: a

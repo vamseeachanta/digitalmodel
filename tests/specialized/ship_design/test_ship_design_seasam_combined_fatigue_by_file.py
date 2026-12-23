@@ -96,25 +96,32 @@ def _p1_to_mpa(header, rows):
     return header, rows
 
 
-def _cfg(state_files, **settings):
+def _cfg(state_files, labels=None, **settings):
     cfg = yaml.safe_load(INPUT.read_text(encoding="utf-8"))
+    labels = labels or [f"2-{i:02d}" for i in range(len(state_files))]
     cfg["inputs"]["files"]["lcf"]["fatigue_states"] = [
-        {"label": f"2-{i:02d}", "file_name": str(path)} for i, path in enumerate(state_files)
+        {"label": label, "file_name": str(path)} for label, path in zip(labels, state_files)
     ]
     cfg["inputs"]["files"]["locations"]["element"]["settings"].update(settings)
     cfg["fatigue_data"]["io"] = str(DATA / "fatigue_data.csv")
     return cfg
 
 
-def _run(tmp_path, state_files, **settings):
-    """Run the engine on a scratch input; return the combined rows by element."""
+def _run_raw(tmp_path, state_files, labels=None, **settings):
+    """Run the engine on a scratch input; return the combined CSV rows as written."""
     from digitalmodel.engine import engine
 
     tmp_path.mkdir(parents=True, exist_ok=True)
     path = tmp_path / "case.yml"
-    path.write_text(yaml.safe_dump(_cfg(state_files, **settings), sort_keys=False), encoding="utf-8")
+    cfg = _cfg(state_files, labels=labels, **settings)
+    path.write_text(yaml.safe_dump(cfg, sort_keys=False), encoding="utf-8")
     engine(str(path))
-    rows = _read_csv(tmp_path / "results" / "case_combined_fatigue.csv")
+    return _read_csv(tmp_path / "results" / "case_combined_fatigue.csv")
+
+
+def _run(tmp_path, state_files, labels=None, **settings):
+    """As ``_run_raw``, by element (a repeated element id would collapse here)."""
+    rows = _run_raw(tmp_path, state_files, labels=labels, **settings)
     return {float(r["element"]): r for r in rows}
 
 
@@ -148,8 +155,8 @@ def test_ship_design_runs_end_to_end(workflow_input):
     assert set(rows) == {1300.0, 1488.0}
 
     expected = _hand_damage_element_1300()
-    assert expected == pytest.approx(1.0012678665e-07, rel=1e-9)  # pins the hand value itself
-    assert float(rows[1300.0]["lcf_damage"]) == pytest.approx(expected, rel=1e-9)
+    assert expected == pytest.approx(1.0012678665e-07, rel=1e-9, abs=0)  # pins the hand value itself
+    assert float(rows[1300.0]["lcf_damage"]) == pytest.approx(expected, rel=1e-9, abs=0)
     assert rows[1300.0]["status"] == "evaluated"
 
     # Element 1488 is N/A in both Xtract files: reported, not given zero damage.
@@ -157,7 +164,7 @@ def test_ship_design_runs_end_to_end(workflow_input):
     assert rows[1488.0]["status"].startswith("NOT_EVALUATED")
 
     summary = {float(r["element"]): r for r in _read_csv(results / f"{stem}_combined_fatigue_summary.csv")}
-    assert float(summary[1300.0]["lcf_damage"]) == pytest.approx(expected, rel=1e-9)
+    assert float(summary[1300.0]["lcf_damage"]) == pytest.approx(expected, rel=1e-9, abs=0)
 
 
 # --- 1. Element identity between states --------------------------------------------
@@ -222,7 +229,7 @@ def test_numpy_integer_element_id_matches(tmp_path):
     ShipFatigueAnalysis().router(cfg)
     rows = _read_csv(tmp_path / "np_combined_fatigue.csv")
     assert len(rows) == 1 and rows[0]["status"] == "evaluated"
-    assert float(rows[0]["lcf_damage"]) == pytest.approx(_hand_damage_element_1300(), rel=1e-9)
+    assert float(rows[0]["lcf_damage"]) == pytest.approx(_hand_damage_element_1300(), rel=1e-9, abs=0)
 
 
 # --- 2. Stress precision across units --------------------------------------------------
@@ -236,8 +243,8 @@ def test_mpa_fixtures_give_the_pa_damage(tmp_path):
 
     pa = _run(tmp_path / "pa", _alternating(MIN_DRAFT, MAX_DRAFT_MATCHED), stress_unit="Pa")
     mpa = _run(tmp_path / "mpa", _alternating(mpa_min, mpa_max), stress_unit="MPa")
-    assert float(mpa[1300.0]["lcf_damage"]) == pytest.approx(float(pa[1300.0]["lcf_damage"]), rel=1e-9)
-    assert float(mpa[1300.0]["lcf_damage"]) == pytest.approx(_hand_damage_element_1300(), rel=1e-9)
+    assert float(mpa[1300.0]["lcf_damage"]) == pytest.approx(float(pa[1300.0]["lcf_damage"]), rel=1e-9, abs=0)
+    assert float(mpa[1300.0]["lcf_damage"]) == pytest.approx(_hand_damage_element_1300(), rel=1e-9, abs=0)
 
 
 # --- 3. Two states: one half cycle ------------------------------------------------------
@@ -247,8 +254,8 @@ def test_count_cycles_keeps_the_half_cycle_of_two_points():
     df, _ = TimeSeriesComponents().count_cycles([31.0132, 24.28715])
     assert len(df) == 1
     assert df.loc[0, "count"] == 0.5
-    assert df.loc[0, "range"] == pytest.approx(6.72605, rel=1e-12)
-    assert df.loc[0, "mean"] == pytest.approx((31.0132 + 24.28715) / 2, rel=1e-12)
+    assert df.loc[0, "range"] == pytest.approx(6.72605, rel=1e-12, abs=0)
+    assert df.loc[0, "mean"] == pytest.approx((31.0132 + 24.28715) / 2, rel=1e-12, abs=0)
 
 
 @pytest.mark.parametrize("series", [[5.0], [], [5.0, 5.0]])
@@ -260,8 +267,8 @@ def test_count_cycles_no_range_no_cycle(series):
 def test_two_state_trace_counts_its_half_cycle(tmp_path):
     rows = _run(tmp_path, [MIN_DRAFT, MAX_DRAFT_MATCHED])
     expected = _hand_damage_element_1300(cycles_per_trace=0.5)
-    assert expected == pytest.approx(2.002535733e-08, rel=1e-9)
-    assert float(rows[1300.0]["lcf_damage"]) == pytest.approx(expected, rel=1e-9)
+    assert expected == pytest.approx(2.002535733e-08, rel=1e-9, abs=0)
+    assert float(rows[1300.0]["lcf_damage"]) == pytest.approx(expected, rel=1e-9, abs=0)
 
 
 def test_single_fatigue_state_is_refused(tmp_path):
@@ -287,7 +294,7 @@ def _timetrace_damage(n_traces):
 
 
 def test_timetrace_n_traces_accepts_numpy_integers():
-    assert _timetrace_damage(np.int64(200)) == pytest.approx(_hand_damage_element_1300(), rel=1e-9)
+    assert _timetrace_damage(np.int64(200)) == pytest.approx(_hand_damage_element_1300(), rel=1e-9, abs=0)
     assert _timetrace_damage(0) == 0.0
 
 
@@ -361,3 +368,139 @@ def test_stated_stress_unit_scales_to_mpa(unit, factor):
 def test_missing_or_unknown_stress_unit_refuses(settings):
     with pytest.raises(ValueError, match="stress_unit"):
         stress_scale_to_mpa(settings)
+
+
+# --- Round 2 of the second reader's read (#5957) -----------------------------------------
+
+
+def _keep_columns(indices):
+    def edit(header, rows):
+        return [header[i] for i in indices], [[row[i] for i in indices] for row in rows]
+    return edit
+
+
+def _set_field(column, value, row=0):
+    def edit(header, rows):
+        rows[row][header.index(column)] = value
+        return header, rows
+    return edit
+
+
+def test_files_without_identity_columns_are_refused(tmp_path):
+    """The reader's repro: Element and the four P1 columns only (zero-based 1, 5, 9, 13, 17).
+
+    The original MinDraft/MaxDraft pair is the coordinate-mismatch case, so a
+    pass here would be an unverified location match.
+    """
+    keep = _keep_columns([1, 5, 9, 13, 17])
+    bare_min = _edit_fixture(MIN_DRAFT, tmp_path / "bare/min.txt", keep)
+    bare_max = _edit_fixture(MAX_DRAFT, tmp_path / "bare/max.txt", keep)
+    with pytest.raises(ValueError, match=r"lacks columns \['Superelement', 'X-coord\(1\)'"):
+        _run(tmp_path, [bare_min, bare_max])
+
+
+def test_file_without_superelement_column_is_refused(tmp_path):
+    keep = _keep_columns(list(range(1, 18)))
+    no_se_min = _edit_fixture(MIN_DRAFT, tmp_path / "nose/min.txt", keep)
+    no_se_max = _edit_fixture(MAX_DRAFT_MATCHED, tmp_path / "nose/max.txt", keep)
+    with pytest.raises(ValueError, match=r"lacks columns \['Superelement'\]"):
+        _run(tmp_path, [no_se_min, no_se_max])
+
+
+@pytest.mark.parametrize(
+    "column, value",
+    [("Z-coord(3)", "N/A"), ("X-coord(1)", "nan"), ("Y-coord(4)", "inf"), ("Superelement", "N/A")],
+)
+def test_same_missing_identity_in_both_states_is_not_evaluated(tmp_path, column, value):
+    """Matching N/A (or nonfinite) identities do not show the same location."""
+    edit = _set_field(column, value)
+    a = _edit_fixture(MIN_DRAFT, tmp_path / "ida/min.txt", edit)
+    b = _edit_fixture(MAX_DRAFT_MATCHED, tmp_path / "ida/max.txt", edit)
+    rows = _run(tmp_path, [a, b])
+    assert rows[1300.0]["status"].startswith("NOT_EVALUATED")
+    assert "missing" in rows[1300.0]["status"] or "incomplete" in rows[1300.0]["status"]
+    assert rows[1300.0]["lcf_damage"] == ""
+
+
+def test_row_without_element_number_is_refused(tmp_path):
+    a = _edit_fixture(MIN_DRAFT, tmp_path / "noel/min.txt", _set_field("Element", "N/A", row=1))
+    with pytest.raises(ValueError, match="without an element number"):
+        _run(tmp_path, [a, MAX_DRAFT_MATCHED])
+
+
+@pytest.mark.parametrize("state_files", [[MIN_DRAFT, MAX_DRAFT_MATCHED], [MIN_DRAFT, MAX_DRAFT]])
+def test_repeated_state_labels_are_refused(tmp_path, state_files):
+    """The reader's repro: both labels 2-00. Before, the last file replaced the first:
+    zero damage for the matched pair and a hidden mismatch for the original pair."""
+    with pytest.raises(ValueError, match=r"labels must be distinct; repeated: \['2-00'\]"):
+        _run(tmp_path, state_files, labels=["2-00", "2-00"])
+
+
+def _drop_element(element):
+    def edit(header, rows):
+        return header, [row for row in rows if row[1] != element]
+    return edit
+
+
+@pytest.mark.parametrize("first", ["without", "with"])
+def test_all_elements_of_every_state_are_reported(tmp_path, first):
+    """An element absent from one state is reported once, whichever state is first."""
+    without = _edit_fixture(MIN_DRAFT, tmp_path / "drop/min.txt", _drop_element("1300"))
+    states = [without, MAX_DRAFT_MATCHED] if first == "without" else [MAX_DRAFT_MATCHED, without]
+    rows = _run_raw(tmp_path, states)
+    assert sorted(float(r["element"]) for r in rows) == [1300.0, 1488.0]
+    row = next(r for r in rows if float(r["element"]) == 1300.0)
+    assert row["status"].startswith("NOT_EVALUATED")
+    assert "0 rows" in row["status"]
+
+
+def test_element_twice_in_the_first_state_is_reported_once(tmp_path):
+    def duplicate(header, rows):
+        extra = list(rows[0])
+        extra[0] = "R2"
+        return header, rows + [extra]
+
+    twice = _edit_fixture(MIN_DRAFT, tmp_path / "twice1/min.txt", duplicate)
+    rows = _run_raw(tmp_path, [twice, MAX_DRAFT_MATCHED])
+    assert sorted(float(r["element"]) for r in rows) == [1300.0, 1488.0]
+    row = next(r for r in rows if float(r["element"]) == 1300.0)
+    assert "2 rows" in row["status"]
+
+
+def test_count_cycles_counts_an_iterator_like_its_list():
+    """The reader's repro: an iterator was used up before the two-point check."""
+    from_list, _ = TimeSeriesComponents().count_cycles([31.0132, 24.28715])
+    from_iter, _ = TimeSeriesComponents().count_cycles(iter([31.0132, 24.28715]))
+    assert len(from_iter) == 1
+    assert from_iter.to_dict() == from_list.to_dict()
+
+
+def test_count_cycles_accepts_numpy_int32():
+    df, _ = TimeSeriesComponents().count_cycles(np.array([31, 24], dtype=np.int32))
+    assert len(df) == 1
+    assert df.loc[0, "range"] == 7.0 and df.loc[0, "count"] == 0.5
+
+
+@pytest.mark.parametrize("series", [[5.0, 5.0, 5.0], np.array([5, 5, 5], dtype=np.int32)])
+def test_count_cycles_drops_zero_ranges(series):
+    """rainflow 3.2.0 emits a zero-range half cycle for [5, 5, 5]."""
+    df, _ = TimeSeriesComponents().count_cycles(series)
+    assert df.empty
+
+
+def test_count_cycles_drops_a_zero_range_from_a_newer_rainflow(monkeypatch):
+    """rainflow 3.3.0 emits (0, 5, 0.5, 0, 1) for [5, 5]; emulated here."""
+    import digitalmodel.signal_processing.time_series.time_series_components as tsc
+
+    monkeypatch.setattr(tsc.rainflow, "extract_cycles", lambda series: iter([(0.0, 5.0, 0.5, 0, 1)]))
+    df, _ = TimeSeriesComponents().count_cycles([5.0, 5.0])
+    assert df.empty
+
+
+def test_equal_states_give_zero_damage_not_an_error():
+    """A trace of equal stresses reached 0.0 ** -m before zero ranges were dropped."""
+    cfg = FatigueAnalysis().get_default_timetrace_cfg()
+    cfg["fatigue_data"]["io"] = str(DATA / "fatigue_data.csv")
+    cfg["inputs"]["fatigue_curve"] = CURVE
+    cfg["inputs"]["timetraces"] = [{"s_trace": [5.0, 5.0, 5.0], "n_traces": 200, "thickness": 15}]
+    assert FatigueAnalysis().router(cfg)["fatigue_analysis"]["total_damage"] == 0.0
