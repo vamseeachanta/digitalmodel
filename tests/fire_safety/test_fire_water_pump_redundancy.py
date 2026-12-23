@@ -9,6 +9,7 @@ power with A. Largest independent qualifying set = {A, B}, size 2 -> met.
 from pathlib import Path
 
 import pytest
+import yaml
 
 from digitalmodel.foam_system.pump_redundancy import (
     FireWaterDemand,
@@ -134,14 +135,20 @@ def test_uncited_criteria_are_refused(tmp_path: Path):
     with pytest.raises(ValueError):
         Citation("NORSOK S-DP-001", "Rev. 2 (1996)", "")
     bad = tmp_path / "c.yml"
+    row = {
+        "standard": "Std",
+        "edition": "Ed",
+        "status": "project",
+        "required_independent_systems": 2,
+        "capacity_fraction": 1.0,
+        "citation": {"standard": "Std", "edition": "Ed"},
+    }
     bad.write_text(
-        "schema_version: 1\neditions:\n  x:\n    standard: S\n    edition: E\n"
-        "    status: project\n    required_independent_systems: 2\n"
-        "    capacity_fraction: 1.0\n    citation: {standard: S, edition: E}\n",
+        yaml.safe_dump({"schema_version": 1, "editions": {"row": row}}),
         encoding="utf-8",
     )
     with pytest.raises(ValueError, match="citation"):
-        get_pump_criteria("x", bad)
+        get_pump_criteria("row", bad)
     with pytest.raises(ValueError, match="match"):
         PumpRedundancyCriteria("S", "E", "project", 2, 1.0, Citation("S", "F", "1"))
     with pytest.raises(ValueError, match="unknown"):
