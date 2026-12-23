@@ -292,6 +292,6 @@ The contract test gives every registered report writer a failed result and a mis
 Still open:
 - ~~`ffs_report.py` shows an empty "Governing Criterion" cell when a decision has none.~~ Fixed 23 Dec 2026: the cell reads `Not evaluated` for a missing, null or blank criterion (`test_ffs_missing_governing_criterion_reads_not_evaluated`).
 - `cathodic_protection/report_adapters.py:_checks_table` reads "not run" for a missing check, pinned by `tests/cathodic_protection/test_report_adapters.py`. Its fpso fixture shows an overall PASS while a check is not run, which needs an owner decision.
-- `vessel_capability_layout.py:481` shows `-` for an uncalibrated alert.
+- ~~`vessel_capability_layout.py:481` shows `-` for an uncalibrated alert.~~ Fixed 23 Dec 2026: the Alert cell, and an unscored observed exceedance (was `no`), read `not evaluated` (`test_vessel_capability_uncalibrated_alert_reads_not_evaluated`).
 - The riser pipe comparison minimum wall has 1 decimal (register rule 7).
 - The builder digests in `docs/audits/module-report-evidence.json` and `knowledge-pack-acceptance.json` were already stale on main.
