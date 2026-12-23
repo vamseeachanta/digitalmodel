@@ -45,8 +45,9 @@ def slay_sagbend_bending_strain(D: float, R_sagbend: float) -> float:
         Sagbend bending strain [-].
     """
     _v.positive("D", D)
-    if R_sagbend <= 0:
-        raise ValueError(f"R_sagbend must be positive, got {R_sagbend}")
+    # NaN fails ``<= 0`` too, so test for a finite positive value instead.
+    if not (math.isfinite(_v.real("R_sagbend", R_sagbend)) and R_sagbend > 0):
+        raise ValueError(f"R_sagbend must be positive and finite, got {R_sagbend}")
     return D / (2.0 * R_sagbend)
 
 
@@ -61,8 +62,9 @@ def slay_overbend_bending_strain(D: float, R_overbend: float) -> float:
         Overbend bending strain [-].
     """
     _v.positive("D", D)
-    if R_overbend <= 0:
-        raise ValueError(f"R_overbend must be positive, got {R_overbend}")
+    # NaN fails ``<= 0`` too, so test for a finite positive value instead.
+    if not (math.isfinite(_v.real("R_overbend", R_overbend)) and R_overbend > 0):
+        raise ValueError(f"R_overbend must be positive and finite, got {R_overbend}")
     return D / (2.0 * R_overbend)
 
 
@@ -191,6 +193,10 @@ def slay_bending_check(
         return {"pass": None, **result}
     if missing:
         raise ValueError(f"the bending check also needs {', '.join(missing)}")
+    # A bool is an int in Python: reject it rather than read True as 1.
+    for name, value in given.items():
+        if name != "manufacturing":
+            _v.finite(name, value)
     if not (math.isfinite(strain_amplification) and strain_amplification >= 1.0):
         raise ValueError("strain_amplification must be at least 1")
 

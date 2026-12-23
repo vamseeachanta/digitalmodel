@@ -384,6 +384,10 @@ def run_viv(beam, speed, minimum_speed, mass_ratio):
         out = viv_router({"basename": "viv_screening",
                           "viv_screening": {**settings, "output_dir": folder}})["viv_screening"]
     # Independent count: cross-flow 4 to 8 and in-line 1 to 3.5 reduced-velocity bands.
+    # These are not the router's bands. The router uses cross-flow 3 to 16 (DNV-RP-C205,
+    # October 2010, Sec. 9.1.7) and in-line 1.0 to 4.5 with K_S <= 1.8 (Sec. 9.6.3.2,
+    # #5718), so the reported difference includes the band mismatch. Aligning the count
+    # needs a regenerated data/riser_fleet_study/results.parquet.
     reduced = [(minimum_speed / frequency(n) / diameter, speed / frequency(n) / diameter)
                for n in range(1, modes + 1)]
     hand = sum((lo <= 8 and hi >= 4) or (lo <= 3.5 and hi >= 1) for lo, hi in reduced)
