@@ -1,6 +1,6 @@
 # SW-01 results
 
-Written by `reduce.py` from `results.json`; README.md explains the case. Calculation comparison with IEC TR 60890, not a comparison with measurements. Values are means over the last 500 iterations; ± is half the range over that window.
+Written by `reduce.py` from `results.json`; README.md explains the case. Calculation comparison with IEC TR 60890, not a comparison with measurements. Values are means over the last 500 iterations as intended; these runs did not record the window endpoints, so the alignment is not verified; ± is half the range over that window.
 
 | Quantity | Coarse | Medium | Fine |
 |---|---:|---:|---:|

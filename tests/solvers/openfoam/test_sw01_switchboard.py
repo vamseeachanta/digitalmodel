@@ -38,7 +38,8 @@ def _dat(path: Path, rows: list[str]) -> None:
 
 
 def fake_run(tmp: Path, end: int = 3000, steps: int = 3000, finished: bool = True, last_time: int | None = None,
-             wall_flux_w: float = 146.754034, roof_flux_w: float = 0.0) -> Path:
+             wall_flux_w: float = 146.754034, roof_flux_w: float = 0.0, cells: int = 1000,
+             rise_mid: float = 10.0) -> Path:
     """A run folder with constant monitor histories every 10 iterations up to ``last_time``."""
     mc = load("make_case")
     case = tmp / "fine"
@@ -47,11 +48,13 @@ def fake_run(tmp: Path, end: int = 3000, steps: int = 3000, finished: bool = Tru
     setup = {"ambient_k": TA, "power": {"total_w": POWER}, "h_out_wall": 2.61, "h_out_roof": 3.81, "iterations": 800}
     case.mkdir(parents=True)
     (case / "case_setup.json").write_text(json.dumps(setup), encoding="utf-8")
-    (case / "manifest.json").write_text(json.dumps({"steps": steps, "finished": finished, "cells_total": 1000}),
+    (case / "manifest.json").write_text(json.dumps({"steps": steps, "finished": finished, "cells_total": cells,
+                                                    "wall_s": {"solver": 100.0}}),
                                         encoding="utf-8")
     pp = case / "postProcessing"
     const = {**{n: TA + 10.0 for n in ("Tz0250", "Tz0500", "Tz0750", "Tz0900", "Tz0975", "airMean")},
              "bars_volAverage": TA + 50.0, "bars_max": TA + 52.0, "T_walls": T_WALL_MEAN, "T_roof": T_ROOF_MEAN}
+    const["Tz0500"] = TA + rise_mid
     for name, v in const.items():
         _dat(pp / "air" / name / "0" / "surfaceFieldValue.dat", [f"{t} {v}" for t in times])
     _dat(pp / "bars/q_bars/0/wallHeatFlux.dat", [f"{t} bars_to_air -1 -1 {-POWER}" for t in times])
@@ -220,15 +223,16 @@ def test_missing_or_short_monitor_fails(damage):
 
 
 def test_nan_inputs_give_unknown_not_a_verdict():
+    """NaN in the stored summaries the checks are computed from: no verdict either way."""
     r = load("reduce")
     stored = _stored()
     for k in r.GRIDS:
         stored["grids"][k]["window"] = {"first": 2510, "last": 3000, "samples": 50}
-    stored["grid_study"]["items"]["air rise at 0.5 h (K)"]["U_numerical_fine_pct"] = float("nan")
-    stored["grids"]["fine"]["against_iec_pct"]["dt_0p5_K"] = float("nan")
+    stored["grids"]["fine"]["air_rise_K"]["0.5"]["mean"] = float("nan")
     c = r.checks(stored)
     assert c["numerical_uncertainty_within_limit"] is None
     assert c["mid_height_rise_within_limit"] is None
+    assert c["mid_height_rise_against_iec_pct"] is None
 
 
 def test_new_reduction_records_the_window_and_passes_complete(tmp_path):
@@ -322,3 +326,160 @@ def test_roof_correlation_at_the_transition_and_odd_inputs():
         mc.nu_roof(float("nan"))
     with pytest.raises(ValueError):
         mc.nu_roof(1.7e9)                                                 # above the assumed 1.6e9 bound
+
+
+# --------------------------------------------------------------------------- round 4, point 1
+CELLS = (100776, 211640, 402948)                  # the published lattice totals
+
+
+def _grid_runs(tmp_path, rises, cells=CELLS):
+    """Three complete synthetic grids, wall flux = power, roof flux zero (heat balance exactly 0 %)."""
+    r = load("reduce")
+    runs = tmp_path / "runs"
+    runs.mkdir()
+    for g, rise, n in zip(r.GRIDS, rises, cells):
+        fake_run(tmp_path / f"src_{g}", cells=n, rise_mid=rise, wall_flux_w=POWER).rename(runs / g)
+        pp = runs / g / "postProcessing/air"
+        for patch, q in (("walls", 50.0), ("roof", 20.0), ("floor", 0.0), ("air_to_bars", -70.0)):
+            _dat(pp / f"qr_{patch}/0/surfaceFieldValue.dat", [f"{t} {q}" for t in range(10, 3001, 10)])
+        _dat(pp / "yPlus/0/yPlus.dat", ["3000 air_to_bars 0.1 1.0 0.5"])
+    return r, runs
+
+
+def _reduced(tmp_path, rises, cells=CELLS):
+    r, runs = _grid_runs(tmp_path, rises, cells)
+    res = {g: r.reduce_case(runs / g, 3000) for g in r.GRIDS}
+    out = {"grids": res, "grid_study": r.grid_study(res)}
+    return r, out, r.checks(out)
+
+
+def test_coarse_equals_medium_gives_no_uncertainty_pass(tmp_path):
+    """Rises 12, 12, 18 K: the fine change is 100 x 6 / 18 = 33.333 %, R = 6/0; no basis for a 5 % pass."""
+    r, out, c = _reduced(tmp_path, (12.0, 12.0, 18.0))
+    u = out["grid_study"]["items"]["air rise at 0.5 h (K)"]
+    assert u["change_fine_pct"] == pytest.approx(100 * 6 / 18)
+    assert u["U_fine_pct"] is None and u["U_numerical_fine_pct"] is None
+    assert u["state"].startswith("not established")
+    assert c["runs_complete"] is True and c["heat_balance_within_limit"] is True
+    assert c["numerical_uncertainty_mid_height_pct"] is None
+    assert c["numerical_uncertainty_within_limit"] is None
+
+
+def test_all_three_equal_is_no_change(tmp_path):
+    """Rises 12, 12, 12 K and constant histories: no grid change, no iterative range, U = 0 and a pass."""
+    r, out, c = _reduced(tmp_path, (12.0, 12.0, 12.0))
+    u = out["grid_study"]["items"]["air rise at 0.5 h (K)"]
+    assert u["state"] == "no change" and u["U_fine_pct"] == 0.0 and u["U_numerical_fine_pct"] == 0.0
+    assert c["numerical_uncertainty_within_limit"] is True
+
+
+def test_nan_history_and_int32_cells(tmp_path):
+    """A NaN mid-height history gives no verdict; NumPy int32 cell counts give the same result as int."""
+    r, out, c = _reduced(tmp_path, (12.0, float("nan"), 12.0))
+    assert c["numerical_uncertainty_within_limit"] is None
+    for g, n in zip(r.GRIDS, CELLS):
+        out["grids"][g]["manifest"]["cells_total"] = np.int32(n)
+        out["grids"][g]["air_rise_K"]["0.5"]["mean"] = 12.0
+    c = r.checks(out)
+    assert c["numerical_uncertainty_mid_height_pct"] == 0.0 and c["numerical_uncertainty_within_limit"] is True
+
+
+# --------------------------------------------------------------------------- round 4, point 2
+def _windowed():
+    stored = _stored()
+    for k in ("coarse", "medium", "fine"):
+        stored["grids"][k]["window"] = {"first": 2510, "last": 3000, "samples": 50}
+    return stored
+
+
+def test_regate_recomputes_uncertainty_from_summaries(tmp_path):
+    """Fine mid-height half-range 1.0 K: iterative 100 x 1 / 10.44386367 = 9.57500 %, with grid 1.54110 %
+    the numerical uncertainty is (1.54110^2 + 9.57500^2)^0.5 = 9.69823 %, above 5 %; the cached 1.574 % is stale."""
+    stored = _windowed()
+    stored["grids"]["fine"]["air_rise_K"]["0.5"]["half_range"] = 1.0
+    (tmp_path / "results.json").write_text(json.dumps(stored), encoding="utf-8")
+    import subprocess
+
+    p = subprocess.run([sys.executable, str(CASE / "reduce.py"), "--regate", str(tmp_path)], capture_output=True)
+    assert p.returncode == 0, p.stderr
+    out = json.loads((tmp_path / "results.json").read_text(encoding="utf-8"))
+    c = out["checks_on_fine_grid"]
+    assert c["numerical_uncertainty_mid_height_pct"] == pytest.approx(9.69823, abs=5e-5)
+    assert c["numerical_uncertainty_within_limit"] is False
+    u = out["grid_study"]["items"]["air rise at 0.5 h (K)"]
+    assert u["U_iterative_fine_pct"] == pytest.approx(9.57500, abs=5e-5)
+    assert u["U_fine_pct"] == pytest.approx(1.54110, abs=5e-5)
+
+
+def test_checks_ignore_stale_cached_percentages():
+    """Cached mid-height miss 0 % and cached heat balance 0 % with an integrated loss of 160 W: both recomputed."""
+    r = load("reduce")
+    stored = _windowed()
+    stored["grids"]["fine"]["against_iec_pct"]["dt_0p5_K"] = 0.0
+    stored["grid_study"]["items"]["air rise at 0.5 h (K)"]["U_numerical_fine_pct"] = 0.0
+    for k in r.GRIDS:
+        stored["grids"][k]["heat_balance"].update(basis=r.BASIS_INTEGRATED, outer_surfaces_W=160.0, error_pct=0.0)
+    c = r.checks(stored)
+    assert c["mid_height_rise_against_iec_pct"] == pytest.approx(-27.5458, abs=5e-5)
+    assert c["mid_height_rise_within_limit"] is False
+    assert c["heat_balance_pct_all_grids"][2] == pytest.approx(100 * (160.0 / POWER - 1))   # +10.3086 %
+    assert c["heat_balance_within_limit"] is False
+    assert c["numerical_uncertainty_mid_height_pct"] == pytest.approx(1.57405, abs=5e-5)
+
+
+def test_regate_of_published_results_is_byte_stable(tmp_path):
+    r = load("reduce")
+    for n in ("results.json", "results.md"):
+        (tmp_path / n).write_bytes((CASE / n).read_bytes())
+    r.regate(str(tmp_path))
+    for n in ("results.json", "results.md"):
+        assert (tmp_path / n).read_bytes() == (CASE / n).read_bytes(), n
+
+
+# --------------------------------------------------------------------------- round 4, point 3
+def _cut(run: Path) -> None:
+    x, z = np.meshgrid(np.linspace(0, 0.6, 5), np.linspace(0, 1, 5))
+    rows = [f"{a} 0.3 {b} {TA + 10 * b}" for a, b in zip(x.ravel(), z.ravel())]
+    _dat(run / "postProcessing/air/cut/3000/T_mid.raw", rows)
+
+
+def _minimal_out(tmp_path):
+    outdir = tmp_path / "out"
+    outdir.mkdir()
+    (outdir / "results.json").write_text('{"grids": {}, "sensitivity_coarse": {}}', encoding="utf-8")
+    return outdir
+
+
+def test_cleanup_keeps_files_it_did_not_create(tmp_path, monkeypatch):
+    """A sentinel at out/.profiles.png.tmp and a figure that fails: the sentinel and the published file survive."""
+    r, runs = _grid_runs(tmp_path, (12.0, 12.0, 12.0))
+    outdir = _minimal_out(tmp_path)
+    (outdir / ".profiles.png.tmp").write_text("another reduction", encoding="utf-8")
+
+    def boom(*a, **k):
+        raise RuntimeError("figure failed")
+
+    monkeypatch.setattr(r, "figure", boom)
+    with pytest.raises(RuntimeError, match="figure failed"):
+        r.main(str(runs), str(outdir))
+    assert sorted(q.name for q in outdir.iterdir()) == [".profiles.png.tmp", "results.json"]
+    assert (outdir / ".profiles.png.tmp").read_text(encoding="utf-8") == "another reduction"
+
+
+def test_missing_fine_cut_leaves_published_results_intact(tmp_path):
+    r, runs = _grid_runs(tmp_path, (12.0, 12.0, 12.0))
+    outdir = _minimal_out(tmp_path)
+    with pytest.raises(r.MissingInput, match="T_mid.raw"):
+        r.main(str(runs), str(outdir))
+    assert sorted(q.name for q in outdir.iterdir()) == ["results.json"]
+
+
+def test_complete_reduction_replaces_all_and_leaves_no_staging(tmp_path):
+    pytest.importorskip("matplotlib")
+    r, runs = _grid_runs(tmp_path, (12.0, 12.0, 12.0))
+    _cut(runs / "fine")
+    outdir = _minimal_out(tmp_path)
+    r.main(str(runs), str(outdir))
+    assert sorted(q.name for q in outdir.iterdir()) == ["profiles.png", "results.json", "results.md"]
+    out = json.loads((outdir / "results.json").read_text(encoding="utf-8"))
+    assert out["checks_on_fine_grid"]["runs_complete"] is True

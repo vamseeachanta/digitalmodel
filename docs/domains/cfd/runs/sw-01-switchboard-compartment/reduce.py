@@ -22,7 +22,9 @@ from __future__ import annotations
 
 import json
 import math
+import shutil
 import sys
+import tempfile
 from pathlib import Path
 
 import numpy as np
@@ -207,6 +209,9 @@ def grid_study(res: dict) -> dict:
     for name, get in items.items():
         vals = [get(res[g])["mean"] for g in GRIDS]
         u = study.uncertainty(h, vals)
+        if u["state"] == "no change" and vals[1] != vals[2]:
+            # study.py reads e32 = 0 as "no change", U = 0; with the fine value different, R = e21/0 is undefined
+            u.update(state="not established (coarse equals medium, fine differs)", U_fine_pct=None)
         u_i = 100 * get(res["fine"])["half_range"] / abs(vals[-1])
         u_g = u.get("U_fine_pct")
         u["U_iterative_fine_pct"] = u_i
@@ -216,6 +221,9 @@ def grid_study(res: dict) -> dict:
 
 
 def figure(res: dict, runs: Path, path: Path) -> None:
+    raw = sorted((runs / "fine/postProcessing").glob("**/cut/*/T_mid.raw"), key=lambda q: float(q.parent.name))
+    if not raw:
+        raise MissingInput(f"{runs}/fine: no cut/T_mid.raw for panel (b); published results left unchanged")
     import matplotlib
 
     matplotlib.use("Agg")
@@ -234,19 +242,21 @@ def figure(res: dict, runs: Path, path: Path) -> None:
     a.set_ylim(0, 1)
     a.legend(fontsize=7, loc="lower right")
     a.set_title("(a) Plane-averaged air rise", fontsize=9)
-    raw = sorted((runs / "fine/postProcessing").glob("**/cut/*/T_mid.raw"), key=lambda q: float(q.parent.name))
-    if raw:
-        d = np.loadtxt(raw[-1], comments="#")
-        sc = b.tricontourf(d[:, 0], d[:, 2], d[:, 3] - mc.T_AMB, levels=np.linspace(0, 30, 31), cmap="inferno",
-                           extend="max")
-        fig.colorbar(sc, ax=b, label="Rise (K)")
-        b.set_aspect("equal")
-        b.set_xlabel("x (m)")
-        b.set_ylabel("z (m)")
-        b.set_title("(b) Fine grid, plane through the bars", fontsize=9)
+    d = np.loadtxt(raw[-1], comments="#")
+    sc = b.tricontourf(d[:, 0], d[:, 2], d[:, 3] - mc.T_AMB, levels=np.linspace(0, 30, 31), cmap="inferno",
+                       extend="max")
+    fig.colorbar(sc, ax=b, label="Rise (K)")
+    b.set_aspect("equal")
+    b.set_xlabel("x (m)")
+    b.set_ylabel("z (m)")
+    b.set_title("(b) Fine grid, plane through the bars", fontsize=9)
     fig.tight_layout()
     fig.savefig(path, dpi=110, format="png")
     plt.close(fig)
+
+
+def _fmt(v, spec: str) -> str:
+    return "not established" if v is None else format(v, spec)
 
 
 def write_md(out: dict, path: Path) -> None:
@@ -254,10 +264,14 @@ def write_md(out: dict, path: Path) -> None:
     g = out["grids"]
     f = g["fine"]
     i = f["iec"]
+    recorded = all("window" in g[k] for k in GRIDS)
+    over = (f"the last {out['window_iterations']} iterations" if recorded else
+            f"the last {out['window_iterations']} iterations as intended; these runs did not record the window "
+            "endpoints, so the alignment is not verified")
     lines = ["# SW-01 results", "",
              "Written by `reduce.py` from `results.json`; README.md explains the case. Calculation comparison with "
-             "IEC TR 60890, not a comparison with measurements. Values are means over the last "
-             f"{out['window_iterations']} iterations; ± is half the range over that window.", "",
+             f"IEC TR 60890, not a comparison with measurements. Values are means over {over}; ± is half the range "
+             "over that window.", "",
              "| Quantity | Coarse | Medium | Fine |", "|---|---:|---:|---:|",
              "| Cells | " + " | ".join(f"{g[k]['manifest']['cells_total']:,}".replace(",", " ") for k in GRIDS) + " |"]
     for z in ("0.25", "0.5", "0.75", "0.9", "0.975"):
@@ -293,8 +307,8 @@ def write_md(out: dict, path: Path) -> None:
               f"| x; d; c (c assumed) | {i['x']}; {i['d']:.2f}; {i['c']} |",
               f"| Δt_0.5 (K) | {i['dt_0p5_K']:.2f} ({i['dt_0p5_band_K'][0]:.2f} to {i['dt_0p5_band_K'][1]:.2f}) |",
               f"| Δt_1.0 (K) | {i['dt_1p0_K']:.2f} |",
-              f"| Fine grid against Δt_0.5; against Δt_1.0 | {f['against_iec_pct']['dt_0p5_K']:+.1f} %; "
-              f"{f['against_iec_pct']['dt_1p0_K']:+.1f} % |", "", "Table 2. Calculation and comparison.", "",
+              f"| Fine grid against Δt_0.5; against Δt_1.0 | {_fmt(f['against_iec_pct']['dt_0p5_K'], '+.1f')} %; "
+              f"{_fmt(f['against_iec_pct']['dt_1p0_K'], '+.1f')} % |", "", "Table 2. Calculation and comparison.", "",
               "| Quantity | Behaviour | U grid (%) | U iteration (%) | U numerical (%) |", "|---|---|---:|---:|---:|"]
     for name, u in out["grid_study"]["items"].items():
         ug = "not established" if u.get("U_fine_pct") is None else f"{u['U_fine_pct']:.2f}"
@@ -308,8 +322,9 @@ def write_md(out: dict, path: Path) -> None:
         lab = r.get("label", "base")
         lines.append(f"| {lab} | {r['setup']['power']['total_w']:.2f} | {r['air_rise_K']['0.5']['mean']:.2f} | "
                      f"{r['air_rise_K']['0.975']['mean']:.2f} | {r['bars_mean_rise_K']['mean']:.1f} | "
-                     f"{r['against_iec_pct']['dt_0p5_K']:+.1f} % / {r['against_iec_pct']['dt_1p0_K']:+.1f} % | "
-                     f"{r['heat_balance']['estimate_from_patch_means_pct']:+.2f} |")
+                     f"{_fmt(r['against_iec_pct']['dt_0p5_K'], '+.1f')} % / "
+                     f"{_fmt(r['against_iec_pct']['dt_1p0_K'], '+.1f')} % | "
+                     f"{_fmt(r['heat_balance']['estimate_from_patch_means_pct'], '+.2f')} |")
     lines += ["", "Table 4. Sensitivity, coarse grid.", "", "Checks on the fine grid: "
               + "; ".join(f"{k} = {v if not isinstance(v, float) else round(v, 2)}"
                           for k, v in out["checks_on_fine_grid"].items()) + ".", ""]
@@ -379,19 +394,52 @@ def _pass(ok: bool | None, evidence: bool | None) -> bool | None:
     return ok if (evidence is True or not ok) else None
 
 
+def _num(f) -> float | None:
+    """f() as a float if it can be computed and is finite, else None (a malformed summary gives no verdict)."""
+    try:
+        v = f()
+    except (KeyError, TypeError, ValueError, ZeroDivisionError, AttributeError):
+        return None
+    return float(v) if _finite(v) else None
+
+
+def _pct(num, den) -> float | None:
+    return _num(lambda: 100 * (num / den - 1))
+
+
+def refresh(r: dict) -> None:
+    """Recompute a case's derived percentages from its stored summaries, so a stale cached value cannot stand."""
+    p = r["setup"]["power"]["total_w"]
+    r["iec"] = iec(p)
+    for key, z in (("dt_0p5_K", "0.5"), ("dt_1p0_K", "0.975")):
+        r["against_iec_pct"][key] = _pct(r["air_rise_K"][z]["mean"], r["iec"][key])
+    hb = r["heat_balance"]
+    if hb.get("outer_surfaces_W") is not None or hb.get("error_pct") is not None:
+        hb["error_pct"] = _pct(hb.get("outer_surfaces_W"), p)
+    hb["estimate_from_patch_means_pct"] = _pct(hb.get("estimate_from_patch_means_W"), p)
+    r["c_cfd"] = _num(lambda: r["air_rise_K"]["0.975"]["mean"] / r["air_rise_K"]["0.5"]["mean"])
+
+
 def checks(out: dict) -> dict:
-    """Fine-grid checks. A pass needs complete runs on all grids; the heat balance needs the integrated flux."""
+    """Fine-grid checks. A pass needs complete runs on all grids; the heat balance needs the integrated flux.
+
+    Every checked number is recomputed here from the stored summaries (means, half-ranges, cells, power and
+    integrated loss); the cached grid_study and percentages are not trusted.
+    """
     res, crit = out["grids"], mc.CFG["pass"]
     fine = res["fine"]
     all_complete = _all(complete(res[g], g) for g in GRIDS)
-    u_mid = out["grid_study"]["items"]["air rise at 0.5 h (K)"]["U_numerical_fine_pct"]
+    u_mid = _num(lambda: grid_study(res)["items"]["air rise at 0.5 h (K)"]["U_numerical_fine_pct"])
     hb = [res[g]["heat_balance"] for g in GRIDS]
     integrated = all(h.get("basis") == BASIS_INTEGRATED for h in hb)
-    miss = fine["against_iec_pct"]["dt_0p5_K"]
+    hb_pct = [_pct(_num(lambda h=h: h["outer_surfaces_W"]), _num(lambda g=g: res[g]["setup"]["power"]["total_w"]))
+              for h, g in zip(hb, GRIDS)]
+    miss = _pct(_num(lambda: fine["air_rise_K"]["0.5"]["mean"]),
+                _num(lambda: iec(fine["setup"]["power"]["total_w"])["dt_0p5_K"]))
     mid_ok = bool(abs(miss) <= crit["mid_height_rise_within_pct_of_iec"]) if _finite(miss) else None
     u_ok = bool(u_mid <= crit["grid_uncertainty_mid_height_rise_pct"]) if _finite(u_mid) else None
-    hb_ok = (bool(all(abs(h["error_pct"]) <= crit["heat_balance_pct"] for h in hb))
-             if integrated and all(_finite(h["error_pct"]) for h in hb) else None)
+    hb_ok = (bool(all(abs(e) <= crit["heat_balance_pct"] for e in hb_pct))
+             if integrated and all(e is not None for e in hb_pct) else None)
     return {
         "runs_complete": all_complete,
         "runs_complete_note": None if all_complete is not None else
@@ -401,7 +449,7 @@ def checks(out: dict) -> dict:
         "mid_height_rise_within_limit": _pass(mid_ok, all_complete),
         "numerical_uncertainty_mid_height_pct": u_mid,
         "numerical_uncertainty_within_limit": _pass(u_ok, all_complete),
-        "heat_balance_pct_all_grids": [h["error_pct"] for h in hb] if integrated else None,
+        "heat_balance_pct_all_grids": hb_pct if integrated else None,
         "heat_balance_within_limit": _pass(hb_ok, all_complete),
         "heat_balance_note": None if integrated else
         "not established: the reduction of these runs used patch-mean temperatures, and their per-face wallHeatFlux "
@@ -410,7 +458,10 @@ def checks(out: dict) -> dict:
 
 
 def regate(outdir: str) -> None:
-    """Re-apply checks() to the stored results.json, mark the stored heat balance as an estimate, rewrite results.md."""
+    """Recompute the grid study, percentages and checks from the stored summaries; rewrite both files.
+
+    Stored heat balances without the integrated basis are marked as patch-mean estimates.
+    """
     path = Path(outdir) / "results.json"
     out = json.loads(path.read_text(encoding="utf-8"))
     for r in [*out["grids"].values(), *out["sensitivity_coarse"].values()]:
@@ -420,6 +471,8 @@ def regate(outdir: str) -> None:
                                  "estimate_from_patch_means_W": hb["outer_surfaces_W"],
                                  "estimate_from_patch_means_pct": hb["error_pct"], "estimate_note": NOTE_ESTIMATE,
                                  "bars_solid_side_W": hb["bars_solid_side_W"]}
+        refresh(r)
+    out["grid_study"] = grid_study(out["grids"])
     out["checks_on_fine_grid"] = checks(out)
     path.write_text(json.dumps(out, indent=1) + "\n", encoding="utf-8", newline="\n")
     write_md(out, Path(outdir) / "results.md")
@@ -434,7 +487,8 @@ def main(runs: str, outdir: str) -> None:
 
     The three grids are required, and so is every sensitivity case already in the published results.json,
     so that a wrong or partial runs folder cannot replace the published set (the raw runs were not kept).
-    All outputs are built in temporary files first; the published files change only if all of them succeed.
+    All outputs are built in a staging folder unique to this call (under the output folder); the published
+    files change only if all of them succeed, and only that staging folder is removed afterwards.
     """
     runs, outdir = Path(runs), Path(outdir)
     if not outdir.is_dir():
@@ -456,7 +510,8 @@ def main(runs: str, outdir: str) -> None:
             r["label"] = label
             out["sensitivity_coarse"][key] = r
     targets = {n: outdir / n for n in ("results.json", "results.md", "profiles.png")}
-    tmp = {n: outdir / f".{n}.tmp" for n in targets}
+    stage = Path(tempfile.mkdtemp(prefix=".reduce-", dir=outdir))
+    tmp = {n: stage / n for n in targets}
     try:
         tmp["results.json"].write_text(json.dumps(out, indent=1) + "\n", encoding="utf-8", newline="\n")
         write_md(out, tmp["results.md"])
@@ -464,8 +519,7 @@ def main(runs: str, outdir: str) -> None:
         for n in targets:
             tmp[n].replace(targets[n])
     finally:
-        for f in tmp.values():
-            f.unlink(missing_ok=True)
+        shutil.rmtree(stage, ignore_errors=True)
     print(json.dumps({g: {k: round(res[g]["air_rise_K"][k]["mean"], 3) for k in res[g]["air_rise_K"]}
                       for g in res}, indent=1))
 
