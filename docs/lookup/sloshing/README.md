@@ -2,8 +2,9 @@
 
 **Answer.** Three tables, 57,143 cells. The rectangular tank (20,000 cells) and the upright
 cylinder (19,939 cells) keep every invariant in every cell. The horizontal cylinder
-(17,204 cells) breaks one: the periods of modes 2, 3 and 4 rise as the fill rises from 0.02 to
-half fill, at every diameter (7,276 neighbour pairs in 2,516 cells); mode 1 keeps it. That is
+(17,204 cells) breaks one: the periods of modes 3 and 4 rise as the fill rises from 0.02 to
+half fill, and the mode 2 period rises from 0.02 to fill 0.4875, one grid interval short of half
+fill, at every diameter (7,276 neighbour pairs in 2,516 cells); mode 1 keeps it. That is
 issue #6295; whether the exact theory does the same is not settled here. Testing unusual inputs
 found three input-checking faults, #6296, #6297 and #6298; none of them reaches a table cell.
 The Deckhand tool `tank_sloshing_period` matches the table at all 14 nodes checked (largest
@@ -70,14 +71,22 @@ Table 1: Sweep definition. Building all three takes about 1.4 s.
 |---|---|---|
 | `rectangular` | 0 | |
 | `upright_cylinder` | 0 | Tc / T1 is 0.99505 to 0.99537 in every cell |
-| `horizontal_cylinder` | 7,276 pairs in 2,516 cells: T2 2,380, T3 2,448, T4 2,448 | modes 2-4, fill 0.02 to 0.5, every D; mode 1 keeps every invariant |
+| `horizontal_cylinder` | 7,276 pairs in 2,516 cells: T2 2,380, T3 2,448, T4 2,448 | T2 rises over 35 of the 36 fill intervals from 0.02 to 0.4875 and falls from 0.4875 to 0.5; T3 and T4 rise over all 36 from 0.02 to 0.5; every D; mode 1 keeps every invariant |
 
 Table 2: Invariant breaks. The base grid gives 476 breaks of each of T2, T3 and T4 in the
 horizontal cylinder and none elsewhere.
 
 **Why the horizontal cylinder breaks (#6295).** The equivalent-rectangle method uses a
-rectangle of free-surface width b_s and depth h_eq. For modes 2 to 4, tanh(k h_eq) is close
-to 1, so the period follows the free-surface width, which grows up to half fill. A
+rectangle of free-surface width b_s and depth h_eq; the period of antisymmetric mode n is
+2 pi / sqrt(g k tanh(k h_eq)) with k = n pi / b_s. The width b_s grows with the fill up to half
+fill, which lengthens the period; the growing depth raises tanh(k h_eq), which shortens it.
+Near half fill tanh(k h_eq) is close to 1 for the higher modes (n = 3, 5, 7 at fill 0.5: 0.9988,
+1.0000, 1.0000), so the width governs and the period rises. At low fill it is not close to 1
+(fill 0.02: 0.4224, 0.6358, 0.7824), and there the period still rises because the width grows
+faster than tanh(k h_eq). In the last interval below half fill, 0.4875 to 0.5, the width grows
+very little (d b_s / d fill is 0 at half fill) and for mode 2 (n = 3) the depth term governs:
+T2 falls from 0.924836227605 s to 0.924834120710 s at D 2 m, and the same at every D because
+the period scales with sqrt(D). Modes 3 and 4 rise up to 0.5 on this grid. A
 shallow-water estimate for a nearly empty circular tank suggests the exact higher modes may also
 rise with fill; that estimate is **assumed** (not confirmed from two sources), so the issue
 asks for a check against an exact solution. The test treats breaks in modes 2-4 at fill <= 0.5
@@ -146,7 +155,7 @@ Each value was checked against the source named; "confirmed" means two sources a
 
 | Value | Sources | Status |
 |---|---|---|
-| Rectangle: omega_n^2 = g (n pi / L) tanh(n pi h / L), antisymmetric modes n = 1, 3, 5 ... | F. T. Dodge, *The New "Dynamic Behavior of Liquids in Moving Containers"*, Southwest Research Institute, 2000 (update of NASA SP-106), Eq. (1.19a), written with (2n - 1); B. Bauerlein and K. Avila, J. Fluid Mech. 2021 (arXiv 2011.02726), Eq. (3) | confirmed |
+| Rectangle: omega_n^2 = g (n pi / L) tanh(n pi h / L), antisymmetric modes n = 1, 3, 5 ... | F. T. Dodge, *The New "Dynamic Behavior of Liquids in Moving Containers"*, Southwest Research Institute, 2000 (update of NASA SP-106), Eq. (1.19a), written with (2n - 1); B. Bauerlein and K. Avila, J. Fluid Mech. 2021, doi 10.1017/jfm.2021.576 (arXiv 2011.02726 PDF, p. 5), section 2.1, Eq. (2.2), the general relation for any n, written with the tank width w; Dodge (1.19a) gives the odd-mode selection | confirmed |
 | Upright cylinder: omega_n^2 = (g xi_n / R) tanh(xi_n h / R) | Dodge (2000), Eq. (1.40); P. A. Marques et al., Applied Thermal Engineering 2023 (arXiv 2212.12246), Eq. (5) with no surface tension | confirmed |
 | Roots of J1'(x) = 0: 1.841, 5.331, 8.536 | Dodge (2000), Eq. (1.41); Wolfram MathWorld, "Bessel Function Zeros" (1.8412, 5.3314, 8.5363) | confirmed |
 | Fourth root 11.7060 | MathWorld; SciPy `jnp_zeros(1, 4)` gives 11.7060049, as the module holds | **assumed** (one source plus a computation) |

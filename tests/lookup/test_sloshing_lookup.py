@@ -46,7 +46,7 @@ def test_vertical_wall_tables_keep_every_invariant(name):
 
 
 def _known_horizontal_break(v) -> bool:
-    """Modes 2-4 of the equivalent-rectangle method rise with fill up to half fill (#6295)."""
+    """Modes 2-4 of the equivalent-rectangle method rise with fill below half fill (#6295)."""
     return (v.invariant in {f"T{i}_s non-increasing in fill" for i in (2, 3, 4)}
             and all(c["fill"] <= 0.5 for c in v.cells))
 
@@ -60,6 +60,18 @@ def test_horizontal_cylinder_breaks_have_a_known_cause():
     # The first mode keeps every invariant, at every fill.
     assert report.counts()["T1_s non-increasing in fill"] == 0
     assert report.counts()["T1 > T2 > T3 > T4"] == 0
+
+
+def test_mode_2_stops_rising_one_interval_before_half_fill():
+    # README "Why the horizontal cylinder breaks": in 0.4875 -> 0.5 the width b_s barely
+    # grows, so T2 (n = 3) falls while T3 and T4 still rise. T scales with sqrt(D).
+    for D in (1.0, 2.0, 37.0, 200.0):
+        a, b = (sl.horizontal_cylinder_cell(D, f) for f in (0.4875, 0.5))
+        assert b["T2_s"] < a["T2_s"]
+        assert b["T3_s"] > a["T3_s"] and b["T4_s"] > a["T4_s"]
+    a, b = (sl.horizontal_cylinder_cell(2.0, f)["T2_s"] for f in (0.4875, 0.5))
+    assert a == pytest.approx(0.924836227605, rel=1e-11, abs=0)
+    assert b == pytest.approx(0.924834120710, rel=1e-11, abs=0)
 
 
 # Hand calculations (README, section "Hand checks"), to 7 figures.
@@ -188,3 +200,56 @@ def test_summary_matches_a_rebuild():
     r = sl.lookup_period(tables["upright_cylinder"], ["T1_s"], D=37.0, h=12.3)
     assert r.values["T1_s"] == pytest.approx(sl.upright_cylinder_cell(37.0, 12.3)["T1_s"],
                                              rel=1e-3)
+
+
+BOOLS = [True, False, np.bool_(True), np.bool_(False)]
+
+
+@pytest.mark.parametrize("cell,args", [
+    (sl.rectangular_cell, (10.0, 5.0)),
+    (sl.upright_cylinder_cell, (10.0, 5.0)),
+    (sl.horizontal_cylinder_cell, (10.0, 0.5)),
+])
+@pytest.mark.parametrize("flag", BOOLS)
+def test_cells_refuse_a_boolean_input(cell, args, flag):
+    # float(True) is 1.0, so a bool would otherwise give a 1 m tank or a full fill.
+    for i in range(2):
+        a = list(args)
+        a[i] = flag
+        with pytest.raises(TypeError, match="must be a real scalar"):
+            cell(*a)
+    with pytest.raises(TypeError, match="must be a real scalar"):
+        cell(*args, g=flag)
+    # The valid NumPy scalars still give the float result.
+    assert cell(np.int32(args[0]), np.float64(args[1])) == cell(*args)
+
+
+@pytest.mark.parametrize("flag", BOOLS)
+def test_grid_overrides_refuse_a_boolean_node(flag):
+    with pytest.raises(TypeError, match="must be a real scalar"):
+        sl.build_table("rectangular", {"L": [flag, 10.0], "h": [1.0]}, refine=False)
+    t = sl.build_table("rectangular", {"L": [np.int32(1), np.int64(10)], "h": [np.int32(1)]},
+                       refine=False)
+    assert t.axes["L"] == [1.0, 10.0] and all(type(x) is float for x in t.axes["L"])
+
+
+@pytest.mark.parametrize("flag", BOOLS)
+def test_lookup_period_refuses_a_boolean_input(flag):
+    t = _small("rectangular")
+    with pytest.raises(TypeError, match="must be a real scalar"):
+        sl.lookup_period(t, L=flag, h=1.0)
+    with pytest.raises(TypeError, match="must be a real scalar"):
+        sl.lookup_period(t, L=10.0, h=flag)
+    ok = sl.lookup_period(t, L=np.int32(1), h=np.int32(1))
+    assert ok.trusted and ok.values["T1_s"] == _row(t, {"L": 1.0, "h": 1.0})["T1_s"]
+
+
+def test_unusual_inputs_none_string_and_empty_axis():
+    t = _small("rectangular")
+    for bad in (None, "10"):
+        with pytest.raises(TypeError, match="must be a real scalar"):
+            sl.lookup_period(t, L=bad, h=1.0)
+        with pytest.raises(TypeError, match="must be a real scalar"):
+            sl.rectangular_cell(bad, 1.0)
+    with pytest.raises(ValueError, match="no nodes"):
+        sl.build_table("rectangular", {"L": [], "h": [1.0]}, refine=False)

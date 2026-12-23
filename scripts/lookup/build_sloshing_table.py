@@ -71,6 +71,8 @@ def _timing(name, table, n=2000, seed=193):
         "points": n,
         "lookup_us": t_lookup * 1e6,
         "direct_call_us": t_direct * 1e6,
+        # Upper median (sorted entry n // 2, entry 1000 of 2,000) and p99 by
+        # sorted entry int(0.99 (n - 1)); no averaging of neighbouring entries.
         "rel_error_T1_median": errs[len(errs) // 2],
         "rel_error_T1_p99": errs[int(0.99 * (len(errs) - 1))],
         "rel_error_T1_max": errs[-1],

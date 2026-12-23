@@ -58,6 +58,7 @@ from __future__ import annotations
 import math
 from typing import Mapping, Optional, Sequence
 
+from digitalmodel.common.validate import real
 from digitalmodel.hydrodynamics.sloshing import (
     G_STD,
     OVAL_FILL_LIMITS,
@@ -123,9 +124,13 @@ _TABLE_AXES = {
 }
 
 
-def _f(x) -> float:
-    """Plain float of an axis value (NumPy scalars included)."""
-    return float(x)
+def _f(name: str, x) -> float:
+    """Plain float of a real scalar, NumPy scalars included.
+
+    A bool, ``numpy.bool_``, string or None raises ``TypeError`` before any
+    conversion: ``float(True)`` is 1.0 and would otherwise pass as a 1 m tank.
+    """
+    return real(name, x)
 
 
 def _periods(values: Sequence[float]) -> dict:
@@ -142,7 +147,7 @@ def _bounds(ks: Sequence[float], h: float, g: float) -> dict:
 
 def rectangular_cell(L: float, h: float, *, g: float = G) -> dict:
     """One cell of the rectangular table: tank length ``L`` and fill depth ``h`` (m)."""
-    L, h, g = _f(L), _f(h), _f(g)
+    L, h, g = _f("L", L), _f("h", h), _f("g", g)
     periods = rectangular_tank_periods(L, h, MODES, g)
     row = _periods(periods)
     ks = [(2 * i - 1) * math.pi / L for i in range(1, MODES + 1)]
@@ -160,7 +165,7 @@ def upright_cylinder_cell(D: float, h: float, *, g: float = G) -> dict:
     ``Tc_api650_s`` is the API 650 Annex E convective period at the same D and
     H = h; it uses standard gravity inside its constants whatever ``g`` is.
     """
-    D, h, g = _f(D), _f(h), _f(g)
+    D, h, g = _f("D", D), _f("h", h), _f("g", g)
     periods = cylindrical_tank_periods(D, h, MODES, g)
     row = _periods(periods)
     ks = [eps / (D / 2.0) for eps in _BESSEL_J1_PRIME_ROOTS[:MODES]]
@@ -175,7 +180,7 @@ def upright_cylinder_cell(D: float, h: float, *, g: float = G) -> dict:
 
 def horizontal_cylinder_cell(D: float, fill: float, *, g: float = G) -> dict:
     """One cell of the horizontal-cylinder table: diameter ``D`` (m), fill = depth / D."""
-    D, fill, g = _f(D), _f(fill), _f(g)
+    D, fill, g = _f("D", D), _f("fill", fill), _f("g", g)
     periods = horizontal_cylinder_periods(D, fill, MODES, g)
     row = _periods(periods)
     row["h_m"] = fill * D
@@ -202,7 +207,13 @@ def _grid(name: str, overrides: Optional[Mapping[str, Sequence[float]]] = None) 
     def default(a):
         return AXES["D_horizontal"] if (name, a) == ("horizontal_cylinder", "D") else AXES[a]
 
-    return {a: list(over.get(a, default(a))) for a in _TABLE_AXES[name]}
+    out = {}
+    for a in _TABLE_AXES[name]:
+        nodes = [_f(f"{a} node", x) for x in over.get(a, default(a))]
+        if not nodes:
+            raise ValueError(f"axis {a!r} has no nodes")
+        out[a] = nodes
+    return out
 
 
 def build_table(
@@ -298,13 +309,14 @@ def lookup_period(table: Table, outputs: Optional[Sequence[str]] = None,
                   **point: float) -> LookupResult:
     """:func:`digitalmodel.lookup.lookup` that names a missing or non-finite input.
 
-    NumPy scalars are accepted; the point is converted to plain floats.
+    NumPy scalars are accepted; the point is converted to plain floats. A bool,
+    string or None raises ``TypeError``.
     """
     clean = {}
     for a in table.inputs:
         if a not in point:
             raise KeyError(f"point lacks swept input {a!r}; the table needs {table.inputs}")
-        v = float(point[a])
+        v = _f(a, point[a])
         if not math.isfinite(v):
             raise ValueError(f"{a} must be finite, got {point[a]!r}")
         clean[a] = v
