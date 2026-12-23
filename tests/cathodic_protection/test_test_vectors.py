@@ -598,7 +598,8 @@ class TestVectorFiles:
                      '    assert pyfuncitem.module.VECTORS["equivalent_radius_1"]\n', "",
                      id="hook"),
         # Round 7 review: a fixture's asyncio task reads it while a passing test runs the loop.
-        pytest.param("import asyncio\nimport pytest\n\n\n@pytest.fixture\ndef loop(request):\n"
+        pytest.param("import asyncio\nimport pytest\n\n\n"
+                     "@pytest.fixture\ndef loop(request):\n"
                      "    loop = asyncio.new_event_loop()\n\n    async def background():\n"
                      '        assert request.module.VECTORS["equivalent_radius_1"]\n\n'
                      "    task = loop.create_task(background())\n    yield loop\n"
