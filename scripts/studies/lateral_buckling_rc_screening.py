@@ -128,7 +128,7 @@ def compare(rc_rows: list[dict], pipe: RCPipe | None = None,
 
 
 def read_rc_table(path: Path) -> list[dict]:
-    with path.open(newline="") as fh:
+    with path.open(newline="", encoding="utf-8") as fh:
         return list(csv.DictReader(fh))
 
 
@@ -137,7 +137,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--out", type=Path, default=DEFAULT_DIR)
     args = ap.parse_args(argv)
     rows = compare(read_rc_table(args.out / "rc_length_table.csv"))
-    with (args.out / "screening_benchmark.csv").open("w", newline="") as fh:
+    with (args.out / "screening_benchmark.csv").open("w", newline="", encoding="utf-8") as fh:
         w = csv.DictWriter(fh, fieldnames=list(rows[0]))
         w.writeheader()
         for r in rows:

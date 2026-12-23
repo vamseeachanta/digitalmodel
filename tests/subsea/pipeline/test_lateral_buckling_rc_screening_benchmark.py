@@ -72,7 +72,7 @@ def _case(name):
 
 
 def _rc_rows():
-    with (DOC_DIR / "rc_length_table.csv").open(newline="") as fh:
+    with (DOC_DIR / "rc_length_table.csv").open(newline="", encoding="utf-8") as fh:
         return list(csv.DictReader(fh))
 
 
@@ -136,7 +136,7 @@ def test_governing_mode_bounds_every_rc_row():
 
 def test_committed_benchmark_csv_is_current():
     rows = screening.compare(_rc_rows())
-    with (DOC_DIR / "screening_benchmark.csv").open(newline="") as fh:
+    with (DOC_DIR / "screening_benchmark.csv").open(newline="", encoding="utf-8") as fh:
         saved = list(csv.DictReader(fh))
     assert len(saved) == len(rows)
     for got, ref in zip(rows, saved):
@@ -180,7 +180,7 @@ STATUSES = {"values_entered", "trend_only", "not_established"}
 
 
 def test_published_register_entries_are_sourced():
-    reg = yaml.safe_load((DOC_DIR / "published_rc_cases.yaml").read_text())
+    reg = yaml.safe_load((DOC_DIR / "published_rc_cases.yaml").read_text(encoding="utf-8"))
     assert reg["schema_version"] == 1
     ids = [s["id"] for s in reg["sources"]]
     assert len(ids) == len(set(ids))
@@ -200,7 +200,7 @@ def test_published_register_entries_are_sourced():
 def test_issue_post_values_are_trend_only():
     """The issue's source values (1.696 at 20 m, 0.880 at 40 m, 0.882 at 60 m)
     stay a trend comparison: their inputs are not published."""
-    reg = yaml.safe_load((DOC_DIR / "published_rc_cases.yaml").read_text())
+    reg = yaml.safe_load((DOC_DIR / "published_rc_cases.yaml").read_text(encoding="utf-8"))
     post = next(s for s in reg["sources"] if s["id"] == "issue-5841-post")
     assert post["status"] == "trend_only"
     vals = {v["rc_length_m"]: v["value"] for v in post["values"]}
