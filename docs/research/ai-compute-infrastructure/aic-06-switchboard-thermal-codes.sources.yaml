@@ -187,3 +187,23 @@ sources:
   citation: What is the altitude derating of Blokset and Prisma panels? Schneider Electric FAQ FA279668.
   url: https://www.se.com/ae/en/faqs/FA279668/
   status: located_not_read
+- id: W41
+  citation: UL 891 Standard for Switchboards, 12th edition, 19 July 2019 (revised 21 March 2025). UL Standards & Engagement
+    product page, scope 1.1 (switchboards nominally rated 1000 V or less), 1.4 and 1.5 (no short-time current ratings).
+  url: https://www.shopulstandards.com/ProductDetail.aspx?productId=UL891_12_S_20190719
+  status: read
+- id: W42
+  citation: Novak and Klimes, medium-voltage busbar compartment thermal model against temperature-rise tests. Case Studies
+    in Thermal Engineering, 2025 (journal record; average RMSE of about 2.8 degC as reported by the PR 5866 reviewer).
+  url: https://www.sciencedirect.com/science/article/pii/S2214157X25012511
+  status: located_not_read
+- id: W43
+  citation: IEC 61439-2:2020, edition 3.0, 22 July 2020. IEC webstore record; replaces the 2011 second edition and adds
+    temperature-rise verification above 1600 A, natural cooling, by comparison with a reference design and calculation.
+  url: https://webstore.iec.ch/en/publication/30043
+  status: read
+- id: W44
+  citation: ANSI/NEMA PB 2.1-2023, General instructions for proper handling, installation, operation and maintenance of
+    deadfront distribution switchboards rated 1000 V or less. ANSI webstore record.
+  url: https://webstore.ansi.org/standards/nema/ansinemapb2023-2511354
+  status: located_not_read

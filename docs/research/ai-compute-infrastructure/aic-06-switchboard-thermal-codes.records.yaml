@@ -67,13 +67,22 @@ provisions:
   sources: [W1, W2, W4]
   confirmation: confirmed (3 partitions and 50 %); the 2022 figure of 5 is assumed until the clean 2022 text is read
 - id: P08
-  standard: IEC 61439-2:2021 (per BEAMA)
-  clause: verification above 1600 A (BEAMA 6.9.4.1.3)
-  provision: Above 1600 A, test or a combination of test, reference design and TR 60890 calculation with measured losses of circuits above 1600 A.
-  value: 1600 A threshold
+  standard: IEC 61439-2:2020 (international edition 3.0); adopted as BS EN IEC 61439-2:2021, which BEAMA W2 cites
+  clause: verification above 1600 A with natural cooling (BEAMA W2 6.9.4.1.3)
+  provision: >-
+    Above 1600 A, an assembly with natural cooling may be verified by a combination of test, comparison with a
+    reference design and IEC TR 60890 calculation only when all of these hold: same manufacturer and same generic
+    design and construction as the reference; rated current InA and group rated current Ing not higher than the
+    reference (no uprating); every circuit with group rated current above 1600 A verified by test or comparison with
+    a reference design; power loss of those circuits, including main and distribution busbars, measured in the
+    reference temperature-rise test; circuits of the same general type. Calculation alone stays limited to 1600 A
+    (P03). Ordinary derivation from a tested reference design (10.10.3) has no current ceiling (W1 Fig. 7.2).
+  value: 1600 A threshold; route not available for actively cooled assemblies or for a rating above the reference
   level: L4
-  sources: [W2, W3]
-  confirmation: confirmed (W3 gives the 2011 rule that above 1600 A requires test or derivation; W2 gives the 2021 combined route)
+  sources: [W2, W43, W1]
+  confirmation: >-
+    confirmed for the 2020 combined route (W2 conditions, W43 change list); W3 predates the combined route and gives
+    only the 2011 rule that above 1600 A requires test or derivation, so it does not independently confirm the route
 - id: P09
   standard: IEC TR 60890:2022
   clause: Clause 4
@@ -109,8 +118,12 @@ provisions:
 - id: P13
   standard: IEC 61439-1
   clause: Table 6
-  provision: Terminals for external insulated conductors.
-  value: 70 K rise
+  provision: >-
+    Terminals for external insulated conductors. Where the terminals of a built-in component are also the terminals
+    for external insulated conductors, the lower of the corresponding limits applies: the lower of the component
+    manufacturer's maximum rise and 70 K; without manufacturer's instructions, the built-in component product
+    standard limit, not exceeding 70 K (Table 6 note b, as reproduced in W1 Table 7.1).
+  value: 70 K rise as a ceiling; lower where the component or product-standard limit is lower
   level: L3
   sources: [W1, W39, W6]
   confirmation: confirmed (2011 edition basis)
@@ -132,9 +145,13 @@ provisions:
   confirmation: confirmed (2011 edition basis)
 - id: P16
   standard: IEC 61439-1
-  clause: Table 6 note g and note 1
-  provision: Ceiling for bare copper busbars and conductors (annealing).
-  value: 105 K rise
+  clause: Table 6 busbar row, note f, note g and note 1
+  provision: >-
+    Busbars and conductors are limited by the mechanical strength of the conducting material, the possible effect on
+    adjacent equipment, the permissible temperature limit of the insulating material in contact with the conductor,
+    the effect of conductor temperature on the apparatus connected to it and, for plug-in contacts, the contact
+    material and surface treatment. Assuming all these are met, bare copper shall not exceed 105 K (annealing, note 1).
+  value: 105 K rise ceiling for bare copper, subject to the other limits
   level: L3
   sources: [W1, W39]
   confirmation: confirmed (2011 edition basis)
@@ -217,7 +234,11 @@ provisions:
   value: 65 K rise over 40 degC ambient
   level: L3
   sources: [W14, W10]
-  confirmation: confirmed as manufacturer practice under UL 891 (W14 names UL 891; W10 gives 65 K as the general ANSI/NEMA figure). Field-terminal and branch-bus limits not confirmed; assumed.
+  confirmation: >-
+    confirmed as manufacturer practice under UL 891 for Siemens plated bus (W14 p. 10, tin-finished aluminium or
+    silver-finished copper, 65 K over 40 degC; W10 gives 65 K as the general ANSI/NEMA figure). A UL 891 limit for
+    unplated joints is not established; the 30 K unplated limit belongs to IEEE C37.20.x switchgear (W8, W9).
+    Field-terminal and branch-bus limits not confirmed; assumed.
 - id: P27
   standard: UL 891
   clause: bus sizing alternative
@@ -237,11 +258,14 @@ provisions:
 - id: P29
   standard: UL 891 / NEMA PB 2
   clause: scope
-  provision: Voltage and current range of deadfront switchboards.
-  value: up to 600 V (PB 2.1-2023 extends to 1000 V), up to 6000 A
+  provision: Voltage range of deadfront switchboards; current range of products.
+  value: >-
+    UL 891 ed. 12 scope 1.1, switchboards nominally rated 1000 V or less (an 800 V board is in scope); 1.5 excludes
+    short-time current ratings. PB 2.1-2023 also covers 1000 V or less. The 6000 A figure in W16 describes a product
+    range, not a UL 891 current cap.
   level: L4
-  sources: [W16, W19]
-  confirmation: assumed (one source read, W16; W19 NEMA scope seen only in search listings); 1000 V edition note assumed
+  sources: [W41, W44, W16, W19]
+  confirmation: confirmed for 1000 V in UL 891 (W41); PB 2.1-2023 1000 V assumed (W44 record not opened); no UL 891 current cap established
 - id: P30
   standard: UL 1558 with IEEE C37.20.1 and ANSI C37.51
   clause: scope
@@ -305,7 +329,9 @@ provisions:
   value: 3000 m kd 1.14, Ie factor 0.93; 4000 m 1.29, 0.88; 5000 m 1.48, 0.82
   level: L4
   sources: [W21]
-  confirmation: assumed for the current factor (one manufacturer derivation); the 0.93 is reproduced by the computed sqrt(70/80) = 0.935
+  confirmation: >-
+    assumed for the current factor (one manufacturer estimate); ABB tabulates 0.93, while the computed sqrt(70/80) =
+    0.935414 rounds to 0.94, so the tabulated value is kept as given
 - id: P38
   standard: IEC 61439-2 practice (Schneider panels)
   clause: altitude above 2000 m
@@ -351,8 +377,11 @@ ampacity_records:
   sources: [W25]
   level: L3
 - id: A08
-  item: E-Cu bar 30 x 10 mm, DIN 43671, 35 degC air, 65 degC bar
-  values: 573 A; factor 1.29 for an 85 degC bar; plus 6 to 10 % for enclosed IP54 emissivity (Rittal claim)
+  item: E-Cu bar 30 x 10 mm (299 mm2 as tabulated by W7), DIN 43671, 35 degC air, 65 degC bar
+  values: >-
+    573 A AC for uncoated (bare) bar; 676 A in the coated AC column; factor 1.29 for an 85 degC bar; Rittal states
+    6 to 10 % above the uncoated DIN 43671 values in IP54 enclosures (vendor claim). Density 573 / (299 / 645.16) =
+    1236.38 A/in2, about 1240 (computed). Worked example 573 x 1.29 x 1.08 = 798.30 A, about 800 A (computed).
   sources: [W7]
   level: L3
 loss_records:

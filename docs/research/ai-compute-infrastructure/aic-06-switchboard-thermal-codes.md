@@ -7,14 +7,14 @@ Sources: `aic-06-switchboard-thermal-codes.sources.yaml`. Provision table: `aic-
 
 Low-voltage switchboards in an AI data hall are thermally governed by temperature-rise limits, not by current density. The IEC and North American code families set similar limits on different bases.
 
-- **IEC 61439-1/-2.** Temperature rise is verified by test, by derivation from a tested reference design, or by calculation [W1, W2]. Calculation is limited to 630 A for the single-compartment power-loss method and to 1600 A for the IEC TR 60890 method [W1, W2, W3, W5]. Above 1600 A, the 2021 edition of Part 2 allows test, or test combined with a reference design and calculation using measured losses [W2].
-- **IEC limits.** The limits are rises above a 35 °C daily-average ambient: 70 K at terminals for external insulated conductors; 30 K or 40 K at accessible enclosures; and a 105 K ceiling for bare copper busbars [W1, W39].
-- **North American limits.** Switchgear (IEEE C37.20.1 and C37.20.2) and switchboards (UL 891) work to a 40 °C ambient. Plated bus joints may reach 105 °C total, that is 65 K rise. Unplated joints are held to 70 °C total, that is 30 K rise [W8, W9, W11, W14]. UL 891 also permits sizing by density instead: 1000 A/in² for copper and 750 A/in² for aluminium [W14, W15].
+- **IEC 61439-1/-2.** Temperature rise is verified by test, by derivation from a tested reference design, or by calculation [W1, W2]. Calculation is limited to 630 A for the single-compartment power-loss method and to 1600 A for the IEC TR 60890 method [W1, W2, W3, W5]. Above 1600 A, IEC 61439-2:2020 (adopted as BS EN IEC 61439-2:2021) adds a combined route of test, comparison with a reference design and calculation. It applies only to naturally cooled assemblies from the same manufacturer and design, at ratings not higher than the tested reference, with measured losses of the circuits above 1600 A, buses included [W2, W43].
+- **IEC limits.** The limits are rises above a 35 °C daily-average ambient: 70 K as a ceiling at terminals for external insulated conductors, lowered to the component maker's limit, or failing that the product-standard limit, where a built-in component terminal also takes the external conductor; 30 K or 40 K at accessible enclosures; and a 105 K ceiling for bare copper busbars, subject to the material, adjacent-equipment and insulation limits [W1, W39].
+- **North American limits.** Switchgear (IEEE C37.20.1 and C37.20.2) and switchboards (UL 891) work to a 40 °C ambient. In IEEE switchgear, plated bus joints may reach 105 °C total (65 K rise) and unplated joints are held to 70 °C total (30 K rise) [W8, W9, W11]. Siemens sizes its plated UL 891 switchboard bus to 65 K over 40 °C [W14]; a UL 891 unplated-joint limit is not established, because the UL 891 temperature table was not read. Bus may optionally be sized by density instead: 1000 A/in² for copper and 750 A/in² for aluminium [W14, W15].
 - **What drives the design at AI loads.** Free-air ampacity tables overstate enclosed ratings. A 1/2 x 6 in copper bar carries 3650 A at 65 K in free air [W24], but only 2000 A at 59.7 K in a metal-clad enclosure [W10].
 - **Losses.** At 60 Hz the skin effect raises the AC resistance of a thick bar by 1.36 to 1.72 times [W24]. Harmonics shorten the skin depth further. The skin depth of copper falls from 9.35 mm at 50 Hz to 4.18 mm at 250 Hz (computed).
-- **Equipment class for AI halls.** 4000 to 6000 A main buses are beyond the 1600 A calculation limit, so they are rated by test [W2, W3].
-- **Ambient, altitude and enclosure.** Ambient, altitude and IP rating each cut the rating by a few per cent to about 10 %. These factors are listed in the tables below.
-- **Model choice.** A thermal-network model reproduces measured temperatures to within about 2 to 5 K in published work [W34, W35]. CFD adds the air-flow field but has few public validation data sets [W32, W33].
+- **Equipment class for AI halls.** 4000 to 6000 A main buses are beyond the 1600 A calculation limit. They are rated by test, by derivation from a tested reference design, or, with natural cooling and no uprating, by the 2020 combined route [W1, W2, W43].
+- **Ambient, altitude and enclosure.** Ambient and altitude each cut the rating by a few per cent to about 10 % in the cases tabulated below. IP rating also reduces dissipation, but no general percentage ceiling is established [W1, W5].
+- **Model choice.** Published thermal-network models for LV assemblies deviate from measurement by +4.4 K / −3.5 K [W35]. A steady one-dimensional busbar model agrees within about 2 °C [W34], and a 2025 MV compartment study reports about 2.8 °C average RMSE [W42]. CFD adds the air-flow field but has few public validation data sets [W32, W33].
 - **Arc flash.** IEEE 1584-2018 now covers 208 V to 15 kV, with five electrode configurations and an enclosure-size correction [W27, W28].
 
 The rest of the note gives the provisions with clause numbers and sources, the engineering and economic views, a comparison of calculation, network and CFD methods, and open questions.
@@ -30,7 +30,7 @@ The rest of the note gives the provisions with clause numbers and sources, the e
 | P05 | Conductor size in calculation routes | 10.10.4.2/.3 | 125 % of circuit current | W1, W2 | L3 | confirmed |
 | P06 | Natural ventilation openings | 10.10.4.3; TR 60890 Cl. 4 | outlet ≥ 1.1 × inlet | W1, W4 | L3 | confirmed |
 | P07 | Horizontal partitions | 10.10.4.3; TR 60890 Cl. 4 | ≤ 3 partitions, ≥ 50 % open | W1, W2, W4 | L3 | confirmed |
-| P08 | Above 1600 A | IEC 61439-2:2021 per BEAMA 6.9.4.1.3 | test, or test + reference + calculation | W2, W3 | L4 | confirmed |
+| P08 | Above 1600 A, natural cooling | IEC 61439-2:2020 (BS EN IEC 61439-2:2021, BEAMA 6.9.4.1.3) | test, derivation, or test + reference + calculation with no uprating | W2, W43, W1 | L4 | confirmed |
 
 Table 1. IEC 61439 temperature-rise verification routes. All clause numbers are from the 2011 edition of Part 1 as cited by the sources.
 
@@ -41,6 +41,15 @@ Table 1. IEC 61439 temperature-rise verification routes. All clause numbers are 
   - the same or better cooling;
   - the same or less internal separation;
   - the same or lower power loss [W1].
+
+  ABB's route chart (W1 Fig. 7.2) sets no current ceiling on comparison with a tested reference design.
+- **Combined route above 1600 A (P08).** IEC 61439-2:2020 adds this route for naturally cooled assemblies only [W2, W43]. All of these conditions apply [W2]:
+  - same manufacturer and the same generic design and construction as the reference;
+  - rated current InA and group rated currents not higher than the reference, so the route gives no uprating;
+  - every circuit above 1600 A verified by test or by comparison with a reference design;
+  - the reference losses of those circuits, main and distribution busbars included, measured in its temperature-rise test.
+
+  A 2500 A naturally cooled variant of a 2000 A tested reference therefore cannot be verified by this route or by calculation alone. It needs a test. Calculation alone (TR 60890) stays limited to 1600 A. W3 predates the 2020 route and does not confirm it.
 - **Derivation by scaling.** A single-lamination bar may take 50 % of a tested double-lamination rating [W2]. Test results may be scaled to daily-average ambients from 20 °C to 50 °C [W2].
 - **Power-loss method (10.10.4.2).** The total loss is compared with the dissipation capability of the enclosure. For a 55 °C device rating, the enclosure data are taken at a 20 K top-of-enclosure rise [W2].
 - **IEC TR 60890 (10.10.4.3).** The method gives the air temperature rise at mid-height and at the top from:
@@ -60,16 +69,18 @@ Table 1. IEC 61439 temperature-rise verification routes. All clause numbers are 
 
 | ID | Part | IEC 61439-1 Table 6 (35 °C basis) | IEEE C37.20.x / UL 891 (40 °C basis) | Sources |
 |---|---|---|---|---|
-| P13 | Terminals for external insulated conductors | 70 K | 45 K plated cable connection (90 °C cable), 30 K unplated (C37.20.2) | W1, W39, W9, W13 |
-| P16, P20, P21 | Bus and joints | 105 K ceiling for bare copper; otherwise set by the manufacturer | plated 65 K / 105 °C total; unplated 30 K / 70 °C total | W1, W39, W8, W9, W11 |
-| P26 | Switchboard bus (UL 891) | n/a | 65 K over 40 °C (manufacturer practice) | W14, W10 |
+| P13 | Terminals for external insulated conductors | 70 K ceiling; lower of component limit and 70 K where a built-in component terminal also takes the external conductor | 45 K plated cable connection (90 °C cable), 30 K unplated (C37.20.2) | W1, W39, W9, W13 |
+| P16, P20, P21 | Bus and joints | 105 K ceiling for bare copper, subject to the material, adjacent-equipment and insulation limits; otherwise set by the manufacturer | C37.20.x: plated 65 K / 105 °C total; unplated 30 K / 70 °C total | W1, W39, W8, W9, W11 |
+| P26 | Switchboard bus (UL 891) | n/a | 65 K over 40 °C for plated bus (manufacturer practice); unplated-joint limit not established | W14, W10 |
 | P14 | Manual operating means | metal 15 K, insulating 25 K (+25 K if inside) | not established | W1, W39 |
 | P15 | Accessible enclosure | metal 30 K, insulating 40 K (+10 K if not touched) | not established | W1, W39 |
 | P17 | Ambient | 35 °C daily average, 40 °C peak, ≤ 2000 m | 40 °C, ≤ 1000 m (MV) | W1, W2, W20 |
 
 Table 2. Temperature-rise limits compared. The IEC values are 2011-edition values. Whether IEC 61439-1:2020 changed them is not established, because the 2020 text was not read.
 
-- **Two-basis comparison (computed).** The IEC terminal limit gives 35 + 70 = 105 °C. The C37.20.2 plated cable-connection limit gives 40 + 45 = 85 °C. The two bases differ by 5 K of ambient, so a limit cannot be carried across without re-basing.
+- **Lower-of terminal rule.** Where a built-in component terminal also takes the external insulated conductor, the limit is the lower of the component maker's limit and 70 K. Without the maker's figure it is the product-standard limit, not above 70 K [W1 Table 7.1 note b]. Example (computed): a component limited to 60 K, measured at a 65 K rise in a 35 °C ambient, reaches 100 °C against a ceiling of 35 + 60 = 95 °C, so it fails although it is below 105 °C.
+- **Busbar limits.** The 105 K bare-copper ceiling applies only when the other busbar-row limits are met: mechanical strength of the conducting material, possible effect on adjacent equipment, the permissible temperature of insulating material in contact, the effect on connected apparatus and, for plug-in contacts, the contact surface [W1 Table 7.1, note g].
+- **Two-basis comparison (computed).** The IEC terminal limit gives at most 35 + 70 = 105 °C. The C37.20.2 plated cable-connection limit gives 40 + 45 = 85 °C. The two bases differ by 5 K of ambient, so a limit cannot be carried across without re-basing.
 - **Ambient above 35 °C (IEC).** Each rise limit is cut by the excess ambient so that ambient plus rise stays constant [W1, W39]. Below 35 °C the same adjustment needs agreement between user and manufacturer [W1].
 - **C37.20.1 Table 4 (1993 interpretation).** A joint with one plated and one unplated face takes the lower, unplated limit [W8].
 - **C37.20.2-2022.** The cable-compartment air requirement, an implied 65 °C, was deleted [W12, W13].
@@ -78,9 +89,10 @@ Table 2. Temperature-rise limits compared. The IEC values are 2011-edition value
 ## 3. Findings: switchgear and switchboard classes (L4)
 
 - **UL 891 switchboards** (with NEMA PB 2):
-  - up to 600 V and 6000 A [W16, W19];
+  - nominally rated 1000 V or less (UL 891 ed. 12, 1.1), so an 800 V board is in scope; PB 2.1-2023 also covers 1000 V or less [W41, W44];
+  - no current cap is established in UL 891; W16's 6000 A describes a product range [W16];
   - group-mounted UL 489 or UL 1066 breakers [W16, W17];
-  - 3-cycle withstand with no short-time rating [W16, W17];
+  - 3-cycle withstand; UL 891 does not cover short-time current ratings (1.5) [W16, W17, W41];
   - tapered through-bus is standard [W14].
 - **UL 1558 switchgear** (with IEEE C37.20.1 and ANSI C37.51 conformance tests):
   - draw-out UL 1066 power breakers only [W17];
@@ -100,15 +112,16 @@ Table 2. Temperature-rise limits compared. The IEC values are 2011-edition value
 | A05 | Cu 1/4 x 4 in in metal-clad gear | enclosed, tested | 1200 A at 60 K | 1200 | W10 |
 | A06 | Al 6101-T61 channel 4 x 4 x 0.25 in (3.781 in²) | free air, e = 0.35, 40 °C | 2276 A AC at 30 K | 602 | W25 |
 | A07 | Al 6101-T61 channel 6 x 6 x 0.375 in (8.6 in²) | free air | 4760 A AC at 30 K (+30 % at 50 K) | 553 | W25 |
-| A08 | E-Cu 30 x 10 mm | DIN 43671, 35 °C air, 65 °C bar | 573 A | 1240 (computed, 0.465 in²) | W7 |
+| A08 | E-Cu 30 x 10 mm (299 mm², 0.46345 in²) | DIN 43671, uncoated, 35 °C air, 65 °C bar | 573 A (coated column 676 A) | 1236, about 1240 (computed, 299 mm²) | W7 |
 
 Table 3. Busbar ampacity examples. Free-air values are for a single bar on edge, with no external magnetic influence.
 
 - **Enclosure effect.** The same 1/2 x 6 in bar carries 3650 A at 65 K in free air [W24]. In metal-clad gear it was tested at 2000 A for 59.7 K [W10]. That is a ratio of 0.55 (computed). The density rule therefore does not reproduce enclosed behaviour; Powell measured about 60 K at current densities of 500 to 1200 A/in² [W10].
 - **Recommended design rise.** CDA recommends designing for a 30 K rise or less for energy efficiency, and advises against rises above 65 K [W23].
-- **Plating.** Plating doubles the allowed joint rise, from 30 K to 65 K. Siemens states that bus sized for unplated joints needs about double the material [W9]. Tin is consumed by intermetallic growth with time and temperature. Silver tarnishes in H2S environments [W9, W11].
+- **Plating.** In IEEE switchgear, plating raises the allowed joint rise from 30 K to 65 K, a ratio of 65 / 30 = 2.17 (computed). Siemens states that bus sized for the 30 K unplated limit needs about double the material of bus sized for the 65 K plated limit [W9]. That comparison rests on the change in allowed rise. At a fixed rise limit with equal length, current, resistivity and cooling, halving the area doubles the bar loss I²ρL/A, so plating alone does not halve the copper. Tin is consumed by intermetallic growth with time and temperature. Silver tarnishes in H2S environments [W9, W11].
 - **Aluminium.** Aluminium bus is 55 % to 61 % IACS grade 1350 or 6101 [W6]. For equal resistance it needs 1.64 to 1.82 times the copper area (computed as 1/0.61 and 1/0.55). Bare aluminium has a temperature limit about 30 K lower than coated aluminium [W6]. That is one blog source, so it is assumed.
-- **Emissivity.** Ampacity rises with surface emissivity [W23, W24]. In IP54 enclosures, Rittal claims 6 % to 10 % more current than the DIN 43671 values for painted bar [W7]. This is a vendor claim.
+- **Emissivity.** Ampacity rises with surface emissivity [W23, W24]. W7 gives 573 A for the uncoated 30 x 10 mm bar and 676 A in its coated AC column. In IP54 enclosures, Rittal claims 6 % to 10 % more current than the uncoated DIN 43671 values [W7]. This is a vendor claim.
+- **A08 worked example (computed).** 573 A × 1.29 (85 °C bar) × 1.08 (mid-range enclosure allowance) = 798.30 A, about 800 A. The density uses W7's 299 mm²: 299 / 645.16 = 0.46345 in², and 573 / 0.46345 = 1236.38 A/in², about 1240.
 
 ## 5. Findings: derating for ambient, altitude and IP rating (L4)
 
@@ -155,7 +168,7 @@ Table 6. Computed skin depths.
 - **Harmonics.** At the 5th harmonic, two copper skin depths come to about 8.4 mm (computed from Table 6). Extra thickness beyond about 10 mm therefore carries little 5th or 7th harmonic current. The data-hall load is rectifier-fed, so its harmonic content is set by UPS and PSU front ends, and this matters for neutral and phase bars. The harmonic spectrum of AI racks is not established here; AIC-05 covers the power chain.
 - **Skin and proximity factors.** The AC/DC ratio S is the product of the skin factor and the proximity factor [W26]. CDA Table 1 gives 1.10 to 1.72 for thick bars at 60 Hz [W24]. The 6101 channel at 60 Hz has Rac/Rdc from 1.035 to 1.42 [W25].
 - **Eddy currents above 1600 A.** Above 1600 A, IEC 61439-2 adds requirements for eddy-current, proximity and skin losses, which is one reason the calculation route stops at 1600 A [W4].
-- **Data-hall DC buses.** 800 VDC and ±400 VDC buses avoid skin and harmonic loss in the bar. IEC TR 60890:2022 now covers DC to 3200 A [W4]. The DC busway practice for AI halls belongs to AIC-05.
+- **Data-hall DC buses.** Pure DC has no skin loss, so 800 VDC and ±400 VDC buses avoid most skin and harmonic loss in the bar. Rectifier ripple can still add some AC loss. IEC TR 60890:2022 now covers DC to 3200 A [W4]. The DC busway practice for AI halls belongs to AIC-05.
 
 ## 7. Findings: thermal monitoring (L3, L4)
 
@@ -184,14 +197,15 @@ Table 7. IEEE 1584-2018 values.
 |---|---|---|---|---|
 | IEC 61439 power-loss method (≤ 630 A) | device losses, enclosure dissipation curve | pass or fail on total loss | hours | none needed; enclosure curve by test per 10.10.4.2.2 [W2] |
 | IEC TR 60890 (≤ 1600 A AC) | dimensions, installation type, openings, partitions, losses | air rise at mid-height and top | hours | comparison tests summarised in TR Annex D Fig. D.1 [W4]; data not read |
-| Thermal network (lumped) | losses, convection and radiation coefficients, contact resistances | node temperatures | days | Plesca: within 2 °C of measured busbar temperatures [W34]; TU Dresden: +4.4 K / −3.5 K (search summary only) [W35] |
-| Coupled EM + CFD | 3D geometry, current, materials, emissivity | full field, hot spots | weeks | Szulborski et al.: LV switchgear at 630 A, "significantly similar" to measurement, no error band published [W32]; Yaman: point measurements against CFD [W33]; Novák and Klimeš: MV busbar compartment (not read) [W36] |
+| Thermal network (lumped) | losses, convection and radiation coefficients, contact resistances | node temperatures | days | TU Dresden networks for LV assemblies: +4.4 K / −3.5 K signed deviation from measurement (abstract) [W35] |
+| Steady 1-D busbar model | losses, contact resistances, heat-transfer coefficient | temperature along a bar | hours | Plesca: under 2 °C from measured busbar temperatures (one 1600 A terminal point differs by 2.1 °C) [W34] |
+| Coupled EM + CFD | 3D geometry, current, materials, emissivity | full field, hot spots | weeks | Szulborski et al.: LV switchgear at 630 A, "significantly similar" to measurement, no error band published [W32]; Yaman: point measurements against CFD [W33]; Novák and Klimeš (2025): MV busbar compartment, about 2.8 °C average RMSE (as reported by the reviewer; article not opened) [W42]; earlier thesis record [W36] |
 
-Table 8. Methods for switchboard thermal design.
+Table 8. Methods for switchboard thermal design. RMSE values and signed deviation ranges are different statistics and are not compared directly.
 
-- **Role of each method.** The code method is a design gate, not a temperature predictor. It gives only air temperature, and only for assemblies up to 1600 A [W4].
-- **Where the network model fits.** The thermal network fits the 1600 A to 6300 A range that data halls use. It is fast enough to explore load and ambient cases, but it needs measured contact resistances and losses [W34].
-- **What CFD adds.** CFD adds the air path, which matters for partitions, IP5X filters and hot-aisle placement. The public studies are small, give no error statistics, and the 3D model of [W32] is not released. No public data set offers geometry, losses and measured temperatures together for a switchboard above 1600 A. That is the main gap.
+- **Role of each method.** The code method is a design gate, not a temperature predictor. Used alone it gives only air temperature, and only for assemblies up to 1600 A [W4]. Above 1600 A it is used only inside the combined route of P08, against a tested reference [W2].
+- **Where the network model fits.** The thermal network fits the 1600 A to 6300 A range that data halls use. It is fast enough to explore load and ambient cases, but it needs measured contact resistances and losses [W34, W35]. Plesca's 2 °C agreement validates a one-dimensional busbar equation, not a lumped network [W34].
+- **What CFD adds.** CFD adds the air path, which matters for partitions, IP5X filters and hot-aisle placement. The public studies are small. Error statistics are scarce: one 2025 MV compartment study reports about 2.8 °C average RMSE [W42], while [W32] publishes no error band and its 3D model is not released. No public data set offers geometry, losses and measured temperatures together for a switchboard above 1600 A. That is the main gap.
 - **CFD cross-references.** AIC-15 (SW-01) builds the LV compartment case against IEC TR 60890 as a calculation comparison. The closest existing cases in `docs/domains/cfd/cfd-programme-2026-12-cases.yaml` are:
   - HT-01, tall air cavity natural convection, for the enclosure air;
   - HT-12, engine room ventilation with radiation, for the combined radiation and convection set-up;
@@ -206,7 +220,7 @@ Table 8. Methods for switchboard thermal design.
 
 ## 11. Economic view
 
-- **Copper use.** Plating halves the copper needed for a given rise limit [W9]. Aluminium needs 1.64 to 1.82 times the copper area (computed). The cost trade between the two depends on metal prices, which were not collected here.
+- **Copper use.** Siemens's roughly twofold material comparison is between bus designed for 30 K (unplated) and 65 K (plated) joint rises [W9]. It is not a saving at a fixed rise limit. Aluminium needs 1.64 to 1.82 times the copper area (computed). The cost trade between the two depends on metal prices, which were not collected here.
 - **UL 891 against UL 1558.** UL 891 boards cost less than UL 1558 switchgear for the same rating [W16, W17]. The often quoted 1.6 to 2.0 cost ratio is unverified. The choice is driven by selective coordination and maintenance without shutdown [W18], both of which carry weight at AI campus availability targets.
 - **Loss cost.** A 4000 A withdrawable ACB dissipates 544 W [W1]. At 8760 h per year that is 4.8 MWh (computed). Multiplied over hundreds of feeders, the switchboard loss is a small but real share of PUE overhead.
 - **Testing cost.** For new high-current designs, tests are the main cost. Derivation from a tested reference design is the lowest-cost route to a new variant [W1, W2].
@@ -222,11 +236,11 @@ Table 8. Methods for switchboard thermal design.
 ## Continual improvement
 
 - **What to check next.**
-  - Read IEC 61439-1:2020 and IEC 61439-2:2021 Table 6 and 10.10 through a licensed copy, and update P13 to P18 with the edition.
+  - Read IEC 61439-1:2020 and IEC 61439-2:2020 Table 6 and 10.10 through a licensed copy, and update P13 to P18 with the edition.
   - Read the clean IEC TR 60890:2022 text to settle the partition count (3 or 5) and the 3200 A DC limit.
   - Obtain the current UL 891 temperature-test table and the NFPA 70B 7.4 interval clause.
   - Read W35 to W37 when the hosts are reachable. The TU Dresden portal is closed until 4 Jan 2027.
 - **What would change the conclusions.**
   - A public, measured switchboard data set above 1600 A would allow a validated CFD or network case. It would replace the calculation comparison planned for SW-01.
-  - A change to the 1600 A calculation limit in a new edition would move high-current boards from test-only to calculation.
+  - A change to the 1600 A calculation limit in a new edition would move high-current boards from test, derivation or the combined route to calculation alone.
   - Wide use of 800 VDC distribution would remove the skin and harmonic terms, and shift the thermal design to DC contact and joint resistance.
