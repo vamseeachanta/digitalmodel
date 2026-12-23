@@ -2307,7 +2307,6 @@ tests = [
   "tests/scripts/test_orcina_section_boundaries.py",
   "tests/scripts/test_orphan_tests.py",
   "tests/scripts/test_package_openfoam_case.py",
-  "tests/scripts/test_plan_claude_skills.py",
   "tests/scripts/test_public_surface_snapshot.py",
   "tests/scripts/test_pytest_selection_calibration.py",
   "tests/scripts/test_reporting_ci_registration.py",

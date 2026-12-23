@@ -1,6 +1,6 @@
 """Correctness gate for every cycle-counting path in the repository.
 
-Issue: https://github.com/vamseeachanta/workspace-hub/issues/3839
+Issue: workspace-hub #3839
 Plan:  workspace-hub docs/plans/2026-09-11-issue-3839-rainflow-divergence.md
 
 The contract under test lives in ``digitalmodel.fatigue.counting_contract`` and is
@@ -47,7 +47,7 @@ from digitalmodel.fatigue.counting_contract import (
     unregistered_counting_callables,
 )
 
-ISSUE = "https://github.com/vamseeachanta/workspace-hub/issues/3839"
+ISSUE = "workspace-hub #3839"
 
 SIGNAL_KEYS = tuple(CONTRACT_SIGNALS)
 
