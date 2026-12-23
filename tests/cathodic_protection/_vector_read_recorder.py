@@ -17,7 +17,9 @@ hook implementations (such as a conftest ``pytest_pyfunc_call``) or by fixtures
 set up during the call (``request.getfixturevalue``) earn nothing. The window is
 kept per thread, so only the thread running the test function earns credit, and a
 read is credited to the id of the record it returned, not to the caller's key
-(round 6). Reads in skip
+(round 6). The window is also kept in the execution context, so an asyncio
+task created outside the test function (in a fixture or hook) earns nothing even
+when the test runs its loop (round 7). Reads in skip
 conditions, fixtures, hooks and other code outside the test function are
 ignored. Misses, writes, replacements, iteration and code that never runs are
 not reads either. At session end the plugin writes
@@ -29,6 +31,7 @@ Environment: ``VECTOR_RECORDER_YAML`` (vector file), ``VECTOR_RECORDER_RUNNER``
 
 from __future__ import annotations
 
+import contextvars
 import functools
 import json
 import os
@@ -50,10 +53,15 @@ class _Window(threading.local):
 
     def __init__(self):
         self.nodeid = None  # the test function now running on this thread
-        self.suspended = []  # nodeids saved while a hook call runs on this thread
+        self.suspended = []  # _CALLER tokens saved while a hook call runs on this thread
 
 
 _WINDOW = _Window()
+# The same nodeid, kept in the execution context (round 7). An asyncio task copies the
+# context it was created in, so a task a fixture created during setup keeps None even
+# when the test drives its loop. Hook calls set it to None, which suspends credit and
+# also covers tasks created inside a hook (fixture setup during the call).
+_CALLER: contextvars.ContextVar = contextvars.ContextVar("vector_read_caller", default=None)
 
 
 _MISSING = object()
@@ -76,7 +84,7 @@ class _RecordingVectors(dict):
     def _credit(self, key, value) -> None:
         original = self._originals.get(key, _MISSING)
         nodeid = _WINDOW.nodeid
-        if nodeid is not None and value is original and value == self._reference.get(key, _MISSING):
+        if nodeid is not None and _CALLER.get() == nodeid and value is original and value == self._reference.get(key, _MISSING):
             # Credit the id of the record found, not the caller's key: 1.0 finds the
             # record of id 1, and np.int32(1) that of 1 (round 6).
             _PENDING.setdefault(nodeid, set()).add(self._reference[key]["id"])
@@ -143,21 +151,22 @@ def _credit_window(nodeid: str, function):
     @functools.wraps(function)
     def run(*args, **kwargs):
         saved, _WINDOW.nodeid = _WINDOW.nodeid, nodeid
+        token = _CALLER.set(nodeid)
         try:
             return function(*args, **kwargs)
         finally:
+            _CALLER.reset(token)
             _WINDOW.nodeid = saved
     return run
 
 
 def _suspend(hook_name, hook_impls, kwargs) -> None:
     """Before any hook call: no credit inside it (hook implementations, fixture setup)."""
-    _WINDOW.suspended.append(_WINDOW.nodeid)
-    _WINDOW.nodeid = None
+    _WINDOW.suspended.append(_CALLER.set(None))
 
 
 def _resume(outcome, hook_name, hook_impls, kwargs) -> None:
-    _WINDOW.nodeid = _WINDOW.suspended.pop()
+    _CALLER.reset(_WINDOW.suspended.pop())
 
 
 def pytest_runtest_logreport(report) -> None:

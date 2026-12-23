@@ -490,6 +490,16 @@ class TestVectorFiles:
             "def test_a(worker):\n    go, t = worker\n    go.set()\n    t.join()\n"
             '    assert VECTORS["A"]\n',
             r"not used by any collected test: \['B'\]", id="fixture-thread"),
+        # Round 7 variant: the task's fixture is set up during the call (inside a hook).
+        pytest.param(
+            "", "import asyncio\nimport pytest\n" + _AB_LOADER
+            + "@pytest.fixture\ndef loop():\n    loop = asyncio.new_event_loop()\n\n"
+            "    async def read_b():\n        assert VECTORS['B']\n\n"
+            "    task = loop.create_task(read_b())\n    yield loop\n    task.result()\n"
+            "    loop.close()\n\n\n"
+            'def test_a(request):\n    loop = request.getfixturevalue("loop")\n'
+            "    loop.run_until_complete(asyncio.sleep(0))\n    assert VECTORS['A']\n",
+            r"not used by any collected test: \['B'\]", id="getfixturevalue-task"),
     ])
     def test_own_runner_guard_counts_only_passing_calls(self, tmp_path, conftest, body, match):
         """Regression (#5896 review round 4): a read counts only inside a test call that passes."""
@@ -516,6 +526,10 @@ class TestVectorFiles:
         # Round 5: the wrapped test callable may be a bound method.
         pytest.param(_AB_YAML, _AB_LOADER + "class TestAB:\n    def test_ab(self):\n"
                      '        assert VECTORS["A"] and VECTORS["B"]\n', id="class-method"),
+        # Round 7: an asyncio task the test function itself starts still earns credit.
+        pytest.param(_AB_YAML, "import asyncio\n" + _AB_LOADER
+                     + "def test_ab():\n    async def read_b():\n        return VECTORS['B']\n\n"
+                     "    assert asyncio.run(read_b()) and VECTORS['A']\n", id="own-asyncio-task"),
     ])
     def test_own_runner_guard_accepts_complete_runner(self, tmp_path, yaml_text, body):
         """A fixture passes when the running tests read every enabled id."""
@@ -578,9 +592,24 @@ class TestVectorFiles:
             with pytest.raises(AssertionError, match=match):
                 _assert_runner_covers(tmp_path / "v.yaml", runner)
 
-    def test_own_runner_guard_rejects_hook_covering_renamed_test(self, tmp_path):
-        """Regression (#5896 review round 5, point 1): the real runner with its radius
-        test renamed fails even when a conftest hook reads that id during each call."""
+    @pytest.mark.parametrize("conftest,extra", [
+        # Round 5 review, point 1: a conftest hook reads the radius record in each call.
+        pytest.param("def pytest_pyfunc_call(pyfuncitem):\n"
+                     '    assert pyfuncitem.module.VECTORS["equivalent_radius_1"]\n', "",
+                     id="hook"),
+        # Round 7 review: a fixture's asyncio task reads it while a passing test runs the loop.
+        pytest.param("import asyncio\nimport pytest\n\n\n@pytest.fixture\ndef loop(request):\n"
+                     "    loop = asyncio.new_event_loop()\n\n    async def background():\n"
+                     '        assert request.module.VECTORS["equivalent_radius_1"]\n\n'
+                     "    task = loop.create_task(background())\n    yield loop\n"
+                     "    task.result()\n    loop.close()\n",
+                     "\n\ndef test_loop(loop):\n    import asyncio\n"
+                     "    loop.run_until_complete(asyncio.sleep(0))\n", id="fixture-task"),
+    ])
+    def test_own_runner_guard_rejects_hook_covering_renamed_test(self, tmp_path, conftest, extra):
+        """Regression (#5896 review rounds 5 and 7): the real runner with its radius test
+        renamed fails even when a conftest hook, or a fixture's asyncio task, reads that
+        id during a passing call."""
         name, runner = next(iter(sorted(_OWN_RUNNER.items())))
         fixture = tmp_path / "fixtures" / "test_vectors" / "cathodic_protection" / name
         fixture.parent.mkdir(parents=True)
@@ -589,11 +618,9 @@ class TestVectorFiles:
         assert "def test_equivalent_radius(" in source
         copy = tmp_path / "cp" / runner  # parents[1] of the copy is tmp_path, as in the runner
         copy.parent.mkdir()
-        copy.write_text(source.replace("def test_equivalent_radius(", "def helper_equivalent_radius("),
-                        encoding="utf-8")
-        (copy.parent / "conftest.py").write_text(
-            "def pytest_pyfunc_call(pyfuncitem):\n"
-            '    assert pyfuncitem.module.VECTORS["equivalent_radius_1"]\n', encoding="utf-8")
+        copy.write_text(source.replace("def test_equivalent_radius(", "def helper_equivalent_radius(")
+                        + extra, encoding="utf-8")
+        (copy.parent / "conftest.py").write_text(conftest, encoding="utf-8")
         with pytest.raises(AssertionError, match=r"not used by any collected test: \['equivalent_radius_1'\]"):
             _assert_runner_covers(fixture, copy)
 
