@@ -120,7 +120,7 @@ cases:
   hand_calc: |
     p_e = 1025 x 9.81 x 1500 = 15.082875 MPa, p_min = 0
     U = p_e / (p_c / (gamma_m gamma_SC)) = 15.082875 / (36.294655 / (1.15 x 1.14)) = 0.544809
-    Before #5792 the function also divided by gamma_inc 1.10 and used gamma_SC 1.138 and p_c with SMYS: U = 0.5862.
+    Before #5792 the function also divided by gamma_inc 1.10 and used gamma_SC 1.138 and p_c with SMYS: U = 0.5804.
 
 - id: dnv-propagating-buckle-pressure
   function: digitalmodel.subsea.pipeline.pipeline_pressure:dnv_propagating_buckle_pressure
