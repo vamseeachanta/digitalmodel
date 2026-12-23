@@ -20,7 +20,7 @@ These are the per-line relations of :mod:`.patch_test` written for every beam.
 The model is not a ray-tracing or full rotation model; it is a synthetic test
 bed for the estimators, not a real-survey calibration.
 
-The standard order (latency, pitch, roll, yaw) matters because reciprocal pitch
+The default order (latency, pitch, roll, yaw) matters because reciprocal pitch
 lines also carry the latency displacement ``2*v*latency``: pitch estimated
 before latency is removed absorbs it. Roll and yaw are insensitive to the
 others in this model (flat seabed and same-heading lines respectively).
@@ -292,8 +292,11 @@ def match_shift(
       connected stretch (several equally good minima, e.g. a periodic
       profile), or reach more than a quarter of the second profile's smallest
       nonzero point spacing from the optimum (a plateau);
-    * any flat piece of positive width lies within IDENTIFIABLE_RMS_M rms of
-      the best (an exact plateau, however narrow);
+    * any flat piece wider than 1e-9 * max(1, max_shift_m) m lies within
+      IDENTIFIABLE_RMS_M rms of the best (an exact plateau);
+    * two or more distinct shifts, more than 1e-9 * max(1, max_shift_m) m
+      apart, reach the best rms at numerical precision (tied exact minima,
+      however close together and whatever the band's width);
 
     and when the optimum lies on the search boundary (the true shift may lie
     outside +/-max_shift_m). IDENTIFIABLE_RMS_M is a numerical floor: noisy
@@ -365,16 +368,31 @@ def match_shift(
     # two roots (stable forms; infinite on a flat piece).
     level = (best_rms + IDENTIFIABLE_RMS_M) ** 2
     near = piece_min < level
-    # A flat piece of positive width inside that band is an interval of
-    # equally good shifts, however narrow; every such piece is checked, since
+    # A flat piece wider than tiny inside that band is an interval of equally
+    # good shifts; every such piece is checked, since
     # the first winner may be a sloping piece that ends on the plateau.
     tiny = 1e-9 * max(1.0, limit)
     flat = near & (np.sqrt(curv) * (hi - lo) < tiny) & (hi - lo > tiny)
     if np.any(flat):
+        # Report each separate plateau; flat pieces sharing a knot form one.
+        f_lo, f_hi = lo[flat], hi[flat]
+        brk = np.flatnonzero(f_lo[1:] > f_hi[:-1] + tiny) + 1
+        spans = " and ".join(f"[{s:.6g}, {e:.6g}] m" for s, e in zip(
+            f_lo[np.r_[0, brk]], f_hi[np.r_[brk - 1, len(f_hi) - 1]]))
         raise ValueError(
-            "shift is not identifiable: every shift from "
-            f"{lo[flat].min():.6g} to {hi[flat].max():.6g} m fits within "
+            f"shift is not identifiable: every shift in {spans} fits within "
             f"{IDENTIFIABLE_RMS_M:g} m rms (a plateau)")
+    # Distinct global minimisers at numerical precision are a tie however close
+    # together they lie; the band tests below only measure the band's extent.
+    # A minimum on a shared knot appears once per adjacent piece: count it once.
+    precision = 64 * np.finfo(float).eps * max(1.0, float(np.max(np.abs(za))))
+    tied = np.sort((mid + t0)[np.sqrt(piece_min) <= best_rms + precision])
+    distinct = tied[np.r_[True, np.diff(tied) > tiny]]
+    if len(distinct) > 1:
+        raise ValueError(
+            "shift is not identifiable: shifts "
+            + ", ".join(f"{d:.6g}" for d in distinct)
+            + f" m fit equally well (rms {best_rms:.3g} m; several equally good minima)")
     room = level - piece_min[near]
     g = np.mean((a[near] + b[near] * t0[near, None]) * b[near], axis=1)
     root = np.sqrt(g * g + curv[near] * room)
@@ -626,7 +644,7 @@ def run_patch_test(
 ) -> PatchTestResult:
     """Estimate each parameter in ``order``, correcting every line before the next.
 
-    The default is the standard order latency, pitch, roll, yaw. Another
+    The default is the order latency, pitch, roll, yaw. Another
     permutation is accepted only to demonstrate order dependence.
     """
     order = tuple(order)

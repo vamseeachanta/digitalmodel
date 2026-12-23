@@ -173,8 +173,10 @@ flat bed, or a plane slope in the yaw fit), the rms difference changes by less
 than 1e-6 m across the search, or the shifts within 1e-6 m rms of the best are
 not one connected stretch (several equally good minima, as on a periodic
 profile) or reach more than a quarter of the second profile's smallest nonzero point
-spacing from the optimum (a plateau), or include a flat piece of positive width
-(an exact plateau, however narrow). Minima between sample points are
+spacing from the optimum (a plateau), or include a flat piece wider than
+`1e-9 * max(1, max_shift_m)` m (an exact plateau), or when two shifts more
+than that apart reach the best rms at numerical precision (tied exact minima,
+however close and whatever the band's width). Minima between sample points are
 compared exactly, not through samples. It also refuses an optimum on the search
 boundary, where the true shift may lie outside `max_shift_m`. The 1e-6 m
 floor is numerical: a noise-level plateau in noisy data is not detected,
@@ -182,7 +184,7 @@ since no noise level is assumed. Pitch lines must share the line offset and
 each have a nadir beam; every estimator selects each line's beam once, from the
 sorted beams, and uses it for both the profile and the lever arm.
 
-**Order.** `run_patch_test` estimates in the standard order latency, pitch,
+**Order.** `run_patch_test` estimates in the default order latency, pitch,
 roll, yaw and corrects every line before the next estimate. Reciprocal pitch
 lines also carry `2*v*t` of latency displacement: estimated first, pitch
 absorbs it. Roll (flat seabed) and yaw (same heading and speed) are not
@@ -273,7 +275,7 @@ after = overlap_check(*(correct_line(x, found) for x in lines.pitch),
 assert not before.all_within and after.all_within
 ```
 
-| Parameter | Injected | Standard order | Pitch before latency |
+| Parameter | Injected | Default order | Pitch before latency |
 | --- | ---: | ---: | ---: |
 | Latency (s) | 0.08 | 0.080 | 0.080 |
 | Pitch (deg) | 1.0 | 0.998 | 1.811 |

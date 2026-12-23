@@ -493,3 +493,89 @@ def test_exact_plateau_narrower_than_the_width_test_is_refused():
     with pytest.raises(ValueError, match="plateau"):
         run_patch_test(replace(interleaved_patch_lines(0.0), pitch=pair), max_shift_m=1.0,
                        yaw_feature_y_m=0.0, yaw_y_tolerance_m=1e-9)
+
+
+# Review round 6 (22 Dec 2026): two exact, distinct minima inside one narrow
+# rms band. e = 2**-16. The second profile has V notches with slopes +/-e; the
+# first samples it unshifted at x = 2, 5, 8 m less 1/16 m, each 1/16 m left of
+# a notch. Over the search the rms is e * | |dx + 1/16| - 1/16 | m: exactly zero
+# at dx = 0 and dx = -1/8 m. The peak between them, e/16 = 0.95 um, lies below
+# the 1 um band, which runs 1e-6/e = 0.065536 m beyond each minimum, from
+# -0.190536 to +0.065536 m: connected, and 0.190536 m < 1/4 m from either end.
+# Before the fix -0.125 m was returned: the first line averages 20 + 2**-20 m,
+# so degrees(atan(-0.125 / (2 * (20 + 2**-20)))) = -0.179049 deg of pitch.
+
+E_TIE = 2.0 ** -16
+
+
+def tied_v_profiles():
+    xb = np.arange(11.0)
+    zb = np.array([18.0, 19 + E_TIE, 19.0, 19 + E_TIE, 20 + E_TIE, 20.0, 20 + E_TIE,
+                   21 + E_TIE, 21.0, 21 + E_TIE, 22.0])
+    xa = np.array([2.0, 5.0, 8.0]) - 1 / 16
+    return (xa, np.interp(xa, xb, zb)), (xb, zb)
+
+
+def tied_v_pitch_pair():
+    (xa, za), (xb, zb) = tied_v_profiles()
+
+    def swath(sign, x, z):
+        x, z = x[::sign], z[::sign]
+        zeros = np.zeros_like(x)
+        return SwathLine(heading_sign=sign, speed_m_s=4.0, line_offset_m=0.0,
+                         time_s=sign * (x - x[0]) / 4.0, beam_m=zeros, x_m=x,
+                         y_m=zeros, depth_m=z)
+
+    return swath(1, xa, za), swath(-1, xb, zb)
+
+
+def test_tied_v_profiles_fit_exactly_at_two_shifts():
+    (xa, za), (xb, zb) = tied_v_profiles()
+    rms = [math.sqrt(np.mean((za - np.interp(xa - dx, xb, zb)) ** 2))
+           for dx in (-0.25, -0.125, -0.0625, 0.0, 0.125)]
+    assert rms == [E_TIE / 8, 0.0, E_TIE / 16, 0.0, E_TIE / 8]  # exact in binary
+    assert E_TIE / 16 < 1e-6 < E_TIE / 8
+    assert 1e-6 / E_TIE == pytest.approx(0.065536, abs=1e-12)
+    assert math.degrees(math.atan(-0.125 / (2 * (20 + 2.0 ** -20)))) == pytest.approx(
+        -0.179048720, abs=1e-9)
+
+
+def test_tied_exact_minima_in_one_narrow_band_are_refused():
+    first, second = tied_v_profiles()
+    with pytest.raises(ValueError, match="equally good"):
+        match_shift(first, second, max_shift_m=0.5, fit_offset=False)
+    pair = tied_v_pitch_pair()
+    for one in pair:
+        require_relief(one, minimum_relief_m=1.0)
+    with pytest.raises(ValueError, match="equally good"):
+        estimate_pitch_from_lines(*pair, max_shift_m=0.5)
+    with pytest.raises(ValueError, match="equally good"):
+        run_patch_test(replace(interleaved_patch_lines(0.0), pitch=pair), max_shift_m=0.5,
+                       yaw_feature_y_m=0.0, yaw_y_tolerance_m=1e-9)
+
+
+def test_one_exact_minimum_in_the_v_profiles_is_found():
+    # Moving the first point 1/16 m right, onto its notch, leaves dx = 0 the
+    # only exact fit (dx = -1/8 m now leaves that point 1/8 m off, rms e/8/sqrt(3)).
+    (xa, za), (xb, zb) = tied_v_profiles()
+    xa = xa + np.array([1 / 16, 0.0, 0.0])
+    za = np.interp(xa, xb, zb)
+    assert match_shift((xa, za), (xb, zb), max_shift_m=0.5, fit_offset=False) == (
+        pytest.approx(0.0, abs=1e-9))
+
+
+def test_disjoint_plateaus_are_reported_separately():
+    # Review round 6 note: depth 23 m except x = [2, 3, 6, 7] + 9 i at 19 + i m;
+    # points 4.5, 13.5, 22.5 m at 19, 20, 21 m. Each point fits exactly for
+    # dx in [1.5, 2.5] m (its left pair) or [-2.5, -1.5] m (its right pair);
+    # at dx = 0 every point is 4, 3 or 2 m off, rms sqrt(29/3) = 3.109126 m.
+    xb = np.arange(28.0)
+    zb = np.full(28, 23.0)
+    for i in range(3):
+        zb[np.array([2, 3, 6, 7]) + 9 * i] = 19.0 + i
+    xa = np.array([4.5, 13.5, 22.5])
+    za = np.array([19.0, 20.0, 21.0])
+    assert math.sqrt(np.mean((za - np.interp(xa, xb, zb)) ** 2)) == pytest.approx(
+        math.sqrt(29 / 3), abs=1e-12)
+    with pytest.raises(ValueError, match=r"in \[-2\.5, -1\.5\] m and \[1\.5, 2\.5\] m fits"):
+        match_shift((xa, za), (xb, zb), max_shift_m=3.0, fit_offset=False)
