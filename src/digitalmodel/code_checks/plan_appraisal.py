@@ -27,7 +27,8 @@ tabulated values (CODE_FACTORS) of one safety class, in one of their exact
 numeric forms (literal, binary64 product, binary32); the tabulated value is
 then used. Any other case is an unfactored screen, never a code pass; its
 utilisation uses the supplied factor or 1.0. Utilisation is computed exactly;
-the unity check uses the exact ratio and only the reported ratio is rounded. Capacities are the
+pressure differences, the unity check and the governing case use exact
+values and only the reported demand and ratio are rounded. Capacities are the
 characteristic resistances of ``dnv_os_f101``; the clause references follow that module and
 are not verified against the licensed text, which the output states.
 """
@@ -111,20 +112,21 @@ def _safety_class(check: str, factor: float | None) -> str | None:
     return None
 
 
-def _utilization(gamma: float, demand: float, capacity: float,
-                 where: str) -> tuple[float, bool]:  # fmt: skip
-    """Return (gamma * demand / capacity correctly rounded, exact ratio <= 1).
+def _utilization(gamma: float, demand: Fraction, capacity: float,
+                 where: str) -> tuple[float, Fraction]:  # fmt: skip
+    """Return (gamma * demand / capacity correctly rounded, exact ratio).
 
-    The ratio is exact, so there is no intermediate overflow (2 x 1e308) or
-    underflow (1e-322 / Pb), and the unity check is made before rounding."""
-    g, q, c = (Fraction(float(x)) for x in (gamma, demand, capacity))
-    exact = g * q / c
+    ``demand`` is the exact pressure difference, so neither the subtraction
+    nor the product loses an exceedance; the ratio has no intermediate
+    overflow (2 x 1e308) or underflow (1e-322 / Pb). The unity check and the
+    governing case use the exact ratio; only the reported ratio is rounded."""
+    exact = Fraction(float(gamma)) * demand / Fraction(float(capacity))
     try:
-        return float(exact), exact <= 1
+        return float(exact), exact
     except OverflowError:
         raise ValueError(
             f"{where} utilisation is not representable "
-            f"({gamma} x {demand} / {capacity})"
+            f"({gamma} x {float(demand)} / {capacity})"
         ) from None
 
 
@@ -170,26 +172,28 @@ def _per_check(case: dict, key: str, name: str, **kwargs: Any) -> dict[str, floa
 
 
 def _row(case, check, demand, capacity, factor, safety_class, declared,
-         tol) -> dict[str, Any]:  # fmt: skip
+         tol) -> tuple[dict[str, Any], Fraction]:  # fmt: skip
     # A matched factor is replaced by its tabulated value, so a computed
     # product (1.15 * 1.046) gives the same result as the literal (1.2029).
     if safety_class is not None:
         gamma = CODE_FACTORS[check][safety_class]
     else:
         gamma = 1.0 if factor is None else factor
-    utilization, passes = _utilization(gamma, demand, capacity, f"{case}.{check}")
+    utilization, exact = _utilization(gamma, demand, capacity, f"{case}.{check}")
+    passes = exact <= 1
     delta = discrepancy = None
     if declared is not None:
         delta = declared - utilization
         discrepancy = abs(delta) > tol * max(abs(utilization), 1e-12)
-    return dict(case=case, check=check, demand=demand, capacity=capacity,
-                resistance_factor=gamma, resistance_factor_input=factor,
-                safety_class=safety_class,
-                code_minimum_factor=CODE_MINIMUM_FACTORS[check],
-                basis=FACTORED if safety_class is not None else SCREEN,
-                utilization=utilization, passes=passes,
-                submitted=declared, delta=delta, discrepancy=discrepancy,
-                reference=_REFERENCES[check])  # fmt: skip
+    row = dict(case=case, check=check, demand=float(demand), capacity=capacity,
+               resistance_factor=gamma, resistance_factor_input=factor,
+               safety_class=safety_class,
+               code_minimum_factor=CODE_MINIMUM_FACTORS[check],
+               basis=FACTORED if safety_class is not None else SCREEN,
+               utilization=utilization, passes=passes,
+               submitted=declared, delta=delta, discrepancy=discrepancy,
+               reference=_REFERENCES[check])  # fmt: skip
+    return row, exact
 
 
 def run_appraisal(packet: dict) -> dict[str, Any]:
@@ -251,21 +255,25 @@ def run_appraisal(packet: dict) -> dict[str, Any]:
         if not (math.isfinite(capacity) and capacity > 0.0):
             raise ValueError(f"{label} capacity must be finite and positive, "
                              f"got {capacity!r}")  # fmt: skip
-    rows = []
+    rows, exact_ratios = [], []
     for name, p_i, p_e, p_min, factors, submitted in parsed:
         # One load case is one location and condition, so one safety class.
         classes = {_safety_class(c, factors.get(c)) for c in CHECKS}
         safety_class = classes.pop() if len(classes) == 1 else None
+        # Subtract exactly: a rounded difference can hide an exceedance.
+        f_i, f_e, f_min = (Fraction(x) for x in (p_i, p_e, p_min))
         for check, demand, capacity in (
-            ("pressure_containment", max(p_i - p_e, 0.0), p_b),
-            ("collapse", max(p_e - p_min, 0.0), p_c),
+            ("pressure_containment", max(f_i - f_e, Fraction(0)), p_b),
+            ("collapse", max(f_e - f_min, Fraction(0)), p_c),
         ):
-            rows.append(
-                _row(name, check, demand, capacity, factors.get(check),
-                     safety_class, submitted.get(check), tolerance)
-            )  # fmt: skip
+            row, exact = _row(name, check, demand, capacity, factors.get(check),
+                              safety_class, submitted.get(check), tolerance)  # fmt: skip
+            rows.append(row)
+            exact_ratios.append(exact)
 
-    governing = max(rows, key=lambda r: r["utilization"])
+    # Rank by the exact ratios: rounded ratios can tie (1.0 and 1.0) while
+    # only one exceeds unity. The first exact maximum governs.
+    governing = rows[max(range(len(rows)), key=exact_ratios.__getitem__)]
     passes = all(r["passes"] for r in rows)
     factored = all(r["basis"] == FACTORED for r in rows)
     compared = [r for r in rows if r["submitted"] is not None]

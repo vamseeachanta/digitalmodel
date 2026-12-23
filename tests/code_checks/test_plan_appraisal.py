@@ -597,3 +597,78 @@ def test_nan_factor_and_missing_pressure_still_raise():
     del packet["load_cases"][0]["external_pressure"]
     with pytest.raises(ValueError, match="external_pressure"):
         run_appraisal(packet)
+
+
+_HIGH = {"pressure_containment": 1.5042, "collapse": 1.449}
+
+
+def test_exceedance_lost_to_a_rounded_pressure_difference_fails():
+    # 29 - 0.213089888829983 rounds to 28.786910111170016 in binary64, and
+    # that x 1.5042 sits 6.1e-16 MPa below Pb; the exact difference x 1.5042
+    # is 43.30127018922193903 > Pb = 43.30127018922193827 (ratio 1 + 1.8e-17).
+    p_e = 0.213089888829983
+    result = run_appraisal(
+        _packet(internal_pressure=29, external_pressure=p_e,
+                resistance_factors=_HIGH)
+    )  # fmt: skip
+    row = _row(result, "pressure_containment")
+    exact = (Fraction(29) - Fraction(p_e)) * Fraction(1.5042) / Fraction(PB)
+    assert exact > 1
+    assert Fraction(29 - p_e) * Fraction(1.5042) / Fraction(PB) <= 1
+    assert row["capacity"] == PB
+    assert row["utilization"] == 1.0
+    assert row["passes"] is False
+    assert (result["passes"], result["code_pass"]) == (False, False)
+
+
+@pytest.mark.parametrize("p_i, p_e", [
+    (np.int32(29), 0.213089888829983),
+    (29, np.float64(0.213089888829983)),
+])  # fmt: skip
+def test_exact_difference_holds_for_numpy_inputs(p_i, p_e):
+    result = run_appraisal(
+        _packet(internal_pressure=p_i, external_pressure=p_e,
+                resistance_factors=_HIGH)
+    )  # fmt: skip
+    assert (result["passes"], result["code_pass"]) == (False, False)
+
+
+def test_collapse_difference_is_exact_too():
+    # Min internal pressure 0.1 and external 18.8: demand 18.7 is not exact in
+    # binary64 but the exact difference still gives a finite, stated ratio.
+    result = run_appraisal(
+        _packet(internal_pressure=0.1, external_pressure=18.8,
+                min_internal_pressure=0.1)
+    )  # fmt: skip
+    row = _row(result, "collapse")
+    exact = (Fraction(18.8) - Fraction(0.1)) / Fraction(row["capacity"])
+    assert row["utilization"] == float(exact)
+    assert row["demand"] == float(Fraction(18.8) - Fraction(0.1))
+
+
+@pytest.mark.parametrize("order", [("A", "B"), ("B", "A")])
+def test_governing_case_is_the_exact_maximum_when_ratios_round_to_one(order):
+    # Both containment ratios print 1.0. Exact ratios minus 1: A -1.4e-17
+    # (passes), B +1.1e-16 (fails). B governs in either order.
+    pressures = {"A": 28.786910111170016, "B": 28.78691011117002}
+    packet = _packet(resistance_factors=_HIGH)
+    base = packet["load_cases"][0]
+    packet["load_cases"] = [
+        dict(base, name=n, internal_pressure=pressures[n], external_pressure=0)
+        for n in order
+    ]
+    result = run_appraisal(packet)
+    rows = {r["case"]: r for r in result["checks"]
+            if r["check"] == "pressure_containment"}  # fmt: skip
+    assert rows["A"]["utilization"] == rows["B"]["utilization"] == 1.0
+    assert (rows["A"]["passes"], rows["B"]["passes"]) == (True, False)
+    assert result["governing"] == {"case": "B", "check": "pressure_containment",
+                                   "utilization": 1.0}  # fmt: skip
+    assert (result["passes"], result["code_pass"]) == (False, False)
+
+
+def test_governing_tie_keeps_the_first_case():
+    packet = _packet()
+    base = packet["load_cases"][0]
+    packet["load_cases"] = [dict(base, name="first"), dict(base, name="second")]
+    assert run_appraisal(packet)["governing"]["case"] == "first"
