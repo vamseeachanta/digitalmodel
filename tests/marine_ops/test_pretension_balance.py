@@ -324,3 +324,31 @@ def test_wiki_eight_line_example_gekko(t_max):
     assert out["solver"] == "gekko"
     assert out["feasible"] is True and out["optimal"] is True
     assert out["tension"] == pytest.approx(ref["tension"], abs=1e-4)
+
+
+@pytest.mark.parametrize("d", [3e-10, 1e-10])
+def test_unresolvable_spacing_is_flagged_indeterminate(d):
+    # Below the 1e-12 relative cutoff the yaw equation is dropped; the split
+    # it decides ([200, 100]) is then not established, so optimal is False.
+    lines = {"x": [0, 0], "y": [100, 100 + d], "heading_deg": [0, 0]}
+    out = balance_pretension(lines, 150, 50, 500, (-300, 0, 30000 + 100 * d))
+    assert out["rank"] == 1
+    assert out["determinate"] is False
+    assert out["optimal"] is False
+
+
+@pytest.mark.parametrize(
+    "lines",
+    [
+        OPPOSED,
+        CORNERS,
+        {"x": [0, 0], "y": [0, 0], "heading_deg": [0, 180]},
+        {"x": [10, -10], "y": [10, -10], "heading_deg": [45, 225]},
+        {k: np.asarray(v, dtype=np.int32) for k, v in OPPOSED.items()},
+    ],
+)
+def test_round_off_rows_are_not_flagged(lines):
+    # Sway of x-axis lines (sin 180 deg = 1.2e-16) and yaw of lines through
+    # the origin are round-off, not real equations.
+    out = balance_pretension(lines, 100, 10, 200)
+    assert out["determinate"] is True

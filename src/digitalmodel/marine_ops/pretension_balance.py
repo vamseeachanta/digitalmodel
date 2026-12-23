@@ -44,6 +44,7 @@ from digitalmodel.marine_ops._checks import finite, finite_all, positive
 COLUMNS = ("x", "y", "heading_deg")
 _TOL = 1e-6  # relative equilibrium tolerance
 _RANK_TOL = 1e-12  # relative singular-value cutoff on the scaled rows
+_NOISE = 64 * np.finfo(float).eps  # relative round-off floor per sqrt(line)
 
 
 def _matrix(lines: Mapping[str, Sequence[float]]) -> tuple[np.ndarray, float]:
@@ -62,19 +63,25 @@ def _matrix(lines: Mapping[str, Sequence[float]]) -> tuple[np.ndarray, float]:
     return np.vstack([np.cos(h), np.sin(h), x * np.sin(h) - y * np.cos(h)]), lever
 
 
-def _independent_rows(a: np.ndarray) -> tuple[np.ndarray, float]:
+def _independent_rows(a: np.ndarray) -> tuple[np.ndarray, float, bool]:
     """Orthonormal basis of the row space of the scaled rows ``a`` (all kN).
 
     Directions with a singular value at or below ``_RANK_TOL`` times the
     largest are dropped. Trigonometric round-off is about 1e-16 relative, so
     only directions the layout cannot act on at all (e.g. sway for lines that
-    all lie along x) fall below the cutoff; a moment arm that differs by
-    2**-26 m on a 100 m lever (relative 3.7e-11) is kept. Also returns the
-    absolute cutoff used for the pseudo-inverses of the exact retry.
+    all lie along x) are dropped as round-off; a moment arm that differs by
+    2**-26 m on a 100 m lever (relative 3.7e-11) is kept. Returns the basis,
+    the absolute cutoff (for the pseudo-inverses of the exact retry) and
+    whether the drop was clean: ``False`` when a dropped singular value lies
+    above the round-off floor ``_NOISE * sqrt(n)`` (relative), so a real but
+    unresolvable equation was discarded and the answer is indeterminate.
     """
     u, s, _ = np.linalg.svd(a, full_matrices=False)
-    cut = _RANK_TOL * max(float(s[0]), 1.0)
-    return u[:, s > cut], cut
+    s0 = max(float(s[0]), 1.0)
+    cut = _RANK_TOL * s0
+    floor = _NOISE * math.sqrt(a.shape[1]) * s0
+    clean = not bool(np.any((s > floor) & (s <= cut)))
+    return u[:, s > cut], cut, clean
 
 
 def _pinv(a: np.ndarray, cut: float) -> np.ndarray:
@@ -229,6 +236,9 @@ def balance_pretension(
       ``t_min == t_max``;
     - ``rank``: number of independent equilibrium directions kept (0 when
       ``t_min == t_max``);
+    - ``determinate``: False when an equilibrium direction above round-off
+      but below the 1e-12 relative cutoff was dropped (e.g. two moment arms
+      differing by 3e-10 m on a 100 m lever); ``optimal`` is then False;
     - ``seconds``: solve wall time.
     """
     if solver not in ("scipy", "gekko"):
@@ -261,12 +271,12 @@ def balance_pretension(
         return f <= force_tol and m <= moment_tol
 
     start = time.perf_counter()
-    rank = 0
+    rank, determinate = 0, True
     if t_min == t_max:
         # Only one tension vector is allowed; evaluate it directly.
         tension, used, optimal = np.full(n, t_min), "fixed", True
     else:
-        basis, cut = _independent_rows(a_s)
+        basis, cut, determinate = _independent_rows(a_s)
         rank = basis.shape[1]
         a_r, b_r = basis.T @ a_s, basis.T @ b_s
         tension, ok = (_scipy if solver == "scipy" else _gekko)(
@@ -293,6 +303,10 @@ def balance_pretension(
             else:
                 tension, used, optimal = t_ls, "lsq_linear", False
 
+        # A dropped equation above round-off may decide the split: the
+        # tensions are not established, whatever the solver reported.
+        optimal = optimal and determinate
+
     force_res, moment_res = unbalance(tension)
     return {
         "tension": [float(v) for v in tension],
@@ -302,5 +316,6 @@ def balance_pretension(
         "optimal": bool(optimal),
         "solver": used,
         "rank": rank,
+        "determinate": determinate,
         "seconds": time.perf_counter() - start,
     }
