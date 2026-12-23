@@ -38,7 +38,7 @@ def sample():
 def _reference(tmp_path: Path) -> tuple[np.ndarray, np.ndarray]:
     """A hand-made reference profile in the format of the ERCOFTAC files."""
     (tmp_path / "mt_z0_50_lo.dat").write_text("# x (mm) T (deg C)\n  2.0 18.0\n 38.0 25.0\n 74.0 32.0\n")
-    (tmp_path / "mv_z0_50_lo.dat").write_text("# x (mm) V (m/s)\n  5.0 -0.150\n 38.0 0.000\n 71.0 0.150\n")
+    (tmp_path / "mv_z0_50_lo.dat").write_text("# x (mm) V (m/s)\n  2.0 -0.050\n  5.0 -0.150\n 38.0 0.000\n 71.0 0.150\n 74.0 0.050\n", encoding="utf-8")
     return (pp.read_expt(p) for p in pp.expt_files(tmp_path, 5))
 
 
@@ -58,7 +58,7 @@ def test_sample_reader(sample):
 def test_reference_reader_converts_units(tmp_path):
     t_ref, v_ref = _reference(tmp_path)
     assert t_ref[0] == pytest.approx([0.002, 291.15])
-    assert v_ref[0] == pytest.approx([0.005, -0.150])
+    assert v_ref[1] == pytest.approx([0.005, -0.150])
 
 
 def test_comparison_by_hand(sample, tmp_path):
@@ -185,7 +185,7 @@ def _fake_case(root: Path, sample_times: list[str], heat_times: list[str] | None
             (case / "postProcessing/sample" / t / f"y0.{i}_T_U.xy").write_text(profile)
     for i in pp.HEIGHTS:
         (expt / f"mt_z0_{i}0_lo.dat").write_text("2.0 18.0\n38.0 25.0\n74.0 32.0\n")
-        (expt / f"mv_z0_{i}0_lo.dat").write_text("5.0 -0.150\n38.0 0.000\n71.0 0.150\n")
+        (expt / f"mv_z0_{i}0_lo.dat").write_text("2.0 -0.050\n5.0 -0.150\n38.0 0.000\n71.0 0.150\n74.0 0.050\n", encoding="utf-8")
     for name in ("wallHeatFlux", "yPlus"):
         (case / "postProcessing" / name / "0").mkdir(parents=True)
     (case / "postProcessing/wallHeatFlux/0/wallHeatFlux.dat").write_text(
@@ -423,7 +423,7 @@ def _run_all(tmp_path: Path, run_root: Path, solver_ok: bool, mesh: str = "coars
     expt.mkdir(exist_ok=True)
     for i in pp.HEIGHTS:
         (expt / f"mt_z0_{i}0_lo.dat").write_text("2.0 18.0\n38.0 25.0\n74.0 32.0\n")
-        (expt / f"mv_z0_{i}0_lo.dat").write_text("5.0 -0.150\n38.0 0.000\n71.0 0.150\n")
+        (expt / f"mv_z0_{i}0_lo.dat").write_text("2.0 -0.050\n5.0 -0.150\n38.0 0.000\n71.0 0.150\n74.0 0.050\n", encoding="utf-8")
     if nonfinite == "expt":
         (expt / "mt_z0_50_lo.dat").write_text("2.0 18.0\n38.0 nan\n74.0 32.0\n")
     elif nonfinite in _BAD_MEASURED:
@@ -488,11 +488,12 @@ def test_run_all_keeps_the_previous_result_when_the_new_run_is_incomplete(tmp_pa
                                 {"damage": "remove"}, {"damage": "earlier-write"}, {"cells_text": "No mesh data"},
                                 {"damage": "duplicate-face"}, {"nonfinite": "heat"}, {"nonfinite": "yplus"},
                                 {"nonfinite": "expt"}, {"nonfinite": "inf-x"}, {"nonfinite": "one-jet"},
-                                {"nonfinite": "V-stops-in-core"}, {"nonfinite": "T-stops-in-core"}],
+                                {"nonfinite": "V-stops-in-core"}, {"nonfinite": "T-stops-in-core"},
+                                {"nonfinite": "V-ends-at-up-peak"}],
                          ids=["truncated-profile", "nan-profile", "profile-short-of-wall", "final-profile-missing",
                               "earlier-write-missing", "no-cell-count", "duplicate-face", "nan-heat-flow",
                               "inf-yplus", "nan-measured-T", "inf-measured-x", "measured-V-one-jet",
-                              "measured-V-stops-in-core", "measured-T-stops-in-core"])
+                              "measured-V-stops-in-core", "measured-T-stops-in-core", "measured-V-ends-at-up-peak"])
 def test_run_all_keeps_the_previous_result_when_the_new_run_does_not_reduce(tmp_path, kw):
     # review round 3, points 1 and 2: the check passed these, then the old run was deleted
     run_root = tmp_path / "runs"
@@ -593,6 +594,10 @@ _BAD_MEASURED = {
     "T-starts-in-core": lambda e: (e / "mt_z0_50_lo.dat").write_text("38.0 25.0\n74.0 32.0\n"),
     "up-peak-in-core": lambda e: _edit_mv50(e, lambda t: "5.0 -0.150\n38.0 0.200\n71.0 0.150\n"),
     "down-peak-in-core": lambda e: _edit_mv50(e, lambda t: "5.0 -0.150\n38.0 -0.200\n71.0 0.150\n"),
+    # round 7, point 1: a file that ends (or starts) at a jet peak, both walls within 5 mm and
+    # both peaks in their quarters; the true peak may lie beyond the last reading
+    "V-ends-at-up-peak": lambda e: _edit_mv50(e, lambda t: t.replace("74.0 0.050\n", "")),
+    "V-starts-at-down-peak": lambda e: _edit_mv50(e, lambda t: t.replace("2.0 -0.050\n", "")),
 }
 
 
@@ -662,3 +667,32 @@ def test_every_shipped_profile_spans_the_gap_and_holds_both_jets():
     for i in pp.HEIGHTS:
         t_exp, v_exp = (pp.read_expt(p) for p in pp.expt_files(pp.EXPT_DIR, i))
         assert t_exp[:, 0].min() <= pp.EXPT_WALL_M and v_exp[:, 0].max() >= pp.WIDTH_M - pp.EXPT_WALL_M
+
+
+# ---------------------------------------------------------------- review round 7 (Codex), 23 Dec 2026
+@pytest.mark.skipif(not (pp.EXPT_DIR / "mv_z0_10_lo.dat").is_file(), reason="OpenFOAM v2606 tutorial data not installed")
+def test_check_rejects_a_shipped_profile_cut_before_the_hot_peak(tmp_path):
+    # point 1, the reviewer's repro: y/H 0.1 V cut to 27 of 30 readings ends at +0.190 m/s at
+    # 71.2 mm, 4.8 mm from the hot wall, and loses the measured peak +0.193 m/s at 73.2 mm
+    case, expt = _fake_case(tmp_path, ["1000", "2000"])
+    (case / "log.buoyantSimpleFoam").write_text("Time = 2000\n", encoding="utf-8")
+    for src in pp.EXPT_DIR.glob("m*_z0_*_lo.dat"):
+        shutil.copyfile(src, expt / src.name)
+    f = expt / "mv_z0_10_lo.dat"
+    rows = _rows(f)
+    full = np.loadtxt(f, comments="#", ndmin=2)
+    assert len(rows) == 30 and full[:, 1].max() == pytest.approx(0.193)
+    assert full[26] == pytest.approx([71.2, 0.190]) and full[:27, 1].max() == pytest.approx(0.190)
+    # what the cut did to the fine-mesh up error (stored CFD peak 0.179063 m/s) before the fix
+    assert pp.pct(0.179063, 0.193) == pytest.approx(-7.22124, abs=1e-5)
+    assert pp.pct(0.179063, 0.190) == pytest.approx(-5.75632, abs=1e-5)
+    pp.main(["--check", str(case), "--expt-dir", str(expt)])     # intact: passes
+    for n in (27, 26):
+        f.write_text("\n".join(rows[:n]) + "\n", encoding="utf-8")
+        with pytest.raises(SystemExit, match="incomplete: .*(slower reading|both walls)"):
+            pp.main(["--check", str(case), "--expt-dir", str(expt)])
+        with pytest.raises(pp.IncompleteCase):
+            pp.reduce_mesh(case, expt)
+    f.write_text("\n".join(rows) + "\n", encoding="utf-8")
+    pp.main(["--check", str(case), "--expt-dir", str(expt)])     # restored: passes
+    assert pp.reduce_mesh(case, expt)[1][0]["v_up_exp"] == pytest.approx(0.193)

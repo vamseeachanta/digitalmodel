@@ -69,7 +69,12 @@ def read_expt(path: Path) -> np.ndarray:
     must hold both wall jets where they are: its minimum negative and in the cold quarter
     (x < W/4), its maximum positive and in the hot quarter (x > 3W/4); the shipped peaks
     lie at 3.7-8.0 and 68.7-73.2 mm. Otherwise a core reading or one jet would stand in for
-    a measured peak. A violation raises IncompleteCase.
+    a measured peak. Each peak must also be closed on its wall side: some reading nearer
+    that wall must be slower (V above the minimum toward the cold wall, below the maximum
+    toward the hot wall), as in all seven shipped files. A file that ends while a jet is
+    still speeding up has lost the true peak and would report the last reading instead
+    (y/H 0.1 cut to 27 of 30 rows: +0.190 m/s at 71.2 mm for +0.193). A violation raises
+    IncompleteCase.
     """
     raw = np.loadtxt(path, comments="#", ndmin=2)
     if raw.shape[1] < 2 or raw.shape[0] == 0:
@@ -91,6 +96,10 @@ def read_expt(path: Path) -> np.ndarray:
     if not (v[lo] < 0.0 and x[lo] < 0.25 * WIDTH_M and v[hi] > 0.0 and x[hi] > 0.75 * WIDTH_M):
         raise IncompleteCase(f"{path}: measured V lacks the down jet (V < 0, x < {0.25 * WIDTH_M * 1000:g} mm) "
                              f"or the up jet (V > 0, x > {0.75 * WIDTH_M * 1000:g} mm)")
+    if not (np.any((x < x[lo]) & (v > v[lo])) and np.any((x > x[hi]) & (v < v[hi]))):
+        raise IncompleteCase(f"{path}: measured V has no slower reading between a jet peak and its wall "
+                             f"(down {v[lo]:g} m/s at {x[lo] * 1000:g} mm, up {v[hi]:g} m/s at {x[hi] * 1000:g} mm); "
+                             f"the profile may end before the true peak")
     return data
 
 
