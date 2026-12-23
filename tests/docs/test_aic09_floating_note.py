@@ -967,3 +967,10 @@ def test_fire_claims_outside_the_sources_are_labelled(note):
     status = {s["id"]: s["status"] for s in sources["sources"]}
     assert status["F48"] == "read" and status["F60"] == "read"
     assert "not read" not in fire
+
+
+def test_dell_guide_is_dated_from_its_cover(note):
+    # The R640 guide's cover (p. 1) reads "June 2021" and "Rev. A08".
+    sources = {s["id"]: s for s in note[0]["sources"]}
+    citation = sources["F44"]["citation"]
+    assert "June 2021, Rev. A08" in citation and "May 2021" not in citation

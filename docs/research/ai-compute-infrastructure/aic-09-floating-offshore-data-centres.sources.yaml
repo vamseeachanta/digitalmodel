@@ -190,7 +190,7 @@ sources:
   status: read
   note: Read 23 Dec 2026 (round 3). Item 7, IEC 60068-2-6 Test Fc, gives 2 (+3/-0) Hz to 13.2 Hz at +/-1 mm and 13.2 Hz to 100 Hz at +/-0.7 g. Rev.9 (2023) and Rev.10 (2024) tables were not checked.
 - id: F44
-  citation: Dell EMC PowerEdge R640 Technical Guide, Tables 27 (maximum vibration) and 28 (maximum shock). Dell Inc., May 2021.
+  citation: Dell EMC PowerEdge R640 Technical Guide, Tables 27 (maximum vibration) and 28 (maximum shock). Dell Inc., June 2021, Rev. A08.
   url: https://i.dell.com/sites/csdocuments/shared-content_data-sheets_documents/en/us/poweredge-r640-technical-guide.pdf#page=42
   status: read
   note: Replaces the earlier manualowl mirror. Read 22 Dec 2026; other server models were not checked.
