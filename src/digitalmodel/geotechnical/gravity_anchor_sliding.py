@@ -44,11 +44,20 @@ def _check_phi(phi_deg: float) -> float:
     return math.radians(phi_deg)
 
 
-def _check_nonnegative(**values: float) -> None:
-    """Refuse NaN, infinite or negative inputs (a NaN would pass ``< 0`` checks)."""
+def _check_nonnegative(**values: float) -> tuple[float, ...]:
+    """Refuse NaN, infinite or negative inputs (a NaN would pass ``< 0`` checks).
+
+    Returns the values as Python floats, in order, so that the arithmetic that
+    follows never runs in a fixed-width NumPy dtype (``np.uint32(100) -
+    np.uint32(200)`` wraps to ``2**32 - 100``; ``np.int16(300) * np.int16(300)``
+    wraps to 24,464).
+    """
+    out = []
     for name, value in values.items():
         if not (math.isfinite(value) and value >= 0.0):
             raise ValueError(f"{name} must be finite and >= 0, got {value}")
+        out.append(float(value))
+    return tuple(out)
 
 
 def submerged_weight(mass: float, volume: float, water_density: float, gravity: float = 1.0) -> float:
@@ -68,8 +77,8 @@ def line_load_components(tension: float, angle_above_horizontal_deg: float) -> t
 
 def base_friction_resistance(submerged_weight_on_base: float, uplift: float, phi_deg: float) -> float:
     """Drained base friction ``max(0, (W' - V) tan phi')``."""
-    _check_nonnegative(submerged_weight_on_base=submerged_weight_on_base, uplift=uplift)
-    return max(0.0, (submerged_weight_on_base - uplift) * math.tan(_check_phi(phi_deg)))
+    weight, uplift = _check_nonnegative(submerged_weight_on_base=submerged_weight_on_base, uplift=uplift)
+    return max(0.0, (weight - uplift) * math.tan(_check_phi(phi_deg)))
 
 
 def passive_earth_coefficient(phi_deg: float) -> float:
@@ -86,22 +95,25 @@ def drained_reaction_factor(phi_deg: float) -> float:
 def drained_front_resistance(reaction_factor: float, submerged_unit_weight: float, depth: float,
                              width: float) -> float:
     """Front-face resistance ``1/2 K_rd gamma' D^2 B``."""
-    _check_nonnegative(submerged_unit_weight=submerged_unit_weight, depth=depth, width=width)
-    return 0.5 * reaction_factor * submerged_unit_weight * depth**2 * width
+    gamma, depth, width = _check_nonnegative(submerged_unit_weight=submerged_unit_weight, depth=depth,
+                                             width=width)
+    return 0.5 * float(reaction_factor) * gamma * depth**2 * width
 
 
 def undrained_sliding_resistance(undrained_shear_strength: float, effective_area: float) -> float:
     """Undrained sliding resistance ``s_u A'``."""
-    _check_nonnegative(undrained_shear_strength=undrained_shear_strength, effective_area=effective_area)
-    return undrained_shear_strength * effective_area
+    su, area = _check_nonnegative(undrained_shear_strength=undrained_shear_strength,
+                                  effective_area=effective_area)
+    return su * area
 
 
 def undrained_bearing_capacity(undrained_shear_strength: float, bearing_factor: float,
                                correction_factor: float, effective_area: float) -> float:
     """Undrained bearing capacity ``s_u N_c K_c A'``."""
-    _check_nonnegative(undrained_shear_strength=undrained_shear_strength, bearing_factor=bearing_factor,
-                       correction_factor=correction_factor, effective_area=effective_area)
-    return undrained_shear_strength * bearing_factor * correction_factor * effective_area
+    su, nc, kc, area = _check_nonnegative(undrained_shear_strength=undrained_shear_strength,
+                                          bearing_factor=bearing_factor, correction_factor=correction_factor,
+                                          effective_area=effective_area)
+    return su * nc * kc * area
 
 
 def factor_of_safety(resistance: float, load: float) -> float:
