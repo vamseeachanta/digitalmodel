@@ -356,9 +356,10 @@ def test_estimated_density_is_fixed_point_in_g_ml():
 
 @pytest.mark.parametrize("density", [1.19, 1.21])
 def test_halite_si_insensitive_to_density_in_plausible_band(density):
-    """derivation-anchored: with mg/L held, 1.19-1.21 g/mL changes the water
-    mass by ~1.0 %, so SI moves by at most ~0.010 (inside the 0.05
-    benchmark tolerance)."""
+    """derivation-anchored: with mg/L held, 1.19 / 1.21 g/mL change the water
+    mass by -0.953 % / +1.316 % from the 1.1984 g/mL baseline, so SI moves by
+    +0.008317 / -0.011356 from the +0.001777 baseline (under the 0.015
+    limit)."""
     base = saturation_indices(
         BrineComposition(**SAT_NACL, density_g_ml=SAT_DENSITY), 77.0, 14.7
     )["halite"].si
@@ -449,4 +450,53 @@ def test_mix_brines_endpoints_keep_own_density():
     b = BrineComposition(na=1.0)
     assert mix_brines(a, b, 0.0).density_g_ml == SAT_DENSITY
     assert mix_brines(a, b, 1.0).density_g_ml is None
-    assert mix_brines(BrineComposition(na=1.0), b, 0.5).density_g_ml is None
+
+
+@pytest.mark.parametrize("water_density", [None, float("nan"), "model"])
+def test_mix_brines_two_implicit_densities_conserve_water(water_density):
+    """Review round 2, finding 1: 89 % of the 360,000 mg/L example plus 11 %
+    pure water, both densities implicit, must hold
+    0.89 x 0.867204901 + 0.11 x 0.999039524 = 0.881706709 kg water/L
+    (SI +0.001122), the same as supplying the model's pure-water density.
+    Estimating from the mixed TDS gave 0.883736633 kg/L and SI -0.000876."""
+    rho_w = 62.368 * LB_FT3_TO_G_ML
+    a = BrineComposition(na=140_000.0, cl=216_000.0, tds=360_000.0, ph=7.0)
+    d = rho_w if water_density == "model" else water_density
+    water = BrineComposition(ph=7.0, density_g_ml=d)
+    mixed = mix_brines(a, water, 0.11)
+    assert a.water_kg_per_l() == pytest.approx(0.867204901, abs=1e-9)
+    assert mixed.water_kg_per_l() == pytest.approx(0.881706709, abs=1e-9)
+    si = saturation_indices(mixed, 77.0, 14.7)["halite"].si
+    assert si == pytest.approx(0.001122, abs=1e-6)
+    assert si > 0.0
+
+
+def test_mix_brines_numpy_fraction_and_int32_ions():
+    np = pytest.importorskip("numpy")
+    a = BrineComposition(na=np.int32(124_686), cl=np.int32(192_279))
+    b = BrineComposition(na=np.int32(10), cl=np.int32(15))
+    mixed = mix_brines(a, b, np.float32(0.5))
+    assert mixed.density_g_ml == pytest.approx(
+        0.5 * a.solution_density_g_ml + 0.5 * b.solution_density_g_ml
+    )
+    assert mix_brines(a, b, np.int32(0)).density_g_ml is None
+
+
+@pytest.mark.parametrize("water_density", [1.0, None])
+@pytest.mark.parametrize("bad_first", [True, False])
+def test_mix_brines_rejects_contributor_without_water(water_density, bad_first):
+    """Review round 2, finding 2: a 2,000,000 mg/L stream has water mass
+    -0.025950 kg/L; diluting it 1:1 with water gave a positive total
+    ((-0.025950 + 1) / 2 = 0.487025 kg/L, SI -0.085005) instead of raising."""
+    bad = BrineComposition(**SAT_NACL, tds=2_000_000.0)
+    water = BrineComposition(ph=7.0, density_g_ml=water_density)
+    args = (bad, water) if bad_first else (water, bad)
+    with pytest.raises(ValueError, match="water mass"):
+        mix_brines(*args, 0.5)
+
+
+def test_mix_brines_zero_weight_stream_unused():
+    bad = BrineComposition(**SAT_NACL, tds=2_000_000.0)
+    water = BrineComposition(ph=7.0, density_g_ml=1.0)
+    assert mix_brines(water, bad, 0.0).water_kg_per_l() == pytest.approx(1.0)
+    assert mix_brines(bad, water, 1.0).water_kg_per_l() == pytest.approx(1.0)

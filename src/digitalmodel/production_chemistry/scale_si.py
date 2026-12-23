@@ -558,9 +558,13 @@ def mix_brines(
     linearly with volume fraction; hydrogen-ion concentration (10**-pH)
     mixes linearly (an approximation — no carbonate re-speciation); the gas
     CO2 mole fraction mixes linearly when both brines define it, else it is
-    dropped.  Solution density mixes linearly (mass conserved) when either
-    brine gives it, the other using its own estimate; with neither given the
-    mix estimates it from its TDS.  No precipitation during mixing is modeled.
+    dropped.  At every interior fraction the solution density is the
+    volume-weighted mean of the two stream densities (each the given value,
+    else its own estimate), so solids and water mass are both conserved; the
+    pure endpoints keep their own (possibly unset) density.  Each stream with
+    a nonzero weight must have a finite, positive water mass, else
+    ValueError; a zero-weight stream is not used.  No precipitation during
+    mixing is modeled.
     """
     if not 0.0 <= fraction_b <= 1.0:
         raise ValueError("fraction_b must be in [0, 1]")
@@ -570,18 +574,22 @@ def mix_brines(
         for name in ION_PROPERTIES
     }
     kwargs["tds"] = fa * brine_a.tds_mg_l + fb * brine_b.tds_mg_l
-    da, db = brine_a.density_g_ml, brine_b.density_g_ml
-    if fraction_b not in (0.0, 1.0) and (_given(da) or _given(db)):
-        # Volume-weight the two stream densities (mass conserved); a stream
-        # without a given density uses its own estimate, so the known one
-        # is kept.  With neither given, the mix estimates from its own TDS.
+    # Every stream that contributes must hold real water; otherwise a
+    # negative water mass would be hidden inside a positive mixed total.
+    for weight, stream in ((fa, brine_a), (fb, brine_b)):
+        if weight > 0.0:
+            stream.water_kg_per_l()
+    if fraction_b == 0.0:
+        kwargs["density_g_ml"] = brine_a.density_g_ml
+    elif fraction_b == 1.0:
+        kwargs["density_g_ml"] = brine_b.density_g_ml
+    else:
+        # Volume-weight the two stream densities (ideal volumes, mass
+        # conserved).  Estimating from the mixed TDS instead would not
+        # conserve water, because the correlation is nonlinear in TDS.
         kwargs["density_g_ml"] = (
             fa * brine_a.solution_density_g_ml + fb * brine_b.solution_density_g_ml
         )
-    elif fraction_b == 0.0:
-        kwargs["density_g_ml"] = da
-    elif fraction_b == 1.0:
-        kwargs["density_g_ml"] = db
 
     if brine_a.ph is not None and brine_b.ph is not None:
         h_mix = fa * 10.0 ** (-brine_a.ph) + fb * 10.0 ** (-brine_b.ph)
