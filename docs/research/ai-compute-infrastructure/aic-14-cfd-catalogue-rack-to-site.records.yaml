@@ -1,0 +1,266 @@
+# Proposed CFD cases from AIC-14 (rack to site). Proposals only: the case matrix
+# docs/domains/cfd/cfd-programme-2026-12-cases.yaml is not edited. Run hours use the matrix rates and
+# cells (millions) x iterations x rate (microseconds per cell-iteration) / 3600; they are estimates good to about a factor of two. Effort is person-days, estimate.
+schema_version: 1
+document: docs/research/ai-compute-infrastructure/aic-14-cfd-catalogue-rack-to-site.md
+issue: 5855
+as_of: '2026-12-22'
+id_rule: New prefixes DC, CL, EN, SS, FL, SP, BT and SW-02 avoid the HT numbers that AIC-13 may propose and the SW-01
+  id given to AIC-15.
+totals:
+  run_hours_M3_estimate: 289
+  effort_person_days_estimate: 59
+  coverage: One listed grid schedule per case (M3 sum 289.47 h from the matrix rates, 289.5 h from the displayed
+    values). Not included are the EN-01 12-direction yard study (96 h on M3 per model), EN-02 tests V2 to V4 (262.5 h),
+    the SW-02 0.5 s time-step check (9 h), the DC-02 liquid shares, the SS-01 second variant and the BT-01 second gas
+    and volume.
+  measured_data_rule: A case counts when its pass rule scores the model against open measured values, including
+    partial data (figures only, qualitative trend) and data reused from another case. Verification against analytic
+    values does not count, nor does a comparison with another study's simulated results.
+cases:
+  - id: DC-01
+    problem: Containment and rear-door heat exchangers
+    level: [L2, L3]
+    maps_to: [HT-08, HT-07]
+    physics: buoyant room air; racks as black boxes; RDHx as porous zone with effectiveness-NTU heat sink; door fans as
+      pressure jump
+    inputs: rack heat and flow, door pressure curve, water inlet temperature and flow, room geometry
+    kpis: [rack inlet temperature, rack exhaust temperature, RCI, heat balance]
+    solver: buoyantSimpleFoam
+    model: k-epsilon (from HT-07)
+    kernel: steady_buoyant
+    cells_million: [2.0, 4.0, 8.0]
+    iterations_or_steps: 6000
+    run_hours_estimate: {M2: 116.7, M3: 28.0, M4: 58.3}
+    memory_gb_largest: 16.0
+    open_validation_data: Busby et al. 2022 field temperatures (scenario C only), figures only, no data licence found
+      [S1]; not scored by this case
+    measured_data: null
+    pass_criterion: Heat balance within 1 %; exhaust within 1 K of effectiveness-NTU per door; with cooling status fixed
+      and no operated uncooled racks, a cluster of three high-load racks raises the opposing front-of-rack temperature
+      more than one isolated high-load rack at the same total load, a qualitative comparison with the simulated
+      scenario B of [S1] (Fig. 32, conclusion p. 29), not measured data
+    effort_person_days: 5
+    status_expected: screening
+  - id: DC-02
+    problem: Contained high-density pod, air and liquid
+    level: [L3, L4]
+    maps_to: [HT-09, HT-10]
+    physics: buoyant room air; liquid share removed as a rack sink term
+    inputs: 120 kW racks [S18], liquid share 70/80/90 %, CRAH supply
+    kpis: [RCI, RTI, rack inlet rise, heat balance]
+    solver: buoyantSimpleFoam
+    model: from HT-09
+    kernel: steady_buoyant
+    cells_million: [1.0, 2.5, 6.0]
+    iterations_or_steps: 6000
+    run_hours_estimate: {M2: 79.2, M3: 19.0, M4: 39.6}
+    memory_gb_largest: 12.0
+    open_validation_data: none at this density
+    measured_data: null
+    pass_criterion: Heat balance within 1 %; grid uncertainty on rack inlet rise at most 10 %
+    effort_person_days: 4
+    status_expected: screening
+  - id: DC-03
+    problem: CRAH partial failure in a hybrid-cooled room, transient
+    level: [L3, L4]
+    maps_to: [HT-10]
+    physics: transient buoyant air; L2A CDUs as equal and opposite liquid sink and air source at the coil; 1-D liquid
+      loop with lumped TTV thermal mass; CRAHs at 20 C set point and stated flow, one switched off at t = 0
+    inputs: 129 kW on three racks, two L2A CDUs of 63 kW, PG-25, 8 L/min per loop, CRAH set point 20 C [S2]
+    room_air_heat_kW:
+      basis: Table 3 of [S2], one rack, both CRAHs on; three equal racks assumed
+      rack_direct_to_air: 4.95
+      cdu_liquid_to_air: 124.05
+      total_to_air: 129.0
+    kpis: [cold-aisle air temperature (predicted), CDU supply fluid temperature (predicted), time to 85 C case limit
+        (predicted)]
+    solver: buoyantPimpleFoam
+    model: k-epsilon or k-omega SST
+    kernel: transient_buoyant
+    cells_million: [1.5]
+    iterations_or_steps: 7200
+    run_hours_estimate: {M2: 60.0, M3: 13.5, M4: 27.9}
+    memory_gb_largest: 3.0
+    open_validation_data: values in the text of [S2] (cold-aisle air 21 to 33 C, fluid 40 to 45.2 C, 15 min to 85 C);
+      geometry from figures
+    measured_data: {sources: [S2], form: values in text}
+    pass_criterion: Scored on predicted outputs only; cold-aisle air rise within 2 K of 12 K; supply fluid rise within
+      1 K of 5.2 K; time to 85 C within 20 % of 15 min (12 to 18 min); tolerances proposed
+    effort_person_days: 6
+    status_expected: validation if geometry can be read
+  - id: CL-01
+    problem: CDU secondary loop transients (pump trip, cooler trip)
+    level: [L2, L3]
+    maps_to: [HT-05, HT-06]
+    physics: one-dimensional network; pump coast-down; lumped cold-plate masses; effectiveness-NTU exchanger; transport
+      delays
+    inputs: TTV flows and temperatures [S2]; cold-plate resistance from HT-05 or HT-06
+    kpis: [time to case limit after pump trip, supply temperature overshoot]
+    solver: Python network in the repository, or OpenModelica (check licence)
+    model: lumped
+    kernel: none
+    cells_million: []
+    iterations_or_steps: null
+    run_hours_estimate: {M2: 0.1, M3: 0.1, M4: 0.1}
+    memory_gb_largest: 0.1
+    open_validation_data: steady TTV table and CRAH-failure step in [S2]; no public pump-trip test
+    measured_data: {sources: [S2], form: table and values in text, reused_from: DC-03}
+    pass_criterion: Table verification, not validation - each of the ten [S2] TTV rows within 2 % at its own measured
+      flow and rise; transient rise check - 5.2 K supply rise (40 to 45.2 C) within 1 K with the measured cold-aisle air
+      as input. Neither checks an absolute temperature; no held-out steady measurement is available in [S2]
+    effort_person_days: 4
+    status_expected: table verification and transient rise check; absolute temperature not validated; pump trip predicted
+  - id: SW-02
+    problem: Switchboard section, Joule heating with natural convection and radiation
+    level: [L3, L4]
+    maps_to: [SW-01]
+    physics: conjugate heat transfer; busbar losses with 50 Hz factor; surface radiation by view factors
+    inputs: 800 x 1950 x 300 mm enclosure, 30 x 10 mm copper bars, 630 A a phase [S3]; emissivities
+    kpis: [busbar temperature rise, air temperature at top, radiation share]
+    solver: chtMultiRegionFoam (transient; 630 A switched on at t = 0, all regions at test ambient initially, 7200 s)
+    model: laminar or k-omega SST; viewFactor radiation
+    kernel: transient_buoyant
+    kernel_note: no transient CHT rate in the matrix; transient_buoyant used, estimate
+    cells_million: [0.5, 1.2]
+    iterations_or_steps: 7200
+    time_step_s: 1.0
+    run_hours_estimate: {M2: 68.0, M3: 15.3, M4: 31.6}
+    memory_gb_largest: 2.4
+    open_validation_data: geometry and heating test in [S3]; thermocouples at disconnector contacts and one air point
+      above the disconnectors, values in Fig. 15 only; no busbar sensor
+    measured_data: {sources: [S3], form: figure only and traces to be tied to sensors}
+    pass_criterion: Energy balance within 1 % including heat storage; only traces of Fig. 15 tied to a named sensor
+      location are scored; predicted temperatures at those identified sensors within 5 K of Fig. 15 at 30, 60, 90 and
+      120 min after switch-on (transient, not a steady answer); busbar temperature reported, not scored
+    effort_person_days: 5
+    status_expected: screening until figure values are digitised
+  - id: EN-01
+    problem: Hot-air recirculation at outdoor heat rejection
+    level: [L5]
+    maps_to: [WL-01]
+    physics: atmospheric boundary layer; fan-driven porous blocks with heat; passive scalar for discharged air
+    inputs: Gu et al. geometry, 1:120 tests, 4 m/s at 10 m, worst direction [S4]
+    kpis: [total recirculation, intake temperature uplift]
+    solver: buoyantSimpleFoam
+    model: k-omega SST and realizable k-epsilon
+    kernel: steady_buoyant
+    cells_million: [3.0, 6.0, 12.0, 6.0, 6.0]
+    iterations_or_steps: 4000
+    run_hours_estimate: {M2: 183.3, M3: 44.0, M4: 91.7}
+    memory_gb_largest: 24.0
+    open_validation_data: wind-tunnel recirculation in figures of [S4]
+    measured_data: {sources: [S4], form: figures}
+    pass_criterion: Total recirculation within 3 percentage points at three directions; profile kept within 5 %
+    effort_person_days: 6
+    status_expected: validation
+  - id: EN-02
+    problem: Warm seawater outfall plume
+    level: [L5, L6]
+    maps_to: []
+    physics: positively buoyant turbulent jet; then coastal near field with tide
+    inputs: PIV-LIF positively buoyant jets V1 to V4 [S35]; OpenFOAM set-up of [S24]; site discharge rise, flow, depth,
+      current
+    kpis: [centreline dilution, trajectory, "2.2 K isotherm distance against 304.8 m [S6]", intake recirculation]
+    solver: buoyantPimpleFoam
+    model: k-omega SST, temperature-dependent density
+    kernel: transient_buoyant
+    cells_million: [1.0, 2.5]
+    iterations_or_steps: 20000
+    run_hours_estimate: {M2: 388.9, M3: 87.5, M4: 180.8}
+    memory_gb_largest: 5.0
+    open_validation_data: four PIV-LIF tests V1 to V4 (Table 1), measured centreline trajectory and C/Cmax per test (Fig.
+      8), with CORJET and VISJET comparisons; OpenFOAM NRMSE 4.62 % trajectory and 12.03 % C/Cmax (Table 2, page summary)
+      [S35]
+    measured_data: {sources: [S35], form: figures and error table}
+    pass_criterion: In each of V1 to V4, NRMSE (100 x RMSE / range of measured values, [S35] Eq. 7) of centreline
+      trajectory y/D and of centreline C/Cmax at most 15 % (proposed); listed schedule is one test, V2 to V4 add 262.5 h; site case
+      screening only, two tide states cannot show the half-cycle surface rule of [S6]
+    effort_person_days: 8
+    status_expected: validation of the jet; screening for the site
+  - id: SS-01
+    problem: Underwater pod interior with passive and rack-back seawater cooling
+    level: [L6]
+    maps_to: [HT-13, HT-14]
+    physics: nitrogen at 1 bar, steel shell, seawater outside; rack-back coolers as porous sinks
+    inputs: 12.2 m x 2.8 m vessel, 240 kW, 12 racks [S8]; 35 m depth [S9][S10]
+    kpis: [rack inlet temperature, shell heat flux, largest passive rack power]
+    solver: chtMultiRegionSimpleFoam
+    model: k-omega SST inside; wall-resolved outside
+    kernel: steady_cht
+    cells_million: [1.0, 2.5, 6.0]
+    iterations_or_steps: 6000
+    run_hours_estimate: {M2: 39.6, M3: 9.5, M4: 19.8}
+    memory_gb_largest: 15.0
+    open_validation_data: none for the interior; mean shell flux 2.0 kW/m2 computed from [S8]
+    measured_data: null
+    pass_criterion: Heat balance within 1 %; passive outside heat-transfer coefficient within 15 % of the HT-14
+      correlation
+    effort_person_days: 5
+    status_expected: screening
+  - id: FL-01
+    problem: HVAC in a floating module under roll and pitch
+    level: [L6]
+    maps_to: [HT-09, FS-05]
+    physics: buoyant room air with gravity vector rotated in time; optional rotational acceleration source
+    inputs: roll and pitch amplitude and period (from the ABS requirements when read [S13]); room as HT-09
+    kpis: [rack inlet temperature change, RCI change]
+    solver: buoyantPimpleFoam
+    model: from HT-09
+    kernel: transient_buoyant
+    cells_million: [0.5, 1.2]
+    iterations_or_steps: 20000
+    run_hours_estimate: {M2: 188.9, M3: 42.5, M4: 87.8}
+    memory_gb_largest: 2.4
+    open_validation_data: none found
+    measured_data: null
+    pass_criterion: Zero motion equals HT-09 within 1 %; constant tilt equals steady rotated-gravity run; period-mean
+      heat balance within 1 %
+    effort_person_days: 8
+    status_expected: known-answer checks only
+  - id: SP-01
+    problem: Space radiator panel and view factors
+    level: [L6]
+    maps_to: []
+    physics: conduction in solids; surface radiation by view factors; 3 K sink; solar and Earth fluxes imposed
+    inputs: emissivity 0.92, absorptivity 0.09, Earth view factor 0.25, albedo 0.3, 1366 W/m2 [S12]
+    kpis: [net flux per m2, area per MW, view-factor row sums]
+    solver: chtMultiRegionSimpleFoam (solids only)
+    model: viewFactor radiation
+    kernel: steady_cht_small
+    cells_million: [0.05, 0.2, 0.8]
+    iterations_or_steps: 2000
+    run_hours_estimate: {M2: 0.3, M3: 0.1, M4: 0.1}
+    memory_gb_largest: 2.0
+    open_validation_data: analytic parallel-square factors 0.1998 at W/H 1 and 0.6902 at W/H 5 (computed) [S30];
+      flat plate 633.08 W/m2 at 20 C [S12]
+    retained_emission_0_49:
+      basis: '[S12] loads fixed (122.94 + 14.46 W/m2), emission 0.92 sigma T^4 on two sides'
+      net_flux_W_m2: {T293_15: 240.14, T300: 276.68, T350: 629.73}
+      area_m2_per_MW: {T293_15: 4164, T300: 3614, T350: 1588}
+      factor_vs_full_view: {T293_15: 2.64, T300: 2.56, T350: 2.27}
+    measured_data: null
+    pass_criterion: View factors within 1 % of analytic; flat-plate net flux within 1 %; row sums within 0.1 % of 1
+    effort_person_days: 2
+    status_expected: verification (known answers)
+  - id: BT-01
+    problem: Battery room off-gas and hydrogen dispersion
+    level: [L4]
+    maps_to: []
+    physics: transient buoyant multi-species dispersion; no combustion in the first pass
+    inputs: 6.1 x 6.1 x 3.1 m enclosure, 2.5 cm orifice, 527 L/min, NCA and LFP gas compositions [S15]
+    kpis: [ceiling methane concentration against time, time to 25 % LFL, time to 1 % hydrogen]
+    solver: buoyantPimpleFoam with passive multi-component mixture, or reactingFoam without chemistry; FDS as second
+      code
+    model: LES or k-omega SST
+    kernel: transient_buoyant
+    cells_million: [0.4, 1.2]
+    iterations_or_steps: 15000
+    run_hours_estimate: {M2: 133.3, M3: 30.0, M4: 62.0}
+    memory_gb_largest: 2.4
+    open_validation_data: FSRI/UL dispersion tests, CC BY 4.0 [S15]
+    measured_data: {sources: [S15], form: data set}
+    pass_criterion: Ceiling concentration within 20 % of measured time history at two release volumes; mass balance within
+      1 %
+    effort_person_days: 6
+    status_expected: validation

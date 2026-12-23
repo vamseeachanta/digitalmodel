@@ -1,0 +1,57 @@
+{
+  "column_design_stress_MPa": 183.0188099316,
+  "column_utilization": 0.9106532095194,
+  "combined_passes": true,
+  "combined_utilization": 0.7981220657277,
+  "f1_refused": [
+    "curve e"
+  ],
+  "inputs": {
+    "column": {
+      "I_min_mm4": 20000000.0,
+      "L_eff_mm": 5000.0,
+      "N_N": 1000000.0,
+      "area_mm2": 6000.0,
+      "curve": "b"
+    },
+    "combined": {
+      "M_y_Nmm": -100000000.0,
+      "M_z_Nmm": 0.0,
+      "N_N": 500000.0,
+      "N_cr_y_N": 5000000.0,
+      "N_cr_z_N": 4000000.0,
+      "W_pl_y_mm3": 500000.0,
+      "W_pl_z_mm3": 200000.0,
+      "area_mm2": 6000.0
+    },
+    "material": "S355 (fy 355 MPa, fu 510 MPa, E 210 000 MPa, nu 0.3)",
+    "plate_load_MPa": {
+      "gamma_m": 1.15,
+      "sigma_x": 100.0,
+      "tau": 30.0
+    },
+    "plate_mm": {
+      "a": 2400.0,
+      "b": 800.0,
+      "t": 12.0
+    },
+    "stress_point_MPa": {
+      "sigma_x": 100.0,
+      "sigma_y": -50.0,
+      "tau_xy": 30.0
+    },
+    "tension": {
+      "A_gross_mm2": 6000.0,
+      "A_net_mm2": 5000.0,
+      "N_N": 1500000.0
+    }
+  },
+  "max_shear_MPa": 80.77747210702,
+  "plate_critical_MPa": 170.8200761727,
+  "plate_elastic_MPa": 170.8200761727,
+  "plate_utilization": 0.7183280261855,
+  "tension_capacity_N": 1836000.0,
+  "tension_governing": "net_section",
+  "tension_utilization": 0.8169934640523,
+  "von_mises_MPa": 142.1267040355
+}

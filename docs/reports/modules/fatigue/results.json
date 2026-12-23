@@ -1,0 +1,54 @@
+{
+  "allowable_cycles_100_MPa": 1000000.0,
+  "allowable_cycles_200_MPa": 125000.0,
+  "cap_probe": {
+    "forward_cycles": 10000000.0,
+    "inverse_stress_at_A_over_S_m_MPa": 10.0
+  },
+  "goodman_equivalent_amplitude_MPa": 62.5,
+  "inputs": {
+    "cap_probe": {
+      "default_cutoff_cycles": 10000000.0,
+      "stress_range_MPa": 10.0
+    },
+    "goodman": {
+      "amplitude_MPa": 50.0,
+      "mean_MPa": 100.0,
+      "ultimate_MPa": 500.0
+    },
+    "psd": {
+      "f_high_Hz": 0.2,
+      "f_low_Hz": 0.1,
+      "level_MPa2_per_Hz": 100.0,
+      "points": 2001
+    },
+    "sn_curve": {
+      "A_MPa_m": 1000000000000.0,
+      "cutoff_cycles": "inf",
+      "fatigue_limit_MPa": 0.0,
+      "m": 3.0
+    },
+    "stress_history_MPa": [
+      0.0,
+      100.0,
+      -100.0,
+      50.0,
+      -50.0,
+      100.0,
+      0.0
+    ]
+  },
+  "miner_cycles_processed": 3.0,
+  "miner_damage": 1e-05,
+  "narrow_band": {
+    "damage_rate_per_s": 1.452979800586e-10,
+    "life_s": 6882408135.313,
+    "m0_MPa2": 10.0,
+    "zero_crossing_rate_Hz": 0.1527525245291
+  },
+  "rainflow": {
+    "100": 2.0,
+    "200": 1.0
+  },
+  "stress_range_at_1e6_cycles_MPa": 100.0
+}

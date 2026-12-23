@@ -856,3 +856,31 @@ def test_ffs_supplied_governing_criterion_is_shown():
     text = _ffs_html(dict(verdict="REPAIR", rsf=0.8, rsf_a=0.9, level1_verdict="FAIL",
                           level2_verdict="FAIL", governing_criterion="RSF < RSFa"))
     assert "Governing Criterion RSF &lt; RSFa" in text
+
+
+def _alert_screening(exceedance):
+    channel = {"id": "load", "label": "Hook load", "exceedance": exceedance}
+    return {"demo": {"scenarios": [{"case_index": 3, "frames": [
+        {"now_s": 360.0, "channels": [channel]}]}]}}
+
+
+def test_vessel_capability_uncalibrated_alert_reads_not_evaluated():
+    # Left open by PRO-122: an uncalibrated alert showed "-" in the Alert
+    # column and an unscored window showed "no" for observed exceedance (#5438).
+    from digitalmodel.workflows.vessel_capability_layout import _alerts
+
+    alert = {"status": "insufficient_calibration", "limit": 173.637, "window_probability": None,
+             "alert": None, "observed_exceedance": None, "outcome": "not_scored"}
+    text = _text(_alerts(_alert_screening(alert)))
+    assert ("003 360 Hook load 173.637 not calibrated not evaluated not evaluated not scored"
+            in text)
+    assert "hits 0, misses 0, false alarms 0, correct negatives 0" in text
+
+
+def test_vessel_capability_calibrated_alert_keeps_yes_no():
+    from digitalmodel.workflows.vessel_capability_layout import _alerts
+
+    alert = {"status": "calibrated", "limit": 173.637, "window_probability": 0.12,
+             "alert": False, "observed_exceedance": True, "outcome": "miss"}
+    text = _text(_alerts(_alert_screening(alert)))
+    assert "003 360 Hook load 173.637 0.120 no yes miss" in text
