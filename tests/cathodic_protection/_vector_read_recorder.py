@@ -7,9 +7,13 @@ to the YAML record of that id, and every enabled id present), then replaces it
 with a mapping that logs keyed reads (``VECTORS[id]`` and ``VECTORS.get(id)``)
 while the collected tests run. A read counts only when it succeeds and returns
 the very object loaded at collection, still equal to an independent load of the
-YAML record (#5896 review round 3). Misses, writes, replacements, iteration and
-code that never runs are not reads. At session end the
-plugin writes ``{"error": ..., "reads": [...]}`` as JSON.
+YAML record (#5896 review round 3). A read is also tied to the test that made it
+(round 4): only reads made while a test function itself runs are held, and they
+are kept only if that test's call phase passes (not skipped, failed or xfailed).
+Reads in skip conditions, fixtures, hooks and other code outside the test
+function are ignored. Misses, writes, replacements, iteration and code that never
+runs are not reads either. At session end the plugin writes
+``{"error": ..., "reads": [...]}`` as JSON.
 
 Environment: ``VECTOR_RECORDER_YAML`` (vector file), ``VECTOR_RECORDER_RUNNER``
 (runner file), ``VECTOR_RECORDER_OUT`` (JSON output path).
@@ -22,10 +26,12 @@ import os
 from collections.abc import Mapping
 from pathlib import Path
 
+import pytest
 import yaml
 
-_READS: set = set()
-_STATE: dict = {"error": None}
+_READS: set = set()  # ids read by test calls that passed
+_PENDING: dict = {}  # nodeid -> ids read by that test's call, awaiting its report
+_STATE: dict = {"error": None, "nodeid": None}  # nodeid: the test function now running
 
 
 _MISSING = object()
@@ -47,8 +53,9 @@ class _RecordingVectors(dict):
 
     def _credit(self, key, value) -> None:
         original = self._originals.get(key, _MISSING)
-        if value is original and value == self._reference.get(key, _MISSING):
-            _READS.add(key)
+        nodeid = _STATE["nodeid"]
+        if nodeid is not None and value is original and value == self._reference.get(key, _MISSING):
+            _PENDING.setdefault(nodeid, set()).add(key)
 
     def __getitem__(self, key):
         value = super().__getitem__(key)  # a KeyError leaves the key unrecorded
@@ -89,6 +96,25 @@ def pytest_collection_finish(session) -> None:
         _STATE["error"] = f"{runner.name}: VECTORS lacks enabled ids: {absent}"
         return
     module.VECTORS = _RecordingVectors(vectors, _yaml_by_id())
+
+
+@pytest.hookimpl(wrapper=True, tryfirst=True)
+def pytest_pyfunc_call(pyfuncitem):
+    """Hold reads only while the test function itself runs (not setup or teardown)."""
+    _STATE["nodeid"] = pyfuncitem.nodeid
+    try:
+        return (yield)
+    finally:
+        _STATE["nodeid"] = None
+
+
+def pytest_runtest_logreport(report) -> None:
+    """Keep a test's reads only if its call phase passed; an xpass does not count."""
+    if report.when != "call":
+        return
+    reads = _PENDING.pop(report.nodeid, set())
+    if report.passed and not hasattr(report, "wasxfail"):
+        _READS.update(reads)
 
 
 def pytest_sessionfinish(session, exitstatus) -> None:

@@ -267,7 +267,9 @@ def _assert_close(actual: Any, expected: Any, tol: float | None) -> None:
 def _enabled_ids(yaml_path: Path) -> set[str]:
     """Example ids marked ``use_as_test`` in a keyed vector file, read from the YAML itself."""
     data = yaml.safe_load(yaml_path.read_text(encoding="utf-8"))
-    return {ex["id"] for ex in data["worked_examples"] if ex.get("use_as_test", False)}
+    examples = data["worked_examples"]
+    assert all("id" in ex for ex in examples), f"{yaml_path.name}: a worked example has no id"
+    return {ex["id"] for ex in examples if ex.get("use_as_test", False)}
 
 
 def _executed_vector_reads(yaml_path: Path, runner: Path) -> tuple[int, dict]:
@@ -275,7 +277,8 @@ def _executed_vector_reads(yaml_path: Path, runner: Path) -> tuple[int, dict]:
 
     The ``_vector_read_recorder`` plugin checks that the runner's ``VECTORS`` is
     the YAML-backed mapping of ``yaml_path`` and logs the ids its collected tests
-    read while they run (#5896 review round 2). A runner whose file holds no
+    read while they run (#5896 review round 2), keeping only reads made inside a
+    test function whose call passed (round 4). A runner whose file holds no
     tests, such as a comment-only one, collects nothing: pytest exit code 5. A
     runner that fails to import is a collection error (exit code 2), and that
     fails the assertion below like any other non-zero code.
@@ -305,7 +308,8 @@ def _assert_runner_covers(yaml_path: Path, runner: Path) -> None:
     """The runner's tests, when run, read exactly the enabled example ids of ``yaml_path``."""
     assert yaml_path.is_file(), f"missing vector file {yaml_path}"
     assert runner.is_file(), f"missing runner {runner}"
-    enabled = _enabled_ids(yaml_path)
+    # The recorder reports ids as strings (JSON), so compare them as strings.
+    enabled = set(map(str, _enabled_ids(yaml_path)))
     assert enabled, f"{yaml_path.name} has no enabled (use_as_test) examples"
     code, result = _executed_vector_reads(yaml_path, runner)
     assert code != 5, f"{runner.name} collects no tests"
@@ -422,14 +426,77 @@ class TestVectorFiles:
         with pytest.raises(AssertionError, match=match):
             _assert_runner_covers(yaml_path, runner)
 
-    def test_own_runner_guard_accepts_complete_runner(self, tmp_path):
-        """The same A/B fixture passes when the running tests read both ids."""
-        (tmp_path / "v.yaml").write_text(_AB_YAML, encoding="utf-8")
+    @pytest.mark.parametrize("conftest,body,match", [
+        # Round 4 review, point 1: only a skip condition reads B; test_a passes.
+        pytest.param(
+            "", "import pytest\n" + _AB_LOADER + 'def test_a():\n    assert VECTORS["A"]\n\n\n'
+            "@pytest.mark.skipif(\"'inputs' not in VECTORS['B']\", reason='no inputs')\n"
+            "def test_b():\n    assert False\n",
+            r"not used by any collected test: \['B'\]", id="skip-condition-reads-b"),
+        # Point 1 variant: the only test is skipped by a condition that reads both.
+        pytest.param(
+            "", "import pytest\n" + _AB_LOADER
+            + "@pytest.mark.skipif(\"VECTORS['A'] and VECTORS['B']\", reason='x')\n"
+            "def test_b():\n    assert False\n",
+            r"not used by any collected test: \['A', 'B'\]", id="skipped-only"),
+        # Point 1 variant: a conftest hook reads B outside any test.
+        pytest.param(
+            "def pytest_runtestloop(session):\n"
+            '    assert session.items[0].module.VECTORS["B"]\n',
+            _AB_LOADER + 'def test_a():\n    assert VECTORS["A"]\n',
+            r"not used by any collected test: \['B'\]", id="hook-outside-item"),
+        # A test that reads B and then skips itself, or reads B and xfails.
+        pytest.param(
+            "", "import pytest\n" + _AB_LOADER + 'def test_a():\n    assert VECTORS["A"]\n\n\n'
+            'def test_b():\n    assert VECTORS["B"]\n    pytest.skip("later")\n',
+            r"not used by any collected test: \['B'\]", id="read-then-skip"),
+        pytest.param(
+            "", "import pytest\n" + _AB_LOADER + 'def test_a():\n    assert VECTORS["A"]\n\n\n'
+            '@pytest.mark.xfail(reason="x")\ndef test_b():\n    assert not VECTORS["B"]\n',
+            r"not used by any collected test: \['B'\]", id="read-then-xfail"),
+        # A fixture (setup) read of B: only the test call itself counts.
+        pytest.param(
+            "", "import pytest\n" + _AB_LOADER + "@pytest.fixture\ndef b():\n"
+            '    return VECTORS["B"]\n\n\ndef test_a(b):\n    assert VECTORS["A"]\n',
+            r"not used by any collected test: \['B'\]", id="fixture-read"),
+    ])
+    def test_own_runner_guard_counts_only_passing_calls(self, tmp_path, conftest, body, match):
+        """Regression (#5896 review round 4): a read counts only inside a test call that passes."""
+        yaml_path = tmp_path / "v.yaml"
+        yaml_path.write_text(_AB_YAML, encoding="utf-8")
+        if conftest:
+            (tmp_path / "conftest.py").write_text(conftest, encoding="utf-8")
         runner = tmp_path / "test_runner.py"
-        runner.write_text(
-            _AB_LOADER + 'def test_a():\n    assert VECTORS["A"]\n\n\n'
-            'def test_b():\n    assert VECTORS.get("B")\n', encoding="utf-8")
+        runner.write_text(body, encoding="utf-8")
+        with pytest.raises(AssertionError, match=match):
+            _assert_runner_covers(yaml_path, runner)
+
+    @pytest.mark.parametrize("yaml_text,body", [
+        pytest.param(_AB_YAML, _AB_LOADER + 'def test_a():\n    assert VECTORS["A"]\n\n\n'
+                     'def test_b():\n    assert VECTORS.get("B")\n', id="ab"),
+        # Unusual inputs: a NaN field, and integer ids read with NumPy integer keys.
+        pytest.param(_AB_YAML.replace("id: A,", "id: A, x: .nan,"),
+                     _AB_LOADER + 'def test_ab():\n    assert VECTORS["A"] and VECTORS["B"]\n',
+                     id="nan-field"),
+        pytest.param(_AB_YAML.replace("id: A", "id: 1").replace("id: B", "id: 2"),
+                     "import numpy as np\n" + _AB_LOADER
+                     + "def test_ab():\n    assert VECTORS[np.int32(1)] and VECTORS.get(np.int64(2))\n",
+                     id="int-ids-numpy-keys"),
+    ])
+    def test_own_runner_guard_accepts_complete_runner(self, tmp_path, yaml_text, body):
+        """A fixture passes when the running tests read every enabled id."""
+        (tmp_path / "v.yaml").write_text(yaml_text, encoding="utf-8")
+        runner = tmp_path / "test_runner.py"
+        runner.write_text(body, encoding="utf-8")
         _assert_runner_covers(tmp_path / "v.yaml", runner)
+
+    def test_own_runner_guard_rejects_example_without_id(self, tmp_path):
+        """A worked example with no id fails with a named error, not a bare KeyError."""
+        (tmp_path / "v.yaml").write_text(_AB_YAML.replace("id: A, ", ""), encoding="utf-8")
+        runner = tmp_path / "test_runner.py"
+        runner.write_text("def test_a():\n    pass\n", encoding="utf-8")
+        with pytest.raises(AssertionError, match="a worked example has no id"):
+            _assert_runner_covers(tmp_path / "v.yaml", runner)
 
     @pytest.mark.parametrize("name,data", _VECTORS, ids=[n for n, _ in _VECTORS])
     def test_schema(self, name, data):
