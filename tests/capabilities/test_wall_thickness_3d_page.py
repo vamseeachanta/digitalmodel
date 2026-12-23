@@ -218,6 +218,68 @@ def test_main_writes_a_fetched_bounded_sidecar(tmp_path, capsys):
     assert "Data could not be loaded" in page
 
 
+def _tree_digest(root):
+    return {
+        str(path.relative_to(root)): path.read_bytes()
+        for path in sorted(root.rglob("*"))
+        if path.is_file()
+    }
+
+
+@pytest.mark.parametrize(
+    "output_name",
+    ["full.html", "FULL.html", "sub/../full.html", "explorer.json", "explorer.JSON"],
+)
+def test_main_refuses_destinations_that_alias_before_writing(tmp_path, output_name):
+    # #2315: the sidecar is output.with_suffix(".json"). A page named after the
+    # study would overwrite the study; a .json page would be its own sidecar.
+    renderer = _load_module()
+    source = tmp_path / "full.json"
+    source.write_text(json.dumps(_study()), encoding="utf-8")
+    (tmp_path / "sub").mkdir()
+    before = _tree_digest(tmp_path)
+    with pytest.raises(ValueError):
+        renderer.main(["--source", str(source), "--output", str(tmp_path / output_name)])
+    assert _tree_digest(tmp_path) == before
+
+
+def test_main_refuses_a_hard_linked_sidecar(tmp_path):
+    renderer = _load_module()
+    source = tmp_path / "full.json"
+    source.write_text(json.dumps(_study()), encoding="utf-8")
+    try:
+        (tmp_path / "explorer.json").hardlink_to(source)
+    except OSError:
+        pytest.skip("hard links unavailable on this filesystem")
+    before = _tree_digest(tmp_path)
+    with pytest.raises(ValueError, match="same file"):
+        renderer.main(["--source", str(source), "--output", str(tmp_path / "explorer.html")])
+    assert _tree_digest(tmp_path) == before
+
+
+@pytest.mark.parametrize(
+    "output_parts",
+    [("explorer",), ("v1.2.html", "explorer.html"), ("pages", "nested", "explorer.html")],
+)
+def test_main_keeps_sidecar_beside_page_and_link_resolvable(tmp_path, capsys, output_parts):
+    # Extensionless pages, directory names containing suffix text and a page in
+    # another directory from the source all keep a distinct, resolvable sidecar.
+    renderer = _load_module()
+    source = tmp_path / "data" / "full.json"
+    source.parent.mkdir()
+    source.write_text(json.dumps(_study()), encoding="utf-8")
+    source_bytes = source.read_bytes()
+    output = tmp_path.joinpath(*output_parts)
+    renderer.main(["--source", str(source), "--output", str(output)])
+    page = output.read_text(encoding="utf-8")
+    sidecar = output.parent / (output.stem + ".json")
+    assert sidecar.is_file() and sidecar != output
+    assert f'fetch("{sidecar.name}"' in page
+    assert json.loads(sidecar.read_bytes())["m"]["p"] == 72
+    assert source.read_bytes() == source_bytes
+    capsys.readouterr()
+
+
 @pytest.mark.parametrize("data_url", ["https://example.invalid/a.json", "../a.json", "a</script>.json"])
 def test_external_contract_rejects_nonlocal_urls(data_url):
     with pytest.raises(ValueError, match="sidecar"):
