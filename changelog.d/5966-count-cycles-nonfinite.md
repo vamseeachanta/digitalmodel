@@ -1,1 +1,2 @@
-- Fix `TimeSeriesComponents.count_cycles`: a NaN or infinite sample now raises `ValueError` instead of silently dropping every range that crosses it (#5966).
+- `TimeSeriesComponents.count_cycles` now raises `ValueError` for NaN or infinite samples, which previously could produce incorrect ranges (#5966).
+- `TimeSeriesComponents.count_cycles` counts integer samples exactly again (a float cast had turned `[2**53, 2**53 + 1, 2**53]` into one half cycle of range 0), keeps NumPy integer differences from wrapping (`uint8` `[5, 0, 5, 0]` is three half cycles of range 5) and refuses complex, text and 2-D input; a cast to float had discarded the NaN or infinite imaginary part of a complex sample (#5966).
