@@ -483,21 +483,46 @@ def spread_chart(rows, governing="OCIMF MEG4 (2018)"):
 
 # ------------------------------------------------------------- how to choose a code
 
+# The first decision: the design intent, set by whoever owns the design basis (the client or the
+# design authority) before any further analysis. (name, colour, short note, what it needs)
+INTENTS = {
+    "standard": ("Standard design", "#D55E00", "MEG4 and PIANC criteria",
+                 "Inputs: the guidelines' standard environmental criteria (MEG4 3.2.2: 60 kn from any direction "
+                 "as a 30 s mean at 10 m, with its standard current cases). Method: quasi-static. Acceptance: the "
+                 "ship's lines, fittings (bitts) and fenders against the guideline limits."),
+    "project": ("Project-specific design", "#0b4f8a", "site data, dynamic analysis",
+                "Inputs: the site's environment (wind with its directionality, gusts as a spectrum or time series, "
+                "squalls, current, water levels) and foundation data for dolphins, piles and spuds representative "
+                "of the design life. Method: dynamic analysis of the moored system, with multi-body interaction and "
+                "shielding from a diffraction analysis when bodies are moored close together, and each body's "
+                "damping. Acceptance: the project's criteria under the governing code."),
+}
+
 CHOICE_GROUPS = {
-    "berth": ("Ship at a berth", "#0072B2", "on its own lines"),
+    "standard": ("Ship at a standard berth", "#D55E00", "guideline criteria, held steady"),
+    "berth": ("Ship at a berth", "#0072B2", "site environment, dynamic"),
     "offshore": ("Floating unit offshore", "#009E73", "station keeping"),
     "fixed": ("Fixed structure or building", "#E69F00", "wind only, no mooring method"),
     "squall": ("Squall or gust front", "#CC79A7", "any site"),
 }
+GROUP_INTENT = {"standard": "standard", "berth": "project", "offshore": "project", "fixed": "project",
+                "squall": "project"}
 
 # Leaf records: (id, group, case, code, wind, clause, watch for). Paraphrase with locators only.
 CHOICES = [
-    ("meg4", "berth", "Ship's lines and fittings", "OCIMF MEG4",
-     "60 kn, 30 s mean at 10 m, held steady; MEG4 ship coefficients", "3.2.2, p49-50; 9.3.4.1, p208",
-     "Convert the site speed to a 30 s mean first. MEG4 uses its own air density (1.28 kg/m3, Appendix A, p234)."),
-    ("pianc", "berth", "Berth structures (dolphins, bollards)", "PIANC WG 153B",
-     "30 s to 60 s mean, static first; wind time series in later design", "7.3, p7-152; p7-163",
-     "The spectrum for the dynamic case is not established in PIANC; take it from API RP 2SK or DNV."),
+    ("meg4", "standard", "Ship's lines and fittings (bitts)", "OCIMF MEG4",
+     "60 kn from any direction, 30 s mean at 10 m, held steady; standard current cases",
+     "3.2.2, p49-50; 9.3.4.1, p208",
+     "Quasi-static check against the guideline limits, not the site's own environment. Convert a site speed "
+     "to a 30 s mean first. MEG4 uses its own air density (1.28 kg/m3, Appendix A, p234)."),
+    ("pianc-static", "standard", "Berth: fenders, bollards, dolphins", "PIANC WG 153B",
+     "30 s to 60 s mean, held steady: the static check", "7.3, p7-152",
+     "Rigid foundations and no interaction between bodies; the dynamic case belongs to a project-specific design."),
+    ("pianc", "berth", "Berth: site wind, multi-body", "PIANC WG 153B; API RP 2SK Method 2",
+     "Site wind from all directions as a time series or spectrum, dynamic", "7.3, p7-152; p7-163; 3.3, p15",
+     "Bodies moored close together: interaction and shielding from a diffraction analysis and the damping of "
+     "each body; foundation stiffness of dolphins, piles and spuds from site data. The spectrum is not "
+     "established in PIANC; take it from API RP 2SK or DNV."),
     ("ufc", "berth", "Naval facility", "UFC 4-159-03",
      "30 s mean, steady, for ships of about 1000 t and above", "3-3.1, p28; 3-8.1, p38",
      "UFC ratios to 30 s differ for hurricane and other winds (Figure 3-5)."),
@@ -523,86 +548,125 @@ CHOICES = [
      "No period conversion and no stationary spectrum applies to a squall."),
 ]
 
-NEXT_STEPS = ("2. Match the wind to the response: the code's period, gust treatment, coefficients and height rule.",
-              "3. Run the other applicable codes on the same storm. A convention gap is stated; a physics gap is analysed.",
-              "4. Report the steady check and one dynamic case: each seed's maximum and their mean.")
+NEXT_STEPS = ("3. Match the wind to the response: the code's period, gust treatment, coefficients and height rule.",
+              "4. Run the other applicable codes on the same storm. A convention gap is stated; a physics gap is analysed.",
+              "5. Report the steady check and one dynamic case: each seed's maximum and their mean.")
+
+SCREENING_NOTE = ("A simplified screening study (steady MEG4 check with a gust-dynamic comparison, rigid foundations, "
+                  "no multi-body interaction) is neither intent: state which simplifications the design removes.")
+
+
+def _wrap(text: str, width: int) -> list[str]:
+    line, lines = "", []
+    for w in text.split():
+        if line and len(line) + len(w) + 1 > width:
+            lines.append(line)
+            line = ""
+        line = (line + " " + w).strip()
+    return lines + [line]
 
 
 def choose_chart(highlight: str | None = None):
-    """Decision tree from what is moored, and where, to the code and its wind."""
-    top, row_h = 78, 62
-    height = top + len(CHOICES)*row_h + 120
-    out = _open("choose", 1160, height, "How to choose a code: what is moored, and where, decides the code and its wind")
+    """Decision tree: the design intent first, then what is moored, and where, to the code and its wind."""
+    top, row_h = 92, 62
+    height = top + len(CHOICES)*row_h + 150
+    out = _open("choose", 1400, height, "How to choose a code: set the design intent first; then what is moored, "
+                "and where, decides the code and its wind")
     out.append(_text(15, 46, "Click or hover a box in the HTML edition for the code's wind, clause and what to watch for.", "s"))
+    for x, head in ((15, "1. Design intent (owner of the design basis)"), (415, "2. What is moored, and where?"),
+                    (635, "Part or case"), (895, "Code, its wind and clause")):
+        out.append(_text(x, 76, head, "s b"))
     rows = {c[0]: top + i*row_h for i, c in enumerate(CHOICES)}
-    root_y = top + len(CHOICES)*row_h/2 - 28
-    out.append(_rect(15, root_y, 170, 48, _tint("#0b4f8a", 0.18), "Start: what is moored, and where?", "#0b4f8a"))
-    out.append(_text(100, root_y+20, "What is moored,", "b", "middle"))
-    out.append(_text(100, root_y+37, "and where?", "b", "middle"))
+    root_y = top + len(CHOICES)*row_h/2 - 40
+    out.append(f'<g id="choose-intent" class="root" data-node="design-intent">')
+    out.append(_rect(15, root_y, 150, 80, _tint("#0b4f8a", 0.18), "First decision: set the design intent, standard or "
+                     "project-specific, before any further analysis", "#0b4f8a"))
+    for k, line in enumerate(("Set the design", "intent: standard or", "project-specific?")):
+        out.append(_text(90, root_y+24 + k*18, line, "b", "middle"))
+    out.append("</g>")
+    group_y = {}
     for key, (name, colour, note) in CHOICE_GROUPS.items():
         leaves = [c for c in CHOICES if c[1] == key]
         y0, y1 = rows[leaves[0][0]], rows[leaves[-1][0]] + row_h - 10
-        gy = (y0 + y1)/2 - 24
-        out.append(f'<path d="M185 {root_y+24:.1f} C215 {root_y+24:.1f} 205 {gy+24:.1f} 235 {gy+24:.1f}" fill="none" stroke="{colour}" stroke-width="2"/>')
-        out.append(_rect(235, gy, 200, 48, _tint(colour, 0.35), f"{name}: {note}", colour))
-        out.append(_text(245, gy+20, name, "b"))
-        out.append(_text(245, gy+37, note, "s"))
-        for leaf in leaves:
+        group_y[key] = (y0 + y1)/2 - 24
+    for intent, (name, colour, note, needs) in INTENTS.items():
+        keys = [k for k in CHOICE_GROUPS if GROUP_INTENT[k] == intent]
+        iy = (group_y[keys[0]] + group_y[keys[-1]])/2
+        out.append(f'<path d="M165 {root_y+40:.1f} C185 {root_y+40:.1f} 180 {iy+24:.1f} 200 {iy+24:.1f}" fill="none" stroke="{colour}" stroke-width="2.5"/>')
+        out.append(f'<g id="choose-{intent}" class="intent" data-intent="{intent}">')
+        out.append(_rect(200, iy, 180, 48, _tint(colour, 0.35), f"{name}: {needs}", colour))
+        out.append(_text(210, iy+20, name, "b"))
+        out.append(_text(210, iy+37, note, "s"))
+        out.append("</g>")
+        for key in keys:
+            gy, gcolour = group_y[key], CHOICE_GROUPS[key][1]
+            out.append(f'<path d="M380 {iy+24:.1f} C400 {iy+24:.1f} 395 {gy+24:.1f} 415 {gy+24:.1f}" fill="none" stroke="{gcolour}" stroke-width="2"/>')
+    for key, (name, colour, note) in CHOICE_GROUPS.items():
+        gy = group_y[key]
+        out.append(_rect(415, gy, 185, 48, _tint(colour, 0.35), f"{name}: {note}", colour))
+        out.append(_text(425, gy+20, name, "b"))
+        out.append(_text(425, gy+37, note, "s"))
+        for leaf in (c for c in CHOICES if c[1] == key):
             ly = rows[leaf[0]]
-            out.append(f'<path d="M435 {gy+24:.1f} C460 {gy+24:.1f} 455 {ly+27:.1f} 480 {ly+27:.1f}" fill="none" stroke="{colour}" stroke-width="1.5"/>')
+            out.append(f'<path d="M600 {gy+24:.1f} C620 {gy+24:.1f} 615 {ly+27:.1f} 635 {ly+27:.1f}" fill="none" stroke="{colour}" stroke-width="1.5"/>')
     for leaf_id, group, case, code, wind, clause, watch in CHOICES:
         y = rows[leaf_id]
         colour = CHOICE_GROUPS[group][1]
         on = highlight == leaf_id
         cls = "leaf on" if on else ("leaf off" if highlight else "leaf")
-        out.append(f'<g id="choose-{leaf_id}" class="{cls}" data-leaf="{leaf_id}" tabindex="0" role="button" '
-                   f'aria-label="{escape(case)}: {escape(code)}">')
+        out.append(f'<g id="choose-{leaf_id}" class="{cls}" data-leaf="{leaf_id}" data-intent="{GROUP_INTENT[group]}" '
+                   f'tabindex="0" role="button" aria-label="{escape(case)}: {escape(code)}">')
         out.append(f"<title>{escape(code)}: {escape(wind)} ({escape(clause)}). {escape(watch)}</title>")
-        out.append(f'<rect x="480" y="{y:.1f}" width="220" height="54" fill="{_tint(colour, 0.2)}" stroke="{colour}" stroke-width="{2.5 if on else 1}"/>')
-        out.append(_text(490, y+32, case))
-        out.append(f'<path d="M700 {y+27:.1f} H730" stroke="{colour}" stroke-width="1.5"/>')
-        out.append(f'<rect x="730" y="{y:.1f}" width="415" height="54" fill="{_tint(colour, 0.35 if on else 0.2)}" stroke="{colour}" stroke-width="{2.5 if on else 1}"/>')
-        out.append(_text(740, y+17, code, "b"))
-        out.append(_text(740, y+33, wind))
-        out.append(_text(740, y+48, clause, "s"))
+        out.append(f'<rect x="635" y="{y:.1f}" width="230" height="54" fill="{_tint(colour, 0.2)}" stroke="{colour}" stroke-width="{2.5 if on else 1}"/>')
+        out.append(_text(645, y+32, case))
+        out.append(f'<path d="M865 {y+27:.1f} H895" stroke="{colour}" stroke-width="1.5"/>')
+        out.append(f'<rect x="895" y="{y:.1f}" width="490" height="54" fill="{_tint(colour, 0.35 if on else 0.2)}" stroke="{colour}" stroke-width="{2.5 if on else 1}"/>')
+        out.append(_text(905, y+17, code, "b"))
+        out.append(_text(905, y+33, wind))
+        out.append(_text(905, y+48, clause, "s"))
         out.append("</g>")
     y = top + len(CHOICES)*row_h + 12
     out.append(_text(15, y+8, "Then, whichever box applies:", "b"))
     for i, step in enumerate(NEXT_STEPS):
-        out.append(_rect(15 + i*380, y+18, 368, 64, _tint("#0b4f8a", 0.1), step, "#0b4f8a"))
-        words, line, lines = step.split(), "", []
-        for w in words:
-            if len(line) + len(w) > 52:
-                lines.append(line)
-                line = ""
-            line = (line + " " + w).strip()
-        lines.append(line)
-        for k, text in enumerate(lines[:3]):
-            out.append(_text(25 + i*380, y+38 + k*16, text))
+        out.append(_rect(15 + i*460, y+18, 450, 64, _tint("#0b4f8a", 0.1), step, "#0b4f8a"))
+        for k, text in enumerate(_wrap(step, 62)[:3]):
+            out.append(_text(25 + i*460, y+38 + k*16, text))
+    out.append(_text(15, y+108, SCREENING_NOTE, "s"))
     out.append("</svg>")
     return "\n".join(out)
 
 
 def choose_widget(figure_number: int) -> str:
     """Interactive picker for the decision tree; works with the inline figure's boxes."""
-    groups = "".join(f'<button type="button" class="pick" data-group="{k}" aria-pressed="false">'
-                     f'<span class="sw" style="background:{c}"></span>{escape(n)}</button>'
+    intents = "".join(f'<button type="button" class="pick" data-intent="{k}" aria-pressed="false">'
+                      f'<span class="sw" style="background:{c}"></span>{escape(n)}</button>'
+                      for k, (n, c, _, _) in INTENTS.items())
+    groups = "".join(f'<button type="button" class="pick" data-group="{k}" data-intent-of="{GROUP_INTENT[k]}" '
+                     f'aria-pressed="false"><span class="sw" style="background:{c}"></span>{escape(n)}</button>'
                      for k, (n, c, _) in CHOICE_GROUPS.items())
-    cases = "".join(f'<button type="button" class="pick" data-leaf="{c[0]}" data-in="{c[1]}" aria-pressed="false" hidden>'
-                    f'{escape(c[2])}</button>' for c in CHOICES)
+    cases = "".join(f'<button type="button" class="pick" data-leaf="{c[0]}" data-in="{c[1]}" '
+                    f'data-intent-of="{GROUP_INTENT[c[1]]}" aria-pressed="false" hidden>{escape(c[2])}</button>'
+                    for c in CHOICES)
+    needs = "".join(f'<div id="intent-{k}"><p class="code">{escape(n)}</p><p>{escape(d)}</p>'
+                    f'<p>Set before any further analysis by whoever owns the design basis (the client or the '
+                    f'design authority). {escape(SCREENING_NOTE)}</p></div>'
+                    for k, (n, _, _, d) in INTENTS.items())
     details = "".join(
         f'<div id="choice-{leaf_id}" data-group="{group}"><p class="code">{escape(code)}</p><dl>'
+        f"<dt>Design intent</dt><dd>{escape(INTENTS[GROUP_INTENT[group]][0])}</dd>"
         f"<dt>Case</dt><dd>{escape(CHOICE_GROUPS[group][0])}: {escape(case)}</dd>"
         f"<dt>Wind to use</dt><dd>{escape(wind)}</dd><dt>Clause and page</dt><dd>{escape(clause)}</dd>"
         f"<dt>Watch for</dt><dd>{escape(watch)}</dd></dl>"
         "<p>Then: " + " ".join(escape(s) for s in NEXT_STEPS) + "</p></div>"
         for leaf_id, group, case, code, wind, clause, watch in CHOICES)
-    return (f'<div class="chooser" id="chooser"><p class="q"><strong>1. What is moored, and where?</strong></p>'
-            f'<div class="opts">{groups}</div><p class="q"><strong>2. Which part or case?</strong></p>'
+    return (f'<div class="chooser" id="chooser"><p class="q"><strong>1. Set the design intent: standard or '
+            f'project-specific?</strong></p><div class="opts">{intents}</div>'
+            f'<p class="q"><strong>2. What is moored, and where?</strong></p><div class="opts">{groups}</div>'
+            f'<p class="q"><strong>3. Which part or case?</strong></p>'
             f'<div class="opts" id="chooser-cases">{cases}</div>'
-            f'<div class="answer" id="chooser-answer" aria-live="polite">Pick a case above, or click a box in '
-            f'Figure {figure_number}.</div><button type="button" class="reset" id="chooser-reset">Show all</button></div>'
-            f'<div hidden>{details}</div>')
+            f'<div class="answer" id="chooser-answer" aria-live="polite">Set the design intent first, then pick a case, '
+            f'or click a box in Figure {figure_number}.</div><button type="button" class="reset" id="chooser-reset">'
+            f'Show all</button></div><div hidden>{needs}{details}</div>')
 
 
 CHOOSER_CSS = """
@@ -622,14 +686,23 @@ svg .leaf{cursor:pointer}svg .leaf.off{opacity:.35}svg .leaf.on rect{stroke-widt
 CHOOSER_JS = """
 (function(){var c=document.getElementById('chooser');if(!c)return;
 var ans=document.getElementById('chooser-answer'),first=ans.innerHTML;
-function group(g){c.querySelectorAll('.pick[data-group]').forEach(function(b){b.setAttribute('aria-pressed',String(b.getAttribute('data-group')===g));});
+function press(sel,attr,v){c.querySelectorAll(sel).forEach(function(b){b.setAttribute('aria-pressed',String(b.getAttribute(attr)===v));});}
+function intent(i,show){press('.pick[data-intent]','data-intent',i);
+c.querySelectorAll('[data-intent-of]').forEach(function(b){if(b.hasAttribute('data-group'))b.hidden=!!i&&b.getAttribute('data-intent-of')!==i;});
+c.querySelectorAll('.pick[data-leaf]').forEach(function(b){b.hidden=!!i&&b.getAttribute('data-intent-of')!==i;});
+if(show){var src=document.getElementById('intent-'+i);if(src)ans.innerHTML=src.innerHTML;press('.pick[data-group]','data-group',null);}}
+function group(g){var b=c.querySelector('.pick[data-group="'+g+'"]');if(b)intent(b.getAttribute('data-intent-of'),false);
+press('.pick[data-group]','data-group',g);
 c.querySelectorAll('.pick[data-leaf]').forEach(function(b){b.hidden=!!g&&b.getAttribute('data-in')!==g;});}
-function pick(id,keep){var src=document.getElementById('choice-'+id);if(!src)return;ans.innerHTML=src.innerHTML;
+function pick(id){var src=document.getElementById('choice-'+id);if(!src)return;ans.innerHTML=src.innerHTML;
 group(src.getAttribute('data-group'));
-c.querySelectorAll('.pick[data-leaf]').forEach(function(b){b.setAttribute('aria-pressed',String(b.getAttribute('data-leaf')===id));});
+press('.pick[data-leaf]','data-leaf',id);
 document.querySelectorAll('svg .leaf').forEach(function(g){var on=g.getAttribute('data-leaf')===id;g.classList.toggle('on',on);g.classList.toggle('off',!on);});}
-function reset(){ans.innerHTML=first;group(null);c.querySelectorAll('.pick[data-leaf]').forEach(function(b){b.hidden=false;b.setAttribute('aria-pressed','false');});
+function reset(){ans.innerHTML=first;press('.pick[data-intent]','data-intent',null);press('.pick[data-group]','data-group',null);
+c.querySelectorAll('.pick[data-group]').forEach(function(b){b.hidden=false;});
+c.querySelectorAll('.pick[data-leaf]').forEach(function(b){b.hidden=false;b.setAttribute('aria-pressed','false');});
 document.querySelectorAll('svg .leaf').forEach(function(g){g.classList.remove('on');g.classList.remove('off');});}
+c.querySelectorAll('.pick[data-intent]').forEach(function(b){b.addEventListener('click',function(){intent(b.getAttribute('data-intent'),true);});});
 c.querySelectorAll('.pick[data-group]').forEach(function(b){b.addEventListener('click',function(){group(b.getAttribute('data-group'));});});
 c.querySelectorAll('.pick[data-leaf]').forEach(function(b){b.addEventListener('click',function(){pick(b.getAttribute('data-leaf'));});});
 document.getElementById('chooser-reset').addEventListener('click',reset);
