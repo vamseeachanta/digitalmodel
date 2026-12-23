@@ -32,11 +32,15 @@ CITE = Citation("46 CFR 170.170", "eCFR 2026", "170.170(a)")
 WEATHER = WeatherCriterion(P, 400.0, 6.0, CITE)
 HEELS = [0.0, 5.0, 10.0, 15.0, 20.0, 25.0, 30.0, 35.0, 40.0]
 # KN to 20 deg is wall-sided (deck edge immerses at 20.56 deg). The 25-40 deg
-# entries are synthetic, not the immersed-rectangle values (3.264, 3.754,
-# 4.093, 4.336 m); they do not control this weather-only limit.
+# entries are synthetic, not the immersed-rectangle values in KN_RECTANGLE
+# (checked by test_kn_rectangle_reference); they do not control this
+# weather-only limit.
 KN = [0.0, 0.6409210821756783, 1.2878171187252472, 1.9475593211025874,
       2.6289714239169686, 3.3442547506601583, 4.0, 4.5, 4.9]
 KM = 7.333333333333333
+# Immersed 16 x 7 m rectangle, section area 64 m2, at 25/30/35/40 deg.
+KN_RECTANGLE = {25.0: 3.263555518, 30.0: 3.752281019, 35.0: 4.077103357,
+                40.0: 4.291110884}
 
 SETTINGS = {
     "vessel": {"name": "box barge", "lbp_m": 80.0,
@@ -234,3 +238,58 @@ def test_workflow_max_kg_weather_uses_half_freeboard(tmp_path):
         tmp_path, {"half_freeboard_not_limiting": "declared override"},
         drop=("half_freeboard_immersion_deg",))
     assert reasoned["governing_kg_limit_m"] == pytest.approx(KM - GM_REQ_14, abs=2e-4)
+
+
+def _clip(poly, a, b, c):
+    """Keep the part of a polygon with a*x + b*z <= c."""
+    out = []
+    for i, p in enumerate(poly):
+        q = poly[(i + 1) % len(poly)]
+        fp, fq = a * p[0] + b * p[1] - c, a * q[0] + b * q[1] - c
+        if fp <= 0:
+            out.append(p)
+        if fp * fq < 0:
+            t = fp / (fp - fq)
+            out.append((p[0] + t * (q[0] - p[0]), p[1] + t * (q[1] - p[1])))
+    return out
+
+
+def _area_centroid(poly):
+    a = cx = cz = 0.0
+    for i, (x0, z0) in enumerate(poly):
+        x1, z1 = poly[(i + 1) % len(poly)]
+        cr = x0 * z1 - x1 * z0
+        a, cx, cz = a + cr, cx + (x0 + x1) * cr, cz + (z0 + z1) * cr
+    a /= 2.0
+    if a == 0.0:  # waterline entirely below the section
+        return 0.0, 0.0, 0.0
+    return a, cx / (6.0 * a), cz / (6.0 * a)
+
+
+def _box_kn(deg, beam=16.0, depth=7.0, area=64.0):
+    """KN of a box section heeled at constant immersed area (exact clip)."""
+    box = [(-beam / 2, 0.0), (beam / 2, 0.0), (beam / 2, depth),
+           (-beam / 2, depth)]
+    t = math.radians(deg)
+    a, b = -math.sin(t), math.cos(t)
+    lo, hi = -2.0 * depth - beam, 2.0 * depth + beam
+    for _ in range(200):
+        c = 0.5 * (lo + hi)
+        if _area_centroid(_clip(box, a, b, c))[0] < area:
+            lo = c
+        else:
+            hi = c
+    _, xb, zb = _area_centroid(_clip(box, a, b, 0.5 * (lo + hi)))
+    return xb * math.cos(t) + zb * math.sin(t)
+
+
+def test_kn_rectangle_reference():
+    # Wall-sided entries up to 20 deg are the true box values.
+    for deg, kn in zip(HEELS[:5], KN[:5]):
+        assert _box_kn(deg) == pytest.approx(kn, abs=1e-9)
+    # Quoted immersed-rectangle values at 25-40 deg (deck and bottom clip).
+    for deg, kn in KN_RECTANGLE.items():
+        assert _box_kn(deg) == pytest.approx(kn, abs=1e-9)
+    # The test array stays synthetic there: it differs from the real box.
+    for deg, kn in zip(HEELS[5:], KN[5:]):
+        assert abs(kn - KN_RECTANGLE[deg]) > 1e-3
