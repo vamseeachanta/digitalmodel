@@ -14,9 +14,9 @@ worked_examples:
   provenance_type: closed_form_evaluation
   source: United States Naval Academy, EN400 Principles of Ship Performance, course notes
   source_version: Summer 2020 (edition named in naval_architecture/reference_constants.py)
-  source_section: Chapter 7, ITTC-1957 model-ship correlation line (resistance.py); the same line is restated in ITTC 7.5-02-03-01.4
-    (friction_scaling.py). Section and equation references are those named in the engine docstrings; they were not re-confirmed
-    against a copy of the source in this change.
+  source_section: Chapter 7, ITTC-1957 model-ship correlation line (resistance.py). The equation is printed in ITTC 7.5-02-02-01,
+    rev. 05 (2021), section 3.6.1, p. 10 (checked against the public copy); ITTC 7.5-02-03-01.4 names the line without printing
+    it. The EN400 chapter is the one named in the engine docstring and was not re-confirmed against a copy of the notes.
   formula: C_F = 0.075 / (log10 Re - 2)^2
   inputs:
     Re: 1000000.0
@@ -36,9 +36,9 @@ worked_examples:
   provenance_type: closed_form_evaluation
   source: United States Naval Academy, EN400 Principles of Ship Performance, course notes
   source_version: Summer 2020 (edition named in naval_architecture/reference_constants.py)
-  source_section: Chapter 7, ITTC-1957 model-ship correlation line (resistance.py); the same line is restated in ITTC 7.5-02-03-01.4
-    (friction_scaling.py). Section and equation references are those named in the engine docstrings; they were not re-confirmed
-    against a copy of the source in this change.
+  source_section: Chapter 7, ITTC-1957 model-ship correlation line (resistance.py). The equation is printed in ITTC 7.5-02-02-01,
+    rev. 05 (2021), section 3.6.1, p. 10 (checked against the public copy); ITTC 7.5-02-03-01.4 names the line without printing
+    it. The EN400 chapter is the one named in the engine docstring and was not re-confirmed against a copy of the notes.
   formula: C_F = 0.075 / (log10 Re - 2)^2
   inputs:
     Re: 14000000.0
@@ -58,9 +58,9 @@ worked_examples:
   provenance_type: closed_form_evaluation
   source: United States Naval Academy, EN400 Principles of Ship Performance, course notes
   source_version: Summer 2020 (edition named in naval_architecture/reference_constants.py)
-  source_section: Chapter 7, ITTC-1957 model-ship correlation line (resistance.py); the same line is restated in ITTC 7.5-02-03-01.4
-    (friction_scaling.py). Section and equation references are those named in the engine docstrings; they were not re-confirmed
-    against a copy of the source in this change.
+  source_section: Chapter 7, ITTC-1957 model-ship correlation line (resistance.py). The equation is printed in ITTC 7.5-02-02-01,
+    rev. 05 (2021), section 3.6.1, p. 10 (checked against the public copy); ITTC 7.5-02-03-01.4 names the line without printing
+    it. The EN400 chapter is the one named in the engine docstring and was not re-confirmed against a copy of the notes.
   formula: C_F = 0.075 / (log10 Re - 2)^2
   inputs:
     Re: 2000000000.0
@@ -124,11 +124,11 @@ worked_examples:
     Re: 1319529244.8606017
   output_units:
     Re: '-'
-  tolerance: 1.0e-05
+  tolerance: 6.0e-06
   tolerance_kind: relative
-  tolerance_basis: Fixed before the engine was run. The formula uses the exact knot, 1852/(3600 x 0.3048) = 1.6878099 ft/s;
-    the engine uses KNOTS_TO_FPS = 1.6878 ft/s (reference_constants.py), 5.8e-6 relative lower. 1e-5 relative admits that
-    rounding and nothing larger.
+  tolerance_basis: The formula uses the exact knot, 1852/(3600 x 0.3048) = 11575/6858 = 1.6878098571011957 ft/s; the engine
+    uses KNOTS_TO_FPS = 1.6878 ft/s (reference_constants.py), 5.840173e-6 relative lower, and the result scales linearly with
+    that factor. 6e-6 relative admits that rounding with 0.16e-6 margin; the earlier 1e-5 also admitted factors up to 1.687793.
   use_as_test: true
 - id: froude_scaling_1
   description: 'Froude scaling: 20 ft model at 3.0 ft/s to a 400 ft ship, and a 15 kn ship back to the model'
@@ -137,7 +137,7 @@ worked_examples:
   source_version: Summer 2020 (edition named in naval_architecture/reference_constants.py)
   source_section: Chapter 7, Froude scaling V_s = V_m sqrt(L_s/L_m) and Example 7.4 (model tow speed). Section and equation
     references are those named in the engine docstrings; they were not re-confirmed against a copy of the source in this change.
-  formula: V_s = V_m sqrt(L_s/L_m) / 1.6878099 kn; V_m = V_s,kn x 1.6878099 x sqrt(L_m/L_s)
+  formula: V_s = V_m sqrt(L_s/L_m) / (1852/(3600 x 0.3048)) kn; V_m = V_s,kn x 1852/(3600 x 0.3048) x sqrt(L_m/L_s)
   inputs:
     model_speed: 3.0
     ship_length: 400.0
@@ -154,11 +154,11 @@ worked_examples:
   output_units:
     ship_speed_kn: kn
     model_speed_fps: ft/s
-  tolerance: 1.0e-05
+  tolerance: 6.0e-06
   tolerance_kind: relative
-  tolerance_basis: Fixed before the engine was run. The formula uses the exact knot, 1852/(3600 x 0.3048) = 1.6878099 ft/s;
-    the engine uses KNOTS_TO_FPS = 1.6878 ft/s (reference_constants.py), 5.8e-6 relative lower. 1e-5 relative admits that
-    rounding and nothing larger.
+  tolerance_basis: The formula uses the exact knot, 1852/(3600 x 0.3048) = 11575/6858 = 1.6878098571011957 ft/s; the engine
+    uses KNOTS_TO_FPS = 1.6878 ft/s (reference_constants.py), 5.840173e-6 relative lower, and the result scales linearly with
+    that factor. 6e-6 relative admits that rounding with 0.16e-6 margin; the earlier 1e-5 also admitted factors up to 1.687793.
   use_as_test: true
 - id: viscosity_and_coefficient_1
   description: Viscosity chosen to reproduce Re 1.4e7 at U 2.0 m/s, L 7.0 m; coefficient of an 80 N force on 9.5 m2 in 998.2
@@ -200,10 +200,10 @@ worked_examples:
     model allowance 0, roughness allowance 0
   provenance_type: closed_form_evaluation
   source: ITTC Recommended Procedures and Guidelines 7.5-02-03-01.4, 1978 ITTC Performance Prediction Method
-  source_version: procedure as named in naval_architecture/friction_scaling.py; revision not recorded there
-  source_section: 'Simplified resistance transfer, form-factor approach: C_R = C_T,m - (1+k) C_F,m - C_A,m; C_T,s = (1+k)
-    C_F,s + C_R + C_A,s + dC_F. Section and equation references are those named in the engine docstrings; they were not re-confirmed
-    against a copy of the source in this change.'
+  source_version: rev. 05 (2021), effective 2021
+  source_section: 'Section 2.4.1, p. 5, total resistance of a ship without bilge keels: C_TS = (1+k) C_FS + dC_F + C_A + C_W
+    + C_AAS with C_W = C_TM - C_FM (1+k) (checked against the public copy). Here C_AAS = 0 and C_W is the C_R below; the model
+    allowance C_A,m is an engine extension (friction_scaling.py), set to 0 in this vector.'
   formula: C_R = C_T,m - (1+k) C_F,m - C_A,m; C_T,s = (1+k) C_F,s + C_R + C_A,s + dC_F
   inputs:
     ct_model: 0.004
@@ -276,11 +276,11 @@ worked_examples:
   description: Prohaska fit on noise-free data built from k 0.12 and c 0.6 at Fn 0.10-0.20 (6 points, L 7 m, nu 1.1e-6 m2/s);
     the fit must return the k and c that built the data
   provenance_type: closed_form_evaluation
-  source: ITTC Recommended Procedures and Guidelines 7.5-02-03-01.4, 1978 ITTC Performance Prediction Method
-  source_version: procedure as named in naval_architecture/friction_scaling.py; revision not recorded there
-  source_section: Prohaska form-factor method, C_T/C_F = (1+k) + c Fn^4/C_F, admissible Fn 0.10-0.20, at least 6 points (prohaska.py).
-    Section and equation references are those named in the engine docstrings; they were not re-confirmed against a copy of
-    the source in this change.
+  source: ITTC Recommended Procedures and Guidelines 7.5-02-02-01, Resistance Test
+  source_version: rev. 05 (2021), effective 2021
+  source_section: 'Section 3.6.2, p. 10 (reached from 7.5-02-03-01.4 rev. 05, section 2.4.1): Prohaska plot of C_TM/C_FM against
+    Fr^4/C_FM, intercept (1+k), in a low-speed region given as an example, "say 0.1 < Fr < 0.2"; no minimum point count
+    (checked against the public copy). The inclusive window Fn 0.10-0.20 and the six-point minimum are prohaska.py choices.'
   formula: C_T = C_F ((1+k) + c Fn^4/C_F), C_F from the ITTC-1957 line at Re = Fn sqrt(g L) L / nu; least squares returns
     k and c
   inputs:
@@ -312,11 +312,17 @@ worked_examples:
     - 0.003854735009088126
     - 0.004020591245302287
     - 0.004289240726543235
+    L: 7.0
+    nu: 1.1e-06
+    g: 9.80665
   input_units:
     Fn: '-'
     Re: '-'
     Cf: '-'
     C_T: '-'
+    L: m
+    nu: m2/s
+    g: m/s2
   outputs:
     k: 0.12
     c: 0.6
