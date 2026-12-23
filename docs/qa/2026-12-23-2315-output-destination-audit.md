@@ -48,7 +48,7 @@ were read but not changed (licensed solvers).
 | `solvers/orcaflex/fixed_bottom_workflow.py` | `output.with_suffix(".json")` | Equal paths are refused; both files are created exclusively. |
 | `subsea/catenary_riser/report.py`, `reporting/engine.py`, `visualization/reporting/exporters.py` | `.md` twin; `{stem}_*.json` | `digitalmodel._output_paths.validate_output_paths` runs before writing. |
 | `report_pack/workflow.py` | `{stem}_report.*`, `{stem}_citations.json`, `{stem}_manifest.json` | Distinct by construction (fixed, differing suffixes). |
-| `pipelay/evidence.py` (`write_evidence_manifest`, called by the pipelay router and by `scripts/pipelay/generate_evidence_note.py`) | `name + ".input.json"`, `name + ".manifest.json"` | **Defect, fixed in the follow-up.** The appended suffixes keep the names distinct, but not the files. The received config was written first, so an `.input.json` hard-linked to the summary replaced the summary; both digests then described the config and verification still passed. The summary, input and manifest are now compared by name and identity before the first write. The generator script itself works in a fresh directory, so it is protected only through the writer. |
+| `pipelay/evidence.py` (`write_evidence_manifest`, called by the pipelay router and by `scripts/pipelay/generate_evidence_note.py`) | `name + ".input.json"`, `name + ".manifest.json"` | **Defect, fixed in the follow-up.** The appended suffixes keep the names distinct, but not the files. The received config was written first, so an `.input.json` hard-linked to the summary replaced the summary; both digests then described the config and verification still passed. Through the router the summary was written first, so a summary hard-linked to earlier evidence replaced that file even after the writer's own check was added. `evidence_paths` now derives the summary, input and manifest paths and compares them by name and identity; the router calls it before the summary write, and the writer calls it again for direct callers. The generator script itself works in a fresh directory and goes through the router. |
 | `marine_ops/fowt_quasi_static/report.py` | `.manifest.json` sibling | **Defect, fixed in the follow-up.** Both output names are fixed and differ from the three inputs (2 YAML files and 1 Markdown file), but a destination hard-linked to an input was not refused: the write replaced the input, whose recorded digest then no longer matched it. Both destinations are now compared with each other and with all three inputs, by name and identity, before anything is read or written. |
 | `scripts/capabilities/build_installation_forecast_page.py` | `.manifest.json` sibling | **Defect, fixed in the follow-up.** The manifest name never equals the page, but the payload, config and scan file are separate arguments, and any of them could be named `<page stem>.manifest.json` or be the page itself. The build then replaced that input, and the final check covered only the page. Both destinations are now compared with each other and with each input, by name and identity, before any read or write. |
 | `wind/spread_report.py`, `wind/benchmark_report.py` | `.csv` and `.png` from fixed internal stems | The stems are internal and have no suffix, so the names are distinct. |
@@ -96,9 +96,11 @@ plus `samefile` for existing files). None changes a default build.
   Earlier outputs at the same two names may still be replaced on regeneration.
 - `damaged_member_screen.main` calls it with the input, the JSON and the HTML,
   before the YAML is read.
-- `pipelay.evidence.write_evidence_manifest` calls it with the summary, the
-  input copy and the manifest, before the input copy is written. Earlier,
-  distinct evidence files at the same names may still be replaced.
+- `pipelay.evidence.evidence_paths` calls it with the summary, the input copy
+  and the manifest. The pipelay router calls `evidence_paths` before the
+  summary is written or its folder created, and `write_evidence_manifest`
+  calls it again before the input copy is written. Earlier, distinct evidence
+  files at the same names may still be replaced.
 - `fowt_quasi_static.report.build_report` calls it with the HTML, the manifest
   and the three inputs, before any of them is read.
 
@@ -117,23 +119,29 @@ Tests:
   the input is also refused.
 - `tests/pipelay/test_evidence_manifest.py` adds an `.input.json` and a
   `.manifest.json` hard-linked to the summary, and a manifest hard-linked to an
-  earlier input copy. Each refusal must leave the summary (and every other file)
-  byte-unchanged and create no manifest. A regeneration over distinct earlier
-  evidence must still verify.
+  earlier input copy, each through the writer directly. Through the router, it
+  adds a summary hard-linked to an earlier `.input.json` or `.manifest.json`,
+  and an earlier input copy hard-linked to the manifest beside a separate
+  summary. Each refusal must leave every file in the folder byte-unchanged and
+  create no other file. A regeneration over distinct earlier evidence must
+  still verify.
 - `tests/marine_ops/fowt_quasi_static/test_report.py` hard-links the HTML or the
   manifest to each of the three inputs in a temporary root (2 x 3 = 6 cases),
   with case validation and plotting stubbed. Each refusal must leave every file
   byte-unchanged and create no output.
 
-The 11 forecast refusals, 2 jacket hard-link refusals, 3 pipelay refusals and
-6 FOWT refusals (11 + 2 + 3 + 6 = 22 in all) fail on the unfixed code and pass
-with the fix.
+The 11 forecast refusals, 2 jacket hard-link refusals, 6 pipelay refusals
+(3 direct, 3 through the router) and 6 FOWT refusals (11 + 2 + 6 + 6 = 25 in
+all) fail on the unfixed code and pass with the fix. The 3 router refusals
+failed against the first pipelay fix too, which checked only in the writer.
 
 ## Not covered
 
 The audit searched for name derivation patterns. It did not cover generators
 that take separate, independent destination arguments, which can collide only if
-the caller supplies equal paths. Those were not enumerated.
+the caller supplies paths that identify one file: equal paths, or different
+paths joined by a hard link, a symlink, a `..` segment or a case-only
+difference. Those were not enumerated.
 
 Rows that are distinct by construction were checked for name collisions, not
 for a destination that already exists as a hard link to an input. Rows that

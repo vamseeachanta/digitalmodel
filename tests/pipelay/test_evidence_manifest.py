@@ -22,6 +22,40 @@ def received_config(tmp_path, method="jlay"):
     return cfg
 
 
+def _snapshot(directory):
+    return {path: path.read_bytes() for path in directory.iterdir()}
+
+
+@pytest.mark.parametrize("suffix", [".input.json", ".manifest.json"])
+def test_router_preserves_linked_evidence(tmp_path, suffix):
+    # Through the router the summary was written before the evidence writer
+    # refused the alias, so the earlier evidence was already replaced.
+    cfg = received_config(tmp_path)
+    summary = tmp_path / cfg["pipelay"]["outputs"]["summary_json"]
+    saved = summary.with_name(summary.name + suffix)
+    original = b'{"earlier":1}'
+    saved.write_bytes(original)
+    _hard_link(summary, saved)
+    with pytest.raises(ValueError, match="distinct"):
+        router(cfg)
+    assert saved.read_bytes() == summary.read_bytes() == original
+    assert set(tmp_path.iterdir()) == {saved, summary}
+
+
+def test_router_preserves_input_copy_linked_to_manifest(tmp_path):
+    # Separate summary; the earlier input copy and manifest share one file.
+    cfg = received_config(tmp_path)
+    summary = tmp_path / cfg["pipelay"]["outputs"]["summary_json"]
+    summary.write_bytes(b'{"earlier_summary":1}')
+    saved_input = summary.with_name(summary.name + ".input.json")
+    saved_input.write_bytes(b'{"earlier_input":1}')
+    _hard_link(summary.with_name(summary.name + ".manifest.json"), saved_input)
+    before = _snapshot(tmp_path)
+    with pytest.raises(ValueError, match="distinct"):
+        router(cfg)
+    assert _snapshot(tmp_path) == before
+
+
 def issue(tmp_path, method="jlay"):
     cfg = received_config(tmp_path, method)
     # The contract is sorted, strict JSON of the received config, before mutation.
