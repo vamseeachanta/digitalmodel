@@ -4,7 +4,10 @@
   Efw = Boi (cw Swi + cf) / (1 - Swi) dp. Produced gas within Np Rs adds nothing
   (it is solution gas). It warns and gives no OOIP without Boi, for gas above
   Np Rs, for water without Bw, and for NaN or missing rates. It also warns and
-  gives no OOIP when the current or initial pressure is below either supplied
-  bubble point (`pvt.bubble_point`, `fluids.bubble_point_pressure`) or when
-  `gas_saturation` is above zero, since free gas is outside this balance. An explicit zero
+  gives no OOIP when the initial pressure, the current pressure or a pressure
+  recorded within the production period is below either supplied bubble point
+  (`pvt.bubble_point`, `fluids.bubble_point_pressure`), or when
+  `gas_saturation` is above 1e-9 (a round-off margin), since free gas is
+  outside this balance. It gives no OOIP for production from more than one
+  well ID, because the cumulatives are not summed per well. An explicit zero
   rock compressibility is kept; 3e-6 1/psi applies only when it is None.

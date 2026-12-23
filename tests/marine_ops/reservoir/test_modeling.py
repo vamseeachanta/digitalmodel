@@ -600,6 +600,63 @@ class TestTankMaterialBalanceHavlenaOdeh:
         assert result['ooip_estimate'] == pytest.approx(11501270.08569848, rel=1e-6)
 
 
+    @staticmethod
+    def _mid_pressure_case(pressure, mid_gas_rate=500.0, end_gas_rate=500.0):
+        # pb = 4,500 psi; endpoints 5,000 and 4,600 psi; a pressure recorded on
+        # day 50 (20 Feb 2024). Oil stays 1,000 STB/d, so Np = 100,000 STB.
+        mb = TestTankMaterialBalanceHavlenaOdeh._gas_case(bubble_point=4500.0)
+        mid = datetime(2024, 2, 20)
+        mb.add_pressure_data(mid, pressure)
+        mb.production_history[0].gas_rate = mid_gas_rate
+        mb.production_history[1].gas_rate = end_gas_rate
+        mb.add_production_data([ProductionData("W1", mid, 1000.0, mid_gas_rate)])
+        return mb
+
+    def test_recorded_pressure_below_bubble_point_withholds_estimate(self):
+        # The second reader's case: 4,400 psi on day 50 < 4,500 psi. Gp by then
+        # is 600 x 50 x 1,000 = 30e6 scf > Np Rs = 50,000 x 500 = 25e6 scf.
+        mb = self._mid_pressure_case(4400.0, mid_gas_rate=600.0, end_gas_rate=200.0)
+        with pytest.warns(UserWarning, match="recorded on 2024-02-20"):
+            result = mb.tank_material_balance(4600.0, initial_oil_fvf=1.51)
+        assert result['ooip_estimate'] is None
+
+    @pytest.mark.parametrize("pressure", [4550.0, np.int32(4500)])
+    def test_recorded_pressures_above_bubble_point_keep_estimate(self, pressure):
+        # Every pressure >= 4,500 psi and Gp = 500 Mscf/d x 100 d = Np Rs at all
+        # times, so the oil-only 11,201,281.98 STB stands.
+        mb = self._mid_pressure_case(pressure)
+        with warnings.catch_warnings():
+            warnings.simplefilter("error")
+            result = mb.tank_material_balance(4600.0, initial_oil_fvf=1.51)
+        assert result['cumulative_oil'] == pytest.approx(100000.0)
+        assert result['cumulative_gas'] == pytest.approx(50000.0)
+        assert result['ooip_estimate'] == pytest.approx(11201281.984043341, rel=1e-6)
+
+    def test_nan_recorded_pressure_withholds_estimate(self):
+        mb = self._mid_pressure_case(float("nan"))
+        with pytest.warns(UserWarning, match="recorded on 2024-02-20"):
+            result = mb.tank_material_balance(4600.0, initial_oil_fvf=1.51)
+        assert result['ooip_estimate'] is None
+
+    def test_recorded_pressure_without_bubble_point_is_not_checked(self):
+        # No bubble point given: nothing to compare with, as before.
+        mb = self._mb()
+        mb.add_pressure_data(datetime(2024, 2, 20), 1000.0)
+        result = mb.tank_material_balance(4600.0, initial_oil_fvf=1.51)
+        assert result['ooip_estimate'] == pytest.approx(11201281.984043334, rel=1e-6)
+
+    def test_two_wells_withhold_estimate(self):
+        # The second reader's case: W1 and W2 each give 100,000 STB, so the
+        # tank N is 304,000 / 0.0135698753 = 22,402,563.97 STB; the single
+        # trapezoid would give half. Not supported, so no estimate.
+        mb = self._mb()
+        mb.add_production_data([ProductionData("W2", r.date, 1000.0)
+                                for r in mb.production_history])
+        with pytest.warns(UserWarning, match="2 wells"):
+            result = mb.tank_material_balance(4600.0, initial_oil_fvf=1.51)
+        assert result['ooip_estimate'] is None
+
+
 # ===========================================================================
 # WellTestAnalysis Tests
 # ===========================================================================

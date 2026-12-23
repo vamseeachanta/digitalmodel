@@ -185,9 +185,14 @@ class MaterialBalance:
         The balance needs every pressure at or above the bubble point and no
         free gas in the tank. Below the bubble point Rs falls and the
         denominator would need the (Rsi - Rs) Bg term, which needs Rsi. So no
-        estimate is made when the current or initial pressure is below
-        ``pvt.bubble_point`` or ``fluids.bubble_point_pressure`` (either one,
-        when given), or when ``reservoir.gas_saturation`` is above zero.
+        estimate is made when the initial pressure, the current pressure or a
+        pressure recorded with ``add_pressure_data`` between the first and
+        last production dates is below ``pvt.bubble_point`` or
+        ``fluids.bubble_point_pressure`` (either one, when given), or when
+        ``reservoir.gas_saturation`` is above 1e-9 (the margin absorbs
+        round-off when Sg is derived as 1 - Sw - So). Only one well is
+        supported: the cumulatives are a single trapezoid over all records,
+        so production from more than one well ID gives no estimate.
         Produced water needs Bw. Without a supported withdrawal the method
         warns and ``ooip_estimate`` is None.
 
@@ -277,8 +282,14 @@ class MaterialBalance:
 
     def _free_gas_in_tank(self, current_pressure: float) -> Optional[str]:
         """Say why the tank may hold free gas; None when it is undersaturated."""
-        initial_pressure = float(self.reservoir.pvt.initial_pressure)
-        pressure = float(current_pressure)
+        pressures = [("initial", float(self.reservoir.pvt.initial_pressure)),
+                     ("current", float(current_pressure))]
+        if self.production_history:
+            start = self.production_history[0].date
+            end = self.production_history[-1].date
+            pressures += [(f"recorded on {date:%Y-%m-%d}", float(value))
+                          for date, value in self.pressure_history
+                          if start <= date <= end]
         for label, bubble_point in (
                 ("pvt.bubble_point", self.reservoir.pvt.bubble_point),
                 ("fluids.bubble_point_pressure",
@@ -288,12 +299,12 @@ class MaterialBalance:
             bubble_point = float(bubble_point)
             if not np.isfinite(bubble_point):
                 return f"{label} is {bubble_point}; saturation cannot be checked"
-            # Written as "not >=" so a NaN pressure also fails the check.
-            if not (pressure >= bubble_point and initial_pressure >= bubble_point):
-                low = min(pressure, initial_pressure)
-                return (f"pressure {low:g} psi is below {label} = "
-                        f"{bubble_point:g} psi; Rs falls below Rsi and the "
-                        f"undersaturated balance does not apply (needs Rsi)")
+            for which, pressure in pressures:
+                # Written as "not >=" so a NaN pressure also fails the check.
+                if not pressure >= bubble_point:
+                    return (f"{which} pressure {pressure:g} psi is below {label} = "
+                            f"{bubble_point:g} psi; Rs falls below Rsi and the "
+                            f"undersaturated balance does not apply (needs Rsi)")
         gas_saturation = self.reservoir.gas_saturation
         if gas_saturation is not None:
             gas_saturation = float(gas_saturation)
@@ -317,6 +328,13 @@ class MaterialBalance:
                         f"negative rates)")
         if initial_oil_fvf is None:
             return "needs initial_oil_fvf (Boi)"
+        well_ids = {record.well_id for record in self.production_history}
+        if len(well_ids) > 1:
+            # The cumulative is one trapezoid over all records, not a sum of
+            # per-well integrals, so it is not the tank total.
+            return (f"production from {len(well_ids)} wells; the tank balance "
+                    f"needs per-well cumulatives summed, which this method does "
+                    f"not compute")
         reason = self._free_gas_in_tank(current_pressure)
         if reason is not None:
             return reason
