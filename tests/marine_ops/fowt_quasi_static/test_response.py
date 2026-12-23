@@ -202,19 +202,22 @@ def test_wave_statistics_accepts_finite_complex_rao():
     assert result["m2"] == pytest.approx(0.3125)
 
 
-_OBJECT_COMPLEX_NAN = np.complex128(complex(1.0, NAN))
+_COMPLEX_NAN = complex(1.0, NAN)
 
 
+@pytest.mark.parametrize("hidden", [np.complex128(_COMPLEX_NAN), np.array(_COMPLEX_NAN)],
+                         ids=["complex_scalar", "zero_dim_array"])
 @pytest.mark.parametrize("case", ["density", "omega", "spectrum"])
-def test_object_array_holding_complex_scalar_is_refused(case):
-    """Second read r2, point 1: an object array hides a complex scalar from
-    iscomplexobj, so the float cast dropped the imaginary NaN. Before the fix the
-    statistics returned m0 = 0.5, m2 = 0.3125, maximum = 2.685968 and the
-    spectrum about [0.00494478, 0.19616337], with only a ComplexWarning."""
+def test_object_array_holding_complex_value_is_refused(case, hidden):
+    """Second read r2 point 1 and r3 point 1: an object array hides a complex
+    scalar, or a zero-dimensional complex array, from iscomplexobj, so the float
+    cast dropped the imaginary NaN. Before the fix the statistics returned
+    m0 = 0.5, m2 = 0.3125, maximum = 2.685968 and the spectrum about
+    [0.00494478, 0.19616337], with only a ComplexWarning."""
     from digitalmodel.marine_ops.fowt_quasi_static.response import spectrum, wave_statistics
     w, u = np.array([0.5, 1.0]), np.ones(2)
-    f = np.array([0.5, _OBJECT_COMPLEX_NAN], dtype=object)
-    d = np.array([1.0, _OBJECT_COMPLEX_NAN], dtype=object)
+    f = np.array([0.5, hidden], dtype=object)
+    d = np.array([1.0, hidden], dtype=object)
     with warnings.catch_warnings():
         warnings.simplefilter("error")  # a ComplexWarning means the cast ran first
         with pytest.raises(ValueError, match="real"):
@@ -226,9 +229,38 @@ def test_object_array_holding_complex_scalar_is_refused(case):
                 spectrum(f, 2.0, 8.0, 3.3)
 
 
-def test_object_array_of_real_numbers_still_accepted():
+def test_object_array_is_refused_even_when_real():
+    """r3 point 1: object arrays are refused outright rather than inspected."""
     from digitalmodel.marine_ops.fowt_quasi_static.response import wave_statistics
     omega = np.array([0.5, 1.0], dtype=object)
-    result = wave_statistics(omega, np.ones(2), np.array([1.0, 1], dtype=object), 10800.0)
+    with pytest.raises(ValueError, match="real numbers"):
+        wave_statistics(omega, np.ones(2), np.ones(2), 10800.0)
+
+
+@pytest.mark.parametrize("field", ["omega", "rao", "density", "spectrum"])
+def test_masked_samples_are_refused(field):
+    """Second read r3 point 2: asarray dropped the mask, so a hidden RAO of 10
+    gave energy [1, 100, 1], m0 = 0.25*(1+200+1) = 50.5,
+    m2 = 0.25*(0.25+200+2.25) = 50.625 and maximum = 27.432038."""
+    from digitalmodel.marine_ops.fowt_quasi_static.response import spectrum, wave_statistics
+    mask = [False, True, False]
+    omega, rao, density = np.array([0.5, 1.0, 1.5]), np.ones(3), np.ones(3)
+    with pytest.raises(ValueError, match="masked"):
+        if field == "omega":
+            wave_statistics(np.ma.array([0.5, 9.0, 1.5], mask=mask), rao, density, 10800.0)
+        elif field == "rao":
+            wave_statistics(omega, np.ma.array([1.0, 10.0, 1.0], mask=mask), density, 10800.0)
+        elif field == "density":
+            wave_statistics(omega, rao, np.ma.array([1.0, 9.0, 1.0], mask=mask), 10800.0)
+        else:
+            spectrum(np.ma.array([0.5, 9.0, 1.5], mask=mask), 2.0, 8.0, 3.3)
+
+
+def test_unmasked_complex_rao_in_masked_array_is_accepted():
+    """A masked array with no active mask is ordinary data."""
+    from digitalmodel.marine_ops.fowt_quasi_static.response import wave_statistics
+    rao = np.ma.array([complex(0.6, 0.8), complex(0.0, 1.0)], mask=[False, False])
+    result = wave_statistics(np.array([0.5, 1.0]), rao, np.ones(2), 10800.0)
     assert result["m0"] == pytest.approx(0.5)  # 0.5*(1+1)/2
     assert result["m2"] == pytest.approx(0.3125)  # 0.5*(0.25+1)/2
+    assert result["maximum"] == pytest.approx(2.685967709)

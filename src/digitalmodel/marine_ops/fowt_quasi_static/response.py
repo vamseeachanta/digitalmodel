@@ -21,19 +21,23 @@ from .basis import aggregate
 _trapezoid = getattr(np, "trapezoid", None) or np.trapz
 
 
-def _real_array(values: np.ndarray, name: str) -> np.ndarray:
-    """Return values as floats, refusing complex input before the cast.
+def _unmasked(values, name: str) -> np.ndarray:
+    """Refuse an active mask: asarray drops it and would use the hidden data."""
+    if np.ma.is_masked(values):
+        raise ValueError(f"{name} must not contain masked (missing) samples")
+    return np.asarray(values)
 
-    Casting complex to float drops the imaginary part with only a warning,
-    so an imaginary NaN would pass the finiteness check that follows.
-    ``iscomplexobj`` reads only the dtype, so an object array is checked
-    element by element for complex scalars.
+
+def _real_array(values, name: str) -> np.ndarray:
+    """Return values as floats, accepting only boolean, integer or float dtypes.
+
+    Casting complex to float drops the imaginary part with only a warning, and
+    an object array can hide complex scalars or nested arrays from the dtype,
+    so both are refused before the cast rather than inspected element by element.
     """
-    values = np.asarray(values)
-    if np.iscomplexobj(values) or (
-            values.dtype == object
-            and any(isinstance(v, (complex, np.complexfloating)) for v in values.flat)):
-        raise ValueError(f"{name} must be real, not complex")
+    values = _unmasked(values, name)
+    if values.dtype.kind not in "biuf":
+        raise ValueError(f"{name} must be real numbers, not {values.dtype} data")
     return values.astype(float)
 
 
@@ -62,7 +66,7 @@ def wave_statistics(omega: np.ndarray, rao: np.ndarray, density: np.ndarray,
     """Return RMS, significant single amplitude and most probable maximum."""
     omega = _real_array(omega, "Frequencies")
     density = _real_array(density, "Spectral density")
-    rao = np.asarray(rao)  # complex RAOs are valid; only |RAO| enters the moments
+    rao = _unmasked(rao, "RAO")  # complex RAOs are valid; only |RAO| enters the moments
     if not (np.all(np.isfinite(omega)) and np.all(np.isfinite(density))
             and np.all(density >= 0) and np.all(np.isfinite(rao))):
         raise ValueError("Frequencies, RAO and spectral density must be finite; density >= 0")
