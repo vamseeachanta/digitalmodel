@@ -3,9 +3,12 @@
 Loaded with ``-p _vector_read_recorder`` in a child pytest run by
 ``test_test_vectors._assert_runner_covers``. After collection it checks that the
 runner module's ``VECTORS`` holds the YAML examples keyed by id (each value equal
-to the YAML record of that id), then replaces it with a mapping that logs keyed
-reads (``VECTORS[id]`` and ``VECTORS.get(id)``) while the collected tests run.
-Writes, iteration and code that never runs are not reads. At session end the
+to the YAML record of that id, and every enabled id present), then replaces it
+with a mapping that logs keyed reads (``VECTORS[id]`` and ``VECTORS.get(id)``)
+while the collected tests run. A read counts only when it succeeds and returns
+the very object loaded at collection, still equal to an independent load of the
+YAML record (#5896 review round 3). Misses, writes, replacements, iteration and
+code that never runs are not reads. At session end the
 plugin writes ``{"error": ..., "reads": [...]}`` as JSON.
 
 Environment: ``VECTOR_RECORDER_YAML`` (vector file), ``VECTOR_RECORDER_RUNNER``
@@ -25,16 +28,39 @@ _READS: set = set()
 _STATE: dict = {"error": None}
 
 
+_MISSING = object()
+
+
 class _RecordingVectors(dict):
-    """A dict that logs every key read by subscript or ``get``."""
+    """A dict that logs keys whose original YAML record is read by subscript or ``get``.
+
+    ``originals`` maps each id to the object the runner loaded (checked at
+    collection); ``reference`` is a separate load of the YAML. A lookup is credited
+    only if it returns that same object and it still equals the reference record,
+    so a miss, a replacement or an edited record earns no credit.
+    """
+
+    def __init__(self, vectors, reference):
+        super().__init__(vectors)
+        self._originals = dict(vectors)
+        self._reference = reference
+
+    def _credit(self, key, value) -> None:
+        original = self._originals.get(key, _MISSING)
+        if value is original and value == self._reference.get(key, _MISSING):
+            _READS.add(key)
 
     def __getitem__(self, key):
-        _READS.add(key)
-        return super().__getitem__(key)
+        value = super().__getitem__(key)  # a KeyError leaves the key unrecorded
+        self._credit(key, value)
+        return value
 
     def get(self, key, default=None):
-        _READS.add(key)
-        return super().get(key, default)
+        value = super().get(key, _MISSING)
+        if value is _MISSING:
+            return default
+        self._credit(key, value)
+        return value
 
 
 def _yaml_by_id() -> dict:
@@ -57,7 +83,12 @@ def pytest_collection_finish(session) -> None:
         _STATE["error"] = (f"{runner.name}: VECTORS is not the YAML-backed mapping "
                            "(each key an example id, each value that example's record)")
         return
-    module.VECTORS = _RecordingVectors(vectors)
+    enabled = {k for k, ex in by_id.items() if ex.get("use_as_test", False)}
+    absent = sorted(map(str, enabled - set(vectors)))
+    if absent:
+        _STATE["error"] = f"{runner.name}: VECTORS lacks enabled ids: {absent}"
+        return
+    module.VECTORS = _RecordingVectors(vectors, _yaml_by_id())
 
 
 def pytest_sessionfinish(session, exitstatus) -> None:

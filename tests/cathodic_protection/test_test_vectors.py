@@ -274,8 +274,10 @@ def _executed_vector_reads(yaml_path: Path, runner: Path) -> tuple[int, dict]:
 
     The ``_vector_read_recorder`` plugin checks that the runner's ``VECTORS`` is
     the YAML-backed mapping of ``yaml_path`` and logs the ids its collected tests
-    read while they run (#5896 review round 2). A comment-only runner, or one
-    that fails to import, collects nothing (pytest exit code 5).
+    read while they run (#5896 review round 2). A runner whose file holds no
+    tests, such as a comment-only one, collects nothing: pytest exit code 5. A
+    runner that fails to import is a collection error (exit code 2), and that
+    fails the assertion below like any other non-zero code.
     """
     with tempfile.TemporaryDirectory() as tmp:
         out = Path(tmp) / "reads.json"
@@ -388,6 +390,27 @@ class TestVectorFiles:
         pytest.param(
             _AB_LOADER + 'def test_one():\n    assert VECTORS["A"]\n    VECTORS["B"] = {}\n',
             r"not used by any collected test: \['B'\]", id="write-not-read"),
+        # Round 3 review, point 1: an empty mapping, where get() misses return None.
+        pytest.param(
+            'VECTORS = {}\n\n\ndef test_one():\n'
+            '    assert VECTORS.get("A") is None\n    assert VECTORS.get("B") is None\n',
+            r"VECTORS lacks enabled ids: \['A', 'B'\]", id="empty-mapping"),
+        # Point 1 variant: B deleted, then a failed lookup of B.
+        pytest.param(
+            "import pytest\n" + _AB_LOADER + 'def test_one():\n    assert VECTORS["A"]\n'
+            '    del VECTORS["B"]\n    assert VECTORS.get("B") is None\n'
+            '    with pytest.raises(KeyError):\n        VECTORS["B"]\n',
+            r"not used by any collected test: \['B'\]", id="deleted-then-missed"),
+        # Point 2: B replaced by a new value, then the replacement read.
+        pytest.param(
+            _AB_LOADER + 'def test_one():\n    assert VECTORS["A"]\n'
+            '    VECTORS["B"] = {}\n    assert VECTORS["B"] == {}\n',
+            r"not used by any collected test: \['B'\]", id="replaced-then-read"),
+        # Round 3 note: a runner that fails to import exits 2, not 5, and is rejected.
+        pytest.param(
+            "import module_that_does_not_exist_5896\n" + _AB_LOADER
+            + 'def test_one():\n    assert VECTORS["A"] and VECTORS["B"]\n',
+            r"running test_runner\.py failed \(2\)", id="import-error"),
     ])
     def test_own_runner_guard_counts_only_executed_reads(self, tmp_path, body, match):
         """Regression (#5896 review round 2): only keys read while the tests run count."""
