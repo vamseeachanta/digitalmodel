@@ -1,6 +1,6 @@
 # Marine Analysis Module
 
-**Version:** 2.1.0
+**Version:** 2.3.0
 **Status:** Production Ready
 **Last Updated:** October 3, 2025
 
@@ -21,13 +21,17 @@ The Marine Analysis module provides comprehensive tools for marine engineering a
 
 ```
 marine_analysis/
-├── profiling/          # Performance profiling and optimization
-├── extraction/         # Data extraction from various sources
-├── validation/         # Validation and verification tools
-├── visualization/      # Visualization and charting tools
-├── analysis/          # General analysis utilities
-├── models/            # Data models
-└── parsers/           # File format parsers
+├── analysis/                  # General analysis utilities
+├── catenary/                  # Catenary, simplified and lazy-wave solvers
+├── environmental_loading/     # OCIMF wind and current loads
+├── extraction/                # Data extraction from various sources
+├── hydrodynamic_coefficients/ # Added-mass and damping coefficient database
+├── models/                    # Data models
+├── parsers/                   # File format parsers
+├── profiling/                 # Performance profiling and optimization
+├── reporting/                 # OCIMF interactive report
+├── validation/                # Validation and verification tools
+└── visualization/             # Visualization and charting tools
 ```
 
 ## Installation
@@ -45,6 +49,8 @@ pip install memory_profiler psutil openpyxl xlrd
 ## Quick Start
 
 ### Using the CLI
+
+> **Current state (#6248):** on main the dispatcher passes an argument list to `main()` functions that take none (profile, validate, the hydro extract type, and the integration and performance visualize types), calls `main()` in modules that have none (the ocimf extract type and analyze), and hands the list to `ocimf_charts.main` as its CSV path. Use the Python API until that is fixed.
 
 ```bash
 # Profile performance
@@ -68,22 +74,20 @@ python -m digitalmodel.marine_ops.marine_analysis analyze --input vessel_data.xl
 ```python
 from digitalmodel.marine_ops.marine_analysis import profiling, extraction, validation
 
-# Profile a module
+# Profile the marine modules
 from digitalmodel.marine_ops.marine_analysis.profiling import profile_modules
-profiler = profile_modules.ProfilerTool()
-results = profiler.profile('wave_spectra')
-print(results.summary())
+profiler = profile_modules.PerformanceProfiler(output_dir='outputs/profiling')
+profiler.run_all()
+profiler.print_summary()
 
-# Extract OCIMF data
+# Extract OCIMF coefficients from a workbook to CSV
 from digitalmodel.marine_ops.marine_analysis.extraction import extract_ocimf
-extractor = extract_ocimf.OCIMFExtractor()
-data = extractor.extract_vessel('tanker_vlcc')
+df = extract_ocimf.extract_ocimf_database('ocimf.xlsx', 'ocimf.csv')
 
 # Run validation
 from digitalmodel.marine_ops.marine_analysis.validation import validate_phase2
 validator = validate_phase2.Phase2Validator()
-report = validator.validate_all()
-print(report.generate_report())
+validator.run_complete_validation()
 ```
 
 ## Submodules
@@ -102,9 +106,9 @@ Performance profiling and optimization analysis for marine engineering computati
 ```python
 from digitalmodel.marine_ops.marine_analysis.profiling import profile_modules
 
-profiler = profile_modules.ProfilerTool()
-results = profiler.profile('wave_spectra')
-results.save_report('tests/outputs/profiling/')
+profiler = profile_modules.PerformanceProfiler(output_dir='tests/outputs/profiling')
+profiler.profile_wave_spectrum()
+profiler.save_metrics()
 ```
 
 ### Extraction
@@ -121,9 +125,9 @@ Data extraction from various marine engineering sources.
 ```python
 from digitalmodel.marine_ops.marine_analysis.extraction import extract_hydro
 
-extractor = extract_hydro.HydroExtractor()
-coefficients = extractor.extract_from_aqwa('output.lis')
-coefficients.save('tests/outputs/extraction/hydro_coeffs.csv')
+extractor = extract_hydro.HydrodynamicCoefficientExtractor(
+    'hydro_coefficients.xlsx', output_dir='tests/outputs/extraction')
+extractor.run_complete_extraction()
 ```
 
 ### Validation
@@ -138,9 +142,8 @@ Validation and verification tools for marine engineering computations.
 ```python
 from digitalmodel.marine_ops.marine_analysis.validation import validate_phase2
 
-validator = validate_phase2.Phase2Validator()
-results = validator.validate_all()
-results.generate_html_report('tests/outputs/validation/')
+validator = validate_phase2.Phase2Validator(output_dir='tests/outputs/validation')
+validator.run_complete_validation()
 ```
 
 ### Visualization
@@ -150,16 +153,15 @@ Specialized visualization tools for marine engineering data.
 **Modules:**
 - `integration_charts`: System integration visualizations
 - `ocimf_charts`: OCIMF coefficient visualizations
-- `RAOPlotter`: RAO plotting utilities
+- `rao_plotter`: RAO plotting utilities (`RAOPlotter` class in `visualization/rao_plotter.py`)
 
 **Example:**
 ```python
 from digitalmodel.marine_ops.marine_analysis.visualization import ocimf_charts
 
-plotter = ocimf_charts.OCIMFPlotter(vessel_data)
-plotter.plot_wind_coefficients()
-plotter.plot_polar_diagrams()
-plotter.save_all('tests/outputs/visualization/')
+# df: OCIMF coefficient table (pandas DataFrame)
+ocimf_charts.plot_polar_diagrams(df, output_dir='tests/outputs/visualization/')
+ocimf_charts.plot_heatmaps(df, output_dir='tests/outputs/visualization/')
 ```
 
 ### Analysis
@@ -174,12 +176,12 @@ General analysis utilities for marine engineering datasets.
 ```python
 from digitalmodel.marine_ops.marine_analysis.analysis import excel_analyzer
 
-analyzer = excel_analyzer.MarineExcelAnalyzer('vessel_data.xlsx')
-summary = analyzer.analyze_stability()
-summary.save('tests/outputs/analysis/')
+excel_analyzer.analyze_excel_file('vessel_data.xlsx')
 ```
 
 ## CLI Commands
+
+Most commands in this section do not run on main (#6248); they document the intended interface.
 
 ### Profile Command
 
@@ -303,7 +305,7 @@ pytest tests/test_module_reorganization.py --cov=digitalmodel.marine_ops.marine_
 
 ## Migration from Old Structure
 
-If you're migrating from the old `scripts/` based structure, see the [Migration Guide](../../../../docs/MIGRATION_GUIDE.md) for detailed instructions.
+If you're migrating from the old `scripts/` based structure, the quick reference below lists the replacements (the earlier migration guide is no longer in the repository).
 
 ### Quick Migration Reference
 
@@ -325,14 +327,12 @@ python -m digitalmodel.marine_ops.marine_analysis profile --module wave_spectra
 
 # New imports
 from digitalmodel.marine_ops.marine_analysis.profiling import profile_modules
-profiler = profile_modules.ProfilerTool()
+profiler = profile_modules.PerformanceProfiler()
 ```
 
 ## Documentation
 
-- **Migration Guide**: [docs/MIGRATION_GUIDE.md](../../../../docs/MIGRATION_GUIDE.md)
-- **Reorganization Summary**: [docs/REORGANIZATION_SUMMARY.md](../../../../docs/REORGANIZATION_SUMMARY.md)
-- **Directory Structure**: [docs/DIRECTORY_STRUCTURE.txt](../../../../docs/DIRECTORY_STRUCTURE.txt)
+- **Knowledge pack**: [docs/agent-pack.md](docs/agent-pack.md)
 - **API Documentation**: See module docstrings
 - **Examples**: See `analysis/hydro_usage_example.py`
 
@@ -355,10 +355,9 @@ profiler = profile_modules.ProfilerTool()
 
 For issues, questions, or contributions:
 
-1. Check the [Migration Guide](../../../../docs/MIGRATION_GUIDE.md)
-2. Review the [Reorganization Summary](../../../../docs/REORGANIZATION_SUMMARY.md)
-3. Run the test suite: `pytest tests/test_module_reorganization.py`
-4. Contact the development team
+1. Read the [knowledge pack](docs/agent-pack.md)
+2. Run the test suite: `pytest tests/test_module_reorganization.py`
+3. Contact the development team
 
 ## License
 
@@ -377,7 +376,7 @@ Contributions are welcome! Please:
 ## Related Modules
 
 - `digitalmodel.structural.fatigue`: Fatigue analysis tools
-- `digitalmodel.subsea.catenary`: Catenary mooring analysis
+- `digitalmodel.subsea.catenary_riser`: Catenary riser analysis
 - `digitalmodel.hydrodynamics.aqwa`: AQWA interface utilities
 - `digitalmodel.solvers.orcaflex`: OrcaFlex interface utilities
 
@@ -385,4 +384,4 @@ Contributions are welcome! Please:
 
 **Maintained by:** Digital Model Development Team
 **Last Updated:** October 3, 2025
-**Version:** 2.1.0
+**Version:** 2.3.0

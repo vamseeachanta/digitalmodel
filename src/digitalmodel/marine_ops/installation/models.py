@@ -214,7 +214,8 @@ class OperabilityResult(NamedTuple):
     hs_limit_m : float
         Maximum allowable significant wave height [m].
     tp_limits_s : np.ndarray
-        Tp range [s] at the Hs limit.
+        Combined Hs limit [m] at each Tp in ``details['tp_range_s']``,
+        after ``alpha_operational`` is applied (the name is historical).
     governing_criterion : str
         Which criterion governs (e.g. 'crane_tip_heave', 'hook_load').
     operability_pct : float

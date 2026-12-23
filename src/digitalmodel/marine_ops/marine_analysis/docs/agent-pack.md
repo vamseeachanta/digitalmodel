@@ -11,6 +11,12 @@
 | Quality manager role | Riser and mooring quality manager |
 | Status | DRAFT |
 
+**Changes on main since the code pin (checked 2026-12-23 at `29de680e`).** These pinned statements no longer match main; the rest of the pack is unchanged:
+
+- Elastic catenary residual (#2050): on main the production solve reduces the spans by the elastic stretch (X − H·L/EA and the vertical equivalent) and solves S = L; reported elongation is ∫T/EA ds, not H·L/EA. `test_solver_against_reconciled_fixture` carries no expected-failure mark and passes. At the V3 inputs the production H is 671447.4 / 664202.7 / 653129.5 N for EA 6.4e10 / 2.6e8 / 1.0e8 N, equal to the independent elastic column, so the excess column is 0.0 N; V is 1100067.4 N at EA 6.4e10 N and elongation 0.013592 m. Rows that describe the residual, the expected failure or the 1.7 % H excess describe the pin only. [src/digitalmodel/marine_ops/marine_analysis/catenary/solver.py:L211-L242] [src/digitalmodel/marine_ops/marine_analysis/catenary/solver.py:L317-L356] [tests/marine_ops/marine_engineering/catenary/test_catenary_reference.py:L218-L242]
+- Seabed friction: any non-zero `seabed_friction` raises `ValueError` (free-hanging solve only). [src/digitalmodel/marine_ops/marine_analysis/catenary/solver.py:L106-L111]
+- Legacy force routes: `adapter.py`, `legacy/catenaryMethods.py` and `legacy/catenary_equation.py` give S = 173.2 m and X = 131.7 m on the V1 force inputs, agreeing with V2; `scripts/python/digitalmodel/analysis/catenary_equation.py` still disagrees, now with S = 223.6 m and X = 192.5 m. [src/digitalmodel/marine_ops/marine_analysis/catenary/adapter.py:L118-L126]
+
 ## 1. Purpose and scope
 
 The main numerical path solves a uniform, positively weighted two-dimensional catenary between specified endpoints, with simplified touchdown geometry, a separate segmented lazy-wave construction and legacy dictionary adapters. [src/digitalmodel/marine_ops/marine_analysis/catenary/solver.py:L30-L56] [src/digitalmodel/marine_ops/marine_analysis/catenary/simplified.py:L71-L86] [src/digitalmodel/marine_ops/marine_analysis/catenary/lazy_wave.py:L319-L345] [src/digitalmodel/marine_ops/marine_analysis/catenary/adapter.py:L94-L109]

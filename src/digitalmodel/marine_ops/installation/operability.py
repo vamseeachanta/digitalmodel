@@ -195,7 +195,7 @@ def weather_window_operability(
 ) -> float:
     """Compute % operability from a wave scatter diagram.
 
-    Sums occurrences where Hs < Hs_limit for each Tp bin.
+    Sums occurrences where Hs <= the Hs limit at each Tp bin.
 
     Parameters
     ----------

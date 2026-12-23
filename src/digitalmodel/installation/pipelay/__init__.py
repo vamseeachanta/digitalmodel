@@ -5,9 +5,9 @@ installation: concrete-coating crushing (Verley & Ness limiting strain),
 minimum stable route/lay radius, allowable weld-repair length, and S-lay
 submerged weight / lay tension.
 
-Note: overbend/sagbend stress and stinger-radius calculations live in
-``digitalmodel.orcaflex.pipelay_analysis``; this module covers the
-installation-integrity screening checks not provided there.
+This package also exports the S-lay overbend/sagbend %SMYS stress check and
+the pure-bending allowable radius (``stress.py``); stinger-geometry
+configuration lives in ``digitalmodel.orcaflex.pipelay_analysis``.
 """
 
 from digitalmodel.installation.pipelay.integrity import (

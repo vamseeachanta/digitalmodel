@@ -13,6 +13,8 @@
 
 Source citations, including the implementation-map evidence in section 9, resolve at the code revision above.
 
+**Changes on main since the code pin (checked 2026-12-23 at `29de680e`).** In `stress.py`, every public function now passes its inputs and results through `_require_finite`, so NaN and ±inf raise `ValueError`; the modulus is checked for finiteness only, and zero or negative diameter and modulus are still not rejected. The section 2 row "modulus unchecked" and the section 7 pitfall on non-finite values describe the pin for `stress.py`; in `integrity.py`, non-finite values, negative lengths and unchecked predicate fractions are still not rejected. [src/digitalmodel/installation/pipelay/stress.py:L50-L54]
+
 ## 1. Purpose and scope
 
 The package provides S-lay screening functions for longitudinal stress, concrete-coating strain, stable route radius, weld-repair length, buoyancy and lay tension. [src/digitalmodel/installation/pipelay/__init__.py:L13-L53]

@@ -13,6 +13,11 @@
 
 Weather-window dependency source citations are refreshed to `ff5124706aed26ec8b64629b9a31686d2c9c05ed`; the other source citations retain the code revision above.
 
+**Changes on main since the code pin (checked 2026-12-23 at `29de680e`).** These pinned statements no longer match main; the rest of the pack is unchanged:
+
+- JONSWAP normalisation (#2543): the spectral path multiplies the Pierson-Moskowitz base by the grid-independent `normalising_factor(gamma)`, so the spectrum integrates to Hs²/16 (ratio 1.0000 at γ = 1.0 and 3.3, Tp = 6 and 10 s). Rows that report γ = 3.3 as FAIL with a 132 % energy error, or #2543 as open, describe the pin only. [src/digitalmodel/marine_ops/installation/crane_tip_motion.py:L206-L218]
+- Crane-tip heave sign (#4285): the coded heave transfer is H_tip = H_heave + y·H_roll − x·H_pitch, the vertical component of θ × r; `test_heave_transfer_formula` compares it with `np.cross`. The signed heave RAO in R4 is 1 − π/12 = 0.738 m/m, and I25 has 0 sign mismatches. Rows that describe the opposite sign describe the pin only. [src/digitalmodel/marine_ops/installation/crane_tip_motion.py:L96-L101] [tests/marine_ops/installation/test_crane_tip_motion.py:L118-L146]
+
 ## 1. Purpose and scope
 
 The main calculation path transfers six motion RAOs to a crane tip, calculates splash-zone forces and hook loads, searches motion-based sea-state limits, and ranks candidates by operability. [src/digitalmodel/marine_ops/installation/crane_tip_motion.py:L45-L107] [src/digitalmodel/marine_ops/installation/splash_zone.py:L81-L156] [src/digitalmodel/marine_ops/installation/operability.py:L78-L187] [src/digitalmodel/marine_ops/installation/vessel_screening.py:L45-L127]

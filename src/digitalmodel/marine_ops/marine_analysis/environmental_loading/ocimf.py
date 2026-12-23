@@ -5,7 +5,9 @@ This module provides functionality for calculating environmental forces on vesse
 using OCIMF (Oil Companies International Marine Forum) coefficients database.
 
 Features:
-- Wind/current coefficient database (186+ vessels)
+- Wind/current coefficient lookup from a caller-supplied CSV (no database
+  ships with the module; create_sample_database() writes a synthetic
+  5-vessel demonstration table)
 - 2D interpolation (heading × displacement)
 - Force/moment calculations
 - Comprehensive visualization charts

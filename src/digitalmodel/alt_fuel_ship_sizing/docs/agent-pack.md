@@ -11,6 +11,11 @@
 | Implementation-map ref | `origin/codex/implmap-work`, commit `3256bab95f84da3d9fadce8d5dcf8458d66d1eb4` |
 | Map data revision | `270c8759c374b67a7f032953e7fcdb14e0224461` |
 
+**Changes on main since the code pin (checked 2026-12-23 at `29de680e`).** These pinned statements no longer match main; the rest of the pack is unchanged:
+
+- Test inventory: the three files collect 57 tests on main (38 library, 14 workflow and 5 report-demonstration), all passing; the counts of 55 in sections 4, 5 and 10 are the pin record. [tests/report_pack/test_alt_fuel_report_pack_demo.py:L132-L178]
+- Engine configuration gap (#1606): the base configuration `src/digitalmodel/base_configs/modules/alt_fuel_ship_sizing/alt_fuel_ship_sizing.yml` exists on main, `test_sizing_base_config_is_a_package_resource` checks it, and `test_demo_sizing_runs_through_engine_cli` runs `python -m digitalmodel` end to end. The rows in sections 5, 6, 9 and 10 that say the CLI path is undetected describe the pin only. [tests/report_pack/test_alt_fuel_report_pack_demo.py:L132-L178]
+
 ## 1. Purpose and scope
 
 The module sizes alternative-fuel inventories and tanks, estimates heat-leak boil-off, applies supplied wind-assist thrust data, sweeps speed and wind options, and estimates gross/net tonnage. [src/digitalmodel/alt_fuel_ship_sizing/workflow.py:L5-L15] [src/digitalmodel/alt_fuel_ship_sizing/__init__.py:L10-L51]
@@ -208,7 +213,7 @@ rg -n '\b(int|float)\(|\.get\(|units?|kg|m3|nm|kn|kw|kW|deg|percent' src/digital
 | S49 | Wind speed/angle and thrust assume m/s, degrees and kN; ship speed converts from knots before power integration; [src/digitalmodel/alt_fuel_ship_sizing/wind_assist.py:L157-L188] | C09 checks synthetic dimensional identity; issue pending (2) |
 | S50 | Geometry and BOG assume gross m3, area m2, latent kJ/kg and fixed full-load liquid mass; no depletion-dependent thermal model; [src/digitalmodel/alt_fuel_ship_sizing/lh2_fuel_chain.py:L376-L425] | C06/C07; model qualification: issue pending (2) |
 | S51 | Empty bins factory and zero bracket fallback are valid result/lookup plumbing, not error returns; [src/digitalmodel/alt_fuel_ship_sizing/wind_assist.py:L100-L106] | C08/C09; bracket implementation [src/digitalmodel/alt_fuel_ship_sizing/wind_assist.py:L149-L154]; issue pending (2) |
-| S52 | Explicit sea-leg `shaft_power_kw` bypasses wind reduction: the router supplies reduced power only as the voyage default, while the summary still reports wind savings; 4000 nm at 12 kn with explicit 4750 kW retains 121000.0 kg fuel while reporting 485.0 kW saving; [src/digitalmodel/alt_fuel_ship_sizing/lh2_fuel_chain.py:L473-L475] [src/digitalmodel/alt_fuel_ship_sizing/workflow.py:L167-L196] [src/digitalmodel/alt_fuel_ship_sizing/workflow.py:L220-L228] | no detection check exists; issue pending (2) |
+| S52 | Explicit sea-leg `shaft_power_kw` bypasses wind reduction: the router supplies reduced power only as the voyage default, while the summary still reports wind savings; 4000 nm at 12 kn with explicit 4750 kW (V1 inputs with the synthetic LHV of 120 MJ/kg; the 119.96 MJ/kg default gives about 121040 kg) retains 121000.0 kg fuel while reporting 485.0 kW saving; [src/digitalmodel/alt_fuel_ship_sizing/lh2_fuel_chain.py:L473-L475] [src/digitalmodel/alt_fuel_ship_sizing/workflow.py:L167-L196] [src/digitalmodel/alt_fuel_ship_sizing/workflow.py:L220-L228] | no detection check exists; issue pending (2) |
 
 No record-skipping `continue`, error-path empty-list/dictionary return, epoch default or empty-result cache writer was found in the seven-file package; `_write_csv` rejects empty rows rather than caching them. [src/digitalmodel/alt_fuel_ship_sizing/workflow.py:L547-L554]
 

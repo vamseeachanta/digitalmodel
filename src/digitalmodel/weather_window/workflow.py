@@ -6,9 +6,9 @@ A marine operation can run only while the sea state is below its operational
 limit (Hs limit). This workflow screens a metocean Hs time series against that
 limit using persistence analysis:
 
-- **workability** — the fraction of time Hs is below the limit;
-- **weather-window durations** — the continuous spells below the limit
-  (mean / median / p10 / p90 / max), reused from the tested
+- **workability** — the percentage of time Hs is at or below the limit;
+- **weather-window durations** — the continuous spells at or below the limit
+  (mean / p10 / p90 / longest), reused from the tested
   ``digitalmodel.orcaflex.weather_window.analyse_persistence``;
 - **window fit** — whether any continuous window is long enough for the
   operation's required duration, and how many such viable windows occur.

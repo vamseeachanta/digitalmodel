@@ -127,7 +127,7 @@ def compute_gm(
         kg_m: vertical center of gravity from keel
         kb_m: vertical center of buoyancy from keel
         waterplane_area_m2: waterplane area
-        gamma_sw: specific weight of seawater, t/m³
+        gamma_sw: seawater density, t/m³ (volume = displacement_t / gamma_sw)
 
     Returns:
         GM in meters.

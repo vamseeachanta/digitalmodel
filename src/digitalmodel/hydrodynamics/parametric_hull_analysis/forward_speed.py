@@ -109,8 +109,8 @@ def encounter_frequency(
         omega_e = omega - k * U * cos(beta)
 
     where k is the wave number from the dispersion relation and beta
-    is the wave heading relative to the vessel (0 = head seas, following
-    the DNV convention).
+    is the wave heading relative to the vessel (pi = head seas,
+    0 = following seas, as the formula above implies).
 
     Parameters
     ----------
@@ -132,8 +132,8 @@ def encounter_frequency(
 
     Notes
     -----
-    Head seas (beta=0): omega_e > omega (frequency increases)
-    Following seas (beta=pi): omega_e < omega (frequency decreases)
+    Head seas (beta=pi): omega_e > omega (frequency increases)
+    Following seas (beta=0): omega_e < omega (frequency decreases)
     """
     omega = np.atleast_1d(np.asarray(omega, dtype=float))
     heading_rad = np.atleast_1d(np.asarray(heading_rad, dtype=float))

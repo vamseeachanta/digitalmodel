@@ -66,9 +66,15 @@ Both implementations use a parabolic distribution:
 
 | Force | Python coefficient | VBA coefficient | Note |
 |-------|-------------------|-----------------|------|
-| Surge | `-ρU²A` | `ρU² / (2π)` | Different sign/scaling — verify in benchmarks |
-| Sway | `+ρU²A` | `ρU²η / π` | VBA multiplies by η outside integral |
-| Yaw | `ρU²AL` | `ρU²η / π` | Different moment arm treatment |
+| Surge | `(2/3)·ρU²·A1·A2·∬ g_kernel` | `ρU² / (2π)` | Different scaling — verify in benchmarks |
+| Sway | `(2/3)·ρU²·A1·A2·∬ f_kernel` | `ρU²η / π` | VBA multiplies by η outside integral |
+| Yaw | `(2/3)·ρU²·A1·A2·∬ η·f_kernel` | `ρU²η / π` | Python puts the moment arm η inside the integral |
+
+The Python column is what `formulations.py` computes
+(`calculate_surge_force_infinite`, `calculate_sway_force_infinite`,
+`calculate_yaw_moment_infinite`); A1 and A2 are the midship section areas of
+the moored and passing ships. The 2/3 prefactor carries no citation in the
+code.
 
 **These scaling differences are the primary source of potential numerical mismatches** and must be verified in Phase 1d benchmarks.
 
@@ -98,7 +104,9 @@ Both implementations use a parabolic distribution:
 | +y (stbd) | +y (stbd) | +y (port) | **AQWA FLIPPED** |
 | +yaw (CW) | +Rz (CW) | +Rz (CCW) | **AQWA FLIPPED** |
 
-When applying forces to AQWA: negate Fy and Mz.
+When applying forces to AQWA: negate Fy and Mz. The AQWA exporter
+(`exporters.py`, `to_aqwa_format`) writes Fy and Mz unchanged, so the caller
+must negate them; the OrcaFlex row above is also under review (#6245).
 
 ## Quasi-static response
 

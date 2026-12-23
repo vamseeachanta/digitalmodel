@@ -11,6 +11,8 @@
 | Quality role | Engineering calculations quality manager |
 | Status | DRAFT |
 
+**Changes on main since the code pin (checked 2026-12-23 at `29de680e`).** `_positive_float` and `_nonnegative_float` now convert through `_finite_float`, which rejects NaN, ±inf, booleans and non-numeric text with "must be a finite number"; a present `temperature_C` is also passed through `_finite_float`. NumPy integers are accepted. The rows in sections 2, 5, 6 and 10 that say non-finite inputs or temperature are not validated describe the pin only; zero knockdown and zero minimum tension are still admitted, and temperature still has no range bound or thermal correction. [src/digitalmodel/synthetic_rope_mooring_fatigue/workflow.py:L161-L163] [src/digitalmodel/synthetic_rope_mooring_fatigue/workflow.py:L350-L383]
+
 ## 1. Purpose and scope
 
 `router` screens each synthetic rope for tension-range fatigue, creep rupture and minimum-tension compression, and requires all three margins to reach unity; the registry assigns development maturity. [src/digitalmodel/synthetic_rope_mooring_fatigue/workflow.py:L98-L133] [src/digitalmodel/synthetic_rope_mooring_fatigue/workflow.py:L195-L243] [docs/registry/module-routing.yaml:L502-L507]

@@ -9,6 +9,11 @@
 | Analysis family | Engineering calculations (`EC`); AQG r0, section 10, Python calculations |
 | Quality role / status | Engineering calculations quality manager / `DRAFT` |
 
+**Changes on main since the code pin (checked 2026-12-23 at `29de680e`).** The counts below are pin records and differ on main; line anchors also point at the pin, and the values they cite are unchanged:
+
+- Tests: core 51, workflow 45, report-demo 2 and supporting strength 50 collected on main, 148 in total, all passing (69 at the pin).
+- Implementation map: 19 families on main (13 at the pinned map commit); in-package implementation rows are still 0.
+
 ## 1. Purpose and scope
 
 The routed workflow builds still-water shear force and bending moment, compares frame demands with supplied allowable curves, and optionally adds wave envelopes and deck/keel section-modulus screening. [src/digitalmodel/hull_girder_screening/workflow.py:L131-L189]
@@ -29,7 +34,7 @@ Inputs are a dictionary under `hull_girder_screening`; numerical parsing uses Py
 | --- | --- | --- |
 | `length_m`, `n_stations` | m, count | Length required and compared with zero; station count converted to integer, minimum 11, default 401; finite/integer validation gap in section 6. [src/digitalmodel/hull_girder_screening/workflow.py:L131-L137] [src/digitalmodel/hull_girder_screening/workflow.py:L536-L544] |
 | `weights.lightship`, `tanks` | t, m | Required weights mapping; distributed weights nonnegative, increasing extent, LCG in middle third; LCG defaults to extent midpoint. [src/digitalmodel/hull_girder_screening/workflow.py:L272-L299] [src/digitalmodel/naval_architecture/hull_girder_screening.py:L91-L119] |
-| `weights.point_weights` | t, m | Optional; nonnegative weight, position and optional extent; extent defaults to one grid interval and is clipped at hull ends. [src/digitalmodel/hull_girder_screening/workflow.py:L288-L295] [src/digitalmodel/naval_architecture/hull_girder_screening.py:L136-L149] [src/digitalmodel/naval_architecture/hull_girder_screening.py:L423-L430] |
+| `weights.point_weights` | t, m | Optional; nonnegative weight, position and optional extent; extent defaults to one grid interval (also when given as 0) and is clipped at hull ends. [src/digitalmodel/hull_girder_screening/workflow.py:L288-L295] [src/digitalmodel/naval_architecture/hull_girder_screening.py:L136-L149] [src/digitalmodel/naval_architecture/hull_girder_screening.py:L423-L430] |
 | `buoyancy.method` | enum | Required mapping: `box`, `hydrostatics_table`, or `direct`; table needs at least 2 stations; direct curve needs matching position/value lengths of at least 2. [src/digitalmodel/hull_girder_screening/workflow.py:L302-L336] [src/digitalmodel/naval_architecture/hull_girder_screening.py:L568-L573] |
 | Table stations: `x_m`, `drafts_m`, `areas_m2`; density | m, m, m², t/m³ | Draft/area lists matching and at least 2 points, increasing drafts; density defaults to 1.025; unit metadata is not parsed. [src/digitalmodel/naval_architecture/hull_girder_screening.py:L153-L181] [src/digitalmodel/hull_girder_screening/workflow.py:L317-L326] [src/digitalmodel/naval_architecture/hull_girder_screening.py:L80-L85] |
 | Direct `x_m`, `buoyancy_per_m_t` | m, t/m | Interpolated onto the integration grid; no monotonicity check in the direct builder. [src/digitalmodel/hull_girder_screening/workflow.py:L327-L332] [src/digitalmodel/naval_architecture/hull_girder_screening.py:L568-L573] |

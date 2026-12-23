@@ -13,6 +13,11 @@
 
 Source citations resolve at the code revision above, except implementation-map citations in section 9, which resolve at its explicitly stated map revision.
 
+**Changes on main since the code pin (checked 2026-12-23 at `29de680e`).** These pinned statements no longer match main:
+
+- `classify_depth` (section 3 row, the edition sentence after that table, and the two depth rows in the failure-mode table): on main, NaN or nonpositive depth and nonfinite or nonpositive draft raise `ValueError`; only +inf depth is deep. The bands are DEEP h/T > 3.0, MEDIUM (1.5, 3.0], SHALLOW (1.2, 1.5], VERY_SHALLOW ≤ 1.2. The docstring attributes them to PIANC (1992) as reported by Rzeszutko et al. (2026) and ITTC (2002), and claims no PIANC 121 or DNV-RP-C205 clause. [src/digitalmodel/hydrodynamics/parametric_hull_analysis/models.py:L154-L192]
+- `encounter_frequency` docstring: on main it states pi = head seas and 0 = following seas, which agrees with the formula and the tests. The heading conflict noted in section 3 is resolved in the text. [src/digitalmodel/hydrodynamics/parametric_hull_analysis/forward_speed.py:L105-L137]
+
 ## 1. Purpose and scope
 
 The main sweep generates hull variants, exports GDF meshes, delegates BEM and RAO calculation, and stores a comparison database; the passing-ship route delegates force histories to a separate calculator. [src/digitalmodel/hydrodynamics/parametric_hull_analysis/sweep.py:L101-L160] [src/digitalmodel/hydrodynamics/parametric_hull_analysis/passing_ship_sweep.py:L86-L157]

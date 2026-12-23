@@ -77,7 +77,7 @@ bemrosetta status
 
 | Parser | Extensions | Description |
 |--------|------------|-------------|
-| `AQWAParser` | .LIS, .DAT | AQWA diffraction analysis output |
+| `AQWAParser` | .LIS | AQWA diffraction analysis listing output |
 | `QTFParser` | .QTF | Second-order wave forces (sum/difference frequency) |
 
 ### Converters
@@ -105,13 +105,14 @@ bemrosetta status
 
 ### BEMSolverMetadata
 
-Metadata from BEM solver output including solver name, version, water depth, vessel name.
+Metadata from BEM solver output including solver type, version, water depth, project name and body names.
 
 ```python
 from digitalmodel.hydrodynamics.bemrosetta import BEMSolverMetadata
+from digitalmodel.hydrodynamics.bemrosetta.models.solver_metadata import BEMSolverType
 
-# Metadata attributes:
-# - solver_type: BEMSolverType (AQWA, WAMIT, NEMOH, etc.)
+# Metadata attributes (selection):
+# - solver_type: BEMSolverType (AQWA, WAMIT, NEMOH, ORCAWAVE, HAMS, CAPYTAINE, UNKNOWN)
 # - solver_version: str
 # - water_depth: float (inf for deep water)
 # - project_name: str
@@ -126,7 +127,7 @@ Quadratic Transfer Function data for second-order wave forces with sum/differenc
 from digitalmodel.hydrodynamics.bemrosetta import QTFData, QTFType
 
 # QTFData attributes:
-# - qtf_type: QTFType.SUM_FREQUENCY or QTFType.DIFFERENCE_FREQUENCY
+# - qtf_type: QTFType.SUM_FREQUENCY, QTFType.DIFFERENCE_FREQUENCY or QTFType.MEAN_DRIFT
 # - body_name: str
 # - components: List[QTFComponent]
 # - frequencies: np.ndarray
@@ -143,12 +144,15 @@ from digitalmodel.hydrodynamics.bemrosetta import PanelMesh, MeshFormat
 
 # PanelMesh attributes:
 # - vertices: np.ndarray (N x 3)
-# - panels: np.ndarray (M x 4, quad panels)
+# - panels: np.ndarray (M x 4; triangles padded with -1)
 # - normals: Optional[np.ndarray]
-# - areas: Optional[np.ndarray]
-# - symmetry_plane: Optional[str] ('xz', 'yz', 'xy')
-# - format_origin: MeshFormat
+# - panel_areas: Optional[np.ndarray]
+# - panel_centers: Optional[np.ndarray]
 # - name: str
+# - format_origin: MeshFormat
+# - symmetry_plane: Optional[str] ('xz', 'yz', 'xy')
+# - reference_point
+# - metadata
 ```
 
 ### MeshQualityReport
@@ -159,13 +163,19 @@ Mesh quality metrics including panel statistics, aspect ratios, and quality scor
 from digitalmodel.hydrodynamics.bemrosetta import MeshQualityReport
 
 # MeshQualityReport attributes:
-# - n_vertices: int
+# - is_valid: bool
 # - n_panels: int
-# - min_area: float
-# - max_area: float
-# - mean_area: float
-# - min_aspect_ratio: float
-# - max_aspect_ratio: float
+# - n_vertices: int
+# - total_area: float
+# - min_panel_area: float
+# - max_panel_area: float
+# - mean_panel_area: float
+# - aspect_ratio_max: float
+# - aspect_ratio_mean: float
+# - skewness_max: float
+# - n_degenerate_panels, n_duplicate_vertices: int
+# - has_degenerate_panels, has_duplicate_vertices,
+#   has_consistent_normals, has_inconsistent_normals: bool
 # - quality_score: float (0-100)
 # - warnings: List[str]
 # - errors: List[str]
@@ -208,7 +218,7 @@ if parser.can_parse("analysis.LIS"):
     results = parser.parse("analysis.LIS")
 
     # Access metadata
-    print(f"Vessel: {parser.metadata.vessel_name}")
+    print(f"Bodies: {parser.metadata.body_names}")
     print(f"Water depth: {parser.metadata.water_depth}")
 
     # Access results
@@ -306,10 +316,10 @@ print(f"Output files: {result.output_files}")
 print(f"Vessel type file: {result.vessel_type_file}")
 
 # Using convenience function
-output_path = convert_to_orcaflex(
+result = convert_to_orcaflex(
     aqwa_results,
-    output_dir="./output",
-    include_qtf=True,
+    output_dir=Path("./output"),
+    qtf_data=qtf_data,  # optional; omit for first-order data only
 )
 ```
 
@@ -332,13 +342,15 @@ report = validator.validate(diffraction_results)
 
 ### Optional: BEMRosetta Executable
 
-The module provides native Python parsers for AQWA files. For extended features (additional solver support, advanced mesh operations), install BEMRosetta at:
+The module provides native Python parsers for AQWA files. For extended features (additional solver support, advanced mesh operations), install BEMRosetta. The runner looks for `BEMRosetta_cl` in this order:
 
-```
-D:/software/BEMRosetta/BEMRosetta_cl.exe
-```
+1. the `BEMROSETTA_PATH` environment variable;
+2. the system PATH;
+3. on Windows, `BEMRosetta\BEMRosetta_cl.exe` under Program Files,
+   Program Files (x86) or LOCALAPPDATA; elsewhere `/usr/local/bin`,
+   `/opt/BEMRosetta` or `~/.local/bin`.
 
-Or set the `BEMROSETTA_PATH` environment variable:
+To point at a specific copy, set `BEMROSETTA_PATH`:
 
 ```bash
 export BEMROSETTA_PATH=/path/to/BEMRosetta_cl.exe
@@ -372,18 +384,18 @@ except BEMRosettaError as e:
 
 ```bash
 # Run all BEMRosetta tests
-uv run pytest tests/domains/bemrosetta/ -v
+uv run pytest tests/hydrodynamics/bemrosetta/ -v
 
 # Run specific test categories
-uv run pytest tests/domains/bemrosetta/test_parsers.py -v
-uv run pytest tests/domains/bemrosetta/test_converters.py -v
-uv run pytest tests/domains/bemrosetta/test_mesh.py -v
-uv run pytest tests/domains/bemrosetta/test_validators.py -v
-uv run pytest tests/domains/bemrosetta/test_cli.py -v
-uv run pytest tests/domains/bemrosetta/test_integration.py -v
+uv run pytest tests/hydrodynamics/bemrosetta/test_parsers.py -v
+uv run pytest tests/hydrodynamics/bemrosetta/test_converters.py -v
+uv run pytest tests/hydrodynamics/bemrosetta/test_mesh.py -v
+uv run pytest tests/hydrodynamics/bemrosetta/test_validators.py -v
+uv run pytest tests/hydrodynamics/bemrosetta/test_cli.py -v
+uv run pytest tests/hydrodynamics/bemrosetta/test_integration.py -v
 
 # Run with coverage
-uv run pytest tests/domains/bemrosetta/ --cov=src/digitalmodel/modules/bemrosetta
+uv run pytest tests/hydrodynamics/bemrosetta/ --cov=src/digitalmodel/hydrodynamics/bemrosetta
 ```
 
 ## File Format Reference

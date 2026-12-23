@@ -11,6 +11,10 @@
 | QM role | Engineering calculations quality manager |
 | Status | DRAFT |
 
+**Changes on main since the code pin (checked 2026-12-23 at `29de680e`).** The rows below describe the pinned revision; this one no longer matches main:
+
+- `WaveParameters` frequency grid: on main `freq_max` defaults to 15 × peak frequency and `n_frequencies` to 200, or 100 when `freq_max` is supplied (`default_frequency_grid`); `freq_min` stays 0.02 rad/s and gamma 3.3. The pinned 0.02–2.0 rad/s, 100-sample default no longer applies. [src/digitalmodel/hydrodynamics/models.py:L163-L189]
+
 ## 1. Purpose and scope
 
 The top-level package exposes wave spectra, coefficient storage, environmental loading, interpolation, spectral response and analytical sloshing; the routing registry describes the hydrodynamics domain as production, which is a routing classification rather than an independent validation result. [src/digitalmodel/hydrodynamics/__init__.py:L8-L35] [docs/registry/module-routing.yaml:L143-L155]

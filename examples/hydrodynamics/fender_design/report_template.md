@@ -124,14 +124,17 @@ stay secondary.
   the published Weibull fits and are not printed values. The WG211 velocity table by vessel
   size was not available.
 - **ROM 2.0-11:** Table 4.6.4.36 (with tugs) and 4.6.4.37 (without), by displacement and
-  climate class; digitized. The plateau above 40,000 t is 0.08, 0.15 and 0.20 m/s.
+  climate class; digitized. With tugs, above 40,000 t the favourable and moderate values stay
+  at 0.08 and 0.15 m/s; the unfavourable value falls from 0.21 m/s at 40,000 t to 0.20 m/s at
+  100,000 t.
 - **UFC 4-152-01:** Figs. 5-3 and 5-4 by displacement in long tons, sheltered, moderate and
   exposed; digitized from the gridlines and converted to SI. Two independent readings of
   each figure differ by up to 0.015 ft/s, which is the stated limit (±0.015 ft/s). Fig. 5-3
   ("Small Ships (up to 20,000 tons)") and Fig. 5-4 ("Large Ship", from 5,000 LT) overlap from
   5,000 to 20,000 LT. There the module takes, for each class, the larger of the two figures:
-  Fig. 5-3 is higher for the moderate class (0.73 against 0.66 ft/s at 5,000 LT) and Fig. 5-4
-  for the sheltered class from 8,000 LT. Below 5,000 LT it reads Fig. 5-3 and above 20,000 LT
+  Fig. 5-3 is higher for the moderate class up to 10,000 LT (0.73 against 0.66 ft/s at
+  5,000 LT); Fig. 5-4 is higher for the sheltered class from 8,000 LT, for the moderate class
+  at 15,000 LT and for the exposed class at 6,000 and 8,000 LT. Below 5,000 LT it reads Fig. 5-3 and above 20,000 LT
   Fig. 5-4. The generic ship (59,052 LT) is outside the overlap.
 - **EAU 2012:** characteristic values, favourable, normal and unfavourable; digitized at two
   sizes only (5,000 DWT and 50,000 DWT and above).

@@ -1,16 +1,20 @@
 """
 CALM Buoy Mooring Fatigue Analysis.
 
-Spectral fatigue for CALM buoy mooring systems using time-domain tension
+Time-domain (rainflow) fatigue for CALM buoy mooring systems using tension
 histories exported from OrcaFlex.
 
 Implements:
     - OrcaFlex CSV/XLSX tension reader (per mooring line)
     - Rainflow cycle counting per ASTM E1049
-    - S-N curves per API RP 2SK (chain and wire rope in seawater + CP)
+    - S-N curves labelled API RP 2SK (chain and wire rope in seawater + CP)
     - Miner's rule accumulated damage
     - Scatter diagram weighting (Hs/Tp bins)
     - Fatigue life and inspection interval output
+
+The damage entry points, compute_fatigue_life and
+ScatterDiagramFatigue.compute, currently raise NonConservativeCountingError
+(issue #3839); counting and the scalar helpers stay callable for diagnostics.
 
 References:
     - API RP 2SK: Design and Analysis of Stationkeeping Systems for FPUs
@@ -59,7 +63,8 @@ class SNcurve:
             stress_range: Tension range in kN (or MPa for structural curves).
 
         Returns:
-            Cycles to failure. Returns math.inf when stress_range == 0.
+            Cycles to failure. Returns math.inf when stress_range <= 0
+            (negative ranges are not rejected); a NaN range returns NaN.
         """
         if stress_range <= 0.0:
             return math.inf
@@ -386,10 +391,10 @@ class ScatterDiagramFatigue:
             Dict mapping line name to total weighted damage.
 
         Raises:
-            ValueError: If probabilities do not sum to approximately 1.0.
-            KeyError: If a (Hs, Tp) bin from the scatter is absent from
-                tension_per_seastate.
-            NonConservativeCountingError: always, pending issue #3839. Damage
+            NonConservativeCountingError: always, pending issue #3839; it is
+                raised before any input check, so the ValueError (probabilities
+                not summing to about 1.0) and KeyError (a (Hs, Tp) bin absent
+                from tension_per_seastate) checks below it are not reached. Damage
                 here is accumulated from RainflowFatigue.count_cycles, which
                 extracts a maximum tension range below the history's
                 peak-to-valley span (50.0 of a 100.0 span on a pure sine).
@@ -557,9 +562,10 @@ def compute_fatigue_life(
         Dict mapping line name to MooringLineResult.
 
     Raises:
-        ValueError: If neither tension_csv nor scatter_diagram is provided.
         NonConservativeCountingError: always, pending issue #3839 — see
-            ScatterDiagramFatigue.compute.
+            ScatterDiagramFatigue.compute. It is raised first, so the
+            ValueError for neither tension_csv nor scatter_diagram being
+            provided is not reached.
     """
     from digitalmodel.fatigue.counting_contract import refuse_damage_calculation
 
