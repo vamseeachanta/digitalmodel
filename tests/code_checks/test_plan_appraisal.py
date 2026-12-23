@@ -370,3 +370,139 @@ def test_non_finite_capacity_rejected():
 def test_negative_submitted_ratio_rejected(value):
     with pytest.raises(ValueError, match="submitted"):
         run_appraisal(_packet(submitted={"collapse": value}))
+
+
+# --- second-reader round 3 -------------------------------------------------
+
+
+@pytest.mark.parametrize("collapse", [
+    1.3087,  # medium containment product copied to collapse
+    1.25, 1.5, 1.2029, np.float32(1.3087),
+])  # fmt: skip
+def test_factor_that_is_no_tabulated_collapse_value_is_a_screen(collapse):
+    # 18.7 x 1.3087 / 24.50173434 = 24.47269 / Pc = 0.998815 passes as
+    # supplied, but medium collapse 1.311 gives 24.5157 / Pc = 1.000570, fail.
+    result = run_appraisal(
+        _packet(external_pressure=18.7,
+                resistance_factors={"pressure_containment": 1.3087,
+                                    "collapse": collapse})
+    )  # fmt: skip
+    row = _row(result, "collapse")
+    assert row["basis"] == "unfactored screen"
+    assert row["safety_class"] is None
+    assert result["code_pass"] is None
+    if collapse == 1.3087:
+        assert result["passes"] is True
+        assert row["utilization"] == pytest.approx(0.998815, abs=1e-6)
+
+
+def test_copied_medium_containment_factor_regression_pair():
+    def run(collapse):
+        return run_appraisal(
+            _packet(external_pressure=18.7,
+                    resistance_factors={"pressure_containment": 1.3087,
+                                        "collapse": collapse})
+        )  # fmt: skip
+
+    copied, medium = run(1.3087), run(1.311)
+    assert (copied["passes"], copied["code_pass"]) == (True, None)
+    assert (medium["passes"], medium["code_pass"]) == (False, False)
+    assert medium["governing"]["utilization"] == pytest.approx(1.000570, abs=1e-6)
+    assert {r["safety_class"] for r in medium["checks"]} == {"medium"}
+
+
+def test_mixed_safety_classes_in_one_case_are_a_screen():
+    # Containment low (1.2029) with collapse medium (1.311): one location has
+    # one safety class, so neither check is a code check.
+    result = run_appraisal(
+        _packet(resistance_factors={"pressure_containment": 1.2029,
+                                    "collapse": 1.311})
+    )  # fmt: skip
+    assert result["code_pass"] is None
+    assert all(r["basis"] == "unfactored screen" for r in result["checks"])
+
+
+@pytest.mark.parametrize("cls, containment, collapse", [
+    ("low", 1.15 * 1.046, 1.15 * 1.04),
+    ("low", 1.2029, 1.196),
+    ("low", np.float32(1.2029), np.float32(1.196)),
+    ("medium", 1.15 * 1.138, 1.15 * 1.14),
+    ("medium", 1.3087, 1.311),
+    ("medium", np.float32(1.3087), np.float32(1.311)),
+])  # fmt: skip
+def test_computed_products_match_like_the_literals(cls, containment, collapse):
+    # 1.15 x 1.046 = 1.2028999999999999 in binary64, one step below 1.2029.
+    # 22 x 1.196 / Pc = 26.312 / 24.50173434; 22 x 1.311 / Pc = 28.842 / Pc.
+    result = run_appraisal(
+        _packet(internal_pressure=0, external_pressure=22,
+                resistance_factors={"pressure_containment": containment,
+                                    "collapse": collapse})
+    )  # fmt: skip
+    row = _row(result, "collapse")
+    assert row["basis"] == "factored code check"
+    assert row["safety_class"] == cls
+    expected = {"low": 1.073883164, "medium": 1.177141161}
+    assert row["utilization"] == pytest.approx(expected[cls], abs=1e-8)
+    assert result["code_pass"] is False
+    json.dumps(result)
+
+
+def test_computed_low_product_is_the_same_code_fail_as_the_literal():
+    def run(containment):
+        result = run_appraisal(
+            _packet(internal_pressure=0, external_pressure=22,
+                    resistance_factors={"pressure_containment": containment,
+                                        "collapse": 1.15 * 1.04})
+        )  # fmt: skip
+        for row in result["checks"]:
+            row.pop("resistance_factor_input")
+        return result
+
+    literal, computed = run(1.2029), run(1.15 * 1.046)
+    assert literal["code_pass"] is False and computed["code_pass"] is False
+    assert literal["checks"] == computed["checks"]
+
+
+@pytest.mark.parametrize("containment, collapse", [
+    (1.15 * 1.308, 1.15 * 1.26), (1.5042, 1.449),
+])  # fmt: skip
+def test_high_class_stays_a_screen_until_containment_factor_is_verified(
+    containment, collapse
+):
+    # Collapse 1.449 is corroborated; containment 1.15 x 1.308 = 1.5042 is not
+    # yet from an accessible source, so a high-class case is not a code check.
+    result = run_appraisal(
+        _packet(internal_pressure=0, external_pressure=22,
+                resistance_factors={"pressure_containment": containment,
+                                    "collapse": collapse})
+    )  # fmt: skip
+    assert result["code_pass"] is None
+    assert _row(result, "pressure_containment")["safety_class"] is None
+
+
+def test_tiny_demand_is_not_lost_to_underflow():
+    # Demand 1e-322 is stored as 9.88131e-323; 1e308 x 9.88131e-323 / Pb =
+    # 9.88131e-15 / 43.30127019 = 2.28199147e-16, above 1e-5 x 1e-12 = 1e-17.
+    packet = _packet(internal_pressure=1e-322, external_pressure=0,
+                     resistance_factors={"pressure_containment": 1e308},
+                     submitted={"pressure_containment": 0})  # fmt: skip
+    packet["tolerance"] = 1e-5
+    result = run_appraisal(packet)
+    row = _row(result, "pressure_containment")
+    assert row["utilization"] == pytest.approx(2.2819914689903195e-16, rel=1e-12)
+    assert row["discrepancy"] is True
+    assert result["submission_agrees"] is False
+
+
+@pytest.mark.parametrize("p_i, gamma, expected", [
+    (1e308, 2, 4.618802153517e306),  # 2 x 1e308 overflows if multiplied first
+    (1e-322, 1e308, 2.2819914689903195e-16),  # 1e-322 / Pb underflows to 0
+    (25.0, 1, 25.0 / PB),
+])  # fmt: skip
+def test_utilisation_is_exact_at_both_extremes(p_i, gamma, expected):
+    result = run_appraisal(
+        _packet(internal_pressure=p_i, external_pressure=0,
+                resistance_factors={"pressure_containment": gamma})
+    )  # fmt: skip
+    utilization = _row(result, "pressure_containment")["utilization"]
+    assert utilization == pytest.approx(expected, rel=1e-12)

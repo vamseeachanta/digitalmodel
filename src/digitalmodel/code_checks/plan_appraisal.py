@@ -22,9 +22,11 @@ Packet (consistent units, e.g. mm / MPa); unknown keys are rejected::
 Check names are ``pressure_containment`` and ``collapse``. Each check takes its
 own resistance factor because the code's factors differ between the two
 (e.g. gamma_m * gamma_SC, medium class: containment 1.15 x 1.138, collapse
-1.15 x 1.14). A check without a factor, or with one below the lowest code value
-(CODE_MINIMUM_FACTORS), is reported as an unfactored screen, never as a code
-pass; its utilisation uses the supplied factor or 1.0. Capacities are the
+1.15 x 1.14). A case is a factored code check only when both its factors are
+tabulated values (CODE_FACTORS) of one safety class, matched to within
+arithmetic rounding; the tabulated value is then used. Any other case is an
+unfactored screen, never a code pass; its utilisation uses the supplied factor
+or 1.0. Utilisation is computed exactly and rounded once. Capacities are the
 characteristic resistances of ``dnv_os_f101``; the clause references follow that module and
 are not verified against the licensed text, which the output states.
 """
@@ -32,6 +34,7 @@ are not verified against the licensed text, which the output states.
 from __future__ import annotations
 
 import math
+from fractions import Fraction
 from numbers import Real
 from typing import Any
 
@@ -55,11 +58,48 @@ _PIPE_KEYS = {"diameter", "t", "SMYS", "Fu", "E", "ovality", "poisson_ratio",
 _CASE_KEYS = {"name", "internal_pressure", "external_pressure",
               "min_internal_pressure", "resistance_factors", "submitted"}  # fmt: skip
 FACTORED, SCREEN = "factored code check", "unfactored screen"
-# Lowest gamma_m * gamma_SC per check at ULS (gamma_m = 1.15, low safety class):
-# containment 1.15 x 1.046 = 1.2029, collapse 1.15 x 1.04 = 1.196. A supplied
-# factor below this cannot be a code check of any safety class, so the row stays
-# a screen and code_pass stays None; its own utilisation and passes are kept.
-CODE_MINIMUM_FACTORS = {"pressure_containment": 1.2029, "collapse": 1.196}
+# ULS gamma_m * gamma_SC per check and safety class (gamma_m = 1.15). Only
+# values with a source the second reader could check are listed:
+# containment low 1.15 x 1.046 = 1.2029, medium 1.15 x 1.138 = 1.3087;
+# collapse low 1.15 x 1.04 = 1.196, medium 1.15 x 1.14 = 1.311, high
+# 1.15 x 1.26 = 1.449. High-class containment (1.15 x 1.308) is not yet
+# verified, so a high-class case stays a screen. A case is a code check only
+# when both its factors are tabulated values of one class; any other factor
+# (copied from the other check, rounded, between classes, or conservative) is
+# a screen: its own utilisation and passes are kept, and code_pass is None.
+CODE_FACTORS = {
+    "pressure_containment": {"low": 1.2029, "medium": 1.3087},
+    "collapse": {"low": 1.196, "medium": 1.311, "high": 1.449},
+}
+CODE_MINIMUM_FACTORS = {k: min(v.values()) for k, v in CODE_FACTORS.items()}
+# Relative match allowed for arithmetic rounding: 1.15 * 1.046 is one binary64
+# step below 1.2029, and float32 input is within 6e-8. Distinct tabulated
+# values differ by more than 1e-3, so 1e-6 cannot confuse two of them.
+FACTOR_MATCH_REL_TOL = 1e-6
+
+
+def _safety_class(check: str, factor: float | None) -> str | None:
+    """Return the class whose tabulated factor ``factor`` is, or None."""
+    if factor is None:
+        return None
+    for cls, value in CODE_FACTORS[check].items():
+        if math.isclose(factor, value, rel_tol=FACTOR_MATCH_REL_TOL, abs_tol=0.0):
+            return cls
+    return None
+
+
+def _utilization(gamma: float, demand: float, capacity: float, where: str) -> float:
+    """gamma * demand / capacity, correctly rounded, without intermediate
+    overflow (2 x 1e308) or underflow (1e-322 / Pb)."""
+    g, q, c = (Fraction(float(x)) for x in (gamma, demand, capacity))
+    exact = g * q / c
+    try:
+        return float(exact)
+    except OverflowError:
+        raise ValueError(
+            f"{where} utilisation is not representable "
+            f"({gamma} x {demand} / {capacity})"
+        ) from None
 
 
 def _number(value: Any, name: str, *, positive: bool = False,
@@ -103,24 +143,24 @@ def _per_check(case: dict, key: str, name: str, **kwargs: Any) -> dict[str, floa
     return {k: _number(v, f"{name}.{key}.{k}", **kwargs) for k, v in block.items()}
 
 
-def _row(case, check, demand, capacity, factor, declared, tol) -> dict[str, Any]:
-    gamma = 1.0 if factor is None else factor
-    # Divide first: gamma * demand can overflow when the ratio itself is finite.
-    utilization = gamma * (demand / capacity)
-    if not math.isfinite(utilization):
-        raise ValueError(
-            f"{case}.{check} utilisation is not representable "
-            f"({gamma} x {demand} / {capacity})"
-        )
-    minimum = CODE_MINIMUM_FACTORS[check]
-    factored = factor is not None and factor >= minimum
+def _row(case, check, demand, capacity, factor, safety_class, declared,
+         tol) -> dict[str, Any]:  # fmt: skip
+    # A matched factor is replaced by its tabulated value, so a computed
+    # product (1.15 * 1.046) gives the same result as the literal (1.2029).
+    if safety_class is not None:
+        gamma = CODE_FACTORS[check][safety_class]
+    else:
+        gamma = 1.0 if factor is None else factor
+    utilization = _utilization(gamma, demand, capacity, f"{case}.{check}")
     delta = discrepancy = None
     if declared is not None:
         delta = declared - utilization
         discrepancy = abs(delta) > tol * max(abs(utilization), 1e-12)
     return dict(case=case, check=check, demand=demand, capacity=capacity,
-                resistance_factor=gamma, code_minimum_factor=minimum,
-                basis=FACTORED if factored else SCREEN,
+                resistance_factor=gamma, resistance_factor_input=factor,
+                safety_class=safety_class,
+                code_minimum_factor=CODE_MINIMUM_FACTORS[check],
+                basis=FACTORED if safety_class is not None else SCREEN,
                 utilization=utilization, passes=utilization <= 1.0,
                 submitted=declared, delta=delta, discrepancy=discrepancy,
                 reference=_REFERENCES[check])  # fmt: skip
@@ -187,13 +227,16 @@ def run_appraisal(packet: dict) -> dict[str, Any]:
                              f"got {capacity!r}")  # fmt: skip
     rows = []
     for name, p_i, p_e, p_min, factors, submitted in parsed:
+        # One load case is one location and condition, so one safety class.
+        classes = {_safety_class(c, factors.get(c)) for c in CHECKS}
+        safety_class = classes.pop() if len(classes) == 1 else None
         for check, demand, capacity in (
             ("pressure_containment", max(p_i - p_e, 0.0), p_b),
             ("collapse", max(p_e - p_min, 0.0), p_c),
         ):
             rows.append(
                 _row(name, check, demand, capacity, factors.get(check),
-                     submitted.get(check), tolerance)
+                     safety_class, submitted.get(check), tolerance)
             )  # fmt: skip
 
     governing = max(rows, key=lambda r: r["utilization"])
@@ -208,7 +251,8 @@ def run_appraisal(packet: dict) -> dict[str, Any]:
         # Physical result: recomputed utilisations against the unity limit.
         "passes": passes,
         "basis": FACTORED if factored else SCREEN,
-        # A code pass needs a factor on every check; otherwise None (screen only).
+        # A code pass needs tabulated factors of one class on every check;
+        # otherwise None (screen only).
         "code_pass": passes if factored else None,
         # Comparison result, kept apart from the physical result.
         "submitted_checks": len(compared),
