@@ -50,6 +50,7 @@ paths = [
     "tests/cfd/test_jbc_validation_tools.py",
     "tests/cfd/test_reef3d_benchmark_specs.py",
     "tests/cfd/test_sloshing_analytical_fixture.py",
+    "tests/cfd/test_sloshing_convergence_richardson.py",
     "tests/code_checks/test_api650_defaults.py",
     "tests/code_checks/test_code_check_workflow.py",
     "tests/code_checks/test_dnv_os_f101.py",
