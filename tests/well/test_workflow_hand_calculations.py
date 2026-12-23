@@ -242,7 +242,7 @@ def test_casing_adapter_oil_sour_screen_passes_gor(tmp_path, extra, is_sour,
     assert row["sour_service_ok"] is n80_ok
     assert row["passes_all"] is n80_ok
     assert (row["label"] in saved["passing_products"]) is n80_ok
-    with Path(out["outputs"]["products_csv"]).open(newline="") as stream:
+    with Path(out["outputs"]["products_csv"]).open(newline="", encoding="utf-8") as stream:
         csv_row = next(csv.DictReader(stream))
     assert csv_row["passes_all"] == str(n80_ok)
     assert csv_row["mechanical_passes"] == "True"
