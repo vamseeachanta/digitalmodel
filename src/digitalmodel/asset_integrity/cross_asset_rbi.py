@@ -28,6 +28,7 @@ import math
 from fractions import Fraction
 from typing import Optional, Sequence
 
+import numpy as np
 import pandas as pd
 
 from .rbi_screening import (
@@ -97,6 +98,10 @@ def _display_float(value: Fraction) -> float:
 
 
 def _missing_text(value: object) -> bool:
+    # np.ma.masked first: pd.isna() returns it unchanged and it is falsy,
+    # while str() turns it into "--". A real string "--" is not masked.
+    if np.ma.is_masked(value):
+        return True
     if value is None or (not isinstance(value, str) and bool(pd.isna(value))):
         return True
     return isinstance(value, str) and not value.strip()

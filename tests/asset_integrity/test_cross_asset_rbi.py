@@ -164,7 +164,7 @@ def test_valid_custom_edges_still_rank():
     assert out.set_index("asset_id").loc["BR-1", "risk_score"] == 16
 
 
-@pytest.mark.parametrize("missing", [np.nan, None, "", "  ", pd.NA])
+@pytest.mark.parametrize("missing", [np.nan, None, "", "  ", pd.NA, np.ma.masked])
 def test_missing_asset_id_rejected_with_row(missing):
     df = _register().astype({"asset_id": object})
     df.at[1, "asset_id"] = missing
@@ -172,12 +172,44 @@ def test_missing_asset_id_rejected_with_row(missing):
         prioritize_backlog(df, budget=30)
 
 
-@pytest.mark.parametrize("missing", [np.nan, None, ""])
+@pytest.mark.parametrize("missing", [np.nan, None, "", pd.NA, np.ma.masked])
 def test_missing_asset_class_rejected_with_asset(missing):
     df = _register().astype({"asset_class": object})
     df.at[1, "asset_class"] = missing
     with pytest.raises(ValueError, match=r"PL-1.*asset_class"):
         prioritize_backlog(df)
+
+
+def test_masked_fields_rejected_before_funding():
+    # np.ma.masked is NumPy's missing-entry sentinel: pd.isna() returns it
+    # (falsy) and str() makes it "--", which used to fund at 30 of 30.
+    for field, match in (("asset_id", r"row 1 .*asset_id"), ("asset_class", r"PL-1.*asset_class")):
+        df = _register().iloc[:2].astype({field: object})
+        df.at[1, field] = np.ma.masked
+        assert np.ma.is_masked(df[field].iloc[1])
+        with pytest.raises(ValueError, match=match):
+            prioritize_backlog(df, budget=30)
+
+
+def test_literal_dash_text_is_not_the_masked_sentinel():
+    df = _register().astype({"asset_id": object, "asset_class": object})
+    df.at[1, "asset_id"] = "--"
+    df.at[2, "asset_class"] = "--"
+    out = prioritize_backlog(df)
+    assert "--" in set(out["asset_id"])
+    assert "--" in set(out["asset_class"])
+
+
+@pytest.mark.parametrize(
+    "field",
+    ["condition_rating", "consequence_class", "years_since_inspection",
+     "statutory_interval_yr", "est_cost"],
+)
+def test_masked_numeric_field_rejected(field):
+    df = _register().astype({field: object})
+    df.at[1, field] = np.ma.masked
+    with pytest.raises((ValueError, TypeError)):
+        prioritize_backlog(df, budget=30)
 
 
 def test_fully_missing_id_column_rejected():
