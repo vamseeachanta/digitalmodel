@@ -457,6 +457,10 @@ class DnvDisplacementControlled:
         """
         if self.p_min_pa is None:
             raise ValueError("p_min_pa and p_e_pa are required for the DNV check")
+        # An unknown (NaN) pressure must not pass: min() and < keep the first
+        # argument when the other is NaN, so check before clipping.
+        _check_non_negative("p_internal_pa", p_internal_pa)
+        _check_non_negative("p_external_pa", p_external_pa)
         p_e = self._external_pressure(p_external_pa, "state's p_external_pa")
         p_min = min(self.p_min_pa, p_internal_pa)
         if p_min < p_e:

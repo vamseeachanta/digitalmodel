@@ -460,3 +460,30 @@ def test_at_state_lay_external_overpressure_unavailable_when_p_e_omitted():
     assert crit.at_state(0.0, 1e6) is None
     # The operating-minimum cap stays separate: p_min is capped at p_i.
     assert crit.at_state(5e6, 1e6).p_min_pa == 5e6
+
+
+# --- r5 finding 1: an unknown state pressure must not earn a pass ---------
+
+
+@pytest.mark.parametrize("p_i, p_e", [
+    (float("nan"), 0.0), (0.0, float("nan")), (float("inf"), 0.0),
+    (-1.0, 0.0), (0.0, -1.0)])
+def test_at_state_rejects_nonfinite_or_negative_pressure(p_i, p_e):
+    # min(15e6, nan) keeps 15e6: before the fix a NaN internal pressure
+    # credited the full 15 MPa (capacity 0.02475886, index 0.21915).
+    crit = DnvDisplacementControlled(p_min_pa=15e6, alpha_gw=0.6)
+    with pytest.raises(ValueError, match="p_(in|ex)ternal_pa"):
+        crit.at_state(p_i, p_e)
+
+
+def test_at_state_known_lay_pressure_scores_without_benefit():
+    # 8.1 mm, p_i = p_e = 0: D/t = 0.3239/0.0081 = 39.98765 ;
+    # eps_tilde = (0.0081/0.3239 - 0.01) 0.888069 0.6 = 0.00799676 ;
+    # alpha_mat 0.6 -> eps_c 0.00479805 ; index 2.75 x 0.001973049 /
+    # 0.00479805 = 1.13086.
+    pipe = RCPipe(wt_m=0.0081)
+    s = DnvDisplacementControlled(p_min_pa=15e6, alpha_gw=0.6).at_state(0.0, 0.0)
+    assert s.p_min_pa == 0.0
+    assert s.strain_resistance(pipe) == pytest.approx(0.00479805, rel=1e-5)
+    idx = s.index([0.001973049], pipe, OperatingLoads())[0]
+    assert idx == pytest.approx(1.130855, rel=1e-5)
