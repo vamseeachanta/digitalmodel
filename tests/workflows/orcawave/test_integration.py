@@ -11,7 +11,7 @@ import os
 import tempfile
 import time
 from pathlib import Path
-from unittest.mock import Mock, MagicMock, patch
+from unittest.mock import AsyncMock, Mock, MagicMock, patch
 import sys
 
 # Add parent directory to path
@@ -163,34 +163,34 @@ class TestOrcaWaveMCPIntegration(_IsolatedCwd):
         )
 
     async def _hybrid_coordinator_execution(self, mock_coordinator):
-        # Setup mock
         mock_instance = Mock()
         mock_result = Mock()
         mock_result.success = True
         mock_result.com_result = {"status": "success"}
-        
-        # Make execute_operation return a coroutine
-        async def mock_execute():
-            return mock_result
-        
-        mock_instance.execute_operation = Mock(return_value=mock_execute())
+        # An AsyncMock, so the test can tell an awaited call from a coroutine
+        # that was created and dropped (#5816 review, round 4).
+        mock_instance.execute_operation = AsyncMock(return_value=mock_result)
         mock_coordinator.return_value = mock_instance
-        
-        # Create server
+
         server = IntegratedOrcaWaveMCP()
         server.coordinator = mock_instance
-        
-        # Execute operation
+
         result = await server._execute_stage(
             "test_001",
             AnalysisStage.INITIALIZATION,
             lambda: {"initialized": True},
             ControlMode.ADAPTIVE
         )
-        
-        # Verify execution
-        mock_instance.execute_operation.assert_called_once()
-    
+
+        # The coordinator ran once, and the stage returns its COM result
+        # (core/integrated_server.py, _execute_stage).
+        mock_instance.execute_operation.assert_awaited_once()
+        self.assertEqual(
+            mock_instance.execute_operation.await_args.args,
+            (AnalysisStage.INITIALIZATION.display_name,),
+        )
+        self.assertEqual(result, mock_result.com_result)
+
     def test_analysis_workflow(self):
         """Test complete analysis workflow (mocked)"""
         self.loop.run_until_complete(self._analysis_workflow())
@@ -231,7 +231,9 @@ class TestOrcaWaveMCPIntegration(_IsolatedCwd):
         self.assertEqual(results['status'], 'completed', results.get('errors'))
         self.assertEqual(results['errors'], [])
         self.assertEqual(results['vessel'], "Test Vessel")
-        self.assertTrue(results['analysis_id'])
+        # The server names an analysis with a nonblank string.
+        self.assertIsInstance(results['analysis_id'], str)
+        self.assertTrue(results['analysis_id'].strip(), "blank analysis_id")
         self.assertEqual(
             results['data'], {"stage": AnalysisStage.EXPORT.display_name}
         )

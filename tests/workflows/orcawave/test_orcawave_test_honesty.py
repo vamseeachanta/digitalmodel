@@ -28,6 +28,14 @@ wrong port) was already caught:
 8. the workflow test passed when only export ran, the live start test passed
    on an explicit error, the error-handling test passed on any container
    holding "status" and "errors", and the monitor test passed with no monitor.
+
+Section 9 (7 cases) covers the fourth version (#5816 review, round 4); 6 of
+those cases failed against it, and 1 is a pass control:
+
+9. the dashboard test reached client/serve_dashboard.py's pip installer
+   before skipping, the hybrid test passed when the coordinator's coroutine
+   was never awaited, and both local workflow tests accepted an analysis ID
+   of 7 or blanks.
 """
 
 from __future__ import annotations
@@ -35,6 +43,7 @@ from __future__ import annotations
 import importlib.util
 import inspect
 import json
+import sys
 import threading
 import unittest
 from contextlib import contextmanager
@@ -402,3 +411,83 @@ def test_monitor_creation_needs_a_monitor(factory, outcome):
     assert {"failed": len(result.failures), "skipped": len(result.skipped)}[outcome] == 1
     if factory is not None:
         assert factory.call_count == 1
+
+
+# -- 9. no installer, an awaited coordinator and a usable analysis ID ----------
+
+DASHBOARD = "digitalmodel.workflows.mcp_server.orcawave.client.serve_dashboard"
+
+
+def test_dashboard_test_installs_nothing(end_to_end):
+    # The reviewer's reproduction: aiohttp present, aiohttp_cors absent.
+    # client/serve_dashboard.py pip-installs both on a failed import, so the
+    # test must skip before importing it. The installer is mocked.
+    with patch.dict("sys.modules", {"aiohttp_cors": None}):
+        sys.modules.pop(DASHBOARD, None)
+        with patch("subprocess.run") as run:
+            result = _run(end_to_end.TestEndToEnd("test_07_dashboard_server"))
+    assert len(result.skipped) == 1 and result.wasSuccessful()
+    run.assert_not_called()
+
+
+def _adaptive_returns_unawaited():
+    # The reviewer's mutation: in adaptive mode the stage returns the
+    # coordinator's coroutine without awaiting it.
+    from digitalmodel.workflows.mcp_server.orcawave.core.integrated_server import (
+        ControlMode,
+        IntegratedOrcaWaveMCP,
+    )
+    original = IntegratedOrcaWaveMCP._execute_stage
+
+    async def execute(self, analysis_id, stage, operation_func,
+                      control_mode=ControlMode.ADAPTIVE):
+        if control_mode == ControlMode.ADAPTIVE:
+            return self.coordinator.execute_operation(stage.display_name)
+        return await original(self, analysis_id, stage, operation_func, control_mode)
+
+    return execute
+
+
+@pytest.mark.parametrize("mutated", [True, False])
+def test_hybrid_execution_needs_an_awaited_coordinator(mutated):
+    module = _load("test_integration")
+    case = module.TestOrcaWaveMCPIntegration("test_hybrid_coordinator_execution")
+    if mutated:
+        with patch(f"{SERVER}.IntegratedOrcaWaveMCP._execute_stage",
+                   _adaptive_returns_unawaited()):
+            result = _run(case)
+        assert len(result.failures) == 1 and not result.errors
+    else:
+        result = _run(case)
+        assert result.wasSuccessful() and not result.skipped
+
+
+def _with_analysis_id(value):
+    # The reviewer's mutation: the real analysis runs, only its ID changes.
+    from digitalmodel.workflows.mcp_server.orcawave.core.integrated_server import (
+        IntegratedOrcaWaveMCP,
+    )
+    original = IntegratedOrcaWaveMCP.run_analysis_integrated
+
+    async def run(self, *args, **kwargs):
+        results = await original(self, *args, **kwargs)
+        results["analysis_id"] = value
+        return results
+
+    return run
+
+
+@pytest.mark.parametrize("value", [7, "   "])
+@pytest.mark.parametrize("module_name, cls, method", [
+    ("test_integration", "TestOrcaWaveMCPIntegration", "test_analysis_workflow"),
+    ("test_end_to_end", "TestEndToEnd", "test_09_error_handling"),
+])
+def test_workflow_tests_need_a_usable_analysis_id(module_name, cls, method, value):
+    if module_name == "test_end_to_end":
+        pytest.importorskip("aiohttp")
+        pytest.importorskip("websockets")
+    case = getattr(_load(module_name), cls)(method)
+    with patch(f"{SERVER}.IntegratedOrcaWaveMCP.run_analysis_integrated",
+               _with_analysis_id(value)):
+        result = _run(case)
+    assert len(result.failures) == 1 and not result.errors

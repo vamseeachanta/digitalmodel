@@ -4,6 +4,7 @@ End-to-End Integration Tests for OrcaWave MCP System
 Tests the complete workflow from client to server
 """
 
+import importlib.util
 import unittest
 import asyncio
 import json
@@ -48,6 +49,21 @@ ACCEPTED_START_STATES = frozenset({"initializing", "running", "started", "comple
 CONFIG_MCP_PORT = 3100
 CONFIG_WS_PORT = 8765
 CONFIG_DASHBOARD_PORT = 8080
+#: Modules client/serve_dashboard.py imports, and pip-installs if absent.
+DASHBOARD_MODULES = ("aiohttp", "aiohttp_cors")
+
+
+def _find_spec(name: str):
+    try:
+        return importlib.util.find_spec(name)
+    except (ImportError, ValueError):
+        return None
+
+
+def _assert_analysis_id(case: unittest.TestCase, analysis_id) -> None:
+    """The server names an analysis with a nonblank string."""
+    case.assertIsInstance(analysis_id, str)
+    case.assertTrue(analysis_id.strip(), "blank analysis_id")
 
 
 def _env_port(name: str) -> Optional[int]:
@@ -166,9 +182,7 @@ class TestEndToEnd(_IsolatedCwd):
 
         data = asyncio.run(run_analysis())
         self.assertIsInstance(data, dict)
-        analysis_id = data.get("analysis_id")
-        self.assertIsInstance(analysis_id, str)
-        self.assertTrue(analysis_id.strip(), "empty analysis_id")
+        _assert_analysis_id(self, data.get("analysis_id"))
         # An explicit error in either form fails, and a supplied status must
         # be one a started analysis reports.
         self.assertFalse(data.get("error"), data)
@@ -237,6 +251,12 @@ class TestEndToEnd(_IsolatedCwd):
     
     def test_07_dashboard_server(self):
         """Test dashboard server"""
+        # client/serve_dashboard.py runs `pip install aiohttp aiohttp-cors` on
+        # import when either is missing, so both are checked BEFORE the import
+        # and a missing one skips the test (#5816 review, round 4).
+        missing = [name for name in DASHBOARD_MODULES if _find_spec(name) is None]
+        if missing:
+            self.skipTest(f"Dashboard server dependencies not available: {missing}")
         try:
             from digitalmodel.workflows.mcp_server.orcawave.client.serve_dashboard import DashboardServer
             
@@ -322,7 +342,7 @@ class TestEndToEnd(_IsolatedCwd):
             self.assertIsInstance(results, Mapping)
             self.assertEqual(results.get("status"), "failed", results)
             self.assertEqual(results.get("errors"), ["stage rejected the input"])
-            self.assertTrue(results.get("analysis_id"), results)
+            _assert_analysis_id(self, results.get("analysis_id"))
             self.assertNotIn("data", results)
             print("✓ Error handling working")
         
