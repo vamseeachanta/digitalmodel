@@ -52,32 +52,47 @@ The value and evidence above are placeholders that show the call, not a result.
 DNVGL-ST-N001 (2016-06) gives a governing utilisation of 0.86366 (PASS) and DNV 2.7-3 (2011-05)
 gives 1.4358 (FAIL); the dynamic factor is the largest differing step.
 
-**r4: the FEA capacity is established.** An elastic-plastic MAPDL solve of the same half model,
-1 mm mesh and pin contact, with a bilinear plate (yield 355 MPa, tangent modulus 21 MPa = E/10000,
-small displacement; the pin stays elastic), takes the N001 load by force and then drives the pin
-6 mm further, past collapse. `padeye_fea.limit_load` reads the plateau of the load-displacement
-curve.
+**r4: an elastic-plastic FEA comparison, with no code verdict.** An elastic-plastic MAPDL solve
+of the same half model, 1 mm mesh and pin contact, with a bilinear plate (yield 355 MPa as the case
+input, tangent modulus 21 MPa = E/10000, small displacement; the pin stays elastic), takes the N001
+load by force and then drives the pin 6 mm further in 150 substeps. All substeps converge.
+`padeye_fea.limit_load` takes the largest load on the curve, P_L, and accepts it only when that
+load and every load over the last 1 mm of pin travel lie within 0.5 % of each other. On the 1 mm
+run the largest load is the last sample, at 6.5998 mm.
 
 | Quantity | N001 load 925.3 kN | 2.7-3 load 1260.5 kN |
 |---|---|---|
-| Limit load P_L, 1 mm mesh (kN) | 1452 | 1452 |
-| ASME VIII-2 5.2.3, U = 1.5 P / P_L, 1.5S = fy = 355 MPa | 0.956 PASS | 1.302 FAIL |
-| ASME VIII-2 5.2.3, 1.5S = 1.5 Su/2.4 = 293.75 MPa (Su 470 MPa), P_L 1203 kN | 1.154 FAIL | 1.572 FAIL |
+| Largest load on the curve P_L, 1 mm mesh (kN) | 1452 | 1452 |
+| Ratio 1.5 P / P_L, 1.5S = fy = 355 MPa | 0.956 | 1.302 |
+| Ratio 1.5 P / P_L, 1.5S = 1.5 Su/2.4 = 293.75 MPa (Su 470 MPa), P_L 1203 kN | 1.154 | 1.572 |
 | Same P_L with the code's material factor, U = P (fy/S) / P_L | 0.733 | 1.021 |
 | Code formula, governing check | 0.864 PASS (tear-out) | 1.436 FAIL (bearing) |
 
-Table: FEA capacity of r4. The limit load changes by under 0.01 % from the 2 mm to the 1 mm mesh
-and by 0.5 % with a zero tangent modulus; the curve is flat to 0.05 % over the last 1 mm of pin
-travel. The 293.75 MPa run gives a limit load in the ratio of the yields to 0.1 %.
+Table: FEA readings of r4. The FEA rows are conditional comparisons in the ASME VIII-2 5.2.3
+format, not 5.2.3 results: 5.2.3 asks for elastic-perfectly plastic material at 1.5S and the load
+at nonconvergence, while this model uses a 21 MPa tangent and its own stopping rule, and no
+allowable stress or load combination for this lift is established. Only the code rows carry a
+verdict. The largest load changes by under 0.01 % from the 2 mm to the 1 mm mesh and by 0.5 % with
+a zero tangent modulus (2 mm). The 293.75 MPa run has one mesh (1 mm), so its mesh change is not
+verified; its largest load, 1203 kN, is below the 2.7-3 design load, so it gives a ratio but no
+reading at that load. Its largest load is in the ratio of the yields to 0.1 %.
 
-At collapse the head above the hole shears out on two plastic bands from the hole flanks to the
-edge of the head; the net section stays below 0.5 % plastic strain. So the FEA collapse mode is
-the codes' tear-out. ASME takes S = min(Su/2.4, Sy/1.5): whether 1.5S is fy or 1.5 Su/2.4 depends on
-the tensile strength of the steel, which digitalmodel does not hold, so both are solved and
-reported. The N001 pass by 5.2.3 holds only when Su is at least 568 MPa; 2.7-3 fails either way.
+At the end of the solve the head above the hole shears out on two plastic bands from the hole
+flanks to the edge of the head (a model diagnostic). The largest sampled plastic strain on the net
+section is 0.43 %; on the tear-out line 9 of 21 sampled points pass 0.2 %, about 41 % of the
+length with the crossings interpolated. The mechanism matches the codes' tear-out.
+
+ASME takes S = min(Su/2.4, Sy/1.5). Su/2.4 starts to govern below Su = 2.4 x 355 / 1.5 = 568 MPa,
+where the N001 ratio is already 0.956. Scaling P_L in proportion to 1.5S, an estimate (only 355 and
+293.75 MPa were solved), puts the N001 ratio at 1 near Su = 568 x 1387.94 / 1451.91 = 543 MPa; at
+Su = 550 MPa the estimate is P_L = 1405.9 kN and a ratio of 0.987. Yield 355 MPa is the case
+assumption: EN 10025-2 gives S355 a minimum yield of 335 MPa for a 50 mm plate (40 to 63 mm), and
+with it the estimate is P_L = 1451.91 x 335 / 355 = 1370.1 kN, below the factored N001 load of
+1387.94 kN, whatever the Su. digitalmodel holds no Su for this steel.
 The page adds the code-spread bar chart (`padeye_fea.spread_svg`), the load-displacement curve
 (`padeye_fea.curve_svg`), both hand-written SVG from `results.json`, and a two-panel contour
-(von Mises at the N001 load, plastic strain at collapse) with the check lines marked.
+(von Mises at the N001 load, plastic strain at the end of the solve) with the check lines marked;
+the white line in panel (a) is drawn at 354 MPa, 1 MPa below yield.
 
 `examples/code_sensitivity/padeye_fea_run.py --part plastic` writes the decks, solves them one at
 a time in batch MAPDL and writes the `plastic` block of `results.json` and `contour.png`; `--part
@@ -98,7 +113,7 @@ Table: FEA values of r3. Pm and Pm+Pb are von Mises values of the linearised str
 refinement (2 mm to 1 mm) changes each value by 0.63 % or less.
 
 The r3 utilisation is a screen in the 5.2.2 format with the code stress limit as S. The elastic
-peak exceeds yield (355 MPa), so it is not a capacity; the r4 limit load is. 5.2.4 and DNV-RP-C208
+peak exceeds yield (355 MPa), so it is not a capacity; the r4 largest load is a model value, not a code capacity. 5.2.4 and DNV-RP-C208
 remain not run. A cosine bearing pressure under-predicts the tear-out Pm+Pb by 45 % against the
 pin-contact model.
 

@@ -14,7 +14,7 @@ from digitalmodel.code_sensitivity import code_sensitivity
 from digitalmodel.code_sensitivity.fea_capacity import FEA
 from digitalmodel.code_sensitivity.padeye_fea import (
     IMPROVEMENTS, PLATEAU_TOLERANCE, TANGENT_MPA, TRAVEL_SUBSTEPS, YIELD_15S_SU_MPA, YIELD_MPA, PadeyeFe,
-    _line, apdl_deck, at_load, change, curve_svg, first_yield_kn, limit_load, limit_utilisation,
+    _line, apdl_deck, at_load, change, curve_svg, first_yield_kn, fraction_above, limit_load, limit_utilisation,
     plastic_record, read_run, report_parts, section_utilisation, sketch_svg, spread_svg,
 )
 from digitalmodel.code_sensitivity.report import Figure, render_report
@@ -194,10 +194,53 @@ def test_limit_load_is_the_plateau_and_refuses_a_rising_curve():
     assert limit_load(short)["limit_kn"] is None
 
 
+def test_limit_load_checks_the_whole_window_not_its_two_ends():
+    # review round 2, point 3: the load rises 400 kN and falls 400 kN inside the last millimetre
+    spike = {"curve": [[0, 0], [1200, 1], [1600, 1.5], [1200, 2]]}
+    lim = limit_load(spike)
+    assert lim["limit_kn"] is None and lim["plateau_change"] == pytest.approx(0.25)
+
+
+def test_limit_load_refuses_a_peak_before_the_plateau():
+    # flat over the last 1 mm, but the credited peak lies well above that plateau
+    softening = {"curve": [[0, 0], [1600, 1], [1300, 3], [1300, 4], [1300, 5]]}
+    assert limit_load(softening)["limit_kn"] is None
+
+
+def test_limit_load_unusual_inputs():
+    assert limit_load({"curve": [[0, 0], [1000, 1], [float("nan"), 2], [1000, 3]]})["limit_kn"] is None
+    assert limit_load({"curve": []})["limit_kn"] is None
+    with pytest.raises(ValueError, match="no curve"):
+        limit_load({})
+    with pytest.raises(ValueError, match="load and the pin displacement"):
+        limit_load({"curve": [[0], [1000]]})  # the displacement column is missing
+    ints = {"curve": [[np.int32(0), np.int32(0)], [np.int32(1000), np.int32(1)], [np.int32(1000), np.int32(3)]]}
+    assert limit_load(ints)["limit_kn"] == 1000.0
+
+
+def test_limit_utilisation_refuses_a_missing_limit():
+    assert limit_utilisation(np.int32(1500), np.int32(1000), 1.5) == 1.0
+    for bad in (float("nan"), 0.0, -1.0):
+        with pytest.raises(ValueError):
+            limit_utilisation(bad, 925.3, 1.5)
+    with pytest.raises(ValueError):
+        limit_utilisation(1450.0, float("nan"), 1.5)
+
+
+def test_fraction_above_interpolates_the_crossings():
+    path = [[0.0, 0.0, 0.07], [3.0, 0.0, 0.0], [6.0, 0.0, 0.0], [9.0, 0.0, 0.004]]
+    # 0.07 -> 0 crosses 0.002 at 3 x 0.068 / 0.07; 0 -> 0.004 crosses at 6 + 1.5
+    assert fraction_above(path, 0.002) == pytest.approx((3.0 * 0.068 / 0.07 + 1.5) / 9.0)
+    assert fraction_above([[0, 1, 0.0], [1, 1, 0.0]], 0.002) == 0.0
+    with pytest.raises(ValueError):
+        fraction_above([[0.0, 0.0, float("nan")], [1.0, 0.0, 0.1]], 0.002)
+
+
 def test_values_at_a_load_are_interpolated_on_the_rising_branch():
     rec = synthetic_record([0.0, 500.0, 1000.0, 1200.0, 1190.0], [0.0, 0.25, 0.5, 1.0, 2.0])
     assert at_load(rec, 750.0, "pin_uy_mm") == pytest.approx(0.375)
     assert at_load(rec, 1300.0, "pin_uy_mm") is None  # above the peak
+    assert at_load(rec, float("nan"), "pin_uy_mm") is None
     # von Mises is 250 MPa at 500 kN and 355 MPa at 1000 kN: 300 MPa is reached in between
     assert first_yield_kn(rec, 300.0) == pytest.approx(500.0 + (300.0 - 250.0) / (355.0 - 250.0) * 500.0)
     assert first_yield_kn(rec, 400.0) is None
@@ -259,22 +302,37 @@ def test_report_parts_fill_the_fea_column_with_evidence():
     # per code: 5.2.3 at 1.5S = fy and at 1.5S = 1.5 Su/2.4, the code-factor reading, the 5.2.2 and peak screens
     assert len(solved) == 10
     assert all("batch MAPDL" in r.evidence and "SHA-256" in r.evidence for r in solved)
-    with_verdict = [r for r in solved if r.verdict is not None]
-    assert len(with_verdict) == 4 and all("5.2.3" in r.basis for r in with_verdict)
+    # review round 2, point 1: the FEA ratios are conditional comparisons, with no code verdict
+    assert all(r.verdict is None for r in solved)
+    ratio_rows = [r for r in solved if "5.2.3 format" in r.basis]
+    assert len(ratio_rows) == 4 and all("no code verdict" in r.acceptance for r in ratio_rows)
     unsolved = [r for r in parts["fea"] if r.kind == FEA and not r.established]
-    assert unsolved and all("r4 solved the 5.2.3 limit load" in r.status for r in unsolved)
+    assert unsolved and all("not a 5.2.3 check" in r.status for r in unsolved)
     assert not any("5.2.3" in r.basis for r in unsolved)
     fine = next(r for r in data["plastic"]["runs"] if r["element_mm"] == 1.0 and r["yield_mpa"] == YIELD_MPA)
     pl = limit_load(fine)["limit_kn"]
     design = {r["code"]: r["steps"]["design load"]["value"] for r in result["codes"] if r["available"]}
-    row = next(r for r in with_verdict if "1.5S = fy" in r.basis and "N001" in r.method)
+    row = next(r for r in ratio_rows if "1.5S = fy" in r.basis and "N001" in r.method)
     assert row.value == pytest.approx(1.5 * design[N001] / pl)
+    # review round 2, point 4: the 293.75 MPa run has one mesh and its largest load is below the 2.7-3 load
+    su_rows = [r for r in ratio_rows if "Su/2.4" in r.basis]
+    assert len(su_rows) == 2
+    assert all("mesh change not verified" in r.evidence and "ladder change" not in r.evidence for r in su_rows)
+    su_273 = next(r for r in su_rows if "2.7-3" in r.method)
+    assert "no reading at that load" in su_273.method and "rising branch" not in su_273.method
+    assert all("ladder change 2 mm to 1 mm" in r.evidence for r in ratio_rows if r not in su_rows)
     doc = render_report(result, revision="r4", improvements=IMPROVEMENTS, **parts)
     assert doc.index("<svg") < doc.index('class="capacity"')  # sketch on page 1
     for anchor in ('id="fea-comparison"', 'id="fea-convergence"', 'id="fea-plastic"', 'id="curve-title"',
                    'id="spread-title"'):
         assert anchor in doc
-    assert "FEA capacity, now established" in doc and f"limit load of {pl:.0f} kN" in doc
+    assert "conditional comparison (no code verdict)" in doc and f"limit load of {pl:.0f} kN" in doc
+    assert "FEA capacity, now established" not in doc and "the same verdicts as the codes" not in doc
+    # review round 2, point 5: sampled net-section maximum, labelled count and interpolated share
+    assert "below 0.4 %" not in doc and "net section beside the hole is 0.43 %" in doc
+    assert "9 of 21 sampled points" in doc and "about 41 % of the length" in doc
+    # review round 2, point 2: the 568 MPa point is where Su/2.4 starts to govern, not where U = 1
+    assert "only when" not in doc and "near Su = 542.97 MPa" in doc and "1370.1 kN" in doc
     assert "Limits of the FE model" in doc and "not established until" not in doc
     assert "Continual improvement" in doc and "FE input (solved)" in doc
 
@@ -283,6 +341,9 @@ def test_spread_chart_marks_the_limit_and_the_failures():
     svg = spread_svg([("N001 code", 0.8637, "code"), ("2.7-3 code", 1.4358, "code"), ("FEA", 0.956, "FEA")], "t")
     assert svg.startswith("<svg") and svg.endswith("</svg>")
     assert "limit 1.0" in svg and "1.436 FAIL" in svg and "0.864<" in svg and svg.count("FAIL") == 1
+    # review round 2, point 6: an FEA comparison bar above 1.0 shows its value alone
+    svg = spread_svg([("2.7-3 code", 1.4358, "code"), ("2.7-3 FEA, code factor", 1.0213, "FEA")], "t")
+    assert "1.436 FAIL" in svg and "1.021 FAIL" not in svg and "1.021<" in svg
 
 
 def test_curve_marks_the_limit_load_and_the_design_loads():
@@ -310,6 +371,13 @@ def test_committed_r4_quotes_the_results_in_the_number_style():
     text = visible_text(doc)
     assert not re.findall(r"\d\.\d{6,}", text), "raw floats in the page"
     assert "2.294427190999916" not in doc and "1260.4665216477138" not in doc
+    assert "1.021 FAIL" not in doc and "0.956 PASS" not in doc and "1.302 FAIL" not in doc
+
+
+def test_template_doc_does_not_claim_a_code_pass_or_a_568_mpa_threshold():
+    doc = (ROOT / "docs/domains/reporting/calculation-report-template.md").read_text(encoding="utf-8")
+    assert "only when Su" not in doc and "0.956 PASS" not in doc
+    assert "543 MPa" in doc and "335 MPa" in doc
 
 
 def test_committed_pictures_are_small():

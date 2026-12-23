@@ -137,7 +137,8 @@ def plastic_contour_png(run: dict, path: Path, load_kn: float, end_kn: float) ->
     bar0 = fig.colorbar(filled, ax=axes[0], shrink=0.85)
     bar0.set_label("von Mises (MPa)", fontsize=7)
     bar0.ax.tick_params(labelsize=6)
-    axes[0].set_title(f"(a) von Mises at the N001 load {load_kn:.1f} kN;\nwhite line: yield {YIELD_MPA:g} MPa",
+    axes[0].set_title(f"(a) von Mises at the N001 load {load_kn:.1f} kN;\nwhite line: {YIELD_MPA - 1.0:g} MPa "
+                      f"(yield {YIELD_MPA:g} MPa less 1 MPa)",
                       fontsize=7.5)
     tri2, nodes2 = _triangulation(run, "mesh_nodes_limit")
     e = np.concatenate([nodes2[:, 4], nodes2[:, 4]]).clip(0.0, None)
