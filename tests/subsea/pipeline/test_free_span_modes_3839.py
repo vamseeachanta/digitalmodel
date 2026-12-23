@@ -157,6 +157,35 @@ def test_review_mode_without_the_repeat_gives_the_hand_result(tmp_path, inp):
     assert result.fatigue_life_years == pytest.approx(6.0463, rel=1e-4)
 
 
+def test_unclosed_csv_quote_is_refused_and_closed_label_reads_both_modes(tmp_path, inp):
+    """r4 #1: an unclosed quote must not swallow the active 0.40 Hz row.
+
+    Permissive csv folds row 3 into the 2 Hz label: 1 mode, no damage, infinite life.
+    With the quote closed both rows read; 2 Hz is below CF onset (Vr 0.64079 < 2.5),
+    0.40 Hz is active (Vr 3.20395): D 0.165391086/yr, life 6.046275 yr.
+    """
+    from dataclasses import replace
+
+    header = "frequency_hz,direction,unit_stress_mpa,label\n"
+    bad = tmp_path / "modes.csv"
+    bad.write_text(header + '2.00,CF,50,"quiet\n0.40,CF,58,active\n', encoding="utf-8")
+    with pytest.raises(ValueError, match=r"modes\.csv.*line \d+.*unexpected end of data"):
+        load_span_modes(bad)
+
+    good = tmp_path / "good.csv"
+    good.write_text(header + '2.00,CF,50,"quiet"\n0.40,CF,58,active\n', encoding="utf-8")
+    modes = load_span_modes(good)
+    assert len(modes) == 2
+    result = FreespanVIVFatigue(replace(inp, current_velocity_ms=0.35)).assess_modes(modes)
+    assert result.active_modes == 1
+    assert result.damage_per_year == pytest.approx(0.165391086, rel=1e-7)
+    assert result.fatigue_life_years == pytest.approx(6.046275, rel=1e-6)
+
+    multiline = tmp_path / "multiline.csv"
+    multiline.write_text(header + '0.40,CF,58,"first\nsecond"\n', encoding="utf-8")
+    assert len(load_span_modes(multiline)) == 1  # RFC 4180 closed multiline field
+
+
 @pytest.mark.parametrize(
     ("row", "message"),
     [

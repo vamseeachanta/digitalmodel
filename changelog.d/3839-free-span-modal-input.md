@@ -5,5 +5,6 @@
   its own maximum stress range is added, without the F105 Appendix A spatial coincidence,
   weak-mode reduction, combined IL/CF stress or combined cycle frequency (stated in
   `ModalFatigueResult.method`). `modal_fatigue` takes gamma_s and the SCF from the input, as
-  `assess_modes` does. One current speed; wave scatter, direct wave loading and the Sec. 2 screening criterion
+  `assess_modes` does. Tables that repeat a field, use a YAML `<<` merge key or have
+  malformed CSV quoting (strict parsing) are refused with the file and line. One current speed; wave scatter, direct wave loading and the Sec. 2 screening criterion
   remain open.

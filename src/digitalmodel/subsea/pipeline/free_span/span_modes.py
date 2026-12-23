@@ -181,14 +181,20 @@ def load_span_modes(path: str | Path) -> tuple[SpanMode, ...]:
     A CSV header or a YAML mapping that names a field twice is refused with
     :class:`RepeatedModeFieldError`: both readers would otherwise keep the last value.
     A YAML ``<<`` merge key is refused with :class:`ModeTableMergeKeyError`.
+    CSV is parsed strictly: malformed quoting (for example an unclosed quote) is
+    refused with the file and line rather than folding later rows into one field.
     """
     path = Path(path)
     suffix = path.suffix.lower()
     if suffix == ".csv":
         with path.open(newline="", encoding="utf-8") as stream:
-            reader = csv.DictReader(stream)
-            rows = list(reader)
-            repeated = _repeated(reader.fieldnames or [])
+            # strict: an unclosed quote would otherwise swallow the following rows.
+            reader = csv.DictReader(stream, strict=True)
+            try:
+                rows = list(reader)
+                repeated = _repeated(reader.fieldnames or [])
+            except csv.Error as exc:
+                raise ValueError(f"{path.name}: line {reader.line_num}: {exc}") from None
         if repeated:
             raise RepeatedModeFieldError(f"{path.name}: repeated column(s) {repeated} in header")
         return span_modes(rows)
