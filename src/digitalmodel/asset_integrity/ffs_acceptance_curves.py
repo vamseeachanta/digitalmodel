@@ -333,6 +333,24 @@ def _exact_non_negative(name: str, value: object) -> float:
     return number
 
 
+def _positive_margin_life(margin: float, rate: float) -> float:
+    """Remaining life for a positive margin; infinite only at an exact zero rate.
+
+    A positive rate so small that ``margin / rate`` overflows the float range
+    (for example 0.30 in at 1e-309 in/yr, 3e308 yr) is rejected, so that
+    infinity stays reserved for a measured zero rate.
+    """
+    if rate == 0.0:
+        return float("inf")
+    life = margin / rate
+    if not math.isfinite(life):
+        raise ValueError(
+            f"remaining life overflows the float range for corrosion rate "
+            f"{rate!r} in/yr and wall margin {margin!r} in"
+        )
+    return round(life, 1)
+
+
 def general_metal_loss_curves(
     D: float, t: float, grade: str, t_min_in: float, *,
     fca_values_in: Optional[list] = None, corrosion_rates_in_yr: Optional[list] = None,
@@ -346,7 +364,8 @@ def general_metal_loss_curves(
     The wall margin ``current_t_in - t_min_in`` is checked before the rate:
     at or below the minimum wall the margin is exhausted, every remaining
     life is 0.0 and ``wall_margin_exhausted`` is True. Only with a positive
-    margin does a rate of exactly zero (a measured zero) give infinite life.
+    margin does a rate of exactly zero (a measured zero) give infinite life;
+    a positive rate whose life overflows the float range is rejected.
     When ``current_t_in`` is omitted the nominal wall is used and the result
     says so in ``current_wall_basis`` and ``assumptions``.
     """
@@ -384,7 +403,7 @@ def general_metal_loss_curves(
         # At or below the minimum wall nothing remains, whatever the rate.
         life = [0.0 for _ in rates]
     else:
-        life = [round(margin / r, 1) if r > 0 else float("inf") for r in rates]
+        life = [_positive_margin_life(margin, r) for r in rates]
     return {
         "domain": "general_metal_loss",
         "D_in": D, "t_in": t, "grade": grade, "t_min_in": t_min_in,

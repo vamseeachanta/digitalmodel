@@ -179,3 +179,23 @@ def test_general_curves_flag_nominal_wall_assumption():
     m = general_metal_loss_curves(12.0, 0.5, "X52", 0.2,
                                   corrosion_rates_in_yr=[0.01], current_t_in=0.35)
     assert m["remaining_life_yr"] == [15.0]
+
+
+# --- A positive rate whose life overflows the float range is not a zero ----
+@pytest.mark.parametrize("rate", [1e-309, 5e-324])
+def test_general_curves_reject_rate_whose_life_overflows(rate):
+    # Before: margin 0.30 in / 1e-309 in/yr = 3e308 yr overflowed to inf,
+    # the result reserved for a measured zero rate.
+    with pytest.raises(ValueError, match="overflow"):
+        general_metal_loss_curves(12.0, 0.5, "X52", 0.2, current_t_in=0.5,
+                                  corrosion_rates_in_yr=[rate])
+
+
+def test_general_curves_tiny_rate_keeps_finite_life_and_zero_keeps_inf():
+    # 0.30 in / 1e-308 in/yr = 3e307 yr, below the float maximum (~1.798e308).
+    c = general_metal_loss_curves(12.0, 0.5, "X52", 0.2, current_t_in=0.5,
+                                  corrosion_rates_in_yr=[1e-308, 0.0])
+    finite, zero = c["remaining_life_yr"]
+    assert math.isfinite(finite)
+    assert finite == pytest.approx(3e307, rel=1e-12)
+    assert zero == math.inf
