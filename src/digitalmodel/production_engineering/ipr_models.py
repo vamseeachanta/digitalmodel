@@ -41,6 +41,18 @@ class ReservoirConditions:
     productivity_index_bopd_psi: float  # PI = dq/d(Pr - Pwf) above bubble point
 
 
+def _finite_pwf(pwf_psi: float) -> float:
+    """Return Pwf as float, refusing NaN and infinity (issue #5983).
+
+    The models clamp through ``max``/``min``, which silently turn NaN into
+    0.0 STB/d; an upstream VLP or gauge failure must raise instead.
+    """
+    value = float(pwf_psi)
+    if not math.isfinite(value):
+        raise ValueError(f"pwf_psi must be finite, got {pwf_psi!r}")
+    return value
+
+
 # ---------------------------------------------------------------------------
 # Linear IPR (PI model) — above bubble point
 # ---------------------------------------------------------------------------
@@ -60,6 +72,7 @@ class LinearIpr:
 
     def flow_rate(self, pwf_psi: float) -> float:
         """Return liquid rate (bopd) at flowing bottomhole pressure Pwf."""
+        pwf_psi = _finite_pwf(pwf_psi)
         q = self.pi * max(0.0, self.reservoir.reservoir_pressure_psi - pwf_psi)
         return max(0.0, q)
 
@@ -145,6 +158,7 @@ class VogelIpr:
 
     def flow_rate(self, pwf_psi: float) -> float:
         """Return liquid rate (bopd) at flowing bottomhole pressure Pwf."""
+        pwf_psi = _finite_pwf(pwf_psi)
         pr = self.reservoir.reservoir_pressure_psi
         ratio = max(0.0, min(1.0, pwf_psi / pr))
         q = self.qmax_bopd * (1.0 - 0.2 * ratio - 0.8 * ratio**2)
@@ -194,6 +208,7 @@ class FetkovichIpr:
 
     def flow_rate(self, pwf_psi: float) -> float:
         """Return liquid rate (bopd) at Pwf."""
+        pwf_psi = _finite_pwf(pwf_psi)
         pr = self.reservoir.reservoir_pressure_psi
         delta_p_squared = max(0.0, pr**2 - pwf_psi**2)
         return self.c * delta_p_squared**self.n
@@ -241,6 +256,7 @@ class CompositeIpr:
 
     def flow_rate(self, pwf_psi: float) -> float:
         """Return liquid rate (bopd) at Pwf."""
+        pwf_psi = _finite_pwf(pwf_psi)
         pb = self.reservoir.bubble_point_psi
 
         if pwf_psi >= pb:
