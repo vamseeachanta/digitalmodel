@@ -10,6 +10,7 @@ not scored.
 
 from __future__ import annotations
 
+import copy
 import importlib.util
 import io
 import sys
@@ -116,13 +117,82 @@ def test_runner_prints_pass_count():
     assert passed == len(SCORED) - len(KNOWN_GAPS)
 
 
+def _case(case_id):
+    return copy.deepcopy(next(c for c in CASES if c["id"] == case_id))
+
+
 def test_refusal_adapter_reports_a_return():
-    out = run._refusal({"call": "math:sqrt", "kwargs": {}})  # TypeError: refused
-    assert out["refused"] is True
-    out = run._refusal({"call": "builtins:abs", "kwargs": {}})
-    assert out["refused"] is True
     out = run._refusal({"call": "math:hypot", "kwargs": {}})  # hypot() returns 0.0
     assert out == {"refused": False, "result": 0.0}
+
+
+def test_refusal_adapter_rejects_missing_arguments():
+    # A call that cannot bind is a broken case, never a refusal.
+    for call in ("math:sqrt", "builtins:abs"):
+        out = run._refusal({"call": call, "kwargs": {}})
+        assert out["refused"] is None and out["result"].startswith("case error")
+
+
+def test_misspelt_constructor_argument_is_not_a_refusal():
+    # Second reader's reproduction: valid pressure, misspelt keyword.
+    case = _case("b313-nan-pressure-refused")
+    kw = case["inputs"]["kwargs"]["design"]["kwargs"]
+    kw["pressure_pa"] = 5000000.0
+    kw["qualty_factor"] = kw.pop("quality_factor")
+    result = run.run_case(case)
+    assert result["passes"] is False
+    assert "quality_factor" in result["detail"]
+
+
+def test_missing_constructor_argument_is_not_a_refusal():
+    case = _case("b313-nan-pressure-refused")
+    case["inputs"]["kwargs"]["design"]["kwargs"].pop("quality_factor")
+    assert run.run_case(case)["passes"] is False
+
+
+def test_refusal_of_another_input_does_not_count():
+    # NaN pressure is still present, but y is also invalid: the control fails.
+    case = _case("b313-nan-pressure-refused")
+    case["inputs"]["kwargs"]["design"]["kwargs"]["y"] = -1.0
+    result = run.run_case(case)
+    assert result["passes"] is False and "control call" in result["detail"]
+    # A numpy.int64 elsewhere (refused by #5995) must not pass the NaN-flow case.
+    case = _case("dw-nan-flow-refused")
+    case["inputs"]["kwargs"]["length_m"] = {"int64": 1000}
+    assert run.run_case(case)["passes"] is False
+
+
+def test_refusal_must_match_the_named_exception_and_text():
+    case = _case("lp-unknown-schedule-refused")
+    case["inputs"]["refuses"]["raises"] = "ValueError"  # the module raises KeyError
+    result = run.run_case(case)
+    assert result["passes"] is False and "not the expected refusal" in result["detail"]
+    case = _case("b313-nan-pressure-refused")
+    case["inputs"]["refuses"]["match"] = "outside_diameter_m"
+    assert run.run_case(case)["passes"] is False
+
+
+def test_valid_input_in_a_refusal_case_fails():
+    case = _case("b313-nan-pressure-refused")
+    case["inputs"]["kwargs"]["design"]["kwargs"]["pressure_pa"] = 5.0e6
+    assert run.run_case(case)["passes"] is False
+
+
+@pytest.mark.parametrize(
+    "case", [c for c in CASES if c.get("expected", {}).get("refused") is True],
+    ids=lambda c: c["id"])
+def test_expected_refusal_names_exception_input_and_valid_value(case):
+    rule = case["inputs"]["refuses"]
+    assert set(rule) == {"raises", "match", "input", "valid"}
+    names = [rule["raises"]] if isinstance(rule["raises"], str) else rule["raises"]
+    assert set(names) <= {"ValueError", "TypeError", "KeyError"}
+    assert rule["match"].strip()
+
+
+def test_source_has_only_type_and_ref():
+    # An unquoted comma-and-colon in a flow-style ref splits it into extra keys.
+    for case in CASES:
+        assert set(case["source"]) == {"type", "ref"}, case["id"]
 
 
 def test_int64_builder_gives_a_numpy_integer():

@@ -32,6 +32,8 @@ Case format (the format of benchmarks/hydrodynamics/run.py; see cases.yaml):
 * ``tolerance``: ``{rel: x}`` and/or ``{abs: x}``; a mapping keyed by output
   name overrides it for that output.
 * ``units``: unit of every kwarg or adapter input and every expected output.
+* ``inputs.refuses`` (refusal adapter): the exception, error text, input and a
+  valid value for that input; see ``_refusal``.
 * ``assumed``: present when the expected value could not be confirmed from two
   sources. The case runs and is printed, but it is left out of the score.
 """
@@ -39,8 +41,11 @@ Case format (the format of benchmarks/hydrodynamics/run.py; see cases.yaml):
 from __future__ import annotations
 
 import argparse
+import copy
 import importlib
+import inspect
 import math
+import re
 import sys
 from pathlib import Path
 from typing import Any, Callable
@@ -122,23 +127,126 @@ def adapter(name: str, units: dict[str, str]):
     return register
 
 
-#: Exceptions that count as the module refusing an input.
+#: Exceptions that count as the module refusing an input, when a case gives no
+#: ``refuses`` rule (the cases that expect the call to succeed).
 REFUSALS = (ValueError, TypeError, KeyError)
+
+_EXCEPTIONS = {"ValueError": ValueError, "TypeError": TypeError, "KeyError": KeyError}
+
+
+class CaseError(Exception):
+    """The case itself is broken (bad signature, invalid control inputs)."""
+
+
+class _AnySignature:
+    """Stands in for a builtin without a signature (math.hypot): binds anything."""
+
+    def bind(self, *args: Any, **kwargs: Any) -> None:
+        return None
+
+
+def _signature(func: Callable) -> Any:
+    try:
+        return inspect.signature(func)
+    except ValueError:  # some builtins publish no signature
+        return _AnySignature()
+
+
+def _check_binding(spec: Any, func: Callable | None = None, kwargs: dict | None = None) -> None:
+    """Bind every ``new`` constructor in ``spec`` (and ``func`` to ``kwargs``).
+
+    A misspelt or missing argument raises :class:`CaseError` here, before any
+    call, so it can never be mistaken for the module refusing an input.
+    """
+    if func is not None:
+        try:
+            _signature(func).bind(**(kwargs or {}))
+        except TypeError as exc:
+            raise CaseError(f"{getattr(func, '__qualname__', func)}: {exc}") from None
+    if isinstance(spec, dict):
+        if "new" in spec:
+            factory = _resolve(spec["new"])
+            try:
+                _signature(factory).bind(*spec.get("args", []), **spec.get("kwargs", {}))
+            except TypeError as exc:
+                raise CaseError(f"{spec['new']}: {exc}") from None
+        for value in spec.values():
+            _check_binding(value)
+    elif isinstance(spec, list):
+        for value in spec:
+            _check_binding(value)
+
+
+def _replace(spec: dict, path: str, value: Any) -> dict:
+    """Copy of ``spec`` with the input at dotted ``path`` set to ``value``."""
+    spec = copy.deepcopy(spec)
+    *parents, leaf = path.split(".")
+    node = spec
+    for step in parents:
+        node = node[step]
+    if leaf not in node:
+        raise CaseError(f"refuses.input {path!r} is not an input of the case")
+    node[leaf] = value
+    return spec
+
+
+def _rule_matches(exc: BaseException, rule: dict) -> bool:
+    raises = rule["raises"]
+    names = [raises] if isinstance(raises, str) else list(raises)
+    types = tuple(_EXCEPTIONS[n] for n in names)
+    return isinstance(exc, types) and re.search(rule["match"], str(exc)) is not None
 
 
 @adapter("refusal", {"call": "-", "kwargs": "-", "refused": "-"})
 def _refusal(inp: dict) -> dict:
     """Call ``inputs.call`` with ``inputs.kwargs``; report whether it refused.
 
-    ``refused`` is True when the call raised ValueError, TypeError or KeyError
-    (a named refusal), False when it returned. ``result`` is the return value
-    when it did not refuse (shown in the FAIL line), else the error text.
+    A case that expects a refusal names it in ``inputs.refuses``:
+
+    * ``raises``: exception name, or list of names (ValueError, TypeError, KeyError);
+    * ``match``: regular expression the error text must contain;
+    * ``input``: dotted path in ``kwargs`` to the input that must be refused;
+    * ``valid``: a valid value for that input.
+
+    The signatures of the function and of every constructor are bound first.
+    The call is then run once with ``valid`` in place of the bad input (the
+    control) and must succeed, so every other input is shown to be valid. The
+    kwargs that do not hold the bad input are built outside the handler. Only
+    an exception of a listed type whose text matches counts as a refusal;
+    anything else gives ``refused: None`` (a FAIL) with the reason in
+    ``result``.
+
+    Without ``refuses`` (cases that expect a result) a ValueError, TypeError
+    or KeyError from the call is reported as ``refused: True``.
+    ``result`` is the return value when it did not refuse, else the error text.
     """
     func = _resolve(inp["call"])
+    spec = inp.get("kwargs", {})
+    rule = inp.get("refuses")
     try:
-        result = func(**{k: _build(v) for k, v in inp.get("kwargs", {}).items()})
-    except REFUSALS as exc:
-        return {"refused": True, "result": f"{type(exc).__name__}: {exc}"}
+        _check_binding(spec, func, spec)
+        if rule:
+            control = _replace(spec, rule["input"], rule["valid"])
+            try:
+                func(**{k: _build(v) for k, v in control.items()})
+            except Exception as exc:
+                raise CaseError(f"control call with {rule['input']} = {rule['valid']!r} "
+                                f"raised {type(exc).__name__}: {exc}") from None
+    except CaseError as exc:
+        return {"refused": None, "result": f"case error: {exc}"}
+    bad = rule["input"].split(".")[0] if rule else None
+    built = {k: _build(v) for k, v in spec.items() if k != bad}
+    try:
+        if bad is not None:
+            built[bad] = _build(spec[bad])
+        result = func(**built)
+    except Exception as exc:
+        text = f"{type(exc).__name__}: {exc}"
+        if rule is None and isinstance(exc, REFUSALS):
+            return {"refused": True, "result": text}
+        if rule is not None and _rule_matches(exc, rule):
+            return {"refused": True, "result": text}
+        return {"refused": None, "result": f"not the expected refusal: {text}"}
     if "output" in inp:
         result = _extract(result, inp["output"])
     return {"refused": False, "result": result}
@@ -176,7 +284,7 @@ def _check_units(case: dict) -> None:
     units = case.get("units") or {}
     keys = set(case.get("expected", {}))
     if "adapter" in case:
-        keys |= set(case.get("inputs", {})) - {"output"}
+        keys |= set(case.get("inputs", {})) - {"output", "refuses"}
         _, declared = ADAPTERS[case["adapter"]]
         for key in keys:
             if key in units and key in declared and units[key] != declared[key]:
