@@ -223,5 +223,82 @@ def test_study_uncertainty_nan_value_is_undefined(f):
 
 @pytest.mark.parametrize("h", [[1, 1.5, 3], [3, 3, 1], [3, math.nan, 1]])
 def test_study_uncertainty_refuses_misordered_spacing(h):
-    with pytest.raises(ValueError, match="refinement ratios"):
+    with pytest.raises(ValueError, match="spacing"):
         study.uncertainty(h, [1.3, 1.1, 1.0])
+
+
+# --- round 3: the zero-order limit, spacing checks, non-finite values ---------
+# Fine first h = 27, 48, 64 (or cells 262 144 / 46 656 / 19 683, cube roots
+# 64 / 36 / 27): r21 = 16/9 = (4/3)**2 and r32 = 4/3, so the p -> 0 limit
+# ln(r32)/ln(r21) is exactly 1/2. Values 1, 3, 4 give e32/e21 = 1/2, equal to
+# the limit. With x = (4/3)**p > 1 Eq. (3) needs x**2/(x + 1) > 1/2, so no
+# positive order exists; floating point rounds the limit to 0.4999999999999999.
+# h = 27, 45, 125 is the analogous limit of 2: r21 = 5/3, r32 = 25/9.
+
+def test_observed_order_refuses_the_zero_order_limit():
+    with pytest.raises(GridConvergenceError):
+        verification.observed_order(0.5, 48 / 27, 64 / 48)
+    with pytest.raises(GridConvergenceError):
+        verification.observed_order(2.0, 45 / 27, 125 / 45)
+
+
+@pytest.mark.parametrize("ratio", [1.0 + 2.2e-16, 1.0 + 4.4e-16])
+def test_observed_order_equal_ratios_refuses_rounding_above_one(ratio):
+    with pytest.raises(GridConvergenceError):
+        verification.observed_order(ratio, 2.0, 2.0)
+
+
+def test_observed_order_just_above_the_limit_still_solves():
+    # Manufactured f = 1 + h**0.01 on h = 1, 16/9, 64/27 (r21 16/9, r32 4/3).
+    h = (1.0, 16 / 9, 64 / 27)
+    f = [1 + x**0.01 for x in h]
+    p = verification.observed_order((f[2] - f[1]) / (f[1] - f[0]), h[1] / h[0], h[2] / h[1])
+    assert p == pytest.approx(0.01, rel=1e-6)
+
+
+@pytest.mark.parametrize("h,f", [([64, 48, 27], [4, 3, 1]), ([125, 45, 27], [4, 2, 1]),
+                                 (np.array([64, 48, 27], dtype=np.int32), [4, 3, 1])])
+def test_study_uncertainty_zero_order_limit_has_no_estimate(h, f):
+    out = study.uncertainty(h, f)
+    assert out["state"] == "divergent"
+    assert out["U_fine_pct"] is None
+    assert "order" not in out
+
+
+def test_grid_uncertainty_zero_order_limit_has_no_estimate():
+    levels = [GridLevel(str(n), n, v) for n, v in [(262_144, 1), (46_656, 3), (19_683, 4)]]
+    out = grid_uncertainty(levels)
+    assert out["estimable"] is False
+    assert out["u_g"] is None
+    assert out["classification"] == "divergent"
+
+
+def test_sloshing_richardson_zero_order_limit_gives_none():
+    # cpb 27, 36, 64: fine-first h = 1/64, 1/36, 1/27, r = 16/9 then 4/3.
+    assert sloshing._richardson([27, 36, 64], [4.0, 3.0, 1.0]) is None
+
+
+@pytest.mark.parametrize("h", [[-4, -2, -1], [4, 2, 0], [4, 2, -1], [math.inf, 2, 1],
+                               [4, 2, math.nan], [4, 4, 1]])
+def test_study_uncertainty_refuses_invalid_spacing(h):
+    with pytest.raises(ValueError, match="spacing"):
+        study.uncertainty(h, [5, 3, 2])
+
+
+@pytest.mark.parametrize("values", [[math.inf, 2, 3], [1, 2, math.inf], [1, -math.inf, 3],
+                                    [math.nan, math.nan, math.nan]])
+def test_grid_uncertainty_non_finite_value_is_degenerate(values):
+    # Resistance example of round 1: 1 728 000 / 64 000 / 27 000 cells.
+    cells = [1_728_000, 64_000, 27_000]
+    out = grid_uncertainty([GridLevel(str(c), c, v) for c, v in zip(cells, values)])
+    assert out["classification"] == "degenerate"
+    assert out["estimable"] is False
+    assert out["u_g"] is None
+    assert out["convergence_ratio"] is None
+    assert "not finite" in out["note"]
+
+
+def test_grid_uncertainty_non_finite_value_two_levels_is_degenerate():
+    out = grid_uncertainty([GridLevel("a", 64_000, 1.0), GridLevel("b", 8_000, math.inf)])
+    assert out["estimable"] is False
+    assert out["classification"] == "degenerate"

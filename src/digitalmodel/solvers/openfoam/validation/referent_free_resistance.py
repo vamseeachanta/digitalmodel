@@ -462,6 +462,16 @@ def grid_uncertainty(levels: Sequence[GridLevel]) -> Dict[str, Any]:
         )
         return base
 
+    bad = [lv.name for lv in ordered[:3] if not math.isfinite(float(lv.value))]
+    if bad:
+        base["classification"] = "degenerate"
+        base["note"] = (
+            f"the value at level(s) {', '.join(map(str, bad))} is not finite. "
+            f"That is a missing or failed measurement, not a convergence "
+            f"result, so no convergence ratio, order or estimate is formed."
+        )
+        return base
+
     s1, s2 = ordered[0].value, ordered[1].value
     r21 = (ordered[0].cells / ordered[1].cells) ** (1.0 / 3.0)
     base["refinement_ratio"] = r21
@@ -578,7 +588,7 @@ def grid_uncertainty(levels: Sequence[GridLevel]) -> Dict[str, Any]:
             base["note"] = f"no positive observed order for these levels: {exc}"
         return base
     denom = r21**p - 1.0
-    if denom <= 0:
+    if not denom > 0:
         base["classification"] = "degenerate"
         base["note"] = "r^p - 1 is non-positive; no Richardson estimate exists."
         return base

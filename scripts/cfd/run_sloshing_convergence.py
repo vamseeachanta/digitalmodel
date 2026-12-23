@@ -113,8 +113,11 @@ def _richardson(cpbs: List[int], freqs: List[float]) -> Optional[Dict[str, float
         p = observed_order(e21 / e32, r32, r21)
     except GridConvergenceError:
         return None
-    f0 = f3 + (f3 - f2) / (r32 ** p - 1.0)       # extrapolated (h->0)
-    gci_fine = 1.25 * abs((f3 - f2) / f3) / (r32 ** p - 1.0)
+    denom = r32 ** p - 1.0
+    if not denom > 0:
+        return None
+    f0 = f3 + (f3 - f2) / denom                  # extrapolated (h->0)
+    gci_fine = 1.25 * abs((f3 - f2) / f3) / denom
     return {"observed_order_p": round(p, 3),
             "extrapolated_freq_hz": round(f0, 6),
             "gci_fine_pct": round(gci_fine * 100, 4)}

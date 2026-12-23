@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+import sys
 
 
 def _order(ratio, r_fine, r_coarse, max_iter=200):
@@ -13,12 +14,15 @@ def _order(ratio, r_fine, r_coarse, max_iter=200):
     left side rises from ln(r_coarse)/ln(r_fine) at p -> 0 to infinity, so a
     positive order exists only above that limit and bisection finds it.
     """
-    if r_fine == r_coarse:
-        p = math.log(ratio) / math.log(r_fine)
-        return p if p > 0 else None
     a, b = math.log(r_fine), math.log(r_coarse)
-    if not ratio > b / a:
+    # The p -> 0 limit is b/a. A ratio within rounding of it (each logarithm
+    # carries about eps/ln(r), each quotient about eps) has no order that the
+    # inputs can resolve, so it is refused rather than given p ~ 1e-16.
+    if not ratio > (b / a) * (1 + 8 * sys.float_info.epsilon * (2 + 1 / a + 1 / b)):
         return None
+    if r_fine == r_coarse:
+        p = math.log(ratio) / a
+        return p if p > 0 else None
     low, high = 0.0, math.log1p(ratio) / b
     for _ in range(max_iter):
         p = (low + high) / 2
@@ -48,14 +52,19 @@ def uncertainty(h, f, p_theory=2.0, fs=1.25):
     scheme's order, the order used for the GCI is capped at ``p_theory`` so
     that the uncertainty is not understated.
 
-    Raises ``ValueError`` unless both refinement ratios are finite and > 1.
+    Raises ``ValueError`` unless the spacings are finite with
+    h_coarse > h_medium > h_fine > 0 and both refinement ratios are finite.
     """
     f3, f2, f1 = (float(x) for x in f)
     h3, h2, h1 = (float(x) for x in h)
+    if not (all(math.isfinite(x) for x in (h3, h2, h1)) and h3 > h2 > h1 > 0):
+        raise ValueError(
+            f"spacing must be finite with coarse > medium > fine > 0: got {h3}, {h2}, {h1}"
+        )
     r_coarse, r_fine = h3 / h2, h2 / h1
     if not (r_coarse > 1 and r_fine > 1 and math.isfinite(r_coarse) and math.isfinite(r_fine)):
         raise ValueError(
-            f"refinement ratios must be finite and > 1 (h ordered coarse, medium, fine): "
+            f"spacing gives refinement ratios that are not finite and > 1: "
             f"coarse/medium {r_coarse}, medium/fine {r_fine}"
         )
     r = math.sqrt(h3 / h1)
@@ -72,9 +81,10 @@ def uncertainty(h, f, p_theory=2.0, fs=1.25):
     big_r = e21 / e32
     out["R"] = big_r
     p = _order(1 / big_r, r_fine, r_coarse) if big_r > 0 else None
-    if p is not None:
+    denom = r_fine ** min(p, p_theory) - 1 if p is not None else 0.0
+    if p is not None and denom > 0 and math.isfinite(denom):
         used = min(p, p_theory)
-        d = e21 / (r_fine**used - 1)
+        d = e21 / denom
         return {**out, "state": "monotonic", "order": p, "order_used": used, "extrapolated": f1 - d,
                 "U_fine_pct": 100 * fs * abs(d) / scale}
     if -1 < big_r < 0:
