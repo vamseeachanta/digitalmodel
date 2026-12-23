@@ -160,11 +160,11 @@ def narrow_band_damage(
 ) -> SpectralFatigueResult:
     """Narrow-band fatigue damage estimate (Bendat, 1964).
 
-    Assumes all cycles are Rayleigh-distributed. Returns the damage rate::
+    Assumes all cycles are Rayleigh-distributed::
 
-        D / T = ν₀ · (2√2 · √m₀)^m · Γ(1 + m/2) / A    [1/s]
+        D = ν₀ · T · (2√2 · √m₀)^m · Γ(1 + m/2) / A
 
-    where A = 10^(log_a), m = SN slope, and the damage per 365.25-day year.
+    where A = 10^(log_a), m = SN slope.
 
     Parameters
     ----------
@@ -174,7 +174,7 @@ def narrow_band_damage(
     sn_intercept : float
         log10 of S-N intercept *a*.
     duration : float
-        Kept for API compatibility and not used: the results are rates.
+        Duration in seconds (default 1.0).
 
     Returns
     -------
