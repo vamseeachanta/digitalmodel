@@ -69,7 +69,7 @@ def record_example(manifest: Dict[str, Any], base_dir: Path, file_path: Path, *,
         "url": url,
         "zip_file": zip_file,
         "original_path": original_path,
-        "checksum": hashlib.md5(content).hexdigest(),
+        "checksum": hashlib.md5(content, usedforsecurity=False).hexdigest(),
         "size": len(content),
         "downloaded": datetime.now().isoformat(),
     }
