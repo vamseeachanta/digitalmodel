@@ -332,16 +332,19 @@ def enclosure_capacity_w(device_air_c, published_w_by_rise_k):
 
     Simple assessment when every device is suitable for 55 degC: the capacity
     at a rise not exceeding 20 K. Otherwise KM1 = lowest device temperature
-    minus 35 degC, and the highest published rise not above KM1. Returns None
+    minus 35 degC, and the highest published rise below KM1. Returns None
     when no published rise qualifies (the method cannot verify the design).
     """
     temps = [_finite(v, 'device_air_c') for v in device_air_c]
     if not temps:
         raise ValueError('device_air_c is empty')
-    km1 = min(min(temps), 55.0) - 35.0
     points = {_finite(k, 'rise_k'): _finite(w, 'capacity_w')
               for k, w in published_w_by_rise_k.items()}
-    usable = [k for k in points if k <= km1]
+    if min(temps) >= 55.0:
+        usable = [k for k in points if k <= 20.0]  # simple: not exceeding 20 K
+    else:
+        km1 = min(temps) - 35.0
+        usable = [k for k in points if k < km1]  # detailed: below KM1
     return points[max(usable)] if usable else None
 
 
@@ -357,13 +360,27 @@ def test_round5_point1_enclosure_capacity_from_lowest_device_temperature():
     assert not power_loss_method_verified(True, 500, 630, 500, 400, 500, 90, cap)
     # Devices above 55 degC give no credit beyond the 20 K simple point.
     assert enclosure_capacity_w([70], {20: 100.0, 30: 140.0}) == 100.0
-    # Equality: a 50 degC device allows exactly 15 K.
-    assert enclosure_capacity_w([50, 55], points) == 75.0
+    # Round 6: W2 step 2(ii) takes the highest rise strictly below KM1.
+    # 50 and 55 degC: KM1 = 50 - 35 = 15 K, so 10 K applies, not 15 K.
+    three = {10: 50, 15: 75, 20: 100}
+    w = enclosure_capacity_w([50, 55], three)
+    assert w == 50 and w - 70 == -20 and 35 + 10 == 45
+    assert not power_loss_method_verified(True, 500, 630, 500, 400, 500, 70, w)
+    # With only the 15 K and 20 K points nothing is below 15 K.
+    assert enclosure_capacity_w([50, 55], points) is None
+    # The simple branch keeps the inclusive 20 K limit.
+    assert enclosure_capacity_w([55], {20: 100}) == 100
+    # Text: P02, the Markdown note and Table 8 all say below KM1.
+    assert 'not above KM1' not in MD and 'below KM1' in MD
+    assert 'strictly below KM1' in _text(_record('P02'))
+    assert 'highest published rise below lowest' in MD
     # No published rise low enough: cannot verify.
     assert enclosure_capacity_w([45], points) is None
     np = pytest.importorskip('numpy')
     assert enclosure_capacity_w(np.array([55, 51], dtype=np.int32),
                                 {np.int32(20): np.int32(100), np.int32(15): np.int32(75)}) == 75.0
+    assert enclosure_capacity_w(np.array([50, 55], dtype=np.int32),
+                                {np.int32(k): np.int32(v) for k, v in three.items()}) == 50
     for bad in ([55, float('nan')], [55, np.float64('nan')], []):
         with pytest.raises(ValueError):
             enclosure_capacity_w(bad, points)

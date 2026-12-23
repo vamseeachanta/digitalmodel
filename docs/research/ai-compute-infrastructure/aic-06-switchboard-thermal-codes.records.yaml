@@ -32,7 +32,7 @@ provisions:
     capacity is chosen before the watts are compared (W2 6.9.4.1.1 (a) and (b), pp. 23-25). Simple assessment, only
     when every device is suitable for 55 degC surrounding air: capacity at a top air rise not exceeding 20 K. Detailed
     assessment otherwise: the lowest permissible surrounding air temperature TLM across the devices, KM1 = TLM minus
-    35 degC, and the highest published enclosure rise not above KM1; conductors sized for 35 degC + KM. In both,
+    35 degC, and the highest published enclosure rise strictly below KM1 (W2 step 2(ii)); conductors sized for 35 degC + KM. In both,
     insulating materials, busbar supports included, are checked at their expected maximum temperatures. Example
     (hypothetical): devices at 55 and 51 degC, enclosure 100 W at 20 K and 75 W at 15 K, 90 W total; 51 - 35 = 16 K,
     so 15 K applies and 75 - 90 = -15 W fails, where the 55 degC device alone would wrongly give +10 W.
@@ -46,7 +46,7 @@ provisions:
   provision: >-
     Calculation by IEC TR 60890 for single or multi-compartment assemblies. The same prerequisites as P02 apply
     (approximately even distribution of power losses, air circulation not significantly impeded, eddy-current and
-    hysteresis losses minimised for conductors above 200 A, Inc not above 80 % of In, conductors at least the larger
+    hysteresis losses minimised for conductors above 200 A, Inc not above 80 % of In (or Ith where available; P04), conductors at least the larger
     of the 125 % size and the device manufacturer's specified size, checked before the loss comparison), plus P06 and
     P07 (W1 7.2 point 3). Conductor sizes are iterated to the calculated air temperatures (W2 6.9.4.1.2).
   value: InA not above 1600 A, f not above 60 Hz
