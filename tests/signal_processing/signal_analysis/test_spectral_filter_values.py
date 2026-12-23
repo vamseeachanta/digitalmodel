@@ -40,11 +40,13 @@ def test_all_amplitude_bins_and_parseval(windowed):
         )
     else:
         spectrum = analyzer.compute_spectrum(signal, detrend="none")
-    expected = np.zeros(128)
+    # compute_spectrum keeps the 128 Hz Nyquist bin (issue 6002): 129 rows.
+    n_bins = 128 if windowed else 129
+    expected = np.zeros(n_bins)
     expected[16] = 4
     assert spectrum.magnitude.to_numpy() == pytest.approx(expected, rel=0, abs=1e-9)
     assert spectrum.frequency.to_numpy() == pytest.approx(
-        np.arange(128), rel=0, abs=1e-9
+        np.arange(n_bins), rel=0, abs=1e-9
     )
     assert spectrum.power.sum() / 256 == pytest.approx(8, rel=0, abs=1e-9)
     assert np.mean(signal**2) == pytest.approx(8, rel=0, abs=1e-9)

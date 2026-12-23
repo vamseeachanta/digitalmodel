@@ -114,27 +114,27 @@ class SpectralAnalyzer:
         power = magnitude ** 2
         phase = np.angle(fft)
         
-        # Create DataFrame (positive frequencies only)
-        positive_freq_idx = freq >= 0
-        
-        spectrum_df = pd.DataFrame({
-            'frequency': freq[positive_freq_idx],
-            'magnitude': magnitude[positive_freq_idx],
-            'power': power[positive_freq_idx],
-            'phase': phase[positive_freq_idx],
-            'fft_complex': fft[positive_freq_idx]
-        })
+        # One-sided spectrum: bins 0..n//2. fftfreq labels the even-length
+        # Nyquist bin -fs/2, so select by index and relabel it +fs/2.
+        one_sided = slice(0, n // 2 + 1)
+        freq = np.abs(freq[one_sided])
 
-        # Preserve reconstruction data without changing the displayed bins.
+        spectrum_df = pd.DataFrame({
+            'frequency': freq,
+            'magnitude': magnitude[one_sided],
+            'power': power[one_sided],
+            'phase': phase[one_sided],
+            'fft_complex': fft[one_sided]
+        })
         spectrum_df.attrs['fft_length'] = n
+
+        # Normalize (one-sided): double every bin that has a negative twin.
+        # The even-length Nyquist bin has none and is not doubled.
+        scale = np.full(len(spectrum_df), 2 / n)
         if n % 2 == 0:
-            # fftfreq labels the even-length Nyquist bin negative, excluding it.
-            spectrum_df.attrs['nyquist_coefficient'] = fft[n // 2]
-            spectrum_df.attrs['nyquist_frequency'] = fs / 2
-        
-        # Normalize power (one-sided spectrum)
-        spectrum_df['power'] *= 2 / n
-        spectrum_df['magnitude'] *= 2 / n
+            scale[-1] = 1 / n
+        spectrum_df['power'] *= scale
+        spectrum_df['magnitude'] *= scale
         
         logger.info(f"Computed FFT spectrum with {len(spectrum_df)} frequency bins")
         
@@ -402,11 +402,6 @@ class SpectralAnalyzer:
         # Copy spectrum
         filtered_spectrum = spectrum.copy()
         freq = filtered_spectrum['frequency'].values
-
-        # Apply the same cutoff rules to the undisplayed Nyquist coefficient.
-        has_nyquist = 'nyquist_coefficient' in filtered_spectrum.attrs
-        if has_nyquist:
-            freq = np.append(freq, filtered_spectrum.attrs['nyquist_frequency'])
         
         # Create filter mask
         if filter_type == 'bandpass':
@@ -432,11 +427,6 @@ class SpectralAnalyzer:
         else:
             raise ValueError(f"Unknown filter type: {filter_type}")
 
-        if has_nyquist:
-            if not mask[-1]:
-                filtered_spectrum.attrs['nyquist_coefficient'] = 0j
-            mask = mask[:-1]
-        
         # Apply filter
         filtered_spectrum.loc[~mask, ['power', 'magnitude']] = 0
         
@@ -496,9 +486,8 @@ class SpectralAnalyzer:
         ----------
         spectrum : pd.DataFrame
             Spectrum DataFrame with 'fft_complex' column. DataFrame attributes
-            from compute_spectrum preserve the original transform length and
-            omitted Nyquist coefficient. Without these attributes, the final
-            supplied bin is assumed to be Nyquist, as in the legacy convention.
+            from compute_spectrum preserve the original transform length.
+            Without these attributes, the final supplied bin is assumed to be Nyquist, as in the legacy convention.
             
         Returns
         -------
@@ -513,10 +502,6 @@ class SpectralAnalyzer:
 
         n = spectrum.attrs.get('fft_length')
         if n is not None:
-            if n % 2 == 0:
-                fft_complex = np.append(
-                    fft_complex, spectrum.attrs['nyquist_coefficient']
-                )
             # NumPy irfft requires explicit n to distinguish odd/even lengths:
             # https://numpy.org/doc/1.26/reference/generated/numpy.fft.irfft.html
             signal = np.fft.irfft(fft_complex, n=n)
