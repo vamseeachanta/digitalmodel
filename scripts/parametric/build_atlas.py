@@ -27,7 +27,8 @@ def main(workflow_id: str) -> None:
     if not v["passes"]:
         raise SystemExit(
             "validation FAILED after adaptive densification — raise max_rounds "
-            "or revisit the seed grid/tolerance")
+            "or revisit the seed grid/tolerance; the live atlas is unchanged and "
+            "the failed build is under atlases/.failed-builds/")
 
 
 if __name__ == "__main__":

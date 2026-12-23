@@ -7,7 +7,7 @@ ABOUTME: Ensures proper indentation: section (0), dash (2), properties (4)
 from pathlib import Path
 import re
 
-BASE_DIR = Path("D:/workspace-hub/digitalmodel/projects/TEST_OPERABILITY/orcaflex/base_files")
+BASE_DIR = Path(__file__).resolve().parents[1] / "projects/TEST_OPERABILITY/orcaflex/base_files"
 
 FILES_TO_FIX = [
     "_02_variable_data.yml",

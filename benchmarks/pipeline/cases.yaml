@@ -1,0 +1,950 @@
+# Pipeline and riser benchmark cases: wall thickness, burst, collapse,
+# propagating buckle, combined loading, S-lay strain, free span, on-bottom stability.
+#
+# Run:  python benchmarks/pipeline/run.py
+# Test: tests/benchmarks/test_bench_pipeline.py
+#
+# Each case calls one public function. Inputs carry units; the runner passes the
+# value. `expected` is an independent value from the named source, never output
+# captured from the module. Sources are one of:
+#   hand_calculation   - shown in `hand_calc`, from the formula of the clause named
+#   existing_test      - a hand-checked value already pinned in this repository
+#   reference_case     - an independent reference value already published in this repository
+# Standards are cited by edition, clause and equation number only; no standard text
+# is reproduced. `known_gap` marks a case that fails against its source; the issue
+# holds the evidence and the module is not changed by the benchmark.
+#
+# Common pipe "A": D = 0.3239 m (12.75 in), t = 0.0159 m, SMYS 450 MPa, SMTS 535 MPa,
+# E = 207 000 MPa, nu = 0.3, seawater 1025 kg/m3, g = 9.81 m/s2.
+# DNV characteristic strengths (DNV-OS-F101 Oct 2013 Sec. 5 C300, Eqs. 5.4-5.5, alpha_U 0.96,
+# no temperature derating): f_y = 432 MPa, f_u = 513.6 MPa, f_cb = min(f_y, f_u/1.15) = 432 MPa.
+
+schema: 1
+domain: pipeline
+defaults:
+  tolerance: {rel: 1.0e-6}
+
+_shared:
+  pp_mat_x65: &mat_x65
+    new: digitalmodel.subsea.pipeline.pipeline_pressure:PipeMaterial
+    fields: {name: X65, SMYS: {value: 450.0, unit: MPa}, SMTS: {value: 535.0, unit: MPa}}
+  pp_mat_mcp: &mat_mcp
+    new: digitalmodel.subsea.pipeline.pipeline_pressure:PipeMaterial
+    fields: {name: X60, SMYS: {value: 415.0, unit: MPa}, SMTS: {value: 527.0, unit: MPa}}
+  D_A: &D_A {value: 0.3239, unit: m}
+  t_A: &t_A {value: 0.0159, unit: m}
+
+cases:
+
+# ---------------------------------------------------------------------------
+# DNV pressure containment and wall thickness (subsea.pipeline.pipeline_pressure)
+# ---------------------------------------------------------------------------
+- id: dnv-burst-resistance-t1
+  function: digitalmodel.subsea.pipeline.pipeline_pressure:dnv_burst_resistance
+  inputs: {D: *D_A, t_nom: *t_A, mat: *mat_x65,
+           t_fab_neg: {value: 12.5, unit: "%"}, t_corr: {value: 0.001, unit: m}}
+  expected: {value: 41.42385493, unit: MPa}
+  source: {type: hand_calculation, basis: "DNV-OS-F101 (Oct 2013) Sec. 5 D200 Eq. 5.8; Table 5-6 t1"}
+  hand_calc: |
+    t1 = 0.875 x 0.0159 - 0.001 = 0.0129125 m
+    p_b = 2 t1/(D - t1) x f_cb x 2/sqrt(3) = 2(0.0129125)/(0.3109875) x 432 x 1.1547005 = 41.423855 MPa
+
+- id: dnv-containment-factor-normal
+  function: digitalmodel.subsea.pipeline.pipeline_pressure:dnv_containment_resistance_factor
+  inputs: {safety_class: normal}
+  expected: {value: 1.138, unit: "-"}
+  source: {type: hand_calculation, basis: "DNV-OS-F101 (Oct 2013) Table 5-3, gamma_SC pressure containment, medium class"}
+  hand_calc: "gamma_SC = 1.138 (value read from the table; medium safety class)"
+
+- id: dnv-pressure-containment-util
+  function: digitalmodel.subsea.pipeline.pipeline_pressure:dnv_pressure_containment_check
+  inputs: {p_li: {value: 22.0, unit: MPa}, D: *D_A, t_nom: *t_A, mat: *mat_x65,
+           safety_class: normal, p_e: {value: 2.0, unit: MPa}}
+  output: utilization
+  expected: {value: 0.5082069260, unit: "-"}
+  source: {type: hand_calculation, basis: "DNV-OS-F101 (Oct 2013) Sec. 5 D201 Eq. 5.6 first term, Eq. 5.8"}
+  hand_calc: |
+    p_b(t) = 2(0.0159)/(0.3080) x 432 x 1.1547005 = 51.502643 MPa
+    U = (p_li - p_e) / (p_b / (gamma_m gamma_SC)) = 20 / (51.502643 / (1.15 x 1.138)) = 0.508207
+
+- id: dnv-maop-normal
+  function: digitalmodel.subsea.pipeline.pipeline_pressure:dnv_maop
+  inputs: {D: *D_A, t_nom: *t_A, mat: *mat_x65, safety_class: normal}
+  expected: {value: 35.77640770, unit: MPa}
+  source: {type: hand_calculation, basis: "DNV-OS-F101 (Oct 2013) Eq. 5.6 with p_li = gamma_inc p_d, gamma_inc 1.10 (Table 3-1)"}
+  hand_calc: "p_d,max = p_b / (gamma_inc gamma_m gamma_SC) = 51.502643 / (1.10 x 1.15 x 1.138) = 35.776408 MPa"
+
+- id: dnv-wall-thickness-min
+  function: digitalmodel.subsea.pipeline.pipeline_pressure:dnv_wall_thickness
+  inputs: {p_d: {value: 20.0, unit: MPa}, p_e: {value: 2.0, unit: MPa}, D: *D_A, mat: *mat_x65,
+           safety_class: normal, t_corr: {value: 0.001, unit: m}, fab_tol_pct: {value: 12.5, unit: "%"}}
+  expected: {value: 0.01060616369, unit: m}
+  source: {type: hand_calculation, basis: "DNV-OS-F101 (Oct 2013) Eq. 5.6 and 5.8 inverted for t1; Table 5-6"}
+  hand_calc: |
+    p_req = (1.10 x 20 - 2) x 1.15 x 1.138 = 26.174 MPa
+    t1 = p_req D / (4/sqrt(3) f_cb + p_req) = 26.174 x 0.3239 / (997.661 + 26.174) = 0.00828039 m
+    t = (t1 + 0.001) / 0.875 = 0.0106062 m
+
+- id: dnv-system-pressure-test
+  function: digitalmodel.subsea.pipeline.pipeline_pressure:dnv_system_pressure_test
+  inputs: {p_d: {value: 20.0, unit: MPa}}
+  expected: {value: 23.1, unit: MPa}
+  source: {type: hand_calculation, basis: "DNV-OS-F101 (Oct 2013) Sec. 5 B200, Table 5-9 alpha_spt 1.05 (medium/high class); Table 3-1 gamma_inc 1.10"}
+  hand_calc: |
+    p_lt >= alpha_spt x p_li = 1.05 x (1.10 x 20) = 23.1 MPa at the reference height.
+    The default factor of the function is 1.25 x p_d = 25.0 MPa, which is not a DNV factor.
+  known_gap: {issue: 5791, summary: "default test factor 1.25 on p_d is not the DNV alpha_spt x gamma_inc = 1.155"}
+
+# ---------------------------------------------------------------------------
+# DNV collapse and propagating buckle (defined in subsea.pipeline.pipeline_pressure_dnv,
+# called through the pipeline_pressure re-export; importing pipeline_pressure_dnv first
+# works since issue #5797 was fixed)
+# ---------------------------------------------------------------------------
+- id: dnv-collapse-pressure-fy
+  function: digitalmodel.subsea.pipeline.pipeline_pressure:dnv_collapse_pressure
+  inputs: {D: *D_A, t: *t_A, mat: *mat_x65, f_0: {value: 0.005, unit: "-"}}
+  expected: {value: 36.29465521, unit: MPa}
+  tolerance: {rel: 1.0e-6}
+  source: {type: hand_calculation, basis: "DNV-OS-F101 (Oct 2013) Sec. 5 D400 Eqs. 5.10-5.13, f_y = 0.96 SMYS (Eq. 5.4), alpha_fab 1.0"}
+  hand_calc: |
+    p_el = 2E(t/D)^3/(1-nu^2) = 53.816751 MPa
+    p_p = f_y alpha_fab 2t/D = 432 x 2 x 0.0159/0.3239 = 42.413090 MPa
+    smallest root of (p_c - p_el)(p_c^2 - p_p^2) = p_c p_el p_p f_0 D/t -> p_c = 36.294655 MPa
+    With SMYS in place of f_y the root is 37.411563 MPa (+3.08 %).
+  known_gap: {issue: 5792, summary: "plastic collapse term uses SMYS, not f_y = alpha_U SMYS"}
+
+- id: dnv-external-collapse-util
+  function: digitalmodel.subsea.pipeline.pipeline_pressure:dnv_external_collapse_check
+  inputs: {depth: {value: 1500.0, unit: m}, D: *D_A, t: *t_A, mat: *mat_x65, safety_class: normal}
+  output: utilization
+  expected: {value: 0.5448088433, unit: "-"}
+  source: {type: hand_calculation, basis: "DNV-OS-F101 (Oct 2013) Sec. 5 D401 Eq. 5.10, gamma_SC 1.14 (Table 5-3, other limit states), gamma_m 1.15"}
+  hand_calc: |
+    p_e = 1025 x 9.81 x 1500 = 15.082875 MPa, p_min = 0
+    U = p_e / (p_c / (gamma_m gamma_SC)) = 15.082875 / (36.294655 / (1.15 x 1.14)) = 0.544809
+    The function also divides by gamma_inc 1.10, uses gamma_SC 1.138 and p_c with SMYS: U = 0.5862.
+  known_gap: {issue: 5792, summary: "collapse check adds gamma_inc and uses the pressure-containment gamma_SC row"}
+
+- id: dnv-propagating-buckle-pressure
+  function: digitalmodel.subsea.pipeline.pipeline_pressure:dnv_propagating_buckle_pressure
+  inputs: {D: *D_A, t: *t_A, mat: *mat_x65}
+  expected: {value: 8.072670604, unit: MPa}
+  source: {type: hand_calculation, basis: "DNV-OS-F101 (Oct 2013) Sec. 5 D501 Eq. 5.16, alpha_fab 1.0"}
+  hand_calc: "p_pr = 35 f_y alpha_fab (t/D)^2.5 = 35 x 432 x (0.0490892)^2.5 = 8.072671 MPa"
+
+- id: dnv-propagating-buckle-util
+  function: digitalmodel.subsea.pipeline.pipeline_pressure:dnv_propagating_buckle_check
+  inputs: {depth: {value: 1000.0, unit: m}, D: *D_A, t: *t_A, mat: *mat_x65, safety_class: normal}
+  output: utilization
+  expected: {value: 1.632970475, unit: "-"}
+  source: {type: hand_calculation, basis: "DNV-OS-F101 (Oct 2013) Sec. 5 D501 Eq. 5.15, gamma_SC 1.14, gamma_m 1.15"}
+  hand_calc: "U = p_e / (p_pr/(gamma_m gamma_SC)) = 10.05525 / (8.072671 / 1.311) = 1.632970"
+
+- id: dnv-propagating-buckle-arrestors
+  function: digitalmodel.subsea.pipeline.pipeline_pressure:dnv_propagating_buckle_check
+  inputs: {depth: {value: 1000.0, unit: m}, D: *D_A, t: *t_A, mat: *mat_x65, safety_class: normal}
+  output: arrestors_required
+  expected: true
+  source: {type: hand_calculation, basis: "DNV-OS-F101 (Oct 2013) Sec. 5 D501-D502"}
+  hand_calc: "U = 1.633 > 1, so the criterion fails and buckle arrestors come into question"
+
+- id: dnv-combined-legacy-screen
+  function: digitalmodel.subsea.pipeline.pipeline_pressure:dnv_combined_loading_check
+  inputs: {D: *D_A, t: *t_A, mat: *mat_x65, M_Sd: {value: 3.0e+5, unit: N m}, S_Sd: {value: 1.0e+6, unit: N},
+           p_li: {value: 10.0, unit: MPa}, p_e: {value: 5.0, unit: MPa}, safety_class: normal}
+  output: utilization
+  expected: {value: 0.6230365835, unit: "-"}
+  source: {type: hand_calculation, basis: "the screening interaction documented in the function (not a DNV equation; standard_compliance NOT_EVALUATED)"}
+  hand_calc: |
+    M_p = 450e+6 (0.308)^2 0.0159 = 678 752 N m; S_p = 450e+6 pi 0.308 0.0159 = 6.923253e+6 N
+    p_c (SMYS basis, f_0 0.005) = 37.411563 MPa; g = 1.138 x 1.15
+    U = sqrt((g 3e+5/M_p)^2 + (g 1e+6/S_p)^2 + (5/p_c)^2) = 0.623037
+
+# ---------------------------------------------------------------------------
+# DNV-OS-F101 generic code checks (code_checks.dnv_os_f101); MPa and m, so forces in MN
+# ---------------------------------------------------------------------------
+- id: dnv-cc-plastic-axial
+  function: digitalmodel.code_checks.dnv_os_f101:plastic_axial_capacity
+  inputs: {diameter: *D_A, t: *t_A, f_y: {value: 432.0, unit: MPa}}
+  expected: {value: 6.646323259, unit: MN}
+  source: {type: hand_calculation, basis: "DNV-OS-F101 (Oct 2013) Sec. 5 D602 S_p"}
+  hand_calc: "S_p = f_y pi (D - t) t = 432 x pi x 0.308 x 0.0159 = 6.646323 MN"
+
+- id: dnv-cc-plastic-moment
+  function: digitalmodel.code_checks.dnv_os_f101:plastic_moment_capacity
+  inputs: {diameter: *D_A, t: *t_A, f_y: {value: 432.0, unit: MPa}}
+  expected: {value: 0.6516018432, unit: MN m}
+  source: {type: hand_calculation, basis: "DNV-OS-F101 (Oct 2013) Sec. 5 D602 M_p"}
+  hand_calc: "M_p = f_y (D - t)^2 t = 432 x 0.308^2 x 0.0159 = 0.651602 MN m"
+
+- id: dnv-cc-burst
+  function: digitalmodel.code_checks.dnv_os_f101:pressure_containment_resistance
+  inputs: {diameter: *D_A, t: *t_A, f_y: {value: 432.0, unit: MPa}, f_u: {value: 513.6, unit: MPa}}
+  expected: {value: 51.50264323, unit: MPa}
+  source: {type: hand_calculation, basis: "DNV-OS-F101 (Oct 2013) Eq. 5.8"}
+  hand_calc: "p_b = 2t/(D-t) min(f_y, f_u/1.15) 2/sqrt(3) = 0.1032468 x 432 x 1.1547005 = 51.502643 MPa"
+
+- id: dnv-cc-elastic-collapse
+  function: digitalmodel.code_checks.dnv_os_f101:elastic_collapse_pressure
+  inputs: {diameter: *D_A, t: *t_A, youngs_modulus: {value: 207000.0, unit: MPa}}
+  expected: {value: 53.81675131, unit: MPa}
+  source: {type: hand_calculation, basis: "DNV-OS-F101 (Oct 2013) Eq. 5.11"}
+  hand_calc: "p_el = 2 x 207000 x (0.0490892)^3 / 0.91 = 53.816751 MPa"
+
+- id: dnv-cc-plastic-collapse
+  function: digitalmodel.code_checks.dnv_os_f101:plastic_collapse_pressure
+  inputs: {diameter: *D_A, t: *t_A, f_y: {value: 432.0, unit: MPa}}
+  expected: {value: 42.41309046, unit: MPa}
+  source: {type: hand_calculation, basis: "DNV-OS-F101 (Oct 2013) Eq. 5.12"}
+  hand_calc: "p_p = f_y alpha_fab 2t/D = 432 x 1.0 x 0.0981785 = 42.413090 MPa"
+
+- id: dnv-cc-collapse
+  function: digitalmodel.code_checks.dnv_os_f101:collapse_pressure
+  inputs: {diameter: *D_A, t: *t_A, f_y: {value: 432.0, unit: MPa},
+           youngs_modulus: {value: 207000.0, unit: MPa}, ovality: {value: 0.005, unit: "-"}}
+  expected: {value: 36.29465521, unit: MPa}
+  source: {type: hand_calculation, basis: "DNV-OS-F101 (Oct 2013) Eqs. 5.10-5.13"}
+  hand_calc: "smallest positive root of the collapse cubic with p_el 53.816751, p_p 42.413090, f_0 0.005: 36.294655 MPa"
+
+- id: dnv-cc-propagation-pressure-5057
+  function: digitalmodel.code_checks.dnv_os_f101:propagation_pressure
+  inputs: {diameter: *D_A, t: *t_A, f_y: {value: 450.0, unit: MPa}, alpha_fab: 1.0}
+  expected: {value: 8.409, unit: MPa}
+  tolerance: {abs: 0.0005}
+  source: {type: existing_test, basis: "issue #5057 worked case, doctest in code_checks/dnv_os_f101.py; DNV-OS-F101 (Oct 2013) Eq. 5.16"}
+  hand_calc: "p_pr = 35 x 450 x (0.0159/0.3239)^2.5 = 8.409032 MPa"
+
+- id: dnv-cc-propagation-check
+  function: digitalmodel.code_checks.dnv_os_f101:propagation_check
+  inputs: {net_external_pressure: {value: 8.0, unit: MPa}, diameter: *D_A, t: *t_A, f_y: {value: 432.0, unit: MPa}}
+  output: utilisation
+  expected: {value: 1.299198309, unit: "-"}
+  source: {type: hand_calculation, basis: "DNV-OS-F101 (Oct 2013) Eq. 5.15, gamma_m 1.15, gamma_SC 1.14"}
+  hand_calc: "U = 8 / (8.072671 / (1.15 x 1.14)) = 1.299198"
+
+- id: dnv-cc-lcc-internal
+  function: digitalmodel.code_checks.dnv_os_f101:local_buckling_lcc
+  inputs:
+    design_moment: {value: 0.30, unit: MN m}
+    design_effective_tension: {value: 0.50, unit: MN}
+    pressure_internal: {value: 15.0, unit: MPa}
+    pressure_external: {value: 3.0, unit: MPa}
+    moment_capacity: {value: 0.7180447521, unit: MN m}
+    axial_capacity: {value: 5.693024728, unit: MN}
+    pressure_capacity: {value: 34.27049686, unit: MPa}
+  output: utilisation
+  expected: {value: 0.4373240636, unit: "-"}
+  source: {type: hand_calculation, basis: "DNV-OS-F101 (Oct 2013) Sec. 5 D602 Eq. 5.20 (internal overpressure), Eqs. 5.21-5.24 alpha_c, alpha_p, beta"}
+  hand_calc: |
+    Pipe D 0.4064 m, t 0.01016 m (D/t 40), f_y 432, f_u 513.6 MPa.
+    beta = (60 - 40)/90 = 0.222222; alpha_c = (1-beta) + beta f_u/f_y = 1.041975
+    p_b = 25.581058 MPa; (p_i - p_e)/p_b = 0.469 < 2/3 so alpha_p = 1 - beta = 0.777778
+    Capacities passed: alpha_c M_p = 0.718045, alpha_c S_p = 5.693025, alpha_c p_b / alpha_p = 34.270497
+    Eq. 5.20: {g M/(a_c M_p) + (g S/(a_c S_p))^2}^2 + (alpha_p (p_i - p_e)/(alpha_c p_b))^2, g = 1.15 x 1.14
+      = 0.314715 + 0.122609 = 0.437324
+    The pressure term of Eq. 5.20 carries no gamma_m gamma_SC; the function multiplies it by 1.311.
+  known_gap: {issue: 5793, summary: "internal-overpressure LCC multiplies the pressure term by gamma_m gamma_SC"}
+
+- id: dnv-cc-lcc-external
+  function: digitalmodel.code_checks.dnv_os_f101:local_buckling_lcc
+  inputs:
+    design_moment: {value: 0.30, unit: MN m}
+    design_effective_tension: {value: 0.50, unit: MN}
+    pressure_internal: {value: 0.0, unit: MPa}
+    pressure_external: {value: 3.0, unit: MPa}
+    moment_capacity: {value: 0.7180447521, unit: MN m}
+    axial_capacity: {value: 5.693024728, unit: MN}
+    pressure_capacity: {value: 6.627005111, unit: MPa}
+  output: utilisation
+  expected: {value: 0.6669346571, unit: "-"}
+  source: {type: hand_calculation, basis: "DNV-OS-F101 (Oct 2013) Sec. 5 D605 Eq. 5.28 (external overpressure)"}
+  hand_calc: |
+    Same pipe and moment group as dnv-cc-lcc-internal; p_c(t) = 6.627005 MPa (collapse cubic, f_0 0.005).
+    UF = {g M/(a_c M_p) + (g S/(a_c S_p))^2}^2 + (g (p_e - p_min)/p_c)^2 = 0.667
+
+
+# ---------------------------------------------------------------------------
+# API RP 1111 (2009) (subsea.pipeline.pipeline_pressure / _workflow)
+# ---------------------------------------------------------------------------
+- id: api-water-pressure-1000m
+  function: digitalmodel.subsea.pipeline.pipeline_pressure:api_water_pressure
+  inputs: {depth: {value: 1000.0, unit: m}}
+  expected: {value: 10.05525, unit: MPa}
+  source: {type: hand_calculation, basis: "hydrostatics"}
+  hand_calc: "p = 1025 x 9.81 x 1000 / 1e+6 = 10.05525 MPa"
+
+- id: api-elastic-collapse
+  function: digitalmodel.subsea.pipeline.pipeline_pressure:api_elastic_collapse_pressure
+  inputs: {D: *D_A, t: *t_A}
+  expected: {value: 53.81675131, unit: MPa}
+  source: {type: hand_calculation, basis: "API RP 1111 (Dec 2009) Sec. 4.3.2.1 Eq. (11)"}
+  hand_calc: "P_e = 2E(t/D)^3/(1 - nu^2) = 53.816751 MPa"
+
+- id: api-collapse-pressure
+  function: digitalmodel.subsea.pipeline.pipeline_pressure:api_collapse_pressure
+  inputs: {D: *D_A, t: *t_A, SMYS: {value: 450.0, unit: MPa}}
+  expected: {value: 34.14746779, unit: MPa}
+  source: {type: hand_calculation, basis: "API RP 1111 (Dec 2009) Sec. 4.3.2.1 Eqs. (10)-(12)"}
+  hand_calc: |
+    P_y = 2 S t/D = 44.180302 MPa; P_e = 53.816751 MPa
+    P_c = P_y P_e / sqrt(P_y^2 + P_e^2) = 34.147468 MPa
+
+- id: api-external-collapse-util
+  function: digitalmodel.subsea.pipeline.pipeline_pressure:api_external_collapse_check
+  inputs: {depth: {value: 1500.0, unit: m}, D: *D_A, t: *t_A, SMYS: {value: 450.0, unit: MPa},
+           ovality: 0.0, manufacturing: seamless}
+  output: utilization
+  expected: {value: 0.6309974261, unit: "-"}
+  source: {type: hand_calculation, basis: "API RP 1111 (Dec 2009) Sec. 4.3.2.1 Eq. (9), f_o 0.7 seamless"}
+  hand_calc: "U = (P_o - P_i)/(f_o P_c) = 15.082875 / (0.7 x 34.147468) = 0.630997"
+
+- id: api-ovality-factor
+  function: digitalmodel.subsea.pipeline.pipeline_pressure:api_ovality_reduction_factor
+  inputs: {ovality: 0.005}
+  expected: {value: 0.9090909091, unit: "-"}
+  source: {type: hand_calculation, basis: "API RP 1111 (Dec 2009) Sec. 4.3.2.2 Eq. (15)"}
+  hand_calc: "g(delta) = 1/(1 + 20 delta) = 1/1.1 = 0.909091"
+
+- id: api-bending-external-inplace
+  function: digitalmodel.subsea.pipeline.pipeline_pressure:api_combined_loading_external_check
+  inputs: {epsilon: 0.002, p_e: {value: 10.0, unit: MPa}, p_i: {value: 0.0, unit: MPa}, D: *D_A, t: *t_A,
+           SMYS: {value: 450.0, unit: MPa}, ovality: 0.005, condition: in-place, manufacturing: seamless}
+  output: utilization
+  expected: {value: 0.6394543109, unit: "-"}
+  source: {type: hand_calculation, basis: "API RP 1111 (Dec 2009) Sec. 4.3.2.2 Eqs. (13)-(15), f_2 2.0 as suggested in the clause"}
+  hand_calc: |
+    eps_b = t/(2D) = 0.0245446
+    U = (f_2 eps/eps_b + (P_o - P_i)/(f_o P_c)) / g = (0.162963 + 0.418355) / 0.909091 = 0.639454
+
+- id: api-burst-pressure
+  function: digitalmodel.subsea.pipeline.pipeline_pressure_workflow:api_burst_pressure
+  inputs: {D: *D_A, t: *t_A, mat: *mat_x65}
+  expected: {value: 45.76412338, unit: MPa}
+  source: {type: hand_calculation, basis: "API RP 1111 (Dec 2009) Sec. 4.3.1 Eq. (5), D/t > 15"}
+  hand_calc: "P_b = 0.90 (S + U) t/(D - t) = 0.90 x 985 x 0.0159/0.3080 = 45.764123 MPa"
+
+- id: api-burst-pressure-thick
+  function: digitalmodel.subsea.pipeline.pipeline_pressure_workflow:api_burst_pressure
+  inputs: {D: {value: 0.2731, unit: m}, t: {value: 0.0254, unit: m}, mat: *mat_x65}
+  expected: {value: 91.22537448, unit: MPa}
+  source: {type: hand_calculation, basis: "API RP 1111 (Dec 2009) Sec. 4.3.1 Eq. (4), D/t <= 15"}
+  hand_calc: "D/t = 10.75; P_b = 0.45 (S + U) ln(D/D_i) = 0.45 x 985 x ln(0.2731/0.2223) = 91.225374 MPa"
+
+- id: api-burst-pressure-reference
+  function: digitalmodel.subsea.pipeline.pipeline_pressure_workflow:api_burst_pressure
+  inputs: {D: {value: 0.403, unit: m}, t: {value: 0.013, unit: m}, mat: *mat_mcp}
+  expected: {value: 28.26, unit: MPa}
+  source: {type: reference_case, basis: "benchmarks/mcp_independent_check/README.md, pipe_burst; API RP 1111 (Dec 2009) Sec. 4.3.1 Eq. (5)"}
+  hand_calc: "D/t = 31; P_b = 0.90 (415 + 527)/30 = 28.26 MPa"
+
+- id: api-internal-test-util-reference
+  function: digitalmodel.subsea.pipeline.pipeline_pressure_workflow:api_internal_pressure_check
+  inputs: {p_i: {value: 24.0, unit: MPa}, p_e: {value: 0.0, unit: MPa}, D: {value: 0.403, unit: m},
+           t: {value: 0.013, unit: m}, mat: *mat_mcp, df_burst: 0.90, pressure_basis: hydrostatic_test}
+  output: utilization
+  expected: {value: 0.9436187780, unit: "-"}
+  source: {type: reference_case, basis: "benchmarks/mcp_independent_check/expected.csv pipe_burst,test; API RP 1111 (Dec 2009) Eqs. (1)-(3)"}
+  hand_calc: "test limit f_d P_b = 0.90 x 28.26 = 25.434 MPa; U = 24 / 25.434 = 0.943619"
+
+- id: api-internal-incidental-limit-reference
+  function: digitalmodel.subsea.pipeline.pipeline_pressure_workflow:api_internal_pressure_check
+  inputs: {p_i: {value: 24.0, unit: MPa}, p_e: {value: 0.0, unit: MPa}, D: {value: 0.403, unit: m},
+           t: {value: 0.013, unit: m}, mat: *mat_mcp, df_burst: 0.90, pressure_basis: hydrostatic_test}
+  output: p_incidental_allowable
+  expected: {value: 22.8906, unit: MPa}
+  source: {type: reference_case, basis: "benchmarks/mcp_independent_check/expected.csv pipe_burst,test; API RP 1111 (Dec 2009) Eq. (3)"}
+  hand_calc: "incidental limit = 0.90 x f_d x P_b = 0.90 x 0.90 x 28.26 = 22.8906 MPa"
+
+- id: api-pressure-tension-eq8
+  function: digitalmodel.subsea.pipeline.pipeline_pressure:api_combined_loading_internal_check
+  inputs: {p_i: {value: 25.0, unit: MPa}, p_e: {value: 5.0, unit: MPa}, T_e: {value: 1.0e+6, unit: N},
+           M: {value: 0.0, unit: N m}, D: *D_A, t: *t_A, mat: *mat_x65}
+  output: utilization
+  expected: {value: 0.5114162418, unit: "-"}
+  source: {type: hand_calculation, basis: "API RP 1111 (Dec 2009) Sec. 4.3.1.2 Eq. (8), operational 0.90"}
+  hand_calc: |
+    P_b = 45.764123 MPa; T_y = S A = 450e+6 x pi x 0.308 x 0.0159 = 6.923253e+6 N
+    U = sqrt((20/45.764123)^2 + (1e+6/6.923253e+6)^2) / 0.90 = 0.511416
+
+- id: api-propagation-pressure
+  function: digitalmodel.subsea.pipeline.pipeline_pressure:api_propagating_buckle_pressure
+  inputs: {D: *D_A, t: *t_A, SMYS: {value: 450.0, unit: MPa}}
+  expected: {value: 7.794541589, unit: MPa}
+  source: {type: hand_calculation, basis: "API RP 1111 (Dec 2009) Sec. 4.3.2.3 Eq. (18)"}
+  hand_calc: "P_p = 24 S (t/D)^2.4 = 24 x 450 x (0.0490892)^2.4 = 7.794542 MPa"
+
+- id: api-transition-depth
+  function: digitalmodel.subsea.pipeline.pipeline_pressure:api_transition_water_depth
+  inputs: {D: *D_A, t: *t_A, SMYS: {value: 450.0, unit: MPa}}
+  expected: {value: 775.1713373, unit: m}
+  source: {type: hand_calculation, basis: "hydrostatics with API RP 1111 (Dec 2009) Eq. (18)"}
+  hand_calc: "h = P_p / (rho g) = 7.794542e+6 / (1025 x 9.81) = 775.171 m"
+
+- id: api-arrestor-limit-pressure
+  function: digitalmodel.subsea.pipeline.pipeline_pressure:api_arrestor_limit
+  inputs: {D: *D_A, t: *t_A, SMYS: {value: 450.0, unit: MPa}}
+  output: pressure
+  expected: {value: 6.235633271, unit: MPa}
+  source: {type: hand_calculation, basis: "API RP 1111 (Dec 2009) Sec. 4.3.2.3 Eq. (18), f_p 0.80"}
+  hand_calc: "f_p P_p = 0.80 x 7.794542 = 6.235633 MPa"
+
+- id: api-propagating-buckle-util
+  function: digitalmodel.subsea.pipeline.pipeline_pressure:api_propagating_buckle_check
+  inputs: {depth: {value: 1000.0, unit: m}, D: *D_A, t: *t_A, SMYS: {value: 450.0, unit: MPa}}
+  output: utilization
+  expected: {value: 1.612546723, unit: "-"}
+  source: {type: hand_calculation, basis: "API RP 1111 (Dec 2009) Sec. 4.3.2.3 Eq. (18)"}
+  hand_calc: "U = 10.05525 / 6.235633 = 1.612547 (arrestors come into question)"
+
+# ---------------------------------------------------------------------------
+# S-lay installation strain, API RP 1111 (2009) Sec. 4.3.2.2 (subsea.pipeline.api_rp_1111_installation)
+# ---------------------------------------------------------------------------
+- id: slay-sagbend-strain
+  function: digitalmodel.subsea.pipeline.api_rp_1111_installation:slay_sagbend_bending_strain
+  inputs: {D: *D_A, R_sagbend: {value: 150.0, unit: m}}
+  expected: {value: 0.0010796666667, unit: "-"}
+  source: {type: hand_calculation, basis: "beam bending, epsilon = D/(2R)"}
+  hand_calc: "0.3239 / 300 = 0.00107967"
+
+- id: slay-overbend-strain
+  function: digitalmodel.subsea.pipeline.api_rp_1111_installation:slay_overbend_bending_strain
+  inputs: {D: *D_A, R_overbend: {value: 100.0, unit: m}}
+  expected: {value: 0.0016195, unit: "-"}
+  source: {type: hand_calculation, basis: "beam bending, epsilon = D/(2R)"}
+  hand_calc: "0.3239 / 200 = 0.0016195"
+
+- id: slay-allowable-strain
+  function: digitalmodel.subsea.pipeline.api_rp_1111_installation:slay_allowable_bending_strain
+  inputs: {D: *D_A, t: *t_A, SMYS: {value: 450.0, unit: MPa}, p_net: {value: 5.0, unit: MPa},
+           ovality: 0.005, manufacturing: seamless, bending_safety_factor: 2.0}
+  output: allowable_strain
+  expected: {value: 0.00858956063, unit: "-"}
+  source: {type: hand_calculation, basis: "API RP 1111 (Dec 2009) Sec. 4.3.2.2 Eqs. (13)-(15), f_1 2.0"}
+  hand_calc: "eps = eps_b (g - p/(f_o P_c)) / f_1 = 0.0245446 x (0.909091 - 0.209178) / 2 = 0.00858956"
+
+- id: slay-check-util
+  function: digitalmodel.subsea.pipeline.api_rp_1111_installation:slay_bending_check
+  inputs: {D: *D_A, R_sagbend: {value: 150.0, unit: m}, R_overbend: {value: 100.0, unit: m}, t: *t_A,
+           SMYS: {value: 450.0, unit: MPa}, sagbend_depth: {value: 500.0, unit: m}, overbend_depth: {value: 0.0, unit: m},
+           ovality: 0.005, manufacturing: seamless, strain_amplification: 1.0, bending_safety_factor: 2.0}
+  output: utilization
+  expected: {value: 0.328139166, unit: "-"}
+  source: {type: hand_calculation, basis: "API RP 1111 (Dec 2009) Sec. 4.3.2.2 Eqs. (13)-(15)"}
+  hand_calc: |
+    sagbend: (2 x 0.00107967/0.0245446 + 5.027625/(0.7 x 34.147468)) x 1.1 = 0.328139
+    overbend: 2 x 0.0016195/0.0245446 x 1.1 = 0.145159; worst = 0.328139
+
+# ---------------------------------------------------------------------------
+# Simplified screening checks (subsea.pipeline.simplified_checks); Pa and m.
+# These functions state that they are not DNV equations; the cases pin the
+# documented screening formulas with independent arithmetic.
+# ---------------------------------------------------------------------------
+- id: simplified-burst
+  function: digitalmodel.subsea.pipeline.simplified_checks:burst_pressure_capacity
+  inputs: {D: *D_A, t: *t_A, f_y: {value: 450.0e+6, unit: Pa}, f_u: {value: 535.0e+6, unit: Pa}}
+  expected: {value: 36051126.89, unit: Pa}
+  source: {type: hand_calculation, basis: "documented screening formula P_b = 2t/D f_cb alpha_fab"}
+  hand_calc: "f_cb = 0.96 min(450, 535/1.15) MPa = 432 MPa; P_b = 2(0.0159)/0.3239 x 432e+6 x 0.85 = 36.0511 MPa"
+
+- id: simplified-containment-util
+  function: digitalmodel.subsea.pipeline.simplified_checks:pressure_containment_check
+  inputs: {P_li: {value: 20.0e+6, unit: Pa}, D: *D_A, t: *t_A, f_y: {value: 450.0e+6, unit: Pa}, f_u: {value: 535.0e+6, unit: Pa}}
+  expected: {value: 0.6698819727, unit: "-"}
+  source: {type: hand_calculation, basis: "documented screening formula U = P_li gamma_m gamma_SCPC / P_b"}
+  hand_calc: "U = 20e+6 x 1.15 x 1.05 / 36.051127e+6 = 0.669882"
+
+- id: simplified-local-buckling
+  function: digitalmodel.subsea.pipeline.simplified_checks:local_buckling_combined_loading
+  inputs: {D: *D_A, t: *t_A, f_y: {value: 450.0e+6, unit: Pa}, M: {value: 2.0e+5, unit: N m},
+           S: {value: 1.0e+6, unit: N}, delta_p: {value: 5.0e+6, unit: Pa}}
+  expected: {value: 0.5249641731, unit: "-"}
+  source: {type: hand_calculation, basis: "documented screening interaction (M/M_c)^2 + dp/p_c + |S|/S_c"}
+  hand_calc: |
+    r = t f_y/(1.15 x 1.138) = 5.467258e+6 N/m; S_c = pi D r = 5.563273e+6 N; M_c = S_c D/4 = 450 486 N m
+    p_c = 2r/D = 33.7589 MPa; U = (2e+5/M_c)^2 + 5/33.7589 + 1e+6/S_c = 0.524964
+
+- id: simplified-von-mises
+  function: digitalmodel.subsea.pipeline.simplified_checks:von_mises_equivalent_stress
+  inputs: {sigma_l: {value: 200.0e+6, unit: Pa}, sigma_h: {value: 100.0e+6, unit: Pa}, tau: {value: 20.0e+6, unit: Pa}}
+  expected: {value: 176635217.3, unit: Pa}
+  source: {type: hand_calculation, basis: "von Mises plane stress"}
+  hand_calc: "sqrt(200^2 - 200 x 100 + 100^2 + 3 x 20^2) MPa = sqrt(31200) = 176.635 MPa"
+
+- id: simplified-buckle-arrest-expression
+  function: digitalmodel.subsea.pipeline.simplified_checks:buckle_arrest_capacity
+  inputs: {D: *D_A, t: *t_A, f_y: {value: 450.0e+6, unit: Pa}}
+  expected: {value: 317020.3713, unit: N}
+  source: {type: hand_calculation, basis: "documented expression only; the function states the coefficient is not qualified"}
+  hand_calc: "10.7 x 450e+6 x 0.0159^2 x (0.0490892)^0.4 / 1.15 = 317 020 N"
+
+# ---------------------------------------------------------------------------
+# Wall thickness analyzer (structural.analysis.wall_thickness); Pa and m
+# ---------------------------------------------------------------------------
+- id: wt-analyzer-dnv-burst-util
+  function: digitalmodel.structural.analysis.wall_thickness:WallThicknessAnalyzer
+  inputs: &wta_inputs
+    geometry: {new: "digitalmodel.structural.analysis.wall_thickness:PipeGeometry",
+               fields: {outer_diameter: {value: 0.3239, unit: m}, wall_thickness: {value: 0.0159, unit: m}}}
+    material: {new: "digitalmodel.structural.analysis.wall_thickness:PipeMaterial",
+               fields: {smys: {value: 450.0e+6, unit: Pa}, smts: {value: 535.0e+6, unit: Pa}, grade: X65}}
+    loads: {new: "digitalmodel.structural.analysis.wall_thickness:DesignLoads",
+            fields: {internal_pressure: {value: 15.0e+6, unit: Pa}, external_pressure: {value: 10.0e+6, unit: Pa}}}
+    factors: {new: "digitalmodel.structural.analysis.wall_thickness:DesignFactors",
+              fields: {safety_class: {enum: "digitalmodel.structural.analysis.wall_thickness:SafetyClass.MEDIUM"}}}
+    code: {enum: "digitalmodel.structural.analysis.wall_thickness:DesignCode.DNV_ST_F101"}
+  method: check_pressure_containment
+  output: "0"
+  expected: {value: 0.1461389559, unit: "-"}
+  source: {type: existing_test, basis: "tests/benchmarks/test_wall_thickness_benchmarks.py _hand_burst_utilisation; DNV-OS-F101 (Oct 2013) Eq. 5.6, 5.8"}
+  hand_calc: |
+    t1 = 0.875 t = 0.0139125 m; p_b = 2 t1/(D - t1) x 432e+6 x 2/sqrt(3) = 44.4555 MPa
+    U = (15 - 10) / (p_b/(1.138 x 1.15)) = 0.146139
+
+- id: wt-analyzer-dnv-collapse-util
+  function: digitalmodel.structural.analysis.wall_thickness:WallThicknessAnalyzer
+  inputs: *wta_inputs
+  method: check_collapse
+  output: "0"
+  expected: {value: 0.46240, unit: "-"}
+  tolerance: {abs: 5.0e-6}
+  source: {type: existing_test, basis: "tests/benchmarks/test_wall_thickness_benchmarks.py (#5141); DNV-OS-F101 (Oct 2013) Eq. 5.10, gamma_SC 1.14"}
+  hand_calc: "t1 = 0.875 t, f_y = 432 MPa, f_0 0.005, p_c root; U = 10 MPa / (p_c/(1.14 x 1.15)) = 0.46240"
+
+# ---------------------------------------------------------------------------
+# Free span, DNV-RP-F105 (Feb 2006) (subsea.pipeline.free_span); SI units
+# Pipe A, L = 40 m, steel 7850, contents 900, seawater 1025 kg/m3, E 207 GPa.
+# EI = 3.786477e+7 N m2. Gap 0.5 m (e/D 1.54 >= 0.8, Ca = 1): m_e = 265.54017 kg/m.
+# ---------------------------------------------------------------------------
+- id: f105-natural-frequency-pinned
+  function: digitalmodel.subsea.pipeline.free_span.span_natural_frequency:SpanNaturalFrequency
+  inputs:
+    inp: &span_A
+      new: digitalmodel.subsea.pipeline.free_span.models:PipeSpanInput
+      fields: {od_m: {value: 0.3239, unit: m}, wt_m: {value: 0.0159, unit: m}, span_length_m: {value: 40.0, unit: m},
+               seabed_gap_m: {value: 0.5, unit: m}, current_velocity_ms: {value: 0.8, unit: m/s}}
+  method: compute
+  output: fn_CF_hz
+  expected: {value: 0.3707254986, unit: Hz}
+  tolerance: {rel: 1.0e-3}
+  source: {type: hand_calculation, basis: "DNV-RP-F105 (Feb 2006) Sec. 6.7 Eq. 6.8 with Table 6-1 C1 = 1.57 (pinned), no sag, S_eff = 0"}
+  hand_calc: |
+    m_e = 7850 A_s + 900 A_i + 1.0 x 1025 x pi D^2/4 = 120.7723 + 60.3109 + 84.4570 = 265.5402 kg/m
+    f_1 = (pi/2)/L^2 sqrt(EI/m_e) = 1.5708/1600 x sqrt(3.786477e+7/265.5402) = 0.370725 Hz
+    Tolerance 0.1 % covers C1 tabulated as 1.57 or 9.87/(2 pi).
+
+- id: f105-effective-mass-gap
+  function: digitalmodel.subsea.pipeline.free_span.span_natural_frequency:SpanNaturalFrequency
+  inputs:
+    inp:
+      new: digitalmodel.subsea.pipeline.free_span.models:PipeSpanInput
+      fields: {od_m: {value: 0.3239, unit: m}, wt_m: {value: 0.0159, unit: m}, span_length_m: {value: 40.0, unit: m},
+               seabed_gap_m: {value: 0.1, unit: m}}
+  method: compute
+  output: m_effective_kgm
+  expected: {value: 291.6380852, unit: kg/m}
+  source: {type: hand_calculation, basis: "DNV-RP-F105 (Feb 2006) Sec. 6.9.1 added mass Ca(e/D)"}
+  hand_calc: "e/D = 0.30874; Ca = 0.68 + 1.6/(1 + 5 e/D) = 1.309008; m_e = 181.0832 + 1.309008 x 84.4570 = 291.6381 kg/m"
+
+- id: f105-onset-stability-parameter
+  function: digitalmodel.subsea.pipeline.free_span.span_onset_screening:SpanOnsetScreening
+  inputs: &onset_inputs
+    inp: *span_A
+    fn_IL: {value: 0.8, unit: Hz}
+    fn_CF: {value: 0.8, unit: Hz}
+    m_e: {value: 265.5401654, unit: kg/m}
+  method: screening_flags
+  output: Ks
+  expected: {value: 0.4047508250, unit: "-"}
+  source: {type: hand_calculation, basis: "DNV-RP-F105 (Feb 2006) Sec. 4.1.8 K_s, K_sd = K_s/gamma_k, gamma_k 1.15 (Table 2-2)"}
+  hand_calc: "K_sd = 4 pi m_e zeta_T/(rho D^2)/gamma_k = 4 pi x 265.5402 x 0.015 /(1025 x 0.10491)/1.15 = 0.404751"
+
+- id: f105-onset-reduced-velocity
+  function: digitalmodel.subsea.pipeline.free_span.span_onset_screening:SpanOnsetScreening
+  inputs: *onset_inputs
+  method: screening_flags
+  output: Ur_CF
+  expected: {value: 3.087372646, unit: "-"}
+  source: {type: hand_calculation, basis: "DNV-RP-F105 (Feb 2006) Sec. 4.1.6 V_R = (U_c + U_w)/(f_n D)"}
+  hand_calc: "V_R = 0.8 / (0.8 x 0.3239) = 3.087373"
+
+- id: f105-onset-il-threshold
+  function: digitalmodel.subsea.pipeline.free_span.span_onset_screening:SpanOnsetScreening
+  inputs: *onset_inputs
+  method: screening_flags
+  output: Ur_onset_IL
+  expected: {value: 0.9134098409, unit: "-"}
+  source: {type: hand_calculation, basis: "DNV-RP-F105 (Feb 2006) Sec. 4.3.5 V_R,onset IL, gamma_on,IL 1.1"}
+  hand_calc: "0.4 <= K_sd <= 1.6: V_R,onset = (0.6 + 0.404751)/1.1 = 0.913410"
+
+- id: f105-onset-cf-threshold-gap
+  function: digitalmodel.subsea.pipeline.free_span.span_onset_screening:SpanOnsetScreening
+  inputs:
+    inp:
+      new: digitalmodel.subsea.pipeline.free_span.models:PipeSpanInput
+      fields: {od_m: {value: 0.3239, unit: m}, wt_m: {value: 0.0159, unit: m}, span_length_m: {value: 40.0, unit: m},
+               seabed_gap_m: {value: 0.1, unit: m}, current_velocity_ms: {value: 0.8, unit: m/s}}
+    fn_IL: {value: 0.8, unit: Hz}
+    fn_CF: {value: 0.8, unit: Hz}
+    m_e: {value: 291.6380852, unit: kg/m}
+  method: screening_flags
+  output: Ur_onset_CF
+  expected: {value: 2.192960790, unit: "-"}
+  source: {type: hand_calculation, basis: "DNV-RP-F105 (Feb 2006) Sec. 4.4.5 V_R,onset CF with psi_proxi, gamma_on,CF 1.2"}
+  hand_calc: "psi_proxi = (4 + 1.25 x 0.30874)/5 = 0.877185; V_R,onset = 3 x 0.877185/1.2 = 2.192961"
+
+- id: f105-il-amplitude-rising
+  function: digitalmodel.subsea.pipeline.free_span.span_viv_response:SpanVIVAmplitude
+  inputs:
+    inp:
+      new: digitalmodel.subsea.pipeline.free_span.models:PipeSpanInput
+      fields: {od_m: {value: 0.3239, unit: m}, wt_m: {value: 0.0159, unit: m}, span_length_m: {value: 40.0, unit: m},
+               seabed_gap_m: {value: 0.5, unit: m}, current_velocity_ms: {value: 0.242925, unit: m/s}}
+    Ks: 0.1
+    fn_IL: {value: 0.5, unit: Hz}
+    fn_CF: {value: 0.5, unit: Hz}
+    EI: {value: 3.786477222e+7, unit: N m2}
+    m_e: {value: 265.5401654, unit: kg/m}
+  method: il_amplitude_over_D
+  expected: {value: 0.05909090909, unit: "-"}
+  source: {type: hand_calculation, basis: "DNV-RP-F105 (Feb 2006) Sec. 4.3.4 in-line response model"}
+  hand_calc: |
+    V_R = 0.242925/(0.5 x 0.3239) = 1.5; V_R,onset = 1.0/1.1 = 0.909091
+    A_1/D = 0.18 (1 - 0.1/1.2) = 0.165; V_R,1 = V_R,onset + 10 A_1/D = 2.559091
+    A/D = 0.165 (1.5 - 0.909091)/(10 x 0.165) = 0.0590909
+
+- id: f105-cf-amplitude-rising
+  function: digitalmodel.subsea.pipeline.free_span.span_viv_response:SpanVIVAmplitude
+  inputs:
+    inp:
+      new: digitalmodel.subsea.pipeline.free_span.models:PipeSpanInput
+      fields: {od_m: {value: 0.3239, unit: m}, wt_m: {value: 0.0159, unit: m}, span_length_m: {value: 40.0, unit: m},
+               seabed_gap_m: {value: 0.5, unit: m}, current_velocity_ms: {value: 0.6478, unit: m/s}}
+    Ks: 0.1
+    fn_IL: {value: 0.5, unit: Hz}
+    fn_CF: {value: 0.5, unit: Hz}
+    EI: {value: 3.786477222e+7, unit: N m2}
+    m_e: {value: 265.5401654, unit: kg/m}
+  method: cf_amplitude_over_D
+  method_inputs: {alpha: 1.0}
+  expected: {value: 0.4531, unit: "-"}
+  tolerance: {rel: 1.0e-4}
+  source: {type: hand_calculation, basis: "DNV-RP-F105 (Feb 2006) Sec. 4.4.4 cross-flow response model, current dominated (alpha > 0.8)"}
+  hand_calc: |
+    V_R = 0.6478/(0.5 x 0.3239) = 4.0; V_R,onset = 3 x 1.0/1.2 = 2.5 (e/D >= 0.8)
+    A_Z,1/D = 0.9; V_R,1 = 7 - (7 - V_R,onset)/1.15 x (1.3 - A_Z,1/D) = 5.434783
+    R_k = 1 - 0.15 K_sd = 0.985
+    A_Z/D = R_k x 0.9 x (4.0 - 2.5)/(5.434783 - 2.5) = 0.45310
+    The function reaches the peak at V_R,onset + 2.5 = 5.0 and gives 0.5319 (+17 %).
+  known_gap: {issue: 5794, summary: "cross-flow response curve peaks at V_R,onset + 2.5, not V_R,1 of Sec. 4.4.4"}
+
+- id: f105-unit-stress-pinned
+  function: digitalmodel.subsea.pipeline.free_span.span_viv_response:SpanVIVAmplitude
+  inputs:
+    inp: *span_A
+    Ks: 0.1
+    fn_IL: {value: 0.5, unit: Hz}
+    fn_CF: {value: 0.5, unit: Hz}
+    EI: {value: 3.786477222e+7, unit: N m2}
+    m_e: {value: 265.5401654, unit: kg/m}
+  method: stress_from_amplitude
+  method_inputs: {A_over_D: 0.5, fn: 0.5, mode: CF}
+  expected: {value: 63.62956388, unit: MPa}
+  tolerance: {rel: 1.0e-3}
+  source: {type: hand_calculation, basis: "DNV-RP-F105 (Feb 2006) Sec. 4.4.3 S_CF = 2 A_CF (A_Z/D) psi gamma_s; Sec. 6.7 Eq. 6.9 unit stress, Table 6-1 C4 = 4.93 (pinned); psi = gamma_s = 1, CSF = 0"}
+  hand_calc: |
+    A_CF = C4 D (D - t) E / L^2 = 4.93 x 0.3239 x 0.3080 x 207e+9 / 1600 = 63.6296 MPa per unit A/D
+    S = 2 x 63.6296 x 0.5 = 63.6296 MPa. The function uses D in place of D - t: 66.91 MPa (+5.2 %).
+  known_gap: {issue: 5795, summary: "unit stress amplitude uses D^2, not D (D - t), and C4 for fixed ends is low"}
+
+- id: f105-unit-stress-fixed
+  function: digitalmodel.subsea.pipeline.free_span.span_viv_response:SpanVIVAmplitude
+  inputs:
+    inp:
+      new: digitalmodel.subsea.pipeline.free_span.models:PipeSpanInput
+      fields: {od_m: {value: 0.3239, unit: m}, wt_m: {value: 0.0159, unit: m}, span_length_m: {value: 40.0, unit: m},
+               seabed_gap_m: {value: 0.5, unit: m},
+               bc: {enum: "digitalmodel.subsea.pipeline.free_span.models:BoundaryConditionF105.FIXED_FIXED"}}
+    Ks: 0.1
+    fn_IL: {value: 0.5, unit: Hz}
+    fn_CF: {value: 0.5, unit: Hz}
+    EI: {value: 3.786477222e+7, unit: N m2}
+    m_e: {value: 265.5401654, unit: kg/m}
+  method: stress_from_amplitude
+  method_inputs: {A_over_D: 0.5, fn: 0.5, mode: CF}
+  expected: {value: 181.983134, unit: MPa}
+  tolerance: {rel: 1.0e-3}
+  source: {type: hand_calculation, basis: "DNV-RP-F105 (Feb 2006) Sec. 6.7 Eq. 6.9, Table 6-1 C4 = 14.1 (fixed-fixed)"}
+  hand_calc: |
+    A_CF = 14.1 x 0.3239 x 0.3080 x 207e+9 / 1600 = 181.983 MPa per unit A/D; S = 2 x 181.983 x 0.5 = 181.983 MPa
+    The function uses 2.3 pi^2/2 = 11.35 in place of C4 and D in place of D - t: 154.1 MPa (-15 %).
+  known_gap: {issue: 5795, summary: "unit stress amplitude uses D^2, not D (D - t), and C4 for fixed ends is low"}
+
+- id: f105-fatigue-damage-seawater-f
+  function: digitalmodel.subsea.pipeline.free_span.span_fatigue_damage:SpanFatigueDamage
+  inputs:
+    inp: *span_A
+    fn: {value: 0.8, unit: Hz}
+    stress_mpa: {value: 50.0, unit: MPa}
+  method: damage_per_year
+  expected: {value: 6.397996170, unit: 1/year}
+  tolerance: {rel: 1.0e-4}
+  source: {type: hand_calculation, basis: "DNV-RP-C203 (Oct 2011) Table 2-2 curve F seawater with CP (m 3, log a 11.455; m 5, log a 15.091, N > 1e+6); Miner; year 365.25 d"}
+  hand_calc: |
+    N at 50 MPa, first segment: 10^11.455/50^3 = 2.28e+6 > 1e+6, so second segment: 10^15.091/50^5 = 3.945935e+6
+    D/year = 0.8 x 3.15576e+7 / 3.945935e+6 = 6.39800
+
+- id: f105-allowable-span-cross-flow
+  function: digitalmodel.subsea.pipeline.free_span.span_allowable_length:SpanAllowableLength
+  inputs:
+    inp: &span_screen
+      new: digitalmodel.subsea.pipeline.free_span.models:PipeSpanInput
+      fields: {od_m: {value: 0.3239, unit: m}, wt_m: {value: 0.0159, unit: m}, span_length_m: {value: 40.0, unit: m},
+               seabed_gap_m: {value: 0.5, unit: m}, current_velocity_ms: {value: 0.5, unit: m/s}}
+    submerged_weight_N_m: {value: 1000.0, unit: N/m}
+  method: limits
+  output: cross_flow_m
+  expected: {value: 26.19465474, unit: m}
+  tolerance: {rel: 2.0e-3}
+  source: {type: hand_calculation, basis: "DNV-RP-F105 (Feb 2006) Sec. 2.3.4 cross-flow screening, gamma_CF 1.4 (Table 2-1)"}
+  hand_calc: |
+    f_n,CF >= 1.4 x U/(V_R,onset D) = 1.4 x 0.5/(2.5 x 0.3239) = 0.864464 Hz
+    L = sqrt((pi/2)/f x sqrt(EI/m_e)) = 26.1947 m (C1 pinned; tolerance covers 1.57 vs pi/2)
+
+- id: f105-allowable-span-in-line
+  function: digitalmodel.subsea.pipeline.free_span.span_allowable_length:SpanAllowableLength
+  inputs:
+    inp: *span_screen
+    submerged_weight_N_m: {value: 1000.0, unit: N/m}
+  method: limits
+  output: in_line_m
+  expected: {value: 17.89712556, unit: m}
+  tolerance: {rel: 2.0e-3}
+  source: {type: hand_calculation, basis: "DNV-RP-F105 (Feb 2006) Sec. 2.3.3 in-line screening, gamma_IL 1.4, V_R,onset = 1.0/gamma_on,IL, alpha = 1"}
+  hand_calc: "solve f_1(L)/1.4 = 0.5 x 1.1/0.3239 x (1 - (L/D)/250) by bisection: L = 17.8971 m"
+
+- id: f105-jonswap-gamma-mid
+  function: digitalmodel.subsea.pipeline.free_span.wave_velocity:jonswap_gamma
+  inputs: {Hs: {value: 4.0, unit: m}, Tp: {value: 8.0, unit: s}}
+  expected: {value: 3.158192910, unit: "-"}
+  source: {type: hand_calculation, basis: "DNV-RP-C205 (Oct 2010) Sec. 3.5.5.5 peak shape parameter"}
+  hand_calc: "Tp/sqrt(Hs) = 4.0 in (3.6, 5): gamma = exp(5.75 - 1.15 x 4.0) = exp(1.15) = 3.158193"
+
+- id: f105-jonswap-gamma-steep
+  function: digitalmodel.subsea.pipeline.free_span.wave_velocity:jonswap_gamma
+  inputs: {Hs: {value: 4.0, unit: m}, Tp: {value: 7.0, unit: s}}
+  expected: {value: 5.0, unit: "-"}
+  source: {type: hand_calculation, basis: "DNV-RP-C205 (Oct 2010) Sec. 3.5.5.5"}
+  hand_calc: "Tp/sqrt(Hs) = 3.5 <= 3.6: gamma = 5"
+
+- id: f105-dispersion
+  function: digitalmodel.subsea.pipeline.free_span.wave_velocity:solve_dispersion
+  inputs: {omega: {value: [0.5], unit: rad/s}, depth: {value: 100.0, unit: m}}
+  output: "0"
+  expected: {value: 0.02578804974, unit: rad/m}
+  source: {type: hand_calculation, basis: "linear wave dispersion omega^2 = g k tanh(k h), g = 9.80665 m/s2 as documented by the function"}
+  hand_calc: "Newton iteration from k0 = omega^2/g = 0.0254929: k = 0.0257880 rad/m (residual < 1e-12)"
+
+- id: f105-weibull-upper-tail
+  function: digitalmodel.subsea.pipeline.free_span.weibull_current:extrapolate_current
+  inputs: {exceedance_probs: [0.2, 0.1, 0.05, 0.01], current_speeds: [0.04, 0.2, 0.4, 0.6], target_probs: 1.0e-4}
+  expected: {value: 1.153482741, unit: m/s}
+  source: {type: hand_calculation, basis: "two-parameter Weibull P(U > u) = exp(-(u/lambda)^k) through the two highest points"}
+  hand_calc: |
+    k = [ln(-ln 0.01) - ln(-ln 0.05)] / [ln 0.6 - ln 0.4] = 1.060488
+    lambda = 0.6/(-ln 0.01)^(1/k) = 0.142146; u(1e-4) = lambda (-ln 1e-4)^(1/k) = 1.153483 m/s
+
+# ---------------------------------------------------------------------------
+# On-bottom stability, DNV-RP-F109 (Oct 2010) (subsea.on_bottom_stability); SI units
+# Pipe A with 40 mm coating at 2400 kg/m3, empty: D_c = 0.4039 m.
+# ---------------------------------------------------------------------------
+- id: f109-submerged-weight
+  function: digitalmodel.subsea.on_bottom_stability.dnv_rp_f109:submerged_weight_per_meter
+  inputs: &obs_weight
+    D_outer_m: {value: 0.3239, unit: m}
+    t_wall_m: {value: 0.0159, unit: m}
+    rho_steel_kg_m3: {value: 7850.0, unit: kg/m3}
+    rho_coat_kg_m3: {value: 2400.0, unit: kg/m3}
+    t_coat_m: {value: 0.04, unit: m}
+    rho_contents_kg_m3: {value: 0.0, unit: kg/m3}
+    rho_w_kg_m3: {value: 1025.0, unit: kg/m3}
+  expected: {value: 973.0805531, unit: N/m}
+  source: {type: hand_calculation, basis: "DNV-RP-F109 (Oct 2010) Sec. 1.5 g = 9.81; w_s = (m_steel + m_coat + m_cont - rho_w pi D_c^2/4) g"}
+  hand_calc: |
+    m_steel = 7850 pi/4 (0.3239^2 - 0.2921^2) = 120.772; m_coat = 2400 pi/4 (0.4039^2 - 0.3239^2) = 109.750 kg/m
+    buoyancy mass = 1025 pi/4 0.4039^2 = 131.329 kg/m; w_s = (120.772 + 109.750 - 131.329) 9.81 = 973.081 N/m
+
+- id: obs-simplified-submerged-weight
+  function: digitalmodel.subsea.on_bottom_stability.simplified:submerged_weight
+  inputs:
+    od_steel_m: {value: 0.3239, unit: m}
+    wt_steel_m: {value: 0.0159, unit: m}
+    coating_thickness_m: {value: 0.04, unit: m}
+    rho_steel: {value: 7850.0, unit: kg/m3}
+    rho_coating: {value: 2400.0, unit: kg/m3}
+    rho_contents: {value: 0.0, unit: kg/m3}
+    rho_seawater: {value: 1025.0, unit: kg/m3}
+  output: buoyancy_n_per_m
+  expected: {value: 1288.339910, unit: N/m}
+  source: {type: hand_calculation, basis: "Archimedes, D_c = 0.4039 m"}
+  hand_calc: "B = 1025 x 9.81 x pi/4 x 0.4039^2 = 1288.340 N/m"
+
+- id: obs-drag-force
+  function: digitalmodel.subsea.on_bottom_stability.simplified:drag_force_per_meter
+  inputs: {current_velocity_ms: {value: 1.0, unit: m/s}, pipe_od_m: {value: 0.4039, unit: m},
+           water_density_kg_m3: {value: 1025.0, unit: kg/m3}, drag_coeff: 0.9}
+  expected: {value: 186.298875, unit: N/m}
+  source: {type: hand_calculation, basis: "Morison drag term"}
+  hand_calc: "0.5 x 1025 x 0.9 x 0.4039 x 1.0^2 = 186.2989 N/m"
+
+- id: obs-lift-force
+  function: digitalmodel.subsea.on_bottom_stability.simplified:lift_force_per_meter
+  inputs: {current_velocity_ms: {value: 1.0, unit: m/s}, pipe_od_m: {value: 0.4039, unit: m},
+           water_density_kg_m3: {value: 1025.0, unit: kg/m3}, lift_coeff: 0.9}
+  expected: {value: 186.298875, unit: N/m}
+  source: {type: hand_calculation, basis: "quadratic lift"}
+  hand_calc: "0.5 x 1025 x 0.9 x 0.4039 x 1.0^2 = 186.2989 N/m"
+
+- id: obs-inertia-force
+  function: digitalmodel.subsea.on_bottom_stability.simplified:inertia_force_per_meter
+  inputs: {acceleration_ms2: {value: 0.5, unit: m/s2}, pipe_od_m: {value: 0.4039, unit: m},
+           water_density_kg_m3: {value: 1025.0, unit: kg/m3}, inertia_coeff: 3.29}
+  expected: {value: 216.0366108, unit: N/m}
+  source: {type: hand_calculation, basis: "Morison inertia term"}
+  hand_calc: "1025 x 3.29 x pi/4 x 0.4039^2 x 0.5 = 216.0366 N/m"
+
+- id: obs-hydrodynamic-loads-total
+  function: digitalmodel.subsea.on_bottom_stability.simplified:hydrodynamic_loads
+  inputs: {od_total_m: {value: 0.4039, unit: m}, water_velocity_m_s: {value: 1.2, unit: m/s},
+           water_acceleration_m_s2: {value: -0.4, unit: m/s2}, rho_seawater: {value: 1025.0, unit: kg/m3},
+           cd: 0.9, cm: 3.29, cl: 0.9}
+  output: total_horizontal_n_per_m
+  expected: {value: 95.44109137, unit: N/m}
+  source: {type: hand_calculation, basis: "Morison drag + inertia, signed"}
+  hand_calc: "0.5 x 1025 x 0.9 x 0.4039 x 1.2|1.2| + 1025 x 3.29 x pi/4 x 0.4039^2 x (-0.4) = 268.2704 - 172.8293 = 95.4411 N/m"
+
+- id: f109-morison-force
+  function: digitalmodel.subsea.on_bottom_stability.dnv_rp_f109:hydrodynamic_force_per_meter
+  inputs: {rho_w_kg_m3: {value: 1025.0, unit: kg/m3}, D_outer_m: {value: 0.4039, unit: m}, U_m_s: {value: 1.2, unit: m/s},
+           a_m_s2: {value: -0.4, unit: m/s2}, C_D: 0.9, C_M: 3.29}
+  expected: {value: 95.44109137, unit: N/m}
+  source: {type: hand_calculation, basis: "Morison drag + inertia, signed"}
+  hand_calc: "as obs-hydrodynamic-loads-total: 95.4411 N/m"
+
+- id: f109-lift-force
+  function: digitalmodel.subsea.on_bottom_stability.dnv_rp_f109:lift_force_per_meter
+  inputs: {rho_w_kg_m3: {value: 1025.0, unit: kg/m3}, D_outer_m: {value: 0.4039, unit: m}, U_m_s: {value: 1.0, unit: m/s}, C_L: 0.9}
+  expected: {value: 186.298875, unit: N/m}
+  source: {type: hand_calculation, basis: "quadratic lift"}
+  hand_calc: "0.5 x 1025 x 0.9 x 0.4039 x 1.0 = 186.2989 N/m"
+
+- id: f109-current-at-height
+  function: digitalmodel.subsea.on_bottom_stability.dnv_rp_f109:transverse_current_at_height
+  inputs: {V_ref_m_s: {value: 1.0, unit: m/s}, height_m: {value: 0.2, unit: m}, reference_height_m: {value: 3.0, unit: m},
+           roughness_m: {value: 1.0e-5, unit: m}, heading_rad: {value: 1.5707963267948966, unit: rad}}
+  expected: {value: 0.7852757631, unit: m/s}
+  source: {type: hand_calculation, basis: "DNV-RP-F109 (Oct 2010) Sec. 3.4.2 Eq. 3.2 logarithmic profile"}
+  hand_calc: "V(z) = V(z_r) sin(theta) ln(z/z0 + 1)/ln(z_r/z0 + 1) = ln(20001)/ln(300001) = 0.785276 m/s"
+
+- id: f109-diameter-mean-current
+  function: digitalmodel.subsea.on_bottom_stability.dnv_rp_f109:diameter_mean_current
+  inputs: {V_ref_m_s: {value: 1.0, unit: m/s}, D_outer_m: {value: 0.4039, unit: m}, reference_height_m: {value: 3.0, unit: m},
+           roughness_m: {value: 1.0e-5, unit: m}, heading_rad: {value: 1.0471975511965976, unit: rad}}
+  expected: {value: 0.6596799805, unit: m/s}
+  source: {type: hand_calculation, basis: "DNV-RP-F109 (Oct 2010) Sec. 3.4.2 Eq. 3.3"}
+  hand_calc: "V_c = V(z_r) sin 60 deg [(1 + z0/D) ln(D/z0 + 1) - 1]/ln(z_r/z0 + 1) = 0.659680 m/s"
+
+- id: f109-load-reduction
+  function: digitalmodel.subsea.on_bottom_stability.dnv_rp_f109:load_reduction_factor
+  inputs: {permeability: 0.7, penetration: 0.9, trench: 1.0}
+  expected: {value: 0.63, unit: "-"}
+  source: {type: hand_calculation, basis: "DNV-RP-F109 (Oct 2010) Sec. 3.4.5 Eq. 3.17 product of reductions"}
+  hand_calc: "r_tot = 0.7 x 0.9 x 1.0 = 0.63"
+
+- id: f109-peak-horizontal-load
+  function: digitalmodel.subsea.on_bottom_stability.dnv_rp_f109:absolute_peak_loads
+  inputs: &peak_inputs
+    rho_w_kg_m3: {value: 1025.0, unit: kg/m3}
+    D_outer_m: {value: 0.4, unit: m}
+    U_extreme_m_s: {value: 1.5, unit: m/s}
+    T_extreme_s: {value: 12.0, unit: s}
+    V_extreme_m_s: {value: 0.5, unit: m/s}
+    C_H: 1.5
+    C_Z: 0.9
+    reduction_horizontal: 0.8
+    reduction_vertical: 0.7
+  output: horizontal_N_m
+  expected: {value: 984.0, unit: N/m}
+  source: {type: hand_calculation, basis: "DNV-RP-F109 (Oct 2010) Sec. 3.6.4 Eq. 3.40"}
+  hand_calc: "F_Y* = r 0.5 rho D C_Y* (U* + V*)^2 = 0.8 x 0.5 x 1025 x 0.4 x 1.5 x 2.0^2 = 984.0 N/m"
+
+- id: f109-peak-vertical-load
+  function: digitalmodel.subsea.on_bottom_stability.dnv_rp_f109:absolute_peak_loads
+  inputs: *peak_inputs
+  output: lift_N_m
+  expected: {value: 516.6, unit: N/m}
+  source: {type: hand_calculation, basis: "DNV-RP-F109 (Oct 2010) Sec. 3.6.4 Eq. 3.41"}
+  hand_calc: "F_Z* = 0.7 x 0.5 x 1025 x 0.4 x 0.9 x 2.0^2 = 516.6 N/m"
+
+- id: f109-peak-kc
+  function: digitalmodel.subsea.on_bottom_stability.dnv_rp_f109:absolute_peak_loads
+  inputs: *peak_inputs
+  output: KC_extreme
+  expected: {value: 45.0, unit: "-"}
+  source: {type: hand_calculation, basis: "DNV-RP-F109 (Oct 2010) Sec. 3.6.4 K* = U* T*/D"}
+  hand_calc: "K* = 1.5 x 12 / 0.4 = 45"
+
+- id: f109-low-kc-coefficient
+  function: digitalmodel.subsea.on_bottom_stability.dnv_rp_f109:low_kc_horizontal_coefficient
+  inputs: {KC_extreme: 2.0, KC_anchor: 2.5, C_H_anchor: 1.8}
+  expected: {value: 2.25, unit: "-"}
+  source: {type: hand_calculation, basis: "DNV-RP-F109 (Oct 2010) Sec. 3.6.4, C_Y* for K* < 2.5 scaled by 2.5/K*"}
+  hand_calc: "C_Y* = 1.8 x 2.5/2.0 = 2.25"
+
+- id: f109-absolute-stability-util
+  function: digitalmodel.subsea.on_bottom_stability.dnv_rp_f109:absolute_stability_check
+  inputs: &abs_inputs
+    W_s_N_m: {value: 1500.0, unit: N/m}
+    F_H_N_m: {value: 600.0, unit: N/m}
+    F_L_N_m: {value: 300.0, unit: N/m}
+    mu_soil: 0.6
+    gamma_SC: 1.1
+  output: utilisation
+  expected: {value: 0.9533333333, unit: "-"}
+  source: {type: hand_calculation, basis: "DNV-RP-F109 (Oct 2010) Sec. 3.6.2 Eqs. 3.38-3.39"}
+  hand_calc: |
+    lateral: gamma (F_Y* + mu F_Z*)/(mu w_s + F_R) = 1.1 (600 + 180)/(900) = 0.953333
+    vertical: gamma F_Z*/w_s = 330/1500 = 0.22; governing 0.953333
+
+- id: f109-required-weight
+  function: digitalmodel.subsea.on_bottom_stability.dnv_rp_f109:absolute_stability_margin
+  inputs: *abs_inputs
+  output: required_weight_N_m
+  expected: {value: 1430.0, unit: N/m}
+  source: {type: hand_calculation, basis: "DNV-RP-F109 (Oct 2010) Eqs. 3.38-3.39 solved for w_s"}
+  hand_calc: "max(1.1 x 780/0.6, 1.1 x 300) = max(1430, 330) = 1430 N/m"
+
+- id: obs-lateral-stability-util
+  function: digitalmodel.subsea.on_bottom_stability.simplified:lateral_stability_check
+  inputs: {submerged_weight_n_per_m: {value: 1500.0, unit: N/m}, horizontal_force_n_per_m: {value: 600.0, unit: N/m},
+           lift_force_n_per_m: {value: 300.0, unit: N/m}, friction_coefficient: 0.6, safety_factor: 1.1}
+  output: utilization
+  expected: {value: 0.9533333333, unit: "-"}
+  source: {type: hand_calculation, basis: "DNV-RP-F109 (Oct 2010) Eq. 3.38"}
+  hand_calc: "as f109-absolute-stability-util: 0.953333"
+
+- id: obs-lateral-stability-kn
+  function: digitalmodel.subsea.on_bottom_stability.simplified:check_lateral_stability
+  inputs: {submerged_weight_per_meter_kn: {value: 1.5, unit: kN/m}, horizontal_load_per_meter_kn: {value: 0.6, unit: kN/m},
+           lift_load_per_meter_kn: {value: 0.3, unit: kN/m}, friction_coeff: 0.6, safety_factor: 1.1}
+  output: required_weight_n_per_m
+  expected: {value: 1430.0, unit: N/m}
+  source: {type: hand_calculation, basis: "DNV-RP-F109 (Oct 2010) Eq. 3.38 solved for w_s"}
+  hand_calc: "1.1 (600 + 0.6 x 300)/0.6 = 1430 N/m"
+
+- id: obs-vertical-stability-kn
+  function: digitalmodel.subsea.on_bottom_stability.simplified:check_vertical_stability
+  inputs: {submerged_weight_per_meter_kn: {value: 1.5, unit: kN/m}, lift_load_per_meter_kn: {value: 0.3, unit: kN/m}, safety_factor: 1.1}
+  output: utilization
+  expected: {value: 0.22, unit: "-"}
+  source: {type: hand_calculation, basis: "DNV-RP-F109 (Oct 2010) Eq. 3.39"}
+  hand_calc: "gamma F_Z*/w_s = 1.1 x 0.3/1.5 = 0.22"

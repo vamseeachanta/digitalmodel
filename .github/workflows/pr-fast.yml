@@ -206,18 +206,17 @@ jobs:
 
       # Only for tests that read evidence at an earlier commit of main. --unshallow
       # needs the shallow checkout above; on a full one git refuses it.
+      # The CI image's clone has no blobs (a promisor remote with blob:none), and
+      # the evidence readers set GIT_NO_LAZY_FETCH=1, so there `git show HEAD:<file>`
+      # failed for every file the PR left unchanged. On that clone the blobs of main
+      # are fetched too: --refetch --no-filter, after the unshallow, because while
+      # the clone is still shallow the server leaves out blobs below the boundary.
       - name: Fetch the history of main
         if: steps.select.outputs.history == 'true'
-        # The CI image checkout is a blob-less partial clone: --unshallow alone adds
-        # no blobs, and the evidence readers never fetch lazily (GIT_NO_LAZY_FETCH).
-        # There --refetch with a filter no blob exceeds brings main's blobs too.
-        # tests/workflows/test_ci_image.py runs this step on an image checkout.
         run: |
-          if [ "$(git config --get remote.origin.promisor)" = true ]; then
-            git fetch --quiet --no-tags --unshallow --refetch --filter=blob:limit=1g \
-              origin +refs/heads/main:refs/remotes/origin/main
-          else
-            git fetch --quiet --no-tags --unshallow origin +refs/heads/main:refs/remotes/origin/main
+          git fetch --quiet --no-tags --unshallow origin +refs/heads/main:refs/remotes/origin/main
+          if [ "$(git config --get remote.origin.promisor || true)" = true ]; then
+            git fetch --quiet --no-tags --refetch --no-filter origin +refs/heads/main:refs/remotes/origin/main
           fi
 
       # Only for the test that formats source locators.
