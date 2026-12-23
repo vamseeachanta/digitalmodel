@@ -31,11 +31,11 @@ sand pile against a closed form, Euler-Bernoulli matching, and PISA.
 
 | # | Quantity (same input) | digitalmodel | openpile 1.0.3 | Reference | Which is right |
 |---|---|---|---|---|---|
-| 1 | API sand p-y, phi 30/35/39 deg, D 3 m, gamma' 10 kN/m3, k 33.93 MN/m3, z 1, 3, 6, 12, 20 m, static and cyclic | `lateral_soil_response` with C1..C3 from `reese_sand_coefficients(phi, 0.4)` | `py_curves.api_sand` | Hand calc phi 35 deg: C1 2.9704, C2 3.4192, C3 53.794; z 6 m: pu 1684.8 kN/m, A 1.4, A pu 2358.7 kN/m | Both equal to the hand value. Max difference 5e-8 of A pu (openpile float32) |
-| 2 | API soft clay p-y, Example 2-3 soil and monopile soil, z 0.5 to 30 m | `soft_clay_py` (exponent 1/3); API table | `py_curves.api_clay` (behind `API_clay`) | Matlock (1970): p/pu = 0.5 (y/y50)^(1/3); API RP 2GEO table 0.23, 0.33, 0.50, 0.72, 1.00 at y/y50 0.1, 0.3, 1, 3, 8 | pu identical at all depths. openpile codes exponent 0.33: 0.2339 and 0.7185 at 0.1 and 3 y50 against Matlock 0.2321 and 0.7211. Largest gap 0.7 % of pu. digitalmodel follows the published exponent |
-| 3 | Sand pile, Shen et al. (2023) D 3 m inputs without scour, 10 kN at head 3 m above mudline | Mudline 4.430e-5 m, head 6.722e-5 m | Mudline 4.494e-5 m (Euler-Bernoulli), +1.6 % more with Timoshenko | Matlock and Reese (1960) long pile, T 4.789 m, L/T 5.01: mudline 4.435e-5 m, head 6.729e-5 m | digitalmodel within 0.12 %. openpile +1.3 %: its 20-point linear sampling of tanh gives a first chord of 0.9855 k z |
-| 4 | Same pile, 1, 5, 10 MN | Head 6.751e-3, 3.692e-2, 9.116e-2 m; Mmax 6050, 31923, 70977 kN m | Head 6.807e-3, 3.707e-2, 9.131e-2 m; Mmax 6054, 31933, 70964 kN m | No published p-y response without scour | Agreement within 0.8 % (head) and 0.06 % (moment). The gap falls as the load rises (item 3 cause) |
-| 5 | Clay pile, Example 2-3 (Euler-Bernoulli) | 1.987 in, 138.0 kip-ft at 17.1 ft | 2.026 in, 136.4 kip-ft at 16.5 ft | Published figure readings: 2.0 to 2.1 in, about 137 kip-ft at 17 to 18 ft | Both within the figure-reading band |
+| 1 | API sand p-y, phi 30/35/39 deg, D 3 m, gamma' 10 kN/m3, k 33.93 MN/m3, z 1, 3, 6, 12, 20 m: 15 static and 15 cyclic curves; one more cyclic curve at phi 35 deg, z 6 m, k 16 MN/m3 | `lateral_soil_response` with C1..C3 from `reese_sand_coefficients(phi, 0.4)` | `py_curves.api_sand` | Hand calc phi 35 deg: C1 2.9704, C2 3.4192, C3 = 49.97946 + 3.81399 = 53.793 (Shen et al. 2023, eq. 2); z 6 m: pu 1684.8 kN/m (shallow; deep 9682.8 kN/m), static A 1.4, A pu 2358.7 kN/m; cyclic A 0.9, A pu 1516.3 kN/m | Both equal to the hand values, static and cyclic. Max difference under 1e-6 of A pu at all 31 curves (openpile float32) |
+| 2 | API soft clay p-y, Example 2-3 soil and monopile soil, z 0.5 to 30 m | `soft_clay_py` (exponent 1/3); API table | `py_curves.api_clay` (behind `API_clay`) | Matlock (1970): p/pu = 0.5 (y/y50)^(1/3); API RP 2GEO table 0.23, 0.33, 0.50, 0.72, 1.00 at y/y50 0.1, 0.3, 1, 3, 8 | pu identical at all depths. openpile codes exponent 0.33: 0.2339 and 0.7185 at 0.1 and 3 y50 against Matlock 0.2321 and 0.7211. Largest gap at the sampled points 0.26 % of pu (3 y50); analytic gap approaches 0.69 % just below 8 y50. Matlock's 1/3 rounds to every table entry; openpile's 0.3361 at 0.3 y50 rounds to 0.34, not 0.33. digitalmodel follows the published exponent |
+| 3 | Sand pile, Shen et al. (2023) D 3 m inputs without scour, 10 kN at head 3 m above mudline | Mudline 4.430e-5 m, head 6.722e-5 m | Mudline 4.494e-5 m (Euler-Bernoulli), +1.6 % more with Timoshenko | Matlock and Reese (1960) long pile, T 4.789 m, L/T 5.01: mudline 4.435e-5 m, head 6.729e-5 m | digitalmodel -0.12 %. openpile +1.3 %: its `Model` builds 15-point springs, so the first chord is tanh(4/14)/(4/14) = 0.9736 k z (2.6 % softer). The closed form with that softer n_h gives 4.500e-5 m (+1.46 %); openpile is -0.13 % from it |
+| 4 | Same pile, 1, 5, 10 MN | Head 6.751e-3, 3.692e-2, 9.116e-2 m; Mmax 6050, 31923, 70977 kN m | Head 6.807e-3, 3.707e-2, 9.131e-2 m; Mmax 6054, 31933, 70964 kN m | No published p-y response without scour | Head within 0.83 % (-0.83, -0.41, -0.17 %), moment within 0.056 % (-0.056, -0.031, +0.018 %), openpile as denominator. The head gap falls as the load rises (item 3 cause) |
+| 5 | Clay pile, Example 2-3 (Euler-Bernoulli) | 1.987 in, 138.0 kip-ft at 17.1 ft | 2.026 in, 136.4 kip-ft at 16.5 ft | Plot readings (Figure 2.3): 2.0 to 2.1 in, about 137 kip-ft at 17 to 18 ft | Neither lies wholly inside the plot readings: digitalmodel's deflection is 0.013 in below 2.0 in; openpile's peak depth is 0.5 ft above 17 ft. Both lie within this comparison's engineering tolerance: deflection and moment within 3 % of the readings (1.940 to 2.163 in; 132.9 to 141.1 kip-ft), peak depth within 1 ft (16 to 19 ft; openpile's 0.5 m nodes resolve depth to 0.82 ft) |
 | 6 | Clay monopile 8 m, 1 and 4 MN, API table form | Mudline 9.133e-3, 4.445e-2 m | 9.003e-3, 4.336e-2 m (Euler-Bernoulli) | Not published | +1.5 % and +2.5 %: openpile's 0.2339 and 0.3361 points are stiffer than the table's 0.23 and 0.33. Moments within 0.1 % |
 | 7 | PISA Cowden clay p-y, D 8 m, su 100 kPa, G0 50 MPa, z 1 to 30 m | Not implemented | `py_curves.cowden_clay` | Hand evaluation of the published conic (Byrne et al. 2020). At z/D 0.5, x = 0.1 x_u: p/(su D) 3.9806 | openpile equals the conic to 1e-4 at every point. Constants (x_u 241.4; k 10.6 - 1.650 z/D; n 0.9390 - 0.03345 z/D; y_u 10.7 - 7.101 exp(-0.3085 z/D)) are openpile's; conformance with the paper's table is not established |
 
@@ -46,12 +46,17 @@ published imperial units. Tests: `test_openpile_matched_cases.py`.
 
 - No error was found in digitalmodel's p-y or Winkler code. No issue was
   opened.
-- openpile `api_clay` uses the exponent 0.33 instead of 1/3, a deviation from
-  Matlock (1970) of at most 0.7 % of pu below 8 y50. It also jumps from 0.993 pu
-  to pu at 8 y50.
-- openpile `api_sand` samples the tanh backbone at 20 equal steps up to
-  4 A pu/(k z). The secant stiffness of the first step is 1.45 % below k z.
-  This softens small-load response by about 1.3 % (case 3).
+- openpile `api_clay` uses the exponent 0.33 instead of 1/3. At its sampled
+  points the deviation from Matlock (1970) is at most 0.26 % of pu (3 y50);
+  the analytic deviation approaches 0.69 % of pu just below 8 y50, where the
+  curve jumps from 0.993 pu to pu.
+- openpile samples the API sand tanh backbone at equal steps up to
+  4 A pu/(k z). Its `Model` requests 15 points (`construct.py`, `spring_dim`),
+  not the 20 that `py_curves.api_sand` returns on its own. The secant
+  stiffness of the first step is tanh(4/14)/(4/14) = 0.9736 of k z, 2.6 %
+  low. This raises small-load mudline deflection by 1.3 % against the closed
+  form (case 3). `test_openpile_model_builds_15_point_sand_springs` reads the
+  springs the model builds.
 - openpile defaults to Timoshenko elements. The existing adapter
   `openpile_lateral_head` passes a fixed 50 mm wall and Poisson ratio 0.2. Its
   shear deformation therefore belongs to a section the case does not define.
@@ -74,9 +79,16 @@ published imperial units. Tests: `test_openpile_matched_cases.py`.
    clay p-y, openpile agrees with digitalmodel within the bounds in Table 1.
    It replaces nothing, and digitalmodel is the closer of the two to the
    published and closed-form values (cases 2 and 3).
-3. **Do not adopt it as a runtime adapter.** GPL-3.0 bars importing it into
-   the MIT package. Its `numpy<2` and `numba` pins need a separate
-   interpreter. Its curves are float32, and two discretisation choices
+3. **Do not adopt it as a runtime adapter.** Running GPL libraries only in a
+   separate process is project policy (`crosscheck.py`, #5834), not a GPL
+   prohibition: GPL-3.0 permits running the program (section 2) and sets
+   conditions on conveying a covered combined work (section 5(c)). The policy
+   keeps the distributed MIT package free of those conditions. openpile 1.0.3
+   requires `numpy<2.0` and an unversioned `numba`. digitalmodel also requires
+   `numpy<2.0.0` today, so there is no NumPy conflict now; openpile's bound
+   would block the planned NumPy 2 migration (`pyproject.toml`, metocean
+   extra). The worker's `numba<0.60` is the worker's own constraint, not
+   openpile's. openpile's curves are float32, and two discretisation choices
    (cases 2 and 3) differ from the published forms.
 
 Not established: openpile's Dunkirk sand constants (depend on Dr and L/D)

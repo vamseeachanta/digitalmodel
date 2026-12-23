@@ -40,6 +40,7 @@ from __future__ import annotations
 
 import json
 import math
+import numbers
 import os
 import shlex
 import shutil
@@ -110,7 +111,9 @@ def run_gpl_worker(op: str, args: dict[str, Any], *, timeout_s: float = 900.0) -
 
 
 def _positive(name: str, value: float) -> float:
-    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) or value <= 0:
+    # numbers.Real admits NumPy scalars such as np.int32 and np.float32; bool and np.bool_ are refused.
+    if isinstance(value, bool) or not isinstance(value, numbers.Real) or not math.isfinite(value) \
+            or value <= 0:
         raise ValueError(f"{name} must be finite and positive")
     return float(value)
 
@@ -270,11 +273,18 @@ def _element_type(element_type: str) -> None:
 
 
 def _head_result(out: dict[str, Any], top: float) -> LateralHeadResult:
+    missing = [key for key in ("elevation_m", "deflection_m", "moment_elevation_m", "moment_kn_m")
+               if not out.get(key)]
+    if missing:
+        raise RuntimeError(f"openpile result lacks {', '.join(missing)}")
     deflection, elevation = out["deflection_m"], out["elevation_m"]
-    if not deflection or not all(math.isfinite(v) for v in deflection):
+    if not all(math.isfinite(v) for v in deflection):
         raise RuntimeError("openpile did not converge")
-    mudline = min(range(len(elevation)), key=lambda i: abs(elevation[i]))
     moments = out["moment_kn_m"]
+    if len(elevation) != len(deflection) or len(moments) != len(out["moment_elevation_m"]) \
+            or not all(math.isfinite(v) for v in [*elevation, *moments, *out["moment_elevation_m"]]):
+        raise RuntimeError("openpile result columns are uneven or not finite")
+    mudline = min(range(len(elevation)), key=lambda i: abs(elevation[i]))
     peak = max(range(len(moments)), key=lambda i: abs(moments[i]))
     return LateralHeadResult(
         "openpile", float(deflection[0]), float(deflection[mudline]),
@@ -370,21 +380,40 @@ def openpile_sand_head(case: MonopileScourCase, lateral_load_kn: float, *, wall_
     Compare with ``monopile_scour_lateral.solve_head_load``; both use
     Euler-Bernoulli beams when ``element_type="EulerBernoulli"``.
     """
+    load = _positive("lateral_load_kn", lateral_load_kn)
+    args = _sand_model_args(case, wall_m, coarseness, element_type)
+    out = run_gpl_worker("openpile_sand_head", {**args, "lateral_load_kn": load})
+    return _head_result(out, args["top_m"])
+
+
+def openpile_sand_springs(case: MonopileScourCase, *, wall_m: float, coarseness: float = 0.5) -> dict[str, Any]:
+    """The p-y springs openpile's ``Model`` builds for ``openpile_sand_head``.
+
+    openpile 1.0.3 ``Model`` asks every soil model for 15 spring points, not
+    the 20 that ``py_curves.api_sand`` returns when called on its own. Returns
+    ``points`` (the count), ``depth_m`` and ``first_chord_over_kz``: the
+    secant p1/y1 of the first spring segment divided by k z at each element
+    bottom below the mudline. With n points the backbone is sampled at
+    y = 0 .. 4 A pu/(k z), so this ratio is tanh(4/(n-1))/(4/(n-1)).
+    """
+    return run_gpl_worker("openpile_sand_springs", _sand_model_args(case, wall_m, coarseness, "EulerBernoulli"))
+
+
+def _sand_model_args(case: MonopileScourCase, wall_m: float, coarseness: float,
+                     element_type: str) -> dict[str, Any]:
     _element_type(element_type)
     if case.scour_depth_m != 0:
         raise ValueError("openpile_sand_head models no scour; scour_depth_m must be 0")
-    load = _positive("lateral_load_kn", lateral_load_kn)
     wall = _positive("wall_m", wall_m)
     if case.diameter_m <= 2 * wall:
         raise ValueError("diameter_m must exceed twice wall_m")
     top, bottom = round(case.head_above_mudline_m, 3), -round(case.embedded_length_m, 3)
-    out = run_gpl_worker("openpile_sand_head", {
+    return {
         "diameter_m": case.diameter_m, "wall_m": wall, "top_m": top, "bottom_m": bottom,
         "ei_kn_m2": case.ei_kn_m2, "total_unit_weight_kn_m3": case.effective_unit_weight_kn_m3 + 10.0,
         "phi_deg": case.friction_angle_deg, "k_kn_m3": case.subgrade_modulus_kn_m3,
-        "lateral_load_kn": load, "coarseness": coarseness, "element_type": element_type,
-    })
-    return _head_result(out, top)
+        "coarseness": _positive("coarseness", coarseness), "element_type": element_type,
+    }
 
 
 def matlock_curve_difference(
@@ -497,5 +526,5 @@ __all__: Sequence[str] = (
     "API_CLAY_STATIC_TABLE", "RP2GEO_SAND_CLASSES", "GplWorkerUnavailable", "run_gpl_worker", "LateralCase", "LateralHeadResult", "ours_lateral_head",
     "openpile_lateral_head", "py_spring_table", "matlock_curve_difference", "AxialResult", "axial_clay",
     "axial_sand", "relative_difference", "API_SAND_K0", "api_sand_curve_difference",
-    "api_clay_curve_points", "openpile_pisa_curve", "openpile_sand_head",
+    "api_clay_curve_points", "openpile_pisa_curve", "openpile_sand_head", "openpile_sand_springs",
 )

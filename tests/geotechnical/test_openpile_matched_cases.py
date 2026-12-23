@@ -69,37 +69,52 @@ def test_reese_sand_coefficients_hand_calculation_phi_35():
     # alpha = 17.5 deg, beta = 62.5 deg, Ka = tan^2(27.5 deg) = 0.27099, K0 = 0.4.
     # tan(beta) = 1.92098, tan(beta - phi) = tan(27.5 deg) = 0.52057.
     # C2 = 1.92098/0.52057 - 0.27099 = 3.4192
-    # C3 = 0.27099 (1.92098^8 - 1) + 0.4 tan(35 deg) 1.92098^4 = 46.2425 + 3.8166 = 53.794 (rounded)
+    # C3 = Ka (tan^8 beta - 1) + K0 tan(phi) tan^4 beta (Shen et al. 2023, eq. 2)
+    #    = 0.27099 (185.43282 - 1) + 0.4 (0.70021) 13.61737 = 49.97946 + 3.81399 = 53.79345
     tb, tbp, ka = math.tan(math.radians(62.5)), math.tan(math.radians(27.5)), math.tan(math.radians(27.5)) ** 2
     assert ka == pytest.approx(0.27099, abs=1e-5)
+    assert (tb**4, tb**8) == pytest.approx((13.61737, 185.43282), abs=1e-5)
+    assert ka * (tb**8 - 1) == pytest.approx(49.97946, abs=1e-5)
+    assert 0.4 * math.tan(math.radians(35)) * tb**4 == pytest.approx(3.81399, abs=1e-5)
     c1, c2, c3 = reese_sand_coefficients(35.0, 0.4)
     assert c2 == pytest.approx(tb / tbp - ka) == pytest.approx(3.4192, abs=1e-4)
-    assert c3 == pytest.approx(53.794, abs=1e-3)
+    assert c3 == pytest.approx(49.97946 + 3.81399, abs=1e-5) == pytest.approx(53.793, abs=1e-3)
     assert c1 == pytest.approx(2.9704, abs=1e-4)
 
 
 def test_api_sand_ultimate_hand_calculation():
     # phi 35 deg, D 3 m, gamma' 10 kN/m3, z 6 m: sigma'v = 60 kPa.
-    # shallow (2.9704*6 + 3.4192*3)*60 = 1684.8 kN/m; deep 53.794*3*60 = 9682.9 kN/m.
-    # A = max(3 - 0.8*6/3, 0.9) = 1.4, so A pu = 2358.7 kN/m.
+    # shallow (2.970448*6 + 3.419182*3)*60 = 1684.814 kN/m; deep 53.793453*3*60 = 9682.822 kN/m,
+    # so the shallow branch governs. Static A = max(3 - 0.8*6/3, 0.9) = 1.4, A pu = 2358.740 kN/m.
+    # Cyclic A = 0.9, A pu = 1516.333 kN/m.
     c1, c2, c3 = reese_sand_coefficients(35.0, 0.4)
+    assert (c1 * 6 + c2 * 3) * 60 == pytest.approx(1684.814, abs=1e-3)
+    assert c3 * 3 * 60 == pytest.approx(9682.822, abs=1e-3)
     point = SandPoint(6.0, 3.0, 10_000.0, c1, c2, c3, 33_930_892.0)
     far = sand_resistance_n_per_m(point, 10.0, cyclic=False) / 1000
-    assert far == pytest.approx(1.4 * 1684.8, rel=2e-4)
+    assert far == pytest.approx(2358.740, abs=1e-3)
+    far_cyclic = sand_resistance_n_per_m(point, 10.0, cyclic=True) / 1000
+    assert far_cyclic == pytest.approx(1516.333, abs=1e-3)
 
 
+@pytest.mark.parametrize("cyclic", [False, True], ids=["static", "cyclic"])
 @pytest.mark.parametrize("friction_angle_deg", [30.0, 35.0, 39.0])
 @pytest.mark.parametrize("depth_m", [1.0, 3.0, 6.0, 12.0, 20.0])
-def test_api_sand_springs_match_openpile(gpl, friction_angle_deg, depth_m):
+def test_api_sand_springs_match_openpile(gpl, friction_angle_deg, depth_m, cyclic):
+    # Same grid (3 angles x 5 depths, k = 33,930.892 kN/m3) for static and cyclic curves.
     out = crosscheck.api_sand_curve_difference(
         friction_angle_deg=friction_angle_deg, effective_unit_weight_kn_m3=10.0, depth_m=depth_m,
-        diameter_m=3.0, subgrade_modulus_kn_m3=33_930.892)
+        diameter_m=3.0, subgrade_modulus_kn_m3=33_930.892, cyclic=cyclic)
     # openpile returns p in float32: about 1e-7 relative.
     assert out["max_relative"] < 1e-6
     assert max(out["openpile_kn_m"]) == pytest.approx(out["a_pu_kn_m"] * math.tanh(4), rel=1e-5)
+    if (friction_angle_deg, depth_m) == (35.0, 6.0):
+        # Hand values above: static A pu 2358.740 kN/m, cyclic A pu 1516.333 kN/m.
+        assert out["a_pu_kn_m"] == pytest.approx(1516.333 if cyclic else 2358.740, abs=1e-3)
 
 
 def test_api_sand_cyclic_springs_match_openpile(gpl):
+    # A second cyclic case at a lower modulus, k = 16,000 kN/m3.
     out = crosscheck.api_sand_curve_difference(
         friction_angle_deg=35.0, effective_unit_weight_kn_m3=10.0, depth_m=6.0, diameter_m=3.0,
         subgrade_modulus_kn_m3=16_000.0, cyclic=True)
@@ -122,14 +137,20 @@ def test_api_clay_springs_against_openpile(gpl, case, depth_m):
     assert out["y_over_y50"] == pytest.approx([0, 0.1, 0.3, 1, 3, 8], abs=1e-5)
     op, matlock, table = out["openpile_p_over_pu"], out["matlock_p_over_pu"], out["api_table_p_over_pu"]
     # openpile codes 0.5 (y/y50)**0.33; Matlock (1970) is 0.5 (y/y50)**(1/3).
-    # Hand values: 0.5*0.1**0.33 = 0.23387, 0.5*3**0.33 = 0.71849 against
-    # 0.23208 and 0.72112. Below 8 y50 the difference stays under 0.7 % of pu.
+    # Hand values: 0.5*0.1**0.33 = 0.233868, 0.5*3**0.33 = 0.718489 against
+    # 0.232079 and 0.721125. At the sampled points the largest gap is
+    # 0.002636 pu (at 3 y50); the analytic gap approaches 0.6908 % of pu just
+    # below 8 y50, where float32 rounds 8 y50 up and openpile returns pu.
     assert op[1] == pytest.approx(0.5 * 0.1**0.33, abs=1e-5)
     assert op[4] == pytest.approx(0.5 * 3**0.33, abs=1e-5)
     assert matlock[1] == pytest.approx(0.5 * 0.1 ** (1 / 3), abs=1e-5)
-    assert max(abs(a - b) for a, b in zip(op, matlock)) < 0.007
-    # Both round to the API RP 2GEO table (0.23, 0.33, 0.50, 0.72, 1.00).
-    assert max(abs(a - b) for a, b in zip(op, table)) < 0.0062
+    assert max(abs(a - b) for a, b in zip(op, matlock)) == pytest.approx(0.002636, abs=2e-6)
+    # Matlock's 1/3 rounds to every API RP 2GEO table entry (0.23, 0.33, 0.50,
+    # 0.72, 1.00). openpile's 0.33 does not at 0.3 y50: 0.5*0.3**0.33 = 0.336062
+    # rounds to 0.34, 0.006062 above the table's 0.33.
+    assert all(round(m, 2) == t for m, t in zip(matlock[1:], table[1:]))
+    assert round(op[2], 2) == 0.34 and op[2] - table[2] == pytest.approx(0.006062, abs=1e-5)
+    assert max(abs(a - b) for a, b in zip(op, table)) == pytest.approx(0.006062, abs=1e-5)
 
 
 # --- 3. Laterally loaded piles --------------------------------------------------
@@ -164,11 +185,31 @@ def test_sand_pile_small_load_openpile_against_closed_form(gpl):
                                        load * case.head_above_mudline_m)
     eb = crosscheck.openpile_sand_head(case, load, wall_m=0.04)
     timo = crosscheck.openpile_sand_head(case, load, wall_m=0.04, element_type="Timoshenko")
-    # openpile samples tanh at 20 equal steps to 4 A pu/(k z); its first chord
-    # is tanh(4/19)/(4/19) = 0.9855 of k z, so it is about 1.3 % softer than
-    # the closed form. Timoshenko elements (its default) add about 1.6 %.
-    assert relative_difference(eb.mudline_deflection_m, y0) == pytest.approx(0.013, abs=0.004)
+    # openpile's Model builds 15-point springs from 0 to 4 A pu/(k z) (see the
+    # spring test below); the first chord is tanh(4/14)/(4/14) = 0.973649 of
+    # k z, a 2.635 % stiffness loss. The closed form with n_h scaled by
+    # 0.973649 gives 4.500e-5 m, +1.456 % (y0 ~ 0.7055 n_h^-0.6 + 0.2945 n_h^-0.4
+    # here). openpile gives 4.494e-5 m: +1.325 % on the closed form and
+    # -0.13 % on the softened one, the same mesh offset as digitalmodel's
+    # -0.12 %. Timoshenko elements (its default) add about 1.6 %.
+    _, y0_soft, _ = matlock_reese_long_pile(case.ei_kn_m2, 0.973649 * case.subgrade_modulus_kn_m3, load,
+                                            load * case.head_above_mudline_m)
+    assert relative_difference(y0_soft, y0) == pytest.approx(0.01456, abs=5e-5)
+    assert relative_difference(eb.mudline_deflection_m, y0) == pytest.approx(0.01325, abs=0.001)
+    assert relative_difference(eb.mudline_deflection_m, y0_soft) == pytest.approx(-0.0013, abs=0.001)
     assert relative_difference(timo.mudline_deflection_m, eb.mudline_deflection_m) == pytest.approx(0.016, abs=0.006)
+
+
+def test_openpile_model_builds_15_point_sand_springs(gpl):
+    # openpile 1.0.3 Model requests 15 spring points (construct.py, spring_dim),
+    # not api_sand's standalone default of 20: first chord tanh(4/14)/(4/14)
+    # = 0.973649 of k z, not tanh(4/19)/(4/19) = 0.985484.
+    out = crosscheck.openpile_sand_springs(SHEN_D3, wall_m=0.04)
+    assert out["points"] == 15
+    assert len(out["depth_m"]) > 10 and max(out["depth_m"]) == pytest.approx(24.0)
+    expected = math.tanh(4 / 14) / (4 / 14)
+    assert expected == pytest.approx(0.973649, abs=1e-6)
+    assert out["first_chord_over_kz"] == pytest.approx([expected] * len(out["depth_m"]), rel=1e-5)
 
 
 @pytest.mark.parametrize("load_kn", [1000.0, 5000.0, 10000.0])
@@ -188,11 +229,21 @@ def test_example_2_3_openpile_against_published_figure(gpl):
         effective_unit_weight_kn_m3=110 * pcf, eps50=0.02, j=0.5)
     ref = crosscheck.openpile_lateral_head(case, element_type="EulerBernoulli")
     ours = crosscheck.ours_lateral_head(case)
-    # FB-MultiPier vs LPILE Example 2-3, Figure 2.3 readings: 2.0 to 2.1 in,
-    # about 137 kip-ft about 17 to 18 ft below the head.
-    assert 1.85 <= ref.head_deflection_m / INCH <= 2.25
-    assert ref.max_moment_kn_m / KIP / FT == pytest.approx(137, rel=0.05)
-    # openpile 2.026 in, 136.4 kip-ft; digitalmodel (Matlock) 1.987 in, 138.0 kip-ft.
+    results = {name: (r.head_deflection_m / INCH, r.max_moment_kn_m / KIP / FT,
+                      r.max_moment_depth_below_head_m / FT) for name, r in (("openpile", ref), ("ours", ours))}
+    # Plot readings (Figure 2.3): 2.0 to 2.1 in, about 137 kip-ft, 17 to 18 ft below the head.
+    # openpile 2.026 in, 136.4 kip-ft at 16.48 ft: depth 0.52 ft above the reading band.
+    # digitalmodel 1.987 in, 138.0 kip-ft at 17.09 ft: deflection 0.013 in below the band.
+    assert 2.0 <= results["openpile"][0] <= 2.1 and not 17 <= results["openpile"][2] <= 18
+    assert not 2.0 <= results["ours"][0] <= 2.1 and 17 <= results["ours"][2] <= 18
+    # Engineering tolerance of this comparison, separate from the readings:
+    # deflection and moment within 3 % of the reading band (1.940 to 2.163 in;
+    # 132.89 to 141.11 kip-ft), peak depth within 1 ft of it (16 to 19 ft;
+    # openpile's 0.5 m nodes resolve the depth only to 0.82 ft).
+    for deflection_in, moment_kip_ft, depth_ft in results.values():
+        assert 2.0 * 0.97 <= deflection_in <= 2.1 * 1.03
+        assert 137 * 0.97 <= moment_kip_ft <= 137 * 1.03
+        assert 16.0 <= depth_ft <= 19.0
     assert relative_difference(ours.head_deflection_m, ref.head_deflection_m) == pytest.approx(0, abs=0.03)
     assert relative_difference(ours.max_moment_kn_m, ref.max_moment_kn_m) == pytest.approx(0, abs=0.02)
 
@@ -206,6 +257,76 @@ def test_openpile_sand_head_rejects_scour_and_thick_wall():
         crosscheck.openpile_sand_head(SHEN_D3, 100.0, wall_m=1.6)
     with pytest.raises(ValueError):
         crosscheck.openpile_sand_head(SHEN_D3, 100.0, wall_m=0.04, element_type="Shear")
+
+
+def _fake_worker(tmp_path, monkeypatch, reply):
+    log = tmp_path / "request.json"
+    script = tmp_path / "fake_worker.py"
+    script.write_text("import json, sys\n"
+                      f"open({str(log)!r}, 'w').write(sys.stdin.read())\n"
+                      f"sys.stdout.write({json.dumps(json.dumps(reply))})\n")
+    monkeypatch.setenv("DIGITALMODEL_GPL_PYTHON", f'"{sys.executable}"')
+    monkeypatch.setenv("DIGITALMODEL_GPL_WORKER", str(script))
+    return log
+
+
+HEAD_REPLY = {"elevation_m": [3.0, 0.0, -24.0], "deflection_m": [0.02, 0.01, 0.0],
+              "moment_elevation_m": [3.0, 0.0, -24.0], "moment_kn_m": [0, 300.0, 0]}
+
+
+@pytest.mark.parametrize("bad", [math.nan, math.inf, 0.0, -0.5, True, None, "0.5"])
+def test_openpile_sand_head_refuses_bad_coarseness_before_the_worker(tmp_path, monkeypatch, bad):
+    log = _fake_worker(tmp_path, monkeypatch, {"ok": True, "result": HEAD_REPLY})
+    with pytest.raises(ValueError, match="coarseness"):
+        crosscheck.openpile_sand_head(SHEN_D3, 100.0, wall_m=0.04, coarseness=bad)
+    with pytest.raises(ValueError, match="coarseness"):
+        crosscheck.openpile_sand_springs(SHEN_D3, wall_m=0.04, coarseness=bad)
+    assert not log.exists()
+
+
+def test_openpile_sand_head_accepts_numpy_scalars(tmp_path, monkeypatch):
+    np = pytest.importorskip("numpy")
+    log = _fake_worker(tmp_path, monkeypatch, {"ok": True, "result": HEAD_REPLY})
+    result = crosscheck.openpile_sand_head(SHEN_D3, np.int32(100), wall_m=np.float32(0.04),
+                                           coarseness=np.int64(1))
+    args = json.loads(log.read_text())["args"]
+    assert (args["lateral_load_kn"], args["coarseness"]) == (100.0, 1.0)
+    assert args["wall_m"] == pytest.approx(0.04)
+    assert result.head_deflection_m == 0.02
+    with pytest.raises(ValueError):
+        crosscheck.openpile_sand_head(SHEN_D3, np.float64("nan"), wall_m=0.04)
+    with pytest.raises(ValueError):
+        crosscheck.openpile_sand_head(SHEN_D3, 100.0, wall_m=np.bool_(True))
+
+
+@pytest.mark.parametrize("column", ["elevation_m", "deflection_m", "moment_elevation_m", "moment_kn_m"])
+def test_openpile_sand_head_refuses_missing_column(tmp_path, monkeypatch, column):
+    _fake_worker(tmp_path, monkeypatch, {"ok": True, "result": {**HEAD_REPLY, column: []}})
+    with pytest.raises(RuntimeError, match=column):
+        crosscheck.openpile_sand_head(SHEN_D3, 100.0, wall_m=0.04)
+    reply = {k: v for k, v in HEAD_REPLY.items() if k != column}
+    _fake_worker(tmp_path, monkeypatch, {"ok": True, "result": reply})
+    with pytest.raises(RuntimeError, match=column):
+        crosscheck.openpile_sand_head(SHEN_D3, 100.0, wall_m=0.04)
+
+
+@pytest.mark.parametrize("column", ["elevation_m", "deflection_m", "moment_elevation_m", "moment_kn_m"])
+def test_openpile_sand_head_refuses_nan_in_result(tmp_path, monkeypatch, column):
+    values = list(HEAD_REPLY[column])
+    values[1] = math.nan
+    _fake_worker(tmp_path, monkeypatch, {"ok": True, "result": {**HEAD_REPLY, column: values}})
+    with pytest.raises(RuntimeError):
+        crosscheck.openpile_sand_head(SHEN_D3, 100.0, wall_m=0.04)
+
+
+def test_openpile_sand_springs_request(tmp_path, monkeypatch):
+    reply = {"points": 15, "depth_m": [0.5], "first_chord_over_kz": [0.973649]}
+    log = _fake_worker(tmp_path, monkeypatch, {"ok": True, "result": reply})
+    assert crosscheck.openpile_sand_springs(SHEN_D3, wall_m=0.04) == reply
+    request = json.loads(log.read_text())
+    assert request["op"] == "openpile_sand_springs"
+    assert (request["args"]["element_type"], request["args"]["k_kn_m3"]) == (
+        "EulerBernoulli", pytest.approx(SHEN_D3.subgrade_modulus_kn_m3))
 
 
 def test_openpile_sand_head_request(tmp_path, monkeypatch):

@@ -26,6 +26,7 @@ Operations:
   function behind its ``API_clay`` model.
 - ``pisa_py``: openpile's PISA p-y curves (``cowden_clay``, ``dunkirk_sand``).
 - ``openpile_sand_head``: Winkler model with ``API_sand`` p-y curves.
+- ``openpile_sand_springs``: the p-y spring points that model builds.
 """
 
 from __future__ import annotations
@@ -137,7 +138,7 @@ def pisa_py(a: dict) -> dict:
     return {"y_m": [float(v) for v in y], "p_kn_m": [float(v) for v in p]}
 
 
-def openpile_sand_head(a: dict) -> dict:
+def _openpile_sand_model(a: dict):
     from openpile.construct import CircularPileSection, Layer, Model, Pile, SoilProfile
     from openpile.materials import PileMaterial
     from openpile.soilmodels import API_sand
@@ -153,8 +154,34 @@ def openpile_sand_head(a: dict) -> dict:
         Layer(name="sand", top=0, bottom=bottom, weight=a["total_unit_weight_kn_m3"],
               lateral_model=API_sand(phi=a["phi_deg"], kind="static",
                                      initial_subgrade_modulus=a["k_kn_m3"]))])
-    model = Model(name="crosscheck", pile=pile, soil=soil, coarseness=a["coarseness"],
-                  element_type=a.get("element_type", "Timoshenko"))
+    return Model(name="crosscheck", pile=pile, soil=soil, coarseness=a["coarseness"],
+                 element_type=a.get("element_type", "Timoshenko"))
+
+
+def openpile_sand_springs(a: dict) -> dict:
+    """The p-y springs the ``Model`` itself builds (not ``api_sand``'s default length).
+
+    openpile 1.0.3 ``Model`` stores them in ``_py_springs`` with shape
+    (elements, 2 element ends, 2 = (p, y), points). Returns the point count and,
+    at each element bottom below the mudline, the depth and the first chord
+    p1/y1 divided by k z.
+    """
+    model = _openpile_sand_model(a)
+    springs = model._py_springs
+    depths = model.soil_properties["zg_bottom [m]"].abs().to_numpy()
+    k = a["k_kn_m3"]
+    depth_m, ratio = [], []
+    for i, z in enumerate(depths):
+        p1, y1 = float(springs[i, 1, 0, 1]), float(springs[i, 1, 1, 1])
+        if z > 0 and y1 > 0:
+            depth_m.append(float(z))
+            ratio.append(p1 / y1 / (k * float(z)))
+    return {"points": int(springs.shape[-1]), "depth_m": depth_m, "first_chord_over_kz": ratio}
+
+
+def openpile_sand_head(a: dict) -> dict:
+    top, bottom = a["top_m"], a["bottom_m"]
+    model = _openpile_sand_model(a)
     model.set_support(elevation=bottom, Tz=True)
     model.set_pointload(elevation=top, Py=a["lateral_load_kn"])
     result = model.solve()
@@ -169,7 +196,7 @@ def openpile_sand_head(a: dict) -> dict:
 
 OPERATIONS = {f.__name__: f for f in (probe, openpile_lateral_head, matlock_1970,
                                       groundhog_clay, groundhog_sand, api_sand_py, api_clay_py,
-                                      pisa_py, openpile_sand_head)}
+                                      pisa_py, openpile_sand_head, openpile_sand_springs)}
 
 
 def main() -> int:
