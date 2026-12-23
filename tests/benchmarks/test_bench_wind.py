@@ -238,3 +238,67 @@ def test_sail_force_rotation_is_not_credited_to_circ896():
     case = next(c for c in CASES if c["id"] == "propulsion-sail-forces-60deg")
     assert case["source"]["type"] == "hand_calculation"
     assert "not an MEPC.1/Circ.896 result" in case["source"]["ref"]
+
+
+# Review round 3, point 1: a setup error (constructor or input) shall never be
+# credited as the refusal a ``raises`` case expects, nor reach a known-gap xfail
+# as an AssertionError. Both the in-process path and the child path are checked.
+_SETUP_PROBES = [
+    # FroyaTypeModel.from_mapping raises for missing coefficients: no instance exists.
+    ("empty-coefficients", lambda c: c["instance"]["args"].__setitem__(1, {})),
+    # A register entry that does not exist: KeyError while building the inputs.
+    ("absent-register-item",
+     lambda c: c["instance"]["args"].__setitem__(1, {"item": "absent", "of": {}})),
+]
+
+
+def _froya_nan_case(edit, timeout):
+    import copy
+
+    case = copy.deepcopy(next(c for c in CASES if c["id"] == "averaging-froya-convert-nan-refused"))
+    edit(case)
+    if timeout:
+        case["timeout_s"] = 60
+    else:
+        case.pop("timeout_s", None)
+    return case
+
+
+@pytest.mark.parametrize("timeout", [False, True], ids=["in-process", "child"])
+@pytest.mark.parametrize("name, edit", _SETUP_PROBES, ids=[p[0] for p in _SETUP_PROBES])
+def test_setup_error_is_a_harness_error_not_a_refusal(name, edit, timeout):
+    case = _froya_nan_case(edit, timeout)
+    if timeout:
+        result = run.run_case(case)
+    else:
+        with pytest.raises(run.HarnessError):
+            run.run_case(case)
+        (result,) = run.run([case])
+    assert not result["passes"], result
+    assert result.get("harness_error") is True, result
+    assert "before the call" in result["error"]
+    with pytest.raises(run.HarnessError):
+        _check_result(result)
+
+
+def test_setup_error_in_a_value_case_is_a_harness_error():
+    case = {"id": "probe", "function": "math:sqrt", "call": "math:sqrt",
+            "args": [{"item": "absent", "of": {}}], "kwargs": {},
+            "expected": {"x": 2.0}, "units": {"x": "-"}}
+    with pytest.raises(run.HarnessError):
+        run.run_case(case)
+    case["timeout_s"] = 60
+    assert run.run_case(case).get("harness_error") is True
+
+
+@pytest.mark.parametrize("value", [float("nan"), "int32"], ids=["nan", "numpy-int32"])
+def test_call_errors_stay_case_results(value):
+    """The call's own exception is still a case result, not a harness error."""
+    arg = {"np": "int32", "value": -4} if value == "int32" else value
+    case = {"id": "probe", "function": "math:sqrt", "call": "math:sqrt",
+            "args": [arg], "kwargs": {}, "raises": "ValueError", "units": {}}
+    result = run.run_case(case)
+    if value == "int32":  # sqrt(-4) raises ValueError from the call itself
+        assert result["passes"] and not result.get("harness_error")
+    else:  # sqrt(nan) returns nan: the refusal is missing, a case failure
+        assert not result["passes"] and not result.get("harness_error")

@@ -43,6 +43,9 @@ Additions for the wind cases (the hydrodynamics format is otherwise unchanged):
   no ``fork`` needed) and fails if it gives no result within that time (a call
   that never returns is a finding too). A child that ends without a result is
   reported as a harness error (``harness_error: True``), not as a case failure.
+  So is a case whose callable or inputs cannot be built (``HarnessError``):
+  the callable and every input are built before the call, and only the call
+  itself can raise the expected exception of a ``raises`` case.
 * ``assumed: true``: the expected value could not be confirmed from two sources.
   The case runs and is reported, but it is kept out of the pass count.
 """
@@ -210,6 +213,15 @@ class HarnessError(RuntimeError):
     """The benchmark harness, not the code under test, failed to run a case."""
 
 
+def _error_result(case: dict, exc: Exception) -> dict:
+    """Result for an exception; a HarnessError is flagged, not counted as a case finding."""
+    result = {"id": case["id"], "passes": False, "rows": [],
+              "error": f"{type(exc).__name__}: {exc}"}
+    if isinstance(exc, HarnessError):
+        result["harness_error"] = True
+    return result
+
+
 def _child_main() -> int:
     """Child entry point: read a pickled case on stdin, write a pickled result on stdout.
 
@@ -225,8 +237,7 @@ def _child_main() -> int:
     try:
         result = _run_case(case)
     except Exception as exc:  # a crash of the call is a failing case, as in run()
-        result = {"id": case["id"], "passes": False, "rows": [],
-                  "error": f"{type(exc).__name__}: {exc}"}
+        result = _error_result(case, exc)
     out.write(pickle.dumps(result))
     out.flush()
     return 0
@@ -271,8 +282,9 @@ def _run_case(case: dict) -> dict:
         _no_numeric_strings(case.get(key), key)
     if "raises" in case:
         wanted = _exception_type(case["raises"])
+        invoke = _prepare(case)  # setup errors raise HarnessError, never the expected one
         try:
-            returned = _call(case)
+            returned = invoke()
         except wanted as exc:
             return {"id": case["id"], "passes": True, "rows": [
                 {"output": "raises", "expected": case["raises"], "actual": type(exc).__name__,
@@ -289,7 +301,7 @@ def _run_case(case: dict) -> dict:
         result = fn(dict(case["inputs"]))
         outputs = {name: result[name] for name in case["expected"]}
     else:
-        result = _call(case)
+        result = _prepare(case)()
         paths = case.get("outputs", {})
         outputs = {name: _extract(result, paths.get(name, name if paths else ""))
                    for name in case["expected"]}
@@ -301,18 +313,39 @@ def _run_case(case: dict) -> dict:
     return {"id": case["id"], "passes": all(r["passes"] for r in rows), "rows": rows}
 
 
-def _call(case: dict) -> Any:
-    target = case["call"]
-    if "instance" in case:
-        _module, _, attr = target.partition(":")
-        _cls, _, member = attr.rpartition(".")
-        obj = getattr(_build(case["instance"]), member)
-        return obj(*[_build(v) for v in case.get("args", [])],
-                   **{k: _build(v) for k, v in case.get("kwargs", {}).items()}) \
-            if callable(obj) else obj
-    func = _resolve(target)
-    return func(*[_build(v) for v in case.get("args", [])],
-                **{k: _build(v) for k, v in case.get("kwargs", {}).items()})
+def _prepare(case: dict) -> Callable[[], Any]:
+    """Resolve the callable and build every input; return the call, not yet made.
+
+    Anything that fails here (an import, a constructor, a missing register
+    entry, a bad attribute) is a fault of the case or the harness, not a
+    result of the call under test, so it is raised as ``HarnessError``. A
+    ``raises`` case can then only be credited by the call itself.
+    """
+    try:
+        target = case["call"]
+        args = [_build(v) for v in case.get("args", [])]
+        kwargs = {k: _build(v) for k, v in case.get("kwargs", {}).items()}
+        if "instance" in case:
+            _module, _, attr = target.partition(":")
+            _cls, _, member = attr.rpartition(".")
+            obj = _build(case["instance"])
+            if isinstance(getattr(type(obj), member, None), property):
+                if args or kwargs:
+                    raise TypeError(f"{member!r} is a property; it takes no inputs")
+                return lambda: getattr(obj, member)  # reading the property is the call
+            func = getattr(obj, member)
+        else:
+            func = _resolve(target)
+        if not callable(func):
+            if args or kwargs:
+                raise TypeError(f"{target!r} is not callable; it takes no inputs")
+            return lambda: func
+    except HarnessError:
+        raise
+    except Exception as exc:
+        raise HarnessError(f"setup of case {case.get('id')!r} failed before the call: "
+                           f"{type(exc).__name__}: {exc}") from exc
+    return lambda: func(*args, **kwargs)
 
 
 def load_cases(path: Path = DEFAULT_CASES) -> list[dict]:
@@ -331,8 +364,7 @@ def run(cases: list[dict]) -> list[dict]:
         try:
             result = run_case(case)
         except Exception as exc:  # a crash is a failing case, reported with its error
-            result = {"id": case["id"], "passes": False, "rows": [],
-                      "error": f"{type(exc).__name__}: {exc}"}
+            result = _error_result(case, exc)
         result["assumed"] = bool(case.get("assumed"))
         results.append(result)
     return results
