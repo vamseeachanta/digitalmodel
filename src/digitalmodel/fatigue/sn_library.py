@@ -56,7 +56,8 @@ References
 import math
 from enum import Enum
 from pathlib import Path
-from typing import Dict, List, Optional, Union
+from types import MappingProxyType
+from typing import Dict, List, Mapping, Optional, Union
 
 import numpy as np
 from pydantic import BaseModel, Field
@@ -1206,6 +1207,11 @@ _ALL_BUILDERS = [
 # Module-level cache
 _CURVE_LIST: Optional[List[SNCurveRecord]] = None
 _CURVE_DICT: Optional[Dict[str, SNCurveRecord]] = None
+#: Withdrawn curve id -> refusal text, read-only and built at load time from
+#: the builders' output. It is held apart from the records, which
+#: :func:`search_curves` and :func:`get_catalog` hand to callers, so editing a
+#: returned record cannot lift a withdrawal (#5898 review).
+_WITHDRAWN: Mapping[str, str] = MappingProxyType({})
 
 
 #: Publication and locator per standard, as stated by each builder above,
@@ -1241,7 +1247,7 @@ SOURCE_LOCATOR_NOT_RECORDED = frozenset({"HSE OTH 92 390"})
 
 def _ensure_loaded() -> None:
     """Lazy-load all curves on first access."""
-    global _CURVE_LIST, _CURVE_DICT
+    global _CURVE_LIST, _CURVE_DICT, _WITHDRAWN
     if _CURVE_LIST is not None:
         return
     curves: List[SNCurveRecord] = []
@@ -1250,6 +1256,9 @@ def _ensure_loaded() -> None:
     for c in curves:
         if not c.source:
             c.source = _STANDARD_SOURCES[c.standard]
+    _WITHDRAWN = MappingProxyType(
+        {c.curve_id: str(c.unconfirmed) for c in curves if c.unconfirmed}
+    )
     _CURVE_LIST = curves
     _CURVE_DICT = {c.curve_id: c for c in curves}
 
@@ -1288,17 +1297,19 @@ def require_confirmed_curve(curve_id: str, unconfirmed: Optional[str] = None) ->
     row exported through :func:`summary_table`, ``model_dump()`` or
     :class:`~digitalmodel.fatigue.sn_library_api.SNCurve` can lose the
     ``unconfirmed`` field. A curve checked against a held source runs when
-    it is given its own ``curve_id`` (#5886 review, #5621).
+    it is given its own ``curve_id`` (#5886 review, #5621). The id check
+    reads the read-only :data:`_WITHDRAWN` mapping, not the stored records,
+    so editing a record returned by :func:`search_curves` cannot lift it
+    (#5898 review).
     """
     if unconfirmed:
         raise UnconfirmedSNCurveError(f"{curve_id}: {unconfirmed}")
     _ensure_loaded()
-    assert _CURVE_DICT is not None
-    library = _CURVE_DICT.get(curve_id)
-    if library is not None and library.unconfirmed:
+    reason = _WITHDRAWN.get(curve_id)
+    if reason is not None:
         raise UnconfirmedSNCurveError(
             f"{curve_id}: withdrawn library curve id; give a curve checked "
-            f"against a held source its own curve_id. {library.unconfirmed}"
+            f"against a held source its own curve_id. {reason}"
         )
 
 
@@ -1329,6 +1340,9 @@ def get_library_curve(curve_id: str) -> SNCurveRecord:
             f"Unknown curve_id '{curve_id}'. Use get_catalog() to list available curves."
         )
     record = _CURVE_DICT[curve_id]
+    # Check the requested id as well as the record, so a returned record
+    # whose curve_id or unconfirmed field was edited still refuses.
+    require_confirmed_curve(curve_id)
     record.require_confirmed()
     return record
 
