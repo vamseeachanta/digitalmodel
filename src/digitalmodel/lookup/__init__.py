@@ -10,6 +10,9 @@ declared invariants and names the cells that break them.
 The worked examples are :mod:`digitalmodel.lookup.f101` (DNV-RP-F101 Part A
 single longitudinal defect) and :mod:`digitalmodel.lookup.f101_collapse`
 (DNV-ST-F101 system collapse, propagation buckling and combined loading).
+:class:`Surrogate` wraps a table output as a function for
+:mod:`digitalmodel.common.optimize`; :func:`solve_with_surrogate` searches on
+the table and confirms on the direct calculation.
 """
 
 from digitalmodel.lookup.invariants import (
@@ -23,6 +26,7 @@ from digitalmodel.lookup.invariants import (
     Violation,
     check,
 )
+from digitalmodel.lookup.surrogate import Surrogate, SurrogateSolve, solve_with_surrogate
 from digitalmodel.lookup.table import LookupResult, Table, lookup, read_csv, save, spread, sweep
 
 __all__ = [
@@ -34,12 +38,15 @@ __all__ = [
     "NoNaN",
     "NotAbove",
     "RowRule",
+    "Surrogate",
+    "SurrogateSolve",
     "Table",
     "Violation",
     "check",
     "lookup",
     "read_csv",
     "save",
+    "solve_with_surrogate",
     "spread",
     "sweep",
 ]
