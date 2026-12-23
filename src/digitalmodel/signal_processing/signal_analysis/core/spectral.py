@@ -22,9 +22,10 @@ def _restore_legacy_nyquist_row(spectrum: pd.DataFrame) -> pd.DataFrame:
     kept the Nyquist coefficient in ``attrs['nyquist_coefficient']``. The
     current layout holds it as row N/2 at fs/2, scaled by 1/N (not doubled).
     An older FFT 'psd' column held power; it becomes power / fs, the density
-    per Hz, with fs = 2 * nyquist_frequency. Existing rows keep their stored
-    scaling: frames saved before #6115 doubled DC, later ones did not, and
-    the frame does not record which. Any other frame is returned as an unchanged copy.
+    per Hz, with fs = 2 * nyquist_frequency. Older frames may have doubled
+    DC (scaled it by 2/N), so when 'fft_complex' is present the DC magnitude
+    and power are recomputed as |X[0]|/N and |X[0]|**2/N, which is right for
+    either stored convention. Any other frame is returned as an unchanged copy.
     """
     restored = spectrum.copy()
     attrs = spectrum.attrs
@@ -51,6 +52,12 @@ def _restore_legacy_nyquist_row(spectrum: pd.DataFrame) -> pd.DataFrame:
         else:
             row[column] = np.nan
     restored = pd.concat([restored, pd.DataFrame([row])], ignore_index=True)
+    if 'fft_complex' in restored.columns and len(spectrum) > 0:
+        dc = abs(complex(restored['fft_complex'].iloc[0]))
+        if 'magnitude' in restored.columns:
+            restored.loc[0, 'magnitude'] = dc / n
+        if 'power' in restored.columns:
+            restored.loc[0, 'power'] = dc ** 2 / n
     if 'psd' in restored.columns and 'power' in restored.columns:
         # Older FFT PSD frames copied power into 'psd'. The density per Hz is
         # power / fs (see compute_psd), with fs = 2 * nyquist_frequency.

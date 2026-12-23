@@ -20,7 +20,7 @@ fatigue designs.
 |---|---|---|
 | 0 | 2026-10-22 | Added synthetic hand calculations and executable checks to expose numerical and interface gaps. |
 | 1 | 2026-10-26 | Documented the inverse FFT plan and attribute-retention limit alongside its analytic checks. |
-| 2 | 2026-12-23 | Issue 6002: the Nyquist bin became a visible row; DC and Nyquist are no longer doubled; FFT PSD is power divided by the sample rate; older frames with the coefficient in attributes have the row restored before filtering or inversion. |
+| 2 | 2026-12-23 | Issue 6002: the Nyquist bin became a visible row; DC and Nyquist are no longer doubled; FFT PSD is power divided by the sample rate; older frames with the coefficient in attributes have the row restored before filtering or inversion, and their DC magnitude and power recomputed from `abs(X[0])` scaled by `1/N`. |
 
 ## Plan-lite: inverse FFT reconstruction
 

@@ -267,16 +267,94 @@ def test_legacy_psd_frame_restored_row_is_density():
     assert rejected["psd"].iloc[-1] == 0
 
 
-def test_legacy_psd_frame_whole_column_is_power_over_fs():
-    """Old FFT psd rows held power; restored, every row is power / fs.
+def _legacy_dc_frame(stored_dc_power):
+    """Older FFT PSD of x = [3, 0, 1, 0] at 4 Hz, N = 4.
 
-    Stored power [8, 2] at fs = 4 Hz becomes psd [2, 0.5]; the Nyquist row
-    adds 4/4 = 1.
+    X = [4, 2, 4, 2]. Correct one-sided power: DC 4**2/4 = 4, bin 1
+    2 * 2**2/4 = 2, Nyquist 4**2/4 = 4. Frames scaled DC by 2/N (power 8,
+    magnitude 2) or 1/N (power 4, magnitude 1); psd held power.
     """
+    spectrum = _legacy_frame()
+    spectrum["fft_complex"] = [4 + 0j, 2 + 0j]
+    spectrum["magnitude"] = [stored_dc_power / 4, 1.0]
+    spectrum["power"] = [stored_dc_power, 2.0]
+    spectrum["psd"] = spectrum["power"]
+    return spectrum
+
+
+@pytest.mark.parametrize("stored_dc_power", [8.0, 4.0])
+def test_legacy_psd_frame_is_power_over_fs_with_dc_from_coefficient(
+    stored_dc_power,
+):
+    """Restored psd = power / fs with DC from |X[0]|: [4, 2, 4] / 4 = [1, 0.5, 1].
+
+    Area 2.5 * (4/4 Hz) = 2.5 = mean square of [3, 0, 1, 0] = 10/4.
+    """
+    analyzer = SpectralAnalyzer(sampling_rate=4)
+    kept = analyzer.filter_spectrum(
+        _legacy_dc_frame(stored_dc_power), "lowpass", high_freq=2
+    )
+    signal = analyzer.inverse_transform(kept)
+    np.testing.assert_allclose(signal, [3, 0, 1, 0], rtol=0, atol=1e-15)
+    np.testing.assert_array_equal(kept["magnitude"], [1.0, 1.0, 1.0])
+    np.testing.assert_array_equal(kept["power"], [4.0, 2.0, 4.0])
+    np.testing.assert_array_equal(kept["psd"], [1.0, 0.5, 1.0])
+    assert kept["psd"].sum() * 1.0 == np.mean(signal**2) == 2.5
+
+
+@pytest.mark.parametrize("stored_dc_power", [8.0, 4.0])
+def test_legacy_psd_frame_lowpass_area_matches_inverse(stored_dc_power):
+    """1 Hz low-pass keeps X = [4, 2, 0, 2]: x = 1 + cos(pi n / 2) = [2, 1, 0, 1].
+
+    Mean square (4 + 1 + 0 + 1)/4 = 1.5 = psd area 1 + 0.5 + 0.
+    """
+    analyzer = SpectralAnalyzer(sampling_rate=4)
+    kept = analyzer.filter_spectrum(
+        _legacy_dc_frame(stored_dc_power), "lowpass", high_freq=1
+    )
+    signal = analyzer.inverse_transform(kept)
+    np.testing.assert_allclose(signal, [2, 1, 0, 1], rtol=0, atol=1e-15)
+    np.testing.assert_array_equal(kept["psd"], [1.0, 0.5, 0.0])
+    assert kept["psd"].sum() == pytest.approx(np.mean(signal**2), rel=1e-15)
+
+
+def test_reviewer_case_alternating_two_zero():
+    """x = [2, 0, 2, 0] at 4 Hz, base layout with DC doubled (power 8).
+
+    X[0] = X[2] = 4: each density 4**2/4/4 = 1 per Hz, area 2 = mean square
+    (4 + 0 + 4 + 0)/4. At 1 Hz only DC stays: x = [1]*4, area 1.
+    """
+    analyzer = SpectralAnalyzer(sampling_rate=4)
     legacy = _legacy_psd_frame()
-    legacy["power"] = [8.0, 2.0]
-    legacy["psd"] = [8.0, 2.0]
+    legacy.loc[0, "fft_complex"] = 4 + 0j
+    legacy.loc[0, "magnitude"] = 2.0
+    legacy.loc[0, ["power", "psd"]] = 8.0
+    kept = analyzer.filter_spectrum(legacy, "lowpass", high_freq=2)
+    signal = analyzer.inverse_transform(kept)
+    np.testing.assert_allclose(signal, [2, 0, 2, 0], rtol=0, atol=1e-15)
+    assert kept["psd"].sum() * (4 / 4) == np.mean(signal**2) == 2.0
+    low = analyzer.filter_spectrum(legacy, "lowpass", high_freq=np.int32(1))
+    np.testing.assert_allclose(analyzer.inverse_transform(low), [1, 1, 1, 1])
+    assert low["psd"].sum() == 1.0
+
+
+def test_legacy_frame_nan_dc_coefficient_gives_nan_dc_power():
+    """A NaN X[0] gives NaN DC magnitude, power and psd; other rows keep theirs."""
+    legacy = _legacy_dc_frame(8.0)
+    legacy.loc[0, "fft_complex"] = complex(np.nan, 0)
     kept = SpectralAnalyzer(sampling_rate=4).filter_spectrum(
         legacy, "lowpass", high_freq=2
     )
-    np.testing.assert_array_equal(kept["psd"], [2.0, 0.5, 1.0])
+    for column in ("magnitude", "power", "psd"):
+        assert np.isnan(kept[column].iloc[0])
+    np.testing.assert_array_equal(kept["psd"].iloc[1:], [0.5, 1.0])
+
+
+def test_legacy_frame_without_coefficient_column_keeps_stored_dc():
+    """With no fft_complex column, stored DC power 8 stays: psd 8/4 = 2."""
+    legacy = _legacy_dc_frame(8.0).drop(columns="fft_complex")
+    restored = SpectralAnalyzer(sampling_rate=4).filter_spectrum(
+        legacy, "lowpass", high_freq=2
+    )
+    assert restored["power"].iloc[0] == 8.0
+    assert restored["psd"].iloc[0] == 2.0
