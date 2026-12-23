@@ -68,6 +68,21 @@ def _checked(cycles_df: pd.DataFrame) -> pd.DataFrame:
     return cycles_df
 
 
+def _allowable(sn_curve: SNCurveBase, stress_range: float) -> float:
+    """Allowable cycles of one bin; refuse zero, negative or NaN (#5433 D2).
+
+    +inf is an endurance bin and contributes no damage. Any other value that
+    is not a positive number would drop the bin from the sum, so it is refused
+    as ``digitalmodel.fatigue.damage.miner_damage`` refuses it.
+    """
+    n_allowable = float(sn_curve.get_allowable_cycles(stress_range))
+    if not (n_allowable > 0):
+        raise ValueError(
+            f"allowable cycles must be positive and known; {sn_curve.name!r} "
+            f"gives {n_allowable} at stress range {stress_range}")
+    return n_allowable
+
+
 class DamageAccumulationBase(ABC):
     """Base class for damage accumulation models"""
 
@@ -176,7 +191,7 @@ class LinearDamageAccumulation(DamageAccumulationBase):
                 continue
 
             # Get allowable cycles from S-N curve
-            N_allowable = sn_curve.get_allowable_cycles(stress_range)
+            N_allowable = _allowable(sn_curve, stress_range)
 
             # Calculate damage contribution
             if np.isfinite(N_allowable) and N_allowable > 0:
@@ -334,7 +349,7 @@ class ModifiedMinersRule(LinearDamageAccumulation):
                 continue
 
             # Get allowable cycles
-            N_allowable = sn_curve.get_allowable_cycles(stress_range)
+            N_allowable = _allowable(sn_curve, stress_range)
 
             if np.isfinite(N_allowable) and N_allowable > 0:
                 # Calculate base damage increment
@@ -445,7 +460,7 @@ class NonlinearDamageAccumulation(DamageAccumulationBase):
             if stress_range <= 0 or n_applied <= 0:
                 continue
 
-            N_allowable = sn_curve.get_allowable_cycles(stress_range)
+            N_allowable = _allowable(sn_curve, stress_range)
 
             if np.isfinite(N_allowable) and N_allowable > 0:
                 # Calculate stress-dependent exponent
@@ -489,7 +504,7 @@ class NonlinearDamageAccumulation(DamageAccumulationBase):
             if stress_range <= 0 or n_applied <= 0:
                 continue
 
-            N_allowable = sn_curve.get_allowable_cycles(stress_range)
+            N_allowable = _allowable(sn_curve, stress_range)
 
             if np.isfinite(N_allowable) and N_allowable > 0:
                 # Corten-Dolan modification based on previous damage
@@ -535,7 +550,7 @@ class NonlinearDamageAccumulation(DamageAccumulationBase):
             if stress_range <= 0 or n_applied <= 0:
                 continue
 
-            N_allowable = sn_curve.get_allowable_cycles(stress_range)
+            N_allowable = _allowable(sn_curve, stress_range)
 
             if np.isfinite(N_allowable) and N_allowable > 0:
                 linear_damage = n_applied / N_allowable
