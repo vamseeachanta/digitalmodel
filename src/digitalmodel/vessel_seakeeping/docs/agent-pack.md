@@ -1,0 +1,74 @@
+# Vessel seakeeping knowledge pack
+
+Engineering calculations (EC) · source revision `a4f93b328` · screening
+
+## 1. Purpose and scope
+
+Determine whether every requested motion meets the required operability.
+When the available response amplitude operators (RAOs) leave a sea state
+unresolved, report the range of possible operability before drawing a conclusion.
+
+## 2. Inputs and outputs
+
+| Public symbol | Inputs and result | Source |
+| --- | --- | --- |
+| `router` | RAOs, weighted sea states and criteria to operability bounds, status and CSV paths | [src/digitalmodel/vessel_seakeeping/workflow.py:L31-L128] |
+
+Table 1. Public definitions and their implementation.
+
+Call `digitalmodel.vessel_seakeeping.workflow.router` with a `vessel_seakeeping`
+block. Provide increasing angular frequencies (rad/s), one amplitude per frequency
+for each motion, its response unit and criterion, and `required_operability_pct`.
+Each sea state supplies significant height (m), peak period (s) and a relative
+weight. The returned configuration replaces the block with per-motion summaries
+and repeats `screening_status` at the top level. The two CSVs hold sea-state
+responses and summaries respectively.
+
+## 3. Method and governing sources
+
+[src/digitalmodel/vessel_seakeeping/workflow.py:L1-L15] describes the linear
+transfer. Multiply wave spectral density by squared RAO magnitude, then compare
+twice the square root of the response variance with the amplitude criterion.
+The lower percentage counts only confirmed operable weight. The upper adds
+unresolved weight. See [src/digitalmodel/hydrodynamics/seakeeping.py:L248-L341].
+
+## 4. Worked examples and regression examples
+
+`tests/hydrodynamics/test_fail_open_pro05_hy.py::test_hy02_vessel_workflow_reports_undetermined_operability`
+uses equal weights at 8 and 30 s, 1 m significant height, a unit heave RAO over
+0.4–2 rad/s and a 5 m criterion. The 8 s state meets the criterion. The 30 s
+peak at 2π/30 rad/s lies below the band. Confirmed weight gives 50% and the
+unresolved half raises the upper bound to 100%. A 60% target is undetermined.
+The same evidence meets a 40% target.
+
+## 5. QA gates and executable checks
+
+Run `python -m pytest tests/hydrodynamics/test_fail_open_pro05_hy.py tests/docs/test_routed_pack_functions.py`.
+Check band coverage (G0), summaries and reasons in both CSVs (G1), the
+independent weight sum (G2) and explicit status propagation (G5).
+
+## 6. Known failure modes and pitfalls
+
+A false `passes` value alone cannot distinguish failure from incomplete evidence.
+Read `status`. A definite failure in any motion takes precedence over an
+unresolved motion. The lowest lower bound identifies `governing_dof`.
+
+## 7. Lessons log
+
+Discarding the long-period state and renormalising the remaining weight would
+report full operability in the example. Preserve the unresolved share and reason.
+
+## 8. Ownership
+
+The hydrodynamics maintainer owns the workflow. The vessel engineer verifies
+RAO units, frequency coverage, exposure weights and motion thresholds.
+
+## 9. Dependencies and implementation inventory
+
+`operability_analysis` in `digitalmodel.hydrodynamics.seakeeping` runs separately
+for each motion. The workflow accepts JONSWAP, PM and Bretschneider spectra.
+
+## 10. Coverage and open items
+
+NOT_EVALUATED — directional combinations, simultaneous joint probability of
+motion limits, vessel-specific RAO validation and clause-level compliance.

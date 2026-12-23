@@ -1,1 +1,1 @@
-- Closed-form Rehbock weir discharge and Belanger sequent-depth references, a preset-limit comparison and a three-mesh GCI helper for the planned OpenFOAM weir and hydraulic-jump verification cases (#5619).
+- Added closed-form Rehbock weir and Belanger hydraulic-jump references, pre-run pass limits and a three-mesh study helper for the planned OpenFOAM free-surface cases (#5619).

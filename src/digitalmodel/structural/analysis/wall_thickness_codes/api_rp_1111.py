@@ -22,13 +22,18 @@ logger = logging.getLogger(__name__)
 
 # Edition-keyed design factor tables.
 # Keys are edition years; values are dicts of design factors.
-# 3rd Edition (1999, reaffirmed 2009): tighter propagation design factor (0.72)
+# 3rd Edition (July 1999), checked against the edition text (#5704):
+#   f_p: 4.3.2.3.2, Eq. (9), printed p. 10 gives 0.80, the same as the later
+#        editions. The 0.72 held before #5704 had no source in that text.
+#   f_d: the key holds the pipeline product f_d x (design / test pressure) of
+#        4.3.1, Eqs. (1a) and (1b), printed p. 8; the burst check itself takes
+#        the zone factors of BURST_ZONE_FACTORS. The key is reported, not used.
 # 5th Edition (September 2015; docs/standards/subsea-pipelines-inventory.yaml,
-# API RP 1111 record): propagation design factor 0.80. The f_d and f_p values
-# are unverified against the edition text (#4277 U5). The collapse factor does
+# API RP 1111 record): propagation design factor 0.80. Its f_d and f_p are
+# unverified against the edition text (#4277 U5). The collapse factor does
 # not depend on the edition here; it depends on the manufacturing route.
 EDITION_FACTORS: Dict[int, Dict[str, float]] = {
-    1999: {"f_d": 0.72, "f_p": 0.72},
+    1999: {"f_d": 0.72, "f_p": 0.80},
     2015: {"f_d": 0.72, "f_p": 0.80},
 }
 

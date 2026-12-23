@@ -6,8 +6,10 @@
 The trusted index pins raw source blobs and unchanged atlas artifacts. Its
 ``source_revision`` is a retained publication snapshot, not a replacement for
 the manifest's original ``code_version`` or proof of a numerical execution.
-The legacy hash contract is refresh.py::content_fingerprint at the recorded
-revision: raw bytes, ordered source paths and sorted-key JSON (no rounding).
+The legacy hash contract (``legacy-raw-v1``) is refresh.py::content_fingerprint
+at the recorded revision: raw bytes, ordered source paths and sorted-key JSON
+(no rounding). Entries for atlases built after 22 Dec 2026 record ``ast-v2``,
+which hashes each Python source as code without docstrings (fingerprint.py).
 """
 
 from __future__ import annotations
@@ -31,6 +33,7 @@ import yaml
 
 from digitalmodel.common import fast_yaml
 from digitalmodel import legacy_evidence
+from digitalmodel.parametric import fingerprint as schemes
 from digitalmodel.workflow_registry import REGISTRY as REGISTRY, snapshot_row
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -255,18 +258,7 @@ def git_reader(root: Path, revision: str) -> Reader:
 
 def legacy_fingerprint(spec, response_kwargs, standards, input_bytes, sources) -> str:
     """Legacy refresh.py hash; preserve raw line endings and source list order."""
-    source_hash = hashlib.sha256()
-    for name, data in sources:
-        source_hash.update(name.encode())
-        source_hash.update(data)
-    basis = {
-        "spec": spec,
-        "response_kwargs": response_kwargs,
-        "standards": standards,
-        "input_sha256": sha256(input_bytes),
-        "source_sha256": source_hash.hexdigest(),
-    }
-    return sha256(json.dumps(basis, sort_keys=True).encode())
+    return schemes.legacy_fingerprint(spec, response_kwargs, standards, input_bytes, sources)
 
 
 def _basis(workflow_id: str, read: Reader) -> tuple[dict, list[str]]:
@@ -294,9 +286,9 @@ def _basis(workflow_id: str, read: Reader) -> tuple[dict, list[str]]:
     return basis, list(dict.fromkeys(paths))
 
 
-def _fingerprint(basis: dict, read: Reader) -> str:
-    return legacy_fingerprint(
-        basis["spec"], basis["response_kwargs"], basis["standards"],
+def _fingerprint(basis: dict, read: Reader, algorithm: str = schemes.LEGACY) -> str:
+    return schemes.fingerprint(
+        algorithm, basis["spec"], basis["response_kwargs"], basis["standards"],
         read(basis["input"]), [(name, read(name)) for name in basis["response_sources"]],
     )
 
@@ -314,7 +306,7 @@ def verify_sources(record: dict, read: Reader) -> str:
     complete response wrapper module, are checked even though the legacy
     fingerprint did not hash wrappers. An archive must retain those exact bytes.
     """
-    if record["algorithm"] != "legacy-raw-v1":
+    if record["algorithm"] not in schemes.SCHEMES:
         raise EvidenceError("Unsupported historical fingerprint algorithm")
     blobs = {}
     for name, expected in record["sources"].items():
@@ -331,7 +323,7 @@ def verify_sources(record: dict, read: Reader) -> str:
     basis, paths = _basis(record["workflow_id"], checked)
     if set(paths) != set(blobs) or basis != record["basis"]:
         raise EvidenceError("Historical basis or source inventory mismatch")
-    fingerprint = _fingerprint(basis, checked)
+    fingerprint = _fingerprint(basis, checked, record["algorithm"])
     if fingerprint != record["content_fingerprint"]:
         raise FingerprintMismatch(MISMATCH)
     return fingerprint
@@ -353,6 +345,7 @@ def verify_artifacts(record: dict, root: Path, *, revision: str | None = None) -
     manifest_data = fast_yaml.safe_load(read(record["manifest"]))
     provenance = manifest_data["provenance"]
     if (provenance["content_fingerprint"] != record["content_fingerprint"]
+            or provenance.get("content_fingerprint_scheme", schemes.LEGACY) != record["algorithm"]
             or provenance["workflow_id"] != record["workflow_id"]
             or provenance["code_version"] != record["recorded_code_version"]):
         raise EvidenceError("Manifest provenance mismatch")
@@ -398,7 +391,7 @@ def regeneration_record(workflow_id: str, manifest: str, root: Path = ROOT) -> d
         "workflow_id": workflow_id,
         "recorded_code_version": provenance["code_version"],
         "source_publication": REGENERATION,
-        "algorithm": "legacy-raw-v1",
+        "algorithm": provenance.get("content_fingerprint_scheme", schemes.LEGACY),
         "content_fingerprint": provenance["content_fingerprint"],
         "status": "VERIFIED",
         **source_record(workflow_id, read),
@@ -418,21 +411,44 @@ def base_index(root: Path = ROOT) -> dict | None:
     commit with two parents whose first parent is the base tip. Elsewhere the
     base is the merge base with ``origin/main``. None when neither is known.
     """
-    def git(*args: str) -> subprocess.CompletedProcess:
-        return subprocess.run(["git", "-C", str(root), *args], capture_output=True, text=True)
-
-    parents = git("rev-list", "--parents", "-n", "1", "HEAD").stdout.split()
-    if len(parents) == 3:
-        base = parents[1]
-    else:
-        merge_base = git("merge-base", "HEAD", "origin/main")
-        if merge_base.returncode:
-            return None
-        base = merge_base.stdout.strip()
-    shown = git("show", f"{base}:{INDEX}")
+    base = base_revision(root)
+    if base is None:
+        return None
+    shown = _plain_git(root, "show", f"{base}:{INDEX}")
     if shown.returncode:
         return None
     return json.loads(shown.stdout)
+
+
+def _plain_git(root: Path, *args: str) -> subprocess.CompletedProcess:
+    return subprocess.run(["git", "-C", str(root), *args], capture_output=True, text=True)
+
+
+def base_revision(root: Path = ROOT) -> str | None:
+    """The base commit of ``base_index``: a merge's first parent, else the merge base."""
+    parents = _plain_git(root, "rev-list", "--parents", "-n", "1", "HEAD").stdout.split()
+    if len(parents) == 3:
+        return parents[1]
+    merge_base = _plain_git(root, "merge-base", "HEAD", "origin/main")
+    if merge_base.returncode:
+        return None
+    return merge_base.stdout.strip() or None
+
+
+def on_revision(root: Path, revision: str, path: str) -> bool | None:
+    """Whether ``path`` exists at ``revision``; None when Git cannot tell."""
+    listed = _plain_git(root, "ls-tree", "--name-only", revision, "--", path)
+    if listed.returncode:
+        return None
+    return bool(listed.stdout.strip())
+
+
+def remove_record(manifest: str, root: Path = ROOT) -> None:
+    """Drop the index entry for ``manifest``, if there is one."""
+    path = Path(root) / INDEX
+    data = json.loads(path.read_text(encoding="utf-8"))
+    data["atlases"] = [row for row in data["atlases"] if row["manifest"] != manifest]
+    path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
 
 
 def unpublished_entries(index: dict, base: dict) -> list[dict]:
