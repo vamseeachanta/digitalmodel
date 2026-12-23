@@ -303,9 +303,12 @@ class SpectralAnalyzer:
             'magnitude': np.sqrt(accumulated_spectrum[positive_freq_idx])
         })
         
-        # Normalize
-        spectrum_df['power'] *= 2 / window_size
-        spectrum_df['magnitude'] *= 2 / window_size
+        # Normalize. Divide by the window's coherent gain sum(w)/N so a
+        # tone's amplitude does not depend on the window (Harris 1978,
+        # Table I: Hann 0.50, rectangular 1.00).
+        coherent_gain = window.sum() / window_size
+        spectrum_df['power'] *= 2 / window_size / coherent_gain**2
+        spectrum_df['magnitude'] *= 2 / window_size / coherent_gain
         
         logger.info(f"Computed window-averaged FFT with {num_windows} windows")
         

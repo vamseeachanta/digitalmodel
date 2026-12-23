@@ -1,0 +1,1 @@
+- `SpectralAnalyzer.window_averaged_fft` now divides by the window coherent gain, so a Hann-windowed tone reports its full amplitude instead of half; tonal power with Hann rises 4x (#6003).
