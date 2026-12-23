@@ -1,0 +1,517 @@
+{
+ "mesh_topology_cavity_hex": {
+  "case": "mesh_topology cavity (hex)",
+  "case_type": "natural_convection_cavity",
+  "verdict": "accepted",
+  "reasons": [],
+  "checks": {
+   "balance": {
+    "status": "pass",
+    "runs": [
+     {
+      "name": "hex-fine",
+      "case_type": "natural_convection_cavity",
+      "inflow": 4.5287,
+      "outflow": 4.52974,
+      "recorded_pct": -0.0229499,
+      "imbalance_pct": 0.022964647691403627,
+      "limit_pct": 0.5,
+      "limit_source": "docs/domains/cfd/runs/ht-01-tall-cavity/case.yaml, pass.heat_balance_pct (HT-01)",
+      "quantity": "energy",
+      "status": "pass",
+      "reason": "energy balance 0.02296 % within +/-0.5 %"
+     },
+     {
+      "name": "hex-medium",
+      "case_type": "natural_convection_cavity",
+      "inflow": 4.53931,
+      "outflow": 4.53934,
+      "recorded_pct": -0.000726191,
+      "imbalance_pct": 0.0006608933956868433,
+      "limit_pct": 0.5,
+      "limit_source": "docs/domains/cfd/runs/ht-01-tall-cavity/case.yaml, pass.heat_balance_pct (HT-01)",
+      "quantity": "energy",
+      "status": "pass",
+      "reason": "energy balance 0.0006609 % within +/-0.5 %"
+     },
+     {
+      "name": "hex-coarse",
+      "case_type": "natural_convection_cavity",
+      "inflow": 4.56136,
+      "outflow": 4.5614,
+      "recorded_pct": -0.000956251,
+      "imbalance_pct": 0.0008769314415056485,
+      "limit_pct": 0.5,
+      "limit_source": "docs/domains/cfd/runs/ht-01-tall-cavity/case.yaml, pass.heat_balance_pct (HT-01)",
+      "quantity": "energy",
+      "status": "pass",
+      "reason": "energy balance 0.0008769 % within +/-0.5 %"
+     }
+    ],
+    "reason": "3 runs close"
+   },
+   "grid": {
+    "status": "pass",
+    "quantities": {
+     "Nu_avg": {
+      "h": [
+       0.007407407407407408,
+       0.011111111111111112,
+       0.016666666666666666
+      ],
+      "f": [
+       4.5287,
+       4.53931,
+       4.56136
+      ],
+      "formal_order": 2.0,
+      "observed_order": 1.8041395785694125,
+      "extrapolated": 4.518859781468529,
+      "gci_fine_pct": 0.2716071535835621,
+      "gci_fine_capped_pct": 0.2716071535835621,
+      "u_num": 0.012300273164338774,
+      "r21": 1.5,
+      "r32": 1.5,
+      "warnings": [],
+      "status": "pass",
+      "reason": "monotone, observed order 1.8, GCI fine 0.272 %"
+     },
+     "u_max": {
+      "h": [
+       0.007407407407407408,
+       0.011111111111111112,
+       0.016666666666666666
+      ],
+      "f": [
+       34.7688,
+       34.7939,
+       34.8479
+      ],
+      "formal_order": 2.0,
+      "observed_order": 1.889475037694549,
+      "extrapolated": 34.747000346020755,
+      "gci_fine_pct": 0.07837362081536445,
+      "gci_fine_capped_pct": 0.07837362081536443,
+      "u_num": 0.02724956747405243,
+      "r21": 1.5,
+      "r32": 1.5,
+      "warnings": [],
+      "status": "pass",
+      "reason": "monotone, observed order 1.89, GCI fine 0.0784 %"
+     },
+     "v_max": {
+      "h": [
+       0.007407407407407408,
+       0.011111111111111112,
+       0.016666666666666666
+      ],
+      "f": [
+       68.4688,
+       68.3032,
+       67.9322
+      ],
+      "formal_order": 2.0,
+      "observed_order": 1.9893865206303611,
+      "extrapolated": 68.60231197663096,
+      "gci_fine_pct": 0.24374601393436288,
+      "gci_fine_capped_pct": 0.2437460139343629,
+      "u_num": 0.16688997078869106,
+      "r21": 1.5,
+      "r32": 1.5,
+      "warnings": [],
+      "status": "pass",
+      "reason": "monotone, observed order 1.99, GCI fine 0.244 %"
+     }
+    },
+    "reason": "GCI and observed order stated for every quantity"
+   },
+   "validation": {
+    "status": "pass",
+    "quantities": {
+     "Nu_avg": {
+      "basis": "de Vahl Davis (1983), Ra 1e5; u_input 0 (benchmark inputs exact by definition); u_D 0.5 % of D (local assumption)",
+      "S": 4.5287,
+      "D": 4.519,
+      "u_num": 0.012300273164338774,
+      "u_input": 0.0,
+      "u_D": 0.022595,
+      "k": 2.0,
+      "E": 0.009699999999999598,
+      "E_pct_of_D": 0.214649258685541,
+      "u_val": 0.025726071307476246,
+      "model_error_interval": [
+       -0.04175214261495289,
+       0.06115214261495209
+      ],
+      "model_error_resolved": false,
+      "status": "pass",
+      "reason": "E = 0.0097, u_val = 0.02573; model error not resolved above the validation uncertainty"
+     },
+     "u_max": {
+      "basis": "de Vahl Davis (1983), Ra 1e5; u_input 0 (benchmark inputs exact by definition); u_D 0.5 % of D (local assumption)",
+      "S": 34.7688,
+      "D": 34.73,
+      "u_num": 0.02724956747405243,
+      "u_input": 0.0,
+      "u_D": 0.17365,
+      "k": 2.0,
+      "E": 0.038800000000001944,
+      "E_pct_of_D": 0.1117189749496169,
+      "u_val": 0.17577503072826622,
+      "model_error_interval": [
+       -0.3127500614565305,
+       0.3903500614565344
+      ],
+      "model_error_resolved": false,
+      "status": "pass",
+      "reason": "E = 0.0388, u_val = 0.1758; model error not resolved above the validation uncertainty"
+     },
+     "v_max": {
+      "basis": "de Vahl Davis (1983), Ra 1e5; u_input 0 (benchmark inputs exact by definition); u_D 0.5 % of D (local assumption)",
+      "S": 68.4688,
+      "D": 68.59,
+      "u_num": 0.16688997078869106,
+      "u_input": 0.0,
+      "u_D": 0.34295000000000003,
+      "k": 2.0,
+      "E": -0.12120000000000175,
+      "E_pct_of_D": -0.1767021431695608,
+      "u_val": 0.3814013173153053,
+      "model_error_interval": [
+       -0.8840026346306123,
+       0.6416026346306088
+      ],
+      "model_error_resolved": false,
+      "status": "pass",
+      "reason": "E = -0.1212, u_val = 0.3814; model error not resolved above the validation uncertainty"
+     }
+    },
+    "reason": "E and u_val stated for every quantity"
+   },
+   "range_guard": {
+    "status": "pass",
+    "range": {
+     "guard": "de Vahl Davis (1983) square-cavity Nu table",
+     "query": {
+      "rayleigh": 100000.0,
+      "aspect_ratio": 1.0
+     },
+     "outside": {},
+     "status": "pass",
+     "reason": "inside the training range"
+    },
+    "baseline": {
+     "value": 4.519,
+     "baseline": 4.5287,
+     "baseline_kind": "full solver at the same point",
+     "tolerance_pct": 1.0,
+     "error_pct": -0.21418950250622912,
+     "status": "pass",
+     "reason": "-0.214 % from the solver at the same point (limit 1.0 %)"
+    },
+    "reason": "inside the training range; -0.214 % from the solver at the same point (limit 1.0 %)"
+   }
+  },
+  "source": "docs/api/cfd/cases/mesh_topology/results/cavity/hex_{fine,medium,coarse}.json"
+ },
+ "ht01_tall_cavity": {
+  "case": "HT-01 tall cavity",
+  "case_type": "natural_convection_cavity",
+  "verdict": "rejected",
+  "reasons": [
+   "grid: GCI not established for nusselt",
+   "validation: comparison withheld: no u_num for nusselt"
+  ],
+  "checks": {
+   "balance": {
+    "status": "pass",
+    "runs": [
+     {
+      "name": "fine",
+      "case_type": "natural_convection_cavity",
+      "inflow": 35.7129,
+      "outflow": 35.7129,
+      "recorded_pct": 5.27876e-05,
+      "imbalance_pct": 0.0,
+      "limit_pct": 0.5,
+      "limit_source": "docs/domains/cfd/runs/ht-01-tall-cavity/case.yaml, pass.heat_balance_pct (HT-01)",
+      "quantity": "energy",
+      "status": "pass",
+      "reason": "energy balance 0 % within +/-0.5 %"
+     },
+     {
+      "name": "medium",
+      "case_type": "natural_convection_cavity",
+      "inflow": 35.6245,
+      "outflow": 35.6101,
+      "recorded_pct": 0.0405068,
+      "imbalance_pct": -0.04042161995254632,
+      "limit_pct": 0.5,
+      "limit_source": "docs/domains/cfd/runs/ht-01-tall-cavity/case.yaml, pass.heat_balance_pct (HT-01)",
+      "quantity": "energy",
+      "status": "pass",
+      "reason": "energy balance -0.04042 % within +/-0.5 %"
+     },
+     {
+      "name": "coarse",
+      "case_type": "natural_convection_cavity",
+      "inflow": 35.5506,
+      "outflow": 35.4791,
+      "recorded_pct": 0.201123,
+      "imbalance_pct": -0.20112178134827635,
+      "limit_pct": 0.5,
+      "limit_source": "docs/domains/cfd/runs/ht-01-tall-cavity/case.yaml, pass.heat_balance_pct (HT-01)",
+      "quantity": "energy",
+      "status": "pass",
+      "reason": "energy balance -0.2011 % within +/-0.5 %"
+     }
+    ],
+    "reason": "3 runs close"
+   },
+   "grid": {
+    "status": "fail",
+    "quantities": {
+     "nusselt": {
+      "h": [
+       0.006532715422843911,
+       0.008103220275291532,
+       0.010222904493823959
+      ],
+      "f": [
+       4.68293,
+       4.67133,
+       4.66165
+      ],
+      "formal_order": 2.0,
+      "observed_order": null,
+      "extrapolated": null,
+      "gci_fine_pct": null,
+      "gci_fine_capped_pct": null,
+      "u_num": null,
+      "r21": null,
+      "r32": null,
+      "warnings": [],
+      "status": "fail",
+      "reason": "GCI not established: no positive observed order for these spacings"
+     }
+    },
+    "reason": "GCI not established for nusselt"
+   },
+   "validation": {
+    "status": "withheld",
+    "quantities": {
+     "nusselt": {
+      "basis": "ERCOFTAC UFR 4-10 mean Nu 5.85 (case.yaml); u_input and u_D not stated in the source and must be stated before a comparison",
+      "S": 4.68293,
+      "D": 5.85,
+      "u_num": null,
+      "u_input": null,
+      "u_D": null,
+      "k": 2.0,
+      "status": "withheld",
+      "reason": "no numerical uncertainty u_num (grid check did not pass)"
+     }
+    },
+    "reason": "comparison withheld: no u_num for nusselt"
+   },
+   "range_guard": {
+    "status": "n/a",
+    "reason": "the case uses no surrogate or lookup table"
+   }
+  },
+  "source": "docs/domains/cfd/runs/ht-01-tall-cavity/results.json (driver ht01_tall_cavity.py)"
+ },
+ "dc07b_cooler_boundary": {
+  "case": "DC-07b cooler boundary",
+  "case_type": "room_airflow",
+  "verdict": "rejected",
+  "reasons": [
+   "balance: 8 of 8 runs fail the balance; kept as failed diagnostics and never used in a comparison",
+   "grid: a run failed the balance",
+   "validation: a run failed the balance"
+  ],
+  "checks": {
+   "balance": {
+    "status": "fail",
+    "runs": [
+     {
+      "name": "cooler_balance-coarse, 4000 it",
+      "case_type": "room_airflow",
+      "inflow": 1999.0,
+      "outflow": 1945.58,
+      "recorded_pct": -2.67234,
+      "imbalance_pct": -2.672336168084046,
+      "limit_pct": 1.0,
+      "limit_source": "docs/domains/cfd/runs/dc-07b-cooler-boundary/case.yaml, run_acceptance.heat_balance_pct (DC-07b, PR #5882)",
+      "quantity": "energy",
+      "status": "fail",
+      "reason": "energy balance -2.672 % is outside +/-1.0 %"
+     },
+     {
+      "name": "cooler_balance-medium, 4000 it",
+      "case_type": "room_airflow",
+      "inflow": 1999.0,
+      "outflow": 1841.4,
+      "recorded_pct": -7.88394,
+      "imbalance_pct": -7.8839419709854885,
+      "limit_pct": 1.0,
+      "limit_source": "docs/domains/cfd/runs/dc-07b-cooler-boundary/case.yaml, run_acceptance.heat_balance_pct (DC-07b, PR #5882)",
+      "quantity": "energy",
+      "status": "fail",
+      "reason": "energy balance -7.884 % is outside +/-1.0 %"
+     },
+     {
+      "name": "cooler_balance-fine, 4000 it",
+      "case_type": "room_airflow",
+      "inflow": 1999.0,
+      "outflow": 1406.49,
+      "recorded_pct": -29.6403,
+      "imbalance_pct": -29.64032016008004,
+      "limit_pct": 1.0,
+      "limit_source": "docs/domains/cfd/runs/dc-07b-cooler-boundary/case.yaml, run_acceptance.heat_balance_pct (DC-07b, PR #5882)",
+      "quantity": "energy",
+      "status": "fail",
+      "reason": "energy balance -29.64 % is outside +/-1.0 %"
+     },
+     {
+      "name": "cooler_balance-coarse, 8000 it",
+      "case_type": "room_airflow",
+      "inflow": 1999.0,
+      "outflow": 1946.15,
+      "recorded_pct": -2.64382,
+      "imbalance_pct": -2.6438219109554733,
+      "limit_pct": 1.0,
+      "limit_source": "docs/domains/cfd/runs/dc-07b-cooler-boundary/case.yaml, run_acceptance.heat_balance_pct (DC-07b, PR #5882)",
+      "quantity": "energy",
+      "status": "fail",
+      "reason": "energy balance -2.644 % is outside +/-1.0 %"
+     },
+     {
+      "name": "cooler_balance-medium, 8000 it",
+      "case_type": "room_airflow",
+      "inflow": 1999.0,
+      "outflow": 1921.86,
+      "recorded_pct": -3.85893,
+      "imbalance_pct": -3.858929464732371,
+      "limit_pct": 1.0,
+      "limit_source": "docs/domains/cfd/runs/dc-07b-cooler-boundary/case.yaml, run_acceptance.heat_balance_pct (DC-07b, PR #5882)",
+      "quantity": "energy",
+      "status": "fail",
+      "reason": "energy balance -3.859 % is outside +/-1.0 %"
+     },
+     {
+      "name": "log_load-coarse, 4000 it",
+      "case_type": "room_airflow",
+      "inflow": 4432.47,
+      "outflow": 4378.04,
+      "recorded_pct": -1.22798,
+      "imbalance_pct": -1.2279834945301442,
+      "limit_pct": 1.0,
+      "limit_source": "docs/domains/cfd/runs/dc-07b-cooler-boundary/case.yaml, run_acceptance.heat_balance_pct (DC-07b, PR #5882)",
+      "quantity": "energy",
+      "status": "fail",
+      "reason": "energy balance -1.228 % is outside +/-1.0 %"
+     },
+     {
+      "name": "log_load-medium, 4000 it",
+      "case_type": "room_airflow",
+      "inflow": 4432.47,
+      "outflow": 4383.32,
+      "recorded_pct": -1.10886,
+      "imbalance_pct": -1.1088625529332525,
+      "limit_pct": 1.0,
+      "limit_source": "docs/domains/cfd/runs/dc-07b-cooler-boundary/case.yaml, run_acceptance.heat_balance_pct (DC-07b, PR #5882)",
+      "quantity": "energy",
+      "status": "fail",
+      "reason": "energy balance -1.109 % is outside +/-1.0 %"
+     },
+     {
+      "name": "log_load-fine, 4000 it",
+      "case_type": "room_airflow",
+      "inflow": 4432.47,
+      "outflow": 4211.44,
+      "recorded_pct": -4.98661,
+      "imbalance_pct": -4.986610174462561,
+      "limit_pct": 1.0,
+      "limit_source": "docs/domains/cfd/runs/dc-07b-cooler-boundary/case.yaml, run_acceptance.heat_balance_pct (DC-07b, PR #5882)",
+      "quantity": "energy",
+      "status": "fail",
+      "reason": "energy balance -4.987 % is outside +/-1.0 %"
+     }
+    ],
+    "failed_diagnostics": [
+     "cooler_balance-coarse, 4000 it",
+     "cooler_balance-medium, 4000 it",
+     "cooler_balance-fine, 4000 it",
+     "cooler_balance-coarse, 8000 it",
+     "cooler_balance-medium, 8000 it",
+     "log_load-coarse, 4000 it",
+     "log_load-medium, 4000 it",
+     "log_load-fine, 4000 it"
+    ],
+    "reason": "8 of 8 runs fail the balance; kept as failed diagnostics and never used in a comparison"
+   },
+   "grid": {
+    "status": "withheld",
+    "reason": "a run failed the balance"
+   },
+   "validation": {
+    "status": "withheld",
+    "reason": "a run failed the balance"
+   },
+   "range_guard": {
+    "status": "n/a",
+    "reason": "the case uses no surrogate or lookup table"
+   }
+  },
+  "source": "PR #5882 at 069156064, docs/domains/cfd/runs/dc-07b-cooler-boundary/results.json (trimmed copy: dc07b_records.json)"
+ },
+ "lookup_demo": {
+  "inside": {
+   "guard": "de Vahl Davis (1983) square-cavity Nu table",
+   "query": {
+    "rayleigh": 100000.0,
+    "aspect_ratio": 1.0
+   },
+   "outside": {},
+   "status": "pass",
+   "reason": "inside the training range"
+  },
+  "ht01": {
+   "guard": "de Vahl Davis (1983) square-cavity Nu table",
+   "query": {
+    "rayleigh": 835815.0,
+    "aspect_ratio": 28.68421052631579
+   },
+   "outside": {
+    "aspect_ratio": {
+     "value": 28.68421052631579,
+     "trained": [
+      1.0,
+      1.0
+     ]
+    }
+   },
+   "status": "fail",
+   "reason": "OUTSIDE TRAINING RANGE: aspect_ratio"
+  },
+  "above_table": {
+   "guard": "de Vahl Davis (1983) square-cavity Nu table",
+   "query": {
+    "rayleigh": 10000000.0,
+    "aspect_ratio": 1.0
+   },
+   "outside": {
+    "rayleigh": {
+     "value": 10000000.0,
+     "trained": [
+      1000.0,
+      1000000.0
+     ]
+    }
+   },
+   "status": "fail",
+   "reason": "OUTSIDE TRAINING RANGE: rayleigh"
+  }
+ }
+}
