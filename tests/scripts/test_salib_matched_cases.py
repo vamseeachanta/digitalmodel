@@ -12,7 +12,7 @@ Hand checks pinned below (unit-range Morris grid, p = 4, Delta = 2/3):
   = 7.875 exactly.
 - g-function mu*_1 (a_1 = 0): |4x - 2| changes by 4/3 on both grid pairs;
   grid mean of |4x - 2| is 4/3, so mu*_1 = (4/3) / (2/3) * (7/6)
-  * (5.8333/5.5) * (10.3333/10) * (100.3333/100)^4 = 2.5915.
+  * (35/33) * (31/30) * (301/300)^4 = 2.591506 (keep the fractions).
 - Fatigue limit state, m = 3, COV 0.1 on S and A: s^2 = ln 1.01 for both, so
   S_stress = 9 s^2 / (10 s^2) = 0.9 and S_sn = 0.1.
 """
@@ -78,7 +78,8 @@ def test_morris_grid_hand_values():
         * ((4 / 3 + 99) / 100) ** 4
     )
     assert g[0] == pytest.approx(hand, rel=1e-12)
-    assert g[0] == pytest.approx(2.5915, abs=1e-4)
+    assert g[0] == pytest.approx(12468774084319 / 4811400000000, rel=1e-12)
+    assert g[0] == pytest.approx(2.591506, abs=1e-6)
 
 
 # --- SALib against the closed forms --------------------------------------------
@@ -138,8 +139,8 @@ def test_salib_reproduces_fatigue_closed_form():
 
 
 def test_digitalmodel_jansen_converges_to_fatigue_closed_form():
-    # Monte Carlo Jansen estimator: std of S_sn is 0.0165 at n = 5000 and
-    # 0.0054 at n = 50000 (20 seeds), so 0.02 is about 4 standard deviations.
+    # Monte Carlo Jansen variant: SD of S_sn is 0.016524 at n = 5000 and
+    # 0.005430 at n = 50000 (seeds 0-19), so 0.02 is 3.68 SD.
     case = mc.fatigue_case()
     est, n_eval = mc.digitalmodel_fatigue_sobol(case, 50_000, seed=1)
     assert n_eval == 200_000
@@ -150,3 +151,25 @@ def test_matched_table_rows():
     rows = mc.matched_table(sobol_n=2**10, morris_r=100)
     assert len(rows) == 9
     assert all(math.isfinite(r.max_abs_error) for r in rows)
+
+
+@pytest.mark.parametrize(
+    "n, dm_sd, salib_sd, dm_rmse, salib_rmse",
+    [
+        (4096, 0.01320980, 0.00017861, 0.01388699, 0.00018032),
+        (5000, 0.01652354, 0.00038907, 0.01657445, 0.00039061),
+    ],
+)
+def test_equal_cost_spread_seeds_0_to_19(n, dm_sd, salib_sd, dm_rmse, salib_rmse):
+    # Report Table 3: both methods use 4n evaluations; population SD, seeds 0-19.
+    case = mc.fatigue_case()
+    dm = [mc.digitalmodel_fatigue_sobol(case, n, s) for s in range(20)]
+    sa = [mc.salib_fatigue_sobol(case, n, s) for s in range(20)]
+    assert dm[0][1] == sa[0][2] == 4 * n
+    x = np.array([r[0][1] for r in dm])
+    y = np.array([r[0][1] for r in sa])
+    assert x.std() == pytest.approx(dm_sd, abs=1e-8)
+    assert y.std() == pytest.approx(salib_sd, abs=1e-8)
+    assert np.sqrt(np.mean((x - 0.1) ** 2)) == pytest.approx(dm_rmse, abs=1e-8)
+    assert np.sqrt(np.mean((y - 0.1) ** 2)) == pytest.approx(salib_rmse, abs=1e-8)
+    assert x.std() / y.std() > 40

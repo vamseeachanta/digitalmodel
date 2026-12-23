@@ -14,7 +14,9 @@ Every case has one reference that needs neither SALib nor sampling:
 
 1. Ishigami (Ishigami and Homma 1990), a = 7, b = 0.1, x_i ~ U(-pi, pi).
    First-order and total Sobol indices in closed form (Saltelli et al. 2008,
-   *Global Sensitivity Analysis: The Primer*, sec. 4.9).
+   *Global Sensitivity Analysis: The Primer*, sec. 4.10, exercise 5,
+   eq. (4.34) and its variance derivation, pp. 179-182; a = 7 and b = 0.1
+   from sec. 5.3.4, exercise 2).
 2. Sobol g-function (Sobol' 1993; Saltelli et al. 2010, Comput. Phys. Commun.
    181, 259-270), x_i ~ U(0, 1), a = (0, 1, 4.5, 9, 99, 99, 99, 99).
    V_i = 1 / (3 (1 + a_i)^2), V = prod(1 + V_i) - 1,
@@ -28,7 +30,9 @@ Every case has one reference that needs neither SALib nor sampling:
    Its limit state g = ln A - m ln S - ln N_d is linear in two independent
    normals (ln S, ln A), so S_stress = m^2 s_S^2 / (m^2 s_S^2 + s_A^2) with
    s^2 = ln(1 + COV^2); S_sn = 1 - S_stress; ST = S1 (additive).
-   The in-house Jansen estimator and SALib Sobol (normal inputs) are both
+   The in-house estimator (a Jansen variant: centred-variance numerator,
+   pooled-variance denominator, clipped at zero, so biased at finite n; see
+   ``jansen_variant_mean_sn``) and SALib Sobol (normal inputs) are both
    compared with that value.
 
 Run ``python scripts/oss_pilots/salib_matched_cases.py`` to print the table
@@ -93,6 +97,26 @@ def g_function_indices(a=G_A):
     prod = np.prod(1.0 + vi)
     v = prod - 1.0
     return vi / v, vi * (prod / (1.0 + vi)) / v
+
+
+def jansen_variant_mean_sn(n, stress_share: float) -> float:
+    """Exact finite-n mean of the in-house S_sn estimate before clipping.
+
+    The in-house estimator divides a centred difference variance by the
+    pooled variance of the 2n outputs, so it is biased at finite n:
+    E[S_sn] = 1 - 2 (n - 1) [q^2 / (2n - 1) + q (1 - q) / (2n - 3)],
+    with q = S_stress, for the Gaussian (linear) fatigue limit state. Clipping
+    negative estimates to zero can only raise the mean further.
+    """
+    if isinstance(n, (bool, np.bool_)) or not isinstance(n, (int, np.integer)):
+        raise TypeError("n shall be an integer")
+    n = int(n)
+    if n < 2:
+        raise ValueError("n shall be at least 2")
+    q = float(stress_share)
+    if not 0.0 <= q <= 1.0:  # also rejects NaN
+        raise ValueError("stress_share shall lie in [0, 1]")
+    return 1.0 - 2.0 * (n - 1) * (q**2 / (2 * n - 1) + q * (1 - q) / (2 * n - 3))
 
 
 def fatigue_indices(m: float, cov_stress: float, cov_sn: float):
