@@ -162,7 +162,7 @@ values:
     value: "site-specific profile from measurement or hindcast; tidal component commonly a power law; wind-driven component decaying with depth"
     unit: "-"
     document: iso-19901-1
-    clause: "Clause 8 Currents and Annex A (current profiles); clause numbers to verify"
+    clause: "ISO 19901-1:2015 (2nd ed.) Clause 9 Currents: 9.3 current profile, 9.4 current profile stretching; guidance in Annex A (informative). Clause 8 is Waves. Third edition (2026) numbering not checked"
     clause_status: to verify
     meaning: "profile rule; ISO 19901-1 holds metocean conditions, coefficients sit in ISO 19902"
   # ----------------------------------------------------------------- API RP 2SK
@@ -170,7 +170,7 @@ values:
     value: "site-specific current speed and profile; current force on the hull and on lines and risers computed from the profile"
     unit: "-"
     document: api-rp-2sk
-    clause: "Sec. 4 environmental criteria, current (sub-clause to verify)"
+    clause: "Sec. 3.5 Current, under Sec. 3 Environmental Criteria (3rd ed. with May 2008 Addendum contents); Sec. 4 is Environmental Forces and Vessel Motions"
     clause_status: to verify
     meaning: "profile rule for stationkeeping analysis"
   api2sk.cd.circular_member:
