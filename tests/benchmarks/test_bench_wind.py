@@ -213,6 +213,8 @@ WORKED = [
      1 + 0.41 * 0.06 * 2.72 * 5.0 ** -0.22 * math.log(60.0)),
     ("averaging-froya-convert-1min-to-10min", "39.336417",
      (-(1 + _B60) + math.sqrt((1 + _B60) ** 2 + 4 * 0.043 * _B60 * 50.0)) / (2 * 0.043 * _B60)),
+    ("averaging-froya-iso-c-10min-at-50m", "1.2439933", 1 + 0.0573 * math.sqrt(7.0) * math.log(5.0)),
+    ("wake-gaussian-10d-rotor-average", "0.42824450", 0.6544039299 ** 2),
     ("profile-en1991-cat4-terrain-factor", "1.23330956", 20.0 ** 0.07),
     ("turbine-density-correction-cut-in", "3.10958469", 3.0 * (1.225 / 1.1) ** (1 / 3)),
     ("wake-gaussian-10d-rotor-average", "0.86727670",
@@ -302,3 +304,40 @@ def test_call_errors_stay_case_results(value):
         assert result["passes"] and not result.get("harness_error")
     else:  # sqrt(nan) returns nan: the refusal is missing, a case failure
         assert not result["passes"] and not result.get("harness_error")
+
+
+# Review round 3, points 2 and 3: citations that do not hold the cited value.
+_WRONG_CITATIONS = {
+    # 0.41 in this preprint is the von Karman constant, not the gust coefficient.
+    "wes-2025-245": "averaging-froya",
+    # Describes Jensen only qualitatively (decay 0.05); gives no deficit equation.
+    "wes-2023-98": "wake-jensen",
+}
+
+
+@pytest.mark.parametrize("ref", sorted(_WRONG_CITATIONS))
+def test_withdrawn_citations_are_gone(ref):
+    for case in CASES:
+        text = " ".join(str(v) for v in case["source"].values())
+        assert ref not in text, case["id"]
+
+
+def test_froya_gust_and_intensity_have_two_independent_checks():
+    checked = next(c for c in CASES if c["id"] == "averaging-froya-dnv-10min-at-10m")["source"]["checked"]
+    assert "Jeans" in checked and "Eqs. 3 and 6" in checked
+    assert "BOEM 2018-057" in checked and "Eq. 5-3" in checked and "Eq. 5-6" in checked
+
+
+def test_froya_profile_does_not_count_one_study_twice():
+    checked = next(c for c in CASES if c["id"] == "averaging-froya-iso-c-10min-at-50m")["source"]["checked"]
+    assert "same study" in checked
+
+
+def test_jensen_cites_the_deficit_equation():
+    for case_id, (ct, k, x, d) in {"wake-jensen-5d": (0.8, 0.04, 500.0, 100.0),
+                                   "wake-jensen-onshore-k": (0.6, 0.075, 700.0, 126.0)}.items():
+        case = next(c for c in CASES if c["id"] == case_id)
+        value = (1 - math.sqrt(1 - ct)) / (1 + 2 * k * x / d) ** 2
+        assert value == pytest.approx(case["expected"]["deficit"], rel=1e-7)
+    checked = next(c for c in CASES if c["id"] == "wake-jensen-5d")["source"]["checked"]
+    assert "Ma, Archer and Vasel-Be-Hagh" in checked and "Eqs. 6-7" in checked
