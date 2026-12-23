@@ -212,7 +212,7 @@ sources:
   status: read
   note: Read 23 Dec 2026 (round 3). FM research finds water mist a viable option for AI data centres; FM Approvals has certified mist systems for data processing rooms with or without Li-ion battery back-up units; off-gas detectors may give early warning with an integrated mitigation strategy. It does not mention a battery management system interlock, clean agent or personnel safety.
 - id: F49
-  citation: Nautilus Data Technologies Stockton floating data center (search excerpts reporting 4,500 gpm raw flow and 12,000 gpm from eight pumps). DatacenterDynamics and Data Center Frontier, 2021.
+  citation: Nautilus's first floating data center finishes construction in California (search excerpts reporting 4,500 gpm raw flow and 12,000 gpm from eight pumps). DatacenterDynamics, 15 Jul 2020.
   url: https://datacenterdynamics.com/en/news/nautiluss-first-floating-data-center-finishes-construction-california
   status: not_read
   note: DatacenterDynamics returned HTTP 403 on every fetch this session. Superseded by F58 for the pump and raw-flow figures.
@@ -229,7 +229,7 @@ sources:
   citation: Market notice M-E121826-01, resumption of approvals to energize Large Loads. ERCOT, 18 Dec 2026.
   url: https://www.ercot.com/services/comm/mkt_notices/M-E121826-01
   status: read
-  note: Pause followed the Governor's letter of 3 Aug 2026; processing resumed for loads that completed Planning Guide section 9.6 and passed Batch Zero eligibility verification.
+  note: Re-read 23 Dec 2026 (round 4). Section 1 says the pause followed the Governor's letter of 3 Aug 2026. Processing resumed only for Large Loads that meet all three conditions. They completed Planning Guide section 9.6, are classified as Base Load not Subject to Additional Study in the Batch Zero Process, and passed Batch Zero eligibility verification.
 - id: F53
   citation: Floating data center demonstration starts in Yokohama (project report). RTS Corporation PV blog, 29 Oct 2026.
   url: https://www.rts-pv.com/en/blogs/16624/
@@ -266,7 +266,7 @@ sources:
   citation: FM Property Loss Prevention Data Sheet 5-32, Data Centers and Related Facilities, January 2026, interim revision July 2026, sections 2.4.3.6.1.1 to 2.4.3.6.4.1 and 2.4.3.8.1 (pp. 22-23) and 3.3.3.3.2 (p. 42). FM.
   url: https://www.fm.com/FMAApi/data/ApprovalStandardsDownload?itemId=%7B2D62FBAB-83CA-4B26-A447-72D7EF6D574D%7D
   status: read
-  note: Read 23 Dec 2026 (round 3). For data processing rooms with distributed Li-ion battery back-up units it excludes clean-agent and hybrid (water and inert gas) systems (2.4.3.6.4.1), specifies quick-response sprinklers (2.4.3.6.2.1) or FM Approved automatic water mist approved for HC-2 occupancies (2.4.3.6.3.1), and vertical barriers after every third rack (2.4.3.6.1.1). UPS rooms go to Data Sheet 5-28 (2.4.3.8.1).
+  note: Read 23 Dec 2026 (round 3). For data processing rooms with distributed Li-ion battery back-up units it excludes clean-agent and hybrid (water and inert gas) systems (2.4.3.6.4.1), specifies quick-response sprinklers (2.4.3.6.2.1) or FM Approved automatic water mist approved for HC-2 occupancies (2.4.3.6.3.1), and a vertical barrier after every third rack, of solid sheet metal at least 20 gauge (0.9 mm) covering the rack side, with no particular metal named (2.4.3.6.1.1.1 to 2.4.3.6.1.1.3 and the figure). UPS rooms go to Data Sheet 5-28 (2.4.3.8.1). On 23 Dec 2026 (round 4) the sheet returned HTTP 403 to automated download, so the barrier wording follows the second reader's reading of p. 22 and was not re-read in this pass.
 - id: F61
   citation: Environmental Impact Assessment list, entry for the Floating Data Centre at Loyang (publication date 3 Jun 2025). Urban Redevelopment Authority, Singapore.
   url: https://www.ura.gov.sg/land-planning/planning-strategies/greenery-and-heritage/environmental-impact-assessment/
