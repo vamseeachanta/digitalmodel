@@ -26,6 +26,7 @@ match that text (Sec. 5.4 is heave compensation, 5.5 fibre rope properties,
 from __future__ import annotations
 
 import enum
+import math
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional
 
@@ -170,9 +171,11 @@ def _job_value(name, given, results, config_keys, crane=None, crane_keys=()):
             f"Go/No-Go refused: {name} is not given and the results carry no "
             f"job value for it"
         )
+    if isinstance(value, bool):
+        raise ValueError(f"Go/No-Go refused: {name} must be a number, got {value!r}")
     value = float(value)
-    if not value > 0.0:
-        raise ValueError(f"Go/No-Go refused: {name} must be positive, got {value}")
+    if not (value > 0.0 and math.isfinite(value)):
+        raise ValueError(f"Go/No-Go refused: {name} must be finite and positive, got {value}")
     return value
 
 
@@ -310,6 +313,13 @@ def evaluate_go_no_go(
     # serves results that carry no job config.
     daf = _job_value("dynamic factor", dynamic_factor, results, ("ddf",),
                      sz_crane if results.get("config") is None else None, ("ddf",))
+    if daf < 1.0:
+        raise ValueError(
+            f"Go/No-Go refused: dynamic factor {daf} is below 1.0; a dynamic factor "
+            "cannot reduce the static hook load"
+        )
+    if daf_min is not None and not (math.isfinite(float(daf_min)) and float(daf_min) >= 1.0):
+        raise ValueError(f"Go/No-Go refused: daf_min must be finite and at least 1.0, got {daf_min}")
     sling_mbl = _job_value("sling breaking load", sling_mbl_te, results,
                            ("sling_mbl_te",))
     config = results.get("config")
@@ -481,6 +491,10 @@ def evaluate_go_no_go(
         splash_zone_hs_m = float("nan")
     else:
         splash_zone_hs_m = float(conditions["hs_m"])
+        if splash_zone_hs_m < 0.0:
+            raise ValueError(
+                f"Go/No-Go refused: splash-zone Hs must be non-negative, got {splash_zone_hs_m} m"
+            )
         criteria.append(_check_criterion(
             name="Splash zone Hs",
             value=splash_zone_hs_m, limit=splash_zone_hs_limit_m, unit="m",
