@@ -22,9 +22,6 @@ Cases:
 - Wave-excited body heave-RAO sweep, #1324 — the #1302 case swept across
   wave period (long-wave -> resonance -> roll-off); CFD heave RAO vs a frozen
   potential-flow (capytaine BEM) reference at finite depth.
-- Open channel, #5619 — sharp-crested weir discharge (Rehbock) and hydraulic
-  jump sequent depth (Belanger): references and comparison in
-  ``open_channel``; the interFoam cases are not built yet.
 """
 
 from __future__ import annotations
