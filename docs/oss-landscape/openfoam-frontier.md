@@ -109,6 +109,8 @@ Findings:
 
 Issues opened: pyGCS [#5769](https://github.com/vamseeachanta/digitalmodel/issues/5769), SALib [#5770](https://github.com/vamseeachanta/digitalmodel/issues/5770).
 
+SALib matched cases against closed-form Sobol and exact Morris-grid values: [salib-matched-cases.md](salib-matched-cases.md).
+
 ## 4. Recommendation and risks
 
 | Rank | Action | Verdict | Risk | Mitigation |
