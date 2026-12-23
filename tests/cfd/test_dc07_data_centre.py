@@ -623,3 +623,49 @@ def test_finish_refuses_records_of_the_wrong_length(tmp_path, monkeypatch, key, 
     with pytest.raises(RuntimeError, match=f"table1-fine: {key} holds {n} values"):
         dc.finish(tmp_path, CFG, d)
     assert {n: (doc / n).read_bytes() for n in BENCH_FILES} == saved
+
+
+@pytest.mark.skipif(not RESULTS_PATH.is_file(), reason="no stored results")
+@pytest.mark.parametrize("run, col, value", [("table1-coarse", 3, "-1e300"), ("table1-fine", 1, "nan")])
+def test_reduce_refuses_an_unset_sensor(tmp_path, monkeypatch, run, col, value):
+    """Review r8 point 1: an unset 24U probe (-VGREAT) or a NaN 20U column stops reduce before any write."""
+    d = json.loads(RESULTS_PATH.read_text(encoding="utf-8"))
+    root = _fake_root(tmp_path, d, {name: rec["manifest"]["iterations"] for name, rec in d["runs"].items()})
+    p = root / run / "postProcessing/sensors/0/T"
+    rows = [s.split() for s in p.read_text(encoding="utf-8").splitlines()]
+    for row in rows:
+        row[col] = value                         # column 1 is 20U, 3 is 24U
+    p.write_text("".join(" ".join(r) + "\n" for r in rows), encoding="utf-8")
+    doc, saved = _bench_doc(tmp_path, monkeypatch)
+    _reduce_mocks(monkeypatch, d)
+    unit = CFG["sensors"]["rack_unit"][col - 1]
+    with pytest.raises(RuntimeError, match=rf"{run}: sensor\(s\) at \[{unit}\]U have \d+ unset or nonfinite"):
+        dc.reduce(root, CFG)
+    assert {n: (doc / n).read_bytes() for n in BENCH_FILES} == saved
+    assert run not in json.loads((root / "results.partial.json").read_text(encoding="utf-8"))["runs"]
+
+
+@pytest.mark.skipif(not RESULTS_PATH.is_file(), reason="no stored results")
+@pytest.mark.parametrize("key, value", [("sensor_c", -1e300), ("sensor_c", float("nan")), ("sensor_c", None),
+                                        ("sensor_half_range_k", float("inf")), ("sensor_drift_k", -1e300),
+                                        ("line_c", float("nan"))])
+def test_finish_refuses_a_record_without_a_reading(tmp_path, monkeypatch, key, value):
+    """Review r8 point 1, the recompare path: every reduced value is checked, line nulls stay legal."""
+    d = json.loads(RESULTS_PATH.read_text(encoding="utf-8"))
+    assert None in d["runs"]["table1-medium"]["line_c"]
+    d["runs"]["table1-coarse"][key][2] = value
+    doc, saved = _bench_doc(tmp_path, monkeypatch)
+    monkeypatch.setattr(dc.np, "genfromtxt", lambda *_a, **_k: _line_csv(d))
+    monkeypatch.setattr(dc, "plot", lambda *_a: (_ for _ in ()).throw(AssertionError("plot reached")))
+    with pytest.raises(RuntimeError, match=rf"table1-coarse: {key} has no finite reading at index \[2\]"):
+        dc.finish(tmp_path, CFG, d)
+    assert {n: (doc / n).read_bytes() for n in BENCH_FILES} == saved
+
+
+def test_run_record_refuses_an_empty_probe_file(tmp_path):
+    case = tmp_path / "table1-fine"
+    (case / "postProcessing/sensors/0").mkdir(parents=True)
+    (case / "case_setup.json").write_text(json.dumps({"grid": "fine", "variant": "table1"}), encoding="utf-8")
+    (case / "postProcessing/sensors/0/T").write_text("# Probe 0\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="table1-fine: no probe rows"):
+        dc.run_record(case, CFG)

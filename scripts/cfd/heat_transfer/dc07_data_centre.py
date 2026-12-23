@@ -50,6 +50,7 @@ TOOL_ID = "dc07_data_centre"   # written into every case_setup.json; checked bef
 RUNS = ("table1-coarse", "table1-medium", "table1-fine", "authors_file-medium", "authors_file-authors")
 CASE_YAML = DOC / "case.yaml"  # benchmark iteration counts are read from here, never from a smoke override
 PROBE_EVERY = 10               # probes write every 10 iterations
+NO_READING_C = 1e3             # |value| above this (deg C or K) is no reading: a probe outside every cell writes -VGREAT
 
 
 def load() -> dict:
@@ -85,7 +86,16 @@ def run_problems(runs: dict) -> list[str]:
             got = rec.get(key)
             if not isinstance(got, list) or len(got) != n:
                 problems.append(f"{name}: {key} holds {len(got) if isinstance(got, list) else got!r} values, need {n}")
+                continue
+            bad = [i for i, v in enumerate(got) if not (v is None and key == "line_c") and not _reading(v)]
+            if bad:                        # only a line point may be null (outside the mesh); sensors never
+                problems.append(f"{name}: {key} has no finite reading at index {bad}")
     return problems
+
+
+def _reading(v) -> bool:
+    """A finite number within NO_READING_C: not null, NaN, infinite or the probes' -VGREAT fill."""
+    return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v) and abs(v) <= NO_READING_C
 
 
 # ------------------------------------------------------------------ data ---
@@ -704,6 +714,8 @@ def probe_history(case: Path) -> tuple[np.ndarray, np.ndarray]:
             if len(words) != width:
                 raise ValueError(f"{case.name}: {path.parent.name}/T line {n} has {len(words)} columns, need {width}")
             rows.append([float(w) for w in words])
+    if not rows:
+        raise ValueError(f"{case.name}: no probe rows")
     arr = np.array(rows).reshape(-1, width)
     return arr[:, 0], arr[:, 1:] - 273.15
 
@@ -784,13 +796,19 @@ def run_record(case: Path, cfg: dict) -> dict:
         raise ValueError(f"{case.name}: iterations {int(want[0])}-{end} hold {len(got)} probe rows, "
                          f"{len(np.unique(got))} distinct; need each of the {len(want)} every {PROBE_EVERY} "
                          f"iterations once, in order")
+    sensors = temps[it > end - 2 * window, :12]
+    bad = ~np.isfinite(sensors) | (np.abs(sensors) > NO_READING_C)
+    if bad.any():                  # an unset sensor (-VGREAT) or NaN is refused, never averaged
+        units = [cfg["sensors"]["rack_unit"][j] for j in np.unique(np.nonzero(bad)[1])]
+        raise ValueError(f"{case.name}: sensor(s) at {units}U have {int(bad.sum())} unset or nonfinite samples "
+                         f"in iterations {int(want[0])}-{end}")
     st = window_stats(it, temps, window)
     m_out = patch_value(case, "inrowInletFlow")            # kg/s leaving the room through the cooler return
     t_ret = patch_value(case, "inrowInletT")
     mesh = setup_rec["mesh"]
     return {"variant": setup_rec["variant"], "grid": setup_rec["grid"], "cells": mesh["cells"],
             "sensor_c": st["mean"][:12].tolist(), "sensor_half_range_k": st["half_range"][:12].tolist(),
-            "sensor_drift_k": st["drift"][:12].tolist(), "line_c": [None if abs(v) > 1e3 else float(v) for v in st["mean"][12:]],   # 1e300: probe not in a cell
+            "sensor_drift_k": st["drift"][:12].tolist(), "line_c": [None if abs(v) > NO_READING_C else float(v) for v in st["mean"][12:]],   # -1e300: probe not in a cell
             "return_c": t_ret - 273.15, "power_w": setup_rec["total_power_w"],
             "cooler_heat_w": m_out * cfg["air"]["cp"] * (t_ret - cfg["cooler"]["supply_k"]),
             "return_mass_flow_kg_s": m_out, "servers": setup_rec["servers"],
