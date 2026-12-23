@@ -28,17 +28,10 @@ CASES = run.load_cases()
 
 # Case id -> issue for a known discrepancy (do not change the module here).
 KNOWN_GAPS: dict[str, str] = {
-    "fft-dc-constant-record": "#5994: FFT DC bin doubled by the one-sided 2/N scaling (6.0 for 3.0 m)",
-    "fft-dc-offset-sine": "#5994: FFT DC bin doubled (3.0 for a 1.5 m mean)",
     "fft-parseval-power-100hz": "#6000: FFT power integrates to fs x mean square (200 for 2.0 m2)",
     "fft-psd-parseval-100hz": "#6000: compute_psd(method='fft') is not a density (2048 for 20.48 m2/Hz)",
     "fft-parseval-nyquist-bin": "#6002: even-length FFT spectrum drops the Nyquist bin (0 for 1.0 m2)",
     "wfft-hann-amplitude": "#6003: window_averaged_fft omits the Hann coherent gain (1.0 for 2.0 m)",
-    "wfft-legacy-four-window-average": "#6004: legacy fft_window_analysis divides K windows by K + 1 (204.8 for 256)",
-    "spec-find-peaks-min-distance-hz": "#6005: find_peaks reads min_distance in Hz as bins (2 peaks for 1)",
-    "ts-zero-sample-up-crossings": "#6006: a zero sample doubles each crossing (4 up-crossings for 2)",
-    "ts-zero-sample-all-crossings": "#6006: a zero sample doubles each crossing (6 for 3)",
-    "ts-single-crossing-statistics": "#6007: zero_crossings floors sign changes / 2 (0 for 1)",
     "damage-basquin-single-cycle": "#6072: Basquin curve uses the stress range, not the alternating stress (0.001953125 for 1.9073486328125e-06)",
 }
 
@@ -286,3 +279,49 @@ def test_lhs_strata_rejects_an_extra_row(extra):
     u = [(i + 0.5) / 10 for i in range(10)] + [extra]
     with pytest.raises(ValueError):
         run._strata_with_one_sample(np.asarray(u), np.int32(10))
+
+
+def test_psd_frequency_alignment(fake_analyzer):
+    # Grid shifted by one bin: row 40 holds 20.48 at 4.00390625 Hz, not 3.90625 Hz.
+    frame = _psd_frame(power_k=2048.0, psd_k=20.48)
+    frame["frequency"] += 100.0 / 1024
+    fake_analyzer.frame = frame
+    with pytest.raises(ValueError):
+        run._spectrum(_psd_case()["inputs"])
+
+
+@pytest.mark.parametrize("bad", ["scaled", "nan", "int32"])
+def test_psd_frequency_grid_unusual_inputs(fake_analyzer, bad):
+    import numpy as np
+
+    frame = _psd_frame(power_k=2048.0, psd_k=20.48)
+    if bad == "scaled":      # fs / 512 spacing: bin 40 sits at 7.8125 Hz
+        frame["frequency"] *= 2
+    elif bad == "nan":
+        frame.loc[40, "frequency"] = float("nan")
+    else:                    # int32 grid 0, 0, 0, 0, ...: truncated, not k fs / N
+        frame["frequency"] = frame["frequency"].astype(np.int32)
+    fake_analyzer.frame = frame
+    with pytest.raises(ValueError):
+        run._spectrum(_psd_case()["inputs"])
+
+
+def test_psd_frequency_grid_accepts_rounding(fake_analyzer):
+    import numpy as np
+
+    frame = _psd_frame(power_k=2048.0, psd_k=20.48)
+    frame["frequency"] = np.fft.rfftfreq(1024, d=1 / 100.0)[:512]
+    fake_analyzer.frame = frame
+    assert run.run_case(_psd_case())["passes"]
+
+
+@pytest.mark.parametrize("last, strata", [
+    ("below_0.9", 8),   # 0.85 and 0.8999999999999999 share [0.8, 0.9); [0.9, 1) empty
+    ("0.9", 10),        # 0.9 opens [0.9, 1); every stratum holds one point
+])
+def test_lhs_strata_uses_boundaries_not_floor(last, strata):
+    import numpy as np
+
+    u = (np.arange(10) + 0.5) / 10
+    u[-1] = np.nextafter(0.9, 0.0) if last == "below_0.9" else 0.9
+    assert run._strata_with_one_sample(u, np.int32(10)) == strata

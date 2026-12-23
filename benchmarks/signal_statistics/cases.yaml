@@ -501,9 +501,16 @@ cases:
   tolerance: {rel: 1.0e-9}
   units: {filter_type: "-", order: "-", fc: Hz, fs: Hz, f_eval: Hz, gain: "-"}
   source:
-    type: textbook
-    ref: Oppenheim & Schafer (2010), Sec. 7.3 (low-pass prototypes have unit DC gain)
-  hand_calculation: Bessel low-pass |H(0)| = 1.
+    type: hand_calculation
+    ref: >-
+      scipy.signal.besselap, norm='phase' (the scipy.signal.bessel default that
+      FrequencyFilter uses): the prototype numerator equals the constant term of
+      the reverse Bessel polynomial, so |H(0)| = 1, the same DC magnitude as
+      Butterworth. Not a rule for all low-pass prototypes: even-order Chebyshev I
+      has |H(0)| = 10^(-rp/20) (filt-cheby1-even-order-dc).
+  hand_calculation: >-
+    Analog H(s) = theta_4(0) / theta_4(s / w0), so H(0) = theta_4(0) / theta_4(0) = 1;
+    the bilinear transform maps s = 0 to z = 1, so the digital |H(e^j0)| = 1.
 
 - id: filt-lowpass-zero-phase-at-cutoff
   function: digitalmodel.signal_processing.signal_analysis.filters.frequency:FrequencyFilter.lowpass_filter

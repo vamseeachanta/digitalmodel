@@ -157,6 +157,9 @@ _SPECTRUM_UNITS = {
 }
 
 
+_FFT_GRID_METHODS = ("fft", "psd_fft", "periodogram")
+
+
 @adapter("spectrum", _SPECTRUM_UNITS)
 def _spectrum(inp: dict) -> dict:
     """SpectralAnalyzer.compute_spectrum / compute_psd on a test record.
@@ -167,7 +170,11 @@ def _spectrum(inp: dict) -> dict:
     otherwise, so the PSD case scores the density the method returns, not the
     raw FFT power. A PSD result without a ``psd`` column raises KeyError. The
     sum keeps NaN (``skipna=False``), so one missing bin makes the integral
-    nonfinite and the case fails.
+    nonfinite and the case fails. For the FFT methods (fft, psd_fft,
+    periodogram) bin k is read by position, so the frequency column must be
+    the real-FFT grid k fs / N (``scipy.fft.rfftfreq``) to rounding; a shifted,
+    rescaled or NaN grid raises ValueError. Row count is not checked here (a
+    missing Nyquist bin is scored by its own case).
     """
     from digitalmodel.signal_processing.signal_analysis import SpectralAnalyzer
 
@@ -183,8 +190,15 @@ def _spectrum(inp: dict) -> dict:
         s = sa.compute_psd(x, method="fft", **kwargs)
     else:
         s = sa.compute_spectrum(x, **kwargs)
-    freq = s["frequency"].to_numpy()
-    df = freq[1] - freq[0]
+    freq = s["frequency"].to_numpy(dtype=float)
+    if method in _FFT_GRID_METHODS:
+        df = fs / len(x)
+        grid = np.arange(len(freq)) * df
+        if not np.allclose(freq, grid, rtol=1e-12, atol=1e-12 * fs):
+            raise ValueError("frequency column is not the real-FFT grid k fs / N; "
+                             "positional bins would read the wrong frequency")
+    else:
+        df = freq[1] - freq[0]
     density = s["psd"] if method == "psd_fft" else s["power"]
     out = {"dc": float(s["magnitude"].iloc[0]), "mean_square": float(density.sum(skipna=False) * df),
            "f_peak": float(freq[int(np.argmax(density.to_numpy()))]), "n_bins": len(s)}
@@ -429,7 +443,10 @@ def _strata_with_one_sample(u: np.ndarray, n: int) -> int:
     u = np.asarray(u, dtype=float)
     if u.shape != (int(n),):
         raise ValueError(f"LHS column has shape {u.shape}, expected ({int(n)},)")
-    idx = np.floor(u[np.isfinite(u)] * n)
+    # Compare with the boundaries i/n directly: floor(u * n) can round a value
+    # just below a boundary up into the next stratum (0.8999999999999999 * 10 = 9.0).
+    edges = np.arange(int(n) + 1) / int(n)
+    idx = np.searchsorted(edges, u[np.isfinite(u)], side="right") - 1
     counts = np.bincount(idx[(idx >= 0) & (idx < n)].astype(np.int64), minlength=n)
     return int(np.sum(counts == 1))
 
