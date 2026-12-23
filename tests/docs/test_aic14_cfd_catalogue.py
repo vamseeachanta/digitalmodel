@@ -71,6 +71,13 @@ def test_dc01_scores_load_placement_not_uncooled_racks(records):
     assert "opposing front-of-rack" in rule and "uncooled-rack clusters" not in rule
 
 
+def test_dc01_trend_is_a_cfd_comparison_not_measured_data(records):
+    """Round 3 point 1: scenario B of S1 is simulated; only scenario C matches the field measurements."""
+    c = case(records, "DC-01")
+    assert c["measured_data"] is None
+    assert "simulated" in c["pass_criterion"] and "not measured data" in c["pass_criterion"]
+
+
 def test_sw02_scores_measured_locations_not_busbar(records):
     """Round 1 point 3."""
     rule = case(records, "SW-02")["pass_criterion"]
@@ -130,15 +137,16 @@ def test_radiator_area_factor_with_fixed_loads(records, key, temp, full_area):
 
 
 def test_summary_counts(records, text):
-    """Round 1 point 7 and round 2 point 3: the measured-data count follows the stated rule."""
+    """Round 1 point 7, round 2 point 3, round 3 point 1: the measured-data count follows the stated rule."""
     assert "partial" in records["totals"]["measured_data_rule"] and "reused" in records["totals"]["measured_data_rule"]
+    assert "simulated" in records["totals"]["measured_data_rule"]
     measured = [c["id"] for c in records["cases"] if c["measured_data"]]
-    assert measured == ["DC-01", "DC-03", "CL-01", "SW-02", "EN-01", "EN-02", "BT-01"]
+    assert measured == ["DC-03", "CL-01", "SW-02", "EN-01", "EN-02", "BT-01"]
     data_sets = {s for c in records["cases"] if c["measured_data"] for s in c["measured_data"]["sources"]}
-    assert len(data_sets) == 6
+    assert data_sets == {"S2", "S3", "S4", "S15", "S35"}
     assert case(records, "SP-01")["measured_data"] is None
-    assert "seven of the eleven cases have measured data, from six data sets" in text
-    assert "four of the eleven" not in text
+    assert "six of the eleven cases have measured data, from five data sets" in text
+    assert "seven of the eleven" not in text and "four of the eleven" not in text
     assert "SP-01, which is verification only" in text
     assert "Five cases (DC-01, SS-01, FL-01, BT-01, EN-02) add four physics capabilities" in text
     assert "above a few kilowatts per rack" not in text

@@ -16,7 +16,7 @@ totals:
     and volume.
   measured_data_rule: A case counts when its pass rule scores the model against open measured values, including
     partial data (figures only, qualitative trend) and data reused from another case. Verification against analytic
-    values does not count.
+    values does not count, nor does a comparison with another study's simulated results.
 cases:
   - id: DC-01
     problem: Containment and rear-door heat exchangers
@@ -33,11 +33,13 @@ cases:
     iterations_or_steps: 6000
     run_hours_estimate: {M2: 116.7, M3: 28.0, M4: 58.3}
     memory_gb_largest: 16.0
-    open_validation_data: Busby et al. 2022 field temperatures, figures only, no data licence found [S1]
-    measured_data: {sources: [S1], form: figures only and qualitative trend}
+    open_validation_data: Busby et al. 2022 field temperatures (scenario C only), figures only, no data licence found
+      [S1]; not scored by this case
+    measured_data: null
     pass_criterion: Heat balance within 1 %; exhaust within 1 K of effectiveness-NTU per door; with cooling status fixed
       and no operated uncooled racks, a cluster of three high-load racks raises the opposing front-of-rack temperature
-      more than one isolated high-load rack at the same total load (conclusion p. 29 and scenario B of [S1])
+      more than one isolated high-load rack at the same total load, a qualitative comparison with the simulated
+      scenario B of [S1] (Fig. 32, conclusion p. 29), not measured data
     effort_person_days: 5
     status_expected: screening
   - id: DC-02
