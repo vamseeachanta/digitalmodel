@@ -75,9 +75,14 @@ def _scalar(x):
     The contents are then checked like any coordinate, so ``np.array("1")``
     is text and ``np.array(1 + 0j)`` is complex. An array with one or more
     dimensions is not a scalar and stays as it is, to be refused.
+
+    A masked value (``np.ma.masked``, or a 0-d masked array with mask True) is
+    missing: ``.item()`` would return the hidden value or 0, so it is refused.
     """
     if (not isinstance(x, (numbers.Number, str, bytes)) and getattr(x, "ndim", None) == 0
             and callable(getattr(x, "item", None))):
+        if bool(getattr(x, "mask", False)):
+            raise CadExportError(f"coordinate {x!r} is missing (masked)")
         return x.item()
     return x
 

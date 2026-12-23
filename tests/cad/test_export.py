@@ -683,3 +683,39 @@ def test_input_only_fold_names_the_input(tmp_path, writer):
         writer(_one(pts, "polygon", range(4)), tmp_path / "fold")
     assert "as stored" not in str(err.value) and "input" in str(err.value)
     assert not (tmp_path / "fold").exists()
+
+
+@pytest.mark.parametrize("writer", [write_stl, write_gltf])
+@pytest.mark.parametrize("case", range(3))
+def test_missing_numpy_coordinate(tmp_path, writer, case):
+    """A masked (missing) NumPy coordinate is refused, not unwrapped.
+
+    Hand: the hidden 7 in case 0 would give vertex (0,7,0), area 7/2 = 3.5 m^2;
+    cases 1 and 2 would read the missing z as 0, vertex (0,1,0), area 0.5 m^2.
+    """
+    np = pytest.importorskip("numpy")
+    third = [
+        (0, np.ma.array(7.0, mask=True), 0),
+        np.ma.array([0., 1., 7.], mask=[False, False, True]),
+        (0, 1, np.ma.masked),
+    ][case]
+    g = _one(((0, 0, 0), (1, 0, 0), third), "triangle", range(3))
+    path = tmp_path / "face"
+    with pytest.raises(CadExportError, match="missing"):
+        writer(g, path)
+    assert not path.exists()
+
+
+@pytest.mark.parametrize("writer", [write_stl, write_gltf])
+@pytest.mark.parametrize("case", range(3))
+def test_unmasked_numpy_coordinate_is_exported(tmp_path, writer, case):
+    """Hand: an unmasked masked-array value is ordinary; (0,0,0), (1,0,0),
+    (0,1,0) is one triangle of area 1/2 m^2."""
+    np = pytest.importorskip("numpy")
+    third = [
+        (0, np.ma.array(1.0, mask=False), 0),
+        np.ma.array([0., 1., 0.], mask=[False, False, False]),
+        np.ma.array(np.array([0, 1, 0], dtype=np.int32)),
+    ][case]
+    info = writer(_one(((0, 0, 0), (1, 0, 0), third), "triangle", range(3)), tmp_path / "f")
+    assert info.get("facets", info.get("triangles")) == 1
