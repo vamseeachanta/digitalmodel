@@ -634,8 +634,7 @@ cases:
     A_Z,1/D = 0.9; V_R,1 = 7 - (7 - V_R,onset)/1.15 x (1.3 - A_Z,1/D) = 5.434783
     R_k = 1 - 0.15 K_sd = 0.985
     A_Z/D = R_k x 0.9 x (4.0 - 2.5)/(5.434783 - 2.5) = 0.45310
-    The function reaches the peak at V_R,onset + 2.5 = 5.0 and gives 0.5319 (+17 %).
-  known_gap: {issue: 5794, summary: "cross-flow response curve peaks at V_R,onset + 2.5, not V_R,1 of Sec. 4.4.4"}
+    Before #5805 (issue #5794) the function reached the peak at V_R,onset + 2.5 = 5.0 and gave 0.5319 (+17 %).
 
 - id: f105-unit-stress-pinned
   function: digitalmodel.subsea.pipeline.free_span.span_viv_response:SpanVIVAmplitude
@@ -653,8 +652,8 @@ cases:
   source: {type: hand_calculation, basis: "DNV-RP-F105 (Feb 2006) Sec. 4.4.3 S_CF = 2 A_CF (A_Z/D) psi gamma_s; Sec. 6.7 Eq. 6.9 unit stress, Table 6-1 C4 = 4.93 (pinned); psi = gamma_s = 1, CSF = 0"}
   hand_calc: |
     A_CF = C4 D (D - t) E / L^2 = 4.93 x 0.3239 x 0.3080 x 207e+9 / 1600 = 63.6296 MPa per unit A/D
-    S = 2 x 63.6296 x 0.5 = 63.6296 MPa. The function uses D in place of D - t: 66.91 MPa (+5.2 %).
-  known_gap: {issue: 5795, summary: "unit stress amplitude uses D^2, not D (D - t), and C4 for fixed ends is low"}
+    S = 2 x 63.6296 x 0.5 = 63.6296 MPa. Before #5805 (issue #5795) the function used pinned Cbc = 1 with (pi/L)^2, i.e. pi^2/2 = 4.9348 in place of C4 = 4.93,
+    and D in place of D - t: S = 0.5 x 207000 x 0.3239^2 x (pi/40)^2 = 66.98 MPa (+5.3 %).
 
 - id: f105-unit-stress-fixed
   function: digitalmodel.subsea.pipeline.free_span.span_viv_response:SpanVIVAmplitude
@@ -676,8 +675,7 @@ cases:
   source: {type: hand_calculation, basis: "DNV-RP-F105 (Feb 2006) Sec. 6.7 Eq. 6.9, Table 6-1 C4 = 14.1 (fixed-fixed)"}
   hand_calc: |
     A_CF = 14.1 x 0.3239 x 0.3080 x 207e+9 / 1600 = 181.983 MPa per unit A/D; S = 2 x 181.983 x 0.5 = 181.983 MPa
-    The function uses 2.3 pi^2/2 = 11.35 in place of C4 and D in place of D - t: 154.1 MPa (-15 %).
-  known_gap: {issue: 5795, summary: "unit stress amplitude uses D^2, not D (D - t), and C4 for fixed ends is low"}
+    Before #5805 (issue #5795) the function used 2.3 pi^2/2 = 11.35 in place of C4 and D in place of D - t: 154.1 MPa (-15 %).
 
 - id: f105-fatigue-damage-seawater-f
   function: digitalmodel.subsea.pipeline.free_span.span_fatigue_damage:SpanFatigueDamage
