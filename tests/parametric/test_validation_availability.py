@@ -1,8 +1,8 @@
 """Unavailable atlas validation is distinct from a measured zero error (#2118).
 
-``Atlas.max_rel_error`` defaults absent validation to 0.0, so an atlas with no
-held-out recomputation reads exactly like one whose held-out error is zero.
-``Atlas.validation_available`` classifies the evidence instead: it is true only
+``Atlas.max_rel_error`` used to default absent validation to 0.0, so an atlas
+with no held-out recomputation read exactly like one whose held-out error is
+zero; it now returns NaN. ``Atlas.validation_available`` classifies the evidence instead: it is true only
 when the generator's ``max_rel_error`` metric, a finite non-negative error and a
 positive integer held-out count are all present. Availability means evidence
 exists, not that validation passed. The catalog reports unavailable error as
@@ -109,10 +109,12 @@ def test_explicit_unavailable_status_overrides_numeric_fields():
     assert "status" in atlas.validation_unavailable_reason
 
 
-def test_legacy_getter_is_unchanged_in_this_slice():
-    # The 0.0 default is left for the getter/serving slice; only the
-    # classification and catalog display change here.
-    assert _atlas({}).max_rel_error == 0.0
+def test_getter_reports_unknown_not_zero_without_evidence():
+    # #2118 serving slice: absent evidence is NaN (unknown), never 0.0.
+    assert math.isnan(_atlas({}).max_rel_error)
+    assert math.isnan(_atlas({"max_rel_error": 0.0}).max_rel_error)
+    assert _atlas(dict(MEASURED)).max_rel_error == 0.0
+    assert math.isnan(_atlas({}).local_error({"x": 0.5}))
 
 
 # --- catalog -----------------------------------------------------------------
@@ -230,3 +232,171 @@ def test_negative_error_is_rejected_before_float_underflow():
     atlas = _atlas(_with(max_rel_error=error))
     assert atlas.validation_available is False
     assert "max_rel_error" in atlas.validation_unavailable_reason
+
+
+# --- serving (query and screening callers) -----------------------------------
+
+from digitalmodel.parametric import query as q  # noqa: E402
+
+
+@pytest.mark.parametrize("validation", [{}, {"max_rel_error": 0.0}],
+                         ids=["absent", "bare-zero"])
+def test_value_query_omits_band_without_evidence(validation):
+    result = q._handle_value(_atlas(validation), {"x": 0.5})
+    assert result["value"] == pytest.approx(1.5)
+    assert result["in_range"] is True
+    assert result["confidence"]["band"] is None
+    assert "validation unavailable" in result["confidence"]["basis"]
+    assert result["validation_available"] is False
+
+
+def test_value_query_keeps_measured_zero_band():
+    result = q._handle_value(_atlas(dict(MEASURED)), {"x": 0.5})
+    assert result["confidence"]["band"] == pytest.approx([1.5, 1.5])
+    assert result["validation_available"] is True
+
+
+@pytest.mark.parametrize("handler,point", [
+    (q._handle_utilisation, {"x": 0.5}),
+    (q._handle_capacity_demand, {"x": 0.5, "demand_kN": 1.0}),
+    (q._handle_annual_damage, {"x": 0.5, "design_life_years": 20, "dff": 3}),
+    (q._handle_fatigue_bins, {"x": 0.5, "design_life_years": 20, "dff": 3,
+                              "tension_range_kN": 1.0, "n_cycles": 1}),
+], ids=["utilisation", "capacity", "annual_damage", "fatigue_bins"])
+def test_screening_verdicts_escalate_without_evidence(handler, point):
+    result = handler(_atlas({}), point)
+    assert result["action"] == "escalate"
+    assert result["value"] is None
+    assert "validation unavailable" in result["reason"]
+    # Missing evidence is not missing coverage: x = 0.5 is inside the grid.
+    assert result["in_range"] is True
+    assert result["validation_available"] is False
+    assert result["disclaimer"] == q.EVIDENCE_DISCLAIMER != q.ESCALATE_DISCLAIMER
+    measured = handler(_atlas(dict(MEASURED)), point)
+    assert "action" not in measured
+    assert measured["screening_status"] in {"pass", "fail"}
+
+
+def test_bridge_atlas_is_unavailable_and_saves_without_a_zero(tmp_path):
+    from types import SimpleNamespace
+
+    from digitalmodel.parametrics import ParameterSweep, ParametricStudy
+    from digitalmodel.parametrics.atlas_bridge import atlas_from_summary
+
+    study = ParametricStudy(name="synthetic", parameters=[
+        ParameterSweep(name="x", values=[0.0, 1.0])])
+    frame = pd.DataFrame({"x": [0.0, 1.0], "metric": [1.0, 2.0],
+                          "status": ["completed", "completed"]})
+    atlas = atlas_from_summary(
+        study, SimpleNamespace(to_dataframe=lambda: frame), "metric",
+        basename="synthetic", atlas_id="bridge-2118")
+    assert atlas.validation_available is False
+    assert math.isnan(atlas.max_rel_error)
+    reloaded = Atlas.load(atlas.save(tmp_path).parent.parent, "synthetic")
+    assert reloaded.validation_available is False
+    assert reloaded.validation["max_rel_error"] is None
+
+
+# --- router policies: missing evidence vs missing coverage -------------------
+
+
+def _routed(tmp_path, monkeypatch, validation, x, policy):
+    atlas = _atlas(validation)
+    root = atlas.save(tmp_path / "atlases").parent.parent
+    monkeypatch.setitem(q._HANDLERS, "synthetic", q._handle_utilisation)
+    cfg = {"parametric_query": {"atlas": "synthetic", "atlas_root": str(root),
+                                "point": {"x": x}, "output_dir": str(tmp_path / "out"),
+                                "policy": {"on_out_of_range": policy}}}
+    return q.router(cfg)["parametric_query"]["result"]
+
+
+@pytest.mark.parametrize("policy", ["escalate", "error"])
+def test_router_withholds_verdict_inside_coverage_under_both_policies(tmp_path, monkeypatch, policy):
+    result = _routed(tmp_path, monkeypatch, {}, 0.5, policy)
+    assert result["in_range"] is True
+    assert result["validation_available"] is False
+    assert result["value"] is None and result["action"] == "escalate"
+    assert "screening_status" not in result
+    assert result["disclaimer"] == q.EVIDENCE_DISCLAIMER
+
+
+def test_router_outside_coverage_keeps_its_policy(tmp_path, monkeypatch):
+    result = _routed(tmp_path, monkeypatch, {}, 5.0, "escalate")
+    assert result["in_range"] is False
+    assert result["disclaimer"] == q.ESCALATE_DISCLAIMER
+    with pytest.raises(ValueError, match="out of range"):
+        _routed(tmp_path, monkeypatch, {}, 5.0, "error")
+
+
+# --- drilling riser operability screen ----------------------------------------
+
+
+def test_riser_screen_without_evidence_keeps_coverage(monkeypatch):
+    from digitalmodel.drilling_riser import operability_atlas as oa
+    from digitalmodel.drilling_riser import operability_screening as screening
+
+    real = Atlas.load(oa.REPO_ROOT / "atlases", oa.BASENAME)
+    unvalidated = copy.copy(real)
+    unvalidated.validation = {}
+    assert unvalidated.validation_unavailable_reason
+    monkeypatch.setattr(screening, "_atlas", lambda root: unvalidated)
+    s = screening.screen_operability("rsu_a__drilling", 0.0, 0.0)
+    assert s.light == screening.ESCALATE
+    assert s.in_range is True
+    assert s.governing_utilisation is None
+    assert "held-out validation unavailable" in s.reason
+    # Outside the grid the coverage flag is still False.
+    off = screening.screen_operability("rsu_a__drilling", 99.0, 0.5)
+    assert off.in_range is False and off.light == screening.ESCALATE
+
+
+# --- zero capacity at an in-grid point (#5744 review round 3) ------------------
+
+
+def _capacity_atlas(validation):
+    """Linear capacity sweep [0, 1] kN at x = [0, 1]: x = 0 is in the grid with zero capacity."""
+    return Atlas(
+        basename="synthetic_capacity", atlas_id="0123456789ac", physics="linear",
+        response="capacity_kN", axes=[Axis(name="x", grid=[0.0, 1.0])],
+        grid=pd.DataFrame({"x": [0.0, 1.0], "capacity_kN": [0.0, 1.0]}),
+        validation=validation, provenance={"kind": "computed"},
+    )
+
+
+def _routed_capacity(tmp_path, monkeypatch, validation, policy):
+    root = _capacity_atlas(validation).save(tmp_path / "atlases").parent.parent
+    monkeypatch.setitem(q._HANDLERS, "synthetic_capacity", q._handle_capacity_demand)
+    cfg = {"parametric_query": {"atlas": "synthetic_capacity", "atlas_root": str(root),
+                                "point": {"x": 0.0, "demand_kN": 1.0},
+                                "output_dir": str(tmp_path / "out"),
+                                "policy": {"on_out_of_range": policy}}}
+    return q.router(cfg)["parametric_query"]["result"]
+
+
+@pytest.mark.parametrize("policy", ["escalate", "error"])
+def test_zero_capacity_without_evidence_stays_inside_coverage(tmp_path, monkeypatch, policy):
+    result = _routed_capacity(tmp_path, monkeypatch, {}, policy)
+    assert result["in_range"] is True
+    assert result["validation_available"] is False
+    assert result["value"] is None and result["action"] == "escalate"
+    assert "screening_status" not in result
+    assert "validation unavailable" in result["reason"]
+    assert result["disclaimer"] == q.EVIDENCE_DISCLAIMER
+
+
+@pytest.mark.parametrize("policy", ["escalate", "error"])
+def test_zero_capacity_with_evidence_stays_inside_coverage(tmp_path, monkeypatch, policy):
+    result = _routed_capacity(tmp_path, monkeypatch, dict(MEASURED), policy)
+    assert result["in_range"] is True
+    assert result["validation_available"] is True
+    assert result["value"] is None and result["action"] == "escalate"
+    assert "screening_status" not in result
+    assert "not positive inside the atlas coverage" in result["reason"]
+    assert result["disclaimer"] == q.WITHHELD_DISCLAIMER != q.ESCALATE_DISCLAIMER
+
+
+def test_positive_capacity_in_grid_still_gives_a_verdict():
+    result = q._handle_capacity_demand(_capacity_atlas(dict(MEASURED)), {"x": 1.0, "demand_kN": 0.5})
+    assert result["in_range"] is True
+    assert result["screening_status"] == "pass"
+    assert result["value"] == pytest.approx(0.5)

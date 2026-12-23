@@ -233,15 +233,21 @@ class WellTestAnalysis:
     including buildup tests, drawdown tests, and interference tests.
     """
     
-    def __init__(self, reservoir_properties: ReservoirProperties, well_data: WellData):
+    def __init__(self, reservoir_properties: ReservoirProperties, well_data: WellData,
+                 flow_rate_stb_d: Optional[float] = None,
+                 producing_time_hours: Optional[float] = None):
         """Initialize well test analyzer.
         
         Args:
             reservoir_properties: Reservoir properties
             well_data: Well data
+            flow_rate_stb_d: Stabilized rate before shut-in (STB/d)
+            producing_time_hours: Producing time before shut-in, tp (hours)
         """
         self.reservoir = reservoir_properties
         self.well = well_data
+        self.flow_rate_stb_d = flow_rate_stb_d
+        self.producing_time_hours = producing_time_hours
         self.test_data: List[Tuple[float, float]] = []  # (time, pressure)
     
     def add_test_data(self, time_hours: float, pressure_psi: float):
@@ -254,22 +260,33 @@ class WellTestAnalysis:
         self.test_data.append((time_hours, pressure_psi))
         self.test_data.sort(key=lambda x: x[0])
     
-    def analyze_buildup_test(self) -> Dict[str, float]:
-        """Analyze pressure buildup test.
+    def analyze_buildup_test(self, flow_rate_stb_d: Optional[float] = None,
+                             producing_time_hours: Optional[float] = None) -> Dict[str, float]:
+        """Analyze pressure buildup test (Horner method).
+        
+        Args:
+            flow_rate_stb_d: Rate before shut-in (STB/d); defaults to the
+                value given to the constructor. Required.
+            producing_time_hours: Producing time before shut-in, tp (hours);
+                defaults to the value given to the constructor. Required.
         
         Returns:
             Dictionary with test results including permeability and skin
         """
         if len(self.test_data) < 3:
             raise ValueError("Insufficient test data for analysis")
+        flow_rate = self._positive_input(
+            'flow_rate_stb_d',
+            self.flow_rate_stb_d if flow_rate_stb_d is None else flow_rate_stb_d)
+        tp = self._positive_input(
+            'producing_time_hours',
+            self.producing_time_hours if producing_time_hours is None else producing_time_hours)
         
         # Convert to numpy arrays
         times = np.array([t for t, p in self.test_data])
         pressures = np.array([p for t, p in self.test_data])
         
         # Horner time function for buildup analysis
-        # Assume production time is 24 hours before shut-in
-        tp = 24.0  # hours
         horner_time = (tp + times) / times
         
         # Find straight line portion (typically middle 70% of data)
@@ -294,8 +311,6 @@ class WellTestAnalysis:
         
         formation_volume_factor = self.reservoir.fluids.oil_formation_volume_factor
         thickness = self.reservoir.rock.thickness or 100  # Default thickness
-        flow_rate = 100  # Assume 100 STB/day production rate
-        
         permeability = (162.6 * flow_rate * formation_volume_factor * viscosity) / (abs(slope) * thickness)
         
         # Calculate skin factor
@@ -319,6 +334,16 @@ class WellTestAnalysis:
             'flow_efficiency': 1 / (1 + skin_factor),
             'r_squared': self._calculate_r_squared(log_horner, p_buildup, coeffs)
         }
+    
+    @staticmethod
+    def _positive_input(name: str, value: Optional[float]) -> float:
+        """Return value as a finite positive float or raise ValueError."""
+        if value is None:
+            raise ValueError(f"{name} is required for Horner buildup analysis")
+        value = float(value)
+        if not np.isfinite(value) or value <= 0:
+            raise ValueError(f"{name} must be finite and positive, got {value}")
+        return value
     
     def _calculate_r_squared(self, x: np.ndarray, y: np.ndarray, coeffs: np.ndarray) -> float:
         """Calculate R-squared for linear fit."""

@@ -96,3 +96,54 @@ def test_rendered_miner_step_is_unambiguous():
     assert 2 / 10**6 + 1 / (1.25 * 10**5) == pytest.approx(1e-5, rel=1e-12)
     assert "D = 2/10⁶ + 1/(1.25 × 10⁵) = 2 × 10⁻⁶ + 8 × 10⁻⁶ = 10⁻⁵." in section
     assert "1/1.25 × 10⁵" not in section
+
+
+def _manifest():
+    return json.loads((REPORT / "manifest.json").read_text(encoding="utf-8"))
+
+
+def test_reviewed_revision_holds_the_bound_source_bytes():
+    # #5921 after-merge read: the report named the pre-fix commit while binding
+    # the post-fix damage_accumulation.py digest.
+    module = builder()
+    try:
+        module.kit.check_reviewed_revision(module.SPEC, _manifest())
+    except LookupError as error:
+        pytest.skip(str(error))
+
+
+@pytest.mark.parametrize("revision", [
+    "7b434eb4ded08a52c121bd37975f2119a723cb2c",  # pre-fix accumulator
+    "7b434eb4ded0",  # abbreviated
+    "7B434EB4DED08A52C121BD37975F2119A723CB2C",  # upper case
+    "0" * 40,  # well formed, not a commit
+    "nan",
+    "",
+])
+def test_wrong_or_malformed_revision_is_refused(revision):
+    module = builder()
+    spec = copy.copy(module.SPEC)
+    spec.reviewed_revision = revision
+    manifest = dict(_manifest(), reviewed_source_revision=revision)
+    try:
+        with pytest.raises(AssertionError):
+            module.kit.check_reviewed_revision(spec, manifest)
+    except LookupError as error:
+        pytest.skip(str(error))
+
+
+def test_source_missing_from_manifest_or_revision_is_refused():
+    module = builder()
+    manifest = _manifest()
+    sources = dict(manifest["sources"])
+    sources.pop("src/digitalmodel/structural/fatigue/damage_accumulation.py")
+    with pytest.raises(AssertionError, match="not bound"):
+        module.kit.check_reviewed_revision(module.SPEC, dict(manifest, sources=sources))
+    spec = copy.copy(module.SPEC)
+    spec.sources = [*spec.sources, "src/digitalmodel/structural/fatigue/no_such_module.py"]
+    sources = dict(manifest["sources"], **{spec.sources[-1]: "0" * 64})
+    try:
+        with pytest.raises(AssertionError, match="does not exist"):
+            module.kit.check_reviewed_revision(spec, dict(manifest, sources=sources))
+    except LookupError as error:
+        pytest.skip(str(error))

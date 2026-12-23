@@ -28,6 +28,17 @@ ESCALATE_DISCLAIMER = (
     "Outside the atlas coverage — routed to a full on-demand run (24h SLA). "
     "No value is extrapolated."
 )
+EVIDENCE_DISCLAIMER = (
+    "Inside the atlas coverage, but the atlas holds no held-out validation "
+    "evidence, so its interpolation error is unknown. No verdict is given; a "
+    "full on-demand run is needed for one."
+)
+
+
+WITHHELD_DISCLAIMER = (
+    "Inside the atlas coverage, but the interpolated answer here gives no "
+    "decidable verdict. No verdict is given; a full on-demand run is needed for one."
+)
 
 
 def router(cfg: dict) -> dict:
@@ -125,6 +136,59 @@ def _escalation(atlas: Atlas, reason: str) -> dict[str, Any]:
     }
 
 
+def _unvalidated(atlas: Atlas, e: float) -> dict[str, Any] | None:
+    """Withheld verdict for an in-coverage point without validation evidence (#2118).
+
+    Without held-out validation evidence the interpolation error is unknown,
+    not zero, so neither a band nor a pass/fail verdict can be decided from
+    the atlas. The point is still inside the atlas coverage: ``in_range``
+    stays True, so the router's out-of-range policy (escalate or error) does
+    not apply, and ``validation_available`` is False with the missing
+    evidence named in ``reason``.
+
+    A generator record whose hold-outs have no defined error gives an
+    infinite local error ``e`` (#2122 r3); that escalates as an undefined
+    error, as ``_error_escalation`` does for a validated atlas.
+    """
+    reason = atlas.validation_unavailable_reason
+    if reason is None:
+        return None
+    if math.isinf(e):
+        return _error_escalation(atlas, e)
+    return {
+        "value": None,
+        "in_range": True,
+        "validation_available": False,
+        "reason": (
+            f"held-out validation unavailable ({reason}); interpolation error is "
+            "unknown, so the verdict is not decidable from the atlas"
+        ),
+        "action": "escalate",
+        "stale": False,
+        "disclaimer": EVIDENCE_DISCLAIMER,
+        "provenance": _provenance(atlas),
+    }
+
+
+def _withheld(atlas: Atlas, reason: str) -> dict[str, Any]:
+    """Withheld verdict for an in-coverage point whose atlas answer decides nothing.
+
+    The point is inside the atlas coverage and the atlas holds validation
+    evidence, so ``in_range`` and ``validation_available`` stay True and the
+    router's out-of-range policy does not apply.
+    """
+    return {
+        "value": None,
+        "in_range": True,
+        "validation_available": True,
+        "reason": reason,
+        "action": "escalate",
+        "stale": False,
+        "disclaimer": WITHHELD_DISCLAIMER,
+        "provenance": _provenance(atlas),
+    }
+
+
 def _error_escalation(atlas: Atlas, e: float) -> dict[str, Any] | None:
     """Escalate when the local error gives no usable band (reviews r3-r4, #2122).
 
@@ -202,6 +266,9 @@ def _handle_fatigue_bins(atlas: Atlas, point: dict[str, Any]) -> dict[str, Any]:
         if not prediction.in_range:
             return _escalation(atlas, prediction.reason)
         total_damage += prediction.value
+    unvalidated = _unvalidated(atlas, max(atlas.local_error({**shared, **b}) for b in bins))
+    if unvalidated is not None:
+        return unvalidated
 
     design_life = float(point["design_life_years"])
     life = math.inf if total_damage <= 0 else design_life / total_damage
@@ -238,6 +305,24 @@ def _life_result(atlas: Atlas, life: float, required: float, e: float,
     }
 
 
+def _handle_synthetic_rope_bins(atlas: Atlas, point: dict[str, Any]) -> dict[str, Any]:
+    """T-N fatigue only: the full workflow also checks creep and minimum tension (#2744 item 5).
+
+    The atlas holds bin damage, so creep rupture and compression are not evaluated here. The
+    result says so, and its ``screening_status`` is scoped to fatigue.
+    """
+    result = _handle_fatigue_bins(atlas, point)
+    if result.get("in_range"):
+        result["screening_scope"] = "fatigue only"
+        result["mechanisms_evaluated"] = ["fatigue"]
+        result["mechanisms_not_evaluated"] = {
+            "creep": "NOT_EVALUATED", "compression": "NOT_EVALUATED"}
+        result["disclaimer"] = (
+            SCREENING_DISCLAIMER + " Creep rupture and minimum tension are not evaluated; "
+            "the full synthetic_rope_mooring_fatigue run checks all three.")
+    return result
+
+
 def _utilisation_result(atlas: Atlas, u: float, band: list[float], e: float) -> dict[str, Any]:
     # if the verdict differs between the band ends it is not decidable from the
     # atlas -> escalate even though it is in range (r5: ends judged like the verdict).
@@ -265,6 +350,9 @@ def _handle_utilisation(atlas: Atlas, point: dict[str, Any]) -> dict[str, Any]:
     prediction = atlas.predict(point)
     if not prediction.in_range:
         return _escalation(atlas, prediction.reason)
+    unvalidated = _unvalidated(atlas, atlas.local_error(point))
+    if unvalidated is not None:
+        return unvalidated
     u = prediction.value
     e = _verdict_error(atlas, atlas.local_error(point))
     if (bad := _error_escalation(atlas, e)) is not None:
@@ -280,9 +368,19 @@ def _handle_capacity_demand(atlas: Atlas, point: dict[str, Any]) -> dict[str, An
     prediction = atlas.predict(point)
     if not prediction.in_range:
         return _escalation(atlas, prediction.reason)
+    # Evidence first: without validation no verdict is decidable, whatever the
+    # capacity. Then a non-positive capacity at an in-grid point is still
+    # inside the coverage; only the utilisation is undefined (#5744 review r3).
+    unvalidated = _unvalidated(atlas, atlas.local_error(point))
+    if unvalidated is not None:
+        return unvalidated
     capacity = prediction.value
     if capacity <= 0:
-        return _escalation(atlas, "non-positive capacity")
+        return _withheld(
+            atlas,
+            f"interpolated capacity {capacity:g} kN is not positive inside the atlas "
+            "coverage; utilisation is undefined",
+        )
     demand = float(point["demand_kN"])
     fos = float(point.get("factor_of_safety", 1.0))
     e = _verdict_error(atlas, atlas.local_error(point))
@@ -304,14 +402,23 @@ def _handle_value(atlas: Atlas, point: dict[str, Any]) -> dict[str, Any]:
     if not prediction.in_range:
         return _escalation(atlas, prediction.reason)
     v = prediction.value
+    reason = atlas.validation_unavailable_reason
     e = atlas.local_error(point)
-    if (bad := _error_escalation(atlas, e)) is not None:
-        return bad
+    if reason is not None and math.isinf(e):
+        return _error_escalation(atlas, e)  # #2122 r3, as in _unvalidated
+    if reason is not None:
+        # #2118: no held-out evidence means the error is unknown, not zero.
+        confidence = {"band": None, "basis": f"validation unavailable: {reason}"}
+    else:
+        if (bad := _error_escalation(atlas, e)) is not None:
+            return bad
+        confidence = {"band": _truth_band(v, e),
+                      "basis": f"local interp error = {e:.4f}"}
     return {
         "response": atlas.response,
         "value": v,
-        "confidence": {"band": _truth_band(v, e),
-                       "basis": f"local interp error = {e:.4f}"},
+        "confidence": confidence,
+        "validation_available": reason is None,
         "in_range": True,
         "stale": False,
         "disclaimer": SCREENING_DISCLAIMER,
@@ -335,6 +442,9 @@ def _handle_annual_damage(atlas: Atlas, point: dict[str, Any]) -> dict[str, Any]
     if not prediction.in_range:
         return _escalation(atlas, prediction.reason)
     annual = prediction.value
+    unvalidated = _unvalidated(atlas, atlas.local_error(point))
+    if unvalidated is not None:
+        return unvalidated
     required = float(point["design_life_years"]) * float(point["dff"])
     life = math.inf if annual <= 0 else 1.0 / annual
     return _life_result(atlas, life, required, atlas.local_error(point),
@@ -343,7 +453,7 @@ def _handle_annual_damage(atlas: Atlas, point: dict[str, Any]) -> dict[str, Any]
 
 _HANDLERS: dict[str, Callable[[Atlas, dict[str, Any]], dict[str, Any]]] = {
     "mooring_fatigue": _handle_fatigue_bins,
-    "synthetic_rope_mooring_fatigue": _handle_fatigue_bins,
+    "synthetic_rope_mooring_fatigue": _handle_synthetic_rope_bins,
     "code_check": _handle_utilisation,
     "free_span": _handle_utilisation,
     # DNV-RP-F105 free-span screening utilisation (as-surveyed / allowable span):

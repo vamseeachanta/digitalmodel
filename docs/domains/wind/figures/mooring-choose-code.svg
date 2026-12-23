@@ -1,147 +1,181 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1160" height="818" role="img">
-<title>How to choose a code: what is moored, and where, decides the code and its wind</title>
+<svg xmlns="http://www.w3.org/2000/svg" width="1400" height="924" role="img">
+<title>How to choose a code: set the design intent first; then what is moored, and where, decides the code and its wind</title>
 <rect width="100%" height="100%" fill="#fbfcfd"/>
 <style>text{font:13px sans-serif;fill:#1b1b1b}.t{font-size:15px;font-weight:600}.s{font-size:11.5px;fill:#5a5a5a}.b{font-weight:600}.h{paint-order:stroke;stroke:#fff;stroke-width:3px;stroke-linejoin:round}</style>
-<text class="t" x="15" y="26">How to choose a code: what is moored, and where, decides the code and its wind</text>
+<text class="t" x="15" y="26">How to choose a code: set the design intent first; then what is moored, and where, decides the code and its wind</text>
 <text x="15.0" y="46.0" class="s">Click or hover a box in the HTML edition for the code&#x27;s wind, clause and what to watch for.</text>
-<rect x="15.0" y="360.0" width="170.0" height="48.0" fill="#d0dce7" stroke="#0b4f8a" stroke-width="0.6"><title>Start: what is moored, and where?</title></rect>
-<text x="100.0" y="380.0" class="b" text-anchor="middle">What is moored,</text>
-<text x="100.0" y="397.0" class="b" text-anchor="middle">and where?</text>
-<path d="M185 384.0 C215 384.0 205 197.0 235 197.0" fill="none" stroke="#0072B2" stroke-width="2"/>
-<rect x="235.0" y="173.0" width="200.0" height="48.0" fill="#a3cbe1" stroke="#0072B2" stroke-width="0.6"><title>Ship at a berth: on its own lines</title></rect>
-<text x="245.0" y="193.0" class="b">Ship at a berth</text>
-<text x="245.0" y="210.0" class="s">on its own lines</text>
-<path d="M435 197.0 C460 197.0 455 105.0 480 105.0" fill="none" stroke="#0072B2" stroke-width="1.5"/>
-<path d="M435 197.0 C460 197.0 455 167.0 480 167.0" fill="none" stroke="#0072B2" stroke-width="1.5"/>
-<path d="M435 197.0 C460 197.0 455 229.0 480 229.0" fill="none" stroke="#0072B2" stroke-width="1.5"/>
-<path d="M435 197.0 C460 197.0 455 291.0 480 291.0" fill="none" stroke="#0072B2" stroke-width="1.5"/>
-<path d="M185 384.0 C215 384.0 205 383.0 235 383.0" fill="none" stroke="#009E73" stroke-width="2"/>
-<rect x="235.0" y="359.0" width="200.0" height="48.0" fill="#a3dacb" stroke="#009E73" stroke-width="0.6"><title>Floating unit offshore: station keeping</title></rect>
-<text x="245.0" y="379.0" class="b">Floating unit offshore</text>
-<text x="245.0" y="396.0" class="s">station keeping</text>
-<path d="M435 383.0 C460 383.0 455 353.0 480 353.0" fill="none" stroke="#009E73" stroke-width="1.5"/>
-<path d="M435 383.0 C460 383.0 455 415.0 480 415.0" fill="none" stroke="#009E73" stroke-width="1.5"/>
-<path d="M185 384.0 C215 384.0 205 538.0 235 538.0" fill="none" stroke="#E69F00" stroke-width="2"/>
-<rect x="235.0" y="514.0" width="200.0" height="48.0" fill="#f4dba3" stroke="#E69F00" stroke-width="0.6"><title>Fixed structure or building: wind only, no mooring method</title></rect>
-<text x="245.0" y="534.0" class="b">Fixed structure or building</text>
-<text x="245.0" y="551.0" class="s">wind only, no mooring method</text>
-<path d="M435 538.0 C460 538.0 455 477.0 480 477.0" fill="none" stroke="#E69F00" stroke-width="1.5"/>
-<path d="M435 538.0 C460 538.0 455 539.0 480 539.0" fill="none" stroke="#E69F00" stroke-width="1.5"/>
-<path d="M435 538.0 C460 538.0 455 601.0 480 601.0" fill="none" stroke="#E69F00" stroke-width="1.5"/>
-<path d="M185 384.0 C215 384.0 205 662.0 235 662.0" fill="none" stroke="#CC79A7" stroke-width="2"/>
-<rect x="235.0" y="638.0" width="200.0" height="48.0" fill="#ebcede" stroke="#CC79A7" stroke-width="0.6"><title>Squall or gust front: any site</title></rect>
-<text x="245.0" y="658.0" class="b">Squall or gust front</text>
-<text x="245.0" y="675.0" class="s">any site</text>
-<path d="M435 662.0 C460 662.0 455 663.0 480 663.0" fill="none" stroke="#CC79A7" stroke-width="1.5"/>
-<g id="choose-meg4" class="leaf" data-leaf="meg4" tabindex="0" role="button" aria-label="Ship&#x27;s lines and fittings: OCIMF MEG4">
-<title>OCIMF MEG4: 60 kn, 30 s mean at 10 m, held steady; MEG4 ship coefficients (3.2.2, p49-50; 9.3.4.1, p208). Convert the site speed to a 30 s mean first. MEG4 uses its own air density (1.28 kg/m3, Appendix A, p234).</title>
-<rect x="480" y="78.0" width="220" height="54" fill="#c9e0ec" stroke="#0072B2" stroke-width="1"/>
-<text x="490.0" y="110.0">Ship&#x27;s lines and fittings</text>
-<path d="M700 105.0 H730" stroke="#0072B2" stroke-width="1.5"/>
-<rect x="730" y="78.0" width="415" height="54" fill="#c9e0ec" stroke="#0072B2" stroke-width="1"/>
-<text x="740.0" y="95.0" class="b">OCIMF MEG4</text>
-<text x="740.0" y="111.0">60 kn, 30 s mean at 10 m, held steady; MEG4 ship coefficients</text>
-<text x="740.0" y="126.0" class="s">3.2.2, p49-50; 9.3.4.1, p208</text>
+<text x="15.0" y="76.0" class="s b">1. Design intent (owner of the design basis)</text>
+<text x="415.0" y="76.0" class="s b">2. What is moored, and where?</text>
+<text x="635.0" y="76.0" class="s b">Part or case</text>
+<text x="895.0" y="76.0" class="s b">Code, its wind and clause</text>
+<g id="choose-intent" class="root" data-node="design-intent">
+<rect x="15.0" y="393.0" width="150.0" height="80.0" fill="#d0dce7" stroke="#0b4f8a" stroke-width="0.6"><title>First decision: set the design intent, standard or project-specific, before any further analysis</title></rect>
+<text x="90.0" y="417.0" class="b" text-anchor="middle">Set the design</text>
+<text x="90.0" y="435.0" class="b" text-anchor="middle">intent: standard or</text>
+<text x="90.0" y="453.0" class="b" text-anchor="middle">project-specific?</text>
 </g>
-<g id="choose-pianc" class="leaf" data-leaf="pianc" tabindex="0" role="button" aria-label="Berth structures (dolphins, bollards): PIANC WG 153B">
-<title>PIANC WG 153B: 30 s to 60 s mean, static first; wind time series in later design (7.3, p7-152; p7-163). The spectrum for the dynamic case is not established in PIANC; take it from API RP 2SK or DNV.</title>
-<rect x="480" y="140.0" width="220" height="54" fill="#c9e0ec" stroke="#0072B2" stroke-width="1"/>
-<text x="490.0" y="172.0">Berth structures (dolphins, bollards)</text>
-<path d="M700 167.0 H730" stroke="#0072B2" stroke-width="1.5"/>
-<rect x="730" y="140.0" width="415" height="54" fill="#c9e0ec" stroke="#0072B2" stroke-width="1"/>
-<text x="740.0" y="157.0" class="b">PIANC WG 153B</text>
-<text x="740.0" y="173.0">30 s to 60 s mean, static first; wind time series in later design</text>
-<text x="740.0" y="188.0" class="s">7.3, p7-152; p7-163</text>
+<path d="M165 433.0 C185 433.0 180 149.0 200 149.0" fill="none" stroke="#D55E00" stroke-width="2.5"/>
+<g id="choose-standard" class="intent" data-intent="standard">
+<rect x="200.0" y="125.0" width="180.0" height="48.0" fill="#eec4a3" stroke="#D55E00" stroke-width="0.6"><title>Standard design: Inputs: the guidelines&#x27; standard environmental criteria (MEG4 3.2.2: 60 kn from any direction as a 30 s mean at 10 m, with its standard current cases). Method: quasi-static. Acceptance: the ship&#x27;s lines, fittings (bitts) and fenders against the guideline limits.</title></rect>
+<text x="210.0" y="145.0" class="b">Standard design</text>
+<text x="210.0" y="162.0" class="s">MEG4 and PIANC criteria</text>
 </g>
-<g id="choose-ufc" class="leaf" data-leaf="ufc" tabindex="0" role="button" aria-label="Naval facility: UFC 4-159-03">
+<path d="M380 149.0 C400 149.0 395 149.0 415 149.0" fill="none" stroke="#D55E00" stroke-width="2"/>
+<path d="M165 433.0 C185 433.0 180 521.0 200 521.0" fill="none" stroke="#0b4f8a" stroke-width="2.5"/>
+<g id="choose-project" class="intent" data-intent="project">
+<rect x="200.0" y="497.0" width="180.0" height="48.0" fill="#a7bfd3" stroke="#0b4f8a" stroke-width="0.6"><title>Project-specific design: Inputs: the site&#x27;s environment (wind with its directionality, gusts as a spectrum or time series, squalls, current, water levels) and foundation data for dolphins, piles and spuds representative of the design life. Method: dynamic analysis of the moored system, with multi-body interaction and shielding from a diffraction analysis when bodies are moored close together, and each body&#x27;s damping. Acceptance: the project&#x27;s criteria under the governing code.</title></rect>
+<text x="210.0" y="517.0" class="b">Project-specific design</text>
+<text x="210.0" y="534.0" class="s">site data, dynamic analysis</text>
+</g>
+<path d="M380 521.0 C400 521.0 395 304.0 415 304.0" fill="none" stroke="#0072B2" stroke-width="2"/>
+<path d="M380 521.0 C400 521.0 395 459.0 415 459.0" fill="none" stroke="#009E73" stroke-width="2"/>
+<path d="M380 521.0 C400 521.0 395 614.0 415 614.0" fill="none" stroke="#E69F00" stroke-width="2"/>
+<path d="M380 521.0 C400 521.0 395 738.0 415 738.0" fill="none" stroke="#CC79A7" stroke-width="2"/>
+<rect x="415.0" y="125.0" width="185.0" height="48.0" fill="#eec4a3" stroke="#D55E00" stroke-width="0.6"><title>Ship at a standard berth: guideline criteria, held steady</title></rect>
+<text x="425.0" y="145.0" class="b">Ship at a standard berth</text>
+<text x="425.0" y="162.0" class="s">guideline criteria, held steady</text>
+<path d="M600 149.0 C620 149.0 615 119.0 635 119.0" fill="none" stroke="#D55E00" stroke-width="1.5"/>
+<path d="M600 149.0 C620 149.0 615 181.0 635 181.0" fill="none" stroke="#D55E00" stroke-width="1.5"/>
+<rect x="415.0" y="280.0" width="185.0" height="48.0" fill="#a3cbe1" stroke="#0072B2" stroke-width="0.6"><title>Ship at a berth: site environment, dynamic</title></rect>
+<text x="425.0" y="300.0" class="b">Ship at a berth</text>
+<text x="425.0" y="317.0" class="s">site environment, dynamic</text>
+<path d="M600 304.0 C620 304.0 615 243.0 635 243.0" fill="none" stroke="#0072B2" stroke-width="1.5"/>
+<path d="M600 304.0 C620 304.0 615 305.0 635 305.0" fill="none" stroke="#0072B2" stroke-width="1.5"/>
+<path d="M600 304.0 C620 304.0 615 367.0 635 367.0" fill="none" stroke="#0072B2" stroke-width="1.5"/>
+<rect x="415.0" y="435.0" width="185.0" height="48.0" fill="#a3dacb" stroke="#009E73" stroke-width="0.6"><title>Floating unit offshore: station keeping</title></rect>
+<text x="425.0" y="455.0" class="b">Floating unit offshore</text>
+<text x="425.0" y="472.0" class="s">station keeping</text>
+<path d="M600 459.0 C620 459.0 615 429.0 635 429.0" fill="none" stroke="#009E73" stroke-width="1.5"/>
+<path d="M600 459.0 C620 459.0 615 491.0 635 491.0" fill="none" stroke="#009E73" stroke-width="1.5"/>
+<rect x="415.0" y="590.0" width="185.0" height="48.0" fill="#f4dba3" stroke="#E69F00" stroke-width="0.6"><title>Fixed structure or building: wind only, no mooring method</title></rect>
+<text x="425.0" y="610.0" class="b">Fixed structure or building</text>
+<text x="425.0" y="627.0" class="s">wind only, no mooring method</text>
+<path d="M600 614.0 C620 614.0 615 553.0 635 553.0" fill="none" stroke="#E69F00" stroke-width="1.5"/>
+<path d="M600 614.0 C620 614.0 615 615.0 635 615.0" fill="none" stroke="#E69F00" stroke-width="1.5"/>
+<path d="M600 614.0 C620 614.0 615 677.0 635 677.0" fill="none" stroke="#E69F00" stroke-width="1.5"/>
+<rect x="415.0" y="714.0" width="185.0" height="48.0" fill="#ebcede" stroke="#CC79A7" stroke-width="0.6"><title>Squall or gust front: any site</title></rect>
+<text x="425.0" y="734.0" class="b">Squall or gust front</text>
+<text x="425.0" y="751.0" class="s">any site</text>
+<path d="M600 738.0 C620 738.0 615 739.0 635 739.0" fill="none" stroke="#CC79A7" stroke-width="1.5"/>
+<g id="choose-meg4" class="leaf" data-leaf="meg4" data-intent="standard" tabindex="0" role="button" aria-label="Ship&#x27;s lines and fittings (bitts): OCIMF MEG4">
+<title>OCIMF MEG4: 60 kn from any direction, 30 s mean at 10 m, held steady; standard current cases (3.2.2, p49-50; 9.3.4.1, p208). Quasi-static check against the guideline limits, not the site&#x27;s own environment. Convert a site speed to a 30 s mean first. MEG4 uses its own air density (1.28 kg/m3, Appendix A, p234).</title>
+<rect x="635" y="92.0" width="230" height="54" fill="#f3dcc9" stroke="#D55E00" stroke-width="1"/>
+<text x="645.0" y="124.0">Ship&#x27;s lines and fittings (bitts)</text>
+<path d="M865 119.0 H895" stroke="#D55E00" stroke-width="1.5"/>
+<rect x="895" y="92.0" width="490" height="54" fill="#f3dcc9" stroke="#D55E00" stroke-width="1"/>
+<text x="905.0" y="109.0" class="b">OCIMF MEG4</text>
+<text x="905.0" y="125.0">60 kn from any direction, 30 s mean at 10 m, held steady; standard current cases</text>
+<text x="905.0" y="140.0" class="s">3.2.2, p49-50; 9.3.4.1, p208</text>
+</g>
+<g id="choose-pianc-static" class="leaf" data-leaf="pianc-static" data-intent="standard" tabindex="0" role="button" aria-label="Berth: fenders, bollards, dolphins: PIANC WG 153B">
+<title>PIANC WG 153B: 30 s to 60 s mean, held steady: the static check (7.3, p7-152). Rigid foundations and no interaction between bodies; the dynamic case belongs to a project-specific design.</title>
+<rect x="635" y="154.0" width="230" height="54" fill="#f3dcc9" stroke="#D55E00" stroke-width="1"/>
+<text x="645.0" y="186.0">Berth: fenders, bollards, dolphins</text>
+<path d="M865 181.0 H895" stroke="#D55E00" stroke-width="1.5"/>
+<rect x="895" y="154.0" width="490" height="54" fill="#f3dcc9" stroke="#D55E00" stroke-width="1"/>
+<text x="905.0" y="171.0" class="b">PIANC WG 153B</text>
+<text x="905.0" y="187.0">30 s to 60 s mean, held steady: the static check</text>
+<text x="905.0" y="202.0" class="s">7.3, p7-152</text>
+</g>
+<g id="choose-pianc" class="leaf" data-leaf="pianc" data-intent="project" tabindex="0" role="button" aria-label="Berth: site wind, multi-body: PIANC WG 153B; API RP 2SK Method 2">
+<title>PIANC WG 153B; API RP 2SK Method 2: Site wind from all directions as a time series or spectrum, dynamic (7.3, p7-152; p7-163; 3.3, p15). Bodies moored close together: interaction and shielding from a diffraction analysis and the damping of each body; foundation stiffness of dolphins, piles and spuds from site data. The spectrum is not established in PIANC; take it from API RP 2SK or DNV.</title>
+<rect x="635" y="216.0" width="230" height="54" fill="#c9e0ec" stroke="#0072B2" stroke-width="1"/>
+<text x="645.0" y="248.0">Berth: site wind, multi-body</text>
+<path d="M865 243.0 H895" stroke="#0072B2" stroke-width="1.5"/>
+<rect x="895" y="216.0" width="490" height="54" fill="#c9e0ec" stroke="#0072B2" stroke-width="1"/>
+<text x="905.0" y="233.0" class="b">PIANC WG 153B; API RP 2SK Method 2</text>
+<text x="905.0" y="249.0">Site wind from all directions as a time series or spectrum, dynamic</text>
+<text x="905.0" y="264.0" class="s">7.3, p7-152; p7-163; 3.3, p15</text>
+</g>
+<g id="choose-ufc" class="leaf" data-leaf="ufc" data-intent="project" tabindex="0" role="button" aria-label="Naval facility: UFC 4-159-03">
 <title>UFC 4-159-03: 30 s mean, steady, for ships of about 1000 t and above (3-3.1, p28; 3-8.1, p38). UFC ratios to 30 s differ for hurricane and other winds (Figure 3-5).</title>
-<rect x="480" y="202.0" width="220" height="54" fill="#c9e0ec" stroke="#0072B2" stroke-width="1"/>
-<text x="490.0" y="234.0">Naval facility</text>
-<path d="M700 229.0 H730" stroke="#0072B2" stroke-width="1.5"/>
-<rect x="730" y="202.0" width="415" height="54" fill="#c9e0ec" stroke="#0072B2" stroke-width="1"/>
-<text x="740.0" y="219.0" class="b">UFC 4-159-03</text>
-<text x="740.0" y="235.0">30 s mean, steady, for ships of about 1000 t and above</text>
-<text x="740.0" y="250.0" class="s">3-3.1, p28; 3-8.1, p38</text>
+<rect x="635" y="278.0" width="230" height="54" fill="#c9e0ec" stroke="#0072B2" stroke-width="1"/>
+<text x="645.0" y="310.0">Naval facility</text>
+<path d="M865 305.0 H895" stroke="#0072B2" stroke-width="1.5"/>
+<rect x="895" y="278.0" width="490" height="54" fill="#c9e0ec" stroke="#0072B2" stroke-width="1"/>
+<text x="905.0" y="295.0" class="b">UFC 4-159-03</text>
+<text x="905.0" y="311.0">30 s mean, steady, for ships of about 1000 t and above</text>
+<text x="905.0" y="326.0" class="s">3-3.1, p28; 3-8.1, p38</text>
 </g>
-<g id="choose-bs" class="leaf" data-leaf="bs" tabindex="0" role="button" aria-label="Port to British practice: BS 6349-1">
+<g id="choose-bs" class="leaf" data-leaf="bs" data-intent="project" tabindex="0" role="button" aria-label="Port to British practice: BS 6349-1">
 <title>BS 6349-1: One-minute speed taken as 0.85 of the 3 s gust, steady (34, p100). The 0.85 factor is a convention; it gives the lowest force of the mooring codes at the same storm.</title>
-<rect x="480" y="264.0" width="220" height="54" fill="#c9e0ec" stroke="#0072B2" stroke-width="1"/>
-<text x="490.0" y="296.0">Port to British practice</text>
-<path d="M700 291.0 H730" stroke="#0072B2" stroke-width="1.5"/>
-<rect x="730" y="264.0" width="415" height="54" fill="#c9e0ec" stroke="#0072B2" stroke-width="1"/>
-<text x="740.0" y="281.0" class="b">BS 6349-1</text>
-<text x="740.0" y="297.0">One-minute speed taken as 0.85 of the 3 s gust, steady</text>
-<text x="740.0" y="312.0" class="s">34, p100</text>
+<rect x="635" y="340.0" width="230" height="54" fill="#c9e0ec" stroke="#0072B2" stroke-width="1"/>
+<text x="645.0" y="372.0">Port to British practice</text>
+<path d="M865 367.0 H895" stroke="#0072B2" stroke-width="1.5"/>
+<rect x="895" y="340.0" width="490" height="54" fill="#c9e0ec" stroke="#0072B2" stroke-width="1"/>
+<text x="905.0" y="357.0" class="b">BS 6349-1</text>
+<text x="905.0" y="373.0">One-minute speed taken as 0.85 of the 3 s gust, steady</text>
+<text x="905.0" y="388.0" class="s">34, p100</text>
 </g>
-<g id="choose-api2sk-perm" class="leaf" data-leaf="api2sk-perm" tabindex="0" role="button" aria-label="Permanent mooring: API RP 2SK Method 2; DNV-OS-E301">
+<g id="choose-api2sk-perm" class="leaf" data-leaf="api2sk-perm" data-intent="project" tabindex="0" role="button" aria-label="Permanent mooring: API RP 2SK Method 2; DNV-OS-E301">
 <title>API RP 2SK Method 2; DNV-OS-E301: One-hour mean plus NPD gust spectrum, dynamic (3.3, p15; Ch.2 Sec.1 B302 to B304, p24). Low-frequency damping governs slow drift; use several seeds and report each maximum and their mean.</title>
-<rect x="480" y="326.0" width="220" height="54" fill="#c9e8e0" stroke="#009E73" stroke-width="1"/>
-<text x="490.0" y="358.0">Permanent mooring</text>
-<path d="M700 353.0 H730" stroke="#009E73" stroke-width="1.5"/>
-<rect x="730" y="326.0" width="415" height="54" fill="#c9e8e0" stroke="#009E73" stroke-width="1"/>
-<text x="740.0" y="343.0" class="b">API RP 2SK Method 2; DNV-OS-E301</text>
-<text x="740.0" y="359.0">One-hour mean plus NPD gust spectrum, dynamic</text>
-<text x="740.0" y="374.0" class="s">3.3, p15; Ch.2 Sec.1 B302 to B304, p24</text>
+<rect x="635" y="402.0" width="230" height="54" fill="#c9e8e0" stroke="#009E73" stroke-width="1"/>
+<text x="645.0" y="434.0">Permanent mooring</text>
+<path d="M865 429.0 H895" stroke="#009E73" stroke-width="1.5"/>
+<rect x="895" y="402.0" width="490" height="54" fill="#c9e8e0" stroke="#009E73" stroke-width="1"/>
+<text x="905.0" y="419.0" class="b">API RP 2SK Method 2; DNV-OS-E301</text>
+<text x="905.0" y="435.0">One-hour mean plus NPD gust spectrum, dynamic</text>
+<text x="905.0" y="450.0" class="s">3.3, p15; Ch.2 Sec.1 B302 to B304, p24</text>
 </g>
-<g id="choose-api2sk-mobile" class="leaf" data-leaf="api2sk-mobile" tabindex="0" role="button" aria-label="Mobile mooring: API RP 2SK Method 1 or 2">
+<g id="choose-api2sk-mobile" class="leaf" data-leaf="api2sk-mobile" data-intent="project" tabindex="0" role="button" aria-label="Mobile mooring: API RP 2SK Method 1 or 2">
 <title>API RP 2SK Method 1 or 2: One-minute mean held steady, or hourly mean plus spectrum (3.3, p15). Method 1 is not the default for final design of a permanent mooring.</title>
-<rect x="480" y="388.0" width="220" height="54" fill="#c9e8e0" stroke="#009E73" stroke-width="1"/>
-<text x="490.0" y="420.0">Mobile mooring</text>
-<path d="M700 415.0 H730" stroke="#009E73" stroke-width="1.5"/>
-<rect x="730" y="388.0" width="415" height="54" fill="#c9e8e0" stroke="#009E73" stroke-width="1"/>
-<text x="740.0" y="405.0" class="b">API RP 2SK Method 1 or 2</text>
-<text x="740.0" y="421.0">One-minute mean held steady, or hourly mean plus spectrum</text>
-<text x="740.0" y="436.0" class="s">3.3, p15</text>
+<rect x="635" y="464.0" width="230" height="54" fill="#c9e8e0" stroke="#009E73" stroke-width="1"/>
+<text x="645.0" y="496.0">Mobile mooring</text>
+<path d="M865 491.0 H895" stroke="#009E73" stroke-width="1.5"/>
+<rect x="895" y="464.0" width="490" height="54" fill="#c9e8e0" stroke="#009E73" stroke-width="1"/>
+<text x="905.0" y="481.0" class="b">API RP 2SK Method 1 or 2</text>
+<text x="905.0" y="497.0">One-minute mean held steady, or hourly mean plus spectrum</text>
+<text x="905.0" y="512.0" class="s">3.3, p15</text>
 </g>
-<g id="choose-member" class="leaf" data-leaf="member" tabindex="0" role="button" aria-label="One member or component: API RP 2A-WSD; ISO 19901-1">
+<g id="choose-member" class="leaf" data-leaf="member" data-intent="project" tabindex="0" role="button" aria-label="One member or component: API RP 2A-WSD; ISO 19901-1">
 <title>API RP 2A-WSD; ISO 19901-1: 3 s gust, constant (2.3.2.b.3, p19; A.7.2, p37). A member gust is not the whole-ship force.</title>
-<rect x="480" y="450.0" width="220" height="54" fill="#f7e9c9" stroke="#E69F00" stroke-width="1"/>
-<text x="490.0" y="482.0">One member or component</text>
-<path d="M700 477.0 H730" stroke="#E69F00" stroke-width="1.5"/>
-<rect x="730" y="450.0" width="415" height="54" fill="#f7e9c9" stroke="#E69F00" stroke-width="1"/>
-<text x="740.0" y="467.0" class="b">API RP 2A-WSD; ISO 19901-1</text>
-<text x="740.0" y="483.0">3 s gust, constant</text>
-<text x="740.0" y="498.0" class="s">2.3.2.b.3, p19; A.7.2, p37</text>
+<rect x="635" y="526.0" width="230" height="54" fill="#f7e9c9" stroke="#E69F00" stroke-width="1"/>
+<text x="645.0" y="558.0">One member or component</text>
+<path d="M865 553.0 H895" stroke="#E69F00" stroke-width="1.5"/>
+<rect x="895" y="526.0" width="490" height="54" fill="#f7e9c9" stroke="#E69F00" stroke-width="1"/>
+<text x="905.0" y="543.0" class="b">API RP 2A-WSD; ISO 19901-1</text>
+<text x="905.0" y="559.0">3 s gust, constant</text>
+<text x="905.0" y="574.0" class="s">2.3.2.b.3, p19; A.7.2, p37</text>
 </g>
-<g id="choose-structure" class="leaf" data-leaf="structure" tabindex="0" role="button" aria-label="Whole fixed structure: API RP 2A-WSD; ISO 19901-1">
+<g id="choose-structure" class="leaf" data-leaf="structure" data-intent="project" tabindex="0" role="button" aria-label="Whole fixed structure: API RP 2A-WSD; ISO 19901-1">
 <title>API RP 2A-WSD; ISO 19901-1: 5 s below 50 m wide, 15 s above; one minute with extreme waves (2.3.2.b.3, p19; A.7.2, p37). One hour applies where the structure hardly responds to the wind.</title>
-<rect x="480" y="512.0" width="220" height="54" fill="#f7e9c9" stroke="#E69F00" stroke-width="1"/>
-<text x="490.0" y="544.0">Whole fixed structure</text>
-<path d="M700 539.0 H730" stroke="#E69F00" stroke-width="1.5"/>
-<rect x="730" y="512.0" width="415" height="54" fill="#f7e9c9" stroke="#E69F00" stroke-width="1"/>
-<text x="740.0" y="529.0" class="b">API RP 2A-WSD; ISO 19901-1</text>
-<text x="740.0" y="545.0">5 s below 50 m wide, 15 s above; one minute with extreme waves</text>
-<text x="740.0" y="560.0" class="s">2.3.2.b.3, p19; A.7.2, p37</text>
+<rect x="635" y="588.0" width="230" height="54" fill="#f7e9c9" stroke="#E69F00" stroke-width="1"/>
+<text x="645.0" y="620.0">Whole fixed structure</text>
+<path d="M865 615.0 H895" stroke="#E69F00" stroke-width="1.5"/>
+<rect x="895" y="588.0" width="490" height="54" fill="#f7e9c9" stroke="#E69F00" stroke-width="1"/>
+<text x="905.0" y="605.0" class="b">API RP 2A-WSD; ISO 19901-1</text>
+<text x="905.0" y="621.0">5 s below 50 m wide, 15 s above; one minute with extreme waves</text>
+<text x="905.0" y="636.0" class="s">2.3.2.b.3, p19; A.7.2, p37</text>
 </g>
-<g id="choose-building" class="leaf" data-leaf="building" tabindex="0" role="button" aria-label="Building or structure onshore: ASCE 7; EN 1991-1-4">
+<g id="choose-building" class="leaf" data-leaf="building" data-intent="project" tabindex="0" role="button" aria-label="Building or structure onshore: ASCE 7; EN 1991-1-4">
 <title>ASCE 7; EN 1991-1-4: 3 s gust (ASCE); mean wind with peak factor 1 + 7 Iv (EN) (Figure C6-2, p298; 4.5, p22-23). Building codes give the wind, not a mooring method.</title>
-<rect x="480" y="574.0" width="220" height="54" fill="#f7e9c9" stroke="#E69F00" stroke-width="1"/>
-<text x="490.0" y="606.0">Building or structure onshore</text>
-<path d="M700 601.0 H730" stroke="#E69F00" stroke-width="1.5"/>
-<rect x="730" y="574.0" width="415" height="54" fill="#f7e9c9" stroke="#E69F00" stroke-width="1"/>
-<text x="740.0" y="591.0" class="b">ASCE 7; EN 1991-1-4</text>
-<text x="740.0" y="607.0">3 s gust (ASCE); mean wind with peak factor 1 + 7 Iv (EN)</text>
-<text x="740.0" y="622.0" class="s">Figure C6-2, p298; 4.5, p22-23</text>
+<rect x="635" y="650.0" width="230" height="54" fill="#f7e9c9" stroke="#E69F00" stroke-width="1"/>
+<text x="645.0" y="682.0">Building or structure onshore</text>
+<path d="M865 677.0 H895" stroke="#E69F00" stroke-width="1.5"/>
+<rect x="895" y="650.0" width="490" height="54" fill="#f7e9c9" stroke="#E69F00" stroke-width="1"/>
+<text x="905.0" y="667.0" class="b">ASCE 7; EN 1991-1-4</text>
+<text x="905.0" y="683.0">3 s gust (ASCE); mean wind with peak factor 1 + 7 Iv (EN)</text>
+<text x="905.0" y="698.0" class="s">Figure C6-2, p298; 4.5, p22-23</text>
 </g>
-<g id="choose-squall" class="leaf" data-leaf="squall" tabindex="0" role="button" aria-label="Squall or gust front, any site: DNV-OS-E301; ISO 19901-1; API RP 2MET">
+<g id="choose-squall" class="leaf" data-leaf="squall" data-intent="project" tabindex="0" role="button" aria-label="Squall or gust front, any site: DNV-OS-E301; ISO 19901-1; API RP 2MET">
 <title>DNV-OS-E301; ISO 19901-1; API RP 2MET: Time history; without one, constant one-minute speed (B306 and B307, p24-25; 7.4, p19; 7.4, p22). No period conversion and no stationary spectrum applies to a squall.</title>
-<rect x="480" y="636.0" width="220" height="54" fill="#f2e1ea" stroke="#CC79A7" stroke-width="1"/>
-<text x="490.0" y="668.0">Squall or gust front, any site</text>
-<path d="M700 663.0 H730" stroke="#CC79A7" stroke-width="1.5"/>
-<rect x="730" y="636.0" width="415" height="54" fill="#f2e1ea" stroke="#CC79A7" stroke-width="1"/>
-<text x="740.0" y="653.0" class="b">DNV-OS-E301; ISO 19901-1; API RP 2MET</text>
-<text x="740.0" y="669.0">Time history; without one, constant one-minute speed</text>
-<text x="740.0" y="684.0" class="s">B306 and B307, p24-25; 7.4, p19; 7.4, p22</text>
+<rect x="635" y="712.0" width="230" height="54" fill="#f2e1ea" stroke="#CC79A7" stroke-width="1"/>
+<text x="645.0" y="744.0">Squall or gust front, any site</text>
+<path d="M865 739.0 H895" stroke="#CC79A7" stroke-width="1.5"/>
+<rect x="895" y="712.0" width="490" height="54" fill="#f2e1ea" stroke="#CC79A7" stroke-width="1"/>
+<text x="905.0" y="729.0" class="b">DNV-OS-E301; ISO 19901-1; API RP 2MET</text>
+<text x="905.0" y="745.0">Time history; without one, constant one-minute speed</text>
+<text x="905.0" y="760.0" class="s">B306 and B307, p24-25; 7.4, p19; 7.4, p22</text>
 </g>
-<text x="15.0" y="718.0" class="b">Then, whichever box applies:</text>
-<rect x="15.0" y="728.0" width="368.0" height="64.0" fill="#e3eaf0" stroke="#0b4f8a" stroke-width="0.6"><title>2. Match the wind to the response: the code&#x27;s period, gust treatment, coefficients and height rule.</title></rect>
-<text x="25.0" y="748.0">2. Match the wind to the response: the code&#x27;s period,</text>
-<text x="25.0" y="764.0">gust treatment, coefficients and height rule.</text>
-<rect x="395.0" y="728.0" width="368.0" height="64.0" fill="#e3eaf0" stroke="#0b4f8a" stroke-width="0.6"><title>3. Run the other applicable codes on the same storm. A convention gap is stated; a physics gap is analysed.</title></rect>
-<text x="405.0" y="748.0">3. Run the other applicable codes on the same storm.</text>
-<text x="405.0" y="764.0">A convention gap is stated; a physics gap is</text>
-<text x="405.0" y="780.0">analysed.</text>
-<rect x="775.0" y="728.0" width="368.0" height="64.0" fill="#e3eaf0" stroke="#0b4f8a" stroke-width="0.6"><title>4. Report the steady check and one dynamic case: each seed&#x27;s maximum and their mean.</title></rect>
-<text x="785.0" y="748.0">4. Report the steady check and one dynamic case: each</text>
-<text x="785.0" y="764.0">seed&#x27;s maximum and their mean.</text>
+<text x="15.0" y="794.0" class="b">Then, whichever box applies:</text>
+<rect x="15.0" y="804.0" width="450.0" height="64.0" fill="#e3eaf0" stroke="#0b4f8a" stroke-width="0.6"><title>3. Match the wind to the response: the code&#x27;s period, gust treatment, coefficients and height rule.</title></rect>
+<text x="25.0" y="824.0">3. Match the wind to the response: the code&#x27;s period, gust</text>
+<text x="25.0" y="840.0">treatment, coefficients and height rule.</text>
+<rect x="475.0" y="804.0" width="450.0" height="64.0" fill="#e3eaf0" stroke="#0b4f8a" stroke-width="0.6"><title>4. Run the other applicable codes on the same storm. A convention gap is stated; a physics gap is analysed.</title></rect>
+<text x="485.0" y="824.0">4. Run the other applicable codes on the same storm. A</text>
+<text x="485.0" y="840.0">convention gap is stated; a physics gap is analysed.</text>
+<rect x="935.0" y="804.0" width="450.0" height="64.0" fill="#e3eaf0" stroke="#0b4f8a" stroke-width="0.6"><title>5. Report the steady check and one dynamic case: each seed&#x27;s maximum and their mean.</title></rect>
+<text x="945.0" y="824.0">5. Report the steady check and one dynamic case: each seed&#x27;s</text>
+<text x="945.0" y="840.0">maximum and their mean.</text>
+<text x="15.0" y="894.0" class="s">A simplified screening study (steady MEG4 check with a gust-dynamic comparison, rigid foundations, no multi-body interaction) is neither intent: state which simplifications the design removes.</text>
 </svg>
