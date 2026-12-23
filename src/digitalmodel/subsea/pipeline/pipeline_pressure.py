@@ -268,9 +268,10 @@ def dnv_wall_thickness(
     A higher safety class (larger gamma_SC) requires a thicker wall.
 
     Args:
-        p_d:           Design pressure [MPa].
-        p_e:           External (hydrostatic) pressure [MPa].
-        D:             Nominal outside diameter [m].
+        p_d:           Finite, nonnegative design pressure [MPa]. Zero is
+                       allowed and returns the allowance-only wall.
+        p_e:           Finite, nonnegative external (hydrostatic) pressure [MPa].
+        D:             Finite, positive nominal outside diameter [m].
         mat:           Pipeline material.
         safety_class:  ``"low"``, ``"normal"``, or ``"high"``.
         t_corr:        Finite, nonnegative corrosion allowance [m]. Default 0.001 m.
@@ -281,9 +282,18 @@ def dnv_wall_thickness(
         Minimum nominal wall thickness t_min [m].
 
     Raises:
-        ValueError: If safety_class or either sizing allowance is invalid.
+        ValueError: If safety_class or either sizing allowance is invalid; if
+            p_d or p_e is not a finite nonnegative number or D is not a finite
+            positive number; or if the required wall reaches D/2, so that no
+            hollow pipe of diameter D meets the criterion.
     """
     _validate_safety_class(safety_class)
+    try:
+        p_d = non_negative("p_d", p_d)
+        p_e = non_negative("p_e", p_e)
+        D = positive("D", D)
+    except TypeError as exc:  # bool, None, str: same ValueError as the allowances
+        raise ValueError(str(exc)) from exc
     t_corr, fab_tol_pct = _validate_sizing_allowances(t_corr, fab_tol_pct)
     gsc = dnv_containment_resistance_factor(safety_class)
 
@@ -295,6 +305,14 @@ def dnv_wall_thickness(
     # Invert t1 = t * (1 - fab_tol_pct/100) - t_corr (as in dnv_burst_resistance):
     # the mill tolerance applies to the whole nominal wall, corrosion allowance included.
     t_min = (t_bare + t_corr) / (1.0 - fab_tol_pct / 100.0)
+    # The checking functions refuse t_nom >= D/2; no hollow pipe meets the criterion.
+    if 2.0 * t_min >= D:
+        raise ValueError(
+            f"required wall t_min={t_min} reaches D/2 ({D / 2.0}); no pipe of this "
+            f"diameter meets the criterion (p_d={p_d}, p_e={p_e}, D={D}, "
+            f"SMYS={mat.SMYS}, SMTS={mat.SMTS}, safety_class={safety_class!r}, "
+            f"t_corr={t_corr}, fab_tol_pct={fab_tol_pct})"
+        )
     return t_min
 
 
