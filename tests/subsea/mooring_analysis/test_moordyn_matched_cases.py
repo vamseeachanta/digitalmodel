@@ -7,13 +7,16 @@ input and compares the same quantity. Report:
 Comparators:
 
 * Hand calculation: the elastic catenary equations (Irvine, *Cable
-  Structures*, 1981, Ch. 2; frictionless bed as in Jonkman, NREL/TP-500-41958,
-  2007, Sec. 2.2), solved here with ``scipy.optimize.fsolve`` independently of
-  the repository solver.
-* Published static and dynamic values: Lowe and Langley (OMAE 2006), as
-  digitised in MoorDyn's test suite (``tests/fixtures/moordyn/
-  lowe_langley_2006/README.md``). Static fairlead (11.40, 45.71) kN and
-  anchor (-11.40, 24.04) kN.
+  Structures*, 1981; Jonkman, NREL/TP-500-41958, 2007, Sec. 2.5, printed
+  pp. 39-40: suspended line (2-35); line on the bed (2-37a,b) with zero bed
+  friction and the unstretched bed length (2-38)), solved here with
+  ``scipy.optimize.fsolve`` independently of the repository solver.
+* Published static and dynamic values: Low and Langley, "Dynamic Analysis of
+  a Flexible Hanging Riser in the Time and Frequency Domain", OMAE2006-92171.
+  The tension curves are as digitised in MoorDyn's test suite
+  (``tests/fixtures/moordyn/low_langley_2006/README.md``). Static fairlead
+  (11.40, 45.71) kN and anchor (-11.40, 24.04) kN, as tabulated in the paper
+  and checked by MoorDyn's test with a 0.2 kN criterion.
 
 Line data for chain and wire: MoorPy 1.3.0 ``library/MoorProps_default.yaml``
 (BSD-3-Clause), 76 mm nominal diameter, read once and written out below.
@@ -38,7 +41,7 @@ from digitalmodel.marine_ops.marine_analysis.catenary.solver import CatenaryInpu
 from digitalmodel.subsea.mooring_analysis import moordyn_adapter as md
 from digitalmodel.subsea.mooring_analysis.models import LineType, MooringLineProperties
 
-FIXTURE = Path(__file__).resolve().parents[2] / "fixtures/moordyn/lowe_langley_2006"
+FIXTURE = Path(__file__).resolve().parents[2] / "fixtures/moordyn/low_langley_2006"
 RHO_SW = 1025.0  # kg/m^3, MoorPy library basis
 
 
@@ -136,25 +139,52 @@ def test_moordyn_static_tension_and_shape_match_repository(name):
     h_rec, t_rec = STATIC_RECORD[name]
     assert out["H_kn"] == pytest.approx(h_rec, rel=2e-4)
     assert out["T_kn"] == pytest.approx(t_rec, rel=2e-4)
-    # Shape: MoorDyn node heights against the repository profile at the same x.
-    nodes = np.array(out["node_xz_m"])
-    z_repo = np.interp(nodes[:, 0], res.shape_x, res.shape_y)
-    assert np.max(np.abs(nodes[:, 1] - z_repo)) < 0.05  # m
+    dz = check_static_shape(out["node_xz_m"], res, c, segments=80)
+    assert dz == pytest.approx(STATIC_SHAPE_RECORD[name], abs=0.002)
+
+
+# Recorded largest interior node-height difference at 80 segments, m.
+STATIC_SHAPE_RECORD = {"chain": 0.019, "wire": 0.007}
+
+
+def check_static_shape(node_xz, res, c, *, segments: int) -> float:
+    """Check the MoorDyn line shape against the repository profile.
+
+    Both end nodes are prescribed, so the comparison is only informative on
+    the interior: require ``segments + 1`` finite nodes ordered from anchor to
+    fairlead, and compare every interior node height with the repository
+    profile at the same horizontal position. Returns the largest interior
+    height difference, m.
+    """
+    segments = int(segments)
+    nodes = np.asarray(node_xz, dtype=float)
+    assert nodes.shape == (segments + 1, 2), f"expected {segments + 1} nodes, got {nodes.shape}"
+    assert np.isfinite(nodes).all(), "nonfinite node position"
+    assert np.all(np.diff(nodes[:, 0]) > 0.0), "nodes not ordered from anchor to fairlead"
     assert nodes[0] == pytest.approx([0.0, 0.0], abs=1e-9)
     assert nodes[-1] == pytest.approx([c["span"], c["rise"]], abs=1e-9)
+    shape_x = np.asarray(res.shape_x, dtype=float)
+    shape_z = np.asarray(res.shape_y, dtype=float)
+    assert np.isfinite(shape_x).all() and np.isfinite(shape_z).all()
+    assert shape_x[0] == pytest.approx(0.0, abs=1e-6)
+    assert shape_x[-1] == pytest.approx(c["span"], rel=1e-9)
+    interior = nodes[1:-1]
+    dz = float(np.max(np.abs(interior[:, 1] - np.interp(interior[:, 0], shape_x, shape_z))))
+    assert dz < 0.05  # m
+    return dz
 
 
-# --------------------------------------------------------------------------- Lowe and Langley
+# --------------------------------------------------------------------------- Low and Langley
 LL = dict(length=170.0, span=100.0, rise=50.0, d=0.396, m=165.0, ea=500.0e6, rho=1000.0,
           g=9.807)
 LL_W = (LL["m"] - LL["rho"] * math.pi * LL["d"] ** 2 / 4.0) * LL["g"]  # 410.295 N/m
 LL_PUBLISHED = {"H": 11.40, "V_fair": 45.71, "V_anchor": 24.04}  # kN
-LL_PUBLISHED_TOL = 0.2  # kN, MoorDyn test tolerance for the digitised values
+LL_PUBLISHED_TOL = 0.2  # kN, MoorDyn's test criterion for the tabulated reactions
 
 
 def ll_input(ei: float, segments: int = 68) -> str:
-    """MoorDyn input of the Lowe and Langley line (MoorDyn v2.7.2 test data)."""
-    return f"""MoorDyn input file: Lowe and Langley (2006) line, digitalmodel #5778
+    """MoorDyn input of the Low and Langley line (MoorDyn v2.7.2 test data)."""
+    return f"""MoorDyn input file: Low and Langley (2006) line, digitalmodel #5778
 ---------------------- LINE TYPES -------------------------------------------
 TypeName   Diam     Mass/m     EA         BA/-zeta    EI         Cd     Ca     CdAx    CaAx
 (name)     (m)      (kg/m)     (N)        (N-s/-)     (N-m^2)    (-)    (-)    (-)     (-)
@@ -250,21 +280,21 @@ def ll_moordyn_motion(case: int, dt: float = 0.005):
     return rows
 
 
-def test_lowe_langley_static_repository_against_published_and_hand():
+def test_low_langley_static_repository_against_published_and_hand():
     h, v = hand_catenary(LL["length"], LL["span"], LL["rise"], LL_W, LL["ea"], grounded=False)
     res = repo_catenary(LL["length"], LL["span"], LL["rise"], LL_W, LL["ea"])
     assert res.horizontal_tension == pytest.approx(h, rel=1e-9)
     assert res.vertical_tension_fairlead == pytest.approx(v, rel=1e-9)
     v_anchor = LL_W * LL["length"] - res.vertical_tension_fairlead
     # The repository omits bending stiffness: H is 0.072 kN (0.63 %) above the
-    # published value, inside the 0.2 kN digitising tolerance.
+    # published value, inside MoorDyn's 0.2 kN test criterion.
     assert res.horizontal_tension / 1e3 == pytest.approx(11.4723, abs=1e-4)
     assert res.horizontal_tension / 1e3 - LL_PUBLISHED["H"] == pytest.approx(0.072, abs=1e-3)
     assert abs(res.vertical_tension_fairlead / 1e3 - LL_PUBLISHED["V_fair"]) < LL_PUBLISHED_TOL
     assert abs(v_anchor / 1e3 - LL_PUBLISHED["V_anchor"]) < LL_PUBLISHED_TOL
 
 
-def test_lowe_langley_static_moordyn_bending_explains_the_difference():
+def test_low_langley_static_moordyn_bending_explains_the_difference():
     pytest.importorskip("moordyn")
     res = repo_catenary(LL["length"], LL["span"], LL["rise"], LL_W, LL["ea"])
     h0, v0 = ll_moordyn_static(ei=0.0)
@@ -298,21 +328,138 @@ LL_DYNAMIC_RECORD = {
 }
 
 
-@pytest.mark.parametrize("case", [1, 2, 3])
-def test_lowe_langley_fairlead_oscillation(case):
-    pytest.importorskip("moordyn")
-    rows = ll_moordyn_motion(case)
-    err = max(abs(m - p) for _, p, m in rows)
+def ll_reference(case: int) -> np.ndarray:
+    """Digitised published curve: columns time after the ramp (s), tension (kN)."""
+    with (FIXTURE / f"case_{int(case)}.csv").open(encoding="utf-8") as fh:
+        return np.asarray([(float(a), float(b)) for a, b in csv.reader(fh)], dtype=float)
+
+
+def check_dynamic_rows(rows, case: int, dt: float = 0.005) -> float:
+    """Check a MoorDyn fairlead history against the published curve.
+
+    Every time, reference and prediction must be finite before any extremum is
+    taken (Python's ``max`` skips a NaN that follows a number), and, as in
+    MoorDyn's own driver, the error is checked at every sample. Returns the
+    largest absolute error, kN.
+    """
+    case = int(case)
+    ref = ll_reference(case)
+    try:
+        arr = np.asarray(rows, dtype=float)
+    except (TypeError, ValueError) as exc:
+        raise AssertionError(f"rows are not a numeric (t, published, MoorDyn) table: {exc}")
+    assert arr.shape == (len(ref), 3), f"expected {(len(ref), 3)}, got {arr.shape}"
+    assert np.isfinite(arr).all(), "nonfinite time, reference or prediction"
+    t, published, moordyn_kn = arr.T
+    assert np.all(np.diff(t) > 0.0), "times not increasing"
+    # Each sample is the first MoorDyn step at or after the digitised time.
+    assert np.all(t - ref[:, 0] >= -1e-9) and np.all(t - ref[:, 0] < dt + 1e-9)
+    assert np.array_equal(published, ref[:, 1])
+    err = np.abs(moordyn_kn - published)
+    assert np.all(err < 1.0), f"error above 1.0 kN at t = {t[err >= 1.0]}"  # MoorDyn's limit
     max_err, pub_max, pub_min, qs_max, qs_min = LL_DYNAMIC_RECORD[case]
-    assert err < 1.0  # kN, MoorDyn's acceptance for the digitised curves
-    assert err == pytest.approx(max_err, abs=0.05)
-    published = [p for _, p, _ in rows]
-    assert max(published) == pytest.approx(pub_max, abs=0.01)
-    assert min(published) == pytest.approx(pub_min, abs=0.01)
+    assert float(err.max()) == pytest.approx(max_err, abs=0.05)
+    assert published.max() == pytest.approx(pub_max, abs=0.01)
+    assert published.min() == pytest.approx(pub_min, abs=0.01)
     q_max, q_min = ll_quasi_static_kn(case)
     assert (q_max, q_min) == pytest.approx((qs_max, qs_min), abs=1e-3)
     # Dynamic amplification of the peak, and of the tension range, over the
     # quasi-static catenary at the extreme offsets.
-    md_max = max(m for *_, m in rows)
-    assert md_max / q_max > 1.0
+    assert moordyn_kn.max() / q_max > 1.0
     assert (pub_max - pub_min) / (q_max - q_min) > 2.5
+    return float(err.max())
+
+
+@pytest.mark.parametrize("case", [1, 2, 3])
+def test_low_langley_fairlead_oscillation(case):
+    pytest.importorskip("moordyn")
+    check_dynamic_rows(ll_moordyn_motion(case), case)
+
+
+# --------------------------------------------------------------------------- checks of the checks
+# These run without MoorDyn: they feed the two checks above with histories and
+# shapes that must fail, and with a control that must pass.
+def _mock_rows(case):
+    """Prediction equal to the reference, except the first sample carries the recorded error."""
+    ref = ll_reference(case)
+    rows = [(t, p, p) for t, p in ref.tolist()]
+    t, p, _ = rows[0]
+    rows[0] = (t, p, p + LL_DYNAMIC_RECORD[int(case)][0])
+    return rows
+
+
+@pytest.mark.parametrize("case", [1, 2, np.int32(3)])
+def test_dynamic_check_control_passes(case):
+    assert check_dynamic_rows(_mock_rows(case), case) == pytest.approx(
+        LL_DYNAMIC_RECORD[int(case)][0], abs=1e-9)
+
+
+@pytest.mark.parametrize("case", [1, 2, 3])
+@pytest.mark.parametrize("column", [0, 1, 2])
+@pytest.mark.parametrize("bad", [math.nan, math.inf, None])
+def test_dynamic_check_rejects_nonfinite_sample(case, column, bad):
+    rows = _mock_rows(case)
+    row = list(rows[1])
+    row[column] = bad
+    rows[1] = tuple(row)
+    with pytest.raises(AssertionError):
+        check_dynamic_rows(rows, case)
+
+
+@pytest.mark.parametrize("case", [1, 2, 3])
+def test_dynamic_check_rejects_missing_column_and_short_history(case):
+    rows = _mock_rows(case)
+    with pytest.raises(AssertionError):
+        check_dynamic_rows([(t, p) for t, p, _ in rows], case)
+    with pytest.raises(AssertionError):
+        check_dynamic_rows(rows[:-1], case)
+    with pytest.raises(AssertionError):
+        check_dynamic_rows([rows[0][:2]] + rows[1:], case)  # ragged
+
+
+def test_dynamic_check_rejects_single_sample_over_limit():
+    rows = _mock_rows(1)
+    t, p, _ = rows[100]
+    rows[100] = (t, p, p + 1.0)
+    with pytest.raises(AssertionError):
+        check_dynamic_rows(rows, 1)
+
+
+def _repo_line_result(name):
+    c = LINES[name]
+    w = submerged_weight(c)
+    return c, repo_catenary(c["length"], c["span"], c["rise"], w, c["ea"], depth=c["rise"])
+
+
+def _profile_nodes(c, res, segments):
+    x = np.linspace(0.0, c["span"], int(segments) + 1)
+    return np.column_stack([x, np.interp(x, res.shape_x, res.shape_y)]).tolist()
+
+
+@pytest.mark.parametrize("name", sorted(LINES))
+def test_shape_check_control_passes(name):
+    c, res = _repo_line_result(name)
+    nodes = _profile_nodes(c, res, 80)
+    nodes[0], nodes[-1] = [0.0, 0.0], [c["span"], c["rise"]]
+    assert check_static_shape(nodes, res, c, segments=np.int32(80)) < 1e-6
+
+
+@pytest.mark.parametrize("name", sorted(LINES))
+def test_shape_check_rejects_endpoints_only(name):
+    c, res = _repo_line_result(name)
+    with pytest.raises(AssertionError):
+        check_static_shape([(0.0, 0.0), (c["span"], c["rise"])], res, c, segments=80)
+
+
+@pytest.mark.parametrize("name", sorted(LINES))
+def test_shape_check_rejects_bad_interior(name):
+    c, res = _repo_line_result(name)
+    good = _profile_nodes(c, res, 80)
+    good[0], good[-1] = [0.0, 0.0], [c["span"], c["rise"]]
+    chord = [[x, c["rise"] * x / c["span"]] for x, _ in good]  # straight line, no sag
+    nan_node = [list(p) for p in good]
+    nan_node[40][1] = math.nan
+    reversed_ = [good[0]] + good[1:-1][::-1] + [good[-1]]
+    for nodes in (chord, nan_node, reversed_, good[:-2] + good[-1:]):
+        with pytest.raises(AssertionError):
+            check_static_shape(nodes, res, c, segments=80)
