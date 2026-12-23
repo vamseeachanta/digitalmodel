@@ -73,12 +73,11 @@ def test_hand_checks_for_both_load_cases():
 
 def test_local_pressure_spread_on_the_same_section():
     results = worked_example()
-    # DNV plastic term uses f_y = 0.96 x 400 = 384 MPa (DNV-OS-F101 2013
-    # Eqs. 5.4, 5.12; #5792): p_p = 38.4 MPa and the collapse cubic changes
-    # sign between 33.74494 and 33.74495 MPa. API keeps SMYS = 400 MPa.
+    # f_y = 0.96 x 400 = 384 MPa (#5792): the collapse cubic changes sign
+    # between 33.74494 and 33.74495 MPa (34.89334 with SMYS before).
     assert results["collapse_MPa"] == pytest.approx(
         {
-            "DNV-ST-F101 model": 33.74495,
+            "DNV-OS-F101 (2013) model": 33.74494,
             "API RP 1111": 32.33825,
             "DNV_minus_API": 1.40669,
         },

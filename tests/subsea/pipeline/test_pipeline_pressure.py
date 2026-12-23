@@ -563,6 +563,15 @@ class TestDnvPressureContainmentCheck:
 class TestDnvSystemPressureTest:
     """System pressure test: p_test = alpha_spt x gamma_inc x p_d (#5791)."""
 
+    def test_docstring_marks_factors_and_clauses_assumed(self):
+        # Round-2 review point 1: the 1.155 p_d minimum rests on unverified
+        # factors, so the public API must not present it as established.
+        doc = " ".join(dnv_system_pressure_test.__doc__.split())
+        assert "OS-F101 (October 2013)" in doc
+        assert "ASSUMED, pending verification" in doc
+        assert "not an established DNV minimum" in doc
+        assert "ST-F101" not in doc
+
     def test_default_is_alpha_spt_times_incidental(self):
         """DNV-OS-F101 (2013) Table 5-9, normal (medium): 1.05 x 1.10 x 20 = 23.1 MPa."""
         p_test = dnv_system_pressure_test(p_d=20.0)
