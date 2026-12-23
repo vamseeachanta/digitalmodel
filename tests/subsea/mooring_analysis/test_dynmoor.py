@@ -1069,11 +1069,43 @@ class TestPassingShipBehaviour:
         assert f2.sway_lb == pytest.approx(4.0 * f1.sway_lb, rel=1e-12)
         assert f2.surge_lb == pytest.approx(4.0 * f1.surge_lb, rel=1e-12)
 
-    def test_parship_integer_length_quirk(self):
-        # legacy implicit-INTEGER L2 truncates the passing ship length
+    @pytest.mark.parametrize(
+        "length2, surge, sway, yaw",
+        [
+            # issue 5972: independent quadrature of Wang (1975) double
+            # integrals, benchmarks/moored_vessel_loads/reference_wang.py
+            (699.0, 36713.0, 3946.0, 7.633e6),
+            (725.0, 36955.0, 5884.0, 7.676e6),
+        ],
+    )
+    def test_parship_full_passer_length(self, length2, surge, sway, yaw):
+        # Simpson step L2/NT must span the whole passer (no integer division)
+        f = parship_forces(600.0, length2, 250.0, 50.0, 300.0, 10.0, 4000.0, 4000.0)
+        assert f.surge_lb == pytest.approx(surge, rel=2e-4)
+        assert f.sway_lb == pytest.approx(sway, rel=2e-4)
+        assert f.yaw_lb_ft == pytest.approx(yaw, rel=2e-4)
+
+    def test_parship_fractional_length_is_continuous(self):
+        # a fractional passer length is no longer truncated to a whole foot
         a = parship_forces(600.0, 650.0, 300.0, 50.0, 150.0, 10.0, 3000.0, 3200.0)
-        b = parship_forces(600.0, 650.9, 300.0, 50.0, 150.0, 10.0, 3000.0, 3200.0)
-        assert a == b
+        b = parship_forces(600.0, 650.5, 300.0, 50.0, 150.0, 10.0, 3000.0, 3200.0)
+        c = parship_forces(600.0, 651.0, 300.0, 50.0, 150.0, 10.0, 3000.0, 3200.0)
+        assert a != b != c
+        assert min(a.sway_lb, c.sway_lb) < b.sway_lb < max(a.sway_lb, c.sway_lb)
+        assert abs(c.surge_lb - a.surge_lb) < 0.01 * abs(a.surge_lb)
+
+    def test_parship_numpy_int_and_nan_lengths(self):
+        import numpy as np
+
+        ref = parship_forces(600.0, 699.0, 250.0, 50.0, 300.0, 10.0, 4000.0, 4000.0)
+        got = parship_forces(
+            np.int32(600), np.int32(699), np.int32(250), np.int64(50),
+            np.int32(300), np.int32(10), np.int32(4000), np.int32(4000),
+        )
+        assert got.surge_lb == pytest.approx(ref.surge_lb, rel=1e-12)
+        assert got.yaw_lb_ft == pytest.approx(ref.yaw_lb_ft, rel=1e-12)
+        with pytest.raises(ValueError, match="passing_length_ft"):
+            parship_forces(600.0, float("nan"), 250.0, 50.0, 300.0, 10.0, 4000.0, 4000.0)
 
     def test_pership_outside_window_is_zero(self):
         f = pership_forces(
