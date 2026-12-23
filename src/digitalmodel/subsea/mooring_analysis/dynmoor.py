@@ -1283,9 +1283,11 @@ def parship_forces(
     (midship-to-midship, XI in the source); ``speed_fps`` is the speed
     over ambient (SOA, ft/s). Returns surge/sway lb and yaw lb-ft.
 
-    Legacy quirks preserved: the passing length is truncated to a whole
-    foot and the passing-side Simpson step uses integer division
-    (implicit-INTEGER ``L2`` in blank COMMON); ``PI = 3.1415279``.
+    The passing-side Simpson step is ``L2 / NT`` over the full passer
+    length (Wang 1975; Varyani et al., MARSIM'03, Eqs. 2.4-2.9). The legacy
+    implicit-INTEGER ``L2`` and ``L2 // NT`` step understated the forces by
+    up to 1/13 when ``L2`` was not a multiple of 50 ft (issue 5972).
+    Legacy quirk preserved: ``PI = 3.1415279``.
     """
     _require_positive(
         moored_length_ft=moored_length_ft, passing_length_ft=passing_length_ft,
@@ -1298,11 +1300,11 @@ def parship_forces(
     a1 = moored_midship_area_ft2
     a2 = passing_midship_area_ft2
     nt = _PARSHIP_NT
-    l2 = int(passing_length_ft)  # implicit INTEGER L2
+    l2 = float(passing_length_ft)
     step = l1 / nt
-    step2 = float(l2 // nt)  # integer division L2/NT
+    step2 = l2 / nt
     x1 = [i * l1 / nt - l1 / 2.0 for i in range(nt + 1)]
-    x2 = [float((i * l2) // nt) - l2 / 2.0 for i in range(nt + 1)]
+    x2 = [i * l2 / nt - l2 / 2.0 for i in range(nt + 1)]
 
     def ds1(x: float) -> float:
         return -8.0 * x / (l1 * l1) * a1
@@ -1314,7 +1316,7 @@ def parship_forces(
 
     def y_funcs(x: float, xx: float, eta: float) -> tuple[float, float]:
         """Subroutine Y: kernel pair (func1 -> sway, func2 -> surge)."""
-        base = -8.0 * xx / float(l2 * l2) * a2
+        base = -8.0 * xx / (l2 * l2) * a2
         den = ((xx - x + stagger_ft) ** 2 + eta * eta) ** 1.5
         return base / den, base * (xx - x + stagger_ft) / den
 

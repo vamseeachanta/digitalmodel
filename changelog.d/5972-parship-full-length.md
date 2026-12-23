@@ -1,0 +1,1 @@
+- Fixed PARSHIP passing-ship forces, which were up to 7 % low when the passing ship length was not a multiple of 50 ft: the Simpson step now spans the full length (#5972).
