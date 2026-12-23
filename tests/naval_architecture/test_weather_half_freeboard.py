@@ -1,0 +1,133 @@
+# ABOUTME: 46 CFR 170.170 weather criterion takes T at half-freeboard immersion
+# ABOUTME: (issue #6054), not the deck-edge angle used by the lifting check.
+"""46 CFR 170.170(a): T is the lesser of 14 deg and the heel at which one half
+of the freeboard to the deck edge is immersed (eCFR; same in the 2011 GPO
+edition). Box barge L 80 m, B 16 m, draft 4 m, depth 7 m (freeboard 3 m),
+W 5248 t, ocean service: P = 0.055 + (80/1309)^2 t/m2, A 400 m2, H 6 m.
+Wall-sided: deck edge atan(3/8) = 20.556 deg, half freeboard atan(1.5/8) =
+10.620 deg, so GM_req = P A H / (W tan 10.620) = 0.1432563 m.
+"""
+
+import copy
+import math
+
+import numpy as np
+import pytest
+
+from digitalmodel.naval_architecture.vessel_stability_screening import (
+    Citation,
+    WeatherCriterion,
+    max_kg_screening,
+    weather_criterion_cfr_170_170,
+)
+from digitalmodel.vessel_stability_screening.workflow import router
+
+P = 0.055 + (80.0 / 1309.0) ** 2
+W = 5248.0
+DECK_EDGE = math.degrees(math.atan(3.0 / 8.0))
+HALF_FREEBOARD = math.degrees(math.atan(1.5 / 8.0))
+GM_REQ = 0.14325630889086846  # P A H / (W x 0.1875)
+GM_REQ_14 = 0.1077318  # the old, non-conservative T = 14 deg value
+CITE = Citation("46 CFR 170.170", "eCFR 2026", "170.170(a)")
+WEATHER = WeatherCriterion(P, 400.0, 6.0, CITE)
+HEELS = [0.0, 5.0, 10.0, 15.0, 20.0, 25.0, 30.0, 35.0, 40.0]
+KN = [0.0, 0.6409210821756783, 1.2878171187252472, 1.9475593211025874,
+      2.6289714239169686, 3.3442547506601583, 4.0, 4.5, 4.9]
+KM = 7.333333333333333
+
+SETTINGS = {
+    "vessel": {"name": "box barge", "lbp_m": 80.0,
+               "deck_edge_immersion_deg": DECK_EDGE,
+               "half_freeboard_immersion_deg": HALF_FREEBOARD,
+               "downflooding_angle_deg": 40.0},
+    "hydrostatics": {"table": [
+        {"draft_m": t, "displacement_t": 1312.0 * t,
+         "km_m": t / 2.0 + 256.0 / (12.0 * t), "lcb_m": 40.0, "lcf_m": 40.0,
+         "mct_t_m_per_cm": 87.46666667, "tpc_t_per_cm": 13.12}
+        for t in (2.0, 3.0, 4.0, 5.0)]},
+    "loading_condition": {"name": "departure", "items": [
+        {"name": "lightship", "weight_t": 3000.0, "vcg_m": 5.0, "lcg_m": 40.0,
+         "contents": "solid"},
+        {"name": "cargo", "weight_t": 2248.0, "vcg_m": 6.0, "lcg_m": 40.0,
+         "contents": "solid"}]},
+    "criteria": {
+        "imo_intact": {"enabled": False, "reason": "weather case only"},
+        "weather_cfr_170_170": {
+            "wind_pressure_t_m2": P, "windage_area_m2": 400.0,
+            "windage_lever_m": 6.0, "max_heel_deg": 14.0,
+            "citation": {"standard": "46 CFR 170.170", "edition": "eCFR 2026",
+                         "clause": "170.170(a)"}}},
+}
+
+
+def _run(tmp_path, vessel_update=None, drop=()):
+    settings = copy.deepcopy(SETTINGS)
+    settings["vessel"].update(vessel_update or {})
+    for key in drop:
+        del settings["vessel"][key]
+    settings["output_dir"] = str(tmp_path / "results")
+    cfg = {"basename": "vessel_stability_screening",
+           "vessel_stability_screening": settings,
+           "_config_dir_path": str(tmp_path)}
+    return router(cfg)["vessel_stability_screening"]
+
+
+def _weather_row(result):
+    return next(c for c in result["criteria_results"]
+                if c["key"] == "cfr_170_170_weather_gm")
+
+
+def test_half_freeboard_angle_sets_t_below_14_deg():
+    result = weather_criterion_cfr_170_170(
+        WEATHER, W, 2.0, half_freeboard_immersion_deg=HALF_FREEBOARD
+    )
+    assert result.required == pytest.approx(GM_REQ, rel=1e-9)
+
+
+def test_workflow_uses_half_freeboard_not_deck_edge(tmp_path):
+    row = _weather_row(_run(tmp_path))
+    assert row["required"] == pytest.approx(GM_REQ, rel=1e-9)
+    assert row["required"] != pytest.approx(GM_REQ_14, rel=1e-3)
+
+
+def test_workflow_missing_half_freeboard_is_an_open_item(tmp_path):
+    result = _run(tmp_path, drop=("half_freeboard_immersion_deg",))
+    assert any("half_freeboard_immersion_deg" in item
+               for item in result["status_reasons"])
+
+
+def test_workflow_half_freeboard_not_limiting_needs_reason(tmp_path):
+    result = _run(
+        tmp_path,
+        {"half_freeboard_not_limiting": "half freeboard immerses beyond 14 deg"},
+        drop=("half_freeboard_immersion_deg",),
+    )
+    assert not any("half_freeboard" in item for item in result["status_reasons"])
+    assert _weather_row(result)["required"] == pytest.approx(GM_REQ_14, rel=1e-6)
+
+
+@pytest.mark.parametrize("angle", [float("nan"), 0.0, -5.0, float("inf")])
+def test_unusable_half_freeboard_angle_rejected(angle):
+    with pytest.raises(ValueError, match="half_freeboard_immersion_deg"):
+        weather_criterion_cfr_170_170(
+            WEATHER, W, 2.0, half_freeboard_immersion_deg=angle
+        )
+
+
+@pytest.mark.parametrize("cast", [np.int32, np.int64, np.float32, np.float64])
+def test_numpy_angle_types_accepted(cast):
+    result = weather_criterion_cfr_170_170(
+        WEATHER, W, 2.0, half_freeboard_immersion_deg=cast(10)
+    )
+    expected = P * 400.0 * 6.0 / (W * math.tan(math.radians(10.0)))
+    assert result.required == pytest.approx(expected, rel=1e-6)
+
+
+def test_max_kg_weather_limit_uses_half_freeboard_angle():
+    limits = max_kg_screening(
+        HEELS, KN, KM, W, weather=WEATHER, include_imo=False,
+        deck_edge_immersion_deg=DECK_EDGE,
+        half_freeboard_immersion_deg=HALF_FREEBOARD,
+    )
+    weather = next(lim for lim in limits if lim.key == "cfr_170_170_weather_gm")
+    assert weather.kg_limit_m == pytest.approx(KM - GM_REQ, abs=2e-4)

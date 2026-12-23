@@ -1,0 +1,1 @@
+- Fix: the 46 CFR 170.170 weather criterion now takes T at half-freeboard immersion (`half_freeboard_immersion_deg`, workflow `vessel.half_freeboard_immersion_deg`), not the deck-edge angle; the old input understated required GM when that angle is below 14 deg (#6054).

@@ -25,6 +25,8 @@ Config schema (YAML basename ``vessel_stability_screening``)::
         name: synthetic box barge        # public/synthetic label only
         lbp_m: 100.0
         deck_edge_immersion_deg: 30.96   # or deck_edge_not_limiting: reason
+        half_freeboard_immersion_deg: 16.70  # 170.170 T; or
+                                         #   half_freeboard_not_limiting: reason
         downflooding_angle_deg: 35.0     # or downflooding_not_limiting: reason
       hydrostatics:
         table:                           # draft-indexed rows, or csv: path
@@ -58,7 +60,7 @@ Config schema (YAML basename ``vessel_stability_screening``)::
           wind_pressure_t_m2: 0.055     # P per service/edition (config)
           windage_area_m2: 600.0
           windage_lever_m: 5.0
-          max_heel_deg: 14.0             # rule value; deck edge caps it
+          max_heel_deg: 14.0             # rule value; half-freeboard angle caps it
           citation: {standard: "46 CFR 170.170", edition: "2024",
                      clause: "170.170(a)"}
       lifting:                           # optional crane-heel load case
@@ -203,6 +205,7 @@ def router(cfg: dict) -> dict:
     lbp_m = _opt_float(vessel, "lbp_m")
     downflooding = _opt_float(vessel, "downflooding_angle_deg")
     deck_edge = _opt_float(vessel, "deck_edge_immersion_deg")
+    half_freeboard = _opt_float(vessel, "half_freeboard_immersion_deg")
 
     failures: list[str] = []
     open_items: list[str] = []
@@ -244,7 +247,7 @@ def router(cfg: dict) -> dict:
     if weather is not None:
         criteria_results.append(
             weather_criterion_cfr_170_170(
-                weather, condition.displacement_t, equilibrium.gm_fluid_m, deck_edge
+                weather, condition.displacement_t, equilibrium.gm_fluid_m, half_freeboard
             )
         )
     if lifting_case is not None:
@@ -266,7 +269,8 @@ def router(cfg: dict) -> dict:
     for limit, angle, needed in (
         ("downflooding", downflooding,
          (curve is not None and imo_enabled) or lifting_case is not None),
-        ("deck_edge", deck_edge, weather is not None or lifting_case is not None),
+        ("deck_edge", deck_edge, lifting_case is not None),
+        ("half_freeboard", half_freeboard, weather is not None),
     ):
         evidence = _not_limiting(vessel, limit, angle, "vessel")
         if evidence:
@@ -297,6 +301,7 @@ def router(cfg: dict) -> dict:
         downflooding,
         deck_edge,
         imo_enabled,
+        half_freeboard,
     )
     failures += _kg_failures(settings, condition, kg_limits)
 
@@ -597,6 +602,7 @@ def _not_limiting(raw: dict, limit: str, angle: float | None, label: str) -> str
 _ANGLE_KEYS = {
     "downflooding": "downflooding_angle_deg",
     "deck_edge": "deck_edge_immersion_deg",
+    "half_freeboard": "half_freeboard_immersion_deg",
 }
 
 
@@ -708,6 +714,7 @@ def _max_kg(
     downflooding: float | None,
     deck_edge: float | None,
     imo_enabled: bool,
+    half_freeboard: float | None = None,
 ):
     raw = settings.get("max_kg")
     if raw is None or not _enabled(raw, "max_kg"):
@@ -729,6 +736,7 @@ def _max_kg(
         lifting=lifting_criteria,
         downflooding_angle_deg=downflooding,
         deck_edge_immersion_deg=deck_edge,
+        half_freeboard_immersion_deg=half_freeboard,
         tolerance_m=_kg_tolerance(settings),
         include_imo=imo_enabled,
     )

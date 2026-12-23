@@ -395,7 +395,7 @@ def test_imo_intact_criteria_overridable_with_new_citation():
 
 def test_weather_criterion_hand_value():
     result = weather_criterion_cfr_170_170(
-        _weather(), W, GM_FLUID, deck_edge_immersion_deg=30.9637565
+        _weather(), W, GM_FLUID, half_freeboard_immersion_deg=16.6992442
     )
     # GM_required = 0.055*600*5/(8200*tan14) = 165/2044.4896 = 0.0807046 m
     assert result.required == pytest.approx(0.0807046, abs=1e-6)
@@ -404,11 +404,11 @@ def test_weather_criterion_hand_value():
     assert "46 CFR 170.170" in result.citation
 
 
-def test_weather_criterion_deck_edge_caps_heel_angle():
-    # Deck edge at 10 deg < 14 deg: T = 10 deg -> required grows by
-    # tan14/tan10 = 0.2493280/0.1763270 = 1.4140...
+def test_weather_criterion_half_freeboard_angle_caps_heel_angle():
+    # Half freeboard immersed at 10 deg < 14 deg: T = 10 deg -> required grows
+    # by tan14/tan10 = 0.2493280/0.1763270 = 1.4140...
     result = weather_criterion_cfr_170_170(
-        _weather(), W, GM_FLUID, deck_edge_immersion_deg=10.0
+        _weather(), W, GM_FLUID, half_freeboard_immersion_deg=10.0
     )
     assert result.required == pytest.approx(
         165.0 / (8200.0 * math.tan(math.radians(10.0))), abs=1e-6
