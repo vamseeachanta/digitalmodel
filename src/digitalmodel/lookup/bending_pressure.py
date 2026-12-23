@@ -1,0 +1,543 @@
+"""Lookup tables: bending with external pressure of a pipe (P14 module 20).
+
+Two tables, both built with :func:`digitalmodel.lookup.sweep` and checked with
+:func:`digitalmodel.lookup.check`. Every cell calls the repository code; no
+formula is repeated here.
+
+**F101 table** (:func:`build_f101_table`). Each cell calls
+:func:`digitalmodel.subsea.pipeline.pipeline_pressure_dnv.dnv_combined_loading_check`,
+the DNV-ST-F101 combined-loading screen of the pipeline module, once per safety
+class (low, normal, high: a categorical input, so the classes are columns of
+one cell, not an axis). Axes:
+
+* ``D_t``: outer diameter over wall, 2.2 to 100 (the function accepts any
+  wall below D/2);
+* ``p_e_mpa``: external overpressure, 0 to 40 MPa (internal pressure 0);
+* ``m_knm``: bending moment, 0 to 2,500 kN m;
+* ``s_kn``: effective axial force, -6,000 (compression) to 6,000 kN;
+* ``smys_mpa``: SMYS of the four grades of ``MATERIAL_LIBRARY`` (X52 to X70).
+
+The diameter is held at 0.3239 m. The function depends on D only through
+t/D, M/D^3 and S/D^2, so a cell holds for another diameter D' at the same
+D/t, pressure and grade with M scaled by (D'/D)^3 and S by (D'/D)^2.
+
+As a reference each cell also calls
+:func:`digitalmodel.code_checks.dnv_os_f101.local_buckling_lcc`, the
+external-overpressure form that the code_checks module labels Eq. 5.28
+(the label is not checked against the licensed text), with
+f_y = alpha_U SMYS capacities, alpha_c = 1, the same p_c and the
+safety-class factor for the other limit states.
+
+**API table** (:func:`build_api_table`). Each cell calls
+:func:`digitalmodel.subsea.pipeline.pipeline_pressure.api_combined_loading_external_check`
+(API RP 1111, bending strain with external pressure), the function that the
+Deckhand tool ``pipe_bending_external_pressure`` is ported from, for the four
+factor pairs (seamless or DSAW, installation or in place). ERW takes the
+seamless factor. Axes: ``D_t`` 5 to 50, ``smys_mpa``, ``p_e_mpa`` 0 to 40,
+``strain`` 0 to 0.01 and ``ovality`` 0 to 0.03.
+"""
+
+from __future__ import annotations
+
+import math
+from typing import Any, Mapping, Optional, Sequence
+
+from digitalmodel.code_checks import dnv_os_f101 as cc
+from digitalmodel.lookup.invariants import Invariant, Monotone, NoNaN, RowRule, Violation
+from digitalmodel.lookup.table import LookupResult, Table, _num, lookup, sweep
+from digitalmodel.subsea.pipeline import pipeline_pressure as pp
+from digitalmodel.subsea.pipeline import pipeline_pressure_dnv as pd
+
+__all__ = [
+    "D_M",
+    "SAFETY_CLASSES",
+    "API_COLUMNS",
+    "F101_AXES",
+    "API_AXES",
+    "f101_cell",
+    "api_cell",
+    "build_f101_table",
+    "build_api_table",
+    "AbsMonotone",
+    "f101_invariants",
+    "api_invariants",
+    "THIN_WALL_D_T",
+    "KNOWN_CAUSES",
+    "known_cause",
+    "DIFFERENCES",
+    "split_disagreements",
+    "PROBES",
+    "PROBE_CAUSES",
+    "range_probes",
+    "lookup_checked",
+]
+
+#: Outer diameter held fixed (12.75 in), m.
+D_M = 0.3239
+
+#: Internal pressure of every cell, MPa: the tables cover external overpressure.
+P_I_MPA = 0.0
+
+SAFETY_CLASSES = ("low", "normal", "high")
+
+#: API RP 1111 factor pairs: (column suffix, manufacturing, condition).
+API_COLUMNS = (
+    ("seamless_installation", "seamless", "installation"),
+    ("seamless_in_place", "seamless", "in-place"),
+    ("dsaw_installation", "dsaw", "installation"),
+    ("dsaw_in_place", "dsaw", "in-place"),
+)
+
+#: Axis order sets refinement ties (every pass/fail flip scores infinity and
+#: ties are taken in axis order): wall first, where the result bends most.
+F101_AXES = {
+    "D_t": [2.2, 2.5, 3.0, 4.0, 6.0, 10.0, 15.0, 20.0, 25.0, 30.0, 35.0, 40.0, 45.0,
+            60.0, 80.0, 100.0],
+    "p_e_mpa": [0.0, 2.5, 5.0, 10.0, 15.0, 20.0, 30.0, 40.0],
+    "m_knm": [0.0, 50.0, 100.0, 200.0, 400.0, 700.0, 1000.0, 1500.0, 2500.0],
+    "s_kn": [-6000.0, -3000.0, -1000.0, 0.0, 1000.0, 3000.0, 6000.0],
+    "smys_mpa": sorted(m.SMYS for m in pp.MATERIAL_LIBRARY.values()),
+}
+
+#: The API utilisation is linear in strain and in pressure, so those axes need
+#: few nodes; refinement adds nodes where a pass flag flips.
+API_AXES = {
+    "D_t": [5.0, 8.0, 10.0, 12.0, 15.0, 20.0, 25.0, 30.0, 35.0, 40.0, 45.0, 50.0],
+    "p_e_mpa": [0.0, 2.5, 5.0, 10.0, 15.0, 20.0, 30.0, 40.0],
+    "strain": [0.0, 0.0005, 0.001, 0.002, 0.003, 0.005, 0.01],
+    "ovality": [0.0, 0.005, 0.01, 0.02, 0.03],
+    "smys_mpa": sorted(m.SMYS for m in pp.MATERIAL_LIBRARY.values()),
+}
+
+F101_MAX_CELLS = 400_000
+API_MAX_CELLS = 150_000
+
+#: Refinement: a midpoint goes in where neighbouring utilisations (capped at
+#: ``UTIL_CAP``, so refinement is not spent far past failure) differ by more
+#: than ``UTIL_TOL`` or a pass flag flips.
+UTIL_CAP = 2.0
+UTIL_TOL = 0.05
+
+#: D/t below which M_p = SMYS (D - t)^2 t falls as the wall thickens:
+#: d/dt [(D - t)^2 t] = (D - t)(D - 3t) < 0 for t > D/3.
+THIN_WALL_D_T = 3.0
+
+#: Upper D/t of the load-controlled criterion: D/t <= 45 in DNV-OS-F101
+#: (January 2000, amended October 2005) and 15 <= D/t2 <= 45 in the October
+#: 2013 edition, Sec. 5 D605 and D607 (both public PDFs on rules.dnv.com).
+#: The lower bound 15 is in the 2013 edition only (assumed).
+LCC_MAX_D_T = 45.0
+
+
+def _material(smys_mpa: float) -> pp.PipeMaterial:
+    """The library grade with this SMYS, else a material with that SMYS.
+
+    SMTS does not enter the combined check; a non-library SMYS (a refinement
+    midpoint) gets SMTS = SMYS.
+    """
+    s = float(smys_mpa)
+    for m in pp.MATERIAL_LIBRARY.values():
+        if m.SMYS == s:
+            return m
+    return pp.PipeMaterial(name=f"SMYS {s:g}", SMYS=s, SMTS=s)
+
+
+def f101_cell(D_t: float, p_e_mpa: float, m_knm: float, s_kn: float, smys_mpa: float) -> dict:
+    """One cell of the F101 table: the module per safety class and the reference."""
+    D = D_M
+    t = D / float(D_t)
+    mat = _material(smys_mpa)
+    M, S, p_e = float(m_knm) * 1e3, float(s_kn) * 1e3, float(p_e_mpa)
+    out: dict[str, Any] = {}
+    f_y = pp.ALPHA_U * mat.SMYS * 1e6
+    m_p_fy = cc.plastic_moment_capacity(D, t, f_y)
+    s_p_fy = cc.plastic_axial_capacity(D, t, f_y)
+    for sc in SAFETY_CLASSES:
+        r = pd.dnv_combined_loading_check(D, t, mat, M, S, P_I_MPA, p_e, sc)
+        u = r["utilization"]
+        out[f"util_{sc}"] = u
+        out[f"pass_{sc}"] = bool(r["pass"])
+        ref = cc.local_buckling_lcc(
+            M, S, P_I_MPA * 1e6, p_e * 1e6, m_p_fy, s_p_fy, r["p_c"] * 1e6,
+            gamma_m=pp.GAMMA_M, gamma_sc=pp.GAMMA_SC_BUCKLING[sc],
+        )
+        out[f"ref_util_{sc}"] = math.sqrt(ref.utilisation)
+        out[f"ref_pass_{sc}"] = bool(ref.passes)
+        if sc == "normal":
+            out["m_p_knm"] = r["M_p"] / 1e3
+            out["s_p_kn"] = r["S_p"] / 1e3
+            out["p_c_mpa"] = r["p_c"]
+            out["pressure_ratio"] = r["pressure_ratio"]
+    out["util_normal_capped"] = min(out["util_normal"], UTIL_CAP)
+    out["in_lcc_d_t_range"] = float(D_t) <= LCC_MAX_D_T
+    return out
+
+
+def api_cell(D_t: float, p_e_mpa: float, strain: float, ovality: float, smys_mpa: float) -> dict:
+    """One cell of the API table: the module for the four factor pairs."""
+    D = D_M
+    t = D / float(D_t)
+    out: dict[str, Any] = {}
+    for col, manufacturing, condition in API_COLUMNS:
+        r = pp.api_combined_loading_external_check(
+            float(strain), float(p_e_mpa), P_I_MPA, D, t, float(smys_mpa),
+            ovality=float(ovality), condition=condition, manufacturing=manufacturing,
+        )
+        out[f"util_{col}"] = r["utilization"]
+        out[f"pass_{col}"] = bool(r["pass"])
+        out["p_c_mpa"] = r["p_c"]
+        out["epsilon_b"] = r["epsilon_b"]
+    out["util_capped"] = min(out["util_seamless_installation"], UTIL_CAP)
+    return out
+
+
+def _grid(base: Mapping[str, Sequence[float]], given: Optional[Mapping]) -> dict:
+    given = dict(given or {})
+    unknown = set(given) - set(base)
+    if unknown:
+        raise KeyError(f"unknown axes {sorted(unknown)}; the axes are {list(base)}")
+    return {a: list(given.get(a, v)) for a, v in base.items()}
+
+
+def build_f101_table(
+    grid: Optional[Mapping[str, Sequence[float]]] = None,
+    *,
+    refine: bool = True,
+    max_cells: int = F101_MAX_CELLS,
+) -> Table:
+    """Sweep :func:`f101_cell`; ``grid`` overrides axis values by name."""
+    table = sweep(
+        f101_cell, _grid(F101_AXES, grid),
+        flags=tuple(f"pass_{sc}" for sc in SAFETY_CLASSES),
+        refine_tol={"util_normal_capped": UTIL_TOL},
+        refine=refine,
+        axis_scale={"D_t": "log"},
+        max_cells=max_cells,
+    )
+    table.meta.update({
+        "functions": [
+            "digitalmodel.subsea.pipeline.pipeline_pressure_dnv.dnv_combined_loading_check",
+            "digitalmodel.code_checks.dnv_os_f101.local_buckling_lcc (reference)",
+        ],
+        "D_m": D_M,
+        "p_i_mpa": P_I_MPA,
+        "f_0": 0.005,
+        "E_mpa": pp._E_STEEL,
+        "nu": pp._NU_STEEL,
+        "util_cap": UTIL_CAP,
+        "util_tol": UTIL_TOL,
+    })
+    return table
+
+
+def build_api_table(
+    grid: Optional[Mapping[str, Sequence[float]]] = None,
+    *,
+    refine: bool = True,
+    max_cells: int = API_MAX_CELLS,
+) -> Table:
+    """Sweep :func:`api_cell`; ``grid`` overrides axis values by name."""
+    table = sweep(
+        api_cell, _grid(API_AXES, grid),
+        flags=tuple(f"pass_{c}" for c, _, _ in API_COLUMNS),
+        refine_tol={"util_capped": UTIL_TOL},
+        refine=refine,
+        axis_scale={"D_t": "log"},
+        max_cells=max_cells,
+    )
+    table.meta.update({
+        "functions": [
+            "digitalmodel.subsea.pipeline.pipeline_pressure.api_combined_loading_external_check",
+        ],
+        "D_m": D_M,
+        "p_i_mpa": P_I_MPA,
+        "util_cap": UTIL_CAP,
+        "util_tol": UTIL_TOL,
+    })
+    return table
+
+
+# ---------------------------------------------------------------------------
+# Invariants
+# ---------------------------------------------------------------------------
+class AbsMonotone(Invariant):
+    """``output`` does not fall as ``|along|`` grows (a signed axis such as axial force).
+
+    Pairs on the positive side must be non-decreasing, pairs on the negative
+    side non-increasing; a pair that straddles zero is not compared.
+    """
+
+    def __init__(self, output: str, along: str, *, rel_tol: float = 1e-9,
+                 name: Optional[str] = None) -> None:
+        self.output, self.along, self.rel_tol = output, along, rel_tol
+        self.name = name or f"{output} non-decreasing in |{along}|"
+
+    def evaluate(self, table: Table) -> tuple[list, int]:
+        out, n = [], 0
+        for line in table.lines(self.along):
+            for i, j in zip(line, line[1:]):
+                ri, rj = table[i], table[j]
+                x, y = float(ri[self.along]), float(rj[self.along])
+                a, b = _num(ri[self.output]), _num(rj[self.output])
+                if not (math.isfinite(a) and math.isfinite(b)):
+                    continue
+                if x >= 0.0:
+                    lo, hi = a, b
+                elif y <= 0.0:
+                    lo, hi = b, a
+                else:
+                    continue
+                n += 1
+                if lo > hi + self.rel_tol * abs(hi):
+                    out.append(Violation(
+                        self.name, [table.inputs_of(ri), table.inputs_of(rj)],
+                        f"{self.output} {a:.6g} -> {b:.6g} as {self.along} goes {x:g} -> {y:g}",
+                        [a, b]))
+        return out, n
+
+
+def _ordered(cols: Sequence[str]):
+    def ok(r) -> bool:
+        vals = [_num(r[c]) for c in cols]
+        return all(u <= v * (1.0 + 1e-12) for u, v in zip(vals, vals[1:]))
+    return ok
+
+
+def _module_pass_only_if_ref(sc: str):
+    return lambda r: r[f"ref_pass_{sc}"] or not r[f"pass_{sc}"]
+
+
+def f101_invariants(with_reference: bool = True) -> list:
+    """Declared invariants of the F101 table.
+
+    The owner's three (more moment or more external pressure never lowers the
+    utilisation; a thicker wall never raises it), the same for a higher grade
+    and a larger axial force of either sign, the safety-class order, and, with
+    ``with_reference``, the same checks on the reference and the rule that the
+    module passes only where the reference passes.
+    """
+    util = [f"util_{sc}" for sc in SAFETY_CLASSES]
+    ref = [f"ref_util_{sc}" for sc in SAFETY_CLASSES]
+    cols = util + (ref if with_reference else [])
+    out: list = [NoNaN(cols)]
+    for c in cols:
+        out += [
+            Monotone(c, "m_knm", "non_decreasing", name=f"{c} non-decreasing in moment"),
+            Monotone(c, "p_e_mpa", "non_decreasing", name=f"{c} non-decreasing in p_e"),
+            Monotone(c, "D_t", "non_decreasing", name=f"{c} non-decreasing in D/t (thinner wall)"),
+            Monotone(c, "smys_mpa", "non_increasing", name=f"{c} non-increasing in SMYS"),
+            AbsMonotone(c, "s_kn", name=f"{c} non-decreasing in |axial force|"),
+        ]
+    out.append(RowRule("module: low <= normal <= high", _ordered(util),
+                       lambda r: " <= ".join(f"{r[c]:.6g}" for c in util)))
+    out.append(RowRule("module: pass flag = utilisation <= 1",
+                       lambda r: all(r[f"pass_{sc}"] == (r[f"util_{sc}"] <= 1.0 + 1e-9)
+                                     for sc in SAFETY_CLASSES)))
+    if with_reference:
+        out.append(RowRule("reference: low <= normal <= high", _ordered(ref),
+                           lambda r: " <= ".join(f"{r[c]:.6g}" for c in ref)))
+        for sc in SAFETY_CLASSES:
+            out.append(RowRule(
+                f"module passes only where the reference passes ({sc})",
+                _module_pass_only_if_ref(sc),
+                lambda r, sc=sc: f"module {r[f'util_{sc}']:.4f} pass, reference "
+                                 f"{r[f'ref_util_{sc}']:.4f} fail"))
+    return out
+
+
+def api_invariants() -> list:
+    """Declared invariants of the API table."""
+    util = [f"util_{c}" for c, _, _ in API_COLUMNS]
+    out: list = [NoNaN(util + ["p_c_mpa"])]
+    for c in util:
+        out += [
+            Monotone(c, "strain", "non_decreasing", name=f"{c} non-decreasing in strain"),
+            Monotone(c, "p_e_mpa", "non_decreasing", name=f"{c} non-decreasing in p_e"),
+            Monotone(c, "D_t", "non_decreasing", name=f"{c} non-decreasing in D/t (thinner wall)"),
+            Monotone(c, "ovality", "non_decreasing", name=f"{c} non-decreasing in ovality"),
+            Monotone(c, "smys_mpa", "non_increasing", name=f"{c} non-increasing in SMYS"),
+        ]
+    out += [
+        RowRule("in place <= installation (bending factor 2.0 < 3.33)",
+                lambda r: all(r[f"util_{m}_in_place"] <= r[f"util_{m}_installation"] * (1 + 1e-12)
+                              for m in ("seamless", "dsaw"))),
+        RowRule("seamless <= DSAW (collapse factor 0.7 > 0.6)",
+                lambda r: all(r[f"util_seamless_{c}"] <= r[f"util_dsaw_{c}"] * (1 + 1e-12)
+                              for c in ("installation", "in_place"))),
+        RowRule("pass flag = utilisation <= 1",
+                lambda r: all(r[f"pass_{c}"] == (r[f"util_{c}"] <= 1.0 + 1e-9)
+                              for c, _, _ in API_COLUMNS)),
+    ]
+    return out
+
+
+# ---------------------------------------------------------------------------
+# Known causes of invariant breaks and probe results
+# ---------------------------------------------------------------------------
+#: Issue number of each distinct error. #6195 (D/t above 50 accepted by the
+#: API function) predates this table, which stays within D/t 50.
+KNOWN_CAUSES: dict[str, Optional[int]] = {
+    "thin_wall_plastic_moment": 6369,
+    "f101_interaction_form": 6368,
+    "f101_input_refusal": 6370,
+    "f101_net_internal_pressure": 6371,
+    "api_d_t_above_50": 6195,
+}
+
+
+def known_cause(violation: Violation) -> Optional[str]:
+    """Name the known cause of an F101 or API invariant break, or None.
+
+    A D/t break is the thin-wall plastic moment only when a cell of the pair
+    lies below :data:`THIN_WALL_D_T`, where M_p falls as the wall thickens.
+    """
+    name = violation.invariant
+    if "non-decreasing in D/t" in name:
+        if min(float(c["D_t"]) for c in violation.cells) < THIN_WALL_D_T:
+            return "thin_wall_plastic_moment"
+        return None
+    if name.startswith("module passes only where the reference passes"):
+        return "f101_interaction_form"
+    return None
+
+
+#: The four ways the module's combined check differs from the reference, each
+#: applied alone to the module's terms: P, the pressure term times
+#: gamma_m gamma_SC; C, capacities on f_y = alpha_U SMYS instead of SMYS;
+#: G, the safety-class factor for the other limit states instead of the
+#: pressure-containment one; F, the reference form (a + b^2)^2 + q^2 instead
+#: of a^2 + b^2 + q^2, with a and b the factored moment and force ratios.
+DIFFERENCES = ("P", "C", "G", "F")
+
+
+def _module_terms(row: Mapping[str, Any], sc: str, change: str = "") -> float:
+    """Module utilisation squared at ``row`` with the named differences applied."""
+    g = pp.GAMMA_M * (pp.GAMMA_SC_BUCKLING[sc] if "G" in change else pp.GAMMA_SC[sc])
+    cap = pp.ALPHA_U if "C" in change else 1.0
+    a = g * abs(_num(row["m_knm"])) / (cap * _num(row["m_p_knm"]))
+    b = g * abs(_num(row["s_kn"])) / (cap * _num(row["s_p_kn"]))
+    q = _num(row["p_e_mpa"]) / _num(row["p_c_mpa"])
+    if "P" in change:
+        q *= pp.GAMMA_M * pp.GAMMA_SC_BUCKLING[sc]
+    if "F" in change:
+        return (a + b * b) ** 2 + q * q
+    return a * a + b * b + q * q
+
+
+def split_disagreements(rows) -> dict:
+    """For each cell the module passes and the reference fails, which difference flips it.
+
+    Each of :data:`DIFFERENCES` is applied alone; the cell is counted under
+    every difference that alone turns the module's pass into a fail, and under
+    ``"none alone"`` when only a combination does. ``check`` is the largest
+    gap between the module's utilisation rebuilt from the row and the stored
+    one, and between the rebuilt reference (all four applied) and the stored
+    reference: both near zero shows the four differences are the whole story.
+    """
+    counts: dict[str, dict] = {}
+    worst = 0.0
+    for sc in SAFETY_CLASSES:
+        c = {d: 0 for d in DIFFERENCES}
+        c["none alone"] = 0
+        c["cells"] = 0
+        for r in rows:
+            if not (r[f"pass_{sc}"] and not r[f"ref_pass_{sc}"]):
+                continue
+            c["cells"] += 1
+            worst = max(worst,
+                        abs(math.sqrt(_module_terms(r, sc)) - _num(r[f"util_{sc}"])),
+                        abs(math.sqrt(_module_terms(r, sc, "PCGF")) - _num(r[f"ref_util_{sc}"])))
+            alone = [d for d in DIFFERENCES if _module_terms(r, sc, d) > 1.0]
+            for d in alone:
+                c[d] += 1
+            if not alone:
+                c["none alone"] += 1
+        counts[sc] = c
+    return {"by_class": counts, "check": worst}
+
+
+_BASE = dict(D=D_M, t=D_M / 20.0, mat=pp.MATERIAL_LIBRARY["X65"], M_Sd=2.0e5, S_Sd=1.0e5,
+             p_li=0.0, p_e=10.0, safety_class="normal")
+
+#: (input, value) probes of ``dnv_combined_loading_check``: non-finite and
+#: non-physical loads, a boolean, and a net internal pressure.
+PROBES = (
+    ("M_Sd", math.nan),
+    ("S_Sd", math.nan),
+    ("p_e", math.nan),
+    ("p_li", math.nan),
+    ("M_Sd", math.inf),
+    ("p_e", -5.0),
+    ("p_li", -5.0),
+    ("M_Sd", True),
+    ("p_li", 20.0),
+)
+
+
+#: Cause of each probe the function accepts, keyed by (input, repr(value)).
+PROBE_CAUSES = {
+    ("M_Sd", "nan"): "f101_input_refusal",
+    ("S_Sd", "nan"): "f101_input_refusal",
+    ("p_e", "nan"): "f101_input_refusal",
+    ("p_li", "nan"): "f101_input_refusal",
+    ("M_Sd", "inf"): "f101_input_refusal",
+    ("p_e", "-5.0"): "f101_input_refusal",
+    ("p_li", "-5.0"): "f101_input_refusal",
+    ("M_Sd", "True"): "f101_input_refusal",
+    ("p_li", "20.0"): "f101_net_internal_pressure",
+}
+
+
+def range_probes() -> list:
+    """Call ``dnv_combined_loading_check`` with each of :data:`PROBES`.
+
+    Each record gives the input, its value, whether the function refused it
+    (``ValueError``), the utilisation returned and whether it is finite.
+    ``p_li = 20`` with ``p_e = 10`` is a net internal overpressure of 10 MPa;
+    its record also gives the utilisation at ``p_li = 0`` (net external 10 MPa).
+    """
+    out = []
+    for name, value in PROBES:
+        rec = {"input": name, "value": repr(value), "refused": False, "error": None,
+               "utilization": None, "finite": None, "pass": None, "cause": None}
+        try:
+            r = pd.dnv_combined_loading_check(**dict(_BASE, **{name: value}))
+        except ValueError:
+            rec["refused"] = True
+        except ArithmeticError as exc:
+            rec["error"] = type(exc).__name__
+        else:
+            rec["utilization"] = r["utilization"]
+            rec["finite"] = math.isfinite(r["utilization"])
+            rec["pass"] = bool(r["pass"])
+            rec["cause"] = PROBE_CAUSES.get((name, repr(value)))
+            if name == "p_li" and value == 20.0:
+                rec["utilization_at_p_li_0"] = pd.dnv_combined_loading_check(**_BASE)["utilization"]
+        out.append(rec)
+    return out
+
+
+def lookup_checked(table: Table, outputs: Optional[Sequence[str]] = None,
+                   **point: float) -> LookupResult:
+    """:func:`digitalmodel.lookup.lookup` that refuses a boolean, non-finite or out-of-sign input.
+
+    ``D_t`` and ``smys_mpa`` must be positive; ``p_e_mpa``, ``m_knm``,
+    ``strain`` and ``ovality`` non-negative; ``s_kn`` may take either sign.
+    NumPy scalars are accepted.
+    """
+    clean = {}
+    for a in table.inputs:
+        if a not in point:
+            raise KeyError(f"point lacks swept input {a!r}; the table needs {table.inputs}")
+        raw = point[a]
+        if isinstance(raw, bool) or type(raw).__name__ == "bool_":
+            raise ValueError(f"{a} must be a number, not a boolean")
+        v = float(raw)
+        if not math.isfinite(v):
+            raise ValueError(f"{a} must be finite, got {raw!r}")
+        if a in ("D_t", "smys_mpa") and v <= 0.0:
+            raise ValueError(f"{a} must be positive, got {raw!r}")
+        if a in ("p_e_mpa", "m_knm", "strain", "ovality") and v < 0.0:
+            raise ValueError(f"{a} must be non-negative, got {raw!r}")
+        clean[a] = v
+    return lookup(table, clean, outputs)

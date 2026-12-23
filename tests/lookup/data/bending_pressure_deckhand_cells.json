@@ -1,0 +1,1210 @@
+{
+ "tool": "pipe_bending_external_pressure",
+ "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+ "how": "local stdio server (mcp-server/local.js) at the deployed commit; one cell also called live",
+ "live_check": {
+  "inputs": {
+   "D_t": 20.0,
+   "p_e_mpa": 10.0,
+   "strain": 0.002,
+   "ovality": 0.005,
+   "smys_mpa": 448.0
+  },
+  "column": "seamless_installation",
+  "utilisation": 0.7395752631386971
+ },
+ "cells": [
+  {
+   "inputs": {
+    "D_t": 40.0,
+    "p_e_mpa": 5.0,
+    "strain": 0.005,
+    "ovality": 0.02,
+    "smys_mpa": 482.0
+   },
+   "column": "dsaw_in_place",
+   "manufacturing": "dsaw",
+   "condition": "in-place",
+   "tool_arguments": {
+    "outside_diameter_m": 0.3239,
+    "wall_thickness_m": 0.0080975,
+    "smys_mpa": 482.0,
+    "external_pressure_mpa": 5.0,
+    "internal_pressure_mpa": 0,
+    "bending_strain_percent": 0.5,
+    "ovality_percent": 2.0,
+    "manufacturing": "dsaw",
+    "load_condition": "in_place"
+   },
+   "tool_result": {
+    "pass_fail": "FAIL",
+    "utilisation": 2.8311290775921236,
+    "bending_ratio": 0.7999999999999999,
+    "pressure_ratio": 1.2222350554229457,
+    "ovality_reduction_factor": 0.7142857142857143,
+    "collapse_pressure_mpa": 6.818110228764175,
+    "pure_bending_buckling_strain_percent": 1.25,
+    "bending_safety_factor": 2,
+    "collapse_factor": 0.6
+   },
+   "tool_warnings": []
+  },
+  {
+   "inputs": {
+    "D_t": 20.0,
+    "p_e_mpa": 30.0,
+    "strain": 0.003,
+    "ovality": 0.005,
+    "smys_mpa": 358.0
+   },
+   "column": "dsaw_in_place",
+   "manufacturing": "dsaw",
+   "condition": "in-place",
+   "tool_arguments": {
+    "outside_diameter_m": 0.3239,
+    "wall_thickness_m": 0.016195,
+    "smys_mpa": 358.0,
+    "external_pressure_mpa": 30.0,
+    "internal_pressure_mpa": 0,
+    "bending_strain_percent": 0.3,
+    "ovality_percent": 0.5,
+    "manufacturing": "dsaw",
+    "load_condition": "in_place"
+   },
+   "tool_result": {
+    "pass_fail": "FAIL",
+    "utilisation": 2.0793886156352666,
+    "bending_ratio": 0.24,
+    "pressure_ratio": 1.6503532869411515,
+    "ovality_reduction_factor": 0.9090909090909091,
+    "collapse_pressure_mpa": 30.296543410212813,
+    "pure_bending_buckling_strain_percent": 2.5,
+    "bending_safety_factor": 2,
+    "collapse_factor": 0.6
+   },
+   "tool_warnings": []
+  },
+  {
+   "inputs": {
+    "D_t": 12.0,
+    "p_e_mpa": 10.0,
+    "strain": 0.002,
+    "ovality": 0.005,
+    "smys_mpa": 413.0
+   },
+   "column": "dsaw_in_place",
+   "manufacturing": "dsaw",
+   "condition": "in-place",
+   "tool_arguments": {
+    "outside_diameter_m": 0.3239,
+    "wall_thickness_m": 0.026991666666666667,
+    "smys_mpa": 413.0,
+    "external_pressure_mpa": 10.0,
+    "internal_pressure_mpa": 0,
+    "bending_strain_percent": 0.2,
+    "ovality_percent": 0.5,
+    "manufacturing": "dsaw",
+    "load_condition": "in_place"
+   },
+   "tool_result": {
+    "pass_fail": "PASS",
+    "utilisation": 0.3808962702603981,
+    "bending_ratio": 0.096,
+    "pressure_ratio": 0.2502693366003619,
+    "ovality_reduction_factor": 0.9090909090909091,
+    "collapse_pressure_mpa": 66.59492086831452,
+    "pure_bending_buckling_strain_percent": 4.166666666666666,
+    "bending_safety_factor": 2,
+    "collapse_factor": 0.6
+   },
+   "tool_warnings": []
+  },
+  {
+   "inputs": {
+    "D_t": 30.0,
+    "p_e_mpa": 2.5,
+    "strain": 0.005,
+    "ovality": 0.005,
+    "smys_mpa": 482.0
+   },
+   "column": "dsaw_in_place",
+   "manufacturing": "dsaw",
+   "condition": "in-place",
+   "tool_arguments": {
+    "outside_diameter_m": 0.3239,
+    "wall_thickness_m": 0.010796666666666668,
+    "smys_mpa": 482.0,
+    "external_pressure_mpa": 2.5,
+    "internal_pressure_mpa": 0,
+    "bending_strain_percent": 0.5,
+    "ovality_percent": 0.5,
+    "manufacturing": "dsaw",
+    "load_condition": "in_place"
+   },
+   "tool_result": {
+    "pass_fail": "PASS",
+    "utilisation": 0.9671394063896616,
+    "bending_ratio": 0.6,
+    "pressure_ratio": 0.27921764217241957,
+    "ovality_reduction_factor": 0.9090909090909091,
+    "collapse_pressure_mpa": 14.922648276263683,
+    "pure_bending_buckling_strain_percent": 1.6666666666666667,
+    "bending_safety_factor": 2,
+    "collapse_factor": 0.6
+   },
+   "tool_warnings": []
+  },
+  {
+   "inputs": {
+    "D_t": 8.0,
+    "p_e_mpa": 2.5,
+    "strain": 0.003,
+    "ovality": 0.01,
+    "smys_mpa": 413.0
+   },
+   "column": "seamless_installation",
+   "manufacturing": "seamless",
+   "condition": "installation",
+   "tool_arguments": {
+    "outside_diameter_m": 0.3239,
+    "wall_thickness_m": 0.0404875,
+    "smys_mpa": 413.0,
+    "external_pressure_mpa": 2.5,
+    "internal_pressure_mpa": 0,
+    "bending_strain_percent": 0.3,
+    "ovality_percent": 1.0,
+    "manufacturing": "seamless",
+    "load_condition": "installation"
+   },
+   "tool_result": {
+    "pass_fail": "PASS",
+    "utilisation": 0.23359541308713289,
+    "bending_ratio": 0.15984,
+    "pressure_ratio": 0.0348228442392774,
+    "ovality_reduction_factor": 0.8333333333333334,
+    "collapse_pressure_mpa": 102.55993298216244,
+    "pure_bending_buckling_strain_percent": 6.25,
+    "bending_safety_factor": 3.33,
+    "collapse_factor": 0.7
+   },
+   "tool_warnings": []
+  },
+  {
+   "inputs": {
+    "D_t": 15.0,
+    "p_e_mpa": 40.0,
+    "strain": 0.0005,
+    "ovality": 0.01,
+    "smys_mpa": 482.0
+   },
+   "column": "seamless_in_place",
+   "manufacturing": "seamless",
+   "condition": "in-place",
+   "tool_arguments": {
+    "outside_diameter_m": 0.3239,
+    "wall_thickness_m": 0.021593333333333336,
+    "smys_mpa": 482.0,
+    "external_pressure_mpa": 40.0,
+    "internal_pressure_mpa": 0,
+    "bending_strain_percent": 0.05,
+    "ovality_percent": 1.0,
+    "manufacturing": "seamless",
+    "load_condition": "in_place"
+   },
+   "tool_result": {
+    "pass_fail": "FAIL",
+    "utilisation": 1.2180421239455101,
+    "bending_ratio": 0.030000000000000002,
+    "pressure_ratio": 0.9850351032879253,
+    "ovality_reduction_factor": 0.8333333333333334,
+    "collapse_pressure_mpa": 58.010985549775185,
+    "pure_bending_buckling_strain_percent": 3.3333333333333335,
+    "bending_safety_factor": 2,
+    "collapse_factor": 0.7
+   },
+   "tool_warnings": []
+  },
+  {
+   "inputs": {
+    "D_t": 40.0,
+    "p_e_mpa": 10.0,
+    "strain": 0.005,
+    "ovality": 0.005,
+    "smys_mpa": 448.0
+   },
+   "column": "dsaw_installation",
+   "manufacturing": "dsaw",
+   "condition": "installation",
+   "tool_arguments": {
+    "outside_diameter_m": 0.3239,
+    "wall_thickness_m": 0.0080975,
+    "smys_mpa": 448.0,
+    "external_pressure_mpa": 10.0,
+    "internal_pressure_mpa": 0,
+    "bending_strain_percent": 0.5,
+    "ovality_percent": 0.5,
+    "manufacturing": "dsaw",
+    "load_condition": "installation"
+   },
+   "tool_result": {
+    "pass_fail": "FAIL",
+    "utilisation": 4.171017038997465,
+    "bending_ratio": 1.332,
+    "pressure_ratio": 2.4598336718158773,
+    "ovality_reduction_factor": 0.9090909090909091,
+    "collapse_pressure_mpa": 6.775525864870019,
+    "pure_bending_buckling_strain_percent": 1.25,
+    "bending_safety_factor": 3.33,
+    "collapse_factor": 0.6
+   },
+   "tool_warnings": []
+  },
+  {
+   "inputs": {
+    "D_t": 10.0,
+    "p_e_mpa": 30.0,
+    "strain": 0.002,
+    "ovality": 0.03,
+    "smys_mpa": 448.0
+   },
+   "column": "seamless_in_place",
+   "manufacturing": "seamless",
+   "condition": "in-place",
+   "tool_arguments": {
+    "outside_diameter_m": 0.3239,
+    "wall_thickness_m": 0.03239,
+    "smys_mpa": 448.0,
+    "external_pressure_mpa": 30.0,
+    "internal_pressure_mpa": 0,
+    "bending_strain_percent": 0.2,
+    "ovality_percent": 3.0,
+    "manufacturing": "seamless",
+    "load_condition": "in_place"
+   },
+   "tool_result": {
+    "pass_fail": "PASS",
+    "utilisation": 0.9080072932107811,
+    "bending_ratio": 0.08,
+    "pressure_ratio": 0.48750455825673816,
+    "ovality_reduction_factor": 0.625,
+    "collapse_pressure_mpa": 87.91126591799514,
+    "pure_bending_buckling_strain_percent": 5,
+    "bending_safety_factor": 2,
+    "collapse_factor": 0.7
+   },
+   "tool_warnings": []
+  },
+  {
+   "inputs": {
+    "D_t": 5.0,
+    "p_e_mpa": 20.0,
+    "strain": 0.0005,
+    "ovality": 0.03,
+    "smys_mpa": 482.0
+   },
+   "column": "seamless_installation",
+   "manufacturing": "seamless",
+   "condition": "installation",
+   "tool_arguments": {
+    "outside_diameter_m": 0.3239,
+    "wall_thickness_m": 0.06478,
+    "smys_mpa": 482.0,
+    "external_pressure_mpa": 20.0,
+    "internal_pressure_mpa": 0,
+    "bending_strain_percent": 0.05,
+    "ovality_percent": 3.0,
+    "manufacturing": "seamless",
+    "load_condition": "installation"
+   },
+   "tool_result": {
+    "pass_fail": "PASS",
+    "utilisation": 0.2640797413598909,
+    "bending_ratio": 0.016649999999999998,
+    "pressure_ratio": 0.14839983834993178,
+    "ovality_reduction_factor": 0.625,
+    "collapse_pressure_mpa": 192.53005184585302,
+    "pure_bending_buckling_strain_percent": 10,
+    "bending_safety_factor": 3.33,
+    "collapse_factor": 0.7
+   },
+   "tool_warnings": []
+  },
+  {
+   "inputs": {
+    "D_t": 12.0,
+    "p_e_mpa": 40.0,
+    "strain": 0.01,
+    "ovality": 0.01,
+    "smys_mpa": 482.0
+   },
+   "column": "seamless_installation",
+   "manufacturing": "erw",
+   "condition": "installation",
+   "tool_arguments": {
+    "outside_diameter_m": 0.3239,
+    "wall_thickness_m": 0.026991666666666667,
+    "smys_mpa": 482.0,
+    "external_pressure_mpa": 40.0,
+    "internal_pressure_mpa": 0,
+    "bending_strain_percent": 1.0,
+    "ovality_percent": 1.0,
+    "manufacturing": "erw",
+    "load_condition": "installation"
+   },
+   "tool_result": {
+    "pass_fail": "FAIL",
+    "utilisation": 1.8514775705281865,
+    "bending_ratio": 0.7992000000000001,
+    "pressure_ratio": 0.7436979754401554,
+    "ovality_reduction_factor": 0.8333333333333334,
+    "collapse_pressure_mpa": 76.83610690083877,
+    "pure_bending_buckling_strain_percent": 4.166666666666666,
+    "bending_safety_factor": 3.33,
+    "collapse_factor": 0.7
+   },
+   "tool_warnings": []
+  },
+  {
+   "inputs": {
+    "D_t": 8.0,
+    "p_e_mpa": 40.0,
+    "strain": 0.003,
+    "ovality": 0.02,
+    "smys_mpa": 448.0
+   },
+   "column": "seamless_in_place",
+   "manufacturing": "seamless",
+   "condition": "in-place",
+   "tool_arguments": {
+    "outside_diameter_m": 0.3239,
+    "wall_thickness_m": 0.0404875,
+    "smys_mpa": 448.0,
+    "external_pressure_mpa": 40.0,
+    "internal_pressure_mpa": 0,
+    "bending_strain_percent": 0.3,
+    "ovality_percent": 2.0,
+    "manufacturing": "seamless",
+    "load_condition": "in_place"
+   },
+   "tool_result": {
+    "pass_fail": "PASS",
+    "utilisation": 0.8543374943391056,
+    "bending_ratio": 0.096,
+    "pressure_ratio": 0.5142410673850755,
+    "ovality_reduction_factor": 0.7142857142857143,
+    "collapse_pressure_mpa": 111.12075788390364,
+    "pure_bending_buckling_strain_percent": 6.25,
+    "bending_safety_factor": 2,
+    "collapse_factor": 0.7
+   },
+   "tool_warnings": []
+  },
+  {
+   "inputs": {
+    "D_t": 35.0,
+    "p_e_mpa": 20.0,
+    "strain": 0.003,
+    "ovality": 0.02,
+    "smys_mpa": 448.0
+   },
+   "column": "seamless_installation",
+   "manufacturing": "seamless",
+   "condition": "installation",
+   "tool_arguments": {
+    "outside_diameter_m": 0.3239,
+    "wall_thickness_m": 0.009254285714285715,
+    "smys_mpa": 448.0,
+    "external_pressure_mpa": 20.0,
+    "internal_pressure_mpa": 0,
+    "bending_strain_percent": 0.3,
+    "ovality_percent": 2.0,
+    "manufacturing": "seamless",
+    "load_condition": "installation"
+   },
+   "tool_result": {
+    "pass_fail": "FAIL",
+    "utilisation": 5.059698707733779,
+    "bending_ratio": 0.6993,
+    "pressure_ratio": 2.914770505524128,
+    "ovality_reduction_factor": 0.7142857142857143,
+    "collapse_pressure_mpa": 9.80229095816616,
+    "pure_bending_buckling_strain_percent": 1.4285714285714286,
+    "bending_safety_factor": 3.33,
+    "collapse_factor": 0.7
+   },
+   "tool_warnings": []
+  },
+  {
+   "inputs": {
+    "D_t": 8.0,
+    "p_e_mpa": 15.0,
+    "strain": 0.003,
+    "ovality": 0.03,
+    "smys_mpa": 482.0
+   },
+   "column": "dsaw_installation",
+   "manufacturing": "dsaw",
+   "condition": "installation",
+   "tool_arguments": {
+    "outside_diameter_m": 0.3239,
+    "wall_thickness_m": 0.0404875,
+    "smys_mpa": 482.0,
+    "external_pressure_mpa": 15.0,
+    "internal_pressure_mpa": 0,
+    "bending_strain_percent": 0.3,
+    "ovality_percent": 3.0,
+    "manufacturing": "dsaw",
+    "load_condition": "installation"
+   },
+   "tool_result": {
+    "pass_fail": "PASS",
+    "utilisation": 0.5907326845391743,
+    "bending_ratio": 0.15984,
+    "pressure_ratio": 0.2093679278369839,
+    "ovality_reduction_factor": 0.625,
+    "collapse_pressure_mpa": 119.40701834459223,
+    "pure_bending_buckling_strain_percent": 6.25,
+    "bending_safety_factor": 3.33,
+    "collapse_factor": 0.6
+   },
+   "tool_warnings": []
+  },
+  {
+   "inputs": {
+    "D_t": 50.0,
+    "p_e_mpa": 40.0,
+    "strain": 0.01,
+    "ovality": 0.03,
+    "smys_mpa": 448.0
+   },
+   "column": "dsaw_in_place",
+   "manufacturing": "dsaw",
+   "condition": "in-place",
+   "tool_arguments": {
+    "outside_diameter_m": 0.3239,
+    "wall_thickness_m": 0.006478,
+    "smys_mpa": 448.0,
+    "external_pressure_mpa": 40.0,
+    "internal_pressure_mpa": 0,
+    "bending_strain_percent": 1.0,
+    "ovality_percent": 3.0,
+    "manufacturing": "dsaw",
+    "load_condition": "in_place"
+   },
+   "tool_result": {
+    "pass_fail": "FAIL",
+    "utilisation": 33.1059259470512,
+    "bending_ratio": 2,
+    "pressure_ratio": 18.691203716906998,
+    "ovality_reduction_factor": 0.625,
+    "collapse_pressure_mpa": 3.5667401455992804,
+    "pure_bending_buckling_strain_percent": 1,
+    "bending_safety_factor": 2,
+    "collapse_factor": 0.6
+   },
+   "tool_warnings": []
+  },
+  {
+   "inputs": {
+    "D_t": 12.0,
+    "p_e_mpa": 30.0,
+    "strain": 0.003,
+    "ovality": 0.03,
+    "smys_mpa": 482.0
+   },
+   "column": "dsaw_in_place",
+   "manufacturing": "dsaw",
+   "condition": "in-place",
+   "tool_arguments": {
+    "outside_diameter_m": 0.3239,
+    "wall_thickness_m": 0.026991666666666667,
+    "smys_mpa": 482.0,
+    "external_pressure_mpa": 30.0,
+    "internal_pressure_mpa": 0,
+    "bending_strain_percent": 0.3,
+    "ovality_percent": 3.0,
+    "manufacturing": "dsaw",
+    "load_condition": "in_place"
+   },
+   "tool_result": {
+    "pass_fail": "FAIL",
+    "utilisation": 1.2715771656162176,
+    "bending_ratio": 0.14400000000000002,
+    "pressure_ratio": 0.650735728510136,
+    "ovality_reduction_factor": 0.625,
+    "collapse_pressure_mpa": 76.83610690083877,
+    "pure_bending_buckling_strain_percent": 4.166666666666666,
+    "bending_safety_factor": 2,
+    "collapse_factor": 0.6
+   },
+   "tool_warnings": []
+  },
+  {
+   "inputs": {
+    "D_t": 50.0,
+    "p_e_mpa": 10.0,
+    "strain": 0.005,
+    "ovality": 0.005,
+    "smys_mpa": 448.0
+   },
+   "column": "seamless_installation",
+   "manufacturing": "seamless",
+   "condition": "installation",
+   "tool_arguments": {
+    "outside_diameter_m": 0.3239,
+    "wall_thickness_m": 0.006478,
+    "smys_mpa": 448.0,
+    "external_pressure_mpa": 10.0,
+    "internal_pressure_mpa": 0,
+    "bending_strain_percent": 0.5,
+    "ovality_percent": 0.5,
+    "manufacturing": "seamless",
+    "load_condition": "installation"
+   },
+   "tool_result": {
+    "pass_fail": "FAIL",
+    "utilisation": 6.237283733270935,
+    "bending_ratio": 1.665,
+    "pressure_ratio": 4.005257939337214,
+    "ovality_reduction_factor": 0.9090909090909091,
+    "collapse_pressure_mpa": 3.5667401455992804,
+    "pure_bending_buckling_strain_percent": 1,
+    "bending_safety_factor": 3.33,
+    "collapse_factor": 0.7
+   },
+   "tool_warnings": []
+  },
+  {
+   "inputs": {
+    "D_t": 30.0,
+    "p_e_mpa": 30.0,
+    "strain": 0.002,
+    "ovality": 0.03,
+    "smys_mpa": 482.0
+   },
+   "column": "dsaw_installation",
+   "manufacturing": "dsaw",
+   "condition": "installation",
+   "tool_arguments": {
+    "outside_diameter_m": 0.3239,
+    "wall_thickness_m": 0.010796666666666668,
+    "smys_mpa": 482.0,
+    "external_pressure_mpa": 30.0,
+    "internal_pressure_mpa": 0,
+    "bending_strain_percent": 0.2,
+    "ovality_percent": 3.0,
+    "manufacturing": "dsaw",
+    "load_condition": "installation"
+   },
+   "tool_result": {
+    "pass_fail": "FAIL",
+    "utilisation": 6.000338729710456,
+    "bending_ratio": 0.3996,
+    "pressure_ratio": 3.350611706069035,
+    "ovality_reduction_factor": 0.625,
+    "collapse_pressure_mpa": 14.922648276263683,
+    "pure_bending_buckling_strain_percent": 1.6666666666666667,
+    "bending_safety_factor": 3.33,
+    "collapse_factor": 0.6
+   },
+   "tool_warnings": []
+  },
+  {
+   "inputs": {
+    "D_t": 50.0,
+    "p_e_mpa": 2.5,
+    "strain": 0.005,
+    "ovality": 0.03,
+    "smys_mpa": 482.0
+   },
+   "column": "dsaw_in_place",
+   "manufacturing": "dsaw",
+   "condition": "in-place",
+   "tool_arguments": {
+    "outside_diameter_m": 0.3239,
+    "wall_thickness_m": 0.006478,
+    "smys_mpa": 482.0,
+    "external_pressure_mpa": 2.5,
+    "internal_pressure_mpa": 0,
+    "bending_strain_percent": 0.5,
+    "ovality_percent": 3.0,
+    "manufacturing": "dsaw",
+    "load_condition": "in_place"
+   },
+   "tool_result": {
+    "pass_fail": "FAIL",
+    "utilisation": 3.464074588455118,
+    "bending_ratio": 1,
+    "pressure_ratio": 1.1650466177844485,
+    "ovality_reduction_factor": 0.625,
+    "collapse_pressure_mpa": 3.576394800913936,
+    "pure_bending_buckling_strain_percent": 1,
+    "bending_safety_factor": 2,
+    "collapse_factor": 0.6
+   },
+   "tool_warnings": []
+  },
+  {
+   "inputs": {
+    "D_t": 20.0,
+    "p_e_mpa": 20.0,
+    "strain": 0.0005,
+    "ovality": 0.005,
+    "smys_mpa": 482.0
+   },
+   "column": "dsaw_in_place",
+   "manufacturing": "dsaw",
+   "condition": "in-place",
+   "tool_arguments": {
+    "outside_diameter_m": 0.3239,
+    "wall_thickness_m": 0.016195,
+    "smys_mpa": 482.0,
+    "external_pressure_mpa": 20.0,
+    "internal_pressure_mpa": 0,
+    "bending_strain_percent": 0.05,
+    "ovality_percent": 0.5,
+    "manufacturing": "dsaw",
+    "load_condition": "in_place"
+   },
+   "tool_result": {
+    "pass_fail": "FAIL",
+    "utilisation": 1.041204887051132,
+    "bending_ratio": 0.04,
+    "pressure_ratio": 0.9065498973192107,
+    "ovality_reduction_factor": 0.9090909090909091,
+    "collapse_pressure_mpa": 36.769441408470136,
+    "pure_bending_buckling_strain_percent": 2.5,
+    "bending_safety_factor": 2,
+    "collapse_factor": 0.6
+   },
+   "tool_warnings": []
+  },
+  {
+   "inputs": {
+    "D_t": 15.0,
+    "p_e_mpa": 30.0,
+    "strain": 0.001,
+    "ovality": 0.01,
+    "smys_mpa": 482.0
+   },
+   "column": "dsaw_installation",
+   "manufacturing": "dsaw",
+   "condition": "installation",
+   "tool_arguments": {
+    "outside_diameter_m": 0.3239,
+    "wall_thickness_m": 0.021593333333333336,
+    "smys_mpa": 482.0,
+    "external_pressure_mpa": 30.0,
+    "internal_pressure_mpa": 0,
+    "bending_strain_percent": 0.1,
+    "ovality_percent": 1.0,
+    "manufacturing": "dsaw",
+    "load_condition": "installation"
+   },
+   "tool_result": {
+    "pass_fail": "FAIL",
+    "utilisation": 1.1541668584523217,
+    "bending_ratio": 0.0999,
+    "pressure_ratio": 0.8619057153769347,
+    "ovality_reduction_factor": 0.8333333333333334,
+    "collapse_pressure_mpa": 58.010985549775185,
+    "pure_bending_buckling_strain_percent": 3.3333333333333335,
+    "bending_safety_factor": 3.33,
+    "collapse_factor": 0.6
+   },
+   "tool_warnings": []
+  },
+  {
+   "inputs": {
+    "D_t": 30.0,
+    "p_e_mpa": 20.0,
+    "strain": 0.003,
+    "ovality": 0.005,
+    "smys_mpa": 448.0
+   },
+   "column": "dsaw_in_place",
+   "manufacturing": "dsaw",
+   "condition": "in-place",
+   "tool_arguments": {
+    "outside_diameter_m": 0.3239,
+    "wall_thickness_m": 0.010796666666666668,
+    "smys_mpa": 448.0,
+    "external_pressure_mpa": 20.0,
+    "internal_pressure_mpa": 0,
+    "bending_strain_percent": 0.3,
+    "ovality_percent": 0.5,
+    "manufacturing": "dsaw",
+    "load_condition": "in_place"
+   },
+   "tool_result": {
+    "pass_fail": "FAIL",
+    "utilisation": 2.894509379027612,
+    "bending_ratio": 0.36,
+    "pressure_ratio": 2.2713721627523746,
+    "ovality_reduction_factor": 0.9090909090909091,
+    "collapse_pressure_mpa": 14.675416860326882,
+    "pure_bending_buckling_strain_percent": 1.6666666666666667,
+    "bending_safety_factor": 2,
+    "collapse_factor": 0.6
+   },
+   "tool_warnings": []
+  },
+  {
+   "inputs": {
+    "D_t": 25.0,
+    "p_e_mpa": 2.5,
+    "strain": 0.0005,
+    "ovality": 0.03,
+    "smys_mpa": 448.0
+   },
+   "column": "dsaw_in_place",
+   "manufacturing": "dsaw",
+   "condition": "in-place",
+   "tool_arguments": {
+    "outside_diameter_m": 0.3239,
+    "wall_thickness_m": 0.012956,
+    "smys_mpa": 448.0,
+    "external_pressure_mpa": 2.5,
+    "internal_pressure_mpa": 0,
+    "bending_strain_percent": 0.05,
+    "ovality_percent": 3.0,
+    "manufacturing": "dsaw",
+    "load_condition": "in_place"
+   },
+   "tool_result": {
+    "pass_fail": "PASS",
+    "utilisation": 0.375000971573037,
+    "bending_ratio": 0.05,
+    "pressure_ratio": 0.18437560723314816,
+    "ovality_reduction_factor": 0.625,
+    "collapse_pressure_mpa": 22.59879562808869,
+    "pure_bending_buckling_strain_percent": 2,
+    "bending_safety_factor": 2,
+    "collapse_factor": 0.6
+   },
+   "tool_warnings": []
+  },
+  {
+   "inputs": {
+    "D_t": 25.0,
+    "p_e_mpa": 20.0,
+    "strain": 0.003,
+    "ovality": 0.01,
+    "smys_mpa": 482.0
+   },
+   "column": "dsaw_installation",
+   "manufacturing": "dsaw",
+   "condition": "installation",
+   "tool_arguments": {
+    "outside_diameter_m": 0.3239,
+    "wall_thickness_m": 0.012956,
+    "smys_mpa": 482.0,
+    "external_pressure_mpa": 20.0,
+    "internal_pressure_mpa": 0,
+    "bending_strain_percent": 0.3,
+    "ovality_percent": 1.0,
+    "manufacturing": "dsaw",
+    "load_condition": "installation"
+   },
+   "tool_result": {
+    "pass_fail": "FAIL",
+    "utilisation": 2.320849564564618,
+    "bending_ratio": 0.4995,
+    "pressure_ratio": 1.4345413038038486,
+    "ovality_reduction_factor": 0.8333333333333334,
+    "collapse_pressure_mpa": 23.236231152735883,
+    "pure_bending_buckling_strain_percent": 2,
+    "bending_safety_factor": 3.33,
+    "collapse_factor": 0.6
+   },
+   "tool_warnings": []
+  },
+  {
+   "inputs": {
+    "D_t": 5.0,
+    "p_e_mpa": 5.0,
+    "strain": 0.003,
+    "ovality": 0.03,
+    "smys_mpa": 358.0
+   },
+   "column": "dsaw_in_place",
+   "manufacturing": "dsaw",
+   "condition": "in-place",
+   "tool_arguments": {
+    "outside_diameter_m": 0.3239,
+    "wall_thickness_m": 0.06478,
+    "smys_mpa": 358.0,
+    "external_pressure_mpa": 5.0,
+    "internal_pressure_mpa": 0,
+    "bending_strain_percent": 0.3,
+    "ovality_percent": 3.0,
+    "manufacturing": "dsaw",
+    "load_condition": "in_place"
+   },
+   "tool_result": {
+    "pass_fail": "PASS",
+    "utilisation": 0.1891819116702655,
+    "bending_ratio": 0.06,
+    "pressure_ratio": 0.05823869479391594,
+    "ovality_reduction_factor": 0.625,
+    "collapse_pressure_mpa": 143.08928733416425,
+    "pure_bending_buckling_strain_percent": 10,
+    "bending_safety_factor": 2,
+    "collapse_factor": 0.6
+   },
+   "tool_warnings": []
+  },
+  {
+   "inputs": {
+    "D_t": 12.0,
+    "p_e_mpa": 20.0,
+    "strain": 0.002,
+    "ovality": 0.005,
+    "smys_mpa": 482.0
+   },
+   "column": "dsaw_installation",
+   "manufacturing": "dsaw",
+   "condition": "installation",
+   "tool_arguments": {
+    "outside_diameter_m": 0.3239,
+    "wall_thickness_m": 0.026991666666666667,
+    "smys_mpa": 482.0,
+    "external_pressure_mpa": 20.0,
+    "internal_pressure_mpa": 0,
+    "bending_strain_percent": 0.2,
+    "ovality_percent": 0.5,
+    "manufacturing": "dsaw",
+    "load_condition": "installation"
+   },
+   "tool_result": {
+    "pass_fail": "PASS",
+    "utilisation": 0.6530302009074331,
+    "bending_ratio": 0.15984,
+    "pressure_ratio": 0.4338238190067573,
+    "ovality_reduction_factor": 0.9090909090909091,
+    "collapse_pressure_mpa": 76.83610690083877,
+    "pure_bending_buckling_strain_percent": 4.166666666666666,
+    "bending_safety_factor": 3.33,
+    "collapse_factor": 0.6
+   },
+   "tool_warnings": []
+  },
+  {
+   "inputs": {
+    "D_t": 40.0,
+    "p_e_mpa": 30.0,
+    "strain": 0.01,
+    "ovality": 0.005,
+    "smys_mpa": 448.0
+   },
+   "column": "dsaw_installation",
+   "manufacturing": "dsaw",
+   "condition": "installation",
+   "tool_arguments": {
+    "outside_diameter_m": 0.3239,
+    "wall_thickness_m": 0.0080975,
+    "smys_mpa": 448.0,
+    "external_pressure_mpa": 30.0,
+    "internal_pressure_mpa": 0,
+    "bending_strain_percent": 1.0,
+    "ovality_percent": 0.5,
+    "manufacturing": "dsaw",
+    "load_condition": "installation"
+   },
+   "tool_result": {
+    "pass_fail": "FAIL",
+    "utilisation": 11.047851116992398,
+    "bending_ratio": 2.664,
+    "pressure_ratio": 7.379501015447633,
+    "ovality_reduction_factor": 0.9090909090909091,
+    "collapse_pressure_mpa": 6.775525864870019,
+    "pure_bending_buckling_strain_percent": 1.25,
+    "bending_safety_factor": 3.33,
+    "collapse_factor": 0.6
+   },
+   "tool_warnings": []
+  },
+  {
+   "inputs": {
+    "D_t": 5.0,
+    "p_e_mpa": 30.0,
+    "strain": 0.001,
+    "ovality": 0.02,
+    "smys_mpa": 358.0
+   },
+   "column": "seamless_in_place",
+   "manufacturing": "seamless",
+   "condition": "in-place",
+   "tool_arguments": {
+    "outside_diameter_m": 0.3239,
+    "wall_thickness_m": 0.06478,
+    "smys_mpa": 358.0,
+    "external_pressure_mpa": 30.0,
+    "internal_pressure_mpa": 0,
+    "bending_strain_percent": 0.1,
+    "ovality_percent": 2.0,
+    "manufacturing": "seamless",
+    "load_condition": "in_place"
+   },
+   "tool_result": {
+    "pass_fail": "PASS",
+    "utilisation": 0.44731860251619476,
+    "bending_ratio": 0.02,
+    "pressure_ratio": 0.2995132875115677,
+    "ovality_reduction_factor": 0.7142857142857143,
+    "collapse_pressure_mpa": 143.08928733416425,
+    "pure_bending_buckling_strain_percent": 10,
+    "bending_safety_factor": 2,
+    "collapse_factor": 0.7
+   },
+   "tool_warnings": []
+  },
+  {
+   "inputs": {
+    "D_t": 10.0,
+    "p_e_mpa": 40.0,
+    "strain": 0.002,
+    "ovality": 0.02,
+    "smys_mpa": 413.0
+   },
+   "column": "dsaw_installation",
+   "manufacturing": "dsaw",
+   "condition": "installation",
+   "tool_arguments": {
+    "outside_diameter_m": 0.3239,
+    "wall_thickness_m": 0.03239,
+    "smys_mpa": 413.0,
+    "external_pressure_mpa": 40.0,
+    "internal_pressure_mpa": 0,
+    "bending_strain_percent": 0.2,
+    "ovality_percent": 2.0,
+    "manufacturing": "dsaw",
+    "load_condition": "installation"
+   },
+   "tool_result": {
+    "pass_fail": "FAIL",
+    "utilisation": 1.3348963288615217,
+    "bending_ratio": 0.13319999999999999,
+    "pressure_ratio": 0.8202973777582299,
+    "ovality_reduction_factor": 0.7142857142857143,
+    "collapse_pressure_mpa": 81.27133948527097,
+    "pure_bending_buckling_strain_percent": 5,
+    "bending_safety_factor": 3.33,
+    "collapse_factor": 0.6
+   },
+   "tool_warnings": []
+  },
+  {
+   "inputs": {
+    "D_t": 10.0,
+    "p_e_mpa": 2.5,
+    "strain": 0.001,
+    "ovality": 0.03,
+    "smys_mpa": 358.0
+   },
+   "column": "dsaw_in_place",
+   "manufacturing": "dsaw",
+   "condition": "in-place",
+   "tool_arguments": {
+    "outside_diameter_m": 0.3239,
+    "wall_thickness_m": 0.03239,
+    "smys_mpa": 358.0,
+    "external_pressure_mpa": 2.5,
+    "internal_pressure_mpa": 0,
+    "bending_strain_percent": 0.1,
+    "ovality_percent": 3.0,
+    "manufacturing": "dsaw",
+    "load_condition": "in_place"
+   },
+   "tool_result": {
+    "pass_fail": "PASS",
+    "utilisation": 0.15825593465382512,
+    "bending_ratio": 0.04,
+    "pressure_ratio": 0.05890995915864071,
+    "ovality_reduction_factor": 0.625,
+    "collapse_pressure_mpa": 70.72941020797694,
+    "pure_bending_buckling_strain_percent": 5,
+    "bending_safety_factor": 2,
+    "collapse_factor": 0.6
+   },
+   "tool_warnings": []
+  },
+  {
+   "inputs": {
+    "D_t": 35.0,
+    "p_e_mpa": 20.0,
+    "strain": 0.01,
+    "ovality": 0.03,
+    "smys_mpa": 482.0
+   },
+   "column": "seamless_installation",
+   "manufacturing": "seamless",
+   "condition": "installation",
+   "tool_arguments": {
+    "outside_diameter_m": 0.3239,
+    "wall_thickness_m": 0.009254285714285715,
+    "smys_mpa": 482.0,
+    "external_pressure_mpa": 20.0,
+    "internal_pressure_mpa": 0,
+    "bending_strain_percent": 1.0,
+    "ovality_percent": 3.0,
+    "manufacturing": "seamless",
+    "load_condition": "installation"
+   },
+   "tool_result": {
+    "pass_fail": "FAIL",
+    "utilisation": 8.346467874591777,
+    "bending_ratio": 2.3310000000000004,
+    "pressure_ratio": 2.8855424216198604,
+    "ovality_reduction_factor": 0.625,
+    "collapse_pressure_mpa": 9.901579806055805,
+    "pure_bending_buckling_strain_percent": 1.4285714285714286,
+    "bending_safety_factor": 3.33,
+    "collapse_factor": 0.7
+   },
+   "tool_warnings": []
+  },
+  {
+   "inputs": {
+    "D_t": 5.0,
+    "p_e_mpa": 10.0,
+    "strain": 0.0005,
+    "ovality": 0.03,
+    "smys_mpa": 448.0
+   },
+   "column": "seamless_in_place",
+   "manufacturing": "seamless",
+   "condition": "in-place",
+   "tool_arguments": {
+    "outside_diameter_m": 0.3239,
+    "wall_thickness_m": 0.06478,
+    "smys_mpa": 448.0,
+    "external_pressure_mpa": 10.0,
+    "internal_pressure_mpa": 0,
+    "bending_strain_percent": 0.05,
+    "ovality_percent": 3.0,
+    "manufacturing": "seamless",
+    "load_condition": "in_place"
+   },
+   "tool_result": {
+    "pass_fail": "PASS",
+    "utilisation": 0.14370553486147014,
+    "bending_ratio": 0.01,
+    "pressure_ratio": 0.07981595928841884,
+    "ovality_reduction_factor": 0.625,
+    "collapse_pressure_mpa": 178.98318097126625,
+    "pure_bending_buckling_strain_percent": 10,
+    "bending_safety_factor": 2,
+    "collapse_factor": 0.7
+   },
+   "tool_warnings": []
+  },
+  {
+   "inputs": {
+    "D_t": 12.0,
+    "p_e_mpa": 40.0,
+    "strain": 0.005,
+    "ovality": 0.03,
+    "smys_mpa": 413.0
+   },
+   "column": "dsaw_installation",
+   "manufacturing": "dsaw",
+   "condition": "installation",
+   "tool_arguments": {
+    "outside_diameter_m": 0.3239,
+    "wall_thickness_m": 0.026991666666666667,
+    "smys_mpa": 413.0,
+    "external_pressure_mpa": 40.0,
+    "internal_pressure_mpa": 0,
+    "bending_strain_percent": 0.5,
+    "ovality_percent": 3.0,
+    "manufacturing": "dsaw",
+    "load_condition": "installation"
+   },
+   "tool_result": {
+    "pass_fail": "FAIL",
+    "utilisation": 2.241083754242316,
+    "bending_ratio": 0.39960000000000007,
+    "pressure_ratio": 1.0010773464014475,
+    "ovality_reduction_factor": 0.625,
+    "collapse_pressure_mpa": 66.59492086831452,
+    "pure_bending_buckling_strain_percent": 4.166666666666666,
+    "bending_safety_factor": 3.33,
+    "collapse_factor": 0.6
+   },
+   "tool_warnings": []
+  },
+  {
+   "inputs": {
+    "D_t": 20.0,
+    "p_e_mpa": 10.0,
+    "strain": 0.0,
+    "ovality": 0.0,
+    "smys_mpa": 448.0
+   },
+   "column": "seamless_installation",
+   "manufacturing": "seamless",
+   "condition": "installation",
+   "tool_arguments": {
+    "outside_diameter_m": 0.3239,
+    "wall_thickness_m": 0.016195,
+    "smys_mpa": 448.0,
+    "external_pressure_mpa": 10.0,
+    "internal_pressure_mpa": 0,
+    "bending_strain_percent": 0.0,
+    "ovality_percent": 0.0,
+    "manufacturing": "seamless",
+    "load_condition": "installation"
+   },
+   "tool_result": {
+    "pass_fail": "PASS",
+    "utilisation": 0.40594114830790656,
+    "bending_ratio": 0,
+    "pressure_ratio": 0.40594114830790656,
+    "ovality_reduction_factor": 1,
+    "collapse_pressure_mpa": 35.191589582041004,
+    "pure_bending_buckling_strain_percent": 2.5,
+    "bending_safety_factor": 3.33,
+    "collapse_factor": 0.7
+   },
+   "tool_warnings": [
+    "Ovality is zero, so the result has no reduction for an out-of-round pipe."
+   ]
+  },
+  {
+   "inputs": {
+    "D_t": 50.0,
+    "p_e_mpa": 2.5,
+    "strain": 0.003,
+    "ovality": 0.03,
+    "smys_mpa": 358.0
+   },
+   "column": "dsaw_in_place",
+   "manufacturing": "dsaw",
+   "condition": "in-place",
+   "tool_arguments": {
+    "outside_diameter_m": 0.3239,
+    "wall_thickness_m": 0.006478,
+    "smys_mpa": 358.0,
+    "external_pressure_mpa": 2.5,
+    "internal_pressure_mpa": 0,
+    "bending_strain_percent": 0.3,
+    "ovality_percent": 3.0,
+    "manufacturing": "dsaw",
+    "load_condition": "in_place"
+   },
+   "tool_result": {
+    "pass_fail": "FAIL",
+    "utilisation": 2.8499591119002545,
+    "bending_ratio": 0.6,
+    "pressure_ratio": 1.181224444937659,
+    "ovality_reduction_factor": 0.625,
+    "collapse_pressure_mpa": 3.5274131724276745,
+    "pure_bending_buckling_strain_percent": 1,
+    "bending_safety_factor": 2,
+    "collapse_factor": 0.6
+   },
+   "tool_warnings": []
+  }
+ ]
+}

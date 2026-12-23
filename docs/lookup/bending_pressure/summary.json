@@ -1,0 +1,533 @@
+{
+ "f101": {
+  "cells": 391680,
+  "functions": [
+   "digitalmodel.subsea.pipeline.pipeline_pressure_dnv.dnv_combined_loading_check",
+   "digitalmodel.code_checks.dnv_os_f101.local_buckling_lcc (reference)"
+  ],
+  "fixed": {
+   "D_m": 0.3239,
+   "p_i_mpa": 0.0,
+   "f_0": 0.005,
+   "E_mpa": 207000.0,
+   "nu": 0.3
+  },
+  "axes": {
+   "D_t": {
+    "values": 32,
+    "min": 2.2,
+    "max": 100.0
+   },
+   "p_e_mpa": {
+    "values": 15,
+    "min": 0.0,
+    "max": 40.0
+   },
+   "m_knm": {
+    "values": 17,
+    "min": 0.0,
+    "max": 2500.0
+   },
+   "s_kn": {
+    "values": 12,
+    "min": -6000.0,
+    "max": 6000.0
+   },
+   "smys_mpa": {
+    "values": 4,
+    "min": 358.0,
+    "max": 482.0
+   }
+  },
+  "refine_passes": 2,
+  "refine_capped": true,
+  "max_cells": 400000,
+  "invariants_checked": {
+   "no NaN": 391680,
+   "util_low non-decreasing in moment": 368640,
+   "util_low non-decreasing in p_e": 365568,
+   "util_low non-decreasing in D/t (thinner wall)": 379440,
+   "util_low non-increasing in SMYS": 293760,
+   "util_low non-decreasing in |axial force|": 359040,
+   "util_normal non-decreasing in moment": 368640,
+   "util_normal non-decreasing in p_e": 365568,
+   "util_normal non-decreasing in D/t (thinner wall)": 379440,
+   "util_normal non-increasing in SMYS": 293760,
+   "util_normal non-decreasing in |axial force|": 359040,
+   "util_high non-decreasing in moment": 368640,
+   "util_high non-decreasing in p_e": 365568,
+   "util_high non-decreasing in D/t (thinner wall)": 379440,
+   "util_high non-increasing in SMYS": 293760,
+   "util_high non-decreasing in |axial force|": 359040,
+   "ref_util_low non-decreasing in moment": 368640,
+   "ref_util_low non-decreasing in p_e": 365568,
+   "ref_util_low non-decreasing in D/t (thinner wall)": 379440,
+   "ref_util_low non-increasing in SMYS": 293760,
+   "ref_util_low non-decreasing in |axial force|": 359040,
+   "ref_util_normal non-decreasing in moment": 368640,
+   "ref_util_normal non-decreasing in p_e": 365568,
+   "ref_util_normal non-decreasing in D/t (thinner wall)": 379440,
+   "ref_util_normal non-increasing in SMYS": 293760,
+   "ref_util_normal non-decreasing in |axial force|": 359040,
+   "ref_util_high non-decreasing in moment": 368640,
+   "ref_util_high non-decreasing in p_e": 365568,
+   "ref_util_high non-decreasing in D/t (thinner wall)": 379440,
+   "ref_util_high non-increasing in SMYS": 293760,
+   "ref_util_high non-decreasing in |axial force|": 359040,
+   "module: low <= normal <= high": 391680,
+   "module: pass flag = utilisation <= 1": 391680,
+   "reference: low <= normal <= high": 391680,
+   "module passes only where the reference passes (low)": 391680,
+   "module passes only where the reference passes (normal)": 391680,
+   "module passes only where the reference passes (high)": 391680
+  },
+  "invariant_breaks": {
+   "util_low non-decreasing in D/t (thinner wall)": 28380,
+   "util_normal non-decreasing in D/t (thinner wall)": 28636,
+   "util_high non-decreasing in D/t (thinner wall)": 29188,
+   "ref_util_low non-decreasing in D/t (thinner wall)": 30782,
+   "ref_util_normal non-decreasing in D/t (thinner wall)": 30532,
+   "ref_util_high non-decreasing in D/t (thinner wall)": 30266,
+   "module passes only where the reference passes (low)": 7157,
+   "module passes only where the reference passes (normal)": 10077,
+   "module passes only where the reference passes (high)": 7991
+  },
+  "breaks_total": 203009,
+  "breaks_by_cause": {
+   "thin_wall_plastic_moment": 177784,
+   "f101_interaction_form": 25225
+  },
+  "thin_wall_breaks_max_d_t": 3.0,
+  "thin_wall_breaks_columns": [
+   "ref_util_high",
+   "ref_util_low",
+   "ref_util_normal",
+   "util_high",
+   "util_low",
+   "util_normal"
+  ],
+  "pass_cells": {
+   "low": 163247,
+   "normal": 157631,
+   "high": 146277
+  },
+  "reference_pass_cells": {
+   "low": 156090,
+   "normal": 147554,
+   "high": 138286
+  },
+  "module_pass_reference_fail": {
+   "low": 7157,
+   "normal": 10077,
+   "high": 7991
+  },
+  "reference_pass_module_fail": {
+   "low": 0,
+   "normal": 0,
+   "high": 0
+  },
+  "max_reference_util_where_module_passes": {
+   "low": 1.3098746861679362,
+   "normal": 1.3317532434848438,
+   "high": 1.4466726606682982
+  },
+  "disagreement_split": {
+   "by_class": {
+    "low": {
+     "P": 2711,
+     "C": 2545,
+     "G": 0,
+     "F": 2639,
+     "none alone": 1660,
+     "cells": 7157
+    },
+    "normal": {
+     "P": 4275,
+     "C": 3278,
+     "G": 176,
+     "F": 3025,
+     "none alone": 2437,
+     "cells": 10077
+    },
+    "high": {
+     "P": 5079,
+     "C": 2289,
+     "G": 0,
+     "F": 3029,
+     "none alone": 538,
+     "cells": 7991
+    }
+   },
+   "check": 1.3322676295501878e-15
+  },
+  "module_pass_reference_fail_d_t_at_most_45": {
+   "low": 6983,
+   "normal": 9887,
+   "high": 7845
+  },
+  "hand_cells": [
+   {
+    "cell": "H1 moment only",
+    "inputs": {
+     "D_t": 20.0,
+     "p_e_mpa": 0.0,
+     "m_knm": 400.0,
+     "s_kn": 0.0,
+     "smys_mpa": 448.0
+    },
+    "safety_class": "normal",
+    "hand_util": 0.76203,
+    "hand_ref_util": 0.795176,
+    "module_util": 0.762029915053123,
+    "module_ref_util": 0.7951762074917256,
+    "rel_diff": 1.1147445244663601e-07,
+    "rel_diff_ref": 2.609381137830269e-07,
+    "table_node": true
+   },
+   {
+    "cell": "H2 pressure only",
+    "inputs": {
+     "D_t": 20.0,
+     "p_e_mpa": 20.0,
+     "m_knm": 0.0,
+     "s_kn": 0.0,
+     "smys_mpa": 448.0
+    },
+    "safety_class": "normal",
+    "hand_util": 0.537209,
+    "hand_ref_util": 0.704281,
+    "module_util": 0.5372086303012095,
+    "module_ref_util": 0.7042805143248856,
+    "rel_diff": 6.881842832262564e-07,
+    "rel_diff_ref": 6.896041699899769e-07,
+    "table_node": true
+   },
+   {
+    "cell": "H3 tension only",
+    "inputs": {
+     "D_t": 30.0,
+     "p_e_mpa": 0.0,
+     "m_knm": 0.0,
+     "s_kn": 3000.0,
+     "smys_mpa": 358.0
+    },
+    "safety_class": "high",
+    "hand_util": 1.18691,
+    "hand_ref_util": 1.41846,
+    "module_util": 1.1869066284934742,
+    "module_ref_util": 1.4184572345462452,
+    "rel_diff": 2.8405747072302034e-06,
+    "rel_diff_ref": 1.949617017715788e-06,
+    "table_node": true
+   },
+   {
+    "cell": "H4 moment, compression and pressure",
+    "inputs": {
+     "D_t": 15.0,
+     "p_e_mpa": 30.0,
+     "m_knm": 700.0,
+     "s_kn": -1000.0,
+     "smys_mpa": 482.0
+    },
+    "safety_class": "low",
+    "hand_util": 1.03347,
+    "hand_ref_util": 1.12054,
+    "module_util": 1.0334696102613967,
+    "module_ref_util": 1.1205370775093473,
+    "rel_diff": 3.771165136834398e-07,
+    "rel_diff_ref": 2.6081091730745243e-06,
+    "table_node": true
+   },
+   {
+    "cell": "H5a thin-wall break, thicker wall",
+    "inputs": {
+     "D_t": 2.2,
+     "p_e_mpa": 0.0,
+     "m_knm": 50.0,
+     "s_kn": -1000.0,
+     "smys_mpa": 358.0
+    },
+    "safety_class": "low",
+    "hand_util": 0.0550207,
+    "hand_ref_util": 0.039677,
+    "module_util": 0.055020654806744076,
+    "module_ref_util": 0.039676989427233994,
+    "rel_diff": 8.213864222117451e-07,
+    "rel_diff_ref": 2.664709025657075e-07,
+    "table_node": true
+   },
+   {
+    "cell": "H5b thin-wall break, thinner wall",
+    "inputs": {
+     "D_t": 2.5,
+     "p_e_mpa": 0.0,
+     "m_knm": 50.0,
+     "s_kn": -1000.0,
+     "smys_mpa": 358.0
+    },
+    "safety_class": "low",
+    "hand_util": 0.0546185,
+    "hand_ref_util": 0.0374946,
+    "module_util": 0.0546185107046204,
+    "module_ref_util": 0.037494643900203316,
+    "rel_diff": 1.9598891221050962e-07,
+    "rel_diff_ref": 1.1708406895127865e-06,
+    "table_node": true
+   },
+   {
+    "cell": "H6 module passes, reference fails",
+    "inputs": {
+     "D_t": 20.0,
+     "p_e_mpa": 20.0,
+     "m_knm": 400.0,
+     "s_kn": 0.0,
+     "smys_mpa": 448.0
+    },
+    "safety_class": "normal",
+    "hand_util": 0.932353,
+    "hand_ref_util": 1.06222,
+    "module_util": 0.9323533149541388,
+    "module_ref_util": 1.0622223137454085,
+    "rel_diff": 3.378056796510265e-07,
+    "rel_diff_ref": 2.1782167616279935e-06,
+    "table_node": true
+   }
+  ],
+  "accuracy": {
+   "points": 2000,
+   "trusted": 1881,
+   "untrusted_flag_boundary": 119,
+   "compared_util_at_most_2": 187,
+   "abs_error": {
+    "median": 0.004566396379221294,
+    "p99": 0.023286699867012928,
+    "max": 0.04157513585888006
+   },
+   "lookup_us": 150.5766506306827,
+   "direct_us": 78.44821854822777
+  },
+  "range_probes": [
+   {
+    "input": "M_Sd",
+    "value": "nan",
+    "refused": false,
+    "error": null,
+    "utilization": "nan",
+    "finite": false,
+    "pass": false,
+    "cause": "f101_input_refusal"
+   },
+   {
+    "input": "S_Sd",
+    "value": "nan",
+    "refused": false,
+    "error": null,
+    "utilization": "nan",
+    "finite": false,
+    "pass": false,
+    "cause": "f101_input_refusal"
+   },
+   {
+    "input": "p_e",
+    "value": "nan",
+    "refused": false,
+    "error": null,
+    "utilization": "nan",
+    "finite": false,
+    "pass": false,
+    "cause": "f101_input_refusal"
+   },
+   {
+    "input": "p_li",
+    "value": "nan",
+    "refused": false,
+    "error": null,
+    "utilization": "nan",
+    "finite": false,
+    "pass": false,
+    "cause": "f101_input_refusal"
+   },
+   {
+    "input": "M_Sd",
+    "value": "inf",
+    "refused": false,
+    "error": null,
+    "utilization": "inf",
+    "finite": false,
+    "pass": false,
+    "cause": "f101_input_refusal"
+   },
+   {
+    "input": "p_e",
+    "value": "-5.0",
+    "refused": false,
+    "error": null,
+    "utilization": 0.40442259957868654,
+    "finite": true,
+    "pass": true,
+    "cause": "f101_input_refusal"
+   },
+   {
+    "input": "p_li",
+    "value": "-5.0",
+    "refused": false,
+    "error": null,
+    "utilization": 0.5548461005405313,
+    "finite": true,
+    "pass": true,
+    "cause": "f101_input_refusal"
+   },
+   {
+    "input": "M_Sd",
+    "value": "True",
+    "refused": false,
+    "error": null,
+    "utilization": 0.269251647688159,
+    "finite": true,
+    "pass": true,
+    "cause": "f101_input_refusal"
+   },
+   {
+    "input": "p_li",
+    "value": "20.0",
+    "refused": false,
+    "error": null,
+    "utilization": 0.4665499412047189,
+    "finite": true,
+    "pass": true,
+    "cause": "f101_net_internal_pressure",
+    "utilization_at_p_li_0": 0.4665499412047189
+   }
+  ]
+ },
+ "api": {
+  "cells": 149760,
+  "functions": [
+   "digitalmodel.subsea.pipeline.pipeline_pressure.api_combined_loading_external_check"
+  ],
+  "fixed": {
+   "D_m": 0.3239,
+   "p_i_mpa": 0.0
+  },
+  "axes": {
+   "D_t": {
+    "values": 24,
+    "min": 5.0,
+    "max": 50.0
+   },
+   "p_e_mpa": {
+    "values": 15,
+    "min": 0.0,
+    "max": 40.0
+   },
+   "strain": {
+    "values": 13,
+    "min": 0.0,
+    "max": 0.01
+   },
+   "ovality": {
+    "values": 8,
+    "min": 0.0,
+    "max": 0.03
+   },
+   "smys_mpa": {
+    "values": 4,
+    "min": 358.0,
+    "max": 482.0
+   }
+  },
+  "refine_passes": 2,
+  "refine_capped": true,
+  "max_cells": 150000,
+  "invariants_checked": {
+   "no NaN": 149760,
+   "util_seamless_installation non-decreasing in strain": 138240,
+   "util_seamless_installation non-decreasing in p_e": 139776,
+   "util_seamless_installation non-decreasing in D/t (thinner wall)": 143520,
+   "util_seamless_installation non-decreasing in ovality": 131040,
+   "util_seamless_installation non-increasing in SMYS": 112320,
+   "util_seamless_in_place non-decreasing in strain": 138240,
+   "util_seamless_in_place non-decreasing in p_e": 139776,
+   "util_seamless_in_place non-decreasing in D/t (thinner wall)": 143520,
+   "util_seamless_in_place non-decreasing in ovality": 131040,
+   "util_seamless_in_place non-increasing in SMYS": 112320,
+   "util_dsaw_installation non-decreasing in strain": 138240,
+   "util_dsaw_installation non-decreasing in p_e": 139776,
+   "util_dsaw_installation non-decreasing in D/t (thinner wall)": 143520,
+   "util_dsaw_installation non-decreasing in ovality": 131040,
+   "util_dsaw_installation non-increasing in SMYS": 112320,
+   "util_dsaw_in_place non-decreasing in strain": 138240,
+   "util_dsaw_in_place non-decreasing in p_e": 139776,
+   "util_dsaw_in_place non-decreasing in D/t (thinner wall)": 143520,
+   "util_dsaw_in_place non-decreasing in ovality": 131040,
+   "util_dsaw_in_place non-increasing in SMYS": 112320,
+   "in place <= installation (bending factor 2.0 < 3.33)": 149760,
+   "seamless <= DSAW (collapse factor 0.7 > 0.6)": 149760,
+   "pass flag = utilisation <= 1": 149760
+  },
+  "invariant_breaks": {},
+  "breaks_total": 0,
+  "pass_cells": {
+   "seamless_installation": 68444,
+   "seamless_in_place": 76579,
+   "dsaw_installation": 64365,
+   "dsaw_in_place": 72026
+  },
+  "hand_cells": [
+   {
+    "cell": "A1 seamless installation",
+    "inputs": {
+     "D_t": 20.0,
+     "p_e_mpa": 10.0,
+     "strain": 0.002,
+     "ovality": 0.005,
+     "smys_mpa": 448.0
+    },
+    "column": "seamless_installation",
+    "hand_util": 0.739575,
+    "module_util": 0.7395752631386971,
+    "rel_diff": 3.5579717705402913e-07,
+    "table_node": true
+   },
+   {
+    "cell": "A2 DSAW in place",
+    "inputs": {
+     "D_t": 40.0,
+     "p_e_mpa": 5.0,
+     "strain": 0.001,
+     "ovality": 0.01,
+     "smys_mpa": 358.0
+    },
+    "column": "dsaw_in_place",
+    "hand_util": 1.70563,
+    "module_util": 1.7056324064352602,
+    "rel_diff": 1.410877658258869e-06,
+    "table_node": true
+   }
+  ],
+  "deckhand": {
+   "tool": "pipe_bending_external_pressure",
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "cells": 34,
+   "cells_not_table_nodes": 0,
+   "max_rel_diff_utilisation": 0.0,
+   "pass_fail_agree": 34,
+   "cells_with_tool_warnings": 1,
+   "live_cell_rel_diff": 0.0
+  },
+  "accuracy": {
+   "points": 2000,
+   "trusted": 1565,
+   "untrusted_flag_boundary": 435,
+   "compared_util_at_most_2": 367,
+   "abs_error": {
+    "median": 0.0008131683911698495,
+    "p99": 0.010841153056747599,
+    "max": 0.0154633877367647
+   },
+   "lookup_us": 108.27755066566169,
+   "direct_us": 58.95552670243925
+  }
+ },
+ "build_seconds": 118.4
+}
