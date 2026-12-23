@@ -47,7 +47,7 @@ published imperial units. Tests: `test_openpile_matched_cases.py`.
 - No error was found in digitalmodel's p-y or Winkler code. No issue was
   opened.
 - openpile `api_clay` uses the exponent 0.33 instead of 1/3. At its sampled
-  points the deviation from Matlock (1970) is at most 0.26 % of pu (3 y50);
+  points the deviation from Matlock (1970) is about 0.26 % of pu (0.2636 %, at 3 y50);
   the analytic deviation approaches 0.69 % of pu just below 8 y50, where the
   curve jumps from 0.993 pu to pu.
 - openpile samples the API sand tanh backbone at equal steps up to
@@ -56,7 +56,10 @@ published imperial units. Tests: `test_openpile_matched_cases.py`.
   stiffness of the first step is tanh(4/14)/(4/14) = 0.9736 of k z, 2.6 %
   low. This raises small-load mudline deflection by 1.3 % against the closed
   form (case 3). `test_openpile_model_builds_15_point_sand_springs` reads the
-  springs the model builds.
+  springs the model builds at all 48 element bottoms below the mudline
+  (0.5 to 24 m); the worker raises on a failed first spring point rather
+  than skipping the node. Every curve comparison first requires the
+  requested number of finite (y, p) pairs: 20 for sand and PISA, 8 for clay.
 - openpile defaults to Timoshenko elements. The existing adapter
   `openpile_lateral_head` passes a fixed 50 mm wall and Poisson ratio 0.2. Its
   shear deformation therefore belongs to a section the case does not define.
