@@ -36,6 +36,7 @@ from datetime import datetime
 import warnings
 
 from digitalmodel.common.limits import within_limit
+from digitalmodel.reporting.display import NOT_EVALUATED, format_ratio
 
 # np.trapezoid was added in NumPy 2.0; fall back to np.trapz for 1.x
 
@@ -62,6 +63,25 @@ logger = logging.getLogger(__name__)
 # Type aliases
 AnalysisInput = Union[np.ndarray, pd.Series, pd.DataFrame]
 AnalysisResults = Dict[str, Any]
+
+
+def _is_missing(value: Any) -> bool:
+    """True for None and for a NaN of any numeric type (NumPy scalars included)."""
+    if value is None:
+        return True
+    try:
+        return bool(np.isnan(value))
+    except (TypeError, ValueError):
+        return False
+
+
+def _shown(value: Any, digits: int, limits: Tuple[float, ...]) -> str:
+    """Report text of a result: 'not evaluated' when missing, and with enough
+    digits that a value beside any of ``limits`` never reads as that limit (#5438)."""
+    if _is_missing(value):
+        return NOT_EVALUATED
+    texts = [format_ratio(float(value), digits, limit) for limit in limits]
+    return max(texts, key=len)
 
 
 @dataclass
@@ -898,18 +918,28 @@ class FatigueAnalysisEngine:
 
         # Damage Results
         damage_result = analysis_result['damage_results']
+        total_damage = damage_result.get('total_damage')
+        # A missing damage leaves no safety factor or life fraction (#5438):
+        # analyze_psd stores inf for a NaN damage, which must not read as safe.
+        missing = _is_missing(total_damage)
+        safety_factor = None if missing else damage_result.get('safety_factor')
+        life_used = None if missing else damage_result.get('life_fraction_used')
         report_lines.extend([
             "FATIGUE DAMAGE ASSESSMENT",
             "-" * 40,
-            f"Total Damage: {damage_result['total_damage']:.6f}",
-            f"Safety Factor: {damage_result['safety_factor']:.2f}",
-            f"Life Fraction Used: {damage_result.get('life_fraction_used', 0):.1%}",
+            f"Total Damage: {_shown(total_damage, 6, (1.0,))}",
+            "Safety Factor: "
+            f"{_shown(safety_factor, 2, (1.0, self.config.safety_factor_target))}",
+            "Life Fraction Used: "
+            f"{_shown(None if _is_missing(life_used) else 100 * life_used, 1, (100.0,))}"
+            f"{'' if _is_missing(life_used) else '%'}",
             ""
         ])
 
         # Engineering Assessment
-        total_damage = damage_result['total_damage']
-        if total_damage < 0.1:
+        if missing:
+            assessment = "NOT EVALUATED - total damage is missing"
+        elif total_damage < 0.1:
             assessment = "ACCEPTABLE - Low damage, structure is safe"
         elif total_damage < 0.5:
             assessment = "MONITOR - Moderate damage, increase inspection frequency"

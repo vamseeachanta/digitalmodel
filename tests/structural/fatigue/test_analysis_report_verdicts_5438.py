@@ -1,0 +1,101 @@
+"""FatigueAnalysisEngine.generate_report shows what the result holds (#5438).
+
+A missing damage reads "not evaluated" (never nan, inf or a crash), a damage
+just over 1.0 never prints as 1.000000 beside CRITICAL, and a life fraction
+that the result does not hold is never printed as 0.0 %.
+"""
+
+from __future__ import annotations
+
+import numpy as np
+import pytest
+
+from digitalmodel.structural.fatigue.analysis import (
+    FatigueAnalysisConfig,
+    FatigueAnalysisEngine,
+)
+
+
+@pytest.fixture(scope="module")
+def engine_and_result():
+    engine = FatigueAnalysisEngine(
+        FatigueAnalysisConfig(sn_standard="DNV", sn_curve_class="D")
+    )
+    hz = np.linspace(0.01, 1.0, 200)
+    psd = 2000.0 * np.exp(-(((hz - 0.2) / 0.05) ** 2))
+    return engine, engine.analyze_psd(psd, hz, duration=3.15e8)
+
+
+def _lines(engine, result, total_damage, safety_factor="from_damage"):
+    damage = dict(result["damage_results"])
+    damage["total_damage"] = total_damage
+    if safety_factor == "from_damage":
+        # The value analyze_psd stores: 1/D, and inf for D <= 0 or NaN.
+        d = total_damage
+        safety_factor = 1.0 / d if d is not None and d > 0 else np.inf
+    damage["safety_factor"] = safety_factor
+    report = engine.generate_report({**result, "damage_results": damage})
+    keys = ("Total Damage:", "Safety Factor:", "Life Fraction Used:", "Assessment:")
+    return {k: line.split(k, 1)[1].strip() for line in report.splitlines() for k in keys if k in line}
+
+
+def test_frequency_domain_life_fraction_is_not_shown_as_zero(engine_and_result):
+    engine, result = engine_and_result
+    # The frequency-domain result holds no life fraction; its damage is 2.5.
+    assert "life_fraction_used" not in result["damage_results"]
+    assert result["damage_results"]["total_damage"] > 1.0
+    lines = _lines(engine, result, result["damage_results"]["total_damage"])
+    assert lines["Life Fraction Used:"] == "not evaluated"
+
+
+def test_damage_just_over_one_gains_digits(engine_and_result):
+    engine, result = engine_and_result
+    lines = _lines(engine, result, 1.0000004)
+    assert lines["Assessment:"].startswith("CRITICAL")
+    assert lines["Total Damage:"] == "1.0000004"
+    # Safety factor 1/1.0000004 = 0.9999996 must not read as the limit 1.00.
+    assert lines["Safety Factor:"] == "0.9999996"
+
+
+def test_safety_factor_just_below_target_gains_digits(engine_and_result):
+    engine, result = engine_and_result
+    target = engine.config.safety_factor_target  # 2.0
+    lines = _lines(engine, result, 0.3, safety_factor=target - 4e-7)
+    assert lines["Safety Factor:"] == "1.9999996"
+
+
+def test_life_fraction_just_over_one_gains_digits(engine_and_result):
+    engine, result = engine_and_result
+    damage = dict(result["damage_results"], total_damage=1.0000004,
+                  safety_factor=1 / 1.0000004, life_fraction_used=1.0000004)
+    report = engine.generate_report({**result, "damage_results": damage})
+    assert "Life Fraction Used: 100.00004%" in report
+
+
+@pytest.mark.parametrize("missing", [None, float("nan"), np.float64("nan")])
+def test_missing_damage_reads_not_evaluated(engine_and_result, missing):
+    engine, result = engine_and_result
+    lines = _lines(engine, result, missing)
+    assert lines["Total Damage:"] == "not evaluated"
+    # analyze_psd stores inf for a NaN damage; inf must not read as a safety factor.
+    assert lines["Safety Factor:"] == "not evaluated"
+    assert lines["Life Fraction Used:"] == "not evaluated"
+    assert lines["Assessment:"].startswith("NOT EVALUATED")
+
+
+def test_absent_damage_key_reads_not_evaluated(engine_and_result):
+    engine, result = engine_and_result
+    damage = {k: v for k, v in result["damage_results"].items()
+              if k not in ("total_damage", "safety_factor")}
+    report = engine.generate_report({**result, "damage_results": damage})
+    assert "Total Damage: not evaluated" in report
+    assert "Assessment: NOT EVALUATED" in report
+
+
+@pytest.mark.parametrize("value", [np.int32(0), np.float32(0.05), np.int64(2)])
+def test_numpy_scalar_damage(engine_and_result, value):
+    engine, result = engine_and_result
+    lines = _lines(engine, result, value)
+    expected = "ACCEPTABLE" if value < 0.1 else "CRITICAL"
+    assert lines["Assessment:"].startswith(expected)
+    assert lines["Total Damage:"] == f"{float(value):.6f}"
