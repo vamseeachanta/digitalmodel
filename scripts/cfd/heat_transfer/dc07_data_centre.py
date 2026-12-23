@@ -34,7 +34,7 @@ import sys
 import tarfile
 import tempfile
 import urllib.request
-from datetime import datetime
+from datetime import date, datetime
 from pathlib import Path
 
 import htlib as ht
@@ -137,9 +137,20 @@ COOLER_TAGS = {"supply_c": "SupplyAirTemp", "return_c": "ReturnAirTemp", "flow_m
 
 
 def _when(stamp) -> datetime:
-    """The log stamp as a date and time, so a window runs from the earliest to the latest reading in any order."""
+    """The log stamp as a date and time, so a window runs from the earliest to the latest reading in any order.
+
+    A date alone is refused: ``datetime.fromisoformat`` would read it as midnight and time a span that the log
+    never recorded. An explicit ``00:00:00`` is a time and is accepted.
+    """
+    text = str(stamp)
     try:
-        return datetime.fromisoformat(str(stamp))
+        date.fromisoformat(text)
+    except ValueError:
+        pass
+    else:
+        raise ValueError(f"log stamp {stamp!r} has a date but no time")
+    try:
+        return datetime.fromisoformat(text)
     except ValueError:
         raise ValueError(f"log stamp {stamp!r} is not a date and time") from None
 
@@ -188,7 +199,7 @@ def measured_window(meas: dict) -> str:
     """'<span> mean (<n> samples, <start> to <end>)' from the log's own time stamps, never a fixed label."""
     n = int(meas.get("samples", 0))
     try:
-        t0, t1 = (datetime.fromisoformat(str(meas[k])) for k in ("start", "end"))
+        t0, t1 = (_when(meas[k]) for k in ("start", "end"))
     except (KeyError, ValueError):
         return f"mean over an unrecorded window ({n} samples)"
     sec = (t1 - t0).total_seconds()

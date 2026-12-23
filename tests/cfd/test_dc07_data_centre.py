@@ -998,3 +998,50 @@ def test_an_interrupt_at_any_line_leaves_a_whole_report_or_a_named_backup(tmp_pa
         if seen[0] < k:               # the run finished before line k: every point has been tried
             break
     assert k > 20
+
+
+@pytest.mark.parametrize("bare", ["2022-06-03", "20220603"])
+def test_cooler_means_refuse_a_contributing_stamp_without_a_time(bare):
+    # A bare date would read as midnight: 12 x 3600 + 40 x 60 + 10 = 45,610 s instead of an unknown span.
+    with pytest.raises(ValueError, match="no time"):
+        dc.cooler_means([(bare, {"SupplyAirTemp[C]": 20.9}),
+                         ("2022-06-03 12:40:10", {"SupplyAirTemp[C]": 21.1})])
+
+
+def test_cooler_means_ignore_a_bare_date_that_contributes_no_reading():
+    out = dc.cooler_means([("2022-06-03", {"SupplyAirTemp[C]": float("nan")}),
+                           ("2022-06-03 12:40:10", {"SupplyAirTemp[C]": np.int32(21)})])
+    assert out["supply_c"] == 21.0 and (out["start"], out["samples"]) == ("2022-06-03 12:40:10", 1)
+
+
+def test_cooler_means_accept_an_explicit_midnight():
+    out = dc.cooler_means([("2022-06-03 00:00:00", {"SupplyAirTemp[C]": 20.9}),
+                           ("2022-06-03T00:00:10", {"SupplyAirTemp[C]": 21.1})])
+    assert out["supply_c"] == pytest.approx(21.0)          # (20.9 + 21.1) / 2 = 42 / 2
+    assert dc.measured_window(out).startswith("10 s mean (2 samples")
+
+
+def _sensor_rows(tmp_path, stamps):
+    rows = ["192.168.0.1 SERVER VALUES"]
+    for stamp, t in zip(stamps, (32.6, 32.8)):
+        rows.append("{'%s': [{'Temperature (Cabin 3 - Back - 34U)': %s}]}" % (stamp, t))
+    path = tmp_path / "log.txt"
+    path.write_text("\n".join(rows) + "\n", encoding="utf-8")
+    return path
+
+
+def test_sensor_log_refuses_a_row_without_a_time(tmp_path):
+    with pytest.raises(ValueError, match="no time"):
+        dc.sensor_log(_sensor_rows(tmp_path, ["2022-06-03", "2022-06-03 12:40:10"]))
+
+
+def test_sensor_log_accepts_an_explicit_midnight(tmp_path):
+    out = dc.sensor_log(_sensor_rows(tmp_path, ["2022-06-03 00:00:00", "2022-06-03 00:00:10"]))
+    assert (out["start"], out["end"], out["samples"]) == ("2022-06-03 00:00:00", "2022-06-03 00:00:10", 2)
+    assert out["mean_c"] == pytest.approx([32.7])          # (32.6 + 32.8) / 2 = 65.4 / 2
+    assert dc.measured_window(out).startswith("10 s mean")
+
+
+def test_measured_window_does_not_time_a_stored_bare_date():
+    meas = {"start": "2022-06-03", "end": "2022-06-03 12:40:10", "samples": 2}
+    assert dc.measured_window(meas) == "mean over an unrecorded window (2 samples)"
