@@ -319,3 +319,72 @@ def test_small_numpy_types_in_a_list(dtype):
     out = strain_damage_rate(_ONE_CYCLE, [dtype(10), dtype(11), dtype(12)], E_MPA)
     assert out.duration_s == 2.0
     assert out.damage_per_hour[0] == pytest.approx(1.233878808e-3, rel=1e-9)
+
+
+# --- #5942 review round 4 ----------------------------------------------------------
+# 1. A 0-d object array exposes a Python bool through [()], and bool is an int:
+#    [0, np.array(True, dtype=object), 2] read as 2 s. Object arrays stay refused.
+@pytest.mark.parametrize(
+    "time_s",
+    [
+        [0, np.array(True, dtype=object), 2],
+        [np.array(False, dtype=object), 1, 2],  # wrapped False at the first endpoint
+        (0, 1, np.array(np.True_, dtype=object)),
+        UserList([0, np.array(1, dtype=object), 2]),  # any object array, not only bool
+    ],
+    ids=["true-middle", "false-first", "np-true-last", "object-int"],
+)
+def test_object_zero_d_arrays_refused(time_s):
+    from digitalmodel.subsea.viv_analysis.measured_damage import _record_duration
+
+    with pytest.raises(ValueError):
+        _record_duration(time_s, 3)  # r3 returned 2.0
+    with pytest.raises(ValueError):
+        strain_damage_rate(_ONE_CYCLE, time_s, E_MPA)
+
+
+# 2. Float arrays are compared and differenced in their own dtype. A long double
+#    wider than float64 holds 2^53 + 1, 2^53 + 2, 2^53 + 3 exactly; float64 rounds
+#    them (ties to even) to 2^53, 2^53 + 2, 2^53 + 4, so a cast reads 4 s, not 2 s:
+#    3600 / (4 * 1,458,814.260) = 6.169394038e-4/h and 0.18490814 years in place of
+#    1.233878808e-3/h and 0.09245407 years.
+_WIDE_LONGDOUBLE = np.finfo(np.longdouble).nmant > 52
+
+
+@pytest.mark.skipif(not _WIDE_LONGDOUBLE, reason="long double is float64 on this platform")
+@pytest.mark.parametrize("start", [1, 0], ids=["span-4-vs-2", "false-repeat"])
+def test_wide_long_double_array_keeps_duration(start):
+    from digitalmodel.subsea.viv_analysis.measured_damage import _record_duration
+
+    # start=0: float64 also turns 2^53, 2^53 + 1 into a repeat and refused the record.
+    t = np.array([2**53 + i for i in (start, start + 1, start + 2)], dtype=np.int64).astype(np.longdouble)
+    assert _record_duration(list(t), 3) == 2
+    assert _record_duration(t, 3) == 2
+    out = strain_damage_rate(_ONE_CYCLE, t, E_MPA)
+    assert out.duration_s == 2.0
+    assert out.damage_per_hour[0] == pytest.approx(1.233878808e-3, rel=1e-9)
+    assert out.fatigue_life_years[0] == pytest.approx(0.09245407, rel=1e-7)
+
+
+@pytest.mark.parametrize("dtype", [np.float16, np.float32, np.float64, np.longdouble, np.int32, np.uint32, np.int16])
+def test_array_dtypes_keep_duration(dtype):
+    out = strain_damage_rate(_ONE_CYCLE, np.array([10, 11, 12], dtype=dtype), E_MPA)
+    assert out.duration_s == 2.0
+    assert out.damage_per_hour[0] == pytest.approx(1.233878808e-3, rel=1e-9)
+
+
+@pytest.mark.parametrize(
+    "time_s, match",
+    [
+        (np.array([0, np.nan, 2], dtype=np.longdouble), "finite"),
+        (np.full(3, np.nan, dtype=np.float16), "finite"),  # a fully missing time column
+        (np.array([0, 1, np.inf], dtype=np.float16), "finite"),
+        (np.array([0, 2, 1], dtype=np.float32), "increasing"),
+        (np.array([3, 2, 1], dtype=np.int32), "increasing"),
+        (np.array([0.0, 1.0], dtype=np.longdouble), "length"),
+    ],
+    ids=["longdouble-nan", "float16-all-nan", "float16-inf", "float32-step-back", "int32-reversed", "length"],
+)
+def test_bad_typed_arrays_refused(time_s, match):
+    with pytest.raises(ValueError, match=match):
+        strain_damage_rate(_ONE_CYCLE, time_s, E_MPA)
