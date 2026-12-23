@@ -68,6 +68,9 @@ The [pipelay review and clearance index](registry/pipelay-review-clearance.json)
 
 | Report | Contents |
 |---|---|
+| [Flexible-pipe module analysis](reports/modules/flexible_pipes/index.html) | Synthetic full-wall geometry and mass example from `subsea/flexible_pipes`, independent radius-based check, CPython 3.11 and 3.12 rebuild goldens and `NOT_EVALUATED` structural and API 17J limits |
+| [Planing hull module analysis](reports/modules/planing_hull/index.html) | Synthetic below-chine wedge hydrostatic force against an independent pressure integral, generated force/depth curve, source register and `NOT_EVALUATED` motion and experimental qualification |
+| [Offshore resilience module analysis](reports/modules/offshore_resilience/index.html) | Draft for maintainer review: public-method inventory, synthetic weight, depth-midpoint and checklist examples against independent arithmetic and `NOT_EVALUATED` regulatory, cost, sensor and lifecycle criteria |
 | [Capping-stack scalar module analysis](reports/modules/capping_stack/index.html) | Public API inventory, synthetic pressure boundaries, buoyancy ratio and limits |
 | [Mooring analysis module: grounded catenary and line-strength screen](reports/modules/mooring_analysis/index.html) | Grounded catenary hand derivation, stiffness cross-checks, scalar line-strength screen, CLI catalog fix and `NOT_EVALUATED` standards limits |
 | [Parachute module analysis](reports/modules/parachute/index.html) | Existing methods, synthetic drag and elastic cantilever arithmetic, independent checks and `NOT_EVALUATED` qualification limits |
