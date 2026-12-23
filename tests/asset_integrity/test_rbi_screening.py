@@ -369,3 +369,20 @@ def test_risk_band_rejects_malformed_edges(edges):
     # (25, 9, 15) would label score 16 LOW.
     with pytest.raises(ValueError, match="risk_band_edges"):
         risk_band(4, 4, RBIParameters(risk_band_edges=edges))
+
+
+@pytest.mark.parametrize("bad", ["1.0000000000000001", "4.9999999999999999", "5.0000000000000001"])
+def test_cof_category_rejects_decimal_fraction_hidden_by_float(bad):
+    from decimal import Decimal
+
+    # float(Decimal("1.0000000000000001")) == 1.0, yet the input is not 1.
+    with pytest.raises(ValueError, match="consequence category"):
+        cof_category(Decimal(bad))
+
+
+def test_cof_category_accepts_integral_decimal_and_int64():
+    from decimal import Decimal
+
+    assert cof_category(Decimal("3")) == (3, "C")
+    assert cof_category(Decimal("3.000")) == (3, "C")
+    assert cof_category(np.int64(5)) == (5, "E")

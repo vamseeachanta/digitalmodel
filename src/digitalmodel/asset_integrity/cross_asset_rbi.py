@@ -14,17 +14,20 @@ Mixed asset classes (bridge, pipeline, vessel, turbine, utility) share the
 
 Rank: overdue first, risk score desc, condition rating asc. The budget queue
 funds greedily in rank order, skipping rows that no longer fit (screening
-queue, not an optimiser). Cap and running total are exact decimals of the
-input amounts, so a queue that sums exactly to the budget is funded.
+queue, not an optimiser). Cap and running total are exact fractions of the
+input amounts (integers and Decimals as given, floats by their shortest
+repr), independent of the caller's Decimal context, so a queue that sums
+exactly to the budget is funded and a one-unit overrun is not.
 Fractional condition ratings (e.g. 6.5) are accepted as operator
 interpolations; NBI itself codes whole digits 0-9 (and N, which is rejected).
 """
 
 from __future__ import annotations
 
-from decimal import Decimal
+from fractions import Fraction
 from typing import Optional, Sequence
 
+import numpy as np
 import pandas as pd
 
 from digitalmodel.common import validate as _v
@@ -54,9 +57,24 @@ def check_condition_edges(edges: object) -> tuple[float, ...]:
     return values
 
 
-def _decimal(value: float) -> Decimal:
-    """Exact decimal of the shortest repr, so 0.1 + 0.2 == 0.3."""
-    return Decimal(repr(float(value)))
+def _exact_amount(name: str, value: object) -> Fraction:
+    """Exact non-negative amount, with no float or Decimal-context rounding.
+
+    Integers (Python or NumPy) and Decimals keep their exact value; floats
+    use their shortest repr, so 0.1 + 0.2 == 0.3. Fraction arithmetic does
+    not depend on the caller's Decimal precision.
+    """
+    _v.non_negative(name, value)  # type, NaN and infinity checks
+    scalar = _v._real_scalar(name, value)
+    if isinstance(scalar, (np.floating, float)):
+        exact = Fraction(repr(float(scalar)))
+    elif isinstance(scalar, np.integer):
+        exact = Fraction(int(scalar))
+    else:  # int, Decimal, Fraction and other exact Real types
+        exact = Fraction(scalar)
+    if exact < 0:  # e.g. Decimal("-1e-400") converts to float -0.0
+        raise ValueError(f"{name} must be finite and nonnegative, got {value!r}")
+    return exact
 
 
 def _missing_text(value: object) -> bool:
@@ -98,16 +116,19 @@ def prioritize_backlog(
         raise ValueError(f"asset register is missing columns {missing}")
     if register_df.empty:
         raise ValueError("asset register has no rows")
-    cap = None if budget is None else _decimal(_v.non_negative("budget", budget))
+    cap = None if budget is None else _exact_amount("budget", budget)
     condition_edges = check_condition_edges(condition_edges)
     check_risk_band_edges(params.risk_band_edges)
 
     rows = []
+    # Costs from the column itself: a row Series may upcast int64 to float.
+    costs = register_df["est_cost"]
     for pos, (_, rec) in enumerate(register_df.iterrows()):
         # Check identity before str(): str(nan) is "nan", a real-looking ID.
         if _missing_text(rec["asset_id"]):
             raise ValueError(f"row {pos} (index {rec.name!r}): asset_id is missing")
-        asset = str(rec["asset_id"]).strip()
+        # Keep the ID as given: trimming would merge "A" and " A ".
+        asset = str(rec["asset_id"])
         if _missing_text(rec["asset_class"]):
             raise ValueError(f"asset {asset!r}: asset_class is missing")
         try:
@@ -115,7 +136,7 @@ def prioritize_backlog(
             cof, cof_cls = cof_category(rec["consequence_class"])
             since = _v.non_negative("years_since_inspection", rec["years_since_inspection"])
             interval = _v.positive("statutory_interval_yr", rec["statutory_interval_yr"])
-            cost = _v.non_negative("est_cost", rec["est_cost"])
+            amount = _exact_amount("est_cost", costs.iloc[pos])
         except (TypeError, ValueError) as exc:
             raise ValueError(f"asset {asset!r}: {exc}") from exc
         score, band = risk_band(pof, cof, params)
@@ -131,7 +152,8 @@ def prioritize_backlog(
                 "risk_band": band,
                 "statutory_overdue": since > interval,
                 "years_overdue": max(0.0, since - interval),
-                "est_cost": cost,
+                "est_cost": float(amount),
+                "_amount": amount,
             }
         )
 
@@ -144,11 +166,10 @@ def prioritize_backlog(
         )
         .reset_index(drop=True)
     )
-    # Decimal running total: binary floats give 0.1 + 0.2 > 0.3 and would
-    # skip an exact fit.
-    spent, funded, cumulative = Decimal(0), [], []
-    for cost in out["est_cost"]:
-        amount = _decimal(cost)
+    # Exact running total: binary floats give 0.1 + 0.2 > 0.3 and would skip
+    # an exact fit; Decimal sums round to the caller's context precision.
+    spent, funded, cumulative = Fraction(0), [], []
+    for amount in out.pop("_amount"):
         fits = cap is None or spent + amount <= cap
         if fits:
             spent += amount

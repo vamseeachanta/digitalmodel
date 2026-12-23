@@ -219,12 +219,14 @@ def cof_category(consequence_class: str | int) -> tuple[int, str]:
         return _COF_CLASS_TO_CATEGORY[cls], cls
     # Check before int(): int() truncates 1.9 to 1 and 5.9 to 5, and raises
     # an unlabelled OverflowError on infinity.
+    # Compare the original scalar with the integer: float() rounds
+    # Decimal("1.0000000000000001") to 1.0.
     value = _v.finite("consequence category", consequence_class)
-    if not value.is_integer() or not 1 <= value <= 5:
+    cat = int(value)
+    if not 1 <= cat <= 5 or _v._real_scalar("consequence category", consequence_class) != cat:
         raise ValueError(
             f"consequence category must be A-E or an integer 1-5, got {consequence_class!r}"
         )
-    cat = int(value)
     return cat, "ABCDE"[cat - 1]
 
 

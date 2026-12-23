@@ -200,3 +200,85 @@ def test_nbi_n_code_rejected_and_fractional_rating_banded():
     with pytest.raises(ValueError, match="BR-1"):
         prioritize_backlog(df)
     assert condition_pof_category(6.5) == 2
+
+
+# --- second reader, round 2 ----------------------------------------------
+
+
+def test_one_cent_overrun_not_funded_at_low_decimal_precision():
+    # PL-1 (overdue) 1000.00 first, then BR-1 0.01: 1000.00 + 0.01 = 1000.01
+    # > 1000.00. A 5-digit Decimal context rounds 1000.01 to 1000.0.
+    from decimal import localcontext
+
+    df = _register().iloc[:2].assign(est_cost=[0.01, 1000.0])
+    with localcontext() as ctx:
+        ctx.prec = 5
+        out = prioritize_backlog(df, budget=1000.0)
+    assert list(out["asset_id"]) == ["PL-1", "BR-1"]
+    assert list(out["funded"]) == [True, False]
+    assert list(out["cumulative_funded_cost"]) == [1000.0, 1000.0]
+
+
+def test_one_unit_overrun_not_funded_at_default_precision():
+    # 1e26 + 1 needs 27 digits, which the default 28-digit context keeps, but
+    # 1e26 + 0.01 needs 29: 1e26 + 0.01 > 1e26 must still be unfunded.
+    from decimal import Decimal
+
+    df = _register().iloc[:2].astype({"est_cost": object})
+    df["est_cost"] = [Decimal("0.01"), Decimal("1e26")]
+    out = prioritize_backlog(df, budget=Decimal("1e26"))
+    assert list(out["funded"]) == [True, False]
+
+
+def test_large_int64_cost_one_over_cap_not_funded():
+    # 2**53 + 1 = 9007199254740993 rounds to 2**53 = 9007199254740992 as a
+    # float; exactly, the cost exceeds the cap by one unit.
+    df = _register().iloc[:1].assign(est_cost=[np.int64(9007199254740993)])
+    out = prioritize_backlog(df, budget=np.int64(9007199254740992))
+    assert list(out["funded"]) == [False]
+    out = prioritize_backlog(df, budget=np.int64(9007199254740993))
+    assert list(out["funded"]) == [True]
+
+
+def test_decimal_cost_one_cent_over_cap_not_funded():
+    # 2**47 = 140737488355328; .01 over the cap is below float resolution.
+    from decimal import Decimal
+
+    df = _register().iloc[:1].astype({"est_cost": object})
+    df["est_cost"] = [Decimal("140737488355328.01")]
+    out = prioritize_backlog(df, budget=Decimal("140737488355328.00"))
+    assert list(out["funded"]) == [False]
+
+
+@pytest.mark.parametrize("bad", [np.nan, None, float("inf"), -1, "5", True])
+def test_invalid_cost_rejected_with_asset(bad):
+    df = _register().astype({"est_cost": object})
+    df.at[0, "est_cost"] = bad
+    with pytest.raises(ValueError, match="BR-1"):
+        prioritize_backlog(df)
+
+
+def test_tiny_negative_decimal_budget_rejected():
+    from decimal import Decimal
+
+    with pytest.raises(ValueError, match="budget"):
+        prioritize_backlog(_register(), budget=Decimal("-1e-400"))
+
+
+def test_fully_missing_cost_column_rejected():
+    with pytest.raises(ValueError, match="est_cost"):
+        prioritize_backlog(_register().assign(est_cost=np.nan))
+
+
+def test_int32_costs_and_budget():
+    df = _register().assign(est_cost=_register()["est_cost"].astype(np.int32))
+    out = prioritize_backlog(df, budget=np.int32(90))
+    assert list(out["funded"]) == [True, True, False, True]
+
+
+def test_asset_ids_differing_by_whitespace_kept_distinct():
+    # PL-1 " A " (overdue) costs 30 = cap, funded; BR-1 "A" would make
+    # 30 + 50 = 80 > 30, unfunded. Trimming would label both rows "A".
+    out = prioritize_backlog(_register().iloc[:2].assign(asset_id=["A", " A "]), budget=30)
+    assert list(out["asset_id"]) == [" A ", "A"]
+    assert list(out["funded"]) == [True, False]
