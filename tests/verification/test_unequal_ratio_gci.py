@@ -184,7 +184,7 @@ def test_grid_uncertainty_nan_value_is_not_estimable():
     levels = [GridLevel(str(n), n, f) for n, f in [(27_000, 1.0), (8_000, math.nan), (1_000, 1.3)]]
     out = grid_uncertainty(levels)
     assert out["estimable"] is False
-    assert out["classification"] == "degenerate"
+    assert out["classification"] == "non_finite_input"
 
 
 def test_study_uncertainty_small_ratio_difference_solves_both_ratios():
@@ -287,18 +287,20 @@ def test_study_uncertainty_refuses_invalid_spacing(h):
 
 @pytest.mark.parametrize("values", [[math.inf, 2, 3], [1, 2, math.inf], [1, -math.inf, 3],
                                     [math.nan, math.nan, math.nan]])
-def test_grid_uncertainty_non_finite_value_is_degenerate(values):
+def test_grid_uncertainty_non_finite_value_is_not_a_result(values):
     # Resistance example of round 1: 1 728 000 / 64 000 / 27 000 cells.
     cells = [1_728_000, 64_000, 27_000]
     out = grid_uncertainty([GridLevel(str(c), c, v) for c, v in zip(cells, values)])
-    assert out["classification"] == "degenerate"
+    # #6157 on main labels this "non_finite_input": no ratio, no estimate,
+    # and not the divergent branch.
+    assert out["classification"] == "non_finite_input"
     assert out["estimable"] is False
     assert out["u_g"] is None
     assert out["convergence_ratio"] is None
-    assert "not finite" in out["note"]
+    assert "non-finite" in out["note"]
 
 
-def test_grid_uncertainty_non_finite_value_two_levels_is_degenerate():
+def test_grid_uncertainty_non_finite_value_two_levels_is_not_a_result():
     out = grid_uncertainty([GridLevel("a", 64_000, 1.0), GridLevel("b", 8_000, math.inf)])
     assert out["estimable"] is False
-    assert out["classification"] == "degenerate"
+    assert out["classification"] == "non_finite_input"

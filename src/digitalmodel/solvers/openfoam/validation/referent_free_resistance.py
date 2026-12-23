@@ -412,6 +412,13 @@ def iterative_uncertainty(series: Sequence[float]) -> Dict[str, Any]:
 #  Grid uncertainty
 # --------------------------------------------------------------------------- #
 
+def _is_finite_number(value: Any) -> bool:
+    try:
+        return math.isfinite(float(value))
+    except (TypeError, ValueError):
+        return False
+
+
 def grid_uncertainty(levels: Sequence[GridLevel]) -> Dict[str, Any]:
     """Discretisation uncertainty from a grid-refinement study.
 
@@ -454,21 +461,23 @@ def grid_uncertainty(levels: Sequence[GridLevel]) -> Dict[str, Any]:
         "note": "",
     }
 
+    bad = [lv.name for lv in ordered if not _is_finite_number(lv.value)]
+    if bad:
+        # Every comparison on a NaN ratio is False, so without this a NaN
+        # level would fall through to the monotonic branch (issue #5971).
+        base["classification"] = "non_finite_input"
+        base["note"] = (
+            f"level(s) {bad} carry a non-finite value; a non-finite "
+            "coefficient is not a grid-convergence result, so no "
+            "discretisation-error estimate is formed."
+        )
+        return base
+
     if n < 2:
         base["note"] = (
             "a single mesh level is not a grid-convergence study. "
             "Discretisation error is not estimable, and the coefficient must "
             "not be quoted with a numerical uncertainty band."
-        )
-        return base
-
-    bad = [lv.name for lv in ordered[:3] if not math.isfinite(float(lv.value))]
-    if bad:
-        base["classification"] = "degenerate"
-        base["note"] = (
-            f"the value at level(s) {', '.join(map(str, bad))} is not finite. "
-            f"That is a missing or failed measurement, not a convergence "
-            f"result, so no convergence ratio, order or estimate is formed."
         )
         return base
 
