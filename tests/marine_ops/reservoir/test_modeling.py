@@ -552,25 +552,39 @@ class TestBuildupRateAndProducingTime:
 
 
 def _horner_buildup_with_skin(skin, tp_hours, q_stb_d=100.0, k_md=50.0, p_star=4000.0):
-    """Ideal Horner buildup whose first record is the flowing pressure.
+    """Ideal infinite-acting buildup whose first record is the flowing pressure.
 
-    pwf comes from the skin equation with p1hr read off the Horner line,
-    s = 1.151 [(p1hr - pwf)/m - log10(k/(phi mu ct rw^2)) + 3.23]
-    (Earlougher, SPE Monograph 5, 1977, Ch. 5), with the fixture rock,
-    fluids and well and the module's ct = cw + cf + 1e-5.
+    pwf comes from the drawdown equation at the end of the flow period,
+    pwf = pi - m [log10(k tp/(phi mu ct rw^2)) - 3.23 + s/1.151],
+    independent of the Horner skin equation under test. The shut-in records
+    follow pws = p* - m log10((tp + dt)/dt) with p* = pi. Fixture rock,
+    fluids and well, and the module's ct = cw + cf + 1e-5.
     """
     rp = _make_reservoir()
     wd = _make_well()
     m = 162.6 * q_stb_d * 1.2 * 2.0 / (k_md * 50.0)
     ct = 3e-6 + 3e-6 + 1e-5
-    p1hr = p_star - m * np.log10(tp_hours + 1.0)
-    log_term = np.log10(k_md / (0.20 * 2.0 * ct * 0.25 ** 2))
-    pwf = p1hr - m * (skin / 1.151 + log_term - 3.23)
+    log_term = np.log10(k_md * tp_hours / (0.20 * 2.0 * ct * 0.25 ** 2))
+    pwf = p_star - m * (log_term - 3.23 + skin / 1.151)
     wta = WellTestAnalysis(rp, wd, flow_rate_stb_d=q_stb_d, producing_time_hours=tp_hours)
     wta.add_test_data(0.001, float(pwf))
     for dt in np.logspace(0, 2, 20):
         wta.add_test_data(float(dt), p_star - m * np.log10((tp_hours + dt) / dt))
     return wta
+
+
+# Flow efficiency (p* - pwf - dp_skin)/(p* - pwf), dp_skin = m s/1.151,
+# m = 15.6096 psi/cycle, log10(k/(phi mu ct rw^2)) = 8.096910013, p* = 4000 psi.
+# tp = 24 h,  s = -1.5: drawdown 77.172405 psi, ideal 97.515064 psi.
+# tp = 240 h, s = -1.5: drawdown 92.782005 psi, ideal 113.124664 psi.
+_FLOW_EFFICIENCY = {
+    (24.0, 2.0): 0.782382481394,
+    (24.0, 0.0): 1.0,
+    (24.0, -1.5): 1.263600161970,
+    (240.0, 2.0): 0.806603271452,
+    (240.0, 0.0): 1.0,
+    (240.0, -1.5): 1.219252197390,
+}
 
 
 class TestBuildupSkinUsesP1hr:
@@ -581,7 +595,29 @@ class TestBuildupSkinUsesP1hr:
     def test_skin_recovered(self, skin, tp):
         result = _horner_buildup_with_skin(skin, tp).analyze_buildup_test()
         assert result["skin_factor"] == pytest.approx(skin, abs=1e-6)
-        assert result["flow_efficiency"] == pytest.approx(1.0 / (1.0 + skin), rel=1e-6)
+
+    @pytest.mark.parametrize("tp", [24.0, 240.0])
+    @pytest.mark.parametrize("skin", [2.0, 0.0, -1.5])
+    def test_flow_efficiency_from_pressures(self, skin, tp):
+        result = _horner_buildup_with_skin(skin, tp).analyze_buildup_test()
+        assert result["flow_efficiency"] == pytest.approx(
+            _FLOW_EFFICIENCY[(tp, skin)], rel=1e-9)
+
+    def test_stimulated_well_flow_efficiency_above_one(self):
+        fe = _horner_buildup_with_skin(-1.5, 24.0).analyze_buildup_test()["flow_efficiency"]
+        assert fe > 1.0
+
+    def test_review_repro_finite_tp_correction(self):
+        # Second reader's case: pwf from drawdown at tp = 24 h, s = 2.
+        w = _horner_buildup_with_skin(2.0, 24.0)
+        w.test_data[0] = (0.001, 3875.361391318627)
+        assert w.analyze_buildup_test()["skin_factor"] == pytest.approx(2.0, abs=1e-6)
+
+    def test_pwf_above_p_star_raises(self):
+        wta = _horner_buildup_with_skin(2.0, 24.0)
+        wta.test_data[0] = (wta.test_data[0][0], 4100.0)
+        with pytest.raises(ValueError, match="drawdown"):
+            wta.analyze_buildup_test()
 
     def test_numpy_int32_inputs(self):
         ref = _horner_buildup_with_skin(2.0, 24.0)

@@ -316,9 +316,11 @@ class WellTestAnalysis:
         thickness = self.reservoir.rock.thickness or 100  # Default thickness
         permeability = (162.6 * flow_rate * formation_volume_factor * viscosity) / (abs(slope) * thickness)
         
-        # Calculate skin factor (Earlougher, SPE Monograph 5, 1977, Ch. 5)
-        # s = 1.151 * [(p1hr - pwf)/m - log10(k/(phi*mu*ct*rw^2)) + 3.23]
+        # Calculate skin factor (Horner buildup, Earlougher, SPE Monograph 5)
+        # s = 1.151 * [(p1hr - pwf)/m - log10(k/(phi*mu*ct*rw^2))
+        #              + log10((tp + 1)/tp) + 3.23]
         # p1hr is read off the Horner line at dt = 1 h; pwf is the first record.
+        # The log10((tp + 1)/tp) term is the finite producing-time correction.
         p_1hr = intercept + slope * np.log10((tp + 1) / 1)
         pwf = float(pressures[0])
         if not np.isfinite(pwf) or pwf <= 0:
@@ -331,7 +333,18 @@ class WellTestAnalysis:
               1e-5)  # oil compressibility estimate
         
         skin_term = np.log10(permeability / (self.reservoir.rock.porosity * viscosity * ct * self.well.wellbore_radius**2))
-        skin_factor = 1.151 * ((p_1hr - pwf) / abs(slope) - skin_term + 3.23)
+        skin_factor = 1.151 * ((p_1hr - pwf) / abs(slope) - skin_term
+                               + np.log10((tp + 1) / tp) + 3.23)
+        
+        # Flow efficiency = actual / ideal productivity
+        #   = (p_bar - pwf - dp_skin) / (p_bar - pwf), dp_skin = |m| s / 1.151,
+        # with p_bar estimated by the extrapolated pressure p* (intercept).
+        drawdown = intercept - pwf
+        if not drawdown > 0:
+            raise ValueError("drawdown p* - pwf must be positive for flow "
+                             f"efficiency, got {drawdown} psi")
+        dp_skin = abs(slope) * skin_factor / 1.151
+        flow_efficiency = (drawdown - dp_skin) / drawdown
         
         return {
             'permeability': permeability,
@@ -339,7 +352,7 @@ class WellTestAnalysis:
             'slope': slope,
             'intercept': intercept,
             'extrapolated_pressure': intercept,
-            'flow_efficiency': 1 / (1 + skin_factor),
+            'flow_efficiency': flow_efficiency,
             'r_squared': self._calculate_r_squared(log_horner, p_buildup, coeffs)
         }
     
