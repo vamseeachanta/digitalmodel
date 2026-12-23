@@ -9,9 +9,12 @@ Hand values (mm, N, MPa), worked independently of the module code:
   sigma = 6 F (L - x) / (b t^2) = 6 * 500 * 75 / (40 * 64) = 225000 / 2560 = 87.890625 MPa
 """
 
+import csv
 import math
 import shutil
+from pathlib import Path
 
+import numpy as np
 import pytest
 
 from digitalmodel.cad import bracket_sweep as bs
@@ -72,6 +75,28 @@ def test_read_concepts_refuses_unbuildable_row(tmp_path):
         bs.read_concepts(t)
 
 
+@pytest.mark.parametrize("name", ["thickness", "flange_thickness"])
+@pytest.mark.parametrize("value", [20.0, 16.5, np.int32(20), np.float32(17)])
+def test_concept_refuses_plate_thicker_than_fy_range(name, value):
+    # fy = 355 MPa is the S355 value for t <= 16 mm only (345 MPa over 16 to 40 mm), so
+    # 233 MPa at 20 mm would be screened as 233 / 236.67 = 0.9845 OK instead of 233 / 230 = 1.0130.
+    with pytest.raises(ValueError, match="16"):
+        bs.Concept("C11", **{**P, name: value})
+
+
+def test_concept_accepts_16_mm_boundary():
+    c = bs.Concept("T16", **{**P, "thickness": 16, "flange_thickness": np.int32(16), "flange_height": 90})
+    assert c.thickness == 16
+
+
+def test_read_concepts_refuses_20_mm_row(tmp_path):
+    t = tmp_path / "t.csv"
+    t.write_text("concept_id,length,width,thickness,flange_height,flange_thickness,fillet_r\n"
+                 "C11,120,30,20,60,20,3\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="exceeds 16 mm"):
+        bs.read_concepts(t)
+
+
 def test_committed_table_has_30_unique_concepts():
     from pathlib import Path
 
@@ -111,6 +136,30 @@ def test_rank_refuses_non_physical_result(bad):
         bs.rank([_row("ok", 1.0, 100.0, 1.0), _row("bad", 1.0, bad, 1.0)])
 
 
+@pytest.mark.parametrize("allowable", [-1.0, 0.0, float("nan"), float("inf"), True, "236"])
+def test_rank_refuses_bad_allowable(allowable):
+    # -1 MPa used to score a 233 MPa peak as 233 / -1 = -233, OK
+    with pytest.raises(ValueError, match="allowable"):
+        bs.rank([_row("C11", 1.0, 233.0, 1.0)], allowable=allowable)
+
+
+def test_rank_accepts_numpy_scalars():
+    rows = [_row("i32", np.int32(1), np.int32(100), np.int32(1)),
+            _row("f32", np.float32(0.5), np.float32(300.0), np.float32(2.0))]
+    ranked = bs.rank(rows, allowable=np.int32(200))
+    assert [r["concept_id"] for r in ranked] == ["i32", "f32"]
+    assert [r["status"] for r in ranked] == ["OK", "OVER"]
+    assert ranked[0]["utilisation"] == pytest.approx(0.5)
+    assert ranked[1]["utilisation"] == pytest.approx(1.5)
+
+
+def test_rank_refuses_bool_and_missing_value():
+    with pytest.raises(ValueError):
+        bs.rank([_row("b", True, 100.0, 1.0)])
+    with pytest.raises(ValueError):
+        bs.rank([_row("none", 1.0, None, 1.0)])
+
+
 def test_csv_and_html_written(tmp_path):
     rows = [{**_row("C1", 1.0, 100.0, 1.0), **{k: 1.0 for k in bs.PARAMS}, "peak_at_mm": "(0, 0, 0)",
              "n_nodes": 10, "n_elements": 2, "element_size_mm": 1.0, "mesh_volume_ratio": 1.0,
@@ -143,6 +192,55 @@ def test_closed_form_check_gate():
     assert bs.closed_form_check(105.1, 100.0)["status"] == "FAIL"
     with pytest.raises(ValueError):
         bs.closed_form_check(1.0, 0.0)
+
+
+def test_five_percent_gate_is_inclusive_at_both_ends():
+    # 105 / 100 - 1 = 0.050000000000000044 in floating point; |105 - 100| = 5 = 0.05 * 100
+    assert bs.closed_form_check(105, 100)["status"] == "PASS"
+    assert bs.closed_form_check(95, 100)["status"] == "PASS"
+    assert bs.convergence_check(105, 100)["status"] == "PASS"
+    assert bs.convergence_check(95, 100)["status"] == "PASS"
+    assert bs.closed_form_check(-105, -100)["status"] == "PASS"
+    assert bs.closed_form_check(105.000001, 100)["status"] == "FAIL"
+    assert bs.closed_form_check(94.999999, 100)["status"] == "FAIL"
+    assert bs.closed_form_check(np.int32(105), np.int32(100))["status"] == "PASS"
+    assert bs.closed_form_check(105, 100)["error"] == pytest.approx(0.05)
+
+
+@pytest.mark.parametrize("args", [(100, float("nan")), (float("nan"), 100), (100, 100, float("nan")), (100, 100, -0.01)])
+def test_closed_form_check_refuses_bad_input(args):
+    with pytest.raises(ValueError):
+        bs.closed_form_check(*args)
+
+
+def test_each_solve_gets_its_own_directory(tmp_path, monkeypatch):
+    """IDs 'A' and 'A_check_h2' used to share work/A_check_h2 between the sweep and the check."""
+    seen = []
+
+    def fake_solve(c, work_dir, *, load_n=500.0, element_size=None, keep_fields=False):
+        seen.append(Path(work_dir).resolve())
+        h = element_size or bs.default_element_size(c)
+        return {"concept_id": c.concept_id, "element_size_mm": h, "n_elements": 1,
+                "max_von_mises_mpa": 100.0, "max_deflection_mm": 1.0, "_nodes": None,
+                "_fields": {"stresses": {}}}
+
+    monkeypatch.setattr(bs, "solve_concept", fake_solve)
+    monkeypatch.setattr(bs, "fe_top_fibre_stress", lambda *a, **k: (50.0, 10))
+    concepts = [bs.Concept("A", **P), bs.Concept("A_check_h2", **P)]
+    work = tmp_path / "work"
+    bs.run_sweep(concepts, work)
+    bs.check_concept(concepts[0], work)
+    assert len(seen) == 4 and len(set(seen)) == 4, seen
+    assert all(work.resolve() in d.parents for d in seen)
+    with open(work / "sweep" / "index.csv", encoding="utf-8") as fh:
+        assert [(r["directory"], r["concept_id"]) for r in csv.DictReader(fh)] == [("001", "A"), ("002", "A_check_h2")]
+    with open(work / "check" / "index.csv", encoding="utf-8") as fh:
+        assert [(r["directory"], r["concept_id"]) for r in csv.DictReader(fh)] == [("h", "A"), ("h2", "A")]
+
+
+def test_ids_with_path_characters_stay_inside_work_root(tmp_path):
+    dirs = bs.sweep_dirs([bs.Concept("../escape", **P), bs.Concept("a/b", **P)], tmp_path)
+    assert [d.relative_to(tmp_path).as_posix() for d in dirs] == ["sweep/001", "sweep/002"]
 
 
 needs_chain = pytest.mark.skipif(shutil.which("ccx") is None, reason="ccx not on PATH")

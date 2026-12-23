@@ -29,6 +29,7 @@ from __future__ import annotations
 import csv
 import html
 import math
+import numbers
 import os
 import time
 from concurrent.futures import ProcessPoolExecutor
@@ -45,6 +46,7 @@ E_MPA = 210_000.0
 NU = 0.3
 DENSITY_KG_MM3 = 7850e-9
 FY_MPA = 355.0
+MAX_THICKNESS_MM = 16.0  # fy = 355 MPa holds for nominal thickness <= 16 mm only (EN 10025-2)
 GAMMA = 1.5
 ALLOWABLE_MPA = FY_MPA / GAMMA
 DEFAULT_LOAD_N = 500.0
@@ -63,6 +65,15 @@ class Concept:
     flange_height: float
     flange_thickness: float
     fillet_r: float
+
+    def __post_init__(self):
+        # The basis uses fy = 355 MPa, which S355 only has up to 16 mm (345 MPa over 16 to
+        # 40 mm). Refuse thicker plate rather than over-rate it. NaN is left to l_bracket_volume.
+        for name in ("thickness", "flange_thickness"):
+            v = getattr(self, name)
+            if v > MAX_THICKNESS_MM:
+                raise ValueError(f"{self.concept_id}: {name} = {v:g} mm exceeds {MAX_THICKNESS_MM:g} mm, "
+                                 f"the thickness range of fy = {FY_MPA:g} MPa in this basis")
 
     def params(self) -> dict:
         return {p: getattr(self, p) for p in PARAMS}
@@ -151,9 +162,12 @@ def mesh_bracket(c: Concept, element_size: float | None = None, fillet_size: flo
             name, _, _, npn = gmsh.model.mesh.getElementProperties(etype)[:4]
             conn = np.array([index[int(t)] for t in enodes], dtype=np.int64).reshape(-1, npn)
             if name == "Tetrahedron 10":
-                # gmsh orders the last two mid-edge nodes (3-4), (2-4); CalculiX C3D10
-                # wants (2-4), (3-4) (gmsh reference manual "Node ordering"; ccx manual
-                # section 6.2.4). INPWriter copies connectivity unchanged, so swap here.
+                # gmsh orders the last two mid-edge nodes (3-4), (2-4) in one-based numbering
+                # (gmsh reference manual, "Node ordering", Tetrahedron10 figure; p. 408 of the
+                # 5.0.0 edition). CalculiX C3D10 wants (2-4), (3-4) (CalculiX 2.24 manual,
+                # section 6.2.7, p. 99, and Fig. 63, p. 101; shape functions 9 = xi*ze and
+                # 10 = et*ze in src/shape10tet.f). INPWriter copies connectivity unchanged,
+                # so swap here.
                 conn = conn[:, [0, 1, 2, 3, 4, 5, 6, 7, 9, 8]]
             elements[name] = {"connectivity": conn, "dimension": 3}
     finally:
@@ -294,29 +308,42 @@ def fe_top_fibre_stress(nodes, stresses: dict, c: Concept, x: float, half_band: 
 
 
 def closed_form_check(fe_value: float, reference: float, tolerance: float = 0.05) -> dict:
-    """Pass/fail record: |FE / reference - 1| <= tolerance."""
+    """Pass/fail record: |FE - reference| <= tolerance * |reference| (both ends inclusive).
+
+    The gate compares differences, not the ratio: 105 / 100 - 1 is 0.050000000000000044 in
+    floating point and would wrongly fail an exact 5 % boundary."""
+    fe_value, reference, tolerance = float(fe_value), float(reference), float(tolerance)
     if not (math.isfinite(fe_value) and math.isfinite(reference)) or reference == 0:
         raise ValueError("finite values and a non-zero reference are required")
+    if not (math.isfinite(tolerance) and tolerance >= 0):
+        raise ValueError(f"tolerance must be finite and >= 0, got {tolerance!r}")
     err = fe_value / reference - 1.0
     return {"fe": fe_value, "reference": reference, "error": err, "tolerance": tolerance,
-            "status": "PASS" if abs(err) <= tolerance else "FAIL"}
+            "status": "PASS" if abs(fe_value - reference) <= tolerance * abs(reference) else "FAIL"}
 
 
 def convergence_check(coarse: float, fine: float, tolerance: float = 0.05) -> dict:
-    """Two-mesh check: |coarse / fine - 1| <= tolerance (the fine mesh is the comparator)."""
+    """Two-mesh check: |coarse - fine| <= tolerance * |fine| (the fine mesh is the comparator)."""
     return closed_form_check(coarse, fine, tolerance)
 
 
 # ---------------------------------------------------------------- rank and report
 
 
+def _is_real(v) -> bool:
+    """A real number, including NumPy scalars such as np.int32 and np.float32; not bool."""
+    return isinstance(v, numbers.Real) and not isinstance(v, (bool, np.bool_))
+
+
 def rank(results: list[dict], allowable: float = ALLOWABLE_MPA) -> list[dict]:
     """Rank concepts: those with utilisation <= 1 first, lightest first (deflection breaks
     ties); then the rest by utilisation, lowest first. Adds ``rank`` and ``status``."""
+    if not (_is_real(allowable) and math.isfinite(allowable) and allowable > 0):
+        raise ValueError(f"allowable must be finite and > 0 MPa, got {allowable!r}")
     for r in results:
         for k in ("mass_kg", "max_von_mises_mpa", "max_deflection_mm"):
             v = r[k]
-            if not (isinstance(v, (int, float)) and math.isfinite(v) and v >= 0):
+            if not (_is_real(v) and math.isfinite(v) and v >= 0):
                 raise ValueError(f"{r.get('concept_id')}: {k} must be finite and >= 0, got {v!r}")
     out = []
     for r in results:
@@ -380,14 +407,35 @@ th{{background:#eee}}</style></head><body>
 
 
 def _solve_one(args):
-    c, work_root, load_n = args
-    return solve_concept(c, Path(work_root) / c.concept_id, load_n=load_n)
+    c, work_dir, load_n = args
+    return solve_concept(c, Path(work_dir), load_n=load_n)
+
+
+def _write_dir_index(root: Path, rows: list[tuple[str, str, str]]):
+    """Record which concept each generated solve directory holds (``index.csv`` in ``root``)."""
+    root.mkdir(parents=True, exist_ok=True)
+    with open(root / "index.csv", "w", newline="", encoding="utf-8") as fh:
+        w = csv.writer(fh)
+        w.writerow(("directory", "concept_id", "solve"))
+        w.writerows(rows)
+
+
+def sweep_dirs(concepts: list[Concept], work_root) -> list[Path]:
+    """One generated directory per concept, ``<work_root>/sweep/<n>``. The names never use the
+    concept ID, so no ID can collide with another solve's directory or leave ``work_root``."""
+    width = max(3, len(str(len(concepts))))
+    return [Path(work_root) / "sweep" / f"{i:0{width}d}" for i in range(1, len(concepts) + 1)]
 
 
 def run_sweep(concepts: list[Concept], work_root, *, load_n=DEFAULT_LOAD_N, jobs: int = 1) -> tuple[list[dict], float]:
-    """Solve every concept (``jobs`` processes, one ccx thread each). Returns (results, wall s)."""
+    """Solve every concept (``jobs`` processes, one ccx thread each). Returns (results, wall s).
+
+    Each concept is solved in its own generated directory (``sweep_dirs``); the mapping from
+    directory to concept ID is written to ``<work_root>/sweep/index.csv``."""
     t0 = time.perf_counter()
-    tasks = [(c, str(work_root), load_n) for c in concepts]
+    dirs = sweep_dirs(concepts, work_root)
+    _write_dir_index(Path(work_root) / "sweep", [(d.name, c.concept_id, "sweep") for c, d in zip(concepts, dirs)])
+    tasks = [(c, str(d), load_n) for c, d in zip(concepts, dirs)]
     if jobs > 1:
         with ProcessPoolExecutor(max_workers=jobs) as pool:
             results = list(pool.map(_solve_one, tasks))
@@ -399,11 +447,14 @@ def run_sweep(concepts: list[Concept], work_root, *, load_n=DEFAULT_LOAD_N, jobs
 def check_concept(c: Concept, work_root, *, load_n=DEFAULT_LOAD_N) -> tuple[list[str], dict]:
     """Closed-form beam check and two-mesh convergence check on one concept.
 
-    Returns (note lines, check records). The closed-form check uses the finer mesh."""
-    base = solve_concept(c, Path(work_root) / f"{c.concept_id}_check_h", load_n=load_n, keep_fields=True)
+    Returns (note lines, check records). The closed-form check uses the finer mesh. The two
+    solves use ``<work_root>/check/h`` and ``<work_root>/check/h2``, apart from the sweep's
+    directories; ``<work_root>/check/index.csv`` records the concept ID."""
+    root = Path(work_root) / "check"
+    _write_dir_index(root, [("h", c.concept_id, "check, mesh h"), ("h2", c.concept_id, "check, mesh h / 2")])
+    base = solve_concept(c, root / "h", load_n=load_n, keep_fields=True)
     h = base["element_size_mm"]
-    fine = solve_concept(c, Path(work_root) / f"{c.concept_id}_check_h2", load_n=load_n,
-                         element_size=h / 2, keep_fields=True)
+    fine = solve_concept(c, root / "h2", load_n=load_n, element_size=h / 2, keep_fields=True)
     x = c.length / 2
     ref = beam_bending_stress(load_n, c.length, x, c.width, c.thickness)
     fe, n = fe_top_fibre_stress(fine["_nodes"], fine["_fields"]["stresses"], c, x)

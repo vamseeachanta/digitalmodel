@@ -44,7 +44,8 @@ def main(argv=None) -> int:
     ap.add_argument("--load", type=float, default=bs.DEFAULT_LOAD_N, help="tip load, N")
     ap.add_argument("--check-concept", default=None,
                     help="concept for the closed-form and convergence checks (default: largest length/thickness)")
-    ap.add_argument("--work-dir", type=Path, default=None, help="ccx work files (default: a temporary directory)")
+    ap.add_argument("--work-dir", type=Path, default=None, help="ccx work files (default: a temporary directory); one generated directory per "
+                    "solve, sweep/<n> and check/h, check/h2, each with an index.csv giving the concept ID")
     a = ap.parse_args(argv)
 
     concepts = bs.read_concepts(a.table)
