@@ -45,17 +45,22 @@ OPAQUE_STEPS = {
     # newest nightly budget of the last seven days.
     # c131: the runners mount the CI image (scripts/ci/ci_image.sh, git and mounts only)
     # and fall back to the same checkout; the budget read starts first in the background.
-    "pr-fast": "fd045a7a9f4ce09a6aac",
+    # #5847: the history step also runs `git fetch --refetch --no-filter` on the image's
+    # promisor clone (git only, no test command).
+    "pr-fast": "170077891c4ab6eb0734",
     # c131: builds the CI image; runs fast_gate.py select (no pytest) to store parse results.
     "ci-image": "58e08181324e4e04691b",
     # A base change calls both quality-gates.yml and pr-fast.yml.
     "pr-base-change": "fe07aee797da3ca70d84",
     "publish": "b40937cfdd7c3fa2f5fd",
     # Locked project environments. Pushes defer two timing checks to the full sweep.
-    "quality-gates-by-domain": "53da1e58c2dcfd9502f1",
+    # c145: no push-to-main trigger; develop pushes and manual runs keep every command.
+    "quality-gates-by-domain": "e26ea9a1905d27b125db",
     # 19 Dec 2026: no "edited" trigger, plus workflow_call for pr-base-change; no test command added.
     # c131: pull requests mount the CI image; the checks below it are unchanged.
-    "quality-gates": "96c53029e735309eb0d1",
+    # c145: quality_gates_cli and its uploads removed; pr_legal_scans.py runs the two
+    # legal scanners on changed files (no pytest); no push-to-main trigger.
+    "quality-gates": "fd273cbe5c2bdb56bfdb",
     # Builds and caches the PR test environment on main; runs no test.
     # c131: also refreshes the CI image every six hours and prunes superseded images.
     "uv-cache-warm": "ebfce916f630a72c4df3",

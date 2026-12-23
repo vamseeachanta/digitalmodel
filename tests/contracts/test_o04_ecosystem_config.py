@@ -27,7 +27,9 @@ def test_artifact_names_are_unique():
         for step in job["steps"]
         if step.get("uses", "").startswith("actions/upload-artifact@")
     ]
-    assert names and len(names) == len(set(names))
+    # The quality_gates_cli reports were the only uploads; the CLI left the job
+    # on 22 Dec 2026 (docs/ci/per-merge-matrix-pilot.md).
+    assert len(names) == len(set(names))
     # One interpreter, so no artifact needs a version in its name.
     assert "strategy" not in job
 
@@ -41,12 +43,12 @@ def test_required_quality_gate_context_fails_closed():
     # this workflow at all (tests/workflows/test_ci_triggers.py).
     assert "if" not in job
     assert "continue-on-error" not in job
-    # Only the pull request comment and the image mount (below) may fail without
-    # failing the check. Every checking step runs unconditionally.
+    # Only the image mount (below) may fail without failing the check. Every
+    # checking step runs unconditionally.
     lenient = [step["name"] for step in job["steps"] if step.get("continue-on-error")]
     # The CI image mount checks nothing: when it fails, actions/checkout and the
     # uv install run instead and every check below still runs (c131).
-    assert lenient == ["Mount the CI image and check out the merge commit", "Summarize PR results"]
+    assert lenient == ["Mount the CI image and check out the merge commit"]
     steps = {step.get("name"): step for step in job["steps"]}
     for name in ("Checkout code", "Install uv (with cache)"):
         assert steps[name]["if"] == "steps.image.outcome != 'success'", name
@@ -54,7 +56,7 @@ def test_required_quality_gate_context_fails_closed():
     for name in (
         "Check report provenance ratchet",
         "Check engineering register changes",
-        "Run Quality Gates",
+        "Scan changed files for client identifiers and numeric changes",
     ):
         (step,) = [step for step in job["steps"] if step.get("name") == name]
         assert "if" not in step

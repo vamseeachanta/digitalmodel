@@ -16,9 +16,12 @@ from __future__ import annotations
 import json
 import shutil
 from pathlib import Path
-from typing import Any, Iterator, NamedTuple
+from typing import TYPE_CHECKING, Any, Iterator, NamedTuple
 
 from digitalmodel.hydrodynamics.diffraction.input_schemas import DiffractionSpec
+
+if TYPE_CHECKING:
+    from digitalmodel.hydrodynamics.diffraction.geometry_quality import GeometryQualityChecker
 
 # Formats the solver consumes directly (copied unchanged — no conversion churn)
 _SOLVER_READY_EXTENSIONS: dict[str, set[str]] = {
@@ -196,6 +199,7 @@ def package_spec_meshes(
     spec_dir: Path | None = None,
     solver: str = "orcawave",
     quality_gates: bool = True,
+    quality_checker: GeometryQualityChecker | None = None,
 ) -> tuple[DiffractionSpec, list[Path], list[str]]:
     """Prepare every referenced mesh for *solver* into *output_dir* (#606).
 
@@ -314,7 +318,7 @@ def package_spec_meshes(
                 )
 
                 gate_results.append(
-                    run_mesh_quality_gate(dest, label=slot.label)
+                    run_mesh_quality_gate(dest, label=slot.label, checker=quality_checker)
                 )
     finally:
         shutil.rmtree(convert_dir, ignore_errors=True)

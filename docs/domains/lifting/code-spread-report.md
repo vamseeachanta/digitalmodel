@@ -2,7 +2,7 @@
 
 This builder is the calculation-report template for every `code_sensitivity` module; see
 [Calculation report template](../reporting/calculation-report-template.md) for the layout,
-the FEA capacity section and the r2 padeye case.
+the FEA capacity section and the r3 padeye case (sketch and solved FEA).
 
 `digitalmodel.code_sensitivity.report.render_report(result)` returns one self-contained
 HTML string; `write_report(result, path)` writes only that file as UTF-8 with LF.
@@ -32,9 +32,13 @@ result = code_sensitivity("lifting_padeye", {
 write_report(result, "docs/domains/lifting/code-spread-40t.html", revision="r2")
 ```
 
+The committed r3 page also passes the sketch, the solved FEA and the improvement list; run
+`examples/code_sensitivity/padeye_spread.py` to rebuild it.
+
 The [example HTML](code-spread-40t.html) accompanies the [worked calculation](code-spread.md).
 Print A4 at 100% with browser headers and footers disabled. The answer, summary and
-sign-off are on page 1; capacity by codes and FEA is on page 2; the appendix follows.
+sign-off are on page 1; capacity by codes and FEA starts on page 2; the appendix follows.
+A headless Edge print of r3 gave seven A4 pages with the answer, sketch and sign-off on page 1.
 Headless Edge print checks of the r2 template covered the padeye, berth line and
 free-span VIV examples (r1 checks covered the dynamic factor, wind basis and pressure
 containment cases). Arbitrarily long caller-supplied catalogue descriptions or future

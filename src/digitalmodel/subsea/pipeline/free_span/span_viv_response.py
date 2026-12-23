@@ -11,18 +11,35 @@ Cross-flow amplitude (F105 Sec 4.4.4, Fig 4-5):
     Rk = max(1 − 0.15 Ks, 0)                             damping reduction
     A1_CF: 0.9 (current-dominated, α > 0.8)
            wave-dominated: 0.7 (KC<10) / 0.9 (KC>30) / interpolated
-    Piecewise from Vr_onset → Vr_peak → Vr_end=16
+    Vr_1 = 7 − (7 − Vr_onset)/1.15 × (1.3 − A1_CF)        peak (Feb 2006 edition)
+    Piecewise from Vr_onset → Vr_1 → Vr_end=16
 
-Stress (simplified beam approximation):
-    σ_peak = A/D × (π/L)² × EI × (D/2) / I_section   [MPa]
+Stress (F105 Feb 2006 Sec 6.7 Eq 6.9, Table 6-1; Sec 4.3.3 / 4.4.3):
+    A_unit = C4 (1 + CSF) D (D − t) E / L²      unit-diameter stress amplitude
+    S      = 2 × A_unit × (A/D)                 stress range (ψ = γ_s = 1, CSF = 0)
     Valid for screening; FEA mode shapes give accurate values.
 """
 from __future__ import annotations
 
 import math
 
-from .models import PipeSpanInput
+from .models import BoundaryConditionF105, PipeSpanInput
 from .span_natural_frequency import SpanNaturalFrequency, _validate_finite
+
+# Fixed-pinned C4 from Euler-Bernoulli beam theory (assumed; not in Table 6-1).
+# C4 = (L² κ_max / y_max) / 2, the definition that returns π²/2 = 4.935
+# pinned-pinned and 14.09 fixed-fixed. First mode, zero axial force, x from
+# the pin, z = qx/L: φ(z) = sin z − (sin q / sinh q) sinh z, tan q = tanh q,
+# q = 3.92660231. Peak curvature is at the fixed end, 2|sin q| q²/L²;
+# max φ = 1.06676844 at z = 1.64582418. C4 = q² |sin q| / max φ = 10.2160.
+_C4_FIXED_PINNED_BEAM = 10.21597659
+
+# DNV-RP-F105 (Feb 2006) Table 6-1, C4 (fixed-pinned: beam theory, above).
+_C4_TABLE_6_1 = {
+    BoundaryConditionF105.PINNED_PINNED: 4.93,
+    BoundaryConditionF105.FIXED_FIXED: 14.1,
+    BoundaryConditionF105.FIXED_PINNED: _C4_FIXED_PINNED_BEAM,
+}
 
 
 class SpanVIVAmplitude:
@@ -117,9 +134,12 @@ class SpanVIVAmplitude:
         if Ur < Vr_onset:
             return 0.0
         Rk = max(1.0 - 0.15 * Ks, 0.0)
-        A1 = self._cf_peak_amplitude(alpha, KC) * Rk
+        A1_unreduced = self._cf_peak_amplitude(alpha, KC)
+        A1 = A1_unreduced * Rk
         A2 = 0.3 * Rk
-        Vr_peak = Vr_onset + 2.5
+        # Peak reduced velocity V_R,1 (DNV-RP-F105 Feb 2006 Sec 4.4.4, #5794),
+        # taken with the undamped A_Z,1/D; R_k scales the amplitude only.
+        Vr_peak = _cf_peak_Vr(Vr_onset, A1_unreduced)
         Vr_end = 16.0
         return _piecewise_cf(Ur, Vr_onset, Vr_peak, Vr_end, A1, A2)
 
@@ -142,38 +162,29 @@ class SpanVIVAmplitude:
     def stress_from_amplitude(
         self, A_over_D: float, fn: float, mode: str = "IL"
     ) -> float:
-        """Bending stress range Δσ from VIV amplitude [MPa] (screening level).
+        """VIV stress range S [MPa] (DNV-RP-F105 Feb 2006, screening level).
 
-        VIV motion is sinusoidal and zero-mean (fully reversed), so:
-            Δσ = 2 × σ_peak_one_side
+        Unit-diameter stress amplitude, Sec 6.7 Eq 6.9 (CSF = 0):
+            A_unit = C4 × D (D − t) × E / L²
+        Stress range, Sec 4.3.3 / 4.4.3 (ψ = γ_s = 1):
+            S = 2 × A_unit × A/D
 
-        Formula for first bending mode (F105 Sec 6.5 / screening level):
-            σ_peak = κ_peak × EI × amplitude_m × (D/2) / I_section
-            Δσ     = 2 × σ_peak   (full stress range for S-N fatigue input)
-
-        κ_peak = (π/L)² × Cbc  where Cbc is BC-dependent peak curvature:
-            pinned-pinned: 1.0  (max at midspan)
-            fixed-pinned:  1.8  (max at fixed end)
-            fixed-fixed:   2.3  (max at fixed ends)
+        C4 per Table 6-1: pinned-pinned 4.93, fixed-fixed 14.1 (#5795).
+        Table 6-1 has no fixed-pinned value; fixed-pinned uses the first-mode
+        beam-theory C4 = 10.2160 (assumed, see _C4_FIXED_PINNED_BEAM).
+        E is taken as EI / I_steel so that it matches the supplied EI.
         """
         if A_over_D <= 0.0:
             return 0.0
         inp = self._inp
-        from .models import BoundaryConditionF105
-        _CBC = {
-            BoundaryConditionF105.PINNED_PINNED: 1.0,
-            BoundaryConditionF105.FIXED_PINNED: 1.8,
-            BoundaryConditionF105.FIXED_FIXED: 2.3,
-        }
-        Cbc = _CBC.get(inp.bc, 1.0)
-        amplitude_m = A_over_D * inp.od_m
-        k_wave = math.pi / inp.span_length_m       # first-mode wavenumber
-        M_peak = (k_wave**2 * Cbc) * self._EI * amplitude_m
-        id_m = inp.od_m - 2.0 * inp.wt_m
-        I_sec = math.pi / 64.0 * (inp.od_m**4 - id_m**4)
-        sigma_peak_pa = M_peak * (inp.od_m / 2.0) / I_sec
-        # Stress range: fully-reversed VIV cycle → Δσ = 2 × σ_peak
-        return 2.0 * sigma_peak_pa / 1.0e6  # Pa → MPa
+        c4 = _C4_TABLE_6_1.get(inp.bc, _C4_TABLE_6_1[BoundaryConditionF105.PINNED_PINNED])
+        D = inp.od_m
+        t = inp.wt_m
+        id_m = D - 2.0 * t
+        I_sec = math.pi / 64.0 * (D**4 - id_m**4)
+        E = self._EI / I_sec
+        unit_stress_pa = c4 * D * (D - t) * E / inp.span_length_m**2
+        return 2.0 * unit_stress_pa * A_over_D / 1.0e6  # Pa → MPa
 
 
 # ---------------------------------------------------------------------------
@@ -202,6 +213,17 @@ def _piecewise_il(
         dV = max(Vr_end - Vr2, 1.0e-9)
         return A2 * (Vr_end - Ur) / dV
     return 0.0
+
+
+def _cf_peak_Vr(Vr_onset: float, A1_over_D: float) -> float:
+    """Cross-flow peak reduced velocity V_R,1 (F105 Feb 2006 Sec 4.4.4).
+
+    V_R,1 = 7 − (7 − V_R,onset)/1.15 × (1.3 − A_Z,1/D)
+
+    The clause mapping and the undamped A_Z,1/D input are assumed, pending
+    verification against the February 2006 edition.
+    """
+    return 7.0 - (7.0 - Vr_onset) / 1.15 * (1.3 - A1_over_D)
 
 
 def _piecewise_cf(

@@ -539,6 +539,18 @@ def api_elastic_collapse_pressure(
 # API RP 1111: collapse pressure (interaction equation Eq. 4.3.3)
 # ---------------------------------------------------------------------------
 
+def _require_pipe_wall(D: float, t: float) -> None:
+    """Require a finite positive D and t with t < D/2 (a hollow pipe).
+
+    A wall of D/2 or more is a solid bar or no geometry at all; t/D then
+    inflates the collapse and propagation pressures and turns a FAIL into a PASS.
+    """
+    _v.positive("D", D)
+    _v.positive("t", t)
+    if 2.0 * t >= D:
+        raise ValueError(f"t must be less than D/2, got t={t}, D={D}")
+
+
 def api_collapse_pressure(
     D: float,
     t: float,
@@ -566,8 +578,7 @@ def api_collapse_pressure(
     Returns:
         Characteristic collapse pressure p_c [MPa].
     """
-    _v.positive("D", D)
-    _v.positive("t", t)
+    _require_pipe_wall(D, t)
     _v.positive("SMYS", SMYS)
     _v.positive("E", E)
     _v.in_range("nu", nu, -1.0, 0.5, low_inclusive=False)
@@ -857,6 +868,7 @@ def api_propagating_buckle_pressure(
     Returns:
         Propagating buckle pressure p_p [MPa].
     """
+    _require_pipe_wall(D, t)
     _v.positive("SMYS", SMYS)
     return 24.0 * SMYS * (t / D) ** 2.4
 
@@ -1008,14 +1020,17 @@ def api_propagating_buckle_check(
 # ---------------------------------------------------------------------------
 # Extended checks — re-exported for backward compatibility
 # ---------------------------------------------------------------------------
-# DNV-ST-F101 collapse / propagating buckle / combined loading
-from digitalmodel.subsea.pipeline.pipeline_pressure_dnv import (  # noqa: E402
-    dnv_collapse_pressure,
-    dnv_external_collapse_check,
-    dnv_propagating_buckle_pressure,
-    dnv_propagating_buckle_check,
-    dnv_combined_loading_check,
-)
+# DNV-ST-F101 collapse / propagating buckle / combined loading.
+# pipeline_pressure_dnv imports this module, so its names are resolved on first
+# access (PEP 562) as well; an eager import here made
+# ``import pipeline_pressure_dnv`` in a fresh interpreter fail (#5797).
+_DNV_NAMES = frozenset({
+    "dnv_collapse_pressure",
+    "dnv_external_collapse_check",
+    "dnv_propagating_buckle_pressure",
+    "dnv_propagating_buckle_check",
+    "dnv_combined_loading_check",
+})
 
 # API RP 1111 internal pressure / combined loading + config workflow.
 # pipeline_pressure_workflow imports this module, so its names are resolved on
@@ -1033,6 +1048,13 @@ _WORKFLOW_NAMES = frozenset({
 from typing import TYPE_CHECKING  # noqa: E402
 
 if TYPE_CHECKING:  # names for linters and type checkers; resolved lazily below
+    from digitalmodel.subsea.pipeline.pipeline_pressure_dnv import (
+        dnv_collapse_pressure,
+        dnv_combined_loading_check,
+        dnv_external_collapse_check,
+        dnv_propagating_buckle_check,
+        dnv_propagating_buckle_pressure,
+    )
     from digitalmodel.subsea.pipeline.pipeline_pressure_workflow import (
         DF_BURST,
         WallThicknessSizingWorkflow,
@@ -1044,6 +1066,12 @@ if TYPE_CHECKING:  # names for linters and type checkers; resolved lazily below
 
 
 def __getattr__(name: str):
+    if name in _DNV_NAMES:
+        from digitalmodel.subsea.pipeline import pipeline_pressure_dnv
+
+        value = getattr(pipeline_pressure_dnv, name)
+        globals()[name] = value
+        return value
     if name in _WORKFLOW_NAMES:
         from digitalmodel.subsea.pipeline import pipeline_pressure_workflow
 

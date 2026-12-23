@@ -495,8 +495,8 @@ class TestCostPredictorWiring:
     reason=(
         "Cross-repo dep: worldenergydata.economics.dcf not importable. "
         "digitalmodel CI installs the package standalone (no sibling repo "
-        "checkout) so this class is gated on CI but runs locally under "
-        "workspace-hub."
+        "checkout) so this class is gated on CI but runs locally beside a "
+        "worldenergydata checkout."
     ),
 )
 class TestBuildEconomicsSchedule:
@@ -586,8 +586,8 @@ class TestBuildEconomicsSchedule:
     reason=(
         "Cross-repo dep: worldenergydata.economics.dcf not importable. "
         "digitalmodel CI installs the package standalone (no sibling repo "
-        "checkout) so this class is gated on CI but runs locally under "
-        "workspace-hub."
+        "checkout) so this class is gated on CI but runs locally beside a "
+        "worldenergydata checkout."
     ),
 )
 class TestCarbonSensitivity:
@@ -847,8 +847,8 @@ class TestProductionFactors:
     reason=(
         "Cross-repo dep: worldenergydata.economics.dcf not importable. "
         "digitalmodel CI installs the package standalone (no sibling repo "
-        "checkout) so this class is gated on CI but runs locally under "
-        "workspace-hub."
+        "checkout) so this class is gated on CI but runs locally beside a "
+        "worldenergydata checkout."
     ),
 )
 class TestDeclineBackwardCompatibility:
@@ -887,8 +887,8 @@ class TestDeclineBackwardCompatibility:
     reason=(
         "Cross-repo dep: worldenergydata.economics.dcf not importable. "
         "digitalmodel CI installs the package standalone (no sibling repo "
-        "checkout) so this class is gated on CI but runs locally under "
-        "workspace-hub."
+        "checkout) so this class is gated on CI but runs locally beside a "
+        "worldenergydata checkout."
     ),
 )
 class TestScheduleDeclineIntegration:
@@ -1146,8 +1146,8 @@ class TestEURDeclineParameterization:
     reason=(
         "Cross-repo dep: worldenergydata.economics.dcf not importable. "
         "digitalmodel CI installs the package standalone (no sibling repo "
-        "checkout) so this class is gated on CI but runs locally under "
-        "workspace-hub."
+        "checkout) so this class is gated on CI but runs locally beside a "
+        "worldenergydata checkout."
     ),
 )
 class TestFiscalRegimeTaxAdjustment:

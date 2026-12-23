@@ -6,7 +6,7 @@ ABOUTME: Prepends section header and indents ALL original content by 2 spaces
 
 from pathlib import Path
 
-BASE_DIR = Path("D:/workspace-hub/digitalmodel/projects/TEST_OPERABILITY/orcaflex/base_files")
+BASE_DIR = Path(__file__).resolve().parents[1] / "projects/TEST_OPERABILITY/orcaflex/base_files"
 
 HEADERS = {
     "_02_variable_data.yml": "VariableData:",

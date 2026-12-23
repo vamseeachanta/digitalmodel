@@ -18,10 +18,13 @@ from digitalmodel.wind.mooring_codes import MISSING, load_methods
 from digitalmodel.wind.mooring_html import render_html
 from digitalmodel.wind.mooring_report import _aligned
 from digitalmodel.wind.pressure_chain import (
-    COMMON_AIR, Barge, Dolphin, Ship, _froya, chain_summary, current_rows, current_spread, froya_height_factor,
+    COMMON_AIR, Barge, Dolphin, Ship, _froya, chain_summary, current_rows, current_spread, equal_pressure_speed,
+    froya_height_factor,
     ship_parts, ufc_chi, ufc_cyc, ufc_height_factor, ufc_transverse_current, ufc_wind_shape, wind_force_matrix,
     wind_models, wind_pressure_rows, wind_spread,
 )
+from digitalmodel.wind import gust_spectra as gs
+from digitalmodel.wind import gust_spectra_figures as gf
 from digitalmodel.wind import pressure_figures as pf
 from digitalmodel.wind.sources import REGISTER_PATH, load_register
 
@@ -127,7 +130,7 @@ def coefficient_table():
     out.append(["Ship", "UFC Cyc, current", f"{ufc_cyc(chi, ship.draft/ship.water_depth):.3f}",
                 f"T/d {ship.draft/ship.water_depth:.2f}, chi {chi:.2f}", f"{ship.underwater_area():.0f}",
                 "UFC 2020 Eq. 4-9 to 4-13, p68-71"])
-    out.append(["Dolphin", "DNV CD, current", "0.650 to 0.894", "smooth to rough (k 3 mm)",
+    out.append(["Dolphin", "DNV CD, current", "0.650 to 0.894", "painted to highly corroded steel (k 3 mm)",
                 f"{Dolphin().diameter*Dolphin().water_depth:.1f}", "DNV-RP-C205 6.7.1.5, p56; Table 6-1, p56"])
     return _aligned(["System", "Model", "Coefficient", "Height or condition", "Area (m2)", "Source"], out, {2, 4})
 
@@ -163,9 +166,10 @@ def matrix_table(cells):
 
 
 def current_table(rows):
-    return _aligned(["System", "Case", "q (Pa)", "Profile factor", "Coefficient", "Area (m2)", "Force (kN)", "Source"],
+    return _aligned(["System", "Case", "q (Pa)", "Profile factor", "Coefficient", "Area (m2)", "Force (kN)", "Source",
+                     "Range and assumptions"],
                     [[r["system"], r["case"], f'{r["q_Pa"]:.1f}', f'{r["profile"]:.3f}', f'{r["C"]:.3f}', _area(r["A_m2"]),
-                      f'{r["F_kN"]:.1f}', r["clause"]] for r in rows], {2, 3, 4, 5, 6})
+                      f'{r["F_kN"]:.1f}', r["clause"], r["check"]] for r in rows], {2, 3, 4, 5, 6})
 
 
 def spread_table(rows):
@@ -194,6 +198,85 @@ def ufc_check_table():
     return _aligned(["Quantity", "Printed", "This module", "Difference"], rows, {1, 2, 3})
 
 
+def _gust_cells(row):
+    formula = "none (t above 60 s)" if row["gust_formula"] is None else f'{row["gust_formula"]:.3f}'
+    return [f'{row["average_m_s"]:.3f}', f'{row["largest_m_s"]:.3f}', f'{row["gust_average"]:.3f}',
+            f'{row["gust_largest"]:.3f}', formula]
+
+
+def gust_basis_table(study):
+    """API and NPD analyses in two columns: sources, inputs and what each record carries."""
+    api, npd = study["API"], study["NPD"]
+    rows = [
+        ["Spectrum, API RP 2SK (2005)", "B.3.2, Eq. B.14 to B.16, p60-61", "B.2.2, Eq. B.5 and B.6, p59"],
+        ["Gust formula, API RP 2SK (2005)", "B.3.1, Eq. B.11 to B.13, p60 (t up to 60 s)",
+         "B.2.1, Eq. B.1 to B.4, p59 (t below 1 h)"],
+        ["Parameters", "U0 and alpha; alpha = 0.025, the average of measured spectra (B.16)", "U0 only"],
+        ["One-hour mean at 10 m (m/s)", f'{api["u0"]:.3f}', f'{npd["u0"]:.3f}'],
+        ["Records", f'seeds {api["seeds"][0]} to {api["seeds"][-1]}, 3600 s at {api["dt"]:g} s',
+         f'seeds {npd["seeds"][0]} to {npd["seeds"][-1]}, 3600 s at {npd["dt"]:g} s'],
+        ["Standard deviation in the record (m/s)", f'{api["std_m_s"]:.3f}', f'{npd["std_m_s"]:.3f}'],
+        ["Turbulence intensity in the record", f'{api["intensity"]:.3f}', f'{npd["intensity"]:.3f}'],
+        ["Share of the variance at periods above 500 s", f'{api["slow_share"]*100:.1f} %',
+         f'{npd["slow_share"]*100:.1f} %'],
+    ]
+    return _aligned(["Quantity", "API", "NPD"], rows, set())
+
+
+def gust_maxima_table(study):
+    """Largest means and gust factors, API columns then NPD columns."""
+    rows = []
+    for a, n in zip(study["API"]["rows"], study["NPD"]["rows"]):
+        rows.append([a["period"], *_gust_cells(a), *_gust_cells(n)])
+    rows.append(["Instant, 0.5 s sample", f'{study["API"]["instant_average_m_s"]:.3f}',
+                 f'{study["API"]["instant_largest_m_s"]:.3f}', f'{study["API"]["instant_average_m_s"]/gs.U0:.3f}',
+                 f'{study["API"]["instant_largest_m_s"]/gs.U0:.3f}', "none",
+                 f'{study["NPD"]["instant_average_m_s"]:.3f}', f'{study["NPD"]["instant_largest_m_s"]:.3f}',
+                 f'{study["NPD"]["instant_average_m_s"]/gs.U0:.3f}', f'{study["NPD"]["instant_largest_m_s"]/gs.U0:.3f}',
+                 "none"])
+    head = ["Mean over", "API: average max (m/s)", "API: largest (m/s)", "API: G average", "API: G largest",
+            "API: G formula", "NPD: average max (m/s)", "NPD: largest (m/s)", "NPD: G average", "NPD: G largest",
+            "NPD: G formula"]
+    return _aligned(head, rows, set(range(1, 11)))
+
+
+def gust_surge_table(study):
+    """Spectral density at surge periods: API at the three alpha values of B.16, and NPD."""
+    b = gs.bounds()
+    npd = dict(study["NPD"]["surge"])
+    rows = []
+    for k, t in enumerate(gs.SURGE_PERIODS):
+        rows.append([f"{t:g}", *(f"{b[alpha][k][1]:.0f}" for alpha in (0.01, 0.025, 0.1)), f"{npd[t]:.0f}",
+                     f"{npd[t]/b[0.025][k][1]:.2f}", f"{npd[t]/b[0.01][k][1]:.2f}"])
+    head = ["Surge period (s)", "API alpha 0.01", "API alpha 0.025", "API alpha 0.1", "NPD",
+            "NPD / API 0.025", "NPD / API 0.01"]
+    return _aligned(head, rows, set(range(0, 7)))
+
+
+def gust_why(study):
+    """The paragraph on why the two differ, with its numbers from the study."""
+    api, npd = study["API"], study["NPD"]
+    a3, n3 = api["rows"][0], npd["rows"][0]
+    a10, n10 = api["rows"][3], npd["rows"][3]
+    b = gs.bounds()
+    k120, k600 = gs.SURGE_PERIODS.index(120.0), gs.SURGE_PERIODS.index(600.0)
+    s = dict(npd["surge"])
+    return (
+        f"**Why they differ.** The two spectra hold similar total energy (standard deviation "
+        f"{api['std_m_s']:.2f} m/s API, {npd['std_m_s']:.2f} m/s NPD) but put it at different periods. The API "
+        f"spectrum is flat below its peak frequency fp = alpha U/z and keeps {api['slow_share']*100:.1f} % of its "
+        f"variance at periods above 500 s; NPD keeps rising towards long periods and holds {npd['slow_share']*100:.1f} %. "
+        f"So API gives the larger short gust (3 s gust factor {a3['gust_average']:.3f} against {n3['gust_average']:.3f}) "
+        f"and NPD the larger sustained wind (10 min gust factor {n10['gust_average']:.3f} against "
+        f"{a10['gust_average']:.3f}). A moored ship with a surge period of minutes does not follow a 3 s gust; its slow surge is a lightly damped "
+        f"oscillator whose response variance grows with the wind spectrum at its natural period, and the wind force "
+        f"spectrum follows the speed spectrum through the square of the speed. At a 120 s surge period NPD has "
+        f"{s[120.0]/b[0.025][k120][1]:.2f} times the API (alpha 0.025) density; at 600 s, "
+        f"{s[600.0]/b[0.025][k600][1]:.2f} times. For a ship with a long surge period the NPD spectrum therefore "
+        f"drives the larger slow motion and line tension, unless the API upper bound (alpha 0.01) is taken, which "
+        f"API RP 2SK B.1 (p59) allows above 500 s: there NPD is {s[600.0]/b[0.01][k600][1]:.2f} times it at 600 s.")
+
+
 def figures():
     reg = load_register()
     p = wind_pressure_rows()
@@ -220,9 +303,20 @@ def figures():
         models[name] = entries
     cells = wind_force_matrix(ship)
     alpha = reg["ship.ufc.cyw_form"].require()["exponent"] / 2
+    study = gs.side_by_side()
+    api = {alpha: (lambda f, a=alpha: gs.api_spectrum(f, gs.U0, alpha=a)) for alpha in (0.01, 0.025, 0.1)}
+
+    def npd(f):
+        return gs.npd_spectrum(f, gs.U0)
+
+    records = {name: a["records"] for name, a in study.items()}
     return {
+        "gust-spectra": gf.spectrum_chart(api, npd, gs.SURGE_PERIODS, gs.U0),
+        "gust-records": gf.record_chart(records, gs.U0, gs.DT),
+        "gust-factors": gf.gust_chart(study),
         "pressure-chain": pf.chain_chart(),
-        "pressure-air-water": pf.pressure_curves(COMMON_AIR, rho_w, meg4["U10_m_s"], 1.0, KNOT),
+        "pressure-air-water": pf.pressure_curves(COMMON_AIR, rho_w, meg4["U10_m_s"], 1.0, KNOT,
+                                                 equal_m_s=equal_pressure_speeds()["1.225 kg/m3 air"]),
         "pressure-by-code": pf.pressure_bars(p),
         "pressure-height": pf.height_chart(_froya(), meg4["U10_m_s"], hour["U10_m_s"], alpha, ship_parts(ship)),
         "pressure-coefficients": pf.coefficient_chart(models),
@@ -232,8 +326,17 @@ def figures():
     }
 
 
+def equal_pressure_speeds():
+    """Sea-water speed with the pressure of the 60 kn, 30 s wind at 10 m, by air density."""
+    meg4 = next(r for r in wind_pressure_rows() if r["code"] == "OCIMF MEG4")
+    rho_w = load_register()["current.ufc.water_density"].require()["salt"]
+    return {"1.225 kg/m3 air": equal_pressure_speed(meg4["U10_m_s"], COMMON_AIR, rho_w),
+            f'MEG4 {meg4["rho"]:g} kg/m3 air': equal_pressure_speed(meg4["U10_m_s"], meg4["rho"], rho_w)}
+
+
 def generated_parts():
     codes = load_codes()
+    study = gs.side_by_side()
     summary, equal = chain_summary()
     return {
         "chain-wind": code_table(codes, WIND_FIELDS),
@@ -249,6 +352,10 @@ def generated_parts():
         "spread-wind": spread_table(wind_spread()),
         "spread-current": spread_table(current_spread()),
         "ufc-check": ufc_check_table(),
+        "gust-basis": gust_basis_table(study),
+        "gust-maxima": gust_maxima_table(study),
+        "gust-surge": gust_surge_table(study),
+        "gust-why": gust_why(study),
     }
 
 
@@ -277,7 +384,8 @@ def main():
         write()
     summary, equal = chain_summary()
     print(summary_table(summary))
-    print(f"Sea-water speed with the pressure of the MEG4 wind: {equal:.3f} m/s")
+    for air, speed in equal_pressure_speeds().items():
+        print(f"Sea-water speed with the pressure of the 60 kn, 30 s wind in {air}: {speed:.3f} m/s")
 
 
 if __name__ == "__main__":
