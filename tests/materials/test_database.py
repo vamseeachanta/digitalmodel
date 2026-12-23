@@ -279,7 +279,13 @@ def test_shipped_docs_match_source_provenance(database, path):
     if provenance.repository_revision is None:
         assert "digest-only" in document
         assert "assigned after merge" in document
-        assert not re.search(r"\b[a-f0-9]{40}\b", document)
+        # Only the labelled historical locator anchor may appear; no other
+        # revision may be presented as the current source pin.
+        if _HISTORICAL_LOCATOR_ANCHOR in document:
+            assert "historical locators at the PR #2741 merge" in " ".join(document.split())
+        assert not re.search(
+            r"\b[a-f0-9]{40}\b", document.replace(_HISTORICAL_LOCATOR_ANCHOR, "")
+        )
         assert "https://github.com/vamseeachanta/digitalmodel/issues/2778" in document
     else:
         assert provenance.repository_revision in document

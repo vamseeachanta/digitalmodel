@@ -203,3 +203,13 @@ def test_registry_completeness():
 
 def test_every_record_has_a_source():
     assert all(g.source for g in all_grades())
+
+
+@pytest.mark.parametrize(
+    "name", [np.int32(420), np.int64(355), float("nan"), np.float64("nan"), None]
+)
+def test_non_string_grade_names_raise_instead_of_returning_a_value(name):
+    """Unusual inputs (NumPy integers, NaN, a missing value) never yield SMTS."""
+    for query in (smts_mpa, smys_mpa):
+        with pytest.raises((AttributeError, KeyError, TypeError)):
+            query(name)
