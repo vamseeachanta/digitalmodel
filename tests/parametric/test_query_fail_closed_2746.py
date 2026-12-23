@@ -286,19 +286,25 @@ def test_non_atlas_bin_field_is_ignored(chain_atlas):
 # -- review round 4, item 1: one load form; positive range and area ----------
 
 
-# 88 x 1,000 / 8,000 = 11 MPa: D = 1e6 x 11^3 / 6e10 = 0.02218333, margin 9.01578, a pass.
+# The review's bin: 88 x 1,000 / 8,000 = 11 MPa, D = 1e6 x 11^3 / 6e10 = 0.02218333,
+# margin 9.01578, a pass. 11 MPa is the published grid's lower edge, where the CI
+# interpolation returns NaN (it escalates), so the control case below uses 12 MPa.
 _CHAIN_PASS_BIN = {"tension_range_kN": 88.0, "n_cycles": 1.0e6}
 
 
 def test_chain_pass_bin_alone_is_a_pass(chain_atlas):
-    """The 11 MPa bin on its own is a valid pass, so the escalations below are the guard."""
+    """A light bin on its own is a valid pass, so the escalations below are the guard.
+
+    96 x 1,000 / 8,000 = 12 MPa: D = 1e6 x 12^3 / 6e10 = 0.0288; life 25 / D =
+    868.0556 yr; margin 868.0556 / 125 = 6.944444, a pass.
+    """
     from digitalmodel.parametric.query import _HANDLERS
 
     result = _HANDLERS["mooring_fatigue"](chain_atlas, {
-        **_CHAIN, "tension_range_bins": [dict(_CHAIN_PASS_BIN)]})
+        **_CHAIN, "tension_range_bins": [{"tension_range_kN": 96.0, "n_cycles": 1.0e6}]})
     assert result["in_range"] is True, result.get("reason")
-    assert result["total_damage"] == pytest.approx(1.0e6 * 11.0**3 / 6.0e10, rel=1e-9, abs=0.0)
-    assert result["dff_margin"] == pytest.approx(25.0 / 0.0221833333 / 125.0, rel=1e-8)
+    assert result["total_damage"] == pytest.approx(0.0288, rel=1e-9, abs=0.0)
+    assert result["dff_margin"] == pytest.approx(25.0 / 0.0288 / 125.0, rel=1e-9)
     assert result["screening_status"] == "pass"
 
 
