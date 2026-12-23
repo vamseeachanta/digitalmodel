@@ -330,13 +330,17 @@ def collapse_pressure_under_tension(od_in: float, wt_in: float,
     return collapse_pressure(od_in, wt_in, ypa)
 
 
+COLLAPSE_EDITIONS = ("tr5c3_2015", "bulletin_1994")
+
+
 def check_collapse(casing_product: Casing,
                    external: PressureProfile,
                    td_ft: float,
                    internal: Optional[PressureProfile] = None,
                    factors: DesignFactors = DesignFactors(),
                    weight_ppf: Optional[float] = None,
-                   mud_ppg_for_buoyancy: Optional[float] = None
+                   mud_ppg_for_buoyancy: Optional[float] = None,
+                   edition: str = "tr5c3_2015"
                    ) -> ModeCheckResult:
     """Collapse design-factor check: rating vs net external pressure.
 
@@ -346,25 +350,55 @@ def check_collapse(casing_product: Casing,
     (:func:`collapse_pressure_under_tension`); the buoyancy mud defaults to
     the external profile being a mud column only if ``mud_ppg_for_buoyancy``
     is supplied — otherwise unbuoyed (in-air) weight is used conservatively.
+
+    ``edition`` selects the internal-pressure treatment (issue #6015):
+
+    * ``"tr5c3_2015"`` (default, API TR 5C3 2015 Addendum): load ``Po - Pi``;
+      the rating is evaluated at the equivalent yield ``Ypa`` with
+      ``(Sa + Pi)`` as the axial stress.  ``Sa`` is the buoyed-weight stress
+      when ``weight_ppf`` is given, else 0.
+    * ``"bulletin_1994"`` (API Bulletin 5C3, 1994, Formula 9): load
+      ``Pe = Po - (1 - 2/(D/t)) Pi``; ``Ypa`` uses ``Sa`` only.
+
+    With zero internal pressure both editions give the same result.
     """
+    if edition not in COLLAPSE_EDITIONS:
+        raise ValueError(f"edition must be one of {COLLAPSE_EDITIONS}, "
+                         f"got {edition!r}")
     rating = api_round_pressure_psi(casing_product.collapse_psi)
     if internal is None:
         internal = full_evacuation_internal_profile(td_ft)
-    z = _depth_grid(td_ft, (internal, external))
-    net = external.at(z) - internal.at(z)
-    if weight_ppf is None:
+    z = _depth_grid(float(td_ft), (internal, external))
+    po = np.asarray(external.at(z), dtype=float)
+    pi = np.asarray(internal.at(z), dtype=float)
+    if not (np.all(np.isfinite(po)) and np.all(np.isfinite(pi))):
+        raise ValueError("pressure profiles must be finite")
+    if edition == "bulletin_1994":
+        dt = casing_product.od_in / casing_product.wt_in
+        net = po - (1.0 - 2.0 / dt) * pi
+        pi_axial = np.zeros_like(pi)
+    else:
+        net = po - pi
+        pi_axial = pi
+    if weight_ppf is None and not np.any(pi_axial > 0.0):
         return _pressure_mode_result("collapse", rating, net, z,
                                      factors.collapse, external.label)
 
-    bf = (buoyancy_factor(mud_ppg_for_buoyancy)
-          if mud_ppg_for_buoyancy is not None else 1.0)
-    area = casing_product.metal_area_in2
+    if weight_ppf is None:
+        sa = np.zeros_like(z)
+        tag = "internal-pressure-derated"
+    else:
+        bf = (buoyancy_factor(mud_ppg_for_buoyancy)
+              if mud_ppg_for_buoyancy is not None else 1.0)
+        sa = (weight_ppf * (float(td_ft) - z) * bf
+              / casing_product.metal_area_in2)
+        tag = "tension-derated"
     yp = casing_product.grade.min_yield_psi
     ratings = np.array([
         api_round_pressure_psi(collapse_pressure_under_tension(
             casing_product.od_in, casing_product.wt_in, yp,
-            weight_ppf * (td_ft - depth) * bf / area)[0])
-        for depth in z
+            float(s + p))[0])
+        for s, p in zip(sa, pi_axial)
     ])
     df = np.where(net > 0.0, ratings / np.maximum(net, 1e-12), math.inf)
     i = int(np.argmin(df))
@@ -375,7 +409,7 @@ def check_collapse(casing_product: Casing,
                            governing_depth_ft=float(z[i]),
                            required_design_factor=factors.collapse,
                            passes=within_limit(factors.collapse, min_df),
-                           load_case=f"{external.label} (tension-derated)")
+                           load_case=f"{external.label} ({tag})")
 
 
 def _pressure_mode_result(mode: str, rating: float, net: np.ndarray,
