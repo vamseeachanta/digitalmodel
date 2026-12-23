@@ -16,6 +16,7 @@ expected values were re-derived and why.
 from __future__ import annotations
 
 import math
+import re
 from pathlib import Path
 from typing import Any, Callable
 
@@ -285,3 +286,54 @@ class TestVectorFiles:
     def test_worked_example(self, name, inputs, key, expected, tol):
         actual = _MAPPINGS[name][key](inputs)
         _assert_close(actual, expected, tol)
+
+
+class TestIso15589_2References:
+    """#4276: the public fixture cites the 2004 edition as the module does."""
+
+    @pytest.fixture(scope="class")
+    def data(self):
+        return yaml.safe_load((VECTOR_DIR / "iso_15589_2_pipeline.yaml").read_text(encoding="utf-8"))
+
+    def test_no_stale_iso_references(self, data):
+        refs = " | ".join(data["references"])
+        assert "Table 1 (current densities)" not in refs
+        assert "Section 5.2" not in refs
+        assert "Section 7.3" not in refs
+
+    def test_potentials_cited_to_table_1_and_6_2_2(self, data):
+        refs = data["references"]
+        assert any("ISO 15589-2:2004" in r and "Table 1" in r and "6.2.2" in r and "potential" in r
+                   for r in refs)
+        assert not any("Table 1" in r and "current densit" in r and "module basis" not in r
+                       for r in refs)
+
+    def test_current_densities_on_module_basis(self, data):
+        refs = [r for r in data["references"] if "current densit" in r]
+        assert refs and all("module basis" in r for r in refs)
+        density_examples = [e for e in data["worked_examples"]
+                            if "current_density_mA_m2" in e["outputs"]]
+        assert [e["outputs"]["current_density_mA_m2"] for e in density_examples] == [150.0, 200.0, 175.0]
+        assert all("module basis" in e["description"] for e in density_examples)
+        # The legacy end values are the module constants.
+        assert (iso_15589_2.IC_WARM, iso_15589_2.IC_COLD) == (150.0, 200.0)
+
+    def test_no_manufacturing_clause_locators(self, data):
+        """#4276 r4: 2004 sections 8.2-8.5 are anode manufacture, not design.
+
+        Coating breakdown is 6.5; the other design steps carry no clause locator.
+        """
+        text = (VECTOR_DIR / "iso_15589_2_pipeline.yaml").read_text(encoding="utf-8")
+        source = Path(iso_15589_2.__file__).read_text(encoding="utf-8")
+        for body in (text, source):
+            assert not re.search(r"(§|[Ss]ection )8\.[2-5]", body)
+            assert "It was cited to 8.5" not in body
+        assert any("6.5" in r and "coating breakdown" in r for r in data["references"])
+        assert "6.5" in iso_15589_2.coating_breakdown_factor.__doc__
+
+    def test_density_note_is_qualified(self):
+        """#4276 r4: Fig. 2 is the mean density for exposed pipe; the final may
+        equal it or be raised for storm exposure; no initial value for coated pipe."""
+        source = Path(iso_15589_2.__file__).read_text(encoding="utf-8")
+        assert "coated pipe" in source and "storm" in source
+        assert "and the final equal to the mean" not in source
