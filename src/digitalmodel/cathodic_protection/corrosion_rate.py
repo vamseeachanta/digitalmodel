@@ -2,7 +2,7 @@
 
 Implements industry-standard corrosion rate prediction including:
 - de Waard-Milliams CO2 corrosion model
-- Norsok M-506 CO2 corrosion model (simplified)
+- NORSOK M-506 rev. 2 CO2 corrosion model (Tables 1 and 2)
 - H2S corrosion / sour service assessment
 - Galvanic corrosion by mixed-potential theory (provisional, issue #2247)
 - Pitting rate estimation
@@ -170,32 +170,85 @@ def de_waard_milliams_co2(
     )
 
 
+# NORSOK M-506 rev. 2 (June 2005), Table 1: K_t at the tabulated temperatures.
+_M506_KT = {
+    5.0: 0.42, 15.0: 1.59, 20.0: 4.762, 40.0: 8.927, 60.0: 10.695,
+    80.0: 9.949, 90.0: 6.250, 120.0: 7.770, 150.0: 5.203,
+}
+
+
+def _m506_f_ph(t: float, ph: float) -> float:
+    """NORSOK M-506 rev. 2 Table 2: pH function at tabulated temperature ``t``."""
+    if t in (5.0, 15.0, 20.0, 40.0):
+        if ph < 4.6:
+            return 2.0676 - 0.2309 * ph
+        a, b = {5.0: (4.342, 1.051), 15.0: (4.986, 1.191)}.get(t, (5.1885, 1.2353))
+        return a - b * ph + 0.0708 * ph**2
+    if t == 60.0:
+        if ph < 4.6:
+            return 1.836 - 0.1818 * ph
+        return 15.444 - 6.1291 * ph + 0.8204 * ph**2 - 0.0371 * ph**3
+    if t == 80.0:
+        return 2.6727 - 0.3636 * ph if ph < 4.6 else 331.68 * math.exp(-1.2618 * ph)
+    if t == 90.0:
+        if ph < 4.57:
+            return 3.1355 - 0.4673 * ph
+        if ph < 5.62:
+            return 21254.0 * math.exp(-2.1811 * ph)
+        return 0.4014 - 0.0538 * ph
+    if t == 120.0:
+        if ph < 4.3:
+            return 1.5375 - 0.125 * ph
+        if ph < 5.0:
+            return 5.9757 - 1.157 * ph
+        return 0.546125 - 0.071225 * ph
+    # 150 degC
+    if ph < 3.8:
+        return 1.0
+    if ph < 5.0:
+        return 17.634 - 7.0945 * ph + 0.715 * ph**2
+    return 0.037
+
+
+def _m506_rate_at(t: float, f_co2: float, ph: float, shear_pa: float) -> float:
+    """Corrosion rate at a tabulated temperature: M-506 Eqs. (1) to (3)."""
+    kt = _M506_KT[t]
+    if t == 5.0:  # Eq. (3): no shear term
+        return kt * f_co2**0.36 * _m506_f_ph(t, ph)
+    n = 0.36 if t == 15.0 else 0.62  # Eq. (2) at 15 degC, Eq. (1) otherwise
+    shear = (shear_pa / 19.0) ** (0.146 + 0.0324 * math.log10(f_co2))
+    return kt * f_co2**n * shear * _m506_f_ph(t, ph)
+
+
 def norsok_m506_co2(
     temperature_c: float,
     co2_partial_pressure_bar: float,
     ph: float = 4.5,
     wall_shear_stress_Pa: float = 10.0,
 ) -> CO2CorrosionResult:
-    """Predict CO2 corrosion rate using simplified NORSOK M-506 model.
+    """Predict CO2 corrosion rate with the NORSOK M-506 rev. 2 (2005) model.
 
-    The NORSOK M-506 model uses:
-        V_cor = K_t * f(pCO2) * f(pH) * f(shear)
+    CR_t = K_t f_CO2^n (S/19)^(0.146 + 0.0324 log f_CO2) f(pH)_t, with
+    n = 0.62 from 20 to 150 degC (Eq. 1), n = 0.36 at 15 degC (Eq. 2) and
+    no shear term at 5 degC (Eq. 3). K_t is Table 1 and f(pH)_t Table 2.
+    Between tabulated temperatures the rate is interpolated linearly
+    between the rates at the temperatures above and below (clause 5.2).
 
-    where K_t is a temperature-dependent rate constant.
-
-    This is a simplified implementation suitable for screening assessments.
-    The full NORSOK M-506 model uses detailed lookup tables.
+    The CO2 input is used directly as the fugacity f_CO2 (no fugacity
+    coefficient, M-506 Eq. 4, is applied). pH and wall shear stress are
+    inputs; the M-506 pH and shear-stress prediction models are not
+    implemented. Issue #5789.
 
     Parameters
     ----------
     temperature_c : float
-        Temperature [°C].
+        Temperature [°C], 5 to 150 (M-506 Table 3 range).
     co2_partial_pressure_bar : float
-        CO2 partial pressure [bar].
+        CO2 fugacity [bar], taken as the partial pressure (must be > 0).
     ph : float
-        Solution pH.
+        Solution pH, 3.5 to 6.5 (M-506 Table 3 range).
     wall_shear_stress_Pa : float
-        Wall shear stress [Pa].
+        Wall shear stress [Pa] (must be > 0; M-506 range 1 to 150).
 
     Returns
     -------
@@ -203,40 +256,26 @@ def norsok_m506_co2(
         Predicted corrosion rate.
     """
     T = temperature_c
+    if not 5.0 <= T <= 150.0:
+        raise ValueError(f"temperature_c={T} outside NORSOK M-506 range 5 to 150 degC")
+    if not 3.5 <= ph <= 6.5:
+        raise ValueError(f"ph={ph} outside NORSOK M-506 range 3.5 to 6.5")
+    if co2_partial_pressure_bar <= 0.0 or wall_shear_stress_Pa <= 0.0:
+        raise ValueError("co2_partial_pressure_bar and wall_shear_stress_Pa must be > 0")
 
-    # Temperature factor (NORSOK M-506 simplified)
-    if T <= 15.0:
-        kt = 0.42
-    elif T <= 60.0:
-        kt = 0.42 + (T - 15.0) * 0.066  # linear interpolation
-    elif T <= 120.0:
-        kt = 3.4 + (T - 60.0) * 0.023
+    temps = sorted(_M506_KT)
+    if T in _M506_KT:
+        vcor = _m506_rate_at(T, co2_partial_pressure_bar, ph, wall_shear_stress_Pa)
     else:
-        kt = 4.8  # cap at high temperature
-
-    # CO2 pressure factor
-    f_co2 = co2_partial_pressure_bar**0.62
-
-    # pH factor
-    if ph < 3.5:
-        f_ph = 3.0
-    elif ph < 4.6:
-        f_ph = 3.0 - (ph - 3.5) * 1.82
-    elif ph < 6.5:
-        f_ph = 1.0 - (ph - 4.6) * 0.53
-    else:
-        f_ph = 0.01
-
-    f_ph = max(f_ph, 0.01)
-
-    # Shear stress factor
-    f_shear = (wall_shear_stress_Pa / 10.0) ** 0.15
-
-    vcor = kt * f_co2 * f_ph * f_shear
+        t_hi = next(t for t in temps if t > T)
+        t_lo = temps[temps.index(t_hi) - 1]
+        cr_lo = _m506_rate_at(t_lo, co2_partial_pressure_bar, ph, wall_shear_stress_Pa)
+        cr_hi = _m506_rate_at(t_hi, co2_partial_pressure_bar, ph, wall_shear_stress_Pa)
+        vcor = cr_lo + (cr_hi - cr_lo) * (T - t_lo) / (t_hi - t_lo)
 
     return CO2CorrosionResult(
         corrosion_rate_mm_yr=round(max(vcor, 0.0), 4),
-        model_used="NORSOK_M506_simplified",
+        model_used="NORSOK_M506_rev2",
         temperature_c=T,
         co2_pressure_bar=co2_partial_pressure_bar,
         fugacity_correction=1.0,

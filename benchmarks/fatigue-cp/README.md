@@ -1,12 +1,11 @@
 # Fatigue and corrosion protection benchmark (fatigue-cp)
 
-**185 of 188 cases pass.** The 3 failures are 2 confirmed discrepancies, each with an open issue (label `benchmark-gap`):
+**186 of 188 cases pass.** The 2 failures are 1 confirmed discrepancy with an open issue (label `benchmark-gap`):
 
 | Case | Expected | Computed | Issue |
 |---|---|---|---|
 | `fat-env-temperature-derating-dnv-200c` | 0.93492 (DNV-RP-C203 Sec. 1.2.2) | 0.930 | [#5787](https://github.com/vamseeachanta/digitalmodel/issues/5787) |
 | `fat-env-temperature-derating-dnv-300c` | 0.84242 | 0.860 (unconservative) | #5787 |
-| `corr-norsok-m506-20c-1bar-ph4-6` | 4.79 mm/y (NORSOK M-506 K_t table) | 0.826 mm/y (unconservative) | [#5789](https://github.com/vamseeachanta/digitalmodel/issues/5789) |
 
 ```sh
 python benchmarks/fatigue-cp/run.py            # every case, then the score
@@ -73,7 +72,7 @@ These calculations are not benchmarked yet. Each needs a held published value or
 | `tests/fatigue/test_benasciutti_tovo.py` | `benasciutti_tovo_damage` | rectangular spectrum, m = 3, A = 1 | 4.2403 per s | Benasciutti and Tovo (2005) |
 | `tests/fatigue/test_published_benchmarks_vibrationdata.py` | rainflow, spectral moments, Dirlik | Irvine tutorials RF, EP, SM, DX | published tables | vibrationdata.com tutorials (#4809) |
 | `tests/fatigue/test_rainflow.py` and `rainflow_count` docstring | `rainflow_count` | ASTM E1049 Fig. 6 history | 3: 0.5, 4: 1.5, 6: 0.5, 8: 1.0, 9: 0.5 | ASTM E1049-85 Sec. 5.4.4 |
-| `tests/cathodic_protection/test_published_values.py` | `compliance_check_potential`, `de_waard_milliams_co2`, `norsok_m506_co2` | ISO 15589-1 Table 1 potentials; 60 degC and 1 bar CO2; M-506 at 20 degC (xfail) | -0.85 / -0.95 / -0.75 / -0.65 V CSE; 4.647 mm/y; 4.762 mm/y | ISO 15589-1:2015; de Waard and Milliams (1975); NORSOK M-506 |
+| `tests/cathodic_protection/test_published_values.py` | `compliance_check_potential`, `de_waard_milliams_co2`, `norsok_m506_co2` | ISO 15589-1 Table 1 potentials; 60 degC and 1 bar CO2; M-506 at 20 degC | -0.85 / -0.95 / -0.75 / -0.65 V CSE; 4.647 mm/y; 4.7822 mm/y | ISO 15589-1:2015; de Waard and Milliams (1975); NORSOK M-506 |
 | `tests/cathodic_protection/test_dnv_rp_b401_doc_verified.py` | B401 resistance, current, mass | AFA1190 anode in 0.22 ohm m; flush 24 x 5 in anode in 31 ohm cm | 0.07247 ohm; 0.420853 ohm | B401 Table 10-7 hand forms (abstracted calcs in `docs/domains/cathodic_protection/examples`) |
 | `tests/cathodic_protection/test_dnv_rp_f103.py` | `design_bracelet_cp`, `protected_length` | 10 km 12.75 in FBE flowline, 25 years | 957.54 kg, 24 anodes, PL 3234 m | DNV-RP-F103 (2010) Table 5-1, Table A.1, Eq. (14) |
 | `tests/cathodic_protection/test_b401_tables.py`, `test_f103_tables.py` | table lookups | every edition | table values | B401 / F103 tables, checked against the licensed PDFs |

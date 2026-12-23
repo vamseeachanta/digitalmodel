@@ -1919,12 +1919,11 @@ cases:
            calc: "pi x 0.3239 x 10000 x 0.03 x 10 / 1000 = 3.0527 A"}
 
 - id: corr-norsok-m506-20c-1bar-ph4-6
-  known_gap: "#5789"
   module: digitalmodel.cathodic_protection
   function: norsok_m506_co2
   inputs: {temperature_c: {value: 20.0, unit: degC}, co2_partial_pressure_bar: {value: 1.0, unit: bar}, ph: {value: 4.6}, wall_shear_stress_Pa: {value: 19.0, unit: Pa}}
   output: r.corrosion_rate_mm_yr
-  expected: {value: 4.788, unit: mm/year}
-  tolerance: {rel: 5.0e-2}
-  source: {kind: standard, ref: "NORSOK M-506 rev. 2 (June 2005) Eq. (1): K_t(20 degC) = 4.762; f(pH) at 20 degC, 4.6 <= pH <= 6.5",
-           calc: "f_CO2 = 1, S = 19 Pa -> shear term 1; f(pH) = 4.342 - 1.051 x 4.6 + 0.0708 x 4.6^2 = 1.0055; CR = 4.762 x 1.0055 = 4.79 mm/y (5 % band covers fugacity at 1 bar)"}
+  expected: {value: 4.7822, unit: mm/year}
+  tolerance: {abs: 1.0e-4}
+  source: {kind: standard, ref: "NORSOK M-506 rev. 2 (June 2005) Eq. (1), Table 1 K_t(20 degC) = 4.762; Table 2 f(pH) at 20 degC, 4.6 <= pH <= 6.5",
+           calc: "f_CO2 = 1, S = 19 Pa -> shear term 1; f(pH) = 5.1885 - 1.2353 x 4.6 + 0.0708 x 4.6^2 = 1.004248; CR = 4.762 x 1.004248 = 4.7822 mm/y"}

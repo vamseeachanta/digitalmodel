@@ -66,7 +66,7 @@ def test_norsok_m506_moderate_conditions():
         co2_partial_pressure_bar=2.0,
         ph=4.5,
     )
-    assert result.model_used == "NORSOK_M506_simplified"
+    assert result.model_used == "NORSOK_M506_rev2"
     assert result.corrosion_rate_mm_yr > 0
 
 

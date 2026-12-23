@@ -120,33 +120,70 @@ class TestDeWaardMilliams1975:
 
 
 class TestNorsokM506:
-    @pytest.mark.xfail(strict=False, reason="published value pending source PDF")
     def test_20c_1bar_ph4_6_19pa_published_point(self):
-        """NORSOK M-506 rev. 2 (2005): CR = K_t f_CO2^0.62 (S/19)^(0.146 + 0.0324 log f_CO2) f(pH)_t.
+        """NORSOK M-506 rev. 2 (2005) Eq. (1), Tables 1 and 2 (#5789).
 
-        Candidate published point (unverified, from memory of the M-506
-        K_t table, K_t(20 degC) = 4.762): f_CO2 = 1 bar, S = 19 Pa, pH 4.6
-        (where the tabulated f(pH) is ~1.0) gives CR ~ 4.8 mm/yr. The module's
-        ``norsok_m506_co2`` is a documented simplification (linear K_t ramp
-        0.42 + 0.066 (T - 15), shear normalised at 10 Pa, its own pH ramp)
-        and returns ~0.8 mm/yr here; the comparison stays xfail until the
-        M-506 tables are read from the source PDF and either the model or
-        this expected value is corrected.
+        f_CO2 = 1 bar and S = 19 Pa make the f_CO2 and shear terms 1.
+        K_t(20 degC) = 4.762; f(pH) at 20 degC, 4.6 <= pH <= 6.5:
+        5.1885 - 1.2353 x 4.6 + 0.0708 x 4.6^2 = 1.004248.
+        CR = 4.762 x 1.004248 = 4.7822 mm/y.
         """
         result = norsok_m506_co2(
             temperature_c=20.0, co2_partial_pressure_bar=1.0, ph=4.6, wall_shear_stress_Pa=19.0
         )
-        assert result.model_used == "NORSOK_M506_simplified"
-        assert result.corrosion_rate_mm_yr == pytest.approx(4.762, rel=0.05)
+        assert result.model_used == "NORSOK_M506_rev2"
+        assert result.corrosion_rate_mm_yr == pytest.approx(4.7822, abs=1e-4)
+
+    def test_linear_rate_interpolation_between_table_temperatures(self):
+        """Clause 5.2: 30 degC is the mean of the 20 and 40 degC rates.
+
+        pH 4.6 uses the same f(pH) = 1.004248 at 20 and 40 degC:
+        (4.762 + 8.927) / 2 x 1.004248 = 6.8736 mm/y.
+        """
+        r = norsok_m506_co2(30.0, 1.0, ph=4.6, wall_shear_stress_Pa=19.0)
+        assert r.corrosion_rate_mm_yr == pytest.approx(6.8736, abs=1e-4)
+
+    def test_5c_and_15c_use_exponent_0_36(self):
+        """Eqs. (2) and (3): f_CO2^0.36; Eq. (3) at 5 degC has no shear term.
+
+        pH 4.0 (f = 2.0676 - 0.2309 x 4 = 1.144), f_CO2 = 2 bar, S = 50 Pa:
+        5 degC: 0.42 x 2^0.36 x 1.144 = 0.6164 mm/y.
+        """
+        r5 = norsok_m506_co2(5.0, 2.0, ph=4.0, wall_shear_stress_Pa=50.0)
+        assert r5.corrosion_rate_mm_yr == pytest.approx(
+            0.42 * 2.0**0.36 * 1.144, abs=1e-4
+        )
+        r15 = norsok_m506_co2(15.0, 2.0, ph=4.0, wall_shear_stress_Pa=50.0)
+        shear = (50.0 / 19.0) ** (0.146 + 0.0324 * math.log10(2.0))
+        assert r15.corrosion_rate_mm_yr == pytest.approx(
+            1.59 * 2.0**0.36 * shear * 1.144, abs=1e-4
+        )
+
+    @pytest.mark.parametrize(
+        "kwargs",
+        [
+            {"temperature_c": 4.0},
+            {"temperature_c": 151.0},
+            {"ph": 3.4},
+            {"ph": 6.6},
+            {"wall_shear_stress_Pa": 0.0},
+        ],
+    )
+    def test_out_of_range_inputs_raise(self, kwargs):
+        args = {"temperature_c": 40.0, "co2_partial_pressure_bar": 1.0, "ph": 4.5,
+                "wall_shear_stress_Pa": 10.0}
+        args.update(kwargs)
+        with pytest.raises(ValueError):
+            norsok_m506_co2(**args)
 
     def test_pco2_exponent_0_62_is_the_published_one(self):
         """The one published M-506 coefficient the module reproduces: f_CO2^0.62.
 
-        Tenfold pCO2 at fixed T, pH and shear multiplies the rate by 10^0.62
-        = 4.169 (the module has no fugacity correction).
+        Tenfold pCO2 at fixed T and pH, with S = 19 Pa (shear term 1),
+        multiplies the rate by 10^0.62 = 4.169 (no fugacity correction).
         """
-        r1 = norsok_m506_co2(40.0, 0.5, ph=4.5, wall_shear_stress_Pa=10.0)
-        r10 = norsok_m506_co2(40.0, 5.0, ph=4.5, wall_shear_stress_Pa=10.0)
+        r1 = norsok_m506_co2(40.0, 0.5, ph=4.5, wall_shear_stress_Pa=19.0)
+        r10 = norsok_m506_co2(40.0, 5.0, ph=4.5, wall_shear_stress_Pa=19.0)
         assert r10.corrosion_rate_mm_yr / r1.corrosion_rate_mm_yr == pytest.approx(
             math.pow(10.0, 0.62), rel=2e-3
         )
