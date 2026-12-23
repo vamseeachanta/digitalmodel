@@ -25,6 +25,10 @@
 # verdict
 #   confirmed  two or more independent public sources agree with the value,
 #              and with the clause and edition where the code states them.
+#              Independent means of different origin: editions of one
+#              document, or documents of one publisher, count as one origin.
+#              A source's origin is its ``origin`` key, else the first word of
+#              its publisher (DNV and DNV GL Software are both DNV).
 #              Where the code states only a standard name, ``confirmed_scope``
 #              says what was established (for example the current edition)
 #   issue      a public source disagrees with the value, clause, edition or
@@ -50,7 +54,7 @@ meta:
   observed_on: "2026-12-23"
   scope: safety and seismic, subsea, asset integrity and RBI, lifting
   part: 6
-  counts: {provisions: 21, confirmed: 8, issue: 3, assumed: 10}
+  counts: {provisions: 21, confirmed: 7, issue: 3, assumed: 11}
 
 provisions:
   # ------------------------------------------------------------ safety: NORSOK S-DP-001 Rev. 2 (1996)
@@ -204,23 +208,27 @@ provisions:
     provision: "API 17P named as the intended equipment reference; verified edition and clause-level load definitions unavailable; no value shipped"
     verdict: confirmed
     confirmed_scope: "edition facts only; the code names no edition and ships no value"
-    finding: "API RP 17P 2nd edition, January 2019; the 1st edition (2013) was tied to ISO 13628-15:2011, which was withdrawn on 8 December 2025. A third edition (May 2026) is listed by one catalogue only and is not confirmed."
+    finding: "API RP 17P 3rd edition, May 2026: API's standards plan dates it 21 May 2026 and DIN Media lists API RP 17P:2026-05, third edition, as current. The 2nd edition (January 2019) is historical. The 1st edition (2013) was tied to ISO 13628-15:2011, which was withdrawn on 8 December 2025."
     sources:
-      - {title: "2025 Publications Catalog", publisher: API, year: 2025, url: "https://www.api.org/-/media/files/publications/2025-catalog/2025_pubs%20catalog.pdf", locator: "p. 35, RP 17P", value: "2nd Edition, 2019", kind: standards-body}
-      - {title: "API RP 17P records", publisher: "Standard Norge", year: 2026, url: "https://online.standard.no/en/api-rp-17p-4", locator: "document information", value: "January 2019 edition; ISO 13628-15:2011 adoption noted (1st edition)", kind: standards-body}
+      - {title: "API Standards Plan, Published", publisher: API, year: 2026, url: "https://www.api.org/products-and-services/standards/standards-plan", locator: "Published, RP 17P", value: "edition 3, 21 May 2026 (edition 2, January 2019, historical)", kind: standards-body}
+      - {title: "API RP 17P:2026-05 Subsea Structures and Manifolds", publisher: "DIN Media", year: 2026, url: "https://www.dinmedia.de/en/technical-rule/api-rp-17p/402995459?indexName=prod_dinmedia_products", locator: "product record", value: "third edition, May 2026; current", kind: standards-body}
+      - {title: "2025 Publications Catalog", publisher: API, year: 2025, url: "https://www.api.org/-/media/files/publications/2025-catalog/2025_pubs%20catalog.pdf", locator: "p. 35, RP 17P", value: "2nd Edition, 2019 (before the 3rd edition)", kind: standards-body}
+      - {title: "API RP 17P records", publisher: "Standard Norge", year: 2026, url: "https://online.standard.no/en/api-rp-17p-4", locator: "document information", value: "January 2019 edition (historical); ISO 13628-15:2011 adoption noted (1st edition)", kind: standards-body}
       - {title: "ISO 13628-15:2011", publisher: "Standard Norge", year: 2025, url: "https://online.standard.no/en/iso-13628-15-2011", locator: "document information", value: "edition 1, 2011-09-15, withdrawn 2025-12-08", kind: standards-body}
-    tried: "Intertek and standards.ie returned 403; a BSI record listing 17P:2013 as current is stale against API's catalogue"
+    tried: "Intertek and standards.ie returned 403; a BSI record listing 17P:2013 as current is stale against API's catalogue; the standards-plan rows were read through a fetch summary, and DIN Media's record gives the same month verbatim"
   - id: subsea.rov.api17h
     file: src/digitalmodel/subsea/rov/tool_library.py
     provision: "API 17H named as the interface reference; edition and clause titles unverified; no rating shipped"
     verdict: confirmed
     confirmed_scope: "edition facts only; the code names no edition and ships no value"
-    finding: "API RP 17H 3rd edition, July 2019, with Errata 1 (December 2021). The regulator still incorporates the 2nd edition (June 2013, errata January 2014). ISO counterpart ISO 13628-8:2002, withdrawn 8 December 2025."
+    finding: "API RP 17H 4th edition, August 2026: API's standards plan dates it 21 August 2026 and DIN Media lists API RP 17H:2026-08, fourth edition, as current. The 3rd edition (July 2019, Errata 1 December 2021) is historical. Separately, the regulation incorporates the 2nd edition (June 2013, errata January 2014) at 30 CFR 250.198(e)(2)(i)(HH), into 250.734(a); the incorporated edition is not the latest API publication. ISO counterpart ISO 13628-8:2002, withdrawn 8 December 2025."
     sources:
-      - {title: "2025 Publications Catalog", publisher: API, year: 2025, url: "https://www.api.org/-/media/files/publications/2025-catalog/2025_pubs%20catalog.pdf", locator: "p. 34, RP 17H", value: "3rd Edition, July 2019", kind: standards-body}
-      - {title: "API RP 17H", publisher: "Standard Norge", year: 2026, url: "https://online.standard.no/en/api-rp-17h-3", locator: "document information and history", value: "third edition; Errata 1 December 2021", kind: standards-body}
-      - {title: "30 CFR 250.198, documents incorporated by reference", publisher: "eCFR (BSEE)", year: 2026, url: "https://www.ecfr.gov/api/renderer/v1/content/enhanced/current/title-30?part=250&section=250.198", locator: "250.198(h), API RP 17H entry", value: "RP 17H 2nd edition, June 2013, errata January 2014", kind: regulator}
-    tried: "Techstreet and Accuris pages returned 403; whether the 1st edition was an identical ISO adoption was seen only in search snippets"
+      - {title: "API Standards Plan, Published", publisher: API, year: 2026, url: "https://www.api.org/products-and-services/standards/standards-plan", locator: "Published, RP 17H", value: "edition 4, 21 August 2026 (edition 3, July 2019, historical)", kind: standards-body}
+      - {title: "API RP 17H:2026-08 Remotely Operated Tools and Interfaces on Subsea Production Systems", publisher: "DIN Media", year: 2026, url: "https://www.dinmedia.de/en/technical-rule/api-rp-17h/406008612", locator: "product record", value: "fourth edition, August 2026; current", kind: standards-body}
+      - {title: "2025 Publications Catalog", publisher: API, year: 2025, url: "https://www.api.org/-/media/files/publications/2025-catalog/2025_pubs%20catalog.pdf", locator: "p. 34, RP 17H", value: "3rd Edition, July 2019 (before the 4th edition)", kind: standards-body}
+      - {title: "API RP 17H", publisher: "Standard Norge", year: 2026, url: "https://online.standard.no/en/api-rp-17h-3", locator: "document information and history", value: "third edition; Errata 1 December 2021 (historical)", kind: standards-body}
+      - {title: "30 CFR 250.198, documents incorporated by reference", publisher: "eCFR (BSEE)", year: 2026, url: "https://www.ecfr.gov/api/renderer/v1/content/enhanced/current/title-30?part=250&section=250.198", locator: "250.198(e)(2)(i)(HH), API RP 17H entry ((h) is AWS)", value: "RP 17H 2nd edition, June 2013, errata January 2014, incorporated into 250.734(a)", kind: regulator}
+    tried: "Techstreet and Accuris pages returned 403; whether the 1st edition was an identical ISO adoption was seen only in search snippets; the standards-plan rows were read through a fetch summary, and DIN Media's record gives the same month verbatim"
 
   # ------------------------------------------------------------ lifting
   - id: lifting.padeye.design_load_factors
@@ -255,16 +263,14 @@ provisions:
   - id: integrity.f101.h1_combined
     file: src/digitalmodel/asset_integrity/circumferential_defect.py
     provision: "DNV-RP-F101 Part A, single defect with pressure and longitudinal compression, 'Sec. 3.7.4': A_r = 1 - (d/t) theta, theta = c/(pi D), H1 form, P_corr,comp = P_corr H1, governing min(P_corr, P_corr,comp); never reports a pass (#1146)"
-    verdict: confirmed
-    confirmed_scope: "the H1 form, A_r, theta and the cap at P_corr, and the Sec. 3.7.4 locator for the January 2015 edition; from DNV's own texts only. The 2017, 2019 and 2021 editions were not opened. The code keeps its no-pass flag (#1146); nothing is changed here"
-    finding: "Both DNV editions opened give the code's H1 form, with the same signs and placement of terms, and cap P_corr,comp at P_corr, which the code applies through min(). The case is Sec. 4.3 in October 2010 and Sec. 3.7.4 in January 2015, so the locator holds for 2015. xi is the usage factor for longitudinal stress (Table 3-10: 0.90/0.85/0.80, and 0.75 for very high in 2015). The code's compression limit is where the H1 numerator reaches zero, not a stated RP limit. The user manual the code names as its source agrees but is not counted, being the code's own source."
+    verdict: assumed
+    finding: "One origin only: both sources are editions of the same DNV RP, so they count once. Both give the code's H1 form, with the same signs and placement of terms, and cap P_corr,comp at P_corr, which the code applies through min(). The case is Sec. 4.3 in October 2010 and Sec. 3.7.4 in January 2015, so only the 2015 edition supplies the code's locator. xi is the usage factor for longitudinal stress (Table 3-10: 0.90/0.85/0.80, and 0.75 for very high in 2015). The code's compression limit is where the H1 numerator reaches zero, not a stated RP limit. The Sesam user manual the code names as its source is not a source here (it is the code's own source and also DNV); its single worked example would not establish every H1 term and the cap. The code keeps its no-pass flag (#1146); nothing is changed here."
     checks:
       - {what: "H1 numerator at sigma_L = -xi f_u A_r", expr: "1 + (-1)", value: 0.0}
     sources:
       - {title: "DNV-RP-F101 Corroded Pipelines, October 2010", publisher: DNV, year: 2010, url: "https://rules.dnv.com/docs/pdf/DNVPM/codes/docs/2010-10/RP-F101.pdf", locator: "Sec. 4.3 pp. 14-15; symbols pp. 8-9; Table 3-10 p. 13", value: "same H1 form; p_corr,comp not to exceed p_corr", kind: standards-body}
       - {title: "DNV-RP-F101 Corroded Pipelines, January 2015", publisher: DNV, year: 2015, url: "https://rules.dnv.com/docs/pdf/dnvpm/codes/docs/2015-01/RP-F101.pdf", locator: "Sec. 3.7.4 pp. 30-31; Table 3-10 p. 27", value: "same H1 form; sigma_L < 0; p_corr,comp limited by p_corr", kind: standards-body}
-      - {title: "Sesam user manual RP-F101 v1.0 (the code's cited source)", publisher: "DNV GL Software", year: 2015, url: "https://sesam.dnv.com/download/userdocumentation/rp-f101-user-manual.pdf", locator: "Sec. 3.6, Tables 3-9 and 3-10, PDF pp. 13-14", value: "combined loading = Sec. 3.7.4 of the January 2015 RP; theta = c/(pi D)", kind: publisher}
-    tried: "May 2017 and September 2019 editions need sign-in; two MDPI papers do not reproduce H1; a regulator report archive and a thesis returned HTML; copies on sharing sites skipped"
+    tried: "no source of another origin found: May 2017 and September 2019 editions need sign-in; two MDPI papers do not reproduce H1; a regulator report archive and a thesis returned HTML; copies on sharing sites skipped"
   - id: integrity.api653.annex_b_edition
     file: [src/digitalmodel/asset_integrity/tank_settlement_workflow.py, src/digitalmodel/asset_integrity/tank_settlement.py]
     provision: "API 653, 'requested sixth edition (2024), Annex B' settlement pointers and criteria, unverified; no acceptance value shipped"

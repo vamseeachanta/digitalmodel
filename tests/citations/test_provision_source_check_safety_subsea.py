@@ -13,7 +13,9 @@ Metadata and arithmetic only; no runtime value of the package is asserted.
 from __future__ import annotations
 
 import math
+import re
 from collections import Counter
+from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from urllib.parse import urlparse
 
@@ -80,9 +82,50 @@ def is_sharing_host(url: str) -> bool:
     return any(h in host for h in SHARING_HOSTS)
 
 
-def _decimals(value) -> int:
-    text = repr(float(value))
-    return 0 if "e" in text else max(len(text.split(".")[1]), 1)
+def tolerance(value) -> float:
+    """Half a unit in the last place of the recorded value, exponent-aware.
+
+    ``0.00438`` gives 5e-6, ``1e-05`` gives 5e-6 (not 0.5), ``113237.44`` gives
+    0.005, an integer (Python or NumPy) gives 0.5. NaN, inf, bool and text that
+    is not a number are refused.
+    """
+    if isinstance(value, (bool, np.bool_)):
+        raise TypeError(f"recorded value is a bool: {value!r}")
+    if isinstance(value, (int, np.integer)):
+        return 0.5
+    try:
+        text = value.strip() if isinstance(value, str) else repr(float(value))
+        number = Decimal(text)
+    except (InvalidOperation, TypeError, ValueError) as exc:
+        raise ValueError(f"recorded value is not a number: {value!r}") from exc
+    if not number.is_finite():
+        raise ValueError(f"recorded value is not finite: {value!r}")
+    return 0.5 * 10.0 ** number.as_tuple().exponent
+
+
+def check_matches(check: dict) -> bool:
+    """True when the expression rounds to the recorded value at its precision."""
+    for key in ("expr", "value"):
+        if key not in check:
+            raise ValueError(f"check without {key}: {check!r}")
+    value = check["value"]
+    tol = tolerance(value)
+    return abs(evaluate(check["expr"]) - float(value)) <= tol * (1 + 1e-9)
+
+
+def origin(source: dict) -> str:
+    """A source's origin: its ``origin`` key, else the first word of its publisher."""
+    name = source.get("origin") or source.get("publisher")
+    if not isinstance(name, str):
+        raise ValueError(f"source without publisher or origin text: {source!r}")
+    words = re.findall(r"[A-Za-z0-9&]+", name)
+    if not words:
+        raise ValueError(f"source without publisher or origin: {source!r}")
+    return words[0].lower()
+
+
+def origins(sources) -> set[str]:
+    return {origin(s) for s in sources}
 
 
 @pytest.fixture(scope="module")
@@ -112,10 +155,10 @@ def test_issue_rows_name_an_issue_and_others_do_not(audit):
             assert "issue" not in row, row["id"]
 
 
-def test_confirmed_rows_have_two_sources(audit):
+def test_confirmed_rows_have_two_sources_of_different_origin(audit):
     for row in audit["provisions"]:
         if row["verdict"] == "confirmed":
-            assert len(row["sources"]) >= 2, row["id"]
+            assert len(origins(row["sources"])) >= 2, (row["id"], origins(row["sources"]))
 
 
 def test_assumed_rows_say_what_was_tried_or_why(audit):
@@ -145,8 +188,7 @@ def test_every_check_recomputes(audit):
     checks = [(r["id"], c) for r in audit["provisions"] for c in r.get("checks", [])]
     assert checks
     for rid, c in checks:
-        got = evaluate(c["expr"])
-        assert got == pytest.approx(c["value"], abs=0.5 * 10 ** -_decimals(c["value"])), (rid, c)
+        assert check_matches(c), (rid, c, evaluate(c["expr"]))
 
 
 @pytest.mark.parametrize("register", REGISTERS)
@@ -199,3 +241,50 @@ def test_sharing_host_check():
     assert is_sharing_host("https://pdfcoffee.com/x.pdf")
     assert not is_sharing_host("https://rules.dnv.com/docs/pdf/x.pdf")
     assert not is_sharing_host("not a url")
+
+
+def test_tolerance_is_exponent_aware():
+    assert tolerance(0.00438) == pytest.approx(5e-6)
+    assert tolerance(1e-05) == pytest.approx(5e-6)
+    assert tolerance("1e-5") == pytest.approx(5e-6)
+    assert tolerance(113237.44) == pytest.approx(0.005)
+    assert tolerance(0.0) == pytest.approx(0.05)
+    assert tolerance(600) == 0.5
+    assert tolerance(np.int32(600)) == 0.5
+    assert tolerance(np.int64(0)) == 0.5
+    assert tolerance(np.float64(1.0638)) == pytest.approx(5e-5)
+    for bad in (float("nan"), float("inf"), np.float32("nan"), "abc", None):
+        with pytest.raises(ValueError):
+            tolerance(bad)
+    with pytest.raises(TypeError):
+        tolerance(True)
+
+
+def test_check_mutation_to_a_tiny_value_fails():
+    # Review point: recording 0.00001 for 1e-6*8760/2 = 0.00438 must not pass.
+    assert check_matches({"expr": "1e-6*8760/2", "value": 0.00438})
+    assert not check_matches({"expr": "1e-6*8760/2", "value": 0.00001})
+    assert not check_matches({"expr": "1e-6*8760/2", "value": 1e-05})
+    assert not check_matches({"expr": "1e-6*8760/2", "value": 0.00437})
+    assert check_matches({"expr": "3*7", "value": np.int32(21)})
+    assert not check_matches({"expr": "3*7", "value": np.int32(22)})
+    with pytest.raises(ValueError):
+        check_matches({"expr": "1e-6*8760/2"})
+    with pytest.raises(ValueError):
+        check_matches({"value": 0.00438})
+    with pytest.raises(ValueError):
+        check_matches({"expr": "1", "value": float("nan")})
+
+
+def test_origin_groups_editions_and_publishers():
+    # Two editions of one DNV RP and the DNV software manual are one origin.
+    dnv = [{"publisher": "DNV"}, {"publisher": "DNV"}, {"publisher": "DNV GL Software"}]
+    assert origins(dnv) == {"dnv"}
+    assert origins([{"publisher": "IEC (preview hosted by VDE Verlag)"}, {"publisher": "IChemE"}]) == {"iec", "icheme"}
+    assert origins([{"publisher": "Elsevier", "origin": "NTNU"}]) == {"ntnu"}
+    with pytest.raises(ValueError):
+        origin({"title": "no publisher"})
+    with pytest.raises(ValueError):
+        origin({"publisher": "  "})
+    with pytest.raises(ValueError):
+        origin({"publisher": float("nan")})
