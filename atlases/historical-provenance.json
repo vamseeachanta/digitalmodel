@@ -11042,12 +11042,12 @@
       }
     },
     {
-      "manifest": "atlases/synthetic_rope_mooring_fatigue/f866129efc1e/manifest.yaml",
+      "manifest": "atlases/synthetic_rope_mooring_fatigue/0d70ab006d68/manifest.yaml",
       "workflow_id": "synthetic-rope-mooring-fatigue",
-      "recorded_code_version": "2cb2e2c91",
+      "recorded_code_version": "5a7dfc590",
       "source_publication": "first-matching-artifact-publication",
       "algorithm": "ast-v2",
-      "content_fingerprint": "f866129efc1e486752ead0e3ac20d544c8e44040d0e3705f54bedc349849ff52",
+      "content_fingerprint": "0d70ab006d6826716534a727afa774aca0316831b223e7ce5f9c880613cb410d",
       "status": "VERIFIED",
       "basis": {
         "spec": {
@@ -11112,13 +11112,13 @@
         "src/digitalmodel/parametric/refresh.py": "6936625f6a076569ecae0d2dc195a3610c7773d50e7ebe5c43cb10feb4a0900a",
         "src/digitalmodel/parametric/generate.py": "dcd023e36e313eae6146e9b6462ff8dfc5b2f0c7221c6391a3c3bb190a61d4ca",
         "examples/workflows/synthetic-rope-mooring-fatigue/input.yml": "9bd61775831020a49058bf4949108932a48568e9b668811a6fef55b08c24f72d",
-        "src/digitalmodel/synthetic_rope_mooring_fatigue/workflow.py": "1ce6237a9efe538c202ea94b6af7a10bd0ee41689dc09f5965336c77efad6de9"
+        "src/digitalmodel/synthetic_rope_mooring_fatigue/workflow.py": "d104fdfd15de6c8155c3b7530d5cebeae1f55c6ca0fb55cb3bd04377218611ba"
       },
       "artifacts": {
-        "atlases/synthetic_rope_mooring_fatigue/f866129efc1e/manifest.yaml": "e1decf0c778c441d8db18626ac04e95b62e9b52d3a07b913b0a48c039ad72797",
-        "atlases/synthetic_rope_mooring_fatigue/f866129efc1e/grid.parquet": "a0f48a65f415629a023abbe8080a2dd9fa03e52adbeaff112267c926c129d4e9",
-        "atlases/synthetic_rope_mooring_fatigue/f866129efc1e/surrogate.json": "181be7c74582b582167010b645f008039634decc79dda67ff3d3993f13878046",
-        "atlases/synthetic_rope_mooring_fatigue/f866129efc1e/validation.json": "e6f51cc165129089f1f5a7793f768bf91376b6dd7a8c9f9c631de2002dfd68b6"
+        "atlases/synthetic_rope_mooring_fatigue/0d70ab006d68/manifest.yaml": "b2fe3888ac3f96487fc381bc26f16e702d10721d035f4fa3e9bdfac58652ddf1",
+        "atlases/synthetic_rope_mooring_fatigue/0d70ab006d68/grid.parquet": "a0f48a65f415629a023abbe8080a2dd9fa03e52adbeaff112267c926c129d4e9",
+        "atlases/synthetic_rope_mooring_fatigue/0d70ab006d68/surrogate.json": "973b5f120ca3f8a7652874c1b1939b73ddde720caefc547ff646a0fd73662425",
+        "atlases/synthetic_rope_mooring_fatigue/0d70ab006d68/validation.json": "5b39e00a0d149e5446550a8e714486a0cb2a078c5e660d2c60591589c982954d"
       }
     }
   ]

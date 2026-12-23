@@ -4,6 +4,8 @@
   "threshold": 0.1,
   "passes": true,
   "n_holdout": 12,
+  "undefined_errors": 0,
+  "zero_reference_misses": 0,
   "worst_samples": [
     {
       "point": {
