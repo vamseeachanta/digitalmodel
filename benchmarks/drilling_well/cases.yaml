@@ -27,7 +27,8 @@
 #          transition and elastic collapse with 46.95e6, Barlow burst with
 #          0.875, pipe-body yield, Formula 9) are printed in [M96]; [OGJ95]
 #          gives the elastic basis E = 30e6 psi, nu = 0.3, factor 0.7125
-#          (2E/(1-nu^2) x 0.7125 = 46.98e6 psi, the 46.95e6 of the Bulletin).
+#          (2E/(1-nu^2) x 0.7125 = 60e6 x 0.7125 / 0.91 = 46.978e6 psi; the
+#          Bulletin prints 46.95e6, 0.06 % lower; the cases use 46.95e6).
 #   [M96]  Maurer Engineering, Casing String Design Model (CASING2) Theory and
 #          User's Manual, DEA-67 Phase II, TR96-29 (Oct 1996), pp. 2-7 and 2-8 (PDF pp. 37-38),
 #          PDF p. 25 buoyancy factor 1 - rho_m/65.4; BSEE Technical Assessment
@@ -39,14 +40,15 @@
 #          collapse design factors with internal pressure before and after the
 #          API TR 5C3 2015 Addendum).
 #   [WT24] Welded Tube casing technical data sheets, 7 x 0.362 P110 LC and
-#          7 x 0.408 P110 LC (TDS 9/2/24): API collapse, pipe-body yield, and
+#          7 x 0.408 P110 (the GBCD sheet confirms the 0.408 values; TDS 9/2/24): API collapse, pipe-body yield, and
 #          internal yield at 95.0 % remaining body wall.
 #   [EPA11] Hansen (Devon Energy), Production Casing Design Considerations, EPA
 #          Hydraulic Fracturing Technical Workshop, 2011: 5-1/2 in 23 lb/ft
 #          P110 burst 14,525 psi, rounded 14,520 psi; design factors.
 #   [ABS17] ABS Guidance Notes on Drilling Riser Analysis (2017), Section 3,
 #          Eqs. (3.1) and (3.2), f_wt minimum 1.05, f_bt maximum 0.96, R_f
-#          typically 0.9 to 0.95 (API RP 16Q is that document's reference [3]).
+#          typically 0.9 to 0.95. Section 3 cites API RP 16Q as [3], but the
+#          Section 14 list has RP 16Q as item 2 and RP 2GEO as item 3.
 #   [ADE]  Bourgoyne, Millheim, Chenevert and Young, Applied Drilling
 #          Engineering, SPE Textbook Series Vol. 2 (1986), ch. 4: hydrostatic
 #          gradient 0.052 psi/ft per lbm/gal, ECD, annular velocity, laminar
@@ -220,8 +222,8 @@ cases:
     type: published_table
     ref: "[WT24] 7 x 0.362 P110: pipe-body plain-end yield 830,000 lb"
   hand_calculation: >-
-    A = pi/4 (7^2 - 6.276^2) = pi/4 x 9.612 = 7.54920 in2; F = 110000 x
-    7.54920 = 830,402 lbf; nearest 1000 lbf = 830,000 lbf.
+    A = pi/4 (7^2 - 6.276^2) = pi x 0.362 x 6.638 = 7.5491089 in2; F = 110000 x
+    7.5491089 = 830,401.98 lbf; nearest 1000 lbf = 830,000 lbf.
 
 - id: body-yield-7in-29ppf-p110
   function: digitalmodel.well.tubulars.casing_design:api_round_force_lbf
@@ -251,7 +253,8 @@ cases:
     type: hand_calculation
     ref: "[M96] p. 2-7, pipe-body yield = pi/4 (D^2 - d^2) x yield"
   hand_calculation: >-
-    pi/4 (49 - 39.388176) x 80000 = 7.549201 x 80000 = 603,928.71 lbf.
+    pi/4 (49 - 39.388176) = pi x 0.362 x 6.638 = 7.5491089 in2; x 80000 =
+    603,928.71 lbf.
 
 # ===========================================================================
 # Collapse, API 5C3 Formulas 1, 3, 5, 7: published ratings
@@ -262,7 +265,7 @@ cases:
   instance: {new: "digitalmodel.well.tubulars.casing:casing", args: [P110], kwargs: {od_in: 7.0, weight_ppf: 26.0}}
   expected: {p: 6230.0}
   outputs: {p: ""}
-  tolerance: {abs: 10.0}
+  tolerance: {abs: 5.0}  # half the 10 psi rating step: the next rating up or down fails
   units: {p: psi}
   source:
     type: published_table
@@ -270,7 +273,8 @@ cases:
   hand_calculation: >-
     D/t = 19.337, plastic range for 110 ksi (12.44 to 20.41). A = 3.180692,
     B = 0.0819029, C = 2851.828 (Formulas 21-23); P = 110000 (3.180692/19.337 -
-    0.0819029) - 2851.83 = 6232.45 psi, which rounds to 6,230 psi.
+    0.0819029) - 2851.83 = 6232.45 psi, which rounds to 6,230 psi (error 2.45
+    psi, inside the 5 psi half step; 6,240 or 6,220 would fail).
 
 - id: collapse-7in-29ppf-p110-published
   function: digitalmodel.well.tubulars.casing:Casing.collapse_psi
@@ -278,14 +282,34 @@ cases:
   instance: {new: "digitalmodel.well.tubulars.casing:casing", args: [P110], kwargs: {od_in: 7.0, weight_ppf: 29.0}}
   expected: {p: 8530.0}
   outputs: {p: ""}
-  tolerance: {abs: 10.0}
+  tolerance: {abs: 5.0}  # half the 10 psi rating step: the next rating up or down fails
   units: {p: psi}
   source:
     type: published_table
-    ref: "[WT24] 7 x 0.408 P110: collapse pressure (standard) 8,530 psi"
+    ref: "[WT24] 7 x 0.408 P110 (GBCD sheet): collapse pressure (standard) 8,530 psi"
   hand_calculation: >-
     D/t = 17.157, plastic. P = 110000 (3.180692/17.157 - 0.0819029) - 2851.83
-    = 8531.64 psi, rounds to 8,530 psi.
+    = 8531.64 psi, rounds to 8,530 psi (error 1.64 psi, inside the 5 psi
+    half step).
+
+- id: collapse-7in-29ppf-l80-formula
+  function: digitalmodel.well.tubulars.casing:Casing.collapse_psi
+  call: digitalmodel.well.tubulars.casing:Casing.collapse_psi
+  instance: {new: "digitalmodel.well.tubulars.casing:casing", args: [L80], kwargs: {od_in: 7.0, weight_ppf: 29.0}}
+  expected: {p: 7025.598}
+  outputs: {p: ""}
+  tolerance: {rel: 1.0e-6}
+  units: {p: psi}
+  source:
+    type: hand_calculation
+    ref: "[B5C3] Formulas 3 and 21-23 (plastic collapse), as printed in [M96] p. 2-8"
+  hand_calculation: >-
+    Raw formula, full precision, no rounding of D/t or of the result. D/t =
+    7/0.408 = 17.156863, plastic range for 80 ksi (13.38 to 22.47). A =
+    3.070755, B = 0.0667202, C = 1955.277: P = 80000 (3.070755/17.156863 -
+    0.0667202) - 1955.277 = 80000 x 0.1122609 - 1955.277 = 7025.599 psi
+    (7025.598 with the unrounded factors). The table comparison is the
+    separate case collapse-7in-29ppf-l80-published.
 
 - id: collapse-7in-29ppf-l80-published
   function: digitalmodel.well.tubulars.casing:Casing.collapse_psi
@@ -293,16 +317,21 @@ cases:
   instance: {new: "digitalmodel.well.tubulars.casing:casing", args: [L80], kwargs: {od_in: 7.0, weight_ppf: 29.0}}
   expected: {p: 7020.0}
   outputs: {p: ""}
-  tolerance: {abs: 10.0}
+  tolerance: {abs: 5.0}  # half the 10 psi rating step: the next rating up or down fails
   units: {p: psi}
   source:
     type: published_table
     ref: "[AADE19] Examples 1 and 2: 7 in 29 lb/ft (t = 0.408 in) L80, Pc = 7020 psi"
   hand_calculation: >-
-    D/t = 17.157, plastic range for 80 ksi (13.38 to 22.47). A = 3.070755,
-    B = 0.0667202, C = 1955.277: P = 80000 (3.070755/17.157 - 0.0667202) -
-    1955.28 = 7025.60 psi. The published 7020 differs by 5.6 psi, inside the
-    10 psi rating step (tabulated factors are rounded).
+    Table comparison, a known gap (#6176). The full-precision result
+    7025.598 psi (case collapse-7in-29ppf-l80-formula) rounds to 7,030 psi,
+    not the published 7,020 psi: the error 5.598 psi exceeds the 5 psi half
+    step. With D/t rounded to two decimals (17.16) the same formula gives
+    80000 (3.070755/17.16 - 0.0667202) - 1955.277 = 7022.98 psi, which rounds
+    to 7,020 psi; the same rounding also reproduces the other three published
+    ratings (19.34: 6229.66 -> 6,230; 17.16 P110: 8527.90 -> 8,530; 35.20:
+    1130.23 -> 1,130). The D/t rounding rule is not confirmed from the
+    Bulletin text.
 
 - id: collapse-13p375in-54p5ppf-j55-published
   function: digitalmodel.well.tubulars.casing:Casing.collapse_psi
@@ -310,14 +339,15 @@ cases:
   instance: {new: "digitalmodel.well.tubulars.casing:casing", args: [J55], kwargs: {od_in: 13.375, weight_ppf: 54.5}}
   expected: {p: 1130.0}
   outputs: {p: ""}
-  tolerance: {abs: 10.0}
+  tolerance: {abs: 5.0}  # half the 10 psi rating step: the next rating up or down fails
   units: {p: psi}
   source:
     type: published_table
     ref: "[AADE19] Example 3: 13-3/8 in 54.5 lb/ft (t = 0.38 in) J55, Pc = 1130 psi"
   hand_calculation: >-
     D/t = 35.197, transition range for 55 ksi (25.01 to 37.21). F = 1.989443,
-    G = 0.0359686: P = 55000 (1.989443/35.197 - 0.0359686) = 1130.47 psi.
+    G = 0.0359686: P = 55000 (1.989443/35.197 - 0.0359686) = 1130.47 psi,
+    rounds to 1,130 psi (error 0.47 psi, inside the 5 psi half step).
 
 # ===========================================================================
 # Collapse regimes, closed form (one per regime, and the regime name)
@@ -379,8 +409,8 @@ cases:
     type: hand_calculation
     ref: "[B5C3] Formula 7; [M96] p. 2-8 (46.95e6); [OGJ95] elastic basis"
   hand_calculation: >-
-    D/t = 45.662 > 37.21: P = 46.95e6 / (45.662 x 44.662^2) = 46.95e6 /
-    91083.4 = 515.468 psi.
+    D/t = 20/0.438 = 45.662100 > 37.21: P = 46.95e6 / (45.662100 x
+    44.662100^2) = 46.95e6 / 91082.3387 = 515.468 psi.
 
 - id: collapse-elastic-regime-h40-16in-65ppf
   function: digitalmodel.well.tubulars.casing:collapse_pressure
@@ -487,7 +517,7 @@ cases:
     type: hand_calculation
     ref: "[B5C3] Formulas 26, 27"
   hand_calculation: >-
-    B/A = 0.0217276; r = 3(B/A)/(2 + B/A) = 0.0322353;
+    B/A = 0.0217276; r = 3(B/A)/(2 + B/A) = 0.0322412;
     F = 46.95e6 r^3 / (80000 (r - B/A)(1 - r)^2) = 1.997535; G = F B/A = 0.0434017.
 
 - id: factors-fg-j55
@@ -502,7 +532,7 @@ cases:
     type: hand_calculation
     ref: "[B5C3] Formulas 26, 27; confirmed through the published J55 rating [AADE19]"
   hand_calculation: >-
-    B/A = 0.0180797; r = 0.0268733; F = 46.95e6 r^3 / (55000 (r - B/A)(1 - r)^2)
+    B/A = 0.0180797; r = 0.0268766; F = 46.95e6 r^3 / (55000 (r - B/A)(1 - r)^2)
     = 1.989443; G = 0.0359686.
 
 - id: limits-n80
@@ -594,9 +624,12 @@ cases:
   units: {yield_psi: psi, axial_stress_psi: psi, Ypa: psi}
   source:
     type: hand_calculation
-    ref: "[B5C3] Formula 8 applied as written for compression"
+    ref: "[B5C3] Formula 8 evaluated algebraically for compression (extrapolation only)"
   hand_calculation: >-
-    Sa/Yp = -0.25: 0.976281 + 0.125 = 1.101281; Ypa = 88102.50 psi.
+    Sa/Yp = -0.25: 0.976281 + 0.125 = 1.101281; Ypa = 88102.50 psi. Algebraic
+    extrapolation only: [AADE19] restricts its Eq. 3 (Formula 8) to tension,
+    so no source supports 88,102.50 psi as a compression rating; the case
+    scores the module's evaluation of the written formula.
 
 - id: combined-ypa-beyond-limit-refused
   function: digitalmodel.well.tubulars.api_5c3_collapse:axial_stress_equivalent_yield
@@ -683,8 +716,8 @@ cases:
     ref: "Effective tension T_eff = T_wall - p_i A_i + p_o A_o (Sparks)"
   hand_calculation: >-
     A_o = pi/4 x 49 = 38.48451 in2, A_i = pi/4 x 6.276^2 = 30.93540 in2;
-    T_wall = 200000 - (4000 x 38.48451 - 3000 x 30.93540) = 138868.4 lbf;
-    Sa = 138868.4 / 7.54911 = 18395.31 psi.
+    T_wall = 200000 - (4000 x 38.48451 - 3000 x 30.93540) = 138868.16 lbf;
+    Sa = 138868.16 / 7.5491089 = 18395.31 psi.
 
 - id: combined-fluid-column-si
   function: digitalmodel.well.tubulars.api_5c3_collapse:fluid_column_pressure
@@ -740,7 +773,9 @@ cases:
     10020 - 0.883429 x 3000 = 7369.71 psi. With the module's rounded rating
     7030 psi: DF = 7030 / 7369.71 = 0.9539; with the published 7020 psi: 0.9525.
     Tolerance 0.002 covers the rating rounding. The plain difference Po - Pi =
-    7020 psi would give DF 1.001 instead.
+    7020 psi would give DF 1.001 instead. [AADE19] Example 1 also states an
+    axial stress of -3000 psi; this case passes no axial load, and the
+    Formula 9 ratio 7020 / 7369.71 = 0.9525 matches the published 0.953.
 
 - id: design-collapse-internal-pressure-tr5c3-2015
   function: digitalmodel.well.tubulars.casing_design:check_collapse
@@ -763,6 +798,10 @@ cases:
     Collapse at Ypa (factors re-evaluated, D/t = 17.157, plastic) = 6935.54 psi,
     rounded 6940 psi. DF = 6940 / 7020 = 0.98860. Either edition gives a DF
     below 1 for this load; Po - Pi against the unreduced rating gives 1.001.
+    Source scope: this is the zero-axial-load variant, supported by [AADE19]
+    Eqs. 4 and 11 and US 11,982,158 B2 Eq. 9. [AADE19] Example 2 itself uses
+    an axial stress of -3000 psi, so Pi + Sa = 0, there is no reduction and
+    the paper's DF is 1.00; the 0.98860 is not the paper's Example 2 value.
 
 - id: design-collapse-cementing-aade-ex3
   function: digitalmodel.well.tubulars.casing_design:check_collapse
@@ -781,8 +820,10 @@ cases:
     ref: "[AADE19] Example 3: Po - Pi = 2080 - 1105 = 975 psi, SFc = 1130 / 975 = 1.16 (2015 Addendum; Pi + Sa < 0 so no reduction)"
   hand_calculation: >-
     Po = 0.052 x 16 x 2500 = 2080 psi, Pi = 0.052 x 8.5 x 2500 = 1105 psi;
-    load 975 psi; DF = 1130 / 975 = 1.159. The axial stress at the shoe is
-    -9935 psi, so Pi + Sa < 0 and the 2015 Addendum keeps the full rating.
+    load 975 psi; DF = 1130 / 975 = 1.158974. The paper's axial stress at the
+    shoe is -9935 psi, so Pi + Sa < 0 and the 2015 Addendum keeps the full
+    rating. That stress is not an input here: the case passes no axial load
+    and checks the ratio only.
 
 - id: design-tension-buoyed-n80-7in-26ppf
   function: digitalmodel.well.tubulars.casing_design:check_tension
@@ -847,7 +888,7 @@ cases:
     type: hand_calculation
     ref: "Restrained thermal contraction dF = E alpha dT A_s, E = 30e6 psi, alpha = 6.9e-6 /degF"
   hand_calculation: >-
-    E alpha = 207 psi/degF; dF = 207 x 50 x 7.549201 = 78,133.28 lbf.
+    E alpha = 207 psi/degF; dF = 207 x 50 x 7.5491089 = 78,133.28 lbf.
 
 - id: design-max-frac-pressure-equal-gradients
   function: digitalmodel.well.tubulars.casing_design:max_frac_surface_pressure
@@ -1339,7 +1380,7 @@ cases:
   source:
     type: hand_calculation
     ref: "[NIST] 231 in3/gal, 42 gal/bbl"
-  hand_calculation: "pi/4 x 4.276^2 x 12 / 9702 = 14.3605 x 12 / 9702 = 0.0177617 bbl/ft."
+  hand_calculation: "pi/4 x 4.276^2 x 12 / 9702 = 14.36036 x 12 / 9702 = 0.0177617 bbl/ft."
 
 - id: capacity-annulus-si
   function: digitalmodel.well.drilling.rig_calcs:annular_capacity
@@ -1392,7 +1433,7 @@ cases:
     type: hand_calculation
     ref: "Double-acting duplex displacement 2 (pi/4)(2 d^2 - r^2) L E"
   hand_calculation: >-
-    2 x pi/4 x (72 - 6.25) x 16 x 0.9 = 1487.22 in3 = 0.153291 bbl/stk;
+    2 x pi/4 x (72 - 6.25) x 16 x 0.9 = 1487.23 in3 = 0.153291 bbl/stk;
     x 60 x 42 = 386.29 gal/min.
 
 # ===========================================================================

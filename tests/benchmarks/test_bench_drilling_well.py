@@ -15,6 +15,7 @@ import io
 import sys
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -38,6 +39,9 @@ KNOWN_GAPS: dict[str, str] = {
         "#6016: WellboreHydraulics accepts NaN inputs and returns a NaN ECD",
     "access-demand-nan-life-refused":
         "#6020: expected_demand_per_well returns 0 events for a NaN field life",
+    "collapse-7in-29ppf-l80-published":
+        "#6176: collapse_psi gives 7025.598 psi, which rounds to 7,030; the published rating "
+        "is 7,020 psi (the raw formula is checked by collapse-7in-29ppf-l80-formula)",
 }
 
 SOURCE_TYPES = {"textbook", "standard", "published_table", "hand_calculation"}
@@ -119,3 +123,51 @@ def test_raises_accepts_a_subclass():
     case = {"id": "x", "function": "builtins:int", "call": "builtins:int", "args": ["x"],
             "expected": {"raises": "Exception"}, "units": {"raises": "-"}}
     assert run.run_case(case)["passes"]
+
+
+PUBLISHED_COLLAPSE = [c for c in CASES
+                      if c["id"].startswith("collapse-") and c["id"].endswith("-published")]
+
+
+@pytest.mark.parametrize("case", PUBLISHED_COLLAPSE, ids=lambda c: c["id"])
+@pytest.mark.parametrize("step_psi", [-10.0, 10.0])
+def test_published_collapse_rejects_the_neighbouring_rating(case, step_psi):
+    """Ratings are tabulated in 10 psi steps: the next rating up or down must fail."""
+    from unittest.mock import patch
+
+    wrong = case["expected"]["p"] + step_psi
+    with patch("digitalmodel.well.tubulars.casing.Casing.collapse_psi", wrong):
+        assert not run.run_case(case)["passes"]
+
+
+def test_published_collapse_cases_are_checked():
+    assert len(PUBLISHED_COLLAPSE) == 4
+
+
+@pytest.mark.parametrize("value, passes", [
+    (float("nan"), False),
+    (np.int32(6230), True),
+    (np.int32(6240), False),
+    (np.int64(6235), True),   # the half-step boundary is inclusive
+    (np.float32(6235.5), False),
+])
+def test_published_collapse_tolerance_with_unusual_values(value, passes):
+    from unittest.mock import patch
+
+    case = next(c for c in CASES if c["id"] == "collapse-7in-26ppf-p110-published")
+    with patch("digitalmodel.well.tubulars.casing.Casing.collapse_psi", value):
+        assert run.run_case(case)["passes"] is passes
+
+
+def test_published_collapse_case_without_units_is_refused():
+    case = dict(next(c for c in CASES if c["id"] == "collapse-7in-26ppf-p110-published"))
+    case.pop("units")
+    with pytest.raises(ValueError, match="units missing"):
+        run.run_case(case)
+
+
+def test_l80_formula_and_table_are_separate_cases():
+    ids = {c["id"]: c for c in CASES}
+    assert ids["collapse-7in-29ppf-l80-formula"]["expected"]["p"] == 7025.598
+    assert ids["collapse-7in-29ppf-l80-published"]["expected"]["p"] == 7020.0
+    assert "collapse-7in-29ppf-l80-published" in KNOWN_GAPS
