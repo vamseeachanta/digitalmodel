@@ -1,0 +1,1350 @@
+# Naval stability screens benchmark: the stability surfaces that the naval
+# architecture benchmark (benchmarks/naval_architecture, open as a separate
+# pull request) does not call:
+#   floating_platform_stability   GM = KB + I/V - KG, GZ from GM or KN, area
+#                                 under GZ, steady wind heel, criteria table
+#                                 and check_intact_stability
+#   compliance.check_imo_intact   the Part A 2.2 wrapper and its range rules
+#   topside_gz.SectionStability   upright KB, BM, GM and heeled GZ of a section
+#   heeled_hydrostatics           upright rows and heeled KN of a box mesh
+#   curves_of_form                offset_displacement (Simpson's first rule)
+#   inclining_experiment          reduce_inclining (GM, KG and FSC)
+# Run with benchmarks/naval_stability/run.py.
+#
+# One entry per case:
+#   id           unique, prefixed by topic
+#   function     the public function, method or property the case scores
+#   call / instance / args / kwargs   (see run.py)
+#   raises       exception name, for a case whose input must be refused
+#   outputs      output name -> path into the result
+#   expected     output name -> expected value
+#   tolerance    {rel: x} and/or {abs: x}; a key per output overrides
+#   units        unit of every kwarg and expected output ("-" = none)
+#   source       type: standard | textbook | hand_calculation
+#                ref: the publication, by section or equation only
+#                (values only, no text from licensed documents)
+#   hand_calculation   the arithmetic behind the expected value
+#   assumed      true when the value rests on one source only: run, not scored
+#
+# Sources checked for this benchmark (December 2026), values only:
+#   IS    IMO Resolution MSC.267(85), 2008 IS Code, Part A 2.2.1 to 2.2.4
+#         (areas 0.055 m-rad to 30 deg, 0.09 m-rad to 40 deg, 0.03 m-rad
+#         between 30 and 40 deg; GZ 0.2 m at 30 deg or more; maximum GZ at
+#         25 deg or more; GM0 0.15 m) and Part A 2.3.1.2 (steady wind heel
+#         16 deg or 80 % of deck-edge immersion, whichever is less), from the
+#         IMO PDF. Cross-checked with 46 CFR 170.173(b) (GPO CFR 2024: GM
+#         0.15 m, GZ 0.20 m at 30 deg or more, maximum at 25 deg or more,
+#         3.15, 5.15 and 1.72 m-deg, which are 0.0550, 0.0899 and 0.0300
+#         m-rad) and with UK MCA MSIS43 (Intact Stability), the 16 deg and
+#         80 % values.
+#   Hydrostatics and wall-sided GZ: GM = KB + BM - KG, BM = I_T / V and the
+#         wall-sided righting lever GZ = sin(phi) (GM + BM tan^2(phi) / 2),
+#         from TU Delft OCW Offshore Hydromechanics, Floating Stability
+#         (slides 6 to 10), and the University of Rostock, Hydrostatics and
+#         Stability in a Nutshell (eqs. 8 and 12 and the wall-sided KN).
+#         For a box these give KB = T/2 and BM = B^2/(12 T) by I = L B^3/12
+#         and V = L B T.
+#   Inclining: GM = 1 / (displacement x slope of tan(phi) against the
+#         heeling moment), USNA EN400 Principles of Ship Performance (Summer
+#         2020), sec. 3.5.1; KG = KM - GM - FSC, EN400 sec. 3.5.2 and the
+#         Rostock notes (eq. after 12).
+#   Simpson's first rule integrates a quadratic exactly: EN400 sec. 2.8.1.
+#   The offset, box and wedge expected values are exact integrals worked by
+#   hand, so they do not depend on the rule.
+#
+# Tolerances: a closed-form evaluation in double precision gets rel 1e-9; a
+# root find, a polygon approximation or a trapezoid rule gets a tolerance
+# stated with the case.
+
+cases:
+
+# ===========================================================================
+# floating_platform_stability.compute_gm  (GM = KB + I_wp / V - KG)
+# ===========================================================================
+- id: fps-gm-box-barge
+  function: digitalmodel.naval_architecture.floating_platform_stability:compute_gm
+  call: digitalmodel.naval_architecture.floating_platform_stability:compute_gm
+  kwargs: {displacement_t: 10250.0, kg_m: 6.0, kb_m: 2.5, waterplane_area_m2: 2000.0,
+           waterplane_inertia_m4: 66666.66666666667}
+  expected: {gm: 3.166666666666668}
+  units: {displacement_t: t, kg_m: m, kb_m: m, waterplane_area_m2: m2,
+          waterplane_inertia_m4: m4, gm: m}
+  source: {type: textbook, ref: "TU Delft OCW Floating Stability slides 6 and 10 (GM = KB + BM - KG, BM = I_T / V); Rostock Nutshell eq. 12"}
+  hand_calculation: >
+    Box L 100 m, B 20 m, T 5 m in sea water 1.025 t/m3: V = 10250 / 1.025 =
+    10000 m3; I = L B^3 / 12 = 100 x 8000 / 12 = 66666.667 m4; BM = 6.6666667 m;
+    GM = 2.5 + 6.6666667 - 6 = 3.1666667 m.
+
+- id: fps-gm-fresh-water-density
+  function: digitalmodel.naval_architecture.floating_platform_stability:compute_gm
+  call: digitalmodel.naval_architecture.floating_platform_stability:compute_gm
+  kwargs: {displacement_t: 10250.0, kg_m: 6.0, kb_m: 2.5, waterplane_area_m2: 2000.0,
+           gamma_sw: 1.0, waterplane_inertia_m4: 66666.66666666667}
+  expected: {gm: 3.0040650406504064}
+  units: {displacement_t: t, kg_m: m, kb_m: m, waterplane_area_m2: m2, gamma_sw: t/m3,
+          waterplane_inertia_m4: m4, gm: m}
+  source: {type: textbook, ref: "TU Delft OCW Floating Stability slide 10; Rostock Nutshell eq. 12"}
+  hand_calculation: >
+    Same box and KB, density 1.000 t/m3: V = 10250 m3; BM = 66666.667 / 10250 =
+    6.5040650 m; GM = 2.5 + 6.5040650 - 6 = 3.0040650 m (KB held, as the
+    function takes it as an input).
+
+- id: fps-gm-four-column-semisub
+  function: digitalmodel.naval_architecture.floating_platform_stability:compute_gm
+  call: digitalmodel.naval_architecture.floating_platform_stability:compute_gm
+  kwargs: {displacement_t: 40000.0, kg_m: 14.0, kb_m: 10.0, waterplane_area_m2: 314.1592653589793,
+           waterplane_inertia_m4: 198313.0362578557}
+  expected: {gm: 1.0817715541075508}
+  units: {displacement_t: t, kg_m: m, kb_m: m, waterplane_area_m2: m2,
+          waterplane_inertia_m4: m4, gm: m}
+  source: {type: textbook, ref: "TU Delft OCW Floating Stability slide 10 (BM = I_T / V); parallel-axis theorem"}
+  hand_calculation: >
+    Four circular columns D 10 m at 25 m from the heel axis: I = 4 (pi D^4 / 64
+    + pi D^2 / 4 x 25^2) = 4 (490.87 + 49087.39) = 198313.04 m4. V = 40000 / 1.025
+    = 39024.390 m3; BM = 5.0817716 m; GM = 10 + 5.0817716 - 14 = 1.0817716 m.
+
+- id: fps-gm-negative-not-refused
+  function: digitalmodel.naval_architecture.floating_platform_stability:compute_gm
+  call: digitalmodel.naval_architecture.floating_platform_stability:compute_gm
+  kwargs: {displacement_t: 10250.0, kg_m: 10.0, kb_m: 2.5, waterplane_area_m2: 2000.0,
+           waterplane_inertia_m4: 66666.66666666667}
+  expected: {gm: -0.8333333333333321}
+  tolerance: {rel: 1.0e-9}
+  units: {displacement_t: t, kg_m: m, kb_m: m, waterplane_area_m2: m2,
+          waterplane_inertia_m4: m4, gm: m}
+  source: {type: textbook, ref: "TU Delft OCW Floating Stability slide 6 (G above M: negative GM)"}
+  hand_calculation: >
+    Same box with KG 10 m: GM = 2.5 + 6.6666667 - 10 = -0.8333333 m. An
+    unstable condition is a result, not an input error.
+
+- id: fps-gm-numpy-int-inputs
+  function: digitalmodel.naval_architecture.floating_platform_stability:compute_gm
+  call: digitalmodel.naval_architecture.floating_platform_stability:compute_gm
+  kwargs:
+    displacement_t: {new: "numpy:int64", args: [1025]}
+    kg_m: {new: "numpy:int64", args: [1]}
+    kb_m: {new: "numpy:int32", args: [1]}
+    waterplane_area_m2: {new: "numpy:int64", args: [200]}
+    waterplane_inertia_m4: {new: "numpy:int64", args: [1000]}
+  expected: {gm: 1.0}
+  units: {displacement_t: t, kg_m: m, kb_m: m, waterplane_area_m2: m2,
+          waterplane_inertia_m4: m4, gm: m}
+  source: {type: hand_calculation, ref: "GM = KB + I / V - KG with numpy.int64 and numpy.int32 inputs"}
+  hand_calculation: >
+    V = 1025 / 1.025 = 1000 m3; BM = 1000 / 1000 = 1 m; GM = 1 + 1 - 1 = 1 m.
+
+- id: fps-gm-inertia-missing-refused
+  function: digitalmodel.naval_architecture.floating_platform_stability:compute_gm
+  call: digitalmodel.naval_architecture.floating_platform_stability:compute_gm
+  kwargs: {displacement_t: 10250.0, kg_m: 6.0, kb_m: 2.5, waterplane_area_m2: 2000.0}
+  raises: ValueError
+  expected: {raises: ValueError}
+  units: {displacement_t: t, kg_m: m, kb_m: m, waterplane_area_m2: m2, raises: "-"}
+  source: {type: textbook, ref: "BM = I_T / V (TU Delft slide 10): the area alone does not define BM"}
+  hand_calculation: No waterplane inertia, so BM is undefined; the call must be refused.
+
+- id: fps-gm-nan-kg-refused
+  function: digitalmodel.naval_architecture.floating_platform_stability:compute_gm
+  call: digitalmodel.naval_architecture.floating_platform_stability:compute_gm
+  kwargs: {displacement_t: 10250.0, kg_m: .nan, kb_m: 2.5, waterplane_area_m2: 2000.0,
+           waterplane_inertia_m4: 66666.66666666667}
+  raises: ValueError
+  expected: {raises: ValueError}
+  units: {displacement_t: t, kg_m: m, kb_m: m, waterplane_area_m2: m2,
+          waterplane_inertia_m4: m4, raises: "-"}
+  source: {type: hand_calculation, ref: "NaN KG has no GM"}
+  hand_calculation: GM = KB + BM - NaN is NaN; the input must be refused.
+
+- id: fps-gm-zero-displacement-refused
+  function: digitalmodel.naval_architecture.floating_platform_stability:compute_gm
+  call: digitalmodel.naval_architecture.floating_platform_stability:compute_gm
+  kwargs: {displacement_t: 0.0, kg_m: 6.0, kb_m: 2.5, waterplane_area_m2: 2000.0,
+           waterplane_inertia_m4: 66666.66666666667}
+  raises: ValueError
+  expected: {raises: ValueError}
+  units: {displacement_t: t, kg_m: m, kb_m: m, waterplane_area_m2: m2,
+          waterplane_inertia_m4: m4, raises: "-"}
+  source: {type: hand_calculation, ref: "BM = I / V with V = 0"}
+  hand_calculation: V = 0 gives BM = I / 0; the input must be refused.
+
+# ===========================================================================
+# floating_platform_stability.compute_gz_curve
+# ===========================================================================
+- id: fps-gz-small-angle-5deg
+  function: digitalmodel.naval_architecture.floating_platform_stability:compute_gz_curve
+  call: digitalmodel.naval_architecture.floating_platform_stability:compute_gz_curve
+  kwargs: {gm_m: 1.5, heel_angles_deg: [5.0]}
+  outputs: {gz: "0.1"}
+  expected: {gz: 0.13073361412148726}
+  units: {gm_m: m, heel_angles_deg: deg, gz: m}
+  source: {type: textbook, ref: "TU Delft OCW Floating Stability slide 11 (initial stability GZ = GM sin phi); Rostock Nutshell eq. 8"}
+  hand_calculation: GZ = 1.5 x sin 5 deg = 1.5 x 0.08715574 = 0.1307336 m.
+
+- id: fps-gz-zero-heel
+  function: digitalmodel.naval_architecture.floating_platform_stability:compute_gz_curve
+  call: digitalmodel.naval_architecture.floating_platform_stability:compute_gz_curve
+  kwargs: {gm_m: 1.5, heel_angles_deg: [0.0]}
+  outputs: {gz: "0.1"}
+  expected: {gz: 0.0}
+  tolerance: {abs: 1.0e-15}
+  units: {gm_m: m, heel_angles_deg: deg, gz: m}
+  source: {type: textbook, ref: "GZ = GM sin phi at phi = 0"}
+  hand_calculation: GZ = 1.5 x sin 0 = 0.
+
+- id: fps-gz-cross-curves-interpolated
+  function: digitalmodel.naval_architecture.floating_platform_stability:compute_gz_curve
+  call: digitalmodel.naval_architecture.floating_platform_stability:compute_gz_curve
+  kwargs: {gm_m: 1.0, heel_angles_deg: [12.5], kg_m: 5.0, kn_values: [0.0, 0.9, 1.8, 2.6]}
+  outputs: {gz: "0.1"}
+  expected: {gz: 1.1178019303094857}
+  units: {gm_m: m, heel_angles_deg: deg, kg_m: m, kn_values: m, gz: m}
+  source: {type: textbook, ref: "Rostock Nutshell (GZ = KN - KG sin phi); linear interpolation of the KN table"}
+  hand_calculation: >
+    KN at 0, 5, 10, 15 deg (default grid). At 12.5 deg KN = 1.8 + 0.5 x (2.6 -
+    1.8) = 2.2 m; GZ = 2.2 - 5 x sin 12.5 deg = 2.2 - 1.0821981 = 1.1178019 m.
+
+- id: fps-gz-kn-without-kg-refused
+  function: digitalmodel.naval_architecture.floating_platform_stability:compute_gz_curve
+  call: digitalmodel.naval_architecture.floating_platform_stability:compute_gz_curve
+  kwargs: {gm_m: 1.0, heel_angles_deg: [10.0], kn_values: [0.0, 0.9, 1.8]}
+  raises: ValueError
+  expected: {raises: ValueError}
+  units: {gm_m: m, heel_angles_deg: deg, kn_values: m, raises: "-"}
+  source: {type: textbook, ref: "GZ = KN - KG sin phi needs KG"}
+  hand_calculation: KN without KG does not define GZ; the call must be refused.
+
+- id: fps-gz-heel-outside-kn-table-refused
+  function: digitalmodel.naval_architecture.floating_platform_stability:compute_gz_curve
+  call: digitalmodel.naval_architecture.floating_platform_stability:compute_gz_curve
+  kwargs: {gm_m: 1.0, heel_angles_deg: [20.0], kg_m: 5.0, kn_values: [0.0, 0.9, 1.8]}
+  raises: ValueError
+  expected: {raises: ValueError}
+  units: {gm_m: m, heel_angles_deg: deg, kg_m: m, kn_values: m, raises: "-"}
+  source: {type: hand_calculation, ref: "KN table covers 0 to 10 deg"}
+  hand_calculation: 20 deg is outside the 0 to 10 deg table; no extrapolation.
+
+- id: fps-gz-nan-heel-refused
+  function: digitalmodel.naval_architecture.floating_platform_stability:compute_gz_curve
+  call: digitalmodel.naval_architecture.floating_platform_stability:compute_gz_curve
+  kwargs: {gm_m: 1.0, heel_angles_deg: [.nan]}
+  raises: ValueError
+  expected: {raises: ValueError}
+  units: {gm_m: m, heel_angles_deg: deg, raises: "-"}
+  source: {type: hand_calculation, ref: "NaN heel"}
+  hand_calculation: sin(NaN) is NaN; the input must be refused.
+
+- id: fps-gz-kg-without-kn-refused
+  function: digitalmodel.naval_architecture.floating_platform_stability:compute_gz_curve
+  call: digitalmodel.naval_architecture.floating_platform_stability:compute_gz_curve
+  kwargs: {gm_m: 1.0, heel_angles_deg: [10.0], kg_m: 5.0}
+  raises: ValueError
+  expected: {raises: ValueError}
+  units: {gm_m: m, heel_angles_deg: deg, kg_m: m, raises: "-"}
+  source: {type: hand_calculation, ref: "GZ = GM sin phi does not use KG"}
+  hand_calculation: A KG given to the GM method would be ignored; the call is refused.
+
+# ===========================================================================
+# floating_platform_stability.compute_area_under_gz  (m-rad)
+# ===========================================================================
+- id: fps-area-linear-0-30
+  function: digitalmodel.naval_architecture.floating_platform_stability:compute_area_under_gz
+  call: digitalmodel.naval_architecture.floating_platform_stability:compute_area_under_gz
+  kwargs: {gz_curve: [[0.0, 0.0], [30.0, 0.3]], angle_start: 0.0, angle_end: 30.0}
+  expected: {area: 0.07853981633974481}
+  units: {gz_curve: "deg, m", angle_start: deg, angle_end: deg, area: m-rad}
+  source: {type: standard, ref: "IMO MSC.267(85) Part A 2.2.1 (areas in metre-radians); triangle area"}
+  hand_calculation: Triangle 0.5 x 0.3 m x (30 deg = 0.5235988 rad) = 0.0785398 m-rad.
+
+- id: fps-area-flat-30-40
+  function: digitalmodel.naval_architecture.floating_platform_stability:compute_area_under_gz
+  call: digitalmodel.naval_architecture.floating_platform_stability:compute_area_under_gz
+  kwargs: {gz_curve: [[0.0, 0.0], [30.0, 0.3], [40.0, 0.3]], angle_start: 30.0, angle_end: 40.0}
+  expected: {area: 0.05235987755982988}
+  units: {gz_curve: "deg, m", angle_start: deg, angle_end: deg, area: m-rad}
+  source: {type: standard, ref: "IMO MSC.267(85) Part A 2.2.1 (30 to 40 deg area); rectangle"}
+  hand_calculation: Rectangle 0.3 m x (10 deg = 0.1745329 rad) = 0.0523599 m-rad.
+
+- id: fps-area-sine-curve-1deg
+  function: digitalmodel.naval_architecture.floating_platform_stability:compute_area_under_gz
+  call: digitalmodel.naval_architecture.floating_platform_stability:compute_area_under_gz
+  kwargs:
+    gz_curve: {new: "digitalmodel.naval_architecture.floating_platform_stability:compute_gz_curve",
+               kwargs: {gm_m: 1.0, heel_angles_deg: {linspace: [0, 30, 31]}}}
+    angle_start: 0.0
+    angle_end: 30.0
+  expected: {area: 0.1339745962155613}
+  tolerance: {rel: 1.0e-4}
+  units: {gz_curve: "deg, m", angle_start: deg, angle_end: deg, area: m-rad}
+  source: {type: hand_calculation, ref: "integral of GM sin(phi) d phi = GM (1 - cos phi)"}
+  hand_calculation: >
+    GZ = sin phi sampled every 1 deg; exact area 1 - cos 30 deg = 0.1339746
+    m-rad. The trapezoid rule on 1 deg steps is low by about h^2 / 12 = 2.5e-5
+    relative, inside rel 1e-4.
+
+- id: fps-area-decreasing-angles-refused
+  function: digitalmodel.naval_architecture.floating_platform_stability:compute_area_under_gz
+  call: digitalmodel.naval_architecture.floating_platform_stability:compute_area_under_gz
+  kwargs: {gz_curve: [[0.0, 0.0], [20.0, 0.3], [10.0, 0.2]], angle_start: 0.0, angle_end: 30.0}
+  raises: ValueError
+  expected: {raises: ValueError}
+  units: {gz_curve: "deg, m", angle_start: deg, angle_end: deg, raises: "-"}
+  source: {type: hand_calculation, ref: "a GZ curve needs increasing heel"}
+  hand_calculation: Heel goes back from 20 to 10 deg; the curve must be refused.
+
+# ===========================================================================
+# floating_platform_stability.compute_wind_heel
+#   W g GM sin(phi) = P A l   (P in kPa, A in m2, l in m, W in t, g 9.81)
+# ===========================================================================
+- id: fps-wind-heel-typical
+  function: digitalmodel.naval_architecture.floating_platform_stability:compute_wind_heel
+  call: digitalmodel.naval_architecture.floating_platform_stability:compute_wind_heel
+  kwargs: {wind_pressure_kpa: 0.504, projected_area_m2: 1500.0, heeling_arm_m: 8.0,
+           displacement_t: 12000.0, gm_m: 1.2}
+  outputs: {heel: heel_angle_deg, passing: passing}
+  expected: {heel: 2.45378033184259, passing: true}
+  units: {wind_pressure_kpa: kPa, projected_area_m2: m2, heeling_arm_m: m, displacement_t: t,
+          gm_m: m, heel: deg, passing: "-"}
+  source: {type: standard, ref: "IMO MSC.267(85) Part A 2.3.2 (P = 504 Pa) and 2.3.1.2 (16 deg); MCA MSIS43 (16 deg); equilibrium GM sin phi = lever"}
+  hand_calculation: >
+    M = 504 x 1500 x 8 = 6.048e6 N m; W g GM = 12000 x 1000 x 9.81 x 1.2 =
+    1.41264e8 N m; sin phi = 0.0428135; phi = 2.4537803 deg, under 16 deg.
+
+- id: fps-wind-heel-zero-pressure
+  function: digitalmodel.naval_architecture.floating_platform_stability:compute_wind_heel
+  call: digitalmodel.naval_architecture.floating_platform_stability:compute_wind_heel
+  kwargs: {wind_pressure_kpa: 0.0, projected_area_m2: 1500.0, heeling_arm_m: 8.0,
+           displacement_t: 12000.0, gm_m: 1.2}
+  outputs: {heel: heel_angle_deg, passing: passing}
+  expected: {heel: 0.0, passing: true}
+  tolerance: {abs: 1.0e-15}
+  units: {wind_pressure_kpa: kPa, projected_area_m2: m2, heeling_arm_m: m, displacement_t: t,
+          gm_m: m, heel: deg, passing: "-"}
+  source: {type: hand_calculation, ref: "no wind moment"}
+  hand_calculation: M = 0 gives sin phi = 0 and phi = 0.
+
+- id: fps-wind-heel-at-16deg-limit
+  function: digitalmodel.naval_architecture.floating_platform_stability:compute_wind_heel
+  call: digitalmodel.naval_architecture.floating_platform_stability:compute_wind_heel
+  kwargs: {wind_pressure_kpa: 1.0, projected_area_m2: 1000.0, heeling_arm_m: 27.040024605647616,
+           displacement_t: 10000.0, gm_m: 1.0}
+  outputs: {heel: heel_angle_deg, passing: passing}
+  expected: {heel: 16.0, passing: true}
+  units: {wind_pressure_kpa: kPa, projected_area_m2: m2, heeling_arm_m: m, displacement_t: t,
+          gm_m: m, heel: deg, passing: "-"}
+  source: {type: standard, ref: "IMO MSC.267(85) Part A 2.3.1.2 (steady wind heel not to exceed 16 deg); MCA MSIS43"}
+  hand_calculation: >
+    l = W g GM sin 16 / (P A) = 9.81e7 x 0.2756374 / 1.0e6 = 27.040025 m gives
+    sin phi = sin 16 deg, so phi = 16 deg, at the limit: passes.
+
+- id: fps-wind-heel-just-over-16deg
+  function: digitalmodel.naval_architecture.floating_platform_stability:compute_wind_heel
+  call: digitalmodel.naval_architecture.floating_platform_stability:compute_wind_heel
+  kwargs: {wind_pressure_kpa: 1.0, projected_area_m2: 1000.0, heeling_arm_m: 27.067064630253264,
+           displacement_t: 10000.0, gm_m: 1.0}
+  outputs: {heel: heel_angle_deg, passing: passing}
+  expected: {heel: 16.016429976112047, passing: false}
+  units: {wind_pressure_kpa: kPa, projected_area_m2: m2, heeling_arm_m: m, displacement_t: t,
+          gm_m: m, heel: deg, passing: "-"}
+  source: {type: standard, ref: "IMO MSC.267(85) Part A 2.3.1.2; MCA MSIS43"}
+  hand_calculation: >
+    Lever 0.1 % above the 16 deg case: sin phi = 1.001 x 0.2756374 = 0.2759130;
+    phi = 16.01643 deg, over 16 deg: fails.
+
+- id: fps-wind-heel-no-equilibrium
+  function: digitalmodel.naval_architecture.floating_platform_stability:compute_wind_heel
+  call: digitalmodel.naval_architecture.floating_platform_stability:compute_wind_heel
+  kwargs: {wind_pressure_kpa: 1.0, projected_area_m2: 1000.0, heeling_arm_m: 200.0,
+           displacement_t: 10000.0, gm_m: 1.0}
+  outputs: {heel: heel_angle_deg, passing: passing}
+  expected: {heel: 90.0, passing: false}
+  units: {wind_pressure_kpa: kPa, projected_area_m2: m2, heeling_arm_m: m, displacement_t: t,
+          gm_m: m, heel: deg, passing: "-"}
+  source: {type: hand_calculation, ref: "heeling moment above W g GM"}
+  hand_calculation: >
+    M = 2.0e8 N m > W g GM = 9.81e7 N m: sin phi would be 2.04, so there is no
+    equilibrium; the function reports 90 deg and a fail.
+
+- id: fps-wind-heel-numpy-int
+  function: digitalmodel.naval_architecture.floating_platform_stability:compute_wind_heel
+  call: digitalmodel.naval_architecture.floating_platform_stability:compute_wind_heel
+  kwargs:
+    wind_pressure_kpa: {new: "numpy:int64", args: [1]}
+    projected_area_m2: {new: "numpy:int64", args: [1000]}
+    heeling_arm_m: {new: "numpy:int32", args: [10]}
+    displacement_t: {new: "numpy:int64", args: [10000]}
+    gm_m: {new: "numpy:int64", args: [2]}
+  outputs: {heel: heel_angle_deg, passing: passing}
+  expected: {heel: 2.9215400360648687, passing: true}
+  units: {wind_pressure_kpa: kPa, projected_area_m2: m2, heeling_arm_m: m, displacement_t: t,
+          gm_m: m, heel: deg, passing: "-"}
+  source: {type: hand_calculation, ref: "equilibrium GM sin phi = lever, numpy integer inputs"}
+  hand_calculation: sin phi = 1e3 x 1000 x 10 / (1e7 x 9.81 x 2) = 0.0509684; phi = 2.92154 deg.
+
+- id: fps-wind-heel-negative-pressure-refused
+  function: digitalmodel.naval_architecture.floating_platform_stability:compute_wind_heel
+  call: digitalmodel.naval_architecture.floating_platform_stability:compute_wind_heel
+  kwargs: {wind_pressure_kpa: -0.504, projected_area_m2: 1500.0, heeling_arm_m: 8.0,
+           displacement_t: 12000.0, gm_m: 1.2}
+  raises: ValueError
+  expected: {raises: ValueError}
+  units: {wind_pressure_kpa: kPa, projected_area_m2: m2, heeling_arm_m: m, displacement_t: t,
+          gm_m: m, raises: "-"}
+  source: {type: hand_calculation, ref: "a negative pressure gives a negative heel that would pass"}
+  hand_calculation: Negative wind pressure is not a load; it must be refused.
+
+- id: fps-wind-heel-nan-gm-refused
+  function: digitalmodel.naval_architecture.floating_platform_stability:compute_wind_heel
+  call: digitalmodel.naval_architecture.floating_platform_stability:compute_wind_heel
+  kwargs: {wind_pressure_kpa: 0.504, projected_area_m2: 1500.0, heeling_arm_m: 8.0,
+           displacement_t: 12000.0, gm_m: .nan}
+  raises: ValueError
+  expected: {raises: ValueError}
+  units: {wind_pressure_kpa: kPa, projected_area_m2: m2, heeling_arm_m: m, displacement_t: t,
+          gm_m: m, raises: "-"}
+  source: {type: hand_calculation, ref: "NaN GM"}
+  hand_calculation: sin phi = M / (W g NaN) is NaN; the input must be refused.
+
+- id: fps-wind-heel-zero-gm-refused
+  function: digitalmodel.naval_architecture.floating_platform_stability:compute_wind_heel
+  call: digitalmodel.naval_architecture.floating_platform_stability:compute_wind_heel
+  kwargs: {wind_pressure_kpa: 0.504, projected_area_m2: 1500.0, heeling_arm_m: 8.0,
+           displacement_t: 12000.0, gm_m: 0.0}
+  raises: ValueError
+  expected: {raises: ValueError}
+  units: {wind_pressure_kpa: kPa, projected_area_m2: m2, heeling_arm_m: m, displacement_t: t,
+          gm_m: m, raises: "-"}
+  source: {type: hand_calculation, ref: "GM = 0 has no small-angle righting moment"}
+  hand_calculation: sin phi = M / 0; the input must be refused.
+
+# ===========================================================================
+# floating_platform_stability criteria and check_intact_stability
+# ===========================================================================
+- id: fps-criteria-barge-is-code-values
+  function: digitalmodel.naval_architecture.floating_platform_stability:STABILITY_CRITERIA
+  call: digitalmodel.naval_architecture.floating_platform_stability:STABILITY_CRITERIA.get
+  args: [{const: "digitalmodel.naval_architecture.floating_platform_stability:PlatformType.BARGE"}]
+  outputs: {gm: min_gm_m, gz30: min_gz_at_30deg, area30: min_area_0_to_30, area40: min_area_0_to_40,
+            angle_max: min_angle_max_gz}
+  expected: {gm: 0.15, gz30: 0.2, area30: 0.055, area40: 0.09, angle_max: 25.0}
+  units: {gm: m, gz30: m, area30: m-rad, area40: m-rad, angle_max: deg}
+  source: {type: standard, ref: "IMO MSC.267(85) Part A 2.2.1 to 2.2.4; 46 CFR 170.173(b)(1) to (5)"}
+  hand_calculation: >
+    IS Code: GM0 0.15 m, GZ 0.2 m at 30 deg or more, 0.055 m-rad to 30 deg,
+    0.09 m-rad to 40 deg, maximum GZ at 25 deg or more. 46 CFR 170.173(b):
+    0.15 m, 0.20 m, 3.15 m-deg (0.0550 m-rad), 5.15 m-deg (0.0899 m-rad), 25 deg.
+
+- id: fps-criteria-fpso-is-code-values
+  function: digitalmodel.naval_architecture.floating_platform_stability:STABILITY_CRITERIA
+  call: digitalmodel.naval_architecture.floating_platform_stability:STABILITY_CRITERIA.get
+  args: [{const: "digitalmodel.naval_architecture.floating_platform_stability:PlatformType.FPSO"}]
+  outputs: {gm: min_gm_m, gz30: min_gz_at_30deg, area30: min_area_0_to_30, area40: min_area_0_to_40,
+            angle_max: min_angle_max_gz}
+  expected: {gm: 0.15, gz30: 0.2, area30: 0.055, area40: 0.09, angle_max: 25.0}
+  units: {gm: m, gz30: m, area30: m-rad, area40: m-rad, angle_max: deg}
+  source: {type: standard, ref: "IMO MSC.267(85) Part A 2.2.1 to 2.2.4; 46 CFR 170.173(b)(1) to (5)"}
+  hand_calculation: Same Part A 2.2 values as the barge row (a ship-shaped FPSO).
+
+- id: fps-intact-barge-sine-curve-passes
+  function: digitalmodel.naval_architecture.floating_platform_stability:check_intact_stability
+  call: digitalmodel.naval_architecture.floating_platform_stability:check_intact_stability
+  kwargs:
+    platform_type: barge
+    gm_m: 1.0
+    gz_curve: &sine60
+      [[0, 0.0], [5, 0.087155742748], [10, 0.173648177667], [15, 0.258819045103],
+       [20, 0.342020143326], [25, 0.422618261741], [30, 0.5], [35, 0.573576436351],
+       [40, 0.642787609687], [45, 0.707106781187], [50, 0.766044443119],
+       [55, 0.819152044289], [60, 0.866025403784]]
+    wind_result: &wind_small
+      {new: "digitalmodel.naval_architecture.floating_platform_stability:compute_wind_heel",
+       kwargs: {wind_pressure_kpa: 0.504, projected_area_m2: 100.0, heeling_arm_m: 5.0,
+                displacement_t: 1000.0, gm_m: 1.0}}
+  outputs: {intact: intact, gz30: gz_at_30deg, area30: area_0_to_30, area40: area_0_to_40,
+            max_gz: max_gz_m, heel_max: heel_at_max_gz}
+  expected: {intact: true, gz30: 0.5, area30: 0.1339745962155613, area40: 0.233955556881022,
+             max_gz: 0.866025403784, heel_max: 60.0}
+  tolerance: {rel: 1.0e-9, area30: {rel: 1.0e-3}, area40: {rel: 1.0e-3}}
+  units: {platform_type: "-", gm_m: m, gz_curve: "deg, m", wind_result: "-", intact: "-",
+          gz30: m, area30: m-rad, area40: m-rad, max_gz: m, heel_max: deg}
+  source: {type: standard, ref: "IMO MSC.267(85) Part A 2.2; 46 CFR 170.173(b); areas GM (1 - cos phi)"}
+  hand_calculation: >
+    GZ = sin phi every 5 deg to 60 deg. Exact areas 1 - cos 30 = 0.1340 and
+    1 - cos 40 = 0.2340 m-rad; the 5 deg trapezoid is low by 6.3e-4 relative
+    (tolerance 1e-3). Area 30-40 = 0.1000 m-rad, GZ30 0.5 m, maximum at 60 deg,
+    GM 1.0 m, steady wind heel 1.47 deg: every criterion is met.
+
+- id: fps-intact-barge-area-30-40-below-0p03
+  function: digitalmodel.naval_architecture.floating_platform_stability:check_intact_stability
+  call: digitalmodel.naval_architecture.floating_platform_stability:check_intact_stability
+  kwargs:
+    platform_type: barge
+    gm_m: 0.8
+    gz_curve: &deficit
+      [[0, 0.0], [10, 0.15], [20, 0.30], [25, 0.36], [30, 0.30], [35, 0.05], [40, 0.0]]
+    wind_result: *wind_small
+  outputs: {intact: intact, area30: area_0_to_30, area40: area_0_to_40}
+  expected: {intact: false, area30: 0.10995574287564276, area40: 0.12740903539558607}
+  units: {platform_type: "-", gm_m: m, gz_curve: "deg, m", wind_result: "-", intact: "-",
+          area30: m-rad, area40: m-rad}
+  source: {type: standard, ref: "IMO MSC.267(85) Part A 2.2.1 (0.03 m-rad between 30 and 40 deg); 46 CFR 170.173(b)(6) (1.72 m-deg)"}
+  hand_calculation: >
+    Trapezoids in m-deg: 0-10 0.75, 10-20 2.25, 20-25 1.65, 25-30 1.65 (sum 6.3
+    m-deg = 0.10996 m-rad >= 0.055); 30-35 0.875, 35-40 0.125 (1.0 m-deg =
+    0.01745 m-rad); 0-40 7.3 m-deg = 0.12741 m-rad >= 0.09. GZ30 0.30 m >= 0.2,
+    maximum 0.36 m at 25 deg, GM 0.8 m. The 30-40 deg area 0.01745 m-rad is
+    below 0.03 m-rad, so the curve fails Part A 2.2.1: intact must be false.
+
+- id: fps-intact-barge-gz30-below-0p2
+  function: digitalmodel.naval_architecture.floating_platform_stability:check_intact_stability
+  call: digitalmodel.naval_architecture.floating_platform_stability:check_intact_stability
+  kwargs:
+    platform_type: barge
+    gm_m: 1.0
+    gz_curve:
+      [[0, 0.0], [10, 0.25], [20, 0.33], [25, 0.34], [30, 0.19], [40, 0.17]]
+    wind_result: *wind_small
+  outputs: {intact: intact, gz30: gz_at_30deg, area30: area_0_to_30, area40: area_0_to_40}
+  expected: {intact: false, gz30: 0.19, area30: 0.12479104151759457, area40: 0.1562069680534925}
+  units: {platform_type: "-", gm_m: m, gz_curve: "deg, m", wind_result: "-", intact: "-", gz30: m,
+          area30: m-rad, area40: m-rad}
+  source: {type: standard, ref: "IMO MSC.267(85) Part A 2.2.2; 46 CFR 170.173(b)(2)"}
+  hand_calculation: >
+    Trapezoids in m-deg: 1.25 + 2.9 + 1.675 + 1.325 = 7.15 (0.12479 m-rad) to 30
+    deg, 30-40 deg 1.8 (0.03142 m-rad), 8.95 (0.15621 m-rad) to 40 deg; maximum
+    0.34 m at 25 deg; GM 1.0 m. Only GZ30 = 0.19 m < 0.2 m fails, so the curve
+    fails.
+
+- id: fps-intact-barge-max-gz-at-20deg
+  function: digitalmodel.naval_architecture.floating_platform_stability:check_intact_stability
+  call: digitalmodel.naval_architecture.floating_platform_stability:check_intact_stability
+  kwargs:
+    platform_type: barge
+    gm_m: 1.5
+    gz_curve: [[0, 0.0], [10, 0.3], [20, 0.5], [30, 0.45], [40, 0.3]]
+    wind_result: *wind_small
+  outputs: {intact: intact, heel_max: heel_at_max_gz, area30: area_0_to_30, area40: area_0_to_40}
+  expected: {intact: false, heel_max: 20.0, area30: 0.17889624832941878, area40: 0.24434609527920614}
+  units: {platform_type: "-", gm_m: m, gz_curve: "deg, m", wind_result: "-", intact: "-",
+          heel_max: deg, area30: m-rad, area40: m-rad}
+  source: {type: standard, ref: "IMO MSC.267(85) Part A 2.2.3; 46 CFR 170.173(b)(3)"}
+  hand_calculation: >
+    Areas 1.5 + 4.0 + 4.75 = 10.25 m-deg = 0.17890 m-rad to 30 deg and 14.0
+    m-deg = 0.24435 m-rad to 40 deg; maximum GZ at 20 deg < 25 deg: fails.
+
+- id: fps-intact-record-ends-at-30deg
+  function: digitalmodel.naval_architecture.floating_platform_stability:check_intact_stability
+  call: digitalmodel.naval_architecture.floating_platform_stability:check_intact_stability
+  kwargs:
+    platform_type: barge
+    gm_m: 1.0
+    gz_curve: [[0, 0.0], [10, 0.173648177667], [20, 0.342020143326], [30, 0.5]]
+    wind_result: *wind_small
+  outputs: {intact: intact}
+  expected: {intact: false}
+  units: {platform_type: "-", gm_m: m, gz_curve: "deg, m", wind_result: "-", intact: "-"}
+  source: {type: standard, ref: "IMO MSC.267(85) Part A 2.2.1 (area to 40 deg)"}
+  hand_calculation: A record ending at 30 deg cannot show the 0-40 or 30-40 deg areas, so it cannot pass.
+
+- id: fps-intact-gm-at-0p15-limit
+  function: digitalmodel.naval_architecture.floating_platform_stability:check_intact_stability
+  call: digitalmodel.naval_architecture.floating_platform_stability:check_intact_stability
+  kwargs: {platform_type: barge, gm_m: 0.15, gz_curve: *sine60, wind_result: *wind_small}
+  outputs: {intact: intact}
+  expected: {intact: true}
+  units: {platform_type: "-", gm_m: m, gz_curve: "deg, m", wind_result: "-", intact: "-"}
+  source: {type: standard, ref: "IMO MSC.267(85) Part A 2.2.4 (not less than 0.15 m); 46 CFR 170.173(b)(1)"}
+  hand_calculation: GM exactly 0.15 m meets "not less than 0.15 m"; the curve meets the rest.
+
+- id: fps-intact-gm-below-0p15
+  function: digitalmodel.naval_architecture.floating_platform_stability:check_intact_stability
+  call: digitalmodel.naval_architecture.floating_platform_stability:check_intact_stability
+  kwargs: {platform_type: barge, gm_m: 0.1499, gz_curve: *sine60, wind_result: *wind_small}
+  outputs: {intact: intact}
+  expected: {intact: false}
+  units: {platform_type: "-", gm_m: m, gz_curve: "deg, m", wind_result: "-", intact: "-"}
+  source: {type: standard, ref: "IMO MSC.267(85) Part A 2.2.4; 46 CFR 170.173(b)(1)"}
+  hand_calculation: GM 0.1499 m < 0.15 m fails, whatever the curve.
+
+- id: fps-intact-wind-heel-over-16deg
+  function: digitalmodel.naval_architecture.floating_platform_stability:check_intact_stability
+  call: digitalmodel.naval_architecture.floating_platform_stability:check_intact_stability
+  kwargs:
+    platform_type: barge
+    gm_m: 1.0
+    gz_curve: *sine60
+    wind_result:
+      {new: "digitalmodel.naval_architecture.floating_platform_stability:compute_wind_heel",
+       kwargs: {wind_pressure_kpa: 1.0, projected_area_m2: 1000.0, heeling_arm_m: 35.0,
+                displacement_t: 10000.0, gm_m: 1.0}}
+  outputs: {intact: intact, wind_ok: wind_criterion_ok}
+  expected: {intact: false, wind_ok: false}
+  units: {platform_type: "-", gm_m: m, gz_curve: "deg, m", wind_result: "-", intact: "-", wind_ok: "-"}
+  source: {type: standard, ref: "IMO MSC.267(85) Part A 2.3.1.2; MCA MSIS43"}
+  hand_calculation: sin phi = 3.5e7 / 9.81e7 = 0.356779; phi = 20.90 deg > 16 deg, so the screen fails.
+
+- id: fps-intact-platform-type-upper-case
+  function: digitalmodel.naval_architecture.floating_platform_stability:check_intact_stability
+  call: digitalmodel.naval_architecture.floating_platform_stability:check_intact_stability
+  kwargs: {platform_type: BARGE, gm_m: 1.0, gz_curve: *sine60, wind_result: *wind_small}
+  outputs: {intact: intact}
+  expected: {intact: true}
+  units: {platform_type: "-", gm_m: m, gz_curve: "deg, m", wind_result: "-", intact: "-"}
+  source: {type: hand_calculation, ref: "same as fps-intact-barge-sine-curve-passes"}
+  hand_calculation: The type label is read case-insensitively; same result as the lower-case case.
+
+- id: fps-intact-unknown-platform-refused
+  function: digitalmodel.naval_architecture.floating_platform_stability:check_intact_stability
+  call: digitalmodel.naval_architecture.floating_platform_stability:check_intact_stability
+  kwargs: {platform_type: ship, gm_m: 1.0, gz_curve: *sine60, wind_result: *wind_small}
+  raises: ValueError
+  expected: {raises: ValueError}
+  units: {platform_type: "-", gm_m: m, gz_curve: "deg, m", wind_result: "-", raises: "-"}
+  source: {type: hand_calculation, ref: "no criteria row for 'ship'"}
+  hand_calculation: No criteria row exists for the label, so no screen can be applied.
+
+- id: fps-intact-nan-gz-refused
+  function: digitalmodel.naval_architecture.floating_platform_stability:check_intact_stability
+  call: digitalmodel.naval_architecture.floating_platform_stability:check_intact_stability
+  kwargs:
+    platform_type: barge
+    gm_m: 1.0
+    gz_curve: [[0, 0.0], [10, 0.17], [20, .nan], [30, 0.5], [40, 0.64]]
+    wind_result: *wind_small
+  raises: ValueError
+  expected: {raises: ValueError}
+  units: {platform_type: "-", gm_m: m, gz_curve: "deg, m", wind_result: "-", raises: "-"}
+  source: {type: hand_calculation, ref: "NaN GZ"}
+  hand_calculation: An area through a NaN ordinate is NaN; the curve must be refused.
+
+# ===========================================================================
+# compliance.check_imo_intact  (Part A 2.2 wrapper)
+# ===========================================================================
+- id: compliance-imo-intact-sine-curve-pass
+  function: digitalmodel.naval_architecture.compliance:check_imo_intact
+  call: digitalmodel.naval_architecture.compliance:check_imo_intact
+  args:
+    - &sine60_angles [0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60]
+    - &sine60_gz [0.0, 0.087155742748, 0.173648177667, 0.258819045103, 0.342020143326,
+                  0.422618261741, 0.5, 0.573576436351, 0.642787609687, 0.707106781187,
+                  0.766044443119, 0.819152044289, 0.866025403784]
+    - 1.0
+  kwargs: {downflooding_angle_deg: 50.0}
+  outputs: {status: status}
+  expected: {status: PASS}
+  units: {downflooding_angle_deg: deg, status: "-"}
+  source: {type: standard, ref: "IMO MSC.267(85) Part A 2.2; 46 CFR 170.173(b)"}
+  hand_calculation: GZ = sin phi, GM 1.0 m, downflooding at 50 deg; all six criteria are met.
+
+- id: compliance-imo-intact-area-30-40-below-0p03
+  function: digitalmodel.naval_architecture.compliance:check_imo_intact
+  call: digitalmodel.naval_architecture.compliance:check_imo_intact
+  args:
+    - [0, 10, 20, 25, 30, 35, 40]
+    - [0.0, 0.15, 0.30, 0.36, 0.30, 0.05, 0.0]
+    - 0.8
+  kwargs: {downflooding_angle_deg: 50.0}
+  outputs: {status: status}
+  expected: {status: FAIL}
+  units: {downflooding_angle_deg: deg, status: "-"}
+  source: {type: standard, ref: "IMO MSC.267(85) Part A 2.2.1; 46 CFR 170.173(b)(6)"}
+  hand_calculation: >
+    The curve of fps-intact-barge-area-30-40-below-0p03: area 30-40 deg is
+    0.01745 m-rad < 0.03 m-rad, so Part A 2.2 fails.
+
+- id: compliance-imo-intact-no-downflooding-not-evaluated
+  function: digitalmodel.naval_architecture.compliance:check_imo_intact
+  call: digitalmodel.naval_architecture.compliance:check_imo_intact
+  args: [*sine60_angles, *sine60_gz, 1.0]
+  outputs: {status: status}
+  expected: {status: NOT_EVALUATED}
+  units: {status: "-"}
+  source: {type: standard, ref: "IMO MSC.267(85) Part A 2.2.1 (areas end at the downflooding angle if below 40 deg)"}
+  hand_calculation: >
+    Without the downflooding angle, or a reason why no opening limits the curve,
+    the 40 deg areas cannot be confirmed; a meeting curve is not a pass.
+
+- id: compliance-imo-intact-downflooding-35deg
+  function: digitalmodel.naval_architecture.compliance:check_imo_intact
+  call: digitalmodel.naval_architecture.compliance:check_imo_intact
+  args:
+    - [0, 5, 10, 15, 20, 25, 30, 35]
+    - [0.0, 0.087155742748, 0.173648177667, 0.258819045103, 0.342020143326,
+       0.422618261741, 0.5, 0.573576436351]
+    - 1.0
+  kwargs: {downflooding_angle_deg: 35.0}
+  outputs: {status: status}
+  expected: {status: PASS}
+  units: {downflooding_angle_deg: deg, status: "-"}
+  source: {type: standard, ref: "IMO MSC.267(85) Part A 2.2.1 (areas to phi_f when phi_f < 40 deg)"}
+  hand_calculation: >
+    phi_f = 35 deg: area 0-35 = 1 - cos 35 = 0.1808 m-rad >= 0.09; area 30-35 =
+    cos 30 - cos 35 = 0.0469 m-rad >= 0.03; area 0-30 0.1340 >= 0.055; GZ30 0.5;
+    the curve ends at 35 deg, so its largest GZ is at 35 deg >= 25 deg; GM 1.0.
+
+- id: compliance-imo-intact-record-short-of-40deg
+  function: digitalmodel.naval_architecture.compliance:check_imo_intact
+  call: digitalmodel.naval_architecture.compliance:check_imo_intact
+  args:
+    - [0, 5, 10, 15, 20, 25, 30, 35]
+    - [0.0, 0.087155742748, 0.173648177667, 0.258819045103, 0.342020143326,
+       0.422618261741, 0.5, 0.573576436351]
+    - 1.0
+  kwargs: {downflooding_angle_deg: 50.0}
+  outputs: {status: status}
+  expected: {status: NOT_EVALUATED}
+  units: {downflooding_angle_deg: deg, status: "-"}
+  source: {type: standard, ref: "IMO MSC.267(85) Part A 2.2.1 (area to 40 deg)"}
+  hand_calculation: phi_f = 50 deg needs areas to 40 deg; the record stops at 35 deg.
+
+- id: compliance-imo-intact-nan-gz-not-evaluated
+  function: digitalmodel.naval_architecture.compliance:check_imo_intact
+  call: digitalmodel.naval_architecture.compliance:check_imo_intact
+  args:
+    - [0, 10, 20, 30, 40]
+    - [0.0, 0.17, .nan, 0.5, 0.64]
+    - 1.0
+  kwargs: {downflooding_angle_deg: 50.0}
+  outputs: {status: status}
+  expected: {status: NOT_EVALUATED}
+  units: {downflooding_angle_deg: deg, status: "-"}
+  source: {type: hand_calculation, ref: "NaN GZ ordinate"}
+  hand_calculation: A NaN ordinate gives no area; the check must not pass or fail on it.
+
+- id: compliance-imo-intact-numpy-int-angles
+  function: digitalmodel.naval_architecture.compliance:check_imo_intact
+  call: digitalmodel.naval_architecture.compliance:check_imo_intact
+  args:
+    - [{new: "numpy:int64", args: [0]}, {new: "numpy:int64", args: [5]}, {new: "numpy:int64", args: [10]},
+       {new: "numpy:int64", args: [15]}, {new: "numpy:int64", args: [20]}, {new: "numpy:int64", args: [25]},
+       {new: "numpy:int64", args: [30]}, {new: "numpy:int64", args: [35]}, {new: "numpy:int64", args: [40]},
+       {new: "numpy:int64", args: [45]}, {new: "numpy:int64", args: [50]}, {new: "numpy:int64", args: [55]},
+       {new: "numpy:int64", args: [60]}]
+    - *sine60_gz
+    - {new: "numpy:int64", args: [1]}
+  kwargs: {downflooding_angle_deg: {new: "numpy:int32", args: [50]}}
+  outputs: {status: status}
+  expected: {status: PASS}
+  units: {downflooding_angle_deg: deg, status: "-"}
+  source: {type: hand_calculation, ref: "same as compliance-imo-intact-sine-curve-pass with numpy integers"}
+  hand_calculation: Same curve; the angles, GM and downflooding angle are numpy integers.
+
+# ===========================================================================
+# topside_gz.SectionStability  (prismatic section, constant displacement)
+#   box B 20 m, D 10 m, T 5 m, KG 6 m: bilge emergence and deck-edge immersion
+#   both at atan(5 / 10) = 26.565 deg, so the wall-sided formula is exact to there
+# ===========================================================================
+- id: section-box-upright-properties
+  function: digitalmodel.naval_architecture.topside_gz:SectionStability
+  call: digitalmodel.naval_architecture.topside_gz:SectionStability
+  kwargs:
+    section: &box_section {new: "digitalmodel.naval_architecture.topside_gz:box_section",
+                           kwargs: {beam_m: 20.0, depth_m: 10.0}}
+    draft_m: 5.0
+    kg_m: 6.0
+  outputs: {area: immersed_area_m2, kb: kb_m, bm: bm_m, gm: gm_m}
+  expected: {area: 100.0, kb: 2.5, bm: 6.666666666666666, gm: 3.166666666666666}
+  units: {section: "m (y, z)", draft_m: m, kg_m: m, area: m2, kb: m, bm: m, gm: m}
+  source: {type: textbook, ref: "TU Delft OCW Floating Stability slide 10 (BM = I_T / V); Rostock Nutshell eq. 12"}
+  hand_calculation: >
+    Per metre: A = 20 x 5 = 100 m2, KB = 2.5 m, BM = B^3 / 12 / A = 8000 / 12 /
+    100 = 6.6666667 m, GM = 2.5 + 6.6666667 - 6 = 3.1666667 m.
+
+- id: section-box-gz-zero-heel
+  function: digitalmodel.naval_architecture.topside_gz:SectionStability.state
+  call: digitalmodel.naval_architecture.topside_gz:SectionStability.state
+  instance: &box_stab {new: "digitalmodel.naval_architecture.topside_gz:SectionStability",
+                       kwargs: {section: *box_section, draft_m: 5.0, kg_m: 6.0}}
+  args: [0.0]
+  outputs: {gz: gz_m}
+  expected: {gz: 0.0}
+  tolerance: {abs: 1.0e-12}
+  units: {gz: m}
+  source: {type: textbook, ref: "symmetric section upright"}
+  hand_calculation: Upright, B is on the centreline under G, so GZ = 0.
+
+- id: section-box-gz-5deg-wall-sided
+  function: digitalmodel.naval_architecture.topside_gz:SectionStability.state
+  call: digitalmodel.naval_architecture.topside_gz:SectionStability.state
+  instance: *box_stab
+  args: [5.0]
+  outputs: {gz: gz_m}
+  expected: {gz: 0.2782168962336489}
+  tolerance: {rel: 1.0e-8}
+  units: {gz: m}
+  source: {type: textbook, ref: "TU Delft OCW Floating Stability slide 10 (MN = BM tan^2 phi / 2); Rostock Nutshell wall-sided KN"}
+  hand_calculation: >
+    GZ = sin 5 (GM + BM tan^2 5 / 2) = 0.0871557 x (3.1666667 + 6.6666667 x
+    0.0076524 / 2) = 0.0871557 x 3.1921747 = 0.2782169 m. Root find tolerance
+    rel 1e-8.
+
+- id: section-box-gz-20deg-wall-sided
+  function: digitalmodel.naval_architecture.topside_gz:SectionStability.state
+  call: digitalmodel.naval_architecture.topside_gz:SectionStability.state
+  instance: *box_stab
+  args: [20.0]
+  outputs: {gz: gz_m}
+  expected: {gz: 1.2340934199421987}
+  tolerance: {rel: 1.0e-8}
+  units: {gz: m}
+  source: {type: textbook, ref: "TU Delft OCW Floating Stability slide 10; Rostock Nutshell wall-sided KN"}
+  hand_calculation: >
+    GZ = sin 20 (3.1666667 + 6.6666667 x tan^2 20 / 2) = 0.3420201 x (3.1666667
+    + 0.4415801) = 1.2340934 m (wall-sided to 26.565 deg).
+
+- id: section-box-gz-25deg-wall-sided
+  function: digitalmodel.naval_architecture.topside_gz:SectionStability.state
+  call: digitalmodel.naval_architecture.topside_gz:SectionStability.state
+  instance: *box_stab
+  args: [25.0]
+  outputs: {gz: gz_m}
+  expected: {gz: 1.6446088678810011}
+  tolerance: {rel: 1.0e-8}
+  units: {gz: m}
+  source: {type: textbook, ref: "TU Delft OCW Floating Stability slide 10; Rostock Nutshell wall-sided KN"}
+  hand_calculation: >
+    GZ = sin 25 (3.1666667 + 6.6666667 x tan^2 25 / 2) = 0.4226183 x (3.1666667
+    + 0.7248836) = 1.6446089 m; 25 deg is below 26.565 deg.
+
+- id: section-box-gz-90deg
+  function: digitalmodel.naval_architecture.topside_gz:SectionStability.state
+  call: digitalmodel.naval_architecture.topside_gz:SectionStability.state
+  instance: *box_stab
+  args: [90.0]
+  outputs: {gz: gz_m}
+  expected: {gz: -1.0}
+  tolerance: {rel: 1.0e-8}
+  units: {gz: m}
+  source: {type: hand_calculation, ref: "box on its side: GZ(90) = D / 2 - KG"}
+  hand_calculation: >
+    At 90 deg the box lies on its side, 10 m wide; 100 m2 immersed is a 10 m
+    deep strip of the full depth, centroid at the half-depth z = 5 m, which is
+    now the horizontal position of B. GZ = 5 - KG sin 90 = 5 - 6 = -1.0 m.
+
+- id: section-box-deck-edge-immersion
+  function: digitalmodel.naval_architecture.topside_gz:SectionStability.immersion_angle
+  call: digitalmodel.naval_architecture.topside_gz:SectionStability.immersion_angle
+  instance: *box_stab
+  args: [[10.0, 10.0], [0, 5, 10, 15, 20, 25, 30, 35, 40, 45]]
+  outputs: {angle: ""}
+  expected: {angle: 26.56505117707799}
+  tolerance: {rel: 1.0e-7}
+  units: {angle: deg}
+  source: {type: hand_calculation, ref: "wall-sided waterline pivots about the centreline: tan phi = freeboard / half-beam"}
+  hand_calculation: >
+    The waterline turns about the centreline while the section is wall-sided,
+    so the deck edge (10, 10) reaches it at tan phi = (D - T) / (B / 2) = 5 / 10:
+    phi = 26.565051 deg (root find xtol 1e-9 deg).
+
+- id: section-circle-gm
+  function: digitalmodel.naval_architecture.topside_gz:SectionStability
+  call: digitalmodel.naval_architecture.topside_gz:SectionStability
+  kwargs:
+    section: &circle {new: "digitalmodel.naval_architecture.topside_gz:circle_section",
+                      kwargs: {radius_m: 5.0}}
+    draft_m: 4.0
+    kg_m: 3.0
+  outputs: {gm: gm_m}
+  expected: {gm: 2.0}
+  tolerance: {rel: 1.0e-5}
+  units: {section: "m (y, z)", draft_m: m, kg_m: m, gm: m}
+  source: {type: textbook, ref: "circular section: M at the centre, so KM = R"}
+  hand_calculation: >
+    For a circle every normal passes through the centre, so KM = R = 5 m and GM
+    = 5 - 3 = 2 m. The 3600-point polygon is low by about 1e-6 relative.
+
+- id: section-circle-gz-30deg
+  function: digitalmodel.naval_architecture.topside_gz:SectionStability.state
+  call: digitalmodel.naval_architecture.topside_gz:SectionStability.state
+  instance: {new: "digitalmodel.naval_architecture.topside_gz:SectionStability",
+             kwargs: {section: *circle, draft_m: 4.0, kg_m: 3.0}}
+  args: [30.0]
+  outputs: {gz: gz_m}
+  expected: {gz: 1.0}
+  tolerance: {rel: 1.0e-6}
+  units: {gz: m}
+  source: {type: textbook, ref: "circular section: GZ = (R - KG) sin phi at every angle"}
+  hand_calculation: GZ = (5 - 3) sin 30 = 1.0 m.
+
+- id: section-box-numpy-int-inputs
+  function: digitalmodel.naval_architecture.topside_gz:SectionStability
+  call: digitalmodel.naval_architecture.topside_gz:SectionStability
+  kwargs:
+    section: {new: "digitalmodel.naval_architecture.topside_gz:box_section",
+              kwargs: {beam_m: {new: "numpy:int64", args: [20]}, depth_m: {new: "numpy:int32", args: [10]}}}
+    draft_m: {new: "numpy:int64", args: [5]}
+    kg_m: {new: "numpy:int64", args: [6]}
+  outputs: {gm: gm_m}
+  expected: {gm: 3.166666666666666}
+  units: {section: "m (y, z)", draft_m: m, kg_m: m, gm: m}
+  source: {type: hand_calculation, ref: "same as section-box-upright-properties with numpy integers"}
+  hand_calculation: GM = 2.5 + 6.6666667 - 6 = 3.1666667 m.
+
+- id: section-box-nan-beam-refused
+  function: digitalmodel.naval_architecture.topside_gz:box_section
+  call: digitalmodel.naval_architecture.topside_gz:box_section
+  kwargs: {beam_m: .nan, depth_m: 10.0}
+  raises: ValueError
+  expected: {raises: ValueError}
+  units: {beam_m: m, depth_m: m, raises: "-"}
+  source: {type: hand_calculation, ref: "NaN beam"}
+  hand_calculation: A NaN beam has no section; the input must be refused.
+
+- id: section-box-zero-depth-refused
+  function: digitalmodel.naval_architecture.topside_gz:box_section
+  call: digitalmodel.naval_architecture.topside_gz:box_section
+  kwargs: {beam_m: 20.0, depth_m: 0.0}
+  raises: ValueError
+  expected: {raises: ValueError}
+  units: {beam_m: m, depth_m: m, raises: "-"}
+  source: {type: hand_calculation, ref: "zero depth"}
+  hand_calculation: A zero-depth box has zero area; the input must be refused.
+
+- id: section-draft-at-keel-refused
+  function: digitalmodel.naval_architecture.topside_gz:SectionStability
+  call: digitalmodel.naval_architecture.topside_gz:SectionStability
+  kwargs: {section: *box_section, draft_m: 0.0, kg_m: 6.0}
+  raises: ValueError
+  expected: {raises: ValueError}
+  units: {section: "m (y, z)", draft_m: m, kg_m: m, raises: "-"}
+  source: {type: hand_calculation, ref: "zero draft: no immersed area"}
+  hand_calculation: At T = 0 the immersed area is zero and BM = B^3 / 12 / 0; the input must be refused.
+
+# ===========================================================================
+# heeled_hydrostatics on a closed box mesh (L 20 m, B 10 m, D 6 m)
+#   T 3 m: bilge emergence and deck-edge immersion both at atan(3 / 5) = 30.96 deg
+# ===========================================================================
+- id: hullmesh-box-upright-row
+  function: digitalmodel.naval_architecture.heeled_hydrostatics:upright_hydrostatics
+  call: digitalmodel.naval_architecture.heeled_hydrostatics:upright_hydrostatics
+  kwargs:
+    mesh: &box_mesh
+      {new: "digitalmodel.naval_architecture.mesh_hydrostatics:TriMesh",
+       args: [{index: 0, of: {new: "digitalmodel.naval_architecture.mesh_hydrostatics:box_mesh", args: [20.0, 10.0, 6.0]}},
+              {index: 1, of: {new: "digitalmodel.naval_architecture.mesh_hydrostatics:box_mesh", args: [20.0, 10.0, 6.0]}}],
+       kwargs: {units: m, axes: [forward, port, up]}}
+    drafts_m: [3.0]
+  outputs: {disp: 0.displacement_t, km: 0.km_m, lcb: 0.lcb_m, lcf: 0.lcf_m,
+            mct: 0.mct_t_m_per_cm, tpc: 0.tpc_t_per_cm}
+  expected: {disp: 615.0, km: 4.277777777777778, lcb: 10.0, lcf: 10.0,
+             mct: 3.4166666666666665, tpc: 2.05}
+  units: {mesh: "-", drafts_m: m, disp: t, km: m, lcb: m, lcf: m, mct: t-m/cm, tpc: t/cm}
+  source: {type: textbook, ref: "TU Delft OCW Floating Stability slide 10 (BM = I / V); Rostock Nutshell (MCT 1 m = displacement x GM_L / L)"}
+  hand_calculation: >
+    V = 20 x 10 x 3 = 600 m3, displacement 1.025 x 600 = 615 t; KB = 1.5 m,
+    BM = B^2 / (12 T) = 100 / 36 = 2.7777778 m, KM = 4.2777778 m; LCB = LCF =
+    10 m from the aft end; BM_L = L^2 / (12 T) = 11.111111 m, MCT 1 cm =
+    615 x 11.111111 / (100 x 20) = 3.4166667 t-m/cm (BM_L for GM_L, as the
+    module states); TPC = 1.025 x 200 / 100 = 2.05 t/cm.
+
+- id: hullmesh-box-kn-10deg
+  function: digitalmodel.naval_architecture.heeled_hydrostatics:float_at
+  call: digitalmodel.naval_architecture.heeled_hydrostatics:float_at
+  kwargs: {mesh: *box_mesh, displacement_t: 615.0, heel_deg: 10.0, lcg_m: 10.0}
+  outputs: {kn: kn_m, trim: trim_by_stern_m, draft_mid: draft_at_midship_m}
+  expected: {kn: 0.7503268307667427, trim: 0.0, draft_mid: 3.0}
+  tolerance: {kn: {rel: 1.0e-9}, trim: {abs: 1.0e-9}, draft_mid: {rel: 1.0e-9}}
+  units: {mesh: "-", displacement_t: t, heel_deg: deg, lcg_m: m, kn: m, trim: m, draft_mid: m}
+  source: {type: textbook, ref: "TU Delft OCW Floating Stability slide 10; Rostock Nutshell wall-sided KN (KG = 0 pole)"}
+  hand_calculation: >
+    KN = sin 10 (KM + BM tan^2 10 / 2) = 0.1736482 x (4.2777778 + 2.7777778 x
+    0.0310912 / 2) = 0.1736482 x 4.3209601 = 0.7503268 m. LCG at mid-length:
+    no trim; the waterline at midships stays at 3 m.
+
+- id: hullmesh-box-kn-25deg
+  function: digitalmodel.naval_architecture.heeled_hydrostatics:float_at
+  call: digitalmodel.naval_architecture.heeled_hydrostatics:float_at
+  kwargs: {mesh: *box_mesh, displacement_t: 615.0, heel_deg: 25.0, lcg_m: 10.0}
+  outputs: {kn: kn_m}
+  expected: {kn: 1.9354993859333196}
+  units: {mesh: "-", displacement_t: t, heel_deg: deg, lcg_m: m, kn: m}
+  source: {type: textbook, ref: "TU Delft OCW Floating Stability slide 10; Rostock Nutshell wall-sided KN"}
+  hand_calculation: >
+    KN = sin 25 (4.2777778 + 2.7777778 x tan^2 25 / 2) = 0.4226183 x 4.5797954
+    = 1.9354994 m (25 deg is below the 30.96 deg wall-sided limit).
+
+- id: hullmesh-box-gz-25deg-kg-3p5
+  function: digitalmodel.naval_architecture.heeled_hydrostatics:FloatingPosition.gz_m
+  call: digitalmodel.naval_architecture.heeled_hydrostatics:FloatingPosition.gz_m
+  instance: {new: "digitalmodel.naval_architecture.heeled_hydrostatics:float_at",
+             kwargs: {mesh: *box_mesh, displacement_t: 615.0, heel_deg: 25.0, lcg_m: 10.0}}
+  kwargs: {kg_m: 3.5}
+  outputs: {gz: ""}
+  expected: {gz: 0.4563354698408715}
+  units: {kg_m: m, gz: m}
+  source: {type: textbook, ref: "Rostock Nutshell (GZ = KN - KG sin phi)"}
+  hand_calculation: GZ = 1.9354994 - 3.5 x sin 25 = 1.9354994 - 1.4791640 = 0.4563355 m.
+
+- id: hullmesh-box-numpy-int-inputs
+  function: digitalmodel.naval_architecture.heeled_hydrostatics:float_at
+  call: digitalmodel.naval_architecture.heeled_hydrostatics:float_at
+  kwargs:
+    mesh: *box_mesh
+    displacement_t: {new: "numpy:int64", args: [615]}
+    heel_deg: {new: "numpy:int64", args: [10]}
+    lcg_m: {new: "numpy:int32", args: [10]}
+  outputs: {kn: kn_m}
+  expected: {kn: 0.7503268307667427}
+  units: {mesh: "-", displacement_t: t, heel_deg: deg, lcg_m: m, kn: m}
+  source: {type: hand_calculation, ref: "same as hullmesh-box-kn-10deg with numpy integers"}
+  hand_calculation: KN = 0.7503268 m, as in hullmesh-box-kn-10deg.
+
+- id: hullmesh-heel-nan-refused
+  function: digitalmodel.naval_architecture.heeled_hydrostatics:float_at
+  call: digitalmodel.naval_architecture.heeled_hydrostatics:float_at
+  kwargs: {mesh: *box_mesh, displacement_t: 615.0, heel_deg: .nan, lcg_m: 10.0}
+  raises: MeshContractError
+  expected: {raises: MeshContractError}
+  units: {mesh: "-", displacement_t: t, heel_deg: deg, lcg_m: m, raises: "-"}
+  source: {type: hand_calculation, ref: "NaN heel"}
+  hand_calculation: A NaN heel has no waterplane; the input must be refused.
+
+- id: hullmesh-heel-95deg-refused
+  function: digitalmodel.naval_architecture.heeled_hydrostatics:float_at
+  call: digitalmodel.naval_architecture.heeled_hydrostatics:float_at
+  kwargs: {mesh: *box_mesh, displacement_t: 615.0, heel_deg: 95.0, lcg_m: 10.0}
+  raises: MeshContractError
+  expected: {raises: MeshContractError}
+  units: {mesh: "-", displacement_t: t, heel_deg: deg, lcg_m: m, raises: "-"}
+  source: {type: hand_calculation, ref: "heel beyond 90 deg"}
+  hand_calculation: The module's stated range is +/-90 deg; 95 deg is refused.
+
+- id: hullmesh-displacement-above-enclosed-volume-refused
+  function: digitalmodel.naval_architecture.heeled_hydrostatics:float_at
+  call: digitalmodel.naval_architecture.heeled_hydrostatics:float_at
+  kwargs: {mesh: *box_mesh, displacement_t: 1300.0, heel_deg: 0.0, lcg_m: 10.0}
+  raises: MeshContractError
+  expected: {raises: MeshContractError}
+  units: {mesh: "-", displacement_t: t, heel_deg: deg, lcg_m: m, raises: "-"}
+  source: {type: hand_calculation, ref: "enclosed volume 20 x 10 x 6 = 1200 m3"}
+  hand_calculation: 1300 t / 1.025 = 1268.3 m3 exceeds the 1200 m3 box, so it cannot float.
+
+- id: hullmesh-zero-displacement-refused
+  function: digitalmodel.naval_architecture.heeled_hydrostatics:float_at
+  call: digitalmodel.naval_architecture.heeled_hydrostatics:float_at
+  kwargs: {mesh: *box_mesh, displacement_t: 0.0, heel_deg: 0.0, lcg_m: 10.0}
+  raises: MeshContractError
+  expected: {raises: MeshContractError}
+  units: {mesh: "-", displacement_t: t, heel_deg: deg, lcg_m: m, raises: "-"}
+  source: {type: hand_calculation, ref: "zero displacement"}
+  hand_calculation: Zero displacement has no waterplane; the input must be refused.
+
+# ===========================================================================
+# curves_of_form.offset_displacement  (Simpson's first rule on offsets)
+# ===========================================================================
+- id: offsets-box
+  function: digitalmodel.naval_architecture.curves_of_form:offset_displacement
+  call: digitalmodel.naval_architecture.curves_of_form:offset_displacement
+  args: [[[5.0, 5.0, 5.0], [5.0, 5.0, 5.0], [5.0, 5.0, 5.0]]]
+  kwargs: {station_spacing_m: 10.0, waterline_spacing_m: 1.5, density_kg_m3: 1025.0}
+  outputs: {draft: draft_m, volume: submerged_volume_m3, mass: displacement_mass_kg,
+            awp: waterplane_area_m2}
+  expected: {draft: 3.0, volume: 600.0, mass: 615000.0, awp: 200.0}
+  units: {station_spacing_m: m, waterline_spacing_m: m, density_kg_m3: kg/m3, draft: m,
+          volume: m3, mass: kg, awp: m2}
+  source: {type: hand_calculation, ref: "box L 20 m, B 10 m, T 3 m; EN400 sec. 2.8.1 (Simpson's first rule)"}
+  hand_calculation: V = 20 x 10 x 3 = 600 m3; mass 1025 x 600 = 615000 kg; A_WP = 20 x 10 = 200 m2.
+
+- id: offsets-wedge-section
+  function: digitalmodel.naval_architecture.curves_of_form:offset_displacement
+  call: digitalmodel.naval_architecture.curves_of_form:offset_displacement
+  args: [[[0.0, 0.0, 0.0], [2.5, 2.5, 2.5], [5.0, 5.0, 5.0]]]
+  kwargs: {station_spacing_m: 10.0, waterline_spacing_m: 1.5, density_kg_m3: 1025.0}
+  outputs: {volume: submerged_volume_m3, awp: waterplane_area_m2}
+  expected: {volume: 300.0, awp: 200.0}
+  units: {station_spacing_m: m, waterline_spacing_m: m, density_kg_m3: kg/m3, volume: m3, awp: m2}
+  source: {type: hand_calculation, ref: "prism of triangular section; EN400 sec. 2.8.1"}
+  hand_calculation: >
+    V-section, half-breadth 5 z / 3: section area 0.5 x 10 x 3 = 15 m2, V = 15 x
+    20 = 300 m3; A_WP at T = 3 m is 20 x 10 = 200 m2.
+
+- id: offsets-parabolic-waterplane
+  function: digitalmodel.naval_architecture.curves_of_form:offset_displacement
+  call: digitalmodel.naval_architecture.curves_of_form:offset_displacement
+  args: [[[0.0, 5.0, 0.0], [0.0, 5.0, 0.0], [0.0, 5.0, 0.0]]]
+  kwargs: {station_spacing_m: 10.0, waterline_spacing_m: 1.5, density_kg_m3: 1025.0}
+  outputs: {volume: submerged_volume_m3, awp: waterplane_area_m2}
+  expected: {volume: 400.0, awp: 133.33333333333331}
+  units: {station_spacing_m: m, waterline_spacing_m: m, density_kg_m3: kg/m3, volume: m3, awp: m2}
+  source: {type: hand_calculation, ref: "parabolic waterline b = 5 (1 - ((x - 10) / 10)^2); EN400 sec. 2.8.1 (exact for a parabola)"}
+  hand_calculation: >
+    A_WP = 2 x (2/3) x 5 x 20 = 133.33333 m2 at every waterline (vertical
+    sides); V = 133.33333 x 3 = 400 m3.
+
+- id: offsets-all-zero-grid
+  function: digitalmodel.naval_architecture.curves_of_form:offset_displacement
+  call: digitalmodel.naval_architecture.curves_of_form:offset_displacement
+  args: [[[0.0, 0.0, 0.0], [0.0, 0.0, 0.0], [0.0, 0.0, 0.0]]]
+  kwargs: {station_spacing_m: 10.0, waterline_spacing_m: 1.5, density_kg_m3: 1025.0}
+  outputs: {draft: draft_m, volume: submerged_volume_m3, awp: waterplane_area_m2}
+  expected: {draft: 3.0, volume: 0.0, awp: 0.0}
+  tolerance: {draft: {rel: 1.0e-12}, volume: {abs: 0.0}, awp: {abs: 0.0}}
+  units: {station_spacing_m: m, waterline_spacing_m: m, density_kg_m3: kg/m3, draft: m,
+          volume: m3, awp: m2}
+  source: {type: hand_calculation, ref: "zero half-breadths"}
+  hand_calculation: All half-breadths zero, so V = 0 and A_WP = 0 at the declared 3 m draft.
+
+- id: offsets-numpy-int-inputs
+  function: digitalmodel.naval_architecture.curves_of_form:offset_displacement
+  call: digitalmodel.naval_architecture.curves_of_form:offset_displacement
+  args:
+    - [[{new: "numpy:int64", args: [5]}, {new: "numpy:int64", args: [5]}, {new: "numpy:int64", args: [5]}],
+       [{new: "numpy:int64", args: [5]}, {new: "numpy:int64", args: [5]}, {new: "numpy:int64", args: [5]}],
+       [{new: "numpy:int64", args: [5]}, {new: "numpy:int64", args: [5]}, {new: "numpy:int64", args: [5]}]]
+  kwargs:
+    station_spacing_m: {new: "numpy:int64", args: [10]}
+    waterline_spacing_m: {new: "numpy:int32", args: [2]}
+    density_kg_m3: {new: "numpy:int64", args: [1025]}
+  outputs: {volume: submerged_volume_m3, mass: displacement_mass_kg}
+  expected: {volume: 800.0, mass: 820000.0}
+  units: {station_spacing_m: m, waterline_spacing_m: m, density_kg_m3: kg/m3, volume: m3, mass: kg}
+  source: {type: hand_calculation, ref: "box L 20 m, B 10 m, T 4 m, numpy integers"}
+  hand_calculation: V = 20 x 10 x 4 = 800 m3; mass 1025 x 800 = 820000 kg.
+
+- id: offsets-even-waterline-count-refused
+  function: digitalmodel.naval_architecture.curves_of_form:offset_displacement
+  call: digitalmodel.naval_architecture.curves_of_form:offset_displacement
+  args: [[[5.0, 5.0, 5.0], [5.0, 5.0, 5.0], [5.0, 5.0, 5.0], [5.0, 5.0, 5.0]]]
+  kwargs: {station_spacing_m: 10.0, waterline_spacing_m: 1.0, density_kg_m3: 1025.0}
+  raises: ValueError
+  expected: {raises: ValueError}
+  units: {station_spacing_m: m, waterline_spacing_m: m, density_kg_m3: kg/m3, raises: "-"}
+  source: {type: textbook, ref: "EN400 sec. 2.8.1 (Simpson's first rule needs an odd number of ordinates)"}
+  hand_calculation: Four waterlines are an even count; the first rule does not apply.
+
+- id: offsets-nan-spacing-refused
+  function: digitalmodel.naval_architecture.curves_of_form:offset_displacement
+  call: digitalmodel.naval_architecture.curves_of_form:offset_displacement
+  args: [[[5.0, 5.0, 5.0], [5.0, 5.0, 5.0], [5.0, 5.0, 5.0]]]
+  kwargs: {station_spacing_m: .nan, waterline_spacing_m: 1.5, density_kg_m3: 1025.0}
+  raises: ValueError
+  expected: {raises: ValueError}
+  units: {station_spacing_m: m, waterline_spacing_m: m, density_kg_m3: kg/m3, raises: "-"}
+  source: {type: hand_calculation, ref: "NaN station spacing"}
+  hand_calculation: A NaN spacing gives a NaN volume; the input must be refused.
+
+- id: offsets-bool-density-refused
+  function: digitalmodel.naval_architecture.curves_of_form:offset_displacement
+  call: digitalmodel.naval_architecture.curves_of_form:offset_displacement
+  args: [[[5.0, 5.0, 5.0], [5.0, 5.0, 5.0], [5.0, 5.0, 5.0]]]
+  kwargs: {station_spacing_m: 10.0, waterline_spacing_m: 1.5, density_kg_m3: true}
+  raises: ValueError
+  expected: {raises: ValueError}
+  units: {station_spacing_m: m, waterline_spacing_m: m, density_kg_m3: kg/m3, raises: "-"}
+  source: {type: hand_calculation, ref: "boolean is not a density"}
+  hand_calculation: True would be read as 1 kg/m3; the module refuses booleans.
+
+- id: offsets-negative-half-breadth-refused
+  function: digitalmodel.naval_architecture.curves_of_form:offset_displacement
+  call: digitalmodel.naval_architecture.curves_of_form:offset_displacement
+  args: [[[5.0, 5.0, 5.0], [5.0, -5.0, 5.0], [5.0, 5.0, 5.0]]]
+  kwargs: {station_spacing_m: 10.0, waterline_spacing_m: 1.5, density_kg_m3: 1025.0}
+  raises: ValueError
+  expected: {raises: ValueError}
+  units: {station_spacing_m: m, waterline_spacing_m: m, density_kg_m3: kg/m3, raises: "-"}
+  source: {type: hand_calculation, ref: "negative half-breadth"}
+  hand_calculation: A half-breadth below zero is not a hull offset; the grid must be refused.
+
+# ===========================================================================
+# inclining_experiment.reduce_inclining
+#   10 t moved 5 m to starboard, then 10 m to port (moments 0, +50, -50 t m);
+#   pendulum 5 m; displacement 5000 m3 x 1.025 = 5125 t; GM 1.2 m by design:
+#   tan(phi) = 50 / (5125 x 1.2) = 0.0081300813, deflection 0.0406504065 m
+# ===========================================================================
+- id: incline-gm-and-kg
+  function: digitalmodel.naval_architecture.inclining_experiment:reduce_inclining
+  call: digitalmodel.naval_architecture.inclining_experiment:reduce_inclining
+  kwargs:
+    drafts: &incl_drafts
+      {new: "digitalmodel.naval_architecture.inclining_experiment:DraftSurvey",
+       kwargs: {lbp_m: 100.0, water_density_t_m3: 1.025,
+                aft: {new: "digitalmodel.naval_architecture.inclining_experiment:DraftPair", kwargs: {port_m: 4.0, starboard_m: 4.0}},
+                forward: {new: "digitalmodel.naval_architecture.inclining_experiment:DraftPair", kwargs: {port_m: 4.0, starboard_m: 4.0}}}}
+    hydrostatics: &incl_hydro
+      {new: "digitalmodel.naval_architecture.inclining_experiment:TrimmedHydrostatics",
+       kwargs: {volume_m3: 5000.0, km_m: 8.0, lcb_m: 50.0, kb_m: 3.0}}
+    observations: &incl_obs
+      - {new: "digitalmodel.naval_architecture.inclining_experiment:Observation",
+         kwargs: {shifts: [],
+                  readings: [{new: "digitalmodel.naval_architecture.inclining_experiment:Pendulum",
+                              kwargs: {length_m: 5.0, deflection_m: 0.0}}]}}
+      - {new: "digitalmodel.naval_architecture.inclining_experiment:Observation",
+         kwargs: {shifts: [{new: "digitalmodel.naval_architecture.inclining_experiment:Shift",
+                            kwargs: {weight_t: 10.0, distance_m: 5.0}}],
+                  readings: [{new: "digitalmodel.naval_architecture.inclining_experiment:Pendulum",
+                              kwargs: {length_m: 5.0, deflection_m: 0.04065040650406504}}]}}
+      - {new: "digitalmodel.naval_architecture.inclining_experiment:Observation",
+         kwargs: {shifts: [{new: "digitalmodel.naval_architecture.inclining_experiment:Shift",
+                            kwargs: {weight_t: 10.0, distance_m: -10.0}}],
+                  readings: [{new: "digitalmodel.naval_architecture.inclining_experiment:Pendulum",
+                              kwargs: {length_m: 5.0, deflection_m: -0.04065040650406504}}]}}
+    max_heel_deg: 2.0
+  outputs: {disp: as_inclined.displacement_t, gm: gm_fluid_m, kg: as_inclined.vcg_m,
+            lcg: as_inclined.lcg_m, fsc: fsc_m, status: status}
+  expected: {disp: 5125.0, gm: 1.2, kg: 6.8, lcg: 50.0, fsc: 0.0, status: pass}
+  tolerance: {rel: 1.0e-9, fsc: {abs: 0.0}}
+  units: {drafts: "-", hydrostatics: "-", observations: "-", max_heel_deg: deg, disp: t, gm: m,
+          kg: m, lcg: m, fsc: m, status: "-"}
+  source: {type: textbook, ref: "USNA EN400 sec. 3.5.1 (GM = 1 / (displacement x slope)) and 3.5.2 (KG = KM - GM); Rostock Nutshell"}
+  hand_calculation: >
+    Slope of tan(phi) on moment = 0.0081300813 / 50 = 1.6260163e-4 per t m;
+    GM = 1 / (5125 x 1.6260163e-4) = 1.2 m; KG = KM - GM = 8 - 1.2 = 6.8 m; even
+    keel, so LCG = LCB = 50 m; heel 0.466 deg < 2 deg, R^2 = 1: pass.
+
+- id: incline-retained-free-surface
+  function: digitalmodel.naval_architecture.inclining_experiment:reduce_inclining
+  call: digitalmodel.naval_architecture.inclining_experiment:reduce_inclining
+  kwargs:
+    drafts: *incl_drafts
+    hydrostatics: *incl_hydro
+    observations: *incl_obs
+    max_heel_deg: 2.0
+    retained_fsm_t_m: 512.5
+  outputs: {fsc: fsc_m, kg: as_inclined.vcg_m}
+  expected: {fsc: 0.1, kg: 6.7}
+  units: {drafts: "-", hydrostatics: "-", observations: "-", max_heel_deg: deg, retained_fsm_t_m: t-m,
+          fsc: m, kg: m}
+  source: {type: textbook, ref: "USNA EN400 sec. 3.5.2 and ch. 4 (FSC = FSM / displacement); Rostock Nutshell (GM_R)"}
+  hand_calculation: FSC = 512.5 / 5125 = 0.1 m; solid KG = KM - GM_fluid - FSC = 8 - 1.2 - 0.1 = 6.7 m.
+
+- id: incline-fresh-water-dock
+  function: digitalmodel.naval_architecture.inclining_experiment:reduce_inclining
+  call: digitalmodel.naval_architecture.inclining_experiment:reduce_inclining
+  kwargs:
+    drafts:
+      {new: "digitalmodel.naval_architecture.inclining_experiment:DraftSurvey",
+       kwargs: {lbp_m: 100.0, water_density_t_m3: 1.0,
+                aft: {new: "digitalmodel.naval_architecture.inclining_experiment:DraftPair", kwargs: {port_m: 4.0, starboard_m: 4.0}},
+                forward: {new: "digitalmodel.naval_architecture.inclining_experiment:DraftPair", kwargs: {port_m: 4.0, starboard_m: 4.0}}}}
+    hydrostatics: *incl_hydro
+    observations: *incl_obs
+    max_heel_deg: 2.0
+  outputs: {disp: as_inclined.displacement_t, gm: gm_fluid_m, kg: as_inclined.vcg_m}
+  expected: {disp: 5000.0, gm: 1.23, kg: 6.77}
+  units: {drafts: "-", hydrostatics: "-", observations: "-", max_heel_deg: deg, disp: t, gm: m, kg: m}
+  source: {type: textbook, ref: "USNA EN400 sec. 3.5.1"}
+  hand_calculation: >
+    Same readings in 1.000 t/m3 water: displacement 5000 t; GM = 1 / (5000 x
+    1.6260163e-4) = 1.23 m; KG = 8 - 1.23 = 6.77 m.
+
+- id: incline-heel-over-limit-not-evaluated
+  function: digitalmodel.naval_architecture.inclining_experiment:reduce_inclining
+  call: digitalmodel.naval_architecture.inclining_experiment:reduce_inclining
+  kwargs:
+    drafts: *incl_drafts
+    hydrostatics: *incl_hydro
+    observations: *incl_obs
+    max_heel_deg: 0.4
+  outputs: {status: status, gm: gm_fluid_m}
+  expected: {status: not_evaluated, gm: 1.2}
+  units: {drafts: "-", hydrostatics: "-", observations: "-", max_heel_deg: deg, status: "-", gm: m}
+  source: {type: hand_calculation, ref: "tan 0.4 deg = 0.0069814 < 0.0081301"}
+  hand_calculation: >
+    The largest reading is 0.466 deg, above the caller's 0.4 deg limit, so the
+    result is reported but not usable; GM is still 1.2 m.
+
+- id: incline-numpy-int-shifts
+  function: digitalmodel.naval_architecture.inclining_experiment:reduce_inclining
+  call: digitalmodel.naval_architecture.inclining_experiment:reduce_inclining
+  kwargs:
+    drafts: *incl_drafts
+    hydrostatics: *incl_hydro
+    observations:
+      - {new: "digitalmodel.naval_architecture.inclining_experiment:Observation",
+         kwargs: {shifts: [],
+                  readings: [{new: "digitalmodel.naval_architecture.inclining_experiment:Pendulum",
+                              kwargs: {length_m: {new: "numpy:int64", args: [5]}, deflection_m: 0.0}}]}}
+      - {new: "digitalmodel.naval_architecture.inclining_experiment:Observation",
+         kwargs: {shifts: [{new: "digitalmodel.naval_architecture.inclining_experiment:Shift",
+                            kwargs: {weight_t: {new: "numpy:int64", args: [10]}, distance_m: {new: "numpy:int64", args: [5]}}}],
+                  readings: [{new: "digitalmodel.naval_architecture.inclining_experiment:Pendulum",
+                              kwargs: {length_m: {new: "numpy:int64", args: [5]}, deflection_m: 0.04065040650406504}}]}}
+      - {new: "digitalmodel.naval_architecture.inclining_experiment:Observation",
+         kwargs: {shifts: [{new: "digitalmodel.naval_architecture.inclining_experiment:Shift",
+                            kwargs: {weight_t: {new: "numpy:int64", args: [10]}, distance_m: {new: "numpy:int32", args: [-10]}}}],
+                  readings: [{new: "digitalmodel.naval_architecture.inclining_experiment:Pendulum",
+                              kwargs: {length_m: {new: "numpy:int64", args: [5]}, deflection_m: -0.04065040650406504}}]}}
+    max_heel_deg: {new: "numpy:int64", args: [2]}
+  outputs: {gm: gm_fluid_m, kg: as_inclined.vcg_m}
+  expected: {gm: 1.2, kg: 6.8}
+  units: {drafts: "-", hydrostatics: "-", observations: "-", max_heel_deg: deg, gm: m, kg: m}
+  source: {type: hand_calculation, ref: "same as incline-gm-and-kg with numpy integers"}
+  hand_calculation: GM 1.2 m and KG 6.8 m, as in incline-gm-and-kg.
+
+- id: incline-two-observations-refused
+  function: digitalmodel.naval_architecture.inclining_experiment:reduce_inclining
+  call: digitalmodel.naval_architecture.inclining_experiment:reduce_inclining
+  kwargs:
+    drafts: *incl_drafts
+    hydrostatics: *incl_hydro
+    observations:
+      - {new: "digitalmodel.naval_architecture.inclining_experiment:Observation",
+         kwargs: {shifts: [],
+                  readings: [{new: "digitalmodel.naval_architecture.inclining_experiment:Pendulum",
+                              kwargs: {length_m: 5.0, deflection_m: 0.0}}]}}
+      - {new: "digitalmodel.naval_architecture.inclining_experiment:Observation",
+         kwargs: {shifts: [{new: "digitalmodel.naval_architecture.inclining_experiment:Shift",
+                            kwargs: {weight_t: 10.0, distance_m: 5.0}}],
+                  readings: [{new: "digitalmodel.naval_architecture.inclining_experiment:Pendulum",
+                              kwargs: {length_m: 5.0, deflection_m: 0.04065040650406504}}]}}
+    max_heel_deg: 2.0
+  raises: ValueError
+  expected: {raises: ValueError}
+  units: {drafts: "-", hydrostatics: "-", observations: "-", max_heel_deg: deg, raises: "-"}
+  source: {type: hand_calculation, ref: "two points fit any line; no check of the fit"}
+  hand_calculation: Two readings give no residual to check linearity; the module needs three.
+
+- id: incline-nan-deflection-refused
+  function: digitalmodel.naval_architecture.inclining_experiment:reduce_inclining
+  call: digitalmodel.naval_architecture.inclining_experiment:reduce_inclining
+  kwargs:
+    drafts: *incl_drafts
+    hydrostatics: *incl_hydro
+    observations:
+      - {new: "digitalmodel.naval_architecture.inclining_experiment:Observation",
+         kwargs: {shifts: [],
+                  readings: [{new: "digitalmodel.naval_architecture.inclining_experiment:Pendulum",
+                              kwargs: {length_m: 5.0, deflection_m: 0.0}}]}}
+      - {new: "digitalmodel.naval_architecture.inclining_experiment:Observation",
+         kwargs: {shifts: [{new: "digitalmodel.naval_architecture.inclining_experiment:Shift",
+                            kwargs: {weight_t: 10.0, distance_m: 5.0}}],
+                  readings: [{new: "digitalmodel.naval_architecture.inclining_experiment:Pendulum",
+                              kwargs: {length_m: 5.0, deflection_m: .nan}}]}}
+      - {new: "digitalmodel.naval_architecture.inclining_experiment:Observation",
+         kwargs: {shifts: [{new: "digitalmodel.naval_architecture.inclining_experiment:Shift",
+                            kwargs: {weight_t: 10.0, distance_m: -10.0}}],
+                  readings: [{new: "digitalmodel.naval_architecture.inclining_experiment:Pendulum",
+                              kwargs: {length_m: 5.0, deflection_m: -0.04065040650406504}}]}}
+    max_heel_deg: 2.0
+  raises: ValueError
+  expected: {raises: ValueError}
+  units: {drafts: "-", hydrostatics: "-", observations: "-", max_heel_deg: deg, raises: "-"}
+  source: {type: hand_calculation, ref: "NaN pendulum reading"}
+  hand_calculation: A NaN reading has no tangent; the fit must be refused.
+
+- id: incline-zero-weight-shift-refused
+  function: digitalmodel.naval_architecture.inclining_experiment:reduce_inclining
+  call: digitalmodel.naval_architecture.inclining_experiment:reduce_inclining
+  kwargs:
+    drafts: *incl_drafts
+    hydrostatics: *incl_hydro
+    observations:
+      - {new: "digitalmodel.naval_architecture.inclining_experiment:Observation",
+         kwargs: {shifts: [],
+                  readings: [{new: "digitalmodel.naval_architecture.inclining_experiment:Pendulum",
+                              kwargs: {length_m: 5.0, deflection_m: 0.0}}]}}
+      - {new: "digitalmodel.naval_architecture.inclining_experiment:Observation",
+         kwargs: {shifts: [{new: "digitalmodel.naval_architecture.inclining_experiment:Shift",
+                            kwargs: {weight_t: 0.0, distance_m: 5.0}}],
+                  readings: [{new: "digitalmodel.naval_architecture.inclining_experiment:Pendulum",
+                              kwargs: {length_m: 5.0, deflection_m: 0.04065040650406504}}]}}
+      - {new: "digitalmodel.naval_architecture.inclining_experiment:Observation",
+         kwargs: {shifts: [{new: "digitalmodel.naval_architecture.inclining_experiment:Shift",
+                            kwargs: {weight_t: 10.0, distance_m: -10.0}}],
+                  readings: [{new: "digitalmodel.naval_architecture.inclining_experiment:Pendulum",
+                              kwargs: {length_m: 5.0, deflection_m: -0.04065040650406504}}]}}
+    max_heel_deg: 2.0
+  raises: ValueError
+  expected: {raises: ValueError}
+  units: {drafts: "-", hydrostatics: "-", observations: "-", max_heel_deg: deg, raises: "-"}
+  source: {type: hand_calculation, ref: "zero inclining weight"}
+  hand_calculation: A zero-weight shift is no inclining move; it must be refused.
