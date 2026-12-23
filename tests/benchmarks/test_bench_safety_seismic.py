@@ -33,14 +33,6 @@ KNOWN_GAPS: dict[str, str] = {
         "#6037: read_ascii_accelerogram accepts a NaN sample; PGA becomes NaN",
     "kinematics-nan-record-refused":
         "#6037: compute_kinematics integrates the NaN record into NaN velocity and displacement",
-    "baseline-pre-event-mean-nan-refused":
-        "#6038: pre_event_mean returns a NaN offset and an all-NaN record",
-    "baseline-detrend-nan-refused":
-        "#6038: polynomial_detrend returns NaN coefficients and residuals",
-    "baseline-detrend-fractional-order-refused":
-        "#6039: polynomial_detrend truncates order 1.5 to 1 without notice",
-    "baseline-pre-event-mean-bool-samples-refused":
-        "#6039: pre_event_mean takes samples=True as one sample",
 }
 
 SOURCE_TYPES = {"textbook", "standard", "published_table", "hand_calculation"}
