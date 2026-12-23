@@ -45,17 +45,46 @@ write_report(result, "padeye.html", fea=[row], revision="r3")
 
 The value and evidence above are placeholders that show the call, not a result.
 
-## Worked case: 40 t padeye (r3)
+## Worked case: 40 t padeye (r4)
 
 [`code-spread-40t.html`](../lifting/code-spread-40t.html) is built by
 `examples/code_sensitivity/padeye_spread.py`. The code values are unchanged from r1:
 DNVGL-ST-N001 (2016-06) gives a governing utilisation of 0.86366 (PASS) and DNV 2.7-3 (2011-05)
 gives 1.4358 (FAIL); the dynamic factor is the largest differing step.
 
-r3 adds a dimensioned sketch on page 1 (`padeye_fea.sketch_svg`, hand-written SVG) and a solved
-linear elastic FEA on page 2. `examples/code_sensitivity/padeye_fea_run.py` writes the MAPDL decks
-with `padeye_fea.apdl_deck`, solves them in batch MAPDL and writes
-`docs/domains/lifting/padeye-fea/results.json` and `contour.png`; result files are not committed.
+**r4: the FEA capacity is established.** An elastic-plastic MAPDL solve of the same half model,
+1 mm mesh and pin contact, with a bilinear plate (yield 355 MPa, tangent modulus 21 MPa = E/10000,
+small displacement; the pin stays elastic), takes the N001 load by force and then drives the pin
+6 mm further, past collapse. `padeye_fea.limit_load` reads the plateau of the load-displacement
+curve.
+
+| Quantity | N001 load 925.3 kN | 2.7-3 load 1260.5 kN |
+|---|---|---|
+| Limit load P_L, 1 mm mesh (kN) | 1452 | 1452 |
+| ASME VIII-2 5.2.3, U = 1.5 P / P_L, 1.5S = fy = 355 MPa | 0.956 PASS | 1.302 FAIL |
+| ASME VIII-2 5.2.3, 1.5S = 1.5 Su/2.4 = 293.75 MPa (Su 470 MPa), P_L 1203 kN | 1.154 FAIL | 1.572 FAIL |
+| Same P_L with the code's material factor, U = P (fy/S) / P_L | 0.733 | 1.021 |
+| Code formula, governing check | 0.864 PASS (tear-out) | 1.436 FAIL (bearing) |
+
+Table: FEA capacity of r4. The limit load changes by under 0.01 % from the 2 mm to the 1 mm mesh
+and by 0.5 % with a zero tangent modulus; the curve is flat to 0.05 % over the last 1 mm of pin
+travel. The 293.75 MPa run gives a limit load in the ratio of the yields to 0.1 %.
+
+At collapse the head above the hole shears out on two plastic bands from the hole flanks to the
+edge of the head; the net section stays below 0.5 % plastic strain. So the FEA collapse mode is
+the codes' tear-out. ASME takes S = min(Su/2.4, Sy/1.5): whether 1.5S is fy or 1.5 Su/2.4 depends on
+the tensile strength of the steel, which digitalmodel does not hold, so both are solved and
+reported. The N001 pass by 5.2.3 holds only when Su is at least 568 MPa; 2.7-3 fails either way.
+The page adds the code-spread bar chart (`padeye_fea.spread_svg`), the load-displacement curve
+(`padeye_fea.curve_svg`), both hand-written SVG from `results.json`, and a two-panel contour
+(von Mises at the N001 load, plastic strain at collapse) with the check lines marked.
+
+`examples/code_sensitivity/padeye_fea_run.py --part plastic` writes the decks, solves them one at
+a time in batch MAPDL and writes the `plastic` block of `results.json` and `contour.png`; `--part
+elastic` re-solves the r3 linear ladder. Result files are not committed.
+
+r3 added a dimensioned sketch on page 1 (`padeye_fea.sketch_svg`, hand-written SVG) and the linear
+elastic FEA, kept on page 2 as a screen:
 
 | Quantity (pin contact, 1 mm mesh) | N001 load 925.3 kN | 2.7-3 load 1260.5 kN |
 |---|---|---|
@@ -68,10 +97,9 @@ with `padeye_fea.apdl_deck`, solves them in batch MAPDL and writes
 Table: FEA values of r3. Pm and Pm+Pb are von Mises values of the linearised stress. The last
 refinement (2 mm to 1 mm) changes each value by 0.63 % or less.
 
-The FEA utilisation is a screen in the 5.2.2 format with the code stress limit as S, because
-ASME II-D gives no S for this steel in digitalmodel. The elastic peak exceeds yield (355 MPa),
-so FEA capacity is not established until the elastic-plastic rows (5.2.3, 5.2.4, DNV-RP-C208)
-are solved. A cosine bearing pressure under-predicts the tear-out Pm+Pb by 45 % against the
+The r3 utilisation is a screen in the 5.2.2 format with the code stress limit as S. The elastic
+peak exceeds yield (355 MPa), so it is not a capacity; the r4 limit load is. 5.2.4 and DNV-RP-C208
+remain not run. A cosine bearing pressure under-predicts the tear-out Pm+Pb by 45 % against the
 pin-contact model.
 
 `render_report` takes the optional `picture` (`Figure`), `fea_detail` (`FeaDetail`),
@@ -82,10 +110,13 @@ pin-contact model.
 `tests/code_sensitivity/test_report_template.py` renders one case of every registered module
 with two or more codes and checks the page order, the answer, the blank sign-off, every code
 value on page 2 and the unchanged result. It also checks the padeye FEA placeholder and FE input,
-a supplied solved row, row validation, escaping, the workflow output and that the committed
-padeye r3 matches its example script byte for byte. `tests/code_sensitivity/test_padeye_fea.py`
-checks the deck loads, the linearisation, the sketch, that the committed decks match the
-generator and that the committed ladder converges with balanced reactions.
+a supplied solved row, row validation, escaping, the workflow output, that no table cell uses an
+exponent and that the committed padeye r4 matches its example script byte for byte.
+`tests/code_sensitivity/test_padeye_fea.py` checks the deck loads (linear and elastic-plastic),
+the linearisation, the CSV reader, the limit-load and interpolation rules on synthetic curves, the
+sketch and both charts, that the committed decks match the generator, that both committed ladders
+converge with balanced reactions, that the 293.75 MPa limit load scales with the yield, and that
+the committed page quotes the results with no raw floats. No solver runs in these tests.
 
 The wave example (`docs/domains/wave/code-spread-example.html`) is left at r1. Regenerating it on
 RDS02 changes the last digit of one full-precision step (2064417.6987599614 to 2064417.698759962 N m)

@@ -1,15 +1,21 @@
-"""Padeye FEA for the code-spread report: deck, linearisation, report parts and the committed r3 page."""
+"""Padeye FEA for the code-spread report: decks, reader, linearisation, limit load, report and the r4 page.
+
+No solver runs here: the solved values come from the committed results.json.
+"""
 import json
 import math
+import re
 from pathlib import Path
 
 import numpy as np
 import pytest
 
 from digitalmodel.code_sensitivity import code_sensitivity
-from digitalmodel.code_sensitivity.fea_capacity import FEA, PADEYE_ROWS
+from digitalmodel.code_sensitivity.fea_capacity import FEA
 from digitalmodel.code_sensitivity.padeye_fea import (
-    IMPROVEMENTS, PadeyeFe, _line, apdl_deck, change, report_parts, section_utilisation, sketch_svg,
+    IMPROVEMENTS, PLATEAU_TOLERANCE, TANGENT_MPA, TRAVEL_SUBSTEPS, YIELD_15S_SU_MPA, YIELD_MPA, PadeyeFe,
+    _line, apdl_deck, at_load, change, curve_svg, first_yield_kn, limit_load, limit_utilisation,
+    plastic_record, read_run, report_parts, section_utilisation, sketch_svg, spread_svg,
 )
 from digitalmodel.code_sensitivity.report import Figure, render_report
 
@@ -48,12 +54,43 @@ def test_contact_deck_places_the_pin_on_the_hole_crown():
     assert "F,NPC,FY,FH" in deck and "SFGRAD" not in deck
 
 
+def plastic_model(**kwargs):
+    base = dict(**GEOMETRY, load_kn=925.0, element_mm=2.0, load_model="contact", yield_mpa=355.0,
+                tangent_mpa=21.0)
+    return PadeyeFe(**{**base, **kwargs})
+
+
+def test_plastic_deck_is_bilinear_force_then_pin_displacement():
+    deck = apdl_deck(plastic_model(pin_travel_mm=6.0, travel_substeps=150))
+    assert "TB,BISO,1,1,2" in deck and "TBDATA,1,355.0,21.0" in deck
+    assert deck.count("TB,BISO") == 1  # the plate only; the pin (material 2) stays elastic
+    assert "NLGEOM,OFF" in deck and "OUTRES,ALL,ALL" in deck
+    # force to the design load, hold the pin where it stopped, then drive it on by displacement
+    order = [deck.index(s) for s in ("F,NPC,FY,FH", "*GET,U2,NODE,NPC,U,Y", "D,NPC,UY,U2\n",
+                                     "D,NPC,UY,U2+6.0", "NSUBST,150,1500,150")]
+    assert order == sorted(order)
+    for name in ("curve", "summary", "ligament_limit", "net_limit"):
+        assert f"*CFOPEN,{name},csv" in deck
+    assert "SET,2,LAST" in deck  # the summary is read at the design load, the end of step 2
+    assert "TB,BISO" not in apdl_deck(PadeyeFe(**GEOMETRY, load_kn=925.0, element_mm=2.0, load_model="contact"))
+
+
+def test_plastic_deck_names_carry_the_tangent_and_any_other_yield():
+    assert plastic_model().name == "padeye_contact_ep21_h2mm_925kN"
+    assert plastic_model(tangent_mpa=0.0).name == "padeye_contact_ep0_h2mm_925kN"
+    assert plastic_model(yield_mpa=293.75).name == "padeye_contact_ep21_fy293p75_h2mm_925kN"
+
+
 @pytest.mark.parametrize("kwargs, match", [
     (dict(load_model="rigid"), "load_model"),
     (dict(element_mm=0.0), "element_mm"),
     (dict(pin_diameter_mm=90.0), "pin_diameter_mm"),
     (dict(outer_radius_mm=40.0), "outer_radius_mm"),
     (dict(base_depth_mm=30.0), "base_depth_mm"),
+    (dict(yield_mpa=355.0), "pin-contact"),
+    (dict(yield_mpa=355.0, load_model="contact", tangent_mpa=210_000.0), "tangent_mpa"),
+    (dict(yield_mpa=-1.0, load_model="contact"), "yield_mpa"),
+    (dict(yield_mpa=355.0, load_model="contact", travel_substeps=5), "travel_substeps"),
 ])
 def test_model_refuses_impossible_inputs(kwargs, match):
     with pytest.raises(ValueError, match=match):
@@ -113,6 +150,14 @@ def test_results_hold_a_converged_ladder_with_balanced_reactions():
         assert all(c is None or c < 0.01 for c in fine[0]["change"].values())  # 2 mm to 1 mm under 1 %
 
 
+def plastic_models(data):
+    for run in data["plastic"]["runs"]:
+        yield run, PadeyeFe(**GEOMETRY, load_kn=run["load_kn"], element_mm=run["element_mm"], load_model="contact",
+                            export_mesh=run["element_mm"] == 1.0 and run["yield_mpa"] == YIELD_MPA,
+                            yield_mpa=run["yield_mpa"], tangent_mpa=run["tangent_mpa"],
+                            pin_travel_mm=run["pin_travel_mm"], travel_substeps=TRAVEL_SUBSTEPS)
+
+
 def test_committed_decks_match_the_generator():
     data = results()
     for run in data["runs"]:
@@ -122,31 +167,153 @@ def test_committed_decks_match_the_generator():
                          export_mesh=run["load_model"] == "contact" and run["element_mm"] == 1.0
                          and run["code"] == N001)
         assert deck.read_text(encoding="ascii") == apdl_deck(model)
+    for run, model in plastic_models(data):
+        assert (FEA_DIR / run["deck"]).read_text(encoding="ascii") == apdl_deck(model)
+        assert run["deck"] == f"decks/{model.name}.inp"
+
+
+# ------------------------------------------------------------------ the reader, on synthetic data
+
+
+def synthetic_record(loads, travel):
+    return {"curve_columns": ["load_kn", "pin_uy_mm", "head_uy_mm", "crown_uy_mm", "max_seqv_mpa", "max_epeq",
+                              "load_step"],
+            "curve": [[p, u, 0.0, 0.0, min(355.0, 0.5 * p), max(0.0, (p - 700.0) / 1e4), 4]
+                      for p, u in zip(loads, travel)]}
+
+
+def test_limit_load_is_the_plateau_and_refuses_a_rising_curve():
+    u = np.linspace(0.0, 6.0, 61)
+    flat = synthetic_record(list(1450.0 * (1.0 - np.exp(-2.0 * u))), list(u))
+    lim = limit_load(flat)
+    assert lim["limit_kn"] == pytest.approx(1450.0 * (1.0 - math.exp(-12.0)))
+    assert lim["plateau_change"] < PLATEAU_TOLERANCE and lim["plateau_travel_mm"] == pytest.approx(1.0)
+    rising = synthetic_record(list(200.0 * u), list(u))
+    assert limit_load(rising)["limit_kn"] is None
+    short = synthetic_record([0.0, 100.0], [0.0, 0.5])
+    assert limit_load(short)["limit_kn"] is None
+
+
+def test_values_at_a_load_are_interpolated_on_the_rising_branch():
+    rec = synthetic_record([0.0, 500.0, 1000.0, 1200.0, 1190.0], [0.0, 0.25, 0.5, 1.0, 2.0])
+    assert at_load(rec, 750.0, "pin_uy_mm") == pytest.approx(0.375)
+    assert at_load(rec, 1300.0, "pin_uy_mm") is None  # above the peak
+    # von Mises is 250 MPa at 500 kN and 355 MPa at 1000 kN: 300 MPa is reached in between
+    assert first_yield_kn(rec, 300.0) == pytest.approx(500.0 + (300.0 - 250.0) / (355.0 - 250.0) * 500.0)
+    assert first_yield_kn(rec, 400.0) is None
+
+
+def test_limit_utilisation_is_the_factored_load_over_the_limit():
+    assert limit_utilisation(1500.0, 1000.0, 1.5) == 1.0
+    assert limit_utilisation(1452.0, 925.3, 1.15) == pytest.approx(925.3 * 1.15 / 1452.0)
+
+
+def test_plastic_record_is_read_from_the_deck_csv_files(tmp_path):
+    rows = {"summary.csv": [[-462500.0, 380.0, 30.0, 20.0, 400.0, -500.0, 100.0, 30.0, 600.0, 0.5]]}
+    curve = [[0.5, 1, -500.0, 0.0005, 0.0, 0.0, 5.0, 0.0], [1.9, 2, -462500.0, 0.54, 0.27, 0.39, 380.0, 0.06],
+             [3.0, 3, -462500.0, 0.54, 0.27, 0.39, 380.0, 0.06], [4.0, 4, -725000.0, 6.5, 4.5, 6.4, 380.0, 0.8]]
+    rows["curve.csv"] = curve
+    path_rows = [[0.0, 41.0 + i, float(i), 355.0, 0.01 * i] for i in range(11)]
+    rows["ligament_limit.csv"] = path_rows
+    rows["net_limit.csv"] = path_rows
+    line = [[0.0, 41.0 + i, float(i), 100.0, 50.0, 10.0, 120.0] for i in range(11)]
+    for name in ("ligament.csv", "net.csv", "hole.csv"):
+        rows[name] = line
+    for name, table in rows.items():
+        (tmp_path / name).write_text("".join(",".join(f"{v:.10E}" for v in r) + ",\n" for r in table),
+                                     encoding="ascii")
+    rec = plastic_record(plastic_model(load_kn=925.0), read_run(tmp_path))
+    assert rec["curve"][-1][:2] == [1450.0, 6.5] and rec["curve"][1][6] == 2
+    assert rec["at_load"] == {"peak_seqv_mpa": 380.0, "max_epeq": 0.06}
+    assert rec["reaction_error"] == 0.0 and rec["nodes"] == 100
+    assert len(rec["ligament_at_end"]) == 3  # every fifth path point
+
+
+# ------------------------------------------------------------------ the committed solve
+
+
+def test_results_hold_a_flat_plastic_ladder_with_balanced_reactions():
+    block = results()["plastic"]
+    assert block["ladder_mm"] == [4.0, 2.0, 1.0] and block["yield_mpa"] == YIELD_MPA
+    for run in block["runs"]:
+        assert run["errors"] == 0 and run["program"].startswith("Ansys Mechanical")
+        assert run["reaction_error"] < 1e-6  # the force step ends exactly at the N001 load
+        assert limit_load(run)["limit_kn"] is not None  # every curve reaches a plateau
+    ladder = sorted((r for r in block["runs"] if r["tangent_mpa"] == TANGENT_MPA and r["yield_mpa"] == YIELD_MPA),
+                    key=lambda r: -r["element_mm"])
+    limits = [limit_load(r)["limit_kn"] for r in ladder]
+    assert [r["element_mm"] for r in ladder] == [4.0, 2.0, 1.0]
+    assert change(limits)[-1] < 0.01  # 2 mm to 1 mm under 1 %
+    zero = next(r for r in block["runs"] if r["tangent_mpa"] == 0.0)
+    assert limit_load(zero)["limit_kn"] == pytest.approx(limits[1], rel=0.01)  # hardening is not the plateau
+    su = next(r for r in block["runs"] if r["yield_mpa"] == YIELD_15S_SU_MPA)
+    # a small-displacement, near-perfectly-plastic limit load scales with the yield stress
+    assert limit_load(su)["limit_kn"] / limits[-1] == pytest.approx(YIELD_15S_SU_MPA / YIELD_MPA, rel=0.02)
 
 
 def test_report_parts_fill_the_fea_column_with_evidence():
     result = code_sensitivity("lifting_padeye", PADEYE, N001)
-    parts = report_parts(results(), result, b"\x89PNG")
+    data = results()
+    parts = report_parts(data, result, b"\x89PNG")
     solved = [r for r in parts["fea"] if r.established]
-    assert len(solved) == 4  # 5.2.2 format and the peak screen, at each code's load
+    # per code: 5.2.3 at 1.5S = fy and at 1.5S = 1.5 Su/2.4, the code-factor reading, the 5.2.2 and peak screens
+    assert len(solved) == 10
     assert all("batch MAPDL" in r.evidence and "SHA-256" in r.evidence for r in solved)
-    assert sum(r.verdict is not None for r in solved) == 2
+    with_verdict = [r for r in solved if r.verdict is not None]
+    assert len(with_verdict) == 4 and all("5.2.3" in r.basis for r in with_verdict)
     unsolved = [r for r in parts["fea"] if r.kind == FEA and not r.established]
-    assert unsolved and all("elastic-plastic solve not run" in r.status for r in unsolved)
-    assert len(parts["fea"]) == len(PADEYE_ROWS) + 2
-    doc = render_report(result, revision="r3", improvements=IMPROVEMENTS, **parts)
+    assert unsolved and all("r4 solved the 5.2.3 limit load" in r.status for r in unsolved)
+    assert not any("5.2.3" in r.basis for r in unsolved)
+    fine = next(r for r in data["plastic"]["runs"] if r["element_mm"] == 1.0 and r["yield_mpa"] == YIELD_MPA)
+    pl = limit_load(fine)["limit_kn"]
+    design = {r["code"]: r["steps"]["design load"]["value"] for r in result["codes"] if r["available"]}
+    row = next(r for r in with_verdict if "1.5S = fy" in r.basis and "N001" in r.method)
+    assert row.value == pytest.approx(1.5 * design[N001] / pl)
+    doc = render_report(result, revision="r4", improvements=IMPROVEMENTS, **parts)
     assert doc.index("<svg") < doc.index('class="capacity"')  # sketch on page 1
-    assert 'id="fea-comparison"' in doc and 'id="fea-convergence"' in doc
-    assert "What the FEA shows that the codes do not" in doc and "Limits of the linear model" in doc
+    for anchor in ('id="fea-comparison"', 'id="fea-convergence"', 'id="fea-plastic"', 'id="curve-title"',
+                   'id="spread-title"'):
+        assert anchor in doc
+    assert "FEA capacity, now established" in doc and f"limit load of {pl:.0f} kN" in doc
+    assert "Limits of the FE model" in doc and "not established until" not in doc
     assert "Continual improvement" in doc and "FE input (solved)" in doc
-    assert "It has not been solved" not in doc
 
 
-def test_committed_r3_quotes_the_results():
+def test_spread_chart_marks_the_limit_and_the_failures():
+    svg = spread_svg([("N001 code", 0.8637, "code"), ("2.7-3 code", 1.4358, "code"), ("FEA", 0.956, "FEA")], "t")
+    assert svg.startswith("<svg") and svg.endswith("</svg>")
+    assert "limit 1.0" in svg and "1.436 FAIL" in svg and "0.864<" in svg and svg.count("FAIL") == 1
+
+
+def test_curve_marks_the_limit_load_and_the_design_loads():
+    u = np.linspace(0.0, 6.0, 61)
+    rec = synthetic_record(list(1450.0 * (1.0 - np.exp(-2.0 * u))), list(u))
+    svg = curve_svg(rec, limit_load(rec), [("N001", 925.3), ("2.7-3", 1260.5)], 1.5)
+    assert "limit load 1450 kN" in svg and "N001 design load 925.3 kN" in svg
+    assert "1.5 x 2.7-3 load = 1891 kN" in svg and "<polyline" in svg
+
+
+def visible_text(doc):
+    """Page text a reader sees: no embedded picture data, no solver deck, no markup."""
+    doc = re.sub(r"<pre>.*?</pre>", "", doc, flags=re.S)
+    doc = re.sub(r"<svg.*?</svg>", "", doc, flags=re.S)
+    doc = re.sub(r"<img [^>]*>", "", doc)
+    return re.sub(r"<[^>]+>", " ", doc)
+
+
+def test_committed_r4_quotes_the_results_in_the_number_style():
     data = results()
     doc = (ROOT / "docs/domains/lifting/code-spread-40t.html").read_text(encoding="utf-8")
-    fine = next(r for r in data["runs"] if r["code"] == N001 and r["load_model"] == "contact"
-                and r["element_mm"] == 1.0)
-    assert "Calculation report r3" in doc
-    assert f"{fine['peak_seqv_mpa']:.0f} MPa" in doc
-    assert f"{fine['tearout']['pm_pb_mpa']:.1f}" in doc
+    fine = next(r for r in data["plastic"]["runs"] if r["element_mm"] == 1.0 and r["yield_mpa"] == YIELD_MPA)
+    assert "Calculation report r4" in doc
+    assert f"limit load of {limit_load(fine)['limit_kn']:.0f} kN" in doc
+    text = visible_text(doc)
+    assert not re.findall(r"\d\.\d{6,}", text), "raw floats in the page"
+    assert "2.294427190999916" not in doc and "1260.4665216477138" not in doc
+
+
+def test_committed_pictures_are_small():
+    assert (FEA_DIR / "contour.png").stat().st_size < 200_000
+    doc = (ROOT / "docs/domains/lifting/code-spread-40t.html").read_text(encoding="utf-8")
+    for svg in re.findall(r"<svg.*?</svg>", doc, flags=re.S):
+        assert len(svg.encode("utf-8")) < 200_000
