@@ -8,5 +8,10 @@
     "change": "A design factor shown beside its minimum (Table 4 and the summary) now carries the digits that separate it from that minimum, so a factor of 1.0996 against 1.10 reads 1.0996, not 1.100, beside a failed check (PRO-122). No calculated number or pass result changed, and every design factor of this example reads as in revision A.",
     "date": "2026-12-20",
     "revision": "B"
+  },
+  {
+    "change": "The public function inventory now lists api_5c3_collapse.py (NOT_EVALUATED), which was added to the package after revision B. sour_service_screen now places gas at exactly 65 psia in scope and grants the oil sour-crude exemption only when the 265 psia, 10 psia pH2S, 15 mol % H2S and 5,000 scf/bbl gas/oil ratio limits all hold (#6050). The example does not run the sour screen, so no calculated number or pass result of this example changed.",
+    "date": "2026-12-23",
+    "revision": "C"
   }
 ]

@@ -20,8 +20,10 @@ take (burst / collapse / body-yield ratings).  This module computes what the
   burst design factor, plus the ballooning and cooling tension adders that a
   frac applies to the string.
 * **Sour-service screen** per NACE MR0175 / ISO 15156 — H2S partial-pressure
-  threshold (> 0.05 psia) with the >= 65 psia (gas) / > 265 psia (oil)
-  total-pressure qualifiers (MR0175-97 cl. 1.3.1), and the per-grade minimum service temperatures.
+  threshold (> 0.05 psia) with the >= 65 psia (gas) qualifier and the oil
+  sour-crude exemption (<= 265 psia total, <= 10 psia pH2S, <= 15 mol % H2S,
+  <= 5,000 scf/bbl GOR, all at once; MR0175-97 cl. 1.3.1), and the per-grade
+  minimum service temperatures.
 * **Connection classes** — STC / LTC / BTC / MTC / IJ / FJ with tension
   efficiencies relative to the pipe body and the ultimate-vs-yield basis note.
 
@@ -545,14 +547,21 @@ NACE_MIN_SERVICE_TEMP_F: dict[str, float] = {
 H2S_PARTIAL_PRESSURE_THRESHOLD_PSIA = 0.05
 SOUR_TOTAL_PRESSURE_GAS_PSIA = 65.0
 SOUR_TOTAL_PRESSURE_OIL_PSIA = 265.0
+#: Further limits of the MR0175-97 cl. 1.3.1.2 sour-crude exemption, all of
+#: which must hold together with the 265 psia total-pressure cap.
+SOUR_CRUDE_MAX_H2S_PARTIAL_PSIA = 10.0
+SOUR_CRUDE_MAX_H2S_PPM = 150_000.0          # 15 mole percent in the gas
+SOUR_CRUDE_MAX_GOR_SCF_BBL = 5_000.0
 
 
 def h2s_partial_pressure_psia(h2s_ppm: float,
                               total_pressure_psia: float) -> float:
     """H2S partial pressure: ``ppm * total pressure / 1,000,000`` (psia)."""
-    _v.non_negative("h2s_ppm", h2s_ppm)
-    _v.non_negative("total_pressure_psia", total_pressure_psia)
-    return h2s_ppm * total_pressure_psia / 1.0e6
+    # Multiply the validated floats: NumPy int32 inputs would otherwise
+    # overflow silently (100,000 * 30,000 > 2**31 - 1).
+    ppm = _v.non_negative("h2s_ppm", h2s_ppm)
+    p_total = _v.non_negative("total_pressure_psia", total_pressure_psia)
+    return ppm * p_total / 1.0e6
 
 
 @dataclass(frozen=True)
@@ -565,33 +574,64 @@ class SourServiceAssessment:
     well_type: str
     acceptable_grades: tuple[str, ...] = ()
     reference: str = "NACE MR0175 / ISO 15156"
+    review_required: bool = False
+    notes: tuple[str, ...] = ()
 
 
 def sour_service_screen(h2s_ppm: float, total_pressure_psia: float,
                         well_type: str = "gas",
-                        service_temp_f: Optional[float] = None
+                        service_temp_f: Optional[float] = None,
+                        gas_oil_ratio_scf_bbl: Optional[float] = None,
                         ) -> SourServiceAssessment:
     """Screen an environment for sour service and list acceptable grades.
 
-    Sour service requires the H2S partial pressure to exceed 0.05 psia *and*
-    the total pressure to be 65 psia or greater for a gas well, or to exceed
-    265 psia for an oil well.  Edition basis: NACE MR0175-97 cl. 1.3.1.1
-    (gas) and 1.3.1.2 (sour-crude exemption); the exemption's further
-    conditions (pH2S, H2S fraction, gas/oil ratio) are not screened.  When ``service_temp_f`` is given, the acceptable-grade list is
-    filtered by the NACE minimum service temperatures.
+    Gas (MR0175-97 cl. 1.3.1.1): sour when the H2S partial pressure exceeds
+    0.05 psia *and* the total pressure is 65 psia or greater.
+
+    Oil / multiphase (cl. 1.3.1.2): the sour-crude exemption applies only
+    when *all* of these hold: total pressure <= 265 psia, H2S partial
+    pressure <= 10 psia, H2S <= 15 mole percent (150,000 ppm) and gas/oil
+    ratio <= 5,000 scf/bbl.  A system with pH2S > 0.05 psia that breaks the
+    265 psia, 10 psia or 15 % limit is sour; one above 5,000 scf/bbl is
+    screened with the gas criteria.  When ``gas_oil_ratio_scf_bbl`` is not
+    given the exemption is not established: the stricter of the two results
+    is returned and ``review_required`` is set.  When ``service_temp_f`` is
+    given, the acceptable-grade list is filtered by the NACE minimum service
+    temperatures.
     """
     wt = well_type.strip().lower()
     if wt not in ("gas", "oil"):
         raise ValueError("well_type must be 'gas' or 'oil'")
     pp = h2s_partial_pressure_psia(h2s_ppm, total_pressure_psia)
-    p_min = (SOUR_TOTAL_PRESSURE_GAS_PSIA if wt == "gas"
-             else SOUR_TOTAL_PRESSURE_OIL_PSIA)
-    # Gas: in scope at 65 psia total or greater (MR0175-97 cl. 1.3.1.1).
-    # Oil: the sour-crude exemption runs up to a maximum of 265 psia, so only
-    # pressures above it are sour (cl. 1.3.1.2).  Issue #6050.
-    above_total = (total_pressure_psia >= p_min if wt == "gas"
-                   else total_pressure_psia > p_min)
-    is_sour = pp > H2S_PARTIAL_PRESSURE_THRESHOLD_PSIA and above_total
+    ppm = float(h2s_ppm)
+    p_total = float(total_pressure_psia)
+    above_h2s = pp > H2S_PARTIAL_PRESSURE_THRESHOLD_PSIA
+    # Gas: in scope at 65 psia total or greater (cl. 1.3.1.1).  Issue #6050.
+    gas_sour = above_h2s and p_total >= SOUR_TOTAL_PRESSURE_GAS_PSIA
+    review_required = False
+    notes: list[str] = []
+    if wt == "gas":
+        is_sour = gas_sour
+    else:
+        gor = (None if gas_oil_ratio_scf_bbl is None else
+               _v.non_negative("gas_oil_ratio_scf_bbl", gas_oil_ratio_scf_bbl))
+        # Sour-crude exemption: every limit must hold at once (cl. 1.3.1.2).
+        crude_sour = above_h2s and (
+            p_total > SOUR_TOTAL_PRESSURE_OIL_PSIA
+            or pp > SOUR_CRUDE_MAX_H2S_PARTIAL_PSIA
+            or ppm > SOUR_CRUDE_MAX_H2S_PPM)
+        if gor is None:
+            is_sour = crude_sour or gas_sour
+            if is_sour and not crude_sour:
+                review_required = True
+                notes.append("gas_oil_ratio_scf_bbl not given: sour-crude "
+                             "exemption not established, gas criteria applied")
+        elif gor > SOUR_CRUDE_MAX_GOR_SCF_BBL:
+            is_sour = gas_sour
+            notes.append("gas/oil ratio above 5,000 scf/bbl: gas criteria "
+                         "applied")
+        else:
+            is_sour = crude_sour
     if not is_sour:
         grades = tuple(sorted(NACE_MIN_SERVICE_TEMP_F))
     elif service_temp_f is None:
@@ -602,7 +642,9 @@ def sour_service_screen(h2s_ppm: float, total_pressure_psia: float,
                        if service_temp_f >= t)
     return SourServiceAssessment(is_sour=is_sour, h2s_partial_psia=pp,
                                  total_pressure_psia=total_pressure_psia,
-                                 well_type=wt, acceptable_grades=grades)
+                                 well_type=wt, acceptable_grades=grades,
+                                 review_required=review_required,
+                                 notes=tuple(notes))
 
 
 def grade_sour_ok(grade_name: str, service_temp_f: float) -> bool:

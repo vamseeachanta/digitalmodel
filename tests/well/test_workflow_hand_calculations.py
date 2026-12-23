@@ -193,6 +193,35 @@ def test_casing_adapter_geometry_and_rounded_axial_hand_value(tmp_path):
     assert float(csv_rows[0]["body_yield_lbf"]) == 1_086_000.0
 
 
+@pytest.mark.parametrize("gor, is_sour, review", [
+    (1_000.0, False, False),   # exemption established: 2.65 psia <= 10
+    (None, True, True),        # GOR missing: gas criteria, flagged
+])
+def test_casing_adapter_oil_sour_screen_passes_gor(tmp_path, gor, is_sour,
+                                                   review):
+    """10,000 ppm at 265 psia oil -> 10,000 * 265 / 1e6 = 2.65 psia."""
+    sour = {"h2s_ppm": 10_000.0, "total_pressure_psia": 265.0,
+            "well_type": "oil", "service_temp_f": 100.0}
+    if gor is not None:
+        sour["gas_oil_ratio_scf_bbl"] = gor
+    cfg = {"casing_design": {
+        "well": {
+            "td_ft": 2_000.0, "mud_ppg": 12.0, "toc_ft": 500.0,
+            "outer_shoe_ft": 1_000.0, "reservoir_pressure_psi": 1_000.0,
+            "packer_fluid_ppg": 10.0, "frac_fluid_ppg": 10.0,
+            "mix_water_ppg": 10.0, "gas_gradient_psi_ft": 0.0,
+        },
+        "products": [{"grade": "N80", "od_in": 9.625, "weight_ppf": 47.0}],
+        "sour_service": sour,
+        "outputs": {"directory": str(tmp_path)},
+    }}
+    saved = _saved_summary(run_casing_design(cfg), tmp_path, "casing_design")
+    assert saved["sour_service"]["h2s_partial_psia"] == pytest.approx(2.65)
+    assert saved["sour_service"]["is_sour"] is is_sour
+    assert saved["sour_service"]["review_required"] is review
+    assert ("P110" in saved["sour_service"]["acceptable_grades"]) is not is_sour
+
+
 @pytest.mark.parametrize(
     "adapter, section, missing",
     [(run_well_bore_design, "well_bore_design", "hole_type"),

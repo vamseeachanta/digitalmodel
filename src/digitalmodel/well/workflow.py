@@ -429,12 +429,15 @@ def run_casing_design(cfg: dict[str, Any]) -> dict[str, Any]:
             float(sour_cfg["total_pressure_psia"]),
             well_type=sour_cfg.get("well_type", "gas"),
             service_temp_f=sour_cfg.get("service_temp_f"),
+            gas_oil_ratio_scf_bbl=sour_cfg.get("gas_oil_ratio_scf_bbl"),
         )
         summary["sour_service"] = {
             "is_sour": assessment.is_sour,
             "h2s_partial_psia": round(assessment.h2s_partial_psia, 4),
             "acceptable_grades": list(assessment.acceptable_grades),
             "reference": assessment.reference,
+            "review_required": assessment.review_required,
+            "notes": list(assessment.notes),
         }
 
     output_cfg = params.get("outputs", {})
