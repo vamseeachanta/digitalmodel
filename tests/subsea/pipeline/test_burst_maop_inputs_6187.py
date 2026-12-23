@@ -15,6 +15,7 @@ from digitalmodel.subsea.pipeline.pipeline_pressure import (
     api_combined_loading_internal_check,
     dnv_burst_resistance,
     dnv_maop,
+    dnv_pressure_containment_check,
 )
 from digitalmodel.subsea.pipeline.pipeline_pressure_workflow import api_burst_pressure
 
@@ -26,28 +27,62 @@ T = 0.0159
 # --- #6187: wall consumed by tolerance and corrosion -------------------------
 
 CONSUMED = [
-    pytest.param({"t_corr": 0.017}, id="t1_negative_corrosion"),
-    pytest.param({"t_fab_neg": 12.5, "t_corr": 0.014}, id="t1_negative_tol_and_corr"),
-    pytest.param({"t_corr": T}, id="t1_zero"),
+    pytest.param(T, {"t_corr": 0.017}, id="t1_negative_corrosion"),
+    pytest.param(T, {"t_fab_neg": 12.5, "t_corr": 0.014}, id="t1_negative_tol_and_corr"),
+    pytest.param(T, {"t_corr": T}, id="t1_zero"),
+    # After-merge read of #6218: in decimals these walls are exactly zero
+    # (18.3 * 0.82 = 15.006 mm; 15.9 * 0.875 = 13.9125 mm), but the float
+    # expression leaves +1.734723475976807e-18 m, which passed the t1 > 0 guard.
+    pytest.param(0.0183, {"t_fab_neg": 18, "t_corr": 0.015006}, id="t1_zero_rounding_18pct"),
+    pytest.param(T, {"t_fab_neg": 12.5, "t_corr": 0.0139125}, id="t1_zero_rounding_12p5pct"),
+    pytest.param(
+        0.0183, {"t_fab_neg": np.int64(18), "t_corr": np.float64(0.015006)},
+        id="t1_zero_rounding_numpy_int_tol",
+    ),
+    # float32 wall less a float64 allowance of the same decimal value leaves
+    # +9.3e-10 m, below float32 precision of 0.0159 m (about 1.9e-9 m per ulp).
+    pytest.param(np.float32(T), {"t_corr": T}, id="t1_zero_float32_operand"),
 ]
 
 
-@pytest.mark.parametrize("kwargs", CONSUMED)
-def test_dnv_burst_resistance_refuses_consumed_wall(kwargs):
+@pytest.mark.parametrize(("t_nom", "kwargs"), CONSUMED)
+def test_dnv_burst_resistance_refuses_consumed_wall(t_nom, kwargs):
     with pytest.raises(ValueError, match="t1"):
-        dnv_burst_resistance(D, T, MAT, **kwargs)
+        dnv_burst_resistance(D, t_nom, MAT, **kwargs)
 
 
-@pytest.mark.parametrize("kwargs", CONSUMED)
-def test_dnv_maop_refuses_consumed_wall(kwargs):
+@pytest.mark.parametrize(("t_nom", "kwargs"), CONSUMED)
+def test_dnv_maop_refuses_consumed_wall(t_nom, kwargs):
     with pytest.raises(ValueError, match="t1"):
-        dnv_maop(D, T, MAT, safety_class="normal", **kwargs)
+        dnv_maop(D, t_nom, MAT, safety_class="normal", **kwargs)
+
+
+@pytest.mark.parametrize(("t_nom", "kwargs"), CONSUMED)
+def test_dnv_containment_check_refuses_consumed_wall(t_nom, kwargs):
+    # Equal pressures gave a pass on a consumed wall before the fix.
+    with pytest.raises(ValueError, match="t1"):
+        dnv_pressure_containment_check(
+            p_li=5.0, p_e=5.0, D=D, t_nom=t_nom, mat=MAT, safety_class="normal", **kwargs
+        )
+
+
+@pytest.mark.parametrize("t_corr", [math.nan, np.nan, None, np.float64("nan")])
+def test_dnv_burst_resistance_refuses_missing_corrosion(t_corr):
+    # A missing value (NaN or None, as from an empty column) is not zero corrosion.
+    with pytest.raises(ValueError, match="t_corr"):
+        dnv_burst_resistance(D, T, MAT, t_corr=t_corr)
+
+
+def test_dnv_burst_resistance_nanometre_wall_still_positive():
+    # 1 nm left: far above float64 rounding (8 eps * 0.0159 m = 2.8e-17 m).
+    assert dnv_burst_resistance(D, T, MAT, t_corr=T - 1.0e-9) > 0.0
 
 
 def test_dnv_burst_resistance_thin_remaining_wall_still_positive():
     # 0.1 mm left after deductions: small but valid.
     p_b = dnv_burst_resistance(D, T, MAT, t_corr=T - 1.0e-4)
-    assert p_b > 0.0
+    # t1 = 1e-4 m: 2e-4 / 0.3238 * 432 * 2 / sqrt(3) = 0.308110 MPa.
+    assert p_b == pytest.approx(0.3081103351, rel=1e-9)
 
 
 def test_dnv_burst_resistance_unchanged_for_normal_wall():
@@ -108,3 +143,12 @@ def test_api_combined_internal_finite_tension_unchanged():
     T_y = 450e6 * math.pi * (D - T) * T
     expected = math.sqrt((15.0 / p_b) ** 2 + (1.0e6 / T_y) ** 2) / 0.9
     assert res["utilization"] == pytest.approx(expected, rel=1e-12)
+
+
+def test_api_combined_internal_pinned_hand_value():
+    # Independent of api_burst_pressure, so a shared error would show:
+    # D/t = 20.371 > 15, p_b = 0.90 * 985 * 15.9 / 308.0 = 45.764123377 MPa;
+    # A = pi/4 (0.3239^2 - 0.2921^2) = 0.015385008 m^2, T_y = 6,923,253.394 N;
+    # hypot(15 / 45.764123377, 1e6 / 6923253.394) / 0.9 = 0.397980672.
+    res = api_combined_loading_internal_check(20.0, 5.0, 1.0e6, 0.0, D, T, MAT)
+    assert res["utilization"] == pytest.approx(0.397980672, abs=5e-10)

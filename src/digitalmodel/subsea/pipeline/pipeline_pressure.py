@@ -16,6 +16,7 @@ All pressures in MPa; all dimensions in metres (SI throughout).
 from __future__ import annotations
 
 import math
+import sys
 from dataclasses import dataclass
 
 from digitalmodel.common.limits import within_limit
@@ -329,6 +330,27 @@ def _characteristic_burst_strength(
     return min(f_y, f_u / 1.15)
 
 
+# A remaining wall within this many units of the operands' machine epsilon,
+# relative to the larger of t*(1 - tol/100) and t_corr, is rounding noise, not
+# steel. For mill tolerances well below 100 % the rounding error of
+# t*(1 - tol/100) - t_corr, decimal inputs included, is about 2 eps of that
+# scale; 8 gives a margin and is below 1e-16 m for float64 walls.
+_CANCEL_ULPS = 8.0
+
+# Machine epsilon by floating itemsize (NumPy half, single, double).
+_FLOAT_EPS_BY_SIZE = {2: 2.0**-10, 4: 2.0**-23, 8: 2.0**-52}
+
+
+def _operand_eps(*values: object) -> float:
+    """Machine epsilon of the coarsest floating operand (float64 at least)."""
+    eps = sys.float_info.epsilon
+    for value in values:
+        dtype = getattr(value, "dtype", None)
+        if getattr(dtype, "kind", None) == "f":
+            eps = max(eps, _FLOAT_EPS_BY_SIZE.get(dtype.itemsize, eps))
+    return eps
+
+
 def dnv_burst_resistance(
     D: float,
     t_nom: float,
@@ -363,21 +385,30 @@ def dnv_burst_resistance(
         Burst resistance p_b [MPa].
 
     Raises:
-        ValueError: If the wall t1 left after the deductions is not positive.
+        ValueError: If the wall t1 left after the deductions is not positive,
+            or is no larger than the rounding error of its operands.
     """
     positive("D", D)
     positive("t_nom", t_nom)
     if 2.0 * t_nom >= D:
         raise ValueError(f"t_nom ({t_nom}) must be < D/2 ({D / 2.0})")
     non_negative("temp_derating", temp_derating)
+    eps = _operand_eps(t_nom, t_corr, t_fab_neg)
     t_corr, t_fab_neg = _validate_sizing_allowances(t_corr, t_fab_neg)
     f_cb = _characteristic_burst_strength(mat, temp_derating)
-    t1 = t_nom * (1.0 - t_fab_neg / 100.0) - t_corr
-    if not t1 > 0.0:
-        # Issue #6187: a consumed wall gave a negative p_b and MAOP.
+    t_after_tol = t_nom * (1.0 - t_fab_neg / 100.0)
+    t1 = t_after_tol - t_corr
+    # Issue #6187: a consumed wall gave a negative p_b and MAOP. When the
+    # corrosion subtraction nearly cancels, rounding can leave a remainder of
+    # a few ulps (1.7e-18 m for 18.3 mm, 18 %, 15.006 mm, which is exactly
+    # zero), so the sign is only trusted above the rounding error of its two
+    # terms. With no corrosion nothing cancels and any positive t1 stands.
+    t1_noise = _CANCEL_ULPS * eps * max(float(t_after_tol), t_corr)
+    if not t1 > t1_noise:
         raise ValueError(
             f"wall after deductions t1 = t_nom*(1 - t_fab_neg/100) - t_corr must be > 0, "
-            f"got t1={t1} (t_nom={t_nom}, t_fab_neg={t_fab_neg}, t_corr={t_corr})"
+            f"got t1={t1}, within rounding {t1_noise:.3g} m "
+            f"(t_nom={t_nom}, t_fab_neg={t_fab_neg}, t_corr={t_corr})"
         )
     return 2.0 * t1 / (D - t1) * f_cb * 2.0 / math.sqrt(3.0)
 
@@ -532,7 +563,8 @@ def dnv_maop(
         MAOP [MPa].
 
     Raises:
-        ValueError: If safety_class is invalid.
+        ValueError: If safety_class is invalid, or the wall t1 left after the
+            deductions is consumed (see :func:`dnv_burst_resistance`).
     """
     _validate_safety_class(safety_class)
     gsc = dnv_containment_resistance_factor(safety_class)
