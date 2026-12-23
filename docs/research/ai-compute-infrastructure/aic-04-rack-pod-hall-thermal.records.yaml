@@ -1,0 +1,377 @@
+schema_version: 1
+document: docs/research/ai-compute-infrastructure/aic-04-rack-pod-hall-thermal.md
+issue: 5855
+source_of_entries: AIC-04 work package of the AI compute research programme
+checked: '2026-12-22'
+companion_file: aic-04-rack-pod-hall-thermal.sources.yaml
+# kind: measured_survey | vendor_spec | vendor_claim | operator_statement |
+#       roadmap | projection | model_estimate | computed.
+# Source-verification pass, 22 Dec 2026: values were checked against the source
+# pages. A value marked verified: false rests only on a source that could not
+# be opened (status located_not_read).
+# Second-reader fixes, 22 Dec 2026: C5, C8, C11, M5, G3-G5 revised; C12, C13 and
+# G0 added; inequalities kept with value_qualifier.
+# Third-reader fixes, 22 Dec 2026: G0 and G5 carry separate scope tests; G3 and
+# G5 list the statutory ERF exemption conditions; C6, C13 and H4 bases stated.
+rack_density:
+- id: R1
+  year: 2024
+  item: Uptime survey, average of modal rack densities, excluding facilities of 30 kW or more
+  value_kw: 6.8
+  kind: measured_survey
+  level: L2
+  sources: [S18, S19]
+- id: R2
+  year: 2025
+  item: Uptime survey, average of modal rack densities, excluding facilities of 30 kW or more
+  value_kw: 7.5
+  value_kw_all_facilities: 9
+  kind: measured_survey
+  level: L2
+  sources: [S18, S19]
+  note: The all-facility figure is given as almost 9 kW [S18].
+- id: R3
+  year: 2026
+  item: Uptime survey, average of modal rack densities, excluding high-density facilities
+  value_kw: 7.8
+  value_kw_all_facilities: 11
+  kind: measured_survey
+  level: L2
+  sources: [S76, S20]
+  note: The all-facility average exceeded 11 kW for the first time [S76].
+- id: R4
+  year: 2024
+  item: Meta Catalina ORv3 high-power rack (GB200)
+  value_kw: 140
+  deployed_kw: 93.5
+  kind: vendor_spec
+  level: L2
+  sources: [S10, S11]
+  note: 140 kW is the rack rating [S10]; 93.5 kW was the first deployment, with air-assisted liquid cooling racks for air-cooled sites [S11].
+- id: R5
+  year: 2024
+  item: NVIDIA GB200 NVL72 rack, direct-to-chip liquid
+  value_kw: 120
+  value_kw_range: [120, 135]
+  power_shelves_kw: 132
+  kind: vendor_spec
+  level: L2
+  sources: [S2, S3]
+  note: Eight 33 kW power shelves [S2][S3]; 125 to 135 kW operating [S3].
+- id: R6
+  year: 2025
+  item: NVIDIA GB300 NVL72 rack, direct-to-chip liquid
+  value_kw: 135
+  value_kw_range: [135, 136]
+  peak_kw: 155
+  kind: vendor_spec
+  level: L2
+  sources: [S5, S7]
+  note: 135 kW TDP and 155 kW peak [S5]; up to about 136 kW IT load [S7].
+- id: R7
+  year: 2026
+  item: NVIDIA Vera Rubin NVL72 rack, OEM thermal design value
+  value_kw: 227
+  supply_capacity_kw: 440
+  kind: vendor_spec
+  level: L2
+  sources: [S17, S16]
+  note: About 227 kW of rack heat dissipation [S17]; 440 kW is four 110 kW power shelves, a supply capacity, not a draw [S16][S17].
+- id: R8
+  year: 2027
+  item: NVIDIA Kyber rack (Rubin Ultra, 576 GPU dies, as shown at GTC 2025)
+  value_kw: 600
+  kind: roadmap
+  level: L2
+  sources: [S74, S75]
+  note: The GTC 2026 Kyber rack had half the compute sleds and NVIDIA did not restate its power; the 600 kW figure may not apply [S75].
+- id: R9
+  year: 2030
+  item: Google statement that ML will need more than 500 kW per IT rack before 2030
+  value_kw: 500
+  value_qualifier: more_than
+  kind: projection
+  level: L2
+  sources: [S1]
+- id: R10
+  year: 2027
+  item: +/-400 VDC (Mt Diablo) and 800 VDC architectures sized for racks up to 1 MW
+  value_kw: 1000
+  kind: roadmap
+  level: L2
+  sources: [S1, S14]
+liquid_air_split:
+- id: A1
+  item: CoreWeave GB200 clusters, facility mix
+  liquid_fraction: 0.85
+  kind: operator_statement
+  sources: [S4]
+- id: A2
+  item: Lenovo GB300 NVL72 product guide, rack heat capture
+  liquid_fraction: 0.90
+  kind: vendor_spec
+  sources: [S5]
+- id: A3
+  item: Lenovo GB300 NVL72 3D tour, 118 kW liquid and 18 kW air
+  liquid_fraction: 0.85
+  kind: vendor_spec
+  sources: [S6]
+  note: The page states 85 % of the total rack is liquid-cooled; 118 / 136 gives 0.868 (computed).
+- id: A4
+  item: Lenovo Vera Rubin NVL72 product guide, nominal heat capture
+  liquid_fraction: 0.96
+  kind: vendor_spec
+  sources: [S17]
+- id: A5
+  item: NVIDIA Vera Rubin reference design
+  liquid_fraction: 1.0
+  kind: vendor_claim
+  sources: [S15]
+  note: The OEM guide for the same platform gives 96 % and describes some fans [S17].
+equipment:
+- id: E1
+  item: In-row liquid-to-liquid CDU, Vertiv CoolChip CDU 2300
+  capacity_kw: 2300
+  approach_k: 4
+  input_power_kw: 47.8
+  kind: vendor_spec
+  level: L3
+  sources: [S30]
+- id: E2
+  item: Liquid-to-air CDU, Vertiv CoolChip CDU 70, at 40 °C supply
+  capacity_kw: 70
+  approach_k: 15
+  flow_l_per_min: 70
+  pump_power_kw: 1.92
+  kind: vendor_spec
+  level: L2
+  sources: [S73]
+- id: E3
+  item: Google Project Deschutes CDU (5th generation; 2 MW from conference slides)
+  capacity_kw: 2000
+  kind: vendor_claim
+  level: L3
+  sources: [S32]
+  verified: false
+  note: S1 confirms the 5th generation was in concept in Apr 2025 but gives no rating.
+- id: E4
+  item: Active rear-door heat exchanger, Motivair ChilledDoor
+  capacity_kw: 75
+  kind: vendor_claim
+  level: L2
+  sources: [S33]
+- id: E5
+  item: Rear-door heat exchangers, typical range
+  capacity_kw_range: [20, 80]
+  kind: vendor_claim
+  level: L2
+  sources: [S34]
+  verified: false
+- id: E6
+  item: Microsoft next-generation HXU, liquid-to-air sidecar
+  capacity_kw: 240
+  value_qualifier: more_than
+  kind: operator_statement
+  level: L2
+  sources: [S8]
+  note: Stated as greater than 240 kW per rack, 2x the first generation, more than 99.9 % uptime.
+- id: E7
+  item: Supermicro in-rack 4U CDU and in-row CDU (GB200 datasheet)
+  capacity_kw_in_rack: 250
+  capacity_kw_in_row: 1300
+  kind: vendor_spec
+  level: L3
+  sources: [S3]
+- id: E8
+  item: Supermicro in-row CDU and liquid-to-air sidecar CDU (Vera Rubin datasheet)
+  capacity_kw_in_row: 5000
+  capacity_kw_sidecar: [200, 500]
+  kind: vendor_spec
+  level: L3
+  sources: [S16]
+- id: E9
+  item: CoolIT CHx2000 liquid-to-liquid CDU
+  capacity_kw: 2000
+  approach_k: 5
+  kind: vendor_claim
+  level: L3
+  sources: [S67]
+heat_rejection:
+- id: H1
+  item: Air-cooled chiller plant (chillers and pumps), 1,500 kW steady cooling load, Denver, annual energy
+  annual_kwh: 4663740
+  kind: vendor_claim
+  sources: [S83]
+  note: Authors from a cooling-tower maker. Full-load ranges of 1.25 to 1.34 kW/ton for three cities are unverified [S39].
+- id: H2
+  item: Water-cooled chiller plant (chillers, pumps, tower, plate exchanger), same case, annual energy
+  annual_kwh: 1610748
+  kind: vendor_claim
+  sources: [S83]
+  note: Full-load ranges of 0.426 to 0.462 kW/ton for three cities are unverified [S39].
+- id: H3
+  item: Cooling tower water loss
+  gpm_per_ton_evaporation: 0.0224
+  gpm_per_ton_total: 0.0336
+  kind: vendor_claim
+  sources: [S38]
+  note: Total is evaporation 0.0224, drift 0.0004 and blowdown 0.0108 gpm/ton.
+- id: H4
+  item: Adiabatic assist against dry operation, 10 MW model, 12 US sites (29 of 36 feasible cases)
+  heat_rejection_electricity_cut_median: 0.305
+  heat_rejection_electricity_cut_max: 0.41
+  water_gal_per_kwh_saved_range: [8, 56]
+  mode: continuous spray with fan modulation (as modelled by S40)
+  kind: projection
+  sources: [S40]
+- id: H5
+  item: Chiller restart after power loss
+  values: 13 min to under 3 min to setpoint (2009); online in 43 s and near full load under 4 min (water-cooled centrifugal); 160 s to 80 % of full load (air-cooled)
+  kind: vendor_claim
+  sources: [S63, S84, S85]
+efficiency_metrics:
+- id: M1
+  item: Uptime survey PUE, 2025, weighted average
+  value: 1.54
+  kind: measured_survey
+  sources: [S18]
+- id: M2
+  item: Uptime survey PUE, 2026
+  value: 1.52
+  kind: measured_survey
+  sources: [S76]
+- id: M3
+  item: Google fleet PUE, 2025
+  value: 1.09
+  kind: operator_statement
+  sources: [S77]
+- id: M4
+  item: Microsoft global fleet PUE and WUE, FY24 and FY25
+  value: PUE 1.16 and 1.17; WUE 0.30 and 0.27 L/kWh
+  kind: operator_statement
+  sources: [S43, S44]
+- id: M5
+  item: LBNL US data-centre water, 2023
+  value: site WUE just over 0.36 L per kWh of IT energy (pp. 39, 48); indirect 4.52 L per kWh of total data-centre electricity (p. 57); national volumes 66 billion L direct and nearly 800 billion L indirect (pp. 55, 57)
+  kind: model_estimate
+  sources: [S50]
+  note: The two intensities have different denominators (IT energy and total facility electricity); do not divide them.
+regulation:
+- id: G0
+  item: EnEfG § 3 no. 24 as published, data-centre definition (applicability of the published § 11)
+  version: published
+  value: non-redundant rated electrical connection of 300 kW or more; network nodes that only connect other data centres and mainly do no data processing are excluded
+  scope:
+    power_basis: non_redundant_rated_connection_kw
+    threshold_kw: 300
+    excludes_network_nodes: true
+  sources: [S90]
+  note: Applies only to the published text (G3, G4). The passed amendment has its own scope test (G5). The 10 MW split in G5 selects a PUE limit only after applicability is established.
+- id: G1
+  item: EU EED 2023/1791 Art. 12(1), reporting threshold
+  value: installed IT power demand of at least 500 kW
+  sources: [S80, S56, S57]
+- id: G2
+  item: EU EED 2023/1791 Art. 26(6), waste-heat use threshold
+  value: total rated energy input above 1 MW
+  sources: [S80, S57]
+- id: G3
+  item: EnEfG § 11(2) as published, new data centres (start from 1 Jul 2026, 1 Jul 2027, 1 Jul 2028)
+  value: PUE 1.2 or lower; reused-energy share at least 10 %, then planned shares of at least 15 % and 20 %; annual average, within two years of start
+  erf_exemptions:
+  - no. 1, the share later falls short through subsequent events without fault of the operator
+  - no. 2, an agreement with a nearby municipality or heat-network operator in which it declares a concrete intention to build or permit one or more heat networks so that the share can be met within ten years; the agreement includes an investment plan and rules on who bears the connection-line costs and on the waste-heat price
+  - no. 3, a nearby heat-network operator does not accept within six months an offer of reused energy at cost, although the operator has the necessary infrastructure ready, in particular a heat transfer station
+  status: published text; in force on 22 Dec 2026; commencement of the amendment unconfirmed (no promulgation found by 22 Dec 2026)
+  scope_record: G0
+  sources: [S81]
+- id: G4
+  item: EnEfG § 11(1) as published, existing data centres (operating before 1 Jul 2026)
+  value: PUE 1.5 or lower from 1 Jul 2027; 1.3 from 1 Jul 2030
+  status: published text; in force on 22 Dec 2026; commencement of the amendment unconfirmed (no promulgation found by 22 Dec 2026)
+  scope_record: G0
+  sources: [S81]
+- id: G5
+  item: EnEfG as passed by the Bundestag on 10 Dec 2026 (Bundesrat print 733/26; § 2 no. 19 on PDF p. 5, § 11 on PDF pp. 10-11)
+  version: passed
+  scope:
+    definition: data centre as in Regulation (EC) No 1099/2008 Annex A point 2.6.3.1.16, with installed IT electrical power of 500 kW or more (§ 2 no. 19)
+    power_basis: installed_it_kw
+    threshold_kw: 500
+  value: existing sites PUE 1.6 from 1 Jul 2027 and 1.4 from 1 Jul 2030; new sites from 1 Jul 2026 PUE 1.3 below 10 MW installed IT and 1.2 from 10 MW; 10 % share, planned 15 % and 20 %; within four years of start
+  erf_exemptions:
+  - § 11(2), the share may fall short where a heat-network connection exists
+  - no. 1, the share later falls short through subsequent events without fault of the operator
+  - no. 2, an agreement with a nearby municipality or heat-network operator declaring a concrete intention to build or permit heat networks so that the share can be met within ten years
+  - no. 3, a nearby heat-network operator does not accept within six months an offer of reused energy at cost
+  - no. 4, no technically and economically reasonable connection to an existing or planned heat network exists, shown by a cost-benefit analysis under § 16(3) and (4)
+  - in cases of nos. 2 to 4 the data centre must be built with enough space for the infrastructure needed to supply the heat
+  status: passed; Bundesrat did not request mediation on 18 Dec 2026; in force the day after promulgation (Art. 6); commencement unconfirmed (no promulgation found by 22 Dec 2026)
+  sources: [S88, S89, S54, S58]
+computed:
+- id: C1
+  item: TCS water flow per kW at 10 K rise
+  value: 1.44 L/min per kW
+  inputs: 1 kW / (4.18 kJ/kg K x 10 K) = 0.0239 kg/s; density 1000 kg/m3
+  note: 1 / (4.18 x 10) = 0.023923 kg/s = 1.435 L/min per kW. OCP gives 1.5 L/min per kW at 10 K for PG25 [S28], 4.5 % above water (1.5 / 1.435 - 1).
+- id: C2
+  item: TCS flow for a 600 kW rack at 10 K rise, water
+  value: 861 L/min
+  inputs: C1 x 600 kW
+- id: C3
+  item: Air flow for an 18 kW residual air load at 15 K rise
+  value: 0.99 m3/s (about 2,100 cfm)
+  inputs: 18 kW / (1.006 kJ/kg K x 15 K) = 1.19 kg/s; air density 1.2 kg/m3; load from [S6]
+- id: C4
+  item: Chiller plant annual-average kW/ton and COP, Denver case
+  value: air-cooled 1.25 kW/ton, COP 2.8; water-cooled 0.43 kW/ton, COP 8.2; ratio 2.9
+  inputs: annual kWh [S83] / (1,500 kW / 3.517 kW per ton x 8,760 h)
+- id: C5
+  item: Tower water per kWh, on the two possible ton bases
+  value: makeup 2.170 L per kWh of cooling (refrigeration ton) or 1.736 L per kWh rejected (tower ton); evaporation 1.446 or 1.157 L/kWh
+  gpm_per_ton: {evaporation: 0.0224, drift: 0.0004, blowdown: 0.0108}
+  values_l_per_kwh: {makeup_refrigeration_ton: 2.170, makeup_tower_ton: 1.736, evaporation_refrigeration_ton: 1.446, evaporation_tower_ton: 1.157}
+  inputs: (0.0224 + 0.0004 + 0.0108) gpm/ton x 3.785 L/gal x 60 min/h = 7.63056 L/h per ton; / 3.517 kW per refrigeration ton (12,000 Btu/h) or / 4.396 kW per nominal tower ton (15,000 Btu/h) [S38, S92]
+  note: S38 does not state the ton basis; the basis is assumed.
+- id: C6
+  item: NVIDIA evaporative baseline expressed per IT energy
+  value: 1.12 L/kWh
+  inputs: 2.6 million gal per MW-year x 3.785 L/gal / 8,760 MWh [S15]; assumes continuous 1 MW IT load for the year (assumed, not stated by S15)
+- id: C7
+  item: TCS buffer per 1 m3 of water at 1 MW and 5 K allowed rise, pumps running, rejection lost
+  value: 20.9 s
+  inputs: 1000 kg x 4.18 kJ/kg K x 5 K / 1,000 kW; fully mixed
+- id: C8
+  item: Water storage to bridge an assumed chiller restart at 1 MW with 5 K allowed rise
+  value: 14.4 m3 for 5 min; 43.1 m3 for 15 min
+  scenario_minutes: [5, 15]
+  storage_m3: [14.4, 43.1]
+  durations_basis: assumed
+  inputs: 1,000 kW x t / (1000 kg/m3 x 4.18 kJ/kg K x 5 K) = t / 20.9 s per m3; 300 / 20.9 = 14.354, 900 / 20.9 = 43.062
+  note: The durations are assumed scenarios. [S63] (13 to under 3 min to setpoint), [S84] (160 s to 80 % load) and [S85] (43 s online, under 4 min to near full load) do not supply them.
+- id: C9
+  item: CDU input power as fraction of rated heat
+  value: 2.1 %
+  inputs: 47.8 kW / 2300 kW [S30]
+- id: C10
+  item: Chiller plant power per unit heat, Denver case
+  value: air-cooled 0.355 kW/kW; water-cooled 0.123 kW/kW
+  inputs: annual kWh [S83] / (1,500 kW x 8,760 h)
+- id: C11
+  item: Indirect to direct water, LBNL 2023 national volumes (model estimate)
+  value: 12
+  volumes_billion_l: {indirect: 800, direct: 66}
+  inputs: nearly 800 / 66 = 12.1, stated as roughly 12 [S50]
+  note: Not derived from 4.52 / 0.36; those intensities have different denominators (M5).
+- id: C12
+  item: Direct air load at 90 % liquid capture
+  cases:
+  - {rack_kw: 135, liquid_fraction: 0.90, air_kw: 13.5}
+  - {rack_kw: 300, liquid_fraction: 0.90, air_kw: 30.0}
+  inputs: rack kW x (1 - liquid fraction)
+  note: Applies where the liquid goes to facility water. With a liquid-to-air unit the room receives the full rack heat plus unit losses [S7].
+- id: C13
+  item: Relative capital cost, liquid against air-cooled, 2 MW vendor study (2020 cost basis)
+  value: liquid 0.57 % lower at 10 kW per rack, 9.83 % at 20 kW, 14.25 % at 40 kW
+  inputs: 1 - liquid / air unit cost from [S65], each against a single 10 kW per rack air-cooled baseline; 2 MW at 10, 20 and 40 kW gives 200, 100 and 50 racks
+  note: Unit costs are not reproduced (repository rule on prices in public files).
