@@ -147,7 +147,7 @@ def test_point8_enefg_versions_separated(files):
     assert g5["status"].startswith("passed")
 
 
-# Round 3 (Codex Acma, third read): German scope, ERF exemptions, Odense.
+# Round 3 (third read): German scope, ERF exemptions, Odense.
 
 
 def _in_scope(record, site):
