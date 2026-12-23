@@ -42,6 +42,8 @@ def test_single_cycle_damage_matches_hand_value(method):
 
 def test_round_trip_through_basquin_amplitude():
     # A range of 2 * sigma_f * (2N)^b must give exactly N allowable cycles.
+    # For N = 1e6 that is about 468.73458231842 MPa; keep full precision,
+    # since a rounded 468.73 MPa gives about 1,000,097.76 cycles.
     n_target = 1.0e6
     stress_range = 2.0 * 1000.0 * (2.0 * n_target) ** -0.1
     cycles = pd.DataFrame({"range": [stress_range], "mean": [0.0], "count": [1.0]})
@@ -79,7 +81,7 @@ def test_nan_range_is_rejected(ranges):
 # damage. These cases pin the three places where the change differs (#6142).
 
 
-def test_range_at_twice_sigma_f_is_no_longer_clamped_to_one_cycle():
+def test_range_at_sigma_f_is_no_longer_clamped_to_one_cycle():
     # Old: N = 0.5 * 1^-10 = 0.5, clamped to 1, so D = 1.
     # New: S_a = 500, N = 0.5 * 0.5^-10 = 512, D = 1/512. Factor 512, not 1,024.
     cycles = pd.DataFrame({"range": [1000.0], "mean": [0.0], "count": [1.0]})
