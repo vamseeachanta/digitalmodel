@@ -228,10 +228,12 @@ def test_low_ypa_refused_with_or_without_redundant_anchor(depths):
 
     Area = pi x 0.408 x (7 - 0.408) = 8.449427 in2. At the surface
     Sa + Pi = 29 x 14000/8.449427 + 2800 = 50850.60 psi and Ypa = 7524.094
-    psi, below the 17302.214 psi where the regime limits are ordered. Before
-    round 3 the verdict depended on the anchor (1.114728 pass at 70 ft or
-    1.086897 fail at 35 ft); round 3 gave yield collapse (1.058939), which
-    round 4 found unjustified. Both profiles now raise.
+    psi, below the 17302.214 psi where the regime limits are ordered. Main
+    (Sa alone, Pi not in Ypa) passes both at the surface: Ypa = 11937.946
+    psi, rating 1310 psi, DF 1310/780 = 1.679487. Round 2 of this PR added
+    Pi at full precision and split the verdict by anchor (1.114728 pass at
+    70 ft, 1.086897 fail at 35 ft); round 3 gave yield collapse (1.058939),
+    which round 4 found unjustified. Both profiles now raise.
     """
     pipe = build_casing("J55", od_in=7.0, weight_ppf=29.0)
     po = PressureProfile((0.0, 14_000.0), (3_580.0, 3_580.0))
@@ -309,3 +311,79 @@ def test_real_grades_unchanged_by_regime_guard(yp, dt):
     from digitalmodel.well.tubulars.casing import collapse_pressure
     p, _ = collapse_pressure(7.0, 7.0 / dt, yp)
     assert math.isfinite(p) and p > 0.0
+
+
+@pytest.mark.parametrize("depths", [(0.0, TD), (0.0, 7_370.0, TD)],
+                         ids=["two-anchor", "redundant-7370ft-anchor"])
+def test_minimum_found_at_plastic_transition_crossing(depths):
+    """Review round 5, point 1: 7 in 20 lb/ft J55, constant Pi 1000 psi,
+    weight 20 lb/ft to 10000 ft, Po kinked at 7000 and 7500 ft.
+
+    D/t = 7/0.272 = 25.735294; area = pi x 0.272 x 6.728 = 5.749165 in2.
+    Sa + Pi = 20 (10000 - z)/5.749165 + 1000 puts the plastic/transition
+    limit at D/t at z = 7369.369 ft (Ypa 49217.166 psi), where the two
+    formulas meet at 2138.331813 psi. Load there 1943.974754 psi, so the
+    minimum DF is 1.099979 and the string fails 1.10. Round 4 found 7350 ft,
+    1.100090, pass with two anchors and 7370 ft, 1.099982, fail with three.
+    """
+    pipe = build_casing("J55", od_in=7.0, weight_ppf=20.0)
+    po = PressureProfile((0.0, 7_000.0, 7_500.0, TD),
+                         (1_000.0, 2_929.2, 2_949.2, 2_949.2))
+    pi = PressureProfile(depths, (1_000.0,) * len(depths))
+    r = check_collapse(pipe, po, TD, internal=pi, weight_ppf=20.0)
+    assert r.governing_depth_ft == pytest.approx(7_369.369, abs=1e-3)
+    assert r.rating == pytest.approx(2_138.331813, rel=1e-9)
+    assert r.governing_load == pytest.approx(1_943.974754, rel=1e-9)
+    assert r.min_design_factor == pytest.approx(1.099979, abs=1e-6)
+    assert not r.passes
+
+
+@pytest.mark.parametrize("edition", ["tr5c3_2015", "bulletin_1994"])
+@pytest.mark.parametrize("grade,od,ppf,po_top,pi_top", [
+    ("J55", 7.0, 20.0, 1_000.0, 1_000.0),
+    ("J55", 7.0, 29.0, 2_000.0, 500.0),
+    ("L80", 7.0, 29.0, 3_000.0, 1_500.0),
+])
+def test_minimum_matches_dense_search(edition, grade, od, ppf, po_top,
+                                      pi_top):
+    """The grid plus regime crossings matches a 4001-point dense search."""
+    from digitalmodel.well.tubulars.casing_design import (
+        collapse_pressure_under_tension)
+    pipe = build_casing(grade, od_in=od, weight_ppf=ppf)
+    po = PressureProfile((0.0, 6_000.0, TD), (po_top, 3_200.0, 5_400.0))
+    pi = PressureProfile((0.0, TD), (pi_top, pi_top))
+    r = check_collapse(pipe, po, TD, internal=pi, weight_ppf=ppf,
+                       edition=edition)
+    z = np.linspace(0.0, TD, 4001)
+    pa = 1.0 if edition == "tr5c3_2015" else 0.0
+    dt = pipe.od_in / pipe.wt_in
+    net = po.at(z) - (pi.at(z) if pa else (1.0 - 2.0 / dt) * pi.at(z))
+    sa = ppf * (TD - z) / pipe.metal_area_in2
+    rating = np.array([collapse_pressure_under_tension(
+        pipe.od_in, pipe.wt_in, pipe.grade.min_yield_psi,
+        float(s + pa * p))[0] for s, p in zip(sa, pi.at(z))])
+    loaded = net > 0.0
+    dense = float(np.min(rating[loaded] / net[loaded]))
+    assert r.min_design_factor <= dense * (1.0 + 1e-12)
+
+
+def test_integer_yield_reaches_constants_as_python_float(monkeypatch):
+    """Review round 5, point 2: with NumPy 1.x on Windows the default int is
+    int32, so np.int32(80000) ** 2 wraps to 2105032704 and ** 3 to
+    1243611136, giving 6699.766887 psi instead of 7025.597860 psi. On Linux
+    the power promotes to int64, so the value test alone cannot see it;
+    check that the constants receive a Python float."""
+    import importlib
+    casing_mod = importlib.import_module("digitalmodel.well.tubulars.casing")
+    seen = []
+    real = casing_mod._collapse_constants
+
+    def spy(yp):
+        seen.append(type(yp))
+        return real(yp)
+
+    monkeypatch.setattr(casing_mod, "_collapse_constants", spy)
+    for y in (np.int32(80_000), np.int64(80_000), 80_000, np.float32(80_000)):
+        p, regime = casing_mod.collapse_pressure(7.0, 0.408, y)
+        assert (p, regime) == pytest.approx((7_025.597860, "plastic"))
+    assert seen == [float] * 4
