@@ -52,22 +52,37 @@ def _is_integer_sample(v):
     return isinstance(v, (numbers.Integral, np.bool_))
 
 
+# Inputs that already carry a dtype; everything else is materialized as a list.
+_ARRAY_TYPES = (
+    np.ndarray,
+    pd.Series,
+    pd.Index,
+    pd.DataFrame,
+    pd.api.extensions.ExtensionArray,
+)
+
+
 def _cycle_samples(time_series):
     """Return the samples rainflow should count, or raise ValueError.
 
     Integer and boolean samples become Python ints so that ranges stay exact:
     a float cast rounds 2**53 + 1 to 2**53, and NumPy integer arithmetic wraps
-    on overflow. A list or iterator of ints is checked element by element
-    before NumPy sees it, because np.asarray infers float64 for ints that span
-    the int64 boundary. Floats narrower than float64 are widened to float64,
-    because rainflow multiplies successive differences and sums neighbours,
-    which underflow or overflow in float16 and lose digits in float32.
+    on overflow. Any input that is not a NumPy or pandas array (a list,
+    tuple, deque, range, iterator, ...) becomes a list, and a list of ints is
+    checked element by element before NumPy sees it, because np.asarray
+    infers float64 for ints that span the int64 boundary. Floats narrower
+    than float64 are widened to float64, because rainflow multiplies
+    successive differences and sums neighbours, which underflow or overflow
+    in float16 and lose digits in float32.
     Complex samples are refused before any cast, because a cast to float
     discards the imaginary part and with it any NaN or infinity held there.
     """
-    if not hasattr(time_series, "__len__"):
+    if not isinstance(time_series, _ARRAY_TYPES):
+        # Any other sequence or iterator (deque, range, array.array, ...)
+        # becomes a list, so the integer check below runs before NumPy
+        # infers a dtype.
         time_series = list(time_series)
-    if isinstance(time_series, (list, tuple)) and all(
+    if isinstance(time_series, list) and all(
         _is_integer_sample(v) for v in time_series
     ):
         return [int(v) for v in time_series]

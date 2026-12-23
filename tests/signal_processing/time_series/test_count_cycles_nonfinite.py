@@ -7,6 +7,8 @@ a finite-sample span of 5 - (-3) = 8.0; [0, 5, inf, -3, 2] gave half cycles
 of ranges inf, inf and 5. ``fatigue.rainflow_count`` already refuses NaN and
 infinity with a ValueError.
 """
+from collections import deque
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -179,8 +181,8 @@ INT64_MAX = 2**63 - 1  # 9223372036854775807; INT64_MAX + 1 needs uint64 or floa
 
 @pytest.mark.parametrize(
     "make",
-    [list, tuple, iter, lambda xs: (x for x in xs)],
-    ids=["list", "tuple", "iterator", "generator"],
+    [list, tuple, iter, lambda xs: (x for x in xs), deque],
+    ids=["list", "tuple", "iterator", "generator", "deque"],
 )
 def test_integer_list_across_int64_boundary_is_counted_exactly(tsc, make):
     # np.asarray([INT64_MAX, INT64_MAX + 1, INT64_MAX]) infers float64 and
@@ -262,3 +264,30 @@ def test_nested_list_raises(tsc):
 def test_float_list_nan_still_raises_at_its_position(tsc):
     with pytest.raises(ValueError, match=r"first at index 1"):
         tsc.count_cycles([0, float("nan"), 2**70])
+
+
+# --- Round 3 of the second reader's review ---------------------------------
+
+
+def test_integer_range_across_int64_boundary_is_counted_exactly(tsc):
+    # range(INT64_MAX, INT64_MAX + 3) is monotone: one half cycle from index 0
+    # to index 2 with range (INT64_MAX + 2) - INT64_MAX = 2. np.asarray infers
+    # float64, where all three values round to 2**63 and the range becomes 0.
+    df, _ = tsc.count_cycles(range(INT64_MAX, INT64_MAX + 3))
+    assert df["range"].tolist() == [2]
+    assert df["count"].tolist() == [0.5]
+    assert df["i_start"].tolist() == [0]
+    assert df["i_end"].tolist() == [2]
+
+
+def test_array_array_of_int64_is_counted_exactly(tsc):
+    import array
+
+    history = array.array("q", [0, 5, -3, 2])
+    df, _ = tsc.count_cycles(history)
+    assert df["range"].tolist() == [5, 8, 5]
+
+
+def test_dataframe_input_still_raises_as_two_dimensional(tsc):
+    with pytest.raises(ValueError, match="1-D"):
+        tsc.count_cycles(pd.DataFrame({"a": [0, 1], "b": [1, 0]}))
