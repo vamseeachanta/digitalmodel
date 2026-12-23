@@ -339,3 +339,28 @@ def test_jensen_cites_the_deficit_equation():
         assert value == pytest.approx(case["expected"]["deficit"], rel=1e-7)
     checked = next(c for c in CASES if c["id"] == "wake-jensen-5d")["source"]["checked"]
     assert "Ma, Archer and Vasel-Be-Hagh" in checked and "Eqs. 6-7" in checked
+
+
+@pytest.mark.parametrize("strict", [True, False], ids=["strict", "lenient"])
+@pytest.mark.parametrize("ids, missing", [
+    (["turbine-density-correction-cut-in-typo"], ["turbine-density-correction-cut-in-typo"]),
+    (["turbine-density-correction-cut-in", "turbine-density-correction-near-rated-typo"],
+     ["turbine-density-correction-near-rated-typo"]),
+    (["no-such-a", "no-such-b", "no-such-a"], ["no-such-a", "no-such-b"]),
+], ids=["only-unknown", "known-plus-unknown", "two-unknown-repeated"])
+def test_unknown_case_id_exits_nonzero_and_names_it(ids, missing, strict, capsys):
+    argv = [a for i in ids for a in ("--id", i)] + (["--strict"] if strict else [])
+    assert run.main(argv) == 2
+    captured = capsys.readouterr()
+    for case_id in missing:
+        assert case_id in captured.err
+    assert "cases pass" not in captured.out  # nothing ran, so no score is printed
+    assert "turbine-density-correction-cut-in:" not in captured.err.replace(
+        "turbine-density-correction-cut-in-typo", "")
+
+
+def test_known_case_ids_still_run_strict(capsys):
+    argv = ["--strict", "--id", "turbine-density-correction-cut-in",
+            "--id", "turbine-density-correction-near-rated"]
+    assert run.main(argv) == 0
+    assert "2/2 cases pass" in capsys.readouterr().out

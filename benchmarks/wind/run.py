@@ -10,7 +10,8 @@ Usage::
 
 Exit status is 0 when the run completes, whatever the pass count: a failing
 case is a finding to report, not a broken benchmark. ``--strict`` exits 1 when
-any case fails.
+any case fails. An ``--id`` that names no case exits 2 before anything runs,
+with or without ``--strict``.
 
 Case format (see cases.yaml for the full description):
 
@@ -376,12 +377,13 @@ def _fmt(value: Any) -> str:
     return str(value)
 
 
-def report(results: list[dict], out=sys.stdout) -> int:
+def report(results: list[dict], out=None) -> int:
     """Print one line per case and the pass count; return the scored pass count.
 
     Cases marked ``assumed`` are printed with an ASSUMED tag and left out of
     both numbers of the score.
     """
+    out = sys.stdout if out is None else out
     scored = [r for r in results if not r.get("assumed")]
     passed = sum(r["passes"] for r in scored)
     for r in results:
@@ -417,6 +419,13 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     cases = load_cases(args.cases)
     if args.id:
+        # Check every requested id before filtering, so a typo cannot drop a
+        # case silently and still give a clean (or strict) pass.
+        known = {c["id"] for c in cases}
+        missing = [i for i in dict.fromkeys(args.id) if i not in known]
+        if missing:
+            print(f"unknown case id(s), nothing run: {', '.join(repr(i) for i in missing)}", file=sys.stderr)
+            return 2
         cases = [c for c in cases if c["id"] in set(args.id)]
     results = run(cases)
     passed = report(results)
