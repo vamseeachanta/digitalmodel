@@ -5,8 +5,10 @@
 A synthetic single tone checks Fourier amplitude, frequency resolution and
 spectral energy against hand calculations. Additional tests check digital
 filter gain, command output contracts, compatibility adapters and error
-recovery. Inverse FFT reconstruction retains the input length and the
-even-length Nyquist coefficient in spectrum attributes. Strict expected
+recovery. The one-sided FFT spectrum holds `floor(N/2) + 1` rows; for an
+even length the last row is the Nyquist bin, labelled exactly `fs/2` and
+scaled by `1/N`, as DC is. Inverse FFT reconstruction retains the input
+length in spectrum attributes. Strict expected
 failures retain the correct averaging and command-output expectations where
 the current code does not satisfy them. These checks establish numerical
 behaviour for the chosen inputs; they do not qualify field measurements or
@@ -18,15 +20,18 @@ fatigue designs.
 |---|---|---|
 | 0 | 2026-10-22 | Added synthetic hand calculations and executable checks to expose numerical and interface gaps. |
 | 1 | 2026-10-26 | Documented the inverse FFT plan and attribute-retention limit alongside its analytic checks. |
+| 2 | 2026-12-23 | Issue 6002: the Nyquist bin became a visible row; DC and Nyquist are no longer doubled; FFT PSD is power divided by the sample rate; older frames with the coefficient in attributes have the row restored before filtering or inversion. |
 
 ## Plan-lite: inverse FFT reconstruction
 
 **Objective:** Recover the original odd or even sample count and coefficients
 without changing displayed spectral bins or normalization.
 
-**Bounded steps:** The transform will retain the original sample count and
-omitted even-length Nyquist coefficient in DataFrame attributes. Filtering
-will apply the same frequency cutoff mask to that coefficient. The inverse
+**Bounded steps:** The transform will retain the original sample count in
+DataFrame attributes. Revision 1 also kept the even-length Nyquist
+coefficient in attributes; since revision 2 it is the last spectrum row, and
+filtering and inversion first restore that row in an older frame with
+`N/2` rows and the coefficient attributes. The inverse
 transform will use the retained sample count and preserve the existing
 convention for spectra without attributes.
 

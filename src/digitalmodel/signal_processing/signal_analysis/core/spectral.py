@@ -15,6 +15,46 @@ import warnings
 logger = logging.getLogger(__name__)
 
 
+def _restore_legacy_nyquist_row(spectrum: pd.DataFrame) -> pd.DataFrame:
+    """Return a copy with an older spectrum's hidden Nyquist bin as a row.
+
+    Earlier versions of compute_spectrum returned N/2 rows for an even N and
+    kept the Nyquist coefficient in ``attrs['nyquist_coefficient']``. The
+    current layout holds it as row N/2 at fs/2, scaled by 1/N (not doubled).
+    Any other frame is returned as an unchanged copy.
+    """
+    restored = spectrum.copy()
+    attrs = spectrum.attrs
+    n = attrs.get('fft_length')
+    if (n is None or 'nyquist_coefficient' not in attrs
+            or 'nyquist_frequency' not in attrs
+            or int(n) % 2 != 0 or len(spectrum) != int(n) // 2):
+        return restored
+    n = int(n)
+    coefficient = complex(attrs['nyquist_coefficient'])
+    frequency = float(attrs['nyquist_frequency'])
+    row = {}
+    for column in spectrum.columns:
+        if column == 'frequency':
+            row[column] = frequency
+        elif column == 'fft_complex':
+            row[column] = coefficient
+        elif column == 'magnitude':
+            row[column] = abs(coefficient) / n
+        elif column == 'power':
+            row[column] = abs(coefficient) ** 2 / n
+        elif column == 'phase':
+            row[column] = np.angle(coefficient)
+        else:
+            row[column] = np.nan
+    restored = pd.concat([restored, pd.DataFrame([row])], ignore_index=True)
+    restored.attrs = {
+        key: value for key, value in attrs.items()
+        if key not in ('nyquist_coefficient', 'nyquist_frequency')
+    }
+    return restored
+
+
 class SpectralAnalyzer:
     """
     Spectral analysis for signal processing
@@ -116,8 +156,12 @@ class SpectralAnalyzer:
         
         # One-sided spectrum: bins 0..n//2. fftfreq labels the even-length
         # Nyquist bin -fs/2, so select by index and relabel it +fs/2.
+        # fftfreq computes k * (1 / (n * d)), which can round fs/2 upwards
+        # (n=22, fs=100 gives 50.00000000000001), so set the endpoint exactly.
         one_sided = slice(0, n // 2 + 1)
         freq = np.abs(freq[one_sided])
+        if n % 2 == 0:
+            freq[-1] = fs / 2
 
         spectrum_df = pd.DataFrame({
             'frequency': freq,
@@ -129,8 +173,9 @@ class SpectralAnalyzer:
         spectrum_df.attrs['fft_length'] = n
 
         # Normalize (one-sided): double every bin that has a negative twin.
-        # The even-length Nyquist bin has none and is not doubled.
+        # DC and the even-length Nyquist bin have none and are not doubled.
         scale = np.full(len(spectrum_df), 2 / n)
+        scale[0] = 1 / n
         if n % 2 == 0:
             scale[-1] = 1 / n
         spectrum_df['power'] *= scale
@@ -399,8 +444,8 @@ class SpectralAnalyzer:
         if spectrum is None:
             raise ValueError("No spectrum available")
         
-        # Copy spectrum
-        filtered_spectrum = spectrum.copy()
+        # Copy spectrum; restore a legacy hidden Nyquist row so it is filtered
+        filtered_spectrum = _restore_legacy_nyquist_row(spectrum)
         freq = filtered_spectrum['frequency'].values
         
         # Create filter mask
@@ -472,9 +517,16 @@ class SpectralAnalyzer:
         # Restore original method
         self.method = original_method
         
-        # Ensure it's labeled as PSD
+        # Ensure it's labeled as PSD. Welch and periodogram already return a
+        # density. FFT power is |X|^2 * w / N with sum(power) / N equal to the
+        # mean square, so the density per Hz is power / fs:
+        # sum(power / fs) * (fs / N) = sum(power) / N.
         if 'power' in psd.columns:
-            psd['psd'] = psd['power']
+            if method == 'fft':
+                fs = sampling_rate or self.sampling_rate
+                psd['psd'] = psd['power'] / fs
+            else:
+                psd['psd'] = psd['power']
         
         return psd
     
@@ -487,7 +539,10 @@ class SpectralAnalyzer:
         spectrum : pd.DataFrame
             Spectrum DataFrame with 'fft_complex' column. DataFrame attributes
             from compute_spectrum preserve the original transform length.
-            Without these attributes, the final supplied bin is assumed to be Nyquist, as in the legacy convention.
+            An older even-length spectrum that holds N/2 rows and the
+            Nyquist coefficient in attributes has that row restored first.
+            Without these attributes, the final supplied bin is assumed to be
+            Nyquist, as in the legacy convention.
             
         Returns
         -------
@@ -496,6 +551,8 @@ class SpectralAnalyzer:
         """
         if 'fft_complex' not in spectrum.columns:
             raise ValueError("Spectrum must contain 'fft_complex' column for inverse transform")
+
+        spectrum = _restore_legacy_nyquist_row(spectrum)
         
         # Get complex FFT values
         fft_complex = spectrum['fft_complex'].values
