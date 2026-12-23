@@ -12,6 +12,7 @@ DOCUMENT = BASE.with_suffix(".md")
 RECORDS = BASE.with_suffix(".records.yaml")
 SOURCES = BASE.with_suffix(".sources.yaml")
 CASE_MATRIX = ROOT / "docs/domains/cfd/cfd-programme-2026-12-cases.yaml"
+UNTIMED = {"CS-06"}  # deferred two-phase immersion: no solver, no estimate
 
 
 def _load(path):
@@ -24,20 +25,44 @@ def _grids(mesh):
     return [float(x) for x in re.findall(r"\d+(?:\.\d+)?", head)]
 
 
-def _proposed():
-    return [p for p in _load(RECORDS)["problems"] if p.get("kernel")]
+def _problems():
+    return _load(RECORDS)["problems"]
 
 
-@pytest.mark.parametrize("problem", _proposed(), ids=lambda p: p["case_id"])
+def _inputs(problem, matrix):
+    """Kernel, grids (million cells) and steps: HT rows from the case matrix [R2], CS rows from the record."""
+    if problem["existing_case"]:
+        case = next(c for c in matrix["cases"] if c["id"] == problem["case_id"])
+        steps = case["iterations_or_steps"]
+        assert not isinstance(steps, list) or len(set(steps)) == 1, problem["case_id"]
+        steps = steps[0] if isinstance(steps, list) else steps
+        return case["kernel"], case["cells_million"], steps
+    for key in ("kernel", "mesh", "iterations"):
+        assert problem.get(key), f"{problem['case_id']}: timed row lacks {key}"
+    return problem["kernel"], _grids(problem["mesh"]), problem["iterations"]
+
+
+def test_every_row_is_timed_except_cs06():
+    ids = [p["case_id"] for p in _problems()]
+    assert len(ids) == 14 and len(set(ids)) == 14
+    untimed = {p["case_id"] for p in _problems() if p.get("run_hours_m3") is None}
+    assert untimed == UNTIMED
+
+
+@pytest.mark.parametrize(
+    "problem",
+    [p for p in _problems() if p["case_id"] not in UNTIMED],
+    ids=lambda p: p["case_id"],
+)
 def test_hours_memory_and_effort_follow_case_matrix(problem):
     matrix = _load(CASE_MATRIX)
-    kernel = problem["kernel"]
+    kernel, grids, steps = _inputs(problem, matrix)
     rate = matrix["rates_microseconds_per_cell_iteration"][kernel]["M3"]
-    gb_per_m = matrix["memory_gb_per_million_cells"][kernel]
-    grids = _grids(problem["mesh"])
-    hours = sum(grids) * problem["iterations"] * rate / 3600
+    hours = sum(grids) * steps * rate / 3600  # unrounded, for the band
     assert problem["run_hours_m3"] == pytest.approx(round(hours, 1))
-    assert problem["memory_gb_largest"] == pytest.approx(max(grids) * gb_per_m)
+    if not problem["existing_case"]:
+        gb_per_m = matrix["memory_gb_per_million_cells"][kernel]
+        assert problem["memory_gb_largest"] == pytest.approx(max(grids) * gb_per_m)
     band = effort_band(hours)
     if problem.get("effort_raised_by"):
         # Documented set-up or solver needs may raise the effort, never lower it.
