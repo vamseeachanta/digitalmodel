@@ -8,13 +8,18 @@ benchmark holds.
 ## Answer
 
 - **Published RC-method values: not established.** No peer-reviewed RC length,
-  RC radius, spacing or buckle-initiation value is entered. Eight conference
-  papers and one open thesis are registered in `published_rc_cases.yaml`.
-  Their abstracts give no numbers. The full texts are paywalled, or (for the
-  open thesis) their host is outside the worker sandbox's allowed network
-  domains. The issue's source post (index 1.696 at 20 m, 0.880 at 40 m and
-  0.882 at 60 m) is kept as a trend comparison only, because its inputs are
-  not published.
+  RC radius, spacing or buckle-initiation value is entered. Nine sources are
+  registered in `published_rc_cases.yaml`: seven conference papers, one
+  open-access thesis and one practitioner post. No number is entered from
+  the papers or the thesis, because their full texts were not read: the
+  papers are paywalled, and the thesis host is outside the worker sandbox's
+  allowed network domains. The practitioner post (index 1.696 at 20 m,
+  0.880 at 40 m and 0.882 at 60 m) is kept as a trend comparison only,
+  because its inputs are not published. Its index falls through 1 between
+  20 and 40 m, as the RC solver's does; its reported crown-to-side-lobe
+  change between 40 and 60 m is not checked. In the RC table the solver's
+  change lies between 35 and 37.5 m (high friction, dT 120 K) and between
+  30 and 40 m in the other three cases.
 - **Hobbs governing mode against the RC solver: the screen is above the solver
   in all 38 rows.** The Hobbs mode 3 post-buckle strain index exceeds the RC
   solver's peak index by at least 0.598. All four finite modes stay above the
@@ -75,14 +80,17 @@ k2 = 4.7050e-5 (Hobbs 1984, Eqs. 20-25), a coefficient of 2.28891.
 - The two models do not represent the same line. Hobbs assumes an initially
   straight, infinitely long line with unlimited axial feed-in. The RC table is
   a 1 km segment with held ends, so the feed-in into the buckle is limited to
-  that segment; the anchor length at dT 120 K and mu_a 0.6 is about 8.9 km.
+  that segment. At dT 120 K and mu_a 0.6, the one-sided mode 3 feed-in
+  length is (S_eff - P_buckle) / (mu_a W) = (4403.191 - 120.863) / 0.480
+  = 8922 m, about 8.9 km.
   The finite-mode margin is therefore a bound for this layout. It does not
   show that the two models agree.
 - The RC rows use the Ramberg-Osgood section and Hobbs is elastic. Both
   indices divide total strain by `f_y / E`.
-- Long-route runs of the RC solver (4 to 6 km, elastic section) did not
-  converge in the hold. They are not used, so the solver's approach to the
-  Hobbs post-buckle force on a long line is not established.
+- The RC solver is not run on a long line in this benchmark, so its
+  approach to the Hobbs post-buckle force on a long line is not
+  established. Earlier long-route runs (4 to 6 km, elastic section) are
+  not recorded with complete inputs and are not used.
 - RC sections of 2 m or less are two elements or fewer on the 1 m mesh; the
   1 m case did not converge. The crossing of modes 2 and 4 near 2 m is
   mesh dependent.

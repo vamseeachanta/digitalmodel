@@ -24,69 +24,86 @@ sources:
       - {quantity: max screening index at full operation, rc_length_m: 20, value: 1.696, unit: "-"}
       - {quantity: max screening index at full operation, rc_length_m: 40, value: 0.880, unit: "-"}
       - {quantity: max screening index at full operation, rc_length_m: 60, value: 0.882, unit: "-"}
+    unverified_claims:
+      - >-
+        The post reports the governing location moving from crown to side
+        lobe between 40 and 60 m. Its inputs are not published, so this
+        claim is not checked against the RC solver.
+    solver_comparison: >-
+      Index trend only: the post's index falls through 1 between 20 and 40 m.
+      The RC solver's index also falls through 1 between 20 and 40 m in the
+      benchmark case (mu_l 1.0, mu_a 0.6, dT 120 K), tested at 20 m (crown,
+      above 1) and 40 m (side lobe, below 1) in
+      tests/subsea/pipeline/test_lateral_buckling_rc.py. In the committed RC
+      table the solver's crown-to-side-lobe change lies between 35 and 37.5 m
+      for that case and between 30 and 40 m for the other three cases; 40 and
+      60 m are both side lobes in every case. These brackets are tested in
+      test_solver_peak_location_brackets.
     gap: >-
       Pipe, soil, load and criterion inputs are not published and the
-      criterion ("C107") has no confirmed standard or edition; the trend
-      (index falls through 1 between 20 and 40 m, crown to side lobe between
-      40 and 60 m) is tested in tests/subsea/pipeline/test_lateral_buckling_rc.py.
+      criterion ("C107") has no confirmed standard or edition.
   - id: omae2015-41848
     title: "Teigen and Ibrahim (2015), OMAE2015-41848 (cited by the issue source)"
     kind: conference paper
     url: null
     status: not_established
     gap: >-
-      Full text is behind a publisher paywall; the paper's host is not
-      reachable from the worker sandbox. No RC length, radius, spacing or
-      initiation value is entered.
+      No RC length, radius, spacing or initiation value is entered; the full
+      text was not read (publisher paywall, host not reachable from the
+      worker sandbox).
   - id: omae2020-v004t04a033
     title: "Analytical Formulae for the Lateral Buckling Behaviour of Pipelines Installed With Residual Curvature (OMAE2020)"
     kind: conference paper
     url: https://asmedigitalcollection.asme.org/OMAE/proceedings-abstract/OMAE2020/84355/V004T04A033/1092793
     status: not_established
     gap: >-
-      The abstract gives no numbers. The paper's closed-form initiation force
-      would be the most direct comparator for the RC solver; its full text is
-      paywalled and the host is not reachable from the worker sandbox.
+      No value is entered; the full text was not read (paywalled, host not
+      reachable from the worker sandbox). Whether the paper gives a
+      closed-form initiation force is not confirmed; if it does, that force
+      would be the most direct comparator for the RC solver.
   - id: omae2020-v004t04a030
     title: "Feasibility Study of Lateral Buckling Using Residual Curvature Method for Deep Water Pipelines (OMAE2020)"
     kind: conference paper
     url: https://asmedigitalcollection.asme.org/OMAE/proceedings-abstract/OMAE2020/84355/V004T04A030/1092776
     status: not_established
-    gap: Abstract gives no numbers; full text paywalled and not reachable.
+    gap: No value is entered; the full text was not read (paywalled, not reachable).
   - id: otc-29603-ms
     title: "Residual Curvature Method of Mitigating Lateral Buckling for HPHT PIP System (OTC 2019)"
     kind: conference paper
     url: https://onepetro.org/OTCONF/proceedings/19OTC/3-19OTC/D031S038R007/181464
     status: not_established
-    gap: Abstract gives no numbers; full text paywalled and not reachable.
+    gap: No value is entered; the full text was not read (paywalled, not reachable).
   - id: omae2017-v05bt04a016
     title: "Benefits and Deep Water Install Ability Challenges of Residual Curvature Method for Lateral Buckling Mitigation (OMAE2017)"
     kind: conference paper
     url: https://asmedigitalcollection.asme.org/OMAE/proceedings-abstract/OMAE2017/57700/V05BT04A016/280277
     status: not_established
-    gap: Abstract gives no numbers; full text paywalled and not reachable.
+    gap: No value is entered; the full text was not read (paywalled, not reachable).
   - id: omae2017-v05bt04a025
     title: "Installation of the Residual Curvature Method for Reeled Pipe in Pipe (OMAE2017)"
     kind: conference paper
     url: https://asmedigitalcollection.asme.org/OMAE/proceedings-abstract/OMAE2017/57700/V05BT04A025/280315
     status: not_established
-    gap: Abstract gives no numbers; full text paywalled and not reachable.
+    gap: No value is entered; the full text was not read (paywalled, not reachable).
   - id: omae2022-v003t04a025
     title: "Methodology for Installation of Under-Straight Pipe for Lateral Buckling Mitigation (OMAE2022)"
     kind: conference paper
     url: https://asmedigitalcollection.asme.org/OMAE/proceedings-abstract/OMAE2022/V003T04A025/1147650
     status: not_established
     gap: >-
-      The abstract says RC length, residual plastic strain and ramp angle are
-      varied but gives no values; full text paywalled and not reachable.
+      No value is entered; the full text was not read (paywalled, not
+      reachable). Whether RC length, residual plastic strain and ramp angle
+      are varied in the paper is not confirmed.
   - id: uis-11250-2461143
     title: "Pipelay with Residual Curvature (University of Stavanger master's thesis, open repository)"
     kind: thesis, open access
     url: https://uis.brage.unit.no/uis-xmlui/handle/11250/2461143
     status: not_established
     gap: >-
-      Open-access full text, but the repository host is not in the worker
-      sandbox's allowed network domains. The abstract reports, without
-      numbers, that the method was first used on a Norwegian Sea project in
-      2012 and that every RC section triggered a buckle. Enter values from
-      the thesis tables in a session that can reach the host.
+      Open-access full text; the repository host is not in the worker
+      sandbox's allowed network domains, so no value is entered. The second
+      reader confirmed that the thesis describes a 2012 Norwegian Sea
+      project on which every RC section triggered a buckle, and that its
+      Table 3 gives RC radii (a geometry check only, not an RC-solver
+      comparator). Enter values from the thesis tables in a session that
+      can reach the host.
