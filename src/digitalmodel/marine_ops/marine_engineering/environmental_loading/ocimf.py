@@ -75,8 +75,10 @@ class OCIMFCoefficients:
         CXc: Current force coefficient (longitudinal)
         CYc: Current force coefficient (lateral)
         CMc: Current moment coefficient
-        heading: Heading angle in degrees (0-180)
+        heading: Requested heading in degrees, wrapped to [0, 360)
         displacement: Vessel displacement in tonnes
+        table_heading: Table heading the values were interpolated at; for a
+            folded port heading h this is 360 - h (signs already applied)
     """
     CXw: float  # Wind force coefficient (longitudinal)
     CYw: float  # Wind force coefficient (lateral)
@@ -86,6 +88,7 @@ class OCIMFCoefficients:
     CMc: float  # Current moment coefficient
     heading: Optional[float] = None
     displacement: Optional[float] = None
+    table_heading: Optional[float] = None
 
     def to_dict(self) -> Dict[str, float]:
         """Convert coefficients to dictionary."""
@@ -97,7 +100,8 @@ class OCIMFCoefficients:
             'CYc': self.CYc,
             'CMc': self.CMc,
             'heading': self.heading,
-            'displacement': self.displacement
+            'displacement': self.displacement,
+            'table_heading': self.table_heading,
         }
 
 
@@ -156,9 +160,11 @@ class EnvironmentalForceResults:
     total_fx: float  # Total force longitudinal (N)
     total_fy: float  # Total force lateral (N)
     total_mz: float  # Total moment (N·m)
-    coefficients: OCIMFCoefficients  # Coefficients used
+    coefficients: OCIMFCoefficients  # Wind fields at the wind heading, current fields at the current heading
     conditions: EnvironmentalConditions  # Conditions used
     geometry: VesselGeometry  # Geometry used
+    wind_coefficients: Optional[OCIMFCoefficients] = None  # Lookup at the wind heading
+    current_coefficients: Optional[OCIMFCoefficients] = None  # Lookup at the current heading
 
 
 class _CoefficientInterpolator:
@@ -354,13 +360,48 @@ class OCIMFDatabase:
         for coef in coefficients:
             self.interpolators[coef] = _CoefficientInterpolator(self.data, coef)
 
+        self.has_port_data = self._detect_port_data()
+
+    def _detect_port_data(self) -> bool:
+        """Return True when the table holds its own port-side samples.
+
+        A sample with 180 < heading < 360 is port data. A 360-degree row with
+        no other port sample is accepted only as a closure row identical to the
+        0-degree row; it carries no port information, so port headings are
+        still mirrored from the starboard half. A 360 row that differs from
+        the 0 row is ambiguous and rejected.
+        """
+        headings = self.data['heading'].astype(float)
+        if ((headings > 180) & (headings < 360)).any():
+            return True
+        if not (headings == 360).any():
+            return False
+        keys = ['displacement'] + (['vessel_type'] if 'vessel_type' in self.data else [])
+        cols = ['CXw', 'CYw', 'CMw', 'CXc', 'CYc', 'CMc']
+
+        def rows(h):
+            part = self.data[headings == h]
+            return part.sort_values(keys)[keys + cols].reset_index(drop=True)
+
+        zero, end = rows(0.0), rows(360.0)
+        same = (zero.shape == end.shape
+                and zero[keys].astype(str).equals(end[keys].astype(str))
+                and np.allclose(zero[cols].to_numpy(float), end[cols].to_numpy(float),
+                                equal_nan=True))
+        if not same:
+            raise ValueError(
+                "Heading 360 rows differ from the heading 0 rows and the table has "
+                "no other port headings (180-360 deg): port coverage is ambiguous. "
+                "Make the 360 rows a copy of the 0 rows, or supply port headings.")
+        return False
+
     def get_coefficients(self, heading: float, displacement: float,
                         vessel_type: Optional[str] = None) -> OCIMFCoefficients:
         """
         Get interpolated coefficients for given heading and displacement.
 
         Args:
-            heading: Heading angle in degrees (any value; wrapped to 0-360)
+            heading: Heading angle in degrees (any value; wrapped to [0, 360))
             displacement: Vessel displacement in tonnes
             vessel_type: Optional vessel type filter
 
@@ -368,15 +409,19 @@ class OCIMFDatabase:
             OCIMFCoefficients object with interpolated values
 
         Note:
-            When the table only covers 0-180 degrees, a port heading h
+            When the table has no port samples (headings 0-180, optionally
+            with a 360 row identical to the 0 row), a port heading h
             (180-360 degrees) is read from the starboard heading 360 - h.
             For a hull symmetric about its centreline the longitudinal
             coefficients keep their sign and the transverse force and yaw
             moment coefficients (CYw, CMw, CYc, CMc) change sign (#5974).
+            The result's ``heading`` is the wrapped request and
+            ``table_heading`` the angle used for interpolation.
         """
-        heading_norm = float(heading) % 360
+        requested = float(heading) % 360
+        heading_norm = requested
         lateral_sign = 1.0
-        if heading_norm > 180 and self.headings.max() <= 180:
+        if heading_norm > 180 and not self.has_port_data:
             heading_norm = 360 - heading_norm
             lateral_sign = -1.0
 
@@ -408,8 +453,9 @@ class OCIMFDatabase:
             CXc=coeffs['CXc'],
             CYc=lateral_sign * coeffs['CYc'],
             CMc=lateral_sign * coeffs['CMc'],
-            heading=heading_norm,
-            displacement=displacement
+            heading=requested,
+            displacement=displacement,
+            table_heading=heading_norm,
         )
 
     def plot_coefficient_surface(self, coefficient_name: str,
@@ -711,10 +757,17 @@ class EnvironmentalForces:
         total_fy = wind_fy + current_fy
         total_mz = wind_mz + current_mz
 
-        # Get coefficients for reference
-        coeffs = self.database.get_coefficients(
-            conditions.wind_direction,  # Use wind direction as primary
-            displacement
+        # Report the coefficients each load used: wind fields at the wind
+        # heading, current fields at the current heading.
+        wind_coeffs = self.database.get_coefficients(
+            conditions.wind_direction, displacement)
+        current_coeffs = self.database.get_coefficients(
+            conditions.current_direction, displacement)
+        coeffs = OCIMFCoefficients(
+            CXw=wind_coeffs.CXw, CYw=wind_coeffs.CYw, CMw=wind_coeffs.CMw,
+            CXc=current_coeffs.CXc, CYc=current_coeffs.CYc, CMc=current_coeffs.CMc,
+            heading=wind_coeffs.heading, displacement=displacement,
+            table_heading=wind_coeffs.table_heading,
         )
 
         return EnvironmentalForceResults(
@@ -729,7 +782,9 @@ class EnvironmentalForces:
             total_mz=total_mz,
             coefficients=coeffs,
             conditions=conditions,
-            geometry=geometry
+            geometry=geometry,
+            wind_coefficients=wind_coeffs,
+            current_coefficients=current_coeffs,
         )
 
     def plot_force_diagram(self, results: EnvironmentalForceResults,

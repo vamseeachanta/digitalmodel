@@ -126,3 +126,110 @@ def test_nan_heading_propagates_nan(db):
     c = db.get_coefficients(float("nan"), DISP)
     for v in (c.CXw, c.CYw, c.CMw, c.CXc, c.CYc, c.CMc):
         assert math.isnan(v)
+
+
+# --- Second-reader round 1 -------------------------------------------------
+
+def _db_from(frame):
+    return OCIMFDatabase(io.StringIO(frame.to_csv(index=False)))
+
+
+def test_identical_360_closure_row_still_mirrors_port_heading(db):
+    # Point 1: a 360 row equal to the 0 row is a closure, not port data.
+    data = db.data
+    end = data[data.heading == 0].assign(heading=360.0)
+    closed = _db_from(pd.concat([data, end]))
+    c = closed.get_coefficients(315, DISP)
+    assert (c.CXw, c.CYw, c.CMw, c.CXc, c.CYc, c.CMc) == pytest.approx(
+        (0.5, -0.25, -0.05, 0.4, -0.3, -0.1))
+    assert closed.get_coefficients(360, DISP).CXw == pytest.approx(1.0)
+
+
+def test_closure_row_wind_load_matches_the_open_table(db):
+    data = db.data
+    end = data[data.heading == 0].assign(heading=360.0)
+    closed = _db_from(pd.concat([data, end]))
+    geom = VesselGeometry(loa=300.0, beam=50.0, draft=15.0)
+    geom.lateral_area_wind = 5000.0
+    cond = EnvironmentalConditions(wind_speed=30.0, wind_direction=315.0,
+                                   current_speed=0.0, current_direction=315.0)
+    _, fy, mz = EnvironmentalForces(closed).calculate_wind_forces(cond, geom, DISP)
+    # 551.25 Pa * 5000 m2 * -0.25 and 551.25 * 5000 * 300 * -0.05
+    assert fy == pytest.approx(-689_062.5)
+    assert mz == pytest.approx(-41_343_750.0)
+
+
+def test_differing_360_row_without_port_data_is_rejected(db):
+    data = db.data
+    end = data[data.heading == 0].assign(heading=360.0, CYw=0.3)
+    with pytest.raises(ValueError, match="360"):
+        _db_from(pd.concat([data, end]))
+
+
+def test_full_circle_table_with_closure_row_reads_port_data_directly(db):
+    data = db.data
+    port = data[(data.heading > 0) & (data.heading < 180)].copy()
+    port["heading"] = 360.0 - port["heading"]
+    for col in ("CYw", "CMw", "CYc", "CMc"):
+        port[col] = -port[col] * 2.0
+    end = data[data.heading == 0].assign(heading=360.0)
+    full = _db_from(pd.concat([data, port, end]))
+    assert full.get_coefficients(315, DISP).CYw == pytest.approx(-0.5)
+    assert full.get_coefficients(315, DISP).table_heading == pytest.approx(315.0)
+
+
+def test_missing_column_is_rejected(db):
+    with pytest.raises(ValueError, match="CMc"):
+        _db_from(db.data.drop(columns="CMc"))
+
+
+@pytest.mark.parametrize("heading, wrapped, table", [
+    (315, 315.0, 45.0), (-45, 315.0, 45.0), (675, 315.0, 45.0),
+    (np.int32(270), 270.0, 90.0), (45, 45.0, 45.0), (360, 0.0, 0.0)])
+def test_requested_heading_is_kept_apart_from_table_heading(db, heading, wrapped, table):
+    # Point 2: heading is the wrapped request; table_heading is the lookup angle.
+    c = db.get_coefficients(heading, DISP)
+    assert c.heading == pytest.approx(wrapped)
+    assert c.table_heading == pytest.approx(table)
+    # Looking up the returned heading reproduces the same signed values.
+    again = db.get_coefficients(c.heading, DISP)
+    assert again.CYw == pytest.approx(c.CYw)
+    assert again.CMc == pytest.approx(c.CMc)
+
+
+def test_reported_coefficients_match_each_direction(db):
+    # Point 2: wind at 90 deg, current at 270 deg.
+    forces = EnvironmentalForces(db)
+    geom = VesselGeometry(loa=300.0, beam=50.0, draft=15.0)
+    res = forces.calculate_total_forces(
+        EnvironmentalConditions(wind_speed=20.0, wind_direction=90.0,
+                                current_speed=1.0, current_direction=270.0),
+        geom, DISP)
+    assert (res.coefficients.CYw, res.coefficients.CMw) == pytest.approx((0.5, 0.1))
+    assert (res.coefficients.CYc, res.coefficients.CMc) == pytest.approx((-0.6, -0.2))
+    assert res.wind_coefficients.heading == pytest.approx(90.0)
+    assert res.current_coefficients.heading == pytest.approx(270.0)
+    assert res.current_coefficients.CYc == pytest.approx(-0.6)
+    # Rebuild each load from the reported coefficient.
+    q_w = 0.5 * 1.225 * 20.0**2          # 245 Pa
+    q_c = 0.5 * 1025.0 * 1.0**2          # 512.5 Pa
+    a_w, a_c, L = geom.lateral_area_wind, geom.lateral_area_current, geom.loa
+    assert (a_w, a_c) == (3000.0, 4500.0)
+    assert res.wind_fy == pytest.approx(q_w * a_w * res.coefficients.CYw)
+    assert res.current_fy == pytest.approx(q_c * a_c * res.coefficients.CYc)
+    assert res.current_fy == pytest.approx(-1_383_750.0)
+    assert res.total_fy == pytest.approx(-1_016_250.0)
+    assert res.current_mz == pytest.approx(q_c * a_c * L * res.coefficients.CMc)
+    assert res.total_mz == pytest.approx(-116_325_000.0)
+
+
+def test_reported_coefficients_same_side(db):
+    forces = EnvironmentalForces(db)
+    geom = VesselGeometry(loa=300.0, beam=50.0, draft=15.0)
+    res = forces.calculate_total_forces(
+        EnvironmentalConditions(wind_speed=20.0, wind_direction=90.0,
+                                current_speed=1.0, current_direction=90.0),
+        geom, DISP)
+    assert (res.coefficients.CYc, res.coefficients.CMc) == pytest.approx((0.6, 0.2))
+    assert res.total_fy == pytest.approx(1_751_250.0)
+    assert res.total_mz == pytest.approx(160_425_000.0)

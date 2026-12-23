@@ -24,8 +24,7 @@ Input gaps and limits:
 
 - Coefficient provenance, edition, validity ranges, heading/force sign convention
   and choice of reference areas and length require caller evidence.
-- The existing database folds headings to 0–180 degrees without reversing
-  lateral force or yaw sign. Resolve the physical quadrant convention upstream.
+- Port headings use a relative mirror rule; see "Port headings and signs" below.
 - Out-of-range queries warn and clamp (no extrapolation).
 - The database checks required columns but does not comprehensively reject
   nonfinite data, conflicting rows, or physically invalid geometry and speeds.
@@ -34,3 +33,43 @@ Input gaps and limits:
   parameter (for example water-depth/draft ratio) must be selected or
   interpolated by the caller before use.
 - No missing density, coefficient or threshold is inferred.
+
+## Port headings and signs
+
+`get_coefficients` wraps any heading to [0, 360). The result's `heading` is
+that wrapped request; `table_heading` is the angle the table was interpolated at.
+
+Sign rule. For a hull and superstructure symmetric about the centreline,
+reflection in the centreline plane maps heading `h` to `360 - h`, keeps `Fx`,
+and reverses `Fy` and `Mz` (`Mz = x Fy - y Fx` about a centreline origin). So
+`CX(360 - h) = CX(h)`, `CY(360 - h) = -CY(h)` and `CM(360 - h) = -CM(h)`.
+The rule is relative: it holds whichever side `+y` points to and whether the
+table's headings give the direction the flow comes from or goes toward, as long
+as headings are measured from the vessel's longitudinal axis and the caller
+uses the table's own convention for both angle and sign. The database does not
+fix an absolute convention; the table's source defines it.
+
+When it applies:
+
+- A table with no sample between 180 and 360 degrees (0–180, optionally with a
+  360 row identical to the 0 row as a closure) is mirrored: a heading `h` above
+  180 is read at `360 - h` with `CYw`, `CMw`, `CYc` and `CMc` negated.
+- A table with any sample strictly between 180 and 360 degrees holds its own
+  port data and is read directly, without mirroring.
+- A 360 row that differs from the 0 row, with no other port sample, is
+  ambiguous and is rejected with `ValueError`.
+- An asymmetric hull or load (for example an offset superstructure) does not
+  satisfy the symmetry assumption; supply a full 0–360 table for it.
+
+Caller corrections. Before #5974 the database returned the starboard sign
+for port headings. A caller that negated `CY`/`CM` itself for headings above
+180 on a 0–180 table must remove that correction; otherwise the sign is
+reversed twice. Example: wind 30 m/s at 315 degrees, `rho = 1.225`,
+lateral area 5,000 m², `CY(45) = 0.25`: the database now gives
+`Fy = -551.25 × 5,000 × 0.25 = -689,062.5 N`; applying the old correction
+again gives `+689,062.5 N`. Callers using full 0–360 tables are unaffected.
+
+`calculate_total_forces` reports the coefficients each load used:
+`coefficients` holds the wind fields at the wind heading and the current
+fields at the current heading; `wind_coefficients` and `current_coefficients`
+hold each full lookup.
