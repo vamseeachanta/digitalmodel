@@ -12,6 +12,7 @@ import json
 import math
 from pathlib import Path
 
+from digitalmodel._output_paths import validate_output_paths
 from digitalmodel.asset_integrity.applicability import Applicability
 from digitalmodel.asset_integrity.assessment.ffs_decision import decide
 from digitalmodel.asset_integrity.assessment.ffs_report import FFSReport
@@ -243,8 +244,12 @@ def main():
     args = parser.parse_args()
     if args.output.suffix.lower() != ".json":
         parser.error("--output must name a .json file (a sibling .html is also written)")
-    if args.input.resolve() in (args.output.resolve(), args.output.with_suffix(".html").resolve()):
-        parser.error("output must not overwrite the input")
+    # Compare file identity, not only resolved names: a hard-linked JSON or
+    # HTML destination would otherwise replace the YAML input.
+    try:
+        validate_output_paths(args.input, args.output, args.output.with_suffix(".html"))
+    except ValueError as exc:
+        parser.error(f"{exc}; output must not overwrite the input")
     result = screen_campaign(yaml.safe_load(args.input.read_text(encoding="utf-8")))
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(result, indent=2, allow_nan=False), encoding="utf-8")

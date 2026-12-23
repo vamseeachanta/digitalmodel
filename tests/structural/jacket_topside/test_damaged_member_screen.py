@@ -184,6 +184,43 @@ def test_worked_example_cli(api, tmp_path):
     assert output.with_suffix(".html").read_text(encoding="utf-8") == result["report_html"]
 
 
+@pytest.mark.parametrize("linked", ["result.html", "result.json"])
+def test_cli_refuses_output_hard_linked_to_input(api, tmp_path, linked):
+    """#5924 follow-up: a hard-linked destination must not replace the YAML input."""
+    root = Path(__file__).resolve().parents[3]
+    example = root / "examples/workflows/jacket-damaged-member-screen/input.yml"
+    source = tmp_path / "input.yml"
+    source.write_bytes(example.read_bytes())
+    original = source.read_bytes()
+    (tmp_path / linked).hardlink_to(source)
+    output = tmp_path / "result.json"
+    completed = subprocess.run(
+        [sys.executable, "-m", api.__name__, str(source), "--output", str(output)],
+        capture_output=True, text=True, check=False,
+    )
+    assert completed.returncode != 0
+    assert "distinct" in completed.stderr
+    assert source.read_bytes() == original
+    assert sorted(path.name for path in tmp_path.iterdir()) == sorted({"input.yml", linked})
+    other = output if linked == "result.html" else output.with_suffix(".html")
+    assert not other.exists()
+
+
+def test_cli_refuses_case_alias_of_input(api, tmp_path):
+    root = Path(__file__).resolve().parents[3]
+    example = root / "examples/workflows/jacket-damaged-member-screen/input.yml"
+    source = tmp_path / "RESULT.HTML"
+    source.write_bytes(example.read_bytes())
+    completed = subprocess.run(
+        [sys.executable, "-m", api.__name__, str(source), "--output",
+         str(tmp_path / "result.json")],
+        capture_output=True, text=True, check=False,
+    )
+    assert completed.returncode != 0
+    assert source.read_bytes() == example.read_bytes()
+    assert [path.name for path in tmp_path.iterdir()] == ["RESULT.HTML"]
+
+
 def test_report_escapes_ids_and_preserves_summary(api, case):
     case["id"] = '<script>alert("x")</script>'
     report = api.screen_campaign({"members": [case]})["report_html"]

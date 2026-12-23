@@ -13,6 +13,8 @@ import json
 import math
 from pathlib import Path
 
+from digitalmodel._output_paths import validate_output_paths
+
 LABEL = 'SIMULATED DEMO, not connected offshore'
 CRITERIA = ('Load limits are provisional demonstration assumptions; '
             'engineering applicability is unresolved.')
@@ -274,7 +276,17 @@ wave-preview forecast, withheld truth or full envelope dataset is published.</fo
 
 
 def build(payload_path: Path, config_path: Path, output: Path, scan_path: Path) -> None:
-    """Validate reviewed inputs and write the scanned page with its manifest."""
+    """Validate reviewed inputs and write the scanned page with its manifest.
+
+    The manifest name is derived from the page, so a payload, config or scan
+    file named ``<page stem>.manifest.json`` (or the page itself) would be
+    replaced. Each destination is compared with the other and with every input
+    before anything is read or written; existing earlier outputs may still be
+    replaced on regeneration.
+    """
+    manifest_path = output.with_suffix('.manifest.json')
+    for source in (payload_path, config_path, scan_path):
+        validate_output_paths(output, manifest_path, source)
     raw, config_raw = payload_path.read_bytes(), config_path.read_bytes()
     payload, config = json.loads(raw), json.loads(config_raw)
     if digest(config_raw) != payload['provenance']['demo_config']['sha256']:
@@ -297,7 +309,7 @@ def build(payload_path: Path, config_path: Path, output: Path, scan_path: Path) 
     if any(term.casefold() in manifest_text.casefold() for term in terms):
         raise ValueError('Manifest sanitization scan failed')
     output.write_bytes(encoded)
-    output.with_suffix('.manifest.json').write_bytes(manifest_text.encode('utf-8'))
+    manifest_path.write_bytes(manifest_text.encode('utf-8'))
     require(output.read_bytes() == encoded, 'check failed: output.read_bytes() == encoded')
 
 

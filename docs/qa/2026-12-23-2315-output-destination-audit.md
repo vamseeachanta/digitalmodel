@@ -1,9 +1,13 @@
 # Multi-output generator destination audit (#2315)
 
-One generator in the audited set could overwrite one of its own files or its
-input: `scripts/capabilities/build_wall_thickness_3d_page.py`. This change fixes
-it. In every other generator audited, the destinations are distinct by
-construction, or the code checks them before writing.
+Three generators in the audited set could overwrite an input or one of their
+own files: `scripts/capabilities/build_wall_thickness_3d_page.py` (fixed in
+#5924), `scripts/capabilities/build_installation_forecast_page.py` and
+`structural/jacket_topside/damaged_member_screen.py` (both fixed in the #5924
+follow-up). The first version of this record named only the first; the second
+reader found the other two after merge. In every other generator audited, the
+destinations are distinct by construction, or the code checks them before
+writing.
 
 Base: `origin/main` at `1dd4606c` (23 Dec 2026). Issue:
 [#2315](https://github.com/vamseeachanta/digitalmodel/issues/2315). Reference
@@ -35,12 +39,14 @@ were read but not changed (licensed solvers).
 | `scripts/capabilities/build_wall_thickness_3d_page.py` | sidecar `output.with_suffix(".json")` | **Defect, fixed here.** `--output x.json` made the page its own sidecar. The page was written last, so the data file the page fetches was lost. `--output <dir>/wall-thickness-3d.html` beside the default `--source <dir>/wall-thickness-3d.json` overwrote the full study with the down-sampled payload. |
 | `workflows/installation_seastate_report.py`, `installation_partial_report.py`, `installation_full_report.py`, `vessel_capability_report.py`, `vessel_capability_snapshot.py` | `output.with_suffix('.json')` | Checked before writing: existing or equal destinations are refused. Evidence links use `os.path.relpath` to the report folder. |
 | `workflows/vessel_capability_postcampaign.py` | five `with_suffix` siblings of a required `.html` | Distinct by construction (each suffix differs from `.html` and from the others), and existing paths are refused. |
-| `workflows/installation_event_audit.py`, `asset_integrity/mooring_chain_cli.py`, `structural/jacket_topside/damaged_member_screen.py` | `.html` sibling of a required `.json` | Distinct by construction. Input collisions are refused in the last two. |
+| `workflows/installation_event_audit.py`, `asset_integrity/mooring_chain_cli.py` | `.html` sibling of a required `.json` | Distinct by construction. Existing destinations are refused, so a destination hard-linked to the input is refused too. The mooring CLI also refuses a resolved-name collision with the input. |
+| `structural/jacket_topside/damaged_member_screen.py` | `.html` sibling of a required `.json` | **Defect, fixed in the follow-up.** Existing outputs are replaced, and the input check compared resolved names only. A `result.html` or `result.json` hard-linked to the input YAML resolved to a different name, so the run replaced the YAML. `validate_output_paths` now compares the input, JSON and HTML by identity before either write. |
 | `solvers/orcaflex/fixed_bottom_workflow.py` | `output.with_suffix(".json")` | Equal paths are refused; both files are created exclusively. |
 | `subsea/catenary_riser/report.py`, `reporting/engine.py`, `visualization/reporting/exporters.py` | `.md` twin; `{stem}_*.json` | `digitalmodel._output_paths.validate_output_paths` runs before writing. |
 | `report_pack/workflow.py` | `{stem}_report.*`, `{stem}_citations.json`, `{stem}_manifest.json` | Distinct by construction (fixed, differing suffixes). |
 | `pipelay/evidence.py`, `scripts/pipelay/generate_evidence_note.py` | `name + ".input.json"`, `name + ".manifest.json"` | The suffix is appended, not substituted, so names stay distinct. |
-| `marine_ops/fowt_quasi_static/report.py`, `scripts/capabilities/build_installation_forecast_page.py` | `.manifest.json` sibling | `with_suffix(".manifest.json")` never equals its source path. |
+| `marine_ops/fowt_quasi_static/report.py` | `.manifest.json` sibling | Distinct by name: both output names are fixed, and the three inputs are fixed `.yml` and `.md` files in the repository. Not identity-checked, so a destination hard-linked to an input beforehand is not refused. |
+| `scripts/capabilities/build_installation_forecast_page.py` | `.manifest.json` sibling | **Defect, fixed in the follow-up.** The manifest name never equals the page, but the payload, config and scan file are separate arguments, and any of them could be named `<page stem>.manifest.json` or be the page itself. The build then replaced that input, and the final check covered only the page. Both destinations are now compared with each other and with each input, by name and identity, before any read or write. |
 | `wind/spread_report.py`, `wind/benchmark_report.py` | `.csv` and `.png` from fixed internal stems | The stems are internal and have no suffix, so the names are distinct. |
 | `scripts/hull_library/diagnose_form_brep.py` | `.step` and `.log` from internal `{name}.json` | Distinct by construction. |
 | `scripts/maintenance/archive_candidates.py` | `.holds.json` detail | The reference fix already validates the destinations. |
@@ -71,6 +77,37 @@ catches hard links. The default build
 
 The six refusal cases fail against the unfixed script and pass with the fix.
 All 51 tests in the file pass on Python 3.12.
+
+## Follow-up after the second reader's review
+
+The first audit checked only whether a derived name could equal the page it
+came from. It did not compare each derived destination with every input, and
+it accepted a resolved-name comparison as a full input check. Both fixes reuse
+`digitalmodel._output_paths.validate_output_paths` (resolved, case-folded names,
+plus `samefile` for existing files). Neither changes a default build.
+
+- `build_installation_forecast_page.build` calls it once per input with the
+  page, the manifest and that input. Inputs are not compared with each other.
+  Earlier outputs at the same two names may still be replaced on regeneration.
+- `damaged_member_screen.main` calls it with the input, the JSON and the HTML,
+  before the YAML is read.
+
+Tests:
+
+- `tests/contracts/test_installation_forecast_page.py` adds refusals for a
+  payload, config or scan file named `forecast.manifest.json`, a case-only
+  alias, a page that is the payload or the config, an extensionless page that is
+  the scan file, a `..` alias, and three hard links (page to config, manifest
+  to payload, manifest to scan file). Each refusal must leave every file in the
+  folder byte-unchanged and create no page or manifest. A regeneration over an
+  earlier page and manifest must still succeed.
+- `tests/structural/jacket_topside/test_damaged_member_screen.py` adds a
+  hard-linked `result.html` and a hard-linked `result.json`. The input bytes
+  must be unchanged and the other output must not exist. A case-only alias of
+  the input is also refused.
+
+The 11 forecast refusals and 2 jacket hard-link refusals fail on the unfixed
+code and pass with the fix.
 
 ## Not covered
 
