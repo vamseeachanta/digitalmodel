@@ -165,7 +165,9 @@ def _spectrum(inp: dict) -> dict:
     (df = fs / N for the FFT, the returned bin spacing otherwise). G is the
     ``psd`` column for ``compute_psd`` (method ``psd_fft``) and ``power``
     otherwise, so the PSD case scores the density the method returns, not the
-    raw FFT power. A PSD result without a ``psd`` column raises KeyError.
+    raw FFT power. A PSD result without a ``psd`` column raises KeyError. The
+    sum keeps NaN (``skipna=False``), so one missing bin makes the integral
+    nonfinite and the case fails.
     """
     from digitalmodel.signal_processing.signal_analysis import SpectralAnalyzer
 
@@ -184,7 +186,7 @@ def _spectrum(inp: dict) -> dict:
     freq = s["frequency"].to_numpy()
     df = freq[1] - freq[0]
     density = s["psd"] if method == "psd_fft" else s["power"]
-    out = {"dc": float(s["magnitude"].iloc[0]), "mean_square": float(density.sum() * df),
+    out = {"dc": float(s["magnitude"].iloc[0]), "mean_square": float(density.sum(skipna=False) * df),
            "f_peak": float(freq[int(np.argmax(density.to_numpy()))]), "n_bins": len(s)}
     if "k" in inp and method in ("fft", "psd_fft", "periodogram") and int(inp["k"]) < len(s):
         kk = int(inp["k"])
@@ -420,9 +422,13 @@ def _strata_with_one_sample(u: np.ndarray, n: int) -> int:
 
     It equals n only when the samples fill indices 0..n-1 once each: a value
     outside [0, 1), a NaN or a repeated stratum lowers the count, so a shifted
-    set with the right cardinality does not pass.
+    set with the right cardinality does not pass. A column that is not exactly
+    n values long raises ValueError (an LHS design has n points), so extra
+    invalid rows cannot be dropped silently; the runner reports it as a failure.
     """
     u = np.asarray(u, dtype=float)
+    if u.shape != (int(n),):
+        raise ValueError(f"LHS column has shape {u.shape}, expected ({int(n)},)")
     idx = np.floor(u[np.isfinite(u)] * n)
     counts = np.bincount(idx[(idx >= 0) & (idx < n)].astype(np.int64), minlength=n)
     return int(np.sum(counts == 1))
@@ -622,6 +628,10 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     cases = load_cases(args.cases)
     if args.id:
+        known = {c["id"] for c in cases}
+        unknown = [i for i in args.id if i not in known]
+        if unknown:  # a stale or renamed id must not shrink a strict run silently
+            parser.error(f"unknown case id(s): {', '.join(unknown)}")
         cases = [c for c in cases if c["id"] in set(args.id)]
     results = run(cases)
     passed = report(results)

@@ -258,3 +258,31 @@ def test_numpy_int32_scalar_builder():
 
     value = run._build({"numpy": "int32", "value": 3})
     assert isinstance(value, np.int32) and value == 3
+
+
+def test_psd_case_nan_in_an_unchecked_bin_fails(fake_analyzer):
+    # Bin 40 is still 20.48; a NaN elsewhere must not be skipped by the integral.
+    fake_analyzer.frame = _psd_frame(power_k=2048.0, psd_k=20.48)
+    fake_analyzer.frame.loc[41, "psd"] = float("nan")
+    assert not run.run_case(_psd_case())["passes"]
+
+
+@pytest.mark.parametrize("ids", [
+    ["fft-psd-parseval-fs100"],                              # stale id only
+    ["fft-psd-parseval-fs100", "fft-parseval-power-1hz"],    # stale id with a passing one
+])
+def test_unknown_case_id_is_rejected(ids, capsys):
+    argv = ["--strict"] + [a for i in ids for a in ("--id", i)]
+    with pytest.raises(SystemExit) as exc:
+        run.main(argv)
+    assert exc.value.code == 2
+    assert "fft-psd-parseval-fs100" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("extra", [float("nan"), 1.05])
+def test_lhs_strata_rejects_an_extra_row(extra):
+    import numpy as np
+
+    u = [(i + 0.5) / 10 for i in range(10)] + [extra]
+    with pytest.raises(ValueError):
+        run._strata_with_one_sample(np.asarray(u), np.int32(10))
