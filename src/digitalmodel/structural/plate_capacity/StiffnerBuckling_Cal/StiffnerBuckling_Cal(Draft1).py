@@ -196,8 +196,10 @@ C133_G=HW_G/s_G*(t_G/TW_G)**3*sqrt(1-x3)
 
 Beta_G=(3*C133_G+0.2)/(C133_G+0.2)
 
-# Shear buckling coefficient: both branches square the side ratio
-# (DNV-RP-C201); the first and third lines had lost the square.
+# Shear buckling coefficient, simply supported field in pure shear: both
+# branches square the side ratio (FHWA LRFD reference manual, Eqs.
+# 6.5.7.2-2 and -3). The matching DNV-RP-C201 clause was not checked.
+# The first and third lines had lost the square.
 x5=5.34*(L_G/LG_G)**2+4
 
 x6=5.34+4*(L_G/LG_G)**2  #136

@@ -3,8 +3,9 @@
 For a simply supported plate field in pure shear, with side ratio q <= 1
 taken as shorter side over longer side, the shear buckling coefficient is
 5.34 + 4 q^2, and written with q = longer over shorter (q > 1) it is
-4 + 5.34 q^2 (FHWA reference manual, equations 6.5.7.2-2 and -3; the same
-two branches as DNV-RP-C201). In the drafts:
+4 + 5.34 q^2 (FHWA LRFD reference manual, equations 6.5.7.2-2 and -3). The
+drafts do not name their source; the matching DNV-RP-C201 clause, and
+whether it applies to these spans, has not been checked. In the drafts:
 
 * girder field: q = L_G / LG_G, x5 = 5.34 q^2 + 4 when L_G > LG_G,
   otherwise x6 = 5.34 + 4 q^2;
@@ -15,7 +16,8 @@ The drafts had lost the square in x5 and x7, tested the girder branch with
 ``L_G > L_G`` (never true), and Draft2's shear resistance used x8 whatever
 branch was printed. Each draft now selects the coefficient once (kg_G for
 the girder, kl_G for the stiffener), prints it, and Draft2 feeds kl_G into
-Tcdl_G.
+Tcdl_G. Draft2's Tcdl_G also had 904 where pi^2/[12(1 - nu^2)] = 0.9038
+belongs (FHWA equation 6.5.7.2-1), about 1,000 times too high.
 
 The scripts run their whole calculation at import, so most tests read the
 formula and selection statements with ``ast`` and execute only those on
@@ -204,14 +206,13 @@ def test_draft2_shear_resistance_uses_the_selected_coefficient():
 def draft2_run(monkeypatch):
     """Run Draft2 in full with patched spans; return its namespace and stdout."""
 
-    def run(s, L, LG):
+    def run(s, L, LG, **overrides):
         monkeypatch.syspath_prepend(str(PKG))
         for mod in [m for m in sys.modules if m.split(".")[0] == "DataProvision"]:
             monkeypatch.delitem(sys.modules, mod)
         params = importlib.import_module("DataProvision.parameters_stiffnerbuckling")
-        monkeypatch.setattr(params, "s_G", s)
-        monkeypatch.setattr(params, "L_G", L)
-        monkeypatch.setattr(params, "LG_G", LG)
+        for name, value in dict(s_G=s, L_G=L, LG_G=LG, **overrides).items():
+            monkeypatch.setattr(params, name, value)
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
             ns = runpy.run_path(str(PKG / DRAFTS[1]), run_name="draft2")
@@ -220,19 +221,64 @@ def draft2_run(monkeypatch):
     return run
 
 
-# Full runs, other inputs at their defaults (E_G*Ksi_G = 30450*6.9 MPa, t_G 12 mm).
-# (660, 600, 2400) is the reviewer's case: x7 = 10.4614 printed, x8 = 10.18 used.
-@pytest.mark.parametrize(
-    "s, L, LG, kl, kg",
-    [
-        (660.0, 600.0, 2400.0, 10.4614, 5.34 + 4 * 0.25**2),  # 5.59
-        (700.0, 2230.0, 3500.0, 5.34 + 4 * (700 / 2230) ** 2, 5.34 + 4 * (2230 / 3500) ** 2),
-        (700.0, 2400.0, 1200.0, 5.34 + 4 * (700 / 2400) ** 2, 25.36),
-    ],
-)
-def test_draft2_full_run_consumes_the_printed_coefficient(draft2_run, s, L, LG, kl, kg):
+# Elastic plate shear buckling stress, FHWA LRFD reference manual Eq. 6.5.7.2-1:
+#   Tcdl = k * pi^2 / [12 (1 - nu^2)] * E * (t/s)^2
+# with nu = 0.30 (factor 0.903809927), E = 30450 ksi * 6.9 = 210,105 MPa and
+# t = 12 mm (the script's defaults). Worked by hand, k from the stiffener branch:
+#   s 660, L 600:  k = 4 + 5.34*1.1^2           = 10.4614   -> 656.7165 MPa
+#   s 700, L 2230: k = 5.34 + 4*(700/2230)^2    = 5.734136  -> 319.9985 MPa
+#   s 700, L 2400: k = 5.34 + 4*(700/2400)^2    = 5.680278  -> 316.9929 MPa
+# The draft's 904 in place of 0.9038 gave 656,854.6, 320,065.8 and 317,059.5 MPa.
+FULL_RUN_CASES = [
+    (660.0, 600.0, 2400.0, 10.4614, 5.34 + 4 * 0.25**2, 656.7164935),  # kg 5.59
+    (700.0, 2230.0, 3500.0, 5.734136218, 5.34 + 4 * (2230 / 3500) ** 2, 319.9984778),
+    (700.0, 2400.0, 1200.0, 5.680277778, 25.36, 316.9928605),
+]
+GAMMA_M = 1.15
+# Shear yield at the default 34 ksi: 34*6.9/(1.15*sqrt 3) = 117.7795 MPa.
+TRDY_34KSI = 117.7794549
+
+
+@pytest.mark.parametrize("s, L, LG, kl, kg, tcdl", FULL_RUN_CASES)
+def test_draft2_full_run_consumes_the_printed_coefficient(draft2_run, s, L, LG, kl, kg, tcdl):
     ns, _ = draft2_run(s, L, LG)
-    assert ns["kg_G"] == pytest.approx(kg, rel=1e-12)
-    assert ns["kl_G"] == pytest.approx(kl, rel=1e-12)
-    used = ns["Tcdl_G"] / (904 * ns["E_G"] * ns["Ksi_G"] * (ns["t_G"] / ns["s_G"]) ** 2)
-    assert used == pytest.approx(kl, rel=1e-12)
+    assert ns["kg_G"] == pytest.approx(kg, rel=1e-9)
+    assert ns["kl_G"] == pytest.approx(kl, rel=1e-9)
+    assert ns["Tcdl_G"] == pytest.approx(tcdl, rel=1e-9)
+    assert ns["TRdl_G"] == pytest.approx(tcdl / GAMMA_M, rel=1e-9)
+    # Yield governs all three at 34 ksi.
+    assert ns["TRdy_G"] == pytest.approx(TRDY_34KSI, rel=1e-9)
+    assert ns["TRd"] == pytest.approx(TRDY_34KSI, rel=1e-9)
+
+
+def test_draft2_local_shear_buckling_governs_at_85_ksi(draft2_run):
+    """Reviewer's case: default spans, fy 85 ksi.
+
+    Yield: 85*6.9/(1.15*sqrt 3) = 294.4486 MPa. Local buckling:
+    319.9985/1.15 = 278.2595 MPa, lower, so it must govern TRd. With 904 the
+    script returned the yield value 294.4486.
+    """
+    ns, _ = draft2_run(700.0, 2230.0, 3500.0, fy_G=85)
+    assert ns["TRdy_G"] == pytest.approx(294.4486373, rel=1e-9)
+    assert ns["TRdl_G"] == pytest.approx(278.2595459, rel=1e-9)
+    assert ns["TRds_G"] > ns["TRdy_G"]
+    assert ns["TRd"] == pytest.approx(278.2595459, rel=1e-9)
+
+
+@pytest.mark.parametrize("dtype", [np.int32, np.int64])
+def test_draft2_full_run_with_numpy_integer_spans(draft2_run, dtype):
+    """NumPy integer spans (int32 too) give the same stress as floats."""
+    ns, _ = draft2_run(dtype(700), dtype(2230), dtype(3500))
+    assert ns["kl_G"] == pytest.approx(5.734136218, rel=1e-9)
+    assert ns["Tcdl_G"] == pytest.approx(319.9984778, rel=1e-9)
+
+
+def test_draft2_nan_poisson_ratio_gives_nan_resistance(draft2_run):
+    """A NaN Poisson ratio makes Tcdl_G NaN; TRd must not drop it silently.
+
+    Python's min() skips a NaN that is not first, so before the guard TRd
+    came back as the yield value 117.7795 MPa.
+    """
+    ns, _ = draft2_run(700.0, 2230.0, 3500.0, U_G=math.nan)
+    assert math.isnan(ns["Tcdl_G"])
+    assert math.isnan(ns["TRd"])
