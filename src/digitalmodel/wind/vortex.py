@@ -99,13 +99,19 @@ def vortex_check(
         raise ValueError("give exactly one of log_decrement or damping_ratio")
     if not math.isfinite(speed) or speed < 0.0:
         raise ValueError(f"speed must be finite and >= 0, got {speed}")
+    # NaN fails every comparison, so test "finite and > 0" positively (#6018):
+    # a NaN dimension must not become "no lock-in".
+    for name, value in (("diameter", diameter), ("natural_frequency", natural_frequency),
+                        ("mass_per_length", mass_per_length)):
+        if not (math.isfinite(value) and value > 0.0):
+            raise ValueError(f"{name} must be finite and > 0, got {value}")
     delta = log_decrement if log_decrement is not None else log_decrement_from_damping_ratio(damping_ratio)
+    if not (math.isfinite(delta) and delta >= 0.0):
+        raise ValueError(f"log_decrement must be finite and >= 0, got {delta}")
     band = lock_in_band.require() if isinstance(lock_in_band, SourcedValue) else lock_in_band
     lo, hi = (float(v) for v in band)
     if not (0.0 < lo <= hi):
         raise ValueError("lock-in band must satisfy 0 < low <= high")
-    if natural_frequency <= 0.0 or diameter <= 0.0:
-        raise ValueError("frequency and diameter must be positive")
     vr = speed / (natural_frequency * diameter)
     sc = scruton_number(mass_per_length, delta, rho, diameter)
     limit = None if scruton_limit is None else as_number(scruton_limit, "scruton_limit")

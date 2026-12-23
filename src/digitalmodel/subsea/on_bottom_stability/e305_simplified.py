@@ -16,6 +16,7 @@ to the weight; it is not hydrodynamic added mass.
 from __future__ import annotations
 
 import math
+import numbers
 from dataclasses import dataclass, fields, replace
 from collections.abc import Callable, Sequence
 
@@ -23,11 +24,14 @@ from digitalmodel.citations.schema import Citation
 from digitalmodel.common.limits import within_limit
 
 
-def _finite(name: str, value: float, *, positive: bool = False) -> None:
-    if isinstance(value, bool) or not isinstance(value, (int, float)):
+def _finite(name: str, value: float, *, positive: bool = False) -> float:
+    """Return ``value`` as a float; NumPy real scalars count (issue 6030)."""
+    if isinstance(value, bool) or not isinstance(value, numbers.Real):
         raise ValueError(f"{name} must be a finite number")
+    value = float(value)
     if not math.isfinite(value) or value < 0 or (positive and value == 0):
         raise ValueError(f"{name} must be finite and {'positive' if positive else 'nonnegative'}")
+    return value
 
 
 @dataclass(frozen=True)
@@ -55,7 +59,7 @@ class Pipe:
     def __post_init__(self) -> None:
         """Validate finite inputs and the declared physical domain."""
         for item in fields(self):
-            _finite(item.name, getattr(self, item.name))
+            object.__setattr__(self, item.name, _finite(item.name, getattr(self, item.name)))
         for name in ('steel_od_m', 'wall_m', 'steel_density_kg_m3', 'water_density_kg_m3'):
             _finite(name, getattr(self, name), positive=True)
         if self.wall_m * 2 >= self.steel_od_m:
@@ -85,7 +89,7 @@ def _annulus(outer: float, inner: float) -> float:
 
 def weight_build_up(pipe: Pipe, *, g: float) -> WeightResult:
     """Compute layer masses, contents, added mass and displaced-water weight."""
-    _finite('g', g, positive=True)
+    g = _finite('g', g, positive=True)
     bore = pipe.steel_od_m - 2 * (pipe.wall_m - pipe.corrosion_allowance_m)
     corrosion_od = pipe.steel_od_m + 2 * pipe.corrosion_coating_m
     concrete_od = corrosion_od + 2 * pipe.concrete_m

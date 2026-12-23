@@ -3,7 +3,7 @@
 """O&M access workability and standby-cost trade-off (#5947, first slice).
 
 Each vessel type (CTV, SOV, jack-up, ...) has access limits on significant
-wave height, and optionally on peak period and wind speed. A metocean hour is
+wave height (required), and optionally on peak period and wind speed. A metocean hour is
 *workable* for a vessel when every limit it sets is met (equality passes, via
 :func:`digitalmodel.common.limits.within_limit_each`). A NaN or negative
 (missing, such as -99) reading is not workable and stays in the record.
@@ -31,7 +31,7 @@ import pandas as pd
 from digitalmodel.common import validate as _v
 from digitalmodel.common.limits import within_limit_each
 
-# Metocean column for each optional limit.
+# Metocean column for each limit (Hs required; Tp and wind optional).
 LIMIT_COLUMNS = {"hs_max_m": "hs_m", "tp_max_s": "tp_s", "wind_max_ms": "wind_speed_ms"}
 
 
@@ -46,7 +46,10 @@ class AccessLimits:
     wind_max_ms: Optional[float] = None
 
     def __post_init__(self) -> None:
-        for name in LIMIT_COLUMNS:
+        # Hs is required: a None Hs limit would skip the Hs check and pass
+        # every hour, even with all Hs readings missing. Tp and wind are optional.
+        object.__setattr__(self, "hs_max_m", _v.positive("hs_max_m", self.hs_max_m))
+        for name in ("tp_max_s", "wind_max_ms"):
             value = getattr(self, name)
             if value is not None:
                 object.__setattr__(self, name, _v.positive(name, value))

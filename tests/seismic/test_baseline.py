@@ -73,3 +73,70 @@ def test_polynomial_detrend_accepts_int32_inputs():
 
     assert coefficients.tolist() == pytest.approx([2.0, 1.0])
     np.testing.assert_allclose(corrected, np.zeros(4), atol=1.0e-12)
+
+
+@pytest.mark.parametrize("samples", [True, False, 1.0, 2.5, float("nan"), "2", None])
+def test_pre_event_mean_rejects_non_integer_samples(samples):
+    with pytest.raises(ValueError, match="samples must be an integer"):
+        pre_event_mean([1.0, 3.0, 3.0, 4.0], samples=samples)
+
+
+@pytest.mark.parametrize("samples", [np.int32(3), np.int64(3), 3])
+def test_pre_event_mean_accepts_integer_types(samples):
+    corrected, offset_m_s2 = pre_event_mean([1.0, 3.0, 3.0, 4.0], samples=samples)
+
+    assert offset_m_s2 == pytest.approx(7.0 / 3.0)
+    np.testing.assert_allclose(corrected, [-4.0 / 3.0, 2.0 / 3.0, 2.0 / 3.0, 5.0 / 3.0])
+
+
+@pytest.mark.parametrize("order", [1.5, 2.5, 1.0, True, np.bool_(True), float("nan"), "1", None])
+def test_polynomial_detrend_rejects_non_integer_order(order):
+    time_s = np.array([0.0, 1.0, 2.0, 3.0])
+    with pytest.raises(ValueError, match="order must be an integer"):
+        polynomial_detrend(time_s, 1.0 + 2.0 * time_s, order=order)
+
+
+def test_polynomial_detrend_rejects_negative_order():
+    time_s = np.array([0.0, 1.0, 2.0, 3.0])
+    with pytest.raises(ValueError, match="non-negative"):
+        polynomial_detrend(time_s, 1.0 + 2.0 * time_s, order=-1)
+
+
+@pytest.mark.parametrize("order", [np.int32(1), np.int64(1)])
+def test_polynomial_detrend_accepts_numpy_integer_order(order):
+    time_s = np.array([0.0, 1.0, 2.0, 3.0])
+    corrected, coefficients = polynomial_detrend(time_s, 1.0 + 2.0 * time_s, order=order)
+
+    assert coefficients.tolist() == pytest.approx([2.0, 1.0])
+    np.testing.assert_allclose(corrected, np.zeros_like(time_s), atol=1.0e-12)
+
+
+# NumPy derives timedelta64 from signedinteger, so it passes numbers.Integral.
+# A duration has a unit and cannot stand for a sample count or a degree.
+DURATIONS = [
+    np.timedelta64(2, "ns"),
+    np.timedelta64(2, "s"),
+    np.timedelta64("NaT"),
+]
+
+
+@pytest.mark.parametrize("samples", DURATIONS)
+def test_pre_event_mean_rejects_duration_samples(samples):
+    with pytest.raises(ValueError, match="samples must be an integer"):
+        pre_event_mean([1.0, 3.0, 3.0, 4.0], samples=samples)
+
+
+@pytest.mark.parametrize("order", [np.timedelta64(1, "ns"), np.timedelta64(1, "s"), np.timedelta64("NaT")])
+def test_polynomial_detrend_rejects_duration_order(order):
+    time_s = np.array([0.0, 1.0, 2.0, 3.0])
+    with pytest.raises(ValueError, match="order must be an integer"):
+        polynomial_detrend(time_s, 1.0 + 2.0 * time_s, order=order)
+
+
+@pytest.mark.parametrize("samples", [np.uint8(3), np.int16(3)])
+def test_pre_event_mean_accepts_other_numpy_integer_widths(samples):
+    # Mean of the first three values: (1 + 3 + 3) / 3 = 7/3 m/s^2.
+    corrected, offset_m_s2 = pre_event_mean([1.0, 3.0, 3.0, 4.0], samples=samples)
+
+    assert offset_m_s2 == pytest.approx(7.0 / 3.0)
+    np.testing.assert_allclose(corrected, [-4.0 / 3.0, 2.0 / 3.0, 2.0 / 3.0, 5.0 / 3.0])
