@@ -467,39 +467,55 @@ _API_2014_UNCONFIRMED = (
 )
 
 #: The X and X' rows held log a 15.01 and 13.28 and "endurance" 14.5 and
-#: 10.3 (the reference stresses in ksi). Public sources give the 21st-edition
-#: curves; they run under their own ids, so an exported old row refuses (#6021).
+#: 10.3. 14.5 ksi is the X reference stress (100 MPa at 2e6 cycles); the X'
+#: reference is 11.4 ksi (79 MPa), so 10.3 is kept as historical data only
+#: and its origin is not established. The 21st-edition curves run under their
+#: own ids, so an exported old row refuses (#6021).
 _API_X_WITHDRAWN = (
-    "The constants were wrong (log a 15.01 / 13.28; 14.5 / 10.3 are the "
-    "reference stresses in ksi), and the 2014 edition has no X or X' curve. "
+    "The constants were wrong (log a 15.01 / 13.28; 'endurance' 14.5 / 10.3 "
+    "ksi: 14.5 ksi is the X reference stress at 2e6 cycles, the X' reference "
+    "is 11.4 ksi (79 MPa), and the origin of 10.3 is not established), and "
+    "the 2014 edition has no X or X' curve. "
     "Use API-RP-2A:X-21st:air or API-RP-2A:X'-21st:air (21st edition, "
     "#6021). " + _API_2014_UNCONFIRMED
 )
 
-#: Public tabulations of the 21st-edition X and X' curves (#6021). Both give
-#: the same A, m, reference and endurance stresses.
+#: Public tabulations of the 21st-edition X and X' curves (#6021). ABS gives
+#: A, m, the endurance stresses, the thickness rule and the use conditions;
+#: Arianta et al. give the rounded reference points (100 / 79 MPa at 2e6
+#: cycles, 14.5 / 11.4 ksi) but not A.
 _API_X_SOURCE = (
     "API RP 2A-WSD, 21st edition (December 2000), as tabulated in ABS Guide "
     "for the Fatigue Assessment of Offshore Structures (2003, consolidated "
-    "March 2018), Section 3, 5.3, Table 5 and Eq. 3.2; and in Arianta et al., "
-    "Journal of Sustainable Construction 1(1) 2021, Table 1"
+    "March 2018), Section 3, 5.3.2, 5.3.3, Table 5 and Eq. 3.2 (A, m, "
+    "endurance stresses, branch thickness rule, conditions of use); "
+    "reference points 100 MPa (X) and 79 MPa (X') at 2e6 cycles from "
+    "Arianta et al., Journal of Sustainable Construction 1(1) 2021, Table 1 "
+    "(which does not list A)"
 )
 
 #: The 2014-labelled E, ET, K and K2 rows: the label is contradicted (#6021).
 _API_2014_LABEL_SOURCE = (
     "API RP 2A-WSD (2014), Section 5.4, Table 5.5-1 (as labelled; not held in "
     "readable form). The label is contradicted: in the 22nd edition fatigue "
-    "is Section 8 and its curves are WJ and CJ (BSEE 2014 workshop). The "
-    "names match AWS D1.1 tubular categories; no public source gives these "
-    "values (#6021)"
+    "is Section 8 and its curves are WJ and CJ (BSEE 2014 workshop). E, ET "
+    "and K2 match AWS D1.1:2015 tubular category names (BSEE project 792, "
+    "Fig. 8.5, which lists E, ET, K1 and K2); no standalone K is "
+    "established. The constants remain unverified (#6021)"
 )
 
 #: 21st-edition X and X' (#6021): A, m, thickness reference (mm).
 _API_X_CURVES = {
     "X": (1.15e15, 4.38, 25.0, "100 MPa at 2e6 cycles; endurance 35 MPa at 2e8",
-          "welds with profile control"),
+          "welds with profile control and successful magnetic particle "
+          "inspection of 100 percent of the weld (ABS 5.3.3); thickness is "
+          "the branch thickness, reference 25 mm; without the thickness "
+          "adjustment only if the profile is ground to a radius of at least "
+          "half the branch thickness"),
     "X'": (2.50e13, 3.74, 16.0, "79 MPa at 2e6 cycles; endurance 23 MPa at 2e8",
-           "welds without profile control"),
+           "welds without profile control that conform to a basic standard "
+           "flat profile (AWS D1.1, ABS 5.3.2); thickness is the branch "
+           "thickness, reference 16 mm"),
 }
 
 

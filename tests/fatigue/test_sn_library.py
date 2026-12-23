@@ -17,7 +17,7 @@ from digitalmodel.fatigue.sn_library import (
 class TestSNLibraryCatalog:
     """Test the catalogue and registry functions."""
 
-    def test_total_curve_count_is_222(self):
+    def test_total_curve_count_is_224(self):
         """The library must expose exactly 224 S-N curves (API WJ #4265, X and X' #6021)."""
         assert curve_count() == 224
 

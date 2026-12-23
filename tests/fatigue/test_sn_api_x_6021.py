@@ -1,8 +1,8 @@
 """API RP 2A 21st-edition curves X and X', and corrected labels (#6021).
 
-Sources (they agree): ABS Fatigue Assessment Guide (March 2018), Section 3,
-5.3, Table 5 and Eq. 3.2; Journal of Sustainable Construction 1(1) 2021,
-Table 1. Expected values are worked by hand from N = A / S**m.
+Sources: ABS Fatigue Assessment Guide (March 2018), Section 3, 5.3.2, 5.3.3,
+Table 5 and Eq. 3.2 (A, m, endurance, conditions); Journal of Sustainable
+Construction 1(1) 2021, Table 1 (rounded reference points; no A). Expected values are worked by hand from N = A / S**m.
 """
 
 import math
@@ -26,17 +26,17 @@ XP_ID = "API-RP-2A:X'-21st:air"
 @pytest.mark.parametrize(
     "curve_id,a,m,stress,expected",
     [
-        # X: 100**4.38 = 10**8.76; 1.15e15 / 10**8.76 = 1.15 * 10**6.24
-        #    = 1.15 * 1.737801e6 = 1.998471e6 (Table 1: 100 MPa at 2e6)
+        # X: 100**4.38 = 10**8.760000 = 5.754399e8;
+        #    1.15e15 / 5.754399e8 = 1.998471e6 (Table 1: 100 MPa at 2e6)
         (X_ID, 1.15e15, 4.38, 100.0, 1.998471e6),
-        # X at the tabulated endurance stress: 35**4.38 = 10**6.763017
-        #    = 5.794533e6; 1.15e15 / 5.794533e6 = 1.984631e8 (about 2e8)
+        # X at the tabulated endurance stress: 35**4.38 = 10**6.763018
+        #    = 5.794528e6; 1.15e15 / 5.794528e6 = 1.984631e8 (about 2e8)
         (X_ID, 1.15e15, 4.38, 35.0, 1.984631e8),
-        # X': 79**3.74 = 10**7.097125 = 1.250624e7;
-        #    2.5e13 / 1.250624e7 = 1.999009e6 (Table 1: 79 MPa at 2e6)
+        # X': 79**3.74 = 10**7.097125 = 1.250620e7;
+        #    2.5e13 / 1.250620e7 = 1.999009e6 (Table 1: 79 MPa at 2e6)
         (XP_ID, 2.50e13, 3.74, 79.0, 1.999009e6),
-        # X' at 23 MPa: 23**3.74 = 10**5.092864 = 1.238404e5;
-        #    2.5e13 / 1.238404e5 = 2.018728e8 (about 2e8)
+        # X' at 23 MPa: 23**3.74 = 10**5.092862 = 1.238403e5;
+        #    2.5e13 / 1.238403e5 = 2.018728e8 (about 2e8)
         (XP_ID, 2.50e13, 3.74, 23.0, 2.018728e8),
     ],
 )
@@ -53,7 +53,7 @@ def test_api_x_worked_cases(curve_id, a, m, stress, expected):
 def test_api_x_single_slope_without_cut_off():
     # Below the tabulated 35 MPa the curve keeps m = 4.38 (no cut-off is
     # applied, which is conservative): 10 MPa gives 1.15e15 / 10**4.38
-    # = 1.15 * 10**10.62 = 4.799e10, finite.
+    # = 1.15e15 / 23988.33 = 4.794e10, finite.
     rec = get_library_curve(X_ID)
     assert rec.m2 is None and rec.endurance_limit is None
     assert rec.switch_stress is None
@@ -81,7 +81,7 @@ def test_api_x_numpy_inputs(dtype):
     s = np.array([100, 50, 0, -5], dtype=dtype)
     n = rec.cycles(s)
     assert n[0] == pytest.approx(1.998471e6, rel=1e-6, abs=0)
-    # 50**4.38 = 10**7.441489 = 2.763669e7; 1.15e15 / 2.763669e7 = 4.161110e7
+    # 50**4.38 = 10**7.441489 = 2.763685e7; 1.15e15 / 2.763685e7 = 4.161110e7
     assert n[1] == pytest.approx(4.161110e7, rel=1e-6, abs=0)
     assert np.isinf(n[2]) and np.isinf(n[3])
     assert rec.cycles(np.int32(100)) == pytest.approx(1.998471e6, rel=1e-6, abs=0)
@@ -104,11 +104,50 @@ def test_api_x_summary_rows_carry_no_endurance_value():
 
 @pytest.mark.parametrize("cls,new_id", [("X", X_ID), ("X'", XP_ID)])
 def test_old_x_ids_still_refuse_and_name_the_replacement(cls, new_id):
-    # The old rows held log a 15.01 / 13.28 and "endurance" 14.5 / 10.3
-    # (the X and X' reference stresses in ksi), so the old ids stay withdrawn.
+    # The old rows held log a 15.01 / 13.28 and "endurance" 14.5 / 10.3, so
+    # the old ids stay withdrawn. 14.5 ksi is the X reference (100 MPa); the
+    # X' reference is 11.4 ksi (79 MPa): 10.3 * 6.894757 = 71.016 MPa, while
+    # 79 / 6.894757 = 11.458 ksi, so 10.3 is not the X' reference.
     old = f"API-RP-2A:{cls}:air"
     with pytest.raises(UnconfirmedSNCurveError, match=re.escape(new_id)):
         get_library_curve(old)
+
+
+def test_withdrawn_x_prime_reference_is_11_4_ksi():
+    with pytest.raises(UnconfirmedSNCurveError) as err:
+        get_library_curve("API-RP-2A:X':air")
+    msg = str(err.value)
+    assert "11.4 ksi (79 MPa)" in msg
+    assert "origin of 10.3 is not established" in msg
+    assert "14.5 / 10.3 are the reference stresses" not in msg
+
+
+def test_api_x_source_attributes_a_to_abs_and_points_to_arianta():
+    src = get_library_curve(X_ID).source
+    assert "Arianta" in src and "does not list A" in src
+    assert "100 MPa (X) and 79 MPa (X')" in src
+
+
+def test_api_x_notes_state_the_weld_conditions():
+    x, xp = get_library_curve(X_ID).note, get_library_curve(XP_ID).note
+    # ABS 5.3.3: X needs profile control and 100 percent MPI of the weld.
+    assert "magnetic particle inspection of 100 percent of the weld" in x
+    assert "branch thickness" in x
+    # ABS 5.3.2: X' needs a basic standard flat profile.
+    assert "basic standard flat profile" in xp and "branch thickness" in xp
+
+
+def test_x_or_x_prime_choice_reverses_a_life_check():
+    # 15 mm branch (below both reference thicknesses), 100 MPa:
+    # X:  1.15e15 / 100**4.38 = 1.15e15 / 5.754399e8 = 1,998,471 cycles
+    # X': 2.50e13 / 100**3.74 = 2.50e13 / 3.019952e7 =   827,828 cycles
+    # A demand of 1e6 cycles passes on X and fails on X', so the note's
+    # weld conditions decide the result.
+    n_x = get_library_curve(X_ID).cycles(100.0)
+    n_xp = get_library_curve(XP_ID).cycles(100.0)
+    assert n_x == pytest.approx(1998470.953, rel=1e-9, abs=0)
+    assert n_xp == pytest.approx(827827.804, rel=1e-9, abs=0)
+    assert n_xp < 1e6 < n_x
 
 
 @pytest.mark.parametrize("cls", ["E", "ET", "K", "K2"])
@@ -116,6 +155,10 @@ def test_2014_labelled_rows_state_the_label_is_contradicted(cls):
     rec = next(c for c in get_catalog().curves if c.curve_id == f"API-RP-2A:{cls}:air")
     assert "Section 8" in rec.source and "WJ and CJ" in rec.source
     assert "AWS D1.1" in rec.source
+    # BSEE project 792 Fig. 8.5 lists E, ET, K1 and K2; no standalone K.
+    assert "E, ET and K2" in rec.source and "no standalone K" in rec.source
+    assert "remain unverified" in rec.source
+    assert "no public source" not in rec.source
     with pytest.raises(UnconfirmedSNCurveError, match="2014.*API-RP-2A:WJ:air"):
         rec.cycles(50.0)
 
