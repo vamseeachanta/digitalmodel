@@ -79,14 +79,17 @@ tables:
     intake_diameter_m: 1.6
     pipe_material: HDPE (3 pipes)
     intake_temp_c: 4
-    capacity: 75,000 tons maximum [S9]; 59,000 tons [S24]; 58,000 tons [S17]
-    capacity_mw_computed: 264 / 208 / 204
-    capex: C$230 million system cost [S11, S52]; S9's C$200 million is attached to the Metro Hall retrofit and is not used
+    capacity: 75,000 tons system maximum [S9, S63]; 59,000 tons sold by 2007 [S63], also given by S24; 58,000 tons [S17]
+    capacity_mw_computed: 263.8 / 207.5 / 204.0
+    capex: C$230 million system cost at launch [S11, S52], C$0.87 million/MW on the 75,000-ton capacity (computed; C$1.11
+      million/MW on the 59,000 tons sold); S9's C$200 million is attached to the Metro Hall retrofit and is not used
     energy_saving: 90%, more than 61 MW freed, 85 million kWh/yr [S9]
     level: L5/L6
-    sources: [S9, S10, S11, S17, S24, S52]
-    note: 453 ML/day raw water [S11]; city-side water 4.4 to 12.5 C [S9]; potable route, return to City no more than 13 C
-      [S10]; no thermal outfall on this route.
+    sources: [S9, S10, S11, S17, S24, S52, S63]
+    note: 453 ML/day raw water (pipe sizing) and 440 ML/day potable [S11]; the 4.4 to 12.5 C rise is on the filtered water
+      at the heat exchangers [S9], so the heat check uses 440 ML/day = 5.09 m3/s, giving 172.8 MW (computed; 177.9 MW
+      at the raw maximum is a hypothetical bound only); potable route, return to City no more than 13 C [S10]; no thermal
+      outfall on this route.
   - name: Toronto Deep Lake Water Cooling (fourth intake)
     location: Toronto, Canada
     water_body: Lake Ontario
@@ -95,16 +98,18 @@ tables:
     year: 2024
     intake_depth_m: 70
     intake_length_km: 3.3
-    intake_diameter_m: 1.45
-    pipe_material: HDPE 1450 mm [S48], plus 3 km tunnel and shaft 90 m below ground [S11]
+    intake_diameter_m: 1.6
+    pipe_material: 1,600 mm as installed [S11, S60]; the 2019 proposal gave 1,450 mm HDPE, about 3 km long [S48]; plus
+      3 km tunnel and shaft 90 m below ground [S11]
     intake_temp_c: null
     capacity: +251 ML/day, to 704 ML/day total
     capacity_mw_computed: null
     capex: null
     energy_saving: null
     level: L5/L6
-    sources: [S11, S48, S49]
-    note: Construction 2021-2024. Raw water bypasses the filtration plant, passes Enwave heat exchangers and the Simcoe Street
+    sources: [S11, S48, S49, S60]
+    note: Construction 2021-2024. 1.45 m is the 2019 proposal figure only; inside or outside diameter basis not established;
+      S60 (June 2025 project account) was cited by the second reader and not retrieved here. Raw water bypasses the filtration plant, passes Enwave heat exchangers and the Simcoe Street
       Cooling Plant, then is discharged by permit via the Simcoe Street sewer to the inner harbour [S48, S49]; permit limits
       not found.
   - name: Cornell Lake Source Cooling
@@ -134,16 +139,19 @@ tables:
     year: 2006
     intake_depth_m: 900
     intake_length_km: 2.3
-    intake_diameter_m: null
+    intake_diameter_m: 0.4
     pipe_material: null
     intake_temp_c: null
-    capacity: 450 tons
+    capacity: 450 tons [S17]; 1,500-1,600 kW [S61]
     capacity_mw_computed: 1.58
     capex: null
-    energy_saving: about 90%; return on investment after 7 years [S18]
+    energy_saving: about 90%; return on investment after 7 years [S18]; more than 40% of hotel electricity [S61]
     level: L6
-    sources: [S17, S18]
-    note: Operator gives 2,400 m pipe from 3,000 ft; titanium heat exchanger [S18]; 1,200 gpm [S17].
+    sources: [S17, S18, S61, S62]
+    note: Dimensions differ by source. Length 2.0 km [S62], 2.3 km [S17], 2.4 km [S18], 2.412 km [S61]; depth 900 m [S17,
+      S62], 915 m [S61], 3,000 ft [S18]; diameter 400 mm [S61]. Part of the pipe is suspended off a seabed sloping up to
+      60 degrees [S62], so it is not fully bed-supported; span length not published. Titanium heat exchanger [S18]; 1,200
+      gpm [S17].
   - name: CHPF hospital SWAC
     location: Tahiti, French Polynesia
     water_body: Pacific Ocean

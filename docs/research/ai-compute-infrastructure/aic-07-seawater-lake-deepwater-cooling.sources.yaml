@@ -156,19 +156,23 @@ sources:
   status: search-snippet
   note: 612 m intake depth and 13,000 t/day capacity seen in the snippet only
 - id: S34
-  citation: 40 CFR 125.94 - requirements for existing facilities (cooling water intake structures), Cornell LII copy
-    of the eCFR text.
-  url: https://www.law.cornell.edu/cfr/text/40/125.94
+  citation: 40 CFR 125.94 - requirements for existing facilities (cooling water intake structures). eCFR (official), current
+    text.
+  url: https://www.ecfr.gov/current/title-40/chapter-I/subchapter-D/part-125/subpart-J/section-125.94
   status: read
+  note: The ecfr.gov page redirects automated clients; the same official text was read through the eCFR renderer API on
+    23 Dec 2026 (https://www.ecfr.gov/api/renderer/v1/content/enhanced/current/title-40?part=125&section=125.94).
 - id: S35
   citation: Haw. Code R. 11-54-6 - uses and specific criteria applicable to marine waters (Cornell LII copy).
   url: https://www.law.cornell.edu/regulations/hawaii/Haw-Code-R-SS-11-54-6
   status: read
+  note: Unofficial third-party reproduction. The official Department of Health text is S58, which was read and is the basis
+    for the note.
 - id: S36
   citation: Haw. Code R. 11-54-9 - zones of mixing (Cornell LII copy).
   url: https://www.law.cornell.edu/regulations/hawaii/Haw-Code-R-SS-11-54-9
   status: read
-  note: Superseded. Section 11-54-9 is repealed (contents of the 2021 chapter, S58); the rule now sits in HAR 11-55-41(c)(5)(D) (S59).
+  note: Unofficial third-party reproduction, and superseded. Section 11-54-9 is repealed (contents of the 2021 chapter, S58); the rule now sits in HAR 11-55-41(c)(5)(D) (S59).
 - id: S37
   citation: The Surface Waters (Fishlife) (Classification) Regulations 1997, SI 1997/1331, Schedules (as made).
     legislation.gov.uk.
@@ -263,19 +267,21 @@ sources:
   status: read
   note: Wasteload allocation for Lake Source Cooling keeps the existing 6.4 lb/day limit.
 - id: S54
-  citation: 40 CFR 125.91 - Applicability (existing facilities, subpart J). Cornell LII copy of the eCFR text.
-  url: https://www.law.cornell.edu/cfr/text/40/125.91
+  citation: 40 CFR 125.91 - Applicability (existing facilities, subpart J). eCFR (official), current text.
+  url: https://www.ecfr.gov/current/title-40/chapter-I/subchapter-D/part-125/subpart-J/section-125.91
   status: read
-  note: eCFR URL redirected; LII copy read.
+  note: Read through the eCFR renderer API on 23 Dec 2026, as for S34.
 - id: S55
-  citation: 40 CFR 125.81 - Who is subject to this subpart (new facilities, subpart I). Cornell LII copy of the eCFR text.
-  url: https://www.law.cornell.edu/cfr/text/40/125.81
+  citation: 40 CFR 125.81 - Who is subject to this subpart (new facilities, subpart I). eCFR (official), current text.
+  url: https://www.ecfr.gov/current/title-40/chapter-I/subchapter-D/part-125/subpart-I/section-125.81
   status: read
+  note: Read through the eCFR renderer API on 23 Dec 2026, as for S34.
 - id: S56
   citation: 40 CFR 125.73 - Criteria and standards for the determination of alternative effluent limitations under section
-    316(a). Cornell LII copy of the eCFR text.
-  url: https://www.law.cornell.edu/cfr/text/40/125.73
+    316(a). eCFR (official), current text.
+  url: https://www.ecfr.gov/current/title-40/chapter-I/subchapter-D/part-125/subpart-H/section-125.73
   status: read
+  note: Read through the eCFR renderer API on 23 Dec 2026, as for S34.
 - id: S57
   citation: The Surface Waters and Water Resources (Miscellaneous Revocations) Regulations 2015, SI 2015/524, regs 1 and
     2(f). legislation.gov.uk.
@@ -295,3 +301,31 @@ sources:
   url: https://health.hawaii.gov/opppd/files/2026/08/chapter-11-55-HAR-effective-2024.01.29_main-appendices-A-C-to-M.pdf
   status: read
   note: 11-55-41(c)(5)(D) holds the within-1-m-of-bottom temperature rule and its limited allowance.
+- id: S60
+  citation: Lake-Thompson I. Account of the Enwave Deep Lake Water Cooling fourth-intake project. Environmental Science &
+    Engineering Magazine, June 2025, pp. 16-17.
+  url: https://embed-rech-01.dialog.cm/esemag/docs/environmental_science_engineering_magazine_jun
+  status: not-retrieved
+  note: Fetch failed on 23 Dec 2026 (expired TLS certificate), and no other copy was found. Cited by the second reader, who
+    reports an installed 3.3 km pipe to 70 m, 1,600 mm in diameter, placed by controlled sinking. Listed for follow-up.
+- id: S61
+  citation: 'Hourçourigaray J., Wary D., Bitot S. Énergies renouvelables dans les îles du Pacifique : état des lieux et projets
+    exemplaires, section 5.3.1 (InterContinental Thalasso & Spa, Bora Bora). Agence française de développement, Oct 2014.'
+  url: https://bolivia.afd.fr/sites/default/files/imported-files/Energies%2520renouv%2520Pacifique%2520BAT.pdf
+  status: read
+  note: 'French edition read, printed p. 51: cooling 1,500-1,600 kWf; depth 915 m; intake diameter 400 mm; intake length
+    2,412 m; more than 40 per cent lower electricity. The Pacific Community copy cited by the second reader
+    (https://prdrse4all.spc.int/sites/default/files/energies-renouv-va_0.pdf, sec. 5.3.1) returned 403.'
+- id: S62
+  citation: 'Seawater Air Conditioning: A Basic Understanding (brochure), example 8, French Polynesia SWAC 2006, p. 20. Makai
+    Ocean Engineering, Sep 2015.'
+  url: https://www.makai.com/brochures/Makai%20Seawater%20Air%20Conditioning%20Brochure%202015_9_17.pdf
+  status: read
+  note: 6,600 ft (2,000 m) intake to 2,950 ft (900 m) on a seabed with slopes up to 60 degrees; "The design has a portion
+    of the pipeline suspended off of the seabed." No diameter given. Vendor document.
+- id: S63
+  citation: 'Toronto Energy Plan - Update and Related Initiatives (staff report to the Executive Committee, background file
+    2001), p. 6. City of Toronto, Chief Corporate Officer, 7 Mar 2007.'
+  url: https://www.toronto.ca/legdocs/mmis/2007/ex/bgrd/backgroundfile-2001.pdf
+  status: read
+  note: 'p. 6: "The DLWC capacity is 75,000 tons and 59,000 tons has already been sold."'
