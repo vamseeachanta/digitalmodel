@@ -22,7 +22,7 @@ CHANGES = [{
     "change": "A design factor shown beside its minimum (Table 4 and the summary) now carries the digits that separate it from that minimum, so a factor of 1.0996 against 1.10 reads 1.0996, not 1.100, beside a failed check (PRO-122). No calculated number or pass result changed, and every design factor of this example reads as in revision A.",
 }, {
     "revision": "C", "date": "2026-12-23",
-    "change": "The public function inventory now lists api_5c3_collapse.py (NOT_EVALUATED), which was added to the package after revision B, and check_collapse gained internal-pressure derating (#6015). The example's collapse check is full evacuation without weight, so no calculated number or pass result of this example changed.",
+    "change": "The public function inventory now lists api_5c3_collapse.py (NOT_EVALUATED), which was added to the package after revision B, and check_collapse gained internal-pressure derating (#6015), and collapse_pressure now uses the yield formula where B + C/Yp is not positive and rejects the out-of-order regime limits below a yield of about 17,300 psi; both apply only to a derated Ypa, not to a catalogued grade. The example's collapse check is full evacuation without weight, so no calculated number or pass result of this example changed.",
 }]
 SOURCES = [f"{PACKAGE}/{name}" for name in (
     "__init__.py", "api_5c3_collapse.py", "casing.py", "casing_design.py",

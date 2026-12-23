@@ -10,16 +10,18 @@ module's own results:
   rating 7020 psi: SFc = 7020 / [10020 - (1 - 2 x 0.408/7) x 3000] = 0.953.
 * Example 2 applies the 2015 method to the same case: Sa + Pi = -3000 + 3000
   = 0, so Ypa = Yp = 80000 psi and SFc = 7020 / (10020 - 3000) = 1.00.
-* Example 3: 13-3/8 in 54.5 lb/ft J55 cementing, Po - Pi = 975 psi,
-  Sa + Pi = -9935 + 1105 = -8830 psi, SFc = 1.15 (p. 5).
+* Example 3: 13-3/8 in 54.5 lb/ft J55 cementing (p. 5). 1.15 is the
+  required minimum SFc, not a result. Po - Pi = 0.052 x 2500 x (16 - 8.5)
+  = 975 psi; Sa + Pi = -9935 + 1105 = -8830 psi keeps the table rating
+  1130 psi, so SFc = 1130/975 = 1.158974 -> 1.16, above 1.15.
 
 Module results for modified cases (not published): ``check_collapse`` has no
 axial-stress input beyond string weight, so with no weight Sa = 0.
 * Example 1 with Sa = 0: (Sa + Pi)/Yp = 3000/80000, Ypa = 78457.80 psi,
   plastic rating 6935.54 psi (unrounded), DF = 6935.54/7020 = 0.98797.
 * Example 3 with Sa = 0: Sa + Pi = +1105 psi, transition rating 1128.78 psi,
-  DF = 1128.78/975 = 1.15772. Only the 2-decimal rounding (1.16) is near the
-  paper's 1.15; the inputs differ.
+  DF = 1128.78/975 = 1.157723 -> 1.16, the same 2-decimal value as the
+  paper's 1130/975 = 1.158974, and above the 1.15 minimum.
 
 A rating that varies with depth is kept at full precision (PR #6075 review):
 rounding it to 10 psi made the verdict depend on the depth grid.
@@ -79,9 +81,12 @@ def test_cementing_aade_example3_unchanged():
     res = check_collapse(j55, fluid_column_profile(16.0, td), td,
                          internal=fluid_column_profile(8.5, td))
     assert res.max_load == pytest.approx(975.0)
-    # Module result for Sa + Pi = +1105 psi; the paper's 1.15 uses -8830 psi.
+    # Module result for Sa + Pi = +1105 psi. The paper (Sa + Pi = -8830 psi)
+    # gets 1130/975 = 1.158974; its 1.15 is the required minimum.
     assert res.rating == pytest.approx(1_128.780014, rel=1e-8)
     assert res.min_design_factor == pytest.approx(1.157723091, rel=1e-8)
+    assert round(res.min_design_factor, 2) == round(1_130.0 / 975.0, 2) == 1.16
+    assert res.passes is (res.min_design_factor >= 1.15)
 
 
 def test_full_evacuation_unchanged_by_edition(l80_7_29):
@@ -213,3 +218,54 @@ def test_unknown_edition_rejected(l80_7_29):
     with pytest.raises(ValueError, match="edition"):
         check_collapse(l80_7_29, external, TD, internal=internal,
                        edition="2008")
+
+
+@pytest.mark.parametrize("depths", [(0.0, 14_000.0), (0.0, 35.0, 14_000.0)],
+                         ids=["two-anchor", "redundant-35ft-anchor"])
+def test_low_ypa_uses_yield_collapse_not_plastic(depths):
+    """Review round 3, point 1: 7 in 29 lb/ft J55, Po 3580, Pi 2800 psi,
+    net 780 psi everywhere, weight 29 lb/ft to 14000 ft.
+
+    Area = pi x 0.408 x (7 - 0.408) = 8.449427 in2. At the surface
+    Sa + Pi = 29 x 14000/8.449427 + 2800 = 50850.63 psi, Ypa = 7524.094 psi,
+    where B + C/Ypa = -0.001094 < 0. Yield collapse 2 x 7524.094 x
+    16.156863/17.156863^2 = 825.972 psi governs (the plastic formula gave
+    1273.62 psi); 825.972292/780 = 1.058939 fails 1.10 with or without the
+    35 ft anchor. Before the fix the two-anchor profile passed (1.114728 at
+    70 ft) and the 35 ft anchor failed (1.086897).
+    """
+    pipe = build_casing("J55", od_in=7.0, weight_ppf=29.0)
+    po = PressureProfile((0.0, 14_000.0), (3_580.0, 3_580.0))
+    pi = PressureProfile(depths, (2_800.0,) * len(depths))
+    res = check_collapse(pipe, po, 14_000.0, internal=pi, weight_ppf=29.0)
+    assert res.governing_depth_ft == 0.0
+    assert res.rating == pytest.approx(825.972292, rel=1e-8)
+    assert res.min_design_factor == pytest.approx(1.058938835, rel=1e-8)
+    assert not res.passes
+
+
+def test_collapse_pressure_yield_regime_when_b_plus_c_over_yp_negative():
+    from digitalmodel.well.tubulars.casing import collapse_pressure
+    p, regime = collapse_pressure(7.0, 0.408, 7_524.094)
+    assert regime == "yield"
+    dt = 7.0 / 0.408
+    assert p == pytest.approx(2.0 * 7_524.094 * (dt - 1.0) / dt ** 2)
+
+
+def test_collapse_pressure_rejects_disordered_regime_limits():
+    """At Ypa 15000 psi the plastic/transition limit is out of order; a D/t
+    of 30 lies past the yield limit (28.86), so the regime is undefined."""
+    from digitalmodel.well.tubulars.casing import collapse_pressure
+    with pytest.raises(ValueError, match="regime limits"):
+        collapse_pressure(7.0, 7.0 / 30.0, 15_000.0)
+    # The same yield at D/t 17.16 lies inside the yield regime and is kept.
+    assert collapse_pressure(7.0, 0.408, 15_000.0)[1] == "yield"
+
+
+@pytest.mark.parametrize("yp", [40_000.0, 55_000.0, 80_000.0, 110_000.0,
+                                125_000.0, 150_000.0])
+@pytest.mark.parametrize("dt", [10.0, 17.156863, 25.0, 35.0, 50.0])
+def test_real_grades_unchanged_by_regime_guard(yp, dt):
+    from digitalmodel.well.tubulars.casing import collapse_pressure
+    p, _ = collapse_pressure(7.0, 7.0 / dt, yp)
+    assert math.isfinite(p) and p > 0.0
