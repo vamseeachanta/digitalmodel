@@ -54,11 +54,13 @@ Celik Eq. (3) defines p implicitly: p ln r21 = |ln|e32/e21| + q(p)|, with q(p) =
 
 | Case | Residual at p, dm | Residual at p, pyGCS |
 |---|---:|---:|
+| 1, Celik col. 1 | −3.9e-13 | 2.0e-08 |
 | 2, Celik col. 2 | 4.8e-14 | 3.5e-03 |
 | 3, Celik col. 3 (s = −1) | 5.2e-12 | −2.2e-02 |
-| 6, manufactured p 1.7 | −4.4e-16 | 3.8e-02 |
+| 6, manufactured p 1.7 | −6.5e-13 | 3.8e-02 |
+| 8, oscillatory (s = −1) | 2.5e-11 | 4.0e-03 |
 
-Table 3. Celik Eq. (3) residuals.
+Table 3. Celik Eq. (3) residuals at the order each implementation returned (cases 1, 2, 3, 6 and 8, the five with r21 ≠ r32). Every digitalmodel residual is round-off, |residual| < 1e-9. In case 6 digitalmodel returns p = 1.69999999999890, so its residual is −6.5e-13. The residual at the exact manufactured order 1.7 is a separate calculation and gives −4.4e-16.
 
 The 7 disagreements have three causes. The first two are in pyGCS 1.1.1 (`pyGCS/GCI.py`) and the third is in the repository:
 

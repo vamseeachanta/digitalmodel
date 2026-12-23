@@ -310,6 +310,26 @@ def test_unequal_ratio_order_solves_celik_eq3(name):
     assert abs(celik_residual(h, f, theirs(h, f)["p"])) > 1e-3
 
 
+_TABLE3_CASE = {"1": "celik_t1_col1", "2": "celik_t1_col2", "3": "celik_t1_col3",
+                "6": "monotone_varying_ratio", "8": "oscillatory_varying_ratio"}
+
+
+def test_report_table3_residuals_are_at_returned_order():
+    # Table 3 reports the Celik Eq. (3) residual at the order each implementation returned,
+    # not at an exact or published order (case 6: -6.5e-13 at p = 1.69999999999890, -4.4e-16 at 1.7).
+    text = (ROOT / "docs/domains/cfd/pygcs-matched-cases.md").read_text(encoding="utf-8")
+    table = text.split("Celik Eq. (3) residuals.")[0].rsplit("| Case | Residual at p, dm", 1)[1]
+    rows = re.findall(r"^\| (\d+),[^|]*\| ([^|]+) \| ([^|]+) \|$", table, flags=re.M)
+    assert sorted(r[0] for r in rows) == sorted(_TABLE3_CASE)
+    for num, dm_txt, py_txt in rows:
+        h, f, _, _ = CASES[_TABLE3_CASE[num]]
+        dm_doc, py_doc = (float(x.replace("\u2212", "-")) for x in (dm_txt, py_txt))
+        dm, py = celik_residual(h, f, ours(h, f)["p"]), celik_residual(h, f, theirs(h, f)["p"])
+        # digitalmodel residuals are round-off: same sign, within a factor of 2, below the 1e-9 bound.
+        assert abs(dm_doc) < 1e-9 and dm_doc * dm > 0 and 0.5 < dm_doc / dm < 2, (num, dm_doc, dm)
+        assert py_doc == float(f"{py:.1e}"), (num, py_doc, py)
+
+
 def test_oscillatory_constant_ratio_hand_value():
     # r = 2, e21 = 0.02, e32 = -0.06: p = ln 3 / ln 2 = 1.585, f_ext = 1 - 0.02/2 = 0.99, GCI = 1.25*0.02/2 = 1.25 %.
     out = ours(*CASES["oscillatory_constant_ratio"][:2])
@@ -420,7 +440,7 @@ def test_sloshing_unequal_ratios(slosh):
 def test_mean_ratio_values_in_report(referent, study, slosh):
     h, f, _, _ = CASES["monotone_varying_ratio"]
     assert referent(h, f)["observed_order"] == pytest.approx(2.7444, abs=5e-5)
-    # Order cap lifted (p_theory=99): GCI 125 * 0.198460372/[1.2 * (3**(2.744387/2) - 1)] = 5.880572 %.
+    # Order cap lifted (p_theory=99): GCI 125 * 0.198460372/[1.2 * (3**(2.744386820/2) - 1)] = 5.880572 %.
     assert study(h[::-1], f[::-1], p_theory=99)["U_fine_pct"] == pytest.approx(5.880572, abs=5e-7)
     # Default cap p_theory=2: p 2.744387 is capped at 2, GCI 125 * 0.198460372/[1.2 * (3 - 1)] = 10.336478 %.
     capped = study(h[::-1], f[::-1])
