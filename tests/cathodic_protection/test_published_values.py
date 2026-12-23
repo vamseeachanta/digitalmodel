@@ -134,6 +134,25 @@ class TestNorsokM506:
         assert result.model_used == "NORSOK_M506_rev2"
         assert result.corrosion_rate_mm_yr == pytest.approx(4.7822, abs=1e-4)
 
+    def test_ph_interval_endpoint_takes_the_upper_interval(self):
+        """Table 2 tie rule: at a shared endpoint the upper pH interval applies.
+
+        20 degC, f_CO2 1 bar, S 19 Pa. At pH 4.6 the upper quadratic gives
+        5.1885 - 1.2353 x 4.6 + 0.0708 x 4.6^2 = 1.004248, CR = 4.7822 mm/y;
+        the lower line would give 2.0676 - 0.2309 x 4.6 = 1.00546,
+        CR = 4.7880 mm/y (0.0058 mm/y higher). Away from the endpoint:
+        pH 4.0: 2.0676 - 0.2309 x 4.0 = 1.144, CR = 4.762 x 1.144 = 5.4477 mm/y;
+        pH 5.5: 5.1885 - 1.2353 x 5.5 + 0.0708 x 5.5^2 = 0.53605,
+        CR = 4.762 x 0.53605 = 2.5527 mm/y.
+        """
+        r46 = norsok_m506_co2(20.0, 1.0, ph=4.6, wall_shear_stress_Pa=19.0)
+        assert r46.corrosion_rate_mm_yr == pytest.approx(4.7822, abs=1e-4)
+        assert r46.corrosion_rate_mm_yr != pytest.approx(4.7880, abs=1e-4)
+        r40 = norsok_m506_co2(20.0, 1.0, ph=4.0, wall_shear_stress_Pa=19.0)
+        assert r40.corrosion_rate_mm_yr == pytest.approx(5.4477, abs=1e-4)
+        r55 = norsok_m506_co2(20.0, 1.0, ph=5.5, wall_shear_stress_Pa=19.0)
+        assert r55.corrosion_rate_mm_yr == pytest.approx(2.5527, abs=1e-4)
+
     def test_linear_rate_interpolation_between_table_temperatures(self):
         """Clause 5.2: 30 degC is the mean of the 20 and 40 degC rates.
 
@@ -147,12 +166,13 @@ class TestNorsokM506:
         """Eqs. (2) and (3): f_CO2^0.36; Eq. (3) at 5 degC has no shear term.
 
         pH 4.0 (f = 2.0676 - 0.2309 x 4 = 1.144), f_CO2 = 2 bar, S = 50 Pa:
-        5 degC: 0.42 x 2^0.36 x 1.144 = 0.6164 mm/y.
+        5 degC: 0.42 x 2^0.36 x 1.144 = 0.42 x 1.283426 x 1.144 = 0.6167 mm/y.
         """
         r5 = norsok_m506_co2(5.0, 2.0, ph=4.0, wall_shear_stress_Pa=50.0)
         assert r5.corrosion_rate_mm_yr == pytest.approx(
             0.42 * 2.0**0.36 * 1.144, abs=1e-4
         )
+        assert r5.corrosion_rate_mm_yr == pytest.approx(0.6167, abs=1e-4)
         r15 = norsok_m506_co2(15.0, 2.0, ph=4.0, wall_shear_stress_Pa=50.0)
         shear = (50.0 / 19.0) ** (0.146 + 0.0324 * math.log10(2.0))
         assert r15.corrosion_rate_mm_yr == pytest.approx(
@@ -167,6 +187,8 @@ class TestNorsokM506:
             {"ph": 3.4},
             {"ph": 6.6},
             {"wall_shear_stress_Pa": 0.0},
+            {"wall_shear_stress_Pa": 0.5},
+            {"wall_shear_stress_Pa": 151.0},
         ],
     )
     def test_out_of_range_inputs_raise(self, kwargs):

@@ -239,16 +239,24 @@ def norsok_m506_co2(
     inputs; the M-506 pH and shear-stress prediction models are not
     implemented. Issue #5789.
 
+    Table 2 pH intervals share their endpoints (for example pH 4.6 from 5
+    to 40 degC). At a shared endpoint the upper interval's function is used;
+    at 20 degC, pH 4.6 this gives 4.7822 mm/y, against 4.7880 mm/y from the
+    lower line. No extrapolation: inputs outside the ranges below raise
+    ValueError.
+
     Parameters
     ----------
     temperature_c : float
         Temperature [°C], 5 to 150 (M-506 Table 3 range).
     co2_partial_pressure_bar : float
-        CO2 fugacity [bar], taken as the partial pressure (must be > 0).
+        CO2 fugacity f_CO2 [bar] (must be > 0). Supply the fugacity
+        (partial pressure x fugacity coefficient, M-506 Eq. 4); the value
+        is used as given, with no correction.
     ph : float
         Solution pH, 3.5 to 6.5 (M-506 Table 3 range).
     wall_shear_stress_Pa : float
-        Wall shear stress [Pa] (must be > 0; M-506 range 1 to 150).
+        Wall shear stress [Pa], 1 to 150 (M-506 range).
 
     Returns
     -------
@@ -260,8 +268,12 @@ def norsok_m506_co2(
         raise ValueError(f"temperature_c={T} outside NORSOK M-506 range 5 to 150 degC")
     if not 3.5 <= ph <= 6.5:
         raise ValueError(f"ph={ph} outside NORSOK M-506 range 3.5 to 6.5")
-    if co2_partial_pressure_bar <= 0.0 or wall_shear_stress_Pa <= 0.0:
-        raise ValueError("co2_partial_pressure_bar and wall_shear_stress_Pa must be > 0")
+    if co2_partial_pressure_bar <= 0.0:
+        raise ValueError("co2_partial_pressure_bar must be > 0")
+    if not 1.0 <= wall_shear_stress_Pa <= 150.0:
+        raise ValueError(
+            f"wall_shear_stress_Pa={wall_shear_stress_Pa} outside NORSOK M-506 range 1 to 150 Pa"
+        )
 
     temps = sorted(_M506_KT)
     if T in _M506_KT:
