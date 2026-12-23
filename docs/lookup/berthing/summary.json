@@ -1,0 +1,681 @@
+{
+ "tables": {
+  "energy": {
+   "cells": 59850,
+   "function": "digitalmodel.hydrodynamics.berthing_energy.berthing_energy; tug.fendering.berthing_energy",
+   "axes": {
+    "displacement_t": {
+     "values": 19,
+     "min": 1000.0,
+     "max": 1000000.0
+    },
+    "velocity_m_s": {
+     "values": 15,
+     "min": 0.02,
+     "max": 0.9
+    },
+    "ce": {
+     "values": 7,
+     "min": 0.3,
+     "max": 1.0
+    },
+    "cm": {
+     "values": 5,
+     "min": 1.1,
+     "max": 2.0
+    },
+    "cs": {
+     "values": 2,
+     "min": 0.9,
+     "max": 1.0
+    },
+    "cc": {
+     "values": 3,
+     "min": 0.8,
+     "max": 1.0
+    }
+   },
+   "refine_passes": 1,
+   "refine_capped": true,
+   "max_cells": 60000,
+   "invariants_checked": {
+    "no NaN": 59850,
+    "E proportional to v^2": 55860,
+    "E proportional to M": 56700,
+    "E (Deckhand function) proportional to v^2": 55860,
+    "E (Deckhand function) proportional to M": 56700,
+    "E proportional to ce": 51300,
+    "E proportional to cm": 47880,
+    "E proportional to cs": 29925,
+    "E proportional to cc": 39900,
+    "Deckhand function E x Cc = E": 59850,
+    "Deckhand verdict = verdict at Cc = 1": 59850
+   },
+   "invariant_breaks": {
+    "no NaN": 0,
+    "E proportional to v^2": 0,
+    "E proportional to M": 0,
+    "E (Deckhand function) proportional to v^2": 0,
+    "E (Deckhand function) proportional to M": 0,
+    "E proportional to ce": 0,
+    "E proportional to cm": 0,
+    "E proportional to cs": 0,
+    "E proportional to cc": 0,
+    "Deckhand function E x Cc = E": 0,
+    "Deckhand verdict = verdict at Cc = 1": 0
+   },
+   "breaks_total": 0
+  },
+  "pianc2002": {
+   "cells": 59136,
+   "function": "digitalmodel.hydrodynamics.fender_design.energy_by_method('pianc2002')",
+   "axes": {
+    "displacement_t": {
+     "values": 2,
+     "min": 10000.0,
+     "max": 100000.0
+    },
+    "velocity_m_s": {
+     "values": 2,
+     "min": 0.1,
+     "max": 0.3
+    },
+    "cb": {
+     "values": 12,
+     "min": 0.4,
+     "max": 0.95
+    },
+    "x_over_lbp": {
+     "values": 14,
+     "min": 0.0,
+     "max": 0.5
+    },
+    "berthing_angle_deg": {
+     "values": 8,
+     "min": 0.0,
+     "max": 20.0
+    },
+    "kc_over_d": {
+     "values": 11,
+     "min": 0.02,
+     "max": 1.5
+    }
+   },
+   "refine_passes": 1,
+   "refine_capped": true,
+   "max_cells": 60000,
+   "invariants_checked": {
+    "no NaN": 59136,
+    "E proportional to v^2": 29568,
+    "E proportional to M": 29568,
+    "ce in (0, 1]": 59136,
+    "cm in [1.5, 1.8]": 59136,
+    "cs in [0.9, 1]": 59136,
+    "cc in [0.9, 1]": 59136,
+    "cc_closed in [0.9, 1]": 59136,
+    "Cm non-increasing in KC/D": 53760,
+    "Ce rises toward its peak and falls past it (x/LBP)": 51216,
+    "Cc = 1.0 with the keel-clearance Cm (open and closed)": 59136,
+    "E closed quay = E open berth": 59136,
+    "design E = normal E x abnormal factor": 59136,
+    "ship Cb = axis Cb": 59136,
+    "Ce matches the manuals' geometry": 59136,
+    "Cb flag outside 0.45-0.90 only": 59136
+   },
+   "invariant_breaks": {
+    "no NaN": 0,
+    "E proportional to v^2": 0,
+    "E proportional to M": 0,
+    "ce in (0, 1]": 0,
+    "cm in [1.5, 1.8]": 0,
+    "cs in [0.9, 1]": 0,
+    "cc in [0.9, 1]": 0,
+    "cc_closed in [0.9, 1]": 0,
+    "Cm non-increasing in KC/D": 0,
+    "Ce rises toward its peak and falls past it (x/LBP)": 0,
+    "Cc = 1.0 with the keel-clearance Cm (open and closed)": 0,
+    "E closed quay = E open berth": 0,
+    "design E = normal E x abnormal factor": 0,
+    "ship Cb = axis Cb": 0,
+    "Ce matches the manuals' geometry": 0,
+    "Cb flag outside 0.45-0.90 only": 0
+   },
+   "breaks_total": 0
+  },
+  "velocity": {
+   "cells": 204,
+   "function": "digitalmodel.hydrodynamics.fender_design.brolsma_velocity",
+   "axes": {
+    "size_t": {
+     "values": 204,
+     "min": 1000.0,
+     "max": 500000.0
+    }
+   },
+   "refine_passes": 5,
+   "refine_capped": false,
+   "max_cells": 2000,
+   "invariants_checked": {
+    "no NaN": 204,
+    "v_a non-increasing in size": 203,
+    "v_a in [0.017, 0.865]": 204,
+    "v_b non-increasing in size": 203,
+    "v_b in [0.017, 0.865]": 204,
+    "v_c non-increasing in size": 203,
+    "v_c in [0.017, 0.865]": 204,
+    "v_d non-increasing in size": 203,
+    "v_d in [0.017, 0.865]": 204,
+    "v_e non-increasing in size": 203,
+    "v_e in [0.017, 0.865]": 204,
+    "v_a < v_b": 204,
+    "v_b < v_c": 204,
+    "v_c < v_d": 204,
+    "v_d < v_e": 204
+   },
+   "invariant_breaks": {
+    "no NaN": 0,
+    "v_a non-increasing in size": 0,
+    "v_a in [0.017, 0.865]": 0,
+    "v_b non-increasing in size": 0,
+    "v_b in [0.017, 0.865]": 0,
+    "v_c non-increasing in size": 0,
+    "v_c in [0.017, 0.865]": 0,
+    "v_d non-increasing in size": 0,
+    "v_d in [0.017, 0.865]": 0,
+    "v_e non-increasing in size": 0,
+    "v_e in [0.017, 0.865]": 0,
+    "v_a < v_b": 0,
+    "v_b < v_c": 0,
+    "v_c < v_d": 0,
+    "v_d < v_e": 0
+   },
+   "breaks_total": 0
+  },
+  "cc": {
+   "cells": 104,
+   "function": "digitalmodel.hydrodynamics.fender_design.berth_configuration_factor",
+   "axes": {
+    "cc_kc_over_d": {
+     "values": 13,
+     "min": 0.0,
+     "max": 2.0
+    },
+    "cc_angle_deg": {
+     "values": 8,
+     "min": 0.0,
+     "max": 89.0
+    }
+   },
+   "refine_passes": 0,
+   "refine_capped": false,
+   "max_cells": 5000,
+   "invariants_checked": {
+    "no NaN": 104,
+    "cc_open_pianc2002_pianc2002 in [0.9, 1]": 104,
+    "cc_open_pianc2002_pianc2002 non-decreasing in KC/D": 96,
+    "cc_open_pianc2002_pianc2002 non-decreasing in angle": 91,
+    "cc_open_pianc2002_pianc2002 = 1.0": 104,
+    "cc_open_pianc2002_ueda in [0.9, 1]": 104,
+    "cc_open_pianc2002_ueda non-decreasing in KC/D": 96,
+    "cc_open_pianc2002_ueda non-decreasing in angle": 91,
+    "cc_open_pianc2002_ueda = 1.0": 104,
+    "cc_open_sft-2026_pianc2002 in [0.8, 1]": 104,
+    "cc_open_sft-2026_pianc2002 non-decreasing in KC/D": 96,
+    "cc_open_sft-2026_pianc2002 non-decreasing in angle": 91,
+    "cc_open_sft-2026_pianc2002 = 1.0": 104,
+    "cc_open_sft-2026_ueda in [0.8, 1]": 104,
+    "cc_open_sft-2026_ueda non-decreasing in KC/D": 96,
+    "cc_open_sft-2026_ueda non-decreasing in angle": 91,
+    "cc_open_sft-2026_ueda = 1.0": 104,
+    "cc_semi_closed_pianc2002_pianc2002 in [0.9, 1]": 104,
+    "cc_semi_closed_pianc2002_pianc2002 non-decreasing in KC/D": 96,
+    "cc_semi_closed_pianc2002_pianc2002 non-decreasing in angle": 91,
+    "cc_semi_closed_pianc2002_pianc2002 = 1.0": 104,
+    "cc_semi_closed_pianc2002_ueda in [0.9, 1]": 104,
+    "cc_semi_closed_pianc2002_ueda non-decreasing in KC/D": 96,
+    "cc_semi_closed_pianc2002_ueda non-decreasing in angle": 91,
+    "cc_semi_closed_pianc2002_ueda = 1.0 above 5 deg": 104,
+    "cc_semi_closed_sft-2026_pianc2002 in [0.8, 1]": 104,
+    "cc_semi_closed_sft-2026_pianc2002 non-decreasing in KC/D": 96,
+    "cc_semi_closed_sft-2026_pianc2002 non-decreasing in angle": 91,
+    "cc_semi_closed_sft-2026_pianc2002 = 1.0": 104,
+    "cc_semi_closed_sft-2026_ueda in [0.8, 1]": 104,
+    "cc_semi_closed_sft-2026_ueda non-decreasing in KC/D": 96,
+    "cc_semi_closed_sft-2026_ueda non-decreasing in angle": 91,
+    "cc_semi_closed_sft-2026_ueda = 1.0 above 5 deg": 104,
+    "cc_closed_pianc2002_pianc2002 in [0.9, 1]": 104,
+    "cc_closed_pianc2002_pianc2002 non-decreasing in KC/D": 96,
+    "cc_closed_pianc2002_pianc2002 non-decreasing in angle": 91,
+    "cc_closed_pianc2002_pianc2002 = 1.0": 104,
+    "cc_closed_pianc2002_ueda in [0.9, 1]": 104,
+    "cc_closed_pianc2002_ueda non-decreasing in KC/D": 96,
+    "cc_closed_pianc2002_ueda non-decreasing in angle": 91,
+    "cc_closed_pianc2002_ueda = 1.0 above 5 deg": 104,
+    "cc_closed_sft-2026_pianc2002 in [0.8, 1]": 104,
+    "cc_closed_sft-2026_pianc2002 non-decreasing in KC/D": 96,
+    "cc_closed_sft-2026_pianc2002 non-decreasing in angle": 91,
+    "cc_closed_sft-2026_pianc2002 = 1.0": 104,
+    "cc_closed_sft-2026_ueda in [0.8, 1]": 104,
+    "cc_closed_sft-2026_ueda non-decreasing in KC/D": 96,
+    "cc_closed_sft-2026_ueda non-decreasing in angle": 91,
+    "cc_closed_sft-2026_ueda = 1.0 above 5 deg": 104
+   },
+   "invariant_breaks": {
+    "no NaN": 0,
+    "cc_open_pianc2002_pianc2002 in [0.9, 1]": 0,
+    "cc_open_pianc2002_pianc2002 non-decreasing in KC/D": 0,
+    "cc_open_pianc2002_pianc2002 non-decreasing in angle": 0,
+    "cc_open_pianc2002_pianc2002 = 1.0": 0,
+    "cc_open_pianc2002_ueda in [0.9, 1]": 0,
+    "cc_open_pianc2002_ueda non-decreasing in KC/D": 0,
+    "cc_open_pianc2002_ueda non-decreasing in angle": 0,
+    "cc_open_pianc2002_ueda = 1.0": 0,
+    "cc_open_sft-2026_pianc2002 in [0.8, 1]": 0,
+    "cc_open_sft-2026_pianc2002 non-decreasing in KC/D": 0,
+    "cc_open_sft-2026_pianc2002 non-decreasing in angle": 0,
+    "cc_open_sft-2026_pianc2002 = 1.0": 0,
+    "cc_open_sft-2026_ueda in [0.8, 1]": 0,
+    "cc_open_sft-2026_ueda non-decreasing in KC/D": 0,
+    "cc_open_sft-2026_ueda non-decreasing in angle": 0,
+    "cc_open_sft-2026_ueda = 1.0": 0,
+    "cc_semi_closed_pianc2002_pianc2002 in [0.9, 1]": 0,
+    "cc_semi_closed_pianc2002_pianc2002 non-decreasing in KC/D": 0,
+    "cc_semi_closed_pianc2002_pianc2002 non-decreasing in angle": 0,
+    "cc_semi_closed_pianc2002_pianc2002 = 1.0": 0,
+    "cc_semi_closed_pianc2002_ueda in [0.9, 1]": 0,
+    "cc_semi_closed_pianc2002_ueda non-decreasing in KC/D": 0,
+    "cc_semi_closed_pianc2002_ueda non-decreasing in angle": 0,
+    "cc_semi_closed_pianc2002_ueda = 1.0 above 5 deg": 0,
+    "cc_semi_closed_sft-2026_pianc2002 in [0.8, 1]": 0,
+    "cc_semi_closed_sft-2026_pianc2002 non-decreasing in KC/D": 0,
+    "cc_semi_closed_sft-2026_pianc2002 non-decreasing in angle": 0,
+    "cc_semi_closed_sft-2026_pianc2002 = 1.0": 0,
+    "cc_semi_closed_sft-2026_ueda in [0.8, 1]": 0,
+    "cc_semi_closed_sft-2026_ueda non-decreasing in KC/D": 0,
+    "cc_semi_closed_sft-2026_ueda non-decreasing in angle": 0,
+    "cc_semi_closed_sft-2026_ueda = 1.0 above 5 deg": 0,
+    "cc_closed_pianc2002_pianc2002 in [0.9, 1]": 0,
+    "cc_closed_pianc2002_pianc2002 non-decreasing in KC/D": 0,
+    "cc_closed_pianc2002_pianc2002 non-decreasing in angle": 0,
+    "cc_closed_pianc2002_pianc2002 = 1.0": 0,
+    "cc_closed_pianc2002_ueda in [0.9, 1]": 0,
+    "cc_closed_pianc2002_ueda non-decreasing in KC/D": 0,
+    "cc_closed_pianc2002_ueda non-decreasing in angle": 0,
+    "cc_closed_pianc2002_ueda = 1.0 above 5 deg": 0,
+    "cc_closed_sft-2026_pianc2002 in [0.8, 1]": 0,
+    "cc_closed_sft-2026_pianc2002 non-decreasing in KC/D": 0,
+    "cc_closed_sft-2026_pianc2002 non-decreasing in angle": 0,
+    "cc_closed_sft-2026_pianc2002 = 1.0": 0,
+    "cc_closed_sft-2026_ueda in [0.8, 1]": 0,
+    "cc_closed_sft-2026_ueda non-decreasing in KC/D": 0,
+    "cc_closed_sft-2026_ueda non-decreasing in angle": 0,
+    "cc_closed_sft-2026_ueda = 1.0 above 5 deg": 0
+   },
+   "breaks_total": 0
+  },
+  "cs": {
+   "cells": 11,
+   "function": "digitalmodel.hydrodynamics.fender_design.softness_factor",
+   "axes": {
+    "fender_deflection_m": {
+     "values": 11,
+     "min": 0.01,
+     "max": 3.0
+    }
+   },
+   "refine_passes": 0,
+   "refine_capped": false,
+   "max_cells": 500,
+   "invariants_checked": {
+    "no NaN": 11,
+    "cs_pianc2002 in [0.9, 1]": 11,
+    "cs_pianc2002 non-decreasing in deflection": 10,
+    "cs_tfadm-2024 in [0.9, 1]": 11,
+    "cs_tfadm-2024 non-decreasing in deflection": 10,
+    "cs_pianc2002 = 1.0": 11
+   },
+   "invariant_breaks": {
+    "no NaN": 0,
+    "cs_pianc2002 in [0.9, 1]": 0,
+    "cs_pianc2002 non-decreasing in deflection": 0,
+    "cs_tfadm-2024 in [0.9, 1]": 0,
+    "cs_tfadm-2024 non-decreasing in deflection": 0,
+    "cs_pianc2002 = 1.0": 0
+   },
+   "breaks_total": 0
+  }
+ },
+ "total_cells": 119305,
+ "build_seconds": 16.5,
+ "ce_below_practice_range": {
+  "cells": 7216,
+  "of": 59136,
+  "largest_x_over_lbp": 0.15000000000000002,
+  "smallest_ce": 0.13945378514460563
+ },
+ "hand_cells": [
+  {
+   "cell": "H1 energy, Deckhand example",
+   "table": "energy",
+   "inputs": {
+    "displacement_t": 50000.0,
+    "velocity_m_s": 0.15,
+    "ce": 0.5,
+    "cm": 1.65,
+    "cs": 0.9,
+    "cc": 1.0
+   },
+   "output": "energy_knm",
+   "hand": 417.65625,
+   "module": 417.65624999999994,
+   "rel_diff": 1.1102230246251565e-16,
+   "table_node": true
+  },
+  {
+   "cell": "H2 energy with Cc 0.9",
+   "table": "energy",
+   "inputs": {
+    "displacement_t": 200000.0,
+    "velocity_m_s": 0.1,
+    "ce": 0.7,
+    "cm": 1.8,
+    "cs": 1.0,
+    "cc": 0.9
+   },
+   "output": "energy_knm",
+   "hand": 1134.0,
+   "module": 1134.0000000000005,
+   "rel_diff": 4.440892098500626e-16,
+   "table_node": true
+  },
+  {
+   "cell": "H4 PIANC 2002 cell, Ce",
+   "table": "pianc2002",
+   "inputs": {
+    "displacement_t": 100000.0,
+    "velocity_m_s": 0.1,
+    "cb": 0.8,
+    "x_over_lbp": 0.25,
+    "berthing_angle_deg": 0.0,
+    "kc_over_d": 0.3
+   },
+   "output": "ce",
+   "hand": 0.543999,
+   "module": 0.543999189063268,
+   "rel_diff": 3.4754341093901076e-07,
+   "table_node": true
+  },
+  {
+   "cell": "H4 PIANC 2002 cell, Cm",
+   "table": "pianc2002",
+   "inputs": {
+    "displacement_t": 100000.0,
+    "velocity_m_s": 0.1,
+    "cb": 0.8,
+    "x_over_lbp": 0.25,
+    "berthing_angle_deg": 0.0,
+    "kc_over_d": 0.3
+   },
+   "output": "cm",
+   "hand": 1.65,
+   "module": 1.6500000000000001,
+   "rel_diff": 2.220446049250313e-16,
+   "table_node": true
+  },
+  {
+   "cell": "H4 PIANC 2002 cell, normal energy",
+   "table": "pianc2002",
+   "inputs": {
+    "displacement_t": 100000.0,
+    "velocity_m_s": 0.1,
+    "cb": 0.8,
+    "x_over_lbp": 0.25,
+    "berthing_angle_deg": 0.0,
+    "kc_over_d": 0.3
+   },
+   "output": "energy_knm",
+   "hand": 448.799,
+   "module": 448.79933097719623,
+   "rel_diff": 7.374731143539037e-07,
+   "table_node": true
+  },
+  {
+   "cell": "H4 PIANC 2002 cell, design energy",
+   "table": "pianc2002",
+   "inputs": {
+    "displacement_t": 100000.0,
+    "velocity_m_s": 0.1,
+    "cb": 0.8,
+    "x_over_lbp": 0.25,
+    "berthing_angle_deg": 0.0,
+    "kc_over_d": 0.3
+   },
+   "output": "design_energy_knm",
+   "hand": 785.398,
+   "module": 785.3988292100934,
+   "rel_diff": 1.0557833014512852e-06,
+   "table_node": true
+  },
+  {
+   "cell": "H5 Brolsma a at 75,000 t (log-log)",
+   "table": "velocity",
+   "inputs": {
+    "size_t": 75000.0
+   },
+   "output": "v_a",
+   "hand": 0.0439459,
+   "module": 0.04394595107021307,
+   "rel_diff": 1.1621155344698764e-06,
+   "table_node": true
+  },
+  {
+   "cell": "H5 Brolsma b at 10,000 t (printed)",
+   "table": "velocity",
+   "inputs": {
+    "size_t": 10000.0
+   },
+   "output": "v_b",
+   "hand": 0.192,
+   "module": 0.192,
+   "rel_diff": 0.0,
+   "table_node": true
+  },
+  {
+   "cell": "H6 Cc solid quay, Ueda Cm, SFT basis, KC/D 0.3, 2.5 deg",
+   "table": "cc",
+   "inputs": {
+    "cc_kc_over_d": 0.3,
+    "cc_angle_deg": 2.5
+   },
+   "output": "cc_closed_sft-2026_ueda",
+   "hand": 0.8,
+   "module": 0.8,
+   "rel_diff": 0.0,
+   "table_node": true
+  },
+  {
+   "cell": "H6 Cc solid quay, Ueda Cm, PIANC basis, KC/D 0.1, 2.5 deg",
+   "table": "cc",
+   "inputs": {
+    "cc_kc_over_d": 0.1,
+    "cc_angle_deg": 2.5
+   },
+   "output": "cc_closed_pianc2002_ueda",
+   "hand": 0.9,
+   "module": 0.9,
+   "rel_diff": 0.0,
+   "table_node": true
+  },
+  {
+   "cell": "H6 Cc solid quay, Ueda Cm, PIANC basis, KC/D 0.3, 2.5 deg",
+   "table": "cc",
+   "inputs": {
+    "cc_kc_over_d": 0.3,
+    "cc_angle_deg": 2.5
+   },
+   "output": "cc_closed_pianc2002_ueda",
+   "hand": 1.0,
+   "module": 1.0,
+   "rel_diff": 0.0,
+   "table_node": true
+  },
+  {
+   "cell": "H7 Cs manuals' basis at 0.15 m",
+   "table": "cs",
+   "inputs": {
+    "fender_deflection_m": 0.15
+   },
+   "output": "cs_tfadm-2024",
+   "hand": 0.9,
+   "module": 0.9,
+   "rel_diff": 0.0,
+   "table_node": true
+  },
+  {
+   "cell": "H3 Ce, ShibataFenderTeam (2026) p. 19 worked example",
+   "ce_with_k_61_7_m": 0.760666816139043,
+   "table": "pianc2002 (module call; the example ship has L/B 5.49)",
+   "inputs": {
+    "displacement_t": 125000.0,
+    "lbp_m": 236.0,
+    "beam_m": 43.0,
+    "draft_m": 15.1,
+    "x_from_bow_m": 78.66666666666667,
+    "berthing_angle_deg": 5.0
+   },
+   "output": "ce",
+   "hand": 0.761,
+   "module": 0.7603909480623924,
+   "rel_diff": 0.0008003310612452186,
+   "table_node": false
+  }
+ ],
+ "brolsma_printed_rows": {
+  "values": 16,
+  "max_abs_diff": 2.7755575615628914e-17
+ },
+ "deckhand": {
+  "tool": "berthing_energy",
+  "cells": 24,
+  "max_rel_diff_energy": 3.508853016099259e-16,
+  "exact_matches": 14,
+  "verdicts_equal": 24
+ },
+ "accuracy": {
+  "energy": {
+   "output": "energy_knm",
+   "points": 400,
+   "trusted": 317,
+   "untrusted_flag_boundary": 83,
+   "rel_error_median": 0.010416591731255753,
+   "rel_error_p99": 0.05338211029915496,
+   "rel_error_max": 0.05339711070491138,
+   "lookup_us": 183.22700110729784,
+   "direct_us": 4.552682819085824
+  },
+  "pianc2002_factor_product": {
+   "output": "factor_product",
+   "points": 400,
+   "trusted": 386,
+   "untrusted_flag_boundary": 14,
+   "rel_error_median": 0.0019841079891308455,
+   "rel_error_p99": 0.01150686067004525,
+   "rel_error_max": 0.01395018727013042,
+   "lookup_us": 200.11274958960712,
+   "direct_us": 93.71658200229194
+  },
+  "pianc2002_ce": {
+   "output": "ce",
+   "points": 400,
+   "trusted": 382,
+   "untrusted_flag_boundary": 18,
+   "rel_error_median": 0.0021082616923896458,
+   "rel_error_p99": 0.010849718453919244,
+   "rel_error_max": 0.01311164174154622,
+   "lookup_us": 194.79949871310964,
+   "direct_us": 93.63088957936118
+  }
+ },
+ "range_probes": [
+  {
+   "function": "hydrodynamics",
+   "input": "ce",
+   "value": 1.2,
+   "refused": false,
+   "energy_knm": 360.0,
+   "known_cause_issue": 6288
+  },
+  {
+   "function": "hydrodynamics",
+   "input": "cs",
+   "value": 1.2,
+   "refused": false,
+   "energy_knm": 180.0,
+   "known_cause_issue": 6288
+  },
+  {
+   "function": "hydrodynamics",
+   "input": "cc",
+   "value": 1.2,
+   "refused": false,
+   "energy_knm": 180.0,
+   "known_cause_issue": 6288
+  },
+  {
+   "function": "hydrodynamics",
+   "input": "cm",
+   "value": 0.8,
+   "refused": false,
+   "energy_knm": 80.00000000000001,
+   "known_cause_issue": 6288
+  },
+  {
+   "function": "hydrodynamics",
+   "input": "displacement_t",
+   "value": true,
+   "refused": true,
+   "energy_knm": null,
+   "known_cause_issue": null
+  },
+  {
+   "function": "tug",
+   "input": "eccentricity_coefficient",
+   "value": 1.2,
+   "refused": false,
+   "energy_knm": 360.00000000000006,
+   "known_cause_issue": 6288
+  },
+  {
+   "function": "tug",
+   "input": "softness_coefficient",
+   "value": 1.2,
+   "refused": false,
+   "energy_knm": 180.00000000000003,
+   "known_cause_issue": 6288
+  },
+  {
+   "function": "tug",
+   "input": "mass_coefficient",
+   "value": 0.8,
+   "refused": false,
+   "energy_knm": 80.00000000000001,
+   "known_cause_issue": 6288
+  },
+  {
+   "function": "tug",
+   "input": "displacement_t",
+   "value": true,
+   "refused": false,
+   "energy_knm": 0.015000000000000003,
+   "known_cause_issue": 6289
+  },
+  {
+   "function": "tug",
+   "input": "approach_speed_m_s",
+   "value": true,
+   "refused": false,
+   "energy_knm": 3750.0,
+   "known_cause_issue": 6289
+  }
+ ]
+}
