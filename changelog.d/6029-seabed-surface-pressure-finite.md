@@ -1,0 +1,1 @@
+- `seabed_pressure` refuses a NaN, infinite or complex `surface_pressure` with a `ValueError` naming the argument; a negative gauge value is still allowed (#6029).

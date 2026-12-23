@@ -262,8 +262,14 @@ def non_negative_values(name: str, values: object) -> np.ndarray:
 
 
 def finite_values(name: str, values: object) -> np.ndarray:
-    """Return a float array whose entries are all finite; negatives are allowed."""
+    """Return a float array whose entries are all finite; negatives are allowed.
+
+    Complex input is refused before the float cast, which would otherwise
+    drop the imaginary part, and with it any NaN or infinity held there.
+    """
     try:
+        if np.iscomplexobj(values):
+            raise TypeError("complex input")
         numbers = np.asarray(values, dtype=float)
     except (TypeError, ValueError, OverflowError) as exc:
         raise ValueError(f"{name} must be finite numbers") from exc

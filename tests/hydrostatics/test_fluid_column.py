@@ -13,6 +13,7 @@ Worksheet scenario (generic):
     surface press. = seabed - rho*g*h  -> 73402415.65 Pa = 10646.13956 psi
 """
 
+import warnings
 from pathlib import Path
 
 import numpy as np
@@ -106,6 +107,24 @@ class TestSeabedPressure:
     def test_non_finite_surface_pressure_refused(self, surface):
         with pytest.raises(ValueError, match="surface_pressure"):
             seabed_pressure(1025.0, 100.0, surface_pressure=surface)
+
+    # Review round 2: a float cast drops the imaginary part, so a NaN or
+    # infinity hidden there used to pass the check and reach the result.
+    @pytest.mark.parametrize(
+        "surface",
+        [
+            np.array([complex(101325.0, np.nan)]),
+            np.complex128(complex(101325.0, np.inf)),
+            complex(101325.0, 0.0),
+            [complex(101325.0, np.nan)],
+        ],
+        ids=["array-nan-imag", "complex128-inf-imag", "python-complex", "list-complex"],
+    )
+    def test_complex_surface_pressure_refused(self, surface):
+        with warnings.catch_warnings():
+            warnings.simplefilter("error")  # no ComplexWarning may be raised
+            with pytest.raises(ValueError, match="surface_pressure"):
+                seabed_pressure(1025.0, 100.0, surface_pressure=surface)
 
     def test_negative_gauge_surface_pressure_allowed(self):
         # A negative gauge surface pressure is physically meaningful.
