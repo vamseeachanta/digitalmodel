@@ -103,3 +103,86 @@ def test_runner_prints_pass_count():
     scored = [c for c in CASES if not c.get("assumed")]
     assert f"{passed}/{len(scored)} cases pass" in out.getvalue()
     assert passed == len(scored) - sum(1 for c in scored if c["id"] in KNOWN_GAPS)
+
+
+# ---------------------------------------------------------------------------
+# Runner behaviour (review round 2)
+# ---------------------------------------------------------------------------
+def _case(case_id):
+    return next(c for c in CASES if c["id"] == case_id)
+
+
+def test_refusal_credit_needs_the_generator_to_refuse():
+    """A generator that accepts Hs < 0 must fail, even if a reducer later raises."""
+    from unittest.mock import patch
+
+    import numpy as np
+
+    from digitalmodel.orcawave import wave_spectrum as ow
+
+    case = _case("spectrum-orcawave-negative-hs")
+    with patch.object(ow, "pierson_moskowitz", return_value=np.zeros(101)):
+        result = run.run_case(case)
+    assert not result["passes"]
+    assert result["rows"][0]["actual"].startswith("no exception")
+
+
+def test_refusal_credit_ignores_a_reducer_rejecting_nonfinite_output():
+    """WaveSpectra.jonswap returning NaN densities must not pass a refusal case."""
+    from unittest.mock import patch
+
+    import numpy as np
+
+    from digitalmodel.hydrodynamics.wave_spectra import WaveSpectra
+
+    w = np.linspace(0.1, 3.0, 50)
+    for case_id in ("spectrum-jonswap-nan-hs", "spectrum-jonswap-gamma-above-range"):
+        with patch.object(WaveSpectra, "jonswap", return_value=(w, np.full(50, np.nan))):
+            assert not run.run_case(_case(case_id))["passes"], case_id
+
+
+def test_refusal_from_the_generator_still_passes():
+    for case_id in ("spectrum-orcawave-negative-hs", "spectrum-jonswap-nan-hs",
+                    "spectrum-jonswap-gamma-above-range", "spectrum-pm-zero-tp"):
+        assert run.run_case(_case(case_id))["passes"], case_id
+
+
+@pytest.mark.parametrize("hs", [-1, float("nan")])
+def test_refusal_with_unusual_heights(hs):
+    """NumPy int32 and NaN heights reach the generator unchanged and are refused there."""
+    import numpy as np
+
+    case = dict(_case("spectrum-orcawave-negative-hs"))
+    case["inputs"] = dict(case["inputs"], hs=np.int32(hs) if hs == -1 else hs)
+    assert run.run_case(case)["passes"]
+
+
+def test_refusal_case_with_a_missing_input_is_a_crash_not_a_pass():
+    case = dict(_case("spectrum-pm-zero-tp"))
+    case["inputs"] = {k: v for k, v in case["inputs"].items() if k != "tp"}
+    with pytest.raises(RuntimeError, match="input construction failed"):
+        run.run_case(case)
+    assert not run.run([case])[0]["passes"]
+
+
+def test_refusal_case_must_name_its_generator():
+    case = dict(_case("spectrum-pm-zero-tp"))
+    case["function"] = "digitalmodel.hydrodynamics.wave_spectra:WaveSpectra.spectral_moment"
+    with pytest.raises(RuntimeError, match="input construction failed"):
+        run.run_case(case)
+
+
+@pytest.mark.parametrize("ids", [
+    ["persistence-zero-time-stepp"],
+    ["persistence-zero-time-stepp", "spectrum-pm-hs-recovered"],
+])
+def test_unknown_case_id_is_refused(ids, capsys):
+    argv = ["--strict"] + [a for i in ids for a in ("--id", i)]
+    with pytest.raises(SystemExit) as stop:
+        run.main(argv)
+    assert stop.value.code == 2
+    assert "persistence-zero-time-stepp" in capsys.readouterr().err
+
+
+def test_known_case_id_runs():
+    assert run.main(["--strict", "--id", "spectrum-pm-hs-recovered"]) == 0

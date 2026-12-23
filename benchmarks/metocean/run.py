@@ -12,7 +12,7 @@ Usage::
 
 Exit status is 0 when the run completes, whatever the pass count: a failing
 case is a finding to report, not a broken benchmark. ``--strict`` exits 1 when
-any case fails.
+any case fails. An ``--id`` that names no case is refused (exit 2).
 
 Case format (see cases.yaml for the full description):
 
@@ -26,8 +26,9 @@ Case format (see cases.yaml for the full description):
   ``numpy.int64(n)`` and ``{int_array: [...]}`` an int64 array, for the NumPy
   integer cases. YAML ``.nan`` is a NaN.
 * ``adapter``: name of an adapter below, for cases whose inputs need more than
-  one call (a spectrum built, then reduced to periods); it
-  takes ``inputs`` and returns a dict of outputs.
+  one call (a spectrum built, then reduced to periods). It prepares ``inputs``,
+  calls the generator named in ``function`` and reduces the result to a dict of
+  outputs. A ``raises`` case through an adapter makes the generator call only.
 * ``outputs``: output name -> path into the result. Path steps are separated
   by ``.``; a step is an attribute, a mapping key or an integer index. An
   empty path is the result itself.
@@ -119,13 +120,20 @@ def _extract(result: Any, path: str) -> Any:
 # ---------------------------------------------------------------------------
 # Adapters: cases that need more than one call
 # ---------------------------------------------------------------------------
-ADAPTERS: dict[str, tuple[Callable[[dict], dict], dict]] = {}
+ADAPTERS: dict[str, tuple[Callable[[dict], Callable[[], Any]], Callable[[dict, Any], dict], dict]] = {}
 
 
-def adapter(name: str, units: dict[str, str]):
-    def register(fn):
-        ADAPTERS[name] = (fn, units)
-        return fn
+def adapter(name: str, units: dict[str, str], reduce: Callable[[dict, Any], dict]):
+    """Register an adapter in two steps.
+
+    The decorated function prepares every input and returns the generator call
+    (the function the case names), not yet made. ``reduce`` turns what the
+    generator returned into the outputs. A ``raises`` case only makes the
+    generator call, so an error in a later reducer cannot pass for the refusal.
+    """
+    def register(generate):
+        ADAPTERS[name] = (generate, reduce, units)
+        return generate
     return register
 
 
@@ -135,24 +143,11 @@ _SPECTRUM_UNITS = {
 }
 
 
-@adapter("wave_spectra", _SPECTRUM_UNITS)
-def _wave_spectra(inp: dict) -> dict:
-    """Build a spectrum with hydrodynamics.wave_spectra.WaveSpectra, then reduce it.
-
-    ``kind`` is jonswap, pierson_moskowitz, bretschneider or issc; the module's
-    default grid is used unless ``n_points`` or ``freq_max`` is given. The
-    periods come from the module's own reducers: Tz from
-    zero_crossing_period_from_spectrum, Te from energy_period_from_spectrum,
-    T01 = 2 pi m0 / m1 from spectral_moment, Tp_peak from
-    peak_frequency_from_spectrum and power from wave_power.
-    """
+def _reduce_wave_spectra(inp: dict, generated: Any) -> dict:
     from digitalmodel.hydrodynamics.wave_spectra import WaveSpectra
 
     ws = WaveSpectra()
-    kwargs = {k: _build(inp[k]) for k in ("n_points", "freq_max") if k in inp}
-    if inp["kind"] == "jonswap":
-        kwargs["gamma"] = inp.get("gamma", 3.3)
-    w, s = getattr(ws, inp["kind"])(_build(inp["hs"]), inp["tp"], **kwargs)
+    w, s = generated
     out = {"Hs": ws.significant_height_from_spectrum(w, s)}
     if out["Hs"] > 0:
         m0, m1 = ws.spectral_moment(w, s, 0), ws.spectral_moment(w, s, 1)
@@ -166,32 +161,70 @@ def _wave_spectra(inp: dict) -> dict:
     return out
 
 
+@adapter("wave_spectra", _SPECTRUM_UNITS, _reduce_wave_spectra)
+def _wave_spectra(inp: dict) -> Callable[[], Any]:
+    """Build a spectrum with hydrodynamics.wave_spectra.WaveSpectra, then reduce it.
+
+    ``kind`` is jonswap, pierson_moskowitz, bretschneider or issc; the module's
+    default grid is used unless ``n_points`` or ``freq_max`` is given. The
+    periods come from the module's own reducers: Tz from
+    zero_crossing_period_from_spectrum, Te from energy_period_from_spectrum,
+    T01 = 2 pi m0 / m1 from spectral_moment, Tp_peak from
+    peak_frequency_from_spectrum and power from wave_power.
+    """
+    from digitalmodel.hydrodynamics.wave_spectra import WaveSpectra
+
+    generator = getattr(WaveSpectra(), inp["kind"])
+    kwargs = {k: _build(inp[k]) for k in ("n_points", "freq_max") if k in inp}
+    if inp["kind"] == "jonswap":
+        kwargs["gamma"] = inp.get("gamma", 3.3)
+    hs, tp = _build(inp["hs"]), inp["tp"]
+    return lambda: generator(hs, tp, **kwargs)
+
+
 _ORCAWAVE_UNITS = {
     "kind": "-", "hs": "m", "tp": "s", "tz": "s", "gamma": "-", "w_min": "rad/s",
     "w_max": "rad/s", "n": "-", "m0": "m2", "Hm0": "m", "Tz": "s", "T01": "s",
 }
 
 
-@adapter("orcawave_spectrum", _ORCAWAVE_UNITS)
-def _orcawave_spectrum(inp: dict) -> dict:
-    """Evaluate an orcawave.wave_spectrum shape on a uniform grid, then reduce it.
-
-    ``kind`` is pierson_moskowitz, jonswap or issc_spectrum (issc takes ``tz``).
-    Moments come from compute_spectral_moments and periods from spectral_periods.
-    """
+def _reduce_orcawave(inp: dict, s: Any) -> dict:
     from digitalmodel.orcawave import wave_spectrum as ow
 
     w = np.linspace(inp["w_min"], inp["w_max"], int(inp["n"]))
-    if inp["kind"] == "issc_spectrum":
-        s = ow.issc_spectrum(w, inp["hs"], inp["tz"])
-    elif inp["kind"] == "jonswap":
-        s = ow.jonswap(w, inp["hs"], inp["tp"], inp.get("gamma", 3.3))
-    else:
-        s = getattr(ow, inp["kind"])(w, inp["hs"], inp["tp"])
     moments = ow.compute_spectral_moments(w, s)
     periods = ow.spectral_periods(moments)
     return {"m0": moments.m0, "Hm0": 4 * math.sqrt(moments.m0), "Tz": periods["Tz"],
             "T01": periods["T01"]}
+
+
+@adapter("orcawave_spectrum", _ORCAWAVE_UNITS, _reduce_orcawave)
+def _orcawave_spectrum(inp: dict) -> Callable[[], Any]:
+    """Evaluate an orcawave.wave_spectrum shape on a uniform grid, then reduce it.
+
+    ``kind`` is pierson_moskowitz, jonswap or issc_spectrum (issc takes ``tz``).
+    Moments come from compute_spectral_moments and periods from spectral_periods.
+    The module attribute is looked up when the call is made, so a patched
+    generator is the one scored.
+    """
+    from digitalmodel.orcawave import wave_spectrum as ow
+
+    w = np.linspace(inp["w_min"], inp["w_max"], int(inp["n"]))
+    kind, hs = inp["kind"], inp["hs"]
+    if kind == "issc_spectrum":
+        args = (w, hs, inp["tz"])
+    elif kind == "jonswap":
+        args = (w, hs, inp["tp"], inp.get("gamma", 3.3))
+    else:
+        args = (w, hs, inp["tp"])
+    getattr(ow, kind)  # an unknown kind is a broken case, found while preparing
+    return lambda: getattr(ow, kind)(*args)
+
+
+def _run_adapter(case: dict) -> dict:
+    generate, reduce, _ = ADAPTERS[case["adapter"]]
+    inputs = dict(case["inputs"])
+    return reduce(inputs, generate(inputs)())
 
 
 # ---------------------------------------------------------------------------
@@ -227,7 +260,7 @@ def _check_units(case: dict) -> None:
     keys = set(case.get("expected", {}))
     if "adapter" in case:
         keys |= set(case.get("inputs", {}))
-        _, declared = ADAPTERS[case["adapter"]]
+        declared = ADAPTERS[case["adapter"]][2]
         for key in keys:
             if key in units and key in declared and units[key] != declared[key]:
                 raise ValueError(f"unit of {key!r} is {units[key]!r}; adapter takes {declared[key]!r}")
@@ -273,11 +306,19 @@ def _outcome_of_refusal(case: dict) -> dict:
 
 
 def _prepare(case: dict) -> Callable[[], Any]:
-    """Build every input of a case; return the call under test, not yet made."""
+    """Build every input of a case; return the call under test, not yet made.
+
+    For an adapter case this is the generator call alone (the function the case
+    names); the reduction is not part of a refusal test.
+    """
     if "adapter" in case:
-        fn, _ = ADAPTERS[case["adapter"]]
+        generate = ADAPTERS[case["adapter"]][0]
         inputs = dict(case["inputs"])
-        return lambda: fn(inputs)
+        named = case["function"].rpartition(":")[2].rpartition(".")[2]
+        if named != inputs["kind"]:
+            raise ValueError(f"a refusal case through adapter {case['adapter']!r} must name "
+                             f"its generator {inputs['kind']!r}, not {named!r}")
+        return generate(inputs)
     target = case["call"]
     args = [_build(v) for v in case.get("args", [])]
     kwargs = {k: _build(v) for k, v in case.get("kwargs", {}).items()}
@@ -304,7 +345,7 @@ def run_case(case: dict) -> dict:
             raise ValueError("a raises case expects nothing else")
         outputs = _outcome_of_refusal(case)
     elif "adapter" in case:
-        result = _call(case)
+        result = _run_adapter(case)
         outputs = {name: result[name] for name in case["expected"]}
     else:
         result = _call(case)
@@ -379,6 +420,9 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     cases = load_cases(args.cases)
     if args.id:
+        unknown = sorted(set(args.id) - {c["id"] for c in cases})
+        if unknown:
+            parser.error(f"unknown case id(s): {', '.join(unknown)}")
         cases = [c for c in cases if c["id"] in set(args.id)]
     results = run(cases)
     passed = report(results)
