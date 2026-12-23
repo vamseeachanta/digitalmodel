@@ -322,3 +322,46 @@ def test_unknown_case_id_is_refused(ids, capsys):
 
 def test_known_case_id_runs():
     assert run.main(["--strict", "--id", "spectrum-step-20pct-overshoot"]) == 0
+
+
+# Review round 5, point 1: under a +1 m/s2 step the relative equation has
+# -ag on the right, so the stepped displacement is negative; the worked
+# example must carry the sign (or write |u_n|).
+def test_undamped_step_derivation_states_the_displacement_sign():
+    import numpy as np
+
+    from digitalmodel.seismic.sdof import integrate_sdof
+
+    w, h = 2 * math.pi, 0.001
+    t = np.arange(5001) * h
+    r = integrate_sdof(t, np.ones(t.size), natural_period_s=1.0, damping_ratio=0.0)
+    theta = 2 * math.atan(w * h / 2)
+    u_st = 1.0 / w**2
+    assert r.relative_displacement_m[500] == pytest.approx(
+        -u_st * (1 - math.cos(500 * theta)), rel=1e-9)
+    assert r.relative_displacement_m[500] == pytest.approx(-0.050660591820, rel=1e-10)
+    text = BY_ID["spectrum-step-undamped-daf2"]["hand_calculation"]
+    assert "u_n = -u_st (1 - cos(n theta))" in text
+    assert "u_n = u_st (1 - cos(n theta))" not in text
+
+
+# Review round 5, point 2: the trapezoidal rule detunes both the stiffness
+# and the damping term; the discrete steady amplitude loses 3.5e-4, not 2e-5.
+def test_resonance_error_budget_includes_the_damping_term():
+    import numpy as np
+
+    from digitalmodel.seismic.sdof import integrate_sdof
+
+    h, z = 0.01, 0.05
+    x = math.pi * h
+    r_ratio = math.tan(x) / x
+    steady = 1.0 / math.hypot(1 - r_ratio**2, 2 * z * r_ratio)
+    assert r_ratio == pytest.approx(1.000329116744, rel=1e-12)
+    assert 1 - steady / 10 == pytest.approx(3.50657e-4, rel=1e-5)
+    t = np.arange(6001) * h
+    res = integrate_sdof(t, np.sin(2 * math.pi * t), natural_period_s=1.0, damping_ratio=z)
+    peak = (2 * math.pi) ** 2 * np.nanmax(np.abs(res.relative_displacement_m))
+    assert 1 - peak / 10 == pytest.approx(3.72311e-4, rel=1e-4)
+    text = BY_ID["spectrum-resonance-5pct"]["hand_calculation"]
+    assert "3.51e-4" in text and "3.72e-4" in text
+    assert "~ 2e-5" not in text

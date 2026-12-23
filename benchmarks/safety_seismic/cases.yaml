@@ -755,8 +755,9 @@ cases:
   hand_calculation: >-
     u_st = A / w^2 = 1 / 39.478418 = 0.0253303 m; SD = 2 u_st = 0.0506606 m; PSA = w^2 SD = 2.0 m/s2;
     SA = max|u'' + ag| = w^2 SD = 2.0 when zeta = 0; PSV = w SD = 0.3183099 m/s.
-    Discrete check: from rest under a step, u_n = u_st (1 - cos(n theta)) exactly in the
-    average-acceleration recursion, theta = 2 atan(w h / 2) = w h (1 - 3.3e-6) at h = 1 ms. At
+    Discrete check: the relative equation u'' + 2 zeta w u' + w^2 u = -ag puts -A on the right, so
+    from rest under the +A step u_n = -u_st (1 - cos(n theta)) exactly in the
+    average-acceleration recursion (|u_n| peaks at 2 u_st; u_500 = -0.0506606 m), theta = 2 atan(w h / 2) = w h (1 - 3.3e-6) at h = 1 ms. At
     n = 500, n theta = pi (1 - 3.3e-6), so 1 - cos = 2 - 5e-11: the sampled peak is 2 u_st to
     rel 3e-11; rel 1e-6.
 
@@ -822,8 +823,11 @@ cases:
     ref: Chopra (2012) Sec. 3.2, steady-state resonant amplitude u0 = (A / w^2) / (2 zeta)
   hand_calculation: >-
     At w_g = w the steady amplitude is A / (2 zeta w^2), so PSA / A = 1 / (2 x 0.05) = 10. Transient
-    decays as e^(-zeta w t) = e^(-18.85) at 60 s. Newmark detunes by (w h)^2/12 = 3.3e-4, giving
-    |H| change (3.3e-4 x 2 / 0.1)^2 / 2 ~ 2e-5; the sampled peak is within (w h)^2/8 = 5e-4; rel 2e-3.
+    decays as e^(-zeta w t) = e^(-18.85) at 60 s. Trapezoidal stepping detunes the stiffness and the
+    damping term together: a harmonic sequence gives r = tan(pi h / Tg) / (pi h / Tg) = 1.000329117,
+    so the discrete steady PSA / A = 1 / hypot(1 - r^2, 2 zeta r) = 9.996493, a loss of 3.51e-4
+    before sampling. Stepping from rest for 6,000 intervals gives a sampled peak of 9.996277
+    (loss 3.72e-4); rel 2e-3.
 
 - id: spectrum-rigid-limit-sa-equals-pga
   function: digitalmodel.seismic.spectrum:elastic_response_spectrum
