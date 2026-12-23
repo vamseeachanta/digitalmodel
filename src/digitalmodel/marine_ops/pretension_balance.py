@@ -38,6 +38,7 @@ bounds returns ``feasible=False`` with those tensions and their residuals.
 from __future__ import annotations
 
 import math
+import numbers
 import time
 from collections.abc import Mapping, Sequence
 from fractions import Fraction
@@ -52,6 +53,33 @@ _TOL = 1e-6  # relative equilibrium tolerance
 _RANK_TOL = 1e-12  # relative singular-value cutoff on the scaled rows
 _QUADRANT_COS = np.array([1.0, 0.0, -1.0, 0.0])
 _QUADRANT_SIN = np.array([0.0, 1.0, 0.0, -1.0])
+
+
+def _headings(raw: Any) -> np.ndarray:
+    """Headings (deg) reduced modulo 360 in their own exact type, as floats.
+
+    Casting first would round a large integer heading: at 360 * 2**47 the
+    float spacing is 8 deg, so 2**47 * 360 + 1 and - 2 both became one float
+    and two distinct directions were certified parallel. Integers (NumPy or
+    Python, including Fraction) are reduced exactly with ``%``; floats of any
+    width with ``fmod`` (exact) before the cast. The result is in
+    (-360, 360) and equals the supplied heading modulo 360 up to one float
+    rounding of a value below 360.
+    """
+    if isinstance(raw, np.ndarray) and raw.dtype.kind in "iu":
+        return np.mod(raw, 360).astype(float).ravel()
+    if isinstance(raw, np.ndarray) and raw.dtype.kind == "f":
+        return np.fmod(raw, raw.dtype.type(360)).astype(float).ravel()
+    values = np.asarray(raw, dtype=object).ravel()
+    return np.array(
+        [
+            float(v % 360)
+            if isinstance(v, numbers.Rational)
+            else float(np.asarray(v, dtype=float))
+            for v in values
+        ],
+        dtype=float,
+    )
 
 
 def _matrix(
@@ -69,7 +97,8 @@ def _matrix(
     for key in COLUMNS:
         if key not in lines:
             raise ValueError(f"lines is missing column '{key}'")
-    cols = [np.asarray(lines[key], dtype=float).ravel() for key in COLUMNS]
+    cols = [np.asarray(lines[key], dtype=float).ravel() for key in COLUMNS[:2]]
+    cols.append(_headings(lines["heading_deg"]))
     n = cols[0].size
     if n == 0 or any(c.size != n for c in cols):
         raise ValueError("lines columns must be non-empty and the same length")

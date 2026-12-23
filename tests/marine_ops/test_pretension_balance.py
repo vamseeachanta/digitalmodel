@@ -470,7 +470,7 @@ def test_exact_yaw_column_rank_check_and_active_set():
         ({"x": [10, -10], "y": [10, -10], "heading_deg": [45, 225]}, 1),
         # One line of action at 45 deg (offset (10, 10) along it), off the origin.
         ({"x": [0, 10], "y": [10, 20], "heading_deg": [45, 45]}, 1),
-        # Parallel at 30 deg through two different points: no proof of rank 1.
+        # Parallel at 30 deg, arms differ by 1 sin 30 = 0.5 m: true rank 2.
         ({"x": [0, 1], "y": [0, 0], "heading_deg": [30, 30]}, 2),
     ],
 )
@@ -634,3 +634,68 @@ def test_exact_quadrant_entries_numpy_int32():
     )
     assert mask.all()
     assert a.tolist() == [[0.0, 0.0, -1.0], [1.0, 1.0, 0.0], [1.0, 0.0, 0.0]]
+
+
+# R5 point 1. At 360 * 2**47 the float spacing is 8 deg, so h + 1 and h - 2
+# both round to h when cast before reduction and two distinct headings
+# (1 and 358 deg modulo 360) were certified parallel at [150, 150] kN. Sway
+# gives T1 = 2 cos(1 deg) T2 and surge T2 = 300 / (4 cos^2(1 deg) - 1): the
+# unique balance is [200.05078272, 100.04062803] kN. The residual of
+# [150, 150] at the true angles is 2.61955495 kN.
+BIG_H = 360 * 2**47
+
+
+def _true_residual(tension, degrees, load=(-300.0, 0.0)):
+    fx = sum(t * math.cos(math.radians(d)) for t, d in zip(tension, degrees))
+    fy = sum(t * math.sin(math.radians(d)) for t, d in zip(tension, degrees))
+    return math.hypot(fx + load[0], fy + load[1])
+
+
+@pytest.mark.parametrize(
+    "headings",
+    [
+        np.array([BIG_H + 1, BIG_H - 2], dtype=np.int64),
+        np.array([BIG_H + 1, BIG_H - 2], dtype=np.uint64),
+        np.array([BIG_H + 1, BIG_H - 2], dtype=object),
+        [BIG_H + 1, BIG_H - 2],
+        np.array([1, 358], dtype=np.int32),
+        np.array([1, 358], dtype=np.int64) % 360,
+    ],
+)
+def test_large_integer_headings_reduced_before_cast(headings):
+    true_deg = [(int(v) % 360) for v in np.asarray(headings, dtype=object)]
+    assert true_deg == [1, 358]
+    lines = {"x": [0, 0], "y": [0, 0], "heading_deg": headings}
+    out = balance_pretension(lines, 150, 50, 500, (-300, 0, 0))
+    c = math.cos(math.radians(1.0))
+    t2 = 300.0 / (4.0 * c * c - 1.0)
+    assert out["tension"] == pytest.approx([2.0 * c * t2, t2], abs=1e-9)
+    assert out["tension"] == pytest.approx([200.05078272, 100.04062803], abs=1e-8)
+    assert out["rank"] == 2
+    assert _true_residual(out["tension"], true_deg) <= 1e-9
+    assert out["residual"] <= 1e-9
+    assert out["feasible"] and out["optimal"] and out["determinate"]
+
+
+def test_large_integer_headings_old_answer_misses_balance():
+    assert _true_residual([150.0, 150.0], [1, 358]) == pytest.approx(
+        2.61955495, abs=1e-8
+    )
+
+
+def test_heading_reduction_keeps_integer_and_float_inputs():
+    from digitalmodel.marine_ops import pretension_balance as pb
+
+    a, _, (mask, *_rest) = pb._matrix(
+        {
+            "x": [0, 0, 0, 0],
+            "y": [0, 0, 0, 0],
+            "heading_deg": np.array(
+                [360 * 2**54 + 90, 2**63 - 1, -360 * 2**50 - 180, 7], dtype=np.int64
+            ),
+        }
+    )
+    # Exact reductions: 90, 7 (2**63 - 1 = 7 mod 360), 180, 7 deg.
+    assert mask.tolist() == [True, False, True, False]
+    assert a[:2, 0].tolist() == [0.0, 1.0] and a[:2, 2].tolist() == [-1.0, 0.0]
+    assert a[:, 1].tolist() == a[:, 3].tolist()
