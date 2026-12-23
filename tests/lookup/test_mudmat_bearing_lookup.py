@@ -1,0 +1,264 @@
+"""Mudmat bearing capacity as lookup tables (P14 module 10).
+
+Small grids run in well under a second each. The hand-calculated cells are
+worked in docs/lookup/mudmat/README.md. The Deckhand cells are outputs of the
+MCP tool ``mudmat_bearing_capacity`` recorded in data/mudmat_deckhand_cells.json.
+
+The only invariant break on main is the drained phi' = 0 branch (#6300). The
+tests check that every break has that known cause, not that it exists, so they
+stay green when the module is fixed.
+"""
+
+from __future__ import annotations
+
+import json
+import math
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+from digitalmodel.geotechnical import mudmat
+from digitalmodel.lookup import check
+from digitalmodel.lookup import mudmat_bearing as mb
+
+DATA = Path(__file__).parent / "data" / "mudmat_deckhand_cells.json"
+SUMMARY = Path(__file__).resolve().parents[2] / "docs" / "lookup" / "mudmat" / "summary.json"
+
+SMALL = {
+    "B": [0.5, 1.0, 5.0, 20.0],
+    "L_B": [1.0, 2.0, 4.0],
+    "D": [0.0, 0.5, 2.0, 10.0],
+    "su": [1.0, 20.0, 200.0],
+    "phi": [0.0, 0.1, 1.0, 20.0, 35.0, 45.0],
+    "c": [1.0, 20.0],
+    "V": [10.0, 1000.0, 100_000.0],
+    "h": [0.0, 0.05, 0.25, 1.0],
+    "e": [0.0, 0.25, 1.0, 5.0],
+}
+
+
+def _small_grid(name):
+    g = {a: v for a, v in SMALL.items() if a in mb.SPECS[name]["axes"]}
+    if name != "cphi_loads" and "phi" in g:
+        g["phi"] = [p for p in g["phi"] if p >= 1.0]  # c' = 0 tables: the tool's range
+    return g
+
+
+@pytest.fixture(scope="module")
+def small():
+    return {n: mb.build_table(n, _small_grid(n), refine=False) for n in mb.TABLES}
+
+
+def _direct(name, **point):
+    spec = mb.SPECS[name]
+    fixed = {"condition": spec["condition"], **spec["fixed"],
+             "gamma": mb.GAMMA["cphi" if name == "cphi_loads" else spec["condition"]]}
+    return mb.cell(**fixed, **point)
+
+
+@pytest.mark.parametrize("name", mb.TABLES)
+def test_every_invariant_break_has_a_known_cause(small, name):
+    table = small[name]
+    report = check(table, mb.invariants(name))
+    assert all(n > 0 for n in report.checked.values()), report.checked
+    unexplained = [(v.invariant, v.cells, v.detail) for v in report.violations
+                   if mb.known_cause(table, v) is None]
+    assert not unexplained, unexplained[:5]
+    if name != "cphi_loads":
+        assert report.ok, [(v.invariant, v.cells) for v in report.violations[:5]]
+
+
+def test_phi_zero_break_is_classified_while_main_has_it(small):
+    table = small["cphi_loads"]
+    lo = _direct("cphi_loads", phi=0.0, c=1.0, B=5.0, V=100.0, h=0.05)["vcap_kn"]
+    hi = _direct("cphi_loads", phi=0.1, c=1.0, B=5.0, V=100.0, h=0.05)["vcap_kn"]
+    report = check(table, mb.invariants("cphi_loads"))
+    causes = {mb.known_cause(table, v) for v in report.violations}
+    if hi >= lo:
+        pytest.skip("drained phi' = 0 branch fixed (#6300)")
+    assert causes == {"drained_phi_zero_branch"}
+    for v in report.violations:
+        assert v.cells[0]["phi"] == 0.0 and v.cells[1]["phi"] > 0.0
+
+
+def test_known_cause_rejects_other_breaks(small):
+    from digitalmodel.lookup.invariants import Violation
+
+    t = small["cphi_loads"]
+    cells = [{"phi": 20.0, "h": 0.05, "c": 1.0, "B": 5.0, "V": 1000.0},
+             {"phi": 35.0, "h": 0.05, "c": 1.0, "B": 5.0, "V": 1000.0}]
+    assert mb.known_cause(t, Violation("capacity non-decreasing in phi", cells, "")) is None
+    assert mb.known_cause(t, Violation("capacity non-increasing in h", cells, "")) is None
+
+
+# Hand calculations (README, section "Hand checks"). All have D <= B', so the
+# depth-factor change in #6073 does not move them.
+HAND = [
+    ("clay_footprint", {"B": 2.0, "L_B": 2.0, "D": 1.0, "su": 20.0}, 1133.904368),
+    ("clay_loads_B", {"B": 5.0, "L_B": 2.0, "su": 20.0, "V": 1000.0, "h": 0.25, "e": 0.5},
+     4386.006424),
+    ("sand_footprint", {"B": 2.0, "L_B": 2.0, "D": 1.0, "phi": 30.0}, 3135.328513),
+    ("sand_loads_B", {"B": 5.0, "L_B": 2.0, "phi": 35.0, "V": 10000.0, "h": 0.1, "e": 0.25},
+     27431.708377),
+    ("cphi_loads", {"phi": 20.0, "c": 20.0, "B": 5.0, "V": 1000.0, "h": 0.1}, 20872.992256),
+    ("cphi_loads", {"phi": 0.0, "c": 1.0, "B": 5.0, "V": 100.0, "h": 0.05}, 486.553002),
+]
+
+
+@pytest.mark.parametrize("name,point,hand", HAND)
+def test_hand_calculations(name, point, hand):
+    table = mb.build_table(name, {a: [v] for a, v in point.items()}, refine=False)
+    assert len(table) == 1
+    assert table[0]["vcap_kn"] == pytest.approx(hand, rel=1e-8, abs=0)
+    assert table[0]["utilisation"] == pytest.approx(table[0]["V"] / hand, rel=1e-8, abs=0)
+
+
+def test_hand_cell_details():
+    h2 = _direct("clay_loads_B", B=5.0, L_B=2.0, su=20.0, V=1000.0, h=0.25, e=0.5)
+    assert h2["b_eff_m"] == 4.0 and h2["l_eff_m"] == 10.0
+    assert (h2["sc"], h2["dc"]) == (pytest.approx(1.08), pytest.approx(1.05))
+    assert h2["ic"] == pytest.approx(0.5 + 0.5 * math.sqrt(1 - 250 / 800), rel=1e-15)
+    h4 = _direct("sand_loads_B", B=5.0, L_B=2.0, phi=35.0, V=10000.0, h=0.1, e=0.25)
+    assert h4["iq"] == pytest.approx(0.95 ** 5, rel=1e-14)
+    assert h4["igamma"] == pytest.approx(0.93 ** 5, rel=1e-14)
+    assert h4["Ngamma"] == pytest.approx(1.5 * (h4["Nq"] - 1) * math.tan(math.radians(35)))
+    slides = _direct("clay_loads_B", B=1.0, L_B=1.0, su=5.0, V=100.0, h=0.1, e=0.0)
+    assert slides["slides"] and slides["vcap_kn"] == 0.0 and math.isinf(slides["utilisation"])
+    assert slides["sliding_kn"] == 5.0 and not slides["bearing_ok"]
+
+
+def test_overturning_cell_is_nan_and_flagged():
+    r = _direct("clay_loads_B", B=1.0, L_B=1.0, su=20.0, V=100.0, h=0.0, e=0.5)
+    assert r["overturns"] and math.isnan(r["vcap_kn"]) and math.isnan(r["utilisation"])
+    assert not r["bearing_ok"]
+    near = _direct("clay_loads_B", B=1.0, L_B=1.0, su=20.0, V=100.0, h=0.0, e=0.4999)
+    assert not near["overturns"] and near["vcap_kn"] > 0
+
+
+def test_deckhand_tool_matches_the_table():
+    doc = json.loads(DATA.read_text(encoding="utf-8"))
+    assert len(doc["cells"]) == 14
+    k_held = mudmat._depth_factors(0.0, 2.0, 1.0, 2 + math.pi)["dc"] == 1.4
+    pairs = {"vcap_kn": "vertical_capacity_kn", "sliding_kn": "sliding_capacity_kn",
+             "q_ult_kpa": "ultimate_bearing_pressure_kpa", "b_eff_m": "effective_width_m",
+             "l_eff_m": "effective_length_m"}
+    compared = 0
+    for c in doc["cells"]:
+        row = _direct(c["table"], **c["inputs"])
+        if row["deep_embedment"] and not k_held:
+            continue  # module now uses arctan(D/B') (#6073); the recorded tool output does not
+        compared += 1
+        for col, key in pairs.items():
+            assert row[col] == pytest.approx(c[key], rel=1e-12, abs=1e-12), (c["inputs"], col)
+        for col, key in (("Nc", "nc"), ("Nq", "nq"), ("Ngamma", "ngamma"), ("sc", "sc"),
+                         ("sq", "sq"), ("sgamma", "sgamma"), ("dc", "dc"), ("dq", "dq"),
+                         ("ic", "ic"), ("iq", "iq"), ("igamma", "igamma")):
+            assert row[col] == pytest.approx(c["factors"][key], rel=1e-12, abs=1e-12)
+        assert row["slides"] == (c["vertical_capacity_kn"] == 0)
+        # The tool's own arguments reach the module with the same capacity.
+        direct = mudmat.mudmat_bearing_capacity(**c["tool_args"])
+        assert direct.vertical_capacity_kn == pytest.approx(row["vcap_kn"], rel=1e-15, abs=0)
+    assert compared >= 12
+
+
+def test_refinement_adds_nodes_at_the_pass_fail_boundary():
+    t = mb.build_table("clay_footprint", {"su": [1.0, 1000.0], "D": [0.5], "B": [2.0],
+                                          "L_B": [2.0]}, max_cells=50)
+    su = t.axes["su"]
+    assert len(su) > 2 and t.meta["refine_passes"] >= 1
+    # B 2, L 4, D 0.5: capacity = 8 (su (2 + pi) 1.1 x 1.1 + 3) reaches V = 1000 kN
+    # at su = 122 / (1.21 (2 + pi)) = 19.61 kPa.
+    su_star = 122.0 / (1.21 * (2 + math.pi))
+    flips = [(a, b) for a, b in zip(t, t[1:]) if a["bearing_ok"] != b["bearing_ok"]]
+    assert len(flips) == 1
+    lo, hi = flips[0][0]["su"], flips[0][1]["su"]
+    assert lo < su_star < hi and hi / lo < 1.2
+
+
+def test_numpy_scalars_give_the_float_result():
+    a = _direct("sand_loads_B", B=np.int64(5), L_B=np.int32(2), phi=np.int64(35),
+                V=np.int64(10000), h=np.float32(0.1), e=np.float64(0.25))
+    b = _direct("sand_loads_B", B=5.0, L_B=2.0, phi=35.0, V=10000.0, h=float(np.float32(0.1)),
+                e=0.25)
+    assert a["vcap_kn"] == b["vcap_kn"]
+    c = _direct("clay_footprint", B=np.int64(2), L_B=np.int64(2), D=np.int64(1), su=np.int64(20))
+    assert c["vcap_kn"] == pytest.approx(1133.904368, rel=1e-8, abs=0)
+
+
+@pytest.mark.parametrize("bad", [math.nan, math.inf, -math.inf])
+def test_non_finite_cell_input_is_refused(bad):
+    with pytest.raises(ValueError):
+        _direct("clay_footprint", B=bad, L_B=2.0, D=1.0, su=20.0)
+    with pytest.raises(ValueError):
+        _direct("clay_footprint", B=2.0, L_B=2.0, D=1.0, su=bad)
+    with pytest.raises(ValueError):
+        _direct("sand_loads_B", B=5.0, L_B=2.0, phi=bad, V=1000.0, h=0.0, e=0.0)
+
+
+@pytest.mark.parametrize("field,value", [("B", 0.0), ("V", 0.0), ("L_B", 0.5)])
+def test_zero_and_bad_geometry_are_refused_not_tabulated(field, value):
+    point = {"B": 5.0, "L_B": 2.0, "su": 20.0, "V": 1000.0, "h": 0.0, "e": 0.0}
+    point[field] = value
+    with pytest.raises(ValueError) as exc:
+        _direct("clay_loads_B", **point)
+    assert "overturns" not in str(exc.value)
+
+
+def test_zero_loads_and_zero_embedment_are_ordinary_cells():
+    r = _direct("clay_footprint", B=2.0, L_B=2.0, D=0.0, su=20.0)
+    assert r["vcap_kn"] == pytest.approx(20 * (2 + math.pi) * 1.1 * 8, rel=1e-14)
+    s = _direct("clay_loads_B", B=2.0, L_B=2.0, su=20.0, V=1000.0, h=0.0, e=0.0)
+    assert s["sliding_utilisation"] == 0.0 and not s["slides"]
+
+
+def test_build_table_arguments_are_checked():
+    with pytest.raises(ValueError, match="name must be one of"):
+        mb.build_table("clay_profile")
+    with pytest.raises(ValueError, match="not axes of"):
+        mb.build_table("clay_footprint", {"phi": [30.0]})
+
+
+def test_lookup_capacity_refuses_non_finite_and_missing(small):
+    t = small["clay_footprint"]
+    for bad in (math.nan, math.inf, -math.inf):
+        with pytest.raises(ValueError, match="must be finite"):
+            mb.lookup_capacity(t, B=bad, L_B=2.0, D=0.5, su=20.0)
+    with pytest.raises(KeyError):
+        mb.lookup_capacity(t, B=1.0, L_B=2.0, D=0.5)
+    node = mb.lookup_capacity(t, B=np.int64(1), L_B=np.int32(2), D=np.float32(0.5), su=20)
+    assert node.trusted
+    assert node.values["vcap_kn"] == _direct("clay_footprint", B=1.0, L_B=2.0, D=0.5, su=20.0)[
+        "vcap_kn"]
+    out = mb.lookup_capacity(t, B=50.0, L_B=2.0, D=0.5, su=20.0)
+    assert out.outside_grid == ["B"] and not out.trusted
+
+
+def test_axes_are_finite_and_load_ratios_start_at_zero():
+    for name, spec in mb.SPECS.items():
+        for a, vals in spec["axes"].items():
+            assert vals == sorted(vals) and all(math.isfinite(v) for v in vals), (name, a)
+            if a in ("B", "L_B", "su", "V", "c"):
+                assert vals[0] > 0, (name, a)
+            if a == "L_B":
+                assert vals[0] >= 1.0  # the module needs B <= L
+        for a in ("h", "e"):
+            if a in spec["axes"]:
+                assert spec["axes"][a][0] == 0.0
+
+
+def test_summary_is_consistent():
+    doc = json.loads(SUMMARY.read_text(encoding="utf-8"))
+    assert set(doc["tables"]) == set(mb.TABLES)
+    total = 0
+    for name, t in doc["tables"].items():
+        base = math.prod(len(v) for v in mb.SPECS[name]["axes"].values())
+        assert t["base"]["cells"] == base, name
+        assert t["refined"]["cells"] == math.prod(t["refined"]["axes"].values()), name
+        assert t["refined"]["cells"] <= mb.MAX_CELLS[name]
+        assert t["refined"]["unexplained"] == 0
+        total += t["refined"]["cells"]
+    assert doc["cells_refined_total"] == total
+    assert doc["violations_unexplained"] == 0
+    assert doc["deckhand"]["max_rel_diff"] < 1e-12
+    assert all(h["rel_diff"] < 1e-6 for h in doc["hand_checks"])

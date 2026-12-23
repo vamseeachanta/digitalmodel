@@ -1,0 +1,232 @@
+# Mudmat bearing capacity as a lookup table (P14 module 10)
+
+**Answer.** Seven tables hold 888,920 cells (481,896 in the base grids). Every invariant holds in every
+cell except one kind of break: in drained mode, the capacity at phi' = 0 is higher than at
+phi' = 0.1 deg for the same soil and loads. The `cphi_loads` table has 816 such neighbour pairs (138
+in its base grid). The largest drop is 15.4 %. That is one distinct error, and it is filed as #6300.
+No other invariant breaks: capacity never falls as the footprint or the strength rises, never rises
+with more horizontal load or moment, and utilisation never falls as the loads rise. Seven
+hand-calculated cells, at eight points, agree with the table to within the rounding of the hand
+figures. Fourteen outputs of the Deckhand tool `mudmat_bearing_capacity` agree with the table nodes
+to 4.6e-16, relative.
+
+The module has no strength gradient (one uniform su per call) and implements one method only:
+Brinch Hansen's general bearing-capacity equation, citing DNV-RP-C212. It has no separate API RP
+2GEO method. So the tables have no su-gradient axis and no second method.
+
+A lookup is slower than a direct call. One lookup takes about 50 to 320 µs, and one direct call takes about
+6 to 11 µs. The tables are for review: the invariant sweep, the spread over neighbouring cells, and a
+record that a tool or another code can be checked against.
+
+## What is built
+
+* `src/digitalmodel/lookup/mudmat_bearing.py`: the cell function `cell`, `build_table`, the
+  invariants, `known_cause` and `lookup_capacity`. Each cell calls
+  `geotechnical.mudmat.mudmat_bearing_capacity` once and repeats no formula. `geotechnical/` is
+  unchanged.
+* `scripts/lookup/build_mudmat_table.py`: builds the tables and writes `summary.json` and the chart
+  in this folder. It writes the tables (CSV, Parquet, meta JSON) and the violation list to
+  `reports/lookup/mudmat/`, which git ignores (CSV 16 to 61 MB per table).
+* `tests/lookup/test_mudmat_bearing_lookup.py`: small grids, the known-cause check, hand cells, the
+  Deckhand cells (`tests/lookup/data/mudmat_deckhand_cells.json`), unusual inputs, and a
+  consistency check of `summary.json`.
+* The sweep tool (`lookup/table.py`, `lookup/invariants.py`) is unchanged.
+
+## The seven tables
+
+Loads are swept as V, h = H/V and e = M/V. Along the V axis all three loads rise in proportion;
+along h (or e) at a fixed V only the horizontal load (or the moment) rises. The footprint is swept as
+B and L/B >= 1, because the module needs B <= L.
+
+| Table | Soil | Axes | Fixed | Base cells | Refined cells |
+|---|---|---|---|---|---|
+| `clay_footprint` | undrained, gamma' 6 kN/m3 | su, D, B, L/B | V 1,000 kN, no H or M | 5,940 | 57,834 |
+| `clay_loads_B` | undrained, gamma' 6 | su, e, B, h, L/B, V | D 0.5 m, moment across B | 106,920 | 178,200 |
+| `clay_loads_L` | undrained, gamma' 6 | as above | D 0.5 m, moment along L | 106,920 | 178,200 |
+| `sand_footprint` | drained, c' 0, gamma' 10 | phi', D, B, L/B | V 1,000 kN, no H or M | 7,020 | 58,786 |
+| `sand_loads_B` | drained, c' 0, gamma' 10 | phi', e, B, h, L/B, V | D 0.5 m, moment across B | 124,740 | 178,200 |
+| `sand_loads_L` | drained, c' 0, gamma' 10 | as above | D 0.5 m, moment along L | 124,740 | 178,200 |
+| `cphi_loads` | drained, c' > 0, gamma' 8 | phi' (from 0), h, c', B, V | L/B 2, D 0.5 m, no M | 5,616 | 59,500 |
+
+Table 1: The seven tables. The interface friction angle is the module default (= phi').
+
+| Axis | Range | Base values |
+|---|---|---|
+| B, m | 0.1 to 100 (load tables 1 to 20) | 0.1, 0.25, 0.5, 1, 2, 5, 10, 20, 50, 100 (load tables: 1, 1.5, 2, 3, 5, 7.5, 10, 15, 20) |
+| L/B | 1 to 10 (load tables 1 to 4) | 1, 1.5, 2, 3, 5, 10 (load tables: 1, 2, 4) |
+| D (embedment), m | 0 to 20 | 0, 0.1, 0.25, 0.5, 1, 2, 5, 10, 20 |
+| su, kPa | 0.1 to 1,000 (load tables 5 to 200) | 0.1, 1, 2, 5, 10, 20, 50, 100, 200, 500, 1000 (load tables: 5, 10, 20, 50, 100, 200) |
+| phi', deg | 1 to 45 (load tables 20 to 40; `cphi_loads` 0 to 40) | 1, 5, 10, 15, 20, 25, 30, 32.5, 35, 37.5, 40, 42.5, 45 (load tables: 20, 25, 30, 32.5, 35, 37.5, 40) |
+| c', kPa | 1 to 100 | 1, 5, 20, 100 |
+| V, kN | 10 to 1,000,000 | 10, 100, 1,000, 10,000, 100,000, 1,000,000 |
+| h = H/V | 0 to 1 | 0, 0.02, 0.05, 0.1, 0.15, 0.25, 0.35, 0.5, 0.75, 1 |
+| e = M/V, m | 0 to 5 | 0, 0.05, 0.1, 0.25, 0.5, 0.75, 1, 1.5, 2.5, 3.5, 5 |
+
+Table 2: Axes. B, L, D, su, phi' and V span the Deckhand tool's input limits. L above 100 m
+(B x L/B > 100) is inside the module's input range but outside the tool's.
+
+**Refinement.** A midpoint is added where neighbouring log10(capacity) differ by more than 0.15, or
+where a flag flips: `bearing_ok` (V <= capacity, the pass/fail boundary), `slides` (H above the
+sliding resistance), `overturns` (e >= B'/2, which the module refuses), `deep_embedment` (D >= B',
+where the depth-factor rule changes) or `inclination_floor` (a drained inclination factor at its floor
+of zero; never reached in these grids). Midpoints are geometric on B, D, su, V, h, e and c'. Every
+table stopped at its cell cap (60,000; 180,000 for the four load tables) after one or two passes.
+The sweep accepts tied candidates (every flag flip scores infinity) in axis order, so the axes listed
+first are refined first. The axis order in Table 1 is chosen for that: strength first, then e and B.
+
+## Invariants
+
+Along every grid line:
+
+1. capacity does not fall as B, L/B or the strength (su, phi', c') rises;
+2. sliding resistance does not fall as B, L/B or the strength rises;
+3. capacity does not rise as h (more H at the same V) or e (more M at the same V) rises;
+4. utilisation V / capacity does not fall as V rises (all loads in proportion);
+5. capacity does not fall as the embedment D rises (an extra physical check).
+
+On every cell: capacity, q_ult and sliding resistance are finite and not negative, and utilisation =
+V / capacity (infinite where the base slides). A cell that overturns has NaN outputs and the
+`overturns` flag.
+
+**Result: 816 violations, all "capacity non-decreasing in phi" in `cphi_loads`, all at phi' = 0 next
+to phi' = 0.1 deg (cause `drained_phi_zero_branch`, #6300). No other table has a violation, and no
+violation lacks a known cause.**
+
+Utilisation along V at a fixed H and M is not an invariant. With a moment, more V moves the load
+inside the base (e = M/V falls), and in drained soil more V raises the inclination factors. So the
+table sweeps h and e as ratios, and V is a proportional load factor.
+
+### The break (#6300)
+
+At phi' = 0 the drained branch uses the undrained forms with c' in place of su: sc = 1 + 0.2 B'/L',
+dc = 1 + 0.4 k, ic = 0.5 + 0.5 sqrt(1 - m), m = H/(A' c'). Just above 0 it uses the drained forms,
+whose limits are sc = 1 + 0.1945 B'/L', dc = 1 + 0.389 k and ic = 1 - 0.486 m. The largest drop in
+the table is 15.4 % (c' 44.7 kPa, B 1 m, V 100 kN, h 0.75). At c' 44.72 kPa, B 1 m, V 100 kN and
+H 75 kN, the capacity regains its phi' = 0 value only at phi' = 3.86 deg. The Deckhand tool takes
+phi' from 1 deg, so it cannot reach phi' = 0.
+
+![capacity against phi near 0, and utilisation against eccentricity](mudmat_breaks_and_loads.png)
+
+Figure 1: Left, drained capacity for c' 5 kPa near phi' = 0: the diamonds (phi' = 0) lie above the
+curves for phi' > 0 when H > 0. Right, undrained utilisation against eccentricity: it rises with e
+and with H. The H/V = 0.25 line ends where the base slides (e above 1.875 m); the other two leave
+the plot at utilisation 2.
+
+## How to read the table
+
+```python
+from digitalmodel.lookup import mudmat_bearing as mb
+
+table = mb.build_table("clay_loads_B")            # about 10 s; or read_csv(...) of a saved one
+r = mb.lookup_capacity(table, ["vcap_kn"], su=60, e=0.3, B=6, h=0.05, L_B=2, V=3000)
+r.values      # {"vcap_kn": 23595.4}; a direct call gives 22,571.0 kN (the lookup is 4.5 % high)
+r.trusted     # True here; False if a point is outside the grid or the cell spans a flag change
+r.flags       # {"bearing_ok": True, "slides": False, "overturns": False, ...}
+```
+
+* Columns: `vcap_kn` (vertical capacity while H and M act), `q_ult_kpa`, `sliding_kn`,
+  `utilisation`, `sliding_utilisation`, `log10_vcap`, `b_eff_m`, `l_eff_m`, the bearing, shape,
+  depth and inclination factors, and the five flags.
+* Take the utilisation as V divided by the looked-up `vcap_kn`. The `utilisation` column is
+  infinite in cells where the base slides, so interpolating it gives infinity next to such a
+  cell, and between the decade-spaced V nodes it is coarse (0.159 against 0.133 at the point
+  above).
+* `lookup_capacity` refuses a NaN or infinite input and a missing axis.
+* Interpolation is multilinear. Relative error of `vcap_kn` against a direct call, at 1,000 random
+  points per table (points where the direct call or a corner has no capacity, because the base
+  slides or overturns, are left out):
+
+| Table | Trusted points | Median | 99th percentile | Max (trusted) | Max where the cell spans a flag change |
+|---|---|---|---|---|---|
+| `clay_footprint` | 785 | 2.9 % | 11.9 % | 12.5 % | 5.3 % |
+| `clay_loads_B` | 135 | 2.5 % | 7.1 % | 8.6 % | 28.1 % |
+| `clay_loads_L` | 189 | 2.0 % | 6.5 % | 7.7 % | 24.9 % |
+| `sand_footprint` | 780 | 3.7 % | 14.2 % | 17.1 % | 9.2 % |
+| `sand_loads_B` | 81 | 11.0 % | 29.0 % | 29.4 % | 50.0 % |
+| `sand_loads_L` | 126 | 8.1 % | 23.2 % | 28.7 % | 54.2 % |
+| `cphi_loads` | 270 | 16.5 % | 98.8 % | 171 % | 255 % |
+
+Table 3: Interpolation error. The load tables have six axes, so a few nodes per axis is all a
+180,000-cell cap allows, and the sand capacity varies strongly with phi', B' = B - 2e and the
+inclination factors. Use the table to review and bound, and call the module for a design number,
+always where `trusted` is False.
+
+## Hand checks
+
+Nc(0) = 2 + pi = 5.141593; for phi' > 0, Nq = exp(pi tan phi') tan^2(45 + phi'/2),
+Nc = (Nq - 1) cot phi', Ngamma = 1.5 (Nq - 1) tan phi'. B' = B - 2e, A' = B' L', k = D/B'.
+Undrained: sc = 1 + 0.2 B'/L', dc = 1 + 0.4 k, ic = 0.5 + 0.5 sqrt(1 - H/(A' su)),
+q = su Nc sc dc ic + gamma' D. Drained: sc = 1 + (B'/L') Nq/Nc, sq = 1 + (B'/L') tan phi',
+sgamma = 1 - 0.4 B'/L', dq = 1 + 2 tan phi' (1 - sin phi')^2 k, dc = dq - (1 - dq)/(Nc tan phi'),
+r = H/(V + A' c' cot phi'), iq = (1 - 0.5 r)^5, igamma = (1 - 0.7 r)^5, ic = iq - (1 - iq)/(Nc tan phi').
+These are the module's forms (see "Values and sources"). They were coded again separately for these
+checks, without importing the module.
+
+* **H1 (clay, plain).** B 2, L 4, D 1, su 20, V 1,000. k = 0.5, sc = 1.1, dc = 1.2, ic = 1.
+  q = 20 x 5.141593 x 1.1 x 1.2 + 6 = 141.7380 kPa. **Capacity = 8 q = 1,133.904 kN**, utilisation
+  0.8819. Table 1,133.9044.
+* **H2 (clay, H and M across B).** B 5, L 10, D 0.5, su 20, V 1,000, H 250, M 500. e = 0.5, B' = 4,
+  A' = 40, k = 0.125, sc = 1.08, dc = 1.05, m = 250/800 = 0.3125, ic = 0.5 + 0.5 x 0.829156 = 0.914578.
+  q = 20 x 5.141593 x 1.08 x 1.05 x 0.914578 + 3 = 109.6502 kPa. **Capacity = 4,386.006 kN.** Table
+  4,386.0064.
+* **H3 (sand, plain).** B 2, L 4, D 1, phi' 30, gamma' 10. Nq = 18.40112, Ngamma = 15.06981,
+  sq = 1.288675, sgamma = 0.8, dq = 1 + 2 x 0.577350 x 0.25 x 0.5 = 1.144338. q = 10 x 18.40112 x
+  1.288675 x 1.144338 + 0.5 x 10 x 2 x 15.06981 x 0.8 = 271.3576 + 120.5585 = 391.9161 kPa.
+  **Capacity = 3,135.329 kN.** Table 3,135.3285.
+* **H4 (sand, H and M across B).** B 5, L 10, D 0.5, phi' 35, V 10,000, H 1,000, M 2,500. B' = 4.5,
+  A' = 45, k = 0.1111, Nq = 33.29609, Ngamma = 33.92095, sq = 1.315093, sgamma = 0.82, dq = 1.028294,
+  r = 0.1, iq = 0.95^5 = 0.773781, igamma = 0.93^5 = 0.695688. q = 5 x 33.29609 x 1.315093 x 1.028294 x
+  0.773781 + 0.5 x 10 x 4.5 x 33.92095 x 0.82 x 0.695688 = 174.2028 + 435.3907 = 609.5935 kPa.
+  **Capacity = 27,431.71 kN.** Table 27,431.708.
+* **H5 (c'-phi soil with H).** B 5, L 10, D 0.5, phi' 20, c' 20, gamma' 8, V 1,000, H 100.
+  Nc = 14.83471, Nq = 6.399394, Ngamma = 2.947828, sc = 1.215690, sq = 1.181985, dq = 1.031515,
+  dc = 1.037352, r = 100/(1,000 + 50 x 20/tan 20) = 0.026685, iq = 0.935045, igamma = 0.910028,
+  ic = 0.923015. q = 345.3559 + 29.1823 + 42.9217 = 417.4598 kPa. **Capacity = 20,872.99 kN.** Table
+  20,872.992.
+* **H6 (clay, base slides).** B 1, L 1, su 5, V 100, H 10. Sliding resistance su A' = 5 kN < 10 kN,
+  so the base slides. **Capacity = 0**, utilisation infinite. Table 0.
+* **H7 (the break).** Drained, B 5, L 10, D 0.5, c' 1, gamma' 8, V 100, H 5. At phi' = 0: sc = 1.1,
+  dc = 1.04, ic = 0.5 + 0.5 sqrt(1 - 5/50) = 0.974342, q = 5.141593 x 1.1 x 1.04 x 0.974342 + 4 =
+  9.731060 kPa, **capacity = 486.553 kN**. At phi' = 0.1: Nc = 5.164731, Nq = 1.009014,
+  sc = 1.097683, dc = 1.038937, ic = 0.951337, q = 9.642960 kPa, **capacity = 482.148 kN**. Table
+  486.5530 and 482.1480.
+
+## Deckhand tool against the table
+
+The Deckhand MCP tool `mudmat_bearing_capacity` (server commit c6f946f9, a JavaScript port of
+`mudmat_bearing_capacity`) was called at 14 table nodes, in all seven tables. The calls cover the
+smallest and largest footprint and strength, phi' 1 and 45, a base that slides, moment across B and
+along L, D > B' (two cells), and c' > 0 with H. Capacity, sliding resistance, q_ult, the effective
+dimensions and all eleven factors agree to 4.6e-16, relative. One call through the chat connector
+gave the same numbers as the captured endpoint response. After #6073 merges (k = arctan(D/B') for
+D > B'), the two D > B' cells will differ until the tool is ported again; the test skips them then.
+
+## Values and sources
+
+| Value | Used | Checked against | Status |
+|---|---|---|---|
+| Nq = exp(pi tan phi) tan^2(45 + phi/2), Nc = (Nq - 1) cot phi | module | Qureshi et al. (2026), Geotech. Eng. J. SEAGS & AGSSEA, doi 10.14456/seagj.2026.4, Eqs. 33-34; Wikipedia, "Bearing capacity" (Nq in the equivalent (1 + sin phi)/(1 - sin phi) form) | confirmed |
+| Nc = 2 + pi at phi = 0 | module | Molina and Kellezi (2016), 25th EYGEC, ISSMGE online library, Eq. 2; Qureshi et al., Eq. 52.1 (5.14) | confirmed |
+| Ngamma = 1.5 (Nq - 1) tan phi (Brinch Hansen 1970) | module | Lyamin, Salgado, Sloan and Prezzi, "Two- and three-dimensional bearing capacity of footings in sand" (author copy, Purdue, 26 Nov 2006), Eq. 5; Qureshi et al., Eq. 35 | confirmed |
+| sgamma = 1 - 0.4 B/L | module | Lyamin et al., Table 1; Qureshi et al., Eq. 38 | confirmed |
+| sq = 1 + (B/L) tan phi | module | Lyamin et al., Table 1 and Qureshi et al., Eq. 22, both give this as **Vesic's** (1973) form; both give Brinch Hansen's (1970) as 1 + (B/L) sin phi (Eq. 36) | confirmed as Vesic's form; the module labels its factors Brinch Hansen |
+| dq = 1 + 2 tan phi (1 - sin phi)^2 k, k = D/B (D/B <= 1), arctan(D/B) above; dgamma = 1 | module (k held at 1 above D/B = 1, #6073) | Lyamin et al., Table 2; Qureshi et al., Eqs. 26-31 | confirmed |
+| sc = 1 + (B/L) Nq/Nc | module | Qureshi et al., Eqs. 19 and 37 | **assumed** (one source) |
+| Undrained sc = 1 + 0.2 B/L, dc = 1 + 0.4 k | module (as a product; the Brinch Hansen form is additive, #5989) | Qureshi et al., Eqs. 18, 27 (additive s'c, d'c); Molina and Kellezi, Eq. 2 (additive form, no values) | **assumed** (values from one source) |
+| iq = (1 - 0.5 H/(V + A c cot phi))^5, igamma = (1 - 0.7 H/(...))^5, ic = iq - (1 - iq)/(Nq - 1) | module | Qureshi et al., Eqs. 39-41. Van Baars, "100 year Prandtl's wedge" (University of Luxembourg report), Eq. 12.3, attributes a different inclination form to Brinch Hansen (1970) | **assumed** (one source; another differs) |
+| Undrained ic = 0.5 + 0.5 sqrt(1 - H/(A' su)) | module (as a product) | not found in a public source fetched here | **assumed** |
+| Effective area B' = B - 2e | module | not confirmed from two public sources here | **assumed** |
+| Axis ranges | axes | the Deckhand tool limits | not a code value |
+
+Table 4: Sources. No licensed text is quoted, and no copy of a standard was used. The module cites
+DNV-RP-C212 without an edition or clause, and the Deckhand tool says the edition is not established.
+The USACE EM 1110-1-1905 and FHWA GEC 6 manuals could not be fetched here (HTTP 403).
+
+## Rebuild
+
+```
+python scripts/lookup/build_mudmat_table.py
+```
+
+Run time is about 45 s to build, plus the timing sample, and the build peaks at about 0.7 GB of
+memory. The numbers in this README come from `summary.json`; timings vary from run to run.

@@ -1,0 +1,1202 @@
+{
+ "gamma_kn_m3": {
+  "undrained": 6.0,
+  "drained": 10.0,
+  "cphi": 8.0
+ },
+ "cells_refined_total": 888920,
+ "cells_base_total": 481896,
+ "violations_total": 816,
+ "violations_unexplained": 0,
+ "build_seconds": {
+  "base": 8.254534199892078,
+  "refined": 45.60130799992476
+ },
+ "tables": {
+  "clay_footprint": {
+   "condition": "undrained",
+   "fixed": {
+    "V": 1000.0,
+    "h": 0.0,
+    "e": 0.0,
+    "axis": "B",
+    "gamma": 6.0
+   },
+   "base": {
+    "axes": {
+     "su": 11,
+     "D": 9,
+     "B": 10,
+     "L_B": 6
+    },
+    "cells": 5940,
+    "violations": {
+     "finite and utilisation = V / capacity": 0,
+     "capacity non-decreasing in B": 0,
+     "sliding non-decreasing in B": 0,
+     "capacity non-decreasing in L_B": 0,
+     "sliding non-decreasing in L_B": 0,
+     "capacity non-decreasing in su": 0,
+     "sliding non-decreasing in su": 0,
+     "capacity non-decreasing in D": 0
+    }
+   },
+   "refined": {
+    "axes": {
+     "su": 21,
+     "D": 17,
+     "B": 18,
+     "L_B": 9
+    },
+    "axis_ranges": {
+     "su": [
+      0.1,
+      1000.0
+     ],
+     "D": [
+      0.0,
+      20.0
+     ],
+     "B": [
+      0.1,
+      100.0
+     ],
+     "L_B": [
+      1.0,
+      10.0
+     ]
+    },
+    "cells": 57834,
+    "refine_passes": 1,
+    "refine_capped": true,
+    "checked": {
+     "finite and utilisation = V / capacity": 57834,
+     "capacity non-decreasing in B": 54621,
+     "sliding non-decreasing in B": 54621,
+     "capacity non-decreasing in L_B": 51408,
+     "sliding non-decreasing in L_B": 51408,
+     "capacity non-decreasing in su": 55080,
+     "sliding non-decreasing in su": 55080,
+     "capacity non-decreasing in D": 54432
+    },
+    "violations": {
+     "finite and utilisation = V / capacity": 0,
+     "capacity non-decreasing in B": 0,
+     "sliding non-decreasing in B": 0,
+     "capacity non-decreasing in L_B": 0,
+     "sliding non-decreasing in L_B": 0,
+     "capacity non-decreasing in su": 0,
+     "sliding non-decreasing in su": 0,
+     "capacity non-decreasing in D": 0
+    },
+    "violations_by_cause": {},
+    "largest_drop": null,
+    "unexplained": 0,
+    "violating_cells": 0,
+    "file_bytes": {
+     "csv": 16367681,
+     "meta": 2097,
+     "parquet": 2100576
+    }
+   },
+   "flag_counts": {
+    "bearing_ok": 34372,
+    "slides": 0,
+    "overturns": 0,
+    "deep_embedment": 22680,
+    "inclination_floor": 0
+   },
+   "timing": {
+    "points": 1000,
+    "lookup_us": 75.27420000405982,
+    "direct_call_us": 9.143200004473329,
+    "trusted_points": 785,
+    "rel_error_median": 0.028691314413141166,
+    "rel_error_p99": 0.11946052262274341,
+    "rel_error_max": 0.12451902220110027,
+    "flag_boundary_points": 215,
+    "rel_error_max_at_flag_boundary": 0.053215019389441405,
+    "points_without_capacity": 0
+   }
+  },
+  "clay_loads_B": {
+   "condition": "undrained",
+   "fixed": {
+    "D": 0.5,
+    "axis": "B",
+    "gamma": 6.0
+   },
+   "base": {
+    "axes": {
+     "su": 6,
+     "e": 11,
+     "B": 9,
+     "h": 10,
+     "L_B": 3,
+     "V": 6
+    },
+    "cells": 106920,
+    "violations": {
+     "finite and utilisation = V / capacity": 0,
+     "capacity non-decreasing in B": 0,
+     "sliding non-decreasing in B": 0,
+     "capacity non-decreasing in L_B": 0,
+     "sliding non-decreasing in L_B": 0,
+     "capacity non-decreasing in su": 0,
+     "sliding non-decreasing in su": 0,
+     "capacity non-increasing in h": 0,
+     "capacity non-increasing in e": 0,
+     "utilisation non-decreasing in V": 0
+    }
+   },
+   "refined": {
+    "axes": {
+     "su": 10,
+     "e": 11,
+     "B": 9,
+     "h": 10,
+     "L_B": 3,
+     "V": 6
+    },
+    "axis_ranges": {
+     "su": [
+      5.0,
+      200.0
+     ],
+     "e": [
+      0.0,
+      5.0
+     ],
+     "B": [
+      1.0,
+      20.0
+     ],
+     "h": [
+      0.0,
+      1.0
+     ],
+     "L_B": [
+      1.0,
+      4.0
+     ],
+     "V": [
+      10.0,
+      1000000.0
+     ]
+    },
+    "cells": 178200,
+    "refine_passes": 1,
+    "refine_capped": true,
+    "checked": {
+     "finite and utilisation = V / capacity": 178200,
+     "capacity non-decreasing in B": 109800,
+     "sliding non-decreasing in B": 109800,
+     "capacity non-decreasing in L_B": 86400,
+     "sliding non-decreasing in L_B": 86400,
+     "capacity non-decreasing in su": 116640,
+     "sliding non-decreasing in su": 116640,
+     "capacity non-increasing in h": 116640,
+     "capacity non-increasing in e": 113400,
+     "utilisation non-decreasing in V": 108000
+    },
+    "violations": {
+     "finite and utilisation = V / capacity": 0,
+     "capacity non-decreasing in B": 0,
+     "sliding non-decreasing in B": 0,
+     "capacity non-decreasing in L_B": 0,
+     "sliding non-decreasing in L_B": 0,
+     "capacity non-decreasing in su": 0,
+     "sliding non-decreasing in su": 0,
+     "capacity non-increasing in h": 0,
+     "capacity non-increasing in e": 0,
+     "utilisation non-decreasing in V": 0
+    },
+    "violations_by_cause": {},
+    "largest_drop": null,
+    "unexplained": 0,
+    "violating_cells": 0,
+    "file_bytes": {
+     "csv": 41102535,
+     "meta": 1655,
+     "parquet": 3002817
+    }
+   },
+   "flag_counts": {
+    "bearing_ok": 69664,
+    "slides": 50384,
+    "overturns": 48600,
+    "deep_embedment": 7200,
+    "inclination_floor": 0
+   },
+   "timing": {
+    "points": 1000,
+    "lookup_us": 311.80379999568686,
+    "direct_call_us": 8.071399992331862,
+    "trusted_points": 135,
+    "rel_error_median": 0.024592531225253653,
+    "rel_error_p99": 0.0711939253144931,
+    "rel_error_max": 0.08633286026868921,
+    "flag_boundary_points": 95,
+    "rel_error_max_at_flag_boundary": 0.28099602491162207,
+    "points_without_capacity": 770
+   }
+  },
+  "clay_loads_L": {
+   "condition": "undrained",
+   "fixed": {
+    "D": 0.5,
+    "axis": "L",
+    "gamma": 6.0
+   },
+   "base": {
+    "axes": {
+     "su": 6,
+     "e": 11,
+     "B": 9,
+     "h": 10,
+     "L_B": 3,
+     "V": 6
+    },
+    "cells": 106920,
+    "violations": {
+     "finite and utilisation = V / capacity": 0,
+     "capacity non-decreasing in B": 0,
+     "sliding non-decreasing in B": 0,
+     "capacity non-decreasing in L_B": 0,
+     "sliding non-decreasing in L_B": 0,
+     "capacity non-decreasing in su": 0,
+     "sliding non-decreasing in su": 0,
+     "capacity non-increasing in h": 0,
+     "capacity non-increasing in e": 0,
+     "utilisation non-decreasing in V": 0
+    }
+   },
+   "refined": {
+    "axes": {
+     "su": 10,
+     "e": 11,
+     "B": 9,
+     "h": 10,
+     "L_B": 3,
+     "V": 6
+    },
+    "axis_ranges": {
+     "su": [
+      5.0,
+      200.0
+     ],
+     "e": [
+      0.0,
+      5.0
+     ],
+     "B": [
+      1.0,
+      20.0
+     ],
+     "h": [
+      0.0,
+      1.0
+     ],
+     "L_B": [
+      1.0,
+      4.0
+     ],
+     "V": [
+      10.0,
+      1000000.0
+     ]
+    },
+    "cells": 178200,
+    "refine_passes": 1,
+    "refine_capped": true,
+    "checked": {
+     "finite and utilisation = V / capacity": 178200,
+     "capacity non-decreasing in B": 129600,
+     "sliding non-decreasing in B": 129600,
+     "capacity non-decreasing in L_B": 93600,
+     "sliding non-decreasing in L_B": 93600,
+     "capacity non-decreasing in su": 134460,
+     "sliding non-decreasing in su": 134460,
+     "capacity non-increasing in h": 134460,
+     "capacity non-increasing in e": 133200,
+     "utilisation non-decreasing in V": 124500
+    },
+    "violations": {
+     "finite and utilisation = V / capacity": 0,
+     "capacity non-decreasing in B": 0,
+     "sliding non-decreasing in B": 0,
+     "capacity non-decreasing in L_B": 0,
+     "sliding non-decreasing in L_B": 0,
+     "capacity non-decreasing in su": 0,
+     "sliding non-decreasing in su": 0,
+     "capacity non-increasing in h": 0,
+     "capacity non-increasing in e": 0,
+     "utilisation non-decreasing in V": 0
+    },
+    "violations_by_cause": {},
+    "largest_drop": null,
+    "unexplained": 0,
+    "violating_cells": 0,
+    "file_bytes": {
+     "csv": 43064915,
+     "meta": 1654,
+     "parquet": 3475031
+    }
+   },
+   "flag_counts": {
+    "bearing_ok": 78897,
+    "slides": 59366,
+    "overturns": 28800,
+    "deep_embedment": 3000,
+    "inclination_floor": 0
+   },
+   "timing": {
+    "points": 1000,
+    "lookup_us": 315.0694000069052,
+    "direct_call_us": 9.309999994002283,
+    "trusted_points": 189,
+    "rel_error_median": 0.020238526948096764,
+    "rel_error_p99": 0.06451032697130044,
+    "rel_error_max": 0.07658951703144048,
+    "flag_boundary_points": 122,
+    "rel_error_max_at_flag_boundary": 0.2489780938778328,
+    "points_without_capacity": 689
+   }
+  },
+  "sand_footprint": {
+   "condition": "drained",
+   "fixed": {
+    "V": 1000.0,
+    "h": 0.0,
+    "e": 0.0,
+    "c": 0.0,
+    "axis": "B",
+    "gamma": 10.0
+   },
+   "base": {
+    "axes": {
+     "phi": 13,
+     "D": 9,
+     "B": 10,
+     "L_B": 6
+    },
+    "cells": 7020,
+    "violations": {
+     "finite and utilisation = V / capacity": 0,
+     "capacity non-decreasing in B": 0,
+     "sliding non-decreasing in B": 0,
+     "capacity non-decreasing in L_B": 0,
+     "sliding non-decreasing in L_B": 0,
+     "capacity non-decreasing in phi": 0,
+     "sliding non-decreasing in phi": 0,
+     "capacity non-decreasing in D": 0
+    }
+   },
+   "refined": {
+    "axes": {
+     "phi": 26,
+     "D": 17,
+     "B": 19,
+     "L_B": 7
+    },
+    "axis_ranges": {
+     "phi": [
+      1.0,
+      45.0
+     ],
+     "D": [
+      0.0,
+      20.0
+     ],
+     "B": [
+      0.1,
+      100.0
+     ],
+     "L_B": [
+      1.0,
+      10.0
+     ]
+    },
+    "cells": 58786,
+    "refine_passes": 2,
+    "refine_capped": true,
+    "checked": {
+     "finite and utilisation = V / capacity": 58786,
+     "capacity non-decreasing in B": 55692,
+     "sliding non-decreasing in B": 55692,
+     "capacity non-decreasing in L_B": 50388,
+     "sliding non-decreasing in L_B": 50388,
+     "capacity non-decreasing in phi": 56525,
+     "sliding non-decreasing in phi": 56525,
+     "capacity non-decreasing in D": 55328
+    },
+    "violations": {
+     "finite and utilisation = V / capacity": 0,
+     "capacity non-decreasing in B": 0,
+     "sliding non-decreasing in B": 0,
+     "capacity non-decreasing in L_B": 0,
+     "sliding non-decreasing in L_B": 0,
+     "capacity non-decreasing in phi": 0,
+     "sliding non-decreasing in phi": 0,
+     "capacity non-decreasing in D": 0
+    },
+    "violations_by_cause": {},
+    "largest_drop": null,
+    "unexplained": 0,
+    "violating_cells": 0,
+    "file_bytes": {
+     "csv": 21683324,
+     "meta": 2028,
+     "parquet": 2450287
+    }
+   },
+   "flag_counts": {
+    "bearing_ok": 37572,
+    "slides": 0,
+    "overturns": 0,
+    "deep_embedment": 21840,
+    "inclination_floor": 0
+   },
+   "timing": {
+    "points": 1000,
+    "lookup_us": 78.00020003924146,
+    "direct_call_us": 10.442899947520345,
+    "trusted_points": 780,
+    "rel_error_median": 0.037125687807479414,
+    "rel_error_p99": 0.14157549664412133,
+    "rel_error_max": 0.17137572969950532,
+    "flag_boundary_points": 220,
+    "rel_error_max_at_flag_boundary": 0.09206201948488085,
+    "points_without_capacity": 0
+   }
+  },
+  "sand_loads_B": {
+   "condition": "drained",
+   "fixed": {
+    "D": 0.5,
+    "c": 0.0,
+    "axis": "B",
+    "gamma": 10.0
+   },
+   "base": {
+    "axes": {
+     "phi": 7,
+     "e": 11,
+     "B": 9,
+     "h": 10,
+     "L_B": 3,
+     "V": 6
+    },
+    "cells": 124740,
+    "violations": {
+     "finite and utilisation = V / capacity": 0,
+     "capacity non-decreasing in B": 0,
+     "sliding non-decreasing in B": 0,
+     "capacity non-decreasing in L_B": 0,
+     "sliding non-decreasing in L_B": 0,
+     "capacity non-decreasing in phi": 0,
+     "sliding non-decreasing in phi": 0,
+     "capacity non-increasing in h": 0,
+     "capacity non-increasing in e": 0,
+     "utilisation non-decreasing in V": 0
+    }
+   },
+   "refined": {
+    "axes": {
+     "phi": 10,
+     "e": 11,
+     "B": 9,
+     "h": 10,
+     "L_B": 3,
+     "V": 6
+    },
+    "axis_ranges": {
+     "phi": [
+      20.0,
+      40.0
+     ],
+     "e": [
+      0.0,
+      5.0
+     ],
+     "B": [
+      1.0,
+      20.0
+     ],
+     "h": [
+      0.0,
+      1.0
+     ],
+     "L_B": [
+      1.0,
+      4.0
+     ],
+     "V": [
+      10.0,
+      1000000.0
+     ]
+    },
+    "cells": 178200,
+    "refine_passes": 1,
+    "refine_capped": true,
+    "checked": {
+     "finite and utilisation = V / capacity": 178200,
+     "capacity non-decreasing in B": 109800,
+     "sliding non-decreasing in B": 109800,
+     "capacity non-decreasing in L_B": 86400,
+     "sliding non-decreasing in L_B": 86400,
+     "capacity non-decreasing in phi": 116640,
+     "sliding non-decreasing in phi": 116640,
+     "capacity non-increasing in h": 116640,
+     "capacity non-increasing in e": 113400,
+     "utilisation non-decreasing in V": 108000
+    },
+    "violations": {
+     "finite and utilisation = V / capacity": 0,
+     "capacity non-decreasing in B": 0,
+     "sliding non-decreasing in B": 0,
+     "capacity non-decreasing in L_B": 0,
+     "sliding non-decreasing in L_B": 0,
+     "capacity non-decreasing in phi": 0,
+     "sliding non-decreasing in phi": 0,
+     "capacity non-increasing in h": 0,
+     "capacity non-increasing in e": 0,
+     "utilisation non-decreasing in V": 0
+    },
+    "violations_by_cause": {},
+    "largest_drop": null,
+    "unexplained": 0,
+    "violating_cells": 0,
+    "file_bytes": {
+     "csv": 56241446,
+     "meta": 1614,
+     "parquet": 1853608
+    }
+   },
+   "flag_counts": {
+    "bearing_ok": 63301,
+    "slides": 27216,
+    "overturns": 48600,
+    "deep_embedment": 7200,
+    "inclination_floor": 0
+   },
+   "timing": {
+    "points": 1000,
+    "lookup_us": 279.2998000513762,
+    "direct_call_us": 8.915199956391007,
+    "trusted_points": 81,
+    "rel_error_median": 0.10998224343723847,
+    "rel_error_p99": 0.2897998225602959,
+    "rel_error_max": 0.29374558879695245,
+    "flag_boundary_points": 153,
+    "rel_error_max_at_flag_boundary": 0.4996392931885132,
+    "points_without_capacity": 766
+   }
+  },
+  "sand_loads_L": {
+   "condition": "drained",
+   "fixed": {
+    "D": 0.5,
+    "c": 0.0,
+    "axis": "L",
+    "gamma": 10.0
+   },
+   "base": {
+    "axes": {
+     "phi": 7,
+     "e": 11,
+     "B": 9,
+     "h": 10,
+     "L_B": 3,
+     "V": 6
+    },
+    "cells": 124740,
+    "violations": {
+     "finite and utilisation = V / capacity": 0,
+     "capacity non-decreasing in B": 0,
+     "sliding non-decreasing in B": 0,
+     "capacity non-decreasing in L_B": 0,
+     "sliding non-decreasing in L_B": 0,
+     "capacity non-decreasing in phi": 0,
+     "sliding non-decreasing in phi": 0,
+     "capacity non-increasing in h": 0,
+     "capacity non-increasing in e": 0,
+     "utilisation non-decreasing in V": 0
+    }
+   },
+   "refined": {
+    "axes": {
+     "phi": 10,
+     "e": 11,
+     "B": 9,
+     "h": 10,
+     "L_B": 3,
+     "V": 6
+    },
+    "axis_ranges": {
+     "phi": [
+      20.0,
+      40.0
+     ],
+     "e": [
+      0.0,
+      5.0
+     ],
+     "B": [
+      1.0,
+      20.0
+     ],
+     "h": [
+      0.0,
+      1.0
+     ],
+     "L_B": [
+      1.0,
+      4.0
+     ],
+     "V": [
+      10.0,
+      1000000.0
+     ]
+    },
+    "cells": 178200,
+    "refine_passes": 1,
+    "refine_capped": true,
+    "checked": {
+     "finite and utilisation = V / capacity": 178200,
+     "capacity non-decreasing in B": 129600,
+     "sliding non-decreasing in B": 129600,
+     "capacity non-decreasing in L_B": 93600,
+     "sliding non-decreasing in L_B": 93600,
+     "capacity non-decreasing in phi": 134460,
+     "sliding non-decreasing in phi": 134460,
+     "capacity non-increasing in h": 134460,
+     "capacity non-increasing in e": 133200,
+     "utilisation non-decreasing in V": 124500
+    },
+    "violations": {
+     "finite and utilisation = V / capacity": 0,
+     "capacity non-decreasing in B": 0,
+     "sliding non-decreasing in B": 0,
+     "capacity non-decreasing in L_B": 0,
+     "sliding non-decreasing in L_B": 0,
+     "capacity non-decreasing in phi": 0,
+     "sliding non-decreasing in phi": 0,
+     "capacity non-increasing in h": 0,
+     "capacity non-increasing in e": 0,
+     "utilisation non-decreasing in V": 0
+    },
+    "violations_by_cause": {},
+    "largest_drop": null,
+    "unexplained": 0,
+    "violating_cells": 0,
+    "file_bytes": {
+     "csv": 60935006,
+     "meta": 1613,
+     "parquet": 2251873
+    }
+   },
+   "flag_counts": {
+    "bearing_ok": 72105,
+    "slides": 31374,
+    "overturns": 28800,
+    "deep_embedment": 3000,
+    "inclination_floor": 0
+   },
+   "timing": {
+    "points": 1000,
+    "lookup_us": 307.1468999842182,
+    "direct_call_us": 10.350299999117851,
+    "trusted_points": 126,
+    "rel_error_median": 0.08102030181702201,
+    "rel_error_p99": 0.23180202515657228,
+    "rel_error_max": 0.2874347054562458,
+    "flag_boundary_points": 190,
+    "rel_error_max_at_flag_boundary": 0.5419243995207156,
+    "points_without_capacity": 684
+   }
+  },
+  "cphi_loads": {
+   "condition": "drained",
+   "fixed": {
+    "L_B": 2.0,
+    "D": 0.5,
+    "e": 0.0,
+    "axis": "B",
+    "gamma": 8.0
+   },
+   "base": {
+    "axes": {
+     "phi": 13,
+     "h": 9,
+     "c": 4,
+     "B": 3,
+     "V": 4
+    },
+    "cells": 5616,
+    "violations": {
+     "finite and utilisation = V / capacity": 0,
+     "capacity non-decreasing in B": 0,
+     "sliding non-decreasing in B": 0,
+     "capacity non-decreasing in phi": 138,
+     "sliding non-decreasing in phi": 0,
+     "capacity non-decreasing in c": 0,
+     "sliding non-decreasing in c": 0,
+     "capacity non-increasing in h": 0,
+     "utilisation non-decreasing in V": 0
+    }
+   },
+   "refined": {
+    "axes": {
+     "phi": 25,
+     "h": 17,
+     "c": 7,
+     "B": 5,
+     "V": 4
+    },
+    "axis_ranges": {
+     "phi": [
+      0.0,
+      40.0
+     ],
+     "h": [
+      0.0,
+      1.0
+     ],
+     "c": [
+      1.0,
+      100.0
+     ],
+     "B": [
+      1.0,
+      20.0
+     ],
+     "V": [
+      100.0,
+      100000.0
+     ]
+    },
+    "cells": 59500,
+    "refine_passes": 2,
+    "refine_capped": true,
+    "checked": {
+     "finite and utilisation = V / capacity": 59500,
+     "capacity non-decreasing in B": 47600,
+     "sliding non-decreasing in B": 47600,
+     "capacity non-decreasing in phi": 57120,
+     "sliding non-decreasing in phi": 57120,
+     "capacity non-decreasing in c": 51000,
+     "sliding non-decreasing in c": 51000,
+     "capacity non-increasing in h": 56000,
+     "utilisation non-decreasing in V": 44625
+    },
+    "violations": {
+     "finite and utilisation = V / capacity": 0,
+     "capacity non-decreasing in B": 0,
+     "sliding non-decreasing in B": 0,
+     "capacity non-decreasing in phi": 816,
+     "sliding non-decreasing in phi": 0,
+     "capacity non-decreasing in c": 0,
+     "sliding non-decreasing in c": 0,
+     "capacity non-increasing in h": 0,
+     "utilisation non-decreasing in V": 0
+    },
+    "violations_by_cause": {
+     "capacity non-decreasing in phi | drained_phi_zero_branch": 816
+    },
+    "largest_drop": {
+     "fraction": 0.15430023655373915,
+     "cells": [
+      {
+       "phi": 0.0,
+       "h": 0.75,
+       "c": 44.721359549995796,
+       "B": 1.0,
+       "V": 100.0
+      },
+      {
+       "phi": 0.1,
+       "h": 0.75,
+       "c": 44.721359549995796,
+       "B": 1.0,
+       "V": 100.0
+      }
+     ]
+    },
+    "unexplained": 0,
+    "violating_cells": 1632,
+    "file_bytes": {
+     "csv": 22505844,
+     "meta": 1833,
+     "parquet": 2935536
+    }
+   },
+   "flag_counts": {
+    "bearing_ok": 32422,
+    "slides": 15811,
+    "overturns": 0,
+    "deep_embedment": 0,
+    "inclination_floor": 0
+   },
+   "timing": {
+    "points": 1000,
+    "lookup_us": 130.57660002959892,
+    "direct_call_us": 10.953999997582287,
+    "trusted_points": 270,
+    "rel_error_median": 0.16505884360775958,
+    "rel_error_p99": 0.9879789546839413,
+    "rel_error_max": 1.714462353968079,
+    "flag_boundary_points": 377,
+    "rel_error_max_at_flag_boundary": 2.5467360268658483,
+    "points_without_capacity": 353
+   }
+  }
+ },
+ "deckhand": {
+  "source": "Outputs of the Deckhand MCP tool mudmat_bearing_capacity (server commit c6f946f914a353106bfc9ce883aae396c6fa74b7), captured 23 Dec 2026 at table nodes by a POST to the public endpoint.",
+  "cells": [
+   {
+    "table": "clay_footprint",
+    "inputs": {
+     "B": 2.0,
+     "L_B": 2.0,
+     "D": 1.0,
+     "su": 20.0
+    },
+    "tool_vcap_kn": 1133.9043684381643,
+    "table_vcap_kn": 1133.9043684381643,
+    "max_rel_diff": 0.0,
+    "tool_governing": "bearing",
+    "table_slides": false,
+    "table_deep_embedment": false
+   },
+   {
+    "table": "clay_footprint",
+    "inputs": {
+     "B": 0.1,
+     "L_B": 1.0,
+     "D": 0.0,
+     "su": 0.1
+    },
+    "tool_vcap_kn": 0.006169911184307754,
+    "table_vcap_kn": 0.006169911184307754,
+    "max_rel_diff": 0.0,
+    "tool_governing": "bearing",
+    "table_slides": false,
+    "table_deep_embedment": false
+   },
+   {
+    "table": "clay_footprint",
+    "inputs": {
+     "B": 100.0,
+     "L_B": 1.0,
+     "D": 20.0,
+     "su": 1000.0
+    },
+    "tool_vcap_kn": 67835040.79052372,
+    "table_vcap_kn": 67835040.79052372,
+    "max_rel_diff": 0.0,
+    "tool_governing": "bearing",
+    "table_slides": false,
+    "table_deep_embedment": false
+   },
+   {
+    "table": "clay_footprint",
+    "inputs": {
+     "B": 1.0,
+     "L_B": 3.0,
+     "D": 2.0,
+     "su": 50.0
+    },
+    "tool_vcap_kn": 1187.7167544041135,
+    "table_vcap_kn": 1187.7167544041135,
+    "max_rel_diff": 0.0,
+    "tool_governing": "bearing",
+    "table_slides": false,
+    "table_deep_embedment": true
+   },
+   {
+    "table": "clay_loads_B",
+    "inputs": {
+     "B": 5.0,
+     "L_B": 2.0,
+     "su": 20.0,
+     "V": 1000.0,
+     "h": 0.25,
+     "e": 0.5
+    },
+    "tool_vcap_kn": 4386.00642435003,
+    "table_vcap_kn": 4386.00642435003,
+    "max_rel_diff": 0.0,
+    "tool_governing": "sliding",
+    "table_slides": false,
+    "table_deep_embedment": false
+   },
+   {
+    "table": "clay_loads_B",
+    "inputs": {
+     "B": 1.0,
+     "L_B": 1.0,
+     "su": 5.0,
+     "V": 100.0,
+     "h": 0.1,
+     "e": 0.0
+    },
+    "tool_vcap_kn": 0,
+    "table_vcap_kn": 0.0,
+    "max_rel_diff": 0.0,
+    "tool_governing": "sliding",
+    "table_slides": true,
+    "table_deep_embedment": false
+   },
+   {
+    "table": "clay_loads_L",
+    "inputs": {
+     "B": 5.0,
+     "L_B": 2.0,
+     "su": 50.0,
+     "V": 10000.0,
+     "h": 0.05,
+     "e": 2.5
+    },
+    "tool_vcap_kn": 7191.917494172402,
+    "table_vcap_kn": 7191.917494172402,
+    "max_rel_diff": 0.0,
+    "tool_governing": "bearing",
+    "table_slides": false,
+    "table_deep_embedment": false
+   },
+   {
+    "table": "sand_footprint",
+    "inputs": {
+     "B": 2.0,
+     "L_B": 2.0,
+     "D": 1.0,
+     "phi": 30.0
+    },
+    "tool_vcap_kn": 3135.328512869425,
+    "table_vcap_kn": 3135.328512869425,
+    "max_rel_diff": 0.0,
+    "tool_governing": "bearing",
+    "table_slides": false,
+    "table_deep_embedment": false
+   },
+   {
+    "table": "sand_footprint",
+    "inputs": {
+     "B": 10.0,
+     "L_B": 5.0,
+     "D": 20.0,
+     "phi": 45.0
+    },
+    "tool_vcap_kn": 23580391.492697623,
+    "table_vcap_kn": 23580391.49269762,
+    "max_rel_diff": 1.895269253967044e-16,
+    "tool_governing": "bearing",
+    "table_slides": false,
+    "table_deep_embedment": true
+   },
+   {
+    "table": "sand_footprint",
+    "inputs": {
+     "B": 0.5,
+     "L_B": 1.0,
+     "D": 0.0,
+     "phi": 1.0
+    },
+    "tool_vcap_kn": 0.000921909267697065,
+    "table_vcap_kn": 0.000921909267697065,
+    "max_rel_diff": 0.0,
+    "tool_governing": "bearing",
+    "table_slides": false,
+    "table_deep_embedment": false
+   },
+   {
+    "table": "sand_loads_B",
+    "inputs": {
+     "B": 5.0,
+     "L_B": 2.0,
+     "phi": 35.0,
+     "V": 10000.0,
+     "h": 0.1,
+     "e": 0.25
+    },
+    "tool_vcap_kn": 27431.708376539005,
+    "table_vcap_kn": 27431.708376539016,
+    "max_rel_diff": 4.621556573788586e-16,
+    "tool_governing": "bearing",
+    "table_slides": false,
+    "table_deep_embedment": false
+   },
+   {
+    "table": "sand_loads_L",
+    "inputs": {
+     "B": 2.0,
+     "L_B": 4.0,
+     "phi": 40.0,
+     "V": 1000.0,
+     "h": 0.25,
+     "e": 1.0
+    },
+    "tool_vcap_kn": 5824.981897781219,
+    "table_vcap_kn": 5824.981897781219,
+    "max_rel_diff": 0.0,
+    "tool_governing": "sliding",
+    "table_slides": false,
+    "table_deep_embedment": false
+   },
+   {
+    "table": "cphi_loads",
+    "inputs": {
+     "phi": 20.0,
+     "c": 20.0,
+     "B": 5.0,
+     "V": 1000.0,
+     "h": 0.1
+    },
+    "tool_vcap_kn": 20872.992255632125,
+    "table_vcap_kn": 20872.992255632125,
+    "max_rel_diff": 0.0,
+    "tool_governing": "sliding",
+    "table_slides": false,
+    "table_deep_embedment": false
+   },
+   {
+    "table": "cphi_loads",
+    "inputs": {
+     "phi": 1.0,
+     "c": 5.0,
+     "B": 1.0,
+     "V": 100.0,
+     "h": 0.05
+    },
+    "tool_vcap_kn": 64.49284726441853,
+    "table_vcap_kn": 64.49284726441853,
+    "max_rel_diff": 0.0,
+    "tool_governing": "bearing",
+    "table_slides": false,
+    "table_deep_embedment": false
+   }
+  ],
+  "max_rel_diff": 4.621556573788586e-16
+ },
+ "hand_checks": [
+  {
+   "cell": "H1 clay, plain",
+   "table": "clay_footprint",
+   "inputs": {
+    "B": 2.0,
+    "L_B": 2.0,
+    "D": 1.0,
+    "su": 20.0
+   },
+   "hand_vcap_kn": 1133.904,
+   "table_vcap_kn": 1133.9043684381643,
+   "rel_diff": 3.249288866491338e-07
+  },
+  {
+   "cell": "H2 clay, H and M across B",
+   "table": "clay_loads_B",
+   "inputs": {
+    "B": 5.0,
+    "L_B": 2.0,
+    "su": 20.0,
+    "V": 1000.0,
+    "h": 0.25,
+    "e": 0.5
+   },
+   "hand_vcap_kn": 4386.006,
+   "table_vcap_kn": 4386.00642435003,
+   "rel_diff": 9.675090042943656e-08
+  },
+  {
+   "cell": "H3 sand, plain",
+   "table": "sand_footprint",
+   "inputs": {
+    "B": 2.0,
+    "L_B": 2.0,
+    "D": 1.0,
+    "phi": 30.0
+   },
+   "hand_vcap_kn": 3135.329,
+   "table_vcap_kn": 3135.328512869425,
+   "rel_diff": 1.5536824844807788e-07
+  },
+  {
+   "cell": "H4 sand, H and M across B",
+   "table": "sand_loads_B",
+   "inputs": {
+    "B": 5.0,
+    "L_B": 2.0,
+    "phi": 35.0,
+    "V": 10000.0,
+    "h": 0.1,
+    "e": 0.25
+   },
+   "hand_vcap_kn": 27431.71,
+   "table_vcap_kn": 27431.708376539016,
+   "rel_diff": 5.9181909656936944e-08
+  },
+  {
+   "cell": "H5 c'-phi soil with H",
+   "table": "cphi_loads",
+   "inputs": {
+    "phi": 20.0,
+    "c": 20.0,
+    "B": 5.0,
+    "V": 1000.0,
+    "h": 0.1
+   },
+   "hand_vcap_kn": 20872.99,
+   "table_vcap_kn": 20872.992255632125,
+   "rel_diff": 1.0806463873676765e-07
+  },
+  {
+   "cell": "H6 clay, base slides",
+   "table": "clay_loads_B",
+   "inputs": {
+    "B": 1.0,
+    "L_B": 1.0,
+    "su": 5.0,
+    "V": 100.0,
+    "h": 0.1,
+    "e": 0.0
+   },
+   "hand_vcap_kn": 0.0,
+   "table_vcap_kn": 0.0,
+   "rel_diff": 0.0
+  },
+  {
+   "cell": "H7 break: phi 0",
+   "table": "cphi_loads",
+   "inputs": {
+    "phi": 0.0,
+    "c": 1.0,
+    "B": 5.0,
+    "V": 100.0,
+    "h": 0.05
+   },
+   "hand_vcap_kn": 486.553,
+   "table_vcap_kn": 486.553001861688,
+   "rel_diff": 3.826280014189983e-09
+  },
+  {
+   "cell": "H7 break: phi 0.1",
+   "table": "cphi_loads",
+   "inputs": {
+    "phi": 0.1,
+    "c": 1.0,
+    "B": 5.0,
+    "V": 100.0,
+    "h": 0.05
+   },
+   "hand_vcap_kn": 482.148,
+   "table_vcap_kn": 482.14799109055997,
+   "rel_diff": 1.8478641527185313e-08
+  }
+ ],
+ "chart": {
+  "path": "mudmat_breaks_and_loads.png",
+  "bytes": 82203
+ }
+}

@@ -1,0 +1,638 @@
+{
+ "note": "Outputs of the Deckhand MCP tool mudmat_bearing_capacity (server commit c6f946f914a353106bfc9ce883aae396c6fa74b7), captured 23 Dec 2026 at table nodes by a POST to the public endpoint.",
+ "cells": [
+  {
+   "table": "clay_footprint",
+   "inputs": {
+    "B": 2.0,
+    "L_B": 2.0,
+    "D": 1.0,
+    "su": 20.0
+   },
+   "tool_args": {
+    "width_b_m": 2.0,
+    "length_l_m": 4.0,
+    "embedment_depth_m": 1.0,
+    "condition": "undrained",
+    "submerged_unit_weight_kn_m3": 6.0,
+    "vertical_load_kn": 1000.0,
+    "eccentricity_axis": "B",
+    "undrained_shear_strength_kpa": 20.0
+   },
+   "vertical_capacity_kn": 1133.9043684381643,
+   "bearing_utilisation": 0.8819085875622794,
+   "sliding_capacity_kn": 160,
+   "sliding_utilisation": 0,
+   "governing_check": "bearing",
+   "ultimate_bearing_pressure_kpa": 141.73804605477054,
+   "effective_width_m": 2,
+   "effective_length_m": 4,
+   "factors": {
+    "nc": 5.141592653589793,
+    "nq": 1,
+    "ngamma": 0,
+    "sc": 1.1,
+    "sq": 1,
+    "sgamma": 1,
+    "dc": 1.2,
+    "dq": 1,
+    "dgamma": 1,
+    "ic": 1,
+    "iq": 1,
+    "igamma": 1
+   },
+   "warnings": []
+  },
+  {
+   "table": "clay_footprint",
+   "inputs": {
+    "B": 0.1,
+    "L_B": 1.0,
+    "D": 0.0,
+    "su": 0.1
+   },
+   "tool_args": {
+    "width_b_m": 0.1,
+    "length_l_m": 0.1,
+    "embedment_depth_m": 0.0,
+    "condition": "undrained",
+    "submerged_unit_weight_kn_m3": 6.0,
+    "vertical_load_kn": 1000.0,
+    "eccentricity_axis": "B",
+    "undrained_shear_strength_kpa": 0.1
+   },
+   "vertical_capacity_kn": 0.006169911184307754,
+   "bearing_utilisation": 162076.88735347608,
+   "sliding_capacity_kn": 0.0010000000000000002,
+   "sliding_utilisation": 0,
+   "governing_check": "bearing",
+   "ultimate_bearing_pressure_kpa": 0.6169911184307753,
+   "effective_width_m": 0.1,
+   "effective_length_m": 0.1,
+   "factors": {
+    "nc": 5.141592653589793,
+    "nq": 1,
+    "ngamma": 0,
+    "sc": 1.2,
+    "sq": 1,
+    "sgamma": 1,
+    "dc": 1,
+    "dq": 1,
+    "dgamma": 1,
+    "ic": 1,
+    "iq": 1,
+    "igamma": 1
+   },
+   "warnings": [
+    "Check the unit of vertical_load_kn / (width_b_m \u00d7 length_l_m). It is read in kPa, and the value, read as 100000 kPa, is above the ordinary range of 1 to 1000 kPa (1 kPa is the weight of 13 mm of steel plate, and 1,000 kPa is above what seabed soils carry under a mat). vertical_load_kn is in kN: a load in N must be divided by 1000, in MN multiplied by 1000 and in tonnes-force multiplied by 9.81.",
+    "Check the unit of undrained_shear_strength_kpa. It is read in kPa, and the value, read as 0.1 kPa, is below the ordinary range of 0.5 to 500 kPa (very soft seabed clay has about 1 to 5 kPa and hard clay 200 to 400 kPa). A strength in MPa must be multiplied by 1000 and in psf divided by 20.9.",
+    "The vertical load exceeds the ultimate bearing capacity."
+   ]
+  },
+  {
+   "table": "clay_footprint",
+   "inputs": {
+    "B": 100.0,
+    "L_B": 1.0,
+    "D": 20.0,
+    "su": 1000.0
+   },
+   "tool_args": {
+    "width_b_m": 100.0,
+    "length_l_m": 100.0,
+    "embedment_depth_m": 20.0,
+    "condition": "undrained",
+    "submerged_unit_weight_kn_m3": 6.0,
+    "vertical_load_kn": 1000.0,
+    "eccentricity_axis": "B",
+    "undrained_shear_strength_kpa": 1000.0
+   },
+   "vertical_capacity_kn": 67835040.79052372,
+   "bearing_utilisation": 1.4741643674808492e-05,
+   "sliding_capacity_kn": 10000000,
+   "sliding_utilisation": 0,
+   "governing_check": "bearing",
+   "ultimate_bearing_pressure_kpa": 6783.504079052373,
+   "effective_width_m": 100,
+   "effective_length_m": 100,
+   "factors": {
+    "nc": 5.141592653589793,
+    "nq": 1,
+    "ngamma": 0,
+    "sc": 1.2,
+    "sq": 1,
+    "sgamma": 1,
+    "dc": 1.08,
+    "dq": 1,
+    "dgamma": 1,
+    "ic": 1,
+    "iq": 1,
+    "igamma": 1
+   },
+   "warnings": [
+    "Check the unit of vertical_load_kn / (width_b_m \u00d7 length_l_m). It is read in kPa, and the value, read as 0.1 kPa, is below the ordinary range of 1 to 1000 kPa (1 kPa is the weight of 13 mm of steel plate, and 1,000 kPa is above what seabed soils carry under a mat). vertical_load_kn is in kN: a load in N must be divided by 1000, in MN multiplied by 1000 and in tonnes-force multiplied by 9.81.",
+    "Check the unit of undrained_shear_strength_kpa. It is read in kPa, and the value, read as 1000 kPa, is above the ordinary range of 0.5 to 500 kPa (very soft seabed clay has about 1 to 5 kPa and hard clay 200 to 400 kPa). A strength in MPa must be multiplied by 1000 and in psf divided by 20.9."
+   ]
+  },
+  {
+   "table": "clay_footprint",
+   "inputs": {
+    "B": 1.0,
+    "L_B": 3.0,
+    "D": 2.0,
+    "su": 50.0
+   },
+   "tool_args": {
+    "width_b_m": 1.0,
+    "length_l_m": 3.0,
+    "embedment_depth_m": 2.0,
+    "condition": "undrained",
+    "submerged_unit_weight_kn_m3": 6.0,
+    "vertical_load_kn": 1000.0,
+    "eccentricity_axis": "B",
+    "undrained_shear_strength_kpa": 50.0
+   },
+   "vertical_capacity_kn": 1187.7167544041135,
+   "bearing_utilisation": 0.8419515817150425,
+   "sliding_capacity_kn": 150,
+   "sliding_utilisation": 0,
+   "governing_check": "bearing",
+   "ultimate_bearing_pressure_kpa": 395.9055848013712,
+   "effective_width_m": 1,
+   "effective_length_m": 3,
+   "factors": {
+    "nc": 5.141592653589793,
+    "nq": 1,
+    "ngamma": 0,
+    "sc": 1.0666666666666667,
+    "sq": 1,
+    "sgamma": 1,
+    "dc": 1.4,
+    "dq": 1,
+    "dgamma": 1,
+    "ic": 1,
+    "iq": 1,
+    "igamma": 1
+   },
+   "warnings": [
+    "The embedment exceeds the shorter effective plan dimension. The depth factors are held at their value for a ratio of 1."
+   ]
+  },
+  {
+   "table": "clay_loads_B",
+   "inputs": {
+    "B": 5.0,
+    "L_B": 2.0,
+    "su": 20.0,
+    "V": 1000.0,
+    "h": 0.25,
+    "e": 0.5
+   },
+   "tool_args": {
+    "width_b_m": 5.0,
+    "length_l_m": 10.0,
+    "embedment_depth_m": 0.5,
+    "condition": "undrained",
+    "submerged_unit_weight_kn_m3": 6.0,
+    "vertical_load_kn": 1000.0,
+    "eccentricity_axis": "B",
+    "horizontal_load_kn": 250.0,
+    "moment_knm": 500.0,
+    "undrained_shear_strength_kpa": 20.0
+   },
+   "vertical_capacity_kn": 4386.00642435003,
+   "bearing_utilisation": 0.22799784205701243,
+   "sliding_capacity_kn": 800,
+   "sliding_utilisation": 0.3125,
+   "governing_check": "sliding",
+   "ultimate_bearing_pressure_kpa": 109.65016060875075,
+   "effective_width_m": 4,
+   "effective_length_m": 10,
+   "factors": {
+    "nc": 5.141592653589793,
+    "nq": 1,
+    "ngamma": 0,
+    "sc": 1.08,
+    "sq": 1,
+    "sgamma": 1,
+    "dc": 1.05,
+    "dq": 1,
+    "dgamma": 1,
+    "ic": 0.914578098794425,
+    "iq": 1,
+    "igamma": 1
+   },
+   "warnings": []
+  },
+  {
+   "table": "clay_loads_B",
+   "inputs": {
+    "B": 1.0,
+    "L_B": 1.0,
+    "su": 5.0,
+    "V": 100.0,
+    "h": 0.1,
+    "e": 0.0
+   },
+   "tool_args": {
+    "width_b_m": 1.0,
+    "length_l_m": 1.0,
+    "embedment_depth_m": 0.5,
+    "condition": "undrained",
+    "submerged_unit_weight_kn_m3": 6.0,
+    "vertical_load_kn": 100.0,
+    "eccentricity_axis": "B",
+    "horizontal_load_kn": 10.0,
+    "undrained_shear_strength_kpa": 5.0
+   },
+   "vertical_capacity_kn": 0,
+   "bearing_utilisation": null,
+   "sliding_capacity_kn": 5,
+   "sliding_utilisation": 2,
+   "governing_check": "sliding",
+   "ultimate_bearing_pressure_kpa": 0,
+   "effective_width_m": 1,
+   "effective_length_m": 1,
+   "factors": {
+    "nc": 5.141592653589793,
+    "nq": 1,
+    "ngamma": 0,
+    "sc": 1.2,
+    "sq": 1,
+    "sgamma": 1,
+    "dc": 1.2,
+    "dq": 1,
+    "dgamma": 1,
+    "ic": 0,
+    "iq": 0,
+    "igamma": 0
+   },
+   "warnings": [
+    "The horizontal load exceeds the sliding resistance of the base. The base slides, so the bearing capacity is given as zero and the bearing utilisation as null."
+   ]
+  },
+  {
+   "table": "clay_loads_L",
+   "inputs": {
+    "B": 5.0,
+    "L_B": 2.0,
+    "su": 50.0,
+    "V": 10000.0,
+    "h": 0.05,
+    "e": 2.5
+   },
+   "tool_args": {
+    "width_b_m": 5.0,
+    "length_l_m": 10.0,
+    "embedment_depth_m": 0.5,
+    "condition": "undrained",
+    "submerged_unit_weight_kn_m3": 6.0,
+    "vertical_load_kn": 10000.0,
+    "eccentricity_axis": "L",
+    "horizontal_load_kn": 500.0,
+    "moment_knm": 25000.0,
+    "undrained_shear_strength_kpa": 50.0
+   },
+   "vertical_capacity_kn": 7191.917494172402,
+   "bearing_utilisation": 1.3904497664361393,
+   "sliding_capacity_kn": 1250,
+   "sliding_utilisation": 0.4,
+   "governing_check": "bearing",
+   "ultimate_bearing_pressure_kpa": 287.6766997668961,
+   "effective_width_m": 5,
+   "effective_length_m": 5,
+   "factors": {
+    "nc": 5.141592653589793,
+    "nq": 1,
+    "ngamma": 0,
+    "sc": 1.2,
+    "sq": 1,
+    "sgamma": 1,
+    "dc": 1.04,
+    "dq": 1,
+    "dgamma": 1,
+    "ic": 0.8872983346207417,
+    "iq": 1,
+    "igamma": 1
+   },
+   "warnings": [
+    "The vertical load exceeds the ultimate bearing capacity."
+   ]
+  },
+  {
+   "table": "sand_footprint",
+   "inputs": {
+    "B": 2.0,
+    "L_B": 2.0,
+    "D": 1.0,
+    "phi": 30.0
+   },
+   "tool_args": {
+    "width_b_m": 2.0,
+    "length_l_m": 4.0,
+    "embedment_depth_m": 1.0,
+    "condition": "drained",
+    "submerged_unit_weight_kn_m3": 10.0,
+    "vertical_load_kn": 1000.0,
+    "eccentricity_axis": "B",
+    "friction_angle_deg": 30.0
+   },
+   "vertical_capacity_kn": 3135.328512869425,
+   "bearing_utilisation": 0.3189458443972778,
+   "sliding_capacity_kn": 577.3502691896257,
+   "sliding_utilisation": 0,
+   "governing_check": "bearing",
+   "ultimate_bearing_pressure_kpa": 391.91606410867814,
+   "effective_width_m": 2,
+   "effective_length_m": 4,
+   "factors": {
+    "nc": 30.139627791519086,
+    "nq": 18.401122218708668,
+    "ngamma": 15.069813895759541,
+    "sc": 1.305264589629181,
+    "sq": 1.2886751345948129,
+    "sgamma": 0.8,
+    "dc": 1.1526322948145906,
+    "dq": 1.1443375672974065,
+    "dgamma": 1,
+    "ic": 1,
+    "iq": 1,
+    "igamma": 1
+   },
+   "warnings": []
+  },
+  {
+   "table": "sand_footprint",
+   "inputs": {
+    "B": 10.0,
+    "L_B": 5.0,
+    "D": 20.0,
+    "phi": 45.0
+   },
+   "tool_args": {
+    "width_b_m": 10.0,
+    "length_l_m": 50.0,
+    "embedment_depth_m": 20.0,
+    "condition": "drained",
+    "submerged_unit_weight_kn_m3": 10.0,
+    "vertical_load_kn": 1000.0,
+    "eccentricity_axis": "B",
+    "friction_angle_deg": 45.0
+   },
+   "vertical_capacity_kn": 23580391.492697623,
+   "bearing_utilisation": 4.2408116943676705e-05,
+   "sliding_capacity_kn": 999.9999999999999,
+   "sliding_utilisation": 0,
+   "governing_check": "bearing",
+   "ultimate_bearing_pressure_kpa": 47160.78298539524,
+   "effective_width_m": 10,
+   "effective_length_m": 50,
+   "factors": {
+    "nc": 133.87384062630497,
+    "nq": 134.87384062630494,
+    "ngamma": 200.81076093945737,
+    "sc": 1.20149394384343,
+    "sq": 1.2,
+    "sgamma": 0.9199999999999999,
+    "dc": 1.172854476457235,
+    "dq": 1.17157287525381,
+    "dgamma": 1,
+    "ic": 1,
+    "iq": 1,
+    "igamma": 1
+   },
+   "warnings": [
+    "The embedment exceeds the shorter effective plan dimension. The depth factors are held at their value for a ratio of 1."
+   ]
+  },
+  {
+   "table": "sand_footprint",
+   "inputs": {
+    "B": 0.5,
+    "L_B": 1.0,
+    "D": 0.0,
+    "phi": 1.0
+   },
+   "tool_args": {
+    "width_b_m": 0.5,
+    "length_l_m": 0.5,
+    "embedment_depth_m": 0.0,
+    "condition": "drained",
+    "submerged_unit_weight_kn_m3": 10.0,
+    "vertical_load_kn": 1000.0,
+    "eccentricity_axis": "B",
+    "friction_angle_deg": 1.0
+   },
+   "vertical_capacity_kn": 0.000921909267697065,
+   "bearing_utilisation": 1084705.4423240654,
+   "sliding_capacity_kn": 17.455064928217585,
+   "sliding_utilisation": 0,
+   "governing_check": "bearing",
+   "ultimate_bearing_pressure_kpa": 0.00368763707078826,
+   "effective_width_m": 0.5,
+   "effective_length_m": 0.5,
+   "factors": {
+    "nc": 5.37926224120003,
+    "nq": 1.0938953716860558,
+    "ngamma": 0.00245842471385884,
+    "sc": 1.2033541631987856,
+    "sq": 1.0174550649282177,
+    "sgamma": 0.6,
+    "dc": 1,
+    "dq": 1,
+    "dgamma": 1,
+    "ic": 1,
+    "iq": 1,
+    "igamma": 1
+   },
+   "warnings": [
+    "Check the unit of vertical_load_kn / (width_b_m \u00d7 length_l_m). It is read in kPa, and the value, read as 4000 kPa, is above the ordinary range of 1 to 1000 kPa (1 kPa is the weight of 13 mm of steel plate, and 1,000 kPa is above what seabed soils carry under a mat). vertical_load_kn is in kN: a load in N must be divided by 1000, in MN multiplied by 1000 and in tonnes-force multiplied by 9.81.",
+    "The vertical load exceeds the ultimate bearing capacity."
+   ]
+  },
+  {
+   "table": "sand_loads_B",
+   "inputs": {
+    "B": 5.0,
+    "L_B": 2.0,
+    "phi": 35.0,
+    "V": 10000.0,
+    "h": 0.1,
+    "e": 0.25
+   },
+   "tool_args": {
+    "width_b_m": 5.0,
+    "length_l_m": 10.0,
+    "embedment_depth_m": 0.5,
+    "condition": "drained",
+    "submerged_unit_weight_kn_m3": 10.0,
+    "vertical_load_kn": 10000.0,
+    "eccentricity_axis": "B",
+    "horizontal_load_kn": 1000.0,
+    "moment_knm": 2500.0,
+    "friction_angle_deg": 35.0
+   },
+   "vertical_capacity_kn": 27431.708376539005,
+   "bearing_utilisation": 0.3645416414732853,
+   "sliding_capacity_kn": 7002.075382097097,
+   "sliding_utilisation": 0.14281480067421148,
+   "governing_check": "bearing",
+   "ultimate_bearing_pressure_kpa": 609.5935194786446,
+   "effective_width_m": 4.5,
+   "effective_length_m": 10,
+   "factors": {
+    "nc": 46.12359868902067,
+    "nq": 33.29609149141176,
+    "ngamma": 33.92095007549547,
+    "sc": 1.3248497861616753,
+    "sq": 1.3150933921943695,
+    "sgamma": 0.82,
+    "dc": 1.0291702363650974,
+    "dq": 1.0282941504625638,
+    "dgamma": 1,
+    "ic": 0.7667764037606724,
+    "iq": 0.7737809374999998,
+    "igamma": 0.6956883693000002
+   },
+   "warnings": []
+  },
+  {
+   "table": "sand_loads_L",
+   "inputs": {
+    "B": 2.0,
+    "L_B": 4.0,
+    "phi": 40.0,
+    "V": 1000.0,
+    "h": 0.25,
+    "e": 1.0
+   },
+   "tool_args": {
+    "width_b_m": 2.0,
+    "length_l_m": 8.0,
+    "embedment_depth_m": 0.5,
+    "condition": "drained",
+    "submerged_unit_weight_kn_m3": 10.0,
+    "vertical_load_kn": 1000.0,
+    "eccentricity_axis": "L",
+    "horizontal_load_kn": 250.0,
+    "moment_knm": 1000.0,
+    "friction_angle_deg": 40.0
+   },
+   "vertical_capacity_kn": 5824.981897781219,
+   "bearing_utilisation": 0.17167435325093588,
+   "sliding_capacity_kn": 839.0996311772799,
+   "sliding_utilisation": 0.29793839814855255,
+   "governing_check": "sliding",
+   "ultimate_bearing_pressure_kpa": 485.41515814843495,
+   "effective_width_m": 2,
+   "effective_length_m": 6,
+   "factors": {
+    "nc": 75.31311424878254,
+    "nq": 64.19520638896577,
+    "ngamma": 79.5406115597299,
+    "sc": 1.284125843727159,
+    "sq": 1.2796998770590933,
+    "sgamma": 0.8666666666666667,
+    "dc": 1.0543819813239772,
+    "dq": 1.0535348467109273,
+    "dgamma": 1,
+    "ic": 0.505201213833695,
+    "iq": 0.512908935546875,
+    "igamma": 0.3821815722656249
+   },
+   "warnings": []
+  },
+  {
+   "table": "cphi_loads",
+   "inputs": {
+    "phi": 20.0,
+    "c": 20.0,
+    "B": 5.0,
+    "V": 1000.0,
+    "h": 0.1
+   },
+   "tool_args": {
+    "width_b_m": 5.0,
+    "length_l_m": 10.0,
+    "embedment_depth_m": 0.5,
+    "condition": "drained",
+    "submerged_unit_weight_kn_m3": 8.0,
+    "vertical_load_kn": 1000.0,
+    "eccentricity_axis": "B",
+    "horizontal_load_kn": 100.0,
+    "friction_angle_deg": 20.0,
+    "effective_cohesion_kpa": 20.0
+   },
+   "vertical_capacity_kn": 20872.992255632125,
+   "bearing_utilisation": 0.04790879945495939,
+   "sliding_capacity_kn": 1363.9702342662024,
+   "sliding_utilisation": 0.07331538290774993,
+   "governing_check": "sliding",
+   "ultimate_bearing_pressure_kpa": 417.4598451126425,
+   "effective_width_m": 5,
+   "effective_length_m": 10,
+   "factors": {
+    "nc": 14.834711777931204,
+    "nq": 6.399393521085211,
+    "ngamma": 2.947827787147199,
+    "sc": 1.2156898501595845,
+    "sq": 1.181985117133101,
+    "sgamma": 0.8,
+    "dc": 1.0373520890929893,
+    "dq": 1.0315152720618255,
+    "dgamma": 1,
+    "ic": 0.9230149874624364,
+    "iq": 0.9350450356668338,
+    "igamma": 0.9100284092741919
+   },
+   "warnings": []
+  },
+  {
+   "table": "cphi_loads",
+   "inputs": {
+    "phi": 1.0,
+    "c": 5.0,
+    "B": 1.0,
+    "V": 100.0,
+    "h": 0.05
+   },
+   "tool_args": {
+    "width_b_m": 1.0,
+    "length_l_m": 2.0,
+    "embedment_depth_m": 0.5,
+    "condition": "drained",
+    "submerged_unit_weight_kn_m3": 8.0,
+    "vertical_load_kn": 100.0,
+    "eccentricity_axis": "B",
+    "horizontal_load_kn": 5.0,
+    "friction_angle_deg": 1.0,
+    "effective_cohesion_kpa": 5.0
+   },
+   "vertical_capacity_kn": 64.49284726441853,
+   "bearing_utilisation": 1.5505595463943982,
+   "sliding_capacity_kn": 11.74550649282176,
+   "sliding_utilisation": 0.4256947116802276,
+   "governing_check": "bearing",
+   "ultimate_bearing_pressure_kpa": 32.246423632209265,
+   "effective_width_m": 1,
+   "effective_length_m": 2,
+   "factors": {
+    "nc": 5.37926224120003,
+    "nq": 1.0938953716860558,
+    "ngamma": 0.00245842471385884,
+    "sc": 1.1016770815993928,
+    "sq": 1.0087275324641087,
+    "sgamma": 0.8,
+    "dc": 1.1963180631159556,
+    "dq": 1.0168511157301519,
+    "dgamma": 1,
+    "ic": 0.7851851495284555,
+    "iq": 0.9815611979438021,
+    "igamma": 0.9742622880698922
+   },
+   "warnings": [
+    "The vertical load exceeds the ultimate bearing capacity."
+   ]
+  }
+ ]
+}
