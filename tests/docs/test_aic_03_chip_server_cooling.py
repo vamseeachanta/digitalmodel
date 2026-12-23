@@ -136,3 +136,14 @@ def test_s30_breakdown_scoped_to_base_oil(note):
 
 def test_r54_keeps_strict_less_than(records):
     assert "less than" in records["R54"]["metric"]
+
+
+def test_plant_stop_is_not_cited_as_an_immersion_fluid_shortage(note):
+    # No source ties the Zwijndrecht stop to immersion-fluid output; S12 reports slowed adoption only.
+    assert "short of fluid" not in note
+    adoption = "PFAS regulation and the end of Novec production have slowed adoption of two-phase immersion cooling [S12]"
+    summary = note.split("## Evidence status", 1)[0]
+    assert adoption in summary
+    findings_line = next(l for l in note.splitlines() if l.startswith("- Two-phase immersion is limited"))
+    assert "[S57]" not in findings_line and "[S64]" not in findings_line
+    assert adoption in findings_line
