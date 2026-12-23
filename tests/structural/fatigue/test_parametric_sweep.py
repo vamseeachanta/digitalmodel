@@ -233,11 +233,14 @@ class TestRunSweepValidation:
 # ---------------------------------------------------------------------------
 
 class TestThicknessCorrection:
-    def test_api_thin_section_gets_no_thickness_credit(self):
+    def test_api_thin_section_gets_no_thin_plate_credit(self):
         histogram = pd.DataFrame({"range": [200.0], "count": [10000.0]})
-        stress = 200.0  # max(1, (10 / 25)^0.25) = 1: no credit below t_ref (#5433)
+        # A 10 mm wall below the 25 mm reference uses t_ref: the stress stays
+        # 200 MPa for every curve family (#5433). The thin-plate credit this
+        # test used to pin, (10/25)^0.25, gave 1.988x the life at m = 3.
+        stress = 200.0
         # API X worked example in tests/fixtures/test_vectors/fatigue/sn_curves.yaml.
-        expected_damage = 10000.0 * stress**3.0 / 1.01e12
+        expected_damage = 10000.0 * stress**3.0 / 1.01e12  # 0.0792079
         sweep = run_sweep(histogram, [1.0], [("API", "X")], [10.0], [1.0])
         assert sweep.iloc[0]["damage"] == pytest.approx(expected_damage)
 

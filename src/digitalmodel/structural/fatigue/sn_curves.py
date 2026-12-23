@@ -910,6 +910,8 @@ class ThicknessCorrection:
         """
         Apply thickness correction to S-N curve
 
+        A thickness at or below the reference leaves the curve unchanged.
+
         Parameters
         ----------
         base_curve : PowerLawSNCurve
@@ -933,10 +935,16 @@ class ThicknessCorrection:
         class_exponent = base_curve._dnv_thickness_exponent
         if thickness_exponent is _DEFAULT_THICKNESS_EXPONENT and class_exponent is not None:
             thickness_exponent = class_exponent
-        # max(1, (t / t_ref)^k) for every curve, as in the shared copy (#5433).
-        # This is the shared default: no automatic credit below t_ref. BS 7608
-        # (combined thickness and bending) and IIW (with test evidence) can give
-        # thin-section credit, but this helper has no bending or evidence input.
+        # No credit below the reference thickness, for any curve: a thinner
+        # detail uses t_ref (DNV-RP-C203 (October 2011) Sec. 2.4.3). The other
+        # members of this family (fatigue.damage.thickness_correction, the
+        # ANSYS post-processor and the free-span engine) already do this. A
+        # non-DNV curve used to get (t_ref/t)^(k*m) times the life: 1.988 at
+        # 10 mm with k = 0.25 and m = 3, 3.144 with m = 5 (#5433 D3).
+        # The factor is the shared max(1, (t / t_ref)^k) helper. This is the
+        # shared default: BS 7608 (combined thickness and bending) and IIW
+        # (with test evidence) can give thin-section credit, but this helper
+        # has no bending or evidence input.
         thickness_factor = _shared_thickness_factor(
             actual_thickness, reference_thickness, thickness_exponent
         )
