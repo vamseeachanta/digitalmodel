@@ -1,13 +1,17 @@
 # Multi-output generator destination audit (#2315)
 
-Three generators in the audited set could overwrite an input or one of their
-own files: `scripts/capabilities/build_wall_thickness_3d_page.py` (fixed in
-#5924), `scripts/capabilities/build_installation_forecast_page.py` and
-`structural/jacket_topside/damaged_member_screen.py` (both fixed in the #5924
-follow-up). The first version of this record named only the first; the second
-reader found the other two after merge. In every other generator audited, the
-destinations are distinct by construction, or the code checks them before
-writing.
+At least five generators in the audited set could overwrite an input or one of
+their own files. All five are now fixed:
+`scripts/capabilities/build_wall_thickness_3d_page.py` (fixed in #5924), and
+`scripts/capabilities/build_installation_forecast_page.py`,
+`structural/jacket_topside/damaged_member_screen.py`, `pipelay/evidence.py` and
+`marine_ops/fowt_quasi_static/report.py` (all fixed in the #5924 follow-up). The
+first version of this record named only the first. The second reader found the
+forecast and jacket defects after merge, and in the next round reproduced the
+pipelay and FOWT defects; the earlier revision of this record had listed those
+two as distinct by name. All four predate #5924. Five is a lower bound: several
+rows below were checked for name collisions only, not for a destination
+hard-linked to an input (see "Not covered").
 
 Base: `origin/main` at `1dd4606c` (23 Dec 2026). Issue:
 [#2315](https://github.com/vamseeachanta/digitalmodel/issues/2315). Reference
@@ -44,8 +48,8 @@ were read but not changed (licensed solvers).
 | `solvers/orcaflex/fixed_bottom_workflow.py` | `output.with_suffix(".json")` | Equal paths are refused; both files are created exclusively. |
 | `subsea/catenary_riser/report.py`, `reporting/engine.py`, `visualization/reporting/exporters.py` | `.md` twin; `{stem}_*.json` | `digitalmodel._output_paths.validate_output_paths` runs before writing. |
 | `report_pack/workflow.py` | `{stem}_report.*`, `{stem}_citations.json`, `{stem}_manifest.json` | Distinct by construction (fixed, differing suffixes). |
-| `pipelay/evidence.py`, `scripts/pipelay/generate_evidence_note.py` | `name + ".input.json"`, `name + ".manifest.json"` | The suffix is appended, not substituted, so names stay distinct. |
-| `marine_ops/fowt_quasi_static/report.py` | `.manifest.json` sibling | Distinct by name: both output names are fixed, and the three inputs are fixed `.yml` and `.md` files in the repository. Not identity-checked, so a destination hard-linked to an input beforehand is not refused. |
+| `pipelay/evidence.py` (`write_evidence_manifest`, called by the pipelay router and by `scripts/pipelay/generate_evidence_note.py`) | `name + ".input.json"`, `name + ".manifest.json"` | **Defect, fixed in the follow-up.** The appended suffixes keep the names distinct, but not the files. The received config was written first, so an `.input.json` hard-linked to the summary replaced the summary; both digests then described the config and verification still passed. The summary, input and manifest are now compared by name and identity before the first write. The generator script itself works in a fresh directory, so it is protected only through the writer. |
+| `marine_ops/fowt_quasi_static/report.py` | `.manifest.json` sibling | **Defect, fixed in the follow-up.** Both output names are fixed and differ from the three inputs (2 YAML files and 1 Markdown file), but a destination hard-linked to an input was not refused: the write replaced the input, whose recorded digest then no longer matched it. Both destinations are now compared with each other and with all three inputs, by name and identity, before anything is read or written. |
 | `scripts/capabilities/build_installation_forecast_page.py` | `.manifest.json` sibling | **Defect, fixed in the follow-up.** The manifest name never equals the page, but the payload, config and scan file are separate arguments, and any of them could be named `<page stem>.manifest.json` or be the page itself. The build then replaced that input, and the final check covered only the page. Both destinations are now compared with each other and with each input, by name and identity, before any read or write. |
 | `wind/spread_report.py`, `wind/benchmark_report.py` | `.csv` and `.png` from fixed internal stems | The stems are internal and have no suffix, so the names are distinct. |
 | `scripts/hull_library/diagnose_form_brep.py` | `.step` and `.log` from internal `{name}.json` | Distinct by construction. |
@@ -82,15 +86,21 @@ All 51 tests in the file pass on Python 3.12.
 
 The first audit checked only whether a derived name could equal the page it
 came from. It did not compare each derived destination with every input, and
-it accepted a resolved-name comparison as a full input check. Both fixes reuse
+it accepted a resolved-name comparison, or names that differ by construction,
+as a full input check. All four fixes reuse
 `digitalmodel._output_paths.validate_output_paths` (resolved, case-folded names,
-plus `samefile` for existing files). Neither changes a default build.
+plus `samefile` for existing files). None changes a default build.
 
 - `build_installation_forecast_page.build` calls it once per input with the
   page, the manifest and that input. Inputs are not compared with each other.
   Earlier outputs at the same two names may still be replaced on regeneration.
 - `damaged_member_screen.main` calls it with the input, the JSON and the HTML,
   before the YAML is read.
+- `pipelay.evidence.write_evidence_manifest` calls it with the summary, the
+  input copy and the manifest, before the input copy is written. Earlier,
+  distinct evidence files at the same names may still be replaced.
+- `fowt_quasi_static.report.build_report` calls it with the HTML, the manifest
+  and the three inputs, before any of them is read.
 
 Tests:
 
@@ -105,12 +115,34 @@ Tests:
   hard-linked `result.html` and a hard-linked `result.json`. The input bytes
   must be unchanged and the other output must not exist. A case-only alias of
   the input is also refused.
+- `tests/pipelay/test_evidence_manifest.py` adds an `.input.json` and a
+  `.manifest.json` hard-linked to the summary, and a manifest hard-linked to an
+  earlier input copy. Each refusal must leave the summary (and every other file)
+  byte-unchanged and create no manifest. A regeneration over distinct earlier
+  evidence must still verify.
+- `tests/marine_ops/fowt_quasi_static/test_report.py` hard-links the HTML or the
+  manifest to each of the three inputs in a temporary root (2 x 3 = 6 cases),
+  with case validation and plotting stubbed. Each refusal must leave every file
+  byte-unchanged and create no output.
 
-The 11 forecast refusals and 2 jacket hard-link refusals fail on the unfixed
-code and pass with the fix.
+The 11 forecast refusals, 2 jacket hard-link refusals, 3 pipelay refusals and
+6 FOWT refusals (11 + 2 + 3 + 6 = 22 in all) fail on the unfixed code and pass
+with the fix.
 
 ## Not covered
 
 The audit searched for name derivation patterns. It did not cover generators
 that take separate, independent destination arguments, which can collide only if
 the caller supplies equal paths. Those were not enumerated.
+
+Rows that are distinct by construction were checked for name collisions, not
+for a destination that already exists as a hard link to an input. Rows that
+refuse existing destinations, or create files exclusively, are safe from that
+case, and `scripts/hull_library/diagnose_form_brep.py` reads no input file
+(synthetic profiles; the batch folder must be new). The following replace
+existing destinations without comparing them with their inputs by identity, and
+were not tested for it: `report_pack/workflow.py`, `wind/spread_report.py`,
+`wind/benchmark_report.py`, and the three `validate_output_paths` users
+(`subsea/catenary_riser/report.py`, `reporting/engine.py`,
+`visualization/reporting/exporters.py`), which compare outputs with each other
+only. Any of them may share the defect, so the count of five is a lower bound.

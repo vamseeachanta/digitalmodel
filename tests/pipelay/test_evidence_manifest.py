@@ -189,6 +189,54 @@ def test_all_changed_artefacts_are_reported(tmp_path):
     }
 
 
+def _hard_link(link, target):
+    try:
+        link.hardlink_to(target)
+    except OSError as error:  # Filesystem without hard links.
+        pytest.skip(f"Hard links unavailable: {error}")
+
+
+@pytest.mark.parametrize("alias", ["input", "manifest"])
+def test_destination_hard_linked_to_summary_is_refused(tmp_path, alias):
+    # A distinct name is not a distinct file. Without an identity check the
+    # input write replaced the summary and verification still passed.
+    summary = tmp_path / "screening.json"
+    original = b'{"result":1}'
+    summary.write_bytes(original)
+    linked = tmp_path / f"screening.json.{alias}.json"
+    _hard_link(linked, summary)
+    with pytest.raises(ValueError, match="distinct"):
+        evidence.write_evidence_manifest(summary, b'{"config":2}')
+    assert summary.read_bytes() == original
+    assert linked.read_bytes() == original
+    # No manifest (or other file) is created by the refusal.
+    assert sorted(p.name for p in tmp_path.iterdir()) == sorted([summary.name, linked.name])
+
+
+def test_input_hard_linked_to_manifest_is_refused(tmp_path):
+    summary = tmp_path / "screening.json"
+    summary.write_bytes(b'{"result":1}')
+    saved_input = tmp_path / "screening.json.input.json"
+    saved_input.write_bytes(b'{"earlier":0}')
+    manifest = tmp_path / "screening.json.manifest.json"
+    _hard_link(manifest, saved_input)
+    with pytest.raises(ValueError, match="distinct"):
+        evidence.write_evidence_manifest(summary, b'{"config":2}')
+    assert summary.read_bytes() == b'{"result":1}'
+    assert saved_input.read_bytes() == manifest.read_bytes() == b'{"earlier":0}'
+    assert len(list(tmp_path.iterdir())) == 3
+
+
+def test_regeneration_over_distinct_earlier_evidence_still_verifies(tmp_path):
+    summary = tmp_path / "screening.json"
+    summary.write_bytes(b'{"result":1}')
+    evidence.write_evidence_manifest(summary, b'{"config":1}')
+    summary.write_bytes(b'{"result":2}')
+    manifest = evidence.write_evidence_manifest(summary, b'{"config":2}')
+    assert (tmp_path / "screening.json.input.json").read_bytes() == b'{"config":2}'
+    assert evidence.verify_evidence_manifest(manifest) == {"ok": True, "failures": []}
+
+
 @pytest.mark.parametrize("artefact", ["input", "output", "manifest"])
 def test_unreadable_file_is_refused(tmp_path, monkeypatch, artefact):
     _, summary, path = issue(tmp_path)

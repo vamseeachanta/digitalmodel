@@ -12,6 +12,8 @@ import re
 from importlib import metadata
 from pathlib import Path
 
+from digitalmodel._output_paths import validate_output_paths
+
 # Version of this local evidence contract, not an engineering criterion.
 SCHEMA_VERSION = 1
 
@@ -26,6 +28,9 @@ def write_evidence_manifest(summary_path: Path, input_bytes: bytes) -> Path:
     summary_path = Path(summary_path)
     input_path = summary_path.with_name(summary_path.name + ".input.json")
     manifest_path = summary_path.with_name(summary_path.name + ".manifest.json")
+    # Distinct names are not distinct files: a hard link would let the input
+    # write replace the summary and both digests then describe the input.
+    validate_output_paths(summary_path, input_path, manifest_path)
     input_path.write_bytes(input_bytes)
     try:
         tool_revision = metadata.version("digitalmodel")

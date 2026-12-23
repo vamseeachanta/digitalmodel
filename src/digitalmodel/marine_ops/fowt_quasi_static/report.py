@@ -16,6 +16,7 @@ from typing import Any
 import numpy as np
 import yaml
 
+from digitalmodel._output_paths import validate_output_paths
 from digitalmodel.reporting._renderer import ReportRenderer
 from digitalmodel.common.limits import within_limit
 
@@ -364,6 +365,12 @@ def validate_cases(cases: list[dict]) -> None:
 def build_report(root: Path, results: dict, output_dir: Path) -> tuple[Path, Path]:
     """Build a deterministic HTML analysis and its byte-bound input manifest."""
     root, output_dir = Path(root), Path(output_dir)
+    html_path = output_dir/"fowt-volturnus-mooring-analysis.html"
+    manifest_path = html_path.with_suffix(".manifest.json")
+    # Compare both destinations with each other and with every input, by name
+    # and by file identity (hard links), before anything is read or written.
+    validate_output_paths(html_path, manifest_path,
+                          *(root/name for name in (BASIS, INPUT, SOURCES)))
     basis = yaml.safe_load((root/BASIS).read_text())
     validate_cases(results["cases"])
     import matplotlib
@@ -376,11 +383,10 @@ def build_report(root: Path, results: dict, output_dir: Path) -> tuple[Path, Pat
         +escape(notice)+"</pre></section>")
     renderer = ReportRenderer()
     html = renderer.render_html(sections, title=TITLE, css=CSS).rstrip()+"\n"
-    output = renderer.write_html(html, output_dir/"fowt-volturnus-mooring-analysis.html")
+    output = renderer.write_html(html, html_path)
     manifest = {"html_sha256": sha256(output.read_bytes()).hexdigest(),
                 "input_digests": {name: sha256((root/name).read_bytes()).hexdigest() for name in (BASIS, INPUT, SOURCES)},
                 "results": results}
-    manifest_path = output.with_suffix(".manifest.json")
     manifest_path.write_text(json.dumps(manifest, sort_keys=True, indent=2, allow_nan=False)+"\n")
     return output, manifest_path
 
