@@ -6,7 +6,11 @@ expensive calculation in an objective or a constraint. Values come from
 :func:`~digitalmodel.lookup.table.lookup` (multilinear interpolation). A point
 outside the grid is clamped to the edge by ``lookup``; the surrogate counts
 those calls in :attr:`Surrogate.clamped` so a result that relied on them can
-be refused.
+be refused. Where the table cannot be trusted inside the grid (a ``flags``
+column differs over the enclosing cell, so the interpolation mixes two
+regimes, or the interpolated value is NaN), the surrogate calls the direct
+function instead and counts it in :attr:`Surrogate.direct_calls`; without a
+direct function it raises ``ValueError``.
 
 The surrogate is used for search, not for the answer. :func:`solve_with_surrogate`
 runs the search on the surrogate problem, evaluates the direct (true)
@@ -24,7 +28,15 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
-from digitalmodel.common.optimize import Evaluation, Problem, Result, evaluate, solve
+from digitalmodel.common.optimize import (
+    FEAS_TOL,
+    Evaluation,
+    Problem,
+    Result,
+    _checked_result,
+    evaluate,
+    solve,
+)
 from digitalmodel.lookup.table import Table, lookup, sweep
 
 __all__ = ["Surrogate", "SurrogateSolve", "solve_with_surrogate"]
@@ -37,16 +49,28 @@ class Surrogate:
     accepted for the :mod:`~digitalmodel.common.optimize` call convention and
     ignored: a table lookup is not algebraic, so a surrogate runs on the scipy
     backend only.
+
+    ``direct(**point)`` is the calculation the table was swept from (a number
+    or a dict holding ``output``). It is called instead of the table where a
+    flag changes over the enclosing cell or the interpolated value is NaN.
+    :meth:`build` supplies it; without it such a point raises ``ValueError``.
     """
 
-    def __init__(self, table: Table, output: str) -> None:
+    def __init__(
+        self,
+        table: Table,
+        output: str,
+        direct: Callable[..., Any] | None = None,
+    ) -> None:
         if output not in table.outputs:
             raise KeyError(f"table has no output {output!r}; outputs: {table.outputs}")
         self.table = table
         self.output = output
         self.inputs = list(table.inputs)
+        self.direct = direct
         self.calls = 0
         self.clamped = 0
+        self.direct_calls = 0
 
     @classmethod
     def build(
@@ -61,7 +85,8 @@ class Surrogate:
         ``sweep_kw`` is passed to :func:`~digitalmodel.lookup.table.sweep`
         (``fixed``, ``refine_tol``, ``max_cells`` and the rest).
         """
-        return cls(sweep(fun, grid, **sweep_kw), output)
+        fixed = dict(sweep_kw.get("fixed") or {})
+        return cls(sweep(fun, grid, **sweep_kw), output, lambda **p: fun(**fixed, **p))
 
     @property
     def bounds(self) -> list[tuple[float, float]]:
@@ -75,12 +100,30 @@ class Surrogate:
             )
         return {a: float(v) for a, v in zip(self.inputs, x)}
 
+    def _value(self, direct: Any) -> float:
+        return float(direct[self.output] if isinstance(direct, Mapping) else direct)
+
     def __call__(self, x: Sequence[float], ops: Any = None) -> float:
-        res = lookup(self.table, self.point(x), [self.output])
+        p = self.point(x)
+        res = lookup(self.table, p, [self.output])
         self.calls += 1
         if res.outside_grid:
             self.clamped += 1
-        return float(res.values[self.output])
+        value = float(res.values[self.output])
+        why = (
+            f"flags {res.flag_boundary} change over the cell"
+            if res.flag_boundary
+            else ("the interpolated value is NaN" if math.isnan(value) else "")
+        )
+        if not why:
+            return value
+        if self.direct is None:
+            raise ValueError(
+                f"surrogate {self.output!r} at {p}: {why}; the table cannot be "
+                "used there without a direct call (give Surrogate a direct function)"
+            )
+        self.direct_calls += 1
+        return self._value(self.direct(**p))
 
     def check(
         self,
@@ -92,11 +135,14 @@ class Surrogate:
 
         ``truth`` returns a number or a dict holding ``output``. Returns the
         largest absolute error, where it occurs, the RMS error and the number
-        of points; a point outside the grid raises ``ValueError``, because
-        clamped values are not interpolation.
+        of points. ``max_abs_error`` and ``rms_error`` are NaN when no points
+        are given. A point outside the grid raises ``ValueError``, because
+        clamped values are not interpolation; so does a NaN or infinite
+        direct or interpolated value, because no error can be measured there
+        and skipping it would understate the error.
         """
         fixed = dict(fixed or {})
-        worst, at, sq = -1.0, None, 0.0
+        worst, at, sq = 0.0, None, 0.0
         for x in points:
             p = self.point(x)
             res = lookup(self.table, p, [self.output])
@@ -104,11 +150,14 @@ class Surrogate:
                 raise ValueError(
                     f"check point {p} is outside the grid on {res.outside_grid}"
                 )
-            direct = truth(**fixed, **p)
-            value = float(
-                direct[self.output] if isinstance(direct, Mapping) else direct
-            )
-            err = abs(float(res.values[self.output]) - value)
+            value = self._value(truth(**fixed, **p))
+            interp = float(res.values[self.output])
+            if not (math.isfinite(value) and math.isfinite(interp)):
+                raise ValueError(
+                    f"check point {p}: direct value {value!r} and interpolated "
+                    f"value {interp!r} must both be finite"
+                )
+            err = abs(interp - value)
             sq += err * err
             if err > worst:
                 worst, at = err, p
@@ -126,9 +175,12 @@ class Surrogate:
 class SurrogateSolve:
     """Surrogate search, its confirmation on the true problem, and the polished answer.
 
-    ``confirmed`` evaluates the true problem at ``surrogate.x``: its
-    ``max_violation`` is how far the surrogate optimum misses the true
-    constraints. ``polished`` is ``None`` when ``polish=False``.
+    ``surrogate`` is the search on the surrogate problem, with the
+    surrogate's own objective and constraint values. ``confirmed`` evaluates
+    the true problem at ``surrogate.x``: its ``max_violation`` is how far the
+    surrogate optimum misses the true constraints. ``direct`` is the same
+    point as a :class:`Result` whose objective, constraints and feasibility
+    come from the true problem. ``polished`` is ``None`` when ``polish=False``.
     ``clamped`` counts surrogate calls outside the grid during the search.
     """
 
@@ -136,11 +188,17 @@ class SurrogateSolve:
     confirmed: Evaluation
     polished: Result | None
     clamped: int
+    direct: Result
 
     @property
     def answer(self) -> Result:
-        """The polished result when there is one, else the surrogate result."""
-        return self.polished if self.polished is not None else self.surrogate
+        """The polished result, else the surrogate point checked on the true problem.
+
+        The answer never carries the surrogate's own values: without polishing
+        it is :attr:`direct`, so ``answer.success`` fails when the true
+        constraints are missed at the surrogate optimum.
+        """
+        return self.polished if self.polished is not None else self.direct
 
 
 def solve_with_surrogate(
@@ -164,6 +222,16 @@ def solve_with_surrogate(
     first = solve(surrogate_problem, **solve_kw)
     clamped = sum(s.clamped for s in surrogates) - before
     confirmed = evaluate(true_problem, first.x)
+    direct = _checked_result(
+        true_problem,
+        first.x,
+        converged=first.converged,
+        backend=first.backend,
+        message=first.message
+        + "; values from the true problem at the surrogate optimum",
+        feas_tol=solve_kw.get("feas_tol", FEAS_TOL),
+        seconds=first.seconds,
+    )
     polished = None
     if polish:
         restart = Problem(
@@ -174,4 +242,4 @@ def solve_with_surrogate(
             names=true_problem.names,
         )
         polished = solve(restart, **solve_kw)
-    return SurrogateSolve(first, confirmed, polished, clamped)
+    return SurrogateSolve(first, confirmed, polished, clamped, direct)

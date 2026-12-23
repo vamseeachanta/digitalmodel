@@ -4,7 +4,7 @@ The surrogate replaces the hoop-stress utilisation of the pipe trade-off in
 ``tests/common/test_optimize.py`` (least steel for a 300 mm bore, X65, 15 MPa)
 with a table swept from
 :func:`digitalmodel.subsea.pipeline.asme_b31_pipeline_stress.offshore_hoop_stress`.
-The hand optimum is t* = P ID / (2 (S - P)) = 7.3157 mm, D* = 314.631 mm.
+The hand optimum is t* = P ID / (2 (S - P)) = 7.3156 mm, D* = 314.631 mm.
 """
 
 from __future__ import annotations
@@ -82,7 +82,9 @@ def test_surrogate_matches_direct_call_on_nodes(surrogate):
 
 
 def test_surrogate_check_bounds_interpolation_error(surrogate):
-    # Cell centres are where multilinear interpolation is least accurate.
+    # Sampled at the 10 x 12 = 120 cell centres. The centre is not the worst
+    # point of a cell: along t the error of 1/t peaks at sqrt(t_i t_i+1)
+    # (6.1237 mm in the first interval), so this checks the sampled centres.
     centres = [
         (d + 2.5, t + 0.125) for d in GRID["D_mm"][:-1] for t in GRID["t_mm"][:-1]
     ]
@@ -118,11 +120,145 @@ def test_search_on_surrogate_confirm_and_polish(surrogate):
     assert out.answer.x == pytest.approx([D_STAR, T_STAR], abs=1e-4)
 
 
-def test_polish_false_returns_surrogate_answer(surrogate):
+def test_polish_false_answer_uses_the_true_problem(surrogate):
     sur_p, true_p = _problems(surrogate)
     out = solve_with_surrogate(sur_p, true_p, [surrogate], polish=False)
     assert out.polished is None
-    assert out.answer is out.surrogate
+    assert out.answer is out.direct
+    assert out.answer.x == out.surrogate.x
+    assert out.answer.max_violation == out.confirmed.max_violation
+    assert out.answer.constraints == out.confirmed.constraints
+    assert out.answer.objective == out.confirmed.objective
+
+
+def _two_node_problems(q, fn):
+    # min (x - 0.5)^2 subject to fn(x) - 0.4 >= 0 on [0, 1].
+    return Problem(
+        lambda x, ops: (x[0] - 0.5) ** 2,
+        [0.5],
+        bounds=q.bounds,
+        constraints=[Constraint(lambda x, ops: fn(x) - 0.4, name="g")],
+    )
+
+
+def test_polish_false_answer_fails_when_direct_check_fails():
+    # Nodes x = 0, 1 of x^2: the interpolant is x. At the surrogate optimum
+    # x = 0.5 the surrogate margin is 0.5 - 0.4 = +0.10, the direct margin
+    # 0.25 - 0.4 = -0.15.
+    q = Surrogate.build(lambda x: x * x, {"x": [0, 1]}, refine=False)
+    out = solve_with_surrogate(
+        _two_node_problems(q, q),
+        _two_node_problems(q, lambda x: x[0] ** 2),
+        [q],
+        polish=False,
+    )
+    assert out.surrogate.x == pytest.approx([0.5], abs=1e-8)
+    assert out.surrogate.constraints["g"] == pytest.approx(0.10, abs=1e-8)
+    assert out.surrogate.success
+    assert out.confirmed.max_violation == pytest.approx(0.15, abs=1e-8)
+    assert out.answer.constraints["g"] == pytest.approx(-0.15, abs=1e-8)
+    assert out.answer.max_violation == pytest.approx(0.15, abs=1e-8)
+    assert not out.answer.feasible
+    assert not out.answer.success
+
+
+def test_polish_false_honours_feas_tol():
+    q = Surrogate.build(lambda x: x * x, {"x": [0, 1]}, refine=False)
+    out = solve_with_surrogate(
+        _two_node_problems(q, q),
+        _two_node_problems(q, lambda x: x[0] ** 2),
+        [q],
+        polish=False,
+        feas_tol=0.2,
+    )
+    assert out.answer.feasible  # 0.15 <= 0.2
+
+
+@pytest.mark.parametrize(
+    "truth, points",
+    [
+        (lambda x: 0.0 if x == 0 else float("nan"), [(0,), (0.5,)]),
+        (lambda x: 0.0 if x == 0 else float("nan"), [(0.5,)]),
+        (lambda x: math.inf, [(0.5,)]),
+        (lambda x: {"value": float("nan")}, [(0.5,)]),
+    ],
+)
+def test_check_refuses_nonfinite_samples(truth, points):
+    q = Surrogate.build(lambda x: x * x, {"x": [0, 1]}, refine=False)
+    with pytest.raises(ValueError, match="finite"):
+        q.check(truth, points)
+
+
+def test_check_refuses_nonfinite_table_and_empty_points_give_nan():
+    # A column that is missing at every node interpolates to NaN.
+    q = Surrogate.build(
+        lambda x: {"z": None}, {"x": [0.0, 1.0]}, output="z", refine=False
+    )
+    with pytest.raises(ValueError, match="finite"):
+        q.check(lambda x: 0.0, [(0.5,)])
+    rep = Surrogate.build(lambda x: x, {"x": [0.0, 1.0]}, refine=False).check(
+        lambda x: x, []
+    )
+    assert math.isnan(rep["max_abs_error"]) and math.isnan(rep["rms_error"])
+    assert rep["points"] == 0
+
+
+def _step(x):
+    return {"z": 10.0 if x >= 0.5 else 0.0, "on": x >= 0.5}
+
+
+def test_flag_boundary_uses_direct_call():
+    # Nodes x = 0 (z 0, off) and 1 (z 10, on): the interpolant gives 5 at 0.5,
+    # the direct value is 10. The mixed cell must not be interpolated.
+    f = Surrogate.build(
+        _step, {"x": [0.0, 1.0]}, output="z", flags=["on"], refine=False
+    )
+    assert f([0.5]) == 10.0
+    assert f([0.25]) == 0.0
+    assert f.direct_calls == 2
+    assert f([1.0]) == 10.0  # a node touches one corner only: no boundary
+    assert f.direct_calls == 2
+
+
+def test_flag_boundary_without_direct_function_is_refused():
+    table = sweep(_step, {"x": [0.0, 1.0]}, flags=["on"], refine=False)
+    f = Surrogate(table, "z")
+    with pytest.raises(ValueError, match="flags"):
+        f([0.5])
+    assert f([0.0]) == 0.0
+
+
+def test_nan_cell_uses_direct_call_or_is_refused():
+    f = Surrogate.build(
+        lambda x: {"z": None if x == 0 else x},
+        {"x": [0.0, 1.0]},
+        output="z",
+        refine=False,
+    )
+    assert f([0.5]) == 0.5
+    assert f.direct_calls == 1
+    with pytest.raises(ValueError, match="NaN"):
+        Surrogate(f.table, "z")([0.5])
+
+
+def test_direct_call_keeps_fixed_inputs():
+    f = Surrogate.build(
+        lambda a, x: {"z": a * (10.0 if x >= 0.5 else 0.0), "on": x >= 0.5},
+        {"x": [0.0, 1.0]},
+        output="z",
+        fixed={"a": 2.0},
+        flags=["on"],
+        refine=False,
+    )
+    assert f([0.5]) == 20.0
+
+
+def test_numpy_integer_coordinates():
+    q = Surrogate.build(lambda x: x * x, {"x": [0, 1, 2]}, refine=False)
+    assert q(np.array([1], dtype=np.int32)) == 1.0
+    assert q((np.int32(2),)) == 4.0
+    rep = q.check(lambda x: x * x, [(np.int32(1),)])
+    assert rep["max_abs_error"] == 0.0
 
 
 def test_out_of_grid_calls_are_counted():

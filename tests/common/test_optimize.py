@@ -85,7 +85,7 @@ EQUALITY = Problem(
 #   t* = P ID / (2 (S - P)),  D* = ID + 2 t*.
 # Inputs (illustrative, public grade values): API 5L X65, SMYS 448 MPa;
 # design factor 0.72; P = 15 MPa internal, no external pressure; ID 300 mm.
-# S = 0.72 x 448 = 322.56 MPa; t* = 15 x 300 / (2 x 307.56) = 7.3157 mm;
+# S = 0.72 x 448 = 322.56 MPa; t* = 15 x 300 / (2 x 307.56) = 7.3156 mm;
 # D* = 314.631 mm; D*/t* = 43.0, so the thin-wall form holds.
 # --------------------------------------------------------------------------
 SMYS, F_DESIGN, P_MPA, ID_MIN, RHO = 448.0, 0.72, 15.0, 300.0, 7850.0
@@ -168,9 +168,10 @@ def test_hand_constrained_scipy():
     assert r.objective == pytest.approx(HAND_F, abs=1e-8)
     assert r.constraints["sum"] == pytest.approx(0.0, abs=1e-6)
     assert r.constraints["circle"] == pytest.approx(9.0 - 8.5, abs=1e-5)
-    # KKT multiplier: grad f = -lambda grad g with grad g = (-1, -1).
+    # KKT stationarity for g(x) >= 0: grad f = lambda grad g, with
+    # g = 4 - x - y, grad g = (-1, -1) and grad f = 2 (x - 3, y - 2) = (-1, -1).
     grad = 2.0 * (np.array(r.x) - (3.0, 2.0))
-    assert -grad == pytest.approx([HAND_LAMBDA, HAND_LAMBDA], abs=1e-5)
+    assert grad == pytest.approx(HAND_LAMBDA * np.array([-1.0, -1.0]), abs=1e-5)
 
 
 def test_equality_scipy():
@@ -229,11 +230,70 @@ def test_ops_supplies_elementary_functions():
         ({"x0": (1.0,), "bounds": [(0.0, 1.0), (0.0, 1.0)]}, "bounds"),
         ({"x0": (1.0,), "bounds": [(2.0, 1.0)]}, "lo > hi"),
         ({"x0": (1.0,), "names": ("a", "b")}, "names"),
+        ({"x0": (1.0,), "bounds": [(float("nan"), 1.0)]}, "NaN"),
+        ({"x0": (1.0,), "bounds": [(0.0, np.float64("nan"))]}, "NaN"),
+        ({"x0": (1.0, 2.0), "names": ("x", "x")}, "variable names must be unique"),
+        (
+            {
+                "x0": (0.0,),
+                "constraints": [
+                    Constraint(lambda x, ops: -1.0, name="c1"),
+                    Constraint(lambda x, ops: 1.0),  # default label c1
+                ],
+            },
+            "constraint names must be unique",
+        ),
     ],
 )
 def test_problem_refuses_bad_inputs(kwargs, match):
     with pytest.raises(ValueError, match=match):
         Problem(lambda x, ops: 0.0, **kwargs)
+
+
+def test_evaluate_fails_closed_on_nonfinite_coordinates():
+    p = Problem(lambda x, ops: 0.0, x0=(0.0, 0.0), bounds=[(0.0, 1.0), (0.0, 1.0)])
+    # 2 exceeds the upper bound 1 by 1.
+    assert evaluate(p, [0.0, 2.0]).max_violation == pytest.approx(1.0)
+    for x in ([float("nan"), 2.0], [float("nan"), 0.5], [math.inf, 0.5]):
+        ev = evaluate(p, x)
+        assert ev.max_violation == math.inf
+        assert math.isnan(ev.objective)
+
+
+def test_evaluate_reports_every_constraint_with_default_labels():
+    p = Problem(
+        lambda x, ops: 0.0,
+        x0=(0.0,),
+        constraints=[
+            Constraint(lambda x, ops: -1.0, name="low"),
+            Constraint(lambda x, ops: 1.0),
+        ],
+    )
+    ev = evaluate(p, [0.0])
+    assert ev.constraints == {"low": -1.0, "c1": 1.0}
+    assert ev.max_violation == pytest.approx(1.0)
+
+
+@pytest.mark.parametrize("feas_tol", [math.inf, float("nan"), 0.0, -1.0])
+def test_feas_tol_must_be_finite_and_positive(feas_tol):
+    with pytest.raises(ValueError, match="feas_tol"):
+        solve(ROSENBROCK, feas_tol=feas_tol)
+
+
+def test_numpy_integer_inputs():
+    # x0, bounds and the evaluation point as int32: (x - 3)^2 on [0, 2] -> x = 2.
+    p = Problem(
+        lambda x, ops: (x[0] - 3.0) ** 2,
+        x0=np.array([1], dtype=np.int32),
+        bounds=[(np.int32(0), np.int32(2))],
+    )
+    assert evaluate(p, np.array([3], dtype=np.int32)).max_violation == pytest.approx(
+        1.0
+    )
+    r = solve(p, feas_tol=np.int32(1))
+    assert r.success
+    assert r.x == pytest.approx([2.0], abs=1e-8)
+    assert r.objective == pytest.approx(1.0, abs=1e-8)
 
 
 def test_refuses_unknown_backend_and_kind():

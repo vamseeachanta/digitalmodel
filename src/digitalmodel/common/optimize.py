@@ -31,6 +31,7 @@ from __future__ import annotations
 
 import math
 import time
+from collections import Counter
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from typing import Any
@@ -48,6 +49,7 @@ __all__ = [
 ]
 
 BACKENDS = ("scipy", "gekko")
+FEAS_TOL = 1e-6
 
 
 @dataclass(frozen=True)
@@ -85,10 +87,15 @@ class Problem:
             if len(self.bounds) != x0.size:
                 raise ValueError("bounds must give one (lo, hi) pair per variable")
             for i, (lo, hi) in enumerate(self.bounds):
+                for side in (lo, hi):
+                    if side is not None and math.isnan(float(side)):
+                        raise ValueError(f"bounds[{i}] has a NaN side: ({lo}, {hi})")
                 if lo is not None and hi is not None and float(lo) > float(hi):
                     raise ValueError(f"bounds[{i}] has lo > hi: ({lo}, {hi})")
         if self.names is not None and len(self.names) != x0.size:
             raise ValueError("names must give one label per variable")
+        _require_unique("variable names", _labels(self))
+        _require_unique("constraint names", _constraint_labels(self))
 
     @property
     def n(self) -> int:
@@ -159,13 +166,36 @@ def _constraint_labels(problem: Problem) -> list[str]:
     return [c.name or f"c{j}" for j, c in enumerate(problem.constraints)]
 
 
+def _require_unique(what: str, labels: Sequence[str]) -> None:
+    """Refuse repeated labels: results are keyed by label and would overwrite."""
+    dup = sorted(a for a, k in Counter(labels).items() if k > 1)
+    if dup:
+        raise ValueError(
+            f"{what} must be unique (default labels included); repeated: {dup}"
+        )
+
+
+def _require_feas_tol(feas_tol: float) -> float:
+    tol = float(feas_tol)
+    if not (math.isfinite(tol) and tol > 0.0):
+        raise ValueError(f"feas_tol must be finite and positive, got {feas_tol}")
+    return tol
+
+
 def evaluate(problem: Problem, x: Sequence[float]) -> Evaluation:
-    """Evaluate ``problem`` at ``x`` with numpy and measure the violation."""
+    """Evaluate ``problem`` at ``x`` with numpy and measure the violation.
+
+    A NaN or infinite coordinate fails closed: the functions are not called,
+    the objective and constraints are NaN and ``max_violation`` is infinite.
+    """
     xv = np.asarray(x, dtype=float).ravel()
     if xv.size != problem.n:
         raise ValueError(
             f"x has {xv.size} values, the problem has {problem.n} variables"
         )
+    if not np.all(np.isfinite(xv)):
+        nan = {label: math.nan for label in _constraint_labels(problem)}
+        return Evaluation(math.nan, nan, math.inf)
     f = float(problem.objective(xv, np))
     values: dict[str, float] = {}
     worst = 0.0
@@ -258,37 +288,58 @@ def solve(
     backend: str = "scipy",
     *,
     tol: float = 1e-10,
-    feas_tol: float = 1e-6,
+    feas_tol: float = FEAS_TOL,
     maxiter: int = 500,
 ) -> Result:
     """Minimise ``problem`` with ``backend`` and check the answer in numpy.
 
-    ``feas_tol`` is the absolute limit on :attr:`Evaluation.max_violation`,
-    in the units of each constraint; scale constraints to order one when
+    ``feas_tol`` is the absolute limit on :attr:`Evaluation.max_violation`
+    (finite and positive), in the units of each constraint; scale constraints to order one when
     their units differ widely.
     """
     if backend not in BACKENDS:
         raise ValueError(f"backend must be one of {BACKENDS}, got {backend!r}")
-    if not feas_tol > 0.0:
-        raise ValueError(f"feas_tol must be positive, got {feas_tol}")
+    feas_tol = _require_feas_tol(feas_tol)
     start = time.perf_counter()
     run = _scipy if backend == "scipy" else _gekko
     x, converged, message = run(problem, tol, maxiter)
-    if not np.all(np.isfinite(x)):
+    return _checked_result(
+        problem,
+        x,
+        converged=converged,
+        backend=backend,
+        message=message,
+        feas_tol=feas_tol,
+        seconds=time.perf_counter() - start,
+    )
+
+
+def _checked_result(
+    problem: Problem,
+    x: Sequence[float],
+    *,
+    converged: bool,
+    backend: str,
+    message: str,
+    feas_tol: float = FEAS_TOL,
+    seconds: float = 0.0,
+) -> Result:
+    """A :class:`Result` whose values and feasibility come from :func:`evaluate`."""
+    feas_tol = _require_feas_tol(feas_tol)
+    xv = np.asarray(x, dtype=float).ravel()
+    if not np.all(np.isfinite(xv)):
         converged = False
         message += " (non-finite answer)"
-    ev = evaluate(problem, x)
-    if not np.all(np.isfinite(x)):
-        ev = Evaluation(ev.objective, ev.constraints, math.inf)
+    ev = evaluate(problem, xv)
     return Result(
-        x=[float(v) for v in x],
+        x=[float(v) for v in xv],
         objective=ev.objective,
-        converged=converged,
+        converged=bool(converged),
         feasible=ev.max_violation <= feas_tol,
         max_violation=ev.max_violation,
         constraints=ev.constraints,
         backend=backend,
         message=message,
-        seconds=time.perf_counter() - start,
+        seconds=seconds,
         names=_labels(problem),
     )
