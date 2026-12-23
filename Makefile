@@ -84,6 +84,25 @@ check-register:
 check-register-self-test:
 	@python scripts/enforcement/check-engineering-register.py --self-test
 
+# Optional cross-check of the fast gate (issue #5806, docs/ci/testmon-cross-check.md).
+# Not part of fast-check, full-check or CI, and not a dependency of the package.
+# pytest-testmon needs coverage 7.10 or later while the test extra pins 7.3.2, so the
+# check builds its own environment in $(TESTMON_VENV) with that pin overridden.
+# The first run records .testmondata; later runs execute only the tests whose
+# Python dependencies changed. Non-Python inputs (CSV, atlases, YAML) are not seen:
+# run fast-check as well.
+.PHONY: testmon-check
+TESTMON_VENV ?= .venv-testmon
+TESTMON_ARGS ?= tests
+testmon-check:
+	@test -x $(TESTMON_VENV)/bin/python || { \
+	  uv venv -q --python 3.12 $(TESTMON_VENV) && \
+	  printf 'coverage>=7.10\nwkhtmltopdf==0.2\n' > $(TESTMON_VENV)/overrides.txt && \
+	  VIRTUAL_ENV=$(TESTMON_VENV) uv pip install -q --no-sources --override $(TESTMON_VENV)/overrides.txt \
+	    -e '.[test]' '$(FAST_GATE_AU)' 'pytest-testmon==2.4.2'; }
+	PATH="$(CURDIR)/$(TESTMON_VENV)/bin:$$PATH" $(TESTMON_VENV)/bin/python -m pytest --testmon-forceselect \
+	  -m "not slow" -p no:randomly -n logical $(TESTMON_ARGS)
+
 # Git Management Commands (MANDATORY)
 .PHONY: git-sync git-commit git-push git-pr git-clean git-status git-flow
 
