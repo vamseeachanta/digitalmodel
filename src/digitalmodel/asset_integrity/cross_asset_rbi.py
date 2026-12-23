@@ -14,19 +14,22 @@ Mixed asset classes (bridge, pipeline, vessel, turbine, utility) share the
 
 Rank: overdue first, risk score desc, condition rating asc. The budget queue
 funds greedily in rank order, skipping rows that no longer fit (screening
-queue, not an optimiser).
+queue, not an optimiser). Cap and running total are exact decimals of the
+input amounts, so a queue that sums exactly to the budget is funded.
+Fractional condition ratings (e.g. 6.5) are accepted as operator
+interpolations; NBI itself codes whole digits 0-9 (and N, which is rejected).
 """
 
 from __future__ import annotations
 
-import math
+from decimal import Decimal
 from typing import Optional, Sequence
 
 import pandas as pd
 
 from digitalmodel.common import validate as _v
 
-from .rbi_screening import RBIParameters, cof_category, risk_band
+from .rbi_screening import RBIParameters, check_risk_band_edges, cof_category, risk_band
 
 REQUIRED_COLUMNS: tuple[str, ...] = (
     "asset_id", "asset_class", "condition_rating", "consequence_class",
@@ -37,10 +40,36 @@ REQUIRED_COLUMNS: tuple[str, ...] = (
 DEFAULT_CONDITION_EDGES: tuple[float, float, float, float] = (7.0, 6.0, 5.0, 4.0)
 
 
+def check_condition_edges(edges: object) -> tuple[float, ...]:
+    """Four finite, strictly descending edges within the 0-9 scale."""
+    try:
+        values = tuple(_v.in_range("condition_edges", e, 0.0, 9.0) for e in edges)
+    except (TypeError, ValueError) as exc:
+        raise ValueError(f"condition_edges: {exc}") from exc
+    if len(values) != 4 or any(a <= b for a, b in zip(values, values[1:])):
+        raise ValueError(
+            "condition_edges must be four finite, strictly descending values "
+            f"in [0, 9], got {edges!r}"
+        )
+    return values
+
+
+def _decimal(value: float) -> Decimal:
+    """Exact decimal of the shortest repr, so 0.1 + 0.2 == 0.3."""
+    return Decimal(repr(float(value)))
+
+
+def _missing_text(value: object) -> bool:
+    if value is None or (not isinstance(value, str) and bool(pd.isna(value))):
+        return True
+    return isinstance(value, str) and not value.strip()
+
+
 def condition_pof_category(
     rating: float, edges: Sequence[float] = DEFAULT_CONDITION_EDGES
 ) -> int:
     """PoF category 1-5 from a 0-9 condition rating (9 best)."""
+    edges = check_condition_edges(edges)
     value = _v.in_range("condition_rating", rating, 0.0, 9.0)
     for i, edge in enumerate(edges):
         if value >= edge:
@@ -58,20 +87,29 @@ def prioritize_backlog(
     """Risk-ranked backlog with overdue flags and a budget-constrained queue.
 
     ``register_df`` needs :data:`REQUIRED_COLUMNS`. Raises ValueError naming
-    missing columns, or naming the asset of a row with a NaN, infinite or
-    out-of-range value. ``budget=None`` funds every row; costs and budget
-    share one (caller-chosen) currency unit.
+    missing columns, the row of a missing ``asset_id``, or the asset of a row
+    with a missing ``asset_class`` or a NaN, infinite or out-of-range value;
+    and on malformed ``condition_edges`` or ``params.risk_band_edges``.
+    ``budget=None`` funds every row; costs and budget share one
+    (caller-chosen) currency unit.
     """
     missing = [c for c in REQUIRED_COLUMNS if c not in register_df.columns]
     if missing:
         raise ValueError(f"asset register is missing columns {missing}")
     if register_df.empty:
         raise ValueError("asset register has no rows")
-    cap = math.inf if budget is None else _v.non_negative("budget", budget)
+    cap = None if budget is None else _decimal(_v.non_negative("budget", budget))
+    condition_edges = check_condition_edges(condition_edges)
+    check_risk_band_edges(params.risk_band_edges)
 
     rows = []
-    for _, rec in register_df.iterrows():
-        asset = str(rec["asset_id"])
+    for pos, (_, rec) in enumerate(register_df.iterrows()):
+        # Check identity before str(): str(nan) is "nan", a real-looking ID.
+        if _missing_text(rec["asset_id"]):
+            raise ValueError(f"row {pos} (index {rec.name!r}): asset_id is missing")
+        asset = str(rec["asset_id"]).strip()
+        if _missing_text(rec["asset_class"]):
+            raise ValueError(f"asset {asset!r}: asset_class is missing")
         try:
             pof = condition_pof_category(rec["condition_rating"], condition_edges)
             cof, cof_cls = cof_category(rec["consequence_class"])
@@ -106,12 +144,16 @@ def prioritize_backlog(
         )
         .reset_index(drop=True)
     )
-    spent, funded, cumulative = 0.0, [], []
+    # Decimal running total: binary floats give 0.1 + 0.2 > 0.3 and would
+    # skip an exact fit.
+    spent, funded, cumulative = Decimal(0), [], []
     for cost in out["est_cost"]:
-        fits = spent + cost <= cap
-        spent += cost if fits else 0.0
+        amount = _decimal(cost)
+        fits = cap is None or spent + amount <= cap
+        if fits:
+            spent += amount
         funded.append(fits)
-        cumulative.append(spent)
+        cumulative.append(float(spent))
     out["funded"] = funded
     out["cumulative_funded_cost"] = cumulative
     out.insert(0, "rank", range(1, len(out) + 1))

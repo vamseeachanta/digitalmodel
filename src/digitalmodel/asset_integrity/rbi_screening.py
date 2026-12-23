@@ -217,9 +217,14 @@ def cof_category(consequence_class: str | int) -> tuple[int, str]:
                 f"consequence class must be A-E or 1-5, got {consequence_class!r}"
             )
         return _COF_CLASS_TO_CATEGORY[cls], cls
-    cat = int(consequence_class)
-    if not 1 <= cat <= 5:
-        raise ValueError(f"consequence category must be 1-5, got {consequence_class!r}")
+    # Check before int(): int() truncates 1.9 to 1 and 5.9 to 5, and raises
+    # an unlabelled OverflowError on infinity.
+    value = _v.finite("consequence category", consequence_class)
+    if not value.is_integer() or not 1 <= value <= 5:
+        raise ValueError(
+            f"consequence category must be A-E or an integer 1-5, got {consequence_class!r}"
+        )
+    cat = int(value)
     return cat, "ABCDE"[cat - 1]
 
 
@@ -310,6 +315,19 @@ def pof_category(
     return min(5, category + (bump or 0)), subscores
 
 
+def check_risk_band_edges(edges: object) -> tuple[float, float, float]:
+    """Three finite, strictly ascending band edges, else ValueError."""
+    try:
+        values = tuple(_v.finite("risk_band_edges", e) for e in edges)
+    except (TypeError, ValueError) as exc:
+        raise ValueError(f"risk_band_edges: {exc}") from exc
+    if len(values) != 3 or not values[0] < values[1] < values[2]:
+        raise ValueError(
+            f"risk_band_edges must be three finite, strictly ascending values, got {edges!r}"
+        )
+    return values  # type: ignore[return-value]
+
+
 def risk_band(
     pof: int, cof: int, params: RBIParameters = RBIParameters()
 ) -> tuple[int, str]:
@@ -317,7 +335,7 @@ def risk_band(
     if not (1 <= pof <= 5 and 1 <= cof <= 5):
         raise ValueError(f"PoF and CoF categories must be 1-5, got ({pof}, {cof})")
     score = pof * cof
-    low, med, med_high = params.risk_band_edges
+    low, med, med_high = check_risk_band_edges(params.risk_band_edges)
     if score <= low:
         return score, "LOW"
     if score <= med:
