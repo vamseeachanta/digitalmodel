@@ -97,6 +97,23 @@ def _ppcc(x: list[float], loc: float, scale: float) -> float:
     return 1.0 if sxx == 0.0 else sxy / math.sqrt(sxx * syy)
 
 
+def gumbel_mpm(values: Iterable[float], *, kind: str = "max") -> float:
+    """Most probable extreme only (the maximum-likelihood location), as ``gumbel_fit(...).mpm``.
+
+    Skips the confidence interval and leave-one-out refits, for callers that
+    evaluate many seed subsets.
+    """
+    if kind not in ("max", "min"):
+        raise ValueError(f"kind must be 'max' or 'min', not {kind!r}")
+    raw = [float(v) for v in values]
+    if len(raw) < 2:
+        raise ValueError("a Gumbel fit needs at least 2 seed extremes")
+    if not all(math.isfinite(v) for v in raw):
+        raise ValueError("seed extremes must be finite")
+    sign = 1.0 if kind == "max" else -1.0
+    return sign * _mle([sign * v for v in raw])[0]
+
+
 def gumbel_fit(values: Iterable[float], *, kind: str = "max", confidence: float = 0.90) -> GumbelFit:
     """Gumbel fit over seed extremes. ``kind`` = ``max`` (seed maxima) or ``min`` (seed minima)."""
     if kind not in ("max", "min"):

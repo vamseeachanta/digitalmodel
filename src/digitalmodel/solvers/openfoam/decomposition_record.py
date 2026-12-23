@@ -19,6 +19,9 @@ module fixes the partition and records it:
 * :func:`record_decomposition` writes ``decomposition-record.json``: method,
   rank count, coefficients, cells per part, a SHA-256 of the partition, a
   SHA-256 of the mesh and the solver version.
+* :func:`store_cell_decomposition` reads the partition a decomposed run used
+  from its ``processorN/.../cellProcAddressing`` files, so a run whose
+  ``Allrun`` called ``decomposePar`` without ``-cellDist`` is still recorded.
 * :func:`compare_records` says whether two runs are comparable and names the
   first difference.
 
@@ -57,14 +60,20 @@ __all__ = [
     "pin_partition",
     "read_label_list",
     "record_decomposition",
+    "cell_decomposition_from_processors",
     "solver_version_from_log",
+    "store_cell_decomposition",
     "write_decompose_par_dict",
+    "write_label_list",
 ]
 
 RECORD_NAME = "decomposition-record.json"
 SCHEMA = "decomposition-record/1"
 METHODS = ("simple", "hierarchical", "scotch", "manual")
 MESH_FILES = ("boundary", "faces", "neighbour", "owner", "points")
+# Entries that decide the partition, per method.
+_TAKES = {"simple": {"n"}, "hierarchical": {"n", "order"}, "scotch": {"strategy"},
+          "manual": {"data_file"}}
 _COMMENT = re.compile(r"//[^\n]*|/\*.*?\*/", re.DOTALL)
 _HEADER = re.compile(r"FoamFile\s*\{(.*?)\}", re.DOTALL)
 
@@ -95,8 +104,7 @@ class DecompositionSpec:
         self._check_method_entries()
 
     def _check_method_entries(self) -> None:
-        takes = {"simple": {"n"}, "hierarchical": {"n", "order"}, "scotch": {"strategy"},
-                 "manual": {"data_file"}}[self.method]
+        takes = _TAKES[self.method]
         given = {k for k in ("n", "order", "strategy", "data_file") if getattr(self, k) is not None}
         if given - takes:
             raise DecompositionError(f"{self.method} takes no {sorted(given - takes)}")
@@ -163,28 +171,36 @@ def write_decompose_par_dict(case_dir: Path | str, spec: DecompositionSpec,
 def read_decompose_par_dict(path: Path) -> DecompositionSpec:
     """Read ``method``, ``numberOfSubdomains`` and the live method's coefficients.
 
-    Only the ``<method>Coeffs`` (or generic ``coeffs``) block is read, so the
+    Only the ``<method>Coeffs`` block, else the generic ``coeffs`` block, is
+    read (OpenFOAM's own order), so the
     unused blocks that tutorial dictionaries carry for other methods are ignored.
+    Within that block only the entries the method takes are read: OpenFOAM
+    v2606 tutorials pair ``method scotch`` with a generic ``coeffs { n (...); }``
+    that scotch ignores.
     """
     text = _COMMENT.sub("", Path(path).read_text(encoding="utf-8"))
     method = re.search(r"^\s*method\s+(\w+)\s*;", text, re.MULTILINE)
     count = re.search(r"^\s*numberOfSubdomains\s+([0-9]+)\s*;", text, re.MULTILINE)
     if method is None or count is None:
         raise DecompositionError("decomposeParDict needs 'method' and 'numberOfSubdomains'")
-    block = re.search(rf"\b(?:{method.group(1)}Coeffs|coeffs)\s*\{{([^{{}}]*)\}}", text)
+    # OpenFOAM's order (decompositionMethod.C, cfindCoeffsDict): the named
+    # <method>Coeffs block, else the generic coeffs block.
+    block = (re.search(rf"\b{method.group(1)}Coeffs\s*\{{([^{{}}]*)\}}", text)
+             or re.search(r"\bcoeffs\s*\{([^{}]*)\}", text))
     body = block.group(1) if block else ""
 
     def entry(pattern: str) -> str | None:
         m = re.search(pattern, body)
         return m.group(1) if m else None
 
-    n = entry(r"\bn\s+\(\s*([0-9]+\s+[0-9]+\s+[0-9]+)\s*\)\s*;")
+    takes = _TAKES.get(method.group(1), set())
+    n = entry(r"\bn\s+\(\s*([0-9]+\s+[0-9]+\s+[0-9]+)\s*\)\s*;") if "n" in takes else None
     return DecompositionSpec(
         method=method.group(1), number_of_subdomains=int(count.group(1)),
         n=tuple(int(v) for v in n.split()) if n else None,
-        order=entry(r"\border\s+(\w+)\s*;"),
-        strategy=entry(r'\bstrategy\s+"([^"]*)"\s*;'),
-        data_file=entry(r'\bdataFile\s+"([^"]*)"\s*;'),
+        order=entry(r"\border\s+(\w+)\s*;") if "order" in takes else None,
+        strategy=entry(r'\bstrategy\s+"([^"]*)"\s*;') if "strategy" in takes else None,
+        data_file=entry(r'\bdataFile\s+"([^"]*)"\s*;') if "data_file" in takes else None,
     )
 
 
@@ -307,6 +323,79 @@ def pin_partition(case_dir: Path | str, cell_decomposition: Path | str,
     return write_decompose_par_dict(case, spec, region, overwrite=True)
 
 
+def write_label_list(path: Path | str, labels: list[int], object_name: str,
+                     location: str = "constant") -> Path:
+    """Write an ASCII OpenFOAM labelList, one label per line, as ``decomposePar`` does."""
+    path = Path(path)
+    body = "".join(f"{v}\n" for v in labels)
+    path.write_text(
+        "FoamFile\n{\n    version     2.0;\n    format      ascii;\n"
+        f"    class       labelList;\n    location    \"{location}\";\n"
+        f"    object      {object_name};\n}}\n\n"
+        "// Written by digitalmodel.solvers.openfoam.decomposition_record (#4832).\n\n"
+        f"{len(labels)}\n(\n{body})\n",
+        encoding="utf-8",
+    )
+    return path
+
+
+def cell_decomposition_from_processors(case_dir: Path | str,
+                                       region: str | None = None) -> list[int]:
+    """The cell-to-rank map a decomposed run used, from its processor directories.
+
+    Each ``processorN/constant/[region/]polyMesh/cellProcAddressing`` lists the
+    global cells that rank N holds, so the map is the partition the run solved
+    on, read after the run (``decomposePar -cellDist`` is not needed). The rank
+    count is ``numberOfSubdomains`` of ``system/[region/]decomposeParDict``;
+    every ``processor0`` to ``processor{N-1}`` must exist, no other may, and
+    every mesh cell must be held by exactly one rank. Collated
+    (``processorsN``) and binary files are refused.
+    """
+    case = Path(case_dir)
+    spec = read_decompose_par_dict(_region(case / "system", region) / "decomposeParDict")
+    ranks = spec.number_of_subdomains
+    if any(case.glob("processors[0-9]*")):
+        raise DecompositionError("collated processorsN output is not read; run uncollated")
+    found = sorted(int(p.name[9:]) for p in case.glob("processor[0-9]*") if p.name[9:].isdigit())
+    if found != list(range(ranks)):
+        raise DecompositionError(
+            f"expected processor0..processor{ranks - 1} for {ranks} ranks, found {found or 'none'}")
+    cells = mesh_cell_count(case, region)
+    labels = [-1] * cells
+    for rank in range(ranks):
+        addressing = (_region(case / f"processor{rank}" / "constant", region)
+                      / "polyMesh" / "cellProcAddressing")
+        for cell in read_label_list(addressing):
+            if cell >= cells:
+                raise DecompositionError(f"processor{rank} holds cell {cell}; mesh has {cells}")
+            if labels[cell] != -1:
+                raise DecompositionError(
+                    f"cell {cell} is held by processor{labels[cell]} and processor{rank}")
+            labels[cell] = rank
+    if -1 in labels:
+        raise DecompositionError(f"cell {labels.index(-1)} is held by no processor")
+    _check_partition(labels, ranks, cells)
+    return labels
+
+
+def store_cell_decomposition(case_dir: Path | str, region: str | None = None,
+                             data_file: str = "cellDecomposition") -> Path:
+    """Write the run's map to ``constant/[region/]<data_file>`` for :func:`record_decomposition`.
+
+    An existing map (from ``decomposePar -cellDist`` or a pinned partition) is
+    kept only if it is the same partition; a different one is refused.
+    """
+    case = Path(case_dir)
+    labels = cell_decomposition_from_processors(case, region)
+    dst = _region(case / "constant", region) / data_file
+    if dst.exists() or dst.with_name(data_file + ".gz").exists():
+        if read_label_list(dst) != labels:
+            raise DecompositionError(
+                f"constant/{data_file} holds another partition than the processor directories")
+        return dst
+    return write_label_list(dst, labels, data_file)
+
+
 # ---------------------------------------------------------------- record and comparison
 
 
@@ -411,6 +500,10 @@ def main(argv: list[str] | None = None) -> int:
     pin.add_argument("case", type=Path)
     pin.add_argument("--from", dest="source", type=Path, required=True)
     pin.add_argument("--region")
+    frm = sub.add_parser("from-processors",
+                         help="write constant/cellDecomposition from processor*/cellProcAddressing")
+    frm.add_argument("case", type=Path)
+    frm.add_argument("--region")
     cmp_ = sub.add_parser("compare", help="exit 0 when two records are comparable, else 1")
     cmp_.add_argument("a", type=Path)
     cmp_.add_argument("b", type=Path)
@@ -420,6 +513,9 @@ def main(argv: list[str] | None = None) -> int:
             return _cli_record(a)
         if a.cmd == "pin":
             print(pin_partition(a.case, a.source, a.region))
+            return 0
+        if a.cmd == "from-processors":
+            print(store_cell_decomposition(a.case, a.region))
             return 0
         return _cli_compare(a)
     except DecompositionError as exc:
