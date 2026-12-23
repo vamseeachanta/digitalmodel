@@ -1,0 +1,1 @@
+- signal_processing SpectralAnalyzer.find_peaks (#6005, #6163): `min_distance` is a frequency gap in Hz, enforced on the actual `frequency` values (stronger peak wins; a gap equal to `min_distance` is kept). This holds on nonuniform grids and on fine FFT grids. NaN, infinite or non-positive `min_distance`, and NaN or infinite frequencies, raise ValueError.

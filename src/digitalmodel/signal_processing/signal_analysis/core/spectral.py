@@ -4,6 +4,8 @@ Spectral analysis implementation
 FFT and spectral analysis tools for signal processing.
 """
 
+import bisect
+
 import numpy as np
 import pandas as pd
 import scipy.signal
@@ -328,8 +330,11 @@ class SpectralAnalyzer:
         n_peaks : int, optional
             Number of highest peaks to return
         min_distance : float, optional
-            Minimum frequency distance between peaks, in Hz. Converted
-            to a bin count as ceil(min_distance / df), at least 1 bin.
+            Minimum frequency distance between peaks, in Hz. Measured on
+            the actual 'frequency' values, so it holds on uniform and
+            nonuniform grids alike. A gap equal to min_distance is kept.
+            Like scipy, the stronger peak wins and weaker peaks closer
+            than min_distance to a kept peak are dropped.
             
         Returns
         -------
@@ -346,24 +351,28 @@ class SpectralAnalyzer:
         power = spectrum['power'].values
         freq = spectrum['frequency'].values
         
-        # scipy counts `distance` in samples; convert Hz to bins
-        distance_bins = None
         if min_distance is not None:
             min_distance = float(min_distance)
             if not np.isfinite(min_distance) or min_distance <= 0:
                 raise ValueError(
                     f"min_distance must be a positive finite frequency "
                     f"in Hz, got {min_distance}")
-            if len(freq) > 1:
-                df = float(np.median(np.abs(np.diff(freq))))
-                distance_bins = max(1, int(np.ceil(round(min_distance / df, 9))))
+            freq = np.asarray(freq, dtype=float)
+            if not np.all(np.isfinite(freq)):
+                raise ValueError(
+                    "min_distance needs finite values in the 'frequency' "
+                    "column; found NaN or infinite values")
 
-        # Find peaks using scipy
+        # Find peaks using scipy; spacing is enforced below in Hz, because
+        # scipy counts `distance` in samples and a bin count is only exact
+        # on a uniform grid (issues #6005, #6163 follow-up).
         peak_indices, peak_properties = scipy.signal.find_peaks(
             power,
             height=threshold,
-            distance=distance_bins
         )
+        if min_distance is not None and len(peak_indices) > 1:
+            peak_indices = self._select_peaks_by_hz(
+                peak_indices, freq, power, min_distance)
         
         # Create peaks DataFrame
         peaks_df = pd.DataFrame({
@@ -380,8 +389,43 @@ class SpectralAnalyzer:
             peaks_df = peaks_df.head(n_peaks)
         
         logger.info(f"Found {len(peaks_df)} peaks in spectrum")
-        
+
         return peaks_df
+
+    @staticmethod
+    def _select_peaks_by_hz(peak_indices: np.ndarray, freq: np.ndarray,
+                            power: np.ndarray,
+                            min_distance: float) -> np.ndarray:
+        """Keep the strongest peaks at least ``min_distance`` Hz apart.
+
+        Greedy, as scipy's sample-distance rule: visit peaks from the
+        highest power down (ties: lower index first) and drop any peak
+        closer than ``min_distance`` Hz to one already kept. A gap equal
+        to ``min_distance`` is kept; the gap is compared with a few ULPs
+        of slack so that grid round-off (for example 15.0 - 10.0 on a
+        0.001 Hz FFT grid) does not turn an exact gap into a short one.
+        """
+        f = freq[peak_indices]
+        order = np.argsort(-power[peak_indices], kind="stable")
+        eps = np.finfo(float).eps
+
+        def too_close(a: float, b: float) -> bool:
+            slack = 8 * eps * max(abs(a), abs(b), min_distance)
+            return abs(a - b) < min_distance - slack
+
+        # The nearest kept frequency on each side of a candidate is the
+        # closest one on that side, so checking those two is enough.
+        kept_freqs: list = []
+        kept: list = []
+        for i in order:
+            pos = bisect.bisect_left(kept_freqs, f[i])
+            if pos > 0 and too_close(f[i], kept_freqs[pos - 1]):
+                continue
+            if pos < len(kept_freqs) and too_close(f[i], kept_freqs[pos]):
+                continue
+            kept_freqs.insert(pos, f[i])
+            kept.append(i)
+        return np.sort(peak_indices[np.asarray(kept, dtype=int)])
     
     def filter_spectrum(self, spectrum: Optional[pd.DataFrame] = None,
                        filter_type: str = 'bandpass',

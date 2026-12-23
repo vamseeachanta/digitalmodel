@@ -548,6 +548,94 @@ class TestFindPeaks:
             sa.find_peaks(spectrum.drop(columns="frequency"),
                           min_distance=1.0)
 
+    # -- spacing is enforced in Hz on the actual grid (#6163 follow-up) --
+
+    @staticmethod
+    def _long_record_spectrum():
+        # Tones at 10 and 15 Hz, fs = 100 Hz, 1000 s -> N = 100000,
+        # df = 100 / 100000 = 0.001 Hz; bins 10000 and 15000 are 5000
+        # bins (5.0 Hz) apart. Powers N A^2 / 2 = 50000 and 32000.
+        fs = 100.0
+        sig, _ = _multi_sine([10.0, 15.0], fs, 1000.0, amplitudes=[1.0, 0.8])
+        sa = SpectralAnalyzer(sampling_rate=fs, method="fft")
+        spectrum = sa.compute_spectrum(sig, detrend="none")
+        return sa, spectrum
+
+    def test_min_distance_equal_to_gap_keeps_both_on_fine_grid(self):
+        sa, spectrum = self._long_record_spectrum()
+        thr = spectrum["power"].max() * 0.1  # 5000
+        peaks = sa.find_peaks(spectrum, threshold=thr, min_distance=5.0)
+        assert sorted(peaks["frequency"]) == pytest.approx([10.0, 15.0])
+
+    def test_min_distance_just_above_gap_drops_weaker_on_fine_grid(self):
+        sa, spectrum = self._long_record_spectrum()
+        thr = spectrum["power"].max() * 0.1
+        peaks = sa.find_peaks(spectrum, threshold=thr,
+                              min_distance=5.000000001)
+        assert peaks["frequency"].tolist() == pytest.approx([10.0])
+
+    def test_min_distance_numpy_int64_equal_to_gap(self):
+        sa, spectrum = self._long_record_spectrum()
+        thr = spectrum["power"].max() * 0.1
+        peaks = sa.find_peaks(spectrum, threshold=thr,
+                              min_distance=np.int64(5))
+        assert len(peaks) == 2
+
+    def test_min_distance_just_above_half_hz_gap_merges(self):
+        # 10.0 and 10.5 Hz are 0.5 Hz apart; 0.50000000001 Hz must merge.
+        sa, spectrum = self._close_tones_spectrum()
+        thr = spectrum["power"].max() * 0.1
+        peaks = sa.find_peaks(spectrum, threshold=thr,
+                              min_distance=0.50000000001)
+        assert peaks["frequency"].tolist() == pytest.approx([10.0])
+
+    def test_min_distance_equal_to_half_hz_gap_keeps_both(self):
+        sa, spectrum = self._close_tones_spectrum()
+        thr = spectrum["power"].max() * 0.1
+        peaks = sa.find_peaks(spectrum, threshold=thr, min_distance=0.5)
+        assert sorted(peaks["frequency"]) == pytest.approx([10.0, 10.5])
+
+    @staticmethod
+    def _nonuniform_spectrum():
+        # Median step 1 Hz, but the peaks at 1.0 and 1.2 Hz are 0.2 Hz apart.
+        return pd.DataFrame({"frequency": [0, 1, 1.1, 1.2, 2.2, 3.2, 4.2],
+                             "power": [0, 2, 0, 1, 0, 0, 0]})
+
+    def test_min_distance_nonuniform_grid_keeps_stronger_only(self):
+        peaks = SpectralAnalyzer().find_peaks(self._nonuniform_spectrum(),
+                                              min_distance=1.0)
+        assert peaks["frequency"].tolist() == [1.0]
+
+    def test_min_distance_nonuniform_grid_below_gap_keeps_both(self):
+        peaks = SpectralAnalyzer().find_peaks(self._nonuniform_spectrum(),
+                                              min_distance=0.2)
+        assert sorted(peaks["frequency"]) == pytest.approx([1.0, 1.2])
+
+    def test_min_distance_integer_frequency_column(self):
+        s = pd.DataFrame({"frequency": np.arange(7, dtype=np.int32),
+                          "power": [0, 2, 0, 1, 0, 3, 0]})
+        peaks = SpectralAnalyzer().find_peaks(s, min_distance=np.int32(3))
+        # Peaks at 1, 3, 5 Hz; 5 (power 3) kept, 3 is 2 Hz away -> dropped,
+        # 1 is 4 Hz from 5 -> kept.
+        assert sorted(peaks["frequency"]) == [1, 5]
+
+    def test_min_distance_nan_frequency_raises(self):
+        s = self._nonuniform_spectrum()
+        s.loc[2, "frequency"] = np.nan
+        with pytest.raises(ValueError, match="frequency"):
+            SpectralAnalyzer().find_peaks(s, min_distance=1.0)
+
+    def test_min_distance_all_nan_frequency_column_raises(self):
+        s = self._nonuniform_spectrum()
+        s["frequency"] = np.nan
+        with pytest.raises(ValueError, match="frequency"):
+            SpectralAnalyzer().find_peaks(s, min_distance=1.0)
+
+    def test_min_distance_missing_power_column_raises(self):
+        s = self._nonuniform_spectrum().drop(columns="power")
+        with pytest.raises(KeyError, match="power"):
+            SpectralAnalyzer().find_peaks(s, min_distance=1.0)
+
 
 # ---------------------------------------------------------------------------
 # Section 7: Spectrum filtering
