@@ -93,3 +93,12 @@ def test_periodic_writes_edit_only_the_case_write_controls(tmp_path):
     text = ctrl.read_text()
     assert "writeInterval 1000;" in text and "purgeWrite 2;" in text
     assert "writeInterval 10;" in text          # function objects keep their own interval
+
+
+def test_an_extension_in_progress_is_not_finished(tmp_path):
+    (tmp_path / "case_setup.json").write_text('{"iterations": 8000}')
+    assert not b.finished(tmp_path)
+    (tmp_path / "manifest.json").write_text('{"iterations": 4000}')     # copied from the first run
+    assert not b.finished(tmp_path)
+    (tmp_path / "manifest.json").write_text('{"iterations": 8000}')
+    assert b.finished(tmp_path)

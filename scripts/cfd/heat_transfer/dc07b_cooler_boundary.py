@@ -182,6 +182,17 @@ def extend(root: Path, variant: str, grid: str, end: int) -> dict:
 
 
 # ---------------------------------------------------------------- reduce ---
+def finished(case: Path) -> bool:
+    """A run is finished when its manifest records the iterations its set-up asked for.
+
+    An extended run carries the manifest of the run it was copied from until it finishes.
+    """
+    if not (case / "manifest.json").is_file() or not (case / "case_setup.json").is_file():
+        return False
+    return (json.loads((case / "manifest.json").read_text())["iterations"]
+            == json.loads((case / "case_setup.json").read_text())["iterations"])
+
+
 def assess(base: dict, band: dict, meas: dict, runs: dict[str, dict], supply_c: float) -> dict:
     """The rung-7 interval rule on one set of three grids (coarse, medium, fine)."""
     grids = list(base["grid"]["levels"])
@@ -230,7 +241,7 @@ def reduce(root: Path) -> dict:
             runs = {}
             for g in grids:
                 case = root / folder / f"table1-{g}"
-                if (case / "manifest.json").is_file():
+                if finished(case):
                     rec = dc07.run_record(case, cfg)
                     rec["iterations"] = json.loads((case / "case_setup.json").read_text())["iterations"]
                     rec["sensitivity_k"] = (np.array(rec["sensor_c"]) - baseline[g]["sensor_c"]).tolist()
