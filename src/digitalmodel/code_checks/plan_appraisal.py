@@ -30,8 +30,11 @@ utilisation uses the supplied factor or 1.0. Utilisation is computed exactly;
 pressure differences, the unity check and the governing case use exact
 values and only the reported demand and ratio are rounded. Pressures and
 submitted ratios are kept exact from input (integers, NumPy integers and
-fractions too); a value float cannot hold exactly is rejected. The submission
-comparison uses the exact ratio. Capacities are the
+fractions too); a value float cannot hold exactly is rejected. Resistance
+factors and the tolerance are kept exact the same way: a factor matches a class
+only when its exact value equals a supported form, and an unmatched factor
+enters the ratio exactly. The submission comparison uses the exact ratio and
+the exact tolerance. Capacities are the
 characteristic resistances of ``dnv_os_f101``; the clause references follow that module and
 are not verified against the licensed text, which the output states.
 """
@@ -105,8 +108,11 @@ FACTOR_REPRESENTATIONS = {
 }  # fmt: skip
 
 
-def _safety_class(check: str, factor: float | None) -> str | None:
-    """Return the class whose tabulated factor ``factor`` exactly represents."""
+def _safety_class(check: str, factor: Fraction | None) -> str | None:
+    """Return the class whose tabulated factor ``factor`` exactly represents.
+
+    ``factor`` is the exact input; Fraction == float compares exactly, so a
+    value that only rounds to a supported form does not match."""
     if factor is None:
         return None
     for cls, forms in FACTOR_REPRESENTATIONS[check].items():
@@ -115,7 +121,7 @@ def _safety_class(check: str, factor: float | None) -> str | None:
     return None
 
 
-def _utilization(gamma: float, demand: Fraction, capacity: float,
+def _utilization(gamma: float | Fraction, demand: Fraction, capacity: float,
                  where: str) -> tuple[float, Fraction]:  # fmt: skip
     """Return (gamma * demand / capacity correctly rounded, exact ratio).
 
@@ -123,13 +129,13 @@ def _utilization(gamma: float, demand: Fraction, capacity: float,
     nor the product loses an exceedance; the ratio has no intermediate
     overflow (2 x 1e308) or underflow (1e-322 / Pb). The unity check and the
     governing case use the exact ratio; only the reported ratio is rounded."""
-    exact = Fraction(float(gamma)) * demand / Fraction(float(capacity))
+    exact = Fraction(gamma) * demand / Fraction(capacity)
     try:
         return float(exact), exact
     except OverflowError:
         raise ValueError(
             f"{where} utilisation is not representable "
-            f"({gamma} x {float(demand)} / {capacity})"
+            f"({float(gamma)} x {float(demand)} / {capacity})"
         ) from None
 
 
@@ -182,9 +188,10 @@ def _known(block: dict, allowed: set, where: str) -> None:
         )
 
 
-def _per_check(case: dict, key: str, name: str, *, exact: bool = False,
-               **kwargs: Any) -> dict[str, Any]:  # fmt: skip
-    """Validate an optional {check_name: number} mapping; omitted means absent."""
+def _per_check(case: dict, key: str, name: str,
+               **kwargs: Any) -> dict[str, Fraction]:  # fmt: skip
+    """Validate an optional {check_name: number} mapping exactly; omitted
+    means absent."""
     block = case.get(key)
     if block is None:
         if key in case:
@@ -193,8 +200,7 @@ def _per_check(case: dict, key: str, name: str, *, exact: bool = False,
     if not isinstance(block, dict):
         raise ValueError(f"{name}.{key} must be a mapping, got {block!r}")
     _known(block, set(CHECKS), f"{name}.{key}")
-    convert = _exact if exact else _number
-    return {k: convert(v, f"{name}.{key}.{k}", **kwargs) for k, v in block.items()}
+    return {k: _exact(v, f"{name}.{key}.{k}", **kwargs) for k, v in block.items()}
 
 
 def _row(case, check, demand, capacity, factor, safety_class, declared,
@@ -204,7 +210,7 @@ def _row(case, check, demand, capacity, factor, safety_class, declared,
     if safety_class is not None:
         gamma = CODE_FACTORS[check][safety_class]
     else:
-        gamma = 1.0 if factor is None else factor
+        gamma = Fraction(1) if factor is None else factor  # exact input
     utilization, exact = _utilization(gamma, demand, capacity, f"{case}.{check}")
     passes = exact <= 1
     delta = discrepancy = None
@@ -212,10 +218,11 @@ def _row(case, check, demand, capacity, factor, safety_class, declared,
         # Compare against the exact ratio; only the reported delta is rounded.
         difference = declared - exact
         delta = float(difference)
-        discrepancy = abs(difference) > Fraction(tol) * max(exact, Fraction(1e-12))
+        discrepancy = abs(difference) > tol * max(exact, Fraction(1e-12))
         declared = float(declared)
     row = dict(case=case, check=check, demand=float(demand), capacity=capacity,
-               resistance_factor=gamma, resistance_factor_input=factor,
+               resistance_factor=float(gamma),
+               resistance_factor_input=None if factor is None else float(factor),
                safety_class=safety_class,
                code_minimum_factor=CODE_MINIMUM_FACTORS[check],
                basis=FACTORED if safety_class is not None else SCREEN,
@@ -250,7 +257,8 @@ def run_appraisal(packet: dict) -> dict[str, Any]:
     ovality = max(ovality_input, MINIMUM_OVALITY)
     nu = _number(pipe.get("poisson_ratio", 0.3), "pipe.poisson_ratio")
     alpha_fab = _number(pipe.get("alpha_fab", 1.0), "pipe.alpha_fab", positive=True)
-    tolerance = _number(packet.get("tolerance", 0.01), "tolerance", positive=True)
+    # Kept exact for the comparison; rounded for output only.
+    tolerance = _exact(packet.get("tolerance", 0.01), "tolerance", positive=True)
 
     cases = packet.get("load_cases")
     if not isinstance(cases, list) or not cases:
@@ -274,8 +282,9 @@ def run_appraisal(packet: dict) -> dict[str, Any]:
                 f"internal_pressure ({float(p_i)}); the case itself reaches a "
                 "lower internal pressure"
             )
+        # Factors stay exact so class matching sees the supplied value.
         factors = _per_check(case, "resistance_factors", name, minimum=1.0)
-        submitted = _per_check(case, "submitted", name, exact=True, minimum=0.0)
+        submitted = _per_check(case, "submitted", name, minimum=0.0)
         parsed.append((name, p_i, p_e, p_min, factors, submitted))
 
     p_b = pressure_containment_resistance(d, t, f_y, f_u)
@@ -322,7 +331,7 @@ def run_appraisal(packet: dict) -> dict[str, Any]:
         "submitted_checks": len(compared),
         "discrepancies": discrepancies,
         "submission_agrees": (discrepancies == 0) if compared else None,
-        "tolerance": tolerance,
+        "tolerance": float(tolerance),
         "calculation_basis": {
             "code_requested": code,
             "equations": "dnv_os_f101 characteristic resistances: Pb with "

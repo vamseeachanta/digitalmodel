@@ -756,3 +756,60 @@ def test_output_names_the_separate_st_factor_source():
     assert "DNV-OS-F101 (2013)" in basis["edition_references"]
     assert "DNV-ST-F101" in basis["factor_source"]
     assert "Table 8.2" in basis["factor_source"]
+
+
+def test_fraction_factor_near_float32_low_is_not_replaced():
+    # r6 point 1: float(g) is the binary32 form of 1.2029, but g is not.
+    g = Fraction("1.2029000520706177")
+    r = run_appraisal(_packet(internal_pressure=35.997397, external_pressure=0,
+                              resistance_factors=dict(pressure_containment=g,
+                                                      collapse=1.196)))  # fmt: skip
+    row = r["checks"][0]
+    assert row["safety_class"] is None and row["basis"] == "unfactored screen"
+    assert g * Fraction(35.997397) / Fraction(row["capacity"]) > 1
+    assert row["passes"] is False
+    assert (r["passes"], r["code_pass"]) == (False, None)
+
+
+def test_genuine_float32_low_factor_still_matches():
+    g32 = Fraction(float(np.float32(1.2029)))
+    assert g32 == Fraction("1.20290005207061767578125")
+    for g in (np.float32(1.2029), g32):
+        r = run_appraisal(_packet(resistance_factors=dict(pressure_containment=g,
+                                                          collapse=1.196)))  # fmt: skip
+        assert r["checks"][0]["safety_class"] == "low"
+        assert r["checks"][0]["resistance_factor"] == 1.2029
+        assert r["basis"] == "factored code check"
+
+
+def test_int32_factor_is_kept_exact():
+    r = run_appraisal(_packet(resistance_factors=dict(pressure_containment=np.int32(2),
+                                                      collapse=np.int32(1))))  # fmt: skip
+    assert r["checks"][0]["utilization"] == float(Fraction(50) / Fraction(PB))
+    assert r["checks"][0]["resistance_factor_input"] == 2.0
+    assert r["basis"] == "unfactored screen"
+
+
+def test_supplied_tolerance_is_kept_exact():
+    # r6 point 2: exact difference 0.01 exceeds the limit by 1e-19.
+    p = _packet(
+        internal_pressure=PB,
+        external_pressure=0,
+        submitted={"pressure_containment": Fraction("1.01")},
+    )
+    p["tolerance"] = Fraction("0.0099999999999999999")
+    r = run_appraisal(p)
+    assert r["checks"][0]["utilization"] == 1.0
+    assert (r["discrepancies"], r["submission_agrees"]) == (1, False)
+    assert r["tolerance"] == 0.01  # rounded for output only
+    p["tolerance"] = Fraction("0.01")
+    r = run_appraisal(p)
+    assert (r["discrepancies"], r["submission_agrees"]) == (0, True)
+
+
+@pytest.mark.parametrize("tol", [float("nan"), 0, -0.01, np.int32(0)])
+def test_bad_tolerance_rejected(tol):
+    p = _packet()
+    p["tolerance"] = tol
+    with pytest.raises(ValueError, match="tolerance"):
+        run_appraisal(p)
