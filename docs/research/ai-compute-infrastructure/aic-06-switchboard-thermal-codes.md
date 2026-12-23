@@ -27,7 +27,7 @@ The rest of the note gives the provisions with clause numbers and sources, the e
 | P02 | Power-loss method, single compartment | 10.10.4.2 | InA ≤ 630 A, f ≤ 60 Hz | W1, W2, W3, W5 | L3 | confirmed |
 | P03 | IEC TR 60890 calculation | 10.10.4.3 | InA ≤ 1600 A, f ≤ 60 Hz | W1, W2, W3, W5 | L3 | confirmed |
 | P04 | Device loading in calculation routes | 10.10.4.2/.3 | Inc ≤ 80 % of In | W1, W2 | L3 | confirmed |
-| P05 | Conductor size in calculation routes | 10.10.4.2/.3 | 125 % of circuit current | W1, W2 | L3 | confirmed |
+| P05 | Conductor size in calculation routes | 10.10.4.2/.3 | the larger of the size for 125 % of circuit current and the device maker's specified size | W1, W2 | L3 | 125 % confirmed; maker's size assumed (W1 only) |
 | P06 | Natural ventilation openings | 10.10.4.3; TR 60890 Cl. 4 | outlet ≥ 1.1 × inlet | W1, W4 | L3 | confirmed |
 | P07 | Horizontal partitions | 10.10.4.3; TR 60890 Cl. 4 | ≤ 3 partitions; with compartments and natural ventilation, openings in each partition ≥ 50 % of the compartment's horizontal cross-section | W1, W2, W4 | L3 | confirmed |
 | P08 | Above 1600 A, natural cooling | IEC 61439-2:2020 (BS EN IEC 61439-2:2021, BEAMA 6.9.4.1.3) | test, derivation, or test + reference + calculation with no uprating | W2, W43, W1 | L4 | confirmed |
@@ -50,7 +50,7 @@ Table 1. IEC 61439 temperature-rise verification routes. All clause numbers are 
   - (d) the reference losses of those circuits, main and distribution busbars included, measured in its temperature-rise test;
   - (e) the circuits of the same general type as those in the reference design, for example air circuit-breakers in both.
 
-  The air temperature rise in each section of both designs is then calculated by IEC TR 60890, using the measured losses above 1600 A, the measured busbar loss adjusted to the variant's rated current, the device makers' declared losses for other devices and the Annex H and K conductor losses. The variant passes only if the calculated air temperature at the mounting height of every device is no higher than **both** of these [W2]:
+  The air temperature rise in each section of both designs is then calculated by IEC TR 60890, using (W2 p. 26, items i–iv): the measured losses of circuits above 1600 A; for the main and distribution busbars, the loss measured on the reference, adjusted to the variant's rated current; the device makers' declared losses for other devices; and the Annex H and K conductor and cable losses, for circuits not above 1600 A only. Each conductor is counted once: in its circuit above 1600 A (item i), in the busbars (item ii) or in a circuit up to 1600 A (item iv). The variant passes only if the calculated air temperature at the mounting height of every device is no higher than **both** of these [W2]:
   - the calculated air temperature at the corresponding height of the reference design;
   - the permissible ambient air temperature declared by the device manufacturer.
 
@@ -63,7 +63,10 @@ Table 1. IEC 61439 temperature-rise verification routes. All clause numbers are 
   - an approximately even distribution of power losses inside the enclosure;
   - mechanical parts and equipment arranged so that air circulation is not significantly impeded;
   - conductors carrying above 200 A and the adjacent structural parts arranged so that eddy-current and hysteresis losses are minimised;
-  - circuit current not above 80 % of the device rating (P04), and conductors sized for 125 % of the circuit current (P05).
+  - circuit current not above 80 % of the device rating (P04);
+  - every conductor at least the larger of two cross-sections (P05): the one selected for 125 % of the circuit current (cables to IEC 60364-5-52; bars as tested or to Annex N of IEC 61439-1), and any larger one the device manufacturer specifies.
+
+  Check the conductor size before comparing watts, and take the conductor losses from the cross-section actually fitted. Example (computed, hypothetical areas): a 500 A circuit on a 630 A device passes P04, because 0.80 × 630 = 504 A. The sizing target is 1.25 × 500 = 625 A. Suppose the sizing table gives 400 mm² for 625 A but the device instructions require 500 mm². A 400 mm² conductor is 500 − 400 = 100 mm² short, so neither calculation route applies, even with a 10 W loss margin. A 500 mm² conductor meets the check, and its own losses then go into the comparison.
 
   The TR 60890 route also needs, for natural ventilation, outlet openings at least 1.1 times the inlet (P06), not more than three horizontal partitions, and, with compartments and natural ventilation, openings in each partition of at least 50 % of the horizontal cross-section of the compartment (P07) [W1]. Example (computed): a 500 A single compartment with 90 W of losses and a 100 W enclosure capacity has 100 − 90 = 10 W of margin, but if the 90 W sits behind a barrier that blocks circulation the method does not apply, so the margin proves nothing.
 - **Power-loss method (10.10.4.2).** The total loss is compared with the dissipation capability of the enclosure. For a 55 °C device rating, the enclosure data are taken at a 20 K top-of-enclosure rise [W2].
@@ -87,7 +90,7 @@ Table 1. IEC 61439 temperature-rise verification routes. All clause numbers are 
 | P13 | Terminals for external insulated conductors | 70 K ceiling; lower of component limit and 70 K where a built-in component terminal also takes the external conductor | 45 K plated cable connection (90 °C cable), 30 K unplated (C37.20.2) | W1, W39, W9, W13 |
 | P16, P20, P21 | Bus and joints | 105 K ceiling for bare copper, subject to the material, adjacent-equipment and insulation limits; otherwise set by the manufacturer | C37.20.x: plated 65 K / 105 °C total; unplated 30 K / 70 °C total | W1, W39, W8, W9, W11 |
 | P26 | Switchboard bus (UL 891) | n/a | 65 K over 40 °C for plated bus (manufacturer practice); unplated-joint limit not established | W14, W10 |
-| P14 | Manual operating means | metal 15 K, insulating 25 K (+25 K if inside) | not established | W1, W39 |
+| P14 | Manual operating means | metal 15 K, insulating 25 K (+25 K if only reachable with the assembly opened) | not established | W1, W39 |
 | P15 | Accessible enclosure | metal 30 K, insulating 40 K (+10 K if not touched) | not established | W1, W39 |
 | P17 | Ambient | 35 °C daily average, 40 °C peak, ≤ 2000 m | 40 °C, ≤ 1000 m (MV) | W1, W2, W20 |
 
@@ -210,7 +213,7 @@ Table 7. IEEE 1584-2018 values.
 
 | Method | Inputs | Output | Effort | Public validation |
 |---|---|---|---|---|
-| IEC 61439 power-loss method (≤ 630 A) | device losses, enclosure dissipation curve | pass or fail on total loss, only after the prerequisites hold (even losses, unimpeded air, eddy losses above 200 A minimised) [W1] | hours | none needed; enclosure curve by test per 10.10.4.2.2 [W2] |
+| IEC 61439 power-loss method (≤ 630 A) | device losses, enclosure dissipation curve | pass or fail on total loss, only after the prerequisites hold (even losses, unimpeded air, eddy losses above 200 A minimised, conductors not smaller than the 125 % size or the device maker's specified size) [W1] | hours | none needed; enclosure curve by test per 10.10.4.2.2 [W2] |
 | IEC TR 60890 (≤ 1600 A AC) | dimensions, installation type, openings, partitions, losses | air rise at mid-height and top | hours | comparison tests summarised in TR Annex D Fig. D.1 [W4]; data not read |
 | Thermal network (lumped) | losses, convection and radiation coefficients, contact resistances | node temperatures | days | TU Dresden networks for LV assemblies: +4.4 K / −3.5 K signed deviation from measurement (abstract) [W35] |
 | Steady 1-D busbar model | losses, contact resistances, heat-transfer coefficient | temperature along a bar | hours | Plesca: under 2 °C from measured busbar temperatures (one 1600 A terminal point differs by 2.1 °C) [W34] |

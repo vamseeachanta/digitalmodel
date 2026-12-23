@@ -25,8 +25,10 @@ provisions:
     Power-loss method for a single-compartment assembly. Applicable only when power-loss data come from the component
     makers, there is an approximately even distribution of power losses, air circulation is not significantly impeded,
     conductors above 200 A and adjacent structural parts are arranged so that eddy-current and hysteresis losses are
-    minimised, Inc is not above 80 % of In and conductors are sized for 125 % (W1 7.2 point 3). If any fails, the
-    method does not apply, whatever the loss margin.
+    minimised, Inc is not above 80 % of In, and every conductor is at least the larger of the cross-section selected
+    for 125 % of the circuit current and any larger cross-section the device manufacturer specifies (P05; W1 7.2
+    point 3). The conductor size is checked before the loss comparison, and the conductor losses are those of the
+    cross-section fitted. If any condition fails, the method does not apply, whatever the loss margin.
   value: rated current InA not above 630 A, f not above 60 Hz
   level: L3
   sources: [W1, W2, W3, W5]
@@ -37,7 +39,9 @@ provisions:
   provision: >-
     Calculation by IEC TR 60890 for single or multi-compartment assemblies. The same prerequisites as P02 apply
     (approximately even distribution of power losses, air circulation not significantly impeded, eddy-current and
-    hysteresis losses minimised for conductors above 200 A), plus P06 and P07 (W1 7.2 point 3).
+    hysteresis losses minimised for conductors above 200 A, Inc not above 80 % of In, conductors at least the larger
+    of the 125 % size and the device manufacturer's specified size, checked before the loss comparison), plus P06 and
+    P07 (W1 7.2 point 3). Conductor sizes are iterated to the calculated air temperatures (W2 6.9.4.1.2).
   value: InA not above 1600 A, f not above 60 Hz
   level: L3
   sources: [W1, W2, W3, W5]
@@ -53,11 +57,19 @@ provisions:
 - id: P05
   standard: IEC 61439-1 / -2
   clause: 10.10.4.2 and 10.10.4.3 conditions
-  provision: Minimum conductor cross-section for calculation routes.
-  value: sized for 125 % of the rated (group rated) current of the circuit
+  provision: >-
+    Minimum conductor cross-section for both calculation routes. Cables are selected to IEC 60364-5-52 and bars are as
+    tested or as given in Annex N of IEC 61439-1, for 125 % of the circuit current; where the device manufacturer
+    specifies a conductor with a larger cross-section, that one is used (W1 7.2 point 3 (a) and (b), printed p. 21).
+    Checked before the loss comparison; losses are taken for the cross-section fitted.
+  value: >-
+    at least the larger of the cross-section selected for 125 % of the rated (group rated) current of the circuit and
+    the device manufacturer's specified cross-section
   level: L3
   sources: [W1, W2]
-  confirmation: confirmed
+  confirmation: >-
+    confirmed for the 125 % size (W1 7.2 point 3, W2 6.9.4.1.2); the device manufacturer's larger size is read in W1
+    only (both routes), so that part is assumed until the IEC 61439-1 text is read
 - id: P06
   standard: IEC 61439-1 and IEC TR 60890
   clause: 10.10.4.3; TR 60890 Clause 4
@@ -90,10 +102,12 @@ provisions:
     a reference design, considering their position and configuration in the assembly; power loss of those circuits,
     including main and distribution busbars, measured in the reference temperature-rise test; circuits of the same
     general type as those in the reference design (e.g. air circuit-breakers in both). The air temperature rise of
-    each section of both designs is then calculated by IEC TR 60890, and the variant is verified only if the
-    calculated air temperature at the mounting height of every device does not exceed both the calculated air
-    temperature at the corresponding height of the reference design and the permissible ambient air temperature
-    declared by the device manufacturer (W2 6.9.4.1.3, pp. 25-26). Calculation alone stays limited to 1600 A (P03).
+    each section of both designs is then calculated by IEC TR 60890, with measured losses for circuits above 1600 A,
+    measured busbar losses adjusted to the variant's rated current, declared losses for other devices, and Annex H
+    and K conductor and cable losses for circuits not above 1600 A only, so no conductor is counted twice. The
+    variant is verified only if the calculated air temperature at the mounting height of every device exceeds
+    neither the calculated air temperature at the corresponding height of the reference design nor the permissible
+    ambient air temperature declared by the device manufacturer (W2 6.9.4.1.3, pp. 25-26). Calculation alone stays limited to 1600 A (P03).
     Ordinary derivation from a tested reference design (10.10.3) has no current ceiling (W1 Fig. 7.2).
   value: >-
     1600 A threshold; route not available for actively cooled assemblies or for a rating above the reference; device
