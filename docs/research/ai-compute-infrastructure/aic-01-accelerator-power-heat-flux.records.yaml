@@ -1,7 +1,8 @@
 schema_version: 1
 document: docs/research/ai-compute-infrastructure/aic-01-accelerator-power-heat-flux.md
 issue: 5855
-source_of_entries: public web search summaries; see companion sources file
+source_of_entries: source pages read on 22 Dec 2026 (see companion sources file); values resting only on an unread source
+  are marked unverified
 checked: '2026-12-22'
 companion_file: aic-01-accelerator-power-heat-flux.sources.yaml
 units:
@@ -14,12 +15,12 @@ records:
   vendor: NVIDIA
   device: V100 SXM2
   year: 2017
-  year_basis: datasheet date [A1]
+  year_basis: datasheet date [A1]; die and node from launch report [A2]
   node: TSMC 12 nm FFN
   power_w: 300
   power_basis: datasheet maximum power, SXM2 (PCIe 250 W)
   compute_die_area_mm2: 815
-  area_basis: single die, press report
+  area_basis: single die, launch report [A2]
   hbm_type: HBM2
   hbm_stacks: null
   hbm_capacity_gb: 16 or 32
@@ -34,12 +35,12 @@ records:
   vendor: NVIDIA
   device: A100 SXM4
   year: 2020
-  year_basis: launch press report [A3]
+  year_basis: launch report [A3]
   node: TSMC N7
   power_w: 400
-  power_basis: vendor rating, SXM4
+  power_basis: vendor datasheet max TDP, SXM4 [A5]
   compute_die_area_mm2: 826
-  area_basis: single die, press report
+  area_basis: single die, launch report [A3]; same value in vendor paper table [A43]
   hbm_type: HBM2 (40 GB), HBM2e (80 GB)
   hbm_stacks: 5 active of 6 sites
   hbm_capacity_gb: 40 or 80
@@ -49,18 +50,18 @@ records:
   level: L0
   sources:
   - A3
-  - A4
   - A5
+  - A43
 - id: R03
   vendor: NVIDIA
   device: H100 SXM5
   year: 2022
-  year_basis: assumed (launch year not cited in gathered sources)
+  year_basis: announced 22 Mar 2022, available later in 2022 [A70]
   node: TSMC 4N
   power_w: 700
-  power_basis: vendor rating, SXM5
+  power_basis: vendor rating, SXM5 [A72]
   compute_die_area_mm2: 814
-  area_basis: single die, press report
+  area_basis: single die, vendor architecture blog [A72]
   hbm_type: HBM3
   hbm_stacks: 5 active of 6 sites
   hbm_capacity_gb: 80
@@ -69,43 +70,47 @@ records:
   heat_flux_basis: 'computed: power_w / compute_die_area_mm2 x 100'
   level: L0
   sources:
-  - A6
+  - A70
+  - A72
   - A8
 - id: R04
   vendor: NVIDIA
   device: H200 SXM
   year: 2024
-  year_basis: announced Nov 2023 for 2024 [A6]
+  year_basis: announced 13 Nov 2023, shipping from Q2 2024 [A69]
   node: TSMC 4N
   power_w: 700
-  power_basis: vendor rating, up to 700 W configurable
+  power_basis: vendor rating, up to 700 W configurable [A7]
   compute_die_area_mm2: 814
-  area_basis: same GH100 die as H100
+  area_basis: same GH100 die as H100 [A8]
   hbm_type: HBM3e
-  hbm_stacks: 6 (sixth site enabled)
+  hbm_stacks: 6 (144 GB physical, 141 GB usable) [A8]
   hbm_capacity_gb: 141
   cooling_shipped: air and liquid both offered; split not established
   heat_flux_w_per_cm2_computed: 86.0
   heat_flux_basis: 'computed: power_w / compute_die_area_mm2 x 100'
   level: L0
   sources:
-  - A6
   - A7
+  - A8
+  - A69
 - id: R05
   vendor: NVIDIA
   device: B200 (HGX, air)
   year: 2024
-  year_basis: announced Mar 2024 [A11]
+  year_basis: announced 18 Mar 2024 [A71]
   node: TSMC 4NP
   power_w: 1000
-  power_basis: OEM system design value, air-cooled 10U HGX
+  power_basis: 'vendor statement via press: air-cooled HGX/DGX B200 at about 1 kW per GPU [A11]; air-cooled 8U/10U HGX
+    B200 systems [A12]'
   compute_die_area_mm2:
   - 1600
   - 1716
-  area_basis: two reticle-class dies; area not disclosed; band from 'over 800 mm2 each' and 858 mm2 reticle limit
+  area_basis: 'two reticle-limited dies [A11][A71]; area not disclosed by NVIDIA; band from 2 x 800 mm2 (unverified:
+    ''over 800 mm2 each'' rests on unread A15) to 2 x 858 mm2 (26 mm x 33 mm field [A67])'
   hbm_type: HBM3e
-  hbm_stacks: 8 (8-high)
-  hbm_capacity_gb: 192
+  hbm_stacks: 8 x 24 GB [A9]
+  hbm_capacity_gb: 192 (180 usable in HGX B200 [A21][A22])
   cooling_shipped: air
   heat_flux_w_per_cm2_computed:
   - 58.3
@@ -115,26 +120,28 @@ records:
   sources:
   - A9
   - A10
+  - A11
   - A12
   - A13
-  - A15
-  - A61
+  - A67
+  - A71
 - id: R06
   vendor: NVIDIA
   device: B200 in GB200 NVL72
   year: 2024
-  year_basis: announced Mar 2024 [A11]
+  year_basis: announced 18 Mar 2024 [A71]
   node: TSMC 4NP
   power_w: 1200
-  power_basis: vendor statement of liquid-cooled peak, reported by press
+  power_basis: vendor statement of liquid-cooled 1200 W, reported by press [A11]; operator gives about 1.2 kW [A16]
   compute_die_area_mm2:
   - 1600
   - 1716
-  area_basis: as R05
+  area_basis: 'two reticle-limited dies [A11][A71]; area not disclosed by NVIDIA; band from 2 x 800 mm2 (unverified:
+    ''over 800 mm2 each'' rests on unread A15) to 2 x 858 mm2 (26 mm x 33 mm field [A67])'
   hbm_type: HBM3e
-  hbm_stacks: 8 (8-high)
-  hbm_capacity_gb: 192
-  cooling_shipped: direct liquid (rack about 120 kW)
+  hbm_stacks: 8 x 24 GB [A9]
+  hbm_capacity_gb: 192 (186 per GPU in GB200 NVL72 [A22])
+  cooling_shipped: direct liquid (GB200 NVL72 rack about 120 kW [A18])
   heat_flux_w_per_cm2_computed:
   - 69.9
   - 75.0
@@ -143,9 +150,10 @@ records:
   sources:
   - A9
   - A11
-  - A15
+  - A16
   - A18
-  - A61
+  - A67
+  - A71
 - id: R07
   vendor: NVIDIA
   device: B300 / GB300 (Blackwell Ultra)
@@ -153,13 +161,15 @@ records:
   year_basis: announced Mar 2025 [A9]
   node: TSMC 4NP
   power_w: 1400
-  power_basis: press report, not an NVIDIA-published figure; another table gives 1300 W
+  power_basis: press report of 1400 W TDP [A14]; operator gives about 1.4 kW per GPU [A16]; no NVIDIA-published per-GPU
+    figure found
   compute_die_area_mm2:
   - 1600
   - 1716
-  area_basis: dual reticle die, as R05
+  area_basis: 'two reticle-limited dies [A11][A71]; area not disclosed by NVIDIA; band from 2 x 800 mm2 (unverified:
+    ''over 800 mm2 each'' rests on unread A15) to 2 x 858 mm2 (26 mm x 33 mm field [A67])'
   hbm_type: HBM3e
-  hbm_stacks: 8 (12-high)
+  hbm_stacks: 8 x 36 GB [A9], 12-high [A14]
   hbm_capacity_gb: 288
   cooling_shipped: direct liquid (GB300 NVL72 fully liquid-cooled, about 136 kW rack)
   heat_flux_w_per_cm2_computed:
@@ -173,22 +183,23 @@ records:
   - A14
   - A16
   - A17
-  - A61
+  - A67
 - id: R08
   vendor: NVIDIA
   device: Rubin (Vera Rubin NVL72)
   year: 2026
   year_basis: GTC 2026 disclosures [A21]
-  node: TSMC 3 nm class (press)
+  node: TSMC 3 nm, dual die [A20]
   power_w: 1800
   power_w_high: 2300
-  power_basis: 'press reports: 1800 W as first announced, 2300 W for higher SKUs; no NVIDIA datasheet found'
+  power_basis: 'press report: 1800 W as first announced by NVIDIA, later locked in at 2300 W per an analyst note [A19];
+    no NVIDIA datasheet found'
   compute_die_area_mm2:
   - 1600
   - 1716
-  area_basis: assumed two reticle-class dies (144 dies per 72 packages); die area not disclosed
+  area_basis: assumed two reticle-class dies (dual-die design [A20]); die area not disclosed
   hbm_type: HBM4
-  hbm_stacks: null
+  hbm_stacks: 12-high stacks [A21]; stack count not established
   hbm_capacity_gb: 288
   cooling_shipped: direct liquid; rack 187 kW (Max-Q) to 227 kW (Max-P) at 45 C inlet, secondary report
   heat_flux_w_per_cm2_computed:
@@ -201,39 +212,40 @@ records:
   - A20
   - A21
   - A22
-  - A25
 - id: R09
   vendor: NVIDIA
   device: Rubin Ultra (Kyber)
   year: 2027
-  year_basis: roadmap 2H 2027 [A23]; slip to 2028 reported
-  node: not established
+  year_basis: announced for late 2027 [A63]; launch 2027 per foundry report [A25]; a slip to 2028 is reported but not
+    read
+  node: TSMC N3P, CoWoS-L (foundry report) [A25]
   power_w: null
-  power_basis: per-package power not established; rack about 600 kW for 144 packages gives 4.2 kW per package all-in
-    (computed upper bound)
+  power_basis: 'per-package power not established; Kyber rack about 600 kW for 576 dies [A63], i.e. 144 four-die packages
+    (computed: 576 / 4), gives 4.17 kW per package slot all-in (computed upper bound)'
   compute_die_area_mm2: null
-  area_basis: four-die design reported cancelled in favour of two dies; not confirmed
-  hbm_type: HBM4e (announced); HBM4 8-high reported
-  hbm_stacks: 16 (announced)
-  hbm_capacity_gb: 1024 (announced); lower capacity reported
-  cooling_shipped: direct liquid (Kyber rack)
+  area_basis: four-die design reported dropped for two dies over manufacturability [A24] and package size of about 7.5-8
+    reticles [A25]; NVIDIA has not confirmed
+  hbm_type: HBM4e [A63][A24]
+  hbm_stacks: 16 (announced) [A63]; 8 in the reported two-die design [A24]
+  hbm_capacity_gb: 1024 (announced, 1 TB) [A63]
+  cooling_shipped: direct liquid (Kyber rack) [A24]
   heat_flux_w_per_cm2_computed: null
   heat_flux_basis: 'not established: power or area not public'
   level: L0
   sources:
-  - A23
   - A24
   - A25
+  - A63
 - id: R10
   vendor: AMD
   device: MI100
   year: 2020
-  year_basis: assumed
+  year_basis: launch date 16 Nov 2020 [A26]
   node: TSMC N7
   power_w: 300
   power_basis: vendor peak TDP
   compute_die_area_mm2: 750
-  area_basis: single die, encyclopaedia value via search summary
+  area_basis: single die, encyclopaedia table [A27]
   hbm_type: HBM2
   hbm_stacks: 4
   hbm_capacity_gb: 32
@@ -248,17 +260,17 @@ records:
   vendor: AMD
   device: MI250X
   year: 2021
-  year_basis: assumed
+  year_basis: released 8 Nov 2021 (MI250 series) [A27]
   node: TSMC N6
   power_w: 560
   power_basis: vendor peak TDP (500 W typical)
-  compute_die_area_mm2: 1580
-  area_basis: two dies of about 790 mm2, encyclopaedia estimate via search summary
+  compute_die_area_mm2: 1540
+  area_basis: two dies (GCD), 1540 mm2 in total, encyclopaedia table [A27]
   hbm_type: HBM2e
   hbm_stacks: null
   hbm_capacity_gb: 128
-  cooling_shipped: air and liquid OAM; split not established
-  heat_flux_w_per_cm2_computed: 35.4
+  cooling_shipped: passive OAM (air) per vendor page [A28]; liquid-cooled systems not established here
+  heat_flux_w_per_cm2_computed: 36.4
   heat_flux_basis: 'computed: power_w / compute_die_area_mm2 x 100'
   level: L0
   sources:
@@ -268,17 +280,17 @@ records:
   vendor: AMD
   device: MI300X
   year: 2023
-  year_basis: assumed
+  year_basis: commercial version announced Q4 2023 [A29]
   node: TSMC N5 XCD on N6 IOD
   power_w: 750
-  power_basis: third-party analysis of vendor rating
+  power_basis: TDP 750 W, third-party summary of vendor rating [A29]
   compute_die_area_mm2: null
-  area_basis: per-die areas behind registration; package 76.8 x 72.0 mm used for package-level flux
+  area_basis: per-die areas not public; package 76.8 x 72.0 x 4.9 mm [A31] used for package-level flux
   package_area_mm2: 5529.6
   hbm_type: HBM3
   hbm_stacks: 8
-  hbm_capacity_gb: 192
-  cooling_shipped: air (OAM in 8-GPU baseboard); liquid not established
+  hbm_capacity_gb: 192 (8 x 24 GB [A29]; 192 GiB in vendor docs [A30])
+  cooling_shipped: not established in the sources read
   heat_flux_w_per_cm2_computed: null
   package_heat_flux_w_per_cm2_computed: 13.6
   heat_flux_basis: 'computed over package footprint only: power_w / package_area_mm2 x 100'
@@ -295,13 +307,13 @@ records:
   year_basis: launched 10 Oct 2024 [A33]
   node: TSMC N5 XCD on N6 IOD (CDNA 3, as R12)
   power_w: 1000
-  power_basis: vendor typical board power, peak
+  power_basis: vendor typical board power, 1000 W peak [A33]
   compute_die_area_mm2: null
   area_basis: not established
   hbm_type: HBM3E
   hbm_stacks: null
   hbm_capacity_gb: 256
-  cooling_shipped: not established
+  cooling_shipped: passive OAM (air) per vendor page [A33]
   heat_flux_w_per_cm2_computed: null
   heat_flux_basis: 'not established: power or area not public'
   level: L0
@@ -312,37 +324,38 @@ records:
   vendor: AMD
   device: MI350X
   year: 2025
-  year_basis: announced Jun 2025 [A37]
-  node: TSMC 3 nm / 6 nm
+  year_basis: launch date 12 Jun 2025 [A36]
+  node: TSMC N3P XCD on N6 IOD [A38]
   power_w: 1000
-  power_basis: vendor TBP
+  power_basis: vendor TBP [A36]
   compute_die_area_mm2: null
   area_basis: not established
   hbm_type: HBM3E
-  hbm_stacks: null
+  hbm_stacks: 8
   hbm_capacity_gb: 288
-  cooling_shipped: air
+  cooling_shipped: passive OAM (air) [A36]; air racks up to 64 GPUs [A38][A65]
   heat_flux_w_per_cm2_computed: null
   heat_flux_basis: 'not established: power or area not public'
   level: L0
   sources:
   - A36
-  - A37
   - A38
+  - A64
+  - A65
 - id: R15
   vendor: AMD
   device: MI355X
   year: 2025
-  year_basis: announced Jun 2025 [A37]
-  node: TSMC 3 nm / 6 nm
+  year_basis: launch date 12 Jun 2025 [A35]
+  node: TSMC N3P XCD on N6 IOD [A38]
   power_w: 1400
-  power_basis: vendor TBP; direct liquid cooling enables 1400 W
+  power_basis: 'vendor TBP 1400 W [A35][A37]; press: liquid cooling needed to reach it [A64]'
   compute_die_area_mm2: null
   area_basis: not established
   hbm_type: HBM3E
-  hbm_stacks: null
+  hbm_stacks: 8
   hbm_capacity_gb: 288
-  cooling_shipped: direct liquid (128 GPUs per rack); air chassis also offered
+  cooling_shipped: direct liquid, racks up to 128 GPUs [A38][A65]; vendor page lists passive and active cooling [A35]
   heat_flux_w_per_cm2_computed: null
   heat_flux_basis: 'not established: power or area not public'
   level: L0
@@ -350,31 +363,36 @@ records:
   - A35
   - A37
   - A38
+  - A64
+  - A65
 - id: R16
   vendor: AMD
   device: MI450 / MI455X (Helios)
   year: 2026
-  year_basis: secondary reports [A39][A40]
-  node: not established
+  year_basis: launched 23 Jul 2026 per secondary reports [A39][A40]
+  node: TSMC N2P compute dies, N3P base and I/O dies (secondary source) [A39]
   power_w: null
-  power_basis: board power not published
+  power_basis: board power not published [A39][A40]; press puts it at about 1700 W (projection) [A19]; partner-reported
+    rack draw 225-245 kW for 72 GPUs [A40]
   compute_die_area_mm2: null
   area_basis: not established
   hbm_type: HBM4
   hbm_stacks: 12
   hbm_capacity_gb: 432
-  cooling_shipped: direct liquid (72-GPU rack)
+  cooling_shipped: direct liquid only (72-GPU Helios rack) [A40]
   heat_flux_w_per_cm2_computed: null
   heat_flux_basis: 'not established: power or area not public'
   level: L0
   sources:
+  - A19
   - A39
   - A40
+  - A65
 - id: R17
   vendor: Google
   device: TPU v2
   year: 2017
-  year_basis: assumed
+  year_basis: vendor slide table [A42]
   node: 16 nm
   power_w: 280
   power_basis: TDP from vendor paper
@@ -395,7 +413,7 @@ records:
   vendor: Google
   device: TPU v3
   year: 2018
-  year_basis: deployed 2018 [A44]
+  year_basis: production deployment 2018 [A43]
   node: 16 nm
   power_w: 450
   power_basis: TDP from vendor paper
@@ -404,20 +422,20 @@ records:
   hbm_type: HBM
   hbm_stacks: null
   hbm_capacity_gb: null
-  cooling_shipped: liquid (first Google liquid-cooled TPU)
+  cooling_shipped: liquid (Google announced liquid cooling for TPUv3 in 2018) [A46]
   heat_flux_w_per_cm2_computed: 64.3
   heat_flux_basis: 'computed: power_w / compute_die_area_mm2 x 100'
   level: L0
   sources:
   - A41
   - A42
-  - A44
+  - A43
   - A46
 - id: R19
   vendor: Google
   device: TPU v4i (inference)
   year: 2020
-  year_basis: assumed
+  year_basis: vendor slide table [A42]
   node: 7 nm
   power_w: 175
   power_basis: TDP from vendor paper
@@ -432,20 +450,22 @@ records:
   level: L0
   sources:
   - A41
+  - A42
 - id: R20
   vendor: Google
   device: TPU v4 (training)
-  year: 2021
-  year_basis: assumed
+  year: 2020
+  year_basis: production deployment 2020 [A43][A44]
   node: 7 nm
   power_w: 200
-  power_basis: typical (mean) chip power; TDP set higher and not established
+  power_basis: typical chip power about 200 W, TDP set higher [A45]; measured ASIC plus HBM power mean 170 W, max 192
+    W; TDP listed N.A. [A43]
   compute_die_area_mm2: 600
   area_basis: die < 600 mm2 (upper bound); flux is a lower bound of typical flux
   hbm_type: HBM
   hbm_stacks: null
   hbm_capacity_gb: null
-  cooling_shipped: liquid
+  cooling_shipped: liquid [A45][A46]
   heat_flux_w_per_cm2_computed: 33.3
   heat_flux_basis: 'computed: power_w / compute_die_area_mm2 x 100'
   level: L0
@@ -466,7 +486,7 @@ records:
   hbm_type: HBM
   hbm_stacks: null
   hbm_capacity_gb: 95 GiB usable of 96
-  cooling_shipped: liquid (secondary source)
+  cooling_shipped: not established in the sources read
   heat_flux_w_per_cm2_computed: null
   heat_flux_basis: 'not established: power or area not public'
   level: L0
@@ -485,7 +505,7 @@ records:
   hbm_type: HBM
   hbm_stacks: null
   hbm_capacity_gb: 32 GiB
-  cooling_shipped: air (secondary source)
+  cooling_shipped: not established in the sources read
   heat_flux_w_per_cm2_computed: null
   heat_flux_basis: 'not established: power or area not public'
   level: L0
@@ -498,8 +518,8 @@ records:
   year_basis: announced Apr 2025 [A48]
   node: not established
   power_w: null
-  power_basis: per-chip TDP not published; pod of 9216 chips 'nearly 10 MW' gives 1.09 kW per chip all-in (computed
-    upper bound)
+  power_basis: per-chip TDP not published; pod of 9216 chips 'nearly 10 MW' gives 1.09 kW per chip all-in (computed upper
+    bound)
   compute_die_area_mm2: null
   area_basis: not established
   hbm_type: HBM
@@ -524,7 +544,7 @@ records:
   area_basis: not established
   hbm_type: HBM
   hbm_stacks: null
-  hbm_capacity_gb: 32
+  hbm_capacity_gb: 32 [A51]
   cooling_shipped: not established
   heat_flux_w_per_cm2_computed: null
   heat_flux_basis: 'not established: power or area not public'
@@ -536,15 +556,15 @@ records:
   device: Trainium2
   year: 2024
   year_basis: assumed
-  node: TSMC 5 nm (disputed; one source says not published)
+  node: not established in the sources read
   power_w: 500
   power_basis: analyst estimate, about 500 W
   compute_die_area_mm2: null
   area_basis: two compute chiplets; area not established
   hbm_type: HBM3 (HBM3e parts run at HBM3 speed)
   hbm_stacks: 4
-  hbm_capacity_gb: 96 GiB
-  cooling_shipped: air (AWS statement that liquid is not required)
+  hbm_capacity_gb: 96 [A49]
+  cooling_shipped: air (AWS statement that liquid is not required, reported speech) [A53]
   heat_flux_w_per_cm2_computed: null
   heat_flux_basis: 'not established: power or area not public'
   level: L0
@@ -557,15 +577,15 @@ records:
   device: Trainium3
   year: 2025
   year_basis: assumed
-  node: 3 nm
+  node: 3 nm class (press) [A52]
   power_w: null
-  power_basis: secondary sources give about 750 W and about 1000 W; AWS has not confirmed
+  power_basis: not established; press table lists TDP as unknown [A52]
   compute_die_area_mm2: null
   area_basis: not established
   hbm_type: HBM3e
-  hbm_stacks: null
+  hbm_stacks: 4
   hbm_capacity_gb: 144
-  cooling_shipped: liquid and air SKUs reported; conflicting
+  cooling_shipped: not established; AWS said the next generation would need liquid (reported speech) [A53]
   heat_flux_w_per_cm2_computed: null
   heat_flux_basis: 'not established: power or area not public'
   level: L0
@@ -578,9 +598,8 @@ records:
   year: 2019
   year_basis: assumed
   node: TSMC 16 nm
-  power_w: 350
-  power_w_high: 400
-  power_basis: 350 W (press table) or 400 W (vendor conference slide)
+  power_w: 400
+  power_basis: 400 W OAM TDP, vendor conference slide [A55]; a 350 W press figure rests on unread A54 and is unverified
   compute_die_area_mm2: null
   area_basis: not established
   hbm_type: HBM2
@@ -611,13 +630,13 @@ records:
   heat_flux_basis: 'not established: power or area not public'
   level: L0
   sources:
-  - A54
   - A55
+  - A56
 - id: R29
   vendor: Intel
   device: Gaudi 3
   year: 2024
-  year_basis: announced Apr 2024 [A54]
+  year_basis: introduced 9 Apr 2024 [A73]
   node: TSMC 5 nm
   power_w: 900
   power_w_high: 1200
@@ -632,10 +651,10 @@ records:
   heat_flux_basis: 'not established: power or area not public'
   level: L0
   sources:
-  - A54
   - A55
   - A56
   - A57
+  - A73
 - id: R30
   vendor: Cerebras
   device: WSE-3 (CS-3)
@@ -643,13 +662,14 @@ records:
   year_basis: announced 13 Mar 2024 [A58]
   node: TSMC 5 nm
   power_w: 15000
-  power_basis: 'press report: about 15 kW at wafer level (about 23 kW per CS-3 system); not a vendor figure'
+  power_basis: 'press report: 15 kW TDP at wafer level, 23 kW per CS-3 system [A59]; vendor states CS-3 stays in the
+    predecessor''s power envelope [A58]'
   compute_die_area_mm2: 46225
-  area_basis: wafer-scale die, vendor value
+  area_basis: wafer-scale die, vendor chip page [A66]
   hbm_type: none (44 GB on-chip SRAM)
   hbm_stacks: 0
   hbm_capacity_gb: 0
-  cooling_shipped: liquid (built into CS-3)
+  cooling_shipped: liquid (built into CS-3) [A60]
   heat_flux_w_per_cm2_computed: 32.4
   heat_flux_basis: 'computed: power_w / compute_die_area_mm2 x 100'
   level: L0/L1
@@ -657,3 +677,104 @@ records:
   - A58
   - A59
   - A60
+  - A66
+- id: R31
+  vendor: NVIDIA
+  device: Tesla K20X
+  year: 2012
+  year_basis: board specification first issued Jul 2012 [A76]
+  node: 28 nm [A74]
+  power_w: 235
+  power_basis: vendor board power [A76]
+  compute_die_area_mm2: 551
+  area_basis: GK110 die, vendor white paper table [A74]
+  hbm_type: none (GDDR5)
+  hbm_stacks: 0
+  hbm_capacity_gb: 6 GB GDDR5 [A76]
+  cooling_shipped: air (passive server module) [A76]
+  heat_flux_w_per_cm2_computed: 42.6
+  heat_flux_basis: 'computed: power_w / compute_die_area_mm2 x 100'
+  level: L0
+  sources:
+  - A74
+  - A76
+- id: R32
+  vendor: NVIDIA
+  device: Tesla K80
+  year: 2014
+  year_basis: board specification revisions 2014 [A77]
+  node: 28 nm (GK210)
+  power_w: 300
+  power_basis: vendor maximum board power, two GPUs [A77]
+  compute_die_area_mm2: null
+  area_basis: two GK210 dies; area not in the sources read
+  hbm_type: none (GDDR5)
+  hbm_stacks: 0
+  hbm_capacity_gb: 24 GB GDDR5 (12 per GPU) [A77]
+  cooling_shipped: air (passive heat sink only) [A77]
+  heat_flux_w_per_cm2_computed: null
+  heat_flux_basis: 'not established: area not in the sources read'
+  level: L0
+  sources:
+  - A77
+- id: R33
+  vendor: Google
+  device: TPU v1 (inference)
+  year: 2015
+  year_basis: vendor slide table [A42]
+  node: 28 nm [A41]
+  power_w: 75
+  power_basis: TDP from vendor paper [A41]
+  compute_die_area_mm2: 330
+  area_basis: die < 330 mm2 (upper bound); flux is a lower bound [A41]
+  hbm_type: none (DDR3)
+  hbm_stacks: 0
+  hbm_capacity_gb: null
+  cooling_shipped: air (not established in the sources read)
+  heat_flux_w_per_cm2_computed: 22.7
+  heat_flux_basis: 'computed: power_w / compute_die_area_mm2 x 100'
+  level: L0
+  sources:
+  - A41
+  - A42
+- id: R34
+  vendor: NVIDIA
+  device: Tesla P100 (SXM2)
+  year: 2016
+  year_basis: datasheet 2016 [A75]
+  node: 16 nm FinFET [A74]
+  power_w: 300
+  power_basis: vendor max power, SXM2 [A75]; TDP 300 W [A74]
+  compute_die_area_mm2: 610
+  area_basis: GP100 die, vendor white paper table [A74]
+  hbm_type: HBM2
+  hbm_stacks: 4
+  hbm_capacity_gb: 16 [A75]
+  cooling_shipped: air (passive heat sink); assumed from form factor
+  heat_flux_w_per_cm2_computed: 49.2
+  heat_flux_basis: 'computed: power_w / compute_die_area_mm2 x 100'
+  level: L0
+  sources:
+  - A74
+  - A75
+- id: R35
+  vendor: Cerebras
+  device: WSE-3T (CS-4)
+  year: 2026
+  year_basis: press report of the CS-4 launch [A59]
+  node: TSMC 5 nm (as WSE-3) [A58]
+  power_w: 33000
+  power_basis: press estimate of wafer TDP, 33 kW (46 kW system estimate); not a vendor figure [A59]
+  compute_die_area_mm2: 46225
+  area_basis: wafer-scale die, vendor chip page [A66]
+  hbm_type: none (44 GB on-chip SRAM)
+  hbm_stacks: 0
+  hbm_capacity_gb: 0
+  cooling_shipped: liquid (assumed, as CS-3)
+  heat_flux_w_per_cm2_computed: 71.4
+  heat_flux_basis: 'computed: power_w / compute_die_area_mm2 x 100'
+  level: L0/L1
+  sources:
+  - A58
+  - A59
+  - A66

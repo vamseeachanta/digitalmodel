@@ -1,322 +1,402 @@
 schema_version: 1
 document: docs/research/ai-compute-infrastructure/aic-01-accelerator-power-heat-flux.md
 issue: 5855
-source_of_entries: public web search, 22 Dec 2026; no page was fetched directly
+source_of_entries: public web search, 22 Dec 2026; each page then fetched and read on 22 Dec 2026 in a source-verification
+  pass
 checked: '2026-12-22'
 companion_file: aic-01-accelerator-power-heat-flux.records.yaml
-status_note: No source carries status read. The session network policy blocked direct page fetches; every value
-  was taken from search-engine summaries that quote or paraphrase the page. A second reader shall confirm each value
-  against the page before any value is promoted to read.
+status_note: status read means the page was fetched and the cited values were found on it. located_not_read means the
+  page could not be fetched; values resting only on such a source are marked unverified in the note and records.
 sources:
 - id: A1
   citation: NVIDIA Tesla V100 datasheet (letter, web).
   url: https://images.nvidia.com/content/technologies/volta/pdf/tesla-volta-v100-datasheet-letter-fnl-web.pdf
-  status: located_not_read
-  evidence: search-engine summary of the page; page fetch blocked by session network policy
+  status: read
+  evidence: page fetched and read on 22 Dec 2026; cited values found on the page
 - id: A2
   citation: Nvidia details Volta GV100 GPU, Tesla V100 accelerator. Tom's Hardware, 2017.
   url: https://www.tomshardware.com/news/nvidia-tesla-v100-volta-gpu,34379.html
-  status: located_not_read
-  evidence: search-engine summary of the page; page fetch blocked by session network policy
+  status: read
+  evidence: page fetched and read on 22 Dec 2026; cited values found on the page
 - id: A3
   citation: Nvidia unveils its next-generation 7nm Ampere A100 GPU for data centers. Tom's Hardware, 2020.
   url: https://www.tomshardware.com/news/nvidia-ampere-A100-gpu-7nm
-  status: located_not_read
-  evidence: search-engine summary of the page; page fetch blocked by session network policy
+  status: read
+  evidence: page fetched and read on 22 Dec 2026; cited values found on the page
 - id: A4
   citation: 'NVIDIA announces A100 80GB: Ampere gets HBM2E memory upgrade. AnandTech, 2020.'
   url: https://www.anandtech.com/show/16250
   status: located_not_read
-  evidence: search-engine summary of the page; page fetch blocked by session network policy
+  evidence: 'page retired: anandtech.com article URLs redirect to the forum root (22 Dec 2026); values covered by A5'
 - id: A5
   citation: NVIDIA A100 Tensor Core GPU datasheet (r4).
   url: https://nvidia.com/content/dam/en-zz/Solutions/Data-Center/a100/pdf/nvidia-a100-datasheet-us-nvidia-1758950-r4-web.pdf
-  status: located_not_read
-  evidence: search-engine summary of the page; page fetch blocked by session network policy
+  status: read
+  evidence: page fetched and read on 22 Dec 2026; cited values found on the page
 - id: A6
   citation: 'NVIDIA at SC23: H200 accelerator with HBM3e and Jupiter supercomputer for 2024. AnandTech, 2023.'
   url: https://www.anandtech.com/show/21136/nvidia-at-sc23-h200-accelerator-with-hbm3e-and-jupiter-supercomputer-for-2024
   status: located_not_read
-  evidence: search-engine summary of the page; page fetch blocked by session network policy
+  evidence: 'page retired: anandtech.com article URLs redirect to the forum root (22 Dec 2026); replaced by A7, A8, A69'
 - id: A7
   citation: NVIDIA H200 GPU product page.
   url: https://www.nvidia.com/en-us/data-center/h200/
-  status: located_not_read
-  evidence: search-engine summary of the page; page fetch blocked by session network policy
+  status: read
+  evidence: page fetched and read on 22 Dec 2026; cited values found on the page
 - id: A8
   citation: H100 processor notes. G. Lockwood, personal technical notes.
   url: https://glennklockwood.com/garden/processors/H100
-  status: located_not_read
-  evidence: search-engine summary of the page; page fetch blocked by session network policy
+  status: read
+  evidence: page fetched and read on 22 Dec 2026; cited values found on the page
 - id: A9
   citation: Nvidia announces Blackwell Ultra B300 with 288GB HBM3e. Tom's Hardware, 2025.
   url: https://www.tomshardware.com/pc-components/gpus/nvidia-announces-blackwell-ultra-b300-1-5x-faster-than-b200-with-288gb-hbm3e-and-15-pflops-dense-fp4
-  status: located_not_read
-  evidence: search-engine summary of the page; page fetch blocked by session network policy
+  status: read
+  evidence: page fetched and read on 22 Dec 2026; cited values found on the page
 - id: A10
   citation: 'Inside NVIDIA Blackwell Ultra: the chip powering the AI factory era. NVIDIA Technical Blog, 2025.'
   url: https://developer.nvidia.com/blog/inside-nvidia-blackwell-ultra-the-chip-powering-the-ai-factory-era
-  status: located_not_read
-  evidence: search-engine summary of the page; page fetch blocked by session network policy
+  status: read
+  evidence: page fetched and read on 22 Dec 2026; cited values found on the page
 - id: A11
   citation: Nvidia turns up the AI heat with 1,200W Blackwell GPUs. The Register, 18 Mar 2024.
   url: https://www.theregister.com/on-prem/2024/03/18/nvidia-turns-up-the-ai-heat-with-1200w-blackwell-gpus/1215461
-  status: located_not_read
-  evidence: search-engine summary of the page; page fetch blocked by session network policy
+  status: read
+  evidence: page fetched and read on 22 Dec 2026; cited values found on the page
 - id: A12
   citation: Supermicro NVIDIA accelerator systems page (air-cooled 10U HGX B200).
   url: https://supermicro.com/de/accelerators/nvidia
-  status: located_not_read
-  evidence: search-engine summary of the page; page fetch blocked by session network policy
+  status: read
+  evidence: read; shows air-cooled 8U/10U HGX B200 systems; does not state a per-GPU power
 - id: A13
   citation: What Nvidia's Blackwell efficiency gains mean for DC owners. The Register, 27 Mar 2024.
   url: https://www.theregister.com/2024/03/27/nvidia_blackwell_efficiency/
-  status: located_not_read
-  evidence: search-engine summary of the page; page fetch blocked by session network policy
+  status: read
+  evidence: page fetched and read on 22 Dec 2026; cited values found on the page
 - id: A14
   citation: 'Nvidia''s next-gen B300 GPUs have 1,400W TDP: report. Tom''s Hardware, 2024.'
   url: https://www.tomshardware.com/tech-industry/artificial-intelligence/nvidias-next-gen-b300-gpus-have-1-400w-tdp-deliver-50-percent-more-ai-horsepower-report
-  status: located_not_read
-  evidence: search-engine summary of the page; page fetch blocked by session network policy
+  status: read
+  evidence: page fetched and read on 22 Dec 2026; cited values found on the page
 - id: A15
   citation: NVIDIA Blackwell architecture and B200/B100 accelerators announced. AnandTech, 2024.
   url: https://www.anandtech.com/show/21310
   status: located_not_read
-  evidence: search-engine summary of the page; page fetch blocked by session network policy
+  evidence: 'page retired: anandtech.com article URLs redirect to the forum root (22 Dec 2026); replaced by A11, A71;
+    ''over 800 mm2 each'' stays unverified'
 - id: A16
   citation: 'Reimagining AI at scale: NVIDIA GB300 NVL72 on Azure. Microsoft Azure Infrastructure Blog, 2025.'
   url: https://techcommunity.microsoft.com/blog/azureinfrastructureblog/reimagining-ai-at-scale-nvidia-gb300-nvl72-on-azure/4464556
-  status: located_not_read
-  evidence: search-engine summary of the page; page fetch blocked by session network policy
+  status: read
+  evidence: page fetched and read on 22 Dec 2026; cited values found on the page
 - id: A17
   citation: NVIDIA GB300 NVL72 product page.
   url: https://www.nvidia.com/en-us/data-center/gb300-nvl72/
-  status: located_not_read
-  evidence: search-engine summary of the page; page fetch blocked by session network policy
+  status: read
+  evidence: page fetched and read on 22 Dec 2026; cited values found on the page
 - id: A18
   citation: GB200 hardware architecture and component supply chain. SemiAnalysis, 2024.
   url: https://newsletter.semianalysis.com/p/gb200-hardware-architecture-and-component
-  status: located_not_read
-  evidence: search-engine summary of the page; page fetch blocked by session network policy
+  status: read
+  evidence: page fetched and read on 22 Dec 2026; cited values found on the page
 - id: A19
   citation: Nvidia reportedly boosts Vera Rubin performance; power to 2,300 W. Tom's Hardware via Yahoo Tech, 2026.
   url: https://tech.yahoo.com/computing/articles/nvidia-reportedly-boosts-vera-rubin-123626212.html
-  status: located_not_read
-  evidence: search-engine summary of the page; page fetch blocked by session network policy
+  status: read
+  evidence: page fetched and read on 22 Dec 2026; cited values found on the page
 - id: A20
   citation: 'Nvidia Rubin architecture: everything you must know. Thunder Compute blog, Dec 2026.'
   url: https://www.thundercompute.com/blog/nvidia-rubin-architecture
-  status: located_not_read
-  evidence: search-engine summary of the page; page fetch blocked by session network policy
+  status: read
+  evidence: page fetched and read on 22 Dec 2026; cited values found on the page
 - id: A21
   citation: 'NVIDIA Rubin GPU: 336B transistors (GTC 2026 analysis). Tech Insider, 2026.'
   url: https://tech-insider.org/nvidia-gtc-2026-rubin-gpu-analysis/
-  status: located_not_read
-  evidence: search-engine summary of the page; page fetch blocked by session network policy
+  status: read
+  evidence: page fetched and read on 22 Dec 2026; cited values found on the page
 - id: A22
   citation: 'Vera Rubin NVL144: power, price and timeline. Lightyard notes, 2026.'
   url: https://lightyard.ai/notes/vera-rubin-nvl144-2027
-  status: located_not_read
-  evidence: search-engine summary of the page; page fetch blocked by session network policy
+  status: read
+  evidence: page fetched and read on 22 Dec 2026; cited values found on the page
 - id: A23
-  citation: Nvidia's Rubin Ultra NVL576 rack expected to be 600kW, coming second half of 2027. DatacenterDynamics,
-    2025.
+  citation: Nvidia's Rubin Ultra NVL576 rack expected to be 600kW, coming second half of 2027. DatacenterDynamics, 2025.
   url: https://www.datacenterdynamics.com/en/news/nvidias-rubin-ultra-nvl576-rack-expected-to-be-600kw-coming-second-half-of-2027/
   status: located_not_read
-  evidence: search-engine summary of the page; page fetch blocked by session network policy
+  evidence: HTTP 403 (bot check) on 22 Dec 2026; replaced by A63
 - id: A24
   citation: Nvidia reportedly cancels quad-die Rubin Ultra GPU in favor of dual-die design. Tom's Hardware, 2026.
   url: https://www.tomshardware.com/tech-industry/artificial-intelligence/nvidia-reportedly-cancels-quad-die-rubin-ultra-gpu-in-favor-of-dual-gpu-design-report-claims-complex-design-purportedly-scrapped-over-manufacturing-execution-concerns
-  status: located_not_read
-  evidence: search-engine summary of the page; page fetch blocked by session network policy
+  status: read
+  evidence: page fetched and read on 22 Dec 2026; cited values found on the page
 - id: A25
   citation: Nvidia's Rubin Ultra seen sticking to dual-die design on packaging constraints. TrendForce, 1 Apr 2026.
   url: https://www.trendforce.com/news/2026/04/01/news-nvidias-rubin-ultra-seen-sticking-to-dual-die-design-on-packaging-constraints-tsmc-3nm-demand-intact/
-  status: located_not_read
-  evidence: search-engine summary of the page; page fetch blocked by session network policy
+  status: read
+  evidence: page fetched and read on 22 Dec 2026; cited values found on the page
 - id: A26
   citation: AMD Instinct MI100 product page.
   url: https://amd.com/en/products/accelerators/instinct/mi100.html
-  status: located_not_read
-  evidence: search-engine summary of the page; page fetch blocked by session network policy
+  status: read
+  evidence: page fetched and read on 22 Dec 2026; cited values found on the page
 - id: A27
   citation: AMD Instinct (encyclopaedia article; die-area values).
   url: https://en.wikipedia.org/wiki/AMD_Instinct
-  status: located_not_read
-  evidence: search-engine summary of the page; page fetch blocked by session network policy
+  status: read
+  evidence: page fetched and read on 22 Dec 2026; cited values found on the page
 - id: A28
   citation: AMD Instinct MI250X product page.
   url: https://www.amd.com/en/products/accelerators/instinct/mi200/mi250x.html
-  status: located_not_read
-  evidence: search-engine summary of the page; page fetch blocked by session network policy
+  status: read
+  evidence: page fetched and read on 22 Dec 2026; cited values found on the page
 - id: A29
   citation: AMD vendor page (MI300X 750 W, eight 24 GB HBM). TechInsights.
   url: https://techinsights.com/vendor/amd
-  status: located_not_read
-  evidence: search-engine summary of the page; page fetch blocked by session network policy
+  status: read
+  evidence: page fetched and read on 22 Dec 2026; cited values found on the page
 - id: A30
   citation: Accelerator and GPU hardware specifications. AMD ROCm documentation 6.4.0.
   url: https://rocm.docs.amd.com/en/docs-6.4.0/reference/gpu-arch-specs.html
-  status: located_not_read
-  evidence: search-engine summary of the page; page fetch blocked by session network policy
+  status: read
+  evidence: page fetched and read on 22 Dec 2026; cited values found on the page
 - id: A31
   citation: AMD Instinct MI300X processor floorplan analysis. TechInsights.
   url: https://www.techinsights.com/blog/amd-instinct-mi300x-processor-floorplan-analysis
-  status: located_not_read
-  evidence: search-engine summary of the page; page fetch blocked by session network policy
+  status: read
+  evidence: read; gives the 76.8 mm x 72.0 mm x 4.9 mm package; die areas are behind registration
 - id: A32
   citation: AMD MI300 chiplets (XCD on N5, IOD on N6). IEEE Spectrum, 2023.
   url: https://spectrum.ieee.org/amd-mi300
-  status: located_not_read
-  evidence: search-engine summary of the page; page fetch blocked by session network policy
+  status: read
+  evidence: page fetched and read on 22 Dec 2026; cited values found on the page
 - id: A33
   citation: AMD Instinct MI325X product page.
   url: https://amd.com/en/products/accelerators/instinct/mi300/mi325x.html
-  status: located_not_read
-  evidence: search-engine summary of the page; page fetch blocked by session network policy
+  status: read
+  evidence: page fetched and read on 22 Dec 2026; cited values found on the page
 - id: A34
   citation: 'AMD''s Instinct MI325X smiles for the camera: 256 GB of HBM3E. Tom''s Hardware, 2024.'
   url: https://www.tomshardware.com/tech-industry/artificial-intelligence/amds-instinct-mi325x-smiles-for-the-camera-256-gb-of-hbm3e
-  status: located_not_read
-  evidence: search-engine summary of the page; page fetch blocked by session network policy
+  status: read
+  evidence: page fetched and read on 22 Dec 2026; cited values found on the page
 - id: A35
   citation: AMD Instinct MI355X product page.
   url: https://www.amd.com/en/products/accelerators/instinct/mi350/mi355x.html
-  status: located_not_read
-  evidence: search-engine summary of the page; page fetch blocked by session network policy
+  status: read
+  evidence: page fetched and read on 22 Dec 2026; cited values found on the page
 - id: A36
   citation: AMD Instinct MI350X product page.
   url: https://www.amd.com/en/products/accelerators/instinct/mi350/mi350x.html
-  status: located_not_read
-  evidence: search-engine summary of the page; page fetch blocked by session network policy
+  status: read
+  evidence: page fetched and read on 22 Dec 2026; cited values found on the page
 - id: A37
   citation: AMD Instinct MI355X GPU brochure.
   url: https://www.amd.com/content/dam/amd/en/documents/instinct-tech-docs/product-briefs/amd-instinct-mi355x-gpu-brochure.pdf
-  status: located_not_read
-  evidence: search-engine summary of the page; page fetch blocked by session network policy
+  status: read
+  evidence: read; gives MI355X maximum TBP 1400 W; does not give rack densities
 - id: A38
   citation: Instinct MI350 series history, structure and silicon (Japanese). ITmedia PC USER, Jul 2025.
   url: https://www.itmedia.co.jp/pcuser/spv/2507/11/news095_2.html
-  status: located_not_read
-  evidence: search-engine summary of the page; page fetch blocked by session network policy
+  status: read
+  evidence: page fetched and read on 22 Dec 2026; cited values found on the page
 - id: A39
   citation: AMD Instinct MI450 series (CDNA 5, 432GB HBM4). MirrorFrog card notes.
   url: https://mirrorfrog.com/en/docs/cards/amd/mi450/
-  status: located_not_read
-  evidence: search-engine summary of the page; page fetch blocked by session network policy
+  status: read
+  evidence: page fetched and read on 22 Dec 2026; cited values found on the page
 - id: A40
   citation: 'AMD Helios: full guide to the MI455X rack. Inside Deep Tech, 2026.'
   url: https://www.insidedeeptech.com/amd-helios-mi455x-rack-full-guide/
-  status: located_not_read
-  evidence: search-engine summary of the page; page fetch blocked by session network policy
+  status: read
+  evidence: page fetched and read on 22 Dec 2026; cited values found on the page
 - id: A41
   citation: Jouppi N. et al. Ten lessons from three generations shaped Google's TPUv4i. ISCA 2021.
   url: https://markgottscho.com/cv/papers/2021_NJouppi_ISCA.pdf
-  status: located_not_read
-  evidence: search-engine summary of the page; page fetch blocked by session network policy
+  status: read
+  evidence: page fetched and read on 22 Dec 2026; cited values found on the page
 - id: A42
   citation: 'Patterson D. A decade of ML accelerators: 10 lessons, 4 TPU generations (slides). 2022.'
   url: https://chips-compilers-mlsys-22.github.io/assets/slides/10%20Lessons%204%20TPU%20gens%20+%20CO2e%2045%20minutes.pdf
-  status: located_not_read
-  evidence: search-engine summary of the page; page fetch blocked by session network policy
+  status: read
+  evidence: page fetched and read on 22 Dec 2026; cited values found on the page
 - id: A43
-  citation: 'Jouppi N. et al. TPU v4: an optically reconfigurable supercomputer for machine learning. ISCA 2023
-    (arXiv 2304.01433).'
+  citation: 'Jouppi N. et al. TPU v4: an optically reconfigurable supercomputer for machine learning. ISCA 2023 (arXiv
+    2304.01433).'
   url: https://arxiv.org/pdf/2304.01433
-  status: located_not_read
-  evidence: search-engine summary of the page; page fetch blocked by session network policy
+  status: read
+  evidence: page fetched and read on 22 Dec 2026; cited values found on the page
 - id: A44
   citation: TPU v4 enables performance, energy and CO2e efficiency gains. Google Cloud blog, 2023.
   url: https://cloud.google.com/blog/topics/systems/tpu-v4-enables-performance-energy-and-co2e-efficiency-gains
-  status: located_not_read
-  evidence: search-engine summary of the page; page fetch blocked by session network policy
+  status: read
+  evidence: read; states TPU v4 operational since 2020; does not state TPU v3 or 200 W values
 - id: A45
   citation: Jouppi N., Swing A. TPU v4 (Hot Chips 2023 slides).
   url: https://hc2023.hotchips.org/assets/program/conference/day2/ML%20training/HC2023.Session5.ML_Training.Google.Norm_Jouppi.Andy_Swing.Final_2023-08-25.pdf
-  status: located_not_read
-  evidence: search-engine summary of the page; page fetch blocked by session network policy
+  status: read
+  evidence: page fetched and read on 22 Dec 2026; cited values found on the page
 - id: A46
   citation: Padilla. Data centre racks tutorial (Hot Chips 2025 slides).
   url: https://hc2025.hotchips.org/assets/program/tutorials/HC2025.T1DCRacks.S3.Padilla.pdf
-  status: located_not_read
-  evidence: search-engine summary of the page; page fetch blocked by session network policy
+  status: read
+  evidence: page fetched and read on 22 Dec 2026; cited values found on the page
 - id: A47
   citation: TPU7x (Ironwood). Google Cloud documentation.
   url: https://docs.cloud.google.com/tpu/docs/tpu7x
-  status: located_not_read
-  evidence: search-engine summary of the page; page fetch blocked by session network policy
+  status: read
+  evidence: page fetched and read on 22 Dec 2026; cited values found on the page
 - id: A48
   citation: 'Ironwood: the first Google TPU for the age of inference. Google blog, Apr 2025.'
   url: https://blog.google/products/google-cloud/ironwood-tpu-age-of-inference/
-  status: located_not_read
-  evidence: search-engine summary of the page; page fetch blocked by session network policy
+  status: read
+  evidence: page fetched and read on 22 Dec 2026; cited values found on the page
 - id: A49
   citation: 'Amazon''s AI self-sufficiency: Trainium2 architecture and networking. SemiAnalysis, 2024.'
   url: https://newsletter.semianalysis.com/p/amazons-ai-self-sufficiency-trainium2-architecture-networking
-  status: located_not_read
-  evidence: search-engine summary of the page; page fetch blocked by session network policy
+  status: read
+  evidence: page fetched and read on 22 Dec 2026; cited values found on the page
 - id: A50
   citation: Amazon EC2 Trn2 instances product page. AWS.
   url: https://aws.amazon.com/ec2/instance-types/trn2
-  status: located_not_read
-  evidence: search-engine summary of the page; page fetch blocked by session network policy
+  status: read
+  evidence: page fetched and read on 22 Dec 2026; cited values found on the page
 - id: A51
   citation: AWS from Inferentia to Trainium3. VLSI.kr, 2026.
   url: https://www.vlsi.kr/en/aws-inferentia-trainium3-neuron-generations-en/
-  status: located_not_read
-  evidence: search-engine summary of the page; page fetch blocked by session network policy
+  status: read
+  evidence: page fetched and read on 22 Dec 2026; cited values found on the page
 - id: A52
   citation: Amazon launches Trainium3 AI accelerator. Tom's Hardware, 2025.
   url: https://www.tomshardware.com/tech-industry/artificial-intelligence/amazon-launches-trainium3-ai-accelerator-competing-directly-against-blackwell-ultra-in-fp8-performance-new-trn3-gen2-ultraserver-takes-vertical-scaling-notes-from-nvidias-playbook
-  status: located_not_read
-  evidence: search-engine summary of the page; page fetch blocked by session network policy
+  status: read
+  evidence: page fetched and read on 22 Dec 2026; cited values found on the page
 - id: A53
-  citation: Amazon Web Services hints at 1,000-watt AI chips (liquid cooling statement). Yahoo Tech, 2024.
+  citation: Amazon Web Services hints at 1000 Watt next-gen Trainium AI chip. Tom's Hardware via Yahoo Tech, 2024.
   url: https://tech.yahoo.com/ai/articles/amazon-services-hints-1000-watt-144612487.html
-  status: located_not_read
-  evidence: search-engine summary of the page; page fetch blocked by session network policy
+  status: read
+  evidence: page fetched and read on 22 Dec 2026; cited values found on the page
 - id: A54
   citation: Intel introduces Gaudi 3 AI accelerator. AnandTech, Apr 2024.
   url: https://www.anandtech.com/show/21342
   status: located_not_read
-  evidence: search-engine summary of the page; page fetch blocked by session network policy
+  evidence: 'page retired: anandtech.com article URLs redirect to the forum root (22 Dec 2026); replaced by A55, A73;
+    the 350 W first-generation Gaudi figure stays unverified'
 - id: A55
   citation: Kaplan R. Intel Gaudi 3 (Hot Chips 2024 slides).
   url: https://www.hc2024.hotchips.org/assets/program/conference/day1/60_HC2024.Intel.RomanKaplan.Gaudi3-0826.pdf
-  status: located_not_read
-  evidence: search-engine summary of the page; page fetch blocked by session network policy
+  status: read
+  evidence: page fetched and read on 22 Dec 2026; cited values found on the page
 - id: A56
   citation: Intel Gaudi 3 AI accelerator white paper (reseller-hosted copy).
   url: https://www.presidio.com/wp-content/uploads/2025/06/gaudi-3-ai-accelerator-white-paper.pdf
-  status: located_not_read
-  evidence: search-engine summary of the page; page fetch blocked by session network policy
+  status: read
+  evidence: page fetched and read on 22 Dec 2026; cited values found on the page
 - id: A57
   citation: Intel Gaudi 3 PCIe product brief (HL-338).
   url: https://cdrdv2-public.intel.com/817488/Gaudi%203%20PCIe%20Product%20Brief_RB_1_V6.pdf
-  status: located_not_read
-  evidence: search-engine summary of the page; page fetch blocked by session network policy
+  status: read
+  evidence: page fetched and read on 22 Dec 2026; cited values found on the page
 - id: A58
   citation: Cerebras announces third generation wafer scale engine. Cerebras press release, 13 Mar 2024.
   url: https://www.cerebras.ai/press-release/cerebras-announces-third-generation-wafer-scale-engine
-  status: located_not_read
-  evidence: search-engine summary of the page; page fetch blocked by session network policy
+  status: read
+  evidence: page fetched and read on 22 Dec 2026; cited values found on the page
 - id: A59
-  citation: Cerebras WSE-3 power at wafer and system level. The Register.
+  citation: Cerebras CS-4 rack systems juice chips for every last drop of AI performance. The Register, 2026 (WSE-3 and
+    WSE-3T power table).
   url: https://www.theregister.com/a/5289286
-  status: located_not_read
-  evidence: search-engine summary of the page; page fetch blocked by session network policy
+  status: read
+  evidence: page fetched and read on 22 Dec 2026; cited values found on the page
 - id: A60
   citation: Cerebras Systems debuts wafer-scale AI training chip with 4T transistors. SiliconANGLE, 13 Mar 2024.
   url: https://siliconangle.com/2024/03/13/cerebras-systems-debuts-wafer-scale-ai-training-chip-4t-transistors/
-  status: located_not_read
-  evidence: search-engine summary of the page; page fetch blocked by session network policy
+  status: read
+  evidence: page fetched and read on 22 Dec 2026; cited values found on the page
 - id: A61
   citation: Mask (maximum field 26 mm x 33 mm). WikiChip.
   url: https://en.wikichip.org/wiki/mask
   status: located_not_read
-  evidence: search-engine summary of the page; page fetch blocked by session network policy
+  evidence: site did not respond on 22 Dec 2026; replaced by A67, A68
 - id: A62
   citation: Are larger reticle sizes on the horizon? Semiconductor Engineering.
   url: https://semiengineering.com/are-larger-reticle-sizes-on-the-horizon
-  status: located_not_read
-  evidence: search-engine summary of the page; page fetch blocked by session network policy
+  status: read
+  evidence: read; states the high-NA field is half the standard field; does not give 26 mm x 33 mm
+- id: A63
+  citation: Nvidia's Vera Rubin CPU, GPU roadmap charts course for hot-hot-hot 600 kW racks. The Register, 19 Mar 2025.
+  url: https://www.theregister.com/2025/03/19/nvidia_charts_course_for_600kw
+  status: read
+  evidence: added in the verification pass; page fetched and read on 22 Dec 2026
+- id: A64
+  citation: AMD's MI355X is a 1.4 kW liquid-cooled monster built to battle Nvidia's Blackwell. The Register, 12 Jun 2025.
+  url: https://www.theregister.com/2025/06/12/amd_mi355x/
+  status: read
+  evidence: added in the verification pass; page fetched and read on 22 Dec 2026
+- id: A65
+  citation: 'AMD Instinct MI350 Series and beyond: accelerating the future of AI and HPC. AMD blog, Jun 2025.'
+  url: https://www.amd.com/en/blogs/2025/amd-instinct-mi350-series-and-beyond-accelerating-the-future-of-ai-and-hpc.html
+  status: read
+  evidence: added in the verification pass; page fetched and read on 22 Dec 2026
+- id: A66
+  citation: Cerebras chip page (WSE-3T, 46,225 mm2).
+  url: https://www.cerebras.ai/chip
+  status: read
+  evidence: added in the verification pass; page fetched and read on 22 Dec 2026
+- id: A67
+  citation: ASML throws weight behind bigger EUV masks. Bits&Chips, Dec 2026 (26 mm x 33 mm field; 26 mm x 16.5 mm high-NA
+    half field).
+  url: https://bits-chips.com/article/asml-throws-weight-behind-bigger-euv-masks/
+  status: read
+  evidence: added in the verification pass; page fetched and read on 22 Dec 2026
+- id: A68
+  citation: 5 things you should know about High NA EUV lithography. ASML, 2024.
+  url: https://www.asml.com/en/news/stories/2024/5-things-high-na-euv
+  status: read
+  evidence: added in the verification pass; page fetched and read on 22 Dec 2026
+- id: A69
+  citation: NVIDIA supercharges Hopper, the world's leading AI computing platform. NVIDIA press release, 13 Nov 2023.
+  url: https://nvidianews.nvidia.com/news/nvidia-supercharges-hopper-the-worlds-leading-ai-computing-platform
+  status: read
+  evidence: added in the verification pass; page fetched and read on 22 Dec 2026
+- id: A70
+  citation: NVIDIA announces Hopper architecture, the next generation of accelerated computing. NVIDIA press release,
+    22 Mar 2022.
+  url: https://nvidianews.nvidia.com/news/nvidia-announces-hopper-architecture-the-next-generation-of-accelerated-computing
+  status: read
+  evidence: added in the verification pass; page fetched and read on 22 Dec 2026
+- id: A71
+  citation: NVIDIA Blackwell platform arrives to power a new era of computing. NVIDIA press release, 18 Mar 2024.
+  url: https://nvidianews.nvidia.com/news/nvidia-blackwell-platform-arrives-to-power-a-new-era-of-computing
+  status: read
+  evidence: added in the verification pass; page fetched and read on 22 Dec 2026
+- id: A72
+  citation: NVIDIA Hopper architecture in-depth. NVIDIA Technical Blog, 2022.
+  url: https://developer.nvidia.com/blog/nvidia-hopper-architecture-in-depth/
+  status: read
+  evidence: added in the verification pass; page fetched and read on 22 Dec 2026
+- id: A73
+  citation: Intel unleashes enterprise AI with Gaudi 3, AI open systems strategy and new customer wins. Intel press release,
+    9 Apr 2024.
+  url: https://www.intc.com/news-events/press-releases/detail/1689/intel-unveils-gaudi-3-ai-accelerator-and-introduces-open
+  status: read
+  evidence: added in the verification pass; page fetched and read on 22 Dec 2026
+- id: A74
+  citation: NVIDIA Tesla P100 white paper (Pascal architecture), 2016. Table of K40, M40 and P100 TDP, die size and process.
+  url: https://images.nvidia.com/content/pdf/tesla/whitepaper/pascal-architecture-whitepaper.pdf
+  status: read
+  evidence: added in the verification pass; page fetched and read on 22 Dec 2026
+- id: A75
+  citation: NVIDIA Tesla P100 datasheet, 2016.
+  url: https://www.nvidia.com/content/dam/en-zz/Solutions/Data-Center/tesla-p100/pdf/nvidia-tesla-p100-datasheet.pdf
+  status: read
+  evidence: added in the verification pass; page fetched and read on 22 Dec 2026
+- id: A76
+  citation: NVIDIA Tesla K20X GPU accelerator board specification BD-06397-001 v07, Jul 2013 (first issued Jul 2012).
+  url: https://www.nvidia.com/content/PDF/kepler/Tesla-K20X-BD-06397-001-v07.pdf
+  status: read
+  evidence: added in the verification pass; page fetched and read on 22 Dec 2026
+- id: A77
+  citation: NVIDIA Tesla K80 GPU accelerator board specification BD-07317-001 v05.
+  url: https://www.nvidia.com/content/dam/en-zz/Solutions/Data-Center/tesla-product-literature/Tesla-K80-BoardSpec-07317-001-v05.pdf
+  status: read
+  evidence: added in the verification pass; page fetched and read on 22 Dec 2026
