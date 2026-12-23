@@ -24,11 +24,7 @@ _spec.loader.exec_module(run)
 CASES = run.load_cases()
 
 # Case id -> issue for a known discrepancy (do not change the module here).
-KNOWN_GAPS = {
-    "plate-combined-compression-shear": "#5788 shear Johnson-Ostenfeld uses fy, not fy/sqrt(3)",
-    "girder-web-shear-stress-thick": "#5788 shear Johnson-Ostenfeld uses fy, not fy/sqrt(3)",
-    "girder-web-frame-shear-check": "#5788 shear Johnson-Ostenfeld uses fy, not fy/sqrt(3)",
-}
+KNOWN_GAPS: dict[str, str] = {}  # #5788 cases fixed by #5799
 
 SOURCE_TYPES = {"textbook", "standard_worked_example", "hand_calculation"}
 

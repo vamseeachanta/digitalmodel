@@ -28,6 +28,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 from digitalmodel.viv_lock_in_bands import (  # noqa: F401  (re-exported names)
     CF_LOCK_IN_VR_HIGH_MASS_RATIO,
     CF_LOCK_IN_VR_LOW_MASS_RATIO,
+    IL_LOCK_IN_KS_MAX,
     IL_LOCK_IN_VR,
 )
 
@@ -197,7 +198,8 @@ class VIVScreeningInput(BaseModel):
 
         Vr = V / (fn * D)
         Cross-flow lock-in: 3 < Vr < 16 for risers and pipelines (``lock_in_vr_range``).
-        In-line lock-in typically: 1 < Vr < 3.5.
+        In-line lock-in, steady current: 1.0 <= Vr <= 4.5 with Ks <= 1.8
+        (DNV-RP-C205, October 2010, Sec. 9.6.3.2, p. 94; ``IL_LOCK_IN_VR``).
 
         Args:
             natural_freq: Natural frequency of the structure (Hz).
@@ -210,7 +212,10 @@ class VIVScreeningInput(BaseModel):
         _finite_argument("reduced_velocity", vr)
 
         cf_lock_in = self.current_speed > 0 and self.lock_in_vr_range[0] <= vr <= self.lock_in_vr_range[1]
-        il_lock_in = IL_LOCK_IN_VR[0] <= vr <= IL_LOCK_IN_VR[1]
+        il_lock_in = (
+            IL_LOCK_IN_VR[0] <= vr <= IL_LOCK_IN_VR[1]
+            and self.stability_parameter <= IL_LOCK_IN_KS_MAX
+        )
 
         shedding = self.shedding_details
         result = {

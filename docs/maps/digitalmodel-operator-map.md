@@ -13,10 +13,10 @@ of duplicating its detailed issue history.
 
 ## OrcaFlex execution and model qualification
 
-Follow the [ecosystem methodology and execution runbook](https://github.com/vamseeachanta/workspace-hub/blob/chore/orcaflex-execution-plan/docs/solver/orcaflex-execution-runbook.html)
-and the [qualified model-family strategy](https://github.com/vamseeachanta/workspace-hub/blob/chore/orcaflex-execution-plan/docs/reports/2026-09-09-orcaflex-fea-strategy.html).
-These links intentionally target the reviewed documentation branch while its PR is
-draft; switch them to the merged revision when it lands. The runbook distinguishes
+The ecosystem methodology and execution runbook (`orcaflex-execution-runbook.html`)
+and the qualified model-family strategy (`2026-09-09-orcaflex-fea-strategy.html`)
+were kept in workspace-hub, which is no longer public; they are named here as
+references without a link. The runbook distinguishes
 implemented capability from planned deployment controls.
 
 The first repair is tracked by [the batch reliability plan](../plans/2026-09-09-issue-2051-batch-reliability.md)
@@ -24,7 +24,7 @@ for [#1564](https://github.com/vamseeachanta/digitalmodel/issues/1564) and
 [#2051](https://github.com/vamseeachanta/digitalmodel/issues/2051). Keep schema validity,
 native load/run proof, numerical qualification and engineering approval separate.
 Resolve issues using their full repository-qualified URL; solver code remains here,
-licensed execution transport outside this repo, and cross-repository deployment in workspace-hub.
+licensed execution transport outside this repo, and cross-repository deployment in the fleet operations repository.
 
 ### Generic turret-moored FPSO readiness
 
@@ -143,6 +143,7 @@ PYTHONPATH=src python -m pytest tests/solvers/orcaflex/modular_generator/test_c0
 | `vessel_seakeeping` | `src/digitalmodel/vessel_seakeeping/` | `tests/` | `docs/domains/README.md` | Vessel seakeeping response and operability analysis | hydrodynamics standards |
 | `vessel_stability_screening` | `src/digitalmodel/vessel_stability_screening/` | `tests/naval_architecture/test_vessel_stability_screening.py` | `docs/domains/ship-design/vessel-stability-screening.md` | Intact + damage stability screening: hydrostatic-table loading condition (KG + free-surface correction, trim), GZ/KN criteria (IMO IS Code 2008 Part A, 46 CFR 170.170 weather, 46 CFR 173 lifting heel), max-KG limits, damage cases (added-weight flooding or supplied damaged hydrostatics; 46 CFR 174 / IMO MODU Code 2009 survival criteria) | cited criteria config (IMO IS Code / 46 CFR / MODU Code), stability fundamentals |
 | `viv_screening` | `src/digitalmodel/viv_screening/` | `tests/workflows/test_viv_screening_workflow.py`, `tests/workflows/test_durable_workflows.py` | `examples/workflows/riser-viv-screening/README.md` | Riser VIV lock-in screening and cross-flow damage-rate estimate; corpus validation deferred | VIV and fatigue cores, pandas, PyYAML |
+| `water_pipelines` | `src/digitalmodel/water_pipelines/` | `tests/water_pipelines/` | `docs/domains/pipelines/water/scope.md` | Onshore water mains and sewers: rising-main head loss (Colebrook-White, Hazen-Williams), system curve, pump duty point, Korteweg wave speed and Joukowsky surge screen | `common.hydraulics`, `subsea.hipps.pressure_surge` |
 | `weather_window` | `src/digitalmodel/weather_window/` | `tests/` | `docs/domains/README.md` | Weather-window/operability assessment for marine operations | metocean data, statistics |
 | `well_access` | `src/digitalmodel/well_access/` | `tests/well_access/` | `docs/domains/README.md` | Well-access/intervention analysis and operability | well engineering standards |
 

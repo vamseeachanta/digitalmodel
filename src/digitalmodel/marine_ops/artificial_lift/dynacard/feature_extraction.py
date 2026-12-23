@@ -147,7 +147,10 @@ class FeatureExtractor:
             raise ValueError("A finite shape requires at least four paired points")
         if any(np.ptp(a) < 1e-10 for a in axes):
             raise ValueError("A shape requires nondegenerate position and load spans")
-        return FeatureExtractor.extract_bezerra_projections(card)
+        start = _upstroke_start_index(axes[0], axes[1])
+        phased = CardData(position=np.roll(axes[0], -start).tolist(),
+                          load=np.roll(axes[1], -start).tolist())
+        return FeatureExtractor.extract_bezerra_projections(phased)
 
     @staticmethod
     def shape_feature_names() -> list[str]:
@@ -276,6 +279,23 @@ class FeatureExtractor:
         zero_range = (feat_max - feat_min) < 1e-10
         normalized = np.where(zero_range, 0.0, normalized)
         return np.clip(normalized, 0.0, 1.0)
+
+
+def _upstroke_start_index(pos: np.ndarray, load: np.ndarray) -> int:
+    """Index of the last bottom-of-stroke sample before the upstroke (#4079).
+
+    Samples within 1e-9 of the stroke above the minimum position count as the
+    bottom. In cyclic order, the bottom samples form runs; the sample that ends
+    a run is followed by rising position. Where several runs exist, the run end
+    with the lowest load, then the earliest index, is taken. The choice depends
+    only on the closed loop, so every cyclic shift of a card gives the same
+    start and the same shape vector. The synthetic training cards already start
+    at this sample (their last and first samples share the minimum position),
+    so their vectors and the stored shape model are unchanged by this phase.
+    """
+    bottom = pos <= np.min(pos) + 1e-9 * np.ptp(pos)
+    ends = np.flatnonzero(bottom & ~np.roll(bottom, -1))
+    return int(ends[np.lexsort((ends, load[ends]))[0]])
 
 
 def _bin_half_cycle(
