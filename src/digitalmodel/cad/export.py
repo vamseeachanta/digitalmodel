@@ -16,7 +16,11 @@ for each fan triangle of a polygon as well as for a standalone triangle. These
 area and winding tests use exact rational arithmetic, so a collinear triangle
 is refused however binary64 cancellation would round it; one exact Newell
 normal serves the planarity, turn and fan tests, so translation cannot make a
-flat face non-planar. Areas and STL normals
+flat face non-planar. Polygon shape is checked again on the float32 points
+that are written, with a planarity limit for float32 noise, so rounding cannot
+fold a flat polygon. Each exact coordinate (int, NumPy integer, Fraction,
+Decimal) is rounded once to binary32, not through binary64 first. Point
+indices shall lie in 0 <= i < len(points). Areas and STL normals
 are computed from the float32 coordinates that are written, so a triangle
 that collapses on rounding (e.g. two vertices 0.01 m apart near x = 1e6 m,
 where the float32 spacing is 2**-4 = 0.0625 m) is refused.
@@ -106,19 +110,72 @@ def _dot(a, b) -> float:
     return sum(x * y for x, y in zip(a, b))
 
 
-def stored_point(point: Point3D) -> tuple[float, float, float]:
-    """The point as written: each coordinate rounded to IEEE binary32."""
+_F32_MAX = Fraction(2**128 - 2**104)  # largest finite binary32
+_F32_OVERFLOW = Fraction(2**128 - 2**103)  # ties-to-even rounds this and above to infinity
+
+
+def _f32_bits(f: float) -> int:
+    return struct.unpack("<I", struct.pack("<f", f))[0]
+
+
+def _f32_from_bits(bits: int) -> float:
+    return struct.unpack("<f", struct.pack("<I", bits))[0]
+
+
+def _round32(q: Fraction) -> float:
+    """``q`` rounded once to the nearest binary32, ties to even.
+
+    ``struct.pack("<f", x)`` first converts ``x`` to binary64, so an exact
+    input (int, Fraction, Decimal) would be rounded twice; a value just above a
+    binary32 midpoint can land on it in binary64 and then tie the other way.
+    Double rounding is off by at most one binary32 step, so the nearest of the
+    binary64-route result and its two binary32 neighbours is the direct result.
+    For binary64 and binary32 inputs this changes nothing.
+    """
+    if abs(q) >= _F32_OVERFLOW:
+        raise OverflowError("value does not fit a float32")
     try:
-        packed = struct.pack("<3f", *point)
+        c = struct.unpack("<f", struct.pack("<f", float(q)))[0]
+    except OverflowError:  # float(q) rounded up onto the overflow midpoint
+        c = math.copysign(float(_F32_MAX), q)
+    # Order binary32 values by an integer key (sign-magnitude to two's complement).
+    bits = _f32_bits(c)
+    key = -(bits & 0x7FFFFFFF) if bits >> 31 else bits
+    best = c
+    for k in (key - 1, key + 1):
+        cand = _f32_from_bits(k if k >= 0 else 0x80000000 | -k)
+        if not math.isfinite(cand):
+            continue
+        d_best, d_cand = abs(Fraction(best) - q), abs(Fraction(cand) - q)
+        if d_cand < d_best or (d_cand == d_best and _f32_bits(cand) & 1 == 0):
+            best = cand
+    return best
+
+
+def stored_point(point: Point3D) -> tuple[float, float, float]:
+    """The point as written: each exact coordinate rounded once to IEEE binary32.
+
+    A point without three finite real coordinates refuses the export (as in
+    ``_exact``) instead of raising ``struct.error``.
+    """
+    try:
+        return tuple(_round32(q) for q in _exact(point))
     except OverflowError as exc:
-        raise CadExportError(f"coordinate {point!r} does not fit a float32") from exc
-    stored = struct.unpack("<3f", packed)
-    if not all(math.isfinite(c) for c in stored):
-        raise CadExportError(f"coordinate {point!r} is not finite")
-    return stored
+        raise CadExportError(f"coordinate {tuple(point)!r} does not fit a float32") from exc
 
 
-_PLANAR_TOL = 1e-9  # out-of-plane distance / polygon size
+_PLANAR_TOL = 1e-9  # out-of-plane distance / polygon size, input coordinates
+# The same ratio for the float32 coordinates that are written. Rounding alone
+# moves a coordinate by up to 2**-24 of its magnitude, so a tilted 1 m polygon
+# at the origin is off its plane by ~1e-7 as stored and _PLANAR_TOL would refuse
+# most of them. 1e-3 (a fold of about 1 mrad between fan triangles) is an
+# implementation choice: it admits such a polygon up to ~1e4 m from the origin
+# and refuses a polygon too small for the float32 spacing where it lies.
+_STORED_PLANAR_TOL = 1e-3
+_TURN_TOL = 1e-6  # |sum of turning angles - 2 pi|, rad, input coordinates
+# As stored, a polygon within _STORED_PLANAR_TOL can miss 2 pi by ~2e-5 rad
+# (1 m hexagons at 1e5 m); a star misses it by at least 2 pi.
+_STORED_TURN_TOL = 1e-2
 
 
 def _newell(pts) -> list[Fraction]:
@@ -148,15 +205,17 @@ def _check_turns(pts, n) -> None:
             raise CadExportError("concave polygon; a triangle fan would add or reverse area")
 
 
-def _check_convex_planar(pts: list[Point3D]) -> list[Fraction]:
+def _check_convex_planar(pts: list[Point3D], tol: float = _PLANAR_TOL,
+                         turn_tol: float = _TURN_TOL) -> list[Fraction]:
     """Refuse a polygon that a fan from its first vertex would not reproduce.
 
     One exact Newell normal ``n`` serves every test: every vertex within
-    ``_PLANAR_TOL`` x size of the plane (the offset n . (p - p0) is exact and
+    ``tol`` x size of the plane (the offset n . (p - p0) is exact and
     only then divided by |n|, so translating the polygon cannot create an
     offset); every turn the same way about ``n`` (no reflex vertex); turning
-    angles summing to one full turn (2 pi), which excludes stars. Checked on
-    the input coordinates; returns ``n`` (not normalized).
+    angles summing to one full turn (2 pi, within ``turn_tol``), which excludes stars. Checked on
+    the input coordinates and on the stored float32 coordinates; returns ``n``
+    (not normalized).
     """
     q = [_exact(p) for p in pts]  # refuses non-finite coordinates first
     n = _newell(pts)
@@ -166,7 +225,7 @@ def _check_convex_planar(pts: list[Point3D]) -> list[Fraction]:
     size = max(math.hypot(*(float(a - b) for a, b in zip(p, r))) for p in q for r in q)
     for p in q:
         offset = float(abs(_dot(n, [p[k] - q[0][k] for k in range(3)])))
-        if offset > _PLANAR_TOL * size * length:
+        if offset > tol * size * length:
             raise CadExportError("non-planar polygon; a triangle fan would not reproduce it")
     _check_turns(pts, n)
     unit = [float(c) / length for c in n]
@@ -183,15 +242,36 @@ def _check_convex_planar(pts: list[Point3D]) -> list[Fraction]:
         # The exact test above has ruled out reflex turns; clamp float noise.
         sin = max(_dot(unit, cross) / (l1 * l2), 0.0)
         total += math.atan2(sin, _dot(e1, e2) / (l1 * l2))
-    if abs(total - 2.0 * math.pi) > 1e-6:
+    if abs(total - 2.0 * math.pi) > turn_tol:
         raise CadExportError("self-intersecting polygon; a triangle fan would not reproduce it")
     return n
+
+
+def _checked_indices(indices, count: int) -> list[int]:
+    """The entity's indices as ints, each in ``0 <= i < count``.
+
+    Python would read a negative index from the end of the point list (and the
+    glTF remap would then reorder vertices), so it refuses the export here as
+    ``models.normalized_geometry`` refuses it for read geometry. NumPy integer
+    indices are accepted; bool, float and other non-integers are not.
+    """
+    out = []
+    for i in indices:
+        if isinstance(i, bool) or not isinstance(i, numbers.Integral):
+            raise CadExportError(f"point index {i!r} is not an integer")
+        i = int(i)
+        if not 0 <= i < count:
+            raise CadExportError(f"point index {i} is outside 0..{count - 1}")
+        out.append(i)
+    return out
 
 
 def surface_triangles(geometry: CadGeometry) -> tuple[list[tuple[int, int, int]], int]:
     """Return (triangles as point-index triples, count of skipped non-surface entities).
 
-    Polygon shape is checked on the input coordinates. Every output triangle
+    Indices shall lie in ``0 <= i < len(geometry.points)``. Polygon shape
+    (planar, convex, simple) is checked on the input coordinates and again on
+    the float32 coordinates that are written. Every output triangle
     (standalone, or one fan triangle of a polygon) must have non-zero area both
     in the input and in the float32 coordinates that are written
     (``stored_point``), and the same winding in both. Each fan triangle of a
@@ -211,7 +291,7 @@ def surface_triangles(geometry: CadGeometry) -> tuple[list[tuple[int, int, int]]
         if entity.kind not in _SURFACE:
             skipped += 1
             continue
-        indices = list(entity.indices)
+        indices = _checked_indices(entity.indices, len(geometry.points))
         if len(indices) > 3 and indices[0] == indices[-1]:
             indices.pop()  # a closed loop repeats its first index
         if len(indices) < 3:
@@ -219,8 +299,9 @@ def surface_triangles(geometry: CadGeometry) -> tuple[list[tuple[int, int, int]]
         unit = None
         if len(indices) > 3:
             unit = _check_convex_planar([geometry.points[i] for i in indices])
-            stored_pts = [at(i) for i in indices]
-            _check_turns(stored_pts, _newell(stored_pts))  # and no reflex vertex as stored
+            # The same shape tests on the float32 points that are written: rounding
+            # can bend a flat polygon (a fold between fan triangles) or make it reflex.
+            _check_convex_planar([at(i) for i in indices], _STORED_PLANAR_TOL, _STORED_TURN_TOL)
         for k in range(1, len(indices) - 1):
             tri = (indices[0], indices[k], indices[k + 1])
             # Each output triangle, fan or standalone: non-zero area in the input,

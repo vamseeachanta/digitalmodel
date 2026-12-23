@@ -324,8 +324,10 @@ def test_gltf_axis_map_uses_float_values_of_numpy_integers(tmp_path, dtype):
 @pytest.mark.parametrize("kind", ["Fraction", "Decimal"])
 def test_refuses_collinear_rational_triangle(tmp_path, writer, kind):
     """Issue #5962 point 2. (0, 0), (1/2, 1/10), (5/2, 1/2) lie on y = x/5:
-    exact double area 1/2 x 1/2 - 1/10 x 5/2 = 0. Rounded to binary64 first,
-    1/10 and 1/2 x 5/2 no longer cancel and the triangle was exported."""
+    exact double area 1/2 x 1/2 - 1/10 x 5/2 = 0. With the inputs rounded to
+    binary64 the terms no longer cancel when multiplied exactly (-2**-56), though
+    binary64 multiplication 0.25 - 0.1 * 2.5 happens to round to 0; as stored in
+    float32 the exact determinant is -2**-28, and the triangle was exported."""
     from decimal import Decimal
     from fractions import Fraction
 
@@ -346,3 +348,167 @@ def test_refuses_non_finite_decimal(tmp_path, bad):
     g = CadGeometry(tuple(pts), (GeometryEntity("polygon", (0, 1, 2, 3)),), M, "obj")
     with pytest.raises(CadExportError, match="not finite"):
         write_stl(g, tmp_path / "face")
+
+
+# --- Follow-up to #6012 (the second reader, after merge) -----------------------
+
+
+def _one(points, kind, indices):
+    return CadGeometry(tuple(points), (GeometryEntity(kind, tuple(indices)),), M, "obj")
+
+
+# Plane z = 1e6 + 1/128 + x + y over a 1/64 m square. Float32 spacing at 1e6 m is
+# 2**(19 - 23) = 1/16 m, so the height offsets 1/128, 3/128, 5/128, 3/128 are
+# stored as 0, 0, 1/16, 0 (5/128 > 1/32 rounds up; 3/128 < 1/32 rounds down).
+BENT = tuple((i / 64, j / 64, 1e6 + 1 / 128 + (i + j) / 64) for i, j in ((0, 0), (1, 0), (1, 1), (0, 1)))
+
+
+def test_flat_polygon_is_bent_by_float32_as_the_review_states():
+    """Hand: stored fans (0,1,2), (0,2,3) have cross products (0,-4,1)/4096 and
+    (-4,0,1)/4096: cos = 1/17, angle 86.63 deg; area sqrt(17)/4096 against the
+    input's sqrt(3)/4096 m^2 (ratio 2.38)."""
+    from digitalmodel.cad.export import stored_point
+
+    stored = [stored_point(p) for p in BENT]
+    assert [z - 1e6 for _, _, z in stored] == [0.0, 0.0, 1 / 16, 0.0]
+    assert math.degrees(math.acos(1 / 17)) == pytest.approx(86.63, abs=0.005)
+    assert math.sqrt(17 / 3) == pytest.approx(2.380, abs=0.0005)
+
+
+@pytest.mark.parametrize("writer", [write_stl, write_gltf])
+def test_refuses_flat_polygon_that_float32_bends(tmp_path, writer):
+    """Review point 1. Stored Newell normal (-2,-2,1)/2048, length 3/2048; vertex 1
+    is (2/(2048*64)) / (3/2048) = 1/96 m off the plane through vertex 0. The stored
+    polygon is sqrt(18)/64 = 0.0663 m across (vertex 0 to vertex 2), so the ratio
+    is 0.157, far above the stored limit 1e-3. Main wrote both fans."""
+    with pytest.raises(CadExportError, match="non-planar"):
+        writer(_one(BENT, "polygon", (0, 1, 2, 3)), tmp_path / "bent")
+    assert not (tmp_path / "bent").exists()
+
+
+@pytest.mark.parametrize("off", [0.0, 1000.0])
+def test_tilted_hexagon_is_still_exported_after_float32(tmp_path, off):
+    """Guard on the stored planarity limit: a 1 m regular hexagon turned 20 deg
+    about X then 47 deg about Y is off its plane by ~1e-7 (origin) and ~1e-4
+    (1 km) of its size as float32; both are below 1e-3, so 4 fan facets."""
+    a, b = math.radians(20), math.radians(47)
+    pts = []
+    for k in range(6):
+        x, y, z = math.cos(math.pi * k / 3), math.sin(math.pi * k / 3), 0.0
+        y, z = y * math.cos(a) - z * math.sin(a), y * math.sin(a) + z * math.cos(a)
+        x, z = x * math.cos(b) + z * math.sin(b), -x * math.sin(b) + z * math.cos(b)
+        pts.append((off + x, off + y, off + z))
+    assert write_stl(_one(pts, "polygon", range(6)), tmp_path / "hex")["facets"] == 4
+
+
+X_FRACTION = "fraction"
+X_DECIMAL = "decimal"
+
+
+def _midpoint_plus(kind):
+    """Just above the binary32 midpoint 1 + 2**-24 between 1 and 1 + 2**-23."""
+    from decimal import Decimal
+    from fractions import Fraction
+
+    if kind == X_FRACTION:
+        return Fraction(1) + Fraction(1, 2**24) + Fraction(1, 2**54)
+    return Decimal("1.00000005960464478")  # midpoint is 1.000000059604644775390625
+
+
+@pytest.mark.parametrize("kind", [X_FRACTION, X_DECIMAL])
+def test_exact_coordinate_is_rounded_once_to_float32(kind):
+    """Review point 2. x exceeds 1 + 2**-24 by 2**-54 (Fraction) or ~4.6e-18
+    (Decimal), both under half the binary64 step 2**-53 there, so float(x) is
+    the midpoint itself and binary32 ties to even give 1. Rounded once, x is
+    nearer 1 + 2**-23."""
+    from fractions import Fraction
+
+    from digitalmodel.cad.export import stored_point
+
+    x = _midpoint_plus(kind)
+    assert Fraction(x) > 1 + Fraction(1, 2**24) and float(x) == 1 + 2**-24
+    assert stored_point((x, 0, 0)) == (1 + 2**-23, 0.0, 0.0)
+
+
+@pytest.mark.parametrize("writer", [write_stl, write_gltf])
+@pytest.mark.parametrize("kind", [X_FRACTION, X_DECIMAL])
+def test_refuses_triangle_that_direct_float32_rounding_collapses(tmp_path, writer, kind):
+    """Review point 2. Vertices 0 and 1 both round to 1 + 2**-23, so the stored
+    triangle has zero area; main wrote x = 1 and 1.0000001192092896 (area 2**-24)."""
+    pts = ((_midpoint_plus(kind), 0, 0), (1 + 2**-23, 0, 0), (1, 1, 0))
+    with pytest.raises(CadExportError, match="zero-area"):
+        writer(_one(pts, "triangle", (0, 1, 2)), tmp_path / "tri")
+    assert not (tmp_path / "tri").exists()
+
+
+@pytest.mark.parametrize("dtype", ["int64", "uint64", "int"])
+def test_large_integer_is_rounded_once_to_float32(dtype):
+    """n = 2**60 + 2**36 + 1. Binary32 step there is 2**37 (midpoint 2**60 + 2**36);
+    binary64 step is 2**8, so float(n) is the midpoint and ties to even give 2**60.
+    n is above the midpoint: direct rounding gives 2**60 + 2**37."""
+    from digitalmodel.cad.export import stored_point
+
+    n = 2**60 + 2**36 + 1
+    if dtype != "int":
+        np = pytest.importorskip("numpy")
+        n = getattr(np, dtype)(n)
+    assert float(n) == 2**60 + 2**36
+    assert stored_point((n, 0, -n if dtype != "uint64" else 0))[0] == 2.0**60 + 2.0**37
+
+
+def test_float32_overflow_edge_is_rounded_once():
+    """The largest binary32 is 2**128 - 2**104; values from the midpoint
+    2**128 - 2**103 up round to infinity (ties to even) and refuse the export."""
+    from fractions import Fraction
+
+    from digitalmodel.cad.export import stored_point
+
+    edge = Fraction(2**128 - 2**103)
+    assert stored_point((edge - Fraction(1, 2**60), 0, 0))[0] == 2.0**128 - 2.0**104
+    with pytest.raises(CadExportError, match="does not fit a float32"):
+        stored_point((edge, 0, 0))
+
+
+@pytest.mark.parametrize("writer", [write_stl, write_gltf])
+@pytest.mark.parametrize("kind, indices", [
+    ("triangle", (0, 1, -1)),
+    ("triangle", (0, 1, 4)),
+    ("polygon", (0, 1, 2, -1)),
+    ("triangle", (0, 1, 2.0)),
+    ("triangle", (0, True, 2)),
+])
+def test_refuses_index_outside_the_point_list(tmp_path, writer, kind, indices):
+    """Review point 3. Python reads -1 as the last point: main wrote the STL
+    facet (0,0,0), (1,0,0), (0,0,7) with area |(1,0,0) x (0,0,7)|/2 = 3.5 m^2,
+    and glTF remapped (0, 1, -1) to (1, 2, 0) with vertex 0 = (0, 7, 0). Index 4
+    raised a bare IndexError; non-integer indices are refused too."""
+    pts = ((0, 0, 0), (1, 0, 0), (0, 1, 0), (0, 0, 7))
+    with pytest.raises(CadExportError, match="point index"):
+        writer(_one(pts, kind, indices), tmp_path / "idx")
+    assert not (tmp_path / "idx").exists()
+
+
+@pytest.mark.parametrize("writer", [write_stl, write_gltf])
+def test_numpy_integer_indices_are_exported(tmp_path, writer):
+    np = pytest.importorskip("numpy")
+    g = _one(SQ, "polygon", tuple(np.int64(i) for i in (0, 1, 2, 3)))
+    info = writer(g, tmp_path / "face")
+    assert info.get("facets", info.get("triangles")) == 2
+
+
+@pytest.mark.parametrize("writer", [write_stl, write_gltf])
+@pytest.mark.parametrize("third, match", [
+    ((0, 1), "three coordinates"),
+    ((0, None, 0), "not a number"),
+    ((0, float("nan"), 0), "not finite"),
+    ("column", "three coordinates"),
+])
+def test_refuses_malformed_triangle_coordinate(tmp_path, writer, third, match):
+    """Review note. On main a standalone triangle with a short or None point
+    raised struct.error; "column" drops Z from every point."""
+    pts = [(0, 0, 0), (1, 0, 0), third]
+    if third == "column":
+        pts = [(0, 0), (1, 0), (0, 1)]
+    with pytest.raises(CadExportError, match=match):
+        writer(_one(pts, "triangle", (0, 1, 2)), tmp_path / "tri")
+    assert not (tmp_path / "tri").exists()
