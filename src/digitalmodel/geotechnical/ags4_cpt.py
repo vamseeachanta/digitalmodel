@@ -116,11 +116,25 @@ def _cell(heading: str, value: Any) -> float | None:
     return number
 
 
+def _records(frame) -> list[dict]:
+    """Rows as dicts holding each original cell.
+
+    ``DataFrame.to_dict("records")`` turns a NumPy float32 0.1 into the Python
+    float 0.10000000149011612, so a key cell would not match its own selector.
+    Each column's own array (``Series.array``) is indexed per cell, which keeps
+    NumPy scalar types (float32, int32), object cells, and nullable Int64 values
+    with pandas NA as they are. ``to_numpy()`` would turn Int64 2 into 2.0.
+    """
+    names = list(frame.columns)
+    columns = [frame.iloc[:, j].array for j in range(len(names))]
+    return [dict(zip(names, (c[i] for c in columns))) for i in range(len(frame))]
+
+
 def _group(tables: Mapping[str, Any], name: str) -> tuple[dict, list[dict]]:
     """UNIT row and DATA rows of one group, as python-ags4 lays them out."""
     if name not in tables:
         raise AGS4CPTError(f"group {name} is not in the AGS4 tables")
-    records = tables[name].to_dict("records")
+    records = _records(tables[name])
     units = [{h: _key(v) for h, v in r.items()} for r in records if r.get("HEADING") == "UNIT"]
     if not units:
         raise AGS4CPTError(f"group {name} has no UNIT row")

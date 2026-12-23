@@ -450,3 +450,62 @@ def test_float_selector_keeps_its_own_text(key):
     assert (d.depth_m, d.area_ratio) == ((1.0,), pytest.approx(0.80))
     d = cpt_from_ags4_tables(t, loca_id="CPT01", test_id="0.10000000149011612")
     assert (d.depth_m, d.area_ratio) == ((2.0,), pytest.approx(0.75))
+
+
+# Round 5, point 1: a float32 key cell keeps its own text ("0.1") in both
+# groups; pandas to_dict("records") would widen it to 0.10000000149011612.
+LONG_ID = "0.10000000149011612"
+
+
+@pytest.mark.parametrize("groups", [("SCPT",), ("SCPG",), ("SCPT", "SCPG")])
+def test_float32_key_cell_keeps_its_own_text(groups):
+    t = _pushes("0.1", LONG_ID)
+    for name in groups:
+        t[name] = t[name].astype(object)
+        t[name].at[1, "SCPG_TESN"] = np.float32("0.1")
+    # Long label: push 2 only, 2 m, a = 0.75.
+    d = cpt_from_ags4_tables(t, loca_id="CPT01", test_id=LONG_ID)
+    assert (d.depth_m, d.area_ratio, d.qc_pa) == ((2.0,), pytest.approx(0.75), (3.0e6,))
+    # Short key, as text or float32: push 1 only, 1 m, a = 0.80.
+    for key in ("0.1", np.float32("0.1")):
+        d = cpt_from_ags4_tables(t, loca_id="CPT01", test_id=key)
+        assert (d.depth_m, d.area_ratio, d.qc_pa) == ((1.0,), pytest.approx(0.80), (2.5e6,))
+    with pytest.raises(AGS4CPTError, match="give test_id"):
+        cpt_from_ags4_tables(t, loca_id="CPT01")
+
+
+def test_float32_and_int32_typed_columns_keep_their_keys():
+    # Whole key columns of NumPy dtype, read without widening. The blank UNIT
+    # cell is NaN, as pandas writes it; row 3 is CPT02, test 1.
+    t = _pushes("0.1", "0.2")
+    for name in ("SCPT", "SCPG"):
+        keys = np.array([np.nan, 0.1, 0.2, 1.0][: len(t[name])], dtype=np.float32)
+        t[name]["SCPG_TESN"] = keys
+        assert t[name]["SCPG_TESN"].dtype == np.float32
+    for key in ("0.1", np.float32("0.1")):
+        d = cpt_from_ags4_tables(t, loca_id="CPT01", test_id=key)
+        assert (d.depth_m, d.area_ratio) == ((1.0,), pytest.approx(0.80))
+    with pytest.raises(AGS4CPTError, match="no SCPT rows for test 0.1000"):
+        cpt_from_ags4_tables(t, loca_id="CPT01", test_id=LONG_ID)
+    t = _pushes("1", "2")
+    for name in ("SCPT", "SCPG"):
+        t[name] = t[name].astype(object)
+        t[name].loc[1:2, "SCPG_TESN"] = [np.int32(1), np.int32(2)]
+    d = cpt_from_ags4_tables(t, loca_id="CPT01", test_id=np.int32(2))
+    assert (d.depth_m, d.area_ratio) == ((2.0,), pytest.approx(0.75))
+
+
+@pytest.mark.parametrize("dtype", ["Int64", "Int32", "string", object])
+def test_nullable_and_string_key_columns_keep_their_keys(dtype):
+    # Null UNIT cell, CPT01 tests 1 and 2, CPT02 test 1.
+    t = _pushes("1", "2")
+    for name in ("SCPT", "SCPG"):
+        keys = [None, 1, 2, 1][: len(t[name])]
+        if dtype == "string":
+            keys = [None, "1", "2", "1"][: len(t[name])]
+        t[name]["SCPG_TESN"] = pd.array(keys, dtype=dtype)
+    for key in ("2", 2, np.int32(2), np.int64(2)):
+        d = cpt_from_ags4_tables(t, loca_id="CPT01", test_id=key)
+        assert (d.depth_m, d.area_ratio) == ((2.0,), pytest.approx(0.75))
+    with pytest.raises(AGS4CPTError, match="give test_id"):
+        cpt_from_ags4_tables(t, loca_id="CPT01")

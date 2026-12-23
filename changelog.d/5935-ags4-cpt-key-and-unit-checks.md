@@ -6,7 +6,8 @@
   numeric NaN test keys (including NumPy float32, Decimal NaN and zero-dimensional
   NumPy arrays holding NaN) and masked NumPy entries match each other and never
   the literal text "nan" or "NaN"; a masked entry's hidden value is never read.
-  A zero-dimensional NumPy float keeps its own text (float32 0.1 is "0.1"). A
+  A NumPy float, as a selector or a table cell, keeps its own text (float32 0.1
+  is "0.1"), and nullable Int64 key columns keep integer keys. A
   `test_id` that is not one text or number identifier (a list, tuple, set,
   bytes, bool, array with dimensions, or NumPy date or duration) is refused. No
   published number changes.
