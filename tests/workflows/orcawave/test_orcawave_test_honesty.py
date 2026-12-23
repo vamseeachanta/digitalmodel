@@ -1,6 +1,7 @@
 """The re-enabled OrcaWave MCP tests run what they claim (#4980, #5816 review).
 
-Each check below failed against the first version of #5816:
+Sections 1 to 3 (16 cases) cover the first version of #5816; 11 of those
+cases failed against it:
 
 1. two coroutine test methods on a plain ``unittest.TestCase`` were never
    awaited, so they passed without running;
@@ -9,7 +10,8 @@ Each check below failed against the first version of #5816:
 3. startup wrote ``test_config.yml`` beside the tests and class teardown
    deleted any file of that name.
 
-Sections 4 to 7 failed against the second version (#5816 review, round 2):
+Sections 4 to 7 (15 cases) cover the second version (#5816 review, round 2);
+12 of those cases failed against it, and the other 3 are pass controls:
 
 4. progress-tracker tests saved empty history over
    ``orcawave_progress_history.json`` in the working directory;
