@@ -121,7 +121,11 @@ records:
       alpha-method rows (33 values) is still to be checked. The API RP 2GEO
       2011 citation gives the clause numbers (page proof 1, see piles.py);
       this record covers the 2A-WSD comparison only, and API RP 2GEO
-      conformance of py_curves.py stays NOT_EVALUATED.
+      conformance of py_curves.py stays NOT_EVALUATED. Withdrawn (#5993):
+      the 40 included the 2.5 D minimum reduced-resistance depth that
+      py_curves.py applied until #5993. py_curves.py now follows
+      FHWA/RD-85/106 (1986) Eq. 3.22 with no minimum; whether the 2000 text
+      of 6.8.2 sets a minimum is not established (not re-read).
     evidence:
       - "#5735"
       - tests/geotechnical/test_geotechnical.py

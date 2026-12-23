@@ -13,7 +13,9 @@ normative cross-reference only: compliance is NOT_EVALUATED.
 The soft-clay constants of ``soft_clay_py`` were verified against API RP
 2A-WSD, 21st edition (December 2000) with Supplement 3 (October 2007), 6.8.2
 and 6.8.3, which give the same values (``citations/edition_evidence.yaml``,
-``api-rp-2a-wsd-2000-pile-soil``).
+``api-rp-2a-wsd-2000-pile-soil``). The transition depth is excluded: it
+follows FHWA/RD-85/106 (1986) Eq. 3.22 with no minimum (#5993), and whether
+the 2000 text of 6.8.2 sets a minimum is not established.
 """
 
 from __future__ import annotations
@@ -176,8 +178,8 @@ def soft_clay_py(
     reproduction's rounded exponent 0.33. Capping the initial cyclic branch
     at 0.72 resolves its rounded junction without a force discontinuity.
     The transition depth is zr = 6D/(gamma'D/su + J) with no lower limit, as
-    in Matlock (1970) and API RP 2A-WSD Eq. 6.8.2-2. The 2.5D floor in the
-    OpenPile source is not applied (#5993).
+    in FHWA/RD-85/106 (1986) Eq. 3.22. The 2.5D floor in the OpenPile source
+    is not applied (#5993). zr affects only cyclic samples with y > 3yc.
 
     For layered soils pass integrated effective stress; the transition-depth
     approximation uses average gamma'=sigma'/z. It is not a layered failure

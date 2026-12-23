@@ -35,7 +35,7 @@ def make(depth=2.0, cyclic=False, degradation=None, points=(0, 0.05, 0.4)):
 def test_static_hand_calculation():
     """pu=min((3*20+6*2)*1+0.5*20*2,9*20*1)=92 kN/m.
 
-    yc=2.5*0.02*1=0.05 m; zr=max(6/(6/20+0.5),2.5)=7.5 m.
+    yc=2.5*0.02*1=0.05 m; zr=6/(6/20+0.5)=7.5 m.
     OTC 1204 (1970) cubic backbone: at y/yc=1,8, p/pu=0.5,1.
     """
     result = make()
@@ -186,7 +186,7 @@ def test_effective_stress_can_be_integrated_from_layers():
 
 
 def test_transition_depth_has_no_lower_bound():
-    """Matlock (1970) and API RP 2A-WSD Eq. 6.8.2-2: XR=6D/(gamma'D/c+J), no 2.5D floor.
+    """FHWA/RD-85/106 (1986) Eq. 3.22: XR=6D/(gamma'D/c+J), no 2.5D floor.
 
     gamma'=1000: XR=6/(1000/20+0.5)=0.118812 m, below 2.5D=2.5 m (#5993).
     """
@@ -245,3 +245,53 @@ def test_reject_ambiguous_curve_flags(flag):
                      displacements_m=(0, 0.05), cyclic=flag)
     with pytest.raises(ValueError):
         Curve((0, 1), (0, 2), "kN/m", flag)
+
+
+def test_guide_transition_equation_has_no_floor_and_matches_code():
+    """The calculation guide states the same zr as soft_clay_py (#5993 review).
+
+    Guide hand check: zr=6/(6/20+0.5)=7.5 m. Changelog case: zr=12/3.7=3.243 m,
+    which a 2.5D floor would raise to 5 m.
+    """
+    from pathlib import Path
+    guide = (Path(__file__).resolve().parents[2] / "docs" / "domains"
+             / "geotechnical" / "soft-clay-pile-analysis.md").read_text(encoding="utf-8")
+    assert "zr = 6 D / (gamma_average' D / su + J)\n" in guide
+    assert "zr = 6/(6/20 + 0.5) = 7.5 m" in guide
+    assert "2.5 D]" not in guide and "max[6" not in guide
+    assert make().transition_depth_m == pytest.approx(7.5)
+
+
+def test_floor_removal_leaves_static_and_initial_cyclic_samples_unchanged():
+    """D=1, su=20, gamma'=1000, J=0.5, z=2: XR=6/50.5=0.118812 m < 2.5 m.
+
+    pu=min((60+2000)*1+0.5*20*2, 180)=180 kN/m; y50=0.05 m.
+    Static p(y50)=0.5*180=90 kN/m. Cyclic p(3y50)=min(0.5*3**(1/3),0.72)*180
+    =129.6 kN/m. Both are independent of XR. With z=2 > XR the cyclic tail at
+    15y50 is the plateau 0.72*180=129.6 kN/m; under the old 2.5 m floor it was
+    0.72*180*2/2.5=103.68 kN/m.
+    """
+    soil_ = SoftClay(20, 1000, 0.02, 0.5)
+    static = soft_clay_py(soil_, depth_m=2, diameter_m=1, displacements_m=(0, 0.05))
+    assert static.curve.resistances[1] == pytest.approx(90)
+    cyc = soft_clay_py(soil_, depth_m=2, diameter_m=1,
+                       displacements_m=(0, 0.15, 0.75), cyclic=True)
+    assert cyc.curve.resistances[1] == pytest.approx(129.6)
+    assert cyc.curve.resistances[2] == pytest.approx(129.6)
+
+
+def test_unusual_inputs():
+    """NaN is refused; NumPy float64 is accepted; NumPy int32 is refused cleanly."""
+    np = pytest.importorskip("numpy")
+    with pytest.raises(ValueError):
+        SoftClay(math.nan, 8, 0.02, 0.5)
+    with pytest.raises(ValueError):
+        soft_clay_py(SoftClay(5, 8, 0.02, 0.5), depth_m=2, diameter_m=2,
+                     displacements_m=(0, math.nan), cyclic=True)
+    result = soft_clay_py(SoftClay(np.float64(5), 8, 0.02, 0.5), depth_m=np.float64(2),
+                          diameter_m=2, displacements_m=(0, 1.5), cyclic=True)
+    assert result.transition_depth_m == pytest.approx(12 / 3.7)
+    assert result.curve.resistances[1] == pytest.approx(0.72 * 67 * 2 / (12 / 3.7))
+    with pytest.raises(ValueError):
+        soft_clay_py(SoftClay(5, 8, 0.02, 0.5), depth_m=np.int32(2), diameter_m=2,
+                     displacements_m=(0, 1.5), cyclic=True)

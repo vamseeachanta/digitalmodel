@@ -69,9 +69,15 @@ effective vertical stress sigma', the publicly reproduced OTC equations are:
 ```text
 pu = min[(3 su + sigma') D + J su z, 9 su D]
 yc = 2.5 eps50 D
-zr = max[6 D / (gamma_average' D / su + J), 2.5 D]
+zr = 6 D / (gamma_average' D / su + J)
 gamma_average' = sigma' / z, for z > 0
 ```
+
+The transition depth has no lower limit. FHWA/RD-85/106 (March 1986),
+Eq. 3.22, gives this constant-property form without one; the OpenPile
+matlock_1970 source applies a 2.5 D minimum, which is not used here (#5993).
+zr enters only the cyclic tail (r > 3), so static curves and cyclic samples
+at y <= 3yc or z >= zr do not depend on it.
 
 At mudline, sigma' is zero and the supplied effective unit weight supplies the
 limiting average. For a homogeneous profile, sigma'=gamma' z. At nonzero depth,
@@ -98,7 +104,7 @@ D=1.0 m, J=0.5, eps50=2.0 % and z=2.0 m:
 ```text
 pu = min[(3*20 + 6*2)*1 + 0.5*20*2, 9*20*1] = 92.0 kN/m
 yc = 2.5*0.02*1 = 0.05 m
-zr = max[6/(6/20 + 0.5), 2.5] = 7.5 m
+zr = 6/(6/20 + 0.5) = 7.5 m
 p(yc) = 46.0 kN/m
 cyclic p(3yc) = 66.2 kN/m
 cyclic p(15yc) = 17.7 kN/m
