@@ -19,6 +19,11 @@ Independence. The fatpack side uses its own rainflow kernel
 into ``k`` load classes, so it cannot give exact ranges; it is used only for
 the "fatpack default" rows.
 
+Hand references. :func:`astm_three_point_rows` is a third counter, also
+written here: the ASTM E1049-85 Sec. 5.4.4 three-point rule on the same
+reversals, residue as half cycles. It gives the hand Miner sums for the
+broadband cases (:func:`hand_miner`, tabulated segments).
+
 Conventions. ``digitalmodel.fatigue.rainflow_count`` counts closed loops as
 full cycles and the residue as half cycles (ASTM E1049-85 Sec. 5.4.4).
 :func:`fatpack_exact` does the same with fatpack's kernel. fatpack's default
@@ -101,7 +106,12 @@ def exact_reversals(y) -> np.ndarray:
 
 
 def fatpack_exact(y) -> list[tuple[float, float, float]]:
-    """(range, mean, count) rows from fatpack's kernel; residue as half cycles."""
+    """(range, mean, count) rows from fatpack's kernel; residue as half cycles.
+
+    With fewer than two reversals (empty, one point, constant) this adapter
+    returns no cycle before calling fatpack; those rows credit the adapter,
+    not fatpack's kernel.
+    """
     fp = _fatpack()
     rev = exact_reversals(y)
     if rev.size < 2:
@@ -110,6 +120,32 @@ def fatpack_exact(y) -> list[tuple[float, float, float]]:
     cycles = np.asarray(cycles, dtype=float).reshape(-1, 2)
     rows = [(abs(b - a), (a + b) / 2.0, 1.0) for a, b in cycles]
     rows += [(abs(b - a), (a + b) / 2.0, 0.5) for a, b in zip(residue[:-1], residue[1:])]
+    return rows
+
+
+def astm_three_point_rows(y) -> list[tuple[float, float, float]]:
+    """Independent hand count: ASTM E1049-85 Sec. 5.4.4 three-point rule.
+
+    X is the newest range, Y the one before it. X < Y: read on. X >= Y and Y
+    holds the start point: Y is a half cycle, drop the start point. Otherwise
+    Y is a full cycle, drop both its points. The residue gives half cycles.
+    """
+    pts: list[float] = []
+    rows: list[tuple[float, float, float]] = []
+    for v in exact_reversals(y).tolist():
+        pts.append(v)
+        while len(pts) >= 3:
+            x, yr = abs(pts[-1] - pts[-2]), abs(pts[-2] - pts[-3])
+            if x < yr:
+                break
+            a, b = pts[-3], pts[-2]
+            if len(pts) == 3:
+                rows.append((yr, (a + b) / 2.0, 0.5))
+                pts.pop(0)
+            else:
+                rows.append((yr, (a + b) / 2.0, 1.0))
+                del pts[-3:-1]
+    rows += [(abs(b - a), (a + b) / 2.0, 0.5) for a, b in zip(pts[:-1], pts[1:])]
     return rows
 
 
@@ -210,6 +246,12 @@ def hand_endurance(detail: str, env: str, s: float) -> float:
     return 10 ** (row.log_a2 - row.m2 * math.log10(s))
 
 
+def hand_miner(detail: str, env: str, ranges, counts) -> float:
+    """Miner sum on the tabulated segments (:func:`hand_endurance`); zero ranges skipped."""
+    return float(sum(float(n) / hand_endurance(detail, env, float(r))
+                     for r, n in zip(ranges, counts) if float(r) > 0))
+
+
 def fatpack_curve(detail: str, env: str):
     fp = _fatpack()
     log_a1, m1, nd = _first_segment(detail, env)
@@ -244,7 +286,16 @@ def fatpack_miner(detail: str, env: str, ranges, counts) -> float:
 
 
 def stress_grid(detail: str, env: str) -> np.ndarray:
-    """Stress ranges spanning both segments: 0.5x to 5x the 1e7-cycle stress."""
+    """Stress ranges spanning both segments: 0.5x to 5x the anchor stress.
+
+    The anchor is where the first segment, extended where needed, reaches
+    1e7 cycles. In air that is the knee stress. With cathodic protection the
+    knee is at 1e6 cycles, so the anchor lies on the extrapolated first
+    segment: F with CP 10^((11.455 - 7) / 3) = 30.549 MPa, against
+    41.515 MPa on the curve at 1e7 cycles and 65.816 MPa at the knee. The
+    grid crosses the knee in every environment (knee at 2.154 x the anchor
+    with CP for m1 = 3).
+    """
     log_a1, m1, _ = _first_segment(detail, env)
     s7 = 10 ** ((log_a1 - 7.0) / m1)
     return s7 * np.array([0.5, 0.8, 0.95, 1.05, 1.5, 2.0, 3.0, 5.0])
@@ -253,6 +304,7 @@ def stress_grid(detail: str, env: str) -> np.ndarray:
 #: Miner hand case: three blocks on class D in air (MPa, cycles).
 #: 2e5 x 120 MPa, 1e6 x 60 MPa: first segment, N = 10^12.164 / S^3.
 #: 5e7 x 30 MPa: below the 52.63 MPa fatigue limit, N = 10^15.606 / 30^5.
+#: Terms 0.236904731 + 0.148065457 + 0.301006780 = 0.685976968.
 MINER_HAND_BLOCKS = ((120.0, 2e5), (60.0, 1e6), (30.0, 5e7))
 
 
@@ -282,13 +334,26 @@ def _fmt_table(t: dict) -> str:
     return ", ".join(f"{k:g}: {v:g}" for k, v in t.items()) or "none"
 
 
+def _fmt_means(t: dict) -> str:
+    return ", ".join(f"({r:g}, {m:g}): {v:g}" for (r, m), v in t.items()) or "none"
+
+
+def astm_contract_table() -> dict[tuple[float, float], float]:
+    """(range, mean) -> cycles from ``counting_contract.CONTRACT_EXACT`` (hand-derived literals)."""
+    from digitalmodel.fatigue.counting_contract import CONTRACT_EXACT
+
+    assert list(CONTRACT_EXACT["signal"]) == ASTM_FIG6
+    return table_with_means(CONTRACT_EXACT["expected"])
+
+
 def counting_rows() -> list[Row]:
     rows: list[Row] = []
-    ours = table(ours_rows(ASTM_FIG6))
-    theirs = table(fatpack_exact(ASTM_FIG6))
-    rows.append(Row("counting", "ASTM E1049 Fig. 6", "range: cycles", _fmt_table(ASTM_FIG6_TABLE),
-                    _fmt_table(ours), _fmt_table(theirs),
-                    tables_equal(ours, ASTM_FIG6_TABLE) and tables_equal(theirs, ASTM_FIG6_TABLE)))
+    ref = astm_contract_table()
+    ours = table_with_means(ours_rows(ASTM_FIG6))
+    theirs = table_with_means(fatpack_exact(ASTM_FIG6))
+    rows.append(Row("counting", "ASTM E1049 Fig. 6", "(range, mean): cycles", _fmt_means(ref),
+                    _fmt_means(ours), _fmt_means(theirs),
+                    tables_equal(ours, ref) and tables_equal(theirs, ref)))
     fp = _fatpack()
     for name, y in random_histories().items():
         a, b = ours_rows(y), fatpack_exact(y)
@@ -304,12 +369,17 @@ def counting_rows() -> list[Row]:
         except ValueError as exc:
             ta, sa = None, f"ValueError: {exc}"
         tb = table(fatpack_exact(y))
+        adapter = exact_reversals(y).size < 2
         ok_a = ta is not None and tables_equal(ta, hand)
         ok_b = tables_equal(tb, hand)
         note = "" if ok_a else "digitalmodel differs from the hand count"
         same = ta is not None and tables_equal(ta, tb)
+        note = note if ok_b else note + "; fatpack differs from the hand count"
+        if adapter:
+            note = "; ".join(x for x in (note, "fatpack side: the adapter returns no cycle "
+                                         "before fatpack's kernel is called") if x)
         rows.append(Row("pathological", name, "range: cycles", _fmt_table(hand), sa, _fmt_table(tb),
-                        same, note if ok_b else note + "; fatpack differs from the hand count"))
+                        same, note))
     for name, y in {"NaN inside": [0.0, 5.0, float("nan"), -3.0, 2.0],
                     "inf inside": [0.0, float("inf"), 1.0]}.items():
         try:
@@ -345,11 +415,15 @@ def sn_rows() -> list[Row]:
             fpn = np.asarray(fatpack_curve(detail, env).get_endurance(s), float)
             ro, rf = ours / hand - 1, fpn / hand - 1
             same = bool(np.all(np.abs(ours / fpn - 1) <= AGREE_RTOL))
-            rows.append(Row("S-N", f"{detail} {env}", "N / N_hand - 1 (min, max)",
+            rows.append(Row("S-N", f"{detail} {env}", "difference N / N_hand - 1 (min, max)",
                             "tabulated segments",
                             f"{ro.min():+.3e}, {ro.max():+.3e}", f"{rf.min():+.3e}, {rf.max():+.3e}",
                             same, "" if same else "curve convention at the knee (#5433)"))
     return rows
+
+
+#: Broadband Miner cases (class, environment).
+BROADBAND_CASES = (("D", "air"), ("E", "air"), ("F", "seawater_cp"), ("F", "free_corrosion"))
 
 
 def miner_rows() -> list[Row]:
@@ -361,21 +435,29 @@ def miner_rows() -> list[Row]:
                     f"{d_f:.6f}", math.isclose(d_o, d_f, rel_tol=AGREE_RTOL),
                     f"vs hand: digitalmodel {d_o / hand - 1:+.3e}, fatpack {d_f / hand - 1:+.3e}"))
     y = gaussian(100_000, 10)
-    a, b = ours_rows(y), fatpack_exact(y)
+    a, b, h = ours_rows(y), fatpack_exact(y), astm_three_point_rows(y)
     ra, na = [x[0] for x in a], [x[2] for x in a]
     rb, nb = [x[0] for x in b], [x[2] for x in b]
-    for detail, env in (("D", "air"), ("E", "air"), ("F", "seawater_cp"), ("F", "free_corrosion")):
+    for detail, env in BROADBAND_CASES:
+        d_h = hand_miner(detail, env, [x[0] for x in h], [x[2] for x in h])
         d_o = ours_miner(detail, env, ra, na)
         d_mixed = ours_miner(detail, env, rb, nb)
         d_f = fatpack_miner(detail, env, rb, nb)
         rows.append(Row("Miner", f"gaussian 1e5 seed 10, {detail} {env}", "Miner sum",
-                        f"{d_mixed:.6e} (fatpack counts, digitalmodel curve)",
-                        f"{d_o:.6e}", f"{d_f:.6e}", math.isclose(d_o, d_f, rel_tol=AGREE_RTOL),
-                        f"rel. diff {d_f / d_o - 1:+.3e}; counts give {d_mixed / d_o - 1:+.1e}"))
+                        f"{d_h:.12f} (hand: three-point count, tabulated segments)",
+                        f"{d_o:.12f}", f"{d_f:.12f}", math.isclose(d_o, d_f, rel_tol=AGREE_RTOL),
+                        f"vs hand: digitalmodel {d_o / d_h - 1:+.5%}, fatpack {d_f / d_h - 1:+.5%}; "
+                        f"fatpack counts on digitalmodel's curve {d_mixed / d_o - 1:+.1e}"))
     return rows
 
 
-def timing(lengths=(10_000, 100_000, 1_000_000), repeat: int = 3) -> list[dict]:
+def timing(lengths=(10_000, 100_000, 1_000_000), repeat: int = 3, compare: bool = True) -> list[dict]:
+    """Best-of-``repeat`` run times (one run above 1e6 samples).
+
+    The timed calls discard their results. With ``compare`` the two
+    (range, mean, count) tables are computed again outside the timer and
+    compared; ``tables_identical`` records the outcome.
+    """
     from digitalmodel.fatigue.rainflow import rainflow_count
 
     fp = _fatpack()
@@ -398,6 +480,9 @@ def timing(lengths=(10_000, 100_000, 1_000_000), repeat: int = 3) -> list[dict]:
             "fatpack_exact_s": best(lambda: fatpack_exact(y)),
             "fatpack_default_k64_s": best(lambda: fp.find_rainflow_ranges(y)),
         })
+        if compare:
+            out[-1]["tables_identical"] = tables_equal(table_with_means(ours_rows(y)),
+                                                       table_with_means(fatpack_exact(y)))
     return out
 
 
@@ -416,7 +501,10 @@ def registered_paths_nonfinite() -> dict[str, str]:
     """Every registered counting path on ``[0, 5, NaN, -3, 2]`` (MPa).
 
     Not a fatpack comparison: the pathological NaN case run on the seven
-    paths of ``COUNTING_PATHS``. Expected: refusal (#5966).
+    paths of ``COUNTING_PATHS``. Expected: refusal. The ``pypi_rainflow``
+    adapter calls ``rainflow.extract_cycles`` directly; the entry point named
+    in #5966, ``TimeSeriesComponents.count_cycles``, delegates to the same
+    call and is tested on its own.
     """
     from digitalmodel.fatigue.counting_contract import COUNTING_PATHS
 
