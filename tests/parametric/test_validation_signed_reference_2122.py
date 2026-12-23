@@ -7,6 +7,8 @@ interpolation error. A zero reference was scored as zero error.
 
 from __future__ import annotations
 
+import math
+
 import pytest
 
 from digitalmodel.parametric import generate as gen
@@ -224,7 +226,7 @@ def test_fallback_without_a_measured_error_is_unbounded(monkeypatch):
     # is not a measurement.
     a = _missed_zero(monkeypatch)
     a.validation["local_error_map"] = {}
-    assert a.max_rel_error == 0.0
+    assert math.isnan(a.max_rel_error)  # #2118: unmeasured reads as unknown, not 0
     assert a.local_error({"x": 0.5}) == float("inf")
 
 
