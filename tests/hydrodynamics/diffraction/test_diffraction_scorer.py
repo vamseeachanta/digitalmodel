@@ -627,3 +627,88 @@ def test_integral_panel_counts_of_any_integer_type_pass(itype):
     fine["mesh"] = {"label": "fine", "panels": itype(900)}
     row = ds.mesh_convergence(coarse, fine, CRITERIA)[0]
     assert row["difference"] == pytest.approx(900 / 400) and row["verdict"] == "pass"
+
+
+# --- Review round 3 -------------------------------------------------------
+_DUPLICATE_KEYS = {
+    # The reviewer's case: a second limit inside the damping criterion.
+    "limit in one criterion": (_DAMPING_LIMIT, _DAMPING_LIMIT + "    limit: 0.06\n"),
+    "top-level key": ("agreement_band: 0.01", "agreement_band: 0.01\nagreement_band: 0.5"),
+    "applies_to in one criterion": (_DAMPING_LIMIT, _DAMPING_LIMIT + "    applies_to: [rao]\n"),
+}
+
+
+@pytest.mark.parametrize("case", sorted(_DUPLICATE_KEYS))
+def test_load_criteria_rejects_a_repeated_mapping_key(tmp_path, case):
+    """Round 3 point 1: PyYAML kept the second ``limit: 0.06``, so 5.00793 % passed."""
+    path = _criteria_copy(tmp_path, *_DUPLICATE_KEYS[case])
+    with pytest.raises(ValueError, match="repeats the key"):
+        ds.load_criteria(path)
+
+
+def test_committed_damping_fail_needs_the_five_percent_limit():
+    """5.00793 % exceeds 5 % and falls below 6 %: only the committed 5 % limit fails it."""
+    pair = [_load("analytical"), _load("capytaine_fine")]
+    assert ds.score(pair, CRITERIA)["passes"] is False
+    assert CRITERIA["by_id"]["damping"]["limit"] == 0.05
+
+
+_MESH_LISTS = {
+    "misspelled": "[added_mass, dampng, excitation, rao]",
+    "missing one": "[added_mass, excitation, rao]",
+    "repeated": "[added_mass, added_mass, excitation, rao]",
+    "extra": "[added_mass, damping, excitation, rao, hydrostatics]",
+    "empty": "[]",
+    "string": "added_mass damping excitation rao",
+    "nan": ".nan",
+    "integer": "4",
+    "nested": "[[added_mass, damping], excitation, rao]",
+}
+
+
+@pytest.mark.parametrize("case", sorted(_MESH_LISTS))
+def test_load_criteria_rejects_a_wrong_mesh_quantity_list(tmp_path, case):
+    """Round 3 point 2: 'dampng' dropped damping.heave, a 50 % change, from the mesh check."""
+    path = _criteria_copy(tmp_path, "[added_mass, damping, excitation, rao]", _MESH_LISTS[case])
+    with pytest.raises(ValueError, match="applies_to"):
+        ds.load_criteria(path)
+
+
+@pytest.mark.parametrize("bad", [["added_mass", "dampng", "excitation", "rao"], None,
+                                 ("added_mass", "damping"), np.array(["added_mass"]), math.nan])
+def test_wrong_mesh_quantity_list_handed_in_directly_is_rejected(bad):
+    criteria = copy.deepcopy(CRITERIA)
+    criteria["by_id"]["mesh_convergence"]["applies_to"] = bad
+    with pytest.raises(ValueError, match="applies_to"):
+        ds.mesh_convergence(_result("a"), _result("a"), criteria)
+
+
+def test_absent_mesh_quantity_list_is_rejected():
+    criteria = copy.deepcopy(CRITERIA)
+    del criteria["by_id"]["mesh_convergence"]["applies_to"]
+    with pytest.raises(ValueError, match="applies_to"):
+        ds.compare_pair(_result("a"), _result("b"), criteria)
+
+
+def test_mesh_change_of_fifty_percent_fails():
+    """900/400 = 2.25 passes the panel ratio; |80 - 40|/80 = 50 % > 5 % fails damping.heave."""
+    a, b = _result("a"), _result("a")
+    b["mesh"] = {"label": "fine", "panels": np.int32(900)}
+    b["damping"]["heave"][0] = 40.0
+    rows = ds.mesh_convergence(a, b, CRITERIA)
+    assert rows[0]["difference"] == pytest.approx(2.25) and rows[0]["verdict"] == "pass"
+    failed = [r for r in rows if r["verdict"] == "fail"]
+    assert [r["quantity"] for r in failed] == ["damping.heave"]
+    assert failed[0]["difference"] == pytest.approx(0.5)
+    assert {r["quantity"] for r in rows} >= {"added_mass.heave", "damping.heave",
+                                             "excitation.heave@0deg", "rao.heave@90deg"}
+
+
+@pytest.mark.parametrize("call", ["score", "compare_pair", "mesh_convergence"])
+def test_empty_criteria_mapping_is_checked_not_replaced_by_defaults(call):
+    """Round 3 note: ``{}`` selected the default file; only ``None`` does now."""
+    a, b = _result("a"), _result("a")
+    b["mesh"] = {"label": "m2", "panels": 900}
+    with pytest.raises(ValueError):
+        getattr(ds, call)(*([[a, b]] if call == "score" else [a, b]), {})
+    assert getattr(ds, call)(*([[a, b]] if call == "score" else [a, b]), None)

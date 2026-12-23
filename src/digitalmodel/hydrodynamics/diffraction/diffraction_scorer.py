@@ -31,7 +31,11 @@ a quantity as "reported by one only". A value that only one result reports is
 
 Criteria are checked on every path, whether read by :func:`load_criteria` or
 handed in directly: each required id present, every limit and the agreement
-band a finite non-negative real number (bool excluded), else ValueError.
+band a finite non-negative real number (bool excluded), and the
+mesh-convergence ``applies_to`` naming exactly the four dynamic quantities,
+else ValueError. ``criteria=None`` reads the default file; any other value,
+``{}`` included, is checked as given. :func:`load_criteria` also rejects a
+mapping key repeated anywhere in the file.
 
 This scorer is the N-program, criteria-file companion of
 :mod:`cross_solver_acceptance`, which grades one pair by physics tier.
@@ -64,6 +68,7 @@ DEFAULT_CRITERIA_PATH = (
 DOFS = ("surge", "sway", "heave", "roll", "pitch", "yaw")
 _SERIES = ("added_mass", "damping")
 _GRIDDED = ("excitation", "rao")
+_DYNAMIC = _SERIES + _GRIDDED   # the quantities mesh convergence judges
 _HYDROSTATICS = ("displacement_m3", "waterplane_area_m2", "C33", "C44", "C55")
 _REQUIRED_CRITERIA = ("grid_identical", "cog", "hydrostatics", "added_mass", "damping",
                       "excitation", "rao", "rao_peak_period", "rao_peak_amplitude",
@@ -76,6 +81,29 @@ _RESULT_KEYS = frozenset(("solver", "version", "mesh", "periods_s", "headings_de
 # ---------------------------------------------------------------------------
 # Criteria and schema
 # ---------------------------------------------------------------------------
+class _UniqueKeyLoader(yaml.SafeLoader):
+    """Safe loader that rejects a repeated mapping key (YAML 1.2.2, 3.2.1.1); PyYAML keeps the last."""
+
+
+def _construct_unique_mapping(loader: _UniqueKeyLoader, node: yaml.MappingNode, deep: bool = False):
+    seen = set()
+    for key_node, _ in node.value:
+        if key_node.tag == "tag:yaml.org,2002:merge":
+            continue
+        key = loader.construct_object(key_node, deep=deep)
+        try:
+            repeated = key in seen
+        except TypeError:  # unhashable key: construct_mapping reports it
+            continue
+        if repeated:
+            raise ValueError(f"criteria file repeats the key {key!r} (line {key_node.start_mark.line + 1})")
+        seen.add(key)
+    return loader.construct_mapping(node, deep=deep)
+
+
+_UniqueKeyLoader.add_constructor(yaml.resolver.BaseResolver.DEFAULT_MAPPING_TAG, _construct_unique_mapping)
+
+
 def _check_criteria(criteria: Mapping) -> None:
     """Raise ValueError unless the criteria mapping is usable as given (raw values, no conversion)."""
     band = criteria.get("agreement_band")
@@ -91,11 +119,17 @@ def _check_criteria(criteria: Mapping) -> None:
         limit = c.get("limit") if isinstance(c, Mapping) else None
         if not _finite(limit) or limit < 0:
             raise ValueError(f"criterion {cid!r}: limit {limit!r} is not a finite non-negative number")
+    applies = by_id["mesh_convergence"].get("applies_to")
+    if (not isinstance(applies, (list, tuple)) or not all(isinstance(q, str) for q in applies)
+            or sorted(applies) != sorted(_DYNAMIC)):
+        raise ValueError(f"criterion 'mesh_convergence': applies_to {applies!r} shall name "
+                         f"exactly {list(_DYNAMIC)}")
 
 
 def load_criteria(path: str | Path | None = None) -> dict:
     """Read the criteria file; return ``{"agreement_band": x, "by_id": {id: criterion}}``."""
-    data = yaml.safe_load(Path(path or DEFAULT_CRITERIA_PATH).read_text(encoding="utf-8"))
+    data = yaml.load(Path(path or DEFAULT_CRITERIA_PATH).read_text(encoding="utf-8"),
+                     Loader=_UniqueKeyLoader)
     if not isinstance(data, Mapping) or not isinstance(data.get("criteria"), list):
         raise ValueError("criteria file needs a 'criteria' list")
     by_id: dict = {}
@@ -261,7 +295,7 @@ def _peak(values: Sequence[float]) -> tuple[int, float]:
 
 def compare_pair(a: Mapping[str, Any], b: Mapping[str, Any], criteria: Mapping | None = None) -> list[dict]:
     """Every criterion applied to one pair of results; one row per quantity compared."""
-    criteria = criteria or load_criteria()
+    criteria = load_criteria() if criteria is None else criteria
     _check_criteria(criteria)
     validate_result(a)
     validate_result(b)
@@ -345,7 +379,7 @@ def score(results: Iterable[Mapping[str, Any]], criteria: Mapping | None = None)
     The set passes when no row fails. Labels shall be unique and shall not
     contain the pair separator ``" vs "``, so every pair key is unique.
     """
-    criteria = criteria or load_criteria()
+    criteria = load_criteria() if criteria is None else criteria
     results = list(results)
     if len(results) < 2:
         raise ValueError("score needs at least two results")
@@ -376,7 +410,7 @@ def mesh_convergence(coarse: Mapping[str, Any], fine: Mapping[str, Any],
     floats and strings fail the panel-ratio row). ``min_panel_ratio`` shall be
     a finite real number of at least 1 (bool excluded), else ValueError.
     """
-    criteria = criteria or load_criteria()
+    criteria = load_criteria() if criteria is None else criteria
     _check_criteria(criteria)
     if not _finite(min_panel_ratio) or min_panel_ratio < 1:
         raise ValueError(f"min_panel_ratio {min_panel_ratio!r} is not a finite number >= 1")
@@ -393,7 +427,7 @@ def mesh_convergence(coarse: Mapping[str, Any], fine: Mapping[str, Any],
                  unit="ratio", bound="min",
                  detail=f"panels {n_c} -> {n_f}; need ratio >= {min_panel_ratio:g}")]
     for row in compare_pair(coarse, fine, criteria):
-        if row["criterion"] in crit["applies_to"]:
+        if row["criterion"] in _DYNAMIC:
             rows.append({**row, "criterion": "mesh_convergence", "limit": limit,
                          "verdict": "not_compared" if row["difference"] is None
                          else _verdict(row["difference"], limit, criteria["agreement_band"])})

@@ -116,4 +116,5 @@ criteria:
       Each program runs the body on two meshes (the finer with at least 1.5
       times the panels of the coarser); every dynamic quantity shall change by
       no more than the dynamic limit between them. A pair of programs is judged
-      on the finer mesh.
+      on the finer mesh. applies_to shall name exactly these four quantities;
+      the scorer rejects any other list.
