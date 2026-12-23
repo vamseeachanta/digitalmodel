@@ -13,5 +13,10 @@
     "change": "The DNV-ST-F101 pressure containment check includes the system pressure test in safety class low (factor 1.046 x 1.03 = 1.07738). The worked pipe is in class medium, so its values are unchanged.",
     "date": "2026-12-19",
     "revision": "C"
+  },
+  {
+    "change": "#5984: the DNV combined-loading screen takes gamma_sc 1.14 (other limit states, local buckling) on the moment and tension terms instead of 1.138, and checks external overpressure as 1.311 p_e/p_c with no internal pressure credited (p_min = 0); the larger pressure term governs. Loaded combined utilisation 0.607770 to 0.607888; the internal term still governs the worked pipe, and no verdict changes.",
+    "date": "2026-12-23",
+    "revision": "D"
   }
 ]

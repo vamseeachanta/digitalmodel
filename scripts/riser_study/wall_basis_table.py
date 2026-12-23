@@ -30,7 +30,9 @@ from digitalmodel.structural.analysis.wall_thickness import (
 from digitalmodel.structural.analysis.wall_thickness_codes.api_rp_1111 import ApiRp1111Strategy
 from digitalmodel.structural.analysis.wall_thickness_codes.api_rp_2rd import ApiRp2rdStrategy
 from digitalmodel.structural.analysis.wall_thickness_codes.api_std_2rd import ApiStd2rdStrategy
-from digitalmodel.structural.analysis.wall_thickness_codes.dnv_st_f101 import DnvStF101Strategy
+from digitalmodel.structural.analysis.wall_thickness_codes.dnv_st_f101 import (
+    CHECKED_EDITION as F101_CHECKED_EDITION, DnvStF101Strategy,
+)
 
 ROOT = Path(__file__).resolve().parents[2]
 DATA = Path(__file__).resolve().parent
@@ -41,7 +43,10 @@ STRATEGIES = (
     ("API RP 2RD", codes.API_RP_2RD.label, ApiRp2rdStrategy()),
     ("API RP 1111", ApiRp1111Strategy(2015).edition_info.display_label, ApiRp1111Strategy(2015)),
     ("API STD 2RD", codes.API_STD_2RD.label, ApiStd2rdStrategy()),
-    ("DNV-ST-F101", DnvStF101Strategy(2021).edition_info.display_label, DnvStF101Strategy(2021)),
+    # F101 runs as the checked edition, DNV-OS-F101 (October 2013); the legacy
+    # 2021 key ran the same factors but warned and was misread as 2021.
+    ("DNV-ST-F101", DnvStF101Strategy(F101_CHECKED_EDITION).edition_info.display_label,
+     DnvStF101Strategy(F101_CHECKED_EDITION)),
 )
 NUMERIC_COLUMNS = ("outside_diameter_mm", "wall_thickness_mm", "checked_wall_mm",
                    "design_pressure_MPa_g", "corrosion_allowance_mm", "water_depth_m")
@@ -273,6 +278,8 @@ def build(output_dir):
                     "No internal-pressure support for burst; full-depth empty pressure without buckle arrestors.",
                     "W1 is the first passing grid wall; W2 is a checked-wall uplift, not a second pressure minimum.",
                     "RP 1111 and F101 are pipeline cross-checks; F101 uses implemented medium-class factors.",
+                    "F101 is labelled DNV-OS-F101 (2013), the checked edition; its combined loading is a "
+                    "simplified root-sum-square screen, not the full local buckling interaction.",
                     "RP 1111 propagation is imposed as a wall criterion by the study's no-arrestor assumption.",
                     "STD 2RD standalone burst output is unmodified; the separate 0.60 Pb guard also applies.",
                     "ISO 13623 and PD 8010-2 collapse solvers are excluded.",

@@ -52,18 +52,21 @@ For positive capacities, transcription of the implementation gives:
 
 ```text
 U = sqrt(m**2 + n**2 + q**2)
-m = gamma_sc * gamma_m * abs(M) / M_p
-n = gamma_sc * gamma_m * abs(S) / S_p
-q = (p_i - p_e) / p_c
+m = gamma_sc_other * gamma_m * abs(M) / M_p
+n = gamma_sc_other * gamma_m * abs(S) / S_p
+q = max(max(p_i - p_e, 0) / p_c, gamma_sc_other * gamma_m * p_e / p_c)
 ```
 
 These expressions identify the code being reviewed; they are not attributed to
 the textbook. `M` is bending moment, `S` is effective tension, `p_i` and `p_e`
 are internal and external pressure, and `gamma_sc` and `gamma_m` are the
-implementation's factors. `M_p` and `S_p` are its plastic moment and tension
+implementation's factors; `gamma_sc_other` is the safety class factor of the
+row for limit states other than pressure containment (#5984). `M_p` and `S_p` are its plastic moment and tension
 capacities on `t2`, the nominal wall minus corrosion allowance. `p_c` is its
 characteristic collapse pressure, rather than a yield-pressure normalisation.
-The pressure term has no additional factor in this function. Zero or invalid
+Since #5984 the external pressure term carries `gamma_sc_other * gamma_m` and
+credits no internal pressure (minimum internal pressure zero); the internal
+term is unfactored, and the larger of the two is used. Zero or invalid
 capacity branches are outside this review's mathematical comparison.
 
 ## Comparison

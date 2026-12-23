@@ -7,12 +7,12 @@
     "implementation": "src/digitalmodel/structural/analysis/wall_thickness_codes/dnv_st_f101.py",
     "symbol": "DnvStF101Strategy._check_combined_loading",
     "reviewed_revision": "3a5ea5e79f1197335d032c6d6b17cb8751d9911f",
-    "sha256": "c34402113c28fbaf6719b919812586db72b236602c7eb0bd0e500e1d6725bd19",
+    "sha256": "9b0d30ae1996532529376304e95dea52e62f0dd21ca4e39533d40cdf8d997fa1",
     "expression": "sqrt(m**2 + n**2 + q**2)",
     "terms": {
-      "m": "gamma_sc * gamma_m * abs(bending_moment) / M_p",
-      "n": "gamma_sc * gamma_m * abs(effective_tension) / S_p",
-      "q": "(internal_pressure - external_pressure) / p_c, times gamma_m * gamma_sc_other when external_pressure >= internal_pressure (#5984)"
+      "m": "gamma_sc_other * gamma_m * abs(bending_moment) / M_p (#5984)",
+      "n": "gamma_sc_other * gamma_m * abs(effective_tension) / S_p (#5984)",
+      "q": "the larger of max(internal_pressure - external_pressure, 0) / p_c and gamma_m * gamma_sc_other * external_pressure / p_c; p_min = 0, so internal pressure is not credited against external overpressure (#5984)"
     },
     "wall_basis": "t2: nominal wall minus corrosion allowance",
     "normalisation": "M_p and S_p are the implementation's plastic capacities; p_c is its characteristic collapse pressure on t2, with the yield strength reduced by alpha_U = 0.96 (revision 4)",

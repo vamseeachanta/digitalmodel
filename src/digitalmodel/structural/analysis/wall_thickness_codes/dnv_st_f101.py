@@ -386,12 +386,23 @@ class DnvStF101Strategy:
         return utilisation, details
 
     def _check_combined_loading(self, geometry, material, loads, factors):
+        """Local buckling under combined loads: simplified load-controlled screen.
+
+        Clause numbers are those of DNV-OS-F101 (October 2013), Sec. 5 D600;
+        the 2021 text is not held. The screen is the root-sum-square
+        sqrt(m^2 + n^2 + q^2), not the full interaction of Eqs. 5.19 and 5.28
+        (no alpha_c, alpha_p or coupled axial-bending term).
+
+        m and n carry gamma_m gamma_SC with gamma_SC from the row for the other
+        limit states of Table 5-3 (1.04 / 1.14 / 1.26), the local buckling
+        factor, not the pressure-containment row.
+        """
         D = geometry.outer_diameter
         t2 = geometry.t2
         smys = material.smys
         alpha_fab = material.alpha_fab
 
-        gamma_sc = factors.gamma_sc
+        gamma_sc = factors.gamma_sc_other
         gamma_m = factors.gamma_m
 
         M_p = smys * alpha_fab * (D - t2) ** 2 * t2
@@ -405,17 +416,22 @@ class DnvStF101Strategy:
 
         p_e = loads.external_pressure
         p_i = loads.internal_pressure
+        # Minimum sustainable internal pressure. DesignLoads.internal_pressure
+        # is the local incidental pressure, a maximum, so it is not credited
+        # as support; zero, as in the collapse check.
+        p_min = 0.0
 
-        # Internal overpressure (Eq. 5.20): no gamma_m gamma_SC on this term.
+        # Two pressure terms; the larger governs (signed: + internal, - external).
+        # Internal overpressure (Eqs. 5.19, 5.20): (p_i - p_e) / p_c, unfactored.
         # External overpressure (Sec. 5 D605, Eq. 5.28): g (p_e - p_min) / p_c,
-        # g = gamma_m gamma_SC, so with no moment or tension the check equals
+        # g = gamma_m gamma_SC (other limit states row, Table 5-3). The pipe can
+        # sit at p_min whatever the incidental pressure, so this term applies
+        # whenever p_e > p_min, and with no moment or tension the check equals
         # system collapse (Eq. 5.10) on the same wall (#5984).
         if p_c > 0:
-            pressure_ratio = (p_i - p_e) / p_c
-            if p_e >= p_i:
-                # gamma_SC from the row for the other limit states (Table 5-3),
-                # as in the collapse check.
-                pressure_ratio *= gamma_m * factors.gamma_sc_other
+            q_internal = max(p_i - p_e, 0.0) / p_c
+            q_external = gamma_m * gamma_sc * max(p_e - p_min, 0.0) / p_c
+            pressure_ratio = q_internal if q_internal > q_external else -q_external
         else:
             pressure_ratio = 0.0
 
@@ -434,6 +450,8 @@ class DnvStF101Strategy:
             "M_Sd": M_Sd,
             "S_Sd": S_Sd,
             "p_c": p_c,
+            "p_min": p_min,
+            "gamma_sc": gamma_sc,
             "pressure_ratio": pressure_ratio,
             "utilisation": utilisation,
         }

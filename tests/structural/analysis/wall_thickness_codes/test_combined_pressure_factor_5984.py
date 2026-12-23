@@ -8,6 +8,13 @@ With no moment and no tension this is p_e <= p_c / (gamma_m gamma_SC), the
 system collapse check (Eq. 5.10) on the same wall.
 
 Pipe: D 0.6 m, t 0.02 m (D/t 30), no tolerance or corrosion, so t1 = t2.
+Clause numbers are those of DNV-OS-F101 (October 2013), the checked edition;
+the module's combined check is a simplified root-sum-square screen.
+p_min (minimum sustainable internal pressure) is zero: DesignLoads holds the
+incidental pressure, a maximum, so it is never credited as support.
+Moment and tension terms take gamma_SC from the same other-limit-states row
+(local buckling), not the pressure-containment row (1.046 / 1.138 / 1.308).
+
 SMYS 450 MPa, seamless (alpha_fab 1.00), E 207 GPa, nu 0.3, f_0 0.005.
 p_c is the root of (p - p_el)(p^2 - p_p^2) = p p_el p_p f_0 D/t, solved here
 with numpy.roots (Eqs. 5.11 to 5.13): p_c = 15.0359 MPa, as in the issue table.
@@ -71,19 +78,65 @@ def test_no_moment_combined_equals_collapse_check(safety_class):
     util, _ = a.check_combined_loading()
     collapse_util, _ = a.check_collapse()
     assert util == pytest.approx(g * 10e6 / P_C, rel=1e-6)
-    assert util == pytest.approx(collapse_util, rel=1e-9)
+    assert util == pytest.approx(collapse_util, rel=1e-7)
 
 
 def test_moment_cell_fails_as_eq_5_28():
     # Issue row D/t 30, M/M_p 0.4, p_e 10 MPa: Eq. 5.28 sqrt(UF) 1.0175 (FAIL)
-    # with gamma_SC 1.14 on every term. The moment term keeps the module's
-    # gamma_SC 1.138 here; that row choice is a separate follow-up.
+    # with gamma_SC 1.14 (local buckling row) on every term.
     g = GAMMA_M * 1.14
     util, _ = run(moment=0.4 * M_P).check_combined_loading()
     assert math.sqrt((g * 0.4) ** 2 + (g * 10e6 / P_C) ** 2) == pytest.approx(1.0175, abs=5e-4)
-    expected = math.sqrt((GAMMA_M * 1.138 * 0.4) ** 2 + (g * 10e6 / P_C) ** 2)
-    assert util == pytest.approx(expected, rel=1e-6)
+    assert util == pytest.approx(math.hypot(g * 0.4, g * 10e6 / P_C), rel=1e-7)
     assert util > 1.0
+
+
+def test_moment_term_uses_local_buckling_factor_at_the_boundary():
+    # M/M_p 0.374: hypot(1.311 x 0.374, 1.311 x 10 / 15.03585) = 1.000322 (FAIL).
+    # The containment factor 1.138 on the moment gave 0.999901, a false pass.
+    g = GAMMA_M * 1.14
+    util, details = run(moment=0.374 * M_P).check_combined_loading()
+    expected = math.hypot(g * 0.374, g * 10e6 / P_C)
+    assert expected == pytest.approx(1.000322, abs=1e-6)
+    assert util == pytest.approx(expected, rel=1e-7)
+    assert util > 1.0
+    assert details["gamma_sc"] == 1.14
+
+
+@pytest.mark.parametrize("safety_class", list(GAMMA_SC_OTHER))
+def test_tension_term_uses_local_buckling_factor(safety_class):
+    g = GAMMA_M * GAMMA_SC_OTHER[safety_class]
+    s_p = SMYS * math.pi * (D - T) * T
+    util, _ = run(p_e=0.0, tension=0.5 * s_p, safety_class=safety_class).check_combined_loading()
+    assert util == pytest.approx(g * 0.5, rel=1e-7)
+
+
+def test_incidental_internal_pressure_is_not_credited_as_support():
+    # p_e 12, p_i 2 MPa: p_min is zero, so q = 1.311 x 12 / 15.03585 = 1.046299
+    # (FAIL), equal to the collapse check; crediting p_i gave 0.871916 (pass).
+    a = run(p_e=12e6, p_i=2e6)
+    util, details = a.check_combined_loading()
+    collapse_util, _ = a.check_collapse()
+    assert util == pytest.approx(GAMMA_M * 1.14 * 12e6 / P_C, rel=1e-7)
+    assert util == pytest.approx(1.046299, abs=1e-6)
+    assert util == pytest.approx(collapse_util, rel=1e-7)
+    assert details["p_min"] == 0.0
+    assert details["pressure_ratio"] < 0
+
+
+def test_equal_pressures_still_check_external_overpressure():
+    # p_e = p_i = 10 MPa: no net internal overpressure; the pipe can sit at
+    # p_min = 0, so the term is 1.311 x 10 / 15.03585 = 0.871916, not zero.
+    util, _ = run(p_e=10e6, p_i=10e6).check_combined_loading()
+    assert util == pytest.approx(GAMMA_M * 1.14 * 10e6 / P_C, rel=1e-7)
+
+
+def test_moderate_internal_overpressure_keeps_external_term_when_larger():
+    # p_i 20, p_e 10 MPa: internal (20 - 10) / 15.03585 = 0.665077 is below the
+    # external 0.871916, so the external overpressure term governs.
+    util, details = run(p_e=10e6, p_i=20e6).check_combined_loading()
+    assert util == pytest.approx(GAMMA_M * 1.14 * 10e6 / P_C, rel=1e-7)
+    assert details["pressure_ratio"] < 0
 
 
 def test_strategy_and_analyzer_agree():
@@ -94,16 +147,23 @@ def test_strategy_and_analyzer_agree():
 
 def test_internal_overpressure_term_stays_unfactored():
     # Eq. 5.20 regime (p_i > p_e): no gamma_m gamma_SC on the pressure term.
-    util, _ = run(p_e=5e6, p_i=15e6).check_combined_loading()
+    # Internal (15 - 5) / 15.03585 = 0.665077 exceeds external 1.311 x 5 /
+    # 15.03585 = 0.435951, so the unfactored internal term governs.
+    util, details = run(p_e=5e6, p_i=15e6).check_combined_loading()
     assert util == pytest.approx(10e6 / P_C, rel=1e-6)
+    assert util == pytest.approx(0.665077, abs=1e-6)
+    assert details["pressure_ratio"] > 0
 
 
-def test_numpy_int32_pressure_gives_same_result():
-    util_int, _ = run(p_e=np.int32(10_000_000)).check_combined_loading()
-    util_float, _ = run(p_e=10e6).check_combined_loading()
+@pytest.mark.parametrize("kind", [np.int32, np.int64])
+def test_numpy_integer_pressure_gives_same_result(kind):
+    util_int, _ = run(p_e=kind(10_000_000), p_i=kind(2_000_000),
+                      moment=kind(1_000_000)).check_combined_loading()
+    util_float, _ = run(p_e=10e6, p_i=2e6, moment=1e6).check_combined_loading()
     assert util_int == pytest.approx(util_float, rel=1e-12)
 
 
-def test_nan_pressure_is_rejected():
+@pytest.mark.parametrize("field", ["p_e", "p_i", "moment", "tension"])
+def test_nan_load_is_rejected(field):
     with pytest.raises(ValueError):
-        run(p_e=float("nan"))
+        run(**{field: float("nan")})

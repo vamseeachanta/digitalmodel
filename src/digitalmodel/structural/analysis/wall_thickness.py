@@ -475,10 +475,13 @@ class WallThicknessAnalyzer:
         )
 
     def check_combined_loading(self) -> tuple[float, Dict[str, float]]:
-        """DNV-ST-F101 Sec 5 D600 — combined loading (pressure + bending + tension).
+        """Combined loading (pressure + bending + tension), simplified screen.
 
-        Delegates to the DNV-ST-F101 strategy, so both paths share one
-        interaction form (#5984).
+        Clause basis: DNV-OS-F101 (October 2013) Sec. 5 D600, the checked
+        edition; the DNV-ST-F101 (2021) text (local buckling, 5.4.6) was not
+        checked. The screen is a root-sum-square of the factored moment,
+        tension and pressure terms, not the full interaction equation.
+        Delegates to the DNV strategy, so both paths share one form (#5984).
 
         Returns:
             (utilisation, details_dict)

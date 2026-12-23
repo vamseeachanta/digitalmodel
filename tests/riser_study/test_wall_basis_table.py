@@ -130,7 +130,7 @@ def _independent_checks(od_mm, nominal_mm):
             "DNV-ST-F101": {"pressure_containment": net * gamma / pb_dnv,
                             "collapse": external * gamma_external / pc_dnv,
                             "propagation_buckling": external * gamma_external / (35 * 0.96 * sy * ratio**2.5),
-                            "combined_loading": abs(net) / pc_dnv * (gamma_external if external >= internal else 1.0)},
+                            "combined_loading": max(max(net, 0.0), gamma_external * external) / pc_dnv},
         }
         for code, checks in groups.items():
             expected.update({(code, condition, check): value for check, value in checks.items()})
@@ -306,3 +306,30 @@ def test_undefined_utilisation_still_stops_the_sweep(adapter, monkeypatch):
     monkeypatch.setattr(adapter, "STRATEGIES", (("undefined", "undefined", Undefined()),))
     with pytest.raises(ValueError, match="Non-finite"):
         adapter.evaluate(section, 21.2, adapter.load_basis())
+
+
+def _without_commit(path):
+    with path.open() as stream:
+        return [{k: v for k, v in row.items() if k != "commit"} for row in csv.DictReader(stream)]
+
+
+def test_committed_bundle_matches_a_fresh_build(adapter, tmp_path):
+    """The committed CSVs and manifest agree with each other and with a rebuild."""
+    committed = adapter.DATA
+    manifest = json.loads((committed / "tab-wt.manifest.json").read_text())
+    fresh = adapter.build(tmp_path)
+    for name, key in (("tab-wt.csv", "table"), ("tab-wt-checks.csv", "checks_table")):
+        assert hashlib.sha256((committed / name).read_bytes()).hexdigest() == manifest[key]["sha256"]
+        assert _without_commit(committed / name) == _without_commit(tmp_path / name)
+    with (committed / "tab-wt-checks.csv").open() as stream:
+        assert {row["commit"] for row in csv.DictReader(stream)} == {manifest["commit"]}
+    assert manifest["selections"] == json.loads(json.dumps(fresh["selections"]))
+    assert manifest["limits"] == fresh["limits"]
+    assert manifest["source_tree_dirty"] is False
+
+
+def test_f101_rows_name_the_checked_edition(adapter, tmp_path):
+    adapter.build(tmp_path)
+    with (tmp_path / "tab-wt-checks.csv").open() as stream:
+        labels = {row["code_label"] for row in csv.DictReader(stream) if row["check_id"].startswith("F101_")}
+    assert labels == {"DNV-ST-F101, DNV-OS-F101 (2013)"}
