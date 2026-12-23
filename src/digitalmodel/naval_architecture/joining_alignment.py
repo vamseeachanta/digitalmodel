@@ -15,14 +15,21 @@ Returned quantities (metres, radians):
 
 Slopes, the centreline step and the opening are computed in exact rational
 arithmetic from the inputs as given, with
-tan(mismatch) = (s_a - s_b) / (1 + s_a * s_b), and rounded once at the end.
+tan(mismatch) = (s_a - s_b) / (1 + s_a * s_b), so no tangent is taken of a
+rounded angle. Each result is then rounded once to float, and the tolerance
+check compares those floats with common.limits.within_limit (1e-9 relative).
+At the edge of that band the rounding can still decide the verdict; the
+difference is far below a micrometre.
 As a conservative exclusion, a mismatch whose tangent is 1e9 or more (within
-about 1e-9 rad of 90 degrees) is also rejected, whatever the tolerance: it
-catches right angles hidden by binary rounding of decimal float64 draughts
-(slope errors near 1e-15). Inputs are taken at their exact value, so the
-caller sets the precision: float32 holds a draught only to about 1e-7
-relative (5.9 becomes 5.900000095), which is outside the band and changes
-the geometry being screened. Pass float64, int or Fraction draughts.
+about 1e-9 rad of 90 degrees) is also rejected, whatever the tolerance. It
+catches some right angles hidden by binary rounding of decimal float64
+draughts, such as 5.9 and 6.0 m over a 0.1 m span (slope error near 4e-15),
+but not all: a short span amplifies the input error (5.9999998 and 6.0 m
+over 0.0000002 m give a slope error of 1.6e-9 and a tangent of 6.1e8).
+Inputs are taken at their exact value, so the caller sets the precision.
+float32 holds a draught only to about 1e-7 relative (5.9 becomes
+5.900000095). When exact decimal geometry matters, pass Fraction values
+built from decimal strings, e.g. Fraction("5.9"), or int.
 
 The tolerance is a caller input; no yard or class tolerance is established here.
 Not covered: hull deflection, hog or sag of either part, wave or wind motion,
@@ -43,7 +50,7 @@ __all__ = ["FloatingPart", "JointAlignment", "screen_joint_alignment"]
 _MAX_HEEL_DEG = 10.0  # small-angle screen; larger heels are outside its scope
 # Conservative exclusion at the 90 deg singularity, as a bound on the tangent:
 # reject when tan(mismatch) >= 1e9, i.e. within atan(1e-9), about 1e-9 rad, of
-# 90 deg. Slopes from decimal float64 draughts carry errors near 1e-15.
+# 90 deg. It catches some, not all, right angles from decimal float64 draughts.
 _MAX_TAN_MISMATCH = 10**9
 
 
@@ -163,13 +170,16 @@ def screen_joint_alignment(
     # a denominator <= 0 means a mismatch of 90 deg or more.
     s_a, s_b = part_a._slope_exact(), part_b._slope_exact()
     num, den = s_a - s_b, 1 + s_a * s_b
+    # Scale both atan2 arguments together so steep slopes cannot overflow float;
+    # scale > 0, since num = 0 gives den = 1 + s_a**2.
+    scale = max(abs(num), abs(den))
+    mismatch = math.atan2(float(num / scale), float(den / scale))
     if den <= 0 or abs(num) >= _MAX_TAN_MISMATCH * den:
-        mismatch_deg = math.degrees(math.atan2(float(num), float(den)))
+        mismatch_deg = math.degrees(mismatch)
         raise ValueError(
             f"trim mismatch {mismatch_deg:.4f} deg is 90 deg or more, or within "
             "about 1e-9 rad of 90 deg (tangent 1e9 or more); the face opening is "
             "undefined or outside this screen there")
-    mismatch = math.atan2(float(num), float(den))
     opening = float(_exact(depth_m) * abs(num) / den)
 
     return JointAlignment(

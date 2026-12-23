@@ -289,3 +289,49 @@ def test_numpy_int32_right_angle_is_rejected():
                                FloatingPart(np.int32(6), np.int32(5), np.int32(1), np.int32(0)),
                                half_breadth_m=np.int32(14), depth_m=np.int32(20),
                                tolerance_m=np.int32(1))
+
+
+# Round 4, point 1: the tolerance check compares the rounded opening (one float
+# comparison, common.limits.within_limit). At the edge of the 1e-9 band the
+# rounding decides: t = 500,000,000 + 1e-8 gives an exact opening 20 t =
+# 10,000,000,000.0000002 m, 10.0000002 m above a 9,999,999,990 m limit, while the
+# band is 20 t / 1e9 = 10.0000000000000002 m. Both round to 10 m in float, so the
+# screen passes. This pins the documented policy; the excess is far below 1 um.
+
+def test_tolerance_check_compares_rounded_values_at_the_band_edge():
+    t = 500_000_000 + Fraction(1, 100_000_000)
+    assert not 20 * t - 9_999_999_990 <= 20 * t / 10**9  # exact verdict: outside
+    r = screen_joint_alignment(FloatingPart(5, 6, 1, 1), FloatingPart(6, 5 + 2 / (t + 1), 1, 0),
+                               half_breadth_m=14, depth_m=20, tolerance_m=9_999_999_990)
+    assert r.max_step_m == 0.0
+    assert r.face_opening_m == 10_000_000_000.0
+    assert r.within_tolerance is True
+
+
+# Round 4, point 2: the 1e9 exclusion catches some decimal right angles, not all.
+# float64(5.9999998) and float64(0.0000002) give slope magnitude
+# 944473295028224 / 944473296573929, 1.64e-9 from 1, so tan is about 6.1e8, below
+# the exclusion. The screen returns the opening of the stored values; the exact
+# decimal (Fraction) inputs raise (test_fraction_draughts_forming_a_right_angle).
+
+def test_short_span_float64_right_angle_is_not_caught_by_the_exclusion():
+    x, h = 5.9999998, 0.0000002
+    r = screen_joint_alignment(FloatingPart(x, 6, h, h), FloatingPart(6, x, h, 0),
+                               half_breadth_m=14, depth_m=20, tolerance_m=0.05)
+    s = (6 - Fraction(x)) / Fraction(h)
+    assert s == Fraction(944473295028224, 944473296573929)
+    assert 6e8 < 2 * s / (1 - s * s) < 1e9
+    assert r.face_opening_m == float(20 * 2 * s / (1 - s * s))
+    assert r.within_tolerance is False
+
+
+# Round 4, note: steep slopes overflowed float in atan2(num, den). Span 1e-160
+# gives slope 1e160 and den near 1e320; both arguments are now scaled together.
+
+def test_steep_identical_parts_do_not_overflow():
+    p = FloatingPart(5, 6, 1e-160, 1e-160)
+    r = screen_joint_alignment(p, p, half_breadth_m=14, depth_m=20, tolerance_m=0.05)
+    assert r.max_step_m == 0.0
+    assert r.trim_mismatch_rad == 0.0
+    assert r.face_opening_m == 0.0
+    assert r.within_tolerance is True
