@@ -58,7 +58,9 @@ _JSON_SCALARS = (str, int, float, bool, type(None))
 # and other JSON readers may reject it, so all surrogates are refused.
 _SURROGATE = re.compile("[\\ud800-\\udfff]")
 
-# Every checkpoint and backup this version writes carries this marker.
+# Every checkpoint this version writes carries this marker, and so does
+# every backup rotated from one; a backup left by an earlier version keeps
+# its old text until the next save replaces it, and is refused until then.
 # Earlier versions wrote JSON with default=str, so {"exclude": set()} and
 # {"exclude": "set()"} gave the same text; such files are not resumed.
 _FORMAT_KEY = "checkpoint_format"
@@ -141,6 +143,7 @@ class CheckpointManager:
     CHECKPOINT_DIR = '.go_by_checkpoint'
     CHECKPOINT_FILE = 'checkpoint.json'
     BACKUP_FILE = 'checkpoint.backup'
+    CHECKSUM_FILE = 'checkpoint.sha256'
     # Written by earlier versions. Never loaded: unpickling a file in the
     # target folder can run code, and the checksum never covered it (#2453).
     LEGACY_STATE_FILES = ('state.pkl', 'state.backup')
@@ -210,24 +213,24 @@ class CheckpointManager:
                               indent=2, allow_nan=False)
             data = text.encode('utf-8')
 
-            # Write a temporary file, then rotate the backup and replace
-            # the primary, so a failure leaves the last good generation.
-            checkpoint_file = self.checkpoint_dir / self.CHECKPOINT_FILE
-            tmp_file = self.checkpoint_dir / (self.CHECKPOINT_FILE + '.tmp')
+            # Stage every file of the new generation first: the backup
+            # (the current primary, only if the reader would accept it),
+            # the primary and its checksum. Nothing is replaced until all
+            # three are written, and a failed replace is rolled back.
+            d = self.checkpoint_dir
+            staged = []
             try:
-                with open(tmp_file, 'wb') as f:
-                    f.write(data)
-                    f.flush()
-                    os.fsync(f.fileno())
-                if self.enable_backup:
-                    self._create_backup()
-                os.replace(tmp_file, checkpoint_file)
+                previous = self._valid_primary() if self.enable_backup else None
+                if previous is not None:
+                    staged.append(self._stage(d / self.BACKUP_FILE, previous))
+                staged.append(self._stage(d / self.CHECKPOINT_FILE, data))
+                staged.append(self._stage(
+                    d / self.CHECKSUM_FILE, hashlib.sha256(data).hexdigest()))
+                self._commit(staged)
             finally:
-                if tmp_file.exists():
-                    tmp_file.unlink()
-
-            # Create checksum for verification
-            self._create_checksum(data)
+                for tmp, _ in staged:
+                    if tmp.exists():
+                        tmp.unlink()
 
             self._last_save_count = len(self.state.processed_files)
             
@@ -262,7 +265,7 @@ class CheckpointManager:
                 return None
             
             # Only this JSON is loaded; legacy pickle files are ignored.
-            # A missing checksum file is accepted (see _verify_checksum).
+            # Every save writes the checksum, so a missing one is refused.
             data = _load_checkpoint_json(checkpoint_file)
             
             self.state = CheckpointState.from_dict(data)
@@ -451,22 +454,59 @@ class CheckpointManager:
             logger.error(f"Rollback failed: {e}")
             return False
     
-    def _create_backup(self) -> None:
-        """Copy the current checkpoint to the backup if it passes its checksum.
+    def _valid_primary(self) -> Optional[bytes]:
+        """Bytes of the current primary if ``load()`` would accept it, else None.
 
-        A primary that fails its checksum is not copied, so it cannot
-        overwrite the last readable backup.
+        Only such a primary may become the backup, so a damaged, legacy or
+        unchecked primary never overwrites the last readable backup.
         """
+        checkpoint_file = self.checkpoint_dir / self.CHECKPOINT_FILE
+        if not checkpoint_file.exists() or not self._verify_checksum():
+            return None
         try:
-            checkpoint_file = self.checkpoint_dir / self.CHECKPOINT_FILE
-            backup_file = self.checkpoint_dir / self.BACKUP_FILE
-
-            if checkpoint_file.exists() and self._verify_checksum():
-                shutil.copy2(checkpoint_file, backup_file)
-
+            CheckpointState.from_dict(_load_checkpoint_json(checkpoint_file))
         except Exception as e:
-            logger.warning(f"Failed to create backup: {e}")
-    
+            logger.warning(f"Current checkpoint not rotated to backup: {e}")
+            return None
+        return checkpoint_file.read_bytes()
+
+    @staticmethod
+    def _stage(final: Path, content) -> tuple:
+        """Write ``content`` beside ``final`` as ``<name>.tmp``; return (tmp, final)."""
+        tmp = final.with_name(final.name + '.tmp')
+        if isinstance(content, str):
+            tmp.write_text(content)
+        else:
+            with open(tmp, 'wb') as f:
+                f.write(content)
+                f.flush()
+                os.fsync(f.fileno())
+        return tmp, final
+
+    @staticmethod
+    def _commit(staged: list) -> None:
+        """Replace each final file with its staged copy, or none of them.
+
+        If a replace fails, the files already replaced get their earlier
+        bytes back (or are removed if they did not exist) and the error
+        is raised, so the save fails with the prior generation intact.
+        """
+        earlier = {final: final.read_bytes() if final.exists() else None
+                   for _, final in staged}
+        done = []
+        try:
+            for tmp, final in staged:
+                os.replace(tmp, final)
+                done.append(final)
+        except Exception:
+            for final in reversed(done):
+                if earlier[final] is None:
+                    final.unlink()
+                else:
+                    with open(final, 'wb') as f:
+                        f.write(earlier[final])
+            raise
+
     def _load_from_backup(self) -> Optional[CheckpointState]:
         """Load from backup checkpoint."""
         try:
@@ -476,7 +516,9 @@ class CheckpointManager:
                 logger.warning("No backup checkpoint found")
                 return None
 
-            # The backup has no checksum; duplicate names are still refused.
+            # The backup has no checksum of its own: it is only ever a copy
+            # of a primary that passed its checksum and these same checks
+            # (a backup from an earlier version fails the format check).
             data = _load_checkpoint_json(backup_file)
             
             self.state = CheckpointState.from_dict(data)
@@ -497,14 +539,6 @@ class CheckpointManager:
                     "the checkpoint is loaded from JSON only"
                 )
 
-    def _create_checksum(self, data: bytes) -> None:
-        """Write the checksum of the checkpoint bytes just saved."""
-        try:
-            checksum_file = self.checkpoint_dir / 'checkpoint.sha256'
-            checksum_file.write_text(hashlib.sha256(data).hexdigest())
-        except Exception as e:
-            logger.warning(f"Failed to create checksum: {e}")
-    
     def _verify_checksum(self) -> bool:
         """
         Verify checkpoint checksum.
@@ -514,10 +548,10 @@ class CheckpointManager:
         """
         try:
             checkpoint_file = self.checkpoint_dir / self.CHECKPOINT_FILE
-            checksum_file = self.checkpoint_dir / 'checkpoint.sha256'
-            
+            checksum_file = self.checkpoint_dir / self.CHECKSUM_FILE
+
             if not checksum_file.exists():
-                return True  # No checksum to verify
+                return False  # every save writes one; its absence is damage
             
             stored_checksum = checksum_file.read_text().strip()
             
