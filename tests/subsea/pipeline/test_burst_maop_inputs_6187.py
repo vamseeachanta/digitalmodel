@@ -42,6 +42,10 @@ CONSUMED = [
     # float32 wall less a float64 allowance of the same decimal value leaves
     # +9.3e-10 m, below float32 precision of 0.0159 m (about 1.9e-9 m per ulp).
     pytest.param(np.float32(T), {"t_corr": T}, id="t1_zero_float32_operand"),
+    # Second reader, round 2: 20 mm * (1 - 0.9999) - 0.002 mm is exactly zero,
+    # but 1 - 0.9999 cancels and float leaves +2.0002683e-18 m, above the old
+    # cutoff of 3.55e-21 m (scaled by the reduced wall); the new one is 7.1e-17 m.
+    pytest.param(0.020, {"t_fab_neg": 99.99, "t_corr": 0.000002}, id="t1_zero_rounding_99p99pct"),
 ]
 
 
@@ -74,7 +78,8 @@ def test_dnv_burst_resistance_refuses_missing_corrosion(t_corr):
 
 
 def test_dnv_burst_resistance_nanometre_wall_still_positive():
-    # 1 nm left: far above float64 rounding (8 eps * 0.0159 m = 2.8e-17 m).
+    # 1 nm left: far above the float64 cutoff of 1.13e-16 m
+    # (8 eps * (3 * 15.9 mm + 15.899999 mm)).
     assert dnv_burst_resistance(D, T, MAT, t_corr=T - 1.0e-9) > 0.0
 
 
@@ -83,6 +88,33 @@ def test_dnv_burst_resistance_thin_remaining_wall_still_positive():
     p_b = dnv_burst_resistance(D, T, MAT, t_corr=T - 1.0e-4)
     # t1 = 1e-4 m: 2e-4 / 0.3238 * 432 * 2 / sqrt(3) = 0.308110 MPa.
     assert p_b == pytest.approx(0.3081103351, rel=1e-9)
+
+
+@pytest.mark.parametrize(
+    "zero_tol",
+    [0, 0.0, np.int32(0), np.float16(0), np.float32(0), np.float64(0)],
+    ids=["int", "float", "int32", "float16", "float32", "float64"],
+)
+def test_dnv_burst_resistance_exact_zero_tolerance_matches_default(zero_tol):
+    # Second reader, round 2: zero is exact in any type, so a float16 zero must
+    # not widen the cutoff (it was 8 * 2**-10 * 15.9 mm = 0.124 mm > 0.1 mm left).
+    default = dnv_burst_resistance(D, T, MAT, t_corr=T - 1.0e-4)
+    got = dnv_burst_resistance(D, T, MAT, t_corr=T - 1.0e-4, t_fab_neg=zero_tol)
+    assert got == default
+    assert got == pytest.approx(0.3081103351, rel=1e-9)
+
+
+def test_dnv_burst_resistance_near_full_tolerance_thin_wall_still_positive():
+    # 20 mm * 0.0001 - 0.0019 mm = 0.1 um of steel, far above the 7.1e-17 m cutoff:
+    # 2e-7 / (0.3239 - 1e-7) * 432 * 2 / sqrt(3) = 3.0801531e-4 MPa.
+    got = dnv_burst_resistance(D, 0.020, MAT, t_fab_neg=99.99, t_corr=0.0000019)
+    assert got == pytest.approx(3.0801531e-4, rel=1e-6)
+
+
+@pytest.mark.parametrize("tol", [math.nan, np.float32("nan"), None, 100, np.int32(100)])
+def test_dnv_burst_resistance_refuses_missing_or_full_tolerance(tol):
+    with pytest.raises(ValueError, match="fab_tol_pct"):
+        dnv_burst_resistance(D, T, MAT, t_fab_neg=tol)
 
 
 def test_dnv_burst_resistance_unchanged_for_normal_wall():
@@ -152,3 +184,14 @@ def test_api_combined_internal_pinned_hand_value():
     # hypot(15 / 45.764123377, 1e6 / 6923253.394) / 0.9 = 0.397980672.
     res = api_combined_loading_internal_check(20.0, 5.0, 1.0e6, 0.0, D, T, MAT)
     assert res["utilization"] == pytest.approx(0.397980672, abs=5e-10)
+
+
+@pytest.mark.parametrize(
+    "tol", [math.nextafter(100.0, 0.0), np.nextafter(np.float32(100), np.float32(0))],
+    ids=["float64", "float32"],
+)
+def test_dnv_burst_resistance_no_corrosion_any_tolerance_below_100_stands(tol):
+    # With t_corr = 0 the true t1 = t (1 - tol/100) > 0 for every tol < 100, so
+    # the sign is certain and the rounding cutoff does not apply (it would
+    # refuse the 9.2e-19 m left by 8.27 mm at nextafter(100, 0) %).
+    assert dnv_burst_resistance(D, 0.008267317205429076, MAT, t_fab_neg=tol) > 0.0
