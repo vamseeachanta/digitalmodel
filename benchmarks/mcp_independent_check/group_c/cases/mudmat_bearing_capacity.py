@@ -373,6 +373,8 @@ CASES = [
     ),
     dict(
         id="unusual_interface_angle_above_phi_refused",
+        channels=("mcp",),
+        schema_only="the tool refuses an interface angle above phi; the function computes with it",
         kind="unusual",
         args=dra(4, 8, 0, 9, 800, 30, delta=35),
         expected={"refused": True},

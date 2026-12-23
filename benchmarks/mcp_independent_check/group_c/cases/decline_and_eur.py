@@ -267,8 +267,9 @@ CASES = [
         source=METHOD,
         status="confirmed",
         note="Minimum history of 6 months, Di 6/yr (rate halves in 1.4 months). q_k > 5 for k < 2 ln 1000 = 13.82: k = 6..13, "
-        "8 months; remaining = 5000 r^6 (1 - r^8)/(1 - r) x 30.4375, r = e^-0.5, = 54,434 bbl. The continuous integral "
-        "(q_6 - q_14)/D x 365.25 is about 22 % lower: with a steep decline the start-of-month sum departs far from it.",
+        "8 months; remaining = 5000 r^6 (1 - r^8)/(1 - r) x 30.4375, r = e^-0.5, = 248.935 x 2.494945 x 30.4375 = 18,904.122 bbl. "
+        "The continuous integral (q_6 - q_14)/D x 365.25 = (248.935 - 4.559) / 6 x 365.25 = 14,876.385 bbl is 21.3 % lower: "
+        "with a steep decline the start-of-month sum departs far from it.",
     ),
     dict(
         id="unusual_shut_in_month_left_out",

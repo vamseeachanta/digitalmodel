@@ -66,14 +66,16 @@ def published(case_id, kind, capex, rate, opex, energy, lcoe, status, project):
 
 
 CASES = [
-    published("published_nrel_land_based", "typical", 1968, 6.5, 43, 4104, 42, "confirmed",
-              "land-based utility-scale reference project (42 also in the NREL research-hub abstract)"),
-    published("published_nrel_offshore_fixed", "typical", 5411, 6.76, 135, 4295, 117, "confirmed",
-              "offshore fixed-bottom reference project (117 also in the NREL research-hub abstract)"),
+    # One source only: the research-hub abstract describes the same report and gives no cost or LCOE value,
+    # so it is not independent corroboration (README rule: fewer than two sources -> assumed).
+    published("published_nrel_land_based", "typical", 1968, 6.5, 43, 4104, 42, "assumed",
+              "land-based utility-scale reference project (slides 7 and 15 of the report only)"),
+    published("published_nrel_offshore_fixed", "typical", 5411, 6.76, 135, 4295, 117, "assumed",
+              "offshore fixed-bottom reference project (slides 7 and 15 of the report only)"),
     published("published_nrel_offshore_floating", "typical", 7349, 6.76, 108, 3346, 181, "assumed",
-              "offshore floating reference project (181 found only in the report)"),
-    published("published_nrel_residential", "typical", 8665, 6.68, 41, 2580, 240, "confirmed",
-              "residential single-turbine distributed project (240 also in the NREL research-hub abstract)"),
+              "offshore floating reference project (slides 7 and 15 of the report only)"),
+    published("published_nrel_residential", "typical", 8665, 6.68, 41, 2580, 240, "assumed",
+              "residential single-turbine distributed project (slides 7 and 15 of the report only)"),
     dict(
         id="typical_round_numbers",
         kind="typical",
@@ -145,6 +147,8 @@ CASES = [
     ),
     dict(
         id="unusual_energy_above_8760_refused",
+        channels=("mcp",),
+        schema_only="the tool's schema maximum of 8760 MWh/MW/yr; lcoe_fcr checks only that energy is positive and computes",
         kind="unusual",
         args=args(2000, 50, 8761, 7),
         expected={"refused": True},

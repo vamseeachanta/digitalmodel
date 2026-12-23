@@ -9,8 +9,16 @@ its unit and a tolerance. The check compares two channels against it:
   called in this process through the case file's ``direct`` adapter.
 
 Offline (no arguments) the check replays the capture, runs the direct channel
-where the package imports, and confirms results.csv reproduces. ``--write``
-rewrites results.csv. ``--strict`` also fails on findings.
+and confirms results.csv reproduces. ``--write`` rewrites results.csv.
+``--strict`` also fails on findings and on any case left unchecked.
+
+Verdicts fall in three groups. PASSING rows were checked and agree. UNCHECKED
+rows were not checked: "not run" (the optional package OPTIONAL does not
+import) and "schema only" (a refusal that only the tool's schema makes; the
+case declares ``schema_only`` and has no direct expectation). Every other
+verdict is a finding. A required refusal on the direct channel names its
+exception in ``direct_expected`` ({"raises": name, "match": text}); any other
+exception, or a normal return, is a finding.
 """
 
 import argparse
@@ -19,6 +27,7 @@ import importlib.util
 import io
 import json
 import math
+import numbers
 import os
 import sys
 import time
@@ -46,7 +55,10 @@ TOOLS = [
     "wind_lcoe",
 ]
 KINDS = ("typical", "limit", "nonlinear", "unusual")
-PASSING = ("match", "refused", "raised", "not run")
+PASSING = ("match", "refused", "raised")
+UNCHECKED = ("not run", "schema only")
+OPTIONAL = ("worldenergydata",)  # the only package whose absence leaves rows unchecked
+REPO = HERE.parents[2]
 
 
 def load(tool):
@@ -61,7 +73,14 @@ def load(tool):
         assert c["kind"] in KINDS, (tool, c["id"])
         assert c["status"] in ("confirmed", "assumed"), (tool, c["id"])
         assert c["source"] and c["note"], (tool, c["id"])
-        assert set(c.get("channels", ("mcp", "direct"))) <= {"mcp", "direct"}
+        channels = set(c.get("channels", ("mcp", "direct")))
+        assert channels <= {"mcp", "direct"}, (tool, c["id"])
+        if c.get("schema_only"):
+            assert "direct" not in channels and c["expected"].get("refused"), (tool, c["id"])
+        if "direct" in channels and c["expected"].get("refused"):
+            # The direct channel needs its own expectation: the exception it must raise, or the values
+            # it must return. A refusal that only the tool's schema makes is declared schema_only instead.
+            assert c.get("direct_expected"), (tool, c["id"], "give direct_expected or schema_only")
     return module
 
 
@@ -128,6 +147,46 @@ def collect(url, modules):
     return capture
 
 
+def redactor():
+    """The identifier gate's own redactor (scripts/legal), so a capture never stores a denied name."""
+    spec = importlib.util.spec_from_file_location(
+        "group_c_identifiers", REPO / "scripts" / "legal" / "check_identifiers.py"
+    )
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module
+    spec.loader.exec_module(module)
+    return module.Redactor(module.load_rules())
+
+
+def redact(obj, red):
+    if isinstance(obj, str):
+        return red.redact(obj)
+    if isinstance(obj, list):
+        return [redact(x, red) for x in obj]
+    if isinstance(obj, dict):
+        return {red.redact(k): redact(v, red) for k, v in obj.items()}
+    return obj
+
+
+def args_match(captured, current, rel=1e-12):
+    """Inputs agree; floats to rel 1e-12, because platform libm may differ in the last bit."""
+    if isinstance(captured, dict) and isinstance(current, dict):
+        return captured.keys() == current.keys() and all(
+            args_match(captured[k], current[k], rel) for k in captured
+        )
+    if isinstance(captured, list) and isinstance(current, list):
+        return len(captured) == len(current) and all(
+            args_match(a, b, rel) for a, b in zip(captured, current)
+        )
+    if isinstance(captured, float) or isinstance(current, float):
+        if isinstance(captured, bool) or isinstance(current, bool):
+            return False
+        if not all(isinstance(x, (int, float)) for x in (captured, current)):
+            return False
+        return math.isclose(captured, current, rel_tol=rel, abs_tol=0.0)
+    return type(captured) is type(current) and captured == current
+
+
 def lookup(obj, path):
     for key in path.split("."):
         if isinstance(obj, list) and key.isdigit() and int(key) < len(obj):
@@ -152,7 +211,7 @@ def compare(expected, actual, tol):
     if expected is None or isinstance(expected, (bool, str)):
         ok = type(actual) is type(expected) and actual == expected
         return "", "match" if ok else "wrong value"
-    if isinstance(actual, bool) or not isinstance(actual, (int, float)):
+    if isinstance(actual, bool) or not isinstance(actual, numbers.Real):  # NumPy int32 etc. are Real
         return "", "missing number"
     if not math.isfinite(actual):
         return "", "missing number"
@@ -186,31 +245,34 @@ def mcp_rows(case, item):
     return rows
 
 
+def missing_optional(exc):
+    """True only when the optional package itself is absent; a missing submodule or dependency is a finding."""
+    return isinstance(exc, ModuleNotFoundError) and getattr(exc, "name", None) in OPTIONAL
+
+
 def direct_rows(module, case):
+    if case.get("schema_only"):
+        return [("refusal", "tool schema only", case["schema_only"], "", "", "schema only")]
     expected = case.get("direct_expected", case["expected"])
     fields = getattr(module, "DIRECT_FIELDS", None)  # fields the ported function returns
     if fields is not None and "direct_expected" not in case:
-        expected = {k: v for k, v in expected.items() if k in fields or k in ("refused", "raises")}
+        expected = {k: v for k, v in expected.items() if k in fields or k == "raises"}
     tol = case.get("tol", {"rel": 1e-6})
     args = case.get("direct_args", case["args"])
     try:
         if callable(args):  # numpy inputs are built only when the channel runs
             args = args()
         got = module.direct(args)
-    except ImportError as exc:
-        return [("import", "", f"{type(exc).__name__}: {exc}", "", "", "not run")]
     except Exception as exc:  # noqa: BLE001 - every raise is a result here
         text = f"{type(exc).__name__}: {exc}"
-        if expected.get("raises") and type(exc).__name__ == expected["raises"]:
-            return [("raises", expected["raises"], text, "", "", "raised")]
-        if expected.get("refused") and "direct_expected" not in case:
-            return [("refusal", "refused", text, "", "", "raised")]
+        if missing_optional(exc):
+            return [("import", "", text, "", "", "not run")]
+        want = expected.get("raises")
+        if want and type(exc).__name__ == want and expected.get("match", "") in str(exc):
+            return [("raises", want, text, "", "", "raised")]
         return [("result", json.dumps(expected, default=str), text, "", "", "unexpected raise")]
     if expected.get("raises"):
         return [("raises", expected["raises"], json.dumps(got, default=str), "", "", "missed raise")]
-    if expected.get("refused"):
-        # The tool's schema limits are not in the ported function: no direct expectation.
-        return [("refusal", "tool limit only", "computed", "", "", "not run")]
     rows = []
     for field, x in expected.items():
         y = lookup(got, field)
@@ -218,6 +280,14 @@ def direct_rows(module, case):
         rel, verdict = compare(x, y, ftol)
         rows.append((field, show(x), show(y), rel, tol_text(ftol), verdict))
     return rows
+
+
+def case_state(rows):
+    """pass, fail or unchecked; schema-only rows neither pass nor fail a case."""
+    verdicts = [r[-1] for r in rows if r[-1] != "schema only"]
+    if any(v not in PASSING + UNCHECKED for v in verdicts):
+        return "fail"
+    return "unchecked" if any(v in UNCHECKED for v in verdicts) or not verdicts else "pass"
 
 
 def report(modules, capture):
@@ -229,31 +299,39 @@ def report(modules, capture):
     for tool, module in modules.items():
         for case in module.CASES:
             channels = case.get("channels", ("mcp", "direct"))
+            if case.get("schema_only"):
+                channels = tuple(channels) + ("direct",)  # reported, never counted
             rows = []
             if "mcp" in channels:
                 item = capture["replies"].get(tool, {}).get(case["id"])
                 if item is None:
                     rows += [("mcp", "capture", "", "absent", "", "", "not captured")]
                 else:
-                    if item["args"] != case["args"]:
+                    if not args_match(item["args"], case["args"]):
                         raise SystemExit(f"Inputs changed for {tool} {case['id']}: rerun --live")
                     rows += [("mcp",) + r for r in mcp_rows(case, item)]
             if "direct" in channels:
                 rows += [("direct",) + r for r in direct_rows(module, case)]
             for r in rows:
                 writer.writerow([tool, case["id"], case["kind"], *r, case["status"]])
-            outcome[tool, case["id"]] = all(r[-1] in PASSING for r in rows)
+            outcome[tool, case["id"]] = case_state(rows)
     return stream.getvalue(), outcome
 
 
 def summary(outcome):
-    passed = sum(outcome.values())
-    print(f"{passed} of {len(outcome)} cases pass", file=sys.stderr)
-    for (tool, case), ok in outcome.items():
-        if not ok:
-            print(f"  finding: {tool} {case}", file=sys.stderr)
+    states = list(outcome.values())
+    passed, failed, unchecked = (states.count(s) for s in ("pass", "fail", "unchecked"))
+    print(f"{passed} of {len(outcome)} cases pass, {failed} fail, {unchecked} unchecked", file=sys.stderr)
+    for (tool, case), state in outcome.items():
+        if state != "pass":
+            print(f"  {'finding' if state == 'fail' else 'unchecked'}: {tool} {case}", file=sys.stderr)
     print(NOTICE, file=sys.stderr)
     return passed
+
+
+def exit_code(outcome, strict):
+    """--strict fails on a finding and on an unchecked case, so skipped rows cannot pass it."""
+    return int(strict and any(state != "pass" for state in outcome.values()))
 
 
 def main():
@@ -265,7 +343,7 @@ def main():
     args = parser.parse_args()
     modules = {t: load(t) for t in (args.tool or TOOLS)}
     if args.live:
-        fresh = collect(args.live, modules)
+        fresh = redact(collect(args.live, modules), redactor())
         commits = {i.get("commit") for r in fresh["replies"].values() for i in r.values()} - {None}
         print("Revisions", sorted(commits), file=sys.stderr)
         CAPTURE.mkdir(exist_ok=True)
@@ -286,12 +364,12 @@ def main():
             TABLE.write_text(table, encoding="utf-8", newline="\n")
         else:
             sys.stdout.write(table)
-        return int(args.strict and not all(outcome.values()))
+        return exit_code(outcome, args.strict)
     if args.tool:
         sys.stdout.write(table)
     elif table != TABLE.read_text(encoding="utf-8"):
         raise SystemExit("Replay differs from results.csv")
-    return int(args.strict and not all(outcome.values()))
+    return exit_code(outcome, args.strict)
 
 
 if __name__ == "__main__":

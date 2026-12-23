@@ -290,6 +290,8 @@ CASES = [
     ),
     dict(
         id="unusual_long_flush_depleted_outside_formula_refused",
+        channels=("mcp",),
+        schema_only="the tool refuses a depleted shape outside its resistance formula; design_cp_system computes",
         kind="unusual",
         args=FLUSH_DEPLETED,
         expected={"refused": True},
@@ -304,6 +306,8 @@ CASES = [
     ),
     dict(
         id="unusual_utilisation_above_short_shape_refused",
+        channels=("mcp",),
+        schema_only="the tool caps utilisation for a short anode shape; design_cp_system takes the value given",
         kind="unusual",
         args=dict(BELOW_4R, anode_utilisation_factor=0.90),
         expected={"refused": True},
@@ -315,6 +319,8 @@ CASES = [
     ),
     dict(
         id="unusual_mass_exceeds_anode_volume_refused",
+        channels=("mcp",),
+        schema_only="the tool refuses mass above the anode volume; design_cp_system warns (UserWarning) and computes",
         kind="unusual",
         args=dict(EXAMPLE, anode_equivalent_radius_m=0.0538),
         expected={"refused": True},

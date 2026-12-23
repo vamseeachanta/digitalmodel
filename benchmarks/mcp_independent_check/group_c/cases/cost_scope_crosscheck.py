@@ -429,6 +429,7 @@ CASES = [
     ),
     dict(
         id="unusual_capex_quote_without_wells_refused",
+        direct_expected={"raises": "ScopeInputError", "match": "quotes.project_capex needs a positive quantities.we"},
         kind="unusual",
         args=dict(development_type="subsea_tieback",
                   quotes={"project_capex": {"value": 900, "currency": "USD", "money_year": 2026}}),
@@ -440,6 +441,7 @@ CASES = [
     ),
     dict(
         id="unusual_empty_scope_refused",
+        direct_expected={"raises": "ScopeInputError", "match": "quantities: at least one quantity or quote is required"},
         kind="unusual",
         args={},
         expected={"refused": True},
@@ -450,6 +452,8 @@ CASES = [
     ),
     dict(
         id="unusual_zero_quote_refused",
+        channels=("mcp",),
+        schema_only="the tool refuses a zero quote; the port computes its position",
         kind="unusual",
         args=dict(quantities={"trees": 4}, quotes={"trees": {"value": 0, "currency": "USD", "money_year": 2025}}),
         expected={"refused": True},

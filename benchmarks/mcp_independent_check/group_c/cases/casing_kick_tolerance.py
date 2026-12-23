@@ -136,7 +136,7 @@ CASES = [
         status="confirmed",
         note="MW 12.0 = pore 12.0 + trip 0; KI 0.5; gas 0.11 psi/ft = 2.11538 ppg. H = (5500 x 2.7 - 9500 x 0.5) / (12 - 2.11538) "
         "= 10100 / 9.88462 = 1021.79 ft (published 1,021 from rounded pressures 4204 + 2496 - 6175 = 525 psi over 0.514 psi/ft). "
-        "Capacity (12.25^2 - 5^2)/1029.4 = 0.121483; volume 1021.79 x 0.121483 = 124.13 bbl. The published kick tolerance, "
+        "Capacity (12.25^2 - 5^2)/1029.4 = 125.0625/1029.4 = 0.121490674 bbl/ft; volume 1021.789883 x 0.121490674 = 124.138 bbl. The published kick tolerance, "
         "84.5 bbl, adds a Boyle's-law correction that the tool does not model; 124.1 is the published volume at the shoe "
         "with the same height and the DP annulus. FG 14.7 >= 12.5 and 124.1 >= 25: PASS.",
     ),
@@ -150,7 +150,7 @@ CASES = [
         source=METHOD + "; capacity hole/BHA 0.1047 bbl/ft also published in the drillingformulas.com example",
         status="confirmed",
         note="Same well with the 6.5 in BHA beside the whole influx: capacity (150.0625 - 42.25)/1029.4 = 0.104733 bbl/ft, "
-        "volume 1021.790 x 0.104733 = 107.016 bbl. The published two-section volume, 850 ft x 0.1047 + 171 ft x 0.1215 = 109.8 bbl, "
+        "volume 1021.789883 x 0.104733340 = 107.015 bbl. The published two-section volume, 850 ft x 0.1047 + 171 ft x 0.1215 = 109.8 bbl, "
         "is not computed: the tool takes one annulus.",
     ),
     dict(

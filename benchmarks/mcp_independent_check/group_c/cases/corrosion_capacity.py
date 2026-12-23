@@ -16,8 +16,8 @@ UNITS_AND_DEFAULTS = [
     "result: tool capacity_pressure_psi is the unfactored failure pressure Pf; the function also returns an allowable pressure "
     "with F1 0.9 x F2 0.72 by default, which the tool does not report - agree on Pf",
     "tensile_strength_used_psi (tool) is details['f_u_psi'] of the function - agree",
-    "geometry: the tool requires D > 2t; the function requires only D > t, so it evaluates a wall thicker than the radius "
-    "- a finding (unusual_wall_above_half_diameter_refused)",
+    "geometry: the tool requires D > 2t; the function requires only D > t, so it evaluates a wall of half the diameter or more "
+    "- a finding (unusual_diameter_equal_twice_wall_refused, unusual_wall_above_half_diameter_refused)",
 ]
 DIRECT_FIELDS = {"capacity_pressure_psi", "intact_pressure_psi", "d_over_t", "Q", "tensile_strength_used_psi"}
 
@@ -151,6 +151,7 @@ CASES = [
     ),
     dict(
         id="unusual_100c_missing_reduction_refused",
+        direct_expected={"raises": "ValueError", "match": "smts_derating_psi is required above 50 degC"},
         kind="unusual",
         args=args(20, 0.5, 0.25, 10, 70000, 100),
         expected={"refused": True},
@@ -161,6 +162,7 @@ CASES = [
     ),
     dict(
         id="unusual_above_50c_zero_reduction_refused",
+        direct_expected={"raises": "ValueError", "match": "smts_derating_psi must be above 0"},
         kind="unusual",
         args=args(20, 0.5, 0.25, 10, 70000, 50.5, 0),
         expected={"refused": True},
@@ -178,6 +180,8 @@ CASES = [
     ),
     dict(
         id="unusual_depth_ratio_above_085_refused",
+        channels=("mcp",),
+        schema_only="the tool refuses d/t above 0.85; dnv_f101_single_defect computes and flags it outside Sec. 1.8",
         kind="unusual",
         args=dict(LIMIT, defect_depth_in=0.43),
         expected={"refused": True},
@@ -204,6 +208,8 @@ CASES = [
     ),
     dict(
         id="unusual_smts_above_x80_refused",
+        channels=("mcp",),
+        schema_only="the tool refuses SMTS above X80; dnv_f101_single_defect computes and flags it outside Sec. 1.8",
         kind="unusual",
         args=args(20, 0.5, 0.25, 10, 90651),
         expected={"refused": True},
@@ -214,14 +220,17 @@ CASES = [
     ),
     dict(
         id="unusual_diameter_equal_twice_wall_refused",
+        direct_expected={"raises": "ValueError"},
         kind="unusual",
         args=args(1.0, 0.5, 0.1, 2, 70000),
         expected={"refused": True},
+        known_gap={"direct": "digitalmodel#6250"},
         units={},
-        source="closed form: D - t > t is needed for a pipe wall; at D = 2t the bore is zero",
+        source="closed form: D - 2t > 0 is needed for a pipe bore; at D = 2t the bore is zero",
         status="confirmed",
-        note="D = 1.0 in = 2 x 0.5 in, zero bore: the tool must refuse. The function's geometry check is D > t, so it "
-        "evaluates this boundary (2 x 0.5 x 70000 / 0.5 = 140,000 psi intact); no direct expectation at the equality itself.",
+        note="D = 1.0 in = 2 x 0.5 in, zero bore: both channels must refuse. The function's geometry check is only t < D, so "
+        "it computes: sqrt(D t) = 0.707107, Q = sqrt(1 + 0.31 x (2 / 0.707107)^2) = sqrt(3.48) = 1.865476, intact "
+        "2 x 0.5 x 70000 / 0.5 = 140,000 psi, capacity 140,000 x 0.8 / (1 - 0.2 / 1.865476) = 125,449.610 psi.",
     ),
     dict(
         id="unusual_wall_above_half_diameter_refused",

@@ -344,6 +344,7 @@ CASES = [
     ),
     dict(
         id="unusual_rate_below_minus_99_refused",
+        direct_expected={"raises": "ValueError", "match": "discount_rate must be greater than -1"},
         kind="unusual",
         args=args([-100, 110], -100),
         expected={"refused": True},
@@ -355,6 +356,8 @@ CASES = [
     ),
     dict(
         id="unusual_single_flow_refused",
+        channels=("mcp",),
+        schema_only="the tool needs two or more flows; NPV of one flow is defined and the function computes it",
         kind="unusual",
         args=args([-100], 10),
         expected={"refused": True},

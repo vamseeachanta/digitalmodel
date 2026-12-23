@@ -266,6 +266,8 @@ CASES = [
     ),
     dict(
         id="unusual_strength_above_schema_refused",
+        channels=("mcp",),
+        schema_only="the tool's schema maximum on undrained shear strength; alpha_method_capacity has no upper limit and computes",
         kind="unusual",
         args=args(1, 30, 250, 150, tip="closed"),
         expected={"refused": True},

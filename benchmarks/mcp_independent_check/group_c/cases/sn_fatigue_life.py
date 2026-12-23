@@ -276,6 +276,7 @@ CASES = [
     ),
     dict(
         id="unusual_zero_design_life_refused",
+        direct_expected={"raises": "ValueError", "match": "design_life_years must be finite and positive"},
         kind="unusual",
         args=args("D", "air", 25, [(80, 100000)], 1, 0, 1),
         expected={"refused": True},

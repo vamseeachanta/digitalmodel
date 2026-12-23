@@ -210,6 +210,7 @@ CASES = [
     ),
     dict(
         id="unusual_year_before_coverage_refused",
+        direct_expected={"raises": "McpInputError", "match": "base_year: 1997 is outside the held BLS PPI coverage"},
         kind="unusual",
         args=args(1_000, 1997, 2010),
         expected={"refused": True},
@@ -220,6 +221,7 @@ CASES = [
     ),
     dict(
         id="unusual_amount_above_limit_refused",
+        direct_expected={"raises": "McpInputError", "match": "amount_usd: must be finite and within 0 to 1e12 USD"},
         kind="unusual",
         args=args(1.5e12, 2010, 2020),
         expected={"refused": True},
@@ -230,6 +232,7 @@ CASES = [
     ),
     dict(
         id="unusual_fractional_year_refused",
+        direct_expected={"raises": "McpInputError", "match": "base_year: must be an integer calendar year"},
         kind="unusual",
         args=args(1_000, 2010.5, 2020),
         expected={"refused": True},
