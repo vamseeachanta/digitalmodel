@@ -224,7 +224,7 @@ cases:
     benchmark: Own resolved model, after HT-03 and HT-05 pass
     pass_criterion: Porous model within 5 % of the resolved model on resistance and pressure drop at three flows
       (hours are for one); manifold flow split reported
-    status: not run
+    status: 'run 22 Dec 2026: porous within 0.7 % of resolved on resistance at 1.0, 1.5 and 2.0 L/min (pass); pressure drop within 4.2 % of the fine grid, but resolved grid uncertainty 9 to 18 %, so not established; runs/ht-06-production-cold-plate'
     first_ten_order: 6
     note: A vendor flow and resistance curve turns this into a validation; none is public in a usable form.
   - id: HT-07
