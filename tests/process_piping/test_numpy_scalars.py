@@ -18,8 +18,9 @@ from digitalmodel.process_piping import (
     ProcessPiping,
     compare_b31_wall_thickness,
 )
+from digitalmodel.process_piping import flange_rating
 from digitalmodel.process_piping.flange_rating import load_rating_table, rated_pressure
-from digitalmodel.process_piping.npsh import npsh_available
+from digitalmodel.process_piping.npsh import check_suction, npsh_available
 from digitalmodel.process_piping.pressure import (
     PressureDesign,
     hydrotest_pressure,
@@ -77,7 +78,7 @@ def test_b31_comparison_numpy_scalar(kind):
 
 @pytest.mark.parametrize("kind", INT_TYPES)
 def test_npsh_numpy_int(kind):
-    # (101325 - 2339) / (998.2 x 9.80665) - 3.0 - 1.2 = 5.91197 m
+    # (101325 - 2339) / (998.2 x 9.80665) - 3.0 - 1.2 = 5.9119644418 m (5.91196)
     npsha = npsh_available(
         surface_pressure_pa_abs=kind(101325),
         vapour_pressure_pa_abs=kind(2339),
@@ -85,7 +86,7 @@ def test_npsh_numpy_int(kind):
         surface_height_m=np.int32(-3),
         suction_loss_m=1.2,
     )
-    assert npsha == pytest.approx(5.91197, abs=1e-5)
+    assert npsha == pytest.approx(5.9119644418, abs=1e-10)
 
 
 def test_hydro_numpy_int_longitudinal_stress():
@@ -141,3 +142,132 @@ def test_bad_numpy_inputs_refused_by_npsh(value):
             surface_height_m=0.0,
             suction_loss_m=value,
         )
+
+
+# Follow-up to #6166 (after-merge read): fixed-width NumPy arithmetic must not
+# change a result. Each case gives the same answer for Python and NumPy inputs.
+
+HYDRO_VALUES = dict(
+    design_pressure_pa=4e6,
+    design_allowable_pa=138e6,
+    test_allowable_pa=150e6,
+    design_temperature_k=423.15,
+    test_temperature_k=293.15,
+    outside_diameter_m=0.168275,
+    minimum_test_wall_m=0.006223,
+    component_test_limit_pa=10e6,
+)
+
+
+@pytest.mark.parametrize("kind", [int, np.uint32, np.uint64, np.int32, np.int64, np.float32])
+def test_hydro_longitudinal_stress_above_yield_refused(kind):
+    # Margin 240 - 250 = -10 MPa. A uint32 difference wrapped to
+    # 2**32 - 10e6 = 4 284 967 296 Pa and passed a 6.521739 MPa target whose
+    # axial stress is 289.260 MPa, above the 240 MPa test yield.
+    with pytest.raises(ValueError, match="no yield margin"):
+        hydrotest_pressure(
+            **HYDRO_VALUES,
+            test_yield_pa=kind(240_000_000),
+            other_longitudinal_stress_pa=kind(250_000_000),
+        )
+
+
+@pytest.mark.parametrize("kind", [np.uint32, np.int32, np.int64])
+def test_hydro_numpy_stresses_match_python(kind):
+    # Hoop limit 240 x (ro^2 - ri^2)/(ro^2 + ri^2) = 18.405460 MPa; axial limit
+    # with 10 MPa other stress (240 - 10) x (ro^2 - ri^2)/ri^2 = 38.207222 MPa;
+    # ro = 84.1375 mm, ri = 77.9145 mm. Target 1.5 x 4 x 150/138 = 6.521739 MPa.
+    expected = hydrotest_pressure(
+        **HYDRO_VALUES, test_yield_pa=240_000_000, other_longitudinal_stress_pa=10_000_000
+    )
+    result = hydrotest_pressure(
+        **HYDRO_VALUES,
+        test_yield_pa=kind(240_000_000),
+        other_longitudinal_stress_pa=kind(10_000_000),
+    )
+    assert result == expected
+    assert result.target_pressure_pa == pytest.approx(6.521739e6, abs=1)
+    assert result.yield_pressure_limit_pa == pytest.approx(18.405460e6, abs=1)
+
+
+def test_hydro_most_negative_int32_stress_is_not_wrapped():
+    # abs(np.int32(-2**31)) wraps to -2**31 in NumPy; the Python value is
+    # 2 147 483 648 Pa (2147.48 MPa), above the 240 MPa yield: refused for the
+    # margin, not for a negative magnitude.
+    with pytest.raises(ValueError, match="no yield margin"):
+        hydrotest_pressure(
+            **HYDRO_VALUES,
+            test_yield_pa=240e6,
+            other_longitudinal_stress_pa=np.int32(-(2**31)),
+        )
+
+
+@pytest.mark.parametrize("value", [np.float64("nan"), None, np.float32("inf")])
+def test_hydro_bad_longitudinal_stress_refused(value):
+    with pytest.raises(ValueError):
+        hydrotest_pressure(**HYDRO_VALUES, test_yield_pa=240e6, other_longitudinal_stress_pa=value)
+
+
+SUCTION = dict(
+    surface_pressure_pa_abs=101325,
+    vapour_pressure_pa_abs=2339,
+    density_kg_m3=998.2,
+    surface_height_m=-3,
+    suction_loss_m=1.2,
+    required_ratio=1.2,
+    required_ratio_basis="test",
+)
+
+
+@pytest.mark.parametrize("kind", [int, float, np.int64, np.int32, np.uint32, np.float32, np.float64])
+def test_check_suction_short_head_refused(kind):
+    # NPSHa = (101325 - 2339)/(998.2 x 9.80665) - 3 - 1.2 = 5.9119644418 m,
+    # below 1.2 x 5 = 6 m by 0.0880355582 m; ratio 5.9119644418/5 = 1.1823928884.
+    # np.int64 passed (int64 wrap in the Fraction product); np.float32 raised TypeError.
+    result = check_suction(**SUCTION, npshr_m=kind(5))
+    assert result.acceptable is False
+    assert result.margin_ratio == pytest.approx(1.1823928884, abs=1e-10)
+    assert result.npsha_m == pytest.approx(5.9119644418, abs=1e-10)
+
+
+@pytest.mark.parametrize("kind", [np.int64, np.float32, np.float64])
+def test_check_suction_numpy_ratio_and_heads(kind):
+    # required_ratio 1 with NPSHr 5 m: 5.9119644418 m >= 5 m, acceptable.
+    values = dict(SUCTION, required_ratio=kind(1), surface_height_m=kind(-3))
+    result = check_suction(**values, npshr_m=kind(5))
+    assert result.acceptable is True
+    assert result.npsha_m == pytest.approx(5.9119644418, abs=1e-10)
+
+
+@pytest.mark.parametrize("value", [np.float64("nan"), None, np.bool_(True), np.int64(0)])
+def test_check_suction_bad_npshr_refused(value):
+    with pytest.raises(ValueError):
+        check_suction(**SUCTION, npshr_m=value)
+
+
+def test_flange_table_missing_pressure_column_refused():
+    # A class row with temperatures but no pressures_psig column is refused.
+    data = dict(
+        edition="test",
+        lowest_row=flange_rating.OLD_LOWEST_ROW,
+        group="1.1",
+        source="test",
+        classes={150: {"temperatures_f": [100, 200]}},
+    )
+    with pytest.raises(ValueError, match="same length"):
+        flange_rating.rating_table_from_mapping(data)
+
+
+@pytest.mark.parametrize("kind", [np.uint32, np.int32, np.int64, np.float32])
+def test_gas_line_numpy_inlet_pressure_matches_python(kind):
+    # Isothermal branch: p1^2 = 2.5e13 Pa^2 wraps in uint32/int32 arithmetic.
+    from digitalmodel.process_piping.line_sizing import Flow, evaluate_line
+
+    def run(p1):
+        flow = Flow("gas", 0.1, 40.0, 1.1e-5, 20_000.0, 4.6e-5, inlet_pressure_pa_abs=p1)
+        return evaluate_line(flow, nps=6, schedule="40", velocity_limit_m_s=200)
+
+    expected = run(5_000_000)
+    result = run(kind(5_000_000))
+    assert expected.method == "isothermal"
+    assert result.outlet_pressure_pa_abs == expected.outlet_pressure_pa_abs

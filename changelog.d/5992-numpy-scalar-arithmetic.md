@@ -1,0 +1,1 @@
+- Process piping converts NumPy scalars to Python numbers before arithmetic, so the hydrotest yield-margin check, the NPSH acceptance comparison and the isothermal gas outlet no longer wrap on fixed-width overflow (follow-up to #6166).

@@ -92,6 +92,22 @@ def is_real(value: object) -> bool:
     return isinstance(value, (int, float, np.integer, np.floating))
 
 
+def as_python(value: object) -> object:
+    """Return a NumPy integer as Python int and a NumPy float as Python float.
+
+    Fixed-width NumPy arithmetic wraps on overflow (an unsigned difference
+    below zero becomes about 4.29e9 for uint32) and a Fraction built from a
+    NumPy integer keeps it as the numerator. Convert after validation and
+    before arithmetic so results equal those for Python numbers. Any other
+    value is returned unchanged.
+    """
+    if isinstance(value, np.integer):
+        return int(value)
+    if isinstance(value, np.floating):
+        return float(value)
+    return value
+
+
 def positive(**values: float) -> None:
     """Reject missing, Boolean, nonnumeric, nonfinite and nonpositive inputs."""
     for name, value in values.items():

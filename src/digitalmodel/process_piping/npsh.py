@@ -22,7 +22,7 @@ checks.
 from dataclasses import dataclass
 from fractions import Fraction
 
-from ._basis import is_real, nonnegative, positive
+from ._basis import as_python, is_real, nonnegative, positive
 
 GRAVITY_M_S2 = 9.80665
 
@@ -59,6 +59,12 @@ def npsh_available(
     )
     nonnegative(suction_loss_m=suction_loss_m)
     _finite(surface_height_m=surface_height_m)
+    surface_pressure_pa_abs, vapour_pressure_pa_abs, density_kg_m3 = (
+        as_python(surface_pressure_pa_abs),
+        as_python(vapour_pressure_pa_abs),
+        as_python(density_kg_m3),
+    )
+    surface_height_m, suction_loss_m = as_python(surface_height_m), as_python(suction_loss_m)
     if vapour_pressure_pa_abs > surface_pressure_pa_abs:
         raise ValueError(
             "vapour_pressure_pa_abs exceeds surface_pressure_pa_abs: "
@@ -95,6 +101,10 @@ def check_suction(
         raise ValueError("required_ratio must be at least 1 (NPSHa/NPSHr)")
     if not isinstance(required_ratio_basis, str) or not required_ratio_basis.strip():
         raise ValueError("required_ratio_basis must state the source of the margin")
+    # Python numbers before Fraction: a NumPy integer numerator overflows
+    # int64 in the exact comparison, and a NumPy float32 is refused by it.
+    npshr_m, required_ratio = as_python(npshr_m), as_python(required_ratio)
+    surface_height_m, suction_loss_m = as_python(surface_height_m), as_python(suction_loss_m)
     npsha = npsh_available(
         surface_pressure_pa_abs=surface_pressure_pa_abs,
         vapour_pressure_pa_abs=vapour_pressure_pa_abs,
