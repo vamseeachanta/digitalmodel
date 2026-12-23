@@ -14,10 +14,16 @@ from __future__ import annotations
 
 import math
 
-from digitalmodel.code_checks.dnv_os_f101 import MINIMUM_OVALITY, propagation_pressure
+from digitalmodel.code_checks.dnv_os_f101 import (
+    MINIMUM_OVALITY,
+    local_buckling_lcc,
+    plastic_axial_capacity,
+    plastic_moment_capacity,
+    propagation_pressure,
+)
+from digitalmodel.common.validate import finite, non_negative, positive
 from digitalmodel.subsea.pipeline.pipeline_pressure import (
     ALPHA_U,
-    GAMMA_SC,
     GAMMA_SC_BUCKLING,
     GAMMA_M,
     MATERIAL_LIBRARY,
@@ -39,6 +45,12 @@ _COLLAPSE_NOT_EVALUATED = (
     "ovality_and_thickness_basis",
     "design_criterion_and_factors",
 )
+
+
+# D/t range of the load-controlled criterion, DNV-OS-F101 (October 2013)
+# Sec. 5 D605/D607 (#6369): refused below, flagged above.
+_DT_MIN_COMBINED = 15.0
+_DT_MAX_COMBINED = 45.0
 
 
 # ---------------------------------------------------------------------------
@@ -333,24 +345,44 @@ def dnv_combined_loading_check(
     E: float = _E_STEEL,
     nu: float = _NU_STEEL,
 ) -> dict[str, object]:
-    """Screen combined loading using the legacy interaction criterion.
+    """Screen combined loading with the external-overpressure criterion.
 
-    ``pass`` reports numerical utilization only. The interaction criterion and
-    factors have not been qualified against DNV-ST-F101 (2021), Local buckling.
-    Standard compliance is NOT_EVALUATED even for a passing screen. Collapse
-    defaults are assumed, based on previous experience; supply elastic properties
-    explicitly to use the same input basis as the external-collapse screen.
+    ``pass`` reports the arithmetic criterion below only. Standard compliance
+    with DNV-ST-F101 (2021), Local buckling, is NOT_EVALUATED: the
+    strain-hardening factor, temperature de-rating, fabrication factor and the
+    t2 thickness basis are not qualified. Collapse defaults are assumed, based
+    on previous experience; supply elastic properties explicitly to use the
+    same input basis as the external-collapse screen.
 
-    Interaction equation::
+    Criterion: the load-controlled form for external overpressure,
+    DNV-OS-F101 (October 2013) Sec. 5 D605/D607, evaluated by
+    ``code_checks.dnv_os_f101.local_buckling_lcc`` (#6368)::
 
-        U = sqrt( (gamma_SC * gamma_m * M_Sd / M_p)^2
-                 + (gamma_SC * gamma_m * S_Sd / S_p)^2
-                 + |(p_li - p_e) / p_c|^2 )  <= 1
+        UF = ( g |M_Sd| / M_p + (g S_Sd / S_p)^2 )^2
+             + ( g (p_e - p_li) / p_c )^2  <= 1,     g = gamma_m gamma_SC
 
-    Plastic reference quantities::
+    gamma_m = ``GAMMA_M`` (1.15); gamma_SC is the other-limit-states row
+    ``GAMMA_SC_BUCKLING`` (1.04, 1.14, 1.26), not the pressure-containment
+    row. The plastic capacities use f_y = SMYS alpha_U (Sec. 5 C302,
+    alpha_U = ``ALPHA_U`` = 0.96, no temperature de-rating) with alpha_c = 1::
 
-        M_p = SMYS [Pa] * (D - t)^2 * t
-        S_p = SMYS [Pa] * pi * (D - t) * t
+        M_p = f_y [Pa] * (D - t)^2 * t
+        S_p = f_y [Pa] * pi * (D - t) * t
+
+    The DNV alpha_c is at least 1 when SMTS >= SMYS, so alpha_c = 1 fails every
+    cell the DNV form fails. ``utilization`` is UF itself, as in DNV, not its
+    square root (before #6368 it was the root of a sum of three squares with
+    unfactored pressure and SMYS capacities). ``p_li`` acts as p_min, the
+    minimum internal pressure sustained with p_e.
+
+    Refused (ValueError):
+
+    * D/t below 15 (#6369): the criterion is stated for 15 <= D/t <= 45, and
+      below D/t 3 the thin-wall M_p falls as t rises. ``d_over_t_in_range`` is
+      False above 45, where the result is outside the criterion's range;
+    * a load that is NaN, infinite or boolean, or a negative pressure (#6370);
+    * net internal overpressure, p_li > p_e (#6371). That case is the
+      burst-based form (Sec. 5 D602), not computed here.
 
     Args:
         D:             Outside diameter [m].
@@ -358,8 +390,8 @@ def dnv_combined_loading_check(
         mat:           Pipeline material (SMYS in MPa).
         M_Sd:          Design bending moment [N·m].
         S_Sd:          Design effective tension [N].
-        p_li:          Local incidental pressure (internal) [MPa].
-        p_e:           External (hydrostatic) pressure [MPa].
+        p_li:          Internal pressure p_min [MPa], absolute; at most p_e.
+        p_e:           External (hydrostatic) pressure [MPa], absolute.
         safety_class:  One of ``"low"``, ``"normal"``, ``"high"``.
         f_0:           Pipe ovality for collapse calculation. Default 0.005.
         E:             Young's modulus [MPa]; legacy assumed default.
@@ -367,26 +399,46 @@ def dnv_combined_loading_check(
 
     Returns:
         Dict with keys: ``pass``, ``utilization``, ``M_p``, ``S_p``,
-        ``p_c``, ``pressure_ratio``, ``standard_compliance`` and
-        ``not_evaluated``.
+        ``p_c``, ``pressure_ratio``, ``d_over_t``, ``d_over_t_in_range``,
+        ``standard_compliance`` and ``not_evaluated``.
+
+    Raises:
+        ValueError: For the refused cases above, or invalid geometry,
+            material, ovality or elastic properties.
     """
     _validate_safety_class(safety_class)
-    gsc = GAMMA_SC[safety_class]
-
-    smys_pa = mat.SMYS * 1.0e6
-    M_p = smys_pa * (D - t) ** 2 * t
-    S_p = smys_pa * math.pi * (D - t) * t
+    gsc = GAMMA_SC_BUCKLING[safety_class]
+    try:
+        M_Sd = finite("M_Sd", M_Sd)
+        S_Sd = finite("S_Sd", S_Sd)
+        p_li = non_negative("p_li", p_li)
+        p_e = non_negative("p_e", p_e)
+        D = positive("D", D)
+        t = positive("t", t)
+    except TypeError as exc:  # bool, None, str: refused like a non-finite load
+        raise ValueError(str(exc)) from exc
+    if p_li > p_e:
+        raise ValueError(
+            f"net internal overpressure (p_li={p_li} > p_e={p_e} MPa) needs the "
+            "burst-based criterion (DNV-OS-F101 Sec. 5 D602), not computed here"
+        )
+    d_over_t = D / t
+    if d_over_t < _DT_MIN_COMBINED:
+        raise ValueError(
+            f"D/t = {d_over_t:.4g} is below {_DT_MIN_COMBINED:g}, the lower limit of "
+            "the load-controlled criterion; below D/t 3 the thin-wall M_p falls "
+            "as the wall thickens"
+        )
 
     p_c = dnv_collapse_pressure(D=D, t=t, mat=mat, f_0=f_0, E=E, nu=nu)
-    pressure_ratio = (p_li - p_e) / p_c if p_c > 0.0 else 0.0
+    pressure_ratio = (p_li - p_e) / p_c
 
-    if M_p > 0.0 and S_p > 0.0:
-        moment_term = (gsc * GAMMA_M * abs(M_Sd) / M_p) ** 2
-        tension_term = (gsc * GAMMA_M * abs(S_Sd) / S_p) ** 2
-        pressure_term = abs(pressure_ratio) ** 2
-        utilization = math.sqrt(moment_term + tension_term + pressure_term)
-    else:
-        utilization = float("inf")
+    f_y = mat.SMYS * ALPHA_U
+    M_p = plastic_moment_capacity(D, t, f_y * 1.0e6)
+    S_p = plastic_axial_capacity(D, t, f_y * 1.0e6)
+    utilization = local_buckling_lcc(
+        M_Sd, S_Sd, p_li, p_e, M_p, S_p, p_c, gamma_m=GAMMA_M, gamma_sc=gsc,
+    ).utilisation
 
     return {
         "pass": within_limit(utilization, 1.0),
@@ -395,6 +447,8 @@ def dnv_combined_loading_check(
         "S_p": S_p,
         "p_c": p_c,
         "pressure_ratio": pressure_ratio,
+        "d_over_t": d_over_t,
+        "d_over_t_in_range": d_over_t <= _DT_MAX_COMBINED,
         "standard_compliance": "NOT_EVALUATED",
         "not_evaluated": _COLLAPSE_NOT_EVALUATED,
     }

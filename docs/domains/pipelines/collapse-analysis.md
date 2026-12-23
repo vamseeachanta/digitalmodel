@@ -107,8 +107,10 @@ At `pc = 28.0 MPa`, the interaction residual is exactly zero:
 ```
 
 The root lies below both component pressures. With no moment or effective
-tension, the legacy combined-loading screen reduces to the pressure ratio:
-`U = abs((0 - 14)/28) = 0.5`. This arithmetic passes the legacy unity comparison;
+tension, the combined-loading screen reduces to the factored pressure term of
+the external-overpressure form (DNV-OS-F101, October 2013, Sec. 5 D605/D607):
+`UF = (1.15 × 1.14 × (14 - 0)/28)² = 0.4297` (#6368; the legacy screen gave
+`abs((0 - 14)/28) = 0.5`). This arithmetic passes the unity comparison;
 standard compliance remains `NOT_EVALUATED`.
 
 Run the executable example with the repository source available:
@@ -117,7 +119,7 @@ Run the executable example with the repository source available:
 PYTHONPATH=src python examples/pipeline_collapse.py
 ```
 
-Expected principal outputs are `28.0 MPa`, utilization `0.5`, and
+Expected principal outputs are `28.0 MPa`, utilization `0.4297`, and
 `NOT_EVALUATED`. The example also prints each outstanding qualification item.
 `test_dnv_collapse_basis.py` executes the same example and compares it against
 the independent hand calculation written in the test docstring.

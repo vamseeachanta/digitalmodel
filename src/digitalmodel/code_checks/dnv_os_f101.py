@@ -49,8 +49,19 @@ def plastic_axial_capacity(diameter: float, t: float, f_y: float) -> float:
 
 
 def plastic_moment_capacity(diameter: float, t: float, f_y: float) -> float:
-    """Plastic moment capacity ``Mp = fy * (D - t)^2 * t`` [moment]."""
+    """Plastic moment capacity ``Mp = fy * (D - t)^2 * t`` [moment].
+
+    This is the thin-wall form. Its derivative in t, fy (D - t)(D - 3t), is
+    negative for t > D/3, so a thicker wall would lower Mp: such walls
+    (D/t < 3) raise ValueError (#6369). DNV-OS-F101 (October 2013) Sec. 5
+    D605/D607 states the load-controlled criterion for 15 <= D/t2 <= 45; that
+    narrower range is the caller's to apply.
+    """
     _require_pipe_inputs(diameter, t, f_y=f_y)
+    if 3.0 * t > diameter:
+        raise ValueError(
+            "D/t below 3: the thin-wall plastic moment (D - t)^2 t falls as t rises"
+        )
     return f_y * (diameter - t) ** 2 * t
 
 

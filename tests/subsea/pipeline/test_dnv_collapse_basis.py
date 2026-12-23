@@ -32,8 +32,10 @@ def test_combined_loading_accepts_explicit_elastic_properties():
     nu=0, f0=0.005.
     Pel=2*144000*0.05**3=36 MPa; Pp=2*350*0.05=35 MPa.
     (28-36)*(28**2-35**2)=3528=28*36*35*0.005/0.05.
-    With zero mechanical loads, pi=0 and pe=14 MPa, U=abs(-14/28)=0.5.
-    The unity comparison is the existing screen, not a qualified code check.
+    With zero mechanical loads, pi=0 and pe=14 MPa, the external-overpressure
+    form (DNV-OS-F101 2013 Sec. 5 D605/D607, #6368) gives
+    UF = (1.15 * 1.14 * 14/28)^2 = 0.6555^2 = 0.42968025.
+    The unity comparison is a screen, not a qualified code check.
     """
     result = dnv_combined_loading_check(
         D=1.0, t=0.05, mat=PipeMaterial("synthetic", 350.0 / 0.96, 400.0),
@@ -42,7 +44,7 @@ def test_combined_loading_accepts_explicit_elastic_properties():
     )
     assert result["p_c"] == pytest.approx(28.0, rel=1e-10)
     assert result["pressure_ratio"] == pytest.approx(-0.5, rel=1e-10)
-    assert result["utilization"] == pytest.approx(0.5, rel=1e-10)
+    assert result["utilization"] == pytest.approx(0.42968025, rel=1e-10)
     assert result["pass"] is True
 
 
@@ -84,12 +86,12 @@ def test_executable_worked_example():
     """The shipped example must reproduce the independent 28 MPa hand root.
 
     See test_combined_loading_accepts_explicit_elastic_properties for the
-    independent substitution; expected utilization is abs(-14/28)=0.5.
+    independent substitution; expected utilization is (1.311 * 14/28)^2 = 0.42968025.
     """
     example = Path(__file__).resolve().parents[3] / "examples/pipeline_collapse.py"
     result = runpy.run_path(str(example))["run_example"]()
     assert result["p_c"] == pytest.approx(28.0, rel=1e-10)
-    assert result["utilization"] == pytest.approx(0.5, rel=1e-10)
+    assert result["utilization"] == pytest.approx(0.42968025, rel=1e-10)
     assert result["standard_compliance"] == "NOT_EVALUATED"
 
 
