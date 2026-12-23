@@ -383,16 +383,8 @@ def test_bound_active_split_is_never_certified_wrong():
 
 
 # Point 2: headings 0 deg, so every entry of the equilibrium matrix is exact;
-# a tiny lever difference d is real, not round-off. d T2 = 100 d gives
-# [200, 100]. 2**-46 is the spacing of doubles at 100 m.
-@pytest.mark.parametrize("d", [2.0**-37, 2.0**-40, 2.0**-46])
-def test_exact_small_lever_difference_is_not_round_off(d):
-    lines = {"x": [0, 0], "y": [100, 100 + d], "heading_deg": [0, 0]}
-    out = balance_pretension(lines, 150, 50, 500, (-300, 0, 30000 + 100 * d))
-    if out["optimal"]:
-        assert out["tension"] == pytest.approx([200.0, 100.0], abs=1e-6)
-    else:
-        assert out["determinate"] is False
+# a tiny lever difference d is real, not round-off. See
+# test_dropped_lever_row_is_never_optimal (fix round 2) for the flags.
 
 
 def test_exact_small_lever_difference_numpy_int_headings():
@@ -418,3 +410,84 @@ def test_fully_missing_column_rejected(column):
     lines = {k: v for k, v in POINT1.items() if k != column}
     with pytest.raises(ValueError, match=column):
         balance_pretension(lines, 50, 0, 500, POINT1_LOAD)
+
+
+# Fix round 2, point 1: only line 2 creates yaw (exact column, d = 2**-42 m),
+# so -d T2 + 100 d = 0 fixes T2 = 100 kN; sway gives T3 = T4 and surge then
+# T1 = 300 - 100 = 200 kN. The exact balance is [200, 100, 150, 150]; four
+# 150s leave 50 d = 1.1368683772e-11 kN.m. The oblique lines' force errors
+# must not hide the exact yaw equation.
+YAW2_D = 2.0**-42
+YAW2 = {"x": [100, 0, 0, 0], "y": [0, YAW2_D, 0, 0], "heading_deg": [0, 0, 45, 225]}
+YAW2_LOAD = (-300, 0, 100 * YAW2_D)
+
+
+@pytest.mark.parametrize("int_type", [None, np.int32, np.int64])
+def test_exact_yaw_column_not_hidden_by_oblique_force_error(int_type):
+    lines = dict(YAW2)
+    if int_type is not None:
+        lines["x"] = np.asarray(lines["x"], dtype=int_type)
+        lines["heading_deg"] = np.asarray(lines["heading_deg"], dtype=int_type)
+    out = balance_pretension(lines, 150, 50, 500, YAW2_LOAD)
+    if out["optimal"]:
+        assert out["tension"] == pytest.approx([200.0, 100.0, 150.0, 150.0], abs=1e-6)
+    else:
+        assert out["determinate"] is False
+
+
+def test_exact_yaw_column_rank_check_and_active_set():
+    from digitalmodel.marine_ops import pretension_balance as pb
+
+    a, err, lever = pb._matrix(YAW2)
+    exact = pb._ExactRank(a, err, lever)
+    every = np.ones(4, dtype=bool)
+    assert exact.count(every) == 3  # sway, surge and the exact yaw equation
+    a_s = a * np.array([1.0, 1.0, 1.0 / lever])[:, None]
+    _, cut, clean = pb._independent_rows(a_s, exact)
+    assert clean is False
+    # The active set, started from the exact balance, must not certify the
+    # four 150s (the dropped yaw equation decides the split).
+    t0 = np.array([200.0, 100.0, 150.0, 150.0])
+    t, converged = pb._nearest(a_s, t0, 150.0, 50.0, 500.0, cut, 5e-4, exact)
+    assert not (converged and np.allclose(t, 150.0))
+    assert (
+        pb._stationary(np.full(4, 150.0), a_s, 150, 50, 500, cut, 5e-4, exact) is False
+    )
+
+
+def test_exact_rank_count_is_a_lower_bound_on_rank():
+    # Exact layouts: the count equals the exact rank (OPPOSED rank 1; two
+    # parallel x-axis lines with different y rank 2).
+    from digitalmodel.marine_ops import pretension_balance as pb
+
+    for lines, rank in [
+        (OPPOSED, 1),
+        ({"x": [0, 0], "y": [100, 100 + 2.0**-46], "heading_deg": [0, 0]}, 2),
+    ]:
+        a, err, lever = pb._matrix(lines)
+        assert pb._ExactRank(a, err, lever).count(np.ones(2, dtype=bool)) == rank
+
+
+# Fix round 2, point 2: with load 30000 + 100 d at d = 2**-46 the increment
+# 100 d is 0.390625 of a step of 30000 (2**-38), so the load rounds to 30000
+# and the supplied equations give d T2 = 0: T2 = 0, outside 50..500 kN.
+# 2**-37 and 2**-40 keep 200 and 25 exact steps (T2 = 100 kN).
+@pytest.mark.parametrize("d", [2.0**-37, 2.0**-40, 2.0**-46])
+def test_dropped_lever_row_is_never_optimal(d):
+    lines = {"x": [0, 0], "y": [100, 100 + d], "heading_deg": [0, 0]}
+    out = balance_pretension(lines, 150, 50, 500, (-300, 0, 30000 + 100 * d))
+    assert out["rank"] == 1
+    assert out["determinate"] is False and out["optimal"] is False
+
+
+def test_spacing_2_46_with_exact_load_split():
+    # x = [100, 0], y = [0, d]: yaw is -d T2 = -100 d (exact), so T2 = 100,
+    # T1 = 200. The row is below the cutoff and dropped: flagged, and any
+    # certified split must be [200, 100].
+    d = 2.0**-46
+    assert 100 * d == math.ldexp(100, -46)
+    lines = {"x": [100, 0], "y": [0, d], "heading_deg": [0, 0]}
+    out = balance_pretension(lines, 150, 50, 500, (-300, 0, 100 * d))
+    assert out["determinate"] is False and out["optimal"] is False
+    if out["optimal"]:
+        assert out["tension"] == pytest.approx([200.0, 100.0], abs=1e-6)

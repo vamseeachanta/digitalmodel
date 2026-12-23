@@ -23,8 +23,9 @@ the independent rows: directions with a singular value at or below 1e-12 of
 the largest are dropped. A dropped direction is round-off only if it lies
 within a proven bound on the matrix error (headings that are multiples of
 90 degrees give exact entries, so their bound is zero); the singular values
-are counted exactly in rational arithmetic, and a real direction that was
-dropped makes the split indeterminate. Every answer is then
+are counted exactly in rational arithmetic, with rows and columns that have no
+error split off first so round-off elsewhere cannot hide an exact equation,
+and a real direction that was dropped makes the split indeterminate. Every answer is then
 checked: it must meet the equations and the first-order (KKT) optimality
 conditions. If the requested solver fails either check, the tensions are
 recomputed exactly: bounded least squares (``lsq_linear``, BVLS) finds the
@@ -94,61 +95,204 @@ def _matrix(
     return np.vstack([c, s, moment]), np.vstack([e_trig, e_trig, e_moment]), lever
 
 
+def _rank(vectors: list[list[Fraction]]) -> int:
+    """Exact rank of rational vectors (Gaussian elimination)."""
+    rows = [list(v) for v in vectors]
+    rank = 0
+    for j in range(len(rows[0]) if rows else 0):
+        piv = next((i for i in range(rank, len(rows)) if rows[i][j] != 0), None)
+        if piv is None:
+            continue
+        rows[rank], rows[piv] = rows[piv], rows[rank]
+        for i in range(rank + 1, len(rows)):
+            f = rows[i][j] / rows[rank][j]
+            if f:
+                rows[i] = [a - f * b for a, b in zip(rows[i], rows[rank])]
+        rank += 1
+    return rank
+
+
+def _basis(vectors: list[list[Fraction]]) -> list[int]:
+    """Indices of a maximal independent subset of ``vectors`` (greedy, exact)."""
+    keep: list[int] = []
+    for i in range(len(vectors)):
+        if _rank([vectors[k] for k in keep + [i]]) > len(keep):
+            keep.append(i)
+    return keep
+
+
+def _inverse(m: list[list[Fraction]]) -> list[list[Fraction]]:
+    """Exact inverse of a nonsingular rational matrix (Gauss-Jordan)."""
+    k = len(m)
+    aug = [
+        list(row) + [Fraction(int(i == j)) for j in range(k)] for i, row in enumerate(m)
+    ]
+    for j in range(k):
+        piv = next(i for i in range(j, k) if aug[i][j] != 0)
+        aug[j], aug[piv] = aug[piv], aug[j]
+        p = aug[j][j]
+        aug[j] = [v / p for v in aug[j]]
+        for i in range(k):
+            if i != j and aug[i][j] != 0:
+                f = aug[i][j]
+                aug[i] = [a - f * b for a, b in zip(aug[i], aug[j])]
+    return [row[k:] for row in aug]
+
+
+def _above(g: list[list[Fraction]], tau: Fraction) -> int:
+    """Eigenvalues of the symmetric rational matrix ``g`` (size <= 3) above ``tau``.
+
+    ``g`` is padded to 3 x 3 with zeros; the positive roots of the
+    characteristic polynomial of ``g - tau I`` are counted by Descartes' rule
+    of signs, which is exact because all roots of a symmetric matrix's
+    characteristic polynomial are real (zero coefficients are skipped).
+    """
+    k = len(g)
+    h = [
+        [g[i][j] if i < k and j < k else Fraction(0) for j in range(3)]
+        for i in range(3)
+    ]
+    for i in range(3):
+        h[i][i] -= tau
+    c1 = h[0][0] + h[1][1] + h[2][2]
+    c2 = (
+        h[0][0] * h[1][1]
+        - h[0][1] * h[1][0]
+        + h[0][0] * h[2][2]
+        - h[0][2] * h[2][0]
+        + h[1][1] * h[2][2]
+        - h[1][2] * h[2][1]
+    )
+    c3 = (
+        h[0][0] * (h[1][1] * h[2][2] - h[1][2] * h[2][1])
+        - h[0][1] * (h[1][0] * h[2][2] - h[1][2] * h[2][0])
+        + h[0][2] * (h[1][0] * h[2][1] - h[1][1] * h[2][0])
+    )
+    signs = [v > 0 for v in (Fraction(1), -c1, c2, -c3) if v != 0]
+    return sum(a != b for a, b in zip(signs, signs[1:]))
+
+
 class _ExactRank:
-    """Counts singular values of the scaled matrix above its round-off bound.
+    """Proven lower bound on the rank of the true scaled equilibrium matrix.
 
     The float matrix ``A`` (rows scaled exactly by ``(1, 1, 1/L)``) differs
-    from the true one by at most ``E`` entrywise, so by Weyl's inequality a
-    direction that is structurally zero has a singular value of at most
-    ``|E|_F``. The count of singular values above ``|E|_F`` is made exactly:
-    the Gram matrix ``G = A A^T`` (3 x 3) is formed in rational arithmetic,
-    and the positive eigenvalues of ``G - |E|_F^2 I`` are counted by
-    Descartes' rule on its characteristic polynomial (exact, as all its roots
-    are real). That count is a lower bound on the true rank: when it exceeds
-    the rank kept after the cutoff, a real equation was dropped.
+    from the true one by at most ``E`` entrywise. All arithmetic here is in
+    rational numbers on the float values, so every count is exact. Three
+    lower bounds are taken and the largest is used:
+
+    - plain: by Weyl's inequality a true singular value is at least the
+      float one minus ``|E|_F``; count Gram eigenvalues above ``|E|_F^2``;
+    - exact rows: rows with zero error ``R`` contribute their exact rank,
+      plus the count for the other rows projected off their row space
+      (Schur complement of the Gram matrix), against those rows' ``|E|_F``;
+    - exact columns: columns with zero error ``C`` contribute their exact
+      rank, plus the count for the other columns projected off their span,
+      against those columns' ``|E|_F``.
+
+    A projection has norm at most 1, so the split bounds are valid; they keep
+    an exact equation (e.g. a yaw row or column with zero error) from being
+    hidden by round-off in unrelated entries. When the bound exceeds the rank
+    kept after the cutoff, a real equation was dropped.
     """
 
     def __init__(self, a: np.ndarray, err: np.ndarray, lever: float) -> None:
-        inv = 1 / Fraction(lever)
+        scale = (Fraction(1), Fraction(1), 1 / Fraction(lever))
         self._cols = [
-            (Fraction(float(c)), Fraction(float(s)), Fraction(float(m)) * inv)
-            for c, s, m in a.T
+            [Fraction(float(v)) * w for v, w in zip(col, scale)] for col in a.T
         ]
-        scaled = err * np.array([1.0, 1.0, 1.0 / lever])[:, None]
-        self._err2 = np.sum(scaled**2, axis=0)
+        self._errs = [
+            [Fraction(float(e)) * w for e, w in zip(col, scale)] for col in err.T
+        ]
         self._cache: dict[bytes, int] = {}
 
     def count(self, mask: np.ndarray) -> int:
-        """Singular values of the columns in ``mask`` above their error bound."""
+        """Proven lower bound on the rank of the columns in ``mask``."""
         key = np.asarray(mask, dtype=bool).tobytes()
         if key not in self._cache:
-            idx = np.flatnonzero(mask)
-            noise = math.sqrt(float(np.sum(self._err2[idx]))) * (1.0 + 1e-6)
-            tau = Fraction(noise) ** 2
-            cols = [self._cols[i] for i in idx]
-            g = [
-                [sum((col[i] * col[j] for col in cols), Fraction(0)) for j in range(3)]
-                for i in range(3)
-            ]
-            for i in range(3):
-                g[i][i] -= tau
-            c1 = g[0][0] + g[1][1] + g[2][2]
-            c2 = (
-                g[0][0] * g[1][1]
-                - g[0][1] * g[1][0]
-                + g[0][0] * g[2][2]
-                - g[0][2] * g[2][0]
-                + g[1][1] * g[2][2]
-                - g[1][2] * g[2][1]
+            idx = [int(i) for i in np.flatnonzero(mask)]
+            self._cache[key] = max(
+                self._plain(idx), self._exact_rows(idx), self._exact_cols(idx)
             )
-            c3 = (
-                g[0][0] * (g[1][1] * g[2][2] - g[1][2] * g[2][1])
-                - g[0][1] * (g[1][0] * g[2][2] - g[1][2] * g[2][0])
-                + g[0][2] * (g[1][0] * g[2][1] - g[1][1] * g[2][0])
-            )
-            signs = [v > 0 for v in (Fraction(1), -c1, c2, -c3) if v != 0]
-            self._cache[key] = sum(a != b for a, b in zip(signs, signs[1:]))
         return self._cache[key]
+
+    def _gram(self, idx: list[int]) -> list[list[Fraction]]:
+        cols = [self._cols[j] for j in idx]
+        return [
+            [sum((c[r] * c[q] for c in cols), Fraction(0)) for q in range(3)]
+            for r in range(3)
+        ]
+
+    def _tau(self, idx: list[int], rows: list[int]) -> Fraction:
+        return sum((self._errs[j][r] ** 2 for j in idx for r in rows), Fraction(0))
+
+    def _plain(self, idx: list[int]) -> int:
+        return _above(self._gram(idx), self._tau(idx, [0, 1, 2]))
+
+    def _exact_rows(self, idx: list[int]) -> int:
+        exact = [r for r in range(3) if all(self._errs[j][r] == 0 for j in idx)]
+        if not exact or not idx:
+            return 0
+        vecs = [[self._cols[j][r] for j in idx] for r in exact]
+        base = [exact[i] for i in _basis(vecs)]
+        rest = [r for r in range(3) if r not in base]
+        if not base or not rest:
+            return len(base)
+        k = self._gram(idx)
+        kbb_inv = _inverse([[k[r][q] for q in base] for r in base])
+        schur = [
+            [
+                k[r][q]
+                - sum(
+                    (
+                        k[r][base[i]] * kbb_inv[i][m] * k[base[m]][q]
+                        for i in range(len(base))
+                        for m in range(len(base))
+                    ),
+                    Fraction(0),
+                )
+                for q in rest
+            ]
+            for r in rest
+        ]
+        return len(base) + _above(schur, self._tau(idx, rest))
+
+    def _exact_cols(self, idx: list[int]) -> int:
+        exact = [j for j in idx if all(e == 0 for e in self._errs[j])]
+        if not exact:
+            return 0
+        base = [exact[i] for i in _basis([self._cols[j] for j in exact])]
+        rest = [j for j in idx if j not in base]
+        if not rest or len(base) == 3:
+            return len(base)
+        b = [self._cols[j] for j in base]
+        btb_inv = _inverse(
+            [[sum((u[r] * v[r] for r in range(3)), Fraction(0)) for v in b] for u in b]
+        )
+        q = [
+            [
+                Fraction(int(r == s))
+                - sum(
+                    (
+                        b[i][r] * btb_inv[i][m] * b[m][s]
+                        for i in range(len(b))
+                        for m in range(len(b))
+                    ),
+                    Fraction(0),
+                )
+                for s in range(3)
+            ]
+            for r in range(3)
+        ]
+        g = self._gram(rest)
+        qg = [
+            [sum((q[r][t] * g[t][s] for t in range(3)), Fraction(0)) for s in range(3)]
+            for r in range(3)
+        ]
+        qgq = [
+            [sum((qg[r][t] * q[t][s] for t in range(3)), Fraction(0)) for s in range(3)]
+            for r in range(3)
+        ]
+        return len(base) + _above(qgq, self._tau(rest, [0, 1, 2]))
 
     def lost(self, mask: np.ndarray, kept: int) -> bool:
         """True when the columns in ``mask`` have more real directions than ``kept``."""
