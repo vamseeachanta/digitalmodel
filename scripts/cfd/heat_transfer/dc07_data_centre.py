@@ -27,6 +27,7 @@ import ast
 import hashlib
 import json
 import math
+import numbers
 import re
 import shutil
 import tarfile
@@ -80,10 +81,15 @@ def run_problems(runs: dict) -> list[str]:
             problems.append(f"{name}: holds {rec.get('variant')}-{rec.get('grid')}")
             continue
         man = rec.get("manifest", {})
-        if man.get("iterations") != bench[grid]:
+        if not _whole(man.get("iterations")) or man.get("iterations") != bench[grid]:
             problems.append(f"{name}: {man.get('iterations')} iterations, benchmark {bench[grid]}")
         if man.get("cells") != rec.get("cells"):
             problems.append(f"{name}: manifest cells {man.get('cells')}, record {rec.get('cells')}")
+        # the cooler figures of Table 1 (review round 7, point 6: a missing cooler history gave "nan" cells)
+        lost = [key for key in ("power_w", "cooler_heat_w", "return_c", "return_mass_flow_kg_s")
+                if not (_number(rec.get(key)) and math.isfinite(rec.get(key)))]
+        if lost:
+            problems.append(f"{name}: no finite {', '.join(lost)} (missing cooler or power data)")
         for key, n in (("sensor_c", 12), ("sensor_half_range_k", 12), ("sensor_drift_k", 12), ("line_c", LINE_N)):
             got = rec.get(key)
             if not isinstance(got, list) or len(got) != n:
@@ -97,7 +103,35 @@ def run_problems(runs: dict) -> list[str]:
 
 def _reading(v) -> bool:
     """A finite number within NO_READING_C: not null, NaN, infinite or the probes' -VGREAT fill."""
-    return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v) and abs(v) <= NO_READING_C
+    return _number(v) and math.isfinite(v) and abs(v) <= NO_READING_C
+
+
+def _number(v) -> bool:
+    """A real number, NumPy scalars (int32, float32, ...) included; never a bool or a NumPy bool."""
+    return isinstance(v, numbers.Real) and not isinstance(v, (bool, np.bool_))
+
+
+def _whole(v) -> bool:
+    """A whole number of iterations: an int or NumPy integer, never a bool or a float."""
+    return isinstance(v, numbers.Integral) and not isinstance(v, (bool, np.bool_))
+
+
+def json_safe(v):
+    """``v`` with every non-finite float (NaN, inf) as None and NumPy scalars as Python numbers, so the JSON
+    written is RFC 8259 JSON (review round 7, point 6)."""
+    if isinstance(v, dict):
+        return {k: json_safe(x) for k, x in v.items()}
+    if isinstance(v, (list, tuple)):
+        return [json_safe(x) for x in v]
+    if isinstance(v, np.ndarray):
+        return json_safe(v.tolist())
+    if isinstance(v, np.bool_):
+        return bool(v)
+    if isinstance(v, np.integer):
+        return int(v)
+    if isinstance(v, (float, np.floating)):
+        return float(v) if math.isfinite(v) else None
+    return v
 
 
 # ------------------------------------------------------------------ data ---
@@ -826,32 +860,69 @@ def window_stats(it: np.ndarray, temps: np.ndarray, window: int, every: int | No
             "drift": last.mean(0) - prev.mean(0)}
 
 
-def patch_value(case: Path, function: str, end: int, window: int, every: int = PROBE_EVERY) -> float:
-    """Mean of a surfaceFieldValue output over the last ``window`` iterations through ``end``.
+def _patch_rows(case: Path, function: str) -> np.ndarray | None:
+    """Every (iteration, value) row of a surfaceFieldValue output, joined over its time folders.
 
-    The window must hold every scheduled sample (``scheduled``: end - window + every, ..., end), each row
-    an iteration and one finite value; otherwise the value is missing (NaN), and the run checks of DC-07b
-    refuse a run with a missing value. A stale file that stops early, or has a gap, is therefore never
-    averaged (review round 6, point 3).
+    A restart writes its rows into a new time folder (``postProcessing/<function>/<start>``), so the
+    folders are read in time order and joined, as ``probe_history`` does for the probes (review round 7,
+    point 5). None (missing) when there is no file, a row is not one iteration and one number, or a folder
+    starts at or before the iteration where the previous one ends (an overlap: no row is chosen between
+    two). Gaps are left to ``scheduled``.
     """
-    rows = []
-    for line in ht.latest(case, function, "surfaceFieldValue.dat").read_text().splitlines():
-        if not line.strip() or line.startswith("#"):
-            continue
-        words = line.split()
-        try:
-            rows.append([float(w) for w in words])
-        except ValueError:
-            return math.nan
-        if len(words) != 2:
-            return math.nan
-    if not rows:
-        return math.nan
-    table = np.array(rows)
-    if not scheduled(table[:, 0], end, window, every):
-        return math.nan
+    files = sorted((case / "postProcessing" / function).glob("*/surfaceFieldValue.dat"),
+                   key=lambda p: float(p.parent.name))
+    rows: list[list[float]] = []
+    for path in files:
+        part = []
+        for line in path.read_text(encoding="utf-8").splitlines():
+            if not line.strip() or line.startswith("#"):
+                continue
+            words = line.split()
+            if len(words) != 2:
+                return None
+            try:
+                part.append([float(w) for w in words])
+            except ValueError:
+                return None
+        if part and rows and not part[0][0] > rows[-1][0]:
+            return None
+        rows += part
+    return np.array(rows) if rows else None
+
+
+def patch_series(case: Path, function: str, end: int, window: int, every: int = PROBE_EVERY) -> np.ndarray | None:
+    """The values of a surfaceFieldValue output at end - window + every, ..., end, in that order.
+
+    The window must hold every scheduled sample (``scheduled``), each finite; otherwise the series is
+    missing (None). A stale file that stops early, or has a gap, is therefore never averaged (review round
+    6, point 3). The series of two outputs written on the same schedule are paired sample by sample.
+    """
+    table = _patch_rows(case, function)
+    if table is None or not scheduled(table[:, 0], end, window, every):
+        return None
     vals = table[table[:, 0] > end - window, 1]
-    return float(vals.mean()) if np.all(np.isfinite(vals)) else math.nan
+    return vals if np.all(np.isfinite(vals)) else None
+
+
+def patch_value(case: Path, function: str, end: int, window: int, every: int = PROBE_EVERY) -> float:
+    """Mean of ``patch_series`` (NaN when it is missing); the run checks of DC-07b refuse a NaN."""
+    vals = patch_series(case, function, end, window, every)
+    return math.nan if vals is None else float(vals.mean())
+
+
+def cooler_return(case: Path, end: int, window: int, cp: float, supply_k: float) -> dict:
+    """Return-air mass flow (kg/s), temperature (K) and removed heat (W) over the final window.
+
+    The heat is cp times the mean of the paired per-iteration products m_i (T_i - supply), the heat that
+    leaves over the window. The product of the two means differs from it by cp times the covariance of
+    m and T over the window (review round 7, point 4). Each value is NaN when its series is missing.
+    """
+    m = patch_series(case, "inrowInletFlow", end, window)      # kg/s leaving the room through the cooler return
+    t = patch_series(case, "inrowInletT", end, window)          # flow-weighted return temperature (K)
+    heat = (float(cp * np.mean(np.asarray(m) * (np.asarray(t) - supply_k)))
+            if m is not None and t is not None and np.shape(m) == np.shape(t) else math.nan)
+    return {"m": math.nan if m is None else float(np.mean(m)), "t": math.nan if t is None else float(np.mean(t)),
+            "heat": heat}
 
 
 def interval_check(error: float, u_num: float | None, u_d: float, tol: float, k: float) -> dict:
@@ -952,6 +1023,9 @@ def apply_grid_requirement(comp: dict, cells: list[int]) -> dict:
     comp["outside_band_beyond_uncertainty"] = []                 # no ladder uncertainty is resolved
     comp["outside_band_beyond_monotone_uncertainty"] = [r["unit"] for r in beyond if r["monotone"]]
     comp["outside_band_beyond_local_uncertainty"] = [r["unit"] for r in beyond]
+    # cut in review round 7, point 1: it was labelled "3 x spread for every sensor" but used the GCI at the
+    # monotone sensors, so it was the spread diagnostic's list again (20U, 38U); 3 x spread everywhere gives 38U
+    comp.pop("outside_band_beyond_screening_diagnostic", None)
 
     def counts(key: str) -> dict:
         v = [r["check"][key] for r in rows]
@@ -1006,11 +1080,19 @@ def run_record(case: Path, cfg: dict, refuse_unset: bool = True) -> dict:
     once and in order: rows repeated by a restart, gaps and reordering are refused, never averaged. The
     iterations of the whole history must increase. With ``refuse_unset`` (DC-07), an unset (-VGREAT) or
     nonfinite sensor sample in those windows is refused; DC-07b passes False, takes the NaN that
-    ``window_stats`` gives and fails the run in its own run checks.
+    ``window_stats`` gives and fails the run in its own run checks. The same holds for a missing cooler
+    history (``cooler_return``): DC-07 refuses it, so a record with a NaN never reaches DOC (review
+    round 7, point 6); DC-07b fails the run as missing data.
+
+    The manifest must record the set-up's iteration count: a set-up of 30 iterations under a 4000-iteration
+    manifest would otherwise pass ``run_problems``, which sees only the manifest (review round 7, point 6).
     """
     setup_rec = json.loads((case / "case_setup.json").read_text(encoding="utf-8"))
     end = setup_rec["iterations"] if "iterations" in setup_rec else benchmark_iterations()[setup_rec["grid"]]
-    window = min(cfg["average_window"], int(end) // 3)
+    if not _whole(end) or end <= 0:
+        raise ValueError(f"{case.name}: set-up iteration count {end!r} is not a positive whole number")
+    end = int(end)
+    window = min(cfg["average_window"], end // 3)
     n = len(cfg["sensors"]["Z_m"])
     it, temps = probe_history(case, n + LINE_N)
     if int(it[-1]) != end:
@@ -1031,20 +1113,28 @@ def run_record(case: Path, cfg: dict, refuse_unset: bool = True) -> dict:
             units = [cfg["sensors"]["rack_unit"][j] for j in np.unique(np.nonzero(bad)[1])]
             raise ValueError(f"{case.name}: sensor(s) at {units}U have {int(bad.sum())} unset or nonfinite "
                              f"samples in iterations {int(want[0])}-{end}")
+    try:
+        man = json.loads((case / "manifest.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError) as err:
+        raise ValueError(f"{case.name}: no readable manifest.json") from err
+    if not isinstance(man, dict) or not _whole(man.get("iterations")) or int(man["iterations"]) != end:
+        raise ValueError(f"{case.name}: manifest records {man.get('iterations') if isinstance(man, dict) else man!r} "
+                         f"iterations, the set-up {end}")
     st = window_stats(it, temps, window, PROBE_EVERY)
     unset_line = (np.abs(temps[it > end - window, n:]) > NO_READING_C).any(0)   # probe outside every cell
     # the cooler return over the same final window, sampled at the same iterations as the probes
-    m_out = patch_value(case, "inrowInletFlow", end, window)     # kg/s leaving the room through the cooler return
-    t_ret = patch_value(case, "inrowInletT", end, window)
+    cool = cooler_return(case, end, window, cfg["air"]["cp"], cfg["cooler"]["supply_k"])
+    if refuse_unset and not all(math.isfinite(cool[k]) for k in ("m", "t", "heat")):
+        raise ValueError(f"{case.name}: the cooler return history (inrowInletFlow, inrowInletT) does not hold "
+                         f"every sample every {PROBE_EVERY} iterations from {end - window + PROBE_EVERY} to {end}")
     mesh = setup_rec["mesh"]          # the rack probes come first (layout checked in probe_history)
     return {"variant": setup_rec["variant"], "grid": setup_rec["grid"], "cells": mesh["cells"],
             "sensor_c": st["mean"][:n].tolist(), "sensor_half_range_k": st["half_range"][:n].tolist(),
             "sensor_drift_k": st["drift"][:n].tolist(),
             "line_c": [None if unset else float(v) for unset, v in zip(unset_line, st["mean"][n:])],  # -1e300: probe not in a cell
-            "return_c": t_ret - 273.15, "power_w": setup_rec["total_power_w"],
-            "cooler_heat_w": m_out * cfg["air"]["cp"] * (t_ret - cfg["cooler"]["supply_k"]),
-            "return_mass_flow_kg_s": m_out, "servers": setup_rec["servers"],
-            "manifest": json.loads((case / "manifest.json").read_text(encoding="utf-8")),
+            "return_c": cool["t"] - 273.15, "power_w": setup_rec["total_power_w"],
+            "cooler_heat_w": cool["heat"], "return_mass_flow_kg_s": cool["m"], "servers": setup_rec["servers"],
+            "manifest": man,
             "final_residuals": ht.final_residuals(case / "log.buoyantSimpleFoam"),
             "mesh": {k: mesh[k] for k in ("spacing_m", "lattice", "cells", "fluid_volume_m3", "baffle_faces",
                                           "sealed_cells_removed", "patches") if k in mesh}}
@@ -1085,7 +1175,7 @@ def reduce(root: Path, cfg: dict) -> dict:
             problems.append(str(exc))
     problems += run_problems(runs)
     if problems:
-        ht.write_json(root / "results.partial.json", {"runs": runs, "problems": problems})
+        ht.write_json(root / "results.partial.json", json_safe({"runs": runs, "problems": problems}))
         raise RuntimeError(f"{len(problems)} problem(s): {'; '.join(problems)}; "
                            f"partial output in {root / 'results.partial.json'}, stored results unchanged")
     ref = root / "ref"
@@ -1096,7 +1186,7 @@ def reduce(root: Path, cfg: dict) -> dict:
         raise RuntimeError("sensor order differs from case.yaml")
     out = {"measured": meas, "published_file": {"retrofitted_column_c": pub[:, 3].tolist(),
                                                 "previous_column_c": pub[:, 2].tolist()},
-           "cooler_log": cooler_log(ref / COOLER_LOG), "runs": runs}
+           "cooler_log": cooler_log(ref / COOLER_LOG), "runs": runs, "cooler_heat_basis": HEAT_PAIRED}
     return finish(root, cfg, out)
 
 
@@ -1189,8 +1279,6 @@ def compare(cfg: dict, out: dict) -> dict:
     verdicts = [r["check"]["verdict"] for r in rows]
     beyond = [r["unit"] for r in rows
               if r["check"]["k_u_val"] is not None and abs(r["E_k"]) - r["check"]["k_u_val"] > band["per_sensor_k"]]
-    beyond_diag = [r["unit"] for r in rows
-                   if abs(r["E_k"]) - r["screening_diagnostic"]["k_u_val"] > band["per_sensor_k"]]
     mesh_check = {}
     if {"authors_file-medium", "authors_file-authors"} <= set(runs):
         a, b = runs["authors_file-medium"], runs["authors_file-authors"]
@@ -1206,8 +1294,7 @@ def compare(cfg: dict, out: dict) -> dict:
                       "max_abs_previous_window_unit": meas["unit"][jp],
                       "note": "mesh sensitivity with the same solver set-up; not a port-fidelity check"}
     return apply_grid_requirement({
-            "rows": rows, "outside_band_beyond_uncertainty": beyond,
-            "outside_band_beyond_screening_diagnostic": beyond_diag, "error_summary": error_summary(out),
+            "rows": rows, "outside_band_beyond_uncertainty": beyond, "error_summary": error_summary(out),
             "mapping_check_medium_vs_authors_mesh": mesh_check, "mean_bias": bias,
             "mean_abs_error_k": float(np.abs(errors).mean()),
             "max_abs_error_k": float(np.abs(errors).max()), "rms_error_k": float(np.sqrt((errors ** 2).mean())),
@@ -1243,6 +1330,20 @@ def _f(x: float, n: int = 2) -> str:
     return f"{x:.{n}f}"
 
 
+HEAT_PAIRED = "mean of the per-iteration products"     # out["cooler_heat_basis"] of a record reduced since round 7
+
+
+def heat_basis(out: dict) -> str:
+    """How the stored cooler heat was formed, for the table captions (review round 7, point 4)."""
+    if out.get("cooler_heat_basis") == HEAT_PAIRED:
+        return ("Cooler heat: cp x the mean over the final window of the paired per-iteration products "
+                "return mass flow x (return - supply).")
+    return ("Cooler heat: these stored runs were reduced before review round 7 as cp x (mean return mass flow) x "
+            "(mean return - supply) over the final window; that differs from the heat leaving over the window by cp "
+            "x the covariance of mass flow and return temperature, which the stored means cannot recover. A new "
+            "reduce uses the mean of the per-iteration products.")
+
+
 def write_tables(cfg: dict, out: dict) -> None:
     runs, meas = out["runs"], out["measured"]
     lines = ["# DC-07 results (generated by `dc07_data_centre.py reduce`; do not edit)", ""]
@@ -1256,8 +1357,8 @@ def write_tables(cfg: dict, out: dict) -> None:
         lines.append(f"| {name} | {r['cells']} | {spacing_txt} | {_f(r['power_w'], 1)} | {_f(r['cooler_heat_w'], 1)} | "
                      f"{_f(bal, 2)} | {_f(r['return_c'])} | {_f(max(abs(x) for x in r['sensor_drift_k']), 3)} | "
                      f"{_f(r['manifest']['solver_wall_s'], 0)} |")
-    lines += ["", "Table 1. Runs. Balance is the heat the cooler removes (return mass flow x cp x (return - supply)) "
-              "against the heat put into the servers; the walls are adiabatic.", ""]
+    lines += ["", "Table 1. Runs. Balance is the heat the cooler removes against the heat put into the servers; the "
+              "walls are adiabatic. " + heat_basis(out), ""]
     head = ["U", "Measured mean (degC)", "Std (K)", "Published file (degC)", "Authors' CFD (degC)"]
     cols = [k for k in ("table1-coarse", "table1-medium", "table1-fine", "authors_file-medium",
                         "authors_file-authors") if k in runs]
@@ -1315,9 +1416,7 @@ def write_tables(cfg: dict, out: dict) -> None:
                   f"max |E| {_f(c['max_abs_error_k'])} K. |E| beyond 1.5 K + k u_val: ladder "
                   f"{', '.join(f'{u}U' for u in c['outside_band_beyond_uncertainty']) or 'none'}; monotone-grid "
                   f"diagnostic {', '.join(f'{u}U' for u in c['outside_band_beyond_monotone_uncertainty']) or 'none'}; "
-                  f"spread diagnostic {', '.join(f'{u}U' for u in c['outside_band_beyond_local_uncertainty']) or 'none'} "
-                  f"(with the 3 x spread for every sensor: "
-                  f"{', '.join(f'{u}U' for u in c['outside_band_beyond_screening_diagnostic']) or 'none'}). "
+                  f"spread diagnostic {', '.join(f'{u}U' for u in c['outside_band_beyond_local_uncertainty']) or 'none'}. "
                   f"Rung: {c['rung']}.", ""]
         lines += ["| Temperature set | Bias (K) | Mean abs error (K) | Max abs error (K) | Sensors within 1.5 K |",
                   "|---|---:|---:|---:|---:|"]

@@ -416,7 +416,7 @@ def _probe_case(tmp_path, iters, columns, end=4000):
     (case / "case_setup.json").write_text(json.dumps({"variant": "table1", "grid": "medium", "iterations": end,
                                                       "total_power_w": 1999.0, "servers": [],
                                                       "mesh": {"cells": 551449}}))
-    (case / "manifest.json").write_text("{}")
+    (case / "manifest.json").write_text(json.dumps({"iterations": end}))   # round 7: must match the set-up
     (case / "log.buoyantSimpleFoam").write_text("")
     return case
 
@@ -802,7 +802,7 @@ def test_reduce_refuses_a_smoke_run_or_a_misfiled_case(tmp_path, monkeypatch, mo
     monkeypatch.setattr(dc, "sensor_log", lambda _p: d["measured"])
     monkeypatch.setattr(dc, "cooler_log", lambda _p: d["cooler_log"])
     monkeypatch.setattr(dc.np, "genfromtxt", lambda p, **_k: pub if "exhaust" in str(p) else _line_csv(d))
-    monkeypatch.setattr(dc, "patch_value", lambda *_a: 300.0)
+    monkeypatch.setattr(dc, "patch_series", lambda *_a: np.full(100, 300.0))
     monkeypatch.setattr(dc.ht, "final_residuals", lambda _p: {})
     monkeypatch.setattr(dc, "plot", lambda *_a: (_ for _ in ()).throw(AssertionError("plot reached")))
     with pytest.raises(RuntimeError, match="probes end at iteration 30|authors_file-authors: holds"):
@@ -841,7 +841,7 @@ def test_reduce_accepts_the_five_benchmark_runs(tmp_path, monkeypatch):
     monkeypatch.setattr(dc, "sensor_log", lambda _p: d["measured"])
     monkeypatch.setattr(dc, "cooler_log", lambda _p: d["cooler_log"])
     monkeypatch.setattr(dc.np, "genfromtxt", lambda p, **_k: pub if "exhaust" in str(p) else _line_csv(d))
-    monkeypatch.setattr(dc, "patch_value", lambda *_a: 300.0)
+    monkeypatch.setattr(dc, "patch_series", lambda *_a: np.full(100, 300.0))
     monkeypatch.setattr(dc.ht, "final_residuals", lambda _p: {})
     monkeypatch.setattr(dc, "plot", lambda *_a: None)
     out = dc.reduce(root, CFG)
@@ -856,7 +856,7 @@ def _reduce_mocks(monkeypatch, d):
     monkeypatch.setattr(dc, "sensor_log", lambda _p: d["measured"])
     monkeypatch.setattr(dc, "cooler_log", lambda _p: d["cooler_log"])
     monkeypatch.setattr(dc.np, "genfromtxt", lambda p, **_k: pub if "exhaust" in str(p) else _line_csv(d))
-    monkeypatch.setattr(dc, "patch_value", lambda *_a: 300.0)
+    monkeypatch.setattr(dc, "patch_series", lambda *_a: np.full(100, 300.0))
     monkeypatch.setattr(dc.ht, "final_residuals", lambda _p: {})
     monkeypatch.setattr(dc, "plot", lambda *_a: (_ for _ in ()).throw(AssertionError("plot reached")))
 
@@ -959,3 +959,140 @@ def test_run_record_refuses_an_empty_probe_file(tmp_path):
     (case / "postProcessing/sensors/0/T").write_text("# Probe 0\n", encoding="utf-8")
     with pytest.raises(ValueError, match="table1-fine: no probe rows"):
         dc.run_record(case, CFG)
+
+
+
+# ---- review round 7 of PR 5882 (Codex, 23 Dec 2026) ----
+
+@pytest.mark.skipif(not RESULTS_PATH.is_file(), reason="no stored results")
+def test_three_times_the_spread_everywhere_leaves_38u_alone():
+    """Point 1: the caption's "3 x spread for every sensor" list (20U, 38U) used the GCI at the monotone sensors."""
+    d = json.loads(RESULTS_PATH.read_text(encoding="utf-8"))
+    c, fine = d["comparison"], d["runs"]["table1-fine"]
+    band, n = CFG["band"], d["measured"]["samples"]
+    beyond = []
+    for i, r in enumerate(c["rows"]):
+        spread3 = 3 * (max(r["cfd_c"]) - min(r["cfd_c"]))
+        u = math.sqrt((spread3 / 2) ** 2 + fine["sensor_half_range_k"][i] ** 2
+                      + (band["sensor_accuracy_k"] / math.sqrt(3)) ** 2 + (r["measured_std_k"] / math.sqrt(n)) ** 2)
+        if abs(r["E_k"]) - band["coverage_k"] * u > band["per_sensor_k"]:
+            beyond.append(r["unit"])
+        if r["unit"] == 20:      # 3 x (21.9376 - 21.5043) = 1.2999 K; 1.5 + 1.73910 = 3.23910 K > 2.7686 K
+            assert spread3 == pytest.approx(1.2999, abs=1e-3)
+            assert band["coverage_k"] * u == pytest.approx(1.73910, abs=1e-4)
+    assert beyond == [38]
+    assert c["outside_band_beyond_local_uncertainty"] == [20, 38]       # GCI where monotone, spread elsewhere
+    assert "outside_band_beyond_screening_diagnostic" not in c
+    caption = next(ln for ln in (dc.DOC / "results.md").read_text(encoding="utf-8").splitlines()
+                   if ln.startswith("Table 3."))
+    assert "for every sensor" not in caption and "spread diagnostic 20U, 38U." in caption
+    assert "0 pass, 2 fail, 10 unresolved" in caption and "0 pass, 4 fail, 8 unresolved" in caption
+
+
+def _cooler_files(case, iters, m=0.5, t=298.0):
+    for func, val in (("inrowInletFlow", m), ("inrowInletT", t)):
+        d = case / "postProcessing" / func / "0"
+        d.mkdir(parents=True, exist_ok=True)
+        (d / "surfaceFieldValue.dat").write_text("# Time v\n" + "".join(f"{i} {val}\n" for i in iters),
+                                                 encoding="utf-8")
+
+
+def _real_cooler_root(tmp_path, d):
+    """The five benchmark cases with real cooler histories (each run's stored mass flow and return)."""
+    last = {name: rec["manifest"]["iterations"] for name, rec in d["runs"].items()}
+    root = _fake_root(tmp_path, d, last)
+    for name, rec in d["runs"].items():
+        _cooler_files(root / name, range(10, last[name] + 1, 10), rec["return_mass_flow_kg_s"],
+                      rec["return_c"] + 273.15)
+    return root
+
+
+def _reduce_mocks_real_cooler(monkeypatch, d):
+    _reduce_mocks(monkeypatch, d)
+    monkeypatch.setattr(dc, "patch_series", REAL_PATCH_SERIES)
+
+
+REAL_PATCH_SERIES = getattr(dc, "patch_series", None)      # the real reader, kept from before any mock
+
+
+@pytest.mark.skipif(not RESULTS_PATH.is_file(), reason="no stored results")
+def test_reduce_with_real_cooler_histories_publishes_the_benchmark(tmp_path, monkeypatch):
+    d = json.loads(RESULTS_PATH.read_text(encoding="utf-8"))
+    root = _real_cooler_root(tmp_path, d)
+    doc, _ = _bench_doc(tmp_path, monkeypatch)
+    _reduce_mocks_real_cooler(monkeypatch, d)
+    monkeypatch.setattr(dc, "plot", lambda *_a: None)
+    out = dc.reduce(root, CFG)
+    fine = out["runs"]["table1-fine"]
+    assert fine["return_c"] == pytest.approx(d["runs"]["table1-fine"]["return_c"], abs=1e-4)
+    assert out["cooler_heat_basis"] == dc.HEAT_PAIRED
+    json.loads((doc / "results.json").read_text(encoding="utf-8"), parse_constant=pytest.fail)
+
+
+@pytest.mark.skipif(not RESULTS_PATH.is_file(), reason="no stored results")
+def test_reduce_refuses_a_set_up_shorter_than_its_manifest(tmp_path, monkeypatch):
+    """Point 6: fine set-up 30 iterations, rows 10-30 only, manifest 4000: the benchmark was written."""
+    d = json.loads(RESULTS_PATH.read_text(encoding="utf-8"))
+    root = _real_cooler_root(tmp_path, d)
+    case = root / "table1-fine"
+    rec = json.loads((case / "case_setup.json").read_text(encoding="utf-8")) | {"iterations": 30}
+    (case / "case_setup.json").write_text(json.dumps(rec), encoding="utf-8")
+    p = case / "postProcessing/sensors/0/T"
+    p.write_text("".join(p.read_text(encoding="utf-8").splitlines(True)[:3]), encoding="utf-8")
+    _cooler_files(case, (10, 20, 30), d["runs"]["table1-fine"]["return_mass_flow_kg_s"],
+                  d["runs"]["table1-fine"]["return_c"] + 273.15)
+    assert json.loads((case / "manifest.json").read_text(encoding="utf-8"))["iterations"] == 4000
+    doc, saved = _bench_doc(tmp_path, monkeypatch)
+    _reduce_mocks_real_cooler(monkeypatch, d)
+    with pytest.raises(RuntimeError, match="table1-fine: manifest records 4000 iterations, the set-up 30"):
+        dc.reduce(root, CFG)
+    assert {n: (doc / n).read_bytes() for n in BENCH_FILES} == saved
+
+
+@pytest.mark.skipif(not RESULTS_PATH.is_file(), reason="no stored results")
+def test_reduce_refuses_a_missing_cooler_history_and_writes_no_nan(tmp_path, monkeypatch):
+    """Point 6: only iteration 10 in each fine cooler file replaced the report with nan cells."""
+    d = json.loads(RESULTS_PATH.read_text(encoding="utf-8"))
+    root = _real_cooler_root(tmp_path, d)
+    _cooler_files(root / "table1-fine", (10,))
+    doc, saved = _bench_doc(tmp_path, monkeypatch)
+    _reduce_mocks_real_cooler(monkeypatch, d)
+    with pytest.raises(RuntimeError, match="table1-fine: the cooler return history"):
+        dc.reduce(root, CFG)
+    assert {n: (doc / n).read_bytes() for n in BENCH_FILES} == saved
+    partial = json.loads((root / "results.partial.json").read_text(encoding="utf-8"), parse_constant=pytest.fail)
+    assert "table1-fine" not in partial["runs"] and len(partial["runs"]) == 4
+
+
+@pytest.mark.skipif(not RESULTS_PATH.is_file(), reason="no stored results")
+@pytest.mark.parametrize("change", [{"return_c": float("nan")}, {"cooler_heat_w": None}, "drop return_mass_flow_kg_s",
+                                    {"manifest_iterations": 4000.0}, {"manifest_iterations": True}])
+def test_run_problems_refuse_missing_cooler_values_and_non_whole_counts(change):
+    d = json.loads(RESULTS_PATH.read_text(encoding="utf-8"))
+    rec = d["runs"]["table1-fine"]
+    if change == "drop return_mass_flow_kg_s":                      # a fully missing column
+        rec.pop("return_mass_flow_kg_s")
+    elif "manifest_iterations" in change:
+        rec["manifest"]["iterations"] = change["manifest_iterations"]
+    else:
+        rec |= change
+    assert any(p.startswith("table1-fine:") for p in dc.run_problems(d["runs"]))
+
+
+@pytest.mark.skipif(not RESULTS_PATH.is_file(), reason="no stored results")
+def test_run_problems_take_numpy_integer_counts():
+    d = json.loads(RESULTS_PATH.read_text(encoding="utf-8"))
+    for rec in d["runs"].values():
+        rec["manifest"]["iterations"] = np.int32(rec["manifest"]["iterations"])
+        rec["manifest"]["cells"] = rec["cells"] = np.int64(rec["cells"])
+        rec["power_w"] = np.float32(rec["power_w"])
+    assert dc.run_problems(d["runs"]) == []
+
+
+@pytest.mark.skipif(not RESULTS_PATH.is_file(), reason="no stored results")
+def test_stored_heat_basis_is_disclosed():
+    """Point 4: the stored runs were reduced as the product of the window means; the captions say so."""
+    d = json.loads(RESULTS_PATH.read_text(encoding="utf-8"))
+    assert "cooler_heat_basis" not in d
+    md = (dc.DOC / "results.md").read_text(encoding="utf-8")
+    assert "which the stored means cannot recover" in md

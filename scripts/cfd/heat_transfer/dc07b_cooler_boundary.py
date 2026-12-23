@@ -107,7 +107,7 @@ def run(root: Path, variant: str, grid: str, iterations: int | None = None) -> d
     ht.sh(case, env, "decomposePar", ["decomposePar", "-force"])
     seconds = ht.solve(case, env, "buoyantSimpleFoam", ranks)
     ht.sh(case, env, "reconstructPar", ["reconstructPar", "-latestTime"])
-    cells = json.loads((case / "case_setup.json").read_text())["mesh"]["cells"]
+    cells = json.loads((case / "case_setup.json").read_text(encoding="utf-8"))["mesh"]["cells"]
     return ht.manifest(case, env, "buoyantSimpleFoam", ranks, split, seconds, cfg["iterations"][grid], cells)
 
 
@@ -116,10 +116,10 @@ def _periodic_writes(ctrl: Path, end: int, every: int = 1000) -> None:
 
     Writing does not change a steady SIMPLE solution; DC-07 itself writes only at the end.
     """
-    text = ctrl.read_text()
+    text = ctrl.read_text(encoding="utf-8")
     text = re.sub(r"\bwriteInterval\s+\d+;", f"writeInterval {min(every, end)};", text, count=1)
     text = re.sub(r"\bpurgeWrite\s+\d+;", "purgeWrite 2;", text)
-    ctrl.write_text(text)
+    ctrl.write_text(text, encoding="utf-8")
 
 
 def _restart_fields(case: Path, time: int) -> list[str]:
@@ -145,7 +145,7 @@ def _foam_file(path: Path) -> bool:
 def _first_manifest(src: Path) -> dict:
     """The first run's manifest, checked for every value the extension's manifest needs."""
     try:
-        first = json.loads((src / "manifest.json").read_text())
+        first = json.loads((src / "manifest.json").read_text(encoding="utf-8"))
     except ValueError as err:
         raise RuntimeError(f"{src}/manifest.json is not JSON; not extended") from err
     wall = first.get("solver_wall_s") if isinstance(first, dict) else None
@@ -200,14 +200,14 @@ def extend(root: Path, variant: str, grid: str, end: int) -> dict:
     # the first run's log: its time is in its manifest, so it is kept under another name
     (stage / SOLVER_LOG).rename(stage / f"{SOLVER_LOG}.first")
     ctrl = stage / "system/controlDict"
-    text = ctrl.read_text()
+    text = ctrl.read_text(encoding="utf-8")
     text = re.sub(r"\bstartFrom\s+\w+;", "startFrom latestTime;", text)
     text = re.sub(r"\bendTime\s+\d+;", f"endTime {end};", text)
-    ctrl.write_text(text)
+    ctrl.write_text(text, encoding="utf-8")
     _periodic_writes(ctrl, end)
-    setup_rec = json.loads((stage / "case_setup.json").read_text())
+    setup_rec = json.loads((stage / "case_setup.json").read_text(encoding="utf-8"))
     setup_rec |= {"iterations": end, dc07.EXTENSION_KEY: start}
-    (stage / "case_setup.json").write_text(json.dumps(setup_rec, indent=2))
+    (stage / "case_setup.json").write_text(json.dumps(setup_rec, indent=2), encoding="utf-8")
     ht.sh(stage, env, "decomposePar", ["decomposePar", "-force", "-latestTime"])
     seconds = ht.solve(stage, env, "buoyantSimpleFoam", ranks)
     ht.sh(stage, env, "reconstructPar", ["reconstructPar", "-latestTime"])
@@ -230,8 +230,8 @@ def finished(case: Path) -> bool:
     if not (case / "manifest.json").is_file() or not (case / "case_setup.json").is_file():
         return False
     try:
-        done = json.loads((case / "manifest.json").read_text())
-        asked = json.loads((case / "case_setup.json").read_text())
+        done = json.loads((case / "manifest.json").read_text(encoding="utf-8"))
+        asked = json.loads((case / "case_setup.json").read_text(encoding="utf-8"))
     except ValueError:
         return False
     if not (isinstance(done, dict) and isinstance(asked, dict)):
@@ -269,7 +269,8 @@ def assess(base: dict, band: dict, meas: dict, runs: dict[str, dict], supply_c: 
 
 
 def _finite(x) -> bool:
-    return isinstance(x, (int, float)) and not isinstance(x, bool) and math.isfinite(x)
+    """A finite real number, NumPy scalars (int32, float32, ...) included; never a bool."""
+    return dc07._number(x) and math.isfinite(x)
 
 
 def _sensor_list(values, n: int, unset: bool = False) -> bool:
@@ -344,26 +345,103 @@ def evaluate(base: dict, own: dict, out: dict) -> dict:
     return out
 
 
+POWER_REL_TOL = 1e-5     # set-up total power against the variant's configured load (4432.47 W: 0.044 W)
+FLOW_REL_TOL = 1e-6      # cooler flow in 0/U against the variant's configured flow
+
+
+def _configured_flow(case: Path) -> float | None:
+    """The inrowOutlet volumetricFlowRate (m3/s) written into the case's 0/U, or None."""
+    try:
+        text = (case / "0" / "U").read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return None
+    found = re.findall(r"\bvolumetricFlowRate\s+([-+0-9.eE]+)\s*;", text)
+    try:
+        return float(found[0]) if len(found) == 1 else None
+    except ValueError:
+        return None
+
+
+def case_problems(case: Path, variant: str, grid: str, cfg: dict, cells: int, extension: bool) -> list[str]:
+    """Why ``case`` cannot stand in its slot (variant, grid, first run or extension) of a benchmark reduce.
+
+    The folder name is not trusted (review round 7, point 3): the set-up record must be this driver's run of
+    ``variant`` on ``grid`` and of the right kind; it, the manifest and the DC-07 grid must agree on the cells;
+    its total power and the cooler flow in 0/U must be the variant's configured load and flow; a first run
+    must have the benchmark iteration count of case.yaml (a smoke run never replaces the benchmark, point 2),
+    and an extension must continue a benchmark first run to a later end.
+    """
+    bench = dc07.benchmark_iterations()[grid]
+    name = f"{case.parent.name}/{case.name}"
+    if not dc07.owned_case(case, identity(variant) | {"grid": grid}, extension=extension):
+        return [f"{name}: not this driver's {variant} {grid} {'extension' if extension else 'first run'}"]
+    if not finished(case):
+        return [f"{name}: not finished (no manifest with its set-up's iterations)"]
+    setup_rec = json.loads((case / "case_setup.json").read_text(encoding="utf-8"))
+    man = json.loads((case / "manifest.json").read_text(encoding="utf-8"))
+    problems = []
+    its = setup_rec.get("iterations")
+    if extension:
+        if setup_rec.get(dc07.EXTENSION_KEY) != bench or not (dc07._whole(its) and its > bench):
+            problems.append(f"{name}: extends {setup_rec.get(dc07.EXTENSION_KEY)!r} to {its!r} iterations; an "
+                            f"extension continues the {bench}-iteration benchmark run to a later end")
+    elif its != bench:
+        problems.append(f"{name}: {its!r} iterations, benchmark {bench} (a smoke or partial run)")
+    mesh_cells = setup_rec.get("mesh", {}).get("cells") if isinstance(setup_rec.get("mesh"), dict) else None
+    if not (mesh_cells == man.get("cells") == cells):
+        problems.append(f"{name}: cells set-up {mesh_cells!r}, manifest {man.get('cells')!r}, DC-07 {grid} grid {cells}")
+    load_w = sum(r[3] for r in cfg["table1"])
+    power = setup_rec.get("total_power_w")
+    if not (_finite(power) and abs(power - load_w) <= POWER_REL_TOL * load_w):
+        problems.append(f"{name}: set-up power {power!r} W, {variant} load {load_w:.4f} W")
+    flow, want = _configured_flow(case), cfg["cooler"]["flow_m3_s"]
+    if flow is None or abs(flow - want) > FLOW_REL_TOL * want:
+        problems.append(f"{name}: cooler flow {flow!r} m3/s in 0/U, {variant} flow {want:.6f} m3/s")
+    return problems
+
+
 def reduce(root: Path) -> dict:
+    """Reduce the eight-run benchmark into DOC; refuse anything less.
+
+    Each variant needs its three first runs at the benchmark iteration count (case.yaml), each passing
+    ``case_problems``; extensions are optional, and each found must pass ``case_problems`` as an extension.
+    With any problem (a run missing, unfinished, misfiled, a smoke run or a probe history ``run_record``
+    refuses) nothing under DOC is touched: the runs found and the problems go to
+    ``root/results.partial.json`` and the call fails (review round 7, point 2).
+    """
     base, own = load()
     meas = dc07.sensor_log(root / "ref" / dc07.SENSOR_FILE)
     terms = terms_for(root, base)
-    dc07_res = json.loads((dc07.DOC / "results.json").read_text())
+    dc07_res = json.loads((dc07.DOC / "results.json").read_text(encoding="utf-8"))
     baseline = {g: dc07_res["runs"][f"table1-{g}"] for g in base["grid"]["levels"]}
-    out: dict = {"cooler_terms": terms, "measured": meas, "variants": {}}
+    out: dict = {"cooler_terms": terms, "measured": meas, "variants": {}, "cooler_heat_basis": dc07.HEAT_PAIRED}
     grids = list(base["grid"]["levels"])
+    problems: list[str] = []
     for variant in VARIANTS:
         cfg = variant_cfg(base, variant, terms)
         sets = {}
         for folder in (variant, f"{variant}-ext"):
+            extension = folder != variant
             runs = {}
             for g in grids:
                 case = root / folder / f"table1-{g}"
-                if finished(case):
+                if extension and not (case.exists() or case.is_symlink()):
+                    continue                               # extensions are optional
+                if not (case.exists() or case.is_symlink()):
+                    problems.append(f"{folder}/{case.name}: missing (the benchmark needs every first run)")
+                    continue
+                found = case_problems(case, variant, g, cfg, baseline[g]["cells"], extension)
+                if found:
+                    problems += found
+                    continue
+                try:
                     rec = dc07.run_record(case, cfg, refuse_unset=False)   # an unset probe fails the run below
-                    rec["iterations"] = json.loads((case / "case_setup.json").read_text())["iterations"]
-                    rec["sensitivity_k"] = (np.array(rec["sensor_c"]) - baseline[g]["sensor_c"]).tolist()
-                    runs[g] = rec
+                except (ValueError, KeyError) as exc:
+                    problems.append(f"{folder}/{case.name}: {exc}")
+                    continue
+                rec["iterations"] = json.loads((case / "case_setup.json").read_text(encoding="utf-8"))["iterations"]
+                rec["sensitivity_k"] = (np.array(rec["sensor_c"]) - baseline[g]["sensor_c"]).tolist()
+                runs[g] = rec
             if runs:
                 sets[folder] = runs
         # the extended runs replace the first ones only when every grid has been extended
@@ -372,6 +450,10 @@ def reduce(root: Path) -> dict:
                                     "runs": sets.get(main, {}),
                                     "iterations": "extended" if main != variant else "as DC-07",
                                     "other_runs": {k: v for k, v in sets.items() if k != main}}
+    if problems:
+        ht.write_json(root / "results.partial.json", dc07.json_safe({"variants": out["variants"], "problems": problems}))
+        raise RuntimeError(f"{len(problems)} problem(s): {'; '.join(problems)}; partial output in "
+                           f"{root / 'results.partial.json'}, stored results unchanged")
     out["dc07_fine"] = {"sensor_c": baseline["fine"]["sensor_c"],
                         "line_c": baseline["fine"]["line_c"], "return_c": baseline["fine"]["return_c"]}
     return finish(base, own, out)
@@ -379,6 +461,7 @@ def reduce(root: Path) -> dict:
 
 def finish(base: dict, own: dict, out: dict) -> dict:
     evaluate(base, own, out)
+    out = dc07.json_safe(out)     # a missing value is null, never a NaN token (RFC 8259); run_checks reads it as missing
     ht.write_json(DOC / "results.json", out)
     write_tables(base, out)
     plot(base, out)
@@ -388,7 +471,7 @@ def finish(base: dict, own: dict, out: dict) -> dict:
 def retable() -> dict:
     """Check the stored runs again and rewrite results.json, results.md and profiles.png (no solver)."""
     base, own = load()
-    return finish(base, own, json.loads((DOC / "results.json").read_text()))
+    return finish(base, own, json.loads((DOC / "results.json").read_text(encoding="utf-8")))
 
 
 def _f(x: float | None, n: int = 2) -> str:
@@ -444,7 +527,7 @@ def write_tables(base: dict, out: dict) -> None:
               f"adiabatic, limit {acc['heat_balance_pct']} %; return against the logged "
               f"{_f(t['supply_k'] - 273.15 + t['rise_k'], 3)} degC, limit {acc['return_k']} K; drift: the change "
               f"between the last two 1 000-iteration windows, limit {acc['max_drift_k']} K; wall time includes the "
-              "first 4 000 iterations of an extended run).", ""]
+              "first 4 000 iterations of an extended run). " + dc07.heat_basis(out), ""]
     cols = [(v, g) for v, e in out["variants"].items() for g in e["runs"]]
 
     def label(v: str, g: str) -> str:

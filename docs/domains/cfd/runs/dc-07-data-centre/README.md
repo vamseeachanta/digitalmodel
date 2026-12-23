@@ -80,7 +80,7 @@ Vertical spacing is one rack unit (44.45 mm) divided by 1, 1.5 and 2, anchored a
 
 Table 3. Grids. The authors' mesh fails one checkMesh test in v2606 (270 faces with skewness up to 13.7) and runs.
 
-The heat balance closes within 0.51 % on every Cartesian grid and within 0.86 % on the authors' mesh. The check is cooler heat (return mass flow x cp x (return - supply)) against server heat; the walls are adiabatic.
+The heat balance closes within 0.51 % on every Cartesian grid and within 0.86 % on the authors' mesh. The check is cooler heat against server heat; the walls are adiabatic. The stored runs give the cooler heat as cp x (mean return mass flow) x (mean return - supply) over the final window. The heat leaving over the window is cp x the mean of the per-iteration products, which differs by cp x the covariance of mass flow and return temperature; the stored means cannot recover it, and the driver now uses the products.
 
 ## 5. Comparison
 

@@ -25,7 +25,7 @@ Table 1. Cooler terms from the log (data.tar.xz, inrow_cooler_sensor_door_closed
 | log_load-medium, 4000 it | 551449 | 4432.5 | 0.8120 | 4383.3 | -1.11 | 25.54 | -0.051 | 0.093 | 1912 | failed: heat balance |
 | log_load-fine, 4000 it | 1328835 | 4432.5 | 0.8120 | 4211.4 | -4.99 | 25.36 | -0.230 | 0.264 | 9215 | failed: heat balance, return |
 
-Table 2. Runs and run checks (it: iterations; balance: cooler heat against server heat, walls adiabatic, limit 1.0 %; return against the logged 25.589 degC, limit 0.1 K; drift: the change between the last two 1 000-iteration windows, limit 1.5 K; wall time includes the first 4 000 iterations of an extended run).
+Table 2. Runs and run checks (it: iterations; balance: cooler heat against server heat, walls adiabatic, limit 1.0 %; return against the logged 25.589 degC, limit 0.1 K; drift: the change between the last two 1 000-iteration windows, limit 1.5 K; wall time includes the first 4 000 iterations of an extended run). Cooler heat: these stored runs were reduced before review round 7 as cp x (mean return mass flow) x (mean return - supply) over the final window; that differs from the heat leaving over the window by cp x the covariance of mass flow and return temperature, which the stored means cannot recover. A new reduce uses the mean of the per-iteration products.
 
 | U | DC-07 fine (degC) | cooler_balance-coarse (failed) | cooler_balance-medium (failed) | cooler_balance-fine (failed) | log_load-coarse (failed) | log_load-medium (failed) | log_load-fine (failed) |
 |---:|---:|---:|---:|---:|---:|---:|---:|

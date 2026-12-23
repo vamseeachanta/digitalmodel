@@ -2949,10 +2949,6 @@
       }
     ],
     "outside_band_beyond_uncertainty": [],
-    "outside_band_beyond_screening_diagnostic": [
-      20,
-      38
-    ],
     "error_summary": {
       "published file (retrofitted column)": {
         "bias_k": 1.01027,

@@ -7,6 +7,7 @@ from __future__ import annotations
 import copy
 import importlib
 import json
+import shutil
 import sys
 from pathlib import Path
 
@@ -585,7 +586,9 @@ def test_a_complete_balanced_run_forms_the_comparison(tmp_path):
 def test_a_stale_or_gapped_cooler_history_withholds_the_comparison(tmp_path, cooler_iters):
     # point 3: one cooler sample at iteration 10 (3 990 iterations before the end), one short, a 900-iteration gap
     case, _ = _balanced_medium(tmp_path, cooler_iters=cooler_iters)
-    rec = b.dc07.run_record(case, BASE)
+    with pytest.raises(ValueError, match="cooler return history"):     # DC-07 (round 7, point 6) refuses it
+        b.dc07.run_record(case, BASE)
+    rec = b.dc07.run_record(case, BASE, refuse_unset=False)             # DC-07b, as reduce reads it
     out, entry = _evaluate_with_medium(rec)
     assert out["status"]["comparisons"] == [] and "comparison" not in entry
     failed = entry["comparison_withheld"]["failed_runs"]["log_load-medium, 4000 it"]
@@ -601,3 +604,224 @@ def test_a_probe_gap_in_the_final_window_is_refused(tmp_path):
     case, _ = _balanced_medium(tmp_path, probe_iters=iters)
     with pytest.raises(ValueError, match="do not hold the samples every 10 iterations"):
         b.dc07.run_record(case, BASE)
+
+
+# ------------------------------------------------------------- review round 7 ---
+DOC_FILES = ("case.yaml", "results.json", "results.md", "profiles.png")
+GRID_T = {"coarse": 298.15, "medium": 298.35, "fine": 298.40}     # the reviewer's constant probe temperatures
+
+
+def _scratch_doc(tmp_path, monkeypatch):
+    """A copy of DOC (case.yaml and the stored results) with the solver-free inputs stubbed."""
+    doc = tmp_path / "doc"
+    doc.mkdir()
+    saved = {}
+    for name in DOC_FILES:
+        saved[name] = (b.DOC / name).read_bytes()
+        (doc / name).write_bytes(saved[name])
+    stored = json.loads(RESULTS.read_text())
+    monkeypatch.setattr(b, "DOC", doc)
+    monkeypatch.setattr(b.dc07, "sensor_log", lambda _p: stored["measured"])
+    monkeypatch.setattr(b, "terms_for", lambda _root, _base: TERMS)
+    monkeypatch.setattr(b, "plot", lambda *_a: None)
+    monkeypatch.setattr(b.ht, "final_residuals", lambda _p: {})
+    return doc, saved
+
+
+def _bench_case(root, variant, grid, end=4000, folder=None, setup_variant=None, power=None, flow=None,
+                cells=None, extended_from=None, m_scale=None, t_shift=None):
+    """A finished DC-07b case with complete histories every 10 iterations, its cooler heat equal to its load."""
+    cfg = b.variant_cfg(BASE, setup_variant or variant, TERMS)
+    load_w = sum(r[3] for r in cfg["table1"])
+    cells = cells or json.loads((b.dc07.DOC / "results.json").read_text())["runs"][f"table1-{grid}"]["cells"]
+    case = root / (folder or variant) / f"table1-{grid}"
+    (case / "postProcessing/sensors/0").mkdir(parents=True)
+    (case / "0").mkdir()
+    (case / "0/U").write_text("inrowOutlet\n{\n    type flowRateInletVelocity;\n    volumetricFlowRate "
+                              f"{flow if flow is not None else cfg['cooler']['flow_m3_s']};\n}}\n")
+    iters = list(range(10, end + 1, 10))
+    (case / "postProcessing/sensors/0/T").write_text("# Time\n" + "".join(
+        " ".join(map(str, [i] + [GRID_T[grid]] * N_PROBES)) + "\n" for i in iters))
+    t_ret = TERMS["supply_k"] + TERMS["rise_k"]
+    m = load_w / (BASE["air"]["cp"] * (t_ret - cfg["cooler"]["supply_k"]))
+    for func, val in (("inrowInletFlow", m), ("inrowInletT", t_ret)):
+        (case / "postProcessing" / func / "0").mkdir(parents=True)
+        (case / "postProcessing" / func / "0/surfaceFieldValue.dat").write_text(
+            "# Time v\n" + "".join(f"{i} {val}\n" for i in iters))
+    rec = {"tool": b.dc07.TOOL_ID, "writer": b.dc07.SETUP_WRITER, "grid": grid, "iterations": end,
+           "servers": [], "total_power_w": load_w if power is None else power, "mesh": {"cells": cells}} \
+        | b.identity(setup_variant or variant)
+    if extended_from is not None:
+        rec[b.dc07.EXTENSION_KEY] = extended_from
+    (case / "case_setup.json").write_text(json.dumps(rec))
+    (case / "manifest.json").write_text(json.dumps({"iterations": end, "cells": cells, "solver_wall_s": 1.0}))
+    (case / "log.buoyantSimpleFoam").write_text("")
+    return case
+
+
+def _bench_root(tmp_path, end=4000):
+    root = tmp_path / "run"
+    for variant in b.VARIANTS:
+        for g in b.GRIDS:
+            _bench_case(root, variant, g, end)
+    return root
+
+
+@pytest.mark.skipif(not RESULTS.is_file(), reason="no stored results")
+def test_reduce_without_runs_never_replaces_the_eight_run_report(tmp_path, monkeypatch):
+    # point 2: a root with only the downloads wrote "All 0 runs pass" over the stored eight
+    doc, saved = _scratch_doc(tmp_path, monkeypatch)
+    (tmp_path / "run").mkdir()
+    with pytest.raises(RuntimeError, match="cooler_balance/table1-coarse: missing"):
+        b.reduce(tmp_path / "run")
+    assert {n: (doc / n).read_bytes() for n in DOC_FILES} == saved
+    assert (tmp_path / "run/results.partial.json").is_file()
+
+
+@pytest.mark.skipif(not RESULTS.is_file(), reason="no stored results")
+def test_reduce_refuses_smoke_runs_and_keeps_them_apart(tmp_path, monkeypatch):
+    # point 2: 30-iteration grids gave accepted runs and a comparison over one-sample windows
+    doc, saved = _scratch_doc(tmp_path, monkeypatch)
+    root = _bench_root(tmp_path, end=30)
+    with pytest.raises(RuntimeError, match="30 iterations, benchmark 4000"):
+        b.reduce(root)
+    assert {n: (doc / n).read_bytes() for n in DOC_FILES} == saved
+    partial = json.loads((root / "results.partial.json").read_text(), parse_constant=pytest.fail)
+    assert len(partial["problems"]) == 6 and partial["variants"]["log_load"]["runs"] == {}
+
+
+@pytest.mark.skipif(not RESULTS.is_file(), reason="no stored results")
+def test_reduce_accepts_the_benchmark_and_keeps_partial_extensions_as_diagnostics(tmp_path, monkeypatch):
+    doc, _ = _scratch_doc(tmp_path, monkeypatch)
+    root = _bench_root(tmp_path)
+    for g in ("coarse", "medium"):              # as stored: two of three cooler_balance grids extended to 8000
+        _bench_case(root, "cooler_balance", g, 8000, folder="cooler_balance-ext", extended_from=4000)
+    out = b.reduce(root)
+    assert out["status"]["runs"] == 8 and out["status"]["failed_runs"] == 0
+    assert out["status"]["comparisons"] == ["cooler_balance", "log_load"]
+    entry = out["variants"]["cooler_balance"]
+    assert entry["iterations"] == "as DC-07" and sorted(entry["other_runs"]["cooler_balance-ext"]) == ["coarse", "medium"]
+    assert entry["runs"]["fine"]["cooler_heat_w"] == pytest.approx(1999.0, rel=1e-9)
+    stored = json.loads((doc / "results.json").read_text(), parse_constant=pytest.fail)
+    assert stored["cooler_heat_basis"] == b.dc07.HEAT_PAIRED
+    assert "mean over the final window of the paired per-iteration products" in (doc / "results.md").read_text()
+
+
+@pytest.mark.skipif(not RESULTS.is_file(), reason="no stored results")
+@pytest.mark.parametrize("change, match", [
+    # point 3: a cooler_balance set-up (1999 W, 0.3662 m3/s) in the log_load medium slot
+    ({"setup_variant": "cooler_balance"}, "not this driver's log_load medium first run"),
+    ({"power": 1999.0}, "set-up power 1999.0 W, log_load load 4432.4665 W"),
+    ({"flow": 0.36622}, "cooler flow 0.36622 m3/s in 0/U"),
+    ({"cells": 551450}, "cells set-up 551450"),
+    ({"extended_from": 4000}, "not this driver's log_load medium first run"),
+    ({"end": 3000}, "3000 iterations, benchmark 4000"),
+])
+def test_reduce_refuses_a_run_that_is_not_its_slot(tmp_path, monkeypatch, change, match):
+    doc, saved = _scratch_doc(tmp_path, monkeypatch)
+    root = _bench_root(tmp_path)
+    shutil.rmtree(root / "log_load/table1-medium")
+    _bench_case(root, "log_load", "medium", **change)
+    with pytest.raises(RuntimeError, match=match):
+        b.reduce(root)
+    assert {n: (doc / n).read_bytes() for n in DOC_FILES} == saved
+
+
+@pytest.mark.skipif(not RESULTS.is_file(), reason="no stored results")
+@pytest.mark.parametrize("ext", [{"extended_from": 30, "end": 8000}, {"extended_from": 4000, "end": 4000},
+                                 {"end": 8000}])
+def test_reduce_refuses_an_extension_that_does_not_continue_the_benchmark(tmp_path, monkeypatch, ext):
+    doc, saved = _scratch_doc(tmp_path, monkeypatch)
+    root = _bench_root(tmp_path)
+    _bench_case(root, "log_load", "fine", folder="log_load-ext", **ext)
+    with pytest.raises(RuntimeError, match="log_load-ext/table1-fine"):
+        b.reduce(root)
+    assert {n: (doc / n).read_bytes() for n in DOC_FILES} == saved
+
+
+def _alternate(case, m, t_ret):
+    """Point 4: 1.1 m with T + 1 K and 0.9 m with T - 1 K at alternate samples (every 10 iterations)."""
+    for func, vals in (("inrowInletFlow", (1.1 * m, 0.9 * m)), ("inrowInletT", (t_ret + 1, t_ret - 1))):
+        (case / "postProcessing" / func / "0/surfaceFieldValue.dat").write_text(
+            "# Time v\n" + "".join(f"{i} {vals[k % 2]}\n" for k, i in enumerate(EVERY_10)))
+
+
+@pytest.mark.skipif(not RESULTS.is_file(), reason="no stored results")
+def test_the_heat_is_the_mean_of_the_paired_products(tmp_path):
+    # point 4: the product of the two means gave 4432.4665 W and a comparison; the heat leaving is 2.165 % more
+    case, m = _balanced_medium(tmp_path)
+    t_ret = TERMS["supply_k"] + TERMS["rise_k"]
+    assert (m, t_ret) == (pytest.approx(0.9596174934, rel=1e-9), pytest.approx(298.7388424, abs=1e-7))
+    _alternate(case, m, t_ret)
+    rec = b.dc07.run_record(case, BASE)
+    # mean of 1.1 m (dT + 1) and 0.9 m (dT - 1) = m dT + 0.1 m: 4432.4665 + 95.9617 = 4528.4282 W
+    assert rec["cooler_heat_w"] == pytest.approx(TERMS["log_load_w"] + 100 * m, rel=1e-9)
+    assert rec["cooler_heat_w"] == pytest.approx(4528.4282, abs=1e-4)
+    assert rec["return_mass_flow_kg_s"] == pytest.approx(m) and rec["return_c"] == pytest.approx(t_ret - 273.15)
+    out, entry = _evaluate_with_medium(rec)
+    failed = entry["comparison_withheld"]["failed_runs"]["log_load-medium, 4000 it"]
+    assert failed["failed"] == ["heat balance"] and failed["heat_balance_pct"] == pytest.approx(2.16499, abs=1e-4)
+    assert out["status"]["comparisons"] == []
+
+
+def _restart_split(case, extra_val=None):
+    """Point 5: a 4010-iteration case whose 4010 row of every output is in a restart folder 4000."""
+    rec = json.loads((case / "case_setup.json").read_text()) | {"iterations": 4010}
+    (case / "case_setup.json").write_text(json.dumps(rec))
+    (case / "manifest.json").write_text('{"iterations": 4010}')
+    sensors = case / "postProcessing/sensors"
+    last = (sensors / "0/T").read_text().splitlines()[-1].split()
+    (sensors / "4000").mkdir()
+    (sensors / "4000/T").write_text("# Time\n" + " ".join(["4010"] + last[1:]) + "\n")
+    for func in ("inrowInletFlow", "inrowInletT"):
+        rows = (case / "postProcessing" / func / "0/surfaceFieldValue.dat").read_text().splitlines()
+        (case / "postProcessing" / func / "4000").mkdir()
+        (case / "postProcessing" / func / "4000/surfaceFieldValue.dat").write_text(
+            "# Time v\n" + (extra_val or "4010") + " " + rows[-1].split()[1] + "\n")
+
+
+@pytest.mark.skipif(not RESULTS.is_file(), reason="no stored results")
+def test_cooler_rows_in_a_restart_folder_are_joined(tmp_path):
+    # point 5: only the latest folder was read, so the complete 3020-4010 window read as missing
+    case, _ = _balanced_medium(tmp_path)
+    _restart_split(case)
+    rec = b.dc07.run_record(case, BASE)
+    assert rec["cooler_heat_w"] == pytest.approx(4432.4665, abs=1e-4)
+    assert rec["return_c"] == pytest.approx(25.5888424, abs=1e-7)
+    assert rec["sensor_c"] == pytest.approx([25.0] * 12)
+    out, _ = _evaluate_with_medium(rec | {"iterations": 4000})
+    assert out["status"]["comparisons"] == ["log_load"]
+
+
+@pytest.mark.parametrize("restart_rows", [["4000 1.0"], ["3990 1.0", "4010 1.0"]])
+def test_restart_folders_that_overlap_are_missing(tmp_path, restart_rows):
+    d = tmp_path / "postProcessing/inrowInletFlow"
+    (d / "0").mkdir(parents=True)
+    (d / "0/surfaceFieldValue.dat").write_text("".join(f"{i} 1.0\n" for i in range(10, 4001, 10)))
+    (d / "4000").mkdir()
+    (d / "4000/surfaceFieldValue.dat").write_text("\n".join(restart_rows) + "\n")
+    assert b.dc07.patch_series(tmp_path, "inrowInletFlow", 4010, 1000) is None
+    (d / "4000/surfaceFieldValue.dat").write_text("4010 1.0\n")
+    assert b.dc07.patch_value(tmp_path, "inrowInletFlow", 4010, 1000) == 1.0
+
+
+def test_run_checks_take_numpy_scalars_and_refuse_a_missing_column():
+    # unusual inputs: NumPy int32 / float32 are numbers; a key absent altogether is missing data
+    acc = OWN["run_acceptance"]
+    good = {"cooler_heat_w": np.float32(1990.0), "power_w": np.int32(1999), "return_c": np.float64(25.55)} | {
+        "sensor_c": list(np.full(12, 25.0, dtype=np.float32)), "sensor_half_range_k": [np.int32(0)] * 12,
+        "sensor_drift_k": [np.float32(0.1)] * 12}
+    assert b.run_checks(good, TERMS, acc, 12)["failed"] == []
+    for key in ("cooler_heat_w", "power_w", "return_c", "sensor_c"):
+        ch = b.run_checks({k: v for k, v in good.items() if k != key}, TERMS, acc, 12)
+        assert ch["failed"][0] == "missing data" and key in ch["missing"]
+    assert b.run_checks(good | {"power_w": np.bool_(True)}, TERMS, acc, 12)["missing"] == ["power_w"]
+
+
+def test_json_safe_writes_null_for_nan_and_plain_numbers_for_numpy():
+    raw = {"a": float("nan"), "b": [np.float32("inf"), np.int32(4000)], "c": np.array([1.5, np.nan]),
+           "d": np.bool_(True), "e": None}
+    safe = b.dc07.json_safe(raw)
+    assert safe == {"a": None, "b": [None, 4000], "c": [1.5, None], "d": True, "e": None}
+    assert type(safe["b"][1]) is int
+    json.loads(json.dumps(safe, allow_nan=False))
