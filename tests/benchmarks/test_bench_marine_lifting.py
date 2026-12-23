@@ -13,6 +13,7 @@ import io
 import sys
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -37,10 +38,12 @@ KNOWN_GAPS: dict[str, str] = {
     "tiprao-refuses-zero-period": "#6305: crane_tip_velocity raises ZeroDivisionError for Tp = 0",
     "splashin-max-hook-load-with-added-mass":
         "#6306: max hook load 641.2 kN leaves out the 59.3 kN added-mass force (700.4 kN)",
+    "splash-calm-water-slamming":
+        "#6307: slamming takes the significant tip speed as characteristic: 72070 N against 169445 N",
     "splash-dnv-varying-buoyancy-hs2":
         "#6307: varying buoyancy uses Hs/2, not 0.9 Hs: 502591 N against 904663 N",
     "splash-dnv-slamming-hs2":
-        "#6307: slamming velocity not per DNV-RP-H103 4.3.5.2: 302048 N against 676662 N",
+        "#6307: slamming velocity not per DNV-RP-H103 4.3.5.2: 302048 N against 756896 N",
     "splash-refuses-zero-tp": "#6308: splash_zone_assessment raises ZeroDivisionError for Tp = 0",
     "splash-refuses-negative-tp": "#6308: splash_zone_assessment accepts Tp = -8 s",
     "tipxfer-refuses-nan-rao": "#6309: crane_tip_raos returns a NaN tip RAO for a NaN heave RAO",
@@ -155,3 +158,63 @@ def test_numeric_strings_are_refused():
         run._no_numeric_strings({"x": "1.0e8"}, "kwargs")
     with pytest.raises(ValueError):
         run._no_numeric_strings(["nan"], "kwargs")
+
+
+# --- DNV-RP-H103 splash references, recomputed from each case's inputs --------
+_RHO, _G, _CS = 1025.0, 9.80665, 5.0
+_VCT_FACTOR = 1.8  # characteristic / significant crane-tip speed, H103 4.3.3.10-11 (30 min)
+
+
+def _num(value):
+    return float(value["args"][0]) if isinstance(value, dict) else float(value)
+
+
+def _h103_reference(inp: dict, tz_ratio: float = 1.4049) -> dict:
+    """H103 4.3.4-4.3.6 simplified-method slamming and varying buoyancy for a box."""
+    area = inp["length_m"] * inp["width_m"]
+    hs, tp = _num(inp["hs_m"]), _num(inp["tp_s"])
+    zeta_a = 0.9 * hs
+    vw = zeta_a * 2.0 * np.pi * tz_ratio / tp
+    vct = _VCT_FACTOR * _num(inp["crane_tip_velocity_m_s"])
+    vs = inp.get("lowering_velocity_m_s", 0.25) + np.hypot(vct, vw)
+    # Half immersed (the module's assumption): the excursion cannot exceed h/2.
+    dv = area * min(zeta_a, inp["height_m"] / 2.0)
+    return {"slamming_N": 0.5 * _RHO * _CS * area * vs**2, "varying_buoyancy_N": _RHO * _G * dv}
+
+
+def test_splash_references_follow_h103():
+    """Every H103 splash expectation uses the characteristic tip speed and a feasible dV."""
+    checked = 0
+    for case in CASES:
+        if case.get("adapter") != "splash_case" or case["source"]["type"] != "standard":
+            continue
+        ref = _h103_reference(case["inputs"])
+        for name, want in ref.items():
+            if name in case["expected"]:
+                # 1 % covers Tp = 1.4049 Tz against 1.4 Tz, as the case tolerance does.
+                assert case["expected"][name] == pytest.approx(want, rel=0.01, abs=1e-9), \
+                    f"{case['id']} {name}: expected {case['expected'][name]}, H103 gives {want}"
+                checked += 1
+    assert checked >= 5
+
+
+def test_h103_reference_values():
+    """Hand values: 1.8 x 0.5 m/s tip speed, and a 4 m box keeps dV = 90 m3."""
+    calm = {"length_m": 10.0, "width_m": 5.0, "height_m": 2.0, "hs_m": 0.0, "tp_s": 8.0,
+            "crane_tip_velocity_m_s": 0.5, "lowering_velocity_m_s": 0.25}
+    assert _h103_reference(calm)["slamming_N"] == pytest.approx(169445.3125, rel=1e-12)
+    hs2 = dict(calm, hs_m=2.0)
+    assert _h103_reference(hs2)["slamming_N"] == pytest.approx(756895.889, rel=1e-9)
+    assert _h103_reference(hs2, 1.4)["slamming_N"] == pytest.approx(752972.370, rel=1e-9)
+    assert _h103_reference(hs2)["varying_buoyancy_N"] == pytest.approx(502590.8125, rel=1e-12)
+    assert _h103_reference(dict(hs2, height_m=4.0))["varying_buoyancy_N"] == \
+        pytest.approx(904663.4625, rel=1e-12)
+
+
+def test_splash_accepts_int32_inputs():
+    """numpy.int32 Hs, Tp and tip speed give the same 8007.8125 N as the int64 case."""
+    case = next(c for c in CASES if c["id"] == "splash-int64-inputs")
+    inputs = {k: ({**v, "new": "numpy:int32"} if isinstance(v, dict) else v)
+              for k, v in case["inputs"].items()}
+    result = run.ADAPTERS["splash_case"][0](inputs)
+    assert result["slamming_N"] == pytest.approx(8007.8125, rel=1e-12)
