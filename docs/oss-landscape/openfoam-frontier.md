@@ -71,7 +71,7 @@ No maintained Python package implementing the Eça–Hoekstra least-squares proc
 
 ## 3. Pilot: convergence guard with a pyGCS cross-check
 
-Module: `src/digitalmodel/solvers/openfoam/convergence_guard.py` (#5769), called by `grid_convergence.gci_report` (key `guard`); test `tests/solvers/openfoam/test_convergence_guard.py`. pyGCS is used only at version 1.1.1 and only when installed; no optional extra is declared yet. Script: `scripts/oss_pilots/openfoam_pygcs_crosscheck.py`. Test: `tests/scripts/test_openfoam_pygcs_crosscheck.py` (the pyGCS-dependent tests skip when the package is absent). pyGCS is not a dependency of digitalmodel. Reproduce with:
+Module: `src/digitalmodel/solvers/openfoam/convergence_guard.py` (#5769), called by `grid_convergence.gci_report` (key `guard`); test `tests/solvers/openfoam/test_convergence_guard.py`. pyGCS is used only at version 1.1.1 and only when installed; install it with the optional extra `gci` (`uv sync --extra gci`), which pins it at that version. Script: `scripts/oss_pilots/openfoam_pygcs_crosscheck.py`. Test: `tests/scripts/test_openfoam_pygcs_crosscheck.py` (the pyGCS-dependent tests skip when the package is absent). pyGCS is not a required dependency of digitalmodel. Reproduce with:
 
 ```bash
 uv venv /tmp/pilot && uv pip install --python /tmp/pilot/bin/python pyGCS==1.1.1 numpy
