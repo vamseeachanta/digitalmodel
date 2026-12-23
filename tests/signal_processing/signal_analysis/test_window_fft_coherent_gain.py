@@ -76,3 +76,68 @@ def test_nan_sample_propagates():
     )
     assert spectrum.magnitude.isna().all()
     assert spectrum.frequency.notna().all()
+
+
+@pytest.mark.parametrize("window_function", ["hann", "boxcar", "hamming"])
+@pytest.mark.parametrize("dtype", [float, np.int32])
+def test_constant_input_dc_not_doubled(window_function, dtype):
+    """DC has no negative-frequency partner, so its one-sided factor is 1.
+
+    Hann: X[0] = sum(w) = 128, gain 0.5, so magnitude = 128/(256*0.5) = 1
+    and power = 128**2/(256*0.5**2) = 256. Boxcar: X[0] = 256, gain 1, so
+    magnitude 256/256 = 1 and power 256**2/256 = 256. Every other bin is 0.
+    """
+    spectrum = SpectralAnalyzer(sampling_rate=FS).window_averaged_fft(
+        np.ones(WINDOW, dtype=dtype), window_size=WINDOW,
+        window_function=window_function,
+    )
+    dc = spectrum.iloc[0]
+    assert dc.frequency == 0
+    assert dc.magnitude == pytest.approx(1.0, rel=0, abs=1e-12)
+    assert dc.power == pytest.approx(256.0, rel=0, abs=1e-9)
+
+
+def test_offset_tone_keeps_amplitude_and_dc():
+    """A constant offset of 3 on the bin-centred tone reads 3 at DC and 2 at bin 10."""
+    spectrum = SpectralAnalyzer(sampling_rate=FS).window_averaged_fft(
+        3.0 + _tone(), window_size=WINDOW
+    )
+    assert spectrum.magnitude.iloc[0] == pytest.approx(3.0, rel=0, abs=1e-9)
+    assert spectrum.magnitude.iloc[BIN] == pytest.approx(AMPLITUDE, rel=0, abs=1e-9)
+
+
+def test_half_bin_tone_keeps_hann_scalloping_loss():
+    """The gain correction does not remove scalloping loss.
+
+    A tone at bin 10.5 (4.1015625 Hz) falls between bins 10 and 11. Hann's
+    response half a bin off centre is sinc(0.5)/(1 - 0.5**2) = 8/(3*pi)
+    = 0.848826, i.e. -1.42 dB (Harris 1978, Table I). The peak is therefore
+    2*0.848826 = 1.69765, not 2. Tolerance 1e-3 covers the finite-N and
+    negative-image leakage terms that the continuous formula ignores.
+    """
+    n = np.arange(4096)
+    signal = AMPLITUDE * np.sin(2 * np.pi * 10.5 * n / WINDOW)
+    spectrum = SpectralAnalyzer(sampling_rate=FS).window_averaged_fft(
+        signal, window_size=WINDOW
+    )
+    assert spectrum.magnitude.idxmax() in (10, 11)
+    assert spectrum.magnitude.max() == pytest.approx(
+        AMPLITUDE * 8 / (3 * np.pi), rel=0, abs=1e-3
+    )
+
+
+def test_all_nan_signal_returns_nan_spectrum():
+    """A fully missing column (all NaN) gives NaN magnitudes, not an error."""
+    spectrum = SpectralAnalyzer(sampling_rate=FS).window_averaged_fft(
+        np.full(1024, np.nan), window_size=WINDOW
+    )
+    assert spectrum.magnitude.isna().all()
+    assert spectrum.power.isna().all()
+    assert len(spectrum) == WINDOW // 2
+
+
+def test_empty_signal_raises():
+    with pytest.raises(ValueError, match="too short"):
+        SpectralAnalyzer(sampling_rate=FS).window_averaged_fft(
+            np.array([]), window_size=WINDOW
+        )

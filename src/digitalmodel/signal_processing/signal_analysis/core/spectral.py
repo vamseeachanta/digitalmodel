@@ -306,9 +306,13 @@ class SpectralAnalyzer:
         # Normalize. Divide by the window's coherent gain sum(w)/N so a
         # tone's amplitude does not depend on the window (Harris 1978,
         # Table I: Hann 0.50, rectangular 1.00).
+        # The one-sided factor is 2 only for bins with a negative-frequency
+        # partner; DC has none, so it keeps factor 1. The Nyquist bin of an
+        # even window is already excluded because fftfreq gives it as -fs/2.
         coherent_gain = window.sum() / window_size
-        spectrum_df['power'] *= 2 / window_size / coherent_gain**2
-        spectrum_df['magnitude'] *= 2 / window_size / coherent_gain
+        one_sided = np.where(spectrum_df['frequency'].to_numpy() == 0, 1.0, 2.0)
+        spectrum_df['power'] *= one_sided / window_size / coherent_gain**2
+        spectrum_df['magnitude'] *= one_sided / window_size / coherent_gain
         
         logger.info(f"Computed window-averaged FFT with {num_windows} windows")
         
