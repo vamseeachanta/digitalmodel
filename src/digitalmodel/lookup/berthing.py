@@ -446,13 +446,14 @@ class CeTowardsPeak(Invariant):
         return out, n
 
 
-def _within(col: str, lo: float, hi: float, *, lo_open: bool = False, tol: float = 1e-12):
+def _within(col: str, lo: float, hi: float, *, lo_open: bool = False):
+    """Range rule; edges judged by ``within_limit`` (1e-9 relative), ``lo_open`` excludes ``lo``."""
     def ok(r) -> bool:
         x = _num(r[col])
         if not math.isfinite(x):
             return False
-        above = x > lo if lo_open else x >= lo - tol
-        return above and x <= hi + tol
+        above = not within_limit(x, lo) if lo_open else within_limit(lo, x)
+        return above and within_limit(x, hi)
     lo_txt = f"({lo:g}" if lo_open else f"[{lo:g}"
     return RowRule(f"{col} in {lo_txt}, {hi:g}]", ok, lambda r: f"{col} {r[col]!r}")
 

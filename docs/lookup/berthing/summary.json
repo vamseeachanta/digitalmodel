@@ -346,7 +346,7 @@
   }
  },
  "total_cells": 119305,
- "build_seconds": 16.5,
+ "build_seconds": 18.8,
  "ce_below_practice_range": {
   "cells": 7216,
   "of": 59136,
@@ -570,8 +570,8 @@
    "rel_error_median": 0.010416591731255753,
    "rel_error_p99": 0.05338211029915496,
    "rel_error_max": 0.05339711070491138,
-   "lookup_us": 183.22700110729784,
-   "direct_us": 4.552682819085824
+   "lookup_us": 275.00200070790015,
+   "direct_us": 6.905993577445437
   },
   "pianc2002_factor_product": {
    "output": "factor_product",
@@ -581,8 +581,8 @@
    "rel_error_median": 0.0019841079891308455,
    "rel_error_p99": 0.01150686067004525,
    "rel_error_max": 0.01395018727013042,
-   "lookup_us": 200.11274958960712,
-   "direct_us": 93.71658200229194
+   "lookup_us": 316.57350016757846,
+   "direct_us": 142.6124360190386
   },
   "pianc2002_ce": {
    "output": "ce",
@@ -592,8 +592,8 @@
    "rel_error_median": 0.0021082616923896458,
    "rel_error_p99": 0.010849718453919244,
    "rel_error_max": 0.01311164174154622,
-   "lookup_us": 194.79949871310964,
-   "direct_us": 93.63088957936118
+   "lookup_us": 312.3104991391301,
+   "direct_us": 137.9675382726304
   }
  },
  "range_probes": [
