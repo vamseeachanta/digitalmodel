@@ -100,13 +100,15 @@ def test_zero_mark_span_is_rejected():
         FloatingPart(6.0, 6.0, 0.0, 0.0)
 
 
-# After-merge read of #6036, point 1: a trim mismatch of 90 degrees or more has
-# no face opening; tan() turns negative there and passed every tolerance.
+# After-merge read of #6036, point 1: the face opening is undefined at a trim
+# mismatch of 90 degrees; beyond 90 degrees tan() went negative, giving a
+# negative opening that could pass the screen. Both now raise.
 
 @pytest.mark.parametrize("fwd_b", [4.0, np.int64(4)])
 def test_opposing_trims_beyond_90_deg_are_rejected(fwd_b):
     # Slopes +2 and -2, both joint draughts 6 m: atan 2 + atan 2 = 126.87 deg.
-    # tan(126.87 deg) = 20 * 4 / (1 - 4) = -26.67 m would pass at 0.05 m.
+    # tan(126.87 deg) = 4 / (1 - 4) = -4/3; opening 20 * (-4/3) = -26.67 m
+    # would pass at 0.05 m.
     with pytest.raises(ValueError, match="90"):
         screen_joint_alignment(FloatingPart(4.0, 6.0, 1.0, 1.0),
                                FloatingPart(6.0, fwd_b, 1.0, 0.0),
@@ -119,6 +121,27 @@ def test_trim_mismatch_of_exactly_90_deg_is_rejected():
         screen_joint_alignment(FloatingPart(5.0, 6.0, 1.0, 1.0),
                                FloatingPart(6.0, 5.0, 1.0, 0.0),
                                half_breadth_m=14.0, depth_m=20.0, tolerance_m=0.05)
+
+
+def test_trim_mismatch_of_90_deg_from_decimal_draughts_is_rejected():
+    # Round 2, point 1: draughts 5.9/6.0 and 6.0/5.9 over 0.1 m give slopes +1
+    # and -1 in decimal, but +-0.9999999999999964 in binary, a mismatch 3.55e-15
+    # rad under pi/2 and an opening of 5.5e15 m. Rounding must not hide the 90 deg.
+    a = FloatingPart(5.9, 6.0, 0.1, 0.1)
+    b = FloatingPart(6.0, 5.9, 0.1, 0.0)
+    with pytest.raises(ValueError, match="90"):
+        screen_joint_alignment(a, b, half_breadth_m=14, depth_m=20, tolerance_m=0.05)
+
+
+def test_trim_mismatch_1e_6_rad_under_90_deg_still_gives_an_opening():
+    # Slopes +1 and -0.999998: tan(mismatch) = 1.999998 / 0.000002 = 999,999,
+    # about 1e-6 rad under 90 deg, well outside the 1e-9 rad rounding band.
+    # Opening 20 * 999,999 = 19,999,980 m.
+    r = screen_joint_alignment(FloatingPart(5.0, 6.0, 1.0, 1.0),
+                               FloatingPart(6.0, 5.000002, 1.0, 0.0),
+                               half_breadth_m=14.0, depth_m=20.0, tolerance_m=0.05)
+    assert r.face_opening_m == pytest.approx(19_999_980.0, rel=1e-6)
+    assert r.within_tolerance is False
 
 
 def test_trim_mismatch_just_under_90_deg_gives_a_large_positive_opening():

@@ -10,8 +10,11 @@ Returned quantities (metres, radians):
 - step at the centreline, starboard and port bilge: keel depth of part A less
   keel depth of part B at the joint, positive where part A sits lower;
 - trim mismatch: difference of the two keel slopes, and the face opening it gives
-  over the hull depth, depth * tan(|mismatch|). A mismatch of 90 degrees or more
-  has no opening and is rejected.
+  over the hull depth, depth * tan(|mismatch|). The opening is undefined at a
+  mismatch of 90 degrees, so a mismatch of 90 degrees or more is rejected.
+  Mismatches within 1e-9 rad of 90 degrees count as 90 degrees, so binary
+  rounding of decimal draughts cannot hide a right angle; such an opening
+  would exceed 1e9 times the depth and fail any tolerance anyway.
 
 The tolerance is a caller input; no yard or class tolerance is established here.
 Not covered: hull deflection, hog or sag of either part, wave or wind motion,
@@ -29,6 +32,10 @@ from digitalmodel.common.limits import within_limit
 __all__ = ["FloatingPart", "JointAlignment", "screen_joint_alignment"]
 
 _MAX_HEEL_DEG = 10.0  # small-angle screen; larger heels are outside its scope
+# Rounding band at the 90 deg singularity. Slopes from decimal draughts carry
+# errors near 1e-15 (e.g. 5.9/6.0 over 0.1 m gives 0.9999999999999964, not 1);
+# 1e-9 rad covers them with a wide margin and tan(pi/2 - 1e-9) is about 1e9.
+_RIGHT_ANGLE_BAND_RAD = 1e-9
 
 
 def _real(name: str, value: object) -> float:
@@ -106,7 +113,8 @@ def screen_joint_alignment(
     ``within_tolerance`` is True when both the largest keel step and the face
     opening are no greater than ``tolerance_m``; equality is judged to 1e-9
     relative (floating-point rounding only, not an allowance).
-    Raises ``ValueError`` when the trim mismatch is 90 degrees or more.
+    Raises ``ValueError`` when the trim mismatch is 90 degrees or more,
+    counting mismatches within 1e-9 rad of 90 degrees as 90 degrees.
     """
     b2 = _positive("half_breadth_m", half_breadth_m)
     depth = _positive("depth_m", depth_m)
@@ -120,7 +128,7 @@ def screen_joint_alignment(
     max_step = max(abs(step_cl), abs(step_sb), abs(step_ps))
 
     mismatch = math.atan(part_a.keel_slope) - math.atan(part_b.keel_slope)
-    if abs(mismatch) >= math.pi / 2:
+    if abs(mismatch) >= math.pi / 2 - _RIGHT_ANGLE_BAND_RAD:
         raise ValueError(
             f"trim mismatch {math.degrees(mismatch):.4f} deg is 90 deg or more; "
             "the face opening is undefined there")
