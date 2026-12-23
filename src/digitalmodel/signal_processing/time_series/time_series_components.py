@@ -652,7 +652,15 @@ class TimeSeriesComponents:
         logging.debug("Rainflow count from time series ... BEGIN")
 
         df_columns = ["range", "mean", "count", "i_start", "i_end"]
-        df = pd.DataFrame(rainflow.extract_cycles(time_series), columns=df_columns)
+        cycles = list(rainflow.extract_cycles(time_series))
+        series = list(time_series)
+        if not cycles and len(series) == 2 and series[0] != series[1]:
+            # rainflow 3.2.0 reversals() yields the last point only after a
+            # third sample, so a two-point series lost its one excursion: a
+            # residual half cycle (#5913 follow-up).
+            first, last = float(series[0]), float(series[1])
+            cycles = [(abs(last - first), 0.5 * (first + last), 0.5, 0, 1)]
+        df = pd.DataFrame(cycles, columns=df_columns)
         dict = df.to_dict()
 
         logging.debug("Rainflow count from time series ... END")

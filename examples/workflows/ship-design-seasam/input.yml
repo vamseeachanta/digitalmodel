@@ -18,7 +18,7 @@ inputs:
           }
         - {
             label: "2-01",
-            file_name: examples/workflows/ship-design-seasam/seasam_test/MaxDraft/SigXX-Lower_P1.txt,
+            file_name: examples/workflows/ship-design-seasam/seasam_test/MaxDraft-matched/SigXX-Lower_P1.txt,
           }
         - {
             label: "2-02",
@@ -26,7 +26,7 @@ inputs:
           }
         - {
             label: "2-03",
-            file_name: examples/workflows/ship-design-seasam/seasam_test/MaxDraft/SigXX-Lower_P1.txt,
+            file_name: examples/workflows/ship-design-seasam/seasam_test/MaxDraft-matched/SigXX-Lower_P1.txt,
           }
         - {
             label: "2-04",
@@ -34,7 +34,7 @@ inputs:
           }
         - {
             label: "2-05",
-            file_name: examples/workflows/ship-design-seasam/seasam_test/MaxDraft/SigXX-Lower_P1.txt,
+            file_name: examples/workflows/ship-design-seasam/seasam_test/MaxDraft-matched/SigXX-Lower_P1.txt,
           }
     wave_fatigue: NULL
     locations:
@@ -47,15 +47,16 @@ inputs:
         settings:
           thickness: 15
           stress_method: mean # mean/max
-          # Unit of the SESAM Xtract stresses. Coordinates are in m (x = 301.9), so P1 is read as Pa (#785).
+          # Unit of the SESAM Xtract stresses. The files state no unit and the
+          # coordinates do not establish one; Pa is an assumption (see the README).
           stress_unit: Pa # Pa or MPa; required
           wave_damage: 0.5
           n_traces: 200
-          fatigue_curve: ABS 2018 D-Mod In Air
+          fatigue_curve: LEGACY-TEST archive D-Mod In Air
         data: All
 
-# Restored from history (#785). The S-N table is the legacy archive table; its
-# 'ABS 2018 D-Mod In Air' row has no source reference (see the README).
+# One legacy archive S-N row restored from history (#785), relabelled as a test
+# row; it is not a published curve (see the README).
 fatigue_data:
   csv: True
   io: examples/workflows/ship-design-seasam/fatigue_data.csv

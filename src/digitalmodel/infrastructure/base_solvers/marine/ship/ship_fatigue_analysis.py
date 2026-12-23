@@ -7,6 +7,7 @@ import numpy as np
 
 from assetutilities.common.utilities import add_cwd_to_filename
 from assetutilities.common.data import ReadData
+from digitalmodel.common.validate import non_negative
 from digitalmodel.infrastructure.base_solvers.fatigue.fatigue_analysis import (
     FatigueAnalysis,
 )
@@ -19,14 +20,23 @@ fatigue_analysis = FatigueAnalysis()
 #: in the model's own units, so the caller states the unit (#785).
 STRESS_UNIT_TO_MPA = {"Pa": 1.0e-6, "MPa": 1.0}
 
+#: Nodes of a 4-node shell element in the P1 Xtract export.
+_P1_NODES = (1, 2, 3, 4)
+_P1_COLUMNS = [f"P1({node})" for node in _P1_NODES]
+#: Columns that identify an element's material location in one state. A trace
+#: is formed only when they agree in every state (follow-up to #5913).
+_COORDINATE_COLUMNS = [f"{axis}-coord({node})" for node in _P1_NODES for axis in "XYZ"]
+_IDENTITY_COLUMNS = ["Superelement"] + _COORDINATE_COLUMNS
+
 
 def stress_scale_to_mpa(settings):
     """Return the factor that takes the element stresses in ``settings`` to MPa.
 
     ``settings`` is ``inputs.files.locations.element.settings``. Its
     ``stress_unit`` must be "Pa" or "MPa"; a missing or other unit raises,
-    because the S-N curve is in MPa and an unscaled Pa stress range gives a
-    damage about 10^18 times too large on an m = 3 branch.
+    because the S-N curve is in MPa. An unscaled Pa range is 10^6 times too
+    large: on one branch of slope m the damage is 10^(6m) times too large, and
+    the larger range may also fall on another branch.
     """
     unit = settings.get("stress_unit")
     if unit not in STRESS_UNIT_TO_MPA:
@@ -35,6 +45,41 @@ def stress_scale_to_mpa(settings):
             f"{sorted(STRESS_UNIT_TO_MPA)} (the S-N table is in MPa); got {unit!r}"
         )
     return STRESS_UNIT_TO_MPA[unit]
+
+
+def _xtract_numbers(df):
+    """Return ``df`` with "N/A" as NaN and each numeric column as float.
+
+    Done column by column in NumPy: ``DataFrame.replace`` on a column that is
+    N/A throughout warns about silent downcasting.
+    """
+    df = df.copy()
+    for column in df.columns:
+        raw = df[column].to_numpy(dtype=object)
+        values = np.where(raw == "N/A", np.nan, raw)
+        try:
+            df[column] = values.astype(float)
+        except (TypeError, ValueError):
+            df[column] = values
+    return df
+
+
+def _identity_problem(reference, label, identity):
+    """Why ``identity`` in state ``label`` is not the element of ``reference``, or None."""
+    ref_label, ref_identity = reference
+    if ref_identity.keys() != identity.keys():
+        return f"identity columns differ between states {ref_label} and {label}"
+    if ref_identity.get("Superelement") != identity.get("Superelement"):
+        return (
+            f"superelement differs between states {ref_label} "
+            f"({ref_identity.get('Superelement')}) and {label} ({identity.get('Superelement')})"
+        )
+    columns = [c for c in _COORDINATE_COLUMNS if c in identity]
+    ref_xyz = np.array([ref_identity[c] for c in columns], dtype=float)
+    xyz = np.array([identity[c] for c in columns], dtype=float)
+    if not np.array_equal(ref_xyz, xyz, equal_nan=True):
+        return f"nodal coordinates differ between states {ref_label} and {label}"
+    return None
 
 
 class ShipFatigueAnalysis:
@@ -95,11 +140,27 @@ class ShipFatigueAnalysis:
 
         settings = cfg["inputs"]["files"]["locations"]["element"]["settings"]
         fatigue_curve = settings["fatigue_curve"]
-        n_traces = settings["n_traces"]
+        # A repetition count multiplies the damage: refuse a negative,
+        # infinite, NaN or non-numeric count before any element is summed.
+        n_traces = non_negative(
+            "inputs.files.locations.element.settings.n_traces", settings["n_traces"]
+        )
         thickness = settings["thickness"]
         to_mpa = stress_scale_to_mpa(settings)
+        n_states = len(cfg["inputs"]["files"]["lcf"]["fatigue_states"])
+        if n_states < 2:
+            raise ValueError(
+                "inputs.files.lcf.fatigue_states needs at least two fatigue states "
+                f"to form a stress range; got {n_states}"
+            )
 
         for idx in range(0, len(stress_df)):
+            problem = stress_df.iloc[idx].get("identity_problem")
+            if isinstance(problem, str):
+                # No trace across different material locations (#5913 follow-up).
+                df.loc[idx, "lcf_damage"] = np.nan
+                df.loc[idx, "status"] = f"NOT_EVALUATED: {problem}"
+                continue
             s_trace = [float(s) * to_mpa for s in stress_df.iloc[idx]["stress_timetrace"]]
             # An element with no stress in any state (N/A in the Xtract file)
             # has no damage to report; it is not a zero damage (#785).
@@ -421,8 +482,11 @@ class ShipFatigueAnalysis:
         return df
 
     def get_stress_output_df_P1_fast(self, stress_output, cfg):
+        data = stress_output[0][None]
+        if data["status"] != "Pass":
+            raise ValueError(f"SESAM Xtract stresses could not be read: {data.get('error')}")
 
-        df = pd.DataFrame(stress_output[0][None]["element"])
+        df = pd.DataFrame(data["element"])
 
         return df
 
@@ -543,7 +607,7 @@ class ShipFatigueAnalysis:
                     f"   Could not get stress data for pair: {fatigue_state_set['basename']} due to error: {e}"
                 )
 
-                stress_data_by_set = {}
+                stress_data_by_set = {"error": str(e)}
                 status = "Fail"
 
             stress_data_by_set.update({"status": status})
@@ -569,6 +633,8 @@ class ShipFatigueAnalysis:
         for element_dict in element_data:
             element_output = {}
             stress_timetrace = []
+            reference = None
+            problem = None
             for label in labels:
                 df = fatigue_state_pair[label + "_df"]
 
@@ -576,9 +642,20 @@ class ShipFatigueAnalysis:
                     element_dict, df, label
                 )
                 stress_timetrace.append(stress_output["S"])
+                # The element number alone does not fix the material location:
+                # require one row per state with the same superelement and nodes.
+                if problem is not None:
+                    continue
+                if stress_output["rows"] != 1:
+                    problem = f"element has {stress_output['rows']} rows in state {label}"
+                elif reference is None:
+                    reference = (label, stress_output["identity"])
+                else:
+                    problem = _identity_problem(reference, label, stress_output["identity"])
 
             element_output.update({"stress_timetrace": stress_timetrace})
             element_output.update({"element": element_dict["element"]})
+            element_output.update({"identity_problem": problem})
             element_output_array.append(element_output)
 
         stress_data_output_by_pair.update({"element": element_output_array})
@@ -700,10 +777,18 @@ class ShipFatigueAnalysis:
         # )
 
         df_filter = df[df["Element"] == element_dict["element"]]
+        rows = len(df_filter)
+        identity_columns = [c for c in _IDENTITY_COLUMNS if c in df_filter.columns]
 
+        # Full precision: rounding here, in the input unit, before the scale to
+        # MPa turned 31.0132 MPa into 31 MPa (#5913 follow-up).
         stress_output = {
-            "S": round(float(df_filter["S"].mean()), 0),
+            "S": float(df_filter["S"].iloc[0]) if rows == 1 else np.nan,
             "Element": element_dict["element"],
+            "rows": rows,
+            "identity": (
+                {c: df_filter[c].iloc[0] for c in identity_columns} if rows == 1 else None
+            ),
         }
         stress_output.update({"element": element_dict.copy()})
 
@@ -764,36 +849,31 @@ class ShipFatigueAnalysis:
             f"      Transforming data for: {state_file['state_file']} ... START"
         )
 
-        df.replace("N/A", np.nan, inplace=True)
-        for column in df.columns:
-            try:
-                df[column] = df[column].astype(float)
-            except:
-                logging.debug(f"      Could not convert column {column} to float")
+        df = _xtract_numbers(df)
 
-        stress_nomenclature = "P1"
         stress_method = cfg["inputs"]["files"]["locations"]["element"]["settings"][
             "stress_method"
         ]
 
-        df_stress = df[
-            [
-                stress_nomenclature + "(1)",
-                stress_nomenclature + "(2)",
-                stress_nomenclature + "(3)",
-                stress_nomenclature + "(4)",
-            ]
-        ]
+        missing = [c for c in ["Element"] + _P1_COLUMNS if c not in df.columns]
+        if missing:
+            raise ValueError(
+                f"SESAM Xtract file {state_file['state_file']} lacks columns {missing}"
+            )
+        df_stress = df[_P1_COLUMNS]
+        # skipna=False: a node with N/A stress leaves the element without a
+        # four-node summary (NaN), not a summary of the other nodes. No
+        # rounding: it would act in the input unit, before the scale to MPa.
         if stress_method == "mean":
-            df["S"] = round(df_stress.mean(axis=1), 0)
+            df["S"] = df_stress.mean(axis=1, skipna=False)
         elif stress_method == "max":
-            df["S"] = round(df_stress.max(axis=1), 0)
+            df["S"] = df_stress.max(axis=1, skipna=False)
         elif stress_method == "min":
-            df["S"] = round(df_stress.min(axis=1), 0)
+            df["S"] = df_stress.min(axis=1, skipna=False)
         else:
             raise ValueError(f"Stress summary method NOT implemented: {stress_method}")
 
-        df = df[["Element", "S"]]
+        df = df[["Element", "S"] + [c for c in _IDENTITY_COLUMNS if c in df.columns]]
 
         logging.info(f"      Transforming data for: {state_file['state_file']} ... END")
 

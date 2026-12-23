@@ -17,43 +17,70 @@ range on the m = 3 branch). The test
 checks it against that hand calculation. Element 1488 has no P1 value (N/A) in
 either file and is reported `NOT_EVALUATED`, with no damage.
 
+## Element identity
+
+A trace is formed only when the element has one row in every state, with the
+same superelement and the same nodal coordinates. Otherwise the element is
+reported `NOT_EVALUATED` with the reason. The element number alone does not fix
+the material location.
+
+The two restored files do not pass this check. Element 1300 in
+`seasam_test/MinDraft` has nodes at Z = 17.3 to 18.25; in `seasam_test/MaxDraft`
+it has nodes at Z = 4.55342 to 4.95. The tests keep that pair as the mismatch
+case. The example input uses `seasam_test/MaxDraft-matched` instead: a
+constructed file holding the MaxDraft P1 values on the MinDraft geometry (its
+first line says so). It is test data, not a SESAM export.
+
 ## Provenance
 
-The files were restored from history (#785); the stress fixtures are byte for
-byte. Git blob ids:
+The stress fixtures were restored from history (#785), byte for byte. Git blob
+ids:
 
 | File | Blob |
 |---|---|
 | `seasam_test/MinDraft/SigXX-Lower_P1.txt` | `7b25e802f3bf90f5eff39e0d9e58df54473d91e7` |
 | `seasam_test/MaxDraft/SigXX-Lower_P1.txt` | `ce109f595a50a2764efb660d50af086bda740543` |
-| `fatigue_data.csv` | `19f34f54957221ce1d779ad725e904cfcf871941` |
+| `fatigue_data.csv` (source of the one row kept) | `19f34f54957221ce1d779ad725e904cfcf871941` |
 | `input.yml` (before the edits below) | `c75cbf47f24b59e8f563044161ee4da57f6c19d0` |
 
 Table: restored files and their blob ids.
 
-`fatigue_data.csv` is that blob less three titanium rows (172 to 174) whose
-source names are on the repository's public-name deny list; the workflow does not
-use them.
+`fatigue_data.csv` holds one row of that blob, the only row the workflow uses,
+relabelled `LEGACY-TEST archive D-Mod In Air` (archive label `ABS 2018 D-Mod In
+Air`). The other rows were unused and were dropped because their citations do
+not match their sources: for example 101 rows, 74 of them DnV and 25 BP, cite
+"Second Edition, Apr 1994", and a DnV 2010 row cites an April 2008 edition.
 
-`input.yml` changes: the fixture paths point here, `fatigue_data` names the
-restored table, and `stress_unit: Pa` is stated.
+`input.yml` changes: the fixture paths point here, the MaxDraft states use the
+matched file, `fatigue_data` names the one-row table, and `stress_unit: Pa` is
+stated.
 
 ## Units
 
-SESAM writes stresses in the model's units. The fixtures' coordinates are in m
-(x = 301.9), so P1 is read as Pa. The S-N table is in MPa. `stress_unit`
-(`Pa` or `MPa`) is required; without it the run stops. Before #785 the Pa values
-went to the MPa curve unscaled, which overstates damage by 10^18 on an m = 3
-branch.
+The S-N table is in MPa. The Xtract files state no stress unit, and the
+coordinates (for example X = 301.9) establish neither the length nor the force
+unit. `stress_unit: Pa` is therefore an assumption, not a reading of the files.
+`stress_unit` (`Pa` or `MPa`) is required; without it the run stops. Stresses
+keep full precision until they are in MPa, so the same stresses given in MPa
+give the same damage.
+
+Before #785 the workflow stopped before any damage (it called a missing method).
+Had the Pa values reached the MPa curve unscaled, the 6,726,050 range would fall
+on the m = 2.4 branch: 500 x 6726050^2.4 / 3.51e10 = 3.4697e8, a factor of
+about 3.47e15 over the scaled result.
 
 ## Limits
 
-- The S-N table is the legacy archive table. Its `ABS 2018 D-Mod In Air` row
-  carries no reference. Its constants (m = 2.4 below 10^4 cycles, then m = 3
-  with A = 1.5195e12 in MPa) are not established against an ABS document, so
-  the damage above is a check of the workflow, not a design value.
+- The S-N row is a legacy archive row, not a published curve. Its constants are
+  m = 2.4 with A = 3.51e10 up to 10^4 cycles, then m = 3 with A = 10^12.1817
+  (1.5195e12, MPa) with no further knee. Here N is about 5.0e9, so the row's
+  m = 3 tail applies; a curve whose slope changes at 10^7 cycles would give a
+  different damage. The damage above is a check of the workflow, not a design
+  value.
 - In the `fast_optimum` path the `thickness` and `wave_damage` settings are read
   but not applied: no thickness correction and no ABS combination with wave
   damage. The "combined" files hold LCF damage only.
+- A two-state trace (Min, Max) is one half cycle. Fewer than two states, or a
+  negative, NaN or infinite `n_traces`, stop the run.
 - Comparator class: closed-form hand calculation of the same Miner sum. No
   independent solver or measured result exists for these fixtures.
