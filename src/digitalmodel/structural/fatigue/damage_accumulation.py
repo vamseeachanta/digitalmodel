@@ -68,6 +68,31 @@ def _checked(cycles_df: pd.DataFrame) -> pd.DataFrame:
     return cycles_df
 
 
+def _cycle_frame(cycles: CycleData) -> pd.DataFrame:
+    """Cycle input as a checked DataFrame with ``range``, ``mean`` and ``count``.
+
+    A 1-D array holds one cycle per stress range; a 2-D array holds the
+    columns range, mean, count. A DataFrame shall carry ``range`` and
+    ``count``: a missing count is refused, not taken as one cycle per row,
+    so a histogram whose counts sit under another name keeps them (#5433 D2).
+    A missing ``mean`` is zero mean stress.
+    """
+    if isinstance(cycles, np.ndarray):
+        if cycles.ndim == 1:
+            df = pd.DataFrame({'range': cycles, 'mean': 0.0, 'count': 1.0})
+        else:
+            df = pd.DataFrame(cycles, columns=['range', 'mean', 'count'])
+    else:
+        df = cycles.copy()
+        missing = [c for c in ('range', 'count') if c not in df.columns]
+        if missing:
+            raise ValueError(
+                f"cycle data must contain column(s) {missing}; got {list(df.columns)}")
+        if 'mean' not in df.columns:
+            df['mean'] = 0.0
+    return _checked(df)
+
+
 def _allowable(sn_curve: SNCurveBase, stress_range: float) -> float:
     """Allowable cycles of one bin; refuse zero, negative or NaN (#5433 D2).
 
@@ -151,29 +176,7 @@ class LinearDamageAccumulation(DamageAccumulationBase):
         DamageResults
             Damage calculation results
         """
-        # Convert input to DataFrame if needed
-        if isinstance(cycles, np.ndarray):
-            if cycles.ndim == 1:
-                # Assume stress ranges only
-                df = pd.DataFrame({
-                    'range': cycles,
-                    'mean': np.zeros_like(cycles),
-                    'count': np.ones_like(cycles)
-                })
-            else:
-                df = pd.DataFrame(cycles, columns=['range', 'mean', 'count'])
-        else:
-            df = cycles.copy()
-
-        # Ensure required columns exist
-        if 'range' not in df.columns:
-            raise ValueError("Cycle data must contain 'range' column")
-        if 'mean' not in df.columns:
-            df['mean'] = 0.0
-        if 'count' not in df.columns:
-            df['count'] = 1.0
-
-        _checked(df)
+        df = _cycle_frame(cycles)
 
         # Apply mean stress correction if specified
         if self.mean_stress_correction and hasattr(sn_curve, 'material'):
@@ -326,12 +329,7 @@ class ModifiedMinersRule(LinearDamageAccumulation):
                         **kwargs) -> DamageResults:
         """Calculate damage using modified Miner's rule"""
         # Convert to DataFrame
-        if isinstance(cycles, np.ndarray):
-            df = pd.DataFrame(cycles, columns=['range', 'mean', 'count'])
-        else:
-            df = cycles.copy()
-
-        _checked(df)
+        df = _cycle_frame(cycles)
 
         # Sort by stress range if sequence sensitive
         if self.sequence_sensitive:
@@ -418,12 +416,7 @@ class NonlinearDamageAccumulation(DamageAccumulationBase):
                         sn_curve: SNCurveBase,
                         **kwargs) -> DamageResults:
         """Calculate nonlinear cumulative damage"""
-        if isinstance(cycles, np.ndarray):
-            df = pd.DataFrame(cycles, columns=['range', 'mean', 'count'])
-        else:
-            df = cycles.copy()
-
-        _checked(df)
+        df = _cycle_frame(cycles)
 
         if self.model == 'marco_starkey':
             return self._marco_starkey_damage(df, sn_curve)
