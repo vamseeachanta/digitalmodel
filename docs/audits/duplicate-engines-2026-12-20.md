@@ -195,3 +195,14 @@ Table 7. Differences in the six new groups that come from a different standard, 
 | Heat transfer | pipe cooldown | not established | No cooldown implementation exists in src/. | Still open: src/ still has no cooldown implementation. |
 
 Table 8. Findings left open in the six new groups, with the reason and the evidence still missing.
+
+## Fatigue thickness correction (#5433, family D3 of #4949)
+
+| Member | Exponent default | Below 25 mm | Result on main before 22 Dec 2026 |
+|---|---|---|---|
+| `fatigue.damage.thickness_correction` | 0.25 | no credit | agrees |
+| `ansys.fatigue_postprocessor.calculate_thickness_correction` | 0.20 (or the config exponent) | no credit | agrees |
+| `subsea.pipeline.free_span._bilinear_sn.get_sn_curve` | DNV class exponent | no credit | agrees |
+| `structural.fatigue.sn_curves.ThicknessCorrection.apply_thickness_effect` | DNV class exponent, else 0.25 | credit for non-DNV curves | 10 mm, k 0.25: life x1.99 (unsafe); now no credit |
+
+Table 9. The four thickness-correction members, run on 50 thicknesses from 5 mm to 100 mm with k 0.20 and 0.25. With the same exponent all four now give a stress factor of max((t/25)^k, 1), the DNV-RP-C203 (October 2011) Sec. 2.4.3 form. The exponent defaults differ, and each member states its own default. No committed example uses a non-DNV curve below 25 mm, so no published number changes. Test: `tests/structural/test_duplicate_engines_fatigue_spectra.py::test_thickness_correction_members_give_the_same_stress_factor`.
