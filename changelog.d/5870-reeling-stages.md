@@ -1,0 +1,1 @@
+- Reel-lay: reeling cycle by stage (reel on, reel off, aligner, straightener) with bilinear kinematic hardening, closed-form Masing memory route and fibre-model cross-check, per-stage outer-fibre and accumulated plastic strain against caller-supplied code thresholds, and the zero-residual straightener setting, fourth slice of #5870.
