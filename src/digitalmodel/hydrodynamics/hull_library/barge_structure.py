@@ -67,7 +67,16 @@ ASSUMPTIONS = {
                         "side above the base, so the lowest side strake is covered).",
     "deck_cargo": "3-2-3/1.5: deck plating not less than 3-2-3/1.1.4 with h = p/7.07, p the deck load of "
                   "5-1-1/3.3 (given, or 10.05 T Cb); corrected by 3-2-3/19.1 like 1.1.2(a).",
-    "web_depth": "Web frames take the shallowest depth meeting 3-2-4/3.9 that reaches the modulus, then the "
+    "sheer_strake": "3-2-2/3.3: the sheer strake is not thinner than the required midship deck plating "
+                    "(3-2-3/1.1.2, 1.5, 19.1); the side is one thickness, so the whole side carries it "
+                    "(conservative; no separate strake width).",
+    "deck_ends": "3-2-3/1.7: 0.01 mm per mm of longitudinal spacing beyond 0.1L and 0.03L + 0.0036s + 2.8 mm "
+                 "forward of 0.05L, ordinary steel, applied to the whole deck (conservative; ends not taken "
+                 "off separately).",
+    "girder_section": "Midship inertia: bottom and deck longitudinals as web and flange rectangles measured "
+                      "inward from the plate lines at 0 and D; side and longitudinal-bulkhead rows as point "
+                      "areas; unrounded section areas (rounded only for output).",
+    "web_depth":"Web frames take the shallowest depth meeting 3-2-4/3.9 that reaches the modulus, then the "
                  "lightest flange at that depth (depth preferred to weight; a deeper web can be lighter).",
     "effective_plate": "Attached plating width equal to the stiffener spacing for longitudinals and "
                        "min(frame spacing, 0.33 x span) for web frames (3-1-2/13.1).",
@@ -246,20 +255,27 @@ def plate_thicknesses(inp: BargeInput):
     # 3-2-3/1.5 cargo on deck: not less than 3-2-3/1.1.4 with h = p/7.07, at least 5.0 mm.
     deck_c = max(0.00395 * s * math.sqrt(deck_load_kpa(inp) / 7.07) + 1.5, 5.0)
     # 3-2-3/19.1: (a) and 1.1.4 corrected with Q; (b) with 0.92/sqrt(Q), not less than 1.0.
-    deck = max(_hts_plate(deck_a, q), _hts_plate(deck_c, q), _hts_plate(deck_b, max(0.92 / math.sqrt(q), 1.0)))
+    deck_mid = max(_hts_plate(deck_a, q), _hts_plate(deck_c, q), _hts_plate(deck_b, max(0.92 / math.sqrt(q), 1.0)))
+    # 3-2-3/1.7 at the ends, ordinary steel (not reduced for grade): 0.01 mm per mm of spacing beyond 0.1L,
+    # and 0.03L + 0.0036s + 2.8 on the exposed deck forward of 0.05L. One deck thickness is taken off, so
+    # the larger value is applied to the whole deck (conservative).
+    deck_end = max(0.01 * s, 0.03 * L + 0.0036 * s + 2.8)
     # Watertight bulkhead plating, 3-2-6/5.1, k = 1 (a > 2), h = depth; c = 290, collision c = 254.
     q_bhd = 235.0 / yield_for_bulkheads(grade)
     head = s * math.sqrt(q_bhd * inp.depth_m)
     minimum = max(6.0, s / 200 + 2.5)
     plates = {
         "bottom": _round_up(max(_hts_plate(bottom, q), tank)),
-        "side": _round_up(max(_hts_plate(side, q, side=True), tank)),
-        "deck": _round_up(deck),
+        # 3-2-2/3.3: the sheer strake is not thinner than the required deck stringer (the midship deck
+        # requirement above); the side is taken off at one thickness, so the whole side carries it.
+        "side": _round_up(max(_hts_plate(side, q, side=True), tank, deck_mid)),
+        "deck": _round_up(max(deck_mid, deck_end)),
         "bulkhead": _round_up(max(head / 290 + 1.5, minimum)),
         "collision_bulkhead": _round_up(max(head / 254 + 1.5, minimum)),
     }
-    clauses = {"bottom": "3-2-2/1, 3.5.1, 5.1, 13.3; 3-2-7/3.1", "side": "3-2-2/1, 3.1, 5.1, 13.5; 3-2-7/3.1",
-               "deck": "3-2-3/1.1.2(a)(b), 1.1.4, 1.5, 19.1", "bulkhead": "3-2-6/5.1 (c = 290)",
+    clauses = {"bottom": "3-2-2/1, 3.5.1, 5.1, 13.3; 3-2-7/3.1",
+               "side": "3-2-2/1, 3.1, 3.3 (sheer strake), 5.1, 13.5; 3-2-7/3.1",
+               "deck": "3-2-3/1.1.2(a)(b), 1.1.4, 1.5, 1.7 (ends), 19.1", "bulkhead": "3-2-6/5.1 (c = 290)",
                "collision_bulkhead": "3-2-6/3.1, 5.1 (c = 254)"}
     return plates, clauses
 
@@ -279,6 +295,28 @@ def angle_with_plate(web, flange, thick, plate_width, plate_t):
              (flange, thick, plate_t + web - thick)]
     _, sm = _section_props(parts)
     return (web * thick + (flange - thick) * thick) / 100, sm
+
+
+def angle_rectangles(web, flange, thick):
+    """Web (t x (H - t)) and flange (F x t) of an angle: [(area mm2, centroid from the foot mm, own I mm4)]."""
+    h = web - thick
+    return [(thick * h, h / 2, thick * h ** 3 / 12),
+            (flange * thick, h + thick / 2, flange * thick ** 3 / 12)]
+
+
+def section_area_cm2(geometry_entry):
+    """Unrounded area (cm2) of a member from its geometry; ``Member.area_cm2`` is rounded for display."""
+    kind, dims, _, _ = geometry_entry
+    if kind == "angle":
+        return sum(a for a, _, _ in angle_rectangles(*dims)) / 100
+    depth, tw, flange, tf = dims
+    return (depth * tw + flange * tf) / 100
+
+
+def angle_centroid_m(dims):
+    """Height (m) of an angle's centroid above its foot (the plate line)."""
+    rects = angle_rectangles(*dims)
+    return sum(a * z for a, z, _ in rects) / sum(a for a, _, _ in rects) / 1000
 
 
 def tee_with_plate(web, tw, flange, tf, plate_width, plate_t):
@@ -434,10 +472,13 @@ def _counts(inp: BargeInput):
     return n_bottom, n_deck, n_side, n_lbhd_stiff, n_tbhd, n_rings
 
 
-def hull_girder(inp: BargeInput, plates, members, counts):
+def hull_girder(inp: BargeInput, plates, geometry, counts):
     """Midship section modulus against SMR = C1 C2 L^2 B (Cb + 0.7), 3-2-1/3.1 and 11.3 (K = 1).
 
     L is the rule length (3-1-1/3) and Cb the box block coefficient on it (3-1-1/31).
+    ``geometry`` is the third value returned by ``framing``; areas are unrounded. Bottom and deck
+    longitudinals enter as their web and flange rectangles measured inward from the plate lines at
+    0 and D (own inertia included); side and bulkhead rows are point areas.
     """
     L, B, D = inp.rule_length_m, inp.beam_m, inp.depth_m
     cb = inp.block_coefficient
@@ -453,15 +494,16 @@ def hull_girder(inp: BargeInput, plates, members, counts):
     smr = smr_31 * GRADES[inp.grade]["Q"]  # 3-2-1/11.3
     # Elements: (area m2, z m, own inertia m4)
     t = {k: v / 1000 for k, v in plates.items()}
-    a = lambda name: members[name].area_cm2 / 1e4  # noqa: E731
+    a = lambda name: section_area_cm2(geometry[name]) / 1e4  # noqa: E731
     elems = [
-        (B * t["bottom"], 0.0, 0.0),
-        (B * t["deck"], D, 0.0),
+        (B * t["bottom"], 0.0, B * t["bottom"] ** 3 / 12),
+        (B * t["deck"], D, B * t["deck"] ** 3 / 12),
         (2 * D * t["side"], D / 2, 2 * t["side"] * D ** 3 / 12),
         (inp.n_long_bulkheads * D * t["bulkhead"], D / 2, inp.n_long_bulkheads * t["bulkhead"] * D ** 3 / 12),
-        (n_bottom * a("bottom_longitudinal"), 0.08, 0.0),
-        (n_deck * a("deck_longitudinal"), D - 0.08, 0.0),
     ]
+    for name, n, base, sign in (("bottom_longitudinal", n_bottom, 0.0, 1), ("deck_longitudinal", n_deck, D, -1)):
+        for area_mm2, z_mm, own_mm4 in angle_rectangles(*geometry[name][1]):
+            elems.append((n * area_mm2 / 1e6, base + sign * z_mm / 1000, n * own_mm4 / 1e12))
     # Side longitudinals and bulkhead stiffeners as discrete rows at j D / (n + 1), 3-2-1/3.3.
     elems += [(2 * a("side_longitudinal"), j * D / (n_side + 1), 0.0) for j in range(1, n_side + 1)]
     if n_lb:
@@ -499,14 +541,14 @@ def estimate(inp: BargeInput) -> StructureEstimate:
     k = 1.0
     for _ in range(20):
         members, h_deck, geometry = framing(inp, plates, k)
-        girder = hull_girder(inp, plates, members, counts)
+        girder = hull_girder(inp, plates, geometry, counts)
         # Hull girder short of SMR (3-2-1/3.1) or of I (3-2-1/5): thicken deck and bottom in 0.5 mm
         # steps (3-2-2/1). Both unrounded ratios are compared so that a 0.05 % shortfall is not
         # rounded away and the loop does not stop on the modulus while the inertia is short.
         while max(girder["utilisation_exact"], girder["inertia_utilisation_exact"]) > 1.0:
             plates["deck"] += 0.5
             plates["bottom"] += 0.5
-            girder = hull_girder(inp, plates, members, counts)
+            girder = hull_girder(inp, plates, geometry, counts)
         refresh_moduli(members, geometry, plates)
         # 5-1-1/3.1: c depends on k of the final section; recheck the deck longitudinal (unrounded)
         # and resize it with the girder until both hold.
@@ -522,21 +564,23 @@ def estimate(inp: BargeInput) -> StructureEstimate:
         raise ValueError("deck longitudinals and hull girder did not converge in 20 passes")
     n_bottom, n_deck, n_side, n_lbhd_stiff, n_tbhd, n_rings = counts
     rho = STEEL_DENSITY_T_M3
-    a = lambda name: members[name].area_cm2 / 1e4  # noqa: E731
+    a = lambda name: section_area_cm2(geometry[name]) / 1e4 if name in geometry else 0.0  # noqa: E731
     t = {k: v / 1000 for k, v in plates.items()}
+    z_bottom = angle_centroid_m(geometry["bottom_longitudinal"][1])
+    z_deck = D - angle_centroid_m(geometry["deck_longitudinal"][1])
     # (weight t, vertical centre above base m)
     items = {
         "bottom_plating": (L * B * t["bottom"] * rho, 0.0),
         "deck_plating": (L * B * t["deck"] * rho, D),
         "side_plating": (2 * L * D * t["side"] * rho, D / 2),
         "longitudinal_bulkheads": (inp.n_long_bulkheads * L * D * t["bulkhead"] * rho, D / 2),
-        "bottom_longitudinals": (n_bottom * L * a("bottom_longitudinal") * rho, 0.08),
-        "deck_longitudinals": (n_deck * L * a("deck_longitudinal") * rho, D - 0.08),
+        "bottom_longitudinals": (n_bottom * L * a("bottom_longitudinal") * rho, z_bottom),
+        "deck_longitudinals": (n_deck * L * a("deck_longitudinal") * rho, z_deck),
         "side_longitudinals": (2 * n_side * L * a("side_longitudinal") * rho, D / 2),
         "long_bulkhead_stiffeners": (inp.n_long_bulkheads * n_lbhd_stiff * L * a("bulkhead_stiffener") * rho, D / 2),
         "web_frames": _web_ring(n_rings, B, D, a("bottom_transverse"), a("deck_transverse"),
                                 a("side_transverse"),
-                                inp.n_long_bulkheads * (a("long_bulkhead_web") if inp.n_long_bulkheads else 0.0)),
+                                inp.n_long_bulkheads * a("long_bulkhead_web")),
         # Ordinary internal bulkheads, then the two end plates at side-shell thickness (assumed);
         # one vertical stiffener per bottom longitudinal on each.
         "transverse_bulkheads": (((n_tbhd - 3) * (B * D * t["bulkhead"]) + 2 * B * D * t["side"]
