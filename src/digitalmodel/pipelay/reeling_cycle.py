@@ -14,9 +14,11 @@ Two independent routes
    ``kappa * y`` (a parallel set of elastic-perfectly-plastic elements): after
    a reversal at ``(kappa_p, M_p)`` the curve is
    ``M(kappa) = M_p + 2 * M_mono((kappa - kappa_p) / 2)``, with ``M_mono`` the
-   monotonic curve (``epp_moment``). The section re-yields after a curvature
-   change of ``2 kappa_y``: the Bauschinger effect seen at section level,
-   although each fibre has no hardening.
+   monotonic curve (``epp_moment``), for ``|kappa| <= |kappa_p|``. Beyond
+   that range the section is back on the monotonic curve. The section
+   re-yields after a curvature
+   change of ``2 kappa_y``. This is a section-level effect only: each fibre
+   keeps fixed yield limits, so no material Bauschinger effect is modelled.
 
 ``straightener_curvature_for_zero_residual`` uses route 2; the tests check it
 with route 1. Ovalisation, axial force, pressure and hardening are not
@@ -112,9 +114,19 @@ class FibreSection:
 def masing_reverse_moment(
     section: TubeSection, peak_curvature: float, curvature: float
 ) -> float:
-    """Moment (N m) after a reversal at ``peak_curvature`` from a virgin state."""
+    """Moment (N m) after a reversal at ``peak_curvature`` from a virgin state.
+
+    The doubled (Masing) branch ``M_p + 2 M_mono((k - k_p) / 2)`` holds for
+    ``|k| <= |k_p|``. At ``k = -k_p`` every EPP fibre is back at its virgin
+    stress for that curvature, and beyond either end (``|k| > |k_p|``) the
+    section follows the monotonic curve ``epp_moment(section, k)``, so the
+    moment never exceeds the fully plastic moment (MCEER-15-0002, sec.
+    2.1.2.2, rules 2-3; checked by ``FibreSection``).
+    """
     kp = _finite("peak_curvature", peak_curvature)
     k = _finite("curvature", curvature)
+    if abs(k) >= abs(kp):
+        return epp_moment(section, k)
     return epp_moment(section, kp) + 2.0 * epp_moment(section, (k - kp) / 2.0)
 
 

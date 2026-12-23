@@ -52,8 +52,12 @@ curvature history. `FibreSection` keeps the plastic strain of each fibre, so
 reverse bending, release and re-bending follow from the stored state.
 `masing_reverse_moment` gives the reverse curve in closed form, and
 `straightener_curvature_for_zero_residual` uses it to find the reverse bend
-that leaves the pipe straight. At section level the reverse curve re-yields
-after a curvature change of 2 kappa_y, although each fibre has no hardening.
+that leaves the pipe straight. The doubled (Masing) branch holds between the
+peak and the opposite peak (`|kappa| <= |kappa_p|`); beyond either end the
+section is back on the monotonic curve, so the moment never exceeds `M_p`.
+At section level the reverse curve re-yields after a curvature change of
+2 kappa_y. Each fibre keeps fixed yield limits, so no material Bauschinger
+effect is modelled.
 
 Same illustrative tube, reel curvature 0.125 1/m:
 

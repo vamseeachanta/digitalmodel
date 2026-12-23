@@ -48,7 +48,7 @@ class TestFibreMonotonic:
     def test_outer_fibre_plastic_strain_by_hand(self):
         sec = _sec()
         row = FibreSection(sec).bend_to(KR)
-        # 0.125 * 0.13655 - 450/207000 = 0.0170688 - 0.0021739 = 0.0148948
+        # 0.125 * 0.13655 - 450/207000 = 0.01706875 - 0.00217391 = 0.01489484
         assert row["outer_fibre_plastic_strain"] == pytest.approx(0.0148948, abs=1e-7)
         assert row["outer_fibre_accumulated_plastic_strain"] == pytest.approx(
             KR * D / 2 - SY / E, rel=1e-12
@@ -87,6 +87,42 @@ class TestReverseBending:
         assert row["moment_nm"] == pytest.approx(
             masing_reverse_moment(sec, KR, ks), abs=2e-4 * sec.plastic_moment_nm
         )
+
+    @pytest.mark.parametrize("sign", [1.0, -1.0])
+    @pytest.mark.parametrize(
+        "kp_ratio, k_ratio",
+        [
+            (1.5, -5.0),  # review case: reversal runs past -kp
+            (7.85, -8.5),  # near the reel peak, reversal past -kp
+            (1.5, 4.0),  # no reversal: loading continues past the peak
+            (0.5, -3.0),  # elastic peak, plastic reverse bend
+            (0.0, -2.5),  # virgin section
+        ],
+    )
+    def test_reverse_curve_returns_to_backbone(self, sign, kp_ratio, k_ratio):
+        # Outside |k| <= |kp| the EPP fibres are in their virgin state for k,
+        # so the moment is the monotonic curve and never exceeds M_p.
+        sec = _sec()
+        ky = sec.yield_curvature_1_per_m
+        kp, k = sign * kp_ratio * ky, sign * k_ratio * ky
+        m = masing_reverse_moment(sec, kp, k)
+        ref = FibreSection(sec).history([kp, k])[-1]["moment_nm"]
+        assert abs(m) <= sec.plastic_moment_nm
+        assert m == pytest.approx(epp_moment(sec, k), rel=1e-12)
+        assert m == pytest.approx(ref, abs=2e-4 * sec.plastic_moment_nm)
+
+    def test_reverse_curve_continuous_at_opposite_peak(self):
+        sec = _sec()
+        kp = 1.5 * sec.yield_curvature_1_per_m
+        inside = masing_reverse_moment(sec, kp, -kp * (1 - 1e-9))
+        assert inside == pytest.approx(epp_moment(sec, -kp), rel=1e-6)
+
+    def test_reverse_curve_accepts_numpy_scalars(self):
+        sec = _sec()
+        ky = sec.yield_curvature_1_per_m
+        m = masing_reverse_moment(sec, np.float32(1.5 * ky), np.int32(-1))
+        assert isinstance(m, float)
+        assert m == pytest.approx(epp_moment(sec, -1.0), rel=1e-12)
 
     def test_accumulated_strain_after_reverse_bend_by_hand(self):
         sec = _sec()
