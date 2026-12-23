@@ -646,6 +646,34 @@ def test_load_criteria_rejects_a_repeated_mapping_key(tmp_path, case):
         ds.load_criteria(path)
 
 
+# --- Review round 4 -------------------------------------------------------
+_MERGED_LIMITS = {
+    # The second reader's two cases: PyYAML folded each into limit 0.06 and the fail became a pass.
+    "repeat inside one merge": "<<: {limit: 0.05, limit: 0.06}",
+    "two merge keys": "<<: {limit: 0.05}\n    <<: {limit: 0.06}",
+    # A merge with no repeat is rejected too: the file needs no merges.
+    "single merge": "<<: {limit: 0.05}",
+}
+
+
+@pytest.mark.parametrize("case", sorted(_MERGED_LIMITS))
+def test_load_criteria_rejects_a_merge_key(tmp_path, case):
+    """Round 4 point 1: a ``<<`` merge hid a second damping limit from the repeated-key check."""
+    path = _criteria_copy(tmp_path, _DAMPING_LIMIT,
+                          _DAMPING_LIMIT.replace("limit: 0.05", _MERGED_LIMITS[case]))
+    with pytest.raises(ValueError, match="merge key"):
+        ds.load_criteria(path)
+
+
+def test_load_criteria_rejects_a_merge_through_an_alias(tmp_path):
+    """An anchored mapping merged by alias is rejected the same way."""
+    path = _criteria_copy(tmp_path, _DAMPING_LIMIT,
+                          _DAMPING_LIMIT.replace("limit: 0.05", "limit: 0.05\n    extra: &lim {limit: 0.06}")
+                          + "  - id: spare\n    <<: *lim\n")
+    with pytest.raises(ValueError, match="merge key"):
+        ds.load_criteria(path)
+
+
 def test_committed_damping_fail_needs_the_five_percent_limit():
     """5.00793 % exceeds 5 % and falls below 6 %: only the committed 5 % limit fails it."""
     pair = [_load("analytical"), _load("capytaine_fine")]

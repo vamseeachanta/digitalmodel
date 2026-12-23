@@ -35,7 +35,7 @@ band a finite non-negative real number (bool excluded), and the
 mesh-convergence ``applies_to`` naming exactly the four dynamic quantities,
 else ValueError. ``criteria=None`` reads the default file; any other value,
 ``{}`` included, is checked as given. :func:`load_criteria` also rejects a
-mapping key repeated anywhere in the file.
+mapping key repeated anywhere in the file, and any ``<<`` merge key.
 
 This scorer is the N-program, criteria-file companion of
 :mod:`cross_solver_acceptance`, which grades one pair by physics tier.
@@ -82,14 +82,20 @@ _RESULT_KEYS = frozenset(("solver", "version", "mesh", "periods_s", "headings_de
 # Criteria and schema
 # ---------------------------------------------------------------------------
 class _UniqueKeyLoader(yaml.SafeLoader):
-    """Safe loader that rejects a repeated mapping key (YAML 1.2.2, 3.2.1.1); PyYAML keeps the last."""
+    """Safe loader that rejects a repeated mapping key (YAML 1.2.2, 3.2.1.1); PyYAML keeps the last.
+
+    It also rejects the ``<<`` merge key: PyYAML folds merged mappings into the
+    parent before this check could see them, and keeps the last of repeated
+    keys there too. The criteria file needs no merges.
+    """
 
 
 def _construct_unique_mapping(loader: _UniqueKeyLoader, node: yaml.MappingNode, deep: bool = False):
     seen = set()
     for key_node, _ in node.value:
         if key_node.tag == "tag:yaml.org,2002:merge":
-            continue
+            raise ValueError(f"criteria file uses a '<<' merge key (line {key_node.start_mark.line + 1}); "
+                             "write each key out once")
         key = loader.construct_object(key_node, deep=deep)
         try:
             repeated = key in seen
