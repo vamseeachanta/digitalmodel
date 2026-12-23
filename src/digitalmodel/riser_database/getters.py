@@ -142,8 +142,8 @@ def get_riser_dff(
     The DFF depends on the safety class: Low 3.0, Normal 6.0, High 10.0. With
     no ``safety_class`` the High-class value 10.0 is returned and the citation
     note says so (#2742 item 3). ``override`` wins when provided
-    (user-override-wins defense); it must be a positive finite number, and the
-    citation note then records both the override and the class value.
+    (user-override-wins defense); it must be a positive finite number. The
+    override is the returned ``value``; the citation note records the class value.
     """
     if safety_class is None:
         key = "high"
