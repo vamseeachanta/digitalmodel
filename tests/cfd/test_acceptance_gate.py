@@ -458,3 +458,114 @@ def test_a_fully_missing_column_in_the_case_fails_without_crashing():
 def test_a_baseline_tolerance_must_be_finite_and_nonnegative(tol):
     r = ag.baseline_check(10.0, 10.0, tolerance_pct=tol, baseline_kind=ag.STRONG_BASELINE)
     assert r["status"] == "fail"
+
+
+# --------------------------------------------------------------------------- review round 2 (second reader, 23 Dec)
+
+def test_a_numpy_string_cannot_link_two_meshes_to_one_run():
+    # Point 1: np.str_("fine") == "fine" but its repr differs, so a repr count saw three distinct runs.
+    np = pytest.importorskip("numpy")
+    runs, grid, _, _ = _fixture()
+    links = ["fine", np.str_("fine"), "coarse"]
+    rec = _gate(runs=[runs[0], runs[2]], grid={"q": dict(grid, runs=links)})
+    assert rec["verdict"] == "rejected"
+    assert rec["validated"] is False
+    assert "distinct" in rec["checks"]["grid"]["quantities"]["q"]["reason"]
+    # The same defect on any NumPy version (1.x prints np.str_ like str): a str subclass with its own repr.
+    class Name(str):
+        def __repr__(self):
+            return f"Name({str.__repr__(self)})"
+    rec = _gate(runs=[runs[0], runs[2]], grid={"q": dict(grid, runs=["fine", Name("fine"), "coarse"])})
+    assert rec["verdict"] == "rejected"
+    assert "distinct" in rec["checks"]["grid"]["quantities"]["q"]["reason"]
+    # The same names given as NumPy strings, or as a NumPy array, are a valid link.
+    np_links = [np.str_(n) for n in ("fine", "medium", "coarse")]
+    assert _gate(grid={"q": dict(grid, runs=np_links)})["verdict"] == "accepted"
+    assert _gate(grid={"q": dict(grid, runs=np.array(["fine", "medium", "coarse"]))})["verdict"] == "accepted"
+    # A non-string name fails before the count, whatever the other names are.
+    for bad in (["fine", None, "coarse"], ["fine", 1, "coarse"], ["fine", "", "coarse"]):
+        assert _gate(grid={"q": dict(grid, runs=bad)})["verdict"] == "rejected"
+
+
+def test_a_mix_of_experiment_and_benchmark_comparisons_is_rejected():
+    # Point 2: q against an experiment, z against a numerical benchmark. Both differences are zero:
+    # q: E = 10 - 10 = 0; z: h = 1, 2, 4 and f = 20, 22, 30 give differences 2 and 8, p = 2, E = 20 - 20 = 0.
+    _, grid, val, _ = _fixture()
+    rec = _gate(grid={"q": grid, "z": dict(grid, f=[20, 22, 30])},
+                validation={"q": val, "z": dict(val, D=20, reference_kind=ag.NUMERICAL_BENCHMARK)})
+    assert rec["verdict"] == "rejected"
+    assert rec["validated"] is False
+    v = rec["checks"]["validation"]
+    assert v["status"] == "fail"
+    assert "no experimental evidence" not in v["reason"]
+    assert "experiment for q" in v["reason"] and "numerical benchmark for z" in v["reason"]
+    assert v["quantities"]["q"]["status"] == "pass" and v["quantities"]["q"]["E"] == 0
+    assert v["quantities"]["z"]["status"] == ag.VERIFIED and v["quantities"]["z"]["E"] == 0
+    # Benchmark-only cases stay verified, experiment-only cases stay accepted.
+    only_bench = _gate(grid={"q": grid, "z": dict(grid, f=[20, 22, 30])},
+                       validation={"q": dict(val, reference_kind=ag.NUMERICAL_BENCHMARK),
+                                   "z": dict(val, D=20, reference_kind=ag.NUMERICAL_BENCHMARK)})
+    assert only_bench["verdict"] == "verified"
+    only_exp = _gate(grid={"q": grid, "z": dict(grid, f=[20, 22, 30])}, validation={"q": val, "z": dict(val, D=20)})
+    assert only_exp["verdict"] == "accepted", only_exp["reasons"]
+
+
+def test_a_missing_query_and_an_empty_point_are_not_the_same_point():
+    # Point 3: no query, point {} and a guard with no trained input all used to pass vacuously.
+    _, _, _, sur = _fixture()
+    no_query = dict(sur)
+    del no_query["query"]
+    rec = _gate(point={}, surrogate=dict(no_query, guard=ag.RangeGuard("q", {})))
+    assert rec["verdict"] == "rejected"
+    assert rec["checks"]["range_guard"]["status"] in ("withheld", "fail")
+    assert "error_pct" not in rec["checks"]["range_guard"]["baseline"]
+    # Each gap alone also stops the comparison.
+    assert _gate(surrogate=no_query)["checks"]["range_guard"]["status"] == "withheld"
+    assert _gate(surrogate=dict(sur, query={}))["checks"]["range_guard"]["status"] == "withheld"
+    assert _gate(surrogate=dict(sur, query=None))["checks"]["range_guard"]["status"] == "withheld"
+    assert _gate(point={})["verdict"] == "accepted"  # no surrogate: the point is not needed
+    assert _gate(surrogate=sur, point={})["checks"]["range_guard"]["status"] == "withheld"
+    assert _gate(surrogate=dict(sur, guard=ag.RangeGuard("q", {})))["checks"]["range_guard"]["status"] == "withheld"
+    # The public guard does not pass an empty training range or an empty or missing query either.
+    assert ag.RangeGuard("q", {}).check({})["status"] == "fail"
+    assert ag.RangeGuard("q", {"x": (1, 1)}).check({})["status"] == "fail"
+    assert ag.RangeGuard("q", {"x": (1, 1)}).check(None)["status"] == "fail"
+    assert ag.RangeGuard("q", {"x": (math.nan, 2)}).check({"x": 1})["status"] == "fail"
+
+
+@pytest.mark.parametrize("limit", [math.nan, math.inf, -1.0, None, "0.5"])
+def test_a_balance_limit_must_be_finite_and_nonnegative(limit):
+    # Point 4: 100 (0 - 100) / 100 = -100 %, and abs(-100) > nan is False, so a NaN limit passed it.
+    limits = {"x": ag.BalanceLimit("energy", limit, "test")}
+    r = ag.balance_check("x", 100, 0, limits=limits)
+    assert r["status"] == "fail"
+    assert "limit" in r["reason"]
+    assert ag.balance_check("x", 100, 100, limits=limits)["status"] == "fail"  # even a closed balance
+
+
+def test_a_balance_limit_that_is_not_a_balance_limit_fails():
+    assert ag.balance_check("x", 100, 100, limits={"x": 0.5})["status"] == "fail"
+    assert ag.balance_check("x", 100, 100, limits={"x": ag.BalanceLimit("energy", 0, "test")})["status"] == "pass"
+
+
+def test_every_record_serialises_with_numpy_inputs():
+    np = pytest.importorskip("numpy")
+    i32 = np.int32
+    for rec in (ag.balance_check("natural_convection_cavity", i32(100), i32(100), recorded_pct=np.float32(0)),
+                ag.grid_check(np.array([1, 2, 4], dtype=np.int32), np.array([10, 11, 15], dtype=np.int32),
+                              formal_order=i32(2)),
+                ag.validation_check(i32(10), i32(10), np.float32(0.5), i32(0), i32(0), k=i32(2), required_abs=i32(3),
+                                    reference_kind=np.str_("experiment")),
+                ag.baseline_check(i32(10), i32(10), i32(1), ag.STRONG_BASELINE),
+                ag.RangeGuard("q", {"x": (i32(1), i32(2))}).check({"x": i32(1)})):
+        json.dumps(rec, allow_nan=False)
+    runs = [dict(name=np.str_(n), inflow=i32(100), outflow=i32(100)) for n in ("fine", "medium", "coarse")]
+    grid = dict(h=np.array([1, 2, 4], dtype=np.int32), f=np.array([10, 11, 15], dtype=np.int32),
+                runs=np.array(["fine", "medium", "coarse"]))
+    sur = dict(guard=ag.RangeGuard("q", {"x": (i32(1), i32(1))}), query={"x": i32(1)}, value=i32(10), quantity="q",
+               tolerance_pct=i32(1), baseline_kind=ag.STRONG_BASELINE)
+    rec = ag.gate("x=1", "natural_convection_cavity", runs, grid={"q": grid},
+                  validation={"q": dict(D=i32(10), u_input=i32(0), u_D=i32(0), reference_kind="experiment")},
+                  surrogate=sur, point={"x": i32(1)})
+    assert rec["verdict"] == "accepted", rec["reasons"]
+    json.dumps(rec, allow_nan=False)
