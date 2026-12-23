@@ -185,11 +185,13 @@ cases:
   units: {length_ft: ft, speed_knots: kn, nu: ft2/s, rn: "-"}
   source:
     type: textbook
-    ref: USNA EN400 Ch. 7, Rn = V L / nu; 1 kn = 1852/3600 m/s (SI brochure, BIPM, Table 8), 1 ft = 0.3048 m
+    ref: USNA EN400 (AY2021) Ch. 7, Rn = V L / nu; exact conversion 1 kn = 1852/3600 m/s (SI brochure, BIPM, 8th ed. Table 8; NIST), 1 ft = 0.3048 m
   hand_calculation: >-
     V = 20 x 1.6878098571 = 33.756197 ft/s; Rn = 33.756197 x 500 / 1.2791e-5 =
-    1.3195292e9. Tolerance 1e-5: the module uses 1.6878 ft/s per knot (EN400's
-    rounded factor, 5.8e-6 low).
+    1319529244.86. The target uses the exact conversion: EN400 Example 7.4 uses
+    1.688 ft/s per knot, which gives 1319677898.52 (1.13e-4 high, outside the
+    tolerance). Tolerance 1e-5: the module rounds to 1.6878 ft/s per knot (its
+    own rounding, 5.8e-6 low).
 
 - id: reynolds-si-h82
   function: digitalmodel.naval_architecture.friction_scaling:reynolds_number_si
@@ -356,9 +358,9 @@ cases:
   tolerance: {rel: 1.0e-12}
   units: {resistance_n: N, speed_m_s: m/s, propulsive_efficiency: "-", p: W}
   source:
-    type: standard
-    ref: ITTC 7.5-02-07-02.8 (2024 rev. 02) Sec. 2.5.4, P = R U / eta_D
-  hand_calculation: 100000 x 6 / 0.7 = 857142.86 W.
+    type: hand_calculation
+    ref: hand calculation with a fixed propulsive efficiency, P = R U / eta_D (not the ITTC 7.5-02-07-02.8 Sec. 2.5.4 method, which is propeller-based)
+  hand_calculation: 100000 x 6 / 0.7 = 857142.857 W.
 
 - id: power-added-shaft-refuses-eta-above-1
   function: digitalmodel.hydrodynamics.added_resistance.propulsion:added_shaft_power
@@ -444,7 +446,7 @@ cases:
   source:
     type: published_table
     ref: H82 p. 167 and p. 170
-  hand_calculation: 1 + 89 exp(-(6.40625)^0.80856 (0.25)^0.30484 (0.433562)^0.6367 (2.543277)^0.34574 (0.435243)^0.16302) = 12.0775 deg (independent).
+  hand_calculation: 1 + 89 exp(-(6.40625)^0.80856 (0.25)^0.30484 (0.433562)^0.6367 (2.543277)^0.34574 (0.435281)^0.16302) = 12.0775 deg; 100 vol / L^3 = 100 x 37500 / 205^3 = 0.435281 (independent).
 
 - id: holtrop-c1
   function: digitalmodel.naval_architecture.holtrop_coefficients:coeff_c1
@@ -468,7 +470,7 @@ cases:
   source:
     type: published_table
     ref: H82 p. 167 and p. 170
-  hand_calculation: 0.56 x 20^1.5 / (320 x (0.31 sqrt(20) + 10 - 4)) = 50.0879 / 2363.62 = 0.0211910 (independent).
+  hand_calculation: 0.56 x 20^1.5 / (320 x (0.31 sqrt(20) + 10 - 4)) = 50.0879 / 2363.636 = 0.0211910 (independent).
 
 - id: holtrop-c2-bulb
   function: digitalmodel.naval_architecture.holtrop_coefficients:coeff_c2
@@ -504,7 +506,7 @@ cases:
   source:
     type: published_table
     ref: H82 p. 167 and p. 170
-  hand_calculation: 0.0140407 x 20.5 - 1.75254 x 33.4716 / 205 - 4.79323 x 0.156098 - c16 (c16 = 1.731280) = -2.127403 (independent).
+  hand_calculation: c16 = 8.07981 CP - 13.8673 CP^2 + 6.984388 CP^3 = 1.380877 at CP = 0.583313 (H82 p. 167, CP < 0.8); m1 = 0.0140407 x 20.5 - 1.75254 x 33.4716 / 205 - 4.79323 x 0.156098 - 1.380877 = -2.127403 (independent).
 
 - id: holtrop-m2
   function: digitalmodel.naval_architecture.holtrop_coefficients:exponent_m2
@@ -564,7 +566,7 @@ cases:
   source:
     type: published_table
     ref: H82 p. 167 and p. 170, RW = 557.11 kN
-  hand_calculation: c1 c2 c5 rho g vol exp(m1 Fn^-0.9 + m2 cos(lambda Fn^-2)) = 1.397725 x 0.759473 x 0.959184 x 376.95e6 x exp(...) = 556953 N (independent, -0.03 %).
+  hand_calculation: c1 c2 c5 rho g vol exp(m1 Fn^-0.9 + m2 cos(lambda Fn^-2)) = 1.397725 x 0.759473 x 0.959184 x 376.943109e6 x exp(...) = 556953 N (independent, -0.03 %).
 
 - id: holtrop-rb
   function: digitalmodel.naval_architecture.holtrop_mennen:bulbous_bow_resistance
@@ -576,7 +578,7 @@ cases:
   source:
     type: published_table
     ref: H82 p. 168 and p. 170, RB = 0.049 kN (two figures, so half a last digit, 1.02 %)
-  hand_calculation: PB = 0.56 sqrt(20) / (10 - 6) = 0.626099; Fni = 12.8611 / sqrt(9.80665 (10 - 4 - 1.118034) + 0.15 x 165.41) = 1.70955; RB = 0.11 exp(-3 PB^-2) Fni^3 20^1.5 x 1025 x 9.80665 / (1 + Fni^2) = 49.19 N (independent).
+  hand_calculation: PB = 0.56 sqrt(20) / (10 - 6) = 0.626099; Fni = 12.8611 / sqrt(9.80665 (10 - 4 - 1.118034) + 0.15 x 165.41) = 1.508517; RB = 0.11 exp(-3 PB^-2) Fni^3 20^1.5 x 1025 x 9.80665 / (1 + Fni^2) = 49.188 N (independent).
 
 - id: holtrop-rtr-dry-transom
   function: digitalmodel.naval_architecture.holtrop_mennen:transom_resistance
@@ -606,25 +608,34 @@ cases:
   function: digitalmodel.naval_architecture.holtrop_mennen:total_resistance
   call: digitalmodel.naval_architecture.holtrop_mennen:total_resistance
   kwargs: {lwl: 205.0, beam: 32.0, draft: 10.0, cb: 0.5716463414634146, cm: 0.98, cwp: 0.75, cp: 0.583312593330015, lcb_pct: -0.75, cstern: 10, speed_ms: 12.86111111111111, abt: 20.0, tf: 10.0, hb: 4.0, at: 16.0, appendage_areas: [50.0], appendage_factors: [1.5]}
-  expected: {rt: 1793260.0}
-  tolerance: {rel: 1.0e-3}
-  units: {lwl: m, beam: m, draft: m, cb: "-", cm: "-", cwp: "-", cp: "-", lcb_pct: "% L", cstern: "-", speed_ms: m/s, abt: m2, tf: m, hb: m, at: m2, appendage_areas: m2, appendage_factors: "-", rt: N}
+  outputs: {rt: "", rt_sum: ""}
+  expected: {rt: 1793260.0, rt_sum: 1792190.551666}
+  tolerance: {rt: {rel: 1.0e-3}, rt_sum: {abs: 1.0}}
+  units: {lwl: m, beam: m, draft: m, cb: "-", cm: "-", cwp: "-", cp: "-", lcb_pct: "% L", cstern: "-", speed_ms: m/s, abt: m2, tf: m, hb: m, at: m2, appendage_areas: m2, appendage_factors: "-", rt: N, rt_sum: N}
   source:
     type: published_table
     ref: H82 p. 170, Rtotal = 1793.26 kN
-  hand_calculation: RF (1+k1) + RAPP + RW + RB + RTR + RA = 1005773 + 8837 + 556953 + 49 + 0 + 220572 = 1792191 N (independent, -0.06 %).
+  hand_calculation: >-
+    rt is the paper comparison (rel 1e-3). rt_sum is the full-precision component
+    sum for the stated constants: RF (1+k1) = 869717.498 x 1.156444246 =
+    1005779.796; RAPP = 8836.857; RW = 556952.508; RB = 49.188; RTR = 0;
+    RA = 220572.202; RT = 1792190.552 N (independent, -0.06 % against the
+    print). Its tolerance is 1 N absolute, below RB = 49.188 N, so a total that
+    drops the bulb term (1792141.364 N, still within rel 1e-3 of the paper)
+    fails.
 
 - id: holtrop-total-numpy-int-dimensions
   function: digitalmodel.naval_architecture.holtrop_mennen:total_resistance
   call: digitalmodel.naval_architecture.holtrop_mennen:total_resistance
   kwargs: {lwl: {int64: 205}, beam: {int64: 32}, draft: {int64: 10}, cb: 0.5716463414634146, cm: 0.98, cwp: 0.75, cp: 0.583312593330015, lcb_pct: -0.75, cstern: {int64: 10}, speed_ms: 12.86111111111111, abt: {int64: 20}, tf: {int64: 10}, hb: {int64: 4}, at: {int64: 16}, appendage_areas: [50.0], appendage_factors: [1.5]}
-  expected: {rt: 1793260.0}
-  tolerance: {rel: 1.0e-3}
-  units: {lwl: m, beam: m, draft: m, cb: "-", cm: "-", cwp: "-", cp: "-", lcb_pct: "% L", cstern: "-", speed_ms: m/s, abt: m2, tf: m, hb: m, at: m2, appendage_areas: m2, appendage_factors: "-", rt: N}
+  outputs: {rt: "", rt_sum: ""}
+  expected: {rt: 1793260.0, rt_sum: 1792190.551666}
+  tolerance: {rt: {rel: 1.0e-3}, rt_sum: {abs: 1.0}}
+  units: {lwl: m, beam: m, draft: m, cb: "-", cm: "-", cwp: "-", cp: "-", lcb_pct: "% L", cstern: "-", speed_ms: m/s, abt: m2, tf: m, hb: m, at: m2, appendage_areas: m2, appendage_factors: "-", rt: N, rt_sum: N}
   source:
     type: published_table
     ref: H82 p. 170 with the dimensions given as NumPy integers
-  hand_calculation: As holtrop-total-h82.
+  hand_calculation: As holtrop-total-h82 (rt against the paper, rt_sum = 1792190.552 N within 1 N).
 
 - id: holtrop-workflow-hull-resistance
   function: digitalmodel.naval_architecture.workflow_calculations:run_hull_resistance
@@ -632,14 +643,19 @@ cases:
   args:
     - hull: {lwl_m: 205.0, beam_m: 32.0, draft_m: 10.0, displacement_m3: 37500.0, midship_area_m2: 313.6, waterplane_area_m2: 4920.0, lcb_pct: -0.75, cstern: 10, bulbous_bow_area_m2: 20.0, transom_area_m2: 16.0, bulb_centre_height_m: 4.0, draft_forward_m: 10.0, appendage_areas_m2: [50.0], appendage_factors: [1.5]}
       operating: {speed_ms: 12.86111111111111}
-  outputs: {rt: total_resistance_N, pe: effective_power_W, s: wetted_surface_m2}
-  expected: {rt: 1793260.0, pe: 23063000.0, s: 7381.45}
-  tolerance: {rel: 1.0e-3}
-  units: {rt: N, pe: W, s: m2}
+  outputs: {rt: total_resistance_N, pe: effective_power_W, s: wetted_surface_m2, rt_sum: total_resistance_N, pe_sum: effective_power_W}
+  expected: {rt: 1793260.0, pe: 23063000.0, s: 7381.45, rt_sum: 1792190.551666, pe_sum: 23049561.8173}
+  tolerance: {rel: 1.0e-3, rt_sum: {abs: 1.0}, pe_sum: {abs: 15.0}}
+  units: {rt: N, pe: W, s: m2, rt_sum: N, pe_sum: W}
   source:
     type: published_table
     ref: H82 p. 170 through the hull-resistance workflow (CM = 313.6 / 320 = 0.98, CWP = 4920 / 6560 = 0.75, CP = CB / CM)
-  hand_calculation: Same ship as holtrop-total-h82, coefficients derived by the workflow from areas and displacement.
+  hand_calculation: >-
+    Same ship as holtrop-total-h82, coefficients derived by the workflow from
+    areas and displacement. rt, pe and s are the paper comparison (rel 1e-3).
+    rt_sum = 1792190.552 N (abs 1 N) and pe_sum = 1792190.552 x 12.861111 =
+    23049561.817 W (abs 15 W, below the bulb's RB V = 632.6 W) are the
+    full-precision component sum, so a total without RB fails.
 
 - id: holtrop-refuses-fn-above-0p4
   function: digitalmodel.naval_architecture.holtrop_mennen:total_resistance
@@ -1102,8 +1118,8 @@ cases:
   units: {total_enclosed_volume_m3: m3, cargo_volume_m3: m3, moulded_draught_m: m, moulded_depth_m: m, passengers_in_cabins_up_to_8_berths: "-", passengers_other: "-", nt: "-"}
   source:
     type: standard
-    ref: ITC 69 Annex I Reg. 4(1)(c), N1 + N2 below 13 are taken as zero
-  hand_calculation: NT = cargo term 3177.318 only.
+    ref: ITC 69 Annex I Reg. 4(1), definitions of N1 and N2 (N1 + N2 below 13 are taken as zero)
+  hand_calculation: N1 + N2 = 12 < 13, so the passenger term is zero; NT = cargo term 0.281584 x 12000 x 0.940312 = 3177.318258.
 
 - id: tonnage-nt-floor-0p30-gt
   function: digitalmodel.alt_fuel_ship_sizing.tonnage:tonnage
@@ -1115,21 +1131,21 @@ cases:
   units: {total_enclosed_volume_m3: m3, cargo_volume_m3: m3, moulded_draught_m: m, moulded_depth_m: m, nt: "-", cargo_floor: "-", nt_floor: "-"}
   source:
     type: standard
-    ref: ITC 69 Annex I Reg. 4(2), cargo term not less than 0.25 GT; NT not less than 0.30 GT
-  hand_calculation: K2 Vc f = 0.26 x 1000 x 0.940312 = 244.48 < 0.25 GT = 1430.10; NT = max(1430.10, 0.30 x 5720.412 = 1716.124) = 1716.124.
+    ref: ITC 69 Annex I Reg. 4(1)(b), cargo term not less than 0.25 GT; Reg. 4(1)(c), NT not less than 0.30 GT
+  hand_calculation: K2 Vc f = 0.26 x 1000 x 0.940312 = 244.481175 < 0.25 GT = 1430.103000, so the cargo term is 1430.103000; NT = max(1430.103000, 0.30 x 5720.411998 = 1716.123599) = 1716.123599.
 
 - id: tonnage-nt-draught-factor-capped
   function: digitalmodel.alt_fuel_ship_sizing.tonnage:tonnage
   call: digitalmodel.alt_fuel_ship_sizing.tonnage:tonnage
   kwargs: {total_enclosed_volume_m3: 20000.0, cargo_volume_m3: 12000.0, moulded_draught_m: 10.0, moulded_depth_m: 11.0}
   outputs: {factor: draught_depth_factor, nt: net_tonnage}
-  expected: {factor: 1.0, nt: 3379.0034990510303}
+  expected: {factor: 1.0, nt: 3379.00349905143}
   tolerance: {rel: 1.0e-12}
   units: {total_enclosed_volume_m3: m3, cargo_volume_m3: m3, moulded_draught_m: m, moulded_depth_m: m, factor: "-", nt: "-"}
   source:
     type: standard
-    ref: ITC 69 Annex I Reg. 4(2), (4d/3D)^2 not taken greater than unity
-  hand_calculation: (40/33)^2 = 1.469 -> 1; NT = 0.281584 x 12000 = 3379.003.
+    ref: ITC 69 Annex I Reg. 4(1)(a), (4d/3D)^2 not taken greater than unity (Reg. 4(2) selects the draught d)
+  hand_calculation: (40/33)^2 = 1.469238 -> 1; NT = 12000 x (0.2 + 0.02 log10 12000) = 3379.00349905143.
 
 # ===========================================================================
 # Speed-power trade study and wind assist
@@ -1283,7 +1299,7 @@ cases:
   source:
     type: standard
     ref: IEEE C37.112 Table 1, MI A = 0.0515, B = 0.1140, p = 0.02 (values as tabulated in vendor relay manuals implementing the standard)
-  hand_calculation: 5^0.02 - 1 = 0.0327113; 0.0515 / 0.0327113 + 0.114 = 1.688326 s.
+  hand_calculation: 5^0.02 - 1 = 0.0327124199; 0.0515 / 0.0327124199 + 0.114 = 1.688325598 s.
 
 - id: relay-vi-m5
   function: digitalmodel.power.protection.relay_coordination:inverse_time_curve

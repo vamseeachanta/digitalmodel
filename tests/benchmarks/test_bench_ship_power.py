@@ -130,3 +130,90 @@ def test_numpy_scalar_builders():
 
     assert isinstance(run._build({"int64": 7}), np.int64)
     assert isinstance(run._build({"float64": 0.5}), np.float64)
+
+
+def _case(case_id):
+    import copy
+
+    return copy.deepcopy(next(c for c in CASES if c["id"] == case_id))
+
+
+def test_refusal_case_with_a_setup_error_is_not_a_pass():
+    """A typo in an input (here the curve enum) must not count as the refusal.
+
+    Review repro: relay-refuses-at-pickup with 500 A fault current fails (the
+    relay returns 1.30808 s); the same case with ``curve_type: [typo]`` used to
+    pass because CurveType('typo') raised ValueError before the relay ran.
+    """
+    returns = _case("relay-refuses-at-pickup")
+    returns["kwargs"]["fault_current_A"] = 500.0
+    result = run.run_case(returns)
+    assert not result["passes"]
+    assert result["rows"][0]["actual"].startswith("returned 1.30808")
+
+    typo = _case("relay-refuses-at-pickup")
+    typo["kwargs"]["fault_current_A"] = 500.0
+    typo["kwargs"]["curve_type"]["args"] = ["typo"]
+    with pytest.raises(ValueError, match="typo"):
+        run.run_case(typo)  # a setup error propagates, it is not a refusal
+    reported = run.run([typo])[0]
+    assert not reported["passes"]
+    assert "error" in reported
+
+
+def test_refusal_case_with_an_unknown_target_is_not_a_pass():
+    case = {"id": "probe", "function": "math:no_such", "call": "math:no_such",
+            "args": [4.0], "expected": {"raises": "AttributeError"}, "units": {"raises": "-"}}
+    assert not run.run([case])[0]["passes"]
+
+
+def test_refusal_still_passes_when_the_operation_refuses():
+    case = {"id": "probe", "function": "math:sqrt", "call": "math:sqrt",
+            "args": [-1.0], "expected": {"raises": "ValueError"}, "units": {"raises": "-"}}
+    assert run.run_case(case)["passes"]
+
+
+@pytest.mark.parametrize("case_id", ["holtrop-total-h82", "holtrop-total-numpy-int-dimensions",
+                                     "holtrop-workflow-hull-resistance"])
+def test_total_without_the_bulb_term_fails(case_id):
+    """The paper comparison (rel 1e-3) alone would accept a total that dropped RB.
+
+    RB = 49.188 N; a total without it, 1792141.364 N, is 0.062 % below the
+    paper's 1793260 N. The full-precision sum check (abs 1 N) must reject it.
+    """
+    case = _case(case_id)
+    rb = 49.187715769920764
+    v = 12.86111111111111
+    rt_without_rb = 1792190.551666 - rb
+    assert run._within(rt_without_rb, 1793260.0, {"rel": 1.0e-3})[0]  # the gap
+    assert not run._within(rt_without_rb, case["expected"]["rt_sum"],
+                           run._tolerance_for(case, "rt_sum"))[0]
+    if "pe_sum" in case["expected"]:
+        assert not run._within(rt_without_rb * v, case["expected"]["pe_sum"],
+                               run._tolerance_for(case, "pe_sum"))[0]
+
+
+@pytest.mark.parametrize("bad", [float("nan"), None])
+def test_sum_check_rejects_nan_and_missing(bad):
+    case = _case("holtrop-total-h82")
+    assert not run._within(bad, case["expected"]["rt_sum"], run._tolerance_for(case, "rt_sum"))[0]
+
+
+def test_sum_check_accepts_numpy_int32():
+    import numpy as np
+
+    assert run._within(np.int32(1792191), 1792190.551666, {"abs": 1.0})[0]
+
+
+@pytest.mark.parametrize("case_id", ["holtrop-total-h82", "holtrop-total-numpy-int-dimensions",
+                                     "holtrop-workflow-hull-resistance"])
+def test_total_case_fails_when_the_module_drops_the_bulb(case_id, monkeypatch):
+    """Mutation check: a total_resistance that omits RB must fail the case."""
+    from digitalmodel.naval_architecture import holtrop_mennen
+
+    monkeypatch.setattr(holtrop_mennen, "bulbous_bow_resistance", lambda *a, **k: 0.0)
+    result = run.run_case(_case(case_id))
+    assert not result["passes"]
+    failed = {row["output"] for row in result["rows"] if not row["passes"]}
+    assert "rt_sum" in failed
+    assert "rt" not in failed  # the paper comparison alone does not see it

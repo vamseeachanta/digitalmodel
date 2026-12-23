@@ -30,6 +30,8 @@ Case format (the hydrodynamics benchmark's, see cases.yaml):
 * ``expected``: output name -> expected value (number, string, bool or null).
   ``{raises: ValueError}`` expects the call to refuse its input with that
   exception class (added for this benchmark: zero, NaN and out-of-range inputs).
+  Inputs are built and the target resolved before the exception is expected, so
+  a setup error (a typo, an unknown target) is a crash of the case, not a pass.
 * ``tolerance``: ``{rel: x}`` and/or ``{abs: x}``; a mapping keyed by output
   name overrides it for that output.
 * ``units``: unit of every kwarg or adapter input and every expected output.
@@ -213,35 +215,56 @@ def _no_numeric_strings(value: Any, where: str) -> None:
             _no_numeric_strings(item, f"{where}[{index}]")
 
 
-def _call(case: dict) -> Any:
-    target = case["call"]
+def _prepare(case: dict) -> tuple[Any, str | None, list, dict]:
+    """Resolve the target and build every input; nothing under test runs here.
+
+    Returns ``(target, member, args, kwargs)``. For a function call ``target``
+    is the resolved callable and ``member`` is None; for an ``instance`` case
+    ``target`` is the built instance and ``member`` the method or property
+    name, read only in :func:`_invoke` (a property getter is under test).
+    """
     args = [_build(v) for v in case.get("args", [])]
     kwargs = {k: _build(v) for k, v in case.get("kwargs", {}).items()}
     if "instance" in case:
-        _module, _, attr = target.partition(":")
+        _module, _, attr = case["call"].partition(":")
         _cls, _, member = attr.rpartition(".")
-        obj = getattr(_build(case["instance"]), member)
-        return obj(*args, **kwargs) if callable(obj) else obj
-    return _resolve(target)(*args, **kwargs)
+        return _build(case["instance"]), member, args, kwargs
+    return _resolve(case["call"]), None, args, kwargs
+
+
+def _invoke(target: Any, member: str | None, args: list, kwargs: dict) -> Any:
+    fn = target if member is None else getattr(target, member)
+    return fn(*args, **kwargs) if callable(fn) else fn
+
+
+def _call(case: dict) -> Any:
+    return _invoke(*_prepare(case))
 
 
 def _run_refusal(case: dict) -> dict:
     """A case whose expected result is a refusal: ``expected: {raises: ValueError}``.
 
-    It passes when the call raises that exception class (or a subclass); a
-    returned value, or another exception, fails and is reported as the actual.
+    It passes only when the operation under test raises that exception class
+    (or a subclass). Inputs are built and the target resolved *before* the
+    handler, so a setup error (a typo in an enum value, a bad constructor
+    argument, a missing module) is a crash of the case, never a pass. A
+    returned value, or another exception from the operation, fails; the
+    returned value is formatted outside the handler.
     """
     expected = case["expected"]["raises"]
     wanted = getattr(__import__("builtins"), expected)
+    prepared = _prepare(case)  # setup errors propagate: not a refusal
+    returned, value = False, None
     try:
-        value = _call(case)
-        actual = f"returned {_fmt(_extract(value, case.get('outputs', {}).get('raises', '')))}"
-        ok = False
-    except wanted as exc:
+        value = _invoke(*prepared)
+        returned = True
+    except wanted:
         actual, ok = expected, True
-        del exc
     except Exception as exc:  # another exception is not the refusal asked for
         actual, ok = f"{type(exc).__name__}: {exc}", False
+    if returned:
+        actual = f"returned {_fmt(_extract(value, case.get('outputs', {}).get('raises', '')))}"
+        ok = False
     row = {"output": "raises", "expected": expected, "actual": actual, "rel_error": None, "passes": ok}
     return {"id": case["id"], "passes": ok, "rows": [row]}
 
