@@ -24,10 +24,16 @@
 # changed here: where a source disagrees, an issue holds the evidence.
 #
 # verdict
-#   confirmed  two or more independent public sources agree with the value,
-#              and with the clause and edition where the code states them
+#   confirmed  two or more independent public sources agree with each value,
+#              and with the clause and edition where the code states them;
+#              the sources are distinct citations from distinct publishers,
+#              and a row holding several values names, in ``value_sources``,
+#              the two publishers behind each value
 #   issue      a public source disagrees with the value, clause or edition;
-#              the issue named in ``issue`` holds the evidence
+#              the issue named in ``issue`` holds the evidence. A disagreement
+#              between two places in this repository, with no public source
+#              taking either side, is not an issue row: it stays assumed and
+#              the finding names the issue that reconciles it
 #   assumed    could not be confirmed from two public sources; ``tried`` says
 #              what was searched or fetched and why it failed. A finding may
 #              still record a part that was confirmed (for example the value
@@ -42,15 +48,17 @@
 # guidance notes for the API RP 16Q factors), the row stays assumed.
 #
 # checks (optional, per row): arithmetic behind a finding, as an expression in
-# numbers and sqrt, log, log10, min, max only, and the value it gives (rounded
-# as shown). tests/citations/test_provision_source_check_geotech_drilling.py
-# recomputes every check and the verdict counts in ``meta``.
+# numbers and sqrt, log, log10, min, max only, and the value it gives, written
+# as a quoted string so that its stated decimals survive loading ("11.970" has
+# three); the expression must round to exactly that value at those decimals.
+# tests/citations/test_provision_source_check_geotech_drilling.py recomputes
+# every check and the verdict counts in ``meta``.
 
 meta:
   observed_on: "2026-12-23"
   scope: geotechnical, drilling riser, well, well_access, bha_database
   part: 3
-  counts: {provisions: 48, confirmed: 4, issue: 4, assumed: 40}
+  counts: {provisions: 48, confirmed: 4, issue: 3, assumed: 41}
   issues: ["#6183", "#6184"]
   not_covered: >-
     Values that name a standard but carry no unconfirmed marker were not
@@ -98,6 +106,30 @@ common_sources:
     url: "https://eng.libretexts.org/Bookshelves/Civil_Engineering/Fundamentals_of_Foundation_Engineering_and_their_Applications_2e/06%3A_PILE_FOUNDATIONS/6.10%3A_Ultimate_geotechnical_strength_of_piles_subjected_to_axial_compressive_load_under_drained_conditions_(-Method)"
     kind: university
     seen: opened
+  fdot_mcvay_2016: &fdot_mcvay_2016
+    title: "McVay et al., FB-DEEP driven pile capacity estimation, FDOT Geotechnical Research in Progress (GRIP) 2016 slides"
+    publisher: "Florida Department of Transportation"
+    year: 2016
+    url: "https://www.fdot.gov/docs/default-source/materials/geotechnical/conference/grip/2016/04_mcvay_fbdeep.pdf"
+    locator: "slide 45: API (2011) alpha method, alpha = 0.5 psi^-0.5 (psi <= 1.0), 0.5 psi^-0.25 (psi > 1.0), alpha <= 1.0; slide 46: API (2011) sand table, beta, limiting unit side resistance kPa (ksf), Nq, limiting unit base resistance MPa (ksf). The served PDF has no trailer, so the slides were read by decoding their content streams"
+    kind: government
+    seen: opened
+  yin_2026_jmse: &yin_2026_jmse
+    title: "Yin, Li, Ji and Liu, Physics-guided feature engineering and machine learning for small-sample prediction of offshore monopile self-weight penetration, J. Mar. Sci. Eng. 14(17), 1607"
+    publisher: "MDPI (Journal of Marine Science and Engineering)"
+    year: 2026
+    url: "https://www.mdpi.com/2077-1312/14/17/1607"
+    locator: "Sec. 3.2, Eq. (20) q_b = 9 su; Eqs. (21)-(22) alpha = 0.5 psi^-0.5 (psi <= 1.0), 0.5 psi^-0.25 (psi >= 1.0), with alpha <= 1.0; given as the API formulations, no clause"
+    kind: peer-reviewed
+    seen: opened
+  uiuc_0305: &uiuc_0305
+    title: "Kornkasem, Foutch and Long, Seismic behavior of pile-supported bridges, Civil Engineering Studies report 03-05 (PhD thesis 2001)"
+    publisher: "University of Illinois at Urbana-Champaign"
+    year: 2001
+    url: "https://mae.cee.illinois.edu/publications/reports/Report03-05.pdf"
+    locator: "printed pp. 13-14 (PDF pp. 32-33): Eq. 2.7 Matlock p/pu = 0.5 (y/y50)^(1/3) for y < 8 y50; Eq. 2.9 sand, A = 0.9 cyclic and 3 - 0.8 z/D >= 0.9 static (O'Neill and Murchison 1983, API 1991)"
+    kind: university
+    seen: opened
   ctr_244_1: &ctr_244_1
     title: "Meyer and Reese, Analysis of Single Piles under Lateral Loading, Research Report 244-1 (FHWA/TX-79/38+244-1)"
     publisher: "Center for Transportation Research, Univ. of Texas at Austin, for Texas SDHPT and FHWA"
@@ -111,7 +143,7 @@ common_sources:
     publisher: ABS
     year: 2017
     url: "https://ww2.eagle.org/content/dam/eagle/rules-and-guides/current/offshore/280_Guidance_Notes_on_Drilling_Riser_Analysis_2017/Drilling_Riser_Analysis_GN_e-July17.pdf"
-    locator: "Section 3, 3 i) to iii), printed pp. 7-8, Eqs. (3.1)-(3.3); reference [3] API RP 16Q, Second Edition, April 2017"
+    locator: "Section 3, 3 i) to iii), printed pp. 7-9, Eqs. (3.1)-(3.2) p. 8, Eq. (3.3) p. 9; reference [3] API RP 16Q, Second Edition, April 2017"
     kind: publisher
     seen: opened
   iadc_wsp_rev4: &iadc_wsp_rev4
@@ -119,7 +151,7 @@ common_sources:
     publisher: IADC
     year: 2025
     url: "https://iadc.org/wp-content/uploads/2025/04/WSP-FormulaSheet_FieldUnits_rev4.pdf"
-    locator: "p. 2 items 10, 11, 13, 14; p. 3 items 24, 25"
+    locator: "p. 2 items 10, 11 (0.052), 13, 14 (1029.4); p. 3 items 24, 25"
     kind: industry-body
     seen: opened
   drillingformulas_1029: &drillingformulas_1029
@@ -127,6 +159,15 @@ common_sources:
     publisher: "DrillingFormulas.com"
     year: 2015
     url: "https://www.drillingformulas.com/how-does-1029-4-come-from/"
+    locator: "1029.4 only, from 9702 in^3/bbl; 0.052 is not on this page"
+    kind: practitioner
+    seen: opened
+  drillingformulas_052: &drillingformulas_052
+    title: "How does the 0.052 constant come from?"
+    publisher: "DrillingFormulas.com"
+    year: 2011
+    url: "https://www.drillingformulas.com/how-does-the-0-052-constant-come-from/"
+    locator: "from 231 in^3/gal and 12 in/ft; states 0.051948, rounded to 0.052"
     kind: practitioner
     seen: opened
   standard_no_d010: &standard_no_d010
@@ -158,7 +199,7 @@ provisions:
     file: src/digitalmodel/citations/edition_evidence.yaml
     provision: "api-rp-2a-wsd-2000-pile-soil: 40 values verified against API RP 2A-WSD 21st edition from the text layer; 33 page-image values (sand table, p-y tables, two alpha rows) still to check; API RP 2GEO conformance NOT_EVALUATED"
     verdict: assumed
-    finding: "The record's label edition is confirmed: API RP 2GEO is a Recommended Practice, 1st edition April 2011 (modified adoption of ISO 19901-4:2003), Addendum 1 October 2014, reaffirmed January 2021 (API catalogue p. 8; Lehane et al. 2022 reference list). The values are taken row by row below (geotech.piles.*, geotech.py_curves.*): the 9 su end bearing has one peer-reviewed source, the alpha method and the beta column only open-source software docs, the limiting values older API tables. The page-image check the record asks for needs the licensed text and is not replaced by this check."
+    finding: "The record's label edition is confirmed: API RP 2GEO is a Recommended Practice, 1st edition April 2011 (modified adoption of ISO 19901-4:2003), Addendum 1 October 2014, reaffirmed January 2021 (API catalogue p. 8; Lehane et al. 2022 reference list). The values are taken row by row below (geotech.piles.*, geotech.py_curves.*): the 9 su end bearing and both alpha branches with the cap at 1 are in a peer-reviewed paper (Yin et al. 2026) and FDOT conference slides, and the whole sand table (beta, limiting friction, Nq, limiting end bearing) is in the FDOT slides; the RP 2GEO clause and table numbers the code gives are not seen in any public source, so those rows stay assumed. The page-image check the record asks for needs the licensed text and is not replaced by this check."
     sources: [*api_catalog_2024, *lehane_2022]
     tried: "API RP 2GEO and 2A-WSD text is not public; copies on sharing sites skipped"
   - id: geotech.api2geo.edition_label
@@ -172,31 +213,32 @@ provisions:
     file: src/digitalmodel/geotechnical/piles.py
     provision: "alpha = 0.5 psi^-0.5 (psi <= 1), 0.5 psi^-0.25 (psi > 1), alpha <= 1; API RP 2GEO Sec. 8.1.3 Eq. 17-18; 2A-WSD Eq. 6.4.2-2"
     verdict: assumed
-    finding: "Both branches appear in two open-source library docs: edafos (attributed to 'revised API (1987)', with the cap at 1) and groundhog (attributed to RP 2GEO 2011, no cap in its code). Lehane et al. (2022) name Randolph and Murphy (1985) as the basis of the API alpha but do not print it. No standards body, regulator or peer-reviewed source opened gives the formula; clause and equation numbers not seen."
-    sources: [*edafos_docs, *groundhog_docs, *lehane_2022]
-    tried: "searches for open copies of Randolph and Murphy (1985) and for papers printing the API alpha; Newcastle OER alpha chapter (403); BSEE TAP 612 (Chen et al. 2009) and 806 name the alpha method without the formula"
+    finding: "Value supported by two independent public sources: FDOT conference slides (slide 45, 'API, 2011') give both branches, psi <= 1.0 and psi > 1.0, and alpha <= 1.0; Yin et al. (2026, peer-reviewed) give the same as Eqs. 21-22 with alpha <= 1.0 (Eq. 22 writes psi >= 1.0; both branches give 0.5 at psi = 1). Two open-source library docs agree: edafos (attributed to 'revised API (1987)', with the cap) and groundhog (attributed to RP 2GEO 2011, no cap in its code). Lehane et al. (2022) name Randolph and Murphy (1985) as the basis without printing the formula. The code's locators (RP 2GEO Sec. 8.1.3 Eqs. 17-18; 2A-WSD Eq. 6.4.2-2) are in the licensed text and not seen, so the row stays assumed."
+    sources: [*fdot_mcvay_2016, *yin_2026_jmse, *edafos_docs, *groundhog_docs, *lehane_2022]
+    tried: "the licensed RP 2GEO and 2A-WSD texts for the equation numbers; open copies of Randolph and Murphy (1985); Newcastle OER alpha chapter (403); BSEE TAP 612 (Chen et al. 2009) and 806 name the alpha method without the formula"
   - id: geotech.piles.nc_9
     file: src/digitalmodel/geotechnical/piles.py
     provision: "DEFAULT_NC 9.0, clay end bearing q = 9 su; API RP 2GEO Sec. 8.1.3 Eq. 20; also pile_capacity.py and drilling_riser/conductor_capacity.py"
     verdict: assumed
-    finding: "Value confirmed: Lehane et al. (2022) give API (2011) plugged end bearing as 9 su (section on end bearing); edafos gives q_p = 9 su. The Eq. 20 locator is not shown by any public source, so the row stays assumed."
-    sources: [*lehane_2022, *edafos_docs]
+    finding: "Value supported by two independent public sources: Lehane et al. (2022) give API (2011) plugged end bearing as 9 su (section on end bearing), and Yin et al. (2026) give q_b = 9 su as their own Eq. (20), which is not the RP 2GEO equation number; edafos gives q_p = 9 su. The RP 2GEO Eq. 20 locator is not shown by any public source, so the row stays assumed."
+    sources: [*lehane_2022, *yin_2026_jmse, *edafos_docs]
     tried: "as geotech.piles.alpha_method"
   - id: geotech.piles.sand_table
     file: src/digitalmodel/geotechnical/piles.py
     provision: "SAND_TABLE_1 (beta, f_lim kPa, Nq, q_lim kPa): medium dense sand-silt 0.29/67/12/3000; medium dense sand, dense sand-silt 0.37/81/20/5000; dense sand, very dense sand-silt 0.46/96/40/10000; very dense sand 0.56/115/50/12000; API RP 2GEO Sec. 8.1.4 Table 1"
     verdict: assumed
-    finding: "Beta and f_lim match groundhog's RP 2GEO 2011 table for all six rows (software, no Nq or q_lim). The f_lim, Nq and q_lim values match the older delta-based API table (LibreTexts Table 6.4, 'API RP2A (2000)'; edafos), whose SI values are 67.0, 81.3, 95.7 and 114.8 kPa and 2.9, 4.8, 9.6 and 12.0 MPa, i.e. 1.4 to 2.4 kips/ft2 and 60 to 250 kips/ft2 converted; the code holds the rounded SI values (3, 5, 10, 12 MPa) and the newer row grouping. No standards body or peer-reviewed source opened gives the beta column."
+    finding: "All four columns are in FDOT conference slide 46 ('API (2011)'): for the six classifications from medium dense sand-silt to very dense sand, beta 0.29, 0.37, 0.46, 0.56, limiting side resistance 67 (1.4), 81 (1.7), 96 (2.0), 115 (2.4) kPa (ksf), Nq 12, 20, 40, 50 and limiting base resistance 3 (60), 5 (100), 10 (200), 12 (250) MPa (ksf), with the looser classes not applicable; this equals the code's table. groundhog's RP 2GEO 2011 table agrees for beta and the limiting friction (software). The older API RP 2A table with a friction-angle column gives the same limiting friction, Nq and limiting end bearing in two separate prints: LibreTexts Table 6.4 ('API RP2A 2000') prints 67.0, 81.3, 95.7 and 114.8 kPa and 2.9, 4.8, 9.6 and 12.0 MPa; edafos Tables 8 and 9 print 1.4, 1.7, 2.0 and 2.4 kips/ft2 as 67.0, 81.4, 95.8 and 114.9 kPa and 60, 100, 200 and 250 kips/ft2 as 2.9, 4.8, 9.6 and 12.0 MPa. The conversions below reproduce edafos to one decimal; LibreTexts is 0.1 kPa lower in three rows. The code holds the rounded SI values. The RP 2GEO Sec. 8.1.4 Table 1 locator is in the licensed text and not seen, so the row stays assumed."
     checks:
-      - {what: "1.4 kips/ft2 in kPa", expr: "1.4*47.880258", value: 67.03}
-      - {what: "1.7 kips/ft2 in kPa", expr: "1.7*47.880258", value: 81.40}
-      - {what: "2.0 kips/ft2 in kPa", expr: "2.0*47.880258", value: 95.76}
-      - {what: "2.4 kips/ft2 in kPa", expr: "2.4*47.880258", value: 114.91}
-      - {what: "60 kips/ft2 in MPa", expr: "60*47.880258/1000", value: 2.873}
-      - {what: "100 kips/ft2 in MPa", expr: "100*47.880258/1000", value: 4.788}
-      - {what: "200 kips/ft2 in MPa", expr: "200*47.880258/1000", value: 9.576}
-      - {what: "250 kips/ft2 in MPa", expr: "250*47.880258/1000", value: 11.970}
+      - {what: "1.4 kips/ft2 in kPa", expr: "1.4*47.880258", value: "67.03"}
+      - {what: "1.7 kips/ft2 in kPa", expr: "1.7*47.880258", value: "81.40"}
+      - {what: "2.0 kips/ft2 in kPa", expr: "2.0*47.880258", value: "95.76"}
+      - {what: "2.4 kips/ft2 in kPa", expr: "2.4*47.880258", value: "114.91"}
+      - {what: "60 kips/ft2 in MPa", expr: "60*47.880258/1000", value: "2.873"}
+      - {what: "100 kips/ft2 in MPa", expr: "100*47.880258/1000", value: "4.788"}
+      - {what: "200 kips/ft2 in MPa", expr: "200*47.880258/1000", value: "9.576"}
+      - {what: "250 kips/ft2 in MPa", expr: "250*47.880258/1000", value: "11.970"}
     sources:
+      - *fdot_mcvay_2016
       - *groundhog_docs
       - *libretexts_pile
       - *edafos_docs
@@ -206,9 +248,10 @@ provisions:
     file: src/digitalmodel/geotechnical/py_curves.py
     provision: "Matlock (1970) soft clay p-y: Np = 3 + gamma' z/su + J z/D <= 9, J 0.5, y50 = 2.5 eps50 D, p/pu = 0.5 (y/y50)^(1/3) to 8 y50, cyclic 0.72 pu with 3 and 15 y50; also lateral_soil_response.py; API RP 2GEO conformance NOT_EVALUATED"
     verdict: assumed
-    finding: "Meyer and Reese (1979) give Matlock's 3, J = 0.5, the limit 9, p/pu = 0.5 (y/y50)^(1/3), cyclic 0.72 pu and the 3 and 15 y50 knots (Fig. 2.1), and the transition depth for uniform strength (Eq. 2.3) with no floor in diameters; the 2.5 factor in y50 and the 8 y50 end of the static curve are in figures not read. The other source (OpenPile) is the one the code cites. The citation record's 2.5 D floor on the cyclic transition is not in Matlock's x_r; open PR #6087 (#5993) already removes it from py_curves.py."
+    finding: "Meyer and Reese (1979) give Matlock's 3, J = 0.5, the limit 9, p/pu = 0.5 (y/y50)^(1/3), cyclic 0.72 pu and the 3 and 15 y50 knots (Fig. 2.1), and the transition depth for uniform strength (Eq. 2.3) with no floor in diameters; Kornkasem et al. (2001, Eq. 2.7) give the static curve to 8 y50; the 2.5 factor in y50 is in figures not read. The code cites OpenPile, which is not counted as independent and is not listed; RSPile was seen in search results only. The citation record's 2.5 D floor on the cyclic transition is not in Matlock's x_r; open PR #6087 (#5993) already removes it from py_curves.py."
     sources:
       - *ctr_244_1
+      - *uiuc_0305
       - {title: "RSPile help, Soft Clay Soil (Matlock)", publisher: "Rocscience", url: "https://rocscience.com/help/rspile/documentation/soil-properties/lateral-analysis/soft-clay-soil", kind: software-vendor, seen: search}
     tried: "Matlock OTC 1204 (1970) is not openly published; Caltrans p-y design parameters (July 2026) cite Matlock without constants; BSEE TAP 806 names the API p-y curves without constants"
   - id: geotech.lateral.edition_label
@@ -224,10 +267,10 @@ provisions:
     verdict: assumed
     finding: "The points are the Matlock static curve 0.5 (y/y50)^(1/3) rounded to two places, which Meyer and Reese (1979) confirm; the API table itself was not seen in a public source."
     checks:
-      - {what: "0.5 (0.1)^(1/3)", expr: "0.5*0.1**(1/3)", value: 0.23}
-      - {what: "0.5 (0.3)^(1/3)", expr: "0.5*0.3**(1/3)", value: 0.33}
-      - {what: "0.5 (3)^(1/3)", expr: "0.5*3**(1/3)", value: 0.72}
-      - {what: "0.5 (8)^(1/3)", expr: "0.5*8**(1/3)", value: 1.0}
+      - {what: "0.5 (0.1)^(1/3)", expr: "0.5*0.1**(1/3)", value: "0.23"}
+      - {what: "0.5 (0.3)^(1/3)", expr: "0.5*0.3**(1/3)", value: "0.33"}
+      - {what: "0.5 (3)^(1/3)", expr: "0.5*3**(1/3)", value: "0.72"}
+      - {what: "0.5 (8)^(1/3)", expr: "0.5*8**(1/3)", value: "1.0"}
     sources: [*ctr_244_1]
     tried: "as geotech.py_curves.matlock"
   - id: geotech.py_curves.tz_qz_tables
@@ -241,8 +284,8 @@ provisions:
     file: src/digitalmodel/geotechnical/lateral_soil_response.py
     provision: "API sand p-y factor A: 0.9 cyclic, max(3 - 0.8 z/D, 0.9) static; tanh law; C1-C3 supplied by the caller"
     verdict: assumed
-    finding: "Only the OpenPile notes, the code's cited source, give the factor; Meyer and Reese (1979) cover Reese et al. (1974) sand without the API A factor in the text read."
-    sources: [*ctr_244_1]
+    finding: "Kornkasem et al. (2001, Eq. 2.9, printed p. 14) give A = 0.9 for cyclic and 3 - 0.8 z/D >= 0.9 for static loading in the tanh p-y law, after O'Neill and Murchison (1983) as used by API (1991). That is one independent source; the OpenPile notes, which the code cites, are not counted. Meyer and Reese (1979) cover Reese et al. (1974) sand without the A factor in the text read."
+    sources: [*uiuc_0305, *ctr_244_1]
     tried: "Reese, Cox and Koop (1974) OTC 2080 is not openly published"
   - id: geotech.monopile_scour.reese_coefficients
     file: src/digitalmodel/geotechnical/monopile_scour_lateral.py
@@ -294,9 +337,9 @@ provisions:
     verdict: assumed
     finding: "The Ngamma form is attributed to Brinch Hansen by a Taylor & Francis chapter (search result); the 1970 DGI Bulletin 28 exists (TRID record). The shape, depth and inclination factors were found only on sharing sites (skipped). DNV-RP-C212 editions: DNVGL 2017-08 (inactive), 2019-09 amended 2021-09, and 2026-09 current (DNV page); the module names none, and mudmat-sizing.html says the examples were not compared. Open PRs #6073 and #6109 change mudmat.py."
     checks:
-      - {what: "Nc at phi = 0, 2 + pi", expr: "2+3.141592653589793", value: 5.14}
-      - {what: "Nq at phi = 30 deg", expr: "2.718281828459045**(3.141592653589793*0.5773502691896258)*3.0", value: 18.40}
-      - {what: "Ngamma (Hansen) at phi = 30 deg", expr: "1.5*(2.718281828459045**(3.141592653589793*0.5773502691896258)*3.0-1)*0.5773502691896258", value: 15.07}
+      - {what: "Nc at phi = 0, 2 + pi", expr: "2+3.141592653589793", value: "5.14"}
+      - {what: "Nq at phi = 30 deg", expr: "2.718281828459045**(3.141592653589793*0.5773502691896258)*3.0", value: "18.40"}
+      - {what: "Ngamma (Hansen) at phi = 30 deg", expr: "1.5*(2.718281828459045**(3.141592653589793*0.5773502691896258)*3.0-1)*0.5773502691896258", value: "15.07"}
     sources:
       - {title: "DNV-RP-C212 Offshore soil mechanics and geotechnical engineering", publisher: DNV, url: "https://www.dnv.com/energy/standards-guidelines/dnv-rp-c212-offshore-soil-mechanics-and-geotechnical-engineering/", locator: "Edition 2026-09", kind: standards-body, seen: opened}
       - {title: "Brinch Hansen, A revised and extended formula for bearing capacity, DGI Bulletin 28 (TRID record)", publisher: "TRB TRID", year: 1970, url: "https://trid.trb.org/View/125005", kind: publisher, seen: search}
@@ -353,7 +396,7 @@ provisions:
     verdict: assumed
     finding: "0.95 is the upper end of the ABS typical range 0.9 to 0.95 (p. 8); the lower end gives a higher minimum tension (1/0.9 against 1/0.95, about 5.6 % more). Code's cited source only."
     checks:
-      - {what: "tension ratio Rf 0.9 against 0.95", expr: "0.95/0.9", value: 1.056}
+      - {what: "tension ratio Rf 0.9 against 0.95", expr: "0.95/0.9", value: "1.056"}
     sources: [*abs_riser_gn_2017]
     tried: "as riser.16q.fwt_fbt"
   - id: riser.16q.flexjoint_angles
@@ -376,7 +419,7 @@ provisions:
     verdict: assumed
     finding: "ABS gives 10 ksi for nominal and 15 ksi for local peak stresses, as the average of the highest one third of ranges (p. 7), which the code's min(10, 15/SAF) reproduces at SAF 1.5. One source; the 1993 table locator is not confirmed."
     checks:
-      - {what: "15 ksi peak over SAF 1.5", expr: "15/1.5", value: 10.0}
+      - {what: "15 ksi peak over SAF 1.5", expr: "15/1.5", value: "10.0"}
     sources: [*abs_riser_gn_2017]
     tried: "as riser.16q.fwt_fbt"
   - id: riser.global_model.standard_candidates
@@ -434,22 +477,25 @@ provisions:
     file: src/digitalmodel/well/drilling/casing_seats.py
     provision: "0.052 psi/ft/ppg and 1029.4 in^2 ft/bbl, rounded oilfield unit conversions"
     verdict: confirmed
-    finding: "IADC gives hydrostatic pressure = MW x 0.052 x TVD and annular capacity = (D^2 - d^2) / 1029.4 bbl/ft; DrillingFormulas derives 1029.4 from 9702 in^3/bbl, pi/4 and 12 in/ft. The exact values are 12/231 = 0.051948 and 1029.41."
+    finding: "Each value has two sources from different publishers. 0.052: IADC item 11 (hydrostatic pressure = MW x 0.052 x TVD) and DrillingFormulas 'How does the 0.052 constant come from?' (from 231 in^3/gal and 12 in/ft, 0.051948 rounded to 0.052). 1029.4: IADC items 13 and 14 (capacity = D^2 / 1029.4 and (D^2 - d^2) / 1029.4 bbl/ft) and DrillingFormulas 'How does 1029.4 come from?' (from 9702 in^3/bbl). Both constants are rounded decimals: 12/231 = 0.0519481 and 4 x 9702 / (12 pi) = 1029.414."
+    value_sources:
+      - {value: "0.052", urls: ["https://iadc.org/wp-content/uploads/2025/04/WSP-FormulaSheet_FieldUnits_rev4.pdf", "https://www.drillingformulas.com/how-does-the-0-052-constant-come-from/"]}
+      - {value: "1029.4", urls: ["https://iadc.org/wp-content/uploads/2025/04/WSP-FormulaSheet_FieldUnits_rev4.pdf", "https://www.drillingformulas.com/how-does-1029-4-come-from/"]}
     checks:
-      - {what: "0.052: 12 in/ft over 231 in^3/US gal", expr: "12/231", value: 0.051948}
-      - {what: "1029.4: 9702 in^3/bbl over (pi/4) x 12 in/ft", expr: "4*9702/(12*3.141592653589793)", value: 1029.41}
-    sources: [*iadc_wsp_rev4, *drillingformulas_1029]
+      - {what: "0.052: 12 in/ft over 231 in^3/US gal", expr: "12/231", value: "0.051948"}
+      - {what: "1029.4: 9702 in^3/bbl over (pi/4) x 12 in/ft", expr: "4*9702/(12*3.141592653589793)", value: "1029.41"}
+    sources: [*iadc_wsp_rev4, *drillingformulas_052, *drillingformulas_1029]
   - id: well.kick.method
     file: src/digitalmodel/well/drilling/casing_seats.py
     provision: "dP = 0.052 D_shoe (FG_shoe - MW); KI_0 = D_shoe (FG_shoe - MW) / D_bottom; H = (D_shoe (FG_shoe - MW) - D_bottom KI) / (MW - rho_influx); V = H (Dh^2 - Dp^2) / 1029.4; 'standard method, citation to confirm' (#3842)"
     verdict: assumed
     finding: "The shoe margin is the IADC MAASP form (item 25) with the maximum allowable mud weight taken as the shoe fracture EMW; the volume uses the IADC annular capacity. No public source opened gives the kick intensity and influx height forms. The #3842 worked case reproduces (228.8 psi, 0.367 ppg, 325.9 ft, 15.0 bbl, and -118.5 ft at 0.5 ppg)."
     checks:
-      - {what: "#3842 shoe margin, psi", expr: "0.052*8800*(16.0-15.5)", value: 228.8}
-      - {what: "#3842 KI at zero volume, ppg", expr: "8800*(16.0-15.5)/12000", value: 0.367}
-      - {what: "#3842 influx height at KI 0, ft", expr: "8800*(16.0-15.5)/(15.5-2.0)", value: 325.9}
-      - {what: "#3842 volume at KI 0, bbl", expr: "8800*(16.0-15.5)/(15.5-2.0)*(8.5**2-5**2)/1029.4", value: 15.0}
-      - {what: "#3842 influx height at KI 0.5 ppg, ft (no tolerance)", expr: "(8800*(16.0-15.5)-12000*0.5)/(15.5-2.0)", value: -118.5}
+      - {what: "#3842 shoe margin, psi", expr: "0.052*8800*(16.0-15.5)", value: "228.8"}
+      - {what: "#3842 KI at zero volume, ppg", expr: "8800*(16.0-15.5)/12000", value: "0.367"}
+      - {what: "#3842 influx height at KI 0, ft", expr: "8800*(16.0-15.5)/(15.5-2.0)", value: "325.9"}
+      - {what: "#3842 volume at KI 0, bbl", expr: "8800*(16.0-15.5)/(15.5-2.0)*(8.5**2-5**2)/1029.4", value: "15.0"}
+      - {what: "#3842 influx height at KI 0.5 ppg, ft (no tolerance)", expr: "(8800*(16.0-15.5)-12000*0.5)/(15.5-2.0)", value: "-118.5"}
     sources: [*iadc_wsp_rev4]
     tried: "PetroWiki kick tolerance and hole geometry pages redirect to OnePetro; Bourgoyne et al. (1986), Rabia (2002) and Aadnoy (2010) are not open; the NORSOK D-010 kick tolerance definition was seen only on a sharing site (skipped)"
   - id: well.kick.norsok_d010_rev5
@@ -476,11 +522,11 @@ provisions:
   # ------------------------------------------------- well: casing and tubing ratings
   - id: well.tubulars.api5c3_factors
     file: src/digitalmodel/well/tubulars/api_5c3_collapse.py
-    provision: "API Bulletin 5C3 6th edition (1994) Formulas (21)-(27): A, B, C, F, G polynomials in Yp; elastic constant 46.95e6; burst factor 0.875 (Formula 31)"
+    provision: "API Bulletin 5C3 6th edition (1994) Formulas (21)-(23), (26), (27): A, B, C polynomials in Yp; F and G derived factors (F from B/A and a denominator with Yp, G = F B/A); elastic constant 46.95e6; burst factor 0.875 (Formula 31)"
     verdict: assumed
     finding: "The OGJ articles (1995) use the 6th edition factors but print them only in images (link dead). Their stated basis, E = 30e6 psi, Poisson 0.3 and the 0.95 x 0.75 elastic factor, gives 46.98e6, within 0.06 % of 46.95e6. No public source opened prints the coefficients."
     checks:
-      - {what: "elastic constant 0.7125 x 2E/(1 - nu^2)", expr: "0.95*0.75*2*30e6/(1-0.3**2)", value: 46978022.0}
+      - {what: "elastic constant 0.7125 x 2E/(1 - nu^2)", expr: "0.95*0.75*2*30e6/(1-0.3**2)", value: "46978021.98"}
     sources:
       - *ogj_1995
       - {title: "Avakov and Taliaferro, Equations determine coiled tubing collapse pressure, Oil & Gas Journal, 24 July 1995", publisher: "Oil & Gas Journal", year: 1995, url: "https://www.ogj.com/home/article/17217210/equations-determine-coiled-tubing-collapse-pressure", kind: publisher, seen: opened}
@@ -488,10 +534,10 @@ provisions:
   - id: well.tubulars.api5c3_edition
     file: src/digitalmodel/well/tubulars/api_5c3_collapse.py
     provision: "'API Bulletin 5C3, 6th edition (1994)' in the module; 'API 5C3 / API TR 5C3 2018' and 'API 5CT 2018' in docs/domains/codes-register.md for casing.py"
-    verdict: issue
-    issue: "#6184"
-    finding: "Both editions exist (Bulletin 5C3 6th edition, 1 October 1994; TR 5C3 7th edition, June 2018); the module and the register name different documents for one calculation."
+    verdict: assumed
+    finding: "A discrepancy inside the repository, not a contradiction by a public source. The register names TR 5C3 2018 for casing.py; api_5c3_collapse.py says Bulletin 5C3 6th edition (1994) and imports its factor helpers (_collapse_constants, _ELASTIC_K) from casing.py, so both labels describe one shared calculation. Both editions exist (Bulletin 5C3 6th edition, 1 October 1994, OGJ reference 1; TR 5C3 7th edition, June 2018, API catalogue p. 13); neither source says which edition the shared calculation implements. Issue #6184 keeps the reconciliation."
     sources: [*ogj_1995, *api_catalog_2024]
+    tried: "public sources for which edition's factor tables casing.py reproduces; the TR 5C3 and Bulletin 5C3 texts are licensed"
   - id: well.tubulars.iso10400_label
     file: src/digitalmodel/well/tubulars/design_envelope.py
     provision: "'API TR 5C3 / ISO 10400:2011'"
@@ -515,8 +561,8 @@ provisions:
     verdict: assumed
     finding: "With a 0.362 in wall the burst formula gives 9955 psi (9960 rounded to 10 psi) and the body yield 830,402 lbf (830,000 rounded). The collapse value and the wall were not seen in a public source."
     checks:
-      - {what: "burst 0.875 x 2 Yp t / D", expr: "0.875*2*110000*0.362/7", value: 9955.0}
-      - {what: "body yield (pi/4)(D^2 - d^2) Yp", expr: "3.141592653589793/4*(7**2-(7-2*0.362)**2)*110000", value: 830402.0}
+      - {what: "burst 0.875 x 2 Yp t / D", expr: "0.875*2*110000*0.362/7", value: "9955.0"}
+      - {what: "body yield (pi/4)(D^2 - d^2) Yp", expr: "3.141592653589793/4*(7**2-(7-2*0.362)**2)*110000", value: "830402.0"}
     sources: []
     tried: "search results gave manufacturer tables and a sharing-site copy only"
   - id: well.pump_down.drift_allowance

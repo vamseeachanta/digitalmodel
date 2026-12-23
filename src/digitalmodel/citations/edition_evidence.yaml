@@ -124,9 +124,11 @@ records:
       conformance of py_curves.py stays NOT_EVALUATED. Multi-source check,
       23 Dec 2026: API RP 2GEO is confirmed as 1st edition, April 2011,
       Addendum 1 October 2014 (API catalogue; Lehane et al. 2022); piles.py
-      names a "Spec 2GEO" page proof (#6183). Of the values, only the 9 su end
-      bearing has a peer-reviewed public source; the alpha method, the sand
-      table and the p-y points stay assumed, and the page-image check above is
+      names a "Spec 2GEO" page proof (#6183). Public sources give the values
+      of the 9 su end bearing, both alpha-method branches with the cap at 1
+      and the whole sand table (Yin et al. 2026; FDOT conference slides 2016),
+      but not the RP 2GEO clause and table numbers, so those rows stay
+      assumed; the p-y points stay assumed and the page-image check above is
       still open.
     evidence:
       - "#5735"
