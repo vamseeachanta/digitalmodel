@@ -70,7 +70,7 @@ class Concept:
 
 def read_concepts(path) -> list[Concept]:
     """Read the parameter table (CSV with ``concept_id`` and the six parameters, mm)."""
-    with open(path, newline="") as fh:
+    with open(path, newline="", encoding="utf-8") as fh:
         rows = list(csv.DictReader(fh))
     if not rows:
         raise ValueError(f"parameter table {path} has no rows")
@@ -344,7 +344,7 @@ def _fmt(k, v):
 
 
 def write_csv(ranked, path, notes: list[str]):
-    with open(path, "w", newline="") as fh:
+    with open(path, "w", newline="", encoding="utf-8") as fh:
         for n in notes:
             fh.write(f"# {n}\n")
         w = csv.writer(fh)
@@ -373,7 +373,7 @@ th{{background:#eee}}</style></head><body>
 <h2>Notes</h2><ul>
 {note_html}
 </ul></body></html>
-""")
+""", encoding="utf-8")
 
 
 # ---------------------------------------------------------------- sweep
