@@ -138,7 +138,7 @@ records:
   value: 130
   unit: L/min
   source: S16
-  basis: vendor; rack liquid load 115 kW (R39); [S51] estimates 170 to 195 at a 10 K rise
+  basis: vendor; rack liquid load 115 kW (R39); [S51] estimates 170 to 195 at a 10 K rise for 120 to 130 kW electrical, liquid fraction not given
   status: read
 - id: R16
   level: L2
@@ -327,7 +327,7 @@ records:
   value: 25
   unit: um
   source: S41
-  basis: webinar abstract
+  basis: OCP webinar slide 11 lists "NVIDIA CDU requirements, 25 um filtration"; no NVIDIA document read (unverified as an NVIDIA specification)
   status: read
 - id: R37
   level: L1
@@ -335,7 +335,7 @@ records:
   metric: lower supply limit, all classes
   value: 2
   unit: C
-  source: S4
+  source: S61
   basis: ASHRAE 5th ed. reference card [S61], minimum for all classes; earlier W1 to W4 [S4][S5]
   status: read
 - id: R38
@@ -485,7 +485,7 @@ records:
 - id: R54
   level: L1
   item: PG25 new fluid
-  metric: chloride, maximum
+  metric: chloride, less than (strict, < 5 ppm)
   value: 5
   unit: ppm
   source: S40

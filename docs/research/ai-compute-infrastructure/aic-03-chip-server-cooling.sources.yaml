@@ -107,8 +107,8 @@ sources:
   status: read
 - id: S23
   citation: Danfoss Hansen Universal Quick Disconnect (UQD) fact sheet AI423953312825en-000107, Sep 2026. Danfoss
-    (vendor). The earlier -001101 URL returned HTTP 404; the -001501 URL serves the same file.
-  url: https://assets.danfoss.com/documents/latest/250343/AI423953312825en-000102.pdf
+    (vendor). The earlier -001101 and -000102 URLs are not used; the -001501 URL serves the -000107 revision.
+  url: https://assets.danfoss.com/documents/latest/617861/AI423953312825en-001501.pdf
   status: read
 - id: S24
   citation: Everis UQD04/UQDB04 spec sheet. CPC (vendor).
@@ -186,9 +186,10 @@ sources:
 - id: S41
   citation: 'Cleaner coolant, fewer failures: what next-gen high-TDP chips mean for liquid cooling requirements.
     OCP educational webinar slides, 3 Dec 2026. Open Compute Project.'
-  url: https://www.opencompute.org/documents/12-3-2026-ocp-educational-webinar-cleaner-coolant-fewer-failures-what-next-gen-high-tdp-chips-mean-for-liquid-cooling-requirements/
+  url: https://www.opencompute.org/documents/12-3-2026-ocp-educational-webinar-cleaner-coolant-fewer-failures-what-next-gen-high-tdp-chips-mean-for-liquid-cooling-requirements/#page=11
   status: read
-  note: webinar abstract only; the slide deck values were not read.
+  note: slide 11 read (PDF text); it lists "NVIDIA CDU requirements, 25 um filtration". The event page mentions
+    filtration ratings but no value. No NVIDIA document was read for the requirement itself.
 - id: S42
   citation: What coolant should you use for data center liquid cooling? Schneider Electric blog, 14 Aug 2026.
   url: https://blog.se.com/datacenter/2026/08/14/what-coolant-for-data-center-liquid-cooling-pg25-dielectric-fluids-ashrae-recommendations/
@@ -291,3 +292,10 @@ sources:
     attributed to Business Korea).
   url: https://www.eetimes.com/3m-cuts-output-of-hazardous-material-used-in-chip-production/
   status: read
+- id: S64
+  citation: 3M tekent beroep aan tegen beslissing van minister Jo Brouns. VRT NWS via Headliner, 22 Dec 2026.
+  url: https://www.headliner.nl/item/3m-tekent-beroep-aan-tegen-beslissing-van-minister-jo-brouns-vrt-209297
+  status: read
+  note: refusal of the two-year VOC emission exemption shortly before the deadline, immediate production stop at
+    Zwijndrecht, and 3M's appeal. Exact refusal date and appeal outcome not given. A TV Oost report of the same
+    appeal refused automated access and is not cited.
