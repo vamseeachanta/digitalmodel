@@ -16,6 +16,10 @@ beside the damage predicted for the same current from a
 :class:`VIVScreeningResult`: locked-in (or marginal) response at the screened
 natural frequency with a stated A/D, on the same S-N curve and SCF.
 
+:func:`narrow_band_damage_rate` is the closed-form Rayleigh (narrow-band)
+damage on the same two-slope curve. It checks the rainflow route on a
+synthetic Gaussian record with a known spectrum.
+
 Limits: the record is taken as representative of the sea state; cycles that
 span two records are not counted; no thickness or mean-stress correction.
 """
@@ -216,6 +220,97 @@ def strain_damage_rate(
         sn_curve=sn_curve,
         scf=k,
     )
+
+
+def narrow_band_damage_rate(
+    stress_rms_mpa,
+    zero_upcrossing_hz,
+    sn_curve: str = "DNV-D",
+) -> float:
+    """Closed-form damage per hour of a narrow-band Gaussian stress process.
+
+    Stress ranges are Rayleigh distributed, ``P(S > s) = exp(-(s / s0)**2)``
+    with ``s0 = 2 sqrt(2) sigma``, at one cycle per zero up-crossing (Bendat
+    1964). The range moment is split at the knee stress ``S1`` with the
+    incomplete gamma functions, on the same two-slope curve and branch rule as
+    :func:`strain_damage_rate` (``m1`` where ``N <= 1e7``, ``m2`` below ``S1``)::
+
+        D/h = 3600 nu0 [ s0**m1 Gamma(1 + m1/2, z) / a1
+                       + s0**m2 gamma(1 + m2/2, z) / a2 ],   z = (S1 / s0)**2
+
+    with ``Gamma`` and ``gamma`` the upper and lower incomplete gamma
+    functions. For a Gaussian record this is the limit that rainflow damage
+    approaches as the bandwidth goes to zero; for a finite bandwidth, rainflow
+    gives less.
+
+    Args:
+        stress_rms_mpa: Standard deviation of the stress process [MPa], SCF
+            included. Zero gives zero damage.
+        zero_upcrossing_hz: Mean zero up-crossing rate ``nu0`` [Hz].
+        sn_curve: In-air DNV-RP-C203 curve name, as in :func:`strain_damage_rate`.
+
+    Returns:
+        Damage per hour [1/h].
+    """
+    from scipy import special
+
+    calc = VIVFatigueCalculator()
+    if sn_curve not in calc.SN_CURVES:
+        raise ValueError(f"Unknown S-N curve: {sn_curve!r}; use one of {sorted(calc.SN_CURVES)}")
+    sigma_arr = _real_array("stress_rms_mpa", stress_rms_mpa)
+    if sigma_arr.ndim != 0:
+        raise ValueError(f"stress_rms_mpa must be a single number, got shape {sigma_arr.shape}")
+    sigma = float(sigma_arr)
+    if not math.isfinite(sigma) or sigma < 0.0:
+        raise ValueError(f"stress_rms_mpa must be finite and not negative, got {sigma!r}")
+    nu0 = _positive_scalar("zero_upcrossing_hz", zero_upcrossing_hz)
+    if sigma == 0.0:
+        return 0.0
+    c = calc.SN_CURVES[sn_curve]
+    s0 = 2.0 * math.sqrt(2.0) * sigma
+    s_knee = 10.0 ** ((c.log_a1 - math.log10(c.knee)) / c.m1)
+    z = (s_knee / s0) ** 2
+    g1 = 1.0 + c.m1 / 2.0
+    g2 = 1.0 + c.m2 / 2.0
+    upper = special.gammaincc(g1, z) * special.gamma(g1)  # ranges on the m1 branch
+    lower = special.gammainc(g2, z) * special.gamma(g2)  # ranges below the knee
+    per_cycle = s0**c.m1 * upper / 10.0**c.log_a1 + s0**c.m2 * lower / 10.0**c.log_a2
+    return float(3600.0 * nu0 * per_cycle)
+
+
+def spectral_rms_and_upcrossing(signal, sample_rate_hz) -> tuple[float, float]:
+    """Standard deviation and mean zero up-crossing rate of a uniformly sampled record.
+
+    ``sigma = sqrt(m0)`` and ``nu0 = sqrt(m2 / m0)`` [Hz] (Rice), with the
+    moments ``m_k = sum f**k |X(f)|**2`` of the record's one-sided discrete
+    spectrum after the mean is removed. Use them as inputs to
+    :func:`narrow_band_damage_rate`.
+
+    Args:
+        signal: 1-D record (any unit), at least 4 finite samples.
+        sample_rate_hz: Sampling rate [Hz].
+
+    Returns:
+        ``(sigma, nu0_hz)``; ``sigma`` is in the unit of ``signal``.
+    """
+    x = _real_array("signal", signal).astype(float)
+    if x.ndim != 1 or x.size < 4:
+        raise ValueError(f"signal must be 1-D with at least 4 samples, got shape {x.shape}")
+    if not np.all(np.isfinite(x)):
+        raise ValueError("signal must be finite")
+    fs = _positive_scalar("sample_rate_hz", sample_rate_hz)
+    x = x - x.mean()
+    power = np.abs(np.fft.rfft(x)) ** 2
+    f = np.fft.rfftfreq(x.size, d=1.0 / fs)
+    weight = np.full(f.size, 2.0)
+    weight[0] = 1.0
+    if x.size % 2 == 0:
+        weight[-1] = 1.0  # Nyquist bin appears once
+    m0 = float(np.sum(weight * power))
+    if m0 == 0.0:
+        raise ValueError("signal is constant; it has no zero up-crossings")
+    m2 = float(np.sum(weight * f**2 * power))
+    return float(np.std(x)), math.sqrt(m2 / m0)
 
 
 _LOCK_IN_STATES = ("safe", "marginal", "lock-in")
