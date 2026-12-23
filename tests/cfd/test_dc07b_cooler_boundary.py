@@ -169,6 +169,39 @@ def test_one_failed_grid_withholds_the_comparison_and_balanced_runs_restore_it()
     assert out["status"]["comparisons_withheld"] == ["log_load"]
 
 
+@pytest.mark.skipif(not RESULTS.is_file(), reason="no stored results")
+@pytest.mark.parametrize("key, value", [("cooler_heat_w", float("nan")), ("cooler_heat_w", None),
+                                        ("return_c", float("nan")), ("sensor_drift_k", [0.01] * 11 + [float("nan")]),
+                                        ("sensor_drift_k", []), ("sensor_c", [float("nan")] * 12)])
+def test_missing_data_withholds_the_comparison(key, value):
+    # review round 3, point 1: NaN compares false with every limit, so it must not pass the checks
+    out = json.loads(RESULTS.read_text())
+    out = {k: out[k] for k in ("cooler_terms", "measured", "dc07_fine")} | {
+        "variants": {"log_load": copy.deepcopy(out["variants"]["log_load"])}}
+    entry = out["variants"]["log_load"]
+    logged = out["cooler_terms"]["supply_k"] - 273.15 + out["cooler_terms"]["rise_k"]
+    for r in entry["runs"].values():
+        r |= {"cooler_heat_w": r["power_w"], "return_c": logged, "sensor_drift_k": [0.01] * 12}
+    entry["runs"]["medium"][key] = value
+    b.evaluate(BASE, OWN, out)
+    assert "comparison" not in entry
+    failed = entry["comparison_withheld"]["failed_runs"]["log_load-medium, 4000 it"]
+    assert "missing data" in failed["failed"] and key in failed["missing"]
+
+
+def test_run_checks_never_pass_a_non_finite_value():
+    acc = OWN["run_acceptance"]
+    good = {"cooler_heat_w": 1990.0, "power_w": 1999.0, "return_c": 25.55, "sensor_drift_k": [0.1, -0.2]}
+    assert b.run_checks(good, TERMS, acc)["failed"] == []
+    nan = float("nan")
+    for bad in ({"cooler_heat_w": nan}, {"power_w": 0.0}, {"return_c": float("inf")},
+                {"sensor_drift_k": [nan, 0.1]}, {"sensor_drift_k": [0.1, nan]}):
+        ch = b.run_checks(good | bad, TERMS, acc)
+        assert ch["failed"][0] == "missing data" and ch["status"] == "failed diagnostic"
+    ch = b.run_checks(good | {"cooler_heat_w": nan}, TERMS, acc)
+    assert ch["heat_balance_pct"] is None and ch["max_drift_k"] == pytest.approx(0.2)
+
+
 def _table_rows(md: str):
     block = []
     for ln in md.splitlines() + [""]:
@@ -206,14 +239,24 @@ def test_an_extension_in_progress_is_not_finished(tmp_path):
 
 
 # ------------------------------------------------- resume and extend (no solver) ---
-CTRL = "startFrom startTime;\nendTime {end};\nwriteInterval 1000;\npurgeWrite 2;\n"
+CTRL = "startFrom startTime;\nstartTime 0;\nendTime {end};\nwriteInterval 1000;\npurgeWrite 2;\n"
+RANKS = BASE["decomposition"][0] * BASE["decomposition"][1] * BASE["decomposition"][2]
+FIELDS = ("T", "U", "p_rgh")
+
+
+def _checkpoint(case: Path, time: str, ranks=range(RANKS), fields=FIELDS) -> None:
+    for i in ranks:
+        (case / f"processor{i}" / time).mkdir(parents=True, exist_ok=True)
+        for f in fields:
+            (case / f"processor{i}" / time / f).write_text("field")
 
 
 def _stopped_case(case: Path, end: int = 4000, setup: bool = True) -> Path:
-    """A stopped DC-07b run: checkpoint at 1000, driver probes and a user's own post-processing."""
-    for proc in ("processor0", "processor1"):
-        (case / proc / "1000").mkdir(parents=True)
-        (case / proc / "1000" / "T").write_text("field")
+    """A stopped DC-07b run: checkpoint at 1000 on every rank, driver probes and other post-processing."""
+    (case / "0").mkdir(parents=True)
+    for f in FIELDS:
+        (case / "0" / f).write_text("initial")
+    _checkpoint(case, "1000")
     (case / "system").mkdir(parents=True)
     (case / "system/controlDict").write_text(CTRL.format(end=end))
     rows = "# Time T\n" + "".join(f"{i} 300\n" for i in range(10, 1210, 10))
@@ -222,10 +265,20 @@ def _stopped_case(case: Path, end: int = 4000, setup: bool = True) -> Path:
         (case / "postProcessing" / func / "0" / "T").write_text(rows)
         (case / "postProcessing" / func / "1000").mkdir(parents=True)
         (case / "postProcessing" / func / "1000" / "keep").write_text("1010 301\n")
+    (case / "postProcessing/sensors/0/backup").write_text("1010 301\n")       # review round 3, point 3
+    (case / "postProcessing/sensors/1000/T").write_text("# Time T\n1010 301\n")   # a stopped resume's output
+    flow = case / "postProcessing/inrowInletFlow/0"
+    flow.mkdir(parents=True)
+    (flow / "surfaceFieldValue.dat").write_text("# Time sum(phi)\n" + "".join(f"{i} 0.4\n" for i in range(10, 1210, 10)))
+    (flow / "notes.txt").write_text("1010 keep\n")
     (case / "log.buoyantSimpleFoam").write_text("ClockTime = 40 s\n")
     if setup:
         (case / "case_setup.json").write_text(json.dumps({"iterations": end, "mesh": {"cells": 10}}))
     return case
+
+
+def _snapshot(case: Path) -> dict:
+    return {p: p.read_text() for p in case.rglob("*") if p.is_file()} | {"names": sorted(map(str, case.rglob("*")))}
 
 
 def _no_rmtree(*_a, **_k):
@@ -234,11 +287,11 @@ def _no_rmtree(*_a, **_k):
 
 def test_resume_refuses_a_case_it_did_not_write_and_changes_nothing(tmp_path, monkeypatch):
     case = _stopped_case(tmp_path / "table1-coarse", setup=False)
-    before = {p: p.read_text() for p in case.rglob("*") if p.is_file()}
+    before = _snapshot(case)
     monkeypatch.setattr(b.shutil, "rmtree", _no_rmtree)
     with pytest.raises(RuntimeError, match="case_setup.json"):
         b.resume(case)
-    assert {p: p.read_text() for p in case.rglob("*") if p.is_file()} == before
+    assert _snapshot(case) == before
 
 
 def test_resume_refuses_a_case_whose_end_time_is_not_its_setup(tmp_path, monkeypatch):
@@ -248,6 +301,43 @@ def test_resume_refuses_a_case_whose_end_time_is_not_its_setup(tmp_path, monkeyp
     with pytest.raises(RuntimeError, match="endTime"):
         b.resume(case)
     assert "startFrom startTime;" in (case / "system/controlDict").read_text()
+
+
+def _drop_processor1(case):
+    for f in (case / "processor1/1000").iterdir():
+        f.unlink()
+    (case / "processor1/1000").rmdir()
+    (case / "processor1").rmdir()
+
+
+@pytest.mark.parametrize("damage, match", [
+    (_drop_processor1, "processor set"),                                                  # review point 4
+    (lambda case: _checkpoint(case, "2000", ranks=[0], fields=("T",)), "different times"),  # partial write
+    (lambda case: (case / "processor3/1000/U").unlink(), "lacks fields"),
+    (lambda case: _checkpoint(case, "1000", ranks=[RANKS]), "processor set"),               # an extra rank
+])
+def test_resume_refuses_an_incomplete_checkpoint_and_changes_nothing(tmp_path, monkeypatch, damage, match):
+    case = _stopped_case(tmp_path / "table1-coarse")
+    damage(case)
+    before = _snapshot(case)
+    monkeypatch.setattr(b.shutil, "rmtree", _no_rmtree)
+    monkeypatch.setattr(b.ht, "solve", lambda *a, **k: pytest.fail("solver launched"))
+    with pytest.raises(RuntimeError, match=match):
+        b.resume(case)
+    assert _snapshot(case) == before
+
+
+def test_resume_refuses_a_history_that_is_a_link(tmp_path, monkeypatch):
+    outside = tmp_path / "outside.dat"
+    outside.write_text("# Time T\n1010 301\n")
+    case = _stopped_case(tmp_path / "table1-coarse")
+    (case / "postProcessing/sensors/0/T").unlink()
+    (case / "postProcessing/sensors/0/T").symlink_to(outside)
+    monkeypatch.setattr(b.ht, "solve", lambda *a, **k: pytest.fail("solver launched"))
+    with pytest.raises(RuntimeError, match="link"):
+        b.resume(case)
+    assert outside.read_text() == "# Time T\n1010 301\n"
+    assert "startFrom startTime;\nstartTime 0;" in (case / "system/controlDict").read_text()
 
 
 def _fake_foam(monkeypatch, seconds, captured):
@@ -269,15 +359,24 @@ def _fake_foam(monkeypatch, seconds, captured):
 
 def test_resume_edits_only_the_driver_histories(tmp_path, monkeypatch):
     case = _stopped_case(tmp_path / "table1-coarse")
-    custom = {p: p.read_text() for p in (case / "postProcessing/custom").rglob("*") if p.is_file()}
+    driver = {case / "postProcessing/sensors/0/T", case / "postProcessing/sensors/1000/T",
+              case / "postProcessing/inrowInletFlow/0/surfaceFieldValue.dat"}
+    others = {p: t for p, t in _snapshot(case).items() if p != "names" and p not in driver
+              and "postProcessing" in str(p)}
     captured: list[float] = []
     _fake_foam(monkeypatch, [50], captured)
     b.resume(case)
-    assert {p: p.read_text() for p in (case / "postProcessing/custom").rglob("*") if p.is_file()} == custom
-    assert not (case / "postProcessing/sensors/1000").exists()       # the stopped resume's own output
+    # every other file under postProcessing is kept byte for byte (sensors/1000/keep, sensors/0/backup, ...)
+    assert {p: p.read_text() for p in others} == others
+    assert (case / "postProcessing/sensors/0/backup").read_text() == "1010 301\n"
+    assert (case / "postProcessing/sensors/1000/keep").read_text() == "1010 301\n"
+    assert not (case / "postProcessing/sensors/1000/T").exists()     # the stopped resume's own output
     kept = (case / "postProcessing/sensors/0/T").read_text().splitlines()
-    assert kept[-1] == "1000 300"                                    # rows after the checkpoint dropped
-    assert "startFrom latestTime;" in (case / "system/controlDict").read_text()
+    assert kept[-1] == "1000 300" and len(kept) == 1 + 100           # 20 rows after the checkpoint dropped
+    flow = (case / "postProcessing/inrowInletFlow/0/surfaceFieldValue.dat").read_text().splitlines()
+    assert flow[-1] == "1000 0.4"
+    text = (case / "system/controlDict").read_text()
+    assert "startFrom startTime;" in text and "startTime 1000;" in text and "latestTime" not in text
     assert captured == [pytest.approx(40 + 50)]
 
 
@@ -285,6 +384,9 @@ def test_extension_time_counts_the_first_run_once(tmp_path, monkeypatch):
     # first run: 100 s in its manifest, including a 30 s part stopped and resumed;
     # extension: stopped after 20 s, then resumed for a 50 s final solve: 100 + 20 + 50 = 170 s
     src = tmp_path / "log_load" / "table1-coarse"
+    (src / "0").mkdir(parents=True)
+    for f in FIELDS:
+        (src / "0" / f).write_text("initial")
     (src / "system").mkdir(parents=True)
     (src / "system/controlDict").write_text(CTRL.format(end=4000))
     (src / "case_setup.json").write_text(json.dumps({"iterations": 4000, "mesh": {"cells": 10}}))
@@ -296,9 +398,7 @@ def test_extension_time_counts_the_first_run_once(tmp_path, monkeypatch):
     with pytest.raises(RuntimeError, match="time limit"):
         b.extend(tmp_path, "log_load", "coarse", 8000)
     dst = tmp_path / "log_load-ext" / "table1-coarse"
-    for proc in ("processor0", "processor1"):
-        (dst / proc / "5000").mkdir(parents=True)
-        (dst / proc / "5000" / "T").write_text("field")
+    _checkpoint(dst, "5000")
     b.resume(dst)
     assert captured == [pytest.approx(170.0)]                        # not 100 + 30 + 20 + 50 = 200
     assert (dst / "log.buoyantSimpleFoam.first.part1").is_file()     # inherited, not one of its own parts

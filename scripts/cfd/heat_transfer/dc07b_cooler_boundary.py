@@ -36,8 +36,9 @@ import yaml
 DOC = ht.RUNS_DOC / "dc-07b-cooler-boundary"
 VARIANTS = ("cooler_balance", "log_load")
 GRIDS = ("coarse", "medium", "fine")
-# function objects the DC-07 set-up writes; resume edits no other post-processing output
-DRIVER_FUNCTIONS = ("sensors", "inrowInletFlow", "inrowOutletFlow", "inrowInletT", "inrowOutletT")
+# the history files the DC-07 set-up's function objects write; resume edits no other file
+DRIVER_HISTORIES = {"sensors": ("T", "U"), **{f"inrow{side}{kind}": ("surfaceFieldValue.dat",)
+                                              for side in ("Inlet", "Outlet") for kind in ("Flow", "T")}}
 SOLVER_LOG = "log.buoyantSimpleFoam"
 R_UNIVERSAL = 8314.47        # J/(kmol K), as OpenFOAM's specie library
 
@@ -116,10 +117,39 @@ def _own_parts(case: Path) -> list[Path]:
     return sorted(case.glob(f"{SOLVER_LOG}.part*"), key=lambda p: int(re.sub(r"\D", "", p.name.split("part")[-1]) or 0))
 
 
+def _time_name(name: str) -> bool:
+    return re.fullmatch(r"\d+(\.\d+)?", name) is not None
+
+
+def _real_dir(path: Path, case: Path) -> bool:
+    """A directory that is not a link and lies inside ``case``."""
+    return path.is_dir() and not path.is_symlink() and path.resolve().is_relative_to(case.resolve())
+
+
+def _trimmed(path: Path, start: float) -> str:
+    """The text of a history file without its rows after ``start``; raises on a row it cannot read."""
+    keep = []
+    for ln in path.read_text().splitlines(keepends=True):
+        if ln.startswith("#") or not ln.strip():
+            keep.append(ln)
+            continue
+        try:
+            t = float(ln.split()[0])
+        except ValueError as exc:
+            raise RuntimeError(f"{path}: unreadable row {ln.strip()[:40]!r}") from exc
+        if t <= start:
+            keep.append(ln)
+    return "".join(keep)
+
+
 def resume_plan(case: Path) -> dict:
     """Check that ``case`` is a stopped run of this driver with a usable checkpoint; changes nothing.
 
-    Returns the restart iteration, the end iteration, the set-up record and the driver outputs to trim.
+    The checkpoint is the newest time that every processor of the full decomposition wrote with every
+    field of the case's ``0`` directory. A processor set that is incomplete, or a processor holding a
+    newer time than the others (a partial write), is refused. Returns the restart time, the end
+    iteration, the set-up record, the new text of each driver history to trim and the driver history
+    files written after the restart.
     """
     setup_path = case / "case_setup.json"
     if not setup_path.is_file():
@@ -127,19 +157,37 @@ def resume_plan(case: Path) -> dict:
     setup_rec = json.loads(setup_path.read_text())
     if "mesh" not in setup_rec or "iterations" not in setup_rec:
         raise RuntimeError(f"{setup_path} is not a DC-07 set-up record")
-    procs = sorted(p for p in case.glob("processor*") if p.is_dir() and re.fullmatch(r"processor\d+", p.name))
-    if not procs:
-        raise RuntimeError(f"{case} has no decomposed checkpoint")
-    stamps = [{p.name for p in proc.iterdir() if re.fullmatch(r"\d+(\.\d+)?", p.name) and float(p.name) > 0}
-              for proc in procs]
-    common = set.intersection(*stamps)
-    if not common:
-        raise RuntimeError(f"{case}: no time written by every processor")
-    start_name = max(common, key=float)
+    split = dc07.load()["decomposition"]
+    ranks = split[0] * split[1] * split[2]
+    want = {f"processor{i}" for i in range(ranks)}
+    have = {p.name for p in case.glob("processor*") if re.fullmatch(r"processor\d+", p.name)}
+    if have != want:
+        raise RuntimeError(f"{case}: processor set {sorted(have)} is not the {ranks}-rank decomposition "
+                           f"(missing {sorted(want - have)}, extra {sorted(have - want)})")
+    procs = [case / f"processor{i}" for i in range(ranks)]
+    if not all(_real_dir(p, case) for p in procs):
+        raise RuntimeError(f"{case}: a processor directory is a link or not a directory")
+    zero = case / "0"
+    fields = sorted(f.name for f in zero.iterdir() if f.is_file() and not f.name.startswith(".")) \
+        if _real_dir(zero, case) else []
+    if not fields:
+        raise RuntimeError(f"{case} has no 0 directory naming the fields a checkpoint needs")
+    latest = []
+    for proc in procs:
+        stamps = [p.name for p in proc.iterdir() if p.is_dir() and _time_name(p.name) and float(p.name) > 0]
+        if not stamps:
+            raise RuntimeError(f"{proc} holds no written time")
+        latest.append(max(stamps, key=float))
+    if len({float(t) for t in latest}) != 1:
+        raise RuntimeError(f"{case}: processors end at different times {sorted(set(latest), key=float)} "
+                           "(a partial write); not resumed")
+    start_name = latest[0]
     start = float(start_name)
     for proc in procs:
-        if not any((proc / start_name).iterdir()):
-            raise RuntimeError(f"{proc / start_name} is empty")
+        missing = [f for f in fields if not (proc / start_name / f).is_file()
+                   or (proc / start_name / f).stat().st_size == 0]
+        if not _real_dir(proc / start_name, case) or missing:
+            raise RuntimeError(f"{proc / start_name} lacks fields {missing}")
     text = (case / "system/controlDict").read_text()
     end = int(re.search(r"\bendTime\s+(\d+);", text).group(1))
     if end != setup_rec["iterations"]:
@@ -148,43 +196,68 @@ def resume_plan(case: Path) -> dict:
         raise RuntimeError(f"{case.name} already at {start}")
     if not (case / SOLVER_LOG).is_file():
         raise RuntimeError(f"{case} has no {SOLVER_LOG} from the stopped solve")
-    trim, drop = [], []
-    for func in DRIVER_FUNCTIONS:
-        for folder in sorted((case / "postProcessing" / func).glob("*")):
-            if not (folder.is_dir() and re.fullmatch(r"\d+(\.\d+)?", folder.name)):
+    post = case / "postProcessing"
+    trim, drop = {}, []
+    if post.exists() or post.is_symlink():
+        if not _real_dir(post, case):
+            raise RuntimeError(f"{post} is a link or not a directory")
+        for func, names in DRIVER_HISTORIES.items():
+            fdir = post / func
+            if not (fdir.exists() or fdir.is_symlink()):
                 continue
-            if float(folder.name) >= start:      # written by a stopped resume of this same start
-                drop.append(folder)
-            else:
-                trim += [f for f in folder.iterdir() if f.is_file()]
-    return {"start": start, "end": end, "setup": setup_rec, "trim": trim, "drop": drop}
+            if not _real_dir(fdir, case):
+                raise RuntimeError(f"{fdir} is a link or not a directory")
+            for folder in sorted(fdir.iterdir()):
+                if not _time_name(folder.name):
+                    continue
+                if not _real_dir(folder, case):
+                    raise RuntimeError(f"{folder} is a link or not a directory")
+                for name in names:
+                    path = folder / name
+                    if path.is_symlink():
+                        raise RuntimeError(f"{path} is a link; not edited")
+                    if not path.is_file():
+                        continue
+                    if float(folder.name) >= start:      # written by a stopped resume of this same start
+                        drop.append(path)
+                    else:
+                        trim[path] = _trimmed(path, start)
+    return {"start": start, "start_name": start_name, "end": end, "setup": setup_rec, "trim": trim,
+            "drop": drop, "ranks": ranks, "split": split}
+
+
+def _restart_at(text: str, start_name: str) -> str:
+    """controlDict text that restarts at the validated time, not at whatever time is newest."""
+    text = re.sub(r"\bstartFrom\s+\w+;", "startFrom startTime;", text)
+    if re.search(r"\bstartTime\s+[^;]+;", text):
+        return re.sub(r"\bstartTime\s+[^;]+;", f"startTime {start_name};", text, count=1)
+    return text.replace("startFrom startTime;", f"startFrom startTime;\nstartTime {start_name};", 1)
 
 
 def resume(case: Path) -> dict:
-    """Continue a stopped run in place from its last decomposed write to the end time in its controlDict.
+    """Continue a stopped run in place from its validated checkpoint to the end time in its controlDict.
 
-    Ownership and the checkpoint are checked before anything is changed. Only the driver's own probe and
-    cooler histories (DRIVER_FUNCTIONS) are edited: their rows after the restart are dropped, so the history
-    has no repeated iterations. The wall time adds the last ClockTime of each stopped part of this case's
-    own solve; for an extension, the time of the run it was copied from enters once, through its manifest.
+    Ownership, the processor set and the checkpoint are checked before anything is changed; the restart
+    time is written into controlDict explicitly. Only the driver's own history files (DRIVER_HISTORIES)
+    are edited: their rows after the restart are dropped, so the history has no repeated iterations, and
+    the same files written after the restart are removed. Other files are left alone. The wall time adds
+    the last ClockTime of each stopped part of this case's own solve; for an extension, the time of the
+    run it was copied from enters once, through its manifest.
     """
     plan = resume_plan(case)
-    start, end, setup_rec = plan["start"], plan["end"], plan["setup"]
+    end, setup_rec = plan["end"], plan["setup"]
     ctrl = case / "system/controlDict"
-    ctrl.write_text(re.sub(r"\bstartFrom\s+\w+;", "startFrom latestTime;", ctrl.read_text()))
-    for folder in plan["drop"]:
-        shutil.rmtree(folder)
-    for dat in plan["trim"]:
-        lines = dat.read_text().splitlines(keepends=True)
-        dat.write_text("".join(ln for ln in lines if ln.startswith("#") or not ln.strip()
-                               or float(ln.split()[0]) <= start))
+    ctrl.write_text(_restart_at(ctrl.read_text(), plan["start_name"]))
+    for path in plan["drop"]:
+        path.unlink()
+    for path, text in plan["trim"].items():
+        path.write_text(text)
     parts = _own_parts(case)
     (case / SOLVER_LOG).rename(case / f"{SOLVER_LOG}.part{len(parts) + 1}")
     before = sum(_clock(p) for p in _own_parts(case))
     prior = json.loads((case / "manifest.json").read_text())["solver_wall_s"] if "extended_from" in setup_rec else 0.0
     env = ht.foam_env()
-    split = dc07.load()["decomposition"]
-    ranks = split[0] * split[1] * split[2]
+    split, ranks = plan["split"], plan["ranks"]
     seconds = ht.solve(case, env, "buoyantSimpleFoam", ranks)
     ht.sh(case, env, "reconstructPar", ["reconstructPar", "-latestTime"])
     return ht.manifest(case, env, "buoyantSimpleFoam", ranks, split, prior + before + seconds, end,
@@ -269,27 +342,42 @@ def assess(base: dict, band: dict, meas: dict, runs: dict[str, dict], supply_c: 
     u_num_mean = float(np.mean([r["check"]["u_num"] for r in rows]))
     bias = dc07.interval_check(float(e.mean()), u_num_mean, band["sensor_accuracy_k"] / math.sqrt(3),
                                band["mean_bias_k"], k)
-    verdicts = [r["check"]["verdict"] for r in rows]
-    return {"rows": rows, "mean_bias": bias, "mean_abs_error_k": float(np.abs(e).mean()),
-            "max_abs_error_k": float(np.abs(e).max()), "rms_error_k": float(np.sqrt((e ** 2).mean())),
-            "within_band_before_uncertainty": int((np.abs(e) <= band["per_sensor_k"]).sum()),
-            "outside_band_beyond_uncertainty": [r["unit"] for r in rows
-                                                if abs(r["E_k"]) - r["check"]["k_u_val"] > band["per_sensor_k"]],
-            "verdict_counts": {v: verdicts.count(v) for v in ("pass", "fail", "unresolved")},
-            "rung": "pass" if all(v == "pass" for v in verdicts) and bias["verdict"] == "pass" else
-                    ("fail" if "fail" in verdicts or bias["verdict"] == "fail" else "unresolved")}
+    return dc07.apply_grid_requirement(
+        {"rows": rows, "mean_bias": bias, "mean_abs_error_k": float(np.abs(e).mean()),
+         "max_abs_error_k": float(np.abs(e).max()), "rms_error_k": float(np.sqrt((e ** 2).mean())),
+         "within_band_before_uncertainty": int((np.abs(e) <= band["per_sensor_k"]).sum())})
+
+
+def _finite(x) -> bool:
+    return isinstance(x, (int, float)) and not isinstance(x, bool) and math.isfinite(x)
 
 
 def run_checks(run: dict, terms: dict, acc: dict) -> dict:
-    """The three run checks of case.yaml ``run_acceptance``; ``failed`` names the ones a run misses."""
-    balance = 100 * (run["cooler_heat_w"] / run["power_w"] - 1)
-    ret = run["return_c"] - (terms["supply_k"] - 273.15 + terms["rise_k"])
-    drift = max(abs(x) for x in run["sensor_drift_k"])
-    failed = [name for name, bad in (("heat balance", abs(balance) > acc["heat_balance_pct"]),
-                                     ("return", abs(ret) > acc["return_k"]),
-                                     ("drift", drift > acc["max_drift_k"])) if bad]
-    return {"heat_balance_pct": balance, "return_minus_log_k": ret, "max_drift_k": drift, "failed": failed,
-            "status": "failed diagnostic" if failed else "accepted"}
+    """The three run checks of case.yaml ``run_acceptance``; ``failed`` names the ones a run misses.
+
+    A missing or non-finite input (NaN compares false, so it would pass a plain limit test) fails the run
+    as "missing data", and a check that cannot be formed records None, never a pass.
+    """
+    missing = [k for k in ("cooler_heat_w", "power_w", "return_c") if not _finite(run.get(k))]
+    if "power_w" not in missing and run["power_w"] <= 0:
+        missing.append("power_w")
+    drifts = run.get("sensor_drift_k")
+    if not isinstance(drifts, list) or not drifts or not all(_finite(x) for x in drifts):
+        missing.append("sensor_drift_k")
+    for key in ("sensor_c", "sensor_half_range_k"):        # used by the comparison when present
+        if key in run and (not isinstance(run[key], list) or not run[key] or not all(_finite(x) for x in run[key])):
+            missing.append(key)
+    balance = (100 * (run["cooler_heat_w"] / run["power_w"] - 1)
+               if not {"cooler_heat_w", "power_w"} & set(missing) else None)
+    ret = run["return_c"] - (terms["supply_k"] - 273.15 + terms["rise_k"]) if "return_c" not in missing else None
+    drift = max(abs(x) for x in drifts) if "sensor_drift_k" not in missing else None
+    failed = ["missing data"] if missing else []
+    failed += [name for name, value, limit in (("heat balance", balance, acc["heat_balance_pct"]),
+                                               ("return", ret, acc["return_k"]),
+                                               ("drift", drift, acc["max_drift_k"]))
+               if value is not None and not abs(value) <= limit]
+    return {"heat_balance_pct": balance, "return_minus_log_k": ret, "max_drift_k": drift, "missing": missing,
+            "failed": failed, "status": "failed diagnostic" if failed else "accepted"}
 
 
 def accepted(run: dict) -> bool:
@@ -378,8 +466,8 @@ def retable() -> dict:
     return finish(base, own, json.loads((DOC / "results.json").read_text()))
 
 
-def _f(x: float, n: int = 2) -> str:
-    return f"{x:.{n}f}"
+def _f(x: float | None, n: int = 2) -> str:
+    return f"{x:.{n}f}" if _finite(x) else "n/a"
 
 
 def _all_runs(entry: dict) -> list[tuple[str, dict]]:
@@ -463,21 +551,25 @@ def write_tables(base: dict, out: dict) -> None:
         c = entry.get("comparison")
         if not c:
             continue
-        lines += ["| U | E fine (K) | Grid status | U_num (K) | k u_val (K) | abs(E) + k u_val (K) | "
-                  "Verdict (1 K sensor) | Verdict (2 K sensor) |", "|---:|---:|---|---:|---:|---:|---|---|"]
+        lines += ["| U | E fine (K) | Grid status | R | U_num (K) | k u_val (K) | abs(E) + k u_val (K) | "
+                  "Verdict (1 K sensor) | Local diagnostic (1 K sensor) | Verdict (2 K sensor) |",
+                  "|---:|---:|---|---:|---:|---:|---:|---|---|---|"]
         for r in c["rows"]:
             ch = r["check"]
             lines.append(f"| {r['unit']} | {_f(r['E_k'])} | {r['numerical']['status'].split(':')[0]} | "
+                         f"{_f(r['convergence_ratio'], 3)} | "
                          f"{_f(r['numerical']['U_num_k'])} | {_f(ch['k_u_val'])} | {_f(abs(ch['E']) + ch['k_u_val'])} | "
-                         f"{ch['verdict']} | {r['check_alt_accuracy']['verdict']} |")
+                         f"{ch['verdict']} | {ch['local_verdict']} | {r['check_alt_accuracy']['verdict']} |")
         b = c["mean_bias"]
-        vc = c["verdict_counts"]
+        vc, lc = c["verdict_counts"], c["local_verdict_counts"]
         lines += ["", f"Table {n_table}. {v}: fine-grid error against the 1.5 K band, "
                   f"k = {out['band']['coverage_k']}. Mean bias {_f(b['E'])} K against 0.5 K: k u_val = "
                   f"{_f(b['k_u_val'])} K, {b['verdict']}. Mean |E| {_f(c['mean_abs_error_k'])} K, max |E| "
                   f"{_f(c['max_abs_error_k'])} K, {c['within_band_before_uncertainty']} of 12 within 1.5 K before "
-                  f"uncertainty. Sensors: {vc['pass']} pass, {vc['fail']} fail, {vc['unresolved']} unresolved. "
-                  f"|E| beyond 1.5 K + k u_val: "
+                  f"uncertainty. Sensors: {vc['pass']} pass, {vc['fail']} fail, {vc['unresolved']} unresolved "
+                  "(ladder; unresolved where the grids do not converge monotonically, 0 < R < 1); local diagnostic "
+                  f"with 3 x the grid spread: {lc['pass']} pass, {lc['fail']} fail, {lc['unresolved']} unresolved. "
+                  f"|E| beyond 1.5 K + k u_val (monotone grids): "
                   f"{', '.join(f'{u}U' for u in c['outside_band_beyond_uncertainty']) or 'none'}. Rung: {c['rung']}.",
                   ""]
         n_table += 1

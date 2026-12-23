@@ -152,7 +152,8 @@ def test_stored_comparison_is_consistent():
         assert row["E_k"] == pytest.approx(row["cfd_c"][-1] - row["measured_c"], abs=1e-4)
         check = dc.interval_check(row["E_k"], row["check"]["u_num"], row["check"]["u_D"], band["per_sensor_k"],
                                   band["coverage_k"])
-        assert check["verdict"] == row["check"]["verdict"]
+        assert check["verdict"] == row["check"]["local_verdict"]
+        assert row["check"]["verdict"] == (check["verdict"] if row["grid_requirement_met"] else "unresolved")
     errors = [r["E_k"] for r in comp["rows"]]
     assert comp["mean_bias"]["E"] == pytest.approx(np.mean(errors), abs=1e-4)
     assert comp["max_abs_error_k"] == pytest.approx(max(map(abs, errors)), abs=1e-4)
@@ -230,9 +231,63 @@ def test_mesh_rebuild_refuses_a_folder_it_did_not_write(tmp_path, monkeypatch):
     assert sentinel.read_text() == "not a mesh"
 
 
+@pytest.mark.parametrize("files", [
+    {"mesh.json": {"grid": "coarse"}},                                    # review round 3, point 2
+    {"mesh.json": {"grid": "coarse", "cells": 10}, dc.MESH_MARK: {"grid": "coarse"}},   # marker without writer
+    {dc.MESH_MARK: {"grid": "fine", "writer": dc.MESH_WRITER}},           # the driver's marker, another grid
+])
+def test_mesh_rebuild_refuses_a_same_grid_folder_without_the_drivers_marker(tmp_path, monkeypatch, files):
+    sentinel = _mesh_root(tmp_path)
+    for name, body in files.items():
+        (sentinel.parent / name).write_text(json.dumps(body))
+
+    def rmtree(path, *a, **k):
+        raise _Removed(path)
+
+    monkeypatch.setattr(dc.shutil, "rmtree", rmtree)
+    with pytest.raises(RuntimeError, match="not a coarse mesh written by this script"):
+        dc.build_mesh(tmp_path, CFG, "coarse")
+    assert sentinel.read_text() == "not a mesh"
+
+
+def test_patch_value_of_an_empty_history_is_missing(tmp_path):
+    out = tmp_path / "postProcessing/inrowInletFlow/0"
+    out.mkdir(parents=True)
+    (out / "surfaceFieldValue.dat").write_text("# Time sum(phi)\n")          # headers only
+    assert math.isnan(dc.patch_value(tmp_path, "inrowInletFlow"))
+    (out / "surfaceFieldValue.dat").write_text("# Time sum(phi)\n10 0.4\n20 nan\n")
+    assert math.isnan(dc.patch_value(tmp_path, "inrowInletFlow"))
+    (out / "surfaceFieldValue.dat").write_text("# Time sum(phi)\n10 0.4\n20 0.6\n")
+    assert dc.patch_value(tmp_path, "inrowInletFlow") == pytest.approx(0.5)
+
+
+@pytest.mark.skipif(not RESULTS_PATH.is_file(), reason="no stored results")
+def test_ladder_verdict_is_unresolved_where_the_grids_do_not_converge_monotonically():
+    comp = json.loads(RESULTS_PATH.read_text())["comparison"]
+    rows = {r["unit"]: r for r in comp["rows"]}
+    # R = (medium - fine) / (coarse - medium) from the stored temperatures (review round 3, point 5)
+    assert rows[24]["convergence_ratio"] == pytest.approx((24.985 - 25.0917) / (25.1217 - 24.985), abs=1e-3)
+    assert rows[24]["convergence_ratio"] == pytest.approx(-0.781, abs=1e-3)
+    assert rows[26]["convergence_ratio"] == pytest.approx(1.020, abs=1e-3)
+    for unit in (24, 26):
+        assert rows[unit]["check"]["local_verdict"] == "fail"
+        assert rows[unit]["check"]["verdict"] == "unresolved" and not rows[unit]["grid_requirement_met"]
+    met = sorted(u for u, r in rows.items() if r["grid_requirement_met"])
+    assert met == [20, 36] and all(0 < rows[u]["convergence_ratio"] < 1 for u in met)
+    assert comp["local_verdict_counts"] == {"pass": 0, "fail": 4, "unresolved": 8}
+    assert comp["verdict_counts"] == {"pass": 0, "fail": 2, "unresolved": 10}
+    assert [u for u, r in rows.items() if r["check"]["verdict"] == "fail"] == [20, 36]
+    assert comp["mean_bias"]["verdict"] == "unresolved" and comp["rung"] == "fail"
+    assert comp["outside_band_beyond_uncertainty"] == [20]
+    assert comp["outside_band_beyond_local_uncertainty"] == [20, 38]
+    again = dc.apply_grid_requirement(json.loads(json.dumps(comp)))          # idempotent on a stored record
+    assert again["verdict_counts"] == comp["verdict_counts"]
+    assert again["local_verdict_counts"] == comp["local_verdict_counts"]
+
+
 def test_mesh_rebuild_replaces_its_own_folder(tmp_path, monkeypatch):
     sentinel = _mesh_root(tmp_path)
-    (sentinel.parent / dc.MESH_MARK).write_text(json.dumps({"grid": "coarse"}))   # a build that stopped
+    (sentinel.parent / dc.MESH_MARK).write_text(json.dumps({"grid": "coarse", "writer": dc.MESH_WRITER}))
 
     def rmtree(path, *a, **k):
         raise _Removed(path)

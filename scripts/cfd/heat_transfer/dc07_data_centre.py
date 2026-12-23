@@ -299,18 +299,24 @@ def mark_baffles(geo: dict, origin: np.ndarray, n: list[int], h: np.ndarray) -> 
 
 
 MESH_MARK = ".dc07-mesh"     # written first into every mesh folder this script builds
+MESH_WRITER = "dc07_data_centre.py build_mesh"
 
 
 def owned_mesh(case: Path, grid: str) -> bool:
-    """True when ``case`` is a ``grid`` mesh folder written by build_mesh (its marker or its mesh.json)."""
-    for name in (MESH_MARK, "mesh.json"):
-        path = case / name
-        if path.is_file():
-            try:
-                return json.loads(path.read_text()).get("grid") == grid
-            except (ValueError, AttributeError):
-                return False
-    return False
+    """True only when ``case`` holds this driver's marker for the same ``grid``.
+
+    A ``mesh.json`` alone proves nothing: its ``grid`` field is generic, and any folder can carry one.
+    Folders without the marker (including meshes built before the marker existed) are refused, so that
+    an ambiguous folder is removed by hand and never by this script.
+    """
+    path = case / MESH_MARK
+    if path.is_symlink() or not path.is_file():
+        return False
+    try:
+        mark = json.loads(path.read_text())
+    except ValueError:
+        return False
+    return isinstance(mark, dict) and mark.get("grid") == grid and mark.get("writer") == MESH_WRITER
 
 
 def build_mesh(root: Path, cfg: dict, grid: str) -> dict:
@@ -324,7 +330,7 @@ def build_mesh(root: Path, cfg: dict, grid: str) -> dict:
     if case.exists():
         shutil.rmtree(case)
     (case / "system").mkdir(parents=True)
-    (case / MESH_MARK).write_text(json.dumps({"grid": grid, "writer": "dc07_data_centre.py build_mesh"}))
+    (case / MESH_MARK).write_text(json.dumps({"grid": grid, "writer": MESH_WRITER}))
     top = origin + h * n
     verts = [[origin[0] if i in (0, 3, 4, 7) else top[0], origin[1] if i in (0, 1, 4, 5) else top[1],
               origin[2] if i < 4 else top[2]] for i in range(8)]
@@ -663,9 +669,16 @@ def window_stats(it: np.ndarray, temps: np.ndarray, window: int) -> dict:
 
 
 def patch_value(case: Path, function: str, rows: int = 100) -> float:
-    """Mean of the last ``rows`` entries of a surfaceFieldValue output."""
+    """Mean of the last ``rows`` entries of a surfaceFieldValue output; NaN when it has no finite rows.
+
+    NaN marks the value as missing; the run checks of DC-07b refuse a run with a missing value.
+    """
     table = ht.read_table(ht.latest(case, function, "surfaceFieldValue.dat"))
-    return float(np.mean([r[1] for r in table[-rows:]]))
+    tail = table[-rows:]
+    vals = [r[1] for r in tail if len(r) > 1]       # read_table drops words such as nan, leaving a short row
+    if not tail or len(vals) < len(tail) or not all(math.isfinite(v) for v in vals):
+        return math.nan
+    return float(np.mean(vals))
 
 
 def interval_check(error: float, u_num: float, u_d: float, tol: float, k: float) -> dict:
@@ -679,6 +692,50 @@ def interval_check(error: float, u_num: float, u_d: float, tol: float, k: float)
         verdict = "fail"
     return {"E": error, "u_num": u_num, "u_D": u_d, "u_val": u_val, "k_u_val": k * u_val, "tolerance": tol,
             "verdict": verdict}
+
+
+def convergence_ratio(fine_to_coarse: list[float]) -> float:
+    """R = (medium - fine) / (coarse - medium); monotone convergence needs 0 < R < 1."""
+    f1, f2, f3 = fine_to_coarse
+    return (f2 - f1) / (f3 - f2) if f3 != f2 else math.inf
+
+
+def apply_grid_requirement(comp: dict) -> dict:
+    """Withhold the ladder verdict of every test whose three grids do not converge monotonically.
+
+    The ladder's three-grid method (llm-wiki PR 1197) leaves the numerical uncertainty unresolved for
+    oscillatory or divergent grids. The 3 x spread substitute of ``htlib.gci`` is a local choice, so a
+    verdict that rests on it is kept only as ``local_verdict`` (a local diagnostic) and the ladder
+    verdict is "unresolved". Idempotent: it can be applied again to a stored comparison.
+    """
+    rows = comp["rows"]
+    for r in rows:
+        ratio = convergence_ratio(r["numerical"]["values_fine_to_coarse"])
+        met = r["numerical"]["status"] == "monotone" and 0 < ratio < 1
+        r["convergence_ratio"], r["grid_requirement_met"] = ratio, met
+        for key in ("check", "check_alt_accuracy"):
+            ch = r[key]
+            ch["local_verdict"] = ch.get("local_verdict", ch["verdict"])
+            ch["verdict"] = ch["local_verdict"] if met else "unresolved"
+    every = all(r["grid_requirement_met"] for r in rows)
+    bias = comp["mean_bias"]
+    bias["local_verdict"] = bias.get("local_verdict", bias["verdict"])
+    bias["verdict"] = bias["local_verdict"] if every else "unresolved"     # its u_num averages every sensor
+    band = rows[0]["check"]["tolerance"]
+    beyond = [r for r in rows if abs(r["E_k"]) - r["check"]["k_u_val"] > band]
+    comp["outside_band_beyond_uncertainty"] = [r["unit"] for r in beyond if r["grid_requirement_met"]]
+    comp["outside_band_beyond_local_uncertainty"] = [r["unit"] for r in beyond]
+    comp["grid_requirement_unmet"] = [r["unit"] for r in rows if not r["grid_requirement_met"]]
+
+    def counts(key: str) -> dict:
+        v = [r["check"][key] for r in rows]
+        return {x: v.count(x) for x in ("pass", "fail", "unresolved")}
+
+    comp["verdict_counts"], comp["local_verdict_counts"] = counts("verdict"), counts("local_verdict")
+    verdicts = [r["check"]["verdict"] for r in rows]
+    comp["rung"] = ("pass" if all(v == "pass" for v in verdicts) and bias["verdict"] == "pass" else
+                    ("fail" if "fail" in verdicts or bias["verdict"] == "fail" else "unresolved"))
+    return comp
 
 
 def numerical_uncertainty(cells: list[int], rise: list[float]) -> dict:
@@ -764,14 +821,18 @@ def retable(root: Path, cfg: dict) -> dict:
 
     The stored runs and the grid comparison stay as reduced from the full-precision run files (results.json
     keeps 6 significant figures, so recomputing them here would move their last digits); only the row of
-    the error summary that uses the authors' line is formed again.
+    the error summary that uses the authors' line is formed again, and the ladder's grid requirement is
+    applied to the stored tests. Without ``root/ref`` the stored authors' line is kept.
     """
-    out = json.loads((DOC / "results.json").read_text()) | authors_line(root / "ref", cfg)
+    out = json.loads((DOC / "results.json").read_text())
+    if (root / "ref" / AUTHORS_LINE).is_file():
+        out |= authors_line(root / "ref", cfg)
     if "comparison" in out:
         stored, fresh = out["comparison"]["error_summary"], error_summary(out)
         for name, row in stored.items():
             row["sensors_compared"] = fresh[name]["sensors_compared"]
         stored[AUTHORS_SET] = fresh[AUTHORS_SET]
+        apply_grid_requirement(out["comparison"])
     ht.write_json(DOC / "results.json", out)
     write_tables(cfg, out)
     plot(cfg, out)
@@ -801,18 +862,14 @@ def compare(cfg: dict, out: dict) -> dict:
     u_num_mean = float(np.mean([r["check"]["u_num"] for r in rows]))
     bias = interval_check(float(errors.mean()), u_num_mean, band["sensor_accuracy_k"] / math.sqrt(3),
                           band["mean_bias_k"], k)
-    verdicts = [r["check"]["verdict"] for r in rows]
-    beyond = [r["unit"] for r in rows if abs(r["E_k"]) - r["check"]["k_u_val"] > band["per_sensor_k"]]
     port = {}
     if {"authors_file-medium", "authors_file-authors"} <= set(runs):
         d = np.array(runs["authors_file-medium"]["sensor_c"]) - np.array(runs["authors_file-authors"]["sensor_c"])
         port = {"max_abs_k": float(np.abs(d).max()), "mean_k": float(d.mean()), "per_sensor_k": d.tolist()}
-    return {"rows": rows, "outside_band_beyond_uncertainty": beyond, "error_summary": error_summary(out),
-            "mapping_check_medium_vs_authors_mesh": port, "mean_bias": bias, "mean_abs_error_k": float(np.abs(errors).mean()),
-            "max_abs_error_k": float(np.abs(errors).max()), "rms_error_k": float(np.sqrt((errors ** 2).mean())),
-            "verdict_counts": {v: verdicts.count(v) for v in ("pass", "fail", "unresolved")},
-            "rung": "pass" if all(v == "pass" for v in verdicts) and bias["verdict"] == "pass" else
-                    ("fail" if "fail" in verdicts or bias["verdict"] == "fail" else "unresolved")}
+    return apply_grid_requirement(
+        {"rows": rows, "error_summary": error_summary(out), "mapping_check_medium_vs_authors_mesh": port,
+         "mean_bias": bias, "mean_abs_error_k": float(np.abs(errors).mean()),
+         "max_abs_error_k": float(np.abs(errors).max()), "rms_error_k": float(np.sqrt((errors ** 2).mean()))})
 
 
 def error_summary(out: dict) -> dict:
@@ -867,19 +924,29 @@ def write_tables(cfg: dict, out: dict) -> None:
               f"({out['authors_cfd_z_range_m'][1]:.4f} m above z = 0.33 m), where it is not extrapolated.", ""]
     if "comparison" in out:
         c = out["comparison"]
-        lines += ["| U | E fine (K) | Grid status | U_num (K) | u_val (K) | k u_val (K) | abs(E) + k u_val (K) | "
-                  "Verdict (1 K sensor) | Verdict (2 K sensor) |", "|---:|---:|---|---:|---:|---:|---:|---|---|"]
+        lines += ["| U | E fine (K) | Grid status | R | U_num (K) | u_val (K) | k u_val (K) | abs(E) + k u_val (K) | "
+                  "Verdict (1 K sensor) | Local diagnostic (1 K sensor) | Verdict (2 K sensor) |",
+                  "|---:|---:|---|---:|---:|---:|---:|---:|---|---|---|"]
         for r in c["rows"]:
             ch = r["check"]
             lines.append(f"| {r['unit']} | {_f(r['E_k'])} | {r['numerical']['status'].split(':')[0]} | "
+                         f"{_f(r['convergence_ratio'], 3)} | "
                          f"{_f(r['numerical']['U_num_k'])} | {_f(ch['u_val'])} | {_f(ch['k_u_val'])} | "
-                         f"{_f(abs(ch['E']) + ch['k_u_val'])} | {ch['verdict']} | {r['check_alt_accuracy']['verdict']} |")
-        b = c["mean_bias"]
+                         f"{_f(abs(ch['E']) + ch['k_u_val'])} | {ch['verdict']} | {ch['local_verdict']} | "
+                         f"{r['check_alt_accuracy']['verdict']} |")
+        b, vc, lc = c["mean_bias"], c["verdict_counts"], c["local_verdict_counts"]
         lines += ["", f"Table 3. Fine-grid error against the 1.5 K band, k = {cfg['band']['coverage_k']}. "
+                  "R = (medium - fine) / (coarse - medium). The ladder's three-grid method needs monotone "
+                  "convergence (0 < R < 1); where it is not met the ladder verdict is unresolved. The local "
+                  "diagnostic replaces the missing uncertainty by 3 x the grid spread (a local choice, not the "
+                  f"ladder's rule): {lc['pass']} pass, {lc['fail']} fail, {lc['unresolved']} unresolved, against "
+                  f"{vc['pass']} pass, {vc['fail']} fail, {vc['unresolved']} unresolved under the ladder. "
                   f"Mean bias {_f(b['E'])} K against 0.5 K: k u_val = {_f(b['k_u_val'])} K, {b['verdict']}. "
                   f"Mean |E| {_f(c['mean_abs_error_k'])} K, RMS {_f(c['rms_error_k'])} K, "
-                  f"max |E| {_f(c['max_abs_error_k'])} K. Sensors whose |E| exceeds 1.5 K + k u_val: "
-                  f"{', '.join(f'{u}U' for u in c['outside_band_beyond_uncertainty']) or 'none'}. "
+                  f"max |E| {_f(c['max_abs_error_k'])} K. Sensors on monotone grids whose |E| exceeds 1.5 K + "
+                  f"k u_val: {', '.join(f'{u}U' for u in c['outside_band_beyond_uncertainty']) or 'none'}; with "
+                  "the local uncertainty also: "
+                  f"{', '.join(f'{u}U' for u in c['outside_band_beyond_local_uncertainty']) or 'none'}. "
                   f"Rung: {c['rung']}.", ""]
         lines += ["| Temperature set | Bias (K) | Mean abs error (K) | Max abs error (K) | Sensors within 1.5 K |",
                   "|---|---:|---:|---:|---:|"]

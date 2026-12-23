@@ -27,22 +27,22 @@ Table 1. Runs. Balance is the heat the cooler removes (return mass flow x cp x (
 
 Table 2. Rack-3 rear temperatures. Measured: 2-hour mean of the door-closed NetBotz log (721 samples at 0.1 Hz). Published file: retrofitted column of exhaust_temp.csv. Authors' CFD: their data.csv line at the same heights; n/a above its last point (1.9000 m above z = 0.33 m), where it is not extrapolated.
 
-| U | E fine (K) | Grid status | U_num (K) | u_val (K) | k u_val (K) | abs(E) + k u_val (K) | Verdict (1 K sensor) | Verdict (2 K sensor) |
-|---:|---:|---|---:|---:|---:|---:|---|---|
-| 20 | -2.77 | monotone | 0.16 | 0.58 | 1.17 | 3.94 | fail | unresolved |
-| 22 | -1.32 | oscillatory | 1.54 | 0.96 | 1.93 | 3.25 | unresolved | unresolved |
-| 24 | 0.53 | oscillatory | 0.41 | 0.61 | 1.23 | 1.75 | fail | unresolved |
-| 26 | 1.31 | no order | 0.75 | 0.69 | 1.38 | 2.69 | fail | unresolved |
-| 28 | -0.99 | no order | 3.45 | 1.82 | 3.64 | 4.63 | unresolved | unresolved |
-| 30 | 0.82 | oscillatory | 1.90 | 1.11 | 2.22 | 3.05 | unresolved | unresolved |
-| 32 | -1.02 | oscillatory | 2.47 | 1.36 | 2.72 | 3.74 | unresolved | unresolved |
-| 34 | -6.87 | oscillatory | 9.30 | 4.68 | 9.37 | 16.24 | unresolved | unresolved |
-| 36 | -1.91 | monotone | 0.28 | 0.65 | 1.29 | 3.20 | fail | unresolved |
-| 38 | -8.13 | oscillatory | 1.14 | 0.83 | 1.66 | 9.79 | unresolved | unresolved |
-| 40 | -1.19 | oscillatory | 3.31 | 1.76 | 3.51 | 4.70 | unresolved | unresolved |
-| 42 | -2.64 | oscillatory | 2.39 | 1.33 | 2.66 | 5.30 | unresolved | unresolved |
+| U | E fine (K) | Grid status | R | U_num (K) | u_val (K) | k u_val (K) | abs(E) + k u_val (K) | Verdict (1 K sensor) | Local diagnostic (1 K sensor) | Verdict (2 K sensor) |
+|---:|---:|---|---:|---:|---:|---:|---:|---|---|---|
+| 20 | -2.77 | monotone | 0.320 | 0.16 | 0.58 | 1.17 | 3.94 | fail | fail | unresolved |
+| 22 | -1.32 | oscillatory | -3.244 | 1.54 | 0.96 | 1.93 | 3.25 | unresolved | unresolved | unresolved |
+| 24 | 0.53 | oscillatory | -0.780 | 0.41 | 0.61 | 1.23 | 1.75 | unresolved | fail | unresolved |
+| 26 | 1.31 | no order | 1.021 | 0.75 | 0.69 | 1.38 | 2.69 | unresolved | fail | unresolved |
+| 28 | -0.99 | no order | 7.986 | 3.45 | 1.82 | 3.64 | 4.63 | unresolved | unresolved | unresolved |
+| 30 | 0.82 | oscillatory | -0.015 | 1.90 | 1.11 | 2.22 | 3.05 | unresolved | unresolved | unresolved |
+| 32 | -1.02 | oscillatory | -0.075 | 2.47 | 1.36 | 2.72 | 3.74 | unresolved | unresolved | unresolved |
+| 34 | -6.87 | oscillatory | -0.004 | 9.30 | 4.68 | 9.37 | 16.24 | unresolved | unresolved | unresolved |
+| 36 | -1.91 | monotone | 0.253 | 0.28 | 0.65 | 1.29 | 3.20 | fail | fail | unresolved |
+| 38 | -8.13 | oscillatory | -0.422 | 1.14 | 0.83 | 1.66 | 9.79 | unresolved | unresolved | unresolved |
+| 40 | -1.19 | oscillatory | -0.138 | 3.31 | 1.76 | 3.51 | 4.70 | unresolved | unresolved | unresolved |
+| 42 | -2.64 | oscillatory | -0.388 | 2.39 | 1.33 | 2.66 | 5.30 | unresolved | unresolved | unresolved |
 
-Table 3. Fine-grid error against the 1.5 K band, k = 2.0. Mean bias -2.01 K against 0.5 K: k u_val = 2.56 K, unresolved. Mean |E| 2.46 K, RMS 3.41 K, max |E| 8.13 K. Sensors whose |E| exceeds 1.5 K + k u_val: 20U, 38U. Rung: fail.
+Table 3. Fine-grid error against the 1.5 K band, k = 2.0. R = (medium - fine) / (coarse - medium). The ladder's three-grid method needs monotone convergence (0 < R < 1); where it is not met the ladder verdict is unresolved. The local diagnostic replaces the missing uncertainty by 3 x the grid spread (a local choice, not the ladder's rule): 0 pass, 4 fail, 8 unresolved, against 0 pass, 2 fail, 10 unresolved under the ladder. Mean bias -2.01 K against 0.5 K: k u_val = 2.56 K, unresolved. Mean |E| 2.46 K, RMS 3.41 K, max |E| 8.13 K. Sensors on monotone grids whose |E| exceeds 1.5 K + k u_val: 20U; with the local uncertainty also: 20U, 38U. Rung: fail.
 
 | Temperature set | Bias (K) | Mean abs error (K) | Max abs error (K) | Sensors within 1.5 K |
 |---|---:|---:|---:|---:|
