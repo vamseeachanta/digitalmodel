@@ -1,14 +1,17 @@
 """API 570 short-term and long-term corrosion rates (#5910, slice 1).
 
-Synthetic readings only. Rates follow API 570 clause 7.1.1:
+Synthetic readings only. Rates follow API 570 §7.1.2 (API's public Piping
+Inspector Body of Knowledge, 5th edition, February 2024):
     long-term  = (t_initial  - t_actual) / years between them
     short-term = (t_previous - t_actual) / years between them
-The screen takes the larger rate so a recent spike is never averaged away,
-and a slowing rate never hides the longer history.
+The screen chooses the larger rate (its own choice, not a quoted code rule), so
+a recent spike is never averaged away and a slowing rate never hides the longer
+history. Wall gain with no measured loss grants no pass.
 """
 
 from __future__ import annotations
 
+import numpy as np
 import pytest
 
 from digitalmodel.asset_integrity import inspection_planning as ip
@@ -48,6 +51,10 @@ def test_plan_uses_governing_rate_and_says_so():
     assert plan.remaining_life_years == pytest.approx(7.5)
     assert plan.next_inspection_interval_years == pytest.approx(3.75)
     assert any("short-term" in n for n in plan.notes)
+    # Review round 2, point 2: §7.1.2, and the max named as the screen's choice
+    assert "§7.1.2" in plan.notes[0]
+    assert "7.1.1" not in plan.notes[0]
+    assert "screen's choice" in plan.notes[0]
 
 
 def test_router_does_not_drop_initial_reading(tmp_path):
@@ -76,9 +83,115 @@ def test_no_measured_loss_gives_zero_rate_with_note():
     rates = ip.api570_corrosion_rates(6.00, 5.95, 5.98, 10.0, 2.0)
     assert rates.short_term_mm_yr < 0.0
     assert rates.governing_mm_yr == pytest.approx(0.002)
-    rates = ip.api570_corrosion_rates(5.90, 5.95, 5.98, 10.0, 2.0)
+    # Both rates zero: a measured zero.
+    rates = ip.api570_corrosion_rates(6.00, 6.00, 6.00, 10.0, 2.0)
     assert rates.governing_mm_yr == 0.0
+    assert rates.governing_basis == "none"
     assert any("no measurable metal loss" in n for n in rates.notes)
+
+
+@pytest.mark.parametrize(
+    "readings",
+    [
+        # LT = (5.90-5.98)/10 = -0.008; ST = (5.95-5.98)/2 = -0.015
+        (5.90, 5.95, 5.98),
+        # LT = (6.00-6.00)/10 = 0; ST = (5.95-6.00)/2 = -0.025
+        (6.00, 5.95, 6.00),
+    ],
+)
+def test_wall_gain_without_loss_is_unresolved_not_zero(readings):
+    rates = ip.api570_corrosion_rates(*readings, 10.0, 2.0)
+    assert rates.governing_basis == "unresolved"
+    assert rates.governing_mm_yr == 0.0  # floor only
+    assert any("verify the readings" in n for n in rates.notes)
+
+
+# Review round 2, point 1: LT = (6.00-6.01)/10 = -0.001 mm/yr and
+# ST = (5.90-6.01)/2 = -0.055 mm/yr. Before the fix this passed with life None
+# and a 10 yr interval. A 100 yr life on 6.01-5.89 = 0.12 mm needs a rate of
+# at most 0.12/100 = 0.0012 mm/yr, which these readings do not establish.
+_GAIN_CASE = dict(
+    current_mm=6.01, required_mm=5.89, code_max_interval_years=10,
+    previous_mm=5.90, years_between=2, initial_mm=6.00,
+    years_since_initial=10, required_remaining_life_years=100,
+)
+
+
+def test_planner_grants_no_pass_on_unresolved_gain():
+    with pytest.raises(ValueError, match="wall gain"):
+        ip.plan_inspection(**_GAIN_CASE)
+
+
+def test_router_grants_no_pass_on_unresolved_gain(tmp_path):
+    case = _GAIN_CASE
+    cfg = {
+        "_config_dir_path": str(tmp_path),
+        "inspection_planning": {
+            "thickness": {"current_mm": case["current_mm"],
+                          "required_mm": case["required_mm"]},
+            "corrosion": {
+                "previous_mm": case["previous_mm"],
+                "years_between": case["years_between"],
+                "initial_mm": case["initial_mm"],
+                "years_since_initial": case["years_since_initial"],
+            },
+            "design": {
+                "code_max_interval_years": case["code_max_interval_years"],
+                "required_remaining_life_years":
+                    case["required_remaining_life_years"],
+            },
+        },
+    }
+    with pytest.raises(ValueError, match="wall gain"):
+        ip.router(cfg)
+
+
+def test_unresolved_gain_at_or_below_tmin_still_fails_now():
+    # allowance 5.95-6.00 = -0.05 mm; LT (5.92-5.95)/10 = -0.003,
+    # ST (5.90-5.95)/2 = -0.025: fail now, and no rate is claimed.
+    plan = ip.plan_inspection(
+        current_mm=5.95, required_mm=6.00, code_max_interval_years=10.0,
+        previous_mm=5.90, years_between=2.0,
+        initial_mm=5.92, years_since_initial=10.0,
+    )
+    assert plan.screening_status == "fail"
+    assert plan.next_inspection_interval_years == 0.0
+    assert plan.corrosion_rate_mm_yr is None
+    assert any("verify the readings" in n for n in plan.notes)
+
+
+def test_int32_readings():
+    i32 = np.int32
+    # LT = (10-8)/10 = 0.2; ST = (9-8)/2 = 0.5 governs; RL = (8-4)/0.5 = 8.0;
+    # half-life 4.0 < code max 20 -> interval 4.0
+    plan = ip.plan_inspection(
+        current_mm=i32(8), required_mm=i32(4), code_max_interval_years=i32(20),
+        previous_mm=i32(9), years_between=i32(2),
+        initial_mm=i32(10), years_since_initial=i32(10),
+    )
+    assert plan.corrosion_rate_mm_yr == pytest.approx(0.5)
+    assert plan.remaining_life_years == pytest.approx(8.0)
+    assert plan.next_inspection_interval_years == pytest.approx(4.0)
+    assert plan.screening_status == "pass"
+    # int32 gain: LT (8-9)/10 = -0.1, ST (8-9)/2 = -0.5 -> no pass
+    with pytest.raises(ValueError, match="wall gain"):
+        ip.plan_inspection(
+            current_mm=i32(9), required_mm=i32(4), code_max_interval_years=i32(20),
+            previous_mm=i32(8), years_between=i32(2),
+            initial_mm=i32(8), years_since_initial=i32(10),
+        )
+
+
+@pytest.mark.parametrize("field", ["initial_mm", "years_since_initial"])
+def test_planner_rejects_nan_baseline(field):
+    kwargs = dict(
+        current_mm=5.50, required_mm=4.00, code_max_interval_years=10.0,
+        previous_mm=5.90, years_between=2.0,
+        initial_mm=6.00, years_since_initial=10.0,
+    )
+    kwargs[field] = float("nan")
+    with pytest.raises(ValueError):
+        ip.plan_inspection(**kwargs)
 
 
 @pytest.mark.parametrize(

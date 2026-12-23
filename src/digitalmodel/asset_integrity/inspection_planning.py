@@ -9,10 +9,23 @@ Condition-based (thickness/corrosion) inspection planning per the API
     remaining_life = (t_current - t_required) / corrosion_rate     [yr]
     next_interval  = min(remaining_life / 2, code_max_interval)    [yr]
 
-With an initial (baseline) reading as well, API 570 clause 7.1.1 gives two
-rates: long-term (initial to current) and short-term (previous to current).
-The screen takes the larger, so a recent spike is not averaged away and a
-slowing rate does not hide the longer history.
+With an initial (baseline) reading as well, API 570 defines two rates:
+long-term (initial to current) and short-term (previous to current). Section
+numbers, as API's public material gives them: rates §7.1.2, remaining life
+§7.2, intervals §6.3.3 and Table 1 (Piping Inspector Body of Knowledge for the
+5th edition, February 2024; Addendum 1 (2017) to the 4th edition (2016), the
+edition the atlas register records, also puts the short-term equation in
+§7.1.2). The licensed text was not checked here.
+
+Taking the larger of the two rates is this screen's own conservative choice,
+so a recent spike is not averaged away and a slowing rate does not hide the
+longer history. No public API material showed that the code requires the
+larger rate.
+
+When both rates show wall gain (neither shows loss), the readings are
+unresolved. The screen then grants no pass. A wall at or below t_min still
+fails at once; any other wall raises ``ValueError`` asking for the readings
+to be verified, as a single negative two-point rate already does.
 
 The "half-life rule" sets the next inspection at no more than half the
 remaining life, capped by the code maximum interval. The component is flagged
@@ -66,7 +79,9 @@ class CorrosionRates:
     long_term_mm_yr: float
     short_term_mm_yr: float
     governing_mm_yr: float
-    governing_basis: str  # "long-term" | "short-term" | "none"
+    # "long-term" | "short-term" | "none" (both rates exactly zero) |
+    # "unresolved" (wall gain, no loss on either rate: not a measured zero)
+    governing_basis: str
     notes: list[str]
 
 
@@ -77,7 +92,13 @@ def api570_corrosion_rates(
     years_since_initial: float,
     years_since_previous: float,
 ) -> CorrosionRates:
-    """Long-term and short-term rates (API 570 cl. 7.1.1); the larger governs."""
+    """Long-term and short-term rates (API 570 §7.1.2).
+
+    The larger governs: the screen's choice, not a quoted code rule. When
+    neither rate shows loss and at least one shows gain, the basis is
+    ``"unresolved"``. The 0.0 rate it then reports is a floor, not a
+    measurement.
+    """
     for name, wall in (
         ("initial_mm", initial_mm),
         ("previous_mm", previous_mm),
@@ -97,7 +118,13 @@ def api570_corrosion_rates(
         if rate < 0.0:
             notes.append(f"{label} rate is negative (wall gain) — check the readings")
     governing = max(long_term, short_term, 0.0)
-    if governing == 0.0:
+    if governing == 0.0 and min(long_term, short_term) < 0.0:
+        basis = "unresolved"
+        notes.append(
+            "wall gain with no measured loss — rate unresolved, verify the "
+            "readings (0.0 is a floor, not a measured zero)"
+        )
+    elif governing == 0.0:
         basis = "none"
         notes.append("no measurable metal loss — governing rate taken as zero")
     else:
@@ -105,7 +132,7 @@ def api570_corrosion_rates(
         notes.append(
             f"governing rate {governing:.4g} mm/yr is the {basis} rate "
             f"(long-term {long_term:.4g}, short-term {short_term:.4g} mm/yr; "
-            "API 570 cl. 7.1.1, the larger is used)"
+            "API 570 §7.1.2 rates; using the larger is this screen's choice)"
         )
     return CorrosionRates(long_term, short_term, governing, basis, notes)
 
@@ -133,6 +160,7 @@ def plan_inspection(
         raise ValueError("required_remaining_life_years must be finite")
 
     rate_notes: list[str] = []
+    unresolved_gain = False
     if (initial_mm is None) != (years_since_initial is None):
         raise ValueError("supply initial_mm and years_since_initial together")
     if initial_mm is not None:
@@ -143,8 +171,12 @@ def plan_inspection(
         rates = api570_corrosion_rates(
             initial_mm, previous_mm, current_mm, years_since_initial, years_between
         )
-        corrosion_rate = rates.governing_mm_yr
         rate_notes = rates.notes
+        if rates.governing_basis == "unresolved":
+            # Wall gain on the readings is not a measured zero: no rate.
+            unresolved_gain = True
+        else:
+            corrosion_rate = rates.governing_mm_yr
     elif corrosion_rate is None and previous_mm is not None and years_between is not None:
         corrosion_rate = corrosion_rate_mm_yr(previous_mm, current_mm, years_between)
     if corrosion_rate is not None and (not math.isfinite(corrosion_rate) or corrosion_rate < 0.0):
@@ -168,6 +200,14 @@ def plan_inspection(
             + ["current thickness at or below t_min — repair/retire/re-rate now"],
         )
 
+    if unresolved_gain:
+        # Same outcome as a negative two-point rate: no pass on unverified
+        # readings. The t_min failure above still comes first.
+        raise ValueError(
+            "readings show wall gain on both API 570 rates (no measured loss); "
+            "verify the readings, or give a verified corrosion_rate in place of "
+            "the readings — no pass granted"
+        )
     if corrosion_rate is None:
         raise ValueError("supply corrosion_rate, or previous_mm and years_between to derive it")
     if corrosion_rate == 0.0:
