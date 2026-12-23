@@ -173,7 +173,8 @@ flat bed, or a plane slope in the yaw fit), the rms difference changes by less
 than 1e-6 m across the search, or the shifts within 1e-6 m rms of the best are
 not one connected stretch (several equally good minima, as on a periodic
 profile) or reach more than a quarter of the second profile's smallest nonzero point
-spacing from the optimum (a plateau). Minima between sample points are
+spacing from the optimum (a plateau), or include a flat piece of positive width
+(an exact plateau, however narrow). Minima between sample points are
 compared exactly, not through samples. It also refuses an optimum on the search
 boundary, where the true shift may lie outside `max_shift_m`. The 1e-6 m
 floor is numerical: a noise-level plateau in noisy data is not detected,
