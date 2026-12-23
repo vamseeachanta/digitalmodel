@@ -89,6 +89,39 @@ class TestSeabedPressure:
             hydrostatic_pressure(rho, h), rel=1e-12
         )
 
+    # Issue #6029: surface pressure was never checked, so NaN passed through.
+    @pytest.mark.parametrize(
+        "surface",
+        [
+            float("nan"),
+            float("inf"),
+            -float("inf"),
+            np.float32("nan"),
+            np.array([101325.0, np.nan]),
+            "abc",
+            None,
+        ],
+        ids=["nan", "inf", "-inf", "float32-nan", "array-with-nan", "text", "none"],
+    )
+    def test_non_finite_surface_pressure_refused(self, surface):
+        with pytest.raises(ValueError, match="surface_pressure"):
+            seabed_pressure(1025.0, 100.0, surface_pressure=surface)
+
+    def test_negative_gauge_surface_pressure_allowed(self):
+        # A negative gauge surface pressure is physically meaningful.
+        got = seabed_pressure(1025.0, 100.0, surface_pressure=-5000.0)
+        assert got == pytest.approx(-5000.0 + 1025.0 * 9.81 * 100.0, rel=1e-12)
+
+    def test_numpy_integer_surface_pressure_accepted(self):
+        got = seabed_pressure(1025.0, 1000.0, np.int32(101325), gravity=9.80665)
+        assert got == pytest.approx(10_153_141.25, rel=1e-12)
+
+    def test_array_surface_pressure_kept_elementwise(self):
+        got = seabed_pressure(1025.0, 100.0, np.array([0.0, 101325.0]))
+        np.testing.assert_allclose(
+            got, np.array([0.0, 101325.0]) + 1025.0 * 9.81 * 100.0, rtol=1e-12
+        )
+
 
 class TestPipelinePressureBasis:
     """Independent arithmetic from the synthetic inputs in the basis note.

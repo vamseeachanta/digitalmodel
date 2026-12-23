@@ -259,3 +259,15 @@ def non_negative_values(name: str, values: object) -> np.ndarray:
             f"{name} must be finite and non-negative, got {numbers[bad].flat[0]!r}"
         )
     return numbers
+
+
+def finite_values(name: str, values: object) -> np.ndarray:
+    """Return a float array whose entries are all finite; negatives are allowed."""
+    try:
+        numbers = np.asarray(values, dtype=float)
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise ValueError(f"{name} must be finite numbers") from exc
+    bad = ~np.isfinite(numbers)
+    if bad.any():
+        raise ValueError(f"{name} must be finite, got {numbers[bad].flat[0]!r}")
+    return numbers
