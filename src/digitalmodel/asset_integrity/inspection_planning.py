@@ -9,6 +9,11 @@ Condition-based (thickness/corrosion) inspection planning per the API
     remaining_life = (t_current - t_required) / corrosion_rate     [yr]
     next_interval  = min(remaining_life / 2, code_max_interval)    [yr]
 
+With an initial (baseline) reading as well, API 570 clause 7.1.1 gives two
+rates: long-term (initial to current) and short-term (previous to current).
+The screen takes the larger, so a recent spike is not averaged away and a
+slowing rate does not hide the longer history.
+
 The "half-life rule" sets the next inspection at no more than half the
 remaining life, capped by the code maximum interval. The component is flagged
 for repair/retirement when the current thickness is already at or below the
@@ -56,6 +61,55 @@ def corrosion_rate_mm_yr(
     return (previous_mm - current_mm) / years_between
 
 
+@dataclass
+class CorrosionRates:
+    long_term_mm_yr: float
+    short_term_mm_yr: float
+    governing_mm_yr: float
+    governing_basis: str  # "long-term" | "short-term" | "none"
+    notes: list[str]
+
+
+def api570_corrosion_rates(
+    initial_mm: float,
+    previous_mm: float,
+    current_mm: float,
+    years_since_initial: float,
+    years_since_previous: float,
+) -> CorrosionRates:
+    """Long-term and short-term rates (API 570 cl. 7.1.1); the larger governs."""
+    for name, wall in (
+        ("initial_mm", initial_mm),
+        ("previous_mm", previous_mm),
+        ("current_mm", current_mm),
+    ):
+        if not math.isfinite(wall) or wall <= 0.0:
+            raise ValueError(f"{name} must be finite and positive")
+    if not (math.isfinite(years_since_previous) and years_since_previous > 0.0):
+        raise ValueError("years_since_previous must be finite and positive")
+    if not (math.isfinite(years_since_initial) and years_since_initial > years_since_previous):
+        raise ValueError("years_since_initial must be finite and exceed years_since_previous")
+
+    long_term = (initial_mm - current_mm) / years_since_initial
+    short_term = (previous_mm - current_mm) / years_since_previous
+    notes: list[str] = []
+    for label, rate in (("long-term", long_term), ("short-term", short_term)):
+        if rate < 0.0:
+            notes.append(f"{label} rate is negative (wall gain) — check the readings")
+    governing = max(long_term, short_term, 0.0)
+    if governing == 0.0:
+        basis = "none"
+        notes.append("no measurable metal loss — governing rate taken as zero")
+    else:
+        basis = "short-term" if short_term >= long_term else "long-term"
+        notes.append(
+            f"governing rate {governing:.4g} mm/yr is the {basis} rate "
+            f"(long-term {long_term:.4g}, short-term {short_term:.4g} mm/yr; "
+            "API 570 cl. 7.1.1, the larger is used)"
+        )
+    return CorrosionRates(long_term, short_term, governing, basis, notes)
+
+
 def plan_inspection(
     current_mm: float,
     required_mm: float,
@@ -64,6 +118,8 @@ def plan_inspection(
     previous_mm: float | None = None,
     years_between: float | None = None,
     required_remaining_life_years: float | None = None,
+    initial_mm: float | None = None,
+    years_since_initial: float | None = None,
 ) -> InspectionPlan:
     """Remaining life and next-inspection interval (API 510/570/653)."""
     if not all(math.isfinite(wall) and wall > 0.0 for wall in (current_mm, required_mm)):
@@ -76,12 +132,25 @@ def plan_inspection(
     ):
         raise ValueError("required_remaining_life_years must be finite")
 
-    if corrosion_rate is None and previous_mm is not None and years_between is not None:
+    rate_notes: list[str] = []
+    if (initial_mm is None) != (years_since_initial is None):
+        raise ValueError("supply initial_mm and years_since_initial together")
+    if initial_mm is not None:
+        if corrosion_rate is not None or previous_mm is None or years_between is None:
+            raise ValueError(
+                "initial_mm needs previous_mm and years_between, and no corrosion_rate"
+            )
+        rates = api570_corrosion_rates(
+            initial_mm, previous_mm, current_mm, years_since_initial, years_between
+        )
+        corrosion_rate = rates.governing_mm_yr
+        rate_notes = rates.notes
+    elif corrosion_rate is None and previous_mm is not None and years_between is not None:
         corrosion_rate = corrosion_rate_mm_yr(previous_mm, current_mm, years_between)
     if corrosion_rate is not None and (not math.isfinite(corrosion_rate) or corrosion_rate < 0.0):
         raise ValueError("corrosion_rate must be finite and non-negative (metal loss)")
 
-    notes: list[str] = []
+    notes: list[str] = list(rate_notes)
     allowance_remaining = current_mm - required_mm
 
     if allowance_remaining <= 0.0:
@@ -95,7 +164,8 @@ def plan_inspection(
             code_max_interval_years=code_max_interval_years,
             next_inspection_interval_years=0.0,
             screening_status="fail",
-            notes=["current thickness at or below t_min — repair/retire/re-rate now"],
+            notes=notes
+            + ["current thickness at or below t_min — repair/retire/re-rate now"],
         )
 
     if corrosion_rate is None:
@@ -178,6 +248,16 @@ def router(cfg: dict) -> dict:
             None
             if design.get("required_remaining_life_years") is None
             else float(design["required_remaining_life_years"])
+        ),
+        initial_mm=(
+            None
+            if corrosion.get("initial_mm") is None
+            else float(corrosion["initial_mm"])
+        ),
+        years_since_initial=(
+            None
+            if corrosion.get("years_since_initial") is None
+            else float(corrosion["years_since_initial"])
         ),
     )
 
