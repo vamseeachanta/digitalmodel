@@ -261,3 +261,56 @@ class TestDnvEditionComparison:
         f2021 = s2021.get_edition_factors()
         # 2007: high = 1.26, 2021: high = 1.308
         assert f2007["gamma_SC"]["high"] != f2021["gamma_SC"]["high"]
+
+
+def test_measured_ovality_collapse_root():
+    # D/t=20, nu=0, E=200 GPa and fy=500 MPa give pel=pp=50 MPa.
+    # At x=pc/50 MPa=1/2, (x-1)(x^2-1)=3/8=x*20*0.0375.
+    strategy = CODE_REGISTRY[DesignCode.DNV_ST_F101]()
+    geo = _geo(outer_diameter=1.0, wall_thickness=0.05, measured_ovality=0.0375)
+    mat = _mat(youngs_modulus=200e9, poissons_ratio=0.0)
+    result = strategy.characteristic_collapse(geo, mat, 0.05, f_y=500e6)
+    assert result["f_0"] == 0.0375
+    assert result["p_c"] == pytest.approx(25e6, abs=1)
+
+
+@pytest.mark.parametrize("value", [0, 0.002, 0.005])
+def test_small_ovality_preserves_default(value):
+    strategy = CODE_REGISTRY[DesignCode.DNV_ST_F101]()
+    geo = _geo(measured_ovality=value)
+    assert strategy.characteristic_collapse(geo, _mat(), WT)["f_0"] == 0.005
+
+
+@pytest.mark.parametrize("value", [-0.01, 1, math.inf, math.nan])
+def test_invalid_measured_ovality(value):
+    with pytest.raises(ValueError, match="ovality"):
+        _geo(measured_ovality=value)
+
+
+def test_measured_ovality_reaches_phase_sweep_and_chart(monkeypatch):
+    from digitalmodel.structural.analysis.wall_thickness_phases import PipeDefinition
+    from digitalmodel.structural.analysis.wall_thickness_parametric import ParametricSweep, SweepConfig
+    from digitalmodel.structural.analysis.wall_thickness_interactive_report import InteractiveReportBuilder
+
+    # A 3 mm diameter spread over 300 mm gives 0.01, independent of wall.
+    pipe = PipeDefinition(0.3, WT, "X65", SMYS, SMTS, measured_ovality=0.003 / 0.3)
+    assert pipe.to_geometry().measured_ovality == pytest.approx(0.01)
+    code = DesignCode.DNV_ST_F101
+    strategy = CODE_REGISTRY[code]
+    original = strategy.characteristic_collapse
+    seen = []
+
+    def record(self, *args, **kwargs):
+        result = original(self, *args, **kwargs)
+        seen.append(result["f_0"])
+        return result
+
+    monkeypatch.setattr(strategy, "characteristic_collapse", record)
+    ParametricSweep(SweepConfig([WT], outer_diameters=[0.3], measured_ovality=0.01,
+                                external_pressures=[1e6])).run()
+    assert seen and set(seen) == {0.01}
+    seen.clear()
+    InteractiveReportBuilder().add_utilisation_vs_wt_chart(
+        pipe.to_geometry(), _mat(), 0, 1e6, [code], wt_steps=2,
+    )
+    assert seen and set(seen) == {0.01}

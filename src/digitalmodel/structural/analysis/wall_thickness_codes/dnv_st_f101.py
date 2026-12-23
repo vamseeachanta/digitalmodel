@@ -267,7 +267,8 @@ class DnvStF101Strategy:
         D = geometry.outer_diameter
         if f_y is None:
             f_y = self._factors["f_y"] * material.smys
-        f_0 = self._factors["f_0"]
+        # Keep the established default as a lower bound for small measurements.
+        f_0 = max(self._factors["f_0"], geometry.measured_ovality)
         p_el = 2 * material.youngs_modulus * (t / D) ** 3 / (1 - material.poissons_ratio**2)
         p_p = f_y * material.alpha_fab * 2 * t / D
         p_c = self._solve_collapse_pressure(p_el, p_p, f_0, D, t)

@@ -56,6 +56,7 @@ class SweepConfig:
     fabrication_type: FabricationType = FabricationType.SEAMLESS
     corrosion_allowance: float = 0.0  # m
     code: DesignCode = DesignCode.DNV_ST_F101
+    measured_ovality: float = 0.0  # diameter spread divided by OD
 
 
 class ParametricSweep:
@@ -99,6 +100,7 @@ class ParametricSweep:
                     outer_diameter=od,
                     wall_thickness=wt,
                     corrosion_allowance=self.config.corrosion_allowance,
+                    measured_ovality=self.config.measured_ovality,
                 )
                 mat = PipeMaterial(
                     grade=grade,
