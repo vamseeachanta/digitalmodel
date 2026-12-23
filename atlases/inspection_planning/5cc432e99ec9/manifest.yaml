@@ -1,4 +1,4 @@
-atlas_id: 7842aa851afb
+atlas_id: 5cc432e99ec9
 basename: inspection_planning
 physics: linear
 response: remaining_life_years
@@ -28,7 +28,7 @@ validation:
   passes: true
 provenance:
   basename: inspection_planning
-  code_version: d2b3ddfd8
+  code_version: cf5c68280
   standards:
   - id: API-510
     edition: '2014'
@@ -38,6 +38,6 @@ provenance:
     edition: '2014'
   response_kwargs: {}
   workflow_id: inspection-planning
-  content_fingerprint: 7842aa851afbb9a09b8e5edb965b5d4fb23a634405523efc50e658148bf967b8
+  content_fingerprint: 5cc432e99ec96cc4d7dce452a1107e8972a9cbcdb808b8718f7713185b00f457
   input_template_sha256: 9c12961a5c898fdcb4f9356230ee6f71d0ae04c33f9393898db2ea8e38c1e790
   content_fingerprint_scheme: ast-v2

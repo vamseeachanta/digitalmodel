@@ -65,10 +65,10 @@ def corrosion_rate_mm_yr(
     previous_mm: float, current_mm: float, years_between: float
 ) -> float:
     """Long-term corrosion rate from two thickness readings."""
-    _v.non_negative("previous_mm", previous_mm)
-    _v.non_negative("current_mm", current_mm)
-    if not math.isfinite(previous_mm) or not math.isfinite(current_mm):
-        raise ValueError("previous_mm and current_mm must be finite")
+    # Signed floats before subtracting: unsigned NumPy readings would wrap.
+    previous_mm = _v.non_negative("previous_mm", previous_mm)
+    current_mm = _v.non_negative("current_mm", current_mm)
+    years_between = _v.real("years_between", years_between)
     if not math.isfinite(years_between) or years_between <= 0.0:
         raise ValueError("years_between must be finite and positive")
     return (previous_mm - current_mm) / years_between
@@ -99,6 +99,12 @@ def api570_corrosion_rates(
     ``"unresolved"``. The 0.0 rate it then reports is a floor, not a
     measurement.
     """
+    # Signed floats before subtracting: unsigned NumPy readings would wrap.
+    initial_mm = _v.real("initial_mm", initial_mm)
+    previous_mm = _v.real("previous_mm", previous_mm)
+    current_mm = _v.real("current_mm", current_mm)
+    years_since_initial = _v.real("years_since_initial", years_since_initial)
+    years_since_previous = _v.real("years_since_previous", years_since_previous)
     for name, wall in (
         ("initial_mm", initial_mm),
         ("previous_mm", previous_mm),
@@ -149,6 +155,21 @@ def plan_inspection(
     years_since_initial: float | None = None,
 ) -> InspectionPlan:
     """Remaining life and next-inspection interval (API 510/570/653)."""
+    # Signed floats before any subtraction: unsigned NumPy readings would wrap
+    # (uint16 9 - 10 gives 65535), turning a wall below t_min into a pass.
+    current_mm = _v.real("current_mm", current_mm)
+    required_mm = _v.real("required_mm", required_mm)
+    code_max_interval_years = _v.real("code_max_interval_years", code_max_interval_years)
+    corrosion_rate = None if corrosion_rate is None else _v.real("corrosion_rate", corrosion_rate)
+    previous_mm = None if previous_mm is None else _v.real("previous_mm", previous_mm)
+    years_between = None if years_between is None else _v.real("years_between", years_between)
+    if required_remaining_life_years is not None:
+        required_remaining_life_years = _v.real(
+            "required_remaining_life_years", required_remaining_life_years
+        )
+    initial_mm = None if initial_mm is None else _v.real("initial_mm", initial_mm)
+    if years_since_initial is not None:
+        years_since_initial = _v.real("years_since_initial", years_since_initial)
     if not all(math.isfinite(wall) and wall > 0.0 for wall in (current_mm, required_mm)):
         raise ValueError("current_mm and required_mm must be finite and positive")
     if not math.isfinite(code_max_interval_years) or code_max_interval_years <= 0.0:
@@ -204,7 +225,7 @@ def plan_inspection(
         # Same outcome as a negative two-point rate: no pass on unverified
         # readings. The t_min failure above still comes first.
         raise ValueError(
-            "readings show wall gain on both API 570 rates (no measured loss); "
+            "readings show wall gain with no measured loss on the API 570 rates; "
             "verify the readings, or give a verified corrosion_rate in place of "
             "the readings — no pass granted"
         )

@@ -11,6 +11,8 @@ history. Wall gain with no measured loss grants no pass.
 
 from __future__ import annotations
 
+import warnings
+
 import numpy as np
 import pytest
 
@@ -213,4 +215,103 @@ def test_initial_reading_needs_previous_reading():
         ip.plan_inspection(
             current_mm=5.5, required_mm=4.0, code_max_interval_years=10.0,
             initial_mm=6.0, years_since_initial=10.0,
+        )
+
+
+# Review round 3, point 1: unsigned readings must not wrap on subtraction.
+# Readings 8 -> 8 -> 9 mm: LT = (8-9)/10 = -0.1, ST = (8-9)/2 = -0.5 mm/yr.
+# In uint16, 8-9 wraps to 65535, which gave ST = 32767.5 mm/yr and a pass.
+_UINT_GAIN = dict(
+    current_mm=9, code_max_interval_years=10,
+    previous_mm=8, years_between=2, initial_mm=8, years_since_initial=10,
+)
+
+
+@pytest.mark.parametrize("dtype", [np.uint8, np.uint16, np.uint32, np.uint64])
+def test_unsigned_gain_below_tmin_fails_now(dtype):
+    # t_min 10 mm: allowance 9-10 = -1 mm (uint16 wrapped it to 65535).
+    case = {k: dtype(v) for k, v in _UINT_GAIN.items()}
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")  # no overflow warning either
+        plan = ip.plan_inspection(required_mm=dtype(10), **case)
+    assert plan.screening_status == "fail"
+    assert plan.corrosion_allowance_remaining_mm == -1.0
+    assert plan.remaining_life_years == 0.0
+    assert plan.next_inspection_interval_years == 0.0
+    assert plan.corrosion_rate_mm_yr is None
+
+
+@pytest.mark.parametrize("dtype", [np.uint8, np.uint16, np.uint32, np.uint64])
+def test_unsigned_gain_above_tmin_grants_no_pass(dtype):
+    # t_min 4 mm: allowance 9-4 = 5 mm is valid; both rates show gain.
+    case = {k: dtype(v) for k, v in _UINT_GAIN.items()}
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        with pytest.raises(ValueError, match="wall gain"):
+            ip.plan_inspection(required_mm=dtype(4), **case)
+
+
+def test_unsigned_rates_are_signed_floats():
+    u = np.uint16
+    rates = ip.api570_corrosion_rates(u(8), u(8), u(9), u(10), u(2))
+    assert rates.long_term_mm_yr == pytest.approx(-0.1)
+    assert rates.short_term_mm_yr == pytest.approx(-0.5)
+    assert rates.governing_basis == "unresolved"
+    assert type(rates.long_term_mm_yr) is float
+    assert type(rates.short_term_mm_yr) is float
+
+
+def test_unsigned_two_point_gain_is_rejected():
+    # Two-point path: (8-9)/2 = -0.5 mm/yr, a gain. uint16 gave +32767.5.
+    u = np.uint16
+    assert ip.corrosion_rate_mm_yr(u(8), u(9), u(2)) == pytest.approx(-0.5)
+    with pytest.raises(ValueError, match="non-negative"):
+        ip.plan_inspection(
+            current_mm=u(9), required_mm=u(4), code_max_interval_years=10,
+            previous_mm=u(8), years_between=u(2),
+        )
+
+
+def test_unsigned_allowance_with_given_rate_fails_now():
+    # Rate given directly, 0.1 mm/yr; allowance 9-10 = -1 mm, not 65535.
+    u = np.uint16
+    plan = ip.plan_inspection(
+        current_mm=u(9), required_mm=u(10), code_max_interval_years=10,
+        corrosion_rate=0.1,
+    )
+    assert plan.screening_status == "fail"
+    assert plan.corrosion_allowance_remaining_mm == -1.0
+
+
+def test_unsigned_loss_matches_int32():
+    # Same as the int32 case: LT 0.2, ST 0.5 governs, RL (8-4)/0.5 = 8 yr,
+    # interval 4 yr. Results are plain floats.
+    u = np.uint8
+    plan = ip.plan_inspection(
+        current_mm=u(8), required_mm=u(4), code_max_interval_years=u(20),
+        previous_mm=u(9), years_between=u(2),
+        initial_mm=u(10), years_since_initial=u(10),
+    )
+    assert plan.corrosion_rate_mm_yr == pytest.approx(0.5)
+    assert plan.remaining_life_years == pytest.approx(8.0)
+    assert plan.next_inspection_interval_years == pytest.approx(4.0)
+    assert type(plan.corrosion_allowance_remaining_mm) is float
+
+
+def test_router_without_corrosion_section_needs_a_rate(tmp_path):
+    cfg = {
+        "_config_dir_path": str(tmp_path),
+        "inspection_planning": {
+            "thickness": {"current_mm": 5.5, "required_mm": 4.0},
+        },
+    }
+    with pytest.raises(ValueError, match="supply corrosion_rate"):
+        ip.router(cfg)
+
+
+def test_nan_current_reading_is_rejected():
+    with pytest.raises(ValueError):
+        ip.plan_inspection(
+            current_mm=np.float32("nan"), required_mm=4.0,
+            code_max_interval_years=10.0, corrosion_rate=0.1,
         )
