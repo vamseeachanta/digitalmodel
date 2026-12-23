@@ -1,8 +1,9 @@
 """Metocean benchmark: every case in benchmarks/metocean/cases.yaml.
 
 Each case runs through the public API (benchmarks/metocean/run.py) and is
-compared with a closed-form value that a second, independent numerical method
-confirms. A case that disagrees is a finding with an open benchmark-gap issue;
+compared with a closed-form value that a second, independent method confirms.
+The JONSWAP gamma = 3.3 values have no closed form; they are numerical
+references, recomputed below by two integration methods. A case that disagrees is a finding with an open benchmark-gap issue;
 it is marked xfail (strict) here until the module is fixed, so a fix shows up
 as XPASS. Cases marked ``assumed`` run, but are kept out of the score.
 """
@@ -11,6 +12,7 @@ from __future__ import annotations
 
 import importlib.util
 import io
+import math
 import sys
 from pathlib import Path
 
@@ -186,3 +188,54 @@ def test_unknown_case_id_is_refused(ids, capsys):
 
 def test_known_case_id_runs():
     assert run.main(["--strict", "--id", "spectrum-pm-hs-recovered"]) == 0
+
+
+# ---------------------------------------------------------------------------
+# JONSWAP gamma = 3.3 numerical references: two independent integrations
+# ---------------------------------------------------------------------------
+_WP = 2 * math.pi / 10.0  # Tp = 10 s
+_GAMMA_FACTOR = 1 - 0.287 * math.log(3.3)  # orcawave analytic normaliser
+
+
+def _moments_t_quad(hs):
+    """m_n by scipy quad after t = wp/w; sigma 0.09 for t < 1 (w > wp), 0.07 above."""
+    from scipy.integrate import quad
+
+    def integrand(t, n):
+        s = 0.09 if t < 1 else 0.07
+        return t ** -n * 5 * t**3 * math.exp(-1.25 * t**4) * 3.3 ** math.exp(
+            -0.5 * ((1 / t - 1) / s) ** 2)
+
+    def m(n):
+        total = sum(quad(integrand, a, b, args=(n,), epsabs=1e-14, epsrel=1e-12, limit=200)[0]
+                    for a, b in ((0, 1), (1, math.inf)))
+        return hs**2 / 16 * _WP**n * total
+    return {n: m(n) for n in (-1, 0, 1, 2)}
+
+
+def _moments_w_simpson(hs):
+    """m_n by composite Simpson in w to 60 wp, plus the analytic omega^-5 tail."""
+    import numpy as np
+    from scipy.integrate import simpson
+
+    top = 60 * _WP
+    w = np.linspace(1e-3, top, 400001)
+    sigma = np.where(w <= _WP, 0.07, 0.09)
+    s = (5 / 16 * hs**2 * _WP**4 * w**-5 * np.exp(-1.25 * (_WP / w) ** 4)
+         * 3.3 ** np.exp(-((w - _WP) ** 2) / (2 * sigma**2 * _WP**2)))
+    return {n: simpson(w**n * s, x=w) + 5 / 16 * hs**2 * _WP**4 * top ** (n - 4) / (4 - n)
+            for n in (-1, 0, 1, 2)}
+
+
+@pytest.mark.parametrize("method", [_moments_t_quad, _moments_w_simpson])
+def test_jonswap_references_by_two_integrations(method):
+    m = method(5.0)
+    tz = _case("spectrum-jonswap-3p3-tz")["expected"]["Tz"]
+    te = _case("spectrum-jonswap-3p3-te")["expected"]
+    assert m[0] == pytest.approx(2.382732, rel=1e-6)
+    assert 2 * math.pi * math.sqrt(m[0] / m[2]) == pytest.approx(tz, rel=1e-6)
+    assert 2 * math.pi * m[-1] / m[0] == pytest.approx(te["Te"], rel=1e-6)
+    assert 2 * math.pi * m[0] / m[1] == pytest.approx(te["T01"], rel=1e-6)
+    hm0 = 4 * math.sqrt(method(4.0)[0] * _GAMMA_FACTOR)
+    expected = _case("spectrum-orcawave-jonswap-normaliser")["expected"]["Hm0"]
+    assert hm0 == pytest.approx(expected, rel=1e-6)

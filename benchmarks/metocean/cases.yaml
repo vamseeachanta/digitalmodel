@@ -37,16 +37,20 @@
 # Sources: the public documents named in the modules (DNV-RP-C205, USACE
 # EM 1110-2-1415, Gilleland and Katz 2016, Haselsteiner et al.) could not be
 # opened from the session that wrote this file (network policy). Every scored
-# expected value is therefore a closed form derived in the case note and
-# confirmed by a second, independent numerical method: adaptive quadrature
-# (scipy.integrate.quad) of the spectrum on (0, inf), an independent library
-# implementation (scipy.stats, Python statistics.NormalDist), or a residual
-# check of the defining equation. The script is shown in the PR.
+# expected value is a closed form derived in the case note and confirmed by a
+# second, independent method (adaptive quadrature of the spectrum on (0, inf),
+# scipy.stats, Python statistics.NormalDist, or a residual check of the
+# defining equation), except the JONSWAP gamma = 3.3 values. These have no
+# closed form: they are numerical references, computed by two methods that
+# tests/benchmarks/test_bench_metocean.py runs on every test run (quadrature
+# in t = wp/w, and composite Simpson in w with the analytic omega^-5 tail).
+# The gamma = 1 check confirms only the PM part of the integrand, not the
+# peak widths.
 #
 # Spectral tolerances: WaveSpectra rescales the sampled band (default 15 x
 # omega_p, 200 points) to Hs, so Hs is exact to rounding (rel 1e-9). The
 # omega^-5 tail beyond 15 omega_p holds 0.56 % of the Pierson-Moskowitz m2
-# ((5/32) Hs^2 omega_p^4 / (15 omega_p)^2 against m2 = 0.12387 Hs^2 omega_p^2),
+# ((5/32) Hs^2 omega_p^4 / (15 omega_p)^2 against m2 = sqrt(1.25 pi)/16 Hs^2 omega_p^2 = 0.1238540 Hs^2 omega_p^2),
 # so Tz is about 0.28 % high from truncation; trapezoid error on the 0.047 rad/s
 # grid adds less. Periods get rel 0.01. The peak period is read from the grid,
 # so the Tp case uses 4001 points (spacing 0.00235 rad/s, half-step 0.19 % of
@@ -158,7 +162,7 @@ cases:
   source: {type: hand_calculation, ref: "ISSC S(f) = 0.11 Hs^2 T1^-4 f^-5 exp(-0.44 (T1 f)^-4) with the module's T1 = 0.772 Tp"}
   hand_calculation: >-
     The ISSC shape is the PM shape with peak at f_p = (0.8 x 0.44)^0.25 / T1, so its peak
-    period is T1/0.770266 = 7.72/0.770266 = 10.02263 s, not 10 s (0.226 % from the
+    period is T1/0.7702570 = 7.72/0.7702570 = 10.02263 s, not 10 s (0.226 % from the
     rounded 0.772). Tz = 0.7103707 x 10.02263 = 7.119781 s; quad gives 7.119781 s.
 
 # ===========================================================================
@@ -191,13 +195,17 @@ cases:
   expected: {Tz: 7.773992}
   tolerance: {rel: 0.01}
   units: {kind: "-", hs: m, tp: s, gamma: "-", Tz: s}
-  source: {type: hand_calculation, ref: "Tz = 2 pi sqrt(m0/m2) of the JONSWAP shape, adaptive quadrature"}
+  source: {type: hand_calculation, ref: "Tz = 2 pi sqrt(m0/m2) of the JONSWAP shape; numerical reference, two integration methods"}
   hand_calculation: >-
-    No closed form for gamma = 3.3. quad of w^n PM(w) 3.3^exp(-(w - wp)^2/(2 s^2 wp^2)),
-    s = 0.07 below wp and 0.09 above, split at 0.9 wp, on (0.001, inf): m0 = 1.524949 m2
-    before scaling, Tz = 7.773992 s (Tz/Tp = 0.7774). Second check: the ratio is
-    independent of the scale, and the same quad with gamma = 1 returns the closed-form
-    PM ratio 0.7103707 to 7 digits.
+    No closed form for gamma = 3.3; this is a numerical reference. Substitute t = wp/w:
+    m_n = (Hs^2/16) wp^n x integral of t^-n 5 t^3 exp(-1.25 t^4) 3.3^exp(-0.5 ((1/t - 1)/s)^2)
+    on (0, inf), s = 0.09 below t = 1 (w above wp) and 0.07 above, split at t = 1. The
+    n = 0 factor is 1.5249486, so m0 = 25/16 x 1.5249486 = 2.382732 m2 before scaling,
+    and Tz = 2 pi sqrt(m0/m2) = 7.773992 s (Tz/Tp = 0.7774). Second check: composite
+    Simpson in w (400001 points to 60 wp, plus the analytic omega^-5 tail) gives
+    7.773992 s. Both run in tests/benchmarks/test_bench_metocean.py. Swapping the two
+    widths gives 7.806499 s (+0.42 %), inside rel 0.01, so this case does not test the
+    width assignment; spectrum-orcawave-jonswap-normaliser does (rel 1e-3).
 
 - id: spectrum-jonswap-3p3-te
   function: digitalmodel.hydrodynamics.wave_spectra:WaveSpectra.energy_period_from_spectrum
@@ -206,10 +214,11 @@ cases:
   expected: {Te: 9.032959, T01: 8.343280}
   tolerance: {rel: 0.01}
   units: {kind: "-", hs: m, tp: s, gamma: "-", Te: s, T01: s}
-  source: {type: hand_calculation, ref: "Te = 2 pi m_-1/m0, T01 = 2 pi m0/m1, adaptive quadrature"}
+  source: {type: hand_calculation, ref: "Te = 2 pi m_-1/m0, T01 = 2 pi m0/m1; numerical reference, two integration methods"}
   hand_calculation: >-
-    Same quad as spectrum-jonswap-3p3-tz: Te = 9.032959 s, T01 = 8.343280 s. Check with
-    gamma = 1: the quad gives 0.8572225 and 0.7717714, the closed-form PM ratios.
+    Numerical reference, the two methods of spectrum-jonswap-3p3-tz: Te = 2 pi m_-1/m0
+    = 9.032959 s and T01 = 2 pi m0/m1 = 8.343280 s by both. Swapped widths give
+    9.110224 s (+0.86 %) and 8.394457 s (+0.61 %), inside rel 0.01.
 
 - id: spectrum-jonswap-calm-sea
   function: digitalmodel.hydrodynamics.wave_spectra:WaveSpectra.jonswap
@@ -335,9 +344,12 @@ cases:
   units: {kind: "-", hs: m, tp: s, gamma: "-", w_min: rad/s, w_max: rad/s, n: "-", Hm0: m}
   source: {type: hand_calculation, ref: "JONSWAP = (1 - 0.287 ln gamma) x PM x gamma^A, as the module states"}
   hand_calculation: >-
-    quad of PM x 3.3^A on (0.001, inf) = 1.524949 m2; x (1 - 0.287 ln 3.3) = 0.6573443
-    gives m0 = 1.002418 m2 and Hm0 = 4.004829 m: the analytic normaliser leaves Hm0
-    0.12 % above the input 4.0 m. The module pins 4.004 m on 0.05 to 4.0 rad/s.
+    For Hs = 4 m, Hs^2/16 = 1 m2, so m0 of PM x 3.3^A is the factor 1.5249486 m2 (the
+    two methods of spectrum-jonswap-3p3-tz). x (1 - 0.287 ln 3.3) = 0.6573443 gives
+    m0 = 1.002416 m2 and Hm0 = 4 sqrt(1.002416) = 4.004829 m: the analytic normaliser
+    leaves Hm0 0.12 % above the input 4.0 m. Swapped widths give m0 1.519150 x
+    0.6573443 = 0.998605 m2 and Hm0 3.997209 m (-0.19 %), outside rel 1e-3. The module
+    pins 4.004 m on 0.05 to 4.0 rad/s.
 
 - id: spectrum-orcawave-negative-hs
   function: digitalmodel.orcawave.wave_spectrum:pierson_moskowitz
@@ -387,7 +399,7 @@ cases:
   units: {return_period_years: yr, level: m}
   source: {type: hand_calculation, ref: "GEV quantile with xi = -0.2 (bounded upper tail)"}
   hand_calculation: >-
-    y^0.2 = 0.3985142; 10 + 2 (0.3985142 - 1)/(-0.2) = 16.014929 m (upper bound
+    y^0.2 = 0.3985071; 10 + 2 (0.3985071 - 1)/(-0.2) = 16.014929 m (upper bound
     loc - scale/xi = 20 m). scipy.stats.genextreme.isf(0.01, 0.2, 10, 2) = 16.014929.
 
 - id: extreme-gev-gumbel-limit-T50
@@ -554,7 +566,7 @@ cases:
   source: {type: hand_calculation, ref: "Rosenblatt mapping of the IFORM circle, theta = 0"}
   hand_calculation: >-
     Phi(-4.4984637) = 3.4223e-6; -ln = 12.585; ^(1/1.5) = 5.4105; Hs = 0.8 + 2.8 x 5.4105 =
-    15.949488 m. mu = 0.1 + 1.5 x 15.9495^0.3 = 3.5429; u2 = 0, so Tp = exp(3.5429) =
+    15.949488 m. mu = 0.1 + 1.5 x 15.949488^0.3 = 3.5428277; u2 = 0, so Tp = exp(3.5428277) =
     34.564519 s. Computed with statistics.NormalDist and math (no scipy).
 
 - id: contour-iform-theta-90
