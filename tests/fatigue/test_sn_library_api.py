@@ -50,7 +50,7 @@ class TestListCurves:
     def test_filter_by_standard_api(self):
         """API RP 2A should return 6 curves."""
         curves = list_curves(standard="API RP 2A")
-        assert len(curves) == 7  # WJ added under #4265
+        assert len(curves) == 9  # WJ added under #4265; X, X' under #6021
 
     def test_filter_by_weld_class_d(self):
         """Class 'D' appears in multiple standards."""
