@@ -28,7 +28,10 @@ numeric forms (literal, binary64 product, binary32); the tabulated value is
 then used. Any other case is an unfactored screen, never a code pass; its
 utilisation uses the supplied factor or 1.0. Utilisation is computed exactly;
 pressure differences, the unity check and the governing case use exact
-values and only the reported demand and ratio are rounded. Capacities are the
+values and only the reported demand and ratio are rounded. Pressures and
+submitted ratios are kept exact from input (integers, NumPy integers and
+fractions too); a value float cannot hold exactly is rejected. The submission
+comparison uses the exact ratio. Capacities are the
 characteristic resistances of ``dnv_os_f101``; the clause references follow that module and
 are not verified against the licensed text, which the output states.
 """
@@ -38,7 +41,7 @@ from __future__ import annotations
 import math
 import struct
 from fractions import Fraction
-from numbers import Real
+from numbers import Integral, Rational, Real
 from typing import Any
 
 from digitalmodel.code_checks.dnv_os_f101 import (
@@ -132,22 +135,43 @@ def _utilization(gamma: float, demand: Fraction, capacity: float,
 
 def _number(value: Any, name: str, *, positive: bool = False,
             minimum: float | None = None) -> float:  # fmt: skip
+    return float(_exact(value, name, positive=positive, minimum=minimum))
+
+
+def _exact(value: Any, name: str, *, positive: bool = False,
+           minimum: float | None = None) -> Fraction:  # fmt: skip
+    """Validate ``value`` and return it exactly. Integers (Python or NumPy) and
+    fractions are kept exact, so 2**53 + 29 is not rounded to 2**53 + 28;
+    a value float cannot hold exactly is rejected, not rounded."""
     if isinstance(value, bool) or not isinstance(value, Real):
         raise ValueError(f"{name} must be a real number, got {value!r}")
-    number = float(value)
+    try:
+        number = float(value)
+    except OverflowError:
+        raise ValueError(f"{name} must be finite, got {value!r}") from None
     if not math.isfinite(number):
         raise ValueError(f"{name} must be finite, got {value!r}")
-    if positive and number <= 0.0:
+    if isinstance(value, Integral):
+        exact = Fraction(int(value))
+    elif isinstance(value, Rational):
+        exact = Fraction(int(value.numerator), int(value.denominator))
+    elif number == value:  # float, NumPy float of any width that fits exactly
+        exact = Fraction(number)
+    else:
+        raise ValueError(f"{name} cannot be represented exactly, got {value!r}")
+    if positive and exact <= 0:
         raise ValueError(f"{name} must be positive, got {value!r}")
-    if minimum is not None and number < minimum:
+    if minimum is not None and exact < Fraction(minimum):
         raise ValueError(f"{name} must be at least {minimum}, got {value!r}")
-    return number
+    return exact
 
 
-def _field(block: dict, key: str, where: str, **kwargs: Any) -> float:
+def _field(block: dict, key: str, where: str, *, exact: bool = False,
+           **kwargs: Any) -> Any:  # fmt: skip
     if key not in block:
         raise ValueError(f"{where} is missing required field {key!r}")
-    return _number(block[key], f"{where}.{key}", **kwargs)
+    convert = _exact if exact else _number
+    return convert(block[key], f"{where}.{key}", **kwargs)
 
 
 def _known(block: dict, allowed: set, where: str) -> None:
@@ -158,7 +182,8 @@ def _known(block: dict, allowed: set, where: str) -> None:
         )
 
 
-def _per_check(case: dict, key: str, name: str, **kwargs: Any) -> dict[str, float]:
+def _per_check(case: dict, key: str, name: str, *, exact: bool = False,
+               **kwargs: Any) -> dict[str, Any]:  # fmt: skip
     """Validate an optional {check_name: number} mapping; omitted means absent."""
     block = case.get(key)
     if block is None:
@@ -168,7 +193,8 @@ def _per_check(case: dict, key: str, name: str, **kwargs: Any) -> dict[str, floa
     if not isinstance(block, dict):
         raise ValueError(f"{name}.{key} must be a mapping, got {block!r}")
     _known(block, set(CHECKS), f"{name}.{key}")
-    return {k: _number(v, f"{name}.{key}.{k}", **kwargs) for k, v in block.items()}
+    convert = _exact if exact else _number
+    return {k: convert(v, f"{name}.{key}.{k}", **kwargs) for k, v in block.items()}
 
 
 def _row(case, check, demand, capacity, factor, safety_class, declared,
@@ -183,8 +209,11 @@ def _row(case, check, demand, capacity, factor, safety_class, declared,
     passes = exact <= 1
     delta = discrepancy = None
     if declared is not None:
-        delta = declared - utilization
-        discrepancy = abs(delta) > tol * max(abs(utilization), 1e-12)
+        # Compare against the exact ratio; only the reported delta is rounded.
+        difference = declared - exact
+        delta = float(difference)
+        discrepancy = abs(difference) > Fraction(tol) * max(exact, Fraction(1e-12))
+        declared = float(declared)
     row = dict(case=case, check=check, demand=float(demand), capacity=capacity,
                resistance_factor=gamma, resistance_factor_input=factor,
                safety_class=safety_class,
@@ -234,17 +263,19 @@ def run_appraisal(packet: dict) -> dict[str, Any]:
             raise ValueError(f"load_cases[{index}] must be a mapping")
         name = str(case.get("name", f"case_{index + 1}"))
         _known(case, _CASE_KEYS, name)
-        p_i = _field(case, "internal_pressure", name, minimum=0.0)
-        p_e = _field(case, "external_pressure", name, minimum=0.0)
-        p_min = _number(case.get("min_internal_pressure", 0.0),
-                        f"{name}.min_internal_pressure", minimum=0.0)  # fmt: skip
+        # Pressures stay exact through validation and subtraction.
+        p_i = _field(case, "internal_pressure", name, exact=True, minimum=0.0)
+        p_e = _field(case, "external_pressure", name, exact=True, minimum=0.0)
+        p_min = _exact(case.get("min_internal_pressure", 0),
+                       f"{name}.min_internal_pressure", minimum=0.0)  # fmt: skip
         if p_min > p_i:
             raise ValueError(
-                f"{name}.min_internal_pressure ({p_min}) exceeds internal_pressure "
-                f"({p_i}); the case itself reaches a lower internal pressure"
+                f"{name}.min_internal_pressure ({float(p_min)}) exceeds "
+                f"internal_pressure ({float(p_i)}); the case itself reaches a "
+                "lower internal pressure"
             )
         factors = _per_check(case, "resistance_factors", name, minimum=1.0)
-        submitted = _per_check(case, "submitted", name, minimum=0.0)
+        submitted = _per_check(case, "submitted", name, exact=True, minimum=0.0)
         parsed.append((name, p_i, p_e, p_min, factors, submitted))
 
     p_b = pressure_containment_resistance(d, t, f_y, f_u)
@@ -261,10 +292,9 @@ def run_appraisal(packet: dict) -> dict[str, Any]:
         classes = {_safety_class(c, factors.get(c)) for c in CHECKS}
         safety_class = classes.pop() if len(classes) == 1 else None
         # Subtract exactly: a rounded difference can hide an exceedance.
-        f_i, f_e, f_min = (Fraction(x) for x in (p_i, p_e, p_min))
         for check, demand, capacity in (
-            ("pressure_containment", max(f_i - f_e, Fraction(0)), p_b),
-            ("collapse", max(f_e - f_min, Fraction(0)), p_c),
+            ("pressure_containment", max(p_i - p_e, Fraction(0)), p_b),
+            ("collapse", max(p_e - p_min, Fraction(0)), p_c),
         ):
             row, exact = _row(name, check, demand, capacity, factors.get(check),
                               safety_class, submitted.get(check), tolerance)  # fmt: skip

@@ -672,3 +672,80 @@ def test_governing_tie_keeps_the_first_case():
     base = packet["load_cases"][0]
     packet["load_cases"] = [dict(base, name="first"), dict(base, name="second")]
     assert run_appraisal(packet)["governing"]["case"] == "first"
+
+
+HIGH = {"pressure_containment": 1.5042, "collapse": 1.449}
+
+
+@pytest.mark.parametrize("offset", [0, 2**53, np.int64(2**53)])
+def test_integer_pressures_are_not_rounded_before_subtraction(offset):
+    # R6.1: 29 MPa containment demand x 1.5042 = 43.6218 > Pb = 43.30127.
+    # Converting 2**53 + 29 to float gives 2**53 + 28 (demand 28, 42.1176 MPa,
+    # a false pass); exact inputs keep demand 29 at any offset.
+    r = run_appraisal(
+        _packet(
+            internal_pressure=offset + 29,
+            external_pressure=offset,
+            min_internal_pressure=offset,
+            resistance_factors=HIGH,
+        )
+    )
+    row = r["checks"][0]
+    assert row["demand"] == 29.0
+    assert row["passes"] is False and r["code_pass"] is False
+
+
+def test_exact_fraction_pressure_above_capacity_fails():
+    # 28.786910111170017 x stored 1.5042 exceeds stored Pb by ~7.7e-16 MPa;
+    # float(Fraction) rounds it below Pb, so it must be kept exact.
+    p = Fraction("28.786910111170017")
+    r = run_appraisal(
+        _packet(internal_pressure=p, external_pressure=0, resistance_factors=HIGH)
+    )
+    row = r["checks"][0]
+    exact = p * Fraction(1.5042) / Fraction(row["capacity"])
+    assert exact > 1
+    assert row["passes"] is False and r["code_pass"] is False
+
+
+def test_lossy_extended_precision_pressure_rejected():
+    value = np.longdouble(1) / np.longdouble(3)
+    if float(value) == value:
+        pytest.skip("longdouble is binary64 on this platform")
+    with pytest.raises(ValueError, match="exactly"):
+        run_appraisal(_packet(internal_pressure=value))
+
+
+@pytest.mark.parametrize("value", [10**400, Fraction(10**400, 3)])
+def test_pressure_beyond_float_range_rejected(value):
+    with pytest.raises(ValueError, match="finite"):
+        run_appraisal(_packet(internal_pressure=value))
+
+
+def test_int32_and_fraction_pressures_match_floats():
+    a = run_appraisal(
+        _packet(internal_pressure=np.int32(30), external_pressure=Fraction(5))
+    )
+    b = run_appraisal(_packet())
+    assert a["checks"] == b["checks"]
+
+
+def test_submission_comparison_uses_the_exact_utilisation():
+    # R6.2: exact u = 7.9 x 1.5042 / Pb ~= 0.274430286873151043; the submitted
+    # 0.2716859840044195 differs by 0.0027443028687315310 > 1% of u
+    # (0.0027443028687315104); the rounded u hides the excess.
+    declared = 0.2716859840044195
+    r = run_appraisal(
+        _packet(
+            internal_pressure=8,
+            external_pressure=0.1,
+            resistance_factors=HIGH,
+            submitted={"pressure_containment": declared},
+        )
+    )
+    row = r["checks"][0]
+    u = (Fraction(8) - Fraction(0.1)) * Fraction(1.5042) / Fraction(row["capacity"])
+    assert abs(Fraction(declared) - u) > Fraction(r["tolerance"]) * u
+    assert row["discrepancy"] is True
+    assert r["discrepancies"] == 1 and r["submission_agrees"] is False
+    assert row["delta"] == float(Fraction(declared) - u)
