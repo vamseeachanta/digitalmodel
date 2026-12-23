@@ -238,6 +238,24 @@ def _life_result(atlas: Atlas, life: float, required: float, e: float,
     }
 
 
+def _handle_synthetic_rope_bins(atlas: Atlas, point: dict[str, Any]) -> dict[str, Any]:
+    """T-N fatigue only: the full workflow also checks creep and minimum tension (#2744 item 5).
+
+    The atlas holds bin damage, so creep rupture and compression are not evaluated here. The
+    result says so, and its ``screening_status`` is scoped to fatigue.
+    """
+    result = _handle_fatigue_bins(atlas, point)
+    if result.get("in_range"):
+        result["screening_scope"] = "fatigue only"
+        result["mechanisms_evaluated"] = ["fatigue"]
+        result["mechanisms_not_evaluated"] = {
+            "creep": "NOT_EVALUATED", "compression": "NOT_EVALUATED"}
+        result["disclaimer"] = (
+            SCREENING_DISCLAIMER + " Creep rupture and minimum tension are not evaluated; "
+            "the full synthetic_rope_mooring_fatigue run checks all three.")
+    return result
+
+
 def _utilisation_result(atlas: Atlas, u: float, band: list[float], e: float) -> dict[str, Any]:
     # if the verdict differs between the band ends it is not decidable from the
     # atlas -> escalate even though it is in range (r5: ends judged like the verdict).
@@ -343,7 +361,7 @@ def _handle_annual_damage(atlas: Atlas, point: dict[str, Any]) -> dict[str, Any]
 
 _HANDLERS: dict[str, Callable[[Atlas, dict[str, Any]], dict[str, Any]]] = {
     "mooring_fatigue": _handle_fatigue_bins,
-    "synthetic_rope_mooring_fatigue": _handle_fatigue_bins,
+    "synthetic_rope_mooring_fatigue": _handle_synthetic_rope_bins,
     "code_check": _handle_utilisation,
     "free_span": _handle_utilisation,
     # DNV-RP-F105 free-span screening utilisation (as-surveyed / allowable span):
