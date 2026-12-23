@@ -1,0 +1,877 @@
+# Mooring and station-keeping benchmark cases (catenary, line tension, anchors,
+# mooring fatigue, towing and bollard pull). Run: python benchmarks/mooring/run.py
+#
+# Every case calls one public function and compares one output with a sourced
+# expected value. Sources are of three kinds only:
+#   textbook  - a public textbook relation or worked example
+#   standard  - standard, edition and clause with the values used (no text)
+#   hand      - an independent hand calculation, shown in `hand_calc`
+# `reused` names the existing repository test whose hand value the case reuses.
+# Units are given on every numeric input and expected value; the runner does
+# not convert units, it passes `value` to the function as is.
+# A case that fails is a finding: it keeps its expected value and gets
+# `known_gap: <issue URL>`; the module is not changed in the benchmark PR.
+
+line_100kg: &line_100kg
+  type: digitalmodel.subsea.mooring_analysis.models:MooringLineProperties
+  kwargs:
+    line_type: {enum: digitalmodel.subsea.mooring_analysis.models:LineType, name: CHAIN}
+    length: {value: 5000.0, unit: m}
+    diameter: {value: 84.0, unit: mm}
+    mbl: {value: 10000.0, unit: kN}
+    weight_water: {value: 100.0, unit: kg/m}   # w = 100 x 9.81 / 1000 = 0.981 kN/m
+    ea: {value: 850000.0, unit: kN}
+
+no_drag: &no_drag
+  type: digitalmodel.marine_operations.towing:Flow
+  args: [[0, 0], 0, 0]
+
+river_tow_equipment: &river_tow_equipment
+  type: digitalmodel.marine_operations.towing:TowEquipment
+  kwargs:
+    continuous_bp_n: {value: 200000, unit: N}
+    efficiency: {value: 0.8, unit: "-"}
+    towline_mbl_n: {value: 650000, unit: N}
+    bridle_leg_ulc_n: {value: 800000, unit: N}
+
+cases:
+
+# ---------------------------------------------------------------- catenary
+- id: catenary-grounded-a1000-h100-reach
+  function: digitalmodel.subsea.mooring_analysis.catenary:CatenaryAnalyzer.solve_catenary
+  init: {water_depth: {value: 100.0, unit: m}}
+  kwargs:
+    line: *line_100kg
+    horizontal_tension: {value: 981.0, unit: kN}
+  output: horizontal_distance
+  expected: {value: 443.568254385, unit: m}
+  tolerance: {rel: 1.0e-9}
+  source: >-
+    textbook: General Physics I: Classical Mechanics, section 19.3, The Catenary
+    (LibreTexts, 2024), x = a acosh(1 + h/a)
+  hand_calc: a = 981/0.981 = 1000 m; x = 1000 acosh(1.1) = 1000 x 0.4435682544 = 443.568 m
+  reused: tests/subsea/mooring_analysis/test_catenary_textbook_cases.py::CASES[a1000_h100]
+
+- id: catenary-grounded-a1000-h100-fairlead-tension
+  function: digitalmodel.subsea.mooring_analysis.catenary:CatenaryAnalyzer.solve_catenary
+  init: {water_depth: {value: 100.0, unit: m}}
+  kwargs:
+    line: *line_100kg
+    horizontal_tension: {value: 981.0, unit: kN}
+  output: fairlead_tension
+  expected: {value: 1079.1, unit: kN}
+  tolerance: {rel: 1.0e-9}
+  source: "textbook: LibreTexts General Physics I section 19.3, T = w (a + h)"
+  hand_calc: T = 0.981 x (1000 + 100) = 1079.1 kN
+  reused: tests/subsea/mooring_analysis/test_catenary_textbook_cases.py::CASES[a1000_h100]
+
+- id: catenary-grounded-a1000-h100-suspended-length
+  function: digitalmodel.subsea.mooring_analysis.catenary:CatenaryAnalyzer.solve_catenary
+  init: {water_depth: {value: 100.0, unit: m}}
+  kwargs:
+    line: *line_100kg
+    horizontal_tension: {value: 981.0, unit: kN}
+  output: arc_length
+  expected: {value: 458.257569496, unit: m}
+  tolerance: {rel: 1.0e-9}
+  source: "textbook: LibreTexts General Physics I section 19.3, s = sqrt(h^2 + 2 a h)"
+  hand_calc: s = sqrt(100^2 + 2 x 1000 x 100) = sqrt(210000) = 458.258 m
+  reused: tests/subsea/mooring_analysis/test_catenary_textbook_cases.py::CASES[a1000_h100]
+
+- id: catenary-grounded-a100-h100-reach
+  function: digitalmodel.subsea.mooring_analysis.catenary:CatenaryAnalyzer.solve_catenary
+  init: {water_depth: {value: 100.0, unit: m}}
+  kwargs:
+    line: *line_100kg
+    horizontal_tension: {value: 98.1, unit: kN}
+  output: horizontal_distance
+  expected: {value: 131.695789692, unit: m}
+  tolerance: {rel: 1.0e-9}
+  source: "textbook: LibreTexts General Physics I section 19.3 (also the mooring_catenary MCP parity value)"
+  hand_calc: a = 100 m; x = 100 acosh(2) = 100 ln(2 + sqrt 3) = 131.696 m
+  reused: tests/contracts/mcp_ported_functions.yaml (mooring_catenary, 131.69578969248167)
+
+- id: catenary-inverse-h50-from-top-tension
+  function: digitalmodel.subsea.mooring_analysis.catenary:CatenaryAnalyzer.solve_for_horizontal_tension
+  init: {water_depth: {value: 50.0, unit: m}}
+  kwargs:
+    line: *line_100kg
+    target_fairlead_tension: {value: 441.45, unit: kN}
+  output: horizontal_tension
+  expected: {value: 392.4, unit: kN}
+  tolerance: {rel: 1.0e-9}
+  source: "textbook: LibreTexts General Physics I section 19.3, T = H + w h"
+  hand_calc: H = 441.45 - 0.981 x 50 = 392.4 kN (a = 400 m)
+  reused: tests/subsea/mooring_analysis/test_catenary_textbook_cases.py::test_inverse_solve_recovers_horizontal_tension
+
+- id: catenary-geometric-stiffness-a1000-h100
+  function: digitalmodel.subsea.mooring_analysis.catenary:CatenaryAnalyzer.calculate_stiffness
+  init: {water_depth: {value: 100.0, unit: m}}
+  kwargs:
+    line: *line_100kg
+    catenary_result:
+      type: digitalmodel.subsea.mooring_analysis.models:CatenaryResult
+      kwargs:
+        horizontal_tension: {value: 981.0, unit: kN}
+        fairlead_tension: {value: 1079.1, unit: kN}
+        touchdown_tension: {value: 981.0, unit: kN}
+        arc_length: {value: 458.257569496, unit: m}
+        horizontal_distance: {value: 443.568254385, unit: m}
+        fairlead_angle: {value: 24.6236, unit: deg}
+        catenary_parameter: {value: 1000.0, unit: m}
+        grounded_length: {value: 4541.742430504, unit: m}
+        vertical_height: {value: 100.0, unit: m}
+  output: geometric_stiffness
+  expected: {value: 137.539935224, unit: kN/m}
+  tolerance: {rel: 1.0e-8}
+  source: >-
+    hand: derivative of the grounded reach X = L - s + a acosh(1 + h/a)
+    (LibreTexts section 19.3 relations), k = w / [acosh(1 + h/a) - 2h/s]
+  hand_calc: k = 0.981 / (0.4435682544 - 200/458.2575695) = 0.981 / 0.0071325 = 137.540 kN/m
+  reused: tests/subsea/mooring_analysis/test_catenary_textbook_cases.py::CASES[a1000_h100]
+
+- id: catenary-liftoff-reach-L2000-h100
+  function: digitalmodel.subsea.mooring_analysis.catenary:CatenaryAnalyzer.check_touchdown
+  init: {water_depth: {value: 100.0, unit: m}}
+  kwargs:
+    line:
+      type: digitalmodel.subsea.mooring_analysis.models:MooringLineProperties
+      kwargs:
+        line_type: {enum: digitalmodel.subsea.mooring_analysis.models:LineType, name: CHAIN}
+        length: {value: 2000.0, unit: m}
+        diameter: {value: 84.0, unit: mm}
+        mbl: {value: 10000.0, unit: kN}
+        weight_water: {value: 100.0, unit: kg/m}
+        ea: {value: 850000.0, unit: kN}
+    horizontal_distance: {value: 1900.0, unit: m}
+  output: max_horizontal_reach
+  expected: {value: 1996.66499821, unit: m}
+  tolerance: {rel: 1.0e-9}
+  source: "textbook: LibreTexts section 19.3 at lift-off s = L"
+  hand_calc: a = (2000^2 - 100^2)/(2 x 100) = 19950 m; x = 19950 asinh(2000/19950) = 1996.665 m
+  reused: tests/subsea/mooring_analysis/test_catenary_textbook_cases.py::test_check_touchdown_liftoff_boundary
+
+- id: catenary-elastic-solver-c1-top-tension
+  function: digitalmodel.marine_ops.marine_analysis.catenary:CatenarySolver.solve
+  init: {}
+  args:
+    - type: digitalmodel.marine_ops.marine_analysis.catenary:CatenaryInput
+      kwargs:
+        length: {value: 600, unit: m}
+        horizontal_span: {value: 520.0, unit: m}
+        vertical_span: {value: 150, unit: m}
+        weight_per_length: {value: 1000.0, unit: N/m}
+        ea_stiffness: {value: 1.0e9, unit: N}
+        water_depth: {value: 150, unit: m}
+  output: total_tension_fairlead
+  expected: {value: 224788.0, unit: N}
+  tolerance: {rel: 0.05}
+  source: >-
+    hand: closed-form catenary benchmark C1, docs/benchmarks/catenary_closed_form/benchmark.json
+    (plain-catenary value 224.788 kN; acceptance band 5 % on top tension)
+  reused: docs/benchmarks/catenary_closed_form/benchmark.json cases[C1]
+
+- id: catenary-elastic-solver-c2-top-tension
+  function: digitalmodel.marine_ops.marine_analysis.catenary:CatenarySolver.solve
+  init: {}
+  args:
+    - type: digitalmodel.marine_ops.marine_analysis.catenary:CatenaryInput
+      kwargs:
+        length: {value: 600, unit: m}
+        horizontal_span: {value: 570.0, unit: m}
+        vertical_span: {value: 150, unit: m}
+        weight_per_length: {value: 200.0, unit: N/m}
+        ea_stiffness: {value: 2.0e7, unit: N}
+        water_depth: {value: 150, unit: m}
+  output: total_tension_fairlead
+  expected: {value: 150886.0, unit: N}
+  tolerance: {rel: 0.05}
+  source: >-
+    hand: closed-form catenary benchmark C2 (elastic regime),
+    docs/benchmarks/catenary_closed_form/benchmark.json, 150.886 kN, 5 % band
+  reused: docs/benchmarks/catenary_closed_form/benchmark.json cases[C2]
+
+- id: catenary-suspended-5-12-13-horizontal-tension
+  function: digitalmodel.marine_ops.marine_analysis.catenary:CatenarySolver.solve
+  init: {}
+  args:
+    - type: digitalmodel.marine_ops.marine_analysis.catenary:CatenaryInput
+      kwargs:
+        length: {value: 100, unit: m}
+        horizontal_span: {value: 97.3116259460, unit: m}
+        vertical_span: {value: 0, unit: m}
+        weight_per_length: {value: 100, unit: N/m}
+        ea_stiffness: {value: inf, unit: N}
+  output: horizontal_tension
+  expected: {value: 12000.0, unit: N}
+  tolerance: {rel: 1.0e-6}
+  source: "hand: level suspended catenary with a 5-12-13 end-force triangle"
+  hand_calc: >-
+    V = wL/2 = 5000 N; H = 12000 N gives T = 13000 N; a = 120 m;
+    L/2 = a sinh(x/2a) -> sinh = 5/12, x = 240 asinh(5/12) = 240 ln 1.5 = 97.3116 m
+  reused: tests/marine_ops/marine_engineering/test_towing.py::test_level_catenary_from_pull_and_span
+
+# ---------------------------------------------------------- line strength
+- id: chain-mbl-r4-76mm
+  function: digitalmodel.data_systems.data_procurement.mooring.database_clients.chain_db_client:chain_mbl_kn
+  args: [R4, {value: 76, unit: mm}]
+  expected: {value: 6001.31, unit: kN}
+  tolerance: {rel: 1.0e-5}
+  source: "standard: DNV-OS-E302 (Oct 2008, amended Oct 2009) Ch.2 Sec.2 Table C1, R4 break load 0.0274 d^2 (44 - 0.08 d) kN"
+  hand_calc: 0.0274 x 76^2 x (44 - 6.08) = 0.0274 x 5776 x 37.92 = 6001.31 kN
+
+- id: chain-mbl-r3-100mm
+  function: digitalmodel.data_systems.data_procurement.mooring.database_clients.chain_db_client:chain_mbl_kn
+  args: [R3, {value: 100, unit: mm}]
+  expected: {value: 8028.0, unit: kN}
+  tolerance: {rel: 1.0e-9}
+  source: "standard: DNV-OS-E302 (2008/2009) Ch.2 Sec.2 Table C1, R3 break load 0.0223 d^2 (44 - 0.08 d) kN"
+  hand_calc: 0.0223 x 10000 x 36 = 8028 kN
+
+- id: chain-proof-load-r4-stud-76mm
+  function: digitalmodel.data_systems.data_procurement.mooring.database_clients.chain_db_client:chain_proof_load_kn
+  args: [R4, {value: 76, unit: mm}, studlink]
+  expected: {value: 4731.0, unit: kN}
+  tolerance: {abs: 0.5}
+  source: "standard: DNV-OS-E302 (2008/2009) Ch.2 Sec.2 Table C1, R4 stud link proof 0.0216 d^2 (44 - 0.08 d) kN"
+  hand_calc: 0.0216 x 5776 x 37.92 = 4731.0 kN
+  reused: tests/data_systems/data_procurement/test_chain_proof_load_e302.py::test_hand_checked_r4_stud_link_76mm
+
+- id: chain-proof-load-r3-studless-100mm
+  function: digitalmodel.data_systems.data_procurement.mooring.database_clients.chain_db_client:chain_proof_load_kn
+  args: [R3, {value: 100, unit: mm}, studless]
+  expected: {value: 5616.0, unit: kN}
+  tolerance: {rel: 1.0e-9}
+  source: "standard: DNV-OS-E302 (2008/2009) Ch.2 Sec.2 Table C1, R3 studless proof 0.0156 d^2 (44 - 0.08 d) kN"
+  hand_calc: 0.0156 x 10000 x 36 = 5616 kN
+  reused: tests/data_systems/data_procurement/test_chain_proof_load_e302.py::test_hand_checked_r3_studless_100mm
+
+- id: chain-mass-stud-76mm
+  function: digitalmodel.data_systems.data_procurement.mooring.database_clients.chain_db_client:chain_mass_kg_per_m
+  args: [{value: 76, unit: mm}, studlink]
+  expected: {value: 126.0, unit: kg/m}
+  tolerance: {rel: 0.01}
+  source: >-
+    published table: Ramnas Bruk Technical Brochure, PDF p. 8, stud link 76 mm 126 kg/m
+    (https://ramnas.com/wp-content/uploads/2012/11/Ramnas-Technical-Broschure.pdf); 1 % covers table rounding
+
+- id: chain-mass-studless-100mm
+  function: digitalmodel.data_systems.data_procurement.mooring.database_clients.chain_db_client:chain_mass_kg_per_m
+  args: [{value: 100, unit: mm}, studless]
+  expected: {value: 200.0, unit: kg/m}
+  tolerance: {rel: 0.01}
+  source: "published table: Ramnas Bruk Technical Brochure, PDF p. 8, studless 100 mm 200 kg/m; 1 % covers table rounding"
+
+- id: imo-ship-design-mbl-3000m2
+  function: digitalmodel.subsea.mooring_analysis.line_strength:ship_design_mbl
+  args: [{value: 3000, unit: m2}]
+  expected: {value: 650.0, unit: kN}
+  tolerance: {rel: 1.0e-12}
+  source: "standard: IMO MSC.1/Circ.1175/Rev.2 annex, appendix A, 3.2.1, MBL = 0.1 A1 + 350 kN"
+  hand_calc: 0.1 x 3000 + 350 = 650 kN
+  reused: tests/subsea/mooring_analysis/test_line_strength.py::test_breaking_load_from_side_area
+
+- id: imo-ship-design-mbl-12000m2
+  function: digitalmodel.subsea.mooring_analysis.line_strength:ship_design_mbl
+  args: [{value: 12000, unit: m2}]
+  expected: {value: 1550.0, unit: kN}
+  tolerance: {rel: 1.0e-12}
+  source: "standard: IMO MSC.1/Circ.1175/Rev.2 annex, appendix A, 3.2.1"
+  hand_calc: 0.1 x 12000 + 350 = 1550 kN
+
+- id: imo-lines-tanker-12000m2
+  function: digitalmodel.subsea.mooring_analysis.line_strength:head_stern_breast_lines
+  args: [{value: 12000, unit: m2}]
+  kwargs: {bulk_or_tanker: true}
+  expected: {value: 13.96, unit: lines}
+  tolerance: {rel: 1.0e-12}
+  source: "standard: IMO MSC.1/Circ.1175/Rev.2 annex, appendix A, 3.3.1, n = 8.3e-4 A1 + 4 (bulk carrier or tanker)"
+  hand_calc: 8.3e-4 x 12000 + 4 = 9.96 + 4 = 13.96 (before rounding)
+
+- id: imo-adjusted-mbl-fewer-lines
+  function: digitalmodel.subsea.mooring_analysis.line_strength:adjusted_mbl
+  args: [{value: 650, unit: kN}, {value: 8, unit: lines}, {value: 6, unit: lines}]
+  expected: {value: 866.6667, unit: kN}
+  tolerance: {rel: 1.0e-6}
+  source: "standard: IMO MSC.1/Circ.1175/Rev.2 annex, appendix A, 3.3.4, MBL x n_required / n_fitted"
+  hand_calc: 650 x 8 / 6 = 866.667 kN
+  reused: tests/subsea/mooring_analysis/test_line_strength.py::test_other_numbers_of_lines
+
+- id: imo-adjusted-mbl-more-lines
+  function: digitalmodel.subsea.mooring_analysis.line_strength:adjusted_mbl
+  args: [{value: 650, unit: kN}, {value: 8, unit: lines}, {value: 12, unit: lines}]
+  expected: {value: 520.0, unit: kN}
+  tolerance: {rel: 1.0e-9}
+  source: "standard: IMO MSC.1/Circ.1175/Rev.2 annex, appendix A, 3.3.4, 1.2 x MBL x n_required / n_fitted"
+  hand_calc: 1.2 x 650 x 8 / 12 = 520 kN
+  reused: tests/subsea/mooring_analysis/test_line_strength.py::test_other_numbers_of_lines
+
+# ------------------------------------------------- strength and surge screens
+- id: api-2sk-intact-dynamic-required-mbs
+  function: digitalmodel.subsea.mooring_analysis.screening:api_2sk_strength
+  kwargs:
+    max_tension_kn: {value: 3000, unit: kN}
+    mbs_kn: {value: 6000, unit: kN}
+    condition: {enum: digitalmodel.subsea.mooring_analysis.models:ConditionType, name: INTACT}
+    analysis: dynamic
+  output: required_capacity_kn
+  expected: {value: 5000.0, unit: kN}
+  tolerance: {rel: 1.0e-12}
+  source: "standard: API RP 2SK 3rd ed. (2005) 7.2, intact dynamic tension limit 60 % MBS (safety factor 1.67)"
+  hand_calc: required MBS = 3000 / 0.60 = 5000 kN; utilisation 5000/6000 = 0.833
+
+- id: api-2sk-damaged-quasi-static-utilisation
+  function: digitalmodel.subsea.mooring_analysis.screening:api_2sk_strength
+  kwargs:
+    max_tension_kn: {value: 3500, unit: kN}
+    mbs_kn: {value: 6000, unit: kN}
+    condition: {enum: digitalmodel.subsea.mooring_analysis.models:ConditionType, name: DAMAGED}
+    analysis: quasi-static
+  output: utilization
+  expected: {value: 0.833333333, unit: "-"}
+  tolerance: {rel: 1.0e-8}
+  source: "standard: API RP 2SK 3rd ed. (2005) 7.2, damaged quasi-static tension limit 70 % MBS (safety factor 1.43)"
+  hand_calc: required MBS = 3500 / 0.70 = 5000 kN; 5000 / 6000 = 0.8333
+
+- id: dnv-e301-2010-uls-cc2-dynamic
+  function: digitalmodel.subsea.mooring_analysis.screening:dnv_e301_2010_strength
+  kwargs:
+    mean_tension_kn: {value: 1500, unit: kN}
+    dynamic_tension_kn: {value: 1500, unit: kN}
+    consequence_class: 2
+    limit_state: ULS
+    analysis: dynamic
+    mbs_kn: {value: 6000, unit: kN}
+  output: required_capacity_kn
+  expected: {value: 5526.315789, unit: kN}
+  tolerance: {rel: 1.0e-9}
+  source: >-
+    standard: DNV-OS-E301 (Oct 2010) Ch.2 Sec.2 D201 and Table D1, ULS CC2 gamma_mean 1.40,
+    gamma_dyn 2.10; C203 Sc = 0.95 Smbs (public copy at rules.dnv.com)
+  hand_calc: (1.40 x 1500 + 2.10 x 1500) / 0.95 = 5250 / 0.95 = 5526.32 kN required MBS
+  reused: tests/subsea/mooring_analysis/test_e301_2010_strength.py (same factors)
+
+- id: dnv-e301-2010-uls-cc1-dynamic
+  function: digitalmodel.subsea.mooring_analysis.screening:dnv_e301_2010_strength
+  kwargs:
+    mean_tension_kn: {value: 1000, unit: kN}
+    dynamic_tension_kn: {value: 2000, unit: kN}
+    consequence_class: 1
+    limit_state: ULS
+    analysis: dynamic
+    mbs_kn: {value: 6000, unit: kN}
+  output: required_capacity_kn
+  expected: {value: 4315.789474, unit: kN}
+  tolerance: {rel: 1.0e-9}
+  source: "standard: DNV-OS-E301 (Oct 2010) Ch.2 Sec.2 Table D1, ULS CC1 1.10 / 1.50; C203 0.95"
+  hand_calc: mean 1000 is not above 2/3 x 2000 (D202 n/a); (1.10 x 1000 + 1.50 x 2000) / 0.95 = 4100 / 0.95 = 4315.79 kN
+
+- id: dnv-e301-2010-uls-cc1-d202-mean-dominated
+  function: digitalmodel.subsea.mooring_analysis.screening:dnv_e301_2010_strength
+  kwargs:
+    mean_tension_kn: {value: 3000, unit: kN}
+    dynamic_tension_kn: {value: 1000, unit: kN}
+    consequence_class: 1
+    limit_state: ULS
+    analysis: dynamic
+    mbs_kn: {value: 6000, unit: kN}
+  output: required_capacity_kn
+  expected: {value: 5473.684211, unit: kN}
+  tolerance: {rel: 1.0e-9}
+  source: "standard: DNV-OS-E301 (Oct 2010) Ch.2 Sec.2 D202, factor 1.3 on both parts when mean > 2/3 dynamic (CC1)"
+  hand_calc: 3000 > 2/3 x 1000; 1.3 x (3000 + 1000) / 0.95 = 5473.68 kN
+
+- id: dnv-e301-2010-uls-cc1-quasi-static
+  function: digitalmodel.subsea.mooring_analysis.screening:dnv_e301_2010_strength
+  kwargs:
+    mean_tension_kn: {value: 1000, unit: kN}
+    dynamic_tension_kn: {value: 2000, unit: kN}
+    consequence_class: 1
+    limit_state: ULS
+    analysis: quasi-static
+    characteristic_capacity_kn: {value: 6000, unit: kN}
+  output: required_capacity_kn
+  expected: {value: 5100.0, unit: kN}
+  tolerance: {rel: 1.0e-9}
+  source: "standard: DNV-OS-E301 (Oct 2010) Ch.2 Sec.2 Table D1, quasi-static ULS CC1 factor 1.70; C202 characteristic capacity"
+  hand_calc: 1.70 x (1000 + 2000) = 5100 kN
+
+- id: dnv-e301-2010-als-cc2-dynamic-utilisation
+  function: digitalmodel.subsea.mooring_analysis.screening:dnv_e301_2010_strength
+  kwargs:
+    mean_tension_kn: {value: 1000, unit: kN}
+    dynamic_tension_kn: {value: 2000, unit: kN}
+    consequence_class: 2
+    limit_state: ALS
+    analysis: dynamic
+    characteristic_capacity_kn: {value: 5000, unit: kN}
+  output: utilization
+  expected: {value: 0.7, unit: "-"}
+  tolerance: {rel: 1.0e-9}
+  source: "standard: DNV-OS-E301 (Oct 2010) Ch.2 Sec.2 Table D2, ALS CC2 gamma_mean 1.00, gamma_dyn 1.25"
+  hand_calc: (1.00 x 1000 + 1.25 x 2000) / 5000 = 3500 / 5000 = 0.70
+
+- id: dnv-e301-2021-uls-cc1-demand
+  function: digitalmodel.subsea.mooring_analysis.screening:dnv_e301_strength
+  kwargs:
+    pretension_kn: {value: 1000, unit: kN}
+    environmental_tension_kn: {value: 2000, unit: kN}
+    capacity_kn: {value: 5000, unit: kN}
+    consequence_class: 1
+    limit_state: ULS
+  output: required_capacity_kn
+  expected: {value: 4100.0, unit: kN}
+  tolerance: {rel: 1.0e-9}
+  source: >-
+    standard: DNV-OS-E301 (July 2021) Ch.2 Sec.2 [4.2], Table 1, ULS CC1 gamma_pretension 1.20,
+    gamma_environment 1.45. Factor values as cited by the module; not independently confirmed
+    in a public copy for this benchmark (see summary).
+  hand_calc: 1.20 x 1000 + 1.45 x 2000 = 4100 kN
+
+- id: harmonic-surge-amplitude
+  function: digitalmodel.subsea.mooring_analysis.screening:harmonic_surge
+  kwargs:
+    stiffness_kn_m: {value: 100, unit: kN/m}
+    effective_mass_t: {value: 100, unit: t}
+    damping_ratio: {value: 0.05, unit: "-"}
+    force_amplitude_kn: {value: 100, unit: kN}
+    omega_rad_s: {value: 0.5, unit: rad/s}
+  output: amplitude_m
+  expected: {value: 1.33038021, unit: m}
+  tolerance: {rel: 1.0e-8}
+  source: >-
+    textbook: steady-state forced response of a damped SDOF oscillator,
+    X = (F/k) / sqrt((1 - r^2)^2 + (2 zeta r)^2) (e.g. MIT OCW 2.003 / Rao, Mechanical Vibrations)
+  hand_calc: omega_n = sqrt(100/100) = 1 rad/s, r = 0.5; X = 1 / sqrt(0.75^2 + 0.05^2) = 1 / 0.751665 = 1.33038 m
+
+- id: harmonic-surge-natural-period
+  function: digitalmodel.subsea.mooring_analysis.screening:harmonic_surge
+  kwargs:
+    stiffness_kn_m: {value: 400, unit: kN/m}
+    effective_mass_t: {value: 100000, unit: t}
+    damping_ratio: {value: 0.05, unit: "-"}
+    force_amplitude_kn: {value: 0, unit: kN}
+    omega_rad_s: {value: 0, unit: rad/s}
+  output: natural_period_s
+  expected: {value: 99.345883, unit: s}
+  tolerance: {rel: 1.0e-7}
+  source: "textbook: T_n = 2 pi sqrt(m/k) of a linear oscillator"
+  hand_calc: 2 pi sqrt(100000/400) = 2 pi x 15.8114 = 99.3459 s
+
+# ----------------------------------------------------------- mooring fatigue
+- id: api-2sk-studless-damage
+  function: digitalmodel.subsea.mooring_analysis.screening:api_studless_damage
+  args: [[[500, 1.0e6]]]
+  kwargs: {orq_mbs_kn: {value: 10000, unit: kN}}
+  expected: {value: 0.39556962, unit: "-"}
+  tolerance: {rel: 1.0e-8}
+  source: "standard: API RP 2SK 3rd ed. (2005) 6.2.1 Eq. 6.2 and Table 3, common studless link M = 3, K = 316"
+  hand_calc: R = 500/10000 = 0.05; N = 316 / 0.05^3 = 2.528e6; D = 1e6 / 2.528e6 = 0.39557
+
+- id: dnv-studless-damage-100mm
+  function: digitalmodel.subsea.mooring_analysis.screening:dnv_studless_damage
+  args: [[[500, 1.0e6]]]
+  kwargs: {fatigue_diameter_mm: {value: 100, unit: mm}}
+  expected: {value: 0.53752557, unit: "-"}
+  tolerance: {rel: 1.0e-8}
+  source: "standard: DNV-OS-E301 (Oct 2008, amended Oct 2009) Ch.2 Sec.2 F201 Table F1, studless chain a_D = 6.0e10, m = 3; F102 area 2 pi d^2/4"
+  hand_calc: A = pi x 100^2 / 2 = 15707.96 mm2; s = 500e3/15707.96 = 31.831 MPa; N = 6e10/31.831^3 = 1.8604e6; D = 0.53753
+
+- id: orq-breaking-strength-76mm
+  function: digitalmodel.mooring_fatigue.curves:orq_breaking_strength_kN
+  args: [{value: 76, unit: mm}]
+  expected: {value: 4621.4469, unit: kN}
+  tolerance: {rel: 1.0e-8}
+  source: "standard: API Spec 2F 6th ed. (1997), ORQ break 0.0211 d^2 (44 - 0.08 d) kN"
+  hand_calc: 0.0211 x 5776 x 37.92 = 4621.45 kN
+
+- id: dnv-stud-chain-cycles-50mpa
+  function: digitalmodel.mooring_fatigue.curves:MOORING_CURVES[DNVGL-OS-E301:stud_chain].cycles
+  args: [[50.0]]
+  output: "0"
+  expected: {value: 960000.0, unit: cycles}
+  tolerance: {rel: 1.0e-9}
+  source: "standard: DNV-OS-E301 (2008/2009) Ch.2 Sec.2 Table F1, stud chain a_D = 1.2e11, m = 3"
+  hand_calc: N = 1.2e11 x 50^-3 = 9.6e5
+
+- id: api-stud-chain-cycles-r01
+  function: digitalmodel.mooring_fatigue.curves:MOORING_CURVES[API-RP-2SK:stud_chain].cycles
+  args: [[0.1]]
+  output: "0"
+  expected: {value: 1.0e6, unit: cycles}
+  tolerance: {rel: 1.0e-9}
+  source: "standard: API RP 2SK 3rd ed. (2005) 6.2.1 Table 3, common stud link M = 3, K = 1000"
+  hand_calc: N = 1000 x 0.1^-3 = 1e6
+
+- id: api-stranded-rope-utilisation
+  function: digitalmodel.code_sensitivity.mooring_line_fatigue:run_api
+  args:
+    - component: stranded_rope
+      diameter_mm: {value: 100, unit: mm}
+      tension_range_kn: {value: 500, unit: kN}
+      cycles_per_year: {value: 1.0e5, unit: 1/yr}
+      service_life_years: {value: 20, unit: yr}
+      mbs_kn: {value: 5000, unit: kN}
+      mean_load_ratio: {value: 0.3, unit: "-"}
+      adjacent_damage_ratio: null
+      inspected_ashore: false
+      gamma_f_dnvgl_2018: null
+  output: value
+  expected: {value: 2.1142252, unit: "-"}
+  tolerance: {rel: 1.0e-6}
+  source: >-
+    standard: API RP 2SK 3rd ed. (2005) 6.2.1 Table 3, six/multi-strand rope M = 4.09,
+    log10 K = 3.20 - 2.79 Lm; 7.5 fatigue life at least 3 x service life
+  hand_calc: >-
+    K = 10^(3.20 - 2.79 x 0.3) = 230.675; R = 500/5000 = 0.1; N = 230.675 x 0.1^-4.09 = 2.8379e6;
+    D = 2e6 / 2.8379e6 = 0.70474; utilisation = 3 x 0.70474 = 2.1142
+
+- id: dnv-e301-2009-gamma-f-above-knee
+  function: digitalmodel.code_sensitivity.mooring_line_fatigue:gamma_f_e301_2009
+  args: [{value: 0.9, unit: "-"}, false]
+  expected: {value: 6.5, unit: "-"}
+  tolerance: {rel: 1.0e-12}
+  source: "standard: DNV-OS-E301 (2008/2009) Ch.2 Sec.2 F402, gamma_F = 5 + 3 (d_F - 0.8)/0.2 for d_F > 0.8"
+  hand_calc: 5 + 3 x 0.1 / 0.2 = 6.5
+
+- id: dnv-e301-2009-gamma-f-inspected
+  function: digitalmodel.code_sensitivity.mooring_line_fatigue:gamma_f_e301_2009
+  args: [null, true]
+  expected: {value: 3.0, unit: "-"}
+  tolerance: {rel: 1.0e-12}
+  source: "standard: DNV-OS-E301 (2008/2009) Ch.2 Sec.2 F404, gamma_F = 3 for lines regularly inspected ashore"
+
+# ------------------------------------------------------------------ anchors
+- id: drag-anchor-stevpris-mk3-soft-10kips
+  function: digitalmodel.geotechnical.anchors:drag_anchor_capacity
+  args: [{value: 44.482216152605, unit: kN}, soft_clay, stevpris_mk3]
+  output: holding_capacity_kn
+  expected: {value: 839.9, unit: kN}
+  tolerance: {rel: 1.0e-3}
+  source: "standard: NAVFAC SP-2209-OCN (Feb 2012, public release) 7.5.2 Eq. 7-2, Table 7.5-1, Stevpris Mk3 soft m = 22.7, b = 0.92"
+  hand_calc: H = 22.7 x 10^0.92 = 22.7 x 8.3176 = 188.81 kips = 839.9 kN
+  reused: tests/geotechnical/test_anchor_published_checks.py::test_drag_capacity_hand_calculation_at_ten_kips
+
+- id: drag-anchor-bruce-ffts-sand-figure-100kips
+  function: digitalmodel.geotechnical.anchors:drag_anchor_capacity
+  args: [{value: 444.81216152605, unit: kN}, sand, bruce_ffts]
+  output: holding_capacity_kn
+  expected: {value: 11476.6, unit: kN}
+  tolerance: {rel: 0.08}
+  source: >-
+    published figure: NAVFAC SP-2209-OCN (2012) Figure 7.5-2 read at 100 kips, Bruce FFTS in sand
+    2580 kips (8 % chart-reading band)
+  hand_calc: 2580 kips x 4.44822 = 11476.6 kN
+  reused: tests/geotechnical/test_anchor_published_checks.py::FIGURE_READINGS_AT_100_KIPS
+
+- id: suction-anchor-slender-plug-uplift
+  function: digitalmodel.geotechnical.anchors:suction_anchor_capacity
+  args: [{value: 5.0, unit: m}, {value: 20.0, unit: m}, {value: 25.0, unit: kPa}]
+  kwargs: {alpha: 0.65, nc: 9.0, wall_thickness_m: {value: 0.04, unit: m}}
+  output: total_capacity_kn
+  expected: {value: 9523.0, unit: kN}
+  tolerance: {abs: 0.1}
+  source: "hand: undrained uplift, lower of plug uplift and wall pull-out (DNV-RP-E303 mechanisms, by title)"
+  hand_calc: >-
+    outer friction 0.65 x 25 x pi x 5 x 20 = 5105.1 kN; base 9 x 25 x pi/4 x 25 = 4417.9 kN;
+    plug uplift 9523.0 kN < wall pull-out 10268.7 kN
+  reused: tests/geotechnical/test_anchor_published_checks.py::test_suction_slender_caisson_is_governed_by_plug_uplift
+
+- id: suction-anchor-stubby-wall-pullout
+  function: digitalmodel.geotechnical.anchors:suction_anchor_capacity
+  args: [{value: 8.0, unit: m}, {value: 10.0, unit: m}, {value: 30.0, unit: kPa}]
+  output: total_capacity_kn
+  expected: {value: 10022.8, unit: kN}
+  tolerance: {abs: 0.2}
+  source: "hand: as above, stubby caisson governed by wall pull-out"
+  hand_calc: >-
+    outer 19.5 x pi x 8 x 10 = 4900.9; inner 19.5 x pi x 7.92 x 10 = 4851.9;
+    rim 270 x pi/4 x (64 - 62.7264) = 270.1; total 10022.8 kN < plug uplift 18472.6 kN
+  reused: tests/geotechnical/test_anchor_published_checks.py::test_suction_stubby_caisson_is_governed_by_wall_pullout
+
+- id: anchor-fos-ratio
+  function: digitalmodel.geotechnical.anchors:check_anchor_fos
+  args: [{value: 3000, unit: kN}, {value: 1500, unit: kN}, {value: 1.5, unit: "-"}]
+  output: actual_fos
+  expected: {value: 2.0, unit: "-"}
+  tolerance: {rel: 1.0e-12}
+  source: "hand: capacity / demand"
+  hand_calc: 3000 / 1500 = 2.0 (passes 1.5)
+
+# ------------------------------------------------- tug, bollard pull, towing
+- id: bollard-pull-asd-4000kw
+  function: digitalmodel.tug.bollard_pull:bollard_pull
+  args: [{value: 4000, unit: kW}, asd]
+  kwargs: {factor_t_per_kw: {value: 0.0145, unit: t/kW}}
+  output: bp_ahead_t
+  expected: {value: 58.0, unit: t}
+  tolerance: {rel: 1.0e-9}
+  source: "hand: BP = factor x installed power, with the factor given as an input"
+  hand_calc: 0.0145 x 4000 = 58.0 t
+  reused: tests/tug/test_tug_toolkit.py::test_asd_4000kw
+
+- id: escort-steering-force-10kn
+  function: digitalmodel.tug.bollard_pull:escort_force
+  args: [{value: 10, unit: kn}, {value: 200, unit: m2}, {value: 50, unit: t}]
+  kwargs: {lift_coefficient: 1.6, drag_coefficient: 0.9}
+  output: steering_force_t
+  expected: {value: 442.587746, unit: t}
+  tolerance: {rel: 1.0e-6}
+  source: "hand: lift force F = 0.5 rho V^2 A C_L, rho = 1025 kg/m3, 1 kn = 0.514444 m/s, g0 = 9.80665"
+  hand_calc: V = 5.14444 m/s; q = 0.5 x 1025 x 26.4653 = 13563.5 Pa; F = 13563.5 x 200 x 1.6 = 4.3403e6 N = 442.59 t
+
+- id: required-bollard-pull-raked-barge
+  function: digitalmodel.tug.bollard_pull:required_bollard_pull
+  kwargs:
+    wind_parts:
+      - {type: digitalmodel.tug.bollard_pull:WindPart, args: [72, 1.0, 1.0]}
+      - {type: digitalmodel.tug.bollard_pull:WindPart, args: [36, 1.5, 1.1]}
+    wind_speed_m_s: {value: 18, unit: m/s}
+    current_speed_m_s: {value: 1.3, unit: m/s}
+    bow_area_m2: {value: 60, unit: m2}
+    drag_coefficient: 0.8
+    beam_m: {value: 24, unit: m}
+    hs_m: {value: 2.4, unit: m}
+    reflection_coefficient: 0.67
+    tug_efficiency: 0.8
+    gravity_m_s2: {value: 9.81, unit: m/s2}
+  output: required_bp_t
+  expected: {value: 18.5514918, unit: t}
+  tolerance: {rel: 1.0e-6}
+  source: >-
+    standard: DNV-OS-C301 (2012) Ch.2 Sec.1 B101 wind (0.61 V^2 per m2), DNV-RP-H103 (2011)
+    7.2.6.4 and Table 7-1 drift 1/8 rho g B (R Hs)^2 with R = 0.67 raked barge bow
+  hand_calc: >-
+    wind 0.61 x 18^2 x (72 + 36 x 1.65) = 25970 N; current 512.5 x 1.3^2 x 60 x 0.8 = 41574 N;
+    drift 1025 x 9.81 x 3 x (0.67 x 2.4)^2 = 77999 N; sum 145543 N = 14.841 t; / 0.8 = 18.551 t
+  reused: tests/tug/test_required_bollard_pull.py::test_raked_barge_bollard_pull
+
+- id: towline-speed-amplification-4p6kn
+  function: digitalmodel.tug.towline:speed_amplification_factor
+  args: [{value: 4.6, unit: kn}]
+  expected: {value: 3.3856, unit: "-"}
+  tolerance: {rel: 1.0e-9}
+  source: "hand: (V / V_ref)^2 with V_ref = 2.5 kn, the MAIB Biter (2023) speeds of 4.6 kn against 2-3 kn"
+  hand_calc: (4.6 / 2.5)^2 = 1.84^2 = 3.3856
+  reused: tests/tug/test_tug_toolkit.py::test_speed_amplification_in_2_to_5_band
+
+- id: towline-mbl-dnv-2020-50t
+  function: digitalmodel.tug.towline:towline_load
+  args: [{value: 50, unit: t}]
+  kwargs: {society: DNV}
+  output: required_mbl_t
+  expected: {value: 115.927109, unit: t}
+  tolerance: {rel: 1.0e-8}
+  source: "standard: DNVGL-RU-SHIP Pt.5 Ch.10 Sec.11 [3.6.3] (July 2020), K = 2.625 - Tb/1600 for 200 < Tb < 1000 kN"
+  hand_calc: Tb = 50 x 9.80665 = 490.33 kN; K = 2.625 - 0.30646 = 2.31854; MBL = 50 x 2.31854 = 115.93 t
+
+- id: towline-mbl-dnv-2010-60t
+  function: digitalmodel.tug.towline:towline_load
+  args: [{value: 60, unit: t}]
+  kwargs: {society: DNV-2010}
+  output: required_mbl_t
+  expected: {value: 160.8, unit: t}
+  tolerance: {rel: 1.0e-9}
+  source: "standard: DNV Rules for Ships (Jan 2010) Pt.5 Ch.7 Sec.2 D104 Table D1, factor 3.64 - 0.8 BP/50 for 40-90 t"
+  hand_calc: 3.64 - 0.96 = 2.68; 60 x 2.68 = 160.8 t
+
+- id: towline-mbl-abs-60t
+  function: digitalmodel.tug.towline:towline_load
+  args: [{value: 60, unit: t}]
+  kwargs: {society: ABS}
+  output: required_mbl_t
+  expected: {value: 120.0, unit: t}
+  tolerance: {rel: 1.0e-12}
+  source: "standard: ABS Rules for Steel Vessels Under 90 m (2014) 5-11-1/9.3, reference load 2 BP"
+  hand_calc: 2 x 60 = 120 t
+
+- id: snapback-energy-linear-spring
+  function: digitalmodel.tug.towline:snapback_recoil_energy
+  args: [{value: 63, unit: t}, {value: 83, unit: m}, {value: 171, unit: t}, {value: 0.14, unit: "-"}]
+  expected: {value: 1322.45772, unit: kJ}
+  tolerance: {rel: 1.0e-7}
+  source: "textbook: strain energy of a linear spring, E = F x/2 (Hooke's law)"
+  hand_calc: x = 83 x 0.14 x 63/171 = 4.28105 m; E = 0.5 x 63 x 9.80665 kN x 4.28105 m = 1322.46 kJ
+
+- id: bridle-leg-tension-3-4-5
+  function: digitalmodel.tug.towline:bridle_forces
+  args: [{value: 100, unit: t}, {value: 12, unit: m}, {value: 8, unit: m}]
+  output: "0.tension_t"
+  expected: {value: 62.5, unit: t}
+  tolerance: {rel: 1.0e-12}
+  source: "textbook: Baker and Haynes, Engineering Statics (2020) 3.5, particle equilibrium"
+  hand_calc: each leg 50 t forward; transverse 50 x 6/8 = 37.5 t; tension sqrt(50^2 + 37.5^2) = 62.5 t
+
+- id: n001-bollard-pull-margin
+  function: digitalmodel.marine_operations.towing:check_bollard_pull
+  kwargs:
+    continuous_bp_n: {value: 200000, unit: N}
+    efficiency: {value: 0.8, unit: "-"}
+    required_pull_n: {value: 126100, unit: N}
+  output: margin_n
+  expected: {value: 33900.0, unit: N}
+  tolerance: {rel: 1.0e-12}
+  source: "standard: DNV-ST-N001 (Dec 2023) 11.12.2.8, effective pull = continuous BP x efficiency"
+  hand_calc: 0.8 x 200000 - 126100 = 33900 N
+  reused: tests/marine_ops/marine_engineering/test_towing.py::test_river_tow_worked_example
+
+- id: n001-towline-rtbl-70t
+  function: digitalmodel.marine_operations.towing:check_towing_gear
+  args:
+    - type: digitalmodel.marine_operations.towing:TowEquipment
+      args: [686465.5, 0.5, 1716163.75, 2108429.75]
+  output: required_mbl_n
+  expected: {value: 1716163.75, unit: N}
+  tolerance: {rel: 1.0e-9}
+  source: >-
+    standard: Noble Denton 0030/ND Rev 6.1 (2016) 13.2.1 Table 13-1 (carried into DNV-ST-N001 (2023)
+    Table 11-18), MBL = BP x (220 - BP)/60 for 40-90 t
+  hand_calc: BP 70 t; factor (220 - 70)/60 = 2.5; 175 t x 9806.65 = 1716163.75 N
+  reused: tests/marine_ops/marine_engineering/test_towing.py::test_n001_actual_bp_thresholds_in_tonnes_force
+
+- id: n001-bridle-leg-ulc-70t
+  function: digitalmodel.marine_operations.towing:check_towing_gear
+  args:
+    - type: digitalmodel.marine_operations.towing:TowEquipment
+      args: [686465.5, 0.5, 1716163.75, 2108429.75]
+  output: required_leg_ulc_n
+  expected: {value: 2108429.75, unit: N}
+  tolerance: {rel: 1.0e-9}
+  source: "standard: Noble Denton 0030/ND Rev 6.1 (2016) 13.2.4, leg ULC = MBL + min(25 % MBL, 40 t)"
+  hand_calc: 175 + min(43.75, 40) = 215 t = 2108429.75 N
+  reused: tests/marine_ops/marine_engineering/test_towing.py::test_n001_actual_bp_thresholds_in_tonnes_force
+
+- id: towline-catenary-5-12-13-apex-tension
+  function: digitalmodel.marine_operations.towing:solve_towline
+  kwargs:
+    length_m: {value: 100, unit: m}
+    weight_n_m: {value: 100, unit: N/m}
+    horizontal_pull_n: {value: 12000, unit: N}
+  output: apex_tension_n
+  expected: {value: 13000.0, unit: N}
+  tolerance: {rel: 1.0e-9}
+  source: "hand: level catenary, end vertical = wL/2 = 5000 N, T = hypot(12000, 5000)"
+  hand_calc: sqrt(12000^2 + 5000^2) = 13000 N; sag = (13000 - 12000)/100 = 10 m
+  reused: tests/marine_ops/marine_engineering/test_towing.py::test_level_catenary_from_pull_and_span
+
+- id: towline-catenary-5-12-13-sag
+  function: digitalmodel.marine_operations.towing:solve_towline
+  kwargs:
+    length_m: {value: 100, unit: m}
+    weight_n_m: {value: 100, unit: N/m}
+    span_m: {value: 97.3116259460, unit: m}
+  output: sag_m
+  expected: {value: 10.0, unit: m}
+  tolerance: {rel: 1.0e-6}
+  source: "hand: sag = (T - H)/w of a catenary"
+  hand_calc: (13000 - 12000) / 100 = 10 m
+  reused: tests/marine_ops/marine_engineering/test_towing.py::test_level_catenary_from_pull_and_span
+
+- id: drift-force-river-tow-current
+  function: digitalmodel.marine_operations.towing:drift_force
+  kwargs:
+    current: {type: digitalmodel.marine_operations.towing:Flow, args: [[-2, 0], 60, 1]}
+    wind: {type: digitalmodel.marine_operations.towing:Flow, args: [[-10, 0], 100, 1]}
+    water_density_kg_m3: {value: 1000, unit: kg/m3}
+  output: resultant_n
+  expected: {value: 126100.0, unit: N}
+  tolerance: {rel: 1.0e-9}
+  source: "hand: quadratic drag 0.5 rho Cd A V^2, air 1.22 kg/m3"
+  hand_calc: current 0.5 x 1000 x 60 x 4 = 120000 N; wind 0.5 x 1.22 x 100 x 100 = 6100 N; sum 126100 N
+  reused: tests/marine_ops/marine_engineering/test_towing.py::test_river_tow_worked_example
+
+- id: optimize-tow-river-design-line-tension
+  function: digitalmodel.marine_operations.towing:optimize_tow
+  kwargs:
+    equipment: *river_tow_equipment
+    horizontal_pull_n: {value: 126100, unit: N}
+    weight_n_m: {value: 200, unit: N/m}
+    lengths_m: [200, 100, 150]
+    apex_angles_deg: [45, 60, 70, 50]
+    padeye_spacing_m: {value: 12, unit: m}
+    min_span_m: {value: 140, unit: m}
+    max_sag_m: {value: 7, unit: m}
+    minimum_safety_factor: 3
+    dynamic_factor: 1.3
+  output: design_line_tension_n
+  expected: {value: 165085.71985, unit: N}
+  tolerance: {rel: 1.0e-8}
+  source: "hand: 150 m line chosen, each end carries half its weight (150 x 200 / 2 = 15000 N)"
+  hand_calc: 1.3 x sqrt(126100^2 + 15000^2) = 1.3 x 126989.0 = 165085.7 N
+  reused: tests/marine_ops/marine_engineering/test_towing.py::test_river_tow_worked_example
+
+- id: simulate-tow-stationary-peak-tension
+  function: digitalmodel.marine_operations.towing:simulate_tow
+  kwargs:
+    tug_mass_kg: {value: 200000, unit: kg}
+    barge_mass_kg: {value: 2000000, unit: kg}
+    tug_force_n: {value: 120000, unit: N}
+    current: {type: digitalmodel.marine_operations.towing:Flow, args: [[-2, 0], 60, 1]}
+    wind: *no_drag
+    water_density_kg_m3: {value: 1000, unit: kg/m3}
+    initial_gap_m: {value: 40.6, unit: m}
+    slack_gap_m: {value: 40, unit: m}
+    stiffness_n_m: {value: 200000, unit: N/m}
+    duration_s: {value: 10, unit: s}
+  output: peak_tension_n
+  expected: {value: 120000.0, unit: N}
+  tolerance: {rel: 1.0e-6}
+  source: "hand: static equilibrium of thrust, line spring and barge drag"
+  hand_calc: drag 0.5 x 1000 x 60 x 2^2 = 120000 N = thrust = spring 200000 x (40.6 - 40) = 120000 N
+  reused: tests/marine_ops/marine_engineering/test_towing.py::test_stationary_tow_balances_thrust_line_and_drag
+
+# ------------------------------------------------------------ berth mooring
+- id: berth-line-working-limit-ufc-wet-nylon
+  function: digitalmodel.subsea.mooring_analysis.berth_limits:line_working_limit_kn
+  args:
+    - {value: 1000, unit: kN}
+    - {type: digitalmodel.subsea.mooring_analysis.berth_limits:Limit, args: [0.3333333333333333, "UFC 4-159-03 Table 3-4, factor of safety 3.0"]}
+    - {type: digitalmodel.subsea.mooring_analysis.berth_limits:Limit, args: [0.85, "UFC 4-159-03 Table 3-4 note b, wet nylon"]}
+  expected: {value: 283.333333, unit: kN}
+  tolerance: {rel: 1.0e-8}
+  source: "standard: UFC 4-159-03 Moorings (public, US DoD) 3-2.8 Table 3-4, factor of safety 3.0 on new synthetic line; note b wet nylon strength x 0.85"
+  hand_calc: 1000 / 3 x 0.85 = 283.33 kN
+
+- id: berth-line-stiffness-main-and-tail
+  function: digitalmodel.subsea.mooring_analysis.berth_stiffness:line_stiffness
+  args:
+    -
+      type: digitalmodel.subsea.mooring_analysis.berth_stiffness:Rope
+      kwargs: {series: hand, diameter_mm: 40, material: hmpe, mbl_kn: 1500, area_mm2: 1000, modulus_gpa: 50, ea_kn: 50000, source: hand, catalogue_status: synthetic, ea_is_estimate: false, ea_note: ""}
+    - {value: 30, unit: m}
+    - type: digitalmodel.subsea.mooring_analysis.berth_stiffness:Rope
+      kwargs: {series: hand, diameter_mm: 64, material: nylon, mbl_kn: 1800, area_mm2: 2000, modulus_gpa: 10, ea_kn: 20000, source: hand, catalogue_status: synthetic, ea_is_estimate: false, ea_note: ""}
+    - {value: 11, unit: m}
+  kwargs: {pretension_kn: {value: 100, unit: kN}}
+  output: k_kn_per_m
+  expected: {value: 872.55004, unit: kN/m}
+  tolerance: {rel: 1.0e-7}
+  source: "hand: springs in series with lengths at pretension, 1/k = L1/(EA1 + T0) + L2/(EA2 + T0) (L0 = L/(1 + T0/EA))"
+  hand_calc: 1/k = 30/50100 + 11/20100 = 5.98802e-4 + 5.47264e-4 = 1.146066e-3; k = 872.55 kN/m
+
+- id: chain-corrosion-life-factor-grade5
+  function: digitalmodel.mooring_resilience.screening:chain_corrosion_life_factor
+  args: [{value: 5, unit: grade}]
+  expected: {value: 0.40663055, unit: "-"}
+  tolerance: {rel: 1.0e-4}
+  source: "published paper: S-N data for new and corroded mooring chains at varying mean load levels using a hierarchical model, engrXiv 2377, Table 4 base case, d(log10 a)/d(grade) = -0.0977"
+  hand_calc: 10^(-0.0977 x 4) = 10^-0.3908 = 0.40663
+
+- id: dnv-e301-2009-studless-fatigue-utilisation
+  function: digitalmodel.code_sensitivity.mooring_line_fatigue:run_e301_2009
+  args:
+    - component: studless_chain
+      diameter_mm: {value: 100, unit: mm}
+      tension_range_kn: {value: 500, unit: kN}
+      cycles_per_year: {value: 1.0e5, unit: 1/yr}
+      service_life_years: {value: 10, unit: yr}
+      mbs_kn: null
+      mean_load_ratio: null
+      adjacent_damage_ratio: {value: 0.5, unit: "-"}
+      inspected_ashore: false
+      gamma_f_dnvgl_2018: null
+  output: value
+  expected: {value: 2.68762787, unit: "-"}
+  tolerance: {rel: 1.0e-7}
+  source: "standard: DNV-OS-E301 (2008/2009) Ch.2 Sec.2 F102, F201 Table F1 (studless a_D = 6.0e10, m = 3), F401/F402 gamma_F = 5 for d_F <= 0.8"
+  hand_calc: D = 1e6 / 1.8604e6 = 0.53753 (as dnv-studless-damage-100mm); utilisation 5 x 0.53753 = 2.68763

@@ -113,14 +113,23 @@ class DNVRPH103BuoyBase:
         buoy_data.update({"Volume": round(dimensions["volume"], 5)})
         buoy_data.update({"Height": self.cfg["inputs"]["h"]})
 
-        cov = [
-            self.cfg["inputs"]["cov"]["x"],
-            self.cfg["inputs"]["cov"]["y"],
-            self.cfg["inputs"]["cov"]["z"],
-        ]
-        buoy_data.update({"CentreOfVolume": cov})
+        buoy_data.update({"CentreOfVolume": self._centre_of_volume(CentreOfMass)})
 
         update_translational_coefficients(properties, zone, buoy_data)
+
+    def _centre_of_volume(self, centre_of_mass):
+        """Return the CoV, taking the CoG where the input leaves it null (#20).
+
+        ``cov`` may be omitted or null when it coincides with the CoG; a null
+        axis inherits the matching CoG coordinate.
+        """
+        cov = self.cfg["inputs"].get("cov")
+        if cov is None:
+            return list(centre_of_mass)
+        return [
+            cog_axis if cov.get(axis) is None else cov[axis]
+            for axis, cog_axis in zip(("x", "y", "z"), centre_of_mass)
+        ]
 
     def _axis_dimensions(self, first, second, normal):
         """Order the two face spans and keep the normal span separate."""
