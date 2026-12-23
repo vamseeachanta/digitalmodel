@@ -13,6 +13,7 @@ import json
 import math
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 from digitalmodel.hydrodynamics.diffraction import diffraction_scorer as ds
@@ -88,9 +89,9 @@ def test_excitation_and_rao_judged_per_heading():
 
 
 def test_peak_normalisation_ignores_small_values():
-    """A 50 % change on a value at 5 % of the peak is 2.5 % of the peak: pass."""
+    """A 20 % change on a value at 12.5 % of the peak is 2.5 % of the peak: pass."""
     b = _result("b")
-    b["damping"]["heave"][-1] = 10.0 * 1.5 * 0.8  # 12 vs 10, peak 80 -> 2.5 %
+    b["damping"]["heave"][-1] = 12.0  # 10 -> 12 is 2/10 = 20 % local; 2/80 = 2.5 % of the peak
     row = _rows(_result("a"), b, "damping")[0]
     assert row["verdict"] == "pass"
     assert row["difference"] == pytest.approx(2.0 / 80.0)
@@ -247,7 +248,9 @@ def test_cylinder_open_solvers_scored():
     rao = _by(rows, cp, "rao.heave@0deg", "rao")
     assert rao["verdict"] == "fail" and rao["difference"] == pytest.approx(0.0710, abs=5e-4)
     assert _by(rows, "analytical vs pyhams[fine]", "damping.heave", "damping")["verdict"] == "pass"
-    # Finding: Capytaine heave damping is 5.01 % of the peak below the Yeung solution.
+    # Finding: Capytaine heave damping is 5.01 % of the peak below the Yeung solution
+    # (60 eigenfunction modes; (1327.186314 - 1249.214921) / 1556.959596 = 5.00793 %;
+    # with 120 modes the difference is 5.14920 %, so the fail does not hinge on truncation).
     cap = _by(rows, "analytical vs capytaine[fine]", "damping.heave", "damping")
     assert cap["verdict"] == "fail" and cap["difference"] == pytest.approx(0.0501, abs=5e-4)
     assert out["pairs"] == {"analytical vs capytaine[fine]": "fail",
@@ -283,3 +286,164 @@ def test_committed_scores_page_is_current():
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     assert (CYL / "scores.md").read_text(encoding="utf-8") == module.render()
+
+
+# ---------------------------------------------------------------------------
+# Review round 1 (Codex, 23 Dec 2026): invalid inputs shall not pass
+# ---------------------------------------------------------------------------
+@pytest.mark.parametrize("key, index", [("periods_s", 1), ("headings_deg", 1)])
+@pytest.mark.parametrize("bad", [math.nan, math.inf])
+def test_non_finite_grid_point_fails_grid_and_skips_dynamic(key, index, bad):
+    a, b = _result("a"), _result("b")
+    b[key][index] = bad
+    out = ds.score([a, b], CRITERIA)
+    grid = [r for r in out["rows"] if r["criterion"] == "grid_identical" and r["quantity"] == key]
+    assert [r["verdict"] for r in grid] == ["fail"]
+    dynamic = [r for r in out["rows"] if r["criterion"] in ("added_mass", "damping", "excitation", "rao")]
+    assert dynamic and all(r["verdict"] == "not_compared" for r in dynamic)
+    assert out["passes"] is False
+
+
+def _criteria_copy(tmp_path, old: str, new: str):
+    text = ds.DEFAULT_CRITERIA_PATH.read_text(encoding="utf-8")
+    assert text.count(old) == 1, old
+    path = tmp_path / "criteria.yaml"
+    path.write_text(text.replace(old, new), encoding="utf-8")
+    return path
+
+
+_DAMPING_LIMIT = "  - id: damping\n    applies_to: [damping]\n    measure: peak_relative\n    limit: 0.05\n"
+
+
+@pytest.mark.parametrize("bad", [".nan", ".inf", "-.inf", "-0.01", "'0.05'", "true", "null"])
+def test_load_criteria_rejects_invalid_limit(tmp_path, bad):
+    path = _criteria_copy(tmp_path, _DAMPING_LIMIT, _DAMPING_LIMIT.replace("0.05", bad))
+    with pytest.raises(ValueError):
+        ds.load_criteria(path)
+
+
+@pytest.mark.parametrize("bad", [".nan", ".inf", "-0.01", "null"])
+def test_load_criteria_rejects_invalid_agreement_band(tmp_path, bad):
+    path = _criteria_copy(tmp_path, "agreement_band: 0.01", f"agreement_band: {bad}")
+    with pytest.raises(ValueError):
+        ds.load_criteria(path)
+
+
+def test_load_criteria_rejects_a_missing_criterion(tmp_path):
+    path = _criteria_copy(tmp_path, "  - id: damping\n", "  - id: damping_renamed\n")
+    with pytest.raises(ValueError, match="damping"):
+        ds.load_criteria(path)
+
+
+def test_nan_limit_handed_in_directly_fails_closed():
+    """The reviewer's case: 5.00793 % damping difference with a NaN limit stays a fail."""
+    criteria = copy.deepcopy(CRITERIA)
+    criteria["by_id"]["damping"]["limit"] = math.nan
+    out = ds.score([_load("analytical"), _load("capytaine_fine")], criteria)
+    row = _by(out["rows"], "analytical vs capytaine[fine]", "damping.heave", "damping")
+    assert row["difference"] == pytest.approx(0.0500793, abs=1e-7)
+    assert row["verdict"] == "fail" and out["passes"] is False
+
+
+def test_labels_that_could_collide_as_pair_keys_are_rejected():
+    data = [("a", 100), ("b vs c", 108), ("a vs b", 104), ("c", 104)]
+    results = [dict(solver=s, periods_s=[2.0], headings_deg=[0.0], damping={"heave": [v]})
+               for s, v in data]
+    with pytest.raises(ValueError, match="shall not contain"):
+        ds.score(results, CRITERIA)
+
+
+def test_overall_verdict_counts_every_row():
+    """Six pairs of four one-point results; one 8/108 = 7.41 % damping row fails the set."""
+    data = [("a", 100), ("b", 108), ("c", 104), ("d", 104)]
+    out = ds.score([dict(solver=s, periods_s=[2.0], headings_deg=[0.0], damping={"heave": [v]})
+                    for s, v in data], CRITERIA)
+    assert len(out["pairs"]) == 6
+    worst = _by(out["rows"], "a vs b", "damping.heave", "damping")
+    assert worst["difference"] == pytest.approx(8 / 108) and worst["verdict"] == "fail"
+    assert out["passes"] is False
+
+
+def test_failure_table_reports_panel_ratio_against_its_minimum():
+    fine = _result("a")
+    fine["mesh"] = {"label": "fine", "panels": 900}
+    coarse = copy.deepcopy(fine)
+    coarse["mesh"] = {"label": "coarse", "panels": 800}
+    rows = ds.mesh_convergence(coarse, fine, CRITERIA)
+    ratio = [r for r in rows if r["quantity"] == "panel_ratio"]
+    assert len(ratio) == 1 and ratio[0]["difference"] == pytest.approx(900 / 800)
+    assert "| panel_ratio | 1.125 | >= 1.5 | fail |" in ds.format_table(ratio)
+
+
+def test_passing_panel_ratio_is_reported():
+    """384 -> 864 panels is 864 / 384 = 2.25 >= 1.5."""
+    rows = ds.mesh_convergence(_load("capytaine_coarse"), _load("capytaine_fine"), CRITERIA)
+    ratio = [r for r in rows if r["quantity"] == "panel_ratio"]
+    assert ratio[0]["difference"] == 2.25 and ratio[0]["verdict"] == "pass"
+    assert "| panel_ratio | 2.25 | >= 1.5 | pass |" in ds.format_table(ratio)
+
+
+@pytest.mark.parametrize("panels", [None, 0, math.nan, True])
+def test_missing_or_invalid_panel_count_fails(panels):
+    fine = _result("a")
+    fine["mesh"] = {"label": "fine", "panels": 900}
+    coarse = copy.deepcopy(fine)
+    coarse["mesh"] = {"label": "coarse", "panels": panels}
+    rows = ds.mesh_convergence(coarse, fine, CRITERIA)
+    assert [r["verdict"] for r in rows if r["quantity"] == "panel_ratio"] == ["fail"]
+
+
+def test_failure_table_keeps_grid_and_cog_units():
+    b = _result("b")
+    b["periods_s"] = [1.0]
+    b["headings_deg"] = [0.0]
+    b["added_mass"] = b["damping"] = b["excitation"] = b["rao"] = {}
+    del b["cog_m"]
+    a = _result("a")
+    a["periods_s"] = [1.0, 2.0]
+    a["headings_deg"] = [0.0]
+    a["added_mass"] = a["damping"] = a["excitation"] = a["rao"] = {}
+    table = ds.format_table(ds.compare_pair(a, b, CRITERIA))
+    assert "| periods_s | inf s | 1e-06 s | fail |" in table
+    assert "| cog_m | - | 0.001 m | not_compared |" in table
+    assert "%" not in "".join(line for line in table.splitlines() if "periods_s" in line or "cog_m" in line)
+
+
+def test_one_sided_natural_period_is_not_compared():
+    b = _result("b")
+    del b["natural_periods_s"]
+    rows = _rows(_result("a"), b, "natural_period")
+    assert [(r["quantity"], r["verdict"]) for r in rows] == [("natural_period.heave", "not_compared")]
+
+
+def _as_numpy(result: dict, dtype) -> dict:
+    out = copy.deepcopy(result)
+    out["periods_s"] = [dtype(v) for v in out["periods_s"]]
+    out["headings_deg"] = [dtype(v) for v in out["headings_deg"]]
+    out["cog_m"] = [dtype(v) for v in out["cog_m"]]
+    out["mesh"]["panels"] = np.int32(out["mesh"]["panels"])
+    out["hydrostatics"] = {k: dtype(v) for k, v in out["hydrostatics"].items()}
+    for block in ("added_mass", "damping"):
+        out[block] = {d: [dtype(v) for v in s] for d, s in out[block].items()}
+    for block in ("excitation", "rao"):
+        out[block] = {d: [[dtype(v) for v in r] for r in rows] for d, rows in out[block].items()}
+    out["natural_periods_s"] = {d: dtype(v) for d, v in out["natural_periods_s"].items()}
+    return out
+
+
+@pytest.mark.parametrize("dtype", [np.int32, np.int64, np.float32, np.float64])
+def test_numpy_scalars_score_like_python_numbers(dtype):
+    a = _result("a")
+    for block in ("rao",):  # integer-valued RAOs so int types keep the peak shape
+        a[block]["heave"] = [[2.0, 6.0, 18.0, 12.0, 10.0]] * 2
+    b = copy.deepcopy(a)
+    b["solver"] = "b"
+    b["damping"]["heave"] = [v * 2 for v in b["damping"]["heave"]]
+    plain = ds.score([a, b], CRITERIA)
+    typed = ds.score([_as_numpy(a, dtype), _as_numpy(b, dtype)], CRITERIA)
+    assert [r["verdict"] for r in typed["rows"]] == [r["verdict"] for r in plain["rows"]]
+    for p, t in zip(plain["rows"], typed["rows"]):
+        if p["difference"] is not None:
+            assert t["difference"] == pytest.approx(p["difference"], rel=1e-6)
+    rows = ds.mesh_convergence(_as_numpy(a, dtype), _as_numpy(a, dtype) | {"mesh": {"label": "f", "panels": np.int32(900)}}, CRITERIA)
+    assert [r["difference"] for r in rows if r["quantity"] == "panel_ratio"] == [pytest.approx(2.25)]

@@ -52,6 +52,7 @@ Not compared (one program does not report the quantity): C33 (analytical vs pyha
 
 | pair | criterion | quantity | difference | limit | verdict |
 |---|---|---|---:|---:|---|
+| capytaine[coarse] vs capytaine[fine] | mesh_convergence | panel_ratio | 2.25 | >= 1.5 | pass |
 | capytaine[coarse] vs capytaine[fine] | grid_identical | periods_s | 0 s | 1e-06 s | pass |
 | capytaine[coarse] vs capytaine[fine] | grid_identical | headings_deg | 0 deg | 1e-06 deg | pass |
 | capytaine[coarse] vs capytaine[fine] | mesh_convergence | added_mass.surge | 1.67 % | 5 % | pass |
@@ -64,6 +65,7 @@ Not compared (one program does not report the quantity): C33 (analytical vs pyha
 
 | pair | criterion | quantity | difference | limit | verdict |
 |---|---|---|---:|---:|---|
+| pyhams[coarse] vs pyhams[fine] | mesh_convergence | panel_ratio | 2.25 | >= 1.5 | pass |
 | pyhams[coarse] vs pyhams[fine] | grid_identical | periods_s | 0 s | 1e-06 s | pass |
 | pyhams[coarse] vs pyhams[fine] | grid_identical | headings_deg | 0 deg | 1e-06 deg | pass |
 | pyhams[coarse] vs pyhams[fine] | mesh_convergence | added_mass.surge | 1.23 % | 5 % | pass |

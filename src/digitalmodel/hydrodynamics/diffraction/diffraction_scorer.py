@@ -33,6 +33,7 @@ from __future__ import annotations
 
 import itertools
 import math
+import numbers
 from pathlib import Path
 from typing import Any, Iterable, Mapping, Sequence
 
@@ -56,6 +57,10 @@ DOFS = ("surge", "sway", "heave", "roll", "pitch", "yaw")
 _SERIES = ("added_mass", "damping")
 _GRIDDED = ("excitation", "rao")
 _HYDROSTATICS = ("displacement_m3", "waterplane_area_m2", "C33", "C44", "C55")
+_REQUIRED_CRITERIA = ("grid_identical", "cog", "hydrostatics", "added_mass", "damping",
+                      "excitation", "rao", "rao_peak_period", "rao_peak_amplitude",
+                      "natural_period", "mesh_convergence")
+PAIR_SEPARATOR = " vs "
 
 
 # ---------------------------------------------------------------------------
@@ -64,15 +69,20 @@ _HYDROSTATICS = ("displacement_m3", "waterplane_area_m2", "C33", "C44", "C55")
 def load_criteria(path: str | Path | None = None) -> dict:
     """Read the criteria file; return ``{"agreement_band": x, "by_id": {id: criterion}}``."""
     data = yaml.safe_load(Path(path or DEFAULT_CRITERIA_PATH).read_text(encoding="utf-8"))
-    band = float(data["agreement_band"])
+    if not isinstance(data, Mapping) or not isinstance(data.get("criteria"), list):
+        raise ValueError("criteria file needs a 'criteria' list")
+    band = data.get("agreement_band")
+    if not _finite(band) or band < 0:
+        raise ValueError(f"agreement_band {band!r} is not a finite non-negative number")
     by_id = {c["id"]: c for c in data["criteria"]}
+    missing = [cid for cid in _REQUIRED_CRITERIA if cid not in by_id]
+    if missing:
+        raise ValueError(f"criteria file lacks {missing}")
     for cid, c in by_id.items():
         limit = c.get("limit")
-        if not isinstance(limit, (int, float)) or isinstance(limit, bool) or limit < 0:
-            raise ValueError(f"criterion {cid!r}: limit {limit!r} is not a non-negative number")
-    if not 0 <= band:
-        raise ValueError("agreement_band shall be non-negative")
-    return {"agreement_band": band, "by_id": by_id, "status": data.get("status", "")}
+        if not _finite(limit) or limit < 0:
+            raise ValueError(f"criterion {cid!r}: limit {limit!r} is not a finite non-negative number")
+    return {"agreement_band": float(band), "by_id": by_id, "status": data.get("status", "")}
 
 
 def validate_result(result: Mapping[str, Any]) -> None:
@@ -109,23 +119,27 @@ def _label(result: Mapping[str, Any]) -> str:
 # ---------------------------------------------------------------------------
 # Difference measures
 # ---------------------------------------------------------------------------
-def _finite(*values: float) -> bool:
-    return all(isinstance(v, (int, float)) and math.isfinite(v) for v in values)
+def _finite(*values: Any) -> bool:
+    """True when every value is a finite real number (NumPy scalars included, bool excluded)."""
+    return all(isinstance(v, numbers.Real) and not isinstance(v, bool) and math.isfinite(v)
+               for v in values)
 
 
 def _relative(a: float, b: float) -> float:
     if not _finite(a, b):
         return math.nan
+    a, b = float(a), float(b)
     scale = max(abs(a), abs(b))
     return 0.0 if scale == 0 else abs(a - b) / scale
 
 
 def _peak_relative(a: Sequence[float], b: Sequence[float]) -> tuple[float, int, float]:
     """Peak-normalised difference, the index where it occurs, and the worst local relative."""
-    if len(a) != len(b) or not a:
+    if len(a) != len(b) or len(a) == 0:
         return math.nan, -1, math.nan
-    if not all(_finite(x, y) for x, y in zip(a, b)):
+    if not _finite(*a, *b):
         return math.nan, -1, math.nan
+    a, b = [float(x) for x in a], [float(y) for y in b]
     scale = max(max(abs(x) for x in a), max(abs(y) for y in b))
     diffs = [abs(x - y) for x, y in zip(a, b)]
     worst = max(range(len(diffs)), key=diffs.__getitem__)
@@ -133,9 +147,12 @@ def _peak_relative(a: Sequence[float], b: Sequence[float]) -> tuple[float, int, 
     return (0.0 if scale == 0 else diffs[worst] / scale), worst, local
 
 
-def _verdict(difference: float, limit: float, band: float | None) -> str:
-    if not math.isfinite(difference):
+def _verdict(difference: float, limit: float, band: float | None, bound: str = "max") -> str:
+    """``bound="max"``: the difference shall not exceed the limit; ``"min"``: it shall reach it."""
+    if not _finite(difference, limit):
         return "fail"
+    if bound == "min":
+        return "pass" if difference >= limit else "fail"
     if difference > limit:
         return "fail"
     if band is not None and difference <= band:
@@ -144,15 +161,16 @@ def _verdict(difference: float, limit: float, band: float | None) -> str:
 
 
 def _row(pair: str, criterion: str, quantity: str, difference: float, limit: float,
-         band: float | None, unit: str = "-", detail: str = "") -> dict:
+         band: float | None, unit: str = "-", detail: str = "", bound: str = "max") -> dict:
     return {"pair": pair, "criterion": criterion, "quantity": quantity,
-            "difference": difference, "limit": limit, "unit": unit,
-            "verdict": _verdict(difference, limit, band), "detail": detail}
+            "difference": difference, "limit": limit, "unit": unit, "bound": bound,
+            "verdict": _verdict(difference, limit, band, bound), "detail": detail}
 
 
-def _not_compared(pair: str, criterion: str, quantity: str, limit: float, why: str) -> dict:
+def _not_compared(pair: str, criterion: str, quantity: str, limit: float, why: str,
+                  unit: str = "-") -> dict:
     return {"pair": pair, "criterion": criterion, "quantity": quantity, "difference": None,
-            "limit": limit, "unit": "-", "verdict": "not_compared", "detail": why}
+            "limit": limit, "unit": unit, "bound": "max", "verdict": "not_compared", "detail": why}
 
 
 # ---------------------------------------------------------------------------
@@ -161,15 +179,20 @@ def _not_compared(pair: str, criterion: str, quantity: str, limit: float, why: s
 def _grid_rows(a, b, pair, crit) -> tuple[list[dict], bool]:
     limit = float(crit["limit"])
     rows, same = [], True
-    for key in ("periods_s", "headings_deg"):
+    for key, unit in (("periods_s", "s"), ("headings_deg", "deg")):
         ga, gb = list(a[key]), list(b[key])
+        if not _finite(*ga, *gb):
+            rows.append(_row(pair, "grid_identical", key, math.nan, limit, None, unit=unit,
+                             detail="grid point not finite"))
+            same = False
+            continue
         if len(ga) != len(gb):
-            rows.append(_row(pair, "grid_identical", key, math.inf, limit, None,
+            rows.append(_row(pair, "grid_identical", key, math.inf, limit, None, unit=unit,
                              detail=f"{len(ga)} vs {len(gb)} points"))
             same = False
             continue
-        diff = max((abs(x - y) for x, y in zip(ga, gb)), default=0.0)
-        row = _row(pair, "grid_identical", key, diff, limit, None, unit="s" if key == "periods_s" else "deg")
+        diff = max(abs(float(x) - float(y)) for x, y in zip(ga, gb))
+        row = _row(pair, "grid_identical", key, diff, limit, None, unit=unit)
         rows.append(row)
         same &= row["verdict"] != "fail"
     return rows, same
@@ -186,16 +209,16 @@ def compare_pair(a: Mapping[str, Any], b: Mapping[str, Any], criteria: Mapping |
     validate_result(a)
     validate_result(b)
     by_id, band = criteria["by_id"], criteria["agreement_band"]
-    pair = f"{_label(a)} vs {_label(b)}"
+    pair = f"{_label(a)}{PAIR_SEPARATOR}{_label(b)}"
     rows, same_grid = _grid_rows(a, b, pair, by_id["grid_identical"])
 
     crit = by_id["cog"]
     if "cog_m" in a and "cog_m" in b:
-        diff = max(abs(x - y) for x, y in zip(a["cog_m"], b["cog_m"])) \
+        diff = max(abs(float(x) - float(y)) for x, y in zip(a["cog_m"], b["cog_m"])) \
             if _finite(*a["cog_m"], *b["cog_m"]) else math.nan
         rows.append(_row(pair, "cog", "cog_m", diff, float(crit["limit"]), None, unit="m"))
     else:
-        rows.append(_not_compared(pair, "cog", "cog_m", crit["limit"], "cog_m missing"))
+        rows.append(_not_compared(pair, "cog", "cog_m", crit["limit"], "cog_m missing", unit="m"))
 
     crit = by_id["hydrostatics"]
     ha, hb = a.get("hydrostatics") or {}, b.get("hydrostatics") or {}
@@ -212,6 +235,9 @@ def compare_pair(a: Mapping[str, Any], b: Mapping[str, Any], criteria: Mapping |
         if dof in na and dof in nb:
             rows.append(_row(pair, "natural_period", f"natural_period.{dof}",
                              _relative(na[dof], nb[dof]), float(crit["limit"]), band))
+        elif dof in na or dof in nb:
+            rows.append(_not_compared(pair, "natural_period", f"natural_period.{dof}",
+                                      crit["limit"], "reported by one only"))
 
     periods = list(a["periods_s"])
     for block in _SERIES + _GRIDDED:
@@ -256,6 +282,8 @@ def score(results: Iterable[Mapping[str, Any]], criteria: Mapping | None = None)
 
     Returns ``{"rows": [...], "pairs": {pair: "pass" | "fail"}, "passes": bool}``.
     A pair passes when none of its rows fails; ``not_compared`` does not fail.
+    The set passes when no row fails. Labels shall be unique and shall not
+    contain the pair separator ``" vs "``, so every pair key is unique.
     """
     criteria = criteria or load_criteria()
     results = list(results)
@@ -264,12 +292,19 @@ def score(results: Iterable[Mapping[str, Any]], criteria: Mapping | None = None)
     labels = [_label(r) for r in results]
     if len(set(labels)) != len(labels):
         raise ValueError(f"result labels are not unique: {labels}")
+    clashing = [label for label in labels if PAIR_SEPARATOR in label]
+    if clashing:
+        raise ValueError(f"result labels shall not contain {PAIR_SEPARATOR!r}: {clashing}")
     rows, pairs = [], {}
     for a, b in itertools.combinations(results, 2):
         pair_rows = compare_pair(a, b, criteria)
+        key = pair_rows[0]["pair"]
+        if key in pairs:
+            raise ValueError(f"pair key {key!r} is not unique")
         rows += pair_rows
-        pairs[pair_rows[0]["pair"]] = "fail" if any(r["verdict"] == "fail" for r in pair_rows) else "pass"
-    return {"rows": rows, "pairs": pairs, "passes": all(v == "pass" for v in pairs.values()),
+        pairs[key] = "fail" if any(r["verdict"] == "fail" for r in pair_rows) else "pass"
+    return {"rows": rows, "pairs": pairs,
+            "passes": not any(r["verdict"] == "fail" for r in rows),
             "criteria_status": criteria.get("status", "")}
 
 
@@ -281,13 +316,14 @@ def mesh_convergence(coarse: Mapping[str, Any], fine: Mapping[str, Any],
         raise ValueError("mesh convergence compares one program with itself")
     crit = criteria["by_id"]["mesh_convergence"]
     limit = float(crit["limit"])
-    pair = f"{_label(coarse)} vs {_label(fine)}"
+    pair = f"{_label(coarse)}{PAIR_SEPARATOR}{_label(fine)}"
     n_c = (coarse.get("mesh") or {}).get("panels")
     n_f = (fine.get("mesh") or {}).get("panels")
-    rows = []
-    if not (n_c and n_f and n_f >= min_panel_ratio * n_c):
-        rows.append(_row(pair, "mesh_convergence", "panel_ratio", math.inf, limit, None,
-                         detail=f"panels {n_c} -> {n_f}; need ratio >= {min_panel_ratio}"))
+    ratio = float(n_f) / float(n_c) if _finite(n_c, n_f) and n_c > 0 and n_f > 0 else math.nan
+    # The panel ratio is judged against its own minimum, not the dynamic limit.
+    rows = [_row(pair, "mesh_convergence", "panel_ratio", ratio, float(min_panel_ratio), None,
+                 unit="ratio", bound="min",
+                 detail=f"panels {n_c} -> {n_f}; need ratio >= {min_panel_ratio:g}")]
     for row in compare_pair(coarse, fine, criteria):
         if row["criterion"] in crit["applies_to"]:
             rows.append({**row, "criterion": "mesh_convergence", "limit": limit,
@@ -298,18 +334,23 @@ def mesh_convergence(coarse: Mapping[str, Any], fine: Mapping[str, Any],
     return rows
 
 
+def _format_value(value: float, unit: str, percent_digits: str) -> str:
+    if unit == "-":
+        return f"{100 * value:{percent_digits}} %" if math.isfinite(value) else str(value)
+    if unit == "ratio":
+        return f"{value:g}"
+    return f"{value:g} {unit}"
+
+
 def format_table(rows: Sequence[Mapping[str, Any]]) -> str:
-    """Markdown table of score rows."""
+    """Markdown table of score rows; each limit in its row's own unit ("-" is shown as %)."""
     out = ["| pair | criterion | quantity | difference | limit | verdict |",
            "|---|---|---|---:|---:|---|"]
     for r in rows:
         d = r["difference"]
-        if d is None:
-            text = "-"
-        elif r["unit"] == "-":
-            text = f"{100 * d:.2f} %" if math.isfinite(d) else str(d)
-        else:
-            text = f"{d:g} {r['unit']}"
-        lim = f"{100 * r['limit']:g} %" if r["unit"] == "-" else f"{r['limit']:g} {r['unit']}"
+        text = "-" if d is None else _format_value(float(d), r["unit"], ".2f")
+        lim = _format_value(float(r["limit"]), r["unit"], "g")
+        if r.get("bound") == "min":
+            lim = f">= {lim}"
         out.append(f"| {r['pair']} | {r['criterion']} | {r['quantity']} | {text} | {lim} | {r['verdict']} |")
     return "\n".join(out)

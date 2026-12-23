@@ -26,8 +26,9 @@ HAMS does not compute hydrostatics, so the pyHAMS result has none and the
 scorer reports them as not compared. Capytaine's come from its own
 ``compute_hydrostatics``.
 
-Needs capytaine 3.1.0 and pyhams 1.3.1, which need numpy 2 (the core
-dependencies pin numpy < 2), so run in its own environment::
+Needs capytaine 3.1.0 and pyhams 1.3.1. Their published metadata does not
+require numpy 2 (both resolve with numpy 1.26.4 on Python 3.12); run them in
+their own environment so the solver installs leave the project's untouched::
 
     uv venv bem && VIRTUAL_ENV=bem uv pip install pyhams==1.3.1 capytaine==3.1.0 pyyaml
     bem/bin/python benchmarks/hydrodynamics/diffraction/generate_cylinder.py
