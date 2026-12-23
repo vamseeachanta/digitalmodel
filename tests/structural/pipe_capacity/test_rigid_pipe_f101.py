@@ -929,7 +929,14 @@ def test_gamma_epsilon_external_branch_uses_caller_factor():
     )
 
 
-@pytest.mark.parametrize("gamma", [float("nan"), float("inf"), 0, -2.5, True, "2.6", None])
+@pytest.mark.parametrize(
+    "gamma",
+    [
+        float("nan"), float("inf"), 0, -2.5, True, "2.6", None,
+        # Review round 2: each converted to 1.0 and turned a fail into a pass.
+        np.bool_(True), b"1", np.complex128(1 + 4j),
+    ],
+)
 def test_gamma_epsilon_refuses_invalid_factor(gamma):
     if gamma is None:  # None keeps the ini row: 3.3 for the high class.
         pipe = make_pipe(internal=1, minimumInternal=1, external=0)

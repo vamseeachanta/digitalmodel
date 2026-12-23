@@ -6,8 +6,11 @@ Objective: To define pipe attributes (data) for offshore structural analysis
 import ast
 import logging
 import math
+import numbers
 import warnings
 from pathlib import Path
+
+import numpy as np
 
 from digitalmodel.common.limits import within_limit
 
@@ -54,17 +57,20 @@ GAMMA_EPSILON_2005_WITHOUT_U = {"low": 2.1, "medium": 2.6, "high": 3.5}
 
 
 def _gamma_epsilon(value):
-    """Caller gamma_eps as float, None when not given; refuses non-numbers."""
+    """Caller gamma_eps as float, None when not given; refuses non-numbers.
+
+    Only a real numeric scalar is accepted (Python int/float, NumPy integer
+    and floating types). Booleans (Python and NumPy), strings, bytes and
+    complex numbers are refused: each would otherwise convert to a factor.
+    """
     if value is None:
         return None
-    try:
-        valid = not isinstance(value, (bool, str)) and math.isfinite(float(value))
-        valid = valid and float(value) > 0
-    except (TypeError, ValueError):
-        valid = False
-    if not valid:
+    gamma = None
+    if isinstance(value, numbers.Real) and not isinstance(value, (bool, np.bool_)):
+        gamma = float(value)
+    if gamma is None or not math.isfinite(gamma) or gamma <= 0:
         raise ValueError(f"gammaEpsilon must be a finite number > 0; got {value!r}")
-    return float(value)
+    return gamma
 
 
 def _c_mn_yield_derating_mpa(temperature):
