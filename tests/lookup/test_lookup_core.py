@@ -177,14 +177,55 @@ def test_lookup_still_raises_key_error_for_a_missing_axis():
 # clamped an infinite one (untrusted, listed in ``outside_grid``), and ``spread``
 # has no ``trusted`` field, so the note may not say both "returned NaN marked as
 # trusted".
+RELEASE_NOTE_6170 = (
+    "- lookup (#6170): `lookup` and `spread` now raise `ValueError` naming the axis "
+    "when a coordinate is NaN or infinite."
+)
+
+
+def _release_note_6170(root: Path) -> str:
+    """Return the #6170 entry, whitespace-normalised, from its fragment or, once
+    ``fold`` has moved it and deleted the fragment, from ``CHANGELOG.md``."""
+    fragment = root / "changelog.d" / "6170-lookup-non-finite.md"
+    if fragment.exists():
+        text = fragment.read_text(encoding="utf-8")
+    else:
+        lines = (root / "CHANGELOG.md").read_text(encoding="utf-8").splitlines()
+        starts = [i for i, line in enumerate(lines) if line.startswith("- lookup (#6170):")]
+        assert len(starts) == 1, f"expected one #6170 entry in CHANGELOG.md, found {len(starts)}"
+        entry = [lines[starts[0]]]
+        for line in lines[starts[0] + 1:]:
+            if not line.startswith((" ", "\t")) or not line.strip():
+                break
+            entry.append(line)
+        text = "\n".join(entry)
+    return " ".join(text.split())
+
+
 def test_release_note_6170_states_only_the_shipped_behaviour():
-    note = (Path(__file__).resolve().parents[2] / "changelog.d"
-            / "6170-lookup-non-finite.md").read_text(encoding="utf-8")
-    assert "trusted" not in note
-    for claim in ("`lookup`", "`spread`", "`ValueError`", "naming the axis", "NaN", "infinite"):
-        assert claim in note
+    root = Path(__file__).resolve().parents[2]
+    assert _release_note_6170(root) == RELEASE_NOTE_6170
     t = sweep(plane, {"x": [0.0, 0.5, 1.0], "y": [0.0, 1.0]}, refine=False)
     for bad in (math.nan, math.inf, -math.inf):
         for call in (lambda p: lookup(t, p), lambda p: spread(t, p, "z")):
             with pytest.raises(ValueError, match="'x'"):
                 call({"x": bad, "y": 0.4})
+
+
+@pytest.mark.parametrize("wording, matches", [
+    ("now raise `ValueError` naming the axis\n  when a coordinate is NaN or infinite.", True),
+    ("now   raise `ValueError` naming the axis when\n\ta coordinate is NaN or infinite.", True),
+    ("never raise `ValueError` naming the axis\n  when a coordinate is NaN or infinite.", False),
+    ("now raise `ValueError` naming the axis\n  when a coordinate is NaN.", False),
+])
+@pytest.mark.parametrize("folded", [False, True])
+def test_release_note_6170_check_rejects_a_changed_claim(tmp_path, wording, matches, folded):
+    entry = f"- lookup (#6170): `lookup` and `spread` {wording}\n"
+    (tmp_path / "changelog.d").mkdir()
+    if folded:
+        (tmp_path / "CHANGELOG.md").write_text(
+            "# Changelog\n\n## [Unreleased]\n\n- other (#1): x.\n" + entry + "- next (#2): y.\n",
+            encoding="utf-8")
+    else:
+        (tmp_path / "changelog.d" / "6170-lookup-non-finite.md").write_text(entry, encoding="utf-8")
+    assert (_release_note_6170(tmp_path) == RELEASE_NOTE_6170) is matches
