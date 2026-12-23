@@ -219,10 +219,29 @@ class HydrostaticTable:
 def rectangular_fsm_t_m(
     length_m: float, breadth_m: float, density_t_m3: float
 ) -> float:
-    """Free-surface moment of a slack rectangular tank: ``rho * l * b^3 / 12``."""
-    if length_m <= 0.0 or breadth_m <= 0.0 or density_t_m3 <= 0.0:
-        raise ValueError("rectangular tank FSM needs positive l, b and density")
-    return density_t_m3 * length_m * breadth_m**3 / 12.0
+    """Free-surface moment of a slack rectangular tank: ``rho * l * b^3 / 12``.
+
+    Each input must be finite and > 0; NaN and infinity are refused (a NaN
+    passes every ``<= 0`` comparison). A moment that overflows is refused too.
+    """
+    values = {
+        "length_m": length_m,
+        "breadth_m": breadth_m,
+        "density_t_m3": density_t_m3,
+    }
+    for name, value in values.items():
+        if not math.isfinite(value) or value <= 0.0:
+            raise ValueError(
+                f"rectangular tank FSM needs finite, positive l, b and density; "
+                f"{name}={value!r}"
+            )
+    try:
+        moment = float(density_t_m3) * float(length_m) * float(breadth_m) ** 3 / 12.0
+    except OverflowError:
+        moment = math.inf
+    if not math.isfinite(moment):
+        raise ValueError("rectangular tank FSM is not finite for these dimensions")
+    return moment
 
 
 #: What a weight item holds, as far as its free surface is concerned.

@@ -1,0 +1,1 @@
+- Atlas queries no longer read missing held-out validation as zero error: screening verdicts escalate, plain-value results carry no band, and sweep-built atlases record validation as unavailable (#2118).

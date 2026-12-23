@@ -438,6 +438,26 @@ def _fatigue_damage_text(kind: str, tmp: Path) -> Probe:
     return Probe(calc.generate_fatigue_report({"C1": {"S1": {"fatigue_life": life}}}))
 
 
+def _fatigue_engine_text(kind: str, tmp: Path) -> Probe:
+    import numpy as np
+
+    from digitalmodel.structural.fatigue.analysis import (
+        FatigueAnalysisConfig,
+        FatigueAnalysisEngine,
+    )
+
+    engine = FatigueAnalysisEngine(FatigueAnalysisConfig(sn_standard="DNV", sn_curve_class="D"))
+    hz = np.linspace(0.01, 1.0, 50)
+    result = engine.analyze_psd(100.0 * np.exp(-(((hz - 0.2) / 0.05) ** 2)), hz)
+    damage = 1.0000004 if kind == "failed" else NAN
+    result["damage_results"].update(
+        total_damage=damage, safety_factor=1 / damage if damage > 0 else np.inf
+    )
+    out = engine.generate_report(result)
+    row = out.split("FATIGUE DAMAGE ASSESSMENT")[1].split("ENGINEERING ASSESSMENT")[0]
+    return Probe(out, row)
+
+
 def _visualization_html(kind: str, tmp: Path) -> Probe:
     from digitalmodel.visualization.reporting.exporters import (
         export_to_csv,
@@ -918,6 +938,12 @@ WRITERS: tuple[Writer, ...] = (
         _fatigue_damage_text,
     ),
     Writer(
+        "fatigue analysis engine text report",
+        "digitalmodel.structural.fatigue.analysis",
+        ("generate_report",),
+        _fatigue_engine_text,
+    ),
+    Writer(
         "visualisation exporters (HTML, CSV)",
         "digitalmodel.visualization.reporting.exporters",
         ("export_to_html", "export_to_csv"),
@@ -1115,7 +1141,6 @@ EXCLUDED: dict[str, str] = {
     "solvers/openfoam/partial_fill.py": _DECK,
     "solvers/openfoam/pressure_taps.py": _DECK,
     "solvers/openfoam/solver_contracts.py": _DECK,
-    "structural/fatigue/analysis.py": _NOT_YET,
     "structural/fatigue/sn_comparison_report.py": "S-N curve comparison plots; no verdict",
     "structural/fatigue_apps/cli_load_scaling.py": _NOT_YET,
     "structural/fatigue_apps/validate_load_scaling_interactive.py": "interactive input() "

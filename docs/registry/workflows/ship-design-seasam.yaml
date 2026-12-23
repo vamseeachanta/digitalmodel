@@ -1,0 +1,11 @@
+order: 138
+id: ship-design-seasam
+basename: ship_design
+title: Ship low-cycle fatigue damage per element from SESAM Xtract P1 stresses (restored fixtures, #785)
+input: examples/workflows/ship-design-seasam/input.yml
+outputs:
+  - examples/workflows/ship-design-seasam/results/input_stress_output.csv
+  - examples/workflows/ship-design-seasam/results/input_combined_fatigue.csv
+  - examples/workflows/ship-design-seasam/results/input_combined_fatigue_summary.csv
+test: tests/workflows/test_durable_workflows.py::test_workflow_registry[ship-design-seasam]
+runtime: offline

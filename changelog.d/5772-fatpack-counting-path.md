@@ -1,0 +1,1 @@
+- fatigue: `counting_contract.CROSS_CHECK_PATHS["fatpack_core"]` runs fatpack's rainflow core as an optional cross-check, outside the production counting paths (#5772).

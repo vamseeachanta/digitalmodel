@@ -68,6 +68,46 @@ def _checked(cycles_df: pd.DataFrame) -> pd.DataFrame:
     return cycles_df
 
 
+def _cycle_frame(cycles: CycleData) -> pd.DataFrame:
+    """Cycle input as a checked DataFrame with ``range``, ``mean`` and ``count``.
+
+    A 1-D array holds one cycle per stress range; a 2-D array holds the
+    columns range, mean, count. A DataFrame shall carry ``range`` and
+    ``count``: a missing count is refused, not taken as one cycle per row,
+    so a histogram whose counts sit under another name keeps them (#5433 D2).
+    A missing ``mean`` is zero mean stress.
+    """
+    if isinstance(cycles, np.ndarray):
+        if cycles.ndim == 1:
+            df = pd.DataFrame({'range': cycles, 'mean': 0.0, 'count': 1.0})
+        else:
+            df = pd.DataFrame(cycles, columns=['range', 'mean', 'count'])
+    else:
+        df = cycles.copy()
+        missing = [c for c in ('range', 'count') if c not in df.columns]
+        if missing:
+            raise ValueError(
+                f"cycle data must contain column(s) {missing}; got {list(df.columns)}")
+        if 'mean' not in df.columns:
+            df['mean'] = 0.0
+    return _checked(df)
+
+
+def _allowable(sn_curve: SNCurveBase, stress_range: float) -> float:
+    """Allowable cycles of one bin; refuse zero, negative or NaN (#5433 D2).
+
+    +inf is an endurance bin and contributes no damage. Any other value that
+    is not a positive number would drop the bin from the sum, so it is refused
+    as ``digitalmodel.fatigue.damage.miner_damage`` refuses it.
+    """
+    n_allowable = float(sn_curve.get_allowable_cycles(stress_range))
+    if not (n_allowable > 0):
+        raise ValueError(
+            f"allowable cycles must be positive and known; {sn_curve.name!r} "
+            f"gives {n_allowable} at stress range {stress_range}")
+    return n_allowable
+
+
 class DamageAccumulationBase(ABC):
     """Base class for damage accumulation models"""
 
@@ -136,29 +176,7 @@ class LinearDamageAccumulation(DamageAccumulationBase):
         DamageResults
             Damage calculation results
         """
-        # Convert input to DataFrame if needed
-        if isinstance(cycles, np.ndarray):
-            if cycles.ndim == 1:
-                # Assume stress ranges only
-                df = pd.DataFrame({
-                    'range': cycles,
-                    'mean': np.zeros_like(cycles),
-                    'count': np.ones_like(cycles)
-                })
-            else:
-                df = pd.DataFrame(cycles, columns=['range', 'mean', 'count'])
-        else:
-            df = cycles.copy()
-
-        # Ensure required columns exist
-        if 'range' not in df.columns:
-            raise ValueError("Cycle data must contain 'range' column")
-        if 'mean' not in df.columns:
-            df['mean'] = 0.0
-        if 'count' not in df.columns:
-            df['count'] = 1.0
-
-        _checked(df)
+        df = _cycle_frame(cycles)
 
         # Apply mean stress correction if specified
         if self.mean_stress_correction and hasattr(sn_curve, 'material'):
@@ -176,7 +194,7 @@ class LinearDamageAccumulation(DamageAccumulationBase):
                 continue
 
             # Get allowable cycles from S-N curve
-            N_allowable = sn_curve.get_allowable_cycles(stress_range)
+            N_allowable = _allowable(sn_curve, stress_range)
 
             # Calculate damage contribution
             if np.isfinite(N_allowable) and N_allowable > 0:
@@ -193,30 +211,11 @@ class LinearDamageAccumulation(DamageAccumulationBase):
 
             cycles_processed += n_applied
 
-        # Calculate derived metrics
-        life_fraction_used = total_damage / self.failure_criterion
-        life_fraction_remaining = max(0, 1 - life_fraction_used)
-        safety_factor = self.failure_criterion / total_damage if total_damage > 0 else np.inf
-
-        # Estimate remaining life
-        if total_damage > 0 and cycles_processed > 0:
-            damage_rate = total_damage / cycles_processed
-            remaining_damage = self.failure_criterion - total_damage
-            if remaining_damage > 0:
-                remaining_cycles = remaining_damage / damage_rate
-            else:
-                remaining_cycles = 0
-        else:
-            remaining_cycles = np.inf
-
         results = {
             'method': self.name,
             'total_damage': total_damage,
-            'life_fraction_used': life_fraction_used,
-            'life_fraction_remaining': life_fraction_remaining,
-            'safety_factor': safety_factor,
+            **self._life_metrics(total_damage, cycles_processed),
             'cycles_processed': cycles_processed,
-            'estimated_remaining_cycles': remaining_cycles,
             'failure_criterion': self.failure_criterion,
             'damage_contributions': damage_contributions,
             'n_stress_levels': len(damage_contributions)
@@ -226,6 +225,25 @@ class LinearDamageAccumulation(DamageAccumulationBase):
         self.damage_history.append(results)
 
         return results
+
+    def _life_metrics(self, total_damage: float, cycles_processed: float) -> Dict[str, float]:
+        """Life used and remaining, safety factor and remaining cycles of a damage total.
+
+        Remaining cycles assume the processed cycles repeat at their mean damage rate.
+        """
+        life_fraction_used = total_damage / self.failure_criterion
+        if total_damage > 0 and cycles_processed > 0:
+            damage_rate = total_damage / cycles_processed
+            remaining_damage = self.failure_criterion - total_damage
+            remaining_cycles = remaining_damage / damage_rate if remaining_damage > 0 else 0
+        else:
+            remaining_cycles = np.inf
+        return {
+            'life_fraction_used': life_fraction_used,
+            'life_fraction_remaining': max(0, 1 - life_fraction_used),
+            'safety_factor': self.failure_criterion / total_damage if total_damage > 0 else np.inf,
+            'estimated_remaining_cycles': remaining_cycles,
+        }
 
     def _apply_mean_stress_correction(self,
                                     cycles_df: pd.DataFrame,
@@ -311,12 +329,7 @@ class ModifiedMinersRule(LinearDamageAccumulation):
                         **kwargs) -> DamageResults:
         """Calculate damage using modified Miner's rule"""
         # Convert to DataFrame
-        if isinstance(cycles, np.ndarray):
-            df = pd.DataFrame(cycles, columns=['range', 'mean', 'count'])
-        else:
-            df = cycles.copy()
-
-        _checked(df)
+        df = _cycle_frame(cycles)
 
         # Sort by stress range if sequence sensitive
         if self.sequence_sensitive:
@@ -334,7 +347,7 @@ class ModifiedMinersRule(LinearDamageAccumulation):
                 continue
 
             # Get allowable cycles
-            N_allowable = sn_curve.get_allowable_cycles(stress_range)
+            N_allowable = _allowable(sn_curve, stress_range)
 
             if np.isfinite(N_allowable) and N_allowable > 0:
                 # Calculate base damage increment
@@ -363,6 +376,8 @@ class ModifiedMinersRule(LinearDamageAccumulation):
         results = super().calculate_damage(cycles, sn_curve, **kwargs)
         results['method'] = self.name
         results['total_damage'] = total_damage
+        # The parent's life fields come from its linear total; restate them from this one.
+        results.update(self._life_metrics(total_damage, results['cycles_processed']))
         results['damage_contributions'] = damage_contributions
         results['modification_parameters'] = {
             'acceleration_threshold': self.acceleration_threshold,
@@ -403,12 +418,7 @@ class NonlinearDamageAccumulation(DamageAccumulationBase):
                         sn_curve: SNCurveBase,
                         **kwargs) -> DamageResults:
         """Calculate nonlinear cumulative damage"""
-        if isinstance(cycles, np.ndarray):
-            df = pd.DataFrame(cycles, columns=['range', 'mean', 'count'])
-        else:
-            df = cycles.copy()
-
-        _checked(df)
+        df = _cycle_frame(cycles)
 
         if self.model == 'marco_starkey':
             return self._marco_starkey_damage(df, sn_curve)
@@ -445,7 +455,7 @@ class NonlinearDamageAccumulation(DamageAccumulationBase):
             if stress_range <= 0 or n_applied <= 0:
                 continue
 
-            N_allowable = sn_curve.get_allowable_cycles(stress_range)
+            N_allowable = _allowable(sn_curve, stress_range)
 
             if np.isfinite(N_allowable) and N_allowable > 0:
                 # Calculate stress-dependent exponent
@@ -489,7 +499,7 @@ class NonlinearDamageAccumulation(DamageAccumulationBase):
             if stress_range <= 0 or n_applied <= 0:
                 continue
 
-            N_allowable = sn_curve.get_allowable_cycles(stress_range)
+            N_allowable = _allowable(sn_curve, stress_range)
 
             if np.isfinite(N_allowable) and N_allowable > 0:
                 # Corten-Dolan modification based on previous damage
@@ -535,7 +545,7 @@ class NonlinearDamageAccumulation(DamageAccumulationBase):
             if stress_range <= 0 or n_applied <= 0:
                 continue
 
-            N_allowable = sn_curve.get_allowable_cycles(stress_range)
+            N_allowable = _allowable(sn_curve, stress_range)
 
             if np.isfinite(N_allowable) and N_allowable > 0:
                 linear_damage = n_applied / N_allowable

@@ -1,0 +1,1 @@
+- Scripted L-bracket design sweep (#5906): the `l_bracket` generator family, and `scripts/cad/bracket_sweep.py`, which runs a parameter table through gmsh and CalculiX to a ranked CSV and HTML table, with a closed-form beam check and a two-mesh convergence check. A 30-concept example is included.

@@ -311,7 +311,7 @@ class OrcaflexExampleDownloader:
             
             # Calculate current checksum
             with open(filepath, 'rb') as f:
-                current_checksum = hashlib.md5(f.read()).hexdigest()
+                current_checksum = hashlib.md5(f.read(), usedforsecurity=False).hexdigest()
             
             if current_checksum == info['checksum']:
                 results['valid'].append(filename)

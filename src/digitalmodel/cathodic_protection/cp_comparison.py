@@ -8,6 +8,13 @@ Initial capital is paid at time zero and is undiscounted. Zero and one
 in this module are mathematical identities or year-index boundaries,
 not empirical constants. Positive difference means ICCP has higher NPV cost.
 
+Installed mass is an optional, caller-supplied total for each alternative
+(for SACP the anodes with their inserts; for ICCP the anodes, shields, cables
+and topside equipment carried by the structure). When both masses are given,
+the result reports the ICCP-minus-SACP mass difference in kg; otherwise the
+weight comparison is NOT_ESTABLISHED and names the missing mass. No mass is
+derived from the cost inputs.
+
 Every annual operating and replacement cost, including an explicit zero,
 must be supplied. Values must share a monetary basis consistent with the
 discount rate; escalation, taxes, salvage and currency conversion are not
@@ -25,6 +32,7 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_vali
 
 Cost = Annotated[float, Field(strict=True, ge=0, allow_inf_nan=False)]
 Year = Annotated[int, Field(strict=True, gt=0)]
+Mass = Annotated[float, Field(strict=True, gt=0, allow_inf_nan=False)]
 BasisText = Annotated[
     str, StringConstraints(strict=True, strip_whitespace=True, min_length=1)
 ]
@@ -60,6 +68,17 @@ class AlternativeInput(_ComparisonModel):
     initial_cost: Cost
     annual_costs: tuple[AnnualCost, ...]
     provenance: BasisText
+    installed_mass_kg: Mass | None = None
+    mass_provenance: BasisText | None = None
+
+    @model_validator(mode="after")
+    def check_mass_basis(self) -> AlternativeInput:
+        """Require a stated basis for a supplied mass, and no basis without one."""
+        if (self.installed_mass_kg is None) != (self.mass_provenance is None):
+            raise ValueError(
+                "installed_mass_kg and mass_provenance must be supplied together"
+            )
+        return self
 
 
 class ComparisonInput(_ComparisonModel):
@@ -110,8 +129,20 @@ class AlternativeResult(_ComparisonModel):
     npv: CategoryTotals
 
 
+class MassComparison(_ComparisonModel):
+    """Installed-mass comparison; positive difference means ICCP is heavier."""
+
+    status: Literal["EVALUATED", "NOT_ESTABLISHED"]
+    iccp_installed_mass_kg: Mass | None
+    sacp_installed_mass_kg: Mass | None
+    difference_iccp_minus_sacp_kg: Annotated[
+        float, Field(strict=True, allow_inf_nan=False)
+    ] | None
+    reason: str | None = None
+
+
 class ComparisonResult(_ComparisonModel):
-    """Cost-only comparison with its complete validated input basis."""
+    """Cost and installed-mass comparison with its complete validated input basis."""
 
     currency: Currency
     discount_timing: Literal["end_of_year"] = "end_of_year"
@@ -120,6 +151,7 @@ class ComparisonResult(_ComparisonModel):
     npv_difference_iccp_minus_sacp: Annotated[
         float, Field(strict=True, allow_inf_nan=False)
     ]
+    mass: MassComparison
     input_basis: ComparisonInput
 
 
@@ -164,6 +196,28 @@ def _evaluate(alternative: AlternativeInput, discount_rate: float) -> Alternativ
     )
 
 
+def _compare_mass(iccp: AlternativeInput, sacp: AlternativeInput) -> MassComparison:
+    missing = [
+        label
+        for label, alternative in (("ICCP", iccp), ("SACP", sacp))
+        if alternative.installed_mass_kg is None
+    ]
+    if missing:
+        return MassComparison(
+            status="NOT_ESTABLISHED",
+            iccp_installed_mass_kg=iccp.installed_mass_kg,
+            sacp_installed_mass_kg=sacp.installed_mass_kg,
+            difference_iccp_minus_sacp_kg=None,
+            reason="installed mass not supplied for " + " and ".join(missing),
+        )
+    return MassComparison(
+        status="EVALUATED",
+        iccp_installed_mass_kg=iccp.installed_mass_kg,
+        sacp_installed_mass_kg=sacp.installed_mass_kg,
+        difference_iccp_minus_sacp_kg=iccp.installed_mass_kg - sacp.installed_mass_kg,
+    )
+
+
 def compare_systems(inputs: ComparisonInput) -> ComparisonResult:
     """Compare supplied lifecycle costs without sizing or price inference.
 
@@ -171,7 +225,8 @@ def compare_systems(inputs: ComparisonInput) -> ComparisonResult:
         inputs: Validated common basis and complete costs for two alternatives.
 
     Returns:
-        Category totals, end-of-year NPV, ICCP-minus-SACP difference and inputs.
+        Category totals, end-of-year NPV, ICCP-minus-SACP cost difference,
+        installed-mass comparison and inputs.
 
     Raises:
         ValueError: Inputs are invalid or cost totals exceed finite float range.
@@ -187,5 +242,6 @@ def compare_systems(inputs: ComparisonInput) -> ComparisonResult:
         iccp=iccp,
         sacp=sacp,
         npv_difference_iccp_minus_sacp=iccp.npv.total_cost - sacp.npv.total_cost,
+        mass=_compare_mass(basis.iccp, basis.sacp),
         input_basis=basis,
     )
