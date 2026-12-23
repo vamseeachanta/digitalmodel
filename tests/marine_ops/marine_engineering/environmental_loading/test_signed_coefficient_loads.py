@@ -130,6 +130,8 @@ def test_existing_out_of_range_policy_warns_and_clamps():
     with pytest.warns(UserWarning, match="outside database range"):
         values = database.get_coefficients(120, 10000)
     assert [getattr(values, name) for name in COEFFICIENTS] == pytest.approx([1] * 6)
+    # Second reader r2 point 2: the request is kept, the bounded angle is recorded.
+    assert (values.heading, values.table_heading) == (120, 90)
 
 
 @pytest.mark.parametrize("missing", ["heading", "displacement", *COEFFICIENTS])

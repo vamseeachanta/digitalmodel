@@ -233,3 +233,46 @@ def test_reported_coefficients_same_side(db):
     assert (res.coefficients.CYc, res.coefficients.CMc) == pytest.approx((0.6, 0.2))
     assert res.total_fy == pytest.approx(1_751_250.0)
     assert res.total_mz == pytest.approx(160_425_000.0)
+
+
+# --- Second-reader round 2 -------------------------------------------------
+
+def _closed_with_port_sample(data):
+    end = data[data.heading == 0].assign(heading=360.0)
+    port = data[(data.displacement == 2 * DISP) & (data.heading == 45)].assign(
+        heading=315.0, CYw=-0.25, CMw=-0.05, CYc=-0.3, CMc=-0.1)
+    return pd.concat([data, end, port])
+
+
+def test_port_sample_at_one_displacement_is_rejected(db):
+    # Point 1: one 315 deg row at 200,000 t would otherwise switch off
+    # mirroring for 100,000 t, where 315 deg is bounded only by 180 and
+    # 360 deg (zero sway), turning -689,062.5 N into 0 N without a warning.
+    with pytest.raises(ValueError, match="mixed port coverage"):
+        _db_from(_closed_with_port_sample(db.data))
+
+
+def test_port_sample_at_one_displacement_rejected_with_numpy_ints(db):
+    data = db.data.astype({"displacement": np.int32, "heading": np.int32})
+    with pytest.raises(ValueError, match="mixed port coverage"):
+        _db_from(_closed_with_port_sample(data))
+
+
+def test_port_samples_at_every_displacement_are_read_directly(db):
+    data = db.data
+    port = data[data.heading == 45].assign(
+        heading=315.0, CYw=-0.25, CMw=-0.05, CYc=-0.3, CMc=-0.1)
+    full = _db_from(pd.concat([data, port]))
+    assert full.has_port_data
+    assert full.get_coefficients(315, DISP).CYw == pytest.approx(-0.25)
+    assert full.get_coefficients(315, DISP).table_heading == pytest.approx(315.0)
+
+
+@pytest.mark.parametrize("heading, cx", [
+    (0, (1.0, 0.8)), (360, (1.0, 0.8)), (180, (-1.0, -0.8)),
+    (-180, (-1.0, -0.8)), (540, (-1.0, -0.8))])
+def test_head_and_stern_values_are_pinned(db, heading, cx):
+    # Round-1 note: pin the endpoint values instead of comparing equivalent calls.
+    c = db.get_coefficients(heading, DISP)
+    assert (c.CXw, c.CXc) == pytest.approx(cx)
+    assert (c.CYw, c.CMw, c.CYc, c.CMc) == pytest.approx((0.0, 0.0, 0.0, 0.0))

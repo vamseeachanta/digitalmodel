@@ -369,14 +369,26 @@ class OCIMFDatabase:
         no other port sample is accepted only as a closure row identical to the
         0-degree row; it carries no port information, so port headings are
         still mirrored from the starboard half. A 360 row that differs from
-        the 0 row is ambiguous and rejected.
+        the 0 row is ambiguous and rejected. Port samples must cover every
+        displacement or none; mixed coverage is rejected.
         """
         headings = self.data['heading'].astype(float)
-        if ((headings > 180) & (headings < 360)).any():
+        keys = ['displacement'] + (['vessel_type'] if 'vessel_type' in self.data else [])
+        is_port = (headings > 180) & (headings < 360)
+        if is_port.any():
+            # Port coverage must be uniform: interpolation across displacements
+            # cannot mix mirrored and directly read samples.
+            covered = is_port.groupby([self.data[k] for k in keys]).any()
+            if not covered.all():
+                lacking = [str(k) for k in covered[~covered].index.tolist()]
+                raise ValueError(
+                    "Port headings (180-360 deg) are present for some displacements "
+                    f"but missing for {', '.join(lacking)}: mixed port coverage "
+                    "cannot be interpolated. Supply port headings for every "
+                    "displacement, or for none.")
             return True
         if not (headings == 360).any():
             return False
-        keys = ['displacement'] + (['vessel_type'] if 'vessel_type' in self.data else [])
         cols = ['CXw', 'CYw', 'CMw', 'CXc', 'CYc', 'CMc']
 
         def rows(h):
@@ -416,7 +428,9 @@ class OCIMFDatabase:
             coefficients keep their sign and the transverse force and yaw
             moment coefficients (CYw, CMw, CYc, CMc) change sign (#5974).
             The result's ``heading`` is the wrapped request and
-            ``table_heading`` the angle used for interpolation.
+            ``table_heading`` the angle used for interpolation, after
+            clamping to the table's heading range. A table with port samples
+            for some displacements but not others raises ``ValueError``.
         """
         requested = float(heading) % 360
         heading_norm = requested
@@ -455,7 +469,8 @@ class OCIMFDatabase:
             CMc=lateral_sign * coeffs['CMc'],
             heading=requested,
             displacement=displacement,
-            table_heading=heading_norm,
+            table_heading=float(np.clip(heading_norm, self.headings.min(),
+                                        self.headings.max())),
         )
 
     def plot_coefficient_surface(self, coefficient_name: str,
