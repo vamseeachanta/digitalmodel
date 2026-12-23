@@ -46,6 +46,29 @@ dm = DataManagement()
 viz_templates = VisualizationTemplates()
 
 
+def _finite_sample(index, value):
+    """Sample ``index`` of a trace as a finite Python float, else raise.
+
+    rainflow 3.2.0 finds a reversal from the sign of the product of successive
+    differences. With NumPy fixed-width integers that product wraps (int16:
+    200 x -200 = -40,000 becomes +25,536), so the peak of [0, 200, 0] is lost
+    and the trace gives no cycle. A NaN compares false and loses its reversal
+    the same way, so a missing reading would count as zero damage (#5957
+    round 3). Booleans and text are not stresses.
+    """
+    if isinstance(value, (bool, np.bool_, str, bytes)):
+        raise TypeError(f"time series sample {index} is not a number: {value!r}")
+    try:
+        sample = float(value)
+    except OverflowError:
+        sample = math.inf
+    except (TypeError, ValueError) as error:
+        raise TypeError(f"time series sample {index} is not a number: {value!r}") from error
+    if not math.isfinite(sample):
+        raise ValueError(f"time series sample {index} is not finite: {value!r}")
+    return sample
+
+
 class TimeSeriesComponents:
     # https://plot.ly/python/v3/fft-filters/
     # http://scipy-lectures.org/intro/scipy/auto_examples/plot_fftpack.html
@@ -653,8 +676,9 @@ class TimeSeriesComponents:
 
         df_columns = ["range", "mean", "count", "i_start", "i_end"]
         # Materialize once: an iterator would be used up by rainflow, leaving
-        # nothing for the two-point check below (#5957 round 2).
-        series = list(time_series)
+        # nothing for the two-point check below (#5957 round 2). Each sample
+        # becomes a finite Python float (#5957 round 3), see _finite_sample.
+        series = [_finite_sample(i, x) for i, x in enumerate(time_series)]
         # A zero range is no stress cycle, and 0 ** -m has no fatigue life:
         # rainflow 3.2.0 emits one for [5, 5, 5], and 3.3.0 also for [5, 5].
         cycles = [c for c in rainflow.extract_cycles(series) if c[0] != 0]
@@ -662,7 +686,7 @@ class TimeSeriesComponents:
             # rainflow 3.2.0 reversals() yields the last point only after a
             # third sample, so a two-point series lost its one excursion: a
             # residual half cycle (#5913 follow-up).
-            first, last = float(series[0]), float(series[1])
+            first, last = series
             cycles = [(abs(last - first), 0.5 * (first + last), 0.5, 0, 1)]
         df = pd.DataFrame(cycles, columns=df_columns)
         dict = df.to_dict()

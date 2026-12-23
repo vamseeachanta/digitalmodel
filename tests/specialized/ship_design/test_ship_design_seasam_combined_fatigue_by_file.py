@@ -504,3 +504,98 @@ def test_equal_states_give_zero_damage_not_an_error():
     cfg["inputs"]["fatigue_curve"] = CURVE
     cfg["inputs"]["timetraces"] = [{"s_trace": [5.0, 5.0, 5.0], "n_traces": 200, "thickness": 15}]
     assert FatigueAnalysis().router(cfg)["fatigue_analysis"]["total_damage"] == 0.0
+
+
+# --- Round 3 of the second reader's read (#5957) -----------------------------------------
+
+
+def _trace_damage(s_trace, n_traces=200):
+    cfg = FatigueAnalysis().get_default_timetrace_cfg()
+    cfg["fatigue_data"]["io"] = str(DATA / "fatigue_data.csv")
+    cfg["inputs"]["fatigue_curve"] = CURVE
+    cfg["inputs"]["timetraces"] = [{"s_trace": s_trace, "n_traces": n_traces, "thickness": 15}]
+    return FatigueAnalysis().router(cfg)["fatigue_analysis"]["total_damage"]
+
+
+@pytest.mark.parametrize("dtype", [np.int16, np.int32, np.int64, np.float32])
+def test_numpy_trace_damage_equals_the_list_damage(dtype):
+    """The reader's repro: int16 200 x -200 wrapped to +25,536 and lost the peak.
+
+    Two half cycles at 200 MPa (mean 100); 200 MPa is below the 10^4-cycle
+    knee, so N = 10^12.1817 / 200^3 and damage = 200 x 200^3 / 10^12.1817.
+    """
+    expected = 200 * 200**3 / A_M3
+    assert expected == pytest.approx(0.00105297966118, rel=1e-11, abs=0)
+    assert _trace_damage([0, 200, 0]) == pytest.approx(expected, rel=1e-12, abs=0)
+    assert _trace_damage(np.array([0, 200, 0], dtype=dtype)) == pytest.approx(expected, rel=1e-12, abs=0)
+
+
+@pytest.mark.parametrize("dtype", [np.int16, np.int32])
+def test_count_cycles_of_a_numpy_integer_peak(dtype):
+    """int32 at 50,000: -2,500,000,000 wrapped to +1,794,967,296."""
+    peak = 200 if dtype is np.int16 else 50_000
+    df, _ = TimeSeriesComponents().count_cycles(np.array([0, peak, 0], dtype=dtype))
+    assert df[["range", "mean", "count"]].to_dict("records") == [
+        {"range": peak, "mean": peak / 2, "count": 0.5},
+        {"range": peak, "mean": peak / 2, "count": 0.5},
+    ]
+
+
+@pytest.mark.parametrize(
+    "series",
+    [
+        [5.0, math.nan, 5.0],
+        [5.0, math.inf, 5.0],
+        [5.0, -math.inf],
+        np.array([5.0, np.nan, 5.0], dtype=np.float32),
+        [5.0, 10**400, 5.0],
+    ],
+)
+def test_count_cycles_refuses_a_nonfinite_sample(series):
+    """A missing reading is no zero range: NaN compares false and gave zero damage."""
+    with pytest.raises(ValueError, match="sample 1 is not finite"):
+        TimeSeriesComponents().count_cycles(series)
+    with pytest.raises(ValueError, match="sample 1 is not finite"):
+        _trace_damage(series)
+
+
+@pytest.mark.parametrize("bad", [None, "5", True, np.bool_(True), 1 + 2j])
+def test_count_cycles_refuses_a_non_number(bad):
+    with pytest.raises(TypeError, match="sample 1 is not a number"):
+        TimeSeriesComponents().count_cycles([5.0, bad, 5.0])
+
+
+@pytest.mark.parametrize("value", ["inf", "-inf", "1e400", "E1300"])
+def test_nonfinite_or_text_element_number_is_refused(tmp_path, value):
+    """The reader's repro: Element inf in row 0 of both states was evaluated at 2.0025e-08."""
+    edit = _set_field("Element", value)
+    a = _edit_fixture(MIN_DRAFT, tmp_path / "elinf/min.txt", edit)
+    b = _edit_fixture(MAX_DRAFT_MATCHED, tmp_path / "elinf/max.txt", edit)
+    with pytest.raises(ValueError, match="without an element number"):
+        _run_raw(tmp_path, [a, b])
+
+
+@pytest.mark.parametrize(
+    "method, column, value, hidden_damage",
+    [
+        # min: 25.6363 - 2.24001 = 23.39629 MPa; 100 x 23.39629^3 / 10^12.1817
+        ("min", "P1(1)", "inf", 8.4283194444e-07),
+        # max: 63.3149 - 35.0074 = 28.3075 MPa; 100 x 28.3075^3 / 10^12.1817
+        ("max", "P1(2)", "-inf", 1.4928100423e-06),
+        ("mean", "P1(3)", "inf", None),
+        ("min", "P1(4)", "nan", None),
+    ],
+)
+def test_nonfinite_nodal_stress_is_not_hidden_by_the_summary(tmp_path, method, column, value, hidden_damage):
+    """Every P1 value is checked before the min, max or mean of the four nodes."""
+    if hidden_damage is not None:
+        # The damage the summary used to report: the finite nodes alone.
+        maxdraft = list(MAX_DRAFT_P1)
+        maxdraft[int(column[3]) - 1] = float(value)
+        pick = min if method == "min" else max
+        stress_range = abs(pick(MIN_DRAFT_P1) - pick(maxdraft)) * 1e-6
+        assert 100 * stress_range**3 / A_M3 == pytest.approx(hidden_damage, rel=1e-9, abs=0)
+    edited = _edit_fixture(MAX_DRAFT_MATCHED, tmp_path / "p1inf/max.txt", _set_field(column, value))
+    rows = _run(tmp_path, [MIN_DRAFT, edited], stress_method=method)
+    assert rows[1300.0]["status"] == "NOT_EVALUATED: stress missing or nonfinite in a fatigue state"
+    assert rows[1300.0]["lcf_damage"] == ""

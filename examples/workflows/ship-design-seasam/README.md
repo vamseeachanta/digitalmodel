@@ -25,8 +25,11 @@ same superelement and the same 12 nodal coordinates, all present and finite.
 Otherwise the element is reported `NOT_EVALUATED` with the reason. The element
 number alone does not fix the material location. A file without the
 `Superelement` column or any coordinate column stops the run, as do two fatigue
-states with the same label. With `data: All`, every element found in any state
-is reported.
+states with the same label and a row whose element number is missing, infinite
+or not a number. With `data: All`, every element found in any state is
+reported. An element with any of its four P1 values missing or nonfinite in a
+state is `NOT_EVALUATED`, whatever the `stress_method` (`mean`, `min` or
+`max`).
 
 The two restored files do not pass this check. Element 1300 in
 `seasam_test/MinDraft` has nodes at Z = 17.3 to 18.25; in `seasam_test/MaxDraft`
@@ -88,6 +91,8 @@ about 3.47e15 over the scaled result.
   but not applied: no thickness correction and no ABS combination with wave
   damage. The "combined" files hold LCF damage only.
 - A two-state trace (Min, Max) is one half cycle. Fewer than two states, or a
-  negative, NaN or infinite `n_traces`, stop the run.
+  negative, NaN or infinite `n_traces`, stop the run. A stress trace given
+  directly to the rainflow counter must hold finite numbers; NumPy integer
+  arrays are counted as floats, like the same list.
 - Comparator class: closed-form hand calculation of the same Miner sum. No
   independent solver or measured result exists for these fixtures.

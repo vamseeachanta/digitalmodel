@@ -200,7 +200,7 @@ class ShipFatigueAnalysis:
             # has no damage to report; it is not a zero damage (#785).
             if not all(np.isfinite(s_trace)):
                 df.loc[idx, "lcf_damage"] = np.nan
-                df.loc[idx, "status"] = "NOT_EVALUATED: stress missing in a fatigue state"
+                df.loc[idx, "status"] = "NOT_EVALUATED: stress missing or nonfinite in a fatigue state"
                 continue
 
             if idx % 5000 == 0:
@@ -901,14 +901,20 @@ class ShipFatigueAnalysis:
             raise ValueError(
                 f"SESAM Xtract file {state_file['state_file']} lacks columns {missing}"
             )
-        if df["Element"].isna().any():
+        # isna() takes infinity for a number, and an infinite id matches itself
+        # in every state: require a finite numeric id (#5957 round 3).
+        element = pd.to_numeric(df["Element"], errors="coerce").to_numpy(dtype=float)
+        if not np.isfinite(element).all():
             raise ValueError(
-                f"SESAM Xtract file {state_file['state_file']} has rows without an element number"
+                f"SESAM Xtract file {state_file['state_file']} has rows without an element number "
+                "(missing, nonfinite or non-numeric)"
             )
-        df_stress = df[_P1_COLUMNS]
-        # skipna=False: a node with N/A stress leaves the element without a
-        # four-node summary (NaN), not a summary of the other nodes. No
-        # rounding: it would act in the input unit, before the scale to MPa.
+        # A nonfinite nodal stress (N/A, nan, inf, -inf, text) blanks all four
+        # before the summary: a finite min or max would otherwise hide an
+        # infinite node (#5957 round 3), and skipna=False alone sees only NaN.
+        # No rounding: it would act in the input unit, before the scale to MPa.
+        df_stress = df[_P1_COLUMNS].apply(pd.to_numeric, errors="coerce").astype(float)
+        df_stress = df_stress.where(np.isfinite(df_stress))
         if stress_method == "mean":
             df["S"] = df_stress.mean(axis=1, skipna=False)
         elif stress_method == "max":
