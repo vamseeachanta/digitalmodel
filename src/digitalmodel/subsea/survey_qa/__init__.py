@@ -2,32 +2,6 @@
 # Licensed under the MIT License. See LICENSE file for details.
 """Synthetic MBES patch-test geometry; no real-survey acceptance assessment."""
 
-from .calibration import (
-    STANDARD_ORDER,
-    OverlapCheck,
-    PatchBiases,
-    PatchTestLines,
-    PatchTestPrecheckError,
-    PatchTestResult,
-    SurveyMetadata,
-    SwathLine,
-    SyntheticSeabed,
-    beam_profile,
-    check_metadata,
-    correct_line,
-    estimate_latency_from_lines,
-    estimate_pitch_from_lines,
-    estimate_roll_from_lines,
-    estimate_yaw_from_lines,
-    match_shift,
-    overlap_check,
-    require_flat,
-    require_relief,
-    run_patch_test,
-    synthetic_line,
-)
-
-from .s44 import S44_EDITION, TVU_PARAMETERS, maximum_tvu
 from .patch_test import (
     ReciprocalSwaths,
     RollEstimate,
@@ -40,37 +14,12 @@ from .patch_test import (
 )
 
 __all__ = [
-    "OverlapCheck",
-    "PatchBiases",
-    "PatchTestLines",
-    "PatchTestPrecheckError",
-    "PatchTestResult",
     "ReciprocalSwaths",
     "RollEstimate",
-    "S44_EDITION",
-    "STANDARD_ORDER",
-    "SurveyMetadata",
-    "SwathLine",
-    "SyntheticSeabed",
-    "TVU_PARAMETERS",
-    "beam_profile",
-    "check_metadata",
-    "correct_line",
     "correct_roll",
     "estimate_latency",
-    "estimate_latency_from_lines",
     "estimate_pitch",
-    "estimate_pitch_from_lines",
     "estimate_roll",
-    "estimate_roll_from_lines",
     "estimate_yaw",
-    "estimate_yaw_from_lines",
-    "match_shift",
-    "maximum_tvu",
-    "overlap_check",
-    "require_flat",
-    "require_relief",
-    "run_patch_test",
-    "synthetic_line",
     "synthetic_roll_swaths",
 ]
