@@ -251,3 +251,58 @@ def test_published_benchmark_uses_capacity_filename():
     assert manifest["meta"]["box"] == "8-core workstation"
     assert manifest["meta"]["cores"] == 8
     assert "hostname" not in manifest["meta"]
+
+
+# Issue 3197: the four parametric library builders and their atlas manifests.
+PARAMETRIC_BUILDERS = (
+    "build_diffraction_library",
+    "build_drilling_riser_drift_off_library",
+    "build_drilling_riser_envelope_library",
+    "build_orcaflex_library",
+)
+LIBRARY_ATLASES = (
+    "diffraction_library",
+    "drilling_riser_drift_off",
+    "drilling_riser_envelope",
+    "orcaflex_library",
+)
+
+
+@pytest.mark.parametrize("name", PARAMETRIC_BUILDERS)
+def test_parametric_builder_source_has_no_internal_alias(name):
+    path = require_listed_file(ROOT / "scripts/parametric" / f"{name}.py")
+    text = path.read_text(encoding="utf-8").casefold()
+    assert not any(alias in text for alias in DOCUMENTATION_HOSTS), name
+
+
+@pytest.mark.parametrize("name", PARAMETRIC_BUILDERS)
+def test_parametric_builder_regenerates_manifest_without_alias(tmp_path, monkeypatch, name):
+    spec = importlib.util.spec_from_file_location(
+        f"builder_3197_{name}", ROOT / "scripts/parametric" / f"{name}.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    monkeypatch.setattr(module, "REPO_ROOT", tmp_path)
+    module.main()
+    manifests = sorted((tmp_path / "atlases").rglob("manifest.yaml"))
+    assert len(manifests) == 1
+    assert_no_internal_host(manifests[0], DOCUMENTATION_HOSTS)
+    # The committed atlas is the one the builder regenerates.
+    basename = manifests[0].parents[1].name
+    committed = ROOT / "atlases" / basename
+    atlas_id = manifests[0].parent.name
+    assert (committed / "default.txt").read_text(encoding="utf-8").strip() == atlas_id
+    assert (committed / atlas_id / "manifest.yaml").read_text(encoding="utf-8") == \
+        manifests[0].read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize("basename", LIBRARY_ATLASES)
+def test_committed_library_atlas_has_no_internal_alias(basename):
+    assert_no_internal_host(ROOT / "atlases" / basename, DOCUMENTATION_HOSTS)
+
+
+def test_library_atlas_scan_rejects_a_planted_alias(tmp_path):
+    manifest = tmp_path / "orcaflex_library" / "abc" / "manifest.yaml"
+    manifest.parent.mkdir(parents=True)
+    manifest.write_text(f"note: run on {DOCUMENTATION_HOSTS[0]}\n", encoding="utf-8")
+    with pytest.raises(AssertionError, match="manifest.yaml"):
+        assert_no_internal_host(tmp_path / "orcaflex_library", DOCUMENTATION_HOSTS)

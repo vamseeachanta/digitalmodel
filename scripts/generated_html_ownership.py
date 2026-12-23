@@ -113,9 +113,29 @@ DISCOVERY_FALSE_POSITIVES = {
         "not docs/api; tests/reporting/test_hipps_module_report.py verifies "
         "byte reproduction, digest bindings and hand calculations"
     ),
+    "scripts/reports/module_report_kit.py": (
+        "shared renderer of the deterministic module reports under "
+        "docs/reports/modules, not docs/api; each report test verifies byte "
+        "reproduction, digest bindings and hand calculations"
+    ),
+    "scripts/reports/build_pipe_capacity_module_report.py": (
+        "renders the pipe_capacity analysis under docs/reports/modules/pipe_capacity, "
+        "not docs/api; tests/reporting/test_pipe_capacity_module_report.py verifies "
+        "byte reproduction, digest bindings and hand calculations"
+    ),
     "scripts/reports/build_jacket_topside_module_report.py": (
         "renders the jacket_topside analysis under docs/reports/modules/jacket_topside, "
         "not docs/api; tests/reporting/test_jacket_topside_module_report.py verifies "
+        "byte reproduction, digest bindings and hand calculations"
+    ),
+    "scripts/reports/build_subsea_pipeline_module_report.py": (
+        "renders the subsea pipeline analysis under docs/reports/modules/subsea_pipeline, "
+        "not docs/api; tests/reporting/test_subsea_pipeline_module_report.py verifies "
+        "byte reproduction, digest bindings and hand calculations"
+    ),
+    "scripts/reports/build_pipelay_module_report.py": (
+        "renders the pipelay analysis under docs/reports/modules/pipelay, "
+        "not docs/api; tests/reporting/test_pipelay_module_report.py verifies "
         "byte reproduction, digest bindings and hand calculations"
     ),
     "scripts/reports/build_river_currents_module_report.py": (
