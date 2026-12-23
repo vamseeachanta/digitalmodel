@@ -44,8 +44,11 @@ Table 2. NPS 3 readings (synthetic).
   The long-term rate governs.
 - t = 889 / 238 = 3.735 mm. This exceeds the structural minimum of 2.000 mm,
   so t_min = 3.735 mm.
-- RL = 1.215 / 0.0675 = 17.996 yr. Half of RL is 8.998 yr, below 10 yr. The next
-  inspection is 2024-03-01 + 3286 d = 2033-02-28.
+- RL = (4.950 − 889/238) / 0.0675 = 17.995643 yr. Half of RL
+  is 8.997821 yr, below 10 yr. 8.997821 × 365.25 = 3286.454 d, floored to 3286 d.
+  The next inspection is 2024-03-01 + 3286 d = 2033-02-28. Rounding RL to 18.000 yr
+  first would give floor(3287.25) = 3287 d and 2033-03-01, so the unrounded value
+  is carried.
 
 Physical validation of these numbers against field data is not established.
 They are synthetic and are checked only against the hand calculation above.

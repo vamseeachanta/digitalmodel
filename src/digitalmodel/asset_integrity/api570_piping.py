@@ -36,7 +36,7 @@ from typing import Any
 
 from digitalmodel.asset_integrity import inspection_planning as _ip
 from digitalmodel.common import validate as _v
-from digitalmodel.common.limits import within_limit
+from digitalmodel.common.limits import LIMIT_REL_TOL, within_limit
 from digitalmodel.process_piping.pressure import PressureDesign, pressure_thickness
 
 DAYS_PER_YEAR = 365.25
@@ -96,11 +96,21 @@ def years_between(start: Any, end: Any) -> float:
 def next_inspection_date(last_date: Any, interval_years: Any) -> _dt.date:
     """``last_date`` plus ``floor(interval_years x 365.25)`` days.
 
-    Rounding down keeps the date on or before the exact interval.
+    Rounding down keeps the date on or before the exact interval. A product
+    within 1e-9 relative of a whole number of days is that whole number, so
+    4 yr computed as 3.999999999999999 still gives 1461 days, not 1460.
     """
     start = _as_date("last_date", last_date)
     years = _v.non_negative("interval_years", interval_years)
-    return start + _dt.timedelta(days=math.floor(years * DAYS_PER_YEAR))
+    days = years * DAYS_PER_YEAR
+    whole = round(days)
+    n = whole if math.isclose(days, whole, rel_tol=LIMIT_REL_TOL, abs_tol=0.0) else math.floor(days)
+    try:
+        return start + _dt.timedelta(days=n)
+    except OverflowError as exc:
+        raise ValueError(
+            f"next inspection date is past {_dt.date.max.isoformat()}; check the reading dates"
+        ) from exc
 
 
 @dataclass(frozen=True)
@@ -218,7 +228,7 @@ class Candidate:
 
     name: str
     allowable_stress_mpa: float
-    quality_factor: float = 1.0
+    quality_factor: float  # E, stated: no default (a missing E is not 1)
     source: str = "stated by the user"
 
 
@@ -250,8 +260,13 @@ def _candidate(i: int, item: Any) -> Candidate:
                 f"candidate_materials[{i}] {name!r}: state allowable_stress_mpa at design "
                 "temperature (no material table is built in)"
             )
+        if item.get("quality_factor") is None:
+            raise ValueError(
+                f"candidate_materials[{i}] {name!r}: state quality_factor E (1.0 for "
+                "seamless pipe); it is not assumed"
+            )
         s = item["allowable_stress_mpa"]
-        e = item.get("quality_factor", 1.0)
+        e = item["quality_factor"]
         src = str(item.get("source") or "stated by the user")
     else:
         raise TypeError(f"candidate_materials[{i}] must be a mapping with name and S")
@@ -357,7 +372,9 @@ def piping_tmin(
     # Thickest t governs; ties keep the first stated candidate.
     gov, t, tm = max(rows, key=lambda r: r[1])
 
-    if structural is not None and not within_limit(structural, tm):
+    # The numerical maximum: on a tie (1.800 against 1.7999999999999998) the
+    # larger value is kept, and the structural minimum is named.
+    if structural is not None and structural >= tm:
         t_min, governs = structural, "structural"
     else:
         t_min, governs = tm, "pressure"
@@ -478,14 +495,16 @@ def assess_piping(
     if 2.0 * actual.thickness_mm >= _v.positive("outside_diameter_mm", outside_diameter_mm):
         raise ValueError("latest reading is at least half the outside diameter")
 
-    at_or_below = actual.thickness_mm <= tmin.t_min_mm
+    # A wall equal to t-min (within 1e-9 relative) is at t-min: no margin, no life.
+    at_or_below = within_limit(actual.thickness_mm, tmin.t_min_mm)
     if rates.governing_basis == "unresolved" and not at_or_below:
         raise ValueError(
             "readings show wall gain with no measured loss; verify the readings — no pass granted"
         )
     plan = _ip.plan_inspection(
         current_mm=actual.thickness_mm,
-        required_mm=tmin.t_min_mm,
+        # At t-min the planner gets zero margin, so it fails on the same decision.
+        required_mm=max(tmin.t_min_mm, actual.thickness_mm) if at_or_below else tmin.t_min_mm,
         code_max_interval_years=max_years,
         corrosion_rate=rates.governing_mm_yr,
         required_remaining_life_years=required_remaining_life_years,
@@ -495,12 +514,13 @@ def assess_piping(
         interval_basis = "at or below t-min"
     else:
         next_date = next_inspection_date(actual.date, plan.next_inspection_interval_years)
+        cap = "stated maximum" if max_basis == "stated" else "class maximum"
         if plan.half_life_interval_years is None:
-            interval_basis = "class maximum (zero rate)"
+            interval_basis = f"{cap} (zero rate)"
         elif plan.half_life_interval_years < max_years:
             interval_basis = "half remaining life"
         else:
-            interval_basis = "class maximum"
+            interval_basis = cap
 
     assumptions = list(tmin.assumptions) + [f"years between dates = days / {DAYS_PER_YEAR}"]
     if max_basis != "stated":
@@ -562,7 +582,8 @@ TOOL_INPUT_SCHEMA: dict[str, Any] = {
             "title": "Candidate materials with S at design temperature (MPa) and E",
             "type": "array", "minItems": 1,
             "items": {
-                "type": "object", "required": ["name", "allowable_stress_mpa"],
+                "type": "object",
+                "required": ["name", "allowable_stress_mpa", "quality_factor"],
                 "properties": {
                     "name": {"type": "string"},
                     "allowable_stress_mpa": {**_NUM, "exclusiveMinimum": 0},

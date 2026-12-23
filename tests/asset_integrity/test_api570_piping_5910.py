@@ -89,7 +89,7 @@ def test_nps3_worked_example():
     # LT = 0.54 / 8 = 0.0675 mm/yr; ST = 0.15 / 3.000684 = 0.049989 -> LT governs
     # t = 10 x 88.9 / (2 (115 + 10 x 0.4)) = 889 / 238 = 3.735294 mm > 2.000 structural
     # RL = (4.95 - 3.735294) / 0.0675 = 1.214706 / 0.0675 = 17.995643 yr
-    # interval = 8.997821 yr (< 10); 8.997821 x 365.25 = 3286.4 -> 3286 d = 2033-02-28
+    # interval = 8.997821 yr (< 10); 8.997821 x 365.25 = 3286.45 -> 3286 d = 2033-02-28
     r = ap.assess_piping(**nps3_args())
     assert r["long_term_rate_mm_yr"] == pytest.approx(0.0675)
     assert r["short_term_rate_mm_yr"] == pytest.approx(0.15 / (1096 / 365.25))
@@ -334,3 +334,134 @@ def test_schema_required_fields_are_properties():
     props = ap.TOOL_INPUT_SCHEMA["properties"]
     assert set(ap.TOOL_INPUT_SCHEMA["required"]) <= set(props)
     assert math.isclose(ap.CLASS_MAX_INTERVAL_YEARS["2"], 10.0)
+
+
+# --- Second reader, round 2 ---
+
+def walls(a, b):
+    # 2020-01-01 -> 2024-01-01 = 1461 d = 4.000 yr exactly
+    return [{"date": "2020-01-01", "thickness_mm": a},
+            {"date": "2024-01-01", "thickness_mm": b}]
+
+
+X_130 = dict(name="X", allowable_stress_mpa=130.8, quality_factor=1)
+
+
+def test_wall_equal_to_tmin_fails_with_structural_minimum():
+    # t = 8 x 60.3 / (2 (130.8 + 8 x 0.4)) = 482.4 / 268 = 1.800 mm (1.7999999999999998
+    # after the unit conversion); structural 1.800 mm; wall 1.800 mm -> at t-min, fail now.
+    out = ap.run_tool(nps2_args(readings=walls(1.8, 1.8), design_pressure_mpa=8,
+                                candidate_materials=[X_130], material_known=True))
+    r = out["result"]
+    assert out["status"] == "ok"
+    assert r["t_min_mm"] >= r["t_min"]["pressure_plus_allowances_mm"]  # numerical max kept
+    assert r["t_min_mm"] == pytest.approx(1.8)
+    assert r["screening_status"] == "fail"
+    assert r["remaining_life_years"] == 0.0
+    assert r["next_inspection_date"] == "2024-01-01"
+    assert r["interval_basis"] == "at or below t-min"
+
+
+@pytest.mark.parametrize("b", [1.8, np.float32(1.8), np.int32(2)])
+def test_wall_equal_to_pressure_tmin_fails_without_structural_minimum(b):
+    # No structural minimum. P = 8 MPa: t_min = 482.4 / 268 = 1.800 mm (1.7999999999999998
+    # in floating point); a 1.8 mm wall equals it and fails. For the int32 2 mm wall,
+    # t = 2.000 needs 4 (130.8 + 0.4 P) = 60.3 P, so P = 523.2 / 58.7 = 8.913118 MPa.
+    p = 8 if float(b) < 1.9 else 523.2 / 58.7
+    out = ap.run_tool(nps2_args(readings=walls(3.0, b), design_pressure_mpa=p,
+                                candidate_materials=[X_130], material_known=True,
+                                structural_minimum_mm=None))
+    r = out["result"]
+    assert r["t_min_mm"] == pytest.approx(float(b), rel=1e-6)
+    assert r["screening_status"] == "fail"
+    assert r["remaining_life_years"] == 0.0
+    assert r["next_inspection_date"] == "2024-01-01"
+
+
+def test_tmin_tie_keeps_larger_value():
+    r = ap.piping_tmin(design_pressure_mpa=8, outside_diameter_mm=60.3,
+                       design_temperature_c=20.0, candidate_materials=[X_130],
+                       material_known=True, structural_minimum_mm=1.8)
+    assert r.t_min_mm == max(r.pressure_plus_allowances_mm, 1.8) == 1.8
+    assert r.governs == "structural"
+
+
+def test_quality_factor_is_required_on_every_path():
+    # Without E the screen used E = 1: 889 / 238 = 3.735294 mm < 4.0 mm, a pass.
+    # With E = 0.85: 889 / (2 (97.75 + 4)) = 889 / 203.5 = 4.368550 mm > 4.0 mm, a fail.
+    no_e = dict(name="X", allowable_stress_mpa=115)
+    out = ap.run_tool(nps3_args(readings=walls(4.4, 4.0), candidate_materials=[no_e],
+                                material_known=True))
+    assert out["status"] == "refused" and "quality_factor" in out["reason"]
+    assert "quality_factor" in ap.TOOL_INPUT_SCHEMA["properties"]["candidate_materials"][
+        "items"]["required"]
+    with pytest.raises(ValueError, match="quality_factor"):
+        ap.piping_tmin(design_pressure_mpa=2.0, outside_diameter_mm=60.3,
+                       design_temperature_c=20.0, candidate_materials=[no_e],
+                       material_known=True)
+    with pytest.raises(TypeError):
+        ap.Candidate("X", 115.0)  # no default E
+    with pytest.raises(ValueError):
+        ap.piping_tmin(design_pressure_mpa=2.0, outside_diameter_mm=60.3,
+                       design_temperature_c=20.0,
+                       candidate_materials=[dict(no_e, quality_factor=None)],
+                       material_known=True)
+    r = ap.run_tool(nps3_args(readings=walls(4.4, 4.0),
+                              candidate_materials=[dict(no_e, quality_factor=0.85)],
+                              material_known=True))["result"]
+    assert r["t_min_mm"] == pytest.approx(889 / 203.5)
+    assert r["screening_status"] == "fail"
+
+
+def test_exact_four_year_interval_keeps_its_day():
+    # Loss 0.6 mm over 1461 d = 4.000 yr -> 0.15 mm/yr; RL = (3.0 - 1.8) / 0.15 = 8 yr;
+    # half 4 yr x 365.25 = 1461 d exactly -> 2024-01-01 + 1461 d = 2028-01-01.
+    r = ap.assess_piping(**nps2_args(readings=walls(3.6, 3.0)))
+    assert r["next_inspection_interval_years"] == pytest.approx(4.0)
+    assert r["next_inspection_date"] == "2028-01-01"
+
+
+def test_next_inspection_date_whole_days_and_fractions():
+    # 1460.9999999999998 d is 1461 d; 1460.5 d stays 1460 d.
+    assert ap.next_inspection_date("2024-01-01", 1460.9999999999998 / 365.25) \
+        == dt.date(2028, 1, 1)
+    assert ap.next_inspection_date("2024-01-01", 1460.5 / 365.25) == dt.date(2027, 12, 31)
+    assert ap.next_inspection_date("2024-01-01", np.int32(4)) == dt.date(2028, 1, 1)
+
+
+@pytest.mark.parametrize("readings", [None, walls(3.9, 3.9), walls(3.6, 3.0)])
+def test_stated_maximum_is_not_called_class_maximum(readings):
+    # Stated 6 yr: zero rate -> 6 x 365.25 = 2191.5 -> 2191 d from 2024-06-01 = 2030-06-01.
+    over = {} if readings is None else {"readings": readings}
+    out = ap.run_tool(nps2_args(piping_class=None, code_max_interval_years=6, **over))
+    basis = out["result"]["interval_basis"]
+    assert "class" not in basis
+    assert basis.startswith("stated maximum") or basis == "half remaining life"
+    if readings is None:
+        assert out["result"]["next_inspection_date"] == "2030-06-01"
+        assert basis == "stated maximum"
+    elif readings[0]["thickness_mm"] == 3.9:
+        assert basis == "stated maximum (zero rate)"
+
+
+def test_date_past_year_9999_is_refused_not_raised():
+    out = ap.run_tool(nps2_args(readings=[{"date": "9998-01-01", "thickness_mm": 3.9},
+                                          {"date": "9999-01-01", "thickness_mm": 3.9}]))
+    assert out["status"] == "refused" and "date" in out["reason"]
+
+
+def test_default_w_boundary_427_c():
+    ok = ap.piping_tmin(design_pressure_mpa=2.0, outside_diameter_mm=60.3,
+                        design_temperature_c=427.0, candidate_materials=[CAND_A],
+                        material_known=True)
+    assert ok.weld_strength_factor == 1.0
+    with pytest.raises(ValueError, match="weld_strength_factor"):
+        ap.piping_tmin(design_pressure_mpa=2.0, outside_diameter_mm=60.3,
+                       design_temperature_c=428.0, candidate_materials=[CAND_A],
+                       material_known=True)
+
+
+def test_missing_candidate_column_refused():
+    # A fully missing column: no candidate states S or E.
+    out = ap.run_tool(nps2_args(candidate_materials=[{"name": "A"}, {"name": "B"}]))
+    assert out["status"] == "refused"
