@@ -240,10 +240,12 @@ def norsok_m506_co2(
     implemented. Issue #5789.
 
     Table 2 pH intervals share their endpoints (for example pH 4.6 from 5
-    to 40 degC). At a shared endpoint the upper interval's function is used;
-    at 20 degC, pH 4.6 this gives 4.7822 mm/y, against 4.7880 mm/y from the
-    lower line. No extrapolation: inputs outside the ranges below raise
-    ValueError.
+    to 40 degC). At a shared endpoint this implementation uses the upper
+    interval's function. The precedence is the implementation's choice;
+    no M-506 rule for it has been confirmed (open-6). At 20 degC,
+    f_CO2 1 bar, S 19 Pa and pH 4.6 this gives 4.7822 mm/y, against
+    4.7880 mm/y from the lower line. No extrapolation: inputs outside the
+    ranges below raise ValueError.
 
     Parameters
     ----------

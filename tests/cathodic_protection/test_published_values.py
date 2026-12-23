@@ -135,7 +135,8 @@ class TestNorsokM506:
         assert result.corrosion_rate_mm_yr == pytest.approx(4.7822, abs=1e-4)
 
     def test_ph_interval_endpoint_takes_the_upper_interval(self):
-        """Table 2 tie rule: at a shared endpoint the upper pH interval applies.
+        """Implementation choice: at a shared Table 2 endpoint the upper pH
+        interval applies (no M-506 precedence rule confirmed, open-6).
 
         20 degC, f_CO2 1 bar, S 19 Pa. At pH 4.6 the upper quadratic gives
         5.1885 - 1.2353 x 4.6 + 0.0708 x 4.6^2 = 1.004248, CR = 4.7822 mm/y;
