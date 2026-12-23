@@ -246,7 +246,8 @@ records:
     value: 288
     usable: 270
     unit: GB
-    note: '8 x 36 GB installed [A9]; 270 GB per GPU [A82]; HGX B300 total 2.1 TB [A88] (computed: 8 x 270 = 2,160 GB)'
+    note: '8 x 36 GB installed [A9]; 270 GB per GPU [A82]; HGX B300 total 2.1 TB as quoted by NVIDIA [A88]
+      (computed: 8 x 270 = 2,160 GB = 2.16 TB, 2.2 TB to the nearest tenth)'
   cooling_module: air or direct liquid by system [A82]
   cooling_system: 8U air-cooled and 2-OU/4U direct-liquid-cooled HGX B300 systems at up to 1100 W per GPU [A81][A82]
   rated_power_per_area_w_per_cm2:
@@ -287,7 +288,8 @@ records:
   rated_power_per_area_w_per_cm2:
   - 104.9
   - 143.8
-  ratio_basis: 'computed: rated power_w / compute_die_area_mm2 x 100 (not die heat dissipation)'
+  ratio_basis: 'computed: low end power_w / largest area, 1,800 / 17.16 = 104.9; high end power_w_high / smallest area,
+    2,300 / 16.00 = 143.75, shown 143.8 (x 100 from mm2; not die heat dissipation)'
   level: L0
   sources:
   - A19
@@ -484,8 +486,13 @@ records:
   year_basis: launched 23 Jul 2026 per secondary reports [A39][A40]
   node: TSMC N2P compute dies, N3P base and I/O dies (secondary source) [A39]
   power_w: null
-  power_basis: board power not published [A39][A40]; press puts it at about 1700 W (projection) [A19]; partner-reported
-    rack draw 225-245 kW for 72 GPUs [A40]
+  power_basis: board power not published [A39][A40]; press puts it at about 1700 W (projection) [A19]; rack draw of
+    225-245 kW for 72 GPUs depending on workload, reported by StorageReview [A90] and cited by [A40]; a separate Schneider
+    Electric and AMD reference design is for AI racks of up to 246 kW [A40]
+  rack_power_kw:
+  - 225
+  - 245
+  gpus_per_rack: 72
   compute_die_area_mm2: null
   area_basis: not established
   hbm_type: HBM4
@@ -495,7 +502,7 @@ records:
     unit: GB
   cooling_module: direct liquid only [A40]
   cooling_system: 'Helios rack: liquid loop for the accelerators plus rear-door heat exchangers and fan walls for the
-    air-side heat, a hybrid hall (partner design, secondary report) [A40]'
+    air-side heat, a hybrid hall (Schneider Electric and AMD reference design, secondary report) [A40]'
   rated_power_per_area_w_per_cm2: null
   ratio_basis: 'not established: power or area not public'
   level: L0
@@ -504,6 +511,7 @@ records:
   - A39
   - A40
   - A65
+  - A90
 - id: R17
   vendor: Google
   device: TPU v2
@@ -945,7 +953,18 @@ records:
   year_basis: press report of the CS-4 launch [A59]
   node: TSMC 5 nm (as WSE-3) [A58]
   power_w: 33000
-  power_basis: press estimate of wafer TDP, 33 kW (46 kW system estimate); not a vendor figure [A59]
+  power_basis: 'press estimate of wafer TDP, 33 kW; the same article estimates about 46 kW per backpack (one wafer with
+    its power conversion, cooling and I/O) and 120-140 kW for a full CS-4 system [A59]; Cerebras gives three WSE-3 Turbos
+    per system and no power figure [A89]; none is a vendor figure, and the article does not show how 33 kW was derived'
+  power_estimates_w:
+    wafer: 33000
+    backpack: 46000
+    backpacks_per_system: 3
+    system:
+    - 120000
+    - 140000
+    basis: 'press estimates [A59]; three per system [A89]; computed check: 3 x 46,000 = 138,000 W, inside 120,000-140,000
+      W; the wafers alone give 3 x 33,000 = 99,000 W'
   compute_die_area_mm2: 46225
   area_basis: wafer-scale die, vendor chip page [A66]
   hbm_type: none (44 GB on-chip SRAM)
@@ -957,12 +976,13 @@ records:
     value: 44
     unit: GB
     type: on-chip SRAM
-  cooling_module: liquid (assumed, as CS-3)
-  cooling_system: liquid (assumed, as CS-3)
+  cooling_module: direct liquid, in the Wafer-Scale Backpack [A89]
+  cooling_system: liquid; three backpacks per CS-4 system [A89]
   rated_power_per_area_w_per_cm2: 71.4
-  ratio_basis: 'computed: rated power_w / compute_die_area_mm2 x 100 (not die heat dissipation)'
+  ratio_basis: 'computed on the press wafer estimate: 33,000 / 462.25 = 71.4 (not die heat dissipation)'
   level: L0/L1
   sources:
   - A58
   - A59
   - A66
+  - A89

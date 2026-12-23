@@ -212,7 +212,8 @@ sources:
   status: read
   evidence: 'page fetched and re-read on 22 Dec 2026: the MI455X module is direct liquid cooled only; the partner hall
     design pairs the liquid loop with rear-door heat exchangers and fan walls for the air-side heat; 225-245 kW per rack
-    is attributed to StorageReview'
+    is attributed to StorageReview [A90]; re-read on 23 Dec 2026: a separate Schneider Electric and AMD reference
+    design is for AI racks of up to 246 kW'
 - id: A41
   citation: Jouppi N. et al. Ten lessons from three generations shaped Google's TPUv4i. ISCA 2021.
   url: https://markgottscho.com/cv/papers/2021_NJouppi_ISCA.pdf
@@ -310,7 +311,9 @@ sources:
     WSE-3T power table).
   url: https://www.theregister.com/a/5289286
   status: read
-  evidence: page fetched and read on 22 Dec 2026; cited values found on the page
+  evidence: 'page fetched and read on 22 Dec 2026; re-read on 23 Dec 2026 (T. Mann, 19 Aug 2026): table gives WSE-3T
+    TDP 33 kW (wafer) and 46 kW (system), both estimated; the text calls 46 kW one CS-4 backpack, says a CS-4 takes up
+    to three, and estimates 120-140 kW total system power'
 - id: A60
   citation: Cerebras Systems debuts wafer-scale AI training chip with 4T transistors. SiliconANGLE, 13 Mar 2024.
   url: https://siliconangle.com/2024/03/13/cerebras-systems-debuts-wafer-scale-ai-training-chip-4t-transistors/
@@ -468,3 +471,17 @@ sources:
   url: https://www.nvidia.com/en-us/data-center/hgx/
   status: read
   evidence: page fetched and read on 22 Dec 2026; HGX B300 total memory 2.1 TB
+- id: A89
+  citation: Cerebras CS-4 product page. Cerebras.
+  url: https://www.cerebras.ai/cs4
+  status: read
+  evidence: 'page fetched and read on 23 Dec 2026: three WSE-3 Turbos per system; each Wafer-Scale Backpack holds the
+    wafer, power conversion, direct liquid cooling, I/O and control electronics; twice the power to the WSE-3T; no kW
+    or watt figure on the page'
+- id: A90
+  citation: 'Jain D. AMD MI455X and Helios: 432GB HBM4, 72-GPU racks, and a real answer to Vera Rubin. StorageReview,
+    23 Jul 2026.'
+  url: https://www.storagereview.com/news/amd-mi455x-and-helios-432gb-hbm4-72-gpu-racks-and-a-real-answer-to-vera-rubin
+  status: read
+  evidence: 'page fetched and read on 23 Dec 2026: the whole rack draws 225 to 245 kW depending on workload, over a 50V
+    liquid-cooled bus bar; no Schneider Electric or 246 kW figure on the page'
