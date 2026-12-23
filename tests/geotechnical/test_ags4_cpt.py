@@ -509,3 +509,78 @@ def test_nullable_and_string_key_columns_keep_their_keys(dtype):
         assert (d.depth_m, d.area_ratio) == ((2.0,), pytest.approx(0.75))
     with pytest.raises(AGS4CPTError, match="give test_id"):
         cpt_from_ags4_tables(t, loca_id="CPT01")
+
+
+# Round 6 of the second reader's review, point 1: a NumPy date or duration in
+# a numeric cell is refused. 2 ns read as 2 MN/m2 gave qc = 2,000,000 Pa and
+# qt = 2,000,000 + 50,000 * 0.20 = 2,010,000 Pa at 1 m.
+@pytest.mark.parametrize("value", [
+    np.timedelta64(2, "ns"), np.timedelta64("NaT"), np.datetime64(2, "ns"),
+    np.datetime64("NaT"), pd.Timedelta(2), pd.NaT,
+])
+@pytest.mark.parametrize("heading", ["SCPT_RES", "SCPT_FRES", "SCPT_DPTH", "SCPT_PWP2"])
+def test_temporal_cell_is_refused(heading, value):
+    t = _tables()
+    t["SCPT"] = t["SCPT"].astype(object)
+    t["SCPT"].at[1, heading] = value
+    with pytest.raises(AGS4CPTError, match=f"{heading}: .* is not a number"):
+        cpt_from_ags4_tables(t, loca_id="CPT01")
+
+
+def test_temporal_scpg_car_is_refused():
+    t = _tables()
+    t["SCPG"] = t["SCPG"].astype(object)
+    t["SCPG"].at[1, "SCPG_CAR"] = np.timedelta64(1, "ns")
+    with pytest.raises(AGS4CPTError, match="SCPG_CAR: .* is not a number"):
+        cpt_from_ags4_tables(t, loca_id="CPT01")
+
+
+def test_numpy_integer_cells_stay_accepted_beside_temporal_check():
+    # Control: int32 and int64 qc of 2 MN/m2 still give 2,000,000 Pa.
+    for value in (np.int32(2), np.int64(2)):
+        t = _tables()
+        t["SCPT"] = t["SCPT"].astype(object)
+        t["SCPT"].at[1, "SCPT_RES"] = value
+        assert cpt_from_ags4_tables(t, loca_id="CPT01").qc_pa == (2.0e6, 3.0e6)
+
+
+# Point 2: a group that repeats a heading is refused before any row is read,
+# whatever the two columns hold. dict() kept the last one, so push 1 at 1 m
+# took push 2's a = 0.75: qt 2,512,500 Pa, 2,500 Pa above 2,510,000 Pa.
+@pytest.mark.parametrize("group", ["SCPT", "SCPG"])
+@pytest.mark.parametrize("heading", ["SCPG_TESN", "LOCA_ID", "SCPT_RES"])
+def test_repeated_heading_is_refused(group, heading):
+    t = _pushes("1", "2")
+    if heading == "SCPT_RES" and group == "SCPG":
+        heading = "SCPG_CAR"
+    frame = t[group]
+    # An identical copy is still refused: which column is meant is not stated.
+    frame.insert(3, heading, list(frame[heading]), allow_duplicates=True)
+    for test_id in ("1", "2"):
+        with pytest.raises(AGS4CPTError, match=f"{group} repeats heading {heading}"):
+            cpt_from_ags4_tables(t, loca_id="CPT01", test_id=test_id)
+
+
+def test_conflicting_repeated_key_heading_is_refused():
+    # The reviewer's repro: the two SCPG_TESN columns disagree on 1 m.
+    t = _pushes("1", "2")
+    t["SCPT"].insert(3, "SCPG_TESN", ["", "2", "2", "1"], allow_duplicates=True)
+    with pytest.raises(AGS4CPTError, match="SCPT repeats heading SCPG_TESN"):
+        cpt_from_ags4_tables(t, loca_id="CPT01", test_id="2")
+
+
+# Note: pandas NA in an optional cell is missing, like None and NaN.
+def test_pandas_na_in_optional_cells_is_missing():
+    t = _tables()
+    t["SCPT"] = t["SCPT"].astype(object)
+    t["SCPT"].at[1, "SCPT_PWP2"] = pd.NA
+    assert cpt_from_ags4_tables(t, loca_id="CPT01").u2_pa[0] is None
+    t = _tables()
+    t["SCPG"] = t["SCPG"].astype(object)
+    t["SCPG"].at[1, "SCPG_CAR"] = pd.NA
+    assert cpt_from_ags4_tables(t, loca_id="CPT01", area_ratio=0.85).area_ratio == pytest.approx(0.85)
+    t = _tables()
+    t["SCPT"] = t["SCPT"].astype(object)
+    t["SCPT"].at[1, "SCPT_RES"] = pd.NA
+    with pytest.raises(AGS4CPTError, match="SCPT_RES is blank"):
+        cpt_from_ags4_tables(t, loca_id="CPT01")

@@ -65,7 +65,7 @@ def _key(value: Any) -> str:
     literal identifiers "nan" or "NaN".
     """
     value = _unwrap(value)
-    if value is None or value is _MISSING or type(value).__name__ == "NAType":
+    if _null(value):
         return ""
     if isinstance(value, Decimal):
         return "" if value.is_nan() else str(value).strip()
@@ -84,17 +84,34 @@ def _selector(test_id: Any) -> str:
     integer form could match an identifier by accident.
     """
     value = _unwrap(test_id)
-    null = value is None or value is _MISSING or type(value).__name__ == "NAType"
-    temporal = getattr(getattr(value, "dtype", None), "kind", "") in ("m", "M")
-    if temporal or isinstance(value, bool) or not (
-        null or isinstance(value, (str, Integral, Real, Decimal))
+    if _temporal(value) or isinstance(value, bool) or not (
+        _null(value) or isinstance(value, (str, Integral, Real, Decimal))
     ):
         raise AGS4CPTError(f"test_id {test_id!r} is not one text or number identifier")
     return _key(value)
 
 
+def _temporal(value: Any) -> bool:
+    """A NumPy date or duration (dtype kind M or m), NaT included.
+
+    ``np.timedelta64`` is registered as a NumPy integer, so it passes the
+    ``Integral`` and ``Real`` checks; its count of time units is not a pressure.
+    """
+    return getattr(getattr(value, "dtype", None), "kind", "") in ("m", "M")
+
+
+def _null(value: Any) -> bool:
+    """None, pandas NA or a masked entry."""
+    return value is None or value is _MISSING or type(value).__name__ == "NAType"
+
+
 def _cell(heading: str, value: Any) -> float | None:
-    """Number in a cell, or None when blank or NaN."""
+    """Number in a cell, or None when blank, NaN, None or pandas NA.
+
+    NumPy dates and durations are refused before numeric conversion.
+    """
+    if _temporal(value):
+        raise AGS4CPTError(f"{heading}: {value!r} is not a number (date or duration)")
     if isinstance(value, str):
         text = value.strip()
         if not text:
@@ -105,7 +122,7 @@ def _cell(heading: str, value: Any) -> float | None:
             raise AGS4CPTError(f"{heading}: {value!r} is not a number") from error
     elif isinstance(value, Real) and not isinstance(value, bool):
         number = float(value)
-    elif value is None:
+    elif _null(value):
         return None
     else:
         raise AGS4CPTError(f"{heading}: {value!r} is not a number")
@@ -116,8 +133,11 @@ def _cell(heading: str, value: Any) -> float | None:
     return number
 
 
-def _records(frame) -> list[dict]:
-    """Rows as dicts holding each original cell.
+def _records(frame, group: str) -> list[dict]:
+    """Rows as dicts holding each original cell; repeated headings are refused.
+
+    A dict keeps only the last of two equal keys, so a repeated heading would
+    silently drop one column; pandas allows repeated column labels.
 
     ``DataFrame.to_dict("records")`` turns a NumPy float32 0.1 into the Python
     float 0.10000000149011612, so a key cell would not match its own selector.
@@ -126,6 +146,9 @@ def _records(frame) -> list[dict]:
     with pandas NA as they are. ``to_numpy()`` would turn Int64 2 into 2.0.
     """
     names = list(frame.columns)
+    repeated = sorted({str(n) for n in names if names.count(n) > 1})
+    if repeated:
+        raise AGS4CPTError(f"{group} repeats heading {', '.join(repeated)}; each heading must be unique")
     columns = [frame.iloc[:, j].array for j in range(len(names))]
     return [dict(zip(names, (c[i] for c in columns))) for i in range(len(frame))]
 
@@ -134,7 +157,7 @@ def _group(tables: Mapping[str, Any], name: str) -> tuple[dict, list[dict]]:
     """UNIT row and DATA rows of one group, as python-ags4 lays them out."""
     if name not in tables:
         raise AGS4CPTError(f"group {name} is not in the AGS4 tables")
-    records = _records(tables[name])
+    records = _records(tables[name], name)
     units = [{h: _key(v) for h, v in r.items()} for r in records if r.get("HEADING") == "UNIT"]
     if not units:
         raise AGS4CPTError(f"group {name} has no UNIT row")

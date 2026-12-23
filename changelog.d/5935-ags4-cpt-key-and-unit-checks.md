@@ -9,5 +9,7 @@
   A NumPy float, as a selector or a table cell, keeps its own text (float32 0.1
   is "0.1"), and nullable Int64 key columns keep integer keys. A
   `test_id` that is not one text or number identifier (a list, tuple, set,
-  bytes, bool, array with dimensions, or NumPy date or duration) is refused. No
-  published number changes.
+  bytes, bool, array with dimensions, or NumPy date or duration) is refused. A
+  NumPy date or duration in a numeric cell is refused, a group that repeats a
+  heading is refused, and pandas NA in SCPT_PWP2 or SCPG_CAR is a missing value.
+  No published number changes.
