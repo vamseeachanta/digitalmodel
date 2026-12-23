@@ -77,6 +77,66 @@ def test_wind_sheltering_is_not_taken_from_diffraction():
     assert "aerodynamic" in INTENTS["project"][3] and "aerodynamic" in _leaf("pianc")[6]
 
 
+def _sheltering_texts():
+    page = _page()
+    item12 = page[page.index("12. Add a project-specific berth case"):]
+    return {
+        "table 12 row": re.search(r"^\| Bodies moored close together.*$", page, re.M)[0],
+        "step 1": page[page.index("1. **Set the design intent"):page.index("2. **Take the code")],
+        "table 14 row": re.search(r"^\| (?:Wind s|S)heltering between bodies moored close together.*$", page, re.M)[0],
+        "improvement 12": item12.split("\n\n")[0],
+        "project intent": INTENTS["project"][3],
+        "leaf pianc": _leaf("pianc")[6],
+    }
+
+
+def test_current_sheltering_needs_current_evidence():
+    """UFC 4-159-03 (2020) 4-5.1 and 4-6: current force rests on water velocity, draft, clearance and
+    current drag, and multiple-ship results come separately for wind and current. Wind-tunnel or
+    aerodynamic data credit wind sheltering only."""
+    for name, text in _sheltering_texts().items():
+        flat = " ".join(text.split())
+        assert "wind and current sheltering" not in flat.lower(), f"{name}: one criterion for both loads"
+        # The wind-only evidence case: aerodynamic data alone give no current reduction.
+        assert "wind data alone give no current reduction" in flat, name
+        assert re.search(r"current data|current model", flat), name
+        for s in _sentences(flat):
+            if re.search(r"aerodynamic|wind tunnel", s) and "current" in s:
+                assert re.search(r"\bno current\b|\bnot\b", s), f"{name}: current credit from wind data: {s}"
+
+
+def test_hypothetical_wind_multiplier_is_not_carried_to_current():
+    """The second reader's repro: a 0.8 wind multiplier on a 100 kN current force would give 80 kN."""
+    wind_multiplier, current_kN = 0.8, 100.0
+    assert current_kN*wind_multiplier == pytest.approx(80.0)
+    assert current_kN - current_kN*wind_multiplier == pytest.approx(20.0)  # the unsupported reduction
+    row = " ".join(_sheltering_texts()["table 12 row"].split())
+    assert "load each body in full with the load that lacks it" in row
+
+
+def test_proximity_alone_is_not_a_dynamic_mandate():
+    """UFC 3-2.6 asks that specialised tools be considered for nested ships; H103 2.3.5 describes a
+    coupled method. Neither makes proximity alone require a dynamic analysis."""
+    page = _page()
+    steps = page[page.index("## How to choose a code"):page.index("![How to choose a code]")]
+    step1 = steps[steps.index("1. **Set"):steps.index("2. **Take")]
+    step5 = steps[steps.index("5. **"):]
+    for name, text in {"step 1": step1, "step 5": step5, "project intent": INTENTS["project"][3]}.items():
+        flat = " ".join(text.split())
+        for clause in re.findall(r"(?:requires|require) (?:one|a dynamic analysis) \(([^)]*)\)", flat):
+            assert "close together" not in clause, f"{name}: proximity listed as a code requirement: {clause}"
+        assert "this study's choice" in flat, name
+    row = " ".join(re.search(r"^\| Bodies moored close together.*$", page, re.M)[0].split())
+    assert "this study's choice" in row and "specialised tools" in row
+    # Naval types I and II: the steady check only where the case suits it.
+    ufc = _leaf("ufc")
+    for text in (ufc[6], step1, step5, re.search(r"^\| Ship at a standard berth, steady check.*$", page, re.M)[0]):
+        flat = " ".join(text.split())
+        assert "Table 3-9" in flat and "Table 3-10" in flat, flat[:80]
+    assert "where suitable" in ufc[4]
+    assert "Tables 3-9 and 3-10" in ufc[5] or ("Table 3-9" in ufc[5] and "Table 3-10" in ufc[5])
+
+
 def test_example_is_a_wind_only_screen():
     page = _page()
     assert "wind-only" in SCREENING_NOTE and "no mooring response" in SCREENING_NOTE

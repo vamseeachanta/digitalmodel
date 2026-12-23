@@ -16,14 +16,14 @@
 </g>
 <path d="M165 464.0 C185 464.0 180 149.0 200 149.0" fill="none" stroke="#D55E00" stroke-width="2.5"/>
 <g id="choose-standard" class="intent" data-intent="standard">
-<rect x="200.0" y="125.0" width="180.0" height="48.0" fill="#eec4a3" stroke="#D55E00" stroke-width="0.6"><title>Standard design: Inputs: the guidelines&#x27; standard environmental criteria (MEG4 3.2.2: 60 kn from any direction as a 30 s mean at 10 m, with each of its standard current cases: 3 kn at 0 or 180 deg, 2 kn at 10 or 170 deg, 0.75 kn at the heading of greatest beam load). Method: quasi-static. Acceptance: the ship&#x27;s motions and its lines, winches, fittings (bitts) and fenders against the guideline limits that apply. MEG4 (2018) is current and MEG5 is in preparation; this page does not hold a complete set of those limits (assumed).</title></rect>
+<rect x="200.0" y="125.0" width="180.0" height="48.0" fill="#eec4a3" stroke="#D55E00" stroke-width="0.6"><title>Standard design: Inputs: the guidelines&#x27; standard environmental criteria (MEG4 3.2.2: 60 kn from any direction as a 30 s mean at 10 m, with each of its standard current cases: 3 kn at 0 or 180 deg, 2 kn at 10 or 170 deg, 0.75 kn at the heading of greatest beam load). Method: quasi-static. Acceptance: the ship&#x27;s motions and its lines, winches, hooks, fittings (bitts) and fenders against the guideline limits that apply. MEG4 (2018) is current and MEG5 is in preparation; this page does not hold a complete set of those limits (assumed).</title></rect>
 <text x="210.0" y="145.0" class="b">Standard design</text>
 <text x="210.0" y="162.0" class="s">MEG4 and PIANC criteria</text>
 </g>
 <path d="M380 149.0 C400 149.0 395 149.0 415 149.0" fill="none" stroke="#D55E00" stroke-width="2"/>
 <path d="M165 464.0 C185 464.0 180 567.5 200 567.5" fill="none" stroke="#0b4f8a" stroke-width="2.5"/>
 <g id="choose-project" class="intent" data-intent="project">
-<rect x="200.0" y="543.5" width="180.0" height="48.0" fill="#a7bfd3" stroke="#0b4f8a" stroke-width="0.6"><title>Project-specific design: Inputs: the site&#x27;s environment (wind with its directionality, gusts as a spectrum or time series, squalls, current, water levels) and foundation data for dolphins, piles and spuds representative of the design life (assumed). Method: the governing code&#x27;s method for the case: a dynamic analysis where the code requires one (UFC service types III and IV, a permanent offshore mooring, bodies moored close together), a quasi-static check where it allows one (UFC service types I and II). Bodies moored close together: wave interaction from a coupled diffraction analysis with each body&#x27;s damping; wind and current sheltering is credited only from directional aerodynamic data for the configuration (wind tunnel or CFD), never from diffraction. Acceptance: the governing checks of that code and the project&#x27;s criteria.</title></rect>
+<rect x="200.0" y="543.5" width="180.0" height="48.0" fill="#a7bfd3" stroke="#0b4f8a" stroke-width="0.6"><title>Project-specific design: Inputs: the site&#x27;s environment (wind with its directionality, gusts as a spectrum or time series, squalls, current, water levels) and foundation data for dolphins, piles and spuds representative of the design life (assumed). Method: the governing code&#x27;s method for the case: a dynamic analysis where the code requires one (UFC service types III and IV, 3-2.6; a permanent offshore mooring), a quasi-static check where it allows one and the case suits it (UFC service types I and II within UFC Table 3-9 and with no condition of UFC Table 3-10). Bodies moored close together: UFC 3-2.6 asks that specialised tools be considered for multiple or nested ships, and no code read here makes proximity alone require a dynamic analysis; a coupled dynamic multi-body analysis is this study&#x27;s choice, with wave interaction from a coupled diffraction analysis and each body&#x27;s damping. Diffraction gives no sheltering. Wind sheltering is credited only from directional aerodynamic data for the configuration (wind tunnel or CFD). Current sheltering is credited only from direction- and configuration-specific current data or a validated hydrodynamic current model; wind data alone give no current reduction. Acceptance: the governing checks of that code and the project&#x27;s criteria.</title></rect>
 <text x="210.0" y="563.5" class="b">Project-specific design</text>
 <text x="210.0" y="580.5" class="s">site data, the code&#x27;s method</text>
 </g>
@@ -79,7 +79,7 @@
 <text x="905.0" y="202.0" class="s">7.3, p7-152</text>
 </g>
 <g id="choose-pianc" class="leaf" data-leaf="pianc" data-intent="project" tabindex="0" role="button" aria-label="Berth: site wind, multi-body: PIANC WG 153B; API RP 2SK Method 2">
-<title>PIANC WG 153B; API RP 2SK Method 2: Site wind from all directions as a time series or spectrum, dynamic (7.3, p7-152; p7-163; 3.3, p15). Bodies moored close together: wave interaction from a coupled diffraction analysis, with the damping of each body. Wind and current sheltering is credited only from directional aerodynamic data for the configuration (wind tunnel or CFD), never from diffraction. Foundation stiffness of dolphins, piles and spuds from site data. API RP 2SK is a stationkeeping code: its Method 2 at a berth is a modelling choice. The spectrum is not established in PIANC; take it from API RP 2SK or DNV.</title>
+<title>PIANC WG 153B; API RP 2SK Method 2: Site wind from all directions as a time series or spectrum, dynamic (7.3, p7-152; p7-163; 3.3, p15). Bodies moored close together: a coupled dynamic multi-body analysis is this study&#x27;s choice, not a code requirement (UFC 3-2.6: consider specialised tools for nested ships). Wave interaction from a coupled diffraction analysis, with the damping of each body. Diffraction gives no sheltering. Wind sheltering is credited only from directional aerodynamic data for the configuration (wind tunnel or CFD). Current sheltering is credited only from direction- and configuration-specific current data or a validated hydrodynamic current model; wind data alone give no current reduction. Foundation stiffness of dolphins, piles and spuds from site data. API RP 2SK is a stationkeeping code: its Method 2 at a berth is a modelling choice. The spectrum is not established in PIANC; take it from API RP 2SK or DNV.</title>
 <rect x="635" y="216.0" width="230" height="54" fill="#c9e0ec" stroke="#0072B2" stroke-width="1"/>
 <text x="645.0" y="248.0">Berth: site wind, multi-body</text>
 <path d="M865 243.0 H895" stroke="#0072B2" stroke-width="1.5"/>
@@ -89,14 +89,14 @@
 <text x="905.0" y="264.0" class="s">7.3, p7-152; p7-163; 3.3, p15</text>
 </g>
 <g id="choose-ufc" class="leaf" data-leaf="ufc" data-intent="project" tabindex="0" role="button" aria-label="Naval facility, service types I and II: UFC 4-159-03">
-<title>UFC 4-159-03: 30 s mean at 10 m, held steady: quasi-static design (3-2.6, p23; 3-3.1, p28; 3-8.1, p38). Quasi-static tools often suffice for types I and II; passing ships, multiple or nested ships and other likely dynamic cases need specialised tools. UFC ratios to 30 s differ for hurricane and other winds (Figure 3-5).</title>
+<title>UFC 4-159-03: 30 s mean at 10 m, held steady: quasi-static design where suitable (3-2.6, p23; 3-3.1, p28; 3-8.1, p38; Tables 3-9 and 3-10, 2020 edition p27-28). Quasi-static tools often suffice for types I and II. Use the steady check only where the case suits it: the notes of Table 3-9 hold (waves neglected; if waves matter, dynamic analyses are recommended) and no condition of Table 3-10 applies (for example wind above 65 kn for larger vessels, current above 3 kn, forcing within 80 to 120 % of a natural period). For passing ships and multiple or nested ships, specialised tools are to be considered. UFC ratios to 30 s differ for hurricane and other winds (Figure 3-5).</title>
 <rect x="635" y="278.0" width="230" height="54" fill="#c9e0ec" stroke="#0072B2" stroke-width="1"/>
 <text x="645.0" y="310.0">Naval facility, service types I and II</text>
 <path d="M865 305.0 H895" stroke="#0072B2" stroke-width="1.5"/>
 <rect x="895" y="278.0" width="490" height="54" fill="#c9e0ec" stroke="#0072B2" stroke-width="1"/>
 <text x="905.0" y="295.0" class="b">UFC 4-159-03</text>
-<text x="905.0" y="311.0">30 s mean at 10 m, held steady: quasi-static design</text>
-<text x="905.0" y="326.0" class="s">3-2.6, p23; 3-3.1, p28; 3-8.1, p38</text>
+<text x="905.0" y="311.0">30 s mean at 10 m, held steady: quasi-static design where suitable</text>
+<text x="905.0" y="326.0" class="s">3-2.6, p23; 3-3.1, p28; 3-8.1, p38; Tables 3-9 and 3-10, 2020 edition p27-28</text>
 </g>
 <g id="choose-ufc-dynamic" class="leaf" data-leaf="ufc-dynamic" data-intent="project" tabindex="0" role="button" aria-label="Naval facility, service types III and IV: UFC 4-159-03">
 <title>UFC 4-159-03: Site wind for the design storm, dynamic analysis, case by case (3-2.6, p23). Types III and IV are designed case by case with dynamic methods, whatever the ship size. The 30 s duration for ships of about 1000 t and above sets the gust of a quasi-static check, not the method. The dynamic results govern; a steady check is a comparison only.</title>
@@ -185,9 +185,9 @@
 <rect x="475.0" y="866.0" width="450.0" height="64.0" fill="#e3eaf0" stroke="#0b4f8a" stroke-width="0.6"><title>4. Run the other applicable codes on the same storm. A convention gap is stated; a physics gap is analysed.</title></rect>
 <text x="485.0" y="886.0">4. Run the other applicable codes on the same storm. A</text>
 <text x="485.0" y="902.0">convention gap is stated; a physics gap is analysed.</text>
-<rect x="935.0" y="866.0" width="450.0" height="64.0" fill="#e3eaf0" stroke="#0b4f8a" stroke-width="0.6"><title>5. Apply the selected design&#x27;s governing checks: steady where its code is quasi-static, dynamic where it requires a dynamic analysis.</title></rect>
+<rect x="935.0" y="866.0" width="450.0" height="64.0" fill="#e3eaf0" stroke="#0b4f8a" stroke-width="0.6"><title>5. Apply the selected design&#x27;s governing checks: steady where its code allows a quasi-static check and the case suits it, dynamic where the code requires it or the study chooses it.</title></rect>
 <text x="945.0" y="886.0">5. Apply the selected design&#x27;s governing checks: steady where</text>
-<text x="945.0" y="902.0">its code is quasi-static, dynamic where it requires a dynamic</text>
-<text x="945.0" y="918.0">analysis.</text>
+<text x="945.0" y="902.0">its code allows a quasi-static check and the case suits it,</text>
+<text x="945.0" y="918.0">dynamic where the code requires it or the study chooses it.</text>
 <text x="15.0" y="956.0" class="s">A wind-only screen (steady MEG4 wind force against the force of gust records, rigid foundations, no mooring response or multi-body interaction) is neither intent: state which simplifications the design removes.</text>
 </svg>

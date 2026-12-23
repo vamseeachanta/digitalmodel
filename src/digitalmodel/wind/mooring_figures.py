@@ -490,19 +490,23 @@ INTENTS = {
                  "Inputs: the guidelines' standard environmental criteria (MEG4 3.2.2: 60 kn from any direction "
                  "as a 30 s mean at 10 m, with each of its standard current cases: 3 kn at 0 or 180 deg, 2 kn at "
                  "10 or 170 deg, 0.75 kn at the heading of greatest beam load). Method: quasi-static. Acceptance: "
-                 "the ship's motions and its lines, winches, fittings (bitts) and fenders against the guideline "
+                 "the ship's motions and its lines, winches, hooks, fittings (bitts) and fenders against the guideline "
                  "limits that apply. MEG4 (2018) is current and MEG5 is in preparation; this page does not hold a "
                  "complete set of those limits (assumed)."),
     "project": ("Project-specific design", "#0b4f8a", "site data, the code's method",
                 "Inputs: the site's environment (wind with its directionality, gusts as a spectrum or time series, "
                 "squalls, current, water levels) and foundation data for dolphins, piles and spuds representative "
                 "of the design life (assumed). Method: the governing code's method for the case: a dynamic analysis "
-                "where the code requires one (UFC service types III and IV, a permanent offshore mooring, bodies "
-                "moored close together), a quasi-static check where it allows one (UFC service types I and II). "
-                "Bodies moored close together: wave interaction from a coupled diffraction analysis with each "
-                "body's damping; wind and current sheltering is credited only from directional aerodynamic data "
-                "for the configuration (wind tunnel or CFD), never from diffraction. Acceptance: the governing "
-                "checks of that code and the project's criteria."),
+                "where the code requires one (UFC service types III and IV, 3-2.6; a permanent offshore mooring), "
+                "a quasi-static check where it allows one and the case suits it (UFC service types I and II within "
+                "UFC Table 3-9 and with no condition of UFC Table 3-10). Bodies moored close together: UFC 3-2.6 asks "
+                "that specialised tools be considered for multiple or nested ships, and no code read here makes "
+                "proximity alone require a dynamic analysis; a coupled dynamic multi-body analysis is this study's "
+                "choice, with wave interaction from a coupled diffraction analysis and each body's damping. "
+                "Diffraction gives no sheltering. Wind sheltering is credited only from directional aerodynamic data "
+                "for the configuration (wind tunnel or CFD). Current sheltering is credited only from direction- and "
+                "configuration-specific current data or a validated hydrodynamic current model; wind data alone "
+                "give no current reduction. Acceptance: the governing checks of that code and the project's criteria."),
 }
 
 CHOICE_GROUPS = {
@@ -530,15 +534,22 @@ CHOICES = [
      "fender design and supersedes WG 33. The dynamic case belongs to a project-specific design."),
     ("pianc", "berth", "Berth: site wind, multi-body", "PIANC WG 153B; API RP 2SK Method 2",
      "Site wind from all directions as a time series or spectrum, dynamic", "7.3, p7-152; p7-163; 3.3, p15",
-     "Bodies moored close together: wave interaction from a coupled diffraction analysis, with the damping of "
-     "each body. Wind and current sheltering is credited only from directional aerodynamic data for the "
-     "configuration (wind tunnel or CFD), never from diffraction. Foundation stiffness of dolphins, piles and "
+     "Bodies moored close together: a coupled dynamic multi-body analysis is this study's choice, not a code "
+     "requirement (UFC 3-2.6: consider specialised tools for nested ships). Wave interaction from a coupled "
+     "diffraction analysis, with the damping of each body. Diffraction gives no sheltering. Wind sheltering is "
+     "credited only from directional aerodynamic data for the configuration (wind tunnel or CFD). Current "
+     "sheltering is credited only from direction- and configuration-specific current data or a validated "
+     "hydrodynamic current model; wind data alone give no current reduction. Foundation stiffness of dolphins, piles and "
      "spuds from site data. API RP 2SK is a stationkeeping code: its Method 2 at a berth is a modelling "
      "choice. The spectrum is not established in PIANC; take it from API RP 2SK or DNV."),
     ("ufc", "berth", "Naval facility, service types I and II", "UFC 4-159-03",
-     "30 s mean at 10 m, held steady: quasi-static design", "3-2.6, p23; 3-3.1, p28; 3-8.1, p38",
-     "Quasi-static tools often suffice for types I and II; passing ships, multiple or nested ships and other "
-     "likely dynamic cases need specialised tools. UFC ratios to 30 s differ for hurricane and other winds "
+     "30 s mean at 10 m, held steady: quasi-static design where suitable",
+     "3-2.6, p23; 3-3.1, p28; 3-8.1, p38; Tables 3-9 and 3-10, 2020 edition p27-28",
+     "Quasi-static tools often suffice for types I and II. Use the steady check only where the case suits it: "
+     "the notes of Table 3-9 hold (waves neglected; if waves matter, dynamic analyses are recommended) and no "
+     "condition of Table 3-10 applies (for example wind above 65 kn for larger vessels, current above 3 kn, "
+     "forcing within 80 to 120 % of a natural period). For passing ships and multiple or nested ships, "
+     "specialised tools are to be considered. UFC ratios to 30 s differ for hurricane and other winds "
      "(Figure 3-5)."),
     ("ufc-dynamic", "berth", "Naval facility, service types III and IV", "UFC 4-159-03",
      "Site wind for the design storm, dynamic analysis, case by case", "3-2.6, p23",
@@ -569,8 +580,8 @@ CHOICES = [
 
 NEXT_STEPS = ("3. Match the wind to the response: the code's period, gust treatment, coefficients and height rule.",
               "4. Run the other applicable codes on the same storm. A convention gap is stated; a physics gap is analysed.",
-              "5. Apply the selected design's governing checks: steady where its code is quasi-static, dynamic "
-              "where it requires a dynamic analysis.")
+              "5. Apply the selected design's governing checks: steady where its code allows a quasi-static check and "
+              "the case suits it, dynamic where the code requires it or the study chooses it.")
 
 SCREENING_NOTE = ("A wind-only screen (steady MEG4 wind force against the force of gust records, rigid foundations, "
                   "no mooring response or multi-body interaction) is neither intent: state which simplifications "
