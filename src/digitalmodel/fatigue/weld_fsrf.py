@@ -106,10 +106,12 @@ def weld_fatigue_life(
     ``factor`` and ``factor_basis`` are supplied by the caller from a held
     edition of Division 2; ``factor_basis`` names edition, table and page.
     """
-    if not (isinstance(stress_range_mpa, (int, float)) and math.isfinite(stress_range_mpa)
-            and stress_range_mpa > 0):
+    # bool is an int subclass: True would read as 1 MPa or a factor of 1.0.
+    if not (isinstance(stress_range_mpa, (int, float)) and not isinstance(stress_range_mpa, bool)
+            and math.isfinite(stress_range_mpa) and stress_range_mpa > 0):
         raise WeldFactorInputError(f"stress_range_mpa must be positive and finite; got {stress_range_mpa!r}")
-    if not (isinstance(factor, (int, float)) and math.isfinite(factor) and factor >= 1.0):
+    if not (isinstance(factor, (int, float)) and not isinstance(factor, bool)
+            and math.isfinite(factor) and factor >= 1.0):
         raise WeldFactorInputError(f"factor must be finite and at least 1.0; got {factor!r}")
     if not isinstance(factor_basis, str) or factor_basis.strip().lower() in _UNKNOWN:
         raise WeldFactorInputError(

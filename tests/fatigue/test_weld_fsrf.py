@@ -78,6 +78,14 @@ def test_factor_and_basis_and_notch_statement_are_required():
         _life(-5.0, 2.0, notch=False)
 
 
+def test_boolean_stress_or_factor_is_refused():
+    # bool is an int subclass: True read as 1 MPa or as a factor of 1.0.
+    with pytest.raises(WeldFactorInputError, match="stress_range_mpa"):
+        _life(True, 2.0, notch=False)
+    with pytest.raises(WeldFactorInputError, match="factor"):
+        _life(100.0, True, notch=False)
+
+
 def test_unchecked_asme_library_curves_are_refused():
     with pytest.raises(WeldFactorInputError, match="not yet checked"):
         _life(100.0, 2.0, notch=False, curve="ASME-VIII:Ferritic-110:air")
