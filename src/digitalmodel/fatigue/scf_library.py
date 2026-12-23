@@ -271,7 +271,8 @@ def efthymiou_ty_axial(
 
     Fixed ends use F1 on both saddles; pinned ends use F2 for ``alpha < 12``.
     Default ``L=2.5*D`` gives ``alpha=5``. Crowns are never factor-corrected.
-    Pinned: F2 applied to the fixed-end saddle and crown forms. This is the
+    Pinned: the fixed-end saddle forms with F2, and the fixed-end crown forms
+    uncorrected. This is the
     general-fixity set below at ``C = 0.5`` (``C1 = 0``, ``C2 = 0.25``,
     ``C3 = 0.1``), the lower end of the stated range. It is not an upper
     bound: a larger ``C`` raises both crowns, so the brace crown can govern
