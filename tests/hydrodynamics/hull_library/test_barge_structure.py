@@ -623,3 +623,34 @@ def test_weight_check_mean_uses_unrounded_ratios():
     assert summary["mean_ratio"] == 1.201
     assert (summary["mean_error_pct"], summary["rms_error_pct"]) == (-15.7, 18.3)
     assert all(not k.startswith("_") for r in rows for k in r)
+
+
+@pytest.mark.parametrize("dtype, dims, margin", [
+    # Round 8 point 1. 55 x 16 x 3.5 m at T 0.3271484375 m (all exact in float16): exact volume
+    # 880 x 0.3271484375 = 287.890625 m3, 295.087890625 t, against lightship 295.1674732314 t, so cargo is
+    # -0.0795826064 t. float16 arithmetic rounds the volume to 288 m3 (295.2 t, +0.0325267686 t).
+    (np.float16, (55, 16, 3.5, 0.3271484375), -0.0795826064),
+    # 50 x 16 x 3.5 m, float32 draft 0.3265450894832611 m: 261.236071586609 m3 exact, cargo -0.000006560 t;
+    # float32 volume 261.236083984375 m3 gave +0.000006148 t.
+    (np.float32, (50, 16, 3.5, 0.3265451), -6.560e-6),
+])
+def test_loading_rejects_numpy_scalars_like_their_float_form(dtype, dims, margin):
+    x = bs.BargeInput(*map(dtype, dims))
+    est = bs.estimate(x)
+    c = x.cleaned()
+    exact = c.length_m * c.beam_m * c.draft_m * 1.025 - est.lightship_exact_t
+    assert exact == pytest.approx(margin, rel=1e-3)
+    for form in (x, c):
+        with pytest.raises(ValueError, match="exceeds displacement"):
+            bs.loading_condition(form, est)
+    # The returned draft is a plain float (JSON-safe) for the admitted load one step deeper.
+    deeper = bs.BargeInput(*map(dtype, dims[:3]), dtype(dims[3] + 0.01))
+    lc = bs.loading_condition(deeper, est)
+    assert type(lc["draft_m"]) is float and lc["deck_cargo_t"] > 0
+
+
+@pytest.mark.parametrize("draft", [float("nan"), np.float32("nan"), float("inf")])
+def test_loading_rejects_nonfinite_draft(draft):
+    est = bs.estimate(bs.BargeInput(**X40))
+    with pytest.raises(ValueError):
+        bs.loading_condition(bs.BargeInput(40.0, 12.6, 3.5, draft), est)

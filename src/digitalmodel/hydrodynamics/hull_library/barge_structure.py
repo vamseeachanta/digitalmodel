@@ -734,8 +734,11 @@ def loading_condition(inp: BargeInput, est: StructureEstimate, cargo_vcg_above_d
     Lightship VCG is the computed steel centroid (outfit assumed at the same height).
     The deck cargo centroid is ``cargo_vcg_above_deck_m`` above deck (stated input).
     No free-surface correction: all compartments are void. The check and the moments use the
-    unrounded lightship and KG; only the returned values are rounded.
+    unrounded lightship and KG; only the returned values are rounded. The input is cleaned first,
+    as in ``estimate``, so NumPy scalars (float16, float32, int32) give the same volume as their
+    Python float values instead of rounding it in their own precision.
     """
+    inp = inp.cleaned()
     hs = box_hydrostatics_closed_form(inp.length_m, inp.beam_m, inp.draft_m)
     displacement = hs["volume_m3"] * SEAWATER_DENSITY_T_M3
     lightship, steel_kg = est.lightship_exact_t, est.steel_kg_exact_m
