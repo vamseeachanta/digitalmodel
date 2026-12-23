@@ -208,7 +208,7 @@ def test_db30_installed_tension_matches_november_2013_sheet(barge_sheets, pipela
     barge = barge_sheets["DB30"]
     db30 = pipelay_fleet["DB30"]
     assert barge["name"] == db30["vessel_name"]
-    assert barge["operator"] == db30["owner"] == "McDermott"
+    assert "operator" not in barge  # Neutral reference: the operator is not named.
     assert barge["source"]["url"] == db30["field_sources"]["tensioner_capacity_tonnes"]
     assert barge["source"]["date"] == "2013-11"
     assert barge["source"]["row"] == 22
@@ -240,9 +240,9 @@ def test_db30_installed_tension_matches_november_2013_sheet(barge_sheets, pipela
 @pytest.mark.parametrize(
     "name, operator, edition, page, count, unit_tf",
     [
-        # Saipem, Pipelaying system and Pipelay. Exclude squeeze force and A&R.
-        ("Castoro 12", "Saipem", "2023-03", 2, 1, 30),
-        ("Saipem Endeavour", "Saipem", "2025", 2, 2, 130),
+        # Operator sheets, Pipelaying system and Pipelay. Exclude squeeze force and A&R.
+        ("Castoro 12", None, "2023-03", 2, 1, 30),
+        ("PLV-002-REF-C", None, "2025", 2, 2, 130),
         # Allseas, printed page 12, Tension capacity. Exclude anchor winches.
         ("Sandpiper", "Allseas", "2026-02", 12, 2, 75),
     ],
@@ -251,7 +251,7 @@ def test_installed_tension_from_operator_sheet(
     barge_sheets, name, operator, edition, page, count, unit_tf
 ):
     barge = barge_sheets[name]
-    assert barge["operator"] == operator
+    assert barge.get("operator") == operator
     assert barge["source"]["date"] == edition
     assert barge["source"]["page"] == page
     system = barge["pipelay_system"]
@@ -265,18 +265,26 @@ def test_installed_tension_from_operator_sheet(
     assert system["typical_lay_rate"]["max_km_per_day"] is None
 
 
-@pytest.mark.parametrize("name", ["Castoro 12", "Saipem Endeavour"])
-def test_saipem_sheets_match_fleet_operating_limits(barge_sheets, pipelay_fleet, name):
+@pytest.mark.parametrize(
+    "name, fleet_suffix", [("Castoro 12", "Castoro 12"), ("PLV-002-REF-C", "Endeavour")]
+)
+def test_operator_sheets_match_fleet_operating_limits(
+    barge_sheets, pipelay_fleet, name, fleet_suffix
+):
     barge = barge_sheets[name]
-    row = pipelay_fleet[name]
-    assert barge["source"]["url"] == row["source_url"]
+    rows = [row for key, row in pipelay_fleet.items() if key.endswith(fleet_suffix)]
+    assert len(rows) == 1
+    row = rows[0]
+    # Neutral references carry no operator URL. Cite title, edition and page instead.
+    assert "url" not in barge["source"]
+    assert barge["source"]["title"] and barge["source"]["date"] and barge["source"]["page"]
     system = barge["pipelay_system"]
     assert system["tensioner"]["capacity_te"] == row["tensioner_capacity_tonnes"]
     assert system["pipe_capacity"]["max_diameter_in"] == row["max_pipe_diameter_inches"]
     for bound in ("min_m", "max_m"):
         field = f"water_depth_{bound}"
         assert system["water_depth_range"][bound] == row[field]
-        if row[field] is not None:
+        if field in barge.get("field_sources", {}):
             assert barge["field_sources"][field] == row["field_sources"][field]
 
 
@@ -285,7 +293,7 @@ def test_saipem_sheets_match_fleet_operating_limits(barge_sheets, pipelay_fleet,
     [
         # Castoro 12 includes ramps and uses full-load displacement.
         ("Castoro 12", 106, 29.35, 3818.99, None, (None, 40), (1.4, 12)),
-        ("Saipem Endeavour", 146.3, 42, 38199.9, 38, (6, 60), (None, None)),
+        ("PLV-002-REF-C", 146.3, 42, 38199.9, 38, (6, 60), (None, None)),
         ("Sandpiper", 120, 32, None, None, (8, 60), (None, 150)),
     ],
 )
