@@ -53,16 +53,18 @@ def weight_check(references, **overrides):
             raise ValueError(f"reference {ref['name']!r}: lightship_t must be a finite positive number")
         inp = bs.BargeInput(ref["length_m"], ref["beam_m"], ref["depth_m"], ref["draft_m"], **overrides)
         est = bs.estimate(inp)
-        estimate = est.weights_t["lightship"]
+        estimate = est.weights_t["lightship"]  # displayed
+        ratio = float(light) / est.lightship_exact_t  # unrounded; summary uses this
         rows.append({"name": ref["name"], "length_m": ref["length_m"], "beam_m": ref["beam_m"],
                      "depth_m": ref["depth_m"], "published_lightship_t": float(light),
                      "estimated_lightship_t": estimate, "band_low_t": est.weight_band_t[0],
                      "band_high_t": est.weight_band_t[1],
-                     "ratio_published_to_estimate": round(float(light) / estimate, 3),
+                     "ratio_published_to_estimate": round(ratio, 3), "_ratio": ratio,
                      # Unrounded limits: the displayed 359.3 t must not admit 359.29 t above 359.272 t.
                      "within_band": bool(est.weight_band_exact_t[0] <= light <= est.weight_band_exact_t[1]),
                      "type": ref["type"], "source": ref["source"]})
-    ratios = np.array([r["ratio_published_to_estimate"] for r in rows])
+    # Mean, extremes and errors from unrounded ratios; only the outputs are rounded.
+    ratios = np.array([r.pop("_ratio") for r in rows])
     errors = 1 / ratios - 1  # (estimate - published) / published
     summary = {"n": len(rows), "mean_ratio": round(float(ratios.mean()), 3),
                "min_ratio": round(float(ratios.min()), 3), "max_ratio": round(float(ratios.max()), 3),

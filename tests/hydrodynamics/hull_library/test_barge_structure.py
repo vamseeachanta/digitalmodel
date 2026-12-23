@@ -538,9 +538,12 @@ def test_side_follows_deck_thickened_for_the_hull_girder(dims, plates, lightship
     # Round 6. 3-2-2/3.3 compares the sheer strake with the required deck at the same section; the girder
     # steps of 3-2-1/3.1 thicken the one deck thickness, so the one side thickness follows. Round 5 left the
     # side at 12.5 mm (400-L 23/20.5 mm, 3176.19 t; HDB 23.5/21 mm, 3827.68 t). With the side stepping
-    # too, the girder holds one step earlier. 400-L: +7.5 mm on 2 x 121.92 x 7.62 sides and 2 x 30.48 x
-    # 7.62 ends, -0.5 mm on 2 x 121.92 x 30.48 bottom and deck: (13.9354 + 3.4839 - 3.7161) x 7.85
-    # = 107.571 t structural, x 1.134 = 121.99 t, so 3176.19 -> 3298.18 t.
+    # too, the girder holds one step earlier. Unrounded additions (round 7): 400-L +7.5 mm on 2 x 121.92 x
+    # 7.62 sides and 2 x 30.48 x 7.62 ends, -0.5 mm on 2 x 121.92 x 30.48 bottom and deck:
+    # (13.935456 + 3.483864 - 3.7161216) m^3 x 7.85 = 107.57010744 t structural, x 1.134 = 121.98450184 t.
+    # HDB +8 mm sides and ends, -0.5 mm bottom and deck: 116.68621824 t structural, x 1.134 = 132.32217148 t.
+    # Differences of the displayed totals (3298.18 - 3176.19 = 121.99 t; 3960.00 - 3827.68 = 132.32 t) are
+    # subtractions of rounded endpoints only.
     est = bs.estimate(bs.BargeInput(*dims))
     p = est.plates_mm
     assert (p["bottom"], p["deck"], p["side"]) == plates
@@ -563,3 +566,60 @@ def test_side_follows_deck_end_minimum(cast):
 def test_side_is_never_thinner_than_deck(length):
     est = bs.estimate(bs.BargeInput(length, 15.0, 3.5, 2.5))
     assert est.plates_mm["side"] >= est.plates_mm["deck"]
+
+
+@pytest.mark.parametrize("beam, side, bottom_deck, structural", [
+    (30.48, 0.0075, 0.0005, 107.57010744),  # 400-L
+    (36.5, 0.008, 0.0005, 116.68621824),  # HDB
+])
+def test_side_follows_deck_worked_change(beam, side, bottom_deck, structural):
+    # Round 7 point 3: the worked change in the comment above, from unrounded operands.
+    volume = 2 * (121.92 + beam) * 7.62 * side - 2 * 121.92 * beam * bottom_deck
+    assert volume * 7.85 == pytest.approx(structural, abs=1e-8)
+
+
+@pytest.mark.parametrize("cast", [float, np.int32])
+def test_loading_rejects_lightship_above_displacement_before_rounding(cast):
+    # Round 7 point 1. 64 x 15.4 x 0.337 m: displacement 64 x 15.4 x 0.337 x 1.025 = 340.450880 t; unrounded
+    # lightship 300.224290125 x 1.08 x 1.05 = 340.454345 t, so cargo is -0.003465 t. Round 6 subtracted the
+    # displayed 340.45 t, kept +0.00088 t and returned 0.0 t cargo with GM 57.224 m.
+    x = bs.BargeInput(cast(64), 15.4, 3.5, 0.337)
+    est = bs.estimate(x)
+    assert est.lightship_exact_t == pytest.approx(340.454345, abs=1e-6)
+    assert est.weights_t["lightship"] == 340.45
+    with pytest.raises(ValueError, match="exceeds displacement"):
+        bs.loading_condition(x, est)
+    # 0.338 m draft: 341.461120 t displacement admits 1.006775 t of cargo.
+    lc = bs.loading_condition(bs.BargeInput(cast(64), 15.4, 3.5, 0.338), est)
+    assert lc["deck_cargo_t"] == 1.0 and lc["lightship_t"] == 340.45
+
+
+def test_loading_uses_unrounded_lightship_and_kg():
+    # 45 m sweep row: 1729.6875 - 233.536847 = 1496.150653 t of cargo (1496.2); the displayed 233.54 t gave 1496.1.
+    x = bs.BargeInput(45.0, 15.0, 3.5, 2.5)
+    est = bs.estimate(x)
+    lc = bs.loading_condition(x, est)
+    assert lc["deck_cargo_t"] == 1496.2
+    kg = (est.lightship_exact_t * est.steel_kg_exact_m + (1729.6875 - est.lightship_exact_t) * 5.5) / 1729.6875
+    assert lc["kg_m"] == round(kg, 3)
+
+
+@pytest.mark.parametrize("field", ["lightship_exact_t", "steel_kg_exact_m"])
+def test_loading_rejects_missing_unrounded_values(field):
+    import dataclasses
+
+    x = bs.BargeInput(**X40)
+    est = dataclasses.replace(bs.estimate(x), **{field: float("nan")})
+    with pytest.raises(ValueError, match="unrounded"):
+        bs.loading_condition(x, est)
+
+
+def test_weight_check_mean_uses_unrounded_ratios():
+    # Round 7 point 2: mean of full-precision ratios 1.201406179 (1.201); the displayed ratios 1.075, 1.063,
+    # 1.309 and 1.359 average 1.2015, which round 6 published as 1.202. Errors -15.72275 % and RMS 18.29293 %.
+    path = Path(__file__).resolve().parents[3] / "examples/hydrodynamics/barge_sweep/weight_references.json"
+    rows, summary = sw.weight_check(json.loads(path.read_text())["references"])
+    assert [r["ratio_published_to_estimate"] for r in rows] == [1.075, 1.063, 1.309, 1.359]
+    assert summary["mean_ratio"] == 1.201
+    assert (summary["mean_error_pct"], summary["rms_error_pct"]) == (-15.7, 18.3)
+    assert all(not k.startswith("_") for r in rows for k in r)

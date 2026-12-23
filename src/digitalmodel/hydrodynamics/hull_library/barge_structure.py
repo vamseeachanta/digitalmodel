@@ -196,6 +196,8 @@ class StructureEstimate:
     plate_list: list
     warnings: list = field(default_factory=list)
     weight_band_exact_t: tuple = ()  # unrounded band limits; weight_band_t is rounded for display
+    lightship_exact_t: float = math.nan  # unrounded; weights_t["lightship"] is rounded for display
+    steel_kg_exact_m: float = math.nan  # unrounded; steel_kg_above_base_m is rounded for display
     assumptions: dict = field(default_factory=lambda: dict(ASSUMPTIONS))
     rule: str = RULE
 
@@ -629,7 +631,8 @@ def estimate(inp: BargeInput) -> StructureEstimate:
                              members=[asdict(m) for m in members.values()], hull_girder=girder,
                              weights_t=weights, weight_band_t=band, steel_kg_above_base_m=round(kg, 3),
                              part_count=parts, plate_list=plate_list, warnings=warnings,
-                             weight_band_exact_t=band_exact)
+                             weight_band_exact_t=band_exact, lightship_exact_t=lightship,
+                             steel_kg_exact_m=kg)
 
 
 def _web_ring(n_rings, beam, depth, a_bottom, a_deck, a_side, a_lbhd=0.0):
@@ -730,18 +733,21 @@ def loading_condition(inp: BargeInput, est: StructureEstimate, cargo_vcg_above_d
 
     Lightship VCG is the computed steel centroid (outfit assumed at the same height).
     The deck cargo centroid is ``cargo_vcg_above_deck_m`` above deck (stated input).
-    No free-surface correction: all compartments are void.
+    No free-surface correction: all compartments are void. The check and the moments use the
+    unrounded lightship and KG; only the returned values are rounded.
     """
     hs = box_hydrostatics_closed_form(inp.length_m, inp.beam_m, inp.draft_m)
     displacement = hs["volume_m3"] * SEAWATER_DENSITY_T_M3
-    lightship = est.weights_t["lightship"]
+    lightship, steel_kg = est.lightship_exact_t, est.steel_kg_exact_m
+    if not (math.isfinite(lightship) and math.isfinite(steel_kg)):
+        raise ValueError("estimate lacks the unrounded lightship or KG; build it with estimate()")
     cargo = displacement - lightship
     if cargo < 0:
         raise ValueError("Lightship exceeds displacement at the stated draft")
-    kg = (lightship * est.steel_kg_above_base_m
+    kg = (lightship * steel_kg
           + cargo * (inp.depth_m + cargo_vcg_above_deck_m)) / displacement
     km = hs["kb_m"] + hs["bmt_m"]
-    return {"draft_m": inp.draft_m, "displacement_t": round(displacement, 1), "lightship_t": lightship,
+    return {"draft_m": inp.draft_m, "displacement_t": round(displacement, 1), "lightship_t": est.weights_t["lightship"],
             "deck_cargo_t": round(cargo, 1), "cargo_vcg_above_deck_m": cargo_vcg_above_deck_m,
             "kg_m": round(kg, 3), "kb_m": hs["kb_m"], "bmt_m": round(hs["bmt_m"], 3),
             "km_m": round(km, 3), "gm_m": round(km - kg, 3),

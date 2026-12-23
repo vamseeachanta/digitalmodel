@@ -85,6 +85,7 @@
       "longitudinal_spacing_mm": 610.0,
       "n_long_bulkheads": 2
     },
+    "lightship_exact_t": 206.21246453955,
     "members": [
       {
         "area_cm2": 11.06,
@@ -256,6 +257,7 @@
     },
     "rule": "ABS Rules for Building and Classing Steel Barges, 2021",
     "steel_kg_above_base_m": 1.658,
+    "steel_kg_exact_m": 1.658252050523906,
     "warnings": [
       "B/D = 4.29 exceeds the approximately 4 of 3-2-1/1 accepted with longitudinal bulkheads and trusses; a greater ratio is specially considered by ABS."
     ],
@@ -582,7 +584,7 @@
       "band_low_t": 210.2,
       "beam_m": 15.0,
       "bottom_mm": 8.5,
-      "deck_cargo_t": 1496.1,
+      "deck_cargo_t": 1496.2,
       "deck_mm": 8.0,
       "depth_m": 3.5,
       "displacement_t": 1729.7,
@@ -1214,7 +1216,7 @@
     "all_within_band": true,
     "max_ratio": 1.359,
     "mean_error_pct": -15.7,
-    "mean_ratio": 1.202,
+    "mean_ratio": 1.201,
     "min_ratio": 1.063,
     "n": 4,
     "rms_error_pct": 18.3
