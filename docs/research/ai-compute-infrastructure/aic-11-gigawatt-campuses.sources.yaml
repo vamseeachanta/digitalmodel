@@ -1,0 +1,249 @@
+schema_version: 1
+document: docs/research/ai-compute-infrastructure/aic-11-gigawatt-campuses.md
+issue: 5855
+source_of_entries: AIC-11 work package of the AI compute research programme
+checked: '2026-12-22'
+companion_file: aic-11-gigawatt-campuses.records.yaml
+access_note: >-
+  The page-fetch tool could not reach any host from this session; each host
+  failed to resolve. Every value below was taken from a web-search summary of
+  the page at the URL given, not from a read of the page. No entry is marked
+  read. A second reader shall open each page and confirm the value before the
+  pull request leaves draft.
+sources:
+- id: S1
+  citation: Crusoe's Abilene data center officially live, serving Oracle and OpenAI's Stargate. DatacenterDynamics, date not confirmed.
+  url: https://www.datacenterdynamics.com/en/news/crusoes-abilene-data-center-officially-live-serving-oracle-and-openais-stargate/
+  status: located_not_read
+- id: S2
+  citation: Crusoe adds 4.5 GW natural gas to fuel AI, expands Abilene data center to 1.2 GW. Data Center Frontier, date not confirmed.
+  url: https://www.datacenterfrontier.com/hyperscale/article/55276169/crusoe-adds-45-gw-natural-gas-to-fuel-ai-expands-abilene-data-center-to-1-2-gw
+  status: located_not_read
+- id: S3
+  citation: Crusoe secures $11.6bn for OpenAI's Stargate data center in Texas. RCR Wireless News, 22 May 2025.
+  url: https://www.rcrwireless.com/20250522/ai-ml/crusoe-openai-stargate
+  status: located_not_read
+- id: S4
+  citation: An inside look at the Abilene AI data center (blog). Crusoe, April 2026.
+  url: https://www.crusoe.ai/resources/blog/an-inside-look-at-the-abilene-ai-data-center
+  status: located_not_read
+- id: S5
+  citation: Texas data center water use. Texas Tribune, 25 September 2025.
+  url: https://www.texastribune.org/2025/09/25/texas-data-center-water-use/
+  status: located_not_read
+- id: S6
+  citation: 'Frontier data centers directory: OpenAI Stargate Abilene. Epoch AI, 2026.'
+  url: https://epoch.ai/data/ai-data-centers/directory/openai-stargate-abilene
+  status: located_not_read
+- id: S7
+  citation: 'Satellite explorer: OpenAI Stargate Abilene. Epoch AI, updated July 2026.'
+  url: https://epoch.ai/data/data-centers/satellite-explorer/OpenAIStargateAbilene
+  status: located_not_read
+- id: S8
+  citation: 'OpenAI Stargate: where the US sites stand. Epoch AI, 2026.'
+  url: https://epoch.ai/blog/openai-stargate-where-the-us-sites-stand
+  status: located_not_read
+- id: S10
+  citation: 'Frontier data centers directory: Meta Hyperion. Epoch AI, 2026.'
+  url: https://epoch.ai/data/ai-data-centers/directory/meta-hyperion
+  status: located_not_read
+- id: S11
+  citation: Meta announces joint venture with funds managed by Blue Owl Capital to develop Hyperion data center. Meta, 21 October 2025.
+  url: https://about.fb.com/news/2025/10/meta-blue-owl-capital-develop-hyperion-data-center/
+  status: located_not_read
+- id: S12
+  citation: Meta expands Hyperion AI supercluster plans to 5 GW, pushes Louisiana investment past $50 billion. Tom's Hardware, date not confirmed.
+  url: https://www.tomshardware.com/tech-industry/data-centers/meta-expands-colossal-hyperion-ai-supercluster-plans-to-5gw-pushes-louisiana-investment-past-usd50-billion-as-ai-race-accelerates-says-it-plans-to-invest-over-usd1-billion-in-local-infrastructure-improvements
+  status: located_not_read
+- id: S13
+  citation: Entergy Louisiana receives LPSC approval for major infrastructure investments to support Meta's data center. Entergy, August 2025.
+  url: https://www.entergy.com/news/entergy-louisiana-receives-lpsc-approval-for-major-infrastructure-investments-to-support-metas-data-center-and-improve-reliability
+  status: located_not_read
+- id: S14
+  citation: Entergy Louisiana gains regulatory approval for massive Meta power project. Louisiana Illuminator, 20 August 2025.
+  url: https://lailluminator.com/2025/08/20/entergy-meta/
+  status: located_not_read
+- id: S15
+  citation: Louisiana PSC approves 5,278 MW of gas plants for Meta's Hyperion campus. Baxtel, December 2026.
+  url: https://baxtel.com/news/louisiana-psc-approves-5-278mw-of-gas-plants-for-meta-s-hyperion-campus
+  status: located_not_read
+- id: S16
+  citation: In rural Louisiana, Meta's new data center promises growth, but at what cost? Sierra Club, date not confirmed.
+  url: https://sierraclub.org/sierra/rural-louisiana-meta-s-new-data-center-promises-growth-what-cost
+  status: located_not_read
+- id: S17
+  citation: Mark Zuckerberg says Meta is building a 5 GW AI data center. TechCrunch, 14 July 2025.
+  url: https://techcrunch.com/2025/07/14/mark-zuckerberg-says-meta-is-building-a-5gw-ai-data-center
+  status: located_not_read
+- id: S18
+  citation: 'Frontier data centers directory: Meta Prometheus. Epoch AI, 2026.'
+  url: https://epoch.ai/data/ai-data-centers/directory/meta-prometheus
+  status: located_not_read
+- id: S19
+  citation: Onsite gas turbines, reciprocating engines to power Meta data center. Power Engineering, date not confirmed.
+  url: https://www.power-eng.com/gas/onsite-gas-turbines-reciprocating-engines-to-power-meta-data-center/
+  status: located_not_read
+- id: S20
+  citation: Meta builds AI data centers in tents; strategy halves build time. Tech Times, 5 June 2026.
+  url: https://www.techtimes.com/articles/317862/20260605/meta-builds-ai-data-centers-tents-strategy-halves-build-time-amid-145-billion-bet.htm
+  status: located_not_read
+- id: S21
+  citation: Meta putting up tents across the US to house AI servers; structures take three months to build. Tom's Hardware, date not confirmed.
+  url: https://www.tomshardware.com/tech-industry/artificial-intelligence/meta-putting-up-tents-across-the-us-to-house-ai-servers-like-a-scene-out-of-the-movie-mad-max-structures-take-three-months-to-build-and-use-jet-engines-for-power
+  status: located_not_read
+- id: S22
+  citation: 'Colossus data center buildouts: can they ever be duplicated? TechTarget, date not confirmed.'
+  url: https://www.techtarget.com/ai/feature/Colossus-data-center-buildouts-Can-they-ever-be-duplicated
+  status: located_not_read
+- id: S23
+  citation: xAI's Colossus 2, the first gigawatt datacenter. SemiAnalysis, date not confirmed.
+  url: https://newsletter.semianalysis.com/p/xais-colossus-2-first-gigawatt-datacenter
+  status: located_not_read
+- id: S24
+  citation: 'Frontier data centers directory: xAI Colossus 2. Epoch AI, 2026.'
+  url: https://epoch.ai/data/ai-data-centers/directory/colossus-2
+  status: located_not_read
+- id: S25
+  citation: Analyzing xAI MLGW bills. Daily Memphian, date not confirmed.
+  url: https://dailymemphian.com/article/58474/analyzing-xai-mlgw-bills
+  status: located_not_read
+- id: S26
+  citation: Elon Musk's xAI to build wastewater treatment plant for Memphis supercomputer. DatacenterDynamics, date not confirmed.
+  url: https://datacenterdynamics.com/en/news/elon-musk-xai-memphis-supercomputer-wastewater-treatment
+  status: located_not_read
+- id: S27
+  citation: How Memphis became a battleground over Elon Musk's xAI supercomputer. NPR, 11 September 2024.
+  url: https://www.npr.org/2024/09/11/nx-s1-5088134/elon-musk-ai-xai-supercomputer-memphis-pollution
+  status: located_not_read
+- id: S28
+  citation: Made in Wisconsin, the world's most powerful AI datacenter. Microsoft On the Issues, 18 September 2025.
+  url: https://blogs.microsoft.com/on-the-issues/2025/09/18/made-in-wisconsin-the-worlds-most-powerful-ai-datacenter/
+  status: located_not_read
+- id: S29
+  citation: Microsoft completes construction on first datacenter facility in Mount Pleasant, Wisconsin. Microsoft, 23 June 2026.
+  url: https://news.microsoft.com/source/2026/06/23/microsoft-completes-construction-on-first-datacenter-facility-in-mount-pleasant-wisconsin/
+  status: located_not_read
+- id: S30
+  citation: Inside the world's most powerful AI datacenter. Microsoft, 18 September 2025.
+  url: https://blogs.microsoft.com/blog/2025/09/18/inside-the-worlds-most-powerful-ai-datacenter/
+  status: located_not_read
+- id: S31
+  citation: 'Infinite scale: the architecture behind the Azure AI superfactory. Microsoft, 12 November 2025.'
+  url: https://blogs.microsoft.com/blog/2025/11/12/infinite-scale-the-architecture-behind-the-azure-ai-superfactory/
+  status: located_not_read
+- id: S32
+  citation: From Wisconsin to Atlanta, Microsoft connects datacenters to build its first AI superfactory. Microsoft, November 2025.
+  url: https://news.microsoft.com/source/features/ai/from-wisconsin-to-atlanta-microsoft-connects-datacenters-to-build-its-first-ai-superfactory/
+  status: located_not_read
+- id: S33
+  citation: Microsoft announces world's most powerful AI data center, 315-acre site. Tom's Hardware, September 2025.
+  url: https://www.tomshardware.com/tech-industry/artificial-intelligence/microsoft-announces-worlds-most-powerful-ai-data-center-315-acre-site-to-house-hundreds-of-thousands-of-nvidia-gpus-and-enough-fiber-to-circle-the-earth-4-5-times
+  status: located_not_read
+- id: S34
+  citation: 'Frontier data centers directory: Microsoft Fairwater Wisconsin. Epoch AI, 2026.'
+  url: https://epoch.ai/data/ai-data-centers/directory/microsoft-fairwater-wisconsin
+  status: located_not_read
+- id: S35
+  citation: 'Frontier data centers directory: Microsoft Fairwater Atlanta. Epoch AI, 2026.'
+  url: https://epoch.ai/data/ai-data-centers/directory/microsoft-fairwater-atlanta
+  status: located_not_read
+- id: S36
+  citation: Introducing the frontier data centers hub. Epoch AI, November 2025.
+  url: https://epoch.ai/blog/introducing-the-frontier-data-centers-hub/
+  status: located_not_read
+- id: S37
+  citation: AWS Project Rainier, Trainium chips compute cluster. Amazon, date not confirmed.
+  url: https://www.aboutamazon.com/news/aws/aws-project-rainier-ai-trainium-chips-compute-cluster
+  status: located_not_read
+- id: S38
+  citation: AWS opens $11B Project Rainier data center campus built for Anthropic. SiliconANGLE, 29 October 2025.
+  url: https://siliconangle.com/2025/10/29/aws-opens-11b-project-rainier-data-center-campus-built-anthropic/
+  status: located_not_read
+- id: S39
+  citation: AWS activates Project Rainier data center campus. Converge Digest, date not confirmed.
+  url: https://convergedigest.com/aws-activates-project-rainier-data-center-campus/
+  status: located_not_read
+- id: S40
+  citation: 'Frontier data centers directory: Anthropic-Amazon New Carlisle. Epoch AI, 2025-2026.'
+  url: https://epoch.ai/data/ai-data-centers/directory/anthropic-amazon-new-carlisle
+  status: located_not_read
+- id: S41
+  citation: AWS New Carlisle data center campus. Measured AI (newsletter), 2026.
+  url: https://measuredai.substack.com/p/aws-new-carlisle-data-center-campus
+  status: located_not_read
+- id: S42
+  citation: AI datacenter cost breakdown (data insight). Epoch AI, date not confirmed.
+  url: https://epoch.ai/data-insights/ai-datacenter-cost-breakdown
+  status: located_not_read
+- id: S43
+  citation: AI data center rush raises alarm over construction supply chain. Turner & Townsend, date not confirmed.
+  url: https://www.turnerandtownsend.com/en-us/news/ai-data-center-rush-raises-alarm-over-construction-supply-chain/
+  status: located_not_read
+- id: S44
+  citation: Data Centre Trends 2026. Soben, part of Accenture, 2026.
+  url: https://www.accenture.com/content/dam/accenture/final/accenture-com/document-4/Data-Centre-Trends-2026-Soben-Part-of-Accenture.pdf
+  status: located_not_read
+- id: S45
+  citation: Plant Vogtle Unit 4 begins commercial operation. US Energy Information Administration, Today in Energy, date not confirmed.
+  url: https://www.eia.gov/todayinenergy/detail.php?id=61963
+  status: located_not_read
+- id: S46
+  citation: Nuclear plant price doubles to $28.5B as other owners balk. Power Engineering (Associated Press), date not confirmed.
+  url: https://www.power-eng.com/nuclear/nuclear-plant-price-doubles-to-28-5b-as-other-owners-balk/
+  status: located_not_read
+- id: S47
+  citation: Plaquemines LNG ships first cargo (Today in Energy). US Energy Information Administration, date not confirmed.
+  url: https://www.eia.gov/todayinenergy/detail.php?id=64224
+  status: located_not_read
+- id: S48
+  citation: Plaquemines LNG Terminal. Global Energy Monitor wiki.
+  url: https://gem.wiki/Plaquemines_LNG_Terminal
+  status: located_not_read
+- id: S49
+  citation: Venture Global Plaquemines LNG facility cost update. Offshore Technology, date not confirmed.
+  url: https://www.offshore-technology.com/news/venture-global-plaquemines-lng-facility/
+  status: located_not_read
+- id: S50
+  citation: FPSO fleet fills out. Offshore Engineer, March/April 2025, p. 37-38.
+  url: https://magazines.marinelink.com/Magazines/OffshoreEngineer/202503/page/39
+  status: located_not_read
+- id: S52
+  citation: Cost of Wind Energy Review, 2024 edition (NREL/TP-5000-88335). National Renewable Energy Laboratory, 2024.
+  url: https://www.nrel.gov/docs/fy24osti/88335.pdf
+  status: located_not_read
+- id: S53
+  citation: Cost of Wind Energy Review, 2025 edition (NREL/TP-91775). National Renewable Energy Laboratory, 2025.
+  url: https://nrel.gov/docs/fy25osti/91775.pdf
+  status: located_not_read
+- id: S54
+  citation: The world's biggest offshore wind farm is now fully operational, Orsted says. CNBC, 1 September 2022.
+  url: https://www.cnbc.com/amp/2022/09/01/huge-offshore-wind-farm-hornsea-2-is-fully-operational-orsted-says.html
+  status: located_not_read
+- id: S55
+  citation: Flyvbjerg, B. What you should know about megaprojects and why. Project Management Journal 45(2), 2014 (PMI library page and arXiv 1409.0003).
+  url: https://www.pmi.org/learning/library/what-you-should-know-megaprojects-11656
+  status: located_not_read
+- id: S56
+  citation: What Lego can teach us about avoiding energy project boondoggles (reports Flyvbjerg and Gardner, How Big Things Get Done, 2023). Inside Climate News, 2 February 2023.
+  url: https://insideclimatenews.org/news/02022023/inside-clean-energy-lego-building/
+  status: located_not_read
+- id: S57
+  citation: Energy and AI, executive summary. International Energy Agency, April 2025.
+  url: https://www.iea.org/reports/energy-and-ai/executive-summary
+  status: located_not_read
+- id: S58
+  citation: Shehabi, A. et al. 2024 United States Data Center Energy Usage Report (LBNL-2001637). Lawrence Berkeley National Laboratory, December 2024.
+  url: https://eta-publications.lbl.gov/publications/2024-lbnl-data-center-energy-usage-report
+  status: located_not_read
+- id: S59
+  citation: GE Vernova expects to end 2025 with an 80 GW gas turbine backlog that stretches into 2029. Utility Dive, late 2025.
+  url: https://www.utilitydive.com/news/ge-vernova-expects-to-end-2025-with-an-80-gw-gas-turbine-backlog-that-stretches-into-2029/807662/
+  status: located_not_read
+- id: S60
+  citation: US transformer market faces severe supply constraints as lead times extend to four years. pv magazine USA, 11 May 2026.
+  url: https://pv-magazine-usa.com/2026/05/11/u-s-transformer-market-faces-severe-supply-constraints-as-lead-times-extend-to-four-years/
+  status: located_not_read
+- id: S61
+  citation: Meta's Louisiana AI data center could cost over $250B. eWeek, date not confirmed.
+  url: https://www.eweek.com/news/meta-louisiana-ai-data-center-cost-250-billion/
+  status: located_not_read
