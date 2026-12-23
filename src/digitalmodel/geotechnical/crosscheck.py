@@ -296,7 +296,31 @@ def _head_result(out: dict[str, Any], top: float) -> LateralHeadResult:
 # Matched cases (#5773): API sand and API clay p-y springs, a sand pile, PISA
 # ---------------------------------------------------------------------------
 
+def _paired_curve(out: dict[str, Any], length: int) -> tuple[list[float], list[float]]:
+    """``y_m`` and ``p_kn_m`` from a worker curve reply, checked before any comparison.
+
+    Both columns must be present, hold ``length`` finite real numbers each, and
+    so pair one to one. A short, uneven, missing or NaN column raises
+    ``RuntimeError``; otherwise a comparison over ``zip`` could pass while
+    checking fewer points than requested (#5773 review round 2).
+    """
+    columns = []
+    for key in ("y_m", "p_kn_m"):
+        values = out.get(key)
+        if not isinstance(values, list) or len(values) != length:
+            got = len(values) if isinstance(values, list) else type(values).__name__
+            raise RuntimeError(f"openpile curve {key} must hold {length} points, got {got}")
+        if not all(isinstance(v, numbers.Real) and not isinstance(v, bool) and math.isfinite(v)
+                   for v in values):
+            raise RuntimeError(f"openpile curve {key} holds a value that is not a finite number")
+        columns.append([float(v) for v in values])
+    return columns[0], columns[1]
+
+
 API_SAND_K0 = 0.4  # openpile 1.0.3 api_sand: fixed b = 0.4 in C1 and C3 (Reese et al. 1974 K0)
+API_SAND_POINTS = 20  # points requested from py_curves.api_sand (its standalone default)
+API_CLAY_POINTS = 8  # api_clay static: y/y50 = 0, 0.1, 0.3, 1, 3, 8 and the plateau
+PISA_POINTS = 20  # points requested from py_curves.cowden_clay / dunkirk_sand
 
 
 def api_sand_curve_difference(
@@ -317,13 +341,15 @@ def api_sand_curve_difference(
     k = _positive("subgrade_modulus_kn_m3", subgrade_modulus_kn_m3)
     c1, c2, c3 = reese_sand_coefficients(friction_angle_deg, API_SAND_K0)
     out = run_gpl_worker("api_sand_py", {"sig": gamma * depth, "X": depth, "phi": friction_angle_deg,
-                                         "D": d, "k": k, "kind": "cyclic" if cyclic else "static"})
+                                         "D": d, "k": k, "kind": "cyclic" if cyclic else "static",
+                                         "output_length": API_SAND_POINTS})
+    y_m, p_kn_m = _paired_curve(out, API_SAND_POINTS)
     point = SandPoint(depth, d, gamma * 1000, c1, c2, c3, k * 1000)
-    ours = [sand_resistance_n_per_m(point, y, cyclic=cyclic) / 1000 for y in out["y_m"]]
+    ours = [sand_resistance_n_per_m(point, y, cyclic=cyclic) / 1000 for y in y_m]
     a = 0.9 if cyclic else max(3 - 0.8 * depth / d, 0.9)
     pu = min((c1 * depth + c2 * d) * gamma * depth, c3 * d * gamma * depth)
-    worst = max(abs(o - p) for o, p in zip(ours, out["p_kn_m"])) / (a * pu)
-    return {"y_m": out["y_m"], "openpile_kn_m": out["p_kn_m"], "ours_kn_m": ours,
+    worst = max(abs(o - p) for o, p in zip(ours, p_kn_m)) / (a * pu)
+    return {"y_m": y_m, "openpile_kn_m": p_kn_m, "ours_kn_m": ours,
             "a_pu_kn_m": a * pu, "max_relative": worst}
 
 
@@ -342,9 +368,10 @@ def api_clay_curve_points(
     gamma = _positive("effective_unit_weight_kn_m3", effective_unit_weight_kn_m3)
     depth, d = _positive("depth_m", depth_m), _positive("diameter_m", diameter_m)
     out = run_gpl_worker("api_clay_py", {"sig": gamma * depth, "X": depth, "Su": su_kpa,
-                                         "eps50": eps50, "D": d, "J": j, "output_length": 8})
+                                         "eps50": eps50, "D": d, "J": j, "output_length": API_CLAY_POINTS})
+    y_m, p_kn_m = _paired_curve(out, API_CLAY_POINTS)
     y50 = 2.5 * eps50 * d
-    points = [(y, p) for y, p in zip(out["y_m"], out["p_kn_m"]) if y <= 8 * y50 * (1 + 1e-6)]
+    points = [(y, p) for y, p in zip(y_m, p_kn_m) if y <= 8 * y50 * (1 + 1e-6)]
     ours = soft_clay_py(SoftClay(su_kpa, gamma, eps50, j), depth_m=depth, diameter_m=d,
                         displacements_m=[y for y, _ in points])
     pu = ours.ultimate_kn_m
@@ -353,20 +380,20 @@ def api_clay_curve_points(
     return {"y_over_y50": ratios, "openpile_p_over_pu": [p / pu for _, p in points],
             "matlock_p_over_pu": [p / pu for p in ours.curve.resistances],
             "api_table_p_over_pu": [table.get(round(r, 3)) for r in ratios],
-            "pu_ours_kn_m": pu, "pu_openpile_kn_m": max(out["p_kn_m"])}
+            "pu_ours_kn_m": pu, "pu_openpile_kn_m": max(p_kn_m)}
 
 
 def openpile_pisa_curve(model: str, **args: float) -> tuple[list[float], list[float]]:
     """openpile PISA p-y curve: ``model`` is ``"cowden_clay"`` (X, Su, G0, D) or
-    ``"dunkirk_sand"`` (sig, X, Dr, G0, D, L). Returns (y m, p kN/m).
+    ``"dunkirk_sand"`` (sig, X, Dr, G0, D, L). Returns (y m, p kN/m), ``PISA_POINTS`` finite pairs (else ``RuntimeError``).
 
     Not implemented in digitalmodel; this returns openpile's curve for a check
     against the published conic form (Byrne et al. 2020; Burd et al. 2020).
     """
     if model not in ("cowden_clay", "dunkirk_sand"):
         raise ValueError("model must be 'cowden_clay' or 'dunkirk_sand'")
-    out = run_gpl_worker("pisa_py", {"model": model, **args})
-    return out["y_m"], out["p_kn_m"]
+    out = run_gpl_worker("pisa_py", {"model": model, "output_length": PISA_POINTS, **args})
+    return _paired_curve(out, PISA_POINTS)
 
 
 def openpile_sand_head(case: MonopileScourCase, lateral_load_kn: float, *, wall_m: float, coarseness: float = 0.5,
@@ -393,10 +420,18 @@ def openpile_sand_springs(case: MonopileScourCase, *, wall_m: float, coarseness:
     the 20 that ``py_curves.api_sand`` returns when called on its own. Returns
     ``points`` (the count), ``depth_m`` and ``first_chord_over_kz``: the
     secant p1/y1 of the first spring segment divided by k z at each element
-    bottom below the mudline. With n points the backbone is sampled at
-    y = 0 .. 4 A pu/(k z), so this ratio is tanh(4/(n-1))/(4/(n-1)).
+    bottom below the mudline; the worker refuses a failed spring there. With
+    n points the backbone is sampled at y = 0 .. 4 A pu/(k z), so this ratio
+    is tanh(4/(n-1))/(4/(n-1)).
     """
-    return run_gpl_worker("openpile_sand_springs", _sand_model_args(case, wall_m, coarseness, "EulerBernoulli"))
+    out = run_gpl_worker("openpile_sand_springs", _sand_model_args(case, wall_m, coarseness, "EulerBernoulli"))
+    depth, ratio = out.get("depth_m"), out.get("first_chord_over_kz")
+    if not isinstance(depth, list) or not isinstance(ratio, list) or not depth or len(depth) != len(ratio) \
+            or not all(isinstance(v, numbers.Real) and not isinstance(v, bool) and math.isfinite(v)
+                       for v in [*depth, *ratio]):
+        raise RuntimeError("openpile springs reply needs equal, non-empty, finite depth_m and "
+                           "first_chord_over_kz columns")
+    return out
 
 
 def _sand_model_args(case: MonopileScourCase, wall_m: float, coarseness: float,

@@ -106,6 +106,7 @@ def test_api_sand_springs_match_openpile(gpl, friction_angle_deg, depth_m, cycli
         friction_angle_deg=friction_angle_deg, effective_unit_weight_kn_m3=10.0, depth_m=depth_m,
         diameter_m=3.0, subgrade_modulus_kn_m3=33_930.892, cyclic=cyclic)
     # openpile returns p in float32: about 1e-7 relative.
+    assert len(out["y_m"]) == len(out["openpile_kn_m"]) == len(out["ours_kn_m"]) == 20
     assert out["max_relative"] < 1e-6
     assert max(out["openpile_kn_m"]) == pytest.approx(out["a_pu_kn_m"] * math.tanh(4), rel=1e-5)
     if (friction_angle_deg, depth_m) == (35.0, 6.0):
@@ -118,6 +119,7 @@ def test_api_sand_cyclic_springs_match_openpile(gpl):
     out = crosscheck.api_sand_curve_difference(
         friction_angle_deg=35.0, effective_unit_weight_kn_m3=10.0, depth_m=6.0, diameter_m=3.0,
         subgrade_modulus_kn_m3=16_000.0, cyclic=True)
+    assert len(out["y_m"]) == len(out["openpile_kn_m"]) == 20
     assert out["max_relative"] < 1e-6
 
 
@@ -206,7 +208,8 @@ def test_openpile_model_builds_15_point_sand_springs(gpl):
     # = 0.973649 of k z, not tanh(4/19)/(4/19) = 0.985484.
     out = crosscheck.openpile_sand_springs(SHEN_D3, wall_m=0.04)
     assert out["points"] == 15
-    assert len(out["depth_m"]) > 10 and max(out["depth_m"]) == pytest.approx(24.0)
+    # Every 0.5 m element bottom below the mudline, 0.5 to 24 m: 48 nodes, none skipped.
+    assert out["depth_m"] == pytest.approx([0.5 * i for i in range(1, 49)], abs=1e-9)
     expected = math.tanh(4 / 14) / (4 / 14)
     assert expected == pytest.approx(0.973649, abs=1e-6)
     assert out["first_chord_over_kz"] == pytest.approx([expected] * len(out["depth_m"]), rel=1e-5)
@@ -386,6 +389,7 @@ def test_openpile_cowden_clay_matches_published_conic(gpl, depth_m):
     su, g0, d = 100.0, 50_000.0, 8.0
     y, p = crosscheck.openpile_pisa_curve("cowden_clay", X=depth_m, Su=su, G0=g0, D=d)
     x_u, n, k, y_u = cowden_py_parameters(depth_m, d)
+    assert len(y) == len(p) == 20
     for yi, pi in zip(y, p):
         x_bar = yi * g0 / (su * d)
         assert pi / (su * d) == pytest.approx(conic(x_bar, x_u, n, k, y_u), rel=1e-4, abs=1e-6)
@@ -395,3 +399,142 @@ def test_openpile_cowden_clay_matches_published_conic(gpl, depth_m):
 def test_pisa_curve_rejects_unknown_model():
     with pytest.raises(ValueError):
         crosscheck.openpile_pisa_curve("api_clay", X=1.0)
+
+
+# --- Malformed worker replies (#5773 review round 2) ----------------------------
+
+SAND_ARGS = dict(friction_angle_deg=35.0, effective_unit_weight_kn_m3=10.0, depth_m=6.0, diameter_m=3.0)
+
+
+def _curve(n, y_scale=0.01, p_scale=100.0):
+    return {"y_m": [y_scale * i for i in range(n)], "p_kn_m": [p_scale * i for i in range(n)]}
+
+
+MALFORMED_CURVES = {
+    # The second reader's three replies: an origin pair plus an unpaired peak,
+    # an origin only, and a force with no displacement.
+    "unpaired_peak": {"y_m": [0.0], "p_kn_m": [0.0, 2357.1574758916204]},
+    "origin_only": {"y_m": [0.0], "p_kn_m": [0.0]},
+    "no_displacement": {"y_m": [], "p_kn_m": [3691.226448587819]},
+    "missing_p": {"y_m": [0.01 * i for i in range(20)]},
+    "missing_y": {"p_kn_m": [100.0 * i for i in range(20)]},
+    "p_not_list": {"y_m": [0.01 * i for i in range(20)], "p_kn_m": 5.0},
+    "short_both": _curve(19),
+    "long_both": _curve(21),
+    "nan_p": {**_curve(20), "p_kn_m": [math.nan] + _curve(20)["p_kn_m"][1:]},
+    "inf_y": {**_curve(20), "y_m": _curve(20)["y_m"][:-1] + [math.inf]},
+    "null_y": {**_curve(20), "y_m": [None] + _curve(20)["y_m"][1:]},
+    "bool_p": {**_curve(20), "p_kn_m": [True] + _curve(20)["p_kn_m"][1:]},
+}
+
+
+@pytest.mark.parametrize("reply", MALFORMED_CURVES.values(), ids=MALFORMED_CURVES.keys())
+def test_api_sand_curve_refuses_malformed_reply(tmp_path, monkeypatch, reply):
+    _fake_worker(tmp_path, monkeypatch, {"ok": True, "result": reply})
+    for k, cyclic in ((33_930.892, False), (16_000.0, True)):
+        with pytest.raises(RuntimeError, match="openpile curve"):
+            crosscheck.api_sand_curve_difference(**SAND_ARGS, subgrade_modulus_kn_m3=k, cyclic=cyclic)
+
+
+@pytest.mark.parametrize("reply", MALFORMED_CURVES.values(), ids=MALFORMED_CURVES.keys())
+def test_pisa_curve_refuses_malformed_reply(tmp_path, monkeypatch, reply):
+    _fake_worker(tmp_path, monkeypatch, {"ok": True, "result": reply})
+    with pytest.raises(RuntimeError, match="openpile curve"):
+        crosscheck.openpile_pisa_curve("cowden_clay", X=4.0, Su=100.0, G0=50_000.0, D=8.0)
+
+
+CLAY_ARGS = dict(su_kpa=60.0, effective_unit_weight_kn_m3=8.0, depth_m=5.0, diameter_m=8.0, eps50=0.01)
+
+
+@pytest.mark.parametrize("reply", [
+    {"y_m": [0.0], "p_kn_m": [0.0, 1000.0]}, {"y_m": [], "p_kn_m": []}, _curve(7), _curve(9),
+    {**_curve(8), "p_kn_m": [0.0, math.nan] + [1.0] * 6}, {"y_m": [0.0] * 8},
+], ids=["unpaired", "empty", "short", "long", "nan", "missing_p"])
+def test_api_clay_curve_refuses_malformed_reply(tmp_path, monkeypatch, reply):
+    _fake_worker(tmp_path, monkeypatch, {"ok": True, "result": reply})
+    with pytest.raises(RuntimeError, match="openpile curve"):
+        crosscheck.api_clay_curve_points(**CLAY_ARGS)
+
+
+def test_curve_requests_name_the_point_count(tmp_path, monkeypatch):
+    log = _fake_worker(tmp_path, monkeypatch, {"ok": True, "result": _curve(20)})
+    out = crosscheck.api_sand_curve_difference(**SAND_ARGS, subgrade_modulus_kn_m3=16_000.0)
+    assert json.loads(log.read_text())["args"]["output_length"] == 20 and len(out["ours_kn_m"]) == 20
+    y, p = crosscheck.openpile_pisa_curve("cowden_clay", X=4.0, Su=100.0, G0=50_000.0, D=8.0)
+    assert json.loads(log.read_text())["args"]["output_length"] == 20 and len(y) == len(p) == 20
+    y50 = 2.5 * 0.01 * 8.0
+    reply = {"y_m": [r * y50 for r in (0, 0.1, 0.3, 1, 3, 8, 9, 10)], "p_kn_m": [float(i) for i in range(8)]}
+    _fake_worker(tmp_path, monkeypatch, {"ok": True, "result": reply})
+    out = crosscheck.api_clay_curve_points(**CLAY_ARGS)
+    assert json.loads(log.read_text())["args"]["output_length"] == 8
+    assert out["y_over_y50"] == pytest.approx([0, 0.1, 0.3, 1, 3, 8])
+
+
+@pytest.mark.parametrize("reply", [
+    {"points": 15, "depth_m": [], "first_chord_over_kz": []},
+    {"points": 15, "depth_m": [0.5, 1.0], "first_chord_over_kz": [0.97]},
+    {"points": 15, "depth_m": [0.5], "first_chord_over_kz": [math.nan]},
+    {"points": 15, "first_chord_over_kz": [0.97]},
+], ids=["empty", "uneven", "nan", "missing_depth"])
+def test_openpile_sand_springs_refuses_malformed_reply(tmp_path, monkeypatch, reply):
+    _fake_worker(tmp_path, monkeypatch, {"ok": True, "result": reply})
+    with pytest.raises(RuntimeError, match="springs"):
+        crosscheck.openpile_sand_springs(SHEN_D3, wall_m=0.04)
+
+
+def _worker_module():
+    import importlib.util
+    from pathlib import Path
+
+    spec = importlib.util.spec_from_file_location("geotech_gpl_worker", Path(crosscheck.GPL_WORKER))
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)  # the worker imports openpile only inside its operations
+    return module
+
+
+def _synthetic_springs(np):
+    """openpile's layout for SHEN_D3 at 0.5 m: 6 element bottoms at or above the
+    mudline (zg 2.5 .. 0, no spring), 48 below (zg -0.5 .. -24), 15 points,
+    y1 = 0.001 m and p1 = y1 k z tanh(4/14)/(4/14)."""
+    k, ratio = 33_930.892, math.tanh(4 / 14) / (4 / 14)
+    zg = np.array([2.5 - 0.5 * i for i in range(54)])
+    springs = np.zeros((54, 2, 2, 15), dtype=np.float32)
+    for i, z in enumerate(zg):
+        if z < 0:
+            springs[i, 1, 1, 1] = 0.001
+            springs[i, 1, 0, 1] = 0.001 * k * -z * ratio
+    return springs, zg, k, ratio
+
+
+def test_worker_first_chord_ratios_cover_every_node():
+    np = pytest.importorskip("numpy")
+    springs, zg, k, ratio = _synthetic_springs(np)
+    depth, chord = _worker_module().first_chord_ratios(springs, zg, np.float32(k))
+    assert depth == pytest.approx([0.5 * i for i in range(1, 49)], abs=1e-9)
+    assert chord == pytest.approx([ratio] * 48, rel=1e-6)
+
+
+@pytest.mark.parametrize("bad_y1", [0.0, -0.001, math.nan, math.inf])
+def test_worker_first_chord_ratios_refuse_failed_spring(bad_y1):
+    # The second reader's repro: the spring at 3 m below the mudline set to 0 or NaN.
+    np = pytest.importorskip("numpy")
+    springs, zg, k, _ = _synthetic_springs(np)
+    at_3m = int(np.where(zg == -3.0)[0][0])
+    springs[at_3m, 1, 1, 1] = bad_y1
+    with pytest.raises(ValueError, match="3.0 m"):
+        _worker_module().first_chord_ratios(springs, zg, k)
+    springs, zg, k, _ = _synthetic_springs(np)
+    springs[at_3m, 1, 0, 1] = math.nan
+    with pytest.raises(ValueError, match="3.0 m"):
+        _worker_module().first_chord_ratios(springs, zg, k)
+
+
+def test_worker_first_chord_ratios_refuse_uneven_or_nan_depths():
+    np = pytest.importorskip("numpy")
+    springs, zg, k, _ = _synthetic_springs(np)
+    with pytest.raises(ValueError, match="element depths"):
+        _worker_module().first_chord_ratios(springs, zg[:-1], k)
+    zg = zg.copy()
+    zg[10] = np.nan
+    with pytest.raises(ValueError, match="not finite"):
+        _worker_module().first_chord_ratios(springs, zg, k)

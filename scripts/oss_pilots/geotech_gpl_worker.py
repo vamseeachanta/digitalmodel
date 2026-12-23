@@ -158,24 +158,45 @@ def _openpile_sand_model(a: dict):
                  element_type=a.get("element_type", "Timoshenko"))
 
 
+def first_chord_ratios(springs, zg_bottom, k: float) -> tuple[list[float], list[float]]:
+    """Depth and first chord p1/y1 / (k z) at every element bottom below the mudline.
+
+    ``springs`` has openpile 1.0.3's ``_py_springs`` shape (elements, 2 element
+    ends, 2 = (p, y), points); ``zg_bottom`` is the ground-relative bottom
+    elevation of each element (negative below the mudline). A node below the
+    mudline whose first spring point is not finite or has y1 <= 0 raises
+    ``ValueError``: it is a failed spring, not a node to skip.
+    """
+    if len(zg_bottom) != len(springs):
+        raise ValueError(f"{len(springs)} spring elements but {len(zg_bottom)} element depths")
+    depth_m, ratio = [], []
+    for i, zg in enumerate(zg_bottom):
+        zg = float(zg)
+        if not math.isfinite(zg):
+            raise ValueError(f"element {i}: depth {zg} is not finite")
+        if zg >= 0:  # at or above the mudline: no soil spring
+            continue
+        z = -zg
+        p1, y1 = float(springs[i][1][0][1]), float(springs[i][1][1][1])
+        if not (math.isfinite(p1) and math.isfinite(y1) and y1 > 0):
+            raise ValueError(f"spring at {z} m below the mudline has p1={p1}, y1={y1}")
+        depth_m.append(z)
+        ratio.append(p1 / y1 / (k * z))
+    return depth_m, ratio
+
+
 def openpile_sand_springs(a: dict) -> dict:
     """The p-y springs the ``Model`` itself builds (not ``api_sand``'s default length).
 
     openpile 1.0.3 ``Model`` stores them in ``_py_springs`` with shape
     (elements, 2 element ends, 2 = (p, y), points). Returns the point count and,
-    at each element bottom below the mudline, the depth and the first chord
-    p1/y1 divided by k z.
+    at every element bottom below the mudline, the depth and the first chord
+    p1/y1 divided by k z (``first_chord_ratios``).
     """
     model = _openpile_sand_model(a)
     springs = model._py_springs
-    depths = model.soil_properties["zg_bottom [m]"].abs().to_numpy()
-    k = a["k_kn_m3"]
-    depth_m, ratio = [], []
-    for i, z in enumerate(depths):
-        p1, y1 = float(springs[i, 1, 0, 1]), float(springs[i, 1, 1, 1])
-        if z > 0 and y1 > 0:
-            depth_m.append(float(z))
-            ratio.append(p1 / y1 / (k * float(z)))
+    zg_bottom = model.soil_properties["zg_bottom [m]"].to_numpy()
+    depth_m, ratio = first_chord_ratios(springs, zg_bottom, a["k_kn_m3"])
     return {"points": int(springs.shape[-1]), "depth_m": depth_m, "first_chord_over_kz": ratio}
 
 
