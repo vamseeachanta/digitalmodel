@@ -132,9 +132,12 @@ class SpectralAnalyzer:
             spectrum_df.attrs['nyquist_coefficient'] = fft[n // 2]
             spectrum_df.attrs['nyquist_frequency'] = fs / 2
         
-        # Normalize power (one-sided spectrum)
-        spectrum_df['power'] *= 2 / n
-        spectrum_df['magnitude'] *= 2 / n
+        # Normalize (one-sided): bins with a negative twin get 2/N; the DC
+        # bin has none and gets 1/N, so it equals the record mean.
+        scale = np.full(len(spectrum_df), 2 / n)
+        scale[0] = 1 / n
+        spectrum_df['power'] *= scale
+        spectrum_df['magnitude'] *= scale
         
         logger.info(f"Computed FFT spectrum with {len(spectrum_df)} frequency bins")
         
@@ -303,9 +306,11 @@ class SpectralAnalyzer:
             'magnitude': np.sqrt(accumulated_spectrum[positive_freq_idx])
         })
         
-        # Normalize
-        spectrum_df['power'] *= 2 / window_size
-        spectrum_df['magnitude'] *= 2 / window_size
+        # Normalize (one-sided): DC is not doubled, as in _compute_fft.
+        scale = np.full(len(spectrum_df), 2 / window_size)
+        scale[0] = 1 / window_size
+        spectrum_df['power'] *= scale
+        spectrum_df['magnitude'] *= scale
         
         logger.info(f"Computed window-averaged FFT with {num_windows} windows")
         
