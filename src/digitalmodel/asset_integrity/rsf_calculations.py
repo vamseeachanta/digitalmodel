@@ -16,6 +16,8 @@ from numbers import Integral
 from pathlib import Path
 from typing import Literal
 
+import numpy as np
+
 from digitalmodel.common.limits import within_limit
 
 # API 579-1 Table 4-4: default RSF_allowable for Level 1/2
@@ -93,9 +95,13 @@ def check_ffs_level1(
     """Level 1 FFS acceptability check per API 579-1 Part 4.
 
     Combines RSF check with MAWP re-rating for pipe/vessel under internal pressure.
-    MAWP = (2 * SMYS * F * E * t_measured) / OD, the design-code relation of
-    49 CFR 192.105 (temperature factor T = 1). Without F the result is the
-    pressure that takes the hoop stress to SMYS, not an allowable pressure
+    MAWP = (2 * SMYS * F * E * t_measured) / OD is a screening pressure
+    adapted from the steel-pipe design pressure of 49 CFR 192.105(a),
+    P = (2 S t / D) x F x E x T with T = 1. That rule uses nominal wall; this
+    helper substitutes the measured wall. It is not a code MAWP for corroded
+    pipe or vessels: for covered transmission lines 49 CFR 192.485(c) points
+    to the remaining-strength methods of 192.712(b). Without F and with
+    E = 1 the result is the pressure that takes the hoop stress to SMYS
     (issue #6032).
 
     Args:
@@ -108,7 +114,9 @@ def check_ffs_level1(
         weld_efficiency: Weld joint efficiency (1.0 for seamless).
         design_factor: Required keyword, no default. Design (location class)
             factor F of the original design code, in (0, 1]; for example
-            49 CFR 192.111 gives 0.72 / 0.60 / 0.50 / 0.40 for class 1-4.
+            49 CFR 192.111(a) gives 0.72 / 0.60 / 0.50 / 0.40 for class 1-4,
+            subject to 192.111(b)-(d). Booleans, NumPy ones included, are
+            rejected.
 
     Returns:
         dict with acceptable, rsf, mawp_psi, mawp_reduced,
@@ -166,7 +174,8 @@ def check_ffs_level1(
 
 
 def _is_finite(value: object) -> bool:
-    if isinstance(value, bool):
+    # Booleans are not numbers here: True would pass as 1.0 (#6032, NumPy too).
+    if isinstance(value, (bool, np.bool_)):
         return False
     try:
         return math.isfinite(value)

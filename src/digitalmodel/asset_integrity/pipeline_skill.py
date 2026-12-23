@@ -232,7 +232,8 @@ def _ffs_assessment(
 
     # Reduced MAWP in MPa. check_ffs_level1 applies the same design factor as
     # the step-1 allowable stress (issues #5434 and #6032); 323.9 x 12.7 mm
-    # X65 with 5 mm corrosion reports 15.404 MPa, not 21.395 MPa.
+    # X65 with 5 mm corrosion: 2 x 450 x 7.7 / 323.9 = 21.3955 MPa unfactored,
+    # x 0.72 = 15.4048, reported as 15.405 MPa (F applied once).
     mawp_mpa = Q_(result["mawp_psi"], "psi").to("MPa").magnitude
 
     # Determine FFS verdict
