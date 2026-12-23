@@ -47,7 +47,7 @@ viz_templates = VisualizationTemplates()
 
 
 def _finite_sample(index, value):
-    """Sample ``index`` of a trace as a finite Python float, else raise.
+    """Sample ``index`` of a trace as an exact Python int or a finite float, else raise.
 
     rainflow 3.2.0 finds a reversal from the sign of the product of successive
     differences. With NumPy fixed-width integers that product wraps (int16:
@@ -55,8 +55,13 @@ def _finite_sample(index, value):
     and the trace gives no cycle. A NaN compares false and loses its reversal
     the same way, so a missing reading would count as zero damage (#5957
     round 3). Booleans and text are not stresses.
+
+    Integers stay exact Python ints: as floats, 2**53 and 2**53 + 1 are equal
+    and their cycles vanish (#5957 round 4). Complex is refused before any
+    conversion: NumPy's float() of a complex scalar only warns and keeps the
+    real part, even when the imaginary part is NaN (#5957 round 4).
     """
-    if isinstance(value, (bool, np.bool_, str, bytes)):
+    if isinstance(value, (bool, np.bool_, str, bytes)) or np.iscomplexobj(value):
         raise TypeError(f"time series sample {index} is not a number: {value!r}")
     try:
         sample = float(value)
@@ -66,7 +71,27 @@ def _finite_sample(index, value):
         raise TypeError(f"time series sample {index} is not a number: {value!r}") from error
     if not math.isfinite(sample):
         raise ValueError(f"time series sample {index} is not finite: {value!r}")
+    if isinstance(value, (int, np.integer)):
+        return int(value)
     return sample
+
+
+def _exact_trace(time_series):
+    """The trace as finite samples whose differences are exact or floats.
+
+    A trace of integers stays integral. In a trace that mixes integers and
+    floats, each integer is compared with a float; one that has no exact float
+    (beyond 2**53) is refused rather than rounded (#5957 round 4).
+    """
+    series = [_finite_sample(i, x) for i, x in enumerate(time_series)]
+    if any(isinstance(x, float) for x in series):
+        for i, x in enumerate(series):
+            if isinstance(x, int) and float(x) != x:
+                raise ValueError(
+                    f"time series sample {i} ({x}) has no exact float; "
+                    "give the whole trace as integers or as floats"
+                )
+    return series
 
 
 class TimeSeriesComponents:
@@ -677,8 +702,9 @@ class TimeSeriesComponents:
         df_columns = ["range", "mean", "count", "i_start", "i_end"]
         # Materialize once: an iterator would be used up by rainflow, leaving
         # nothing for the two-point check below (#5957 round 2). Each sample
-        # becomes a finite Python float (#5957 round 3), see _finite_sample.
-        series = [_finite_sample(i, x) for i, x in enumerate(time_series)]
+        # becomes an exact int or a finite float (#5957 rounds 3-4), see
+        # _finite_sample and _exact_trace.
+        series = _exact_trace(time_series)
         # A zero range is no stress cycle, and 0 ** -m has no fatigue life:
         # rainflow 3.2.0 emits one for [5, 5, 5], and 3.3.0 also for [5, 5].
         cycles = [c for c in rainflow.extract_cycles(series) if c[0] != 0]

@@ -12,6 +12,7 @@ nodes, so that pair is the mismatch case. The positive cases use
 """
 import csv
 import math
+import warnings
 from decimal import Decimal
 from pathlib import Path
 
@@ -424,7 +425,7 @@ def test_same_missing_identity_in_both_states_is_not_evaluated(tmp_path, column,
 
 def test_row_without_element_number_is_refused(tmp_path):
     a = _edit_fixture(MIN_DRAFT, tmp_path / "noel/min.txt", _set_field("Element", "N/A", row=1))
-    with pytest.raises(ValueError, match="without an element number"):
+    with pytest.raises(ValueError, match="without a valid element number"):
         _run(tmp_path, [a, MAX_DRAFT_MATCHED])
 
 
@@ -571,7 +572,7 @@ def test_nonfinite_or_text_element_number_is_refused(tmp_path, value):
     edit = _set_field("Element", value)
     a = _edit_fixture(MIN_DRAFT, tmp_path / "elinf/min.txt", edit)
     b = _edit_fixture(MAX_DRAFT_MATCHED, tmp_path / "elinf/max.txt", edit)
-    with pytest.raises(ValueError, match="without an element number"):
+    with pytest.raises(ValueError, match="without a valid element number"):
         _run_raw(tmp_path, [a, b])
 
 
@@ -599,3 +600,124 @@ def test_nonfinite_nodal_stress_is_not_hidden_by_the_summary(tmp_path, method, c
     rows = _run(tmp_path, [MIN_DRAFT, edited], stress_method=method)
     assert rows[1300.0]["status"] == "NOT_EVALUATED: stress missing or nonfinite in a fatigue state"
     assert rows[1300.0]["lcf_damage"] == ""
+
+
+# --- Round 4 of the second reader's read (#5957) -----------------------------------------
+
+
+@pytest.mark.parametrize(
+    "bad", [np.complex128(complex(5.0, math.nan)), np.complex64(5 + 2j), 5 + 0j, np.array(5 + 2j)]
+)
+def test_complex_sample_is_refused_with_warnings_nonfatal(bad):
+    """The reader's repro: NumPy float() of a complex scalar warns and keeps 5,
+    so [5, 5 + nan j, 5] counted as three fives and gave zero damage."""
+    with warnings.catch_warnings():
+        warnings.simplefilter("default")
+        with pytest.raises(TypeError, match="sample 1 is not a number"):
+            TimeSeriesComponents().count_cycles([5.0, bad, 5.0])
+        with pytest.raises(TypeError, match="sample 1 is not a number"):
+            _trace_damage([5.0, bad, 5.0])
+
+
+_B = 2**53
+
+
+@pytest.mark.parametrize(
+    "trace",
+    [
+        [_B, _B + 1, _B],
+        np.array([_B, _B + 1, _B], dtype=np.int64),
+        np.array([2**64 - 2, 2**64 - 1, 2**64 - 2], dtype=np.uint64),
+    ],
+)
+def test_integers_beyond_2_53_keep_their_cycle(trace):
+    """The reader's repro: 2**53 and 2**53 + 1 are one binary64 value, so the two
+    half cycles of range 1 vanished. Range 1 MPa on the m = 3 branch:
+    damage = 200 x 2 x 0.5 x 1^3 / 10^12.1817."""
+    expected = 200 * 1**3 / A_M3
+    assert expected == pytest.approx(1.31622457648e-10, rel=1e-11, abs=0)
+    df, _ = TimeSeriesComponents().count_cycles(trace)
+    assert df[["range", "count"]].to_dict("records") == [{"range": 1, "count": 0.5}] * 2
+    assert _trace_damage(trace) == pytest.approx(expected, rel=1e-12, abs=0)
+
+
+def test_integer_without_exact_float_in_a_float_trace_is_refused():
+    with pytest.raises(ValueError, match="sample 1 .* has no exact float"):
+        TimeSeriesComponents().count_cycles([float(_B), _B + 1, float(_B)])
+
+
+def test_element_numbers_beyond_2_53_stay_distinct(tmp_path):
+    """The reader's repro: both ids became 9007199254740992.0 and were evaluated
+    as one location at 2.0025e-08; each is absent from one state."""
+    a = _edit_fixture(MIN_DRAFT, tmp_path / "big/min.txt", _set_field("Element", str(_B)))
+    b = _edit_fixture(MAX_DRAFT_MATCHED, tmp_path / "big/max.txt", _set_field("Element", str(_B + 1)))
+    rows = {r["element"]: r for r in _run_raw(tmp_path, [a, b])}
+    assert set(rows) == {str(_B), str(_B + 1), "1488"}
+    for element in (str(_B), str(_B + 1)):
+        assert rows[element]["status"].startswith("NOT_EVALUATED")
+        assert "0 rows" in rows[element]["status"]
+        assert rows[element]["lcf_damage"] == ""
+
+
+@pytest.mark.parametrize("value", ["1300.0000000000001", "1300.5", "1.3e3"])
+def test_fractional_or_exponent_element_number_is_refused(tmp_path, value):
+    """'1300.0000000000001' read as the float 1300.0 and matched element 1300."""
+    b = _edit_fixture(MAX_DRAFT_MATCHED, tmp_path / "frac/max.txt", _set_field("Element", value))
+    with pytest.raises(ValueError, match="without a valid element number"):
+        _run_raw(tmp_path, [MIN_DRAFT, b])
+
+
+def test_element_number_with_a_zero_fraction_is_the_whole_number(tmp_path):
+    b = _edit_fixture(MAX_DRAFT_MATCHED, tmp_path / "zero/max.txt", _set_field("Element", "1300.0"))
+    rows = _run(tmp_path, [MIN_DRAFT, b])
+    assert rows[1300.0]["status"] == "evaluated"
+    assert float(rows[1300.0]["lcf_damage"]) == pytest.approx(
+        _hand_damage_element_1300(cycles_per_trace=0.5), rel=1e-9, abs=0
+    )
+
+
+@pytest.mark.parametrize("value", ["inf", "nan", "-Infinity"])
+def test_nonfinite_superelement_in_a_text_row_is_not_evaluated(tmp_path, value):
+    """The reader's repro: an extra text field kept the rows as text, the column
+    stayed unparsed and two 'inf' superelements compared equal (2.0025e-08)."""
+    def edit(header, rows):
+        rows[0][header.index("Superelement")] = value
+        return header + ["Zone"], [row + ["A"] for row in rows]
+
+    a = _edit_fixture(MIN_DRAFT, tmp_path / "seinf/min.txt", edit)
+    b = _edit_fixture(MAX_DRAFT_MATCHED, tmp_path / "seinf/max.txt", edit)
+    rows = _run(tmp_path, [a, b])
+    assert rows[1300.0]["status"] == "NOT_EVALUATED: superelement missing in state 2-00"
+    assert rows[1300.0]["lcf_damage"] == ""
+
+
+def test_text_field_in_a_row_does_not_unparse_the_coordinates(tmp_path):
+    """A Zone column of text leaves the numeric columns parsed: same damage as without it."""
+    def edit(header, rows):
+        return header + ["Zone"], [row + ["A"] for row in rows]
+
+    a = _edit_fixture(MIN_DRAFT, tmp_path / "zone/min.txt", edit)
+    b = _edit_fixture(MAX_DRAFT_MATCHED, tmp_path / "zone/max.txt", edit)
+    rows = _run(tmp_path, [a, b])
+    assert rows[1300.0]["status"] == "evaluated"
+    assert float(rows[1300.0]["lcf_damage"]) == pytest.approx(
+        _hand_damage_element_1300(cycles_per_trace=0.5), rel=1e-9, abs=0
+    )
+
+
+def test_row_with_more_fields_than_the_header_is_refused(tmp_path):
+    def edit(header, rows):
+        rows[0].append("extra")
+        return header, rows
+
+    a = _edit_fixture(MIN_DRAFT, tmp_path / "wide/min.txt", edit)
+    with pytest.raises(ValueError, match="line 7 has 19 fields; the header has 18"):
+        _run_raw(tmp_path, [a, MAX_DRAFT_MATCHED])
+
+
+def test_file_without_element_column_is_refused(tmp_path):
+    keep = _keep_columns([0] + list(range(2, 18)))
+    a = _edit_fixture(MIN_DRAFT, tmp_path / "noelcol/min.txt", keep)
+    b = _edit_fixture(MAX_DRAFT_MATCHED, tmp_path / "noelcol/max.txt", keep)
+    with pytest.raises(ValueError, match=r"lacks columns \['Element'\]"):
+        _run_raw(tmp_path, [a, b])

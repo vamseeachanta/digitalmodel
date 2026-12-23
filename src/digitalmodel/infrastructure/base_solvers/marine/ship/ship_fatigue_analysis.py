@@ -1,7 +1,9 @@
 import os
 import logging
 import math
+import re
 import statistics
+from decimal import Decimal, InvalidOperation
 import pandas as pd
 import numpy as np
 
@@ -47,20 +49,77 @@ def stress_scale_to_mpa(settings):
     return STRESS_UNIT_TO_MPA[unit]
 
 
-def _xtract_numbers(df):
-    """Return ``df`` with "N/A" as NaN and each numeric column as float.
+#: An element number is a whole number written in digits; "1300.0" is
+#: accepted as 1300. Anything else (fraction, exponent, inf, text) is refused.
+_ELEMENT_TOKEN = re.compile(r"\+?(\d+)(?:\.0*)?")
 
-    Done column by column in NumPy: ``DataFrame.replace`` on a column that is
-    N/A throughout warns about silent downcasting.
+
+def _read_xtract_tokens(path):
+    """Read a P1 Xtract table as text: header on line 6, data from line 7.
+
+    The shared whitespace reader turns a row of numeric tokens into floats, so
+    element 9007199254740993 arrived as 9007199254740992, while a row with one
+    text field stayed text (#5957 round 4). Here every token stays text and
+    ``_xtract_numbers`` parses each column by its own rule.
+    """
+    with open(path) as handle:
+        lines = handle.read().splitlines()
+    if len(lines) < 6:
+        raise ValueError(f"SESAM Xtract file {path} has no header on line 6")
+    header = lines[5].split()
+    rows = []
+    for number, line in enumerate(lines[6:], start=7):
+        tokens = line.split()
+        if not tokens:
+            continue
+        if len(tokens) != len(header):
+            raise ValueError(
+                f"SESAM Xtract file {path} line {number} has {len(tokens)} fields; "
+                f"the header has {len(header)}"
+            )
+        rows.append(tokens)
+    return pd.DataFrame(rows, columns=header, dtype=object)
+
+
+def _element_number(token):
+    """The exact element number of an Xtract token, or None (see ``_ELEMENT_TOKEN``)."""
+    match = _ELEMENT_TOKEN.fullmatch(str(token).strip())
+    return int(match.group(1)) if match else None
+
+
+def _superelement_key(token):
+    """An exact superelement key: a name, or a finite Decimal for a number.
+
+    Missing ("N/A", blank) and nonfinite numbers ("nan", "inf") give None, so
+    two equal tokens of that kind never show the same location (#5957 round 4).
+    """
+    text = str(token).strip()
+    if text in ("", "N/A"):
+        return None
+    try:
+        number = Decimal(text)
+    except InvalidOperation:
+        return text
+    return number if number.is_finite() else None
+
+
+def _xtract_numbers(df):
+    """Return the token table ``df`` parsed column by column.
+
+    Element: exact Python int, or None (see ``_element_number``).
+    Superelement: see ``_superelement_key``. Every other column: float, with
+    "N/A" and text as NaN. A value is parsed alone, never by whole column, so
+    one text field cannot leave the rest of a column unparsed (#5957 round 4).
     """
     df = df.copy()
     for column in df.columns:
-        raw = df[column].to_numpy(dtype=object)
-        values = np.where(raw == "N/A", np.nan, raw)
-        try:
-            df[column] = values.astype(float)
-        except (TypeError, ValueError):
-            df[column] = values
+        tokens = df[column].to_numpy(dtype=object)
+        if column == "Element":
+            df[column] = pd.Series([_element_number(t) for t in tokens], index=df.index, dtype=object)
+        elif column == "Superelement":
+            df[column] = pd.Series([_superelement_key(t) for t in tokens], index=df.index, dtype=object)
+        else:
+            df[column] = pd.to_numeric(pd.Series(tokens, index=df.index), errors="coerce").astype(float)
     return df
 
 
@@ -70,10 +129,7 @@ def _incomplete_identity(label, identity):
     The superelement must be present and all 12 nodal coordinates finite:
     two missing values would otherwise compare equal (#5957 round 2).
     """
-    superelement = identity["Superelement"]
-    if superelement is None or (isinstance(superelement, float) and not math.isfinite(superelement)):
-        return f"superelement missing in state {label}"
-    if isinstance(superelement, str) and not superelement.strip():
+    if identity["Superelement"] is None:
         return f"superelement missing in state {label}"
     xyz = np.array([identity[c] for c in _COORDINATE_COLUMNS], dtype=float)
     if not np.isfinite(xyz).all():
@@ -861,15 +917,16 @@ class ShipFatigueAnalysis:
     def read_files_and_get_data_as_df(self, fatigue_state_pair, cfg):
         status = {}
         for state_file in fatigue_state_pair["state_files"]:
-            state_df = self.read_seasam_xtract(state_file["state_file"])
             if (
                 "sesam_extract_type" in cfg["inputs"]
                 and cfg["inputs"]["sesam_extract_type"] == "fast_optimum"
             ):
+                state_df = _read_xtract_tokens(state_file["state_file"])
                 transformed_df = self.transform_df_for_P1_stress_fast_process(
                     state_df, state_file, cfg
                 )
             else:
+                state_df = self.read_seasam_xtract(state_file["state_file"])
                 transformed_df = self.transform_df_for_stress_analysis(
                     state_df, state_file
                 )
@@ -887,6 +944,7 @@ class ShipFatigueAnalysis:
             f"      Transforming data for: {state_file['state_file']} ... START"
         )
 
+        tokens = df
         df = _xtract_numbers(df)
 
         stress_method = cfg["inputs"]["files"]["locations"]["element"]["settings"][
@@ -901,13 +959,14 @@ class ShipFatigueAnalysis:
             raise ValueError(
                 f"SESAM Xtract file {state_file['state_file']} lacks columns {missing}"
             )
-        # isna() takes infinity for a number, and an infinite id matches itself
-        # in every state: require a finite numeric id (#5957 round 3).
-        element = pd.to_numeric(df["Element"], errors="coerce").to_numpy(dtype=float)
-        if not np.isfinite(element).all():
+        # An infinite id matches itself in every state (#5957 round 3), and a
+        # float id joins 2**53 and 2**53 + 1 (#5957 round 4): require an exact
+        # whole number, parsed from the token itself.
+        invalid = df["Element"].isna()
+        if invalid.any():
             raise ValueError(
-                f"SESAM Xtract file {state_file['state_file']} has rows without an element number "
-                "(missing, nonfinite or non-numeric)"
+                f"SESAM Xtract file {state_file['state_file']} has rows without a valid element "
+                f"number (a whole number in digits): {tokens.loc[invalid, 'Element'].tolist()[:5]}"
             )
         # A nonfinite nodal stress (N/A, nan, inf, -inf, text) blanks all four
         # before the summary: a finite min or max would otherwise hide an
