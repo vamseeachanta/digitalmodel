@@ -415,7 +415,7 @@ def test_report_does_not_claim_a_step_past_the_peak():
 
 
 def test_end_at_maximum_claim_is_scoped_to_the_two_1mm_runs():
-    """Review round 4, point 1: only the 1 mm curves end at their maximum; the 2 mm zero-tangent check
+    """Review round 4, point 1: both 1 mm curves end at their maximum; the 2 mm zero-tangent check
     peaks at 5.78334 mm (1444.76 kN) and ends at 6.58334 mm (1444.15 kN), still flat."""
     zero = next(r for r in results()["plastic"]["runs"] if r["tangent_mpa"] == 0.0)
     loads = [p[0] for p in zero["curve"]]
@@ -486,3 +486,23 @@ def test_report_refuses_a_record_without_a_finite_pin_travel(travel):
             run["pin_travel_mm"] = travel
     with pytest.raises((KeyError, ValueError)):
         report_parts(data, result)
+
+
+def test_end_at_maximum_claim_is_not_exclusive_and_every_endpoint_is_pinned():
+    """Review round 5, point 1: four of the five curves end at their largest load, so no text may say
+    "only" the 1 mm curves do; the zero-tangent check is the one curve that ends below its maximum."""
+    ends = {(r["element_mm"], r["tangent_mpa"], r["yield_mpa"]):
+            ([p[0] for p in r["curve"]].index(max(p[0] for p in r["curve"])) + 1, len(r["curve"]),
+             r["curve"][-1][0] == max(p[0] for p in r["curve"]))
+            for r in results()["plastic"]["runs"]}
+    assert ends == {(4.0, 21.0, 355.0): (165, 165, True), (2.0, 21.0, 355.0): (163, 165, True),
+                    (1.0, 21.0, 355.0): (165, 165, True), (2.0, 0.0, 355.0): (145, 165, False),
+                    (1.0, 21.0, 293.75): (167, 167, True)}
+    template = (ROOT / "docs/domains/reporting/calculation-report-template.md").read_text(encoding="utf-8")
+    committed = visible_text((ROOT / "docs/domains/lifting/code-spread-40t.html").read_text(encoding="utf-8"))
+    module = (ROOT / "src/digitalmodel/code_sensitivity/padeye_fea.py").read_text(encoding="utf-8")
+    for text in (template, committed, module):
+        assert "nly the two 1 mm curves" not in text and "nly the 1 mm curves" not in text
+        assert "the curve the two 1 mm curves" not in text
+    assert "Both 1 mm curves end at their largest load" in template
+    assert "(the two 1 mm curves end at their largest load" in committed

@@ -73,7 +73,7 @@ format, not 5.2.3 results: 5.2.3 asks for elastic-perfectly plastic material at 
 at nonconvergence, while this model uses a 21 MPa tangent and its own stopping rule, and no
 allowable stress or load combination for this lift is established. Only the code rows carry a
 verdict. The largest load changes by under 0.01 % from the 2 mm to the 1 mm mesh and by 0.5 % with
-a zero tangent modulus (2 mm). Only the two 1 mm curves end at their largest load; the 2 mm
+a zero tangent modulus (2 mm). Both 1 mm curves end at their largest load; the 2 mm
 zero-tangent check peaks at 1444.76 kN at 5.78 mm and ends 0.80 mm later 0.04 % lower, within the
 flatness test. The 293.75 MPa run has one mesh (1 mm), so its mesh change is not
 verified; its largest load, 1203 kN, is below the 2.7-3 design load, so it gives a ratio but no

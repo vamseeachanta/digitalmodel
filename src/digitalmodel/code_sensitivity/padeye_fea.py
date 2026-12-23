@@ -366,7 +366,7 @@ def change(values: list[float]) -> list[float | None]:
 # ------------------------------------------------------------------ elastic-plastic solve (r4)
 
 YIELD_MPA = 355.0
-TANGENT_MPA = 21.0  # E / 10000: bilinear, near-perfectly plastic, as the 5.2.3 limit-load method asks
+TANGENT_MPA = 21.0  # E / 10000: a model choice (bilinear, near-perfectly plastic); 5.2.3 asks for a zero tangent
 PIN_TRAVEL_MM = 6.0  # pin displacement beyond the N001 load point; the curve is flat well before the end
 TRAVEL_SUBSTEPS = 150
 PLASTIC_LADDER_MM = (4.0, 2.0, 1.0)
@@ -743,7 +743,7 @@ def _code_checks(result: Mapping) -> dict[str, list[dict]]:
 
 
 def _plastic_runs(results: Mapping) -> tuple[list[dict], dict | None, dict | None, dict]:
-    """The tangent-modulus ladder (coarse to fine), the zero-tangent check, the 1.5S = Su/2.4 run."""
+    """The tangent-modulus ladder (coarse to fine), the zero-tangent check, the 1.5S = 1.5 Su/2.4 run."""
     block = results["plastic"]
     runs = block["runs"]
     for r in runs:  # every run's travel is printed in its method cell: refuse it rather than print "nan mm"
@@ -1118,7 +1118,7 @@ def report_parts(results: Mapping, result: Mapping, contour_png: bytes | None = 
                 "(CONTA172/TARGE169). Linear ladder (r3): 8, 4, 2, 1 mm, pin contact at each code's load and a "
                 "cosine pressure check. Elastic-plastic ladder (r4): 4, 2, 1 mm, bilinear plate (yield "
                 f"{fy:g} MPa, tangent {fine['tangent_mpa']:g} MPa), pin elastic; the N001 load is applied by force, "
-                f"then the pin is driven a further {fine['pin_travel_mm']:g} mm and the load flattens (the curve "
+                f"then the pin is driven a further {fine['pin_travel_mm']:g} mm and the load flattens ("
                 f"{curve_ends}). "
                 f"Solved with {fine['program']} batch MAPDL on {results['solved']} (linear) and {block['solved']} "
                 "(elastic-plastic)."),
