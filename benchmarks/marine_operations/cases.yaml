@@ -1,0 +1,1466 @@
+# Marine operations benchmark: berthing energy, required bollard pull, towline
+# snap-back energy and towing gear, two-leg and multi-leg sling loads, splash-zone
+# slamming and varying buoyancy, crane-tip motion, scatter-diagram workability,
+# weather windows and waiting on weather, J-tube pull-in, and pipelay bending
+# stress, lay-line catenary and reel-lay moment-curvature.
+# Run with benchmarks/marine_operations/run.py.
+#
+# Out of scope here: padeye checks and the DNV-ST-N001 / DNV 2.7-1 / API RP 2A
+# lift factors (benchmarks/structural), the API RP 1111 S-lay strain check
+# behind the slay_strain tool (benchmarks/pipeline), and the tug towline_load
+# class factors, bridle forces, escort force and towline catenary
+# (benchmarks/mooring). Cases below use other inputs where they touch the
+# same functions.
+#
+# One entry per case:
+#   id           unique, prefixed by topic
+#   function     the public function, method or property the case scores
+#   mcp_tool     the Deckhand MCP tool ported from this function, if any
+#   call / instance / args / kwargs, or adapter / inputs   (see run.py)
+#   outputs      output name -> path into the result (call cases)
+#   expected     output name -> expected value
+#   tolerance    {rel: x} and/or {abs: x}; a key per output overrides
+#   units        unit of every input key and expected output ("-" = none)
+#   source       type: textbook | standard | published_table | hand_calculation
+#                ref: the publication, by section or equation number only
+#                (no text from paid standards)
+#   hand_calculation   the arithmetic behind the expected value
+#   assumed      true when the expected value rests on a source value that
+#                could not be confirmed from two sources; not scored
+#
+# Constants: standard gravity g0 = 9.80665 m/s2 (the value the modules use);
+# one tonne-force = 9.80665 kN; sea water 1025 kg/m3 = 1.025 t/m3.
+#
+# Refusal cases (adapter: refusal) expect a ValueError where no finite answer
+# exists: a NaN input, a compressive line load, a vertical-load sling leg at
+# 90 deg. A returned number, NaN included, fails. The repository's input rule
+# (issue #5364) is to refuse NaN and values with no physical meaning.
+#
+# Tolerances: closed-form arithmetic in double precision gets rel 1e-9; a
+# quadrature or root-finder in the module gets a tolerance stated with the
+# case from the size of the truncation or solver error.
+
+cases:
+
+# ===========================================================================
+# Berthing energy  E = 0.5 M V^2 Cm Ce Cs   (tug.fendering.berthing_energy)
+# ===========================================================================
+- id: berth-quarter-point-50000t
+  function: digitalmodel.tug.fendering:berthing_energy
+  mcp_tool: berthing_energy
+  call: digitalmodel.tug.fendering:berthing_energy
+  kwargs: {displacement_t: 50000.0, approach_speed_m_s: 0.15, fender_rated_energy_kj: 1000.0,
+           mass_coefficient: 1.5, eccentricity_coefficient: 0.5, softness_coefficient: 1.0}
+  outputs: {E: berthing_energy_kj, utilisation: utilisation, adequate: adequate}
+  expected: {E: 421.875, utilisation: 0.421875, adequate: true}
+  tolerance: {rel: 1.0e-12}
+  units: {displacement_t: t, approach_speed_m_s: m/s, fender_rated_energy_kj: kJ, mass_coefficient: "-",
+          eccentricity_coefficient: "-", softness_coefficient: "-", E: kJ, utilisation: "-", adequate: "-"}
+  source:
+    type: standard
+    ref: >-
+      UFC 4-152-01 Design: Piers and Wharves (24 Jan 2017, Change 1 28 Aug 2024), 5-2.1.1,
+      Eq. 5-1 (ship kinetic energy W v^2 / 2g) and Eq. 5-2 (fender energy = product of
+      coefficients times the kinetic energy); PIANC WG33 (2002), named by the module, uses the same product
+  hand_calculation: >-
+    Kinetic energy 0.5 M V^2 = 0.5 x 50000 t x 0.15^2 = 562.5 kJ (t m2/s2 = kJ);
+    x Cm 1.5 x Ce 0.5 x Cs 1.0 = 421.875 kJ; utilisation 421.875 / 1000 = 0.421875.
+
+- id: berth-default-coefficients-10000t
+  function: digitalmodel.tug.fendering:berthing_energy
+  mcp_tool: berthing_energy
+  call: digitalmodel.tug.fendering:berthing_energy
+  kwargs: {displacement_t: 10000.0, approach_speed_m_s: 0.2, fender_rated_energy_kj: 300.0}
+  outputs: {E: berthing_energy_kj, utilisation: utilisation}
+  expected: {E: 210.0, utilisation: 0.7}
+  tolerance: {rel: 1.0e-12}
+  units: {displacement_t: t, approach_speed_m_s: m/s, fender_rated_energy_kj: kJ, E: kJ, utilisation: "-"}
+  source:
+    type: standard
+    ref: UFC 4-152-01 (2017, Change 1 2024), 5-2.1.1, Eqs. 5-1 and 5-2; module defaults Cm 1.5, Ce 0.7, Cs 1.0
+  hand_calculation: 0.5 x 10000 x 0.2^2 = 200 kJ; x 1.5 x 0.7 x 1.0 = 210 kJ; 210 / 300 = 0.7.
+
+- id: berth-at-rating-exactly
+  function: digitalmodel.tug.fendering:berthing_energy
+  mcp_tool: berthing_energy
+  call: digitalmodel.tug.fendering:berthing_energy
+  kwargs: {displacement_t: 2000.0, approach_speed_m_s: 0.5, fender_rated_energy_kj: 262.5}
+  outputs: {E: berthing_energy_kj, adequate: adequate}
+  expected: {E: 262.5, adequate: true}
+  tolerance: {rel: 1.0e-12}
+  units: {displacement_t: t, approach_speed_m_s: m/s, fender_rated_energy_kj: kJ, E: kJ, adequate: "-"}
+  source:
+    type: hand_calculation
+    ref: UFC 4-152-01 (2017, Change 1 2024), Eq. 5-2; a demand equal to the rated energy is adequate
+  hand_calculation: 0.5 x 2000 x 0.25 = 250 kJ; x 1.5 x 0.7 = 262.5 kJ = rating, so adequate.
+
+- id: berth-soft-fender-80000t
+  function: digitalmodel.tug.fendering:berthing_energy
+  mcp_tool: berthing_energy
+  call: digitalmodel.tug.fendering:berthing_energy
+  kwargs: {displacement_t: 80000.0, approach_speed_m_s: 0.10, fender_rated_energy_kj: 250.0,
+           mass_coefficient: 1.8, eccentricity_coefficient: 0.45, softness_coefficient: 0.9}
+  outputs: {E: berthing_energy_kj, utilisation: utilisation, adequate: adequate}
+  expected: {E: 291.6, utilisation: 1.1664, adequate: false}
+  tolerance: {rel: 1.0e-12}
+  units: {displacement_t: t, approach_speed_m_s: m/s, fender_rated_energy_kj: kJ, mass_coefficient: "-",
+          eccentricity_coefficient: "-", softness_coefficient: "-", E: kJ, utilisation: "-", adequate: "-"}
+  source:
+    type: standard
+    ref: UFC 4-152-01 (2017, Change 1 2024), Eqs. 5-1 and 5-2
+  hand_calculation: 0.5 x 80000 x 0.01 = 400 kJ; x 1.8 x 0.45 x 0.9 = 291.6 kJ; 291.6 / 250 = 1.1664 > 1.
+
+- id: berth-zero-speed
+  function: digitalmodel.tug.fendering:berthing_energy
+  mcp_tool: berthing_energy
+  call: digitalmodel.tug.fendering:berthing_energy
+  kwargs: {displacement_t: 50000.0, approach_speed_m_s: 0.0, fender_rated_energy_kj: 100.0}
+  outputs: {E: berthing_energy_kj, adequate: adequate}
+  expected: {E: 0.0, adequate: true}
+  tolerance: {abs: 1.0e-12}
+  units: {displacement_t: t, approach_speed_m_s: m/s, fender_rated_energy_kj: kJ, E: kJ, adequate: "-"}
+  source:
+    type: hand_calculation
+    ref: UFC 4-152-01 (2017, Change 1 2024), Eq. 5-1 at v = 0
+  hand_calculation: Kinetic energy at zero normal velocity is 0 kJ.
+
+- id: berth-numpy-int64-displacement
+  function: digitalmodel.tug.fendering:berthing_energy
+  mcp_tool: berthing_energy
+  call: digitalmodel.tug.fendering:berthing_energy
+  kwargs: {displacement_t: {new: "numpy:int64", args: [50000]}, approach_speed_m_s: 0.15,
+           fender_rated_energy_kj: {new: "numpy:int32", args: [1000]},
+           mass_coefficient: 1.5, eccentricity_coefficient: 0.5, softness_coefficient: 1.0}
+  outputs: {E: berthing_energy_kj}
+  expected: {E: 421.875}
+  tolerance: {rel: 1.0e-12}
+  units: {displacement_t: t, approach_speed_m_s: m/s, fender_rated_energy_kj: kJ, mass_coefficient: "-",
+          eccentricity_coefficient: "-", softness_coefficient: "-", E: kJ}
+  source:
+    type: hand_calculation
+    ref: As berth-quarter-point-50000t, with NumPy integer inputs
+  hand_calculation: Same arithmetic as berth-quarter-point-50000t = 421.875 kJ.
+
+- id: berth-refuses-nan-speed
+  function: digitalmodel.tug.fendering:berthing_energy
+  mcp_tool: berthing_energy
+  adapter: refusal
+  inputs:
+    target: digitalmodel.tug.fendering:berthing_energy
+    kwargs: {displacement_t: 50000.0, approach_speed_m_s: .nan, fender_rated_energy_kj: 1000.0}
+  expected: {refused: true}
+  units: {target: "-", kwargs: "-", refused: "-", approach_speed_m_s: m/s}
+  source:
+    type: hand_calculation
+    ref: No energy exists for a NaN velocity; repository input rule #5364
+  hand_calculation: A NaN speed has no kinetic energy; the call must raise ValueError.
+
+- id: berth-refuses-zero-rating
+  function: digitalmodel.tug.fendering:berthing_energy
+  mcp_tool: berthing_energy
+  adapter: refusal
+  inputs:
+    target: digitalmodel.tug.fendering:berthing_energy
+    kwargs: {displacement_t: 50000.0, approach_speed_m_s: 0.15, fender_rated_energy_kj: 0.0}
+  expected: {refused: true}
+  units: {target: "-", kwargs: "-", refused: "-", fender_rated_energy_kj: kJ}
+  source:
+    type: hand_calculation
+    ref: Utilisation E / 0 is undefined
+  hand_calculation: A fender rated at 0 kJ gives an undefined utilisation; refuse.
+
+# ===========================================================================
+# Required bollard pull  (tug.bollard_pull.required_bollard_pull)
+# ===========================================================================
+- id: bp-current-only
+  function: digitalmodel.tug.bollard_pull:required_bollard_pull
+  mcp_tool: bollard_pull_required
+  call: digitalmodel.tug.bollard_pull:required_bollard_pull
+  kwargs: {wind_parts: [], wind_speed_m_s: 0.0, current_speed_m_s: 1.0, bow_area_m2: 100.0,
+           drag_coefficient: 1.0, beam_m: 20.0, hs_m: 0.0, reflection_coefficient: 0.5, tug_efficiency: 1.0}
+  outputs: {current: current_t, drift: wave_drift_t, required: required_bp_t}
+  expected: {current: 5.226045591511882, drift: 0.0, required: 5.226045591511882}
+  tolerance: {rel: 1.0e-12, drift: {abs: 1.0e-12}}
+  units: {wind_parts: "-", wind_speed_m_s: m/s, current_speed_m_s: m/s, bow_area_m2: m2, drag_coefficient: "-",
+          beam_m: m, hs_m: m, reflection_coefficient: "-", tug_efficiency: "-", current: t, drift: t, required: t}
+  source:
+    type: textbook
+    ref: White, Fluid Mechanics, Ch. 7, drag coefficient definition F = 0.5 rho V^2 A C_D
+  hand_calculation: >-
+    0.5 x 1.025 t/m3 x 1.0^2 x 100 m2 x 1.0 = 51.25 kN; / 9.80665 = 5.2260456 tf; efficiency 1.
+
+- id: bp-drift-full-reflection
+  function: digitalmodel.tug.bollard_pull:required_bollard_pull
+  mcp_tool: bollard_pull_required
+  call: digitalmodel.tug.bollard_pull:required_bollard_pull
+  kwargs: {wind_parts: [], wind_speed_m_s: 0.0, current_speed_m_s: 0.0, bow_area_m2: 0.0,
+           drag_coefficient: 0.0, beam_m: 30.0, hs_m: 2.0, reflection_coefficient: 1.0, tug_efficiency: 0.75}
+  outputs: {drift: wave_drift_t, required: required_bp_t}
+  expected: {drift: 15.375, required: 20.5}
+  tolerance: {rel: 1.0e-12}
+  units: {wind_parts: "-", wind_speed_m_s: m/s, current_speed_m_s: m/s, bow_area_m2: m2, drag_coefficient: "-",
+          beam_m: m, hs_m: m, reflection_coefficient: "-", tug_efficiency: "-", drift: t, required: t}
+  source:
+    type: textbook
+    ref: >-
+      Faltinsen, Sea Loads on Ships and Offshore Structures (1990), Ch. 5, mean wave drift force on a
+      fully reflecting vertical wall, rho g zeta_a^2 / 2 per unit length (regular wave of height H = 2 zeta_a)
+  hand_calculation: >-
+    Wave height H = 2.0 m taken as the input hs_m. F = rho g B (R H)^2 / 8 = 1.025 x 9.80665 x 30 x 4 / 8
+    = 150.80 kN = 15.375 tf (the g cancels); / 0.75 = 20.5 tf.
+
+- id: bp-current-and-drift-ship-bow-g981
+  function: digitalmodel.tug.bollard_pull:required_bollard_pull
+  mcp_tool: bollard_pull_required
+  call: digitalmodel.tug.bollard_pull:required_bollard_pull
+  kwargs: {wind_parts: [], wind_speed_m_s: 0.0, current_speed_m_s: 0.8, bow_area_m2: 150.0,
+           drag_coefficient: 0.9, beam_m: 40.0, hs_m: 3.0, reflection_coefficient: 0.45, tug_efficiency: 0.8,
+           gravity_m_s2: 9.81}
+  outputs: {current: current_t, drift: wave_drift_t, required: required_bp_t}
+  expected: {current: 4.515303391066267, drift: 9.343503196810328, required: 17.323508234845743}
+  tolerance: {rel: 1.0e-12}
+  units: {wind_parts: "-", wind_speed_m_s: m/s, current_speed_m_s: m/s, bow_area_m2: m2, drag_coefficient: "-",
+          beam_m: m, hs_m: m, reflection_coefficient: "-", tug_efficiency: "-", gravity_m_s2: m/s2,
+          current: t, drift: t, required: t}
+  source:
+    type: textbook
+    ref: >-
+      White, Fluid Mechanics, Ch. 7 (quadratic drag); Faltinsen (1990), Ch. 5, mean drift on a partly
+      reflecting wall, rho g (R zeta_a)^2 / 2 per unit length
+  hand_calculation: >-
+    Current 0.5 x 1.025 x 0.64 x 150 x 0.9 = 44.28 kN = 4.5153034 tf. Drift 1.025 x 9.81 x 40 x (0.45 x 3)^2 / 8
+    = 91.6290 kN = 9.3435032 tf. (4.5153034 + 9.3435032) / 0.8 = 17.3235082 tf.
+
+- id: bp-wind-two-parts
+  function: digitalmodel.tug.bollard_pull:required_bollard_pull
+  mcp_tool: bollard_pull_required
+  call: digitalmodel.tug.bollard_pull:required_bollard_pull
+  kwargs:
+    wind_parts:
+      - {new: "digitalmodel.tug.bollard_pull:WindPart", args: [200.0, 1.0, 1.0]}
+      - {new: "digitalmodel.tug.bollard_pull:WindPart", args: [50.0, 1.5, 1.1]}
+    wind_speed_m_s: 20.0
+    current_speed_m_s: 0.0
+    bow_area_m2: 0.0
+    drag_coefficient: 0.0
+    beam_m: 20.0
+    hs_m: 0.0
+    reflection_coefficient: 0.5
+    tug_efficiency: 1.0
+  outputs: {wind: wind_t}
+  expected: {wind: 7.028903856056859}
+  tolerance: {rel: 1.0e-9}
+  units: {wind_parts: "m2, -, -", wind_speed_m_s: m/s, current_speed_m_s: m/s, bow_area_m2: m2,
+          drag_coefficient: "-", beam_m: m, hs_m: m, reflection_coefficient: "-", tug_efficiency: "-", wind: t}
+  assumed: true
+  source:
+    type: standard
+    ref: >-
+      DNV-OS-C301 (2012) Ch. 2 Sec. 1 B101, wind force 0.5 rho_air Cs Ch A V^2 as named by the module;
+      the air density 1.22 kg/m3 could not be read from an official copy (not scored)
+  hand_calculation: >-
+    Effective area 200 + 50 x 1.5 x 1.1 = 282.5 m2; 0.5 x 0.00122 t/m3 x 400 x 282.5 = 68.93 kN = 7.0289 tf.
+
+- id: bp-refuses-reflection-above-one
+  function: digitalmodel.tug.bollard_pull:required_bollard_pull
+  mcp_tool: bollard_pull_required
+  adapter: refusal
+  inputs:
+    target: digitalmodel.tug.bollard_pull:required_bollard_pull
+    kwargs: {wind_parts: [], wind_speed_m_s: 0.0, current_speed_m_s: 1.0, bow_area_m2: 100.0,
+             drag_coefficient: 1.0, beam_m: 20.0, hs_m: 2.0, reflection_coefficient: 1.2, tug_efficiency: 0.8}
+  expected: {refused: true}
+  units: {target: "-", kwargs: "-", refused: "-", reflection_coefficient: "-"}
+  source:
+    type: hand_calculation
+    ref: A reflection coefficient is a ratio of reflected to incident amplitude, at most 1
+  hand_calculation: R = 1.2 reflects more energy than arrives; refuse.
+
+- id: bp-refuses-nan-wave-height
+  function: digitalmodel.tug.bollard_pull:required_bollard_pull
+  mcp_tool: bollard_pull_required
+  adapter: refusal
+  inputs:
+    target: digitalmodel.tug.bollard_pull:required_bollard_pull
+    kwargs: {wind_parts: [], wind_speed_m_s: 0.0, current_speed_m_s: 1.0, bow_area_m2: 100.0,
+             drag_coefficient: 1.0, beam_m: 20.0, hs_m: .nan, reflection_coefficient: 0.5, tug_efficiency: 0.8}
+  expected: {refused: true}
+  units: {target: "-", kwargs: "-", refused: "-", hs_m: m}
+  source:
+    type: hand_calculation
+    ref: Repository input rule #5364
+  hand_calculation: A NaN wave height gives no drift force; refuse.
+
+# ===========================================================================
+# Snap-back energy  E = F^2 / (2 k),  k = MBL / (L eps)   (tug.towline.snapback_recoil_energy)
+# ===========================================================================
+- id: snap-third-of-mbl-200m
+  function: digitalmodel.tug.towline:snapback_recoil_energy
+  mcp_tool: snapback_energy
+  call: digitalmodel.tug.towline:snapback_recoil_energy
+  kwargs: {line_load_t: 50.0, line_length_m: 200.0, line_mbl_t: 150.0, elongation_at_break: 0.2}
+  expected: {E: 3268.8833333333337}
+  tolerance: {rel: 1.0e-12}
+  units: {line_load_t: t, line_length_m: m, line_mbl_t: t, elongation_at_break: "-", E: kJ}
+  source:
+    type: textbook
+    ref: Gere and Goodno, Mechanics of Materials, Ch. 2, strain energy of a linear-elastic bar U = P^2 / (2 k)
+  hand_calculation: >-
+    k = 150 x 9806.65 N / (200 x 0.2) = 36774.94 N/m; F = 50 x 9806.65 = 490332.5 N;
+    U = F^2 / 2k = 0.5 x (1/3)^2 x MBL x L x eps = 0.5 x 1/9 x 1470997.5 x 40 = 3268883 J = 3268.883 kJ.
+
+- id: snap-at-break-hmpe
+  function: digitalmodel.tug.towline:snapback_recoil_energy
+  mcp_tool: snapback_energy
+  call: digitalmodel.tug.towline:snapback_recoil_energy
+  kwargs: {line_load_t: 80.0, line_length_m: 120.0, line_mbl_t: 80.0, elongation_at_break: 0.05}
+  expected: {E: 2353.596}
+  tolerance: {rel: 1.0e-12}
+  units: {line_load_t: t, line_length_m: m, line_mbl_t: t, elongation_at_break: "-", E: kJ}
+  source:
+    type: textbook
+    ref: Gere and Goodno, Mechanics of Materials, Ch. 2, U = P^2 / (2 k)
+  hand_calculation: At F = MBL, U = 0.5 x MBL x L x eps = 0.5 x 784532 N x 120 x 0.05 = 2353596 J = 2353.596 kJ.
+
+- id: snap-zero-load
+  function: digitalmodel.tug.towline:snapback_recoil_energy
+  mcp_tool: snapback_energy
+  call: digitalmodel.tug.towline:snapback_recoil_energy
+  kwargs: {line_load_t: 0.0, line_length_m: 100.0, line_mbl_t: 50.0}
+  expected: {E: 0.0}
+  tolerance: {abs: 1.0e-12}
+  units: {line_load_t: t, line_length_m: m, line_mbl_t: t, E: kJ}
+  source:
+    type: hand_calculation
+    ref: U = P^2 / (2 k) at P = 0
+  hand_calculation: An unloaded line stores no energy.
+
+- id: snap-numpy-int64-load
+  function: digitalmodel.tug.towline:snapback_recoil_energy
+  mcp_tool: snapback_energy
+  call: digitalmodel.tug.towline:snapback_recoil_energy
+  kwargs: {line_load_t: {new: "numpy:int64", args: [50]}, line_length_m: {new: "numpy:int32", args: [200]},
+           line_mbl_t: {new: "numpy:int16", args: [150]}, elongation_at_break: 0.2}
+  expected: {E: 3268.8833333333337}
+  tolerance: {rel: 1.0e-12}
+  units: {line_load_t: t, line_length_m: m, line_mbl_t: t, elongation_at_break: "-", E: kJ}
+  source:
+    type: hand_calculation
+    ref: As snap-third-of-mbl-200m, with NumPy integer inputs
+  hand_calculation: Same arithmetic as snap-third-of-mbl-200m.
+
+- id: snap-refuses-nan-load
+  function: digitalmodel.tug.towline:snapback_recoil_energy
+  mcp_tool: snapback_energy
+  adapter: refusal
+  inputs:
+    target: digitalmodel.tug.towline:snapback_recoil_energy
+    kwargs: {line_load_t: .nan, line_length_m: 200.0, line_mbl_t: 150.0}
+  expected: {refused: true}
+  units: {target: "-", kwargs: "-", refused: "-", line_load_t: t}
+  source:
+    type: hand_calculation
+    ref: Repository input rule #5364
+  hand_calculation: A NaN load has no stored energy; refuse rather than return NaN kJ.
+
+- id: snap-refuses-compressive-load
+  function: digitalmodel.tug.towline:snapback_recoil_energy
+  mcp_tool: snapback_energy
+  adapter: refusal
+  inputs:
+    target: digitalmodel.tug.towline:snapback_recoil_energy
+    kwargs: {line_load_t: -50.0, line_length_m: 200.0, line_mbl_t: 150.0}
+  expected: {refused: true}
+  units: {target: "-", kwargs: "-", refused: "-", line_load_t: t}
+  source:
+    type: hand_calculation
+    ref: A rope carries tension only; a negative line load has no physical meaning (#5364)
+  hand_calculation: F^2 hides the sign, so -50 t would report the 3268.9 kJ of a 50 t tension; refuse.
+
+- id: snap-refuses-zero-mbl
+  function: digitalmodel.tug.towline:snapback_recoil_energy
+  mcp_tool: snapback_energy
+  adapter: refusal
+  inputs:
+    target: digitalmodel.tug.towline:snapback_recoil_energy
+    kwargs: {line_load_t: 10.0, line_length_m: 200.0, line_mbl_t: 0.0}
+  expected: {refused: true}
+  units: {target: "-", kwargs: "-", refused: "-", line_mbl_t: t}
+  source:
+    type: hand_calculation
+    ref: Zero stiffness
+  hand_calculation: k = 0 makes U infinite; refuse.
+
+# ===========================================================================
+# Towing gear  (marine_operations.towing.check_towing_gear): table factors not confirmed
+# ===========================================================================
+- id: towgear-mbl-30t
+  function: digitalmodel.marine_operations.towing:check_towing_gear
+  mcp_tool: towline_load
+  call: digitalmodel.marine_operations.towing:check_towing_gear
+  args: [{new: "digitalmodel.marine_operations.towing:TowEquipment", args: [294199.5, 0.8, 1.0e+6, 1.5e+6]}]
+  outputs: {mbl: required_mbl_n, leg: required_leg_ulc_n, towline_ok: towline_ok}
+  expected: {mbl: 882598.5, leg: 1103248.125, towline_ok: true}
+  tolerance: {rel: 1.0e-12}
+  units: {mbl: N, leg: N, towline_ok: "-"}
+  assumed: true
+  source:
+    type: standard
+    ref: >-
+      DNV-ST-N001 (Dec 2023) Table 11-18 and 11.13.3.5 as named by the module (factor 3.0 below 40 t;
+      leg ULC = MBL + min(25 % MBL, 40 t)); no official copy could be read, so not scored
+  hand_calculation: BP 30 tf = 294199.5 N; 3.0 x BP = 882598.5 N; leg = 1.25 x MBL = 1103248.1 N (25 % = 22.5 t < 40 t).
+
+- id: towgear-mbl-95t
+  function: digitalmodel.marine_operations.towing:check_towing_gear
+  mcp_tool: towline_load
+  call: digitalmodel.marine_operations.towing:check_towing_gear
+  args: [{new: "digitalmodel.marine_operations.towing:TowEquipment", args: [931631.75, 0.8, 3.0e+6, 3.0e+6]}]
+  outputs: {mbl: required_mbl_n, leg: required_leg_ulc_n}
+  expected: {mbl: 1940899.4791666667, leg: 2333165.479166667}
+  tolerance: {rel: 1.0e-9}
+  units: {mbl: N, leg: N}
+  assumed: true
+  source:
+    type: standard
+    ref: DNV-ST-N001 (Dec 2023) Table 11-18 as named by the module, (220 - BP)/60 between 40 and 100 t; not confirmed, not scored
+  hand_calculation: BP 95 tf; factor (220 - 95) / 60 = 2.0833; MBL = 197.917 tf = 1940899.5 N; leg = MBL + 40 tf (25 % = 49.5 t > 40 t).
+
+- id: towgear-mbl-120t
+  function: digitalmodel.marine_operations.towing:check_towing_gear
+  mcp_tool: towline_load
+  call: digitalmodel.marine_operations.towing:check_towing_gear
+  args: [{new: "digitalmodel.marine_operations.towing:TowEquipment", args: [1176798.0, 0.8, 3.0e+6, 3.0e+6]}]
+  outputs: {mbl: required_mbl_n, leg: required_leg_ulc_n}
+  expected: {mbl: 2353596.0, leg: 2745862.0}
+  tolerance: {rel: 1.0e-12}
+  units: {mbl: N, leg: N}
+  assumed: true
+  source:
+    type: standard
+    ref: DNV-ST-N001 (Dec 2023) Table 11-18 as named by the module, factor 2.0 at high BP; not confirmed, not scored
+  hand_calculation: BP 120 tf; 2.0 x 120 = 240 tf = 2353596 N; leg = 240 + 40 = 280 tf = 2745862 N.
+
+- id: towgear-benign-area-70t
+  function: digitalmodel.marine_operations.towing:check_towing_gear
+  mcp_tool: towline_load
+  call: digitalmodel.marine_operations.towing:check_towing_gear
+  args: [{new: "digitalmodel.marine_operations.towing:TowEquipment", args: [686465.5, 0.8, 1.0e+6, 2.0e+6]}]
+  kwargs: {benign_area: true}
+  outputs: {mbl: required_mbl_n, towline_ok: towline_ok}
+  expected: {mbl: 1372931.0, towline_ok: false}
+  tolerance: {rel: 1.0e-12}
+  units: {benign_area: "-", mbl: N, towline_ok: "-"}
+  assumed: true
+  source:
+    type: standard
+    ref: DNV-ST-N001 (Dec 2023) Table 11-18 as named by the module, benign areas 2.0 BP; not confirmed, not scored
+  hand_calculation: 2.0 x 686465.5 = 1372931 N > 1.0e6 N selected, so the towline is not adequate.
+
+- id: towgear-refuses-zero-efficiency
+  function: digitalmodel.marine_operations.towing:TowEquipment
+  mcp_tool: towline_load
+  adapter: refusal
+  inputs:
+    target: digitalmodel.marine_operations.towing:TowEquipment
+    args: [686465.5, 0.0, 1.0e+6, 2.0e+6]
+  expected: {refused: true}
+  units: {target: "-", args: "-", refused: "-"}
+  source:
+    type: hand_calculation
+    ref: Effective pull = efficiency x BP; zero efficiency gives no pull
+  hand_calculation: TowEquipment(continuous_bp_n N, efficiency -, towline_mbl_n N, bridle_leg_ulc_n N); efficiency must lie in (0, 1]; refuse 0.
+
+# ===========================================================================
+# Two-leg sling  T = W / (2 cos theta)   (specialized.rigging.statics)
+# ===========================================================================
+- id: sling-two-leg-30deg
+  function: digitalmodel.specialized.rigging.statics:calculate_two_leg_sling_forces
+  mcp_tool: sling_tension
+  call: digitalmodel.specialized.rigging.statics:calculate_two_leg_sling_forces
+  kwargs: {applied_vertical_load: 100.0, angle_from_vertical_deg: 30.0}
+  outputs: {T: tension_per_leg, V: vertical_force_per_leg, H: right_horizontal_force}
+  expected: {T: 57.735026918962575, V: 50.0, H: 28.867513459481284}
+  tolerance: {rel: 1.0e-12}
+  units: {applied_vertical_load: kN, angle_from_vertical_deg: deg, T: kN, V: kN, H: kN}
+  source:
+    type: textbook
+    ref: Baker and Haynes, Engineering Statics, Open and Interactive (2020), Sec. 3.3 particle equilibrium in two dimensions
+  hand_calculation: 2 T cos 30 = 100 -> T = 50 / 0.8660254 = 57.735027 kN; H = T sin 30 = 28.867513 kN.
+
+- id: sling-two-leg-vertical
+  function: digitalmodel.specialized.rigging.statics:calculate_two_leg_sling_forces
+  mcp_tool: sling_tension
+  call: digitalmodel.specialized.rigging.statics:calculate_two_leg_sling_forces
+  kwargs: {applied_vertical_load: 100.0, angle_from_vertical_deg: 0.0}
+  outputs: {T: tension_per_leg, H: right_horizontal_force}
+  expected: {T: 50.0, H: 0.0}
+  tolerance: {rel: 1.0e-12, H: {abs: 1.0e-12}}
+  units: {applied_vertical_load: kN, angle_from_vertical_deg: deg, T: kN, H: kN}
+  source:
+    type: textbook
+    ref: Baker and Haynes (2020), Sec. 3.3
+  hand_calculation: Vertical legs share the load equally, 50 kN each, no horizontal component.
+
+- id: sling-two-leg-60deg
+  function: digitalmodel.specialized.rigging.statics:calculate_two_leg_sling_forces
+  mcp_tool: sling_tension
+  call: digitalmodel.specialized.rigging.statics:calculate_two_leg_sling_forces
+  kwargs: {applied_vertical_load: 100.0, angle_from_vertical_deg: 60.0}
+  outputs: {T: tension_per_leg, H: left_horizontal_force}
+  expected: {T: 100.0, H: -86.60254037844383}
+  tolerance: {rel: 1.0e-12}
+  units: {applied_vertical_load: kN, angle_from_vertical_deg: deg, T: kN, H: kN}
+  source:
+    type: textbook
+    ref: Baker and Haynes (2020), Sec. 3.3
+  hand_calculation: T = 50 / cos 60 = 100 kN; left horizontal component -100 sin 60 = -86.6025 kN.
+
+- id: sling-two-leg-near-horizontal
+  function: digitalmodel.specialized.rigging.statics:calculate_two_leg_sling_forces
+  mcp_tool: sling_tension
+  call: digitalmodel.specialized.rigging.statics:calculate_two_leg_sling_forces
+  kwargs: {applied_vertical_load: 100.0, angle_from_vertical_deg: 89.9}
+  outputs: {T: tension_per_leg}
+  expected: {T: 28647.90430095754}
+  tolerance: {rel: 1.0e-9}
+  units: {applied_vertical_load: kN, angle_from_vertical_deg: deg, T: kN}
+  source:
+    type: textbook
+    ref: Baker and Haynes (2020), Sec. 3.3 (non-linear region as theta approaches 90 deg)
+  hand_calculation: T = 50 / cos(89.9 deg) = 50 / 0.00174533 = 28647.904 kN.
+
+- id: sling-two-leg-numpy-int
+  function: digitalmodel.specialized.rigging.statics:calculate_two_leg_sling_forces
+  mcp_tool: sling_tension
+  call: digitalmodel.specialized.rigging.statics:calculate_two_leg_sling_forces
+  kwargs: {applied_vertical_load: {new: "numpy:int32", args: [100]}, angle_from_vertical_deg: {new: "numpy:int64", args: [45]}}
+  outputs: {T: tension_per_leg}
+  expected: {T: 70.71067811865474}
+  tolerance: {rel: 1.0e-12}
+  units: {applied_vertical_load: kN, angle_from_vertical_deg: deg, T: kN}
+  source:
+    type: textbook
+    ref: Baker and Haynes (2020), Sec. 3.3
+  hand_calculation: T = 50 / cos 45 = 70.710678 kN.
+
+- id: sling-refuses-horizontal-legs
+  function: digitalmodel.specialized.rigging.statics:calculate_two_leg_sling_forces
+  mcp_tool: sling_tension
+  adapter: refusal
+  inputs:
+    target: digitalmodel.specialized.rigging.statics:calculate_two_leg_sling_forces
+    kwargs: {applied_vertical_load: 100.0, angle_from_vertical_deg: 90.0}
+  expected: {refused: true}
+  units: {target: "-", kwargs: "-", refused: "-", angle_from_vertical_deg: deg}
+  source:
+    type: hand_calculation
+    ref: Horizontal legs carry no vertical load (cos 90 = 0)
+  hand_calculation: No finite tension supports the load at 90 deg; refuse.
+
+- id: sling-refuses-nan-angle
+  function: digitalmodel.specialized.rigging.statics:calculate_two_leg_sling_forces
+  mcp_tool: sling_tension
+  adapter: refusal
+  inputs:
+    target: digitalmodel.specialized.rigging.statics:calculate_two_leg_sling_forces
+    kwargs: {applied_vertical_load: 100.0, angle_from_vertical_deg: .nan}
+  expected: {refused: true}
+  units: {target: "-", kwargs: "-", refused: "-", angle_from_vertical_deg: deg}
+  source:
+    type: hand_calculation
+    ref: Repository input rule #5364
+  hand_calculation: NaN angle; refuse.
+
+# ===========================================================================
+# Multi-sling equal tension and equal strain  (marine_ops.installation.sling_equal_strain)
+# ===========================================================================
+- id: slingset-equal-tension-three-slings
+  function: digitalmodel.marine_ops.installation.sling_equal_strain:equal_sling_tension
+  call: digitalmodel.marine_ops.installation.sling_equal_strain:equal_sling_tension
+  kwargs: {total_load: 1000.0, vertical_cosines: [1.0, 0.8, 0.8]}
+  expected: {T: 384.6153846153846}
+  tolerance: {rel: 1.0e-12}
+  units: {total_load: kN, vertical_cosines: "-", T: kN}
+  source:
+    type: textbook
+    ref: Baker and Haynes (2020), Sec. 3.5 particle equilibrium in three dimensions, sum T c_i = W
+  hand_calculation: T = 1000 / (1 + 0.8 + 0.8) = 384.615385 kN.
+
+- id: slingset-reference-stretch
+  function: digitalmodel.marine_ops.installation.sling_equal_strain:vertical_sling_stretch
+  call: digitalmodel.marine_ops.installation.sling_equal_strain:vertical_sling_stretch
+  kwargs: {tension: 500.0, vertical_length: 10.0, axial_stiffness: 250000.0}
+  expected: {z: 0.02}
+  tolerance: {rel: 1.0e-12}
+  units: {tension: kN, vertical_length: m, axial_stiffness: kN, z: m}
+  source:
+    type: textbook
+    ref: Gere and Goodno, Mechanics of Materials, Ch. 2, elongation of a prismatic bar delta = P L / (E A)
+  hand_calculation: z = 500 x 10 / 250000 = 0.02 m.
+
+- id: slingset-stretched-length
+  function: digitalmodel.marine_ops.installation.sling_equal_strain:stretched_sling_length
+  call: digitalmodel.marine_ops.installation.sling_equal_strain:stretched_sling_length
+  kwargs: {horizontal_x: 6.0, horizontal_y: 0.0, vertical: 8.0, settlement: 0.02}
+  expected: {Ls: 10.016007188495822}
+  tolerance: {rel: 1.0e-12}
+  units: {horizontal_x: m, horizontal_y: m, vertical: m, settlement: m, Ls: m}
+  source:
+    type: hand_calculation
+    ref: Pythagoras with the lift point lowered by the settlement
+  hand_calculation: L' = sqrt(6^2 + 8.02^2) = sqrt(100.3204) = 10.0160072 m.
+
+- id: slingset-equal-strain-shortening
+  function: digitalmodel.marine_ops.installation.sling_equal_strain:equal_strain_shortening
+  call: digitalmodel.marine_ops.installation.sling_equal_strain:equal_strain_shortening
+  kwargs: {length: 10.0, stretched_length: 10.016007188495822, reference_length: 10.0, reference_stretch: 0.02}
+  expected: {b: 0.00398484182053771}
+  tolerance: {rel: 1.0e-9}
+  units: {length: m, stretched_length: m, reference_length: m, reference_stretch: m, b: m}
+  source:
+    type: hand_calculation
+    ref: Hooke's law, equal strain z / V in the shortened sling
+  hand_calculation: >-
+    Solved directly from the strain condition (L' - (L - b)) / (L - b) = z / V: L - b = L' / (1 + z / V)
+    = 10.0160072 / 1.002 = 9.9960152, so b = 0.0039848 m (not from the module's rearranged formula).
+
+- id: slingset-shortened-strain-equals-reference
+  function: digitalmodel.marine_ops.installation.sling_equal_strain:shortened_sling_strain
+  call: digitalmodel.marine_ops.installation.sling_equal_strain:shortened_sling_strain
+  kwargs: {length: 10.0, stretched_length: 10.016007188495822, shortening: 0.00398484182053771}
+  expected: {strain: 0.002}
+  tolerance: {rel: 1.0e-9}
+  units: {length: m, stretched_length: m, shortening: m, strain: "-"}
+  source:
+    type: hand_calculation
+    ref: Engineering strain of the fabricated sling
+  hand_calculation: (10.0160072 - 9.9960152) / 9.9960152 = 0.002 = z / V = 0.02 / 10.
+
+- id: slingset-refuses-drop-longer-than-sling
+  function: digitalmodel.marine_ops.installation.sling_equal_strain:vertical_direction_cosine
+  adapter: refusal
+  inputs:
+    target: digitalmodel.marine_ops.installation.sling_equal_strain:vertical_direction_cosine
+    kwargs: {vertical_drop: 12.0, length: 10.0}
+  expected: {refused: true}
+  units: {target: "-", kwargs: "-", refused: "-", vertical_drop: m, length: m}
+  source:
+    type: hand_calculation
+    ref: A direction cosine cannot exceed 1
+  hand_calculation: 12 / 10 = 1.2 > 1; refuse.
+
+# ===========================================================================
+# Splash zone: slamming and varying buoyancy  (marine_ops.installation.splash_zone)
+# ===========================================================================
+- id: splash-slamming-force
+  function: digitalmodel.marine_ops.installation.splash_zone:slamming_force
+  call: digitalmodel.marine_ops.installation.splash_zone:slamming_force
+  kwargs:
+    structure: {new: "digitalmodel.marine_ops.installation.models:Structure",
+                kwargs: {name: box, length_m: 10.0, width_m: 5.0, height_m: 3.0, mass_air_kg: 50000.0, C_s: 5.0}}
+    lowering_velocity_m_s: 1.0
+    wave_particle_velocity_m_s: 0.5
+  expected: {F: 288281.25}
+  tolerance: {rel: 1.0e-12}
+  units: {structure: "m, kg, -", lowering_velocity_m_s: m/s, wave_particle_velocity_m_s: m/s, F: N}
+  source:
+    type: textbook
+    ref: >-
+      Faltinsen (1990), Ch. 9, slamming coefficient defined by F = 0.5 rho C_s A v^2 (also the form of
+      DNV-RP-H103 (2011) Sec. 3.2.5, named by the module but not read here)
+  hand_calculation: v = 1.0 + 0.5 = 1.5 m/s; 0.5 x 1025 x 5.0 x 50 m2 x 2.25 = 288281.25 N.
+
+- id: splash-slamming-water-moving-with-structure
+  function: digitalmodel.marine_ops.installation.splash_zone:slamming_force
+  call: digitalmodel.marine_ops.installation.splash_zone:slamming_force
+  kwargs:
+    structure: {new: "digitalmodel.marine_ops.installation.models:Structure",
+                kwargs: {name: box, length_m: 10.0, width_m: 5.0, height_m: 3.0, mass_air_kg: 50000.0, C_s: 5.0}}
+    lowering_velocity_m_s: 1.0
+    wave_particle_velocity_m_s: -1.0
+  expected: {F: 0.0}
+  tolerance: {abs: 1.0e-9}
+  units: {structure: "m, kg, -", lowering_velocity_m_s: m/s, wave_particle_velocity_m_s: m/s, F: N}
+  source:
+    type: hand_calculation
+    ref: Faltinsen (1990), Ch. 9; slamming depends on the relative velocity
+  hand_calculation: Water surface falling at 1.0 m/s with the structure lowered at 1.0 m/s gives zero relative velocity.
+
+- id: splash-varying-buoyancy
+  function: digitalmodel.marine_ops.installation.splash_zone:varying_buoyancy_force
+  call: digitalmodel.marine_ops.installation.splash_zone:varying_buoyancy_force
+  kwargs:
+    structure: {new: "digitalmodel.marine_ops.installation.models:Structure",
+                kwargs: {name: box, length_m: 10.0, width_m: 5.0, height_m: 3.0, mass_air_kg: 50000.0}}
+    wave_amplitude_m: 1.0
+  expected: {F: 502590.8125}
+  tolerance: {rel: 1.0e-12}
+  units: {structure: "m, kg", wave_amplitude_m: m, F: N}
+  source:
+    type: textbook
+    ref: Archimedes, buoyancy change rho g A_w zeta of a wall-sided body (any hydrostatics text)
+  hand_calculation: 1025 x 9.80665 x (10 x 5) x 1.0 = 502590.81 N.
+
+- id: splash-varying-buoyancy-refuses-nan
+  function: digitalmodel.marine_ops.installation.splash_zone:varying_buoyancy_force
+  adapter: refusal
+  inputs:
+    target: digitalmodel.marine_ops.installation.splash_zone:varying_buoyancy_force
+    kwargs:
+      structure: {new: "digitalmodel.marine_ops.installation.models:Structure",
+                  kwargs: {name: box, length_m: 10.0, width_m: 5.0, height_m: 3.0, mass_air_kg: 50000.0}}
+      wave_amplitude_m: .nan
+  expected: {refused: true}
+  units: {target: "-", kwargs: "-", refused: "-", wave_amplitude_m: m}
+  source:
+    type: hand_calculation
+    ref: Repository input rule #5364; slamming_force in the same module refuses NaN velocities
+  hand_calculation: A NaN amplitude gives a NaN hook-load term; refuse.
+
+- id: splash-varying-buoyancy-refuses-negative-amplitude
+  function: digitalmodel.marine_ops.installation.splash_zone:varying_buoyancy_force
+  adapter: refusal
+  inputs:
+    target: digitalmodel.marine_ops.installation.splash_zone:varying_buoyancy_force
+    kwargs:
+      structure: {new: "digitalmodel.marine_ops.installation.models:Structure",
+                  kwargs: {name: box, length_m: 10.0, width_m: 5.0, height_m: 3.0, mass_air_kg: 50000.0}}
+      wave_amplitude_m: -1.0
+  expected: {refused: true}
+  units: {target: "-", kwargs: "-", refused: "-", wave_amplitude_m: m}
+  source:
+    type: hand_calculation
+    ref: A wave amplitude is a magnitude
+  hand_calculation: >-
+    A negative amplitude gives a negative peak force, which lowers the maximum hook load and raises the
+    minimum in splash_zone_assessment (non-conservative for snap); refuse.
+
+# ===========================================================================
+# Crane-tip motion  (marine_ops.installation.crane_tip_motion)
+# ===========================================================================
+- id: tip-unit-rao-pm-hs2
+  function: digitalmodel.marine_ops.installation.crane_tip_motion:crane_tip_significant_motion
+  adapter: crane_tip_constant_rao
+  inputs: {rao: 1.0, Hs: 2.0, Tp: 10.0, spectrum: pm, w_min: 0.05, w_max_over_wp: 20.0, n: 8001}
+  expected: {motion: 1.0}
+  tolerance: {rel: 1.0e-4}
+  units: {rao: m/m, Hs: m, Tp: s, spectrum: "-", w_min: rad/s, w_max_over_wp: "-", n: "-", motion: m}
+  source:
+    type: textbook
+    ref: Ochi, Ocean Waves (1998), Ch. 2, Hs = 4 sqrt(m0); significant single amplitude = 2 sqrt(m0)
+  hand_calculation: >-
+    RAO 1 copies the sea: m0 = Hs^2 / 16 = 0.25 m2, 2 sqrt(m0) = 1.0 m. Truncation above 20 wp removes
+    A / (4 w^4) = 7.8e-6 of m0; tolerance 1e-4.
+
+- id: tip-unit-rao-pm-velocity
+  function: digitalmodel.marine_ops.installation.crane_tip_motion:crane_tip_significant_velocity
+  adapter: crane_tip_constant_rao
+  inputs: {rao: 1.0, Hs: 2.0, Tp: 10.0, spectrum: pm, w_min: 0.05, w_max_over_wp: 60.0, n: 60001}
+  expected: {velocity: 0.8844938952803447}
+  tolerance: {rel: 5.0e-4}
+  units: {rao: m/m, Hs: m, Tp: s, spectrum: "-", w_min: rad/s, w_max_over_wp: "-", n: "-", velocity: m/s}
+  source:
+    type: hand_calculation
+    ref: >-
+      Pierson-Moskowitz spectrum S = A w^-5 exp(-B w^-4), A = (5/16) Hs^2 wp^4, B = 1.25 wp^4;
+      m_n = (A / 4) B^((n - 4) / 4) Gamma((4 - n) / 4)
+  hand_calculation: >-
+    m2 = (5/64) sqrt(pi / 1.25) Hs^2 wp^2 = 0.123854 x 4 x 0.394784 = 0.195584 m2/s2; 2 sqrt(m2) =
+    0.884494 m/s. The tail above 60 wp is A / (2 w^2) = 3.5e-4 of m2 (1.8e-4 of the velocity); tolerance 5e-4.
+
+- id: tip-zero-sea
+  function: digitalmodel.marine_ops.installation.crane_tip_motion:crane_tip_significant_motion
+  adapter: crane_tip_constant_rao
+  inputs: {rao: 1.5, Hs: 0.0, Tp: 8.0, spectrum: jonswap, w_min: 0.05, w_max_over_wp: 10.0, n: 2001}
+  expected: {motion: 0.0, velocity: 0.0}
+  tolerance: {abs: 1.0e-12}
+  units: {rao: m/m, Hs: m, Tp: s, spectrum: "-", w_min: rad/s, w_max_over_wp: "-", n: "-", motion: m, velocity: m/s}
+  source:
+    type: hand_calculation
+    ref: Calm sea, zero spectral energy
+  hand_calculation: Hs = 0 gives S = 0 and zero motion.
+
+- id: tip-refuses-negative-rao
+  function: digitalmodel.marine_ops.installation.crane_tip_motion:crane_tip_significant_motion
+  adapter: refusal
+  inputs:
+    target: digitalmodel.marine_ops.installation.crane_tip_motion:crane_tip_significant_motion
+    kwargs: {tip_rao_amplitude: {array: [0.5, -1.0, 0.5]}, hs_m: 2.0, tp_s: 8.0, frequencies: {array: [0.5, 0.8, 1.1]}}
+  expected: {refused: true}
+  units: {target: "-", kwargs: "-", refused: "-", tip_rao_amplitude: m/m, hs_m: m, tp_s: s, frequencies: rad/s}
+  source:
+    type: hand_calculation
+    ref: An RAO amplitude is a magnitude
+  hand_calculation: A negative amplitude; refuse.
+
+# ===========================================================================
+# Scatter-diagram workability and Hs limit search  (marine_ops.installation.operability)
+# ===========================================================================
+- id: scatter-flat-limit-2m
+  function: digitalmodel.marine_ops.installation.operability:weather_window_operability
+  mcp_tool: scatter_workability
+  call: digitalmodel.marine_ops.installation.operability:weather_window_operability
+  kwargs:
+    operability: {new: "digitalmodel.marine_ops.installation.models:OperabilityResult",
+                  args: [2.0, {array: [2.0, 2.0]}, heave, 0.0, {tp_range_s: {array: [6.0, 10.0]}}]}
+    scatter_hs: {array: [1.0, 2.0, 3.0]}
+    scatter_tp: {array: [6.0, 8.0, 10.0]}
+    scatter_counts: {array: [[10, 20, 10], [5, 10, 5], [2, 3, 4]]}
+  expected: {pct: 86.95652173913044}
+  tolerance: {rel: 1.0e-12}
+  units: {operability: "m, s", scatter_hs: m, scatter_tp: s, scatter_counts: "-", pct: "%"}
+  source:
+    type: hand_calculation
+    ref: Weighted occurrence of sea states at or below the limit (DNV-ST-N001 workability, counting only)
+  hand_calculation: Total 69; Hs 1 and 2 m bins (2 m at the limit counts) hold 40 + 20 = 60; 100 x 60 / 69 = 86.957 %.
+
+- id: scatter-tp-dependent-limit
+  function: digitalmodel.marine_ops.installation.operability:weather_window_operability
+  mcp_tool: scatter_workability
+  call: digitalmodel.marine_ops.installation.operability:weather_window_operability
+  kwargs:
+    operability: {new: "digitalmodel.marine_ops.installation.models:OperabilityResult",
+                  args: [1.0, {array: [1.0, 3.0]}, heave, 0.0, {tp_range_s: {array: [6.0, 10.0]}}]}
+    scatter_hs: {array: [1.0, 2.0, 3.0]}
+    scatter_tp: {array: [6.0, 8.0, 10.0]}
+    scatter_counts: {array: [[10, 20, 10], [5, 10, 5], [2, 3, 4]]}
+  expected: {pct: 85.5072463768116}
+  tolerance: {rel: 1.0e-12}
+  units: {operability: "m, s", scatter_hs: m, scatter_tp: s, scatter_counts: "-", pct: "%"}
+  source:
+    type: hand_calculation
+    ref: Linear interpolation of the Hs limit in Tp, then counting
+  hand_calculation: >-
+    Limits 1 m at 6 s, 2 m at 8 s, 3 m at 10 s. Operable: Tp 6: 10; Tp 8: 20 + 10; Tp 10: 10 + 5 + 4.
+    59 / 69 = 85.507 %.
+
+- id: scatter-numpy-int-counts
+  function: digitalmodel.marine_ops.installation.operability:weather_window_operability
+  mcp_tool: scatter_workability
+  call: digitalmodel.marine_ops.installation.operability:weather_window_operability
+  kwargs:
+    operability: {new: "digitalmodel.marine_ops.installation.models:OperabilityResult",
+                  args: [2.0, {array: [2.0, 2.0]}, heave, 0.0, {tp_range_s: {array: [6.0, 10.0]}}]}
+    scatter_hs: {array: [1.0, 2.0, 3.0]}
+    scatter_tp: {array: [6.0, 8.0, 10.0]}
+    scatter_counts: {new: "numpy:array", args: [[[10, 20, 10], [5, 10, 5], [2, 3, 4]]], kwargs: {dtype: int64}}
+  expected: {pct: 86.95652173913044}
+  tolerance: {rel: 1.0e-12}
+  units: {operability: "m, s", scatter_hs: m, scatter_tp: s, scatter_counts: "-", pct: "%"}
+  source:
+    type: hand_calculation
+    ref: As scatter-flat-limit-2m with int64 counts
+  hand_calculation: 60 / 69 = 86.957 %.
+
+- id: scatter-refuses-nan-count
+  function: digitalmodel.marine_ops.installation.operability:weather_window_operability
+  mcp_tool: scatter_workability
+  adapter: refusal
+  inputs:
+    target: digitalmodel.marine_ops.installation.operability:weather_window_operability
+    kwargs:
+      operability: {new: "digitalmodel.marine_ops.installation.models:OperabilityResult",
+                    args: [2.0, {array: [2.0, 2.0]}, heave, 0.0, {tp_range_s: {array: [6.0, 10.0]}}]}
+      scatter_hs: {array: [1.0, 2.0]}
+      scatter_tp: {array: [6.0, 8.0]}
+      scatter_counts: {array: [[10, .nan], [5, 10]]}
+  expected: {refused: true}
+  units: {target: "-", kwargs: "-", refused: "-", scatter_counts: "-"}
+  source:
+    type: hand_calculation
+    ref: Repository input rule #5364; an occurrence count is a finite number
+  hand_calculation: A NaN count makes the total NaN and the percentage NaN; refuse.
+
+- id: scatter-refuses-negative-count
+  function: digitalmodel.marine_ops.installation.operability:weather_window_operability
+  mcp_tool: scatter_workability
+  adapter: refusal
+  inputs:
+    target: digitalmodel.marine_ops.installation.operability:weather_window_operability
+    kwargs:
+      operability: {new: "digitalmodel.marine_ops.installation.models:OperabilityResult",
+                    args: [2.0, {array: [2.0, 2.0]}, heave, 0.0, {tp_range_s: {array: [6.0, 10.0]}}]}
+      scatter_hs: {array: [1.0, 3.0]}
+      scatter_tp: {array: [6.0, 8.0]}
+      scatter_counts: {array: [[10, 10], [-5, 5]]}
+  expected: {refused: true}
+  units: {target: "-", kwargs: "-", refused: "-", scatter_counts: "-"}
+  source:
+    type: hand_calculation
+    ref: Occurrence counts cannot be negative
+  hand_calculation: >-
+    Total 20, operable 20, so the module would report 100 % although the 3 m row holds sea states
+    above the limit; refuse.
+
+- id: hslimit-search-sqrt-criterion
+  function: digitalmodel.marine_ops.installation.operability:hs_limit_for_criterion
+  call: digitalmodel.marine_ops.installation.operability:hs_limit_for_criterion
+  kwargs: {vessel: null, heading_deg: 0.0, criterion_fn: {const: "math:sqrt"}, allowable: 1.2}
+  expected: {hs: 1.4}
+  tolerance: {abs: 1.0e-9}
+  units: {vessel: "-", heading_deg: deg, criterion_fn: "-", allowable: m, hs: m}
+  source:
+    type: hand_calculation
+    ref: Largest grid Hs (0.1 m steps) with response <= allowable
+  hand_calculation: sqrt(Hs) <= 1.2 holds to Hs = 1.44 m; the last 0.1 m grid point is 1.4 m (sqrt 1.5 = 1.225 > 1.2).
+
+- id: hslimit-search-infeasible
+  function: digitalmodel.marine_ops.installation.operability:hs_limit_for_criterion
+  call: digitalmodel.marine_ops.installation.operability:hs_limit_for_criterion
+  kwargs: {vessel: null, heading_deg: 0.0, criterion_fn: {const: "math:sqrt"}, allowable: 0.1}
+  expected: {hs: 0.0}
+  tolerance: {abs: 1.0e-12}
+  units: {vessel: "-", heading_deg: deg, criterion_fn: "-", allowable: m, hs: m}
+  source:
+    type: hand_calculation
+    ref: No grid point satisfies the criterion
+  hand_calculation: sqrt(0.1) = 0.316 > 0.1 at the first grid point; limit 0.
+
+# ===========================================================================
+# Weather windows and waiting on weather  (weather_window.workflow, orcaflex.weather_window)
+# ===========================================================================
+- id: window-three-spells
+  function: digitalmodel.weather_window.workflow:assess_weather_window
+  mcp_tool: weather_window
+  call: digitalmodel.weather_window.workflow:assess_weather_window
+  kwargs: {hs_timeseries: [1.0, 1.0, 3.0, 1.0, 1.0, 1.0, 3.0, 1.0], hs_limit: 2.0, required_duration_hours: 6.0,
+           time_step_hours: 3.0}
+  outputs: {workability: workability_pct, calm: calm_hours_pct, longest: longest_window_hours,
+            viable: num_viable_windows, n: num_windows, mean: mean_window_hours, status: screening_status}
+  expected: {workability: 62.5, calm: 75.0, longest: 9.0, viable: 2, n: 3, mean: 6.0, status: pass}
+  tolerance: {rel: 1.0e-12}
+  units: {hs_timeseries: m, hs_limit: m, required_duration_hours: h, time_step_hours: h, workability: "%",
+          calm: "%", longest: h, viable: "-", n: "-", mean: h, status: "-"}
+  source:
+    type: hand_calculation
+    ref: Persistence counting of consecutive samples at or below the limit (the module's stated basis)
+  hand_calculation: >-
+    Spells of 2, 3 and 1 samples = 6, 9 and 3 h of a 24 h record. Usable (>= 6 h): 6 + 9 = 15 h = 62.5 %;
+    calm 18 h = 75 %; mean (6 + 9 + 3) / 3 = 6.0 h.
+
+- id: window-sample-at-limit-counts
+  function: digitalmodel.weather_window.workflow:assess_weather_window
+  mcp_tool: weather_window
+  call: digitalmodel.weather_window.workflow:assess_weather_window
+  kwargs: {hs_timeseries: [2.0, 2.0, 2.5], hs_limit: 2.0, required_duration_hours: 6.0, time_step_hours: 3.0}
+  outputs: {workability: workability_pct, status: screening_status}
+  expected: {workability: 66.66666666666667, status: pass}
+  tolerance: {rel: 1.0e-12}
+  units: {hs_timeseries: m, hs_limit: m, required_duration_hours: h, time_step_hours: h, workability: "%", status: "-"}
+  source:
+    type: hand_calculation
+    ref: Operation allowed at Hs equal to the limit
+  hand_calculation: Two samples at 2.0 m give one 6 h window; 6 / 9 = 66.667 %.
+
+- id: window-required-workability-not-met
+  function: digitalmodel.weather_window.workflow:assess_weather_window
+  mcp_tool: weather_window
+  call: digitalmodel.weather_window.workflow:assess_weather_window
+  kwargs: {hs_timeseries: [1.0, 1.0, 3.0, 1.0, 1.0, 1.0, 3.0, 1.0], hs_limit: 2.0, required_duration_hours: 6.0,
+           time_step_hours: 3.0, required_workability_pct: 70.0}
+  outputs: {status: screening_status, fits: operation_fits_window}
+  expected: {status: fail, fits: true}
+  units: {hs_timeseries: m, hs_limit: m, required_duration_hours: h, time_step_hours: h,
+          required_workability_pct: "%", status: "-", fits: "-"}
+  source:
+    type: hand_calculation
+    ref: Workability 62.5 % against a 70 % target
+  hand_calculation: A window fits, but 62.5 % < 70 %, so the screen fails.
+
+- id: window-missing-reading-breaks-spell
+  function: digitalmodel.weather_window.workflow:assess_weather_window
+  mcp_tool: weather_window
+  call: digitalmodel.weather_window.workflow:assess_weather_window
+  kwargs: {hs_timeseries: [1.0, 1.0, -99.0, 1.0, 1.0], hs_limit: 2.0, required_duration_hours: 6.0, time_step_hours: 3.0}
+  outputs: {workability: workability_pct, longest: longest_window_hours, n: num_windows}
+  expected: {workability: 80.0, longest: 6.0, n: 2}
+  tolerance: {rel: 1.0e-12}
+  units: {hs_timeseries: m, hs_limit: m, required_duration_hours: h, time_step_hours: h, workability: "%", longest: h, n: "-"}
+  source:
+    type: hand_calculation
+    ref: A missing reading (-99) is not calm and stays in the record (#5369)
+  hand_calculation: Two 6 h spells of a 15 h record; 12 / 15 = 80 %.
+
+- id: window-nan-reading-breaks-spell
+  function: digitalmodel.weather_window.workflow:assess_weather_window
+  mcp_tool: weather_window
+  call: digitalmodel.weather_window.workflow:assess_weather_window
+  kwargs: {hs_timeseries: [1.0, .nan, 1.0], hs_limit: 2.0, required_duration_hours: 3.0, time_step_hours: 3.0}
+  outputs: {workability: workability_pct, n: num_windows, longest: longest_window_hours}
+  expected: {workability: 66.66666666666667, n: 2, longest: 3.0}
+  tolerance: {rel: 1.0e-12}
+  units: {hs_timeseries: m, hs_limit: m, required_duration_hours: h, time_step_hours: h, workability: "%", n: "-", longest: h}
+  source:
+    type: hand_calculation
+    ref: A NaN reading is not calm (#5369)
+  hand_calculation: Two 3 h spells of a 9 h record; 6 / 9 = 66.667 %.
+
+- id: window-no-calm-spell
+  function: digitalmodel.weather_window.workflow:assess_weather_window
+  mcp_tool: weather_window
+  call: digitalmodel.weather_window.workflow:assess_weather_window
+  kwargs: {hs_timeseries: [2.5, 3.0, 4.0], hs_limit: 2.0, required_duration_hours: 3.0, time_step_hours: 3.0}
+  outputs: {workability: workability_pct, longest: longest_window_hours, status: screening_status}
+  expected: {workability: 0.0, longest: 0.0, status: fail}
+  tolerance: {abs: 1.0e-12}
+  units: {hs_timeseries: m, hs_limit: m, required_duration_hours: h, time_step_hours: h, workability: "%", longest: h, status: "-"}
+  source:
+    type: hand_calculation
+    ref: No sample at or below the limit
+  hand_calculation: No window; workability 0 %, fail.
+
+- id: window-numpy-int-series
+  function: digitalmodel.weather_window.workflow:assess_weather_window
+  mcp_tool: weather_window
+  call: digitalmodel.weather_window.workflow:assess_weather_window
+  kwargs:
+    hs_timeseries: [{new: "numpy:int64", args: [1]}, {new: "numpy:int64", args: [1]}, {new: "numpy:int64", args: [3]},
+                    {new: "numpy:int64", args: [1]}]
+    hs_limit: {new: "numpy:int32", args: [2]}
+    required_duration_hours: 6.0
+    time_step_hours: 3.0
+  outputs: {workability: workability_pct, calm: calm_hours_pct}
+  expected: {workability: 50.0, calm: 75.0}
+  tolerance: {rel: 1.0e-12}
+  units: {hs_timeseries: m, hs_limit: m, required_duration_hours: h, time_step_hours: h, workability: "%", calm: "%"}
+  source:
+    type: hand_calculation
+    ref: As window-three-spells with NumPy integers
+  hand_calculation: Spells 6 h and 3 h of a 12 h record; usable 6 h = 50 %; calm 9 h = 75 %.
+
+- id: window-refuses-nan-limit
+  function: digitalmodel.weather_window.workflow:assess_weather_window
+  mcp_tool: weather_window
+  adapter: refusal
+  inputs:
+    target: digitalmodel.weather_window.workflow:assess_weather_window
+    kwargs: {hs_timeseries: [1.0, 1.0], hs_limit: .nan, required_duration_hours: 3.0}
+  expected: {refused: true}
+  units: {target: "-", kwargs: "-", refused: "-", hs_limit: m}
+  source:
+    type: hand_calculation
+    ref: Repository input rule #5364
+  hand_calculation: NaN limit; refuse.
+
+- id: persistence-statistics
+  function: digitalmodel.orcaflex.weather_window:analyse_persistence
+  mcp_tool: weather_window
+  call: digitalmodel.orcaflex.weather_window:analyse_persistence
+  kwargs: {hs_timeseries: {array: [0.5, 1.5, 2.5, 1.0, 1.0, 3.0, 0.5]}, hs_limit: 2.0, time_step_hours: 1.0}
+  outputs: {mean: mean_window_hours, median: median_window_hours, p10: p10_window_hours,
+            p90: p90_window_hours, max: max_window_hours, n: num_windows, total: total_hours_below}
+  expected: {mean: 1.7, median: 2.0, p10: 1.2, p90: 2.0, max: 2.0, n: 3, total: 5.0}
+  tolerance: {rel: 1.0e-12}
+  units: {hs_timeseries: m, hs_limit: m, time_step_hours: h, mean: h, median: h, p10: h, p90: h, max: h, n: "-", total: h}
+  source:
+    type: hand_calculation
+    ref: Persistence counting; percentiles by linear interpolation between order statistics; values rounded to 0.1 h
+  hand_calculation: >-
+    Spells 2, 2, 1 h; mean 5/3 = 1.67 -> 1.7; median 2; sorted [1, 2, 2]: p10 at position 0.2 = 1.2,
+    p90 at 1.8 = 2.0; total 5 h.
+
+- id: wow-replay-fixed-operation
+  function: digitalmodel.orcaflex.weather_window:WoWEstimate.replay_wow_hours
+  mcp_tool: weather_window
+  call: digitalmodel.orcaflex.weather_window:WoWEstimate.replay_wow_hours
+  instance: {new: "digitalmodel.orcaflex.weather_window:WoWEstimate", kwargs: {operation_duration_hours: 2.0}}
+  kwargs: {hs_timeseries: [1.0, 3.0, 1.0, 1.0, 1.0, 3.0, 1.0, 1.0], hs_limit: 2.0, time_step_hours: 1.0}
+  outputs: {base: base_wow_hours, design: design_wow_hours}
+  expected: {base: 0.8571428571428571, design: 1.2857142857142856}
+  tolerance: {rel: 1.0e-12}
+  units: {hs_timeseries: m, hs_limit: m, time_step_hours: h, base: h, design: h}
+  source:
+    type: hand_calculation
+    ref: Replay of a 2 h operation on an hourly record (wait to the next start with two calm samples)
+  hand_calculation: >-
+    Feasible starts 2, 3 and 6. Waits from t = 0..6: 2, 1, 0, 0, 2, 1, 0; mean 6 / 7 = 0.857 h;
+    design wait x contingency 1.5 = 1.286 h.
+
+# ===========================================================================
+# J-tube pull-in  (marine_ops.installation.jtube_pull_in)
+# ===========================================================================
+- id: jtube-vertical-straight-weight-only
+  function: digitalmodel.marine_ops.installation.jtube_pull_in:jtube_pull_in
+  mcp_tool: jtube_pull_in
+  call: digitalmodel.marine_ops.installation.jtube_pull_in:jtube_pull_in
+  args:
+    - [{new: "digitalmodel.marine_ops.installation.jtube_pull_in:Straight", args: [50.0, 1.5707963267948966]}]
+    - [{new: "digitalmodel.marine_ops.installation.jtube_pull_in:LineSection", args: [wire, 60.0, 1.0]}]
+  kwargs:
+    friction: {new: "digitalmodel.marine_ops.installation.jtube_pull_in:Declared", args: [0.3, "benchmark input"]}
+    back_tension_kn: {new: "digitalmodel.marine_ops.installation.jtube_pull_in:Declared", args: [10.0, "benchmark input"]}
+    radial_clearance_m: {new: "digitalmodel.marine_ops.installation.jtube_pull_in:Declared", args: [0.0, "benchmark input"]}
+  outputs: {T: top_tension_kn}
+  expected: {T: 60.0}
+  tolerance: {rel: 1.0e-12}
+  units: {friction: "-", back_tension_kn: kN, radial_clearance_m: m, T: kN}
+  source:
+    type: textbook
+    ref: Beer and Johnston, Vector Mechanics for Engineers, Statics, Ch. 8 (dry friction); vertical line has no normal load
+  hand_calculation: T = 10 + 1.0 kN/m x 50 m = 60 kN; no wall contact, no friction.
+
+- id: jtube-horizontal-straight-friction
+  function: digitalmodel.marine_ops.installation.jtube_pull_in:jtube_pull_in
+  mcp_tool: jtube_pull_in
+  call: digitalmodel.marine_ops.installation.jtube_pull_in:jtube_pull_in
+  args:
+    - [{new: "digitalmodel.marine_ops.installation.jtube_pull_in:Straight", args: [100.0, 0.0]}]
+    - [{new: "digitalmodel.marine_ops.installation.jtube_pull_in:LineSection", args: [pipe, 100.0, 0.5]}]
+  kwargs:
+    friction: {new: "digitalmodel.marine_ops.installation.jtube_pull_in:Declared", args: [0.2, "benchmark input"]}
+    back_tension_kn: {new: "digitalmodel.marine_ops.installation.jtube_pull_in:Declared", args: [5.0, "benchmark input"]}
+    radial_clearance_m: {new: "digitalmodel.marine_ops.installation.jtube_pull_in:Declared", args: [0.0, "benchmark input"]}
+  outputs: {T: top_tension_kn, friction: components_kn.straight_friction}
+  expected: {T: 15.0, friction: 10.0}
+  tolerance: {rel: 1.0e-12}
+  units: {friction: kN, back_tension_kn: kN, radial_clearance_m: m, T: kN}
+  source:
+    type: textbook
+    ref: Beer and Johnston, Statics, Ch. 8, sliding friction mu N
+  hand_calculation: Friction 0.2 x 0.5 x 100 = 10 kN; T = 5 + 10 = 15 kN.
+
+- id: jtube-inclined-straight-45deg
+  function: digitalmodel.marine_ops.installation.jtube_pull_in:jtube_pull_in
+  mcp_tool: jtube_pull_in
+  call: digitalmodel.marine_ops.installation.jtube_pull_in:jtube_pull_in
+  args:
+    - [{new: "digitalmodel.marine_ops.installation.jtube_pull_in:Straight", args: [20.0, 0.7853981633974483]}]
+    - [{new: "digitalmodel.marine_ops.installation.jtube_pull_in:LineSection", args: [pipe, 20.0, 2.0]}]
+  kwargs:
+    friction: {new: "digitalmodel.marine_ops.installation.jtube_pull_in:Declared", args: [0.1, "benchmark input"]}
+    back_tension_kn: {new: "digitalmodel.marine_ops.installation.jtube_pull_in:Declared", args: [0.0, "benchmark input"]}
+    radial_clearance_m: {new: "digitalmodel.marine_ops.installation.jtube_pull_in:Declared", args: [0.0, "benchmark input"]}
+  outputs: {T: top_tension_kn}
+  expected: {T: 31.112698372208094}
+  tolerance: {rel: 1.0e-12}
+  units: {friction: "-", back_tension_kn: kN, radial_clearance_m: m, T: kN}
+  source:
+    type: textbook
+    ref: Beer and Johnston, Statics, Ch. 8, block pulled up an inclined plane
+  hand_calculation: w L (sin 45 + mu cos 45) = 2 x 20 x (0.70711 + 0.070711) = 31.1127 kN.
+
+- id: jtube-weightless-bend-capstan
+  function: digitalmodel.marine_ops.installation.jtube_pull_in:jtube_pull_in
+  mcp_tool: jtube_pull_in
+  call: digitalmodel.marine_ops.installation.jtube_pull_in:jtube_pull_in
+  args:
+    - [{new: "digitalmodel.marine_ops.installation.jtube_pull_in:Arc", args: [5.0, 0.0, 1.5707963267948966]}]
+    - [{new: "digitalmodel.marine_ops.installation.jtube_pull_in:LineSection", args: [wire, 10.0, 0.0]}]
+  kwargs:
+    friction: {new: "digitalmodel.marine_ops.installation.jtube_pull_in:Declared", args: [0.25, "benchmark input"]}
+    back_tension_kn: {new: "digitalmodel.marine_ops.installation.jtube_pull_in:Declared", args: [20.0, "benchmark input"]}
+    radial_clearance_m: {new: "digitalmodel.marine_ops.installation.jtube_pull_in:Declared", args: [0.0, "benchmark input"]}
+  outputs: {T: top_tension_kn}
+  expected: {T: 29.6194534097982}
+  tolerance: {rel: 1.0e-10}
+  units: {friction: "-", back_tension_kn: kN, radial_clearance_m: m, T: kN}
+  source:
+    type: textbook
+    ref: Beer and Johnston, Statics, Ch. 8, belt friction T2 = T1 exp(mu beta) (capstan equation)
+  hand_calculation: 20 x exp(0.25 x pi/2) = 20 x 1.480973 = 29.619 kN.
+
+- id: jtube-frictionless-bend-weight
+  function: digitalmodel.marine_ops.installation.jtube_pull_in:jtube_pull_in
+  mcp_tool: jtube_pull_in
+  call: digitalmodel.marine_ops.installation.jtube_pull_in:jtube_pull_in
+  args:
+    - [{new: "digitalmodel.marine_ops.installation.jtube_pull_in:Arc", args: [10.0, 0.0, 1.5707963267948966]}]
+    - [{new: "digitalmodel.marine_ops.installation.jtube_pull_in:LineSection", args: [pipe, 20.0, 1.0]}]
+  kwargs:
+    friction: {new: "digitalmodel.marine_ops.installation.jtube_pull_in:Declared", args: [0.0, "benchmark input"]}
+    back_tension_kn: {new: "digitalmodel.marine_ops.installation.jtube_pull_in:Declared", args: [5.0, "benchmark input"]}
+    radial_clearance_m: {new: "digitalmodel.marine_ops.installation.jtube_pull_in:Declared", args: [0.0, "benchmark input"]}
+  outputs: {T: top_tension_kn, rise: rise_m}
+  expected: {T: 15.0, rise: 10.0}
+  tolerance: {rel: 1.0e-10}
+  units: {friction: "-", back_tension_kn: kN, radial_clearance_m: m, T: kN, rise: m}
+  source:
+    type: hand_calculation
+    ref: Frictionless string, T - w y is constant along the line (vertical equilibrium)
+  hand_calculation: Quarter bend of radius 10 m rises 10 m; T = 5 + 1.0 x 10 = 15 kN.
+
+- id: jtube-product-bend-stress
+  function: digitalmodel.marine_ops.installation.jtube_pull_in:jtube_pull_in
+  mcp_tool: jtube_pull_in
+  call: digitalmodel.marine_ops.installation.jtube_pull_in:jtube_pull_in
+  args:
+    - [{new: "digitalmodel.marine_ops.installation.jtube_pull_in:Arc", args: [50.0, 0.0, 0.5]}]
+    - [{new: "digitalmodel.marine_ops.installation.jtube_pull_in:LineSection",
+        args: [pipe, 30.0, 0.0, {new: "digitalmodel.marine_ops.installation.jtube_pull_in:Product",
+                                  args: [0.3, 0.25, 42613.065898990375]}]}]
+  kwargs:
+    friction: {new: "digitalmodel.marine_ops.installation.jtube_pull_in:Declared", args: [0.2, "benchmark input"]}
+    back_tension_kn: {new: "digitalmodel.marine_ops.installation.jtube_pull_in:Declared", args: [50.0, "benchmark input"]}
+    radial_clearance_m: {new: "digitalmodel.marine_ops.installation.jtube_pull_in:Declared", args: [0.05, "benchmark input"]}
+  outputs: {stress: peak_bending_stress_mpa, radius: segments.0.product_radius_m}
+  expected: {stress: 621.6216216216216, radius: 49.95}
+  tolerance: {rel: 1.0e-10}
+  units: {friction: "-", back_tension_kn: kN, radial_clearance_m: m, stress: MPa, radius: m}
+  source:
+    type: textbook
+    ref: Gere and Goodno, Mechanics of Materials, Ch. 5, flexure sigma = E y / rho; a weightless tensioned line bears on the inner wall
+  hand_calculation: >-
+    EI = 207 GPa x pi (0.3^4 - 0.25^4) / 64 = 42613.07 kN m2. Product radius 50 - 0.05 = 49.95 m;
+    sigma = E (D/2) / rho = 207000 x 0.15 / 49.95 = 621.62 MPa.
+
+- id: jtube-check-bending-utilisation
+  function: digitalmodel.marine_ops.installation.jtube_pull_in:check_bending
+  mcp_tool: jtube_pull_in
+  call: digitalmodel.marine_ops.installation.jtube_pull_in:check_bending
+  kwargs:
+    result: {peak_bending_stress_mpa: 621.6216216216216}
+    allowable_bending_stress_mpa: {new: "digitalmodel.marine_ops.installation.jtube_pull_in:Declared", args: [700.0, "benchmark input"]}
+  outputs: {util: utilisation, status: status}
+  expected: {util: 0.8880308880308879, status: within_allowable}
+  tolerance: {rel: 1.0e-12}
+  units: {result: MPa, allowable_bending_stress_mpa: MPa, util: "-", status: "-"}
+  source:
+    type: hand_calculation
+    ref: Utilisation = stress / allowable
+  hand_calculation: 621.62 / 700 = 0.888.
+
+- id: jtube-numpy-uint8-length
+  function: digitalmodel.marine_ops.installation.jtube_pull_in:jtube_pull_in
+  mcp_tool: jtube_pull_in
+  call: digitalmodel.marine_ops.installation.jtube_pull_in:jtube_pull_in
+  args:
+    - [{new: "digitalmodel.marine_ops.installation.jtube_pull_in:Straight", args: [{new: "numpy:uint8", args: [200]}, 0.0]}]
+    - [{new: "digitalmodel.marine_ops.installation.jtube_pull_in:LineSection", args: [pipe, {new: "numpy:uint8", args: [250]}, 0.5]}]
+  kwargs:
+    friction: {new: "digitalmodel.marine_ops.installation.jtube_pull_in:Declared", args: [0.2, "benchmark input"]}
+    back_tension_kn: {new: "digitalmodel.marine_ops.installation.jtube_pull_in:Declared", args: [5.0, "benchmark input"]}
+    radial_clearance_m: {new: "digitalmodel.marine_ops.installation.jtube_pull_in:Declared", args: [0.0, "benchmark input"]}
+  outputs: {T: top_tension_kn}
+  expected: {T: 25.0}
+  tolerance: {rel: 1.0e-12}
+  units: {friction: "-", back_tension_kn: kN, radial_clearance_m: m, T: kN}
+  source:
+    type: hand_calculation
+    ref: As jtube-horizontal-straight-friction over 200 m (uint8 lengths must not wrap)
+  hand_calculation: 5 + 0.2 x 0.5 x 200 = 25 kN.
+
+- id: jtube-refuses-nan-friction
+  function: digitalmodel.marine_ops.installation.jtube_pull_in:jtube_pull_in
+  mcp_tool: jtube_pull_in
+  adapter: refusal
+  inputs:
+    target: digitalmodel.marine_ops.installation.jtube_pull_in:jtube_pull_in
+    args:
+      - [{new: "digitalmodel.marine_ops.installation.jtube_pull_in:Straight", args: [100.0, 0.0]}]
+      - [{new: "digitalmodel.marine_ops.installation.jtube_pull_in:LineSection", args: [pipe, 100.0, 0.5]}]
+    kwargs:
+      friction: {new: "digitalmodel.marine_ops.installation.jtube_pull_in:Declared", args: [.nan, "benchmark input"]}
+      back_tension_kn: {new: "digitalmodel.marine_ops.installation.jtube_pull_in:Declared", args: [5.0, "benchmark input"]}
+      radial_clearance_m: {new: "digitalmodel.marine_ops.installation.jtube_pull_in:Declared", args: [0.0, "benchmark input"]}
+  expected: {refused: true}
+  units: {target: "-", args: "-", kwargs: "-", refused: "-"}
+  source:
+    type: hand_calculation
+    ref: Repository input rule #5364
+  hand_calculation: NaN friction; refuse.
+
+- id: jtube-refuses-compression
+  function: digitalmodel.marine_ops.installation.jtube_pull_in:jtube_pull_in
+  mcp_tool: jtube_pull_in
+  adapter: refusal
+  inputs:
+    target: digitalmodel.marine_ops.installation.jtube_pull_in:jtube_pull_in
+    args:
+      - [{new: "digitalmodel.marine_ops.installation.jtube_pull_in:Straight", args: [50.0, -1.5707963267948966]}]
+      - [{new: "digitalmodel.marine_ops.installation.jtube_pull_in:LineSection", args: [pipe, 50.0, 1.0]}]
+    kwargs:
+      friction: {new: "digitalmodel.marine_ops.installation.jtube_pull_in:Declared", args: [0.2, "benchmark input"]}
+      back_tension_kn: {new: "digitalmodel.marine_ops.installation.jtube_pull_in:Declared", args: [10.0, "benchmark input"]}
+      radial_clearance_m: {new: "digitalmodel.marine_ops.installation.jtube_pull_in:Declared", args: [0.0, "benchmark input"]}
+  expected: {refused: true}
+  units: {target: "-", args: "-", kwargs: "-", refused: "-"}
+  source:
+    type: hand_calculation
+    ref: A string pulled 50 m vertically downwards with 10 kN back tension reaches 10 - 50 = -40 kN
+  hand_calculation: Compression in a tension-only string; refuse.
+
+# ===========================================================================
+# Pipelay bending stress  (installation.pipelay.stress)
+# ===========================================================================
+- id: lay-bending-stress-20in-r300
+  function: digitalmodel.installation.pipelay.stress:bending_stress_from_radius
+  call: digitalmodel.installation.pipelay.stress:bending_stress_from_radius
+  kwargs: {outer_diameter: 0.508, bend_radius: 300.0, youngs_modulus: 207000.0}
+  expected: {sigma: 175.26}
+  tolerance: {rel: 1.0e-12}
+  units: {outer_diameter: m, bend_radius: m, youngs_modulus: MPa, sigma: MPa}
+  source:
+    type: textbook
+    ref: Gere and Goodno, Mechanics of Materials, Ch. 5, sigma = E y / rho at y = D/2
+  hand_calculation: 207000 x 0.254 / 300 = 175.26 MPa.
+
+- id: lay-minimum-bend-radius-85pct
+  function: digitalmodel.installation.pipelay.stress:allowable_bend_radius
+  call: digitalmodel.installation.pipelay.stress:allowable_bend_radius
+  kwargs: {outer_diameter: 0.508, youngs_modulus: 207000.0, smys: 450.0, allowable_fraction: 0.85}
+  expected: {R: 137.45882352941177}
+  tolerance: {rel: 1.0e-12}
+  units: {outer_diameter: m, youngs_modulus: MPa, smys: MPa, allowable_fraction: "-", R: m}
+  source:
+    type: textbook
+    ref: Gere and Goodno, Ch. 5, solved for rho at sigma = f SMYS
+  hand_calculation: 207000 x 0.254 / (0.85 x 450) = 52578 / 382.5 = 137.459 m.
+
+- id: lay-smys-check-compressive-wall-force
+  function: digitalmodel.installation.pipelay.stress:smys_stress_check
+  call: digitalmodel.installation.pipelay.stress:smys_stress_check
+  kwargs: {outer_diameter: 0.508, bend_radius: 300.0, youngs_modulus: 207000.0, smys: 450.0,
+           allowable_fraction: 0.72, axial_force: -2.0e+6, steel_area: 20000.0}
+  outputs: {long: longitudinal_stress, util: utilisation, pct: percent_smys, passes: passes}
+  expected: {long: 275.26, util: 0.8495679012345678, pct: 61.16888888888889, passes: true}
+  tolerance: {rel: 1.0e-12}
+  units: {outer_diameter: m, bend_radius: m, youngs_modulus: MPa, smys: MPa, allowable_fraction: "-",
+          axial_force: N, steel_area: mm2, long: MPa, util: "-", pct: "%", passes: "-"}
+  source:
+    type: textbook
+    ref: Gere and Goodno, Ch. 5 and 11, combined axial and bending stress at the compression fibre
+  hand_calculation: >-
+    |N / A| = 2e6 / 20000 = 100 MPa; + 175.26 = 275.26 MPa; allowable 0.72 x 450 = 324 MPa;
+    utilisation 0.84957; 275.26 / 450 = 61.17 % SMYS.
+
+- id: lay-refuses-nan-radius
+  function: digitalmodel.installation.pipelay.stress:bending_stress_from_radius
+  adapter: refusal
+  inputs:
+    target: digitalmodel.installation.pipelay.stress:bending_stress_from_radius
+    kwargs: {outer_diameter: 0.508, bend_radius: .nan, youngs_modulus: 207000.0}
+  expected: {refused: true}
+  units: {target: "-", kwargs: "-", refused: "-", bend_radius: m}
+  source:
+    type: hand_calculation
+    ref: Repository input rule #5364
+  hand_calculation: NaN radius; refuse.
+
+# ===========================================================================
+# S-lay line: frictionless stinger arc and natural catenary  (installation.pipelay.ils.closed_form)
+# ===========================================================================
+- id: layline-liftoff-60deg
+  function: digitalmodel.installation.pipelay.ils.closed_form:lay_line
+  call: digitalmodel.installation.pipelay.ils.closed_form:lay_line
+  kwargs: {tension_n: 250000.0, top_height_m: 150.0, submerged_weight_n_per_m: 1000.0, stinger_radius_m: 100.0}
+  outputs: {H: horizontal_tension_n, a: catenary_parameter_m, phi: lift_off_angle_rad, dep: departure_height_m,
+            susp: suspended_length_m, layback: layback_m}
+  expected: {H: 100000.0, a: 100.0, phi: 1.0471975511965976, dep: 100.0, susp: 173.20508075688767,
+             layback: 131.69578969248164}
+  tolerance: {rel: 1.0e-9}
+  units: {tension_n: N, top_height_m: m, submerged_weight_n_per_m: N/m, stinger_radius_m: m,
+          H: N, a: m, phi: rad, dep: m, susp: m, layback: m}
+  source:
+    type: textbook
+    ref: >-
+      Irvine, Cable Structures (1981), Ch. 1, elastic-free catenary: T = H + w y, y = a (cosh(x/a) - 1),
+      s = a sinh(x/a); arc rise R (1 - cos phi)
+  hand_calculation: >-
+    Built backwards from phi = 60 deg, a = 100 m, R = 100 m: catenary rise a (sec 60 - 1) = 100 m, arc rise
+    100 (1 - 0.5) = 50 m, so h = 150 m; T = H + w h = 1e5 + 1.5e5 = 2.5e5 N. Suspended length a tan 60 =
+    173.205 m; layback a asinh(tan 60) = 131.696 m. Tolerance 1e-9 for the root finder.
+
+- id: layline-refuses-slack-catenary
+  function: digitalmodel.installation.pipelay.ils.closed_form:lay_line
+  adapter: refusal
+  inputs:
+    target: digitalmodel.installation.pipelay.ils.closed_form:lay_line
+    kwargs: {tension_n: 100000.0, top_height_m: 150.0, submerged_weight_n_per_m: 1000.0, stinger_radius_m: 100.0}
+  expected: {refused: true}
+  units: {target: "-", kwargs: "-", refused: "-", tension_n: N}
+  source:
+    type: hand_calculation
+    ref: Irvine (1981), T = H + w h needs H > 0
+  hand_calculation: H = 1e5 - 1000 x 150 = -5e4 N < 0; refuse.
+
+- id: layline-sagbend-curvature-no-structure
+  function: digitalmodel.installation.pipelay.ils.closed_form:sagbend_end_curvature
+  call: digitalmodel.installation.pipelay.ils.closed_form:sagbend_end_curvature
+  kwargs: {horizontal_tension_n: 1.0e+6, submerged_weight_n_per_m: 1000.0, bending_stiffness_nm2: 1.0e+8,
+           structure_weight_n: 0.0, end_flexibility_m: 0.0}
+  expected: {k: 0.001}
+  tolerance: {rel: 1.0e-12}
+  units: {horizontal_tension_n: N, submerged_weight_n_per_m: N/m, bending_stiffness_nm2: N m2,
+          structure_weight_n: N, end_flexibility_m: m, k: 1/m}
+  source:
+    type: textbook
+    ref: Irvine (1981), Ch. 1, catenary curvature at the lowest point w / H
+  hand_calculation: With no structure the curvature is the catenary value w / H = 1000 / 1e6 = 0.001 1/m.
+
+# ===========================================================================
+# Reel-lay moment-curvature, elastic-perfectly-plastic tube  (pipelay.moment_curvature)
+# ===========================================================================
+- id: reel-ring-ratio-phi2
+  function: digitalmodel.pipelay.moment_curvature:thin_ring_moment_ratio
+  call: digitalmodel.pipelay.moment_curvature:thin_ring_moment_ratio
+  kwargs: {phi: 2.0}
+  expected: {m: 1.2179955620884588}
+  tolerance: {rel: 1.0e-12}
+  units: {phi: "-", m: "-"}
+  source:
+    type: hand_calculation
+    ref: >-
+      Integration of sigma y round a thin ring, elastic core |sin t| < 1/phi and yielded caps:
+      M / M_y = (2/pi)(phi asin(1/phi) + sqrt(1 - 1/phi^2))
+  hand_calculation: asin(0.5) = pi/6; (2/pi)(2 x 0.5235988 + 0.8660254) = (2/pi)(1.9132229) = 1.2179956.
+
+- id: reel-ring-ratio-fully-plastic
+  function: digitalmodel.pipelay.moment_curvature:thin_ring_moment_ratio
+  call: digitalmodel.pipelay.moment_curvature:thin_ring_moment_ratio
+  kwargs: {phi: 1.0e+6}
+  expected: {m: 1.2732395447351628}
+  tolerance: {rel: 1.0e-9}
+  units: {phi: "-", m: "-"}
+  source:
+    type: textbook
+    ref: Gere and Goodno, Ch. 6 (plastic bending), shape factor of a thin tube 4/pi
+  hand_calculation: phi -> infinity gives 4 / pi = 1.2732395 (deficit 1/(6 phi^2) ~ 2e-13).
+
+- id: reel-epp-elastic-half-yield
+  function: digitalmodel.pipelay.moment_curvature:epp_moment
+  call: digitalmodel.pipelay.moment_curvature:epp_moment
+  kwargs:
+    section: {new: "digitalmodel.pipelay.moment_curvature:TubeSection", args: [0.3238, 0.0127, 2.07e+11, 4.5e+8]}
+    curvature_1_per_m: 0.006713752450519645
+  expected: {M: 209036.6622160136}
+  tolerance: {rel: 1.0e-9}
+  units: {section: "m, m, Pa, Pa", curvature_1_per_m: 1/m, M: N m}
+  source:
+    type: textbook
+    ref: Gere and Goodno, Ch. 5, M = E I kappa in the elastic range
+  hand_calculation: >-
+    kappa_y = 450e6 / 207e9 / 0.1619 = 0.0134275 1/m; kappa = 0.5 kappa_y = 0.00671375.
+    I = pi (0.1619^4 - 0.1492^4) / 4 = 1.504135e-4 m4; M = 207e9 x I x kappa = 209036.7 N m.
+
+- id: reel-epp-fully-plastic
+  function: digitalmodel.pipelay.moment_curvature:epp_moment
+  call: digitalmodel.pipelay.moment_curvature:epp_moment
+  kwargs:
+    section: {new: "digitalmodel.pipelay.moment_curvature:TubeSection", args: [0.3238, 0.0127, 2.07e+11, 4.5e+8]}
+    curvature_1_per_m: 13.42750490103929
+  expected: {M: 553423.3025999995}
+  tolerance: {rel: 1.0e-6}
+  units: {section: "m, m, Pa, Pa", curvature_1_per_m: 1/m, M: N m}
+  source:
+    type: textbook
+    ref: Gere and Goodno, Ch. 6, plastic modulus of a tube Z = (D^3 - D_i^3) / 6
+  hand_calculation: >-
+    M_p = 450e6 x (0.3238^3 - 0.2984^3) / 6 = 553423.3 N m; at 1000 kappa_y the elastic core is negligible
+    (deficit below 1/(6 x 922^2) = 2e-7); tolerance 1e-6.
+
+- id: reel-springback-from-plastic
+  function: digitalmodel.pipelay.moment_curvature:springback_residual_curvature
+  call: digitalmodel.pipelay.moment_curvature:springback_residual_curvature
+  kwargs:
+    section: {new: "digitalmodel.pipelay.moment_curvature:TubeSection", args: [0.3238, 0.0127, 2.07e+11, 4.5e+8]}
+    curvature_1_per_m: 13.42750490103929
+  expected: {k: 13.409730281914507}
+  tolerance: {rel: 1.0e-9}
+  units: {section: "m, m, Pa, Pa", curvature_1_per_m: 1/m, k: 1/m}
+  source:
+    type: textbook
+    ref: Gere and Goodno, Ch. 6, residual curvature after elastic unloading kappa - M / (E I)
+  hand_calculation: >-
+    kappa = 1000 kappa_y = 13.4275049 1/m; E I = 207e9 x 1.504135e-4 = 3.113559e7 N m2;
+    13.4275049 - 553423.3 / 3.113559e7 = 13.4275049 - 0.0177746 = 13.4097303 1/m.
