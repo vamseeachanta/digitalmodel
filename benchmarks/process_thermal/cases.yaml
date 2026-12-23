@@ -1357,7 +1357,7 @@ cases:
   expected: {eta: 0.7484875139}
   tolerance: {rel: 1.0e-9}
   units: {height: m, width: m, thickness: m, conductivity: W/(m K), h: W/(m2 K), eta: "-"}
-  source: {type: textbook, ref: "Incropera 7th ed. sec. 3.6.4 (fin efficiency), eta = tanh(mL)/(mL), adiabatic tip"}
+  source: {type: textbook, ref: "Incropera 7th ed. sec. 3.6.3, p. 165 (fin efficiency), eta = tanh(mL)/(mL), adiabatic tip"}
   hand_calculation: >-
     m = sqrt(171.69 x 2 (0.201) / (200 x 0.2 x 0.001)) = sqrt(1725.4845) = 41.538952; mL = 41.538952 x 0.025 = 1.03847379;
     eta = tanh(1.03847379)/1.03847379 = 0.748488.

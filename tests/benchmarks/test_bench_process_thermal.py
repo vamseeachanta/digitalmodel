@@ -183,7 +183,8 @@ def test_valid_input_in_a_refusal_case_fails():
     ids=lambda c: c["id"])
 def test_expected_refusal_names_exception_input_and_valid_value(case):
     rule = case["inputs"]["refuses"]
-    assert set(rule) == {"raises", "match", "input", "valid"}
+    assert {"raises", "match", "input", "valid"} <= set(rule) <= {
+        "raises", "match", "input", "valid", "by"}
     names = [rule["raises"]] if isinstance(rule["raises"], str) else rule["raises"]
     assert set(names) <= {"ValueError", "TypeError", "KeyError"}
     assert rule["match"].strip()
@@ -200,3 +201,82 @@ def test_int64_builder_gives_a_numpy_integer():
 
     value = run._build({"int64": 7})
     assert isinstance(value, np.int64) and value == 7
+
+
+def test_conversion_error_in_the_bad_input_is_not_a_refusal():
+    # Second reader's reproduction (round 3): numpy.int64("length_m") raises a
+    # ValueError whose text names the input; that is a broken fixture.
+    case = _case("dw-bool-length-refused")
+    case["inputs"]["kwargs"]["length_m"] = {"int64": "length_m"}
+    result = run.run_case(case)
+    assert result["passes"] is False
+    assert result["detail"].startswith("case error")
+
+
+def test_conversion_error_inside_a_constructor_is_not_a_refusal():
+    case = _case("b313-nan-pressure-refused")
+    case["inputs"]["kwargs"]["design"]["kwargs"]["pressure_pa"] = {"int64": "pressure_pa"}
+    result = run.run_case(case)
+    assert result["passes"] is False
+    assert result["detail"].startswith("case error")
+
+
+# A function that takes a keyword and a constructor that refuses a bad value
+# (Fraction(numerator="x") raises ValueError), to test ``refuses.by``.
+_CTOR_CASE = {
+    "call": "copy:copy",
+    "refuses": {"raises": "ValueError", "match": "Fraction", "input": "x.kwargs.numerator",
+                "valid": 3},
+    "kwargs": {"x": {"new": "fractions:Fraction", "kwargs": {"numerator": "x"}}},
+}
+
+
+def test_constructor_refusal_counts_only_when_targeted():
+    case = copy.deepcopy(_CTOR_CASE)
+    out = run._refusal(case)  # the called function is the validator by default
+    assert out["refused"] is None and out["result"].startswith("case error")
+    case["refuses"]["by"] = "x"  # the constructor is named as the validator
+    assert run._refusal(case)["refused"] is True
+
+
+def test_targeted_constructor_must_enclose_the_bad_input():
+    case = copy.deepcopy(_CTOR_CASE)
+    case["refuses"]["by"] = "y"
+    out = run._refusal(case)
+    assert out["refused"] is None and "refuses.by" in out["result"]
+
+
+def test_targeted_constructor_does_not_excuse_a_conversion_error():
+    case = copy.deepcopy(_CTOR_CASE)
+    case["refuses"]["by"] = "x"
+    case["kwargs"]["x"]["kwargs"]["numerator"] = {"int64": "Fraction"}
+    out = run._refusal(case)
+    assert out["refused"] is None and out["result"].startswith("case error")
+
+
+def test_targeted_constructor_that_accepts_is_not_a_refusal():
+    case = copy.deepcopy(_CTOR_CASE)
+    case["refuses"]["by"] = "x"
+    case["kwargs"]["x"]["kwargs"]["numerator"] = 7
+    out = run._refusal(case)
+    assert out["refused"] is False
+
+
+def test_nan_and_numpy_int32_outputs_are_compared_safely():
+    import numpy as np
+
+    assert run._within(float("nan"), 1.0, {"rel": 1.0e-6}) == (False, float("inf"))
+    value = run._extract({"n": np.int32(5)}, "n")
+    assert type(value) is int and value == 5
+    assert run._within(value, 5, {"rel": 1.0e-9})[0]
+
+
+def test_numpy_int32_bad_input_reaches_the_validator():
+    import numpy as np
+
+    # An already-built numpy.int32 is passed through unchanged to the validator.
+    case = copy.deepcopy(_CTOR_CASE)
+    case["refuses"]["by"] = "x"
+    case["kwargs"]["x"]["kwargs"]["numerator"] = run._Built(np.int32(4))
+    out = run._refusal(case)
+    assert out["refused"] is False and out["result"] == 4

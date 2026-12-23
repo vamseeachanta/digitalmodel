@@ -70,7 +70,19 @@ def _resolve(target: str) -> Any:
     return obj
 
 
+class _Built:
+    """An input already built (outside the refusal handler); ``_build`` returns it."""
+
+    def __init__(self, value: Any) -> None:
+        self.value = value
+
+    def __deepcopy__(self, memo: dict) -> "_Built":
+        return self
+
+
 def _build(value: Any) -> Any:
+    if isinstance(value, _Built):
+        return value.value
     if isinstance(value, dict):
         if "new" in value:
             factory = _resolve(value["new"])
@@ -177,17 +189,35 @@ def _check_binding(spec: Any, func: Callable | None = None, kwargs: dict | None 
             _check_binding(value)
 
 
+def _get(spec: dict, path: str) -> Any:
+    node: Any = spec
+    for step in path.split("."):
+        if not isinstance(node, dict) or step not in node:
+            raise CaseError(f"{path!r} is not an input of the case")
+        node = node[step]
+    return node
+
+
 def _replace(spec: dict, path: str, value: Any) -> dict:
     """Copy of ``spec`` with the input at dotted ``path`` set to ``value``."""
+    _get(spec, path)  # the input must exist
     spec = copy.deepcopy(spec)
     *parents, leaf = path.split(".")
     node = spec
     for step in parents:
         node = node[step]
-    if leaf not in node:
-        raise CaseError(f"refuses.input {path!r} is not an input of the case")
     node[leaf] = value
     return spec
+
+
+def _fixture(what: str, make: Callable[[], Any]) -> Any:
+    """Run ``make``; any exception is a broken case, never a refusal."""
+    try:
+        return make()
+    except CaseError:
+        raise
+    except Exception as exc:
+        raise CaseError(f"{what} raised {type(exc).__name__}: {exc}") from None
 
 
 def _rule_matches(exc: BaseException, rule: dict) -> bool:
@@ -195,6 +225,10 @@ def _rule_matches(exc: BaseException, rule: dict) -> bool:
     names = [raises] if isinstance(raises, str) else list(raises)
     types = tuple(_EXCEPTIONS[n] for n in names)
     return isinstance(exc, types) and re.search(rule["match"], str(exc)) is not None
+
+
+def _build_kwargs(spec: dict, what: str) -> dict:
+    return _fixture(what, lambda: {k: _build(v) for k, v in spec.items()})
 
 
 @adapter("refusal", {"call": "-", "kwargs": "-", "refused": "-"})
@@ -206,23 +240,32 @@ def _refusal(inp: dict) -> dict:
     * ``raises``: exception name, or list of names (ValueError, TypeError, KeyError);
     * ``match``: regular expression the error text must contain;
     * ``input``: dotted path in ``kwargs`` to the input that must be refused;
-    * ``valid``: a valid value for that input.
+    * ``valid``: a valid value for that input;
+    * ``by`` (optional): dotted path in ``kwargs`` to a ``new`` constructor that
+      holds the input and is the validator meant to refuse it. Without ``by``
+      the validator is the called function.
 
     The signatures of the function and of every constructor are bound first.
     The call is then run once with ``valid`` in place of the bad input (the
-    control) and must succeed, so every other input is shown to be valid. The
-    kwargs that do not hold the bad input are built outside the handler. Only
-    an exception of a listed type whose text matches counts as a refusal;
+    control) and must succeed, so every other input is shown to be valid.
+    Next the bad value itself is built (``{int64: ...}`` and the like), and then
+    every argument of the validator, all outside the refusal handler: an
+    exception there is a broken case (``refused: None``), never a refusal, even
+    when its text matches. Only the validator call runs inside the handler, and
+    only an exception of a listed type whose text matches counts as a refusal;
     anything else gives ``refused: None`` (a FAIL) with the reason in
-    ``result``.
+    ``result``. When ``by`` names a constructor that accepts the bad value,
+    the function is then called with the object it built.
 
-    Without ``refuses`` (cases that expect a result) a ValueError, TypeError
-    or KeyError from the call is reported as ``refused: True``.
+    Without ``refuses`` (cases that expect a result) every input is built
+    outside the handler and a ValueError, TypeError or KeyError from the call
+    is reported as ``refused: True``.
     ``result`` is the return value when it did not refuse, else the error text.
     """
     func = _resolve(inp["call"])
     spec = inp.get("kwargs", {})
     rule = inp.get("refuses")
+    by = rule.get("by") if rule else None
     try:
         _check_binding(spec, func, spec)
         if rule:
@@ -232,14 +275,28 @@ def _refusal(inp: dict) -> dict:
             except Exception as exc:
                 raise CaseError(f"control call with {rule['input']} = {rule['valid']!r} "
                                 f"raised {type(exc).__name__}: {exc}") from None
+            bad_spec = _get(spec, rule["input"])
+            bad_value = _fixture(f"building {rule['input']} = {bad_spec!r}",
+                                 lambda: _build(bad_spec))
+            spec = _replace(spec, rule["input"], _Built(bad_value))
+        if by is None:
+            built = _build_kwargs(spec, "building the arguments of the called function")
+            validator: Callable[[], Any] = lambda: func(**built)
+        else:
+            node = _get(spec, by) if rule["input"].startswith(by + ".") else None
+            if not (isinstance(node, dict) and "new" in node):
+                raise CaseError(f"refuses.by {by!r} is not a constructor holding "
+                                f"{rule['input']!r}")
+            factory = _resolve(node["new"])
+            t_args = _fixture(f"building the arguments of {node['new']}",
+                              lambda: [_build(v) for v in node.get("args", [])])
+            t_kwargs = _build_kwargs(node.get("kwargs", {}),
+                                     f"building the arguments of {node['new']}")
+            validator = lambda: factory(*t_args, **t_kwargs)
     except CaseError as exc:
         return {"refused": None, "result": f"case error: {exc}"}
-    bad = rule["input"].split(".")[0] if rule else None
-    built = {k: _build(v) for k, v in spec.items() if k != bad}
     try:
-        if bad is not None:
-            built[bad] = _build(spec[bad])
-        result = func(**built)
+        result = validator()
     except Exception as exc:
         text = f"{type(exc).__name__}: {exc}"
         if rule is None and isinstance(exc, REFUSALS):
@@ -247,6 +304,16 @@ def _refusal(inp: dict) -> dict:
         if rule is not None and _rule_matches(exc, rule):
             return {"refused": True, "result": text}
         return {"refused": None, "result": f"not the expected refusal: {text}"}
+    if by is not None:  # the targeted constructor accepted the bad value
+        try:
+            built = _build_kwargs(_replace(spec, by, _Built(result)),
+                                  "building the arguments of the called function")
+            result = func(**built)
+        except CaseError as exc:
+            return {"refused": None, "result": f"case error: {exc}"}
+        except Exception as exc:
+            return {"refused": None, "result": f"refused by the function, not by "
+                                               f"{node['new']}: {type(exc).__name__}: {exc}"}
     if "output" in inp:
         result = _extract(result, inp["output"])
     return {"refused": False, "result": result}
