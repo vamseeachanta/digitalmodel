@@ -1,0 +1,1 @@
+- Hose properties (#4770): the test cases of the four reviewed conversion branches (q0003, q0015, q0027, q0033) run against the merged `subsea/flexible_pipes/hose_properties.py` module.
