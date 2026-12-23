@@ -1,0 +1,750 @@
+{
+ "module": "digitalmodel.marine_ops.installation.jtube_pull_in.jtube_pull_in",
+ "cells_refined_total": 237520,
+ "cells_base_total": 138480,
+ "violations_total": 0,
+ "build_seconds": {
+  "base": 84.61636390001513,
+  "refined": 144.31257900001947,
+  "probes": 9.806193299998995
+ },
+ "tables": {
+  "jtube": {
+   "fixed": {},
+   "base": {
+    "axes": {
+     "bend_angle_deg": 12,
+     "bend_radius_m": 5,
+     "mu": 18,
+     "w_kn_m": 6,
+     "tube_length_m": 3,
+     "back_tension_kn": 6
+    },
+    "cells": 116640,
+    "violations": {
+     "no NaN": 0,
+     "T non-decreasing in mu": 0,
+     "T non-decreasing in back tension": 0,
+     "T >= back tension": 0,
+     "T non-decreasing in tube length": 0,
+     "T non-decreasing in bend angle": 0,
+     "top = back + weight + friction": 0,
+     "friction >= 0": 0
+    }
+   },
+   "refined": {
+    "axes": {
+     "bend_angle_deg": 20,
+     "bend_radius_m": 5,
+     "mu": 18,
+     "w_kn_m": 6,
+     "tube_length_m": 3,
+     "back_tension_kn": 6
+    },
+    "axis_values": {
+     "bend_angle_deg": [
+      1.0,
+      2.0,
+      3.0,
+      5.0,
+      7.5,
+      10.0,
+      11.25,
+      12.5,
+      15.0,
+      17.5,
+      20.0,
+      30.0,
+      35.0,
+      40.0,
+      45.0,
+      50.0,
+      60.0,
+      70.0,
+      80.0,
+      90.0
+     ],
+     "bend_radius_m": [
+      1.0,
+      3.0,
+      10.0,
+      30.0,
+      300.0
+     ],
+     "mu": [
+      0.0,
+      0.025,
+      0.05,
+      0.1,
+      0.15,
+      0.2,
+      0.25,
+      0.3,
+      0.4,
+      0.5,
+      0.6,
+      0.7,
+      0.8,
+      1.0,
+      1.25,
+      1.5,
+      1.75,
+      2.0
+     ],
+     "w_kn_m": [
+      0.0,
+      0.01,
+      0.1,
+      1.0,
+      5.0,
+      20.0
+     ],
+     "tube_length_m": [
+      1.0,
+      50.0,
+      1000.0
+     ],
+     "back_tension_kn": [
+      0.0,
+      1.0,
+      10.0,
+      100.0,
+      1000.0,
+      10000.0
+     ]
+    },
+    "cells": 194400,
+    "refine_passes": 2,
+    "refine_capped": true,
+    "checked": {
+     "no NaN": 194400,
+     "T non-decreasing in mu": 183600,
+     "T non-decreasing in back tension": 162000,
+     "T >= back tension": 194400,
+     "T non-decreasing in tube length": 129600,
+     "T non-decreasing in bend angle": 184680,
+     "top = back + weight + friction": 194400,
+     "friction >= 0": 194400
+    },
+    "violations": {
+     "no NaN": 0,
+     "T non-decreasing in mu": 0,
+     "T non-decreasing in back tension": 0,
+     "T >= back tension": 0,
+     "T non-decreasing in tube length": 0,
+     "T non-decreasing in bend angle": 0,
+     "top = back + weight + friction": 0,
+     "friction >= 0": 0
+    },
+    "file_bytes": {
+     "csv": 41100148,
+     "meta": 1602,
+     "parquet": 3939690
+    }
+   },
+   "flag_counts": {
+    "extrados_contact": 57456,
+    "contact_switch": 57456
+   },
+   "timing": {
+    "points": 1000,
+    "lookup_us": 291.0161999752745,
+    "direct_call_us": 584.5302999950945,
+    "points_with_nan": 0,
+    "rel_error_all": {
+     "points": 1000,
+     "median": 0.002821739153910114,
+     "p99": 0.1804830372553903,
+     "max": 1.1906403460653625
+    },
+    "rel_error_trusted": {
+     "points": 647,
+     "median": 0.0015300966390395544,
+     "p99": 0.022531976568470554,
+     "max": 0.029378276406994416
+    }
+   }
+  },
+  "jtube_buoyant": {
+   "fixed": {
+    "allow_refusal": true
+   },
+   "base": {
+    "axes": {
+     "bend_angle_deg": 4,
+     "bend_radius_m": 3,
+     "mu": 7,
+     "w_kn_m": 4,
+     "tube_length_m": 4,
+     "back_tension_kn": 5
+    },
+    "cells": 6720,
+    "violations": {
+     "no NaN unless refused": 0,
+     "T non-decreasing in mu": 0,
+     "T non-decreasing in back tension": 0,
+     "refusal does not appear as mu rises": 0,
+     "refusal does not appear as back tension rises": 0,
+     "top = back + weight + friction": 0,
+     "friction >= 0": 0
+    }
+   },
+   "refined": {
+    "axes": {
+     "bend_angle_deg": 7,
+     "bend_radius_m": 5,
+     "mu": 10,
+     "w_kn_m": 4,
+     "tube_length_m": 4,
+     "back_tension_kn": 5
+    },
+    "axis_values": {
+     "bend_angle_deg": [
+      5.0,
+      17.5,
+      30.0,
+      45.0,
+      60.0,
+      75.0,
+      90.0
+     ],
+     "bend_radius_m": [
+      3.0,
+      5.477225575051661,
+      10.0,
+      17.320508075688775,
+      30.0
+     ],
+     "mu": [
+      0.0,
+      0.05,
+      0.1,
+      0.25,
+      0.375,
+      0.5,
+      0.75,
+      1.0,
+      1.5,
+      2.0
+     ],
+     "w_kn_m": [
+      -5.0,
+      -1.0,
+      -0.1,
+      -0.01
+     ],
+     "tube_length_m": [
+      1.0,
+      10.0,
+      50.0,
+      200.0
+     ],
+     "back_tension_kn": [
+      0.0,
+      1.0,
+      10.0,
+      100.0,
+      1000.0
+     ]
+    },
+    "cells": 28000,
+    "refine_passes": 1,
+    "refine_capped": true,
+    "checked": {
+     "no NaN unless refused": 28000,
+     "T non-decreasing in mu": 13576,
+     "T non-decreasing in back tension": 10009,
+     "refusal does not appear as mu rises": 25200,
+     "refusal does not appear as back tension rises": 22400,
+     "top = back + weight + friction": 28000,
+     "friction >= 0": 28000
+    },
+    "violations": {
+     "no NaN unless refused": 0,
+     "T non-decreasing in mu": 0,
+     "T non-decreasing in back tension": 0,
+     "refusal does not appear as mu rises": 0,
+     "refusal does not appear as back tension rises": 0,
+     "top = back + weight + friction": 0,
+     "friction >= 0": 0
+    },
+    "file_bytes": {
+     "csv": 4908910,
+     "meta": 1472,
+     "parquet": 476646
+    }
+   },
+   "flag_counts": {
+    "refused": 12446
+   },
+   "timing": {
+    "points": 1000,
+    "lookup_us": 244.99469995498654,
+    "direct_call_us": 578.0316000455059,
+    "points_with_nan": 500,
+    "rel_error_all": {
+     "points": 500,
+     "median": 0.01550984457665641,
+     "p99": 0.09276454088295197,
+     "max": 0.10138586450312004
+    },
+    "rel_error_trusted": {
+     "points": 500,
+     "median": 0.01550984457665641,
+     "p99": 0.09276454088295197,
+     "max": 0.10138586450312004
+    }
+   }
+  },
+  "itube": {
+   "fixed": {},
+   "base": {
+    "axes": {
+     "inclination_deg": 12,
+     "mu": 7,
+     "w_kn_m": 6,
+     "tube_length_m": 5,
+     "back_tension_kn": 6
+    },
+    "cells": 15120,
+    "violations": {
+     "no NaN": 0,
+     "T non-decreasing in mu": 0,
+     "T non-decreasing in back tension": 0,
+     "T >= back tension": 0,
+     "T non-decreasing in tube length": 0,
+     "top = back + weight + friction": 0,
+     "friction >= 0": 0
+    }
+   },
+   "refined": {
+    "axes": {
+     "inclination_deg": 12,
+     "mu": 7,
+     "w_kn_m": 6,
+     "tube_length_m": 5,
+     "back_tension_kn": 6
+    },
+    "axis_values": {
+     "inclination_deg": [
+      0.0,
+      10.0,
+      20.0,
+      30.0,
+      40.0,
+      50.0,
+      60.0,
+      70.0,
+      80.0,
+      85.0,
+      88.0,
+      90.0
+     ],
+     "mu": [
+      0.0,
+      0.05,
+      0.1,
+      0.25,
+      0.5,
+      1.0,
+      2.0
+     ],
+     "w_kn_m": [
+      0.0,
+      0.01,
+      0.1,
+      1.0,
+      5.0,
+      20.0
+     ],
+     "tube_length_m": [
+      1.0,
+      10.0,
+      50.0,
+      200.0,
+      1000.0
+     ],
+     "back_tension_kn": [
+      0.0,
+      1.0,
+      10.0,
+      100.0,
+      1000.0,
+      10000.0
+     ]
+    },
+    "cells": 15120,
+    "refine_passes": 0,
+    "refine_capped": false,
+    "checked": {
+     "no NaN": 15120,
+     "T non-decreasing in mu": 12960,
+     "T non-decreasing in back tension": 12600,
+     "T >= back tension": 15120,
+     "T non-decreasing in tube length": 12096,
+     "top = back + weight + friction": 15120,
+     "friction >= 0": 15120
+    },
+    "violations": {
+     "no NaN": 0,
+     "T non-decreasing in mu": 0,
+     "T non-decreasing in back tension": 0,
+     "T >= back tension": 0,
+     "T non-decreasing in tube length": 0,
+     "top = back + weight + friction": 0,
+     "friction >= 0": 0
+    },
+    "file_bytes": {
+     "csv": 1754041,
+     "meta": 1262,
+     "parquet": 80278
+    }
+   },
+   "flag_counts": {},
+   "timing": {
+    "points": 1000,
+    "lookup_us": 118.30710002686828,
+    "direct_call_us": 16.232100024353713,
+    "points_with_nan": 0,
+    "rel_error_all": {
+     "points": 1000,
+     "median": 9.848997293170273e-05,
+     "p99": 0.002849418000459268,
+     "max": 0.0036476335312127612
+    },
+    "rel_error_trusted": {
+     "points": 1000,
+     "median": 9.848997293170273e-05,
+     "p99": 0.002849418000459268,
+     "max": 0.0036476335312127612
+    }
+   }
+  }
+ },
+ "probes": {
+  "probes": 2000,
+  "seed": 13,
+  "breaks": {
+   "T below back tension": 0,
+   "T falls as mu rises": 0,
+   "T falls as bend angle rises": 0,
+   "T falls as back tension rises": 0,
+   "differs from ODE by more than 1e-5": 0,
+   "error": 0
+  },
+  "ode_checked": 500,
+  "ode_max_rel_diff": 1.814806693072642e-08,
+  "examples": [],
+  "buoyant": {
+   "probes": 1000,
+   "refused": 644,
+   "accepted": 356,
+   "refused_but_ODE_in_tension": 0,
+   "accepted_but_ODE_in_compression": 0,
+   "accepted_differs_from_ODE": 0
+  }
+ },
+ "deckhand": {
+  "source": "Deckhand MCP tool jtube_pull_in, a JavaScript port of digitalmodel jtube_pull_in, called by this script over JSON-RPC on 2026-12-23 at 12 lookup table nodes. Values are the tool's own output, unrounded.",
+  "server": {
+   "server": "aceengineer 1.0.0",
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "source": "https://github.com/vamseeachanta/aceengineer-website/blob/c6f946f914a353106bfc9ce883aae396c6fa74b7/mcp-server/tools/jtube-pull-in.js",
+   "ported_from": {
+    "package": "digitalmodel",
+    "functions": [
+     "digitalmodel.marine_ops.installation.jtube_pull_in.jtube_pull_in",
+     "digitalmodel.marine_ops.installation.jtube_pull_in.check_bending"
+    ]
+   }
+  },
+  "cells": [
+   {
+    "table": "jtube",
+    "inputs": {
+     "bend_angle_deg": 90.0,
+     "bend_radius_m": 3.0,
+     "mu": 0.25,
+     "w_kn_m": 1.0,
+     "tube_length_m": 50.0,
+     "back_tension_kn": 100.0
+    },
+    "tool_T_kn": 200.60572411793487,
+    "table_T_kn": 200.60572411793487,
+    "max_diff_over_top_tension": 0.0,
+    "same_contact_side": true
+   },
+   {
+    "table": "jtube",
+    "inputs": {
+     "bend_angle_deg": 90.0,
+     "bend_radius_m": 10.0,
+     "mu": 0.5,
+     "w_kn_m": 5.0,
+     "tube_length_m": 50.0,
+     "back_tension_kn": 1.0
+    },
+    "tool_T_kn": 325.29878958607355,
+    "table_T_kn": 325.29878958607355,
+    "max_diff_over_top_tension": 0.0,
+    "same_contact_side": true
+   },
+   {
+    "table": "jtube",
+    "inputs": {
+     "bend_angle_deg": 30.0,
+     "bend_radius_m": 300.0,
+     "mu": 1.0,
+     "w_kn_m": 20.0,
+     "tube_length_m": 1000.0,
+     "back_tension_kn": 10.0
+    },
+    "tool_T_kn": 23881.016285023965,
+    "table_T_kn": 23881.01628502397,
+    "max_diff_over_top_tension": 1.5233768796402218e-16,
+    "same_contact_side": true
+   },
+   {
+    "table": "jtube",
+    "inputs": {
+     "bend_angle_deg": 45.0,
+     "bend_radius_m": 10.0,
+     "mu": 0.0,
+     "w_kn_m": 1.0,
+     "tube_length_m": 50.0,
+     "back_tension_kn": 10.0
+    },
+    "tool_T_kn": 67.07106781186548,
+    "table_T_kn": 67.07106781186548,
+    "max_diff_over_top_tension": 0.0,
+    "same_contact_side": true
+   },
+   {
+    "table": "jtube",
+    "inputs": {
+     "bend_angle_deg": 60.0,
+     "bend_radius_m": 30.0,
+     "mu": 2.0,
+     "w_kn_m": 0.0,
+     "tube_length_m": 1.0,
+     "back_tension_kn": 1000.0
+    },
+    "tool_T_kn": 8120.527396669779,
+    "table_T_kn": 8120.527396669775,
+    "max_diff_over_top_tension": 4.479978490785764e-16,
+    "same_contact_side": true
+   },
+   {
+    "table": "jtube",
+    "inputs": {
+     "bend_angle_deg": 5.0,
+     "bend_radius_m": 1.0,
+     "mu": 0.05,
+     "w_kn_m": 0.1,
+     "tube_length_m": 1.0,
+     "back_tension_kn": 10000.0
+    },
+    "tool_T_kn": 10043.837278369576,
+    "table_T_kn": 10043.837278369576,
+    "max_diff_over_top_tension": 0.0,
+    "same_contact_side": true
+   },
+   {
+    "table": "jtube",
+    "inputs": {
+     "bend_angle_deg": 1.0,
+     "bend_radius_m": 30.0,
+     "mu": 0.1,
+     "w_kn_m": 0.01,
+     "tube_length_m": 1000.0,
+     "back_tension_kn": 0.0
+    },
+    "tool_T_kn": 10.005240292319606,
+    "table_T_kn": 10.005240292319606,
+    "max_diff_over_top_tension": 0.0,
+    "same_contact_side": true
+   },
+   {
+    "table": "jtube_buoyant",
+    "inputs": {
+     "bend_angle_deg": 60.0,
+     "bend_radius_m": 10.0,
+     "mu": 0.5,
+     "w_kn_m": -0.1,
+     "tube_length_m": 50.0,
+     "back_tension_kn": 10.0
+    },
+    "tool_T_kn": 11.12852300464332,
+    "table_T_kn": 11.128523004643316,
+    "max_diff_over_top_tension": 3.192439533366781e-16,
+    "same_contact_side": true
+   },
+   {
+    "table": "jtube_buoyant",
+    "inputs": {
+     "bend_angle_deg": 90.0,
+     "bend_radius_m": 3.0,
+     "mu": 0.1,
+     "w_kn_m": -1.0,
+     "tube_length_m": 200.0,
+     "back_tension_kn": 10.0
+    },
+    "tool_refused": true,
+    "table_refused": true
+   },
+   {
+    "table": "itube",
+    "inputs": {
+     "inclination_deg": 60.0,
+     "mu": 0.25,
+     "w_kn_m": 1.0,
+     "tube_length_m": 200.0,
+     "back_tension_kn": 100.0
+    },
+    "tool_T_kn": 298.2050807568877,
+    "table_T_kn": 298.2050807568877,
+    "max_diff_over_top_tension": 0.0,
+    "same_contact_side": true
+   },
+   {
+    "table": "itube",
+    "inputs": {
+     "inclination_deg": 90.0,
+     "mu": 0.5,
+     "w_kn_m": 5.0,
+     "tube_length_m": 1000.0,
+     "back_tension_kn": 1000.0
+    },
+    "tool_T_kn": 6000,
+    "table_T_kn": 6000.0,
+    "max_diff_over_top_tension": 0.0,
+    "same_contact_side": true
+   },
+   {
+    "table": "itube",
+    "inputs": {
+     "inclination_deg": 0.0,
+     "mu": 1.0,
+     "w_kn_m": 20.0,
+     "tube_length_m": 10.0,
+     "back_tension_kn": 0.0
+    },
+    "tool_T_kn": 200,
+    "table_T_kn": 200.0,
+    "max_diff_over_top_tension": 0.0,
+    "same_contact_side": true
+   }
+  ],
+  "max_diff_over_top_tension": 4.479978490785764e-16,
+  "refusals_match": true,
+  "contact_sides_match": true
+ },
+ "hand_checks": [
+  {
+   "cell": "H1 capstan, w = 0",
+   "table": "jtube",
+   "inputs": {
+    "bend_angle_deg": 90.0,
+    "bend_radius_m": 10.0,
+    "mu": 0.25,
+    "w_kn_m": 0.0,
+    "tube_length_m": 50.0,
+    "back_tension_kn": 100.0
+   },
+   "hand_T_kn": 148.097267048991,
+   "table_T_kn": 148.097267048991,
+   "rel_diff": 0.0
+  },
+  {
+   "cell": "H2 mu = 0, weight times rise",
+   "table": "jtube",
+   "inputs": {
+    "bend_angle_deg": 45.0,
+    "bend_radius_m": 10.0,
+    "mu": 0.0,
+    "w_kn_m": 1.0,
+    "tube_length_m": 50.0,
+    "back_tension_kn": 10.0
+   },
+   "hand_T_kn": 67.07106781186548,
+   "table_T_kn": 67.07106781186548,
+   "rel_diff": 0.0
+  },
+  {
+   "cell": "H3 intrados, closed form",
+   "table": "jtube",
+   "inputs": {
+    "bend_angle_deg": 90.0,
+    "bend_radius_m": 3.0,
+    "mu": 0.25,
+    "w_kn_m": 1.0,
+    "tube_length_m": 50.0,
+    "back_tension_kn": 100.0
+   },
+   "hand_T_kn": 200.60572411793487,
+   "table_T_kn": 200.60572411793487,
+   "rel_diff": 0.0
+  },
+  {
+   "cell": "H4 extrados to intrados switch",
+   "table": "jtube",
+   "inputs": {
+    "bend_angle_deg": 90.0,
+    "bend_radius_m": 10.0,
+    "mu": 0.5,
+    "w_kn_m": 5.0,
+    "tube_length_m": 50.0,
+    "back_tension_kn": 1.0
+   },
+   "hand_T_kn": 325.29878958607355,
+   "table_T_kn": 325.29878958607355,
+   "rel_diff": 0.0,
+   "switch_deg": 50.55196763200731,
+   "switch_tension_kn": 31.768904519515804,
+   "A": -30.0,
+   "B": 40.0,
+   "table_switch_deg": 50.55196763200731
+  },
+  {
+   "cell": "H5 I-tube at 60 deg",
+   "table": "itube",
+   "inputs": {
+    "inclination_deg": 60.0,
+    "mu": 0.25,
+    "w_kn_m": 1.0,
+    "tube_length_m": 200.0,
+    "back_tension_kn": 100.0
+   },
+   "hand_T_kn": 298.2050807568877,
+   "table_T_kn": 298.2050807568877,
+   "rel_diff": 0.0
+  },
+  {
+   "cell": "H6 horizontal I-tube",
+   "table": "itube",
+   "inputs": {
+    "inclination_deg": 0.0,
+    "mu": 1.0,
+    "w_kn_m": 20.0,
+    "tube_length_m": 10.0,
+    "back_tension_kn": 0.0
+   },
+   "hand_T_kn": 200.0,
+   "table_T_kn": 200.0,
+   "rel_diff": 0.0
+  },
+  {
+   "cell": "H7 buoyant line refused",
+   "table": "jtube_buoyant",
+   "inputs": {
+    "bend_angle_deg": 90.0,
+    "bend_radius_m": 3.0,
+    "mu": 0.1,
+    "w_kn_m": -1.0,
+    "tube_length_m": 200.0,
+    "back_tension_kn": 10.0
+   },
+   "refused": true
+  }
+ ]
+}
