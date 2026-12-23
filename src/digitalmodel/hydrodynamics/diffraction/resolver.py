@@ -154,6 +154,20 @@ class PrincipalDimensions(BaseModel):
         return self.length_bp if self.length_bp is not None else self.loa
 
 
+INERTIA_ESTIMATE_TAG = "uncited-estimate:vessel.inertia"
+
+
+class MissingInertiaError(ValueError):
+    """The mesh alone cannot establish the requested mass properties."""
+
+    def __init__(self, missing: list[str]):
+        self.missing = missing
+        super().__init__(
+            "A mesh cannot establish " + ", ".join(missing)
+            + ". Supply these inputs or set estimate_inertia=True for an uncited estimate."
+        )
+
+
 class ResolverInputs(BaseModel):
     """Inputs accepted by the inverse resolver."""
 
@@ -163,6 +177,7 @@ class ResolverInputs(BaseModel):
     partial_spec: Optional[dict[str, Any]] = None
     hull_id: Optional[str] = None
     inertia_mode: str = "free_floating"
+    estimate_inertia: bool = Field(default=False, strict=True)
 
 
 class ResolverConfig(BaseModel):
@@ -436,8 +451,20 @@ def _resolve_inertia(
 
     vessel = _nested(data, "vessel")
     inertia = _nested(vessel, "inertia")
+    # Treat YAML null the same as omission for optional template fields.
+    inertia = vessel["inertia"] = {k: v for k, v in inertia.items() if v is not None}
     inertia.setdefault("mode", inputs.inertia_mode)
-    if dims is None and _inertia_needs_dimensions(inertia):
+    missing = _missing_explicit_inertia(inertia)
+    if missing and not inputs.estimate_inertia:
+        raise MissingInertiaError(missing)
+    if missing:
+        metadata = _nested(data, "metadata")
+        tags = metadata.get("tags", [])
+        if not isinstance(tags, list):
+            raise ValueError("metadata.tags must be a list")
+        if INERTIA_ESTIMATE_TAG not in tags:
+            metadata["tags"] = [*tags, INERTIA_ESTIMATE_TAG]
+    if missing and dims is None:
         geometry = _nested(vessel, "geometry")
         dims = _derive_dimensions_from_mesh(geometry["mesh_file"], geometry, ledger)
 
@@ -455,7 +482,7 @@ def _resolve_inertia(
             "vessel.inertia.mass",
             mass,
             source,
-            basis,
+            "uncited estimate: " + basis,
             confidence,
             reference=reference,
             impact=5,
@@ -469,7 +496,7 @@ def _resolve_inertia(
             "vessel.inertia.centre_of_gravity",
             cog,
             AssumptionSource.ESTIMATED_FROM_DATA,
-            "Empirical CoG from principal dimensions",
+            "uncited estimate: Empirical CoG from principal dimensions",
             Confidence.MEDIUM,
             reference="estimate_cog_from_dimensions",
             impact=5,
@@ -483,7 +510,7 @@ def _resolve_inertia(
             "vessel.inertia.radii_of_gyration",
             radii,
             AssumptionSource.ESTIMATED_FROM_DATA,
-            "Empirical radii from principal dimensions",
+            "uncited estimate: Empirical radii from principal dimensions",
             Confidence.MEDIUM,
             reference="estimate_radii_of_gyration_from_dimensions",
             impact=5,
@@ -514,18 +541,22 @@ def _resolve_inertia(
             "vessel.inertia.inertia_tensor",
             inertia["inertia_tensor"],
             AssumptionSource.ESTIMATED_FROM_DATA,
-            "Diagonal inertia tensor estimated from empirical radii",
+            "uncited estimate: Diagonal inertia tensor estimated from empirical radii",
             Confidence.MEDIUM,
             reference="estimate_radii_of_gyration_from_dimensions",
             impact=5,
         )
     if inertia["mode"] == "free_floating" and "cog_z" not in inertia:
-        inertia["cog_z"] = inertia["centre_of_gravity"][2]
+        cog = inertia["centre_of_gravity"]
+        if not isinstance(cog, (tuple, list)) or len(cog) != 3:
+            raise ValueError("centre_of_gravity must have three coordinates")
+        inertia["cog_z"] = cog[2]
+        prefix = "uncited estimate: " if "vessel.inertia.centre_of_gravity" in missing else ""
         ledger.record(
             "vessel.inertia.cog_z",
             inertia["cog_z"],
             AssumptionSource.ESTIMATED_FROM_DATA,
-            "Derived from centre_of_gravity z coordinate",
+            prefix + "Derived from centre_of_gravity z coordinate",
             Confidence.MEDIUM,
             reference="centre_of_gravity",
             impact=3,
@@ -534,12 +565,17 @@ def _resolve_inertia(
     VesselSpec.model_validate(vessel)
 
 
-def _inertia_needs_dimensions(inertia: dict[str, Any]) -> bool:
-    if "mass" not in inertia or "centre_of_gravity" not in inertia:
-        return True
-    if inertia.get("mode", "free_floating") == "free_floating":
-        return "radii_of_gyration" not in inertia or "cog_z" not in inertia
-    return "radii_of_gyration" not in inertia and "inertia_tensor" not in inertia
+def _missing_explicit_inertia(inertia: dict[str, Any]) -> list[str]:
+    missing = [
+        f"vessel.inertia.{key}" for key in ("mass", "centre_of_gravity")
+        if inertia.get(key) is None
+    ]
+    if inertia.get("radii_of_gyration") is None:
+        if inertia["mode"] == "free_floating":
+            missing.append("vessel.inertia.radii_of_gyration")
+        elif inertia.get("inertia_tensor") is None:
+            missing.append("vessel.inertia.radii_of_gyration or inertia_tensor")
+    return missing
 
 
 def _lookup_values(
@@ -750,6 +786,8 @@ def _deep_copy(data: dict[str, Any]) -> dict[str, Any]:
 
 
 __all__ = [
+    "MissingInertiaError",
+    "INERTIA_ESTIMATE_TAG",
     "ASSUMPTION_CONTROLLED_FIELDS",
     "OUTCOME_DESCRIPTIONS",
     "OUTCOME_REQUIREMENTS",

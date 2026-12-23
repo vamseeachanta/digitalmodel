@@ -379,3 +379,46 @@ def test_manifest_failure_preserves_existing_output(
         generate(output)
     assert (output / "master.yml").read_text() == "previous output\n"
     assert not (output / "input-manifest.json").exists()
+
+
+@pytest.mark.parametrize("method", ["generate", "generate_with_overrides"])
+def test_all_three_revision_artifacts_resolve_after_relocation(validated_spec, tmp_path, method):
+    from digitalmodel.solvers.orcaflex.modular_generator import ModularModelGenerator
+
+    sources = {
+        role: put(tmp_path, f"sources/{role}.txt", role)
+        for role in ("generator", "template", "design_basis")
+    }
+    output = tmp_path / "model"
+    generator = ModularModelGenerator.from_spec(validated_spec)
+    getattr(generator, method)(output, revision_sources=sources)
+    manifest = load(output / "input-manifest.json")
+    assert manifest["revisions"] == {
+        role: {"status": "RESOLVED", "id": "sha256:" + hashlib.sha256(role.encode()).hexdigest()}
+        for role in sources
+    }
+    assert not verify_input_manifest(output).qualified
+    relocated = {role: put(tmp_path, f"independent/{role}", role) for role in sources}
+    result = verify_input_manifest(output, revision_sources=relocated)
+    assert result.qualified, result.findings
+    for role in sources:
+        wrong = {**relocated, role: put(tmp_path, "other.txt", "other revision")}
+        result = verify_input_manifest(output, revision_sources=wrong)
+        assert not result.qualified and result.status == "FAIL"
+        assert f"Unresolved or mismatched revision: {role}" in result.findings
+    (output / "inputs/parameters.yml").write_text("{}\n", encoding="utf-8")
+    assert not verify_input_manifest(output, revision_sources=relocated).qualified
+
+
+def test_incomplete_revision_evidence_cannot_claim_combined_clearance(tmp_path):
+    source = put(tmp_path, "model.yml", "abc")
+    write_input_manifest(tmp_path, ["model.yml"])
+    result = verify_input_manifest(tmp_path)
+    assert result.status == "PASS" and not result.qualified
+    sources = {"generator": source, "template": source}
+    with pytest.raises(InputManifestError, match="design_basis"):
+        write_input_manifest(tmp_path, ["model.yml"], revision_sources=sources)
+    for path in (tmp_path / "missing", put(tmp_path, "empty", ""), tmp_path):
+        sources["design_basis"] = path
+        with pytest.raises(InputManifestError, match="design_basis"):
+            write_input_manifest(tmp_path, ["model.yml"], revision_sources=sources)
