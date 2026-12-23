@@ -34,7 +34,8 @@ Method
    common frame.
 2. **Counted twice.** Inside each list, a row whose name is a member of another row of the
    same list (by ``includes`` on either list's row of that group name, or by the
-   ``groups`` argument) is counted twice. A name repeated in one list more often than in
+   ``groups`` argument) is counted twice. Names in B's ``includes`` and in ``groups``
+   pass through ``aliases`` like B's row names. A name repeated in one list more often than in
    the other is counted twice as well (the first copy is matched or is a one-list item).
 3. **Match** the remaining rows by name (case and spacing ignored, ``aliases`` maps
    names of list B to names of list A), then the rest by value: equal weight and centre
@@ -44,11 +45,16 @@ Method
    * ``sign_error``: the weight of B is minus that of A, or one coordinate is minus A's
      while the list as a whole shows no reversed axis;
    * ``unit_mismatch``: the weight ratio B/A equals the ratio of two weight units (for
-     example 1.016047 for long tons read as tonnes), or a coordinate ratio equals 0.3048
-     or 1/0.3048;
+     example 1.016047 for tonnes read as long tons, 0.984207 for long tons read as
+     tonnes); the finding prints the measured B/A and the unit factor separately. A
+     coordinate ratio equal to 0.3048 or 1/0.3048 is a feet/metres slip;
    * ``datum``: a coordinate differs by the offset (or reversal) that at least
      ``datum_min_items`` and at least half of the matched pairs share; the list-level
-     :class:`DatumFinding` gives the origin and sign that would remove it;
+     :class:`DatumFinding` gives the origin and sign that would remove it. Its value is
+     the midpoint of the offsets it counts, and a pair counts (and is classed ``datum``)
+     exactly when its offset lies within ``length_abs`` of that value. A reversal is
+     counted only on pairs that differ, so a pair on the reflection plane (``x_A =
+     value / 2``) does not count towards ``datum_min_items``;
    * ``differs``: any other difference beyond tolerance;
    * ``matched``: equal within tolerance.
 
@@ -66,6 +72,9 @@ Method
 
 Missing centres: a centre is not defined for a list whose total weight is zero (an empty
 list, or deductions that cancel); the centre effects are then ``None``.
+
+Unnamed rows (a ``WEIGHT`` line without a name) carry a line label for display only:
+they are matched by value, never by that label.
 
 Limits: matching is by name and then by value, never by position alone. A finding is a
 screening indication for the reviewer, not a verdict on either list.
@@ -258,8 +267,12 @@ class WeightEntry:
     datum: str | None = None
     includes: tuple[str, ...] = ()
     source: str = ""
+    named: bool = True
+    """False when ``name`` is only a display label (it then plays no part in matching)."""
 
     def __post_init__(self) -> None:
+        if not isinstance(self.named, bool):
+            raise ValueError(f"named must be True or False, got {self.named!r}")
         name = " ".join(str(self.name).split())
         if not name:
             raise ValueError("weight entry needs a non-empty name")
@@ -350,6 +363,7 @@ class _Row:
     key: str
     w: float
     x: tuple[float, float, float]
+    named: bool = True
 
 
 @dataclass(frozen=True)
@@ -666,7 +680,8 @@ def read_weight_lines(
     positive LCG runs, so ``10a`` reads +10 when it is ``"aft"`` and -10 when ``"fwd"``.
     A TCG may carry ``p`` or ``s`` only when ``transverse_positive`` (``"port"`` or
     ``"stbd"``) is given. Anything after the fourth field is the item name (quotes
-    stripped); without one the name is ``WEIGHT line <n>``. ``datum`` then places the
+    stripped); without one the name is the display label ``WEIGHT line <n>`` and the row
+    is matched by value only (``named=False``). ``datum`` then places the
     program's numbers in the common frame. Weight and VCG are plain numbers.
     """
     long_key = {"aft": "a", "fwd": "f", "forward": "f"}.get(
@@ -705,8 +720,18 @@ def read_weight_lines(
             ) from exc
         lcg = _suffixed(fields[1], ("a", "f"), long_key, f"{where} lcg")
         tcg = _suffixed(fields[2], ("p", "s"), trans_key, f"{where} tcg")
-        name = ",".join(fields[4:]).strip().strip("\"'").strip() or f"WEIGHT line {n}"
-        entries.append(WeightEntry(name, w, lcg, tcg, vcg, source=where))
+        name = ",".join(fields[4:]).strip().strip("\"'").strip()
+        entries.append(
+            WeightEntry(
+                name or f"WEIGHT line {n}",
+                w,
+                lcg,
+                tcg,
+                vcg,
+                source=where,
+                named=bool(name),
+            )
+        )
     return WeightList(
         tuple(entries),
         weight_unit=weight_unit,
@@ -735,7 +760,7 @@ def _normalise(
             (datum.origin[k] + datum.signs[k] * v) * scale
             for k, v in enumerate((e.lcg, e.tcg, e.vcg))
         )
-        rows.append(_Row(side, index, e.name, _key(e.name), w, x))
+        rows.append(_Row(side, index, e.name, _key(e.name), w, x, e.named))
     return rows
 
 
@@ -756,19 +781,25 @@ def _unit_ratios(gravity: float) -> list[tuple[float, str]]:
         for v in WEIGHT_UNITS:
             if u != v:
                 ratio = weight_factor_t(v, gravity) / weight_factor_t(u, gravity)
-                out.append(
-                    (ratio, f"weight looks like {u} read as {v} (B/A = {ratio:.6g})")
-                )
+                out.append((ratio, f"{u} read as {v}"))
     return out
 
 
 def _cluster(values: Sequence[float], tol: float) -> tuple[float, int]:
-    """Value shared by the most entries (within tol), and how many share it."""
+    """A value and the number of entries within ``tol`` of it, the largest such number.
+
+    Each candidate is the midpoint of the entries within ``tol`` of one entry (all of
+    them lie within ``tol`` of that midpoint). The count is taken against the returned
+    value itself, so the value fits every entry counted, by the same test the caller
+    uses to classify them.
+    """
     best, count = 0.0, 0
     for c in values:
         members = [v for v in values if abs(v - c) <= tol]
-        if len(members) > count:
-            best, count = math.fsum(members) / len(members), len(members)
+        mid = 0.5 * (min(members) + max(members))
+        n = sum(1 for v in values if abs(v - mid) <= tol)
+        if n > count:
+            best, count = mid, n
     return best, count
 
 
@@ -799,7 +830,13 @@ def reconcile_weight_lists(
     rows_a = _normalise(a, "a", weight_unit, length_unit, gravity)
     rows_b = _normalise(b, "b", weight_unit, length_unit, gravity)
     alias = {_key(k): _key(v) for k, v in (aliases or {}).items()}
-    rows_b = [replace(r, key=alias.get(r.key, r.key)) for r in rows_b]
+
+    def resolve(name: str) -> str:
+        """A name in A's spelling: B's names pass through the aliases."""
+        k = _key(name)
+        return alias.get(k, k)
+
+    rows_b = [replace(r, key=resolve(r.name)) for r in rows_b]
     tot_a, tot_b = _totals(rows_a), _totals(rows_b)
 
     # group membership, by key, from both lists and the argument
@@ -807,11 +844,11 @@ def reconcile_weight_lists(
     for g, names in (groups or {}).items():
         if isinstance(names, str):
             raise ValueError(f"groups[{g!r}] must be a sequence of names, not a string")
-        members.setdefault(_key(g), set()).update(_key(n) for n in names)
-    for wl, rows in ((a, rows_a), (b, rows_b)):
+        members.setdefault(resolve(g), set()).update(resolve(n) for n in names)
+    for wl, rows, name_key in ((a, rows_a, _key), (b, rows_b, resolve)):
         for e, r in zip(wl.entries, rows):
-            if e.includes:
-                members.setdefault(r.key, set()).update(_key(n) for n in e.includes)
+            if e.includes and r.named:
+                members.setdefault(r.key, set()).update(name_key(n) for n in e.includes)
 
     pending: list[tuple[str, list[_Row], list[_Row], list[str]]] = []
     twice_findings: dict[tuple[str, int], str] = {}
@@ -819,9 +856,13 @@ def reconcile_weight_lists(
     # 1. counted twice inside a group of the same list
     free = {"a": [], "b": []}
     for side, rows in (("a", rows_a), ("b", rows_b)):
-        keys = {r.key for r in rows}
+        keys = {r.key for r in rows if r.named}
         for r in rows:
-            holders = [g for g in keys if g != r.key and r.key in members.get(g, ())]
+            holders = [
+                g
+                for g in keys
+                if r.named and g != r.key and r.key in members.get(g, ())
+            ]
             if holders:
                 holder = next(x.name for x in rows if x.key == sorted(holders)[0])
                 twice_findings[(side, r.index)] = (
@@ -831,8 +872,8 @@ def reconcile_weight_lists(
                 free[side].append(r)
 
     # 2. names repeated in one list more often than in the other
-    count_a = Counter(r.key for r in free["a"])
-    count_b = Counter(r.key for r in free["b"])
+    count_a = Counter(r.key for r in free["a"] if r.named)
+    count_b = Counter(r.key for r in free["b"] if r.named)
     kept = {"a": [], "b": []}
     for side, rows, mine, other in (
         ("a", free["a"], count_a, count_b),
@@ -840,6 +881,9 @@ def reconcile_weight_lists(
     ):
         seen: Counter[str] = Counter()
         for r in rows:
+            if not r.named:
+                kept[side].append(r)
+                continue
             seen[r.key] += 1
             allowed = max(1, other[r.key])
             if mine[r.key] > 1 and seen[r.key] > allowed:
@@ -864,7 +908,11 @@ def reconcile_weight_lists(
     left_b = list(kept["b"])
     left_a: list[_Row] = []
     for ra in kept["a"]:
-        hit = next((rb for rb in left_b if rb.key == ra.key), None)
+        hit = (
+            next((rb for rb in left_b if rb.named and rb.key == ra.key), None)
+            if ra.named
+            else None
+        )
         if hit is None:
             left_a.append(ra)
         else:
@@ -886,7 +934,12 @@ def reconcile_weight_lists(
             unmatched_a.append(ra)
         else:
             left_b.remove(hit)
-            pairs.append((ra, hit, [f"name differs ({ra.name!r} / {hit.name!r})"]))
+            notes = (
+                [f"name differs ({ra.name!r} / {hit.name!r})"]
+                if ra.named and hit.named
+                else []
+            )
+            pairs.append((ra, hit, notes))
     for ra in unmatched_a:
         pending.append(("only_in_a", [ra], [], ["not in B"]))
     for rb in left_b:
@@ -939,11 +992,21 @@ def reconcile_weight_lists(
             else:
                 ratio = rb.w / ra.w if ra.w != 0.0 else math.inf
                 hit = next(
-                    (t for r, t in ratios if abs(ratio / r - 1.0) <= tol.ratio_rel),
+                    (
+                        (r, t)
+                        for r, t in ratios
+                        if abs(ratio / r - 1.0) <= tol.ratio_rel
+                    ),
                     None,
                 )
                 if hit is not None:
-                    found.append(("unit_mismatch", hit))
+                    found.append(
+                        (
+                            "unit_mismatch",
+                            f"weight looks like {hit[1]} (measured B/A = {ratio:.6g};"
+                            f" unit factor {hit[0]:.7g})",
+                        )
+                    )
                 else:
                     found.append(
                         (
@@ -1072,6 +1135,30 @@ def _load(path: str, prefix: str, args: argparse.Namespace) -> WeightList:
     )
 
 
+def _same_file(p: Path, q: Path) -> bool:
+    """True when two paths name one file (same spelling resolved, link or hard link)."""
+    if p.resolve() == q.resolve():
+        return True
+    try:
+        return p.exists() and q.exists() and p.samefile(q)
+    except OSError:
+        return False
+
+
+def _check_outputs(parser: argparse.ArgumentParser, args: argparse.Namespace) -> None:
+    """Refuse an output that is an input or the other output, before writing anything."""
+    outputs = [
+        (f"--{o}", Path(getattr(args, o)))
+        for o in ("csv", "markdown")
+        if getattr(args, o)
+    ]
+    inputs = [("list A", Path(args.a)), ("list B", Path(args.b))]
+    for n, (flag, out) in enumerate(outputs):
+        for what, other in inputs + outputs[n + 1 :]:
+            if _same_file(out, other):
+                parser.error(f"{flag} {out} is the same file as {what} {other}")
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     p = argparse.ArgumentParser(description="Reconcile two weight lists item by item.")
     p.add_argument(
@@ -1090,6 +1177,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     p.add_argument("--csv", help="write one row per item")
     p.add_argument("--markdown", help="write the Markdown report")
     args = p.parse_args(argv)
+    _check_outputs(p, args)
     result = reconcile_weight_lists(
         _load(args.a, "a", args),
         _load(args.b, "b", args),

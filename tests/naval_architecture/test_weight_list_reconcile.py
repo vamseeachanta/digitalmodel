@@ -625,3 +625,191 @@ def test_command_line(tmp_path, capsys):
     assert "sign_error" in capsys.readouterr().out
     with pytest.raises(SystemExit):
         main([str(src), str(ent)])
+
+
+# -- second-reader review, round 2 -----------------------------------------------------------
+
+
+@pytest.mark.parametrize("weight_type", [float, int, np.int32, np.float64])
+def test_alias_in_includes_still_finds_the_double_count(weight_type):
+    # B includes "P1" in Deck and adds P1 again; P1 is B's name for A's Pump.
+    w = weight_type
+    a = WeightList(
+        (WeightEntry("Deck", w(10), 0, 0, 5), WeightEntry("Pump", w(2), 0, 0, 1))
+    )
+    b = WeightList(
+        (
+            WeightEntry("Deck", w(10), 0, 0, 5, includes=("P1",)),
+            WeightEntry("P1", w(2), 0, 0, 1),
+        )
+    )
+    r = reconcile_weight_lists(a, b, aliases={"P1": "Pump"})
+    twice = r.by_kind("counted_twice")
+    assert sorted(i.delta_weight for i in twice) == [-2.0, 2.0]
+    assert {i.name for i in twice} == {"Pump", "P1"}
+    assert [i.name for i in r.by_kind("matched")] == ["Deck"]
+    assert_effects_add_up(r)
+
+
+def test_alias_in_groups_argument_is_resolved_for_b():
+    a = WeightList((WeightEntry("Deck", 10, 0, 0, 5),))
+    b = WeightList((WeightEntry("Deck", 10, 0, 0, 5), WeightEntry("P1", 2, 0, 0, 1)))
+    r = reconcile_weight_lists(a, b, groups={"Deck": ["P1"]}, aliases={"P1": "Pump"})
+    (twice,) = r.by_kind("counted_twice")
+    assert twice.name == "P1" and twice.delta_weight == 2.0
+
+
+def _cli_files(tmp_path):
+    src = tmp_path / "source.csv"
+    src.write_text(
+        "name,weight,lcg,tcg,vcg,includes\nHull,10,1,0,2,\n", encoding="utf-8"
+    )
+    ent = tmp_path / "entered.txt"
+    ent.write_text("WEIGHT 10, 1, 0, 2, Hull\n", encoding="utf-8")
+    return src, ent
+
+
+@pytest.mark.parametrize(
+    "outputs",
+    [
+        ("--csv", "{src}"),
+        ("--markdown", "{src}"),
+        ("--csv", "{ent}"),
+        ("--markdown", "{ent_other_spelling}"),
+        ("--csv", "{out}", "--markdown", "{out}"),
+    ],
+)
+def test_command_line_refuses_to_overwrite_an_input_or_itself(tmp_path, outputs):
+    src, ent = _cli_files(tmp_path)
+    before = (src.read_bytes(), ent.read_bytes())
+    names = {
+        "src": str(src),
+        "ent": str(ent),
+        "ent_other_spelling": str(tmp_path / "." / "entered.txt"),
+        "out": str(tmp_path / "out.txt"),
+    }
+    args = [str(src), str(ent), "--b-longitudinal-positive", "fwd"]
+    args += [o.format(**names) for o in outputs]
+    with pytest.raises(SystemExit) as exc:
+        main(args)
+    assert exc.value.code != 0
+    assert (src.read_bytes(), ent.read_bytes()) == before
+    assert not (tmp_path / "out.txt").exists()
+
+
+def test_command_line_refuses_a_symlink_to_an_input(tmp_path):
+    src, ent = _cli_files(tmp_path)
+    link = tmp_path / "link.csv"
+    link.symlink_to(src)
+    before = src.read_bytes()
+    with pytest.raises(SystemExit):
+        main(
+            [str(src), str(ent), "--b-longitudinal-positive", "fwd", "--csv", str(link)]
+        )
+    assert src.read_bytes() == before
+
+
+def test_unnamed_weight_lines_are_matched_by_value_not_by_line_number():
+    lines = ["WEIGHT 1,1,0,1", "WEIGHT 2,2,0,1"]
+    a = read_weight_lines("\n".join(lines), longitudinal_positive="fwd")
+    b = read_weight_lines("\n".join(reversed(lines)), longitudinal_positive="fwd")
+    assert [e.name for e in a.entries] == ["WEIGHT line 1", "WEIGHT line 2"]
+    r = reconcile_weight_lists(a, b)
+    assert r.a.weight == r.b.weight == 3.0
+    assert r.a.lcg == pytest.approx(5.0 / 3.0)
+    assert r.discrepancies == ()
+    assert all(i.findings == () for i in r.items)
+    assert {(i.weight_a, i.weight_b) for i in r.items} == {(1.0, 1.0), (2.0, 2.0)}
+    assert_effects_add_up(r)
+
+
+def test_unnamed_weight_lines_are_not_repeated_names():
+    text = "WEIGHT 1,1,0,1\nWEIGHT 1,1,0,1\n"
+    a = read_weight_lines(text, longitudinal_positive="fwd")
+    b = read_weight_lines(text, longitudinal_positive="fwd")
+    r = reconcile_weight_lists(a, b)
+    assert [i.kind for i in r.items] == ["matched", "matched"]
+
+
+def test_unnamed_weight_line_without_a_value_match_is_a_one_list_item():
+    a = read_weight_lines("WEIGHT 1,1,0,1\n", longitudinal_positive="fwd")
+    b = read_weight_lines("WEIGHT 1.5,1,0,1\n", longitudinal_positive="fwd")
+    r = reconcile_weight_lists(a, b)
+    assert sorted(i.kind for i in r.items) == ["only_in_a", "only_in_b"]
+    assert r.delta_weight == pytest.approx(0.5)
+    assert_effects_add_up(r)
+
+
+def test_datum_correction_fits_every_row_it_counts():
+    lcg_a = [0.0, 10.0, 20.0, 30.0]
+    lcg_b = [1.0, 11.0009, 21.0009, 30.9991]
+    a = WeightList(tuple(WeightEntry(f"i{k}", 1, x, 0, 1) for k, x in enumerate(lcg_a)))
+    b = WeightList(tuple(WeightEntry(f"i{k}", 1, x, 0, 1) for k, x in enumerate(lcg_b)))
+    r = reconcile_weight_lists(a, b)
+    (finding,) = r.datum_findings
+    assert finding.count == finding.of == 4
+    # the midpoint of the counted offsets 0.9991 .. 1.0009 is 1.0000
+    assert finding.value == pytest.approx(1.0, abs=1e-12)
+    assert [i.kind for i in r.items] == ["datum"] * 4
+    fixed = WeightList(b.entries, datum=Datum((finding.origin, 0, 0)))
+    after = reconcile_weight_lists(a, fixed)
+    assert after.discrepancies == ()
+    for ia, ib in zip(a.entries, fixed.entries):
+        assert abs((finding.origin + ib.lcg) - ia.lcg) <= 1e-3
+
+
+def test_weight_unit_finding_prints_the_measured_ratio():
+    a = WeightList((WeightEntry("Block", 1, 0, 0, 1),))
+    b = WeightList((WeightEntry("Block", 1.0165, 0, 0, 1),))
+    r = reconcile_weight_lists(a, b)
+    (bad,) = r.by_kind("unit_mismatch")
+    text = bad.findings[0]
+    assert "B/A = 1.0165" in text and "1.01605" not in text
+    assert "t read as LT" in text and "1.016047" in text
+
+
+def test_lt_read_as_tonnes_has_ratio_below_one():
+    a = WeightList((WeightEntry("Block", 1000, 0, 0, 1),))  # 1000 t
+    b = WeightList((WeightEntry("Block", 1000 / _LT, 0, 0, 1),))  # 984.2 entered
+    (bad,) = reconcile_weight_lists(a, b).by_kind("unit_mismatch")
+    assert "LT read as t" in bad.findings[0]
+    assert "B/A = 0.984207" in bad.findings[0]
+
+
+_LT = 2240 * LB_KG / 1000
+
+
+def test_row_units_override_the_list_units():
+    a = WeightList((WeightEntry("Block", 2240 * LB_KG / 1000, 3.048, 0, 3.048),))
+    b = WeightList(
+        (WeightEntry("Block", 1, 10, 0, 10, weight_unit="LT", length_unit="ft"),),
+        weight_unit="t",
+        length_unit="m",
+    )
+    r = reconcile_weight_lists(a, b)
+    assert [i.kind for i in r.items] == ["matched"]
+
+
+def test_reversal_on_the_reflection_plane_is_a_documented_limit():
+    # B = 40 - A on all three, but the middle pair sits on the plane x = 20 and does not
+    # differ, so only two pairs show the reversal: below the default three.
+    a = WeightList(
+        tuple(WeightEntry(f"i{k}", 1, x, 0, 1) for k, x in enumerate([10, 20, 30]))
+    )
+    b = WeightList(
+        tuple(WeightEntry(f"i{k}", 1, x, 0, 1) for k, x in enumerate([30, 20, 10]))
+    )
+    r = reconcile_weight_lists(a, b)
+    assert r.datum_findings == ()
+    assert [i.kind for i in r.items] == ["matched", "differs", "differs"]
+
+
+def test_fully_missing_column_and_nan_cells_are_refused():
+    with pytest.raises(ValueError, match="missing"):
+        weight_list_from_rows([{"name": "A", "weight": 1, "lcg": 0, "tcg": 0}])
+    with pytest.raises(ValueError, match="missing"):
+        weight_list_from_rows(
+            [{"name": "A", "weight": math.nan, "lcg": 0, "tcg": 0, "vcg": 1}]
+        )
+    with pytest.raises(ValueError):
+        WeightEntry("A", np.float32("nan"), 0, 0, 1)

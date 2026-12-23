@@ -48,12 +48,20 @@ is not a number, raises an error rather than being skipped.
 2. **Counted twice:** a row whose name is in another row's `includes` (from either list),
    or in the `groups` argument, is counted twice if that group row is in the same list.
    A name repeated in one list more often than in the other is also counted twice.
+   Names in B's `includes` and in `groups` go through `aliases`, like B's row names.
 3. Rows are matched by name (`aliases` maps names in B to names in A). The rows left over
-   are matched by value: equal weight and centre within the tolerances.
+   are matched by value: equal weight and centre within the tolerances. A WEIGHT line
+   without a name gets the label `WEIGHT line <n>` for display only; it is matched by
+   value, never by that label.
 4. Each matched pair is classified as `sign_error`, `unit_mismatch`, `datum`, `differs`
    or `matched`. A datum difference is an offset (or a reversed axis) shared by at least
    `datum_min_items` matched pairs, and by at least half of them. The `DatumFinding` for
-   it gives the origin and sign that would remove it.
+   it gives the origin and sign that would remove it. Its value is the midpoint of the
+   offsets it counts. A pair is counted, and classed `datum`, exactly when its offset is
+   within `length_abs` of that value, so applying the origin leaves every counted pair
+   within tolerance. A weight unit finding prints the measured B/A and, separately, the
+   unit factor it is close to: tonnes read as long tons gives B/A ≈ 1.016047, long tons
+   read as tonnes gives B/A ≈ 0.984207.
 5. **Effects by moments.** Each item holds some rows of A and of B. For item *i*, take
    dW_i = Σw_B − Σw_A and dM_i = Σw_B·x_B − Σw_A·x_A, with G_A the centre of list A and
    W_B the total weight of list B. Then
@@ -89,5 +97,9 @@ difference, as `reconciliation.md` shows.
 
 ## Limits
 
-Matching is by name, then by value; it never pairs items on position alone. Every finding
+Matching is by name, then by value; it never pairs items on position alone.
+A reversed axis is counted only on pairs that differ. A pair on the reflection plane
+(x_A = value / 2) does not count, so A = [10, 20, 30] against B = [30, 20, 10] shows the
+reversal on 2 pairs, below the default 3, and gives no datum finding.
+The command line refuses an output path that names an input or the other output. Every finding
 is a screening indication for the reviewer, not a verdict on either list.
