@@ -269,6 +269,15 @@ def _enabled_ids(yaml_path: Path) -> set[str]:
     data = yaml.safe_load(yaml_path.read_text(encoding="utf-8"))
     examples = data["worked_examples"]
     assert all("id" in ex for ex in examples), f"{yaml_path.name}: a worked example has no id"
+    # Ids are compared as text with the recorder's report, so each id must be a string or
+    # an integer (not a bool) and unique as text across all records: 1 and "1" are
+    # ambiguous (#5896 review round 5), and so is an id used twice.
+    ids = [ex["id"] for ex in examples]
+    bad = [i for i in ids if isinstance(i, bool) or not isinstance(i, (str, int))]
+    assert not bad, f"{yaml_path.name}: example ids must be strings or integers: {bad!r}"
+    texts = [str(i) for i in ids]
+    clashes = sorted({t for t in texts if texts.count(t) > 1})
+    assert not clashes, f"{yaml_path.name}: example ids are ambiguous as text: {clashes}"
     return {ex["id"] for ex in examples if ex.get("use_as_test", False)}
 
 
@@ -278,7 +287,8 @@ def _executed_vector_reads(yaml_path: Path, runner: Path) -> tuple[int, dict]:
     The ``_vector_read_recorder`` plugin checks that the runner's ``VECTORS`` is
     the YAML-backed mapping of ``yaml_path`` and logs the ids its collected tests
     read while they run (#5896 review round 2), keeping only reads made inside a
-    test function whose call passed (round 4). A runner whose file holds no
+    test function whose call passed (round 4), not by hooks or fixtures run during
+    that call (round 5). A runner whose file holds no
     tests, such as a comment-only one, collects nothing: pytest exit code 5. A
     runner that fails to import is a collection error (exit code 2), and that
     fails the assertion below like any other non-zero code.
@@ -459,6 +469,18 @@ class TestVectorFiles:
             "", "import pytest\n" + _AB_LOADER + "@pytest.fixture\ndef b():\n"
             '    return VECTORS["B"]\n\n\ndef test_a(b):\n    assert VECTORS["A"]\n',
             r"not used by any collected test: \['B'\]", id="fixture-read"),
+        # Round 5 review, point 1: a hook implementation reads B during the passing call.
+        pytest.param(
+            "def pytest_pyfunc_call(pyfuncitem):\n"
+            '    assert pyfuncitem.module.VECTORS["B"]\n',
+            _AB_LOADER + 'def test_a():\n    assert VECTORS["A"]\n',
+            r"not used by any collected test: \['B'\]", id="hook-during-call"),
+        # Point 1 variant: a fixture set up during the call reads B; the test drops it.
+        pytest.param(
+            "", "import pytest\n" + _AB_LOADER + "@pytest.fixture\ndef b():\n"
+            '    return VECTORS["B"]\n\n\ndef test_a(request):\n'
+            '    request.getfixturevalue("b")\n    assert VECTORS["A"]\n',
+            r"not used by any collected test: \['B'\]", id="getfixturevalue-in-call"),
     ])
     def test_own_runner_guard_counts_only_passing_calls(self, tmp_path, conftest, body, match):
         """Regression (#5896 review round 4): a read counts only inside a test call that passes."""
@@ -482,6 +504,9 @@ class TestVectorFiles:
                      "import numpy as np\n" + _AB_LOADER
                      + "def test_ab():\n    assert VECTORS[np.int32(1)] and VECTORS.get(np.int64(2))\n",
                      id="int-ids-numpy-keys"),
+        # Round 5: the wrapped test callable may be a bound method.
+        pytest.param(_AB_YAML, _AB_LOADER + "class TestAB:\n    def test_ab(self):\n"
+                     '        assert VECTORS["A"] and VECTORS["B"]\n', id="class-method"),
     ])
     def test_own_runner_guard_accepts_complete_runner(self, tmp_path, yaml_text, body):
         """A fixture passes when the running tests read every enabled id."""
@@ -497,6 +522,48 @@ class TestVectorFiles:
         runner.write_text("def test_a():\n    pass\n", encoding="utf-8")
         with pytest.raises(AssertionError, match="a worked example has no id"):
             _assert_runner_covers(tmp_path / "v.yaml", runner)
+
+    @pytest.mark.parametrize("yaml_text,match", [
+        # Round 5 review, point 2: integer 1 and string "1" are both "1" as text.
+        pytest.param('worked_examples: [{id: 1, use_as_test: true}, {id: "1", use_as_test: true}]\n',
+                     r"ambiguous as text: \['1'\]", id="int-and-str"),
+        # Point 2 variant: only the string id is enabled; reading the integer one must not pass.
+        pytest.param('worked_examples: [{id: 1, use_as_test: false}, {id: "1", use_as_test: true}]\n',
+                     r"ambiguous as text: \['1'\]", id="disabled-int-enabled-str"),
+        pytest.param(_AB_YAML.replace("id: B", "id: A"), r"ambiguous as text: \['A'\]",
+                     id="duplicate-id"),
+        # Unusual ids: a bool (equal to 1 in Python) and a NaN.
+        pytest.param(_AB_YAML.replace("id: A", "id: true"), "must be strings or integers",
+                     id="bool-id"),
+        pytest.param(_AB_YAML.replace("id: A", "id: .nan"), "must be strings or integers",
+                     id="nan-id"),
+    ])
+    def test_own_runner_guard_rejects_ambiguous_ids(self, tmp_path, yaml_text, match):
+        """Regression (#5896 review round 5): ids that collide as text are rejected."""
+        (tmp_path / "v.yaml").write_text(yaml_text, encoding="utf-8")
+        runner = tmp_path / "test_runner.py"
+        runner.write_text(_AB_LOADER + "def test_one():\n    assert VECTORS[1]\n", encoding="utf-8")
+        with pytest.raises(AssertionError, match=match):
+            _assert_runner_covers(tmp_path / "v.yaml", runner)
+
+    def test_own_runner_guard_rejects_hook_covering_renamed_test(self, tmp_path):
+        """Regression (#5896 review round 5, point 1): the real runner with its radius
+        test renamed fails even when a conftest hook reads that id during each call."""
+        name, runner = next(iter(sorted(_OWN_RUNNER.items())))
+        fixture = tmp_path / "fixtures" / "test_vectors" / "cathodic_protection" / name
+        fixture.parent.mkdir(parents=True)
+        fixture.write_text((VECTOR_DIR / name).read_text(encoding="utf-8"), encoding="utf-8")
+        source = Path(__file__).with_name(runner).read_text(encoding="utf-8")
+        assert "def test_equivalent_radius(" in source
+        copy = tmp_path / "cp" / runner  # parents[1] of the copy is tmp_path, as in the runner
+        copy.parent.mkdir()
+        copy.write_text(source.replace("def test_equivalent_radius(", "def helper_equivalent_radius("),
+                        encoding="utf-8")
+        (copy.parent / "conftest.py").write_text(
+            "def pytest_pyfunc_call(pyfuncitem):\n"
+            '    assert pyfuncitem.module.VECTORS["equivalent_radius_1"]\n', encoding="utf-8")
+        with pytest.raises(AssertionError, match=r"not used by any collected test: \['equivalent_radius_1'\]"):
+            _assert_runner_covers(fixture, copy)
 
     @pytest.mark.parametrize("name,data", _VECTORS, ids=[n for n, _ in _VECTORS])
     def test_schema(self, name, data):

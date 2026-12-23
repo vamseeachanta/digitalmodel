@@ -10,9 +10,14 @@ the very object loaded at collection, still equal to an independent load of the
 YAML record (#5896 review round 3). A read is also tied to the test that made it
 (round 4): only reads made while a test function itself runs are held, and they
 are kept only if that test's call phase passes (not skipped, failed or xfailed).
-Reads in skip conditions, fixtures, hooks and other code outside the test
-function are ignored. Misses, writes, replacements, iteration and code that never
-runs are not reads either. At session end the plugin writes
+The credit window is the collected test function object itself, which the
+plugin wraps for the length of the call (round 5), and any pytest hook call
+suspends it, so reads made by
+hook implementations (such as a conftest ``pytest_pyfunc_call``) or by fixtures
+set up during the call (``request.getfixturevalue``) earn nothing. Reads in skip
+conditions, fixtures, hooks and other code outside the test function are
+ignored. Misses, writes, replacements, iteration and code that never runs are
+not reads either. At session end the plugin writes
 ``{"error": ..., "reads": [...]}`` as JSON.
 
 Environment: ``VECTOR_RECORDER_YAML`` (vector file), ``VECTOR_RECORDER_RUNNER``
@@ -21,6 +26,7 @@ Environment: ``VECTOR_RECORDER_YAML`` (vector file), ``VECTOR_RECORDER_RUNNER``
 
 from __future__ import annotations
 
+import functools
 import json
 import os
 from collections.abc import Mapping
@@ -32,6 +38,7 @@ import yaml
 _READS: set = set()  # ids read by test calls that passed
 _PENDING: dict = {}  # nodeid -> ids read by that test's call, awaiting its report
 _STATE: dict = {"error": None, "nodeid": None}  # nodeid: the test function now running
+_SUSPENDED: list = []  # nodeids saved while a hook call runs
 
 
 _MISSING = object()
@@ -96,16 +103,44 @@ def pytest_collection_finish(session) -> None:
         _STATE["error"] = f"{runner.name}: VECTORS lacks enabled ids: {absent}"
         return
     module.VECTORS = _RecordingVectors(vectors, _yaml_by_id())
+    session.config.pluginmanager.add_hookcall_monitoring(_suspend, _resume)
 
 
 @pytest.hookimpl(wrapper=True, tryfirst=True)
 def pytest_pyfunc_call(pyfuncitem):
-    """Hold reads only while the test function itself runs (not setup or teardown)."""
-    _STATE["nodeid"] = pyfuncitem.nodeid
+    """Hand the test call a wrapped test function; the wrapper is the credit window.
+
+    The swap lasts only for this hook call, so skip conditions (evaluated in the
+    function's own globals) and tracebacks still see the original function.
+    """
+    original = pyfuncitem.obj
+    pyfuncitem.obj = _credit_window(pyfuncitem.nodeid, original)
     try:
         return (yield)
     finally:
-        _STATE["nodeid"] = None
+        pyfuncitem.obj = original
+
+
+def _credit_window(nodeid: str, function):
+    """Wrap a test function so reads are held for ``nodeid`` only while it runs."""
+    @functools.wraps(function)
+    def run(*args, **kwargs):
+        saved, _STATE["nodeid"] = _STATE["nodeid"], nodeid
+        try:
+            return function(*args, **kwargs)
+        finally:
+            _STATE["nodeid"] = saved
+    return run
+
+
+def _suspend(hook_name, hook_impls, kwargs) -> None:
+    """Before any hook call: no credit inside it (hook implementations, fixture setup)."""
+    _SUSPENDED.append(_STATE["nodeid"])
+    _STATE["nodeid"] = None
+
+
+def _resume(outcome, hook_name, hook_impls, kwargs) -> None:
+    _STATE["nodeid"] = _SUSPENDED.pop()
 
 
 def pytest_runtest_logreport(report) -> None:
