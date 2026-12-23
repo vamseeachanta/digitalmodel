@@ -348,7 +348,7 @@ class FFSReport:
                              and math.isnan(basis_rate))):
                 raise ValueError("Report corrosion rate conflicts with the decision basis")
             corrosion_rate_in_per_yr = basis_rate
-        criterion = decision.get("governing_criterion", "")
+        criterion = str(decision.get("governing_criterion") or "").strip()
         if verdict == "REPAIR" and repair_recommendation:
             repair_summary = str(repair_recommendation.get("summary", "")).strip()
             if repair_summary:
@@ -638,6 +638,13 @@ class FFSReport:
         rl_str = _life_text(remaining_life, corrosion_rate_in_per_yr, summary=True)
         rsf_str = _rsf_text(rsf, rsf_a)
         rsfa_str = f"{rsf_a:.2f}" if math.isfinite(rsf_a) else "Not evaluated"
+        # A decision without a governing criterion reads "Not evaluated",
+        # never an empty cell (#5438).
+        criterion_str = (
+            html.escape(criterion.strip())
+            if criterion and criterion.strip()
+            else "Not evaluated"
+        )
         return (
             "<div class='section'>\n"
             "<h2>1. Executive Summary</h2>\n"
@@ -659,7 +666,7 @@ class FFSReport:
                 if verdict in ("RE_RATE", "DERATE") and rerated_mawp_psi is not None
                 else ""
             )
-            + f"<tr><td>Governing Criterion</td><td>{html.escape(criterion)}</td></tr>\n"
+            + f"<tr><td>Governing Criterion</td><td>{criterion_str}</td></tr>\n"
             "</table>\n"
             "</div>\n"
         )

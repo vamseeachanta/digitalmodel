@@ -27482,7 +27482,7 @@ families:
     what: Converts explicit noncohesive thresholds into shear and friction-velocity thresholds; does not predict scour.
     relation: independent
     module: geotechnical/scour.py
-    file_sha256: e991c3e6a8f55ad03006a115ae7e75a500e406a664187084d783640f592f8d78
+    file_sha256: 2128a61012e6323f3f30b03d744360757f9f0ff28ea2413bc0fbbcfe2d54d458
     body_sha256: 23615bab66828529b10f25e57b748aaebd525392b2a8071f91601b51dcb10470
     signals: []
   - path: src/digitalmodel/geotechnical/scour.py
@@ -27492,7 +27492,7 @@ families:
     what: Evaluates the existing pipeline equilibrium-scour screen with burial adjustment.
     relation: independent
     module: geotechnical/scour.py
-    file_sha256: e991c3e6a8f55ad03006a115ae7e75a500e406a664187084d783640f592f8d78
+    file_sha256: 2128a61012e6323f3f30b03d744360757f9f0ff28ea2413bc0fbbcfe2d54d458
     body_sha256: 9428fbcc7de4c1df9c59ebf9065ddd06ae2cf79c091c7d4b4786338765c80aa2
     signals: []
   - path: src/digitalmodel/geotechnical/scour.py
@@ -27502,7 +27502,7 @@ families:
     what: Evaluates the existing monopile equilibrium-scour screen.
     relation: independent
     module: geotechnical/scour.py
-    file_sha256: e991c3e6a8f55ad03006a115ae7e75a500e406a664187084d783640f592f8d78
+    file_sha256: 2128a61012e6323f3f30b03d744360757f9f0ff28ea2413bc0fbbcfe2d54d458
     body_sha256: f6664d99cbb93559738abcfafd0a61f26ee7991b0aaf38882c460a32586621ae
     signals: []
   - path: src/digitalmodel/geotechnical/scour.py
@@ -27512,7 +27512,7 @@ families:
     what: Screens maximum local scour at a single circular pier using HEC-18; marine use is limited to steady-current screening.
     relation: independent
     module: geotechnical/scour.py
-    file_sha256: e991c3e6a8f55ad03006a115ae7e75a500e406a664187084d783640f592f8d78
+    file_sha256: 2128a61012e6323f3f30b03d744360757f9f0ff28ea2413bc0fbbcfe2d54d458
     body_sha256: a0d679251ff184ae8331326472b4ee3fcc7a5659123236957374cd58124b4ff5
     signals: []
   - path: src/digitalmodel/geotechnical/scour.py
@@ -27522,8 +27522,18 @@ families:
     what: Evaluates the existing simplified rock-armour thickness screen.
     relation: independent
     module: geotechnical/scour.py
-    file_sha256: e991c3e6a8f55ad03006a115ae7e75a500e406a664187084d783640f592f8d78
+    file_sha256: 2128a61012e6323f3f30b03d744360757f9f0ff28ea2413bc0fbbcfe2d54d458
     body_sha256: e4845f9e5d77acce8d253d4d1ec3ea4a73e6a556d87492c9310668a597e9e4c4
+    signals: []
+  - path: src/digitalmodel/geotechnical/scour.py
+    symbol: post_scour_vertical_stress_kpa
+    line: 514
+    kind: function
+    what: Vertical effective stress at the pile face below general scour or a conical local scour hole (Boussinesq surcharge); does not predict scour depth.
+    relation: independent
+    module: geotechnical/scour.py
+    file_sha256: 2128a61012e6323f3f30b03d744360757f9f0ff28ea2413bc0fbbcfe2d54d458
+    body_sha256: 46a7f13c2bef28886e5fef3b4644bbfcad7ac3f43ee74a9de92973bfd318310b
     signals: []
   - path: src/digitalmodel/geotechnical/cfg_workflows.py
     symbol: ScourWorkflow.router
@@ -27544,7 +27554,7 @@ families:
   - search: constants_or_keys
     matching_files: 1
   reconciliation:
-    matched_definitions: 9
+    matched_definitions: 10
     unresolved_definitions: 0
   coverage_reason: Only the listed source paths were inspected; name reconciliation does not establish semantic completeness.
 - id: pipelay-screening

@@ -179,3 +179,59 @@ def test_workflow_falls_back_to_the_full_checkout_without_the_image():
     for name in ("Start the full checkout in the background", "Install uv and Python 3.12 (with cache)",
                  "Wait for the full checkout"):
         assert fallback in by_name[name]["if"], name
+
+
+def test_history_step_brings_old_main_blobs_into_the_image_checkout(tmp_path):
+    """The image checkout is blob-less, so ``--unshallow`` alone fetches no blobs.
+
+    Evidence readers set GIT_NO_LAZY_FETCH=1 and read files of main commits older
+    than the snapshot (src/digitalmodel/parametric/historical_provenance.py). PR
+    #5822's runners 2 and 3 failed that way on the frozen root blobs. The
+    workflow's own history step has to leave those blobs local.
+
+    Main: r (old.txt "r", a.txt "a0") -> s (snapshot, a.txt "a1") -> m1. Topic
+    from s: t1. Merge M = (m1, t1). Neither r blob is touched between s and M.
+    """
+    from tests.workflows.test_ci_triggers import load_workflow
+
+    if shutil.which("git") is None:
+        pytest.skip("git is not available")
+    work = tmp_path / "author"
+    work.mkdir()
+    git("init", "-q", "-b", "main", cwd=work)
+    git("config", "user.email", "ci@example.invalid", cwd=work)
+    git("config", "user.name", "ci", cwd=work)
+    root = commit(work, "r", [("old.txt", "r\n"), ("a.txt", "a0\n")])
+    snap = commit(work, "s", [("a.txt", "a1\n")], removed=["old.txt"])
+    commit(work, "m1", [("m.txt", "m\n")])
+    git("checkout", "-q", "-b", "topic", snap, cwd=work)
+    commit(work, "t1", [("t.txt", "t\n")])
+    git("checkout", "-q", "main", cwd=work)
+    git("merge", "-q", "--no-ff", "-m", "M", "topic", cwd=work)
+    merge = git("rev-parse", "HEAD", cwd=work)
+    bare = tmp_path / "origin.git"
+    git("clone", "-q", "--bare", str(work), str(bare), cwd=tmp_path)
+    git("config", "uploadpack.allowAnySHA1InWant", "true", cwd=bare)
+    git("config", "uploadpack.allowFilter", "true", cwd=bare)
+    source = tmp_path / "source"
+    git("clone", "-q", "--no-checkout", str(bare), str(source), cwd=tmp_path)
+    git("checkout", "-q", snap, cwd=source)
+
+    snapshot = tmp_path / "snapshot"
+    assert run("snapshot", str(snapshot), workspace=source, url=bare.as_uri()).returncode == 0
+    workspace = tmp_path / "workspace"
+    shutil.copytree(snapshot, workspace, symlinks=True)
+    done = run("checkout", merge, "refs/remotes/pull/7/merge", workspace=workspace, url=bare.as_uri())
+    assert done.returncode == 0, done.stderr
+
+    job = load_workflow("pr-fast.yml")["jobs"]["pr-tests"]
+    step = {s["name"]: s for s in job["steps"]}["Fetch the history of main"]["run"]
+    env = {key: value for key, value in os.environ.items() if not key.startswith("GIT_")}
+    fetched = subprocess.run(["bash", "-e", "-c", step], cwd=workspace, env=env,
+                             capture_output=True, text=True, timeout=120)
+    assert fetched.returncode == 0, fetched.stderr
+    offline = {**env, "GIT_NO_LAZY_FETCH": "1"}
+    for spec, text in ((f"{root}:old.txt", "r\n"), (f"{root}:a.txt", "a0\n")):
+        blob = subprocess.run(["git", "cat-file", "-p", spec], cwd=workspace, env=offline,
+                              capture_output=True, text=True)
+        assert blob.returncode == 0 and blob.stdout == text, (spec, blob.stderr)

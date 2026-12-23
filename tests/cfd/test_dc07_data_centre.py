@@ -1,0 +1,671 @@
+"""DC-07 data centre (Kuzay et al. 2022): grid mapping, source terms, the interval check and the stored record.
+
+No solver runs here and the Zenodo data is not needed; the stored results are checked against themselves.
+"""
+from __future__ import annotations
+
+import importlib
+import json
+import math
+import sys
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "scripts/cfd/heat_transfer"))
+dc = importlib.import_module("dc07_data_centre")
+CFG = dc.load()
+RESULTS_PATH = dc.DOC / "results.json"
+
+
+def test_table1_is_the_2kw_scenario():
+    # Kuzay et al. (2022), Data in Brief 45:108587, Table 1: ten active servers, 1999 W in total
+    assert len(CFG["table1"]) == 10
+    assert sum(r[3] for r in CFG["table1"]) == 1999
+    assert sum(r[4] for r in CFG["table1"]) == pytest.approx(0.3063)
+    assert [1, 38, 1, 84, 0.0074] in CFG["table1"]
+
+
+def test_band_is_the_ladder_rung_7_band():
+    band = CFG["band"]
+    assert (band["per_sensor_k"], band["mean_bias_k"], band["coverage_k"]) == (1.5, 0.5, 2.0)
+
+
+def test_grids_are_a_refinement_family_anchored_at_the_rack_base():
+    lo, hi = np.array([-11.75, 9.09, 0.0677]), np.array([-6.61, 11.91, 2.82])
+    cells = {}
+    for grid, level in CFG["grid"]["levels"].items():
+        origin, n, h = dc.lattice(CFG, grid, lo, hi)
+        assert h[2] == pytest.approx(0.04445 / level)
+        assert h[0] / h[2] == pytest.approx(1.5, rel=0.01)
+        planes = (0.3657 - origin[2]) / h[2]
+        assert planes == pytest.approx(round(planes), abs=1e-9)
+        assert origin[2] <= lo[2] and origin[2] + n[2] * h[2] >= hi[2]
+        cells[grid] = np.prod(n)
+    assert cells["medium"] / cells["coarse"] == pytest.approx(1.5 ** 3, rel=0.05)
+    assert cells["fine"] / cells["medium"] == pytest.approx((2 / 1.5) ** 3, rel=0.05)
+
+
+def test_inside_follows_the_source_cells():
+    C = np.array([[0.5, 0.5, 0.5], [1.5, 0.5, 0.5]])
+    V = np.ones(2)
+    pts = np.array([[0.1, 0.9, 0.5], [1.9, 0.2, 0.2], [2.7, 0.5, 0.5], [0.5, 1.8, 0.5]])
+    assert dc.inside(pts, C, V, k=2).tolist() == [True, True, False, False]
+
+
+def test_a_thin_zone_keeps_one_layer_and_overlaps_go_to_the_deeper_box():
+    z = (np.arange(10) + 0.5) * 0.1
+    centres = np.column_stack([np.zeros(10), np.zeros(10), z])
+    fluid = np.ones(10, bool)
+    boxes = {"low": ([-1, -1, 0.0], [1, 1, 0.42]), "high": ([-1, -1, 0.38], [1, 1, 0.8]),
+             "thin": ([-1, -1, 0.86], [1, 1, 0.88])}
+    zones = dc.zone_cells(centres, fluid, boxes)
+    assert zones["low"].tolist() == [0, 1, 2, 3]
+    assert zones["high"].tolist() == [4, 5, 6, 7]
+    assert zones["thin"].tolist() == [8]
+
+
+def test_a_plate_marks_one_grid_plane():
+    # a 0.4 x 0.4 m plate at z = 0.51 m, both faces, on a 0.1 m lattice: plane 5, the 16 faces under it
+    xs = np.arange(0.305, 0.705, 0.01)
+    gx, gy = np.meshgrid(xs, xs)
+    cen = np.column_stack([gx.ravel(), gy.ravel(), np.full(gx.size, 0.51)])
+    area = np.tile([0, 0, 1e-4], (gx.size, 1))
+    geo = {"bf_names": np.array(["objects", "inrowInlet"]), "bf_pid": np.zeros(2 * gx.size, int),
+           "bf_cen": np.vstack([cen, cen + [0, 0, 0.004]]), "bf_area": np.vstack([area, -area])}
+    cover = dc.mark_baffles(geo, np.zeros(3), [10, 10, 10], np.full(3, 0.1))
+    assert cover[2].sum() == 16 and cover[2][5].sum() == 16
+    assert cover[0].sum() == 0 and cover[1].sum() == 0
+
+
+def _mesh_and_opts():
+    names = [f"rack{r}fr{f}CellZone" for r, f, *_ in CFG["table1"]] + ["rack3fr33CellZone", "rack3fr37CellZone",
+                                                                       "rack3backCellZone"]
+    auth = {"zones": {z: {"volume_m3": 0.0446, "lo": [0, 9.944, 0], "hi": [0.6, 10.745, 0.0889]} for z in names}}
+    mesh = {"zones": {z: {"cells": 100, "volume_m3": 0.05, "depth_m": 0.8} for z in names}}
+    opts = {f"rack{r}fr{f}CellZone": {"heat_w_m3": 1000.0, "u": [0, -0.5, 0]} for r, f, *_ in CFG["table1"]
+            if (r, f) != (3, 35)}
+    opts["rack3fr33CellZone"] = {"heat_w_m3": 5776.8, "u": [0, -0.4754, 0]}
+    opts["rack3fr35CellZone"] = {"d": [9271.68] * 3, "f": [57.18] * 3}
+    opts["rack3fr37CellZone"] = {"d": [4691.75] * 3, "f": [40.68] * 3}
+    opts["rack3backCellZone"] = {"d": [15052727.71, 1505272.771, 15052727.71], "f": [838.98, 83.898, 838.98]}
+    return mesh, auth, opts
+
+
+def test_table1_sources_keep_power_and_flow():
+    mesh, auth, opts = _mesh_and_opts()
+    body, servers = dc.sources(CFG, "table1", mesh, auth, opts)
+    assert sum(s["power_w"] for s in servers) == pytest.approx(1999)
+    for s in servers:  # fixed velocity x zone frontal area = Table 1 flow
+        assert s["u_m_s"] * 0.05 / 0.8 == pytest.approx(s["flow_m3_s"])
+    assert "rack3fr35Heat" in body and "rack3fr35Porosity" not in body
+    idle = body["rack3fr33Porosity"]["explicitPorositySourceCoeffs"]  # the authors' active server, idle in Table 1
+    assert idle["d"].split()[0] == f"({4691.75 * 0.0446 / 0.05:.8g}"
+    door = body["rack3backPorosity"]["explicitPorositySourceCoeffs"]
+    assert float(door["d"].strip("()").split()[1]) == pytest.approx(1505272.771 * 0.0446 / 0.05)
+
+
+def test_authors_file_sources_use_their_zone_volume():
+    mesh, auth, opts = _mesh_and_opts()
+    _, servers = dc.sources(CFG, "authors_file", mesh, auth, opts)
+    by = {s["zone"]: s for s in servers}
+    assert by["rack3fr33CellZone"]["power_w"] == pytest.approx(5776.8 * 0.0446)
+    assert by["rack3fr33CellZone"]["flow_m3_s"] == pytest.approx(0.4754 * 0.0446 / 0.801)
+    assert "rack3fr35CellZone" not in by
+
+
+@pytest.mark.parametrize(("error", "u_num", "u_d", "verdict"), [
+    (0.2, 0.1, 0.5, "pass"),           # 0.2 + 2 x 0.51 = 1.22 <= 1.5
+    (0.6, 0.1, 0.5, "fail"),           # 0.6 + 1.02 > 1.5
+    (0.0, 0.2, 1.155, "unresolved"),   # 2 x 1.17 > 1.5 whatever the error
+])
+def test_interval_rule(error, u_num, u_d, verdict):
+    out = dc.interval_check(error, u_num, u_d, 1.5, 2.0)
+    assert out["verdict"] == verdict
+    assert out["u_val"] == pytest.approx(math.hypot(u_num, u_d))
+
+
+def test_sensor_log_means(tmp_path):
+    rows = ["192.168.0.1 SERVER VALUES"]
+    for t, (a, b) in enumerate([(32.8, 24.1), (32.6, 24.3)]):
+        rows.append("{'2022-06-03 12:40:%02d': [{'Temperature (1)': 0.0}, {'Temperature (Cabin 3 - Back - 34U)': %s}, "
+                    "{'Temperature (Cabin 3 - Back -42U)': %s}]}" % (10 * t, a, b))
+    path = tmp_path / "log.txt"
+    path.write_text("\n".join(rows) + "\n", encoding="utf-8")
+    out = dc.sensor_log(path)
+    assert out["unit"] == [34, 42]
+    assert out["mean_c"] == pytest.approx([32.7, 24.2])
+    assert out["samples"] == 2
+
+
+@pytest.mark.skipif(not RESULTS_PATH.is_file(), reason="no stored results")
+def test_stored_comparison_is_consistent():
+    res = json.loads(RESULTS_PATH.read_text(encoding="utf-8"))
+    meas = res["measured"]
+    assert meas["samples"] == 721 and meas["unit"] == CFG["sensors"]["rack_unit"]
+    assert meas["mean_c"][7] == pytest.approx(32.95, abs=0.01)    # 34U, door-closed log
+    comp = res["comparison"]
+    band = CFG["band"]
+    for row in comp["rows"]:
+        assert row["E_k"] == pytest.approx(row["cfd_c"][-1] - row["measured_c"], abs=1e-4)
+        check = dc.interval_check(row["E_k"], row["check"]["u_num"], row["check"]["u_D"], band["per_sensor_k"],
+                                  band["coverage_k"])
+        assert check["verdict"] == row["check"]["verdict"]
+    errors = [r["E_k"] for r in comp["rows"]]
+    assert comp["mean_bias"]["E"] == pytest.approx(np.mean(errors), abs=1e-4)
+    assert comp["max_abs_error_k"] == pytest.approx(max(map(abs, errors)), abs=1e-4)
+    for run in res["runs"].values():  # adiabatic walls: the cooler takes out what the servers put in
+        assert abs(run["cooler_heat_w"] - run["power_w"]) / run["power_w"] < 0.01
+
+
+def test_exposed_faces_become_a_wall(tmp_path):
+    # subsetMesh -patch writes the exposed faces as an empty patch, which left the first runs with no
+    # solution directions (no momentum solve); the builder turns it into a wall
+    text = ("2\n(\n    walls\n    {\n        type            wall;\n        inGroups        List<word> 1(wall);\n"
+            "        nFaces          10;\n        startFace       90;\n    }\n"
+            "    solids\n    {\n        type            empty;\n        inGroups        List<word> 1(empty);\n"
+            "        nFaces          5;\n        startFace       100;\n    }\n)\n")
+    path = tmp_path / "boundary"
+    path.write_text(text, encoding="utf-8")
+    dc.wall_type(path, "solids")
+    out = path.read_text(encoding="utf-8")
+    assert "empty" not in out
+    assert out.count("type            wall;") == 2
+
+
+# ---- review round 2 (Codex, 22 Dec 2026) ----
+
+# Fine, medium, coarse temperature rises (K) stored for the PR's three grids
+CELLS = [163843, 551449, 1328835]
+RISES = {24: [4.15185, 4.01515, 4.12184], 26: [4.33565, 4.21150, 4.08476]}   # coarse, medium, fine
+
+
+def test_authors_line_is_not_extrapolated_past_its_end():
+    # data.csv ends at 1.9000 m with 28.714 degC; the 42U sensor is at 1.9569 m, 56.9 mm higher
+    out = dc.line_at(np.array([1.881, 1.89, 1.9, 1.9569]), np.array([0.0, 1.881, 1.9]),
+                     np.array([20.979, 28.676, 28.714]))
+    assert out[0] == pytest.approx(28.676) and out[2] == pytest.approx(28.714)
+    assert out[1] == pytest.approx(28.676 + 0.038 * 0.009 / 0.019)
+    assert out[3] is None
+
+
+@pytest.mark.parametrize("unit", [24, 26])
+def test_no_grid_order_gives_no_uncertainty_and_no_verdict(unit):
+    # R = (medium - fine)/(coarse - medium): 24U -0.7805 (oscillatory), 26U 1.0209 (divergent)
+    c, m, f = RISES[unit]
+    r = (m - f) / (c - m)
+    assert r == pytest.approx({24: -0.7805, 26: 1.0209}[unit], abs=1e-4)
+    num = dc.numerical_uncertainty(CELLS, RISES[unit])
+    assert num["status"] != "monotone"
+    assert num["U_num_k"] is None and num["u_num_k"] is None
+    assert num["U_num_screening_k"] > 0                        # 3 x spread kept as a diagnostic
+    check = dc.interval_check({24: 0.527, 26: 1.312}[unit], num["u_num_k"], 0.5774, 1.5, 2.0)
+    assert check["verdict"] == "unresolved"
+
+
+def test_a_monotone_sequence_keeps_its_gci():
+    num = dc.numerical_uncertainty(CELLS, [0.534475, 0.8628, 0.967753])    # 20U
+    assert num["status"] == "monotone" and num["u_num_k"] == pytest.approx(num["U_num_k"] / 2)
+
+
+def test_build_mesh_leaves_an_unowned_directory_alone(tmp_path, monkeypatch):
+    np.savez(tmp_path / "geometry.npz", C=np.zeros((1, 3)), V=np.ones(1))
+    case = tmp_path / "mesh-coarse"
+    case.mkdir()
+    (case / "sentinel.txt").write_text("keep me", encoding="utf-8")
+
+    def boom(*_a, **_k):
+        raise AssertionError("rmtree reached on an unowned directory")
+    monkeypatch.setattr(dc.shutil, "rmtree", boom)
+    with pytest.raises(RuntimeError, match="not written by this script"):
+        dc.build_mesh(tmp_path, CFG, "coarse")
+    assert (case / "sentinel.txt").read_text(encoding="utf-8") == "keep me"
+
+
+def test_build_mesh_replaces_its_own_directory(tmp_path):
+    case = tmp_path / "mesh-medium"
+    dc.claim_mesh_dir(case)
+    (case / "old.txt").write_text("stale", encoding="utf-8")
+    dc.claim_mesh_dir(case)
+    assert not (case / "old.txt").exists() and (case / dc.MESH_MARK).is_file()
+
+
+@pytest.mark.skipif(not RESULTS_PATH.is_file(), reason="no stored results")
+def test_stored_authors_comparison_counts_only_covered_sensors():
+    res = json.loads(RESULTS_PATH.read_text(encoding="utf-8"))
+    assert res["authors_cfd_line"]["z_rel_extent_m"][1] == pytest.approx(1.9)
+    assert res["authors_cfd_c"][11] is None and None not in res["authors_cfd_c"][:11]
+    e = res["comparison"]["error_summary"]["authors' CFD line (OpenFOAM 8)"]
+    assert e["n"] == 11 and e["excluded_units"] == [42] and e["within_1p5_k"] == 6
+    assert (e["bias_k"], e["mean_abs_k"], e["max_abs_k"]) == pytest.approx((-0.351, 1.974, 5.521), abs=1e-3)
+    for name, s in res["comparison"]["error_summary"].items():
+        if name.startswith(("table1", "authors_file")):
+            assert s["n"] == 12                                  # every new run keeps all 12 sensors
+
+
+@pytest.mark.skipif(not RESULTS_PATH.is_file(), reason="no stored results")
+def test_stored_verdicts_follow_the_grid_order_gate():
+    comp = json.loads(RESULTS_PATH.read_text(encoding="utf-8"))["comparison"]
+    assert comp["verdict_counts"] == {"pass": 0, "fail": 2, "unresolved": 10}
+    assert comp["grid_status_counts"] == {"monotone": 2, "oscillatory": 8, "no order": 2}
+    by = {r["unit"]: r for r in comp["rows"]}
+    assert by[24]["check"]["verdict"] == by[26]["check"]["verdict"] == "unresolved"
+    assert [u for u, r in by.items() if r["check"]["verdict"] == "fail"] == [20, 36]
+    assert by[38]["numerical"]["U_num_k"] is None
+    assert comp["outside_band_beyond_uncertainty"] == [20]
+    assert comp["rung"] == "fail"
+
+
+def test_results_tables_have_matching_cell_counts():
+    import re
+    text = (dc.DOC / "results.md").read_text(encoding="utf-8")
+    for block in re.split(r"\n\s*\n", text):
+        rows = [r for r in block.splitlines() if r.startswith("|")]
+        if not rows:
+            continue
+        counts = {len(re.split(r"(?<!\\)\|", r)) for r in rows}
+        assert len(counts) == 1, block.splitlines()[0]
+
+
+@pytest.mark.skipif(not RESULTS_PATH.is_file(), reason="no stored results")
+def test_previous_window_statistics_are_named_for_what_they_hold():
+    res = json.loads(RESULTS_PATH.read_text(encoding="utf-8"))
+    a, b = res["runs"]["authors_file-medium"], res["runs"]["authors_file-authors"]
+    units = res["measured"]["unit"]
+    prev = [(x - dx) - (y - dy) for x, dx, y, dy in
+            zip(a["sensor_c"], a["sensor_drift_k"], b["sensor_c"], b["sensor_drift_k"])]
+    m = res["comparison"]["mapping_check_medium_vs_authors_mesh"]
+    assert m["previous_window_per_sensor_k"] == pytest.approx(prev, abs=1e-6)
+    assert m["max_abs_unit"] == 38                                  # last window's largest |difference|
+    assert m["previous_delta_at_last_max_unit_k"] == pytest.approx(prev[units.index(38)], abs=1e-6)
+    assert m["previous_delta_at_last_max_unit_k"] == pytest.approx(-0.1229374, abs=1e-6)
+    assert m["max_abs_previous_window_k"] == pytest.approx(max(map(abs, prev)), abs=1e-6)
+    assert m["max_abs_previous_window_k"] == pytest.approx(0.4352182, abs=1e-6)
+    assert m["max_abs_previous_window_unit"] == 30
+
+
+@pytest.mark.skipif(not RESULTS_PATH.is_file(), reason="no stored results")
+def test_screening_diagnostic_carries_no_verdict():
+    rows = json.loads(RESULTS_PATH.read_text(encoding="utf-8"))["comparison"]["rows"]
+    assert all("verdict" not in r["screening_diagnostic"] for r in rows)
+    assert all(r["screening_diagnostic"]["k_u_val"] is not None for r in rows)
+
+
+# ---- review round 4 (Codex, 23 Dec 2026) ----
+
+def test_geometry_never_writes_into_an_existing_case(tmp_path):
+    # the reviewer's sentinel: an unowned authors-mesh case must survive geometry() untouched
+    case = tmp_path / "authors-mesh"
+    (case / "constant/polyMesh").mkdir(parents=True)
+    (case / "system").mkdir()
+    file = case / "system/controlDict"
+    file.write_text("keep me", encoding="utf-8")
+    try:
+        dc.geometry(tmp_path, dc.load())
+    except (FileNotFoundError, RuntimeError):
+        pass
+    assert file.read_text(encoding="utf-8") == "keep me"
+    assert sorted(p.name for p in case.rglob("*")) == ["constant", "controlDict", "polyMesh", "system"]
+
+
+def test_geometry_with_the_archive_present_uses_a_throwaway_case(tmp_path, monkeypatch):
+    # archive files present, solver stopped at its first call: the existing case is untouched, the
+    # scratch case is removed and its mesh link pointed at the archive
+    case = tmp_path / "authors-mesh"
+    (case / "system").mkdir(parents=True)
+    keep = case / "system/fvSchemes"
+    keep.write_text("keep me", encoding="utf-8")
+    src = tmp_path / "ref" / dc.CASE_REL
+    (src / "constant/polyMesh").mkdir(parents=True)
+    (src / "system").mkdir()
+    for name in ("fvSchemes", "fvSolution"):
+        (src / "system" / name).write_text(name, encoding="utf-8")
+    seen = {}
+
+    def stop(where, env, tag, cmd):
+        seen["case"] = where
+        seen["link"] = (where / "constant/polyMesh").resolve()
+        raise RuntimeError("solver not run in tests")
+
+    monkeypatch.setattr(dc.ht, "foam_env", lambda: {})
+    monkeypatch.setattr(dc.ht, "sh", stop)
+    with pytest.raises(RuntimeError):
+        dc.geometry(tmp_path, dc.load())
+    assert keep.read_text(encoding="utf-8") == "keep me"
+    assert seen["case"] != case and seen["case"].parent == tmp_path
+    assert seen["link"] == (src / "constant/polyMesh").resolve()
+    assert not seen["case"].exists()
+
+
+# ---- review round 5 (Codex, 23 Dec 2026) ----
+
+def _no_rmtree(*_a, **_k):
+    raise AssertionError("rmtree reached on a case this script does not own")
+
+
+@pytest.mark.parametrize("text", [
+    "",                                                                   # empty
+    "not json",                                                           # invalid
+    '{"grid": "fine", "config": {}}',                                     # HT-05 style, foreign
+    '{"tool": "dc07_data_centre", "grid": "fine", "variant": "authors_file"}',   # DC-07, other grid
+    '{"tool": "dc07_data_centre", "grid": "authors", "variant": "table1"}',      # DC-07, other variant
+    '{"grid": "authors", "variant": "authors_file"}',                     # no DC-07 identifier
+])
+def test_setup_refuses_a_case_it_does_not_own(tmp_path, monkeypatch, text):
+    case = tmp_path / "authors_file-authors"
+    case.mkdir()
+    (case / "case_setup.json").write_text(text, encoding="utf-8")
+    (case / "keep.txt").write_text("keep me", encoding="utf-8")
+    monkeypatch.setattr(dc, "fv_options", lambda _p: {})
+    monkeypatch.setattr(dc.shutil, "rmtree", _no_rmtree)
+    with pytest.raises(RuntimeError, match="not a DC-07 authors_file-authors case"):
+        dc.setup(tmp_path, CFG, "authors", "authors_file")
+    assert (case / "keep.txt").read_text(encoding="utf-8") == "keep me"
+
+
+def test_setup_refuses_a_directory_without_a_record(tmp_path, monkeypatch):
+    case = tmp_path / "table1-fine"
+    case.mkdir()
+    monkeypatch.setattr(dc, "fv_options", lambda _p: {})
+    monkeypatch.setattr(dc.shutil, "rmtree", _no_rmtree)
+    with pytest.raises(RuntimeError, match="not a DC-07 table1-fine case"):
+        dc.setup(tmp_path, CFG, "fine", "table1")
+
+
+def test_setup_replaces_its_own_case(tmp_path, monkeypatch):
+    case = tmp_path / "authors_file-authors"
+    case.mkdir()
+    (case / "case_setup.json").write_text(json.dumps(
+        {"tool": dc.TOOL_ID, "grid": "authors", "variant": "authors_file"}), encoding="utf-8")
+    removed = []
+
+    def stop(path):
+        removed.append(path)
+        raise KeyboardInterrupt
+    monkeypatch.setattr(dc, "fv_options", lambda _p: {})
+    monkeypatch.setattr(dc.shutil, "rmtree", stop)
+    with pytest.raises(KeyboardInterrupt):
+        dc.setup(tmp_path, CFG, "authors", "authors_file")
+    assert removed == [case]
+
+
+@pytest.mark.skipif(not RESULTS_PATH.is_file(), reason="no stored results")
+def test_reduce_with_missing_runs_leaves_the_benchmark_alone(tmp_path, monkeypatch):
+    doc = tmp_path / "doc"
+    doc.mkdir()
+    saved = RESULTS_PATH.read_bytes()
+    (doc / "results.json").write_bytes(saved)
+    monkeypatch.setattr(dc, "DOC", doc)
+    root = tmp_path / "run"
+    (root / "ref").mkdir(parents=True)                    # fetched root, no solver manifests
+    with pytest.raises(RuntimeError, match="5 problem"):
+        dc.reduce(root, CFG)
+    assert (doc / "results.json").read_bytes() == saved
+    assert sorted(p.name for p in doc.iterdir()) == ["results.json"]
+    partial = json.loads((root / "results.partial.json").read_text(encoding="utf-8"))
+    assert partial["runs"] == {} and len(partial["problems"]) == 5
+
+
+@pytest.mark.skipif(not RESULTS_PATH.is_file(), reason="no stored results")
+def test_finish_refuses_a_depleted_record(tmp_path, monkeypatch):
+    doc = tmp_path / "doc"
+    doc.mkdir()
+    d = json.loads(RESULTS_PATH.read_text(encoding="utf-8"))
+    d["runs"].pop("table1-fine")
+    (doc / "results.json").write_text(json.dumps(d), encoding="utf-8")
+    before = (doc / "results.json").read_bytes()
+    monkeypatch.setattr(dc, "DOC", doc)
+    with pytest.raises(RuntimeError, match="table1-fine"):
+        dc.recompare(tmp_path, CFG)
+    assert (doc / "results.json").read_bytes() == before
+
+
+@pytest.mark.skipif(not RESULTS_PATH.is_file(), reason="no stored results")
+def test_stored_record_holds_all_five_runs():
+    d = json.loads(RESULTS_PATH.read_text(encoding="utf-8"))
+    assert sorted(d["runs"]) == sorted(dc.RUNS) and "comparison" in d
+
+
+def test_table3_caption_names_the_full_gci_and_its_half():
+    text = (dc.DOC / "results.md").read_text(encoding="utf-8")
+    caption = next(line for line in text.splitlines() if line.startswith("Table 3."))
+    assert "U_num = GCI with factor 1.25 and order capped at 2 (shown)" in caption
+    assert "u_num = U_num / 2" in caption and "halved" not in caption
+
+
+# ---- review round 6 (Codex, 23 Dec 2026) ----
+
+BENCH_FILES = ("results.json", "results.md", "profiles.png")
+
+
+def _bench_doc(tmp_path, monkeypatch):
+    """Copies of the three benchmark files in a scratch DOC; returns it and their bytes."""
+    doc = tmp_path / "doc"
+    doc.mkdir()
+    saved = {}
+    for name in BENCH_FILES:
+        saved[name] = (dc.DOC / name).read_bytes()
+        (doc / name).write_bytes(saved[name])
+    monkeypatch.setattr(dc, "DOC", doc)
+    return doc, saved
+
+
+def _line_csv(d):
+    line = d["authors_cfd_line"]
+    return np.column_stack((line["t_c"], line["z_rel_m"]))
+
+
+def _misfile(d, mode):
+    if mode == "smoke":
+        d["runs"]["table1-fine"]["manifest"]["iterations"] = 30
+    else:                                        # medium record copied into the authors' mesh slot
+        d["runs"]["authors_file-authors"] = json.loads(json.dumps(d["runs"]["authors_file-medium"]))
+
+
+@pytest.mark.skipif(not RESULTS_PATH.is_file(), reason="no stored results")
+@pytest.mark.parametrize("mode", ["smoke", "duplicate"])
+def test_finish_refuses_a_smoke_run_or_a_misfiled_record(tmp_path, monkeypatch, mode):
+    d = json.loads(RESULTS_PATH.read_text(encoding="utf-8"))
+    _misfile(d, mode)
+    assert sorted(d["runs"]) == sorted(dc.RUNS)            # all five names present
+    doc, saved = _bench_doc(tmp_path, monkeypatch)
+    monkeypatch.setattr(dc.np, "genfromtxt", lambda *_a, **_k: _line_csv(d))
+    monkeypatch.setattr(dc, "plot", lambda *_a: (_ for _ in ()).throw(AssertionError("plot reached")))
+    with pytest.raises(RuntimeError, match="table1-fine: 30 iterations|authors_file-authors: holds"):
+        dc.finish(tmp_path, CFG, d)
+    assert {n: (doc / n).read_bytes() for n in BENCH_FILES} == saved
+
+
+def _fake_root(tmp_path, d, last):
+    """Five run cases rebuilt from the stored records, probes every 10 iterations up to ``last[name]``."""
+    root = tmp_path / "run"
+    for name, rec in d["runs"].items():
+        case = root / name
+        (case / "postProcessing/sensors/0").mkdir(parents=True)
+        (case / "case_setup.json").write_text(json.dumps(
+            {"tool": dc.TOOL_ID, "grid": rec["grid"], "variant": rec["variant"], "servers": rec["servers"],
+             "total_power_w": rec["power_w"], "mesh": {"cells": rec["cells"]}}), encoding="utf-8")
+        man = dict(rec["manifest"], iterations=last[name])
+        (case / "manifest.json").write_text(json.dumps(man), encoding="utf-8")
+        temps = [v + 273.15 for v in rec["sensor_c"]] + [300.0] * dc.LINE_N
+        rows = [" ".join([str(i)] + [f"{t:.4f}" for t in temps]) for i in range(10, last[name] + 1, 10)]
+        (case / "postProcessing/sensors/0/T").write_text("\n".join(rows) + "\n", encoding="utf-8")
+    return root
+
+
+@pytest.mark.skipif(not RESULTS_PATH.is_file(), reason="no stored results")
+@pytest.mark.parametrize("mode", ["smoke", "duplicate"])
+def test_reduce_refuses_a_smoke_run_or_a_misfiled_case(tmp_path, monkeypatch, mode):
+    d = json.loads(RESULTS_PATH.read_text(encoding="utf-8"))
+    last = {name: rec["manifest"]["iterations"] for name, rec in d["runs"].items()}
+    if mode == "smoke":
+        last["table1-fine"] = 30
+    else:
+        d["runs"]["authors_file-authors"] = json.loads(json.dumps(d["runs"]["authors_file-medium"]))
+        last["authors_file-authors"] = 4000
+    root = _fake_root(tmp_path, d, last)
+    doc, saved = _bench_doc(tmp_path, monkeypatch)
+    pub = np.column_stack((CFG["sensors"]["rack_unit"], np.zeros(12), d["published_file"]["previous_column_c"],
+                           d["published_file"]["retrofitted_column_c"]))
+    monkeypatch.setattr(dc, "sensor_log", lambda _p: d["measured"])
+    monkeypatch.setattr(dc, "cooler_log", lambda _p: d["cooler_log"])
+    monkeypatch.setattr(dc.np, "genfromtxt", lambda p, **_k: pub if "exhaust" in str(p) else _line_csv(d))
+    monkeypatch.setattr(dc, "patch_value", lambda *_a: 300.0)
+    monkeypatch.setattr(dc.ht, "final_residuals", lambda _p: {})
+    monkeypatch.setattr(dc, "plot", lambda *_a: (_ for _ in ()).throw(AssertionError("plot reached")))
+    with pytest.raises(RuntimeError, match="probes end at iteration 30|authors_file-authors: holds"):
+        dc.reduce(root, CFG)
+    assert {n: (doc / n).read_bytes() for n in BENCH_FILES} == saved
+    assert (root / "results.partial.json").is_file()
+
+
+def test_run_record_needs_both_windows_filled(tmp_path):
+    case = tmp_path / "table1-fine"
+    (case / "postProcessing/sensors/0").mkdir(parents=True)
+    (case / "case_setup.json").write_text(json.dumps({"grid": "fine", "variant": "table1"}), encoding="utf-8")
+    rows = [" ".join([str(i)] + ["300"] * (12 + dc.LINE_N)) for i in (1000, 2500, 4000)]   # 1 sample per window
+    (case / "postProcessing/sensors/0/T").write_text("\n".join(rows) + "\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="hold 2 probe rows, 2 distinct; need each of the 200"):
+        dc.run_record(case, CFG)
+
+
+def test_smoke_iterations_never_change_the_benchmark_counts(monkeypatch):
+    monkeypatch.setattr(sys, "argv", ["dc07", "reduce", "--iterations", "30"])
+    seen = {}
+    monkeypatch.setattr(dc, "reduce", lambda root, cfg: seen.update(cfg=cfg))
+    dc.main()
+    assert seen["cfg"]["iterations"] == {"coarse": 4000, "medium": 4000, "fine": 4000, "authors": 1500}
+    assert dc.benchmark_iterations() == seen["cfg"]["iterations"]
+    assert dc.run_problems(json.loads(RESULTS_PATH.read_text(encoding="utf-8"))["runs"]) == []
+
+
+@pytest.mark.skipif(not RESULTS_PATH.is_file(), reason="no stored results")
+def test_reduce_accepts_the_five_benchmark_runs(tmp_path, monkeypatch):
+    d = json.loads(RESULTS_PATH.read_text(encoding="utf-8"))
+    root = _fake_root(tmp_path, d, {name: rec["manifest"]["iterations"] for name, rec in d["runs"].items()})
+    doc, _ = _bench_doc(tmp_path, monkeypatch)
+    pub = np.column_stack((CFG["sensors"]["rack_unit"], np.zeros(12), d["published_file"]["previous_column_c"],
+                           d["published_file"]["retrofitted_column_c"]))
+    monkeypatch.setattr(dc, "sensor_log", lambda _p: d["measured"])
+    monkeypatch.setattr(dc, "cooler_log", lambda _p: d["cooler_log"])
+    monkeypatch.setattr(dc.np, "genfromtxt", lambda p, **_k: pub if "exhaust" in str(p) else _line_csv(d))
+    monkeypatch.setattr(dc, "patch_value", lambda *_a: 300.0)
+    monkeypatch.setattr(dc.ht, "final_residuals", lambda _p: {})
+    monkeypatch.setattr(dc, "plot", lambda *_a: None)
+    out = dc.reduce(root, CFG)
+    for n in dc.RUNS:
+        assert out["runs"][n]["sensor_c"] == pytest.approx(d["runs"][n]["sensor_c"], abs=1e-3)
+    assert json.loads((doc / "results.json").read_text(encoding="utf-8"))["runs"]["authors_file-authors"]["manifest"]["iterations"] == 1500
+
+
+def _reduce_mocks(monkeypatch, d):
+    pub = np.column_stack((CFG["sensors"]["rack_unit"], np.zeros(12), d["published_file"]["previous_column_c"],
+                           d["published_file"]["retrofitted_column_c"]))
+    monkeypatch.setattr(dc, "sensor_log", lambda _p: d["measured"])
+    monkeypatch.setattr(dc, "cooler_log", lambda _p: d["cooler_log"])
+    monkeypatch.setattr(dc.np, "genfromtxt", lambda p, **_k: pub if "exhaust" in str(p) else _line_csv(d))
+    monkeypatch.setattr(dc, "patch_value", lambda *_a: 300.0)
+    monkeypatch.setattr(dc.ht, "final_residuals", lambda _p: {})
+    monkeypatch.setattr(dc, "plot", lambda *_a: (_ for _ in ()).throw(AssertionError("plot reached")))
+
+
+@pytest.mark.skipif(not RESULTS_PATH.is_file(), reason="no stored results")
+@pytest.mark.parametrize("keep", [300, 325])     # 300: 3260-3500 old, 3010-3250 missing; 325: all old kept
+def test_reduce_refuses_restart_rows_that_overlap(tmp_path, monkeypatch, keep):
+    """Review r7 point 1: a restart directory repeating iterations is refused, not averaged twice."""
+    d = json.loads(RESULTS_PATH.read_text(encoding="utf-8"))
+    root = _fake_root(tmp_path, d, {name: rec["manifest"]["iterations"] for name, rec in d["runs"].items()})
+    s = root / "table1-fine/postProcessing/sensors"
+    p = s / "0/T"
+    rows = p.read_text(encoding="utf-8").splitlines(True)
+    hot = []
+    for row in rows[325:350]:                    # iterations 3260-3500, 1 K hotter
+        i, *v = row.split()
+        hot.append(" ".join([i] + [str(float(x) + 1) for x in v]) + "\n")
+    p.write_text("".join(rows[:keep] + hot), encoding="utf-8")
+    (s / "3250").mkdir()
+    (s / "3250/T").write_text("".join(rows[325:]), encoding="utf-8")     # restart: 3260-4000
+    doc, saved = _bench_doc(tmp_path, monkeypatch)
+    _reduce_mocks(monkeypatch, d)
+    with pytest.raises(RuntimeError, match="table1-fine: iterations 2010-4000 hold"):
+        dc.reduce(root, CFG)
+    assert {n: (doc / n).read_bytes() for n in BENCH_FILES} == saved
+    assert "table1-fine" not in json.loads((root / "results.partial.json").read_text(encoding="utf-8"))["runs"]
+
+
+@pytest.mark.skipif(not RESULTS_PATH.is_file(), reason="no stored results")
+def test_reduce_refuses_probe_rows_without_the_line(tmp_path, monkeypatch):
+    """Review r7 point 2: rows with the 12 sensors but no line points stop reduce before any write."""
+    d = json.loads(RESULTS_PATH.read_text(encoding="utf-8"))
+    root = _fake_root(tmp_path, d, {name: rec["manifest"]["iterations"] for name, rec in d["runs"].items()})
+    p = root / "table1-fine/postProcessing/sensors/0/T"
+    rows = p.read_text(encoding="utf-8").splitlines()
+    p.write_text("".join(" ".join(r.split()[:13]) + "\n" for r in rows), encoding="utf-8")
+    doc, saved = _bench_doc(tmp_path, monkeypatch)
+    _reduce_mocks(monkeypatch, d)
+    with pytest.raises(RuntimeError, match="table1-fine: 0/T line 1 has 13 columns, need 211"):
+        dc.reduce(root, CFG)
+    assert {n: (doc / n).read_bytes() for n in BENCH_FILES} == saved
+
+
+@pytest.mark.skipif(not RESULTS_PATH.is_file(), reason="no stored results")
+@pytest.mark.parametrize("key, n", [("line_c", 0), ("line_c", 197), ("sensor_c", 11)])
+def test_finish_refuses_records_of_the_wrong_length(tmp_path, monkeypatch, key, n):
+    """Review r7 point 2, the recompare path: the shared publication check counts every array."""
+    d = json.loads(RESULTS_PATH.read_text(encoding="utf-8"))
+    assert None in d["runs"]["table1-medium"]["line_c"]       # an out-of-mesh line point stays legal
+    d["runs"]["table1-fine"][key] = d["runs"]["table1-fine"][key][:n]
+    doc, saved = _bench_doc(tmp_path, monkeypatch)
+    monkeypatch.setattr(dc.np, "genfromtxt", lambda *_a, **_k: _line_csv(d))
+    monkeypatch.setattr(dc, "plot", lambda *_a: (_ for _ in ()).throw(AssertionError("plot reached")))
+    with pytest.raises(RuntimeError, match=f"table1-fine: {key} holds {n} values"):
+        dc.finish(tmp_path, CFG, d)
+    assert {n: (doc / n).read_bytes() for n in BENCH_FILES} == saved
+
+
+@pytest.mark.skipif(not RESULTS_PATH.is_file(), reason="no stored results")
+@pytest.mark.parametrize("run, col, value", [("table1-coarse", 3, "-1e300"), ("table1-fine", 1, "nan")])
+def test_reduce_refuses_an_unset_sensor(tmp_path, monkeypatch, run, col, value):
+    """Review r8 point 1: an unset 24U probe (-VGREAT) or a NaN 20U column stops reduce before any write."""
+    d = json.loads(RESULTS_PATH.read_text(encoding="utf-8"))
+    root = _fake_root(tmp_path, d, {name: rec["manifest"]["iterations"] for name, rec in d["runs"].items()})
+    p = root / run / "postProcessing/sensors/0/T"
+    rows = [s.split() for s in p.read_text(encoding="utf-8").splitlines()]
+    for row in rows:
+        row[col] = value                         # column 1 is 20U, 3 is 24U
+    p.write_text("".join(" ".join(r) + "\n" for r in rows), encoding="utf-8")
+    doc, saved = _bench_doc(tmp_path, monkeypatch)
+    _reduce_mocks(monkeypatch, d)
+    unit = CFG["sensors"]["rack_unit"][col - 1]
+    with pytest.raises(RuntimeError, match=rf"{run}: sensor\(s\) at \[{unit}\]U have \d+ unset or nonfinite"):
+        dc.reduce(root, CFG)
+    assert {n: (doc / n).read_bytes() for n in BENCH_FILES} == saved
+    assert run not in json.loads((root / "results.partial.json").read_text(encoding="utf-8"))["runs"]
+
+
+@pytest.mark.skipif(not RESULTS_PATH.is_file(), reason="no stored results")
+@pytest.mark.parametrize("key, value", [("sensor_c", -1e300), ("sensor_c", float("nan")), ("sensor_c", None),
+                                        ("sensor_half_range_k", float("inf")), ("sensor_drift_k", -1e300),
+                                        ("line_c", float("nan"))])
+def test_finish_refuses_a_record_without_a_reading(tmp_path, monkeypatch, key, value):
+    """Review r8 point 1, the recompare path: every reduced value is checked, line nulls stay legal."""
+    d = json.loads(RESULTS_PATH.read_text(encoding="utf-8"))
+    assert None in d["runs"]["table1-medium"]["line_c"]
+    d["runs"]["table1-coarse"][key][2] = value
+    doc, saved = _bench_doc(tmp_path, monkeypatch)
+    monkeypatch.setattr(dc.np, "genfromtxt", lambda *_a, **_k: _line_csv(d))
+    monkeypatch.setattr(dc, "plot", lambda *_a: (_ for _ in ()).throw(AssertionError("plot reached")))
+    with pytest.raises(RuntimeError, match=rf"table1-coarse: {key} has no finite reading at index \[2\]"):
+        dc.finish(tmp_path, CFG, d)
+    assert {n: (doc / n).read_bytes() for n in BENCH_FILES} == saved
+
+
+def test_run_record_refuses_an_empty_probe_file(tmp_path):
+    case = tmp_path / "table1-fine"
+    (case / "postProcessing/sensors/0").mkdir(parents=True)
+    (case / "case_setup.json").write_text(json.dumps({"grid": "fine", "variant": "table1"}), encoding="utf-8")
+    (case / "postProcessing/sensors/0/T").write_text("# Probe 0\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="table1-fine: no probe rows"):
+        dc.run_record(case, CFG)
