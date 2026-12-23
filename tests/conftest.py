@@ -244,18 +244,8 @@ collect_ignore = [
     # migration, not an import repoint. tests/contracts/
     # test_collect_ignore_honesty.py fails if an entry here starts collecting.
     # The #4982 entries were migrated or deleted (pull request for PRO-49).
+    # The two OrcaWave MCP modules were repointed and collect again (#4980).
     #
-    # OrcaWave MCP server tree (#4980). Off Windows the package imports fine
-    # (win32com is lazy) and test_end_to_end.py no longer pip-installs at
-    # collection time. test_com_connection.py is collected again; its server
-    # tests pass since the fastmcp 2.x port (#4980).
-    #
-    # Collects; 3 of 11 fail importing `src.mcp.orcawave.*` inside test bodies.
-    # `src/mcp/` does not exist, and client/cli_client.py is gone entirely.
-    str(_tests_dir / "workflows/orcawave/test_end_to_end.py"),
-    # Fails at import: `from src.mcp.orcawave.core.integrated_server import ...`
-    # -- same removed tree, but at module level so it kills collection.
-    str(_tests_dir / "workflows/orcawave/test_integration.py"),
     # Collects 26 tests; all are red (21 failed, 5 errors) because the WRK-110
     # hull profiles, panels and catalog entries were never added under
     # data/hull_library/. This is undelivered data, not a collection failure (#4981).

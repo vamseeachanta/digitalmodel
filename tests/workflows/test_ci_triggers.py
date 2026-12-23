@@ -20,10 +20,11 @@ import yaml
 
 
 WORKFLOWS = Path(__file__).resolve().parents[2] / ".github" / "workflows"
-# Workflows that gate pull requests and also run on main and develop pushes.
+# Workflows that gate pull requests and also run on develop pushes.
 # Owner decision, 17 Dec 2026 (PR checks in 2 to 3 minutes): the domain matrix
 # and meshing workflows left pull requests. pr-fast.yml now gives
-# the "Domain test aggregate" check.
+# the "Domain test aggregate" check. Owner pilot, 22 Dec 2026
+# (docs/ci/per-merge-matrix-pilot.md): neither runs on a push to main.
 GATES = ("quality-gates.yml",)
 # Workflows whose checkouts still build and guard a local merge of the live tip.
 # Every push has its own diff. Each must finish even when another arrives.
@@ -65,7 +66,7 @@ def test_pull_request_accepts_any_base(filename: str) -> None:
     pull_request = triggers["pull_request"] or {}
     assert "branches" not in pull_request
     assert "branches-ignore" not in pull_request
-    assert triggers["push"]["branches"] == ["main", "develop"]
+    assert triggers["push"]["branches"] == ["develop"]
 
 
 # The one workflow a pull_request "edited" event starts. It runs the gates on a base change.
@@ -250,12 +251,21 @@ def test_no_job_or_step_reads_the_edit_fields_outside_the_base_change_workflow()
 PR_ENTRY_JOBS = {
     "pr-base-change.yml": ("quality-gates", "tests"),
     "pr-docs-atlas.yml": ("paths",),
-    "pr-fast.yml": ("pr-tests", "domain-test-aggregate"),
+    "pr-fast.yml": ("pr-tests", "domain-test-aggregate", "ci-image"),
     "quality-gates.yml": ("quality-gates",),
     "store-data-tests.yml": ("content-store",),
 }
 # Called from a pull-request workflow, so a pull-request event reaches their jobs too.
 PR_CALLED = ("docs.yml", "parametric-atlas-drift.yml")
+
+
+# "Read the nightly test budget" runs in the background from the first step;
+# "Run the selected tests" waits for its status file as this does.
+WAIT_FOR_BUDGET = """
+until [ -s "$RUNNER_TEMP/test-budget.status" ]; do sleep 0.05; done
+cat "$RUNNER_TEMP/test-budget.log"
+test "$(cat "$RUNNER_TEMP/test-budget.status")" = 0
+"""
 
 
 def pull_request_workflows() -> list[str]:
@@ -999,10 +1009,15 @@ def test_full_sweep_keeps_nightly_schedule() -> None:
     assert "workflow_dispatch" in triggers
 
 
-def test_push_to_main_still_runs_the_touched_domains() -> None:
-    """Main covers all domains, including any skipped by a scoped PR."""
+def test_push_to_main_starts_no_domain_matrix() -> None:
+    """Main is covered by the nightly sweep and manual runs, not one matrix per merge.
+
+    Owner pilot, 22 Dec 2026 (docs/ci/per-merge-matrix-pilot.md): 315 push runs
+    in 58.6 h finished none green and used 336 of about 700 self-hosted runner-hours.
+    """
     workflow = load_workflow("quality-gates-by-domain.yml")
-    assert set(workflow["on"]["push"]["branches"]) == {"main", "develop"}
+    assert workflow["on"]["push"]["branches"] == ["develop"]
+    assert "workflow_dispatch" in workflow["on"]
     assert "pull_request" not in workflow["on"]
 
 
@@ -1326,11 +1341,14 @@ def test_every_pull_request_workflow_runs_hosted_only() -> None:
             continue
         for job_id, job in workflow["jobs"].items():
             if "uses" in job:
-                called = load_workflow(Path(job["uses"]).name)["jobs"]
-                assert all(
-                    rendered(str(j["runs-on"]), event_context("code update")) == "ubuntu-latest"
-                    for j in called.values()
-                ), (path.name, job_id)
+                pending = [load_workflow(Path(job["uses"]).name)["jobs"]]
+                while pending:  # a called workflow may call another (pr-fast.yml -> ci-image.yml)
+                    called = pending.pop()
+                    pending += [load_workflow(Path(j["uses"]).name)["jobs"] for j in called.values() if "uses" in j]
+                    assert all(
+                        rendered(str(j["runs-on"]), event_context("code update")) == "ubuntu-latest"
+                        for j in called.values() if "uses" not in j
+                    ), (path.name, job_id)
                 continue
             runs_on = str(job["runs-on"])
             if path.name == "workflow-automation-tests.yml" and job_id == "test":
@@ -1398,6 +1416,9 @@ def test_nightly_budget_reaches_only_the_pull_request_gate(tmp_path):
     assert "branch=main&event=schedule&status=completed&created=>=$since" in fetch
     assert "--name test-budget" in fetch
     assert '--budget-marker "$RUNNER_TEMP/slow-tests.txt"' in steps["Run the selected tests"]["run"]
+    # Read first, in the background; the test step waits for it before pytest starts.
+    assert list(steps)[0] == "Read the nightly test budget"
+    assert steps["Run the selected tests"]["run"].startswith(WAIT_FOR_BUDGET.lstrip().replace("0.05", "0.2"))
 
     # Replay both outcomes without a network request.
     runner = tmp_path / "runner"
@@ -1412,7 +1433,8 @@ def test_nightly_budget_reaches_only_the_pull_request_gate(tmp_path):
     }
     """
     for command in ["gh() { return 1; }\n", stub]:
-        subprocess.run(["bash", "-e", "-c", command + fetch], cwd=tmp_path, env=env, check=True)
+        (runner / "test-budget.status").unlink(missing_ok=True)
+        subprocess.run(["bash", "-e", "-c", command + fetch + WAIT_FOR_BUDGET], cwd=tmp_path, env=env, check=True)
         marker = runner / "slow-tests.txt"
         assert marker.exists() == (command == stub)
     assert marker.read_bytes() == (tmp_path / publish["with"]["path"]).read_bytes()
@@ -1487,3 +1509,56 @@ def test_docs_build_once_and_only_pages_publishes(tmp_path):
         subprocess.run(["bash", "-e", "-c", paths["run"]], cwd=tmp_path, check=True,
                        env={**env, "BEFORE": before, "GITHUB_OUTPUT": str(output)})
         assert output.read_text().strip() == f"publish={expected}"
+
+
+@pytest.mark.skipif(shutil.which("jq") is None, reason="jq is on the GitHub runner, not here")
+def test_history_step_fetches_legacy_blobs_in_the_blob_less_image(tmp_path) -> None:
+    """#5786: the CI image is a blob-less clone. The history step must also fetch
+    the blobs that the legacy manifest names, because legacy_evidence reads them
+    with lazy fetching off. Before the fix ``cat-file`` exited 128 for them."""
+    run = load_workflow("pr-fast.yml")["jobs"]["pr-tests"]["steps"]
+    step = next(s for s in run if s["name"] == "Fetch the history of main")
+
+    def git(*args: str, cwd: Path) -> str:
+        env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+        return subprocess.run(["git", *args], cwd=cwd, env=env, check=True,
+                              capture_output=True, text=True).stdout.strip()
+
+    origin = tmp_path / "origin"
+    origin.mkdir()
+    git("init", "-q", "-b", "main", cwd=origin)
+    git("config", "user.email", "ci@example.invalid", cwd=origin)
+    git("config", "user.name", "ci", cwd=origin)
+    git("config", "uploadpack.allowFilter", "true", cwd=origin)
+    git("config", "uploadpack.allowAnySHA1InWant", "true", cwd=origin)
+    (origin / "old.txt").write_text("frozen evidence\n", encoding="utf-8")
+    git("add", "old.txt", cwd=origin)
+    git("commit", "-q", "-m", "c1", cwd=origin)
+    frozen = git("rev-parse", "HEAD:old.txt", cwd=origin)
+    (origin / "old.txt").write_text("changed since\n", encoding="utf-8")
+    manifest = origin / "atlases/legacy-evidence/manifest.json"
+    manifest.parent.mkdir(parents=True)
+    manifest.write_text(json.dumps({"files": {"c1": {"old.txt": {
+        "storage": "same-as-root", "blob": frozen}}}}), encoding="utf-8")
+    git("add", ".", cwd=origin)
+    git("commit", "-q", "-m", "c2", cwd=origin)
+    for _ in range(2):
+        git("commit", "-q", "--allow-empty", "-m", "later", cwd=origin)
+
+    work = tmp_path / "work"
+    work.mkdir()
+    git("init", "-q", cwd=work)
+    git("remote", "add", "origin", origin.as_uri(), cwd=work)
+    git("config", "remote.origin.promisor", "true", cwd=work)
+    git("config", "remote.origin.partialclonefilter", "blob:none", cwd=work)
+    git("fetch", "-q", "--no-tags", "--depth=2", "--filter=blob:none", "origin",
+        "+main:refs/remotes/pull/7/merge", cwd=work)
+    git("checkout", "-q", "refs/remotes/pull/7/merge", cwd=work)
+    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+    result = subprocess.run(["bash", "-e", "-c", step["run"]], cwd=work, env=env,
+                            capture_output=True, text=True, timeout=60)
+    assert result.returncode == 0, result.stderr
+    read = subprocess.run(["git", "cat-file", "blob", frozen], cwd=work,
+                          env={**env, "GIT_NO_LAZY_FETCH": "1"}, capture_output=True, text=True)
+    assert read.returncode == 0, read.stderr
+    assert read.stdout == "frozen evidence\n"

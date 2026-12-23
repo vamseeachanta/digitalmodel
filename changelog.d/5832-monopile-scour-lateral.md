@@ -1,0 +1,1 @@
+- Added a monopile lateral-response model with and without scour (sand p-y, Boussinesq post-scour stress) and a benchmark against Shen et al. (2023) (#5832).

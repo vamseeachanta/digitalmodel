@@ -1,0 +1,630 @@
+{
+ "case": {
+  "gross_mass_t": 40.0,
+  "hole_diameter_mm": 82.0,
+  "outer_radius_mm": 100.0,
+  "pin_diameter_mm": 80.0,
+  "plate_thickness_mm": 50.0,
+  "yield_strength_mpa": 355.0
+ },
+ "codes": {
+  "DNV 2.7-3 (2011-05)": {
+   "allowable_mpa": 301.75,
+   "design_load_kn": 1260.4665216477138,
+   "utilisation": 1.4358108247439012,
+   "verdict": false
+  },
+  "DNVGL-ST-N001 (2016-06)": {
+   "allowable_mpa": 308.69565217391306,
+   "design_load_kn": 925.2914255008279,
+   "utilisation": 0.8636642333989586,
+   "verdict": true
+  }
+ },
+ "host_note": "batch MAPDL on a licensed workstation; result files not committed",
+ "ladder_mm": [
+  8.0,
+  4.0,
+  2.0,
+  1.0
+ ],
+ "runs": [
+  {
+   "change": {
+    "net.peak_mpa": null,
+    "net.pm_mpa": null,
+    "net.pm_pb_mpa": null,
+    "peak_contact_pressure_mpa": null,
+    "peak_seqv_mpa": null,
+    "tearout.peak_mpa": null,
+    "tearout.pm_mpa": null,
+    "tearout.pm_pb_mpa": null
+   },
+   "code": "DNVGL-ST-N001 (2016-06)",
+   "contact_half_angle_deg": 29.999999965427563,
+   "crown_sy_mpa": -590.4996166,
+   "deck": "decks/padeye_contact_h8mm_925kN.inp",
+   "deck_sha256": "2c6d31fe247009e8e96899a14653157c8b9ca90a1c23e3a8061900014eddc34d",
+   "element_mm": 8.0,
+   "elements": 111,
+   "errors": 0,
+   "hole_peak_angle_deg": 20.000000002156938,
+   "hole_peak_seqv_mpa": 621.1323289,
+   "load_kn": 925.2914255008279,
+   "load_model": "contact",
+   "net": {
+    "length_mm": 59.0,
+    "membrane_sx_mpa": 35.34939770171399,
+    "membrane_sy_mpa": 158.0601131328749,
+    "peak_mpa": 562.4830383,
+    "pm_mpa": 160.33347135222655,
+    "pm_pb_mpa": 406.51507833516837
+   },
+   "nodes": 384,
+   "peak_angle_deg": 20.000000005852073,
+   "peak_at_mm": [
+    38.52739745,
+    14.02282588
+   ],
+   "peak_contact_pressure_mpa": 572.9614868,
+   "peak_seqv_mpa": 621.4928656,
+   "pin_uy_mm": 0.5088275737,
+   "program": "Ansys Mechanical Enterprise 2026 R1",
+   "reaction_error": 8.106449280994338e-09,
+   "tearout": {
+    "length_mm": 59.0,
+    "membrane_sx_mpa": 77.25446965919998,
+    "membrane_sy_mpa": -234.816946863618,
+    "peak_mpa": 555.6369649,
+    "pm_mpa": 281.52541574319616,
+    "pm_pb_mpa": 472.87116154598516
+   }
+  },
+  {
+   "change": {
+    "net.peak_mpa": 0.01224806225884704,
+    "net.pm_mpa": 0.006077201504140369,
+    "net.pm_pb_mpa": 0.00706187902286111,
+    "peak_contact_pressure_mpa": 0.001215152247879033,
+    "peak_seqv_mpa": 0.015877964280756388,
+    "tearout.peak_mpa": 0.003938369141929087,
+    "tearout.pm_mpa": 0.01878651929686318,
+    "tearout.pm_pb_mpa": 0.013633713606102556
+   },
+   "code": "DNVGL-ST-N001 (2016-06)",
+   "contact_half_angle_deg": 26.47058822397281,
+   "crown_sy_mpa": -579.6619514,
+   "deck": "decks/padeye_contact_h4mm_925kN.inp",
+   "deck_sha256": "b4556ab4d72f5691bf5053e2aedb9346b6e1ec62c8a728019b90701e00aab8ed",
+   "element_mm": 4.0,
+   "elements": 367,
+   "errors": 0,
+   "hole_peak_angle_deg": 15.99999999740573,
+   "hole_peak_seqv_mpa": 630.7815199,
+   "load_kn": 925.2914255008279,
+   "load_model": "contact",
+   "net": {
+    "length_mm": 59.0,
+    "membrane_sx_mpa": 34.95756134763169,
+    "membrane_sy_mpa": 157.10519786168993,
+    "peak_mpa": 569.4577928,
+    "pm_mpa": 159.3649782665975,
+    "pm_pb_mpa": 403.66444883168907
+   },
+   "nodes": 1200,
+   "peak_angle_deg": 15.882352950677928,
+   "peak_at_mm": [
+    39.43485137,
+    11.2201826
+   ],
+   "peak_contact_pressure_mpa": 573.6585693,
+   "peak_seqv_mpa": 631.5201195,
+   "pin_uy_mm": 0.5128462153,
+   "program": "Ansys Mechanical Enterprise 2026 R1",
+   "reaction_error": 4.4301416411904995e-09,
+   "tearout": {
+    "length_mm": 59.0,
+    "membrane_sx_mpa": 75.60596911494001,
+    "membrane_sy_mpa": -230.6617544916425,
+    "peak_mpa": 557.8339208,
+    "pm_mpa": 276.33406058169754,
+    "pm_pb_mpa": 466.5108857357349
+   }
+  },
+  {
+   "change": {
+    "net.peak_mpa": 0.0026602231777898095,
+    "net.pm_mpa": 0.0005787764500556811,
+    "net.pm_pb_mpa": 0.0008377653243524526,
+    "peak_contact_pressure_mpa": 0.012342433210509877,
+    "peak_seqv_mpa": 0.006299421944081191,
+    "tearout.peak_mpa": 0.012522978100685572,
+    "tearout.pm_mpa": 0.0008126185752919927,
+    "tearout.pm_pb_mpa": 0.004893066958586137
+   },
+   "code": "DNVGL-ST-N001 (2016-06)",
+   "contact_half_angle_deg": 27.272727330898817,
+   "crown_sy_mpa": -582.2303672,
+   "deck": "decks/padeye_contact_h2mm_925kN.inp",
+   "deck_sha256": "e4772eafa888f7c2e4cbf739affd332d9157b9758cddc243c7a15b97f6533d16",
+   "element_mm": 2.0,
+   "elements": 1456,
+   "errors": 0,
+   "hole_peak_angle_deg": 15.99999999740573,
+   "hole_peak_seqv_mpa": 634.6525801,
+   "load_kn": 925.2914255008279,
+   "load_model": "contact",
+   "net": {
+    "length_mm": 59.0,
+    "membrane_sx_mpa": 34.67800744968948,
+    "membrane_sy_mpa": 156.89956688990998,
+    "peak_mpa": 570.9767183,
+    "pm_mpa": 159.27279492376107,
+    "pm_pb_mpa": 403.3265558288252
+   },
+   "nodes": 4561,
+   "peak_angle_deg": 16.36363636225691,
+   "peak_at_mm": [
+    39.33921192,
+    11.55103483
+   ],
+   "peak_contact_pressure_mpa": 580.8273926,
+   "peak_seqv_mpa": 635.5235505,
+   "pin_uy_mm": 0.5244228053,
+   "program": "Ansys Mechanical Enterprise 2026 R1",
+   "reaction_error": 2.918894460026393e-09,
+   "tearout": {
+    "length_mm": 59.0,
+    "membrane_sx_mpa": 75.05942258296,
+    "membrane_sy_mpa": -231.2812459426129,
+    "peak_mpa": 564.9082545,
+    "pm_mpa": 276.55879739762327,
+    "pm_pb_mpa": 468.804778909444
+   }
+  },
+  {
+   "change": {
+    "net.peak_mpa": 0.0012754788400631532,
+    "net.pm_mpa": 3.230683670013337e-05,
+    "net.pm_pb_mpa": 0.000377152484637298,
+    "peak_contact_pressure_mpa": 0.0062551063212542436,
+    "peak_seqv_mpa": 0.0017940498306733396,
+    "tearout.peak_mpa": 0.005479821881042416,
+    "tearout.pm_mpa": 0.0020401228954120085,
+    "tearout.pm_pb_mpa": 0.0033464998516014276
+   },
+   "code": "DNVGL-ST-N001 (2016-06)",
+   "contact_half_angle_deg": 29.076923102971378,
+   "crown_sy_mpa": -585.5094974,
+   "deck": "decks/padeye_contact_h1mm_925kN.inp",
+   "deck_sha256": "be7b4bf74a6d3148d2c238df6f54359d4658915874bd946500b98b4d275dbc13",
+   "element_mm": 1.0,
+   "elements": 7293,
+   "errors": 0,
+   "hole_peak_angle_deg": 15.99999999740573,
+   "hole_peak_seqv_mpa": 635.9822846,
+   "load_kn": 925.2914255008279,
+   "load_model": "contact",
+   "net": {
+    "length_mm": 59.0,
+    "membrane_sx_mpa": 34.66573381369476,
+    "membrane_sy_mpa": 156.83873699870003,
+    "peak_mpa": 571.7059171,
+    "pm_mpa": 159.2676494898174,
+    "pm_pb_mpa": 403.174497565326
+   },
+   "nodes": 22258,
+   "peak_angle_deg": 15.230769207933768,
+   "peak_at_mm": [
+    39.55989769,
+    10.77100249
+   ],
+   "peak_contact_pressure_mpa": 584.4833984,
+   "peak_seqv_mpa": 636.6657606,
+   "pin_uy_mm": 0.540973034,
+   "program": "Ansys Mechanical Enterprise 2026 R1",
+   "reaction_error": 1.8363642307065265e-09,
+   "tearout": {
+    "length_mm": 59.0,
+    "membrane_sx_mpa": 74.96825149349,
+    "membrane_sy_mpa": -231.9274946138018,
+    "peak_mpa": 568.0209079,
+    "pm_mpa": 277.1241647510037,
+    "pm_pb_mpa": 470.37890183463
+   }
+  },
+  {
+   "change": {
+    "net.peak_mpa": null,
+    "net.pm_mpa": null,
+    "net.pm_pb_mpa": null,
+    "peak_seqv_mpa": null,
+    "tearout.peak_mpa": null,
+    "tearout.pm_mpa": null,
+    "tearout.pm_pb_mpa": null
+   },
+   "code": "DNVGL-ST-N001 (2016-06)",
+   "crown_sy_mpa": -289.9630977,
+   "deck": "decks/padeye_cosine_h8mm_925kN.inp",
+   "deck_sha256": "499ca609c3718717fc1f3d7a3ceccbb5f7a07993edfa2e5d661406c8d44b84ae",
+   "element_mm": 8.0,
+   "elements": 111,
+   "errors": 0,
+   "hole_peak_angle_deg": 10.00000000008382,
+   "hole_peak_seqv_mpa": 520.7565884,
+   "load_kn": 925.2914255008279,
+   "load_model": "cosine",
+   "net": {
+    "length_mm": 59.0,
+    "membrane_sx_mpa": 22.04880774434969,
+    "membrane_sy_mpa": 157.36118001480298,
+    "peak_mpa": 505.1781931,
+    "pm_mpa": 149.55704432063632,
+    "pm_pb_mpa": 346.26482330526096
+   },
+   "nodes": 384,
+   "peak_angle_deg": 10.000000004504523,
+   "peak_at_mm": [
+    40.37711787,
+    7.119575287
+   ],
+   "peak_seqv_mpa": 521.0429265,
+   "program": "Ansys Mechanical Enterprise 2026 R1",
+   "reaction_error": 0.002535594339435365,
+   "tearout": {
+    "length_mm": 59.0,
+    "membrane_sx_mpa": 114.80329550886597,
+    "membrane_sy_mpa": -114.335933841501,
+    "peak_mpa": 273.5497031,
+    "pm_mpa": 198.44086884332717,
+    "pm_pb_mpa": 265.8833270197382
+   }
+  },
+  {
+   "change": {
+    "net.peak_mpa": 0.018351830679037808,
+    "net.pm_mpa": 0.001452572150665606,
+    "net.pm_pb_mpa": 0.006609057156689753,
+    "peak_seqv_mpa": 0.008120000643134605,
+    "tearout.peak_mpa": 0.01116403189076049,
+    "tearout.pm_mpa": 0.012257583469113275,
+    "tearout.pm_pb_mpa": 0.01564232243853607
+   },
+   "code": "DNVGL-ST-N001 (2016-06)",
+   "crown_sy_mpa": -288.1486527,
+   "deck": "decks/padeye_cosine_h4mm_925kN.inp",
+   "deck_sha256": "8ae2edf8ef18ae0c2f1971a70e1b4700498eec8cab1c0a8a2c2109c3cacf3a7e",
+   "element_mm": 4.0,
+   "elements": 367,
+   "errors": 0,
+   "hole_peak_angle_deg": 4.999999999733498,
+   "hole_peak_seqv_mpa": 524.0189221,
+   "load_kn": 925.2914255008279,
+   "load_model": "cosine",
+   "net": {
+    "length_mm": 59.0,
+    "membrane_sx_mpa": 21.596638372613405,
+    "membrane_sy_mpa": 156.93483151307004,
+    "peak_mpa": 514.6224573,
+    "pm_mpa": 149.3401170256677,
+    "pm_pb_mpa": 343.9913647144554
+   },
+   "nodes": 1200,
+   "peak_angle_deg": 5.294117649602793,
+   "peak_at_mm": [
+    40.82510123,
+    3.78300274
+   ],
+   "peak_seqv_mpa": 525.3084313,
+   "program": "Ansys Mechanical Enterprise 2026 R1",
+   "reaction_error": 0.0007112408941558935,
+   "tearout": {
+    "length_mm": 59.0,
+    "membrane_sx_mpa": 114.22583890003007,
+    "membrane_sy_mpa": -112.13603453263045,
+    "peak_mpa": 270.5295031,
+    "pm_mpa": 196.03791770395972,
+    "pm_pb_mpa": 261.7883492501158
+   }
+  },
+  {
+   "change": {
+    "net.peak_mpa": 0.007535493490422383,
+    "net.pm_mpa": 0.0005119829007559268,
+    "net.pm_pb_mpa": 0.0011017053132137105,
+    "peak_seqv_mpa": 0.0056693484195798486,
+    "tearout.peak_mpa": 0.00366183016589488,
+    "tearout.pm_mpa": 0.0023005959170541994,
+    "tearout.pm_pb_mpa": 0.0024644527644172042
+   },
+   "code": "DNVGL-ST-N001 (2016-06)",
+   "crown_sy_mpa": -287.652611,
+   "deck": "decks/padeye_cosine_h2mm_925kN.inp",
+   "deck_sha256": "4d935585dd39cc0e81429d100ee399298a92d273085110bbb895ce5a418c3f0e",
+   "element_mm": 2.0,
+   "elements": 1456,
+   "errors": 0,
+   "hole_peak_angle_deg": 7.999999999308345,
+   "hole_peak_seqv_mpa": 527.777745,
+   "load_kn": 925.2914255008279,
+   "load_model": "cosine",
+   "net": {
+    "length_mm": 59.0,
+    "membrane_sx_mpa": 21.3362914400039,
+    "membrane_sy_mpa": 156.870738324552,
+    "peak_mpa": 518.5298355,
+    "pm_mpa": 149.41661577803487,
+    "pm_pb_mpa": 343.61280466187117
+   },
+   "nodes": 4561,
+   "peak_angle_deg": 8.181818185111627,
+   "peak_at_mm": [
+    40.58267912,
+    5.834908372
+   ],
+   "peak_seqv_mpa": 528.3035683,
+   "program": "Ansys Mechanical Enterprise 2026 R1",
+   "reaction_error": 0.00018879792464673888,
+   "tearout": {
+    "length_mm": 59.0,
+    "membrane_sx_mpa": 114.13167153664003,
+    "membrane_sy_mpa": -111.70950777461101,
+    "peak_mpa": 269.5424843,
+    "pm_mpa": 195.58794886737044,
+    "pm_pb_mpa": 261.14477029903924
+   }
+  },
+  {
+   "change": {
+    "net.peak_mpa": 0.0014930703715527946,
+    "net.pm_mpa": 6.890993005923873e-05,
+    "net.pm_pb_mpa": 0.0005988785602313425,
+    "peak_seqv_mpa": 0.0020357792343863625,
+    "tearout.peak_mpa": 0.000240634066294891,
+    "tearout.pm_mpa": 0.00031058954554044805,
+    "tearout.pm_pb_mpa": 0.0005780554828413279
+   },
+   "code": "DNVGL-ST-N001 (2016-06)",
+   "crown_sy_mpa": -287.5307648,
+   "deck": "decks/padeye_cosine_h1mm_925kN.inp",
+   "deck_sha256": "4e8589e4561a4e716d00160ab89bf0a9df87a9910ed303fc6dace8d0b2e59a71",
+   "element_mm": 1.0,
+   "elements": 7293,
+   "errors": 0,
+   "hole_peak_angle_deg": 6.999999999734952,
+   "hole_peak_seqv_mpa": 528.9347911,
+   "load_kn": 925.2914255008279,
+   "load_model": "cosine",
+   "net": {
+    "length_mm": 59.0,
+    "membrane_sx_mpa": 21.267985953764466,
+    "membrane_sy_mpa": 156.82210497921992,
+    "peak_mpa": 519.3051947,
+    "pm_mpa": 149.40632019895955,
+    "pm_pb_mpa": 343.40714548500995
+   },
+   "nodes": 22258,
+   "peak_angle_deg": 6.923076926255663,
+   "peak_at_mm": [
+    40.70106384,
+    4.942003893
+   ],
+   "peak_seqv_mpa": 529.3812717,
+   "program": "Ansys Mechanical Enterprise 2026 R1",
+   "reaction_error": 4.866672227464401e-05,
+   "tearout": {
+    "length_mm": 59.0,
+    "membrane_sx_mpa": 114.14461254230004,
+    "membrane_sy_mpa": -111.62609139525998,
+    "peak_mpa": 269.4776388,
+    "pm_mpa": 195.52722015692112,
+    "pm_pb_mpa": 260.99390134337955
+   }
+  },
+  {
+   "change": {
+    "net.peak_mpa": null,
+    "net.pm_mpa": null,
+    "net.pm_pb_mpa": null,
+    "peak_contact_pressure_mpa": null,
+    "peak_seqv_mpa": null,
+    "tearout.peak_mpa": null,
+    "tearout.pm_mpa": null,
+    "tearout.pm_pb_mpa": null
+   },
+   "code": "DNV 2.7-3 (2011-05)",
+   "contact_half_angle_deg": 29.999999965427563,
+   "crown_sy_mpa": -686.443729,
+   "deck": "decks/padeye_contact_h8mm_1260kN.inp",
+   "deck_sha256": "ffdd1c69a0e2b4e85eb58b5d5a11664e6f326f4e3d23ecf3eb37904c8233c83a",
+   "element_mm": 8.0,
+   "elements": 111,
+   "errors": 0,
+   "hole_peak_angle_deg": 20.000000002156938,
+   "hole_peak_seqv_mpa": 835.762031,
+   "load_kn": 1260.4665216477138,
+   "load_model": "contact",
+   "net": {
+    "length_mm": 59.0,
+    "membrane_sx_mpa": 47.602964311144,
+    "membrane_sy_mpa": 215.28247688878025,
+    "peak_mpa": 761.3697317,
+    "pm_mpa": 216.85330323090147,
+    "pm_pb_mpa": 549.0144846812173
+   },
+   "nodes": 384,
+   "peak_angle_deg": 20.000000005852073,
+   "peak_at_mm": [
+    38.52739745,
+    14.02282588
+   ],
+   "peak_contact_pressure_mpa": 673.8406982,
+   "peak_seqv_mpa": 836.2491902,
+   "pin_uy_mm": 0.6618774679,
+   "program": "Ansys Mechanical Enterprise 2026 R1",
+   "reaction_error": 4.797996376152604e-09,
+   "tearout": {
+    "length_mm": 59.0,
+    "membrane_sx_mpa": 111.25774235141,
+    "membrane_sy_mpa": -281.68423675382763,
+    "peak_mpa": 637.2870244,
+    "pm_mpa": 350.81788138644004,
+    "pm_pb_mpa": 559.5337173383194
+   }
+  },
+  {
+   "change": {
+    "net.peak_mpa": 0.01224109209290206,
+    "net.pm_mpa": 0.005910601427033646,
+    "net.pm_pb_mpa": 0.00709825795213732,
+    "peak_contact_pressure_mpa": 0.004033155016058676,
+    "peak_seqv_mpa": 0.016615568839113838,
+    "tearout.peak_mpa": 0.0029705408711835713,
+    "tearout.pm_mpa": 0.016146331341170106,
+    "tearout.pm_pb_mpa": 0.01107353759719616
+   },
+   "code": "DNV 2.7-3 (2011-05)",
+   "contact_half_angle_deg": 31.764705869140087,
+   "crown_sy_mpa": -677.08485,
+   "deck": "decks/padeye_contact_h4mm_1260kN.inp",
+   "deck_sha256": "b7a59e64f7b03fbd386e2fae40ed6d134685ad0cb464cf8dcadbe22116627278",
+   "element_mm": 4.0,
+   "elements": 367,
+   "errors": 0,
+   "hole_peak_angle_deg": 15.99999999740573,
+   "hole_peak_seqv_mpa": 849.3598408,
+   "load_kn": 1260.4665216477138,
+   "load_model": "contact",
+   "net": {
+    "length_mm": 59.0,
+    "membrane_sx_mpa": 47.08009855380219,
+    "membrane_sy_mpa": 214.00682152510893,
+    "peak_mpa": 770.8052295,
+    "pm_mpa": 215.57910108836992,
+    "pm_pb_mpa": 545.1449055205389
+   },
+   "nodes": 1200,
+   "peak_angle_deg": 15.882352950677928,
+   "peak_at_mm": [
+    39.43485137,
+    11.2201826
+   ],
+   "peak_contact_pressure_mpa": 671.1339111,
+   "peak_seqv_mpa": 850.3787163,
+   "pin_uy_mm": 0.6681118833,
+   "program": "Ansys Mechanical Enterprise 2026 R1",
+   "reaction_error": 2.976902611713893e-09,
+   "tearout": {
+    "length_mm": 59.0,
+    "membrane_sx_mpa": 109.38449425472002,
+    "membrane_sy_mpa": -277.3007027477385,
+    "peak_mpa": 639.1857518,
+    "pm_mpa": 345.24346599117257,
+    "pm_pb_mpa": 553.4055600624703
+   }
+  },
+  {
+   "change": {
+    "net.peak_mpa": 0.0026893545087531136,
+    "net.pm_mpa": 0.0005181043213440482,
+    "net.pm_pb_mpa": 0.0008572028358271232,
+    "peak_contact_pressure_mpa": 0.009324149626526026,
+    "peak_seqv_mpa": 0.006181084528891331,
+    "tearout.peak_mpa": 0.008977551541286766,
+    "tearout.pm_mpa": 0.0007462129250225151,
+    "tearout.pm_pb_mpa": 0.002384048708044131
+   },
+   "code": "DNV 2.7-3 (2011-05)",
+   "contact_half_angle_deg": 32.72727276801192,
+   "crown_sy_mpa": -678.8711534,
+   "deck": "decks/padeye_contact_h2mm_1260kN.inp",
+   "deck_sha256": "449e9209917a996e5600023e481019ca9c4fa83afec0bf84cc34fd2f7d29ce6f",
+   "element_mm": 2.0,
+   "elements": 1456,
+   "errors": 0,
+   "hole_peak_angle_deg": 15.99999999740573,
+   "hole_peak_seqv_mpa": 854.5781241,
+   "load_kn": 1260.4665216477138,
+   "load_model": "contact",
+   "net": {
+    "length_mm": 59.0,
+    "membrane_sx_mpa": 46.70677063144199,
+    "membrane_sy_mpa": 213.733666979517,
+    "peak_mpa": 772.883788,
+    "pm_mpa": 215.46746646288645,
+    "pm_pb_mpa": 544.6780059891923
+   },
+   "nodes": 4561,
+   "peak_angle_deg": 16.36363636225691,
+   "peak_at_mm": [
+    39.33921192,
+    11.55103483
+   ],
+   "peak_contact_pressure_mpa": 677.4505615,
+   "peak_seqv_mpa": 855.6676705,
+   "pin_uy_mm": 0.6843216553,
+   "program": "Ansys Mechanical Enterprise 2026 R1",
+   "reaction_error": 3.7702597907729195e-09,
+   "tearout": {
+    "length_mm": 59.0,
+    "membrane_sx_mpa": 108.77769456874,
+    "membrane_sy_mpa": -277.4860128651441,
+    "peak_mpa": 644.9760576,
+    "pm_mpa": 344.98603295442973,
+    "pm_pb_mpa": 554.728058774307
+   }
+  },
+  {
+   "change": {
+    "net.peak_mpa": 0.001336213040658744,
+    "net.pm_mpa": 4.253933789385599e-05,
+    "net.pm_pb_mpa": 0.0002749961056883173,
+    "peak_contact_pressure_mpa": 0.0043378428231533525,
+    "peak_seqv_mpa": 0.0022084042617243776,
+    "tearout.peak_mpa": 0.0038784713273301635,
+    "tearout.pm_mpa": 0.0014369790170357666,
+    "tearout.pm_pb_mpa": 0.002476136231617133
+   },
+   "code": "DNV 2.7-3 (2011-05)",
+   "contact_half_angle_deg": 33.2307692587937,
+   "crown_sy_mpa": -681.3832715,
+   "deck": "decks/padeye_contact_h1mm_1260kN.inp",
+   "deck_sha256": "79e2ffea24e5bc91becf8cd9f062544912f9d34c2369962e578e150dae0d542b",
+   "element_mm": 1.0,
+   "elements": 7293,
+   "errors": 0,
+   "hole_peak_angle_deg": 14.999999999061494,
+   "hole_peak_seqv_mpa": 856.6211131,
+   "load_kn": 1260.4665216477138,
+   "load_model": "contact",
+   "net": {
+    "length_mm": 59.0,
+    "membrane_sx_mpa": 46.69651545016429,
+    "membrane_sy_mpa": 213.651113809282,
+    "peak_mpa": 773.9179072,
+    "pm_mpa": 215.47663269617294,
+    "pm_pb_mpa": 544.5282628374748
+   },
+   "nodes": 22258,
+   "peak_angle_deg": 15.230769207933768,
+   "peak_at_mm": [
+    39.55989769,
+    10.77100249
+   ],
+   "peak_contact_pressure_mpa": 680.4020386,
+   "peak_seqv_mpa": 857.561513,
+   "pin_uy_mm": 0.7072117241,
+   "program": "Ansys Mechanical Enterprise 2026 R1",
+   "reaction_error": 3.211282387470216e-09,
+   "tearout": {
+    "length_mm": 59.0,
+    "membrane_sx_mpa": 108.63005750685,
+    "membrane_sy_mpa": -278.1120709970922,
+    "peak_mpa": 647.4873186,
+    "pm_mpa": 345.48248403474105,
+    "pm_pb_mpa": 556.105050638779
+   }
+  }
+ ],
+ "solved": "2026-12-22"
+}

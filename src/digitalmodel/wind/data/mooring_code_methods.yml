@@ -54,7 +54,7 @@ codes:
     evidence: notes
     rows: ["OCIMF MEG4 (2018)"]
     speed: {text: "60 kn from any direction, as a 30 s mean at 10 m", clause: "3.2.2, p49-50"}
-    steady: {text: "The 30 s speed is held constant. Shorter gusts are left out because a moored ship does not follow them", clause: "9.3.4.1, p208"}
+    steady: {text: "The 30 s speed is held constant. Shorter gusts are left out on the basis that a typical moored ship responds too slowly to follow them; whether a given ship follows them depends on its natural periods, damping and line stiffness", clause: "9.3.4.1, p208"}
     conversion: {text: "None of its own", clause: "9.3.4.1, p208"}
     spectrum: {text: "none; the standard criteria are steady", clause: "3.2.2, p49-50"}
     dynamic: {text: "Not needed for the standard criteria", clause: "3.2.2, p49-50; 9.3.4.1, p208"}
@@ -81,13 +81,13 @@ codes:
     group: mooring
     evidence: notes
     rows: ["BS 6349-1 (2000)"]
-    speed: {text: "One-minute speed for ships, taken as 0.85 of the 3 s gust", clause: "34, p100"}
-    steady: {text: "The one-minute speed is held constant", clause: "34, p100"}
-    conversion: {text: "One factor, 0.85, from 3 s to one minute", clause: "34, p100"}
+    speed: {text: "One-minute speed for ships, taken as 0.85 of the 3 s gust", clause: "34, p79"}
+    steady: {text: "The one-minute speed is held constant", clause: "34, p79"}
+    conversion: {text: "One factor, 0.85, from 3 s to one minute", clause: "34, p79"}
     spectrum: {text: "not established", clause: ""}
     dynamic: {text: "not established", clause: ""}
     squalls: {text: "not established", clause: ""}
-    mooring: {text: "Steady one-minute wind on the ship", clause: "34, p100"}
+    mooring: {text: "Steady one-minute wind on the ship", clause: "34, p79"}
 
   - id: ufc-4-159-03
     code: UFC 4-159-03

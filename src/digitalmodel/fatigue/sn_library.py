@@ -14,7 +14,7 @@ ships.  It consolidates fatigue design curves from:
   5. Eurocode 3 EN 1993-1-9 — 14 detail categories = 14 curves
   6. NORSOK N-004 (2013)   — 14 (mirrors DNV in-air)
   7. AWS D1.1 (2020)       — 7 categories A-E', S-N table
-  8. ASME VIII Div 2 (2021) — 6 design fatigue curves
+  8. ASME VIII Div 2 (2021) — 7 rows, unconfirmed; they refuse to run (#5621)
   9. EN 13445-3 (2021)     — 8 weld class curves
  10. PD 5500 (2021)        — 8 classes (D-W)
  11. ABS Steel Vessel Rules — 7 classes
@@ -56,7 +56,8 @@ References
 import math
 from enum import Enum
 from pathlib import Path
-from typing import Dict, List, Optional, Union
+from types import MappingProxyType
+from typing import Dict, List, Mapping, Optional, Union
 
 import numpy as np
 from pydantic import BaseModel, Field
@@ -162,9 +163,13 @@ class SNCurveRecord(BaseModel):
     unconfirmed: Optional[str] = None
 
     def require_confirmed(self) -> None:
-        """Raise :class:`UnconfirmedSNCurveError` for an unconfirmed curve."""
-        if self.unconfirmed:
-            raise UnconfirmedSNCurveError(f"{self.curve_id}: {self.unconfirmed}")
+        """Raise :class:`UnconfirmedSNCurveError` for an unconfirmed curve.
+
+        Refuses on this record's own ``unconfirmed`` text, and also when the
+        ``curve_id`` is a withdrawn library curve, so a copy that lost the
+        text on export still refuses (#5886 review).
+        """
+        require_confirmed_curve(self.curve_id, self.unconfirmed)
 
     # Convenience helpers ------------------------------------------------
 
@@ -767,10 +772,26 @@ def _build_aws_curves() -> List[SNCurveRecord]:
     return out
 
 
-def _build_asme_curves() -> List[SNCurveRecord]:
-    """ASME Section VIII, Div 2 (2021) — 6 design fatigue curves.
+#: Why the ASME VIII-2 library curves refuse to run (#5621).
+_ASME_UNCONFIRMED = (
+    "ASME VIII-2 Annex 3-F is not held in readable form, so these constants "
+    "cannot be confirmed. They do not agree with themselves: the stated knee "
+    "is 1e6 cycles, but the first segment reaches the stated fatigue limit "
+    "only between about 4.06 million cycles (Austenitic-110) and 3.02 billion "
+    "cycles (Bolting-110). The Annex 3-F smooth-bar curves are in "
+    "stress amplitude, while cycles() takes stress range (a factor 2 on "
+    "stress), and they are not single power laws; no fit error is recorded. "
+    "The class names Welded-63 and Welded-40 are not confirmed as Annex 3-F "
+    "curves. Use a curve record checked against the held edition (#5621)."
+)
 
-    Annex 3-F, Figures 3-F.1 through 3-F.6.
+
+def _build_asme_curves() -> List[SNCurveRecord]:
+    """ASME Section VIII, Div 2 (2021) — 7 curves, all unconfirmed.
+
+    Labelled Annex 3-F, Figures 3-F.1 through 3-F.6, but the table holds seven
+    rows and none is checked against the source. They are kept for
+    traceability and refuse to run (:class:`UnconfirmedSNCurveError`, #5621).
     """
     data = {
         "Ferritic-110":  {"m1": 3.5, "log_a1": 13.60, "cafl": 82.7, "note": "Carbon/low-alloy ≤552 MPa UTS"},
@@ -793,6 +814,7 @@ def _build_asme_curves() -> List[SNCurveRecord]:
             n_transition=1e6,
             endurance_limit=d["cafl"],
             note=f"ASME VIII Div 2 Annex 3-F, {d['note']}",
+            unconfirmed=_ASME_UNCONFIRMED,
         ))
     return out
 
@@ -1170,7 +1192,7 @@ _ALL_BUILDERS = [
     _build_eurocode3_curves, # 14
     _build_norsok_curves,    # 14
     _build_aws_curves,       # 7
-    _build_asme_curves,      # 6
+    _build_asme_curves,      # 7 (unconfirmed)
     _build_en13445_curves,   # 8
     _build_pd5500_curves,    # 8
     _build_abs_curves,       # 7
@@ -1185,6 +1207,10 @@ _ALL_BUILDERS = [
 # Module-level cache
 _CURVE_LIST: Optional[List[SNCurveRecord]] = None
 _CURVE_DICT: Optional[Dict[str, SNCurveRecord]] = None
+#: Withdrawn curve id -> refusal text, read-only and built at load time from
+#: the builders' output. It is held apart from the records, so editing a
+#: returned record cannot lift a withdrawal (#5898 review).
+_WITHDRAWN: Mapping[str, str] = MappingProxyType({})
 
 
 #: Publication and locator per standard, as stated by each builder above,
@@ -1220,7 +1246,7 @@ SOURCE_LOCATOR_NOT_RECORDED = frozenset({"HSE OTH 92 390"})
 
 def _ensure_loaded() -> None:
     """Lazy-load all curves on first access."""
-    global _CURVE_LIST, _CURVE_DICT
+    global _CURVE_LIST, _CURVE_DICT, _WITHDRAWN
     if _CURVE_LIST is not None:
         return
     curves: List[SNCurveRecord] = []
@@ -1229,8 +1255,21 @@ def _ensure_loaded() -> None:
     for c in curves:
         if not c.source:
             c.source = _STANDARD_SOURCES[c.standard]
+    _WITHDRAWN = MappingProxyType(
+        {c.curve_id: str(c.unconfirmed) for c in curves if c.unconfirmed}
+    )
     _CURVE_LIST = curves
     _CURVE_DICT = {c.curve_id: c for c in curves}
+
+
+def _detached(curves: List[SNCurveRecord]) -> List[SNCurveRecord]:
+    """Copies of cached records for a caller.
+
+    The cache is never handed out, so a caller who edits a returned record
+    (clears ``unconfirmed``, renames ``curve_id``, changes a constant) cannot
+    change what another caller reads from the library (#5898 review r3).
+    """
+    return [c.model_copy(deep=True) for c in curves]
 
 
 # ---------------------------------------------------------------------------
@@ -1256,7 +1295,31 @@ def get_catalog() -> SNCatalog:
     """
     _ensure_loaded()
     assert _CURVE_LIST is not None
-    return SNCatalog(curves=_CURVE_LIST, total_count=len(_CURVE_LIST))
+    return SNCatalog(curves=_detached(_CURVE_LIST), total_count=len(_CURVE_LIST))
+
+
+def require_confirmed_curve(curve_id: str, unconfirmed: Optional[str] = None) -> None:
+    """Raise :class:`UnconfirmedSNCurveError` unless a curve may be used.
+
+    Refuses when *unconfirmed* is set, or when *curve_id* names a withdrawn
+    library curve. The id check holds on every calculation path, because a
+    row exported through :func:`summary_table`, ``model_dump()`` or
+    :class:`~digitalmodel.fatigue.sn_library_api.SNCurve` can lose the
+    ``unconfirmed`` field. A curve checked against a held source runs when
+    it is given its own ``curve_id`` (#5886 review, #5621). The id check
+    reads the read-only :data:`_WITHDRAWN` mapping, not the stored records,
+    so editing a record returned by :func:`search_curves` cannot lift it
+    (#5898 review).
+    """
+    if unconfirmed:
+        raise UnconfirmedSNCurveError(f"{curve_id}: {unconfirmed}")
+    _ensure_loaded()
+    reason = _WITHDRAWN.get(curve_id)
+    if reason is not None:
+        raise UnconfirmedSNCurveError(
+            f"{curve_id}: withdrawn library curve id; give a curve checked "
+            f"against a held source its own curve_id. {reason}"
+        )
 
 
 def get_library_curve(curve_id: str) -> SNCurveRecord:
@@ -1270,6 +1333,7 @@ def get_library_curve(curve_id: str) -> SNCurveRecord:
     Returns
     -------
     SNCurveRecord
+        A copy; editing it leaves the library unchanged.
 
     Raises
     ------
@@ -1286,8 +1350,11 @@ def get_library_curve(curve_id: str) -> SNCurveRecord:
             f"Unknown curve_id '{curve_id}'. Use get_catalog() to list available curves."
         )
     record = _CURVE_DICT[curve_id]
+    # Check the requested id as well as the record, so a returned record
+    # whose curve_id or unconfirmed field was edited still refuses.
+    require_confirmed_curve(curve_id)
     record.require_confirmed()
-    return record
+    return record.model_copy(deep=True)
 
 
 def search_curves(
@@ -1313,10 +1380,11 @@ def search_curves(
     Returns
     -------
     list[SNCurveRecord]
+        Copies; editing one leaves the library unchanged.
     """
     _ensure_loaded()
     assert _CURVE_LIST is not None
-    result = _CURVE_LIST
+    result: List[SNCurveRecord] = _CURVE_LIST
     if standard is not None:
         result = [c for c in result if c.standard == standard]
     if environment is not None:
@@ -1327,7 +1395,7 @@ def search_curves(
         result = [c for c in result if c.m1 >= min_slope]
     if max_slope is not None:
         result = [c for c in result if c.m1 <= max_slope]
-    return result
+    return _detached(result)
 
 
 def list_standards() -> List[str]:
@@ -1357,7 +1425,8 @@ def summary_table() -> List[Dict[str, object]]:
     """Return a list-of-dicts summary suitable for ``pd.DataFrame()``.
 
     Each dict contains: ``curve_id``, ``standard``, ``curve_class``,
-    ``environment``, ``m1``, ``log_a1``, ``endurance_limit``.
+    ``environment``, ``m1``, ``log_a1``, ``endurance_limit`` and
+    ``unconfirmed`` (the refusal text of a withdrawn curve, else ``None``).
     """
     _ensure_loaded()
     assert _CURVE_LIST is not None
@@ -1370,6 +1439,7 @@ def summary_table() -> List[Dict[str, object]]:
             "m1": c.m1,
             "log_a1": c.log_a1,
             "endurance_limit": c.endurance_limit,
+            "unconfirmed": c.unconfirmed,
         }
         for c in _CURVE_LIST
     ]

@@ -120,7 +120,7 @@
       "sources": [
         {
           "path": "src/digitalmodel/solvers/orcawave/diffraction/orchestrator.py",
-          "sha256": "176b8bb5f7dff24f78a5fb76effd31dbd69be3afe4ccddde139fb2f38c7926bf"
+          "sha256": "2891d1fedc272fc5e0dbba57ed8e723b40c091282086e02a406512ebd59f7c53"
         }
       ],
       "observations": {
@@ -158,7 +158,7 @@
       "sources": [
         {
           "path": "src/digitalmodel/solvers/orcaflex/parallel_runner.py",
-          "sha256": "14310b778a065a8e60dd74c10984b0c10fac3dd3e3452a8c66240f59c4d462f6"
+          "sha256": "ba4269042d285a5a976ad7f90af6019dad326263ba11d5af5f3a0edccc0cb10a"
         }
       ],
       "observations": {

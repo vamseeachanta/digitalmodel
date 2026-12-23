@@ -9,9 +9,36 @@ Implements:
 
 import numpy as np
 
+from digitalmodel.common import validate as _v
 from digitalmodel.common.limits import within_limit
 from .models import MaterialProperties, PlateGeometry, BucklingResult
 from digitalmodel.codes import DNV_RP_C201, EUROCODE_3
+
+
+def _require_gamma_m(gamma_m: float) -> float:
+    """Return a finite positive material factor; refuse bool, zero and negative.
+
+    A negative gamma_m made the utilisation negative and a zero one made the
+    capacity infinite: both reported a pass.
+    """
+    return _v.positive("gamma_m", gamma_m)
+
+
+def shear_yield_stress(fy: float) -> float:
+    """Shear yield stress ``tau_y = fy / sqrt(3)`` (von Mises)."""
+    return fy / np.sqrt(3.0)
+
+
+def johnson_ostenfeld(stress_e: float, reference: float) -> float:
+    """Johnson-Ostenfeld inelastic correction against a yield ``reference``.
+
+    Elastic when ``stress_e <= 0.5 * reference``; otherwise
+    ``reference * (1 - reference / (4 * stress_e))``. Pass ``fy`` for normal
+    stress and :func:`shear_yield_stress` for shear.
+    """
+    if stress_e <= 0.5 * reference:
+        return stress_e
+    return reference * (1 - reference / (4 * stress_e))
 
 
 class PlateBucklingAnalyzer:
@@ -101,10 +128,29 @@ class PlateBucklingAnalyzer:
         Returns:
             Critical buckling stress
         """
-        if sigma_e <= 0.5 * self.fy:
-            return sigma_e
-        else:
-            return self.fy * (1 - self.fy / (4 * sigma_e))
+        return johnson_ostenfeld(sigma_e, self.fy)
+
+    def johnson_ostenfeld_shear(
+        self,
+        tau_e: float
+    ) -> float:
+        """
+        Johnson-Ostenfeld correction for an elastic *shear* buckling stress.
+
+        The reference is the shear yield stress ``tau_y = fy / sqrt(3)``
+        (von Mises), not ``fy``: ABS Rules for Building and Classing Steel
+        Vessels (2013), Part 3, 3-2-A4/5.3 (``tau_F = sigma_F / sqrt(3)``,
+        both branches). DNV CN 30.1 (July 1995) Sec. 3 is assumed to give the
+        same form; not confirmed against the publisher's text. The result never
+        exceeds ``tau_y``. Every shear-buckling path uses this one helper (#5788).
+
+        Args:
+            tau_e: Elastic shear buckling stress
+
+        Returns:
+            Critical shear buckling stress
+        """
+        return johnson_ostenfeld(tau_e, shear_yield_stress(self.fy))
 
     def check_plate_buckling(
         self,
@@ -127,6 +173,7 @@ class PlateBucklingAnalyzer:
         Returns:
             BucklingResult with utilization
         """
+        _require_gamma_m(gamma_m)
         # Calculate individual buckling stresses
         b = plate.width
         t = plate.thickness
@@ -141,7 +188,7 @@ class PlateBucklingAnalyzer:
 
         k_tau = web_shear_buckling_coefficient(b, plate.length)
         tau_e = k_tau * np.pi**2 * self.E / (12 * (1 - self.nu**2)) * (t / b)**2
-        tau_cr = self.johnson_ostenfeld(tau_e)
+        tau_cr = self.johnson_ostenfeld_shear(tau_e)
 
         # Combined check (interaction formula)
         util_x = sigma_x / (sigma_cr_x / gamma_m) if sigma_cr_x > 0 else 0
@@ -227,7 +274,12 @@ class ColumnBucklingAnalyzer:
             "c": 0.49,
             "d": 0.76
         }
-        alpha = alpha_dict.get(buckling_curve, 0.34)
+        if buckling_curve not in alpha_dict:
+            # An unknown key used to fall back to curve "b" silently.
+            raise ValueError(
+                f"buckling_curve must be one of {', '.join(alpha_dict)}, got {buckling_curve!r}"
+            )
+        alpha = alpha_dict[buckling_curve]
 
         # Calculate reduction factor
         phi = 0.5 * (1 + alpha * (lambda_bar - 0.2) + lambda_bar**2)
@@ -263,6 +315,13 @@ class ColumnBucklingAnalyzer:
         Returns:
             BucklingResult
         """
+        _v.positive("area", area)
+        _v.positive("I_min", I_min)
+        # Zero is a stub column at the squash load; negative made lambda_bar
+        # negative and reported a pass.
+        _v.non_negative("L_eff", L_eff)
+        _require_gamma_m(gamma_m)
+
         # Calculate slenderness
         r = np.sqrt(I_min / area)
         lambda_1 = np.pi * np.sqrt(self.E / self.fy)

@@ -2,10 +2,12 @@
 
 The full checkout (about 26 s) and the uv cache restore (about 20 s) used to run one
 after the other on every PR test runner. The runner now copies the root files only
-(uv.lock, uv.toml, pyproject.toml; about one second), starts the ordinary depth-2
-fetch of the merge commit in the background, restores uv from the root-file copy,
-and waits for the full tree before it selects or runs a test. Every test still sees
-the whole tree: nothing is left out of the checkout.
+(uv.lock, uv.toml, pyproject.toml and the CI image script; about one second). With
+a CI image for its uv.lock it mounts that (tests/workflows/test_ci_image.py).
+Without one it starts the ordinary depth-2 fetch of the merge commit in the
+background, restores uv from the root-file copy, and waits for the full tree before
+it selects or runs a test. Every test still sees the whole tree: nothing is left
+out of the checkout.
 
 A blob-less sparse checkout widened later was measured and rejected: on 21 Dec 2026
 a depth-2 clone of this repository took 27.5 s, widening a root-only blob-less clone
@@ -20,12 +22,17 @@ import subprocess
 
 import pytest
 
-from tests.workflows.test_ci_triggers import load_workflow
+from tests.workflows.test_ci_triggers import WAIT_FOR_BUDGET, load_workflow
 
 ROOT = Path(__file__).resolve().parents[2]
+BUDGET = "Read the nightly test budget"
+COPY = "Copy the root files"
+RESTORE = "Restore the CI image"
+MOUNT = "Mount the CI image and check out the merge commit"
 START = "Start the full checkout in the background"
 WAIT = "Wait for the full checkout"
 SETUP = "Install uv and Python 3.12 (with cache)"
+HISTORY = "Fetch the history of main"
 
 
 def steps():
@@ -40,13 +47,18 @@ def git(*args, cwd):
 def test_checkout_overlaps_the_uv_restore_and_finishes_before_selection():
     by_name, names = steps()
     assert not any(step.get("uses", "").startswith("actions/checkout@") for step in by_name.values())
-    assert names[:4] == [START, SETUP, WAIT, "Select test files"]
+    assert names[:8] == [BUDGET, COPY, RESTORE, MOUNT, START, SETUP, WAIT, "Select test files"]
+    # The full path runs exactly when the image did not give the checkout.
+    for name in (START, SETUP, WAIT):
+        assert by_name[name]["if"] == "steps.image.outcome != 'success'", name
+    assert by_name[MOUNT]["if"] == "steps.image-cache.outputs.cache-matched-key != ''"
     setup = by_name[SETUP]["with"]
     # setup-uv reads uv.lock (cache key), uv.toml and pyproject.toml (uv version) from the copy.
     assert setup["working-directory"] == "${{ runner.temp }}/root-files"
     assert setup["cache-dependency-glob"] == "uv.lock"
     assert by_name[WAIT]["timeout-minutes"] == 10
     env = by_name[START]["env"]
+    assert env["MERGE_SHA"] == by_name[COPY]["env"]["MERGE_SHA"] == by_name[MOUNT]["env"]["MERGE_SHA"]
     assert env["MERGE_SHA"] == "${{ github.sha }}"
     assert env["PR_NUMBER"] == "${{ github.event.pull_request.number }}"
 
@@ -66,12 +78,16 @@ def origin(tmp_path):
     git("config", "user.name", "ci", cwd=work)
     (work / "uv.lock").write_text("lock\n", encoding="utf-8")
     (work / "pyproject.toml").write_text("[project]\nname='x'\n", encoding="utf-8")
+    (work / "scripts" / "ci").mkdir(parents=True)
+    (work / "scripts" / "ci" / "ci_image.sh").write_text("echo image\n", encoding="utf-8")
     (work / "docs" / "domains").mkdir(parents=True)
     (work / "docs" / "domains" / "page.html").write_text("<p>big</p>\n", encoding="utf-8")
     git("add", ".", cwd=work)
     git("commit", "-q", "-m", "c1", cwd=work)
     c1 = git("rev-parse", "HEAD", cwd=work)
     (work / "src.py").write_text("x = 2\n", encoding="utf-8")
+    # c2 changes the lock, so c1's lock blob exists only in history.
+    (work / "uv.lock").write_text("lock 2\n", encoding="utf-8")
     git("add", ".", cwd=work)
     git("commit", "-q", "-m", "c2", cwd=work)
     c2 = git("rev-parse", "HEAD", cwd=work)
@@ -102,14 +118,22 @@ def test_background_checkout_gives_the_merge_commit_and_its_parents(origin, tmp_
     workspace, runner = tmp_path / "workspace", tmp_path / "runner"
     workspace.mkdir()
     runner.mkdir()
-    env = {"REPOSITORY_URL": origin["url"], "MERGE_SHA": origin["merge"], "PR_NUMBER": "7"}
-    started = run_step(START, workspace, runner, env)
-    assert started.returncode == 0, started.stderr
+    env = {"REPOSITORY_URL": origin["url"], "MERGE_SHA": origin["merge"], "PR_NUMBER": "7",
+           "GITHUB_OUTPUT": str(runner / "output")}
+    copied = run_step(COPY, workspace, runner, env)
+    assert copied.returncode == 0, copied.stderr
     # The root-file copy holds top-level files only: no folder contents.
     copy = runner / "root-files"
-    assert (copy / "uv.lock").read_text(encoding="utf-8") == "lock\n"
+    assert (copy / "uv.lock").read_text(encoding="utf-8") == "lock 2\n"
     assert (copy / "pyproject.toml").is_file()
     assert not (copy / "docs" / "domains" / "page.html").exists()
+    assert not (copy / "scripts").exists()
+    # The image script comes alongside; the image key hashes it with uv.lock.
+    assert (runner / "ci_image.sh").read_text(encoding="utf-8") == "echo image\n"
+    (output,) = (runner / "output").read_text(encoding="utf-8").splitlines()
+    assert output.startswith("image=ci-image-v1-") and output.endswith("-") and len(output) == len("image=ci-image-v1-") + 33
+    started = run_step(START, workspace, runner, env)
+    assert started.returncode == 0, started.stderr
 
     waited = run_step(WAIT, workspace, runner, {**env, "MERGE_SHA": origin["merge"]})
     assert waited.returncode == 0, waited.stdout + waited.stderr
@@ -122,18 +146,52 @@ def test_background_checkout_gives_the_merge_commit_and_its_parents(origin, tmp_
         assert (workspace / path).is_file(), path
     assert git("status", "--porcelain", "--untracked-files=no", cwd=workspace) == ""
     # The later history step still works on this shallow clone.
-    git("fetch", "--quiet", "--no-tags", "--unshallow", "origin", "+refs/heads/main:refs/remotes/origin/main",
-        cwd=workspace)
+    fetched = run_step(HISTORY, workspace, runner, env)
+    assert fetched.returncode == 0, fetched.stderr
     assert git("cat-file", "-t", origin["c1"], cwd=workspace) == "commit"
+
+
+def test_history_step_gives_blobs_on_the_blob_less_image_clone(origin, tmp_path):
+    """The CI image path: a blob-less depth-2 promisor clone of the merge commit.
+
+    legacy_evidence runs git with GIT_NO_LAZY_FETCH=1. Before the fix the history
+    step only unshallowed, so `git show HEAD:src.py` (a file the PR left
+    unchanged) exited 128, as in PR #5847's runner 4 on 22 Dec 2026."""
+    workspace, runner = tmp_path / "workspace", tmp_path / "runner"
+    workspace.mkdir()
+    runner.mkdir()
+    git("init", "-q", cwd=workspace)
+    git("remote", "add", "origin", origin["url"], cwd=workspace)
+    git("config", "remote.origin.promisor", "true", cwd=workspace)
+    git("config", "remote.origin.partialclonefilter", "blob:none", cwd=workspace)
+    git("fetch", "-q", "--no-tags", "--depth=2", "--filter=blob:none", "origin",
+        f"+{origin['merge']}:refs/remotes/pull/7/merge", cwd=workspace)
+    git("update-ref", "--no-deref", "HEAD", origin["merge"], cwd=workspace)
+    no_lazy = {key: value for key, value in os.environ.items() if not key.startswith("GIT_")}
+    no_lazy["GIT_NO_LAZY_FETCH"] = "1"
+
+    def show(revision):
+        return subprocess.run(["git", "show", revision], cwd=workspace, env=no_lazy,
+                              capture_output=True, text=True)
+
+    assert show("HEAD:src.py").returncode != 0  # the image clone holds no blobs
+    fetched = run_step(HISTORY, workspace, runner, {"REPOSITORY_URL": origin["url"]})
+    assert fetched.returncode == 0, fetched.stderr
+    assert git("rev-parse", "--is-shallow-repository", cwd=workspace) == "false"
+    assert show("HEAD:src.py").stdout == "x = 2\n"
+    assert show("HEAD:uv.lock").stdout == "lock 2\n"
+    # c1's lock differs from HEAD's: a blob reachable only from history.
+    assert show(f"{origin['c1']}:uv.lock").stdout == "lock\n"
 
 
 def test_wait_fails_when_the_background_checkout_failed(origin, tmp_path):
     workspace, runner = tmp_path / "workspace", tmp_path / "runner"
     workspace.mkdir()
     runner.mkdir()
-    env = {"REPOSITORY_URL": origin["url"], "MERGE_SHA": "0" * 40, "PR_NUMBER": "7"}
-    # The root-file copy fails first for an unknown commit; the step stops there.
-    assert run_step(START, workspace, runner, env).returncode != 0
+    env = {"REPOSITORY_URL": origin["url"], "MERGE_SHA": "0" * 40, "PR_NUMBER": "7",
+           "GITHUB_OUTPUT": str(runner / "output")}
+    # The root-file copy fails first for an unknown commit; the job stops there.
+    assert run_step(COPY, workspace, runner, env).returncode != 0
     (runner / "full-checkout.status").write_text("128\n", encoding="utf-8")
     (runner / "full-checkout.log").write_text("fatal: remote error\n", encoding="utf-8")
     waited = run_step(WAIT, workspace, runner, env)
@@ -149,7 +207,7 @@ def test_budget_comes_from_the_newest_nightly_of_seven_days_that_published_one(t
     Hand-worked replay: the API lists runs 11 then 22 (newest first); 11 has no
     budget artifact, so the budget of 22 is used. Cut-off: a run on 2026-12-21 reads
     sweeps created on or after 2026-12-14."""
-    fetch = steps()[0]["Read the nightly test budget"]["run"]
+    fetch = steps()[0]["Read the nightly test budget"]["run"] + WAIT_FOR_BUDGET
     calls = tmp_path / "calls.txt"
     runner = tmp_path / "runner"
     runner.mkdir()
@@ -175,6 +233,7 @@ def test_budget_comes_from_the_newest_nightly_of_seven_days_that_published_one(t
 
     # No run with a budget: the full PR selection, and the step still passes.
     (runner / "slow-tests.txt").unlink()
+    (runner / "test-budget.status").unlink()
     none = subprocess.run(["bash", "-e", "-c", "gh() { return 1; }\n" + fetch], cwd=tmp_path, env=env,
                           check=True, capture_output=True, text=True)
     assert "No nightly budget in the last seven days" in none.stdout

@@ -30,7 +30,7 @@ width/load acceptance remain open in [the source audit](asset-integrity/uniform-
 |---|--------|--------|--------|
 | 1 | API 579-1 Part 5 longitudinal LTA RSF | Repository arithmetic regression | RSF = 0.8178 |
 | 2 | API 579-1 Part 5 circumferential extent — net-section membrane RSF | **Implemented (verified)** | RSF_circ = 0.9001 |
-| 3 | DNV-RP-F101 Sec. 3.7.4 combined loading (H1), Part A | **Implemented (#1146)** | H1 = 0.9517 (Sesam example) |
+| 3 | DNV-RP-F101 Sec. 3.7.4 combined loading (H1), Part A | **Calculated, not verified for acceptance (#1146 open)** | 171.642 / 163.306 bar (Sesam prints 171.6 / 163.31) |
 
 ---
 
@@ -116,7 +116,7 @@ The stored fixture RSF of 0.887 is a three-decimal display value only.
 
 ---
 
-## 3. DNV-RP-F101 Sec. 3.7.4 combined loading — Part A, implemented (#1146)
+## 3. DNV-RP-F101 Sec. 3.7.4 combined loading — Part A, not verified for acceptance (#1146)
 
 Internal pressure plus a superimposed **longitudinal compressive** stress
 reduces the Part A pressure-only allowable by a factor `H1`:
@@ -134,37 +134,96 @@ p_corr,comp = p_corr * H1
 usage factor for longitudinal stress, is a required input: its table is not
 held in the repository. `dnv_f101_combined_loading(...)` reports the governing
 allowable as `min(p_corr, p_corr,comp)`, because `H1` exceeds 1 at small
-compression. Tensile `sigma_L` gives `H1 = 1`. Compression at or beyond
-`xi f_u A_r` leaves no pressure capacity: the allowable is 0 and the result is
-flagged `DNV_F101_COMPRESSION_LIMIT`.
+compression. Tensile `sigma_L` gives `H1 = 1`.
+
+The result never reports a pass: `acceptable` is False when the allowable is
+below the MAOP and None otherwise, and every result carries
+`DNV_F101_COMBINED_H1_UNVERIFIED`. The code reference keeps the factor basis
+of `dnv_f101_psf` (the selected edition, or factors given by the caller).
+
+Each limit is checked before any division and has its own outcome:
+
+| Condition | Outcome | Flag |
+|---|---|---|
+| `A_r <= 0` (no remaining section) | ValueError | — |
+| `gamma_d (d/t)* >= 1` | allowable 0, `factored_depth_limit` | `DNV_F101_FACTORED_DEPTH_GE_1` (from `dnv_f101_psf`) |
+| H1 denominator `<= 0` (low `xi` for the defect) | allowable 0, `h1_denominator` | `DNV_F101_H1_DENOMINATOR_LE_0` |
+| `sigma_L <= -xi f_u A_r` | allowable 0, `compression_limit` | `DNV_F101_COMPRESSION_LIMIT` |
+| `c > L` | calculated, flagged | `DNV_F101_COMBINED_WIDTH_GT_LENGTH` |
+
+Before the factored-depth guard, the PSF ratio
+`(1 - gamma_d (d/t)*) / (1 - gamma_d (d/t)* / Q)` failed in two ways. At
+`gamma_d (d/t)* = Q` the denominator is zero (ZeroDivisionError). Strictly
+above `Q` both terms are negative and the ratio is a positive, false
+capacity. The old `DEEP` test fixture gave 4,380.47 psi and a pass at
+4,000 psi (factored depth 1.115625, above Q = 1.0353195); the unfactored
+intact capacity of that pipe is 3,457.17 psi. That fixture is the Sesam
+geometry (D 812.8 mm, t 19.1 mm) with `d = 0.80 t`, `L = 60 mm`,
+`sigma_L = -10 MPa` and further overrides: `c = 0.02 pi D`, f_u 495.26 MPa
+(the displayed value), StD 0.075 and epsilon_d 1.0. The three changes
+`d = 0.80 t`, `L = 60 mm` and `sigma_L = -10 MPa` alone, on the published
+Sesam inputs, gave 4,376.44 psi and the same pass.
+BSEE TAP 265AH Sec. 3.3 gives zero capacity for excessive factored depth.
+The guard is in `dnv_f101_psf`, so the pressure-only Part A result no longer
+gives that false pass either.
+
+The guard tests `gamma_d (d/t)*` with `(d/t)*` as calculated. The 0.999
+clip used to run first, so with `gamma_d = 1` and `(d/t)* >= 1` (for example
+d/t 0.80, StD 0.10, epsilon_d 2.0) the guard saw 0.999 and returned
+1,884.90 psi with no depth flag (#5749 review). That case now gives 0 and
+`DNV_F101_FACTORED_DEPTH_GE_1`; combined loading uses the same value.
+
+A decimal adjusted depth of 1 can round below 1 in binary: D 20, t 0.4,
+d 0.3 in, StD 0.125, epsilon_d 2.0, gamma_d 1 gives
+`(d/t)* = 0.9999999999999999`, and a strict `>= 1` test returned
+2,428.57 psi with no depth flag and a pass at 1,000 psi (#5749 round 3).
+Both functions now take the boundary decision from one helper,
+`factored_depth_at_limit`: a factored depth within 1e-9 of 1, or above it,
+is at the limit (allowable 0, depth flag, acceptance False).
+
+Compression limit `xi f_u A_r` for the Sesam inputs, with
+`A_r = 1 - (4.78 / 19.1) x 50.00 / (pi x 812.8) = 0.99509961` from the
+published dimensions: 418.91146 MPa at xi 0.85 and 147.85110 MPa at xi 0.30.
 
 ### Check against the published worked example
 
-DNV Sesam *RP-F101* user manual, Part A "combined loading" sheet:
+DNV Sesam *RP-F101* user manual v1.0, Part A "combined loading" case,
+figures 1, 2 and 6 (PDF pages 6, 8 and 14). Inputs as published:
 
 | Input | Value |
 |-------|-------|
+| D / t / L | 812.8 / 19.1 / 200 mm |
+| d (defect depth) | 4.78 mm (d/t = 0.25026178) |
+| c (circumferential length of corroded region) | 50.00 mm (theta = 0.01958107) |
+| StD[d/t] / epsilon_d | 0.078 / 0.964 |
+| gamma_m / gamma_d / xi | 0.85 / 1.275 / 0.85 |
+| f_u (design) | (530.90 - 15.00) x 0.960 = 495.264 MPa (displayed 495.26) |
 | sigma_L (compressive longitudinal stress) | -190.00 MPa |
-| c (circumferential length of corroded region) | 50.00 mm |
-| theta = c/(pi*D) | 0.02 |
-| d/t (base case) | 0.250 |
-| gamma_m | 0.85 |
-| gamma_d | 1.275 |
-| f_u | 495.26 MPa |
-| **p_corr (pure pressure)** | **171.6 bar** |
-| **p_corr,comp (combined)** | **163.31 bar** |
 
-Published `H1 = 163.31 / 171.6 = 0.95169`. The closed form above with
-`xi = 0.85`, `(d/t)* = 0.325` and `Q = 1.341171` (D 812.8 mm, t 19.1 mm,
-L 200 mm, from #1146) gives `H1 = 0.951674`, a difference of 0.00002, inside the
-rounding of the two printed pressures. Of `xi` = 0.75, 0.80, 0.85 and 0.90 only
-0.85 reproduces the example. The pressure-only value at this geometry is
-171.71 bar against the printed 171.6 bar (0.06 %); that gap is not attributed.
-Pinned in `tests/asset_integrity/test_circumferential_defect.py`.
+| Result | Printed | This code | Difference |
+|---|---:|---:|---:|
+| (d/t)* | — | 0.32545378 | — |
+| p_corr (pure pressure), bar | 171.6 | 171.64228 | rounds to printed |
+| p_corr,comp (combined), bar | 163.31 | 163.30600 | rounds to printed |
+| H1 | 0.95169 (ratio of printed values) | 0.951432 | rounding of the printed pressures |
 
-**Not established:** the edition text of Sec. 3.7.4 was not read from a clean
-copy; the closed form is qualified by the worked example only. The `xi` table
-by safety class is not held, so `xi` has no default.
+Both pressures are pinned in
+`tests/asset_integrity/test_circumferential_defect.py`, at the printed
+precision and at full precision. The full-precision strength 495.264 MPa is
+used; the displayed 495.26 MPa gives 171.64089 and 163.30358 bar, and the
+second value rounds to 163.30, not the printed 163.31.
+
+The earlier fixture used rounded outputs as inputs (d/t 0.250, theta 0.020,
+StD 0.075, epsilon_d 1.0) and gave 171.70 and 163.41 bar; its documented
+171.71 bar was also mis-rounded. Those inputs are withdrawn. The ratio
+alone (0.95167 against 0.95169) hid the pressure difference.
+
+**Not established (issue #1146 open):** the edition text of Sec. 3.7.4 was not
+read from a clean copy; the closed form, the area ratio `A_r`, the limits and
+the scope of H2 are qualified by one worked example only, which shows outputs
+and not the equation. The method is therefore not verified for acceptance and
+reports no pass. The `xi` table by safety class is not held, so `xi` has no
+default.
 
 ### Sources consulted
 

@@ -25,6 +25,7 @@ OrcFxAPI = _lazy_orcaflex_api() if ORCAFLEX_AVAILABLE else None
 from digitalmodel.solvers.orcaflex.core.exceptions import LicenseError
 from digitalmodel.solvers.orcaflex.core.mock_artifacts import write_mock_artifact
 from digitalmodel.solvers.orcaflex.run_state import check_statics
+from digitalmodel.solvers.orcaflex.turbine_version_gate import check_before_load
 
 logger = logging.getLogger(__name__)
 
@@ -116,6 +117,9 @@ class OrcaFlexModelRunner:
                 # Real mode - use OrcaFlex
                 logger.info(f"Loading model: {model_path.name}")
                 
+                # #4821: refuse a pre-12.0 turbine text file on 12.0+ with
+                # the conversion route, instead of OrcaFlex's load error.
+                check_before_load(model_path, OrcFxAPI.DLLVersion())
                 # Load the model
                 model = OrcFxAPI.Model()
                 model.LoadData(str(model_path))

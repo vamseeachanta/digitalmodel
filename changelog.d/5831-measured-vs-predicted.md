@@ -1,0 +1,1 @@
+- `subsea.viv_analysis.measured_damage.compare_with_prediction` sets the governing measured damage per hour beside the screening prediction for the same current (lock-in at the screened natural frequency, stated A/D, same S-N curve and SCF) and names the side that under-predicts (#5831, step 3b).

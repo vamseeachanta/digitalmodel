@@ -29,7 +29,7 @@ alternative locations under the same restrained force.
 | Span sag (m) | 0 | 0.036 |
 | In-line frequency (Hz) | 0.520962 | 0.791864 |
 | Cross-flow frequency (Hz) | 0.520962 | 0.790729 |
-| Annual VIV damage | 0.329148 | 0.00187083 |
+| Annual VIV damage | 0.253451 | 0.00144058 |
 
 ## What was already available
 
@@ -149,29 +149,36 @@ densities 7,850, 1,200 and 1,025 kg/m³ the submerged weight rounds from
   (0.6 + Ks)/1.1 = 0.943759. Both cross-flow velocities are below 3/1.2 = 2.5.
 - On the first in-line response segment, divide excess reduced velocity
   by 10 for amplitude ratios 0.097577 and 0.031908. The cyclic range
-  E(πD/L)² times that ratio gives 30.0951 and 9.84138 MPa. Static curvature
-  enters through frequency only. It adds no cyclic range.
+  2 × 4.93 × E × D(D − t)/L² = 292.71875 MPa per unit A/D (DNV-RP-F105,
+  February 2006, Sec. 6.7 Eq. 6.9 with Table 6-1 pinned-pinned C4 and
+  CSF = 0, both assumed pending edition verification) times the unrounded
+  ratios gives 28.56255 and 9.34021 MPa. Static curvature enters through
+  frequency only. It adds no cyclic range.
 - The low-stress branch of class F with cathodic protection in
-  `fatigue/c203_sn_tables.py` gives 49.9481 million and 13,357.37 million
+  `fatigue/c203_sn_tables.py` gives 64.86573 million and 17,346.71 million
   allowable cycles. Multiply frequency by 31,557,600 s/year and divide
   by the corresponding cycle count for the annual damage above.
 
 ## Code spread and limits
 
 The two local pressure models share the same geometry, modulus, Poisson
-ratio and synthetic yield strength of 400 MPa. These are unfactored
+ratio and synthetic SMYS of 400 MPa. These are unfactored
 pressures. Neither is a global buckling threshold.
 
 | Local response (MPa) | DNV | API RP 1111 | DNV minus API |
 |---|---:|---:|---:|
-| Collapse | 34.89334 | 32.33825 | 2.55509 |
+| Collapse | 33.74494 | 32.33825 | 1.40669 |
 | Propagation | 7.51319 | 7.24101 | 0.27218 |
 
-- For the DNV-ST-F101 collapse model, elastic and plastic pressures are
-  54.94505 and 40 MPa. With ovality 0.005 the cubic
-  (p − 54.94505)(p² − 40²) − 0.1p × 54.94505 × 40 changes sign between
-  34.89334 and 34.89335 MPa. API combines the two components by the
-  inverse square root of the sum of their inverse squares.
+- For the DNV-OS-F101 (2013) collapse model, elastic and plastic pressures
+  are 54.94505 and 38.4 MPa; the plastic term uses 0.96 times yield, 384 MPa
+  (#5792). Fabrication factor 1, zero temperature de-rating and no elevation
+  correction are assumed, and the 2013 clause numbers are assumed pending
+  verification; compliance with DNV-ST-F101 (2021) is not established. With ovality 0.005 the cubic
+  (p − 54.94505)(p² − 38.4²) − 0.1p × 54.94505 × 38.4 changes sign between
+  33.74494 and 33.74495 MPa. API uses SMYS = 400 MPa (plastic 40 MPa) and
+  combines the two components by the inverse square root of the sum of
+  their inverse squares. The spread includes the different strength bases.
 - For propagation, the repository uses DNV-OS-F101 (2013), seamless
   manufacture and 0.96 times yield. The two [propagation relations](https://www.sciencedirect.com/science/article/pii/S0951833912000688)
   give 35 × 384 × 0.05²·⁵ and 24 × 400 × 0.05²·⁴ MPa. This difference

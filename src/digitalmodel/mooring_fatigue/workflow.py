@@ -29,6 +29,7 @@ from digitalmodel.mooring_fatigue.curves import (
 )
 from digitalmodel.riser_fatigue.validation import finite_number
 from digitalmodel.common.limits import within_limit
+from digitalmodel.common.workflow_inputs import refuse_unknown_keys
 
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
@@ -41,6 +42,9 @@ LOAD_ROUTES = (
 )
 STRESS_ROUTES = ("stress_range_bins", "stress_history_MPa")
 SYNTHETIC_MATERIALS = {"SYNTHETIC", "SYNTHETIC-ROPE", "POLYESTER", "NYLON", "HMPE"}
+# Keys the router reads from the ``mooring_fatigue`` block; any other key, such
+# as a misspelled ``dff``, is refused (#5415).
+BLOCK_KEYS = ("design_life_years", "dff", "lines", "sn_curve", "output_dir")
 
 
 @dataclass(frozen=True)
@@ -55,6 +59,7 @@ class _LineCurve:
 
 def router(cfg: dict) -> dict:
     settings = cfg.get("mooring_fatigue") or {}
+    refuse_unknown_keys("mooring_fatigue", settings, BLOCK_KEYS)
     design_life_years = _positive_float(settings, "design_life_years")
     dff = _positive_float(settings, "dff")
 

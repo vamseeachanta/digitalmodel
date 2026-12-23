@@ -126,7 +126,9 @@ def test_existing_longitudinal_and_shear_interaction(material, sx, tau):
     elastic_x = 4 * rigidity
     elastic_tau = (5.34 + 4 / 9) * rigidity
     critical_x = 300 * (1 - 300 / (4 * elastic_x))
-    critical_tau = 300 * (1 - 300 / (4 * elastic_tau))
+    # Shear knockdown uses tau_y = fy/sqrt(3), not fy (#5788).
+    tau_y = 300 / sqrt(3)
+    critical_tau = tau_y * (1 - tau_y / (4 * elastic_tau))
     expected = sx * factor / critical_x + (tau * factor / critical_tau) ** 2
     result = PlateBucklingAnalyzer(material).check_plate_buckling(
         PlateGeometry(2400.0, 800.0, 16.0), sx, tau=tau, gamma_m=factor,
@@ -186,7 +188,6 @@ def test_transverse_only_loading_requires_nonzero_usage(material):
     assert result.utilization > 0
 
 
-@pytest.mark.xfail(strict=True, reason="Existing combined-load API accepts a zero material factor; tracked for method review")
 def test_combined_api_requires_positive_material_factor(material):
     with pytest.raises(ValueError):
         PlateBucklingAnalyzer(material).check_plate_buckling(

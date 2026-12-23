@@ -1,0 +1,223 @@
+"""
+ABOUTME: Fatigue damage per hour from a measured or reconstructed strain history
+(issue #5831, step 3): stress = E * SCF * strain, rainflow, S-N, Miner sum.
+
+Input is strain [-] at one or more positions along the riser over one record,
+for example :attr:`ModalReconstruction.strain` from
+:mod:`digitalmodel.subsea.viv_analysis.modal_reconstruction`. Each row is
+counted with :func:`digitalmodel.fatigue.rainflow.rainflow_count` (ASTM E1049,
+residual reversals as half cycles) and summed with the in-air DNV-RP-C203
+(2011) Table 2-1 curves of :class:`VIVFatigueCalculator` (two slopes, no
+endurance cutoff). The damage of the record is divided by its duration and
+scaled to one hour.
+
+:func:`compare_with_prediction` (step 3b) sets the governing measured damage
+beside the damage predicted for the same current from a
+:class:`VIVScreeningResult`: locked-in (or marginal) response at the screened
+natural frequency with a stated A/D, on the same S-N curve and SCF.
+
+Limits: the record is taken as representative of the sea state; cycles that
+span two records are not counted; no thickness or mean-stress correction.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+import math
+
+import numpy as np
+
+from digitalmodel.fatigue.rainflow import rainflow_count
+
+from .fatigue import VIVFatigueCalculator
+from .models import TubularMember, VIVScreeningResult
+from .modal_reconstruction import _positive_scalar, _real_array
+
+HOURS_PER_YEAR = 8766.0  # 365.25 days
+
+
+@dataclass(frozen=True)
+class MeasuredDamage:
+    """Result of :func:`strain_damage_rate`.
+
+    Attributes:
+        damage_per_hour: Miner damage per hour [1/h], one value per position.
+        fatigue_life_years: ``1 / (damage_per_hour * 8766)`` [years]; ``inf``
+            where no cycle was counted.
+        governing_index: Row with the largest damage per hour.
+        duration_s: Length of the record [s].
+        sn_curve: S-N curve used.
+        scf: Stress concentration factor applied to the nominal stress.
+    """
+
+    damage_per_hour: np.ndarray
+    fatigue_life_years: np.ndarray
+    governing_index: int
+    duration_s: float
+    sn_curve: str
+    scf: float
+
+
+def strain_damage_rate(
+    strain,
+    time_s,
+    youngs_modulus_mpa,
+    sn_curve: str = "DNV-D",
+    scf=1.0,
+) -> MeasuredDamage:
+    """Damage per hour at each position from a strain history.
+
+    Args:
+        strain: Strain [-], shape ``(n_times,)`` or ``(n_positions, n_times)``.
+            Every value must be finite; a missing sample or channel (NaN) is
+            refused, not skipped.
+        time_s: Sample times [s], 1-D, strictly increasing, ``n_times`` long.
+        youngs_modulus_mpa: Young's modulus [MPa].
+        sn_curve: In-air DNV-RP-C203 curve name, for example ``"DNV-D"``.
+        scf: Stress concentration factor on ``E * strain`` (1.0 = none).
+
+    Returns:
+        :class:`MeasuredDamage`.
+    """
+    calc = VIVFatigueCalculator()
+    if sn_curve not in calc.SN_CURVES:
+        raise ValueError(f"Unknown S-N curve: {sn_curve!r}; use one of {sorted(calc.SN_CURVES)}")
+    e_mpa = _positive_scalar("youngs_modulus_mpa", youngs_modulus_mpa)
+    k = _positive_scalar("scf", scf)
+
+    eps = _real_array("strain", strain).astype(float)
+    if eps.ndim == 1:
+        eps = eps[np.newaxis, :]
+    if eps.ndim != 2 or eps.shape[0] == 0 or eps.shape[1] < 2:
+        raise ValueError(f"strain must have shape (n_times,) or (n_positions, n_times) with n_times >= 2, got {eps.shape}")
+    if not np.all(np.isfinite(eps)):
+        raise ValueError("strain must be finite (no NaN or missing channels)")
+
+    t = np.atleast_1d(_real_array("time_s", time_s)).astype(float)
+    if t.ndim != 1 or t.size != eps.shape[1]:
+        raise ValueError(f"time_s must be 1-D with the same length as the strain record ({eps.shape[1]}), got {t.shape}")
+    if not np.all(np.isfinite(t)):
+        raise ValueError("time_s must be finite")
+    if np.any(np.diff(t) <= 0.0):
+        raise ValueError("time_s must be strictly increasing")
+    duration = float(t[-1] - t[0])
+
+    rate = np.zeros(eps.shape[0])
+    for i, row in enumerate(eps):
+        counts = rainflow_count(row * e_mpa * k)
+        damage = sum(
+            n / calc.calculate_allowable_cycles(float(s), sn_curve)
+            for s, n in zip(counts["stress_range"], counts["cycles"])
+            if s > 0.0
+        )
+        rate[i] = damage / duration * 3600.0
+    with np.errstate(divide="ignore"):
+        life = np.where(rate > 0.0, 1.0 / (rate * HOURS_PER_YEAR), np.inf)
+    return MeasuredDamage(
+        damage_per_hour=rate,
+        fatigue_life_years=life,
+        governing_index=int(np.argmax(rate)),
+        duration_s=duration,
+        sn_curve=sn_curve,
+        scf=k,
+    )
+
+
+_LOCK_IN_STATES = ("safe", "marginal", "lock-in")
+
+
+@dataclass(frozen=True)
+class DamageComparison:
+    """Result of :func:`compare_with_prediction`.
+
+    Attributes:
+        measured_damage_per_hour: Governing (largest) measured value [1/h].
+        predicted_damage_per_hour: Screening prediction [1/h]; 0 for "safe".
+        ratio: measured / predicted; ``inf`` when only the measurement shows
+            damage, ``nan`` when neither does.
+        predicted_stress_range_mpa: Crown range of the predicted mode times SCF.
+        frequency_hz: Screened natural frequency used as the response frequency.
+        mode: Mode number from the screening result.
+        lock_in_status: Screening status ("safe", "marginal" or "lock-in").
+        current_velocity: Current speed of the screening [m/s], if recorded.
+        verdict: Which side under-predicts, in words.
+    """
+
+    measured_damage_per_hour: float
+    predicted_damage_per_hour: float
+    ratio: float
+    predicted_stress_range_mpa: float
+    frequency_hz: float
+    mode: int
+    lock_in_status: str
+    current_velocity: float | None
+    verdict: str
+
+
+def compare_with_prediction(
+    measured: MeasuredDamage,
+    screening: VIVScreeningResult,
+    member: TubularMember,
+    viv_amplitude_ratio,
+) -> DamageComparison:
+    """Measured damage per hour against the screening prediction, same current.
+
+    The prediction takes the response at the screened natural frequency
+    (lock-in) with the peak amplitude ``viv_amplitude_ratio`` (A/D, required:
+    it comes from a response model or measurement the user cites). The stress
+    range is :meth:`VIVFatigueCalculator.calculate_stress_range` at the crown
+    of the screened mode, times the SCF of ``measured``, on the S-N curve of
+    ``measured``; no thickness correction on either side. A "safe" screen
+    predicts no damage; "marginal" is treated as lock-in.
+
+    The measured side is the governing row of ``measured``; the predicted side
+    is the curvature antinode, so the two are compared at their peaks.
+    A ratio above 1 means the prediction under-predicts (unconservative).
+    """
+    if screening.lock_in_status not in _LOCK_IN_STATES:
+        raise ValueError(
+            f"lock_in_status must be one of {_LOCK_IN_STATES}, got {screening.lock_in_status!r}"
+        )
+    ad = _real_array("viv_amplitude_ratio", viv_amplitude_ratio)
+    if ad.ndim != 0 or not np.isfinite(float(ad)) or float(ad) < 0.0:
+        raise ValueError(f"viv_amplitude_ratio must be one finite number >= 0, got {viv_amplitude_ratio!r}")
+    ad = float(ad)
+    f_n = _positive_scalar("natural_frequency", screening.natural_frequency)
+    mode = int(screening.details.get("mode", 1))
+    current = screening.details.get("current_velocity")
+
+    calc = VIVFatigueCalculator()
+    stress = measured.scf * calc.calculate_stress_range(
+        member=member, viv_amplitude_ratio=ad, location="crown", mode=mode
+    )
+    if screening.lock_in_status == "safe" or stress == 0.0:
+        predicted = 0.0
+    else:
+        predicted = f_n * 3600.0 / calc.calculate_allowable_cycles(stress, measured.sn_curve)
+    meas = float(measured.damage_per_hour[measured.governing_index])
+
+    if predicted > 0.0:
+        ratio = meas / predicted
+    else:
+        ratio = math.inf if meas > 0.0 else math.nan
+    if math.isnan(ratio):
+        verdict = "no damage measured or predicted"
+    elif ratio > 1.0:
+        verdict = f"prediction under-predicts measured damage by {ratio:.3g}x (unconservative)"
+    elif ratio < 1.0:
+        verdict = f"prediction over-predicts measured damage by {1.0 / ratio:.3g}x" if ratio > 0 else (
+            "prediction over-predicts: no damage measured"
+        )
+    else:
+        verdict = "prediction equals measured damage"
+    return DamageComparison(
+        measured_damage_per_hour=meas,
+        predicted_damage_per_hour=predicted,
+        ratio=ratio,
+        predicted_stress_range_mpa=stress,
+        frequency_hz=f_n,
+        mode=mode,
+        lock_in_status=screening.lock_in_status,
+        current_velocity=current,
+        verdict=verdict,
+    )

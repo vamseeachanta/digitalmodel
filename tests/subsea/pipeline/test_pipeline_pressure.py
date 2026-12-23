@@ -561,11 +561,35 @@ class TestDnvPressureContainmentCheck:
 # ---------------------------------------------------------------------------
 
 class TestDnvSystemPressureTest:
-    """System pressure test: p_test = factor * p_d (min factor = 1.25)."""
+    """System pressure test: p_test = alpha_spt x gamma_inc x p_d (#5791)."""
 
-    def test_default_factor_is_1_25(self):
+    def test_docstring_marks_factors_and_clauses_assumed(self):
+        # Round-2 review point 1: the 1.155 p_d minimum rests on unverified
+        # factors, so the public API must not present it as established.
+        doc = " ".join(dnv_system_pressure_test.__doc__.split())
+        assert "OS-F101 (October 2013)" in doc
+        assert "ASSUMED, pending verification" in doc
+        assert "not an established DNV minimum" in doc
+        assert "ST-F101" not in doc
+
+    def test_default_is_alpha_spt_times_incidental(self):
+        """DNV-OS-F101 (2013) Table 5-9, normal (medium): 1.05 x 1.10 x 20 = 23.1 MPa."""
         p_test = dnv_system_pressure_test(p_d=20.0)
-        assert p_test == pytest.approx(1.25 * 20.0, rel=1e-9)
+        assert p_test == pytest.approx(23.1, rel=1e-12)
+
+    @pytest.mark.parametrize("safety_class, expected", [
+        ("low", 1.03 * 1.10 * 20.0),   # 22.66 MPa
+        ("normal", 23.1),
+        ("high", 23.1),
+    ])
+    def test_alpha_spt_by_safety_class(self, safety_class, expected):
+        assert dnv_system_pressure_test(20.0, safety_class=safety_class) == pytest.approx(
+            expected, rel=1e-12
+        )
+
+    def test_unknown_safety_class_rejected(self):
+        with pytest.raises(ValueError, match="safety_class"):
+            dnv_system_pressure_test(20.0, safety_class="medium-high")
 
     def test_custom_factor(self):
         p_test = dnv_system_pressure_test(p_d=20.0, factor=1.5)
@@ -1446,3 +1470,33 @@ class TestWallThicknessSizingWorkflow:
         cfg["design_pressure_MPa"] = 30.0
         result = WallThicknessSizingWorkflow({"pipeline": cfg}).run()
         assert result["governing_mode"] == "burst"
+
+
+# Fail-open audit 2026-12-22: p_i = -inf gave {"pass": True, "utilization": -inf};
+# p_e = inf and p_i = -1e9 also passed.
+_AUDIT_X65 = PipeMaterial(name="X65", SMYS=448.0, SMTS=531.0)
+
+
+@pytest.mark.parametrize("p_i, p_e", [
+    (float("-inf"), 0.0), (float("nan"), 0.0), (20.0, float("inf")),
+    (20.0, float("nan")), (-1e9, 0.0), (20.0, -5.0),
+])
+def test_internal_pressure_check_refuses_invalid_pressure(p_i, p_e):
+    with pytest.raises(ValueError, match="p_i|p_e"):
+        api_internal_pressure_check(p_i, p_e, 0.3239, 0.0206, _AUDIT_X65)
+
+
+@pytest.mark.parametrize("kwargs", [
+    {"p_i": True, "p_e": 0.0},
+    {"p_i": 20.0, "p_e": False},
+    {"p_i": 20.0, "p_e": 0.0, "df_burst": True, "pressure_basis": "design"},
+])
+def test_internal_pressure_check_refuses_bool(kwargs):
+    with pytest.raises(TypeError):
+        api_internal_pressure_check(D=0.3239, t=0.0206, mat=_AUDIT_X65, **kwargs)
+
+
+def test_internal_pressure_check_valid_case_unchanged():
+    res = api_internal_pressure_check(20.0, 0.0, 0.3239, 0.0206, _AUDIT_X65)
+    assert res["pass"] is True
+    assert 0.0 < res["utilization"] < 1.0

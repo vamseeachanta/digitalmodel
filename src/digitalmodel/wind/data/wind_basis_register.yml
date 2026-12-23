@@ -76,7 +76,8 @@ documents:
     edition: "2005"
   ufc-2016:
     title: UFC 4-159-03
-    edition: "2016 change"
+    edition: "2016 Change 2"
+    access: "public archive: www.wbdg.org/FFC/DOD/UFC/ARCHIVES/ufc_4_159_03_2016_c2.pdf"
   orcina-spectra:
     title: OrcaFlex documentation, Wind spectra
     edition: "web documentation accessed 2026-12-21"
@@ -505,7 +506,7 @@ values:
     value: {half: 0.5, hr: 10.0, exponent: 0.285714}
   ship.ufc.period:
     document: ufc-4-159-03
-    locator: "3-7.1 (3-6, p. 36, and Table 3-9, p. 27 of the 12 March 2020 PDF)"
+    locator: "3-7.1 (3-8.1, p. 36, and Table 3-9, p. 27 of the 12 March 2020 PDF)"
     locator_status: confirmed
     note: "Unchanged from the 12 March 2020 PDF."
     unit: "s"
@@ -533,9 +534,9 @@ values:
 
   mooring.meg4.density:
     document: ocimf-meg4
-    locator: "Appendix A p234"
+    locator: "Appendix A2 p235"
     locator_status: confirmed
-    note: "Confirmed on supplied desk reading of held copy, 2026-12-19."
+    note: "Confirmed on supplied desk reading of held copy, 2026-12-19. Page corrected from p234 to p235 by the second reader's check of the held copy, 22 December 2026."
     unit: "kg/m3"
     meaning: "Native density; comparison uses 1.225"
     value: 1.28
@@ -551,9 +552,9 @@ values:
 
   mooring.bs.factor:
     document: bs-6349-1
-    locator: "34 p100"
+    locator: "34 p79 (July 2000 print)"
     locator_status: confirmed
-    note: "Confirmed on supplied desk reading of held copy, 2026-12-19."
+    note: "Confirmed on supplied desk reading of held copy, 2026-12-19, cited there as p100. A public July 2000 print shows clause 34 on p79; the pagination or amendment behind p100 is not established."
     unit: "-"
     meaning: "One-minute speed divided by 3 s gust speed"
     value: 0.85
@@ -587,11 +588,11 @@ values:
 
   mooring.ufc.ratios:
     document: ufc-2016
-    locator: "Figure 3-5"
+    locator: "Figure 3-5, p39"
     locator_status: confirmed
     note: "Confirmed on supplied desk reading of held copy, 2026-12-19."
     unit: "-"
-    meaning: "2016 reading; equivalence to registered 2020 edition not established"
+    meaning: "2016 Change 2 reading: V3600/V30 and other ratios to the 30 s speed. Not the 2020 edition, whose p37 graph plots Vt/V3600 with hurricane below non-hurricane at 30 s; a 2020 basis is not established"
     value: {hour_over_30_non_hurricane: 0.753, hour_over_30_hurricane: 0.706, three_over_30_non_hurricane: 1.145, three_over_30_hurricane: 1.175, sixty_over_30_non_hurricane: 0.938, sixty_over_30_hurricane: 0.932}
 
   gust.api2sk.older_api:
@@ -602,6 +603,15 @@ values:
     unit: "-"
     meaning: "older API gust factor, independent of wind speed"
     value: {g3: 3.0, n: 0.6, i0: 0.15, zs: 20.0, exponent: -0.125, t_max: 60.0}
+
+  spectrum.api.constants:
+    document: api-2sk
+    locator: "B.3.2, Eq. B.14 p60, Eq. B.15 and B.16 p61; profile B.3.1 Eq. B.10 p60"
+    locator_status: confirmed
+    unit: "-"
+    note: "Read in the held copy, 2026-12-22. S(f) = sigma^2/fp / (1 + 1.5 f/fp)^(5/3); sigma = I(z) U(z) with I(z) of B.13 (gust.api2sk.older_api); fp = alpha U(z)/z, 0.01 <= alpha <= 0.1; alpha = 0.025 is the average of measured spectra; U(z) = U0 (z/zR)^0.125, zR = 10 m. The spectrum of earlier API RP 2A editions, replaced there by NPD (Appendix B, B.1, p59)."
+    meaning: "API one-point wind spectrum: peak factor, exponent as a fraction, alpha bounds and mean, profile exponent and reference height"
+    value: {peak_factor: 1.5, exponent_num: 5.0, exponent_den: 3.0, alpha_min: 0.01, alpha_max: 0.1, alpha_mean: 0.025, profile_exponent: 0.125, z_ref: 10.0}
 
   spectrum.npd.constants:
     document: orcina-spectra
@@ -633,7 +643,7 @@ values:
     document: ufc-4-159-03-2020
     locator: "Equation 4-3, p. 55; tabulated in Figure 4-4, p. 59"
     locator_status: confirmed
-    note: "Shape function of the transverse wind force: (sin(theta) - a sin(n theta)) / div."
+    note: "Shape function of the transverse wind force: (sin(theta) - a sin(n theta)) / div. The 12 March 2020 PDF prints sin(theta) in both terms of Eq. 4-3, which would reduce to sin(theta) (0.707 at 45 deg). n = 5 reproduces Figure 4-4 (0.782 at 45 deg, 1.003 at 75 and 80 deg) and is the interpretation used."
     unit: "-"
     meaning: "constants a, n and div of the shape function"
     value: {a: 0.05, n: 5.0, div: 0.95}

@@ -139,8 +139,11 @@ def test_cathodic_protection_matches_the_study_and_states_the_iso_scope():
         assert row(res, f"DNV-RP-B401 ({edition})")["value"] == pytest.approx(973.3, abs=0.05)
     iso = row(res, "ISO 15589-2")
     assert not iso["comparable"] and "pipeline code" in iso["reason"]
-    # The study's 662 kg used the 2004 edition's values by hand; the module's constants differ (issue 4276).
-    assert iso["value"] == pytest.approx(973.3, abs=0.05)
+    # The study's 662 kg used the 2004 edition's values by hand (85 mA/m2, 2500 A-h/kg, 0.90). The module
+    # now has 2500 A-h/kg (Table 4) and 0.90 (7.4) but keeps 100 mA/m2 (issue 4276):
+    # 100 m2 x 0.100 A/m2 x 20 yr x 8760 h / (2500 x 0.90) = 778.67 kg (was 973.3 kg with 2000 A-h/kg).
+    assert iso["value"] == pytest.approx(778.67, abs=0.01)
+    assert iso["value"] * 85.0 / 100.0 == pytest.approx(662, abs=1)
     assert any("4276" in note for note in iso["notes"])
     pipeline = code_sensitivity("cathodic_protection", {"surface_area_m2": 100.0, "design_life_years": 20.0,
                                                         "structure_type": "pipeline"}, "DNV-RP-B401 (2021)")

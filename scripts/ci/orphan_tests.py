@@ -43,19 +43,31 @@ OPAQUE_STEPS = {
     # their results and exact coverage of the selection without invoking pytest.
     # The background checkout and its wait step run git only; the budget step reads the
     # newest nightly budget of the last seven days.
-    "pr-fast": "36651ae8a403485b189c",
+    # c131: the runners mount the CI image (scripts/ci/ci_image.sh, git and mounts only)
+    # and fall back to the same checkout; the budget read starts first in the background.
+    # #5847: the history step also runs `git fetch --refetch --no-filter` on the image's
+    # promisor clone (git only, no test command).
+    "pr-fast": "170077891c4ab6eb0734",
+    # c131: builds the CI image; runs fast_gate.py select (no pytest) to store parse results.
+    "ci-image": "58e08181324e4e04691b",
     # A base change calls both quality-gates.yml and pr-fast.yml.
     "pr-base-change": "fe07aee797da3ca70d84",
     "publish": "b40937cfdd7c3fa2f5fd",
     # Locked project environments. Pushes defer two timing checks to the full sweep.
-    "quality-gates-by-domain": "53da1e58c2dcfd9502f1",
+    # c145: no push-to-main trigger; develop pushes and manual runs keep every command.
+    "quality-gates-by-domain": "e26ea9a1905d27b125db",
     # 19 Dec 2026: no "edited" trigger, plus workflow_call for pr-base-change; no test command added.
-    "quality-gates": "206a2d2cf7a66498bb4e",
+    # c131: pull requests mount the CI image; the checks below it are unchanged.
+    # c145: quality_gates_cli and its uploads removed; pr_legal_scans.py runs the two
+    # legal scanners on changed files (no pytest); no push-to-main trigger.
+    "quality-gates": "fd273cbe5c2bdb56bfdb",
     # Builds and caches the PR test environment on main; runs no test.
-    "uv-cache-warm": "b182a83d257caf3f3a77",
+    # c131: also refreshes the CI image every six hours and prunes superseded images.
+    "uv-cache-warm": "ebfce916f630a72c4df3",
     "repo-structure": "45b010c487b5fcf76039",
     "store-data-tests": "3262b47acef18b6c2fe5",
-    "text-encoding": "ccf07ab09822e7c30484",
+    # c131: runs only when a Python file or this workflow changes.
+    "text-encoding": "761ba83c82ebfa77f9d9",
     "workflow-automation-tests": "86b7f606943f78d31066",
 }
 

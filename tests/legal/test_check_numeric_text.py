@@ -262,3 +262,129 @@ def test_a_bad_ref_is_an_error(repo):
     _commit(repo, {"a.json": "{}\n"})
     out = _run(repo, "no-such-ref", "HEAD")
     assert out.returncode not in (0, 1)
+
+
+_H1 = "0a7a15e29ee958e103a12419045a8891e14200c7a611bb767634c67c544c6431"
+_H2 = "22255f492c317f6ba7ca473522706496f88cf8500cec55b72e088d2a20179781"
+_G1 = "da39a3ee5e6b4b0d3255bfef95601890afd80709"
+_G2 = "8882f1a33c0b9e6e5e2a8f1d3a1b0c9d8e7f6a5b"
+
+
+def _map(sha: str, commit: str, line: int, count: int, version: str) -> str:
+    return (
+        f"version: '{version}'\n"
+        f"extensions:\n  .sha256: {count}\n"
+        "families:\n- implementations:\n"
+        f"  - line: {line}\n    file_sha256: {sha}\n    body_sha256: {sha}\n"
+        f"    source: {commit}\n"
+    )
+
+
+def test_a_change_to_only_content_hashes_passes(repo):
+    base = _commit(repo, {"m.yaml": _map(_H1, _G1, 35, 1, "1.2")})
+    head = _commit(repo, {"m.yaml": _map(_H2, _G2, 35, 1, "1.2")})
+    out = _run(repo, base, head)
+    assert out.returncode == 0, out.stdout
+
+
+@pytest.mark.parametrize(
+    "args",
+    [(_H1, _G1, 35, 2, "1.2"), (_H1, _G1, 35, 1, "1.3"), (_H1, _G1, 36, 1, "1.2")],
+    ids=["count-under-hash-named-key", "version", "line"],
+)
+def test_a_real_number_change_beside_hashes_still_fails(repo, args):
+    base = _commit(repo, {"m.yaml": _map(_H1, _G1, 35, 1, "1.2")})
+    head = _commit(repo, {"m.yaml": _map(*args)})
+    out = _run(repo, base, head)
+    assert out.returncode == 1, out.stdout
+
+
+def test_a_hash_change_with_a_real_number_change_still_fails(repo):
+    base = _commit(repo, {"m.yaml": _map(_H1, _G1, 35, 1, "1.2")})
+    head = _commit(repo, {"m.yaml": _map(_H2, _G2, 35, 1, "1.3")})
+    out = _run(repo, base, head)
+    assert out.returncode == 1, out.stdout
+    assert "version" in out.stdout and "sha256" not in out.stdout
+
+
+# Follow-up to #5851 (review by Codex, 22 Dec 2026): a hash exemption must
+# need a recognised digest value, and a numeric string is never a digest.
+
+
+def _scanner():
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location("check_numeric_text", SCRIPT)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def _json_diffs(key: str, old: str, new: str) -> list[str]:
+    import json
+
+    m = _scanner()
+
+    def scan(value):
+        return m.numbers("m.json", json.dumps({key: value}))
+
+    return m.compare(scan(old), scan(new), False)[0]
+
+
+@pytest.mark.parametrize(
+    "key,old,new",
+    [
+        ("digester_pressure", "1.2 bar", "1.3 bar"),
+        (".sha256", "1", "2"),
+        ("mass_mg", "1".zfill(40), "2".zfill(40)),
+        ("mass_mg", "1".zfill(64), "2".zfill(64)),
+        ("mass_mg", "1e3".zfill(40), "2e3".zfill(40)),
+        ("load_kN", "1.5E+3", "1.6E+3"),
+        ("sha256_count", "1", "2"),
+        ("file_sha256", "1.2 bar", "1.3 bar"),
+        ("theta_hash", "00001e30", "00002e30"),
+    ],
+    ids=[
+        "digest-substring-in-key",
+        "dot-sha256-key",
+        "zero-padded-40",
+        "zero-padded-64",
+        "sci-notation-40-wide",
+        "sci-notation",
+        "hash-word-not-last",
+        "number-under-hash-key",
+        "sci-notation-under-hash-key",
+    ],
+)
+def test_a_numeric_string_change_is_never_a_hash(key, old, new):
+    assert _json_diffs(key, old, new)
+
+
+_M1 = "d41d8cd98f00b204e9800998ecf8427e"
+_M2 = "9e107d9d372bb6826bd81d3542a419d6"
+
+
+@pytest.mark.parametrize(
+    "key,old,new",
+    [
+        ("mass_mg", _H1, _H2),
+        ("source", _G1, _G2),
+        ("source", _G1.upper(), _G2.upper()),
+        ("file_sha256", "1".zfill(64), "2".zfill(64)),
+        ("sha1", "1".zfill(40), "2".zfill(40)),
+        ("MD5", _M1, _M2),
+        ("partition_md5", "1".zfill(32), "2".zfill(32)),
+        ("checksum", _H1, _H2),
+        ("digest", _G1, _G2),
+        ("theta_hash", "4f8f1b2cdd3b9a01", "9e1c0d7a2b3f4e56"),
+    ],
+)
+def test_a_recognised_digest_change_passes(key, old, new):
+    assert _json_diffs(key, old, new) == []
+
+
+def test_codex_repro_digester_pressure_fails_through_git(repo):
+    base = _commit(repo, {"m.json": '{"digester_pressure": "1.2 bar"}\n'})
+    head = _commit(repo, {"m.json": '{"digester_pressure": "1.3 bar"}\n'})
+    out = _run(repo, base, head)
+    assert out.returncode == 1, out.stdout

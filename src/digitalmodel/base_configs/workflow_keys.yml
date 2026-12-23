@@ -213,6 +213,7 @@ _read_by_code:
 - fpso_mooring
 - fpso_mooring_full
 - free_span
+- gamma
 - geometry
 - geotechnical
 - gml_simulated_grid
@@ -225,6 +226,7 @@ _read_by_code:
 - hipps_setpoint_MPa
 - histogram
 - hole_diameter_mm
+- hs_m
 - hull_girder_screening
 - hull_wastage_screen
 - hydro_coefficients
@@ -331,6 +333,7 @@ _read_by_code:
 - plotSettings
 - plot_multiple
 - plot_settings
+- point
 - pore_pressure
 - pre_conditions
 - preprocess
@@ -345,6 +348,7 @@ _read_by_code:
 - rao_plot
 - rao_spectral_fatigue
 - rao_tabulation
+- raos
 - rates
 - reactance_ohm_per_m
 - reference_elevation_file
@@ -426,6 +430,7 @@ _read_by_code:
 - time_series
 - time_series_settings
 - time_series_settings_master
+- tp_s
 - transform
 - transform_character
 - transformation_groups
@@ -568,6 +573,8 @@ riser_joint_ffs:
 - riser_joint_ffs
 riser_screening:
 - riser_screening
+ship_design:
+- fatigue_data
 time_series:
 - analysis
 - fft

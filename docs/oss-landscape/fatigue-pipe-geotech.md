@@ -42,8 +42,9 @@ API RP 1111) was found; the in-house modules remain the only implementation.
 - `geotechnical/`: axial pile capacity (`piles.py`, `pile_capacity.py`), p-y
   curves and a Winkler solver (`py_curves.py`), drivability, CPT, anchors,
   mudmats, scour, slope stability, spudcans.
-- `geotechnical/crosscheck.py`: lazy in-process cross-check adapters for
-  openpile 1.0.3 and groundhog 0.15.0 (tests run only with both installed).
+- `geotechnical/crosscheck.py`: cross-check adapters for openpile 1.0.3 and
+  groundhog 0.15.0, run in a separate process through
+  `scripts/oss_pilots/geotech_gpl_worker.py` (#5773).
 - Tests: `tests/fatigue/` (about 60 files, including C203 hand values and the
   counting contract), `tests/geotechnical/`, `tests/test_wall_thickness*.py`.
 - Units: `src/digitalmodel/units.py` already uses pint.
@@ -161,10 +162,9 @@ Issues: fatpack #5772, openpile #5773, pygef #5774 (label `adopt-oss`).
   default load classification differs from this repository's convention.
 - **openpile, ADD via subprocess.** Risks: GPL-3.0 (README badge says LGPL;
   PyPI says GPL; treat as GPL until the maintainer clarifies); pins
-  `numpy<2`; no tagged GitHub releases. The current
-  `geotechnical/crosscheck.py` imports openpile and groundhog in-process; the
-  repository rule for GPL code is subprocess only, so the adapter should move
-  to a subprocess boundary.
+  `numpy<2`; no tagged GitHub releases. Since #5773
+  `geotechnical/crosscheck.py` runs openpile and groundhog only in a separate
+  process (JSON over stdin and stdout); PISA cases are not yet added.
 - **pygef, ADD.** Risks: depends on polars; Dutch GEF/BRO formats dominate,
   other CPT formats (AGS4) are not covered.
 - **Pipeline checks.** Free span, on-bottom stability, wall thickness and
@@ -177,3 +177,124 @@ Issues: fatpack #5772, openpile #5773, pygef #5774 (label `adopt-oss`).
   22 Dec 2026.
 - GitHub repository pages listed in Table 1, read 22 Dec 2026.
 - DNV service pages for FatFree, StableLines and PILSS (commercial tools).
+
+## Update, 23 December 2026
+
+Daily scout, fatigue, pipelines, risers and geotechnics. Only candidates and
+releases not covered in the 22 December section are listed.
+
+### Answer
+
+1. **ADD FLife 3.0.1 (MIT) as an optional cross-check for spectral fatigue.**
+   On two pinned stress PSDs its narrow-band, Wirsching-Light, Dirlik and
+   Benasciutti-Tovo damage rates equal those of
+   `digitalmodel.fatigue.spectral_fatigue` to a relative difference of at most
+   2.9e-15. It also supplies methods this repository does not have
+   (Zhao-Baker, alpha-0.75, Jiao-Moan, Lotsberg, bands method, multiaxial PSD
+   criteria).
+2. **ADD python-ags4 1.2.0 (LGPL-3.0) as an optional AGS4 reader** for CPT
+   and borehole data. It closes the AGS4 gap left by pygef (#5774). No pilot
+   was run today.
+3. No new open-source code for free span, on-bottom stability, wall thickness
+   or collapse was found. The 22 December conclusion stands.
+
+Pilot finding for the in-house module: on the bimodal case (wave band plus a
+structural mode near 1 Hz) the Dirlik damage rate is 0.927 times the
+time-domain rainflow reference (20 seeds, 1.0 % per-seed spread), so Dirlik
+underestimates the reference damage by 7.3 % for that spectrum; Benasciutti-Tovo gives 1.016 and
+alpha-0.75 1.004. No existing engineering number changes.
+
+### Candidates
+
+| Name | URL | Licence (SPDX) | Activity (23 Dec 2026) | Validation evidence | Plug-in route | Recommendation |
+|---|---|---|---|---|---|---|
+| FLife | https://github.com/ladisk/FLife | MIT | 3.0.1, 10 Nov 2026; 2.3, 3.0, 3.0.1 since 22 Oct 2026 | Review paper with open-source support: Zorman, Slavič, Boltežar, Mech. Syst. Signal Process. (2023), doi 10.1016/j.ymssp.2023.110149; pilot below | Optional adapter (`scripts/oss_pilots/flife_pilot.py`) | **ADD** |
+| python-ags4 | https://gitlab.com/ags-data-format-wg/ags-python-library | LGPL-3.0 | 1.2.0, 25 Mar 2026; 3 releases since Sep 2024 | Maintained by the AGS data-format working group; ships the AGS4 rule checker | Optional reader for `geotechnical/cpt.py` | **ADD** |
+| FatigueDS | https://github.com/ladisk/FatigueDS | MIT | 1.0.1, 16 Nov 2026; 3 releases since 28 Oct 2026 | Documentation examples; no benchmark found | Dependency | WATCH (fatigue damage and extreme response spectra for test specifications; low offshore fit) |
+| pystra | https://github.com/pystra/pystra | GPL-3.0-or-later | 2.1.0, 15 Dec 2026; 2.0.0 on 22 Oct 2026 | Textbook FORM/SORM examples in tests | Subprocess only (GPL) | WATCH (second opinion for `subsea/pipeline` reliability) |
+| geofound | https://github.com/eng-tools/geofound | MIT | 1.1.4, 28 Mar 2024; no release since | Unit tests | Dependency | WATCH (shallow-foundation bearing capacity cross-check for mudmats; inactive) |
+| liquepy | https://pypi.org/project/liquepy/ | MIT | 0.6.34, 12 Jan 2026 | Unit tests | Dependency | SKIP (onshore liquefaction triggering; low fit) |
+| d-geolib | https://github.com/Deltares/GEOLib | MIT | 2.9.1, 13 Jul 2025 per PyPI upload | Not assessed | Wrapper only | SKIP (calculations need separately licensed Deltares kernels) |
+
+Table 4. Candidates found on 23 Dec 2026. Licence and release dates come from
+the PyPI JSON API. GitHub star counts and commit activity are not established:
+the GitHub API was not reachable for repositories outside this one.
+
+Release watch for candidates already listed: fatpack 0.8.3 (21 Dec 2026),
+py-fatigue 3.1.0 (1 Dec 2026), pygef 0.14.2 (4 Dec 2026), rainflow 3.3.0
+(24 Nov 2026); no change since 22 December. FLife 3.0.1 itself requires
+fatpack and rainflow.
+
+### Pilot: FLife 3.0.1
+
+Script: `scripts/oss_pilots/flife_pilot.py`. Test:
+`tests/scripts/test_oss_pilot_flife.py` (skips when FLife is absent).
+FLife is not added to `pyproject.toml`.
+
+Method. Two one-sided stress PSDs on a 0.0005 Hz grid to 2 Hz:
+`narrow` (0.15 to 0.17 Hz, variance 400 MPa²) and `bimodal` (0.08 to 0.14 Hz,
+300 MPa², plus 0.90 to 1.10 Hz, 100 MPa²). S-N curve: DNV-RP-C203 (2011)
+Table 2-1, class D in air, first segment (m = 3, log10 a = 12.164) as a
+single-slope curve. FLife's amplitude intercept is C = a / 2^m. The reference
+is a rainflow count (`digitalmodel.fatigue.rainflow_count`) of 20 seeded
+random-phase Gaussian histories of 2000 s at 20 Hz each.
+
+| Case | Method | digitalmodel (1/s) | FLife (1/s) | Rel. diff | FLife / time domain |
+|---|---|---:|---:|---:|---:|
+| narrow | narrow band | 2.64106e-08 | 2.64106e-08 | 1.3e-16 | 1.005 |
+| narrow | Wirsching-Light | 2.56330e-08 | 2.56330e-08 | 2.6e-16 | 0.975 |
+| narrow | Dirlik | 2.63749e-08 | 2.63749e-08 | 1.3e-16 | 1.003 |
+| narrow | Benasciutti-Tovo | 2.63483e-08 | 2.63483e-08 | 2.9e-15 | 1.002 |
+| narrow | Zhao-Baker | not implemented | 2.63259e-08 |  | 1.002 |
+| narrow | alpha-0.75 | not implemented | 2.63903e-08 |  | 1.004 |
+| bimodal | narrow band | 8.41329e-08 | 8.41329e-08 | 0 | 1.808 |
+| bimodal | Wirsching-Light | 6.97045e-08 | 6.97045e-08 | 0 | 1.498 |
+| bimodal | Dirlik | 4.31433e-08 | 4.31433e-08 | 1.5e-16 | 0.927 |
+| bimodal | Benasciutti-Tovo | 4.72636e-08 | 4.72636e-08 | 1.4e-16 | 1.016 |
+| bimodal | Zhao-Baker | not implemented | 6.62757e-08 |  | 1.424 |
+| bimodal | alpha-0.75 | not implemented | 4.67129e-08 |  | 1.004 |
+| bimodal | Jiao-Moan, split at 0.5 Hz | not implemented | 4.88146e-08 |  | 1.049 |
+| bimodal | Lotsberg, split at 0.5 Hz | not implemented | 6.51884e-08 |  | 1.401 |
+| bimodal | Jiao-Moan, FLife default split | not implemented | 1.20168e-07 |  | 2.582 |
+| bimodal | Lotsberg, FLife default split | not implemented | 8.27725e-08 |  | 1.779 |
+
+Table 5. Pilot damage rates. Time-domain means: narrow 2.62857e-08 1/s
+(per-seed standard deviation 5.4 %, standard error of the mean 1.2 %);
+bimodal 4.65352e-08 1/s (1.0 %, 0.23 %). Each history has about 320 narrow-band
+cycles, so the narrow-case ratios are within the reference's sampling
+uncertainty.
+
+Findings.
+
+- Implementation agreement: the four shared closed forms agree to rounding,
+  which independently confirms the in-house Dirlik and Benasciutti-Tovo
+  (fitted weight, FLife `method 2`) coefficients and the moment convention
+  (both use angular-frequency moments of a per-Hz PSD).
+- Method choice for bimodal riser and jumper spectra: Dirlik underestimates
+  the time-domain damage by 7.3 % here; Benasciutti-Tovo, alpha-0.75 and
+  Jiao-Moan bracket the reference within +5 %. This is one spectrum and one
+  S-N slope; it is a reason to report a second method, not a general error
+  bound.
+- Band splitting: FLife's two-band methods default to an equal-variance split,
+  which on this spectrum cuts inside the wave band and more than doubles the
+  Jiao-Moan estimate. An adapter shall pass the modal gap explicitly.
+- Run time: under 15 ms per case for all FLife methods; not a bottleneck.
+
+### Recommendation and risks
+
+Issues: FLife #5934, python-ags4 #5935 (label `adopt-oss`).
+
+- **FLife, ADD.** Register it as an optional cross-check of
+  `fatigue/spectral_fatigue.py` and as the source of the two-band methods for
+  bimodal riser and jumper spectra. Risks: university group with a small
+  maintainer set; three releases in three weeks (API churn; the tuple input
+  is already deprecated); FLife amplitude-based S-N convention needs the
+  C = a / 2^m conversion at the boundary.
+- **python-ags4, ADD.** Optional reader only, beside pygef. Risks: LGPL-3.0
+  (dynamic import as an optional dependency is compatible with this MIT
+  repository; do not vendor); depends on pandas; CPT groups (SCPG, SCPT)
+  need mapping to the `geotechnical/cpt.py` input columns.
+
+Sources: PyPI JSON API for each package, read 23 Dec 2026; FLife source
+docstrings (method references); pilot output from
+`scripts/oss_pilots/flife_pilot.py`.
