@@ -6,7 +6,7 @@ Issue: #5855. Work package AIC-12 of `PROGRAM.md`. Checked 22 Dec 2026, revised 
 
 An AI campus costs about USD 37,900 per kW of IT load all-in in the Epoch model, and the IT equipment is most of it [S6]. The other benchmarks use different power bases, so they are reported separately. Epoch's hub gives USD 44 billion per GW of server power and about USD 30 billion per GW of facility power [S7]. Bernstein's USD 35 billion per GW and NVIDIA's USD 50 to 60 billion per GW [S5] do not state whether the GW is IT or facility power. If Bernstein's GW is facility power at Epoch's illustrative 1.3 facility-to-IT ratio [S7], its figure is USD 45,500 per kW of IT, not 35,000 (*computed*: 35,000 × 1.3).
 
-The facility costs USD 11,400 to 17,600 per kW of IT [S6, S8]. That covers the building, power chain and cooling, and it is 30 % of up-front capital in the Epoch model (computed). Mechanical and electrical plant together are close to one third of capex [S5]. Thermal management alone is about 4 % [S5], and the cooling inside a liquid-cooled rack is about 1 % of the rack price (computed from [S3]).
+The facility costs about USD 11,400 per kW of IT in the Epoch model [S6]. Cushman & Wakefield's average for the United States and Canada is USD 17.6 million per MW, or USD 17,600 per kW, excluding chips and GPUs, but the release does not say whether the MW is IT or facility power [S28]. That covers the building, power chain and cooling, and it is 30 % of up-front capital in the Epoch model (computed). Mechanical and electrical plant together are close to one third of capex [S5]. Thermal management alone is about 4 % [S5], and the cooling inside a liquid-cooled rack is about 1 % of the rack price (computed from [S3]).
 
 Spread over the asset lives, the levelized cost of compute is about USD 1.6 per GPU-hour available. Per GPU-hour used at 71 % utilisation, it is about USD 2.3. These are computed from the Epoch total cost of ownership of USD 8.5 million per MW-year [S6] and 600 GB200 GPUs per MW [S4]. Energy is about 7 % of that cost on either basis (*computed*: USD 0.158 of 2.28 per GPU-hour used, or 0.113 of 1.62 per GPU-hour available) [S6]. Servers, recovered over a five-year life, are 59 % of it [S6].
 
@@ -20,7 +20,7 @@ Tables with full inputs are in `aic-12-economics-analogy-matrix.records.yaml`.
 
 - Money is USD, nominal, in the dollar year each source states. Where a source states none, its publication year is used. The NREL wind values [S17] are 2023 USD. There is no currency conversion and no escalation between years.
 - Each benchmark keeps its source's geographic scope.
-- "Per kW" means per kW of IT load unless stated. Epoch states its campus as 1 GW of IT capacity [S6]. Epoch's hub reports per GW of server power and per GW of facility power [S7]. Bernstein's and NVIDIA's per-GW basis is not stated in the article [S5].
+- "Per kW" means per kW of IT load unless stated. Epoch states its campus as 1 GW of IT capacity [S6]. Epoch's hub reports per GW of server power and per GW of facility power [S7]. Bernstein's and NVIDIA's per-GW basis is not stated in the article [S5]. Cushman & Wakefield's per-MW basis is not stated in its release or landing page [S28, S8]; the full guide was not read.
 - LCOC is given per GPU-hour *available* (all installed hours) or per GPU-hour *used* (at 71 % utilisation). Every share of LCOC uses the same denominator for the part and the whole.
 - A value marked *computed* is arithmetic on cited inputs, and the inputs are shown. A value marked *claim* is a vendor or analyst statement that has not been checked against an independent source.
 - Sources with `status: located_not_read` in the sources file were seen only as search results. Their values are flagged where used.
@@ -49,7 +49,9 @@ Tables with full inputs are in `aic-12-economics-analogy-matrix.records.yaml`.
 
 ### L3 row and pod, L4 hall and building
 
-- Cushman & Wakefield gives an average greenfield development cost of USD 17.6 million per MW for the most modern facilities in the United States. This is 21 % higher than in its previous guide [S8]. The guide covers the United States and Canada [S25], and trade press reports USD 8.9 to 23.3 million per MW for the two countries combined, excluding the chips and GPUs [S27] (located, not read). None of these figures is an air-cooled-only sample.
+- Cushman & Wakefield gives an all-in greenfield development cost averaging USD 17.6 million per MW across the United States and Canada for the most modern facilities, excluding chips and GPUs [S28]. That is USD 17,600 per kW (*computed*: 17.6 × 10⁶ / 1,000). The release does not define the MW (IT or facility power), so the per-kW basis is not established.
+- Separately, construction cost per MW rose by an average of 21 % across the guide's markets since the previous edition (fourth quarter of 2024) [S28, S8]. The release does not give this as the growth of the 17.6 average.
+- Trade press reports a range of USD 8.9 to 23.3 million per MW for the two countries combined [S27] (located, not read; the second reader confirmed the excerpt). None of these figures is an air-cooled-only sample.
 - In APAC, the 2026 range is USD 7.9 to 19.2 million per MW, all cooling types [S24] (located, not read).
 - The Epoch facility cost is USD 11,433 million per GW of IT, or USD 11,400 per kW [S6].
 - Wing VC applies a North American wholesale colocation benchmark of USD 196 per kW-month (second half of 2025) to a GB300 rack [S3]. That is USD 2,352 per kW-year (*computed*: 196 × 12). It is a market benchmark; no GB300-specific colocation quote is established.
@@ -63,7 +65,7 @@ Tables with full inputs are in `aic-12-economics-analogy-matrix.records.yaml`.
 - Annual operating cost for the Epoch campus is USD 907 million [S6]. Energy is USD 594 million of it (65 %, *computed*), then taxes 143, maintenance 120, labour 40 and water 6.
 - The energy line can be checked. 1 GW × PUE 1.14 × 8,760 h × 71 % utilisation × USD 0.0834 per kWh gives USD 591 million (*computed* from the Epoch inputs [S6]).
 - Bernstein's USD 1.3 billion per year at USD 0.15 per kWh [S5] corresponds to 8.7 TWh per year (*computed*: 1.3 billion / 0.15). That is about 1 GW running continuously.
-- The United States average industrial electricity price was 9.16 cents per kWh in October 2026, and the commercial price was 14.06 cents [S11].
+- The average United States industrial electricity price was 9.16 cents per kWh in October 2026, and the commercial price was 14.06 cents [S11].
 
 ### L7 levelized cost of compute
 
@@ -97,7 +99,7 @@ A cooling cost does not mean the same thing in each row. In-rack cooling is a sm
 
 | Option | Level | TRL (assessed) | Evidence for the TRL | Economic position |
 |---|---|---|---|---|
-| Land hall, air cooled | L4 | 9 | Industry standard. The 2024 surveyed average PUE was about 1.56 [S10] (located, not read) | All-type facility benchmarks, not air-only samples: United States and Canada USD 8,900 to 23,300 per kW [S27] (located), APAC 7,900 to 19,200 [S24] (located), United States average 17,600 [S8] |
+| Land hall, air cooled | L4 | 9 | Industry standard. The 2024 surveyed average PUE was about 1.56 [S10] (located, not read) | All-type facility benchmarks, not air-only samples, in USD thousand per MW of an unstated basis (equal to USD per kW if the MW is IT): United States and Canada 8,900 to 23,300 [S27] (located), APAC 7,900 to 19,200 [S24] (located), United States and Canada average 17,600, excluding chips and GPUs [S28] |
 | Land hall, direct liquid cooling | L2 to L4 | 9 | GB200 and GB300 NVL72 racks ship liquid cooled at 120 to 140 kW [S3, S4]. GPU-cloud PUE about 1.25 [S9] | In-rack cooling ~1 % of rack [S3] |
 | Land, seawater or lake cooling | L5 | 9 (assessed) | Operating sites are covered in AIC-07 | Saves chiller energy; energy is 7 % of LCOC [S6] |
 | Underwater pod | L6 | 7 | Natick Phase 2: 864 servers, 117 ft deep, two years; failure rate one eighth of land [S14]. Chinese commercial units in AIC-08 | No public cost per kW found |
@@ -125,13 +127,13 @@ The matrix maps each AI compute level to an engineering analogue in offshore, su
 | Immersion tank (L1, L2) | Transformer oil cooling and process vessels | Natural and forced convection in a dielectric liquid | Fluid cost and the PFAS exit (AIC-03) | `thermal.lumped_network` | HT-11 |
 | Campus power chain (L5) | Offshore platform power and electrical system | Load steps, islanding, BESS ride-through | Mechanical and electrical plant ~1/3 of capex [S5]; equipment lead time sets schedule | `power.datacenter`, `power.microgrid` | none |
 | Gigawatt campus (L5, L7) | LNG train | Process plant on a utility-scale energy supply | Liquefaction USD 500 to 2,114 per t/yr; conversions cheapest, Prelude dearest [S16] | `economics.lng_terminal_cost`, `power.datacenter.campus_cost` | none |
-| Gigawatt campus (L5, L7) | Nuclear plant | GW-scale grid connection | Vogtle 3 and 4 about USD 15,200 per kW (*computed*: USD 34 billion / 2,234 MW [S18], located; a 2023 estimate made while construction continued) against an AI facility of USD 11,400 to 17,600 per kW [S6, S8] | `power.datacenter.campus_economics` | none |
+| Gigawatt campus (L5, L7) | Nuclear plant | GW-scale grid connection | Vogtle 3 and 4 about USD 15,200 per kW (*computed*: USD 34 billion / 2,234 MW [S18], located; a 2023 estimate made while construction continued) against an AI facility of USD 11,400 per kW of IT [S6] or USD 17,600 per kW if Cushman & Wakefield's MW is IT power, which is not stated [S28] | `power.datacenter.campus_economics` | none |
 | Gigawatt campus (L5, L7) | Offshore wind farm | Grid export, cable and substation | Fixed-bottom USD 5,411 per kW, floating USD 7,349 per kW, 2023 USD (NREL 2024 edition [S17]) | `wind_energy.costing`, `floating_wind.economics` | none |
 | Campus with 5-year IT on a 14-year facility (L7) | FPSO: long-life hull with topsides and wells renewed | Life-extension and refit of a fixed asset | The IT is bought about three times in a facility life [S6] (computed: 14 / 5) | `field_development.economics`, `field_development.capex_estimator`, `power.datacenter.campus_economics` | none |
 | Underwater pod (L6) | Subsea pressure vessel and manifold | External pressure, cathodic protection, heat loss to seawater | Retrieval cost set by vessel day rates | `thermal.natick`, `cathodic_protection`, `subsea`, `weather_window` | HT-14 |
 | Seawater intake pipe (L5, L6) | Riser or OTEC cold-water pipe | VIV, collapse, installation | Pipe is a large share of SWAC capex (AIC-07) | `viv_screening`, `riser`, `installation` | none |
 | Floating data centre (L6) | FPSO, FLNG, accommodation barge | Motions and IT shock limits, moorings, fire | FLNG conversions USD 500 to 640 per t/yr; the average for proposed United States Gulf Coast projects is USD 1,054 [S16] | `hydrodynamics`, `naval_architecture`, `dynmoor_mooring`, `technical_safety.fire_heat_load` | none |
-| Orbital cluster (L6, L7) | Spacecraft thermal and power | Radiator view factors, Stefan-Boltzmann rejection, radiation | Launch USD per kg learning curve [S12] | none: digitalmodel has no radiation model. Radiator rejection Q = ε σ A F (T⁴ − T_sink⁴) must be calculated outside the repo; `thermal.lumped_network.node_temperature` accepts only an externally supplied resistance | none |
+| Orbital cluster (L6, L7) | Spacecraft thermal and power | Radiator view factors, Stefan-Boltzmann rejection, radiation | Launch USD per kg learning curve [S12] | none for orbital radiators: no standalone radiator calculation was found. `ansys.thermal_analysis.generate_radiation_bcs` writes radiation boundary conditions for an external APDL solver, and `thermal.lumped_network.node_temperature` takes an externally supplied resistance. For one idealized sink, Q = ε σ A F (T⁴ − T_sink⁴) with T in kelvin and σ = 5.670374419 × 10⁻⁸ W m⁻² K⁻⁴ [S29], less absorbed solar, albedo and planetary heating [S30] | none |
 | Mega-project delivery (L7) | Any megaproject | Schedule-driven by long-lead equipment | 9 in 10 megaprojects overrun cost [S19] (located) | `uncertainty`, `parametrics`, `field_development.timeline` | none |
 
 *Table 3. Analogy matrix. A module listed applies to the screening of the engineering parallel; none of them has been validated against an AI compute data set.*
@@ -139,14 +141,14 @@ The matrix maps each AI compute level to an engineering analogue in offshore, su
 ## Engineering view
 
 - Heat is cheap to remove and expensive to fail to remove. In-rack cooling is about 1 % of the rack price [S3]. One hour of a 72-GPU rack lost to a cooling trip carries about USD 117 of allocated GB200 ownership cost (*computed*: USD 1.62 per GPU-hour × 72 = 116.64), or USD 2,799 per rack-day. About 18 rack-days of lost time equal the USD 50,000 in-rack cooling content of one GB300 rack [S3] (*computed*: 50,000 / 2,799.36 = 17.86). This compares allocated cost with cooling content; lost revenue or avoided cost is not established. Ride-through is covered in AIC-04.
-- The facility, at USD 11,400 to 17,600 per kW [S6, S8], is in the same range as a nuclear plant per kW (about USD 15,200, located [S18]) and above offshore wind at USD 5,400 to 7,300 (2023 USD) [S17]. Its life is shorter.
+- The facility, at USD 11,400 per kW of IT [S6] or USD 17,600 per kW for the United States and Canada if the MW is IT power, which is not stated [S28], is in the same range as a nuclear plant per kW (about USD 15,200, located [S18]) and above offshore wind at USD 5,400 to 7,300 (2023 USD) [S17]. Its life is shorter.
 - The offshore analogues are strongest for the fluid systems: manifolds, quick disconnects, seawater intakes and subsea housings. digitalmodel already covers these at screening level.
 
 ## Economic view
 
 - Depreciation of IT equipment is the largest line: servers 59 % and network 14 % of annualized cost [S6] (*computed*). So the economics behave like short-life drilling or well capex, not like the long-life plant around them.
 - Power is a gate, not a cost. Energy is 7 % of annualized cost [S6], but a campus without power earns nothing. The campus economics module in digitalmodel models this as a delay of the power date.
-- Siting options that save energy or cooling capital, such as seawater, subsea or orbit, act on 7 % (energy) plus part of 16 % (facility) of annualized cost [S6] (*computed*). They pay only if they do not raise IT failure, refresh or utilisation costs. Natick's one-eighth failure rate [S14] is the only public evidence that they might lower them.
+- Siting options that save energy or cooling capital, such as seawater, subsea or orbit, act on 7 % (energy) plus part of 16 % (facility) of annualized cost [S6] (*computed*). Judge them on total annualized cost per useful GPU-hour, counting every added cost and any loss of output; a higher IT failure, refresh or utilisation cost does not by itself rule a site out. Example, in USD million per year from the Epoch figures [S6], with useful output and all other costs held fixed: saving 10 % of the 594 energy bill while adding 20 of IT replacement gives 8,511 − 59.4 + 20 = 8,471.6, a saving of 39.4 a year (*computed*). The same site loses money if it also cuts useful output by more than 0.46 % (*computed*: 1 − 8,471.6 / 8,511). Natick's one-eighth failure rate [S14] is the only public evidence that such sites might lower IT failure costs.
 - Mega-project base rates apply to the facility and power. The IT is a supply-chain purchase with its own lead times.
 
 ## Open questions
@@ -161,7 +163,7 @@ The matrix maps each AI compute level to an engineering analogue in offshore, su
 
 - **Check next.**
   - Read the Cushman & Wakefield full guide and the Turner & Townsend 2025-26 index for an electrical and mechanical split.
-  - Confirm the located-only values: Vogtle [S18], Flyvbjerg [S19], H100 index [S21], Uptime PUE [S10] and the United States and Canada range [S27]. The second reader confirmed NREL [S17] pages 7, 65 and 68 (2023 USD).
+  - Confirm the located-only values: Vogtle [S18], Flyvbjerg [S19], H100 index [S21], Uptime PUE [S10] and the United States and Canada range [S27]. Read the full Cushman & Wakefield guide for its MW definition [S28]. The second reader confirmed NREL [S17] pages 7, 65 and 68 (2023 USD).
   - Match the per-kW rack figures with AIC-04 and AIC-05, and the campus figures with AIC-11, in the digest pass.
 - **What would change the conclusions.**
   - An IT life of 7 years or more, accepted by auditors, would cut LCOC by about 18 % [S6] (*computed*: 7 / 8.5 = 0.82). That would raise the weight of energy and facility in the cost.

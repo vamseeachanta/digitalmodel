@@ -88,3 +88,30 @@ def test_orbital_launch_parity_states_utilisation(records):
     assert _value(records, "Terrestrial energy per installed kW over 5 years, 71 % utilisation") == round(at_71)
     assert _value(records, "Launch mass for energy parity at 200 USD/kg, full load") == round(full / 200, 2)
     assert _value(records, "Launch mass for energy parity at 200 USD/kg, 71 % utilisation") == round(at_71 / 200, 2)
+
+
+def test_cushman_average_keeps_us_and_canada_scope(records):
+    # The publisher's 3 Sep 2026 release [S28] puts the USD 17.6m/MW average
+    # across the United States and Canada, excluding chips and GPUs.
+    items = [r["item"] for r in records["economics_ladder"]]
+    assert not [i for i in items if i.startswith("US greenfield")]
+    row = [r for r in records["economics_ladder"] if r["value"] == 17.6]
+    assert len(row) == 1
+    assert "US and Canada" in row[0]["item"]
+    assert "S28" in row[0]["source"]
+    assert "MW basis not stated" in row[0]["note"]
+    assert "excluding chips and GPUs" in row[0]["note"]
+    note = NOTE.with_suffix(".md").read_text(encoding="utf-8")
+    assert "United States average" not in note
+
+
+def test_siting_saving_is_judged_on_total_cost(records):
+    # Epoch [S6] annualized cost, USD million per year: 7,608 capital + 903 opex.
+    total, energy, saved_share, added_it = 8511, 594, 0.10, 20
+    after = total - saved_share * energy + added_it
+    assert _value(records, "Siting example: annualized cost after 10 % energy saving and 20 USD million added IT cost") == round(after, 1) == 8471.6
+    assert _value(records, "Siting example: net annual saving") == round(total - after, 1) == 39.4
+    # Output loss that would cancel the saving per useful GPU-hour.
+    assert _value(records, "Siting example: output loss that cancels the saving") == round(100 * (1 - after / total), 2)
+    note = NOTE.with_suffix(".md").read_text(encoding="utf-8")
+    assert "They pay only if they do not raise" not in note

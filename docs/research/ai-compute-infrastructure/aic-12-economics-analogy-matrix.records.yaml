@@ -37,8 +37,11 @@ economics_ladder:
     42000 / 3000000, source: [S3, S4]}
 - {level: L2, item: 'Rack-equivalent split, compute / physical infrastructure', value: 3.4 / 2.5, unit: USD million, kind: claim,
   source: S5}
-- {level: L4, item: 'US greenfield development cost, modern facility average', value: 17.6, unit: USD million per MW, kind: sourced,
-  source: S8, note: all cooling types; not an air-only sample}
+- {level: L4, item: 'US and Canada greenfield development cost, modern facility average', value: 17.6, unit: USD million
+    per MW, kind: sourced, source: [S28, S8], note: 'US and Canada combined, excluding chips and GPUs; MW basis not stated
+    (IT or facility power); all cooling types, not an air-only sample'}
+- {level: L4, item: Change in construction cost per MW since the previous guide, value: 21, unit: '%', kind: sourced, source: [
+    S28, S8], note: 'average across the guide markets since the Q4 2024 edition; not stated as the growth of the 17.6 average'}
 - {level: L4, item: US and Canada development cost range, value: 8.9 to 23.3, unit: USD million per MW, kind: sourced,
   source: [S25, S27], note: 'located; US and Canada combined, all cooling types; not an air-only sample'}
 - {level: L4, item: APAC construction cost range, value: 7.9 to 19.2, unit: USD million per MW, kind: sourced, source: S24,
@@ -76,6 +79,13 @@ economics_ladder:
     / (600 x 8760), source: [S4, S6]}
 - {level: L7, item: LCOC per GPU-hour used at 71 % utilisation, value: 2.28, unit: USD per used GPU-hour, kind: computed,
   formula: 8500000 / (600 x 8760 x 0.71), source: [S4, S6]}
+- {level: L7, item: 'Siting example: annualized cost after 10 % energy saving and 20 USD million added IT cost', value: 8471.6,
+  unit: USD million per year, kind: computed, formula: 8511 - 0.10 x 594 + 20 (8511 = 7608 capital + 903 opex), source: S6,
+  note: 'illustrative; useful output and all other costs held fixed'}
+- {level: L7, item: 'Siting example: net annual saving', value: 39.4, unit: USD million per year, kind: computed, formula: 8511
+    - 8471.6, source: S6, note: saving despite higher IT cost}
+- {level: L7, item: 'Siting example: output loss that cancels the saving', value: 0.46, unit: '% of useful GPU-hours', kind: computed,
+  formula: 1 - 8471.6 / 8511, source: S6, note: cost per useful GPU-hour is equal at this loss}
 - {level: L7, item: Energy per GPU-hour used, value: 0.158, unit: USD per used GPU-hour, kind: computed, formula: 120 / 72
     x 1.14 x 0.0834 (1.9 kW per GPU), source: [S4, S6]}
 - {level: L7, item: Energy per GPU-hour available, value: 0.113, unit: USD per available GPU-hour, kind: computed, formula: 1.9
@@ -103,7 +113,7 @@ economics_ladder:
 - {level: L6, item: 'Launch mass for energy parity at 200 USD/kg, 71 % utilisation', value: 14.78, unit: kg per kW of IT,
   kind: computed, formula: 2956.67 / 200 (67.64 W/kg), source: [S6, S12]}
 siting_options:
-- {option: 'Land hall, air cooled', level: L4, trl: 9, kind: assessed, evidence: [S10, S8]}
+- {option: 'Land hall, air cooled', level: L4, trl: 9, kind: assessed, evidence: [S10, S28, S8]}
 - {option: 'Land hall, direct liquid cooling', level: L2-L4, trl: 9, kind: assessed, evidence: [S3, S4, S9]}
 - {option: 'Land, seawater or lake cooling', level: L5, trl: 9, kind: assessed, evidence: AIC-07}
 - {option: Underwater pod, level: L6, trl: 7, kind: assessed, evidence: [S14, AIC-08]}
@@ -131,8 +141,10 @@ analogy_matrix:
 - {ai_item: Seawater intake pipe, analogue: Riser or OTEC cold-water pipe, modules: [viv_screening, riser, installation]}
 - {ai_item: Floating data centre, analogue: 'FPSO, FLNG, accommodation barge', modules: [hydrodynamics, naval_architecture,
     dynmoor_mooring, technical_safety.fire_heat_load], source: S16}
-- {ai_item: Orbital cluster, analogue: Spacecraft thermal and power, modules: [], source: S12, note: 'no radiation model in
-    digitalmodel; radiator rejection Q = e x 5.67e-8 x A x F x (T^4 - Tsink^4) is computed outside the repo; thermal.lumped_network
-    takes only an externally supplied resistance'}
+- {ai_item: Orbital cluster, analogue: Spacecraft thermal and power, modules: [], source: S12, note: 'no standalone orbital
+    radiator calculation found in digitalmodel; ansys.thermal_analysis.generate_radiation_bcs writes radiation boundary conditions
+    for an external APDL solver; thermal.lumped_network.node_temperature takes an externally supplied resistance; for one idealized
+    sink Q = e x 5.670374419e-8 W/(m2 K4) x A x F x (T^4 - Tsink^4) with T in kelvin (NIST CODATA), plus absorbed external heating
+    (NASA SST-SOA)', evidence: [S29, S30]}
 - {ai_item: Mega-project delivery, analogue: Megaprojects base rates, modules: [uncertainty, parametrics, field_development.timeline],
   source: S19, note: located}

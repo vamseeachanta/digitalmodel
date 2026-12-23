@@ -119,3 +119,19 @@ sources:
     out; named in open question 1.'
   url: https://www.mckinsey.com/~/media/mckinsey/industries/advanced%20electronics/our%20insights/beyond%20compute%20infrastructure%20that%20powers%20and%20cools%20ai%20data%20centers/beyond-compute-infrastructure-that-powers-and-cools-ai-data-centers.pdf
   status: located_not_read
+- id: S28
+  citation: Cushman & Wakefield releases 2026 data center development cost guide citing 21% rise in per-MW construction
+    costs. Press release, Cushman & Wakefield investor relations, 3 Sep 2026. All-in greenfield average USD 17.6 million per
+    MW across the United States and Canada, most modern facilities, excluding chips and GPUs; 21% average rise per MW since the
+    Q4 2024 edition; MW basis not defined.
+  url: https://ir.cushmanwakefield.com/news/press-release-details/2026/Cushman--Wakefield-Releases-2026-Data-Center-Development-Cost-Guide-Citing-21-Rise-in-Per-MW-Construction-Costs/default.aspx
+  status: read
+- id: S29
+  citation: 'NIST CODATA fundamental physical constants, Stefan-Boltzmann constant 5.670374419e-8 W m-2 K-4 (exact in the
+    2019 SI). NIST.'
+  url: https://physics.nist.gov/cuu/pdf/all.pdf
+  status: cited_by_second_reader
+- id: S30
+  citation: 'State-of-the-art of small spacecraft technology: thermal control. NASA Small Spacecraft Systems Virtual Institute.'
+  url: https://www.nasa.gov/smallsat-institute/sst-soa/thermal-control/
+  status: cited_by_second_reader
