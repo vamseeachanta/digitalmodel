@@ -272,7 +272,7 @@ _BOEM_2019_070 = (
 
 
 @pytest.mark.parametrize(
-    "name, fleet_sheet_folder, title, edition, page, depth_sources, depth_note",
+    "name, fleet_sheet_folder, title, edition, page, depth_sources, depth_note, report_paths",
     [
         # Minimum: operator annual report 2025, printed p. 52. Maximum: BOEM 2019-070.
         (
@@ -284,14 +284,16 @@ _BOEM_2019_070 = (
             {"water_depth_max_m": _BOEM_2019_070},
             "Operator annual report 2025, printed p. 52 (minimum). "
             "BOEM 2019-070, section 6.3.1, printed p. 63 (maximum).",
+            # The fleet cites the minimum to the 2025 annual report, not the brochure.
+            {"water_depth_min_m": "/2026-04/Annual_Report_2025.pdf"},
         ),
         # The datasheet gives no depth bounds, so no depth source is cited.
-        ("PLV-002-REF-C", "2025-10", "PLV-002-REF-C datasheet", "2025", 2, {}, None),
+        ("PLV-002-REF-C", "2025-10", "PLV-002-REF-C datasheet", "2025", 2, {}, None, {}),
     ],
 )
 def test_operator_sheets_match_fleet_operating_limits(
     barge_sheets, pipelay_fleet, name, fleet_sheet_folder, title, edition, page,
-    depth_sources, depth_note,
+    depth_sources, depth_note, report_paths,
 ):
     barge = barge_sheets[name]
     # Select the fleet row by its own sheet's edition folder, not by operator name.
@@ -314,12 +316,18 @@ def test_operator_sheets_match_fleet_operating_limits(
     for field, url in depth_sources.items():
         assert row["field_sources"][field] == url
     assert system["water_depth_range"].get("_note") == depth_note
+    # Bounds cited only by the note must still carry the expected report in the fleet.
+    assert not set(report_paths) & set(depth_sources)
+    for field, path in report_paths.items():
+        url = row["field_sources"][field]
+        assert url.endswith(path)
+        assert url != row["source_url"]
     for bound in ("min_m", "max_m"):
         field = f"water_depth_{bound}"
         assert system["water_depth_range"][bound] == row[field]
         if row[field] is not None:
-            # Every bound the fleet records is cited, by URL or by the report note.
-            assert field in depth_sources or (depth_note and "printed p." in depth_note)
+            # Every bound the fleet records is cited, by URL or by a pinned report path.
+            assert field in depth_sources or field in report_paths
 
 
 @pytest.mark.parametrize(
