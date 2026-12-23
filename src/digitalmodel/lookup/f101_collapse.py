@@ -47,6 +47,7 @@ pass/fail flags of the first table; the capacities do not depend on it.
 from __future__ import annotations
 
 import math
+import numbers
 from types import SimpleNamespace
 from typing import Optional, Sequence
 
@@ -162,7 +163,12 @@ def combined_cell(
     alpha_fab: float = COMBINED_ALPHA_FAB,
     ovality: float = cc.MINIMUM_OVALITY,
 ) -> dict:
-    """One cell of the combined-loading table: the strategy and the Eq. 5.28 form."""
+    """One cell of the combined-loading table: the strategy and ``local_buckling_lcc``.
+
+    The invariant key calls the comparator "the Eq. 5.28 form", the label in
+    ``code_checks.dnv_os_f101``; the equation number is not checked against
+    the licensed text.
+    """
     t = D_M / D_t
     strat = _strategy(ovality)
     geometry = PipeGeometry(D_M, t, 0.0, 0.0)
@@ -391,6 +397,13 @@ def _finite(*xs) -> bool:
         return False
 
 
+def _flag(x) -> bool:
+    """True when ``x`` is a usable pass flag: a bool, NumPy bool or 0/1 integer."""
+    if isinstance(x, bool) or type(x).__name__ in ("bool_", "bool"):
+        return True
+    return isinstance(x, numbers.Integral) and int(x) in (0, 1)
+
+
 def _require(rows: list, cols: Sequence[str]) -> None:
     missing = [c for c in cols if rows and all(c not in r for r in rows)]
     if missing:
@@ -404,22 +417,28 @@ def split_disagreements(rows) -> dict:
 
     * pressure term: the strategy uses 1 (#5984), the comparator gamma_m gamma_SC
       = 1.15 x 1.14 = 1.311;
-    * moment term: the strategy uses gamma_m gamma_SC with its general gamma_SC
-      (1.15 x 1.138 = 1.3087), the comparator 1.311.
+    * moment term: the strategy uses gamma_m ``DesignFactors.gamma_sc``
+      (1.15 x 1.138 = 1.3087; ``gamma_sc`` is documented as the
+      pressure-containment factor), the comparator gamma_m ``gamma_sc_other``
+      (1.15 x 1.14 = 1.311).
 
     Each disagreement is recomputed with the comparator's pressure multiplier
     but the strategy's own moment multiplier. Where that still passes
     (<= 1), the pressure term alone does not explain the cell and the moment
-    multiplier matters too. Rows with a non-finite ``m_ratio`` or
-    ``pe_over_pc`` are counted under ``not_evaluated``.
+    multiplier matters too. Each row needs both pass flags: a row where
+    ``module_pass`` or ``reference_pass`` is absent, None, NaN or not a boolean
+    is not a disagreement and is counted under ``not_evaluated``, as is a
+    disagreement with a non-finite ``m_ratio`` or ``pe_over_pc``.
     """
     rows = list(rows)
     _require(rows, ("module_pass", "reference_pass", "m_ratio", "pe_over_pc"))
     f = DesignFactors(SAFETY_CLASS)
     k_moment = f.gamma_m * f.gamma_sc
     k_pressure = f.gamma_m * f.gamma_sc_other
-    flips = [r for r in rows if bool(r.get("module_pass")) and not bool(r.get("reference_pass"))]
-    pressure_only, moment_too, not_evaluated = 0, [], 0
+    complete = [r for r in rows if _flag(r.get("module_pass")) and _flag(r.get("reference_pass"))]
+    not_evaluated = len(rows) - len(complete)
+    flips = [r for r in complete if bool(r["module_pass"]) and not bool(r["reference_pass"])]
+    pressure_only, moment_too = 0, []
     for r in flips:
         m, q = r.get("m_ratio"), r.get("pe_over_pc")
         if not _finite(m, q):

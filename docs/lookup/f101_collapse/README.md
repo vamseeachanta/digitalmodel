@@ -17,9 +17,10 @@ two differences against the repository comparator `code_checks.dnv_os_f101.local
   With no moment, its utilisation is 0.7628 (= 1/(1.15 x 1.14)) of the system collapse check, in
   all 19,635 cells of the first table and all 500 zero-moment cells with a non-zero pressure in the
   second.
-* **Moment term.** The strategy multiplies the moment by 1.15 x 1.138 = 1.3087 (its general
-  gamma_SC). The comparator, as called here, uses 1.15 x 1.14 = 1.311, so it is 1.0018 times
-  stricter on the moment.
+* **Moment term.** The strategy multiplies the moment by gamma_m `DesignFactors.gamma_sc` =
+  1.15 x 1.138 = 1.3087. `DesignFactors.gamma_sc` documents 1.138 as the pressure-containment
+  factor; the other-limit-states factor, `gamma_sc_other`, is 1.14. The comparator, as called
+  here, uses 1.15 x 1.14 = 1.311, so it is 1.0018 times stricter on the moment.
 
 In 348 cells of the second table the strategy passes where `local_buckling_lcc` fails, by up to
 1.31 times; the worst of those cells has a comparator utilisation of 1.308. Giving the strategy's
@@ -57,12 +58,16 @@ item 20, so this table passes it in a way described below.
 | Propagation | `propagation_pressure`: 35 f_y alpha_fab (t/D)^2.5 | `run_checks` propagation, on t2 |
 | Design check | `local_buckling_lcc` (external overpressure; the module calls it the Eq. 5.28 form) | collapse p_e <= p_c / (gamma_m gamma_SC); combined loading |
 
-Table 1: Code under test. Clause and equation numbers are those the modules record for
-DNV-OS-F101 (October 2013), the edition the strategy's factors were checked against. Both modules
-say the numbers are not yet checked against the licensed text. Not established from the official
-October 2013 text: the number and full form of Eq. 5.28, the ovality floor, the factor tables and the
-D/t limits. Evidence missing: the licensed standard. The invariant name "Eq. 5.28 form" is the name
-in code; the text below calls it the comparator, `local_buckling_lcc`.
+Table 1: Code under test. The comparator module, `code_checks/dnv_os_f101.py`, labels
+`local_buckling_lcc` as DNV-OS-F101 (October 2013) Sec. 5 D605, Eq. 5.28 (module docstring and
+the comments above the function), and states there that its clause and equation numbers await
+verification against the licensed 2013 text. The strategy records only the edition its factors were
+checked against, October 2013 (#1588); it gives no clause or equation number for its combined check
+and no such disclaimer. The label "Eq. 5.28 form" in the invariant key is this lookup's choice,
+taken from the comparator's comment, and is kept so that the key matches the earlier reports and
+`summary.json`. The number and full form of Eq. 5.28, the ovality floor, the factor tables and the
+D/t limits are not established from the October 2013 text: that text was not available for this
+work, so none of these was checked against it.
 
 To put both on one grid, each cell does three things:
 
@@ -125,6 +130,9 @@ pressure term fixed and the strategy's own moment multiplier kept, 345 fail and 
 Table 3a: The three disagreements that the pressure factor alone does not clear. All three are on
 refined nodes; on the base grid all 14 disagreements are cleared by the pressure factor. The split
 is `fc.split_disagreements(table)` and is in `summary.json` under `combined_disagreement_split`.
+A row that lacks either pass flag, or carries one that is not a boolean, is not counted as a
+disagreement; it is counted under `not_evaluated`. Both published grids have both flags on every
+row (`not_evaluated` 0).
 
 ## Hand checks
 

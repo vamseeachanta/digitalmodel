@@ -194,6 +194,34 @@ def test_split_disagreements_unusual_inputs():
     assert fc.split_disagreements([])["cells"] == 0
 
 
+def test_split_disagreements_needs_both_flags_on_every_row():
+    # Second-reader repro: zero moment and pressure give utilisation 0 in both
+    # checks, so a row without reference_pass is not a disagreement.
+    good = dict(module_pass=True, reference_pass=True, m_ratio=0, pe_over_pc=0)
+    incomplete = dict(module_pass=True, m_ratio=0, pe_over_pc=0)
+    s = fc.split_disagreements([good, incomplete])
+    assert (s["cells"], s["moment_factor_also_needed"], s["not_evaluated"]) == (0, 0, 1)
+    flip = dict(module_pass=True, reference_pass=False, m_ratio=0, pe_over_pc=0.8)
+    bad = [dict(flip, reference_pass=None), dict(flip, reference_pass=float("nan")),
+           dict(flip, module_pass="True"), dict(flip, reference_pass=0.0),
+           dict(flip, module_pass=2), {k: v for k, v in flip.items() if k != "module_pass"}]
+    s = fc.split_disagreements([flip, good] + bad)
+    assert (s["cells"], s["pressure_factor_explains"], s["not_evaluated"]) == (1, 1, 6)
+
+
+def test_split_disagreements_accepts_numpy_and_integer_flags():
+    np = pytest.importorskip("numpy")
+    rows = [dict(module_pass=np.bool_(True), reference_pass=np.int32(0),
+                 m_ratio=np.int32(0), pe_over_pc=np.float32(0.8)),
+            dict(module_pass=1, reference_pass=np.int64(0), m_ratio=0.0, pe_over_pc=0.5)]
+    s = fc.split_disagreements(rows)
+    # 1.311 x 0.8 = 1.0488 > 1; 1.311 x 0.5 = 0.6555 <= 1.
+    assert (s["cells"], s["pressure_factor_explains"], s["moment_factor_also_needed"],
+            s["not_evaluated"]) == (2, 1, 1, 0)
+    with pytest.raises(KeyError, match="reference_pass"):
+        fc.split_disagreements([{"module_pass": True, "m_ratio": 0, "pe_over_pc": 0}])
+
+
 def test_cubic_root_and_strategy_precision_are_reported_separately():
     rows = [fc.collapse_cell(*cell) for cell, _ in HAND]
     for (cell, _), r in zip(HAND, rows):

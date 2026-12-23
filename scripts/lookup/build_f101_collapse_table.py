@@ -155,6 +155,9 @@ def main(argv=None):
     col, comb = tables["collapse"], tables["combined"]
     ratios = [r["combined_util_no_moment"] / r["collapse_util"] for r in col["table"]]
     flips = [r for r in comb["table"] if r["module_pass"] and not r["reference_pass"]]
+    hand_rows = [
+        dict(c, **{k: fc.collapse_cell(**c)[k] for k in HAND_KEYS}) for c in HAND_CELLS
+    ]
     summary = {
         "fixed": {k: v for k, v in col["table"].meta.items()
                   if k not in ("cells", "function_calls", "build_seconds")},
@@ -176,14 +179,10 @@ def main(argv=None):
         },
         "solver_agreement": {
             "refined_grid": fc.solver_agreement(col["table"]),
-            "hand_cells_rel": [
-                abs(r["p_c_st_mpa"] / r["p_c_mpa"] - 1.0)
-                for r in (fc.collapse_cell(**c) for c in HAND_CELLS)
-            ],
+            # Derived from the stored hand rows below, so the two always agree.
+            "hand_cells_rel": [abs(r["p_c_st_mpa"] / r["p_c_mpa"] - 1.0) for r in hand_rows],
         },
-        "hand_cells": [
-            dict(c, **{k: fc.collapse_cell(**c)[k] for k in HAND_KEYS}) for c in HAND_CELLS
-        ],
+        "hand_cells": hand_rows,
         "hand_combined": dict(HAND_COMBINED, **fc.combined_cell(**HAND_COMBINED)),
         "slices": {
             "p_c_mpa_X65_seamless_by_D_t_and_ovality": _slice(
