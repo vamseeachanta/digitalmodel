@@ -368,7 +368,11 @@ def _reduced_smts(smts_psi: float, temperature_c, smts_derating_psi) -> float:
 
 def _capacity(t: float, f_u: float, D: float, dt: float, Q: float) -> float:
     """DNV-RP-F101 single-defect capacity for relative depth ``dt`` and ``Q``."""
-    dt = min(dt, 0.999)  # guard full-penetration singularity
+    # #6035: a through-wall defect (d/t >= 1) has no burst capacity.  With
+    # Q > 1 the form has no singularity at d/t = 1 (numerator 0, denominator
+    # 1 - 1/Q > 0); the old 0.999 clamp returned a small positive capacity.
+    if dt >= 1.0 or dt >= Q:
+        return 0.0
     return _intact_pressure(t, f_u, D) * (1.0 - dt) / (1.0 - dt / Q)
 
 

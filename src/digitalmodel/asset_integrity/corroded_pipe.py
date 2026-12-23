@@ -118,8 +118,13 @@ def folias_modified(z: float) -> float:
 
 
 def _failure_pressure(flow: float, t: float, D: float, ar: float, M: float) -> float:
-    """Common B31G failure-pressure form (guards full-penetration A/A0 -> 1)."""
-    ar = min(ar, 0.999)
+    """Common B31G failure-pressure form; 0 for a through-wall loss (A/A0 >= 1).
+
+    #6035: with M > 1 the form is 0 at A/A0 = 1 (denominator 1 - 1/M > 0); the
+    old 0.999 clamp returned a small positive pressure for a hole.
+    """
+    if ar >= 1.0 or ar >= M:
+        return 0.0
     return (2.0 * flow * t / D) * (1.0 - ar) / (1.0 - ar / M)
 
 
