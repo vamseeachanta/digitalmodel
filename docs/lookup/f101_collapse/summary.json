@@ -1,0 +1,597 @@
+{
+ "fixed": {
+  "refine_passes": 2,
+  "refine_capped": true,
+  "max_cells": 20000,
+  "functions": [
+   "digitalmodel.code_checks.dnv_os_f101",
+   "digitalmodel.structural.analysis.wall_thickness_codes.dnv_st_f101.DnvStF101Strategy"
+  ],
+  "D_m": 0.3239,
+  "E_mpa": 207000.0,
+  "nu": 0.3,
+  "safety_class": "medium",
+  "strategy_edition": 2013,
+  "fabrication_tolerance": 0.0,
+  "corrosion_allowance": 0.0,
+  "p_e_design_mpa": 10.0
+ },
+ "combined_fixed": {
+  "smys_mpa": 450.0,
+  "alpha_fab": 1.0,
+  "ovality": 0.005,
+  "effective_tension": 0.0,
+  "internal_pressure": 0.0
+ },
+ "collapse": {
+  "base_grid": {
+   "axes": {
+    "D_t": 12,
+    "ovality": 7,
+    "smys_mpa": 4,
+    "alpha_fab": 3
+   },
+   "cells": 1008,
+   "build_seconds": 0.05049769999459386,
+   "violations": {
+    "no NaN": 0,
+    "propagation below collapse": 0,
+    "propagation below collapse (strategy)": 0,
+    "collapse not above elastic": 0,
+    "collapse not above plastic": 0,
+    "collapse agrees between modules": 0,
+    "propagation agrees between modules": 0,
+    "combined check with no moment not below collapse check": 1008,
+    "p_c_mpa non-increasing in D/t": 0,
+    "p_c_mpa non-increasing in ovality": 0,
+    "p_c_mpa non-decreasing in SMYS": 0,
+    "p_c_mpa non-decreasing in alpha_fab": 0,
+    "p_c_st_mpa non-increasing in D/t": 0,
+    "p_c_st_mpa non-increasing in ovality": 0,
+    "p_c_st_mpa non-decreasing in SMYS": 0,
+    "p_c_st_mpa non-decreasing in alpha_fab": 0,
+    "p_pr_mpa non-increasing in D/t": 0,
+    "p_pr_mpa non-decreasing in SMYS": 0,
+    "p_pr_mpa non-decreasing in alpha_fab": 0,
+    "p_pr_st_mpa non-increasing in D/t": 0,
+    "p_pr_st_mpa non-decreasing in SMYS": 0,
+    "p_pr_st_mpa non-decreasing in alpha_fab": 0
+   },
+   "violating_cells": 1008
+  },
+  "refined_grid": {
+   "axes": {
+    "D_t": 33,
+    "ovality": 17,
+    "smys_mpa": 7,
+    "alpha_fab": 5
+   },
+   "axis_ranges": {
+    "D_t": [
+     10.0,
+     60.0
+    ],
+    "ovality": [
+     0.0,
+     0.03
+    ],
+    "smys_mpa": [
+     245.0,
+     555.0
+    ],
+    "alpha_fab": [
+     0.85,
+     1.0
+    ]
+   },
+   "cells": 19635,
+   "refine_passes": 2,
+   "refine_capped": true,
+   "build_seconds": 1.4253219999955036,
+   "file_bytes": {
+    "csv": 5752230,
+    "meta": 1946,
+    "parquet": 1354200
+   },
+   "violations": {
+    "no NaN": 0,
+    "propagation below collapse": 0,
+    "propagation below collapse (strategy)": 0,
+    "collapse not above elastic": 0,
+    "collapse not above plastic": 0,
+    "collapse agrees between modules": 0,
+    "propagation agrees between modules": 0,
+    "combined check with no moment not below collapse check": 19635,
+    "p_c_mpa non-increasing in D/t": 0,
+    "p_c_mpa non-increasing in ovality": 0,
+    "p_c_mpa non-decreasing in SMYS": 0,
+    "p_c_mpa non-decreasing in alpha_fab": 0,
+    "p_c_st_mpa non-increasing in D/t": 0,
+    "p_c_st_mpa non-increasing in ovality": 0,
+    "p_c_st_mpa non-decreasing in SMYS": 0,
+    "p_c_st_mpa non-decreasing in alpha_fab": 0,
+    "p_pr_mpa non-increasing in D/t": 0,
+    "p_pr_mpa non-decreasing in SMYS": 0,
+    "p_pr_mpa non-decreasing in alpha_fab": 0,
+    "p_pr_st_mpa non-increasing in D/t": 0,
+    "p_pr_st_mpa non-decreasing in SMYS": 0,
+    "p_pr_st_mpa non-decreasing in alpha_fab": 0
+   },
+   "violating_cells": 19635,
+   "regions": {
+    "combined check with no moment not below collapse check": {
+     "count": 19635,
+     "cells": 19635,
+     "D_t": [
+      10.0,
+      60.0
+     ],
+     "ovality": [
+      0.0,
+      0.03
+     ],
+     "smys_mpa": [
+      245.0,
+      555.0
+     ],
+     "alpha_fab": [
+      0.85,
+      1.0
+     ]
+    }
+   }
+  }
+ },
+ "combined": {
+  "base_grid": {
+   "axes": {
+    "D_t": 7,
+    "p_e_mpa": 7,
+    "m_ratio": 6
+   },
+   "cells": 294,
+   "build_seconds": 0.01040830003330484,
+   "violations": {
+    "no NaN": 0,
+    "module passes only where the Eq. 5.28 form passes": 14,
+    "combined check with no moment not below collapse check": 42,
+    "module_util non-decreasing in D/t": 0,
+    "module_util non-decreasing in p_e": 0,
+    "module_util non-decreasing in moment": 0,
+    "reference_util non-decreasing in D/t": 0,
+    "reference_util non-decreasing in p_e": 0,
+    "reference_util non-decreasing in moment": 0
+   },
+   "violating_cells": 53
+  },
+  "refined_grid": {
+   "axes": {
+    "D_t": 25,
+    "p_e_mpa": 21,
+    "m_ratio": 11
+   },
+   "axis_ranges": {
+    "D_t": [
+     15.0,
+     45.0
+    ],
+    "p_e_mpa": [
+     0.0,
+     30.0
+    ],
+    "m_ratio": [
+     0.0,
+     1.0
+    ]
+   },
+   "cells": 5775,
+   "refine_passes": 2,
+   "refine_capped": true,
+   "build_seconds": 0.275412300019525,
+   "file_bytes": {
+    "csv": 801423,
+    "meta": 1495,
+    "parquet": 156981
+   },
+   "violations": {
+    "no NaN": 0,
+    "module passes only where the Eq. 5.28 form passes": 348,
+    "combined check with no moment not below collapse check": 500,
+    "module_util non-decreasing in D/t": 0,
+    "module_util non-decreasing in p_e": 0,
+    "module_util non-decreasing in moment": 0,
+    "reference_util non-decreasing in D/t": 0,
+    "reference_util non-decreasing in p_e": 0,
+    "reference_util non-decreasing in moment": 0
+   },
+   "violating_cells": 806,
+   "regions": {
+    "module passes only where the Eq. 5.28 form passes": {
+     "count": 348,
+     "cells": 348,
+     "D_t": [
+      15.0,
+      45.0
+     ],
+     "p_e_mpa": [
+      2.5,
+      30.0
+     ],
+     "m_ratio": [
+      0.0,
+      0.7
+     ]
+    },
+    "combined check with no moment not below collapse check": {
+     "count": 500,
+     "cells": 500,
+     "D_t": [
+      15.0,
+      45.0
+     ],
+     "p_e_mpa": [
+      1.25,
+      30.0
+     ],
+     "m_ratio": [
+      0.0,
+      0.0
+     ]
+    }
+   }
+  }
+ },
+ "total_cells": 25410,
+ "combined_over_collapse_util_no_moment": [
+  0.7627765064836003,
+  0.7627765064836006
+ ],
+ "combined_module_pass_reference_fail": {
+  "cells": 348,
+  "max_reference_util": 1.3078738088931088,
+  "max_reference_over_module": 1.311
+ },
+ "hand_cells": [
+  {
+   "D_t": 20.0,
+   "ovality": 0.005,
+   "smys_mpa": 450.0,
+   "alpha_fab": 1.0,
+   "p_el_mpa": 56.86813186813188,
+   "p_p_mpa": 43.2,
+   "f_0_used": 0.005,
+   "p_c_mpa": 37.35988733377348,
+   "p_c_st_mpa": 37.3598871588707,
+   "p_pr_mpa": 8.452336954949205,
+   "p_c_design_mpa": 28.497244209664913,
+   "p_pr_design_mpa": 6.447244054118388,
+   "collapse_util": 0.35091112412225717,
+   "propagation_util": 1.5510503272498537,
+   "combined_util_no_moment": 0.2676667613442084
+  },
+  {
+   "D_t": 30.0,
+   "ovality": 0.01,
+   "smys_mpa": 360.0,
+   "alpha_fab": 0.93,
+   "p_el_mpa": 16.84981684981685,
+   "p_p_mpa": 21.427199999999996,
+   "f_0_used": 0.01,
+   "p_c_mpa": 12.43005749114361,
+   "p_c_st_mpa": 12.430057671917227,
+   "p_pr_mpa": 2.282031263589524,
+   "p_c_design_mpa": 9.481355966374698,
+   "p_pr_design_mpa": 1.7406798349271735,
+   "collapse_util": 1.0547014620550745,
+   "propagation_util": 5.744881855552936,
+   "combined_util_no_moment": 0.8045014966095155
+  },
+  {
+   "D_t": 45.0,
+   "ovality": 0.02,
+   "smys_mpa": 450.0,
+   "alpha_fab": 0.85,
+   "p_el_mpa": 4.99253832587166,
+   "p_p_mpa": 16.32,
+   "f_0_used": 0.02,
+   "p_c_mpa": 3.8651374578906736,
+   "p_c_st_mpa": 3.865137580226744,
+   "p_pr_mpa": 0.946105206479911,
+   "p_c_design_mpa": 2.948236140523832,
+   "p_pr_design_mpa": 0.721666824164692,
+   "collapse_util": 3.391858563345348,
+   "propagation_util": 13.856809908886563,
+   "combined_util_no_moment": 2.5872300254350487
+  },
+  {
+   "D_t": 12.0,
+   "ovality": 0.03,
+   "smys_mpa": 555.0,
+   "alpha_fab": 1.0,
+   "p_el_mpa": 263.2783882783882,
+   "p_p_mpa": 88.79999999999998,
+   "f_0_used": 0.03,
+   "p_c_mpa": 69.68440277347315,
+   "p_c_st_mpa": 69.68440297544002,
+   "p_pr_mpa": 37.383429930028264,
+   "p_c_design_mpa": 53.15362545800156,
+   "p_pr_design_mpa": 28.515202082401434,
+   "collapse_util": 0.18813392151211458,
+   "propagation_util": 0.35069013262128146,
+   "combined_util_no_moment": 0.14350413540207066
+  },
+  {
+   "D_t": 60.0,
+   "ovality": 0.0025,
+   "smys_mpa": 245.0,
+   "alpha_fab": 0.93,
+   "p_el_mpa": 2.1062271062271063,
+   "p_p_mpa": 7.2912,
+   "f_0_used": 0.005,
+   "p_c_mpa": 1.9267193063145975,
+   "p_c_st_mpa": 1.9267194109521946,
+   "p_pr_mpa": 0.2745428794681564,
+   "p_c_design_mpa": 1.4696563012602555,
+   "p_pr_design_mpa": 0.20941485848066857,
+   "collapse_util": 6.804311995549455,
+   "propagation_util": 47.75210351620354,
+   "combined_util_no_moment": 5.190169332989669
+  }
+ ],
+ "hand_combined": {
+  "D_t": 30.0,
+  "p_e_mpa": 10.0,
+  "m_ratio": 0.4,
+  "module_util": 0.8463797320572732,
+  "reference_util": 1.017463831732513,
+  "reference_uf": 1.0352326488838077,
+  "p_c_mpa": 15.035854274536664,
+  "pe_over_pc": 0.6650769432459237,
+  "collapse_util": 0.8719158725954058,
+  "module_pass": true,
+  "reference_pass": false
+ },
+ "slices": {
+  "p_c_mpa_X65_seamless_by_D_t_and_ovality": [
+   {
+    "D_t": 10.0,
+    "0": 83.7929,
+    "0.0025": 83.7929,
+    "0.005": 83.7929,
+    "0.01": 81.3,
+    "0.015": 78.9151,
+    "0.02": 76.6323,
+    "0.03": 72.3527
+   },
+   {
+    "D_t": 12.0,
+    "0": 69.1304,
+    "0.0025": 69.1304,
+    "0.005": 69.1304,
+    "0.01": 66.453,
+    "0.015": 63.948,
+    "0.02": 61.5992,
+    "0.03": 57.3148
+   },
+   {
+    "D_t": 15.0,
+    "0": 54.1046,
+    "0.0025": 54.1046,
+    "0.005": 54.1046,
+    "0.01": 51.0639,
+    "0.015": 48.3731,
+    "0.02": 45.9629,
+    "0.03": 41.8006
+   },
+   {
+    "D_t": 18.0,
+    "0": 43.3801,
+    "0.0025": 43.3801,
+    "0.005": 43.3801,
+    "0.01": 39.9544,
+    "0.015": 37.1882,
+    "0.02": 34.8579,
+    "0.03": 31.0718
+   },
+   {
+    "D_t": 20.0,
+    "0": 37.3599,
+    "0.0025": 37.3599,
+    "0.005": 37.3599,
+    "0.01": 33.8322,
+    "0.015": 31.1758,
+    "0.02": 29.0204,
+    "0.03": 25.6296
+   },
+   {
+    "D_t": 25.0,
+    "0": 24.1477,
+    "0.0025": 24.1477,
+    "0.005": 24.1477,
+    "0.01": 21.6283,
+    "0.015": 19.8023,
+    "0.02": 18.3509,
+    "0.03": 16.1105
+   },
+   {
+    "D_t": 30.0,
+    "0": 15.0359,
+    "0.0025": 15.0359,
+    "0.005": 15.0359,
+    "0.01": 13.7308,
+    "0.015": 12.6993,
+    "0.02": 11.8451,
+    "0.03": 10.4852
+   },
+   {
+    "D_t": 35.0,
+    "0": 9.7429,
+    "0.0025": 9.7429,
+    "0.005": 9.7429,
+    "0.01": 9.0403,
+    "0.015": 8.4507,
+    "0.02": 7.9444,
+    "0.03": 7.1111
+   },
+   {
+    "D_t": 40.0,
+    "0": 6.627,
+    "0.0025": 6.627,
+    "0.005": 6.627,
+    "0.01": 6.2163,
+    "0.015": 5.8596,
+    "0.02": 5.5455,
+    "0.03": 5.0151
+   },
+   {
+    "D_t": 45.0,
+    "0": 4.7,
+    "0.0025": 4.7,
+    "0.005": 4.7,
+    "0.01": 4.4432,
+    "0.015": 4.2152,
+    "0.02": 4.011,
+    "0.03": 3.6595
+   },
+   {
+    "D_t": 50.0,
+    "0": 3.4503,
+    "0.0025": 3.4503,
+    "0.005": 3.4503,
+    "0.01": 3.2811,
+    "0.015": 3.1286,
+    "0.02": 2.9903,
+    "0.03": 2.7486
+   },
+   {
+    "D_t": 60.0,
+    "0": 2.016,
+    "0.0025": 2.016,
+    "0.005": 2.016,
+    "0.01": 1.9334,
+    "0.015": 1.8576,
+    "0.02": 1.7876,
+    "0.03": 1.6626
+   }
+  ],
+  "p_pr_mpa_seamless_by_D_t_and_smys": [
+   {
+    "D_t": 10.0,
+    "245": 26.0319,
+    "360": 38.2509,
+    "450": 47.8136,
+    "555": 58.9702
+   },
+   {
+    "D_t": 12.0,
+    "245": 16.5026,
+    "360": 24.2487,
+    "450": 30.3109,
+    "555": 37.3834
+   },
+   {
+    "D_t": 15.0,
+    "245": 9.4466,
+    "360": 13.8808,
+    "450": 17.351,
+    "555": 21.3995
+   },
+   {
+    "D_t": 18.0,
+    "245": 5.9886,
+    "360": 8.7996,
+    "450": 10.9994,
+    "555": 13.566
+   },
+   {
+    "D_t": 20.0,
+    "245": 4.6018,
+    "360": 6.7619,
+    "450": 8.4523,
+    "555": 10.4245
+   },
+   {
+    "D_t": 25.0,
+    "245": 2.6342,
+    "360": 3.8707,
+    "450": 4.8384,
+    "555": 5.9674
+   },
+   {
+    "D_t": 30.0,
+    "245": 1.6699,
+    "360": 2.4538,
+    "450": 3.0672,
+    "555": 3.7829
+   },
+   {
+    "D_t": 35.0,
+    "245": 1.1359,
+    "360": 1.6691,
+    "450": 2.0863,
+    "555": 2.5731
+   },
+   {
+    "D_t": 40.0,
+    "245": 0.8135,
+    "360": 1.1953,
+    "450": 1.4942,
+    "555": 1.8428
+   },
+   {
+    "D_t": 45.0,
+    "245": 0.606,
+    "360": 0.8905,
+    "450": 1.1131,
+    "555": 1.3728
+   },
+   {
+    "D_t": 50.0,
+    "245": 0.4657,
+    "360": 0.6843,
+    "450": 0.8553,
+    "555": 1.0549
+   },
+   {
+    "D_t": 60.0,
+    "245": 0.2952,
+    "360": 0.4338,
+    "450": 0.5422,
+    "555": 0.6687
+   }
+  ]
+ },
+ "spread_example": {
+  "output": "p_c_mpa",
+  "value": 17.386526233946856,
+  "min": 14.535063283909341,
+  "max": 21.628328312975356,
+  "min_at": {
+   "D_t": 28.663283766131006,
+   "ovality": 0.01375,
+   "smys_mpa": 450.0,
+   "alpha_fab": 1.0
+  },
+  "max_at": {
+   "D_t": 25.0,
+   "ovality": 0.01,
+   "smys_mpa": 450.0,
+   "alpha_fab": 1.0
+  },
+  "cells": 16,
+  "nan_cells": 0,
+  "outside_grid": [],
+  "flag_boundary": []
+ },
+ "timing": {
+  "points": 2000,
+  "lookup_us": 57.13465000735596,
+  "direct_call_us": 42.01689999899827,
+  "rel_error_p_c_mpa_median": 0.00082082618098267,
+  "rel_error_p_c_mpa_p99": 0.010615016409021738,
+  "rel_error_p_c_mpa_max": 0.012002806850494485,
+  "rel_error_p_pr_mpa_median": 0.0023168604408450033,
+  "rel_error_p_pr_mpa_p99": 0.009095346431354567,
+  "rel_error_p_pr_mpa_max": 0.009120497808275063
+ }
+}
