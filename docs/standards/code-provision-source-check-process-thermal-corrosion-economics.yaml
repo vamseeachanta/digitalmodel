@@ -176,7 +176,7 @@ provisions:
     provision: "MATERIALS pvc: Poisson 0.38 (assumed)"
     verdict: issue
     issue: "#6182"
-    finding: "Both sources give 0.45 to 0.46. With the pipe anchored throughout (c1 = 1 - nu^2), E 3.0 GPa and D/e 16, 0.38 gives a wave speed and Joukowsky rise 3.2 % lower than 0.45, which is the unconservative side for surge."
+    finding: "Both sources give 0.45 to 0.46. With the pipe anchored throughout (c1 = 1 - nu^2), E 3.0 GPa and D/e 16, 0.38 gives a wave speed and Joukowsky rise 3.1 % lower than 0.45, which is the unconservative side for surge."
     checks:
       - {what: "wave speed with nu 0.38, m/s", expr: "sqrt(2.19e9/998.2/(1+(1-0.38**2)*2.19e9*16/3.0e9))", value: 446.7}
       - {what: "wave speed with nu 0.45, m/s", expr: "sqrt(2.19e9/998.2/(1+(1-0.45**2)*2.19e9*16/3.0e9))", value: 461.2}
