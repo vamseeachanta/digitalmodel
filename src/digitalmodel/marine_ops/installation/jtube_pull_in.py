@@ -182,7 +182,8 @@ class LineSection:
 
 
 def _finite(name: str, value: float) -> float:
-    # numbers.Real admits NumPy scalars such as int32 and float32.
+    # numbers.Real admits NumPy scalars such as int32 and float32. Callers use
+    # the returned float, never the original, so fixed-width types cannot wrap.
     if isinstance(value, bool) or not isinstance(value, numbers.Real):
         raise ValueError(f"{name} must be a real number")
     if not math.isfinite(value):
@@ -201,29 +202,40 @@ def _declared(name: str, item: Declared, *, positive: bool) -> float:
     return value
 
 
-def _check_path(path: list, clearance_m: float) -> None:
+def _check_path(path: list, clearance_m: float) -> list:
+    """Validate the path and return copies whose fields are Python floats.
+
+    The copies are used for all later arithmetic: fixed-width NumPy scalars
+    such as ``uint8`` would otherwise wrap in ``Arc.length_m`` and the splits.
+    """
     if not path:
         raise ValueError("The J-tube path needs at least one segment")
     previous = None
+    clean = []
     for index, segment in enumerate(path):
         if isinstance(segment, Straight):
             length = _finite("Straight length_m", segment.length_m)
             if length <= 0:
                 raise ValueError("Straight length_m must be positive")
-            angles = (segment.inclination_rad,)
+            angles = (_finite("inclination_rad", segment.inclination_rad),)
+            segment = Straight(length, angles[0])
         elif isinstance(segment, Arc):
             radius = _finite("Arc radius_m", segment.radius_m)
             if radius <= 0:
                 raise ValueError("Arc radius_m must be positive")
             if clearance_m >= radius:
                 raise ValueError("Radial clearance must be smaller than the bend radius")
-            angles = (segment.start_inclination_rad, segment.end_inclination_rad)
+            angles = (
+                _finite("inclination_rad", segment.start_inclination_rad),
+                _finite("inclination_rad", segment.end_inclination_rad),
+            )
             if angles[0] == angles[1]:
                 raise ValueError("Arc must turn through a nonzero angle")
+            segment = Arc(radius, *angles)
         else:
             raise ValueError(f"Path segment {index} must be a Straight or an Arc")
         for angle in angles:
-            if abs(_finite("inclination_rad", angle)) > math.pi:
+            if abs(angle) > math.pi:
                 raise ValueError("Inclinations must lie in [-pi, pi]")
         if previous is not None and abs(
             segment.start_inclination_rad - previous
@@ -233,19 +245,28 @@ def _check_path(path: list, clearance_m: float) -> None:
                 "a string model cannot carry a point bend"
             )
         previous = segment.end_inclination_rad
+        clean.append(segment)
+    return clean
 
 
-def _check_line(line: list, path_length_m: float) -> None:
+def _check_line(line: list, path_length_m: float) -> list[LineSection]:
+    """Validate the line and return copies whose numeric fields are Python floats."""
     if not line:
         raise ValueError("At least one line section is required")
+    clean = []
     for section in line:
         if not isinstance(section, LineSection):
             raise ValueError("Line sections must be LineSection")
-        if _finite(f"{section.name} length_m", section.length_m) <= 0:
+        length = _finite(f"{section.name} length_m", section.length_m)
+        if length <= 0:
             raise ValueError(f"{section.name} length_m must be positive")
-        _finite(f"{section.name} submerged_weight_kn_m", section.submerged_weight_kn_m)
+        weight = _finite(
+            f"{section.name} submerged_weight_kn_m", section.submerged_weight_kn_m
+        )
         product = section.product
         if product is not None:
+            if not isinstance(product, Product):
+                raise ValueError(f"{section.name} product must be a Product")
             outer = _finite("outer_diameter_m", product.outer_diameter_m)
             inner = _finite("inner_diameter_m", product.inner_diameter_m)
             stiffness = _finite("bending_stiffness_kn_m2", product.bending_stiffness_kn_m2)
@@ -253,8 +274,11 @@ def _check_line(line: list, path_length_m: float) -> None:
                 raise ValueError("Product diameters need 0 <= inner < outer")
             if stiffness <= 0:
                 raise ValueError("Product bending stiffness must be positive")
-    if sum(section.length_m for section in line) < path_length_m * (1 - 1e-12):
+            product = Product(outer, inner, stiffness)
+        clean.append(LineSection(section.name, length, weight, product))
+    if sum(section.length_m for section in clean) < path_length_m * (1 - 1e-12):
         raise ValueError("Line sections must fill the J-tube path from the bellmouth")
+    return clean
 
 
 def _split(segment, start_m: float, end_m: float):
@@ -401,9 +425,9 @@ def jtube_pull_in(
     mu = _declared("friction", friction, positive=False)
     back = _declared("back_tension_kn", back_tension_kn, positive=False)
     clearance = _declared("radial_clearance_m", radial_clearance_m, positive=False)
-    _check_path(path, clearance)
+    path = _check_path(path, clearance)
     path_length = sum(segment.length_m for segment in path)
-    _check_line(line, path_length)
+    line = _check_line(line, path_length)
 
     tension = back
     weight_total = straight_friction = bend_friction = rise_total = 0.0
