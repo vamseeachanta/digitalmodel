@@ -10,7 +10,7 @@
     "revision": "B"
   },
   {
-    "change": "The public function inventory now lists api_5c3_collapse.py (NOT_EVALUATED), which was added to the package after revision B. sour_service_screen now places gas at exactly 65 psia in scope and grants the oil sour-crude exemption only when the 265 psia, 10 psia pH2S, 15 mol % H2S and 5,000 scf/bbl gas/oil ratio limits all hold (#6050). The example does not run the sour screen, so no calculated number or pass result of this example changed.",
+    "change": "The public function inventory now lists api_5c3_collapse.py (NOT_EVALUATED), which was added to the package after revision B. sour_service_screen, now labelled a legacy NACE MR0175-97 screen, places gas at exactly 65 psia in scope and grants the oil sour-crude exemption only when the 265 psia, 10 psia pH2S, 15 mol % H2S and 5,000 scf/bbl gas/oil ratio limits all hold; without confirmed service history that exemption is provisional and the grade list stays restricted (#6050). The source digests are now stated as build inputs of this revision, kept apart from the review baseline revision, and the files that differ from that baseline are listed. The example does not run the sour screen, so no calculated number or pass result of this example changed.",
     "date": "2026-12-23",
     "revision": "C"
   }

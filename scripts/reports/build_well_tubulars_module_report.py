@@ -13,7 +13,15 @@ import re
 
 ROOT = Path(__file__).resolve().parents[2]
 PACKAGE = "src/digitalmodel/well/tubulars"
-REVIEWED_REVISION = "141aa9fad546739326081a121d16454ac96e5be7"
+# The source revision the revision A review was written against.  The source
+# digests in the manifest are NOT of this revision: they bind the build inputs
+# committed with the current report revision.  Files whose bytes differ from
+# the baseline are listed so the two are never confused.
+REVIEW_BASELINE_REVISION = "141aa9fad546739326081a121d16454ac96e5be7"
+SOURCE_DIGEST_BASIS = (
+    "Build inputs committed with the current report revision, not the review "
+    "baseline revision."
+)
 CHANGES = [{
     "revision": "A", "date": "2026-12-19",
     "change": "Initial module report added to expose the input, method and answer chain of the casing ratings and production-casing design checks, with two open findings (triaxial load case and isotropic VME envelope root selection) recorded and reproduced; no source change.",
@@ -22,8 +30,16 @@ CHANGES = [{
     "change": "A design factor shown beside its minimum (Table 4 and the summary) now carries the digits that separate it from that minimum, so a factor of 1.0996 against 1.10 reads 1.0996, not 1.100, beside a failed check (PRO-122). No calculated number or pass result changed, and every design factor of this example reads as in revision A.",
 }, {
     "revision": "C", "date": "2026-12-23",
-    "change": "The public function inventory now lists api_5c3_collapse.py (NOT_EVALUATED), which was added to the package after revision B. sour_service_screen now places gas at exactly 65 psia in scope and grants the oil sour-crude exemption only when the 265 psia, 10 psia pH2S, 15 mol % H2S and 5,000 scf/bbl gas/oil ratio limits all hold (#6050). The example does not run the sour screen, so no calculated number or pass result of this example changed.",
+    "change": "The public function inventory now lists api_5c3_collapse.py (NOT_EVALUATED), which was added to the package after revision B. sour_service_screen, now labelled a legacy NACE MR0175-97 screen, places gas at exactly 65 psia in scope and grants the oil sour-crude exemption only when the 265 psia, 10 psia pH2S, 15 mol % H2S and 5,000 scf/bbl gas/oil ratio limits all hold; without confirmed service history that exemption is provisional and the grade list stays restricted (#6050). The source digests are now stated as build inputs of this revision, kept apart from the review baseline revision, and the files that differ from that baseline are listed. The example does not run the sour screen, so no calculated number or pass result of this example changed.",
 }]
+#: SOURCES whose bytes differ from REVIEW_BASELINE_REVISION (added or edited).
+CHANGED_SINCE_REVIEW_BASELINE = [f"{PACKAGE}/{name}" for name in (
+    "api_5c3_collapse.py", "casing.py", "casing_design.py",
+    "design_envelope.py", "sucker_rod.py", "tubing_design.py",
+)] + [
+    "scripts/reports/build_well_tubulars_module_report.py",
+    "tests/reporting/test_well_tubulars_module_report.py",
+]
 SOURCES = [f"{PACKAGE}/{name}" for name in (
     "__init__.py", "api_5c3_collapse.py", "casing.py", "casing_design.py",
     "design_envelope.py", "tubing_design.py", "sucker_rod.py",
@@ -299,6 +315,7 @@ def render(data):
     provenance = "".join(
         f'<li><code>{escape(path)}</code>; SHA-256: <code>{hashlib.sha256((ROOT / path).read_bytes()).hexdigest()}</code></li>'
         for path in SOURCES)
+    changed = ", ".join(f"<code>{escape(path)}</code>" for path in CHANGED_SINCE_REVIEW_BASELINE)
     i, p, k = data["inputs"], data["product"], data["product"]["collapse_constants"]
     ch, ft = data["checks"], data["frac_triaxial"]
     burst, col, ten, tri = ch["burst"], ch["collapse"], ch["tension"], ch["triaxial"]
@@ -355,7 +372,7 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }} svg text {{ fill: curr
 <p>The review confirms two open findings and changes no source. F1: the triaxial check always uses the tubing-leak case, although the docstring says it uses the governing burst case; called on the governing frac case, the same function returns DF {df_text(ft['min_design_factor'])} instead of {df_text(tri['min_design_factor'])}. F2: <code>IsotropicVmeEnvelope.compute</code> returns burst points only under compression and collapse points only under tension. Both are listed in section 8.</p>
 <h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody>{history}</tbody></table>
 <h2 id="s2">2. Context and scope</h2>
-<p>The package rates API casing and tubing products, builds triaxial envelopes, checks production casing and tubing against well load cases and checks sucker rods on a modified Goodman diagram. Reviewed source revision: <code>{REVIEWED_REVISION}</code> [S]. This report evaluates the casing ratings in <code>casing.py</code> and the production-casing checks in <code>casing_design.py</code>, and probes one envelope class for finding F2. Every other public symbol is inventoried in section 4 and marked NOT_EVALUATED.</p>
+<p>The package rates API casing and tubing products, builds triaxial envelopes, checks production casing and tubing against well load cases and checks sucker rods on a modified Goodman diagram. Review baseline revision: <code>{REVIEW_BASELINE_REVISION}</code>, the source revision A was written against [S]. The source digests in section 10 bind the build inputs committed with this revision of the report, not that baseline. This report evaluates the casing ratings in <code>casing.py</code> and the production-casing checks in <code>casing_design.py</code>, and probes one envelope class for finding F2. Every other public symbol is inventoried in section 4 and marked NOT_EVALUATED.</p>
 <p>Related evidence is linked, not repeated: the <a href="../../../../src/digitalmodel/well/tubulars/docs/agent-pack.md">module knowledge pack</a> holds input contracts, source citations and test inventory; the <a href="../../../../src/digitalmodel/well/tubulars/docs/worked-tubular-stress-invariants.md">tubular stress invariants worked note</a> covers the envelope stress identities; the <a href="../pipe_capacity/README.md">pipe-capacity worked example</a> covers pipeline section properties and does not overlap [W].</p>
 <h2 id="s3">3. Input basis</h2>
 <p>[H] defines every well input as a synthetic arithmetic value for this calculation only; no project well, operator practice or product selection is implied. The product (grade, OD, nominal weight) is chosen because the module and its tests already use it as their worked example; its wall and yield come from the module's own catalog [S].</p>
@@ -407,7 +424,7 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }} svg text {{ fill: curr
 <details id="changes-panel"><summary>Engineering changes</summary><p>{escape(CHANGES[-1]['change'])}</p></details>
 <h2 id="s10">10. References and evidence</h2>
 <ul><li>[H] Independent hand arithmetic in section 5 from the stated synthetic inputs; repeated in the dedicated test without importing implementation constants.</li>
-<li>[S] Public package source at reviewed revision <code>{REVIEWED_REVISION}</code>; exact hashes follow. Docstrings and comments are descriptions of code, not evidence of standards conformance.</li>
+<li>[S] Review baseline revision <code>{REVIEW_BASELINE_REVISION}</code>. The exact hashes that follow are of the build inputs committed with this report revision, not of the baseline. Files whose bytes differ from the baseline: {changed}. Docstrings and comments are descriptions of code, not evidence of standards conformance.</li>
 <li>[W] Linked repository evidence: module knowledge pack, tubular stress invariants note and the pipe-capacity worked example.</li>
 <li>[T] <code>tests/reporting/test_well_tubulars_module_report.py</code> (independent oracle, finding probes, negative controls, replay, rebuild, manifest and links). Test outcomes belong to the delivery record; running the builder does not assert a passing test run.</li></ul>
 <p>No external source is cited: every number is computed by the builder from the public API, derived by hand above, or marked as implemented or NOT_EVALUATED.</p>
@@ -462,7 +479,9 @@ def build(scratch, output_dir):
     for name, text in outputs.items():
         (output_dir / name).write_text(text, encoding="utf-8", newline="\n")
     manifest = {
-        "schema_version": 1, "reviewed_source_revision": REVIEWED_REVISION,
+        "schema_version": 1, "review_baseline_revision": REVIEW_BASELINE_REVISION,
+        "source_digest_basis": SOURCE_DIGEST_BASIS,
+        "changed_since_review_baseline": CHANGED_SINCE_REVIEW_BASELINE,
         "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
         "sources": {path: hashlib.sha256((ROOT / path).read_bytes()).hexdigest() for path in SOURCES},
         "artifacts": {name: hashlib.sha256((output_dir / name).read_bytes()).hexdigest() for name in outputs},

@@ -1604,11 +1604,17 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
     elif workflow["id"] == "casing-design":
         summary = cfg["casing_design"]["summary"]
         assert summary["product_count"] == 8
+        # 23# Q125 passes the four mechanical checks but Q125 needs
+        # >= 225 degF in sour service; at 180 degF it is excluded.
         assert summary["passing_products"] == [
             '5.5" 20# P110',
             '5.5" 23# P110',
-            '5.5" 23# Q125',
         ]
+        q125 = next(p for p in summary["products"]
+                    if p["label"] == '5.5" 23# Q125')
+        assert q125["mechanical_passes"] is True
+        assert q125["sour_service_ok"] is False
+        assert q125["passes_all"] is False
         golden = next(p for p in summary["products"]
                       if p["label"] == '5.5" 23# P110')
         # Barlow worked example from the source deck: 14,520 psi API-rounded.

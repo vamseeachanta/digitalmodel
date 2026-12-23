@@ -225,13 +225,32 @@ def test_report_values_have_independent_oracles(tmp_path):
 def assert_manifest(directory):
     manifest = json.loads((directory / "manifest.json").read_text())
     assert set(manifest["artifacts"]) == ARTIFACTS - {"manifest.json"}
-    assert manifest["reviewed_source_revision"] == REVISION
+    assert manifest["review_baseline_revision"] == REVISION
+    # Second reader, round 3: the digests are build inputs, not the baseline.
+    assert "reviewed_source_revision" not in manifest
+    assert "not the review baseline" in manifest["source_digest_basis"]
+    assert set(manifest["changed_since_review_baseline"]) <= set(manifest["sources"])
     assert manifest["sources"]
     for name, digest in manifest["artifacts"].items():
         assert hashlib.sha256((directory / name).read_bytes()).hexdigest() == digest
     for name, digest in manifest["sources"].items():
         assert hashlib.sha256((ROOT / name).read_bytes()).hexdigest() == digest
     assert manifest["sources"][SCRIPT.relative_to(ROOT).as_posix()] == hashlib.sha256(SCRIPT.read_bytes()).hexdigest()
+
+
+def test_changed_since_baseline_matches_git():
+    """The listed files are exactly the SOURCES whose bytes differ from the baseline."""
+    have = subprocess.run(["git", "cat-file", "-e", f"{REVISION}^{{commit}}"],
+                          cwd=ROOT, capture_output=True)
+    if have.returncode != 0:
+        pytest.skip("review baseline commit not in this clone")
+    manifest = json.loads((REPORT / "manifest.json").read_text())
+    changed = []
+    for path in manifest["sources"]:
+        old = subprocess.run(["git", "show", f"{REVISION}:{path}"], cwd=ROOT, capture_output=True)
+        if old.returncode != 0 or old.stdout != (ROOT / path).read_bytes():
+            changed.append(path)
+    assert sorted(changed) == sorted(manifest["changed_since_review_baseline"])
 
 
 def test_manifest_binds_delivered_bytes(tmp_path):

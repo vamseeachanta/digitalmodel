@@ -339,7 +339,10 @@ def run_casing_design(cfg: dict[str, Any]) -> dict[str, Any]:
     candidate casing products (grade + OD + nominal weight) and optional
     design-factor overrides.  Each product is checked for burst / collapse /
     tension / triaxial design factors plus the maximum allowable frac surface
-    pressure, with an optional NACE MR0175 sour-service screen.
+    pressure, with an optional legacy NACE MR0175-97 sour-service screen.
+    When the screen restricts grades, a product whose grade is not on the
+    acceptable list keeps its mechanical results but fails ``passes_all``
+    (``sour_service_ok`` False) and leaves ``passing_products``.
 
     Source: Hansen (Devon Energy), EPA Hydraulic Fracturing Technical
     Workshop Session 2, 2011; API 5C3 / API 5CT / NACE MR0175 (#1290, #1305).
@@ -418,11 +421,13 @@ def run_casing_design(cfg: dict[str, Any]) -> dict[str, Any]:
             "triaxial": factors.triaxial,
         },
         "product_count": len(rows),
-        "passing_products": [r["label"] for r in rows if r["passes_all"]],
         "products": rows,
     }
 
     sour_cfg = params.get("sour_service")
+    for row in rows:
+        row["mechanical_passes"] = row["passes_all"]
+        row["sour_service_ok"] = None
     if sour_cfg:
         assessment = sour_service_screen(
             float(sour_cfg["h2s_ppm"]),
@@ -430,7 +435,15 @@ def run_casing_design(cfg: dict[str, Any]) -> dict[str, Any]:
             well_type=sour_cfg.get("well_type", "gas"),
             service_temp_f=sour_cfg.get("service_temp_f"),
             gas_oil_ratio_scf_bbl=sour_cfg.get("gas_oil_ratio_scf_bbl"),
+            sour_crude_service_confirmed=bool(
+                sour_cfg.get("sour_crude_service_confirmed", False)),
         )
+        acceptable = set(assessment.acceptable_grades)
+        for row in rows:
+            # Grades outside the NACE table are not on the list: excluded.
+            row["sour_service_ok"] = row["grade"].strip().upper() in acceptable
+            row["passes_all"] = (row["mechanical_passes"]
+                                 and row["sour_service_ok"])
         summary["sour_service"] = {
             "is_sour": assessment.is_sour,
             "h2s_partial_psia": round(assessment.h2s_partial_psia, 4),
@@ -438,7 +451,10 @@ def run_casing_design(cfg: dict[str, Any]) -> dict[str, Any]:
             "reference": assessment.reference,
             "review_required": assessment.review_required,
             "notes": list(assessment.notes),
+            "exemption_provisional": assessment.exemption_provisional,
         }
+    summary["passing_products"] = [r["label"] for r in rows
+                                   if r["passes_all"]]
 
     output_cfg = params.get("outputs", {})
     summary["summary_json"] = str(

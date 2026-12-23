@@ -318,10 +318,13 @@ class TestSourService:
         # pH2S <= 10 psia, H2S <= 15 mol %, GOR <= 5,000 scf/bbl, all at once.
         # 10,000 ppm at 265 psia -> pH2S 2.65 psia; GOR 1,000 -> exempt.
         res = sour_service_screen(10_000.0, 265.0, "oil",
-                                  gas_oil_ratio_scf_bbl=1_000.0)
+                                  gas_oil_ratio_scf_bbl=1_000.0,
+                                  sour_crude_service_confirmed=True)
         assert res.h2s_partial_psia == pytest.approx(2.65)
         assert not res.is_sour
         assert not res.review_required
+        assert not res.exemption_provisional
+        assert "P110" in res.acceptable_grades
         # 265.001 psia exceeds the 265 psia cap: 2.65001 psia > 0.05 -> sour.
         assert sour_service_screen(10_000.0, 265.001, "oil",
                                    gas_oil_ratio_scf_bbl=1_000.0).is_sour
@@ -379,6 +382,45 @@ class TestSourService:
         # Below the 0.05 psia threshold no GOR is needed: 1 ppm at 200 psia.
         low = sour_service_screen(1.0, 200.0, "oil")
         assert not low.is_sour and not low.review_required
+
+    def test_oil_numerical_exemption_is_provisional_review3(self):
+        # Second reader, round 3: a new wet crude system, no service history.
+        # 10,000 * 265 / 1e6 = 2.65 psia; all four numbers within limits.
+        r = sour_service_screen(10_000, 265, "oil", 100, 1_000)
+        assert r.h2s_partial_psia == pytest.approx(2.65)
+        assert not r.is_sour
+        assert r.exemption_provisional
+        assert r.review_required
+        assert any("ordinary equipment" in n for n in r.notes)
+        # Unrestricted grades withheld: at 100 degF P110/N80 (175) drop out.
+        assert "P110" not in r.acceptable_grades
+        assert "N80" not in r.acceptable_grades
+        assert "L80" in r.acceptable_grades
+        # Without a temperature only the all-temperature grades remain.
+        r0 = sour_service_screen(10_000, 265, "oil", None, 1_000)
+        assert "P110" not in r0.acceptable_grades and "L80" in r0.acceptable_grades
+
+    def test_provisional_not_raised_when_no_exemption_needed_review3(self):
+        # pH2S <= 0.05: 1 ppm * 200 / 1e6 = 0.0002 psia.  No restriction.
+        r = sour_service_screen(1.0, 200.0, "oil", gas_oil_ratio_scf_bbl=1_000.0)
+        assert not r.exemption_provisional and "P110" in r.acceptable_grades
+        # GOR 6,000 > 5,000 at 60 psia: gas criteria, 60 < 65, not sour and
+        # no exemption relied on.
+        r = sour_service_screen(10_000.0, 60.0, "oil",
+                                gas_oil_ratio_scf_bbl=6_000.0)
+        assert not r.is_sour and not r.exemption_provisional
+        # Gas wells never use the crude exemption.
+        assert not sour_service_screen(10_000.0, 60.0, "gas").exemption_provisional
+        # NumPy int32 inputs reach the same provisional result.
+        np = pytest.importorskip("numpy")
+        r = sour_service_screen(np.int32(10_000), np.int32(265), "oil",
+                                np.int32(100), np.int32(1_000))
+        assert r.exemption_provisional and "P110" not in r.acceptable_grades
+
+    def test_reference_is_legacy_not_iso_review3(self):
+        ref = sour_service_screen(100.0, 10_000.0, "gas").reference
+        assert ref.startswith("NACE MR0175-97") and "legacy" in ref
+        assert "not an ISO 15156" in ref
 
     @pytest.mark.parametrize("gor", [math.nan, math.inf, -1.0])
     def test_oil_bad_gor_refused_review2(self, gor):
