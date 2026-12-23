@@ -17,7 +17,7 @@ Diagnostic logic:
 - High watercut + divergence → WATERCUT_CHANGE (model used wrong WC)
 - Unstable rate endpoints + divergence → STABILIZATION (well not at PSS)
 - Low drawdown + divergence → RESERVOIR_DEPLETION (reservoir pressure wrong)
-- GOR much higher/lower than model → GAS_BREAKOUT (PVT mismatch)
+- GOR is not compared: GAS_BREAKOUT is defined but never assigned (#6280)
 - Default → UNKNOWN (investigate field conditions)
 
 Before a falling PI is read as formation damage, use

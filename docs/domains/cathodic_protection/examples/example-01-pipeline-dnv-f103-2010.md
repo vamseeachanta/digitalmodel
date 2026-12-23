@@ -174,7 +174,7 @@ La = sqrt((D × WT × ρ_coating) / (4 × ρ_steel × ln(D/d)))
 Where ρ_coating is coating resistivity (Ω·m). For a high-quality 3LPE system, La
 is typically in the range 200–500 m, confirming that a single anode at the pipe
 mid-point may not deliver adequate protection at both ends of a 10 km section.
-The code computes La = 272 m for the default coating resistivity value.
+The code computes La = 251 m for the default coating resistivity value.
 
 ---
 
@@ -195,7 +195,7 @@ The code computes La = 272 m for the default coating resistivity value.
 | Anode mass required | 114.9 | kg |
 | Anode count (300 kg each, 1.10 cont.) | 1 | — |
 | Actual installed mass | 300 | kg |
-| Attenuation length La | 272 | m |
+| Attenuation length La | 251 | m |
 
 ---
 
@@ -269,14 +269,15 @@ print("Attenuation length:      {:.1f} m".format(
 
 3. **Single anode result:** The mass calculation yields only one 300 kg anode for a
    10 km pipeline because the 3LPE coating is very effective. The attenuation analysis
-   (La = 272 m) shows the single anode at mid-pipe may not protect both ends of the
+   (La = 251 m) shows the single anode at mid-pipe may not protect both ends of the
    10 km line. The designer must verify adequate potential at the pipeline extremities,
    typically by increasing anode count or using a FLET-based CP approach.
 
-4. **F103-2010 vs 2016:** The 2010 edition uses the linear coating breakdown model
-   (Eq. 2/4) and Table 5-1 current densities. The 2016 edition uses a quadratic model
-   (Table 6-4) and different current density table values; these are incompatible.
-   This example uses the 2010 edition exclusively.
+4. **F103-2010 vs 2016/2019:** Both use the linear coating breakdown model. In the
+   package's tables (`f103_tables.py`, 2019, which also serves 2016) the 3LPE constants
+   are the same as 2010, the FBE constants differ (a = 0.03, b = 0.001) and the mean
+   current densities come from Table 6-2 instead of Table 5-1. This example uses the
+   2010 edition exclusively.
 
 5. **No safety factor:** F103-2010 does not include a built-in safety factor k in
    the current demand formula. If a company specification requires a safety factor,
@@ -314,9 +315,9 @@ i_cm = 0.050 A/m²                        (Table 5-1, non_buried, ≤50 °C)
 f_ci = 0.010, f_cm = 0.010 + 0.5 × 0.0003 × 25 = 0.01375, f_cf = 0.0175   (FBE: a = 0.010, b = 0.0003)
 I_cm = 9582 × 0.01375 × 0.050 = 6.588 A
 I_cf = 9582 × 0.0175  × 0.050 = 8.384 A
-Q    = 6.588 × 25 × 8760 = 1,441,740 Ah
-M    = 1,441,740 / (2000 × 0.80) = 901 kg
-N    = ceil(901 / 150 × 1.0) = 7 anodes
+Q    = 1,442,668 Ah                      (I_cm unrounded × 25 × 8760)
+M    = 1,442,668 / (2000 × 0.80) = 902 kg
+N    = ceil(902 / 150 × 1.0) = 7 anodes
 spacing = 5000 / (7 − 1) = 833 m  > 300 m  → spacing criterion fails
 ```
 
@@ -381,8 +382,8 @@ print("Spacing valid:          {}".format(r["anode_spacing_m"]["spacing_valid"])
 ### Interpretation Notes
 
 1. **Governing criterion:** 7 anodes spaced over 5 km yields 833 m intervals, above the
-   300 m maximum, so the spacing constraint governs and roughly 17 anodes are needed at a
-   300 m pitch.
+   300 m maximum, so the spacing constraint governs; `L / (N − 1) ≤ 300 m` needs at least
+   18 anodes. The route does not raise the count: it returns 7 with `spacing_valid: False`.
 2. **FBE vs 3LPE:** FBE (a = 0.010, b = 0.0003) breaks down an order of magnitude faster
    than 3LPE (a = 0.001, b = 0.00003); compare I_cm = 6.588 A here against 0.839 A for the
    longer 3LPE line above.

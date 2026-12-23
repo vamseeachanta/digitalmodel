@@ -1,11 +1,11 @@
 """
 Signal analysis utilities
 
-Helper functions and utilities:
-- Input validation
-- File I/O operations
-- Data conversion utilities
-- Common signal processing helpers
+Reserved package. It holds no helpers yet:
+nothing is exported.
+Input handling lives in the core, fatigue
+and filters modules and in the OrcaFlex
+reader.
 """
 
 # Imports will be added as modules are implemented

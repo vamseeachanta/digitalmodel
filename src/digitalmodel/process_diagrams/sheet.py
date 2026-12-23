@@ -4,7 +4,7 @@ A P&ID sheet is not just a drawing — it is a controlled document. The border
 grid lets a continuation cite a zone, the title block carries the revision and
 the issue-status stamp, and the numbered notes column is where the engineering
 that does not fit on the drawing lives. This module builds that scaffold and
-renders the whole sheet as a standalone SVG fragment.
+renders the whole sheet as one ``<svg>`` fragment for HTML inlining (no ``xmlns``).
 
 Sheets carry a ``NOT FOR CONSTRUCTION`` stamp by default. A drawing that has
 not been through a hazard review and a relief study should say so on its face.
@@ -22,7 +22,7 @@ ZONE_LETTERS = "HGFEDCBA"
 
 @dataclass
 class TitleBlock:
-    """Title-block content. ``scale`` is always NONE — P&IDs are schematic."""
+    """Title-block content. ``scale`` defaults to NONE — P&IDs are schematic."""
 
     drawing_number: str
     title: str
@@ -121,7 +121,7 @@ class Sheet:
 
     # ----------------------------------------------------------------- render
     def render(self, marker_id: str = "arrow") -> str:
-        """Render the sheet as a standalone ``<svg>`` fragment."""
+        """Render the sheet as an inline ``<svg>`` fragment (no ``xmlns``)."""
         parts = [
             f'<svg viewBox="0 0 {_n(self.width)} {_n(self.height)}" role="img" '
             f'width="{_n(self.width)}" aria-label="{escape(self.aria_label)}">',

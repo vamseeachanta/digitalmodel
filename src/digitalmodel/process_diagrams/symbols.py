@@ -20,9 +20,9 @@ from .geometry import _n, escape
 # Signal line dash patterns, keyed by ISA-5.1 signal type.
 SIGNAL_DASH: dict[str, str | None] = {
     "electric": "7 4",
-    "pneumatic": None,      # solid, with double-slash tick marks
-    "data": "12 10",        # internal system link, drawn with small circles
-    "capillary": None,      # solid, with X tick marks
+    "pneumatic": None,      # solid; tick marks are not drawn here
+    "data": "12 10",        # internal system link; small circles are not drawn here
+    "capillary": None,      # solid; tick marks are not drawn here
     "process": None,
 }
 
@@ -118,8 +118,9 @@ def control_valve(cx: float, cy: float, actuator: Actuator = "diaphragm",
     """Control valve: a body, a stem, an actuator, and a fail-action code.
 
     ``fail`` is annotated in text rather than left to the stem arrow, because
-    that is how it is read in practice. Passing ``fail=None`` omits it, which
-    :func:`~digitalmodel.process_diagrams.sheet.Sheet.lint` reports — a missing
+    that is how it is read in practice. Passing ``fail=None`` omits it; for valves
+    added with ``Sheet.add_control_valve``,
+    :func:`~digitalmodel.process_diagrams.sheet.Sheet.lint` reports it — a missing
     fail action is a real drafting defect, not a cosmetic one. On a compressor
     sheet the anti-surge recycle valve is typically the only ``FO`` among
     otherwise ``FC`` valves, and reversing that wrecks the machine.

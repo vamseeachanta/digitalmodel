@@ -51,8 +51,8 @@ given as an annual effective fraction and converted to monthly internally.
 Scope and limits
 ----------------
 - Screening economics, not a reserve report and not tax advice.
-- Prices are deterministic. Use :func:`price_breakeven` for the price at which
-  the recommendation flips, rather than guessing a price deck.
+- Prices are deterministic. :func:`price_breakeven` gives the month-1 operating
+  breakeven price; it is not the price at which the recommendation flips.
 - Bond release is modelled as a cash inflow when the well is plugged. Whether a
   given bond is actually refundable is a **regulatory question for the operator
   and their counsel** — pass ``bond_release_usd=0.0`` when unsure.

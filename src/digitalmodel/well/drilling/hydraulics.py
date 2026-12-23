@@ -105,7 +105,7 @@ class WellboreHydraulics:
         Derivation of constant:
             AV [ft/min] = q [gal/min] * 231 [in^3/gal]
                           / (pi/4 * (D_h^2 - D_od^2) [in^2]) / 12  [in/ft]
-                        = q * 231 * 144 / (pi * (D_h^2 - D_od^2) * 1728)
+                        = q * 231 * 4 / (12 * pi * (D_h^2 - D_od^2))
                         = q * 24.51 / (D_h^2 - D_od^2)
         """
         if self.flow_rate == 0.0:

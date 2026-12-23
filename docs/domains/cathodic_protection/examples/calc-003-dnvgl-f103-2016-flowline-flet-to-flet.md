@@ -183,8 +183,9 @@ i_cm = 0.070 A/m² (source: 0.100 A/m² from the 2016 Table 6-2, × 1.1), f_cm /
 0.00049 / 0.00062), I_cm / I_cf = 0.039 / 0.050 A including the 1.1 design margin (Table 7-1
 gives 0.043 A final per FLET end for this line), and an anode mass of 5.6 kg (2000 Ah/kg,
 u = 0.90; Table 7-1 gives 4.0 kg usable mass per FLET). The tabulated source values are left as
-extracted. As of #2207 the F103 tables in the repo are the cited 2010-edition tables; the 2016
-F103 tables are still not in the repo, so these values are unchanged after #2207.
+extracted. The July 2016 print is not on file: the `DNV_RP_F103` route maps edition `"2016"` to
+the 2019 republication with a warning. This snippet keeps the deprecated 2010 route and its
+2010 tables.
 
 ## Protection Philosophy Summary
 

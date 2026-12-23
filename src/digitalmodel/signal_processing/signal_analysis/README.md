@@ -14,7 +14,7 @@ A comprehensive, unified signal analysis module for Digital Model that consolida
 - **Backward Compatibility**: Adapters for legacy TimeSeriesComponents code
 
 ### Key Advantages
-- **No OrcaFlex Dependency**: Pure Python implementation using only NumPy and SciPy
+- **No OrcaFlex Dependency in the core**: `core`, `fatigue` and `filters` are Python on NumPy, SciPy and pandas
 - **Industry Standards**: Compliant with ASTM E1049-85, DNV, API, and BS standards
 - **Modular Design**: Clean separation of concerns with dedicated submodules
 - **Full Test Coverage**: Comprehensive unit and integration tests
@@ -24,9 +24,9 @@ A comprehensive, unified signal analysis module for Digital Model that consolida
 
 The module is part of the Digital Model package and requires:
 ```python
-numpy>=1.20.0
-scipy>=1.7.0
-pandas>=1.3.0
+numpy>=1.24.0,<2.0.0
+scipy>=1.10.0,<2.0.0
+pandas>=2.0.0,<3.0.0
 ```
 
 ## Module Structure
@@ -42,8 +42,10 @@ signal_analysis/
 │   └── curves.py           # S-N curve implementations
 ├── filters/
 │   └── frequency.py        # Frequency domain filtering
-├── adapters/
-│   └── legacy.py          # Backward compatibility adapters
+├── visualization/
+│   └── filter_comparison.py # Original/filtered comparison plot
+├── orcaflex/               # OrcaFlex time-series extraction and batch analysis
+├── adapters.py             # Backward compatibility adapters
 └── __init__.py            # Module exports
 ```
 
@@ -107,9 +109,9 @@ from digitalmodel.signal_processing.signal_analysis.filters import FrequencyFilt
 freq_filter = FrequencyFilter(filter_type='butterworth', order=4)
 
 # Apply filters
-filtered_lp = freq_filter.lowpass_filter(signal, cutoff=30, fs=1000)
-filtered_bp = freq_filter.bandpass_filter(signal, 5, 15, fs=1000)
-filtered_notch = freq_filter.bandstop_filter(signal, 48, 52, fs=1000)
+filtered_lp = freq_filter.lowpass_filter(signal, cutoff_freq=30, sampling_rate=1000)
+filtered_bp = freq_filter.bandpass_filter(signal, 5, 15, sampling_rate=1000)
+filtered_notch = freq_filter.bandstop_filter(signal, 48, 52, sampling_rate=1000)
 ```
 
 ### FFT Filter Comparison
@@ -168,9 +170,9 @@ Time series preprocessing utilities.
 
 **Methods:**
 - `detrend(signal, method='linear')`: Remove trends
-- `smooth(signal, method='savgol', **kwargs)`: Apply smoothing
+- `smooth(signal, method='moving_average', window_size=5, **kwargs)`: Apply smoothing
 - `remove_outliers(signal, method='zscore', threshold=3)`: Remove outliers
-- `resample(signal, original_rate, new_rate, method='linear')`: Resample signal
+- `resample(signal, original_rate, target_rate, method='linear')`: Resample signal
 - `calculate_statistics(signal)`: Compute signal statistics
 
 ### FatigueDamageCalculator
@@ -178,14 +180,14 @@ Fatigue damage assessment using Miner's rule.
 
 **Methods:**
 - `calculate_damage(cycles_df, sn_params, mean_stress_correction=None)`: Calculate cumulative damage
-- `calculate_life(cycles_df, sn_params, target_damage=1.0)`: Estimate fatigue life
+- `calculate_equivalent_stress(cycles_df, reference_cycles=2e6, m=3.0)`: Damage-equivalent stress range
 
 ### SNCurve
 S-N curve implementations for fatigue analysis.
 
 **Supported Standards:**
-- DNV (Classes B, C, D, E, F, F1, F3, G, W)
-- API (X, X', Seawater cathodic protection)
+- DNV, in air (Classes B1, B2, C, C1, C2, D, E, F, F1, F3, G, W1, W2, W3)
+- API (`X`, `X_prime`, `WJ`): the constants carry no citation and `WJ` differs from `API-RP-2A:WJ:air` in `digitalmodel.fatigue.sn_library`; use the library curve (#6281)
 - BS (Classes B, C, D, E, F, F2, G, W)
 
 ## Migration from Legacy Code
@@ -198,7 +200,7 @@ from digitalmodel.signal_processing.signal_analysis.adapters import TimeSeriesCo
 # Use existing configuration
 adapter = TimeSeriesComponentsAdapter(legacy_config)
 
-# Legacy methods still work (with deprecation warnings)
+# Legacy method names still work (the constructor issues a DeprecationWarning)
 cycles_df, cycles_dict = adapter.get_rainflow_count_from_time_series(signal)
 fft_result = adapter.window_average_fft(config, signal, time_step)
 ```
@@ -206,8 +208,8 @@ fft_result = adapter.window_average_fft(config, signal, time_step)
 ## Examples
 
 Complete working examples are available in:
-- `examples/signal_analysis_usage_example.py` - Comprehensive feature demonstration
-- `tests/signal_processing/signal_analysis/test_integration.py` - Integration test scenarios
+- `examples/signal_processing/signal_analysis/basic_usage.py` - Usage example
+- `tests/signal_processing/signal_analysis/test_signal_integration.py` - Integration test scenarios
 
 ## Testing
 
@@ -217,18 +219,11 @@ Run tests with:
 python -m pytest tests/signal_processing/signal_analysis/
 
 # Integration tests
-python tests/signal_processing/signal_analysis/test_integration.py
+python -m pytest tests/signal_processing/signal_analysis/test_signal_integration.py
 
 # Usage examples
-python examples/signal_analysis_usage_example.py
+python examples/signal_processing/signal_analysis/basic_usage.py
 ```
-
-## Performance
-
-- **Rainflow Counting**: ~10,000 samples/second
-- **FFT Analysis**: ~100,000 samples/second
-- **Filtering**: ~50,000 samples/second
-- **Memory Efficient**: Streaming capabilities for large datasets
 
 ## Contributing
 
@@ -241,7 +236,7 @@ When adding new features:
 
 ## License
 
-Part of Digital Model - Proprietary Software
+Part of Digital Model - MIT License
 
 ## References
 

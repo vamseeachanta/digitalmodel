@@ -3,15 +3,18 @@
 ISO 8861:1998 "Shipbuilding - Engine-room ventilation in diesel-engined ships -
 Design requirements and basis of calculations". The method used here:
 
-* combustion air  q_c = sum(P * m_ad) / rho            (clause 6.2)
-* heat-removal air q_h = sum(Phi) / (rho * c * dT)     (clause 6.3)
-* total supply    q   = max(q_c + q_h, 1.5 * q_c)      (clause 6.4)
+* combustion air  q_c = sum(P * m_ad) / rho            (clause 5.2)
+* heat-removal air q_h = sum(Phi) / (rho * c * dT)     (clause 5.3)
+* total supply    q   = max(q_c + q_h, 1.5 * q_c)      (clause 5.1)
+
+Clause 5.3 of the standard also deducts 0.4 (q_dp + q_dg) + q_b from q_h.
+That deduction is NOT applied here, so q_h is higher than the standard gives (#6274).
 
 Design basis values quoted by the standard: outside air 35 C, design rise
-dT = 12.5 K, rho = 1.13 kg/m3, c = 1.01 kJ/(kg K). The specific combustion air
-demand m_ad defaults to 0.0023 kg/(kW s) for two-stroke and 0.0020 kg/(kW s)
-for four-stroke engines when maker data are absent. Generator losses are
-Phi_g = P_el * (1 - eta) / eta.
+dT = 12.5 K, rho = 1.13 kg/m3, c = 1.01 kJ/(kg K). When maker data are absent,
+pass M_AD_TWO_STROKE = 0.0023 or M_AD_FOUR_STROKE = 0.0020 kg/(kW s) as the
+specific combustion air demand m_ad; ``HeatSource.m_ad`` itself defaults to 0.
+Generator losses are Phi_g = P_el * (1 - eta) / eta.
 
 Radiated heat from the engines is an input. Maker project guides give it; the
 defaults in :func:`typical_engine_room` are assumptions stated in the report.

@@ -14,8 +14,15 @@ GoM Benchmark Data (2024 basis):
 - Spar:           $3-7B (GoM-UD-Spar 2438 m, Whale 2100 m)
 - Semi:           $4-10B (Appomattox 2250 m, Thunder Horse 1844 m)
 - FPSO:           $5-12B (emerging GoM, Brazil pre-salt analogue)
-- Tieback <10 km: $200-500M
-- Tieback >20 km: $500M-1.2B
+- Dry-tree unit:  $3.5-8B
+- Tieback <10 km: $100-500M
+- Tieback 10-20 km: interpolated between the <10 km and 20 km values
+- Tieback 20 km:  $500M-1.2B; beyond 20 km add $12M (low), $20M (base) and
+  $28M (high) per km
+
+Host values are at 100,000 bopd and 1500 m or less. Capacity scales by
+(bopd/100,000)^0.6 (^0.4 for tiebacks); depth adds 0.015 % per metre beyond
+1500 m (none for tiebacks).
 
 Usage
 -----
@@ -101,7 +108,8 @@ def _depth_scale(depth_m: float, host: HostType) -> float:
     """Depth scale factor relative to reference depth.
 
     Deeper water increases CAPEX due to longer risers, mooring,
-    and installation costs. Factor is ~0.02% per metre difference.
+    and installation costs. Factor rises 0.015 % per metre beyond 1500 m.
+    The tieback branch (0.008 %) is not used by estimate_capex.
     """
     if host is HostType.SUBSEA_TIEBACK:
         # Tieback depth mainly affects flowline length, not host hull
@@ -157,7 +165,8 @@ def estimate_capex(
     Parameters
     ----------
     host_type : HostType
-        The facility type to estimate (TLP, Spar, Semi, FPSO, Subsea_Tieback).
+        The facility type to estimate (TLP, Spar, Semi, FPSO, Subsea_Tieback,
+        Dry_Tree_Unit).
     production_capacity_bopd : float
         Peak production capacity in barrels of oil per day (must be > 0).
     water_depth : float

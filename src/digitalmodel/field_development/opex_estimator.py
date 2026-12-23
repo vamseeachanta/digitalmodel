@@ -9,15 +9,19 @@ using screening assumptions, not sourced benchmarks. Amounts are on a 2024
 basis and are escalated only when ``money_year`` is given (see ``_money_year``).
 
 GoM OPEX Benchmarks (2024 basis):
-- Deepwater GoM OPEX/bbl: $15-50/bbl depending on host type and field age
-- TLP:   $80-250M/yr typical for 100k bopd field
-- Spar:  $100-300M/yr
-- Semi:  $120-400M/yr (larger crew, higher lease cost)
-- FPSO:  $150-500M/yr (lease/manning dominates)
-- Tieback: $20-80M/yr incremental to host OPEX
+Low-high values at 100k bopd, field age 5 (screening assumption, not sourced):
+- TLP:   $80-260M/yr
+- Spar:  $90-290M/yr
+- Semi:  $110-360M/yr (larger crew, higher lease cost)
+- FPSO:  $140-480M/yr (lease/manning dominates)
+- Dry-tree unit: $95-300M/yr
+- Tieback: $20-90M/yr incremental to host OPEX
 
-Field age effect: maintenance costs rise 2.5% per year after year 5
-(screening assumption, not sourced).
+Base-case OPEX per barrel at these conditions is $1.37-7.40/bbl. Amounts scale
+by (bopd/100,000)^0.7. Field age effect: the factor is 0.85 at year 0, rises
+0.03 per year to 1.0 at year 5, then maintenance costs rise
+2.5% per year after year 5, compounded. The basis string still says
+$15-50/bbl (#6279).
 
 Usage
 -----
@@ -135,7 +139,8 @@ def estimate_opex(
     Parameters
     ----------
     host_type : HostType
-        The facility type (TLP, Spar, Semi, FPSO, Subsea_Tieback).
+        The facility type (TLP, Spar, Semi, FPSO, Subsea_Tieback,
+        Dry_Tree_Unit).
     production_capacity_bopd : float
         Production capacity in barrels of oil per day (must be > 0).
     field_age_years : int

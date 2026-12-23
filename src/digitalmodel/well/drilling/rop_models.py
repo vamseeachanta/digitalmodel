@@ -6,7 +6,7 @@ ROP Prediction Models
 =====================
 
 Bourgoyne-Young (1986): 8-parameter exponential model capturing formation
-strength, compaction, overbalance, WOB, RPM, bit wear, and jet impact.
+strength, compaction, overbalance, WOB, RPM, bit wear; a8 is a constant term.
 
 Warren (1987): 2-parameter power law K*(WOB/d_b)^a * RPM^b, fitted via
 log-linear least squares regression from offset-well data.
@@ -30,7 +30,7 @@ class BourgoineYoungROP:
     """
     Bourgoyne-Young 8-parameter ROP model.
 
-    ROP = exp(a1) * f2(depth) * f3(depth) * f4(overbalance)
+    ROP = exp(2.303*a1) * f2(depth) * f3(depth) * f4(overbalance)
           * f5(WOB/d_b) * f6(RPM) * f7(bit_wear) * f8(jet_impact)
 
     Parameters
@@ -42,7 +42,7 @@ class BourgoineYoungROP:
     a5 : WOB per unit bit diameter exponent
     a6 : RPM exponent
     a7 : bit tooth wear coefficient
-    a8 : jet impact function coefficient
+    a8 : constant term exp(a8), the jet slot; no jet impact input is used
     """
 
     def __init__(

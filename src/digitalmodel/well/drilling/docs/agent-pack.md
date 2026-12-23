@@ -11,7 +11,7 @@
 | Quality manager role | Engineering calculations quality manager |
 | Status | DRAFT |
 
-Accuracy update, 2026-12-18: statements marked `main 205ab782a` were checked against that revision; all other citations keep the code pin above.
+Accuracy update, 2026-12-18: statements marked `main 205ab782a` were checked against that revision; all other citations keep the code pin above. Main `6c087bbd1` also has `casing_seats.py`, `cementing.py`, `rig_calcs.py` and `wellbore_stability.py`, which this pack does not cover.
 
 ## 1. Purpose and scope
 
@@ -65,7 +65,7 @@ There is no spatial coordinate or phase input in the steady hydraulics interface
 | Friction and ECD | Laminar slot approximation multiplied by TVD; ECD adds pressure divided by hydrostatic depth conversion | API RP 13D is named without edition or clause; `pressure_drop_annulus`, `ecd` [src/digitalmodel/well/drilling/hydraulics.py:L1-L2] [src/digitalmodel/well/drilling/hydraulics.py:L103-L156] |
 | Cuttings transport | Velocity divided by a fixed cleaning threshold, capped at unity | Code labels the threshold industry consensus; no qualified inclination, solids or particle-size model is provided by this expression [src/digitalmodel/well/drilling/hydraulics.py:L158-L170] |
 | Tripping | Effective velocity combines displacement and clinging; separate friction expression; linear inversion with yield offset | Code names Burkhardt (1961), JPT, and API RP 13D without edition/clause; `displacement_factor`, `pressure`, `_speed_for_pressure` [src/digitalmodel/well/drilling/swab_surge.py:L1-L2] [src/digitalmodel/well/drilling/swab_surge.py:L150-L212] |
-| Exponential ROP | Eight factors for formation, depth, overbalance, WOB, speed, wear and jet enhancement | Code names Bourgoyne–Young (1986), SPE textbook chapter 5; actual intercept uses `exp(2.303*a1)` although the class docstring says `exp(a1)`; issue pending (1) [src/digitalmodel/well/drilling/rop_models.py:L1-L14] [src/digitalmodel/well/drilling/rop_models.py:L29-L34] [src/digitalmodel/well/drilling/rop_models.py:L105-L134] |
+| Exponential ROP | Eight factors for formation, depth, overbalance, WOB, speed, wear and jet enhancement | Code names Bourgoyne–Young (1986), SPE textbook chapter 5; intercept uses `exp(2.303*a1)` [src/digitalmodel/well/drilling/rop_models.py:L1-L14] [src/digitalmodel/well/drilling/rop_models.py:L29-L34] [src/digitalmodel/well/drilling/rop_models.py:L105-L134] |
 | Power-law ROP | Empirical power law; fitting by log-linear normal equations and Gaussian elimination | Code names Warren (1987), SPE-13919; `WarrenROP.predict`, `fit_from_data`; this is the coded model, not a verified reproduction of the publication [src/digitalmodel/well/drilling/rop_models.py:L175-L189] [src/digitalmodel/well/drilling/rop_models.py:L225-L297] |
 | Dysfunction flags | Torque coefficient of variation, ROP jump, relative MSE, joint torque/weight jump, flow/pit increase | Threshold classifier, not a calibrated incident probability model; `DysfunctionDetector` [src/digitalmodel/well/drilling/dysfunction_detector.py:L196-L258] [src/digitalmodel/well/drilling/dysfunction_detector.py:L260-L495] |
 | Pore pressure | Eaton log-ratio relation; Bowers loading-curve inversion; between-method scatter combined with assumed model spread; optional calibration | Code names Eaton (1975), SPE 5544; Bowers (1995), SPE 27488; `eaton_pore_pressure`, `bowers_pore_pressure`, `combine_methods`, `calibrate` [src/digitalmodel/well/drilling/pore_pressure.py:L1-L2] [src/digitalmodel/well/drilling/pore_pressure.py:L281-L298] [src/digitalmodel/well/drilling/pore_pressure.py:L333-L434] |
@@ -401,7 +401,7 @@ The historical inventory count is superseded by the explicit test inventory and 
 | Open item / UNVERIFIED claim | Responsible role | Issue |
 |---|---|---|
 | Standards titles, editions, clauses and licensed-copy comparison; no verified edition conflict can be concluded | Engineering calculations quality manager | issue pending (1) |
-| Standards compliance, missing Citation sidecars, friction dimensional derivation, ROP intercept documentation and independent references beyond one limiting case | Engineering calculations quality manager | issue pending (1) |
+| Standards compliance, missing Citation sidecars, friction dimensional derivation and independent references beyond one limiting case | Engineering calculations quality manager | issue pending (1) |
 | Bore-design table provenance, incorrect source issue attribution, public-use qualification; values deliberately omitted | Maintainer | issue pending (1) |
 | Detector skipped-record quality, timing, implicit units and defaults; complete numeric validation and ROP sensitivity boundaries | Maintainer | issue pending (2) |
 | Pore-pressure uncertainty, calibration and absent-window status; trip-speed zero-slope distinction | Maintainer | issue pending (3) |

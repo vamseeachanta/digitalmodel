@@ -116,14 +116,14 @@ class DysfunctionDetector:
 
     Parameters
     ----------
-    stick_slip_window_s : rolling window size in seconds for torque CV (default 30)
+    stick_slip_window_s : torque CV window in rows, non-overlapping; s at 1 Hz (default 30)
     stick_slip_threshold : CV threshold — std(torque)/mean(torque) (default 0.20)
     stick_slip_consecutive_windows : number of consecutive windows that must exceed
         threshold before flagging (default 3)
     washout_rop_ratio : ratio actual_ROP/baseline_ROP that triggers washout (default 1.30)
     washout_param_tol : fractional tolerance for WOB/RPM "unchanged" check (default 0.05)
     bit_balling_mse_ratio : MSE / baseline_MSE ratio that triggers bit balling (default 2.0)
-    bit_balling_baseline_s : initial seconds used to compute baseline MSE (default 60)
+    bit_balling_baseline_s : initial rows for baseline MSE, at most half; s at 1 Hz (default 60)
     kick_flow_diff_pct : (flow_out-flow_in)/flow_in threshold for kick (default 0.05)
     kick_pit_gain_pct : pit_volume gain / initial_pit_volume threshold (default 0.05)
     bit_dia_in : bit diameter in inches used for MSE calculation (default 8.5)
@@ -259,7 +259,7 @@ class DysfunctionDetector:
 
     def _detect_washout(self, df: pd.DataFrame) -> list[DysfunctionEvent]:
         """
-        Washout: actual ROP > washout_rop_ratio × rolling baseline ROP,
+        Washout: actual ROP > washout_rop_ratio × fixed initial baseline ROP,
         while WOB and RPM remain within washout_param_tol of their baseline values.
 
         Baseline is the mean of the first half of the window (or first 60 rows).

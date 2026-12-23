@@ -30,7 +30,7 @@ class RainflowCounter:
         Parameters
         ----------
         method : str, default='astm'
-            Counting method: 'astm', 'simplified', 'half_cycle', 'full_cycle'
+            'half_cycle' splits closed cycles; any other value counts as 'astm'
         bin_count : int, optional
             Number of bins for histogram generation
         """

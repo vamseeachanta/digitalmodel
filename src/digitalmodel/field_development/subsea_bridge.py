@@ -400,7 +400,7 @@ class SubseaFieldCatalog:
         ...     water_depth=2200, production_capacity=100000
         ... )
         >>> match.field.name
-        'Whale'
+        'Appomattox'
         """
         if water_depth <= 0:
             raise ValueError(
