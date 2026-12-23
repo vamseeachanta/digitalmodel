@@ -5,6 +5,7 @@ import ast
 import csv
 import hashlib
 import importlib.util
+import inspect
 import json
 from functools import lru_cache
 from pathlib import Path
@@ -57,17 +58,7 @@ INPUTS = (
     ("S-N, SCF, DFF", "src/digitalmodel/fatigue/c203_sn_tables.py", "BILINEAR", "S-N classes (air, seawater with CP)"),
     ("S-N, SCF, DFF", "src/digitalmodel/fatigue/c203_sn_tables.py", "FREE_CORROSION", "S-N classes (free corrosion)"),
     ("S-N, SCF, DFF", "src/digitalmodel/fatigue/fatg.py", "FATG_SN_CURVES", "S-N curves"),
-    ("S-N, SCF, DFF", "src/digitalmodel/fatigue/sn_library.py", "get_catalog()",
-     "S-N curve records built by functions"),
-    ("S-N, SCF, DFF", "src/digitalmodel/fatigue/scf_library.py", "public functions",
-     "SCF equation and short-chord correction functions"),
-    ("S-N, SCF, DFF", "src/digitalmodel/fatigue/_scf_details.py", "public functions",
-     "SCF equation functions"),
-    ("S-N, SCF, DFF", "src/digitalmodel/fatigue/design_fatigue_factor.py", "DFFCategory",
-     "factor records held (the caller supplies factor and citation per category)"),
 )
-# Selectors of INPUTS rows whose entries are built by functions, not literal tables.
-FUNCTION_BUILT = ("get_catalog()", "public functions", "DFFCategory")
 # Category, directory, count unit, member suffixes excluded by name. One direct member is one file.
 LIBRARIES = (
     ("Line pipe and tubulars", "config/pipe/", "pipe configuration files", (".bat",)),
@@ -89,7 +80,12 @@ NON_CATALOGUE = {
     "src/digitalmodel/fatigue/fatlas_growth_multiaxial.py": ("DATASETS", "GROWTH_CASES", "STEEL_FAMILIES"),
     "src/digitalmodel/fatigue/fatg.py": ("FATG_BLOCK_FACTORS", "FATG_DIRECTION_FACTOR_PRESETS", "FATG_SPREADING_MATRIX"),
 }
-DEFERRED = ()
+FATIGUE_ROOT = "src/digitalmodel/fatigue"
+# Only the checkout's trusted implementations may be executed, even for a copied input tree.
+FATIGUE_SOURCES = (
+    "sn_library", "sn_curves", "c203_sn_tables", "c203_editions", "weld_classification",
+    "scf_library", "_scf_details", "design_fatigue_factor",
+)
 OUTPUT = "docs/domains/risers/riser-input-database-register"
 STANDARD = re.compile(r"\b(?:API|ASME|DNV|ISO|BS|ABS)[- ](?:(?:RP|Spec|TR|STD) +)?[A-Z0-9][\w.-]*\w")
 
@@ -129,9 +125,6 @@ def count_input(root: Path, relative: str, selector: str) -> tuple[int, str, str
             fields = next(csv.reader(stream))
         provenance = ", ".join(k for k in ("source_path", "wiki_path", "code_id", "n_citations", "registry_revision",
                                            "primary_url") if k in fields) or "none"
-    elif path.suffix == ".py" and selector in FUNCTION_BUILT:
-        count, provenance, status = function_built(root, relative, selector)
-        return count, provenance, status
     elif path.suffix == ".py":
         count, provenance = literal_table(root, relative, selector)
     elif selector in ("records", "sources") and path.name != "data.json":
@@ -245,40 +238,6 @@ def literal_table(root: Path, relative: str, name: str) -> tuple[int, str]:
     return count, "module docstring cites " + ", ".join(cited) if cited else "none"
 
 
-def function_built(root: Path, relative: str, selector: str) -> tuple[int, str, str]:
-    """Count catalogues that the fatigue package builds in functions.
-
-    The S-N library is built by executing the installed package, the one way
-    to count it. SCF functions are counted with ``ast``. Design fatigue
-    factors are caller inputs: the module holds categories, no factor values.
-    """
-    text = input_file(root, relative).read_text(encoding="utf-8")
-    tree = ast.parse(text)
-    cited = sorted(set(STANDARD.findall(ast.get_docstring(tree) or "")))
-    docstring = "module docstring cites " + ", ".join(cited) if cited else "none"
-    if selector == "get_catalog()":
-        from digitalmodel.fatigue.sn_library import get_catalog
-
-        curves = get_catalog().curves
-        count = len(curves)
-        sourced = sum(1 for curve in curves if curve.source)
-        unconfirmed = sum(1 for curve in curves if curve.unconfirmed)
-        return (count, f"source on {sourced} of {count} records; {unconfirmed} marked unconfirmed",
-                inventory.population(count).split(" ", 1)[0])
-    if selector == "public functions":
-        count = sum(1 for node in tree.body if isinstance(node, ast.FunctionDef) and not node.name.startswith("_"))
-        return count, docstring, inventory.population(count).split(" ", 1)[0]
-    if selector == "DFFCategory":
-        enum = next((node for node in tree.body if isinstance(node, ast.ClassDef) and node.name == selector), None)
-        if enum is None:
-            raise ValueError(f"{relative}: {selector} class is missing")
-        categories = sum(1 for node in enum.body if isinstance(node, ast.Assign))
-        if not categories:
-            raise ValueError(f"{relative}: {selector} has no categories")
-        return 0, f"Citation required per call for each of {categories} categories", "empty"
-    raise ValueError(f"{relative}: unknown function-built selector {selector}")
-
-
 def check_roots(root: Path) -> None:
     """Stop when a file or code table under a covered root has no counting rule."""
     counted = {relative for _, relative, _, _ in INPUTS}
@@ -347,6 +306,49 @@ def library_rows(root: Path) -> list[dict]:
     return rows
 
 
+def fatigue_rows(root: Path) -> list[dict]:
+    """Count runtime catalogues separately from their underlying literal tables."""
+    fatigue = importlib.import_module("digitalmodel.fatigue")
+
+    for name in FATIGUE_SOURCES:
+        relative = f"{FATIGUE_ROOT}/{name}.py"
+        source = input_file(root, relative)
+        loaded = Path(getattr(fatigue, name).__file__).resolve()
+        if loaded != ROOT / relative or source.read_bytes() != loaded.read_bytes():
+            raise ValueError(f"{relative}: runtime source differs from register input")
+
+    def row(module, selector, count, unit, provenance):
+        return dict(category="S-N, SCF, DFF", path=f"{FATIGUE_ROOT}/{module}.py", format="py",
+                    selector=selector, count=count, unit=unit, provenance=provenance,
+                    status=inventory.population(count).split(" ", 1)[0], issue=None)
+
+    curves = fatigue.sn_library.get_catalog().curves
+    if len({curve.curve_id for curve in curves}) != len(curves):
+        raise ValueError("sn_library.py: duplicate curve_id")
+    cited = sum(bool((curve.source or "").strip()) for curve in curves)
+    rows = [
+        row("sn_library", "get_catalog", len(curves), "S-N curve records",
+            f"source on {cited} of {len(curves)} records" if cited else "none"),
+        row("sn_curves", "DNV_CURVES", len(fatigue.sn_curves.DNV_CURVES),
+            "air curve keys", "derived from c203_sn_tables.BILINEAR"),
+        row("weld_classification", "list_dnv_detail_categories",
+            len(fatigue.weld_classification.list_dnv_detail_categories()),
+            "weld detail labels", "function docstring cites DNV-RP-C203"),
+        row("design_fatigue_factor", "DFFCategory", len(fatigue.design_fatigue_factor.DFFCategory),
+            "DFF categories (no default factors)", "caller supplies a Citation for each selected factor"),
+    ]
+    # Split by defining module so re-exported plate functions are counted once.
+    for module, prefix, provenance in (
+        ("scf_library", "efthymiou_", "module references and equation docstrings"),
+        ("_scf_details", "scf_", "function docstrings and AssumedSCF assumptions"),
+    ):
+        functions = inspect.getmembers(getattr(fatigue, module), inspect.isfunction)
+        count = sum(name.startswith(prefix) and fn.__module__ == f"digitalmodel.fatigue.{module}"
+                    for name, fn in functions)
+        rows.append(row(module, prefix + "*", count, "SCF equations", provenance))
+    return rows
+
+
 def build_register(root: Path = ROOT) -> dict:
     check_roots(root)
     rows = []
@@ -357,18 +359,19 @@ def build_register(root: Path = ROOT) -> dict:
             raise ValueError(f"{relative}: {error}") from error
         rows.append(dict(category=category, path=relative, format=Path(relative).suffix[1:],
                          selector=selector, count=count, unit=unit, provenance=provenance, status=status, issue=None))
+    rows.extend(fatigue_rows(root))
     rows.extend(library_rows(root))
     source = input_file(root, "data/riser_capability/riser_types.yml")
     for absent in _parse_yaml(source.read_text(encoding="utf-8"))["absent_database_categories"]:
         rows.append(dict(category=absent["category"], path=None, format=None, selector=None,
                          count=None, unit=None, provenance="none", status="absent", issue=absent["issue"]))
-    return {"not_yet_counted": sorted(DEFERRED), "rows": rows}
+    return {"not_yet_counted": [], "rows": rows}
 
 
 def render(register: dict) -> dict[str, bytes]:
     lines = ["# Riser input-database register", "",
              "#3954: single-file inputs, `config/pipe/`, `data/vessels/`, the line-type and buoy-type libraries",
-             "and the literal tables in `src/digitalmodel/fatigue/` and `src/digitalmodel/materials/line_pipe.py`.", "",
+             "and the code catalogues in `src/digitalmodel/fatigue/` and `src/digitalmodel/materials/line_pipe.py`.", "",
              "Generated by `scripts/riser_capability/build_database_register.py`; counts are recomputed.",
              "Population only: engineering qualification, standards verification and source redistribution rights",
              "are not established. Empty means zero records; seeded means all catalogue rows are synthetic;",
@@ -376,15 +379,15 @@ def render(register: dict) -> dict[str, bytes]:
              "Library rows count one direct `.yml` member as one type-definition file; YAML models and includes",
              "are not evaluated. Library population states file presence only; model validity and engineering",
              "suitability are not established. Provenance labels are detected without copying source values.", "",
-             "Source rows count the entries of a public module-level literal table, read with `ast` without",
+             "Literal rows count the entries of a public module-level literal table, read with `ast` without",
              "importing the module; a mapping of mappings counts its inner entries. Schedule counts include",
              "designation keys, including STD/XS/XXS designation keys; these can alias numbered schedules.",
              "The pipe configuration directory has one aggregate row; member filenames are omitted.",
              "Walls without a schedule count once per NPS and thickness in the [supplier comparison](../materials/line-pipe-walls.md).",
-             "Other code tables cite the standards named in the module docstring. The S-N library that the fatigue",
-             "package builds in functions is counted by executing the installed package (`get_catalog()`). SCF rows",
-             "count public functions with `ast`. The DFF row holds no factor records: the caller supplies each factor",
-             "and its citation, so it is reported empty.", "",
+             "The fatigue package builds its S-N catalogue at runtime. Counts include unconfirmed curves.",
+             "The air keys and weld labels overlap the source tables. Do not sum these rows.",
+             "SCF counts cover Efthymiou and detail equations, excluding short-chord correction helpers.",
+             "DFF categories require caller-supplied values and citations. No default factors are implied.", "",
              "## Revision history", "",
              "| Revision | Date | What changed and why |", "| --- | --- | --- |",
              "| 1 | 2026-11-16 | Count the line-type and buoy-type library members to expose remaining input coverage. |",
@@ -392,7 +395,7 @@ def render(register: dict) -> dict[str, bytes]:
              "| 3 | 2026-12-12 | Aggregate pipe filenames, validate records and literal keys, correct metocean units and retain deferred catalogues. |",
              "| 4 | 2026-12-14 | Count the new coatings and joints catalogues to distinguish empty records from missing catalogues. |",
              "| 5 | 2026-12-20 | Count line-pipe walls without a schedule separately from named schedules. |",
-             "| 6 | 2026-12-22 | Count the function-built S-N, SCF and DFF catalogues to close the deferred scope. |", "",
+             "| 6 | 2026-12-22 | Distinguish runtime curves, weld labels, SCF equations and DFF categories. |", "",
              "Table 1. Register revision history.", "",
              "| Category | Path | Format | Count | Unit | Status | Provenance mechanism | Open issue |",
              "| --- | --- | --- | --- | --- | --- | --- | --- |"]
@@ -409,7 +412,7 @@ def render(register: dict) -> dict[str, bytes]:
               "Code tables that are not S-N, SCF or DFF records are excluded: "
               + "; ".join(f"`{p}` " + ", ".join(f"`{n}`" for n in names) for p, names in NON_CATALOGUE.items()) + ".",
               "Any other file or literal table under a covered root stops generation.", "",
-              "## Not yet counted (remaining scope of #3954)", ""]
+              "## Uncounted catalogues", ""]
     lines += [f"- `{path}`" for path in register["not_yet_counted"]] or ["None."]
     lines += ["", "## Reproduce", "", "```bash", "export MPLCONFIGDIR=$(mktemp -d)",
               "PYTHONPATH=src uv run python scripts/riser_capability/build_database_register.py",
@@ -417,7 +420,7 @@ def render(register: dict) -> dict[str, bytes]:
               'PYTHONPATH=src uv run python -m pytest tests/riser_capability/test_database_register.py -q -m "not solver"',
               "```", "", "## Run-it-yourself prompt", "",
               "Regenerate the register, independently recount its covered inputs, and run the commands above.",
-              "Keep the deferred roots explicit; report population without an engineering qualification claim.", ""]
+              "Report population without an engineering qualification claim.", ""]
     encoded = ['{', '"not_yet_counted": ' + json.dumps(register["not_yet_counted"]) + ',', '"rows": [']
     encoded += [json.dumps(row, sort_keys=True, separators=(",", ":")) + ("," if i < len(register["rows"])-1 else "")
                 for i, row in enumerate(register["rows"])]

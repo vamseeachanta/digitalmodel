@@ -10,7 +10,8 @@ panel solvers (no buckling physics reimplemented):
   ``tau_cr = JO(k_tau * pi^2 E / (12(1-nu^2)) * (t_w/d)^2)`` with the classical
   shear coefficient ``k_tau`` (a/d branches) and the **same** Johnson-Ostenfeld
   inelastic knockdown as the plate solver
-  (:meth:`...buckling.PlateBucklingAnalyzer.johnson_ostenfeld`).
+  (:meth:`...buckling.PlateBucklingAnalyzer.johnson_ostenfeld_shear`, which
+  takes the shear yield stress ``fy / sqrt(3)`` as its reference).
 
 * **Girder tripping** (lateral-torsional buckling of a deep girder): reuses the
   validated DNV-RP-C201 Sec. 7.5.2 tripping solver
@@ -88,15 +89,16 @@ def web_shear_buckling_stress(web: WebPanel,
     """Critical shear-buckling stress of a web panel (MPa).
 
     ``tau_e = k_tau * pi^2 E / (12(1-nu^2)) * (t_w/d)^2``; the inelastic value is
-    the plate solver's Johnson-Ostenfeld knockdown of ``tau_e``.
+    the plate solver's Johnson-Ostenfeld knockdown of ``tau_e`` against the
+    shear yield stress ``fy / sqrt(3)``.
     """
     e = material.youngs_modulus
     nu = material.poissons_ratio
     k_tau = web_shear_buckling_coefficient(web.depth_mm, web.panel_length_mm)
     tau_e = (k_tau * math.pi ** 2 * e / (12.0 * (1.0 - nu ** 2))
              * (web.thickness_mm / web.depth_mm) ** 2)
-    # Reuse the validated inelastic (Johnson-Ostenfeld) correction.
-    return PlateBucklingAnalyzer(material).johnson_ostenfeld(tau_e)
+    # Johnson-Ostenfeld against the shear yield stress fy/sqrt(3) (#5788).
+    return PlateBucklingAnalyzer(material).johnson_ostenfeld_shear(tau_e)
 
 
 @dataclass(frozen=True)

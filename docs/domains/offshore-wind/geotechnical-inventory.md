@@ -32,8 +32,10 @@ for natural frequency, suction bucket installation in sand.
 ## 2. Cross-checks on published cases
 
 Adapter: `src/digitalmodel/geotechnical/crosscheck.py`. Tests:
-`tests/geotechnical/test_crosscheck_open_source.py` (18 tests; 10 need openpile
-and groundhog and skip without them).
+`tests/geotechnical/test_crosscheck_open_source.py` (28 tests; 15 run openpile
+and groundhog in a separate process through
+`scripts/oss_pilots/geotech_gpl_worker.py` and skip unless
+`DIGITALMODEL_GPL_PYTHON` is set, #5773).
 
 Published case: University of Florida Bridge Software Institute,
 *FB-MultiPier p-y Modeling Comparison: FB-MultiPier vs LPILE*, Example 2-3

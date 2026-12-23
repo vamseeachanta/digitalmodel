@@ -1,4 +1,4 @@
-"""Independent counts, integrity failures and reproducibility for Job 1 of #3954."""
+"""Independent counts, integrity failures and reproducibility for #3954."""
 import csv
 import importlib.util
 import json
@@ -12,7 +12,6 @@ import yaml
 ROOT = Path(__file__).resolve().parents[2]
 SCRIPT = "scripts/riser_capability/build_database_register.py"
 OUTPUTS = [f"docs/domains/risers/riser-input-database-register.{ext}" for ext in ("md", "json")]
-DEFERRED = set()
 
 
 @pytest.fixture(scope="module")
@@ -27,6 +26,7 @@ def builder():
 @pytest.fixture
 def inputs(builder, tmp_path):
     paths = {entry[1] for entry in builder.INPUTS}
+    paths.update(f"{builder.FATIGUE_ROOT}/{name}.py" for name in builder.FATIGUE_SOURCES)
     paths.update({"data/riser_capability/riser_types.yml", "data/rao_database.manifest.json"})
     for path in list(paths):
         if path.endswith("/data.json"):
@@ -68,11 +68,8 @@ def test_counts_and_provenance_match_independent_sources(builder):
     original_paths = {entry[1] for entry in builder.INPUTS}
     # The legacy FATG module docstring names no standard; the register reports that absence.
     assert by_path["src/digitalmodel/fatigue/fatg.py"]["provenance"] == "none"
-    # The plate and weld SCF module holds no source for its formulas (#4949).
-    assert by_path["src/digitalmodel/fatigue/_scf_details.py"]["provenance"] == "none"
-    unsourced = {"src/digitalmodel/fatigue/fatg.py", "src/digitalmodel/fatigue/_scf_details.py"}
     assert all(r["provenance"] != "none" for r in rows
-               if r["path"] in original_paths and r["path"] not in unsourced)
+               if r["path"] in original_paths and r["path"] != "src/digitalmodel/fatigue/fatg.py")
     # 22 since #5446 (PRO-118): AWS C1 (category C') has no catalogue record and was removed.
     assert by_path["data/fatigue/sn_curves.yaml"]["count"] == 22
     assert by_path["data/geotechnical/geotech_database.yaml"]["count"] == 60
@@ -92,9 +89,9 @@ def test_paths_inventory_absences_and_deferred_scope(builder):
     assert {r["category"] for r in absent} == {r["category"] for r in inventory["absent_database_categories"]}
     assert all(r["path"] is None and r["count"] is None for r in absent)
     assert {r["issue"] for r in absent} == {r["issue"] for r in inventory["absent_database_categories"]}
-    assert set(register["not_yet_counted"]) == DEFERRED
+    assert register["not_yet_counted"] == []
     text = builder.render(register)[OUTPUTS[0]].decode()
-    assert {line[3:-1] for line in text.splitlines() if line.startswith("- `")} == DEFERRED
+    assert "## Uncounted catalogues\n\nNone." in text
     assert text.index("Table 2.") > text.rindex("| absent |")
     assert "## Reproduce" in text and "## Run-it-yourself prompt" in text
 
@@ -203,6 +200,7 @@ def test_all_register_dependencies_select_subsea(builder, monkeypatch):
         "tests/riser_capability/test_database_register.py", "data/riser_capability/riser_types.yml",
         "data/rao_database.manifest.json", "scripts/riser_capability/build_riser_inventory.py"}
     libraries = [entry[1] for entry in builder.LIBRARIES]
+    paths.update(f"{builder.FATIGUE_ROOT}/{name}.py" for name in builder.FATIGUE_SOURCES)
     paths.update(libraries)
     paths.update(p.relative_to(ROOT).as_posix() for root in libraries for p in (ROOT / root).iterdir())
     paths.update(builder.VESSEL_METADATA)
@@ -303,8 +301,8 @@ def load_source(relative, monkeypatch):
 
 def test_code_tables_match_runtime_values(builder, monkeypatch):
     line_pipe = importlib.import_module("digitalmodel.materials.line_pipe")
-    rows = {(r["path"], r["selector"]): r for r in builder.build_register()["rows"]
-            if r["format"] == "py" and r["selector"] not in builder.FUNCTION_BUILT}
+    rows = {(r["path"], r["selector"]): r for r in builder.build_register()["rows"] if r["format"] == "py"
+            and r["path"] in {entry[1] for entry in builder.INPUTS}}
     tables = load_source("src/digitalmodel/fatigue/c203_sn_tables.py", monkeypatch)
     fatg = load_source("src/digitalmodel/fatigue/fatg.py", monkeypatch)
     expected = {
@@ -453,26 +451,41 @@ def test_schedule_aliases_are_reported_with_independent_recount(builder):
     assert "including STD/XS/XXS designation keys" in text
 
 
-def test_function_built_fatigue_rows_match_runtime_values(builder):
-    """The deferred S-N, SCF and DFF catalogues are counted (#3954)."""
-    import inspect
+def test_runtime_catalogue_counts_and_provenance(builder):
+    fatigue = importlib.import_module("digitalmodel.fatigue")
 
-    from digitalmodel.fatigue import _scf_details, design_fatigue_factor, scf_library
-    from digitalmodel.fatigue.sn_library import get_catalog
+    rows = {row["selector"]: row for row in builder.build_register()["rows"]
+            if row["format"] == "py" and Path(row["path"]).stem in builder.FATIGUE_SOURCES
+            and row["selector"] not in {"BILINEAR", "FREE_CORROSION"}}
+    assert {key: row["count"] for key, row in rows.items()} == {
+        "get_catalog": len({record.curve_id for record in fatigue.search_curves()}),
+        "DNV_CURVES": len(fatigue.c203_sn_tables.BILINEAR),
+        "list_dnv_detail_categories": len(fatigue.c203_sn_tables.BILINEAR) + 1,  # tubular T
+        "DFFCategory": len(fatigue.DFFCategory.__members__),
+        "efthymiou_*": 4,  # T/Y axial, IPB, OPB and K axial
+        "scf_*": 6,  # butt, two cruciform, fillet toe, shoulder and groove
+    }
+    assert all(row["status"] == "populated" for row in rows.values())
+    count = rows["get_catalog"]["count"]
+    assert rows["get_catalog"]["provenance"] == f"source on {count} of {count} records"
+    assert "no default factors" in rows["DFFCategory"]["unit"]
 
-    rows = {row["path"]: row for row in builder.build_register()["rows"]}
-    curves = get_catalog().curves
-    sn = rows["src/digitalmodel/fatigue/sn_library.py"]
-    assert sn["count"] == len(curves) and sn["status"] == "populated"
-    assert f"{sum(1 for c in curves if c.unconfirmed)} marked unconfirmed" in sn["provenance"]
 
-    def public_functions(module):
-        return sum(1 for name, obj in vars(module).items()
-                   if inspect.isfunction(obj) and obj.__module__ == module.__name__
-                   and not name.startswith("_"))
+def test_register_rejects_mismatched_runtime_source(builder, inputs):
+    path = inputs / builder.FATIGUE_ROOT / "sn_library.py"
+    path.write_text("raise AssertionError('must never run copied source')\n")
+    with pytest.raises(ValueError, match="sn_library.py: runtime source differs"):
+        builder.build_register(inputs)
 
-    assert rows["src/digitalmodel/fatigue/scf_library.py"]["count"] == public_functions(scf_library)
-    assert rows["src/digitalmodel/fatigue/_scf_details.py"]["count"] == public_functions(_scf_details)
-    dff = rows["src/digitalmodel/fatigue/design_fatigue_factor.py"]
-    assert dff["count"] == 0 and dff["status"] == "empty"
-    assert f"each of {len(design_fatigue_factor.DFFCategory)} categories" in dff["provenance"]
+
+def test_check_detects_runtime_catalogue_drift(builder, inputs, monkeypatch):
+    from digitalmodel.fatigue import sn_library
+
+    assert builder.main([], inputs) == 0
+    original = {path: (inputs / path).read_bytes() for path in OUTPUTS}
+    catalog = sn_library.get_catalog().model_copy(update={"curves": []})
+    monkeypatch.setattr(sn_library, "get_catalog", lambda: catalog)
+    row = next(r for r in builder.fatigue_rows(inputs) if r["selector"] == "get_catalog")
+    assert (row["count"], row["status"], row["provenance"]) == (0, "empty", "none")
+    assert builder.main(["--check"], inputs) == 1
+    assert original == {path: (inputs / path).read_bytes() for path in OUTPUTS}

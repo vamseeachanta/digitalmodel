@@ -14,9 +14,9 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 REPO = "vamseeachanta/digitalmodel"
-REQUIRED = set(
-    "quality-gates-by-domain.yml quality-gates.yml repo-structure.yml".split()
-)
+# Quality Gates and Quality Gates by Domain no longer run on a push to main
+# (22 Dec 2026, docs/ci/per-merge-matrix-pilot.md): the nightly covers the shards.
+REQUIRED = {"repo-structure.yml"}
 NIGHTLY = "full-matrix-sweep.yml"
 FAILED = re.compile(
     r"(?:FAILED|ERROR|FAIL)\s+((?:tests|src)/[^\s]+)|" r"(?:not ok \d+ - |● )([^\r\n]+)"

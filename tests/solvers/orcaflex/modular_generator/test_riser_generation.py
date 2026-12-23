@@ -87,6 +87,12 @@ class TestRiserSchemaValidation:
         with pytest.raises(ValidationError, match="below the seabed"):
             EndConnection(type=ConnectionType.ANCHOR, position=[10, 0, -100])
 
+    def test_end_connection_anchor_at_seabed_boundary(self):
+        """z = 0 (on the seabed) is accepted; just below it is refused (#3988)."""
+        assert EndConnection(type=ConnectionType.ANCHOR, position=[10, 0, 0]).position[2] == 0
+        with pytest.raises(ValidationError, match="below the seabed"):
+            EndConnection(type=ConnectionType.ANCHOR, position=[10, 0, -1e-6])
+
     def test_end_connection_fixed_keeps_global_z(self):
         """A fixed end takes a global position, so a negative z is accepted (#3988)."""
         conn = EndConnection(type=ConnectionType.FIXED, position=[10, 0, -100])

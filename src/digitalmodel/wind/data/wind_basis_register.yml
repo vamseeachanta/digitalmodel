@@ -603,6 +603,15 @@ values:
     meaning: "older API gust factor, independent of wind speed"
     value: {g3: 3.0, n: 0.6, i0: 0.15, zs: 20.0, exponent: -0.125, t_max: 60.0}
 
+  spectrum.api.constants:
+    document: api-2sk
+    locator: "B.3.2, Eq. B.14 p60, Eq. B.15 and B.16 p61; profile B.3.1 Eq. B.10 p60"
+    locator_status: confirmed
+    unit: "-"
+    note: "Read in the held copy, 2026-12-22. S(f) = sigma^2/fp / (1 + 1.5 f/fp)^(5/3); sigma = I(z) U(z) with I(z) of B.13 (gust.api2sk.older_api); fp = alpha U(z)/z, 0.01 <= alpha <= 0.1; alpha = 0.025 is the average of measured spectra; U(z) = U0 (z/zR)^0.125, zR = 10 m. The spectrum of earlier API RP 2A editions, replaced there by NPD (Appendix B, B.1, p59)."
+    meaning: "API one-point wind spectrum: peak factor, exponent as a fraction, alpha bounds and mean, profile exponent and reference height"
+    value: {peak_factor: 1.5, exponent_num: 5.0, exponent_den: 3.0, alpha_min: 0.01, alpha_max: 0.1, alpha_mean: 0.025, profile_exponent: 0.125, z_ref: 10.0}
+
   spectrum.npd.constants:
     document: orcina-spectra
     locator: "NPD spectrum, first 2 displayed equations (unnumbered)"

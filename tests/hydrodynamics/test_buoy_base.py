@@ -239,3 +239,35 @@ def test_circular_axis_inputs_and_drag_tables():
     assert calculator.get_translational_x_cd() == (8, {"deep": 1, "splash": 3})
     assert calculator.get_translational_y_cd() == (6, {"deep": 1, "splash": 3})
     assert calculator.get_translational_z_cd() == (2 * math.pi, {"deep": 2, "splash": 6})
+
+
+@pytest.mark.parametrize("shape", SHAPES, ids=lambda c: c.__name__)
+@pytest.mark.parametrize(
+    "cov, expected",
+    [
+        (None, [0.1, -0.2, 0.3]),
+        ({"x": None, "y": None, "z": None}, [0.1, -0.2, 0.3]),
+        ({"x": 0.0, "y": None, "z": 0.25}, [0.0, -0.2, 0.25]),
+        ({"x": 0.0, "y": 0.0, "z": 0.25}, [0.0, 0.0, 0.25]),
+    ],
+)
+def test_null_cov_takes_the_cog(shape, cov, expected):
+    """Issue #20: a CoV equal to the CoG may be left null in the input."""
+    calculator = shape()
+    cfg = make_cfg(cov=cov)
+    properties = calculator.get_properties(cfg)
+    template = copy.deepcopy(OrcaflexModelUtilities().get_6d_buoy_template())
+    buoy = calculator.update_6d_buoy(template, properties, "deep")["6DBuoys"]["buoy"]
+    assert buoy["CentreOfVolume"] == expected
+    assert buoy["CentreOfMass"] == [0.1, -0.2, 0.3]
+
+
+@pytest.mark.parametrize("shape", SHAPES, ids=lambda c: c.__name__)
+def test_omitted_cov_takes_the_cog(shape):
+    calculator = shape()
+    cfg = make_cfg()
+    del cfg["inputs"]["cov"]
+    properties = calculator.get_properties(cfg)
+    template = copy.deepcopy(OrcaflexModelUtilities().get_6d_buoy_template())
+    buoy = calculator.update_6d_buoy(template, properties, "deep")["6DBuoys"]["buoy"]
+    assert buoy["CentreOfVolume"] == [0.1, -0.2, 0.3]
