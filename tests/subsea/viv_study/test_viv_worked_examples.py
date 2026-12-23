@@ -121,3 +121,34 @@ def test_pinned_pinned_riser_frequency_is_beam_theory():
     assert res.frequency > 0.0
     res2 = FrequencyCalculator().calculate_natural_frequency(member, mode=2)
     assert res2.frequency / res.frequency == pytest.approx(4.0, rel=1e-6)
+
+
+_REPO = __import__("pathlib").Path(__file__).resolve().parents[3]
+_GUIDE = _REPO / "docs" / "domains" / "viv" / "viv-analysis-method-selection.md"
+_CSV = _REPO / "docs" / "domains" / "viv" / "viv_worked_example.csv"
+
+
+def test_published_sweep_csv_matches_solver():
+    # The CSV beside the guide must be the current output of
+    # examples/viv/viv_worked_example.py (regenerate it with the PNG).
+    import csv
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location("viv_worked_example", _REPO / "examples" / "viv" / "viv_worked_example.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    rows = mod.sweep([0.05 * k for k in range(1, 31)])
+    with open(_CSV, encoding="utf-8") as fh:
+        published = [[float(x) for x in row] for row in list(csv.reader(fh))[1:]]
+    assert len(published) == len(rows)
+    for got, pub in zip(rows, published):
+        assert list(got) == pytest.approx(pub, rel=1e-9, abs=1e-15)
+
+
+def test_guide_table_3_quotes_current_solver_values(case):
+    # Table 3 and the life sentence quote the 0.5 m/s case at three/four decimals
+    _, r = case
+    text = _GUIDE.read_text(encoding="utf-8")
+    assert f"| {r.cf_A_over_D:.3f} |" in text
+    assert f"| {r.cf_stress_mpa:.3f} MPa |" in text
+    assert f"fatigue life is {r.fatigue_life_years:.3f} years" in text
