@@ -317,7 +317,6 @@ cases:
   hand_calculation: Table row, very dense sand.
 
 - id: sand-table-limiting-bearing
-  assumed: true  # 3 / 5 / 10 / 12 MPa confirmed by one public source; two others give 2.9 / 4.8 / 9.6 / 12 MPa
   function: digitalmodel.geotechnical.piles:sand_design_parameters
   call: digitalmodel.geotechnical.piles:sand_design_parameters
   kwargs: {relative_density: dense, soil: sand}
@@ -327,8 +326,8 @@ cases:
   units: {relative_density: "-", soil: "-", q_lim: kPa}
   source:
     type: published_table
-    ref: API RP 2GEO (2011) Sec. 8.1.4, Table 1 (SI values); API RP 2A-WSD 21st ed. Supplement 3, Table 6.4.3-1
-  hand_calculation: Table row, dense sand, limiting unit end bearing 10 MPa.
+    ref: API RP 2GEO (2011) Table 1 SI values (3 / 5 / 10 / 12 MPa), also implemented in groundhog (API RP 2GEO 2011) and in a published table on the API RP 2A 2007 basis; the 2.9 / 4.8 / 9.6 / 12 MPa values are the older 60 / 100 / 200 / 250 ksf conversion (2002 basis) and are not used here
+  hand_calculation: Table row, dense sand, limiting unit end bearing 10 MPa (2011 basis).
 
 - id: sand-table-loose-refused
   function: digitalmodel.geotechnical.piles:sand_design_parameters
@@ -430,7 +429,6 @@ cases:
   hand_calculation: q = Nq sigma_v' = 40 x 100 = 4000 kPa < 10 MPa.
 
 - id: sand-bearing-dense-sigma300-limited
-  assumed: true  # the 10 MPa limiting end bearing is confirmed by one public source; two others give 9.6 MPa (the older API RP 2A conversion)
   function: digitalmodel.geotechnical.piles:end_bearing_sand
   call: digitalmodel.geotechnical.piles:end_bearing_sand
   kwargs:
@@ -442,7 +440,7 @@ cases:
   units: {effective_overburden_kpa: kPa, parameters: "-", q: kPa, limited: "-"}
   source:
     type: standard
-    ref: API RP 2GEO (2011) Sec. 8.1.4, Eq. 22 and Table 1
+    ref: API RP 2GEO (2011) Sec. 8.1.4, Eq. 22; limit from API RP 2GEO (2011) Table 1 SI values (3 / 5 / 10 / 12 MPa), also implemented in groundhog (API RP 2GEO 2011) and in a published table on the API RP 2A 2007 basis; the 2.9 / 4.8 / 9.6 / 12 MPa values are the older 60 / 100 / 200 / 250 ksf conversion (2002 basis) and are not used here
   hand_calculation: 40 x 300 = 12000 kPa > 10000 kPa, so q = 10000 kPa (limited).
 
 - id: sand-bearing-int64-stress
@@ -621,10 +619,11 @@ cases:
   units: {pile_diameter_m: m, pile_length_m: m, tip_condition: "-", layers: "m, kPa", total: kN, shaft: kN, tip: kN}
   source:
     type: standard
-    ref: API RP 2GEO (2011) Sec. 8.1.2 Eq. 16, 8.1.4 Eq. 21 and 22, Table 1 (dense sand)
+    ref: API RP 2GEO (2011) Sec. 8.1.2 Eq. 16, 8.1.4 Eq. 21 and 22, Table 1 (dense sand); the 10 MPa tip limit on the 2011 basis, as sand-bearing-dense-sigma300-limited
   hand_calculation: >-
     f1 = 0.46 x 50 = 23 kPa; f2 = min(0.46 x 250, 96) = 96 kPa; shaft = pi x 1.5 x 10 x 119 =
     5607.742887 kN; q = min(40 x 250, 10000) = 10000 kPa; tip = 10000 x pi x 1.5^2/4 = 17671.458676 kN.
+    The 9.6 MPa (2002 basis) limit would give tip 9600 x pi x 1.5^2/4 = 16964.600329 kN and total 22572.343216 kN.
 
 - id: pile-axial-clay-over-sand
   function: digitalmodel.geotechnical.piles:axial_capacity
@@ -693,8 +692,8 @@ cases:
   tolerance: {rel: 1.0e-9}
   units: {phi_deg: deg, Nc: "-", Nq: "-", Ngamma: "-"}
   source:
-    type: published_table
-    ref: Brinch Hansen (1970); tabulated 14.83, 6.40, 2.95 (Hansen factors) in Bowles, Foundation Analysis and Design, 5th ed., Table 4-4
+    type: textbook
+    ref: Brinch Hansen (1970) closed-form factors Nq = exp(pi tan phi) tan^2(45 + phi/2), Nc = (Nq - 1) cot phi, Ngamma = 1.5 (Nq - 1) tan phi; values calculated from these formulas, not read from a printed table
   hand_calculation: >-
     Nq = exp(pi tan 20) tan^2(55) = 6.399394; Nc = (Nq - 1)/tan 20 = 14.834712;
     Ngamma = 1.5 (Nq - 1) tan 20 = 2.947828.
@@ -708,8 +707,8 @@ cases:
   tolerance: {rel: 1.0e-9}
   units: {phi_deg: deg, Nc: "-", Nq: "-", Ngamma: "-"}
   source:
-    type: published_table
-    ref: Brinch Hansen (1970); tabulated 20.72, 10.66, 6.76 in Bowles, Table 4-4
+    type: textbook
+    ref: Brinch Hansen (1970) closed-form factors Nq = exp(pi tan phi) tan^2(45 + phi/2), Nc = (Nq - 1) cot phi, Ngamma = 1.5 (Nq - 1) tan phi; values calculated from these formulas, not read from a printed table
   hand_calculation: Nq = exp(pi tan 25) tan^2(57.5) = 10.662142; Nc = 20.720531; Ngamma = 6.758296.
 
 - id: mudmat-factors-phi30
@@ -721,8 +720,8 @@ cases:
   tolerance: {rel: 1.0e-9}
   units: {phi_deg: deg, Nc: "-", Nq: "-", Ngamma: "-"}
   source:
-    type: published_table
-    ref: Brinch Hansen (1970); tabulated 30.14, 18.40, 15.07 in Bowles, Table 4-4
+    type: textbook
+    ref: Brinch Hansen (1970) closed-form factors Nq = exp(pi tan phi) tan^2(45 + phi/2), Nc = (Nq - 1) cot phi, Ngamma = 1.5 (Nq - 1) tan phi; values calculated from these formulas, not read from a printed table
   hand_calculation: Nq = exp(pi / sqrt 3) x 3 = 18.401122; Nc = 17.401122 x sqrt 3 = 30.139628; Ngamma = 1.5 x 17.401122 / sqrt 3 = 15.069814.
 
 - id: mudmat-factors-phi35
@@ -734,8 +733,8 @@ cases:
   tolerance: {rel: 1.0e-9}
   units: {phi_deg: deg, Nc: "-", Nq: "-", Ngamma: "-"}
   source:
-    type: published_table
-    ref: Brinch Hansen (1970); tabulated 46.12, 33.30, 33.92 in Bowles, Table 4-4
+    type: textbook
+    ref: Brinch Hansen (1970) closed-form factors Nq = exp(pi tan phi) tan^2(45 + phi/2), Nc = (Nq - 1) cot phi, Ngamma = 1.5 (Nq - 1) tan phi; values calculated from these formulas, not read from a printed table
   hand_calculation: Nq = 33.296091; Nc = 46.123599; Ngamma = 33.920950.
 
 - id: mudmat-factors-phi40
@@ -747,8 +746,8 @@ cases:
   tolerance: {rel: 1.0e-9}
   units: {phi_deg: deg, Nc: "-", Nq: "-", Ngamma: "-"}
   source:
-    type: published_table
-    ref: Brinch Hansen (1970); tabulated 75.31, 64.20, 79.54 in Bowles, Table 4-4
+    type: textbook
+    ref: Brinch Hansen (1970) closed-form factors Nq = exp(pi tan phi) tan^2(45 + phi/2), Nc = (Nq - 1) cot phi, Ngamma = 1.5 (Nq - 1) tan phi; values calculated from these formulas, not read from a printed table (a published Bowles Table 4-4 reproduction prints Nc = 75.25, Nq = 64.1 at 40 deg, within 0.15 %)
   hand_calculation: Nq = 64.195206; Nc = 75.313114; Ngamma = 79.540612.
 
 - id: mudmat-mcp-ordinary
@@ -767,7 +766,7 @@ cases:
     ref: Brinch Hansen (1970) phi = 0, shape factor 1 + 0.2 B'/L', Meyerhof effective width; benchmarks/mcp_independent_check/cases.py mat(234) and results.csv
   hand_calculation: >-
     e = 234/936 = 0.25 m, B' = 5.6 - 0.5 = 5.1 m, A' = 45.9 m2; q = 14 x 5.141593 x (1 + 0.2 x 5.1/9)
-    = 80.140258 kPa; V = 3678.439349 kN; sliding = 14 x 45.9 = 642.6 kN.
+    = 80.140291 kPa; V = 3678.439349 kN; sliding = 14 x 45.9 = 642.6 kN.
 
 - id: mudmat-mcp-limit
   function: digitalmodel.geotechnical.mudmat:mudmat_bearing_capacity
@@ -794,16 +793,17 @@ cases:
   kwargs: {width_b_m: 4.0, length_l_m: 8.0, embedment_depth_m: 2.0, condition: undrained,
            undrained_shear_strength_kpa: 25.0, submerged_unit_weight_kn_m3: 6.0, vertical_load_kn: 1000.0}
   outputs: {q: q_ult_kpa, V: vertical_capacity_kn, dc: depth_factors.dc}
-  expected: {q: 181.6725575683, V: 5813.521842186, dc: 1.2}
+  expected: {q: 179.1017612417, V: 5731.256359733, dc: 1.2}
   tolerance: {rel: 1.0e-9}
   units: {width_b_m: m, length_l_m: m, embedment_depth_m: m, condition: "-", undrained_shear_strength_kpa: kPa,
           submerged_unit_weight_kn_m3: kN/m3, vertical_load_kn: kN, q: kPa, V: kN, dc: "-"}
   source:
     type: textbook
-    ref: Brinch Hansen (1970) depth factor d'c = 0.4 D/B for D/B <= 1
+    ref: Brinch Hansen (1970) phi = 0 form q = su Nc (1 + s'c + d'c - i'c) + gamma' D, s'c = 0.2 B'/L', d'c = 0.4 k, k = D/B for D/B <= 1 (additive, no shape-depth product); Molina and Kellezi, Sec. 4.1, Eq. 2; USACE EM 1110-1-1905 (1992) Table 4-5
   hand_calculation: >-
-    dc = 1 + 0.4 x 2/4 = 1.2; sc = 1 + 0.2 x 0.5 = 1.1; q = 25 x 5.141593 x 1.1 x 1.2 + 6 x 2 =
-    169.672558 + 12 = 181.672558 kPa; V = 181.672558 x 32 = 5813.521842 kN.
+    s'c = 0.2 x 4/8 = 0.1; d'c = 0.4 x 2/4 = 0.2 (dc = 1 + d'c = 1.2); q = 25 x 5.141593 x (1 + 0.1 + 0.2) + 6 x 2 =
+    167.101761 + 12 = 179.101761 kPa; V = 179.101761 x 32 = 5731.256360 kN. The product 1.1 x 1.2 = 1.32 adds
+    the cross term 0.02 and gives 181.672558 kPa and 5813.521842 kN (1.44 % high, #5989).
 
 - id: mudmat-undrained-deep-DB2
   function: digitalmodel.geotechnical.mudmat:mudmat_bearing_capacity
@@ -811,17 +811,19 @@ cases:
   kwargs: {width_b_m: 2.0, length_l_m: 4.0, embedment_depth_m: 4.0, condition: undrained,
            undrained_shear_strength_kpa: 20.0, submerged_unit_weight_kn_m3: 7.0, vertical_load_kn: 50.0}
   outputs: {dc: depth_factors.dc, V: vertical_capacity_kn}
-  expected: {dc: 1.442859487123, V: 1529.672850091}
+  expected: {dc: 1.442859487118, V: 1493.240800718}
   tolerance: {rel: 1.0e-9}
   units: {width_b_m: m, length_l_m: m, embedment_depth_m: m, condition: "-", undrained_shear_strength_kpa: kPa,
           submerged_unit_weight_kn_m3: kN/m3, vertical_load_kn: kN, dc: "-", V: kN}
   source:
     type: textbook
-    ref: Brinch Hansen (1970) depth factor, k = arctan(D/B) in radians for D/B > 1
+    ref: Brinch Hansen (1970) phi = 0 additive form as mudmat-undrained-embedded-DB0p5, with k = arctan(D/B) in radians for D/B > 1; Molina and Kellezi, Sec. 4.1, Eq. 2; USACE EM 1110-1-1905 (1992) Table 4-5; GeoStru LoadCap depth table
   hand_calculation: >-
-    D/B = 2 > 1: k = arctan 2 = 1.107149; dc = 1 + 0.4 x 1.107149 = 1.442859; q = 20 x 5.141593 x
-    1.1 x 1.442859 + 7 x 4 = 163.209106 + 28 = 191.209106 kPa; V = 191.209106 x 8 = 1529.672850 kN.
-    Holding k at 1 gives dc = 1.4 and V = 1490.888 kN (2.5 % low, conservative).
+    D/B = 2 > 1: k = arctan 2 = 1.107149; d'c = 0.442859 (dc = 1.442859); s'c = 0.2 x 2/4 = 0.1;
+    q = 20 x 5.141593 x (1 + 0.1 + 0.442859) + 7 x 4 = 158.655100 + 28 = 186.655100 kPa;
+    V = 186.655100 x 8 = 1493.240801 kN. The module multiplies 1.1 x 1.4 with k held at 1 and gives
+    V = 1490.888430 kN (0.158 % low): the k cap alone (additive, k = 1) gives 1457.982237 kN (2.36 % low)
+    and the cross term 0.1 x 0.4 = 0.04 adds most of it back.
 
 - id: mudmat-undrained-horizontal
   function: digitalmodel.geotechnical.mudmat:mudmat_bearing_capacity
@@ -1133,7 +1135,7 @@ cases:
   source:
     type: published_table
     ref: NAVFAC SP-2209-OCN (2012) Sec. 7.5.2, Eq. 7-2 and Table 7.5-1 (Danforth, soft soil m = 10.5, b = 0.92)
-  hand_calculation: W = 10 kips; H = 10.5 x 10^0.92 = 87.334 kips = 388.486306 kN.
+  hand_calculation: W = 10 kips; H = 10.5 x 10^0.92 = 87.335196 kips = 388.486306 kN.
 
 - id: drag-danforth-hard-10kips
   assumed: true  # the 2012 handbook could not be fetched; UFC 4-159-03 (2020) Table 5-3 gives HR 126 kips at 10 kips, i.e. m = 19.97
@@ -1164,6 +1166,7 @@ cases:
   hand_calculation: W = 100/4.448222 = 22.4809 kips; H = 42.5 x 22.4809^0.92 = 744.83 kips = 3313.170939 kN.
 
 - id: drag-below-200lb-refused
+  assumed: true  # the 200 lb lower limit is from the 2012 handbook, which could not be fetched; UFC 4-159-03 (2020) Table 5-3 does not state it, and the refusal matches anchors.MIN_DRAG_ANCHOR_WEIGHT_KN only
   function: digitalmodel.geotechnical.anchors:drag_anchor_capacity
   call: digitalmodel.geotechnical.anchors:drag_anchor_capacity
   kwargs: {anchor_weight_kn: 0.5, soil_type: soft_clay, anchor_type: danforth}
@@ -1172,7 +1175,7 @@ cases:
   source:
     type: published_table
     ref: NAVFAC SP-2209-OCN (2012) Sec. 7.5.2 (Eq. 7-2 from 200 lb)
-  hand_calculation: 0.5 kN = 112 lb < 200 lb; outside the power law.
+  hand_calculation: 0.5 kN = 500/4.44822161526 = 112.404 lb < 200 lb; this checks the unit conversion only, not the cutoff.
 
 # ===========================================================================
 # Soft clay p-y (Matlock 1970; API RP 2A-WSD 21st ed. Sec. 6.8.2)

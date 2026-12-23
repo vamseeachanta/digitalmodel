@@ -220,30 +220,43 @@ def _no_numeric_strings(value: Any, where: str) -> None:
 
 
 def _outcome_of_refusal(case: dict) -> dict:
-    """Run a ``raises`` case: the outcome is the exception class, or what came back."""
+    """Run a ``raises`` case: the outcome is the exception class, or what came back.
+
+    The inputs are built first, outside the comparison: an error while building
+    them is a broken case (reported as a crash), not the refusal under test.
+    """
     try:
-        result = _call(case)
+        call = _prepare(case)
+    except Exception as exc:
+        raise RuntimeError(f"input construction failed: {type(exc).__name__}: {exc}") from exc
+    try:
+        result = call()
     except Exception as exc:  # the class is compared with the expected one
         return {"raises": type(exc).__name__}
     shown = repr(result)
     return {"raises": f"no exception; returned {shown[:160]}"}
 
 
-def _call(case: dict) -> Any:
+def _prepare(case: dict) -> Callable[[], Any]:
+    """Build every input of a case; return the call under test, not yet made."""
     if "adapter" in case:
         fn, _ = ADAPTERS[case["adapter"]]
-        return fn(dict(case["inputs"]))
+        inputs = dict(case["inputs"])
+        return lambda: fn(inputs)
     target = case["call"]
+    args = [_build(v) for v in case.get("args", [])]
+    kwargs = {k: _build(v) for k, v in case.get("kwargs", {}).items()}
     if "instance" in case:
         _module, _, attr = target.partition(":")
         _cls, _, member = attr.rpartition(".")
         obj = getattr(_build(case["instance"]), member)
-        return obj(*[_build(v) for v in case.get("args", [])],
-                   **{k: _build(v) for k, v in case.get("kwargs", {}).items()}) \
-            if callable(obj) else obj
+        return (lambda: obj(*args, **kwargs)) if callable(obj) else (lambda: obj)
     func = _resolve(target)
-    return func(*[_build(v) for v in case.get("args", [])],
-                **{k: _build(v) for k, v in case.get("kwargs", {}).items()})
+    return lambda: func(*args, **kwargs)
+
+
+def _call(case: dict) -> Any:
+    return _prepare(case)()
 
 
 def run_case(case: dict) -> dict:

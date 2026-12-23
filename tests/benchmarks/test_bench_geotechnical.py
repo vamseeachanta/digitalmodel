@@ -32,6 +32,8 @@ _NUMPY_INT = "#5987: _finite/_number refuse NumPy integers (isinstance int, floa
 _PILE_INPUTS = "#5988: pile_capacity does not check D or layer thickness"
 _MUDMAT_SIGN = "#5990: mudmat_bearing_capacity accepts negative su and c'"
 _GRAVITY = "#5996: gravity_anchor_sliding does not check W' or su"
+_HANSEN_DEPTH = ("#5989: undrained Hansen sc x dc product (cross term) and k held at 1 for D/B > 1; "
+                 "Hansen phi = 0 adds s'c + d'c")
 
 # Case id -> issue for a known discrepancy (do not change the module here).
 KNOWN_GAPS: dict[str, str] = {
@@ -46,8 +48,8 @@ KNOWN_GAPS: dict[str, str] = {
     "pile-alpha-nan-diameter": _PILE_INPUTS,
     "pile-alpha-negative-diameter": _PILE_INPUTS,
     "pile-multilayer-negative-thickness": _PILE_INPUTS,
-    "mudmat-undrained-deep-DB2":
-        "#5989: Hansen depth factor held at k = 1 for D/B > 1 (dc 1.4, not 1.4429)",
+    "mudmat-undrained-embedded-DB0p5": _HANSEN_DEPTH,
+    "mudmat-undrained-deep-DB2": _HANSEN_DEPTH,
     "mudmat-negative-su": _MUDMAT_SIGN,
     "mudmat-negative-cohesion": _MUDMAT_SIGN,
     "py-matlock-transition-below-2p5D":
@@ -155,6 +157,17 @@ def test_raises_case_needs_the_named_class():
             "units": {"raises": "-"}}
     assert run.run_case({**base, "expected": {"raises": "ValueError"}})["passes"]
     assert not run.run_case({**base, "expected": {"raises": "TypeError"}})["passes"]
+
+
+def test_raises_case_fails_when_its_own_arguments_fail():
+    """A ValueError while building the inputs is a broken case, not a refusal."""
+    case = {"id": "x", "function": "math:fabs", "call": "math:fabs",
+            "args": [{"new": "math:sqrt", "args": [-1.0]}],
+            "expected": {"raises": "ValueError"}, "units": {"raises": "-"}}
+    result = run.run(  # run() reports a crash as a failing case
+        [case])[0]
+    assert not result["passes"]
+    assert "input construction" in result["error"]
 
 
 def test_int64_builder_gives_a_numpy_integer():
