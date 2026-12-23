@@ -257,9 +257,11 @@ These results do not establish the conversion rate or runtime for legacy files.
 (metres, CAD Z-up mapped to glTF Y-up by (x, y, z) -> (x, z, -y)), without
 extra dependencies. Polygons are fan-triangulated from their first vertex;
 concave, self-intersecting and non-planar polygons refuse the export, as does a
-face with zero area in the float32 coordinates written. Triangle areas and
-windings are computed in exact rational arithmetic, so binary64 cancellation
-cannot turn a collinear face into a surface. Every fan triangle must
+face with zero area in the float32 coordinates written. Triangle areas,
+windings and polygon turns are computed in exact rational arithmetic, so
+binary64 cancellation cannot turn a collinear face into a surface, and any
+reflex vertex, however shallow, refuses the export in the input or as stored
+(a straight vertex is allowed). Every fan triangle must
 face the polygon's normal, so a crossing polygon whose turns look nearly
 straight is refused too. The exports are not yet
 part of the DXF pilot report.

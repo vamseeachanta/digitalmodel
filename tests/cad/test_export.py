@@ -185,14 +185,16 @@ def test_refuses_crossing_polygon_whose_turns_pass(tmp_path, writer):
     tolerance and the turns sum to 2 pi within 1e-6, so the turn test passes.
     Newell z = (-1024)(-3e) + 2048(-e) = 1024e > 0: the polygon normal is +Z.
     Fan double areas are 1024(-3e) = -3072e (012, pointing -Z) and
-    2048(2e) = +4096e (023, +Z): triangle 012 opposes the polygon normal."""
+    2048(2e) = +4096e (023, +Z): triangle 012 opposes the polygon normal.
+    Since r6 the exact turn test refuses it first: the turn at vertex 1 is
+    (1024,0) x (1024,-3e) = -3072e < 0."""
     e = 2**-22
     src = tmp_path / "cross.obj"
     src.write_text(f"v 0 0 0\nv 1024 0 0\nv 2048 {-3 * e!r} 0\nv 0 {2 * e!r} 0\nf 1 2 3 4\n",
                    encoding="utf-8")
     g = read_cad(src, units="m")
     assert g.points[2][1] == -3 * e and g.points[3][1] == 2 * e
-    with pytest.raises(CadExportError, match="opposes the polygon normal"):
+    with pytest.raises(CadExportError, match="concave|opposes the polygon normal"):
         writer(g, tmp_path / "cross")
     assert not (tmp_path / "cross").exists()
 
@@ -216,3 +218,24 @@ def test_refuses_collinear_triangle_that_binary64_cancellation_hides(tmp_path, w
     with pytest.raises(CadExportError, match="zero-area"):
         writer(g, tmp_path / "line")
     assert not (tmp_path / "line").exists()
+
+
+@pytest.mark.parametrize("writer", [write_stl, write_gltf])
+@pytest.mark.parametrize("order", ["1 2 3 4", "2 3 4 1"])
+def test_refuses_shallow_concave_dart_from_any_start(tmp_path, writer, order):
+    """Review r6 point 1. With e = 2**-22 (all coordinates exact in float32) the
+    dart (0,e) (-1024,0) (0,e/2) (1024,0) has shoelace double area
+    1024e - 512e - 512e + 1024e = 1024e > 0 (normal +Z). The turn at the notch
+    (0,e/2) is (1024,e/2) x (1024,-e/2) = -1024e = -1/4096 m^2: reflex. Its sine,
+    about -2.33e-10, was inside the old 1e-9 straight-line cutoff, and the fan
+    from vertex 1 has double areas +512e and +512e, so order 1234 was written.
+    The turn sign is now exact, so both starts are refused."""
+    e = 2**-22
+    src = tmp_path / "dart.obj"
+    src.write_text(f"v 0 {e!r} 0\nv -1024 0 0\nv 0 {e / 2!r} 0\nv 1024 0 0\nf {order}\n",
+                   encoding="utf-8")
+    g = read_cad(src, units="m")
+    assert all(struct.unpack("<3f", struct.pack("<3f", *p)) == p for p in g.points)
+    with pytest.raises(CadExportError, match="concave"):
+        writer(g, tmp_path / "dart")
+    assert not (tmp_path / "dart").exists()

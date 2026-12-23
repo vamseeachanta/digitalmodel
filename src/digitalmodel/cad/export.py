@@ -6,7 +6,9 @@ Only ``triangle`` and ``polygon`` entities are exported; points, lines and
 polylines are not surfaces and are counted as skipped. Polygons are split into
 a triangle fan from their first vertex, which is exact only for convex planar
 polygons; a concave, self-intersecting or non-planar polygon refuses the export
-(a fan would add or reverse area). No welding, repair or re-orientation is
+(a fan would add or reverse area). Concavity is tested exactly: any vertex
+whose turn opposes the polygon normal, in the input or as stored, is reflex
+and refuses the export, however shallow; straight vertices are allowed. No welding, repair or re-orientation is
 applied: winding is kept, and a triangle whose stored float32 vertices have
 zero area, in the input or as stored, refuses the export instead of being
 dropped, and so does a triangle whose stored winding is reversed. This holds
@@ -80,7 +82,27 @@ def stored_point(point: Point3D) -> tuple[float, float, float]:
 
 
 _PLANAR_TOL = 1e-9  # out-of-plane distance / polygon size
-_TURN_TOL = 1e-9  # sine of the turning angle treated as straight
+
+
+def _check_turns(pts) -> None:
+    """Refuse a reflex vertex, exactly.
+
+    The Newell normal and each turn (prev, cur, next) are computed in exact
+    rationals; a turn whose dot product with the normal is negative is reflex.
+    Zero (a straight vertex) is allowed. No tolerance, so a shallow notch is
+    refused whichever vertex the fan starts from.
+    """
+    q = [[Fraction(c) for c in p] for p in pts]
+    m = len(q)
+    n = [Fraction(0)] * 3
+    for i in range(m):
+        a, b = q[i], q[(i + 1) % m]
+        n[0] += (a[1] - b[1]) * (a[2] + b[2])
+        n[1] += (a[2] - b[2]) * (a[0] + b[0])
+        n[2] += (a[0] - b[0]) * (a[1] + b[1])
+    for i in range(m):
+        if _dot(_cross(pts[i - 1], pts[i], pts[(i + 1) % m]), n) < 0:
+            raise CadExportError("concave polygon; a triangle fan would add or reverse area")
 
 
 def _check_convex_planar(pts: list[Point3D]) -> list[float]:
@@ -105,6 +127,7 @@ def _check_convex_planar(pts: list[Point3D]) -> list[float]:
     unit = [c / length for c in n]
     if any(abs(_dot(unit, [p[k] - pts[0][k] for k in range(3)])) > _PLANAR_TOL * size for p in pts):
         raise CadExportError("non-planar polygon; a triangle fan would not reproduce it")
+    _check_turns(pts)
     total = 0.0
     for i in range(m):
         prev, cur, nxt = pts[i - 1], pts[i], pts[(i + 1) % m]
@@ -114,10 +137,9 @@ def _check_convex_planar(pts: list[Point3D]) -> list[float]:
         if l1 == 0.0 or l2 == 0.0:
             raise CadExportError("polygon repeats a vertex; the exporter does not repair geometry")
         cross = (e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0])
-        sin = _dot(unit, cross) / (l1 * l2)
-        if sin < -_TURN_TOL:
-            raise CadExportError("concave polygon; a triangle fan would add or reverse area")
-        total += math.atan2(max(sin, 0.0), _dot(e1, e2) / (l1 * l2))
+        # The exact test above has ruled out reflex turns; clamp float noise.
+        sin = max(_dot(unit, cross) / (l1 * l2), 0.0)
+        total += math.atan2(sin, _dot(e1, e2) / (l1 * l2))
     if abs(total - 2.0 * math.pi) > 1e-6:
         raise CadExportError("self-intersecting polygon; a triangle fan would not reproduce it")
     return unit
@@ -154,6 +176,7 @@ def surface_triangles(geometry: CadGeometry) -> tuple[list[tuple[int, int, int]]
         unit = None
         if len(indices) > 3:
             unit = [Fraction(c) for c in _check_convex_planar([geometry.points[i] for i in indices])]
+            _check_turns([at(i) for i in indices])  # and no reflex vertex as stored
         for k in range(1, len(indices) - 1):
             tri = (indices[0], indices[k], indices[k + 1])
             # Each output triangle, fan or standalone: non-zero area in the input,
