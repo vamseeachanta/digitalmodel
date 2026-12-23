@@ -888,3 +888,63 @@ def test_an_entry_never_closed_is_refused(tmp_path):
                               encoding="utf-8")
     with pytest.raises(ValueError, match="supply boundary: unbalanced braces"):
         dc.recorded_supply_k(case, np.int32(291))
+
+
+# ---- PR #6152 round 4: the supply is boundaryField -> inrowOutlet -> value, whatever the line breaks ----
+def test_saved_outlet_is_not_the_supply(tmp_path, monkeypatch):
+    """Second reader's round-4 repro: a saved 291 K entry outside boundaryField, with the real 294 K patch on
+    one line, must not stand in for the patch (4,500 W booked instead of 500 * 6 = 3,000 W)."""
+    case = _supply_case(tmp_path, monkeypatch, _fixed(294))
+    path = case / "0/T"
+    head, body = path.read_text(encoding="utf-8").split("boundaryField")
+    saved = "reference {\n    inrowOutlet { type fixedValue; value uniform 291; }\n}\n"
+    path.write_text(head + saved + "boundaryField " + " ".join(body.split()), encoding="utf-8")
+    with pytest.raises(ValueError, match="supply boundary"):
+        dc.run_record(case, _cfg_supply(291.0))
+
+
+def _one_line_case(tmp_path, monkeypatch, supply, before=""):
+    """A _supply_case with the whole of 0/T on one line, ``before`` inserted ahead of boundaryField."""
+    case = _supply_case(tmp_path, monkeypatch, _fixed(supply))
+    path = case / "0/T"
+    head, body = path.read_text(encoding="utf-8").split("boundaryField")
+    path.write_text(" ".join((head + before + " boundaryField" + body).split()), encoding="utf-8")
+    return case
+
+
+@pytest.mark.parametrize("supply", [291, np.int32(291), "291.0"])
+def test_the_supply_is_read_from_boundary_field_on_one_line(tmp_path, monkeypatch, supply):
+    rec = dc.run_record(_one_line_case(tmp_path, monkeypatch, supply), _cfg_supply(np.int32(291)))
+    assert rec["supply_c"] == pytest.approx(17.85, rel=1e-12, abs=0)                    # 291 - 273.15
+    assert rec["cooler_heat_w"] == pytest.approx(4500.0, rel=1e-12, abs=0)             # 0.5 * 1000 * 9
+
+
+def test_a_saved_outlet_beside_the_real_one_does_not_shift_the_duty(tmp_path, monkeypatch):
+    """Saved 294 K outside boundaryField, real 291 K inside: the real patch is read, 4,500 W."""
+    saved = "reference { inrowOutlet { type fixedValue; value uniform 294; } }"
+    rec = dc.run_record(_one_line_case(tmp_path, monkeypatch, 291, saved), _cfg_supply(291.0))
+    assert rec["cooler_heat_w"] == pytest.approx(4500.0, rel=1e-12, abs=0)
+
+
+@pytest.mark.parametrize("text, why", [
+    ("FoamFile { version 2.0; } inrowOutlet { type fixedValue; value uniform 291; }", "no boundaryField dictionary"),
+    ("boundaryField { } boundaryField { inrowOutlet { type fixedValue; value uniform 291; } }",
+     "2 boundaryField entries"),
+    ("boundaryField uniform 291;", "no boundaryField dictionary"),
+    ("boundaryField { inrowOutlet uniform 291; }", "inrowOutlet is not a dictionary"),
+    ("boundaryField { inrowOutlet { type fixedValue; value uniform 291; } } }", "unbalanced braces"),
+    ("boundaryField { #include \"saved\" inrowOutlet { type fixedValue; value uniform 291; } }",
+     "cannot establish"),
+    ("boundaryField { inrowOutlet { $saved; type fixedValue; value uniform 291; } }", "cannot establish"),
+    ("boundaryField { inrowOutlet { type fixedValue value uniform 291; } }", "not fixedValue"),
+    ("boundaryField { inrow Outlet { type fixedValue; value uniform 291; } }", "cannot establish"),
+    ("boundaryField { inrowOutlet { type fixedValue; value uniform 291 } }", "cannot establish"),
+    ('boundaryField { "inrowOutlet { type fixedValue; value uniform 291; } }', "cannot establish"),
+    ("boundaryField { inrowOutlet { type fixedValue; value uniform nan; } }", "not a finite"),
+    ("", "no boundaryField dictionary"),
+])
+def test_a_0t_whose_structure_cannot_be_established_is_refused(tmp_path, text, why):
+    (tmp_path / "0").mkdir()
+    (tmp_path / "0/T").write_text(text, encoding="utf-8")
+    with pytest.raises(ValueError, match=f"supply boundary: {why}"):
+        dc.recorded_supply_k(tmp_path, np.int32(291))

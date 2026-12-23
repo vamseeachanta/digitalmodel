@@ -800,14 +800,52 @@ def line_at(z: np.ndarray, zs: np.ndarray, ts: np.ndarray) -> list[float | None]
     return [float(np.interp(v, zs, ts)) if zs[0] <= v <= zs[-1] else None for v in np.asarray(z, float)]
 
 
+def _foam_entries(text: str, refuse) -> dict:
+    """OpenFOAM dictionary text (comments already removed) as ``{keyword: [entry, ...]}``, each entry a
+    sub-dictionary (dict) or the token list before its ``;``. Line breaks carry no meaning, as in OpenFOAM.
+    Text whose structure cannot be established is refused: unbalanced braces, a ``{`` not after exactly one
+    keyword, a statement with no ``;``, an unpaired quote, or a ``#`` directive or ``$`` macro (which could
+    bring entries in from elsewhere)."""
+    tokens = re.findall(r'"[^"]*"|[{};]|[^\s{};"]+|"', text)
+    if any(t == '"' or t[0] in "#$" for t in tokens):
+        raise refuse("cannot establish the structure of 0/T (unpaired quote, # directive or $ macro)")
+    stack, stmt = [{}], []
+    for tok in tokens:
+        if tok == "{":
+            if len(stmt) != 1:
+                raise refuse(f"cannot establish the structure of 0/T ('{{' after {stmt})")
+            stack[-1].setdefault(stmt[0].strip('"'), []).append({})
+            stack.append(stack[-1][stmt[0].strip('"')][-1])
+            stmt = []
+        elif tok == "}":
+            if stmt:
+                raise refuse(f"cannot establish the structure of 0/T ({stmt} has no ';')")
+            if len(stack) == 1:
+                raise refuse("unbalanced braces: '}' with no '{' in 0/T")
+            stack.pop()
+        elif tok == ";":
+            if stmt:
+                stack[-1].setdefault(stmt[0].strip('"'), []).append(stmt[1:])
+            stmt = []
+        else:
+            stmt.append(tok)
+    if len(stack) > 1:
+        raise refuse("unbalanced braces: a dictionary never closed in 0/T")
+    if stmt:
+        raise refuse(f"cannot establish the structure of 0/T ({stmt} has no ';')")
+    return stack[0]
+
+
 def recorded_supply_k(case: Path, want: float) -> float:
-    """The supply temperature (K) the run was solved with: the fixedValue of inrowOutlet in the case's 0/T,
-    as ``setup`` wrote it. Only the active text counts: ``/* */`` and ``//`` comments are removed first, as
-    OpenFOAM ignores them, and exactly one active entry, type and value must remain. The entry is read only
-    up to its own closing brace, and an entry holding a sub-dictionary is refused, so a nested ``value`` is
-    never taken for the patch's own (fixedValue reads its direct ``value``). The value must equal
-    ``want``, the configured supply of the run's variant. A missing, duplicated, non-uniform, nonfinite or
-    different boundary is refused, so no duty or comparison is drawn from it."""
+    """The supply temperature (K) the run was solved with: ``boundaryField -> inrowOutlet -> value`` in the
+    case's 0/T, the fixedValue ``setup`` wrote. Comments are removed first, as OpenFOAM ignores them, and the
+    file is read by its braces and semicolons, never by line, so an entry elsewhere in the file (a saved
+    ``inrowOutlet`` under another dictionary) is never taken for the patch. Exactly one top-level
+    boundaryField, one inrowOutlet dictionary in it, and one type and value in that must exist, with no
+    sub-dictionary in the patch (fixedValue reads its direct ``value``). The value must equal ``want``, the
+    configured supply of the run's variant. A file whose structure cannot be established, or a missing,
+    duplicated, non-uniform, nonfinite or different boundary, is refused, so no duty or comparison is drawn
+    from it."""
     def refuse(why: str) -> ValueError:
         return ValueError(f"{case.name}: supply boundary: {why}")
     path = case / "0/T"
@@ -816,34 +854,35 @@ def recorded_supply_k(case: Path, want: float) -> float:
     text = re.sub(r"/\*.*?\*/|//[^\n]*", " ", path.read_text(encoding="utf-8"), flags=re.S)   # as OpenFOAM reads it
     if "/*" in text:
         raise refuse("unclosed /* comment in 0/T")
-    heads = list(re.finditer(r'^\s*"?inrowOutlet"?\s*\{', text, re.M))
-    if not heads:
+    fields = [e for e in _foam_entries(text, refuse).get("boundaryField", []) if isinstance(e, dict)]
+    if not fields:
+        raise refuse("no boundaryField dictionary in 0/T")
+    if len(fields) > 1:
+        raise refuse(f"{len(fields)} boundaryField entries in 0/T")
+    outlets = fields[0].get("inrowOutlet", [])
+    if not outlets:
         raise refuse("no inrowOutlet entry in 0/T")
-    if len(heads) > 1:
-        raise refuse(f"{len(heads)} active inrowOutlet entries in 0/T")
-    start = heads[0].end()
-    close = text.find("}", start)
-    if close < 0:
-        raise refuse("unbalanced braces: inrowOutlet entry never closed in 0/T")
-    if "{" in text[start:close]:   # a sub-dictionary's own type/value must never be read as the patch's
+    if len(outlets) > 1:
+        raise refuse(f"{len(outlets)} active inrowOutlet entries in 0/T")
+    patch = outlets[0]
+    if not isinstance(patch, dict):
+        raise refuse("inrowOutlet is not a dictionary in 0/T")
+    if any(isinstance(e, dict) for entries in patch.values() for e in entries):
         raise refuse("nested dictionary in the inrowOutlet entry of 0/T (only direct entries are read)")
-    entries = [text[start:close]]
-    statements = [st.split(None, 1) for st in entries[0].split(";") if st.strip()]   # keyword, rest
-    types = [st[1].strip() if len(st) > 1 else "" for st in statements if st[0] == "type"]
+    types = [" ".join(e) for e in patch.get("type", [])]
     if types != ["fixedValue"]:
         raise refuse(f"not fixedValue in 0/T (active type {types})")
-    values = [st[1] if len(st) > 1 else "" for st in statements if st[0] == "value"]
+    values = patch.get("value", [])
     if len(values) > 1:
         raise refuse(f"{len(values)} active values in 0/T")
-    value = re.fullmatch(r"\s*uniform\s+(\S+)\s*", values[0]) if values else None
-    if value is None:
+    if not values or len(values[0]) != 2 or values[0][0] != "uniform":
         raise refuse("no uniform value in 0/T")
     try:
-        t = float(value.group(1))
+        t = float(values[0][1])
     except ValueError:
         t = math.nan
     if not math.isfinite(t):
-        raise refuse(f"not a finite temperature ({value.group(1)}) in 0/T")
+        raise refuse(f"not a finite temperature ({values[0][1]}) in 0/T")
     if not abs(t - float(want)) <= SUPPLY_TOL_K:
         raise refuse(f"differs from the configured supply: 0/T {t} K, case.yaml {float(want)} K")
     return t
