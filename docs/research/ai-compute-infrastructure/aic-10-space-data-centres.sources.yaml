@@ -1,0 +1,277 @@
+# Source ids S42 and S47 are not used.
+schema_version: 1
+document: docs/research/ai-compute-infrastructure/aic-10-space-data-centres.md
+issue: 5855
+source_of_entries: web search for work package AIC-10; page reads blocked by the session network policy
+checked: '2026-12-22'
+companion_file: aic-10-space-data-centres.records.yaml
+sources:
+- id: S1
+  citation: Google. Meet Project Suncatcher (announcement post), 4 Nov 2025.
+  url: https://blog.google/technology/research/google-project-suncatcher/
+  status: located_not_read
+  note: Content seen in a web-search result summary only; direct page read blocked by the session network policy.
+- id: S2
+  citation: Google Research. Exploring a space-based, scalable AI infrastructure system design (blog), Nov 2025.
+  url: https://research.google/blog/exploring-a-space-based-scalable-ai-infrastructure-system-design/
+  status: located_not_read
+  note: Content seen in a web-search result summary only; direct page read blocked by the session network policy.
+- id: S3
+  citation: Google. Towards a future space-based, highly scalable AI infrastructure system design (preprint), arXiv
+    2511.19468, 2025.
+  url: https://arxiv.org/pdf/2511.19468
+  status: located_not_read
+  note: Content seen in a web-search result summary only; direct page read blocked by the session network policy.
+- id: S4
+  citation: TechCrunch. Why the economics of orbital AI are so brutal, 11 Feb 2026.
+  url: https://techcrunch.com/2026/02/11/why-the-economics-of-orbital-ai-are-so-brutal
+  status: located_not_read
+  note: Content seen in a web-search result summary only; direct page read blocked by the session network policy.
+- id: S5
+  citation: NPR via OPB. Google launches Project Suncatcher, a step towards AI data centers in space, 1 Oct 2026.
+  url: https://www.opb.org/article/2026/10/01/google-launches-project-suncatcher-a-step-towards-ai-data-centers-in-space/
+  status: located_not_read
+  note: Content seen in a web-search result summary only; direct page read blocked by the session network policy.
+- id: S6
+  citation: TechCrunch. Google's first data center satellite is online and writing poetry, 30 Oct 2026.
+  url: https://techcrunch.com/2026/10/30/googles-first-data-center-satellite-is-online-and-writing-poetry/
+  status: located_not_read
+  note: Content seen in a web-search result summary only; direct page read blocked by the session network policy.
+- id: S7
+  citation: 'DatacenterDynamics. Project Suncatcher: Google to launch TPUs into orbit with Planet Labs, envisions
+    1 km arrays of 81-satellite compute clusters, 2025.'
+  url: https://www.datacenterdynamics.com/en/news/project-suncatcher-google-to-launch-tpus-into-orbit-with-planet-labs-envisions-1km-arrays-of-81-satellite-compute-clusters/
+  status: located_not_read
+  note: Content seen in a web-search result summary only; direct page read blocked by the session network policy.
+- id: S8
+  citation: Converge Digest. Google unveils Project Suncatcher TPU satellites with 1.6 Tbps laser links, 2025.
+  url: https://convergedigest.com/google-unveils-project-suncatcher-tpu-satellites-with-1-6-tbps-laser-links/
+  status: located_not_read
+  note: Content seen in a web-search result summary only; direct page read blocked by the session network policy.
+- id: S9
+  citation: NVIDIA blog. Starcloud (H100 to orbit), 15 Oct 2025.
+  url: https://blogs.nvidia.com/blog/2025/10/15/starcloud/
+  status: located_not_read
+  note: Content seen in a web-search result summary only; direct page read blocked by the session network policy.
+- id: S10
+  citation: Data Center Frontier. Starcloud launches orbital AI data center with NVIDIA H100 GPU, 2025.
+  url: https://www.datacenterfrontier.com/site-selection/article/55337494/starcloud-launches-orbital-ai-data-center-with-nvidia-h100-gpu
+  status: located_not_read
+  note: Content seen in a web-search result summary only; direct page read blocked by the session network policy.
+- id: S11
+  citation: GeekWire. Starcloud powers up training of AI in space, 2025.
+  url: https://www.geekwire.com/2025/starcloud-power-training-ai-space/
+  status: located_not_read
+  note: Content seen in a web-search result summary only; direct page read blocked by the session network policy.
+- id: S12
+  citation: TechCrunch. Starcloud raises $170 million Series A to build data centers in space, 30 Mar 2026; and
+    later reporting on the 2027 Starcloud-2 schedule.
+  url: https://techcrunch.com/2026/03/30/starcloud-raises-170-million-series-ato-build-data-centers-in-space
+  status: located_not_read
+  note: Content seen in a web-search result summary only; direct page read blocked by the session network policy.
+- id: S13
+  citation: Starcloud (Lumen Orbit). Why we should train AI in space (white paper), Sep 2024.
+  url: https://starcloudinc.github.io/wp.pdf
+  status: located_not_read
+  note: Content seen in a web-search result summary only; direct page read blocked by the session network policy.
+- id: S14
+  citation: Blocks and Files. Starcloud pitches orbital datacenters as cheaper, cooler and cleaner, 23 Oct 2025.
+  url: https://www.blocksandfiles.com/architecture/2025/10/23/starcloud-pitches-orbital-datacenters-as-cheaper-cooler-and-cleaner/1597295
+  status: located_not_read
+  note: Content seen in a web-search result summary only; direct page read blocked by the session network policy.
+- id: S15
+  citation: Axiom Space. Orbital Data Centers (company page).
+  url: https://axiomspace.com/orbital-data-center
+  status: located_not_read
+  note: Content seen in a web-search result summary only; direct page read blocked by the session network policy.
+- id: S16
+  citation: Axiom Space. Axiom Space to launch Orbital Data Center nodes (press release), Apr 2025.
+  url: https://axiomspace.com/release/axiom-space-to-launch-orbital-data-center-nodes-to-support-national-security-commercial-international-customers
+  status: located_not_read
+  note: Content seen in a web-search result summary only; direct page read blocked by the session network policy.
+- id: S17
+  citation: Texas Space Commission. Texas Space Commission awards grant to Axiom Space Inc., 2025.
+  url: https://space.texas.gov/news/release/texas-space-commission-awards-grant-to-axiom-space-inc
+  status: located_not_read
+  note: Content seen in a web-search result summary only; direct page read blocked by the session network policy.
+- id: S18
+  citation: Lonestar Data Holdings via PR Newswire. Lonestar unveils Freedom payload designed by Bjarke Ingels Group,
+    2024.
+  url: https://prnewswire.com/news-releases/lonestar-data-holdings-unveils-revolutionary-freedom-payload-designed-by-bjarke-ingels-group-for-second-lunar-data-center-mission-302137527.html
+  status: located_not_read
+  note: Content seen in a web-search result summary only; direct page read blocked by the session network policy.
+- id: S19
+  citation: DatacenterDynamics. Intuitive Machines lunar lander falls on its side; Lonestar moon data center manages
+    final task, Mar 2025.
+  url: https://www.datacenterdynamics.com/en/news/intuitive-machines-lunar-lander-falls-on-its-side-lonestar-moon-data-center-manages-final-task
+  status: located_not_read
+  note: Content seen in a web-search result summary only; direct page read blocked by the session network policy.
+- id: S20
+  citation: The Register. Athena Moon lander falls over and dies in crater, 7 Mar 2025.
+  url: https://www.theregister.com/2025/03/07/athena_moon_probe_dies/
+  status: located_not_read
+  note: Content seen in a web-search result summary only; direct page read blocked by the session network policy.
+- id: S21
+  citation: Space.com. Startup announces Galactic Brain project to put AI data centers in orbit, Dec 2025.
+  url: https://www.space.com/technology/startup-announces-galactic-brain-project-to-put-ai-data-centers-in-orbit
+  status: located_not_read
+  note: Content seen in a web-search result summary only; direct page read blocked by the session network policy.
+- id: S22
+  citation: The Register. Galactic Brain space datacenter coming in 2027, pledges startup Aetherflux, 10 Dec 2025.
+  url: https://www.theregister.com/2025/12/10/aetherflux_space_datacenter_2027/
+  status: located_not_read
+  note: Content seen in a web-search result summary only; direct page read blocked by the session network policy.
+- id: S23
+  citation: Aviation Week. Aetherflux raises $50m, eyes 2026 laser power beaming demo.
+  url: https://aviationweek.com/space/satellites/aetherflux-raises-50m-eyes-2026-laser-power-beaming-demo
+  status: located_not_read
+  note: Content seen in a web-search result summary only; direct page read blocked by the session network policy.
+- id: S24
+  citation: SpaceNexus. Cowboy Space (formerly Aetherflux) tracker profile, 2026. Unverified secondary tracker.
+  url: https://spacenexus.us/orbital-data-centers/cowboy-space
+  status: located_not_read
+  note: Content seen in a web-search result summary only; direct page read blocked by the session network policy.
+- id: S25
+  citation: Thales Alenia Space. Thales Alenia Space reveals results of ASCEND feasibility study on space data centers
+    (press release), 27 Jun 2024.
+  url: https://thalesaleniaspace.com/en/press-releases/thales-alenia-space-reveals-results-ascend-feasibility-study-space-data-centers-0
+  status: located_not_read
+  note: Content seen in a web-search result summary only; direct page read blocked by the session network policy.
+- id: S26
+  citation: CORDIS. ASCEND project 101082517, reporting page.
+  url: https://cordis.europa.eu/project/id/101082517/reporting
+  status: located_not_read
+  note: Content seen in a web-search result summary only; direct page read blocked by the session network policy.
+- id: S27
+  citation: Live Science. China is building a constellation of AI supercomputers in space and just launched the
+    first pieces, May 2025.
+  url: https://www.livescience.com/technology/computing/china-is-building-a-constellation-of-ai-supercomputers-in-space-and-just-launched-the-first-pieces
+  status: located_not_read
+  note: Content seen in a web-search result summary only; direct page read blocked by the session network policy.
+- id: S28
+  citation: OODA Loop. China launches first of 2,800 satellites for AI space computing constellation, May 2025.
+  url: https://oodaloop.com/briefs/technology/china-launches-first-of-2800-satellites-for-ai-space-computing-constellation
+  status: located_not_read
+  note: Content seen in a web-search result summary only; direct page read blocked by the session network policy.
+- id: S29
+  citation: Business Standard (citing Guangming Daily). China space supercomputer satellites, May 2025.
+  url: https://www.business-standard.com/world-news/china-space-supercomputer-satellites-three-body-ada-ai-data-centres-125051901236_1.html
+  status: located_not_read
+  note: Content seen in a web-search result summary only; direct page read blocked by the session network policy.
+- id: S30
+  citation: SatNews. China completes in-orbit testing of Three-Body AI computing constellation, 16 Feb 2026.
+  url: https://satnews.com/2026/02/16/china-completes-in-orbit-testing-of-three-body-ai-computing-constellation/
+  status: located_not_read
+  note: Content seen in a web-search result summary only; direct page read blocked by the session network policy.
+- id: S31
+  citation: NASA. ISS active thermal control system overview (presentation).
+  url: https://www.nasa.gov/wp-content/uploads/2021/02/473486main_iss_atcs_overview.pdf
+  status: located_not_read
+  note: Content seen in a web-search result summary only; direct page read blocked by the session network policy.
+- id: S32
+  citation: NASA NTRS 20260002946. ISS radiator face sheet paper, ICES 2026.
+  url: https://ntrs.nasa.gov/citations/20260002946
+  status: located_not_read
+  note: Content seen in a web-search result summary only; direct page read blocked by the session network policy.
+- id: S33
+  citation: 'NASA. Impact story: Roll-Out Solar Arrays.'
+  url: https://www.nasa.gov/missions/station/impact-story-roll-out-solar-arrays/
+  status: located_not_read
+  note: Content seen in a web-search result summary only; direct page read blocked by the session network policy.
+- id: S34
+  citation: Aerospace Corporation, Space Power Workshop 2023. LaPointe, ROSA presentation.
+  url: https://spw.aerospace.org/files/2023/06/2023-02_3_MPE_M.-LaPointe_Presentation_PDF.pdf
+  status: located_not_read
+  note: Content seen in a web-search result summary only; direct page read blocked by the session network policy.
+- id: S35
+  citation: Jones, H. W. The recent large reduction in space launch cost. ICES 2018, NASA NTRS 20180007067.
+  url: https://ntrs.nasa.gov/api/citations/20180007067/downloads/20180007067.pdf
+  status: located_not_read
+  note: Content seen in a web-search result summary only; direct page read blocked by the session network policy.
+- id: S36
+  citation: Our World in Data (CSIS data). Cost of space launches to low Earth orbit.
+  url: https://ourworldindata.org/grapher/cost-space-launches-low-earth-orbit
+  status: located_not_read
+  note: Content seen in a web-search result summary only; direct page read blocked by the session network policy.
+- id: S37
+  citation: 'Turyshev, S. G. Orbital data centers: spacecraft constraints and economic viability. arXiv 2604.27197,
+    Apr 2026.'
+  url: https://arxiv.org/abs/2604.27197
+  status: located_not_read
+  note: Content seen in a web-search result summary only; direct page read blocked by the session network policy.
+- id: S38
+  citation: Universe Today. The physics wall facing orbital AI data centers, 2026.
+  url: https://universetoday.com/articles/the-physics-wall-facing-orbital-ai-data-centers
+  status: located_not_read
+  note: Content seen in a web-search result summary only; direct page read blocked by the session network policy.
+- id: S39
+  citation: Forethought. Will we really put data centers in space?
+  url: https://www.forethought.org/research/will-we-really-put-data-centers-in-space
+  status: located_not_read
+  note: Content seen in a web-search result summary only; direct page read blocked by the session network policy.
+- id: S40
+  citation: BCG. Space-based data centers cost outlook (PDF).
+  url: https://web-assets.bcg.com/pdf-src/prod-live/space-based-data-centers-cost-outlook.pdf
+  status: located_not_read
+  note: Content seen in a web-search result summary only; direct page read blocked by the session network policy.
+- id: S41
+  citation: IREI. Cushman & Wakefield releases 2026 data center development cost guide citing 21% rise in per-MW
+    construction costs, 2026.
+  url: https://irei.com/news/cushman-wakefield-releases-2026-data-center-development-cost-guide-citing-21-rise-in-per-mw-construction-costs/
+  status: located_not_read
+  note: Content seen in a web-search result summary only; direct page read blocked by the session network policy.
+- id: S43
+  citation: NASA preferred reliability practice 1258, space radiation effects on electronic components in LEO.
+  url: https://extapps.ksc.nasa.gov/Reliability/Documents/Preferred_Practices/1258.pdf
+  status: located_not_read
+  note: Content seen in a web-search result summary only; direct page read blocked by the session network policy.
+- id: S44
+  citation: TU Delft repository. Radiation environment analysis for LEO and sun-synchronous small satellites (thesis).
+  url: https://repository.tudelft.nl/file/File_981d14e1-3ee5-4c5b-a18d-528770142111
+  status: located_not_read
+  note: Content seen in a web-search result summary only; direct page read blocked by the session network policy.
+- id: S45
+  citation: NASA. NASA, partners achieve fastest space-to-ground laser comms link (TBIRD), 2023.
+  url: https://www.nasa.gov/centers-and-facilities/goddard/nasa-partners-achieve-fastest-space-to-ground-laser-comms-link/
+  status: located_not_read
+  note: Content seen in a web-search result summary only; direct page read blocked by the session network policy.
+- id: S46
+  citation: NASA NTRS 20080048181 (carbon-carbon radiator, about 10 kg/m2 metal to about 2 kg/m2) and SAE 961456
+    Unfurlable space based heat pipe radiator (5 to 7 kg/m2 current, 1.76 kg/m2 concept).
+  url: https://ntrs.nasa.gov/citations/20080048181
+  status: located_not_read
+  note: Content seen in a web-search result summary only; direct page read blocked by the session network policy.
+- id: S48
+  citation: COMSOL. Orbit calculation tutorial (albedo 0.3, Earth IR 225 W/m2); ESA thermal workshop albedo material;
+    LEO CubeSat thermal studies using 239 W/m2.
+  url: https://doc.comsol.com/6.3/doc/com.comsol.help.models.heat.orbit_calculation/orbit_calculation.html
+  status: located_not_read
+  note: Content seen in a web-search result summary only; direct page read blocked by the session network policy.
+- id: S49
+  citation: E3S Web of Conferences, ESPC 2017, paper 03003 (AZUR 3G30-Advanced, 29.5 % BOL, 28.1 % EOL, AM0 1,367
+    W/m2); NASA NTRS 20090022292 (Spectrolab UTJ 30.2 %, 1,353 W/m2).
+  url: https://www.e3s-conferences.org/articles/e3sconf/abs/2017/04/e3sconf_espc2017_03003/e3sconf_espc2017_03003.html
+  status: located_not_read
+  note: Content seen in a web-search result summary only; direct page read blocked by the session network policy.
+- id: S50
+  citation: HPE. GB200 NVL72 rack QuickSpecs collateral a50009224enw (1,472 kg, 132 kW TDP).
+  url: https://www.hpe.com/int/en/collaterals/collateral.a50009224enw.html
+  status: located_not_read
+  note: Content seen in a web-search result summary only; direct page read blocked by the session network policy.
+- id: S51
+  citation: 'BRITE Constellation: testing, commissioning and operations, arXiv 1608.00282 (dawn-dusk orbit eclipses
+    of about 20 minutes).'
+  url: https://arxiv.org/pdf/1608.00282
+  status: located_not_read
+  note: Content seen in a web-search result summary only; direct page read blocked by the session network policy.
+- id: S52
+  citation: New Space Economy. How accurate were Elon Musk's Falcon 9 and Starship $/kg claims, 21 Jun 2026; and
+    Live in the Future, Starship $90 million launch cost (Voyager filing).
+  url: https://newspaceeconomy.ca/2026/06/21/how-accurate-were-elon-musks-falcon-9-and-starship-kg-claims/
+  status: located_not_read
+  note: Content seen in a web-search result summary only; direct page read blocked by the session network policy.
+- id: S53
+  citation: Scientific American. Data centers in space (citing a Saarland University emissions analysis).
+  url: https://www.scientificamerican.com/article/data-centers-in-space/
+  status: located_not_read
+  note: Content seen in a web-search result summary only; direct page read blocked by the session network policy.

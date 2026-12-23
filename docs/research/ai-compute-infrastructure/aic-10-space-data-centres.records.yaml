@@ -1,0 +1,302 @@
+schema_version: 1
+document: docs/research/ai-compute-infrastructure/aic-10-space-data-centres.md
+issue: 5855
+checked: '2026-12-22'
+note: Sources are in aic-10-space-data-centres.sources.yaml; all are located_not_read. Values tagged computed are
+  derived in the note; inputs tagged assumed have no source.
+projects:
+- id: P1
+  name: Google Suncatcher prototype
+  owner: Google with Planet
+  level: L6
+  first_flight: '2026-10-01'
+  hardware: four TPUs; reported to run one at a time, about 15 minutes per run
+  it_power_kw: not established
+  status: in orbit; two link-test satellites planned for 2027
+  sources:
+  - S1
+  - S5
+  - S6
+- id: P2
+  name: Suncatcher concept cluster
+  owner: Google
+  level: L6
+  hardware: 81 satellites within 1 km radius, 650 km dawn-dusk sun-synchronous orbit
+  status: concept; bench optical link 1.6 Tbps between two nodes
+  sources:
+  - S7
+  - S8
+- id: P3
+  name: Starcloud-1
+  owner: Starcloud
+  level: L6
+  first_flight: '2025-11-02'
+  mass_kg: 60
+  hardware: one NVIDIA H100
+  status: flown; ran Gemma inference and trained nanoGPT
+  sources:
+  - S9
+  - S10
+  - S11
+- id: P4
+  name: Starcloud-2
+  owner: Starcloud
+  level: L6
+  hardware: Blackwell GPU and H100s; company claims the largest deployable radiator on a private satellite
+  it_power_kw: 8 (class, as reported)
+  status: not launched; planned for 2027 rideshare
+  sources:
+  - S12
+- id: P5
+  name: Axiom ODC nodes 1 and 2
+  owner: Axiom Space
+  level: L6
+  first_flight: 2026-01-11 (company-reported)
+  hardware: compute nodes hosted on Kepler optical relay satellites of 260 kg
+  status: company states in orbit; no independent confirmation found
+  sources:
+  - S15
+  - S16
+  - S17
+- id: P6
+  name: Lonestar Freedom
+  owner: Lonestar Data Holdings
+  level: L6
+  first_flight: '2025-02-26'
+  hardware: book-sized storage payload on IM-2 Athena lander
+  status: lander on its side, batteries died; brief payload operation reported
+  sources:
+  - S18
+  - S19
+  - S20
+- id: P7
+  name: Aetherflux Galactic Brain
+  owner: Aetherflux (reported renamed Cowboy Space)
+  level: L6
+  first_flight: Q1 2027 target for compute; power-beaming demonstrator launch not confirmed
+  status: announced
+  sources:
+  - S21
+  - S22
+  - S23
+  - S24
+- id: P8
+  name: ASCEND
+  owner: Thales Alenia Space for the European Commission
+  level: L6, L7
+  status: feasibility study results June 2024; 1 GW before 2050 target
+  sources:
+  - S25
+  - S26
+- id: P9
+  name: Three-Body Computing Constellation
+  owner: ADA Space and Zhejiang Lab
+  level: L6
+  first_flight: '2025-05-14'
+  hardware: 12 satellites, 744 TOPS each, laser links up to 100 Gbps
+  status: in orbit; 2,800 planned; nine-month test campaign reported complete Feb 2026
+  sources:
+  - S27
+  - S28
+  - S29
+  - S30
+inputs:
+- id: I1
+  item: IT load
+  value: 1.0
+  unit: MW
+  basis: work package definition
+- id: I2
+  item: power conversion efficiency
+  value: 0.95
+  unit: '-'
+  basis: assumed
+- id: I3
+  item: housekeeping load fraction
+  value: 0.03
+  unit: '-'
+  basis: assumed
+- id: I4
+  item: heat to reject
+  value: 1.05
+  unit: MW
+  basis: assumed
+- id: I5
+  item: solar irradiance
+  value: 1361
+  unit: W/m2
+  basis: assumed; tests use 1353 to 1367 [S49]
+- id: I6
+  item: Earth albedo
+  value: 0.3
+  unit: '-'
+  basis: assumed per [S48]
+- id: I7
+  item: Earth infrared
+  value: 239
+  unit: W/m2
+  basis: assumed; 225 to 239 per [S48]
+- id: I8
+  item: radiator emissivity
+  value: 0.9
+  unit: '-'
+  basis: assumed
+- id: I9
+  item: radiator solar absorptance
+  value: 0.2
+  unit: '-'
+  basis: assumed
+- id: I10
+  item: altitude
+  value: 650
+  unit: km
+  basis: Suncatcher concept [S8]
+- id: I11
+  item: fin efficiency
+  value: 0.85
+  unit: '-'
+  basis: assumed
+- id: I12
+  item: albedo factor near terminator
+  value: 0.25
+  unit: '-'
+  basis: assumed
+- id: I13
+  item: solar array specific power
+  value: 100 to 120
+  unit: W/kg
+  basis: '[S34]'
+- id: I14
+  item: radiator areal mass
+  value: 2 to 10
+  unit: kg/m2
+  basis: '[S46]'
+- id: I15
+  item: IT hardware mass
+  value: 5.0 to 11.2
+  unit: kg/kW
+  basis: high from 1472 kg per 132 kW [S50]; low assumed
+- id: I16
+  item: dawn-dusk maximum eclipse
+  value: 20
+  unit: min
+  basis: '[S51]'
+computed:
+- id: C1
+  item: view factor plate facing nadir at 650 km
+  value: 0.824
+  unit: '-'
+  method: numerical integration; analytic (R/(R+h))^2 = 0.823
+- id: C2
+  item: view factor plate with horizontal normal at 650 km
+  value: 0.241
+  unit: '-'
+  method: numerical integration
+- id: C3
+  item: absorbed environment flux, SSO edge-on, two faces
+  value: 113.6
+  unit: W/m2
+- id: C4
+  item: equivalent sink temperature, SSO edge-on
+  value: 183
+  unit: K
+- id: C5
+  item: radiator area at 300 K, SSO, fin efficiency 0.85
+  value: 1732
+  unit: m2
+- id: C6
+  item: radiator area at 325 K, SSO, fin efficiency 0.85
+  value: 1205
+  unit: m2
+- id: C7
+  item: radiator area at 350 K, SSO, fin efficiency 0.85
+  value: 871
+  unit: m2
+- id: C8
+  item: radiator area at 300 K, sunlit fault
+  value: 3387
+  unit: m2
+- id: C9
+  item: bus power
+  value: 1.084
+  unit: MW
+- id: C10
+  item: solar array area, III-V 30 % cells
+  value: 3654
+  unit: m2
+- id: C11
+  item: solar array area, silicon 22 % cells
+  value: 4983
+  unit: m2
+- id: C12
+  item: solar array mass
+  value: 9.5 to 11.4
+  unit: t
+- id: C13
+  item: battery energy, dawn-dusk orbit
+  value: 0.45
+  unit: MWh
+- id: C14
+  item: total mass before shielding
+  value: 22.3 to 47.4
+  unit: t
+- id: C15
+  item: launch cost per kW-year at 200 USD/kg, 5-year life
+  value: 890 to 1900
+  unit: USD/kW-yr
+- id: C16
+  item: launch cost per kW-year at 2720 USD/kg, 5-year life
+  value: 12100 to 25800
+  unit: USD/kW-yr
+- id: C17
+  item: terrestrial capital per kW-year, 15-year straight line
+  value: 590 to 1550
+  unit: USD/kW-yr
+  inputs: '[S41]'
+- id: C18
+  item: terrestrial energy per kW-year at PUE 1.2
+  value: 630 to 2630
+  unit: USD/kW-yr
+  inputs: 0.06 to 0.25 USD/kWh assumed
+- id: C19
+  item: uncorrectable HBM events per chip-year
+  value: 3.4
+  unit: 1/yr
+  inputs: 150 rad/yr [S2], 44 rad/event [S3]
+- id: C20
+  item: system crashes per year, 1000 accelerators
+  value: 30
+  unit: 1/yr
+  inputs: 1 per 5 krad [S3]
+launch_cost:
+- vehicle: average 1970 to 2000
+  usd_per_kg: 18500
+  basis: 2018 dollars
+  source: S35
+- vehicle: Space Shuttle
+  usd_per_kg: 54500
+  source: S35
+- vehicle: Falcon 9
+  usd_per_kg: 2720
+  basis: advertised price
+  source: S35
+- vehicle: Falcon 9 reusable
+  usd_per_kg: 3600
+  basis: as reported
+  source: S4
+- vehicle: Falcon Heavy
+  usd_per_kg: 1400
+  basis: estimate
+  source: S35
+- vehicle: Starship filed price
+  usd_per_kg: 600
+  basis: 90 million USD for 150 t as reported
+  source: S52
+- vehicle: projection mid-2030s
+  usd_per_kg: 200
+  basis: Google projection
+  source: S3
+- vehicle: Starship target
+  usd_per_kg: 100
+  basis: company target, upper bound
+  source: S52
