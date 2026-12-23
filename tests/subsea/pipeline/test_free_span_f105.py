@@ -329,17 +329,17 @@ class TestSpanVIVAmplitude:
         assert self._build(ref_input).cf_amplitude_over_D() > 0.0
 
     def test_stress_from_fixed_amplitude_matches_hand_value(self, ref_input):
-        """Fixed A/D = 0.5, pinned first mode (#4274 item 57).
+        """Fixed A/D = 0.5, pinned-pinned (#4274 item 57, #5795).
 
-        Peak curvature (pi/L)**2 A with A = 0.5 D; full range at the extreme
-        fibre 2 E (D/2) (pi/L)**2 A = E D A (pi/L)**2.
+        F105 (Feb 2006) Eq 6.9 with Table 6-1 C4 = 4.93 and CSF = 0:
+        S = 2 x C4 D (D - t) E / L**2 x A/D.
         """
         amp = self._build(ref_input)
         freq = SpanNaturalFrequency(ref_input).fn_IL()
-        d, length, e = 0.2731, 34.0, 207e9
-        expected = e * d * (0.5 * d) * (math.pi / length) ** 2 / 1e6
+        d, t, length, e = 0.2731, 0.0127, 34.0, 207e9
+        expected = 2.0 * 4.93 * d * (d - t) * e / length**2 * 0.5 / 1e6
         assert amp.stress_from_amplitude(0.5, freq, mode="CF") == pytest.approx(
-            expected, rel=1e-12,
+            expected, rel=1e-9,
         )
 
     def test_amplitude_bounded(self, ref_input):

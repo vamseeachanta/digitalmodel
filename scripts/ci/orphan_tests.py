@@ -45,9 +45,9 @@ OPAQUE_STEPS = {
     # newest nightly budget of the last seven days.
     # c131: the runners mount the CI image (scripts/ci/ci_image.sh, git and mounts only)
     # and fall back to the same checkout; the budget read starts first in the background.
-    # #5786: the fetch of main also fetches the legacy-evidence blobs named in
-    # atlases/legacy-evidence/manifest.json (jq and git fetch only; no test command).
-    "pr-fast": "8342f0f8c8a9c6eec063",
+    # #5847: the history step also runs `git fetch --refetch --no-filter` on the image's
+    # promisor clone (git only, no test command).
+    "pr-fast": "170077891c4ab6eb0734",
     # c131: builds the CI image; runs fast_gate.py select (no pytest) to store parse results.
     "ci-image": "58e08181324e4e04691b",
     # A base change calls both quality-gates.yml and pr-fast.yml.

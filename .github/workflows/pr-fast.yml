@@ -206,18 +206,17 @@ jobs:
 
       # Only for tests that read evidence at an earlier commit of main. --unshallow
       # needs the shallow checkout above; on a full one git refuses it.
+      # The CI image's clone has no blobs (a promisor remote with blob:none), and
+      # the evidence readers set GIT_NO_LAZY_FETCH=1, so there `git show HEAD:<file>`
+      # failed for every file the PR left unchanged. On that clone the blobs of main
+      # are fetched too: --refetch --no-filter, after the unshallow, because while
+      # the clone is still shallow the server leaves out blobs below the boundary.
       - name: Fetch the history of main
         if: steps.select.outputs.history == 'true'
         run: |
           git fetch --quiet --no-tags --unshallow origin +refs/heads/main:refs/remotes/origin/main
-          # The CI image is a blob-less clone, so the fetch above brings no old
-          # blobs, and legacy_evidence reads with lazy fetching off. Fetch the
-          # blobs the frozen manifest names in the reset tree (#5786).
-          if [ "$(git config --get remote.origin.promisor)" = true ]; then
-            jq -r '.files[][] | select(.storage == "same-as-root") | .blob' \
-              atlases/legacy-evidence/manifest.json | sort -u |
-              git -c fetch.negotiationAlgorithm=noop fetch -q origin --no-tags --no-write-fetch-head \
-                --recurse-submodules=no --filter=blob:none --stdin
+          if [ "$(git config --get remote.origin.promisor || true)" = true ]; then
+            git fetch --quiet --no-tags --refetch --no-filter origin +refs/heads/main:refs/remotes/origin/main
           fi
 
       # Only for the test that formats source locators.

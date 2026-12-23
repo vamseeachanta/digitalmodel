@@ -1,6 +1,6 @@
 # Complete Workflow Example: Marine Structural Analysis
 
-This example demonstrates the complete workspace-hub development workflow from user prompt through to execution.
+This example demonstrates the complete development workflow from user prompt through to execution.
 
 ## Overview
 

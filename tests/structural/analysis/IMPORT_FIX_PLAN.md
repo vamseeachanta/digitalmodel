@@ -481,7 +481,7 @@ python tests/validate_imports.py
 
 ```bash
 # Should collect all 150 tests without errors
-cd D:/workspace-hub/digitalmodel
+cd digitalmodel
 pytest tests/marine_engineering/ --collect-only
 
 # Expected output:
