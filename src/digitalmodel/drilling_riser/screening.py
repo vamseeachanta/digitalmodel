@@ -6,7 +6,8 @@ Deepwater Drilling Riser Analysis
 ====================================
 References:
   - Gardner, T.N., et al, 1982 - Deepwater Drilling in High Currents (OTC)
-  - Kim, Y.Y., et al, 1975 - Analysis of Simultaneous Wave Forces (OTC)
+  - Kim, Y.Y. and Hibbard, H.C., 1975 - OTC 2192 (wave force and particle
+    velocity measurements; not established as the source of the pressure screen)
   - Grant, R., 1977 - Riser Fairing for Reduced Drag and Vortex Suppression (OTC)
   - Jacobsen, V., et al, 1996 - Vibration Suppression Devices for Risers (OTC)
   - D'Souza, R., et al, 2002 - The Next Generation Production Drilling Riser (OTC)
@@ -20,6 +21,7 @@ All forces in lbf, pressures in psi, lengths in ft unless noted.
 """
 
 import math
+from fractions import Fraction
 
 from digitalmodel.common import _screening as _checks
 from digitalmodel.drilling_riser.stackup import effective_tension
@@ -33,6 +35,9 @@ _MUD_PRESSURE_FACTOR: float = 0.052
 
 # Standard gravity in ft/s^2 (9.80665 m/s^2 / 0.3048 m/ft)
 _G_FT_PER_S2: float = 9.80665 / 0.3048
+
+# The same standard gravity as an exact ratio: 9.80665 / 0.3048 = 196133 / 6096
+_G_FT_PER_S2_EXACT: Fraction = Fraction(196133, 6096)
 
 
 def gardner_bottom_tension(
@@ -147,12 +152,23 @@ def kim_natural_frequency_with_pressure(
             1 + delta_T / P_ref negative, which means the riser has buckled
             under the effective compression (assetutilities #325).
 
+    Model scope: a single pressure area. Internal and external pressure act on
+    the same ``pipe_cross_section_in2`` and the wall tension stays fixed, so
+    30 psi external on 100 in² adds 3000 lbf. Models with separate outer and
+    bore areas (for example Orcina's line pressure effects) give a different
+    shift when the areas differ: 30 psi on a 120 in² outer area adds 3600 lbf.
+
+    The sign of P_ref + delta_T decides zero and buckling. It is evaluated
+    exactly from the inputs and g = 196133 / 6096 ft/s², so floating-point
+    rounding cannot turn an overload into zero or zero into a small
+    frequency.
+
     Reference: derived here from the tensioned-beam frequency above
-    (digitalmodel #5895). The module header attributes this screen to
-    Kim et al. (1975), whose title ("Analysis of Simultaneous Wave Forces")
-    describes wave-force measurement; the paper text has not been checked
-    and is not established as the source. The earlier normalisation W / pi^2
-    had no length and no derivation.
+    (digitalmodel #5895). The module header lists Kim and Hibbard (1975),
+    OTC 2192, whose subject is wave-force measurement; the paper text has
+    not been checked and it is not established as the source of this
+    screen. The earlier normalisation W / pi^2 had no length and no
+    derivation.
     """
     _checks.require_positive("fn_vacuum_hz", fn_vacuum_hz)
     _checks.require_non_negative("internal_pressure_psi", internal_pressure_psi)
@@ -169,21 +185,29 @@ def kim_natural_frequency_with_pressure(
     delta_tension_lbf = delta_pressure_psi * pipe_cross_section_in2
 
     # First-mode reference force P_ref = 4 W L f^2 / g (lbf), see docstring.
+    # Floats convert to Fraction exactly, so the signed balance
+    # P_ref + delta_T is exact and its sign decides zero and buckling.
+    f_vac = Fraction(fn_vacuum_hz)
     reference_axial = (
-        4.0 * riser_weight_lbf * riser_length_ft * fn_vacuum_hz**2 / _G_FT_PER_S2
+        4 * Fraction(riser_weight_lbf) * Fraction(riser_length_ft) * f_vac**2
+        / _G_FT_PER_S2_EXACT
     )
-    ratio = delta_tension_lbf / reference_axial
-
-    radicand = 1.0 + ratio
-    if radicand < 0.0:
+    exact_delta_tension = (
+        Fraction(external_pressure_psi) - Fraction(internal_pressure_psi)
+    ) * Fraction(pipe_cross_section_in2)
+    net_force = reference_axial + exact_delta_tension
+    if net_force < 0:
         raise ValueError(
             "internal_pressure_psi exceeds external_pressure_psi by so much that "
-            f"1 + delta_T / P_ref = {radicand:.6g} is negative: the riser has "
-            "buckled under the effective compression and has no real natural "
+            f"P_ref + delta_T = {float(net_force):.6g} lbf is negative "
+            f"(delta_T = {delta_tension_lbf:.6g} lbf): the riser has buckled "
+            "under the effective compression and has no real natural "
             "frequency (assetutilities #325)"
         )
+    if net_force == 0:
+        return 0.0
 
-    return fn_vacuum_hz * math.sqrt(radicand)
+    return fn_vacuum_hz * math.sqrt(float(net_force / reference_axial))
 
 
 def grant_faired_drag_coefficient(

@@ -43,12 +43,28 @@ def test_field_units():
     assert screening.gardner_top_tension(-2, [5, -1]) == 2
     assert screening.berner_riser_effective_tension(10, 2, 3, 1) == 5
     assert screening.miller_mud_column_pressure(10, 1000) == 520
-    # Equal pressures cancel. P_ref = 4 W L f^2 / g; with f = 0.5 Hz,
-    # W = g lbf and L = 1 ft it is 1 lbf, which 1 psi on 1 in² cancels.
+    # Equal pressures cancel.
     assert screening.kim_natural_frequency_with_pressure(2, 5, 5, 1, 10, 20) == 2
-    assert screening.kim_natural_frequency_with_pressure(0.5, 1, 0, 1, 1, G) == 0
+
+
+def test_kim_zero_frequency_limit_is_exact():
+    # g = 196133/6096 ft/s². With f = 1/8 Hz, L = 1000 ft and W = 196133 lbf,
+    # P_ref = 4 * 196133 * 1000 / 64 * 6096 / 196133 = 381000 lbf, which
+    # 3810 psi internal on 100 in² cancels exactly (review of #5902).
+    def kim(p_int):
+        return screening.kim_natural_frequency_with_pressure(
+            0.125, p_int, 0, 100, 1000, 196133
+        )
+
+    assert kim(3810) == 0.0
+    below = kim(math.nextafter(3810, 0))
+    assert 0.0 < below < 1e-7
     with pytest.raises(ValueError, match="internal_pressure_psi"):
-        screening.kim_natural_frequency_with_pressure(0.5, 2, 0, 1, 1, G)
+        kim(math.nextafter(3810, math.inf))
+    # 3810.5 psi gives -50 lbf; 3809.5 psi leaves 50 lbf of 381000.
+    with pytest.raises(ValueError, match="internal_pressure_psi"):
+        kim(3810.5)
+    assert kim(3809.5) == pytest.approx(0.125 * math.sqrt(50 / 381000), rel=1e-15)
 
 
 def test_response_scaling():
