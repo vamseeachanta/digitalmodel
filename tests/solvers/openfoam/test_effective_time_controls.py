@@ -122,7 +122,7 @@ def test_missing_or_invalid_active_value_is_not_evaluated(bad):
     "identity",
     [
         controls.SolverIdentity("Foundation", "v2312", "interFoam"),
-        controls.SolverIdentity("OpenCFD", "v2406", "interFoam"),
+        controls.SolverIdentity("OpenCFD", "unknown", "interFoam"),
         controls.SolverIdentity("OpenCFD", "v2312", "pimpleFoam"),
     ],
 )
@@ -635,3 +635,10 @@ def test_snapshot_digest_is_independent_of_mapping_order():
         before.restart_hashes,
     )
     assert before.sha256() == reordered.sha256()
+
+
+@pytest.mark.parametrize("version", ["v2406", "v2412", "v2506", "v2512", "v2606"])
+def test_interfoam_local_controls_follow_recorded_opencfd_release(version):
+    identity = controls.SolverIdentity("OpenCFD", version, "interFoam")
+    result = controls.resolve_time_controls(snapshot(identity=identity))
+    assert result["maxCo"].status == "ACTIVE"

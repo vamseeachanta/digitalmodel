@@ -515,12 +515,19 @@ def atlas_basis(root: Path = ROOT) -> set[str]:
             *(row["input"] for row in rows if row.get("parametric"))}
 
 
+# Modules whose tests read blobs or commits older than the two-commit PR checkout.
+HISTORY_READERS = ("legacy_evidence", "historical_provenance")
+
+
 def needs_history(selected: list[str], root: Path = ROOT) -> bool:
     """True when a selected test reads evidence at an earlier commit of main.
 
-    The pull request checkout holds two commits; those tests need the history."""
+    The pull request checkout holds two commits; those tests need the history.
+    Both evidence readers count: ``legacy_evidence`` and ``historical_provenance``,
+    whose check of atlases/historical-provenance.json reads retained blobs."""
     files = {test.partition("::")[0] for test in selected}
-    return any("legacy_evidence" in (root / path).read_text(encoding="utf-8", errors="replace")
+    return any(any(reader in (root / path).read_text(encoding="utf-8", errors="replace")
+                   for reader in HISTORY_READERS)
                for path in files if (root / path).is_file())
 
 

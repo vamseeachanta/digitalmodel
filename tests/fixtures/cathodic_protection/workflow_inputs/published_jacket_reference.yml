@@ -1,0 +1,18 @@
+# Reference-data output for the published 84.1 m jacket, case A (#3274).
+# Regenerate with:
+#   python -m digitalmodel.cathodic_protection.reference_data \
+#     tests/fixtures/cathodic_protection/workflow_inputs/published_jacket_reference.yml \
+#     --output docs/domains/cathodic_protection/data/reference/published_jacket_84m_case_a.json
+base_input: published_jacket_84m.yml
+run_id: cp-b401-2021-published-jacket-84m-case-a
+case: A
+case_basis: >-
+  Published per-zone effective current densities as input; the engine result is
+  unchanged by this output.
+# Printed values compared with the engine, by verification_evidence.targets quantity.
+demand_targets: [initial_demand, mean_demand, final_demand]
+count_target: count
+# Measured potentials from report_geometry.monitoring: the deepest levels at this age.
+monitoring:
+  elapsed_days: 518
+  deepest: 2

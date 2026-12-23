@@ -1,0 +1,13 @@
+# Test values typed from memory, not a licensed table; confirm against the cited edition.
+# Shape of a user-supplied ASME B16.5 rating table (one material group, psig at deg F).
+edition: "test edition, -20 to 100 F lowest row"
+lowest_row: "-20 to 100 F"
+group: "1.1"
+source: "test values typed from memory (issue #3844), not a licensed table"
+classes:
+  150:
+    temperatures_f: [100, 200, 300]
+    pressures_psig: [285, 260, 230]
+  300:
+    temperatures_f: [100, 200, 300]
+    pressures_psig: [740, 680, 655]

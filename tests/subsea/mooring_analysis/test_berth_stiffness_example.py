@@ -32,8 +32,8 @@ def test_table_values(example):
     expected = {
         "PP/PET 65 t": (209.32, 292.76, 1890800, 120.51, 130.35, 70.33, 4292.8, 34.04, 41.24),
         "PP/PET 80 t": (245.71, 343.15, 2216856, 111.23, 120.40, 64.95, 4343.1, 33.84, 40.07),
-        "HMPE 80 t with tail": (1192.99, 1492.27, 9464117, 50.48, 57.74, 31.44, 5492.3, 30.09, 26.75),
-        "HMPE 80 t, no tail": (3902.57, 5538.89, 35669003, 27.91, 29.97, 16.19, 9538.9, 22.84, 15.43),
+        "HMPE 80 t with tail": (982.36, 1262.70, 8039205, 55.63, 62.76, 34.11, 5262.7, 30.74, 28.34),
+        "HMPE 80 t, no tail": (2059.17, 2919.65, 18805499, 38.42, 41.28, 22.30, 6919.7, 26.81, 20.43),
     }
     for name, want in expected.items():
         r = rows[name]
@@ -45,10 +45,11 @@ def test_table_values(example):
 
 
 def test_hmpe_lines_are_flagged_as_estimates(example):
+    # Hyper XII takes the AmSteel-Blue stretch; Survitec gives no PP/PET stretch at 10 % MBL, so all four are flagged.
     flags = {r.name: r.ea_estimate for r in example[2]}
     assert flags == {
-        "PP/PET 65 t": False,
-        "PP/PET 80 t": False,
+        "PP/PET 65 t": True,
+        "PP/PET 80 t": True,
         "HMPE 80 t with tail": True,
         "HMPE 80 t, no tail": True,
     }

@@ -37,6 +37,8 @@ _WALL_STEPS: dict[str, tuple[str, str, float, str]] = {
     "t": ("wall used", DEFAULT_VALUE, 1000.0, "mm"),
     "t_min": ("wall used", DEFAULT_VALUE, 1000.0, "mm"),
     "t_eff": ("wall used", DEFAULT_VALUE, 1000.0, "mm"),
+    "t_collapse": ("wall used", DEFAULT_VALUE, 1000.0, "mm"),
+    "collapse_divisor": ("system collapse divisor", LOAD_FACTOR, 1.0, ""),
     "p_b_design": ("design resistance", RESULT, 1 / MPA, "MPa"),
     "p_c_design": ("design resistance", RESULT, 1 / MPA, "MPa"),
     "p_d": ("design resistance", RESULT, 1 / MPA, "MPa"),
@@ -50,8 +52,16 @@ CONTAINMENT_CHECK = {
 }
 
 
+def _code_and_edition(code_name: str) -> tuple[str, int | None]:
+    """Split a wall code key such as ``DNV_ST_F101@2005`` into the code and its edition key."""
+    name, _, edition = code_name.partition("@")
+    return name, (int(edition) if edition else None)
+
+
 def _wall_analysis(code_name: str, inputs: Mapping[str, Any], internal: bool):
     from digitalmodel.structural.analysis import wall_thickness as wt
+
+    code_name, edition = _code_and_edition(code_name)
 
     geometry = wt.PipeGeometry(inputs["outside_diameter_m"], inputs["wall_thickness_m"],
                                inputs["corrosion_allowance_m"], inputs["fabrication_tolerance"])
@@ -61,7 +71,7 @@ def _wall_analysis(code_name: str, inputs: Mapping[str, Any], internal: bool):
     loads = wt.DesignLoads(internal_pressure=inputs["internal_pressure_mpa"] * MPA if internal else 0.0,
                            external_pressure=inputs["external_pressure_mpa"] * MPA)
     analyser = wt.WallThicknessAnalyzer(geometry, material, loads, wt.DesignFactors(wt.SafetyClass(inputs["safety_class"])),
-                                        wt.DesignCode[code_name], None, zone=inputs["zone"])
+                                        wt.DesignCode[code_name], edition, zone=inputs["zone"])
     return analyser.perform_analysis()
 
 
@@ -83,7 +93,7 @@ def _unevaluated(result) -> tuple[str, ...]:
 def wall_containment(code_name: str) -> Callable[[Mapping[str, Any]], CodeRun]:
     def run(inputs: Mapping[str, Any]) -> CodeRun:
         result = _wall_analysis(code_name, inputs, internal=True)
-        check = CONTAINMENT_CHECK.get(code_name, "burst")
+        check = CONTAINMENT_CHECK.get(_code_and_edition(code_name)[0], "burst")
         utilisation = result.checks[check]
         return CodeRun(utilisation, within_limit(utilisation, 1.0), _wall_steps(result.details[check]),
                        f"{result.code_reference}, {check} check", _unevaluated(result))
@@ -98,6 +108,77 @@ def wall_collapse(code_name: str) -> Callable[[Mapping[str, Any]], CodeRun]:
         utilisation = result.checks["collapse"]
         return CodeRun(utilisation, within_limit(utilisation, 1.0), _wall_steps(result.details["collapse"]),
                        f"{result.code_reference}, collapse check", _unevaluated(result))
+    return run
+
+
+# ---------------------------------------------------------------- pipe wall: propagating buckle and required wall
+
+# Propagation check of each wall-thickness code, by the name the analyser gives it; the riser codes hold none.
+PROPAGATION_CHECK = {"DNV_ST_F101": "propagation_buckling", "API_RP_1111": "propagation", "ASME_B31_4": "propagation",
+                     "ASME_B31_8": "propagation", "ISO_13623": "propagation", "PD_8010_2": "propagation"}
+
+
+def wall_propagation(code_name: str) -> Callable[[Mapping[str, Any]], CodeRun]:
+    """Utilisation of the propagating buckle check at the external pressure, on the code's own wall."""
+    def run(inputs: Mapping[str, Any]) -> CodeRun:
+        full = {**inputs, "internal_pressure_mpa": 0.0, "zone": "pipeline"}
+        result = _wall_analysis(code_name, full, internal=False)
+        check = PROPAGATION_CHECK[_code_and_edition(code_name)[0]]
+        details = result.details[check]
+        # DNV-ST-F101 and ISO 13623 report the corroded wall; API RP 1111 and ASME B31.4 and B31.8 use the nominal wall.
+        wall = details.get("t2", details.get("t", inputs["wall_thickness_m"]))
+        steps = {"wall used": Step(wall * 1000.0, DEFAULT_VALUE, "mm"),
+                 "propagation pressure": Step(details["p_pr"] / MPA, RESISTANCE, "MPa"),
+                 "design resistance": Step(details["p_pr_design"] / MPA, RESULT, "MPa")}
+        for key, label in (("f_p", "design factor"), ("gamma_sc", "safety class factor"),
+                           ("gamma_m", "material resistance factor")):
+            if key in details:
+                steps[label] = Step(details[key], MATERIAL_FACTOR if key == "gamma_m" else LOAD_FACTOR)
+        utilisation = result.checks[check]
+        return CodeRun(utilisation, within_limit(utilisation, 1.0), steps,
+                       f"{result.code_reference}, {check} check", _unevaluated(result))
+    return run
+
+
+def _overall_factor(details: Mapping[str, Any]) -> float | None:
+    """Factor on the characteristic resistance that the code's own factors give (usage factor)."""
+    if "gamma_sc" in details and "gamma_m" in details:
+        return 1.0 / (details["gamma_sc"] * details["gamma_m"] * details.get("gamma_inc", 1.0))
+    if "gamma_s" in details:
+        return 1.0 / details["gamma_s"]
+    for key in ("f_d", "F"):
+        if key in details:
+            return float(details[key])
+    return None
+
+
+def wall_required(code_name: str) -> Callable[[Mapping[str, Any]], CodeRun]:
+    """Nominal wall at which the containment check of the code reaches a utilisation of 1, by bisection."""
+    def run(inputs: Mapping[str, Any]) -> CodeRun:
+        check = CONTAINMENT_CHECK.get(_code_and_edition(code_name)[0], "burst")
+
+        def evaluate(wall_m: float):
+            result = _wall_analysis(code_name, {**inputs, "wall_thickness_m": wall_m}, internal=True)
+            return result.checks[check], result
+
+        tolerance = inputs["fabrication_tolerance"]
+        low = (inputs["corrosion_allowance_m"] + 1e-9) / (1.0 - tolerance)
+        high = 0.499 * inputs["outside_diameter_m"]
+        if evaluate(high)[0] > 1.0:
+            raise NotAvailable(f"no wall below D/2 meets the pressure under {code_name}")
+        for _ in range(200):
+            mid = 0.5 * (low + high)
+            if evaluate(mid)[0] > 1.0:
+                low = mid
+            else:
+                high = mid
+            if high - low < 1e-10:
+                break
+        utilisation, result = evaluate(high)
+        factor = _overall_factor(result.details[check])
+        steps = {} if factor is None else {"overall resistance factor": Step(factor, LOAD_FACTOR)}
+        return CodeRun(high * 1000.0, None, steps, f"{result.code_reference}, {check} check at a utilisation of 1",
+                       _unevaluated(result))
     return run
 
 

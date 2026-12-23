@@ -120,7 +120,12 @@ def test_generator_surge_current_agrees_with_the_digitized_figures():
 
 
 def test_q12_stiffness_reproduces_the_published_elongation():
-    # Samson Q-12 Defender: 0.65 % elastic elongation at 10 % of break strength.
-    for row in rows("rope"):
-        if row["series"] == "q12_defender":
-            assert 0.1 * float(row["mbl_kN"]) / float(row["ea_kN"]) == pytest.approx(0.0065)
+    # Samson Q-12 Defender: 0.65 % elastic elongation at 10 % of break strength, which Samson states against the
+    # average break strength; every size's average is on the product page (aqwa/rope_average_break.csv).
+    average = {float(r["diameter_mm"]): r for r in rows("rope_average_break") if r["series"] == "q12_defender"}
+    q12 = [row for row in rows("rope") if row["series"] == "q12_defender"]
+    assert len(q12) == len(average) == 7
+    for row in q12:
+        ref = average[float(row["diameter_mm"])]
+        assert ref["basis"] == "maker_page"
+        assert 0.1 * float(ref["average_break_kN"]) / float(row["ea_kN"]) == pytest.approx(0.0065)

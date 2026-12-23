@@ -1,0 +1,1 @@
+- `code_sensitivity` registers `tubular_column_compression`: one tube through API RP 2A-WSD (21st edition) Sec. 3.2.2 and EN 1993-1-1 (2005) 6.3.1 with the EN load factor, curve and gamma_M1 as inputs. Hand-checked 508 x 12.7 mm case (utilisation 1.003 FAIL against 0.835 PASS, a spread of 1.20) and a calculation report in `docs/domains/structural/tubular-column-code-spread.md`.

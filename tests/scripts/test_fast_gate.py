@@ -245,6 +245,16 @@ def test_history_is_fetched_only_for_tests_that_read_earlier_commits(tmp_path):
     assert fast_gate.needs_history(["test_cited.py::test_case"], tmp_path) is True
 
 
+def test_history_is_fetched_for_the_provenance_retention_tests(tmp_path):
+    # #5682: test_historical_provenance_retention.py reads retained blobs through
+    # historical_provenance and does not name legacy_evidence.
+    (tmp_path / "test_retained.py").write_text(
+        "from digitalmodel.parametric import historical_provenance as history\n")
+    assert fast_gate.needs_history(["test_retained.py"], tmp_path) is True
+    real = "tests/parametric/test_historical_provenance_retention.py"
+    assert fast_gate.needs_history([real], ROOT) is True
+
+
 @pytest.mark.parametrize("changed", [
     ["docs/domains/subsea/notes.md"],
     ["docs/domains/subsea/notes.md", "docs/img/plot.png", "data/new_table.csv"],
@@ -789,3 +799,39 @@ def test_four_runner_split_keeps_nodes_and_empty_shards():
         {"a::one", "a::two"}, {"b"}, set(), set())
     with pytest.raises(ValueError, match="positive"):
         fast_gate.split_tests([], {}, 0)
+
+
+def test_parse_cache_gives_the_same_imports_and_ignores_edited_files(tmp_path, monkeypatch):
+    """The CI image stores parse results by file content (c131): a stored entry is
+    used only for identical bytes, anchor package and load_only flag.
+
+    Hand-worked: m.py imports digitalmodel.a at module level and digitalmodel.b in a
+    function. load_only=True gives {digitalmodel.a}; False adds digitalmodel.b. After
+    the edit to `import digitalmodel.c`, the stored entry no longer matches the bytes."""
+    source = tmp_path / "m.py"
+    source.write_text("import digitalmodel.a\n\ndef f():\n    import digitalmodel.b\n", encoding="utf-8")
+    store = tmp_path / "parse-cache.json"
+    monkeypatch.setenv(generate_owners.PARSE_CACHE_ENV, str(store))
+    monkeypatch.setenv(generate_owners.PARSE_CACHE_WRITE_ENV, "1")
+    tasks = [(source, "digitalmodel", True), (source, "digitalmodel", False)]
+    monkeypatch.setattr(generate_owners, "_PARSED", {})
+    generate_owners.prefetch(tasks)
+    assert generate_owners._PARSED[tasks[0]][0] == {"digitalmodel.a"}
+    assert generate_owners._PARSED[tasks[1]][0] == {"digitalmodel.a", "digitalmodel.b"}
+    assert len(json.loads(store.read_text(encoding="utf-8"))["entries"]) == 2
+
+    # Read back without parsing: the stored result is used as is.
+    monkeypatch.delenv(generate_owners.PARSE_CACHE_WRITE_ENV)
+    monkeypatch.setattr(generate_owners, "_PARSED", {})
+    monkeypatch.setattr(generate_owners, "_parse_all", lambda tasks: (_ for _ in ()).throw(AssertionError(tasks))
+                        if tasks else None)
+    generate_owners.prefetch(tasks)
+    assert generate_owners._PARSED[tasks[1]][0] == {"digitalmodel.a", "digitalmodel.b"}
+
+    # An edited file misses the store and is parsed again.
+    source.write_text("import digitalmodel.c\n", encoding="utf-8")
+    monkeypatch.undo()
+    monkeypatch.setenv(generate_owners.PARSE_CACHE_ENV, str(store))
+    monkeypatch.setattr(generate_owners, "_PARSED", {})
+    generate_owners.prefetch(tasks)
+    assert generate_owners.imported_names(*tasks[0])[0] == {"digitalmodel.c"}

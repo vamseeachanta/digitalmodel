@@ -314,6 +314,11 @@ def _f(v: float, d: int = 1) -> str:
     return f"{v:.{d}f}"
 
 
+def highest_line_utilisation(res: dict):
+    """(case, line check) with the highest line utilisation over every rope and design case."""
+    return max(((c, k) for c in res["cases"] for k in c.checks), key=lambda ck: ck[1].line_utilisation)
+
+
 def _worst(c: CaseResult):
     worst = max(c.checks, key=lambda k: k.line_utilisation)
     angle = max(c.checks, key=lambda k: abs(k.vertical_angle_deg))
@@ -328,6 +333,7 @@ def render(res: dict) -> str:
                 if not fails else
                 f"{len(fails)} line checks fail the OCIMF MEG4 (2018) example limits: "
                 + "; ".join(f"{k.name} ({c.rope}, {c.case}, {k.governing})" for c, k in fails) + ".")
+    top_case, top = highest_line_utilisation(res)
     rows = []
     for c in cases:
         worst, angle = _worst(c)
@@ -346,6 +352,8 @@ def render(res: dict) -> str:
         f'<p>Generic Supramax-size bulk carrier, about {DEADWEIGHT_T:,.0f} t deadweight, port side to two breasting '
         'dolphins, head, breast and stern lines to two spudded barges. Every input is generic; see the appendix.</p>',
         f'<h2>Decision</h2><p><b>{_e(decision)}</b></p>',
+        f'<p class="highest">Highest line utilisation of all cases: {top.line_utilisation:.3f} ({_e(top.name)}, '
+        f'{_e(top_case.rope)}, {_e(top_case.case)}) against 50 % of line MBL.</p>',
         f'<p>Lines: {sum(k for *_, k in LINES)} lines of {LINE_MBL_T:.0f} t ({LINE_MBL_KN:.1f} kN) MBL. Ship design '
         f'MBL {mbl:.1f} kN (IMO MSC.1/Circ.1175/Rev.2, appendix A, 3.2.1, side area {SIDE_AREA_M2:.0f} m2, '
         f'ILLUSTRATIVE). Ropes from rope.csv: {_e(pp.label)} ({pp.mbl_kn:.1f} kN) and {_e(hm.label)} '

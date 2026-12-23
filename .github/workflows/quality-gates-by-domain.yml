@@ -4,15 +4,19 @@
 # job workspace, not --with-editable: that cached a full ~2 GB environment per
 # checkout in the runner's uv cache and filled runner disks. Wheels stay cached.
 #
-# Main and manual runs cover every domain. Develop runs cover changes since
+# Manual runs cover every domain. Develop runs cover changes since
 # the last completed run. The job summaries report the scope of each run.
 # The nightly full sweep has its own check names in full-matrix-sweep.yml.
 # Pull requests use pr-fast.yml with the same required aggregate check.
+#
+# No push-to-main trigger (owner pilot, 22 Dec 2026, docs/ci/per-merge-matrix-pilot.md):
+# 315 runs over 58.6 h finished none green and used 336 of about 700 self-hosted
+# runner-hours. The nightly Full Matrix Sweep runs the same shards on main.
 name: Quality Gates by Domain
 
 "on":
   push:
-    branches: [main, develop]
+    branches: [develop]
   workflow_dispatch:
 
 concurrency:

@@ -178,7 +178,8 @@ def router(cfg: dict) -> dict:
         # Imported here: only this method needs the beam solver and the surrogate.
         from digitalmodel.installation.pipelay.ils.workflow import run as run_slay_ils
 
-        result = run_slay_ils(settings, Path(cfg.get("_config_dir_path", Path.cwd())))
+        ils_settings = {k: v for k, v in settings.items() if k != "vessel_motion"}
+        result = run_slay_ils(ils_settings, Path(cfg.get("_config_dir_path", Path.cwd())))
     elif method in ("reel-lay", "reel_lay", "reellay", "reel"):
         result = run_reel_lay(settings)
     else:
@@ -186,6 +187,12 @@ def router(cfg: dict) -> dict:
             f"Unknown pipelay method '{settings.get('method')}'. "
             "Use 'J-Lay', 'Reel-Lay' or 'S-Lay-ILS'."
         )
+
+    if "vessel_motion" in settings:
+        # Optional screening (#3829): pitch and heave motions at CoG and lay point over headings.
+        from digitalmodel.pipelay.vessel_motion import run_vessel_motion
+
+        result["vessel_motion"] = run_vessel_motion(settings["vessel_motion"])
 
     # Preserve validation errors, then capture input before cfg is mutated.
     input_bytes = json.dumps(cfg, sort_keys=True, allow_nan=False,

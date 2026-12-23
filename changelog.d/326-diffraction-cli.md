@@ -1,0 +1,1 @@
+- Add offline `diffraction spec-info`, `mesh-convert` and `mesh-validate --report` commands (#326).

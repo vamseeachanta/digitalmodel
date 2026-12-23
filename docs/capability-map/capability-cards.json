@@ -412,7 +412,7 @@
   {
     "id": "sec-cfd",
     "title": "Computational fluid dynamics (CFD)",
-    "summary": "Open-source CFD (OpenFOAM) verified against classical analytical and benchmark solutions — known-answer verification across steady-laminar, transient-laminar, turbulent (RANS), free-surface (VOF), wave-generation, 6-DOF floating-body and wave-body interaction (overset) regimes, computed on real OpenFOAM v2312, not mocked. Reports are interactive: live charts, scrubbable animations and a member VIV lock-in screening calculator.",
+    "summary": "Open-source CFD (OpenFOAM) verified against classical analytical and benchmark solutions — known-answer verification across steady-laminar, transient-laminar, turbulent (RANS), free-surface (VOF), wave-generation, 6-DOF floating-body and wave-body interaction (overset) regimes, computed on real OpenCFD OpenFOAM, not mocked. Reports are interactive: live charts, scrubbable animations and a member VIV lock-in screening calculator.",
     "key_figure": {
       "value": "9",
       "label": "verification cases + RAO spot-check"

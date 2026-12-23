@@ -33,31 +33,42 @@ def test_catalogue_row_is_read():
     assert rope.material == "pp_pet"
     assert rope.ea_kn == pytest.approx(2846.50062, rel=1e-8)
     assert rope.mbl_kn == pytest.approx(900.24588, rel=1e-8)
-    assert rope.ea_is_estimate is False
+    # Survitec gives Nuflex stretch at 25 % MBL only, so the EA at 10 % MBL is not established and is flagged.
+    assert rope.ea_is_estimate is True
+    assert "not established" in rope.ea_note
 
 
 def test_one_line_pp_pet_and_hmpe_at_60_m():
     # EA is one secant value per rope in the catalogue, so 7 % pretension sets only the tension.
     # PP/PET 68 mm: k = 2846.50062 / 60 = 47.441677 kN/m, pretension 0.07 x 900.24588 = 63.0172 kN.
-    # HMPE 34 mm:  k = 37776.4693 / 60 = 629.607822 kN/m, pretension 0.07 x 822.920999 = 57.6045 kN.
+    # HMPE 34 mm:  EA = 0.10 x 822.920999 x 1.11043 / 0.0046 = 19865.1340 kN (AmSteel-Blue stretch at 10 % of
+    #              average break, average/minimum 1.11043), k = 19865.1340 / 60 = 331.085567 kN/m,
+    #              pretension 0.07 x 822.920999 = 57.6045 kN.
     pp = line_stiffness(load_rope("nuflex", 68), 60.0)
     hm = line_stiffness(load_rope("hyper_xii", 34), 60.0)
     assert pp.k_kn_per_m == pytest.approx(47.441677, abs=1e-5)
-    assert hm.k_kn_per_m == pytest.approx(629.607822, abs=1e-5)
-    assert hm.k_kn_per_m / pp.k_kn_per_m == pytest.approx(13.2710, abs=1e-3)
+    assert hm.k_kn_per_m == pytest.approx(331.085567, abs=1e-5)
+    assert hm.k_kn_per_m / pp.k_kn_per_m == pytest.approx(6.97879, abs=1e-4)
     assert pp.pretension_kn(7.0) == pytest.approx(63.0172, abs=1e-4)
     assert hm.pretension_kn(7.0) == pytest.approx(57.6045, abs=1e-4)
     assert pp.total_length_m == 60.0
 
 
 def test_hyper_xii_ea_is_flagged_as_an_estimate():
-    # The Hyper XII sheet gives no stretch; the catalogue carries the 55 GPa HMPE assumption.
+    # The Hyper XII sheet gives no stretch; the catalogue carries a fibre-based estimate from the AmSteel-Blue
+    # HMPE elongation, 0.46 % at 10 % of average break: modulus 19865.1340 kN / 686.844897 mm2 = 28.922300 GPa.
     rope = load_rope("hyper_xii", 34)
     assert rope.ea_is_estimate is True
     assert "no stretch" in rope.ea_note
-    assert rope.modulus_gpa == 55.0
+    assert rope.modulus_gpa == pytest.approx(28.922300, rel=1e-7)
     assert line_stiffness(rope, 60.0).ea_is_estimate is True
-    assert line_stiffness(load_rope("nuflex", 68), 60.0).ea_is_estimate is False
+    # A series with its own maker stretch at a size the maker page lists is not flagged: AmSteel-Blue 24 mm.
+    # The same series at 48 mm is flagged: the page's minimum differs from the catalogue MBL, so the average
+    # break strength is the MBL scaled by the page's average/minimum ratio.
+    assert load_rope("amsteel_blue", 48).ea_is_estimate is True
+    assert "scaled" in load_rope("amsteel_blue", 48).ea_note
+    assert load_rope("amsteel_blue", 24).ea_is_estimate is False
+    assert line_stiffness(load_rope("amsteel_blue", 24), 60.0).ea_is_estimate is False
 
 
 def test_modulus_assumption_replaces_catalogue_ea_and_is_flagged():
@@ -73,19 +84,19 @@ def test_modulus_assumption_replaces_catalogue_ea_and_is_flagged():
 
 def test_line_with_tail_is_two_springs_in_series():
     # HMPE 34 mm, 60 m, plus a 11 m tail of PP/PET megaflex 72 mm (EA 3160.9847 kN).
-    # 60 / 37776.4693 = 1.588290e-3 m/kN; 11 / 3160.9847 = 3.479928e-3 m/kN; sum 5.068219e-3.
-    # k = 1 / 5.068219e-3 = 197.30799 kN/m. A tail alone would give 3160.9847 / 11 = 287.36 kN/m.
+    # 60 / 19865.1340 = 3.020367e-3 m/kN; 11 / 3160.9847 = 3.479928e-3 m/kN; sum 6.500296e-3.
+    # k = 1 / 6.500296e-3 = 153.83916 kN/m. A tail alone would give 3160.9847 / 11 = 287.36 kN/m.
     main = load_rope("hyper_xii", 34)
     tail = load_rope("megaflex", 72)
     got = line_stiffness(main, 60.0, tail, 11.0)
-    assert got.k_kn_per_m == pytest.approx(197.30799, abs=1e-4)
+    assert got.k_kn_per_m == pytest.approx(153.83916, abs=1e-4)
     assert got.total_length_m == 71.0
     assert got.k_kn_per_m < 3160.9847 / 11.0
     assert got.ea_is_estimate is True  # the main line EA is an estimate
-    # Equivalent EA over the whole length is k x 71 = 14008.87 kN.
-    assert got.equivalent_ea_kn == pytest.approx(197.30799 * 71.0, rel=1e-6)
-    # The tail costs 197.30799 / 629.607822 x ... : the 71 m line is 3.1x softer than 60 m of HMPE.
-    assert 629.607822 / got.k_kn_per_m == pytest.approx(3.19106, abs=1e-4)
+    # Equivalent EA over the whole length is k x 71 = 10922.58 kN.
+    assert got.equivalent_ea_kn == pytest.approx(153.83916 * 71.0, rel=1e-6)
+    # The tail costs about half the stiffness: the 71 m line is 2.15x softer than 60 m of HMPE (331.085567).
+    assert 331.085567 / got.k_kn_per_m == pytest.approx(2.15215, abs=1e-4)
 
 
 def test_line_with_tail_needs_both_a_rope_and_a_length():
@@ -335,12 +346,12 @@ def test_line_measured_at_its_pretension_has_tangent_stiffness_ea_over_unstretch
 
 def test_line_with_tail_at_its_pretension():
     # HMPE 34 mm 60 m + megaflex 72 mm 11 m at T0 = 57.6045 kN:
-    # 1/k = 60 / (37776.4693 + 57.6045) + 11 / (3160.9847 + 57.6045), k = 199.85936 kN/m (197.30799 at T0 = 0).
-    # L0 = 60 / (1 + 57.6045 / 37776.4693) + 11 / (1 + 57.6045 / 3160.9847) = 70.711775 m, so EA_eq = k L0 = 14132.410.
+    # 1/k = 60 / (19865.1340 + 57.6045) + 11 / (3160.9847 + 57.6045), k = 155.53840 kN/m (153.83916 at T0 = 0).
+    # L0 = 60 / (1 + 57.6045 / 19865.1340) + 11 / (1 + 57.6045 / 3160.9847) = 70.629645 m, so EA_eq = k L0 = 10985.622.
     got = line_stiffness(load_rope("hyper_xii", 34), 60.0, load_rope("megaflex", 72), 11.0, pretension_kn=57.6045)
-    assert got.k_kn_per_m == pytest.approx(199.85936, abs=1e-4)
-    assert got.unstretched_length_m == pytest.approx(70.711775, abs=1e-5)
-    assert got.equivalent_ea_kn == pytest.approx(14132.410, abs=1e-2)
+    assert got.k_kn_per_m == pytest.approx(155.53840, abs=1e-4)
+    assert got.unstretched_length_m == pytest.approx(70.629645, abs=1e-5)
+    assert got.equivalent_ea_kn == pytest.approx(10985.622, abs=1e-2)
     # A single linear law of EA_eq on L0 has the same tension at the design length: EA_eq (71 - L0) / L0 = T0.
     assert got.equivalent_ea_kn * (71.0 - got.unstretched_length_m) / got.unstretched_length_m == pytest.approx(
         57.6045, rel=1e-9
