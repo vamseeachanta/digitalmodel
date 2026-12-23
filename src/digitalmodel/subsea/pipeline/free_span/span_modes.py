@@ -121,17 +121,67 @@ def span_modes(rows: Iterable[Mapping[str, Any] | SpanMode]) -> tuple[SpanMode, 
     return tuple(modes)
 
 
+class RepeatedModeFieldError(ValueError):
+    """A mode table names the same field twice, so the value to use is ambiguous."""
+
+
+def _repeated(names: Iterable[Any]) -> list[Any]:
+    seen: set = set()
+    repeated = []
+    for name in names:
+        if name in seen and name not in repeated:
+            repeated.append(name)
+        seen.add(name)
+    return repeated
+
+
+def _unique_key_loader():
+    """A SafeLoader that refuses a mapping with a repeated key.
+
+    ``yaml.safe_load`` keeps the last of two equal keys, so a repeated
+    ``unit_stress_mpa`` would silently replace the first stress (#5740 review).
+    """
+    import yaml
+
+    class UniqueKeyLoader(yaml.SafeLoader):
+        pass
+
+    def construct(loader, node, deep=False):
+        keys = [loader.construct_object(key, deep=True) for key, _ in node.value
+                if key.tag != "tag:yaml.org,2002:merge"]
+        repeated = _repeated(keys)
+        if repeated:
+            raise RepeatedModeFieldError(
+                f"repeated key(s) {repeated} in one mapping (line {node.start_mark.line + 1})")
+        return loader.construct_mapping(node, deep=deep)
+
+    UniqueKeyLoader.add_constructor(yaml.resolver.BaseResolver.DEFAULT_MAPPING_TAG, construct)
+    return UniqueKeyLoader
+
+
 def load_span_modes(path: str | Path) -> tuple[SpanMode, ...]:
-    """Read a mode table exported from any FE tool: CSV, or YAML (a list or ``modes:``)."""
+    """Read a mode table exported from any FE tool: CSV, or YAML (a list or ``modes:``).
+
+    A CSV header or a YAML mapping that names a field twice is refused with
+    :class:`RepeatedModeFieldError`: both readers would otherwise keep the last value.
+    """
     path = Path(path)
     suffix = path.suffix.lower()
     if suffix == ".csv":
         with path.open(newline="", encoding="utf-8") as stream:
-            return span_modes(list(csv.DictReader(stream)))
+            reader = csv.DictReader(stream)
+            rows = list(reader)
+            repeated = _repeated(reader.fieldnames or [])
+        if repeated:
+            raise RepeatedModeFieldError(f"{path.name}: repeated column(s) {repeated} in header")
+        return span_modes(rows)
     if suffix in (".yml", ".yaml"):
         import yaml
 
-        data = yaml.safe_load(path.read_text(encoding="utf-8"))
+        try:
+            data = yaml.load(path.read_text(encoding="utf-8"), Loader=_unique_key_loader())
+        except RepeatedModeFieldError as exc:
+            raise RepeatedModeFieldError(f"{path.name}: {exc}") from None
         if isinstance(data, Mapping):
             data = data.get("modes")
         if not isinstance(data, list):

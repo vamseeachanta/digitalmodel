@@ -13,6 +13,7 @@ import pytest
 from digitalmodel.subsea.pipeline.free_span import FreespanVIVFatigue
 from digitalmodel.subsea.pipeline.free_span.models import PipeSpanInput
 from digitalmodel.subsea.pipeline.free_span.span_modes import (
+    RepeatedModeFieldError,
     SpanMode,
     load_span_modes,
     modal_fatigue,
@@ -83,6 +84,45 @@ def test_mode_table_from_csv_and_yaml(tmp_path):
     expected = (SpanMode(0.42, "IL", 61.5, "IL1"), SpanMode(0.40, "CF", 58.0, "CF1"))
     assert load_span_modes(csv_path) == expected
     assert load_span_modes(yml_path) == expected
+
+
+@pytest.mark.parametrize(
+    ("name", "text"),
+    [
+        ("modes.csv", "frequency_hz,direction,unit_stress_mpa,unit_stress_mpa\n0.40,CF,58,0\n"),
+        ("modes.yml",
+         "- {frequency_hz: 0.40, direction: CF, unit_stress_mpa: 58, unit_stress_mpa: 0}\n"),
+        ("modes.yaml",
+         "modes:\n  - {frequency_hz: 0.40, direction: CF, unit_stress_mpa: 58}\nmodes: []\n"),
+    ],
+    ids=["csv-header", "yaml-row", "yaml-top-level"],
+)
+def test_repeated_fields_are_refused(tmp_path, name, text):
+    """#5740 review 1: both readers keep the last of two equal names, so the CF stress of
+    58 MPa became 0 and the span reported zero damage. A repeated name is refused."""
+    path = tmp_path / name
+    path.write_text(text, encoding="utf-8")
+    with pytest.raises(RepeatedModeFieldError, match=r"repeated .*(unit_stress_mpa|modes)"):
+        load_span_modes(path)
+
+
+def test_review_mode_without_the_repeat_gives_the_hand_result(tmp_path, inp):
+    """The review's CSV without the repeated column: one CF mode, 0.40 Hz, 58 MPa, 0.35 m/s.
+
+    A_z/D 0.23834807; S = 2 x 58 x 0.23834807 = 27.648376 MPa; D 0.165391086/yr; life 6.0463 yr.
+    """
+    from dataclasses import replace
+
+    path = tmp_path / "modes.csv"
+    path.write_text("frequency_hz,direction,unit_stress_mpa\n0.40,CF,58\n", encoding="utf-8")
+    result = FreespanVIVFatigue(replace(inp, current_velocity_ms=0.35)).assess_modes(
+        load_span_modes(path))
+    (cf,) = result.modes
+    assert cf.A_over_D == pytest.approx(0.23834807, rel=1e-7)
+    assert cf.stress_range_mpa == pytest.approx(2 * 58 * cf.A_over_D, rel=1e-12)
+    assert cf.stress_range_mpa == pytest.approx(27.648376, rel=1e-7)
+    assert result.damage_per_year == pytest.approx(0.165391086, rel=1e-7)
+    assert result.fatigue_life_years == pytest.approx(6.0463, rel=1e-4)
 
 
 @pytest.mark.parametrize(
