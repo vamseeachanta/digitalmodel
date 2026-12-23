@@ -186,3 +186,112 @@ def test_read_without_python_ags4_names_the_optional_package(monkeypatch, tmp_pa
     monkeypatch.setitem(__import__("sys").modules, "python_ags4", None)
     with pytest.raises(ImportError, match="python-ags4"):
         read_ags4_cpt(tmp_path / "x.ags", loca_id="CPT01")
+
+
+# Follow-up to #5941 (after-merge read). Each case must raise before CPTData.
+
+SCPG_HEAD = ["LOCA_ID", "SCPG_TESN", "SCPG_CAR"]
+
+
+@pytest.mark.parametrize("ratios", [("0.80", "0.70"), ("0.70", "0.80"), ("0.80", "0.80")])
+def test_duplicate_scpg_parent_records_are_refused(ratios):
+    # Unrefused, record order changes qt at 1 m: a = 0.70 gives
+    # 2.5e6 + 5.0e4 * 0.30 = 2,515,000 Pa; a = 0.80 gives 2,510,000 Pa.
+    t = _tables()
+    t["SCPG"] = _frame(SCPG_HEAD, ["", "", ""], [["CPT01", "1", a] for a in ratios])
+    with pytest.raises(AGS4CPTError, match="SCPG"):
+        cpt_from_ags4_tables(t, loca_id="CPT01")
+    with pytest.raises(AGS4CPTError, match="SCPG"):
+        cpt_from_ags4_tables(t, loca_id="CPT01", area_ratio=0.80)
+
+
+def test_missing_scpt_test_key_column_is_refused():
+    # Without the key two pushes merge into one profile (1.0, 2.0) m.
+    t = _tables()
+    t["SCPG"].loc[3] = ["DATA", "CPT01", "2", "0.70"]
+    t["SCPT"].loc[2, "SCPG_TESN"] = "2"
+    t["SCPT"] = t["SCPT"].drop(columns="SCPG_TESN")
+    with pytest.raises(AGS4CPTError, match="SCPG_TESN"):
+        cpt_from_ags4_tables(t, loca_id="CPT01", area_ratio=0.80)
+
+
+def test_missing_scpg_test_key_column_is_refused():
+    t = _tables()
+    t["SCPG"] = t["SCPG"].drop(columns="SCPG_TESN")
+    with pytest.raises(AGS4CPTError, match="SCPG_TESN"):
+        cpt_from_ags4_tables(t, loca_id="CPT01", area_ratio=0.80)
+
+
+def test_scpt_test_without_scpg_parent_is_refused_even_with_area_ratio():
+    t = _tables()
+    t["SCPT"].loc[1, "SCPG_TESN"] = "2"
+    t["SCPT"].loc[2, "SCPG_TESN"] = "2"
+    with pytest.raises(AGS4CPTError, match="parent"):
+        cpt_from_ags4_tables(t, loca_id="CPT01", test_id="2", area_ratio=0.80)
+
+
+def test_null_test_key_value_matches_null_parent_key():
+    # A present key heading with a null value is permitted; "" and NaN match.
+    rows = [["CPT01", float("nan"), "1.00", "2.50", "30", "50"]]
+    t = _tables(rows=rows)
+    t["SCPG"] = _frame(SCPG_HEAD, ["", "", ""], [["CPT01", "", "0.80"]])
+    cpt = cpt_from_ags4_tables(t, loca_id="CPT01")
+    assert cpt.area_ratio == pytest.approx(0.80)
+
+
+def test_blank_scpg_car_still_takes_caller_ratio():
+    cpt = cpt_from_ags4_tables(_tables(car=float("nan")), loca_id="CPT01", area_ratio=0.85)
+    # qt = 2.5e6 + 5.0e4 * 0.15 = 2,507,500 Pa
+    assert correct_cpt(cpt, total_stress_pa=[18e3, 36e3],
+                       equilibrium_pore_pressure_pa=[10e3, 20e3])[0].qt_pa == pytest.approx(
+        2_507_500, rel=1e-12)
+
+
+def test_conflicting_unit_rows_are_refused():
+    # Unrefused, 3000 kPa is read as 3000 MN/m2 = 3.0e9 Pa (3000 kPa = 3.0e6 Pa).
+    t = _tables()
+    t["SCPT"].loc[4] = ["UNIT", "", "", "m", "kPa", "kN/m2", "kN/m2"]
+    t["SCPT"].loc[5] = ["DATA", "CPT01", "1", "3.00", "3000", "40", "65"]
+    with pytest.raises(AGS4CPTError, match="UNIT"):
+        cpt_from_ags4_tables(t, loca_id="CPT01")
+
+
+def test_conflicting_scpg_unit_rows_are_refused():
+    t = _tables()
+    t["SCPG"].loc[3] = ["UNIT", "", "", "%"]
+    with pytest.raises(AGS4CPTError, match="UNIT"):
+        cpt_from_ags4_tables(t, loca_id="CPT01")
+
+
+def test_repeated_identical_unit_rows_are_accepted():
+    t = _tables()
+    t["SCPT"].loc[4] = ["UNIT", "", "", "m", "MN/m2", "kN/m2", "kN/m2"]
+    assert cpt_from_ags4_tables(t, loca_id="CPT01").qc_pa == pytest.approx((2.5e6, 3.0e6))
+
+
+@pytest.mark.parametrize("label", ["%", "kPa", "-"])
+def test_area_ratio_unit_other_than_blank_is_refused(label):
+    # 0.80 % would be a = 0.008: qt = 2.5e6 + 5.0e4 * 0.992 = 2,549,600 Pa, not 2,510,000.
+    t = _tables()
+    t["SCPG"].loc[0, "SCPG_CAR"] = label
+    with pytest.raises(AGS4CPTError, match="SCPG_CAR unit"):
+        cpt_from_ags4_tables(t, loca_id="CPT01")
+    with pytest.raises(AGS4CPTError, match="SCPG_CAR unit"):
+        cpt_from_ags4_tables(t, loca_id="CPT01", area_ratio=0.80)
+
+
+def test_nan_area_ratio_unit_is_blank():
+    t = _tables()
+    t["SCPG"].loc[0, "SCPG_CAR"] = float("nan")
+    assert cpt_from_ags4_tables(t, loca_id="CPT01").area_ratio == pytest.approx(0.80)
+
+
+def test_numpy_integer_keys_match_text_parent_keys():
+    rows = [["CPT01", np.int64(1), np.int64(1), np.int64(2), np.int64(30), np.int64(50)]]
+    t = _tables(rows=rows)
+    t["SCPG"].loc[1, "SCPG_TESN"] = np.int64(1)
+    cpt = cpt_from_ags4_tables(t, loca_id="CPT01", test_id=np.int64(1))
+    # qt = 2.0e6 + 5.0e4 * 0.20 = 2,010,000 Pa
+    assert correct_cpt(cpt, total_stress_pa=[18e3],
+                       equilibrium_pore_pressure_pa=[10e3])[0].qt_pa == pytest.approx(
+        2_010_000, rel=1e-12)
