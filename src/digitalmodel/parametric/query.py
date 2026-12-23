@@ -486,12 +486,17 @@ def _handle_capacity_demand(atlas: Atlas, point: dict[str, Any]) -> dict[str, An
     e = _verdict_error(atlas, atlas.local_error(point))
     if (bad := _error_escalation(atlas, e)) is not None:
         return bad
-    # Divide first (review round 7, item 2): 1e308 kN x 2 overflowed before the
-    # division although the utilisation 4.09e304 is finite.
-    u = demand / capacity * fos
+    # Multiply first; divide first only when the product overflows (review R5.2:
+    # 1e308 kN x 2 is finite as 4.09e304 after the division). Dividing first always
+    # underflowed 1e-320 kN / capacity to 0, a pass (review R6.2). A positive demand
+    # whose product or utilisation is not a normal float has lost its precision.
+    product = demand * fos
+    u = product / capacity if math.isfinite(product) else demand / capacity * fos
     # capacity truth in capacity / (1 +/- e), so utilisation truth in u (1 -/+ e) (r4)
     band = [u * (1 - e), u * (1 + e)]
-    if not all(math.isfinite(x) for x in [u, *band]):
+    lowest = 0.0 if demand == 0.0 else sys.float_info.min
+    if not (product == 0.0 or product >= sys.float_info.min) or not all(
+            lowest <= x < math.inf for x in [u, *band]):
         return _escalation(
             atlas, f"utilisation {u!r} band {band!r} is not finite for demand "
                    f"{demand!r} kN, factor {fos!r} and capacity {capacity!r} kN")

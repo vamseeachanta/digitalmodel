@@ -315,9 +315,16 @@ def _line_summary(
     _reported(design_life_years * dff, "fatigue required life", line_id)
     fatigue_margin = _reported(1.0 / _reported(dff * total_damage, "DFF x damage", line_id),
                                "fatigue margin", line_id)
-    creep_life_years = _reported(creep["reference_life_years"] * 10 ** (
-        (creep["load_ratio_ref"] - lm) * creep["decades_per_load_ratio"]
-    ), "creep life", line_id)
+    # Review R6.1: 10^-323.5 rounded to 2^-1074 before the 1e308 reference life scaled it
+    # back to a normal 4.94e-16 yr, and the line passed at 1.235 instead of failing at
+    # 0.791. The power must itself be a normal float before it is scaled.
+    try:
+        creep_power = 10.0 ** ((creep["load_ratio_ref"] - lm) * creep["decades_per_load_ratio"])
+    except OverflowError:
+        creep_power = math.inf
+    creep_life_years = _reported(
+        creep["reference_life_years"] * _reported(creep_power, "creep load factor", line_id),
+        "creep life", line_id)
     creep_required_years = _reported(design_life_years * creep_safety_factor,
                                      "creep required life", line_id)
     creep_margin = _reported(creep_life_years / creep_required_years, "creep margin", line_id)

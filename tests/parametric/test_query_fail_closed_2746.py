@@ -671,7 +671,7 @@ def test_capacity_demand_valid_factor_hand_values(request, basename, fos, expect
     assert result["screening_status"] == "pass"
 
 
-# Review round 7, item 2: 1e308 kN x 2 overflowed before dividing by the capacity and gave
+# Review R5.2: 1e308 kN x 2 overflowed before dividing by the capacity and gave
 # inf, band [inf, inf]. Divided first: pile 1e308 / 4,894.679728 x 2 = 4.086069184e304,
 # anchor 1e308 / 11,427.543277 x 2 = 1.750157450e304, both fail.
 @pytest.mark.parametrize("basename, hand", [("pile_capacity", 4.086069184e304),
@@ -692,6 +692,39 @@ def test_unreportable_utilisation_escalates(pile_atlas):
 
     result = _HANDLERS["pile_capacity"](pile_atlas, {**_PILE, "demand_kN": 1e308,
                                                      "factor_of_safety": 1e10})
+    assert result["in_range"] is False
+    assert result["value"] is None
+    assert "screening_status" not in result
+
+
+# Review R6.2: dividing first underflowed. 1e-320 kN is 2,024 x 2^-1074 kN;
+# / capacity gave 0, band [0, 0], pass. Multiplying first: 2,024 x 2^-1074 x 1e308 =
+# 9.99988867e-13 kN, / 4,894.679728 = 2.043011847e-16 (band at e = 0.10
+# [1.838710662e-16, 2.247313032e-16]) and / 11,427.543277 = 8.750689828e-17. At 2e-320 kN
+# (4,048 x 2^-1074) the pile gave 4.940656458e-16 instead of 4.086023694e-16.
+@pytest.mark.parametrize("basename, demand, hand", [
+    ("pile_capacity", 1e-320, 2.043011847e-16),
+    ("anchor_capacity", 1e-320, 8.750689828e-17),
+    ("pile_capacity", 2e-320, 4.086023694e-16),
+    ("anchor_capacity", 2e-320, 1.750137966e-16),
+])
+def test_tiny_demand_huge_factor_keeps_the_utilisation(request, basename, demand, hand):
+    from digitalmodel.parametric.query import _HANDLERS
+
+    atlas, point = _capacity_case(request, basename)
+    result = _HANDLERS[basename](atlas, {**point, "demand_kN": demand,
+                                         "factor_of_safety": 1e308})
+    assert result["value"] == pytest.approx(hand, rel=1e-6, abs=0.0)
+    lo, hi = result["confidence"]["band"]
+    assert 0.0 < lo <= hand <= hi
+
+
+def test_positive_demand_underflowing_utilisation_escalates(pile_atlas):
+    """1e-320 kN x 2 = 4,048 x 2^-1074 kN / 4,894.68 underflows to zero: escalate, no status."""
+    from digitalmodel.parametric.query import _HANDLERS
+
+    result = _HANDLERS["pile_capacity"](pile_atlas, {**_PILE, "demand_kN": 1e-320,
+                                                     "factor_of_safety": 2.0})
     assert result["in_range"] is False
     assert result["value"] is None
     assert "screening_status" not in result

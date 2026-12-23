@@ -157,6 +157,21 @@ def test_rope_unreportable_life_is_refused(tmp_path, life):
         _review_r5_line(tmp_path, life)
 
 
+# Review R6.1: 10^((0.25 - 0.75) x 647) = 10^-323.5 rounded up to 2^-1074 before
+# the 1e308 reference life scaled it, so creep life read 4.940656458e-16 yr and margin
+# 4.94e-16 / (2 x 2e-16) = 1.235164115, pass. Exact: 10^-15.5 = 3.162277660e-16 yr and
+# margin 0.790569415, fail. Fatigue margin 1 / (40 x 0.000199139825) = 125.54 and
+# compression 0.15 / 0.10 = 1.5, so creep governs. The line must not pass.
+def test_subnormal_creep_power_is_refused(cfg):
+    s = cfg[MODULE]
+    s["design_life_years"] = 2e-16
+    s["lines"][0]["mean_tension_kN"] = 7500.0
+    s["creep"].update(reference_life_years=1e308, load_ratio_ref=0.25,
+                      decades_per_load_ratio=647.0)
+    with pytest.raises(ValueError, match="creep load factor"):
+        router(cfg)
+
+
 # -- item 3: tension consistency --------------------------------------------
 
 
