@@ -106,7 +106,7 @@ class Curve:
         if len(self.displacements_m) < 2 or len(self.displacements_m) != len(self.resistances):
             raise ValueError("curve needs matching arrays with at least two points")
         # Store validated floats: fixed-width NumPy integers would wrap on the
-        # differences taken in resistance_at (np.uint16(60) - 100 -> 65496).
+        # differences taken in resistance_at (np.uint16(60) - np.uint16(100) -> 65496).
         object.__setattr__(self, "displacements_m",
                            tuple(_number(value, "curve value") for value in self.displacements_m))
         object.__setattr__(self, "resistances",

@@ -126,7 +126,7 @@ def test_friction_curve_and_capped_sand_store_floats(kind):
 
 
 # p-y: midpoint of (0.05, 100) and (0.15, 60) at 0.10 m is 100 + (60-100)/2 = 80 kN/m
-# (uint16 60 - 100 wraps to 65,496 and gave 32,848 kN/m).
+# (uint16 60 - uint16 100 wraps to -40 + 65,536 = 65,496 and gave 32,848 kN/m).
 @pytest.mark.parametrize("kind", (int, np.uint16, np.int32))
 def test_curve_falling_branch_does_not_wrap(kind):
     from digitalmodel.geotechnical.py_curves import Curve
