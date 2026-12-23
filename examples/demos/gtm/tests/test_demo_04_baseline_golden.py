@@ -265,27 +265,61 @@ def test_installed_tension_from_operator_sheet(
     assert system["typical_lay_rate"]["max_km_per_day"] is None
 
 
+_BOEM_2019_070 = (
+    "https://www.govinfo.gov/content/pkg/GOVPUB-I-6bce2d11b0f3ee9cd181574057c283af/pdf/"
+    "GOVPUB-I-6bce2d11b0f3ee9cd181574057c283af.pdf"
+)
+
+
 @pytest.mark.parametrize(
-    "name, fleet_suffix", [("Castoro 12", "Castoro 12"), ("PLV-002-REF-C", "Endeavour")]
+    "name, fleet_sheet_folder, title, edition, page, depth_sources, depth_note",
+    [
+        # Minimum: operator annual report 2025, printed p. 52. Maximum: BOEM 2019-070.
+        (
+            "Castoro 12",
+            "2023-03",
+            "Castoro 12 brochure",
+            "2023-03",
+            2,
+            {"water_depth_max_m": _BOEM_2019_070},
+            "Operator annual report 2025, printed p. 52 (minimum). "
+            "BOEM 2019-070, section 6.3.1, printed p. 63 (maximum).",
+        ),
+        # The datasheet gives no depth bounds, so no depth source is cited.
+        ("PLV-002-REF-C", "2025-10", "PLV-002-REF-C datasheet", "2025", 2, {}, None),
+    ],
 )
 def test_operator_sheets_match_fleet_operating_limits(
-    barge_sheets, pipelay_fleet, name, fleet_suffix
+    barge_sheets, pipelay_fleet, name, fleet_sheet_folder, title, edition, page,
+    depth_sources, depth_note,
 ):
     barge = barge_sheets[name]
-    rows = [row for key, row in pipelay_fleet.items() if key.endswith(fleet_suffix)]
+    # Select the fleet row by its own sheet's edition folder, not by operator name.
+    folder = f"/{fleet_sheet_folder}/"
+    rows = [row for row in pipelay_fleet.values() if folder in (row.get("source_url") or "")]
     assert len(rows) == 1
     row = rows[0]
-    # Neutral references carry no operator URL. Cite title, edition and page instead.
+    # Neutral references carry no operator URL. Pin the document, edition and page,
+    # and tie the edition to the fleet row's own sheet.
     assert "url" not in barge["source"]
-    assert barge["source"]["title"] and barge["source"]["date"] and barge["source"]["page"]
+    assert barge["source"]["title"] == title
+    assert barge["source"]["date"] == edition
+    assert barge["source"]["page"] == page
+    assert fleet_sheet_folder.startswith(edition)
     system = barge["pipelay_system"]
     assert system["tensioner"]["capacity_te"] == row["tensioner_capacity_tonnes"]
     assert system["pipe_capacity"]["max_diameter_in"] == row["max_pipe_diameter_inches"]
+    # The expected citations, not the data under test, decide which bounds are cited.
+    assert barge.get("field_sources", {}) == depth_sources
+    for field, url in depth_sources.items():
+        assert row["field_sources"][field] == url
+    assert system["water_depth_range"].get("_note") == depth_note
     for bound in ("min_m", "max_m"):
         field = f"water_depth_{bound}"
         assert system["water_depth_range"][bound] == row[field]
-        if field in barge.get("field_sources", {}):
-            assert barge["field_sources"][field] == row["field_sources"][field]
+        if row[field] is not None:
+            # Every bound the fleet records is cited, by URL or by the report note.
+            assert field in depth_sources or (depth_note and "printed p." in depth_note)
 
 
 @pytest.mark.parametrize(
