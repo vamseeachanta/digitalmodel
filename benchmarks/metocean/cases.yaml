@@ -1,0 +1,987 @@
+# Metocean benchmark: wave spectra (JONSWAP, Pierson-Moskowitz, Bretschneider,
+# ISSC) and their periods, GEV / Gumbel / Weibull return values, return periods
+# and encounter probability, IFORM environmental contours, weather-window
+# persistence (the code behind the public `weather_window` MCP tool), current
+# and wind profiles. Run with benchmarks/metocean/run.py.
+#
+# Scope found in src/digitalmodel (23 Dec 2026):
+#   hydrodynamics.wave_spectra       WaveSpectra (band-renormalised spectra)
+#   orcawave.wave_spectrum           analytic spectra, moments, periods
+#   hydrodynamics.extreme_value      GEV return level, IFORM beta and contour
+#   orcaflex.postprocessor           encounter probability, return period
+#   hydrodynamics.river_currents.extremes   Gumbel / Weibull plot fits
+#   drilling_riser.postprocess.extremes     Gumbel quantile and MLE
+#   hydrodynamics.weibull_peaks      Weibull moments, quantiles, moment fit
+#   orcaflex.weather_window, weather_window.workflow   persistence (MCP tool)
+#   current_loads.profiles, wind_energy.atmosphere     profiles
+# Not scored here: data_systems.metocean_statistics (needs the optional
+# metocean-stats backend, not installed in the benchmark environment), and the
+# current profile cases already in benchmarks/hydrodynamics (20 cases). Wind
+# power and log laws are in the wind benchmark too; two cases are kept here so
+# this benchmark covers every profile the issue names.
+#
+# One entry per case:
+#   id           unique, prefixed by topic
+#   function     the public function, method or property the case scores
+#   call / instance / args / kwargs, or adapter / inputs   (see run.py)
+#   outputs      output name -> path into the result (call cases)
+#   expected     output name -> expected value, or {raises: ValueError}
+#   tolerance    {rel: x} and/or {abs: x}; a key per output overrides
+#   units        unit of every input key and expected output ("-" = none)
+#   source       type: textbook | standard | published_table | hand_calculation
+#                ref: the relation used, by name; no text from paid standards
+#   hand_calculation   the arithmetic behind the expected value
+#   assumed      true when the value is not confirmed by two independent
+#                methods; such a case runs but is kept out of the score
+#
+# Sources: the public documents named in the modules (DNV-RP-C205, USACE
+# EM 1110-2-1415, Gilleland and Katz 2016, Haselsteiner et al.) could not be
+# opened from the session that wrote this file (network policy). Every scored
+# expected value is therefore a closed form derived in the case note and
+# confirmed by a second, independent numerical method: adaptive quadrature
+# (scipy.integrate.quad) of the spectrum on (0, inf), an independent library
+# implementation (scipy.stats, Python statistics.NormalDist), or a residual
+# check of the defining equation. The script is shown in the PR.
+#
+# Spectral tolerances: WaveSpectra rescales the sampled band (default 15 x
+# omega_p, 200 points) to Hs, so Hs is exact to rounding (rel 1e-9). The
+# omega^-5 tail beyond 15 omega_p holds 0.56 % of the Pierson-Moskowitz m2
+# ((5/32) Hs^2 omega_p^4 / (15 omega_p)^2 against m2 = 0.12387 Hs^2 omega_p^2),
+# so Tz is about 0.28 % high from truncation; trapezoid error on the 0.047 rad/s
+# grid adds less. Periods get rel 0.01. The peak period is read from the grid,
+# so the Tp case uses 4001 points (spacing 0.00235 rad/s, half-step 0.19 % of
+# omega_p) and rel 0.005.
+
+cases:
+
+# ===========================================================================
+# Pierson-Moskowitz and Bretschneider (WaveSpectra)
+#   S(w) = (5/16) Hs^2 wp^4 w^-5 exp(-1.25 (wp/w)^4)
+#   m_n = (Hs^2/16) wp^n 1.25^(n/4) Gamma(1 - n/4)        (substitute x = 1.25 (wp/w)^4)
+#   Tz/Tp = 1/(1.25^0.25 Gamma(1/2)^0.5) = 0.7103707
+#   T01/Tp = 1/(1.25^0.25 Gamma(3/4))   = 0.7717714
+#   Te/Tp = Gamma(5/4)/1.25^0.25         = 0.8572225
+# ===========================================================================
+- id: spectrum-pm-hs-recovered
+  function: digitalmodel.hydrodynamics.wave_spectra:WaveSpectra.pierson_moskowitz
+  adapter: wave_spectra
+  inputs: {kind: pierson_moskowitz, hs: 5.0, tp: 10.0}
+  expected: {Hs: 5.0}
+  tolerance: {rel: 1.0e-9}
+  units: {kind: "-", hs: m, tp: s, Hs: m}
+  source: {type: hand_calculation, ref: "Hs = 4 sqrt(m0); m0 of the PM shape = Hs^2/16"}
+  hand_calculation: >-
+    m0 = (Hs^2/16) Gamma(1) = 25/16 = 1.5625 m2; Hs = 4 sqrt(1.5625) = 5.0 m. quad of the
+    shape on (0.001, inf) gives m0 = 1.5625000 m2. The module rescales its band to this m0.
+
+- id: spectrum-pm-tz
+  function: digitalmodel.hydrodynamics.wave_spectra:WaveSpectra.zero_crossing_period_from_spectrum
+  adapter: wave_spectra
+  inputs: {kind: pierson_moskowitz, hs: 5.0, tp: 10.0}
+  expected: {Tz: 7.103707}
+  tolerance: {rel: 0.01}
+  units: {kind: "-", hs: m, tp: s, Tz: s}
+  source: {type: hand_calculation, ref: "Tz = 2 pi sqrt(m0/m2); PM moments in closed form"}
+  hand_calculation: >-
+    Tz/Tp = 1/(1.25^0.25 x Gamma(0.5)^0.5) = 1/(1.057371 x 1.331335) = 0.7103707, so
+    Tz = 7.103707 s. quad of m0 and m2 on (0.001, inf) gives 7.103707 s.
+
+- id: spectrum-pm-t01
+  function: digitalmodel.hydrodynamics.wave_spectra:WaveSpectra.spectral_moment
+  adapter: wave_spectra
+  inputs: {kind: pierson_moskowitz, hs: 5.0, tp: 10.0}
+  expected: {T01: 7.717714}
+  tolerance: {rel: 0.01}
+  units: {kind: "-", hs: m, tp: s, T01: s}
+  source: {type: hand_calculation, ref: "T01 = 2 pi m0/m1; PM moments in closed form"}
+  hand_calculation: >-
+    T01/Tp = 1/(1.25^0.25 x Gamma(0.75)) = 1/(1.057371 x 1.225417) = 0.7717714; T01 =
+    7.717714 s. quad gives 7.717714 s.
+
+- id: spectrum-pm-te
+  function: digitalmodel.hydrodynamics.wave_spectra:WaveSpectra.energy_period_from_spectrum
+  adapter: wave_spectra
+  inputs: {kind: pierson_moskowitz, hs: 5.0, tp: 10.0}
+  expected: {Te: 8.572225}
+  tolerance: {rel: 0.01}
+  units: {kind: "-", hs: m, tp: s, Te: s}
+  source: {type: hand_calculation, ref: "Te = 2 pi m_-1/m0; PM moments in closed form"}
+  hand_calculation: >-
+    Te/Tp = Gamma(1.25)/1.25^0.25 = 0.9064025/1.057371 = 0.8572225; Te = 8.572225 s. quad
+    gives 8.572225 s.
+
+- id: spectrum-pm-peak-period
+  function: digitalmodel.hydrodynamics.wave_spectra:WaveSpectra.peak_frequency_from_spectrum
+  adapter: wave_spectra
+  inputs: {kind: pierson_moskowitz, hs: 5.0, tp: 10.0, n_points: 4001}
+  expected: {Tp_peak: 10.0}
+  tolerance: {rel: 0.005}
+  units: {kind: "-", hs: m, tp: s, n_points: "-", Tp_peak: s}
+  source: {type: hand_calculation, ref: "dS/dw = 0 at w = wp for the PM shape"}
+  hand_calculation: >-
+    d/dw [w^-5 exp(-1.25 (wp/w)^4)] = 0 gives 5 = 5 (wp/w)^4, so w = wp = 0.628319 rad/s
+    and Tp = 10 s. Grid 0.02 to 9.4248 rad/s on 4001 points: spacing 0.002351 rad/s, the
+    nearest node is within 0.19 % of wp.
+
+- id: spectrum-pm-wave-power
+  function: digitalmodel.hydrodynamics.wave_spectra:WaveSpectra.wave_power
+  adapter: wave_spectra
+  inputs: {kind: pierson_moskowitz, hs: 2.0, tp: 10.0}
+  expected: {power: 16822.31}
+  tolerance: {rel: 0.01}
+  units: {kind: "-", hs: m, tp: s, power: W/m}
+  source: {type: hand_calculation, ref: "deep-water energy flux P = rho g^2 m_-1 / 2 = rho g^2 Hs^2 Te/(64 pi)"}
+  hand_calculation: >-
+    rho = 1025 kg/m3, g = 9.81 m/s2 (the module's value). Te = 8.572225 s; P = 1025 x
+    9.81^2 x 4 x 8.572225 / (64 pi) = 16822.31 W/m. quad of m_-1 = 0.3410780 m2 s gives
+    1025 x 96.2361 x 0.3410780 / 2 = 16822.31 W/m.
+
+- id: spectrum-bretschneider-tz
+  function: digitalmodel.hydrodynamics.wave_spectra:WaveSpectra.bretschneider
+  adapter: wave_spectra
+  inputs: {kind: bretschneider, hs: 5.0, tp: 10.0}
+  expected: {Hs: 5.0, Tz: 7.103707}
+  tolerance: {Hs: {rel: 1.0e-9}, Tz: {rel: 0.01}}
+  units: {kind: "-", hs: m, tp: s, Hs: m, Tz: s}
+  source: {type: hand_calculation, ref: "Bretschneider (Hs, Tp) form = PM shape"}
+  hand_calculation: >-
+    The two-parameter Bretschneider shape (5/16) Hs^2 wp^4 w^-5 exp(-1.25 (wp/w)^4) is
+    the PM shape above, so Tz = 0.7103707 x 10 = 7.103707 s.
+
+- id: spectrum-issc-peak-shift
+  function: digitalmodel.hydrodynamics.wave_spectra:WaveSpectra.issc
+  adapter: wave_spectra
+  inputs: {kind: issc, hs: 5.0, tp: 10.0}
+  expected: {Hs: 5.0, Tz: 7.119781}
+  tolerance: {Hs: {rel: 1.0e-9}, Tz: {rel: 0.01}}
+  units: {kind: "-", hs: m, tp: s, Hs: m, Tz: s}
+  source: {type: hand_calculation, ref: "ISSC S(f) = 0.11 Hs^2 T1^-4 f^-5 exp(-0.44 (T1 f)^-4) with the module's T1 = 0.772 Tp"}
+  hand_calculation: >-
+    The ISSC shape is the PM shape with peak at f_p = (0.8 x 0.44)^0.25 / T1, so its peak
+    period is T1/0.770266 = 7.72/0.770266 = 10.02263 s, not 10 s (0.226 % from the
+    rounded 0.772). Tz = 0.7103707 x 10.02263 = 7.119781 s; quad gives 7.119781 s.
+
+# ===========================================================================
+# JONSWAP (WaveSpectra), sigma 0.07 / 0.09, band renormalised to Hs
+# ===========================================================================
+- id: spectrum-jonswap-gamma1-is-pm
+  function: digitalmodel.hydrodynamics.wave_spectra:WaveSpectra.jonswap
+  adapter: wave_spectra
+  inputs: {kind: jonswap, hs: 5.0, tp: 10.0, gamma: 1.0}
+  expected: {Tz: 7.103707, Te: 8.572225}
+  tolerance: {rel: 0.01}
+  units: {kind: "-", hs: m, tp: s, gamma: "-", Tz: s, Te: s}
+  source: {type: hand_calculation, ref: "gamma = 1 removes the peak enhancement: JONSWAP = PM"}
+  hand_calculation: "1^A = 1, so the shape is PM: Tz = 7.103707 s and Te = 8.572225 s as above."
+
+- id: spectrum-jonswap-3p3-hs
+  function: digitalmodel.hydrodynamics.wave_spectra:WaveSpectra.jonswap
+  adapter: wave_spectra
+  inputs: {kind: jonswap, hs: 5.0, tp: 10.0, gamma: 3.3}
+  expected: {Hs: 5.0}
+  tolerance: {rel: 1.0e-9}
+  units: {kind: "-", hs: m, tp: s, gamma: "-", Hs: m}
+  source: {type: hand_calculation, ref: "band renormalisation sets the trapezoid m0 to Hs^2/16"}
+  hand_calculation: "m0 = 25/16 m2 by construction, so 4 sqrt(m0) = 5.0 m."
+
+- id: spectrum-jonswap-3p3-tz
+  function: digitalmodel.hydrodynamics.wave_spectra:WaveSpectra.zero_crossing_period_from_spectrum
+  adapter: wave_spectra
+  inputs: {kind: jonswap, hs: 5.0, tp: 10.0, gamma: 3.3}
+  expected: {Tz: 7.773992}
+  tolerance: {rel: 0.01}
+  units: {kind: "-", hs: m, tp: s, gamma: "-", Tz: s}
+  source: {type: hand_calculation, ref: "Tz = 2 pi sqrt(m0/m2) of the JONSWAP shape, adaptive quadrature"}
+  hand_calculation: >-
+    No closed form for gamma = 3.3. quad of w^n PM(w) 3.3^exp(-(w - wp)^2/(2 s^2 wp^2)),
+    s = 0.07 below wp and 0.09 above, split at 0.9 wp, on (0.001, inf): m0 = 1.524949 m2
+    before scaling, Tz = 7.773992 s (Tz/Tp = 0.7774). Second check: the ratio is
+    independent of the scale, and the same quad with gamma = 1 returns the closed-form
+    PM ratio 0.7103707 to 7 digits.
+
+- id: spectrum-jonswap-3p3-te
+  function: digitalmodel.hydrodynamics.wave_spectra:WaveSpectra.energy_period_from_spectrum
+  adapter: wave_spectra
+  inputs: {kind: jonswap, hs: 5.0, tp: 10.0, gamma: 3.3}
+  expected: {Te: 9.032959, T01: 8.343280}
+  tolerance: {rel: 0.01}
+  units: {kind: "-", hs: m, tp: s, gamma: "-", Te: s, T01: s}
+  source: {type: hand_calculation, ref: "Te = 2 pi m_-1/m0, T01 = 2 pi m0/m1, adaptive quadrature"}
+  hand_calculation: >-
+    Same quad as spectrum-jonswap-3p3-tz: Te = 9.032959 s, T01 = 8.343280 s. Check with
+    gamma = 1: the quad gives 0.8572225 and 0.7717714, the closed-form PM ratios.
+
+- id: spectrum-jonswap-calm-sea
+  function: digitalmodel.hydrodynamics.wave_spectra:WaveSpectra.jonswap
+  adapter: wave_spectra
+  inputs: {kind: jonswap, hs: 0.0, tp: 10.0}
+  expected: {Hs: 0.0}
+  tolerance: {abs: 1.0e-12}
+  units: {kind: "-", hs: m, tp: s, Hs: m}
+  source: {type: hand_calculation, ref: "Hs = 0 is a calm sea (module docstring)"}
+  hand_calculation: "Target m0 = 0, so the spectrum is zero and Hs = 0 m."
+
+- id: spectrum-jonswap-int64-hs
+  function: digitalmodel.hydrodynamics.wave_spectra:WaveSpectra.jonswap
+  adapter: wave_spectra
+  inputs: {kind: jonswap, hs: {int64: 4}, tp: 10.0}
+  expected: {Hs: 4.0}
+  tolerance: {rel: 1.0e-9}
+  units: {kind: "-", hs: m, tp: s, Hs: m}
+  source: {type: hand_calculation, ref: "a NumPy integer height is a valid height"}
+  hand_calculation: "numpy.int64(4) is 4 m: m0 = 1 m2 and Hs = 4.0 m."
+
+- id: spectrum-jonswap-nan-hs
+  function: digitalmodel.hydrodynamics.wave_spectra:WaveSpectra.jonswap
+  adapter: wave_spectra
+  inputs: {kind: jonswap, hs: .nan, tp: 10.0}
+  expected: {raises: ValueError}
+  units: {raises: "-", kind: "-", hs: m, tp: s}
+  source: {type: hand_calculation, ref: "a NaN height has no spectrum"}
+  hand_calculation: "Hs = NaN is not a sea state; the module documents a ValueError."
+
+- id: spectrum-jonswap-gamma-above-range
+  function: digitalmodel.hydrodynamics.wave_spectra:WaveSpectra.jonswap
+  adapter: wave_spectra
+  inputs: {kind: jonswap, hs: 5.0, tp: 10.0, gamma: 8.0}
+  expected: {raises: ValueError}
+  units: {raises: "-", kind: "-", hs: m, tp: s, gamma: "-"}
+  source: {type: hand_calculation, ref: "module range 1 <= gamma <= 7 (JONSWAP_GAMMA_RANGE)"}
+  hand_calculation: "gamma = 8 lies outside the documented range 1 to 7, which raises."
+
+- id: spectrum-pm-zero-tp
+  function: digitalmodel.hydrodynamics.wave_spectra:WaveSpectra.pierson_moskowitz
+  adapter: wave_spectra
+  inputs: {kind: pierson_moskowitz, hs: 5.0, tp: 0.0}
+  expected: {raises: ValueError}
+  units: {raises: "-", kind: "-", hs: m, tp: s}
+  source: {type: hand_calculation, ref: "wp = 2 pi / Tp is undefined at Tp = 0"}
+  hand_calculation: "Tp = 0 gives an infinite peak frequency; the input must be refused."
+
+- id: spectrum-moment-int-grid
+  function: digitalmodel.hydrodynamics.wave_spectra:WaveSpectra.spectral_moment
+  call: digitalmodel.hydrodynamics.wave_spectra:WaveSpectra.spectral_moment
+  instance: {new: "digitalmodel.hydrodynamics.wave_spectra:WaveSpectra"}
+  args: [{int_array: [0, 1, 2]}, {int_array: [1, 1, 1]}]
+  kwargs: {n: 1}
+  expected: {m1: 2.0}
+  tolerance: {rel: 1.0e-12}
+  units: {n: "-", m1: m2 rad/s}
+  source: {type: hand_calculation, ref: "trapezoid of a linear integrand is exact"}
+  hand_calculation: >-
+    w S = [0, 1, 2] on w = [0, 1, 2] (int64 arrays): trapezoid (0 + 1)/2 + (1 + 2)/2 = 2.0,
+    which is the exact integral of w over (0, 2).
+
+- id: spectrum-statistics-calm-sea
+  function: digitalmodel.hydrodynamics.wave_spectra:WaveSpectra.spectrum_statistics
+  call: digitalmodel.hydrodynamics.wave_spectra:WaveSpectra.spectrum_statistics
+  instance: {new: "digitalmodel.hydrodynamics.wave_spectra:WaveSpectra"}
+  args: [{linspace: [0.02, 9.42, 200]}, {linspace: [0.0, 0.0, 200]}]
+  expected: {raises: ValueError}
+  units: {raises: "-"}
+  source: {type: hand_calculation, ref: "Tz = 2 pi sqrt(m0/m2) is undefined at m0 = m2 = 0"}
+  hand_calculation: >-
+    A calm sea (the zero spectrum jonswap(hs = 0) returns) has no periods. The module
+    refuses it in energy_period_from_spectrum with a ValueError naming m0; the statistics
+    of the same spectrum shall be refused the same way, not with another exception class.
+
+# ===========================================================================
+# orcawave.wave_spectrum: analytic shapes on a caller grid, no renormalisation
+# ===========================================================================
+- id: spectrum-orcawave-pm-m0
+  function: digitalmodel.orcawave.wave_spectrum:pierson_moskowitz
+  adapter: orcawave_spectrum
+  inputs: {kind: pierson_moskowitz, hs: 4.0, tp: 10.0, w_min: 0.01, w_max: 20.0, n: 20001}
+  expected: {m0: 1.0, Hm0: 4.0}
+  tolerance: {rel: 1.0e-4}
+  units: {kind: "-", hs: m, tp: s, w_min: rad/s, w_max: rad/s, n: "-", m0: m2, Hm0: m}
+  source: {type: hand_calculation, ref: "m0 of the PM shape = Hs^2/16"}
+  hand_calculation: >-
+    m0 = 16/16 = 1.0 m2. quad on the truncated band (0.01, 20) rad/s gives 0.9999988 m2
+    (the tail beyond 20 rad/s holds 1.2e-6); trapezoid on 0.001 rad/s spacing adds less
+    than 1e-5.
+
+- id: spectrum-orcawave-pm-tz
+  function: digitalmodel.orcawave.wave_spectrum:spectral_periods
+  adapter: orcawave_spectrum
+  inputs: {kind: pierson_moskowitz, hs: 4.0, tp: 10.0, w_min: 0.01, w_max: 20.0, n: 20001}
+  expected: {Tz: 7.103707, T01: 7.717714}
+  tolerance: {rel: 0.002}
+  units: {kind: "-", hs: m, tp: s, w_min: rad/s, w_max: rad/s, n: "-", Tz: s, T01: s}
+  source: {type: hand_calculation, ref: "PM period ratios in closed form (see above)"}
+  hand_calculation: >-
+    Full-range Tz = 7.103707 s and T01 = 7.717714 s. Truncated at 20 rad/s, quad gives
+    Tz = 7.108129 s (+0.062 %) and T01 = 7.718013 s; rel 0.002 covers the truncation.
+
+- id: spectrum-orcawave-issc-tz-recovered
+  function: digitalmodel.orcawave.wave_spectrum:issc_spectrum
+  adapter: orcawave_spectrum
+  inputs: {kind: issc_spectrum, hs: 3.0, tz: 8.0, w_min: 0.01, w_max: 20.0, n: 20001}
+  expected: {Hm0: 3.0, Tz: 8.0}
+  tolerance: {rel: 0.002}
+  units: {kind: "-", hs: m, tz: s, w_min: rad/s, w_max: rad/s, n: "-", Hm0: m, Tz: s}
+  source: {type: hand_calculation, ref: "ISSC in Tz: S = (Hs^2/4 pi) wz^4 w^-5 exp(-(1/pi)(wz/w)^4)"}
+  hand_calculation: >-
+    With b = wz^4/pi: m0 = A/(4b) = Hs^2/16, m2 = A Gamma(1/2)/(4 sqrt(b)) = Hs^2 wz^2/16,
+    so Tz = 2 pi/wz = 8.0 s and Hm0 = 3.0 m. quad on (0.01, 20) gives Tz = 8.003927 s
+    (+0.049 % from the tail) and m0 = 0.5624996 m2.
+
+- id: spectrum-orcawave-jonswap-normaliser
+  function: digitalmodel.orcawave.wave_spectrum:jonswap
+  adapter: orcawave_spectrum
+  inputs: {kind: jonswap, hs: 4.0, tp: 10.0, gamma: 3.3, w_min: 0.01, w_max: 20.0, n: 40001}
+  expected: {Hm0: 4.004829}
+  tolerance: {rel: 1.0e-3}
+  units: {kind: "-", hs: m, tp: s, gamma: "-", w_min: rad/s, w_max: rad/s, n: "-", Hm0: m}
+  source: {type: hand_calculation, ref: "JONSWAP = (1 - 0.287 ln gamma) x PM x gamma^A, as the module states"}
+  hand_calculation: >-
+    quad of PM x 3.3^A on (0.001, inf) = 1.524949 m2; x (1 - 0.287 ln 3.3) = 0.6573443
+    gives m0 = 1.002418 m2 and Hm0 = 4.004829 m: the analytic normaliser leaves Hm0
+    0.12 % above the input 4.0 m. The module pins 4.004 m on 0.05 to 4.0 rad/s.
+
+- id: spectrum-orcawave-negative-hs
+  function: digitalmodel.orcawave.wave_spectrum:pierson_moskowitz
+  adapter: orcawave_spectrum
+  inputs: {kind: pierson_moskowitz, hs: -1.0, tp: 10.0, w_min: 0.01, w_max: 20.0, n: 101}
+  expected: {raises: ValueError}
+  units: {raises: "-", kind: "-", hs: m, tp: s, w_min: rad/s, w_max: rad/s, n: "-"}
+  source: {type: hand_calculation, ref: "a negative height is not a sea state"}
+  hand_calculation: "Hs = -1 m must be refused (the module names hs in the error)."
+
+# ===========================================================================
+# GEV return level  x_T = loc + scale ((-ln(1 - 1/T))^-xi - 1)/xi,  xi = 0: loc - scale ln(-ln(1 - 1/T))
+# ===========================================================================
+- id: extreme-gev-gumbel-limit-T100
+  function: digitalmodel.hydrodynamics.extreme_value:gev_return_level
+  call: digitalmodel.hydrodynamics.extreme_value:gev_return_level
+  args: [{new: "digitalmodel.hydrodynamics.extreme_value:GEVFit", kwargs: {loc: 10.0, scale: 2.0, xi: 0.0, n: 30, ks_statistic: 0.1}}]
+  kwargs: {return_period_years: 100.0}
+  expected: {level: 19.20029845355316}
+  tolerance: {rel: 1.0e-9}
+  units: {return_period_years: yr, level: m}
+  source: {type: hand_calculation, ref: "Gumbel annual-maximum quantile at non-exceedance 1 - 1/T"}
+  hand_calculation: >-
+    -ln(-ln(0.99)) = -ln(0.01005034) = 4.600149; 10 + 2 x 4.600149 = 19.200298 m.
+    scipy.stats.gumbel_r.isf(0.01, 10, 2) = 19.200298.
+
+- id: extreme-gev-heavy-tail-T100
+  function: digitalmodel.hydrodynamics.extreme_value:gev_return_level
+  call: digitalmodel.hydrodynamics.extreme_value:gev_return_level
+  args: [{new: "digitalmodel.hydrodynamics.extreme_value:GEVFit", kwargs: {loc: 10.0, scale: 2.0, xi: 0.1, n: 30, ks_statistic: 0.1}}]
+  kwargs: {return_period_years: 100.0}
+  expected: {level: 21.681952475926458}
+  tolerance: {rel: 1.0e-9}
+  units: {return_period_years: yr, level: m}
+  source: {type: hand_calculation, ref: "GEV quantile with xi = 0.1 (heavy upper tail)"}
+  hand_calculation: >-
+    y = 0.01005034; y^-0.1 = 1.584098; 10 + 2 (1.584098 - 1)/0.1 = 21.681952 m.
+    scipy.stats.genextreme.isf(0.01, c = -0.1, 10, 2) = 21.681952 (scipy c = -xi).
+
+- id: extreme-gev-bounded-tail-T100
+  function: digitalmodel.hydrodynamics.extreme_value:gev_return_level
+  call: digitalmodel.hydrodynamics.extreme_value:gev_return_level
+  args: [{new: "digitalmodel.hydrodynamics.extreme_value:GEVFit", kwargs: {loc: 10.0, scale: 2.0, xi: -0.2, n: 30, ks_statistic: 0.1}}]
+  kwargs: {return_period_years: 100.0}
+  expected: {level: 16.014928526803793}
+  tolerance: {rel: 1.0e-9}
+  units: {return_period_years: yr, level: m}
+  source: {type: hand_calculation, ref: "GEV quantile with xi = -0.2 (bounded upper tail)"}
+  hand_calculation: >-
+    y^0.2 = 0.3985142; 10 + 2 (0.3985142 - 1)/(-0.2) = 16.014929 m (upper bound
+    loc - scale/xi = 20 m). scipy.stats.genextreme.isf(0.01, 0.2, 10, 2) = 16.014929.
+
+- id: extreme-gev-gumbel-limit-T50
+  function: digitalmodel.hydrodynamics.extreme_value:gev_return_level
+  call: digitalmodel.hydrodynamics.extreme_value:gev_return_level
+  args: [{new: "digitalmodel.hydrodynamics.extreme_value:GEVFit", kwargs: {loc: 10.0, scale: 2.0, xi: 0.0, n: 30, ks_statistic: 0.1}}]
+  kwargs: {return_period_years: {int64: 50}}
+  expected: {level: 17.803877315871667}
+  tolerance: {rel: 1.0e-9}
+  units: {return_period_years: yr, level: m}
+  source: {type: hand_calculation, ref: "Gumbel quantile, return period given as numpy.int64"}
+  hand_calculation: >-
+    -ln(-ln(0.98)) = 3.901939; 10 + 2 x 3.901939 = 17.803877 m. scipy.stats.gumbel_r.isf(0.02,
+    10, 2) = 17.803877.
+
+- id: extreme-gev-return-period-one-year
+  function: digitalmodel.hydrodynamics.extreme_value:gev_return_level
+  call: digitalmodel.hydrodynamics.extreme_value:gev_return_level
+  args: [{new: "digitalmodel.hydrodynamics.extreme_value:GEVFit", kwargs: {loc: 10.0, scale: 2.0, xi: 0.0, n: 30, ks_statistic: 0.1}}]
+  kwargs: {return_period_years: 1.0}
+  expected: {raises: ValueError}
+  units: {raises: "-", return_period_years: yr}
+  source: {type: hand_calculation, ref: "an annual quantile needs T > 1 year"}
+  hand_calculation: "1 - 1/T = 0 at T = 1, so ln(-ln 0) is undefined."
+
+- id: extreme-gev-nan-return-period
+  function: digitalmodel.hydrodynamics.extreme_value:gev_return_level
+  call: digitalmodel.hydrodynamics.extreme_value:gev_return_level
+  args: [{new: "digitalmodel.hydrodynamics.extreme_value:GEVFit", kwargs: {loc: 10.0, scale: 2.0, xi: 0.0, n: 30, ks_statistic: 0.1}}]
+  kwargs: {return_period_years: .nan}
+  expected: {raises: ValueError}
+  units: {raises: "-", return_period_years: yr}
+  source: {type: hand_calculation, ref: "a NaN return period has no quantile"}
+  hand_calculation: "T = NaN must be refused."
+
+# ===========================================================================
+# Return period and encounter probability  p = 1 - (1 - 1/T)^N
+# ===========================================================================
+- id: return-encounter-T100-N20
+  function: digitalmodel.orcaflex.postprocessor:encounter_probability
+  call: digitalmodel.orcaflex.postprocessor:encounter_probability
+  kwargs: {return_period: 100.0, design_life: 20.0}
+  expected: {p: 0.18209306240276923}
+  tolerance: {rel: 1.0e-9}
+  units: {return_period: yr, design_life: yr, p: "-"}
+  source: {type: hand_calculation, ref: "binomial risk of at least one exceedance in N independent years"}
+  hand_calculation: >-
+    0.99^20 = 0.8179069; 1 - 0.8179069 = 0.1820931. Second method: 1 - exp(20 ln 0.99) =
+    1 - exp(-0.2010067) = 0.1820931.
+
+- id: return-encounter-T100-N100
+  function: digitalmodel.orcaflex.postprocessor:encounter_probability
+  call: digitalmodel.orcaflex.postprocessor:encounter_probability
+  kwargs: {return_period: 100.0, design_life: 100.0}
+  expected: {p: 0.6339676587267709}
+  tolerance: {rel: 1.0e-9}
+  units: {return_period: yr, design_life: yr, p: "-"}
+  source: {type: hand_calculation, ref: "binomial risk; tends to 1 - 1/e for N = T"}
+  hand_calculation: >-
+    1 - 0.99^100 = 1 - 0.3660323 = 0.6339677, close to the limit 1 - 1/e = 0.6321206 for
+    large T.
+
+- id: return-encounter-T1
+  function: digitalmodel.orcaflex.postprocessor:encounter_probability
+  call: digitalmodel.orcaflex.postprocessor:encounter_probability
+  kwargs: {return_period: 1.0, design_life: 0.5}
+  expected: {p: 1.0}
+  tolerance: {abs: 1.0e-15}
+  units: {return_period: yr, design_life: yr, p: "-"}
+  source: {type: hand_calculation, ref: "T = 1 year: q = 1, exceedance certain"}
+  hand_calculation: "(1 - 1/1)^N = 0 for N > 0, so p = 1."
+
+- id: return-period-for-p10-N25
+  function: digitalmodel.orcaflex.postprocessor:return_period_for_probability
+  call: digitalmodel.orcaflex.postprocessor:return_period_for_probability
+  kwargs: {probability: 0.1, design_life: 25.0}
+  expected: {T: 237.7808907273643}
+  tolerance: {rel: 1.0e-9}
+  units: {probability: "-", design_life: yr, T: yr}
+  source: {type: hand_calculation, ref: "T = 1/(1 - (1 - p)^(1/N))"}
+  hand_calculation: >-
+    0.9^(1/25) = exp(ln 0.9/25) = exp(-0.004214420) = 0.9957944; T = 1/0.0042056 =
+    237.7809 yr. Back-substitution: 1 - (1 - 1/237.7809)^25 = 0.1000000.
+
+- id: return-encounter-nan-life
+  function: digitalmodel.orcaflex.postprocessor:encounter_probability
+  call: digitalmodel.orcaflex.postprocessor:encounter_probability
+  kwargs: {return_period: 100.0, design_life: .nan}
+  expected: {raises: ValueError}
+  units: {raises: "-", return_period: yr, design_life: yr}
+  source: {type: hand_calculation, ref: "a NaN design life has no probability"}
+  hand_calculation: "N = NaN must be refused."
+
+- id: return-encounter-int64-inputs
+  function: digitalmodel.orcaflex.postprocessor:encounter_probability
+  call: digitalmodel.orcaflex.postprocessor:encounter_probability
+  kwargs: {return_period: {int64: 100}, design_life: {int64: 20}}
+  expected: {p: 0.18209306240276923}
+  tolerance: {rel: 1.0e-9}
+  units: {return_period: yr, design_life: yr, p: "-"}
+  source: {type: hand_calculation, ref: "NumPy integer years are valid years"}
+  hand_calculation: "Same as return-encounter-T100-N20 with numpy.int64 inputs: 0.1820931."
+
+# ===========================================================================
+# IFORM: beta = Phi^-1(1 - alpha), alpha = (sea-state hours / 8766 h) / T
+# ===========================================================================
+- id: contour-iform-beta-T100-3h
+  function: digitalmodel.hydrodynamics.extreme_value:iform_beta
+  call: digitalmodel.hydrodynamics.extreme_value:iform_beta
+  kwargs: {return_period_years: 100.0, sea_state_hours: 3.0}
+  expected: {beta: 4.498463732929329}
+  tolerance: {rel: 1.0e-8}
+  units: {return_period_years: yr, sea_state_hours: h, beta: "-"}
+  source: {type: hand_calculation, ref: "IFORM radius for independent sea states"}
+  hand_calculation: >-
+    alpha = 3/(365.25 x 24)/100 = 3.4223135e-6; beta = Phi^-1(1 - alpha) = 4.4984637
+    (Python statistics.NormalDist().inv_cdf; the module uses scipy).
+
+- id: contour-iform-beta-T1-1h
+  function: digitalmodel.hydrodynamics.extreme_value:iform_beta
+  call: digitalmodel.hydrodynamics.extreme_value:iform_beta
+  kwargs: {return_period_years: 1.0, sea_state_hours: 1.0}
+  expected: {beta: 3.6856114264888644}
+  tolerance: {rel: 1.0e-8}
+  units: {return_period_years: yr, sea_state_hours: h, beta: "-"}
+  source: {type: hand_calculation, ref: "IFORM radius for independent sea states"}
+  hand_calculation: "alpha = 1/8766 = 1.1407712e-4; NormalDist().inv_cdf(1 - alpha) = 3.6856114."
+
+- id: contour-iform-beta-T10000-3h
+  function: digitalmodel.hydrodynamics.extreme_value:iform_beta
+  call: digitalmodel.hydrodynamics.extreme_value:iform_beta
+  kwargs: {return_period_years: 10000.0, sea_state_hours: 3.0}
+  expected: {beta: 5.3952026155746005}
+  tolerance: {rel: 1.0e-8}
+  units: {return_period_years: yr, sea_state_hours: h, beta: "-"}
+  source: {type: hand_calculation, ref: "IFORM radius for independent sea states"}
+  hand_calculation: "alpha = 3.4223135e-8; NormalDist().inv_cdf(1 - alpha) = 5.3952026."
+
+- id: contour-iform-beta-zero-hours
+  function: digitalmodel.hydrodynamics.extreme_value:iform_beta
+  call: digitalmodel.hydrodynamics.extreme_value:iform_beta
+  kwargs: {return_period_years: 100.0, sea_state_hours: 0.0}
+  expected: {raises: ValueError}
+  units: {raises: "-", return_period_years: yr, sea_state_hours: h}
+  source: {type: hand_calculation, ref: "a sea state of zero duration has no exceedance probability"}
+  hand_calculation: "alpha = 0 gives an infinite radius; the input must be refused."
+
+# Contour model: Hs ~ Weibull(shape 1.5, scale 2.8 m, location 0.8 m); ln Tp normal with
+# mean 0.1 + 1.5 h^0.3 and standard deviation 0.05 + 0.3 exp(-0.3 h). beta = 4.4984637.
+# Point at angle theta: u1 = beta cos, u2 = beta sin; Hs = loc + scale (-ln Phi(-u1))^(1/k);
+# Tp = exp(mu(Hs) + sigma(Hs) u2). n_points = 72, so index 18 is 90 degrees, 36 is 180.
+- id: contour-iform-hs-max
+  function: digitalmodel.hydrodynamics.extreme_value:iform_contour_hs_tp
+  call: digitalmodel.hydrodynamics.extreme_value:iform_contour_hs_tp
+  kwargs:
+    beta: 4.498463732929329
+    hs_weibull: [1.5, 2.8, 0.8]
+    tp_lognormal: [[0.1, 1.5, 0.3], [0.05, 0.3, -0.3]]
+    n_points: 72
+  outputs: {hs_0: "0.0", tp_0: "1.0"}
+  expected: {hs_0: 15.949488482696315, tp_0: 34.564518769321424}
+  tolerance: {rel: 1.0e-7}
+  units: {beta: "-", hs_weibull: "-, m, m", tp_lognormal: "-", n_points: "-", hs_0: m, tp_0: s}
+  source: {type: hand_calculation, ref: "Rosenblatt mapping of the IFORM circle, theta = 0"}
+  hand_calculation: >-
+    Phi(-4.4984637) = 3.4223e-6; -ln = 12.585; ^(1/1.5) = 5.4105; Hs = 0.8 + 2.8 x 5.4105 =
+    15.949488 m. mu = 0.1 + 1.5 x 15.9495^0.3 = 3.5429; u2 = 0, so Tp = exp(3.5429) =
+    34.564519 s. Computed with statistics.NormalDist and math (no scipy).
+
+- id: contour-iform-theta-90
+  function: digitalmodel.hydrodynamics.extreme_value:iform_contour_hs_tp
+  call: digitalmodel.hydrodynamics.extreme_value:iform_contour_hs_tp
+  kwargs:
+    beta: 4.498463732929329
+    hs_weibull: [1.5, 2.8, 0.8]
+    tp_lognormal: [[0.1, 1.5, 0.3], [0.05, 0.3, -0.3]]
+    n_points: 72
+  outputs: {hs_90: "0.18", tp_90: "1.18"}
+  expected: {hs_90: 2.9930153525690244, tp_90: 19.276401302783228}
+  tolerance: {rel: 1.0e-7}
+  units: {beta: "-", hs_weibull: "-, m, m", tp_lognormal: "-", n_points: "-", hs_90: m, tp_90: s}
+  source: {type: hand_calculation, ref: "Rosenblatt mapping of the IFORM circle, theta = 90 deg"}
+  hand_calculation: >-
+    u1 = 0: Hs = 0.8 + 2.8 (ln 2)^(1/1.5) = 0.8 + 2.8 x 0.78322 = 2.9930154 m (the median).
+    mu = 0.1 + 1.5 x 2.99302^0.3 = 2.184126, sigma = 0.05 + 0.3 exp(-0.89790) = 0.172227;
+    Tp = exp(2.184126 + 0.172227 x 4.498464) = 19.276401 s.
+
+- id: contour-iform-theta-180
+  function: digitalmodel.hydrodynamics.extreme_value:iform_contour_hs_tp
+  call: digitalmodel.hydrodynamics.extreme_value:iform_contour_hs_tp
+  kwargs:
+    beta: 4.498463732929329
+    hs_weibull: [1.5, 2.8, 0.8]
+    tp_lognormal: [[0.1, 1.5, 0.3], [0.05, 0.3, -0.3]]
+    n_points: {int64: 72}
+  outputs: {hs_180: "0.36", tp_180: "1.36"}
+  expected: {hs_180: 0.8006358749537382, tp_180: 4.496085359487652}
+  tolerance: {rel: 1.0e-6}
+  units: {beta: "-", hs_weibull: "-, m, m", tp_lognormal: "-", n_points: "-", hs_180: m, tp_180: s}
+  source: {type: hand_calculation, ref: "Rosenblatt mapping of the IFORM circle, theta = 180 deg; n_points as numpy.int64"}
+  hand_calculation: >-
+    u1 = -beta: -ln Phi(4.49846) = 3.4223e-6; ^(2/3) = 2.2710e-4; Hs = 0.8 + 2.8 x
+    2.2710e-4 = 0.80063587 m. u2 = 0: Tp = exp(1.503207) = 4.4960854 s, with mu = 0.1 + 1.5 x
+    0.800636^0.3 = 1.503207.
+
+- id: contour-iform-negative-beta
+  function: digitalmodel.hydrodynamics.extreme_value:iform_contour_hs_tp
+  call: digitalmodel.hydrodynamics.extreme_value:iform_contour_hs_tp
+  kwargs:
+    beta: -1.0
+    hs_weibull: [1.5, 2.8, 0.8]
+    tp_lognormal: [[0.1, 1.5, 0.3], [0.05, 0.3, -0.3]]
+  expected: {raises: ValueError}
+  units: {raises: "-", beta: "-", hs_weibull: "-, m, m", tp_lognormal: "-"}
+  source: {type: hand_calculation, ref: "the IFORM radius is nonnegative"}
+  hand_calculation: "beta = -1 is not a radius; the module documents a ValueError."
+
+# ===========================================================================
+# Gumbel and Weibull fits (river currents, drilling riser extremes)
+# ===========================================================================
+- id: extreme-gumbel-quantile-p90
+  function: digitalmodel.drilling_riser.postprocess.extremes:gumbel_quantile
+  call: digitalmodel.drilling_riser.postprocess.extremes:gumbel_quantile
+  kwargs: {loc: 100.0, scale: 10.0, p: 0.9}
+  expected: {x: 122.50367327312446}
+  tolerance: {rel: 1.0e-9}
+  units: {loc: kN, scale: kN, p: "-", x: kN}
+  source: {type: hand_calculation, ref: "Gumbel maximum quantile x_p = loc - scale ln(-ln p)"}
+  hand_calculation: >-
+    -ln(-ln 0.9) = -ln(0.1053605) = 2.250367; 100 + 10 x 2.250367 = 122.50367 kN.
+    scipy.stats.gumbel_r.ppf(0.9, 100, 10) = 122.50367.
+
+- id: extreme-gumbel-quantile-nan-p
+  function: digitalmodel.drilling_riser.postprocess.extremes:gumbel_quantile
+  call: digitalmodel.drilling_riser.postprocess.extremes:gumbel_quantile
+  kwargs: {loc: 100.0, scale: 10.0, p: .nan}
+  expected: {raises: ValueError}
+  units: {raises: "-", loc: kN, scale: kN, p: "-"}
+  source: {type: hand_calculation, ref: "a quantile needs 0 < p < 1"}
+  hand_calculation: >-
+    p = NaN is no probability; p = 0, 1 and 1.5 already raise ValueError, so NaN shall be
+    refused as well instead of returning NaN.
+
+- id: extreme-gumbel-mle-seed-maxima
+  function: digitalmodel.drilling_riser.postprocess.extremes:gumbel_mpm
+  call: digitalmodel.drilling_riser.postprocess.extremes:gumbel_mpm
+  args: [[101.2, 98.7, 105.3, 110.1, 99.5, 103.8, 107.2, 102.4, 96.9, 104.6]]
+  expected: {mpm: 101.08502378611206}
+  tolerance: {rel: 1.0e-6}
+  units: {mpm: kN}
+  source: {type: hand_calculation, ref: "Gumbel maximum-likelihood location of ten seed maxima"}
+  hand_calculation: >-
+    scipy.stats.gumbel_r.fit gives loc = 101.085024, scale = 3.409186 kN. Check of the
+    likelihood equations: scale = mean - sum(x e^(-x/b))/sum(e^(-x/b)) holds at b =
+    3.409186 with mean 102.97, and loc = -b ln(mean(e^(-x/b))) = 101.08502.
+
+- id: extreme-river-gumbel-fit-exact
+  function: digitalmodel.hydrodynamics.river_currents.extremes:fit_gumbel
+  call: digitalmodel.hydrodynamics.river_currents.extremes:fit_gumbel
+  args: [[2.4514056498, 2.6798315306, 2.83668287, 2.9756896277, 3.1125053365, 3.2572185681, 3.4210754954, 3.6229496619, 3.9084803974, 4.4850976245]]
+  outputs: {location: location, scale: scale}
+  expected: {location: 3.0, scale: 0.5}
+  tolerance: {rel: 1.0e-8}
+  units: {location: m/s, scale: m/s}
+  source: {type: hand_calculation, ref: "probability-plot regression on positions (i + 0.5)/n"}
+  hand_calculation: >-
+    Each value is x_i = 3.0 - 0.5 ln(-ln((i + 0.5)/10)), i = 0..9, rounded to 10 decimals,
+    so the least-squares line of x on the reduced variate has slope 0.5 and intercept 3.0.
+
+- id: extreme-river-gumbel-return-level
+  function: digitalmodel.hydrodynamics.river_currents.extremes:GumbelFit.return_level
+  call: digitalmodel.hydrodynamics.river_currents.extremes:GumbelFit.return_level
+  instance: {new: "digitalmodel.hydrodynamics.river_currents.extremes:GumbelFit", kwargs: {location: 3.0, scale: 0.5}}
+  args: [100.0]
+  expected: {level: 5.30007461338829}
+  tolerance: {rel: 1.0e-9}
+  units: {level: m/s}
+  source: {type: hand_calculation, ref: "Gumbel annual-maximum quantile at 1 - 1/T"}
+  hand_calculation: "3.0 + 0.5 x 4.600149 = 5.3000746 m/s; scipy.stats.gumbel_r.isf(0.01, 3, 0.5) agrees."
+
+- id: extreme-river-weibull-fit-exact
+  function: digitalmodel.hydrodynamics.river_currents.extremes:fit_weibull
+  call: digitalmodel.hydrodynamics.river_currents.extremes:fit_weibull
+  args: [[0.271776275488, 0.48376363906, 0.643632025563, 0.787608658645, 0.927839038351, 1.072311094111, 1.229529934275, 1.412892027019, 1.652831745289, 2.076982059123]]
+  outputs: {shape: shape, scale: scale}
+  expected: {shape: 2.0, scale: 1.2}
+  tolerance: {rel: 1.0e-9}
+  units: {shape: "-", scale: m/s}
+  source: {type: hand_calculation, ref: "linearised Weibull plot ln(-ln(1 - F)) = k ln x - k ln s"}
+  hand_calculation: >-
+    x_i = 1.2 (-ln(1 - (i + 0.5)/10))^(1/2), i = 0..9, rounded to 12 decimals; the
+    regression of the reduced variate on ln x then has slope k = 2 and gives s = 1.2.
+
+- id: extreme-river-weibull-return-level
+  function: digitalmodel.hydrodynamics.river_currents.extremes:WeibullFit.return_level
+  call: digitalmodel.hydrodynamics.river_currents.extremes:WeibullFit.return_level
+  instance: {new: "digitalmodel.hydrodynamics.river_currents.extremes:WeibullFit", kwargs: {shape: 2.0, scale: 1.5}}
+  args: [50.0]
+  expected: {level: 2.9668251991334653}
+  tolerance: {rel: 1.0e-9}
+  units: {level: m/s}
+  source: {type: hand_calculation, ref: "one sample a year: x = s (ln T)^(1/k)"}
+  hand_calculation: "1 - F = 1/50, so x = 1.5 (ln 50)^0.5 = 1.5 x 1.977883 = 2.9668252 m/s."
+
+- id: extreme-river-weibull-hourly-samples
+  function: digitalmodel.hydrodynamics.river_currents.extremes:WeibullFit.return_level
+  call: digitalmodel.hydrodynamics.river_currents.extremes:WeibullFit.return_level
+  instance: {new: "digitalmodel.hydrodynamics.river_currents.extremes:WeibullFit", kwargs: {shape: 2.0, scale: 1.5}}
+  args: [100.0, 8760.0]
+  expected: {level: 5.547587513029779}
+  tolerance: {rel: 1.0e-8}
+  units: {level: m/s}
+  source: {type: hand_calculation, ref: "annual maximum of 8760 independent samples: F^8760 = 1 - 1/T"}
+  hand_calculation: >-
+    F = 0.99^(1/8760) = 1 - 1.14730e-6; x = 1.5 (-ln(1.14730e-6))^0.5 = 1.5 x 3.698392 =
+    5.5475875 m/s.
+
+- id: extreme-river-weibull-return-period-one
+  function: digitalmodel.hydrodynamics.river_currents.extremes:WeibullFit.return_level
+  call: digitalmodel.hydrodynamics.river_currents.extremes:WeibullFit.return_level
+  instance: {new: "digitalmodel.hydrodynamics.river_currents.extremes:WeibullFit", kwargs: {shape: 2.0, scale: 1.5}}
+  args: [1.0]
+  expected: {raises: ValueError}
+  units: {raises: "-"}
+  source: {type: hand_calculation, ref: "an annual-maximum quantile needs T > 1 year"}
+  hand_calculation: "1 - 1/T = 0 at T = 1."
+
+# ===========================================================================
+# Weibull peaks (hydrodynamics.weibull_peaks)
+# ===========================================================================
+- id: weibull-quantile-p99
+  function: digitalmodel.hydrodynamics.weibull_peaks:weibull_quantile
+  call: digitalmodel.hydrodynamics.weibull_peaks:weibull_quantile
+  kwargs: {p: 0.99, scale: 2.0, shape: 1.5, location: 1.0}
+  expected: {x: 6.535970730045049}
+  tolerance: {rel: 1.0e-9}
+  units: {p: "-", scale: m, shape: "-", location: m, x: m}
+  source: {type: hand_calculation, ref: "x_p = location + scale (-ln(1 - p))^(1/k)"}
+  hand_calculation: >-
+    -ln(0.01) = 4.605170; ^(1/1.5) = 2.767985; 1 + 2 x 2.767985 = 6.5359707 m.
+    scipy.stats.weibull_min.ppf(0.99, 1.5, 1, 2) agrees.
+
+- id: weibull-median
+  function: digitalmodel.hydrodynamics.weibull_peaks:weibull_median
+  call: digitalmodel.hydrodynamics.weibull_peaks:weibull_median
+  kwargs: {scale: 2.0, shape: 1.5, location: 1.0}
+  expected: {x: 2.5664395375493028}
+  tolerance: {rel: 1.0e-9}
+  units: {scale: m, shape: "-", location: m, x: m}
+  source: {type: hand_calculation, ref: "median = location + scale (ln 2)^(1/k)"}
+  hand_calculation: "(ln 2)^(2/3) = 0.7832198; 1 + 2 x 0.7832198 = 2.5664395 m."
+
+- id: weibull-mean-rayleigh
+  function: digitalmodel.hydrodynamics.weibull_peaks:weibull_mean
+  call: digitalmodel.hydrodynamics.weibull_peaks:weibull_mean
+  kwargs: {scale: 2.0, shape: 2.0, location: 1.0}
+  expected: {x: 2.772453850905516}
+  tolerance: {rel: 1.0e-9}
+  units: {scale: m, shape: "-", location: m, x: m}
+  source: {type: hand_calculation, ref: "mean = location + scale Gamma(1 + 1/k); Gamma(1.5) = sqrt(pi)/2"}
+  hand_calculation: "1 + 2 x 0.8862269 = 2.7724539 m."
+
+- id: weibull-shape-exponential
+  function: digitalmodel.hydrodynamics.weibull_peaks:solve_weibull_shape
+  call: digitalmodel.hydrodynamics.weibull_peaks:solve_weibull_shape
+  kwargs: {mean: 2.0, std: 2.0}
+  expected: {k: 1.0}
+  tolerance: {rel: 1.0e-9}
+  units: {mean: m, std: m, k: "-"}
+  source: {type: hand_calculation, ref: "coefficient of variation 1 is the exponential, k = 1"}
+  hand_calculation: >-
+    lnGamma(3) - 2 lnGamma(2) = ln 2 = ln(1 + 1^2), so k = 1 solves the moment equation;
+    the left side decreases monotonically in k, so the root is unique.
+
+- id: weibull-shape-rayleigh
+  function: digitalmodel.hydrodynamics.weibull_peaks:solve_weibull_shape
+  call: digitalmodel.hydrodynamics.weibull_peaks:solve_weibull_shape
+  kwargs: {mean: 1.0, std: 0.52272320087706}
+  expected: {k: 2.0}
+  tolerance: {rel: 1.0e-9}
+  units: {mean: m, std: m, k: "-"}
+  source: {type: hand_calculation, ref: "Rayleigh coefficient of variation sqrt(4/pi - 1)"}
+  hand_calculation: >-
+    For k = 2: Gamma(2)/Gamma(1.5)^2 = 4/pi, so CoV^2 = 4/pi - 1 and CoV = 0.5227232009.
+    brentq on the moment equation returns k = 2.000000000.
+
+- id: weibull-fit-over-threshold
+  function: digitalmodel.hydrodynamics.weibull_peaks:fit_weibull_moments_over_threshold
+  call: digitalmodel.hydrodynamics.weibull_peaks:fit_weibull_moments_over_threshold
+  args: [[11.0, 12.0, 13.0, 16.0], 10.0]
+  outputs: {shape: shape, scale: scale, median: median}
+  expected: {shape: 1.6458221570057197, scale: 3.3542274571039483, median: 12.684591488966875}
+  tolerance: {rel: 1.0e-8}
+  units: {shape: "-", scale: MN, median: MN}
+  source: {type: hand_calculation, ref: "method of moments on exceedances over the location"}
+  hand_calculation: >-
+    Exceedances [1, 2, 3, 6] MN: mean 3.0, population std 1.8708287. brentq on
+    lnGamma(1 + 2/k) - 2 lnGamma(1 + 1/k) = ln(1 + (1.8708287/3)^2) gives k = 1.6458222;
+    scale = 3/Gamma(1 + 1/k) = 3.3542275 MN; median = 10 + 3.3542275 (ln 2)^(1/k) =
+    12.684591 MN.
+
+- id: weibull-quantile-p-one
+  function: digitalmodel.hydrodynamics.weibull_peaks:weibull_quantile
+  call: digitalmodel.hydrodynamics.weibull_peaks:weibull_quantile
+  kwargs: {p: 1.0, scale: 2.0, shape: 1.5}
+  expected: {raises: ValueError}
+  units: {raises: "-", p: "-", scale: m, shape: "-"}
+  source: {type: hand_calculation, ref: "the Weibull quantile is unbounded at p = 1"}
+  hand_calculation: "-ln(0) is infinite; p must lie in [0, 1)."
+
+- id: weibull-mean-nan-scale
+  function: digitalmodel.hydrodynamics.weibull_peaks:weibull_mean
+  call: digitalmodel.hydrodynamics.weibull_peaks:weibull_mean
+  kwargs: {scale: .nan, shape: 2.0}
+  expected: {raises: ValueError}
+  units: {raises: "-", scale: m, shape: "-"}
+  source: {type: hand_calculation, ref: "a NaN scale has no mean"}
+  hand_calculation: "scale = NaN must be refused."
+
+- id: weibull-mean-int64-scale
+  function: digitalmodel.hydrodynamics.weibull_peaks:weibull_mean
+  call: digitalmodel.hydrodynamics.weibull_peaks:weibull_mean
+  kwargs: {scale: {int64: 2}, shape: {int64: 2}, location: {int64: 1}}
+  expected: {x: 2.772453850905516}
+  tolerance: {rel: 1.0e-9}
+  units: {scale: m, shape: "-", location: m, x: m}
+  source: {type: hand_calculation, ref: "NumPy integer parameters are valid parameters"}
+  hand_calculation: "As weibull-mean-rayleigh: 1 + 2 Gamma(1.5) = 2.7724539 m."
+
+# ===========================================================================
+# Weather-window persistence (orcaflex.weather_window; MCP tool weather_window)
+# ===========================================================================
+- id: persistence-three-windows
+  function: digitalmodel.orcaflex.weather_window:analyse_persistence
+  call: digitalmodel.orcaflex.weather_window:analyse_persistence
+  kwargs: {hs_timeseries: {array: [1.0, 2.0, 1.0, 1.0, 1.0, 3.0, 1.0, 1.0]}, hs_limit: 1.5, time_step_hours: 6.0}
+  outputs: {max: max_window_hours, mean: mean_window_hours, count: num_windows, below: total_hours_below}
+  expected: {max: 18.0, mean: 12.0, count: 3, below: 36.0}
+  tolerance: {abs: 1.0e-9}
+  units: {hs_timeseries: m, hs_limit: m, time_step_hours: h, max: h, mean: h, count: "-", below: h}
+  source: {type: hand_calculation, ref: "a window is a run of steps with Hs <= limit"}
+  hand_calculation: >-
+    Steps at or below 1.5 m: 1 | 3 | 2 runs, so windows of 6, 18 and 12 h; longest 18 h,
+    mean 12 h, 3 windows, 6 steps x 6 h = 36 h below the limit.
+
+- id: persistence-no-window
+  function: digitalmodel.orcaflex.weather_window:analyse_persistence
+  call: digitalmodel.orcaflex.weather_window:analyse_persistence
+  kwargs: {hs_timeseries: {array: [2.0, 2.5, 3.0]}, hs_limit: 1.5, time_step_hours: 3.0}
+  outputs: {max: max_window_hours, count: num_windows, below: total_hours_below}
+  expected: {max: 0.0, count: 0, below: 0.0}
+  tolerance: {abs: 1.0e-12}
+  units: {hs_timeseries: m, hs_limit: m, time_step_hours: h, max: h, count: "-", below: h}
+  source: {type: hand_calculation, ref: "no step at or below the limit"}
+  hand_calculation: "Every Hs exceeds 1.5 m: no window, 0 h."
+
+- id: persistence-limit-inclusive
+  function: digitalmodel.orcaflex.weather_window:analyse_persistence
+  call: digitalmodel.orcaflex.weather_window:analyse_persistence
+  kwargs: {hs_timeseries: {array: [1.5, 1.5, 1.6, 1.5]}, hs_limit: 1.5, time_step_hours: 3.0}
+  outputs: {max: max_window_hours, count: num_windows}
+  expected: {max: 6.0, count: 2}
+  tolerance: {abs: 1.0e-12}
+  units: {hs_timeseries: m, hs_limit: m, time_step_hours: h, max: h, count: "-"}
+  source: {type: hand_calculation, ref: "Hs equal to the limit is workable (<=)"}
+  hand_calculation: "Runs of 2 and 1 steps at Hs = 1.5 m: windows of 6 and 3 h."
+
+- id: persistence-gap-ends-window
+  function: digitalmodel.orcaflex.weather_window:analyse_persistence
+  call: digitalmodel.orcaflex.weather_window:analyse_persistence
+  kwargs: {hs_timeseries: {array: [1.0, 1.0, .nan, 1.0]}, hs_limit: 1.5, time_step_hours: 3.0}
+  outputs: {max: max_window_hours, count: num_windows, below: total_hours_below}
+  expected: {max: 6.0, count: 2, below: 9.0}
+  tolerance: {abs: 1.0e-12}
+  units: {hs_timeseries: m, hs_limit: m, time_step_hours: h, max: h, count: "-", below: h}
+  source: {type: hand_calculation, ref: "a missing value (NaN) is a gap: not workable"}
+  hand_calculation: >-
+    weather_window.workflow maps a negative Hs to NaN before this call, so NaN marks a
+    gap. The gap splits the record: windows of 6 h and 3 h, 3 steps x 3 h = 9 h below.
+
+- id: persistence-zero-time-step
+  function: digitalmodel.orcaflex.weather_window:analyse_persistence
+  call: digitalmodel.orcaflex.weather_window:analyse_persistence
+  kwargs: {hs_timeseries: {array: [1.0, 1.0, 2.0]}, hs_limit: 1.5, time_step_hours: 0.0}
+  expected: {raises: ValueError}
+  units: {raises: "-", hs_timeseries: m, hs_limit: m, time_step_hours: h}
+  source: {type: hand_calculation, ref: "window hours = steps x step length; the step must be positive"}
+  hand_calculation: >-
+    A zero step makes every window 0 h, and a step of -3 h gives a -6 h window.
+    assess_weather_window refuses both ("time_step_hours must be finite and positive");
+    the persistence function it calls, also ported to the weather_window MCP tool, shall
+    refuse them too.
+
+- id: persistence-nan-limit
+  function: digitalmodel.orcaflex.weather_window:analyse_persistence
+  call: digitalmodel.orcaflex.weather_window:analyse_persistence
+  kwargs: {hs_timeseries: {array: [1.0, 1.0, 2.0]}, hs_limit: .nan, time_step_hours: 3.0}
+  expected: {raises: ValueError}
+  units: {raises: "-", hs_timeseries: m, hs_limit: m, time_step_hours: h}
+  source: {type: hand_calculation, ref: "a NaN limit has no comparison"}
+  hand_calculation: >-
+    Every comparison with NaN is false, so a NaN limit reports no window at all instead
+    of an error; assess_weather_window refuses it ("hs_limit must be finite and positive").
+
+- id: persistence-workability-usable-windows
+  function: digitalmodel.weather_window.workflow:assess_weather_window
+  call: digitalmodel.weather_window.workflow:assess_weather_window
+  kwargs: {hs_timeseries: [1.0, 2.0, 1.0, 1.0, 1.0, 3.0, 1.0, 1.0], hs_limit: 1.5, required_duration_hours: 12.0, time_step_hours: 6.0}
+  outputs: {workability: workability_pct, calm: calm_hours_pct}
+  expected: {workability: 62.5, calm: 75.0}
+  tolerance: {abs: 1.0e-9}
+  units: {hs_timeseries: m, hs_limit: m, required_duration_hours: h, time_step_hours: h, workability: "%", calm: "%"}
+  source: {type: hand_calculation, ref: "workability counts hours in windows at least the operation length"}
+  hand_calculation: >-
+    Record 8 x 6 = 48 h. Windows 6, 18 and 12 h; those of at least 12 h hold 30 h:
+    30/48 = 62.5 %. Calm hours 36/48 = 75.0 %.
+
+# ===========================================================================
+# Current and wind profiles
+# ===========================================================================
+- id: profile-current-power-law-integral
+  function: digitalmodel.current_loads.profiles:PowerLawProfile.integrals
+  call: digitalmodel.current_loads.profiles:PowerLawProfile.integrals
+  instance: {new: "digitalmodel.current_loads.profiles:PowerLawProfile", kwargs: {surface_speed: 1.2, water_depth: 100.0}}
+  args: [0.0, 100.0]
+  outputs: {i0: "0", i1: "1"}
+  expected: {i0: 112.0, i1: 4900.0}
+  tolerance: {rel: 1.0e-9}
+  units: {i0: m3/s2, i1: m4/s2}
+  source: {type: hand_calculation, ref: "integrals of V^2 and s V^2 over depth for V = Vs ((d - s)/d)^(1/7)"}
+  hand_calculation: >-
+    int_0^d V^2 ds = Vs^2 d/(1 + 2/7) = 1.44 x 100 x 7/9 = 112.0 m3/s2;
+    int_0^d s V^2 ds = Vs^2 d^2 [1/(1 + 2a) - 1/(2 + 2a)] = 1.44 x 1e4 x (7/9 - 7/16) =
+    4900.0 m4/s2. quad agrees (4899.99999).
+
+- id: profile-current-linear-shear-mid
+  function: digitalmodel.current_loads.profiles:linear_shear_profile
+  call: digitalmodel.current_loads.profiles:TabulatedProfile.speed
+  instance: {new: "digitalmodel.current_loads.profiles:linear_shear_profile", kwargs: {surface_speed: 0.8, water_depth: 100.0, shear_depth: 50.0}}
+  args: [25.0]
+  expected: {v: 0.4}
+  tolerance: {rel: 1.0e-12}
+  units: {v: m/s}
+  source: {type: hand_calculation, ref: "wind-generated current, linear to zero at d0 (module docstring)"}
+  hand_calculation: "0.8 x (1 - 25/50) = 0.4 m/s."
+
+- id: profile-wind-power-law-1-7
+  function: digitalmodel.wind_energy.atmosphere:power_law
+  call: digitalmodel.wind_energy.atmosphere:power_law
+  kwargs: {u_ref: 10.0, z_ref: 10.0, z: 100.0, alpha: 0.14285714285714285}
+  expected: {u: 13.894954943731378}
+  tolerance: {rel: 1.0e-9}
+  units: {u_ref: m/s, z_ref: m, z: m, alpha: "-", u: m/s}
+  source: {type: hand_calculation, ref: "U(z) = U(z_ref) (z/z_ref)^alpha"}
+  hand_calculation: "10^(1/7) = 1.3894955; U = 13.894955 m/s."
+
+- id: profile-wind-log-law-open-sea
+  function: digitalmodel.wind_energy.atmosphere:log_law
+  call: digitalmodel.wind_energy.atmosphere:log_law
+  kwargs: {u_ref: 10.0, z_ref: 10.0, z: 100.0, z0: 0.0002}
+  expected: {u: 12.128125949042536}
+  tolerance: {rel: 1.0e-9}
+  units: {u_ref: m/s, z_ref: m, z: m, z0: m, u: m/s}
+  source: {type: hand_calculation, ref: "neutral log law U(z) = U(z_ref) ln(z/z0)/ln(z_ref/z0)"}
+  hand_calculation: "ln(500000)/ln(50000) = 13.122363/10.819778 = 1.2128126; U = 12.128126 m/s."
+
+- id: profile-current-power-law-nan-depth
+  function: digitalmodel.current_loads.profiles:PowerLawProfile.speed
+  call: digitalmodel.current_loads.profiles:PowerLawProfile.speed
+  instance: {new: "digitalmodel.current_loads.profiles:PowerLawProfile", kwargs: {surface_speed: 1.2, water_depth: 100.0}}
+  args: [.nan]
+  expected: {raises: ValueError}
+  units: {raises: "-"}
+  source: {type: hand_calculation, ref: "the depth must lie in 0..d (module check)"}
+  hand_calculation: >-
+    A depth of 150 m raises "depth outside 0..100 m"; NaN fails both bounds tests silently
+    and returns a NaN speed. It shall be refused the same way.
+
+- id: profile-wind-power-law-nan-height
+  function: digitalmodel.wind_energy.atmosphere:power_law
+  call: digitalmodel.wind_energy.atmosphere:power_law
+  kwargs: {u_ref: 10.0, z_ref: 10.0, z: .nan, alpha: 0.14285714285714285}
+  expected: {raises: ValueError}
+  units: {raises: "-", u_ref: m/s, z_ref: m, z: m, alpha: "-"}
+  source: {type: hand_calculation, ref: "heights must be positive (module check)"}
+  hand_calculation: >-
+    z <= 0 raises "heights must be positive"; z = NaN passes that test and returns NaN.
+    log_law does the same for a NaN height. A NaN height shall be refused.
+
+- id: profile-wind-log-law-z0-above-height
+  function: digitalmodel.wind_energy.atmosphere:log_law
+  call: digitalmodel.wind_energy.atmosphere:log_law
+  kwargs: {u_ref: 10.0, z_ref: 10.0, z: 0.1, z0: 0.5}
+  expected: {raises: ValueError}
+  units: {raises: "-", u_ref: m/s, z_ref: m, z: m, z0: m}
+  source: {type: hand_calculation, ref: "the log law holds only above the roughness length"}
+  hand_calculation: "z = 0.1 m < z0 = 0.5 m gives a negative logarithm; the input must be refused."
