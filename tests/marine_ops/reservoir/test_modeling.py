@@ -374,6 +374,63 @@ class TestMaterialBalance:
         assert result['rock_expansion_factor'] > 1.0
 
 
+class TestTankMaterialBalanceHavlenaOdeh:
+    """Undersaturated oil OOIP, N = Np Bo / (Eo + Efw) (issue #5977).
+
+    Havlena and Odeh, JPT 15(8) 896 (1963), doi:10.2118/559-PA:
+    Eo = Bo - Boi, Efw = Boi (cw Swi + cf) / (1 - Swi) dp.
+    """
+
+    @staticmethod
+    def _mb(Bo=1.52, cw=3.7e-6, cf=3.7e-6, Swi=0.23, Np=100000.0, days=100.0):
+        reservoir = ReservoirProperties(
+            rock=RockProperties(porosity=0.21, permeability=100.0, compressibility=cf),
+            fluids=FluidProperties(oil_formation_volume_factor=Bo, water_compressibility=cw),
+            pvt=PVTProperties(pressure=4600.0, temperature=180.0, initial_pressure=5000.0),
+            water_saturation=Swi,
+        )
+        mb = MaterialBalance(reservoir)
+        rate = Np / days
+        start = datetime(2024, 1, 1)
+        mb.add_production_data([
+            ProductionData(well_id="W1", date=start, oil_rate=rate),
+            ProductionData(well_id="W1", date=start + timedelta(days=days), oil_rate=rate),
+        ])
+        return mb
+
+    def test_ooip_matches_textbook_hand_calculation(self):
+        # F = 152,000 rb; Eo = 0.010; Efw = 1.51 (8.51e-7 + 3.7e-6) / 0.77 x 400
+        result = self._mb().tank_material_balance(4600.0, initial_oil_fvf=1.51)
+        assert result['ooip_estimate'] == pytest.approx(11201281.984043334, rel=1e-6)
+
+    def test_unit_boi_control_case(self):
+        mb = self._mb(Bo=1.004, cw=0.0, Swi=0.0, Np=20000.0)
+        result = mb.tank_material_balance(4600.0, initial_oil_fvf=1.0)
+        assert result['ooip_estimate'] == pytest.approx(3664233.576642333, rel=1e-6)
+
+    def test_numpy_int32_boi_accepted(self):
+        mb = self._mb(Bo=1.004, cw=0.0, Swi=0.0, Np=20000.0)
+        result = mb.tank_material_balance(np.int32(4600), initial_oil_fvf=np.int32(1))
+        assert result['ooip_estimate'] == pytest.approx(3664233.576642333, rel=1e-6)
+
+    def test_missing_boi_gives_no_estimate_and_warns(self):
+        with pytest.warns(UserWarning, match="initial_oil_fvf"):
+            result = self._mb().tank_material_balance(4600.0)
+        assert result['ooip_estimate'] is None
+
+    @pytest.mark.parametrize("boi", [float("nan"), float("inf"), 0.0, -1.2])
+    def test_invalid_boi_rejected(self, boi):
+        with pytest.raises(ValueError, match="initial_oil_fvf"):
+            self._mb().tank_material_balance(4600.0, initial_oil_fvf=boi)
+
+    @pytest.mark.parametrize("swi", [float("nan"), 1.0, -0.1])
+    def test_invalid_initial_water_saturation_rejected(self, swi):
+        mb = self._mb()
+        mb.reservoir.water_saturation = swi
+        with pytest.raises(ValueError, match="water saturation"):
+            mb.tank_material_balance(4600.0, initial_oil_fvf=1.51)
+
+
 # ===========================================================================
 # WellTestAnalysis Tests
 # ===========================================================================

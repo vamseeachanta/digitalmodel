@@ -160,18 +160,36 @@ class MaterialBalance:
             'water': cum_water
         }
     
-    def tank_material_balance(self, current_pressure: float) -> Dict[str, float]:
+    def tank_material_balance(self, current_pressure: float,
+                              initial_oil_fvf: Optional[float] = None) -> Dict[str, float]:
         """Perform tank-type material balance.
-        
+
+        The OOIP estimate is the Havlena-Odeh form for an undersaturated oil
+        reservoir (above the bubble point, no gas cap or aquifer):
+        N = F / (Eo + Efw), with Eo = Bo - Boi and
+        Efw = Boi (cw Swi + cf) / (1 - Swi) dp (Havlena and Odeh, JPT 15(8)
+        896, 1963, doi:10.2118/559-PA). Swi is ``reservoir.water_saturation``.
+
         Args:
             current_pressure: Current reservoir pressure (psi)
-        
+            initial_oil_fvf: Oil FVF at initial pressure, Boi (rb/STB). Without
+                it no OOIP estimate is made (``ooip_estimate`` is None).
+
         Returns:
             Dictionary with OOIP, drive mechanism analysis
         """
         initial_pressure = self.reservoir.pvt.initial_pressure
         if initial_pressure is None:
             raise ValueError("Initial pressure required for material balance")
+        if initial_oil_fvf is not None:
+            initial_oil_fvf = float(initial_oil_fvf)
+            if not np.isfinite(initial_oil_fvf) or initial_oil_fvf <= 0.0:
+                raise ValueError(
+                    f"initial_oil_fvf must be finite and > 0, got {initial_oil_fvf}")
+        swi = float(self.reservoir.water_saturation)
+        if not (0.0 <= swi < 1.0):
+            raise ValueError(
+                f"Initial water saturation must be in [0, 1), got {swi}")
         
         # Calculate pressure depletion
         pressure_drop = initial_pressure - current_pressure
@@ -190,12 +208,20 @@ class MaterialBalance:
         
         # Material balance equation: Np*Bo + Np*Rs*Bg = N*Bo*[(Bo-Boi)/Boi + Co*ΔP] + m*N*Boi*[(Bg/Bgi-1)]
         # Simplified for oil reservoir
-        if cumulative_oil > 0:
+        if cumulative_oil > 0 and initial_oil_fvf is None:
+            warnings.warn(
+                "tank_material_balance needs initial_oil_fvf (Boi) for an OOIP "
+                "estimate; ooip_estimate is None", UserWarning, stacklevel=2)
+            ooip_estimate = None
+        elif cumulative_oil > 0:
             # Estimate OOIP from material balance
             withdrawal = cumulative_oil * oil_expansion + cumulative_gas * self.reservoir.fluids.gas_formation_volume_factor
-            expansion_factor = (oil_expansion - 1.0) + pressure_drop * (self.reservoir.fluids.water_compressibility + 
-                                                                        (self.reservoir.rock.compressibility or 3e-6))
-            
+            cw = self.reservoir.fluids.water_compressibility
+            cf = self.reservoir.rock.compressibility or 3e-6
+            eo = oil_expansion - initial_oil_fvf
+            efw = initial_oil_fvf * (cw * swi + cf) / (1.0 - swi) * pressure_drop
+            expansion_factor = eo + efw
+
             if expansion_factor > 0:
                 ooip_estimate = withdrawal / expansion_factor
             else:
