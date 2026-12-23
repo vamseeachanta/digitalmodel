@@ -1,8 +1,10 @@
 """Offline checks for the AIC-05 power chain note (issue #5855); no network.
 
-Every computed check in records.yaml must have a recomputation here, and the
-grid-event and pulse-requirement tables are pinned to their cited values, so a
-wrong, missing or non-finite record fails instead of being skipped.
+Every computed check in records.yaml has its inputs pinned here to the cited
+or stated value and its result recomputed from those pins. The grid-event and
+pulse-requirement tables are pinned row by row. A wrong, missing, extra or
+non-finite record therefore fails instead of being skipped, including a wrong
+input whose stored result was recomputed to match it.
 """
 
 import copy
@@ -44,25 +46,52 @@ def _shelf(i):
     return i["active_modules"] * i["module_kw"]
 
 
-# id -> (recomputation from the record's inputs, absolute tolerance on the stored rounded value)
-RECOMPUTE = {
-    "power_rack_loss_input_basis_kw": (lambda i: i["p_in_kw"] * (1 - i["eff"]), 0.005),
-    "power_rack_loss_output_basis_kw": (lambda i: i["p_out_kw"] * (1 / i["eff"] - 1), 0.005),
-    "pair_efficiency_lower_bound_50pct_load": (_pair, 5e-6),
-    "pair_efficiency_lower_bound_full_load": (_pair, 5e-6),
-    "sst_97pct_wins_below_rack_eff": (lambda i: i["eff_sst"] / i["eff_transformer"], 5e-7),
-    "pair_efficiency_compliant_rack_example": (_pair, 5e-6),
-    "orv3_shelf_n_plus_1_kw_220_277vac": (_shelf, 1e-9),
-    "orv3_shelf_six_modules_kw_220_277vac": (_shelf, 1e-9),
-    "orv3_shelf_n_plus_1_kw_le_195vac": (_shelf, 1e-9),
-    "orv3_shelf_six_modules_kw_le_195vac": (_shelf, 1e-9),
+# Assumed transformer efficiency (stage_efficiency) and S10 Table 9 rack minima, 480 VAC.
+TRANSFORMER, RACK_50PCT, RACK_FULL = 0.985, 0.98, 0.97
+# S12: six PSUs per shelf (p. 1); 5.5 kW at 220-277 VAC (p. 1), 4.5 kW at <=195 VAC (p. 2).
+PSUS_PER_SHELF, PSU_KW_HIGH_LINE, PSU_KW_LOW_LINE = 6, 5.5, 4.5
+# Assumed double-conversion UPS and the S21 eConversion vendor claim.
+UPS_OLD, UPS_NEW = 0.96, 0.99
+
+# id -> (pinned inputs, recomputation from them, absolute tolerance on the stored rounded value).
+# The record's inputs must equal the pins, so a wrong rating fails even when the stored
+# result was recomputed from it.
+CHECKS = {
+    "power_rack_loss_input_basis_kw": (
+        {"p_in_kw": 1000, "eff": 0.98}, lambda i: i["p_in_kw"] * (1 - i["eff"]), 0.005),
+    "power_rack_loss_output_basis_kw": (
+        {"p_out_kw": 1000, "eff": 0.98}, lambda i: i["p_out_kw"] * (1 / i["eff"] - 1), 0.005),
+    "pair_efficiency_lower_bound_50pct_load": (
+        {"eff_transformer": TRANSFORMER, "eff_rack": RACK_50PCT}, _pair, 5e-6),
+    "pair_efficiency_lower_bound_full_load": (
+        {"eff_transformer": TRANSFORMER, "eff_rack": RACK_FULL}, _pair, 5e-6),
+    "sst_97pct_wins_below_rack_eff": (
+        {"eff_sst": 0.97, "eff_transformer": TRANSFORMER},
+        lambda i: i["eff_sst"] / i["eff_transformer"], 5e-7),
+    "pair_efficiency_compliant_rack_example": (
+        {"eff_transformer": TRANSFORMER, "eff_rack": 0.986}, _pair, 5e-6),
+    "orv3_shelf_n_plus_1_kw_220_277vac": (
+        {"active_modules": PSUS_PER_SHELF - 1, "module_kw": PSU_KW_HIGH_LINE}, _shelf, 1e-9),
+    "orv3_shelf_six_modules_kw_220_277vac": (
+        {"active_modules": PSUS_PER_SHELF, "module_kw": PSU_KW_HIGH_LINE}, _shelf, 1e-9),
+    "orv3_shelf_n_plus_1_kw_le_195vac": (
+        {"active_modules": PSUS_PER_SHELF - 1, "module_kw": PSU_KW_LOW_LINE}, _shelf, 1e-9),
+    "orv3_shelf_six_modules_kw_le_195vac": (
+        {"active_modules": PSUS_PER_SHELF, "module_kw": PSU_KW_LOW_LINE}, _shelf, 1e-9),
     "annual_saving_fixed_output_gwh": (
+        {"hours": 8760, "p_out_gw": 1, "eff_old": UPS_OLD, "eff_new": UPS_NEW},
         lambda i: i["hours"] * i["p_out_gw"] * (1 / i["eff_old"] - 1 / i["eff_new"]), 0.005),
     "annual_extra_output_fixed_input_gwh": (
+        {"hours": 8760, "p_in_gw": 1, "eff_old": UPS_OLD, "eff_new": UPS_NEW},
         lambda i: i["hours"] * i["p_in_gw"] * (i["eff_new"] - i["eff_old"]), 0.005),
+    # The note's example under S27 sheet 223: 50 MW contract, 45 MW highest demand in 11 months.
     "ohio_dct_floor_example_mw": (
+        {"contract_mw": 50, "hpd_11m_mw": 45},
         lambda i: max(0.85 * i["hpd_11m_mw"], ohio_dct_minimum_demand(i["contract_mw"])), 1e-9),
-    "bbu_energy_kwh": (lambda i: [i["p_kw"] * s / 3600 for s in i["seconds"]], 1e-9),
+    # S10 sections 7-8: 45-90 s of battery backup at 1 MW.
+    "bbu_energy_kwh": (
+        {"p_kw": 1000, "seconds": [45, 90]},
+        lambda i: [i["p_kw"] * s / 3600 for s in i["seconds"]], 1e-9),
 }
 
 # Mt. Diablo 1.0.0 Table 5 (S10 p. 16), merged vendor cells read down the column.
@@ -73,28 +102,45 @@ TABLE_5_ROWS = [
     ("100 % of TDP", "1 s moving average", ["Google", "Meta", "Microsoft"]),
 ]
 
-# 22 Jul 2026 event (S25 slides 2-4, 27-28; S26).
-JULY_2026_EVENT = {
-    "load_mw": 3800,
-    "reported_steps_mw": [2970, 1099],
-    "reported_steps_sum_mw": 2970 + 1099,
-    "dominion_net_estimate_mw": 17448 - 13579,
-    "pjm_rto_load_change_mw": 99984 - 96205,
-    "pjm_filing_estimate_mw": 3900,
+# Every grid event, in file order: date -> pinned fields. Text values are pinned verbatim.
+# 2022-12-07 to 2023-01 to 2025-09: S9 Table I (1,500-1,700 MW; not reported; >100 MW each).
+# 2024-07-10: S4 p. 1, about 1,500 MW; S9 Table I, 25-30 substations.
+# 2025-02-17: S26 p. 6, about 1.8 GW. 2026-07-22: S25 slides 2-4, 27-28; S26.
+EVENTS = {
+    "2022-12-07": {"load_mw": "1500-1700", "sources": ["S9"]},
+    "2022-2023": {"load_mw": "not reported", "sources": ["S9"]},
+    "2023-01 to 2025-09": {"load_mw": ">100 each", "sources": ["S9"]},
+    "2024-07-10": {"load_mw": 1500, "sources": ["S4", "S9"]},
+    "2025-02-17": {"load_mw": 1800, "sources": ["S26", "S5"]},
+    "2026-07-22": {
+        "load_mw": 3800,
+        "reported_steps_mw": [2970, 1099],
+        "reported_steps_sum_mw": 2970 + 1099,
+        "dominion_net_estimate_mw": 17448 - 13579,
+        "pjm_rto_load_change_mw": 99984 - 96205,
+        "pjm_filing_estimate_mw": 3900,
+        "sources": ["S25", "S5", "S9", "S26"],
+    },
 }
+# (date, field, phrase the field must contain)
+EVENT_PHRASES = [
+    ("2024-07-10", "detail", "25-30 substations"),
+    ("2026-07-22", "load_basis", "summary"),
+]
 
 
 def _is_number(x):
     return isinstance(x, numbers.Real) and not isinstance(x, bool) and math.isfinite(x)
 
 
-def _as_list(x):
-    return list(x) if isinstance(x, (list, tuple)) else [x]
-
-
-def _numeric(x):
-    items = _as_list(x)
-    return bool(items) and all(_is_number(v) for v in items)
+def _matches(got, want, tol=0.0):
+    """True if got equals the pin: lists item by item, text exactly, numbers finite and within tol."""
+    if isinstance(want, list):
+        return isinstance(got, (list, tuple)) and len(got) == len(want) and all(
+            _matches(g, w, tol) for g, w in zip(got, want))
+    if isinstance(want, str):
+        return got == want
+    return _is_number(got) and math.isclose(got, want, rel_tol=0.0, abs_tol=tol)
 
 
 def computed_check_errors(records):
@@ -105,32 +151,19 @@ def computed_check_errors(records):
         if cid in by_id:
             errors.append(f"{cid}: duplicate id")
         by_id[cid] = check
-    errors += [f"{cid}: missing from records" for cid in RECOMPUTE if cid not in by_id]
-    errors += [f"{cid}: no offline recomputation" for cid in by_id if cid not in RECOMPUTE]
-    for cid, (recompute, tol) in RECOMPUTE.items():
+    errors += [f"{cid}: no offline recomputation" for cid in by_id if cid not in CHECKS]
+    for cid, (pins, recompute, tol) in CHECKS.items():
         check = by_id.get(cid)
         if check is None:
+            errors.append(f"{cid}: missing from records")
             continue
         inputs = check.get("inputs")
-        if not isinstance(inputs, dict) or not inputs:
-            errors.append(f"{cid}: no inputs")
-            continue
-        bad = [k for k, v in inputs.items() if not _numeric(v)]
-        if bad:
-            errors.append(f"{cid}: non-numeric or non-finite inputs {bad}")
-            continue
-        try:
-            expected = _as_list(recompute(inputs))
-        except (KeyError, TypeError, ValueError, ZeroDivisionError) as exc:
-            errors.append(f"{cid}: cannot recompute ({exc!r})")
-            continue
-        stored = check.get("value")
-        got = _as_list(stored) if stored is not None else []
-        ok = len(got) == len(expected) and all(
-            _is_number(g) and math.isclose(g, e, rel_tol=0.0, abs_tol=tol)
-            for g, e in zip(got, expected))
-        if not ok:
-            errors.append(f"{cid}: stored {stored!r}, recomputed {expected!r}")
+        if not (isinstance(inputs, dict) and inputs.keys() == pins.keys()
+                and all(_matches(inputs[k], v) for k, v in pins.items())):
+            errors.append(f"{cid}: inputs {inputs!r}, expected {pins!r}")
+        expected = recompute(pins)
+        if not _matches(check.get("value"), expected, tol):
+            errors.append(f"{cid}: stored {check.get('value')!r}, recomputed {expected!r}")
     return errors
 
 
@@ -141,27 +174,16 @@ def pulse_row_errors(records):
 
 
 def grid_event_errors(records):
-    errors = []
-    events = {e.get("date"): e for e in records.get("grid_events") or []}
-    july26 = events.get("2026-07-22") or {}
-    for key, want in JULY_2026_EVENT.items():
-        got = july26.get(key)
-        if isinstance(want, list):
-            same = isinstance(got, list) and len(got) == len(want) and all(
-                _is_number(g) and g == w for g, w in zip(got, want))
-        else:
-            same = _is_number(got) and got == want
-        if not same:
-            errors.append(f"2026-07-22 {key}: {got!r}, expected {want!r}")
-    if "summary" not in str(july26.get("load_basis", "")):
-        errors.append("2026-07-22 load_basis must name PJM's summary")
-    feb25 = events.get("2025-02-17") or {}
-    if not (_is_number(feb25.get("load_mw")) and feb25["load_mw"] == 1800):
-        errors.append(f"2025-02-17 load_mw: {feb25.get('load_mw')!r}, expected 1800")
-    if "S26" not in (feb25.get("sources") or []):
-        errors.append("2025-02-17 must cite S26")
-    if "25-30 substations" not in str((events.get("2024-07-10") or {}).get("detail", "")):
-        errors.append("2024-07-10 detail must give 25-30 substations")
+    rows = records.get("grid_events") or []
+    dates = [e.get("date") for e in rows]
+    if dates != list(EVENTS):
+        return [f"grid event dates {dates!r}, expected {list(EVENTS)!r}"]
+    events = dict(zip(dates, rows))
+    errors = [f"{date} {key}: {events[date].get(key)!r}, expected {want!r}"
+              for date, pins in EVENTS.items() for key, want in pins.items()
+              if not _matches(events[date].get(key), want)]
+    errors += [f"{date} {field} must contain {phrase!r}" for date, field, phrase in EVENT_PHRASES
+               if phrase not in str(events[date].get(field, ""))]
     return errors
 
 
@@ -251,11 +273,32 @@ def _drop_pulse_row(records):
     records["pulse_requirements"]["rows"].pop()
 
 
-def _drop_column(column):
+def _drop_column(column, table="computed_checks"):
     def mutate(records):
-        for check in records["computed_checks"]:
-            check.pop(column, None)
+        for row in records[table]:
+            row.pop(column, None)
     return mutate
+
+
+def _set_shelf(cid, modules, module_kw):
+    """A wrong but self-consistent shelf: inputs and total agree with each other."""
+    def mutate(records):
+        check = _check(records, cid)
+        check["inputs"].update(active_modules=modules, module_kw=module_kw)
+        check["value"] = modules * module_kw
+    return mutate
+
+
+def _drop_event(date):
+    def mutate(records):
+        records["grid_events"].remove(_event(records, date))
+    return mutate
+
+
+def _duplicate_event_with_wrong_load(records):
+    wrong = copy.deepcopy(_event(records, "2024-07-10"))
+    wrong["load_mw"] = 0
+    records["grid_events"].append(wrong)
 
 
 MUTATIONS = {
@@ -284,6 +327,27 @@ MUTATIONS = {
     "psu_low_line_uses_full_rating": _set_input("orv3_shelf_n_plus_1_kw_le_195vac", "module_kw", 5.5),
     "sst_threshold_wrong": _set_value("sst_97pct_wins_below_rack_eff", 0.98),
     "dct_flat_85pct": _set_value("ohio_dct_floor_example_mw", 42.5),
+    # Round 3 repros: wrong inputs with a matching total, and the unchecked grid events.
+    "psu_six_low_line_5_5kw_33kw": _set_shelf("orv3_shelf_six_modules_kw_le_195vac", 6, 5.5),
+    "psu_n_plus_1_high_line_6_modules": _set_shelf("orv3_shelf_n_plus_1_kw_220_277vac", 6, 5.5),
+    "psu_six_high_line_4_5kw": _set_shelf("orv3_shelf_six_modules_kw_220_277vac", 6, 4.5),
+    "psu_n_plus_1_low_line_4_modules": _set_shelf("orv3_shelf_n_plus_1_kw_le_195vac", 4, 4.5),
+    "rack_eff_raised_consistently": lambda r: (
+        _set_input("pair_efficiency_lower_bound_50pct_load", "eff_rack", 0.99)(r),
+        _set_value("pair_efficiency_lower_bound_50pct_load", 0.97515)(r)),
+    "input_bool_for_one": _set_input("annual_saving_fixed_output_gwh", "p_out_gw", True),
+    "input_extra_key": _set_input("bbu_energy_kwh", "margin", 1),
+    "event_2024_load_zero": _set_event("2024-07-10", "load_mw", 0),
+    "event_2024_load_nan": _set_event("2024-07-10", "load_mw", float("nan")),
+    "event_west_texas_dropped": _drop_event("2022-12-07"),
+    "event_west_texas_low_end_only": _set_event("2022-12-07", "load_mw", 1500),
+    "event_unreported_given_number": _set_event("2022-2023", "load_mw", 0),
+    "event_ercot_threshold_changed": _set_event("2023-01 to 2025-09", "load_mw", ">10 each"),
+    "event_date_changed": _set_event("2022-12-07", "date", "2022-12-08"),
+    "event_duplicate_wrong_load": _duplicate_event_with_wrong_load,
+    "event_load_column_missing": _drop_column("load_mw", "grid_events"),
+    "event_source_dropped": _set_event("2024-07-10", "sources", ["S9"]),
+    "events_table_missing": lambda r: r.pop("grid_events"),
 }
 
 
@@ -310,10 +374,16 @@ def test_numpy_scalar_records_still_pass(note):
     for check in mutated["computed_checks"]:
         check["inputs"] = {k: to_numpy(v) for k, v in check["inputs"].items()}
         check["value"] = to_numpy(check["value"])
-    event = _event(mutated, "2026-07-22")
-    for key in JULY_2026_EVENT:
-        event[key] = to_numpy(event[key])
+    for event in mutated["grid_events"]:
+        event.update({k: to_numpy(v) for k, v in event.items()})
     assert record_errors(mutated) == []
+    # NumPy types must not hide a wrong but self-consistent pair either.
+    shelf = _check(mutated, "orv3_shelf_n_plus_1_kw_le_195vac")
+    shelf["inputs"]["active_modules"], shelf["value"] = np.int32(6), np.float64(27.0)
+    _event(mutated, "2024-07-10")["load_mw"] = np.int32(1700)
+    errors = record_errors(mutated)
+    assert any(e.startswith("orv3_shelf_n_plus_1_kw_le_195vac: inputs") for e in errors), errors
+    assert any(e.startswith("2024-07-10 load_mw") for e in errors), errors
 
 
 def test_note_states_corrected_figures(note):
