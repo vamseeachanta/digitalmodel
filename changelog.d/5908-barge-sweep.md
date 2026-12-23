@@ -1,0 +1,1 @@
+- Added a parametric barge structure estimator (indicative ABS Steel Barges 2021 scantlings, part count, lightship steel weight with band), box hydrostatics and GM, and an L = 40-70 m sweep with Capytaine roll RAOs (#5908).

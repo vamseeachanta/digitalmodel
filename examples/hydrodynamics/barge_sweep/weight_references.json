@@ -1,0 +1,18 @@
+{
+  "retrieved_on": "2026-12-23",
+  "note": "Public operator and agency data sheets. Draft is the summer or maximum draft on the sheet. Lightship as published, converted to metric tonnes where needed.",
+  "references": [
+    {"name": "Crowley HDB 400 x 120 x 25 ft deck barge", "type": "ocean deck barge", "length_m": 121.92, "beam_m": 36.5, "depth_m": 7.62, "draft_m": 5.97, "lightship_t": 4256.0,
+     "source": "https://www.crowley.com/wp-content/uploads/2020/11/CM_Solutions_HDBBarges_SpecSheet.pdf", "published": "Lightship 4,691 ST / 4,256 MT"},
+    {"name": "Crowley 400-L launch barge", "type": "launch barge (launch ways fitted)", "length_m": 121.92, "beam_m": 30.48, "depth_m": 7.62, "draft_m": 5.97, "lightship_t": 3505.4,
+     "source": "https://www.crowley.com/wp-content/uploads/2020/11/CM_Solutions_400LSeriesBarge_SpecSheet.pdf", "published": "Lightship displacement 3,864 ST / 3,505.36 MT"},
+    {"name": "Barcaza LM 3004", "type": "deck barge with ramp (length overall)", "length_m": 87.86, "beam_m": 24.4, "depth_m": 5.5, "draft_m": 4.3, "lightship_t": 1450.0,
+     "source": "https://www.gob.mx/cms/uploads/attachment/file/730399/Informaci_n_T_cnica_Barcaza_LM_3004.pdf", "published": "Lightship 1,450 MT"},
+    {"name": "1998 deck barge 192.9 x 60 x 14 ft", "type": "deck barge (sale listing, secondary source)", "length_m": 58.80, "beam_m": 18.29, "depth_m": 4.27, "draft_m": 3.47, "lightship_t": 563.9,
+     "source": "https://www.theyachtmarket.com/en/boat-for-sale/1873563/", "published": "Light ship weight 555 LT; max draft 11.4 ft (read from a search snippet, page not fetched)"}
+  ],
+  "excluded": [
+    {"name": "NMDC PLB-648", "reason": "pipelay and heavy-lift barge; 7,370 t lightship includes mission equipment", "source": "https://nmdc-group.com/assets/files/fleet/conventional%20flat%20bottom%20barges/PLB-648.pdf"},
+    {"name": "Issue #5908 cue (354 t at 40 m, 612 t at 70 m)", "reason": "beam and depth not published"}
+  ]
+}
