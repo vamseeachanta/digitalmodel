@@ -1,0 +1,130 @@
+schema_version: 1
+document: docs/research/ai-compute-infrastructure/aic-05-power-chain.md
+issue: 5855
+checked: '2026-12-22'
+notes: Source ids refer to aic-05-power-chain.sources.yaml. "computed" rows show their inputs. "assumed" values are placeholders awaiting a read source.
+grid_events:
+- date: '2022-12-07'
+  place: West Texas (ERCOT)
+  type: impulsive load loss
+  load_mw: 1500-1700
+  detail: delayed-clearing fault; about 400 facilities, many oil and gas
+  level: L5
+  sources: [S9]
+- date: 2022-2023
+  place: Northern Virginia, Dominion 115 kV
+  type: sustained oscillation
+  load_mw: not reported
+  detail: about 14.7 Hz oscillation traced to one data centre campus
+  level: L5
+  sources: [S9]
+- date: 2023-01 to 2025-09
+  place: ERCOT
+  type: repeated ride-through loss
+  load_mw: '>100 each'
+  detail: 26 events, crypto loads, 17 % to 95 % of pre-disturbance load lost
+  level: L5
+  sources: [S9]
+- date: '2024-07-10'
+  place: Virginia, Eastern Interconnection, 230 kV
+  type: impulsive load loss
+  load_mw: 1500
+  detail: 6 faults in 82 s, 42-66 ms each, 0.25-0.40 pu; 60.047 Hz peak; 1.07 pu peak voltage; about 1,260 MW stayed off for hours; 60 load points, 25 substations
+  level: L5
+  sources: [S4, S9]
+- date: '2025-02-17'
+  place: Dominion zone (PJM)
+  type: load transfer
+  load_mw: 1500
+  detail: similar transfer event reported by PJM
+  level: L5
+  sources: [S5]
+- date: '2026-07-22'
+  place: Northern Virginia, Dominion 230 kV
+  type: load transfer in two steps
+  load_mw: 3800
+  detail: 2,970 MW then 1,099 MW to on-site generation after a normally cleared fault; PJM load 99,984 to 96,205 MW; net estimate 3,869 MW in S9
+  level: L5
+  sources: [S5, S9]
+lead_times_and_prices:
+- item: power transformer
+  lead_time_weeks: 128
+  basis: Wood Mackenzie Q2 2025 average
+  price_change: +77 % since 2019
+  sources: [S15, S16]
+- item: generator step-up transformer
+  lead_time_weeks: 143-144
+  basis: Wood Mackenzie Q2 2025 average (143 in S15, 144 in S16)
+  price_change: +45 % since 2019
+  sources: [S15, S16]
+- item: switchgear
+  lead_time_weeks: 44
+  basis: Wood Mackenzie Q2 2025 average
+  price_change: +50 % (MV switchgear)
+  sources: [S15, S16]
+- item: distribution transformer
+  lead_time_weeks: '>=78 (18 months or more)'
+  basis: industry statement, 2024
+  price_change: up to +95 % for some classes since 2019
+  sources: [S17, S16]
+- item: circuit breaker
+  lead_time_weeks: not found
+  basis: none
+  price_change: +47 % since 2021
+  sources: [S16]
+- item: solid-oxide fuel cell (on-site generation)
+  lead_time_weeks: 26-39 (six to nine months, vendor claim)
+  basis: Bloom statement in AEP deal coverage
+  price_change: not found
+  sources: [S19]
+stage_efficiency:
+- stage: MV/LV distribution transformer
+  value: 0.985
+  status: assumed
+  note: placeholder; 10 CFR 431.196 table values not read in this pass
+  sources: [S18]
+- stage: double-conversion UPS
+  value: 0.96
+  status: assumed
+  note: placeholder typical value; independent test needed
+  sources: []
+- stage: UPS high-efficiency mode (eConversion)
+  value: up to 0.99
+  status: vendor claim
+  note: typical +2 %, up to +3.8 % over double conversion
+  sources: [S21]
+- stage: ORv3 HPR 50 V PSU (AC to 50 VDC)
+  value: 0.965 (30-100 % load, 277 VAC); 0.975 peak
+  status: datasheet
+  sources: [S12]
+- stage: Mt. Diablo power rack (AC to +/-400 VDC), 480 VAC
+  value: '>0.95 at 20 %, >0.98 at 50 %, >0.97 at 100 % load'
+  status: specification requirement
+  sources: [S10]
+- stage: Mt. Diablo power rack, 415 or 400 VAC
+  value: '>0.95 at 20 %, >0.97 at 50 %, >0.965 at 100 % load'
+  status: specification requirement
+  sources: [S10]
+- stage: legacy AC chain end to end
+  value: '<0.90'
+  status: vendor characterisation
+  sources: [S3]
+- stage: 800 VDC chain improvement
+  value: up to +5 % end to end
+  status: vendor claim
+  sources: [S1]
+- stage: worked chain, AC + double conversion + PSU
+  value: 0.913
+  status: computed
+  note: 0.985 x 0.96 x 0.965
+  sources: [S12]
+- stage: worked chain, AC + eConversion + PSU
+  value: 0.941
+  status: computed
+  note: 0.985 x 0.99 x 0.965
+  sources: [S12, S21]
+- stage: worked chain, transformer + Mt. Diablo power rack at 50 % load
+  value: 0.965
+  status: computed
+  note: 0.985 x 0.98
+  sources: [S10]

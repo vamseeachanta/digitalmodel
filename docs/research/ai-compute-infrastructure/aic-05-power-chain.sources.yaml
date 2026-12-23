@@ -1,0 +1,103 @@
+schema_version: 1
+document: docs/research/ai-compute-infrastructure/aic-05-power-chain.md
+issue: 5855
+source_of_entries: AIC-05 public web research (WebSearch and page reads)
+checked: '2026-12-22'
+companion_file: aic-05-power-chain.records.yaml
+sources:
+- id: S1
+  citation: 'NVIDIA 800 VDC Architecture Will Power the Next Generation of AI Factories. NVIDIA Technical Blog, 20 May 2025 (vendor).'
+  url: https://developer.nvidia.com/blog/nvidia-800-v-hvdc-architecture-will-power-the-next-generation-of-ai-factories/
+  status: read
+- id: S2
+  citation: 'Why Scaling AI Compute Performance Requires a New Power Architecture. NVIDIA Blog, 11 Aug 2026 (vendor).'
+  url: https://blogs.nvidia.com/blog/800-vdc-power-architecture/
+  status: read
+- id: S3
+  citation: 'Building the 800 VDC Ecosystem for Efficient, Scalable AI Factories. NVIDIA Technical Blog, 13 Oct 2025 (vendor).'
+  url: https://developer.nvidia.com/blog/building-the-800-vdc-ecosystem-for-efficient-scalable-ai-factories
+  status: read
+- id: S4
+  citation: 'Incident Review: Considering Simultaneous Voltage-Sensitive Load Reductions. NERC, January 2025.'
+  url: https://nerc.com/pa/rrm/ea/Documents/Incident_Review_Large_Load_Loss.pdf
+  status: read
+- id: S5
+  citation: 'PJM, Dominion Review Large Load Transfer Event. PJM Inside Lines, 11 Aug 2026.'
+  url: https://insidelines.pjm.com/pjm-dominion-review-large-load-transfer-event/
+  status: read
+- id: S6
+  citation: 'Level 2 Industry Recommendation: Large Load Interconnection, Study, Commissioning, and Operations. NERC, 9 Sep 2025.'
+  url: https://www.nerc.com/pa/rrm/bpsa/Alerts%20DL/NERC%20Alert%20Level%202%20%20Large%20Loads.pdf
+  status: read
+- id: S7
+  citation: 'Choukse E., Warrier B., et al. Power Stabilization for AI Training Datacenters. arXiv:2508.14318v2, Aug 2025 (Microsoft, OpenAI, NVIDIA).'
+  url: https://arxiv.org/html/2508.14318
+  status: read
+- id: S8
+  citation: 'Power stabilization for AI training datacenters. Microsoft Azure Compute Blog, 13 Oct 2025.'
+  url: https://techcommunity.microsoft.com/blog/azurecompute/power-stabilization-for-ai-training-datacenters/4460937
+  status: read
+- id: S9
+  citation: 'Mughees M., Li Y., Chen Y., Li Y. R. AI Data Centers Meet Electrical Grids: A Review of Power Challenges and Coordinated Solutions. arXiv:2610.09060, Oct 2026.'
+  url: https://arxiv.org/pdf/2610.09060
+  status: read
+- id: S10
+  citation: 'Mt. Diablo Disaggregated Power Rack Specification 1.0.0, base specification effective 8 Oct 2026. Open Compute Project (authors Microsoft, Meta, Google).'
+  url: https://www.opencompute.org/wp-content/uploads/2026/10/OCP-Specification-Mt.-Diablo-Disaggregated-Power-Rack-Specification-v1.0.0.pdf
+  status: read
+- id: S11
+  citation: 'Mt Diablo - Disaggregated Power Fueling the Next Wave of AI Platforms. Microsoft Azure Infrastructure Blog, Oct 2024 (vendor).'
+  url: https://techcommunity.microsoft.com/t5/azure-infrastructure-blog/mt-diablo-disaggregated-power-fueling-the-next-wave-of-ai/ba-p/4268799
+  status: read
+- id: S12
+  citation: 'Open Rack V3 5.5 kW 50 V HPR PSU datasheet. Advanced Energy, 2026 (vendor datasheet).'
+  url: https://www.advancedenergy.com/getmedia/a0b372ed-7676-4d99-ae69-810fe673007f/eng-orv3-hpr-psu-datasheet.pdf
+  status: read
+- id: S13
+  citation: 'How New GB300 NVL72 Features Provide Steady Power for AI. NVIDIA Technical Blog, 28 Jul 2025 (vendor).'
+  url: https://developer.nvidia.com/blog/how-new-gb300-nvl72-features-provide-steady-power-for-ai/
+  status: read
+- id: S14
+  citation: 'Amperesand case study: SiC-based solid-state transformers. Wolfspeed Knowledge Center, 21 May 2026 (vendor).'
+  url: https://www.wolfspeed.com/knowledge-center/article/amperesand-case-study/
+  status: read
+- id: S15
+  citation: 'Mind the gap: tackling supply-chain challenges in the electric T&D sector. Wood Mackenzie opinion, 15 Oct 2025.'
+  url: https://www.woodmac.com/es/news/opinion/mind-the-gap-tackling-supply-chain-challenges-in-the-electric-td-sector
+  status: read
+- id: S16
+  citation: 'Transformers in 2026: Shortage, Scramble, or Self-Inflicted Crisis? POWER magazine, 2 Jan 2026.'
+  url: https://powermag.com/transformers-in-2026-shortage-scramble-or-self-inflicted-crisis/
+  status: read
+- id: S17
+  citation: 'DOE final distribution transformer rule adds 2 years for compliance. Utility Dive, 4 Apr 2024.'
+  url: https://www.utilitydive.com/news/doe-finalizes-distribution-transformer-rule/712229
+  status: read
+- id: S18
+  citation: 'Distribution Transformers (standards and test procedures page). US Department of Energy, updated 23 Jul 2026.'
+  url: https://www.energy.gov/cmei/buildings/distribution-transformers
+  status: read
+- id: S19
+  citation: 'AEP, Bloom Energy 1-GW fuel cell deal to power data centers would set new record. Utility Dive, 18 Nov 2024.'
+  url: https://www.utilitydive.com/news/aep-bloom-energy-fuel-cell-data-center/733150/
+  status: read
+- id: S20
+  citation: 'xAI has quietly built a massive battery at its Memphis data center hub. Canary Media, 11 Sep 2026.'
+  url: https://www.canarymedia.com/articles/batteries/xai-massive-battery-memphis-data-center
+  status: read
+- id: S21
+  citation: 'eConversion: high-efficiency UPS mode (product page). Schneider Electric, undated (vendor).'
+  url: https://www.se.com/ww/en/work/products/product-launch/econversion-high-efficiency-ups-mode
+  status: read
+- id: S22
+  citation: '89(R) SB 6, committee report (substituted) bill analysis. Texas Legislature, 2025.'
+  url: https://capitol.texas.gov/tlodocs/89R/analysis/html/SB00006H.htm
+  status: read
+- id: S23
+  citation: 'Regulator Approves AEP Ohio''s Landmark Data Center Tariff. POWER magazine, 10 Jul 2025.'
+  url: https://www.powermag.com/regulator-approves-aep-ohios-landmark-data-center-tariff/
+  status: read
+- id: S24
+  citation: 'Eaton launches NeoCore medium voltage solid state transformer system. DatacenterDynamics (page refused automated reading; known from search listing only).'
+  url: https://www.datacenterdynamics.com/en/news/eaton-launches-neocore-medium-voltage-solid-state-transformer-system/
+  status: located_not_read
