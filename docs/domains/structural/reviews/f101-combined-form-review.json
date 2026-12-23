@@ -7,7 +7,7 @@
     "implementation": "src/digitalmodel/structural/analysis/wall_thickness_codes/dnv_st_f101.py",
     "symbol": "DnvStF101Strategy._check_combined_loading",
     "reviewed_revision": "3a5ea5e79f1197335d032c6d6b17cb8751d9911f",
-    "sha256": "0daf38f97b7e15c85a97c4467683a77cf02cded09fc41d5a0da7073d70635a19",
+    "sha256": "eb3a2a3a54ef3a7cd4a9c74bd4f2fe41c55643a712869b631b8cd877b179f84b",
     "expression": "sqrt(m**2 + n**2 + q**2)",
     "terms": {
       "m": "gamma_sc * gamma_m * abs(bending_moment) / M_p",
