@@ -10,6 +10,7 @@ import json
 import time
 import sys
 import os
+import tempfile
 from pathlib import Path
 from typing import Optional, Dict, Any
 
@@ -31,6 +32,12 @@ import websockets
 LIVE_HOST_ENV = "ORCAWAVE_MCP_HOST"
 MCP_PORT_ENV = "ORCAWAVE_MCP_PORT"
 WS_PORT_ENV = "ORCAWAVE_WS_PORT"
+#: test_08 subscribes to this monitoring session on the live server and needs
+#: its session state back; the server answers only for a session it has.
+WS_SESSION_ENV = "ORCAWAVE_WS_SESSION"
+DEFAULT_WS_SESSION = "test_session"
+#: Total time test_08 waits for the session state.
+WS_STATE_TIMEOUT_S = 6
 #: Ports written into in-memory configs only; nothing listens on them.
 CONFIG_MCP_PORT = 3100
 CONFIG_WS_PORT = 8765
@@ -42,12 +49,30 @@ def _env_port(name: str) -> Optional[int]:
     return int(value) if value else None
 
 
-class TestEndToEnd(unittest.TestCase):
+class _IsolatedCwd(unittest.TestCase):
+    """Run each test in its own empty working directory.
+
+    ProgressTracker reads and writes ``orcawave_progress_history.json`` in the
+    working directory, and IntegratedOrcaWaveMCP builds one. A tracker whose
+    history read fails saves empty history over the file, so a test run in a
+    checkout would overwrite local progress history (#5816 review).
+    """
+
+    def setUp(self):
+        super().setUp()
+        workdir = tempfile.TemporaryDirectory(prefix="orcawave-test-")
+        self.addCleanup(workdir.cleanup)
+        self.addCleanup(os.chdir, os.getcwd())
+        os.chdir(workdir.name)
+
+
+class TestEndToEnd(_IsolatedCwd):
     """End-to-end integration tests"""
 
     live_host = "localhost"
     mcp_port: Optional[int] = None
     ws_port: Optional[int] = None
+    ws_session = DEFAULT_WS_SESSION
 
     @classmethod
     def setUpClass(cls):
@@ -55,6 +80,7 @@ class TestEndToEnd(unittest.TestCase):
         cls.live_host = os.environ.get(LIVE_HOST_ENV, "localhost")
         cls.mcp_port = _env_port(MCP_PORT_ENV)
         cls.ws_port = _env_port(WS_PORT_ENV)
+        cls.ws_session = os.environ.get(WS_SESSION_ENV, DEFAULT_WS_SESSION)
 
     def _require_live(self, port: Optional[int], env: str) -> int:
         if port is None:
@@ -109,7 +135,9 @@ class TestEndToEnd(unittest.TestCase):
                     return await resp.json()
 
         data = asyncio.run(test_api())
-        self.assertIn("server", data)
+        # The integrated server identifies itself (IntegratedOrcaWaveMCP.get_status).
+        self.assertIsInstance(data, dict)
+        self.assertEqual(data.get("server"), "integrated")
 
     def test_04_analysis_workflow(self):
         """Test complete analysis workflow"""
@@ -131,7 +159,12 @@ class TestEndToEnd(unittest.TestCase):
                     return await resp.json()
 
         data = asyncio.run(run_analysis())
-        self.assertIsNotNone(data.get("analysis_id"))
+        self.assertIsInstance(data, dict)
+        analysis_id = data.get("analysis_id")
+        self.assertIsInstance(analysis_id, str)
+        self.assertTrue(analysis_id.strip(), "empty analysis_id")
+        self.assertNotEqual(data.get("status"), "failed", data)
+        self.assertFalse(data.get("errors"), data)
     
     def test_05_progress_tracking(self):
         """Test progress tracking functionality"""
@@ -214,28 +247,40 @@ class TestEndToEnd(unittest.TestCase):
         """Test WebSocket monitoring capabilities"""
         port = self._require_live(self.ws_port, WS_PORT_ENV)
 
+        session_id = self.ws_session
+
+        async def next_session_state(ws):
+            # Other frames may come first; each must be a JSON object. The
+            # monitor answers a subscribe with a "session_state" message for
+            # that session (WebSocketMonitor.send_session_state).
+            while True:
+                message = json.loads(await ws.recv())
+                self.assertIsInstance(message, dict)
+                if message.get("type") == "session_state":
+                    return message
+
         async def monitor_test():
-            messages_received = []
             uri = f"ws://{self.live_host}:{port}/ws/monitor_test"
             async with websockets.connect(uri, open_timeout=5) as ws:
                 await ws.send(json.dumps({
                     "command": "subscribe",
-                    "session_id": "test_session"
+                    "session_id": session_id
                 }))
-                for _ in range(3):
-                    try:
-                        msg = await asyncio.wait_for(ws.recv(), timeout=2)
-                    except asyncio.TimeoutError:
-                        break
-                    # A reply that is not a JSON object fails the test.
-                    messages_received.append(json.loads(msg))
-            return messages_received
+                try:
+                    return await asyncio.wait_for(
+                        next_session_state(ws), timeout=WS_STATE_TIMEOUT_S
+                    )
+                except asyncio.TimeoutError:
+                    self.fail(
+                        f"no session_state for {session_id!r} within "
+                        f"{WS_STATE_TIMEOUT_S} s (set {WS_SESSION_ENV} to a "
+                        "session the live server is monitoring)"
+                    )
 
-        messages = asyncio.run(monitor_test())
-        for message in messages:
-            self.assertIsInstance(message, dict)
-        if not messages:
-            self.skipTest("the live server sent no monitoring message within 6 s")
+        state = asyncio.run(monitor_test())
+        session = state.get("session")
+        self.assertIsInstance(session, dict)
+        self.assertEqual(session.get("id"), session_id)
     
     def test_09_error_handling(self):
         """Test error handling and recovery"""
@@ -290,7 +335,7 @@ class TestEndToEnd(unittest.TestCase):
         self.assertGreater(rate, 10)  # Should handle > 10/sec
 
 
-class TestSystemIntegration(unittest.TestCase):
+class TestSystemIntegration(_IsolatedCwd):
     """System-level integration tests"""
     
     def test_integrated_server_imports(self):

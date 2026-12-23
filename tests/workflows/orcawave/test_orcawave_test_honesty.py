@@ -8,6 +8,16 @@ Each check below failed against the first version of #5816:
    turned a malformed reply from a connected service into a skip;
 3. startup wrote ``test_config.yml`` beside the tests and class teardown
    deleted any file of that name.
+
+Sections 4 to 7 failed against the second version (#5816 review, round 2):
+
+4. progress-tracker tests saved empty history over
+   ``orcawave_progress_history.json`` in the working directory;
+5. the analysis-workflow test passed when the analysis failed;
+6. the live tests passed on a status without the server's identity, an
+   empty or failed analysis start, and subscribe replies with no session
+   state;
+7. the tools test passed for a server with no tools.
 """
 
 from __future__ import annotations
@@ -17,9 +27,10 @@ import inspect
 import json
 import threading
 import unittest
+from contextlib import contextmanager
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from unittest.mock import MagicMock, patch
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
@@ -123,14 +134,23 @@ class _Reply(BaseHTTPRequestHandler):
         pass
 
 
-@pytest.fixture
-def http_server():
-    server = ThreadingHTTPServer(("127.0.0.1", 0), _Reply)
+@contextmanager
+def _serve_http(body: bytes = b"{}"):
+    handler = type("_BodyReply", (_Reply,), {"body": body})
+    server = ThreadingHTTPServer(("127.0.0.1", 0), handler)
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
-    yield server.server_address[1]
-    server.shutdown()
-    server.server_close()
+    try:
+        yield server.server_address[1]
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
+@pytest.fixture
+def http_server():
+    with _serve_http() as port:
+        yield port
 
 
 @pytest.mark.parametrize("method", ["test_03_api_endpoints", "test_04_analysis_workflow"])
@@ -188,3 +208,109 @@ def test_class_teardown_deletes_no_file(end_to_end):
             patch.object(cls, "test_dir", test_dir, create=True):
         cls.tearDownClass()
     assert not (test_dir / "test_config.yml").unlink.called
+
+
+# -- 4. no test overwrites progress history ------------------------------------
+
+@pytest.mark.parametrize("name", ["test_integration", "test_end_to_end"])
+def test_suite_leaves_the_working_directory_alone(name, tmp_path, monkeypatch):
+    # A history file that does not parse: a tracker run here before the fix
+    # fell back to empty history and saved it over this file.
+    if name == "test_end_to_end":
+        pytest.importorskip("aiohttp")
+        pytest.importorskip("websockets")
+    for env in ("ORCAWAVE_MCP_PORT", "ORCAWAVE_WS_PORT"):
+        monkeypatch.delenv(env, raising=False)
+    history = tmp_path / "orcawave_progress_history.json"
+    history.write_text("SENTINEL")
+    monkeypatch.chdir(tmp_path)
+
+    module = _load(name)
+    suite = unittest.defaultTestLoader.loadTestsFromModule(module)
+    result = unittest.TestResult()
+    suite.run(result)
+
+    assert result.wasSuccessful(), result.failures + result.errors
+    assert history.read_text() == "SENTINEL"
+    assert sorted(p.name for p in tmp_path.iterdir()) == [history.name]
+
+
+# -- 5. a failed analysis fails the workflow test ------------------------------
+
+def test_failed_stage_fails_the_analysis_workflow_test():
+    # The reviewer's mutation: the first stage raises, the analysis reports
+    # status "failed" with the error, and the test must not pass.
+    module = _load("test_integration")
+    broken = AsyncMock(side_effect=RuntimeError("stage broke"))
+    with patch(f"{SERVER}.IntegratedOrcaWaveMCP._execute_stage", broken):
+        result = _run(module.TestOrcaWaveMCPIntegration("test_analysis_workflow"))
+    assert broken.await_count == 1
+    assert len(result.failures) == 1 and "completed" in result.failures[0][1]
+
+
+# -- 6. malformed live replies fail; well-formed ones pass ---------------------
+
+@pytest.mark.parametrize("method, body, passes", [
+    ("test_03_api_endpoints", b'["server"]', False),
+    ("test_03_api_endpoints", b'{"server": "other"}', False),
+    ("test_03_api_endpoints", b'{"server": "integrated", "com_api": false}', True),
+    ("test_04_analysis_workflow", b'{"analysis_id": "", "status": "failed"}', False),
+    ("test_04_analysis_workflow", b'{"analysis_id": "a1", "status": "failed"}', False),
+    ("test_04_analysis_workflow", b'{"analysis_id": "a1", "errors": ["broke"]}', False),
+    ("test_04_analysis_workflow", b'{"analysis_id": 7}', False),
+    ("test_04_analysis_workflow", b'{"analysis_id": "a1", "status": "running"}', True),
+])
+def test_live_http_reply_is_checked(end_to_end, method, body, passes):
+    with _serve_http(body) as port:
+        case = end_to_end.TestEndToEnd(method)
+        case.live_host, case.mcp_port = "127.0.0.1", port
+        result = _run(case)
+    assert not result.skipped and not result.errors
+    assert result.wasSuccessful() is passes
+
+
+def _state(session_id):
+    return json.dumps({"type": "session_state",
+                       "session": {"id": session_id, "status": "running"}})
+
+
+@pytest.mark.parametrize("frames, passes", [
+    (["{}", "{}", "{}"], False),
+    ([_state("other_session")], False),
+    (['{"type": "progress"}', _state("test_session")], True),
+])
+def test_live_subscribe_needs_the_session_state(end_to_end, monkeypatch, frames, passes):
+    from websockets.sync.server import serve
+
+    monkeypatch.setattr(end_to_end, "WS_STATE_TIMEOUT_S", 1, raising=False)
+
+    def handler(ws):
+        request = json.loads(ws.recv())
+        assert request == {"command": "subscribe", "session_id": "test_session"}
+        for frame in frames:
+            ws.send(frame)
+        try:
+            ws.recv(timeout=3)
+        except Exception:
+            pass
+
+    with serve(handler, "127.0.0.1", 0) as server:
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        case = end_to_end.TestEndToEnd("test_08_websocket_monitoring")
+        case.live_host, case.ws_port = "127.0.0.1", server.socket.getsockname()[1]
+        case.ws_session = "test_session"
+        result = _run(case)
+        server.shutdown()
+    assert not result.skipped and not result.errors
+    assert result.wasSuccessful() is passes
+
+
+# -- 7. the tools test checks the registrations --------------------------------
+
+def test_tools_test_fails_for_a_server_without_tools():
+    pytest.importorskip("fastmcp")
+    module = _load("test_integration")
+    with patch(f"{SERVER}.create_mcp_server", lambda *a, **k: object()):
+        result = _run(module.TestMCPServerEndpoints("test_mcp_tools_defined"))
+    assert not result.wasSuccessful() and not result.skipped

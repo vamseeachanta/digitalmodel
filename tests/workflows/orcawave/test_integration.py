@@ -7,6 +7,8 @@ Tests all components working together
 import unittest
 import asyncio
 import json
+import os
+import tempfile
 import time
 from pathlib import Path
 from unittest.mock import Mock, MagicMock, patch
@@ -19,12 +21,39 @@ from digitalmodel.workflows.mcp_server.orcawave.core.integrated_server import In
 from digitalmodel.workflows.mcp_server.orcawave.core.progress_tracker import ProgressTracker, AnalysisStage
 from digitalmodel.workflows.mcp_server.orcawave.core.hybrid_coordinator import HybridCoordinator, ControlMode
 
+#: The five tools create_mcp_server registers (core/integrated_server.py).
+EXPECTED_MCP_TOOLS = {
+    "connect_orcawave",
+    "run_integrated_analysis",
+    "capture_screenshot",
+    "analyze_current_view",
+    "get_server_status",
+}
 
-class TestOrcaWaveMCPIntegration(unittest.TestCase):
+
+class _IsolatedCwd(unittest.TestCase):
+    """Run each test in its own empty working directory.
+
+    ProgressTracker reads and writes ``orcawave_progress_history.json`` in the
+    working directory, and IntegratedOrcaWaveMCP builds one. A tracker whose
+    history read fails saves empty history over the file, so a test run in a
+    checkout would overwrite local progress history (#5816 review).
+    """
+
+    def setUp(self):
+        super().setUp()
+        workdir = tempfile.TemporaryDirectory(prefix="orcawave-test-")
+        self.addCleanup(workdir.cleanup)
+        self.addCleanup(os.chdir, os.getcwd())
+        os.chdir(workdir.name)
+
+
+class TestOrcaWaveMCPIntegration(_IsolatedCwd):
     """Test integrated OrcaWave MCP server"""
     
     def setUp(self):
         """Set up test fixtures"""
+        super().setUp()
         self.server = None
         self.loop = asyncio.new_event_loop()
         asyncio.set_event_loop(self.loop)
@@ -158,13 +187,16 @@ class TestOrcaWaveMCPIntegration(unittest.TestCase):
         server.api.connect.return_value = True
         server.is_connected = True
         
-        # Mock coordinator
+        # Mock coordinator: each stage returns its own result, so the
+        # export stage's result can be told apart in results["data"].
         server.coordinator = Mock()
-        mock_result = Mock()
-        mock_result.success = True
-        mock_result.com_result = {"status": "success"}
-        
-        async def mock_execute(*args, **kwargs):
+        stages_run = []
+
+        async def mock_execute(stage_name, *args, **kwargs):
+            stages_run.append(stage_name)
+            mock_result = Mock()
+            mock_result.success = True
+            mock_result.com_result = {"stage": stage_name}
             return mock_result
         
         server.coordinator.execute_operation = mock_execute
@@ -178,10 +210,16 @@ class TestOrcaWaveMCPIntegration(unittest.TestCase):
             control_mode="com_only"
         )
         
-        # Check results
-        self.assertIn('analysis_id', results)
-        self.assertIn('vessel', results)
+        # Check results: the ID and vessel are set before any stage runs, so
+        # a failed analysis carries them too (#5816 review).
+        self.assertEqual(results['status'], 'completed', results.get('errors'))
+        self.assertEqual(results['errors'], [])
         self.assertEqual(results['vessel'], "Test Vessel")
+        self.assertTrue(results['analysis_id'])
+        self.assertEqual(
+            results['data'], {"stage": AnalysisStage.EXPORT.display_name}
+        )
+        self.assertEqual(stages_run[-1], AnalysisStage.EXPORT.display_name)
     
     def test_websocket_monitor_creation(self):
         """Test WebSocket monitor can be created"""
@@ -218,7 +256,7 @@ class TestOrcaWaveMCPIntegration(unittest.TestCase):
         self.assertEqual(server.config['websocket_port'], 8765)
 
 
-class TestProgressEstimation(unittest.TestCase):
+class TestProgressEstimation(_IsolatedCwd):
     """Test progress estimation and learning"""
     
     def test_time_estimation(self):
@@ -262,7 +300,7 @@ class TestProgressEstimation(unittest.TestCase):
         self.assertLessEqual(current.overall_progress, 100)
 
 
-class TestMCPServerEndpoints(unittest.TestCase):
+class TestMCPServerEndpoints(_IsolatedCwd):
     """Test MCP server endpoints (if FastMCP available)"""
     
     @unittest.skipUnless('fastmcp' in sys.modules, "FastMCP not installed")
@@ -279,10 +317,20 @@ class TestMCPServerEndpoints(unittest.TestCase):
         from digitalmodel.workflows.mcp_server.orcawave.core.integrated_server import create_mcp_server
         
         server = create_mcp_server()
-        
-        # Check tools are registered
-        # This would need actual FastMCP introspection
-        self.assertIsNotNone(server)
+        self.assertEqual(_registered_tool_names(server), EXPECTED_MCP_TOOLS)
+
+
+def _registered_tool_names(server):
+    """Names of the tools registered on a FastMCP server.
+
+    FastMCP 2 has ``get_tools()`` (a dict keyed by name); FastMCP 3 has
+    ``list_tools()`` (a list of tools). An object with neither fails.
+    """
+    if hasattr(server, "get_tools"):
+        return set(run_async_test(server.get_tools()))
+    if hasattr(server, "list_tools"):
+        return {tool.name for tool in run_async_test(server.list_tools())}
+    raise AssertionError(f"{server!r} is not a FastMCP server: it lists no tools")
 
 
 def run_async_test(coro):
