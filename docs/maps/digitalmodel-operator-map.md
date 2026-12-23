@@ -13,10 +13,10 @@ of duplicating its detailed issue history.
 
 ## OrcaFlex execution and model qualification
 
-Follow the [ecosystem methodology and execution runbook](https://github.com/vamseeachanta/workspace-hub/blob/chore/orcaflex-execution-plan/docs/solver/orcaflex-execution-runbook.html)
-and the [qualified model-family strategy](https://github.com/vamseeachanta/workspace-hub/blob/chore/orcaflex-execution-plan/docs/reports/2026-09-09-orcaflex-fea-strategy.html).
-These links intentionally target the reviewed documentation branch while its PR is
-draft; switch them to the merged revision when it lands. The runbook distinguishes
+The ecosystem methodology and execution runbook (`orcaflex-execution-runbook.html`)
+and the qualified model-family strategy (`2026-09-09-orcaflex-fea-strategy.html`)
+were kept in workspace-hub, which is no longer public; they are named here as
+references without a link. The runbook distinguishes
 implemented capability from planned deployment controls.
 
 The first repair is tracked by [the batch reliability plan](../plans/2026-09-09-issue-2051-batch-reliability.md)
@@ -24,7 +24,7 @@ for [#1564](https://github.com/vamseeachanta/digitalmodel/issues/1564) and
 [#2051](https://github.com/vamseeachanta/digitalmodel/issues/2051). Keep schema validity,
 native load/run proof, numerical qualification and engineering approval separate.
 Resolve issues using their full repository-qualified URL; solver code remains here,
-licensed execution transport outside this repo, and cross-repository deployment in workspace-hub.
+licensed execution transport outside this repo, and cross-repository deployment in the fleet operations repository.
 
 ### Generic turret-moored FPSO readiness
 

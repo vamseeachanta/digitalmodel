@@ -91,8 +91,13 @@ f 1 2 3
         assert result["successful"] == 4
         assert result["failed"] == 1
 
-    def test_convert_directory(self, processor, temp_dir):
-        """Test directory conversion functionality."""
+    def test_convert_directory(self, processor, temp_dir, mock_subprocess):
+        """Test directory conversion functionality.
+
+        The Blender calls are simulated (``mock_subprocess``): only the file
+        count is asserted, and the real import and export are covered by the
+        ``requires_blender`` tests. A real Blender start took 3 to 7 s per call.
+        """
         # Create input directory with OBJ files
         input_dir = temp_dir / "input"
         input_dir.mkdir()
@@ -119,7 +124,7 @@ f 1 2 3
         assert result["total_files"] == 3
         # Success depends on Blender, but should not crash
 
-    def test_convert_directory_recursive(self, processor, temp_dir):
+    def test_convert_directory_recursive(self, processor, temp_dir, mock_subprocess):
         """Test recursive directory conversion."""
         # Create nested directory structure
         input_dir = temp_dir / "input"
@@ -153,7 +158,7 @@ f 1 2 3
         assert processor_small.max_workers == 1
         assert processor_large.max_workers == 4
 
-    def test_apply_operation_to_directory(self, processor, temp_dir):
+    def test_apply_operation_to_directory(self, processor, temp_dir, mock_subprocess):
         """Test applying custom operation to directory."""
         # Create blend files (actually just test files)
         blend_files = []

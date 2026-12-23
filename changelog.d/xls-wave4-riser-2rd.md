@@ -1,0 +1,1 @@
+- Add API RP 2RD von Mises pipe stress terms and API STD 2RD collapse, yield tension and moment terms (digitalmodel.riser.api_2rd_pipe_checks).
