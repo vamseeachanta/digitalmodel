@@ -1,0 +1,155 @@
+# Collapse of an out-of-round pipe as a lookup table (pilot P14)
+
+**Answer.** The table holds 198,000 cells (D/t 5 to 100, initial ovality 0 to 0.05, SMYS 245 to
+555 MPa, fabrication factor 0.85 to 1.00, with the three safety classes and two API routes as
+columns of each cell). Of the 47 invariants, two break, in 158,400 cells, and both have one
+cause:
+
+* **#6383.** `dnv_external_collapse_check` has no fabrication-factor input and takes
+  alpha_fab = 1.0. In every cell with alpha_fab < 1, its p_c is above the characteristic p_c at the
+  cell's alpha_fab, by up to 1.1764 times (D/t 5, f0 0, SMYS 245 MPa, alpha_fab 0.85; plastic
+  regime). At 1,000 m and normal safety class, 1,877 cells pass the check but would fail with the
+  cell's alpha_fab. At zero ovality the same cause breaks "design check p_c equals #6009 p_c" in
+  the 3,520 cells with alpha_fab < 1; with alpha_fab = 1 the check equals #6009 to 3.2e-14.
+
+Nothing else breaks:
+
+* more ovality never raises the collapse pressure, in any of the eight capacity columns;
+* a thicker wall (lower D/t) never lowers it, and a higher SMYS or alpha_fab never lowers it;
+* at zero ovality the characteristic p_c equals min(p_el, p_p) of the round-pipe table #6009 to
+  2.2e-16. With f0 floored at 0.005, it equals #6009's p_c in every cell to 5.6e-14;
+* p_c stays below p_el, p_p and the round-pipe value. The safety classes and API routes are in
+  order.
+
+The input probes found one more fault, #6384: `dnv_collapse_pressure` and
+`dnv_external_collapse_check` accept booleans (`f_0=True` is read as 100 % ovality) and a
+Poisson's ratio of 0.5 or more. NaN and infinite values are refused. NumPy integer types give the
+same cells as Python floats.
+
+The Deckhand `ovality_collapse` tool (website commit c6f946f9) matches the module bit for bit in
+all 50 like-for-like cases. In those cases `smys_mpa` is entered as 0.96 SMYS alpha_fab, the
+module's f_y alpha_fab. Entering SMYS itself gives up to 1.2248 times the module's p_c in the 50
+other cases. The tool applies no alpha_U (aceengineer-website #510, already open) and, as it
+states, no fabrication factor.
+
+Five cells were checked by hand (Table 3). An independent cubic solver (`numpy.roots`) agrees with
+the table to 9e-16 relative.
+
+The module code is unchanged.
+
+## What this adds
+
+* `src/digitalmodel/lookup/ovality_collapse.py`: the table, its cell and its invariants. Each cell
+  calls the repository code and repeats no formula. The sweep tool from #5801 (`sweep`, `lookup`,
+  `spread`, `check`, `save`) is used unchanged.
+* `scripts/lookup/build_ovality_collapse_table.py`: builds the table and writes `summary.json` to
+  this folder. The table (CSV 98.8 MB, Parquet 16.2 MB, meta JSON) and the full violation list go
+  to `reports/lookup/ovality_collapse/`, which git ignores. It builds in about 48 s.
+* `scripts/lookup/capture_ovality_collapse_deckhand.py` and
+  `tests/lookup/data/ovality_collapse_deckhand_cells.json`: 100 Deckhand answers, captured from
+  `mcp-server/local.js` at the website commit that the public service reported. One case was also
+  called live, and the answer was identical.
+* `tests/lookup/test_ovality_collapse_lookup.py`: small grids (under 1 s), the hand cells, the
+  zero-ovality comparison, the input probes and the tool check. The tests ask that every break
+  has a known cause, so they stay green after #6383 and #6384 are fixed.
+
+## What each cell calls
+
+| Column group | Function | Notes |
+|---|---|---|
+| `p_c_mpa`, `p_c_round_mpa`, `p_c_floor_mpa`, `knockdown` | `subsea.pipeline.pipeline_pressure_dnv.dnv_collapse_pressure` | characteristic p_c at f0 as given, at f0 = 0, and at max(f0, 0.005); `knockdown` = p_c / p_c(f0 = 0). f_y = 0.96 SMYS, alpha_fab from the axis |
+| `p_c_check_mpa`, `f_0_used`, `p_allow_<class>_mpa`, `util_<class>`, `pass_<class>` | `dnv_external_collapse_check`, once per class (low, normal, high) | floors f0 at 0.005; p_allowable = p_c / (1.15 gamma_SC), gamma_SC 1.04, 1.14, 1.26; no alpha_fab input (#6383) |
+| `api_p_c_mpa`, `api_g`, `api_p_allow_<route>_mpa`, `api_pass_<route>` | `subsea.pipeline.pipeline_pressure.api_external_collapse_check` | API RP 1111 shell formula times g(delta) = 1/(1 + 20 delta), delta = f0/2; collapse factor 0.7 (seamless/ERW) and 0.6 (DSAW) |
+| `p_el_mpa`, `p_p_mpa`, `p_c_6009_mpa`, `p_c_6009_st_mpa` | `lookup.f101_collapse.collapse_cell` | the cell of the round-pipe table #6009 at the same inputs (`code_checks` cubic and the wall-thickness strategy, both with f0 floored at 0.005) |
+
+Table 1: Code under test.
+
+Fixed inputs: D = 0.3239 m (results depend on D/t only), E = 207 GPa, nu = 0.3, no temperature
+de-rating, seawater 1025 kg/m3. The pass flags are set at 1,000 m (10.055 MPa). The allowable
+pressures do not depend on depth.
+
+The API ovality is delta = (Dmax - Dmin)/(Dmax + Dmin). With D the mean of Dmax and Dmin, delta =
+f0/2. The BSEE summary of the API RP 1111 collapse criterion (TAP 321, Eq. 4-4) has no ovality
+term, while the module multiplies the pure collapse check by g(delta). That makes it more
+conservative, not less. It is the edition question already open in #4277 (item U5), so no new
+issue was opened for it.
+
+## How to read the table
+
+Load `reports/lookup/ovality_collapse/ovality_collapse_table.csv` with `digitalmodel.lookup.read_csv`
+(or the Parquet file), then:
+
+```python
+from digitalmodel.lookup import read_csv, lookup, spread
+t = read_csv("reports/lookup/ovality_collapse/ovality_collapse_table.csv")
+p = {"D_t": 27.0, "ovality": 0.012, "smys_mpa": 450.0, "alpha_fab": 1.0}
+r = lookup(t, p, ["p_c_mpa", "knockdown", "p_allow_normal_mpa"])
+r.values, r.trusted, r.flag_boundary
+spread(t, p, "p_c_mpa", hold=("smys_mpa", "alpha_fab"))
+```
+
+* `lookup` interpolates multilinearly. Over 2,000 random points it took 89 microseconds, against
+  205 microseconds for a direct cell. Relative error of p_c: median 0.25 %, 99th percentile
+  2.65 %, maximum 3.04 %. The knock-down `knockdown` interpolates better (median 0.015 %,
+  99th percentile 0.75 %, maximum 2.2 %). Where 3 % matters, call the cell directly.
+* `r.trusted` is False when the point is outside the grid or when a pass flag differs across the
+  cell. At the example point the DSAW flag changes inside the cell (`flag_boundary`
+  `api_pass_dsaw`); call the function directly there.
+* `spread` gives the range over the neighbouring cells: p_c 17.39 MPa at the example point, with
+  14.54 to 21.63 MPa over the 16 neighbouring cells at fixed SMYS and alpha_fab.
+* The axes hold the base nodes and the refinement midpoints. The alpha_fab axis has 0.85, 0.8875,
+  0.93, 0.965 and 1.00, and the SMYS axis has the nine API 5L grades plus midpoints. Only 0.85, 0.93
+  and 1.00 are DNV table values.
+* Ovality has two nodes either side of the 0.005 floor of the design check (0.0049995 and 0.005).
+
+The knock-down p_c(f0)/p_c(0) for X65, seamless, on the base nodes (from `summary.json`):
+
+| D/t | 0.0025 | 0.005 | 0.01 | 0.02 | 0.03 | 0.05 |
+|---|---|---|---|---|---|---|
+| 10 | 0.9847 | 0.9698 | 0.9410 | 0.8869 | 0.8374 | 0.7501 |
+| 20 | 0.9203 | 0.8648 | 0.7832 | 0.6718 | 0.5933 | 0.4841 |
+| 25 | 0.8921 | 0.8293 | 0.7428 | 0.6303 | 0.5533 | 0.4487 |
+| 45 | 0.9697 | 0.9414 | 0.8900 | 0.8034 | 0.7330 | 0.6246 |
+| 100 | 0.9870 | 0.9743 | 0.9499 | 0.9045 | 0.8633 | 0.7913 |
+
+Table 2: Ovality knock-down. Of the base nodes, ovality lowers collapse most at D/t 25 for X65,
+near where p_el and p_p cross.
+
+## Hand checks
+
+f_y = 0.96 SMYS; p_el = 2E/(1 - nu^2) (t/D)^3; p_p = 2 f_y alpha_fab t/D; p_c is the root of
+(p - p_el)(p^2 - p_p^2) = p p_el p_p f0 D/t below min(p_el, p_p), found with `numpy.roots`. The
+check floors f0 at 0.005 and takes alpha_fab = 1 (#6383); allowable normal = p_c/(1.15 x 1.14).
+API: p_y = 2 SMYS t/D, p_c = p_y p_el / sqrt(p_y^2 + p_el^2), allowable 0.7 p_c/(1 + 20 f0/2).
+
+| D/t | f0 | SMYS | alpha_fab | p_el | p_p | p_c | round | check p_c | allow normal | API p_c | API g | API allow |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 20 | 0.01 | 450 | 1.00 | 56.8681 | 43.2000 | 33.8322 | 43.2000 | 33.8322 | 25.8064 | 35.2883 | 0.9091 | 22.4562 |
+| 30 | 0.02 | 360 | 0.93 | 16.8498 | 21.4272 | 10.4153 | 16.8498 | 10.7874 | 8.2284 | 13.7904 | 0.8333 | 8.0444 |
+| 45 | 0.005 | 485 | 0.85 | 4.9925 | 17.5893 | 4.6716 | 4.9925 | 4.7221 | 3.6019 | 4.8638 | 0.9524 | 3.2425 |
+| 12 | 0.03 | 555 | 1.00 | 263.2784 | 88.8000 | 69.6844 | 88.8000 | 69.6844 | 53.1536 | 87.2704 | 0.7692 | 46.9918 |
+| 60 | 0 | 245 | 0.93 | 2.1062 | 7.2912 | 2.1062 | 2.1062 | 1.9397 | 1.4796 | 2.0395 | 1.0000 | 1.4276 |
+
+Table 3: Hand-checked cells (pressures in MPa). The table matches every value to 9e-16 relative.
+In rows 2 and 3 the check's p_c is above the characteristic p_c (#6383). In row 5 it is below,
+because of the 0.005 floor (elastic regime, where alpha_fab has no effect). The D/t 12 row
+equals the #6009 hand cell (69.6844 MPa).
+
+## Sources of the values
+
+Only values are quoted; no licensed text is kept. Each value was checked against the documents
+below.
+
+| Value | Source 1 | Source 2 | Status |
+|---|---|---|---|
+| Collapse cubic (Eq. 5.10-5.13), f0 = (Dmax - Dmin)/D, f0 not below 0.005 | DNV-OS-F101 (Oct 2013), Sec. 5 D400, p. 74, rules.dnv.com public PDF | DNV-OS-F101 (2000), Sec. 5 D503, p. 37, rules.dnv.com public PDF | confirmed |
+| Ovality above 3 % assessed separately | DNV-OS-F101 (Oct 2013) Sec. 5 C202 | - | one source, assumed |
+| alpha_fab 1.00 / 0.93 / 0.85 | DNV-OS-F101 (Oct 2013) Table 5-5 | DNV-OS-F101 (Aug 2012) Table 5-5, rules.dnv.com public PDF | confirmed by two DNV editions |
+| alpha_U 0.96, gamma_m 1.15, gamma_SC (other) 1.04 / 1.14 / 1.26 | DNV-OS-F101 (Oct 2013) Tables 5-2, 5-3, 5-4 | DNV-OS-F101 (2000) Tables 5-1, 5-4, 5-5 | confirmed |
+| API collapse factor 0.7 (seamless, ERW) and 0.6 (DSAW); shell formula; delta = (Dmax - Dmin)/(Dmax + Dmin) | BSEE TAP 321 report, Sec. 4.1.1, Eqs. 4-4 to 4-6 | - | one public source, assumed |
+| API g(delta) = 1/(1 + 20 delta) in the pure collapse check | module docstring (API RP 1111 Eq. 13) | - | not found in a public source, assumed |
+| API 5L SMYS 245, 290, 320, 360, 390, 415, 450, 485, 555 MPa | grade designations L245 to L555 (the number is the SMYS in MPa) | Octal Steel API 5L PSL2 mechanical properties datasheet | confirmed |
+| E 207 GPa, nu 0.3 | module defaults | - | assumed |
+
+Table 4: Sources. DNV-ST-F101 (2021) was not checked: the address tried returned a landing page,
+not the PDF.
