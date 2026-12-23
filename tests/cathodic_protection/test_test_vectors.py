@@ -615,11 +615,20 @@ class TestVectorFiles:
         # The same with a shallow copy, which shares the record objects themselves.
         pytest.param("", "\n\nimport copy\n\n\ndef test_copy():\n"
                      '    assert copy.copy(VECTORS)["equivalent_radius_1"]\n', id="shallow-copy"),
+        # Round 8 review: a fixture set up during the call reads it through an
+        # asyncio.Runner the test entered, so the read runs in a copy of the test's context.
+        pytest.param("", "\n\nimport asyncio\n\n_RUNNERS = []\n\n\n@pytest.fixture\ndef probe():\n"
+                     "    async def read():\n"
+                     '        assert VECTORS["equivalent_radius_1"]\n\n'
+                     "    _RUNNERS[-1].run(read())\n\n\ndef test_probe(request):\n"
+                     "    with asyncio.Runner() as runner:\n        _RUNNERS.append(runner)\n"
+                     '        request.getfixturevalue("probe")\n', id="fixture-runner"),
     ])
     def test_own_runner_guard_rejects_hook_covering_renamed_test(self, tmp_path, conftest, extra):
         """Regression (#5896 review rounds 5, 7 and 8): the real runner with its radius test
-        renamed fails even when a conftest hook, a fixture's asyncio task, or a passing
-        test reading a copy of the mapping reads that id."""
+        renamed fails even when a conftest hook, a fixture's asyncio task, a passing
+        test reading a copy of the mapping, or a fixture running its read through the
+        test's asyncio.Runner reads that id."""
         name, runner = next(iter(sorted(_OWN_RUNNER.items())))
         fixture = tmp_path / "fixtures" / "test_vectors" / "cathodic_protection" / name
         fixture.parent.mkdir(parents=True)

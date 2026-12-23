@@ -19,7 +19,11 @@ kept per thread, so only the thread running the test function earns credit, and 
 read is credited to the id of the record it returned, not to the caller's key
 (round 6). The window is also kept in the execution context, so an asyncio
 task created outside the test function (in a fixture or hook) earns nothing even
-when the test runs its loop (round 7). Only the installed mapping itself earns
+when the test runs its loop (round 7). Credit also needs the thread's hook depth
+to equal its depth on entry to the test function, so a fixture set up during the
+call earns nothing even when it runs its read in a copy of the test's context,
+such as an ``asyncio.Runner`` the test entered (round 8, #6252); the context check
+still covers tasks that run after setup returns. Only the installed mapping itself earns
 credit, so reads from a copy of it (``copy.copy``, ``copy.deepcopy``) earn
 nothing (round 8). Reads in skip
 conditions, fixtures, hooks and other code outside the test function are
@@ -55,6 +59,7 @@ class _Window(threading.local):
 
     def __init__(self):
         self.nodeid = None  # the test function now running on this thread
+        self.depth = 0  # len(suspended) when that test function was entered
         self.suspended = []  # _CALLER tokens saved while a hook call runs on this thread
 
 
@@ -88,7 +93,10 @@ class _RecordingVectors(dict):
             return  # a copy of the mapping (copy.copy, copy.deepcopy) earns nothing (round 8)
         original = self._originals.get(key, _MISSING)
         nodeid = _WINDOW.nodeid
-        if nodeid is not None and _CALLER.get() == nodeid and value is original and value == self._reference.get(key, _MISSING):
+        # A hook call running inside the test (fixture setup) raises the depth (round 8).
+        in_window = (nodeid is not None and len(_WINDOW.suspended) == _WINDOW.depth
+                     and _CALLER.get() == nodeid)
+        if in_window and value is original and value == self._reference.get(key, _MISSING):
             # Credit the id of the record found, not the caller's key: 1.0 finds the
             # record of id 1, and np.int32(1) that of 1 (round 6).
             _PENDING.setdefault(nodeid, set()).add(self._reference[key]["id"])
@@ -154,13 +162,14 @@ def _credit_window(nodeid: str, function):
     """Wrap a test function so reads are held for ``nodeid`` only while it runs."""
     @functools.wraps(function)
     def run(*args, **kwargs):
-        saved, _WINDOW.nodeid = _WINDOW.nodeid, nodeid
+        saved = _WINDOW.nodeid, _WINDOW.depth
+        _WINDOW.nodeid, _WINDOW.depth = nodeid, len(_WINDOW.suspended)
         token = _CALLER.set(nodeid)
         try:
             return function(*args, **kwargs)
         finally:
             _CALLER.reset(token)
-            _WINDOW.nodeid = saved
+            _WINDOW.nodeid, _WINDOW.depth = saved
     return run
 
 
