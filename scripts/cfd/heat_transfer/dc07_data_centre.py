@@ -30,6 +30,7 @@ import numbers
 import os
 import re
 import shutil
+import sys
 import tarfile
 import tempfile
 import urllib.request
@@ -126,12 +127,21 @@ def sensor_log(path: Path) -> dict:
                                  for item in values for k, v in item.items() if "Cabin" in k}))
     units = sorted(rows[0][1])
     data = np.array([[r[1][u] for u in units] for r in rows])
-    return {"start": rows[0][0], "end": rows[-1][0], "samples": len(rows),
+    stamps = [r[0] for r in rows]
+    return {"start": min(stamps, key=_when), "end": max(stamps, key=_when), "samples": len(rows),
             "unit": units, "mean_c": data.mean(0).tolist(), "std_c": data.std(0, ddof=1).tolist()}
 
 
 COOLER_TAGS = {"supply_c": "SupplyAirTemp", "return_c": "ReturnAirTemp", "flow_metric": "GroupStatusAirFlowMetric",
                "cool_output": "CoolOutput"}
+
+
+def _when(stamp) -> datetime:
+    """The log stamp as a date and time, so a window runs from the earliest to the latest reading in any order."""
+    try:
+        return datetime.fromisoformat(str(stamp))
+    except ValueError:
+        raise ValueError(f"log stamp {stamp!r} is not a date and time") from None
 
 
 def _finite(v) -> bool:
@@ -142,8 +152,8 @@ def _finite(v) -> bool:
 def cooler_means(records) -> dict:
     """Mean of each cooler metric over ``(stamp, {key: value})`` records, with the window each mean covers.
 
-    ``windows[metric]`` holds the first and last stamp and the number of stamps with a finite reading of that
-    metric; a stamp missing the metric does not count toward it. The top-level start, end and samples are
+    ``windows[metric]`` holds the earliest and latest stamp (by date and time, whatever the record order) and the
+    number of stamps with a finite reading of that metric; a stamp missing the metric does not count toward it. The top-level start, end and samples are
     given only when every reported metric covers the same stamps, so one window never stands for means taken
     over different readings.
     """
@@ -156,8 +166,9 @@ def cooler_means(records) -> dict:
                 vals[out] += got
                 seen[out].append(stamp)
     res: dict = {k: float(np.mean(v)) for k, v in vals.items() if v}
-    res["windows"] = {k: {"start": s[0], "end": s[-1], "samples": len(s)} for k, s in seen.items() if s}
-    stamp_sets = {tuple(s) for s in seen.values() if s}
+    seen = {k: sorted(s, key=_when) for k, s in seen.items() if s}
+    res["windows"] = {k: {"start": s[0], "end": s[-1], "samples": len(s)} for k, s in seen.items()}
+    stamp_sets = {tuple(s) for s in seen.values()}
     if len(stamp_sets) == 1:       # one shared window: every mean holds the same stamps
         s = stamp_sets.pop()
         res.update(start=s[0], end=s[-1], samples=len(s))
@@ -922,17 +933,21 @@ REPORT_FILES = ("results.json", "results.md", "profiles.png")
 def publish(cfg: dict, out: dict) -> None:
     """Write the three report files to a staging directory beside DOC, then move them in as one set.
 
-    Each previous file is copied aside first. If any move fails, the files already moved are put back (a file
-    that did not exist before is removed), so the report is either all new or all as it was. If the restore
-    itself fails, the staging directory with the previous bytes is kept and its path is named in the error.
+    Each previous file is copied to ``old/`` before the first move, and ``old/`` is kept until the new set is
+    in place or a rollback has been checked byte for byte. On any failure or interrupt during the moves, every
+    file is put back from ``old/`` (copied, so the backup survives) and a file that did not exist before is
+    removed; no record of which moves ran is needed, so a rename caught mid-flight is covered. If the rollback
+    fails or is itself interrupted, the staging directory is kept and its path is named in the error.
     """
     DOC.mkdir(parents=True, exist_ok=True)
-    stage = Path(tempfile.mkdtemp(prefix=".dc07-stage-", dir=DOC.parent))
-    new, old = stage / "new", stage / "old"
-    keep = False
+    stage = None
+    settled = True                 # False from the first move until success or a verified rollback
     try:
+        stage = Path(tempfile.mkdtemp(prefix=".dc07-stage-", dir=DOC.parent))
+        new, old, back = stage / "new", stage / "old", stage / "restore"
         new.mkdir()
         old.mkdir()
+        back.mkdir()
         ht.write_json(new / "results.json", out)
         write_tables(cfg, out, new)
         plot(cfg, out, new)
@@ -943,29 +958,46 @@ def publish(cfg: dict, out: dict) -> None:
         for name in REPORT_FILES:
             if existed[name]:
                 shutil.copy2(DOC / name, old / name)
-        moved = []
         try:
+            settled = False
             for name in REPORT_FILES:
                 os.replace(new / name, DOC / name)
-                moved.append(name)
+            settled = True
         except BaseException as err:
-            failed = []
-            for name in reversed(moved):
-                try:
-                    if existed[name]:
-                        os.replace(old / name, DOC / name)
-                    else:
-                        (DOC / name).unlink()
-                except OSError as undo:
-                    failed.append(f"{name}: {undo}")
+            failed = _roll_back(existed, old, back)
             if failed:
-                keep = True
                 raise RuntimeError(f"report move failed ({err}) and the restore failed for {'; '.join(failed)}; "
                                    f"previous report kept in {old}; restore it by hand") from err
+            settled = True
             raise
     finally:
-        if not keep:
+        if stage is None:
+            pass
+        elif settled:
             shutil.rmtree(stage, ignore_errors=True)
+        else:                      # rollback failed or was interrupted: the backup stays and is named
+            note = f"previous report kept in {old}; restore it by hand"
+            exc = sys.exc_info()[1]
+            if exc is not None and note not in str(exc):
+                exc.add_note(note)
+            print(f"dc07: report replacement did not finish; {note}", file=sys.stderr)
+
+
+def _roll_back(existed: dict, old: Path, back: Path) -> list[str]:
+    """Put every report file back as it was; return the files that could not be restored or checked."""
+    failed = []
+    for name in REPORT_FILES:
+        try:
+            if existed[name]:
+                shutil.copy2(old / name, back / name)          # the backup in old/ is never moved
+                os.replace(back / name, DOC / name)
+                if (DOC / name).read_bytes() != (old / name).read_bytes():
+                    failed.append(f"{name}: restored bytes differ from the backup")
+            else:
+                (DOC / name).unlink(missing_ok=True)
+        except OSError as undo:
+            failed.append(f"{name}: {undo}")
+    return failed
 
 
 def _no_verdict(check: dict) -> dict:

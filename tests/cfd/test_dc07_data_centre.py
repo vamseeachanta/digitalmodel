@@ -845,3 +845,156 @@ def test_a_failed_rollback_keeps_the_previous_bytes_and_says_where(tmp_path, mon
     assert (kept / "results.json").read_bytes() == saved["results.json"]
     assert (doc / "results.md").read_bytes() == saved["results.md"]          # restored
     assert (doc / "profiles.png").read_bytes() == saved["profiles.png"]      # never replaced
+
+
+# ---- #6144 round 2: interrupts during the report replacement; out-of-order stamps ----
+def _old_doc(tmp_path, monkeypatch):
+    """A scratch DOC holding b"old" in each report file, with writers that emit b"new"."""
+    doc = tmp_path / "doc"
+    doc.mkdir()
+    for name in BENCH_FILES:
+        (doc / name).write_bytes(b"old")
+    monkeypatch.setattr(dc, "DOC", doc)
+    monkeypatch.setattr(dc.ht, "write_json", lambda path, _o: Path(path).write_bytes(b"new"))
+    monkeypatch.setattr(dc, "write_tables", lambda _c, _o, dest: (dest / "results.md").write_bytes(b"new"))
+    monkeypatch.setattr(dc, "plot", lambda _c, _o, dest: (dest / "profiles.png").write_bytes(b"new"))
+    return doc
+
+
+def _replace_hook(monkeypatch, hook):
+    """os.replace that calls ``hook(src, dst, n, real)`` with the per-destination call count ``n``."""
+    real, calls = dc.os.replace, {}
+
+    def replace(src, dst):
+        n = calls[Path(dst).name] = calls.get(Path(dst).name, 0) + 1
+        return hook(Path(src), Path(dst), n, real)
+    monkeypatch.setattr(dc.os, "replace", replace)
+
+
+@pytest.mark.parametrize("target", BENCH_FILES)
+def test_an_interrupt_after_a_committed_move_puts_back_every_file(tmp_path, monkeypatch, target):
+    # the rename has committed but the next statement has not run: the moment the second reader traced
+    doc = _old_doc(tmp_path, monkeypatch)
+
+    def hook(src, dst, n, real):
+        real(src, dst)
+        if dst == doc / target and n == 1:
+            raise KeyboardInterrupt
+    _replace_hook(monkeypatch, hook)
+    with pytest.raises(KeyboardInterrupt):
+        dc.publish({}, {})
+    assert {n: (doc / n).read_bytes() for n in BENCH_FILES} == dict.fromkeys(BENCH_FILES, b"old")
+    assert sorted(p.name for p in doc.parent.iterdir()) == ["doc"]     # verified rollback: staging removed
+
+
+def test_an_interrupt_during_the_rollback_keeps_the_backup_and_names_it(tmp_path, monkeypatch):
+    # move three is denied; the first restore (results.json) is interrupted
+    doc = _old_doc(tmp_path, monkeypatch)
+
+    def hook(src, dst, n, real):
+        if dst == doc / "profiles.png" and n == 1:
+            raise PermissionError(f"denied: {dst}")
+        if dst == doc / "results.json" and n == 2:
+            raise KeyboardInterrupt
+        return real(src, dst)
+    _replace_hook(monkeypatch, hook)
+    with pytest.raises(KeyboardInterrupt) as err:
+        dc.publish({}, {})
+    note = " ".join(getattr(err.value, "__notes__", []))
+    assert "previous report kept in" in note
+    kept = Path(note.split("previous report kept in ")[1].split(";")[0])
+    assert {n: (kept / n).read_bytes() for n in BENCH_FILES} == dict.fromkeys(BENCH_FILES, b"old")
+
+
+def test_a_clean_publish_replaces_all_three_and_leaves_no_staging(tmp_path, monkeypatch):
+    doc = _old_doc(tmp_path, monkeypatch)
+    dc.publish({}, {})
+    assert {n: (doc / n).read_bytes() for n in BENCH_FILES} == dict.fromkeys(BENCH_FILES, b"new")
+    assert sorted(p.name for p in doc.parent.iterdir()) == ["doc"]
+
+
+@pytest.mark.parametrize("order", [(0, 2, 1), (2, 1, 0)])
+def test_cooler_window_runs_from_the_earliest_to_the_latest_reading(order):
+    # 20.9, 21.1, 21.0 degC at :00, :20, :10: mean 63 / 3 = 21.0 degC, flow 24 / 3 = 8 L/s, :00 to :20 = 20 s
+    rows = [("2022-06-03 12:40:00", 20.9), ("2022-06-03 12:40:10", 21.0), ("2022-06-03 12:40:20", 21.1)]
+    recs = [(rows[i][0], {"SupplyAirTemp[C]": rows[i][1], "GroupStatusAirFlowMetric": 8}) for i in order]
+    out = dc.cooler_means(recs)
+    assert out["supply_c"] == pytest.approx(21.0) and out["flow_metric"] == 8.0
+    want = {"start": "2022-06-03 12:40:00", "end": "2022-06-03 12:40:20", "samples": 3}
+    assert out["windows"]["supply_c"] == want and out["windows"]["flow_metric"] == want
+    assert (out["start"], out["end"], out["samples"]) == (want["start"], want["end"], 3)
+    assert dc.measured_window(out).startswith("20 s mean (3 samples")
+
+
+def test_cooler_means_refuse_a_stamp_that_is_not_a_date():
+    with pytest.raises(ValueError, match="not a date"):
+        dc.cooler_means([("noon", {"SupplyAirTemp[C]": 21.0})])
+
+
+def test_sensor_log_window_runs_from_the_earliest_to_the_latest_row(tmp_path):
+    rows = ["192.168.0.1 SERVER VALUES"]
+    for sec, t in ((20, 32.6), (0, 32.8), (10, 32.7)):
+        rows.append("{'2022-06-03 12:40:%02d': [{'Temperature (Cabin 3 - Back - 34U)': %s}]}" % (sec, t))
+    path = tmp_path / "log.txt"
+    path.write_text("\n".join(rows) + "\n", encoding="utf-8")
+    out = dc.sensor_log(path)
+    assert (out["start"], out["end"], out["samples"]) == ("2022-06-03 12:40:00", "2022-06-03 12:40:20", 3)
+    assert out["mean_c"] == pytest.approx([32.7])          # (32.6 + 32.8 + 32.7) / 3
+
+
+def _interrupt_at(k):
+    """A tracer that raises KeyboardInterrupt on the k-th line event inside publish or _roll_back."""
+    codes, seen = {dc.publish.__code__, dc._roll_back.__code__}, [0]
+
+    def local(frame, event, _arg):
+        if event == "line":
+            seen[0] += 1
+            if seen[0] == k:
+                raise KeyboardInterrupt
+        return local
+
+    def tracer(frame, _event, _arg):
+        return local if frame.f_code in codes else None
+    return tracer, seen
+
+
+@pytest.mark.parametrize("deny_third", [False, True])
+def test_an_interrupt_at_any_line_leaves_a_whole_report_or_a_named_backup(tmp_path, monkeypatch, deny_third):
+    # second reader's method (sys.settrace), swept over every line of the replacement and the rollback
+    if sys.gettrace() is not None:
+        pytest.skip("another tracer (coverage or a debugger) is active")
+    real = dc.os.replace
+    k = 0
+    while True:
+        k += 1
+        case = tmp_path / str(k)
+        case.mkdir()
+        doc = _old_doc(case, monkeypatch)
+        if deny_third:
+            def replace(src, dst, _doc=doc):
+                if Path(dst) == _doc / "profiles.png" and Path(src).parent.name == "new":
+                    raise PermissionError(f"denied: {dst}")
+                return real(src, dst)
+            monkeypatch.setattr(dc.os, "replace", replace)
+        tracer, seen = _interrupt_at(k)
+        sys.settrace(tracer)
+        try:
+            dc.publish({}, {})
+            err = None
+        except BaseException as e:    # noqa: BLE001 - the interrupt or the denied move
+            err = e
+        finally:
+            sys.settrace(None)
+        files = {n: (doc / n).read_bytes() for n in BENCH_FILES}
+        if set(files.values()) == {b"new"}:
+            assert not deny_third, k  # the denied move never lands
+        elif set(files.values()) != {b"old"}:      # a mixed report: the backup must be kept whole and named
+            stages = [p for p in case.iterdir() if p.name != "doc"]
+            assert len(stages) == 1 and err is not None, (k, files)
+            text = str(err) + " ".join(getattr(err, "__notes__", []))
+            assert str(stages[0] / "old") in text, k
+            assert {n: (stages[0] / "old" / n).read_bytes() for n in BENCH_FILES} == \
+                dict.fromkeys(BENCH_FILES, b"old"), k
+        if seen[0] < k:               # the run finished before line k: every point has been tried
+            break
+    assert k > 20
