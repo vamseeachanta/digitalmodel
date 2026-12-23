@@ -515,3 +515,29 @@ def test_legacy_plate_runs_are_bound_to_their_original_inputs():
         other["plates"][key] = value
         with pytest.raises(ValueError, match="differ from case.yaml"):
             m.compare_plates(other, runs)
+
+
+# ------------------------------------------------------- review round 6 (23 Dec) ---
+@pytest.mark.parametrize("canonical", ["stopped", "missing"])
+def test_a_backup_folder_cannot_stand_in_for_a_sink_run(tmp_path, canonical):
+    # a copy such as s7.5mm_coarse.old sorted after the stopped run and replaced it in collect(),
+    # or alone counted as the missing run; only sink_case(root, spacing, grid) is a run folder
+    cfg, root = m.load(), tmp_path / "raw"
+    case = m.sink_case(root, 7.5, "coarse")
+    shutil.copytree(FIX / "ht00c_sink_s7.5_coarse", case)
+    manifest = _stored()["sink"]["runs"]["7.5"]["coarse"]["manifest"]
+    (case / "manifest.json").write_text(json.dumps(manifest))
+    old = case.with_name(case.name + ".old")
+    shutil.copytree(case, old)
+    if canonical == "stopped":
+        (case / "manifest.json").write_text(json.dumps(dict(manifest, stopped_at_time_limit=True)))
+    else:
+        shutil.rmtree(case)
+    with pytest.raises(ValueError, match=r"s7\.5mm_coarse\.old.*not the case folder"):
+        m.collect(root, cfg)
+    old.rename(case.with_name("backup"))  # outside the s*mm_* pattern: not read
+    _, sink = m.collect(root, cfg)
+    if canonical == "stopped":
+        assert sink["7.5"]["coarse"]["manifest"]["stopped_at_time_limit"] is True
+    else:
+        assert sink == {}

@@ -942,6 +942,12 @@ def collect(root: Path, cfg: dict) -> tuple[dict, dict]:
     for case in sorted((root / "sink").glob("s*mm_*")) if (root / "sink").is_dir() else []:
         if (case / "manifest.json").is_file():
             row = reduce_sink_case(case)
+            # One folder per (spacing, grid): a copy such as s7.5mm_coarse.old would otherwise
+            # replace the run of the same key, or stand in for a missing one.
+            home = sink_case(root, row["spacing_mm"], row["grid"])
+            if case != home:
+                raise ValueError(f"{case.name}: holds the s = {row['spacing_mm']:g} mm {row['grid']} run "
+                                 f"but is not the case folder {home.name}; move it out of {root / 'sink'}")
             row["manifest"] = json.loads((case / "manifest.json").read_text(encoding="utf-8"))
             row["cells"] = row["manifest"]["cells"]
             sink.setdefault(f"{row['spacing_mm']:g}", {})[row["grid"]] = row
