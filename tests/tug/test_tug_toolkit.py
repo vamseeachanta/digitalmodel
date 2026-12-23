@@ -253,6 +253,25 @@ class TestTowline:
         high = snapback_recoil_energy(100.0, 50.0, 200.0, elongation_at_break=0.20)
         assert high > low > 0  # stretchier line stores more recoil energy
 
+    @pytest.mark.parametrize(
+        "load", [float("nan"), float("inf"), -float("inf"), -50.0, -1e-9]
+    )
+    def test_snapback_energy_refuses_bad_load(self, load):
+        """#6010: a rope carries tension only; NaN or negative load is refused."""
+        with pytest.raises(ValueError, match="line_load_t"):
+            snapback_recoil_energy(load, 200.0, 150.0)
+
+    def test_snapback_energy_accepts_zero_and_numpy_load(self):
+        np = pytest.importorskip("numpy")
+        assert snapback_recoil_energy(0.0, 200.0, 150.0) == 0.0
+        # U = 0.5 F^2 L eps / MBL = 0.5 * (50 t g)^2 * 200 * 0.2 / (150 t g)
+        expected = 0.5 * (50e3 * 9.80665) ** 2 * 40.0 / (150e3 * 9.80665) / 1e3
+        got = snapback_recoil_energy(np.int32(50), np.int32(200), 150.0)
+        assert got == pytest.approx(expected, rel=1e-9)
+        assert got == pytest.approx(3268.88, abs=0.01)
+        with pytest.raises(ValueError, match="line_load_t"):
+            snapback_recoil_energy(np.float64("nan"), 200.0, 150.0)
+
 
 # ---------------------------------------------------------------------------
 # emissions / hybrid (#1198)

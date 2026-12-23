@@ -297,3 +297,89 @@ class TestCashflows:
         taxed = evaluate_well(stripper_well(severance_tax_fraction=0.046))
         free = evaluate_well(stripper_well(severance_tax_fraction=0.0))
         assert taxed.cashflows[0].revenue_usd < free.cashflows[0].revenue_usd
+
+
+# ---------------------------------------------------------------------------
+# #6277 working interest on plugging, bond release and workover cost
+# #6278 non-finite costs refused
+# ---------------------------------------------------------------------------
+
+def _wi_well(wi: float, **costs_kw) -> MarginalWellInput:
+    """Flat 3 BOPD, USD 70/bbl, fixed opex USD 100/month, P&A USD 50,000,
+    no royalty or tax, 10 %/yr, 360 months (the #6277 case)."""
+    costs = dict(fixed_opex_usd_per_month=100.0, plugging_cost_usd=50_000.0)
+    costs.update(costs_kw)
+    return MarginalWellInput(
+        well_id="WI-6277",
+        oil_rate_bopd=3.0,
+        costs=WellCosts(**costs),
+        oil_price_usd_per_bbl=70.0,
+        working_interest_fraction=wi,
+        discount_rate_per_yr=0.10,
+        max_horizon_months=360,
+        workover=WorkoverCase(cost_usd=10_000.0, uplift_bopd=0.0),
+    )
+
+
+class TestWorkingInterestOnLiabilities:
+    """Hand values, WI = 0.25:
+
+    - month net = 0.25 x (3 x 30.4375 x 70 - 100) = 0.25 x 6,291.875 = 1,572.96875
+    - DF(360) = 1.1^-30 = 0.0573085533; monthly r = 1.1^(1/12) - 1
+    - annuity = (1 - DF(360)) / r = 118.218566
+    - PV ops = 1,572.96875 x 118.218566 = 185,954.11
+    - plug now = -0.25 x 50,000 = -12,500.00
+    - PV deferred plug = -0.25 x 50,000 x 0.0573085533 = -716.357
+    - keep = 185,954.11 - 716.357 = 185,237.75
+    - workover with zero uplift = keep - 0.25 x 10,000 = 182,737.75
+    """
+
+    def test_plug_now_scales_with_working_interest(self):
+        r = evaluate_well(_wi_well(0.25))
+        assert r.npv_plug_now_usd == pytest.approx(-12_500.0, abs=1e-9)
+
+    def test_deferred_plugging_scales_with_working_interest(self):
+        r = evaluate_well(_wi_well(0.25))
+        assert r.pv_plugging_deferred_usd == pytest.approx(-716.357, abs=1e-3)
+        assert r.npv_keep_usd == pytest.approx(185_237.75, abs=0.01)
+
+    def test_shut_in_plugging_scales_with_working_interest(self):
+        r = evaluate_well(_wi_well(0.25))
+        # no shut-in opex or carry: shut-in NPV is the deferred plug alone
+        assert r.npv_shut_in_usd == pytest.approx(-716.357, abs=1e-3)
+
+    def test_bond_release_scales_with_working_interest(self):
+        r = evaluate_well(_wi_well(0.25, bond_release_usd=10_000.0))
+        # -0.25 x (50,000 - 10,000)
+        assert r.npv_plug_now_usd == pytest.approx(-10_000.0, abs=1e-9)
+
+    def test_workover_cost_scales_with_working_interest(self):
+        r = evaluate_well(_wi_well(0.25))
+        assert r.npv_workover_usd == pytest.approx(182_737.75, abs=0.01)
+        assert r.npv_keep_usd - r.npv_workover_usd == pytest.approx(2_500.0, abs=1e-6)
+
+    def test_full_interest_values_are_unchanged(self):
+        r = evaluate_well(_wi_well(1.0))
+        assert r.npv_plug_now_usd == pytest.approx(-50_000.0, abs=1e-9)
+        assert r.pv_plugging_deferred_usd == pytest.approx(-2_865.428, abs=1e-3)
+        assert r.npv_keep_usd == pytest.approx(740_951.01, abs=0.01)
+        assert r.npv_workover_usd == pytest.approx(730_951.01, abs=0.01)
+
+
+class TestNonFiniteCosts:
+    @pytest.mark.parametrize(
+        "name",
+        [
+            "fixed_opex_usd_per_month",
+            "variable_opex_usd_per_bbl_oil",
+            "water_disposal_usd_per_bbl",
+            "annual_carry_usd",
+            "shut_in_opex_usd_per_month",
+            "plugging_cost_usd",
+            "bond_release_usd",
+        ],
+    )
+    @pytest.mark.parametrize("bad", [float("nan"), float("inf")])
+    def test_non_finite_cost_rejected(self, name, bad):
+        with pytest.raises(ValueError, match=name):
+            healthy_costs(**{name: bad})

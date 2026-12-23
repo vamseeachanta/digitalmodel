@@ -26917,17 +26917,17 @@ families:
     what: Evaluates a Gumbel quantile from explicit location, scale and probability.
     relation: independent
     module: drilling_riser/postprocess/extremes.py
-    file_sha256: 6e56157a945a4b45fae1f46dd88b30471dfa70b60a9f1d69a3394d78d05f3d29
-    body_sha256: e748560d4f596d31720e99791fe00b36d5ce972f3f91caeba0d5f2a46426dc6d
+    file_sha256: 2121411e3ccfd5eadacd858086879339e9d57b4633b8bb39865c12366b7ea4f4
+    body_sha256: 1ac64c3fc2f56028fc51c566f3ab74b1725963c19a6346b14ba9c3c482c7ae82
     signals: []
   - path: src/digitalmodel/drilling_riser/postprocess/extremes.py
     symbol: gumbel_fit
-    line: 117
+    line: 122
     kind: function
     what: Fits maxima or sign-transformed minima and estimates confidence bounds.
     relation: independent
     module: drilling_riser/postprocess/extremes.py
-    file_sha256: 6e56157a945a4b45fae1f46dd88b30471dfa70b60a9f1d69a3394d78d05f3d29
+    file_sha256: 2121411e3ccfd5eadacd858086879339e9d57b4633b8bb39865c12366b7ea4f4
     body_sha256: 60620ad75b031880b1c5a1572ef6e7e45fb64ebd3b379ca11ea1a049cc2a8006
     signals: []
   - path: src/digitalmodel/orcawave/motion_statistics.py
