@@ -223,6 +223,11 @@ def test_workbook_policy_reusable_is_stricter_only():
     assert P.api17d_workbook_policy_checks(FY, 100.0, _weld(tension=t), reusable=False)["tension"]
     # reusable tear-out limit 0.85 Sy equals the Annex G limit
     assert P.api17d_workbook_policy_checks(FY, 293.25, _weld(), reusable=True)["tearout"]
+    # reusable max-shear limit 0.85 x 345 / (sqrt(3) x 1.44) = 117.57497669 MPa, inclusive:
+    # 117.57 MPa passes and 117.58 MPa fails (#5743 review 4)
+    assert P.api17d_workbook_policy_checks(FY, 100.0, _weld(shear=117.57), reusable=True)["max_shear"]
+    assert not P.api17d_workbook_policy_checks(FY, 100.0, _weld(shear=117.58),
+                                               reusable=True)["max_shear"]
 
 
 def test_negative_tearout_fails():

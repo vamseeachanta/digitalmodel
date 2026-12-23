@@ -1,7 +1,8 @@
 """Riser pipe stress terms of API RP 2RD (1998) and API STD 2RD (2013), one equation per function.
 
-API RP 2RD (1st ed., 1998), Section 5.2 / Eq. (5) (the 1998 errata place
-the Eq. (5) substitution in Sec. 5.2.4.3): the von Mises equivalent
+API RP 2RD (1st ed., June 1998, reaffirmed May 2006), Section 5.2 / Eq. (5)
+(API errata issued June 10, 2009 replace Eq. (9) of Sec. 5.2.4.3, p. 54,
+which substitutes Eqs. 6 to 8 into Eq. (5)): the von Mises equivalent
 stress of the pipe wall from three principal stresses, checked against
 ``C_f * sigma_a`` with the basic allowable ``sigma_a = C_a * sigma_y`` and
 ``C_a = 2/3``. The principal stresses used for a thick pipe under internal

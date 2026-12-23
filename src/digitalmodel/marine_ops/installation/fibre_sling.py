@@ -12,10 +12,17 @@ the reduction of load-elongation test records:
 * nominal rope area ``pi D**2 / 4`` and effective (load-bearing) area
   ``f * n * pi D**2 / 4`` for ``n`` parts and fill factor ``f``; apparent
   modulus ``EA / A``;
-* non-dimensional stiffness ``Kr = EA / MBS`` and the linear mean-load model
-  of the dynamic stiffness ``Krd = Krd0 + (Krd_ref - Krd0) * Lm / Lm_ref``
-  (ABS Guidance Notes on the Application of Fiber Rope for Offshore Mooring,
-  2014, Sec. 2; ISO 18692 and DNV-OS-E303 use the same normalisation);
+* rope stiffness ``EA = dF / d(eps)`` and non-dimensional stiffness
+  ``Kr = EA / MBS`` (ABS Guidance Notes on the Application of Fiber Rope for
+  Offshore Mooring, August 2011, updated February 2014, Section 3, 3/3.1.2,
+  Eqs. 3.1 and 3.2);
+* a linear mean-load model of the dynamic stiffness
+  ``Krd = Krd0 + (Krd_ref - Krd0) * Lm / Lm_ref``. This is an assumption of
+  this module, not the ABS model: ABS Section 3, 3/4.1, Eq. 3.3 recommends
+  ``Krd = alpha + beta Lm + gamma T + delta log(P)``, with load amplitude ``T``
+  and loading period ``P``, and keeps all three terms unless test data justify
+  a simpler formulation. The interpolation and its 50 % MBS reference need
+  such data for the rope in question;
 * fibre break stress from tenacity, ``sigma [MPa] = 1000 * tenacity [N/tex]
   * specific gravity`` (1 N/tex = 1 kN m/g; stress = tenacity * density);
 * secondary (steady) creep as a power law of load or stress,
@@ -149,7 +156,8 @@ def linear_density_to_density(mass_per_length: float, area: float) -> float:
 
 
 def non_dimensional_stiffness(axial_stiffness: float, break_strength: float) -> float:
-    """Non-dimensional rope stiffness ``Kr = EA / MBS`` (ABS 2014 fibre rope guidance)."""
+    """Non-dimensional rope stiffness ``Kr = EA / MBS`` (ABS fibre rope Guidance Notes, 2011
+    updated 2014, Section 3, Eq. 3.2)."""
     return _finite("axial_stiffness", axial_stiffness) / _positive("break_strength", break_strength)
 
 
@@ -164,6 +172,13 @@ def dynamic_stiffness_linear_mean_load(
     ``Krd = Krd0 + (Krd_ref - Krd0) * Lm / Lm_ref`` - the linear form
     ``Krd = alpha + beta * Lm`` with the two constants given as stiffnesses at
     zero and at a reference mean load (both in percent of MBS by default).
+
+    Assumption, not the ABS model: the result depends on mean load only, so
+    ``(20, 30, 25)`` gives 20 + (30 - 20) x 25/50 = 25 whatever the load
+    amplitude or period. ABS (2011, updated 2014) Section 3, 3/4.1, Eq. 3.3
+    also has amplitude and period terms and accepts a simpler form only when
+    test data justify it. The 50 % MBS reference is also an assumption; use
+    this form only with data for the rope that support it.
     """
     k0 = _finite("stiffness_at_zero", stiffness_at_zero)
     k_ref = _finite("stiffness_at_reference", stiffness_at_reference)
