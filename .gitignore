@@ -366,6 +366,10 @@ docs/reports/*
 /docs/reports/modules/pipe_capacity/*
 !/docs/reports/modules/pipe_capacity/build_worked_example.py
 !/docs/reports/modules/pipe_capacity/README.md
+!/docs/reports/modules/pipe_capacity/index.html
+!/docs/reports/modules/pipe_capacity/changes.json
+!/docs/reports/modules/pipe_capacity/results.json
+!/docs/reports/modules/pipe_capacity/manifest.json
 
 !/docs/reports/modules/riserfatigue/
 /docs/reports/modules/riserfatigue/*
@@ -456,6 +460,42 @@ docs/reports/*
 !/docs/reports/modules/jacket_topside/results.json
 !/docs/reports/modules/jacket_topside/manifest.json
 !/docs/reports/modules/jacket_topside/README.md
+
+# Retain the deterministic fatigue module report deliverables (#3321).
+!/docs/reports/modules/fatigue/
+/docs/reports/modules/fatigue/*
+!/docs/reports/modules/fatigue/index.html
+!/docs/reports/modules/fatigue/changes.json
+!/docs/reports/modules/fatigue/results.json
+!/docs/reports/modules/fatigue/manifest.json
+!/docs/reports/modules/fatigue/README.md
+
+# Retain the deterministic fatigue_apps module report deliverables (#3322).
+!/docs/reports/modules/fatigue_apps/
+/docs/reports/modules/fatigue_apps/*
+!/docs/reports/modules/fatigue_apps/index.html
+!/docs/reports/modules/fatigue_apps/changes.json
+!/docs/reports/modules/fatigue_apps/results.json
+!/docs/reports/modules/fatigue_apps/manifest.json
+!/docs/reports/modules/fatigue_apps/README.md
+
+# Retain the deterministic parametric_hull_analysis module report deliverables (#3327).
+!/docs/reports/modules/parametric_hull_analysis/
+/docs/reports/modules/parametric_hull_analysis/*
+!/docs/reports/modules/parametric_hull_analysis/index.html
+!/docs/reports/modules/parametric_hull_analysis/changes.json
+!/docs/reports/modules/parametric_hull_analysis/results.json
+!/docs/reports/modules/parametric_hull_analysis/manifest.json
+!/docs/reports/modules/parametric_hull_analysis/README.md
+
+# Retain the deterministic structural_analysis_buckling module report deliverables (#3311).
+!/docs/reports/modules/structural_analysis_buckling/
+/docs/reports/modules/structural_analysis_buckling/*
+!/docs/reports/modules/structural_analysis_buckling/index.html
+!/docs/reports/modules/structural_analysis_buckling/changes.json
+!/docs/reports/modules/structural_analysis_buckling/results.json
+!/docs/reports/modules/structural_analysis_buckling/manifest.json
+!/docs/reports/modules/structural_analysis_buckling/README.md
 
 # Retain the deterministic HIPPS module report deliverables (#3340).
 !/docs/reports/modules/hipps/
@@ -866,6 +906,12 @@ docs/reports/abstracted-hulls/*
 !/scripts/reports/build_subsea_trees_connectors_module_report.py
 !/scripts/reports/build_jacket_topside_module_report.py
 !/scripts/reports/build_vertical_riser_module_report.py
+!/scripts/reports/build_structural_analysis_buckling_module_report.py
+!/scripts/reports/build_parametric_hull_analysis_module_report.py
+!/scripts/reports/build_pipe_capacity_module_report.py
+!/scripts/reports/build_fatigue_apps_module_report.py
+!/scripts/reports/module_report_kit.py
+!/scripts/reports/build_fatigue_module_report.py
 !/scripts/reports/build_offshore_resilience_module_report.py
 !/docs/reports/
 

@@ -1,0 +1,54 @@
+{
+  "barlow_burst_MPa": 21.6,
+  "barlow_required_wall_mm": 9.259259259259,
+  "collapse_inverse_wall_mm": 9.57375644839,
+  "collapse_round_trip_MPa": 10.00000000031,
+  "f1_refused_walls_mm": [
+    -10.0,
+    150.0
+  ],
+  "inputs": {
+    "barlow": {
+      "external_MPa": 0.0,
+      "hoop_stress_MPa": 324.0,
+      "net_pressure_MPa": 20.0,
+      "transition_D_over_t": 20.0,
+      "wall_mm": 10.0
+    },
+    "collapse_probe": {
+      "E_MPa": 200000.0,
+      "Fd": 0.7,
+      "demand_MPa": 10.0,
+      "forward_model": "synthetic elastic ring Fd 2E/(1-nu^2) (t/D)^3",
+      "poisson": 0.3
+    },
+    "od_mm": 300.0,
+    "rp1111": {
+      "f_d": 0.9,
+      "net_pressures_MPa": [
+        30.0,
+        60.0
+      ],
+      "smus_MPa": 535.0,
+      "smys_MPa": 450.0,
+      "transition_D_over_t": 15.0,
+      "walls_mm": [
+        15.0,
+        25.0
+      ]
+    }
+  },
+  "rp1111_burst_MPa": {
+    "15": 41.99210526316,
+    "25": 72.73262704403
+  },
+  "rp1111_required_wall_mm": {
+    "30": 10.87153469831,
+    "60": 20.94597917636
+  },
+  "rp1111_round_trip_MPa": {
+    "30": 30.0,
+    "60": 60.0
+  },
+  "rp1111_strength_MPa": 886.5
+}
