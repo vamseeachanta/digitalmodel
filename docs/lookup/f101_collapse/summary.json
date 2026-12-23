@@ -251,6 +251,67 @@
   "max_reference_util": 1.3078738088931088,
   "max_reference_over_module": 1.311
  },
+ "combined_disagreement_split": {
+  "refined": {
+   "cells": 348,
+   "pressure_factor_explains": 345,
+   "moment_factor_also_needed": 3,
+   "not_evaluated": 0,
+   "moment_multiplier_strategy": 1.3086999999999998,
+   "multiplier_comparator": 1.3109999999999997,
+   "moment_cells": [
+    {
+     "D_t": 16.25,
+     "p_e_mpa": 15.0,
+     "m_ratio": 0.7,
+     "p_c_mpa": 49.28588082240178,
+     "util_pressure_corrected": 0.999210094136074,
+     "reference_util": 1.0006863715087868
+    },
+    {
+     "D_t": 17.5,
+     "p_e_mpa": 13.75,
+     "m_ratio": 0.7,
+     "p_c_mpa": 44.98924946103777,
+     "util_pressure_corrected": 0.9998822900433283,
+     "reference_util": 1.001357576414285
+    },
+    {
+     "D_t": 18.75,
+     "p_e_mpa": 12.5,
+     "m_ratio": 0.7,
+     "p_c_mpa": 41.055833702087405,
+     "util_pressure_corrected": 0.9992711616989453,
+     "reference_util": 1.0007473489863261
+    }
+   ]
+  },
+  "base": {
+   "cells": 14,
+   "pressure_factor_explains": 14,
+   "moment_factor_also_needed": 0,
+   "not_evaluated": 0,
+   "moment_multiplier_strategy": 1.3086999999999998,
+   "multiplier_comparator": 1.3109999999999997,
+   "moment_cells": []
+  }
+ },
+ "solver_agreement": {
+  "refined_grid": {
+   "cells": 19635,
+   "max_abs_mpa": 4.927535091070467e-07,
+   "max_rel": 1.9009258267477236e-07,
+   "decision_changes": 0,
+   "not_evaluated": 0
+  },
+  "hand_cells_rel": [
+   4.681564580444331e-09,
+   1.4543264814648182e-08,
+   3.165115636249993e-08,
+   2.8983080380129422e-09,
+   5.4308687769122344e-08
+  ]
+ },
  "hand_cells": [
   {
    "D_t": 20.0,

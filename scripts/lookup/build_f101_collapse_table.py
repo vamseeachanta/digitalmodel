@@ -170,6 +170,17 @@ def main(argv=None):
             "max_reference_over_module": max(
                 (r["reference_util"] / r["module_util"] for r in flips), default=None),
         },
+        "combined_disagreement_split": {
+            "refined": fc.split_disagreements(comb["table"]),
+            "base": fc.split_disagreements(comb["base"]),
+        },
+        "solver_agreement": {
+            "refined_grid": fc.solver_agreement(col["table"]),
+            "hand_cells_rel": [
+                abs(r["p_c_st_mpa"] / r["p_c_mpa"] - 1.0)
+                for r in (fc.collapse_cell(**c) for c in HAND_CELLS)
+            ],
+        },
         "hand_cells": [
             dict(c, **{k: fc.collapse_cell(**c)[k] for k in HAND_KEYS}) for c in HAND_CELLS
         ],
@@ -192,7 +203,7 @@ def main(argv=None):
     )
     print(json.dumps({k: summary[k] for k in (
         "total_cells", "combined_over_collapse_util_no_moment",
-        "combined_module_pass_reference_fail", "timing")}, indent=1, default=float))
+        "combined_module_pass_reference_fail", "solver_agreement", "timing")}, indent=1, default=float))
     for name in ("collapse", "combined"):
         s = tables[name]["summary"]["refined_grid"]
         print(name, s["cells"], s["axes"], s["refine_passes"], s["refine_capped"],

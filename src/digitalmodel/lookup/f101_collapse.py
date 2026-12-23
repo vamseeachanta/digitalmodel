@@ -76,6 +76,8 @@ __all__ = [
     "build_combined_table",
     "collapse_invariants",
     "combined_invariants",
+    "split_disagreements",
+    "solver_agreement",
 ]
 
 D_M = 0.3239  # outer diameter held fixed, m; t = D / (D/t)
@@ -377,3 +379,98 @@ def combined_invariants(with_axes: bool = True) -> list:
                 Monotone(col, "m_ratio", "non_decreasing", name=f"{col} non-decreasing in moment"),
             ]
     return out
+
+
+# ---------------------------------------------------------------------------
+# Explaining the combined-table disagreements and the solver differences
+# ---------------------------------------------------------------------------
+def _finite(*xs) -> bool:
+    try:
+        return all(math.isfinite(float(x)) for x in xs)
+    except (TypeError, ValueError):
+        return False
+
+
+def _require(rows: list, cols: Sequence[str]) -> None:
+    missing = [c for c in cols if rows and all(c not in r for r in rows)]
+    if missing:
+        raise KeyError(f"column(s) missing from every row: {', '.join(missing)}")
+
+
+def split_disagreements(rows) -> dict:
+    """Split the cells where the strategy passes and ``local_buckling_lcc`` fails.
+
+    The two checks differ in two multipliers at zero tension:
+
+    * pressure term: the strategy uses 1 (#5984), the comparator gamma_m gamma_SC
+      = 1.15 x 1.14 = 1.311;
+    * moment term: the strategy uses gamma_m gamma_SC with its general gamma_SC
+      (1.15 x 1.138 = 1.3087), the comparator 1.311.
+
+    Each disagreement is recomputed with the comparator's pressure multiplier
+    but the strategy's own moment multiplier. Where that still passes
+    (<= 1), the pressure term alone does not explain the cell and the moment
+    multiplier matters too. Rows with a non-finite ``m_ratio`` or
+    ``pe_over_pc`` are counted under ``not_evaluated``.
+    """
+    rows = list(rows)
+    _require(rows, ("module_pass", "reference_pass", "m_ratio", "pe_over_pc"))
+    f = DesignFactors(SAFETY_CLASS)
+    k_moment = f.gamma_m * f.gamma_sc
+    k_pressure = f.gamma_m * f.gamma_sc_other
+    flips = [r for r in rows if bool(r.get("module_pass")) and not bool(r.get("reference_pass"))]
+    pressure_only, moment_too, not_evaluated = 0, [], 0
+    for r in flips:
+        m, q = r.get("m_ratio"), r.get("pe_over_pc")
+        if not _finite(m, q):
+            not_evaluated += 1
+            continue
+        u = math.hypot(k_moment * float(m), k_pressure * float(q))
+        if u > 1.0:
+            pressure_only += 1
+        else:
+            moment_too.append({
+                **{a: float(r[a]) for a in ("D_t", "p_e_mpa", "m_ratio") if a in r},
+                "p_c_mpa": float(r["p_c_mpa"]) if "p_c_mpa" in r else None,
+                "util_pressure_corrected": u,
+                "reference_util": float(r["reference_util"]) if "reference_util" in r else None,
+            })
+    return {
+        "cells": len(flips),
+        "pressure_factor_explains": pressure_only,
+        "moment_factor_also_needed": len(moment_too),
+        "not_evaluated": not_evaluated,
+        "moment_multiplier_strategy": k_moment,
+        "multiplier_comparator": k_pressure,
+        "moment_cells": moment_too,
+    }
+
+
+def solver_agreement(rows, p_e_mpa: float = P_E_DESIGN_MPA) -> dict:
+    """Largest difference between the cubic root and the strategy's bisection.
+
+    ``p_c_mpa`` is the smallest positive root of the cubic
+    (``code_checks.dnv_os_f101``); ``p_c_st_mpa`` is the strategy's bisection,
+    stopped at a 1 Pa bracket. ``decision_changes`` counts cells where the
+    collapse check at ``p_e_mpa`` (p_e gamma_m gamma_SC <= p_c) passes with one
+    value and fails with the other. Rows with a non-finite value are counted
+    under ``not_evaluated``.
+    """
+    rows = list(rows)
+    _require(rows, ("p_c_mpa", "p_c_st_mpa"))
+    f = DesignFactors(SAFETY_CLASS)
+    demand = float(p_e_mpa) * f.gamma_m * f.gamma_sc_other
+    max_abs = max_rel = 0.0
+    changes = not_evaluated = n = 0
+    for r in rows:
+        a, b = r.get("p_c_mpa"), r.get("p_c_st_mpa")
+        if not _finite(a, b) or float(a) == 0.0:
+            not_evaluated += 1
+            continue
+        a, b = float(a), float(b)
+        n += 1
+        max_abs = max(max_abs, abs(b - a))
+        max_rel = max(max_rel, abs(b / a - 1.0))
+        changes += (demand <= a) != (demand <= b)
+    return {"cells": n, "max_abs_mpa": max_abs, "max_rel": max_rel,
+            "decision_changes": changes, "not_evaluated": not_evaluated}
