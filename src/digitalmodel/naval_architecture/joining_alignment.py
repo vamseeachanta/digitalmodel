@@ -10,7 +10,8 @@ Returned quantities (metres, radians):
 - step at the centreline, starboard and port bilge: keel depth of part A less
   keel depth of part B at the joint, positive where part A sits lower;
 - trim mismatch: difference of the two keel slopes, and the face opening it gives
-  over the hull depth, depth * tan(mismatch).
+  over the hull depth, depth * tan(|mismatch|). A mismatch of 90 degrees or more
+  has no opening and is rejected.
 
 The tolerance is a caller input; no yard or class tolerance is established here.
 Not covered: hull deflection, hog or sag of either part, wave or wind motion,
@@ -22,6 +23,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 import math
 from numbers import Real
+
+from digitalmodel.common.limits import within_limit
 
 __all__ = ["FloatingPart", "JointAlignment", "screen_joint_alignment"]
 
@@ -101,7 +104,9 @@ def screen_joint_alignment(
     """Return the keel steps and face opening at the joint against ``tolerance_m``.
 
     ``within_tolerance`` is True when both the largest keel step and the face
-    opening are no greater than ``tolerance_m``.
+    opening are no greater than ``tolerance_m``; equality is judged to 1e-9
+    relative (floating-point rounding only, not an allowance).
+    Raises ``ValueError`` when the trim mismatch is 90 degrees or more.
     """
     b2 = _positive("half_breadth_m", half_breadth_m)
     depth = _positive("depth_m", depth_m)
@@ -115,6 +120,10 @@ def screen_joint_alignment(
     max_step = max(abs(step_cl), abs(step_sb), abs(step_ps))
 
     mismatch = math.atan(part_a.keel_slope) - math.atan(part_b.keel_slope)
+    if abs(mismatch) >= math.pi / 2:
+        raise ValueError(
+            f"trim mismatch {math.degrees(mismatch):.4f} deg is 90 deg or more; "
+            "the face opening is undefined there")
     opening = depth * math.tan(abs(mismatch))
 
     return JointAlignment(
@@ -125,5 +134,5 @@ def screen_joint_alignment(
         trim_mismatch_rad=mismatch,
         face_opening_m=opening,
         tolerance_m=tol,
-        within_tolerance=bool(max_step <= tol and opening <= tol),
+        within_tolerance=within_limit(max_step, tol) and within_limit(opening, tol),
     )

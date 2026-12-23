@@ -1,0 +1,1 @@
+- Joining-alignment screen rejects a trim mismatch of 90° or more, which gave a negative face opening that passed, and judges an exact fit at the tolerance to 1e-9 relative so floating-point rounding no longer fails it (follow-up to #6036).
