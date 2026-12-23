@@ -1,0 +1,1301 @@
+# Signal processing and extreme statistics benchmark: FFT amplitude, phase and
+# one-sided normalisation, PSD by FFT, Welch and periodogram (Parseval), window-
+# averaged FFT, spectrum filtering and inverse transform, peak finding, IIR and
+# FFT filters, LMS adaptive filter, time-series statistics, zero crossings,
+# Hilbert envelope, detrending, smoothing, resampling and outlier removal,
+# ASTM E1049 rainflow counting and Miner damage, uncertainty priors and
+# analytics, and the motion_forecast spectral moments, bandwidth horizon,
+# directional spreading, dispersion, JONSWAP shape and transfer functions.
+# Run with benchmarks/signal_statistics/run.py.
+#
+# Scope: src/digitalmodel/signal_processing, uncertainty, motion_forecast.
+# These modules hold no Rayleigh or Rice most probable maximum and no Gumbel
+# or Weibull fit; those live in other packages and are not scored here.
+#
+# One entry per case:
+#   id           unique, prefixed by topic
+#   function     the public function, method or property the case scores
+#   call / instance / args / kwargs, or adapter / inputs   (see run.py)
+#   outputs      output name -> path into the result (call cases)
+#   expected     output name -> expected value
+#   tolerance    {rel: x} and/or {abs: x}; a key per output overrides
+#   units        unit of every input key and expected output ("-" = none)
+#   source       type: textbook | standard | published_table | hand_calculation
+#                ref: the publication, by section or equation number only
+#   hand_calculation   the arithmetic behind the expected value
+#   assumed      true when a value is not confirmed by two sources (not scored)
+#
+# Test records: a sinusoid with k whole cycles in N samples sits exactly on
+# DFT bin k, so its DFT is closed form (X_k = -j A N / 2 for A sin, A N / 2 for
+# A cos, zero elsewhere) and there is no leakage. Signal amplitudes are in m,
+# so a PSD is in m2/Hz.
+#
+# One-sided spectrum convention (MathWorks fft documentation, single-sided
+# amplitude example; NI LabVIEW "Output Units for FFT-Based VIs"): amplitude
+# = |X_k| / N, doubled for every bin except DC and, for even N, Nyquist.
+# One-sided PSD: G_k = 2 |X_k|^2 / (N fs) except DC and Nyquist (not doubled),
+# so that sum(G_k) df = mean square (Parseval), df = fs / N; scipy.signal
+# 'density' scaling is the same (V**2/Hz).
+#
+# Tolerances: closed forms in double precision get rel 1e-9 (abs 1e-12 for a
+# zero); a filter steady state read from a finite record gets the stated
+# tolerance.
+
+cases:
+
+# ===========================================================================
+# FFT amplitude, phase and DC (SpectralAnalyzer.compute_spectrum, method fft)
+# ===========================================================================
+- id: fft-sine-amplitude-phase-k40
+  function: digitalmodel.signal_processing.signal_analysis.core.spectral:SpectralAnalyzer.compute_spectrum
+  adapter: spectrum
+  inputs: {method: fft, fs: 100.0, N: 1024, A: 2.0, k: 40, shape: sin, detrend: none}
+  expected: {amp_k: 2.0, phase_k_deg: -90.0, f_peak: 3.90625}
+  tolerance: {rel: 1.0e-9, phase_k_deg: {abs: 1.0e-6}}
+  units: {method: "-", fs: Hz, N: "-", A: m, k: "-", shape: "-", detrend: "-", amp_k: m, phase_k_deg: deg, f_peak: Hz}
+  source:
+    type: textbook
+    ref: Oppenheim & Schafer, Discrete-Time Signal Processing, 3rd ed. (2010), Sec. 8.5 (DFT of a sinusoid on a bin); MathWorks fft documentation, single-sided amplitude spectrum
+  hand_calculation: >-
+    x = 2 sin(2 pi 40 n / 1024): X_40 = -j A N / 2 = -j 1024, |X_40| 2 / N = 2.0 m,
+    arg = -90 deg; f = k fs / N = 40 x 100 / 1024 = 3.90625 Hz.
+
+- id: fft-cosine-phase-zero
+  function: digitalmodel.signal_processing.signal_analysis.core.spectral:SpectralAnalyzer.compute_spectrum
+  adapter: spectrum
+  inputs: {method: fft, fs: 10.0, N: 256, A: 0.5, k: 12, shape: cos, detrend: none}
+  expected: {amp_k: 0.5, phase_k_deg: 0.0}
+  tolerance: {rel: 1.0e-9, phase_k_deg: {abs: 1.0e-6}}
+  units: {method: "-", fs: Hz, N: "-", A: m, k: "-", shape: "-", detrend: "-", amp_k: m, phase_k_deg: deg}
+  source:
+    type: textbook
+    ref: Oppenheim & Schafer (2010), Sec. 8.5
+  hand_calculation: X_12 = A N / 2 = 64 (real), amplitude 2 x 64 / 256 = 0.5 m, phase 0 deg.
+
+- id: fft-sine-default-linear-detrend
+  function: digitalmodel.signal_processing.signal_analysis.core.spectral:SpectralAnalyzer.compute_spectrum
+  adapter: spectrum
+  inputs: {method: fft, fs: 100.0, N: 1024, A: 2.0, k: 40, shape: sin}
+  expected: {amp_k: 2.0}
+  tolerance: {rel: 1.0e-3}
+  units: {method: "-", fs: Hz, N: "-", A: m, k: "-", shape: "-", amp_k: m}
+  source:
+    type: textbook
+    ref: Oppenheim & Schafer (2010), Sec. 8.5
+  hand_calculation: >-
+    Default detrend='linear' subtracts the least-squares line of the sine (slope
+    -A N/(pi k) / sum(n^2)-weighted, about 2e-3 m per record), whose DFT leaks a
+    few 1e-4 into bin 40; amplitude 2.0 m within 0.1 %.
+
+- id: fft-dc-constant-record
+  function: digitalmodel.signal_processing.signal_analysis.core.spectral:SpectralAnalyzer.compute_spectrum
+  adapter: spectrum
+  inputs: {method: fft, fs: 10.0, N: 64, A: 3.0, shape: const, detrend: none}
+  expected: {dc: 3.0}
+  tolerance: {rel: 1.0e-9}
+  units: {method: "-", fs: Hz, N: "-", A: m, shape: "-", detrend: "-", dc: m}
+  source:
+    type: standard
+    ref: MathWorks fft documentation (single-sided spectrum P1(2:end-1) = 2 P1(2:end-1)); NI LabVIEW Output Units for FFT-Based VIs (DC excluded from the factor 2)
+  hand_calculation: X_0 = sum x = 3 x 64 = 192; DC amplitude |X_0| / N = 3.0 m (not doubled).
+
+- id: fft-dc-offset-sine
+  function: digitalmodel.signal_processing.signal_analysis.core.spectral:SpectralAnalyzer.compute_spectrum
+  adapter: spectrum
+  inputs: {method: fft, fs: 10.0, N: 256, A: 1.0, k: 8, shape: sin, offset: 1.5, detrend: none}
+  expected: {dc: 1.5, amp_k: 1.0}
+  tolerance: {rel: 1.0e-9}
+  units: {method: "-", fs: Hz, N: "-", A: m, k: "-", shape: "-", offset: m, detrend: "-", dc: m, amp_k: m}
+  source:
+    type: standard
+    ref: MathWorks fft documentation, single-sided amplitude; NI LabVIEW Output Units for FFT-Based VIs
+  hand_calculation: Mean 1.5 m -> DC amplitude 1.5 m; sine on bin 8 -> 2 |X_8| / N = 1.0 m.
+
+- id: fft-zero-record
+  function: digitalmodel.signal_processing.signal_analysis.core.spectral:SpectralAnalyzer.compute_spectrum
+  adapter: spectrum
+  inputs: {method: fft, fs: 10.0, N: 16, A: 0.0, shape: const}
+  expected: {dc: 0.0, mean_square: 0.0}
+  tolerance: {abs: 1.0e-15}
+  units: {method: "-", fs: Hz, N: "-", A: m, shape: "-", dc: m, mean_square: m2}
+  source:
+    type: hand_calculation
+    ref: Parseval's theorem, Oppenheim & Schafer (2010), Sec. 8.6.4 (Eq. 8.159)
+  hand_calculation: A zero record has a zero DFT; every amplitude and the mean square are 0.
+
+# ===========================================================================
+# Parseval: one-sided PSD normalisation
+# ===========================================================================
+- id: fft-parseval-power-fs100
+  function: digitalmodel.signal_processing.signal_analysis.core.spectral:SpectralAnalyzer.compute_spectrum
+  adapter: spectrum
+  inputs: {method: fft, fs: 100.0, N: 1024, A: 2.0, k: 40, shape: sin, detrend: none}
+  expected: {mean_square: 2.0}
+  tolerance: {rel: 1.0e-9}
+  units: {method: "-", fs: Hz, N: "-", A: m, k: "-", shape: "-", detrend: "-", mean_square: m2}
+  source:
+    type: textbook
+    ref: Parseval's theorem for the DFT, Oppenheim & Schafer (2010), Eq. 8.159; one-sided PSD G_k = 2|X_k|^2/(N fs), scipy.signal.periodogram 'density' scaling (V**2/Hz)
+  hand_calculation: >-
+    Mean square of A sin = A^2 / 2 = 2.0 m2, so sum(G_k) df = 2.0 m2 for a
+    one-sided PSD. The 'power' column is |X_k|^2 2/N = 2048 at bin 40; times
+    df = 100/1024 gives 200, i.e. fs x the mean square.
+
+- id: fft-parseval-power-fs1
+  function: digitalmodel.signal_processing.signal_analysis.core.spectral:SpectralAnalyzer.compute_spectrum
+  adapter: spectrum
+  inputs: {method: fft, fs: 1.0, N: 1024, A: 2.0, k: 40, shape: sin, detrend: none}
+  expected: {mean_square: 2.0}
+  tolerance: {rel: 1.0e-9}
+  units: {method: "-", fs: Hz, N: "-", A: m, k: "-", shape: "-", detrend: "-", mean_square: m2}
+  source:
+    type: textbook
+    ref: Oppenheim & Schafer (2010), Eq. 8.159
+  hand_calculation: As fft-parseval-power-fs100 with fs = 1 Hz; mean square A^2/2 = 2.0 m2.
+
+- id: fft-psd-parseval-fs100
+  function: digitalmodel.signal_processing.signal_analysis.core.spectral:SpectralAnalyzer.compute_psd
+  adapter: spectrum
+  inputs: {method: psd_fft, fs: 100.0, N: 1024, A: 2.0, k: 40, shape: sin, detrend: none}
+  expected: {mean_square: 2.0, psd_k: 20.48}
+  tolerance: {rel: 1.0e-9}
+  units: {method: "-", fs: Hz, N: "-", A: m, k: "-", shape: "-", detrend: "-", mean_square: m2, psd_k: m2/Hz}
+  source:
+    type: textbook
+    ref: Oppenheim & Schafer (2010), Eq. 8.159; scipy.signal.periodogram 'density' scaling
+  hand_calculation: >-
+    One-sided PSD at bin 40 = 2 |X_40|^2 / (N fs) = 2 x 1024^2 / (1024 x 100) =
+    20.48 m2/Hz = (A^2/2) / df; integral 20.48 x 100/1024 = 2.0 m2.
+
+- id: fft-parseval-int64-odd-record
+  function: digitalmodel.signal_processing.signal_analysis.core.spectral:SpectralAnalyzer.compute_spectrum
+  adapter: spectrum
+  inputs: {method: fft, fs: 1.0, N: 9, shape: ints, detrend: mean}
+  expected: {mean_square: 6.666666666666667}
+  tolerance: {rel: 1.0e-9}
+  units: {method: "-", fs: Hz, N: "-", shape: "-", detrend: "-", mean_square: m2}
+  source:
+    type: hand_calculation
+    ref: Oppenheim & Schafer (2010), Eq. 8.159; variance of 1..n = (n^2 - 1)/12
+  hand_calculation: >-
+    NumPy int64 record 1..9, mean removed: mean square = (81 - 1)/12 = 6.6667 m2;
+    odd N has no Nyquist bin, fs = 1 Hz keeps the normalisation neutral.
+
+- id: fft-parseval-nyquist-bin
+  function: digitalmodel.signal_processing.signal_analysis.core.spectral:SpectralAnalyzer.compute_spectrum
+  adapter: spectrum
+  inputs: {method: fft, fs: 1.0, N: 64, A: 1.0, k: 32, shape: cos, detrend: none}
+  expected: {mean_square: 1.0}
+  tolerance: {rel: 1.0e-9}
+  units: {method: "-", fs: Hz, N: "-", A: m, k: "-", shape: "-", detrend: "-", mean_square: m2}
+  source:
+    type: standard
+    ref: MathWorks fft documentation (bins 0..N/2 kept, Nyquist not doubled); Oppenheim & Schafer (2010), Eq. 8.159
+  hand_calculation: >-
+    cos(pi n) = (-1)^n, mean square 1.0 m2, all of it in the Nyquist bin
+    X_32 = 64; a one-sided spectrum of an even record keeps bins 0..N/2.
+
+# ===========================================================================
+# PSD by Welch and periodogram
+# ===========================================================================
+- id: psd-welch-parseval-sine
+  function: digitalmodel.signal_processing.signal_analysis.core.spectral:SpectralAnalyzer.compute_spectrum
+  adapter: spectrum
+  inputs: {method: welch, fs: 100.0, N: 4096, A: 2.0, k: 640, shape: sin, nperseg: 256}
+  expected: {mean_square: 2.0, f_peak: 15.625}
+  tolerance: {rel: 1.0e-9}
+  units: {method: "-", fs: Hz, N: "-", A: m, k: "-", shape: "-", nperseg: "-", mean_square: m2, f_peak: Hz}
+  source:
+    type: textbook
+    ref: Welch, IEEE Trans. Audio Electroacoust. AU-15 (1967) 70-73; Oppenheim & Schafer (2010), Sec. 10.5.3; scipy.signal.welch 'density' scaling
+  hand_calculation: >-
+    40 cycles per 256-sample Hann segment. Per segment sum(G) df =
+    sum(x^2 w^2)/sum(w^2) = A^2/2 exactly, because w^2 of a periodic Hann window
+    holds harmonics 0..2 only and cos(2 theta n) is at 80 cycles; average 2.0 m2.
+    Peak at 640 x 100 / 4096 = 15.625 Hz.
+
+- id: psd-periodogram-parseval-sine
+  function: digitalmodel.signal_processing.signal_analysis.core.spectral:SpectralAnalyzer.compute_spectrum
+  adapter: spectrum
+  inputs: {method: periodogram, fs: 100.0, N: 1024, A: 2.0, k: 40, shape: sin}
+  expected: {mean_square: 2.0, psd_k: 20.48}
+  tolerance: {rel: 1.0e-9}
+  units: {method: "-", fs: Hz, N: "-", A: m, k: "-", shape: "-", mean_square: m2, psd_k: m2/Hz}
+  source:
+    type: textbook
+    ref: Oppenheim & Schafer (2010), Eq. 8.159 and Sec. 10.5.1; scipy.signal.periodogram 'density'
+  hand_calculation: G_40 = 2 x 1024^2 / (1024 x 100) = 20.48 m2/Hz; integral A^2/2 = 2.0 m2.
+
+- id: psd-periodogram-parseval-ramp-odd
+  function: digitalmodel.signal_processing.signal_analysis.core.spectral:SpectralAnalyzer.compute_spectrum
+  adapter: spectrum
+  inputs: {method: periodogram, fs: 4.0, N: 11, A: 1.0, shape: ramp}
+  expected: {mean_square: 10.0}
+  tolerance: {rel: 1.0e-9}
+  units: {method: "-", fs: Hz, N: "-", A: m, shape: "-", mean_square: m2}
+  source:
+    type: hand_calculation
+    ref: Parseval, Oppenheim & Schafer (2010), Eq. 8.159; scipy.signal.periodogram default detrend 'constant'
+  hand_calculation: Ramp 0..10, mean removed; variance (11^2 - 1)/12 = 10.0 m2.
+
+- id: psd-periodogram-int64
+  function: digitalmodel.signal_processing.signal_analysis.core.spectral:SpectralAnalyzer.compute_spectrum
+  adapter: spectrum
+  inputs: {method: periodogram, fs: 2.0, N: 9, shape: ints}
+  expected: {mean_square: 6.666666666666667}
+  tolerance: {rel: 1.0e-9}
+  units: {method: "-", fs: Hz, N: "-", shape: "-", mean_square: m2}
+  source:
+    type: hand_calculation
+    ref: Oppenheim & Schafer (2010), Eq. 8.159
+  hand_calculation: NumPy int64 record 1..9; variance (81 - 1)/12 = 6.6667 m2, independent of fs.
+
+- id: psd-welch-zero-record
+  function: digitalmodel.signal_processing.signal_analysis.core.spectral:SpectralAnalyzer.compute_spectrum
+  adapter: spectrum
+  inputs: {method: welch, fs: 10.0, N: 512, A: 0.0, shape: const}
+  expected: {mean_square: 0.0, n_bins: 129}
+  tolerance: {abs: 1.0e-15}
+  units: {method: "-", fs: Hz, N: "-", A: m, shape: "-", mean_square: m2, n_bins: "-"}
+  source:
+    type: hand_calculation
+    ref: Welch (1967); one-sided bins of a 256-sample segment = 256/2 + 1
+  hand_calculation: Zero record -> zero PSD; default nperseg = min(256, 512) = 256 -> 129 bins.
+
+# ===========================================================================
+# Window-averaged FFT
+# ===========================================================================
+- id: wfft-hann-amplitude
+  function: digitalmodel.signal_processing.signal_analysis.core.spectral:SpectralAnalyzer.window_averaged_fft
+  adapter: window_averaged_fft
+  inputs: {fs: 100.0, N: 4096, A: 2.0, k: 10, window_size: 256, window_function: hann}
+  expected: {amp_peak: 2.0, f_peak: 3.90625}
+  tolerance: {rel: 1.0e-9}
+  units: {fs: Hz, N: "-", A: m, k: "-", window_size: "-", window_function: "-", amp_peak: m, f_peak: Hz}
+  source:
+    type: textbook
+    ref: Harris, Proc. IEEE 66(1) (1978) 51-83, Sec. IV and Table I (coherent gain of the Hann window 0.50)
+  hand_calculation: >-
+    The 'magnitude' column uses the 2/N amplitude scaling of compute_spectrum.
+    With a window, |X_k| = A sum(w)/2, so the amplitude is 2|X_k|/sum(w); for the
+    periodic Hann window sum(w) = N/2 (mean 0.5, the coherent gain), so a
+    2/N scaling without dividing by the coherent gain returns A/2 = 1.0 m.
+    Expected amplitude A = 2.0 m at 10 x 100/256 = 3.90625 Hz.
+
+- id: wfft-boxcar-amplitude
+  function: digitalmodel.signal_processing.signal_analysis.core.spectral:SpectralAnalyzer.window_averaged_fft
+  adapter: window_averaged_fft
+  inputs: {fs: 100.0, N: 4096, A: 2.0, k: 10, window_size: 256, window_function: boxcar}
+  expected: {amp_peak: 2.0, f_peak: 3.90625}
+  tolerance: {rel: 1.0e-9}
+  units: {fs: Hz, N: "-", A: m, k: "-", window_size: "-", window_function: "-", amp_peak: m, f_peak: Hz}
+  source:
+    type: textbook
+    ref: Harris (1978), Table I (rectangular window coherent gain 1.00)
+  hand_calculation: Rectangular window, |X_10| = A x 256 / 2 = 256; 2 x 256 / 256 = 2.0 m.
+
+- id: wfft-legacy-four-window-average
+  function: digitalmodel.signal_processing.time_series.time_series_components:TimeSeriesComponents.fft_window_analysis
+  adapter: legacy_window_fft
+  inputs: {fs: 100.0, N: 1024, A: 2.0, k: 10, window_size: 256}
+  expected: {dft_peak: 256.0, f_peak: 3.90625}
+  tolerance: {rel: 1.0e-9}
+  units: {fs: Hz, N: "-", A: m, k: "-", window_size: "-", dft_peak: m, f_peak: Hz}
+  source:
+    type: textbook
+    ref: Welch (1967), averaging of K segment transforms (divide by K); Oppenheim & Schafer (2010), Sec. 10.5.3
+  hand_calculation: >-
+    1024 / 256 = 4 whole windows, each |X_10| = A x 256 / 2 = 256 (every
+    window holds 10 whole cycles, same phase). Average of 4 equal values = 256.
+
+# ===========================================================================
+# Spectrum filtering, inverse transform and peaks
+# ===========================================================================
+- id: spec-roundtrip-odd
+  function: digitalmodel.signal_processing.signal_analysis.core.spectral:SpectralAnalyzer.inverse_transform
+  adapter: spectrum_roundtrip
+  inputs: {fs: 10.0, N: 101, seed: 1}
+  expected: {max_error: 0.0}
+  tolerance: {abs: 1.0e-12}
+  units: {fs: Hz, N: "-", seed: "-", max_error: m}
+  source:
+    type: textbook
+    ref: Oppenheim & Schafer (2010), Eq. 8.11-8.12 (DFT pair is an identity)
+  hand_calculation: IDFT(DFT(x)) = x; a real record round-trips to rounding error.
+
+- id: spec-roundtrip-even
+  function: digitalmodel.signal_processing.signal_analysis.core.spectral:SpectralAnalyzer.inverse_transform
+  adapter: spectrum_roundtrip
+  inputs: {fs: 10.0, N: 128, seed: 2}
+  expected: {max_error: 0.0}
+  tolerance: {abs: 1.0e-12}
+  units: {fs: Hz, N: "-", seed: "-", max_error: m}
+  source:
+    type: textbook
+    ref: Oppenheim & Schafer (2010), Eq. 8.11-8.12
+  hand_calculation: As spec-roundtrip-odd, even N (Nyquist coefficient kept in attrs).
+
+- id: spec-bandpass-inverse
+  function: digitalmodel.signal_processing.signal_analysis.core.spectral:SpectralAnalyzer.filter_spectrum
+  adapter: spectrum_roundtrip
+  inputs: {fs: 256.0, N: 256, k_keep: 10, k_drop: 40, low: 5.0, high: 20.0}
+  expected: {max_error: 0.0}
+  tolerance: {abs: 1.0e-12}
+  units: {fs: Hz, N: "-", k_keep: "-", k_drop: "-", low: Hz, high: Hz, max_error: m}
+  source:
+    type: textbook
+    ref: Oppenheim & Schafer (2010), Sec. 8.5 (bin-centred tones are orthogonal)
+  hand_calculation: df = 1 Hz; 10 Hz is in [5, 20], 40 Hz is not; result is the 10 Hz cosine exactly.
+
+- id: spec-find-peaks-min-distance-hz
+  function: digitalmodel.signal_processing.signal_analysis.core.spectral:SpectralAnalyzer.find_peaks
+  adapter: spectrum_peaks
+  inputs: {fs: 100.0, N: 2000, f1: 10.0, f2: 10.5, a2: 0.8, threshold: 0.1, min_distance: 1.0}
+  expected: {n_peaks: 1}
+  tolerance: {abs: 0.0}
+  units: {fs: Hz, N: "-", f1: Hz, f2: Hz, a2: "-", threshold: m2, min_distance: Hz, n_peaks: "-"}
+  source:
+    type: hand_calculation
+    ref: The method's documented contract (min_distance is 'Minimum frequency distance between peaks'); scipy.signal.find_peaks 'distance' is in samples
+  hand_calculation: >-
+    Peaks at 10.0 and 10.5 Hz are 0.5 Hz apart, less than min_distance = 1.0 Hz,
+    so only the higher (10 Hz) remains: 1 peak. In bins: 1.0 Hz / 0.05 Hz = 20.
+
+- id: spec-find-peaks-separated
+  function: digitalmodel.signal_processing.signal_analysis.core.spectral:SpectralAnalyzer.find_peaks
+  adapter: spectrum_peaks
+  inputs: {fs: 100.0, N: 2000, f1: 10.0, f2: 15.0, a2: 0.8, threshold: 0.1, min_distance: 1.0}
+  expected: {n_peaks: 2}
+  tolerance: {abs: 0.0}
+  units: {fs: Hz, N: "-", f1: Hz, f2: Hz, a2: "-", threshold: m2, min_distance: Hz, n_peaks: "-"}
+  source:
+    type: hand_calculation
+    ref: As spec-find-peaks-min-distance-hz
+  hand_calculation: Peaks 5 Hz apart exceed 1 Hz; both bin-centred tones remain, 2 peaks.
+
+# ===========================================================================
+# IIR filter design (FrequencyFilter.design_filter + get_frequency_response)
+# ===========================================================================
+- id: filt-butter-lowpass-cutoff
+  function: digitalmodel.signal_processing.signal_analysis.filters.frequency:FrequencyFilter.design_filter
+  adapter: filter_response
+  inputs: {filter_type: butterworth, order: 4, fc: 10.0, fs: 100.0, f_eval: 10.0}
+  expected: {gain: 0.7071067811865476}
+  tolerance: {rel: 1.0e-9}
+  units: {filter_type: "-", order: "-", fc: Hz, fs: Hz, f_eval: Hz, gain: "-"}
+  source:
+    type: textbook
+    ref: Oppenheim & Schafer (2010), Sec. 7.3 (Butterworth |H|^2 = 1/(1 + (W/Wc)^2N), bilinear transform with prewarping, Eq. 7.26)
+  hand_calculation: At the prewarped cutoff |H|^2 = 1/2, |H| = 1/sqrt(2) = 0.70710678 (-3.01 dB).
+
+- id: filt-butter-lowpass-2fc
+  function: digitalmodel.signal_processing.signal_analysis.filters.frequency:FrequencyFilter.design_filter
+  adapter: filter_response
+  inputs: {filter_type: butterworth, order: 4, fc: 10.0, fs: 100.0, f_eval: 20.0}
+  expected: {gain: 0.03996803834887157}
+  tolerance: {rel: 1.0e-9}
+  units: {filter_type: "-", order: "-", fc: Hz, fs: Hz, f_eval: Hz, gain: "-"}
+  source:
+    type: textbook
+    ref: Oppenheim & Schafer (2010), Sec. 7.3, Eq. 7.26
+  hand_calculation: >-
+    Prewarped ratio r = tan(pi 20/100)/tan(pi 10/100) = 0.7265425/0.3249197 = 2.2360680;
+    |H| = (1 + r^8)^-1/2 = (1 + 625.0)^-1/2 = 0.0399680.
+
+- id: filt-butter-highpass-cutoff
+  function: digitalmodel.signal_processing.signal_analysis.filters.frequency:FrequencyFilter.design_filter
+  adapter: filter_response
+  inputs: {filter_type: butterworth, order: 3, btype: highpass, fc: 5.0, fs: 50.0, f_eval: 5.0}
+  expected: {gain: 0.7071067811865476}
+  tolerance: {rel: 1.0e-9}
+  units: {filter_type: "-", order: "-", btype: "-", fc: Hz, fs: Hz, f_eval: Hz, gain: "-"}
+  source:
+    type: textbook
+    ref: Oppenheim & Schafer (2010), Sec. 7.3
+  hand_calculation: High-pass Butterworth is -3.01 dB at its cutoff, |H| = 0.70710678.
+
+- id: filt-butter-bandpass-centre
+  function: digitalmodel.signal_processing.signal_analysis.filters.frequency:FrequencyFilter.design_filter
+  adapter: filter_response
+  inputs: {filter_type: butterworth, order: 2, btype: bandpass, fc: 5.0, fc_high: 15.0, fs: 100.0, f_eval: 8.810409558739165}
+  expected: {gain: 1.0}
+  tolerance: {rel: 1.0e-9}
+  units: {filter_type: "-", order: "-", btype: "-", fc: Hz, fc_high: Hz, fs: Hz, f_eval: Hz, gain: "-"}
+  source:
+    type: textbook
+    ref: Oppenheim & Schafer (2010), Sec. 7.3 (lowpass-to-bandpass transformation, unit gain at the prewarped geometric centre)
+  hand_calculation: >-
+    Centre: tan(pi f0/fs)^2 = tan(pi 5/100) tan(pi 15/100) -> f0 = (100/pi)
+    atan(sqrt(0.0787017 x 0.5095254)) = 8.8104096 Hz; gain 1.
+
+- id: filt-butter-dc-gain
+  function: digitalmodel.signal_processing.signal_analysis.filters.frequency:FrequencyFilter.design_filter
+  adapter: filter_response
+  inputs: {filter_type: butterworth, order: 6, fc: 2.0, fs: 20.0, f_eval: 0.0}
+  expected: {gain: 1.0}
+  tolerance: {rel: 1.0e-9}
+  units: {filter_type: "-", order: "-", fc: Hz, fs: Hz, f_eval: Hz, gain: "-"}
+  source:
+    type: textbook
+    ref: Oppenheim & Schafer (2010), Sec. 7.3
+  hand_calculation: Butterworth low-pass |H(0)| = 1.
+
+- id: filt-cheby1-passband-edge
+  function: digitalmodel.signal_processing.signal_analysis.filters.frequency:FrequencyFilter.design_filter
+  adapter: filter_response
+  inputs: {filter_type: chebyshev1, order: 4, fc: 10.0, fs: 100.0, f_eval: 10.0, rp: 1.0}
+  expected: {gain: 0.8912509381337456}
+  tolerance: {rel: 1.0e-9}
+  units: {filter_type: "-", order: "-", fc: Hz, fs: Hz, f_eval: Hz, rp: dB, gain: "-"}
+  source:
+    type: textbook
+    ref: Oppenheim & Schafer (2010), Sec. 7.3 and Appendix B (Chebyshev I, ripple edge); scipy.signal.cheby1 (Wn is where the gain first drops below -rp)
+  hand_calculation: Gain at the passband edge = 10^(-1/20) = 0.89125094.
+
+- id: filt-cheby1-even-order-dc
+  function: digitalmodel.signal_processing.signal_analysis.filters.frequency:FrequencyFilter.design_filter
+  adapter: filter_response
+  inputs: {filter_type: chebyshev1, order: 4, fc: 10.0, fs: 100.0, f_eval: 0.0, rp: 1.0}
+  expected: {gain: 0.8912509381337456}
+  tolerance: {rel: 1.0e-9}
+  units: {filter_type: "-", order: "-", fc: Hz, fs: Hz, f_eval: Hz, rp: dB, gain: "-"}
+  source:
+    type: textbook
+    ref: Oppenheim & Schafer (2010), Appendix B (Chebyshev polynomial T_N(0) = +-1 for even N)
+  hand_calculation: Even order, T_4(0) = 1, so |H(0)|^2 = 1/(1 + eps^2) = 10^(-rp/10); |H(0)| = 0.89125094.
+
+- id: filt-cheby2-stopband-edge
+  function: digitalmodel.signal_processing.signal_analysis.filters.frequency:FrequencyFilter.design_filter
+  adapter: filter_response
+  inputs: {filter_type: chebyshev2, order: 4, fc: 10.0, fs: 100.0, f_eval: 10.0, rs: 40.0}
+  expected: {gain: 0.01}
+  tolerance: {rel: 1.0e-9}
+  units: {filter_type: "-", order: "-", fc: Hz, fs: Hz, f_eval: Hz, rs: dB, gain: "-"}
+  source:
+    type: textbook
+    ref: Oppenheim & Schafer (2010), Appendix B (Chebyshev II); scipy.signal.cheby2 (Wn is where the gain first reaches -rs)
+  hand_calculation: Gain at the stopband edge = 10^(-40/20) = 0.01.
+
+- id: filt-elliptic-passband-edge
+  function: digitalmodel.signal_processing.signal_analysis.filters.frequency:FrequencyFilter.design_filter
+  adapter: filter_response
+  inputs: {filter_type: elliptic, order: 4, fc: 10.0, fs: 100.0, f_eval: 10.0, rp: 1.0, rs: 40.0}
+  expected: {gain: 0.8912509381337456}
+  tolerance: {rel: 1.0e-9}
+  units: {filter_type: "-", order: "-", fc: Hz, fs: Hz, f_eval: Hz, rp: dB, rs: dB, gain: "-"}
+  source:
+    type: textbook
+    ref: Oppenheim & Schafer (2010), Appendix B (elliptic); scipy.signal.ellip (Wn is the passband edge, gain -rp)
+  hand_calculation: Gain at the passband edge = 10^(-1/20) = 0.89125094.
+
+- id: filt-bessel-dc-gain
+  function: digitalmodel.signal_processing.signal_analysis.filters.frequency:FrequencyFilter.design_filter
+  adapter: filter_response
+  inputs: {filter_type: bessel, order: 4, fc: 10.0, fs: 100.0, f_eval: 0.0}
+  expected: {gain: 1.0}
+  tolerance: {rel: 1.0e-9}
+  units: {filter_type: "-", order: "-", fc: Hz, fs: Hz, f_eval: Hz, gain: "-"}
+  source:
+    type: textbook
+    ref: Oppenheim & Schafer (2010), Sec. 7.3 (low-pass prototypes have unit DC gain)
+  hand_calculation: Bessel low-pass |H(0)| = 1.
+
+- id: filt-lowpass-zero-phase-at-cutoff
+  function: digitalmodel.signal_processing.signal_analysis.filters.frequency:FrequencyFilter.lowpass_filter
+  adapter: lowpass_steady_gain
+  inputs: {order: 4, fc: 10.0, fs: 100.0, f_signal: 10.0, N: 2000}
+  expected: {gain: 0.5}
+  tolerance: {rel: 1.0e-4}
+  units: {order: "-", fc: Hz, fs: Hz, f_signal: Hz, N: "-", gain: "-"}
+  source:
+    type: textbook
+    ref: Oppenheim & Schafer (2010), Sec. 5.1 (cascade of H and its time reverse gives |H|^2, zero phase); Gustafsson, IEEE Trans. Signal Process. 44(4) (1996)
+  hand_calculation: >-
+    Forward-backward filtering gives |H|^2 with zero phase: (1/sqrt 2)^2 = 0.5 at
+    the cutoff; the cosine samples hit its crest every 10 samples, so the
+    interior peak is 0.5 (edge transients excluded).
+
+- id: filt-lowpass-single-pass-at-cutoff
+  function: digitalmodel.signal_processing.signal_analysis.filters.frequency:FrequencyFilter.lowpass_filter
+  adapter: lowpass_steady_gain
+  inputs: {order: 4, fc: 10.0, fs: 100.0, f_signal: 10.0, N: 2000, zero_phase: false}
+  expected: {gain: 0.7071067811865476}
+  tolerance: {rel: 1.0e-4}
+  units: {order: "-", fc: Hz, fs: Hz, f_signal: Hz, N: "-", zero_phase: "-", gain: "-"}
+  source:
+    type: textbook
+    ref: Oppenheim & Schafer (2010), Sec. 7.3
+  hand_calculation: >-
+    Single pass |H(fc)| = 0.70710678; 4th-order Butterworth phase at the cutoff
+    is -N pi/4 = -180 deg (preserved by the bilinear map), so samples still hit
+    the crest; steady interior peak 0.7071.
+
+# ===========================================================================
+# FFT brick-wall filter and LMS adaptive filter
+# ===========================================================================
+- id: filt-fft-lowpass
+  function: digitalmodel.signal_processing.signal_analysis.filters.frequency:FrequencyFilter.fft_filter
+  adapter: fft_filter
+  inputs: {fs: 256.0, N: 256, k_keep: 10, k_drop: 40, high: 20.0}
+  expected: {max_error: 0.0}
+  tolerance: {abs: 1.0e-12}
+  units: {fs: Hz, N: "-", k_keep: "-", k_drop: "-", high: Hz, max_error: m}
+  source:
+    type: textbook
+    ref: Oppenheim & Schafer (2010), Sec. 8.5 (bin-centred tones are orthogonal)
+  hand_calculation: Bins at 1 Hz spacing; 40 Hz removed, 10 Hz cosine returned exactly.
+
+- id: filt-fft-highpass
+  function: digitalmodel.signal_processing.signal_analysis.filters.frequency:FrequencyFilter.fft_filter
+  adapter: fft_filter
+  inputs: {fs: 256.0, N: 256, k_keep: 40, k_drop: 10, low: 20.0}
+  expected: {max_error: 0.0}
+  tolerance: {abs: 1.0e-12}
+  units: {fs: Hz, N: "-", k_keep: "-", k_drop: "-", low: Hz, max_error: m}
+  source:
+    type: textbook
+    ref: Oppenheim & Schafer (2010), Sec. 8.5
+  hand_calculation: 10 Hz removed, 40 Hz cosine returned exactly.
+
+- id: filt-fft-single-bin-inclusive
+  function: digitalmodel.signal_processing.signal_analysis.filters.frequency:FrequencyFilter.fft_filter
+  adapter: fft_filter
+  inputs: {fs: 256.0, N: 256, k_keep: 10, k_drop: 40, low: 10.0, high: 10.0}
+  expected: {max_error: 0.0}
+  tolerance: {abs: 1.0e-12}
+  units: {fs: Hz, N: "-", k_keep: "-", k_drop: "-", low: Hz, high: Hz, max_error: m}
+  source:
+    type: hand_calculation
+    ref: The method's documented contract (inclusive band; equal bounds keep one bin)
+  hand_calculation: Band [10, 10] Hz keeps bin 10 only; the 10 Hz cosine is returned.
+
+- id: filt-fft-int64-sampling-rate
+  function: digitalmodel.signal_processing.signal_analysis.filters.frequency:FrequencyFilter.fft_filter
+  call: digitalmodel.signal_processing.signal_analysis.filters.frequency:FrequencyFilter.fft_filter
+  instance: {new: "digitalmodel.signal_processing.signal_analysis.filters.frequency:FrequencyFilter"}
+  kwargs: {signal: {array: [1.0, 2.0, 3.0, 4.0]}, sampling_rate: {numpy: int64, value: 4}}
+  outputs: {x2: "2"}
+  expected: {x2: 3.0}
+  tolerance: {rel: 1.0e-12}
+  units: {signal: m, sampling_rate: Hz, x2: m}
+  source:
+    type: hand_calculation
+    ref: Oppenheim & Schafer (2010), Eq. 8.11-8.12
+  hand_calculation: No cutoffs = all bins kept (0..fs/2); NumPy int64 fs accepted; record returned, x[2] = 3.0.
+
+- id: filt-fft-nan-refused
+  function: digitalmodel.signal_processing.signal_analysis.filters.frequency:FrequencyFilter.fft_filter
+  adapter: refusal
+  inputs:
+    instance: {new: "digitalmodel.signal_processing.signal_analysis.filters.frequency:FrequencyFilter"}
+    target: fft_filter
+    kwargs: {signal: {array: [1.0, .nan, 3.0, 4.0]}, sampling_rate: 4.0}
+  expected: {outcome: ValueError}
+  units: {instance: "-", target: "-", kwargs: "-", outcome: "-"}
+  source:
+    type: hand_calculation
+    ref: The method's documented contract (finite nonempty real record); IEEE 754 NaN propagation through the DFT
+  hand_calculation: A NaN sample makes every DFT bin NaN; the method refuses it with ValueError.
+
+- id: filt-lms-weight-recursion
+  function: digitalmodel.signal_processing.signal_analysis.filters.frequency:FrequencyFilter.adaptive_filter
+  call: digitalmodel.signal_processing.signal_analysis.filters.frequency:FrequencyFilter.adaptive_filter
+  instance: {new: "digitalmodel.signal_processing.signal_analysis.filters.frequency:FrequencyFilter"}
+  kwargs: {signal: {array: [1.0, 1.0, 1.0, 1.0, 1.0]}, reference: {array: [1.0, 1.0, 1.0, 1.0, 1.0]}, n_taps: 1, mu: 0.1}
+  outputs: {weight: "1.0", y4: "0.4"}
+  expected: {weight: 0.40951, y4: 0.3439}
+  tolerance: {rel: 1.0e-9}
+  units: {signal: m, reference: m, n_taps: "-", mu: 1/m2, weight: "-", y4: m}
+  source:
+    type: textbook
+    ref: Widrow & Stearns, Adaptive Signal Processing (1985), Ch. 6, LMS update w(n+1) = w(n) + mu e(n) x(n); Haykin, Adaptive Filter Theory, LMS chapter
+  hand_calculation: >-
+    One tap, x = d = 1: y(n) = w(n), w(n+1) = w(n) + 0.1 (1 - w(n)) -> w(n) = 1 - 0.9^n.
+    y(4) = 1 - 0.9^4 = 0.3439; final w(5) = 1 - 0.9^5 = 0.40951.
+
+# ===========================================================================
+# Time-series statistics, crossings, envelope (TimeSeriesProcessor)
+# ===========================================================================
+- id: ts-sine-moments
+  function: digitalmodel.signal_processing.signal_analysis.core.timeseries:TimeSeriesProcessor.calculate_statistics
+  adapter: sine_statistics
+  inputs: {A: 2.0, k: 5, N: 200}
+  expected: {rms: 1.4142135623730951, std: 1.4142135623730951, crest_factor: 1.4142135623730951, kurtosis: -1.5, skewness: 0.0}
+  tolerance: {rel: 1.0e-9, skewness: {abs: 1.0e-12}}
+  units: {A: m, k: "-", N: "-", rms: m, std: m, crest_factor: "-", kurtosis: "-", skewness: "-"}
+  source:
+    type: textbook
+    ref: Bendat & Piersol, Random Data, 4th ed. (2010), Sec. 3.2 (moments of a sine wave); kurtosis of a sine E[x^4]/sigma^4 = 3/2
+  hand_calculation: >-
+    rms = A/sqrt 2 = 1.41421 m; std (mean 0) = 1.41421 m; crest = A/rms = sqrt 2
+    (40 samples per cycle hit the crest); E[sin^4] = 3/8 -> kurtosis 3/8/(1/2)^2 = 1.5,
+    excess -1.5; odd moment 0.
+
+- id: ts-sine-hilbert-envelope
+  function: digitalmodel.signal_processing.signal_analysis.core.timeseries:TimeSeriesProcessor.calculate_envelope
+  adapter: sine_statistics
+  inputs: {A: 2.0, k: 10, N: 400}
+  expected: {envelope_min: 2.0, envelope_max: 2.0}
+  tolerance: {rel: 1.0e-9}
+  units: {A: m, k: "-", N: "-", envelope_min: m, envelope_max: m}
+  source:
+    type: textbook
+    ref: Bendat & Piersol (2010), Sec. 13.1 (Hilbert transform of sin is -cos; envelope |x + j H[x]| = A)
+  hand_calculation: Whole cycles, so the DFT-based analytic signal is exact; envelope = 2.0 m everywhere.
+
+- id: ts-sine-up-crossings
+  function: digitalmodel.signal_processing.signal_analysis.core.timeseries:TimeSeriesProcessor.find_zero_crossings
+  adapter: sine_statistics
+  inputs: {A: 1.0, k: 5, N: 200, phase_deg: 10.0}
+  expected: {up_crossings: 5}
+  tolerance: {abs: 0.0}
+  units: {A: m, k: "-", N: "-", phase_deg: deg, up_crossings: "-"}
+  source:
+    type: standard
+    ref: IAHR List of Sea State Parameters, J. Waterway Port Coastal Ocean Eng. 115(6) (1989) (zero-up-crossing definition); DNV-RP-C205 (2021) Sec. 3.3 (zero-up-crossing period)
+  hand_calculation: Phase 10 deg to 1810 deg; up-crossings at 360, 720, 1080, 1440, 1800 deg = 5.
+
+- id: ts-zero-sample-up-crossings
+  function: digitalmodel.signal_processing.signal_analysis.core.timeseries:TimeSeriesProcessor.find_zero_crossings
+  adapter: zero_crossings
+  inputs: {signal: [-1.0, 0.0, 1.0, 0.0, -1.0, 0.0, 1.0], direction: positive}
+  expected: {count: 2}
+  tolerance: {abs: 0.0}
+  units: {signal: m, direction: "-", count: "-"}
+  source:
+    type: standard
+    ref: IAHR List of Sea State Parameters (1989), zero-up-crossing definition; DNV-RP-C205 (2021) Sec. 3.3
+  hand_calculation: >-
+    The record passes upward through zero twice (-1 -> 0 -> 1 at samples 0-2 and
+    4-6); each passage is one up-crossing however many samples sit on zero.
+
+- id: ts-zero-sample-all-crossings
+  function: digitalmodel.signal_processing.signal_analysis.core.timeseries:TimeSeriesProcessor.find_zero_crossings
+  adapter: zero_crossings
+  inputs: {signal: [-1.0, 0.0, 1.0, 0.0, -1.0, 0.0, 1.0], direction: both}
+  expected: {count: 3}
+  tolerance: {abs: 0.0}
+  units: {signal: m, direction: "-", count: "-"}
+  source:
+    type: standard
+    ref: IAHR List of Sea State Parameters (1989); DNV-RP-C205 (2021) Sec. 3.3
+  hand_calculation: Two up-crossings and one down-crossing (1 -> 0 -> -1) = 3 crossings.
+
+- id: ts-single-crossing-statistics
+  function: digitalmodel.signal_processing.signal_analysis.core.timeseries:TimeSeriesProcessor.calculate_statistics
+  adapter: zero_crossings
+  inputs: {signal: [-1.0, 1.0]}
+  expected: {zero_crossings: 1}
+  tolerance: {abs: 0.0}
+  units: {signal: m, zero_crossings: "-"}
+  source:
+    type: standard
+    ref: IAHR List of Sea State Parameters (1989); DNV-RP-C205 (2021) Sec. 3.3
+  hand_calculation: One sign change, one (up-)crossing; under either reading (all crossings or up-crossings) the count is 1.
+
+- id: ts-detrend-linear
+  function: digitalmodel.signal_processing.signal_analysis.core.timeseries:TimeSeriesProcessor.detrend
+  call: digitalmodel.signal_processing.signal_analysis.core.timeseries:TimeSeriesProcessor.detrend
+  instance: {new: "digitalmodel.signal_processing.signal_analysis.core.timeseries:TimeSeriesProcessor"}
+  kwargs: {signal: {array: [3.0, 3.5, 4.0, 4.5, 5.0, 5.5, 6.0, 6.5]}, method: linear}
+  outputs: {r0: "0", r7: "7"}
+  expected: {r0: 0.0, r7: 0.0}
+  tolerance: {abs: 1.0e-12}
+  units: {signal: m, method: "-", r0: m, r7: m}
+  source:
+    type: hand_calculation
+    ref: Bendat & Piersol (2010), Sec. 11.1.2 (trend removal by least squares)
+  hand_calculation: x = 3 + 0.5 n is its own least-squares line; residual 0.
+
+- id: ts-detrend-quadratic
+  function: digitalmodel.signal_processing.signal_analysis.core.timeseries:TimeSeriesProcessor.detrend
+  call: digitalmodel.signal_processing.signal_analysis.core.timeseries:TimeSeriesProcessor.detrend
+  instance: {new: "digitalmodel.signal_processing.signal_analysis.core.timeseries:TimeSeriesProcessor"}
+  kwargs: {signal: {array: [1.0, 3.0, 9.0, 19.0, 33.0, 51.0]}, method: polynomial, order: 2}
+  outputs: {r5: "5"}
+  expected: {r5: 0.0}
+  tolerance: {abs: 1.0e-10}
+  units: {signal: m, method: "-", order: "-", r5: m}
+  source:
+    type: hand_calculation
+    ref: Bendat & Piersol (2010), Sec. 11.1.2
+  hand_calculation: x = 1 + 2 n^2 is a quadratic; order-2 fit removes it exactly.
+
+- id: ts-moving-average-ramp
+  function: digitalmodel.signal_processing.signal_analysis.core.timeseries:TimeSeriesProcessor.smooth
+  call: digitalmodel.signal_processing.signal_analysis.core.timeseries:TimeSeriesProcessor.smooth
+  instance: {new: "digitalmodel.signal_processing.signal_analysis.core.timeseries:TimeSeriesProcessor"}
+  kwargs: {signal: {array: [0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0]}, window_size: 3}
+  outputs: {s0: "0", s5: "5"}
+  expected: {s0: 0.3333333333333333, s5: 5.0}
+  tolerance: {rel: 1.0e-12}
+  units: {signal: m, window_size: "-", s0: m, s5: m}
+  source:
+    type: hand_calculation
+    ref: Oppenheim & Schafer (2010), Sec. 2.3 (moving average); edge-value padding as documented in the module
+  hand_calculation: Interior (4 + 5 + 6)/3 = 5.0; first sample with edge padding (0 + 0 + 1)/3 = 0.3333.
+
+- id: ts-resample-linear-ramp
+  function: digitalmodel.signal_processing.signal_analysis.core.timeseries:TimeSeriesProcessor.resample
+  call: digitalmodel.signal_processing.signal_analysis.core.timeseries:TimeSeriesProcessor.resample
+  instance: {new: "digitalmodel.signal_processing.signal_analysis.core.timeseries:TimeSeriesProcessor"}
+  kwargs: {signal: {array: [0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0]}, original_rate: 10.0, target_rate: 20.0}
+  outputs: {x3: "0.3", t3: "1.3"}
+  expected: {x3: 1.5, t3: 0.15}
+  tolerance: {rel: 1.0e-12}
+  units: {signal: m, original_rate: Hz, target_rate: Hz, x3: m, t3: s}
+  source:
+    type: hand_calculation
+    ref: Linear interpolation is exact for a linear record
+  hand_calculation: New sample 3 at t = 3/20 = 0.15 s; ramp value 10 x 0.15 = 1.5 m.
+
+- id: ts-outlier-zscore
+  function: digitalmodel.signal_processing.signal_analysis.core.timeseries:TimeSeriesProcessor.remove_outliers
+  call: digitalmodel.signal_processing.signal_analysis.core.timeseries:TimeSeriesProcessor.remove_outliers
+  instance: {new: "digitalmodel.signal_processing.signal_analysis.core.timeseries:TimeSeriesProcessor"}
+  kwargs: {signal: {array: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 100.0]}, threshold: 3.0}
+  outputs: {x11: "11"}
+  expected: {x11: 1.0}
+  tolerance: {rel: 1.0e-12}
+  units: {signal: m, threshold: "-", x11: m}
+  source:
+    type: hand_calculation
+    ref: z-score rule |x - mean|/sigma > threshold
+  hand_calculation: >-
+    mean 9.25, sigma (ddof 0) 27.362; z(100) = 90.75/27.362 = sqrt(11) = 3.317 > 3;
+    replaced by linear interpolation (end value held) = 1.0.
+
+# ===========================================================================
+# Rainflow counting (ASTM E1049-85 Sec. 5.4.4 example) and Miner damage
+# ===========================================================================
+- id: rainflow-astm-e1049-example
+  function: digitalmodel.signal_processing.signal_analysis.core.rainflow:RainflowCounter.count_cycles
+  adapter: rainflow_by_range
+  inputs: {signal: [-2.0, 1.0, -3.0, 5.0, -1.0, 3.0, -4.0, 4.0, -2.0]}
+  expected: {r3: 0.5, r4: 1.5, r6: 0.5, r8: 1.0, r9: 0.5, total: 4.0}
+  tolerance: {abs: 1.0e-12}
+  units: {signal: MPa, r3: cycles, r4: cycles, r6: cycles, r8: cycles, r9: cycles, total: cycles}
+  source:
+    type: standard
+    ref: ASTM E1049-85 (reapproved 2017), Sec. 5.4.4 rainflow example; values confirmed by ffpack ASTM counting cookbook and MathWorks rainflow documentation (same sequence)
+  hand_calculation: >-
+    Published result by range: 3 -> 0.5, 4 -> 1.5, 6 -> 0.5, 8 -> 1.0, 9 -> 0.5;
+    total 4.0 cycles.
+
+- id: rainflow-miner-damage-astm-example
+  function: digitalmodel.signal_processing.signal_analysis.fatigue.damage:FatigueDamageCalculator.calculate_damage
+  adapter: rainflow_by_range
+  inputs: {signal: [-2.0, 1.0, -3.0, 5.0, -1.0, 3.0, -4.0, 4.0, -2.0], A: 1.0e+6, m: 3.0}
+  expected: {damage: 0.001094}
+  tolerance: {rel: 1.0e-9}
+  units: {signal: MPa, A: MPa3, m: "-", damage: "-"}
+  source:
+    type: hand_calculation
+    ref: Miner, J. Appl. Mech. 12 (1945) A159 (D = sum n/N); ASTM E1049-85 Sec. 5.4.4 counts
+  hand_calculation: >-
+    N = A S^-3: D = (0.5 x 27 + 1.5 x 64 + 0.5 x 216 + 1.0 x 512 + 0.5 x 729)/1e6
+    = (13.5 + 96 + 108 + 512 + 364.5)/1e6 = 1.094e-3.
+
+- id: damage-power-law-single-block
+  function: digitalmodel.signal_processing.signal_analysis.fatigue.damage:FatigueDamageCalculator.calculate_damage
+  call: digitalmodel.signal_processing.signal_analysis.fatigue.damage:FatigueDamageCalculator.calculate_damage
+  instance: {new: "digitalmodel.signal_processing.signal_analysis.fatigue.damage:FatigueDamageCalculator"}
+  kwargs:
+    cycles_df: {new: "pandas:DataFrame", kwargs: {data: {range: [100.0], mean: [0.0], count: [1000.0]}}}
+    sn_curve: {type: power_law, A: 1.0e+12, m: 3.0}
+  outputs: {damage: total_damage}
+  expected: {damage: 0.001}
+  tolerance: {rel: 1.0e-12}
+  units: {cycles_df: MPa, sn_curve: "-", damage: "-"}
+  source:
+    type: hand_calculation
+    ref: Miner (1945); Basquin form N = A S^-m
+  hand_calculation: N = 1e12 / 100^3 = 1e6; D = 1000 / 1e6 = 1.0e-3.
+
+- id: damage-basquin-single-cycle
+  function: digitalmodel.signal_processing.signal_analysis.fatigue.damage:FatigueDamageCalculator.calculate_damage
+  call: digitalmodel.signal_processing.signal_analysis.fatigue.damage:FatigueDamageCalculator.calculate_damage
+  instance: {new: "digitalmodel.signal_processing.signal_analysis.fatigue.damage:FatigueDamageCalculator"}
+  kwargs:
+    cycles_df: {new: "pandas:DataFrame", kwargs: {data: {range: [500.0], mean: [0.0], count: [1.0]}}}
+    sn_curve: {type: basquin, sigma_f: 1000.0, b: -0.1}
+  outputs: {damage: total_damage}
+  expected: {damage: 0.001953125}
+  tolerance: {rel: 1.0e-12}
+  units: {cycles_df: MPa, sn_curve: "-", damage: "-"}
+  source:
+    type: textbook
+    ref: Basquin (1910), S = sigma_f' (2N)^b; Dowling, Mechanical Behavior of Materials, 4th ed. (2013), Eq. 9.7
+  hand_calculation: 2N = (500/1000)^(1/-0.1) = 2^10 = 1024 -> N = 512; D = 1/512 = 0.001953125.
+
+# ===========================================================================
+# Uncertainty: priors, percentiles, ranks, regression, LHS
+# ===========================================================================
+- id: uq-normal-ppf-975
+  function: digitalmodel.uncertainty.distributions:Prior.ppf
+  call: digitalmodel.uncertainty.distributions:Prior.ppf
+  instance: {new: "digitalmodel.uncertainty.distributions:Prior", kwargs: {name: a, dist: normal, mean: 0.0, std: 1.0}}
+  args: [0.975]
+  expected: {z: 1.959963984540054}
+  tolerance: {rel: 1.0e-9}
+  units: {z: "-"}
+  source:
+    type: published_table
+    ref: Abramowitz & Stegun (1964), Table 26.5 / NIST/SEMATECH e-Handbook of Statistical Methods, Sec. 1.3.6.7.1 (z_0.975 = 1.95996)
+  hand_calculation: Standard normal 97.5 % quantile 1.959963985.
+
+- id: uq-normal-ppf-shifted
+  function: digitalmodel.uncertainty.distributions:Prior.ppf
+  call: digitalmodel.uncertainty.distributions:Prior.ppf
+  instance: {new: "digitalmodel.uncertainty.distributions:Prior", kwargs: {name: a, dist: normal, mean: 10.0, std: 2.0}}
+  args: [0.975]
+  expected: {x: 13.919927969080108}
+  tolerance: {rel: 1.0e-9}
+  units: {x: "-"}
+  source:
+    type: published_table
+    ref: NIST/SEMATECH e-Handbook, Sec. 1.3.6.7.1
+  hand_calculation: 10 + 2 x 1.959963985 = 13.91992797.
+
+- id: uq-lognormal-median-front-door
+  function: digitalmodel.uncertainty.distributions:Prior.ppf
+  call: digitalmodel.uncertainty.distributions:Prior.ppf
+  instance: {new: "digitalmodel.uncertainty.distributions:Prior", kwargs: {name: b, dist: lognormal, median: 2.0, std_log: 0.5}}
+  args: [{array: [0.5, 0.8413447460685429]}]
+  outputs: {p50: "0", p84: "1"}
+  expected: {p50: 2.0, p84: 3.2974425414002564}
+  tolerance: {rel: 1.0e-9}
+  units: {p50: "-", p84: "-"}
+  source:
+    type: textbook
+    ref: Johnson, Kotz & Balakrishnan, Continuous Univariate Distributions Vol. 1 (1994), Ch. 14 (median of lognormal = exp(mu))
+  hand_calculation: Median exp(ln 2) = 2.0; Phi(1) = 0.8413447 -> 2 exp(0.5) = 3.29744254.
+
+- id: uq-triangular-ppf
+  function: digitalmodel.uncertainty.distributions:Prior.ppf
+  call: digitalmodel.uncertainty.distributions:Prior.ppf
+  instance: {new: "digitalmodel.uncertainty.distributions:Prior", kwargs: {name: c, dist: triangular, low: 0.0, high: 10.0, mode: 4.0}}
+  args: [{array: [0.4, 0.5]}]
+  outputs: {at_mode: "0", p50: "1"}
+  expected: {at_mode: 4.0, p50: 4.522774424948339}
+  tolerance: {rel: 1.0e-9}
+  units: {at_mode: "-", p50: "-"}
+  source:
+    type: textbook
+    ref: Johnson, Kotz & Balakrishnan, Continuous Univariate Distributions Vol. 2 (1995), Ch. 26 (triangular CDF)
+  hand_calculation: >-
+    F(mode) = (4 - 0)/(10 - 0) = 0.4 -> x = 4; for u > 0.4, x = b - sqrt((1-u)(b-a)(b-c))
+    = 10 - sqrt(0.5 x 10 x 6) = 10 - sqrt(30) = 4.52277.
+
+- id: uq-uniform-ppf
+  function: digitalmodel.uncertainty.distributions:Prior.ppf
+  call: digitalmodel.uncertainty.distributions:Prior.ppf
+  instance: {new: "digitalmodel.uncertainty.distributions:Prior", kwargs: {name: u, dist: uniform, low: 2.0, high: 6.0}}
+  args: [0.25]
+  expected: {x: 3.0}
+  tolerance: {rel: 1.0e-12}
+  units: {x: "-"}
+  source:
+    type: hand_calculation
+    ref: Uniform quantile a + u (b - a)
+  hand_calculation: 2 + 0.25 x 4 = 3.0.
+
+- id: uq-percentile-type7
+  function: digitalmodel.uncertainty.analytics:percentile_summary
+  call: digitalmodel.uncertainty.analytics:percentile_summary
+  kwargs:
+    run_df: {new: "pandas:DataFrame", kwargs: {data: {x: [1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0]}}}
+    output: x
+  outputs: {p10: p10, p50: p50, p90: p90}
+  expected: {p10: 1.9, p50: 5.5, p90: 9.1}
+  tolerance: {rel: 1.0e-12}
+  units: {run_df: "-", output: "-", p10: "-", p50: "-", p90: "-"}
+  source:
+    type: textbook
+    ref: Hyndman & Fan, Am. Stat. 50(4) (1996) 361-365, definition 7 (h = (n-1)p + 1); numpy.percentile default 'linear'
+  hand_calculation: h = 9p + 1 -> p10 at 1.9 -> 1.9; p50 at 5.5 -> 5.5; p90 at 9.1 -> 9.1.
+
+- id: uq-spearman-textbook
+  function: digitalmodel.uncertainty.analytics:spearman_ranks
+  call: digitalmodel.uncertainty.analytics:spearman_ranks
+  kwargs:
+    run_df: {new: "pandas:DataFrame", kwargs: {data: {x: [106.0, 86.0, 100.0, 101.0, 99.0, 103.0, 97.0, 113.0, 112.0, 110.0], y: [7.0, 0.0, 27.0, 50.0, 28.0, 29.0, 20.0, 12.0, 6.0, 17.0]}}}
+    inputs: [x]
+    output: y
+  outputs: {rho: coefficient.0}
+  expected: {rho: -0.17575757575757575}
+  tolerance: {rel: 1.0e-9}
+  units: {run_df: "-", inputs: "-", output: "-", rho: "-"}
+  source:
+    type: hand_calculation
+    ref: Spearman, Am. J. Psychol. 15 (1904); rho = 1 - 6 sum d^2 / (n (n^2 - 1)) for untied ranks
+  hand_calculation: >-
+    Ranks x: 7 1 4 5 3 6 2 10 9 8; y: 3 1 7 10 8 9 6 4 2 5; sum d^2 = 194;
+    rho = 1 - 6 x 194/(10 x 99) = -29/165 = -0.17576.
+
+- id: uq-tornado-standardised-coefficients
+  function: digitalmodel.uncertainty.analytics:tornado
+  call: digitalmodel.uncertainty.analytics:tornado
+  kwargs:
+    run_df: {new: "pandas:DataFrame", kwargs: {data: {a: [1.0, 2.0, 3.0, 4.0, 5.0, 6.0], b: [2.0, 1.0, 4.0, 3.0, 6.0, 5.0], y: [-1.0, 4.0, 1.0, 6.0, 3.0, 8.0]}}}
+    inputs: [a, b]
+    output: y
+  outputs: {beta_a: coefficient.0, beta_b: coefficient.1}
+  expected: {beta_a: 1.715787059528326, beta_b: -1.1438580396855507}
+  tolerance: {rel: 1.0e-9}
+  units: {run_df: "-", inputs: "-", output: "-", beta_a: "-", beta_b: "-"}
+  source:
+    type: textbook
+    ref: Saltelli et al., Global Sensitivity Analysis, The Primer (2008), Sec. 1.2.5 (standardised regression coefficients beta_i = b_i sigma_i / sigma_y)
+  hand_calculation: >-
+    y = 3a - 2b exactly. var a = var b = 35/12, cov(a,b) = 29/12, var y = 9(35/12)
+    + 4(35/12) - 12(29/12) = 107/12. beta_a = 3 sqrt(35/107) = 1.715787,
+    beta_b = -2 sqrt(35/107) = -1.143858.
+
+- id: uq-lhs-one-per-stratum-10
+  function: digitalmodel.uncertainty.doe:sample_lhs
+  adapter: lhs_strata
+  inputs: {n_samples: 10, seed: 1}
+  expected: {strata: 10}
+  tolerance: {abs: 0.0}
+  units: {n_samples: "-", seed: "-", strata: "-"}
+  source:
+    type: textbook
+    ref: McKay, Beckman & Conover, Technometrics 21(2) (1979) 239-245 (one sample in each of n equal-probability strata)
+  hand_calculation: n = 10 strata of a U(0,1) prior, each holds exactly one sample -> 10 distinct strata.
+
+- id: uq-lhs-one-per-stratum-50
+  function: digitalmodel.uncertainty.doe:sample_lhs
+  adapter: lhs_strata
+  inputs: {n_samples: 50, seed: 7}
+  expected: {strata: 50}
+  tolerance: {abs: 0.0}
+  units: {n_samples: "-", seed: "-", strata: "-"}
+  source:
+    type: textbook
+    ref: McKay, Beckman & Conover (1979)
+  hand_calculation: 50 strata, 50 distinct.
+
+# ===========================================================================
+# Motion forecast: spectral moments, bandwidth, horizons, spreading, waves
+# ===========================================================================
+- id: mf-coherence-two-components
+  function: digitalmodel.motion_forecast.wave_forecast:coherence_horizon
+  call: digitalmodel.motion_forecast.wave_forecast:coherence_horizon
+  args:
+    - - {new: "digitalmodel.motion_forecast.models:WaveComponent", kwargs: {omega: 1.0, amplitude: 1.0, phase: 0.0, heading: 0.0}}
+      - {new: "digitalmodel.motion_forecast.models:WaveComponent", kwargs: {omega: 2.0, amplitude: 1.0, phase: 0.0, heading: 0.0}}
+  expected: {tau: 18.84955592153876}
+  tolerance: {rel: 1.0e-9}
+  units: {tau: s}
+  source:
+    type: textbook
+    ref: Longuet-Higgins, J. Geophys. Res. 80 (1975) 2688-2694 (spectral width nu^2 = m0 m2 / m1^2 - 1); Tayfun & Lo, J. Waterway Port Coastal Ocean Eng. 115 (1989)
+  hand_calculation: >-
+    Variances 0.5 each: m0 = 1, m1 = 1.5, m2 = 2.5 (rad/s); nu = sqrt(2.5/2.25 - 1) = 1/3;
+    peak (first largest) omega 1 -> f = 1/(2 pi) Hz; tau = 1/(nu f) = 6 pi = 18.8496 s, in [15, 120].
+
+- id: mf-coherence-clamped-low
+  function: digitalmodel.motion_forecast.wave_forecast:coherence_horizon
+  call: digitalmodel.motion_forecast.wave_forecast:coherence_horizon
+  args:
+    - - {new: "digitalmodel.motion_forecast.models:WaveComponent", kwargs: {omega: 1.0, amplitude: 1.0, phase: 0.0, heading: 0.0}}
+      - {new: "digitalmodel.motion_forecast.models:WaveComponent", kwargs: {omega: 3.0, amplitude: 1.0, phase: 0.0, heading: 0.0}}
+  expected: {tau: 15.0}
+  tolerance: {rel: 1.0e-12}
+  units: {tau: s}
+  source:
+    type: textbook
+    ref: Longuet-Higgins (1975)
+  hand_calculation: m0 = 1, m1 = 2, m2 = 5 -> nu = sqrt(5/4 - 1) = 0.5; tau = 4 pi = 12.57 s, clamped to tau_min 15 s.
+
+- id: mf-coherence-monochromatic
+  function: digitalmodel.motion_forecast.wave_forecast:coherence_horizon
+  call: digitalmodel.motion_forecast.wave_forecast:coherence_horizon
+  args:
+    - - {new: "digitalmodel.motion_forecast.models:WaveComponent", kwargs: {omega: 0.8, amplitude: 1.5, phase: 0.0, heading: 0.0}}
+  expected: {tau: 120.0}
+  tolerance: {rel: 1.0e-12}
+  units: {tau: s}
+  source:
+    type: textbook
+    ref: Longuet-Higgins (1975)
+  hand_calculation: One component, m0 m2 = m1^2 -> nu = 0 -> tau_max = 120 s.
+
+- id: mf-dpz-deep-water-group-velocity
+  function: digitalmodel.motion_forecast.wave_forecast:dpz_horizon
+  call: digitalmodel.motion_forecast.wave_forecast:dpz_horizon
+  args:
+    - - {new: "digitalmodel.motion_forecast.models:WaveComponent", kwargs: {omega: 1.0, amplitude: 1.0, phase: 0.0, heading: 0.0}}
+      - {new: "digitalmodel.motion_forecast.models:WaveComponent", kwargs: {omega: 2.0, amplitude: 1.0, phase: 0.0, heading: 0.0}}
+  kwargs: {aperture: 100.0, energetic_fraction: 1.0}
+  expected: {tau: 20.394324259558566}
+  tolerance: {rel: 1.0e-9}
+  units: {aperture: m, energetic_fraction: "-", tau: s}
+  source:
+    type: textbook
+    ref: Dean & Dalrymple (1991), Sec. 4.8 (deep-water group velocity c_g = g/(2 omega)); Naaijen et al., OMAE2018 (predictable-zone width)
+  hand_calculation: >-
+    c_g = 9.80665/2 = 4.903 m/s and 9.80665/4 = 2.452 m/s; tau = 100 (1/2.452 - 1/4.903)
+    = 100 x 2/9.80665 = 20.3943 s.
+
+- id: mf-directional-cos2s
+  function: digitalmodel.motion_forecast.wave_forecast:directional_spread
+  call: digitalmodel.motion_forecast.wave_forecast:directional_spread
+  kwargs: {headings: {array: [-90.0, 0.0, 90.0]}, mean_heading: 0.0, s: 1.0}
+  outputs: {w_side: "0", w_mean: "1"}
+  expected: {w_side: 0.25, w_mean: 0.5}
+  tolerance: {rel: 1.0e-12}
+  units: {headings: deg, mean_heading: deg, s: "-", w_side: "-", w_mean: "-"}
+  source:
+    type: standard
+    ref: DNV-RP-C205 (2021), Sec. 3.5.8 (cos-2s spreading D proportional to cos^2s((theta - theta_p)/2)); Longuet-Higgins, Cartwright & Smith (1963)
+  hand_calculation: cos^2(45 deg) = 0.5, cos^2(0) = 1; normalised 0.5/2, 1/2, 0.5/2 = 0.25, 0.5, 0.25.
+
+- id: mf-directional-s0-uniform
+  function: digitalmodel.motion_forecast.wave_forecast:directional_spread
+  call: digitalmodel.motion_forecast.wave_forecast:directional_spread
+  kwargs: {headings: {array: [-60.0, 0.0, 60.0]}, mean_heading: 0.0, s: {numpy: int64, value: 0}}
+  outputs: {w0: "0"}
+  expected: {w0: 0.3333333333333333}
+  tolerance: {rel: 1.0e-12}
+  units: {headings: deg, mean_heading: deg, s: "-", w0: "-"}
+  source:
+    type: standard
+    ref: DNV-RP-C205 (2021), Sec. 3.5.8 (s = 0 is uniform spreading)
+  hand_calculation: cos^0 = 1 at every heading (NumPy int64 s = 0); weights 1/3.
+
+- id: mf-directional-nan-refused
+  function: digitalmodel.motion_forecast.wave_forecast:directional_spread
+  adapter: refusal
+  inputs:
+    target: digitalmodel.motion_forecast.wave_forecast:directional_spread
+    kwargs: {headings: {array: [0.0, .nan]}, mean_heading: 0.0, s: 2.0}
+  expected: {outcome: ValueError}
+  units: {target: "-", kwargs: "-", outcome: "-"}
+  source:
+    type: hand_calculation
+    ref: The module's documented refusal of NaN (#5364); a NaN weight makes every normalised weight NaN (IEEE 754)
+  hand_calculation: A NaN heading is refused with ValueError.
+
+- id: mf-wavenumber-deep
+  function: digitalmodel.motion_forecast.reconstruct:wavenumber
+  call: digitalmodel.motion_forecast.reconstruct:wavenumber
+  kwargs: {omega: 0.6283185307179586}
+  expected: {k: 0.04025678249}
+  tolerance: {rel: 1.0e-9}
+  units: {omega: rad/s, k: 1/m}
+  source:
+    type: textbook
+    ref: Dean & Dalrymple (1991), Sec. 3.4 (deep water k = omega^2/g)
+  hand_calculation: (2 pi/10)^2 / 9.80665 = 0.394784176/9.80665 = 0.04025678249 1/m.
+
+- id: mf-wavenumber-T10-d50
+  function: digitalmodel.motion_forecast.reconstruct:wavenumber
+  call: digitalmodel.motion_forecast.reconstruct:wavenumber
+  kwargs: {omega: 0.6283185307179586, water_depth: 50.0}
+  expected: {k: 0.04154100063}
+  tolerance: {rel: 1.0e-8}
+  units: {omega: rad/s, water_depth: m, k: 1/m}
+  source:
+    type: hand_calculation
+    ref: Dean & Dalrymple (1991), Sec. 3.4, Eq. 3.32 (root as benchmarks/hydrodynamics dispersion-intermediate-T10-d50)
+  hand_calculation: >-
+    Root k = 0.04154100063 1/m; check 9.80665 x 0.04154100063 x tanh(2.077050) =
+    0.394784176 = (2 pi/10)^2. Bisection stops at residual 1e-10 omega^2, so rel 1e-8.
+
+- id: mf-wavenumber-int64-omega
+  function: digitalmodel.motion_forecast.reconstruct:wavenumber
+  call: digitalmodel.motion_forecast.reconstruct:wavenumber
+  kwargs: {omega: {numpy: int64, value: 1}}
+  expected: {k: 0.10197162129779283}
+  tolerance: {rel: 1.0e-12}
+  units: {omega: rad/s, k: 1/m}
+  source:
+    type: textbook
+    ref: Dean & Dalrymple (1991), Sec. 3.4
+  hand_calculation: NumPy int64 omega = 1 rad/s; k = 1/9.80665 = 0.1019716213 1/m.
+
+- id: mf-wavenumber-zero-omega
+  function: digitalmodel.motion_forecast.reconstruct:wavenumber
+  call: digitalmodel.motion_forecast.reconstruct:wavenumber
+  kwargs: {omega: 0.0, water_depth: 20.0}
+  expected: {k: 0.0}
+  tolerance: {abs: 0.0}
+  units: {omega: rad/s, water_depth: m, k: 1/m}
+  source:
+    type: textbook
+    ref: Dean & Dalrymple (1991), Sec. 3.4 (omega = 0 -> k = 0)
+  hand_calculation: omega^2 = g k tanh(k d) = 0 has the root k = 0.
+
+- id: mf-wavenumber-nan-refused
+  function: digitalmodel.motion_forecast.reconstruct:wavenumber
+  adapter: refusal
+  inputs:
+    target: digitalmodel.motion_forecast.reconstruct:wavenumber
+    kwargs: {omega: .nan, water_depth: 20.0}
+  expected: {outcome: ValueError}
+  units: {target: "-", kwargs: "-", outcome: "-"}
+  source:
+    type: hand_calculation
+    ref: The module's documented refusal of NaN (#5364)
+  hand_calculation: NaN frequency is refused with ValueError.
+
+- id: mf-jonswap-bin-variance
+  function: digitalmodel.motion_forecast.wave_source:bin_spectrum
+  adapter: jonswap
+  inputs: {hs: 4.0, tp: 10.0, gamma: 3.3, n_bins: 32}
+  expected: {m0_bins: 1.0}
+  tolerance: {rel: 1.0e-12}
+  units: {hs: m, tp: s, gamma: "-", n_bins: "-", m0_bins: m2}
+  source:
+    type: standard
+    ref: DNV-RP-C205 (2021), Sec. 3.5.5 (Hs = 4 sqrt(m0))
+  hand_calculation: m0 = (Hs/4)^2 = (4/4)^2 = 1.0 m2.
+
+- id: mf-jonswap-shape-above-peak
+  function: digitalmodel.motion_forecast.wave_source:jonswap_spectrum
+  adapter: jonswap
+  inputs: {hs: 4.0, tp: 10.0, gamma: 3.3}
+  expected: {ratio_above: 3.8855771669812817}
+  tolerance: {rel: 1.0e-9}
+  units: {hs: m, tp: s, gamma: "-", ratio_above: "-"}
+  source:
+    type: standard
+    ref: DNV-RP-C205 (2021), Sec. 3.5.5 (JONSWAP S = A_gamma S_PM gamma^exp(-0.5((w - wp)/(sigma wp))^2), sigma_b = 0.09 for w > wp); Hasselmann et al. (1973)
+  hand_calculation: >-
+    x = 1.2: S_PM ratio = 1^-5 e^-1.25 / (1.2^-5 e^(-1.25/1.2^4)); peak factor 3.3 /
+    3.3^exp(-0.04/(2 x 0.0081)) = 3.3/3.3^0.08465; ratio = 3.88558 (normalisation cancels).
+
+- id: mf-jonswap-shape-below-peak
+  function: digitalmodel.motion_forecast.wave_source:jonswap_spectrum
+  adapter: jonswap
+  inputs: {hs: 4.0, tp: 10.0, gamma: 3.3}
+  expected: {ratio_below: 6.4225115698168285}
+  tolerance: {rel: 1.0e-9}
+  units: {hs: m, tp: s, gamma: "-", ratio_below: "-"}
+  source:
+    type: standard
+    ref: DNV-RP-C205 (2021), Sec. 3.5.5 (sigma_a = 0.07 for w <= wp); Hasselmann et al. (1973)
+  hand_calculation: >-
+    x = 0.8: S_PM ratio x peak factor 3.3/3.3^exp(-0.04/(2 x 0.0049)) = 6.42251
+    (normalisation cancels).
+
+- id: mf-jonswap-calm-sea
+  function: digitalmodel.motion_forecast.wave_source:bin_spectrum
+  adapter: jonswap
+  inputs: {hs: 0.0, tp: 8.0, gamma: 1.0}
+  expected: {m0_bins: 0.0}
+  tolerance: {abs: 0.0}
+  units: {hs: m, tp: s, gamma: "-", m0_bins: m2}
+  source:
+    type: standard
+    ref: DNV-RP-C205 (2021), Sec. 3.5.5 (Hs = 0 -> m0 = 0)
+  hand_calculation: Hs = 0 (limit; gamma = 1 is Pierson-Moskowitz) gives a zero spectrum.
+
+- id: mf-transmissibility-resonance
+  function: digitalmodel.motion_forecast.top_tension:displacement_transmissibility
+  call: digitalmodel.motion_forecast.top_tension:displacement_transmissibility
+  kwargs:
+    omega: 10.0
+    line: {new: "digitalmodel.motion_forecast.top_tension:LumpedLine", kwargs: {payload_mass: 1000.0, added_mass: 0.0, ea: 1.0e+6, length: 10.0, damping_ratio: 0.1, static_tension: 1.0e+4}}
+  expected: {T: 5.0990195135927845}
+  tolerance: {rel: 1.0e-9}
+  units: {omega: rad/s, line: "-", T: "-"}
+  source:
+    type: textbook
+    ref: Rao, Mechanical Vibrations, 5th ed. (2011), Sec. 3.6.2, Eq. 3.68 (base excitation T_d = sqrt((1 + (2 zeta r)^2)/((1 - r^2)^2 + (2 zeta r)^2)))
+  hand_calculation: k = 1e6/10 = 1e5 N/m, m = 1000 kg, wn = 10 rad/s; r = 1 -> sqrt(1 + 0.04)/0.2 = 5.09902.
+
+- id: mf-transmissibility-sqrt2-crossover
+  function: digitalmodel.motion_forecast.top_tension:displacement_transmissibility
+  call: digitalmodel.motion_forecast.top_tension:displacement_transmissibility
+  kwargs:
+    omega: 14.142135623730951
+    line: {new: "digitalmodel.motion_forecast.top_tension:LumpedLine", kwargs: {payload_mass: 1000.0, added_mass: 0.0, ea: 1.0e+6, length: 10.0, damping_ratio: 0.3, static_tension: 1.0e+4}}
+  expected: {T: 1.0}
+  tolerance: {rel: 1.0e-9}
+  units: {omega: rad/s, line: "-", T: "-"}
+  source:
+    type: textbook
+    ref: Rao (2011), Sec. 3.6.2 (T_d = 1 at r = sqrt 2 for every zeta)
+  hand_calculation: At r = sqrt 2, (1 - 2)^2 = 1, so T_d = sqrt((1 + 8 zeta^2)/(1 + 8 zeta^2)) = 1.
+
+- id: mf-transmissibility-static
+  function: digitalmodel.motion_forecast.top_tension:displacement_transmissibility
+  call: digitalmodel.motion_forecast.top_tension:displacement_transmissibility
+  kwargs:
+    omega: 0.0
+    line: {new: "digitalmodel.motion_forecast.top_tension:LumpedLine", kwargs: {payload_mass: 1000.0, added_mass: 500.0, ea: 1.0e+6, length: 10.0, damping_ratio: 0.05, static_tension: 1.0e+4}}
+  expected: {T: 1.0}
+  tolerance: {rel: 1.0e-12}
+  units: {omega: rad/s, line: "-", T: "-"}
+  source:
+    type: textbook
+    ref: Rao (2011), Sec. 3.6.2 (r = 0 -> T_d = 1)
+  hand_calculation: Static limit, payload follows the top, T_d = 1.
+
+- id: mf-force-transmissibility-crossover
+  function: digitalmodel.motion_forecast.top_tension:force_transmissibility
+  call: digitalmodel.motion_forecast.top_tension:force_transmissibility
+  kwargs:
+    omega: 14.142135623730951
+    line: {new: "digitalmodel.motion_forecast.top_tension:LumpedLine", kwargs: {payload_mass: 1000.0, added_mass: 0.0, ea: 1.0e+6, length: 10.0, damping_ratio: 0.3, static_tension: 1.0e+4}}
+  expected: {F: 200000.0}
+  tolerance: {rel: 1.0e-9}
+  units: {omega: rad/s, line: "-", F: N/m}
+  source:
+    type: textbook
+    ref: Rao (2011), Sec. 3.6.2 (inertia force m omega^2 X)
+  hand_calculation: m omega^2 T_d = 1000 x 200 x 1 = 2.0e5 N per m of top motion.
+
+- id: mf-significant-amplitude-2sigma
+  function: digitalmodel.motion_forecast.models:MotionForecast.significant
+  call: digitalmodel.motion_forecast.models:MotionForecast.significant
+  instance:
+    new: "digitalmodel.motion_forecast.models:MotionForecast"
+    kwargs:
+      t: {array: [0.0, 1.0, 2.0, 3.0]}
+      dof: {heave: {array: [1.5, -1.5, 1.5, -1.5]}}
+      origin_time: 0.0
+      horizon: 60.0
+  args: [heave]
+  expected: {sig: 3.0}
+  tolerance: {rel: 1.0e-12}
+  units: {sig: m}
+  source:
+    type: standard
+    ref: DNV-RP-C205 (2021), Sec. 3.3 (significant height 4 sigma, i.e. significant amplitude 2 sigma); Bendat & Piersol (2010), Sec. 3.2
+  hand_calculation: Record +-1.5 m, sigma = 1.5 m; 2 sigma = 3.0 m.
+
+- id: mf-heading-coming-from
+  function: digitalmodel.motion_forecast.conventions:heading_going_to_deg
+  call: digitalmodel.motion_forecast.conventions:heading_going_to_deg
+  kwargs: {heading_deg: 270.0, coming_from: true}
+  expected: {h: 90.0}
+  tolerance: {abs: 0.0}
+  units: {heading_deg: deg, coming_from: "-", h: deg}
+  source:
+    type: hand_calculation
+    ref: The module's documented convention (going-to = coming-from + 180 deg, mod 360)
+  hand_calculation: (270 + 180) mod 360 = 90 deg.
+
+- id: mf-surface-elevation-single-component
+  function: digitalmodel.motion_forecast.wave_forecast:surface_elevation
+  call: digitalmodel.motion_forecast.wave_forecast:surface_elevation
+  kwargs:
+    forecast:
+      new: "digitalmodel.motion_forecast.models:WaveForecast"
+      kwargs:
+        components: [{new: "digitalmodel.motion_forecast.models:WaveComponent", kwargs: {omega: 0.5, amplitude: 1.5, phase: 0.0, heading: 0.0}}]
+        horizon: 60.0
+    x: 10.0
+    y: 0.0
+    t: 0.0
+  expected: {eta: 1.4515217838698384}
+  tolerance: {rel: 1.0e-9}
+  units: {forecast: "-", x: m, y: m, t: s, eta: m}
+  source:
+    type: textbook
+    ref: Dean & Dalrymple (1991), Sec. 3.4 (linear wave eta = a cos(k x - omega t), deep water k = omega^2/g)
+  hand_calculation: k = 0.25/9.80665 = 0.0254929 1/m; eta = 1.5 cos(0.254929) = 1.45152 m.
