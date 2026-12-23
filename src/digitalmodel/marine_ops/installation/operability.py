@@ -168,7 +168,8 @@ def compute_operability(
     else:
         governing = "crane_tip_velocity"
 
-    # Apply operational contingency factor
+    # DNV-ST-N001 alpha factor, in (0, 1] (checked by InstallationCriteria):
+    # the forecast Hs limit is alpha x the operational limit.
     hs_combined *= criteria.alpha_operational
 
     hs_limit = float(np.min(hs_combined))
