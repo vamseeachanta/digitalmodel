@@ -35,7 +35,7 @@ print(f"max trim for GM {GM_LIMIT_M} m: "
 
 dock = dock_at_critical_instant(DOCK, block_height_m=1.5,
                                 ship_draught_critical_m=ship.draught_critical_m,
-                                upthrust_t=ship.upthrust_t, ballast_kg_m=1.0,
+                                upthrust_t=ship.upthrust_t, ballast_kg_m=1.0,  # illustrative KG
                                 free_surface_moment_t_m=4000.0,
                                 ship_righting_moment_per_rad_t_m=v.righting_moment_per_rad_t_m)
 print(f"dock draft {dock.dock_draft_m:.3f} m, ballast {dock.ballast_t:.0f} t, "

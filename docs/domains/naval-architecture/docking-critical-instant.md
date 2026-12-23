@@ -20,7 +20,7 @@ Table 1. Relations and functions. MCTC in t·m/cm and TPC in t/cm, as tabulated 
 
 The block forces are internal to the dock-plus-ship system. The dock's own moment (with P at the block top) plus the ship's virtual moment therefore equals the system moment of `floating_dock_screen.dock_stage`. A test confirms this at three drafts.
 
-The method-1 GM is the lower of the two when KM > KG, so it is the value compared with `gm_limit_m`. Compare righting moments, not GM values, when results from the two methods are set side by side.
+For P > 0, GM₁ ≤ GM₂ holds when the righting moment is nonnegative; with a negative moment the order reverses (KG 8.0 m, KM 7.5 m and an 8 m trim give GM₁ −0.500 m and GM₂ −0.682 m). `critical_instant` therefore passes a ship only when the righting moment is positive and at least W · `gm_limit_m`, that is method-1 GM at or above the limit, comparing the common moment and not two separately rounded GM values. A neutral ship (moment zero) does not pass, following Barrass (6th ed., ch. 35), which requires positive effective GM throughout the critical period. Without a limit, `passes` is None. Compare righting moments, not GM values, when results from the two methods are set side by side.
 
 ## Checks
 
@@ -29,7 +29,7 @@ The method-1 GM is the lower of the two when KM > KG, so it is the value compare
 | Upthrust | published (Barrass, drydocking) | W 6000 t, t 0.3 m, MCTC 90 t·m/cm, LCF 45 m, KM 7.5 m, KG 6.0 m | 60 t | 60.000 t |
 | Effective GM, method 1 | published | as above | 1.425 m | 1.425 m |
 | Effective GM, method 2 | published | as above | 1.439 m | 1.439 m |
-| Maximum trim | published (Barrass, drydocking) | W 3000 t, KM 6.0 m, KG 5.5 m, MCTC 40 t·m/cm, LCF 48 m from AP, GM_min 0.3 m | 1.2 m | 1.200 m |
+| Maximum trim, method 1 | published (Barrass, drydocking) | W 3000 t, KM 6.0 m, KG 5.5 m, MCTC 40 t·m/cm, LCF 48 m from AP, GM_min 0.3 m | 1.2 m (method 2 gives 1.263 m) | 1.200 m |
 | Upthrust, box ship | closed-form (wall-sided trimmed equilibrium) | L 100 m, B 20 m, T 5 m, KG 6 m, t 0.1 to 1.0 m | statics | within the tan²θ term |
 | Critical draught, box ship | closed-form (ρ·L·B·T_c = W − P) | as above | exact | exact |
 | Righting moment on the keel | closed-form (wall-sided heel at 0.5°) | L 60 m, B 16 m, W 3000 t, T_c 2.6 m | statics | within 1e-4 |
@@ -51,10 +51,10 @@ A 12,000 t ship, KG 9.0 m, trimmed 1.0 m by the stern (draught aft 6.5 m), lands
 | Ship righting moment | 23,600 t·m/rad |
 | Dock draft, ballast, dock GM (FSM 4,000 t·m) | 11.462 m, 36,787 t, 13.224 m |
 
-Table 3. Synthetic docking at the critical instant.
+Table 3. Synthetic docking at the critical instant. The 1 m ballast KG is illustrative. Seawater ballast of 36,787 t is 35,890 m³ at 1.025 t/m³; filling the whole 32,000 m³ pontoon and the lowest 3,890 m³ of the walls places its KG at 2.349 m or higher, so the 13.224 m dock GM is correct for the stated KG but overstates the GM of that water ballast.
 
 During float-out, the reaction under a 40 m × 30 m, 4,920 t section (KG 8.0 m) falls linearly from 4,920 t dry to zero at a 4.0 m water depth over the keel. The free-floating GM at lift-off is 12.750 m.
 
 ## Not covered
 
-The screen does not establish block crushing or the distribution of P along the keel, side-block and shore loads, hull or dock longitudinal bending, wind heel, or trim of the dock. KM at the critical draught comes from the caller, except for box bodies. `max_trim_for_critical_gm` holds KM fixed, as the textbooks do. Large trims then overstate the allowance, because KM changes with the draught reduction P/TPC.
+The screen does not establish block crushing or the distribution of P along the keel, side-block and shore loads, hull or dock longitudinal bending, wind heel, or trim of the dock. KM at the critical draught comes from the caller, except for box bodies. `max_trim_for_critical_gm` holds KM fixed, as the textbooks do. KM changes with the draught reduction P/TPC, and the fixed value can err either way. For the 100 m × 20 m box at a 1 m trim, T falls from 5.000 m to 4.837 m and KM rises from 9.167 m to 9.310 m, so holding the initial KM understates the allowance there; a hull whose KM falls as the draught reduces is overstated.

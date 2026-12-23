@@ -279,3 +279,35 @@ def test_fill_fraction_out_of_range_rejected():
         ballasting_free_surface_moment([(25.0, 8.0)])
     with pytest.raises(ValueError):
         ballasting_free_surface_moment([(25.0, float("nan"), 0.5)])
+
+
+def test_neutral_ship_fails_zero_limit():
+    # Trim 1 m: P = 90 * 100 / 45 = 200 t.
+    # Moment = 5800 * 7.5 - 6000 * 7.25 = 43500 - 43500 = 0: neutral, not positive.
+    ci = critical_instant(6000, 7.25, 7.5, 90, 20, 1, 5, 45, 100, gm_limit_m=0)
+    assert ci.upthrust_t == pytest.approx(200.0)
+    assert ci.virtual.righting_moment_per_rad_t_m == pytest.approx(0.0, abs=1e-9)
+    assert ci.virtual.stable is False
+    assert ci.passes is False
+
+
+def test_ship_exactly_at_positive_limit_passes():
+    # P = 90 * 20 / 45 = 40 t; moment = 5960 * 7.5 - 6000 * 7.15 = 1800 t-m/rad
+    # = 6000 * 0.3, so method-1 GM equals the limit exactly.
+    ci = critical_instant(6000, 7.15, 7.5, 90, 20, 0.2, 5, 45, 100, gm_limit_m=0.3)
+    assert ci.upthrust_t == pytest.approx(40.0)
+    assert ci.virtual.righting_moment_per_rad_t_m == pytest.approx(1800.0)
+    assert ci.passes is True
+
+
+def test_no_limit_keeps_passes_none():
+    ci = critical_instant(6000, 7.15, 7.5, 90, 20, 0.2, 5, 45, 100)
+    assert ci.passes is None
+
+
+def test_limit_accepts_numpy_and_rejects_nan():
+    ci = critical_instant(np.int32(6000), 7.15, 7.5, np.int32(90), 20, 0.2, 5, 45, 100,
+                          gm_limit_m=np.float32(0.25))
+    assert ci.passes is True
+    with pytest.raises(ValueError):
+        critical_instant(6000, 7.15, 7.5, 90, 20, 0.2, 5, 45, 100, gm_limit_m=float("nan"))

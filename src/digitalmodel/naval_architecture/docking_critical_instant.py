@@ -205,8 +205,10 @@ def critical_instant(
 
     ``km_critical_m`` is KM at that draught; the caller reads it from the
     hydrostatic tables once the draught is known (``box_hydrostatics`` for a box).
-    ``gm_limit_m`` is the dock's or the ship's minimum GM; the pass compares the
-    method-1 GM against it, which is the lower of the two methods when KM > KG.
+    ``gm_limit_m`` is the dock's or the ship's minimum GM. The check passes when
+    the righting moment is positive and at least W * ``gm_limit_m`` (method-1 GM
+    at or above the limit; for a positive moment, method 1 gives the lower GM).
+    Without a limit, ``passes`` is None.
     """
     length = _positive("length_bp_m", length_bp_m)
     lcf = _real("lcf_from_aft_m", lcf_from_aft_m)
@@ -228,7 +230,10 @@ def critical_instant(
     passes = None
     if gm_limit_m is not None:
         limit = _real("gm_limit_m", gm_limit_m)
-        passes = min(v.gm_method1_m, v.gm_method2_m) >= limit
+        # Compare the common righting moment, (W - P) * KM - W * KG - FSM, with
+        # W * limit (method 1, GM_1 = moment / W) rather than two separately
+        # rounded GMs, and require a positive moment: a neutral ship does not pass.
+        passes = v.stable and v.righting_moment_per_rad_t_m >= float(displacement_t) * limit
     return CriticalInstant(
         upthrust_t=p,
         draught_initial_aft_m=t_aft,
