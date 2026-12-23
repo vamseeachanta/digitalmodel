@@ -99,7 +99,9 @@ def h_vertical(t_wall: float, height: float = H) -> float:
     return nu * p["k"] / height
 
 
-ROOF_RA = (2.2e4, 8e6, 1.6e9)  # Lloyd and Moran (1974), J. Heat Transfer 96:443-447, abstract
+ROOF_RA = (2.2e4, 8e6, 1.6e9)  # Lloyd and Moran (1974), J. Heat Transfer 96:443-447, abstract; 1.6e9 is
+# assumed (the indexed abstract garbles the upper inequality; value from a secondary summary). The abstract does
+# not say which branch holds at exactly 8e6: the upper one is taken (30.000 against 28.719 for the lower).
 
 
 def nu_roof(ra: float) -> float:

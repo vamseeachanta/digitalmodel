@@ -405,11 +405,12 @@ entries:
       mesh_cells: [100776, 211640, 402948]
       machine_class: D
       recorded: '2026-12-22'
-      result: mid-height rise 27.5 % below the calculation, fails; top 9.9 % above; numerical uncertainty 1.6 %;
-        heat balance not established (patch-mean estimates only; integrated exterior flux not kept)
+      result: mid-height rise 27.5 % below the calculation, fails; top 9.9 % above; numerical uncertainty 1.6 %
+        calculated, not verified (final window of the stored runs not recorded); heat balance not established
+        (patch-mean estimates only; integrated exterior flux not kept)
       record: docs/domains/cfd/runs/sw-01-switchboard-compartment/results.json
     evidence:
       - {record: docs/domains/cfd/runs/sw-01-switchboard-compartment/results.json, select: checks_on_fine_grid.mid_height_rise_within_limit, equals: false}
-      - {record: docs/domains/cfd/runs/sw-01-switchboard-compartment/results.json, select: checks_on_fine_grid.numerical_uncertainty_within_limit, equals: true}
-      - {record: docs/domains/cfd/runs/sw-01-switchboard-compartment/results.json, select: checks_on_fine_grid.runs_complete, equals: true}
+      - {record: docs/domains/cfd/runs/sw-01-switchboard-compartment/results.json, select: checks_on_fine_grid.numerical_uncertainty_within_limit, equals: null}
+      - {record: docs/domains/cfd/runs/sw-01-switchboard-compartment/results.json, select: checks_on_fine_grid.runs_complete, equals: null}
       - {record: docs/domains/cfd/runs/sw-01-switchboard-compartment/results.json, select: checks_on_fine_grid.heat_balance_within_limit, equals: null}

@@ -9,6 +9,7 @@ import json
 import sys
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 CASE = Path(__file__).resolve().parents[3] / "docs/domains/cfd/runs/sw-01-switchboard-compartment"
@@ -91,8 +92,11 @@ def test_heat_balance_not_established_without_integrated_flux():
     stored = json.loads((CASE / "results.json").read_text(encoding="utf-8"))
     checks = r.checks(stored)
     assert checks["heat_balance_within_limit"] is None
-    assert checks["mid_height_rise_within_limit"] is False
-    assert checks["numerical_uncertainty_within_limit"] is True
+    assert checks["mid_height_rise_within_limit"] is False                # the nominal miss stands
+    assert checks["mid_height_rise_against_iec_pct"] == pytest.approx(-27.55, abs=0.005)
+    assert checks["numerical_uncertainty_mid_height_pct"] == pytest.approx(1.574, abs=0.001)
+    assert checks["numerical_uncertainty_within_limit"] is None          # round 3: window not recorded
+    assert checks["runs_complete"] is None
     assert stored["checks_on_fine_grid"] == checks
 
 
@@ -158,6 +162,140 @@ def test_complete_run_uses_common_final_window(tmp_path):
     assert out["window"] == {"first": 2510, "last": 3000, "samples": 50}
 
 
+# --------------------------------------------------------------------------- round 3, point 1
+def _stored():
+    return json.loads((CASE / "results.json").read_text(encoding="utf-8"))
+
+
+def test_stored_grids_without_window_are_not_verified():
+    r = load("reduce")
+    g = _stored()["grids"]
+    assert all("window" not in g[k] for k in r.GRIDS)                    # legacy reduction: no window record
+    assert [r.complete(g[k], k) for k in r.GRIDS] == [None, None, None]
+
+
+@pytest.mark.parametrize("window", [{"first": 2500, "last": 2990, "samples": 50},   # the review's repro
+                                    {"first": 2510, "last": 3000, "samples": 49},
+                                    {"first": 2510.0, "last": float("nan"), "samples": 50},
+                                    {"first": "2510", "last": 3000, "samples": 50},
+                                    {"first": 2510, "last": 3000}, "2510-3000"])
+def test_wrong_window_fails_regate(tmp_path, window):
+    """grids.fine.window shifted to 2500-2990 with a 3000-step manifest: not complete, no uncertainty pass."""
+    r = load("reduce")
+    stored = _stored()
+    stored["grids"]["fine"]["window"] = window
+    (tmp_path / "results.json").write_text(json.dumps(stored), encoding="utf-8")
+    r.regate(str(tmp_path))
+    c = json.loads((tmp_path / "results.json").read_text(encoding="utf-8"))["checks_on_fine_grid"]
+    assert c["runs_complete"] is False
+    assert c["numerical_uncertainty_within_limit"] is None
+    assert c["mid_height_rise_within_limit"] is False
+
+
+def test_expected_window_on_all_grids_allows_the_pass(tmp_path):
+    r = load("reduce")
+    stored = _stored()
+    for k in r.GRIDS:
+        stored["grids"][k]["window"] = {"first": np.int32(2510), "last": np.int64(3000), "samples": np.int32(50)}
+    assert [r.complete(stored["grids"][k], k) for k in r.GRIDS] == [True, True, True]
+    c = r.checks(stored)
+    assert c["runs_complete"] is True and c["numerical_uncertainty_within_limit"] is True
+    assert type(c["numerical_uncertainty_within_limit"]) is bool
+
+
+@pytest.mark.parametrize("damage", ["drop_level", "drop_bars_max", "short_samples", "nan_samples"])
+def test_missing_or_short_monitor_fails(damage):
+    r = load("reduce")
+    fine = _stored()["grids"]["fine"]
+    fine["window"] = {"first": 2510, "last": 3000, "samples": 50}
+    if damage == "drop_level":
+        del fine["air_rise_K"]["0.9"]
+    elif damage == "drop_bars_max":
+        del fine["bars_max_rise_K"]
+    elif damage == "short_samples":
+        fine["air_mean_rise_K"]["samples"] = 49
+    else:
+        fine["bars_mean_rise_K"]["samples"] = float("nan")
+    assert r.complete(fine, "fine") is False
+
+
+def test_nan_inputs_give_unknown_not_a_verdict():
+    r = load("reduce")
+    stored = _stored()
+    for k in r.GRIDS:
+        stored["grids"][k]["window"] = {"first": 2510, "last": 3000, "samples": 50}
+    stored["grid_study"]["items"]["air rise at 0.5 h (K)"]["U_numerical_fine_pct"] = float("nan")
+    stored["grids"]["fine"]["against_iec_pct"]["dt_0p5_K"] = float("nan")
+    c = r.checks(stored)
+    assert c["numerical_uncertainty_within_limit"] is None
+    assert c["mid_height_rise_within_limit"] is None
+
+
+def test_new_reduction_records_the_window_and_passes_complete(tmp_path):
+    r = load("reduce")
+    out = r.reduce_case(fake_run(tmp_path), expected_steps=3000)
+    assert r.complete(out, "fine") is True
+
+
+# --------------------------------------------------------------------------- round 3, point 2
+def _published(tmp_path):
+    outdir = tmp_path / "out"
+    outdir.mkdir()
+    for n in ("results.json", "results.md", "profiles.png"):
+        (outdir / n).write_bytes((CASE / n).read_bytes())
+    return outdir
+
+
+def test_missing_input_leaves_published_results_intact(tmp_path):
+    r = load("reduce")
+    outdir = _published(tmp_path)
+    before = {n: (outdir / n).read_bytes() for n in ("results.json", "results.md", "profiles.png")}
+    with pytest.raises(r.MissingInput):
+        r.main(str(tmp_path / "nonexistent"), str(outdir))
+    assert {n: (outdir / n).read_bytes() for n in before} == before
+    assert sorted(p.name for p in outdir.iterdir()) == sorted(before)
+
+
+def test_missing_published_sensitivity_case_is_refused(tmp_path):
+    """All three grids present but the published sensitivity runs absent: the set is not replaced."""
+    r = load("reduce")
+    outdir = _published(tmp_path)
+    before = (outdir / "results.json").read_bytes()
+    runs = tmp_path / "runs"
+    for g in r.GRIDS:
+        (runs / g).mkdir(parents=True)
+        (runs / g / "manifest.json").write_text("{}", encoding="utf-8")
+    with pytest.raises(r.MissingInput, match="eps_bars_0p1"):
+        r.main(str(runs), str(outdir))
+    assert (outdir / "results.json").read_bytes() == before
+
+
+def test_failed_reduction_leaves_published_results_intact(tmp_path):
+    r = load("reduce")
+    outdir = tmp_path / "out"
+    outdir.mkdir()
+    (outdir / "results.json").write_text('{"grids": {}, "sensitivity_coarse": {}}', encoding="utf-8")
+    runs = tmp_path / "runs"
+    runs.mkdir()
+    for g in r.GRIDS:                                                      # fine stopped at 2990 of 3000
+        fake_run(tmp_path / f"src_{g}", steps=2990 if g == "fine" else 3000).rename(runs / g)
+    with pytest.raises(r.IncompleteRun):
+        r.main(str(runs), str(outdir))
+    assert sorted(p.name for p in outdir.iterdir()) == ["results.json"]
+    assert (outdir / "results.json").read_text(encoding="utf-8") == '{"grids": {}, "sensitivity_coarse": {}}'
+
+
+def test_cli_missing_input_exits_nonzero(tmp_path):
+    import subprocess
+
+    outdir = _published(tmp_path)
+    before = (outdir / "results.json").read_bytes()
+    p = subprocess.run([sys.executable, str(CASE / "reduce.py"), str(tmp_path / "nonexistent"), str(outdir)],
+                       capture_output=True, text=True)
+    assert p.returncode != 0 and "unchanged" in p.stderr
+    assert (outdir / "results.json").read_bytes() == before
+
+
 def test_expected_steps_from_case_yaml():
     r = load("reduce")
     assert [r.expected_steps(g) for g in ("coarse", "medium", "fine")] == [3000, 3000, 3000]
@@ -172,3 +310,15 @@ def test_roof_correlation_transition_of_lloyd_and_moran():
     assert mc.nu_roof(2e6) == pytest.approx(0.54 * 2e6**0.25)
     with pytest.raises(ValueError):
         mc.nu_roof(1e4)                                                   # below 2.2e4: outside the source
+
+
+def test_roof_correlation_at_the_transition_and_odd_inputs():
+    """At exactly 8e6 the upper branch is used (30.000, not 28.719), as README reference 10 now states."""
+    mc = load("make_case")
+    assert mc.nu_roof(8e6) == pytest.approx(30.000, abs=1e-9)
+    assert mc.nu_roof(np.float32(2e6)) == pytest.approx(20.307, abs=1e-3)
+    assert mc.nu_roof(np.int32(9_000_000)) == pytest.approx(31.201, abs=1e-3)
+    with pytest.raises(ValueError):
+        mc.nu_roof(float("nan"))
+    with pytest.raises(ValueError):
+        mc.nu_roof(1.7e9)                                                 # above the assumed 1.6e9 bound

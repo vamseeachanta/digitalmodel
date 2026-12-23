@@ -514,6 +514,7 @@ cases:
     pass_criterion: Mid-height air rise within 25 % of IEC TR 60890; numerical uncertainty at most 5 %; heat balance
       within 1 %
     status: 'run; calculation comparison, criterion missed: mid-height air rise 27.5 % below IEC TR 60890, top
-      9.9 % above; numerical uncertainty 1.6 %; heat balance not established; see runs/sw-01-switchboard-compartment'
+      9.9 % above; numerical uncertainty 1.6 % calculated, not verified (run windows not recorded); heat balance
+      not established; see runs/sw-01-switchboard-compartment'
     note: Measured on M4 with 4 ranks, shared with another job; solver 1.05 h for three grids. Bar emissivity
       changes the comparison more than the grid; factor c of IEC TR 60890 is assumed until the licensed figure is read.

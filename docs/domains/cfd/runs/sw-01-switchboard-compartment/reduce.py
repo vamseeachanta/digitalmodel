@@ -11,6 +11,11 @@ OUTPUT_EVERY). Every value is the mean over that window; its half-range is the i
 uncertainty. The heat balance is the exterior loss integrated over walls and roof at each
 sample (wallHeatFlux, radiation included), then averaged; without that record no
 heat-balance pass is issued.
+
+A stored result counts as complete only if it records that window and every required monitor has its
+samples; results without a window record give runs_complete = null, and passes that depend on it are
+withheld (a shown failure stands). The published files are replaced only when the three grids and every
+published sensitivity case are present, and only after all outputs are built.
 """
 
 from __future__ import annotations
@@ -240,7 +245,8 @@ def figure(res: dict, runs: Path, path: Path) -> None:
         b.set_ylabel("z (m)")
         b.set_title("(b) Fine grid, plane through the bars", fontsize=9)
     fig.tight_layout()
-    fig.savefig(path, dpi=110)
+    fig.savefig(path, dpi=110, format="png")
+    plt.close(fig)
 
 
 def write_md(out: dict, path: Path) -> None:
@@ -277,7 +283,8 @@ def write_md(out: dict, path: Path) -> None:
                   f"{g[k]['y_plus']['air_to_bars']['mean']:.1f} / {g[k]['y_plus']['air_to_bars']['max']:.1f}"
                   for k in GRIDS) + " |",
               "| Run complete (finished, iterations, final window) | " + " | ".join(
-                  str(complete(g[k], k)) for k in GRIDS) + " |",
+                  {True: "yes", False: "no", None: "not verified (no window record)"}[complete(g[k], k)]
+                  for k in GRIDS) + " |",
               "| Solver wall time (s), 4 ranks | " + " | ".join(f"{g[k]['manifest']['wall_s']['solver']:.0f}"
                                                               for k in GRIDS) + " |",
               "", "Table 1. Grid study at 145.05 W.", "",
@@ -306,39 +313,96 @@ def write_md(out: dict, path: Path) -> None:
     lines += ["", "Table 4. Sensitivity, coarse grid.", "", "Checks on the fine grid: "
               + "; ".join(f"{k} = {v if not isinstance(v, float) else round(v, 2)}"
                           for k, v in out["checks_on_fine_grid"].items()) + ".", ""]
-    path.write_text("\n".join(lines), encoding="utf-8")
+    path.write_text("\n".join(lines), encoding="utf-8", newline="\n")
 
 
-def complete(r: dict, key: str) -> bool:
-    """Manifest finished with the expected iterations and every stored monitor has a full window."""
+def _whole(v) -> int | None:
+    """v as an int if it is a whole finite number (Python or NumPy, not bool), else None."""
+    if isinstance(v, (bool, np.bool_)) or not isinstance(v, (int, float, np.integer, np.floating)):
+        return None
+    v = float(v)
+    return int(v) if math.isfinite(v) and v.is_integer() else None
+
+
+def _finite(v) -> bool:
+    return v is not None and not isinstance(v, (bool, np.bool_)) and isinstance(
+        v, (int, float, np.integer, np.floating)) and math.isfinite(float(v))
+
+
+REQUIRED_MONITORS = ("air_rise_K", "air_mean_rise_K", "bars_mean_rise_K", "bars_max_rise_K")
+
+
+def complete(r: dict, key: str) -> bool | None:
+    """Evidence that the run finished and every required monitor covers the expected final window.
+
+    True: the manifest reports the expected iterations, the stored window is the expected one, and every
+    required monitor (five air levels, air mean, bar mean, bar maximum) has that window's samples.
+    False: any of these is shown to be wrong or missing. None: nothing is wrong but the window is not
+    recorded (results reduced before the window was stored), so alignment is not verified.
+    """
+    steps = expected_steps(key)
     try:
-        check_manifest(r["manifest"], expected_steps(key), key)
+        check_manifest(r.get("manifest") or {}, steps, key)
     except IncompleteRun:
         return False
-    n = len(window_times(expected_steps(key)))
-    mons = [*r["air_rise_K"].values(), r["air_mean_rise_K"], r["bars_mean_rise_K"], r["bars_max_rise_K"]]
-    return all(m["samples"] == n for m in mons)
+    want = window_times(steps)
+    expect = {"first": want[0], "last": want[-1], "samples": len(want)}
+    mons = []
+    for name in REQUIRED_MONITORS:
+        m = r.get(name)
+        if name == "air_rise_K":
+            if not isinstance(m, dict) or set(m) != {f"{z:g}" for z in LEVELS.values()}:
+                return False
+            mons += list(m.values())
+        else:
+            mons.append(m)
+    if not all(isinstance(m, dict) and _whole(m.get("samples")) == expect["samples"] for m in mons):
+        return False
+    win = r.get("window")
+    if win is None:
+        return None
+    if not isinstance(win, dict) or any(_whole(win.get(k)) != v for k, v in expect.items()):
+        return False
+    return True
+
+
+def _all(states) -> bool | None:
+    """False if any is False, None if any is unknown, else True."""
+    states = list(states)
+    return False if any(s is False for s in states) else (None if any(s is None for s in states) else True)
+
+
+def _pass(ok: bool | None, evidence: bool | None) -> bool | None:
+    """A pass stands only on complete evidence; a shown failure stands regardless; unknown stays unknown."""
+    if ok is None:
+        return None
+    return ok if (evidence is True or not ok) else None
 
 
 def checks(out: dict) -> dict:
     """Fine-grid checks. A pass needs complete runs on all grids; the heat balance needs the integrated flux."""
     res, crit = out["grids"], mc.CFG["pass"]
     fine = res["fine"]
-    all_complete = all(complete(res[g], g) for g in GRIDS)
+    all_complete = _all(complete(res[g], g) for g in GRIDS)
     u_mid = out["grid_study"]["items"]["air rise at 0.5 h (K)"]["U_numerical_fine_pct"]
     hb = [res[g]["heat_balance"] for g in GRIDS]
     integrated = all(h.get("basis") == BASIS_INTEGRATED for h in hb)
-    mid_ok = abs(fine["against_iec_pct"]["dt_0p5_K"]) <= crit["mid_height_rise_within_pct_of_iec"]
-    u_ok = u_mid is not None and u_mid <= crit["grid_uncertainty_mid_height_rise_pct"]
+    miss = fine["against_iec_pct"]["dt_0p5_K"]
+    mid_ok = bool(abs(miss) <= crit["mid_height_rise_within_pct_of_iec"]) if _finite(miss) else None
+    u_ok = bool(u_mid <= crit["grid_uncertainty_mid_height_rise_pct"]) if _finite(u_mid) else None
+    hb_ok = (bool(all(abs(h["error_pct"]) <= crit["heat_balance_pct"] for h in hb))
+             if integrated and all(_finite(h["error_pct"]) for h in hb) else None)
     return {
         "runs_complete": all_complete,
-        "mid_height_rise_against_iec_pct": fine["against_iec_pct"]["dt_0p5_K"],
-        "mid_height_rise_within_limit": mid_ok if (all_complete or not mid_ok) else None,
+        "runs_complete_note": None if all_complete is not None else
+        "not verified: the stored results have no window record, so equal sample counts cannot show that every "
+        "monitor ends at the last iteration; passes that depend on complete runs are withheld",
+        "mid_height_rise_against_iec_pct": miss,
+        "mid_height_rise_within_limit": _pass(mid_ok, all_complete),
         "numerical_uncertainty_mid_height_pct": u_mid,
-        "numerical_uncertainty_within_limit": u_ok if (all_complete or not u_ok) else None,
+        "numerical_uncertainty_within_limit": _pass(u_ok, all_complete),
         "heat_balance_pct_all_grids": [h["error_pct"] for h in hb] if integrated else None,
-        "heat_balance_within_limit": (all(abs(h["error_pct"]) <= crit["heat_balance_pct"] for h in hb)
-                                      if integrated and all_complete else None),
+        "heat_balance_within_limit": _pass(hb_ok, all_complete),
         "heat_balance_note": None if integrated else
         "not established: the reduction of these runs used patch-mean temperatures, and their per-face wallHeatFlux "
         "histories were not kept, so the integrated exterior flux cannot be recovered; the patch-mean estimates "
@@ -357,34 +421,60 @@ def regate(outdir: str) -> None:
                                  "estimate_from_patch_means_pct": hb["error_pct"], "estimate_note": NOTE_ESTIMATE,
                                  "bars_solid_side_W": hb["bars_solid_side_W"]}
     out["checks_on_fine_grid"] = checks(out)
-    path.write_text(json.dumps(out, indent=1) + "\n", encoding="utf-8")
+    path.write_text(json.dumps(out, indent=1) + "\n", encoding="utf-8", newline="\n")
     write_md(out, Path(outdir) / "results.md")
 
 
+class MissingInput(FileNotFoundError):
+    """A run the published set needs is not in the runs folder; nothing is written."""
+
+
 def main(runs: str, outdir: str) -> None:
+    """Reduce every run, then replace results.json, results.md and profiles.png together.
+
+    The three grids are required, and so is every sensitivity case already in the published results.json,
+    so that a wrong or partial runs folder cannot replace the published set (the raw runs were not kept).
+    All outputs are built in temporary files first; the published files change only if all of them succeed.
+    """
     runs, outdir = Path(runs), Path(outdir)
-    res = {g: reduce_case(runs / g, expected_steps(g)) for g in GRIDS if (runs / g / "manifest.json").exists()}
+    if not outdir.is_dir():
+        raise MissingInput(f"output folder {outdir} does not exist")
+    published = outdir / "results.json"
+    old = json.loads(published.read_text(encoding="utf-8")) if published.exists() else {}
+    need = [*GRIDS, *(old.get("sensitivity_coarse") or {})]
+    missing = [k for k in need if not (runs / k / "manifest.json").is_file()]
+    if missing:
+        raise MissingInput(f"{runs}: no manifest.json for {', '.join(missing)}; published results left unchanged")
+    res = {g: reduce_case(runs / g, expected_steps(g)) for g in GRIDS}
     out = {"case": "SW-01", "comparison": "calculation comparison with IEC TR 60890; not validation",
-           "window_iterations": WINDOW, "grids": res}
-    if len(res) == 3:
-        out["grid_study"] = grid_study(res)
-        out["checks_on_fine_grid"] = checks(out)
+           "window_iterations": WINDOW, "grids": res, "grid_study": grid_study(res)}
+    out["checks_on_fine_grid"] = checks(out)
     out["sensitivity_coarse"] = {}
     for key, label in SENSITIVITY.items():
         if (runs / key / "manifest.json").exists():
             r = reduce_case(runs / key, expected_steps(key))
             r["label"] = label
             out["sensitivity_coarse"][key] = r
-    (outdir / "results.json").write_text(json.dumps(out, indent=1) + "\n", encoding="utf-8")
-    if len(res) == 3:
-        figure(res, runs, outdir / "profiles.png")
-        write_md(out, outdir / "results.md")
+    targets = {n: outdir / n for n in ("results.json", "results.md", "profiles.png")}
+    tmp = {n: outdir / f".{n}.tmp" for n in targets}
+    try:
+        tmp["results.json"].write_text(json.dumps(out, indent=1) + "\n", encoding="utf-8", newline="\n")
+        write_md(out, tmp["results.md"])
+        figure(res, runs, tmp["profiles.png"])
+        for n in targets:
+            tmp[n].replace(targets[n])
+    finally:
+        for f in tmp.values():
+            f.unlink(missing_ok=True)
     print(json.dumps({g: {k: round(res[g]["air_rise_K"][k]["mean"], 3) for k in res[g]["air_rise_K"]}
                       for g in res}, indent=1))
 
 
 if __name__ == "__main__":
-    if sys.argv[1] == "--regate":
-        regate(sys.argv[2])
-    else:
-        main(*sys.argv[1:3])
+    try:
+        if sys.argv[1] == "--regate":
+            regate(sys.argv[2])
+        else:
+            main(*sys.argv[1:3])
+    except (MissingInput, IncompleteRun) as e:
+        sys.exit(f"reduce.py: {e}")

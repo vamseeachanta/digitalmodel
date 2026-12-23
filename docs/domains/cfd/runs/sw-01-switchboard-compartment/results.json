@@ -623,11 +623,12 @@
   }
  },
  "checks_on_fine_grid": {
-  "runs_complete": true,
+  "runs_complete": null,
+  "runs_complete_note": "not verified: the stored results have no window record, so equal sample counts cannot show that every monitor ends at the last iteration; passes that depend on complete runs are withheld",
   "mid_height_rise_against_iec_pct": -27.545793953105445,
   "mid_height_rise_within_limit": false,
   "numerical_uncertainty_mid_height_pct": 1.5740456758147865,
-  "numerical_uncertainty_within_limit": true,
+  "numerical_uncertainty_within_limit": null,
   "heat_balance_pct_all_grids": null,
   "heat_balance_within_limit": null,
   "heat_balance_note": "not established: the reduction of these runs used patch-mean temperatures, and their per-face wallHeatFlux histories were not kept, so the integrated exterior flux cannot be recovered; the patch-mean estimates (heat_balance.estimate_from_patch_means_pct) do not bound the actual error"

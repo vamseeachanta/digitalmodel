@@ -20,7 +20,7 @@ Written by `reduce.py` from `results.json`; README.md explains the case. Calcula
 | Bar heat radiated (share) | 0.481 | 0.484 | 0.491 |
 | Radiation closure (W) | -1.65 | -2.22 | -0.03 |
 | y+ mean / max, bars | 5.6 / 7.5 | 4.9 / 6.8 | 4.2 / 5.9 |
-| Run complete (finished, iterations, final window) | True | True | True |
+| Run complete (finished, iterations, final window) | not verified (no window record) | not verified (no window record) | not verified (no window record) |
 | Solver wall time (s), 4 ranks | 506 | 860 | 2413 |
 
 Table 1. Grid study at 145.05 W.
@@ -56,4 +56,4 @@ Table 3. Numerical uncertainty, fine grid.
 
 Table 4. Sensitivity, coarse grid.
 
-Checks on the fine grid: runs_complete = True; mid_height_rise_against_iec_pct = -27.55; mid_height_rise_within_limit = False; numerical_uncertainty_mid_height_pct = 1.57; numerical_uncertainty_within_limit = True; heat_balance_pct_all_grids = None; heat_balance_within_limit = None; heat_balance_note = not established: the reduction of these runs used patch-mean temperatures, and their per-face wallHeatFlux histories were not kept, so the integrated exterior flux cannot be recovered; the patch-mean estimates (heat_balance.estimate_from_patch_means_pct) do not bound the actual error.
+Checks on the fine grid: runs_complete = None; runs_complete_note = not verified: the stored results have no window record, so equal sample counts cannot show that every monitor ends at the last iteration; passes that depend on complete runs are withheld; mid_height_rise_against_iec_pct = -27.55; mid_height_rise_within_limit = False; numerical_uncertainty_mid_height_pct = 1.57; numerical_uncertainty_within_limit = None; heat_balance_pct_all_grids = None; heat_balance_within_limit = None; heat_balance_note = not established: the reduction of these runs used patch-mean temperatures, and their per-face wallHeatFlux histories were not kept, so the integrated exterior flux cannot be recovered; the patch-mean estimates (heat_balance.estimate_from_patch_means_pct) do not bound the actual error.
