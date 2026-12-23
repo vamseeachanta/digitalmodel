@@ -248,11 +248,18 @@ class TestBuildFullCatalog:
     def test_hull_ids_unique_across_sources(
         self, gdf_dir: Path, orcaflex_vessel_dir: Path
     ) -> None:
-        """Hull IDs from different scanners must not collide."""
+        """Hull IDs from different scanners must not collide.
+
+        Both scanners must return their entries first: five GDF boxes and
+        one OrcaFlex vessel. Without these counts an empty GDF list leaves
+        the single OrcaFlex ID trivially unique.
+        """
         gdf_entries = scan_gdf_directory(gdf_dir, source_id="gdf")
         ofx_entries = scan_orcaflex_vessels(
             orcaflex_vessel_dir, source_id="ofx"
         )
+        assert len(gdf_entries) == len(_BOXES) == 5
+        assert len(ofx_entries) == 1
         all_ids = [e.hull_id for e in gdf_entries + ofx_entries]
         assert len(all_ids) == len(set(all_ids)), (
             f"Duplicate hull_ids across sources: {all_ids}"
