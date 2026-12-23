@@ -43,10 +43,11 @@ def arps_cumulative(
 
     Substituting q = qi * exp(-x) gives dN/dx = qi/D * exp(-(1-b)*x).
     A positive limit caps x without requiring an inverse time calculation.
+    A limit at or above qi is reached at t = 0, so the volume is zero (#5980).
     """
     _check(qi, decline, b, days)
     non_negative(limit=limit)
-    if qi == 0:
+    if qi == 0 or (limit and qi <= limit):
         return 0.0
     x = _log_decline(days, decline, b)
     if x == 0:

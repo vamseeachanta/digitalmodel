@@ -307,11 +307,22 @@ class TimeSeriesProcessor:
             
             # Signal properties
             'length': len(signal),
-            'zero_crossings': np.sum(np.diff(np.sign(signal)) != 0) // 2
+            'zero_crossings': self._count_zero_upcrossings(signal)
         }
         
         return stats
     
+    @staticmethod
+    def _count_zero_upcrossings(signal: np.ndarray) -> int:
+        """Count zero up-crossings (negative to positive sign changes).
+
+        Zero and NaN samples are skipped, so -1, 0, 1 is one up-crossing and
+        1, 0, 1 is none.
+        """
+        sign = np.sign(np.asarray(signal, dtype=float))
+        sign = sign[np.isfinite(sign) & (sign != 0)]
+        return int(np.count_nonzero(np.diff(sign) > 0))
+
     def find_zero_crossings(self, signal: Union[list, np.ndarray],
                            direction: str = 'both') -> np.ndarray:
         """
@@ -327,23 +338,29 @@ class TimeSeriesProcessor:
         Returns
         -------
         np.ndarray
-            Indices of zero crossings
+            Indices of zero crossings. Index i means the crossing lies
+            between samples i and i+1. Samples exactly on zero and NaN
+            samples are skipped, so -1, 0, 1 is one crossing (index 1)
+            and 1, 0, 1 is none.
         """
-        signal = np.asarray(signal)
-        
-        # Calculate sign changes
-        sign = np.sign(signal)
-        sign_change = np.diff(sign)
-        
+        sign = np.sign(np.asarray(signal, dtype=float))
+
+        # Keep only samples with a definite sign; a run of zero (or NaN)
+        # samples between two signs is one crossing, not two.
+        kept = np.flatnonzero(np.isfinite(sign) & (sign != 0))
+        sign_change = np.diff(sign[kept])
+        # Report the sample just before the first one with the new sign.
+        index = kept[1:] - 1
+
         if direction == 'both':
             # Any zero crossing
-            crossings = np.where(sign_change != 0)[0]
+            crossings = index[np.where(sign_change != 0)[0]]
         elif direction == 'positive':
             # Negative to positive
-            crossings = np.where(sign_change > 0)[0]
+            crossings = index[np.where(sign_change > 0)[0]]
         elif direction == 'negative':
             # Positive to negative
-            crossings = np.where(sign_change < 0)[0]
+            crossings = index[np.where(sign_change < 0)[0]]
         else:
             raise ValueError(f"Unknown direction: {direction}")
         
