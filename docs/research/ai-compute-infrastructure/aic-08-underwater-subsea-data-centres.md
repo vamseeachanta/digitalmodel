@@ -117,7 +117,7 @@ The economics are mostly claims. The Lingang project works out at about USD 9.3-
 - For the Lingang cylinder the design head is not published. The cylinder base stands about 2.3 m above the seabed in about 6 m mean depth [U42], so the immersion at mean sea level is about 3.7 m (computed), not the 17 m cylinder height. Sensitivity, with atmospheric pressure inside and 1025 kg/m3 seawater, hoop membrane stress pD/(2t) in the 20 mm shell of 14 m diameter (all computed):
   - 3.7 m (assessment mean depth proxy): 37.20 kPa, 13.02 MPa;
   - 7.7 m (the 10 m depth of [U43] less 2.3 m): 77.43 kPa, 27.10 MPa;
-  - 17 m (whole cylinder height; an upper bound, not a site condition): 170.94 kPa, 59.83 MPa.
+  - 17 m (whole cylinder height; the largest scenario tested, not a site condition; a design upper bound would need local water levels and wave loads): 170.94 kPa, 59.83 MPa.
   Tide, waves and the exact local depth would change the head; none is published.
 - The classical elastic buckling pressure of a long, unstiffened cylinder, 2E/(1-ν²)(t/D)³, is about 1.320 kPa for this shell (computed with E = 206 GPa and ν = 0.3, both assumed). This is a sensitivity example only. The Lingang cylinder is short (L/D = 17/14 = 1.21), has four external reinforcing members and internal stiffeners, and its bottom deck is designed for hydrostatic pressure [U42], so the long bare-cylinder formula does not establish its governing limit state. The limit state is not established; the stiffener layout and the design code are not published.
 - Nitrogen keeps corrosion and humidity low [U5]. Fluid filling removes the pressure difference but adds the costs of fluid compatibility, fluid weight and harder servicing. These trade-offs are not costed in any source.
