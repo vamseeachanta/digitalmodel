@@ -212,6 +212,10 @@ WORKED = [
     ("averaging-froya-convert-1min-to-10min", "39.336417",
      (-(1 + _B60) + math.sqrt((1 + _B60) ** 2 + 4 * 0.043 * _B60 * 50.0)) / (2 * 0.043 * _B60)),
     ("averaging-froya-iso-c-10min-at-50m", "1.2439933", 1 + 0.0573 * math.sqrt(7.0) * math.log(5.0)),
+    # Review 3: the printed C is carried into the next step, so it must hold
+    # enough digits; 0.1516015 x ln 5 + 1 = 1.24399320 would round to 1.2439932.
+    ("averaging-froya-iso-c-10min-at-50m", "0.1516015501", 0.0573 * math.sqrt(7.0)),
+    ("averaging-froya-iso-c-10min-at-50m", "1.2439933", 1 + 0.1516015501 * math.log(5.0)),
     ("wake-gaussian-10d-rotor-average", "0.42824450", 0.6544039299 ** 2),
     ("profile-en1991-cat4-terrain-factor", "1.23330956", 20.0 ** 0.07),
     ("turbine-density-correction-cut-in", "3.10958469", 3.0 * (1.225 / 1.1) ** (1 / 3)),

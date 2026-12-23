@@ -418,9 +418,9 @@ cases:
   source:
     type: standard
     ref: ISO 19901-1 Froya profile C = 0.0573 (1 + 0.15 U0)^0.5 (the SI form also used by API Bulletin 2INT-MET 4.1.1)
-    checked: C = 0.0573 sqrt(1 + 0.15 U0) in Jeans, Wind Energy Science 9 (2024) 2001-2015, Eq. 2 (its preprint wes-2023-35 is the same study); the BOEM 2018-057 report, Eq. 5-5, gives C = 5.73e-2 sqrt(1 - k1 U0) with k1 = 0.15, a sign misprint (the root is negative above 6.67 m/s), so it confirms the factor and k1 but not the sign; I_U as averaging-froya-dnv-10min-at-10m
+    checked: C = 0.0573 sqrt(1 + 0.15 U0) in Jeans, Wind Energy Science 9 (2024) 2001-2015, Eq. 2 (its preprint wes-2023-35 is the same study); the BOEM 2018-057 report, Eq. 5-5, gives C = 5.73e-2 sqrt(1 - k1 U0) with k1 = 0.15, a sign misprint (the root is negative above 6.67 m/s), so it confirms the factor and k1 but not the sign; BOEMRE TA&R 670, PDF p. 77, independently gives the plus sign; I_U as averaging-froya-dnv-10min-at-10m
   hand_calculation: >-
-    C = 0.0573 x sqrt(1 + 0.15 x 40) = 0.0573 x 2.6457513 = 0.1516015; profile = 1 + 0.1516015 x ln 5 = 1.2439933;
+    C = 0.0573 x sqrt(1 + 0.15 x 40) = 0.0573 x 2.6457513111 = 0.1516015501; profile = 1 + 0.1516015501 x ln 5 = 1.2439933;
     I_U = 0.06 x 2.72 x 5^-0.22 = 0.1632 x 0.70182139 = 0.11453725; gust = 1 + 0.41 x 0.11453725 x 1.7917595 = 1.0841415;
     U = 40 x 1.2439933 x 1.0841415 = 53.946590 m/s.
 
