@@ -14,8 +14,9 @@ imported only inside :func:`read_ags4_cpt` and is not vendored.
 
 from __future__ import annotations
 
+from decimal import Decimal
 from math import isfinite
-from numbers import Real
+from numbers import Integral, Real
 from typing import Any, Mapping
 
 from .cpt import CPTData
@@ -41,14 +42,37 @@ def _key(value: Any) -> str:
     """Identifier text; NumPy integers and plain ints give the same key.
 
     None, pandas NA and any numeric NaN (float, NumPy float16/32/64; a blank
-    cell as pandas writes it) give the blank key. They are caught before text
-    conversion, so they never match the literal identifier "nan".
+    cell as pandas writes it), a Decimal NaN (quiet or signalling) and a
+    zero-dimensional NumPy array holding NaN give the blank key. They are
+    caught before text conversion, so they never match the literal
+    identifiers "nan" or "NaN". A zero-dimensional array is unwrapped first.
     """
+    if getattr(value, "ndim", None) == 0 and hasattr(value, "item"):
+        value = value.item()
     if value is None or type(value).__name__ == "NAType":
         return ""
+    if isinstance(value, Decimal):
+        return "" if value.is_nan() else str(value).strip()
     if isinstance(value, Real) and not isinstance(value, bool) and value != value:
         return ""
     return str(value).strip()
+
+
+def _selector(test_id: Any) -> str:
+    """Key of the ``test_id`` argument; refuses what is not one identifier.
+
+    Accepted: text, integers (Python or NumPy), real numbers, Decimal, None-like
+    nulls and zero-dimensional NumPy arrays of these. Arrays with one or more
+    dimensions, lists, tuples, sets, mappings, bytes and booleans are refused,
+    since their text form could match an identifier by accident.
+    """
+    value = test_id.item() if getattr(test_id, "ndim", None) == 0 and hasattr(test_id, "item") else test_id
+    null = value is None or type(value).__name__ == "NAType"
+    if isinstance(value, bool) or not (
+        null or isinstance(value, (str, Integral, Real, Decimal))
+    ):
+        raise AGS4CPTError(f"test_id {test_id!r} is not one text or number identifier")
+    return _key(value)
 
 
 def _cell(heading: str, value: Any) -> float | None:
@@ -115,7 +139,7 @@ def cpt_from_ags4_tables(
             raise AGS4CPTError(f"{loca_id} holds tests {tests}; give test_id")
         test = tests[0]
     else:
-        test = _key(test_id)
+        test = _selector(test_id)
         rows = [r for r in rows if _key(r.get(TEST_KEY)) == test]
         if not rows:
             raise AGS4CPTError(f"{loca_id} has no SCPT rows for test {test}")

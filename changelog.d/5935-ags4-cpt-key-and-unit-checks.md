@@ -3,5 +3,8 @@
   SCPT test with no SCPG parent (even when `area_ratio` is given), a missing SCPG
   group (SCPG is SCPT's parent group, AGS 4.1.1 Rule 10c), conflicting UNIT rows
   in one group, and an SCPG_CAR unit other than blank. Blank, None, pandas NA and
-  numeric NaN test keys (including NumPy float32) match each other and never the
-  literal text "nan". No published number changes.
+  numeric NaN test keys (including NumPy float32, Decimal NaN and zero-dimensional
+  NumPy arrays holding NaN) match each other and never the literal text "nan" or
+  "NaN". A `test_id` that is not one text or number identifier (a list, tuple,
+  set, bytes, bool or array with dimensions) is refused. No published number
+  changes.

@@ -8,6 +8,7 @@ public AGS4 group and heading names are used. Hand values: 2.50 MN/m2 is
 from __future__ import annotations
 
 import math
+from decimal import Decimal
 
 import numpy as np
 import pandas as pd
@@ -289,6 +290,7 @@ def test_nan_area_ratio_unit_is_blank():
 def test_numpy_integer_keys_match_text_parent_keys():
     rows = [["CPT01", np.int64(1), np.int64(1), np.int64(2), np.int64(30), np.int64(50)]]
     t = _tables(rows=rows)
+    t["SCPG"] = t["SCPG"].astype(object)  # pandas 3 string columns refuse ints
     t["SCPG"].loc[1, "SCPG_TESN"] = np.int64(1)
     cpt = cpt_from_ags4_tables(t, loca_id="CPT01", test_id=np.int64(1))
     # qt = 2.0e6 + 5.0e4 * 0.20 = 2,010,000 Pa
@@ -356,3 +358,39 @@ def test_float32_nan_key_cell_matches_null_parent_key():
     t = _tables(rows=rows)
     t["SCPG"] = _frame(SCPG_HEAD, ["", "", ""], [["CPT01", "", "0.80"]])
     assert cpt_from_ags4_tables(t, loca_id="CPT01").area_ratio == pytest.approx(0.80)
+
+
+# Round 3 of the second reader's review: NaN that is not a Real.
+@pytest.mark.parametrize("key, label", [
+    (Decimal("NaN"), "NaN"), (Decimal("sNaN"), "sNaN"), (Decimal("-NaN"), "-NaN"),
+    (np.array(np.nan), "nan"), (np.array(np.float32("nan")), "nan"),
+])
+def test_non_real_nan_selector_picks_the_null_key_push(key, label):
+    t = _blank_and_literal_nan_pushes()
+    for frame in t.values():
+        frame.loc[2, "SCPG_TESN"] = label
+    for selector in ("", key):
+        d = cpt_from_ags4_tables(t, loca_id="CPT01", test_id=selector)
+        # Push 1 at 1 m, a = 0.80: qt = 2,500,000 + 50,000 * 0.20 = 2,510,000 Pa.
+        assert (d.depth_m, d.area_ratio, d.qc_pa) == ((1.0,), pytest.approx(0.80), (2.5e6,))
+    d = cpt_from_ags4_tables(t, loca_id="CPT01", test_id=label)
+    # The literal text stays selectable: push 2 at 2 m, a = 0.75.
+    assert (d.depth_m, d.area_ratio, d.qc_pa) == ((2.0,), pytest.approx(0.75), (3.0e6,))
+
+
+def test_decimal_nan_key_cell_matches_null_parent_key():
+    rows = [["CPT01", Decimal("NaN"), "1.00", "2.50", "30", "50"]]
+    t = _tables(rows=rows)
+    t["SCPG"] = _frame(SCPG_HEAD, ["", "", ""], [["CPT01", "", "0.80"]])
+    assert cpt_from_ags4_tables(t, loca_id="CPT01").area_ratio == pytest.approx(0.80)
+
+
+@pytest.mark.parametrize("key", [np.array(1), np.array(1, dtype=np.int32), Decimal("1")])
+def test_zero_dim_integer_and_decimal_selectors_match_text_key(key):
+    assert cpt_from_ags4_tables(_tables(), loca_id="CPT01", test_id=key).depth_m == (1.0, 2.0)
+
+
+@pytest.mark.parametrize("key", [np.array([1]), np.array([np.nan]), [1], (1,), {"1"}, b"1"])
+def test_non_scalar_or_bytes_selector_is_refused(key):
+    with pytest.raises(AGS4CPTError, match="test_id"):
+        cpt_from_ags4_tables(_tables(), loca_id="CPT01", test_id=key)
