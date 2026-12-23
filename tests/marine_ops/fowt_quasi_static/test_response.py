@@ -3,6 +3,7 @@
 
 """Spectral integration and independent panel-solver convergence."""
 import math
+import warnings
 
 import numpy as np
 import pytest
@@ -150,3 +151,52 @@ def test_natural_periods_retain_rigid_body_coupling():
     expected = 2*np.pi/np.sqrt([(13-math.sqrt(29))/2, 16,
                                 (13+math.sqrt(29))/2, 25, 36, 49])
     np.testing.assert_allclose(natural_periods(omega, added, mass, stiffness), expected, rtol=1e-8)
+
+
+@pytest.mark.parametrize("omega, density", [
+    ([0.0, 1.0], [1.0, 0.0]),   # m0 = (1+0)/2 = 0.5 but m2 = 0: read as a zero response
+    ([-1.0, 1.0], [1.0, 1.0]),  # m0 = m2 = 2 from a negative frequency
+    ([1.0, 2.0, 1.0], [1.0, 1.0, 1.0]),  # +1 then -1 cancels to m0 = 0
+    ([1.0, 1.0], [1.0, 1.0]),   # zero-width grid integrates to zero
+    ([1.0], [1.0]),             # one frequency integrates to zero
+])
+def test_wave_statistics_refuses_invalid_frequency_grid(omega, density):
+    """Second read, point 1: a nonpositive or backtracking grid gave false results."""
+    from digitalmodel.marine_ops.fowt_quasi_static.response import wave_statistics
+    with pytest.raises(ValueError, match="increasing positive frequencies"):
+        wave_statistics(np.array(omega), np.ones(len(omega)), np.array(density), 10800.0)
+
+
+@pytest.mark.parametrize("field", ["omega", "density"])
+def test_wave_statistics_refuses_complex_frequency_or_density(field):
+    """Second read, point 2: the float cast dropped an imaginary NaN silently."""
+    from digitalmodel.marine_ops.fowt_quasi_static.response import wave_statistics
+    omega, density = np.array([0.5, 1.0]), np.ones(2)
+    if field == "omega":
+        omega = np.array([0.5, complex(1.0, NAN)])
+    else:
+        density = np.array([1.0, complex(1.0, NAN)])
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")  # a ComplexWarning means the cast ran first
+        with pytest.raises(ValueError, match="real"):
+            wave_statistics(omega, np.ones(2), density, 10800.0)
+
+
+def test_spectrum_refuses_complex_frequency():
+    from digitalmodel.marine_ops.fowt_quasi_static.response import spectrum
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        with pytest.raises(ValueError, match="real"):
+            spectrum(np.array([0.5, complex(1.0, NAN)]), 2.0, 8.0, 3.3)
+
+
+def test_wave_statistics_accepts_finite_complex_rao():
+    """Complex RAOs are the normal input; only their magnitude enters the moments."""
+    from digitalmodel.marine_ops.fowt_quasi_static.response import wave_statistics
+    omega = np.array([0.5, 1.0])
+    rao = np.array([complex(0.6, 0.8), complex(0.0, 1.0)])  # |rao| = 1 at both
+    result = wave_statistics(omega, rao, np.ones(2), 10800.0)
+    # One trapezoid of width 0.5: m0 = 0.5*(1+1)/2 = 0.5
+    # m2 = 0.5*(0.25+1)/2 = 0.3125
+    assert result["m0"] == pytest.approx(0.5)
+    assert result["m2"] == pytest.approx(0.3125)
