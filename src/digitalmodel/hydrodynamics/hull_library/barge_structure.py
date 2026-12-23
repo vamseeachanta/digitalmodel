@@ -67,15 +67,20 @@ ASSUMPTIONS = {
                         "side above the base, so the lowest side strake is covered).",
     "deck_cargo": "3-2-3/1.5: deck plating not less than 3-2-3/1.1.4 with h = p/7.07, p the deck load of "
                   "5-1-1/3.3 (given, or 10.05 T Cb); corrected by 3-2-3/19.1 like 1.1.2(a).",
-    "sheer_strake": "3-2-2/3.3: the sheer strake is not thinner than the required midship deck plating "
-                    "(3-2-3/1.1.2, 1.5, 19.1); the side is one thickness, so the whole side carries it "
-                    "(conservative; no separate strake width).",
+    "sheer_strake": "3-2-2/3.3: the sheer strake is not thinner than the required deck stringer at the same "
+                    "section. Deck and side are each one thickness, so the side is not thinner than the final "
+                    "deck (3-2-3/1.1.2, 1.5, 1.7 ends, 19.1 and the hull-girder steps of 3-2-1/3.1 and /5); "
+                    "the whole side and the end plates carry it (conservative; no separate strake width).",
     "deck_ends": "3-2-3/1.7: 0.01 mm per mm of longitudinal spacing beyond 0.1L and 0.03L + 0.0036s + 2.8 mm "
                  "forward of 0.05L, ordinary steel, applied to the whole deck (conservative; ends not taken "
                  "off separately).",
     "girder_section": "Midship inertia: bottom and deck longitudinals as web and flange rectangles measured "
                       "inward from the plate lines at 0 and D; side and longitudinal-bulkhead rows as point "
-                      "areas; unrounded section areas (rounded only for output).",
+                      "areas; unrounded section areas (rounded only for output). The weight centre of bottom "
+                      "and deck longitudinals uses the same angle centroids; the ring web frames are weighed "
+                      "at plate level (bottom at 0, deck at D, sides and bulkhead webs at D/2), not at the "
+                      "tee centroids (approximation: at 40 m the tee centroids add about 1.9 t m and 0.001 m "
+                      "to the loaded KG).",
     "web_depth":"Web frames take the shallowest depth meeting 3-2-4/3.9 that reaches the modulus, then the "
                  "lightest flange at that depth (depth preferred to weight; a deeper web can be lighter).",
     "effective_plate": "Attached plating width equal to the stiffener spacing for longitudinals and "
@@ -264,12 +269,14 @@ def plate_thicknesses(inp: BargeInput):
     q_bhd = 235.0 / yield_for_bulkheads(grade)
     head = s * math.sqrt(q_bhd * inp.depth_m)
     minimum = max(6.0, s / 200 + 2.5)
+    deck = _round_up(max(deck_mid, deck_end))
     plates = {
         "bottom": _round_up(max(_hts_plate(bottom, q), tank)),
-        # 3-2-2/3.3: the sheer strake is not thinner than the required deck stringer (the midship deck
-        # requirement above); the side is taken off at one thickness, so the whole side carries it.
-        "side": _round_up(max(_hts_plate(side, q, side=True), tank, deck_mid)),
-        "deck": _round_up(max(deck_mid, deck_end)),
+        # 3-2-2/3.3: the sheer strake is not thinner than the required deck stringer at the same section.
+        # Deck and side are each one thickness over the whole hull, so the side is not thinner than the
+        # deck (midship, ends and, in ``estimate``, the hull-girder steps).
+        "side": max(_round_up(max(_hts_plate(side, q, side=True), tank)), deck),
+        "deck": deck,
         "bulkhead": _round_up(max(head / 290 + 1.5, minimum)),
         "collision_bulkhead": _round_up(max(head / 254 + 1.5, minimum)),
     }
@@ -548,6 +555,7 @@ def estimate(inp: BargeInput) -> StructureEstimate:
         while max(girder["utilisation_exact"], girder["inertia_utilisation_exact"]) > 1.0:
             plates["deck"] += 0.5
             plates["bottom"] += 0.5
+            plates["side"] = max(plates["side"], plates["deck"])  # sheer strake, 3-2-2/3.3
             girder = hull_girder(inp, plates, geometry, counts)
         refresh_moduli(members, geometry, plates)
         # 5-1-1/3.1: c depends on k of the final section; recheck the deck longitudinal (unrounded)

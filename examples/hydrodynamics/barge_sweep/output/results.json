@@ -1,5 +1,5 @@
 {
-  "answer": "Indicative estimate, not verified rule minima: total lightship (steel plus 5 % outfit) rises from 206 t at 40 m to 384 t at 70 m (steel alone 196-366 t; B 15 m, D 3.5 m, T 2.5 m); GM at the stated loading is 3.77-3.81 m. The estimate is below all four public lightship weights (published/estimate 1.104-1.359). B/D = 4.29 exceeds the approximately 4 of ABS 3-2-1/1, so this hull form would be specially considered.",
+  "answer": "Indicative estimate, not verified rule minima: total lightship (steel plus 5 % outfit) rises from 206 t at 40 m to 384 t at 70 m (steel alone 196-366 t; B 15 m, D 3.5 m, T 2.5 m); GM at the stated loading is 3.77-3.81 m. The estimate is below all four public lightship weights (published/estimate 1.063-1.359). B/D = 4.29 exceeds the approximately 4 of ABS 3-2-1/1, so this hull form would be specially considered.",
   "assumptions": {
     "block_coefficient": "Cb = box displacement / (L B d) = box length / L = 1/0.96 (3-1-1/31).",
     "collision_bulkhead": "One internal transverse bulkhead is the collision bulkhead of 3-2-6/3.1 (c = 254 plating, +25 % stiffener modulus, 3-2-6/5.1 and 5.3); its location is not modelled.",
@@ -9,7 +9,7 @@
     "effective_plate": "Attached plating width equal to the stiffener spacing for longitudinals and min(frame spacing, 0.33 x span) for web frames (3-1-2/13.1).",
     "estimate_status": "Indicative screening estimate of total lightship (steel plus outfit), not a set of verified rule minima.",
     "form": "Box hull with no rakes or bilge radius (assumed; rakes reduce weight).",
-    "girder_section": "Midship inertia: bottom and deck longitudinals as web and flange rectangles measured inward from the plate lines at 0 and D; side and longitudinal-bulkhead rows as point areas; unrounded section areas (rounded only for output).",
+    "girder_section": "Midship inertia: bottom and deck longitudinals as web and flange rectangles measured inward from the plate lines at 0 and D; side and longitudinal-bulkhead rows as point areas; unrounded section areas (rounded only for output). The weight centre of bottom and deck longitudinals uses the same angle centroids; the ring web frames are weighed at plate level (bottom at 0, deck at D, sides and bulkhead webs at D/2), not at the tee centroids (approximation: at 40 m the tee centroids add about 1.9 t m and 0.001 m to the loaded KG).",
     "long_bulkhead_webs": "Each ring web frame carries a vertical web on every longitudinal bulkhead, so the bulkhead stiffeners span the frame spacing; web sized by 3-2-6/5.5.1 (c = 1.0, h from mid-depth, s = frame spacing, l = D) and 5.5.2 (depth 83.5 mm per m of l).",
     "longitudinal_layout": "Longitudinals are counted per bay between longitudinal bulkheads: ceil(bay / spacing) - 1 per bay, so no gap exceeds the nominal spacing.",
     "material_yield": "Y = min(yield point, 0.72 x minimum tensile strength) for 3-2-6/5.1 and 3-2-7/3.1; values from ABS Part 2, 2-1-2 Table 2 (grade A) and 2-1-3 Table 2 (AH32, AH36, AH40) (January 2023 volume, tables dated 1 July 2021).",
@@ -18,7 +18,7 @@
     "rounding": "Plate thickness rounded up to 0.5 mm (assumed).",
     "rule_length": "Rule length L = 0.96 x the box length (3-1-1/3; a box has the same length at every waterline). Rule equations use L; volume, weight and part counts use the box length.",
     "sections": "Longitudinals from a nominal unequal-angle list, square corners, no root radii (assumed geometry, not a mill catalogue).",
-    "sheer_strake": "3-2-2/3.3: the sheer strake is not thinner than the required midship deck plating (3-2-3/1.1.2, 1.5, 19.1); the side is one thickness, so the whole side carries it (conservative; no separate strake width).",
+    "sheer_strake": "3-2-2/3.3: the sheer strake is not thinner than the required deck stringer at the same section. Deck and side are each one thickness, so the side is not thinner than the final deck (3-2-3/1.1.2, 1.5, 1.7 ends, 19.1 and the hull-girder steps of 3-2-1/3.1 and /5); the whole side and the end plates carry it (conservative; no separate strake width).",
     "shell_tank_check": "3-2-2/1 final shell check: bottom and side plating, after the higher-strength correction, not less than 3-2-7/3.1 tank bulkhead plating with h = depth (deck at side above the base, so the lowest side strake is covered).",
     "side_longitudinal_head": "Side longitudinals and longitudinal-bulkhead stiffeners lie in rows at j D / (n + 1), j = 1..n, which is also how the midship inertia counts them. All rows are sized for the lowest row's head, with the nominal spacing (not less than the row pitch).",
     "spaces": "All compartments are void; no ballast or deep-tank heads (assumed).",
@@ -37,7 +37,7 @@
       "effective_plate": "Attached plating width equal to the stiffener spacing for longitudinals and min(frame spacing, 0.33 x span) for web frames (3-1-2/13.1).",
       "estimate_status": "Indicative screening estimate of total lightship (steel plus outfit), not a set of verified rule minima.",
       "form": "Box hull with no rakes or bilge radius (assumed; rakes reduce weight).",
-      "girder_section": "Midship inertia: bottom and deck longitudinals as web and flange rectangles measured inward from the plate lines at 0 and D; side and longitudinal-bulkhead rows as point areas; unrounded section areas (rounded only for output).",
+      "girder_section": "Midship inertia: bottom and deck longitudinals as web and flange rectangles measured inward from the plate lines at 0 and D; side and longitudinal-bulkhead rows as point areas; unrounded section areas (rounded only for output). The weight centre of bottom and deck longitudinals uses the same angle centroids; the ring web frames are weighed at plate level (bottom at 0, deck at D, sides and bulkhead webs at D/2), not at the tee centroids (approximation: at 40 m the tee centroids add about 1.9 t m and 0.001 m to the loaded KG).",
       "long_bulkhead_webs": "Each ring web frame carries a vertical web on every longitudinal bulkhead, so the bulkhead stiffeners span the frame spacing; web sized by 3-2-6/5.5.1 (c = 1.0, h from mid-depth, s = frame spacing, l = D) and 5.5.2 (depth 83.5 mm per m of l).",
       "longitudinal_layout": "Longitudinals are counted per bay between longitudinal bulkheads: ceil(bay / spacing) - 1 per bay, so no gap exceeds the nominal spacing.",
       "material_yield": "Y = min(yield point, 0.72 x minimum tensile strength) for 3-2-6/5.1 and 3-2-7/3.1; values from ABS Part 2, 2-1-2 Table 2 (grade A) and 2-1-3 Table 2 (AH32, AH36, AH40) (January 2023 volume, tables dated 1 July 2021).",
@@ -46,7 +46,7 @@
       "rounding": "Plate thickness rounded up to 0.5 mm (assumed).",
       "rule_length": "Rule length L = 0.96 x the box length (3-1-1/3; a box has the same length at every waterline). Rule equations use L; volume, weight and part counts use the box length.",
       "sections": "Longitudinals from a nominal unequal-angle list, square corners, no root radii (assumed geometry, not a mill catalogue).",
-      "sheer_strake": "3-2-2/3.3: the sheer strake is not thinner than the required midship deck plating (3-2-3/1.1.2, 1.5, 19.1); the side is one thickness, so the whole side carries it (conservative; no separate strake width).",
+      "sheer_strake": "3-2-2/3.3: the sheer strake is not thinner than the required deck stringer at the same section. Deck and side are each one thickness, so the side is not thinner than the final deck (3-2-3/1.1.2, 1.5, 1.7 ends, 19.1 and the hull-girder steps of 3-2-1/3.1 and /5); the whole side and the end plates carry it (conservative; no separate strake width).",
       "shell_tank_check": "3-2-2/1 final shell check: bottom and side plating, after the higher-strength correction, not less than 3-2-7/3.1 tank bulkhead plating with h = depth (deck at side above the base, so the lowest side strake is covered).",
       "side_longitudinal_head": "Side longitudinals and longitudinal-bulkhead stiffeners lie in rows at j D / (n + 1), j = 1..n, which is also how the midship inertia counts them. All rows are sized for the lowest row's head, with the nominal spacing (not less than the row pitch).",
       "spaces": "All compartments are void; no ballast or deep-tank heads (assumed).",
@@ -1154,29 +1154,29 @@
   ],
   "weight_check": [
     {
-      "band_high_t": 5358.7,
-      "band_low_t": 3444.9,
+      "band_high_t": 5544.0,
+      "band_low_t": 3564.0,
       "beam_m": 36.5,
       "depth_m": 7.62,
-      "estimated_lightship_t": 3827.68,
+      "estimated_lightship_t": 3960.0,
       "length_m": 121.92,
       "name": "Crowley HDB 400 x 120 x 25 ft deck barge",
       "published_lightship_t": 4256.0,
-      "ratio_published_to_estimate": 1.112,
+      "ratio_published_to_estimate": 1.075,
       "source": "https://www.crowley.com/wp-content/uploads/2020/11/CM_Solutions_HDBBarges_SpecSheet.pdf",
       "type": "ocean deck barge",
       "within_band": true
     },
     {
-      "band_high_t": 4446.7,
-      "band_low_t": 2858.6,
+      "band_high_t": 4617.4,
+      "band_low_t": 2968.4,
       "beam_m": 30.48,
       "depth_m": 7.62,
-      "estimated_lightship_t": 3176.19,
+      "estimated_lightship_t": 3298.18,
       "length_m": 121.92,
       "name": "Crowley 400-L launch barge",
       "published_lightship_t": 3505.4,
-      "ratio_published_to_estimate": 1.104,
+      "ratio_published_to_estimate": 1.063,
       "source": "https://www.crowley.com/wp-content/uploads/2020/11/CM_Solutions_400LSeriesBarge_SpecSheet.pdf",
       "type": "launch barge (launch ways fitted)",
       "within_band": true
@@ -1213,10 +1213,10 @@
   "weight_check_summary": {
     "all_within_band": true,
     "max_ratio": 1.359,
-    "mean_error_pct": -17.4,
-    "mean_ratio": 1.221,
-    "min_ratio": 1.104,
+    "mean_error_pct": -15.7,
+    "mean_ratio": 1.202,
+    "min_ratio": 1.063,
     "n": 4,
-    "rms_error_pct": 19.0
+    "rms_error_pct": 18.3
   }
 }

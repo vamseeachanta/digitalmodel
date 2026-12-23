@@ -483,6 +483,8 @@ def test_longitudinal_weight_moments_use_angle_centroids():
     assert zb == pytest.approx(0.099721, abs=1e-6)  # L150x90x9
     assert zd == pytest.approx(3.5 - 0.067070, abs=1e-6)  # L100x65x7
     assert w["bottom_longitudinals"] > 0 and w["deck_longitudinals"] > 0
+    # Independent steel KG 1.658252 m (second reader); both moments at 80 mm would give 1.656 m.
+    assert est.steel_kg_above_base_m == 1.658
 
 
 @pytest.mark.parametrize("load, side", [(None, 8.0), (80.0, 10.0), (np.int32(80), 10.0)])
@@ -526,3 +528,38 @@ def test_hull_girder_handles_missing_bulkheads_and_numpy_counts():
     plain = bs.estimate(bs.BargeInput(**X40, n_long_bulkheads=0))
     numpy = bs.estimate(bs.BargeInput(**X40, n_long_bulkheads=np.int32(0)))
     assert plain.hull_girder == numpy.hull_girder and plain.weights_t == numpy.weights_t
+
+
+@pytest.mark.parametrize("dims, plates, lightship", [
+    ((121.92, 30.48, 7.62, 5.97), (22.5, 20.0, 20.0), 3298.18),  # Crowley 400-L
+    ((121.92, 36.5, 7.62, 5.8), (23.0, 20.5, 20.5), 3960.00),  # Crowley HDB, loaded draft proxy
+])
+def test_side_follows_deck_thickened_for_the_hull_girder(dims, plates, lightship):
+    # Round 6. 3-2-2/3.3 compares the sheer strake with the required deck at the same section; the girder
+    # steps of 3-2-1/3.1 thicken the one deck thickness, so the one side thickness follows. Round 5 left the
+    # side at 12.5 mm (400-L 23/20.5 mm, 3176.19 t; HDB 23.5/21 mm, 3827.68 t). With the side stepping
+    # too, the girder holds one step earlier. 400-L: +7.5 mm on 2 x 121.92 x 7.62 sides and 2 x 30.48 x
+    # 7.62 ends, -0.5 mm on 2 x 121.92 x 30.48 bottom and deck: (13.9354 + 3.4839 - 3.7161) x 7.85
+    # = 107.571 t structural, x 1.134 = 121.99 t, so 3176.19 -> 3298.18 t.
+    est = bs.estimate(bs.BargeInput(*dims))
+    p = est.plates_mm
+    assert (p["bottom"], p["deck"], p["side"]) == plates
+    assert est.weights_t["lightship"] == pytest.approx(lightship, abs=0.005)
+    assert max(est.hull_girder["utilisation_exact"], est.hull_girder["inertia_utilisation_exact"]) <= 1.0
+
+
+@pytest.mark.parametrize("cast", [float, np.int32])
+def test_side_follows_deck_end_minimum(cast):
+    # Round 6. 40 x 12.6 x 3.5 m, s = 1400 mm: 3-2-3/1.7 gives the deck 0.01 x 1400 = 14 mm, while the side
+    # in round 5 took max(12.912 end floor, 12.619 tank check, 13.100 midship deck 0.006 x 1400 + 4.7)
+    # -> 13.5 mm. Sides and ends +0.5 mm:
+    # 2 x (40 + 12.6) x 3.5 x 0.0005 x 7.85 x 1.08 x 1.05 = 1.63884 t, so 247.94 -> 249.58 t.
+    est = bs.estimate(bs.BargeInput(cast(40), 12.6, 3.5, 2.5, longitudinal_spacing_mm=cast(1400)))
+    assert est.plates_mm["deck"] == 14.0 and est.plates_mm["side"] == 14.0
+    assert est.weights_t["lightship"] == pytest.approx(249.58, abs=0.005)
+
+
+@pytest.mark.parametrize("length", [40.0, 45.0, 50.0, 55.0, 60.0, 65.0, 70.0, 79.0, 121.92])
+def test_side_is_never_thinner_than_deck(length):
+    est = bs.estimate(bs.BargeInput(length, 15.0, 3.5, 2.5))
+    assert est.plates_mm["side"] >= est.plates_mm["deck"]
