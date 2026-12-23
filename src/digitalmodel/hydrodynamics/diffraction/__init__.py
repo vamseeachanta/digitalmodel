@@ -21,7 +21,10 @@ Inverse resolver example:
     )
     spec, ledger = resolve(
         Outcome.SHIP_RAOS,
-        ResolverInputs(mesh_file="hull.gdf", water_depth=1200.0),
+        ResolverInputs(mesh_file="box.gdf", water_depth=50.0, partial_spec={
+            "vessel": {"inertia": {"mass": 82000, "centre_of_gravity": [5, 0, -1],
+                                   "radii_of_gyration": [1.291, 2.944, 3.109]}}
+        }),
     )
 """
 

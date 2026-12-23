@@ -1,0 +1,1 @@
+- OrcaWave mesh checks block zero-area panels and invalid normals. Count, aspect ratio and element size screens warn and report their basis. A minimum panel count requires a caller limit (#608).

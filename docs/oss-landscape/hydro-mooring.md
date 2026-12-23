@@ -80,7 +80,25 @@ Table 2a. pyHAMS heave coefficients against the analytical solution, run on 22 D
 
 - `pyhams.write_control_file` writes the depth as `-waterDepth`, and HAMS reads a negative depth as infinite depth: 10 m and 100 m gave identical output. The pilot passes `-depth` so that HAMS gets the finite depth. Callers of pyHAMS should check this.
 - The difference grows with frequency at this mesh (four wall rows over 0.5 m draft). Mesh convergence of the finite-depth run is not established: the 1536-panel run did not finish in 10 minutes.
-- The Capytaine comparison and excitation forces are not run here; Capytaine was not installed in the pilot environment.
+- The Capytaine comparison and excitation forces are in section 3b.
+
+### 3b. Pilot: pyHAMS against Capytaine on the same mesh (#5779)
+
+`--capytaine` runs Capytaine 3.1.0 on the same 384 panels, depth, density and g = 9.81 m/s2. Excitation is the diffraction plus Froude-Krylov force at heading 0, per metre of wave amplitude. Capytaine 3.1.0 needed numpy 2 when installed, and the core dependencies pin numpy < 2, so it runs in its own environment (see the script docstring). Each cell holds the pyHAMS value and its difference from Capytaine.
+
+| omega, rad/s | A33, kg | B33, N s/m | A11, kg | B11, N s/m | X3, N/m | X1, N/m |
+|---:|---:|---:|---:|---:|---:|---:|
+| 0.50 | 2436.3 (+3.65 %) | 135.4 (+3.71 %) | 674.6 (-3.05 %) | 0.1 (-5.98 %) | 29585.6 (-0.25 %) | 1155.3 (-0.23 %) |
+| 1.00 | 2376.7 (+3.68 %) | 377.0 (+3.50 %) | 700.8 (-3.08 %) | 1.8 (-5.92 %) | 26730.2 (-0.46 %) | 2628.8 (-0.25 %) |
+| 1.50 | 2254.7 (+3.69 %) | 857.3 (+3.23 %) | 758.0 (-3.12 %) | 20.7 (-5.82 %) | 22386.6 (-0.78 %) | 4944.4 (-0.31 %) |
+| 2.00 | 1991.5 (+3.89 %) | 1330.2 (+3.06 %) | 853.8 (-3.15 %) | 145.0 (-5.75 %) | 17730.6 (-1.12 %) | 8311.8 (-0.41 %) |
+| 3.00 | 1605.7 (+4.38 %) | 1385.1 (+3.07 %) | 906.5 (-2.23 %) | 1472.5 (-4.77 %) | 9836.3 (-1.88 %) | 14386.5 (-0.15 %) |
+
+Table 2b. pyHAMS 1.3.1 against Capytaine 3.1.0, case 2.1 cylinder, 10 m depth, 384 panels, run on 22 December 2026 on aarch64 (pyHAMS 8.8 s, Capytaine 3.8 s).
+
+- Excitation agrees within 1.9 %; added mass and damping differ by 2.2 % to 6.0 %.
+- For heave added mass the analytical solution lies between the two codes: at 0.5 rad/s Capytaine gives A33 2350.5 kg (-2.55 %) against +1.01 % for pyHAMS (Table 2a), and the same holds at all five frequencies. Heave damping is not bracketed: both codes are below the analytical value at every frequency. At 0.5 rad/s Capytaine gives B33 130.5 N s/m (-5.0 %) and pyHAMS -1.52 %. Across the five frequencies Capytaine B33 is -5.0 % to -7.6 % against the Table 2a analytical reference (module default g = 9.80665 m/s2), from `(1 + Table 2a %) / (1 + Table 2b %) - 1`: 100 × (0.9848 / 1.0371 − 1) = −5.04 % at 0.5 rad/s and 100 × (0.9521 / 1.0307 − 1) = −7.63 % at 3 rad/s. Half a last digit on both printed percentages keeps every row within one decimal (−5.02 % to −7.64 %); the unrounded runs were not kept, so two decimals are not claimed.
+- Both codes use one mesh, so this is a representation check, not an independent validation (`.claude/rules/geometry-validation.md`). Surge coefficients and excitation have no analytical comparator here; mesh convergence is not established.
 
 ## 4. Timing and tool choice
 

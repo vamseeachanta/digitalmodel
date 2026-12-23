@@ -1,8 +1,8 @@
 # Support artifacts in metadata-only codes sweeps
 
-In each [sweep wave](https://github.com/vamseeachanta/workspace-hub/issues/2260),
+In each sweep wave (workspace-hub #2260),
 keep one inventory row per file, including duplicates and rejects. Reuse
-metadata and family identifiers under the [provenance contract](https://github.com/vamseeachanta/workspace-hub/issues/2207).
+metadata and family identifiers under the provenance contract (workspace-hub #2207).
 Leave standalone standards in the normal wave workflow. A DRM or extraction
 failure alone never makes a standard a support artifact.
 
@@ -15,8 +15,8 @@ the file. **Inventory-only** retains useful context without scheduling review.
 None of these actions creates a standalone stub.
 
 The last two columns count individual files in the completed
-[Wave 1](https://github.com/vamseeachanta/workspace-hub/issues/2261) and
-[Wave 2](https://github.com/vamseeachanta/workspace-hub/issues/2262) inventories.
+Wave 1 (workspace-hub #2261) and
+Wave 2 (workspace-hub #2262) inventories.
 When comparing older waves, read the **action** field. Map `merge_into_parent`
 to `merge` and `supporting` to `inventory-only`. A file in the `supporting`
 family can still have action `defer`.

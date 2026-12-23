@@ -256,3 +256,35 @@ def test_low_cycle_check_uses_corrected_stress():
     assert weld_fatigue_quickcheck(hist, "F").bins.iloc[0].allowable_cycles > 10_000
     with pytest.raises(ValueError, match="low-cycle"):
         weld_fatigue_quickcheck(hist, "F", thickness_mm=50)
+
+
+# --- c124 audit: non-finite inputs gave a false PASS -------------------------
+
+@pytest.mark.parametrize("kw", [
+    {"thickness_mm": float("nan")},
+    {"thickness_mm": float("inf")},
+    {"thickness_mm": -40.0},
+    {"t_ref_mm": float("inf")},
+    {"t_ref_mm": 0.0},
+    {"block_years": float("inf")},
+    {"design_life_years": float("nan")},
+    {"allowable_damage": float("inf")},
+    {"allowable_damage": float("nan")},
+    {"allowable_damage": 0.0},
+    {"thickness_exponent": float("nan")},
+    {"block_years": True},
+])
+def test_non_finite_or_invalid_inputs_are_refused(kw):
+    with pytest.raises((ValueError, TypeError)):
+        weld_fatigue_quickcheck([StressBin(40.0, 6e5)], "D", **kw)
+
+
+def test_thickness_penalty_still_fails_the_thick_weld():
+    """Class D in air, 40 MPa x 6e5 cycles a year, t = 100 mm, 25 years.
+
+    Hand check: (100/25)**0.20 = 1.3195, S = 52.78 MPa, N = 10**12.164 / S**3
+    = 9.92e6 (below 1e7, so m = 3 applies), D = 25 x 6e5 / 9.92e6 = 1.512.
+    """
+    result = weld_fatigue_quickcheck([StressBin(40.0, 6e5)], "D", thickness_mm=100.0)
+    assert result.total_damage == pytest.approx(1.5118, abs=5e-4)
+    assert result.pass_fail == "FAIL"
