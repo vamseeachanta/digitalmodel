@@ -1,5 +1,6 @@
 """Structural and arithmetic checks for the AIC-12 economics records (PR #5867)."""
 
+import math
 from pathlib import Path
 
 import pytest
@@ -38,6 +39,16 @@ def test_no_scalar_is_split_into_a_null_key(records):
     # Unquoted commas in flow mappings create extra keys with null values.
     nulls = [(k, r) for r in _rows(records) for k, v in r.items() if v is None]
     assert nulls == []
+
+
+def test_numeric_values_are_finite_numbers(records):
+    # YAML reads .nan / .inf as floats and yes/no as booleans; none belongs here.
+    bad = []
+    for row in _rows(records):
+        value = row.get("value")
+        if isinstance(value, bool) or (isinstance(value, float) and not math.isfinite(value)):
+            bad.append(row)
+    assert bad == []
 
 
 def test_labels_are_distinct(records):
@@ -115,3 +126,23 @@ def test_siting_saving_is_judged_on_total_cost(records):
     assert _value(records, "Siting example: output loss that cancels the saving") == round(100 * (1 - after / total), 2)
     note = NOTE.with_suffix(".md").read_text(encoding="utf-8")
     assert "They pay only if they do not raise" not in note
+
+
+def test_absorbed_heat_reduces_radiator_capacity(records):
+    # NASA SST-SOA 7.1 Eq. (1) [S30]: absorbed heat sits with Q_gen, so the
+    # steady-state capacity for internal heat is radiation minus absorbed heat.
+    sigma = 5.670374419e-8  # NIST CODATA [S29]
+    radiated = sigma * 1.0 * 1.0 * 1.0 * (300.0**4 - 3.0**4)
+    assert round(radiated, 2) == 459.30
+    assert round(radiated - 100.0, 2) == 359.30  # a 400 W load must fail
+    orbital = [r for r in records["analogy_matrix"] if r["ai_item"] == "Orbital cluster"]
+    assert len(orbital) == 1
+    yaml_note = orbital[0]["note"]
+    md_note = NOTE.with_suffix(".md").read_text(encoding="utf-8")
+    for text in (yaml_note, md_note):
+        assert "Q_internal,max" in text
+        assert "plus absorbed" not in text
+    assert "- Q_absorbed" in yaml_note
+    assert "− Q_absorbed" in md_note
+    assert "ThermalAnalysisGenerator.generate_radiation_bcs" in yaml_note
+    assert "ThermalAnalysisGenerator.generate_radiation_bcs" in md_note

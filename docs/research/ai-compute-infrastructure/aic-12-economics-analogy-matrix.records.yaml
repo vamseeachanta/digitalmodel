@@ -142,9 +142,10 @@ analogy_matrix:
 - {ai_item: Floating data centre, analogue: 'FPSO, FLNG, accommodation barge', modules: [hydrodynamics, naval_architecture,
     dynmoor_mooring, technical_safety.fire_heat_load], source: S16}
 - {ai_item: Orbital cluster, analogue: Spacecraft thermal and power, modules: [], source: S12, note: 'no standalone orbital
-    radiator calculation found in digitalmodel; ansys.thermal_analysis.generate_radiation_bcs writes radiation boundary conditions
-    for an external APDL solver; thermal.lumped_network.node_temperature takes an externally supplied resistance; for one idealized
-    sink Q = e x 5.670374419e-8 W/(m2 K4) x A x F x (T^4 - Tsink^4) with T in kelvin (NIST CODATA), plus absorbed external heating
-    (NASA SST-SOA)', evidence: [S29, S30]}
+    radiator calculation found in digitalmodel; ansys.thermal_analysis.ThermalAnalysisGenerator.generate_radiation_bcs writes
+    radiation boundary conditions for an external APDL solver; thermal.lumped_network.node_temperature takes an externally supplied
+    resistance; for one idealized sink at steady state Q_internal,max = e x 5.670374419e-8 W/(m2 K4) x A x F x (T^4 - Tsink^4)
+    - Q_absorbed, with T in kelvin (NIST CODATA) and Q_absorbed the absorbed solar, albedo and planetary heating (NASA SST-SOA
+    7.1 Eq. 1)', evidence: [S29, S30]}
 - {ai_item: Mega-project delivery, analogue: Megaprojects base rates, modules: [uncertainty, parametrics, field_development.timeline],
   source: S19, note: located}
