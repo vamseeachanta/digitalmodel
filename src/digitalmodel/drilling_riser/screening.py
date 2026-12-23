@@ -148,9 +148,10 @@ def kim_natural_frequency_with_pressure(
         the net pressure force just cancels P_ref.
 
     Raises:
-        ValueError: If an input is missing, NaN, infinite or outside the
-            range above, naming it; or if the net internal pressure makes
-            1 + delta_T / P_ref negative, which means the riser has buckled
+        ValueError: If an input is missing, NaN, infinite, outside the
+            range above or without an exact value, naming it; or if the net
+            internal pressure makes 1 + delta_T / P_ref negative, which means
+            the riser has buckled
             under the effective compression (assetutilities #325).
         OverflowError: If the frequency itself exceeds the float range.
 
@@ -163,9 +164,11 @@ def kim_natural_frequency_with_pressure(
     The sign of P_ref + delta_T decides zero and buckling. It is evaluated
     exactly from the inputs and g = 196133 / 6096 ft/s², so floating-point
     rounding cannot turn an overload into zero or zero into a small
-    frequency. Each input enters at its exact value (integers through int,
-    other reals through as_integer_ratio), so neither fixed-width NumPy
-    overflow nor a float conversion can flip that sign. The exact
+    frequency. Each input enters at its exact value (rationals and integers
+    through int of their numerator and denominator, other reals through
+    as_integer_ratio), so neither fixed-width NumPy overflow nor a float
+    conversion can flip that sign. A real with neither, such as an mpmath
+    mpf, raises ValueError rather than entering as a rounded float. The exact
     f_p^2 = g (P_ref + delta_T) / (4 W L) is then scaled by an even power of
     two, converted to float once and square-rooted, so a frequency within the
     float range is returned even where f_p^2 is not.
@@ -212,21 +215,27 @@ def kim_natural_frequency_with_pressure(
 def _exact_number(name: str, raw: object, require) -> Fraction:
     """Validate ``raw`` with ``require`` and return its exact value.
 
-    Integers (Python or NumPy) use ``int``, so a fixed-width NumPy integer
+    Rationals, integers included (Python, NumPy, Fraction), use their own
+    numerator and denominator through ``int``, so a fixed-width NumPy integer
     cannot wrap inside the Fraction arithmetic. Other reals use their own
-    ``as_integer_ratio`` (float, NumPy floats, Fraction), so Fraction("0.1")
-    stays 1/10 rather than the float nearest 0.1 (review of #5902, rounds 3
-    and 4). The exact value must not be negative even where the float the
-    validator saw rounded to -0.0.
+    ``as_integer_ratio`` (float, NumPy floats), so Fraction("0.1") stays 1/10
+    rather than the float nearest 0.1. A real with neither, such as mpmath's
+    mpf, is refused by name: its float may have dropped part of the value
+    and flipped the sign of the balance (review of #5902, rounds 3 to 5).
+    The exact value must not be negative even where the float the validator
+    saw rounded to -0.0.
     """
-    checked = require(name, raw)
-    if isinstance(raw, numbers.Integral):
-        value = Fraction(int(raw))
+    require(name, raw)
+    if isinstance(raw, numbers.Rational):
+        value = Fraction(int(raw.numerator), int(raw.denominator))
     elif hasattr(raw, "as_integer_ratio"):
         num, den = raw.as_integer_ratio()
         value = Fraction(int(num), int(den))
     else:
-        value = Fraction(checked)
+        raise ValueError(
+            f"{name} must be an exact number (an int, float, Fraction or a type "
+            f"with as_integer_ratio), got {type(raw).__name__} {raw!r}"
+        )
     if value < 0:
         raise ValueError(f"{name} must be non-negative, got {raw!r}")
     return value

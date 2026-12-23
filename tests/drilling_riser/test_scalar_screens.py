@@ -1,6 +1,8 @@
 """Hand-worked scalar examples for assetutilities #347."""
 
 import math
+import numbers
+from fractions import Fraction
 
 import pytest
 
@@ -99,8 +101,6 @@ def test_kim_exact_rationals_keep_their_balance():
     # Fraction inputs enter the balance exactly, not as floats.
     # 3810.1 - 0.1 = 3810 psi on 100 in² cancels P_ref = 381000 lbf; with
     # 0.09999999999999 the net is -1e-12 lbf (round 4 review of #5902).
-    from fractions import Fraction
-
     def kim(p_int, p_ext):
         return screening.kim_natural_frequency_with_pressure(
             0.125, p_int, p_ext, 100, 1000, 196133
@@ -113,6 +113,65 @@ def test_kim_exact_rationals_keep_their_balance():
     # negative and is refused, not entered as a negative pressure.
     with pytest.raises(ValueError, match="external_pressure_psi"):
         kim(0, -Fraction(1, 10**400))
+
+
+class _Ratio:
+    """A numbers.Rational with numerator and denominator but no as_integer_ratio."""
+
+    def __init__(self, value):
+        self.numerator, self.denominator = value.numerator, value.denominator
+
+    def __float__(self):
+        return self.numerator / self.denominator
+
+
+class _FloatOnly:
+    """A numbers.Real that offers only a rounded float, like mpmath's mpf."""
+
+    def __init__(self, value):
+        self.value = value
+
+    def __float__(self):
+        return float(self.value)
+
+
+numbers.Rational.register(_Ratio)
+numbers.Real.register(_FloatOnly)
+
+
+def test_kim_inputs_keep_their_exact_value_or_are_refused():
+    # q = 2**-44. 3810 + 2q psi on 100 in² against P_ref = 381000 lbf leaves
+    # -200 q = -1.137e-11 lbf; 2q external adds 200 q back to zero, q leaves
+    # -100 q = -5.684e-12 lbf. The float spacing at 3810 is 2**-41, so
+    # float(3810 + 2q) = 3810 drops the increment and gave +200 q and +100 q
+    # (round 5 review of #5902).
+    q = Fraction(1, 2**44)
+
+    def kim(p_int, p_ext):
+        return screening.kim_natural_frequency_with_pressure(
+            0.125, p_int, p_ext, 100, 1000, 196133
+        )
+
+    assert kim(_Ratio(3810 + 2 * q), _Ratio(2 * q)) == 0.0
+    with pytest.raises(ValueError, match="internal_pressure_psi"):
+        kim(_Ratio(3810 + 2 * q), _Ratio(q))
+    # A number with no exact ratio is refused by name, not rounded.
+    with pytest.raises(ValueError, match="internal_pressure_psi.*exact"):
+        kim(_FloatOnly(3810 + 2 * q), 2 * q)
+    with pytest.raises(ValueError, match="external_pressure_psi.*exact"):
+        kim(3810 + 2 * q, _FloatOnly(q))
+
+
+def test_kim_refuses_mpmath_numbers():
+    # The reviewer's case: at 80-bit precision both pressures are exact
+    # mpf values, but mpf offers only a rounded float.
+    mpmath = pytest.importorskip("mpmath")
+    with mpmath.mp.workprec(80):
+        q = mpmath.mpf(2) ** -44
+        with pytest.raises(ValueError, match="internal_pressure_psi.*exact"):
+            screening.kim_natural_frequency_with_pressure(
+                0.125, 3810 + 2 * q, 2 * q, 100, 1000, 196133
+            )
 
 
 def test_kim_extreme_inputs_raise_or_return_cleanly():
