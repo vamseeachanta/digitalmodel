@@ -1,0 +1,29 @@
+# DC-07b: sensitivity of rung 7 (DC-07) to the cooler boundary. Read by
+# scripts/cfd/heat_transfer/dc07b_cooler_boundary.py, which takes everything else (geometry, grids, air,
+# turbulence, schemes, iterations, sensors, Table 1) unchanged from ../dc-07-data-centre/case.yaml.
+id: DC-07b
+base: DC-07
+hypothesis: >-
+  Rung 7 is too cold at 34U to 42U because its cooler boundary removes the 2 kW Table 1 load with about
+  2.1 K of air rise, where the cooler log shows 4.62 K. Setting the cooler, or the heat load, from the log
+  should warm the rack-3 rear sensors and close the gap.
+# Cooler log: data.tar.xz retrofittedDesign/inrow_cooler_sensor_door_closed.txt, 2-hour means of
+# SupplyAirTemp and ReturnAirTemp. The air density for the energy balance is that of the supply air
+# (perfect gas, M and p_abs from the base case), because the cooler boundary fixes the volume flow there.
+variants:
+  cooler_balance: >-
+    Table 1 heat (1 999 W) and air flow through the servers. Cooler supply at the logged mean; cooler
+    volume flow set by the energy balance Q = P / (rho_supply cp (T_return - T_supply)) from the logged
+    supply and return, so the return air comes out at the logged value.
+  log_load: >-
+    Cooler as in DC-07 (0.812 m3/s at the logged supply). Heat load implied by the log at that flow,
+    P = rho_supply Q cp (T_return - T_supply). Every Table 1 server keeps its air flow and its share of the
+    heat; all ten are scaled by P / 1 999 W. Where the extra heat really enters the room is not known.
+grids: [coarse, medium, fine]   # the DC-07 grids; coarse is added so the three-grid uncertainty can be formed
+# Agreement band, fixed before the comparison: the rung-7 band and interval rule, unchanged.
+band:
+  per_sensor_k: 1.5
+  mean_bias_k: 0.5
+  coverage_k: 2.0
+  sensor_accuracy_k: 1.0
+  sensor_accuracy_alt_k: 2.0

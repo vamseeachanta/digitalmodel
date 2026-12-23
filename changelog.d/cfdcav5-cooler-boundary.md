@@ -1,0 +1,1 @@
+- Added DC-07b, a sensitivity study of rung 7 (DC-07) to the cooler boundary: the Kuzay et al. (2022) data centre rerun on the DC-07 grids with the cooler flow from the logged supply and return (energy balance) and with the heat load implied by the cooler log.
