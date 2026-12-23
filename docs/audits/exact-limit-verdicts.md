@@ -31,6 +31,7 @@ These comparisons fail at the limit itself.
 | `process_piping/pressure.py`, wall of D/6 or more | The thin-wall equation applies below D/6 only. |
 | `well/tubulars/casing_design.py`, sour service | The threshold value itself belongs to sour service. |
 | `well/drilling`, mud-weight window | A window of zero width is not a window. |
+| `subsea/pipeline/pipeline_pressure.py`, `api_propagating_buckle_check` | API RP 1111 (2009) Eq. (18) and (1999) Eq. (9) include equality in the arrestor condition p_o - p_i >= 0.80 p_p (#5713). |
 
 Table 1. Checks that stay strict.
 

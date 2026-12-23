@@ -31,7 +31,7 @@ def test_local_structure_hook_checks_all_paths_on_every_commit():
     assert not any(key in hook for key in ("files", "exclude", "types", "types_or"))
 
 
-def test_structure_workflow_runs_for_every_ready_pull_request():
+def test_structure_workflow_runs_for_every_pull_request():
     config = workflow("quality-gates.yml")
     # A path or base branch filter would miss changes to the structure contract.
     assert config["on"]["pull_request"] == {
@@ -39,10 +39,8 @@ def test_structure_workflow_runs_for_every_ready_pull_request():
     }
     job = config["jobs"]["quality-gates"]
     assert job["name"] == "Run Quality Gates"
-    assert job["if"] == (
-        "${{ github.event_name != 'pull_request' || "
-        "!github.event.pull_request.draft }}"
-    )
+    # Drafts included (docs/ci/rerun-rules.md, R4): no condition skips the job.
+    assert "if" not in job
     assert job.get("continue-on-error", "false") == "false"
     steps = job["steps"]
     (validation,) = [step for step in steps if CHECKER in step.get("run", "")]

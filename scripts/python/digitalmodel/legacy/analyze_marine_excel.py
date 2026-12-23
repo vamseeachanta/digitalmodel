@@ -9,6 +9,21 @@ import sys
 import json
 from collections import defaultdict
 import re
+from pathlib import Path
+
+
+def analysis_output_path(filepath) -> Path:
+    """Return ``<stem>_analysis.json`` beside the workbook (#2315).
+
+    Suffix-aware: the old ``filepath.replace('.xlsm', ...)`` left an
+    ``.xlsx`` or ``.XLSM`` path unchanged, so the JSON overwrote the workbook.
+    """
+    source = Path(filepath)
+    output = source.with_name(f"{source.stem}_analysis.json")
+    if output.resolve() == source.resolve():
+        raise ValueError(f"analysis output would overwrite the input: {source}")
+    return output
+
 
 def analyze_excel_file(filepath):
     """Comprehensive analysis of Excel file structure and content"""
@@ -319,7 +334,7 @@ def analyze_excel_file(filepath):
         print("=" * 80)
 
         # Save analysis to JSON
-        output_file = filepath.replace('.xlsm', '_analysis.json')
+        output_file = analysis_output_path(filepath)
 
         # Convert defaultdict to regular dict for JSON serialization
         analysis_for_json = {

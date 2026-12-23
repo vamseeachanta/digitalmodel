@@ -113,27 +113,23 @@ class DNVRPH103BuoyBase:
         buoy_data.update({"Volume": round(dimensions["volume"], 5)})
         buoy_data.update({"Height": self.cfg["inputs"]["h"]})
 
-        buoy_data.update({"CentreOfVolume": self.get_centre_of_volume(CentreOfMass)})
+        buoy_data.update({"CentreOfVolume": self._centre_of_volume(CentreOfMass)})
 
         update_translational_coefficients(properties, zone, buoy_data)
 
-    def get_centre_of_volume(self, centre_of_mass):
-        """Return the centre of volume; a null or omitted ``cov`` means the CoG.
+    def _centre_of_volume(self, centre_of_mass):
+        """Return the CoV, taking the CoG where the input leaves it null (#20).
 
-        The input may leave ``cov`` null when the centre of volume coincides
-        with the centre of gravity (#20). A ``cov`` block that is given must
-        state all three coordinates.
+        ``cov`` may be omitted or null when it coincides with the CoG; a null
+        axis inherits the matching CoG coordinate.
         """
         cov = self.cfg["inputs"].get("cov")
         if cov is None:
             return list(centre_of_mass)
-        missing = [axis for axis in "xyz" if cov.get(axis) is None]
-        if missing:
-            raise ValueError(
-                f"cov lacks {missing}; give x, y and z, or leave cov null "
-                "when the centre of volume is the centre of gravity"
-            )
-        return [cov["x"], cov["y"], cov["z"]]
+        return [
+            cog_axis if cov.get(axis) is None else cov[axis]
+            for axis, cog_axis in zip(("x", "y", "z"), centre_of_mass)
+        ]
 
     def _axis_dimensions(self, first, second, normal):
         """Order the two face spans and keep the normal span separate."""

@@ -24,6 +24,7 @@ from digitalmodel.solvers.openfoam.decomposition_record import (
     RECORD_NAME,
     DecompositionError,
     DecompositionSpec,
+    cell_decomposition_from_processors,
     compare_records,
     main,
     mesh_cell_count,
@@ -34,7 +35,9 @@ from digitalmodel.solvers.openfoam.decomposition_record import (
     read_label_list,
     record_decomposition,
     solver_version_from_log,
+    store_cell_decomposition,
     write_decompose_par_dict,
+    write_label_list,
 )
 
 FIX = Path(__file__).parent / "fixtures" / "decomposition"
@@ -225,3 +228,91 @@ def test_cli_record_and_compare(case, tmp_path, capsys):
     assert main(["compare", str(a), str(case / RECORD_NAME)]) == 1
     assert "partition_sha256 differs" in capsys.readouterr().out
     assert main(["record", str(case)]) == 2
+
+
+# ---------------------------------------------------------------- live-run forms (#4832)
+#
+# Checked against OpenFOAM v2606 on the cavity tutorial (400 cells, 4 ranks):
+# the map rebuilt from processor*/cellProcAddressing equals the map
+# decomposePar -cellDist writes, and the tutorial dictionary pairs
+# ``method scotch`` with a generic ``coeffs { n (3 3 1); }``.
+
+
+def _dict(case, body):
+    (case / "system/decomposeParDict").write_text(
+        "FoamFile { version 2.0; format ascii; class dictionary; object decomposeParDict; }\n"
+        + body)
+
+
+def test_generic_coeffs_entries_the_method_does_not_take_are_ignored(case):
+    _dict(case, "numberOfSubdomains 4;\nmethod scotch;\ncoeffs\n{\n    n (3 3 1);\n}\n")
+    assert read_decompose_par_dict(case / "system/decomposeParDict") == DecompositionSpec("scotch", 4)
+
+
+def test_named_coeffs_block_is_read_before_the_generic_one(case):
+    # OpenFOAM order: <method>Coeffs, else coeffs (decompositionMethod.C).
+    _dict(case, 'numberOfSubdomains 2;\nmethod manual;\ncoeffs\n{\n    n (2 1 1);\n}\n'
+                'manualCoeffs\n{\n    dataFile "cellDecomposition";\n}\n')
+    assert read_decompose_par_dict(case / "system/decomposeParDict") == DecompositionSpec(
+        "manual", 2, data_file="cellDecomposition")
+
+
+def _processors(case, held):
+    for rank, cells in enumerate(held):
+        poly = case / f"processor{rank}/constant/polyMesh"
+        poly.mkdir(parents=True)
+        write_label_list(poly / "cellProcAddressing", cells, "cellProcAddressing",
+                         "constant/polyMesh")
+
+
+def test_partition_from_processor_directories(case):
+    (case / "constant/cellDecomposition").unlink()
+    _processors(case, [[0, 3], [1, 2]])
+    assert cell_decomposition_from_processors(case) == [0, 1, 1, 0]
+    path = store_cell_decomposition(case)
+    assert read_label_list(path) == [0, 1, 1, 0]
+    rec = record_decomposition(case, VERSION)
+    assert rec["partition_sha256"] == partition_sha256([0, 1, 1, 0])
+    assert rec["cells_per_part"] == [2, 2]
+
+
+def test_processor_map_equal_to_cell_dist_map_is_kept(case):
+    _processors(case, [[0, 1], [2, 3]])
+    before = (case / "constant/cellDecomposition").read_bytes()
+    store_cell_decomposition(case)
+    assert (case / "constant/cellDecomposition").read_bytes() == before
+
+
+def test_processor_map_unlike_the_stored_map_is_refused(case):
+    _processors(case, [[0, 3], [1, 2]])
+    with pytest.raises(DecompositionError, match="another partition"):
+        store_cell_decomposition(case)
+
+
+@pytest.mark.parametrize("held, match", [
+    ([[0, 1]], r"processor0..processor1 for 2 ranks, found \[0\]"),
+    ([[0, 1], [1, 2, 3]], "cell 1 is held by processor0 and processor1"),
+    ([[0], [2, 3]], "cell 1 is held by no processor"),
+    ([[0, 1], [2, 7]], "holds cell 7; mesh has 4"),
+])
+def test_processor_maps_that_do_not_cover_the_mesh_once_are_refused(case, held, match):
+    (case / "constant/cellDecomposition").unlink()
+    _processors(case, held)
+    with pytest.raises(DecompositionError, match=match):
+        cell_decomposition_from_processors(case)
+
+
+def test_collated_processor_output_is_refused(case):
+    (case / "processors2").mkdir()
+    with pytest.raises(DecompositionError, match="collated"):
+        cell_decomposition_from_processors(case)
+
+
+def test_cli_from_processors(case, capsys):
+    (case / "constant/cellDecomposition").unlink()
+    _processors(case, [[0, 3], [1, 2]])
+    assert main(["from-processors", str(case)]) == 0
+    assert read_label_list(case / "constant/cellDecomposition") == [0, 1, 1, 0]
+    (case / "processor1").rename(case / "processor5")
+    assert main(["from-processors", str(case)]) == 2
+    assert "refused" in capsys.readouterr().err
