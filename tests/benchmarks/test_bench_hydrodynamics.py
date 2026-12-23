@@ -26,13 +26,17 @@ _spec.loader.exec_module(run)
 CASES = run.load_cases()
 
 # Case id -> issue for a known discrepancy (do not change the module here).
-KNOWN_GAPS: dict[str, str] = {}
+KNOWN_GAPS: dict[str, str] = {
+    "diffraction-cylinder-capytaine-heave-radiation-w3p25":
+        "#1825: Capytaine 3.1.0 heave damping on 864 panels is 78.0 N s/m (5.01 % of the "
+        "series peak) below the Yeung solution at 3.25 rad/s; it rose 2.8 % from 384 panels",
+}
 
 SOURCE_TYPES = {"textbook", "standard", "published_table", "hand_calculation"}
 
 # Topics the benchmark must keep covering (case id prefix -> minimum count).
 TOPICS = {"dispersion-": 10, "airy-": 8, "stokes": 5, "doppler-": 3, "morison-": 6,
-          "coeff-": 12, "rao-": 6, "response-": 6, "current-": 12}
+          "coeff-": 12, "rao-": 6, "response-": 6, "current-": 12, "diffraction-": 7}
 
 
 def _param(case):
