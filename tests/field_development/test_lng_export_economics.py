@@ -66,6 +66,11 @@ def test_boil_off_reduces_delivered_energy_and_adds_its_value():
     lost = 3e6 * (1 - 0.999 ** 10)
     assert delivered == pytest.approx(3e6 - lost)
     assert cost1 > cost0
+    # Hand value: lost = 3e6 * (1 - 0.999**10) = 29,865.36 MMBtu; delivered
+    # = 2,970,134.64 MMBtu; cost = (1 USD/d * 2 * 10 d + 29,865.36 * 6 USD)
+    # / 2,970,134.64 = 0.0603381 USD/MMBtu. Without the boil-off value the
+    # cost would be 20 / 2,970,134.64 = 6.73e-6, which still exceeds cost0.
+    assert cost1 == pytest.approx(0.0603380580, rel=1e-9)
 
 
 def test_cargo_economics_adds_up():

@@ -51,6 +51,10 @@ def test_eaton_resistivity_below_trend_is_overpressured():
         normal=2.0,
     )
     assert 8.6 < pp < 18.0
+    # The band above holds for any exponent. Hand value with Eaton's
+    # resistivity exponent 1.2: Pp = 18 - (18 - 8.6) * 0.5**1.2
+    # = 18 - 9.4 * 0.435275 = 13.9084 ppg (exponent 3.0 would give 16.825).
+    assert pp == pytest.approx(13.9084124, rel=1e-8)
 
 
 def test_eaton_pressure_bounded_by_overburden():
@@ -82,6 +86,9 @@ def test_eaton_sonic_uses_inverse_ratio():
     )
     assert pp_normal == pytest.approx(8.6)
     assert pp_over > pp_normal
+    # Hand value with Eaton's sonic exponent 3.0: Pp = 18 - 9.4 * (90/120)**3
+    # = 18 - 9.4 * 0.421875 = 14.0344 ppg (exponent 1.2 would give 11.34).
+    assert pp_over == pytest.approx(14.034375, rel=1e-10)
 
 
 def test_eaton_rejects_bad_inputs():

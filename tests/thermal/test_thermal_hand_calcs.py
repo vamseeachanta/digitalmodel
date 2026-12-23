@@ -95,6 +95,14 @@ class TestNatick:
         cyl = 2 * math.pi * 1.4 * 10.2
         assert cyl < v.area < cyl + 2 * 2 * math.pi * 1.4**2  # caps between disc and hemisphere
         assert natick.spheroid_cap_area(1.0, 1.4) > math.pi * 1.4**2
+        # The band above also holds for flat disc caps (102.04 m2). Hand
+        # value, oblate spheroid of equatorial radius 1.4 m and polar
+        # semi-axis 1.0 m: S = 2 pi b^2 [1 + (1 - e^2)/e atanh(e)],
+        # e = sqrt(1 - 1/1.96) = 0.699854, atanh(e) = 0.867015, half S
+        # = 10.04949 m2. Total = 2 pi 1.4 * 10.2 + 2 * 10.04949
+        # = 89.72389 + 20.09897 = 109.82286 m2.
+        assert natick.spheroid_cap_area(1.0, 1.4) == pytest.approx(10.0494852, rel=1e-7)
+        assert v.area == pytest.approx(109.8228565, rel=1e-8)
 
     def test_energy_balance(self):
         r = natick.NatickNetwork().solve()
@@ -111,3 +119,9 @@ class TestNatick:
         h1 = natick.h_external_axial(0.25, 12.2)
         h2 = natick.h_external_axial(0.5, 12.2)
         assert h2 / h1 == pytest.approx(2**0.8)
+        # The ratio only checks the 0.8 exponent. Hand value from the
+        # docstring formula: nu = 1.39e-3/1027 = 1.353457e-6 m2/s,
+        # Pr = 1.39e-3*3990/0.58 = 9.56224, Re_L = 0.25*12.2/nu = 2.253489e6,
+        # h(L) = 0.0308 Re^0.8 Pr^(1/3) k/L = 375.627 W/m2K, mean = 1.2 h(L)
+        # = 450.752 W/m2K.
+        assert h1 == pytest.approx(450.7520865, rel=1e-8)

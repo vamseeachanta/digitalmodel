@@ -282,6 +282,14 @@ class TestCashflows:
         assert abs(last.discounted_net_cash_usd / last.net_cash_usd) < abs(
             first.discounted_net_cash_usd / first.net_cash_usd
         )
+        # The ordering above also holds for a discount twelve times too weak.
+        # Hand values at 10 %/yr effective, end of month m: df = 1.1**(-m/12).
+        # m = 1: 0.9920889; m = 12: 1/1.1 = 0.9090909; m = 24: 1/1.21.
+        assert len(r.cashflows) >= 24
+        for cf, df in ((r.cashflows[0], 0.9920889434), (r.cashflows[11], 1 / 1.1),
+                       (r.cashflows[23], 1 / 1.21)):
+            assert cf.discounted_net_cash_usd / cf.net_cash_usd == pytest.approx(
+                df, rel=1e-7)
 
     def test_working_interest_scales_both_revenue_and_cost(self):
         full = evaluate_well(stripper_well(working_interest_fraction=1.0))

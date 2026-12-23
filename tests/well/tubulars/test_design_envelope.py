@@ -260,26 +260,27 @@ class TestApiEllipseEnvelope:
         result = self.envelope.compute(n_points=100)
         assert result.shape == (100, 2)
 
+    # n_points=202 gives two 101-point sweeps of -F_y..+F_y, so both the
+    # burst half and the collapse half contain F_axial = 0 (index 50).
+    # With n_points=200 the nearest points are +/-6,100 lbf, the old
+    # |F| < 1,000 lbf mask was empty, and these tests asserted nothing.
+
     def test_zero_axial_burst_equals_rated_burst(self):
-        # At F_axial = 0: burst limit should equal burst_rating_psi / DF
-        result = self.envelope.compute(n_points=200)
-        axial = result[:, 0]
-        dp = result[:, 1]
-        near_zero = np.abs(axial) < 1_000.0
-        if near_zero.any():
-            max_dp = dp[near_zero].max()
-            expected = self.geom.burst_rating_psi / 1.0
-            assert max_dp == pytest.approx(expected, rel=0.05)
+        # At F_axial = 0 the biaxial factor is sqrt(1 - 0) - 0 = 1, so the
+        # burst limit equals burst_rating_psi / DF = 5,180 / 1.0 psi.
+        result = self.envelope.compute(n_points=202)
+        burst_half = result[:101]
+        at_zero = np.abs(burst_half[:, 0]) < 1.0
+        assert at_zero.sum() == 1
+        assert burst_half[at_zero, 1][0] == pytest.approx(5_180.0, rel=1e-9)
 
     def test_zero_axial_collapse_equals_rated_collapse(self):
-        result = self.envelope.compute(n_points=200)
-        axial = result[:, 0]
-        dp = result[:, 1]
-        near_zero = np.abs(axial) < 1_000.0
-        if near_zero.any():
-            min_dp = dp[near_zero].min()
-            expected_collapse = -self.geom.collapse_rating_psi / 1.0
-            assert min_dp == pytest.approx(expected_collapse, rel=0.05)
+        # At F_axial = 0 the collapse limit equals -collapse_rating_psi / DF.
+        result = self.envelope.compute(n_points=202)
+        collapse_half = result[101:]
+        at_zero = np.abs(collapse_half[:, 0]) < 1.0
+        assert at_zero.sum() == 1
+        assert collapse_half[at_zero, 1][0] == pytest.approx(-5_550.0, rel=1e-9)
 
     def test_axial_tension_reduces_burst_capacity(self):
         # Biaxial correction: burst is reduced by tensile axial load

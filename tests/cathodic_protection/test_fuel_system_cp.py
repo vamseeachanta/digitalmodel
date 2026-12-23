@@ -269,6 +269,13 @@ class TestDesignRectifier:
         assert rect.power_w == pytest.approx(
             rect.dc_voltage_v * rect.dc_current_a, rel=1e-6
         )
+        # Hand value. One anode (0.5 A < 2 A), Dwight rod at rho 50 ohm m,
+        # L 1.5 m, d 0.075 m: R = 50/(2 pi 1.5) * (ln(160) - 1) = 21.6195 ohm.
+        # V = I (R_gb + R_structure + R_cable) * 1.2 (the module's 20 %
+        # margin) = 0.5 * (21.6195 + 0.5 + 0.2) * 1.2 = 13.3917 V; P = 6.6958 W.
+        assert gb.ground_bed_resistance_ohm == pytest.approx(21.6194686, rel=1e-8)
+        assert rect.dc_voltage_v == pytest.approx(13.3916811, rel=1e-8)
+        assert rect.power_w == pytest.approx(6.6958406, rel=1e-8)
 
 
 # ---- End-to-end integration ----

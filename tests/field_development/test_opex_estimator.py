@@ -148,6 +148,15 @@ class TestEstimateOpexScaling:
             field_age_years=20,
         )
         assert est_old.opex_per_bbl_usd >= est_new.opex_per_bbl_usd
+        # Hand values from the module's stated (unsourced, so assumed) rules:
+        # TLP base 160 USD MM/yr at 100k bopd. Age 2: max(0.85, 1 - 0.03*3)
+        # = 0.91 -> 145.6 MM/yr -> 145.6e6 / (100,000 * 365) = 3.99 USD/bbl.
+        # Age 20: 1.025**15 = 1.448298 -> 231.73 MM/yr -> 6.35 USD/bbl.
+        # With no ageing the old field would still read 4.38 >= 3.99.
+        assert est_new.base_usd_mm_per_yr == pytest.approx(145.6, abs=1e-9)
+        assert est_old.base_usd_mm_per_yr == pytest.approx(231.73, abs=1e-9)
+        assert est_new.opex_per_bbl_usd == pytest.approx(3.99, abs=1e-9)
+        assert est_old.opex_per_bbl_usd == pytest.approx(6.35, abs=1e-9)
 
     def test_fpso_higher_fixed_costs_than_tlp(self):
         """FPSO has higher fixed costs (lease/manning) than TLP at same capacity."""
@@ -177,6 +186,12 @@ class TestEstimateOpexPerBbl:
             field_age_years=5,
         )
         assert 5.0 <= est.opex_per_bbl_usd <= 80.0
+        # The 5-80 band also holds for a 10x error in the barrels per year
+        # (50.9 USD/bbl). Hand value: Semi base 210 * (150/100)**0.7
+        # = 210 * 1.328201 = 278.92 USD MM/yr; age 5 factor 1.0;
+        # 278.92e6 / (150,000 * 365) = 5.09 USD/bbl.
+        assert est.base_usd_mm_per_yr == pytest.approx(278.92, abs=1e-9)
+        assert est.opex_per_bbl_usd == pytest.approx(5.09, abs=1e-9)
 
     def test_opex_per_bbl_positive(self):
         for host in (HostType.TLP, HostType.SPAR, HostType.SEMI, HostType.FPSO):
