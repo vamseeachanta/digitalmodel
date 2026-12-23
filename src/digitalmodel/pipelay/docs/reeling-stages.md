@@ -37,9 +37,14 @@ Two independent routes, compared in `tests/pipelay/test_reeling_stages.py`:
    modulus h E in parallel with an EPP element of modulus (1 - h) E and yield
    stress (1 - h) sigma_y. The section moment is therefore
    `M = h E I kappa + (1 - h) M_epp(kappa)`. The section is a parallel set of EPP
-   fibres, so Masing's rule with its memory rules is exact: each reversal
-   starts the doubled branch `M_p + 2 M_mono((kappa - kappa_p)/2)`, and an inner
-   loop closes when the path returns to its starting reversal point.
+   fibres, so Masing's rule with its memory rules is exact. These are the
+   extended Masing rules 2-4 of MCEER-15-0002 (Bolisetti and Whittaker, 2015,
+   sec. 2.1.2.2, p. 10, after Kramer 1996): each reversal starts the doubled
+   branch `M_p + 2 M_mono((kappa - kappa_p)/2)` (rule 2); a branch past the
+   earlier maximum returns to the monotonic curve (rule 3); a branch that
+   crosses the curve of an earlier cycle closes that inner loop and follows
+   the earlier branch (rule 4). The report states the rules for soil; the
+   parallel-fibre form is what makes them exact for the tube.
 2. **Fibre model.** `KinematicFibreSection` keeps plastic strain and back stress
    in 11 520 fibres of the annulus and one zero-area fibre at the outer radius.
    One return-mapping step is exact for a monotone increment.
@@ -47,7 +52,10 @@ Two independent routes, compared in `tests/pipelay/test_reeling_stages.py`:
 The stage curvatures are: reel on `+1/R_reel`; reel off, the span to the
 aligner (straight by default); aligner `+1/R_al` (same sense by default; the
 sense depends on the vessel layout and is an input); straightener, a reverse
-bend; release, elastic, guarded by `|M| <= 2 M_y`.
+bend; release, elastic. The release is checked on the same Masing path:
+moving on to the elastic residual curvature must bring the moment back to
+zero, otherwise the report refuses the setting. The zero-residual solver does
+not apply this check to its trial points, only to the solution.
 
 ## Hand checks
 

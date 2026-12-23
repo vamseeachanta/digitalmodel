@@ -29,12 +29,17 @@ the same strain ``sigma_y / E``. Both parts act on the same fibre strain
 
 with ``M_epp`` the EPP tube moment of ``moment_curvature.epp_moment``. The
 section is a parallel set of EPP fibres plus a linear part, so Masing's rule
-with the memory rules is exact (MCEER-15-0002, sec. 2.1.2.2, rules 2-3):
-after a reversal at ``(kappa_p, M_p)`` the branch is
-``M_p + 2 M_mono((kappa - kappa_p) / 2)``; a branch that reaches the previous
-reversal point closes that inner loop and the path continues on the branch
-that the loop interrupted; a branch from the first reversal returns to the
-monotonic curve at ``-kappa_p``.
+with the memory rules is exact. The rules are the extended Masing rules as
+listed in MCEER-15-0002 (Bolisetti and Whittaker, 2015), sec. 2.1.2.2,
+rules 2-4, after Kramer (1996): rule 2, after a reversal at
+``(kappa_p, M_p)`` the branch is ``M_p + 2 M_mono((kappa - kappa_p) / 2)``;
+rule 3, a branch that passes the past maximum curvature returns to the
+monotonic curve (for the branch from the first reversal, at ``-kappa_p``);
+rule 4, a branch that crosses the curve of an earlier cycle closes that inner
+loop and the path continues on the earlier branch. That report states the
+rules for soil hysteresis; the tube-specific justification is the
+parallel-fibre form above (each fibre is bilinear kinematic, and a parallel
+set of such elements obeys these rules exactly), checked against route 2.
 
 Fibre model (route 2)
 ---------------------
@@ -338,16 +343,30 @@ def reeling_stage_curvatures(
 
 
 def _release_from(section: TubeSection, kappa: float, moment: float) -> float:
-    """Elastic release; guard: the moment change must stay within ``2 M_y``."""
-    if abs(moment) > 2.0 * section.yield_moment_nm * (1.0 + 1e-12):
-        raise ValueError("release is not elastic (moment change above 2 M_y)")
+    """Curvature after an elastic release from ``(kappa, moment)``."""
     ei = section.youngs_modulus_pa * section.second_moment_m4
     return kappa - moment / ei
 
 
-def _residual_after(section, pre: Sequence[float], ks: float, h: float) -> float:
-    m = masing_moment_history(section, list(pre) + [ks], h)[-1]
-    return _release_from(section, ks, m)
+def _checked_release(
+    section: TubeSection, history: Sequence[float], h: float
+) -> Tuple[float, float]:
+    """Moment at the end of ``history`` and the residual curvature on release.
+
+    The release is checked on the same Masing path: moving on to the residual
+    curvature must bring the moment to zero. If any part of the unloading
+    yields, the Masing moment there differs from the elastic prediction and
+    the release is refused.
+    """
+    m_end = masing_moment_history(section, history, h)[-1]
+    k_res = _release_from(section, history[-1], m_end)
+    m_res = masing_moment_history(section, list(history) + [k_res], h)[-1]
+    if abs(m_res) > 1e-9 * section.yield_moment_nm:
+        raise ValueError(
+            "release is not elastic (reverse yield during unloading); "
+            f"moment left at the elastic residual curvature: {m_res:.6g} N m"
+        )
+    return m_end, k_res
 
 
 def straightener_curvature_for_zero_residual_cycle(
@@ -360,9 +379,13 @@ def straightener_curvature_for_zero_residual_cycle(
 ) -> float:
     """Straightener curvature (1/m) that leaves zero residual after release.
 
-    Solved on the closed-form route (Masing with memory). The bracket is
-    plus and minus the largest earlier curvature, where the section is back on
-    the monotonic curve and the residuals have opposite signs.
+    Solved on the closed-form route (Masing with memory) for
+    ``g(k) = k - M(k) / (E I) = 0``. The bracket is plus and minus the largest
+    earlier curvature, where the section is back on the monotonic curve and
+    ``g`` has opposite signs; ``g`` does not decrease in between because no
+    Masing branch is stiffer than ``E I``. Trial points are not required to
+    release elastically; the elastic release is checked at the solution only.
+    A cycle that stays elastic needs no straightening: the setting is zero.
     """
     h = _ratio(hardening_ratio)
     c = reeling_stage_curvatures(
@@ -371,14 +394,19 @@ def straightener_curvature_for_zero_residual_cycle(
     )
     pre = [c["reel_on"], c["reel_off"], c["aligner"]]
     kmax = max(abs(k) for k in pre)
+    if kmax <= section.yield_curvature_1_per_m:
+        return 0.0
 
     def g(ks: float) -> float:
-        return _residual_after(section, pre, ks, h)
+        m = masing_moment_history(section, pre + [ks], h)[-1]
+        return _release_from(section, ks, m)
 
     lo, hi = -kmax, kmax
     if g(lo) * g(hi) > 0.0:
         raise ValueError("no zero-residual straightener setting in the bracket")
-    return brentq(g, lo, hi, xtol=1e-14 * kmax, rtol=1e-12)
+    ks = float(brentq(g, lo, hi, xtol=1e-14 * kmax, rtol=1e-12))
+    _checked_release(section, pre + [ks], h)
+    return ks
 
 
 def _compare(value: float, threshold: Optional[float]) -> Optional[dict]:
@@ -445,7 +473,7 @@ def reeling_cycle_report(
                 ),
             }
         )
-    residual = _release_from(section, ks, moments[-1])
+    _, residual = _checked_release(section, history, h)
     kr = c["reel_on"]
     return {
         "hardening_ratio": h,

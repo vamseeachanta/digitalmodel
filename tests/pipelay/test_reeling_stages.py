@@ -249,3 +249,90 @@ class TestCycleReport:
             fs.bend_to(r["curvature_1_per_m"])
         assert abs(fs.release()["curvature_1_per_m"]) < 1e-5 * 0.125
         assert np.isfinite(rep["equivalent_straightener_efficiency"])
+
+
+class TestSolverTrialPoints:
+    """Second-reader round 2, point 1: a trial point of the solver may yield
+    on release while the solution and the requested setting do not.
+
+    Tight reel (R 4 m, kappa 0.25 1/m), aligner 10 m, h = 0.05. The first
+    trial, kappa = -0.25 1/m, is back on the monotonic curve at
+    M/M_y = -2.055106, whose release would exceed 2 kappa_y. The aligner loop
+    closes at zero, so for -0.25 <= kappa <= 0 the moment is
+    M(kappa) = B(0.25) + 2 B((kappa - 0.25) / 2) with B the monotonic bilinear
+    moment (Masing rule 2 from the reel-on reversal).
+    """
+
+    H = 0.05
+
+    def _closed_form(self, sec, k):
+        b = lambda x: bilinear_moment(sec, x, self.H)  # noqa: E731
+        return b(0.25) + 2.0 * b((k - 0.25) / 2.0)
+
+    def test_zero_residual_setting_found(self):
+        from scipy.optimize import brentq
+
+        sec = _sec()
+        ei = sec.youngs_modulus_pa * sec.second_moment_m4
+        k_hand = brentq(
+            lambda k: ei * k - self._closed_form(sec, k), -0.25, 0.0, xtol=1e-16
+        )
+        assert k_hand == pytest.approx(-0.021205253, abs=1e-9)
+        rep = reeling_cycle_report(sec, 4, 10, hardening_ratio=self.H)
+        ks = rep["straightener_curvature_1_per_m"]
+        assert ks == pytest.approx(k_hand, rel=1e-9)
+        assert rep["stages"][-1]["moment_ratio"] == pytest.approx(-1.331966, abs=1e-6)
+        assert rep["residual_curvature_1_per_m"] == pytest.approx(0.0, abs=1e-12)
+        fs = KinematicFibreSection(sec, self.H)
+        for r in rep["stages"]:
+            fs.bend_to(r["curvature_1_per_m"])
+        assert abs(fs.release()["curvature_1_per_m"]) < 1e-5 * 0.25
+
+    def test_explicit_zero_setting(self):
+        sec = _sec()
+        ei = sec.youngs_modulus_pa * sec.second_moment_m4
+        rep = reeling_cycle_report(
+            sec, 4, 10, hardening_ratio=self.H, straightener_curvature_1_per_m=0.0
+        )
+        m0 = self._closed_form(sec, 0.0)
+        assert m0 == pytest.approx(-391229.68, abs=0.01)
+        assert rep["stages"][-1]["moment_nm"] == pytest.approx(m0, rel=1e-12)
+        assert rep["residual_curvature_1_per_m"] == pytest.approx(-m0 / ei, rel=1e-12)
+        assert rep["residual_curvature_1_per_m"] == pytest.approx(0.020126700, abs=1e-9)
+        assert rep["residual_curvature_1_per_m"] < 2.0 * sec.yield_curvature_1_per_m
+
+    def test_requested_setting_that_yields_on_release_is_refused(self):
+        sec = _sec()
+        # Straightener back to the reel curvature: M = B(0.25) = 2.055 M_y,
+        # the release would need 2.055 kappa_y > 2 kappa_y.
+        with pytest.raises(ValueError, match="release is not elastic"):
+            reeling_cycle_report(
+                sec, 4, 10, hardening_ratio=self.H, straightener_curvature_1_per_m=0.25
+            )
+
+    def test_elastic_cycle_needs_no_straightening(self):
+        sec = _sec()
+        r_elastic = 1.0 / (0.9 * sec.yield_curvature_1_per_m)
+        assert straightener_curvature_for_zero_residual_cycle(
+            sec, r_elastic, 2.0 * r_elastic, 0.02
+        ) == 0.0
+        rep = reeling_cycle_report(sec, r_elastic, 2.0 * r_elastic, 0.02)
+        assert rep["residual_curvature_1_per_m"] == pytest.approx(0.0, abs=1e-15)
+
+    def test_numpy_integer_and_nan_inputs(self):
+        sec = _sec()
+        a = reeling_cycle_report(
+            sec, np.int32(4), np.int32(10), hardening_ratio=self.H,
+            straightener_curvature_1_per_m=np.int32(0),
+        )
+        b = reeling_cycle_report(
+            sec, 4, 10, hardening_ratio=self.H, straightener_curvature_1_per_m=0.0
+        )
+        assert a["residual_curvature_1_per_m"] == b["residual_curvature_1_per_m"]
+        with pytest.raises(ValueError, match="finite"):
+            reeling_cycle_report(
+                sec, 4, 10, hardening_ratio=self.H,
+                straightener_curvature_1_per_m=float("nan"),
+            )
+        with pytest.raises(ValueError, match="finite"):
+            reeling_cycle_report(sec, float("nan"), 10, hardening_ratio=self.H)
