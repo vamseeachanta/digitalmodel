@@ -1,0 +1,298 @@
+{
+ "note": "Deckhand MCP tool current_drag, tools/call at the public endpoint",
+ "server_commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+ "retrieved_utc": "2026-12-23T22:16:29Z",
+ "cells": [
+  {
+   "inputs": {
+    "k_over_D": 0.001,
+    "V": 1.5,
+    "D": 1.2,
+    "rho": 1025.0
+   },
+   "tool_args": {
+    "current_speed_m_s": 1.5,
+    "diameter_m": 1.2,
+    "roughness_ratio": 0.001
+   },
+   "drag_n_per_m": 1176.1875,
+   "drag_coefficient": 0.85,
+   "drag_coefficient_source": "dnv_rp_c205_roughness",
+   "reynolds_number": 1512605.0420168065,
+   "water_density_kg_m3": 1025,
+   "reynolds_warning": false
+  },
+  {
+   "inputs": {
+    "k_over_D": 0.0,
+    "V": 1.0,
+    "D": 1.0,
+    "rho": 1025.0
+   },
+   "tool_args": {
+    "current_speed_m_s": 1.0,
+    "diameter_m": 1.0,
+    "roughness_ratio": 0.0
+   },
+   "drag_n_per_m": 333.125,
+   "drag_coefficient": 0.65,
+   "drag_coefficient_source": "dnv_rp_c205_roughness",
+   "reynolds_number": 840336.1344537815,
+   "water_density_kg_m3": 1025,
+   "reynolds_warning": true
+  },
+  {
+   "inputs": {
+    "k_over_D": 0.05,
+    "V": 2.0,
+    "D": 0.5,
+    "rho": 1100.0
+   },
+   "tool_args": {
+    "current_speed_m_s": 2.0,
+    "diameter_m": 0.5,
+    "roughness_ratio": 0.05,
+    "water_density_kg_m3": 1100.0
+   },
+   "drag_n_per_m": 1155,
+   "drag_coefficient": 1.05,
+   "drag_coefficient_source": "dnv_rp_c205_roughness",
+   "reynolds_number": 840336.1344537815,
+   "water_density_kg_m3": 1100,
+   "reynolds_warning": true
+  },
+  {
+   "inputs": {
+    "k_over_D": 0.005,
+    "V": 1.0,
+    "D": 10.0,
+    "rho": 1025.0
+   },
+   "tool_args": {
+    "current_speed_m_s": 1.0,
+    "diameter_m": 10.0,
+    "roughness_ratio": 0.005
+   },
+   "drag_n_per_m": 5072.694254444419,
+   "drag_coefficient": 0.9897940008672037,
+   "drag_coefficient_source": "dnv_rp_c205_roughness",
+   "reynolds_number": 8403361.344537815,
+   "water_density_kg_m3": 1025,
+   "reynolds_warning": false
+  },
+  {
+   "inputs": {
+    "k_over_D": 0.0002,
+    "V": 0.5,
+    "D": 0.3,
+    "rho": 900.0
+   },
+   "tool_args": {
+    "current_speed_m_s": 0.5,
+    "diameter_m": 0.3,
+    "roughness_ratio": 0.0002,
+    "water_density_kg_m3": 900.0
+   },
+   "drag_n_per_m": 23.969452470731873,
+   "drag_coefficient": 0.7102059991327963,
+   "drag_coefficient_source": "dnv_rp_c205_roughness",
+   "reynolds_number": 126050.42016806721,
+   "water_density_kg_m3": 900,
+   "reynolds_warning": true
+  },
+  {
+   "inputs": {
+    "k_over_D": 0.0001,
+    "V": 1.19,
+    "D": 1.0,
+    "rho": 1025.0
+   },
+   "tool_args": {
+    "current_speed_m_s": 1.19,
+    "diameter_m": 1.0,
+    "roughness_ratio": 0.0001
+   },
+   "drag_n_per_m": 471.73831249999995,
+   "drag_coefficient": 0.65,
+   "drag_coefficient_source": "dnv_rp_c205_roughness",
+   "reynolds_number": 999999.9999999999,
+   "water_density_kg_m3": 1025,
+   "reynolds_warning": true
+  },
+  {
+   "inputs": {
+    "k_over_D": 0.01,
+    "V": 3.0,
+    "D": 2.0,
+    "rho": 1025.0
+   },
+   "tool_args": {
+    "current_speed_m_s": 3.0,
+    "diameter_m": 2.0,
+    "roughness_ratio": 0.01,
+    "water_density_kg_m3": 1025.0
+   },
+   "drag_n_per_m": 9686.25,
+   "drag_coefficient": 1.05,
+   "drag_coefficient_source": "dnv_rp_c205_roughness",
+   "reynolds_number": 5042016.8067226885,
+   "water_density_kg_m3": 1025,
+   "reynolds_warning": false
+  },
+  {
+   "inputs": {
+    "k_over_D": 0.1,
+    "V": 10.0,
+    "D": 50.0,
+    "rho": 1100.0
+   },
+   "tool_args": {
+    "current_speed_m_s": 10.0,
+    "diameter_m": 50.0,
+    "roughness_ratio": 0.1,
+    "water_density_kg_m3": 1100.0
+   },
+   "drag_n_per_m": 2887500,
+   "drag_coefficient": 1.05,
+   "drag_coefficient_source": "dnv_rp_c205_roughness",
+   "reynolds_number": 420168067.22689074,
+   "water_density_kg_m3": 1100,
+   "reynolds_warning": false
+  },
+  {
+   "inputs": {
+    "k_over_D": 0.0,
+    "V": 0.0,
+    "D": 0.001,
+    "rho": 1025.0
+   },
+   "tool_args": {
+    "current_speed_m_s": 0.0,
+    "diameter_m": 0.001,
+    "roughness_ratio": 0.0
+   },
+   "drag_n_per_m": 0,
+   "drag_coefficient": 0.65,
+   "drag_coefficient_source": "dnv_rp_c205_roughness",
+   "reynolds_number": 0,
+   "water_density_kg_m3": 1025,
+   "reynolds_warning": true
+  },
+  {
+   "inputs": {
+    "k_over_D": 1e-06,
+    "V": 0.01,
+    "D": 0.001,
+    "rho": 900.0
+   },
+   "tool_args": {
+    "current_speed_m_s": 0.01,
+    "diameter_m": 0.001,
+    "roughness_ratio": 1e-06,
+    "water_density_kg_m3": 900.0
+   },
+   "drag_n_per_m": 2.9250000000000003e-05,
+   "drag_coefficient": 0.65,
+   "drag_coefficient_source": "dnv_rp_c205_roughness",
+   "reynolds_number": 8.403361344537815,
+   "water_density_kg_m3": 900,
+   "reynolds_warning": true
+  },
+  {
+   "inputs": {
+    "k_over_D": 5e-05,
+    "V": 4.0,
+    "D": 0.75,
+    "rho": 1025.0
+   },
+   "tool_args": {
+    "current_speed_m_s": 4.0,
+    "diameter_m": 0.75,
+    "roughness_ratio": 5e-05
+   },
+   "drag_n_per_m": 3997.5,
+   "drag_coefficient": 0.65,
+   "drag_coefficient_source": "dnv_rp_c205_roughness",
+   "reynolds_number": 2521008.4033613442,
+   "water_density_kg_m3": 1025,
+   "reynolds_warning": false
+  },
+  {
+   "inputs": {
+    "k_over_D": 0.02,
+    "V": 0.25,
+    "D": 20.0,
+    "rho": 1025.0
+   },
+   "tool_args": {
+    "current_speed_m_s": 0.25,
+    "diameter_m": 20.0,
+    "roughness_ratio": 0.02
+   },
+   "drag_n_per_m": 672.65625,
+   "drag_coefficient": 1.05,
+   "drag_coefficient_source": "dnv_rp_c205_roughness",
+   "reynolds_number": 4201680.672268908,
+   "water_density_kg_m3": 1025,
+   "reynolds_warning": false
+  },
+  {
+   "inputs": {
+    "k_over_D": 0.0005,
+    "V": 7.5,
+    "D": 0.1,
+    "rho": 1100.0
+   },
+   "tool_args": {
+    "current_speed_m_s": 7.5,
+    "diameter_m": 0.1,
+    "roughness_ratio": 0.0005,
+    "water_density_kg_m3": 1100.0
+   },
+   "drag_n_per_m": 2443.4251901829116,
+   "drag_coefficient": 0.7897940008672037,
+   "drag_coefficient_source": "dnv_rp_c205_roughness",
+   "reynolds_number": 630252.1008403361,
+   "water_density_kg_m3": 1100,
+   "reynolds_warning": true
+  },
+  {
+   "inputs": {
+    "k_over_D": 1e-05,
+    "V": 1.25,
+    "D": 1.0,
+    "rho": 1025.0
+   },
+   "tool_args": {
+    "current_speed_m_s": 1.25,
+    "diameter_m": 1.0,
+    "roughness_ratio": 1e-05
+   },
+   "drag_n_per_m": 520.5078125,
+   "drag_coefficient": 0.65,
+   "drag_coefficient_source": "dnv_rp_c205_roughness",
+   "reynolds_number": 1050420.168067227,
+   "water_density_kg_m3": 1025,
+   "reynolds_warning": false
+  },
+  {
+   "inputs": {
+    "k_over_D": 0.002,
+    "V": 1.0,
+    "D": 1.2,
+    "rho": 1025.0
+   },
+   "tool_args": {
+    "current_speed_m_s": 1.0,
+    "diameter_m": 1.2,
+    "roughness_ratio": 0.002
+   },
+   "drag_n_per_m": 559.7766894666696,
+   "drag_coefficient": 0.9102059991327962,
+   "drag_coefficient_source": "dnv_rp_c205_roughness",
+   "reynolds_number": 1008403.3613445377,
+   "water_density_kg_m3": 1025,
+   "reynolds_warning": false
+  }
+ ]
+}

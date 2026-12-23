@@ -1,0 +1,640 @@
+{
+ "cd_smooth": 0.65,
+ "cd_rough": 1.05,
+ "re_min": 1000000.0,
+ "cells_refined_total": 426907,
+ "cells_base_total": 92278,
+ "violations_total": 0,
+ "build_seconds": {
+  "base": 1.0314683000324294,
+  "refined": 12.973340599972289
+ },
+ "tables": {
+  "drag": {
+   "function": "digitalmodel.current_loads.codes.dnv_cd_steady + loads.drag_per_metre",
+   "base": {
+    "axes": {
+     "k_over_D": 14,
+     "V": 104,
+     "D": 21,
+     "rho": 3
+    },
+    "cells": 91728,
+    "violations": {}
+   },
+   "refined": {
+    "axes": {
+     "k_over_D": 56,
+     "V": 104,
+     "D": 21,
+     "rho": 3
+    },
+    "axis_ranges": {
+     "k_over_D": [
+      0.0,
+      0.1
+     ],
+     "V": [
+      0.0,
+      10.0
+     ],
+     "D": [
+      0.001,
+      50.0
+     ],
+     "rho": [
+      900.0,
+      1100.0
+     ]
+    },
+    "cells": 366912,
+    "refine_passes": 3,
+    "refine_capped": false,
+    "checked": {
+     "no NaN": 366912,
+     "drag non-decreasing in V": 363384,
+     "drag / V^2 constant in V": 359856,
+     "drag / D constant in D": 346080,
+     "drag / rho constant in rho": 242256,
+     "V = 0 gives no drag": 366912,
+     "Cd non-decreasing in k/D": 360360,
+     "0.65 <= Cd <= 1.05": 366912,
+     "Re non-decreasing in V": 363384,
+     "Re non-decreasing in D": 349440,
+     "Reynolds check = reynolds_number, flag = Re > 1e6": 366912
+    },
+    "violations": {},
+    "violating_cells": 0,
+    "post_critical_cells": 114912,
+    "file_bytes": {
+     "csv": 63182410,
+     "meta": 3890,
+     "parquet": 4814171
+    }
+   },
+   "timing": {
+    "points": 2000,
+    "lookup_us": 90.77899999101646,
+    "direct_call_us": 7.98525000573136,
+    "points_across_regime_boundary": 92,
+    "rel_error_f_N_per_m_median": 0.0010222192336998433,
+    "rel_error_f_N_per_m_p99": 0.0014728630622865412,
+    "rel_error_f_N_per_m_max": 0.0014734636760149477,
+    "rel_error_Cd_median": 2.1147105230955362e-16,
+    "rel_error_Cd_p99": 0.00018563291695074155,
+    "rel_error_Cd_max": 0.0001987716610344437
+   }
+  },
+  "regime": {
+   "function": "digitalmodel.current_loads.loads.reynolds_number",
+   "base": {
+    "axes": {
+     "V": 10,
+     "D": 11,
+     "nu": 5
+    },
+    "cells": 550,
+    "violations": {}
+   },
+   "refined": {
+    "axes": {
+     "V": 71,
+     "D": 65,
+     "nu": 13
+    },
+    "axis_ranges": {
+     "V": [
+      0.01,
+      10.0
+     ],
+     "D": [
+      0.001,
+      50.0
+     ],
+     "nu": [
+      5e-07,
+      5e-06
+     ]
+    },
+    "cells": 59995,
+    "refine_passes": 3,
+    "refine_capped": true,
+    "checked": {
+     "no NaN": 59995,
+     "Re non-decreasing in V": 59150,
+     "Re non-decreasing in D": 59072,
+     "Re non-increasing in nu": 55380,
+     "Re nu / (V D) = 1": 59995,
+     "module flag = flag at the module viscosity": 59995
+    },
+    "violations": {},
+    "violating_cells": 0,
+    "post_critical_cells": 19456,
+    "file_bytes": {
+     "csv": 5835600,
+     "meta": 3798,
+     "parquet": 294064
+    }
+   }
+  }
+ },
+ "regime_module_check_disagrees_by_nu": {
+  "5e-07": 548,
+  "5.946035575013605e-07": 453,
+  "7.071067811865475e-07": 345,
+  "8.408964152537145e-07": 230,
+  "1e-06": 106,
+  "1.0908712114635715e-06": 52,
+  "1.463557310118056e-06": 108,
+  "1.8e-06": 212,
+  "2.32379000772445e-06": 342,
+  "3e-06": 469,
+  "3.8729833462074176e-06": 589,
+  "5e-06": 695
+ },
+ "deckhand": {
+  "source": "Deckhand MCP tool current_drag, tools/call at the public endpoint",
+  "server_commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+  "retrieved_utc": "2026-12-23T22:16:29Z",
+  "cells": [
+   {
+    "inputs": {
+     "k_over_D": 0.001,
+     "V": 1.5,
+     "D": 1.2,
+     "rho": 1025.0
+    },
+    "tool_f": 1176.1875,
+    "table_f": 1176.1875,
+    "tool_Cd": 0.85,
+    "table_Cd": 0.85,
+    "tool_warning": false,
+    "table_post_critical": true,
+    "rel_diff": {
+     "f": 0.0,
+     "Cd": 0.0,
+     "Re": 0.0
+    },
+    "flag_agrees": true
+   },
+   {
+    "inputs": {
+     "k_over_D": 0.0,
+     "V": 1.0,
+     "D": 1.0,
+     "rho": 1025.0
+    },
+    "tool_f": 333.125,
+    "table_f": 333.125,
+    "tool_Cd": 0.65,
+    "table_Cd": 0.65,
+    "tool_warning": true,
+    "table_post_critical": false,
+    "rel_diff": {
+     "f": 0.0,
+     "Cd": 0.0,
+     "Re": 0.0
+    },
+    "flag_agrees": true
+   },
+   {
+    "inputs": {
+     "k_over_D": 0.05,
+     "V": 2.0,
+     "D": 0.5,
+     "rho": 1100.0
+    },
+    "tool_f": 1155,
+    "table_f": 1155.0,
+    "tool_Cd": 1.05,
+    "table_Cd": 1.05,
+    "tool_warning": true,
+    "table_post_critical": false,
+    "rel_diff": {
+     "f": 0.0,
+     "Cd": 0.0,
+     "Re": 0.0
+    },
+    "flag_agrees": true
+   },
+   {
+    "inputs": {
+     "k_over_D": 0.005,
+     "V": 1.0,
+     "D": 10.0,
+     "rho": 1025.0
+    },
+    "tool_f": 5072.694254444419,
+    "table_f": 5072.694254444419,
+    "tool_Cd": 0.9897940008672037,
+    "table_Cd": 0.9897940008672037,
+    "tool_warning": false,
+    "table_post_critical": true,
+    "rel_diff": {
+     "f": 0.0,
+     "Cd": 0.0,
+     "Re": 0.0
+    },
+    "flag_agrees": true
+   },
+   {
+    "inputs": {
+     "k_over_D": 0.0002,
+     "V": 0.5,
+     "D": 0.3,
+     "rho": 900.0
+    },
+    "tool_f": 23.969452470731873,
+    "table_f": 23.969452470731873,
+    "tool_Cd": 0.7102059991327963,
+    "table_Cd": 0.7102059991327963,
+    "tool_warning": true,
+    "table_post_critical": false,
+    "rel_diff": {
+     "f": 0.0,
+     "Cd": 0.0,
+     "Re": 0.0
+    },
+    "flag_agrees": true
+   },
+   {
+    "inputs": {
+     "k_over_D": 0.0001,
+     "V": 1.19,
+     "D": 1.0,
+     "rho": 1025.0
+    },
+    "tool_f": 471.73831249999995,
+    "table_f": 471.73831249999995,
+    "tool_Cd": 0.65,
+    "table_Cd": 0.65,
+    "tool_warning": true,
+    "table_post_critical": false,
+    "rel_diff": {
+     "f": 0.0,
+     "Cd": 0.0,
+     "Re": 0.0
+    },
+    "flag_agrees": true
+   },
+   {
+    "inputs": {
+     "k_over_D": 0.01,
+     "V": 3.0,
+     "D": 2.0,
+     "rho": 1025.0
+    },
+    "tool_f": 9686.25,
+    "table_f": 9686.25,
+    "tool_Cd": 1.05,
+    "table_Cd": 1.05,
+    "tool_warning": false,
+    "table_post_critical": true,
+    "rel_diff": {
+     "f": 0.0,
+     "Cd": 0.0,
+     "Re": 0.0
+    },
+    "flag_agrees": true
+   },
+   {
+    "inputs": {
+     "k_over_D": 0.1,
+     "V": 10.0,
+     "D": 50.0,
+     "rho": 1100.0
+    },
+    "tool_f": 2887500,
+    "table_f": 2887500.0,
+    "tool_Cd": 1.05,
+    "table_Cd": 1.05,
+    "tool_warning": false,
+    "table_post_critical": true,
+    "rel_diff": {
+     "f": 0.0,
+     "Cd": 0.0,
+     "Re": 0.0
+    },
+    "flag_agrees": true
+   },
+   {
+    "inputs": {
+     "k_over_D": 0.0,
+     "V": 0.0,
+     "D": 0.001,
+     "rho": 1025.0
+    },
+    "tool_f": 0,
+    "table_f": 0.0,
+    "tool_Cd": 0.65,
+    "table_Cd": 0.65,
+    "tool_warning": true,
+    "table_post_critical": false,
+    "rel_diff": {
+     "f": 0.0,
+     "Cd": 0.0,
+     "Re": 0.0
+    },
+    "flag_agrees": true
+   },
+   {
+    "inputs": {
+     "k_over_D": 1e-06,
+     "V": 0.01,
+     "D": 0.001,
+     "rho": 900.0
+    },
+    "tool_f": 2.9250000000000003e-05,
+    "table_f": 2.9250000000000003e-05,
+    "tool_Cd": 0.65,
+    "table_Cd": 0.65,
+    "tool_warning": true,
+    "table_post_critical": false,
+    "rel_diff": {
+     "f": 0.0,
+     "Cd": 0.0,
+     "Re": 0.0
+    },
+    "flag_agrees": true
+   },
+   {
+    "inputs": {
+     "k_over_D": 5e-05,
+     "V": 4.0,
+     "D": 0.75,
+     "rho": 1025.0
+    },
+    "tool_f": 3997.5,
+    "table_f": 3997.5,
+    "tool_Cd": 0.65,
+    "table_Cd": 0.65,
+    "tool_warning": false,
+    "table_post_critical": true,
+    "rel_diff": {
+     "f": 0.0,
+     "Cd": 0.0,
+     "Re": 0.0
+    },
+    "flag_agrees": true
+   },
+   {
+    "inputs": {
+     "k_over_D": 0.02,
+     "V": 0.25,
+     "D": 20.0,
+     "rho": 1025.0
+    },
+    "tool_f": 672.65625,
+    "table_f": 672.65625,
+    "tool_Cd": 1.05,
+    "table_Cd": 1.05,
+    "tool_warning": false,
+    "table_post_critical": true,
+    "rel_diff": {
+     "f": 0.0,
+     "Cd": 0.0,
+     "Re": 0.0
+    },
+    "flag_agrees": true
+   },
+   {
+    "inputs": {
+     "k_over_D": 0.0005,
+     "V": 7.5,
+     "D": 0.1,
+     "rho": 1100.0
+    },
+    "tool_f": 2443.4251901829116,
+    "table_f": 2443.4251901829116,
+    "tool_Cd": 0.7897940008672037,
+    "table_Cd": 0.7897940008672037,
+    "tool_warning": true,
+    "table_post_critical": false,
+    "rel_diff": {
+     "f": 0.0,
+     "Cd": 0.0,
+     "Re": 0.0
+    },
+    "flag_agrees": true
+   },
+   {
+    "inputs": {
+     "k_over_D": 1e-05,
+     "V": 1.25,
+     "D": 1.0,
+     "rho": 1025.0
+    },
+    "tool_f": 520.5078125,
+    "table_f": 520.5078125,
+    "tool_Cd": 0.65,
+    "table_Cd": 0.65,
+    "tool_warning": false,
+    "table_post_critical": true,
+    "rel_diff": {
+     "f": 0.0,
+     "Cd": 0.0,
+     "Re": 0.0
+    },
+    "flag_agrees": true
+   },
+   {
+    "inputs": {
+     "k_over_D": 0.002,
+     "V": 1.0,
+     "D": 1.2,
+     "rho": 1025.0
+    },
+    "tool_f": 559.7766894666696,
+    "table_f": 559.7766894666696,
+    "tool_Cd": 0.9102059991327962,
+    "table_Cd": 0.9102059991327962,
+    "tool_warning": false,
+    "table_post_critical": true,
+    "rel_diff": {
+     "f": 0.0,
+     "Cd": 0.0,
+     "Re": 0.0
+    },
+    "flag_agrees": true
+   }
+  ],
+  "max_rel_diff": {
+   "f": 0.0,
+   "Cd": 0.0,
+   "Re": 0.0
+  },
+  "flags_agree": 15,
+  "cells_checked": 15
+ },
+ "hand_checks": [
+  {
+   "cell": "H1 smooth, below Re 1e6",
+   "inputs": {
+    "k_over_D": 0.0,
+    "V": 1.0,
+    "D": 1.0,
+    "rho": 1025.0
+   },
+   "output": "Cd",
+   "hand": 0.65,
+   "table_value": 0.65,
+   "rel_diff": 0.0
+  },
+  {
+   "cell": "H1 smooth, below Re 1e6",
+   "inputs": {
+    "k_over_D": 0.0,
+    "V": 1.0,
+    "D": 1.0,
+    "rho": 1025.0
+   },
+   "output": "f_N_per_m",
+   "hand": 333.125,
+   "table_value": 333.125,
+   "rel_diff": 0.0
+  },
+  {
+   "cell": "H2 k/D 1e-3 (Deckhand example)",
+   "inputs": {
+    "k_over_D": 0.001,
+    "V": 1.5,
+    "D": 1.2,
+    "rho": 1025.0
+   },
+   "output": "Cd",
+   "hand": 0.85,
+   "table_value": 0.85,
+   "rel_diff": 0.0
+  },
+  {
+   "cell": "H2 k/D 1e-3 (Deckhand example)",
+   "inputs": {
+    "k_over_D": 0.001,
+    "V": 1.5,
+    "D": 1.2,
+    "rho": 1025.0
+   },
+   "output": "f_N_per_m",
+   "hand": 1176.1875,
+   "table_value": 1176.1875,
+   "rel_diff": 0.0
+  },
+  {
+   "cell": "H2 k/D 1e-3 (Deckhand example)",
+   "inputs": {
+    "k_over_D": 0.001,
+    "V": 1.5,
+    "D": 1.2,
+    "rho": 1025.0
+   },
+   "output": "Re",
+   "hand": 1512605.042,
+   "table_value": 1512605.0420168065,
+   "rel_diff": 1.1111061192344569e-11
+  },
+  {
+   "cell": "H3 rough, rho 1100",
+   "inputs": {
+    "k_over_D": 0.05,
+    "V": 2.0,
+    "D": 0.5,
+    "rho": 1100.0
+   },
+   "output": "Cd",
+   "hand": 1.05,
+   "table_value": 1.05,
+   "rel_diff": 0.0
+  },
+  {
+   "cell": "H3 rough, rho 1100",
+   "inputs": {
+    "k_over_D": 0.05,
+    "V": 2.0,
+    "D": 0.5,
+    "rho": 1100.0
+   },
+   "output": "f_N_per_m",
+   "hand": 1155.0,
+   "table_value": 1155.0,
+   "rel_diff": 0.0
+  },
+  {
+   "cell": "H4 k/D 5e-3, D 10 m",
+   "inputs": {
+    "k_over_D": 0.005,
+    "V": 1.0,
+    "D": 10.0,
+    "rho": 1025.0
+   },
+   "output": "Cd",
+   "hand": 0.989794,
+   "table_value": 0.9897940008672037,
+   "rel_diff": 8.761456962276994e-10
+  },
+  {
+   "cell": "H4 k/D 5e-3, D 10 m",
+   "inputs": {
+    "k_over_D": 0.005,
+    "V": 1.0,
+    "D": 10.0,
+    "rho": 1025.0
+   },
+   "output": "f_N_per_m",
+   "hand": 5072.694,
+   "table_value": 5072.694254444419,
+   "rel_diff": 5.015962301592377e-08
+  },
+  {
+   "cell": "H5 k/D 2e-4, rho 900",
+   "inputs": {
+    "k_over_D": 0.0002,
+    "V": 0.5,
+    "D": 0.3,
+    "rho": 900.0
+   },
+   "output": "Cd",
+   "hand": 0.710206,
+   "table_value": 0.7102059991327963,
+   "rel_diff": 1.2210594577516937e-09
+  },
+  {
+   "cell": "H5 k/D 2e-4, rho 900",
+   "inputs": {
+    "k_over_D": 0.0002,
+    "V": 0.5,
+    "D": 0.3,
+    "rho": 900.0
+   },
+   "output": "f_N_per_m",
+   "hand": 23.96945,
+   "table_value": 23.969452470731873,
+   "rel_diff": 1.0307837163942954e-07
+  },
+  {
+   "cell": "H6 still water",
+   "inputs": {
+    "k_over_D": 0.01,
+    "V": 0.0,
+    "D": 2.0,
+    "rho": 1025.0
+   },
+   "output": "Cd",
+   "hand": 1.05,
+   "table_value": 1.05,
+   "rel_diff": 0.0
+  },
+  {
+   "cell": "H6 still water",
+   "inputs": {
+    "k_over_D": 0.01,
+    "V": 0.0,
+    "D": 2.0,
+    "rho": 1025.0
+   },
+   "output": "f_N_per_m",
+   "hand": 0.0,
+   "table_value": 0.0,
+   "rel_diff": 0.0
+  }
+ ]
+}
