@@ -117,12 +117,18 @@ def transverse_cg_after_weight_shift(
     """New TCG after moving a weight transversely.
 
     TCG_new = (W*TCG ∓ w*d) / W
-    Port shift subtracts, starboard adds.
+    Port shift subtracts, starboard adds. ``direction`` is "port" or
+    "starboard", in any case; anything else raises ValueError.
     """
     positive(displacement_lt=displacement_lt)
     non_negative(weight_moved_lt=weight_moved_lt, distance_ft=distance_ft)
     finite(initial_tcg_ft=initial_tcg_ft)
-    sign = -1 if direction == "port" else 1
+    side = direction.strip().lower() if isinstance(direction, str) else None
+    if side not in ("port", "starboard"):
+        raise ValueError(
+            f"direction must be 'port' or 'starboard', got {direction!r}"
+        )
+    sign = -1 if side == "port" else 1
     return (
         displacement_lt * initial_tcg_ft + sign * weight_moved_lt * distance_ft
     ) / displacement_lt
