@@ -41,6 +41,7 @@ REGISTERS = (
     "src/digitalmodel/foam_system/data/fire_water_pump_criteria.yml",
     "src/digitalmodel/asset_integrity/safety_case/data/lopa_criteria.yml",
 )
+MAX_REL_TOL = 0.01
 _NAMES = {"sqrt": math.sqrt, "log": math.log, "log10": math.log10, "min": min, "max": max}
 
 
@@ -82,19 +83,50 @@ def is_sharing_host(url: str) -> bool:
     return any(h in host for h in SHARING_HOSTS)
 
 
+class RecordedFloat(float):
+    """A YAML float that keeps the text it was written as (``0.00440``, not 0.0044)."""
+
+    def __new__(cls, value, text: str):
+        obj = super().__new__(cls, value)
+        obj.text = text
+        return obj
+
+
+class ExactLoader(yaml.SafeLoader):
+    """SafeLoader whose floats keep their written text, so trailing zeros count."""
+
+
+def _construct_float(loader, node):
+    return RecordedFloat(yaml.SafeLoader.construct_yaml_float(loader, node), loader.construct_scalar(node))
+
+
+ExactLoader.add_constructor("tag:yaml.org,2002:float", _construct_float)
+
+
+def load_exact(text: str):
+    return yaml.load(text, Loader=ExactLoader)  # noqa: S506 - SafeLoader subclass
+
+
 def tolerance(value) -> float:
     """Half a unit in the last place of the recorded value, exponent-aware.
 
     ``0.00438`` gives 5e-6, ``1e-05`` gives 5e-6 (not 0.5), ``113237.44`` gives
-    0.005, an integer (Python or NumPy) gives 0.5. NaN, inf, bool and text that
-    is not a number are refused.
+    0.005, an integer (Python or NumPy) gives 0.5. A float loaded with
+    ``ExactLoader`` uses its written text, so ``0.00440`` gives 5e-6 (not 5e-5)
+    and ``0.00000`` gives 5e-6 (not 0.05). NaN, inf, bool and text that is not a
+    number are refused.
     """
     if isinstance(value, (bool, np.bool_)):
         raise TypeError(f"recorded value is a bool: {value!r}")
     if isinstance(value, (int, np.integer)):
         return 0.5
     try:
-        text = value.strip() if isinstance(value, str) else repr(float(value))
+        if isinstance(value, RecordedFloat):
+            text = value.text.strip().replace("_", "")
+        elif isinstance(value, str):
+            text = value.strip()
+        else:
+            text = repr(float(value))
         number = Decimal(text)
     except (InvalidOperation, TypeError, ValueError) as exc:
         raise ValueError(f"recorded value is not a number: {value!r}") from exc
@@ -104,13 +136,21 @@ def tolerance(value) -> float:
 
 
 def check_matches(check: dict) -> bool:
-    """True when the expression rounds to the recorded value at its precision."""
+    """True when the expression rounds to the recorded value at its precision,
+    and that precision is within ``MAX_REL_TOL`` of a non-integer result."""
     for key in ("expr", "value"):
         if key not in check:
             raise ValueError(f"check without {key}: {check!r}")
     value = check["value"]
     tol = tolerance(value)
-    return abs(evaluate(check["expr"]) - float(value)) <= tol * (1 + 1e-9)
+    computed = evaluate(check["expr"])
+    if abs(computed - float(value)) > tol * (1 + 1e-9):
+        return False
+    # Precision floor: a non-integer result must be recorded to within 1 %, so a
+    # coarse value (0.0044 or 0.0 for 0.00438) cannot pass by dropping digits.
+    if not computed.is_integer() and tol > MAX_REL_TOL * abs(computed):
+        return False
+    return True
 
 
 def origin(source: dict) -> str:
@@ -130,7 +170,7 @@ def origins(sources) -> set[str]:
 
 @pytest.fixture(scope="module")
 def audit():
-    return yaml.safe_load(AUDIT.read_text(encoding="utf-8"))
+    return load_exact(AUDIT.read_text(encoding="utf-8"))
 
 
 @pytest.fixture(scope="module")
@@ -288,3 +328,61 @@ def test_origin_groups_editions_and_publishers():
         origin({"publisher": "  "})
     with pytest.raises(ValueError):
         origin({"publisher": float("nan")})
+
+
+# -- written precision survives YAML loading (round 2 review point 1) ---------------
+
+
+def _loaded_check(value_text: str) -> dict:
+    doc = load_exact(f'checks:\n  - {{expr: "1e-6*8760/2", value: {value_text}}}\n')
+    return doc["checks"][0]
+
+
+def test_loader_keeps_written_text():
+    c = _loaded_check("0.00440")
+    assert isinstance(c["value"], RecordedFloat)
+    assert c["value"] == 0.0044 and c["value"].text == "0.00440"
+    assert tolerance(c["value"]) == pytest.approx(5e-6)
+    assert tolerance(_loaded_check("0.00000")["value"]) == pytest.approx(5e-6)
+    assert tolerance(_loaded_check("1.0e-5")["value"]) == pytest.approx(5e-7)
+    assert type(_loaded_check("600")["value"]) is int
+
+
+@pytest.mark.parametrize("written", ["0.00440", "0.00000", "0.00437", "0.0044", "0.0"])
+def test_loaded_mutations_are_refused(written):
+    # 1e-6*8760/2 = 0.00438; each mutated scalar is off by more than its own half-ulp.
+    assert not check_matches(_loaded_check(written))
+
+
+def test_loaded_true_value_passes():
+    assert check_matches(_loaded_check("0.00438"))
+    assert check_matches(_loaded_check("4.38e-3"))
+
+
+def test_loaded_nan_inf_refused():
+    for written in (".nan", ".inf", "-.inf"):
+        with pytest.raises(ValueError):
+            check_matches(_loaded_check(written))
+
+
+def test_audit_file_mutations_are_refused():
+    # The reviewer's repro, applied to the real audit text in memory.
+    text = AUDIT.read_text(encoding="utf-8")
+    target = 'expr: "1e-6*8760/2", value: 0.00438}'
+    assert text.count(target) == 1
+    for written in ("0.00440", "0.00000"):
+        doc = load_exact(text.replace(target, f'expr: "1e-6*8760/2", value: {written}}}'))
+        checks = [c for r in doc["provisions"] for c in r.get("checks", []) if c["expr"] == "1e-6*8760/2"]
+        assert len(checks) == 1
+        assert not check_matches(checks[0]), written
+
+
+def test_precision_floor():
+    # 0.0878 recorded as 0.088: half-ulp 0.0005 is 0.57 % of the result, allowed.
+    assert check_matches({"expr": "(1025.9-1025)/1025*100", "value": 0.088})
+    # recorded as 0.09: half-ulp 0.005 is 5.7 %, refused although it rounds.
+    assert not check_matches({"expr": "(1025.9-1025)/1025*100", "value": 0.09})
+    # integer and zero results keep the plain rounding rule.
+    assert check_matches({"expr": "3*7", "value": 21})
+    assert check_matches({"expr": "1 + (-1)", "value": 0.0})
+    assert check_matches({"expr": "1 + (-1)", "value": np.int32(0)})

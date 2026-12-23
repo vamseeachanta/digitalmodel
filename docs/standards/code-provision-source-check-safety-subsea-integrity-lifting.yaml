@@ -116,7 +116,7 @@ provisions:
     provision: "IEC 61511-1 (2016): risk reduction claimed for one BPCS protection layer at most 10 (PFD >= 0.1), clause 9.4.2 (as commonly cited)"
     verdict: issue
     issue: "#6192"
-    finding: "Value confirmed: edition 2 (2016) gives the BPCS claim as at most 10, edition 1 (2003) as less than 10. Clause contradicted: in the 2016 edition the BPCS-as-a-protection-layer requirements are clause 9.3 and 9.4 is common cause failure; 9.4.2 is the edition 1 numbering. One source places the limit at 9.3.4; the exact 2016 sub-clause is not settled."
+    finding: "Value confirmed: edition 2 (2016) gives the BPCS claim as at most 10 (PFD >= 0.1). The edition 1 (2003) inequality is unresolved: IChemE gives less than 10, Summers (pp. 8-9) gives not greater than 10 at 9.4.2. Clause contradicted: in the 2016 edition the BPCS-as-a-protection-layer requirements are clause 9.3 and 9.4 is common cause failure; 9.4.2 is the edition 1 numbering. One source places the limit at 9.3.4; the exact 2016 sub-clause is not settled."
     sources:
       - {title: "IEC 61511-1 Ed. 2.0 (2016-02) preview", publisher: "IEC (preview hosted by VDE Verlag)", year: 2016, url: "https://assets.vde-verlag.de/iec-normen/preview-pdf/info_iec61511-1%7Bed2.0%7Db.pdf", locator: "p. 2, contents", value: "9.3 basic process control system as a protection layer; 9.4 common cause failure", kind: standards-body}
       - {title: "IEC 61511 edition 2 and what it means for the process industry, Hazards 26, SS161 paper 15", publisher: IChemE, year: 2016, url: "https://www.icheme.org/media/11752/hazards-26-paper-15-iec-61511-functional-safety-in-the-process-industry-the-long-awaited-iec-61511-edition-2-and-what-it-means-for-the-process-industry.pdf", locator: "p. 4, BPCS as a protection layer (clause 9.3.4)", value: "edition 1 < 10; edition 2 <= 10", kind: publisher}
@@ -183,7 +183,7 @@ provisions:
     file: [src/digitalmodel/subsea/capping_stack/deployment.py, src/digitalmodel/subsea/capping_stack/docs/agent-pack.md]
     provision: "seawater density 1025 kg/m3 for submerged weight"
     verdict: assumed
-    finding: "1025 kg/m3 is DNV-RP-H103's normal value. DNV-RP-C205 gives 1025.9 kg/m3 at 15 degC and 35 permille (1024.7 at 20 degC), a rounding match, not an equal value. Both are DNV documents; as in part 2 (fluid.seawater_density) the value is a rounded design value with no independent second source."
+    finding: "1025 kg/m3 is DNV-RP-H103's normal value. DNV-RP-C205 Table F-1 at 35 permille gives 1025.9 kg/m3 at 15 degC, which rounds to 1026 and is 0.088 % above 1025, and 1024.7 kg/m3 at 20 degC, which rounds to 1025. So 1025 matches C205 at 20 degC only after rounding, and no C205 value equals it. Both are DNV documents; as in part 2 (fluid.seawater_density) the value is a rounded design value with no independent second source."
     checks:
       - {what: "C205 15 degC value against 1025, percent", expr: "(1025.9-1025)/1025*100", value: 0.088}
     sources:
