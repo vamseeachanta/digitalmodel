@@ -270,3 +270,38 @@ def test_check_tolerance_refuses_nan_and_numpy_values():
         _decimals(float("nan"))
     assert _decimals(np.int32(6)) == 0
     assert _decimals(np.float64(0.5)) == 1
+
+
+# -- carbonate row: LLNL pKH on the bar basis, and the USGS manual edition -----------
+
+
+def _rounds_to(expr: str, target: float, places: int) -> bool:
+    return round(evaluate(expr), places) == target
+
+
+def test_carbonate_row_checks_llnl_pkh_on_the_bar_basis(rows):
+    row = rows["chem.scale.carbonate_constants_25c"]
+    bar = [c for c in row["checks"] if "7.8136" in c["expr"] and "log10(1.01325)" in c["expr"]]
+    assert bar, "no converted LLNL pKH check"
+    assert all(_rounds_to(c["expr"], 1.47, 2) for c in bar)
+    analytic_bar = [c for c in row["checks"] if "-8.5938e+1" in c["expr"] and "log10(1.01325)" in c["expr"]]
+    assert analytic_bar and all(_rounds_to(c["expr"], 1.47, 2) for c in analytic_bar)
+    assert row["verdict"] == "assumed"
+    assert "only pK2" not in row["finding"]
+    assert "pK2 only" not in row["finding"]
+
+
+def test_carbonate_row_cites_the_1999_version_2_manual(rows):
+    srcs = rows["chem.scale.carbonate_constants_25c"]["sources"]
+    eqs = [s for s in srcs if "final-10.html" in s["url"]]
+    assert len(eqs) == 1
+    assert eqs[0]["year"] == 1999
+    assert "Version 2" in eqs[0]["title"] and "99-4259" in eqs[0]["title"]
+    assert any(s["year"] == 2013 and "GAS_PHASE" in s["title"] for s in srcs)
+
+
+def test_rounds_to_handles_numpy_and_nan():
+    assert _rounds_to("1.4746", np.float64(1.47), 2)
+    assert not _rounds_to("1.4633", 1.47, 2)
+    assert not _rounds_to("1.47", float("nan"), 2)
+    assert _rounds_to("6", np.int32(6), 0)

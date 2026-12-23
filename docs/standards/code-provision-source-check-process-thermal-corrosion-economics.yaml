@@ -315,21 +315,25 @@ provisions:
     file: src/digitalmodel/production_chemistry/scale_si.py
     provision: "carbonic acid pK1 6.35, pK2 10.33 and CO2 Henry constant pKH 1.47 at 25 degC (the code comment says molal/bar)"
     verdict: assumed
-    finding: "phreeqc.dat and WATEQ4F both give CO3-2 + H+ = HCO3- 10.329, CO3-2 + 2H+ = CO2 + H2O 16.681 (so pK1 6.352) and CO2(g) -1.468, but they share one data lineage (USGS FAQ p. 17) and identical carbonate reactions, so they count as one source. LLNL tabulates pK2 10.3288 and pK1 6.3447 (6.34, not 6.35) and gives pKH 7.8136 - 6.3447 = 1.4689; its analytic expressions, used in preference, give 6.3654, 10.3530 and 1.4633, none of which rounds to the code's values. So only pK2 (tabulated) has a second source. The CO2(g) constant is on an atmosphere basis (USGS gas equations 18-19; PHREEQC gas input in atm): the sum pKH + pK1 + pKsp - pK2 is 5.971 on that basis, which is the code's 5.97; on the bar basis the code comment names it is 5.977 (5.98). No code value changes here."
+    finding: "phreeqc.dat and WATEQ4F both give CO3-2 + H+ = HCO3- 10.329, CO3-2 + 2H+ = CO2 + H2O 16.681 (so pK1 6.352) and CO2(g) -1.468, but they share one data lineage (USGS FAQ p. 17) and identical carbonate reactions, so they count as one source. LLNL tabulates pK2 10.3288 (10.33) and pK1 6.3447 (6.34, not 6.35); its analytic pK1 and pK2 are 6.3654 and 10.3530. LLNL also supports pKH 1.47: tabulated 7.8136 - 6.3447 = 1.4689 on the atm basis, 1.4746 after adding log10(1.01325) for the bar basis the code comment names; its analytic fits give 1.4633 (atm) and 1.4690 (bar). Every basis except analytic-atm rounds to 1.47. So pK2 and pKH have a second source, and pK1 6.35 does not (LLNL gives 6.34 tabulated, 6.37 analytic); the group stays assumed. The CO2(g) constant is on an atmosphere basis (USGS gas equations 18-19; PHREEQC GAS_PHASE input in atm): the sum pKH + pK1 + pKsp - pK2 is 5.971 on that basis, which is the code's 5.97; on the bar basis the code comment names it is 5.977 (5.98). No code value changes here."
     checks:
       - {what: "pK1 from the two tabulated reactions", expr: "16.681-10.329", value: 6.352}
       - {what: "pKH + pK1 + pKsp - pK2 (atm basis, as tabulated)", expr: "1.468+6.352+8.48-10.329", value: 5.971}
       - {what: "pKH on a bar basis", expr: "1.468+log10(1.01325)", value: 1.4737}
       - {what: "pKH + pK1 + pKsp - pK2 (bar basis)", expr: "1.468+log10(1.01325)+6.352+8.48-10.329", value: 5.977}
       - {what: "LLNL pKH from tabulated CO2(g) and CO2(aq) reactions", expr: "7.8136-6.3447", value: 1.4689}
+      - {what: "LLNL pKH tabulated, bar basis", expr: "7.8136-6.3447+log10(1.01325)", value: 1.4746}
+      - {what: "LLNL pKH analytic at 298.15 K, atm basis", expr: "-(-8.5938e+1-3.0431e-2*298.15+2.0702e+3/298.15+3.2427e+1*log10(298.15)+3.2328e+1/298.15**2)-(-1.0534e+1+2.1746e-2*298.15+2.5216e+3/298.15+7.9125e-1*log10(298.15)+3.9351e+1/298.15**2)", value: 1.4633}
+      - {what: "LLNL pKH analytic at 298.15 K, bar basis", expr: "-(-8.5938e+1-3.0431e-2*298.15+2.0702e+3/298.15+3.2427e+1*log10(298.15)+3.2328e+1/298.15**2)-(-1.0534e+1+2.1746e-2*298.15+2.5216e+3/298.15+7.9125e-1*log10(298.15)+3.9351e+1/298.15**2)+log10(1.01325)", value: 1.4690}
       - {what: "LLNL pK1 analytic at 298.15 K", expr: "-1.0534e+1+2.1746e-2*298.15+2.5216e+3/298.15+7.9125e-1*log10(298.15)+3.9351e+1/298.15**2", value: 6.365}
       - {what: "LLNL pK2 analytic at 298.15 K", expr: "-(-6.9958e+1-3.3526e-2*298.15-7.0846e+1/298.15+2.8224e+1*log10(298.15)-1.0849e+0/298.15**2)", value: 10.353}
     sources:
       - {title: "phreeqc.dat", publisher: USGS, year: 2026, url: "https://github.com/usgs-coupled/phreeqc3/blob/c58ac3ff80ae9b7fe3634fc946bf7158e98170cc/database/phreeqc.dat", locator: "SOLUTION_SPECIES HCO3- and CO2; PHASES CO2(g)", value: "10.329; 16.681; -1.468", kind: government}
       - {title: "wateq4f.dat", publisher: USGS, year: 2026, url: "https://github.com/usgs-coupled/phreeqc3/blob/c58ac3ff80ae9b7fe3634fc946bf7158e98170cc/database/wateq4f.dat", locator: "SOLUTION_SPECIES HCO3- and CO2; PHASES CO2(g)", value: "10.329; 16.681; -1.468", kind: government}
       - {title: "llnl.dat", publisher: USGS, year: 2026, url: "https://github.com/usgs-coupled/phreeqc3/blob/c58ac3ff80ae9b7fe3634fc946bf7158e98170cc/database/llnl.dat", locator: "SOLUTION_SPECIES HCO3- + H+ = CO2 + H2O and HCO3- = CO3-2 + H+; PHASES CO2(g)", value: "log_k 6.3447; -10.3288; -7.8136", kind: government}
-      - {title: "PHREEQC Version 3 manual, gas-phase equations 18-19", publisher: USGS, year: 2013, url: "https://wwwbrr.cr.usgs.gov/projects/GWC_coupled/phreeqc/html/final-10.html", locator: "equations 18-19", value: "gas constants on an atmosphere basis", kind: government}
-    tried: "an independent source for pK1 6.35 and pKH 1.47 together; the PHREEQC FAQ p. 17 shows phreeqc.dat and wateq4f.dat share their data"
+      - {title: "Parkhurst and Appelo, User's Guide to PHREEQC (Version 2), Water-Resources Investigations Report 99-4259", publisher: USGS, year: 1999, url: "https://wwwbrr.cr.usgs.gov/projects/GWC_coupled/phreeqc/html/final-10.html", locator: "equations 18-19 (printed p. 16, PDF p. 31 of https://pubs.usgs.gov/wri/1999/4259/report.pdf)", value: "gas constants on an atmosphere basis", kind: government}
+      - {title: "PHREEQC Version 3 documentation, GAS_PHASE", publisher: USGS, year: 2013, url: "https://water.usgs.gov/water-resources/software/PHREEQC/documentation/phreeqc3-html/phreeqc3-17.htm", locator: "GAS_PHASE data block", value: "pressures and partial pressures in atm", kind: government}
+    tried: "an independent source for pK1 6.35; the PHREEQC FAQ p. 17 shows phreeqc.dat and wateq4f.dat share their data"
   - id: chem.scale.oddo_tomson_coefficients
     file: src/digitalmodel/production_chemistry/scale_si.py
     provision: "DEFAULT_COEFFICIENTS temperature, pressure and ionic-strength terms: configurable defaults in the Oddo-Tomson form, NOT the 1994 paper's values"
@@ -350,7 +354,7 @@ provisions:
       - {what: "lecture example qmax, STB/d", expr: "350/(1-0.2*(2000/2500)-0.8*(2000/2500)**2)", value: 1067.07}
       - {what: "lecture example q at 1850 psig, STB/d", expr: "350/(1-0.2*(2000/2500)-0.8*(2000/2500)**2)*(1-0.2*(1850/2500)-0.8*(1850/2500)**2)", value: 441.68}
       - {what: "q at 1850 psig with the printed 1076.1, STB/d", expr: "1076.1*(1-0.2*(1850/2500)-0.8*(1850/2500)**2)", value: 445.42}
-      - {what: "slope at r = 1", expr: "0.2+2*0.8", value: 1.8}
+      - {what: "slope magnitude at r = 1 (the derivative is -1.8)", expr: "0.2+2*0.8", value: 1.8}
     sources:
       - {title: "Nass, Inflow Performance Relationships for Solution Gas Drive Reservoirs - a Semi-Analytical Approach, MS thesis", publisher: Texas A&M University, year: 2010, url: "https://blasingame.engr.tamu.edu/0_TAB_Grad/TAB_Grad_Thesis_Archive/MS_044_NASS%2CMaria_Thesis_TAMU_%28May_2010%29.pdf#page=16", locator: "Eq. (1.12), p. 16 of the PDF", value: "1 - 0.2 (pwf/p) - 0.8 (pwf/p)^2", kind: university}
       - {title: "Production Engineering II, Lecture 4 (IPR)", publisher: University of Mosul, Petroleum Engineering, year: 2017, url: "https://uomosul.edu.iq/en/petroleumengineering/wp-content/uploads/sites/8/2025/06/LECTURE_4.pdf#page=4", locator: "Vogel's method, worked example, p. 4 (printed page 37); table p. 5", value: "1 - 0.2 (Pwf/Pr) - 0.8 (Pwf/Pr)^2; prints qmax 1076.1 in both steps and q 441.7; table 1067.1", kind: university}
