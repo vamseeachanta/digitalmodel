@@ -13,7 +13,8 @@ notes:
   R2: steady_cht 2.5, steady_simple 1.5, transient_interfoam 2.0, transient_buoyant 2.0. No padding is added.'
 - run_hours_m3 of the existing cases P01 to P04 is per operating point [R2]; added powers, inlets or flows multiply it.
 - 'Effort scale: S under 5 M3 hours (5.0 exactly is M) and under 3 days of set-up; M 5 to 25 hours or up to 2 weeks of set-up; L over 25
-  hours or needs a new solver.'
+  hours or needs a new solver. The label follows the hours band; a row may sit above its band only if effort_raised_by
+  states the set-up or solver need, and never below it.'
 common_kpis:
 - R_base_inlet = (T_base - T_inlet) / P, as in the OCP cold plate test specification [C7]
 - R_case_inlet, as in the OAI guideline [C11]

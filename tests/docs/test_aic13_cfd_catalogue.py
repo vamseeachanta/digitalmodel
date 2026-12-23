@@ -38,10 +38,39 @@ def test_hours_memory_and_effort_follow_case_matrix(problem):
     hours = sum(grids) * problem["iterations"] * rate / 3600
     assert problem["run_hours_m3"] == pytest.approx(round(hours, 1))
     assert problem["memory_gb_largest"] == pytest.approx(max(grids) * gb_per_m)
-    if hours < 5:
-        assert problem["effort"] == "S"
+    band = effort_band(hours)
+    if problem.get("effort_raised_by"):
+        # Documented set-up or solver needs may raise the effort, never lower it.
+        assert ORDER[problem["effort"]] >= ORDER[band]
     else:
-        assert problem["effort"] != "S"
+        assert problem["effort"] == band
+
+
+ORDER = {"S": 0, "M": 1, "L": 2}
+
+
+def effort_band(hours):
+    """Effort from M3 hours, records notes: S under 5, M 5 to 25, L over 25."""
+    if hours < 5:
+        return "S"
+    if hours <= 25:
+        return "M"
+    return "L"
+
+
+@pytest.mark.parametrize(
+    "hours, label",
+    [(4.999, "S"), (5.0, "M"), (25.0, "M"), (25.001, "L"), (140.9722, "L")],
+)
+def test_effort_band_boundaries(hours, label):
+    assert effort_band(hours) == label
+
+
+def test_effort_labels_are_valid():
+    for problem in _load(RECORDS)["problems"]:
+        assert problem["effort"] in ORDER, problem["case_id"]
+        reason = problem.get("effort_raised_by")
+        assert reason is None or (isinstance(reason, str) and reason.strip())
 
 
 def test_withdrawn_sources_are_not_validation_evidence():
@@ -66,3 +95,20 @@ def test_no_full_class_step_from_seven_kelvin():
     assert margin == pytest.approx(7.0)
     assert 32 + margin < 40
     assert "raise the coolant temperature by one ASHRAE step" not in text
+
+
+HT03_RESULTS = ROOT / "docs/domains/cfd/runs/ht-03-micro-channel/results/results.json"
+
+
+def test_ht03_plenum_losses_are_not_added_twice():
+    import json
+
+    runs = json.loads(HT03_RESULTS.read_text(encoding="utf-8"))["runs"]
+    fine = next(r for r in runs if r["grid"] == "fine" and r["Re"] == 890)
+    total = fine["dp_total_bar"] * 1e5
+    assert total == pytest.approx(fine["dp_channel_Pa"] + fine["dp_plenum_Pa"])
+    measured = fine["dp_measured_bar"] * 1e5
+    assert 100 * (total / measured - 1) == pytest.approx(29.33, abs=0.01)
+    text = DOCUMENT.read_text(encoding="utf-8")
+    assert "after the plenum losses are added" not in text
+    assert "replace the analytical loss terms" in text
