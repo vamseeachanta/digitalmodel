@@ -14,6 +14,12 @@ from digitalmodel.structural.rainflow_cycles import count_cycles as count_astm_c
 
 logger = logging.getLogger(__name__)
 
+#: ASTM E1049-85 rainflow worked example (section 5.4.4): load points A..I.
+ASTM_E1049_EXAMPLE = (-2, 1, -3, 5, -1, 3, -4, 4, -2)
+#: Its published rainflow count: cycles per range, non-zero rows only. The same
+#: table is hand-derived in digitalmodel.fatigue.counting_contract (CONTRACT_EXACT).
+ASTM_E1049_EXAMPLE_COUNTS = {3.0: 0.5, 4.0: 1.5, 6.0: 0.5, 8.0: 1.0, 9.0: 0.5}
+
 
 class RainflowCounter:
     """
@@ -173,37 +179,51 @@ class RainflowCounter:
         
         return stats
     
-    def validate_against_astm(self, signal: Union[list, np.ndarray]) -> bool:
+    def validate_against_astm(self, signal: Optional[Union[list, np.ndarray]] = None) -> bool:
         """
-        Validate implementation against ASTM E1049-85 test cases
-        
+        Check this counter against the ASTM E1049-85 rainflow worked example
+
+        The example load history is A..I = -2, 1, -3, 5, -1, 3, -4, 4, -2
+        (ASTM E1049-85, section 5.4.4). Its published rainflow count is range 3: 0.5, range 4: 1.5, range 6: 0.5, range 8: 1.0,
+        range 9: 0.5 cycles, and zero cycles at ranges 5, 7 and 10.
+
         Parameters
         ----------
-        signal : array-like
-            Test signal
-            
+        signal : array-like, optional
+            The example history. Only the ASTM example has a published count,
+            so any other history is refused.
+
         Returns
         -------
         bool
-            True if validation passes
+            True when the cycles counted per range equal the published count,
+            False otherwise.
+
+        Raises
+        ------
+        ValueError
+            If ``signal`` is not the ASTM E1049-85 example history.
         """
-        # ASTM E1049-85 Example test case
-        test_signal = [-2, 1, -3, 5, -1, 3, -4, 4, -2]
-        expected_cycles = [
-            (8, 0.5, 0.5),  # Range 8, mean 0.5
-            (6, -0.5, 0.5),  # Range 6, mean -0.5
-            (4, 1, 0.5),    # Range 4, mean 1
-            (4, 1, 0.5),    # Range 4, mean 1
-            (3, -0.5, 0.5), # Range 3, mean -0.5
-        ]
-        
-        # Count cycles
-        cycles_df = self.count_cycles(test_signal, extract_info=False)
-        
-        # Check against expected
-        # Note: Exact matching depends on implementation details
-        # This is a simplified validation
-        
-        logger.info("ASTM E1049-85 validation completed")
-        
-        return True
+        if signal is not None and not np.array_equal(
+            np.asarray(signal, dtype=float), np.asarray(ASTM_E1049_EXAMPLE, dtype=float)
+        ):
+            raise ValueError(
+                "validate_against_astm checks the ASTM E1049-85 example history "
+                f"{ASTM_E1049_EXAMPLE}; no published count exists for another signal"
+            )
+
+        # Count with a separate counter so self.cycles is left unchanged.
+        cycles_df = RainflowCounter(method=self.method).count_cycles(
+            ASTM_E1049_EXAMPLE, extract_info=False
+        )
+        counted = cycles_df.groupby("range")["count"].sum()
+        counted = {float(r): float(c) for r, c in counted.items() if c != 0}
+        passed = counted == ASTM_E1049_EXAMPLE_COUNTS
+        if passed:
+            logger.info("ASTM E1049-85 example count reproduced")
+        else:
+            logger.warning(
+                "ASTM E1049-85 example count not reproduced: counted %s, published %s",
+                counted, ASTM_E1049_EXAMPLE_COUNTS,
+            )
+        return passed

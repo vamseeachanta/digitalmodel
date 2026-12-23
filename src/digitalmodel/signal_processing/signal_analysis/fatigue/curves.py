@@ -10,7 +10,7 @@ from typing import Dict, Optional, Union, Tuple
 import logging
 
 from digitalmodel.fatigue import c203_sn_tables as _c203
-from digitalmodel.fatigue.sn_library import get_library_curve
+from digitalmodel.fatigue.sn_library import get_library_curve, require_confirmed_curve
 
 logger = logging.getLogger(__name__)
 _bs_c = get_library_curve("BS7608:C:air")
@@ -32,6 +32,23 @@ def _bs_catalogue_params(curve_id: str) -> Dict:
         "A": 10**rec.log_a1, "m": rec.m1, "A1": 10**rec.log_a1, "m1": rec.m1,
         "A2": 10**rec.log_a2, "m2": rec.m2,
         "N_transition": rec.n_transition, "fatigue_limit": rec.endurance_limit,
+        "a2_mode": "tabulated", "cutoff": False,
+    }
+
+
+def _api_catalogue_params(curve_id: str) -> Dict:
+    """Bilinear parameters of an API RP 2A catalogue record (tabulated A2).
+
+    The record states no fatigue limit, so the second segment runs down to
+    zero stress (``cutoff`` False).
+    """
+    rec = get_library_curve(curve_id)
+    return {
+        "curve_id": rec.curve_id, "standard_edition": rec.standard_edition,
+        "source": rec.source,
+        "A": 10**rec.log_a1, "m": rec.m1, "A1": 10**rec.log_a1, "m1": rec.m1,
+        "A2": 10**rec.log_a2, "m2": rec.m2,
+        "N_transition": rec.n_transition, "fatigue_limit": 0.0,
         "a2_mode": "tabulated", "cutoff": False,
     }
 
@@ -88,12 +105,17 @@ class SNCurve:
         for name, p in _c203.BILINEAR.items()
     }
 
-    # API RP 2A curves
+    # API RP 2A-WSD curves from the shared catalogue (#6281). WJ is
+    # 'API-RP-2A:WJ:air', 21st edition with Supplements 1 to 3, clause 5.5.1,
+    # Table 5.5.1-1: log a = 12.48, m = 3 to 1e7 cycles, then log a = 16.13,
+    # m = 5, no fatigue limit. The former single-slope WJ (A = 4.24e11,
+    # m = 3.17) and the X and X' rows had no cited source. X and X' are not
+    # confirmed against a held edition in the catalogue (#4265), so they
+    # refuse to run (UnconfirmedSNCurveError); see API_REFUSED.
     API_CURVES = {
-        'X': {'A': 1.01e12, 'm': 3.0, 'fatigue_limit': 48.0},
-        'X_prime': {'A': 1.52e11, 'm': 3.0, 'fatigue_limit': 32.7},
-        'WJ': {'A': 4.24e11, 'm': 3.17, 'fatigue_limit': 0},  # Welded joints
+        "WJ": _api_catalogue_params("API-RP-2A:WJ:air"),
     }
+    API_REFUSED = {"X": "API-RP-2A:X:air", "X_prime": "API-RP-2A:X':air"}
 
     # BS 7608:2014 (+A1:2015) clause 16.2, Table 18 design curves in air, both
     # segments (clause 16.4 slope m + 2 below the knee, no cut-off), from the
@@ -167,9 +189,12 @@ class SNCurve:
                 raise ValueError(f"Unknown DNV curve class: {curve_class}")
 
         elif standard.upper() == 'API':
+            if curve_class in self.API_REFUSED:
+                require_confirmed_curve(self.API_REFUSED[curve_class])
+                raise ValueError(f"API curve class {curve_class} is not confirmed")
             if curve_class in self.API_CURVES:
                 self.params.update(self.API_CURVES[curve_class])
-                self.curve_type = 'power_law'
+                self.curve_type = 'bilinear'
             else:
                 raise ValueError(f"Unknown API curve class: {curve_class}")
 
@@ -199,7 +224,9 @@ class SNCurve:
             Allowable number of cycles
         """
         self._resolve_class_c_parameters()
-        stress_range = np.asarray(stress_range)
+        # Float, so that an integer stress can hold the infinite life below
+        # the fatigue limit and take negative powers (#6282).
+        stress_range = np.asarray(stress_range, dtype=float)
 
         if self.curve_type == 'power_law':
             N = self._power_law(stress_range)
@@ -230,14 +257,15 @@ class SNCurve:
         m = self.params.get('m', 3.0)
         fatigue_limit = self.params.get('fatigue_limit', 0)
 
-        N = np.zeros_like(S)
+        S = np.asarray(S, dtype=float)
+        N = np.full_like(S, np.nan)  # NaN stress gives NaN life
 
         # Above fatigue limit
         above_limit = S > fatigue_limit
         N[above_limit] = A * (S[above_limit] ** (-m))
 
-        # Below fatigue limit - infinite life
-        N[~above_limit] = np.inf
+        # At or below fatigue limit - infinite life
+        N[S <= fatigue_limit] = np.inf
 
         return N
 
@@ -270,7 +298,8 @@ class SNCurve:
         # Calculate transition stress
         S_transition = (A / N_transition) ** (1 / m)
 
-        N = np.zeros_like(S)
+        S = np.asarray(S, dtype=float)
+        N = np.full_like(S, np.nan)  # NaN stress gives NaN life
 
         # High stress regime (low cycle)
         high_stress = S > S_transition

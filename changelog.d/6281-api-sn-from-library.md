@@ -1,0 +1,1 @@
+- signal_analysis API RP 2A curve WJ is the catalogue record `API-RP-2A:WJ:air` (21st edition with Supplements 1 to 3, Table 5.5.1-1, two slopes); WJ life is 16 to 63 times longer at 30 to 100 MPa. X and X' raise `UnconfirmedSNCurveError` (#6281).

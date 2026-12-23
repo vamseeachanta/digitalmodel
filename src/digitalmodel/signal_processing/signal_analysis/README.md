@@ -185,7 +185,7 @@ S-N curve implementations for fatigue analysis.
 
 **Supported Standards:**
 - DNV (Classes B, C, D, E, F, F1, F3, G, W)
-- API (X, X', Seawater cathodic protection)
+- API RP 2A-WSD WJ (tubular joints) from `digitalmodel.fatigue.sn_library`; X and X' refuse to run as unconfirmed
 - BS (Classes B, C, D, E, F, F2, G, W)
 
 ## Migration from Legacy Code
