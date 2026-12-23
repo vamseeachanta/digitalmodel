@@ -107,7 +107,7 @@ sources:
   status: read
 - id: S23
   citation: Danfoss Hansen Universal Quick Disconnect (UQD) fact sheet AI423953312825en-000107, Sep 2026. Danfoss
-    (vendor). The earlier -001101 URL returned HTTP 404.
+    (vendor). The earlier -001101 URL returned HTTP 404; the -001501 URL serves the same file.
   url: https://assets.danfoss.com/documents/latest/250343/AI423953312825en-000102.pdf
   status: read
 - id: S24
@@ -188,6 +188,7 @@ sources:
     OCP educational webinar slides, 3 Dec 2026. Open Compute Project.'
   url: https://www.opencompute.org/documents/12-3-2026-ocp-educational-webinar-cleaner-coolant-fewer-failures-what-next-gen-high-tdp-chips-mean-for-liquid-cooling-requirements/
   status: read
+  note: webinar abstract only; the slide deck values were not read.
 - id: S42
   citation: What coolant should you use for data center liquid cooling? Schneider Electric blog, 14 Aug 2026.
   url: https://blog.se.com/datacenter/2026/08/14/what-coolant-for-data-center-liquid-cooling-pg25-dielectric-fluids-ashrae-recommendations/
@@ -208,6 +209,7 @@ sources:
     has no results.
   url: https://drum.lib.umd.edu/handle/1903/18854
   status: read
+  note: dissertation abstract only; the full text was not read.
 - id: S46
   citation: Yuki K. et al., Toward >100 W/cm2 two-phase immersion cooling with lotus-type porous copper and Galden
     HT-55. OCP Global Summit 2026 paper 9128.
@@ -246,11 +248,13 @@ sources:
     chipsets. NSF PAR 10704495 (abstract).
   url: https://par.nsf.gov/biblio/10704495-server-level-demonstration-package-integrated-two-phase-jet-impingement-cooling-artificial-intelligent-chipsets
   status: read
+  note: abstract only; the full paper was not read.
 - id: S56
   citation: Integrated metal-lidded microfluidic cooling on a high-power AI chip using confined two-phase liquid
     jet with dielectric fluid R1233zd(E). NSF PAR 10704505 (abstract).
   url: https://par.nsf.gov/biblio/10704505-integrated-metal-lidded-microfluidic-cooling-high-power-ai-chip-using-confined-two-phase-liquid-jet-dielectric-fluid-r1233zd
   status: read
+  note: abstract only; the full paper was not read.
 - id: S57
   citation: 3M place en stand-by ses activites a Zwijndrecht. La Libre Belgique (Belga), 10 Dec 2026.
   url: https://lalibre.be/dernieres-depeches/2026/12/10/3m-place-en-stand-by-ses-activites-a-zwijndrecht-TUWRPW72CFCHJDAXKDMZTXP7HY
@@ -269,4 +273,21 @@ sources:
 - id: S60
   citation: Supermicro SYS-821GE-TNHR 8x NVIDIA H200 air-cooled review, page 5 (power). ServeTheHome, 24 Jan 2025.
   url: https://www.servethehome.com/supermicro-sys-821ge-tnhr-8x-nvidia-h200-gpu-air-cooled-bluefield-intel-xeon-astera-broadcom/5/
+  status: read
+- id: S61
+  citation: Thermal guidelines for data processing environments, fifth edition, reference card, p. 8 (liquid cooling
+    classes). ASHRAE TC 9.9, 2021.
+  url: https://www.ashrae.org/file%20library/technical%20resources/bookstore/supplemental%20files/therm-gdlns-5th-r-e-refcard.pdf
+  status: read
+- id: S62
+  citation: Lenovo NVIDIA GB300 NVL72 rack scale AI, product guide LP2357 (key features; Table 27, water requirements).
+    Lenovo Press, updated 30 Aug 2026 (vendor).
+  url: https://lenovopress.lenovo.com/lp2357-lenovo-nvidia-gb300-nvl72-rack-scale-ai
+  status: read
+  note: 135 kW TDP, 155 kW peak and the 90 % liquid split read on the page; the Table 27 rows were read from a page
+    extract.
+- id: S63
+  citation: 3M cuts output of PFAS used in chip production. EE Times, 4 Apr 2022 (80 % of semiconductor coolant output,
+    attributed to Business Korea).
+  url: https://www.eetimes.com/3m-cuts-output-of-hazardous-material-used-in-chip-production/
   status: read

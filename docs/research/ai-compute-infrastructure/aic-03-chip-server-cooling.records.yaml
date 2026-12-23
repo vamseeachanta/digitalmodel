@@ -296,11 +296,11 @@ records:
 - id: R33
   level: L1
   item: UQD04
-  metric: rated flow at 5 m/s
+  metric: flow at 5 m/s
   value: 9.4
   unit: L/min
   source: S23
-  basis: vendor flow at 5 m/s, not rated flow
+  basis: vendor reference flow at 5 m/s, stated as not the maximum allowable flow; not the rated flow (R56)
   status: read
 - id: R34
   level: L1
@@ -336,7 +336,7 @@ records:
   value: 2
   unit: C
   source: S4
-  basis: earlier W1 to W4 classes [S4][S5]; carried to renamed classes is assumed
+  basis: ASHRAE 5th ed. reference card [S61], minimum for all classes; earlier W1 to W4 [S4][S5]
   status: read
 - id: R38
   level: L1
@@ -499,4 +499,31 @@ records:
   unit: L/min
   source: S27
   basis: vendor claim, Shell S3X at 40 C, fluid to Tcase
+  status: read
+- id: R56
+  level: L1
+  item: UQD04 (Danfoss)
+  metric: rated flow
+  value: 6.4
+  unit: L/min
+  source: S23
+  basis: vendor, rated per OCP definition; OCP size 04 rated flow is 6.44 (R49)
+  status: read
+- id: R57
+  level: L1
+  item: GB300 NVL72 rack, 45 C supply, 177 L/min
+  metric: coolant rise, conditional, at 135 kW TDP
+  value: 10.3
+  unit: K
+  source: S62
+  basis: 'computed, conditional: 0.9 x 135 = 121.5 kW to liquid assumed for the 45 C row; PG25 rho cp 4,017 [S39]'
+  status: read
+- id: R58
+  level: L1
+  item: GB300 NVL72 rack, 45 C supply, 177 L/min
+  metric: coolant rise, conditional, at 155 kW peak
+  value: 11.8
+  unit: K
+  source: S62
+  basis: 'computed, conditional: 0.9 x 155 = 139.5 kW to liquid assumed for the 45 C row; PG25 rho cp 4,017 [S39]'
   status: read
