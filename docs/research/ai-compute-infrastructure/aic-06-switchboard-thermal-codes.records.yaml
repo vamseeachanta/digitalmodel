@@ -25,10 +25,17 @@ provisions:
     Power-loss method for a single-compartment assembly. Applicable only when power-loss data come from the component
     makers, there is an approximately even distribution of power losses, air circulation is not significantly impeded,
     conductors above 200 A and adjacent structural parts are arranged so that eddy-current and hysteresis losses are
-    minimised, Inc is not above 80 % of In, and every conductor is at least the larger of the cross-section selected
+    minimised, Inc is not above 80 % of In (or Ith where available), and every conductor is at least the larger of the cross-section selected
     for 125 % of the circuit current and any larger cross-section the device manufacturer specifies (P05; W1 7.2
     point 3). The conductor size is checked before the loss comparison, and the conductor losses are those of the
-    cross-section fitted. If any condition fails, the method does not apply, whatever the loss margin.
+    cross-section fitted. If any condition fails, the method does not apply, whatever the loss margin. The enclosure
+    capacity is chosen before the watts are compared (W2 6.9.4.1.1 (a) and (b), pp. 23-25). Simple assessment, only
+    when every device is suitable for 55 degC surrounding air: capacity at a top air rise not exceeding 20 K. Detailed
+    assessment otherwise: the lowest permissible surrounding air temperature TLM across the devices, KM1 = TLM minus
+    35 degC, and the highest published enclosure rise not above KM1; conductors sized for 35 degC + KM. In both,
+    insulating materials, busbar supports included, are checked at their expected maximum temperatures. Example
+    (hypothetical): devices at 55 and 51 degC, enclosure 100 W at 20 K and 75 W at 15 K, 90 W total; 51 - 35 = 16 K,
+    so 15 K applies and 75 - 90 = -15 W fails, where the 55 degC device alone would wrongly give +10 W.
   value: rated current InA not above 630 A, f not above 60 Hz
   level: L3
   sources: [W1, W2, W3, W5]
@@ -103,8 +110,12 @@ provisions:
     including main and distribution busbars, measured in the reference temperature-rise test; circuits of the same
     general type as those in the reference design (e.g. air circuit-breakers in both). The air temperature rise of
     each section of both designs is then calculated by IEC TR 60890, with measured losses for circuits above 1600 A,
-    measured busbar losses adjusted to the variant's rated current, declared losses for other devices, and Annex H
-    and K conductor and cable losses for circuits not above 1600 A only, so no conductor is counted twice. The
+    measured busbar losses adjusted to the variant's rated current, declared losses for other devices with a rating
+    not less than 1600 A (item iii, as printed in W2 p. 26), and Annex H and K conductor and cable losses for circuits
+    not above 1600 A only (item iv), so no conductor is counted twice. As printed, W2 gives no basis for the losses
+    of devices rated below 1600 A (possibly an editorial error; no correction found, IEC clause not read). Those
+    losses are kept at the makers' declared values (W1 7.2 point 3), but that basis is assumed and that part of the
+    verification stays open; e.g. a 1250 A feeder's 40 W stays in the sum. The
     variant is verified only if the calculated air temperature at the mounting height of every device exceeds
     neither the calculated air temperature at the corresponding height of the reference design nor the permissible
     ambient air temperature declared by the device manufacturer (W2 6.9.4.1.3, pp. 25-26). Calculation alone stays limited to 1600 A (P03).
@@ -307,10 +318,13 @@ provisions:
 - id: P30
   standard: UL 1558 with IEEE C37.20.1 and ANSI C37.51
   clause: scope
-  provision: LV power circuit breaker switchgear uses only UL 1066 power circuit breakers, draw-out, compartmentalised.
-  value: UL 1066 breakers only
+  provision: >-
+    LV power circuit breaker switchgear uses only UL 1066 power circuit breakers (W17). The breaker standard does not
+    fix the mounting: stationary or draw-out breakers in individual compartments (W50 p. 8; W51 scope). Draw-out
+    mounting is the common design (W17).
+  value: UL 1066 breakers only; stationary or draw-out mounting
   level: L4
-  sources: [W17, W16]
+  sources: [W17, W16, W50, W51]
   confirmation: confirmed
 - id: P31
   standard: IEEE 1584-2018
@@ -416,7 +430,7 @@ ampacity_records:
   level: L3
 - id: A07
   item: Aluminium 6101-T61 integral-web channel 6 x 6 x 0.375 in (8.6 in2), same basis
-  values: AC 4760 A; Rac/Rdc 1.11; 553 A/in2 (computed); +30 % for 50 K rise
+  values: AC 4760 A; Rac/Rdc 1.110; 553 A/in2 (computed); +30 % for 50 K rise
   sources: [W25]
   level: L3
 - id: A08

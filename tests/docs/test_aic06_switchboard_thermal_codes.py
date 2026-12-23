@@ -9,6 +9,9 @@ the single-lamination derivation (W2 6.9.5), the calculation-route
 prerequisites (ABB W1 7.2) and the P12, P17 and P36 attributions. Round 4:
 the device maker's conductor size in P05 (W1 7.2 point 3, printed p. 21),
 NaN and NumPy inputs to the helpers, and the P08 loss scopes (W2 p. 26).
+Round 5: the enclosure capacity set by the lowest device air temperature
+(W2 6.9.4.1.1), P08 item iii as printed, P30 breaker mounting and the W25
+Rac/Rdc range.
 """
 
 import math
@@ -58,9 +61,9 @@ def terminal_ceiling(ambient_c, component_limit_k=None, product_standard_k=None)
     if ambient_c < 35.0:
         raise ValueError('below 35 degC the adjustment needs agreement (P18)')
     if component_limit_k is not None:
-        rise = min(component_limit_k, 70.0)
+        rise = min(_finite(component_limit_k, 'component_limit_k'), 70.0)
     elif product_standard_k is not None:
-        rise = min(product_standard_k, 70.0)
+        rise = min(_finite(product_standard_k, 'product_standard_k'), 70.0)
     else:
         rise = 70.0
     rise -= ambient_c - 35.0
@@ -146,9 +149,10 @@ def test_p18_terminal_ceiling_above_35c():
 def p08_combined_route_verified(position_verified, same_type, variant_air_c,
                                 reference_air_c, device_permissible_c):
     """BEAMA W2 6.9.4.1.3 conditions (c) and (e) and the two air checks."""
-    return (position_verified and same_type
-            and variant_air_c <= reference_air_c
-            and variant_air_c <= device_permissible_c)
+    variant = _finite(variant_air_c, 'variant_air_c')
+    return bool(position_verified and same_type
+                and variant <= _finite(reference_air_c, 'reference_air_c')
+                and variant <= _finite(device_permissible_c, 'device_permissible_c'))
 
 
 def test_round3_point1_p08_position_type_and_two_air_checks():
@@ -299,9 +303,14 @@ def test_round4_unusual_inputs():
             power_loss_method_verified(True, 500, 630, 500, 400, 500, bad, 100)
         with pytest.raises(ValueError):
             terminal_ceiling(bad)
-    # NaN air temperatures never pass the P08 checks.
-    assert not p08_combined_route_verified(True, True, float('nan'), 50.0, 55.0)
-    assert not p08_combined_route_verified(True, True, 50.0, float('nan'), 55.0)
+    # NaN or infinite air temperatures are rejected by the P08 checks.
+    for args in ((float('nan'), 50.0, 55.0), (50.0, float('nan'), 55.0),
+                 (-float('inf'), 50.0, 55.0), (50.0, 50.0, float('inf'))):
+        with pytest.raises(ValueError):
+            p08_combined_route_verified(True, True, *args)
+    with pytest.raises(ValueError):
+        terminal_ceiling(35.0, float('inf'))
+    assert p08_combined_route_verified(True, True, np.int32(50), np.int32(50), np.int32(55))
 
 
 def test_round4_notes_p08_loss_scopes_and_p14_wording():
@@ -316,3 +325,80 @@ def test_round4_notes_p08_loss_scopes_and_p14_wording():
 def test_round3_notes_dc_ripple_carried_through():
     last = [l for l in MD.splitlines() if '800 VDC distribution' in l][-1]
     assert 'ripple' in last
+
+
+def enclosure_capacity_w(device_air_c, published_w_by_rise_k):
+    """BEAMA W2 6.9.4.1.1 (a) and (b): the enclosure capacity to compare with.
+
+    Simple assessment when every device is suitable for 55 degC: the capacity
+    at a rise not exceeding 20 K. Otherwise KM1 = lowest device temperature
+    minus 35 degC, and the highest published rise not above KM1. Returns None
+    when no published rise qualifies (the method cannot verify the design).
+    """
+    temps = [_finite(v, 'device_air_c') for v in device_air_c]
+    if not temps:
+        raise ValueError('device_air_c is empty')
+    km1 = min(min(temps), 55.0) - 35.0
+    points = {_finite(k, 'rise_k'): _finite(w, 'capacity_w')
+              for k, w in published_w_by_rise_k.items()}
+    usable = [k for k in points if k <= km1]
+    return points[max(usable)] if usable else None
+
+
+def test_round5_point1_enclosure_capacity_from_lowest_device_temperature():
+    points = {20: 100.0, 15: 75.0}
+    # All devices 55 degC: 55 - 35 = 20 K, 100 - 90 = +10 W.
+    assert enclosure_capacity_w([55, 55], points) == 100.0
+    assert enclosure_capacity_w([55, 55], points) - 90 == 10
+    # Mixed 55 and 51 degC: 51 - 35 = 16 K, so 15 K applies; 75 - 90 = -15 W.
+    assert 51 - 35 == 16
+    cap = enclosure_capacity_w([55, 51], points)
+    assert cap == 75.0 and cap - 90 == -15
+    assert not power_loss_method_verified(True, 500, 630, 500, 400, 500, 90, cap)
+    # Devices above 55 degC give no credit beyond the 20 K simple point.
+    assert enclosure_capacity_w([70], {20: 100.0, 30: 140.0}) == 100.0
+    # Equality: a 50 degC device allows exactly 15 K.
+    assert enclosure_capacity_w([50, 55], points) == 75.0
+    # No published rise low enough: cannot verify.
+    assert enclosure_capacity_w([45], points) is None
+    np = pytest.importorskip('numpy')
+    assert enclosure_capacity_w(np.array([55, 51], dtype=np.int32),
+                                {np.int32(20): np.int32(100), np.int32(15): np.int32(75)}) == 75.0
+    for bad in ([55, float('nan')], [55, np.float64('nan')], []):
+        with pytest.raises(ValueError):
+            enclosure_capacity_w(bad, points)
+    with pytest.raises(ValueError):
+        enclosure_capacity_w([55], {float('nan'): 100.0})
+    line = next(l for l in MD.splitlines() if '**Power-loss method (10.10.4.2).**' in l)
+    assert 'before comparing watts' in line
+    block = MD.split('**Power-loss method (10.10.4.2).**')[1].split('- **IEC TR 60890 (10.10.4.3).**')[0]
+    for phrase in ('every device is suitable', 'lowest permissible surrounding air temperature',
+                   'busbar supports', '75 − 90 = −15 W', '51 − 35 = 16 K'):
+        assert phrase in block, phrase
+    p02 = _text(_record('P02'))
+    assert 'lowest permissible surrounding air temperature' in p02 and 'busbar supports' in p02
+    assert '20 K top-of-enclosure rise [W2]' not in MD
+
+
+def test_round5_point2_p08_item_iii_as_printed():
+    assert 1600 - 1250 == 350
+    p08 = _text(_record('P08'))
+    for text in (MD, p08):
+        assert 'not less than 1600 A' in text
+        assert 'editorial error' in text
+        assert 'open' in text and '40 W' in text
+    assert "declared losses for other devices; and" not in MD
+
+
+def test_round5_point3_p30_breaker_mounting():
+    p30 = _record('P30')
+    assert 'stationary' in _text(p30) and 'W50' in p30['sources'] and 'W51' in p30['sources']
+    assert 'draw-out UL 1066 power breakers only' not in MD
+    line = next(l for l in MD.splitlines() if 'UL 1066 power circuit breakers only' in l)
+    assert 'stationary or draw-out' in line and 'common' in line
+
+
+def test_round5_point4_w25_rac_rdc_range():
+    line = next(l for l in MD.splitlines() if '**Skin and proximity factors.**' in l)
+    assert '1.020' in line and '1.420' in line and 'from 1.035' not in line
+    assert '1.035' in _text(_record('A06')) and '1.110' in _text(_record('A07'))

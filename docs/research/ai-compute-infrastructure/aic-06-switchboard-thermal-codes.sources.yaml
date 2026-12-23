@@ -233,3 +233,14 @@ sources:
     1, 2 and 3 per the PR 5866 reviewer).
   url: https://www.eaton.com/content/dam/eaton/services/eess/eess-documents/eaton-nfpa-70b-white-paper-wp027024Xen.pdf
   status: located_not_read
+- id: W50
+  citation: 'Schneider Electric, LV Motor Control Center in Mining Applications: IEC vs ANSI/NEMA, Mining Power Systems
+    White Paper No. 04 (S. Chetty, C. Collombet, J. Zelada), IEEE C37.20.1 section, PDF p. 8: switchgear to C37.20.1 and
+    UL 1558 "can contain either stationary or draw-out" UL 1066 power circuit breakers in individual compartments.'
+  url: https://download.se.com/files?p_Doc_Ref=LVMCCMiningPowerSystemWP04&p_File_Name=998-21607558_WP04_LV_MCC_in_Mining_Power_Systems+-Final+Oct+7.pdf&p_enDocType=White+Paper
+  status: read
+- id: W51
+  citation: IEEE C37.20.1-2026 standard page, scope (switchgear containing "either stationary-mounted or drawout-mounted"
+    power circuit breakers). IEEE Standards Association.
+  url: https://standards.ieee.org/ieee/C37.20.1/10499/
+  status: read
