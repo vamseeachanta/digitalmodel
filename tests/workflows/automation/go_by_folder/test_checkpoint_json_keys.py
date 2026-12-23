@@ -24,7 +24,7 @@ def _write_with_checksum(manager, name, text):
 
 def _duplicate_config_json(manager):
     """Checkpoint text whose config repeats the name "1" (lossy on load)."""
-    data = manager.state.to_dict()
+    data = {"checkpoint_format": 2, **manager.state.to_dict()}
     data["config"] = "@CONFIG@"
     body = json.dumps(data, indent=2)
     body = body.replace('"@CONFIG@"', '{"1": "first", "1": "second"}')

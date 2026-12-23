@@ -3,6 +3,7 @@ Checkpoint and recovery module for Create Go-By Folder Tool
 """
 
 import json
+import os
 import shutil
 from pathlib import Path
 from typing import Dict, Any, Optional, List
@@ -53,14 +54,27 @@ _JSON_SCALARS = (str, int, float, bool, type(None))
 # JSON writes each surrogate as its own \u escape, and the reader joins a
 # high/low pair into one character: "\ud83d\ude00" (2 characters) reads
 # back as "\U0001f600" (1 character), and two such keys can collide.
+# A lone surrogate does read back in Python, but it is not valid UTF-8
+# and other JSON readers may reject it, so all surrogates are refused.
 _SURROGATE = re.compile("[\\ud800-\\udfff]")
+
+# Every checkpoint and backup this version writes carries this marker.
+# Earlier versions wrote JSON with default=str, so {"exclude": set()} and
+# {"exclude": "set()"} gave the same text; such files are not resumed.
+_FORMAT_KEY = "checkpoint_format"
+CHECKPOINT_FORMAT = 2
+
+
+class LegacyCheckpointError(CheckpointDataError):
+    """Checkpoint JSON without the current format marker."""
 
 
 def _check_str(text: str, where: str) -> None:
     if _SURROGATE.search(text):
         raise CheckpointDataError(
-            f"{where} holds a surrogate code point in {text!r}; JSON would "
-            "not read it back unchanged"
+            f"{where} holds a surrogate code point in {text!r}; a surrogate "
+            "pair would read back as one character, and surrogates are not "
+            "valid UTF-8"
         )
 
 
@@ -110,7 +124,15 @@ def _reject_duplicate_names(pairs: List[tuple]) -> Dict:
 
 def _load_checkpoint_json(path: Path) -> Dict:
     with open(path, 'r', encoding='utf-8') as f:
-        return json.load(f, object_pairs_hook=_reject_duplicate_names)
+        data = json.load(f, object_pairs_hook=_reject_duplicate_names)
+    marker = data.pop(_FORMAT_KEY, None) if type(data) is dict else None
+    if type(marker) is not int or marker != CHECKPOINT_FORMAT:
+        raise LegacyCheckpointError(
+            f"{path.name} was written by an earlier version (format "
+            f"{marker!r}, need {CHECKPOINT_FORMAT}); its values may have been "
+            "changed by default=str, so it is not resumed: start a fresh run"
+        )
+    return data
 
 
 class CheckpointManager:
@@ -182,18 +204,31 @@ class CheckpointManager:
                      for f in fields(self.state)}
             _check_json_value(state)
 
-            # Backup existing checkpoint if enabled
-            if self.enable_backup:
-                self._create_backup()
-            
-            # Save JSON checkpoint
+            # Encode in full before any file is touched: an int over the
+            # int-to-str digit limit or a NaN fails here, not half-written.
+            text = json.dumps({_FORMAT_KEY: CHECKPOINT_FORMAT, **state},
+                              indent=2, allow_nan=False)
+            data = text.encode('utf-8')
+
+            # Write a temporary file, then rotate the backup and replace
+            # the primary, so a failure leaves the last good generation.
             checkpoint_file = self.checkpoint_dir / self.CHECKPOINT_FILE
-            with open(checkpoint_file, 'w', encoding='utf-8') as f:
-                json.dump(state, f, indent=2)
-            
+            tmp_file = self.checkpoint_dir / (self.CHECKPOINT_FILE + '.tmp')
+            try:
+                with open(tmp_file, 'wb') as f:
+                    f.write(data)
+                    f.flush()
+                    os.fsync(f.fileno())
+                if self.enable_backup:
+                    self._create_backup()
+                os.replace(tmp_file, checkpoint_file)
+            finally:
+                if tmp_file.exists():
+                    tmp_file.unlink()
+
             # Create checksum for verification
-            self._create_checksum()
-            
+            self._create_checksum(data)
+
             self._last_save_count = len(self.state.processed_files)
             
             logger.debug(f"Checkpoint saved: {len(self.state.processed_files)} files processed")
@@ -417,12 +452,16 @@ class CheckpointManager:
             return False
     
     def _create_backup(self) -> None:
-        """Create backup of current checkpoint."""
+        """Copy the current checkpoint to the backup if it passes its checksum.
+
+        A primary that fails its checksum is not copied, so it cannot
+        overwrite the last readable backup.
+        """
         try:
             checkpoint_file = self.checkpoint_dir / self.CHECKPOINT_FILE
             backup_file = self.checkpoint_dir / self.BACKUP_FILE
-            
-            if checkpoint_file.exists():
+
+            if checkpoint_file.exists() and self._verify_checksum():
                 shutil.copy2(checkpoint_file, backup_file)
 
         except Exception as e:
@@ -458,20 +497,11 @@ class CheckpointManager:
                     "the checkpoint is loaded from JSON only"
                 )
 
-    def _create_checksum(self) -> None:
-        """Create checksum for checkpoint verification."""
+    def _create_checksum(self, data: bytes) -> None:
+        """Write the checksum of the checkpoint bytes just saved."""
         try:
-            checkpoint_file = self.checkpoint_dir / self.CHECKPOINT_FILE
             checksum_file = self.checkpoint_dir / 'checkpoint.sha256'
-            
-            if checkpoint_file.exists():
-                hasher = hashlib.sha256()
-                with open(checkpoint_file, 'rb') as f:
-                    hasher.update(f.read())
-                
-                checksum = hasher.hexdigest()
-                checksum_file.write_text(checksum)
-                
+            checksum_file.write_text(hashlib.sha256(data).hexdigest())
         except Exception as e:
             logger.warning(f"Failed to create checksum: {e}")
     
