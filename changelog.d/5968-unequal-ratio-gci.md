@@ -1,0 +1,1 @@
+- Three-grid GCI copies no longer replace two refinement ratios by one mean ratio: `grid_uncertainty` and the sloshing convergence script solve Celik et al. (2008) Eq. (3) through the new `digitalmodel.verification.observed_order`, and `runs/common/study.py` refuses ratios that differ by more than 1 % (#5968).

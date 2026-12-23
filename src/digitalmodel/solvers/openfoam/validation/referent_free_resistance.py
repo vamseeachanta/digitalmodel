@@ -54,6 +54,7 @@ from digitalmodel.solvers.openfoam.validation.ship_resistance import (
     read_force_rows,
     resistance_coefficient,
 )
+from digitalmodel.verification import GridConvergenceError, observed_order
 
 # --------------------------------------------------------------------------- #
 #  The averaging window - a STATED parameter with a DERIVED minimum
@@ -509,7 +510,7 @@ def grid_uncertainty(levels: Sequence[GridLevel]) -> Dict[str, Any]:
     r = math.sqrt(r21 * r32)
     base["refinement_ratio"] = r
     base["refinement_ratio_adequate"] = min(r21, r32) >= MIN_REFINEMENT_RATIO
-    base["constant_refinement_ratio"] = abs(r21 - r32) <= 0.02 * r
+    base["constant_refinement_ratio"] = bool(abs(r21 - r32) <= 0.02 * r)
 
     if eps32 == 0.0:
         base["classification"] = "degenerate"
@@ -557,8 +558,14 @@ def grid_uncertainty(levels: Sequence[GridLevel]) -> Dict[str, Any]:
         )
         return base
 
-    p = math.log(abs(eps32 / eps21)) / math.log(r)
-    denom = r**p - 1.0
+    # Celik et al. (2008) Eq. (3): r21 and r32 enter separately (#5968).
+    try:
+        p = observed_order(eps32 / eps21, r21, r32)
+    except GridConvergenceError as exc:
+        base["classification"] = "degenerate"
+        base["note"] = f"no positive observed order for these levels: {exc}"
+        return base
+    denom = r21**p - 1.0
     if denom <= 0:
         base["classification"] = "degenerate"
         base["note"] = "r^p - 1 is non-positive; no Richardson estimate exists."

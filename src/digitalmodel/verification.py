@@ -148,6 +148,30 @@ def _gci_pct(relative_change: float, r: float, p: float, fs: float) -> float:
     return 100 * (fs * relative_change / (r**p - 1.0))
 
 
+def observed_order(ratio: float, r21: float, r32: float, max_iter: int = 100) -> float:
+    """Observed order of a monotone triplet, Celik et al. (2008) Eq. (3).
+
+    ``ratio`` is e32/e21 = (f3 - f2)/(f2 - f1), finest first; ``r21`` and
+    ``r32`` are the two refinement ratios, solved separately rather than
+    replaced by one mean ratio. Raises GridConvergenceError when no
+    positive, finite order exists.
+    """
+    ratio, r21, r32 = float(ratio), float(r21), float(r32)
+    if not all(math.isfinite(x) for x in (ratio, r21, r32)) or min(r21, r32) <= 1:
+        raise GridConvergenceError(
+            f"need finite ratios and refinement ratios > 1, got {ratio}, {r21}, {r32}"
+        )
+    if ratio <= 0:
+        raise GridConvergenceError(f"triplet is not monotone: e32/e21 = {ratio}")
+    if math.isclose(r21, r32, rel_tol=1e-9):
+        p = math.log(ratio) / math.log(r21)
+    else:
+        p = _unequal_order(ratio, r21, r32, max_iter)
+    if not math.isfinite(p) or p <= 0:
+        raise GridConvergenceError(f"observed order is not positive/finite: p={p}")
+    return p
+
+
 def _unequal_order(ratio: float, r21: float, r32: float, max_iter: int) -> float:
     # For f = a + b h**p, (f3-f2)/(f2-f1) increases from log(r32)/log(r21)
     # to infinity. Bisection also works when fixed-point iteration diverges.

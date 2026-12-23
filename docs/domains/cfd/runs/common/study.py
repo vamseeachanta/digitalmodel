@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import math
 
+RATIO_TOL = 0.01
+
 
 def uncertainty(h, f, p_theory=2.0, fs=1.25):
     """``h`` and ``f`` ordered coarse, medium, fine, with one refinement ratio.
@@ -17,8 +19,19 @@ def uncertainty(h, f, p_theory=2.0, fs=1.25):
     uncertainty is claimed ("undefined"). When the observed
     order exceeds the scheme's order, the order used for the GCI is capped at
     ``p_theory`` so that the uncertainty is not understated.
+
+    Raises ``ValueError`` when the two ratios differ by more than
+    ``RATIO_TOL`` (relative): a single ratio would give the wrong order and
+    GCI (#5968). Use ``digitalmodel.verification.grid_convergence`` for
+    unequal ratios.
     """
     f3, f2, f1 = (float(x) for x in f)
+    r_coarse, r_fine = float(h[0]) / float(h[1]), float(h[1]) / float(h[2])
+    if not abs(r_coarse - r_fine) <= RATIO_TOL * r_fine:
+        raise ValueError(
+            f"refinement ratios differ: coarse/medium {r_coarse:.4f}, medium/fine "
+            f"{r_fine:.4f}; use digitalmodel.verification.grid_convergence"
+        )
     r = math.sqrt(h[0] / h[2])
     e21, e32 = f2 - f1, f3 - f2
     scale = abs(f1)
