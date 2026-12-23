@@ -785,3 +785,69 @@ def test_reduce_withholds_the_comparison_when_a_run_had_another_supply(tmp_path,
     with pytest.raises(RuntimeError, match="table1-coarse: supply boundary: differs from the configured"):
         dc.reduce(root, CFG)
     assert {n: (doc / n).read_bytes() for n in BENCH_FILES} == saved
+
+
+# ---- PR #6152 round 2: only the active (uncommented) supply counts, as OpenFOAM reads it ----
+def _raw_outlet_case(tmp_path, monkeypatch, body):
+    """A _supply_case whose 0/T inrowOutlet entry is the raw text ``body`` (comments kept verbatim)."""
+    case = _supply_case(tmp_path, monkeypatch, {"type": "fixedValue"})
+    path = case / "0/T"
+    text = path.read_text(encoding="utf-8")
+    head, tail = text.split('"inrowOutlet"', 1)
+    path.write_text(head + body + tail.split("}", 1)[1], encoding="utf-8")
+    return case
+
+
+def _cfg_supply(k):
+    cfg = json.loads(json.dumps(CFG))
+    cfg["cooler"]["supply_k"] = k
+    return cfg
+
+
+COMMENTED_291_ACTIVE_294 = '''"inrowOutlet"
+    {
+        type fixedValue;
+        /*
+        value uniform 291;
+        */
+        value uniform 294;
+    }'''
+
+
+@pytest.mark.parametrize("body, why", [
+    (COMMENTED_291_ACTIVE_294, "differs from the configured supply: 0/T 294.0 K"),       # the second reader's repro
+    ('"inrowOutlet"\n{\n type fixedValue;\n // value uniform 291;\n value uniform 294;\n}',
+     "differs from the configured supply: 0/T 294.0 K"),
+    ('"inrowOutlet"\n{\n type fixedValue;\n value uniform 291; /* 294 */ value uniform 294;\n}',
+     "2 active values"),                                                                   # two values on one line
+    ('"inrowOutlet"\n{\n type fixedValue;\n value uniform 291;\n value uniform 294;\n}', "2 active values"),
+    ('"inrowOutlet"\n{\n type fixedValue;\n value uniform 291;\n /* never closed\n}', "unclosed /\\* comment"),
+    ('/* "inrowOutlet"\n{\n type fixedValue;\n value uniform 291;\n} */', "no inrowOutlet entry"),
+    ('"inrowOutlet"\n{\n type fixedValue;\n type zeroGradient;\n value uniform 291;\n}', "not fixedValue"),
+    ('"inrowOutlet"\n{\n // type fixedValue;\n type zeroGradient;\n value uniform 291;\n}', "not fixedValue"),
+    ('"inrowOutlet"\n{\n type fixedValue; value nonuniform List<scalar> 1(291);\n}', "no uniform value"),
+    ('"inrowOutlet"\n{\n type fixedValue; value uniform 291 K;\n}', "no uniform value"),
+    ('"inrowOutlet"\n{\n type fixedValue;\n value uniform 291;\n}\n"inrowOutlet"\n{\n type fixedValue;\n'
+     ' value uniform 294;\n}', "2 active inrowOutlet entries"),
+])
+def test_run_record_reads_only_the_active_supply(tmp_path, monkeypatch, body, why):
+    case = _raw_outlet_case(tmp_path, monkeypatch, body)
+    with pytest.raises(ValueError, match=f"table1-fine: supply boundary: {why}"):
+        dc.run_record(case, _cfg_supply(291.0))
+
+
+@pytest.mark.parametrize("body", [
+    '"inrowOutlet"\n{\n type fixedValue;\n /*\n value uniform 294;\n */\n value uniform 291;\n}',
+    '"inrowOutlet"\n{\n type fixedValue; // set by setup\n // value uniform 294;\n value uniform 291; // K\n}',
+])
+def test_a_commented_alternative_does_not_hide_the_active_supply(tmp_path, monkeypatch, body):
+    rec = dc.run_record(_raw_outlet_case(tmp_path, monkeypatch, body), _cfg_supply(np.int32(291)))
+    assert rec["supply_c"] == pytest.approx(291.0 - 273.15, rel=1e-12, abs=0)            # 17.85 C
+    assert rec["cooler_heat_w"] == pytest.approx(4500.0, rel=1e-12, abs=0)            # 0.5 * 1000 * (300 - 291)
+
+
+def test_the_duty_uses_the_recorded_supply_not_the_configured_one(tmp_path, monkeypatch):
+    """0/T 291.0000005 K within the 1e-6 K text tolerance of a configured 291 K: the recorded value is used."""
+    rec = dc.run_record(_supply_case(tmp_path, monkeypatch, _fixed("291.0000005")), _cfg_supply(291.0))
+    assert rec["supply_c"] == pytest.approx(17.8500005, rel=1e-12, abs=0)
+    assert rec["cooler_heat_w"] == pytest.approx(4499.99975, rel=1e-12, abs=0)       # 0.5 * 1000 * 8.9999995
