@@ -1,0 +1,94 @@
+"""Adapt generated line tables to the shared AQG r0 G0.6 geometry screen.
+
+Orcina's Line data, Structure and User specified starting shape:
+https://www.orcina.com/webhelp/OrcaFlex/Content/html/Linedata,Structure.htm
+https://www.orcina.com/webhelp/OrcaFlex/Content/html/Linedata,Userspecifiedstartingshape.htm
+"""
+
+from __future__ import annotations
+
+import math
+
+from ..starting_shape_validation import _finite, _table, validate_starting_shapes
+
+_XYZ = ("StartingShapeX", "StartingShapeY", "StartingShapeZ")
+_CONNECTIONS = ("Connection", "ConnectionX", "ConnectionY", "ConnectionZ")
+
+
+def _connections(line: dict) -> list[list]:
+    rows = _table(line, _CONNECTIONS)
+    if rows is None:
+        rows = [
+            {"Connection": line.get(end + "Connection"),
+             **{"Connection" + axis: line.get(end + axis) for axis in "XYZ"},
+             "ConnectionzRelativeTo": line.get(end + "zRelativeTo")}
+            for end in ("EndA", "EndB")
+        ]
+    if len(rows) != 2:
+        raise ValueError("expected two connection rows")
+    targets = []
+    for row in rows:
+        if (row["Connection"] not in ("Fixed", "Free")
+                or row.get("ConnectionzRelativeTo") not in (None, "~")):
+            raise ValueError("global connection position not established")
+        # Compare against the declared XYZ position even for an initially
+        # free end. This target exists only in the offline distance check.
+        targets.append(["Fixed", *(row[key] for key in _CONNECTIONS[1:])])
+    return targets
+
+
+def _segment_count(section: dict) -> int:
+    target = section.get("TargetSegmentLength")
+    if target not in (None, "~"):
+        if not _finite(target) or target <= 0:
+            raise ValueError("TargetSegmentLength must be positive and finite")
+        # Orcina Structure: the target takes precedence over any inactive count.
+        return max(1, math.floor(section["Length"] / target + 0.5))
+    count = section.get("NumberOfSegments")
+    if type(count) is not int or count < 1:
+        raise ValueError("expected a positive integer NumberOfSegments")
+    return count
+
+
+def check_starting_shape(line: dict) -> None:
+    """Check SI geometry only. XYZ positions cannot certify diameter provenance."""
+    points = _table(line, _XYZ)
+    if points is None:
+        raise ValueError("missing user-specified starting shape table")
+    if not points or any(not _finite(row[key]) for row in points for key in _XYZ):
+        raise ValueError("expected finite starting shape XYZ coordinates")
+    sections = _table(line, ("LineType", "Length"))
+    if not sections:
+        raise ValueError("missing section table")
+    count = line.get("NumberOfSections", len(sections))
+    if type(count) is not int or count != len(sections):
+        raise ValueError("section count mismatch")
+    if line.get("LengthAndEndOrientations", "Explicit") != "Explicit":
+        raise ValueError("explicit section lengths required")
+    if any(not _finite(row["Length"]) or row["Length"] <= 0 for row in sections):
+        raise ValueError("expected positive finite section lengths")
+    counts = [_segment_count(row) for row in sections]
+    if sum(counts) + 1 != len(points):
+        raise ValueError("starting shape nodes disagree with section segmentation")
+
+    # Each generated segment is a single comparison interval. This also
+    # catches compensating size errors within one section. Bound allocation
+    # by the actual node count before expanding the section table.
+    intervals = [
+        [row["LineType"], row["Length"] / n, 1]
+        for row, n in zip(sections, counts) for _ in range(n)
+    ]
+    probe = {
+        "StaticsStep1": "User specified",
+        ", ".join(_XYZ): [[row[key] for key in _XYZ] for row in points],
+        ", ".join(_CONNECTIONS): _connections(line),
+        "LineType, Length, NumberOfSegments": intervals,
+    }
+    model = {"General": {"UnitsSystem": "SI"}, "Lines": [probe]}
+    labels = {"sections": "segment size", "arc_length": "arc length",
+              "end_a": "EndA endpoint", "end_b": "EndB endpoint"}
+    for finding in validate_starting_shapes(model):
+        if finding.check == "dimensions" or finding.status == "PASS":
+            continue
+        label = labels.get(finding.check, finding.check)
+        raise ValueError(f"{label} {finding.status}: {finding.message}")
