@@ -73,6 +73,19 @@ def spread_table(rows, governing=GOVERNING):
                        CAUSES[r["code"]]] for r in rows if r["group"] == "mooring"], {1, 2})
 
 
+def sources_table(rows):
+    """Basis, locator, document and edition: three text columns that wrap, so a row reads as one line of evidence."""
+    reg = load_register()
+    by_cite = {}
+    for key in reg.keys():
+        by_cite.setdefault(reg[key].source.cite(), reg[key].source)
+    out = []
+    for r in rows:
+        src = by_cite[r["source"]]
+        out.append([r["code"], src.locator, f"{src.document} ({src.edition})"])
+    return _aligned(["Basis", "Locator", "Document and edition"], out, set())
+
+
 def figures(rows, seeds):
     """Every figure of the page, by file name."""
     speed, trace = averaging_trace()
@@ -148,7 +161,7 @@ def generated_parts(rows, seeds, methods):
         "spread": spread_table(rows),
         "mooring": force_table(rows),
         "spectrum": _markdown(["Metric", "Mean across seeds", "Sample SD", "Minimum", "Maximum"], stats),
-        "sources": _markdown(["Basis", "Edition and locator"], [[r["code"], r["source"]] for r in rows]),
+        "sources": sources_table(rows),
         "methods-mooring": method_table(methods, ("mooring", "speed", "steady")),
         "methods-dynamic": method_table(methods, ("conversion", "spectrum", "dynamic", "squalls")),
         "methods-evidence": evidence_table(methods),
@@ -170,7 +183,7 @@ def html_page(text, methods):
     block = provenance_block(provenance.require())
     number = re.search(r"Figure (\d+)\. How to choose", text)
     widgets = {"choose-code": choose_widget(int(number[1]) if number else 0), "wind-animation": animation_widget()}
-    return render_html(text, methods, DOCS, f'<div class="wide">{block}</div>', widgets, mooring_formulas.mathml())
+    return render_html(text, methods, DOCS, f'<div class="wide">{block}</div>', widgets, mooring_formulas.mathml(), stack=True)
 
 
 def write():

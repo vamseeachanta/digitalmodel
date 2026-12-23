@@ -51,6 +51,7 @@ FULL_MATRIX_PATHS = {
 }
 DOMAIN_PATHS: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("src/digitalmodel/process_piping/", ("asset-integrity",)),
+    ("src/digitalmodel/water_pipelines/", ("asset-integrity",)),
     (
         "src/digitalmodel/infrastructure/utils/pipe_friction.py",
         ("asset-integrity", "field-development"),

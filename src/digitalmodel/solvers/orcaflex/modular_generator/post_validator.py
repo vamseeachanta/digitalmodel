@@ -20,6 +20,7 @@ import yaml
 
 from digitalmodel.common import fast_yaml
 from .schema.generic import SECTION_REGISTRY, SINGLETON_SECTIONS
+from .starting_shape import check_starting_shape
 
 logger = logging.getLogger(__name__)
 
@@ -687,6 +688,7 @@ class PostGenerationValidator:
 
         defined_objects = self._build_object_registry(files)
 
+        warnings.extend(self._check_starting_shapes(files))
         warnings.extend(self._check_line_type_references(files, defined_objects))
         warnings.extend(self._check_vessel_references(files, defined_objects))
         warnings.extend(self._check_winch_references(files, defined_objects))
@@ -696,6 +698,34 @@ class PostGenerationValidator:
         warnings.extend(self._check_support_type_references(files, defined_objects))
 
         return warnings
+
+    @staticmethod
+    def _check_starting_shapes(files: dict[str, Any]) -> list[ValidationWarning]:
+        findings = []
+        units = [data["General"]["UnitsSystem"] for data in files.values()
+                 if isinstance(data.get("General"), dict) and "UnitsSystem" in data["General"]]
+        for filename, data in files.items():
+            lines = data.get("Lines", [])
+            if isinstance(lines, dict):
+                entries = lines.items()
+            elif isinstance(lines, list):
+                entries = ((line.get("Name", "<unknown>"), line) for line in lines
+                           if isinstance(line, dict))
+            else:
+                continue
+            for name, line in entries:
+                if not isinstance(line, dict) or line.get("StaticsStep1") != "User specified":
+                    continue
+                try:
+                    if not units or any(unit != "SI" for unit in units):
+                        raise ValueError("SI length units not established")
+                    check_starting_shape(line)
+                except (ValueError, OverflowError) as exc:
+                    findings.append(ValidationWarning(
+                        level="error", category="starting_shape", file=filename,
+                        object_name=str(name), message=f"Line '{name}': {exc}",
+                    ))
+        return findings
 
     def _check_support_type_references(
         self,

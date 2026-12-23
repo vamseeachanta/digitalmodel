@@ -26,7 +26,7 @@ dependency**:
 uv run python -m digitalmodel.hydrodynamics.diffraction.spec_author \
     examples/workflows/spec-authoring-llm/project_bundle.yml \
     --request "Give me first-pass motion RAOs for a transit screening study" \
-    --out-dir /tmp/authored_spec
+    --estimate-inertia --out-dir "$TMPDIR/authored_spec"
 ```
 
 Alternative backend — the Anthropic SDK (needs `anthropic` + `ANTHROPIC_API_KEY`):
@@ -35,7 +35,7 @@ Alternative backend — the Anthropic SDK (needs `anthropic` + `ANTHROPIC_API_KE
 export ANTHROPIC_API_KEY=...
 uv run --with anthropic python -m digitalmodel.hydrodynamics.diffraction.spec_author \
     examples/workflows/spec-authoring-llm/project_bundle.yml \
-    --request "..." --backend anthropic-sdk --out-dir /tmp/authored_spec
+    --request "..." --backend anthropic-sdk --estimate-inertia --out-dir "$TMPDIR/authored_spec"
 ```
 
 > **Mesh note:** the resolver requires a hull mesh to complete the spec. This
@@ -70,6 +70,8 @@ from digitalmodel.hydrodynamics.diffraction.spec_author import (
     ProjectBundle, author_spec,
 )
 bundle = ProjectBundle.from_yaml("project_bundle.yml")
-result = author_spec(bundle, "transit RAOs", author=my_author)
+result = author_spec(bundle, "transit RAOs", author=my_author, estimate_inertia=True)
 result.write("out/")
 ```
+
+The authored intent lacks mass properties. The explicit opt-in labels the inertia as an uncited estimate. Supply verified properties before analysis.

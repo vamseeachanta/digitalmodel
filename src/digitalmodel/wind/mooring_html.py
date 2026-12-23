@@ -68,10 +68,27 @@ def _inline(text: str) -> str:
     return "".join(out)
 
 
-def _table(lines: list[str], tips: dict[str, str], anchor: str = "") -> str:
+STACK_CSS = """
+table.stack td:first-child{white-space:normal}table.stack td{overflow-wrap:anywhere}
+@media (max-width:700px){table.stack,table.stack tbody,table.stack tr,table.stack td{display:block;width:auto}
+table.stack{min-width:0;border:0}table.stack thead{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+table.stack tr{border:1px solid var(--line);margin:0 0 10px}table.stack td{border:0;border-top:1px solid var(--soft)}
+table.stack td:first-child{font-weight:600;background:var(--soft);border-top:0}
+table.stack td:not(:first-child)::before{content:attr(data-label) ": ";font-weight:600}}
+"""
+
+
+def _table(lines: list[str], tips: dict[str, str], anchor: str = "", stack: bool = False) -> str:
+    """A Markdown table as HTML.
+
+    With ``stack``, a table of text columns wraps every cell and, on a narrow
+    screen, shows each row as one block with its column names, so a basis and its
+    source are read together without scrolling sideways.
+    """
     split = lambda line: [c.strip() for c in line.strip().strip("|").split("|")]
     head, align, *body = map(split, lines)
     number = [a.endswith(":") for a in align]
+    stack = stack and not any(number)
 
     def row(cells, tag):
         out = []
@@ -79,10 +96,12 @@ def _table(lines: list[str], tips: dict[str, str], anchor: str = "") -> str:
             html = _inline(text)
             if tag == "td" and i == 0 and text in tips:
                 html = f'<button type="button" class="tip" aria-describedby="tip-{tips[text]}">{html}</button>'
-            out.append(f'<{tag}{" class=n" if number[i] else ""}>{html}</{tag}>')
+            label = f' data-label="{escape(head[i])}"' if stack and tag == "td" else ""
+            out.append(f'<{tag}{" class=n" if number[i] else ""}{label}>{html}</{tag}>')
         return "<tr>" + "".join(out) + "</tr>"
 
-    return (f'<div class="wide"{anchor}><table><thead>' + row(head, "th") + "</thead><tbody>"
+    cls = ' class="stack"' if stack else ""
+    return (f'<div class="wide"{anchor}><table{cls}><thead>' + row(head, "th") + "</thead><tbody>"
             + "\n".join(row(r, "td") for r in body) + "</tbody></table></div>")
 
 
@@ -95,7 +114,7 @@ def _caption_id(lines: list[str], i: int, kind: str) -> str:
 
 
 def _blocks(text: str, base: Path, tips: dict[str, str], widgets: dict[str, str] | None = None,
-            maths: dict[str, str] | None = None) -> list[str]:
+            maths: dict[str, str] | None = None, stack: bool = False) -> list[str]:
     out, lines, i = [], text.splitlines(), 0
     widgets, maths = widgets or {}, maths or {}
     while i < len(lines):
@@ -137,7 +156,7 @@ def _blocks(text: str, base: Path, tips: dict[str, str], widgets: dict[str, str]
         elif line.startswith("|"):
             while i < len(lines) and lines[i].startswith("|"):
                 i += 1
-            out.append(_table(lines[start:i], tips, _caption_id(lines, i, "Table")))
+            out.append(_table(lines[start:i], tips, _caption_id(lines, i, "Table"), stack))
         elif marker := re.match(r"(- |\d+\. )", line):
             ordered, items = marker[1] != "- ", []
             while i < len(lines) and lines[i].strip() and not lines[i].startswith("<!--"):
@@ -162,10 +181,11 @@ def tip_targets(methods: dict) -> dict[str, str]:
 
 
 def render_html(markdown: str, methods: dict, base: Path, footer: str = "", widgets: dict[str, str] | None = None,
-                maths: dict[str, str] | None = None) -> str:
+                maths: dict[str, str] | None = None, stack: bool = False) -> str:
     """Render the page. Links stay relative to the Markdown file's folder.
 
     ``maths`` maps the LaTeX of a ``math`` fence to its MathML; other fences print as code.
+    ``stack`` wraps text-only tables and stacks their rows on a narrow screen.
     """
     title = re.search(r"^# (.*)$", markdown, re.M)[1]
     tips = "\n".join(
@@ -173,10 +193,10 @@ def render_html(markdown: str, methods: dict, base: Path, footer: str = "", widg
         + "".join(f"<dt>{escape(methods['fields'][k])}</dt><dd>{escape(cell(r, k))}</dd>"
                   for k in ("mooring", "speed", "steady", "dynamic"))
         + f"</dl><p>How it is known: {escape(EVIDENCE[r['evidence']])}.</p></div>" for r in methods["codes"])
-    body = "\n".join(_blocks(markdown, base, tip_targets(methods), widgets, maths))
+    body = "\n".join(_blocks(markdown, base, tip_targets(methods), widgets, maths, stack))
     # Styles and script for the animation and formulas only where the page carries them.
     animated = "wind-animation" in (widgets or {})
-    css = CSS + (ANIMATION_CSS if animated else "") + (EQ_CSS if maths else "")
+    css = CSS + (ANIMATION_CSS if animated else "") + (EQ_CSS if maths else "") + (STACK_CSS if stack else "")
     js = JS + (ANIMATION_JS if animated else "")
     return (f'<!DOCTYPE html>\n<html lang="en"><head><meta charset="utf-8">'
             f'<meta name="viewport" content="width=device-width,initial-scale=1"><title>{escape(title)}</title>'
