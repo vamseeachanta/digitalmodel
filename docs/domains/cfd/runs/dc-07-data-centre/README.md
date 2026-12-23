@@ -63,7 +63,7 @@ Table 2. Set-up.
 
 **Grids.** The authors' mesh came from a snappyHexMesh script that is not published, so it cannot be regenerated at other densities. The driver reads that mesh once and keeps its geometry, then rebuilds it on uniform Cartesian grids:
 
-- Fluid region: a grid cell is fluid if its centre lies in one of the authors' cells.
+- Fluid region: a grid cell is fluid if its centre lies in one of the authors' cells. The test treats each of those cells as a cube of its own volume, enlarged by 25 % because snapped cells are not exact cubes.
 - Walls: an internal face becomes a wall baffle when the authors' wall faces cover at least half of it. These are the server plates, rack side panels, the separator above the racks and the room furniture.
 - Zones: the authors' 72 cell zones, by cell centre. A zone thinner than a cell keeps its nearest layer.
 - Cleanup: pockets sealed off by the walls are removed.

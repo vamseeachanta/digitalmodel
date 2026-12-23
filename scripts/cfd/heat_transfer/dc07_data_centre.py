@@ -29,6 +29,7 @@ import math
 import re
 import shutil
 import tarfile
+import tempfile
 import urllib.request
 from pathlib import Path
 
@@ -168,25 +169,34 @@ def fv_options(path: Path) -> dict:
 
 
 def geometry(root: Path, cfg: dict) -> None:
-    """Read the authors' mesh once: cell centres and volumes, wall faces, zones -> root/geometry.npz."""
+    """Read the authors' mesh once: cell centres and volumes, wall faces, zones -> root/geometry.npz.
+
+    OpenFOAM runs in a fresh temporary case under ``root`` that is removed afterwards, so no existing
+    directory is ever reused or written into; the mesh link always points at the extracted archive.
+    """
     src = root / "ref" / CASE_REL
-    case = root / "authors-mesh"
-    case.mkdir(parents=True, exist_ok=True)
-    (case / "constant").mkdir(exist_ok=True)
-    link = case / "constant/polyMesh"
-    if not link.exists():
+    for need in ("constant/polyMesh", "system/fvSchemes", "system/fvSolution"):
+        if not (src / need).exists():
+            raise FileNotFoundError(f"{src / need} missing: run the fetch step first")
+    with tempfile.TemporaryDirectory(prefix="authors-mesh-", dir=root) as tmp:
+        case = Path(tmp)
+        (case / "constant").mkdir()
+        (case / "system").mkdir()
+        link = case / "constant/polyMesh"
         link.symlink_to((src / "constant/polyMesh").resolve())
-    ht.write_dict(case / "system/controlDict", {"application": "buoyantSimpleFoam", "startFrom": "startTime",
-                                                 "startTime": 0, "stopAt": "endTime", "endTime": 1,
-                                                 "deltaT": 1, "writeControl": "timeStep", "writeInterval": 1})
-    for name in ("fvSchemes", "fvSolution"):
-        shutil.copy(src / "system" / name, case / "system" / name)
-    env = ht.foam_env()
-    ht.sh(case, env, "checkMesh", ["checkMesh", "-constant"])
-    ht.sh(case, env, "centres", ["postProcess", "-constant", "-func", "writeCellCentres"])
-    ht.sh(case, env, "volumes", ["postProcess", "-constant", "-func", "writeCellVolumes"])
-    C = _internal(case / "constant/C", True)
-    V = _internal(case / "constant/V", False)
+        ht.write_dict(case / "system/controlDict", {"application": "buoyantSimpleFoam", "startFrom": "startTime",
+                                                     "startTime": 0, "stopAt": "endTime", "endTime": 1,
+                                                     "deltaT": 1, "writeControl": "timeStep", "writeInterval": 1})
+        for name in ("fvSchemes", "fvSolution"):
+            shutil.copy(src / "system" / name, case / "system" / name)
+        env = ht.foam_env()
+        ht.sh(case, env, "checkMesh", ["checkMesh", "-constant"])
+        ht.sh(case, env, "centres", ["postProcess", "-constant", "-func", "writeCellCentres"])
+        ht.sh(case, env, "volumes", ["postProcess", "-constant", "-func", "writeCellVolumes"])
+        C = _internal(case / "constant/C", True)
+        V = _internal(case / "constant/V", False)
+        quality = ht.mesh_quality(case / "log.checkMesh")
+    link = src / "constant/polyMesh"
     bf = boundary_faces(link)
     zones = cell_zones(link)
     np.savez(root / "geometry.npz", C=C, V=V, **{f"bf_{k}": v for k, v in bf.items()},
@@ -199,7 +209,7 @@ def geometry(root: Path, cfg: dict) -> None:
         c, hh = C[lab], h[lab][:, None] / 2
         summary["zones"][name] = {"cells": len(lab), "volume_m3": float(V[lab].sum()),
                                   "lo": (c - hh).min(0).round(4).tolist(), "hi": (c + hh).max(0).round(4).tolist()}
-    summary["checkMesh"] = ht.mesh_quality(case / "log.checkMesh")
+    summary["checkMesh"] = quality
     ht.write_json(DOC / "authors_mesh.json", summary)
 
 

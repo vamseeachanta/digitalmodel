@@ -133,7 +133,7 @@ def test_sensor_log_means(tmp_path):
         rows.append("{'2022-06-03 12:40:%02d': [{'Temperature (1)': 0.0}, {'Temperature (Cabin 3 - Back - 34U)': %s}, "
                     "{'Temperature (Cabin 3 - Back -42U)': %s}]}" % (10 * t, a, b))
     path = tmp_path / "log.txt"
-    path.write_text("\n".join(rows) + "\n")
+    path.write_text("\n".join(rows) + "\n", encoding="utf-8")
     out = dc.sensor_log(path)
     assert out["unit"] == [34, 42]
     assert out["mean_c"] == pytest.approx([32.7, 24.2])
@@ -142,7 +142,7 @@ def test_sensor_log_means(tmp_path):
 
 @pytest.mark.skipif(not RESULTS_PATH.is_file(), reason="no stored results")
 def test_stored_comparison_is_consistent():
-    res = json.loads(RESULTS_PATH.read_text())
+    res = json.loads(RESULTS_PATH.read_text(encoding="utf-8"))
     meas = res["measured"]
     assert meas["samples"] == 721 and meas["unit"] == CFG["sensors"]["rack_unit"]
     assert meas["mean_c"][7] == pytest.approx(32.95, abs=0.01)    # 34U, door-closed log
@@ -168,9 +168,9 @@ def test_exposed_faces_become_a_wall(tmp_path):
             "    solids\n    {\n        type            empty;\n        inGroups        List<word> 1(empty);\n"
             "        nFaces          5;\n        startFace       100;\n    }\n)\n")
     path = tmp_path / "boundary"
-    path.write_text(text)
+    path.write_text(text, encoding="utf-8")
     dc.wall_type(path, "solids")
-    out = path.read_text()
+    out = path.read_text(encoding="utf-8")
     assert "empty" not in out
     assert out.count("type            wall;") == 2
 
@@ -291,3 +291,49 @@ def test_screening_diagnostic_carries_no_verdict():
     rows = json.loads(RESULTS_PATH.read_text(encoding="utf-8"))["comparison"]["rows"]
     assert all("verdict" not in r["screening_diagnostic"] for r in rows)
     assert all(r["screening_diagnostic"]["k_u_val"] is not None for r in rows)
+
+
+# ---- review round 4 (Codex, 23 Dec 2026) ----
+
+def test_geometry_never_writes_into_an_existing_case(tmp_path):
+    # the reviewer's sentinel: an unowned authors-mesh case must survive geometry() untouched
+    case = tmp_path / "authors-mesh"
+    (case / "constant/polyMesh").mkdir(parents=True)
+    (case / "system").mkdir()
+    file = case / "system/controlDict"
+    file.write_text("keep me", encoding="utf-8")
+    try:
+        dc.geometry(tmp_path, dc.load())
+    except (FileNotFoundError, RuntimeError):
+        pass
+    assert file.read_text(encoding="utf-8") == "keep me"
+    assert sorted(p.name for p in case.rglob("*")) == ["constant", "controlDict", "polyMesh", "system"]
+
+
+def test_geometry_with_the_archive_present_uses_a_throwaway_case(tmp_path, monkeypatch):
+    # archive files present, solver stopped at its first call: the existing case is untouched, the
+    # scratch case is removed and its mesh link pointed at the archive
+    case = tmp_path / "authors-mesh"
+    (case / "system").mkdir(parents=True)
+    keep = case / "system/fvSchemes"
+    keep.write_text("keep me", encoding="utf-8")
+    src = tmp_path / "ref" / dc.CASE_REL
+    (src / "constant/polyMesh").mkdir(parents=True)
+    (src / "system").mkdir()
+    for name in ("fvSchemes", "fvSolution"):
+        (src / "system" / name).write_text(name, encoding="utf-8")
+    seen = {}
+
+    def stop(where, env, tag, cmd):
+        seen["case"] = where
+        seen["link"] = (where / "constant/polyMesh").resolve()
+        raise RuntimeError("solver not run in tests")
+
+    monkeypatch.setattr(dc.ht, "foam_env", lambda: {})
+    monkeypatch.setattr(dc.ht, "sh", stop)
+    with pytest.raises(RuntimeError):
+        dc.geometry(tmp_path, dc.load())
+    assert keep.read_text(encoding="utf-8") == "keep me"
+    assert seen["case"] != case and seen["case"].parent == tmp_path
+    assert seen["link"] == (src / "constant/polyMesh").resolve()
+    assert not seen["case"].exists()
