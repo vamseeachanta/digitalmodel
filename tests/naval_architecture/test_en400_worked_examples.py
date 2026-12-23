@@ -258,7 +258,14 @@ class TestEN400Ch3Hydrostatics:
         assert abs(result - 1.633) < 0.01
 
     def test_example_3_4_inclining_experiment(self):
-        """Example 3.4 (p.122): GM from inclining experiment."""
+        """Example 3.4 (p.122): GM from inclining experiment.
+
+        Hand calculation, GM = w d / (W tan phi), with W the displacement
+        before the shift: 30 * 20 / (4092 * 0.0149) = 600 / 60.9708 =
+        9.84078 ft, which rounds to the book's 9.84 ft. Adding the moved
+        weight to W (4122 LT) gives 9.769 ft; the old 0.5 ft band let that
+        through.
+        """
         from digitalmodel.naval_architecture.hydrostatics import (
             gm_from_inclining_experiment,
         )
@@ -269,7 +276,8 @@ class TestEN400Ch3Hydrostatics:
             displacement_lt=4092.0,
             tan_phi=0.0149,
         )
-        assert abs(result - 9.84) < 0.5
+        assert result == pytest.approx(9.840776, rel=1e-6)
+        assert round(result, 2) == 9.84
 
 
 # ---------------------------------------------------------------------------
@@ -292,7 +300,13 @@ class TestEN400Ch4Stability:
     def test_righting_arm_gz_correction(
         self, heel_deg, kn_ft, kg_ft, expected_gz_ft
     ):
-        """GZ = KN(cross curves) - KG * sin(heel)."""
+        """GZ = KN(cross curves) - KG * sin(heel).
+
+        The book answers are given to 0.01 ft, so the check is half of that.
+        Hand calculation at 10 deg: 5.08 - 23.84 * 0.173648 = 0.9402 ft. KG *
+        tan(heel) instead of sin gives 0.876 ft there, which the old 0.15 ft
+        band let through.
+        """
         from digitalmodel.naval_architecture.stability import (
             gz_from_cross_curves,
         )
@@ -300,7 +314,7 @@ class TestEN400Ch4Stability:
         result = gz_from_cross_curves(
             heel_deg=heel_deg, kn_ft=kn_ft, kg_ft=kg_ft
         )
-        assert abs(result - expected_gz_ft) < 0.15
+        assert result == pytest.approx(expected_gz_ft, rel=0.0, abs=0.005)
 
     def test_example_4_2_cosine_correction_for_tcg(self):
         """Example 4.2 (p.157): GZ with TCG offset (cosine correction)."""
@@ -357,7 +371,13 @@ class TestEN400Ch7ResistancePowering:
             speed_knots=15.0,
             nu=1.2791e-5,
         )
-        assert abs(result - 8.91e8) / 8.91e8 < 0.05
+        # Hand calculation: 1 kn = 1852 m/h and 1 ft = 0.3048 m (both exact,
+        # NIST SP 811), so 1 kn = 1.687810 ft/s and
+        # Rn = 15 * 1.687810 * 450 / 1.2791e-5 = 8.90682e8 (book: 8.91e8).
+        # A 6000 ft nautical mile gives 8.795e8, 1.3 % low, which the old
+        # 5 % band let through.
+        assert result == pytest.approx(8.90682e8, rel=1e-4)
+        assert round(result / 1e8, 2) == 8.91
 
     def test_example_7_3_model_frictional_resistance(self):
         """Example 7.3 (p.261): ITTC 1957 friction coefficient."""
@@ -367,7 +387,13 @@ class TestEN400Ch7ResistancePowering:
 
         rn_model = 5.0 * 15.0 / 1.2260e-5
         result = ittc_1957_cf(rn=rn_model)
-        assert abs(result - 0.00327) < 0.0005
+        # Hand calculation with the ITTC 1957 line, Cf = 0.075/(log10 Rn - 2)^2
+        # (ITTC Recommended Procedure 7.5-02-02-01): Rn = 6.117455e6,
+        # log10 Rn - 2 = 4.786571, Cf = 0.075 / 22.911262 = 0.0032735
+        # (book: 0.00327). A 0.070 numerator gives 0.003055, which the old
+        # 0.0005 band (15 %) let through.
+        assert result == pytest.approx(0.0032735, rel=1e-4)
+        assert round(result, 5) == 0.00327
 
     def test_example_7_4_froude_scaling(self):
         """Example 7.4 (p.275): Model-to-ship speed via Froude number."""
@@ -380,7 +406,12 @@ class TestEN400Ch7ResistancePowering:
             ship_length_ft=435.0,
             model_length_ft=15.0,
         )
-        assert abs(result_knots - 9.57) < 0.5
+        # Hand calculation: Vs = 3 * sqrt(435 / 15) = 16.15549 ft/s, and
+        # 16.15549 / 1.687810 ft/s per kn = 9.57187 kn (book: 9.57). A
+        # 6000 ft nautical mile gives 9.693 kn, which the old 0.5 kn band
+        # let through.
+        assert result_knots == pytest.approx(9.57187, rel=1e-4)
+        assert round(result_knots, 2) == 9.57
 
 
 # ---------------------------------------------------------------------------
@@ -411,8 +442,13 @@ class TestEN400Ch10Submarines:
             rho_initial=1.9890,
             rho_final=1.9976,
         )
-        assert result > 0
-        assert abs(result - 31.1) < 2.0
+        # Hand calculation: the hull volume is fixed, so the buoyancy grows
+        # by the density ratio. Water to flood = W (rho_f / rho_i - 1) =
+        # 7200 * (1.9976 / 1.9890 - 1) = 31.1312 LT (book: 31.1). Taking the
+        # change against the final density, W (1 - rho_i / rho_f) = 30.997 LT,
+        # which the old 2 LT band let through.
+        assert result == pytest.approx(31.13122, rel=1e-5)
+        assert round(result, 1) == 31.1
 
     def test_example_10_3_submerged_stability(self):
         """Example 10.3 (p.355): Submarine stability with weight shift."""

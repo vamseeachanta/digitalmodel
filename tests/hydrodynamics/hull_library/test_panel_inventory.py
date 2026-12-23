@@ -3,8 +3,11 @@
 ABOUTME: Tests for panel_inventory.py — the scanner functions that discover hull
 panel meshes across GDF directories, AQWA .dat files, OrcaFlex vessel YAMLs,
 and metadata-only hull directories, then assembles them into a unified
-PanelCatalog. Uses real GDF files from specs/modules/orcawave/test-configs/
-where available and tmp_path fixtures for synthetic test data.
+PanelCatalog. The GDF tests write five small box meshes to tmp_path, so every
+panel count, vertex count and dimension is known by hand.
+
+The GDF tests used to read specs/modules/orcawave/test-configs/geometry, which
+is not in the repository, so all seven skipped on every run.
 """
 
 from pathlib import Path
@@ -29,20 +32,46 @@ from digitalmodel.hydrodynamics.hull_library.profile_schema import HullType
 # Fixtures
 # ---------------------------------------------------------------------------
 
-GDF_DIR = (
-    Path(__file__).resolve().parents[3]
-    / "specs/modules/orcawave/test-configs/geometry"
-)
+# name -> (length, beam, draft) in metres. One file sits in a subdirectory,
+# because the scanner is documented to search recursively.
+_BOXES = {
+    "barge_100x20x5": (100.0, 20.0, 5.0),
+    "ship_200x32x12": (200.0, 32.0, 12.0),
+    "spar_15x15x120": (15.0, 15.0, 120.0),
+    "box_10x4x2": (10.0, 4.0, 2.0),
+    "nested/pontoon_60x8x3": (60.0, 8.0, 3.0),
+}
 
-_HAS_GDF_FILES = GDF_DIR.exists() and any(GDF_DIR.glob("*.gdf"))
+
+def _box_gdf(length: float, beam: float, draft: float) -> str:
+    """WAMIT GDF of an open-topped box: bottom and four sides, no symmetry.
+
+    Header (WAMIT v7 manual, section 6.1): title line, ULEN GRAV, ISX ISY,
+    NPAN, then four vertices per panel. The box spans x in [0, L],
+    y in [-B/2, B/2] and z in [-T, 0]: 5 panels over 8 distinct corners.
+    """
+    x0, x1, y0, y1, z0, z1 = 0.0, length, -beam / 2, beam / 2, -draft, 0.0
+    panels = [
+        [(x0, y0, z0), (x0, y1, z0), (x1, y1, z0), (x1, y0, z0)],  # bottom
+        [(x0, y0, z0), (x1, y0, z0), (x1, y0, z1), (x0, y0, z1)],  # side y0
+        [(x0, y1, z0), (x0, y1, z1), (x1, y1, z1), (x1, y1, z0)],  # side y1
+        [(x0, y0, z0), (x0, y0, z1), (x0, y1, z1), (x0, y1, z0)],  # end x0
+        [(x1, y0, z0), (x1, y1, z0), (x1, y1, z1), (x1, y0, z1)],  # end x1
+    ]
+    lines = ["synthetic box", "1.0 9.80665", "0 0", str(len(panels))]
+    lines += [f"{x} {y} {z}" for panel in panels for (x, y, z) in panel]
+    return "\n".join(lines) + "\n"
 
 
 @pytest.fixture
-def gdf_dir() -> Path:
-    """Path to the real GDF test-configs directory."""
-    if not _HAS_GDF_FILES:
-        pytest.skip("GDF test data not available in test-configs/geometry/")
-    return GDF_DIR
+def gdf_dir(tmp_path: Path) -> Path:
+    """A directory of five synthetic box GDF files."""
+    root = tmp_path / "gdf"
+    for name, dims in _BOXES.items():
+        path = root / f"{name}.gdf"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(_box_gdf(*dims), encoding="utf-8")
+    return root
 
 
 @pytest.fixture
@@ -75,18 +104,22 @@ class TestScanGdfDirectory:
     """Tests for scan_gdf_directory."""
 
     def test_scan_gdf_directory_with_real_file(self, gdf_dir: Path) -> None:
-        """A real GDF file should yield entries with panel and vertex counts."""
+        """A box GDF yields its panel and distinct-vertex counts: 5 and 8."""
         entries = scan_gdf_directory(gdf_dir, source_id="test-gdf")
-        barge_entries = [e for e in entries if "barge" in e.file_path.lower()]
-        assert len(barge_entries) >= 1
+        barge_entries = [e for e in entries if e.name == "barge_100x20x5"]
+        assert len(barge_entries) == 1
         entry = barge_entries[0]
-        assert entry.panel_count is not None and entry.panel_count > 0
-        assert entry.vertex_count is not None and entry.vertex_count > 0
+        assert entry.panel_count == 5
+        assert entry.vertex_count == 8
+        assert entry.hull_type == HullType.BARGE
+        assert entry.symmetry is None
 
     def test_scan_gdf_directory_multiple_files(self, gdf_dir: Path) -> None:
-        """All five GDF files in the test directory should be discovered."""
+        """All five GDF files, one in a subdirectory, are discovered."""
         entries = scan_gdf_directory(gdf_dir, source_id="test-gdf")
-        assert len(entries) == 5
+        assert sorted(e.name for e in entries) == sorted(
+            Path(name).name for name in _BOXES
+        )
 
     def test_scan_gdf_directory_missing_dir(self) -> None:
         """A non-existent directory should return an empty list, not raise."""
@@ -95,27 +128,30 @@ class TestScanGdfDirectory:
         assert entries == []
 
     def test_scan_gdf_entry_has_dimensions(self, gdf_dir: Path) -> None:
-        """GDF entries should carry bounding-box dimensions."""
+        """Each entry's length, beam and draft are its bounding-box extents.
+
+        The boxes span y in [-B/2, B/2], so a beam read from one side of the
+        centreline would come out as B/2.
+        """
         entries = scan_gdf_directory(gdf_dir, source_id="test-gdf")
-        barge_entries = [e for e in entries if "barge" in e.file_path.lower()]
-        assert len(barge_entries) >= 1
-        entry = barge_entries[0]
-        assert entry.length_m is not None and entry.length_m > 0
-        assert entry.beam_m is not None and entry.beam_m > 0
-        assert entry.draft_m is not None and entry.draft_m > 0
+        found = {e.name: (e.length_m, e.beam_m, e.draft_m) for e in entries}
+        expected = {Path(name).name: dims for name, dims in _BOXES.items()}
+        assert found == expected
 
     def test_gdf_entry_format_is_gdf(self, gdf_dir: Path) -> None:
         """Every entry from the GDF scanner must have panel_format GDF."""
         entries = scan_gdf_directory(gdf_dir, source_id="test-gdf")
-        assert len(entries) > 0
+        assert len(entries) == len(_BOXES)
         for entry in entries:
             assert entry.panel_format == PanelFormat.GDF
 
     def test_gdf_entries_have_source_id(self, gdf_dir: Path) -> None:
         """All GDF entries should carry the provided source_id."""
         entries = scan_gdf_directory(gdf_dir, source_id="my-source")
+        assert len(entries) == len(_BOXES)
         for entry in entries:
             assert entry.source == "my-source"
+            assert entry.hull_id.startswith("my-source_")
 
 
 # ---------------------------------------------------------------------------
@@ -201,7 +237,8 @@ class TestBuildFullCatalog:
         }
         catalog = build_full_catalog(source_config)
         assert isinstance(catalog, PanelCatalog)
-        assert len(catalog.entries) >= 5  # at least the 5 GDF files
+        assert len(catalog.entries) == len(_BOXES)  # the empty metadata dir adds none
+        assert {e.panel_count for e in catalog.entries} == {5}
 
         # Hull IDs must be unique (PanelCatalog validator enforces this,
         # but verify explicitly)
