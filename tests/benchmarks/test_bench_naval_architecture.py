@@ -110,3 +110,27 @@ def test_assumed_cases_are_not_scored():
                {"id": "b", "passes": True, "rows": [], "assumed": False}]
     assert run.report(results, out=out) == 1
     assert "1/1 cases pass (1 assumed cases not scored)" in out.getvalue()
+
+
+def test_wave_shear_reference_is_the_rule_value():
+    # IACS UR S11.2.2.2 / ABS 2003 3-2-1/3.5.3 at x/L = 0.25, worked from the case inputs,
+    # independent of the module: base 0.30 C L B (Cb + 0.7), F1 = 0.92 x 190 Cb / (110 (Cb + 0.7)).
+    case = next(c for c in CASES if c["id"] == "hullgirder-wave-shear-F1-plateau")
+    kw = case["kwargs"]
+    L, B, cb = kw["length_m"], kw["beam_m"], kw["block_coefficient"]
+    c_wave = 10.75 - ((300 - L) / 100) ** 1.5
+    base = 0.30 * c_wave * L * B * (cb + 0.7)
+    f1 = 0.92 * 190 * cb / (110 * (cb + 0.7))
+    assert case["expected"]["F_pos"] == pytest.approx(base * f1, rel=1e-12)
+    assert case["expected"]["F_neg"] == pytest.approx(-base * 0.92, rel=1e-12)
+    # A module value 0.106 % low must fail against this reference.
+    assert run._within(23773.0, case["expected"]["F_pos"], case["tolerance"])[0] is False
+
+
+def test_within_rejects_nan_and_accepts_numpy_integers():
+    np = pytest.importorskip("numpy")
+    assert run._within(float("nan"), 1.0, {"rel": 1e-3}) == (False, float("inf"))
+    assert run._within(np.float64("nan"), 1.0, {"abs": 1e9})[0] is False
+    assert run._within(None, 1.0, {"rel": 1e-3})[0] is False
+    assert run._within(np.int32(5), 5.0, {"rel": 1e-9}) == (True, 0.0)
+    assert run._within(np.int64(0), 0, {"abs": 0.0})[0] is True

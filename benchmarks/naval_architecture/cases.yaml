@@ -35,7 +35,8 @@
 #   S7    IACS UR S7 Rev.4: Cb not less than 0.60 in the rule formulae.
 #   Box-barge hydrostatics (KB = T/2, BM = B^2/(12 T), wall-sided GZ) are the
 #   textbook closed forms: Tupper, Introduction to Naval Architecture, 5th ed.,
-#   Ch. 4; USNA EN400 Principles of Ship Performance (Summer 2020), Ch. 2-4.
+#   Ch. 4 (Flotation: metacentre, trim) and Ch. 5 (Stability: GZ, cross curves,
+#   free surface, damage); USNA EN400 Principles of Ship Performance (Summer 2020), Ch. 2-4.
 #
 # Constants: SI cases use sea water 1.025 t/m3 (1025 kg/m3) unless stated.
 # g = 9.81 m/s2 in the IS Code lever formula, the seakeeping module and the
@@ -312,7 +313,7 @@ cases:
   units: {heel_deg: deg, kn_ft: ft, kg_ft: ft, GZ: ft}
   source:
     type: textbook
-    ref: USNA EN400 (Summer 2020), Ch. 4, GZ = KN - KG sin(phi); Tupper (5th ed.), Ch. 4
+    ref: USNA EN400 (Summer 2020), Ch. 4, GZ = KN - KG sin(phi); Tupper (5th ed.), Ch. 5, statical stability and cross curves
   hand_calculation: 12 - 18 x sin 30 = 12 - 9 = 3.0 ft.
 
 - id: stability-gz-tcg-cosine-correction
@@ -394,7 +395,7 @@ cases:
   units: {length_m: m, breadth_m: m, density_kg_m3: kg/m3, fill_state: "-", FSM: kg m}
   source:
     type: textbook
-    ref: USNA EN400 (Summer 2020), 4.8.3.1, i = l b^3 / 12; Tupper (5th ed.), Ch. 4 free surface
+    ref: USNA EN400 (Summer 2020), 4.8.3.1, i = l b^3 / 12; Tupper (5th ed.), Ch. 5 free surface
   hand_calculation: 1025 x 10 x 8^3 / 12 = 1025 x 426.6667 = 437 333.33 kg m.
 
 - id: freesurface-pressed-full-zero
@@ -433,7 +434,7 @@ cases:
   units: {length_m: m, breadth_m: m, density_t_m3: t/m3, FSM: t m}
   source:
     type: textbook
-    ref: Tupper (5th ed.), Ch. 4, free-surface moment rho l b^3 / 12
+    ref: Tupper (5th ed.), Ch. 5, free-surface moment rho l b^3 / 12
   hand_calculation: 1.025 x 10 x 512 / 12 = 437.3333 t m.
 
 - id: freesurface-fsm-nan-refused
@@ -485,7 +486,7 @@ cases:
   units: {W: t, KG: m, LCG: m, FSC: m, KG_fluid: m}
   source:
     type: textbook
-    ref: Tupper (5th ed.), Ch. 4, KG = sum(w kg)/W and virtual rise FSC = sum(FSM)/W
+    ref: Tupper (5th ed.), Ch. 5, KG = sum(w kg)/W and virtual rise FSC = sum(FSM)/W
   hand_calculation: >-
     W = 3000 + 2000 + 248 = 5248 t; KG = (15 000 + 12 000 + 248) / 5248 = 5.1920732 m;
     LCG = (120 000 + 84 000 + 7440) / 5248 = 40.2896341 m; FSC = 437.3333 / 5248 = 0.0833333 m;
@@ -507,7 +508,7 @@ cases:
   units: {displacement_t: t, T: m, KM: m}
   source:
     type: hand_calculation
-    ref: Box KM = T/2 + B^2/(12 T) (Tupper, Ch. 4) tabulated at 3 and 4 m, linear interpolation in displacement
+    ref: Box KM = T/2 + B^2/(12 T) (Tupper, Ch. 4, the metacentre) tabulated at 3 and 4 m, linear interpolation in displacement
   hand_calculation: >-
     Rows: KM(3) = 1.5 + 256/36 = 8.611111, KM(4) = 7.333333. Midway (4592 t): T = 3.5 m,
     KM = (8.611111 + 7.333333)/2 = 7.972222 m (the table's linear interpolation; the true
@@ -536,7 +537,7 @@ cases:
   units: {lbp_m: m, T: m, GM_solid: m, GM_fluid: m, trim: m, T_aft: m, T_fwd: m}
   source:
     type: textbook
-    ref: Tupper (5th ed.), Ch. 4 (GM = KM - KG) and Ch. 5 (trim = W (LCB - LCG) / MCT, shared about LCF)
+    ref: Tupper (5th ed.), Ch. 4 (metacentre, trim = W (LCB - LCG) / MCT, shared about LCF) and Ch. 5 (GM = KM - KG)
   hand_calculation: >-
     GM solid = 7.333333 - 5.192073 = 2.141260 m; GM fluid = 7.333333 - 5.275407 = 2.057927 m.
     MCT = W BML / (100 L) = 5248 x 133.3333 / 8000 = 87.46667 t m/cm. Trim = 5248 x (40 - 40.289634)
@@ -556,7 +557,7 @@ cases:
   units: {heel_deg: deg, kn_m: m, kg_fluid_m: m, GZ20: m}
   source:
     type: textbook
-    ref: Tupper (5th ed.), Ch. 4, wall-sided formula GZ = sin(phi) (GM + BM tan^2(phi) / 2)
+    ref: Tupper (5th ed.), Ch. 5, stability at large angles, wall-sided formula GZ = sin(phi) (GM + BM tan^2(phi) / 2)
   hand_calculation: >-
     KN = sin(phi) (KM + BM tan^2(phi)/2) for KM 7.333333, BM 5.333333 (box; wall-sided while
     tan(phi) <= 2 f / B = 0.5 with depth 8 m). Expected GZ(20) from the wall-sided formula with
@@ -577,7 +578,7 @@ cases:
   units: {heel_deg: deg, displacements_t: t, kn_grid_m: m, displacement_t: t, KN10: m}
   source:
     type: hand_calculation
-    ref: Linear interpolation of cross curves in displacement (Tupper, Ch. 4, cross curves of stability)
+    ref: Linear interpolation of cross curves in displacement (Tupper, Ch. 5, cross curves of stability)
   hand_calculation: 1.0 + (4500 - 4000)/(6000 - 4000) x (1.2 - 1.0) = 1.05 m.
 
 # ===========================================================================
@@ -785,7 +786,7 @@ cases:
   units: {heel: deg}
   source:
     type: textbook
-    ref: Tupper (5th ed.), Ch. 4, static heel where GZ equals the heeling arm HM cos(phi) / W
+    ref: Tupper (5th ed.), Ch. 5, static heel where GZ equals the heeling arm HM cos(phi) / W
   hand_calculation: >-
     HM = 50 t x 12 m = 600 t m; HA(0) = 600/5248 = 0.1143293 m. On the first segment GZ = 0.04 phi
     (deg). Root of 0.04 phi = 0.1143293 cos(phi): phi = 2.854685 deg (bisection to 1e-12; check
@@ -822,7 +823,7 @@ cases:
   units: {compartment_volume_m3: m3, permeability: "-", waterplane_area_m2: m2, s: m}
   source:
     type: textbook
-    ref: Tupper (5th ed.), Ch. 6, lost buoyancy, sinkage = mu v / A_wp (compartment below the waterline, box)
+    ref: Tupper (5th ed.), Ch. 5, flooding and damaged stability, lost buoyancy, sinkage = mu v / A_wp (compartment below the waterline, box)
   hand_calculation: 0.95 x 200 / (80 x 16) = 190 / 1280 = 0.1484375 m.
 
 - id: damage-lost-buoyancy-zero-volume
@@ -860,7 +861,7 @@ cases:
   units: {intact_gm_m: m, lost_waterplane_inertia_m4: m4, displacement_tonnes: t, GM: m}
   source:
     type: textbook
-    ref: Tupper (5th ed.), Ch. 6, BM = I / V, lost waterplane inertia reduces BM by i_lost / V
+    ref: Tupper (5th ed.), Ch. 5, stability in the damaged state, BM = I / V, lost waterplane inertia reduces BM by i_lost / V
   hand_calculation: V = 5248 / 1.025 = 5120 m3; 2.0 - 1000/5120 = 2.0 - 0.1953125 = 1.8046875 m.
 
 # ===========================================================================
@@ -1272,7 +1273,7 @@ cases:
     ref: Faltinsen & Timokha, Sloshing (2009), Ch. 4, sigma^2 = g k tanh(k h), k = pi / l; NASA SP-106 (Abramson, 1966), Ch. 2 (same relation)
   hand_calculation: >-
     k = pi/10 = 0.3141593; tanh(k h) = tanh(1.5707963) = 0.9171523; sigma^2 = 9.81 x 0.3141593 x
-    0.9171523 = 2.826546; sigma = 1.681234 rad/s; f = 0.2675779 Hz.
+    0.9171523 = 2.826574; sigma = 1.681242 rad/s; f = 0.2675779 Hz.
 
 - id: sloshing-tank-response-period-ratio
   function: digitalmodel.naval_architecture.tank_sloshing:calculate_tank_response
@@ -1307,7 +1308,7 @@ cases:
     type: textbook
     ref: Faltinsen & Timokha (2009), Ch. 4; shallow-liquid limit T -> 2 l / sqrt(g h)
   hand_calculation: >-
-    k h = (pi/20) x 0.5 = 0.0785398; sigma^2 = 9.80665 x 0.1570796 x tanh(0.0785398) = 0.1207451;
+    k h = (pi/20) x 0.5 = 0.0785398; sigma^2 = 9.80665 x 0.1570796 x tanh(0.0785398) = 0.1207365;
     T = 18.082584 s (f = 0.0553018 Hz), 0.10 % above the shallow-water limit 2 x 20 / sqrt(9.80665 x 0.5)
     = 18.064030 s, as expected for kh = 0.079.
 
@@ -1427,16 +1428,16 @@ cases:
   call: digitalmodel.naval_architecture.hull_girder_strength:wave_shear_force
   kwargs: {length_m: 200.0, beam_m: 32.0, block_coefficient: 0.8, x_over_l: 0.25}
   outputs: {F_pos: positive_kn, F_neg: negative_kn}
-  expected: {F_pos: 23794.909090909092, F_neg: -25833.6}
+  expected: {F_pos: 23798.225454545456, F_neg: -25833.6}
   tolerance: {rel: 1.0e-3}
   units: {length_m: m, beam_m: m, block_coefficient: "-", x_over_l: "-", F_pos: kN, F_neg: kN}
   source:
     type: standard
     ref: IACS UR S11 Rev.10, S11.2.2.2 (30 F C L B (Cb + 0.7) 1e-2); ABS 2003 3-2-1/3.5.3 and Figs. 3-4 (F1 = 0.92 x 190 Cb / (110 (Cb + 0.7)), F2 = 0.92 between 0.2 L and 0.3 L)
   hand_calculation: >-
-    Base 0.30 x 9.75 x 200 x 32 x 1.5 = 28 080 kN. F1 = 0.92 x 190 x 0.8 / (110 x 1.5) = 0.8474747,
-    F(+) = 23 794.91 kN; F2 = 0.92, F(-) = -25 833.6 kN. The module rounds 0.92 x 190/110 = 1.58909 to
-    1.59 (0.06 % high, conservative), inside the 1e-3 tolerance.
+    Base 0.30 x 9.75 x 200 x 32 x 1.5 = 28 080 kN. F1 = 0.92 x 190 x 0.8 / (110 x 1.5) = 0.8475152,
+    F(+) = 28 080 x 0.8475152 = 23 798.23 kN; F2 = 0.92, F(-) = -25 833.6 kN. The module rounds 0.92 x 190/110 = 1.58909 to
+    1.59, giving 23 811.84 kN (0.057 % high, conservative), inside the 1e-3 tolerance.
 
 - id: hullgirder-material-factor-ah36
   function: digitalmodel.naval_architecture.hull_girder_strength:material_factor_k
@@ -1626,7 +1627,7 @@ cases:
   units: {router: "-", basename: "-", settings: "-", outputs: "-", GM_fluid: m, trim: m, GM_req: m}
   source:
     type: standard
-    ref: 46 CFR 170.170(a) (eCFR) for GM_req; Tupper (5th ed.), Ch. 4-5 for GM and trim
+    ref: 46 CFR 170.170(a) (eCFR) for GM_req; Tupper (5th ed.), Ch. 4 for trim and Ch. 5 for GM
   hand_calculation: >-
     GM fluid and trim as stab-equilibrium-gm-and-trim. The vessel's deck edge immerses at
     20.556 deg (freeboard 3 m on a 16 m beam); half the freeboard immerses at 10.620 deg, so
@@ -1658,7 +1659,7 @@ cases:
   hand_calculation: >-
     A = pi 25 = 78.539816 m2; mass rho A d = 1.025 x 78.539816 x 20 = 1610.0662 t; C = 1.025 x 9.80665 x A
     = 789.4678 kN/m; T_n = 2 pi sqrt(20/9.80665) = 8.972935 s. At T = 20 s (deep water) k = omega^2/g =
-    0.01006421; RAO = e^(-k d) x 2 J1(kR)/(kR) / |1 - k d| = 0.817545 x 0.9996835 / 0.798716 = 1.023419
+    0.01006420; RAO = e^(-k d) x 2 J1(kR)/(kR) / |1 - k d| = 0.817680 x 0.9996835 / 0.798716 = 1.023419
     (J1 by its series; the mass equals rho A d so C - M omega^2 = C (1 - k d)).
 
 - id: semisub-heave-column-pontoon-period
@@ -1680,7 +1681,7 @@ cases:
   source:
     type: textbook
     ref: Faltinsen (1990), Ch. 7, T_n = 2 pi sqrt((M + A33) / (rho g A_w))
-  hand_calculation: 2 pi sqrt(4500 / 789.4678) = 2 pi x 2.387485 = 15.000955 s.
+  hand_calculation: 2 pi sqrt(4500 / 789.4678) = 2 pi x 2.387476 = 15.000955 s.
 
 - id: semisub-stability-twin-upright
   function: digitalmodel.naval_architecture.semisub_stability:semisub_stability
