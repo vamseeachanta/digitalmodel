@@ -201,7 +201,7 @@ def test_halite_only_near_saturation_tds():
 
     near_sat = formation_water(
         na=140_000.0, cl=216_000.0, tds=360_000.0
-    )  # ~6.1 mol/L Na and Cl = saturated NaCl at ambient
+    )  # ~6.9 mol/kg Na, slightly above NaCl saturation (6.15 mol/kg)
     si_sat = saturation_indices(near_sat, 77.0, 1_000.0)["halite"].si
     assert si_sat > typical
     assert abs(si_sat) < 0.4
@@ -299,3 +299,78 @@ def test_mix_brines_linear_concentrations_and_h_ion_mixing():
 def test_mixing_fraction_out_of_range_rejected():
     with pytest.raises(ValueError, match="fraction_b"):
         mix_brines(formation_water(), seawater(), 1.5)
+
+
+# ---------------------------------------------------------------------------
+# Halite on a molal basis (issue #6048)
+# ---------------------------------------------------------------------------
+
+# Saturated NaCl at 25 degC: 35.96 g per 100 g water = 6.153 mol/kg (NIST
+# solubility data); solution density 1.197 g/mL gives these mg/L values.
+SAT_NACL = dict(na=124_540.0, cl=192_054.0, ph=7.0)
+
+
+def test_halite_si_zero_for_saturated_nacl_with_density():
+    """sourced value: a NaCl-saturated brine at 25 degC sits at SI = 0."""
+    brine = BrineComposition(**SAT_NACL, density_g_ml=1.197)
+    assert brine.molality("na") == pytest.approx(6.153, rel=2e-3)
+    si = saturation_indices(brine, 77.0, 14.7)["halite"].si
+    assert si == pytest.approx(0.0, abs=0.05)
+
+
+def test_halite_si_zero_for_saturated_nacl_density_estimated():
+    """No density given: it is estimated from TDS and SI is still ~0."""
+    si = saturation_indices(BrineComposition(**SAT_NACL), 77.0, 14.7)["halite"].si
+    assert si == pytest.approx(0.0, abs=0.05)
+
+
+@pytest.mark.parametrize("density", [1.19, 1.21])
+def test_halite_si_insensitive_to_density_in_plausible_band(density):
+    """derivation-anchored: with mg/L held, 1.19-1.21 g/mL changes the water
+    mass by ~1.5 %, so SI moves by at most ~0.013 (well inside the 0.05
+    benchmark tolerance)."""
+    base = saturation_indices(
+        BrineComposition(**SAT_NACL, density_g_ml=1.197), 77.0, 14.7
+    )["halite"].si
+    si = saturation_indices(
+        BrineComposition(**SAT_NACL, density_g_ml=density), 77.0, 14.7
+    )["halite"].si
+    assert abs(si - base) < 0.015
+
+
+def test_density_nan_falls_back_to_estimate():
+    nan_d = BrineComposition(**SAT_NACL, density_g_ml=float("nan"))
+    none_d = BrineComposition(**SAT_NACL)
+    assert nan_d.molality("na") == pytest.approx(none_d.molality("na"))
+
+
+def test_density_numpy_int_and_float32_accepted():
+    np = pytest.importorskip("numpy")
+    b = BrineComposition(
+        na=np.int32(124_540), cl=np.int32(192_054), density_g_ml=np.float32(1.197)
+    )
+    assert b.molality("cl") == pytest.approx(6.153, rel=2e-3)
+
+
+def test_density_too_low_for_tds_rejected():
+    with pytest.raises(ValueError, match="density"):
+        BrineComposition(**SAT_NACL, density_g_ml=0.3)
+    with pytest.raises(ValueError, match="density"):
+        BrineComposition(na=1.0, density_g_ml=-1.0)
+
+
+def test_dilute_brine_molality_close_to_molarity():
+    b = BrineComposition(na=2_299.0, cl=3_545.3)
+    assert b.molality("na") == pytest.approx(b.molarity("na"), rel=0.01)
+
+
+def test_halite_absent_ions_give_nan():
+    si = saturation_indices(BrineComposition(ca=100.0, hco3=100.0, ph=7.0), 77.0, 14.7)
+    assert math.isnan(si["halite"].si)
+
+
+def test_mix_brines_carries_density():
+    a = BrineComposition(**SAT_NACL, density_g_ml=1.197)
+    b = BrineComposition(na=10.0, cl=15.0, density_g_ml=1.0)
+    assert mix_brines(a, b, 0.5).density_g_ml == pytest.approx(1.0985)
+    assert mix_brines(a, BrineComposition(na=1.0), 0.5).density_g_ml is None

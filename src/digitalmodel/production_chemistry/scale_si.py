@@ -52,6 +52,9 @@ Other engineering assumptions (documented, deliberate)
 * Concentrations are entered in mg/L and converted to mol/L; mol/L is used
   interchangeably with molality (dilute-solution assumption — at very high
   TDS this adds error that the conditional constants partially absorb).
+  Halite is the exception: it matters only near saturation (~26 wt %),
+  where mol/L is 12 % below mol/kg, so its IAP uses molality from the
+  solution density (given, or estimated from TDS).
 * Brine mixing is ideal-volumetric: species concentrations mix linearly
   with volume fraction; hydrogen-ion concentration (not pH) mixes linearly.
   No precipitation/re-equilibration during mixing is modeled — the sweep
@@ -142,6 +145,7 @@ class BrineComposition:
     tds: Optional[float] = None
     ph: Optional[float] = None
     co2_mole_fraction_gas: Optional[float] = None
+    density_g_ml: Optional[float] = None
 
     def __post_init__(self) -> None:
         for name in ION_PROPERTIES:
@@ -153,6 +157,39 @@ class BrineComposition:
             0.0 <= self.co2_mole_fraction_gas <= 1.0
         ):
             raise ValueError("co2_mole_fraction_gas must be in [0, 1]")
+        if _given(self.density_g_ml) and (
+            self.density_g_ml <= self.tds_mg_l / 1.0e6
+        ):
+            raise ValueError("density_g_ml must exceed TDS in kg/L (water mass > 0)")
+
+    @property
+    def solution_density_g_ml(self) -> float:
+        """Solution density: the given value, else estimated from TDS.
+
+        The estimate solves the McCain (1990) brine-density correlation
+        ``rho [lb/ft3] = 62.368 + 0.438603 S + 1.60074e-3 S^2`` (S = wt %
+        solids) together with ``S = TDS / (10 * rho)``.  NaN counts as not
+        given.
+        """
+        if _given(self.density_g_ml):
+            return float(self.density_g_ml)
+        tds = self.tds_mg_l
+        rho = 1.0
+        for _ in range(50):
+            s_wt = tds / (1.0e4 * rho)
+            new = (62.368 + 0.438603 * s_wt + 1.60074e-3 * s_wt**2) / 62.368
+            if abs(new - rho) < 1e-12:
+                break
+            rho = new
+        return rho
+
+    def water_kg_per_l(self) -> float:
+        """Mass of water per litre of solution: density minus TDS (kg/L)."""
+        return self.solution_density_g_ml - self.tds_mg_l / 1.0e6
+
+    def molality(self, ion: str) -> float:
+        """Concentration of ``ion`` in mol/kg water (from mg/L and density)."""
+        return self.molarity(ion) / self.water_kg_per_l()
 
     def molarity(self, ion: str) -> float:
         """Concentration of ``ion`` in mol/L (from mg/L)."""
@@ -171,6 +208,10 @@ class BrineComposition:
         return 0.5 * sum(
             self.molarity(name) * z * z for name, (_mw, z) in ION_PROPERTIES.items()
         )
+
+
+def _given(x: Optional[float]) -> bool:
+    return x is not None and not math.isnan(x)
 
 
 def ionic_strength(brine: BrineComposition) -> float:
@@ -264,8 +305,8 @@ DEFAULT_COEFFICIENTS: Mapping[str, CorrelationCoefficients] = {
     "celestite": CorrelationCoefficients(
         a0=6.399, a_t=3.0e-3, a_p=-4.0e-5, a_sqrt_i=-4.0, a_i=1.7
     ),
-    # Halite NaCl — conditional constant anchored so a saturated NaCl brine
-    # (~6.1 mol/L Na and Cl at 77F) sits at SI ~ 0; solubility nearly flat,
+    # Halite NaCl — molal constant (IAP in mol/kg water) anchored so a
+    # saturated NaCl brine (6.153 mol/kg Na and Cl at 77F) sits at SI ~ 0; solubility nearly flat,
     # slightly increasing with T.  (Framework form; halite is scored on the
     # same conditional-solubility basis, not from an Oddo–Tomson table.)
     "halite": CorrelationCoefficients(a0=-1.561, a_t=-2.0e-4),
@@ -318,12 +359,17 @@ def _sulfate_type_result(
     coeff: CorrelationCoefficients,
     anion: str = "so4",
     label: str = "sulfate",
+    molal: bool = False,
 ) -> ScaleIndexResult:
-    m_cat = brine.molarity(cation)
-    m_an = brine.molarity(anion)
+    conc = brine.molality if molal else brine.molarity
+    m_cat = conc(cation)
+    m_an = conc(anion)
     log_iap = _log10_or_nan(m_cat * m_an)
     pk = coeff.value(t_f, p_psia, i_molar)
     si = log_iap + pk
+    details = {"ionic_strength_mol_l": i_molar}
+    if molal:
+        details["water_kg_per_l"] = brine.water_kg_per_l()
     basis = (
         f"{_BASIS_PREFIX}: {label} conditional-solubility form "
         f"SI = log10([{cation.upper()}][{anion.upper()}]) + pKsp_cond(T,P,I); "
@@ -335,7 +381,7 @@ def _sulfate_type_result(
         log10_iap=log_iap,
         pk_cond=pk,
         basis=basis,
-        details={"ionic_strength_mol_l": i_molar},
+        details=details,
     )
 
 
@@ -430,7 +476,8 @@ def saturation_indices(
         i_molar,
         coeffs["halite"],
         anion="cl",
-        label="halite",
+        label="halite (molal basis)",
+        molal=True,
     )
     return results
 
@@ -495,6 +542,13 @@ def mix_brines(
         for name in ION_PROPERTIES
     }
     kwargs["tds"] = fa * brine_a.tds_mg_l + fb * brine_b.tds_mg_l
+    da, db = brine_a.density_g_ml, brine_b.density_g_ml
+    if _given(da) and _given(db):
+        kwargs["density_g_ml"] = fa * da + fb * db  # mass conserved
+    elif fraction_b == 0.0:
+        kwargs["density_g_ml"] = da
+    elif fraction_b == 1.0:
+        kwargs["density_g_ml"] = db
 
     if brine_a.ph is not None and brine_b.ph is not None:
         h_mix = fa * 10.0 ** (-brine_a.ph) + fb * 10.0 ** (-brine_b.ph)
