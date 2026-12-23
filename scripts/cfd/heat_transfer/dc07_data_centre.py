@@ -48,10 +48,40 @@ ZONE_TRIM = 0.002     # m
 LINE_N = 198          # probes along the measurement line, 10 mm apart from z0
 TOOL_ID = "dc07_data_centre"   # written into every case_setup.json; checked before a case is replaced
 RUNS = ("table1-coarse", "table1-medium", "table1-fine", "authors_file-medium", "authors_file-authors")
+CASE_YAML = DOC / "case.yaml"  # benchmark iteration counts are read from here, never from a smoke override
+PROBE_EVERY = 10               # probes write every 10 iterations
 
 
 def load() -> dict:
     return yaml.safe_load((DOC / "case.yaml").read_text(encoding="utf-8"))
+
+
+def benchmark_iterations() -> dict:
+    """Iterations per grid of the benchmark runs, from the committed case.yaml."""
+    return yaml.safe_load(CASE_YAML.read_text(encoding="utf-8"))["iterations"]
+
+
+def run_problems(runs: dict) -> list[str]:
+    """Why ``runs`` cannot be published: a missing name, a record of another variant or grid under the
+    name, or a manifest whose iterations differ from the benchmark count (a smoke run) or whose cells
+    differ from the record. Empty when all five runs are the benchmark runs."""
+    bench = benchmark_iterations()
+    problems = []
+    for name in RUNS:
+        rec = runs.get(name)
+        if rec is None:
+            problems.append(f"{name}: missing")
+            continue
+        variant, grid = name.split("-", 1)
+        if (rec.get("variant"), rec.get("grid")) != (variant, grid):
+            problems.append(f"{name}: holds {rec.get('variant')}-{rec.get('grid')}")
+            continue
+        man = rec.get("manifest", {})
+        if man.get("iterations") != bench[grid]:
+            problems.append(f"{name}: {man.get('iterations')} iterations, benchmark {bench[grid]}")
+        if man.get("cells") != rec.get("cells"):
+            problems.append(f"{name}: manifest cells {man.get('cells')}, record {rec.get('cells')}")
+    return problems
 
 
 # ------------------------------------------------------------------ data ---
@@ -623,9 +653,9 @@ def setup(root: Path, cfg: dict, grid: str, variant: str) -> Path:
         "interpolationSchemes": {"default": "linear"}, "snGradSchemes": {"default": "corrected"},
         "wallDist": {"method": "meshWave"}})
     ht.write_dict(case / "system/decomposeParDict", ht.decompose_dict(cfg["decomposition"]))
-    iters = cfg["iterations"][grid]
+    iters = cfg.get("smoke_iterations") or cfg["iterations"][grid]
     funcs = {"sensors": {"type": "probes", "libs": "(sampling)", "writeControl": "timeStep",
-                         "writeInterval": 10, "fields": "(T U)",
+                         "writeInterval": PROBE_EVERY, "fields": "(T U)",
                          "probeLocations": "(\n" + "\n".join(probe_points(cfg)) + "\n)"}}
     for patch in ("inrowInlet", "inrowOutlet"):
         funcs[patch + "Flow"] = {"type": "surfaceFieldValue", "libs": "(fieldFunctionObjects)",
@@ -654,8 +684,8 @@ def run(root: Path, cfg: dict, grid: str, variant: str) -> dict:
     ht.sh(case, env, "decomposePar", ["decomposePar", "-force"])
     seconds = ht.solve(case, env, "buoyantSimpleFoam", ranks)
     ht.sh(case, env, "reconstructPar", ["reconstructPar", "-latestTime"])
-    cells = json.loads((case / "case_setup.json").read_text(encoding="utf-8"))["mesh"]["cells"]
-    return ht.manifest(case, env, "buoyantSimpleFoam", ranks, split, seconds, cfg["iterations"][grid], cells)
+    rec = json.loads((case / "case_setup.json").read_text(encoding="utf-8"))
+    return ht.manifest(case, env, "buoyantSimpleFoam", ranks, split, seconds, rec["iterations"], rec["mesh"]["cells"])
 
 
 # ---------------------------------------------------------------- reduce ---
@@ -730,9 +760,20 @@ def line_at(z: np.ndarray, zs: np.ndarray, ts: np.ndarray) -> list[float | None]
 
 
 def run_record(case: Path, cfg: dict) -> dict:
-    it, temps = probe_history(case)
-    st = window_stats(it, temps, min(cfg["average_window"], int(it[-1]) // 3))
+    """Reduce one finished run. The probe history must end at the benchmark iteration count of the
+    case's grid and fill both averaging windows (one sample every PROBE_EVERY iterations)."""
     setup_rec = json.loads((case / "case_setup.json").read_text(encoding="utf-8"))
+    end = benchmark_iterations()[setup_rec["grid"]]
+    window = min(cfg["average_window"], end // 3)
+    it, temps = probe_history(case)
+    if int(it[-1]) != end:
+        raise ValueError(f"{case.name}: probes end at iteration {int(it[-1])}, benchmark {end}")
+    need = window // PROBE_EVERY
+    n_last = int(np.sum(it > end - window))
+    n_prev = int(np.sum((it > end - 2 * window) & (it <= end - window)))
+    if n_last < need or n_prev < need:
+        raise ValueError(f"{case.name}: windows hold {n_last} and {n_prev} probe samples, need {need} each")
+    st = window_stats(it, temps, window)
     m_out = patch_value(case, "inrowInletFlow")            # kg/s leaving the room through the cooler return
     t_ret = patch_value(case, "inrowInletT")
     mesh = setup_rec["mesh"]
@@ -749,13 +790,21 @@ def run_record(case: Path, cfg: dict) -> dict:
 
 
 def reduce(root: Path, cfg: dict) -> dict:
-    """Reduce the five runs into the stored record. With any run missing nothing under DOC is touched:
-    the runs found go to ``root/results.partial.json`` and the call fails."""
-    runs = {name: run_record(root / name, cfg) for name in RUNS if (root / name / "manifest.json").is_file()}
-    missing = [name for name in RUNS if name not in runs]
-    if missing:
-        ht.write_json(root / "results.partial.json", {"runs": runs, "missing": missing})
-        raise RuntimeError(f"{len(missing)} of {len(RUNS)} runs missing ({', '.join(missing)}); "
+    """Reduce the five runs into the stored record. With any run missing, misfiled (other variant or grid),
+    short of its benchmark iteration count or with unfilled averaging windows, nothing under DOC is
+    touched: the runs found and the problems go to ``root/results.partial.json`` and the call fails."""
+    runs, problems = {}, []
+    for name in RUNS:
+        if not (root / name / "manifest.json").is_file():
+            continue
+        try:
+            runs[name] = run_record(root / name, cfg)
+        except ValueError as exc:
+            problems.append(str(exc))
+    problems += run_problems(runs)
+    if problems:
+        ht.write_json(root / "results.partial.json", {"runs": runs, "problems": problems})
+        raise RuntimeError(f"{len(problems)} problem(s): {'; '.join(problems)}; "
                            f"partial output in {root / 'results.partial.json'}, stored results unchanged")
     ref = root / "ref"
     meas = sensor_log(ref / SENSOR_FILE)
@@ -780,9 +829,9 @@ def recompare(root: Path, cfg: dict) -> dict:
 
 
 def finish(root: Path, cfg: dict, out: dict) -> dict:
-    missing = [name for name in RUNS if name not in out.get("runs", {})]
-    if missing:                    # never replace the stored benchmark with a depleted one
-        raise RuntimeError(f"record lacks {', '.join(missing)}; stored results unchanged")
+    problems = run_problems(out.get("runs", {}))
+    if problems:                   # never replace the stored benchmark with a depleted or mismatched one
+        raise RuntimeError(f"{'; '.join(problems)}; stored results unchanged")
     line = np.genfromtxt(root / "ref" / AUTHORS_LINE, delimiter=",", skip_header=1)
     z_rel = np.array(cfg["sensors"]["Z_m"])
     out["authors_cfd_c"] = line_at(z_rel, line[:, 1], line[:, 0])     # None beyond the line's extent
@@ -1001,8 +1050,8 @@ def main() -> None:
     ap.add_argument("--iterations", type=int, help="override case.yaml (smoke runs)")
     a = ap.parse_args()
     cfg = load()
-    if a.iterations:
-        cfg["iterations"] = {g: a.iterations for g in cfg["iterations"]}
+    if a.iterations:               # smoke run: never matches the benchmark counts, so reduce refuses it
+        cfg["smoke_iterations"] = a.iterations
     if a.command == "fetch":
         fetch(a.root, cfg)
     elif a.command == "geometry":

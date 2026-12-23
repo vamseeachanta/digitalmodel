@@ -73,7 +73,7 @@ Vertical spacing is one rack unit (44.45 mm) divided by 1, 1.5 and 2, anchored a
 | Grid | Cells | Spacing x, y, z (mm) | Ratio to the next coarser (cells^1/3) | Fluid volume (m3) | Baffle faces | Sealed cells removed | Solver time (s) |
 |---|---:|---|---:|---:|---:|---:|---:|
 | coarse | 163 843 | 66.8, 67.1, 44.5 | | 32.642 | 10 796 | 30 | 423 |
-| medium | 551 449 | 44.3, 44.8, 29.6 | 1.499 | 32.411 | 26 332 | 212 | 1 843 |
+| medium | 551 449 | 44.3, 44.8, 29.6 | 1.499 | 32.412 | 26 332 | 212 | 1 843 |
 | fine | 1 328 835 | 33.4, 33.2, 22.2 | 1.341 | 32.703 | 55 164 | 535 | 4 501 |
 | authors (mesh check) | 2 522 282 | snappyHexMesh | | 32.262 | | | 4 314 (1 500 iterations) |
 
@@ -134,9 +134,11 @@ for g in coarse medium fine; do python dc07_data_centre.py mesh --root DIR --gri
 for g in coarse medium fine; do python dc07_data_centre.py run --root DIR --grid $g; done
 python dc07_data_centre.py run --root DIR --grid medium  --variant authors_file
 python dc07_data_centre.py run --root DIR --grid authors --variant authors_file --iterations 1500
-python dc07_data_centre.py reduce --root DIR        # writes results.json, results.md and profiles.png; refuses unless all five runs exist
+python dc07_data_centre.py reduce --root DIR        # writes results.json, results.md and profiles.png; refuses unless all five benchmark runs exist
 python dc07_data_centre.py recompare --root DIR     # comparison only, from the stored results.json (needs data.tar.xz)
 ```
+
+`reduce` and `recompare` write nothing here unless each of the five run names holds a record of its own variant and grid, its manifest shows the case.yaml iteration count (4 000 Cartesian, 1 500 authors' mesh) and, in `reduce`, its probes end at that iteration and fill both averaging windows. A run made with any other `--iterations` value is a smoke run: `reduce` leaves its result in `DIR/results.partial.json` and fails.
 
 Raw fields and meshes stay under `DIR`; only the reduced files here are kept. Total solver time on 6 ranks of a shared 20-core aarch64 host was 3.7 h. `tests/cfd/test_dc07_data_centre.py` checks the mapping, the source terms, the interval rule, the grid-order gate, the authors'-line coverage, the mesh-directory and run-case ownership (a DC-07 record with the same grid and variant), the refusal of an incomplete reduction and the stored record without running OpenFOAM.
 

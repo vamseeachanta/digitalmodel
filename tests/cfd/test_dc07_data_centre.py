@@ -400,12 +400,12 @@ def test_reduce_with_missing_runs_leaves_the_benchmark_alone(tmp_path, monkeypat
     monkeypatch.setattr(dc, "DOC", doc)
     root = tmp_path / "run"
     (root / "ref").mkdir(parents=True)                    # fetched root, no solver manifests
-    with pytest.raises(RuntimeError, match="5 of 5 runs missing"):
+    with pytest.raises(RuntimeError, match="5 problem"):
         dc.reduce(root, CFG)
     assert (doc / "results.json").read_bytes() == saved
     assert sorted(p.name for p in doc.iterdir()) == ["results.json"]
     partial = json.loads((root / "results.partial.json").read_text(encoding="utf-8"))
-    assert partial["runs"] == {} and len(partial["missing"]) == 5
+    assert partial["runs"] == {} and len(partial["problems"]) == 5
 
 
 @pytest.mark.skipif(not RESULTS_PATH.is_file(), reason="no stored results")
@@ -433,3 +433,128 @@ def test_table3_caption_names_the_full_gci_and_its_half():
     caption = next(line for line in text.splitlines() if line.startswith("Table 3."))
     assert "U_num = GCI with factor 1.25 and order capped at 2 (shown)" in caption
     assert "u_num = U_num / 2" in caption and "halved" not in caption
+
+
+# ---- review round 6 (Codex, 23 Dec 2026) ----
+
+BENCH_FILES = ("results.json", "results.md", "profiles.png")
+
+
+def _bench_doc(tmp_path, monkeypatch):
+    """Copies of the three benchmark files in a scratch DOC; returns it and their bytes."""
+    doc = tmp_path / "doc"
+    doc.mkdir()
+    saved = {}
+    for name in BENCH_FILES:
+        saved[name] = (dc.DOC / name).read_bytes()
+        (doc / name).write_bytes(saved[name])
+    monkeypatch.setattr(dc, "DOC", doc)
+    return doc, saved
+
+
+def _line_csv(d):
+    line = d["authors_cfd_line"]
+    return np.column_stack((line["t_c"], line["z_rel_m"]))
+
+
+def _misfile(d, mode):
+    if mode == "smoke":
+        d["runs"]["table1-fine"]["manifest"]["iterations"] = 30
+    else:                                        # medium record copied into the authors' mesh slot
+        d["runs"]["authors_file-authors"] = json.loads(json.dumps(d["runs"]["authors_file-medium"]))
+
+
+@pytest.mark.skipif(not RESULTS_PATH.is_file(), reason="no stored results")
+@pytest.mark.parametrize("mode", ["smoke", "duplicate"])
+def test_finish_refuses_a_smoke_run_or_a_misfiled_record(tmp_path, monkeypatch, mode):
+    d = json.loads(RESULTS_PATH.read_text(encoding="utf-8"))
+    _misfile(d, mode)
+    assert sorted(d["runs"]) == sorted(dc.RUNS)            # all five names present
+    doc, saved = _bench_doc(tmp_path, monkeypatch)
+    monkeypatch.setattr(dc.np, "genfromtxt", lambda *_a, **_k: _line_csv(d))
+    monkeypatch.setattr(dc, "plot", lambda *_a: (_ for _ in ()).throw(AssertionError("plot reached")))
+    with pytest.raises(RuntimeError, match="table1-fine: 30 iterations|authors_file-authors: holds"):
+        dc.finish(tmp_path, CFG, d)
+    assert {n: (doc / n).read_bytes() for n in BENCH_FILES} == saved
+
+
+def _fake_root(tmp_path, d, last):
+    """Five run cases rebuilt from the stored records, probes every 10 iterations up to ``last[name]``."""
+    root = tmp_path / "run"
+    for name, rec in d["runs"].items():
+        case = root / name
+        (case / "postProcessing/sensors/0").mkdir(parents=True)
+        (case / "case_setup.json").write_text(json.dumps(
+            {"tool": dc.TOOL_ID, "grid": rec["grid"], "variant": rec["variant"], "servers": rec["servers"],
+             "total_power_w": rec["power_w"], "mesh": {"cells": rec["cells"]}}), encoding="utf-8")
+        man = dict(rec["manifest"], iterations=last[name])
+        (case / "manifest.json").write_text(json.dumps(man), encoding="utf-8")
+        temps = [v + 273.15 for v in rec["sensor_c"]] + [300.0] * dc.LINE_N
+        rows = [" ".join([str(i)] + [f"{t:.4f}" for t in temps]) for i in range(10, last[name] + 1, 10)]
+        (case / "postProcessing/sensors/0/T").write_text("\n".join(rows) + "\n", encoding="utf-8")
+    return root
+
+
+@pytest.mark.skipif(not RESULTS_PATH.is_file(), reason="no stored results")
+@pytest.mark.parametrize("mode", ["smoke", "duplicate"])
+def test_reduce_refuses_a_smoke_run_or_a_misfiled_case(tmp_path, monkeypatch, mode):
+    d = json.loads(RESULTS_PATH.read_text(encoding="utf-8"))
+    last = {name: rec["manifest"]["iterations"] for name, rec in d["runs"].items()}
+    if mode == "smoke":
+        last["table1-fine"] = 30
+    else:
+        d["runs"]["authors_file-authors"] = json.loads(json.dumps(d["runs"]["authors_file-medium"]))
+        last["authors_file-authors"] = 4000
+    root = _fake_root(tmp_path, d, last)
+    doc, saved = _bench_doc(tmp_path, monkeypatch)
+    pub = np.column_stack((CFG["sensors"]["rack_unit"], np.zeros(12), d["published_file"]["previous_column_c"],
+                           d["published_file"]["retrofitted_column_c"]))
+    monkeypatch.setattr(dc, "sensor_log", lambda _p: d["measured"])
+    monkeypatch.setattr(dc, "cooler_log", lambda _p: d["cooler_log"])
+    monkeypatch.setattr(dc.np, "genfromtxt", lambda p, **_k: pub if "exhaust" in str(p) else _line_csv(d))
+    monkeypatch.setattr(dc, "patch_value", lambda *_a: 300.0)
+    monkeypatch.setattr(dc.ht, "final_residuals", lambda _p: {})
+    monkeypatch.setattr(dc, "plot", lambda *_a: (_ for _ in ()).throw(AssertionError("plot reached")))
+    with pytest.raises(RuntimeError, match="probes end at iteration 30|authors_file-authors: holds"):
+        dc.reduce(root, CFG)
+    assert {n: (doc / n).read_bytes() for n in BENCH_FILES} == saved
+    assert (root / "results.partial.json").is_file()
+
+
+def test_run_record_needs_both_windows_filled(tmp_path):
+    case = tmp_path / "table1-fine"
+    (case / "postProcessing/sensors/0").mkdir(parents=True)
+    (case / "case_setup.json").write_text(json.dumps({"grid": "fine", "variant": "table1"}), encoding="utf-8")
+    rows = [" ".join([str(i)] + ["300"] * (12 + dc.LINE_N)) for i in (1000, 2500, 4000)]   # 1 sample per window
+    (case / "postProcessing/sensors/0/T").write_text("\n".join(rows) + "\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="windows hold 1 and 1 probe samples, need 100"):
+        dc.run_record(case, CFG)
+
+
+def test_smoke_iterations_never_change_the_benchmark_counts(monkeypatch):
+    monkeypatch.setattr(sys, "argv", ["dc07", "reduce", "--iterations", "30"])
+    seen = {}
+    monkeypatch.setattr(dc, "reduce", lambda root, cfg: seen.update(cfg=cfg))
+    dc.main()
+    assert seen["cfg"]["iterations"] == {"coarse": 4000, "medium": 4000, "fine": 4000, "authors": 1500}
+    assert dc.benchmark_iterations() == seen["cfg"]["iterations"]
+    assert dc.run_problems(json.loads(RESULTS_PATH.read_text(encoding="utf-8"))["runs"]) == []
+
+
+@pytest.mark.skipif(not RESULTS_PATH.is_file(), reason="no stored results")
+def test_reduce_accepts_the_five_benchmark_runs(tmp_path, monkeypatch):
+    d = json.loads(RESULTS_PATH.read_text(encoding="utf-8"))
+    root = _fake_root(tmp_path, d, {name: rec["manifest"]["iterations"] for name, rec in d["runs"].items()})
+    doc, _ = _bench_doc(tmp_path, monkeypatch)
+    pub = np.column_stack((CFG["sensors"]["rack_unit"], np.zeros(12), d["published_file"]["previous_column_c"],
+                           d["published_file"]["retrofitted_column_c"]))
+    monkeypatch.setattr(dc, "sensor_log", lambda _p: d["measured"])
+    monkeypatch.setattr(dc, "cooler_log", lambda _p: d["cooler_log"])
+    monkeypatch.setattr(dc.np, "genfromtxt", lambda p, **_k: pub if "exhaust" in str(p) else _line_csv(d))
+    monkeypatch.setattr(dc, "patch_value", lambda *_a: 300.0)
+    monkeypatch.setattr(dc.ht, "final_residuals", lambda _p: {})
+    monkeypatch.setattr(dc, "plot", lambda *_a: None)
+    out = dc.reduce(root, CFG)
+    for n in dc.RUNS:
+        assert out["runs"][n]["sensor_c"] == pytest.approx(d["runs"][n]["sensor_c"], abs=1e-3)
+    assert json.loads((doc / "results.json").read_text(encoding="utf-8"))["runs"]["authors_file-authors"]["manifest"]["iterations"] == 1500
