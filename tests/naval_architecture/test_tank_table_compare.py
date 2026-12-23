@@ -10,6 +10,7 @@ starboard; model A measures LCG from the aft perpendicular and TCG positive to p
 from __future__ import annotations
 
 import math
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -496,7 +497,7 @@ def test_group_pool_with_nan_and_missing_optional_columns():
 
 def test_convention_check_compares_fractions_like_the_member_check():
     # Raw net volume +0.5 % plus 5e-10 (as a fraction), equal basis 0 %. The allowance is
-    # 1e-9 of the 0.005 fraction limit, so +0.0050000005 is not more than 0.005: no flag.
+    # an absolute 1e-9 on the fraction, so +0.0050000005 is within 0.005 + 1e-9: no flag.
     # Comparing in percentage points (0.50000005 against 0.5 + 1e-9) flagged it.
     p = 0.99 * 1.0050000005
     a = [dict(unit("A", 99), permeability=0.99)]
@@ -513,6 +514,12 @@ def test_convention_check_compares_fractions_like_the_member_check():
     ["--csv", "same.out", "--markdown", "SAME.OUT"],
     ["--csv", "out./r.csv"],
     ["--csv", "A.CSV"],
+    ["--csv", "same.out", "--markdown", "same.out::$DATA"],
+    ["--csv", "same.out", "--markdown", "same.out:report"],
+    ["--csv", "same.out", "--markdown", "\\\\?\\{cwd}\\same.out"],
+    ["--csv", "same.out", "--markdown", "//?/{cwd}/same.out"],
+    ["--csv", "same.out", "--markdown", "\\\\.\\{cwd}\\same.out"],
+    ["--csv", "C:same.out:x", "--markdown", "r.md"],
 ])
 def test_cli_refuses_windows_ambiguous_outputs(tmp_path, monkeypatch, capsys, outputs):
     # Windows drops a trailing dot or space and ignores case, so these name one file there.
@@ -522,6 +529,7 @@ def test_cli_refuses_windows_ambiguous_outputs(tmp_path, monkeypatch, capsys, ou
     pd.DataFrame(table_a()).to_csv("a.csv", index=False)
     pd.DataFrame(table_b()).to_csv("b.csv", index=False)
     before = {p.name: p.read_bytes() for p in tmp_path.iterdir()}
+    outputs = [o.replace("{cwd}", str(tmp_path)) for o in outputs]
     assert main(["a.csv", "b.csv", *outputs]) == 2
     assert "error:" in capsys.readouterr().out
     assert {p.name: p.read_bytes() for p in tmp_path.iterdir()} == before
@@ -536,3 +544,31 @@ def test_cli_trailing_dot_name_allowed_off_windows(tmp_path, monkeypatch):
     assert main(["a.csv", "b.csv", "--csv", "same.out", "--markdown", "same.out."]) == 0
     assert (tmp_path / "same.out").read_text().splitlines()[0].count(",") > 0
     assert (tmp_path / "same.out.").read_text().startswith("# Tank-table comparison")
+
+
+@pytest.mark.parametrize("path, refused", [
+    ("same.out::$DATA", True),
+    ("\\\\?\\C:\\w\\same.out", True),
+    ("\\\\.\\C:\\w\\same.out", True),
+    ("//?/C:/w/same.out", True),
+    ("C:\\w\\same.out", False),
+    ("C:same.out", False),
+    ("\\\\server\\share\\same.out", False),
+    ("sub/same.out", False),
+])
+def test_windows_unsupported_forms(path, refused):
+    from digitalmodel.naval_architecture.tank_table_compare import _windows_unsupported
+    assert (_windows_unsupported(Path(path)) is not None) is refused
+
+
+def test_cli_stops_before_markdown_overwrites_the_csv(tmp_path, monkeypatch, capsys):
+    # Backstop for an alias the name checks cannot see before the CSV exists (on Windows,
+    # an 8.3 short name). With the name checks bypassed, the CSV survives and main is 2.
+    import digitalmodel.naval_architecture.tank_table_compare as ttc
+    monkeypatch.setattr(ttc, "_output_clash", lambda *a, **k: None)
+    monkeypatch.chdir(tmp_path)
+    pd.DataFrame(table_a()).to_csv("a.csv", index=False)
+    pd.DataFrame(table_b()).to_csv("b.csv", index=False)
+    assert main(["a.csv", "b.csv", "--csv", "same.out", "--markdown", "same.out"]) == 2
+    assert "Markdown report was not written" in capsys.readouterr().out
+    assert not (tmp_path / "same.out").read_text().startswith("# Tank-table comparison")

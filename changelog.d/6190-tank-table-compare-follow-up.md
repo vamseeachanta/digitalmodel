@@ -3,6 +3,9 @@
   named; grouped matches use the same A-relative volume test as one-to-one matches; flag
   limits are inclusive with a roundoff allowance; the command line refuses an output path
   that names an input table or the other output.
-- Pass 2 drops a candidate whose lightest possible pair already fails the volume test before
-  the eight-candidate cut; on Windows the command line refuses output names ending in a dot
-  or a space and compares names without case.
+- Pass 2 drops a candidate whose lightest possible pair already exceeds the upper volume
+  limit before the eight-candidate cut (a pair below the lower limit can still grow, so it
+  is kept); on Windows the command line refuses output names ending in a dot or a space,
+  names with a file stream (`same.out::$DATA`) or a `\\?\` or `\\.\` prefix, and
+  compares names without case. If the Markdown output still turns out to be the CSV file
+  once the CSV exists, the command stops with code 2 before overwriting it.

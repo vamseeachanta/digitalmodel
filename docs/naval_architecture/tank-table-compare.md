@@ -37,8 +37,8 @@ to starboard, so its frame is `--b-origin 50 0 0 --b-signs 1 -1 1`.
    sides, as in pass 1. Pass 3 matches on centroid only, at three times the tolerance.
    Passes 1 and 3 pick the nearest centroids first. Pass 2 takes the single tanks from the
    largest down. Its candidates are the 8 nearest tanks on the other side, after
-   dropping any tank that would fail the volume test even with the smallest other tank
-   as its only partner. It ranks candidate groups by volume error, then by centroid
+   dropping any tank whose pair with the smallest other tank already exceeds the upper
+   volume limit. A pair below the lower limit is kept, since more members can add to it. It ranks candidate groups by volume error, then by centroid
    distance, then by the number of members.
 3. The differences are `(B − A) / A × 100`, both as reported and at equal permeability
    and SpGr (the "equal basis" columns). A permeability of 0.95 against 0.985 reads
@@ -72,7 +72,14 @@ value. A summed weight divided by a mean SpGr would hide differences between mem
 The command line stops with an error, before writing anything, when `--csv` or
 `--markdown` names an input table, or when both name the same file. On Windows it also
 refuses an output name that ends in a dot or a space, because Windows drops those
-characters, and it treats names that differ only in case as the same file.
+characters, and it treats names that differ only in case as the same file. It also
+refuses an output name with a colon after the drive, which names a file stream
+(`same.out::$DATA` is the file `same.out`), and a `\\?\` or `\\.\` namespace prefix.
+Microsoft documents both forms: [file streams](https://learn.microsoft.com/en-us/windows/win32/fileio/file-streams)
+and [Win32 file namespaces](https://learn.microsoft.com/en-us/windows/win32/fileio/naming-a-file#win32-file-namespaces).
+As a last check, the command stops with code 2 before writing the Markdown report if
+that file turns out to be the CSV it has just written (for example, through an 8.3 short
+name); the CSV is then kept.
 
 ## Example
 

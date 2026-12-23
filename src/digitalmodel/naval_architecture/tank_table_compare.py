@@ -799,6 +799,20 @@ def _windows_ambiguous(p: Path) -> bool:
                for x in re.split(r"[\\/]", str(p)))
 
 
+def _windows_unsupported(p: Path) -> Optional[str]:
+    r"""Why Windows could open ``p`` as an alias of a plain name, or None. Two forms are
+    refused: a ``\\?\`` or ``\\.\`` namespace prefix (Win32 file namespaces), and a
+    colon after the drive, which names a file stream (``same.out::$DATA`` is the unnamed
+    data stream of ``same.out``, so the file itself)."""
+    text = str(p)
+    if text.replace("/", "\\").startswith(("\\\\?\\", "\\\\.\\", "\\??\\")):
+        return "uses a \\\\?\\ or \\\\.\\ namespace prefix"
+    rest = text[2:] if re.match(r"^[A-Za-z]:", text) else text
+    if ":" in rest:
+        return "names a file stream (a colon after the drive)"
+    return None
+
+
 def _same_path(p: Path, q: Path, windows: bool = False) -> bool:
     """True when two paths name one file (same resolved path, or a link to it). With
     ``windows``, paths that differ only in case or trailing dots and spaces are one file."""
@@ -820,6 +834,10 @@ def _output_clash(args, windows: Optional[bool] = None) -> Optional[str]:
     inputs = [("table A", Path(args.table_a)), ("table B", Path(args.table_b))]
     if windows:
         for flag, out in outputs:
+            why = _windows_unsupported(out)
+            if why:
+                return (f"{flag} {out!s} {why}, which Windows can open as another name "
+                        "for a plain file; give a plain path")
             if _windows_ambiguous(out):
                 return (f"{flag} {out!s} ends a name in a dot or a space, which Windows "
                         "drops; give the name without it")
@@ -853,6 +871,12 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     if args.csv:
         result.write_csv(args.csv)
     if args.markdown:
+        if args.csv and _same_path(args.csv, args.markdown):
+            # Backstop for any alias the name checks miss (e.g. an 8.3 short name): the
+            # CSV now exists, so samefile sees it; stop rather than overwrite it.
+            print(f"error: --markdown {args.markdown} is the --csv file {args.csv}; "
+                  "the Markdown report was not written")
+            return 2
         result.write_markdown(args.markdown)
     print(result.to_markdown())
     return 0
