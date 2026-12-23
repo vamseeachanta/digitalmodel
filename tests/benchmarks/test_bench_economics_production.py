@@ -108,6 +108,23 @@ def test_topics_are_covered():
         assert count >= minimum, f"{prefix}: {count} cases, want {minimum}"
 
 
+REFUSAL_BASES = ("module docstring", "function docstring", "function validation", "benchmark criterion")
+
+
+def test_refusal_cases_state_their_basis():
+    """Every refusal case names one basis; only IPR flow_rate needs the benchmark criterion."""
+    refusals = [c for c in CASES if "error" in c["expected"]]
+    for case in refusals:
+        ref = case["source"]["ref"]
+        assert any(basis in ref for basis in REFUSAL_BASES), case["id"]
+    criterion = sorted(c["id"] for c in refusals if "benchmark criterion" in c["source"]["ref"])
+    assert criterion == ["ipr-composite-nan-pwf-refused", "ipr-fetkovich-nan-pwf-refused",
+                         "ipr-linear-nan-pwf-refused", "ipr-vogel-nan-pwf-refused"]
+    for case in refusals:
+        if case.get("call", "").startswith("digitalmodel.marine_ops.arps:"):
+            assert "module docstring" in case["source"]["ref"], case["id"]
+
+
 def test_known_gaps_name_existing_cases():
     ids = {c["id"] for c in CASES}
     assert set(KNOWN_GAPS) <= ids

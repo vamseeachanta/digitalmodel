@@ -37,13 +37,20 @@
 # least-squares fit of exact data gets rel 1e-8; a root found by bisection or
 # brentq gets an absolute tolerance equal to the solver's stated step.
 #
-# Benchmark criterion (not a documented promise of the modules): invalid input
-# (NaN, a value outside a function's domain) shall raise ValueError rather
-# than return a number. This benchmark sets the criterion itself.
-# docs/vision/CALCULATIONS-VISION.md states no invalid-input rule,
-# marine_ops/arps.py leaves validation to its callers, and the IPR flow_rate
-# docstrings promise no exception. Cases that apply it cite "benchmark
-# criterion" in source.ref.
+# Invalid input (NaN, a value outside a function's domain) shall raise
+# ValueError rather than return a number. Each refusal case states its basis
+# in source.ref:
+#   module docstring / function docstring   the module documents the refusal:
+#       marine_ops/arps.py (both public functions, #5982),
+#       field_development/production_profile.py rate_at_time and
+#       cumulative_production (Raises: ValueError for nonfinite arguments),
+#       marginal_well_economics.monthly_rate, _money_year.restatement and
+#       field_development.economics.select_internal_rate (no unique rate).
+#   function validation   the function checks the input in code
+#       (volumetrics, lng_export_economics, wind_energy.costing).
+#   benchmark criterion   a requirement this benchmark adds: the four IPR
+#       flow_rate methods (production_engineering/ipr_models.py) document no
+#       exception for a NaN Pwf.
 
 # Shared inputs (read through YAML anchors; not cases).
 profile_defaults:
@@ -140,7 +147,7 @@ cases:
   units: {qi: STB/d, decline: 1/d, b: "-", days: d, error: "-"}
   source:
     type: hand_calculation
-    ref: Arps (1945) defines q for real t >= 0; benchmark criterion, invalid input is refused (see header)
+    ref: Arps (1945) defines q for real t >= 0; module docstring, NaN days raise ValueError (#5982)
   hand_calculation: A NaN time has no rate; the call shall raise ValueError, not return NaN.
 
 - id: arps-rate-negative-decline-refused
@@ -151,7 +158,7 @@ cases:
   units: {qi: STB/d, decline: 1/d, b: "-", days: d, error: "-"}
   source:
     type: hand_calculation
-    ref: Arps (1945), D is the (nonnegative) nominal decline; module docstring states D in 1/day and b in [0, 1]
+    ref: Arps (1945), D is the (nonnegative) nominal decline; module docstring, negative decline raises ValueError (#5982)
   hand_calculation: >-
     D = -0.001 1/d is an incline, outside the Arps decline domain; the call shall
     raise ValueError instead of returning a rate above qi.
@@ -1138,7 +1145,7 @@ cases:
   units: {rates: 1/period, error: "-"}
   source:
     type: textbook
-    ref: Lorie and Savage (1955); two nonnegative rates give no unique IRR
+    ref: Lorie and Savage (1955); two nonnegative rates give no unique IRR; function docstring, no unique rate raises ValueError
   hand_calculation: Both 25 % and 400 % are nonnegative, so no single IRR exists; the call raises ValueError.
 
 - id: irr-numpy-int64-flows
