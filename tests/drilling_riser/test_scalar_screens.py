@@ -67,6 +67,40 @@ def test_kim_zero_frequency_limit_is_exact():
     assert kim(3809.5) == pytest.approx(0.125 * math.sqrt(50 / 381000), rel=1e-15)
 
 
+def test_kim_numpy_scalars_cannot_overflow_the_balance():
+    # W = 196132 lbf, 1 lbf below the cancellation fixture: P_ref =
+    # 381000 * 196132 / 196133 = 380998.0574406 lbf, so 3810 psi on 100 in²
+    # leaves -1.9425594 lbf and must raise for every input type. With the raw
+    # np.int32 inside a Fraction, -381000 * 196133 = -74726673000 wrapped to
+    # -1712228968 where a C long is 32 bits (round 3 review of #5902).
+    np = pytest.importorskip("numpy")
+    kim = screening.kim_natural_frequency_with_pressure
+    for p_int in (np.int32(3810), 3810.0, np.int64(3810), np.float32(3810)):
+        with pytest.raises(ValueError, match="internal_pressure_psi"):
+            kim(0.125, p_int, 0.0, 100.0, 1000.0, 196132.0)
+    # The exact zero still holds with NumPy integers and float32.
+    assert kim(0.125, np.int32(3810), np.int32(0), np.int32(100),
+               np.int32(1000), np.int32(196133)) == 0.0
+    assert kim(0.125, np.float32(3810), 0, 100, 1000, 196133) == 0.0
+    # With no pressure the frequency is unchanged. Before the fix,
+    # 4 * 10**10 * 10**10 wrapped in int64 and this raised ValueError.
+    big = np.int64(10**10)
+    assert kim(0.125, 0, 0, 0, big, big) == 0.125
+    # Integral inputs stay exact: 2**53 + 1 is not a float.
+    assert kim(0.125, 0, 0, 0, 1000, 2**53 + 1) == 0.125
+
+
+def test_kim_extreme_inputs_raise_or_return_cleanly():
+    kim = screening.kim_natural_frequency_with_pressure
+    # f^2 + g * delta_T / (4 W L) = 1e-320 + 196133/6096 * 1 / 4e8
+    # = 8.0436e-8 Hz², so f_p = 2.8361086e-4 Hz.
+    expected = math.sqrt(1e-320 + (196133 / 6096) / (4 * 1000 * 100000))
+    assert kim(1e-160, 0, 1, 1, 1000, 100000) == pytest.approx(expected, rel=1e-12)
+    # A 1e308 psi overload raises the documented ValueError, not OverflowError.
+    with pytest.raises(ValueError, match="internal_pressure_psi"):
+        kim(0.125, 1e308, 0, 100, 1000, 196133)
+
+
 def test_response_scaling():
     assert screening.grant_faired_drag_coefficient(1.2) == pytest.approx(0.84)
     assert screening.jacobsen_suppression_damage_ratio(0.8, 0.75) == 0.2

@@ -21,6 +21,7 @@ All forces in lbf, pressures in psi, lengths in ft unless noted.
 """
 
 import math
+import numbers
 from fractions import Fraction
 
 from digitalmodel.common import _screening as _checks
@@ -161,7 +162,9 @@ def kim_natural_frequency_with_pressure(
     The sign of P_ref + delta_T decides zero and buckling. It is evaluated
     exactly from the inputs and g = 196133 / 6096 ft/s², so floating-point
     rounding cannot turn an overload into zero or zero into a small
-    frequency.
+    frequency. NumPy scalars are first converted to built-in numbers
+    (integers exactly), so fixed-width integer overflow cannot flip that
+    sign. Only the final ratio and square root are rounded to float.
 
     Reference: derived here from the tensioned-beam frequency above
     (digitalmodel #5895). The module header lists Kim and Hibbard (1975),
@@ -170,44 +173,76 @@ def kim_natural_frequency_with_pressure(
     screen. The earlier normalisation W / pi^2 had no length and no
     derivation.
     """
-    _checks.require_positive("fn_vacuum_hz", fn_vacuum_hz)
-    _checks.require_non_negative("internal_pressure_psi", internal_pressure_psi)
-    _checks.require_non_negative("external_pressure_psi", external_pressure_psi)
-    _checks.require_non_negative("pipe_cross_section_in2", pipe_cross_section_in2)
-    _checks.require_positive("riser_length_ft", riser_length_ft)
-    _checks.require_positive("riser_weight_lbf", riser_weight_lbf)
-
-    # Net pressure change on pipe cross-section (lbf/in^2 * in^2 = lbf)
-    # External pressure increases effective tension; internal reduces it.
-    delta_pressure_psi = external_pressure_psi - internal_pressure_psi
-    # Convert pressure × area to lbf; 1 ft^2 = 144 in^2 (no conversion needed,
-    # pipe_cross_section already in in^2)
-    delta_tension_lbf = delta_pressure_psi * pipe_cross_section_in2
-
-    # First-mode reference force P_ref = 4 W L f^2 / g (lbf), see docstring.
-    # Floats convert to Fraction exactly, so the signed balance
-    # P_ref + delta_T is exact and its sign decides zero and buckling.
-    f_vac = Fraction(fn_vacuum_hz)
-    reference_axial = (
-        4 * Fraction(riser_weight_lbf) * Fraction(riser_length_ft) * f_vac**2
-        / _G_FT_PER_S2_EXACT
+    # Use the validated built-in numbers, never the raw inputs: a NumPy
+    # fixed-width integer kept inside a Fraction wraps on overflow and can
+    # flip the sign of the balance below (review of #5902, round 3).
+    f_vac = _exact_number(
+        fn_vacuum_hz, _checks.require_positive("fn_vacuum_hz", fn_vacuum_hz)
     )
-    exact_delta_tension = (
-        Fraction(external_pressure_psi) - Fraction(internal_pressure_psi)
-    ) * Fraction(pipe_cross_section_in2)
-    net_force = reference_axial + exact_delta_tension
+    p_int = _exact_number(
+        internal_pressure_psi,
+        _checks.require_non_negative("internal_pressure_psi", internal_pressure_psi),
+    )
+    p_ext = _exact_number(
+        external_pressure_psi,
+        _checks.require_non_negative("external_pressure_psi", external_pressure_psi),
+    )
+    area = _exact_number(
+        pipe_cross_section_in2,
+        _checks.require_non_negative("pipe_cross_section_in2", pipe_cross_section_in2),
+    )
+    length = _exact_number(
+        riser_length_ft, _checks.require_positive("riser_length_ft", riser_length_ft)
+    )
+    weight = _exact_number(
+        riser_weight_lbf, _checks.require_positive("riser_weight_lbf", riser_weight_lbf)
+    )
+
+    # Net pressure force on the single area (psi * in^2 = lbf). External
+    # pressure increases effective tension; internal reduces it.
+    # First-mode reference force P_ref = 4 W L f^2 / g (lbf), see docstring.
+    # Every input is an exact Fraction, so the signed balance P_ref + delta_T
+    # is exact and its sign decides zero and buckling.
+    reference_axial = 4 * weight * length * f_vac**2 / _G_FT_PER_S2_EXACT
+    delta_tension = (p_ext - p_int) * area
+    net_force = reference_axial + delta_tension
     if net_force < 0:
         raise ValueError(
             "internal_pressure_psi exceeds external_pressure_psi by so much that "
-            f"P_ref + delta_T = {float(net_force):.6g} lbf is negative "
-            f"(delta_T = {delta_tension_lbf:.6g} lbf): the riser has buckled "
+            f"P_ref + delta_T = {_format_lbf(net_force)} lbf is negative "
+            f"(delta_T = {_format_lbf(delta_tension)} lbf): the riser has buckled "
             "under the effective compression and has no real natural "
             "frequency (assetutilities #325)"
         )
     if net_force == 0:
         return 0.0
 
-    return fn_vacuum_hz * math.sqrt(float(net_force / reference_axial))
+    ratio = net_force / reference_axial
+    try:
+        return float(f_vac) * math.sqrt(float(ratio))
+    except OverflowError:
+        # The ratio alone is too large for a float, e.g. a tiny vacuum
+        # frequency; f_p^2 = f_vac^2 * ratio = g * (P_ref + delta_T) / (4 W L).
+        return math.sqrt(float(f_vac**2 * ratio))
+
+
+def _exact_number(raw: object, checked: float) -> Fraction:
+    """Exact value of a validated input as a Fraction of built-in ints.
+
+    Integral inputs (Python or NumPy integers) keep their exact integer
+    value; other reals use the float that the validator returned.
+    """
+    if isinstance(raw, numbers.Integral):
+        return Fraction(int(raw))
+    return Fraction(checked)
+
+
+def _format_lbf(force: Fraction) -> str:
+    """Format a force for an error message without overflowing a float."""
+    try:
+        return f"{float(force):.6g}"
+    except OverflowError:
+        return "-inf" if force < 0 else "inf"
 
 
 def grant_faired_drag_coefficient(
