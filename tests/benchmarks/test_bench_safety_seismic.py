@@ -249,3 +249,46 @@ def test_reader_refuses_a_missing_acceleration_column(tmp_path, text):
     path.write_text(text, encoding="utf-8")
     with pytest.raises(ValueError):
         read_ascii_accelerogram(path, units="m_s2")
+
+
+# Review round 3: a solver that reports pseudo-acceleration (PSA) as absolute
+# acceleration (SA) must fail at least one scored case.
+def _psa_reported_as_sa(monkeypatch):
+    import dataclasses
+
+    from digitalmodel.seismic import spectrum
+
+    real = spectrum.elastic_response_spectrum
+
+    def mutant(*args, **kwargs):
+        s = real(*args, **kwargs)
+        return dataclasses.replace(s, sa_m_s2=s.psa_m_s2.copy())
+
+    monkeypatch.setattr(spectrum, "elastic_response_spectrum", mutant)
+
+
+def test_damped_step_fails_when_psa_is_reported_as_sa(monkeypatch):
+    """At zeta 0.2, PSA/A 1.5266218 is 2.87 percent below SA/A 1.5717400."""
+    case = BY_ID["spectrum-step-20pct-overshoot"]
+    assert "SA_over_A" in case["expected"]
+    assert run.run_case(case)["passes"]
+    _psa_reported_as_sa(monkeypatch)
+    rows = {r["output"]: r for r in run.run_case(case)["rows"]}
+    assert not rows["SA_over_A"]["passes"]
+    assert rows["PSA_over_A"]["passes"]
+
+
+def test_some_scored_sa_case_fails_when_psa_is_reported_as_sa(monkeypatch):
+    sa_cases = [c for c in CASES if not c.get("assumed")
+                and {"SA", "SA_over_A"} & set(c["expected"])]
+    _psa_reported_as_sa(monkeypatch)
+    assert any(not run.run_case(c)["passes"] for c in sa_cases)
+
+
+def test_damped_step_sa_expectation_is_the_closed_form_peak():
+    """Peak of |w^2 u + 2 z w v|/A at t = (pi - 2 asin z)/(w b) is 1 + exp(-z w t)."""
+    w, z = 2 * math.pi, 0.2
+    b = math.sqrt(1 - z * z)
+    t = (math.pi - 2 * math.asin(z)) / (w * b)
+    expected = BY_ID["spectrum-step-20pct-overshoot"]["expected"]["SA_over_A"]
+    assert expected == pytest.approx(1 + math.exp(-z * w * t), rel=1e-15)

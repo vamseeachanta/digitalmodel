@@ -778,14 +778,22 @@ cases:
   function: digitalmodel.seismic.spectrum:elastic_response_spectrum
   adapter: response_spectrum
   inputs: {T: 1.0, zeta: 0.2, dt: 0.001, duration: 5.0, ground: const, A: 1.0}
-  expected: {PSA_over_A: 1.526620599330303}
+  expected: {PSA_over_A: 1.526620599330303, SA_over_A: 1.5717400275847768}
   tolerance: {rel: 1.0e-5}
-  units: {T: s, zeta: "-", dt: s, duration: s, ground: "-", A: m/s2, PSA_over_A: "-"}
+  units: {T: s, zeta: "-", dt: s, duration: s, ground: "-", A: m/s2, PSA_over_A: "-", SA_over_A: "-"}
   source:
     type: textbook
-    ref: Chopra (2012) Sec. 4.3, 1 + exp(-pi zeta / sqrt(1 - zeta^2))
+    ref: >-
+      Chopra (2012) Sec. 4.3, 1 + exp(-pi zeta / sqrt(1 - zeta^2)) for PSA; SA is the peak of
+      |u'' + ag| = |w^2 u + 2 zeta w u'| from the same closed-form step response
   hand_calculation: >-
-    zeta = 0.2: exp(-0.2 pi / 0.979796) = exp(-0.641275) = 0.526621; ratio 1.526621.
+    PSA: zeta = 0.2: exp(-0.2 pi / 0.979796) = exp(-0.641275) = 0.526621; ratio 1.526621.
+    SA: from rest, w^2 u + 2 zeta w u' = A [1 - exp(-zeta w t) cos(wD t + phi) / b], b = sqrt(1 - zeta^2)
+    = 0.9797959, phi = asin zeta = 0.2013579 rad. Its peak is at wD t = pi - 2 phi, so
+    t = (pi - 2 asin zeta) / (w b) = 0.4448945 s, where cos(wD t + phi) = -b and SA / A =
+    1 + exp(-zeta w t) = 1 + exp(-0.5590709) = 1.5717400. Average-acceleration stepping at 1 ms
+    gives 1.5717420 at 0.445 s (rel 1.26e-6); reporting PSA as SA gives 1.5266218 (rel -2.87e-2)
+    and fails.
 
 - id: spectrum-step-negative-ground
   function: digitalmodel.seismic.spectrum:elastic_response_spectrum
