@@ -115,8 +115,9 @@ def check_ffs_level1(
         design_factor: Required keyword, no default. Design (location class)
             factor F of the original design code, in (0, 1]; for example
             49 CFR 192.111(a) gives 0.72 / 0.60 / 0.50 / 0.40 for class 1-4,
-            subject to 192.111(b)-(d). Booleans, NumPy ones included, are
-            rejected.
+            subject to 192.111(b)-(d). Booleans (NumPy ones and 0-d
+            Boolean arrays included) and arrays with any dimension are
+            rejected; 0-d numeric arrays are accepted as scalars.
 
     Returns:
         dict with acceptable, rsf, mawp_psi, mawp_reduced,
@@ -150,7 +151,8 @@ def check_ffs_level1(
     if not _is_finite(outer_diameter_in) or outer_diameter_in <= 0:
         raise ValueError("outer_diameter_in must be positive and finite")
 
-    # Design-code MAWP with measured thickness: P = 2 S F E t / D (#6032)
+    # Screening pressure, not a code MAWP: 49 CFR 192.105(a) form with
+    # measured wall in place of nominal, P = 2 S F E t / D, T = 1 (#6032)
     mawp_psi = (
         2.0 * smys_psi * design_factor * weld_efficiency * t_measured
     ) / outer_diameter_in
@@ -174,6 +176,12 @@ def check_ffs_level1(
 
 
 def _is_finite(value: object) -> bool:
+    # Inputs are scalars. A 0-d array is unwrapped first, so np.array(True)
+    # meets the Boolean check below; arrays with any dimension are rejected.
+    if isinstance(value, np.ndarray):
+        if value.ndim != 0:
+            return False
+        value = value[()]
     # Booleans are not numbers here: True would pass as 1.0 (#6032, NumPy too).
     if isinstance(value, (bool, np.bool_)):
         return False

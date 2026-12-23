@@ -25,7 +25,7 @@ CASE = dict(t_measured=0.30, t_required=0.25, t_nominal=0.312,
             smys_psi=52000.0, outer_diameter_in=20.0)
 
 
-def test_published_case_mawp_and_rejection():
+def test_constructed_case_mawp_and_rejection():
     r = check_ffs_level1(**CASE, design_pressure_psi=1200.0, design_factor=0.72)
     assert r["mawp_psi"] == pytest.approx(1123.2, rel=1e-9)
     assert r["remaining_pressure_fraction"] == pytest.approx(1123.2 / 1200.0)
@@ -74,3 +74,47 @@ def test_numeric_unit_design_factor_valid(factor):
     r = check_ffs_level1(**CASE, design_pressure_psi=1200.0, design_factor=factor)
     assert r["mawp_psi"] == pytest.approx(1560.0, rel=1e-9)
     assert r["acceptable"] is True
+
+
+# Round 3: a zero-dimensional array is an ndarray, not np.bool_, so it used
+# to pass the Boolean guard and set F or E to 1 (1560 psi, accepted).
+@pytest.mark.parametrize(
+    "factor", [np.array(True), np.array(False), np.array(1, dtype=bool),
+               np.array(True, dtype=object), np.array([0.72]),
+               np.array([0.72, 0.60]), np.array([]), np.array(np.nan)])
+def test_array_design_factor_rejected(factor):
+    with pytest.raises(ValueError, match="design_factor"):
+        check_ffs_level1(**CASE, design_pressure_psi=1200.0, design_factor=factor)
+
+
+@pytest.mark.parametrize(
+    "efficiency", [np.array(True), np.array([1.0]), np.array([0.85, 1.0])])
+def test_array_weld_efficiency_rejected(efficiency):
+    with pytest.raises(ValueError, match="weld_efficiency"):
+        check_ffs_level1(**CASE, design_pressure_psi=1000.0,
+                         weld_efficiency=efficiency, design_factor=0.72)
+
+
+@pytest.mark.parametrize("thickness", [np.array(True), np.array([0.30])])
+def test_array_thickness_rejected(thickness):
+    with pytest.raises(ValueError, match="t_measured"):
+        check_ffs_level1(**{**CASE, "t_measured": thickness},
+                         design_pressure_psi=1200.0, design_factor=0.72)
+
+
+def test_zero_dim_numeric_arrays_still_valid():
+    # 0-d numeric arrays are unwrapped, not rejected: same 1123.2 psi result.
+    r = check_ffs_level1(**CASE, design_pressure_psi=np.array(1200),
+                         weld_efficiency=np.array(1.0, dtype=np.float32),
+                         design_factor=np.array(0.72))
+    assert r["mawp_psi"] == pytest.approx(1123.2, rel=1e-6)
+    assert r["acceptable"] is False
+    assert r["mawp_reduced"] is True
+
+
+def test_zero_dim_weld_efficiency_085():
+    # 1560 x 0.72 x 0.85 = 954.72 psi, below the 1000 psi demand.
+    r = check_ffs_level1(**CASE, design_pressure_psi=1000.0,
+                         weld_efficiency=np.array(0.85), design_factor=0.72)
+    assert r["mawp_psi"] == pytest.approx(954.72, rel=1e-9)
+    assert r["acceptable"] is False
