@@ -14,6 +14,7 @@ import io
 import sys
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -30,7 +31,7 @@ CASES = run.load_cases()
 KNOWN_GAPS: dict[str, str] = {
     "fft-parseval-power-100hz": "#6000: FFT power integrates to fs x mean square (200 for 2.0 m2)",
     "fft-psd-parseval-100hz": "#6000: compute_psd(method='fft') is not a density (2048 for 20.48 m2/Hz)",
-    "fft-parseval-nyquist-bin": "#6002: even-length FFT spectrum drops the Nyquist bin (0 for 1.0 m2)",
+    "fft-parseval-nyquist-bin": "#6002: even-length FFT spectrum drops the Nyquist bin (no bin 32 for 64 m2/Hz and 1.0 m2)",
     "wfft-hann-amplitude": "#6003: window_averaged_fft omits the Hann coherent gain (1.0 for 2.0 m)",
     "damage-basquin-single-cycle": "#6072: Basquin curve uses the stress range, not the alternating stress (0.001953125 for 1.9073486328125e-06)",
 }
@@ -325,3 +326,52 @@ def test_lhs_strata_uses_boundaries_not_floor(last, strata):
     u = (np.arange(10) + 0.5) / 10
     u[-1] = np.nextafter(0.9, 0.0) if last == "below_0.9" else 0.9
     assert run._strata_with_one_sample(u, np.int32(10)) == strata
+
+
+def test_one_sided_power_rejects_mirror(fake_analyzer):
+    # Two-sided length 1024 > N//2 + 1 = 513. Bin 40 (3.90625 Hz) and its mirror
+    # 984 (96.09375 Hz) each hold 1024^2 / (1024 x 100) = 10.24; only bin 40 is in
+    # [0, 50] Hz, so the one-sided integral is 10.24 x 100/1024 = 1, not 2.
+    frame = _psd_frame(power_k=10.24, psd_k=0.0, n=1024)
+    frame.loc[984, "power"] = 10.24
+    fake_analyzer.frame = frame
+    case = _case("fft-parseval-power-100hz")
+    assert not run.run([case])[0]["passes"]
+
+
+@pytest.mark.parametrize("n, k", [(32, 31), (33, 31), (34, 33)])
+def test_nyquist_energy_must_be_at_nyquist(fake_analyzer, n, k):
+    # All 64 at a wrong bin sums to 64/64 = 1 m2; the Nyquist bin 32 must hold 64 m2/Hz.
+    case = _case("fft-parseval-nyquist-bin")
+    frame = _psd_frame(power_k=64.0, psd_k=0.0, n=n, k=k)
+    frame["frequency"] = np.arange(n) / 64
+    fake_analyzer.frame = frame
+    assert not run.run([case])[0]["passes"]
+
+
+def test_nyquist_control_passes(fake_analyzer):
+    # 33 rows (0..N/2) with X_32 = 64 -> endpoint density 64^2 / (64 x 1) = 64 m2/Hz.
+    case = _case("fft-parseval-nyquist-bin")
+    frame = _psd_frame(power_k=64.0, psd_k=0.0, n=33, k=32)
+    frame["frequency"] = np.arange(33) / 64
+    fake_analyzer.frame = frame
+    assert run.run([case])[0]["passes"]
+
+
+@pytest.mark.parametrize("np_int", [np.int32, np.int64])
+def test_fft_requested_bin_numpy_integer_k(fake_analyzer, np_int):
+    # k as a NumPy integer still reads bin 32, and k beyond the rows raises.
+    inputs = dict(_case("fft-parseval-nyquist-bin")["inputs"], k=np_int(32))
+    frame = _psd_frame(power_k=64.0, psd_k=0.0, n=33, k=32)
+    frame["frequency"] = np.arange(33) / 64
+    fake_analyzer.frame = frame
+    assert run._spectrum(inputs)["psd_k"] == 64.0
+    fake_analyzer.frame = frame.iloc[:32]
+    with pytest.raises(ValueError):
+        run._spectrum(inputs)
+
+
+def test_parseval_refs_do_not_cite_dct_equation():
+    # Oppenheim & Schafer (2010) Eq. 8.159 is the DCT-II pair, not DFT Parseval.
+    text = run.DEFAULT_CASES.read_text(encoding="utf-8")
+    assert "8.159" not in text and "8.6.4" not in text

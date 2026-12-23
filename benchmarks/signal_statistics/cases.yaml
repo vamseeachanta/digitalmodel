@@ -27,7 +27,12 @@
 #
 # Test records: a sinusoid with k whole cycles in N samples sits exactly on
 # DFT bin k, so its DFT is closed form (X_k = -j A N / 2 for A sin, A N / 2 for
-# A cos, zero elsewhere) and there is no leakage. Signal amplitudes are in m,
+# A cos, zero elsewhere, for an interior bin 0 < k < N/2; at DC and, for even N,
+# at the Nyquist bin k = N/2, A cos gives X_k = A N) and there is no leakage.
+#
+# Parseval for the DFT (hand derivation from the NumPy DFT definition
+# X_k = sum_n x_n exp(-2 pi j k n / N) and the orthogonality of the exponentials):
+# sum_n |x_n|^2 = (1/N) sum_k |X_k|^2, so the mean square is sum_k |X_k|^2 / N^2. Signal amplitudes are in m,
 # so a PSD is in m2/Hz.
 #
 # One-sided spectrum convention (MathWorks fft documentation, single-sided
@@ -123,7 +128,7 @@ cases:
   units: {method: "-", fs: Hz, N: "-", A: m, shape: "-", dc: m, mean_square: m2}
   source:
     type: hand_calculation
-    ref: Parseval's theorem, Oppenheim & Schafer (2010), Sec. 8.6.4 (Eq. 8.159)
+    ref: DFT Parseval relation sum|x|^2 = (1/N) sum|X|^2 (hand derivation, see file header; NumPy fft definitions)
   hand_calculation: A zero record has a zero DFT; every amplitude and the mean square are 0.
 
 # ===========================================================================
@@ -138,7 +143,7 @@ cases:
   units: {method: "-", fs: Hz, N: "-", A: m, k: "-", shape: "-", detrend: "-", mean_square: m2}
   source:
     type: textbook
-    ref: Parseval's theorem for the DFT, Oppenheim & Schafer (2010), Eq. 8.159; one-sided PSD G_k = 2|X_k|^2/(N fs), scipy.signal.periodogram 'density' scaling (V**2/Hz)
+    ref: DFT Parseval relation sum|x|^2 = (1/N) sum|X|^2 (hand derivation, see file header; NumPy fft definitions); one-sided PSD G_k = 2|X_k|^2/(N fs), scipy.signal.periodogram 'density' scaling (V**2/Hz)
   hand_calculation: >-
     Mean square of A sin = A^2 / 2 = 2.0 m2, so sum(G_k) df = 2.0 m2 for a
     one-sided PSD. The 'power' column is |X_k|^2 2/N = 2048 at bin 40; times
@@ -153,7 +158,7 @@ cases:
   units: {method: "-", fs: Hz, N: "-", A: m, k: "-", shape: "-", detrend: "-", mean_square: m2}
   source:
     type: textbook
-    ref: Oppenheim & Schafer (2010), Eq. 8.159
+    ref: DFT Parseval relation sum|x|^2 = (1/N) sum|X|^2 (hand derivation, see file header; NumPy fft definitions)
   hand_calculation: As fft-parseval-power-100hz with fs = 1 Hz; mean square A^2/2 = 2.0 m2.
 
 - id: fft-psd-parseval-100hz
@@ -165,7 +170,7 @@ cases:
   units: {method: "-", fs: Hz, N: "-", A: m, k: "-", shape: "-", detrend: "-", mean_square: m2, psd_k: m2/Hz}
   source:
     type: textbook
-    ref: Oppenheim & Schafer (2010), Eq. 8.159; scipy.signal.periodogram 'density' scaling
+    ref: DFT Parseval relation sum|x|^2 = (1/N) sum|X|^2 (hand derivation, see file header; NumPy fft definitions); scipy.signal.periodogram 'density' scaling
   hand_calculation: >-
     One-sided PSD at bin 40 = 2 |X_40|^2 / (N fs) = 2 x 1024^2 / (1024 x 100) =
     20.48 m2/Hz = (A^2/2) / df; integral 20.48 x 100/1024 = 2.0 m2.
@@ -179,7 +184,7 @@ cases:
   units: {method: "-", fs: Hz, N: "-", shape: "-", detrend: "-", mean_square: m2}
   source:
     type: hand_calculation
-    ref: Oppenheim & Schafer (2010), Eq. 8.159; variance of 1..n = (n^2 - 1)/12
+    ref: DFT Parseval relation sum|x|^2 = (1/N) sum|X|^2 (hand derivation, see file header; NumPy fft definitions); variance of 1..n = (n^2 - 1)/12
   hand_calculation: >-
     NumPy int64 record 1..9, mean removed: mean square = (81 - 1)/12 = 6.6667 m2;
     odd N has no Nyquist bin, fs = 1 Hz keeps the normalisation neutral.
@@ -188,15 +193,19 @@ cases:
   function: digitalmodel.signal_processing.signal_analysis.core.spectral:SpectralAnalyzer.compute_spectrum
   adapter: spectrum
   inputs: {method: fft, fs: 1.0, N: 64, A: 1.0, k: 32, shape: cos, detrend: none}
-  expected: {mean_square: 1.0}
+  expected: {mean_square: 1.0, psd_k: 64.0}
   tolerance: {rel: 1.0e-9}
-  units: {method: "-", fs: Hz, N: "-", A: m, k: "-", shape: "-", detrend: "-", mean_square: m2}
+  units: {method: "-", fs: Hz, N: "-", A: m, k: "-", shape: "-", detrend: "-", mean_square: m2, psd_k: m2/Hz}
   source:
     type: standard
-    ref: MathWorks fft documentation (bins 0..N/2 kept, Nyquist not doubled); Oppenheim & Schafer (2010), Eq. 8.159
+    ref: MathWorks fft documentation (bins 0..N/2 kept, Nyquist not doubled); DFT Parseval relation sum|x|^2 = (1/N) sum|X|^2 (hand derivation, see file header; NumPy fft definitions)
   hand_calculation: >-
     cos(pi n) = (-1)^n, mean square 1.0 m2, all of it in the Nyquist bin
-    X_32 = 64; a one-sided spectrum of an even record keeps bins 0..N/2.
+    X_32 = sum (-1)^n (-1)^n = 64 (not A N / 2 = 32: the endpoint is not
+    split between k and N - k). A one-sided spectrum of an even record keeps
+    bins 0..N/2 and does not double the endpoint, so G_32 = |X_32|^2 / (N fs) =
+    64^2 / (64 x 1) = 64 m2/Hz at 32/64 = 0.5 Hz; integral 64 x 1/64 = 1.0 m2.
+    Parseval: 64^2 / 64^2 = 1.
 
 # ===========================================================================
 # PSD by Welch and periodogram
@@ -226,7 +235,7 @@ cases:
   units: {method: "-", fs: Hz, N: "-", A: m, k: "-", shape: "-", mean_square: m2, psd_k: m2/Hz}
   source:
     type: textbook
-    ref: Oppenheim & Schafer (2010), Eq. 8.159 and Sec. 10.5.1; scipy.signal.periodogram 'density'
+    ref: DFT Parseval relation sum|x|^2 = (1/N) sum|X|^2 (hand derivation, see file header; NumPy fft definitions); Oppenheim & Schafer (2010), Sec. 10.5.1; scipy.signal.periodogram 'density'
   hand_calculation: G_40 = 2 x 1024^2 / (1024 x 100) = 20.48 m2/Hz; integral A^2/2 = 2.0 m2.
 
 - id: psd-periodogram-parseval-ramp-odd
@@ -238,7 +247,7 @@ cases:
   units: {method: "-", fs: Hz, N: "-", A: m, shape: "-", mean_square: m2}
   source:
     type: hand_calculation
-    ref: Parseval, Oppenheim & Schafer (2010), Eq. 8.159; scipy.signal.periodogram default detrend 'constant'
+    ref: DFT Parseval relation sum|x|^2 = (1/N) sum|X|^2 (hand derivation, see file header; NumPy fft definitions); scipy.signal.periodogram default detrend 'constant'
   hand_calculation: Ramp 0..10, mean removed; variance (11^2 - 1)/12 = 10.0 m2.
 
 - id: psd-periodogram-int64
@@ -250,7 +259,7 @@ cases:
   units: {method: "-", fs: Hz, N: "-", shape: "-", mean_square: m2}
   source:
     type: hand_calculation
-    ref: Oppenheim & Schafer (2010), Eq. 8.159
+    ref: DFT Parseval relation sum|x|^2 = (1/N) sum|X|^2 (hand derivation, see file header; NumPy fft definitions)
   hand_calculation: NumPy int64 record 1..9; variance (81 - 1)/12 = 6.6667 m2, independent of fs.
 
 - id: psd-welch-zero-record

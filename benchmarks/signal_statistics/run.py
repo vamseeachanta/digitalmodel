@@ -173,8 +173,11 @@ def _spectrum(inp: dict) -> dict:
     nonfinite and the case fails. For the FFT methods (fft, psd_fft,
     periodogram) bin k is read by position, so the frequency column must be
     the real-FFT grid k fs / N (``scipy.fft.rfftfreq``) to rounding; a shifted,
-    rescaled or NaN grid raises ValueError. Row count is not checked here (a
-    missing Nyquist bin is scored by its own case).
+    rescaled or NaN grid raises ValueError. More than N//2 + 1 rows (a
+    two-sided spectrum, whose mirror bins would be integrated) raises
+    ValueError, and so does a requested bin k that is not returned. Fewer rows
+    (an even record without its Nyquist endpoint) are allowed here; the
+    Nyquist case scores that bin's density directly.
     """
     from digitalmodel.signal_processing.signal_analysis import SpectralAnalyzer
 
@@ -192,7 +195,11 @@ def _spectrum(inp: dict) -> dict:
         s = sa.compute_spectrum(x, **kwargs)
     freq = s["frequency"].to_numpy(dtype=float)
     if method in _FFT_GRID_METHODS:
-        df = fs / len(x)
+        n = len(x)
+        if len(freq) > n // 2 + 1:
+            raise ValueError(f"{len(freq)} bins exceed the one-sided length N//2 + 1 = "
+                             f"{n // 2 + 1}; bins above Nyquist would be integrated")
+        df = fs / n
         grid = np.arange(len(freq)) * df
         if not np.allclose(freq, grid, rtol=1e-12, atol=1e-12 * fs):
             raise ValueError("frequency column is not the real-FFT grid k fs / N; "
@@ -202,8 +209,10 @@ def _spectrum(inp: dict) -> dict:
     density = s["psd"] if method == "psd_fft" else s["power"]
     out = {"dc": float(s["magnitude"].iloc[0]), "mean_square": float(density.sum(skipna=False) * df),
            "f_peak": float(freq[int(np.argmax(density.to_numpy()))]), "n_bins": len(s)}
-    if "k" in inp and method in ("fft", "psd_fft", "periodogram") and int(inp["k"]) < len(s):
+    if "k" in inp and method in _FFT_GRID_METHODS:
         kk = int(inp["k"])
+        if not 0 <= kk < len(s):
+            raise ValueError(f"bin k = {kk} is not among the {len(s)} returned bins")
         out["amp_k"] = float(s["magnitude"].iloc[kk])
         if method != "periodogram":
             out["phase_k_deg"] = math.degrees(float(s["phase"].iloc[kk]))
