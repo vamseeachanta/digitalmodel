@@ -101,8 +101,8 @@ def test_hull_toughness_letter_does_not_change_strength():
 @pytest.mark.parametrize(
     "name, smys, smts",
     # Issue #5999: Rm minima for 3 mm <= t <= 100 mm (yield for t <= 16 mm);
-    # 430 / 510 MPa are the t < 3 mm minima. S420 is not reviewed here.
-    [("S275", 275.0, 410.0), ("S355", 355.0, 470.0), ("S420", 420.0, 520.0)],
+    # 430 / 510 MPa are the t < 3 mm minima. S420 is not an EN 10025-2 grade.
+    [("S275", 275.0, 410.0), ("S355", 355.0, 470.0)],
 )
 def test_en_10025_published_values(name, smys, smts):
     g = get(name)
@@ -110,6 +110,23 @@ def test_en_10025_published_values(name, smys, smts):
     assert g.smys_mpa == smys
     assert g.smts_mpa == smts
     assert g.E_mpa == 210_000.0
+
+
+def test_s420_keeps_assumed_pair_with_unresolved_product_standard():
+    """S420N is EN 10025-3 and S420M is EN 10025-4; the suffix is not stored.
+
+    The 420 / 520 MPa pair is preserved as an assumption; neither structured
+    field may claim EN 10025-2.
+    """
+    g = get("S420")
+    assert (g.smys_mpa, g.smts_mpa, g.E_mpa) == (420.0, 520.0, 210_000.0)
+    assert g.standard == "EN 10025-3/-4 (unresolved)"
+    for text in (g.standard, g.source):
+        assert "10025-2" not in text
+    for family in ("EN 10025-3", "EN 10025-4", "S420N", "S420M", "unresolved"):
+        assert family in g.source
+    assert "assumed" in g.notes.lower()
+    assert [x.name for x in by_standard("EN 10025-2")] == ["S275", "S355"]
 
 
 @pytest.mark.parametrize("name, smts", [("S275", 410.0), ("S355", 470.0)])
