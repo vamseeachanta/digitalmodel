@@ -7,7 +7,13 @@
     "implementation": "src/digitalmodel/structural/analysis/wall_thickness_codes/dnv_st_f101.py",
     "symbol": "DnvStF101Strategy._check_combined_loading",
     "reviewed_revision": "3a5ea5e79f1197335d032c6d6b17cb8751d9911f",
+    "reviewed_revision_role": "historical baseline",
     "sha256": "d05555480dbaa073d427595036f3c05ac44eb3e19716a3893f661717b3fdddaa",
+    "calculation_source": {
+      "path": "src/digitalmodel/structural/analysis/wall_thickness_codes/dnv_st_f101.py",
+      "sha256": "d05555480dbaa073d427595036f3c05ac44eb3e19716a3893f661717b3fdddaa",
+      "changes_since_baseline": "#6112: moment and tension terms use gamma_sc_other; the review's comparison points are unaffected"
+    },
     "expression": "sqrt(m**2 + n**2 + q**2)",
     "terms": {
       "m": "gamma_sc_other * gamma_m * abs(bending_moment) / M_p (#6112)",

@@ -188,6 +188,10 @@ def assert_manifest(directory):
     manifest = json.loads((directory / "manifest.json").read_text())
     assert set(manifest["artifacts"]) == ARTIFACTS - {"manifest.json"}
     assert manifest["reviewed_source_revision"] == REVISION
+    # #6168 round 2: the revision is a historical baseline; the source digests
+    # identify the calculation source, which adds revision D (#6112).
+    assert manifest["reviewed_source_revision_role"] == "historical baseline"
+    assert "#6112" in manifest["calculation_source"]
     assert manifest["sources"]
     for name, digest in manifest["artifacts"].items():
         assert hashlib.sha256((directory / name).read_bytes()).hexdigest() == digest
@@ -270,6 +274,10 @@ def test_report_links_and_required_sections():
     for change in json.loads((REPORT / "changes.json").read_text()):
         assert all(html_value in page for html_value in (change["revision"], change["date"]))
         assert change["change"].replace("'", "&#x27;") in page
+    changes = json.loads((REPORT / "changes.json").read_text())
+    assert changes[-1]["revision"] == "D" and "#6112" in changes[-1]["change"]
+    assert "historical baseline" in page
+    assert "Public package source at reviewed revision" not in page
 
 
 def test_index_points_to_report():

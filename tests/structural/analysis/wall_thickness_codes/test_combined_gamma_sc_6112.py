@@ -4,7 +4,7 @@ DNV-OS-F101 (October 2013) Sec. 5 D605, Eq. 5.28, factors the moment and the
 tension terms by gamma_m gamma_SC, with gamma_SC from the row of Table 5-3 for
 the limit states other than pressure containment: 1.04 / 1.14 / 1.26. The
 pressure-containment row (1.046 / 1.138 / 1.308) belongs to Eq. 5.6 only.
-gamma_m is 1.15 (Table 5-4).
+gamma_m is 1.15 (Table 5-2; Table 5-4 holds alpha_U).
 
 With no pressure the check reduces to g M_Sd / M_p (moment only) or
 g S_Sd / S_p (tension only), g = gamma_m gamma_SC.
