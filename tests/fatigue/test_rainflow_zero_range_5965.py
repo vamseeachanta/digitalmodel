@@ -9,6 +9,11 @@ remain, so fatpack does not check this result independently (see
 
 The callers that sum damage from a rainflow count give 0 for a flat history:
 ``assess_fatigue`` (and so ``assess_jumper_fatigue``) and the mooring workflow.
+Those two assessment APIs still refuse a history of fewer than two samples
+(``HistoryCase.stress_history_mpa`` has ``min_length=2``; the connector
+refuses fewer than two radii), so a one-point history reaches only
+``rainflow_count``, ``stress_histogram``, ``fatigue_life`` and the mooring
+workflow. The mooring workflow refuses a bin count below 1.
 
 Before the fix, ``rainflow_count`` returned one half cycle of range 0.0, and
 ``stress_histogram`` moved that zero range into a positive bin (centre 0.025
@@ -122,6 +127,12 @@ def test_assessment_of_a_flat_history_has_zero_damage():
     assert r.cases[0].cycles == []
 
 
+def test_assessment_still_refuses_a_one_point_history():
+    # Input contract kept (second reader, round 3): two samples minimum.
+    with pytest.raises(ValueError, match="at least 2"):
+        _assess([3.0])
+
+
 def test_assessment_mixes_flat_and_moving_histories():
     # The flat case adds 0; the moving case is the same as when assessed alone.
     alone = _assess([0.0, 100.0, 0.0])
@@ -164,3 +175,38 @@ def test_fatpack_wrapper_does_not_count_a_flat_history(history):
         result = CROSS_CHECK_PATHS["fatpack_core"].count(history)
     assert result.counts.size == 0
     fake.find_rainflow_cycles.assert_not_called()
+
+
+def _mooring_moving(tmp_path, bins):
+    line = {"material": "CHAIN", "stress_history_MPa": [0.0, 100.0, 0.0],
+            "n_repeats": 100_000, "n_bins": bins}
+    cfg = {**_MOORING_BASE, "output_dir": str(tmp_path / "r"), "lines": [line]}
+    return router({"mooring_fatigue": cfg})["mooring_fatigue"]
+
+
+def test_mooring_moving_history_fails_with_default_bins(tmp_path):
+    # Two half cycles of 100 MPa per repeat; 20 bins centre the range at
+    # 100.025 MPa: 1e5 * 100.025**3 / 6e10 = 1.667917 (second reader, round 3).
+    out = _mooring_moving(tmp_path, 20)
+    assert out["governing_damage"] == pytest.approx(1e5 * 100.025**3 / 6e10, rel=1e-9)
+    assert out["screening_status"] != "pass"
+
+
+@pytest.mark.parametrize("bins", [0, -1, np.int32(0), np.nan, 2.5, True, "x", None])
+def test_mooring_moving_history_refuses_a_nonpositive_bin_count(tmp_path, bins):
+    # Before the fix n_bins=0 gave zero bins, the zero row, damage 0 and a pass.
+    with pytest.raises(ValueError, match="n_bins"):
+        _mooring_moving(tmp_path, bins)
+
+
+@pytest.mark.parametrize("bins", [np.int32(20), 20.0])
+def test_mooring_accepts_whole_bin_counts(tmp_path, bins):
+    out = _mooring_moving(tmp_path, bins)
+    assert out["governing_damage"] == pytest.approx(1e5 * 100.025**3 / 6e10, rel=1e-9)
+
+
+def test_mooring_empty_history_is_refused(tmp_path):
+    line = {"material": "CHAIN", "stress_history_MPa": [], "n_repeats": 10}
+    cfg = {**_MOORING_BASE, "output_dir": str(tmp_path / "r"), "lines": [line]}
+    with pytest.raises(ValueError):
+        router({"mooring_fatigue": cfg})
