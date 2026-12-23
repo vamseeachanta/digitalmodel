@@ -157,23 +157,40 @@ def _check_fields(values: Dict) -> None:
 
 
 def _read_state(path: Path) -> 'CheckpointState':
-    """The one reader for the primary, rotation and the backup."""
-    data = _load_checkpoint_json(path)
+    """Read the backup (or any file) once and parse those bytes."""
+    return _parse_state(path.read_bytes(), path.name)
+
+
+def _parse_state(raw: bytes, name: str) -> 'CheckpointState':
+    """The one parser for the primary, rotation and the backup.
+
+    It parses bytes already read, so the bytes a checksum was checked
+    against are the bytes resumed: the file is never opened a second time.
+    """
+    data = _load_checkpoint_json(raw, name)
     _check_fields(data)
     return CheckpointState.from_dict(data)
 
 
-def _load_checkpoint_json(path: Path) -> Dict:
-    with open(path, 'r', encoding='utf-8') as f:
-        data = json.load(f, object_pairs_hook=_reject_duplicate_names)
+def _load_checkpoint_json(raw: bytes, name: str) -> Dict:
+    data = json.loads(raw.decode('utf-8'),
+                      object_pairs_hook=_reject_duplicate_names)
     marker = data.pop(_FORMAT_KEY, None) if type(data) is dict else None
     if type(marker) is not int or marker != CHECKPOINT_FORMAT:
         raise LegacyCheckpointError(
-            f"{path.name} was written by an earlier version (format "
+            f"{name} was written by an earlier version (format "
             f"{marker!r}, need {CHECKPOINT_FORMAT}); its values may have been "
             "changed by default=str, so it is not resumed: start a fresh run"
         )
     return data
+
+
+def _remove_leftover(path: Path) -> None:
+    """Remove a temp or kept file; on failure warn with its path and go on."""
+    try:
+        path.unlink(missing_ok=True)
+    except OSError as e:
+        logger.warning(f"Could not remove leftover file {path}: {e}")
 
 
 class CheckpointManager:
@@ -201,6 +218,7 @@ class CheckpointManager:
         self.state = CheckpointState()
         self._auto_save_interval = 100  # Auto-save every N files
         self._last_save_count = 0
+        self._lock_depth = 0  # >0 while this manager holds the save lock
     
     def initialize(self, source_path: Path, config: Dict) -> None:
         """
@@ -272,8 +290,7 @@ class CheckpointManager:
                     self._commit(staged)
                 finally:
                     for tmp, _ in staged:
-                        if tmp.exists():
-                            tmp.unlink()
+                        _remove_leftover(tmp)
 
             self._last_save_count = count
             
@@ -299,8 +316,11 @@ class CheckpointManager:
             return None
         
         try:
-            # Verify checksum
-            if not self._verify_checksum():
+            # The checksum is checked against one read of the primary, and
+            # that same buffer is parsed: a save that replaces the primary
+            # in between cannot hand this reader bytes it did not check.
+            raw = self._verify_checksum()
+            if not raw:
                 logger.warning("Checkpoint checksum verification failed")
                 if self.enable_backup:
                     logger.info("Attempting to load from backup")
@@ -309,7 +329,7 @@ class CheckpointManager:
             
             # Only this JSON is loaded; legacy pickle files are ignored.
             # Every save writes the checksum, so a missing one is refused.
-            self.state = _read_state(checkpoint_file)
+            self.state = _parse_state(raw, checkpoint_file.name)
             logger.info(f"Loaded checkpoint from {checkpoint_file}")
             
             # Log resume information
@@ -380,37 +400,42 @@ class CheckpointManager:
             in-memory pre-completion state is restored, the checkpoint
             folder is not removed and False is returned; the save's own
             log says whether the files on disk were put back.
+
+        The save lock is held from the final save until the folder is
+        removed, so no other save can land in between and be deleted.
         """
         saved_phase = self.state.current_phase
         saved_progress = dict(self.state.progress)
         try:
-            # Save final state
-            self.state.current_phase = "completed"
-            self.state.progress['completed'] = True
-            self.state.progress['completion_time'] = datetime.now().isoformat()
-            if not self.save(force=True):
-                self.state.current_phase = saved_phase
-                self.state.progress = saved_progress
-                logger.error("Completion not saved; checkpoint folder kept")
-                return False
-            
-            # Optionally remove checkpoint directory
-            if self.state.config.get('remove_checkpoint_on_success', True):
-                self.cleanup()
-            else:
-                logger.info(f"Checkpoint preserved at {self.checkpoint_dir}")
-            return True
+            with self._save_lock():
+                # Save final state
+                self.state.current_phase = "completed"
+                self.state.progress['completed'] = True
+                self.state.progress['completion_time'] = datetime.now().isoformat()
+                if not self.save(force=True):
+                    self.state.current_phase = saved_phase
+                    self.state.progress = saved_progress
+                    logger.error("Completion not saved; checkpoint folder kept")
+                    return False
+
+                # Optionally remove checkpoint directory
+                if self.state.config.get('remove_checkpoint_on_success', True):
+                    self.cleanup()
+                else:
+                    logger.info(f"Checkpoint preserved at {self.checkpoint_dir}")
+                return True
                 
         except Exception as e:
             logger.warning(f"Error marking checkpoint complete: {e}")
             return False
     
     def cleanup(self) -> None:
-        """Remove checkpoint directory."""
+        """Remove checkpoint directory, under the save lock."""
         try:
-            if self.checkpoint_dir.exists():
-                shutil.rmtree(self.checkpoint_dir)
-                logger.info("Checkpoint directory removed")
+            with self._save_lock():
+                if self.checkpoint_dir.exists():
+                    shutil.rmtree(self.checkpoint_dir)
+                    logger.info("Checkpoint directory removed")
         except Exception as e:
             logger.warning(f"Failed to remove checkpoint directory: {e}")
     
@@ -502,25 +527,36 @@ class CheckpointManager:
         Only such a primary may become the backup, so a damaged, legacy or
         unchecked primary never overwrites the last readable backup.
         """
-        checkpoint_file = self.checkpoint_dir / self.CHECKPOINT_FILE
-        if not checkpoint_file.exists() or not self._verify_checksum():
+        raw = self._verify_checksum()
+        if not raw:
             return None
         try:
-            _read_state(checkpoint_file)
+            _parse_state(raw, self.CHECKPOINT_FILE)
         except Exception as e:
             logger.warning(f"Current checkpoint not rotated to backup: {e}")
             return None
-        return checkpoint_file.read_bytes()
+        return raw
 
     @contextmanager
     def _save_lock(self):
-        """Hold an OS lock on ``checkpoint.lock`` for one save, or refuse.
+        """Hold an OS lock on ``.go_by_checkpoint.lock`` for one save, or refuse.
 
-        A second save on the same folder, from this process or another,
-        fails before it stages anything. The OS drops the lock if the
-        process dies, so no stale lock is left behind.
+        A second save on the same folder, from another manager in this
+        process or another process, fails before it stages anything. The
+        same manager may nest (completion holds it across save and
+        cleanup). The lock file sits in the target folder, beside the
+        checkpoint folder, so removing that folder never removes the lock
+        another writer is waiting on. The OS drops the lock if the process
+        dies, so no stale lock is left behind; the empty file stays.
         """
-        path = self.checkpoint_dir / 'checkpoint.lock'
+        if self._lock_depth:
+            self._lock_depth += 1
+            try:
+                yield
+            finally:
+                self._lock_depth -= 1
+            return
+        path = self.target_path / (self.CHECKPOINT_DIR + '.lock')
         fd = os.open(path, os.O_RDWR | os.O_CREAT, 0o644)
         try:
             try:
@@ -530,9 +566,11 @@ class CheckpointManager:
                     msvcrt.locking(fd, msvcrt.LK_NBLCK, 1)
             except OSError as e:
                 raise OSError(f"another save holds {path}") from e
+            self._lock_depth = 1
             try:
                 yield
             finally:
+                self._lock_depth = 0
                 if not fcntl:
                     os.lseek(fd, 0, os.SEEK_SET)
                     msvcrt.locking(fd, msvcrt.LK_UNLCK, 1)
@@ -552,7 +590,7 @@ class CheckpointManager:
         staged.append((tmp, final))
         if isinstance(content, str):
             os.close(fd)
-            tmp.write_text(content)
+            tmp.write_text(content, encoding="utf-8")
         else:
             with os.fdopen(fd, 'wb') as f:
                 f.write(content)
@@ -600,9 +638,12 @@ class CheckpointManager:
                     + "; ".join(failures)) from error
             raise
         finally:
+            # Once every replace has succeeded the save is committed; a
+            # copy that cannot be removed (Windows refuses to delete an
+            # open file) is reported and left, never turned into an error.
             for path in kept.values():
                 if path not in lost:
-                    path.unlink(missing_ok=True)
+                    _remove_leftover(path)
 
     @staticmethod
     def _keep(final: Path) -> Path:
@@ -652,30 +693,28 @@ class CheckpointManager:
                     "the checkpoint is loaded from JSON only"
                 )
 
-    def _verify_checksum(self) -> bool:
+    def _verify_checksum(self) -> Optional[bytes]:
         """
         Verify checkpoint checksum.
         
         Returns:
-            True if checksum is valid
+            The primary's bytes, read once, if they match the stored
+            checksum; None otherwise. Callers parse these bytes and never
+            reopen the file.
         """
         try:
             checkpoint_file = self.checkpoint_dir / self.CHECKPOINT_FILE
             checksum_file = self.checkpoint_dir / self.CHECKSUM_FILE
 
             if not checksum_file.exists():
-                return False  # every save writes one; its absence is damage
+                return None  # every save writes one; its absence is damage
             
-            stored_checksum = checksum_file.read_text().strip()
-            
-            hasher = hashlib.sha256()
-            with open(checkpoint_file, 'rb') as f:
-                hasher.update(f.read())
-            
-            current_checksum = hasher.hexdigest()
-            
-            return stored_checksum == current_checksum
+            stored_checksum = checksum_file.read_text(encoding="utf-8").strip()
+            raw = checkpoint_file.read_bytes()
+            if hashlib.sha256(raw).hexdigest() != stored_checksum:
+                return None
+            return raw
             
         except Exception as e:
             logger.warning(f"Checksum verification failed: {e}")
-            return False
+            return None
