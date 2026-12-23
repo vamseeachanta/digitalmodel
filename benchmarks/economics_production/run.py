@@ -30,8 +30,9 @@ Case format (see cases.yaml for the full description):
 * ``outputs``: output name -> path into the result. Path steps are separated
   by ``.``; a step is an attribute, a mapping key or an integer index. An
   empty path is the result itself.
-* ``expected``: output name -> expected value (number, string, bool or null).
-  ``.inf`` is matched exactly. The output name ``error`` expects the call to
+* ``expected``: output name -> expected value (number, string, bool, null or a
+  list of numbers). ``.inf`` is matched exactly. A list passes only when the
+  result has the same length and every element is within tolerance, in order. The output name ``error`` expects the call to
   raise: its value is the exception class name (for example ``ValueError``),
   and a call that returns instead fails with the returned value shown.
 * ``tolerance``: ``{rel: x}`` and/or ``{abs: x}``; a mapping keyed by output
@@ -113,6 +114,8 @@ def _extract(result: Any, path: str) -> Any:
         value = value.reshape(-1)[0]
     if isinstance(value, np.generic):
         value = value.item()
+    if isinstance(value, (list, tuple, np.ndarray)):
+        value = [v.item() if isinstance(v, np.generic) else v for v in value]
     return value
 
 
@@ -203,7 +206,7 @@ def _material_balance_undersaturated(inp: dict) -> dict:
 
 _HORNER_UNITS = {
     "q": "STB/d", "tp": "h", "k": "md", "h": "ft", "mu": "cp", "Bo": "rb/STB", "phi": "-",
-    "rw": "ft", "cw": "1/psi", "cf": "1/psi", "co": "1/psi", "s": "-", "p_star": "psi",
+    "rw": "ft", "cw": "1/psi", "cf": "1/psi", "co": "1/psi", "Sw": "-", "s": "-", "p_star": "psi",
     "permeability": "md", "skin_factor": "-",
 }
 
@@ -214,23 +217,32 @@ def _horner_buildup(inp: dict) -> dict:
 
     Pressures follow p = p* - m log10((tp + dt)/dt) with m = 162.6 q Bo mu / (k h),
     for dt = 1 to 20 h. The first sample (dt = 0.001 h) is the flowing pressure at
-    shut-in, from the skin equation with p1hr on the Horner line. q and tp are not
-    passed: analyze_buildup_test takes neither. ct = co + cw + cf.
+    shut-in, from the buildup skin equation (Earlougher 1977, Ch. 5) with p1hr on
+    the Horner line and the finite producing-time term:
+
+        s = 1.151 [(p1hr - pwf)/m - log10(k/(phi mu ct rw^2)) + 3.23 + log10((tp + 1)/tp)]
+
+    ct is saturation weighted, ct = So co + Sw cw + cf with So = 1 - Sw, and Sw is
+    passed to the reservoir the module reads. q and tp are not passed:
+    analyze_buildup_test takes neither.
     """
     from digitalmodel.marine_ops.reservoir.modeling import WellData, WellTestAnalysis
     from digitalmodel.marine_ops.reservoir.properties import (
         FluidProperties, ReservoirProperties, RockProperties)
 
     m = 162.6 * inp["q"] * inp["Bo"] * inp["mu"] / (inp["k"] * inp["h"])
-    ct = inp["co"] + inp["cw"] + inp["cf"]
+    sw = inp["Sw"]
+    ct = (1.0 - sw) * inp["co"] + sw * inp["cw"] + inp["cf"]
     p1hr = inp["p_star"] - m * math.log10((inp["tp"] + 1.0) / 1.0)
     log_term = math.log10(inp["k"] / (inp["phi"] * inp["mu"] * ct * inp["rw"] ** 2))
-    pwf = p1hr - m * (inp["s"] / 1.151 + log_term - 3.23)
+    time_term = math.log10((inp["tp"] + 1.0) / inp["tp"])
+    pwf = p1hr - m * (inp["s"] / 1.151 + log_term - 3.23 - time_term)
     reservoir = ReservoirProperties(
         rock=RockProperties(porosity=inp["phi"], permeability=inp["k"], thickness=inp["h"],
                             compressibility=inp["cf"]),
         fluids=FluidProperties(oil_viscosity=inp["mu"], oil_formation_volume_factor=inp["Bo"],
                                water_compressibility=inp["cw"]),
+        water_saturation=sw,
     )
     test = WellTestAnalysis(reservoir, WellData(well_id="W1", x_coord=0.0, y_coord=0.0,
                                                 measured_depth=8000.0, wellbore_radius=inp["rw"]))
@@ -245,6 +257,14 @@ def _horner_buildup(inp: dict) -> dict:
 # Comparison and reporting
 # ---------------------------------------------------------------------------
 def _within(actual: Any, expected: Any, tol: dict) -> tuple[bool, float | None]:
+    if isinstance(expected, list):
+        # A list (every internal rate, for example) passes only when it has the
+        # expected length and each element is within tolerance, in order.
+        if not isinstance(actual, (list, tuple)) or len(actual) != len(expected):
+            return False, None
+        checks = [_within(a, e, tol) for a, e in zip(actual, expected)]
+        rels = [rel for _, rel in checks if rel is not None]
+        return all(ok for ok, _ in checks), max(rels, default=None)
     if isinstance(expected, bool) or isinstance(expected, str) or expected is None:
         return actual == expected, None
     if isinstance(expected, float) and math.isinf(expected):
@@ -372,6 +392,8 @@ def run(cases: list[dict]) -> list[dict]:
 
 
 def _fmt(value: Any) -> str:
+    if isinstance(value, list):
+        return "[" + ", ".join(_fmt(v) for v in value) + "]"
     if isinstance(value, float):
         return f"{value:.6g}"
     return str(value)

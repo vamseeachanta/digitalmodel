@@ -10,9 +10,11 @@ from __future__ import annotations
 
 import importlib.util
 import io
+import math
 import sys
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -31,7 +33,8 @@ KNOWN_GAPS: dict[str, str] = {
         "#5977: tank material balance uses Bo - 1 for Bo - Boi and unweighted cw + cf; "
         "OOIP 290,653 STB against 11,201,282 STB",
     "buildup-horner-skin":
-        "#5978: Horner skin uses p* in place of p1hr; s = 3.609 against 2.000",
+        "#5978: Horner skin uses p* in place of p1hr, unweighted ct and no producing-time "
+        "term; s = 3.780 against 2.000",
     "buildup-horner-permeability-q200":
         "#5979: buildup analysis hard-codes q = 100 STB/d and tp = 24 h; k = 25 md against 50 md",
     "arps-eur-limit-above-initial-rate":
@@ -122,3 +125,76 @@ def test_runner_prints_pass_count():
     passed = run.report(results, out=out)
     assert f"{passed}/{len(CASES)} cases pass" in out.getvalue()
     assert passed == len(CASES) - len(KNOWN_GAPS)
+
+
+# Cases whose output is the whole list of internal rates: the length is scored too.
+IRR_LIST_CASES = ["irr-single-period", "irr-two-period-quadratic", "irr-three-period-level-growth",
+                  "irr-two-roots-abandonment", "irr-lorie-savage-pump", "irr-numpy-int64-flows",
+                  "irr-trailing-zero-flow"]
+
+
+@pytest.mark.parametrize("case_id", IRR_LIST_CASES)
+def test_irr_case_refuses_a_spurious_extra_root(case_id, monkeypatch):
+    """A list with the right rates plus one more (a spurious root) must fail."""
+    case = next(c for c in CASES if c["id"] == case_id)
+    good = run.run_case(case)["rows"][0]["actual"]
+    assert isinstance(good, list)
+    for wrong in (good + [good[-1] + 0.1], good[:-1], []):
+        monkeypatch.setattr(run, "_resolve", lambda _target, rates=wrong: lambda **kw: rates)
+        assert not run.run_case(case)["passes"], (case_id, wrong)
+
+
+def test_irr_reviewer_lists_fail(monkeypatch):
+    """The two wrong lists from the review: [0.1, 0.2] and [0.25, 4.0, 5.0]."""
+    by_id = {c["id"]: c for c in CASES}
+    for case_id, rates in [("irr-single-period", [0.1, 0.2]),
+                           ("irr-lorie-savage-pump", [0.25, 4.0, 5.0])]:
+        monkeypatch.setattr(run, "_resolve", lambda _target, r=rates: lambda **kw: r)
+        assert not run.run_case(by_id[case_id])["passes"], case_id
+
+
+def test_list_comparison_unusual_inputs():
+    tol = {"rel": 1.0e-9}
+    assert run._within([0.1, 0.2], [0.1, 0.2], tol)[0]
+    assert run._within([], [], tol)[0]
+    assert run._within([np.int32(1), np.float64(2.0)], [1.0, 2.0], tol)[0]
+    assert not run._within([0.1], [0.1, 0.2], tol)[0]
+    assert not run._within([0.1, 0.2], [0.1], tol)[0]
+    assert not run._within([float("nan")], [0.1], tol)[0]
+    assert not run._within(0.1, [0.1], tol)[0]
+    assert not run._within(None, [0.1], tol)[0]
+    assert not run._within([None], [0.1], tol)[0]
+
+
+def _horner_samples(monkeypatch, inputs):
+    """Run the Horner adapter and return the (dt, p) samples it generated."""
+    from digitalmodel.marine_ops.reservoir.modeling import WellTestAnalysis
+
+    samples = []
+    original = WellTestAnalysis.add_test_data
+
+    def record(self, dt, p):
+        samples.append((dt, p))
+        return original(self, dt, p)
+
+    monkeypatch.setattr(WellTestAnalysis, "add_test_data", record)
+    run.ADAPTERS["horner_buildup"][0](dict(inputs))
+    return samples
+
+
+def test_horner_fixture_is_textbook_buildup_for_skin_2(monkeypatch):
+    """Saturation-weighted ct and the finite producing-time term (Earlougher Ch. 5).
+
+    ct = So co + Sw cw + cf = 0.7 x 1e-5 + 0.3 x 3e-6 + 3e-6 = 10.9e-6 1/psi;
+    s = 1.151 [(p1hr - pwf)/m - log10(k/(phi mu ct rw^2)) + 3.23 + log10((tp + 1)/tp)].
+    """
+    inputs = next(c for c in CASES if c["id"] == "buildup-horner-skin")["inputs"]
+    samples = _horner_samples(monkeypatch, inputs)
+    pwf = samples[0][1]
+    assert pwf == pytest.approx(2867.685628, abs=1.0e-6)
+    m = 162.6 * 100.0 * 1.25 * 1.2 / (50.0 * 30.0)
+    p1hr = 3000.0 - m * math.log10(25.0)
+    ct = 0.7 * 1.0e-5 + 0.3 * 3.0e-6 + 3.0e-6
+    s = 1.151 * ((p1hr - pwf) / m - math.log10(50.0 / (0.2 * 1.2 * ct * 0.328 ** 2))
+                 + 3.23 + math.log10(25.0 / 24.0))
+    assert s == pytest.approx(2.0, abs=1.0e-9)

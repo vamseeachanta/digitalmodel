@@ -29,18 +29,21 @@
 #               Np = (qi / D) ln(qi / q)        (b = 1)
 # The rate forms are in Arps, "Analysis of Decline Curves", Trans. AIME 160
 # (1945) 228-247, doi:10.2118/945228-G; the cumulative forms are their
-# integrals (also in Economides, Hill, Ehlig-Economides and Zhu, Petroleum
-# Production Systems, 2nd ed. (2013), Ch. 1, and Ahmed, Reservoir Engineering
-# Handbook, Ch. 16).
+# integrals, printed with the rate forms in Blasingame, Analysis of Reservoir
+# Performance, Lecture 5, Decline Curve Analysis (Texas A&M, PETE 663, 2018),
+# slide 3 (cumulative there in terms of t; eliminating t gives the forms above).
 #
 # Tolerances: a closed-form evaluation in double precision gets rel 1e-9; a
 # least-squares fit of exact data gets rel 1e-8; a root found by bisection or
 # brentq gets an absolute tolerance equal to the solver's stated step.
 #
-# Invalid input (NaN, a value outside a function's domain) shall raise
-# ValueError: the repository's calculation guide asks every calculation to
-# refuse invalid input rather than return a number, and every scored module
-# documents ValueError for invalid input.
+# Benchmark criterion (not a documented promise of the modules): invalid input
+# (NaN, a value outside a function's domain) shall raise ValueError rather
+# than return a number. This benchmark sets the criterion itself.
+# docs/vision/CALCULATIONS-VISION.md states no invalid-input rule,
+# marine_ops/arps.py leaves validation to its callers, and the IPR flow_rate
+# docstrings promise no exception. Cases that apply it cite "benchmark
+# criterion" in source.ref.
 
 # Shared inputs (read through YAML anchors; not cases).
 profile_defaults:
@@ -137,7 +140,7 @@ cases:
   units: {qi: STB/d, decline: 1/d, b: "-", days: d, error: "-"}
   source:
     type: hand_calculation
-    ref: Arps (1945) defines q for real t >= 0; calculation guide, invalid input is refused
+    ref: Arps (1945) defines q for real t >= 0; benchmark criterion, invalid input is refused (see header)
   hand_calculation: A NaN time has no rate; the call shall raise ValueError, not return NaN.
 
 - id: arps-rate-negative-decline-refused
@@ -646,7 +649,7 @@ cases:
   units: {pwf_psi: psi, error: "-"}
   source:
     type: hand_calculation
-    ref: Vogel (1968), Eq. 1 is defined for 0 <= Pwf <= Pr; calculation guide, invalid input is refused
+    ref: Vogel (1968), Eq. 1 is defined for 0 <= Pwf <= Pr; benchmark criterion, invalid input is refused (see header)
   hand_calculation: >-
     A NaN Pwf has no rate. Returning 0 STB/d reads as "no inflow"; the call shall
     raise ValueError (from_test_point on the same class does).
@@ -688,7 +691,7 @@ cases:
   units: {pwf_psi: psi, error: "-"}
   source:
     type: hand_calculation
-    ref: calculation guide, invalid input is refused
+    ref: benchmark criterion, invalid input is refused (see header)
   hand_calculation: A NaN Pwf shall raise ValueError, not return 0 STB/d.
 
 - id: ipr-fetkovich-rate
@@ -728,7 +731,7 @@ cases:
   units: {pwf_psi: psi, error: "-"}
   source:
     type: hand_calculation
-    ref: calculation guide, invalid input is refused
+    ref: benchmark criterion, invalid input is refused (see header)
   hand_calculation: A NaN Pwf shall raise ValueError, not return 0 STB/d.
 
 - id: ipr-composite-rate-at-bubble-point
@@ -743,7 +746,7 @@ cases:
   units: {pwf_psi: psi, q: STB/d}
   source:
     type: textbook
-    ref: Ahmed, Reservoir Engineering Handbook, Ch. 15, undersaturated (composite) IPR, qb = J (Pr - Pb)
+    ref: Ahmed, Reservoir Engineering Handbook, 5th ed. (2019), Ch. 7, Oil Well Performance, undersaturated (composite) IPR, qb = J (Pr - Pb)
   hand_calculation: qb = 1.5 x (4000 - 3000) = 1,500 STB/d.
 
 - id: ipr-composite-rate-below-bubble-point
@@ -756,7 +759,7 @@ cases:
   units: {pwf_psi: psi, q: STB/d}
   source:
     type: textbook
-    ref: Ahmed, Ch. 15, q = qb + (J Pb / 1.8)(1 - 0.2 Pwf/Pb - 0.8 (Pwf/Pb)^2)
+    ref: Ahmed, Ch. 7, q = qb + (J Pb / 1.8)(1 - 0.2 Pwf/Pb - 0.8 (Pwf/Pb)^2)
   hand_calculation: J Pb/1.8 = 2,500; Pwf/Pb = 0.5, 1 - 0.1 - 0.2 = 0.7; q = 1,500 + 1,750 = 3,250 STB/d.
 
 - id: ipr-composite-aof
@@ -769,7 +772,7 @@ cases:
   units: {pwf_psi: psi, q: STB/d}
   source:
     type: textbook
-    ref: Ahmed, Ch. 15, qmax = qb + J Pb / 1.8
+    ref: Ahmed, Ch. 7, qmax = qb + J Pb / 1.8
   hand_calculation: qmax = 1,500 + 1.5 x 3000 / 1.8 = 4,000 STB/d.
 
 - id: ipr-composite-pwf-inverse
@@ -782,7 +785,7 @@ cases:
   units: {q_bopd: STB/d, pwf: psi}
   source:
     type: textbook
-    ref: Ahmed, Ch. 15, composite IPR inverted; the module's brentq xtol is 0.1 psi
+    ref: Ahmed, Ch. 7, composite IPR inverted; the module's brentq xtol is 0.1 psi
   hand_calculation: Inverse of ipr-composite-rate-below-bubble-point, Pwf = 1,500 psi.
 
 - id: ipr-composite-nan-pwf-refused
@@ -794,7 +797,7 @@ cases:
   units: {pwf_psi: psi, error: "-"}
   source:
     type: hand_calculation
-    ref: calculation guide, invalid input is refused
+    ref: benchmark criterion, invalid input is refused (see header)
   hand_calculation: A NaN Pwf shall raise ValueError, not return 0 STB/d.
 
 # ===========================================================================
@@ -863,7 +866,7 @@ cases:
   units: {pr: psi, pwf: psi, dp_skin_psi: psi, FE: "-"}
   source:
     type: textbook
-    ref: Ahmed, Reservoir Engineering Handbook, Ch. 15, FE = (Pr - Pwf - dp_s)/(Pr - Pwf)
+    ref: Ahmed, Reservoir Engineering Handbook, 5th ed. (2019), Ch. 7, Oil Well Performance, FE = (Pr - Pwf - dp_s)/(Pr - Pwf)
   hand_calculation: FE = (1000 - 211.8)/1000 = 0.7882.
 
 - id: pi-ratio-skin-5-to-minus-2
@@ -902,12 +905,14 @@ cases:
   tolerance: {rel: 1.0e-9}
   units: {inputs: "A acre, h ft, phi -, So -, Boi rb/STB", N: STB}
   source:
-    type: textbook
-    ref: Ahmed, Reservoir Engineering Handbook, Ch. 4, N = 7758 A h phi (1 - Swi) / Boi; course worked example (600 acres, 28 ft, 0.205, Swi 0.20, Boi 1.56)
+    type: hand_calculation
+    ref: >-
+      Volumetric definition N = 7758 A h phi (1 - Swi) / Boi, with 7758 bbl per acre-ft
+      (43,560 ft3 / 5.6146 ft3/bbl = 7758.3, rounded to 7758 as in field practice); inputs set
+      for this benchmark (600 acres, 28 ft, 0.205, Swi 0.20, Boi 1.56)
   hand_calculation: >-
     7758 x 600 x 28 = 130,334,400 bbl; x 0.205 = 26,718,552 bbl pore volume;
-    x 0.80 / 1.56 = 13,701,821.5 STB. (The course page prints 13,690,412 STB, 0.08 %
-    lower; its arithmetic does not reproduce, so the recomputed value is scored.)
+    x 0.80 / 1.56 = 13,701,821.5 STB.
 
 - id: volumetric-recoverable
   function: digitalmodel.reservoir.volumetrics:recoverable_stb
@@ -917,8 +922,8 @@ cases:
   tolerance: {rel: 1.0e-12}
   units: {ooip: STB, recovery_factor: "-", Nr: STB}
   source:
-    type: textbook
-    ref: Ahmed, Ch. 4, reserves = N x RF
+    type: hand_calculation
+    ref: definition, recoverable oil = N x RF
   hand_calculation: 13,701,821.5 x 0.30 = 4,110,546.5 STB.
 
 - id: volumetric-incremental-recovery
@@ -929,8 +934,8 @@ cases:
   tolerance: {rel: 1.0e-9}
   units: {ooip: STB, rf_from: "-", rf_to: "-", dN: STB}
   source:
-    type: textbook
-    ref: Ahmed, Ch. 4, reserves = N x RF
+    type: hand_calculation
+    ref: definition, recoverable oil = N x RF
   hand_calculation: 13,701,821.5 x (0.35 - 0.20) = 2,055,273.2 STB.
 
 - id: volumetric-ooip-nan-porosity-refused
@@ -960,10 +965,10 @@ cases:
   source:
     type: textbook
     ref: >-
-      Havlena and Odeh, JPT 15(8) (1963) 896-900, doi:10.2118/559-PA, F = N (Eo + Efw);
-      Ahmed, Ch. 11, undersaturated oil above the bubble point; inputs from a course
-      tutorial (Pi 5000, Boi 1.510, P 4600, Bo 1.520, Np 1e5, Swi 0.23, cw 3.7e-6),
-      with cf = 3.7e-6 1/psi taken as an input
+      Havlena and Odeh, JPT 15(8) (1963) 896-900, doi:10.2118/559-PA, F = N (Eo + Efw),
+      undersaturated oil above the bubble point; inputs set for this benchmark (Pi 5000,
+      Boi 1.510, P 4600, Bo 1.520, Np 1e5, Swi 0.23, cw 3.7e-6, cf 3.7e-6 1/psi); the
+      expected value is the independent closed-form calculation below
   hand_calculation: >-
     F = Np Bo = 152,000 rb; Eo = Bo - Boi = 0.010 rb/STB; Efw = Boi (cw Swi + cf)/(1 - Swi) dp
     = 1.51 x (8.51e-7 + 3.7e-6)/0.77 x 400 = 0.0035699 rb/STB; N = 152,000 / 0.0135699
@@ -988,18 +993,20 @@ cases:
 
 # ===========================================================================
 # Pressure buildup, marine_ops.reservoir.modeling.WellTestAnalysis (Horner)
-# Well: k 50 md, h 30 ft, mu 1.2 cp, Bo 1.25 rb/STB, phi 0.20, rw 0.328 ft,
-# ct = co + cw + cf = 1e-5 + 3e-6 + 3e-6 = 1.6e-5 1/psi, p* 3000 psi, s = 2
+# Well: k 50 md, h 30 ft, mu 1.2 cp, Bo 1.25 rb/STB, phi 0.20, rw 0.328 ft, tp 24 h,
+# Sw 0.30 (So 0.70, the module's reservoir default), saturation-weighted
+# ct = So co + Sw cw + cf = 0.7 x 1e-5 + 0.3 x 3e-6 + 3e-6 = 1.09e-5 1/psi,
+# p* 3000 psi, s = 2
 # ===========================================================================
 - id: buildup-horner-permeability-q100-tp24
   function: digitalmodel.marine_ops.reservoir.modeling:WellTestAnalysis.analyze_buildup_test
   adapter: horner_buildup
   inputs: &horner {q: 100.0, tp: 24.0, k: 50.0, h: 30.0, mu: 1.2, Bo: 1.25, phi: 0.2, rw: 0.328,
-                   cw: 3.0e-6, cf: 3.0e-6, co: 1.0e-5, s: 2.0, p_star: 3000.0}
+                   cw: 3.0e-6, cf: 3.0e-6, co: 1.0e-5, Sw: 0.3, s: 2.0, p_star: 3000.0}
   expected: {permeability: 50.0}
   tolerance: {rel: 1.0e-9}
   units: &horner_units {q: STB/d, tp: h, k: md, h: ft, mu: cp, Bo: rb/STB, phi: "-", rw: ft, cw: 1/psi,
-                        cf: 1/psi, co: 1/psi, s: "-", p_star: psi, permeability: md, skin_factor: "-"}
+                        cf: 1/psi, co: 1/psi, Sw: "-", s: "-", p_star: psi, permeability: md, skin_factor: "-"}
   source:
     type: textbook
     ref: Horner, Pressure Build-up in Wells, Proc. 3rd World Pet. Congress (1951); Earlougher, Advances in Well Test Analysis, SPE Monograph 5 (1977), Ch. 5, k = 162.6 q B mu / (m h)
@@ -1016,17 +1023,22 @@ cases:
   units: *horner_units
   source:
     type: textbook
-    ref: Earlougher (1977), Ch. 5, s = 1.1513 [(p1hr - pwf)/m - log10(k/(phi mu ct rw^2)) + 3.2275] (field units; module constants 1.151 and 3.23 used)
+    ref: >-
+      Earlougher (1977), Ch. 5, buildup skin with the finite producing-time term,
+      s = 1.1513 [(p1hr - pwf)/m - log10(k/(phi mu ct rw^2)) + 3.2275 + log10((tp + 1)/tp)]
+      (field units; module constants 1.151 and 3.23 used); ct = So co + Sw cw + cf
   hand_calculation: >-
-    p1hr = 3000 - 16.26 log10(25) = 2977.270 psi; log10(50 / (0.2 x 1.2 x 1.6e-5 x 0.328^2))
-    = log10(1.21029e8) = 8.08289; pwf = p1hr - 16.26 (2/1.151 + 8.08289 - 3.23) = 2870.108 psi;
-    the skin equation returns s = 2.000.
+    m = 16.26 psi/cycle; p1hr = 3000 - 16.26 log10(25) = 2977.269495 psi;
+    ct = 0.7 x 1e-5 + 0.3 x 3e-6 + 3e-6 = 1.09e-5 1/psi;
+    log10(50 / (0.2 x 1.2 x 1.09e-5 x 0.328^2)) = log10(1.776579e8) = 8.249585;
+    log10(25/24) = 0.017729; pwf = p1hr - 16.26 (2/1.151 + 8.249585 - 3.23 - 0.017729)
+    = 2867.6856 psi (2867.685628 psi with unrounded terms); the skin equation returns s = 2.000.
 
 - id: buildup-horner-permeability-q200
   function: digitalmodel.marine_ops.reservoir.modeling:WellTestAnalysis.analyze_buildup_test
   adapter: horner_buildup
   inputs: {q: 200.0, tp: 24.0, k: 50.0, h: 30.0, mu: 1.2, Bo: 1.25, phi: 0.2, rw: 0.328,
-           cw: 3.0e-6, cf: 3.0e-6, co: 1.0e-5, s: 2.0, p_star: 3000.0}
+           cw: 3.0e-6, cf: 3.0e-6, co: 1.0e-5, Sw: 0.3, s: 2.0, p_star: 3000.0}
   expected: {permeability: 50.0}
   tolerance: {rel: 1.0e-9}
   units: *horner_units
@@ -1044,71 +1056,79 @@ cases:
   function: digitalmodel.field_development.economics:internal_rates_of_return
   call: digitalmodel.field_development.economics:internal_rates_of_return
   kwargs: {cash_flows: [-100.0, 110.0]}
-  outputs: {irr: "0"}
-  expected: {irr: 0.1}
+  outputs: {irrs: ""}
+  expected: {irrs: [0.1]}
   tolerance: {rel: 1.0e-9}
-  units: {cash_flows: USD, irr: 1/period}
+  units: {cash_flows: USD, irrs: 1/period}
   source:
     type: textbook
     ref: Brealey, Myers and Allen, Principles of Corporate Finance, Ch. 5, IRR is the rate at which NPV = 0
-  hand_calculation: -100 + 110/(1 + r) = 0 gives r = 0.10.
+  hand_calculation: >-
+    -100 + 110/(1 + r) = 0 gives r = 0.10, the only rate (one sign change). The whole
+    list is scored, so an extra rate fails: 0.20 would give NPV -100 + 110/1.2 = -8.333 USD.
 
 - id: irr-two-period-quadratic
   function: digitalmodel.field_development.economics:internal_rates_of_return
   call: digitalmodel.field_development.economics:internal_rates_of_return
   kwargs: {cash_flows: [-4000.0, 2000.0, 4000.0]}
-  outputs: {irr: "0"}
-  expected: {irr: 0.28077640640441515}
+  outputs: {irrs: ""}
+  expected: {irrs: [0.28077640640441515]}
   tolerance: {rel: 1.0e-9}
-  units: {cash_flows: USD, irr: 1/period}
+  units: {cash_flows: USD, irrs: 1/period}
   source:
     type: textbook
     ref: Brealey, Myers and Allen, Ch. 5, IRR example with flows -4000, +2000, +4000 (IRR 28 %)
   hand_calculation: >-
     With x = 1/(1+r): 4000 x^2 + 2000 x - 4000 = 0, x = (-2000 + sqrt(68e6))/8000
-    = 0.7807764; r = 1/x - 1 = 0.2807764.
+    = 0.7807764; r = 1/x - 1 = 0.2807764. The negative root x = -1.2807764 gives no
+    rate above -1, so the list has one element.
 
 - id: irr-three-period-level-growth
   function: digitalmodel.field_development.economics:internal_rates_of_return
   call: digitalmodel.field_development.economics:internal_rates_of_return
   mcp_tool: cash_flow_value (website port of worldenergydata; this function is the in-repo counterpart)
   kwargs: {cash_flows: [-100.0, 44.0, 48.4, 53.24]}
-  outputs: {irr: "0"}
-  expected: {irr: 0.2067112831436003}
+  outputs: {irrs: ""}
+  expected: {irrs: [0.2067112831436003]}
   tolerance: {rel: 1.0e-9}
-  units: {cash_flows: USD, irr: 1/period}
+  units: {cash_flows: USD, irrs: 1/period}
   source:
     type: hand_calculation
     ref: Brealey, Myers and Allen, Ch. 5, NPV = 0 definition; flows from docs/domains/sensitivity/inputs.yaml cash_flow_value annual case
   hand_calculation: >-
     Bisection of -100 + 44/(1+r) + 48.4/(1+r)^2 + 53.24/(1+r)^3 = 0 on [0, 1] to 1e-15
-    gives r = 0.20671128. Check at 10 %: NPV = -100 + 3 x 40 = 20 > 0.
+    gives r = 0.20671128. Check at 10 %: NPV = -100 + 3 x 40 = 20 > 0. One sign
+    change, so this is the only rate (Descartes' rule of signs).
 
 - id: irr-two-roots-abandonment
   function: digitalmodel.field_development.economics:internal_rates_of_return
   call: digitalmodel.field_development.economics:internal_rates_of_return
   kwargs: {cash_flows: [-100.0, 230.0, -132.0]}
-  outputs: {low: "0", high: "1"}
-  expected: {low: 0.1, high: 0.2}
+  outputs: {irrs: ""}
+  expected: {irrs: [0.1, 0.2]}
   tolerance: {rel: 1.0e-9}
-  units: {cash_flows: USD, low: 1/period, high: 1/period}
+  units: {cash_flows: USD, irrs: 1/period}
   source:
     type: textbook
     ref: Brealey, Myers and Allen, Ch. 5, multiple rates of return (two sign changes); textbook series -100, +230, -132
-  hand_calculation: -132 x^2 + 230 x - 100 = 0 gives x = (230 +/- 10)/264 = 0.909091, 0.833333; r = 0.10 and 0.20.
+  hand_calculation: >-
+    -132 x^2 + 230 x - 100 = 0 gives x = (230 +/- 10)/264 = 0.909091, 0.833333; r = 0.10 and
+    0.20, ascending. A quadratic has no third root, so the list has exactly two elements.
 
 - id: irr-lorie-savage-pump
   function: digitalmodel.field_development.economics:internal_rates_of_return
   call: digitalmodel.field_development.economics:internal_rates_of_return
   kwargs: {cash_flows: [-1600.0, 10000.0, -10000.0]}
-  outputs: {low: "0", high: "1"}
-  expected: {low: 0.25, high: 4.0}
+  outputs: {irrs: ""}
+  expected: {irrs: [0.25, 4.0]}
   tolerance: {rel: 1.0e-9}
-  units: {cash_flows: USD, low: 1/period, high: 1/period}
+  units: {cash_flows: USD, irrs: 1/period}
   source:
     type: textbook
     ref: Lorie and Savage, Three Problems in Rationing Capital, J. Business 28(4) (1955) 229-239, oil-pump problem
-  hand_calculation: -10000 x^2 + 10000 x - 1600 = 0 gives x = 0.8 and 0.2; r = 0.25 and 4.00.
+  hand_calculation: >-
+    -10000 x^2 + 10000 x - 1600 = 0 gives x = 0.8 and 0.2; r = 0.25 and 4.00, ascending, and
+    no third. An extra 5.00 would give NPV -1600 + 10000/6 - 10000/36 = -211.111 USD.
 
 - id: irr-lorie-savage-not-unique-refused
   function: digitalmodel.field_development.economics:select_internal_rate
@@ -1125,27 +1145,27 @@ cases:
   function: digitalmodel.field_development.economics:internal_rates_of_return
   call: digitalmodel.field_development.economics:internal_rates_of_return
   kwargs: {cash_flows: [{int64: -100}, {int64: 110}]}
-  outputs: {irr: "0"}
-  expected: {irr: 0.1}
+  outputs: {irrs: ""}
+  expected: {irrs: [0.1]}
   tolerance: {rel: 1.0e-9}
-  units: {cash_flows: USD, irr: 1/period}
+  units: {cash_flows: USD, irrs: 1/period}
   source:
     type: textbook
     ref: Brealey, Myers and Allen, Ch. 5
-  hand_calculation: Same as irr-single-period with numpy.int64 flows.
+  hand_calculation: Same as irr-single-period with numpy.int64 flows; the list is [0.10].
 
 - id: irr-trailing-zero-flow
   function: digitalmodel.field_development.economics:internal_rates_of_return
   call: digitalmodel.field_development.economics:internal_rates_of_return
   kwargs: {cash_flows: [-100.0, 110.0, 0.0]}
-  outputs: {irr: "0"}
-  expected: {irr: 0.1}
+  outputs: {irrs: ""}
+  expected: {irrs: [0.1]}
   tolerance: {rel: 1.0e-9}
-  units: {cash_flows: USD, irr: 1/period}
+  units: {cash_flows: USD, irrs: 1/period}
   source:
     type: textbook
     ref: Brealey, Myers and Allen, Ch. 5; a zero flow adds nothing to NPV
-  hand_calculation: -100 + 110/(1+r) + 0 = 0 gives r = 0.10 (x = 0 root excluded).
+  hand_calculation: -100 + 110/(1+r) + 0 = 0 gives r = 0.10 (x = 0 root excluded); the list is [0.10].
 
 # ===========================================================================
 # Payback and tariff, economics.lng_export_economics
@@ -1346,7 +1366,7 @@ cases:
   units: {capex_usd_per_kw: USD/kW, opex_usd_per_kw_yr: USD/kW/yr, net_mwh_per_mw_yr: MWh/MW/yr, fcr: 1/yr, lcoe: USD/MWh}
   source:
     type: textbook
-    ref: NREL Cost of Wind Energy Review (2024 ed., NREL/TP-5000-91775), LCOE = (FCR x CapEx + OpEx) / (AEP_net / 1000)
+    ref: Stehly, Duffy and Mulas Hernando, Cost of Wind Energy Review, 2024 Edition (NREL, presentation NREL/PR-5000-91775, Nov. 2024), slide 15, LCOE = (FCR x CapEx + OpEx) / (AEP_net / 1000)
   hand_calculation: (0.065 x 1500 + 40) / (3500 / 1000) = 137.5 / 3.5 = 39.2857 USD/MWh.
 
 - id: lcoe-zero-fcr
@@ -1359,7 +1379,7 @@ cases:
   units: {capex_usd_per_kw: USD/kW, opex_usd_per_kw_yr: USD/kW/yr, net_mwh_per_mw_yr: MWh/MW/yr, fcr: 1/yr, lcoe: USD/MWh}
   source:
     type: textbook
-    ref: NREL Cost of Wind Energy Review, LCOE formula with FCR = 0 (operating cost only)
+    ref: NREL/PR-5000-91775 (2024), slide 15, LCOE formula with FCR = 0 (operating cost only)
   hand_calculation: 40 / 4.0 = 10.0 USD/MWh.
 
 - id: lcoe-zero-energy-refused
