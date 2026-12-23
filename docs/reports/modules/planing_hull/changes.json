@@ -1,0 +1,22 @@
+[
+  {
+    "change": "The synthetic below-chine hydrostatic example, independent pressure integral and method limitations are presented to establish a reproducible calculation basis.",
+    "date": "2026-10-28",
+    "revision": "A"
+  },
+  {
+    "change": "Numerical dependencies are declared in the isolated rebuild and test commands, and the pressure projection is corrected to the horizontal plane to make the calculation reproducible and its force direction explicit.",
+    "date": "2026-10-28",
+    "revision": "B"
+  },
+  {
+    "change": "The historical style example remains cited without acting as a rebuild dependency; consumed calculation, test, documentation and style sources remain digest-bound so unrelated example edits cannot stale the delivered report.",
+    "date": "2026-11-02",
+    "revision": "C"
+  },
+  {
+    "change": "Rebuilt on the current main branch so the embedded source digests match the inspected implementation and tests; calculated values are unchanged.",
+    "date": "2026-12-22",
+    "revision": "D"
+  }
+]

@@ -18,10 +18,13 @@ N.mm and forces in N when areas are mm^2). No internal unit conversion is done.
 
 References
 ----------
-- DNV-OS-F101 (2013), Sec.5 D — Local buckling:
-    * Load-controlled (Sec.5 D404/D405) combined-loading criteria.
+- DNV-OS-F101 (October 2013), Sec.5 D — Local buckling:
+    * Load-controlled combined-loading criteria (Sec.5 D602, Eq. 5.20,
+      internal overpressure; D605, Eq. 5.28, external overpressure).
     * External-pressure collapse Pc (Sec.5 D401, the collapse cubic).
     * Propagation buckling Pprop (Sec.5 D501).
+  Clause and equation numbers are assumed pending verification against the
+  licensed 2013 text; only the edition is confirmed.
 """
 
 from __future__ import annotations
@@ -71,13 +74,21 @@ def pressure_containment_resistance(
 # capacities Sp (axial) and Mp (moment) and pressure-containment Pb, the
 # load-controlled utilisation for the two net-pressure regimes is:
 #
-# INTERNAL net overpressure (pi > pe):
+# INTERNAL net overpressure (pi > pe), Sec.5 D602 Eq. 5.20:
 #   UF = { gamma_m*gamma_SC*(|Md|/Mp) + [(gamma_m*gamma_SC*Sd)/Sp]^2 }^2
-#        + [ gamma_m*gamma_SC*(pi - pe)/Pb ]^2
+#        + [ (pi - pe)/Pb ]^2
 #
-# EXTERNAL net overpressure (pe > pi):
+# EXTERNAL net overpressure (pe > pi), Sec.5 D605 Eq. 5.28:
 #   UF = { gamma_m*gamma_SC*(|Md|/Mp) + [(gamma_m*gamma_SC*Sd)/Sp]^2 }^2
 #        + [ gamma_m*gamma_SC*(pe - pmin)/Pc ]^2
+#
+# gamma_m*gamma_SC multiplies the pressure term only in Eq. 5.28 (external
+# overpressure, pe - pmin), not in Eq. 5.20 (internal overpressure, pi - pe);
+# before #5793 it was applied in both regimes. Clause and equation numbers
+# are assumed pending verification against the licensed 2013 text. The strain-hardening
+# and pressure factors alpha_c and alpha_p (Eqs. 5.21 to 5.24) are not
+# computed: Mp, Sp and Pb above are the caller's capacities alpha_c*Mp,
+# alpha_c*Sp and alpha_c*Pb/alpha_p.
 #
 # UF <= 1 passes (the bracketed "moment + tension" group is squared, the
 # pressure group is added in quadrature). gamma_m and gamma_SC are the material
@@ -115,6 +126,22 @@ def local_buckling_lcc(
 ) -> LocalBucklingResult:
     """DNV-OS-F101 local-buckling, load-controlled combined-loading utilisation.
 
+    DNV-OS-F101 (October 2013) Sec. 5 D600. Both regimes share the moment and
+    tension group {g |M|/M_cap + (g S/S_cap)^2}^2 with g = gamma_m gamma_sc.
+    The pressure term depends on the regime (#5793):
+
+    * internal overpressure, p_i > p_e (D602, Eq. 5.20):
+      ((p_i - p_e) / pressure_capacity)^2, with no gamma_m gamma_sc;
+    * external overpressure, p_e >= p_i (D605, Eq. 5.28):
+      (g (p_e - p_i) / pressure_capacity)^2.
+
+    The code's alpha_c (Eq. 5.22) and alpha_p (Eqs. 5.23, 5.24) are not
+    computed here. Pass them through the capacities: alpha_c M_p, alpha_c S_p
+    and, for the internal regime, alpha_c p_b / alpha_p.
+
+    Clause and equation numbers are assumed pending verification against the
+    licensed 2013 text.
+
     Parameters
     ----------
     design_moment : float
@@ -128,14 +155,17 @@ def local_buckling_lcc(
         is the (collapse) pressure acting; ``pressure_capacity`` should then be
         the collapse resistance Pc. For the internal regime it is the minimum
         internal pressure pmin / external pressure, and ``pressure_capacity``
-        should be the burst resistance Pb.
+        is the burst term set out below.
     moment_capacity : float
-        Plastic moment capacity Mp [moment].
+        Plastic moment capacity [moment]. Pass alpha_c M_p (Eq. 5.22); pass
+        raw M_p only when alpha_c = 1 is intended.
     axial_capacity : float
-        Plastic axial capacity Sp [force].
+        Plastic axial capacity [force]. Pass alpha_c S_p; raw S_p only when
+        alpha_c = 1 is intended.
     pressure_capacity : float
-        Pressure resistance — burst Pb for the internal regime, collapse Pc for
-        the external regime [pressure].
+        Pressure resistance [pressure]. Internal regime: alpha_c p_b / alpha_p
+        (Eqs. 5.22-5.24); raw p_b only when alpha_c = alpha_p = 1 is intended.
+        External regime: collapse p_c, no alpha factors.
     gamma_m : float, optional
         Material resistance factor. Default 1.15 (ULS).
     gamma_sc : float, optional
@@ -177,7 +207,12 @@ def local_buckling_lcc(
         group = (moment_term + tension_term) ** 2
 
         net = pressure_internal - pressure_external
-        pressure_term = (g * abs(net) / pressure_capacity) ** 2
+        if net > 0.0:
+            # Eq. 5.20: the pressure term carries no gamma_m gamma_sc.
+            pressure_term = (net / pressure_capacity) ** 2
+        else:
+            # Eq. 5.28: external overpressure, factored.
+            pressure_term = (g * -net / pressure_capacity) ** 2
 
         uf = group + pressure_term
     except OverflowError as exc:

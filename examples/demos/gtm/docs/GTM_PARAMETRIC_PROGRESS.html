@@ -160,7 +160,7 @@
   <div class="callout warn"><b>#633's "~43s bottleneck" premise is FALSE.</b> Independently measured: demo_02 runs in <b>~13.5s</b>, of which ~4.5s is module import (plotly + the digitalmodel/OrcaFlex tree). The named <code>find_min_wall_thickness</code> binary search is <b>~7ms total</b> across all 72 cases. No performance work was needed — the issue's framing would have wasted effort. <code>find_min</code> left untouched.</div>
   <div class="callout"><b>demo_01 bisection saturation (<a href="https://github.com/vamseeachanta/digitalmodel/issues/653">#653</a>).</b> <code>calc_max_allowable_span</code> silently returns ~500 m when no CF onset exists in [1,500] m — indistinguishable from a real 500 m result or the <code>v_current≤0</code> early-return. Documented in §1; fix deferred to #653.</div>
   <div class="callout"><b>GTM board vs pilot tracking are two systems.</b> The <code>repo-digitalmodel-gtm</code> Hermes board (workspace-hub) tracks the GTM issues; the pilot code lives as digitalmodel GitHub issues/PRs. Placement is label-first via a reconcile that routes single-board by first-matching <code>domain:</code> label.</div>
-  <div class="callout"><b>Pre-push hook is worktree-incompatible (<a href="https://github.com/vamseeachanta/workspace-hub/issues/2911">workspace-hub#2911</a>).</b> It resolves sibling repos as children of the repo root, which don't exist in a git worktree → blocks push; required a one-time <code>--no-verify</code>.</div>
+  <div class="callout"><b>Pre-push hook is worktree-incompatible (workspace-hub#2911).</b> It resolves sibling repos as children of the repo root, which don't exist in a git worktree → blocks push; required a one-time <code>--no-verify</code>.</div>
 </section>
 
 <section id="codexreview">
@@ -229,8 +229,8 @@
   <h3>Hermes kanban GTM board</h3>
   <table>
     <tr><th>#</th><th>Item</th><th>State</th></tr>
-    <tr><td><a href="https://github.com/vamseeachanta/workspace-hub/pull/2910">wshub PR #2910</a></td><td>add <code>repo-digitalmodel-gtm</code> board</td><td><span class="badge b-merged">merged</span></td></tr>
-    <tr><td><a href="https://github.com/vamseeachanta/workspace-hub/issues/2911">wshub #2911</a></td><td>pre-push hook worktree-incompatibility</td><td><span class="badge b-todo">open (follow-up)</span></td></tr>
+    <tr><td>workspace-hub PR #2910</td><td>add <code>repo-digitalmodel-gtm</code> board</td><td><span class="badge b-merged">merged</span></td></tr>
+    <tr><td>workspace-hub #2911</td><td>pre-push hook worktree-incompatibility</td><td><span class="badge b-todo">open (follow-up)</span></td></tr>
   </table>
   <h3>demo_02 — <span class="badge b-prog">ready to PR</span></h3>
   <table>
