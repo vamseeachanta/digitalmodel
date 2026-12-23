@@ -1,0 +1,1704 @@
+# Drilling and well benchmark: API 5C3 casing and tubing ratings (burst,
+# collapse in four regimes, pipe-body yield, collapse under axial stress and
+# internal pressure), casing design checks, static kick tolerance and
+# bottom-up casing seats, hydrostatic pressure and ECD, annular hydraulics,
+# drilling riser slip-ring and top tension (ABS 2017 Eqs. 3.1 and 3.2, after
+# API RP 16Q), and the well-access intervention demand integral.
+# Run with benchmarks/drilling_well/run.py.
+#
+# One entry per case:
+#   id           unique, prefixed by topic
+#   function     the public function, method or property the case scores
+#   call / instance / args / kwargs   (see run.py)
+#   outputs      output name -> path into the result (call cases)
+#   expected     output name -> expected value; raises: Name for a refusal
+#   tolerance    {rel: x} and/or {abs: x}; a key per output overrides
+#   units        unit of every input key and expected output ("-" = none)
+#   source       type: textbook | standard | published_table | hand_calculation
+#                ref: the publication, by section, formula or page number only
+#                (values only; no text from paid standards)
+#   hand_calculation   the arithmetic behind the expected value
+#   assumed      true when the expected value could not be confirmed from two
+#                sources; the case runs but is not scored
+#
+# Sources used (all public):
+#   [B5C3] API Bulletin 5C3, 6th edition (1994), Formulas 1-9, 21-23, 26-27, 31,
+#          as quoted by formula number. The formulas (yield, plastic,
+#          transition and elastic collapse with 46.95e6, Barlow burst with
+#          0.875, pipe-body yield, Formula 9) are printed in [M96]; [OGJ95]
+#          gives the elastic basis E = 30e6 psi, nu = 0.3, factor 0.7125
+#          (2E/(1-nu^2) x 0.7125 = 46.98e6 psi, the 46.95e6 of the Bulletin).
+#   [M96]  Maurer Engineering, Casing String Design Model (CASING2) Theory and
+#          User's Manual, DEA-67 Phase II, TR96-29 (Oct 1996), pp. 2-7 and 2-8 (PDF pp. 37-38),
+#          PDF p. 25 buoyancy factor 1 - rho_m/65.4; BSEE Technical Assessment
+#          Program report 300AG (bsee.gov).
+#   [OGJ95] Avakov, "Equations shorten pipe collapse calculations", Oil & Gas
+#          Journal, 10 April 1995.
+#   [AADE19] Wu and Liu, AADE-19-NTCE-041 (2019): Examples 1 to 3 (7 in 29 lb/ft
+#          L80 collapse 7020 psi; 13-3/8 in 54.5 lb/ft J55 collapse 1130 psi;
+#          collapse design factors with internal pressure before and after the
+#          API TR 5C3 2015 Addendum).
+#   [WT24] Welded Tube casing technical data sheets, 7 x 0.362 P110 LC and
+#          7 x 0.408 P110 LC (TDS 9/2/24): API collapse, pipe-body yield, and
+#          internal yield at 95.0 % remaining body wall.
+#   [EPA11] Hansen (Devon Energy), Production Casing Design Considerations, EPA
+#          Hydraulic Fracturing Technical Workshop, 2011: 5-1/2 in 23 lb/ft
+#          P110 burst 14,525 psi, rounded 14,520 psi; design factors.
+#   [ABS17] ABS Guidance Notes on Drilling Riser Analysis (2017), Section 3,
+#          Eqs. (3.1) and (3.2), f_wt minimum 1.05, f_bt maximum 0.96, R_f
+#          typically 0.9 to 0.95 (API RP 16Q is that document's reference [3]).
+#   [ADE]  Bourgoyne, Millheim, Chenevert and Young, Applied Drilling
+#          Engineering, SPE Textbook Series Vol. 2 (1986), ch. 4: hydrostatic
+#          gradient 0.052 psi/ft per lbm/gal, ECD, annular velocity, laminar
+#          Bingham-plastic slot flow dp/dL = mu_p v/(1000 d^2) + tau_y/(200 d).
+#   [NIST] NIST SP 811 (2008) App. B.8 and Handbook 44 App. C: 231 in3/gal,
+#          42 gal/bbl, 0.3048 m/ft, 0.45359237 kg/lb, 9.80665 m/s2. Hence
+#          12/231 = 0.051948 psi/ft per ppg (0.052 rounded) and
+#          bbl/ft = d^2 (in^2) / 1029.4.
+#
+# Where a published value was found in only one source, the second check is an
+# independent evaluation of the same quantity from the formulas above, shown
+# in hand_calculation. A value that has neither is marked assumed.
+#
+# Tolerances: closed-form evaluations get rel 1e-9; published ratings rounded
+# to the nearest 10 psi or 1000 lbf get abs 10 psi or the rounding step;
+# textbook constants rounded in print (24.51, 1000, 200) get the size of that
+# rounding.
+
+cases:
+
+# ===========================================================================
+# Burst (internal yield), API 5C3 Formula 31
+# ===========================================================================
+- id: burst-7in-26ppf-p110-formula31
+  function: digitalmodel.well.tubulars.casing:internal_yield_pressure
+  call: digitalmodel.well.tubulars.casing:internal_yield_pressure
+  kwargs: {od_in: 7.0, wt_in: 0.362, min_yield_psi: 110000.0}
+  expected: {p: 9955.0}
+  outputs: {p: ""}
+  tolerance: {rel: 1.0e-9}
+  units: {od_in: in, wt_in: in, min_yield_psi: psi, p: psi}
+  source:
+    type: hand_calculation
+    ref: "[B5C3] Formula 31; [M96] p. 2-7 (0.875 factor for the 12.5 % wall tolerance)"
+  hand_calculation: >-
+    P = 0.875 x 2 x 110000 x 0.362 / 7 = 0.875 x 79640 / 7 = 9955.0 psi
+    (API rounds the rating to the nearest 10 psi).
+
+- id: burst-5p5in-23ppf-p110-epa
+  function: digitalmodel.well.tubulars.casing:Casing.burst_psi
+  call: digitalmodel.well.tubulars.casing:Casing.burst_psi
+  instance: {new: "digitalmodel.well.tubulars.casing:casing", args: [P110], kwargs: {od_in: 5.5, weight_ppf: 23.0}}
+  expected: {p: 14525.0}
+  outputs: {p: ""}
+  tolerance: {rel: 1.0e-9}
+  units: {p: psi}
+  source:
+    type: published_table
+    ref: "[EPA11] pipe performance slide: 5-1/2 in 23 lb/ft P110, wall 0.415 in, 14,525 psi before rounding"
+  hand_calculation: >-
+    Catalog wall for 5.5 in 23 lb/ft is 0.415 in (ID 4.670 in in [EPA11]).
+    P = 0.875 x 2 x 110000 x 0.415 / 5.5 = 0.875 x 91300 / 5.5 = 14525.0 psi.
+
+- id: burst-5p5in-23ppf-p110-api-rounding
+  function: digitalmodel.well.tubulars.casing_design:api_round_pressure_psi
+  call: digitalmodel.well.tubulars.casing_design:api_round_pressure_psi
+  kwargs: {p_psi: 14525.0}
+  expected: {p: 14520.0}
+  outputs: {p: ""}
+  tolerance: {abs: 1.0e-9}
+  units: {p_psi: psi, p: psi}
+  source:
+    type: published_table
+    ref: "[EPA11] pipe performance slide: rounded rating 14,520 psi, matching the cement manual value quoted there"
+  hand_calculation: >-
+    14525 / 10 = 1452.5, rounded to 1452 (the published rating), times 10 =
+    14520 psi. Both the rounded calculation and the manual table in [EPA11]
+    give 14,520.
+
+- id: burst-7in-26ppf-p110-95pct-wall
+  function: digitalmodel.well.tubulars.api_5c3_collapse:burst_pressure
+  call: digitalmodel.well.tubulars.api_5c3_collapse:burst_pressure
+  kwargs: {od: 7.0, wt: 0.362, yield_strength: 110000.0, wall_tolerance: 0.05}
+  expected: {p: 10810.0}
+  outputs: {p: ""}
+  tolerance: {abs: 5.0}
+  units: {od: in, wt: in, yield_strength: psi, wall_tolerance: "-", p: psi}
+  source:
+    type: published_table
+    ref: "[WT24] 7 x 0.362 P110: remaining body wall 95.0 %, pipe-body internal yield 10,810 psi"
+  hand_calculation: >-
+    P = 2 x 110000 x 0.95 x 0.362 / 7 = 10808.29 psi, which rounds to the
+    published 10,810 psi (tolerance: half the 10 psi rounding step).
+
+- id: burst-7in-29ppf-p110-95pct-wall
+  function: digitalmodel.well.tubulars.api_5c3_collapse:burst_pressure
+  call: digitalmodel.well.tubulars.api_5c3_collapse:burst_pressure
+  kwargs: {od: 7.0, wt: 0.408, yield_strength: 110000.0, wall_tolerance: 0.05}
+  expected: {p: 12180.0}
+  outputs: {p: ""}
+  tolerance: {abs: 5.0}
+  units: {od: in, wt: in, yield_strength: psi, wall_tolerance: "-", p: psi}
+  source:
+    type: published_table
+    ref: "[WT24] 7 x 0.408 P110: remaining body wall 95.0 %, pipe-body internal yield 12,180 psi"
+  hand_calculation: >-
+    P = 2 x 110000 x 0.95 x 0.408 / 7 = 12181.71 psi, rounds to 12,180 psi.
+
+- id: burst-default-tolerance-formula31
+  function: digitalmodel.well.tubulars.api_5c3_collapse:burst_pressure
+  call: digitalmodel.well.tubulars.api_5c3_collapse:burst_pressure
+  kwargs: {od: 7.0, wt: 0.362, yield_strength: 110000.0}
+  expected: {p: 9955.0}
+  outputs: {p: ""}
+  tolerance: {rel: 1.0e-9}
+  units: {od: in, wt: in, yield_strength: psi, p: psi}
+  source:
+    type: hand_calculation
+    ref: "[B5C3] Formula 31, default 12.5 % wall tolerance"
+  hand_calculation: >-
+    Same as burst-7in-26ppf-p110-formula31: 2 x 110000 x 0.875 x 0.362 / 7 =
+    9955.0 psi, so the two burst functions agree.
+
+- id: burst-zero-wall-gives-zero
+  function: digitalmodel.well.tubulars.casing:internal_yield_pressure
+  call: digitalmodel.well.tubulars.casing:internal_yield_pressure
+  kwargs: {od_in: 7.0, wt_in: 0.0, min_yield_psi: 110000.0}
+  expected: {p: 0.0}
+  outputs: {p: ""}
+  tolerance: {abs: 1.0e-12}
+  units: {od_in: in, wt_in: in, min_yield_psi: psi, p: psi}
+  source:
+    type: hand_calculation
+    ref: "[B5C3] Formula 31 at the t = 0 limit"
+  hand_calculation: >-
+    P = 0.875 x 2 x Yp x 0 / D = 0 psi. A zero wall carries no pressure; the
+    result is zero, not a positive rating.
+
+- id: burst-nan-wall-refused
+  function: digitalmodel.well.tubulars.casing:internal_yield_pressure
+  call: digitalmodel.well.tubulars.casing:internal_yield_pressure
+  kwargs: {od_in: 7.0, wt_in: .nan, min_yield_psi: 110000.0}
+  expected: {raises: ValueError}
+  units: {od_in: in, wt_in: in, min_yield_psi: psi, raises: "-"}
+  source:
+    type: hand_calculation
+    ref: "input check: a NaN wall thickness has no rating"
+  hand_calculation: >-
+    NaN is not a wall thickness. Formula 31 would return NaN, so the input must
+    be refused (ValueError) rather than passed on.
+
+- id: burst-numpy-int-inputs
+  function: digitalmodel.well.tubulars.casing:internal_yield_pressure
+  call: digitalmodel.well.tubulars.casing:internal_yield_pressure
+  kwargs: {od_in: {np_int: 20}, wt_in: 0.635, min_yield_psi: {np_int: 55000}}
+  expected: {p: 3055.9375}
+  outputs: {p: ""}
+  tolerance: {rel: 1.0e-9}
+  units: {od_in: in, wt_in: in, min_yield_psi: psi, p: psi}
+  source:
+    type: hand_calculation
+    ref: "[B5C3] Formula 31 with numpy.int64 inputs"
+  hand_calculation: >-
+    20 in 133 lb/ft K55 (wall 0.635 in): P = 0.875 x 2 x 55000 x 0.635 / 20 =
+    3055.94 psi (rating 3060 psi). numpy.int64 OD and yield must give the
+    same value as Python floats.
+
+# ===========================================================================
+# Pipe-body yield, API 5C3
+# ===========================================================================
+- id: body-yield-7in-26ppf-p110
+  function: digitalmodel.well.tubulars.casing_design:api_round_force_lbf
+  call: digitalmodel.well.tubulars.casing_design:api_round_force_lbf
+  kwargs:
+    f_lbf: {attr: body_yield_lbf, of: {new: "digitalmodel.well.tubulars.casing:casing", args: [P110], kwargs: {od_in: 7.0, weight_ppf: 26.0}}}
+  expected: {F: 830000.0}
+  outputs: {F: ""}
+  tolerance: {abs: 1.0e-6}
+  units: {f_lbf: lbf, F: lbf}
+  source:
+    type: published_table
+    ref: "[WT24] 7 x 0.362 P110: pipe-body plain-end yield 830,000 lb"
+  hand_calculation: >-
+    A = pi/4 (7^2 - 6.276^2) = pi/4 x 9.612 = 7.54920 in2; F = 110000 x
+    7.54920 = 830,402 lbf; nearest 1000 lbf = 830,000 lbf.
+
+- id: body-yield-7in-29ppf-p110
+  function: digitalmodel.well.tubulars.casing_design:api_round_force_lbf
+  call: digitalmodel.well.tubulars.casing_design:api_round_force_lbf
+  kwargs:
+    f_lbf: {attr: body_yield_lbf, of: {new: "digitalmodel.well.tubulars.casing:casing", args: [P110], kwargs: {od_in: 7.0, weight_ppf: 29.0}}}
+  expected: {F: 929000.0}
+  outputs: {F: ""}
+  tolerance: {abs: 1.0e-6}
+  units: {f_lbf: lbf, F: lbf}
+  source:
+    type: published_table
+    ref: "[WT24] 7 x 0.408 P110: pipe-body plain-end yield 929,000 lb"
+  hand_calculation: >-
+    A = pi/4 (7^2 - 6.184^2) = 8.44943 in2; F = 110000 x 8.44943 = 929,437
+    lbf; nearest 1000 lbf = 929,000 lbf.
+
+- id: body-yield-7in-26ppf-n80-unrounded
+  function: digitalmodel.well.tubulars.casing:pipe_body_yield_strength
+  call: digitalmodel.well.tubulars.casing:pipe_body_yield_strength
+  kwargs: {od_in: 7.0, wt_in: 0.362, min_yield_psi: 80000.0}
+  expected: {F: 603928.7133}
+  outputs: {F: ""}
+  tolerance: {rel: 1.0e-9}
+  units: {od_in: in, wt_in: in, min_yield_psi: psi, F: lbf}
+  source:
+    type: hand_calculation
+    ref: "[M96] p. 2-7, pipe-body yield = pi/4 (D^2 - d^2) x yield"
+  hand_calculation: >-
+    pi/4 (49 - 39.388176) x 80000 = 7.549201 x 80000 = 603,928.71 lbf.
+
+# ===========================================================================
+# Collapse, API 5C3 Formulas 1, 3, 5, 7: published ratings
+# ===========================================================================
+- id: collapse-7in-26ppf-p110-published
+  function: digitalmodel.well.tubulars.casing:Casing.collapse_psi
+  call: digitalmodel.well.tubulars.casing:Casing.collapse_psi
+  instance: {new: "digitalmodel.well.tubulars.casing:casing", args: [P110], kwargs: {od_in: 7.0, weight_ppf: 26.0}}
+  expected: {p: 6230.0}
+  outputs: {p: ""}
+  tolerance: {abs: 10.0}
+  units: {p: psi}
+  source:
+    type: published_table
+    ref: "[WT24] 7 x 0.362 P110: collapse pressure (standard) 6,230 psi"
+  hand_calculation: >-
+    D/t = 19.337, plastic range for 110 ksi (12.44 to 20.41). A = 3.180692,
+    B = 0.0819029, C = 2851.828 (Formulas 21-23); P = 110000 (3.180692/19.337 -
+    0.0819029) - 2851.83 = 6232.45 psi, which rounds to 6,230 psi.
+
+- id: collapse-7in-29ppf-p110-published
+  function: digitalmodel.well.tubulars.casing:Casing.collapse_psi
+  call: digitalmodel.well.tubulars.casing:Casing.collapse_psi
+  instance: {new: "digitalmodel.well.tubulars.casing:casing", args: [P110], kwargs: {od_in: 7.0, weight_ppf: 29.0}}
+  expected: {p: 8530.0}
+  outputs: {p: ""}
+  tolerance: {abs: 10.0}
+  units: {p: psi}
+  source:
+    type: published_table
+    ref: "[WT24] 7 x 0.408 P110: collapse pressure (standard) 8,530 psi"
+  hand_calculation: >-
+    D/t = 17.157, plastic. P = 110000 (3.180692/17.157 - 0.0819029) - 2851.83
+    = 8531.64 psi, rounds to 8,530 psi.
+
+- id: collapse-7in-29ppf-l80-published
+  function: digitalmodel.well.tubulars.casing:Casing.collapse_psi
+  call: digitalmodel.well.tubulars.casing:Casing.collapse_psi
+  instance: {new: "digitalmodel.well.tubulars.casing:casing", args: [L80], kwargs: {od_in: 7.0, weight_ppf: 29.0}}
+  expected: {p: 7020.0}
+  outputs: {p: ""}
+  tolerance: {abs: 10.0}
+  units: {p: psi}
+  source:
+    type: published_table
+    ref: "[AADE19] Examples 1 and 2: 7 in 29 lb/ft (t = 0.408 in) L80, Pc = 7020 psi"
+  hand_calculation: >-
+    D/t = 17.157, plastic range for 80 ksi (13.38 to 22.47). A = 3.070755,
+    B = 0.0667202, C = 1955.277: P = 80000 (3.070755/17.157 - 0.0667202) -
+    1955.28 = 7025.60 psi. The published 7020 differs by 5.6 psi, inside the
+    10 psi rating step (tabulated factors are rounded).
+
+- id: collapse-13p375in-54p5ppf-j55-published
+  function: digitalmodel.well.tubulars.casing:Casing.collapse_psi
+  call: digitalmodel.well.tubulars.casing:Casing.collapse_psi
+  instance: {new: "digitalmodel.well.tubulars.casing:casing", args: [J55], kwargs: {od_in: 13.375, weight_ppf: 54.5}}
+  expected: {p: 1130.0}
+  outputs: {p: ""}
+  tolerance: {abs: 10.0}
+  units: {p: psi}
+  source:
+    type: published_table
+    ref: "[AADE19] Example 3: 13-3/8 in 54.5 lb/ft (t = 0.38 in) J55, Pc = 1130 psi"
+  hand_calculation: >-
+    D/t = 35.197, transition range for 55 ksi (25.01 to 37.21). F = 1.989443,
+    G = 0.0359686: P = 55000 (1.989443/35.197 - 0.0359686) = 1130.47 psi.
+
+# ===========================================================================
+# Collapse regimes, closed form (one per regime, and the regime name)
+# ===========================================================================
+- id: collapse-yield-regime-p110-dt12
+  function: digitalmodel.well.tubulars.casing:collapse_pressure
+  call: digitalmodel.well.tubulars.casing:collapse_pressure
+  kwargs: {od_in: 6.0, wt_in: 0.5, min_yield_psi: 110000.0}
+  outputs: {p: "0", regime: "1"}
+  expected: {p: 16805.55556, regime: "yield"}
+  tolerance: {rel: 1.0e-9}
+  units: {od_in: in, wt_in: in, min_yield_psi: psi, p: psi, regime: "-"}
+  source:
+    type: hand_calculation
+    ref: "[B5C3] Formulas 1 and 2; [M96] p. 2-8"
+  hand_calculation: >-
+    D/t = 12 < (D/t)yp = 12.44 for 110 ksi, so yield collapse:
+    P = 2 x 110000 x (12 - 1) / 144 = 16805.556 psi.
+
+- id: collapse-plastic-regime-n80-dt18
+  function: digitalmodel.well.tubulars.casing:collapse_pressure
+  call: digitalmodel.well.tubulars.casing:collapse_pressure
+  kwargs: {od_in: 4.5, wt_in: 0.25, min_yield_psi: 80000.0}
+  outputs: {p: "0", regime: "1"}
+  expected: {p: 6354.906014, regime: "plastic"}
+  tolerance: {rel: 1.0e-9}
+  units: {od_in: in, wt_in: in, min_yield_psi: psi, p: psi, regime: "-"}
+  source:
+    type: hand_calculation
+    ref: "[B5C3] Formulas 3, 21-23"
+  hand_calculation: >-
+    4-1/2 in 11.6 lb/ft N80. D/t = 18 in 13.38..22.47:
+    P = 80000 (3.070755/18 - 0.0667202) - 1955.277 = 6354.906 psi.
+
+- id: collapse-transition-regime-k55-13p375-68ppf
+  function: digitalmodel.well.tubulars.casing:collapse_pressure
+  call: digitalmodel.well.tubulars.casing:collapse_pressure
+  kwargs: {od_in: 13.375, wt_in: 0.48, min_yield_psi: 55000.0}
+  outputs: {p: "0", regime: "1"}
+  expected: {p: 1948.553894, regime: "transition"}
+  tolerance: {rel: 1.0e-9}
+  units: {od_in: in, wt_in: in, min_yield_psi: psi, p: psi, regime: "-"}
+  source:
+    type: hand_calculation
+    ref: "[B5C3] Formulas 5, 26, 27"
+  hand_calculation: >-
+    D/t = 27.865 in 25.01..37.21 for 55 ksi: P = 55000 (1.989443/27.865 -
+    0.0359686) = 1948.554 psi.
+
+- id: collapse-elastic-regime-k55-20in-94ppf
+  function: digitalmodel.well.tubulars.casing:collapse_pressure
+  call: digitalmodel.well.tubulars.casing:collapse_pressure
+  kwargs: {od_in: 20.0, wt_in: 0.438, min_yield_psi: 55000.0}
+  outputs: {p: "0", regime: "1"}
+  expected: {p: 515.4676601, regime: "elastic"}
+  tolerance: {rel: 1.0e-9}
+  units: {od_in: in, wt_in: in, min_yield_psi: psi, p: psi, regime: "-"}
+  source:
+    type: hand_calculation
+    ref: "[B5C3] Formula 7; [M96] p. 2-8 (46.95e6); [OGJ95] elastic basis"
+  hand_calculation: >-
+    D/t = 45.662 > 37.21: P = 46.95e6 / (45.662 x 44.662^2) = 46.95e6 /
+    91083.4 = 515.468 psi.
+
+- id: collapse-elastic-regime-h40-16in-65ppf
+  function: digitalmodel.well.tubulars.casing:collapse_pressure
+  call: digitalmodel.well.tubulars.casing:collapse_pressure
+  kwargs: {od_in: 16.0, wt_in: 0.375, min_yield_psi: 40000.0}
+  outputs: {p: "0", regime: "1"}
+  expected: {p: 633.825, regime: "elastic"}
+  tolerance: {rel: 1.0e-9}
+  units: {od_in: in, wt_in: in, min_yield_psi: psi, p: psi, regime: "-"}
+  source:
+    type: hand_calculation
+    ref: "[B5C3] Formula 7"
+  hand_calculation: >-
+    D/t = 42.667 > 42.64 (H40 transition/elastic limit): P = 46.95e6 /
+    (42.6667 x 41.6667^2) = 633.825 psi.
+
+- id: collapse-transition-regime-k55-10p75-40p5ppf
+  function: digitalmodel.well.tubulars.casing:Casing.collapse_regime
+  call: digitalmodel.well.tubulars.casing:Casing.collapse_regime
+  instance: {new: "digitalmodel.well.tubulars.casing:casing", args: [K55], kwargs: {od_in: 10.75, weight_ppf: 40.5}}
+  expected: {regime: "transition"}
+  outputs: {regime: ""}
+  units: {regime: "-"}
+  source:
+    type: hand_calculation
+    ref: "[B5C3] Formulas 4 and 6"
+  hand_calculation: >-
+    D/t = 10.75 / 0.350 = 30.714, between 25.01 and 37.21 for 55 ksi:
+    transition (P = 1584.22 psi).
+
+- id: collapse-numpy-int-od
+  function: digitalmodel.well.tubulars.casing:collapse_pressure
+  call: digitalmodel.well.tubulars.casing:collapse_pressure
+  kwargs: {od_in: {np_int: 20}, wt_in: 0.438, min_yield_psi: {np_int: 55000}}
+  outputs: {p: "0"}
+  expected: {p: 515.4676601}
+  tolerance: {rel: 1.0e-9}
+  units: {od_in: in, wt_in: in, min_yield_psi: psi, p: psi}
+  source:
+    type: hand_calculation
+    ref: "[B5C3] Formula 7 with numpy.int64 inputs"
+  hand_calculation: >-
+    As collapse-elastic-regime-k55-20in-94ppf with numpy.int64 OD and yield:
+    515.468 psi.
+
+- id: collapse-zero-wall-refused
+  function: digitalmodel.well.tubulars.casing:collapse_pressure
+  call: digitalmodel.well.tubulars.casing:collapse_pressure
+  kwargs: {od_in: 7.0, wt_in: 0.0, min_yield_psi: 80000.0}
+  expected: {raises: ValueError}
+  units: {od_in: in, wt_in: in, min_yield_psi: psi, raises: "-"}
+  source:
+    type: hand_calculation
+    ref: "[B5C3] Formulas 1-7 need t > 0 (D/t)"
+  hand_calculation: >-
+    D/t is undefined at t = 0; the collapse rating must be refused, not
+    returned as a number.
+
+# ===========================================================================
+# Formula factors and regime limits (Formulas 2, 4, 6, 21-23, 26-27)
+# ===========================================================================
+- id: factors-abc-n80
+  function: digitalmodel.well.tubulars.api_5c3_collapse:formula_factors
+  call: digitalmodel.well.tubulars.api_5c3_collapse:formula_factors
+  kwargs: {yield_psi: 80000.0}
+  outputs: {A: "0", B: "1", C: "2"}
+  expected: {A: 3.070754816, B: 0.0667202, C: 1955.277168}
+  tolerance: {rel: 1.0e-9}
+  units: {yield_psi: psi, A: "-", B: "-", C: psi}
+  source:
+    type: hand_calculation
+    ref: "[B5C3] Formulas 21-23; the factors are confirmed through the published L80 rating (collapse-7in-29ppf-l80-published)"
+  hand_calculation: >-
+    A = 2.8762 + 0.10679e-5 x 8e4 + 0.21301e-10 x 6.4e9 - 0.53132e-16 x 5.12e14
+    = 2.8762 + 0.085432 + 0.136326 - 0.027204 = 3.070755;
+    B = 0.026233 + 0.50609e-6 x 8e4 = 0.0667202;
+    C = -465.93 + 2469.36 - 67.0912 + 18.9384 = 1955.277 psi.
+
+- id: factors-abc-p110
+  function: digitalmodel.well.tubulars.api_5c3_collapse:formula_factors
+  call: digitalmodel.well.tubulars.api_5c3_collapse:formula_factors
+  kwargs: {yield_psi: 110000.0}
+  outputs: {A: "0", B: "1", C: "2"}
+  expected: {A: 3.180692408, B: 0.0819029, C: 2851.828059}
+  tolerance: {rel: 1.0e-9}
+  units: {yield_psi: psi, A: "-", B: "-", C: psi}
+  source:
+    type: hand_calculation
+    ref: "[B5C3] Formulas 21-23; confirmed through the published P110 ratings [WT24]"
+  hand_calculation: >-
+    A = 2.8762 + 0.117469 + 0.257742 - 0.070719 = 3.180692;
+    B = 0.026233 + 0.0556699 = 0.0819029; C = -465.93 + 3395.37 - 126.844
+    + 49.2324 = 2851.828 psi.
+
+- id: factors-fg-n80
+  function: digitalmodel.well.tubulars.api_5c3_collapse:transition_factors
+  call: digitalmodel.well.tubulars.api_5c3_collapse:transition_factors
+  kwargs: {yield_psi: 80000.0, a: 3.070754816, b: 0.0667202}
+  outputs: {F: "0", G: "1"}
+  expected: {F: 1.997535032, G: 0.04340168618}
+  tolerance: {rel: 1.0e-8}
+  units: {yield_psi: psi, a: "-", b: "-", F: "-", G: "-"}
+  source:
+    type: hand_calculation
+    ref: "[B5C3] Formulas 26, 27"
+  hand_calculation: >-
+    B/A = 0.0217276; r = 3(B/A)/(2 + B/A) = 0.0322353;
+    F = 46.95e6 r^3 / (80000 (r - B/A)(1 - r)^2) = 1.997535; G = F B/A = 0.0434017.
+
+- id: factors-fg-j55
+  function: digitalmodel.well.tubulars.api_5c3_collapse:transition_factors
+  call: digitalmodel.well.tubulars.api_5c3_collapse:transition_factors
+  kwargs: {yield_psi: 55000.0, a: 2.9905301885, b: 0.05406795}
+  outputs: {F: "0", G: "1"}
+  expected: {F: 1.989442615, G: 0.03596856646}
+  tolerance: {rel: 1.0e-8}
+  units: {yield_psi: psi, a: "-", b: "-", F: "-", G: "-"}
+  source:
+    type: hand_calculation
+    ref: "[B5C3] Formulas 26, 27; confirmed through the published J55 rating [AADE19]"
+  hand_calculation: >-
+    B/A = 0.0180797; r = 0.0268733; F = 46.95e6 r^3 / (55000 (r - B/A)(1 - r)^2)
+    = 1.989443; G = 0.0359686.
+
+- id: limits-n80
+  function: digitalmodel.well.tubulars.api_5c3_collapse:collapse_regime_limits
+  call: digitalmodel.well.tubulars.api_5c3_collapse:collapse_regime_limits
+  kwargs: {yield_psi: 80000.0, a: 3.070754816, b: 0.0667202, c: 1955.277168, f: 1.997535032, g: 0.04340168618}
+  outputs: {yp: yield_plastic, pt: plastic_transition, te: transition_elastic}
+  expected: {yp: 13.38483994, pt: 22.47134641, te: 31.01624312}
+  tolerance: {rel: 1.0e-8}
+  units: {yield_psi: psi, a: "-", b: "-", c: psi, f: "-", g: "-", yp: "-", pt: "-", te: "-"}
+  source:
+    type: hand_calculation
+    ref: "[B5C3] Formulas 2, 4, 6"
+  hand_calculation: >-
+    (D/t)yp = (sqrt((A-2)^2 + 8(B + C/Yp)) + (A-2)) / (2(B + C/Yp)) with
+    B + C/Yp = 0.0911612: 13.3848. (D/t)PT = Yp(A-F)/(C + Yp(B-G)) = 22.4713.
+    (D/t)TE = (2 + B/A)/(3 B/A) = 31.0162.
+
+- id: limits-te-continuity-n80
+  function: digitalmodel.well.tubulars.api_5c3_collapse:elastic_collapse_pressure
+  call: digitalmodel.well.tubulars.api_5c3_collapse:elastic_collapse_pressure
+  kwargs: {d_over_t: 31.016243116777236}
+  expected: {p: 1680.0945996407}
+  outputs: {p: ""}
+  tolerance: {rel: 1.0e-9}
+  units: {d_over_t: "-", p: psi}
+  source:
+    type: hand_calculation
+    ref: "[B5C3] Formulas 5 and 7 meet at (D/t)TE"
+  hand_calculation: >-
+    At D/t = 31.016243: elastic 46.95e6 / (31.016243 x 30.016243^2) = 1680.0946
+    psi, and transition 80000 (1.997535/31.016243 - 0.0434017) = 1680.0946 psi.
+
+- id: limits-pt-continuity-n80
+  function: digitalmodel.well.tubulars.api_5c3_collapse:transition_collapse_pressure
+  call: digitalmodel.well.tubulars.api_5c3_collapse:transition_collapse_pressure
+  kwargs: {d_over_t: 22.471346406028257, yield_psi: 80000.0, f: 1.9975350322410461, g: 0.043401686179470295}
+  expected: {p: 3639.268209482}
+  outputs: {p: ""}
+  tolerance: {rel: 1.0e-9}
+  units: {d_over_t: "-", yield_psi: psi, f: "-", g: "-", p: psi}
+  source:
+    type: hand_calculation
+    ref: "[B5C3] Formulas 3 and 5 meet at (D/t)PT"
+  hand_calculation: >-
+    Plastic at D/t = 22.471346: 80000 (3.070755/22.471346 - 0.0667202) -
+    1955.277 = 3639.268 psi; transition gives the same 3639.268 psi.
+
+- id: limits-yp-continuity-n80
+  function: digitalmodel.well.tubulars.api_5c3_collapse:yield_collapse_pressure
+  call: digitalmodel.well.tubulars.api_5c3_collapse:yield_collapse_pressure
+  kwargs: {d_over_t: 13.384839935665246, yield_psi: 80000.0}
+  expected: {p: 11060.735748055}
+  outputs: {p: ""}
+  tolerance: {rel: 1.0e-9}
+  units: {d_over_t: "-", yield_psi: psi, p: psi}
+  source:
+    type: hand_calculation
+    ref: "[B5C3] Formulas 1 and 3 meet at (D/t)yp"
+  hand_calculation: >-
+    2 x 80000 x 12.38484 / 13.38484^2 = 11060.736 psi; plastic at the same D/t
+    gives 11060.736 psi.
+
+# ===========================================================================
+# Combined loading: Formula 8 (axial-stress-equivalent yield) and Formula 9
+# ===========================================================================
+- id: combined-ypa-tension-n80
+  function: digitalmodel.well.tubulars.api_5c3_collapse:axial_stress_equivalent_yield
+  call: digitalmodel.well.tubulars.api_5c3_collapse:axial_stress_equivalent_yield
+  kwargs: {yield_psi: 80000.0, axial_stress_psi: 20000.0}
+  expected: {Ypa: 68102.49676}
+  outputs: {Ypa: ""}
+  tolerance: {rel: 1.0e-9}
+  units: {yield_psi: psi, axial_stress_psi: psi, Ypa: psi}
+  source:
+    type: hand_calculation
+    ref: "[B5C3] Formula 8; [M96] PDF p. 21 (same 0.75 and 0.5 coefficients in the tension models)"
+  hand_calculation: >-
+    Sa/Yp = 0.25: sqrt(1 - 0.75 x 0.0625) - 0.125 = 0.976281 - 0.125 =
+    0.851281; Ypa = 68102.50 psi.
+
+- id: combined-ypa-compression-n80
+  function: digitalmodel.well.tubulars.api_5c3_collapse:axial_stress_equivalent_yield
+  call: digitalmodel.well.tubulars.api_5c3_collapse:axial_stress_equivalent_yield
+  kwargs: {yield_psi: 80000.0, axial_stress_psi: -20000.0}
+  expected: {Ypa: 88102.49676}
+  outputs: {Ypa: ""}
+  tolerance: {rel: 1.0e-9}
+  units: {yield_psi: psi, axial_stress_psi: psi, Ypa: psi}
+  source:
+    type: hand_calculation
+    ref: "[B5C3] Formula 8 applied as written for compression"
+  hand_calculation: >-
+    Sa/Yp = -0.25: 0.976281 + 0.125 = 1.101281; Ypa = 88102.50 psi.
+
+- id: combined-ypa-beyond-limit-refused
+  function: digitalmodel.well.tubulars.api_5c3_collapse:axial_stress_equivalent_yield
+  call: digitalmodel.well.tubulars.api_5c3_collapse:axial_stress_equivalent_yield
+  kwargs: {yield_psi: 80000.0, axial_stress_psi: 95000.0}
+  expected: {raises: ValueError}
+  units: {yield_psi: psi, axial_stress_psi: psi, raises: "-"}
+  source:
+    type: hand_calculation
+    ref: "[B5C3] Formula 8 has no real root above 2 Yp / sqrt(3)"
+  hand_calculation: >-
+    2 x 80000 / sqrt(3) = 92376 psi < 95000 psi; 1 - 0.75 (1.1875)^2 < 0.
+
+- id: combined-reduced-yield-compression-no-derating
+  function: digitalmodel.well.tubulars.casing_design:reduced_yield_under_tension
+  call: digitalmodel.well.tubulars.casing_design:reduced_yield_under_tension
+  kwargs: {min_yield_psi: 80000.0, axial_stress_psi: -20000.0}
+  expected: {Ypa: 80000.0}
+  outputs: {Ypa: ""}
+  tolerance: {rel: 1.0e-12}
+  units: {min_yield_psi: psi, axial_stress_psi: psi, Ypa: psi}
+  source:
+    type: hand_calculation
+    ref: "Documented tension-only form: compression taken as no change"
+  hand_calculation: >-
+    Sa < 0: the documented tension-only form keeps Yp = 80000 psi (no credit
+    for compression).
+
+- id: combined-reduced-yield-at-yield
+  function: digitalmodel.well.tubulars.casing_design:reduced_yield_under_tension
+  call: digitalmodel.well.tubulars.casing_design:reduced_yield_under_tension
+  kwargs: {min_yield_psi: 80000.0, axial_stress_psi: 80000.0}
+  expected: {Ypa: 0.0}
+  outputs: {Ypa: ""}
+  tolerance: {abs: 1.0e-9}
+  units: {min_yield_psi: psi, axial_stress_psi: psi, Ypa: psi}
+  source:
+    type: hand_calculation
+    ref: "[B5C3] Formula 8 at Sa = Yp"
+  hand_calculation: >-
+    Sa/Yp = 1: sqrt(1 - 0.75) - 0.5 = 0.5 - 0.5 = 0.
+
+- id: combined-collapse-under-tension-n80-7in-26ppf
+  function: digitalmodel.well.tubulars.casing_design:collapse_pressure_under_tension
+  call: digitalmodel.well.tubulars.casing_design:collapse_pressure_under_tension
+  kwargs: {od_in: 7.0, wt_in: 0.362, min_yield_psi: 80000.0, axial_stress_psi: 20000.0}
+  outputs: {p: "0", regime: "1"}
+  expected: {p: 4941.56781, regime: "plastic"}
+  tolerance: {rel: 1.0e-8}
+  units: {od_in: in, wt_in: in, min_yield_psi: psi, axial_stress_psi: psi, p: psi, regime: "-"}
+  source:
+    type: hand_calculation
+    ref: "[B5C3] Formula 8, then Formulas 3, 21-23 at Ypa"
+  hand_calculation: >-
+    Ypa = 68102.50 psi. Factors at Ypa: A = 3.030938, B = 0.0606990, C = 1599.253;
+    D/t = 19.337 is plastic at Ypa: P = 68102.5 (3.030938/19.337 - 0.0606990) -
+    1599.25 = 4941.57 psi (5411.3 psi unloaded).
+
+- id: combined-formula9-equivalent-pressure
+  function: digitalmodel.well.tubulars.api_5c3_collapse:equivalent_external_pressure
+  call: digitalmodel.well.tubulars.api_5c3_collapse:equivalent_external_pressure
+  kwargs: {p_o: 10020.0, p_i: 3000.0, d_over_t: 17.15686275}
+  expected: {Pe: 7369.714286}
+  outputs: {Pe: ""}
+  tolerance: {rel: 1.0e-8}
+  units: {p_o: psi, p_i: psi, d_over_t: "-", Pe: psi}
+  source:
+    type: published_table
+    ref: "[AADE19] Example 1: 7020 / [10020 - (1 - 2 x 0.408/7) x 3000] = 0.953; [M96] p. 2-8 (Formula 9)"
+  hand_calculation: >-
+    Pe = 10020 - (1 - 2/17.157) x 3000 = 10020 - 0.883429 x 3000 = 7369.71 psi;
+    7020 / 7369.71 = 0.9525, the published 0.953.
+
+- id: combined-axial-stress-from-effective-tension
+  function: digitalmodel.well.tubulars.api_5c3_collapse:axial_stress_from_effective_tension
+  call: digitalmodel.well.tubulars.api_5c3_collapse:axial_stress_from_effective_tension
+  kwargs: {effective_tension: 200000.0, od: 7.0, wt: 0.362, p_o: 4000.0, p_i: 3000.0}
+  expected: {Sa: 18395.3053}
+  outputs: {Sa: ""}
+  tolerance: {rel: 1.0e-8}
+  units: {effective_tension: lbf, od: in, wt: in, p_o: psi, p_i: psi, Sa: psi}
+  source:
+    type: hand_calculation
+    ref: "Effective tension T_eff = T_wall - p_i A_i + p_o A_o (Sparks)"
+  hand_calculation: >-
+    A_o = pi/4 x 49 = 38.48451 in2, A_i = pi/4 x 6.276^2 = 30.93540 in2;
+    T_wall = 200000 - (4000 x 38.48451 - 3000 x 30.93540) = 138868.4 lbf;
+    Sa = 138868.4 / 7.54911 = 18395.31 psi.
+
+- id: combined-fluid-column-si
+  function: digitalmodel.well.tubulars.api_5c3_collapse:fluid_column_pressure
+  call: digitalmodel.well.tubulars.api_5c3_collapse:fluid_column_pressure
+  kwargs: {density: 1025.0, height: 1000.0, g: 9.80665}
+  expected: {p: 10051816.25}
+  outputs: {p: ""}
+  tolerance: {rel: 1.0e-12}
+  units: {density: kg/m3, height: m, g: m/s2, p: Pa}
+  source:
+    type: hand_calculation
+    ref: "[NIST] standard gravity; p = rho g h"
+  hand_calculation: "1025 x 9.80665 x 1000 = 10,051,816.25 Pa."
+
+# ===========================================================================
+# Casing design checks
+# ===========================================================================
+- id: design-collapse-full-evacuation-n80
+  function: digitalmodel.well.tubulars.casing_design:check_collapse
+  call: digitalmodel.well.tubulars.casing_design:check_collapse
+  kwargs:
+    casing_product: {new: "digitalmodel.well.tubulars.casing:casing", args: [N80], kwargs: {od_in: 7.0, weight_ppf: 26.0}}
+    external: {new: "digitalmodel.well.tubulars.casing_design:fluid_column_profile", args: [10.0, 10000.0]}
+    td_ft: 10000.0
+  outputs: {rating: rating, load: max_load, df: min_design_factor, passes: passes}
+  expected: {rating: 5410.0, load: 5200.0, df: 1.040384615, passes: false}
+  tolerance: {rel: 1.0e-9}
+  units: {casing_product: "-", external: psi, td_ft: ft, rating: psi, load: psi, df: "-", passes: "-"}
+  source:
+    type: hand_calculation
+    ref: "[B5C3] collapse rating; [EPA11] full-evacuation load case and collapse design factor 1.1; [ADE] 0.052 psi/ft per ppg"
+  hand_calculation: >-
+    Rating 5411.3 psi rounds to 5410 psi. Load at 10000 ft with zero inside =
+    0.052 x 10 x 10000 = 5200 psi. DF = 5410 / 5200 = 1.04038 < 1.1: fails.
+
+- id: design-collapse-internal-pressure-formula9-aade-ex1
+  function: digitalmodel.well.tubulars.casing_design:check_collapse
+  call: digitalmodel.well.tubulars.casing_design:check_collapse
+  kwargs:
+    casing_product: {new: "digitalmodel.well.tubulars.casing:casing", args: [L80], kwargs: {od_in: 7.0, weight_ppf: 29.0}}
+    external: {new: "digitalmodel.well.tubulars.casing_design:PressureProfile", args: [[0.0, 10000.0], [0.0, 10020.0]]}
+    td_ft: 10000.0
+    internal: {new: "digitalmodel.well.tubulars.casing_design:PressureProfile", args: [[0.0, 10000.0], [0.0, 3000.0]]}
+  outputs: {df: min_design_factor}
+  expected: {df: 0.953}
+  tolerance: {abs: 0.002}
+  units: {casing_product: "-", external: psi, td_ft: ft, internal: psi, df: "-"}
+  source:
+    type: published_table
+    ref: "[AADE19] Example 1: SFc2 = Pc / [Po - (1 - 2t/D) Pi] = 0.953 (Formula 9 of the 1994 Bulletin, which the module cites)"
+  hand_calculation: >-
+    Po = 10020 psi, Pi = 3000 psi at 10000 ft, no axial load. Formula 9 load =
+    10020 - 0.883429 x 3000 = 7369.71 psi. With the module's rounded rating
+    7030 psi: DF = 7030 / 7369.71 = 0.9539; with the published 7020 psi: 0.9525.
+    Tolerance 0.002 covers the rating rounding. The plain difference Po - Pi =
+    7020 psi would give DF 1.001 instead.
+
+- id: design-collapse-internal-pressure-tr5c3-2015
+  function: digitalmodel.well.tubulars.casing_design:check_collapse
+  call: digitalmodel.well.tubulars.casing_design:check_collapse
+  kwargs:
+    casing_product: {new: "digitalmodel.well.tubulars.casing:casing", args: [L80], kwargs: {od_in: 7.0, weight_ppf: 29.0}}
+    external: {new: "digitalmodel.well.tubulars.casing_design:PressureProfile", args: [[0.0, 10000.0], [0.0, 10020.0]]}
+    td_ft: 10000.0
+    internal: {new: "digitalmodel.well.tubulars.casing_design:PressureProfile", args: [[0.0, 10000.0], [0.0, 3000.0]]}
+  outputs: {df: min_design_factor}
+  expected: {df: 0.9886039886}
+  tolerance: {rel: 0.002}
+  units: {casing_product: "-", external: psi, td_ft: ft, internal: psi, df: "-"}
+  source:
+    type: hand_calculation
+    ref: "API TR 5C3 2015 Addendum as described in [AADE19] (load Po - Pi, with Pi added to the axial stress in the equivalent yield of Formula 8) and in US patent 11,982,158"
+  hand_calculation: >-
+    Load Po - Pi = 7020 psi. Equivalent yield with (Sa + Pi)/Yp = (0 + 3000)/80000
+    = 0.0375: Ypa = (sqrt(1 - 0.75 x 0.0375^2) - 0.01875) x 80000 = 78457.80 psi.
+    Collapse at Ypa (factors re-evaluated, D/t = 17.157, plastic) = 6935.54 psi,
+    rounded 6940 psi. DF = 6940 / 7020 = 0.98860. Either edition gives a DF
+    below 1 for this load; Po - Pi against the unreduced rating gives 1.001.
+
+- id: design-collapse-cementing-aade-ex3
+  function: digitalmodel.well.tubulars.casing_design:check_collapse
+  call: digitalmodel.well.tubulars.casing_design:check_collapse
+  kwargs:
+    casing_product: {new: "digitalmodel.well.tubulars.casing:casing", args: [J55], kwargs: {od_in: 13.375, weight_ppf: 54.5}}
+    external: {new: "digitalmodel.well.tubulars.casing_design:fluid_column_profile", args: [16.0, 2500.0]}
+    td_ft: 2500.0
+    internal: {new: "digitalmodel.well.tubulars.casing_design:fluid_column_profile", args: [8.5, 2500.0]}
+  outputs: {load: max_load, df: min_design_factor}
+  expected: {load: 975.0, df: 1.16}
+  tolerance: {load: {rel: 1.0e-9}, df: {abs: 0.005}}
+  units: {casing_product: "-", external: psi, td_ft: ft, internal: psi, load: psi, df: "-"}
+  source:
+    type: published_table
+    ref: "[AADE19] Example 3: Po - Pi = 2080 - 1105 = 975 psi, SFc = 1130 / 975 = 1.16 (2015 Addendum; Pi + Sa < 0 so no reduction)"
+  hand_calculation: >-
+    Po = 0.052 x 16 x 2500 = 2080 psi, Pi = 0.052 x 8.5 x 2500 = 1105 psi;
+    load 975 psi; DF = 1130 / 975 = 1.159. The axial stress at the shoe is
+    -9935 psi, so Pi + Sa < 0 and the 2015 Addendum keeps the full rating.
+
+- id: design-tension-buoyed-n80-7in-26ppf
+  function: digitalmodel.well.tubulars.casing_design:check_tension
+  call: digitalmodel.well.tubulars.casing_design:check_tension
+  kwargs:
+    casing_product: {new: "digitalmodel.well.tubulars.casing:casing", args: [N80], kwargs: {od_in: 7.0, weight_ppf: 26.0}}
+    weight_ppf: 26.0
+    td_ft: 10000.0
+    mud_ppg: 10.0
+  outputs: {rating: rating, load: max_load, df: min_design_factor, passes: passes}
+  expected: {rating: 604000.0, load: 220244.6483, df: 2.742404888, passes: true}
+  tolerance: {rel: 1.0e-9}
+  units: {casing_product: "-", weight_ppf: lb/ft, td_ft: ft, mud_ppg: ppg, rating: lbf, load: lbf, df: "-", passes: "-"}
+  source:
+    type: hand_calculation
+    ref: "[M96] PDF p. 25, buoyed weight W (1 - rho_m / 65.4); [EPA11] tension DF 1.4 on yield"
+  hand_calculation: >-
+    BF = 1 - 10/65.4 = 0.847095; surface load = 26 x 10000 x 0.847095 =
+    220,244.6 lbf. Rating 603,929 -> 604,000 lbf. DF = 2.7424 >= 1.4.
+
+- id: design-buoyancy-factor-10ppg
+  function: digitalmodel.well.tubulars.casing_design:buoyancy_factor
+  call: digitalmodel.well.tubulars.casing_design:buoyancy_factor
+  kwargs: {mud_ppg: 10.0}
+  expected: {BF: 0.8470948012}
+  outputs: {BF: ""}
+  tolerance: {rel: 1.0e-9}
+  units: {mud_ppg: ppg, BF: "-"}
+  source:
+    type: hand_calculation
+    ref: "[M96] PDF p. 25: W_b = W (1 - rho_m / 65.4)"
+  hand_calculation: "1 - 10 / 65.4 = 0.8470948."
+
+- id: design-ballooning-tension-1000psi
+  function: digitalmodel.well.tubulars.casing_design:ballooning_tension_delta_lbf
+  call: digitalmodel.well.tubulars.casing_design:ballooning_tension_delta_lbf
+  kwargs:
+    delta_internal_psi: 1000.0
+    casing_product: {new: "digitalmodel.well.tubulars.casing:casing", args: [N80], kwargs: {od_in: 7.0, weight_ppf: 26.0}}
+  expected: {dF: 18561.24065}
+  outputs: {dF: ""}
+  tolerance: {rel: 1.0e-9}
+  units: {delta_internal_psi: psi, casing_product: "-", dF: lbf}
+  source:
+    type: hand_calculation
+    ref: "Ballooning force of a string fixed at both ends, dF = 2 nu dPi Ai (Lubinski), nu = 0.30"
+  hand_calculation: >-
+    A_i = pi/4 x 6.276^2 = 30.93540 in2; dF = 2 x 0.30 x 1000 x 30.93540 =
+    18,561.24 lbf.
+
+- id: design-cooling-tension-50F
+  function: digitalmodel.well.tubulars.casing_design:cooling_tension_delta_lbf
+  call: digitalmodel.well.tubulars.casing_design:cooling_tension_delta_lbf
+  kwargs:
+    delta_temp_f: 50.0
+    casing_product: {new: "digitalmodel.well.tubulars.casing:casing", args: [N80], kwargs: {od_in: 7.0, weight_ppf: 26.0}}
+  expected: {dF: 78133.27729}
+  outputs: {dF: ""}
+  tolerance: {rel: 1.0e-9}
+  units: {delta_temp_f: degF, casing_product: "-", dF: lbf}
+  source:
+    type: hand_calculation
+    ref: "Restrained thermal contraction dF = E alpha dT A_s, E = 30e6 psi, alpha = 6.9e-6 /degF"
+  hand_calculation: >-
+    E alpha = 207 psi/degF; dF = 207 x 50 x 7.549201 = 78,133.28 lbf.
+
+- id: design-max-frac-pressure-equal-gradients
+  function: digitalmodel.well.tubulars.casing_design:max_frac_surface_pressure
+  call: digitalmodel.well.tubulars.casing_design:max_frac_surface_pressure
+  kwargs:
+    casing_product: {new: "digitalmodel.well.tubulars.casing:casing", args: [P110], kwargs: {od_in: 5.5, weight_ppf: 23.0}}
+    frac_fluid_ppg: 8.4
+    external: {new: "digitalmodel.well.tubulars.casing_design:fluid_column_profile", args: [8.4, 10000.0]}
+    td_ft: 10000.0
+  expected: {Ps: 11616.0}
+  outputs: {Ps: ""}
+  tolerance: {rel: 1.0e-9}
+  units: {casing_product: "-", frac_fluid_ppg: ppg, external: psi, td_ft: ft, Ps: psi}
+  source:
+    type: hand_calculation
+    ref: "[EPA11] burst rating 14,520 psi and burst DF 1.25"
+  hand_calculation: >-
+    With equal inside and outside gradients the net pressure equals the surface
+    pressure at every depth: Ps = 14520 / 1.25 = 11,616 psi.
+
+- id: design-h2s-partial-pressure
+  function: digitalmodel.well.tubulars.casing_design:h2s_partial_pressure_psia
+  call: digitalmodel.well.tubulars.casing_design:h2s_partial_pressure_psia
+  kwargs: {h2s_ppm: 100.0, total_pressure_psia: 1000.0}
+  expected: {pp: 0.1}
+  outputs: {pp: ""}
+  tolerance: {rel: 1.0e-12}
+  units: {h2s_ppm: ppm, total_pressure_psia: psia, pp: psia}
+  source:
+    type: hand_calculation
+    ref: "Dalton's law: partial pressure = mole fraction x total pressure"
+  hand_calculation: "100e-6 x 1000 = 0.1 psia."
+
+- id: design-sour-screen-typical-gas
+  function: digitalmodel.well.tubulars.casing_design:sour_service_screen
+  call: digitalmodel.well.tubulars.casing_design:sour_service_screen
+  kwargs: {h2s_ppm: 100.0, total_pressure_psia: 1000.0, well_type: gas}
+  outputs: {sour: is_sour}
+  expected: {sour: true}
+  units: {h2s_ppm: ppm, total_pressure_psia: psia, well_type: "-", sour: "-"}
+  source:
+    type: standard
+    ref: "NACE MR0175 / ISO 15156-2 H2S threshold 0.3 kPa (0.05 psia) (AMPP handbook sample; Emerson D351798X012); 65 psia low-pressure limit for gas (Emerson D351798X012)"
+  hand_calculation: >-
+    pH2S = 0.1 psia > 0.05 psia and total pressure 1000 psia > 65 psia: sour.
+
+- id: design-sour-screen-at-threshold
+  function: digitalmodel.well.tubulars.casing_design:sour_service_screen
+  call: digitalmodel.well.tubulars.casing_design:sour_service_screen
+  kwargs: {h2s_ppm: 50.0, total_pressure_psia: 1000.0, well_type: gas}
+  outputs: {sour: is_sour}
+  expected: {sour: true}
+  units: {h2s_ppm: ppm, total_pressure_psia: psia, well_type: "-", sour: "-"}
+  assumed: true
+  source:
+    type: standard
+    ref: "AMPP handbook sample states the threshold as >= 0.3 kPa; other secondary sources say 'exceeds'. Not confirmed from two sources: assumed, not scored."
+  hand_calculation: >-
+    pH2S = 50e-6 x 1000 = 0.05 psia, exactly the threshold. With '>=' the
+    environment is sour; the module uses '>' and reports not sour.
+
+- id: design-hoop-stress-thin-wall
+  function: digitalmodel.well.tubulars.design_envelope:compute_hoop_stress
+  call: digitalmodel.well.tubulars.design_envelope:compute_hoop_stress
+  kwargs: {differential_pressure_psi: 5000.0, od_in: 7.0, id_in: 6.276}
+  expected: {s: 45842.54144}
+  outputs: {s: ""}
+  tolerance: {rel: 1.0e-9}
+  units: {differential_pressure_psi: psi, od_in: in, id_in: in, s: psi}
+  source:
+    type: hand_calculation
+    ref: "Thin-wall (mean diameter) hoop stress sigma = p D_mean / (2 t), as documented"
+  hand_calculation: >-
+    D_mean = 6.638 in, t = 0.362 in: 5000 x 6.638 / 0.724 = 45,842.54 psi.
+
+- id: design-vme-with-torsion
+  function: digitalmodel.well.tubulars.design_envelope:compute_vme_stress
+  call: digitalmodel.well.tubulars.design_envelope:compute_vme_stress
+  kwargs: {sigma_axial_psi: 30000.0, sigma_hoop_psi: 45842.541436464075, tau_psi: 10000.0}
+  expected: {vme: 43889.20553}
+  outputs: {vme: ""}
+  tolerance: {rel: 1.0e-9}
+  units: {sigma_axial_psi: psi, sigma_hoop_psi: psi, tau_psi: psi, vme: psi}
+  source:
+    type: hand_calculation
+    ref: "von Mises, plane stress with shear: sqrt(sa^2 + st^2 - sa st + 3 tau^2)"
+  hand_calculation: >-
+    9.0e8 + 2.10154e9 - 1.37528e9 + 3.0e8 = 1.92626e9; sqrt = 43,889.21 psi
+    (40,326.94 psi without the shear).
+
+# ===========================================================================
+# Kick tolerance (static, single bubble at the bit) and casing seats
+# Derivation: with influx height H at the bit and the shoe at fracture,
+#   P_form = 0.052 D_b (MW + KI),
+#   P_shoe = P_form - 0.052 rho_i H - 0.052 MW (D_b - D_s - H) = 0.052 FG D_s
+#   => H = [D_s (FG - MW) - D_b KI] / (MW - rho_i);  V = H (Dh^2 - Dp^2)/1029.4
+# The 0.052 cancels in H. Valid while H < D_b - D_s.
+# ===========================================================================
+- id: kick-typical-meets-minimum
+  function: digitalmodel.well.drilling.casing_seats:kick_tolerance
+  call: digitalmodel.well.drilling.casing_seats:kick_tolerance
+  kwargs:
+    section: {new: "digitalmodel.well.drilling.casing_seats:CasingSection", args: [8000.0, 10000.0, 11.0, 11.5, 12.5, fracture_gradient]}
+    influx_density_ppg: 2.0
+    hole_diameter_in: 8.5
+    pipe_diameter_in: 5.0
+    design_kick_intensity_ppg: 0.5
+    minimum_volume_bbl: 25.0
+    influx_density_basis: benchmark input
+    kick_intensity_basis: benchmark input
+    minimum_volume_basis: benchmark input
+  outputs: {dP: shoe_margin_psi, KI0: zero_volume_kick_intensity_ppg, H: influx_height_ft, V: volume_bbl, status: status, passes: passes}
+  expected: {dP: 624.0, KI0: 1.2, H: 777.7777778, V: 35.70040800, status: "meets minimum volume", passes: true}
+  tolerance: {rel: 1.0e-9}
+  units: {section: "-", influx_density_ppg: ppg, hole_diameter_in: in, pipe_diameter_in: in, design_kick_intensity_ppg: ppg, minimum_volume_bbl: bbl, influx_density_basis: "-", kick_intensity_basis: "-", minimum_volume_basis: "-", dP: psi, KI0: ppg, H: ft, V: bbl, status: "-", passes: "-"}
+  source:
+    type: hand_calculation
+    ref: "Static hydrostatic balance (derivation above); [ADE] ch. 4 gradient 0.052; [NIST] 1029.4"
+  hand_calculation: >-
+    Margin = 8000 x (12.5 - 11) = 12000 ft ppg; dP = 0.052 x 12000 = 624 psi;
+    KI0 = 12000 / 10000 = 1.2 ppg; H = (12000 - 10000 x 0.5) / (11 - 2) =
+    777.78 ft < 2000 ft open hole; capacity = (72.25 - 25) / 1029.4 =
+    0.0459005 bbl/ft; V = 35.700 bbl >= 25 bbl. The Deckhand tool
+    casing_kick_tolerance (live, 23 Dec 2026, pore 10.7 + trip 0.3 ppg) returned
+    H = 777.7777777777778 ft and 35.70040800466291 bbl.
+
+- id: kick-at-zero-volume-intensity-no-tolerance
+  function: digitalmodel.well.drilling.casing_seats:kick_tolerance
+  call: digitalmodel.well.drilling.casing_seats:kick_tolerance
+  kwargs:
+    section: {new: "digitalmodel.well.drilling.casing_seats:CasingSection", args: [8000.0, 10000.0, 11.0, 11.5, 12.5, fracture_gradient]}
+    influx_density_ppg: 2.0
+    hole_diameter_in: 8.5
+    pipe_diameter_in: 5.0
+    design_kick_intensity_ppg: 1.2
+    minimum_volume_bbl: 0.0
+    influx_density_basis: benchmark input
+    kick_intensity_basis: benchmark input
+    minimum_volume_basis: benchmark input
+  outputs: {H: influx_height_ft, V: volume_bbl, status: status, passes: passes}
+  expected: {H: 0.0, V: 0.0, status: "no tolerance", passes: false}
+  tolerance: {abs: 1.0e-9}
+  units: {section: "-", influx_density_ppg: ppg, hole_diameter_in: in, pipe_diameter_in: in, design_kick_intensity_ppg: ppg, minimum_volume_bbl: bbl, influx_density_basis: "-", kick_intensity_basis: "-", minimum_volume_basis: "-", H: ft, V: bbl, status: "-", passes: "-"}
+  source:
+    type: hand_calculation
+    ref: "Derivation above, at KI = KI0"
+  hand_calculation: >-
+    12000 - 10000 x 1.2 = 0: H = 0 and V = 0 bbl; the shoe is at fracture with
+    no influx, so there is no tolerance, even with a zero minimum volume.
+
+- id: kick-intensity-above-zero-volume-limit
+  function: digitalmodel.well.drilling.casing_seats:kick_tolerance
+  call: digitalmodel.well.drilling.casing_seats:kick_tolerance
+  kwargs:
+    section: {new: "digitalmodel.well.drilling.casing_seats:CasingSection", args: [8000.0, 10000.0, 11.0, 11.5, 12.5, fracture_gradient]}
+    influx_density_ppg: 2.0
+    hole_diameter_in: 8.5
+    pipe_diameter_in: 5.0
+    design_kick_intensity_ppg: 1.5
+    minimum_volume_bbl: 25.0
+    influx_density_basis: benchmark input
+    kick_intensity_basis: benchmark input
+    minimum_volume_basis: benchmark input
+  outputs: {V: volume_bbl, status: status, passes: passes}
+  expected: {V: 0.0, status: "no tolerance", passes: false}
+  tolerance: {abs: 1.0e-9}
+  units: {section: "-", influx_density_ppg: ppg, hole_diameter_in: in, pipe_diameter_in: in, design_kick_intensity_ppg: ppg, minimum_volume_bbl: bbl, influx_density_basis: "-", kick_intensity_basis: "-", minimum_volume_basis: "-", V: bbl, status: "-", passes: "-"}
+  source:
+    type: hand_calculation
+    ref: "Derivation above"
+  hand_calculation: >-
+    12000 - 15000 = -3000 ft ppg < 0: the shoe breaks down before any influx
+    enters, so H is 0 (not negative) and the status is no tolerance.
+
+- id: kick-below-minimum-deep-section
+  function: digitalmodel.well.drilling.casing_seats:kick_tolerance
+  call: digitalmodel.well.drilling.casing_seats:kick_tolerance
+  kwargs:
+    section: {new: "digitalmodel.well.drilling.casing_seats:CasingSection", args: [12000.0, 14000.0, 14.0, 14.5, 15.2, fracture_gradient]}
+    influx_density_ppg: 3.0
+    hole_diameter_in: 8.5
+    pipe_diameter_in: 5.5
+    design_kick_intensity_ppg: 0.5
+    minimum_volume_bbl: 30.0
+    influx_density_basis: benchmark input
+    kick_intensity_basis: benchmark input
+    minimum_volume_basis: benchmark input
+  outputs: {dP: shoe_margin_psi, H: influx_height_ft, V: volume_bbl, status: status, passes: passes}
+  expected: {dP: 748.8, H: 672.7272727, V: 27.44758641, status: "below minimum volume", passes: false}
+  tolerance: {rel: 1.0e-9}
+  units: {section: "-", influx_density_ppg: ppg, hole_diameter_in: in, pipe_diameter_in: in, design_kick_intensity_ppg: ppg, minimum_volume_bbl: bbl, influx_density_basis: "-", kick_intensity_basis: "-", minimum_volume_basis: "-", dP: psi, H: ft, V: bbl, status: "-", passes: "-"}
+  source:
+    type: hand_calculation
+    ref: "Derivation above"
+  hand_calculation: >-
+    Margin = 12000 x 1.2 = 14400; dP = 748.8 psi; H = (14400 - 7000) / 11 =
+    672.73 ft; capacity (72.25 - 30.25) / 1029.4 = 0.0408005 bbl/ft;
+    V = 27.448 bbl < 30 bbl.
+
+- id: kick-zero-influx-density
+  function: digitalmodel.well.drilling.casing_seats:kick_tolerance
+  call: digitalmodel.well.drilling.casing_seats:kick_tolerance
+  kwargs:
+    section: {new: "digitalmodel.well.drilling.casing_seats:CasingSection", args: [8000.0, 10000.0, 11.0, 11.5, 12.5, fracture_gradient]}
+    influx_density_ppg: 0.0
+    hole_diameter_in: 8.5
+    pipe_diameter_in: 5.0
+    design_kick_intensity_ppg: 0.5
+    minimum_volume_bbl: 25.0
+    influx_density_basis: benchmark input
+    kick_intensity_basis: benchmark input
+    minimum_volume_basis: benchmark input
+  outputs: {H: influx_height_ft, V: volume_bbl}
+  expected: {H: 636.3636364, V: 29.20942473}
+  tolerance: {rel: 1.0e-9}
+  units: {section: "-", influx_density_ppg: ppg, hole_diameter_in: in, pipe_diameter_in: in, design_kick_intensity_ppg: ppg, minimum_volume_bbl: bbl, influx_density_basis: "-", kick_intensity_basis: "-", minimum_volume_basis: "-", H: ft, V: bbl}
+  source:
+    type: hand_calculation
+    ref: "Derivation above, rho_i = 0 (weightless gas, the conservative limit)"
+  hand_calculation: "H = 7000 / 11 = 636.36 ft; V = 636.36 x 0.0459005 = 29.209 bbl."
+
+- id: kick-influx-reaches-shoe-refused
+  function: digitalmodel.well.drilling.casing_seats:kick_tolerance
+  call: digitalmodel.well.drilling.casing_seats:kick_tolerance
+  kwargs:
+    section: {new: "digitalmodel.well.drilling.casing_seats:CasingSection", args: [8000.0, 10000.0, 11.0, 11.5, 14.0, fracture_gradient]}
+    influx_density_ppg: 2.0
+    hole_diameter_in: 8.5
+    pipe_diameter_in: 5.0
+    design_kick_intensity_ppg: 0.5
+    minimum_volume_bbl: 25.0
+    influx_density_basis: benchmark input
+    kick_intensity_basis: benchmark input
+    minimum_volume_basis: benchmark input
+  expected: {raises: InfluxAboveShoeRefused}
+  units: {section: "-", influx_density_ppg: ppg, hole_diameter_in: in, pipe_diameter_in: in, design_kick_intensity_ppg: ppg, minimum_volume_bbl: bbl, influx_density_basis: "-", kick_intensity_basis: "-", minimum_volume_basis: "-", raises: "-"}
+  source:
+    type: hand_calculation
+    ref: "Derivation above, validity limit H < D_b - D_s"
+  hand_calculation: >-
+    H = (8000 x 3 - 5000) / 9 = 2111 ft > 2000 ft open hole. With the hole full
+    of influx the shoe sees 0.052 (10000 x 11.5 - 2 x 2000) = 5772 psi, below
+    the 0.052 x 14 x 8000 = 5824 psi fracture pressure, and it stays constant:
+    no finite volume limit, so the case must be refused.
+
+- id: kick-numpy-int-depths
+  function: digitalmodel.well.drilling.casing_seats:kick_tolerance
+  call: digitalmodel.well.drilling.casing_seats:kick_tolerance
+  kwargs:
+    section: {new: "digitalmodel.well.drilling.casing_seats:CasingSection", args: [{np_int: 8000}, {np_int: 10000}, {np_int: 11}, 11.5, 12.5, fracture_gradient]}
+    influx_density_ppg: {np_int: 2}
+    hole_diameter_in: 8.5
+    pipe_diameter_in: {np_int: 5}
+    design_kick_intensity_ppg: 0.5
+    minimum_volume_bbl: {np_int: 25}
+    influx_density_basis: benchmark input
+    kick_intensity_basis: benchmark input
+    minimum_volume_basis: benchmark input
+  outputs: {V: volume_bbl, passes: passes}
+  expected: {V: 35.70040800, passes: true}
+  tolerance: {rel: 1.0e-9}
+  units: {section: "-", influx_density_ppg: ppg, hole_diameter_in: in, pipe_diameter_in: in, design_kick_intensity_ppg: ppg, minimum_volume_bbl: bbl, influx_density_basis: "-", kick_intensity_basis: "-", minimum_volume_basis: "-", V: bbl, passes: "-"}
+  source:
+    type: hand_calculation
+    ref: "As kick-typical-meets-minimum, with numpy.int64 inputs"
+  hand_calculation: "Same arithmetic as kick-typical-meets-minimum: 35.700 bbl."
+
+- id: kick-nan-influx-density-refused
+  function: digitalmodel.well.drilling.casing_seats:kick_tolerance
+  call: digitalmodel.well.drilling.casing_seats:kick_tolerance
+  kwargs:
+    section: {new: "digitalmodel.well.drilling.casing_seats:CasingSection", args: [8000.0, 10000.0, 11.0, 11.5, 12.5, fracture_gradient]}
+    influx_density_ppg: .nan
+    hole_diameter_in: 8.5
+    pipe_diameter_in: 5.0
+    design_kick_intensity_ppg: 0.5
+    minimum_volume_bbl: 25.0
+    influx_density_basis: benchmark input
+    kick_intensity_basis: benchmark input
+    minimum_volume_basis: benchmark input
+  expected: {raises: ValueError}
+  units: {section: "-", influx_density_ppg: ppg, hole_diameter_in: in, pipe_diameter_in: in, design_kick_intensity_ppg: ppg, minimum_volume_bbl: bbl, influx_density_basis: "-", kick_intensity_basis: "-", minimum_volume_basis: "-", raises: "-"}
+  source:
+    type: hand_calculation
+    ref: "input check"
+  hand_calculation: "A NaN influx density has no tolerance; refuse it."
+
+- id: seats-linear-profile-shoes
+  function: digitalmodel.well.drilling.casing_seats:select_casing_seats
+  call: digitalmodel.well.drilling.casing_seats:select_casing_seats
+  kwargs:
+    profile: {new: "digitalmodel.well.drilling.casing_seats:CasingPressureProfile", args: [[0.0, 10000.0], [9.0, 13.0], [11.0, 16.0], synthetic linear profile]}
+    td_ft: 10000.0
+    trip_margin_ppg: 0.3
+    kick_margin_ppg: 0.5
+    trip_margin_basis: benchmark input
+    kick_margin_basis: benchmark input
+  outputs: {shoe1: seat_depths_ft.0, shoe2: seat_depths_ft.1, mw1: sections.0.mud_weight_ppg, top: sections.2.criterion}
+  expected: {shoe1: 5600.0, shoe2: 2080.0, mw1: 13.3, top: profile_top}
+  tolerance: {rel: 1.0e-9}
+  units: {profile: "-", td_ft: ft, trip_margin_ppg: ppg, kick_margin_ppg: ppg, trip_margin_basis: "-", kick_margin_basis: "-", shoe1: ft, shoe2: ft, mw1: ppg, top: "-"}
+  source:
+    type: hand_calculation
+    ref: "Bottom-up seat selection: MW = pore(bottom) + trip margin, shoe where FG = MW + kick margin"
+  hand_calculation: >-
+    Pore 9 + 4e-4 z, FG 11 + 5e-4 z. Bottom 10000: MW = 13.3, required 13.8;
+    FG = 13.8 at z = 5600 ft. Bottom 5600: pore 11.24, MW 11.54, required 12.04;
+    FG = 12.04 at z = 2080 ft. Bottom 2080: MW 10.132, required 10.632 <= FG at
+    surface (11): the remaining interval is the profile top.
+
+- id: seats-kick-on-first-seat
+  function: digitalmodel.well.drilling.casing_seats:kick_tolerance
+  call: digitalmodel.well.drilling.casing_seats:kick_tolerance
+  kwargs:
+    section: {new: "digitalmodel.well.drilling.casing_seats:CasingSection", args: [5600.0, 10000.0, 13.3, 13.8, 13.8, fracture_gradient]}
+    influx_density_ppg: 2.0
+    hole_diameter_in: 8.5
+    pipe_diameter_in: 5.0
+    design_kick_intensity_ppg: 0.2
+    minimum_volume_bbl: 5.0
+    influx_density_basis: benchmark input
+    kick_intensity_basis: benchmark input
+    minimum_volume_basis: benchmark input
+  outputs: {dP: shoe_margin_psi, H: influx_height_ft, V: volume_bbl, status: status}
+  expected: {dP: 145.6, H: 70.79646018, V: 3.249594660, status: "below minimum volume"}
+  tolerance: {rel: 1.0e-9}
+  units: {section: "-", influx_density_ppg: ppg, hole_diameter_in: in, pipe_diameter_in: in, design_kick_intensity_ppg: ppg, minimum_volume_bbl: bbl, influx_density_basis: "-", kick_intensity_basis: "-", minimum_volume_basis: "-", dP: psi, H: ft, V: bbl, status: "-"}
+  source:
+    type: hand_calculation
+    ref: "Derivation above, applied to the first seat of seats-linear-profile-shoes"
+  hand_calculation: >-
+    A seat chosen with exactly the kick margin: 5600 x 0.5 = 2800 ft ppg;
+    dP = 145.6 psi; H = (2800 - 2000) / 11.3 = 70.80 ft; V = 3.2496 bbl < 5.
+
+# ===========================================================================
+# Hydrostatic pressure, EMW and ECD (rig calculations)
+# ===========================================================================
+- id: hydrostatic-field-10ppg-10000ft
+  function: digitalmodel.well.drilling.rig_calcs:hydrostatic_pressure
+  call: digitalmodel.well.drilling.rig_calcs:hydrostatic_pressure
+  kwargs: {mud_weight: 10.0, tvd: 10000.0}
+  expected: {p: 5200.0}
+  outputs: {p: ""}
+  tolerance: {rel: 1.0e-12}
+  units: {mud_weight: ppg, tvd: ft, p: psi}
+  source:
+    type: textbook
+    ref: "[ADE] ch. 4, p = 0.052 rho D; [NIST] 12/231 = 0.051948 rounded to 0.052"
+  hand_calculation: "0.052 x 10 x 10000 = 5200 psi."
+
+- id: hydrostatic-si-1200kgm3-3000m
+  function: digitalmodel.well.drilling.rig_calcs:hydrostatic_pressure
+  call: digitalmodel.well.drilling.rig_calcs:hydrostatic_pressure
+  kwargs: {mud_weight: 1200.0, tvd: 3000.0, units: si}
+  expected: {p: 35303.94}
+  outputs: {p: ""}
+  tolerance: {rel: 1.0e-12}
+  units: {mud_weight: kg/m3, tvd: m, units: "-", p: kPa}
+  source:
+    type: hand_calculation
+    ref: "[NIST] standard gravity 9.80665 m/s2"
+  hand_calculation: "1200 x 9.80665 x 3000 / 1000 = 35,303.94 kPa."
+
+- id: hydrostatic-zero-depth
+  function: digitalmodel.well.drilling.rig_calcs:hydrostatic_pressure
+  call: digitalmodel.well.drilling.rig_calcs:hydrostatic_pressure
+  kwargs: {mud_weight: 10.0, tvd: 0.0}
+  expected: {p: 0.0}
+  outputs: {p: ""}
+  tolerance: {abs: 1.0e-12}
+  units: {mud_weight: ppg, tvd: ft, p: psi}
+  source:
+    type: hand_calculation
+    ref: "p = 0.052 rho D at D = 0"
+  hand_calculation: "0.052 x 10 x 0 = 0 psi."
+
+- id: hydrostatic-numpy-int-inputs
+  function: digitalmodel.well.drilling.rig_calcs:hydrostatic_pressure
+  call: digitalmodel.well.drilling.rig_calcs:hydrostatic_pressure
+  kwargs: {mud_weight: {np_int: 10}, tvd: {np_int: 10000}}
+  expected: {p: 5200.0}
+  outputs: {p: ""}
+  tolerance: {rel: 1.0e-12}
+  units: {mud_weight: ppg, tvd: ft, p: psi}
+  source:
+    type: hand_calculation
+    ref: "As hydrostatic-field-10ppg-10000ft with numpy.int64 inputs"
+  hand_calculation: "0.052 x 10 x 10000 = 5200 psi."
+
+- id: hydrostatic-nan-depth-refused
+  function: digitalmodel.well.drilling.rig_calcs:hydrostatic_pressure
+  call: digitalmodel.well.drilling.rig_calcs:hydrostatic_pressure
+  kwargs: {mud_weight: 10.0, tvd: .nan}
+  expected: {raises: ValueError}
+  units: {mud_weight: ppg, tvd: ft, raises: "-"}
+  source:
+    type: hand_calculation
+    ref: "input check"
+  hand_calculation: "A NaN depth has no pressure; refuse it."
+
+- id: hydrostatic-gradient-10ppg
+  function: digitalmodel.well.drilling.rig_calcs:pressure_gradient
+  call: digitalmodel.well.drilling.rig_calcs:pressure_gradient
+  kwargs: {mud_weight: 10.0}
+  expected: {G: 0.52}
+  outputs: {G: ""}
+  tolerance: {rel: 1.0e-12}
+  units: {mud_weight: ppg, G: psi/ft}
+  source:
+    type: textbook
+    ref: "[ADE] ch. 4: 0.052 psi/ft per lbm/gal"
+  hand_calculation: "0.052 x 10 = 0.52 psi/ft."
+
+- id: emw-from-pressure
+  function: digitalmodel.well.drilling.rig_calcs:equivalent_mud_weight
+  call: digitalmodel.well.drilling.rig_calcs:equivalent_mud_weight
+  kwargs: {pressure: 6500.0, tvd: 10000.0}
+  expected: {EMW: 12.5}
+  outputs: {EMW: ""}
+  tolerance: {rel: 1.0e-12}
+  units: {pressure: psi, tvd: ft, EMW: ppg}
+  source:
+    type: textbook
+    ref: "[ADE] ch. 4: EMW = p / (0.052 D)"
+  hand_calculation: "6500 / (0.052 x 10000) = 12.5 ppg."
+
+- id: ecd-field-300psi-loss
+  function: digitalmodel.well.drilling.rig_calcs:ecd
+  call: digitalmodel.well.drilling.rig_calcs:ecd
+  kwargs: {mud_weight: 10.0, tvd: 10000.0, annular_pressure_loss: 300.0}
+  expected: {ECD: 10.57692308}
+  outputs: {ECD: ""}
+  tolerance: {rel: 1.0e-9}
+  units: {mud_weight: ppg, tvd: ft, annular_pressure_loss: psi, ECD: ppg}
+  source:
+    type: textbook
+    ref: "[ADE] ch. 4: ECD = MW + dp_annulus / (0.052 D)"
+  hand_calculation: "10 + 300 / 520 = 10.576923 ppg."
+
+- id: ecd-si-3000kpa-loss
+  function: digitalmodel.well.drilling.rig_calcs:ecd
+  call: digitalmodel.well.drilling.rig_calcs:ecd
+  kwargs: {mud_weight: 1200.0, tvd: 3000.0, annular_pressure_loss: 3000.0, units: si}
+  expected: {ECD: 1301.971621}
+  outputs: {ECD: ""}
+  tolerance: {rel: 1.0e-9}
+  units: {mud_weight: kg/m3, tvd: m, annular_pressure_loss: kPa, units: "-", ECD: kg/m3}
+  source:
+    type: hand_calculation
+    ref: "ECD = rho + dp / (g D), SI, [NIST] g"
+  hand_calculation: "1200 + 3000 / (0.00980665 x 3000) = 1200 + 101.9716 = 1301.9716 kg/m3."
+
+- id: ecd-zero-loss-equals-mud-weight
+  function: digitalmodel.well.drilling.rig_calcs:ecd
+  call: digitalmodel.well.drilling.rig_calcs:ecd
+  kwargs: {mud_weight: 10.0, tvd: 10000.0, annular_pressure_loss: 0.0}
+  expected: {ECD: 10.0}
+  outputs: {ECD: ""}
+  tolerance: {rel: 1.0e-12}
+  units: {mud_weight: ppg, tvd: ft, annular_pressure_loss: psi, ECD: ppg}
+  source:
+    type: hand_calculation
+    ref: "ECD with no annular loss"
+  hand_calculation: "10 + 0 = 10 ppg."
+
+- id: capacity-annulus-8p5-by-5
+  function: digitalmodel.well.drilling.rig_calcs:annular_capacity
+  call: digitalmodel.well.drilling.rig_calcs:annular_capacity
+  kwargs: {hole_diameter: 8.5, pipe_od: 5.0}
+  expected: {cap: 0.04590052458}
+  outputs: {cap: ""}
+  tolerance: {rel: 2.0e-5}
+  units: {hole_diameter: in, pipe_od: in, cap: bbl/ft}
+  source:
+    type: textbook
+    ref: "[NIST] bbl/ft = (D^2 - d^2) / 1029.4 (1029.4 = 4 x 9702 / (12 pi), rounded)"
+  hand_calculation: >-
+    47.25 / 1029.4 = 0.0459005 bbl/ft; the exact factor (pi/4 x 47.25 x 12 /
+    9702 = 0.0458999) differs by 1.4e-5 relative, inside the tolerance.
+
+- id: capacity-pipe-bore-4p276
+  function: digitalmodel.well.drilling.rig_calcs:pipe_capacity
+  call: digitalmodel.well.drilling.rig_calcs:pipe_capacity
+  kwargs: {pipe_id: 4.276}
+  expected: {cap: 0.01776172944}
+  outputs: {cap: ""}
+  tolerance: {rel: 1.0e-9}
+  units: {pipe_id: in, cap: bbl/ft}
+  source:
+    type: hand_calculation
+    ref: "[NIST] 231 in3/gal, 42 gal/bbl"
+  hand_calculation: "pi/4 x 4.276^2 x 12 / 9702 = 14.3605 x 12 / 9702 = 0.0177617 bbl/ft."
+
+- id: capacity-annulus-si
+  function: digitalmodel.well.drilling.rig_calcs:annular_capacity
+  call: digitalmodel.well.drilling.rig_calcs:annular_capacity
+  kwargs: {hole_diameter: 215.9, pipe_od: 127.0, units: si}
+  expected: {cap: 0.02394192839}
+  outputs: {cap: ""}
+  tolerance: {rel: 1.0e-9}
+  units: {hole_diameter: mm, pipe_od: mm, units: "-", cap: m3/m}
+  source:
+    type: hand_calculation
+    ref: "pi/4 (D^2 - d^2), mm to m"
+  hand_calculation: "pi/4 x (46612.81 - 16129) x 1e-6 = 0.0239419 m3/m."
+
+- id: capacity-washout-below-one-refused
+  function: digitalmodel.well.drilling.rig_calcs:annular_capacity
+  call: digitalmodel.well.drilling.rig_calcs:annular_capacity
+  kwargs: {hole_diameter: 8.5, pipe_od: 5.0, washout_factor: 0.9}
+  expected: {raises: ValueError}
+  units: {hole_diameter: in, pipe_od: in, washout_factor: "-", raises: "-"}
+  source:
+    type: hand_calculation
+    ref: "Washout factor is gross / nominal volume, so it is at least 1"
+  hand_calculation: "0.9 < 1 means a hole smaller than gauge; refuse it."
+
+- id: pump-triplex-6in-12in-95pct
+  function: digitalmodel.well.drilling.rig_calcs:pump_output
+  call: digitalmodel.well.drilling.rig_calcs:pump_output
+  kwargs: {liner: 6.0, stroke: 12.0, efficiency: 0.95, spm: 100.0}
+  outputs: {bbl_stk: volume_per_stroke, gpm: flow_rate}
+  expected: {bbl_stk: 0.09966833836, gpm: 418.6070211}
+  tolerance: {rel: 1.0e-9}
+  units: {liner: in, stroke: in, efficiency: "-", spm: 1/min, bbl_stk: bbl, gpm: gal/min}
+  source:
+    type: hand_calculation
+    ref: "Triplex displacement 3 (pi/4) d^2 L E; [NIST] 9702 in3/bbl"
+  hand_calculation: >-
+    3 x pi/4 x 36 x 12 x 0.95 = 966.98 in3 = 0.0996683 bbl/stk (the rule
+    0.000243 d^2 L E gives 0.09973); 0.0996683 x 100 x 42 = 418.61 gal/min.
+
+- id: pump-duplex-6in-16in-rod2p5
+  function: digitalmodel.well.drilling.rig_calcs:pump_output
+  call: digitalmodel.well.drilling.rig_calcs:pump_output
+  kwargs: {liner: 6.0, stroke: 16.0, efficiency: 0.9, spm: 60.0, kind: duplex, rod_diameter: 2.5}
+  outputs: {bbl_stk: volume_per_stroke, gpm: flow_rate}
+  expected: {bbl_stk: 0.1532910701, gpm: 386.2934967}
+  tolerance: {rel: 1.0e-9}
+  units: {liner: in, stroke: in, efficiency: "-", spm: 1/min, kind: "-", rod_diameter: in, bbl_stk: bbl, gpm: gal/min}
+  source:
+    type: hand_calculation
+    ref: "Double-acting duplex displacement 2 (pi/4)(2 d^2 - r^2) L E"
+  hand_calculation: >-
+    2 x pi/4 x (72 - 6.25) x 16 x 0.9 = 1487.22 in3 = 0.153291 bbl/stk;
+    x 60 x 42 = 386.29 gal/min.
+
+# ===========================================================================
+# Annular hydraulics (WellboreHydraulics, Bingham plastic, laminar)
+# ===========================================================================
+- id: hydraulics-annular-velocity-400gpm
+  function: digitalmodel.well.drilling.hydraulics:WellboreHydraulics.annular_velocity
+  call: digitalmodel.well.drilling.hydraulics:WellboreHydraulics.annular_velocity
+  instance: {new: "digitalmodel.well.drilling.hydraulics:WellboreHydraulics", args: [5.0, 4.276, 8.5, 10.0, 400.0, 10000.0, 20.0, 10.0]}
+  expected: {AV: 207.4908888}
+  outputs: {AV: ""}
+  tolerance: {rel: 1.0e-4}
+  units: {AV: ft/min}
+  source:
+    type: textbook
+    ref: "[ADE] ch. 4 annular velocity; [NIST] 231 in3/gal"
+  hand_calculation: >-
+    v = q x 231 / (pi/4 (8.5^2 - 5^2)) / 12 = 400 x 231 / 37.1101 / 12 =
+    207.4909 ft/min (24.5098 q / (D^2 - d^2)); the printed constant 24.51
+    differs by 5e-6.
+
+- id: hydraulics-annular-loss-bingham-laminar
+  function: digitalmodel.well.drilling.hydraulics:WellboreHydraulics.pressure_drop_annulus
+  call: digitalmodel.well.drilling.hydraulics:WellboreHydraulics.pressure_drop_annulus
+  instance: {new: "digitalmodel.well.drilling.hydraulics:WellboreHydraulics", args: [5.0, 4.276, 8.5, 10.0, 400.0, 10000.0, 20.0, 10.0]}
+  expected: {dp: 199.3172486}
+  outputs: {dp: ""}
+  tolerance: {rel: 0.005}
+  units: {dp: psi}
+  source:
+    type: textbook
+    ref: "[ADE] sec. 4.6, laminar Bingham plastic annulus (slot) dp/dL = mu_p v / (1000 (d2-d1)^2) + tau_y / (200 (d2-d1))"
+  hand_calculation: >-
+    v = 207.4909 / 60 = 3.45818 ft/s; dp/dL = 20 x 3.45818 / (1000 x 12.25) +
+    10 / (200 x 3.5) = 0.0056460 + 0.0142857 = 0.0199317 psi/ft; x 10000 ft =
+    199.32 psi. Tolerance 0.5 % for the rounded 1000 and 200 constants.
+
+- id: hydraulics-ecd-from-annular-loss
+  function: digitalmodel.well.drilling.hydraulics:WellboreHydraulics.ecd
+  call: digitalmodel.well.drilling.hydraulics:WellboreHydraulics.ecd
+  instance: {new: "digitalmodel.well.drilling.hydraulics:WellboreHydraulics", args: [5.0, 4.276, 8.5, 10.0, 400.0, 10000.0, 20.0, 10.0]}
+  kwargs: {annular_pressure_loss: 199.3172486}
+  expected: {ECD: 10.3833024}
+  outputs: {ECD: ""}
+  tolerance: {rel: 1.0e-9}
+  units: {annular_pressure_loss: psi, ECD: ppg}
+  source:
+    type: textbook
+    ref: "[ADE] ch. 4: ECD = MW + dp / (0.052 D)"
+  hand_calculation: "10 + 199.3172 / 520 = 10.383302 ppg."
+
+- id: hydraulics-zero-flow
+  function: digitalmodel.well.drilling.hydraulics:WellboreHydraulics.pressure_drop_annulus
+  call: digitalmodel.well.drilling.hydraulics:WellboreHydraulics.pressure_drop_annulus
+  instance: {new: "digitalmodel.well.drilling.hydraulics:WellboreHydraulics", args: [5.0, 4.276, 8.5, 10.0, 0.0, 10000.0, 20.0, 10.0]}
+  expected: {dp: 0.0}
+  outputs: {dp: ""}
+  tolerance: {abs: 1.0e-12}
+  units: {dp: psi}
+  source:
+    type: hand_calculation
+    ref: "No flow, no friction (the static gel term is not a circulating loss)"
+  hand_calculation: "q = 0: v = 0 and the circulating loss is 0 psi."
+
+- id: hydraulics-nan-depth-refused
+  function: digitalmodel.well.drilling.hydraulics:WellboreHydraulics.ecd
+  call: digitalmodel.well.drilling.hydraulics:WellboreHydraulics.ecd
+  instance: {new: "digitalmodel.well.drilling.hydraulics:WellboreHydraulics", args: [5.0, 4.276, 8.5, 10.0, 400.0, .nan, 20.0, 10.0]}
+  kwargs: {annular_pressure_loss: 200.0}
+  expected: {raises: ValueError}
+  units: {annular_pressure_loss: psi, raises: "-"}
+  source:
+    type: hand_calculation
+    ref: "input check, as in rig_calcs.ecd (hydrostatic-nan-depth-refused)"
+  hand_calculation: >-
+    TVD = NaN gives no ECD; the constructor checks tvd > 0, and the same check
+    must refuse NaN as rig_calcs.ecd does.
+
+# ===========================================================================
+# Hydrostatic columns in SI (hydrostatics)
+# ===========================================================================
+- id: column-seawater-1000m
+  function: digitalmodel.well.hydrostatics:stack_pressure_pa
+  call: digitalmodel.well.hydrostatics:stack_pressure_pa
+  kwargs:
+    layers: [{new: "digitalmodel.well.hydrostatics:FluidLayer", args: [1025.0, 1000.0]}]
+  expected: {p: 10051816.25}
+  outputs: {p: ""}
+  tolerance: {rel: 1.0e-12}
+  units: {layers: "-", p: Pa}
+  source:
+    type: hand_calculation
+    ref: "[NIST] standard gravity; p = rho g h"
+  hand_calculation: "1025 x 9.80665 x 1000 = 10,051,816.25 Pa."
+
+- id: column-oilfield-10ppg-10000ft-exact
+  function: digitalmodel.well.hydrostatics:stack_pressure_pa
+  call: digitalmodel.well.hydrostatics:stack_pressure_pa
+  kwargs:
+    layers: [{new: "digitalmodel.well.hydrostatics:FluidLayer.from_oilfield", args: [10.0, 10000.0]}]
+  expected: {p: 35816921.0}
+  outputs: {p: ""}
+  tolerance: {rel: 1.0e-9}
+  units: {layers: "-", p: Pa}
+  source:
+    type: hand_calculation
+    ref: "[NIST] exact 1 ppg = 0.45359237 / (231 x 0.0254^3) = 119.826427 kg/m3"
+  hand_calculation: >-
+    1198.26427 kg/m3 x 9.80665 x 3048 m = 35,816,921 Pa = 5194.805 psi
+    (12/231 x 10 x 10000), not the rounded 5200 psi.
+
+- id: column-utube-mud-vs-seawater
+  function: digitalmodel.well.hydrostatics:UTube.return_pressure_pa
+  call: digitalmodel.well.hydrostatics:UTube.return_pressure_pa
+  instance:
+    new: "digitalmodel.well.hydrostatics:UTube"
+    args:
+      - [{new: "digitalmodel.well.hydrostatics:FluidLayer", args: [1500.0, 1500.0]}]
+      - [{new: "digitalmodel.well.hydrostatics:FluidLayer", args: [1025.0, 1500.0]}]
+  kwargs: {drill_pipe_pa: 0.0}
+  expected: {p: 6987238.125}
+  outputs: {p: ""}
+  tolerance: {rel: 1.0e-9}
+  units: {drill_pipe_pa: Pa, p: Pa}
+  source:
+    type: hand_calculation
+    ref: "U-tube balance p_dp + H_dp = p_ret + H_ret"
+  hand_calculation: >-
+    p_ret = 0 + 9.80665 x 1500 x (1500 - 1025) = 6,987,238.1 Pa on the
+    lighter (seawater) side.
+
+- id: column-nan-density-refused
+  function: digitalmodel.well.hydrostatics:FluidLayer
+  call: digitalmodel.well.hydrostatics:FluidLayer
+  kwargs: {density_kg_m3: .nan, vertical_length_m: 100.0}
+  expected: {raises: ValueError}
+  units: {density_kg_m3: kg/m3, vertical_length_m: m, raises: "-"}
+  source:
+    type: hand_calculation
+    ref: "input check"
+  hand_calculation: "A NaN density is refused."
+
+# ===========================================================================
+# Drilling riser tension: ABS 2017 Eqs. (3.1), (3.2), after API RP 16Q
+# ===========================================================================
+- id: riser-slip-ring-tension-eq3p2
+  function: digitalmodel.drilling_riser.stackup:minimum_slip_ring_tension
+  call: digitalmodel.drilling_riser.stackup:minimum_slip_ring_tension
+  kwargs: {submerged_weight_kn: 2000.0, buoyancy_uplift_kn: 1500.0, internal_area_m2: 0.2, mud_density_kn_m3: 14.0, mud_column_m: 1500.0, seawater_density_kn_m3: 10.05, seawater_column_m: 1480.0}
+  expected: {T: 1885.2}
+  outputs: {T: ""}
+  tolerance: {rel: 1.0e-9}
+  units: {submerged_weight_kn: kN, buoyancy_uplift_kn: kN, internal_area_m2: m2, mud_density_kn_m3: kN/m3, mud_column_m: m, seawater_density_kn_m3: kN/m3, seawater_column_m: m, T: kN}
+  source:
+    type: standard
+    ref: "[ABS17] Section 3, Eq. (3.2) with the default f_wt = 1.05 and f_bt = 0.96"
+  hand_calculation: >-
+    2000 x 1.05 - 1500 x 0.96 + 0.2 (14 x 1500 - 10.05 x 1480) = 2100 - 1440 +
+    0.2 x 6126 = 1885.2 kN.
+
+- id: riser-fwt-default
+  function: digitalmodel.drilling_riser.stackup:F_WT_DEFAULT
+  call: builtins:float
+  args: [{const: "digitalmodel.drilling_riser.stackup:F_WT_DEFAULT"}]
+  expected: {f_wt: 1.05}
+  outputs: {f_wt: ""}
+  tolerance: {abs: 1.0e-12}
+  units: {f_wt: "-"}
+  source:
+    type: standard
+    ref: "[ABS17] Section 3: f_wt minimum value 1.05 unless accurately weighed"
+  hand_calculation: "Published minimum 1.05."
+
+- id: riser-fbt-default
+  function: digitalmodel.drilling_riser.stackup:F_BT_DEFAULT
+  call: builtins:float
+  args: [{const: "digitalmodel.drilling_riser.stackup:F_BT_DEFAULT"}]
+  expected: {f_bt: 0.96}
+  outputs: {f_bt: ""}
+  tolerance: {abs: 1.0e-12}
+  units: {f_bt: "-"}
+  source:
+    type: standard
+    ref: "[ABS17] Section 3: f_bt maximum value 0.96 unless measured by submerged weighing"
+  hand_calculation: "Published maximum 0.96."
+
+- id: riser-tensioner-factor-8-units-1-failed
+  function: digitalmodel.drilling_riser.assembly:tensioner_system_factor
+  call: digitalmodel.drilling_riser.assembly:tensioner_system_factor
+  kwargs: {n_units: 8, n_fail: 1, efficiency: 0.9}
+  expected: {k: 1.26984127}
+  outputs: {k: ""}
+  tolerance: {rel: 1.0e-9}
+  units: {n_units: "-", n_fail: "-", efficiency: "-", k: "-"}
+  source:
+    type: standard
+    ref: "[ABS17] Section 3, Eq. (3.1): T_MIN = T_SRmin N / (R_f (N - n)), R_f 0.9 to 0.95"
+  hand_calculation: "8 / (0.9 x 7) = 1.269841."
+
+- id: riser-minimum-top-tension-eq3p1
+  function: digitalmodel.drilling_riser.assembly:minimum_top_tension_16q
+  call: digitalmodel.drilling_riser.assembly:minimum_top_tension_16q
+  kwargs: {t_srmin_kn: 1885.2, n_units: 8, n_fail: 1, efficiency: 0.9}
+  expected: {T: 2393.904762}
+  outputs: {T: ""}
+  tolerance: {rel: 1.0e-9}
+  units: {t_srmin_kn: kN, n_units: "-", n_fail: "-", efficiency: "-", T: kN}
+  source:
+    type: standard
+    ref: "[ABS17] Section 3, Eq. (3.1)"
+  hand_calculation: "1885.2 x 8 / (0.9 x 7) = 2393.905 kN."
+
+- id: riser-minimum-top-tension-numpy-counts
+  function: digitalmodel.drilling_riser.assembly:minimum_top_tension_16q
+  call: digitalmodel.drilling_riser.assembly:minimum_top_tension_16q
+  kwargs: {t_srmin_kn: 1885.2, n_units: {np_int: 6}, n_fail: {np_int: 2}, efficiency: 0.95}
+  expected: {T: 2976.631579}
+  outputs: {T: ""}
+  tolerance: {rel: 1.0e-9}
+  units: {t_srmin_kn: kN, n_units: "-", n_fail: "-", efficiency: "-", T: kN}
+  source:
+    type: standard
+    ref: "[ABS17] Section 3, Eq. (3.1) with numpy.int64 counts"
+  hand_calculation: "1885.2 x 6 / (0.95 x 4) = 2976.632 kN."
+
+- id: riser-all-tensioners-failed-refused
+  function: digitalmodel.drilling_riser.assembly:tensioner_system_factor
+  call: digitalmodel.drilling_riser.assembly:tensioner_system_factor
+  kwargs: {n_units: 6, n_fail: 6, efficiency: 0.9}
+  expected: {raises: ValueError}
+  units: {n_units: "-", n_fail: "-", efficiency: "-", raises: "-"}
+  source:
+    type: standard
+    ref: "[ABS17] Eq. (3.1) is undefined at n = N"
+  hand_calculation: "N - n = 0 divides by zero; refuse it."
+
+- id: riser-effective-tension-mid-depth
+  function: digitalmodel.drilling_riser.stackup:effective_tension
+  call: digitalmodel.drilling_riser.stackup:effective_tension
+  kwargs: {top_tension_kn: 2400.0, submerged_weight_kn: 1000.0, depth_factor: 0.5}
+  expected: {T: 1900.0}
+  outputs: {T: ""}
+  tolerance: {rel: 1.0e-12}
+  units: {top_tension_kn: kN, submerged_weight_kn: kN, depth_factor: "-", T: kN}
+  source:
+    type: hand_calculation
+    ref: "Uniform riser: T_eff(z) = T_top - W_sub z/L"
+  hand_calculation: "2400 - 1000 x 0.5 = 1900 kN."
+
+- id: riser-barlow-wall
+  function: digitalmodel.drilling_riser.stackup:wall_thickness_required
+  call: digitalmodel.drilling_riser.stackup:wall_thickness_required
+  kwargs: {od_mm: 533.4, design_pressure_mpa: 30.0, smys_mpa: 552.0, safety_factor: 1.5}
+  expected: {t: 21.74184783}
+  outputs: {t: ""}
+  tolerance: {rel: 1.0e-9}
+  units: {od_mm: mm, design_pressure_mpa: MPa, smys_mpa: MPa, safety_factor: "-", t: mm}
+  source:
+    type: hand_calculation
+    ref: "Barlow t = p D SF / (2 SMYS), as documented"
+  hand_calculation: "30 x 533.4 x 1.5 / (2 x 552) = 24003 / 1104 = 21.742 mm."
+
+# ===========================================================================
+# Well access: expected intervention demand, integral of an age-banded rate
+# ===========================================================================
+- id: access-demand-two-bands-15yr
+  function: digitalmodel.well_access.intervention_rates:expected_demand_per_well
+  call: digitalmodel.well_access.intervention_rates:expected_demand_per_well
+  kwargs:
+    itype: {new: "digitalmodel.well_access.models:InterventionType", args: [workover, [{new: "digitalmodel.well_access.models:AgeBandRate", args: [0.0, 5.0, 0.1]}, {new: "digitalmodel.well_access.models:AgeBandRate", args: [5.0, 20.0, 0.2]}], 10.0, rig]}
+    life_years: 15.0
+  expected: {n: 2.5}
+  outputs: {n: ""}
+  tolerance: {abs: 1.0e-6}
+  units: {itype: "-", life_years: yr, n: events}
+  source:
+    type: hand_calculation
+    ref: "Non-homogeneous Poisson process: expected count = integral of the rate"
+  hand_calculation: "0.1 x 5 + 0.2 x (15 - 5) = 0.5 + 2.0 = 2.5 events per well."
+
+- id: access-demand-life-beyond-last-band
+  function: digitalmodel.well_access.intervention_rates:expected_demand_per_well
+  call: digitalmodel.well_access.intervention_rates:expected_demand_per_well
+  kwargs:
+    itype: {new: "digitalmodel.well_access.models:InterventionType", args: [workover, [{new: "digitalmodel.well_access.models:AgeBandRate", args: [0.0, 5.0, 0.1]}, {new: "digitalmodel.well_access.models:AgeBandRate", args: [5.0, 20.0, 0.2]}], 10.0, rig]}
+    life_years: 30.0
+  expected: {n: 3.5}
+  outputs: {n: ""}
+  tolerance: {abs: 1.0e-6}
+  units: {itype: "-", life_years: yr, n: events}
+  source:
+    type: hand_calculation
+    ref: "Integral over the supplied bands only (no rate is given after 20 years)"
+  hand_calculation: "0.1 x 5 + 0.2 x 15 = 3.5 events per well."
+
+- id: access-demand-nan-life-refused
+  function: digitalmodel.well_access.intervention_rates:expected_demand_per_well
+  call: digitalmodel.well_access.intervention_rates:expected_demand_per_well
+  kwargs:
+    itype: {new: "digitalmodel.well_access.models:InterventionType", args: [workover, [{new: "digitalmodel.well_access.models:AgeBandRate", args: [0.0, 5.0, 0.1]}, {new: "digitalmodel.well_access.models:AgeBandRate", args: [5.0, 20.0, 0.2]}], 10.0, rig]}
+    life_years: .nan
+  expected: {raises: ValueError}
+  units: {itype: "-", life_years: yr, raises: "-"}
+  source:
+    type: hand_calculation
+    ref: "input check"
+  hand_calculation: >-
+    A NaN field life has no expected count. Returning a number (for example 0
+    events) would understate intervention demand; refuse it.
