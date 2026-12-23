@@ -103,3 +103,36 @@ def test_bad_limits_and_empty_series_rejected():
         AccessLimits("x", hs_max_m=1.0, day_rate=-1.0)
     with pytest.raises(ValueError, match="no rows"):
         access_workability(_metocean().iloc[0:0], CTV)
+
+
+# After-merge read of #6040, point 1: Hs is the required limit.
+@pytest.mark.parametrize("bad", [None, math.nan, 0.0, -1.0, math.inf])
+def test_hs_limit_is_required(bad):
+    with pytest.raises((TypeError, ValueError), match="hs_max_m"):
+        AccessLimits("null Hs", bad, 2400)
+
+
+def test_null_hs_cannot_rank_first_on_unreadable_hs():
+    # The second reader's repro: with Hs required, the null-Hs vessel cannot
+    # be built, and the 1.5 m control has 0/2 workable rows.
+    df = pd.DataFrame({"hs_m": [float("nan"), -99.0]})
+    with pytest.raises(TypeError, match="hs_max_m"):
+        om_tradeoff(df, [AccessLimits("null Hs", None, 2400),
+                         AccessLimits("CTV", 1.5, 2400)], task_hours=5)
+    row = om_tradeoff(df, [AccessLimits("CTV", 1.5, 2400)], task_hours=5).iloc[0]
+    assert row["workability_pct"] == 0.0
+    assert bool(row["feasible"]) is False
+    assert math.isinf(row["total_cost"])
+
+
+def test_fully_missing_hs_column_raises():
+    df = pd.DataFrame({"wind_speed_ms": [8.0, 8.0]})
+    with pytest.raises(ValueError, match="hs_m"):
+        access_workability(df, CTV)
+
+
+def test_optional_limits_accept_none_and_numpy_ints():
+    lim = AccessLimits("x", np.int64(2), np.int64(100), None, None)
+    assert lim.hs_max_m == 2.0 and lim.tp_max_s is None and lim.wind_max_ms is None
+    with pytest.raises(ValueError, match="tp_max_s"):
+        AccessLimits("x", 1.0, 1.0, tp_max_s=math.nan)
