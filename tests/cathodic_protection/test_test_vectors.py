@@ -481,6 +481,15 @@ class TestVectorFiles:
             '    return VECTORS["B"]\n\n\ndef test_a(request):\n'
             '    request.getfixturevalue("b")\n    assert VECTORS["A"]\n',
             r"not used by any collected test: \['B'\]", id="getfixturevalue-in-call"),
+        # Round 6 review, point 2: a fixture's thread reads B while the test call waits.
+        pytest.param(
+            "", "import threading\nimport pytest\n" + _AB_LOADER
+            + "@pytest.fixture\ndef worker():\n    go = threading.Event()\n\n"
+            "    def read_b():\n        go.wait()\n        assert VECTORS['B']\n\n"
+            "    t = threading.Thread(target=read_b)\n    t.start()\n    return go, t\n\n\n"
+            "def test_a(worker):\n    go, t = worker\n    go.set()\n    t.join()\n"
+            '    assert VECTORS["A"]\n',
+            r"not used by any collected test: \['B'\]", id="fixture-thread"),
     ])
     def test_own_runner_guard_counts_only_passing_calls(self, tmp_path, conftest, body, match):
         """Regression (#5896 review round 4): a read counts only inside a test call that passes."""
@@ -545,6 +554,29 @@ class TestVectorFiles:
         runner.write_text(_AB_LOADER + "def test_one():\n    assert VECTORS[1]\n", encoding="utf-8")
         with pytest.raises(AssertionError, match=match):
             _assert_runner_covers(tmp_path / "v.yaml", runner)
+
+    @pytest.mark.parametrize("yaml_text,key,match", [
+        # Round 6 review, point 1: 1.0 finds the disabled integer 1, not the enabled "1.0".
+        pytest.param('worked_examples: [{id: 1, use_as_test: false}, {id: "1.0", use_as_test: true}]\n',
+                     "1.0", r"not used by any collected test: \['1\.0'\]", id="float-key-disabled-int"),
+        # Point 1 variant: an equal key of another type reads the enabled integer 1.
+        pytest.param('worked_examples: [{id: 1, use_as_test: true}, {id: "1.0", use_as_test: false}]\n',
+                     "1.0", None, id="float-key-enabled-int"),
+        pytest.param('worked_examples: [{id: 1, use_as_test: true}, {id: 2, use_as_test: true}]\n',
+                     "np.float64(1.0)] and VECTORS[np.int32(2)", None, id="numpy-keys"),
+    ])
+    def test_own_runner_guard_credits_the_record_id(self, tmp_path, yaml_text, key, match):
+        """Regression (#5896 review round 6, point 1): a read is credited to the id of the
+        record it returned, not to the key the caller used."""
+        (tmp_path / "v.yaml").write_text(yaml_text, encoding="utf-8")
+        runner = tmp_path / "test_runner.py"
+        runner.write_text("import numpy as np\n" + _AB_LOADER
+                          + f"def test_one():\n    assert VECTORS[{key}]\n", encoding="utf-8")
+        if match is None:
+            _assert_runner_covers(tmp_path / "v.yaml", runner)
+        else:
+            with pytest.raises(AssertionError, match=match):
+                _assert_runner_covers(tmp_path / "v.yaml", runner)
 
     def test_own_runner_guard_rejects_hook_covering_renamed_test(self, tmp_path):
         """Regression (#5896 review round 5, point 1): the real runner with its radius

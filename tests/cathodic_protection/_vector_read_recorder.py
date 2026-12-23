@@ -14,7 +14,10 @@ The credit window is the collected test function object itself, which the
 plugin wraps for the length of the call (round 5), and any pytest hook call
 suspends it, so reads made by
 hook implementations (such as a conftest ``pytest_pyfunc_call``) or by fixtures
-set up during the call (``request.getfixturevalue``) earn nothing. Reads in skip
+set up during the call (``request.getfixturevalue``) earn nothing. The window is
+kept per thread, so only the thread running the test function earns credit, and a
+read is credited to the id of the record it returned, not to the caller's key
+(round 6). Reads in skip
 conditions, fixtures, hooks and other code outside the test function are
 ignored. Misses, writes, replacements, iteration and code that never runs are
 not reads either. At session end the plugin writes
@@ -29,6 +32,7 @@ from __future__ import annotations
 import functools
 import json
 import os
+import threading
 from collections.abc import Mapping
 from pathlib import Path
 
@@ -37,8 +41,19 @@ import yaml
 
 _READS: set = set()  # ids read by test calls that passed
 _PENDING: dict = {}  # nodeid -> ids read by that test's call, awaiting its report
-_STATE: dict = {"error": None, "nodeid": None}  # nodeid: the test function now running
-_SUSPENDED: list = []  # nodeids saved while a hook call runs
+_STATE: dict = {"error": None}
+
+
+class _Window(threading.local):
+    """The credit window, kept per thread (round 6): only the thread running the test
+    function earns credit, so a thread started by a fixture earns none."""
+
+    def __init__(self):
+        self.nodeid = None  # the test function now running on this thread
+        self.suspended = []  # nodeids saved while a hook call runs on this thread
+
+
+_WINDOW = _Window()
 
 
 _MISSING = object()
@@ -60,9 +75,11 @@ class _RecordingVectors(dict):
 
     def _credit(self, key, value) -> None:
         original = self._originals.get(key, _MISSING)
-        nodeid = _STATE["nodeid"]
+        nodeid = _WINDOW.nodeid
         if nodeid is not None and value is original and value == self._reference.get(key, _MISSING):
-            _PENDING.setdefault(nodeid, set()).add(key)
+            # Credit the id of the record found, not the caller's key: 1.0 finds the
+            # record of id 1, and np.int32(1) that of 1 (round 6).
+            _PENDING.setdefault(nodeid, set()).add(self._reference[key]["id"])
 
     def __getitem__(self, key):
         value = super().__getitem__(key)  # a KeyError leaves the key unrecorded
@@ -125,22 +142,22 @@ def _credit_window(nodeid: str, function):
     """Wrap a test function so reads are held for ``nodeid`` only while it runs."""
     @functools.wraps(function)
     def run(*args, **kwargs):
-        saved, _STATE["nodeid"] = _STATE["nodeid"], nodeid
+        saved, _WINDOW.nodeid = _WINDOW.nodeid, nodeid
         try:
             return function(*args, **kwargs)
         finally:
-            _STATE["nodeid"] = saved
+            _WINDOW.nodeid = saved
     return run
 
 
 def _suspend(hook_name, hook_impls, kwargs) -> None:
     """Before any hook call: no credit inside it (hook implementations, fixture setup)."""
-    _SUSPENDED.append(_STATE["nodeid"])
-    _STATE["nodeid"] = None
+    _WINDOW.suspended.append(_WINDOW.nodeid)
+    _WINDOW.nodeid = None
 
 
 def _resume(outcome, hook_name, hook_impls, kwargs) -> None:
-    _STATE["nodeid"] = _SUSPENDED.pop()
+    _WINDOW.nodeid = _WINDOW.suspended.pop()
 
 
 def pytest_runtest_logreport(report) -> None:
