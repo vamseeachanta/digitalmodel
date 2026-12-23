@@ -52,7 +52,9 @@ Depth sign: ``pyhams.write_control_file`` writes ``-waterDepth`` and HAMS
 reads a negative depth as infinite depth (``pyhams_cylinder_pilot.py``).
 :func:`run_pyhams` takes ``depth=math.inf`` for infinite depth.
 
-Capytaine runs in its own environment because it needs numpy 2::
+The pilot ran Capytaine in its own environment with numpy 2, apart from the
+repository environment; that is the pilot's set-up, not a stated package
+requirement::
 
     uv venv cpt && VIRTUAL_ENV=cpt uv pip install pyhams==1.3.1 capytaine==3.1.0 scipy
     cpt/bin/python scripts/oss_pilots/pyhams_matched_cases.py
@@ -102,10 +104,36 @@ def _legendre_bar(m: int, nmax: int, x: np.ndarray) -> dict[int, np.ndarray]:
     return out
 
 
+def _gauss_legendre(n: int) -> tuple[np.ndarray, np.ndarray]:
+    """Gauss-Legendre nodes and weights on [-1, 1] by Newton iteration.
+
+    Same result as ``numpy.polynomial.legendre.leggauss`` but without its
+    dense eigenvalue solve, which takes tens of seconds at n = 1600 when BLAS
+    threads compete with parallel test workers.
+    """
+    i = np.arange(1, n + 1)
+    x = np.cos(math.pi * (i - 0.25) / (n + 0.5))
+    for _ in range(100):
+        p0, p1 = np.ones_like(x), x.copy()
+        for k in range(2, n + 1):
+            p0, p1 = p1, ((2 * k - 1) * x * p1 - (k - 1) * p0) / k
+        dp = n * (x * p1 - p0) / (x * x - 1)
+        dx = p1 / dp
+        x = x - dx
+        if np.max(np.abs(dx)) < 1e-15:
+            break
+    p0, p1 = np.ones_like(x), x.copy()
+    for k in range(2, n + 1):
+        p0, p1 = p1, ((2 * k - 1) * x * p1 - (k - 1) * p0) / k
+    dp = n * (x * p1 - p0) / (x * x - 1)
+    w = 2 / ((1 - x * x) * dp * dp)
+    return x[::-1], w[::-1]
+
+
 def _series(mode: str, limit: str, nmax: int) -> float:
     m = {"heave": 0, "surge": 1}[mode]
     odd = {"zero": 0, "infinite": 1}[limit]  # parity of n - m kept
-    x, w = np.polynomial.legendre.leggauss(max(2 * nmax, 200))
+    x, w = _gauss_legendre(max(2 * nmax, 200))
     x, w = (x + 1) / 2, w / 2  # [0, 1]; the extension sets the other half
     velocity = x if m == 0 else np.sqrt(1 - x * x)
     total = 0.0
@@ -131,6 +159,11 @@ def hemisphere_limit(mode: str, limit: str, nmax: int = 400) -> float:
 
 def deep_or_finite_k(omega: float, depth: float) -> float:
     """Wave number from omega^2 = g k tanh(k h); h = inf gives omega^2 / g."""
+    omega, depth = float(omega), float(depth)
+    if not (math.isfinite(omega) and omega > 0):
+        raise ValueError(f"omega must be finite and positive, got {omega}")
+    if not (depth > 0):  # NaN fails this test too
+        raise ValueError(f"depth must be positive or math.inf, got {depth}")
     k = omega * omega / G
     if math.isinf(depth):
         return k
@@ -162,6 +195,9 @@ def hemisphere_panels(radius: float, n_theta: int = 32, n_phi: int = 8):
     between rings and triangles at the pole. The vertex order matches
     ``cylinder_panels``, so the right-hand normal points into the water.
     """
+    radius, n_theta, n_phi = float(radius), int(n_theta), int(n_phi)
+    if not (math.isfinite(radius) and radius > 0):
+        raise ValueError(f"radius must be finite and positive, got {radius}")
     if n_theta < 3 or n_phi < 1:
         raise ValueError("n_theta >= 3 and n_phi >= 1 are required")
     nodes: list[tuple[float, float, float]] = []

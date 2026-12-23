@@ -52,7 +52,8 @@ environment with NumPy 2.
    per metre of wave amplitude, with the finite-depth group velocity at 10 m.
    This checks one solver's radiation against its own diffraction. It is not
    an independent reference.
-3. **Truncated cylinder heave.** Radius 1 m, draft 0.5 m, 10 m depth.
+3. **Truncated cylinder heave.** Radius 1 m, draft 0.5 m, 10 m depth: the
+   case 2.1 geometry in a 10 m depth variant (case 2.1 itself is infinite depth).
    Comparator: the eigenfunction solution
    `hydrodynamics/diffraction/analytical_cylinder.py`.
 
@@ -66,7 +67,7 @@ environment with NumPy 2.
 | A11, omega -> inf | 572.3 (0.273240) | +2.20 % / +0.71 % | +2.17 % / +0.69 % | +7.13 % / +3.55 % |
 
 Table 1. Floating hemisphere, limit added mass against the closed-form series.
-pyHAMS and Capytaine-direct converge to the series. Extrapolating the 256 and
+pyHAMS and Capytaine-direct converge towards the series. Extrapolating the 256 and
 1024 panel errors, e_1024 + (e_1024 - e_256) / 3, assumes second-order
 convergence (1024 panels halve the 256-panel spacing). In table order it gives
 -0.003 %, +0.017 %, +0.040 % and +0.213 % for pyHAMS, and +0.077 %, +0.073 %,
@@ -115,7 +116,9 @@ against 9.81 m/s2 for the solvers.
 
 - **Adopt as an optional adapter** (`pip install pyhams`, tests skip when it is
   absent; never a required dependency). It solves the same panels with a
-  direct formulation, converges at second order to the closed-form limits, and
+  direct formulation, converges towards the closed-form limits (the
+  extrapolation in Table 1 assumes second order; two meshes do not establish
+  the order, and the observed 256 to 1024 panel orders are 1.63 to 3.00), and
   writes WAMIT-format files that existing readers parse. The cost is speed:
   roughly 5 to 21 times slower than Capytaine on these cases (9.1 / 1.9 = 4.8,
   9.1 / 1.2 = 7.6, 10.6 / 0.5 = 21 from the printed seconds), slowest in

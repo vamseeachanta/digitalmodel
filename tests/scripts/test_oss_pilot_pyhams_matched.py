@@ -21,6 +21,7 @@ import math
 import sys
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 SCRIPT = Path(__file__).resolve().parents[2] / "scripts/oss_pilots/pyhams_matched_cases.py"
@@ -211,3 +212,67 @@ def test_report_haskind_caption_renders_as_one_paragraph():
     caption = caption[: caption.index("</p>")]
     assert "<ol" not in caption and "<ul" not in caption
     assert not any(line.lstrip().startswith("- 1.") for line in text.splitlines())
+
+
+# --- review round 3 ----------------------------------------------------------
+
+
+def test_report_does_not_claim_a_proved_convergence_order():
+    """Two meshes give pyHAMS orders 1.982, 2.087, 3.000 and 1.632: no asymptotic order is shown."""
+    text = REPORT.read_text(encoding="utf-8")
+    rows = [r for r in _table_rows(text, "A") if "omega" in r[0]]
+    orders = []
+    for row in rows:
+        e256, e1024 = (abs(_pct(v)) for v in row[2].split("/"))
+        orders.append(math.log2(e256 / e1024))
+    assert orders == pytest.approx([1.982, 2.087, 3.000, 1.632], abs=5e-4)
+    # second order would give 2.20 / 4 = 0.55 % at 1024 panels for surge at infinity, not the 0.71 % reported
+    e256, e1024 = (_pct(v) for v in rows[3][2].split("/"))
+    assert e256 / 4 == pytest.approx(0.55) and e1024 > 0.55
+    flat = " ".join(text.split())
+    assert "converges at second order" not in flat
+    assert "converge to the series" not in flat
+    assert "observed 256 to 1024 panel orders are 1.63 to 3.00" in flat
+    assert (round(min(orders), 2), round(max(orders), 2)) == (1.63, 3.00)
+
+
+def test_report_hemisphere_solver_differences_cover_a33_b33_a11_only():
+    """Table 2: largest pyHAMS/Capytaine-direct differences are 0.07 % (A33), 0.24 % (B33), 0.04 % (A11)."""
+    text = REPORT.read_text(encoding="utf-8")
+    rows = [r for r in _table_rows(text, "") if len(r) == 12 and r[0] in {"0.99", "1.40", "1.98", "2.80"}]
+    assert len(rows) == 4
+    a33, b33, a11 = (max(abs(_pct(r[i])) for r in rows) for i in (3, 6, 9))
+    assert (a33, b33, a11) == (0.07, 0.24, 0.04)
+    flat = " ".join(text.split())
+    assert "does not compare B11 between solvers" in flat
+    assert "2 N s/m" not in flat
+
+
+@pytest.mark.parametrize("omega, depth", [
+    (float("nan"), 10.0), (0.0, 10.0), (-1.0, 10.0), (math.inf, 10.0),
+    (1.0, float("nan")), (1.0, 0.0), (1.0, -10.0),
+])
+def test_wave_number_refuses_nan_and_non_physical_input(cases, omega, depth):
+    with pytest.raises(ValueError):
+        cases.deep_or_finite_k(omega, depth)
+
+
+def test_wave_number_and_mesh_accept_numpy_integers(cases):
+    assert cases.deep_or_finite_k(np.int32(1), np.int32(10)) == pytest.approx(0.121582, abs=5e-7)
+    nodes, panels = cases.hemisphere_panels(np.int32(1), np.int32(8), np.int32(2))
+    assert len(nodes) == 17 and len(panels) == 16
+
+
+@pytest.mark.parametrize("radius", [float("nan"), 0.0, -1.0, math.inf])
+def test_hemisphere_mesh_refuses_bad_radius(cases, radius):
+    with pytest.raises(ValueError):
+        cases.hemisphere_panels(radius)
+
+
+@pytest.mark.parametrize("n", [3, 64, 200])
+def test_gauss_legendre_matches_numpy(cases, n):
+    x, w = cases._gauss_legendre(n)
+    x_ref, w_ref = np.polynomial.legendre.leggauss(n)
+    assert x == pytest.approx(x_ref, abs=1e-13)
+    assert w == pytest.approx(w_ref, abs=1e-13)
+    assert w.sum() == pytest.approx(2.0, abs=1e-12)
