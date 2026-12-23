@@ -1,0 +1,336 @@
+"""API 570 piping screen from dated readings (#5910, slices 2 to 4).
+
+Synthetic numbers only. The allowable stresses below are made-up round values,
+not values from ASME B31.3 Table A-1. Outside diameters and schedule 40 walls
+are the public ASME B36.10M dimensions (NPS 2: 60.3 mm, 3.91 mm; NPS 3:
+88.9 mm, 5.49 mm).
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+import math
+
+import numpy as np
+import pytest
+
+from digitalmodel.asset_integrity import api570_piping as ap
+
+# Synthetic candidate materials for an unrecorded stainless line.
+CAND_A = {"name": "candidate A (synthetic)", "allowable_stress_mpa": 115.0, "quality_factor": 1.0}
+CAND_B = {"name": "candidate B (synthetic)", "allowable_stress_mpa": 138.0, "quality_factor": 0.85}
+
+NPS2_READINGS = [
+    {"date": "2014-06-01", "thickness_mm": 3.91},
+    {"date": "2020-06-01", "thickness_mm": 3.70},
+    {"date": "2024-06-01", "thickness_mm": 3.30},
+]
+NPS3_READINGS = [
+    {"date": "2016-03-01", "thickness_mm": 5.49},
+    {"date": "2021-03-01", "thickness_mm": 5.10},
+    {"date": "2024-03-01", "thickness_mm": 4.95},
+]
+
+
+def nps2_args(**over):
+    args = dict(
+        readings=NPS2_READINGS, design_pressure_mpa=2.0, outside_diameter_mm=60.3,
+        design_temperature_c=38.0, candidate_materials=[CAND_A, CAND_B],
+        material_known=False, piping_class="2", structural_minimum_mm=1.80,
+    )
+    args.update(over)
+    return args
+
+
+def nps3_args(**over):
+    args = dict(
+        readings=NPS3_READINGS, design_pressure_mpa=10.0, outside_diameter_mm=88.9,
+        design_temperature_c=38.0, candidate_materials=[CAND_A, CAND_B],
+        material_known=False, piping_class="2", structural_minimum_mm=2.00,
+    )
+    args.update(over)
+    return args
+
+
+# --- Worked example 1: NPS 2, short-term spike, structural minimum governs ---
+
+def test_nps2_worked_example():
+    # Days: 2014-06-01 -> 2024-06-01 = 3653 (leap days 2016, 2020, 2024)
+    #       2020-06-01 -> 2024-06-01 = 1461 = 4.000 yr exactly
+    # LT = (3.91 - 3.30) / (3653 / 365.25) = 0.61 / 10.001369 = 0.060992 mm/yr
+    # ST = (3.70 - 3.30) / 4.0 = 0.100 mm/yr  -> ST governs
+    # Unknown material: S x E  A = 115.0, B = 138 x 0.85 = 117.3 -> A governs
+    # t = 2.0 x 60.3 / (2 (115 x 1 x 1 + 2.0 x 0.4)) = 120.6 / 231.6 = 0.520725 mm
+    # structural 1.800 > 0.521 -> t_min = 1.800 mm
+    # RL = (3.30 - 1.80) / 0.10 = 15.0 yr; half 7.5 < class 2 max 10 -> 7.5 yr
+    # next date = 2024-06-01 + floor(7.5 x 365.25 = 2739.375) = 2739 d = 2031-12-01
+    r = ap.assess_piping(**nps2_args())
+    assert r["long_term_rate_mm_yr"] == pytest.approx(0.61 / (3653 / 365.25))
+    assert r["short_term_rate_mm_yr"] == pytest.approx(0.10)
+    assert r["governing_rate_basis"] == "short-term"
+    assert r["governing_rate_mm_yr"] == pytest.approx(0.10)
+    assert r["t_min"]["governing_material"] == "candidate A (synthetic)"
+    assert r["t_min"]["pressure_design_thickness_mm"] == pytest.approx(120.6 / 231.6)
+    assert r["t_min"]["governs"] == "structural"
+    assert r["t_min_mm"] == pytest.approx(1.80)
+    assert r["remaining_life_years"] == pytest.approx(15.0)
+    assert r["next_inspection_interval_years"] == pytest.approx(7.5)
+    assert r["interval_basis"] == "half remaining life"
+    assert r["next_inspection_date"] == "2031-12-01"
+    assert r["screening_status"] == "pass"
+    assert any("material unknown" in w for w in r["warnings"])
+
+
+# --- Worked example 2: NPS 3, long-term governs, pressure thickness governs ---
+
+def test_nps3_worked_example():
+    # Days: 2016-03-01 -> 2024-03-01 = 2922 = 8.000 yr exactly
+    #       2021-03-01 -> 2024-03-01 = 1096 (leap day 2024) = 3.000684 yr
+    # LT = 0.54 / 8 = 0.0675 mm/yr; ST = 0.15 / 3.000684 = 0.049989 -> LT governs
+    # t = 10 x 88.9 / (2 (115 + 10 x 0.4)) = 889 / 238 = 3.735294 mm > 2.000 structural
+    # RL = (4.95 - 3.735294) / 0.0675 = 1.214706 / 0.0675 = 17.995643 yr
+    # interval = 8.997821 yr (< 10); 8.997821 x 365.25 = 3286.4 -> 3286 d = 2033-02-28
+    r = ap.assess_piping(**nps3_args())
+    assert r["long_term_rate_mm_yr"] == pytest.approx(0.0675)
+    assert r["short_term_rate_mm_yr"] == pytest.approx(0.15 / (1096 / 365.25))
+    assert r["governing_rate_basis"] == "long-term"
+    assert r["t_min"]["governs"] == "pressure"
+    assert r["t_min_mm"] == pytest.approx(889.0 / 238.0)
+    assert r["remaining_life_years"] == pytest.approx((4.95 - 889.0 / 238.0) / 0.0675)
+    assert r["next_inspection_interval_years"] == pytest.approx(8.997821, abs=1e-6)
+    assert r["next_inspection_date"] == "2033-02-28"
+
+
+def test_class_1_maximum_caps_interval():
+    # NPS 2 case with class 1: half-life 7.5 > 5.0 max -> 5.0 yr
+    # 2024-06-01 + floor(5 x 365.25 = 1826.25) = 1826 d; 2024-06-01 -> 2029-06-01
+    # is 5 x 365 + 1 (2028-02-29) = 1826 d, so the date is 2029-06-01
+    r = ap.assess_piping(**nps2_args(piping_class="1"))
+    assert r["next_inspection_interval_years"] == pytest.approx(5.0)
+    assert r["interval_basis"] == "class maximum"
+    assert r["next_inspection_date"] == "2029-06-01"
+
+
+# --- t-min ---
+
+def test_unknown_material_lowest_s_times_e_not_lowest_s():
+    # C: S 120, E 0.80 -> SE 96; D: S 110, E 1.00 -> SE 110. Lowest S is D,
+    # lowest SE is C, and C gives the thicker wall:
+    # t_C = 2 x 60.3 / (2 (96 + 0.8)) = 120.6 / 193.6 = 0.622934 mm
+    # t_D = 120.6 / (2 (110 + 0.8)) = 120.6 / 221.6 = 0.544224 mm
+    c = {"name": "C", "allowable_stress_mpa": 120.0, "quality_factor": 0.80}
+    d = {"name": "D", "allowable_stress_mpa": 110.0, "quality_factor": 1.00}
+    r = ap.piping_tmin(design_pressure_mpa=2.0, outside_diameter_mm=60.3,
+                       design_temperature_c=20.0, candidate_materials=[d, c],
+                       material_known=False)
+    assert r.governing_material == "C"
+    assert r.t_min_mm == pytest.approx(120.6 / 193.6)
+    assert {row["name"]: row["pressure_design_thickness_mm"] for row in r.candidates}["D"] \
+        == pytest.approx(120.6 / 221.6)
+    assert r.governs == "pressure"
+    assert any("no structural minimum" in n for n in r.notes)
+
+
+def test_known_material_needs_one_candidate():
+    with pytest.raises(ValueError, match="exactly one"):
+        ap.piping_tmin(design_pressure_mpa=2.0, outside_diameter_mm=60.3,
+                       design_temperature_c=20.0, candidate_materials=[CAND_A, CAND_B],
+                       material_known=True)
+    r = ap.piping_tmin(design_pressure_mpa=2.0, outside_diameter_mm=60.3,
+                       design_temperature_c=20.0, candidate_materials=[CAND_A],
+                       material_known=True)
+    assert not any("material unknown" in n for n in r.notes)
+
+
+def test_allowances_add_to_t():
+    # t = 0.520725; c = 0.5 mechanical + 1.0 corrosion -> t_m = 2.020725 mm
+    r = ap.piping_tmin(design_pressure_mpa=2.0, outside_diameter_mm=60.3,
+                       design_temperature_c=20.0, candidate_materials=[CAND_A],
+                       material_known=True, mechanical_allowance_mm=0.5,
+                       corrosion_allowance_mm=1.0)
+    assert r.t_min_mm == pytest.approx(120.6 / 231.6 + 1.5)
+
+
+def test_candidate_without_stress_is_refused():
+    with pytest.raises(ValueError, match="allowable_stress_mpa"):
+        ap.piping_tmin(design_pressure_mpa=2.0, outside_diameter_mm=60.3,
+                       design_temperature_c=20.0, candidate_materials=[{"name": "TP304"}],
+                       material_known=False)
+
+
+def test_default_y_refused_above_482_c():
+    with pytest.raises(ValueError, match="state y"):
+        ap.piping_tmin(design_pressure_mpa=2.0, outside_diameter_mm=60.3,
+                       design_temperature_c=500.0, candidate_materials=[CAND_A],
+                       material_known=True, weld_strength_factor=1.0)
+
+
+@pytest.mark.parametrize("bad", [float("nan"), float("inf"), -2.0, 0.0])
+def test_tmin_rejects_bad_pressure(bad):
+    with pytest.raises(ValueError):
+        ap.piping_tmin(design_pressure_mpa=bad, outside_diameter_mm=60.3,
+                       design_temperature_c=20.0, candidate_materials=[CAND_A],
+                       material_known=True)
+
+
+def test_tmin_nan_stress_refused():
+    with pytest.raises(ValueError):
+        ap.piping_tmin(design_pressure_mpa=2.0, outside_diameter_mm=60.3,
+                       design_temperature_c=20.0,
+                       candidate_materials=[{"name": "x", "allowable_stress_mpa": float("nan")}],
+                       material_known=True)
+
+
+def test_tmin_numpy_inputs_match_float():
+    # Same 0.520725 mm with NumPy scalars throughout.
+    cand = {"name": "A", "allowable_stress_mpa": np.float32(115.0), "quality_factor": np.int64(1)}
+    r = ap.piping_tmin(design_pressure_mpa=np.float64(2.0), outside_diameter_mm=np.float32(60.3),
+                       design_temperature_c=np.int16(20), candidate_materials=[cand],
+                       material_known=True)
+    assert r.t_min_mm == pytest.approx(120.6 / 231.6, rel=1e-6)
+
+
+def test_material_known_must_be_bool():
+    with pytest.raises(TypeError):
+        ap.piping_tmin(design_pressure_mpa=2.0, outside_diameter_mm=60.3,
+                       design_temperature_c=20.0, candidate_materials=[CAND_A],
+                       material_known="no")
+
+
+# --- Readings and rates ---
+
+def test_readings_in_wrong_order_are_sorted_and_noted():
+    shuffled = [NPS2_READINGS[2], NPS2_READINGS[0], NPS2_READINGS[1]]
+    r = ap.corrosion_rates(shuffled)
+    assert r.short_term_mm_yr == pytest.approx(0.10)
+    assert r.initial.thickness_mm == 3.91
+    assert any("not in date order" in n for n in r.notes)
+
+
+def test_duplicate_date_refused():
+    with pytest.raises(ValueError, match="two readings on"):
+        ap.corrosion_rates([("2020-01-01", 5.0), ("2020-01-01", 4.9)])
+
+
+def test_two_readings_single_interval():
+    # 2020-01-01 -> 2024-01-01 = 1461 d = 4.000 yr; (5.0 - 4.6) / 4 = 0.100 mm/yr
+    r = ap.corrosion_rates([(dt.date(2020, 1, 1), 5.0), (dt.date(2024, 1, 1), 4.6)])
+    assert r.long_term_mm_yr == r.short_term_mm_yr == pytest.approx(0.10)
+    assert r.governing_basis == "single-interval"
+
+
+def test_zero_rate_gives_class_maximum():
+    # No loss: interval = class 2 max 10 yr; 2024-01-01 + 3652 d = 2033-12-31
+    readings = [("2016-01-01", 3.9), ("2020-01-01", 3.9), ("2024-01-01", 3.9)]
+    r = ap.assess_piping(**nps2_args(readings=readings))
+    assert r["governing_rate_basis"] == "none"
+    assert r["remaining_life_years"] is None
+    assert r["next_inspection_interval_years"] == 10.0
+    assert r["next_inspection_date"] == "2033-12-31"
+
+
+def test_wall_gain_is_refused_not_passed():
+    readings = [("2016-01-01", 3.5), ("2020-01-01", 3.7), ("2024-01-01", 3.9)]
+    with pytest.raises(ValueError, match="no pass"):
+        ap.assess_piping(**nps2_args(readings=readings))
+
+
+def test_wall_gain_below_tmin_still_fails():
+    readings = [("2020-01-01", 1.5), ("2024-01-01", 1.7)]  # 1.7 < t_min 1.8
+    r = ap.assess_piping(**nps2_args(readings=readings))
+    assert r["screening_status"] == "fail"
+    assert r["next_inspection_date"] == "2024-01-01"
+
+
+def test_wall_below_tmin_fails_now():
+    readings = [("2020-01-01", 2.0), ("2024-01-01", 1.75)]
+    r = ap.assess_piping(**nps2_args(readings=readings))
+    assert r["screening_status"] == "fail"
+    assert r["remaining_life_years"] == 0.0
+    assert r["interval_basis"] == "at or below t-min"
+
+
+@pytest.mark.parametrize("bad", [float("nan"), -3.0, 0.0, float("inf")])
+def test_bad_thickness_refused(bad):
+    with pytest.raises(ValueError):
+        ap.corrosion_rates([("2020-01-01", 4.0), ("2024-01-01", bad)])
+
+
+def test_bool_thickness_refused():
+    with pytest.raises(TypeError):
+        ap.corrosion_rates([("2020-01-01", 4.0), ("2024-01-01", True)])
+
+
+def test_numpy_unsigned_readings_do_not_wrap():
+    # uint16 9 then 10: a wrap would give 65535 mm loss; the rate is wall gain
+    r = ap.corrosion_rates([("2020-01-01", np.uint16(9)), ("2024-01-01", np.uint16(10))])
+    assert r.short_term_mm_yr == pytest.approx(-0.25)
+    assert r.governing_basis == "unresolved"
+
+
+def test_bad_date_refused():
+    with pytest.raises(ValueError, match="ISO date"):
+        ap.corrosion_rates([("2020-13-01", 4.0), ("2024-01-01", 3.9)])
+
+
+def test_single_reading_refused():
+    with pytest.raises(ValueError, match="at least two"):
+        ap.corrosion_rates([("2024-01-01", 3.9)])
+
+
+# --- next_inspection_date and class table ---
+
+def test_next_inspection_date_rounds_down():
+    # 0.5 yr x 365.25 = 182.625 -> 182 d; 2024-01-01 + 182 d = 2024-07-01
+    assert ap.next_inspection_date("2024-01-01", 0.5) == dt.date(2024, 7, 1)
+    assert ap.next_inspection_date(dt.date(2024, 1, 1), np.float32(0.0)) == dt.date(2024, 1, 1)
+
+
+@pytest.mark.parametrize("bad", [-1.0, float("nan")])
+def test_next_inspection_date_rejects_bad_interval(bad):
+    with pytest.raises(ValueError):
+        ap.next_inspection_date("2024-01-01", bad)
+
+
+def test_class_table_values():
+    assert ap.code_max_interval(1)[0] == 5.0
+    assert ap.code_max_interval("3")[0] == 10.0
+    assert ap.code_max_interval("injection_point")[0] == 3.0
+    assert ap.code_max_interval(None, 6)[0] == 6.0
+    with pytest.raises(ValueError):
+        ap.code_max_interval("4")
+    with pytest.raises(TypeError):
+        ap.code_max_interval(True)
+
+
+def test_required_life_fails_status():
+    # NPS 2 RL 15.0 yr < 20 required -> fail, interval still 7.5 yr
+    r = ap.assess_piping(**nps2_args(required_remaining_life_years=20.0))
+    assert r["screening_status"] == "fail"
+    assert r["next_inspection_date"] == "2031-12-01"
+
+
+# --- MCP tool ---
+
+def test_run_tool_ok_and_json_safe():
+    import json
+
+    out = ap.run_tool(nps2_args())
+    assert out["status"] == "ok"
+    assert out["result"]["next_inspection_date"] == "2031-12-01"
+    assert out["warnings"] and out["assumptions"]
+    json.dumps(out)
+
+
+def test_run_tool_refuses_bad_input():
+    out = ap.run_tool(nps2_args(design_pressure_mpa=float("nan")))
+    assert out["status"] == "refused" and out["result"] is None
+    assert ap.run_tool({"bogus": 1})["status"] == "refused"
+    assert "missing" in ap.run_tool({})["reason"]
+    assert ap.run_tool([1, 2])["status"] == "refused"
+
+
+def test_schema_required_fields_are_properties():
+    props = ap.TOOL_INPUT_SCHEMA["properties"]
+    assert set(ap.TOOL_INPUT_SCHEMA["required"]) <= set(props)
+    assert math.isclose(ap.CLASS_MAX_INTERVAL_YEARS["2"], 10.0)
