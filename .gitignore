@@ -21,6 +21,7 @@
 # Prevent temporary files in root
 /FIX-NOTE.md
 /atlases/.refresh-*/
+/atlases/.failed-builds/
 /tmp*
 /temp*
 /*.tmp
@@ -429,6 +430,15 @@ docs/reports/*
 !/docs/reports/modules/structural_analysis/manifest.json
 !/docs/reports/modules/structural_analysis/README.md
 
+# Retain the deterministic jacket_topside module report deliverables (#3307).
+!/docs/reports/modules/jacket_topside/
+/docs/reports/modules/jacket_topside/*
+!/docs/reports/modules/jacket_topside/index.html
+!/docs/reports/modules/jacket_topside/changes.json
+!/docs/reports/modules/jacket_topside/results.json
+!/docs/reports/modules/jacket_topside/manifest.json
+!/docs/reports/modules/jacket_topside/README.md
+
 # Retain the deterministic HIPPS module report deliverables (#3340).
 !/docs/reports/modules/hipps/
 /docs/reports/modules/hipps/*
@@ -446,6 +456,15 @@ docs/reports/*
 !/docs/reports/modules/pipe_cross_section/changes.json
 !/docs/reports/modules/pipe_cross_section/results.json
 !/docs/reports/modules/pipe_cross_section/manifest.json
+
+# Subsea trees and connectors worked example (#3342)
+!/docs/reports/modules/subsea_trees_connectors/
+/docs/reports/modules/subsea_trees_connectors/*
+!/docs/reports/modules/subsea_trees_connectors/README.md
+!/docs/reports/modules/subsea_trees_connectors/index.html
+!/docs/reports/modules/subsea_trees_connectors/changes.json
+!/docs/reports/modules/subsea_trees_connectors/results.json
+!/docs/reports/modules/subsea_trees_connectors/manifest.json
 # END shared module-report retention rules
 !docs/domains/cathodic_protection/reports/
 !docs/domains/cathodic_protection/reports/**
@@ -784,6 +803,8 @@ docs/reports/abstracted-hulls/*
 !/scripts/reports/build_river_currents_module_report.py
 !/scripts/reports/build_pipe_cross_section_module_report.py
 !/scripts/reports/build_hipps_module_report.py
+!/scripts/reports/build_subsea_trees_connectors_module_report.py
+!/scripts/reports/build_jacket_topside_module_report.py
 !/scripts/reports/build_vertical_riser_module_report.py
 !/docs/reports/
 

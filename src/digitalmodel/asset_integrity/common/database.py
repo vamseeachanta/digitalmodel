@@ -112,7 +112,7 @@ class Database():
                         connection_string_driver_specific)
                     try:
                         self.engine = create_engine(connection_string_generic, encoding='utf-8', echo=False)
-                    except:
+                    except Exception:
                         print("Generic driver did not work. Utilizing specific driver")
                         self.engine = create_engine(connection_string_driver_specific, encoding='utf-8', echo=False)
                 else:
@@ -131,7 +131,7 @@ class Database():
                 print("Connection to Server: {0} Successful by user {1} to database {2}!".format(
                     self.server, self.user, self.database))
 
-            except:
+            except Exception:
                 logging.info("MSSQL connection failed")
                 print("MSSQL connection failed")
 
@@ -346,7 +346,7 @@ class Database():
             self.schema = db_table_df.iloc[row_index].TABLE_SCHEMA
             try:
                 column_df = self.get_table_columns(table_name)
-            except:
+            except Exception:
                 column_df = pd.DataFrame()
                 print("          ..... FAILURE DB table columns for table {1} of {2}: {0}".format(
                     table_name, row_index, len(self.analysis.tables)))
@@ -370,7 +370,7 @@ class Database():
                 self.get_table_statistics(table_name)
                 if len(self.table_statistics) > 0:
                     self.save_to_db(self.table_statistics, 'TableStatistics')
-            except:
+            except Exception:
                 print("          ..... FAILURE DB table statistics for table {1} of {2}: {0}".format(
                     table_name, table_index, len(self.analysis.tables)))
 
@@ -736,7 +736,7 @@ class Database():
                         try:
                             related_quantity = statistics_df[statistics_df.StartTime == result_df.StartTime.
                                                              iloc[row_index]][quantity_column_name].iloc[0]
-                        except:
+                        except Exception:
                             related_quantity = None
                         temp_array.append(related_quantity)
                 else:

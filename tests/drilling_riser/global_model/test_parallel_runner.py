@@ -330,7 +330,8 @@ def test_input_digest_covers_non_yaml_model_files(tmp_path):
 
 def test_failed_case_leaves_no_orphan_sim_when_not_kept(monkeypatch, tmp_path):
     class Model:
-        def __init__(self, path):
+        def __init__(self, path, *, threadCount):
+            assert threadCount == 1
             self.state = "static"
             self.threadCount = 1
 
@@ -481,7 +482,8 @@ def test_native_file_status_keeps_retry_policy(monkeypatch, tmp_path, status, ex
     class FileFailure(Exception):
         pass
 
-    def load(_):
+    def load(_, *, threadCount):
+        assert threadCount == 1
         error = FileFailure("native file unavailable")
         error.status = status
         raise error

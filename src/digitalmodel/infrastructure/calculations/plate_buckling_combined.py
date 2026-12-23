@@ -69,11 +69,11 @@ dimensions and negative web slenderness.
 
 ## Recorded differences and remaining work
 
-The existing transverse design-resistance API multiplies the complete geometric
-expression by its column reduction. The source retains an unreduced geometric
-contribution. The API also omits the source's separate high-slenderness branch.
-Three strict expected-failure tests expose these differences; the existing
-implementation is preserved.
+The transverse design-resistance API applies DNV-RP-C201 Eq. (6.6) with kappa
+from Eq. (6.7), including the lambda_c >= 2.0 branch (October 2002 edition,
+amended October 2008, p. 11). It used to multiply the whole expression by its
+column reduction and omit that branch; the six strict expected-failure cases
+that recorded this now pass as ordinary tests.
 
 The older `PlateBuckling` class also rounds intermediate values, fixes the
 combined-shear reduction, and substitutes longitudinal stress into transverse

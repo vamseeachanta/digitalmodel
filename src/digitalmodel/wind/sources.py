@@ -14,6 +14,8 @@ of falling back to a remembered value.
 
 from __future__ import annotations
 
+import copy
+
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Mapping
@@ -149,7 +151,22 @@ def parse_register(data: Mapping[str, Any]) -> Register:
     return Register(entries=entries)
 
 
+_YAML_CACHE: dict = {}
+
+
+def _read_yaml(path: Path) -> Any:
+    """Parsed YAML of a file, reread only when its size or modification time changes.
+
+    Each call returns a fresh deep copy, so a caller cannot change the cached data.
+    """
+    stat = path.stat()
+    key = (str(path.resolve()), stat.st_mtime_ns, stat.st_size)
+    if key not in _YAML_CACHE:
+        with open(path, encoding="utf-8") as handle:
+            _YAML_CACHE[key] = yaml.safe_load(handle)
+    return copy.deepcopy(_YAML_CACHE[key])
+
+
 def load_register(path: str | Path | None = None) -> Register:
     """Load the package register, or a project copy with values filled in."""
-    with open(path or REGISTER_PATH, encoding="utf-8") as handle:
-        return parse_register(yaml.safe_load(handle))
+    return parse_register(_read_yaml(Path(path or REGISTER_PATH)))

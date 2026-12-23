@@ -408,3 +408,99 @@ def test_openfoam_case_counts_physical_cores():
 
     assert CASES["openfoam"]().cores_kind == "physical"
     assert CASES["orcawave"]().cores_kind == "logical"
+
+
+def _writing_case(outcomes):
+    """A fake case that leaves a partial output in its work folder."""
+    queue = list(outcomes)
+
+    def run(work_dir, variant):
+        (work_dir / "partial.log").write_text("solver output")
+        outcome = queue.pop(0)
+        if isinstance(outcome, Exception):
+            raise outcome
+        return outcome
+
+    return runner.Case(name="fake", solver="fake", variants=[1], run=run,
+                       version=lambda: "1.0", rel_tol=1e-6, abs_tol=0.0)
+
+
+def test_failed_repeat_work_is_retained_and_successful_work_cleaned(tmp_path):
+    # Issue #2124: failure must not delete the attempt's inputs and partial output.
+    case = _writing_case([_ok(10, 1.0), {"ok": False, "error": "licence"},
+                          RuntimeError("no solver")])
+    entry = _run([case], tmp_path, repeats=3)["results"][0]
+    assert entry["retained_failed_work"] == ["fake-1-1", "fake-1-2"]
+    assert not (tmp_path / "fake-1-0").exists()
+    for name in entry["retained_failed_work"]:
+        assert (tmp_path / name / "partial.log").read_text() == "solver output"
+    assert entry["errors"][0] == "licence"
+    assert entry["complete"] is False
+
+
+def test_successful_pack_retains_no_work(tmp_path):
+    entry = _run([_writing_case([_ok(10, 1.0)])], tmp_path, repeats=1)["results"][0]
+    assert entry["retained_failed_work"] == []
+    assert not (tmp_path / "fake-1-0").exists()
+
+
+def test_retry_in_shared_root_keeps_earlier_failure(tmp_path):
+    # Review round 2, point 2: a second run in the same work root used to
+    # reuse fake-1-0 and delete the first run's failure evidence on success.
+    first = _run([_writing_case([{"ok": False, "error": "licence"}])], tmp_path,
+                 repeats=1)["results"][0]
+    assert first["retained_failed_work"] == ["fake-1-0"]
+    second = _run([_writing_case([_ok(10, 1.0)])], tmp_path, repeats=1)["results"][0]
+    assert second["retained_failed_work"] == []
+    assert (tmp_path / "fake-1-0" / "partial.log").read_text() == "solver output"
+    assert not (tmp_path / "fake-1-0.2").exists()  # the retry cleaned only its own
+
+
+def test_failed_retry_in_shared_root_gets_its_own_folder(tmp_path):
+    for _ in range(2):
+        _run([_writing_case([{"ok": False, "error": "licence"}])], tmp_path, repeats=1)
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["fake-1-0", "fake-1-0.2"]
+
+
+def _load_cli():
+    import importlib.util
+    from pathlib import Path
+
+    path = Path(__file__).resolve().parents[3] / "scripts" / "solver_benchmark.py"
+    spec = importlib.util.spec_from_file_location("solver_benchmark_cli", path)
+    script = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(script)
+    return script
+
+
+@pytest.mark.parametrize("outcome", [{"ok": False, "error": "licence"}, None])
+def test_cli_default_temp_root_keeps_failed_evidence_only(tmp_path, monkeypatch,
+                                                          capsys, outcome):
+    # Review round 2, point 1: without --work-dir or --keep the CLI removed the
+    # whole temporary root, including the failed folder the receipt names.
+    import functools
+    import tempfile
+
+    script = _load_cli()
+    scratch = tmp_path / "scratch"
+    monkeypatch.setattr(tempfile, "mkdtemp", lambda **_: str(scratch))
+    monkeypatch.setattr(runner, "default_lock_path", lambda: tmp_path / "bench.lock")
+    monkeypatch.setattr(runner, "run_pack",
+                        functools.partial(runner.run_pack, load_sampler=IDLE))
+    monkeypatch.setitem(script.CASES, "fake",
+                        lambda: _writing_case([outcome or _ok(10, 1.0)]))
+    code = script.main(["run", "--machine-label", "m1", "--solvers", "fake",
+                        "--repeats", "1", "--warmup", "0",
+                        "--out", str(tmp_path / "receipts")])
+    receipt = json.loads(next((tmp_path / "receipts" / "m1").glob("*.json")).read_text())
+    retained = receipt["results"][0]["retained_failed_work"]
+    out = capsys.readouterr().out
+    if outcome:
+        assert code == 1 and retained == ["fake-1-0"]
+        assert (scratch / "fake-1-0" / "partial.log").read_text() == "solver output"
+        assert f"failed work retained in {scratch}: fake-1-0" in out
+        assert str(scratch) not in json.dumps(receipt)
+    else:
+        assert code == 0 and retained == []
+        assert not scratch.exists()
+        assert "failed work retained" not in out

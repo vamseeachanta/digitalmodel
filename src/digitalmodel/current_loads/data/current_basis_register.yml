@@ -18,6 +18,12 @@
 # archive.org copies could not be fetched (network policy), so every entry that no
 # repository record supports stays "to verify", whatever the issue reports.
 #
+# Issue #5705 (22 Dec 2026): the DNV-RP-C205 entries were checked against the
+# text layer of the public October 2010 copy
+# (rules.dnv.com/docs/pdf/DNVPM/codes/docs/2010-10/RP-C205.pdf). Clause numbers
+# and printed pages follow that copy; entries whose value is printed there are
+# confirmed. Sea water density is recorded as a module design value.
+#
 # To confirm an entry: read the clause, correct value and clause if needed, set
 # clause_status: confirmed, and add a test that reproduces the clause.
 
@@ -37,6 +43,9 @@ documents:
   api-rp-2sk:
     title: API RP 2SK Design and Analysis of Stationkeeping Systems for Floating Structures
     edition: "3rd edition (2005)"
+  module:
+    title: digitalmodel.current_loads module rule
+    edition: "this repository"
 
 values:
   # ---------------------------------------------------------------- DNV-RP-C205
@@ -44,29 +53,29 @@ values:
     value: 0.142857142857
     unit: "-"
     document: dnv-rp-c205
-    clause: "Sec. 4.1.4 Current velocity, tidal current profile v(z) = v(0) ((d+z)/d)^alpha"
-    clause_status: to verify
+    clause: "Sec. 4.1.4.1, p. 44, tidal current profile v(z) = v(0) ((d+z)/d)^alpha; alpha typically 1/7 in the list of symbols, p. 45"
+    clause_status: confirmed
     meaning: "power-law exponent alpha for tidal current, 1/7"
   dnv.profile.wind_current_reference_depth:
     value: 50.0
     unit: m
     document: dnv-rp-c205
-    clause: "Sec. 4.1.4 Current velocity, wind-generated current v(z) = v(0) (d0+z)/d0 for -d0 <= z <= 0"
-    clause_status: to verify
+    clause: "Sec. 4.1.4.2-4.1.4.3, p. 44, wind-generated current v(z) = v(0) (d0+z)/d0 for -d0 <= z <= 0; d0 = 50 m in the list of symbols, p. 45"
+    clause_status: confirmed
     meaning: "reference depth d0 below which wind-generated current is zero"
   dnv.profile.wind_current_factor:
     value: [0.015, 0.03]
     unit: "-"
     document: dnv-rp-c205
-    clause: "Sec. 4.1.4 Current velocity, v_wind(0) = k U(1 hour, 10 m)"
-    clause_status: to verify
+    clause: "Sec. 4.1.4.4, p. 45, v_wind(0) = k U(1 hour, 10 m), deep water along an open coastline"
+    clause_status: confirmed
     meaning: "range of k relating surface wind-generated current to the 1 h mean wind at 10 m"
   dnv.profile.superposition:
     value: "v(z) = v_tide(z) + v_wind(z) + other components, vectorial sum"
     unit: "-"
     document: dnv-rp-c205
-    clause: "Sec. 4.1.4 Current velocity"
-    clause_status: to verify
+    clause: "Sec. 4.1.3.3, p. 44, total current is the vector sum of the components present"
+    clause_status: confirmed
     meaning: "total current is the sum of its components"
   dnv.cd.steady_smooth:
     value: 0.65
@@ -175,14 +184,14 @@ values:
   fluid.seawater_density:
     value: 1025.0
     unit: kg/m3
-    document: dnv-rp-c205
-    clause: "Appendix, density of sea water (table to verify); 1025 kg/m3 is the common design value"
+    document: module
+    clause: "design value used by this module, not a tabulated value. DNV-RP-C205 App. F, Table F-1, p. 123 tabulates sea water density by temperature (salinity 35 per mille); 1025.0 lies between its 15 degC and 20 degC rows. A project supplies its own value for its water temperature"
     clause_status: to verify
     meaning: "sea water density"
   fluid.seawater_kinematic_viscosity:
     value: 1.19e-6
     unit: m2/s
     document: dnv-rp-c205
-    clause: "Appendix, kinematic viscosity of sea water at about 15 degC (table to verify)"
-    clause_status: to verify
+    clause: "App. F, Table F-1, p. 123, sea water (salinity 35 per mille) at 15 degC"
+    clause_status: confirmed
     meaning: "used only to report the Reynolds number"

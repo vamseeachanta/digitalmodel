@@ -37,6 +37,7 @@ DNV_273 = "DNV 2.7-3"
 N001_CONSEQUENCE_FACTOR = 1.30  # Table 16-5, lift points and their attachments
 N001_LOAD_FACTOR = 1.30  # 16.8.2.4, with the default dynamic factors only
 N001_MATERIAL_FACTOR = 1.15  # 5.9.8.4
+DNV_273_STRESS_FACTOR = 0.85  # 3.4.3, stress limit as a fraction of yield
 # P.2.7.4 adjustment factor by use of the padeye.
 N001_BETA = {"single_lift": 0.5, "multiple_lifts": 0.7, "pin_rotates": 1.0}
 # Table 16-1, above 100 t: upper static hook load (t), then factor by location.
@@ -299,7 +300,7 @@ def n001_checks(padeye: Padeye, design_load_kn: float, use: str) -> list[dict]:
 def dnv_273_checks(padeye: Padeye, design_load_kn: float) -> list[dict]:
     """Bearing (A.3) and tear-out (A.4) against 0.85 x yield."""
     return _checks(
-        padeye, design_load_kn, 0.85 * padeye.yield_strength_mpa,
+        padeye, design_load_kn, DNV_273_STRESS_FACTOR * padeye.yield_strength_mpa,
         beta=1.0, close_fit=0.94, close_fit_coefficient=0.045,
         tearout_coefficient=2.0, edition="DNV 2.7-3 (2011-05)",
         bearing_clause="A.3", tearout_clause="A.4",

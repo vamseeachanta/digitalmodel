@@ -86,7 +86,7 @@ def test_riser_validation_helper_changes_fingerprint(monkeypatch):
         raw = original_read(path)
         if path == helper:
             reads.append(path)
-            return raw + b"\n# synthetic helper change\n"
+            return raw + b"\n_SYNTHETIC_HELPER_CHANGE = 1\n"
         return raw
 
     with monkeypatch.context() as patch:

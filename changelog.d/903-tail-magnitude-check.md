@@ -1,0 +1,1 @@
+- Completeness guardrail: `check_tail_magnitude` flags a trailing run of periods whose counts fall below a stated fraction of the preceding baseline, and names suspect periods the configured lag already calls complete (#903).

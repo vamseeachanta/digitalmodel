@@ -176,8 +176,9 @@ def dnv_e301_2010_strength(
     taken as Sc = 0.95 Smbs (C203), or a characteristic capacity from C202.
     The returned required capacity is in the same terms: required MBS, or
     required Sc. Not covered: the 1.2 increase for systems without redundancy
-    (D203). Equality counts as a failure, as the operator of the D201 design
-    equation is not legible in the held text.
+    (D203). Equality passes: the D201 design equation is
+    S_C - T_C-mean gamma_mean - T_C-dyn gamma_dyn >= 0 (October 2010, p. 45, public
+    copy at rules.dnv.com; the same in October 2008, amended October 2009, p. 33).
     """
     key = (limit_state, consequence_class, analysis)
     if isinstance(consequence_class, bool) or key not in _E301_2010_FACTORS:
@@ -213,8 +214,8 @@ def dnv_e301_2010_strength(
     )
     return StrengthScreen(
         float(required), float(required / supplied),
-        # Strict, as in the 2021 edition above.
-        not within_limit(supplied, required), basis
+        # D201: the limit is included (>= 0), so equality passes (#5703).
+        within_limit(required, supplied), basis
     )
 
 

@@ -247,8 +247,8 @@ collect_ignore = [
     #
     # OrcaWave MCP server tree (#4980). Off Windows the package imports fine
     # (win32com is lazy) and test_end_to_end.py no longer pip-installs at
-    # collection time. test_com_connection.py is collected again; its two
-    # server-construction tests are strict xfails citing #4980.
+    # collection time. test_com_connection.py is collected again; its server
+    # tests pass since the fastmcp 2.x port (#4980).
     #
     # Collects; 3 of 11 fail importing `src.mcp.orcawave.*` inside test bodies.
     # `src/mcp/` does not exist, and client/cli_client.py is gone entirely.
