@@ -492,6 +492,7 @@ def _fake_root(tmp_path, d, last):
         temps = [v + 273.15 for v in rec["sensor_c"]] + [300.0] * dc.LINE_N
         rows = [" ".join([str(i)] + [f"{t:.4f}" for t in temps]) for i in range(10, last[name] + 1, 10)]
         (case / "postProcessing/sensors/0/T").write_text("\n".join(rows) + "\n", encoding="utf-8")
+        _write_t(case, _fixed(CFG["cooler"]["supply_k"]))     # the supply boundary setup writes
     return root
 
 
@@ -718,3 +719,69 @@ def test_a_late_write_failure_leaves_the_stored_report_whole(tmp_path, monkeypat
         dc.finish(tmp_path, CFG, d)
     assert {n: (doc / n).read_bytes() for n in BENCH_FILES} == saved
     assert sorted(p.name for p in doc.parent.iterdir()) == ["doc"]     # no staging directory left behind
+
+
+# ---- #5964 point 1: the run's own supply boundary, never the current configuration ----
+def _write_t(case, outlet):
+    """0/T as setup writes it, with ``outlet`` as the inrowOutlet entry (None: no such entry)."""
+    patches = {f'"{dc.WALLS}"': {"type": "zeroGradient"}, '"inrowInlet"': {"type": "zeroGradient"}}
+    if outlet is not None:
+        patches['"inrowOutlet"'] = outlet
+    dc.ht.write_field(case / "0/T", "scalar", "[0 0 0 1 0 0 0]", "uniform 300", patches)
+
+
+def _supply_case(tmp_path, monkeypatch, outlet):
+    """A finished table1-fine case that passes every probe check; its 0/T inrowOutlet entry is ``outlet``."""
+    case = tmp_path / "table1-fine"
+    (case / "postProcessing/sensors/0").mkdir(parents=True)
+    (case / "case_setup.json").write_text(json.dumps(
+        {"grid": "fine", "variant": "table1", "servers": [], "total_power_w": 2000.0, "mesh": {"cells": 8}}),
+        encoding="utf-8")
+    (case / "manifest.json").write_text("{}", encoding="utf-8")
+    rows = [" ".join([str(i)] + ["300"] * (12 + dc.LINE_N)) for i in range(10, 4001, 10)]
+    (case / "postProcessing/sensors/0/T").write_text("\n".join(rows) + "\n", encoding="utf-8")
+    if outlet != "no file":
+        _write_t(case, outlet)
+    monkeypatch.setattr(dc, "patch_value", lambda _c, fn: 0.5 if fn.endswith("Flow") else 300.0)
+    monkeypatch.setattr(dc.ht, "final_residuals", lambda _p: {})
+    return case
+
+
+def _fixed(value):
+    return {"type": "fixedValue", "value": f"uniform {value}"}
+
+
+@pytest.mark.parametrize("outlet, why", [
+    (_fixed(CFG["cooler"]["supply_k"] + 3.0), "differs from the configured"),
+    (_fixed(float("nan")), "not a finite"),
+    ({"type": "fixedValue"}, "no uniform value"),                       # the value entry missing entirely
+    ({"type": "zeroGradient", "value": "uniform 291"}, "not fixedValue"),
+    (None, "no inrowOutlet entry"),
+    ("no file", "no 0/T file"),
+])
+def test_run_record_withholds_a_run_whose_supply_cannot_be_established(tmp_path, monkeypatch, outlet, why):
+    case = _supply_case(tmp_path, monkeypatch, outlet)
+    with pytest.raises(ValueError, match=f"table1-fine: supply boundary: {why}"):
+        dc.run_record(case, CFG)
+
+
+@pytest.mark.parametrize("supply", [CFG["cooler"]["supply_k"], np.int32(291)])
+def test_run_record_takes_the_duty_from_the_recorded_supply(tmp_path, monkeypatch, supply):
+    cfg = json.loads(json.dumps(CFG))
+    cfg["cooler"]["supply_k"] = supply                          # NumPy integer from a caller is accepted
+    case = _supply_case(tmp_path, monkeypatch, _fixed(supply))
+    rec = dc.run_record(case, cfg)
+    assert rec["supply_c"] == pytest.approx(float(supply) - 273.15, rel=1e-12, abs=0)
+    assert rec["cooler_heat_w"] == pytest.approx(0.5 * CFG["air"]["cp"] * (300.0 - float(supply)), rel=1e-12, abs=0)
+
+
+@pytest.mark.skipif(not RESULTS_PATH.is_file(), reason="no stored results")
+def test_reduce_withholds_the_comparison_when_a_run_had_another_supply(tmp_path, monkeypatch):
+    d = json.loads(RESULTS_PATH.read_text(encoding="utf-8"))
+    root = _fake_root(tmp_path, d, {name: rec["manifest"]["iterations"] for name, rec in d["runs"].items()})
+    _write_t(root / "table1-coarse", _fixed(CFG["cooler"]["supply_k"] - 2.5))
+    doc, saved = _bench_doc(tmp_path, monkeypatch)
+    _reduce_mocks(monkeypatch, d)
+    with pytest.raises(RuntimeError, match="table1-coarse: supply boundary: differs from the configured"):
+        dc.reduce(root, CFG)
+    assert {n: (doc / n).read_bytes() for n in BENCH_FILES} == saved

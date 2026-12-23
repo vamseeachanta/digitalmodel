@@ -53,6 +53,7 @@ RUNS = ("table1-coarse", "table1-medium", "table1-fine", "authors_file-medium", 
 CASE_YAML = DOC / "case.yaml"  # benchmark iteration counts are read from here, never from a smoke override
 PROBE_EVERY = 10               # probes write every 10 iterations
 NO_READING_C = 1e3             # |value| above this (deg C or K) is no reading: a probe outside every cell writes -VGREAT
+SUPPLY_TOL_K = 1e-6            # the run's 0/T supply may differ from the configured one by text rounding only
 
 
 def load() -> dict:
@@ -799,6 +800,34 @@ def line_at(z: np.ndarray, zs: np.ndarray, ts: np.ndarray) -> list[float | None]
     return [float(np.interp(v, zs, ts)) if zs[0] <= v <= zs[-1] else None for v in np.asarray(z, float)]
 
 
+def recorded_supply_k(case: Path, want: float) -> float:
+    """The supply temperature (K) the run was solved with: the fixedValue of inrowOutlet in the case's 0/T,
+    as ``setup`` wrote it. It must equal ``want``, the configured supply of the run's variant. A missing,
+    non-uniform, nonfinite or different boundary is refused, so no duty or comparison is drawn from it."""
+    def refuse(why: str) -> ValueError:
+        return ValueError(f"{case.name}: supply boundary: {why}")
+    path = case / "0/T"
+    if not path.is_file():
+        raise refuse("no 0/T file")
+    entry = re.search(r'^\s*"?inrowOutlet"?\s*\{([^}]*)\}', path.read_text(encoding="utf-8"), re.M)
+    if entry is None:
+        raise refuse("no inrowOutlet entry in 0/T")
+    if not re.search(r"^\s*type\s+fixedValue\s*;", entry.group(1), re.M):
+        raise refuse("not fixedValue in 0/T")
+    value = re.search(r"^\s*value\s+uniform\s+([^\s;]+)\s*;", entry.group(1), re.M)
+    if value is None:
+        raise refuse("no uniform value in 0/T")
+    try:
+        t = float(value.group(1))
+    except ValueError:
+        t = math.nan
+    if not math.isfinite(t):
+        raise refuse(f"not a finite temperature ({value.group(1)}) in 0/T")
+    if not abs(t - float(want)) <= SUPPLY_TOL_K:
+        raise refuse(f"differs from the configured supply: 0/T {t} K, case.yaml {float(want)} K")
+    return t
+
+
 def run_record(case: Path, cfg: dict) -> dict:
     """Reduce one finished run. The probe history must end at the benchmark iteration count of the
     case's grid and hold, over both averaging windows, each iteration every PROBE_EVERY exactly once and in
@@ -822,14 +851,15 @@ def run_record(case: Path, cfg: dict) -> dict:
         raise ValueError(f"{case.name}: sensor(s) at {units}U have {int(bad.sum())} unset or nonfinite samples "
                          f"in iterations {int(want[0])}-{end}")
     st = window_stats(it, temps, window)
+    t_sup = recorded_supply_k(case, cfg["cooler"]["supply_k"])     # the run's own boundary, checked
     m_out = patch_value(case, "inrowInletFlow")            # kg/s leaving the room through the cooler return
     t_ret = patch_value(case, "inrowInletT")
     mesh = setup_rec["mesh"]
     return {"variant": setup_rec["variant"], "grid": setup_rec["grid"], "cells": mesh["cells"],
             "sensor_c": st["mean"][:12].tolist(), "sensor_half_range_k": st["half_range"][:12].tolist(),
             "sensor_drift_k": st["drift"][:12].tolist(), "line_c": [None if abs(v) > NO_READING_C else float(v) for v in st["mean"][12:]],   # -1e300: probe not in a cell
-            "return_c": t_ret - 273.15, "power_w": setup_rec["total_power_w"],
-            "cooler_heat_w": m_out * cfg["air"]["cp"] * (t_ret - cfg["cooler"]["supply_k"]),
+            "return_c": t_ret - 273.15, "supply_c": t_sup - 273.15, "power_w": setup_rec["total_power_w"],
+            "cooler_heat_w": m_out * cfg["air"]["cp"] * (t_ret - t_sup),
             "return_mass_flow_kg_s": m_out, "servers": setup_rec["servers"],
             "manifest": json.loads((case / "manifest.json").read_text(encoding="utf-8")),
             "final_residuals": ht.final_residuals(case / "log.buoyantSimpleFoam"),
