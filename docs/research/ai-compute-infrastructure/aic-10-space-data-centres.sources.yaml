@@ -167,8 +167,9 @@ sources:
   citation: SatNews. China completes in-orbit testing of Three-Body AI computing constellation, 16 Feb 2026.
   url: https://satnews.com/2026/02/16/china-completes-in-orbit-testing-of-three-body-ai-computing-constellation/
   status: read
-  note: Secondary report of the Feb 2026 test results; the 'three units' refers to a three-satellite experiment (see
-    S63), not the number launched.
+  note: Conflicting secondary report, not used for counts. Its '8B-Parameter Milestone' section describes three
+    primary experimental units as the constellation and attributes development to CASIC; it does not tie them to
+    S63's Feb 2026 experiment. Read from the publisher's indexed text; direct retrieval failed.
 - id: S31
   citation: NASA. Active Thermal Control System (ATCS) overview, ISS.
   url: https://www.nasa.gov/wp-content/uploads/2021/02/473486main_iss_atcs_overview.pdf
@@ -284,7 +285,8 @@ sources:
   url: https://www.scientificamerican.com/article/data-centers-in-space/
   status: read
 - id: S54
-  citation: TechCrunch. Starcloud raises $200 million for orbital data centers as launch options dry up, 21 Aug 2026.
+  citation: TechCrunch. Starcloud raises $250 million for orbital data centers as launch options dry up, 21 Aug 2026
+    (the URL slug says 200; the headline and first paragraph give a $250 million Series A extension).
   url: https://techcrunch.com/2026/08/21/starcloud-raises-200-million-for-orbital-data-centers-as-launch-options-dry-up/
   status: read
   note: Two 8 kW Starcloud-2 satellites on rideshare in 2027; company first to train a model with an H100 in orbit.

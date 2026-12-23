@@ -65,8 +65,10 @@ def test_array_recharges_battery_in_sunlight(rec):
     for cid, cell in (("C10", 0.30), ("C11", 0.22)):
         area = _num(rec[cid]["value"])[0]
         delivered = area * s * cell * PACKING * TEMPERATURE * EOL / 1e6
-        assert delivered >= sunlit * 0.999, f"{cid} cannot run the bus and recharge"
-        assert area == pytest.approx(sunlit * 1e6 / (s * cell * PACKING * TEMPERATURE * EOL), abs=1)
+        # No shortfall allowed beyond floating-point noise, and the area is the
+        # required area rounded up to a whole m2.
+        assert delivered >= sunlit * (1 - 1e-12), f"{cid} cannot run the bus and recharge"
+        assert area == math.ceil(sunlit * 1e6 / (s * cell * PACKING * TEMPERATURE * EOL))
     assert _num(rec["C22"]["value"])[0] == pytest.approx(sunlit, abs=0.001)
 
 
@@ -128,3 +130,27 @@ def test_project_records(rec):
     assert "Thales Alenia Space France" in rec["P8"]["owner"]
     assert "company-reported" not in str(rec["P5"]["first_flight"])
     assert "not confirmed" not in rec["P7"]["first_flight"]
+
+
+def test_undersized_array_is_rejected(rec):
+    """An array 1 m2 below the sized value must fail the recharge check."""
+    sunlit, _ = _sunlit_mw(rec)
+    s = _num(rec["I5"]["value"])[0]
+    for cid, cell in (("C10", 0.30), ("C11", 0.22)):
+        area = _num(rec[cid]["value"])[0] - 1
+        delivered = area * s * cell * PACKING * TEMPERATURE * EOL / 1e6
+        assert delivered < sunlit
+
+
+@pytest.fixture(scope="module")
+def src():
+    data = yaml.safe_load((DOC_DIR / f"{STEM}.sources.yaml").read_text("utf-8"))
+    return {s["id"]: s for s in data["sources"]}
+
+
+def test_source_entries_match_publications(src, rec, note):
+    assert "$250 million" in src["S54"]["citation"]
+    assert "$200 million" not in src["S54"]["citation"]
+    assert "Conflicting" in src["S30"]["note"]
+    assert "S30" not in rec["P9"]["sources"]
+    assert "[S63, S30]" not in note

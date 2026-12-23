@@ -84,7 +84,7 @@ Caption: Orbital and lunar compute projects, status as found on 22 Dec 2026. Det
 
 - ADA Space and Zhejiang Lab launched the first 12 satellites of the Three-Body Computing Constellation on 14 May 2025 [S27, S28]. The plan is 2,800 satellites [S27, S28].
 - State media report up to 744 TOPS for a single satellite, about 5 POPS for the first batch of 12, and a target of 1,000 POPS [S62]. 12 × 744 TOPS would be 8.9 POPS, so 744 TOPS is the best satellite, not the average. Laser links run up to 100 Gbps [S29].
-- A February 2026 report states that nine months of in-orbit testing are complete, with all 12 satellites in orbit [S63, S30]. It describes a three-satellite cooperative processing experiment in early February 2026 and links built between six satellites [S63]. These are experiment sizes; they do not contradict the launch count.
+- A February 2026 report states that nine months of in-orbit testing are complete, with all 12 satellites in orbit [S63]. It describes a three-satellite cooperative processing experiment in early February 2026 and links built between six satellites [S63]. A secondary report instead describes three primary experimental units as the constellation and attributes development to CASIC [S30]; it conflicts with S63 and is not used for these counts.
 - The constellation processes data in orbit, at the edge. It is not a training cluster.
 
 ## Worked example: 1 MW of IT load in orbit (L6)
