@@ -40,9 +40,13 @@ RATIO_UNITS = ("",)
 def _key(value: Any) -> str:
     """Identifier text; NumPy integers and plain ints give the same key.
 
-    None and NaN (a blank cell as pandas writes it) give the blank key.
+    None, pandas NA and any numeric NaN (float, NumPy float16/32/64; a blank
+    cell as pandas writes it) give the blank key. They are caught before text
+    conversion, so they never match the literal identifier "nan".
     """
-    if value is None or (isinstance(value, float) and value != value):
+    if value is None or type(value).__name__ == "NAType":
+        return ""
+    if isinstance(value, Real) and not isinstance(value, bool) and value != value:
         return ""
     return str(value).strip()
 
@@ -149,24 +153,24 @@ def cpt_from_ags4_tables(
 def _area_ratio(tables, loca_id: str, test: str, given: float | None) -> float:
     """SCPG_CAR of the one SCPG parent, checked against ``given``.
 
-    When SCPG is present the parent record (LOCA_ID, SCPG_TESN) must exist
-    exactly once, whether or not ``given`` is supplied. A blank SCPG_CAR in
-    that record leaves ``given`` as the fallback.
+    SCPG is SCPT's parent group (AGS 4.1.1 Rule 10c), so the SCPG group and
+    exactly one parent record (LOCA_ID, SCPG_TESN) are required, whether or
+    not ``given`` is supplied. A blank SCPG_CAR in that record, or no SCPG_CAR
+    column, leaves ``given`` as the fallback.
     """
     stated = None
-    if "SCPG" in tables:
-        unit, rows = _group(tables, "SCPG")
-        if TEST_KEY not in unit:
-            raise AGS4CPTError(f"SCPG has no {TEST_KEY} column")
-        parents = [r for r in rows if _key(r.get("LOCA_ID")) == loca_id and _key(r.get(TEST_KEY)) == test]
-        if not parents:
-            raise AGS4CPTError(f"{loca_id} test {test!r} has no SCPG parent record")
-        if len(parents) > 1:
-            raise AGS4CPTError(f"{loca_id} test {test!r} has {len(parents)} SCPG records; the key must be unique")
-        if "SCPG_CAR" in unit:
-            if unit["SCPG_CAR"] not in RATIO_UNITS:
-                raise AGS4CPTError(f"SCPG_CAR unit {unit['SCPG_CAR']!r} is not blank (dimensionless fraction)")
-            stated = _cell("SCPG_CAR", parents[0].get("SCPG_CAR"))
+    unit, rows = _group(tables, "SCPG")
+    if TEST_KEY not in unit:
+        raise AGS4CPTError(f"SCPG has no {TEST_KEY} column")
+    parents = [r for r in rows if _key(r.get("LOCA_ID")) == loca_id and _key(r.get(TEST_KEY)) == test]
+    if not parents:
+        raise AGS4CPTError(f"{loca_id} test {test!r} has no SCPG parent record")
+    if len(parents) > 1:
+        raise AGS4CPTError(f"{loca_id} test {test!r} has {len(parents)} SCPG records; the key must be unique")
+    if "SCPG_CAR" in unit:
+        if unit["SCPG_CAR"] not in RATIO_UNITS:
+            raise AGS4CPTError(f"SCPG_CAR unit {unit['SCPG_CAR']!r} is not blank (dimensionless fraction)")
+        stated = _cell("SCPG_CAR", parents[0].get("SCPG_CAR"))
     if given is not None:
         given = _cell("area_ratio", given)
     if stated is None and given is None:

@@ -295,3 +295,64 @@ def test_numpy_integer_keys_match_text_parent_keys():
     assert correct_cpt(cpt, total_stress_pa=[18e3],
                        equilibrium_pore_pressure_pa=[10e3])[0].qt_pa == pytest.approx(
         2_010_000, rel=1e-12)
+
+
+# Round 2 of the second reader's review.
+
+
+def test_orphan_test_with_area_ratio_is_refused_when_scpg_group_is_absent():
+    # Unrefused, the orphan push gave qt 2,510,000 Pa at 1 m and 3,013,000 Pa at 2 m
+    # (a = 0.80: 2.5e6 + 5.0e4 * 0.20; 3.0e6 + 6.5e4 * 0.20).
+    t = _tables()
+    t["SCPG"].loc[1, "SCPG_TESN"] = "2"
+    with pytest.raises(AGS4CPTError, match="parent"):
+        cpt_from_ags4_tables(t, loca_id="CPT01", area_ratio=0.80)
+    with pytest.raises(AGS4CPTError, match="SCPG"):
+        cpt_from_ags4_tables({"SCPT": t["SCPT"]}, loca_id="CPT01", area_ratio=0.80)
+
+
+def test_missing_scpg_group_is_refused_even_with_area_ratio():
+    with pytest.raises(AGS4CPTError, match="group SCPG"):
+        cpt_from_ags4_tables({"SCPT": _tables()["SCPT"]}, loca_id="CPT01", area_ratio=0.80)
+
+
+def test_parent_without_scpg_car_column_takes_caller_ratio():
+    t = _tables()
+    t["SCPG"] = t["SCPG"].drop(columns="SCPG_CAR")
+    assert cpt_from_ags4_tables(t, loca_id="CPT01", area_ratio=0.85).area_ratio == 0.85
+    with pytest.raises(AGS4CPTError, match="area_ratio"):
+        cpt_from_ags4_tables(t, loca_id="CPT01")
+
+
+def _blank_and_literal_nan_pushes():
+    # Push 1 has a null SCPG_TESN; push 2 has the literal text "nan".
+    t = _tables()
+    for frame in t.values():
+        frame.loc[1, "SCPG_TESN"] = ""
+        frame.loc[2, "SCPG_TESN"] = "nan"
+        frame.loc[2, "LOCA_ID"] = "CPT01"
+    return t
+
+
+@pytest.mark.parametrize("key", ["", float("nan"), np.float64("nan"),
+                                 np.float32("nan"), np.float16("nan"), pd.NA])
+def test_numeric_nan_selector_picks_the_null_key_push(key):
+    d = cpt_from_ags4_tables(_blank_and_literal_nan_pushes(), loca_id="CPT01", test_id=key)
+    assert d.depth_m == (1.0,)
+    assert d.area_ratio == pytest.approx(0.80)
+    assert d.qc_pa == (2.5e6,)
+
+
+def test_literal_nan_text_selector_picks_its_own_push():
+    d = cpt_from_ags4_tables(_blank_and_literal_nan_pushes(), loca_id="CPT01", test_id="nan")
+    # Push 2 at 2 m, a = 0.75 (CPT02's former SCPG row, relabelled).
+    assert d.depth_m == (2.0,)
+    assert d.area_ratio == pytest.approx(0.75)
+    assert d.qc_pa == (3.0e6,)
+
+
+def test_float32_nan_key_cell_matches_null_parent_key():
+    rows = [["CPT01", np.float32("nan"), "1.00", "2.50", "30", "50"]]
+    t = _tables(rows=rows)
+    t["SCPG"] = _frame(SCPG_HEAD, ["", "", ""], [["CPT01", "", "0.80"]])
+    assert cpt_from_ags4_tables(t, loca_id="CPT01").area_ratio == pytest.approx(0.80)
