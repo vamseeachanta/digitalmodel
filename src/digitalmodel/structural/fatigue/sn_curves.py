@@ -937,8 +937,9 @@ class ThicknessCorrection:
         # No credit below the reference thickness, for any curve: a thinner
         # detail uses t_ref (DNV-RP-C203 (October 2011) Sec. 2.4.3). The other
         # members of this family (fatigue.damage.thickness_correction, the
-        # ANSYS post-processor and the free-span engine) already do this; a
-        # non-DNV curve used to get up to 2x the life at 10 mm (#5433 D3).
+        # ANSYS post-processor and the free-span engine) already do this. A
+        # non-DNV curve used to get (t_ref/t)^(k*m) times the life: 1.988 at
+        # 10 mm with k = 0.25 and m = 3, 3.144 with m = 5 (#5433 D3).
         thickness_factor = max(
             (actual_thickness / reference_thickness) ** thickness_exponent, 1.0
         )
