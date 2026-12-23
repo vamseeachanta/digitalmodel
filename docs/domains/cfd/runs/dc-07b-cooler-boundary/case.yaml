@@ -27,3 +27,12 @@ band:
   coverage_k: 2.0
   sensor_accuracy_k: 1.0
   sensor_accuracy_alt_k: 2.0
+# A run is used for a comparison only if it passes all three checks; otherwise it is kept as a failed
+# diagnostic and every comparison with the measurements that needs it is withheld (review of PR 5882).
+# heat_balance_pct: |cooler heat - server heat| / server heat, walls adiabatic (the DC-07 runs close within 0.86 %).
+# return_k: |CFD return - logged return|; both variants are built to put the return at the logged 25.589 degC.
+# max_drift_k: largest sensor change between the last two 1 000-iteration windows, not above the per-sensor band.
+run_acceptance:
+  heat_balance_pct: 1.0
+  return_k: 0.1
+  max_drift_k: 1.5

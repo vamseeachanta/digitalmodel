@@ -173,3 +173,71 @@ def test_exposed_faces_become_a_wall(tmp_path):
     out = path.read_text()
     assert "empty" not in out
     assert out.count("type            wall;") == 2
+
+
+# ----------------------------------------------------- review of PR 5882, points 2 and 3 ---
+def test_authors_line_is_not_extrapolated_above_its_last_point():
+    # the authors' data.csv runs from arc length 0 to 1.900 m (28.714 degC); 42U is asked at 1.9569 m
+    line = np.array([[20.979, 0.0], [25.0, 1.0], [28.714, 1.9]])
+    got = dc.authors_at(np.array([0.979, 1.9, 1.9569]), line)
+    assert got[0] == pytest.approx(20.979 + 0.979 * (25.0 - 20.979))
+    assert got[1] == pytest.approx(28.714)
+    assert got[2] is None
+    with pytest.raises(ValueError):
+        dc.authors_at(np.array([0.5]), line[::-1])
+
+
+@pytest.mark.skipif(not RESULTS_PATH.is_file(), reason="no stored results")
+def test_stored_authors_line_comparison_uses_the_11_sensors_it_reaches():
+    res = json.loads(RESULTS_PATH.read_text())
+    top = res["authors_cfd_z_range_m"][1]
+    assert top == pytest.approx(1.9)
+    z = CFG["sensors"]["Z_m"]
+    assert [v is None for v in res["authors_cfd_c"]] == [zi > top for zi in z] == [False] * 11 + [True]
+    e = np.array(res["authors_cfd_c"][:11]) - np.array(res["measured"]["mean_c"][:11])
+    s = res["comparison"]["error_summary"]["authors' CFD line (OpenFOAM 8)"]
+    # reviewer's figures without 42U: MAE 1.974 K, bias -0.351 K, max 5.521 K, 6 of 11 within 1.5 K
+    assert (s["sensors_compared"], s["within_1p5_k"]) == (11, 6)
+    assert s["mean_abs_k"] == pytest.approx(np.abs(e).mean(), abs=1e-4) == pytest.approx(1.974, abs=1e-3)
+    assert s["bias_k"] == pytest.approx(e.mean(), abs=1e-4) == pytest.approx(-0.351, abs=1e-3)
+    assert s["max_abs_k"] == pytest.approx(5.521, abs=1e-3)
+
+
+def _mesh_root(tmp_path):
+    np.savez(tmp_path / "geometry.npz", fluid=np.zeros(1))
+    sentinel = tmp_path / "mesh-coarse" / "sentinel"
+    sentinel.parent.mkdir()
+    sentinel.write_text("not a mesh")
+    return sentinel
+
+
+class _Removed(Exception):
+    pass
+
+
+def test_mesh_rebuild_refuses_a_folder_it_did_not_write(tmp_path, monkeypatch):
+    sentinel = _mesh_root(tmp_path)
+
+    def rmtree(path, *a, **k):
+        raise _Removed(path)
+
+    monkeypatch.setattr(dc.shutil, "rmtree", rmtree)
+    with pytest.raises(RuntimeError, match="not a coarse mesh written by this script"):
+        dc.build_mesh(tmp_path, CFG, "coarse")
+    (sentinel.parent / "mesh.json").write_text(json.dumps({"grid": "fine"}))     # another grid's record
+    with pytest.raises(RuntimeError, match="not a coarse mesh"):
+        dc.build_mesh(tmp_path, CFG, "coarse")
+    assert sentinel.read_text() == "not a mesh"
+
+
+def test_mesh_rebuild_replaces_its_own_folder(tmp_path, monkeypatch):
+    sentinel = _mesh_root(tmp_path)
+    (sentinel.parent / dc.MESH_MARK).write_text(json.dumps({"grid": "coarse"}))   # a build that stopped
+
+    def rmtree(path, *a, **k):
+        raise _Removed(path)
+
+    monkeypatch.setattr(dc.shutil, "rmtree", rmtree)
+    with pytest.raises(_Removed) as hit:
+        dc.build_mesh(tmp_path, CFG, "coarse")
+    assert hit.value.args[0] == sentinel.parent

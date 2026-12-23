@@ -470,7 +470,17 @@
             13.5266,
             9.87765,
             8.35503
-          ]
+          ],
+          "checks": {
+            "heat_balance_pct": -2.67234,
+            "return_minus_log_k": -0.12273,
+            "max_drift_k": 0.122885,
+            "failed": [
+              "heat balance",
+              "return"
+            ],
+            "status": "failed diagnostic"
+          }
         },
         "medium": {
           "variant": "table1",
@@ -869,7 +879,17 @@
             8.94035,
             8.27036,
             10.0112
-          ]
+          ],
+          "checks": {
+            "heat_balance_pct": -7.88394,
+            "return_minus_log_k": -0.36333,
+            "max_drift_k": 0.616994,
+            "failed": [
+              "heat balance",
+              "return"
+            ],
+            "status": "failed diagnostic"
+          }
         },
         "fine": {
           "variant": "table1",
@@ -1268,7 +1288,18 @@
             9.59963,
             8.18232,
             12.841
-          ]
+          ],
+          "checks": {
+            "heat_balance_pct": -29.6403,
+            "return_minus_log_k": -1.36843,
+            "max_drift_k": 1.63651,
+            "failed": [
+              "heat balance",
+              "return",
+              "drift"
+            ],
+            "status": "failed diagnostic"
+          }
         }
       },
       "iterations": "as DC-07",
@@ -1671,7 +1702,17 @@
               13.742,
               10.0553,
               8.49483
-            ]
+            ],
+            "checks": {
+              "heat_balance_pct": -2.64382,
+              "return_minus_log_k": -0.12133,
+              "max_drift_k": 0.199615,
+              "failed": [
+                "heat balance",
+                "return"
+              ],
+              "status": "failed diagnostic"
+            }
           },
           "medium": {
             "variant": "table1",
@@ -2070,538 +2111,55 @@
               9.40478,
               8.71068,
               10.2982
-            ]
+            ],
+            "checks": {
+              "heat_balance_pct": -3.85893,
+              "return_minus_log_k": -0.17753,
+              "max_drift_k": 0.0529465,
+              "failed": [
+                "heat balance",
+                "return"
+              ],
+              "status": "failed diagnostic"
+            }
           }
         }
       },
-      "comparison": {
-        "rows": [
-          {
-            "unit": 20,
-            "cfd_c": [
-              26.3224,
-              25.6742,
-              25.0063
+      "comparison_withheld": {
+        "reason": "a run fails the run checks (case.yaml run_acceptance)",
+        "failed_runs": {
+          "cooler_balance-coarse, 4000 it": {
+            "heat_balance_pct": -2.67234,
+            "return_minus_log_k": -0.12273,
+            "max_drift_k": 0.122885,
+            "failed": [
+              "heat balance",
+              "return"
             ],
-            "E_k": 0.300105,
-            "numerical": {
-              "values_fine_to_coarse": [
-                4.03633,
-                4.70417,
-                5.35242
-              ],
-              "spread_pct": 32.606,
-              "status": "no order: no positive observed order for these spacings",
-              "uncertainty_pct": 97.818,
-              "uncertainty_basis": "3 x spread of the three grids",
-              "U_num_k": 3.94826,
-              "u_num_k": 1.97413
-            },
-            "check": {
-              "E": 0.300105,
-              "u_num": 2.00433,
-              "u_D": 0.577383,
-              "u_val": 2.08584,
-              "k_u_val": 4.17168,
-              "tolerance": 1.5,
-              "verdict": "unresolved"
-            },
-            "check_alt_accuracy": {
-              "E": 0.300105,
-              "u_num": 2.00433,
-              "u_D": 1.15472,
-              "u_val": 2.31316,
-              "k_u_val": 4.62633,
-              "tolerance": 1.5,
-              "verdict": "unresolved"
-            }
+            "status": "failed diagnostic"
           },
-          {
-            "unit": 22,
-            "cfd_c": [
-              26.6976,
-              26.4542,
-              25.9058
+          "cooler_balance-medium, 4000 it": {
+            "heat_balance_pct": -7.88394,
+            "return_minus_log_k": -0.36333,
+            "max_drift_k": 0.616994,
+            "failed": [
+              "heat balance",
+              "return"
             ],
-            "E_k": 0.848795,
-            "numerical": {
-              "values_fine_to_coarse": [
-                4.93578,
-                5.48419,
-                5.72759
-              ],
-              "spread_pct": 16.0422,
-              "status": "no order: no positive observed order for these spacings",
-              "uncertainty_pct": 48.1266,
-              "uncertainty_basis": "3 x spread of the three grids",
-              "U_num_k": 2.37542,
-              "u_num_k": 1.18771
-            },
-            "check": {
-              "E": 0.848795,
-              "u_num": 1.23041,
-              "u_D": 0.577384,
-              "u_val": 1.35915,
-              "k_u_val": 2.7183,
-              "tolerance": 1.5,
-              "verdict": "unresolved"
-            },
-            "check_alt_accuracy": {
-              "E": 0.848795,
-              "u_num": 1.23041,
-              "u_D": 1.15472,
-              "u_val": 1.68739,
-              "k_u_val": 3.37478,
-              "tolerance": 1.5,
-              "verdict": "unresolved"
-            }
+            "status": "failed diagnostic"
           },
-          {
-            "unit": 24,
-            "cfd_c": [
-              26.577,
-              26.6612,
-              26.1645
+          "cooler_balance-fine, 4000 it": {
+            "heat_balance_pct": -29.6403,
+            "return_minus_log_k": -1.36843,
+            "max_drift_k": 1.63651,
+            "failed": [
+              "heat balance",
+              "return",
+              "drift"
             ],
-            "E_k": 1.59971,
-            "numerical": {
-              "values_fine_to_coarse": [
-                5.19446,
-                5.69123,
-                5.60696
-              ],
-              "spread_pct": 9.56336,
-              "observed_order": 9.54861,
-              "extrapolated": 5.16228,
-              "gci_fine_pct": 0.774529,
-              "status": "oscillatory",
-              "uncertainty_pct": 28.6901,
-              "uncertainty_basis": "3 x spread of the three grids",
-              "U_num_k": 1.4903,
-              "u_num_k": 0.745148
-            },
-            "check": {
-              "E": 1.59971,
-              "u_num": 0.800371,
-              "u_D": 0.57737,
-              "u_val": 0.986889,
-              "k_u_val": 1.97378,
-              "tolerance": 1.5,
-              "verdict": "unresolved"
-            },
-            "check_alt_accuracy": {
-              "E": 1.59971,
-              "u_num": 0.800371,
-              "u_D": 1.15471,
-              "u_val": 1.40497,
-              "k_u_val": 2.80995,
-              "tolerance": 1.5,
-              "verdict": "unresolved"
-            }
-          },
-          {
-            "unit": 26,
-            "cfd_c": [
-              26.9096,
-              26.5883,
-              26.3238
-            ],
-            "E_k": 2.58118,
-            "numerical": {
-              "values_fine_to_coarse": [
-                5.35375,
-                5.61826,
-                5.93954
-              ],
-              "spread_pct": 10.9418,
-              "status": "no order: no positive observed order for these spacings",
-              "uncertainty_pct": 32.8255,
-              "uncertainty_basis": "3 x spread of the three grids",
-              "U_num_k": 1.75739,
-              "u_num_k": 0.878697
-            },
-            "check": {
-              "E": 2.58118,
-              "u_num": 0.942184,
-              "u_D": 0.57736,
-              "u_val": 1.10501,
-              "k_u_val": 2.21003,
-              "tolerance": 1.5,
-              "verdict": "unresolved"
-            },
-            "check_alt_accuracy": {
-              "E": 2.58118,
-              "u_num": 0.942184,
-              "u_D": 1.15471,
-              "u_val": 1.49032,
-              "k_u_val": 2.98064,
-              "tolerance": 1.5,
-              "verdict": "unresolved"
-            }
-          },
-          {
-            "unit": 28,
-            "cfd_c": [
-              28.1555,
-              27.031,
-              25.9726
-            ],
-            "E_k": 0.780525,
-            "numerical": {
-              "values_fine_to_coarse": [
-                5.00261,
-                6.06094,
-                7.18552
-              ],
-              "spread_pct": 43.6356,
-              "status": "no order: no positive observed order for these spacings",
-              "uncertainty_pct": 130.907,
-              "uncertainty_basis": "3 x spread of the three grids",
-              "U_num_k": 6.54875,
-              "u_num_k": 3.27437
-            },
-            "check": {
-              "E": 0.780525,
-              "u_num": 3.29455,
-              "u_D": 0.577361,
-              "u_val": 3.34476,
-              "k_u_val": 6.68951,
-              "tolerance": 1.5,
-              "verdict": "unresolved"
-            },
-            "check_alt_accuracy": {
-              "E": 0.780525,
-              "u_num": 3.29455,
-              "u_D": 1.15471,
-              "u_val": 3.49105,
-              "k_u_val": 6.98209,
-              "tolerance": 1.5,
-              "verdict": "unresolved"
-            }
-          },
-          {
-            "unit": 30,
-            "cfd_c": [
-              28.5216,
-              28.5658,
-              28.5673
-            ],
-            "E_k": 4.19462,
-            "numerical": {
-              "values_fine_to_coarse": [
-                7.59728,
-                7.59578,
-                7.55162
-              ],
-              "spread_pct": 0.601008,
-              "observed_order": 8.21163,
-              "extrapolated": 7.59743,
-              "gci_fine_pct": 0.00244884,
-              "status": "monotone",
-              "uncertainty_pct": 0.0310331,
-              "uncertainty_basis": "GCI, factor 1.25, order capped at 2",
-              "U_num_k": 0.00235767,
-              "u_num_k": 0.00117884
-            },
-            "check": {
-              "E": 4.19462,
-              "u_num": 0.482446,
-              "u_D": 0.577359,
-              "u_val": 0.752395,
-              "k_u_val": 1.50479,
-              "tolerance": 1.5,
-              "verdict": "unresolved"
-            },
-            "check_alt_accuracy": {
-              "E": 4.19462,
-              "u_num": 0.482446,
-              "u_D": 1.1547,
-              "u_val": 1.25144,
-              "k_u_val": 2.50288,
-              "tolerance": 1.5,
-              "verdict": "unresolved"
-            }
-          },
-          {
-            "unit": 32,
-            "cfd_c": [
-              28.9829,
-              29.324,
-              29.4996
-            ],
-            "E_k": 4.19695,
-            "numerical": {
-              "values_fine_to_coarse": [
-                8.52957,
-                8.35402,
-                8.01284
-              ],
-              "spread_pct": 6.05807,
-              "observed_order": 0.972901,
-              "extrapolated": 9.06144,
-              "gci_fine_pct": 7.79452,
-              "status": "monotone",
-              "uncertainty_pct": 7.79452,
-              "uncertainty_basis": "GCI, factor 1.25, order capped at 2",
-              "U_num_k": 0.664839,
-              "u_num_k": 0.332419
-            },
-            "check": {
-              "E": 4.19695,
-              "u_num": 0.712189,
-              "u_D": 0.577352,
-              "u_val": 0.916815,
-              "k_u_val": 1.83363,
-              "tolerance": 1.5,
-              "verdict": "unresolved"
-            },
-            "check_alt_accuracy": {
-              "E": 4.19695,
-              "u_num": 0.712189,
-              "u_D": 1.1547,
-              "u_val": 1.35667,
-              "k_u_val": 2.71334,
-              "tolerance": 1.5,
-              "verdict": "unresolved"
-            }
-          },
-          {
-            "unit": 34,
-            "cfd_c": [
-              33.783,
-              30.5875,
-              30.6741
-            ],
-            "E_k": -2.27474,
-            "numerical": {
-              "values_fine_to_coarse": [
-                9.70407,
-                9.61748,
-                12.813
-              ],
-              "spread_pct": 32.9298,
-              "observed_order": 9.02557,
-              "extrapolated": 9.71068,
-              "gci_fine_pct": 0.085154,
-              "status": "oscillatory",
-              "uncertainty_pct": 98.7894,
-              "uncertainty_basis": "3 x spread of the three grids",
-              "U_num_k": 9.58659,
-              "u_num_k": 4.79329
-            },
-            "check": {
-              "E": -2.27474,
-              "u_num": 4.83653,
-              "u_D": 0.577355,
-              "u_val": 4.87087,
-              "k_u_val": 9.74174,
-              "tolerance": 1.5,
-              "verdict": "unresolved"
-            },
-            "check_alt_accuracy": {
-              "E": -2.27474,
-              "u_num": 4.83653,
-              "u_D": 1.1547,
-              "u_val": 4.97246,
-              "k_u_val": 9.94492,
-              "tolerance": 1.5,
-              "verdict": "unresolved"
-            }
-          },
-          {
-            "unit": 36,
-            "cfd_c": [
-              41.8423,
-              36.0932,
-              36.5119
-            ],
-            "E_k": 5.03559,
-            "numerical": {
-              "values_fine_to_coarse": [
-                15.5419,
-                15.1231,
-                20.8722
-              ],
-              "spread_pct": 36.991,
-              "observed_order": 6.64228,
-              "extrapolated": 15.6115,
-              "gci_fine_pct": 0.560348,
-              "status": "oscillatory",
-              "uncertainty_pct": 110.973,
-              "uncertainty_basis": "3 x spread of the three grids",
-              "U_num_k": 17.2473,
-              "u_num_k": 8.62364
-            },
-            "check": {
-              "E": 5.03559,
-              "u_num": 8.63822,
-              "u_D": 0.577438,
-              "u_val": 8.65749,
-              "k_u_val": 17.315,
-              "tolerance": 1.5,
-              "verdict": "unresolved"
-            },
-            "check_alt_accuracy": {
-              "E": 5.03559,
-              "u_num": 8.63822,
-              "u_D": 1.15474,
-              "u_val": 8.71506,
-              "k_u_val": 17.4301,
-              "tolerance": 1.5,
-              "verdict": "unresolved"
-            }
-          },
-          {
-            "unit": 38,
-            "cfd_c": [
-              38.4712,
-              34.2639,
-              34.7634
-            ],
-            "E_k": 1.468,
-            "numerical": {
-              "values_fine_to_coarse": [
-                13.7934,
-                13.2939,
-                17.5012
-              ],
-              "spread_pct": 30.5021,
-              "observed_order": 5.46424,
-              "extrapolated": 13.9195,
-              "gci_fine_pct": 1.14226,
-              "status": "oscillatory",
-              "uncertainty_pct": 91.5064,
-              "uncertainty_basis": "3 x spread of the three grids",
-              "U_num_k": 12.6219,
-              "u_num_k": 6.31093
-            },
-            "check": {
-              "E": 1.468,
-              "u_num": 6.3315,
-              "u_D": 0.577355,
-              "u_val": 6.35777,
-              "k_u_val": 12.7155,
-              "tolerance": 1.5,
-              "verdict": "unresolved"
-            },
-            "check_alt_accuracy": {
-              "E": 1.468,
-              "u_num": 6.3315,
-              "u_D": 1.1547,
-              "u_val": 6.43593,
-              "k_u_val": 12.8719,
-              "tolerance": 1.5,
-              "verdict": "unresolved"
-            }
-          },
-          {
-            "unit": 40,
-            "cfd_c": [
-              35.1272,
-              34.6239,
-              34.384
-            ],
-            "E_k": 6.99373,
-            "numerical": {
-              "values_fine_to_coarse": [
-                13.414,
-                13.6538,
-                14.1572
-              ],
-              "spread_pct": 5.5407,
-              "observed_order": 1.18905,
-              "extrapolated": 12.8389,
-              "gci_fine_pct": 5.35874,
-              "status": "monotone",
-              "uncertainty_pct": 5.35874,
-              "uncertainty_basis": "GCI, factor 1.25, order capped at 2",
-              "U_num_k": 0.718822,
-              "u_num_k": 0.359411
-            },
-            "check": {
-              "E": 6.99373,
-              "u_num": 0.67626,
-              "u_D": 0.577351,
-              "u_val": 0.889192,
-              "k_u_val": 1.77838,
-              "tolerance": 1.5,
-              "verdict": "unresolved"
-            },
-            "check_alt_accuracy": {
-              "E": 6.99373,
-              "u_num": 0.67626,
-              "u_D": 1.1547,
-              "u_val": 1.33816,
-              "k_u_val": 2.67631,
-              "tolerance": 1.5,
-              "verdict": "unresolved"
-            }
-          },
-          {
-            "unit": 42,
-            "cfd_c": [
-              33.859,
-              36.3126,
-              38.8334
-            ],
-            "E_k": 10.2054,
-            "numerical": {
-              "values_fine_to_coarse": [
-                17.8634,
-                15.3426,
-                12.889
-              ],
-              "spread_pct": 27.8466,
-              "status": "no order: no positive observed order for these spacings",
-              "uncertainty_pct": 83.5399,
-              "uncertainty_basis": "3 x spread of the three grids",
-              "U_num_k": 14.923,
-              "u_num_k": 7.46151
-            },
-            "check": {
-              "E": 10.2054,
-              "u_num": 7.48597,
-              "u_D": 0.577378,
-              "u_val": 7.50821,
-              "k_u_val": 15.0164,
-              "tolerance": 1.5,
-              "verdict": "unresolved"
-            },
-            "check_alt_accuracy": {
-              "E": 10.2054,
-              "u_num": 7.48597,
-              "u_D": 1.15471,
-              "u_val": 7.57451,
-              "k_u_val": 15.149,
-              "tolerance": 1.5,
-              "verdict": "unresolved"
-            }
+            "status": "failed diagnostic"
           }
-        ],
-        "mean_bias": {
-          "E": 2.99415,
-          "u_num": 3.11958,
-          "u_D": 0.57735,
-          "u_val": 3.17256,
-          "k_u_val": 6.34511,
-          "tolerance": 0.5,
-          "verdict": "unresolved"
-        },
-        "mean_abs_error_k": 3.37327,
-        "max_abs_error_k": 10.2054,
-        "rms_error_k": 4.39316,
-        "within_band_before_uncertainty": 4,
-        "outside_band_beyond_uncertainty": [
-          30,
-          32,
-          40
-        ],
-        "verdict_counts": {
-          "pass": 0,
-          "fail": 0,
-          "unresolved": 12
-        },
-        "rung": "unresolved"
+        }
       }
     },
     "log_load": {
@@ -3008,7 +2566,16 @@
             8.33937,
             9.21498,
             9.18542
-          ]
+          ],
+          "checks": {
+            "heat_balance_pct": -1.22798,
+            "return_minus_log_k": -0.05623,
+            "max_drift_k": 0.254757,
+            "failed": [
+              "heat balance"
+            ],
+            "status": "failed diagnostic"
+          }
         },
         "medium": {
           "variant": "table1",
@@ -3407,7 +2974,16 @@
             9.23184,
             9.86598,
             9.11654
-          ]
+          ],
+          "checks": {
+            "heat_balance_pct": -1.10886,
+            "return_minus_log_k": -0.05063,
+            "max_drift_k": 0.0925711,
+            "failed": [
+              "heat balance"
+            ],
+            "status": "failed diagnostic"
+          }
         },
         "fine": {
           "variant": "table1",
@@ -3806,542 +3382,53 @@
             9.99597,
             12.879,
             11.3839
-          ]
+          ],
+          "checks": {
+            "heat_balance_pct": -4.98661,
+            "return_minus_log_k": -0.22983,
+            "max_drift_k": 0.263955,
+            "failed": [
+              "heat balance",
+              "return"
+            ],
+            "status": "failed diagnostic"
+          }
         }
       },
       "iterations": "as DC-07",
       "other_runs": {},
-      "comparison": {
-        "rows": [
-          {
-            "unit": 20,
-            "cfd_c": [
-              22.2403,
-              22.4575,
-              23.2397
+      "comparison_withheld": {
+        "reason": "a run fails the run checks (case.yaml run_acceptance)",
+        "failed_runs": {
+          "log_load-coarse, 4000 it": {
+            "heat_balance_pct": -1.22798,
+            "return_minus_log_k": -0.05623,
+            "max_drift_k": 0.254757,
+            "failed": [
+              "heat balance"
             ],
-            "E_k": -1.46655,
-            "numerical": {
-              "values_fine_to_coarse": [
-                2.26984,
-                1.48762,
-                1.27042
-              ],
-              "spread_pct": 44.0306,
-              "status": "no order: no positive observed order for these spacings",
-              "uncertainty_pct": 132.092,
-              "uncertainty_basis": "3 x spread of the three grids",
-              "U_num_k": 2.99827,
-              "u_num_k": 1.49914
-            },
-            "check": {
-              "E": -1.46655,
-              "u_num": 1.505,
-              "u_D": 0.577383,
-              "u_val": 1.61196,
-              "k_u_val": 3.22391,
-              "tolerance": 1.5,
-              "verdict": "unresolved"
-            },
-            "check_alt_accuracy": {
-              "E": -1.46655,
-              "u_num": 1.505,
-              "u_D": 1.15472,
-              "u_val": 1.89694,
-              "k_u_val": 3.79389,
-              "tolerance": 1.5,
-              "verdict": "unresolved"
-            }
+            "status": "failed diagnostic"
           },
-          {
-            "unit": 22,
-            "cfd_c": [
-              26.8685,
-              26.3703,
-              27.4753
+          "log_load-medium, 4000 it": {
+            "heat_balance_pct": -1.10886,
+            "return_minus_log_k": -0.05063,
+            "max_drift_k": 0.0925711,
+            "failed": [
+              "heat balance"
             ],
-            "E_k": 2.41834,
-            "numerical": {
-              "values_fine_to_coarse": [
-                6.50549,
-                5.40046,
-                5.89868
-              ],
-              "spread_pct": 16.9862,
-              "observed_order": 3.89215,
-              "extrapolated": 7.02427,
-              "gci_fine_pct": 9.96806,
-              "status": "oscillatory",
-              "uncertainty_pct": 50.9587,
-              "uncertainty_basis": "3 x spread of the three grids",
-              "U_num_k": 3.31512,
-              "u_num_k": 1.65756
-            },
-            "check": {
-              "E": 2.41834,
-              "u_num": 1.66272,
-              "u_D": 0.577384,
-              "u_val": 1.76012,
-              "k_u_val": 3.52024,
-              "tolerance": 1.5,
-              "verdict": "unresolved"
-            },
-            "check_alt_accuracy": {
-              "E": 2.41834,
-              "u_num": 1.66272,
-              "u_D": 1.15472,
-              "u_val": 2.02436,
-              "k_u_val": 4.04872,
-              "tolerance": 1.5,
-              "verdict": "unresolved"
-            }
+            "status": "failed diagnostic"
           },
-          {
-            "unit": 24,
-            "cfd_c": [
-              30.3035,
-              29.8794,
-              30.237
+          "log_load-fine, 4000 it": {
+            "heat_balance_pct": -4.98661,
+            "return_minus_log_k": -0.22983,
+            "max_drift_k": 0.263955,
+            "failed": [
+              "heat balance",
+              "return"
             ],
-            "E_k": 5.67223,
-            "numerical": {
-              "values_fine_to_coarse": [
-                9.26715,
-                8.90955,
-                9.33361
-              ],
-              "spread_pct": 4.5759,
-              "observed_order": 0.482109,
-              "extrapolated": 11.6227,
-              "gci_fine_pct": 31.7723,
-              "status": "oscillatory",
-              "uncertainty_pct": 13.7277,
-              "uncertainty_basis": "3 x spread of the three grids",
-              "U_num_k": 1.27217,
-              "u_num_k": 0.636084
-            },
-            "check": {
-              "E": 5.67223,
-              "u_num": 0.63638,
-              "u_D": 0.57737,
-              "u_val": 0.859265,
-              "k_u_val": 1.71853,
-              "tolerance": 1.5,
-              "verdict": "unresolved"
-            },
-            "check_alt_accuracy": {
-              "E": 5.67223,
-              "u_num": 0.63638,
-              "u_D": 1.15471,
-              "u_val": 1.31846,
-              "k_u_val": 2.63692,
-              "tolerance": 1.5,
-              "verdict": "unresolved"
-            }
-          },
-          {
-            "unit": 26,
-            "cfd_c": [
-              30.7983,
-              30.4273,
-              30.3875
-            ],
-            "E_k": 6.64496,
-            "numerical": {
-              "values_fine_to_coarse": [
-                9.41769,
-                9.45748,
-                9.82842
-              ],
-              "spread_pct": 4.36125,
-              "observed_order": 5.23493,
-              "extrapolated": 9.40676,
-              "gci_fine_pct": 0.145101,
-              "status": "monotone",
-              "uncertainty_pct": 0.662371,
-              "uncertainty_basis": "GCI, factor 1.25, order capped at 2",
-              "U_num_k": 0.0623801,
-              "u_num_k": 0.03119
-            },
-            "check": {
-              "E": 6.64496,
-              "u_num": 0.0413777,
-              "u_D": 0.57736,
-              "u_val": 0.578841,
-              "k_u_val": 1.15768,
-              "tolerance": 1.5,
-              "verdict": "fail"
-            },
-            "check_alt_accuracy": {
-              "E": 6.64496,
-              "u_num": 0.0413777,
-              "u_D": 1.15471,
-              "u_val": 1.15545,
-              "k_u_val": 2.31089,
-              "tolerance": 1.5,
-              "verdict": "unresolved"
-            }
-          },
-          {
-            "unit": 28,
-            "cfd_c": [
-              30.984,
-              30.5953,
-              28.5482
-            ],
-            "E_k": 3.35612,
-            "numerical": {
-              "values_fine_to_coarse": [
-                7.57836,
-                9.62543,
-                10.0141
-              ],
-              "spread_pct": 32.1411,
-              "status": "no order: no positive observed order for these spacings",
-              "uncertainty_pct": 96.4233,
-              "uncertainty_basis": "3 x spread of the three grids",
-              "U_num_k": 7.30731,
-              "u_num_k": 3.65365
-            },
-            "check": {
-              "E": 3.35612,
-              "u_num": 3.65379,
-              "u_D": 0.577361,
-              "u_val": 3.69912,
-              "k_u_val": 7.39825,
-              "tolerance": 1.5,
-              "verdict": "unresolved"
-            },
-            "check_alt_accuracy": {
-              "E": 3.35612,
-              "u_num": 3.65379,
-              "u_D": 1.15471,
-              "u_val": 3.83191,
-              "k_u_val": 7.66381,
-              "tolerance": 1.5,
-              "verdict": "unresolved"
-            }
-          },
-          {
-            "unit": 30,
-            "cfd_c": [
-              29.4433,
-              30.6624,
-              31.0865
-            ],
-            "E_k": 6.71383,
-            "numerical": {
-              "values_fine_to_coarse": [
-                10.1167,
-                9.6926,
-                8.4735
-              ],
-              "spread_pct": 16.2421,
-              "observed_order": 2.06473,
-              "extrapolated": 10.6264,
-              "gci_fine_pct": 6.29891,
-              "status": "monotone",
-              "uncertainty_pct": 6.57091,
-              "uncertainty_basis": "GCI, factor 1.25, order capped at 2",
-              "U_num_k": 0.664756,
-              "u_num_k": 0.332378
-            },
-            "check": {
-              "E": 6.71383,
-              "u_num": 0.335078,
-              "u_D": 0.577359,
-              "u_val": 0.667548,
-              "k_u_val": 1.3351,
-              "tolerance": 1.5,
-              "verdict": "fail"
-            },
-            "check_alt_accuracy": {
-              "E": 6.71383,
-              "u_num": 0.335078,
-              "u_D": 1.1547,
-              "u_val": 1.20234,
-              "k_u_val": 2.40468,
-              "tolerance": 1.5,
-              "verdict": "unresolved"
-            }
-          },
-          {
-            "unit": 32,
-            "cfd_c": [
-              30.3212,
-              28.5874,
-              29.3098
-            ],
-            "E_k": 4.00718,
-            "numerical": {
-              "values_fine_to_coarse": [
-                8.33997,
-                7.61759,
-                9.35133
-              ],
-              "spread_pct": 20.7883,
-              "observed_order": 2.36259,
-              "extrapolated": 9.06307,
-              "gci_fine_pct": 10.838,
-              "status": "oscillatory",
-              "uncertainty_pct": 62.365,
-              "uncertainty_basis": "3 x spread of the three grids",
-              "U_num_k": 5.20122,
-              "u_num_k": 2.60061
-            },
-            "check": {
-              "E": 4.00718,
-              "u_num": 2.60104,
-              "u_D": 0.577352,
-              "u_val": 2.66434,
-              "k_u_val": 5.32868,
-              "tolerance": 1.5,
-              "verdict": "unresolved"
-            },
-            "check_alt_accuracy": {
-              "E": 4.00718,
-              "u_num": 2.60104,
-              "u_D": 1.1547,
-              "u_val": 2.84583,
-              "k_u_val": 5.69165,
-              "tolerance": 1.5,
-              "verdict": "unresolved"
-            }
-          },
-          {
-            "unit": 34,
-            "cfd_c": [
-              40.3328,
-              32.3631,
-              32.2248
-            ],
-            "E_k": -0.724044,
-            "numerical": {
-              "values_fine_to_coarse": [
-                11.2549,
-                11.3932,
-                19.3629
-              ],
-              "spread_pct": 72.0395,
-              "observed_order": 9.92751,
-              "extrapolated": 11.247,
-              "gci_fine_pct": 0.0884563,
-              "status": "monotone",
-              "uncertainty_pct": 1.92632,
-              "uncertainty_basis": "GCI, factor 1.25, order capped at 2",
-              "U_num_k": 0.216806,
-              "u_num_k": 0.108403
-            },
-            "check": {
-              "E": -0.724044,
-              "u_num": 0.435914,
-              "u_D": 0.577355,
-              "u_val": 0.723436,
-              "k_u_val": 1.44687,
-              "tolerance": 1.5,
-              "verdict": "fail"
-            },
-            "check_alt_accuracy": {
-              "E": -0.724044,
-              "u_num": 0.435914,
-              "u_D": 1.1547,
-              "u_val": 1.23424,
-              "k_u_val": 2.46849,
-              "tolerance": 1.5,
-              "verdict": "unresolved"
-            }
-          },
-          {
-            "unit": 36,
-            "cfd_c": [
-              39.6843,
-              37.6905,
-              40.4288
-            ],
-            "E_k": 8.95253,
-            "numerical": {
-              "values_fine_to_coarse": [
-                19.459,
-                16.7206,
-                18.7145
-              ],
-              "spread_pct": 14.0723,
-              "observed_order": 1.41648,
-              "extrapolated": 24.7784,
-              "gci_fine_pct": 34.1708,
-              "status": "oscillatory",
-              "uncertainty_pct": 42.2169,
-              "uncertainty_basis": "3 x spread of the three grids",
-              "U_num_k": 8.21498,
-              "u_num_k": 4.10749
-            },
-            "check": {
-              "E": 8.95253,
-              "u_num": 4.40402,
-              "u_D": 0.577438,
-              "u_val": 4.44172,
-              "k_u_val": 8.88344,
-              "tolerance": 1.5,
-              "verdict": "unresolved"
-            },
-            "check_alt_accuracy": {
-              "E": 8.95253,
-              "u_num": 4.40402,
-              "u_D": 1.15474,
-              "u_val": 4.5529,
-              "k_u_val": 9.10579,
-              "tolerance": 1.5,
-              "verdict": "unresolved"
-            }
-          },
-          {
-            "unit": 38,
-            "cfd_c": [
-              33.284,
-              34.5554,
-              35.1598
-            ],
-            "E_k": 1.86434,
-            "numerical": {
-              "values_fine_to_coarse": [
-                14.1899,
-                13.5856,
-                12.3141
-              ],
-              "spread_pct": 13.2192,
-              "observed_order": 1.19585,
-              "extrapolated": 15.6291,
-              "gci_fine_pct": 12.6782,
-              "status": "monotone",
-              "uncertainty_pct": 12.6782,
-              "uncertainty_basis": "GCI, factor 1.25, order capped at 2",
-              "U_num_k": 1.79902,
-              "u_num_k": 0.89951
-            },
-            "check": {
-              "E": 1.86434,
-              "u_num": 1.16035,
-              "u_D": 0.577355,
-              "u_val": 1.29606,
-              "k_u_val": 2.59211,
-              "tolerance": 1.5,
-              "verdict": "unresolved"
-            },
-            "check_alt_accuracy": {
-              "E": 1.86434,
-              "u_num": 1.16035,
-              "u_D": 1.1547,
-              "u_val": 1.637,
-              "k_u_val": 3.27399,
-              "tolerance": 1.5,
-              "verdict": "unresolved"
-            }
-          },
-          {
-            "unit": 40,
-            "cfd_c": [
-              34.4646,
-              36.2195,
-              39.0807
-            ],
-            "E_k": 11.6904,
-            "numerical": {
-              "values_fine_to_coarse": [
-                18.1109,
-                15.2496,
-                13.4947
-              ],
-              "spread_pct": 25.4882,
-              "status": "no order: no positive observed order for these spacings",
-              "uncertainty_pct": 76.4647,
-              "uncertainty_basis": "3 x spread of the three grids",
-              "U_num_k": 13.8484,
-              "u_num_k": 6.92421
-            },
-            "check": {
-              "E": 11.6904,
-              "u_num": 6.93125,
-              "u_D": 0.577351,
-              "u_val": 6.95525,
-              "k_u_val": 13.9105,
-              "tolerance": 1.5,
-              "verdict": "unresolved"
-            },
-            "check_alt_accuracy": {
-              "E": 11.6904,
-              "u_num": 6.93125,
-              "u_D": 1.1547,
-              "u_val": 7.02677,
-              "k_u_val": 14.0535,
-              "tolerance": 1.5,
-              "verdict": "unresolved"
-            }
-          },
-          {
-            "unit": 42,
-            "cfd_c": [
-              34.6894,
-              35.4179,
-              37.3763
-            ],
-            "E_k": 8.74824,
-            "numerical": {
-              "values_fine_to_coarse": [
-                16.4064,
-                14.4481,
-                13.7196
-              ],
-              "spread_pct": 16.3767,
-              "status": "no order: no positive observed order for these spacings",
-              "uncertainty_pct": 49.1302,
-              "uncertainty_basis": "3 x spread of the three grids",
-              "U_num_k": 8.06051,
-              "u_num_k": 4.03025
-            },
-            "check": {
-              "E": 8.74824,
-              "u_num": 4.0381,
-              "u_D": 0.577378,
-              "u_val": 4.07916,
-              "k_u_val": 8.15833,
-              "tolerance": 1.5,
-              "verdict": "unresolved"
-            },
-            "check_alt_accuracy": {
-              "E": 8.74824,
-              "u_num": 4.0381,
-              "u_D": 1.15471,
-              "u_val": 4.19995,
-              "k_u_val": 8.3999,
-              "tolerance": 1.5,
-              "verdict": "unresolved"
-            }
+            "status": "failed diagnostic"
           }
-        ],
-        "mean_bias": {
-          "E": 4.82313,
-          "u_num": 2.28375,
-          "u_D": 0.57735,
-          "u_val": 2.3556,
-          "k_u_val": 4.7112,
-          "tolerance": 0.5,
-          "verdict": "unresolved"
-        },
-        "mean_abs_error_k": 5.18823,
-        "max_abs_error_k": 11.6904,
-        "rms_error_k": 6.15136,
-        "within_band_before_uncertainty": 2,
-        "outside_band_beyond_uncertainty": [
-          24,
-          26,
-          30
-        ],
-        "verdict_counts": {
-          "pass": 0,
-          "fail": 3,
-          "unresolved": 9
-        },
-        "rung": "fail"
+        }
       }
     }
   },
@@ -4561,5 +3648,19 @@
       25.7059
     ],
     "return_c": 23.0425
+  },
+  "run_acceptance": {
+    "heat_balance_pct": 1.0,
+    "return_k": 0.1,
+    "max_drift_k": 1.5
+  },
+  "status": {
+    "runs": 8,
+    "failed_runs": 8,
+    "comparisons": [],
+    "comparisons_withheld": [
+      "cooler_balance",
+      "log_load"
+    ]
   }
 }

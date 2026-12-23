@@ -2,7 +2,7 @@
 
 **Answer.** The rung fails. On the fine grid (1 328 835 cells) the twelve rack-3 rear temperatures differ from the 2-hour measured means by a mean absolute 2.46 K and at most 8.13 K, against a band of 1.5 K per sensor. No sensor passes the interval rule: 4 fail and 8 are unresolved because their grid uncertainty is too large to decide. The mean bias is -2.01 K against a 0.5 K band; this test is unresolved (k u_val = 2.56 K). At 20U and 38U the error exceeds 1.5 K plus the full uncertainty. The model is too cold where the measured exhaust is hottest (34U to 42U, up to -8.13 K at 38U).
 
-The shortfall is not a porting error. With the authors' own inputs, the rebuilt medium grid and the authors' mesh, both run here, differ by at most 0.73 K at every sensor. The authors' own published CFD line, a transient mean, also misses the measurements (mean absolute 1.82 K, max 5.52 K). The cooler's own log points to a cause, which is suspected but not established. It shows the return air 4.62 K above the supply. That is about twice the rise the 2 kW Table 1 load gives at the modelled cooler flow, and the CFD return air (23.04 degC) is 2.55 K below the logged 25.59 degC.
+The shortfall is not a porting error. With the authors' own inputs, the rebuilt medium grid and the authors' mesh, both run here, differ by at most 0.73 K at every sensor. The authors' own published CFD line, a transient mean, also misses the measurements at the 11 sensors it reaches (20U to 40U: mean absolute 1.97 K, max 5.52 K; the line ends 56.9 mm below 42U). The cooler's own log points to a cause, which is suspected but not established. It shows the return air 4.62 K above the supply. That is about twice the rise the 2 kW Table 1 load gives at the modelled cooler flow, and the CFD return air (23.04 degC) is 2.55 K below the logged 25.59 degC.
 
 Rung 7 of the [thermal-enclosure validation ladder](https://github.com/vamseeachanta/llm-wiki/pull/1197) (`wikis/engineering/wiki/concepts/thermal-enclosure-cfd-validation-ladder.md`). Inputs: [case.yaml](case.yaml). Generated tables: [results.md](results.md). Full numbers: [results.json](results.json). Driver: `scripts/cfd/heat_transfer/dc07_data_centre.py`.
 
@@ -38,9 +38,10 @@ Data findings, recorded and not corrected:
 
 1. The log has 12 rack-3 rear sensors (20U to 42U in steps of 2U); the paper says 11. All 12 are used.
 2. The two temperature columns of `exhaust_temp.csv` appear swapped. The "Previous Design" column matches the door-closed (retrofitted) log within 0.91 K at every sensor (mean absolute 0.30 K). The "Retrofitted Design" column matches neither log (4.21 K max against the door-closed log). The authors' plotting script `c2.py` also plots each design's experiment from the other design's column.
-3. From the files, the authors' CFD line misses the door-closed log by 5.52 K max and 1.82 K mean absolute, not the 1.6 K and 0.47 K stated in the paper.
+3. From the files, the authors' CFD line misses the door-closed log by 5.52 K max and 1.97 K mean absolute at 20U to 40U, not the 1.6 K and 0.47 K stated in the paper. The full `data.csv` line (1 001 points) ends at 1.9000 m above z = 0.33 m (28.714 degC); the 42U sensor is at 1.9569 m, so the line gives no value there and 42U is left out of this comparison rather than extrapolated. Whether the paper's figures cover the same sensors is not established.
 4. `fvOptionsInclude` does not match Table 1. It runs rack 3 row 33 at 322 W where Table 1 has row 35 at 210 W. It also gives heat per unit volume computed on a nominal 0.0557 m3 server, so on the mesh zones (0.0446 m3) it injects 1 687.5 W, not 1 999 W.
 5. The cooler log over the same 2 hours shows a supply of 20.97 degC, a return of 25.59 degC and a cooling output of 4.04 (labelled kWh). The air flow is logged as 8.07, labelled L/s. The case uses 0.812 m3/s. At 0.812 m3/s, 1 999 W raises the air by about 2.1 K, not the 4.62 K logged.
+6. Table 1 gives rack 4 row 38 a height of 2U. The authors' zone `rack4fr38CellZone` is 53.7 mm tall (z = 2.0324 to 2.0861 m, 1.2U) with 0.0223 m3, half the 0.0446 m3 of the 2U zone of rack 4 row 34. The driver uses the zone as meshed and ignores the Table 1 height, so the 165 W and 0.014 m3/s of that server enter a one-unit zone.
 
 ## 4. Set-up
 
@@ -70,7 +71,7 @@ Vertical spacing is one rack unit (44.45 mm) divided by 1, 1.5 and 2, anchored a
 | Grid | Cells | Spacing x, y, z (mm) | Ratio to the next coarser (cells^1/3) | Fluid volume (m3) | Baffle faces | Sealed cells removed | Solver time (s) |
 |---|---:|---|---:|---:|---:|---:|---:|
 | coarse | 163 843 | 66.8, 67.1, 44.5 | | 32.642 | 10 796 | 30 | 423 |
-| medium | 551 449 | 44.3, 44.8, 29.6 | 1.499 | 32.411 | 26 332 | 212 | 1 843 |
+| medium | 551 449 | 44.3, 44.8, 29.6 | 1.499 | 32.412 | 26 332 | 212 | 1 843 |
 | fine | 1 328 835 | 33.4, 33.2, 22.2 | 1.341 | 32.703 | 55 164 | 535 | 4 501 |
 | authors (port check) | 2 522 282 | snappyHexMesh | | 32.262 | | | 4 314 (1 500 iterations) |
 
@@ -108,16 +109,16 @@ Figure 1. Temperature along the rack-3 rear line, three grids, the port check (a
 | coarse grid, Table 1 inputs | -1.91 | 2.32 | 8.35 | 4 of 12 |
 | medium grid, authors' fvOptions (1 687.5 W) | -2.71 | 2.80 | 9.17 | 4 of 12 |
 | authors' mesh, authors' fvOptions (port check) | -2.63 | 2.70 | 8.44 | 4 of 12 |
-| authors' published CFD line (OpenFOAM 8, transient mean) | -0.31 | 1.82 | 5.52 | 7 of 12 |
+| authors' published CFD line (OpenFOAM 8, transient mean) | -0.35 | 1.97 | 5.52 | 6 of 11 |
 
-Table 5. Error of each set against the measured means, before uncertainty.
+Table 5. Error of each set against the measured means, before uncertainty. The authors' line does not reach 42U and is compared at 11 sensors.
 
 **Reading the result.**
 
 - Grid. Coarse to fine moves the bias by 0.10 K and the mean absolute error by 0.14 K. Single sensors move by up to 1.15 K, except 34U, which moves by 3.09 K. The sensors sit on steep gradients at the edges of server exhaust jets, so most of them show no monotone order. Their numerical uncertainty is then taken as 3 x the grid spread, which is what makes 8 of the 12 tests unresolved.
-- Port. With the authors' inputs, the medium Cartesian grid and the authors' mesh agree within 0.73 K at every sensor (mean -0.08 K). The rebuilt geometry therefore carries the authors' model. What remains is the difference between this steady run and the authors' transient mean: 0.02 to 5.33 K, largest at 26U and 36U, where their curve has peaks the steady run does not have. Their averaging window is 450 s; this rung has not run the transient.
+- Port. With the authors' inputs, the medium Cartesian grid and the authors' mesh agree within 0.73 K at every sensor (mean -0.08 K). The rebuilt geometry therefore carries the authors' model. What remains is the difference between this steady run and the authors' transient mean: 0.02 to 5.33 K at the 11 sensors their line reaches, largest at 26U and 36U, where their curve has peaks the steady run does not have. Their averaging window is 450 s; this rung has not run the transient.
 - Inputs. Changing from the authors' file to Table 1 (+311.5 W, row 35 instead of row 33) warms 36U by 3.78 K and 38U to 42U by 1.20 to 1.30 K, and cools 34U by 2.47 K. Neither input set reaches the measured 33.30 degC at 38U or 28.63 degC at 42U.
-- Energy. Every run returns 22.7 to 23.1 degC air to the cooler against 25.59 degC logged. Together with finding 5, this suggests that more heat enters the room than Table 1 lists, or that less air passes the cooler. That would explain a model that is too cold at the top of the rack. It is not established: the cooler's flow reading and the heat from the idle equipment are not documented.
+- Energy. Every run returns 22.7 to 23.1 degC air to the cooler against 25.59 degC logged. Together with finding 5, this suggests that more heat enters the room than Table 1 lists, or that less air passes the cooler. That would explain a model that is too cold at the top of the rack. It is not established: the cooler's flow reading and the heat from the idle equipment are not documented. DC-07b ([results](../dc-07b-cooler-boundary/results.md)) set the cooler boundary from the log, but none of its eight runs closes its heat balance within 1 % (-1.11 % to -29.64 %), so they are kept as failed diagnostics and give no comparison with the measurements.
 
 **Not done.** A transient buoyantPimpleFoam run with the authors' averaging window. The previous (door-open) design, which has its own data and mesh in the same record.
 
@@ -132,6 +133,7 @@ for g in coarse medium fine; do python dc07_data_centre.py run --root DIR --grid
 python dc07_data_centre.py run --root DIR --grid medium  --variant authors_file
 python dc07_data_centre.py run --root DIR --grid authors --variant authors_file --iterations 1500
 python dc07_data_centre.py reduce --root DIR        # writes results.json, results.md and profiles.png
+python dc07_data_centre.py retable --root DIR       # stored runs, authors' line read again (no run folders needed)
 ```
 
 Raw fields and meshes stay under `DIR`; only the reduced files here are kept. Total solver time on 6 ranks of a shared 20-core aarch64 host was 3.7 h. `tests/cfd/test_dc07_data_centre.py` checks the mapping, the source terms, the interval rule and the stored record without running OpenFOAM.

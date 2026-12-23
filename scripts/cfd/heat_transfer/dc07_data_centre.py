@@ -13,6 +13,7 @@ usage: dc07_data_centre.py fetch    --root DIR
        dc07_data_centre.py mesh     --root DIR --grid coarse|medium|fine
        dc07_data_centre.py run      --root DIR --grid G [--variant table1|authors_file]
        dc07_data_centre.py reduce   --root DIR
+       dc07_data_centre.py retable  --root DIR          (stored runs, fresh reference data; no solver)
 
 The raw downloads, meshes and fields stay under ``--root``; only the reduced
 results in ``docs/domains/cfd/runs/dc-07-data-centre`` are kept in git.
@@ -43,6 +44,7 @@ PUBLISHED = "data/Plots/retrofittedDesign/exhaust_temp.csv"   # same file under 
 AUTHORS_LINE = "data/Plots/retrofittedDesign/data.csv"
 WALLS = ".*"          # every patch but the two cooler openings, which are named explicitly
 ZONE_TRIM = 0.002     # m
+AUTHORS_SET = "authors' CFD line (OpenFOAM 8)"
 LINE_N = 198          # probes along the measurement line, 10 mm apart from z0
 
 
@@ -296,15 +298,33 @@ def mark_baffles(geo: dict, origin: np.ndarray, n: list[int], h: np.ndarray) -> 
     return out
 
 
+MESH_MARK = ".dc07-mesh"     # written first into every mesh folder this script builds
+
+
+def owned_mesh(case: Path, grid: str) -> bool:
+    """True when ``case`` is a ``grid`` mesh folder written by build_mesh (its marker or its mesh.json)."""
+    for name in (MESH_MARK, "mesh.json"):
+        path = case / name
+        if path.is_file():
+            try:
+                return json.loads(path.read_text()).get("grid") == grid
+            except (ValueError, AttributeError):
+                return False
+    return False
+
+
 def build_mesh(root: Path, cfg: dict, grid: str) -> dict:
+    case = root / f"mesh-{grid}"
+    if case.is_symlink() or (case.exists() and not owned_mesh(case, grid)):
+        raise RuntimeError(f"{case} exists and is not a {grid} mesh written by this script; remove it by hand")
     geo = dict(np.load(root / "geometry.npz"))
     summary = json.loads((DOC / "authors_mesh.json").read_text())
     lo, hi = (np.array(v) for v in summary["bbox_m"])
     origin, n, h = lattice(cfg, grid, lo, hi)
-    case = root / f"mesh-{grid}"
     if case.exists():
         shutil.rmtree(case)
     (case / "system").mkdir(parents=True)
+    (case / MESH_MARK).write_text(json.dumps({"grid": grid, "writer": "dc07_data_centre.py build_mesh"}))
     top = origin + h * n
     verts = [[origin[0] if i in (0, 3, 4, 7) else top[0], origin[1] if i in (0, 1, 4, 5) else top[1],
               origin[2] if i < 4 else top[2]] for i in range(8)]
@@ -691,15 +711,32 @@ def run_record(case: Path, cfg: dict) -> dict:
                                           "sealed_cells_removed", "patches") if k in mesh}}
 
 
+def authors_at(z_rel: np.ndarray, line: np.ndarray) -> list[float | None]:
+    """The authors' CFD line (columns T, arc length) at the sensor heights; None outside its range.
+
+    np.interp repeats the end value beyond the last point, which would report the line's top
+    (z = 1.900 m) as the value at 42U (z = 1.9569 m), so heights the line does not reach are missing.
+    """
+    z, t = line[:, 1], line[:, 0]
+    if np.any(np.diff(z) < 0):
+        raise ValueError("the authors' line is not ordered by height")
+    return [float(np.interp(zi, z, t)) if z[0] <= zi <= z[-1] else None for zi in np.asarray(z_rel, float)]
+
+
+def authors_line(ref: Path, cfg: dict) -> dict:
+    line = np.genfromtxt(ref / AUTHORS_LINE, delimiter=",", skip_header=1)
+    return {"authors_cfd_c": authors_at(np.array(cfg["sensors"]["Z_m"]), line),
+            "authors_cfd_z_range_m": [float(line[0, 1]), float(line[-1, 1])],
+            "authors_cfd_line": {"z_rel_m": line[::10, 1].tolist(), "t_c": line[::10, 0].tolist()}}
+
+
 def reduce(root: Path, cfg: dict) -> dict:
     ref = root / "ref"
     meas = sensor_log(ref / SENSOR_FILE)
     pub = np.genfromtxt(ref / PUBLISHED, delimiter=",", skip_header=1)
-    line = np.genfromtxt(ref / AUTHORS_LINE, delimiter=",", skip_header=1)
     units = cfg["sensors"]["rack_unit"]
     if meas["unit"] != units or [int(u) for u in pub[:, 0]] != units:
         raise RuntimeError("sensor order differs from case.yaml")
-    z_rel = np.array(cfg["sensors"]["Z_m"])
     runs = {}
     for variant, grids in (("table1", list(cfg["grid"]["levels"])), ("authors_file", ["medium", "authors"])):
         for g in grids:
@@ -708,11 +745,33 @@ def reduce(root: Path, cfg: dict) -> dict:
                 runs[f"{variant}-{g}"] = run_record(case, cfg)
     out = {"measured": meas, "published_file": {"retrofitted_column_c": pub[:, 3].tolist(),
                                                 "previous_column_c": pub[:, 2].tolist()},
-           "authors_cfd_c": np.interp(z_rel, line[:, 1], line[:, 0]).tolist(),
-           "authors_cfd_line": {"z_rel_m": line[::10, 1].tolist(), "t_c": line[::10, 0].tolist()},
-           "cooler_log": cooler_log(ref / COOLER_LOG), "runs": runs}
-    if all(f"table1-{g}" in runs for g in cfg["grid"]["levels"]):
+           **authors_line(ref, cfg), "cooler_log": cooler_log(ref / COOLER_LOG), "runs": runs}
+    return finish(cfg, out)
+
+
+def finish(cfg: dict, out: dict) -> dict:
+    out.pop("comparison", None)
+    if all(f"table1-{g}" in out["runs"] for g in cfg["grid"]["levels"]):
         out["comparison"] = compare(cfg, out)
+    ht.write_json(DOC / "results.json", out)
+    write_tables(cfg, out)
+    plot(cfg, out)
+    return out
+
+
+def retable(root: Path, cfg: dict) -> dict:
+    """Read the authors' line again from ``root/ref`` and refresh what depends on it; no solver, no run data.
+
+    The stored runs and the grid comparison stay as reduced from the full-precision run files (results.json
+    keeps 6 significant figures, so recomputing them here would move their last digits); only the row of
+    the error summary that uses the authors' line is formed again.
+    """
+    out = json.loads((DOC / "results.json").read_text()) | authors_line(root / "ref", cfg)
+    if "comparison" in out:
+        stored, fresh = out["comparison"]["error_summary"], error_summary(out)
+        for name, row in stored.items():
+            row["sensors_compared"] = fresh[name]["sensors_compared"]
+        stored[AUTHORS_SET] = fresh[AUTHORS_SET]
     ht.write_json(DOC / "results.json", out)
     write_tables(cfg, out)
     plot(cfg, out)
@@ -761,13 +820,14 @@ def error_summary(out: dict) -> dict:
     meas = np.array(out["measured"]["mean_c"])
     sets = {"published file (retrofitted column)": out["published_file"]["retrofitted_column_c"],
             "published file (previous column)": out["published_file"]["previous_column_c"],
-            "authors' CFD line (OpenFOAM 8)": out["authors_cfd_c"]}
+            AUTHORS_SET: out["authors_cfd_c"]}
     sets |= {name: r["sensor_c"] for name, r in out["runs"].items()}
     res = {}
     for name, vals in sets.items():
-        e = np.array(vals) - meas
+        known = [i for i, v in enumerate(vals) if v is not None]       # heights a set does not reach are left out
+        e = np.array([vals[i] for i in known]) - meas[known]
         res[name] = {"bias_k": float(e.mean()), "mean_abs_k": float(np.abs(e).mean()), "max_abs_k": float(np.abs(e).max()),
-                     "within_1p5_k": int((np.abs(e) <= 1.5).sum())}
+                     "within_1p5_k": int((np.abs(e) <= 1.5).sum()), "sensors_compared": len(known)}
     return res
 
 
@@ -797,15 +857,17 @@ def write_tables(cfg: dict, out: dict) -> None:
     lines += ["| " + " | ".join(head) + " |", "|" + "---:|" * len(head)]
     for i, unit in enumerate(meas["unit"]):
         row = [str(unit), _f(meas["mean_c"][i]), _f(meas["std_c"][i]),
-               _f(out["published_file"]["retrofitted_column_c"][i], 1), _f(out["authors_cfd_c"][i])]
+               _f(out["published_file"]["retrofitted_column_c"][i], 1),
+               "n/a" if out["authors_cfd_c"][i] is None else _f(out["authors_cfd_c"][i])]
         row += [_f(runs[c]["sensor_c"][i]) for c in cols]
         lines.append("| " + " | ".join(row) + " |")
     lines += ["", "Table 2. Rack-3 rear temperatures. Measured: 2-hour mean of the door-closed NetBotz log "
               "(721 samples at 0.1 Hz). Published file: retrofitted column of exhaust_temp.csv. Authors' CFD: "
-              "their data.csv line at the same heights.", ""]
+              "their data.csv line at the same heights; n/a above its last point "
+              f"({out['authors_cfd_z_range_m'][1]:.4f} m above z = 0.33 m), where it is not extrapolated.", ""]
     if "comparison" in out:
         c = out["comparison"]
-        lines += ["| U | E fine (K) | Grid status | U_num (K) | u_val (K) | k u_val (K) | |E| + k u_val (K) | "
+        lines += ["| U | E fine (K) | Grid status | U_num (K) | u_val (K) | k u_val (K) | abs(E) + k u_val (K) | "
                   "Verdict (1 K sensor) | Verdict (2 K sensor) |", "|---:|---:|---|---:|---:|---:|---:|---|---|"]
         for r in c["rows"]:
             ch = r["check"]
@@ -823,10 +885,11 @@ def write_tables(cfg: dict, out: dict) -> None:
                   "|---|---:|---:|---:|---:|"]
         for name, e in c["error_summary"].items():
             lines.append(f"| {name} | {_f(e['bias_k'])} | {_f(e['mean_abs_k'])} | {_f(e['max_abs_k'])} | "
-                         f"{e['within_1p5_k']} of 12 |")
+                         f"{e['within_1p5_k']} of {e['sensors_compared']} |")
         port = c.get("mapping_check_medium_vs_authors_mesh")
         lines += ["", "Table 4. Every temperature set against the 2-hour measured means at the twelve sensors "
-                  "(error only; no uncertainty)." + (
+                  "(error only; no uncertainty). The authors' CFD line is compared at the 11 sensors it reaches "
+                  "(20U to 40U)." + (
                       f" Mapping check: with the authors' file inputs the medium Cartesian grid differs from the "
                       f"authors' own mesh by at most {_f(port['max_abs_k'])} K (mean {_f(port['mean_k'])} K)."
                       if port else ""), ""]
@@ -866,7 +929,7 @@ def plot(cfg: dict, out: dict) -> None:
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("command", choices=["fetch", "geometry", "mesh", "run", "reduce"])
+    ap.add_argument("command", choices=["fetch", "geometry", "mesh", "run", "reduce", "retable"])
     ap.add_argument("--root", type=Path, default=ht.DEFAULT_RUN_ROOT / "dc-07")
     ap.add_argument("--grid", choices=["coarse", "medium", "fine", "authors"])
     ap.add_argument("--variant", choices=["table1", "authors_file"], default="table1")
@@ -883,6 +946,8 @@ def main() -> None:
         print(json.dumps(build_mesh(a.root, cfg, a.grid), indent=1)[:3000])
     elif a.command == "run":
         print(json.dumps(run(a.root, cfg, a.grid, a.variant), indent=1))
+    elif a.command == "retable":
+        retable(a.root, cfg)
     else:
         reduce(a.root, cfg)
 

@@ -4,6 +4,7 @@ No solver runs here and the Zenodo data is not needed.
 """
 from __future__ import annotations
 
+import copy
 import importlib
 import json
 import sys
@@ -67,23 +68,123 @@ def test_variant_root_links_shared_inputs(tmp_path):
 RESULTS = b.DOC / "results.json"
 
 
+def _stored_runs(out: dict):
+    for v, entry in out["variants"].items():
+        for runs in [entry["runs"], *entry["other_runs"].values()]:
+            for g, r in runs.items():
+                yield v, g, r
+
+
 @pytest.mark.skipif(not RESULTS.is_file(), reason="no stored results")
 def test_stored_record_is_consistent():
     out = json.loads(RESULTS.read_text())
     dc07 = json.loads((b.dc07.DOC / "results.json").read_text())
-    for v, entry in out["variants"].items():
-        for g, r in entry["runs"].items():
-            base = dc07["runs"][f"table1-{g}"]["sensor_c"]
-            assert r["sensitivity_k"] == pytest.approx([x - y for x, y in zip(r["sensor_c"], base)])
+    logged_return = out["cooler_terms"]["supply_k"] - 273.15 + out["cooler_terms"]["rise_k"]
+    for v, g, r in _stored_runs(out):
+        base = dc07["runs"][f"table1-{g}"]["sensor_c"]
+        # results.json keeps 6 significant figures
+        assert r["sensitivity_k"] == pytest.approx([x - y for x, y in zip(r["sensor_c"], base)], abs=1e-4)
+        fresh = b.run_checks(r, out["cooler_terms"], OWN["run_acceptance"])
+        assert (r["checks"]["failed"], r["checks"]["status"]) == (fresh["failed"], fresh["status"])
+        for key in ("heat_balance_pct", "return_minus_log_k", "max_drift_k"):
+            assert r["checks"][key] == pytest.approx(fresh[key], rel=1e-5, abs=1e-6)
+        if b.accepted(r):
             # adiabatic walls: the cooler removes the heat put in (within 1 %)
             assert abs(r["cooler_heat_w"] - r["power_w"]) / r["power_w"] < 0.01
             # the energy balance puts the return air at the logged value
-            assert r["return_c"] == pytest.approx(out["cooler_terms"]["supply_k"] - 273.15
-                                                  + out["cooler_terms"]["rise_k"], abs=0.1)
-        c = entry["comparison"]
-        e = [row["E_k"] for row in c["rows"]]
-        assert c["max_abs_error_k"] == pytest.approx(max(abs(x) for x in e))
-        assert c["rung"] in ("pass", "fail", "unresolved")
+            assert r["return_c"] == pytest.approx(logged_return, abs=0.1)
+            assert max(map(abs, r["sensor_drift_k"])) <= 1.5
+    for entry in out["variants"].values():
+        if "comparison" in entry:
+            c = entry["comparison"]
+            assert all(b.accepted(r) for r in entry["runs"].values())
+            assert c["max_abs_error_k"] == pytest.approx(max(abs(row["E_k"]) for row in c["rows"]))
+            assert c["rung"] in ("pass", "fail", "unresolved")
+
+
+# Review of PR 5882, point 1: (cooler heat, return) of the stored runs, coarse to fine, as reviewed
+REVIEWED = {("cooler_balance", 4000): [(1945.58, 25.4661), (1841.4, 25.2255), (1406.49, 24.2204)],
+            ("log_load", 4000): [(4378.04, 25.5326), (4383.32, 25.5382), (4211.44, 25.359)],
+            ("cooler_balance", 8000): [(1946.15, 25.4675), (1921.86, 25.4113)]}
+
+
+@pytest.mark.skipif(not RESULTS.is_file(), reason="no stored results")
+def test_failed_runs_are_kept_and_every_comparison_that_needs_them_is_withheld():
+    out = json.loads(RESULTS.read_text())
+    runs = list(_stored_runs(out))
+    assert len(runs) == 8 and all(not b.accepted(r) for _, _, r in runs)
+    fine = out["variants"]["cooler_balance"]["runs"]["fine"]["checks"]
+    assert fine["heat_balance_pct"] == pytest.approx(-29.64, abs=0.01)        # 1406.49 W of 1999 W
+    assert fine["return_minus_log_k"] == pytest.approx(-1.368, abs=0.001)
+    assert fine["max_drift_k"] == pytest.approx(1.637, abs=0.001)
+    assert fine["failed"] == ["heat balance", "return", "drift"]
+    for v, entry in out["variants"].items():
+        assert "comparison" not in entry and "comparison_first_runs" not in entry
+        assert set(entry["comparison_withheld"]["failed_runs"]) == {
+            f"{v}-{g}, {r['iterations']} it" for g, r in entry["runs"].items()}
+    assert out["status"] == {"runs": 8, "failed_runs": 8, "comparisons": [],
+                             "comparisons_withheld": ["cooler_balance", "log_load"]}
+    md = (b.DOC / "results.md").read_text()
+    assert "Comparison withheld for cooler_balance" in md and "Comparison withheld for log_load" in md
+    assert "Verdict (1 K sensor)" not in md                         # no interval-rule table
+    error_table = next(t for t in _table_rows(md) if t[0].startswith("| Temperature set"))
+    assert len(error_table) == 3 and error_table[2].startswith("| DC-07 fine")   # the error summary keeps DC-07 only
+    assert "neither confirms nor rules out" in md
+
+
+def test_run_checks_reproduce_the_review_figures():
+    acc = OWN["run_acceptance"]
+    assert acc == {"heat_balance_pct": 1.0, "return_k": 0.1, "max_drift_k": 1.5}
+    power = {"cooler_balance": 1999.0, "log_load": TERMS["log_load_w"]}
+    for (variant, _), rows in REVIEWED.items():
+        for heat, ret in rows:
+            ch = b.run_checks({"cooler_heat_w": heat, "power_w": power[variant], "return_c": ret,
+                               "sensor_drift_k": [0.0]}, TERMS, acc)
+            assert "heat balance" in ch["failed"] and ch["status"] == "failed diagnostic"
+    # (1945.58 - 1999) / 1999 = -2.672 %; 25.4661 - 25.58884 = -0.1227 K
+    ch = b.run_checks({"cooler_heat_w": 1945.58, "power_w": 1999.0, "return_c": 25.4661,
+                       "sensor_drift_k": [0.123]}, TERMS, acc)
+    assert ch["heat_balance_pct"] == pytest.approx(-2.672, abs=1e-3)
+    assert ch["return_minus_log_k"] == pytest.approx(-0.1227, abs=1e-4)
+    ok = b.run_checks({"cooler_heat_w": 1990.0, "power_w": 1999.0, "return_c": 25.55, "sensor_drift_k": [-1.5]},
+                      TERMS, acc)
+    assert ok["failed"] == [] and b.accepted({"checks": ok})
+
+
+@pytest.mark.skipif(not RESULTS.is_file(), reason="no stored results")
+def test_one_failed_grid_withholds_the_comparison_and_balanced_runs_restore_it():
+    out = json.loads(RESULTS.read_text())
+    out = {k: out[k] for k in ("cooler_terms", "measured", "dc07_fine")} | {
+        "variants": {"log_load": copy.deepcopy(out["variants"]["log_load"])}}
+    entry = out["variants"]["log_load"]
+    logged = out["cooler_terms"]["supply_k"] - 273.15 + out["cooler_terms"]["rise_k"]
+    for r in entry["runs"].values():           # make every run balanced and settled
+        r |= {"cooler_heat_w": r["power_w"], "return_c": logged, "sensor_drift_k": [0.01] * 12}
+    b.evaluate(BASE, OWN, out)
+    assert "comparison" in entry and "comparison_withheld" not in entry
+    entry["runs"]["medium"]["cooler_heat_w"] *= 0.98      # one grid 2 % short of the load
+    b.evaluate(BASE, OWN, out)
+    assert "comparison" not in entry
+    assert list(entry["comparison_withheld"]["failed_runs"]) == ["log_load-medium, 4000 it"]
+    assert out["status"]["comparisons_withheld"] == ["log_load"]
+
+
+def _table_rows(md: str):
+    block = []
+    for ln in md.splitlines() + [""]:
+        if ln.startswith("|"):
+            block.append(ln)
+        elif block:
+            yield block
+            block = []
+
+
+@pytest.mark.parametrize("doc", [b.DOC / "results.md", b.dc07.DOC / "results.md"])
+def test_generated_tables_have_equal_cell_counts(doc):
+    # GFM tables: header, delimiter and rows need the same cell count; a bare |E| splits a cell
+    for block in _table_rows(doc.read_text()):
+        counts = {ln.replace("\\|", "").count("|") for ln in block}
+        assert len(counts) == 1, block[0]
 
 
 def test_periodic_writes_edit_only_the_case_write_controls(tmp_path):
@@ -102,3 +203,103 @@ def test_an_extension_in_progress_is_not_finished(tmp_path):
     assert not b.finished(tmp_path)
     (tmp_path / "manifest.json").write_text('{"iterations": 8000}')
     assert b.finished(tmp_path)
+
+
+# ------------------------------------------------- resume and extend (no solver) ---
+CTRL = "startFrom startTime;\nendTime {end};\nwriteInterval 1000;\npurgeWrite 2;\n"
+
+
+def _stopped_case(case: Path, end: int = 4000, setup: bool = True) -> Path:
+    """A stopped DC-07b run: checkpoint at 1000, driver probes and a user's own post-processing."""
+    for proc in ("processor0", "processor1"):
+        (case / proc / "1000").mkdir(parents=True)
+        (case / proc / "1000" / "T").write_text("field")
+    (case / "system").mkdir(parents=True)
+    (case / "system/controlDict").write_text(CTRL.format(end=end))
+    rows = "# Time T\n" + "".join(f"{i} 300\n" for i in range(10, 1210, 10))
+    for func in ("sensors", "custom"):
+        (case / "postProcessing" / func / "0").mkdir(parents=True)
+        (case / "postProcessing" / func / "0" / "T").write_text(rows)
+        (case / "postProcessing" / func / "1000").mkdir(parents=True)
+        (case / "postProcessing" / func / "1000" / "keep").write_text("1010 301\n")
+    (case / "log.buoyantSimpleFoam").write_text("ClockTime = 40 s\n")
+    if setup:
+        (case / "case_setup.json").write_text(json.dumps({"iterations": end, "mesh": {"cells": 10}}))
+    return case
+
+
+def _no_rmtree(*_a, **_k):
+    raise AssertionError("rmtree called")
+
+
+def test_resume_refuses_a_case_it_did_not_write_and_changes_nothing(tmp_path, monkeypatch):
+    case = _stopped_case(tmp_path / "table1-coarse", setup=False)
+    before = {p: p.read_text() for p in case.rglob("*") if p.is_file()}
+    monkeypatch.setattr(b.shutil, "rmtree", _no_rmtree)
+    with pytest.raises(RuntimeError, match="case_setup.json"):
+        b.resume(case)
+    assert {p: p.read_text() for p in case.rglob("*") if p.is_file()} == before
+
+
+def test_resume_refuses_a_case_whose_end_time_is_not_its_setup(tmp_path, monkeypatch):
+    case = _stopped_case(tmp_path / "table1-coarse")
+    (case / "case_setup.json").write_text(json.dumps({"iterations": 8000, "mesh": {"cells": 10}}))
+    monkeypatch.setattr(b.shutil, "rmtree", _no_rmtree)
+    with pytest.raises(RuntimeError, match="endTime"):
+        b.resume(case)
+    assert "startFrom startTime;" in (case / "system/controlDict").read_text()
+
+
+def _fake_foam(monkeypatch, seconds, captured):
+    monkeypatch.setattr(b.ht, "foam_env", lambda: {"WM_PROJECT_VERSION": "test"})
+    monkeypatch.setattr(b.ht, "sh", lambda *a, **k: 0.0)
+
+    def solve(case, *_):
+        step = seconds.pop(0)
+        if isinstance(step, Exception):
+            (case / "log.buoyantSimpleFoam").write_text("ClockTime = 20 s\n")      # stopped by the job limit
+            raise step
+        (case / "log.buoyantSimpleFoam").write_text(f"ClockTime = {step} s\n")
+        return float(step)
+
+    monkeypatch.setattr(b.ht, "solve", solve)
+    monkeypatch.setattr(b.ht, "manifest", lambda case, env, solver, ranks, split, secs, iters, cells:
+                        captured.append(secs) or {"solver_wall_s": secs, "iterations": iters})
+
+
+def test_resume_edits_only_the_driver_histories(tmp_path, monkeypatch):
+    case = _stopped_case(tmp_path / "table1-coarse")
+    custom = {p: p.read_text() for p in (case / "postProcessing/custom").rglob("*") if p.is_file()}
+    captured: list[float] = []
+    _fake_foam(monkeypatch, [50], captured)
+    b.resume(case)
+    assert {p: p.read_text() for p in (case / "postProcessing/custom").rglob("*") if p.is_file()} == custom
+    assert not (case / "postProcessing/sensors/1000").exists()       # the stopped resume's own output
+    kept = (case / "postProcessing/sensors/0/T").read_text().splitlines()
+    assert kept[-1] == "1000 300"                                    # rows after the checkpoint dropped
+    assert "startFrom latestTime;" in (case / "system/controlDict").read_text()
+    assert captured == [pytest.approx(40 + 50)]
+
+
+def test_extension_time_counts_the_first_run_once(tmp_path, monkeypatch):
+    # first run: 100 s in its manifest, including a 30 s part stopped and resumed;
+    # extension: stopped after 20 s, then resumed for a 50 s final solve: 100 + 20 + 50 = 170 s
+    src = tmp_path / "log_load" / "table1-coarse"
+    (src / "system").mkdir(parents=True)
+    (src / "system/controlDict").write_text(CTRL.format(end=4000))
+    (src / "case_setup.json").write_text(json.dumps({"iterations": 4000, "mesh": {"cells": 10}}))
+    (src / "manifest.json").write_text(json.dumps({"iterations": 4000, "solver_wall_s": 100.0}))
+    (src / "log.buoyantSimpleFoam").write_text("ClockTime = 70 s\n")
+    (src / "log.buoyantSimpleFoam.part1").write_text("ClockTime = 30 s\n")
+    captured: list[float] = []
+    _fake_foam(monkeypatch, [RuntimeError("time limit"), 50], captured)
+    with pytest.raises(RuntimeError, match="time limit"):
+        b.extend(tmp_path, "log_load", "coarse", 8000)
+    dst = tmp_path / "log_load-ext" / "table1-coarse"
+    for proc in ("processor0", "processor1"):
+        (dst / proc / "5000").mkdir(parents=True)
+        (dst / proc / "5000" / "T").write_text("field")
+    b.resume(dst)
+    assert captured == [pytest.approx(170.0)]                        # not 100 + 30 + 20 + 50 = 200
+    assert (dst / "log.buoyantSimpleFoam.first.part1").is_file()     # inherited, not one of its own parts
+    assert (src / "log.buoyantSimpleFoam.part1").is_file()           # the first run is not touched

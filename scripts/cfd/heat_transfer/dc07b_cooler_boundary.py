@@ -11,6 +11,7 @@ usage: dc07b_cooler_boundary.py run    --root DIR --variant V --grid coarse|medi
        dc07b_cooler_boundary.py extend --root DIR --variant V --grid G --iterations N
        dc07b_cooler_boundary.py resume --root DIR --variant V --grid G [--extended]   (after a stop)
        dc07b_cooler_boundary.py reduce --root DIR
+       dc07b_cooler_boundary.py retable                 (stored runs, checks and tables again; no solver)
 
 ``DIR`` is a DC-07 root that already holds ``ref`` (``dc07_data_centre.py fetch``) and ``mesh-<grid>``
 (``dc07_data_centre.py geometry`` and ``mesh``). Each variant runs in ``DIR/<variant>``, which links to
@@ -35,6 +36,9 @@ import yaml
 DOC = ht.RUNS_DOC / "dc-07b-cooler-boundary"
 VARIANTS = ("cooler_balance", "log_load")
 GRIDS = ("coarse", "medium", "fine")
+# function objects the DC-07 set-up writes; resume edits no other post-processing output
+DRIVER_FUNCTIONS = ("sensors", "inrowInletFlow", "inrowOutletFlow", "inrowInletT", "inrowOutletT")
+SOLVER_LOG = "log.buoyantSimpleFoam"
 R_UNIVERSAL = 8314.47        # J/(kmol K), as OpenFOAM's specie library
 
 
@@ -101,34 +105,82 @@ def run(root: Path, variant: str, grid: str, iterations: int | None = None) -> d
     return ht.manifest(case, env, "buoyantSimpleFoam", ranks, split, seconds, cfg["iterations"][grid], cells)
 
 
+def _clock(log: Path) -> float:
+    """Last ClockTime (s) of a solver log; 0 when the log has none."""
+    m = re.findall(r"ClockTime = ([\d.]+) s", log.read_text(errors="replace"))
+    return float(m[-1]) if m else 0.0
+
+
+def _own_parts(case: Path) -> list[Path]:
+    """Stopped parts of this case's own solve (an extension's inherited logs are named differently)."""
+    return sorted(case.glob(f"{SOLVER_LOG}.part*"), key=lambda p: int(re.sub(r"\D", "", p.name.split("part")[-1]) or 0))
+
+
+def resume_plan(case: Path) -> dict:
+    """Check that ``case`` is a stopped run of this driver with a usable checkpoint; changes nothing.
+
+    Returns the restart iteration, the end iteration, the set-up record and the driver outputs to trim.
+    """
+    setup_path = case / "case_setup.json"
+    if not setup_path.is_file():
+        raise RuntimeError(f"{case} has no case_setup.json: not a run written by this driver")
+    setup_rec = json.loads(setup_path.read_text())
+    if "mesh" not in setup_rec or "iterations" not in setup_rec:
+        raise RuntimeError(f"{setup_path} is not a DC-07 set-up record")
+    procs = sorted(p for p in case.glob("processor*") if p.is_dir() and re.fullmatch(r"processor\d+", p.name))
+    if not procs:
+        raise RuntimeError(f"{case} has no decomposed checkpoint")
+    stamps = [{p.name for p in proc.iterdir() if re.fullmatch(r"\d+(\.\d+)?", p.name) and float(p.name) > 0}
+              for proc in procs]
+    common = set.intersection(*stamps)
+    if not common:
+        raise RuntimeError(f"{case}: no time written by every processor")
+    start_name = max(common, key=float)
+    start = float(start_name)
+    for proc in procs:
+        if not any((proc / start_name).iterdir()):
+            raise RuntimeError(f"{proc / start_name} is empty")
+    text = (case / "system/controlDict").read_text()
+    end = int(re.search(r"\bendTime\s+(\d+);", text).group(1))
+    if end != setup_rec["iterations"]:
+        raise RuntimeError(f"{case}: endTime {end} differs from the set-up's {setup_rec['iterations']} iterations")
+    if start >= end:
+        raise RuntimeError(f"{case.name} already at {start}")
+    if not (case / SOLVER_LOG).is_file():
+        raise RuntimeError(f"{case} has no {SOLVER_LOG} from the stopped solve")
+    trim, drop = [], []
+    for func in DRIVER_FUNCTIONS:
+        for folder in sorted((case / "postProcessing" / func).glob("*")):
+            if not (folder.is_dir() and re.fullmatch(r"\d+(\.\d+)?", folder.name)):
+                continue
+            if float(folder.name) >= start:      # written by a stopped resume of this same start
+                drop.append(folder)
+            else:
+                trim += [f for f in folder.iterdir() if f.is_file()]
+    return {"start": start, "end": end, "setup": setup_rec, "trim": trim, "drop": drop}
+
+
 def resume(case: Path) -> dict:
     """Continue a stopped run in place from its last decomposed write to the end time in its controlDict.
 
-    Probe and patch rows written after that write are dropped, so the history has no repeated iterations.
-    The wall time adds the last ClockTime of each stopped part. Only ``--root`` scratch files are removed.
+    Ownership and the checkpoint are checked before anything is changed. Only the driver's own probe and
+    cooler histories (DRIVER_FUNCTIONS) are edited: their rows after the restart are dropped, so the history
+    has no repeated iterations. The wall time adds the last ClockTime of each stopped part of this case's
+    own solve; for an extension, the time of the run it was copied from enters once, through its manifest.
     """
-    times = [float(p.name) for p in (case / "processor0").iterdir() if re.fullmatch(r"\d+(\.\d+)?", p.name)]
-    start = max(times)
+    plan = resume_plan(case)
+    start, end, setup_rec = plan["start"], plan["end"], plan["setup"]
     ctrl = case / "system/controlDict"
-    text = ctrl.read_text()
-    end = int(re.search(r"\bendTime\s+(\d+);", text).group(1))
-    if start >= end:
-        raise RuntimeError(f"{case.name} already at {start}")
-    ctrl.write_text(re.sub(r"\bstartFrom\s+\w+;", "startFrom latestTime;", text))
-    for folder in (case / "postProcessing").glob("*/*"):
-        if float(folder.name) >= start:          # written by a stopped resume of this same start
-            shutil.rmtree(folder)
-            continue
-        for dat in folder.iterdir():
-            lines = dat.read_text().splitlines(keepends=True)
-            dat.write_text("".join(ln for ln in lines if ln.startswith("#") or not ln.strip()
-                                   or float(ln.split()[0]) <= start))
-    log = case / "log.buoyantSimpleFoam"
-    parts = sorted(case.glob("log.buoyantSimpleFoam.part*"))
-    log.rename(case / f"log.buoyantSimpleFoam.part{len(parts) + 1}")
-    before = sum(float(m[-1]) for p in case.glob("log.buoyantSimpleFoam.part*")
-                 if (m := re.findall(r"ClockTime = ([\d.]+) s", p.read_text(errors="replace"))))
-    setup_rec = json.loads((case / "case_setup.json").read_text())
+    ctrl.write_text(re.sub(r"\bstartFrom\s+\w+;", "startFrom latestTime;", ctrl.read_text()))
+    for folder in plan["drop"]:
+        shutil.rmtree(folder)
+    for dat in plan["trim"]:
+        lines = dat.read_text().splitlines(keepends=True)
+        dat.write_text("".join(ln for ln in lines if ln.startswith("#") or not ln.strip()
+                               or float(ln.split()[0]) <= start))
+    parts = _own_parts(case)
+    (case / SOLVER_LOG).rename(case / f"{SOLVER_LOG}.part{len(parts) + 1}")
+    before = sum(_clock(p) for p in _own_parts(case))
     prior = json.loads((case / "manifest.json").read_text())["solver_wall_s"] if "extended_from" in setup_rec else 0.0
     env = ht.foam_env()
     split = dc07.load()["decomposition"]
@@ -161,7 +213,10 @@ def extend(root: Path, variant: str, grid: str, end: int) -> dict:
     ht.fresh(dst)
     dst.rmdir()
     shutil.copytree(src, dst, ignore=shutil.ignore_patterns("processor*"))
-    (dst / "log.buoyantSimpleFoam").rename(dst / "log.buoyantSimpleFoam.first")
+    # the first run's logs: its time is in its manifest, so resume must not count its parts again
+    (dst / SOLVER_LOG).rename(dst / f"{SOLVER_LOG}.first")
+    for part in _own_parts(dst):
+        part.rename(dst / part.name.replace(f"{SOLVER_LOG}.part", f"{SOLVER_LOG}.first.part"))
     ctrl = dst / "system/controlDict"
     text = ctrl.read_text()
     text = re.sub(r"\bstartFrom\s+\w+;", "startFrom latestTime;", text)
@@ -225,14 +280,64 @@ def assess(base: dict, band: dict, meas: dict, runs: dict[str, dict], supply_c: 
                     ("fail" if "fail" in verdicts or bias["verdict"] == "fail" else "unresolved")}
 
 
+def run_checks(run: dict, terms: dict, acc: dict) -> dict:
+    """The three run checks of case.yaml ``run_acceptance``; ``failed`` names the ones a run misses."""
+    balance = 100 * (run["cooler_heat_w"] / run["power_w"] - 1)
+    ret = run["return_c"] - (terms["supply_k"] - 273.15 + terms["rise_k"])
+    drift = max(abs(x) for x in run["sensor_drift_k"])
+    failed = [name for name, bad in (("heat balance", abs(balance) > acc["heat_balance_pct"]),
+                                     ("return", abs(ret) > acc["return_k"]),
+                                     ("drift", drift > acc["max_drift_k"])) if bad]
+    return {"heat_balance_pct": balance, "return_minus_log_k": ret, "max_drift_k": drift, "failed": failed,
+            "status": "failed diagnostic" if failed else "accepted"}
+
+
+def accepted(run: dict) -> bool:
+    return not run["checks"]["failed"]
+
+
+def evaluate(base: dict, own: dict, out: dict) -> dict:
+    """Check every run, then form each three-grid comparison only from runs that pass every check.
+
+    A comparison that needs a failed run is withheld and the failing runs are recorded in its place.
+    """
+    band, acc, terms, meas = own["band"], own["run_acceptance"], out["cooler_terms"], out["measured"]
+    grids = list(base["grid"]["levels"])
+    out["band"], out["run_acceptance"] = band, acc
+    for variant, entry in out["variants"].items():
+        for key in ("comparison", "comparison_first_runs", "comparison_withheld", "comparison_first_runs_withheld"):
+            entry.pop(key, None)
+        for runs in [entry["runs"], *entry["other_runs"].values()]:
+            for r in runs.values():
+                r["checks"] = run_checks(r, terms, acc)
+        sets = [("comparison", entry["runs"])]
+        if entry["iterations"] == "extended":
+            sets.append(("comparison_first_runs", entry["other_runs"].get(variant, {})))
+        for key, runs in sets:
+            if len(runs) != len(grids):
+                continue
+            bad = {f"{variant}-{g}, {runs[g]['iterations']} it": runs[g]["checks"] for g in grids
+                   if not accepted(runs[g])}
+            if bad:
+                entry[key + "_withheld"] = {"reason": "a run fails the run checks (case.yaml run_acceptance)",
+                                            "failed_runs": bad}
+            else:
+                entry[key] = assess(base, band, meas, runs, entry["cooler"]["supply_k"] - 273.15)
+    every = [r for e in out["variants"].values() for runs in [e["runs"], *e["other_runs"].values()]
+             for r in runs.values()]
+    out["status"] = {"runs": len(every), "failed_runs": sum(not accepted(r) for r in every),
+                     "comparisons": [v for v, e in out["variants"].items() if "comparison" in e],
+                     "comparisons_withheld": [v for v, e in out["variants"].items() if "comparison_withheld" in e]}
+    return out
+
+
 def reduce(root: Path) -> dict:
     base, own = load()
-    band = own["band"]
     meas = dc07.sensor_log(root / "ref" / dc07.SENSOR_FILE)
     terms = terms_for(root, base)
     dc07_res = json.loads((dc07.DOC / "results.json").read_text())
     baseline = {g: dc07_res["runs"][f"table1-{g}"] for g in base["grid"]["levels"]}
-    out: dict = {"cooler_terms": terms, "measured": meas, "band": band, "variants": {}}
+    out: dict = {"cooler_terms": terms, "measured": meas, "variants": {}}
     grids = list(base["grid"]["levels"])
     for variant in VARIANTS:
         cfg = variant_cfg(base, variant, terms)
@@ -250,30 +355,57 @@ def reduce(root: Path) -> dict:
                 sets[folder] = runs
         # the extended runs replace the first ones only when every grid has been extended
         main = f"{variant}-ext" if len(sets.get(f"{variant}-ext", {})) == len(grids) else variant
-        entry: dict = {"cooler": cfg["cooler"], "power_w": sum(r[3] for r in cfg["table1"]),
-                       "runs": sets.get(main, {}), "iterations": "extended" if main != variant else "as DC-07",
-                       "other_runs": {k: v for k, v in sets.items() if k != main}}
-        if len(entry["runs"]) == len(grids):
-            entry["comparison"] = assess(base, band, meas, entry["runs"], cfg["cooler"]["supply_k"] - 273.15)
-        first = sets.get(variant, {})
-        if main != variant and len(first) == len(grids):
-            entry["comparison_first_runs"] = assess(base, band, meas, first, cfg["cooler"]["supply_k"] - 273.15)
-        out["variants"][variant] = entry
+        out["variants"][variant] = {"cooler": cfg["cooler"], "power_w": sum(r[3] for r in cfg["table1"]),
+                                    "runs": sets.get(main, {}),
+                                    "iterations": "extended" if main != variant else "as DC-07",
+                                    "other_runs": {k: v for k, v in sets.items() if k != main}}
     out["dc07_fine"] = {"sensor_c": baseline["fine"]["sensor_c"],
                         "line_c": baseline["fine"]["line_c"], "return_c": baseline["fine"]["return_c"]}
+    return finish(base, own, out)
+
+
+def finish(base: dict, own: dict, out: dict) -> dict:
+    evaluate(base, own, out)
     ht.write_json(DOC / "results.json", out)
     write_tables(base, out)
     plot(base, out)
     return out
 
 
+def retable() -> dict:
+    """Check the stored runs again and rewrite results.json, results.md and profiles.png (no solver)."""
+    base, own = load()
+    return finish(base, own, json.loads((DOC / "results.json").read_text()))
+
+
 def _f(x: float, n: int = 2) -> str:
     return f"{x:.{n}f}"
+
+
+def _all_runs(entry: dict) -> list[tuple[str, dict]]:
+    every = list(entry["runs"].items()) + [(g, r) for runs in entry["other_runs"].values() for g, r in runs.items()]
+    return sorted(every, key=lambda x: (x[1]["iterations"], GRIDS.index(x[0])))
+
+
+def status_text(out: dict) -> str:
+    st, acc = out["status"], out["run_acceptance"]
+    rule = (f"heat balance within {acc['heat_balance_pct']} %, return air within {acc['return_k']} K of the "
+            f"logged value and probe drift at most {acc['max_drift_k']} K")
+    if not st["failed_runs"]:
+        return f"**Status.** All {st['runs']} runs pass the run checks ({rule})."
+    withheld = " and ".join(st["comparisons_withheld"]) or "no variant"
+    return (f"**Status.** {st['failed_runs']} of {st['runs']} runs fail the run checks ({rule}; Table 2). "
+            "They are kept as failed diagnostics. Every comparison with the measurements that needs one of them "
+            f"is withheld: the interval-rule assessment of {withheld}, the failed runs' rows of the error summary "
+            "and their lines in profiles.png. Tables 3 and 4 show the failed runs as diagnostics only. "
+            + ("DC-07b therefore neither confirms nor rules out the cooler boundary as the cause of the rung-7 miss."
+               if not st["comparisons"] else f"Comparisons formed: {', '.join(st['comparisons'])}."))
 
 
 def write_tables(base: dict, out: dict) -> None:
     t, meas = out["cooler_terms"], out["measured"]
     lines = ["# DC-07b results (generated by `dc07b_cooler_boundary.py reduce`; do not edit)", "",
+             status_text(out), "",
              "| Quantity | Value |", "|---|---:|",
              f"| Logged supply, 2 h mean (degC) | {_f(t['supply_k'] - 273.15, 3)} |",
              f"| Logged return minus supply (K) | {_f(t['rise_k'], 3)} |",
@@ -284,37 +416,54 @@ def write_tables(base: dict, out: dict) -> None:
              f"| Logged CoolOutput, 2 h mean (labelled kWh) | {_f(t['logged_cool_output'], 2)} |", "",
              "Table 1. Cooler terms from the log (data.tar.xz, inrow_cooler_sensor_door_closed.txt).", ""]
     lines += ["| Run | Cells | Power (W) | Cooler flow (m3/s) | Cooler heat (W) | Balance (%) | Return (degC) | "
-              "Max probe drift (K) | Solver wall time (s) |", "|---|---:|---:|---:|---:|---:|---:|---:|---:|"]
+              "Return minus log (K) | Max probe drift (K) | Solver wall time (s) | Status |",
+              "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|"]
     for v, entry in out["variants"].items():
-        every = [(g, r) for g, r in entry["runs"].items()]
-        every += [(g, r) for runs in entry["other_runs"].values() for g, r in runs.items()]
-        for g, r in sorted(every, key=lambda x: (x[1]["iterations"], GRIDS.index(x[0]))):
-            bal = 100 * (r["cooler_heat_w"] - r["power_w"]) / r["power_w"]
-            lines.append(f"| {v}-{g}, {r['iterations']} it | {r['cells']} | {_f(r['power_w'], 1)} | {_f(entry['cooler']['flow_m3_s'], 4)} | "
-                         f"{_f(r['cooler_heat_w'], 1)} | {_f(bal)} | {_f(r['return_c'])} | "
-                         f"{_f(max(abs(x) for x in r['sensor_drift_k']), 3)} | "
-                         f"{_f(r['manifest']['solver_wall_s'], 0)} |")
-    lines += ["", "Table 2. Runs (it: iterations; drift is the change between the last two 1 000-iteration "
-              "windows; wall time includes the first 4 000 iterations of an extended run).", ""]
+        for g, r in _all_runs(entry):
+            ch = r["checks"]
+            status = "accepted" if not ch["failed"] else "failed: " + ", ".join(ch["failed"])
+            lines.append(f"| {v}-{g}, {r['iterations']} it | {r['cells']} | {_f(r['power_w'], 1)} | "
+                         f"{_f(entry['cooler']['flow_m3_s'], 4)} | {_f(r['cooler_heat_w'], 1)} | "
+                         f"{_f(ch['heat_balance_pct'])} | {_f(r['return_c'])} | {_f(ch['return_minus_log_k'], 3)} | "
+                         f"{_f(ch['max_drift_k'], 3)} | {_f(r['manifest']['solver_wall_s'], 0)} | {status} |")
+    acc = out["run_acceptance"]
+    lines += ["", "Table 2. Runs and run checks (it: iterations; balance: cooler heat against server heat, walls "
+              f"adiabatic, limit {acc['heat_balance_pct']} %; return against the logged "
+              f"{_f(t['supply_k'] - 273.15 + t['rise_k'], 3)} degC, limit {acc['return_k']} K; drift: the change "
+              f"between the last two 1 000-iteration windows, limit {acc['max_drift_k']} K; wall time includes the "
+              "first 4 000 iterations of an extended run).", ""]
     cols = [(v, g) for v, e in out["variants"].items() for g in e["runs"]]
-    head = ["U", "Measured (degC)", "DC-07 fine (degC)"] + [f"{v}-{g}" for v, g in cols]
+
+    def label(v: str, g: str) -> str:
+        return f"{v}-{g}" + ("" if accepted(out["variants"][v]["runs"][g]) else " (failed)")
+
+    head = ["U", "DC-07 fine (degC)"] + [label(v, g) for v, g in cols]
     lines += ["| " + " | ".join(head) + " |", "|" + "---:|" * len(head)]
     for i, u in enumerate(meas["unit"]):
-        row = [str(u), _f(meas["mean_c"][i]), _f(out["dc07_fine"]["sensor_c"][i])]
+        row = [str(u), _f(out["dc07_fine"]["sensor_c"][i])]
         row += [_f(out["variants"][v]["runs"][g]["sensor_c"][i]) for v, g in cols]
         lines.append("| " + " | ".join(row) + " |")
-    lines += ["", "Table 3. Rack-3 rear temperatures (mean of the last 1 000 iterations).", ""]
-    head = ["U"] + [f"{v}-{g}" for v, g in cols]
+    lines += ["", "Table 3. Rack-3 rear temperatures (mean of the last 1 000 iterations). A run marked failed is a "
+              "diagnostic and is not compared with the measurements.", ""]
+    head = ["U"] + [label(v, g) for v, g in cols]
     lines += ["| " + " | ".join(head) + " |", "|" + "---:|" * len(head)]
     for i, u in enumerate(meas["unit"]):
         lines.append("| " + " | ".join([str(u)] + [_f(out["variants"][v]["runs"][g]["sensitivity_k"][i])
                                                     for v, g in cols]) + " |")
-    lines += ["", "Table 4. Sensitivity: variant minus DC-07 (Table 1 inputs) on the same grid (K).", ""]
+    lines += ["", "Table 4. Sensitivity: variant minus DC-07 (Table 1 inputs) on the same grid (K). Columns marked "
+              "failed are diagnostics, not a measured sensitivity.", ""]
+    n_table = 5
     for v, entry in out["variants"].items():
+        held = entry.get("comparison_withheld")
+        if held:
+            lines += [f"Comparison withheld for {v}: "
+                      + "; ".join(f"{name} fails {', '.join(ch['failed'])}" for name, ch in held["failed_runs"].items())
+                      + ".", ""]
+            continue
         c = entry.get("comparison")
         if not c:
             continue
-        lines += ["| U | E fine (K) | Grid status | U_num (K) | k u_val (K) | |E| + k u_val (K) | "
+        lines += ["| U | E fine (K) | Grid status | U_num (K) | k u_val (K) | abs(E) + k u_val (K) | "
                   "Verdict (1 K sensor) | Verdict (2 K sensor) |", "|---:|---:|---|---:|---:|---:|---|---|"]
         for r in c["rows"]:
             ch = r["check"]
@@ -323,7 +472,7 @@ def write_tables(base: dict, out: dict) -> None:
                          f"{ch['verdict']} | {r['check_alt_accuracy']['verdict']} |")
         b = c["mean_bias"]
         vc = c["verdict_counts"]
-        lines += ["", f"Table {5 if v == VARIANTS[0] else 6}. {v}: fine-grid error against the 1.5 K band, "
+        lines += ["", f"Table {n_table}. {v}: fine-grid error against the 1.5 K band, "
                   f"k = {out['band']['coverage_k']}. Mean bias {_f(b['E'])} K against 0.5 K: k u_val = "
                   f"{_f(b['k_u_val'])} K, {b['verdict']}. Mean |E| {_f(c['mean_abs_error_k'])} K, max |E| "
                   f"{_f(c['max_abs_error_k'])} K, {c['within_band_before_uncertainty']} of 12 within 1.5 K before "
@@ -331,19 +480,25 @@ def write_tables(base: dict, out: dict) -> None:
                   f"|E| beyond 1.5 K + k u_val: "
                   f"{', '.join(f'{u}U' for u in c['outside_band_beyond_uncertainty']) or 'none'}. Rung: {c['rung']}.",
                   ""]
+        n_table += 1
     meas_c = np.array(meas["mean_c"])
     sets = [("DC-07 fine (Table 1 heat, 0.812 m3/s)", out["dc07_fine"]["sensor_c"])]
+    left_out = []
     for v, entry in out["variants"].items():
-        sets += [(f"{v}-{g}, {r['iterations']} it", r["sensor_c"]) for g, r in entry["runs"].items()]
-        sets += [(f"{v}-{g}, {r['iterations']} it", r["sensor_c"]) for runs in entry["other_runs"].values()
-                 for g, r in runs.items()]
+        for g, r in _all_runs(entry):
+            name = f"{v}-{g}, {r['iterations']} it"
+            if accepted(r):
+                sets.append((name, r["sensor_c"]))
+            else:
+                left_out.append(name)
     lines += ["| Temperature set | Bias (K) | Mean abs error (K) | Max abs error (K) | Sensors within 1.5 K |",
               "|---|---:|---:|---:|---:|"]
     for name, vals in sets:
         e = np.array(vals) - meas_c
         lines.append(f"| {name} | {_f(e.mean())} | {_f(np.abs(e).mean())} | {_f(np.abs(e).max())} | "
                      f"{int((np.abs(e) <= out['band']['per_sensor_k']).sum())} of 12 |")
-    lines += ["", "Table 7. Every temperature set against the 2-hour measured means (error only; no uncertainty).", ""]
+    lines += ["", f"Table {n_table}. Temperature sets against the 2-hour measured means (error only; no uncertainty)."
+              + (f" Withheld, failed run checks: {'; '.join(left_out)}." if left_out else ""), ""]
     (DOC / "results.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
@@ -360,9 +515,12 @@ def plot(base: dict, out: dict) -> None:
     ax.errorbar(out["measured"]["mean_c"], zs, xerr=out["band"]["per_sensor_k"], fmt="ks", ms=4,
                 label="measured, 2 h mean (bar: 1.5 K band)")
     lines = [("DC-07 fine (Table 1, 0.812 m3/s)", out["dc07_fine"]["line_c"])]
-    lines += [(f"{v} fine", e["runs"]["fine"]["line_c"]) for v, e in out["variants"].items() if "fine" in e["runs"]]
+    lines += [(f"{v} fine", e["runs"]["fine"]["line_c"]) for v, e in out["variants"].items()
+              if "fine" in e["runs"] and accepted(e["runs"]["fine"])]     # failed runs are not compared
     for (name, vals), colour in zip(lines, ht.SERIES):
         ax.plot([np.nan if x is None else x for x in vals], zl, color=colour, lw=1.2, label=name)
+    if out["status"]["failed_runs"]:
+        ax.set_title("DC-07b runs that fail the run checks are not shown", fontsize=8)
     ax.set_xlabel("Temperature (degC)")
     ax.set_ylabel("z (m), line x = -10.81 m, y = 9.80 m")
     ax.set_ylim(0.9, 2.35)
@@ -376,7 +534,7 @@ def plot(base: dict, out: dict) -> None:
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("command", choices=["run", "extend", "resume", "reduce"])
+    ap.add_argument("command", choices=["run", "extend", "resume", "reduce", "retable"])
     ap.add_argument("--root", type=Path, default=ht.DEFAULT_RUN_ROOT / "dc-07")
     ap.add_argument("--variant", choices=VARIANTS)
     ap.add_argument("--grid", choices=["coarse", "medium", "fine"])
@@ -390,6 +548,8 @@ def main() -> None:
         print(json.dumps(resume(a.root / folder / f"table1-{a.grid}"), indent=1))
     elif a.command == "extend":
         print(json.dumps(extend(a.root, a.variant, a.grid, a.iterations), indent=1))
+    elif a.command == "retable":
+        retable()
     else:
         reduce(a.root)
 

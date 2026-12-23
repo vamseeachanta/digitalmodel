@@ -88,7 +88,7 @@
     30.6066,
     29.2962,
     28.6898,
-    28.714
+    null
   ],
   "authors_cfd_line": {
     "z_rel_m": [
@@ -2752,49 +2752,57 @@
         "bias_k": 1.01026,
         "mean_abs_k": 1.2316,
         "max_abs_k": 4.20971,
-        "within_1p5_k": 8
+        "within_1p5_k": 8,
+        "sensors_compared": 12
       },
       "published file (previous column)": {
         "bias_k": -0.12307,
         "mean_abs_k": 0.295307,
         "max_abs_k": 0.909709,
-        "within_1p5_k": 12
+        "within_1p5_k": 12,
+        "sensors_compared": 12
       },
       "authors' CFD line (OpenFOAM 8)": {
-        "bias_k": -0.314504,
-        "mean_abs_k": 1.81669,
-        "max_abs_k": 5.52121,
-        "within_1p5_k": 7
+        "bias_k": -0.35091,
+        "mean_abs_k": 1.97402,
+        "max_abs_k": 5.52119,
+        "within_1p5_k": 6,
+        "sensors_compared": 11
       },
       "table1-coarse": {
         "bias_k": -1.90528,
         "mean_abs_k": 2.31794,
         "max_abs_k": 8.35086,
-        "within_1p5_k": 4
+        "within_1p5_k": 4,
+        "sensors_compared": 12
       },
       "table1-medium": {
         "bias_k": -1.94831,
         "mean_abs_k": 2.4016,
         "max_abs_k": 7.97182,
-        "within_1p5_k": 6
+        "within_1p5_k": 6,
+        "sensors_compared": 12
       },
       "table1-fine": {
         "bias_k": -2.01498,
         "mean_abs_k": 2.45883,
         "max_abs_k": 8.13158,
-        "within_1p5_k": 7
+        "within_1p5_k": 7,
+        "sensors_compared": 12
       },
       "authors_file-medium": {
         "bias_k": -2.71074,
         "mean_abs_k": 2.80312,
         "max_abs_k": 9.16948,
-        "within_1p5_k": 4
+        "within_1p5_k": 4,
+        "sensors_compared": 12
       },
       "authors_file-authors": {
         "bias_k": -2.62834,
         "mean_abs_k": 2.70248,
         "max_abs_k": 8.44039,
-        "within_1p5_k": 4
+        "within_1p5_k": 4,
+        "sensors_compared": 12
       }
     },
     "mapping_check_medium_vs_authors_mesh": {
@@ -2833,5 +2841,9 @@
       "unresolved": 8
     },
     "rung": "fail"
-  }
+  },
+  "authors_cfd_z_range_m": [
+    0.0,
+    1.9
+  ]
 }
