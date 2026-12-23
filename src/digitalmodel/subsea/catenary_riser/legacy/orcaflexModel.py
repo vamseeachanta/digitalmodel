@@ -8,6 +8,8 @@ import math
 from collections import OrderedDict
 
 import yaml
+
+from digitalmodel.common.yaml_dump import NoAliasDumper
 from digitalmodel.common.units import KPA_PER_PSI
 
 
@@ -1218,7 +1220,7 @@ def WriteOrcaflexModel(Files, cfg):
                 with open(file, "r") as infile:
                     f.write(infile.read())
             else:
-                f.write(file.decode("utf-8") if isinstance(file, bytes) else yaml.dump(dict(file), sort_keys=False))
+                f.write(file.decode("utf-8") if isinstance(file, bytes) else yaml.dump(dict(file), Dumper=NoAliasDumper, sort_keys=False))
     print('Successfully write file: "{0}"'.format(cfg["Analysis"]["fe_filename"]))
 
 

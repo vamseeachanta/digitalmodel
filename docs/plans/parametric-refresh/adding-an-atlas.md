@@ -37,6 +37,8 @@ hindcast), `riser_fatigue` (#991, annual damage). All follow this exactly.
    `SOURCE_FILES[<basename>]` (the response-relevant source module(s)) and, if a
    code/standard governs the formula, `STANDARDS[<basename>]`. These feed
    `content_fingerprint`, so the atlas reads stale when its basis moves.
+   Python sources count by code only: a docstring, comment or formatting edit
+   does not make the atlas stale (scheme `ast-v2`, `parametric/fingerprint.py`).
 3. **Registry** — Add a `parametric:` block to `docs/registry/workflows/<id>.yaml`
    with `physics`, `response` (a name), `tolerance`
    (`{metric: max_rel_error, threshold: 0.10}`), `axes` (each `{name, scale,

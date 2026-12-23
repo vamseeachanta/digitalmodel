@@ -36,6 +36,8 @@ import ast
 from collections import defaultdict
 from concurrent.futures import ProcessPoolExecutor
 import difflib
+import hashlib
+import json
 import os
 from pathlib import Path
 import re
@@ -120,9 +122,62 @@ def _parse_task(task: tuple[Path, str | None, bool]) -> tuple[set[str], set[str]
     return _imported_names(*task)
 
 
+# Optional content-addressed store of parse results (PARSE_CACHE_ENV names a JSON file).
+# A result depends only on the file bytes, the anchor package and load_only, so the key
+# is exactly those three: an edited file gets a new key and is parsed again. The PR CI
+# image (scripts/ci/ci_image.sh) carries a store built on main; a PR then parses only
+# the files it changed. The store is written only when PARSE_CACHE_WRITE_ENV is set.
+PARSE_CACHE_ENV = "FAST_GATE_PARSE_CACHE"
+PARSE_CACHE_WRITE_ENV = "FAST_GATE_PARSE_CACHE_WRITE"
+PARSE_CACHE_VERSION = 1
+
+
+def _content_key(path: Path, package: str | None, load_only: bool) -> str | None:
+    try:
+        digest = hashlib.blake2b(path.read_bytes(), digest_size=20).hexdigest()
+    except OSError:
+        return None
+    return f"{digest}|{package or ''}|{int(load_only)}"
+
+
+def _read_parse_cache(store: Path) -> dict[str, list[list[str]]]:
+    try:
+        data = json.loads(store.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    if not isinstance(data, dict) or data.get("version") != PARSE_CACHE_VERSION:
+        return {}
+    entries = data.get("entries")
+    return entries if isinstance(entries, dict) else {}
+
+
 def prefetch(tasks: list[tuple[Path, str | None, bool]]) -> None:
     """Parse many files at once over the available cores; results go to _PARSED."""
     tasks = [task for task in dict.fromkeys(tasks) if task not in _PARSED]
+    store = Path(os.environ[PARSE_CACHE_ENV]) if os.environ.get(PARSE_CACHE_ENV) else None
+    keys: dict[tuple[Path, str | None, bool], str | None] = {}
+    if store is not None:
+        cached = _read_parse_cache(store)
+        keys = {task: _content_key(*task) for task in tasks}
+        missing = []
+        for task in tasks:
+            entry = cached.get(keys[task]) if keys[task] else None
+            if entry is None:
+                missing.append(task)
+            else:
+                _PARSED[task] = (set(entry[0]), set(entry[1]))
+        tasks = missing
+    _parse_all(tasks)
+    if store is not None and tasks and os.environ.get(PARSE_CACHE_WRITE_ENV):
+        for task in tasks:
+            if keys.get(task):
+                names, strings = imported_names(*task)
+                cached[keys[task]] = [sorted(names), sorted(strings)]
+        store.parent.mkdir(parents=True, exist_ok=True)
+        store.write_text(json.dumps({"version": PARSE_CACHE_VERSION, "entries": cached}), encoding="utf-8")
+
+
+def _parse_all(tasks: list[tuple[Path, str | None, bool]]) -> None:
     workers = min(len(tasks) // 200 + 1, os.cpu_count() or 1)
     if workers > 1:
         try:

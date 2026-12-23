@@ -15,7 +15,7 @@ separately; rules that depend on it are marked as not yet in force.
 | R1 | Tests run on a code push to the pull request, for the modules that push touches. | `Quality Gates by Domain`, `detect_touched_domains.py --diff-from merge-base` | In force with the merge-base detection change |
 | R2 | A title, description or label edit, a review and a comment start no run of a gate workflow. The last result at that head stands. A change of base branch runs the gates. | No gate workflow listens for `edited`; `PR base change` (`pr-base-change.yml`) calls `quality-gates.yml` for a base change; `tests/workflows/test_ci_triggers.py` | In force (19 Dec 2026) |
 | R3 | A newer push cancels the older run of the same pull request. | Per-pull-request `concurrency` group with `cancel-in-progress` | Already in force |
-| R4 | A draft pull request gets no gate run until it is marked ready, except the one job named in the note below. | Draft condition on the first job of each gate workflow | In force for the jobs listed in the note |
+| R4 | A draft pull request runs the same pull-request checks as a ready one. Marking it ready runs them once more on the same head. | No pull-request workflow reads `github.event.pull_request.draft`; `tests/workflows/test_ci_triggers.py` | In force (22 Dec 2026) |
 | R5 | A merge to `main` starts no run on open pull requests. | No workflow listens for it | Already in force |
 | R6 | A module result is reused when its inputs are unchanged. | Local gate | Proposed; see below |
 | R7 | An infrastructure failure gets one automatic rerun. A second one goes to the runner maintainer with no further rerun. | Not enforced in the workflows | Proposed; see below |
@@ -54,11 +54,18 @@ job, in a concurrency group of its own.
 **R2, reopen.** `reopened` remains a trigger; `tests/contracts/test_vba_credit.py`
 also requires it on the domain workflow.
 
-**R4, drafts.** The draft condition is on `Detect touched test domains` and
-`Domain test aggregate` (the jobs between them need the first), on
-`Run Quality Gates`, on `Atlas staleness check`
-and on `focused-tests`. `Parametric package tests` carries no draft condition
-and runs for a draft that touches its paths; it runs on a hosted runner.
+**R4, drafts.** Until 22 Dec 2026 the first job of each pull-request
+workflow skipped drafts (`PR tests`, `Domain test aggregate`,
+`Run Quality Gates`, `Content store tests`, the docs and atlas path selector,
+`Atlas staleness check` and the base-change jobs). Agents keep a
+number-changing pull request in draft until a second reader approves it, so
+those pull requests carried no test evidence for hours. Every one of these
+jobs runs on a GitHub-hosted runner for a pull request, which costs no
+minutes on this public repository. No deploy or publish job listens for
+pull requests (`Deploy Docs to Pages` and `Publish to PyPI` run from `main`
+or a manual dispatch), so none of them changed. `Quality Gates by Domain`
+and `Gmsh and OpenFOAM Bridge Tests` keep their draft conditions, which no
+pull request reaches: neither workflow listens for pull requests.
 
 **R5 and R6, `main` moving.** Hosted results are not invalidated when `main`
 moves. The proposed local gate tests the head merged into the current base and

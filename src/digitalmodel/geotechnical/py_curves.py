@@ -9,6 +9,11 @@ automatically. Sources and applicability are recorded in
 These are single-direction backbones, not hysteretic constitutive models.
 API RP 2GEO, first edition (2011), soft-clay lateral/axial guidance is a
 normative cross-reference only: compliance is NOT_EVALUATED.
+
+The soft-clay constants of ``soft_clay_py`` were verified against API RP
+2A-WSD, 21st edition (December 2000) with Supplement 3 (October 2007), 6.8.2
+and 6.8.3, which give the same values (``citations/edition_evidence.yaml``,
+``api-rp-2a-wsd-2000-pile-soil``).
 """
 
 from __future__ import annotations
