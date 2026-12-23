@@ -35,10 +35,6 @@ KNOWN_GAPS: dict[str, str] = {
         "#6054: the workflow passes the vessel deck-edge angle to the 170.170 weather criterion",
     "hydrostatics-buoyant-force-seawater-label":
         "#6055: any water label but 'saltwater' takes the fresh-water density",
-    "hydrostatics-tcg-after-shift-port-capitalised":
-        "#6056: any direction but 'port' moves G to starboard",
-    "freesurface-fsm-nan-refused":
-        "#6057: rectangular_fsm_t_m returns NaN for a NaN dimension",
 }
 
 SOURCE_TYPES = {"textbook", "standard", "published_table", "hand_calculation"}
