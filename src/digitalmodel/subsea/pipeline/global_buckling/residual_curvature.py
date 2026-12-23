@@ -356,8 +356,12 @@ class DnvDisplacementControlled:
                 operating pressure benefit.
     p_e_pa      external pressure [Pa].  ``allowable_strain``, ``index``,
                 ``at_state`` (and the solver) take the actual external
-                pressure for ``None`` and raise for a different value; they also raise
-                when p_min_pa exceeds the operating internal pressure.
+                pressure for ``None`` and raise for a different value.
+                ``allowable_strain``, ``index`` and the solver's final state
+                (through ``for_loads``) also raise when p_min_pa exceeds the
+                operating internal pressure; ``at_state`` alone cannot check
+                that, since it sees one state's pressures only.  ``at_state``
+                raises for a nonfinite or negative pressure.
                 ``strain_resistance`` is the pressure-only calculation.
 
     Valid for 15 <= D/t <= 45; other pipes raise ``ValueError``.
