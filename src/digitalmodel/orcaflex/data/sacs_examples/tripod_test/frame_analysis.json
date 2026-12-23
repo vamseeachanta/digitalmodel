@@ -29,6 +29,28 @@
       0.0
     ]
   },
+  "applied_moment_about_origin_knm": {
+    "SW": [
+      8.327,
+      -4.645,
+      0.0
+    ],
+    "1": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "2": [
+      -73.467,
+      42.431,
+      0.0
+    ],
+    "3": [
+      0.0,
+      1440.0,
+      0.0
+    ]
+  },
   "cases": {
     "SW": {
       "label": "self-weight (members and plates)",

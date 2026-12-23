@@ -2,32 +2,47 @@
 
 This is digitalmodel's own reader, written independently of third-party
 converters so that a converted model can be checked against the sacinp.
-It reads the cards needed for a tubular frame and its weight:
+It reads the cards needed for a tubular frame, its weight and its loads.
+Columns below are Bentley's one-based inclusive columns (SACS v26 input
+reference); the code slices them 0-based.
 
-========  ======================================================  ==========
-Card      Fields read (0-based column slices)                     Units
-========  ======================================================  ==========
-LDOPT     vertical axis [14:16], steel density [24:32]            t/m3
-JOINT     id [6:10]; X, Y, Z [11:18], [18:25], [25:32];           m
-          extra X, Y, Z [32:39], [39:46], [46:53]; fixity [54:60] cm
-GRUP      id [5:8]; section [9:16]; OD [17:23]; WT [23:29];       cm
-          E [30:35]; G [35:40]; density [70:76]                   1000 kN/cm2, t/m3
-MEMBER    offset flag [6]; joints [7:11], [11:15]; group [16:19]
-MEMBER    OFFSETS: end A x, y, z then end B x, y, z,              cm
-          six fields of six columns from [35:41]
-PGRUP     id [6:9]; thickness [10:16]; density [72:78]            cm, t/m3
-PLATE     id [6:10]; joints [11:15] .. [23:27]; group [27:30]
-LOADCN    load case [6:10]; LOADLB: case [6:10], label [10:]
-LOAD      JOIN: joint [7:11]; FX, FY, FZ [16:23], [23:30], [30:37]  kN
-          UNIF: direction [5]; joints [7:11], [11:15];            kN/m, m
-          d1 [16:23], w1 [23:30], d2 [30:37], w2 [37:44]
-          The keywords after column 56: axes (GLOB), type, label.
-========  ======================================================  ==========
+=========  =========================================================  ==========
+Card       Fields read (one-based columns)                            Units
+=========  =========================================================  ==========
+OPTIONS    units 14-15, must be ``MN`` (metric, kN)
+LDOPT      vertical axis 15-16 (+Z only); water density 17-24;        t/m3, m
+           steel density 25-32; mudline 33-40; water depth 41-48;
+           GLOB 49-52; units 53-54, must be ``MN``
+JOINT      id 7-10; X, Y, Z 12-18, 19-25, 26-32; extra X, Y, Z        m, cm
+           33-39, 40-46, 47-53; fixity 55-60
+GRUP       id 6-8; taper 9; section 10-16; OD 18-23; WT 24-29;         cm
+           gap 30; E 31-35; G 36-40; density 71-76; segment 77-80    1000 kN/cm2, t/m3
+MEMBER     offsets 7; joints 8-11, 12-15; MEMB2 flag 16; group 17-19;
+           gap 22; end releases 23-28 and 29-34; density 65-70
+MEMBER     OFFSETS: end A X, Y, Z 36-53, end B X, Y, Z 54-71          cm
+PGRUP      id 7-9; thickness 11-16; stiffeners 42-48 and 58-64;       cm, t/m3
+           density 73-80
+PLATE      id 7-10; joints 12-15 .. 24-27; group 28-30; thickness
+           33-38; offsets 43; density 70-74
+LOADCN     load case 7-10; LOADLB: case 7-10, label 11-
+LOAD JOIN  joint 8-11; FX FY FZ 17-23, 24-30, 31-37; MX MY MZ        kN, kN m
+           38-44, 45-51, 52-58; axes 61-64; type 66-69; label 73-80
+LOAD UNIF  direction 6; joints 8-11, 12-15; start 17-23; w1 24-30;   m, kN/m
+           loaded length 31-37; w2 38-44; axes 61-64; type 66-69
+=========  =========================================================  ==========
 
-Limits: metric files with +Z vertical only; tubular groups given by OD and
-WT on the GRUP card; MEMBER offsets in global axes only (flag 1); member
-loads in global axes. Anything else raises ``SacsInputError`` so that a
-check never passes on a card it did not read. Weights use g = 9.80665 m/s2.
+Each card section may start with a header line that holds only its keyword
+(``GRUP``, ``PGRUP``, ``JOINT``, ``MEMBER``, ``PLATE``, ``LOAD``).
+
+UNIF: a blank loaded length runs the load to the member end; a blank
+intensity is zero, so one blank intensity gives a ramp (Bentley LOAD UNIF).
+Supports: ``FIXED`` = ``111111``, ``PINNED`` = ``111000``, or six 0/1 digits.
+
+Limits: metric kN files with +Z vertical only; tubular groups given by OD and
+WT on the GRUP card; MEMBER offsets in global axes only (flag 1); no member
+releases; loads in global axes. Anything else, and any card the reader does
+not know, raises ``SacsInputError`` so that a check never passes on a card it
+did not read. Weights use g = 9.80665 m/s2.
 """
 
 from __future__ import annotations
@@ -46,6 +61,13 @@ from digitalmodel.structural.parachute.frame_model import tube_section_propertie
 GRAVITY = 9.80665  # m/s2
 CM = 0.01
 SACS_MODULUS_TO_KPA = 1.0e7  # 1000 kN/cm2 -> kN/m2
+METRIC_KN = "MN"
+SUPPORT_KEYWORDS = {"FIXED": "111111", "PINNED": "111000"}
+HEADERS = ("GRUP", "PGRUP", "JOINT", "MEMBER", "PLATE", "LOAD", "SECT")
+# Cards that change nothing the reader reports: options and print control,
+# section libraries (GRUP refuses named sections), load combinations.
+IGNORED_CARDS = ("LCSEL", "LCFAC", "UCPART", "SECT", "LCOMB", "END", "PCODE", "SLVOPT")
+SPAN_TOL_M = 1.0e-6
 
 Point = tuple[float, float, float]
 
@@ -107,24 +129,59 @@ class Plate:
 
 @dataclass(frozen=True)
 class Load:
-    """One LOAD card. Joint loads carry a force; member loads w1 and w2."""
+    """One LOAD card. Joint loads carry force and moment; UNIF loads w1, w2."""
 
     case: str
     label: str
     kind: str  # "JOIN" or "UNIF"
     joints: tuple[str, ...]
     force_kn: Point = (0.0, 0.0, 0.0)
+    moment_knm: Point = (0.0, 0.0, 0.0)
     direction: str = ""
-    d1_m: float | None = None
-    d2_m: float | None = None
+    start_m: float = 0.0
+    span_length_m: float | None = None  # None: to the member end
     w1_kn_m: float = 0.0
     w2_kn_m: float = 0.0
+
+
+@dataclass(frozen=True)
+class UnifSpan:
+    """A UNIF load on its member, measured from the member's own end A.
+
+    ``start_m``/``end_m`` lie along the offset member; ``w_start``/``w_end``
+    are the intensities [kN/m] at those points; ``a``/``b`` are the offset
+    member ends.
+    """
+
+    member: Member
+    length_m: float
+    start_m: float
+    end_m: float
+    w_start: float
+    w_end: float
+    a: Point
+    b: Point
+
+    @property
+    def total_kn(self) -> float:
+        return 0.5 * (self.w_start + self.w_end) * (self.end_m - self.start_m)
+
+    @property
+    def centroid_m(self) -> float:
+        """Distance of the resultant from member end A [m]."""
+        span = self.end_m - self.start_m
+        total = self.w_start + self.w_end
+        return self.start_m + span * (self.w_start + 2.0 * self.w_end) / (3.0 * total)
+
+
+def _cross(r: Point, f: Point) -> Point:
+    return (r[1] * f[2] - r[2] * f[1], r[2] * f[0] - r[0] * f[2], r[0] * f[1] - r[1] * f[0])
 
 
 @dataclass
 class SacsModel:
     joints: dict[str, Point] = field(default_factory=dict)
-    fixity: dict[str, str] = field(default_factory=dict)
+    fixity: dict[str, str] = field(default_factory=dict)  # "" free, else six 0/1 digits
     groups: dict[str, Group] = field(default_factory=dict)
     members: list[Member] = field(default_factory=list)
     plate_groups: dict[str, PlateGroup] = field(default_factory=dict)
@@ -132,8 +189,15 @@ class SacsModel:
     loads: list[Load] = field(default_factory=list)
     case_labels: dict[str, str] = field(default_factory=dict)
     steel_density_t_m3: float | None = None
+    units: str = ""
+    mudline_z_m: float | None = None
+    water_depth_m: float | None = None
 
     # ---- geometry -------------------------------------------------------
+    @property
+    def supports(self) -> list[str]:
+        return [j for j, code in self.fixity.items() if "1" in code]
+
     def member_ends(self, member: Member) -> tuple[Point, Point]:
         """Member end points after global offsets [m]."""
         a, b = self.joints[member.joint_a], self.joints[member.joint_b]
@@ -147,32 +211,48 @@ class SacsModel:
     def member_mass_t(self, member: Member) -> float:
         return self.groups[member.group].mass_per_m_t * self.member_length(member)
 
+    def _fan(self, plate: Plate) -> list[tuple[tuple[str, str, str], float]]:
+        """Triangle fan from the first corner: (corner ids, area [m2]) per triangle."""
+        ids = plate.joints
+        out = []
+        for p, q in zip(ids[1:-1], ids[2:]):
+            o, u, v = self.joints[ids[0]], self.joints[p], self.joints[q]
+            d1 = [u[i] - o[i] for i in range(3)]
+            d2 = [v[i] - o[i] for i in range(3)]
+            out.append(((ids[0], p, q), 0.5 * math.sqrt(sum(c * c for c in _cross(d1, d2)))))  # type: ignore[arg-type]
+        return out
+
     def plate_area_m2(self, plate: Plate) -> float:
-        """Area of a planar polygon from the cross-product fan [m2]."""
-        pts = [self.joints[j] for j in plate.joints]
-        total = [0.0, 0.0, 0.0]
-        for p, q in zip(pts[1:-1], pts[2:]):
-            u = [p[i] - pts[0][i] for i in range(3)]
-            v = [q[i] - pts[0][i] for i in range(3)]
-            cross = (u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0])
-            total = [total[i] + 0.5 * cross[i] for i in range(3)]
-        return math.sqrt(sum(c * c for c in total))
+        """Area of a planar plate from its triangle fan [m2]."""
+        return sum(area for _, area in self._fan(plate))
 
     def plate_centroid(self, plate: Plate) -> Point:
         """Area-weighted centroid of the triangle fan [m]."""
-        pts = [self.joints[j] for j in plate.joints]
-        acc, area = [0.0, 0.0, 0.0], 0.0
-        for p, q in zip(pts[1:-1], pts[2:]):
-            sub = SacsModel(joints={"a": pts[0], "b": p, "c": q})
-            a_t = sub.plate_area_m2(Plate("fan", ("a", "b", "c"), plate.group))
+        acc, total = [0.0, 0.0, 0.0], 0.0
+        for corners, area in self._fan(plate):
             for i in range(3):
-                acc[i] += a_t * (pts[0][i] + p[i] + q[i]) / 3.0
-            area += a_t
-        return tuple(c / area for c in acc)  # type: ignore[return-value]
+                acc[i] += area * sum(self.joints[j][i] for j in corners) / 3.0
+            total += area
+        return tuple(c / total for c in acc)  # type: ignore[return-value]
 
     def plate_mass_t(self, plate: Plate) -> float:
         group = self.plate_groups[plate.group]
         return self.plate_area_m2(plate) * group.thickness_m * group.density_t_m3
+
+    def plate_corner_weights_kn(self, plate: Plate) -> dict[str, float]:
+        """Plate weight [kN] lumped at its corners, area-weighted.
+
+        Each fan triangle puts one third of its weight on each of its three
+        corners; one third at each corner of a triangle acts at its
+        centroid, so the corner loads have the plate's resultant and moment.
+        """
+        group = self.plate_groups[plate.group]
+        per_m2 = group.thickness_m * group.density_t_m3 * GRAVITY
+        shares: dict[str, float] = {j: 0.0 for j in plate.joints}
+        for corners, area in self._fan(plate):
+            for j in corners:
+                shares[j] += area * per_m2 / 3.0
+        return shares
 
     def bounding_box(self) -> tuple[Point, Point]:
         used = {m.joint_a for m in self.members} | {m.joint_b for m in self.members}
@@ -202,43 +282,61 @@ class SacsModel:
             "cog_m": centre_of_gravity_m(totals),
         }
 
-    def load_resultant(self, case: str) -> tuple[Point, Point | None]:
-        """Resultant force [kN] of one case and its point of action [m].
+    # ---- loads ----------------------------------------------------------
+    def cases(self) -> list[str]:
+        return list(dict.fromkeys(ld.case for ld in self.loads))
 
-        Member loads act along the offset member; a blank d2 means the load
-        runs to the far end. The point is None when the resultant is zero.
+    def unif_span(self, load: Load) -> UnifSpan:
+        """Span and intensities of a UNIF load on its offset member.
+
+        Shared by the resultant and by the frame analysis. The card measures
+        from its first joint; a card given from the member's end B is turned
+        round so that the span is measured from end A.
         """
-        parts = [p for ld in self.loads if ld.case == case for p in self._load_points(ld)]
-        force = [sum(f[i] for f, _ in parts) for i in range(3)]
-        mag = math.sqrt(sum(f * f for f in force))
-        if mag == 0.0:
-            return tuple(force), None  # type: ignore[return-value]
-        # centroid of the loads weighted by their component along the resultant
-        unit = [f / mag for f in force]
-        weights = [sum(f[i] * unit[i] for i in range(3)) for f, _ in parts]
-        point = tuple(sum(w * x[i] for w, (_, x) in zip(weights, parts)) / mag for i in range(3))
-        return tuple(force), point  # type: ignore[return-value]
-
-    def _load_points(self, load: Load) -> list[tuple[Point, Point]]:
-        if load.kind == "JOIN":
-            return [(load.force_kn, self.joints[load.joints[0]])]
         member = self.find_member(*load.joints)
         a, b = self.member_ends(member)
-        if (member.joint_a, member.joint_b) != load.joints:
-            a, b = b, a
         length = math.dist(a, b)
-        start = load.d1_m or 0.0
-        end = load.d2_m if load.d2_m else length
-        span = end - start
-        total = 0.5 * (load.w1_kn_m + load.w2_kn_m) * span
+        start = load.start_m
+        end = length if load.span_length_m is None else start + load.span_length_m
+        w1, w2 = load.w1_kn_m, load.w2_kn_m
+        if start < 0.0 or end <= start or end > length + SPAN_TOL_M:
+            raise SacsInputError(f"UNIF {load.joints[0]}-{load.joints[1]} case {load.case}: span "
+                                 f"{start:g}..{end:g} m is outside the member length {length:.6f} m")
+        end = min(end, length)
+        if (member.joint_a, member.joint_b) != load.joints:
+            start, end, w1, w2 = length - end, length - start, w2, w1
+        return UnifSpan(member, length, start, end, w1, w2, a, b)
+
+    def load_parts(self, load: Load) -> list[tuple[Point, Point]]:
+        """(force [kN], point of action [m]) of one load card."""
+        if load.kind == "JOIN":
+            return [(load.force_kn, self.joints[load.joints[0]])]
+        span = self.unif_span(load)
+        total = span.total_kn
         if total == 0.0:
             return []
-        arm = start + span * (load.w1_kn_m + 2.0 * load.w2_kn_m) / (3.0 * (load.w1_kn_m + load.w2_kn_m))
-        point = tuple(a[i] + arm / length * (b[i] - a[i]) for i in range(3))
-        axis = "XYZ".index(load.direction)
+        t = span.centroid_m / span.length_m
+        point = tuple(span.a[i] + t * (span.b[i] - span.a[i]) for i in range(3))
         force = [0.0, 0.0, 0.0]
-        force[axis] = total
+        force["XYZ".index(load.direction)] = total
         return [(tuple(force), point)]  # type: ignore[list-item]
+
+    def load_resultant(self, case: str) -> tuple[Point, Point]:
+        """Resultant force [kN] of one case and its moment about the origin [kN m].
+
+        Force and moment together are exact for any set of loads; a single
+        point of action exists only for parallel forces, so none is returned.
+        """
+        force, moment = [0.0, 0.0, 0.0], [0.0, 0.0, 0.0]
+        for ld in (ld for ld in self.loads if ld.case == case):
+            for f, x in self.load_parts(ld):
+                r_x_f = _cross(x, f)
+                for i in range(3):
+                    force[i] += f[i]
+                    moment[i] += r_x_f[i]
+            for i in range(3):
+                moment[i] += ld.moment_knm[i]
+        return tuple(force), tuple(moment)  # type: ignore[return-value]
 
     def find_member(self, joint_a: str, joint_b: str) -> Member:
         for m in self.members:
@@ -248,18 +346,43 @@ class SacsModel:
 
 
 # ---- reading --------------------------------------------------------------
-def _num(text: str, default: float | None = None) -> float | None:
+def _num(text: str, where: str = "", default: float | None = None) -> float | None:
     text = text.strip()
     if not text:
         return default
-    return float(text)
-
-
-def _req(text: str, what: str) -> float:
-    value = _num(text)
-    if value is None:
-        raise SacsInputError(f"{what}: blank field")
+    try:
+        value = float(text)
+    except ValueError as exc:
+        raise SacsInputError(f"{where}: {text!r} is not a number") from exc
+    if not math.isfinite(value):
+        raise SacsInputError(f"{where}: {text!r} is not a finite number")
     return value
+
+
+def _req(text: str, where: str) -> float:
+    value = _num(text, where)
+    if value is None:
+        raise SacsInputError(f"{where}: blank field")
+    return value
+
+
+def _cols(line: str, first: int, last: int) -> str:
+    """One-based inclusive columns first..last."""
+    return line[first - 1:last]
+
+
+def _support_code(text: str, where: str) -> str:
+    code = text.strip()
+    code = SUPPORT_KEYWORDS.get(code, code)
+    if code and (len(code) != 6 or set(code) - {"0", "1"}):
+        raise SacsInputError(f"{where}: joint fixity {text.strip()!r} is not supported "
+                             "(FIXED, PINNED or six 0/1 digits)")
+    return code if "1" in code else ""
+
+
+def _blank(line: str, first: int, last: int, what: str, where: str) -> None:
+    if _cols(line, first, last).strip():
+        raise SacsInputError(f"{where}: {what} (columns {first}-{last}) is not supported")
 
 
 def parse_sacinp(source: str | Path) -> SacsModel:
@@ -271,56 +394,100 @@ def parse_sacinp(source: str | Path) -> SacsModel:
     raw_groups: dict[str, tuple[float, float, float, float, float | None]] = {}
     raw_pgroups: dict[str, tuple[float, float | None]] = {}
     for number, raw in enumerate(text.splitlines(), start=1):
+        stripped = raw.strip()
+        if not stripped or stripped.startswith("*"):
+            continue
         line = raw.rstrip("\r\n").ljust(80)
-        key = line[:6]
         where = f"line {number}"
-        if key.startswith("LDOPT"):
-            axis = line[14:16]
+        if stripped in HEADERS:
+            continue
+        if line.startswith("OPTIONS"):
+            model.units = _cols(line, 14, 15).strip()
+            if model.units != METRIC_KN:
+                raise SacsInputError(f"{where}: OPTIONS units {model.units or 'blank (English)'!r} in columns "
+                                     f"14-15; only {METRIC_KN!r} (metric, kN) is supported")
+        elif line.startswith("LDOPT"):
+            axis = _cols(line, 15, 16)
             if axis != "+Z":
                 raise SacsInputError(f"{where}: vertical axis {axis!r} is not supported (+Z only)")
-            model.steel_density_t_m3 = _num(line[24:32])
-        elif key == "JOINT ":
-            jid = line[6:10].strip()
+            units = _cols(line, 53, 54).strip()
+            if units != METRIC_KN:
+                raise SacsInputError(f"{where}: LDOPT units {units or 'blank (English)'!r} in columns 53-54; "
+                                     f"only {METRIC_KN!r} is supported")
+            if _cols(line, 49, 52).strip() not in ("", "GLOB"):
+                raise SacsInputError(f"{where}: LDOPT {_cols(line, 49, 52)!r} axes; GLOB only")
+            model.steel_density_t_m3 = _num(_cols(line, 25, 32), where)
+            model.mudline_z_m = _num(_cols(line, 33, 40), where)
+            model.water_depth_m = _num(_cols(line, 41, 48), where)
+        elif line.startswith("JOINT "):
+            jid = _cols(line, 7, 10).strip()
             if jid in model.joints:
                 raise SacsInputError(f"{where}: second JOINT card for {jid} is not supported")
-            xyz = tuple(_req(line[s:s + 7], where) + (_num(line[s + 21:s + 28], 0.0) or 0.0) * CM
-                        for s in (11, 18, 25))
+            xyz = tuple(_req(_cols(line, s, s + 6), where) + (_num(_cols(line, s + 21, s + 27), where, 0.0) or 0.0) * CM
+                        for s in (12, 19, 26))
             model.joints[jid] = xyz  # type: ignore[assignment]
-            model.fixity[jid] = line[54:60].strip()
-        elif key.startswith("GRUP"):
-            gid = line[5:8].strip()
-            if line[9:16].strip():
+            model.fixity[jid] = _support_code(_cols(line, 55, 60), where)
+        elif line.startswith("GRUP "):
+            gid = _cols(line, 6, 8).strip()
+            _blank(line, 9, 9, "tapered GRUP", where)
+            if _cols(line, 10, 16).strip():
                 raise SacsInputError(f"{where}: GRUP {gid} uses a named section; OD and WT only")
+            _blank(line, 30, 30, "gap element", where)
+            _blank(line, 77, 80, "GRUP segment length", where)
             if gid in raw_groups:
                 raise SacsInputError(f"{where}: segmented GRUP {gid} is not supported")
-            raw_groups[gid] = (_req(line[17:23], where), _req(line[23:29], where), _req(line[30:35], where),
-                               _req(line[35:40], where), _num(line[70:76]))
+            raw_groups[gid] = (_req(_cols(line, 18, 23), where), _req(_cols(line, 24, 29), where),
+                               _req(_cols(line, 31, 35), where), _req(_cols(line, 36, 40), where),
+                               _num(_cols(line, 71, 76), where))
         elif line.startswith("MEMBER OFFSETS"):
             if last_member is None:
-                raise SacsInputError(f"{where}: MEMBER OFFSETS without a MEMBER")
-            vals = [(_num(line[35 + 6 * k:41 + 6 * k], 0.0) or 0.0) * CM for k in range(6)]
+                raise SacsInputError(f"{where}: MEMBER OFFSETS without a MEMBER that selects offsets")
+            vals = [(_num(_cols(line, 36 + 6 * k, 41 + 6 * k), where, 0.0) or 0.0) * CM for k in range(6)]
             model.members[-1] = Member(last_member.joint_a, last_member.joint_b, last_member.group,
                                        tuple(vals[:3]), tuple(vals[3:]))  # type: ignore[arg-type]
             last_member = None
-        elif key.startswith("MEMBER"):
+        elif line.startswith("MEMBER") and line[6] in " 12":
             flag = line[6].strip()
-            if flag not in ("", "1"):
-                raise SacsInputError(f"{where}: MEMBER offset flag {flag!r} (local axes) is not supported")
-            last_member = Member(line[7:11].strip(), line[11:15].strip(), line[16:19].strip())
+            if flag == "2":
+                raise SacsInputError(f"{where}: MEMBER offset flag '2' (local axes) is not supported")
+            _blank(line, 16, 16, "MEMB2 continuation", where)
+            _blank(line, 22, 22, "gap element", where)
+            for first in (23, 29):
+                code = _cols(line, first, first + 5).strip()
+                if code and set(code) != {"0"}:
+                    raise SacsInputError(f"{where}: member end release {code!r} (columns {first}-{first + 5}) "
+                                         "is not supported")
+            _blank(line, 65, 70, "member density override", where)
+            last_member = Member(_cols(line, 8, 11).strip(), _cols(line, 12, 15).strip(), _cols(line, 17, 19).strip())
             model.members.append(last_member)
             if not flag:
                 last_member = None
-        elif key == "PGRUP ":
-            raw_pgroups[line[6:9].strip()] = (_req(line[10:16], where), _num(line[72:78]))
-        elif key == "PLATE ":
-            joints = tuple(j for j in (line[s:s + 4].strip() for s in (11, 15, 19, 23)) if j)
-            model.plates.append(Plate(line[6:10].strip(), joints, line[27:30].strip()))
-        elif key == "LOADCN":
-            case = line[6:10].strip()
-        elif key == "LOADLB":
-            model.case_labels[line[6:10].strip()] = line[10:].strip()
-        elif key.startswith("LOAD") and len(raw.rstrip()) > 16:
+        elif line.startswith("PGRUP "):
+            _blank(line, 42, 48, "PGRUP stiffener", where)
+            _blank(line, 58, 64, "PGRUP stiffener", where)
+            raw_pgroups[_cols(line, 7, 9).strip()] = (_req(_cols(line, 11, 16), where), _num(_cols(line, 73, 80), where))
+        elif line.startswith("PLATE ") and not line.startswith("PLATE  OFFSETS"):
+            joints = tuple(j for j in (_cols(line, s, s + 3).strip() for s in (12, 16, 20, 24)) if j)
+            if len(joints) < 3:
+                raise SacsInputError(f"{where}: PLATE needs three or four joints")
+            if not _cols(line, 28, 30).strip():
+                raise SacsInputError(f"{where}: PLATE without a plate group is not supported")
+            _blank(line, 33, 38, "PLATE thickness override", where)
+            _blank(line, 43, 43, "PLATE offsets", where)
+            _blank(line, 70, 74, "PLATE density override", where)
+            model.plates.append(Plate(_cols(line, 7, 10).strip(), joints, _cols(line, 28, 30).strip()))
+        elif line.startswith("LOADCN"):
+            case = _cols(line, 7, 10).strip()
+        elif line.startswith("LOADLB"):
+            model.case_labels[_cols(line, 7, 10).strip()] = line[10:].strip()
+        elif line.startswith("LOAD") and line[4] in " XYZxyz":
+            if not case:
+                raise SacsInputError(f"{where}: LOAD before any LOADCN card")
             model.loads.append(_parse_load(line, case, where))
+        elif not any(line.startswith(k) for k in IGNORED_CARDS):
+            raise SacsInputError(f"{where}: card {stripped.split()[0]!r} is not read by this reader")
+    if model.units != METRIC_KN:
+        raise SacsInputError("no OPTIONS line with metric kN units (columns 14-15 'MN')")
     density = model.steel_density_t_m3 or 7.85
     for gid, (od, wt, e, g, rho) in raw_groups.items():
         model.groups[gid] = Group(gid, od * CM, wt * CM, e * SACS_MODULUS_TO_KPA, g * SACS_MODULUS_TO_KPA,
@@ -332,19 +499,22 @@ def parse_sacinp(source: str | Path) -> SacsModel:
 
 
 def _parse_load(line: str, case: str, where: str) -> Load:
-    words = line[56:].split()
-    if len(words) < 2 or words[0] != "GLOB":
-        raise SacsInputError(f"{where}: LOAD in {words[:1] or 'unstated'} axes is not supported (GLOB only)")
-    kind, label = words[1], (words[2] if len(words) > 2 else "")
+    axes, kind, label = _cols(line, 61, 64).strip(), _cols(line, 66, 69).strip(), _cols(line, 73, 80).strip()
+    if axes != "GLOB":
+        raise SacsInputError(f"{where}: LOAD in {axes or 'unstated'!r} axes is not supported (GLOB only)")
     if kind == "JOIN":
-        force = tuple(_num(line[s:s + 7], 0.0) or 0.0 for s in (16, 23, 30))
-        return Load(case, label, kind, (line[7:11].strip(),), force_kn=force)  # type: ignore[arg-type]
+        vals = [_num(_cols(line, s, s + 6), where, 0.0) or 0.0 for s in (17, 24, 31, 38, 45, 52)]
+        return Load(case, label, kind, (_cols(line, 8, 11).strip(),), force_kn=tuple(vals[:3]),  # type: ignore[arg-type]
+                    moment_knm=tuple(vals[3:]))  # type: ignore[arg-type]
     if kind == "UNIF":
-        w1 = _num(line[23:30])
-        w2 = _num(line[37:44])
-        return Load(case, label, kind, (line[7:11].strip(), line[11:15].strip()), direction=line[5].upper(),
-                    d1_m=_num(line[16:23]), d2_m=_num(line[30:37]),
-                    w1_kn_m=w1 if w1 is not None else (w2 or 0.0), w2_kn_m=w2 if w2 is not None else (w1 or 0.0))
+        direction = line[5].strip().upper() or "Z"
+        if direction not in "XYZ":
+            raise SacsInputError(f"{where}: UNIF direction {direction!r}; X, Y or Z only")
+        return Load(case, label, kind, (_cols(line, 8, 11).strip(), _cols(line, 12, 15).strip()),
+                    direction=direction, start_m=_num(_cols(line, 17, 23), where, 0.0) or 0.0,
+                    span_length_m=_num(_cols(line, 31, 37), where),
+                    w1_kn_m=_num(_cols(line, 24, 30), where, 0.0) or 0.0,
+                    w2_kn_m=_num(_cols(line, 38, 44), where, 0.0) or 0.0)
     raise SacsInputError(f"{where}: LOAD type {kind!r} is not supported")
 
 
@@ -358,3 +528,8 @@ def _validate(model: SacsModel) -> None:
     for p in model.plates:
         if p.group not in model.plate_groups or any(j not in model.joints for j in p.joints):
             raise SacsInputError(f"plate {p.name}: group or joint not defined")
+    for ld in model.loads:
+        if any(j not in model.joints for j in ld.joints):
+            raise SacsInputError(f"load case {ld.case}: joint {ld.joints} not defined")
+        if ld.kind == "UNIF":
+            model.unif_span(ld)  # raises on a span outside the member

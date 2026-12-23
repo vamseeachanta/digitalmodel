@@ -1,14 +1,18 @@
-OPTIONS MN  CD     DY           YES
-LDOPT         +Z  1.0250  7.8490   -45.00   45.00 GLOB METN
+OPTIONS      MN
+LDOPT       NF+Z  1.0250  7.8490 -45.000  45.000GLOBMN
+GRUP
 GRUP LEG         120.00 3.500 20.00 8.0035.50                         7.8490
 GRUP HOR          60.00 1.750 20.00 8.0035.50                         7.8490
-PGRUP PL1  2.500 20.000.300035.50                                       7.8490
+PGRUP
+PGRUP PL1  2.500 20.000 0.300 35.50                                     7.8490
+JOINT
 JOINT  101   14.00   0.00 -45.00                      111111
 JOINT  102   -7.00  12.12 -45.00                      111111
 JOINT  103   -7.00 -12.12 -45.00                      111111
 JOINT  201    6.50   0.00  12.00
 JOINT  202   -3.25   5.63  12.00
 JOINT  203   -3.25  -5.63  12.00
+MEMBER
 MEMBER  101 201 LEG
 MEMBER  102 202 LEG
 MEMBER  103 203 LEG
@@ -19,6 +23,7 @@ MEMBER  203 201 HOR
 MEMBER  101 102 HOR
 MEMBER  102 103 HOR
 MEMBER  103 101 HOR
+PLATE
 PLATE P001  201 202 203    PL1
 LOAD
 LOADCN   1

@@ -17,12 +17,15 @@ from pathlib import Path
 import pytest
 import yaml
 
+import numpy as np
+
 from digitalmodel.orcaflex.sacs_input import SacsInputError, parse_sacinp
 from digitalmodel.orcaflex.sacs_matched_case import (
     all_passed,
     check_converted_model,
     converted_line_mass_t,
     load_orcaflex_yml,
+    tally,
 )
 
 CASE = Path(__file__).resolve().parents[2] / "src/digitalmodel/orcaflex/data/sacs_examples/tripod_test"
@@ -45,7 +48,7 @@ def test_reader_matches_hand_values():
     # triangular plate: area of the leg-top triangle x 25 mm x 7.849 t/m3
     sw = model.self_weight()
     assert sw["plate_mass_t"] == pytest.approx(model.plate_area_m2(model.plates[0]) * 0.025 * 7.849)
-    assert sw["mass_t"] == pytest.approx(210.6541, abs=1e-4)
+    assert sw["mass_t"] == pytest.approx(210.65406720, abs=1e-8)
     assert model.load_resultant("1")[0] == pytest.approx((0.0, 0.0, -1500.0))
     # 0.5 kN/m over base brace 101-102
     base = math.dist(model.joints["101"], model.joints["102"])
@@ -53,11 +56,16 @@ def test_reader_matches_hand_values():
     assert model.load_resultant("3")[0] == pytest.approx((120.0, 0.0, 0.0))
 
 
+EXPECTED_TALLY = {"passed": 24, "failed": 0, "unsupported": 2}
+
+
 def test_committed_conversion_matches_sacinp():
     checks = check_converted_model(SACINP, YML)
-    failed = [c for c in checks if not c.passed]
+    failed = [c for c in checks if c.status == "failed"]
     assert not failed, failed
-    assert all_passed(checks) and len(checks) == 18
+    assert tally(checks) == EXPECTED_TALLY
+    # an unsupported check is not a pass: the conversion is not fully covered
+    assert not all_passed(checks)
 
 
 def test_converted_line_mass_equals_member_mass():
@@ -66,22 +74,121 @@ def test_converted_line_mass_equals_member_mass():
                                                        rel=1e-6)
 
 
-def test_horizontal_loads_are_a_reported_gap():
-    gap = [c for c in check_converted_model(SACINP, YML) if c.tolerance == "known gap"]
+def test_horizontal_loads_are_unsupported_not_passed():
+    # 3 x 40 kN = 120 kN in +X; the converted model carries none of it
+    gap = [c for c in check_converted_model(SACINP, YML) if c.name.startswith("horizontal")]
     assert len(gap) == 1 and gap[0].expected == 120.0 and gap[0].actual == 0.0
+    assert gap[0].status == "unsupported" and not gap[0].passed
+
+
+def test_doubled_wind_is_still_reported_missing(tmp_path):
+    # 3 x 80 kN = 240 kN missing
+    sacinp = tmp_path / "s.sacinp"
+    sacinp.write_text(SACINP.read_text().replace("40.00  0.000  0.000", "80.00  0.000  0.000"))
+    (gap,) = [c for c in check_converted_model(sacinp, YML) if c.name.startswith("horizontal")]
+    assert gap.expected == 240.0 and gap.status == "unsupported"
+    assert not all_passed(check_converted_model(sacinp, YML))
+
+
+def test_water_depth_gap_is_visible():
+    # LDOPT: mudline -45 m, depth 45 m; the converter template writes WaterDepth 100 m
+    (depth,) = [c for c in check_converted_model(SACINP, YML) if c.name.startswith("water depth")]
+    assert depth.expected == 45.0 and depth.actual == 100.0 and depth.status == "unsupported"
+
+
+def _edited_yml(tmp_path, edit):
+    doc = load_orcaflex_yml(YML)
+    edit(doc)
+    path = tmp_path / "edited.yml"
+    path.write_text(yaml.safe_dump(doc, sort_keys=False))
+    return path
+
+
+def _buoy(doc, name):
+    return next(b for b in doc["6DBuoys"] if b["Name"] == name)
+
+
+def test_moved_reference_buoy_moves_every_line(tmp_path):
+    # children are placed relative to the COG buoy: line 101-201 end A goes from x 14 to 24 m
+    path = _edited_yml(tmp_path, lambda d: _buoy(d, "COG").update(InitialPosition=[10.0, 0.0, 0.0]))
+    checks = {c.name: c for c in check_converted_model(SACINP, path)}
+    ends = checks["line end positions vs joints + offsets (max error, m)"]
+    assert ends.status == "failed" and ends.actual == pytest.approx(10.0)
+    assert checks["bounding box (m)"].status == "failed"
+
+
+def test_rotated_reference_buoy_is_refused(tmp_path):
+    path = _edited_yml(tmp_path, lambda d: _buoy(d, "COG").update(InitialAttitude=[0, 0, 30]))
+    checks = check_converted_model(SACINP, path)
+    assert any(c.name.startswith("reference buoy") and c.status == "failed" for c in checks)
+
+
+def test_unknown_parent_connection_fails(tmp_path):
+    def edit(doc):
+        doc["Lines"][0]["Connection, ConnectionX, ConnectionY, ConnectionZ, ConnectionAzimuth, "
+                        "ConnectionDeclination, ConnectionGamma, ConnectionReleaseStage, "
+                        "ConnectionzRelativeTo"][0][0] = "Nowhere"
+    checks = check_converted_model(SACINP, _edited_yml(tmp_path, edit))
+    assert any(c.name.startswith("parent connections") and c.status == "failed" for c in checks)
+
+
+def test_misplaced_load_buoys_fail_one_by_one(tmp_path):
+    def edit(doc):
+        for name in ("TOPS_201", "TOPS_202", "TOPS_203"):
+            _buoy(doc, name)["InitialPosition"] = [0.0, 0.0, 12.0]
+    checks = check_converted_model(SACINP, _edited_yml(tmp_path, edit))
+    load_checks = [c for c in checks if c.name.startswith("load buoy:")]
+    assert len(load_checks) == 4
+    assert sum(c.status == "failed" for c in load_checks) == 3
+    assert not all_passed(checks)
+
+
+def test_wrong_load_buoy_mass_fails(tmp_path):
+    path = _edited_yml(tmp_path, lambda d: _buoy(d, "TOPS_202").update(Mass=40.0))
+    checks = check_converted_model(SACINP, path)
+    assert any(c.name.startswith("load buoy") and c.status == "failed" for c in checks)
+
+
+def test_non_si_units_fail(tmp_path):
+    path = _edited_yml(tmp_path, lambda d: d["General"].update(UnitsSystem="US"))
+    checks = check_converted_model(SACINP, path)
+    assert any(c.name.startswith("units") and c.status == "failed" for c in checks)
+
+
+def test_missing_buoy_section_fails_instead_of_crashing(tmp_path):
+    path = _edited_yml(tmp_path, lambda d: d.pop("6DBuoys"))
+    checks = check_converted_model(SACINP, path)
+    assert any(c.status == "failed" for c in checks)
+
+
+def test_numpy_and_nan_masses(tmp_path):
+    doc = load_orcaflex_yml(YML)
+    from digitalmodel.orcaflex.sacs_matched_case import check_model
+
+    _buoy(doc, "COG")["Mass"] = np.int32(0)
+    model = parse_sacinp(SACINP)
+    assert all(c.status != "failed" for c in check_model(model, doc))
+    _buoy(doc, "TOPS_201")["Mass"] = float("nan")
+    assert any(c.name.startswith("load buoy") and c.status == "failed" for c in check_model(model, doc))
 
 
 @pytest.mark.parametrize(
     "card, message",
     [
-        ("LDOPT         +Y", "vertical axis"),
+        ("LDOPT +Y", "vertical axis"),
         ("GRUP LEG W24X55 120.00 3.500 20.00 8.00", "named section"),
         ("MEMBER2 101 201 LEG", "local axes"),
         ("LOAD    201       0.000  0.000-500.00                       LOCL JOIN   TOPS", "GLOB only"),
     ],
 )
 def test_reader_refuses_unsupported_cards(card, message):
-    text = SACINP.read_text().replace("OPTIONS MN  CD     DY           YES", card, 1)
+    text = SACINP.read_text()
+    if card.startswith("LDOPT"):
+        text = text.replace("NF+Z", "NF+Y", 1)
+    elif card.startswith("LOAD"):
+        text = text.replace("END\n", card + "\nEND\n", 1)
+    else:
+        text = text.replace("PLATE\n", card + "\nPLATE\n", 1)
     with pytest.raises(SacsInputError, match=message):
         parse_sacinp(text)
 
@@ -102,7 +209,7 @@ def test_converter_reproduces_committed_model(tmp_path):
     assert run.returncode == 0, run.stderr
     produced = yaml.safe_load((tmp_path / "out.yml").read_text())
     assert produced == yaml.safe_load(YML.read_text())
-    assert all_passed(check_converted_model(SACINP, tmp_path / "out.yml"))
+    assert tally(check_converted_model(SACINP, tmp_path / "out.yml")) == EXPECTED_TALLY
 
 
 def test_frame_reactions_balance_applied_loads():
@@ -118,8 +225,48 @@ def test_frame_reactions_balance_applied_loads():
     plate = sum(b["Mass"] for b in doc["6DBuoys"] if b["Name"].startswith("PLATE_"))
     assert result["cases"]["SW"]["base_reaction_kn"][2] == pytest.approx(
         (converted_line_mass_t(doc) + plate) * 9.80665, rel=1e-6)
+    # reaction moments balance the applied moments about the origin
+    for case, applied in result["applied_moment_about_origin_knm"].items():
+        assert result["cases"][case]["base_moment_about_origin_knm"] == pytest.approx(
+            [-m for m in applied], abs=2e-3), case
     # case 3: 120 kN at z = 12 m -> 1440 kN m overturning about the origin
     assert result["cases"]["3"]["base_moment_about_origin_knm"][1] == pytest.approx(-1440.0, abs=1e-2)
+    # case 2: -12.12326689 kN at the brace mid-point (3.5, 6.06, -45): reaction moment (73.467, -42.431, 0)
+    assert result["cases"]["2"]["base_moment_about_origin_knm"] == pytest.approx([73.467, -42.431, 0.0], abs=2e-3)
     committed = json.loads((CASE / "frame_analysis.json").read_text())
     for case, row in committed["cases"].items():
         assert result["cases"][case]["base_reaction_kn"] == pytest.approx(row["base_reaction_kn"], abs=1e-3)
+
+
+def test_fixed_keyword_support_matches_digit_code():
+    # FIXED = 111111 (Bentley). With joint 101 left free the wind sway was 0.715026 m; fixed it is 0.140434 m.
+    pytest.importorskip("Pynite", reason="optional PyNiteFEA is not installed")
+    from digitalmodel.orcaflex.sacs_frame_analysis import run_analysis
+
+    text = SACINP.read_text().replace("JOINT  101   14.00   0.00 -45.00                      111111",
+                                      "JOINT  101   14.00   0.00 -45.00                      FIXED", 1)
+    model = parse_sacinp(text)
+    assert set(model.supports) == {"101", "102", "103"}
+    cases = run_analysis(model)
+    assert cases["3"]["max_horizontal_displacement_free_joint_m"] == pytest.approx(0.140434, abs=1e-6)
+    assert cases["3"]["base_reaction_kn"] == pytest.approx([-120.0, 0.0, 0.0], abs=1e-3)
+
+
+def test_frame_plate_weight_acts_at_area_centroid():
+    # Trapezoid leg face 101-102-202-201 (planar: the legs meet at one apex on the Z axis).
+    # The self-weight moment about the origin must equal the reader's mass x centre of
+    # gravity: area-weighted corner loads, not equal quarters at the corner average.
+    pytest.importorskip("Pynite", reason="optional PyNiteFEA is not installed")
+    from digitalmodel.orcaflex.sacs_frame_analysis import run_analysis
+
+    text = SACINP.read_text().replace("PLATE P001  201 202 203    PL1", "PLATE P001  101 102 202 201PL1")
+    model = parse_sacinp(text)
+    sw = model.self_weight()
+    w = sw["mass_t"] * 9.80665
+    cog = sw["cog_m"]
+    moment = run_analysis(model)["SW"]["base_moment_about_origin_knm"]
+    assert moment[:2] == pytest.approx([cog[1] * w, -cog[0] * w], abs=2e-3)
+    # the plate centroid differs from the corner average, so equal shares would fail this
+    plate = model.plates[0]
+    average = [sum(model.joints[j][i] for j in plate.joints) / 4 for i in range(3)]
+    assert math.dist(model.plate_centroid(plate)[:2], average[:2]) > 0.2

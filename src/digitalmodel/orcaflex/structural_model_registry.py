@@ -2,13 +2,16 @@
 
 The index is ``data/structural_model_registry.yml``. Each entry names its
 source and licence, the converter and commit, its counts, masses, bounding
-box, files and which checks passed. ``verify_entry`` recomputes the counts,
-masses and bounding box from the entry's sacinp.
+box, files and the matched-case tally (passed, failed and unsupported
+checks). ``verify_entry`` recomputes the counts, masses, downward applied
+load and bounding box from the entry's sacinp and reports any number that
+is missing, non-finite, malformed or different.
 """
 
 from __future__ import annotations
 
 import math
+import numbers
 from pathlib import Path
 
 import yaml
@@ -17,8 +20,12 @@ from digitalmodel.orcaflex.sacs_input import parse_sacinp
 
 DATA_DIR = Path(__file__).resolve().parent / "data"
 REGISTRY_PATH = DATA_DIR / "structural_model_registry.yml"
-REQUIRED = ("id", "structure_type", "source", "converter", "node_count", "member_count",
-            "structural_mass_t", "bounding_box_m", "files", "checks")
+REQUIRED = ("id", "structure_type", "source", "converter", "node_count", "member_count", "plate_count",
+            "structural_mass_t", "member_mass_t", "plate_mass_t", "applied_vertical_load_kn",
+            "bounding_box_m", "files", "checks")
+TOL_MASS_T = 1.0e-4  # registry values are written to 4 decimals
+TOL_LOAD_KN = 1.0e-4
+TOL_BOX_M = 1.0e-6
 
 
 def load_registry(path: str | Path = REGISTRY_PATH) -> list[dict]:
@@ -49,6 +56,24 @@ def entry_file(entry: dict, key: str, data_dir: Path = DATA_DIR) -> Path:
     return data_dir / entry["files"][key]
 
 
+def _real(value) -> float | None:
+    if isinstance(value, bool) or not isinstance(value, numbers.Real):
+        return None
+    value = float(value)
+    return value if math.isfinite(value) else None
+
+
+def _corners(value) -> list[float] | None:
+    """Six finite coordinates from [[x, y, z], [x, y, z]], else None."""
+    try:
+        if len(value) != 2 or any(len(corner) != 3 for corner in value):
+            return None
+        coords = [_real(c) for corner in value for c in corner]
+    except TypeError:
+        return None
+    return None if any(c is None for c in coords) else coords  # type: ignore[return-value]
+
+
 def verify_entry(entry: dict, data_dir: Path = DATA_DIR) -> list[str]:
     """Return mismatches between the entry and its sacinp (empty when all agree)."""
     problems = [f"file {k} missing" for k in entry["files"] if not entry_file(entry, k, data_dir).is_file()]
@@ -57,14 +82,19 @@ def verify_entry(entry: dict, data_dir: Path = DATA_DIR) -> list[str]:
     counts = {"node_count": len(model.joints), "member_count": len(model.members),
               "plate_count": len(model.plates)}
     for key, value in counts.items():
-        if key in entry and entry[key] != value:
-            problems.append(f"{key}: registry {entry[key]}, sacinp {value}")
-    for key, value in (("structural_mass_t", sw["mass_t"]), ("member_mass_t", sw["member_mass_t"]),
-                       ("plate_mass_t", sw["plate_mass_t"])):
-        if key in entry and not math.isclose(entry[key], value, abs_tol=1e-4):
-            problems.append(f"{key}: registry {entry[key]}, sacinp {value:.4f}")
+        given = entry.get(key)
+        if isinstance(given, bool) or not isinstance(given, numbers.Integral) or int(given) != value:
+            problems.append(f"{key}: registry {given!r}, sacinp {value}")
+    downward = -sum(min(model.load_resultant(c)[0][2], 0.0) for c in model.cases())
+    for key, value, tol in (("structural_mass_t", sw["mass_t"], TOL_MASS_T),
+                            ("member_mass_t", sw["member_mass_t"], TOL_MASS_T),
+                            ("plate_mass_t", sw["plate_mass_t"], TOL_MASS_T),
+                            ("applied_vertical_load_kn", downward, TOL_LOAD_KN)):
+        given = _real(entry.get(key))
+        if given is None or abs(given - value) > tol:
+            problems.append(f"{key}: registry {entry.get(key)!r}, sacinp {value:.4f}")
     lo, hi = model.bounding_box()
-    if any(not math.isclose(a, b, abs_tol=1e-6)
-           for a, b in zip([*lo, *hi], [*entry["bounding_box_m"][0], *entry["bounding_box_m"][1]])):
-        problems.append(f"bounding_box_m: sacinp {[lo, hi]}")
+    given_box = _corners(entry.get("bounding_box_m"))
+    if given_box is None or any(abs(a - b) > TOL_BOX_M for a, b in zip([*lo, *hi], given_box)):
+        problems.append(f"bounding_box_m: registry {entry.get('bounding_box_m')!r}, sacinp {[lo, hi]}")
     return problems

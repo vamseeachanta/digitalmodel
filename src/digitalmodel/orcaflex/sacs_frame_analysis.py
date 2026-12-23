@@ -5,16 +5,20 @@ Needs no OrcaFlex licence. PyNiteFEA (MIT, PyPI) is an optional dependency;
 
 Model
 -----
-* One node per SACS joint. A joint with fixity ``111111`` is fully fixed.
+* One node per SACS joint. Each 1 in a joint's six-digit fixity code
+  (``FIXED`` = ``111111``, ``PINNED`` = ``111000``) restrains that degree
+  of freedom; the reader refuses other codes and member releases.
 * One 3D beam per MEMBER, between its offset ends. An offset end is tied to
   its joint by a stiff massless link (section scaled by ``RIGID_FACTOR``).
 * Self-weight (case ``SW``): a uniform global -Z line load of
-  mass per metre x g on each member, and each plate's weight shared equally
-  between its corner joints.
-* Each sacinp LOADCN becomes one case of the same name: joint loads as nodal
-  forces, UNIF member loads as global line loads along the offset member.
+  mass per metre x g on each member, and each plate's weight lumped at its
+  corners by area (one third of each fan triangle per corner), which keeps
+  the plate's resultant at its area centroid.
+* Each sacinp LOADCN becomes one case of the same name: joint forces and
+  moments as nodal loads, UNIF member loads as global line loads along the
+  offset member, using the reader's own span (``SacsModel.unif_span``).
 
-Units: kN, m, kN/m2. Reactions are summed over the fixed joints and the
+Units: kN, m, kN/m2. Reactions are summed over the supported joints and the
 overturning moment is taken about the global origin.
 """
 
@@ -38,8 +42,9 @@ def build_frame(model: SacsModel):
     frame = FEModel3D()
     for jid, (x, y, z) in model.joints.items():
         frame.add_node(jid, x, y, z)
-        if model.fixity.get(jid) == "111111":
-            frame.def_support(jid, True, True, True, True, True, True)
+        code = model.fixity.get(jid, "")
+        if code:
+            frame.def_support(jid, *(c == "1" for c in code))
     for gid, g in model.groups.items():
         nu = g.young_kpa / (2.0 * g.shear_kpa) - 1.0
         frame.add_material(gid, g.young_kpa, g.shear_kpa, nu, 0.0)
@@ -64,27 +69,22 @@ def build_frame(model: SacsModel):
         frame.add_member_dist_load(m.name, "FZ", w, w, case=SELF_WEIGHT_CASE)
 
     for p in model.plates:
-        share = -model.plate_mass_t(p) * GRAVITY / len(p.joints)
-        for j in p.joints:
-            frame.add_node_load(j, "FZ", share, case=SELF_WEIGHT_CASE)
+        for j, weight in model.plate_corner_weights_kn(p).items():
+            frame.add_node_load(j, "FZ", -weight, case=SELF_WEIGHT_CASE)
 
     cases = [SELF_WEIGHT_CASE]
     for load in model.loads:
         if load.case not in cases:
             cases.append(load.case)
         if load.kind == "JOIN":
-            for axis, value in zip("XYZ", load.force_kn):
-                if value:
-                    frame.add_node_load(load.joints[0], "F" + axis, value, case=load.case)
+            for kind, values in (("F", load.force_kn), ("M", load.moment_knm)):
+                for axis, value in zip("XYZ", values):
+                    if value:
+                        frame.add_node_load(load.joints[0], kind + axis, value, case=load.case)
             continue
-        member = model.find_member(*load.joints)
-        length = model.member_length(member)
-        start = load.d1_m or 0.0
-        end = load.d2_m if load.d2_m else length
-        w1, w2 = load.w1_kn_m, load.w2_kn_m
-        if (member.joint_a, member.joint_b) != load.joints:  # load given from the other end
-            start, end, w1, w2 = length - end, length - start, w2, w1
-        frame.add_member_dist_load(member.name, "F" + load.direction, w1, w2, start, end, case=load.case)
+        span = model.unif_span(load)
+        frame.add_member_dist_load(span.member.name, "F" + load.direction, span.w_start, span.w_end,
+                                   span.start_m, span.end_m, case=load.case)
 
     for case in cases:
         frame.add_load_combo(case, {case: 1.0})
@@ -95,7 +95,7 @@ def run_analysis(model: SacsModel) -> dict:
     """Analyse every case; return base reactions and checks per case."""
     frame = build_frame(model)
     frame.analyze_linear(check_statics=False)
-    supports = [j for j, fix in model.fixity.items() if fix == "111111"]
+    supports = model.supports
     results = {}
     for combo in frame.load_combos:
         force = [0.0, 0.0, 0.0]
@@ -124,9 +124,14 @@ def summary(sacinp: str | Path) -> dict:
     """Mass, applied resultants and PyNite reactions for one sacinp."""
     model = parse_sacinp(sacinp)
     sw = model.self_weight()
-    applied = {SELF_WEIGHT_CASE: [0.0, 0.0, -sw["mass_t"] * GRAVITY]}
-    for case in dict.fromkeys(ld.case for ld in model.loads):
-        applied[case] = list(model.load_resultant(case)[0])
+    weight = sw["mass_t"] * GRAVITY
+    cog = sw["cog_m"]
+    applied = {SELF_WEIGHT_CASE: [0.0, 0.0, -weight]}
+    # weight -W at the centre of gravity: r x (0, 0, -W) = (-y W, x W, 0)
+    applied_moment = {SELF_WEIGHT_CASE: [-cog[1] * weight, cog[0] * weight, 0.0]}
+    for case in model.cases():
+        force, moment = model.load_resultant(case)
+        applied[case], applied_moment[case] = list(force), list(moment)
     from importlib.metadata import version
 
     return {
@@ -135,6 +140,7 @@ def summary(sacinp: str | Path) -> dict:
         "mass_t": round(sw["mass_t"], 4),
         "cog_m": [round(c, 4) for c in sw["cog_m"]],
         "applied_resultant_kn": {k: [round(v, 4) for v in f] for k, f in applied.items()},
+        "applied_moment_about_origin_knm": {k: [round(v, 3) for v in m] for k, m in applied_moment.items()},
         "cases": run_analysis(model),
     }
 
