@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "digest_convention": "SHA-256 of exact UTF-8/LF bytes; manifest excludes its own digest to avoid self-reference.",
+  "sources": {
+    "scripts/reports/build_offshore_resilience_module_report.py": "1cec27bbf8cd1a3439c274e5afd8179cd9cb551c4691c5adbb2008b3d59bf227",
+    "src/digitalmodel/structural/offshore_resilience/minimum_facility.py": "86cc7b94551e88031bebe1ecd4c84a541f309a5bc3fe8ecd0da0ce7c76523023",
+    "src/digitalmodel/structural/offshore_resilience/installation_checklist.py": "2a7e743eb844079dae810230e4aadf1d09e4068fc7d8d4edffaf8bd5c0bf2f1c",
+    "src/digitalmodel/structural/offshore_resilience/lifecycle_planning.py": "fb68f09f4dcc1622f376d40c8a29ade8316e71826faefff241f102db3f3ed9cf",
+    "src/digitalmodel/structural/offshore_resilience/structural_health.py": "25a1a3d2f2ebe1e53a078c39159f179382a002a0ab7dd87452414d7ebff66c7a",
+    "tests/structural/offshore_resilience/test_module_report_hand_values.py": "d4e58039873dceb969a3283f9ffcf23b87f285fe220cf447b07073867f7da921",
+    "tests/reporting/test_offshore_resilience_module_report.py": "4609937417ef560ff51229a1c47280cc2962f942e08028b6b52df65322c96281"
+  },
+  "artifacts": {
+    "index.html": "5bb3efaadad6e6ca7bd3ad4ab3a15d70066c83db0f1921bdde571c9a61094897",
+    "changes.json": "a4c64cd9ea11063270ca2cdf9ab426918529c750200d28fb75340f3189a12a0d",
+    "README.md": "bd90dd0bbebfebeac390472c33aa25ab0b88563f1d171e679a23c1047985d55b"
+  }
+}

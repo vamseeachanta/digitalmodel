@@ -79,7 +79,7 @@ class RiserLineTypeBuilder(BaseBuilder):
             "CentreOfMass": [0, 0],
             "BulkModulus": "Infinity",
             "MassPerUnitLength": mass,
-            "CompressionIsLimited": "No",
+            "CompressionIsLimited": "Yes" if lt.compression_is_limited else "No",
             "MinRadius": [lt.min_bend_radius, None] if lt.min_bend_radius else [None, None],
             "EI": [lt.bending_stiffness, None],
             "EA": lt.axial_stiffness,
