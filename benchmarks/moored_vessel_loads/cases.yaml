@@ -1,0 +1,4615 @@
+# Moored-vessel loads benchmark: Wang (1975) passing-ship surge, sway and yaw
+# (hydrodynamics.wang_passing_ship behind the passing_ship_forces workflow, and
+# the DYNMOOR PARSHIP port), DYNMOOR static wind force and height coefficient,
+# fender reactions, and OCIMF-convention wind and current force assembly
+# (marine_engineering.environmental_loading.ocimf). Run with
+# benchmarks/moored_vessel_loads/run.py. Mooring lines, anchors and catenaries
+# are scored in benchmarks/mooring.
+#
+# One entry per case:
+#   id           unique, prefixed by topic (wang-, parship-, wind-, fender-, ocimf-)
+#   function     the public function, method or workflow the case scores
+#   call / kwargs, or adapter / inputs   (see run.py)
+#   outputs      output name -> path into the result (call cases)
+#   expected     output name -> expected value; {raises: ValueError} for a refusal
+#   tolerance    {rel: x} and/or {abs: x}; a key per output overrides
+#   units        unit of every input key and expected output ("-" = none)
+#   source       type: textbook | standard | published_table | hand_calculation
+#                ref: the publication, by section or equation number only
+#   hand_calculation   the arithmetic behind the expected value
+#   assumed      true when the value could not be confirmed from two sources;
+#                such a case runs but is kept out of the score
+#   wang_reference     inputs of reference_wang.py, which recomputes the Wang
+#                      expected values independently (nested adaptive quadrature)
+#
+# Wang cases: the expected values come from reference_wang.py, a separate
+# evaluation of the double integrals printed in MARSIM'03 Eqs. (2.4)-(2.9);
+# it shares no code with the module. Tolerance 1e-6 relative covers the
+# module's 96-node Gauss-Legendre rule; PARSHIP's 50-panel Simpson rule gets 1 %.
+# SI cases: 300 m hulls with midship area 750 m2, sea water 1025 kg/m3, 3 m/s.
+# Legacy cases: ft, ft2, slug/ft3 (1.9905), ft/s -> lbf and lbf ft.
+#
+# Wind cases: 46 CFR 174.055 and the ABS MODU commentary give k = 0.00338
+# lbf/(ft2 kn2) and the Ch bands; areas are width x height at a centre height
+# above keel minus draft. OCIMF cases use a synthetic coefficient table
+# (ocimf_linear_table.csv, not OCIMF values) so that the force assembly,
+# interpolation and heading handling can be checked by hand.
+
+cases:
+- id: wang-sway-deep-abeam
+  function: digitalmodel.hydrodynamics.wang_passing_ship:wang_sway
+  call: digitalmodel.hydrodynamics.wang_passing_ship:wang_sway
+  kwargs:
+    stagger: 0.0
+    separation: 100.0
+    moored:
+      new: digitalmodel.hydrodynamics.wang_passing_ship:WangVessel
+      kwargs:
+        length: 300.0
+        midship_area: 750.0
+    passing:
+      new: digitalmodel.hydrodynamics.wang_passing_ship:WangVessel
+      kwargs:
+        length: 300.0
+        midship_area: 750.0
+    velocity: 3.0
+    density: 1025.0
+  outputs:
+    sway: ''
+  expected:
+    sway: 219895.8928
+  tolerance:
+    rel: 1.0e-06
+  units:
+    stagger: m
+    separation: m
+    moored: '-'
+    passing: '-'
+    velocity: m/s
+    density: kg/m3
+    sway: N
+  source:
+    type: hand_calculation
+    ref: Varyani, Krishnankutty & Vantorre, MARSIM'03 (2003), paper RC-33, Eqs. (2.4)-(2.6) deep water,
+      (2.7)-(2.9) method of images, (2.13)-(2.14) parabolic sectional area; the equations of Wang (1975),
+      J. Waterways Harbors Coastal Eng. Div. ASCE 101(WW3) 247
+  hand_calculation: 'Nested adaptive quadrature (reference_wang.py, epsrel 1e-11) of the raw double integral:
+    L1 300, A1 750, L2 300, A2 750, xi 0, eta 100, U 3, rho 1025. X = 0.000000e+00, Y = 2.198959e+05,
+    N = 0.000000e+00. Peak attraction when the ships are abeam (positive = toward the passing ship).'
+  wang_reference:
+    xi: 0.0
+    eta: 100.0
+    l1: 300.0
+    a1: 750.0
+    l2: 300.0
+    a2: 750.0
+    u: 3.0
+    rho: 1025.0
+- id: wang-surge-deep-abeam-zero
+  function: digitalmodel.hydrodynamics.wang_passing_ship:wang_surge
+  call: digitalmodel.hydrodynamics.wang_passing_ship:wang_surge
+  kwargs:
+    stagger: 0.0
+    separation: 100.0
+    moored:
+      new: digitalmodel.hydrodynamics.wang_passing_ship:WangVessel
+      kwargs:
+        length: 300.0
+        midship_area: 750.0
+    passing:
+      new: digitalmodel.hydrodynamics.wang_passing_ship:WangVessel
+      kwargs:
+        length: 300.0
+        midship_area: 750.0
+    velocity: 3.0
+    density: 1025.0
+  outputs:
+    surge: ''
+  expected:
+    surge: 0.0
+  tolerance:
+    abs: 1.0
+  units:
+    stagger: m
+    separation: m
+    moored: '-'
+    passing: '-'
+    velocity: m/s
+    density: kg/m3
+    surge: N
+  source:
+    type: hand_calculation
+    ref: Varyani, Krishnankutty & Vantorre, MARSIM'03 (2003), paper RC-33, Eqs. (2.4)-(2.6) deep water,
+      (2.7)-(2.9) method of images, (2.13)-(2.14) parabolic sectional area; the equations of Wang (1975),
+      J. Waterways Harbors Coastal Eng. Div. ASCE 101(WW3) 247
+  hand_calculation: 'Nested adaptive quadrature (reference_wang.py, epsrel 1e-11) of the raw double integral:
+    L1 300, A1 750, L2 300, A2 750, xi 0, eta 100, U 3, rho 1025. X = 0.000000e+00, Y = 2.198959e+05,
+    N = 0.000000e+00. Equal fore-aft symmetric hulls abeam: surge is odd in stagger, so X(0) = 0 (abs
+    tolerance 1 N against a 5.5e4 N peak).'
+  wang_reference:
+    xi: 0.0
+    eta: 100.0
+    l1: 300.0
+    a1: 750.0
+    l2: 300.0
+    a2: 750.0
+    u: 3.0
+    rho: 1025.0
+- id: wang-yaw-deep-abeam-zero
+  function: digitalmodel.hydrodynamics.wang_passing_ship:wang_yaw
+  call: digitalmodel.hydrodynamics.wang_passing_ship:wang_yaw
+  kwargs:
+    stagger: 0.0
+    separation: 100.0
+    moored:
+      new: digitalmodel.hydrodynamics.wang_passing_ship:WangVessel
+      kwargs:
+        length: 300.0
+        midship_area: 750.0
+    passing:
+      new: digitalmodel.hydrodynamics.wang_passing_ship:WangVessel
+      kwargs:
+        length: 300.0
+        midship_area: 750.0
+    velocity: 3.0
+    density: 1025.0
+  outputs:
+    yaw: ''
+  expected:
+    yaw: 0.0
+  tolerance:
+    abs: 100.0
+  units:
+    stagger: m
+    separation: m
+    moored: '-'
+    passing: '-'
+    velocity: m/s
+    density: kg/m3
+    yaw: N m
+  source:
+    type: hand_calculation
+    ref: Varyani, Krishnankutty & Vantorre, MARSIM'03 (2003), paper RC-33, Eqs. (2.4)-(2.6) deep water,
+      (2.7)-(2.9) method of images, (2.13)-(2.14) parabolic sectional area; the equations of Wang (1975),
+      J. Waterways Harbors Coastal Eng. Div. ASCE 101(WW3) 247
+  hand_calculation: 'Nested adaptive quadrature (reference_wang.py, epsrel 1e-11) of the raw double integral:
+    L1 300, A1 750, L2 300, A2 750, xi 0, eta 100, U 3, rho 1025. X = 0.000000e+00, Y = 2.198959e+05,
+    N = 0.000000e+00. Yaw is odd in stagger for equal symmetric hulls, so N(0) = 0 (abs 100 N m against
+    a 8.5e6 N m peak).'
+  wang_reference:
+    xi: 0.0
+    eta: 100.0
+    l1: 300.0
+    a1: 750.0
+    l2: 300.0
+    a2: 750.0
+    u: 3.0
+    rho: 1025.0
+- id: wang-surge-deep-ahead-half-length
+  function: digitalmodel.hydrodynamics.wang_passing_ship:wang_surge
+  call: digitalmodel.hydrodynamics.wang_passing_ship:wang_surge
+  kwargs:
+    stagger: 150.0
+    separation: 100.0
+    moored:
+      new: digitalmodel.hydrodynamics.wang_passing_ship:WangVessel
+      kwargs:
+        length: 300.0
+        midship_area: 750.0
+    passing:
+      new: digitalmodel.hydrodynamics.wang_passing_ship:WangVessel
+      kwargs:
+        length: 300.0
+        midship_area: 750.0
+    velocity: 3.0
+    density: 1025.0
+  outputs:
+    surge: ''
+  expected:
+    surge: 54677.32971
+  tolerance:
+    rel: 1.0e-06
+  units:
+    stagger: m
+    separation: m
+    moored: '-'
+    passing: '-'
+    velocity: m/s
+    density: kg/m3
+    surge: N
+  source:
+    type: hand_calculation
+    ref: Varyani, Krishnankutty & Vantorre, MARSIM'03 (2003), paper RC-33, Eqs. (2.4)-(2.6) deep water,
+      (2.7)-(2.9) method of images, (2.13)-(2.14) parabolic sectional area; the equations of Wang (1975),
+      J. Waterways Harbors Coastal Eng. Div. ASCE 101(WW3) 247
+  hand_calculation: 'Nested adaptive quadrature (reference_wang.py, epsrel 1e-11) of the raw double integral:
+    L1 300, A1 750, L2 300, A2 750, xi 150, eta 100, U 3, rho 1025. X = 5.467733e+04, Y = -3.700968e+04,
+    N = 8.450667e+06. Passing ship half a length ahead.'
+  wang_reference:
+    xi: 150.0
+    eta: 100.0
+    l1: 300.0
+    a1: 750.0
+    l2: 300.0
+    a2: 750.0
+    u: 3.0
+    rho: 1025.0
+- id: wang-sway-deep-ahead-half-length
+  function: digitalmodel.hydrodynamics.wang_passing_ship:wang_sway
+  call: digitalmodel.hydrodynamics.wang_passing_ship:wang_sway
+  kwargs:
+    stagger: 150.0
+    separation: 100.0
+    moored:
+      new: digitalmodel.hydrodynamics.wang_passing_ship:WangVessel
+      kwargs:
+        length: 300.0
+        midship_area: 750.0
+    passing:
+      new: digitalmodel.hydrodynamics.wang_passing_ship:WangVessel
+      kwargs:
+        length: 300.0
+        midship_area: 750.0
+    velocity: 3.0
+    density: 1025.0
+  outputs:
+    sway: ''
+  expected:
+    sway: -37009.68098
+  tolerance:
+    rel: 1.0e-06
+  units:
+    stagger: m
+    separation: m
+    moored: '-'
+    passing: '-'
+    velocity: m/s
+    density: kg/m3
+    sway: N
+  source:
+    type: hand_calculation
+    ref: Varyani, Krishnankutty & Vantorre, MARSIM'03 (2003), paper RC-33, Eqs. (2.4)-(2.6) deep water,
+      (2.7)-(2.9) method of images, (2.13)-(2.14) parabolic sectional area; the equations of Wang (1975),
+      J. Waterways Harbors Coastal Eng. Div. ASCE 101(WW3) 247
+  hand_calculation: 'Nested adaptive quadrature (reference_wang.py, epsrel 1e-11) of the raw double integral:
+    L1 300, A1 750, L2 300, A2 750, xi 150, eta 100, U 3, rho 1025. X = 5.467733e+04, Y = -3.700968e+04,
+    N = 8.450667e+06. Passing ship half a length ahead.'
+  wang_reference:
+    xi: 150.0
+    eta: 100.0
+    l1: 300.0
+    a1: 750.0
+    l2: 300.0
+    a2: 750.0
+    u: 3.0
+    rho: 1025.0
+- id: wang-yaw-deep-ahead-half-length
+  function: digitalmodel.hydrodynamics.wang_passing_ship:wang_yaw
+  call: digitalmodel.hydrodynamics.wang_passing_ship:wang_yaw
+  kwargs:
+    stagger: 150.0
+    separation: 100.0
+    moored:
+      new: digitalmodel.hydrodynamics.wang_passing_ship:WangVessel
+      kwargs:
+        length: 300.0
+        midship_area: 750.0
+    passing:
+      new: digitalmodel.hydrodynamics.wang_passing_ship:WangVessel
+      kwargs:
+        length: 300.0
+        midship_area: 750.0
+    velocity: 3.0
+    density: 1025.0
+  outputs:
+    yaw: ''
+  expected:
+    yaw: 8450667.263
+  tolerance:
+    rel: 1.0e-06
+  units:
+    stagger: m
+    separation: m
+    moored: '-'
+    passing: '-'
+    velocity: m/s
+    density: kg/m3
+    yaw: N m
+  source:
+    type: hand_calculation
+    ref: Varyani, Krishnankutty & Vantorre, MARSIM'03 (2003), paper RC-33, Eqs. (2.4)-(2.6) deep water,
+      (2.7)-(2.9) method of images, (2.13)-(2.14) parabolic sectional area; the equations of Wang (1975),
+      J. Waterways Harbors Coastal Eng. Div. ASCE 101(WW3) 247
+  hand_calculation: 'Nested adaptive quadrature (reference_wang.py, epsrel 1e-11) of the raw double integral:
+    L1 300, A1 750, L2 300, A2 750, xi 150, eta 100, U 3, rho 1025. X = 5.467733e+04, Y = -3.700968e+04,
+    N = 8.450667e+06. Passing ship half a length ahead.'
+  wang_reference:
+    xi: 150.0
+    eta: 100.0
+    l1: 300.0
+    a1: 750.0
+    l2: 300.0
+    a2: 750.0
+    u: 3.0
+    rho: 1025.0
+- id: wang-surge-deep-astern-half-length
+  function: digitalmodel.hydrodynamics.wang_passing_ship:wang_surge
+  call: digitalmodel.hydrodynamics.wang_passing_ship:wang_surge
+  kwargs:
+    stagger: -150.0
+    separation: 100.0
+    moored:
+      new: digitalmodel.hydrodynamics.wang_passing_ship:WangVessel
+      kwargs:
+        length: 300.0
+        midship_area: 750.0
+    passing:
+      new: digitalmodel.hydrodynamics.wang_passing_ship:WangVessel
+      kwargs:
+        length: 300.0
+        midship_area: 750.0
+    velocity: 3.0
+    density: 1025.0
+  outputs:
+    surge: ''
+  expected:
+    surge: -54677.32971
+  tolerance:
+    rel: 1.0e-06
+  units:
+    stagger: m
+    separation: m
+    moored: '-'
+    passing: '-'
+    velocity: m/s
+    density: kg/m3
+    surge: N
+  source:
+    type: hand_calculation
+    ref: Varyani, Krishnankutty & Vantorre, MARSIM'03 (2003), paper RC-33, Eqs. (2.4)-(2.6) deep water,
+      (2.7)-(2.9) method of images, (2.13)-(2.14) parabolic sectional area; the equations of Wang (1975),
+      J. Waterways Harbors Coastal Eng. Div. ASCE 101(WW3) 247
+  hand_calculation: 'Nested adaptive quadrature (reference_wang.py, epsrel 1e-11) of the raw double integral:
+    L1 300, A1 750, L2 300, A2 750, xi -150, eta 100, U 3, rho 1025. X = -5.467733e+04, Y = -3.700968e+04,
+    N = -8.450667e+06. Mirror of the +L/2 case: odd in stagger, so the value is -1 x the +L/2 value 5.467733e+04.'
+  wang_reference:
+    xi: -150.0
+    eta: 100.0
+    l1: 300.0
+    a1: 750.0
+    l2: 300.0
+    a2: 750.0
+    u: 3.0
+    rho: 1025.0
+- id: wang-sway-deep-astern-half-length
+  function: digitalmodel.hydrodynamics.wang_passing_ship:wang_sway
+  call: digitalmodel.hydrodynamics.wang_passing_ship:wang_sway
+  kwargs:
+    stagger: -150.0
+    separation: 100.0
+    moored:
+      new: digitalmodel.hydrodynamics.wang_passing_ship:WangVessel
+      kwargs:
+        length: 300.0
+        midship_area: 750.0
+    passing:
+      new: digitalmodel.hydrodynamics.wang_passing_ship:WangVessel
+      kwargs:
+        length: 300.0
+        midship_area: 750.0
+    velocity: 3.0
+    density: 1025.0
+  outputs:
+    sway: ''
+  expected:
+    sway: -37009.68098
+  tolerance:
+    rel: 1.0e-06
+  units:
+    stagger: m
+    separation: m
+    moored: '-'
+    passing: '-'
+    velocity: m/s
+    density: kg/m3
+    sway: N
+  source:
+    type: hand_calculation
+    ref: Varyani, Krishnankutty & Vantorre, MARSIM'03 (2003), paper RC-33, Eqs. (2.4)-(2.6) deep water,
+      (2.7)-(2.9) method of images, (2.13)-(2.14) parabolic sectional area; the equations of Wang (1975),
+      J. Waterways Harbors Coastal Eng. Div. ASCE 101(WW3) 247
+  hand_calculation: 'Nested adaptive quadrature (reference_wang.py, epsrel 1e-11) of the raw double integral:
+    L1 300, A1 750, L2 300, A2 750, xi -150, eta 100, U 3, rho 1025. X = -5.467733e+04, Y = -3.700968e+04,
+    N = -8.450667e+06. Mirror of the +L/2 case: even in stagger, so the value is +1 x the +L/2 value -3.700968e+04.'
+  wang_reference:
+    xi: -150.0
+    eta: 100.0
+    l1: 300.0
+    a1: 750.0
+    l2: 300.0
+    a2: 750.0
+    u: 3.0
+    rho: 1025.0
+- id: wang-yaw-deep-astern-half-length
+  function: digitalmodel.hydrodynamics.wang_passing_ship:wang_yaw
+  call: digitalmodel.hydrodynamics.wang_passing_ship:wang_yaw
+  kwargs:
+    stagger: -150.0
+    separation: 100.0
+    moored:
+      new: digitalmodel.hydrodynamics.wang_passing_ship:WangVessel
+      kwargs:
+        length: 300.0
+        midship_area: 750.0
+    passing:
+      new: digitalmodel.hydrodynamics.wang_passing_ship:WangVessel
+      kwargs:
+        length: 300.0
+        midship_area: 750.0
+    velocity: 3.0
+    density: 1025.0
+  outputs:
+    yaw: ''
+  expected:
+    yaw: -8450667.263
+  tolerance:
+    rel: 1.0e-06
+  units:
+    stagger: m
+    separation: m
+    moored: '-'
+    passing: '-'
+    velocity: m/s
+    density: kg/m3
+    yaw: N m
+  source:
+    type: hand_calculation
+    ref: Varyani, Krishnankutty & Vantorre, MARSIM'03 (2003), paper RC-33, Eqs. (2.4)-(2.6) deep water,
+      (2.7)-(2.9) method of images, (2.13)-(2.14) parabolic sectional area; the equations of Wang (1975),
+      J. Waterways Harbors Coastal Eng. Div. ASCE 101(WW3) 247
+  hand_calculation: 'Nested adaptive quadrature (reference_wang.py, epsrel 1e-11) of the raw double integral:
+    L1 300, A1 750, L2 300, A2 750, xi -150, eta 100, U 3, rho 1025. X = -5.467733e+04, Y = -3.700968e+04,
+    N = -8.450667e+06. Mirror of the +L/2 case: odd in stagger, so the value is -1 x the +L/2 value 8.450667e+06.'
+  wang_reference:
+    xi: -150.0
+    eta: 100.0
+    l1: 300.0
+    a1: 750.0
+    l2: 300.0
+    a2: 750.0
+    u: 3.0
+    rho: 1025.0
+- id: wang-surge-deep-astern-one-length
+  function: digitalmodel.hydrodynamics.wang_passing_ship:wang_surge
+  call: digitalmodel.hydrodynamics.wang_passing_ship:wang_surge
+  kwargs:
+    stagger: -300.0
+    separation: 100.0
+    moored:
+      new: digitalmodel.hydrodynamics.wang_passing_ship:WangVessel
+      kwargs:
+        length: 300.0
+        midship_area: 750.0
+    passing:
+      new: digitalmodel.hydrodynamics.wang_passing_ship:WangVessel
+      kwargs:
+        length: 300.0
+        midship_area: 750.0
+    velocity: 3.0
+    density: 1025.0
+  outputs:
+    surge: ''
+  expected:
+    surge: 12014.50911
+  tolerance:
+    rel: 1.0e-06
+  units:
+    stagger: m
+    separation: m
+    moored: '-'
+    passing: '-'
+    velocity: m/s
+    density: kg/m3
+    surge: N
+  source:
+    type: hand_calculation
+    ref: Varyani, Krishnankutty & Vantorre, MARSIM'03 (2003), paper RC-33, Eqs. (2.4)-(2.6) deep water,
+      (2.7)-(2.9) method of images, (2.13)-(2.14) parabolic sectional area; the equations of Wang (1975),
+      J. Waterways Harbors Coastal Eng. Div. ASCE 101(WW3) 247
+  hand_calculation: 'Nested adaptive quadrature (reference_wang.py, epsrel 1e-11) of the raw double integral:
+    L1 300, A1 750, L2 300, A2 750, xi -300, eta 100, U 3, rho 1025. X = 1.201451e+04, Y = -6.015582e+04,
+    N = 3.441137e+06. Passing ship one length astern: sway is repulsive (negative).'
+  wang_reference:
+    xi: -300.0
+    eta: 100.0
+    l1: 300.0
+    a1: 750.0
+    l2: 300.0
+    a2: 750.0
+    u: 3.0
+    rho: 1025.0
+- id: wang-sway-deep-astern-one-length
+  function: digitalmodel.hydrodynamics.wang_passing_ship:wang_sway
+  call: digitalmodel.hydrodynamics.wang_passing_ship:wang_sway
+  kwargs:
+    stagger: -300.0
+    separation: 100.0
+    moored:
+      new: digitalmodel.hydrodynamics.wang_passing_ship:WangVessel
+      kwargs:
+        length: 300.0
+        midship_area: 750.0
+    passing:
+      new: digitalmodel.hydrodynamics.wang_passing_ship:WangVessel
+      kwargs:
+        length: 300.0
+        midship_area: 750.0
+    velocity: 3.0
+    density: 1025.0
+  outputs:
+    sway: ''
+  expected:
+    sway: -60155.82422
+  tolerance:
+    rel: 1.0e-06
+  units:
+    stagger: m
+    separation: m
+    moored: '-'
+    passing: '-'
+    velocity: m/s
+    density: kg/m3
+    sway: N
+  source:
+    type: hand_calculation
+    ref: Varyani, Krishnankutty & Vantorre, MARSIM'03 (2003), paper RC-33, Eqs. (2.4)-(2.6) deep water,
+      (2.7)-(2.9) method of images, (2.13)-(2.14) parabolic sectional area; the equations of Wang (1975),
+      J. Waterways Harbors Coastal Eng. Div. ASCE 101(WW3) 247
+  hand_calculation: 'Nested adaptive quadrature (reference_wang.py, epsrel 1e-11) of the raw double integral:
+    L1 300, A1 750, L2 300, A2 750, xi -300, eta 100, U 3, rho 1025. X = 1.201451e+04, Y = -6.015582e+04,
+    N = 3.441137e+06. Passing ship one length astern: sway is repulsive (negative).'
+  wang_reference:
+    xi: -300.0
+    eta: 100.0
+    l1: 300.0
+    a1: 750.0
+    l2: 300.0
+    a2: 750.0
+    u: 3.0
+    rho: 1025.0
+- id: wang-yaw-deep-astern-one-length
+  function: digitalmodel.hydrodynamics.wang_passing_ship:wang_yaw
+  call: digitalmodel.hydrodynamics.wang_passing_ship:wang_yaw
+  kwargs:
+    stagger: -300.0
+    separation: 100.0
+    moored:
+      new: digitalmodel.hydrodynamics.wang_passing_ship:WangVessel
+      kwargs:
+        length: 300.0
+        midship_area: 750.0
+    passing:
+      new: digitalmodel.hydrodynamics.wang_passing_ship:WangVessel
+      kwargs:
+        length: 300.0
+        midship_area: 750.0
+    velocity: 3.0
+    density: 1025.0
+  outputs:
+    yaw: ''
+  expected:
+    yaw: 3441137.147
+  tolerance:
+    rel: 1.0e-06
+  units:
+    stagger: m
+    separation: m
+    moored: '-'
+    passing: '-'
+    velocity: m/s
+    density: kg/m3
+    yaw: N m
+  source:
+    type: hand_calculation
+    ref: Varyani, Krishnankutty & Vantorre, MARSIM'03 (2003), paper RC-33, Eqs. (2.4)-(2.6) deep water,
+      (2.7)-(2.9) method of images, (2.13)-(2.14) parabolic sectional area; the equations of Wang (1975),
+      J. Waterways Harbors Coastal Eng. Div. ASCE 101(WW3) 247
+  hand_calculation: 'Nested adaptive quadrature (reference_wang.py, epsrel 1e-11) of the raw double integral:
+    L1 300, A1 750, L2 300, A2 750, xi -300, eta 100, U 3, rho 1025. X = 1.201451e+04, Y = -6.015582e+04,
+    N = 3.441137e+06. Passing ship one length astern: sway is repulsive (negative).'
+  wang_reference:
+    xi: -300.0
+    eta: 100.0
+    l1: 300.0
+    a1: 750.0
+    l2: 300.0
+    a2: 750.0
+    u: 3.0
+    rho: 1025.0
+- id: wang-surge-deep-two-lengths-ahead
+  function: digitalmodel.hydrodynamics.wang_passing_ship:wang_surge
+  call: digitalmodel.hydrodynamics.wang_passing_ship:wang_surge
+  kwargs:
+    stagger: 600.0
+    separation: 100.0
+    moored:
+      new: digitalmodel.hydrodynamics.wang_passing_ship:WangVessel
+      kwargs:
+        length: 300.0
+        midship_area: 750.0
+    passing:
+      new: digitalmodel.hydrodynamics.wang_passing_ship:WangVessel
+      kwargs:
+        length: 300.0
+        midship_area: 750.0
+    velocity: 3.0
+    density: 1025.0
+  outputs:
+    surge: ''
+  expected:
+    surge: -1674.584542
+  tolerance:
+    rel: 1.0e-06
+  units:
+    stagger: m
+    separation: m
+    moored: '-'
+    passing: '-'
+    velocity: m/s
+    density: kg/m3
+    surge: N
+  source:
+    type: hand_calculation
+    ref: Varyani, Krishnankutty & Vantorre, MARSIM'03 (2003), paper RC-33, Eqs. (2.4)-(2.6) deep water,
+      (2.7)-(2.9) method of images, (2.13)-(2.14) parabolic sectional area; the equations of Wang (1975),
+      J. Waterways Harbors Coastal Eng. Div. ASCE 101(WW3) 247
+  hand_calculation: 'Nested adaptive quadrature (reference_wang.py, epsrel 1e-11) of the raw double integral:
+    L1 300, A1 750, L2 300, A2 750, xi 600, eta 100, U 3, rho 1025. X = -1.674585e+03, Y = -1.344386e+03,
+    N = -5.165048e+04. Two lengths ahead: the loads have almost decayed.'
+  wang_reference:
+    xi: 600.0
+    eta: 100.0
+    l1: 300.0
+    a1: 750.0
+    l2: 300.0
+    a2: 750.0
+    u: 3.0
+    rho: 1025.0
+- id: wang-sway-deep-two-lengths-ahead
+  function: digitalmodel.hydrodynamics.wang_passing_ship:wang_sway
+  call: digitalmodel.hydrodynamics.wang_passing_ship:wang_sway
+  kwargs:
+    stagger: 600.0
+    separation: 100.0
+    moored:
+      new: digitalmodel.hydrodynamics.wang_passing_ship:WangVessel
+      kwargs:
+        length: 300.0
+        midship_area: 750.0
+    passing:
+      new: digitalmodel.hydrodynamics.wang_passing_ship:WangVessel
+      kwargs:
+        length: 300.0
+        midship_area: 750.0
+    velocity: 3.0
+    density: 1025.0
+  outputs:
+    sway: ''
+  expected:
+    sway: -1344.386246
+  tolerance:
+    rel: 1.0e-06
+  units:
+    stagger: m
+    separation: m
+    moored: '-'
+    passing: '-'
+    velocity: m/s
+    density: kg/m3
+    sway: N
+  source:
+    type: hand_calculation
+    ref: Varyani, Krishnankutty & Vantorre, MARSIM'03 (2003), paper RC-33, Eqs. (2.4)-(2.6) deep water,
+      (2.7)-(2.9) method of images, (2.13)-(2.14) parabolic sectional area; the equations of Wang (1975),
+      J. Waterways Harbors Coastal Eng. Div. ASCE 101(WW3) 247
+  hand_calculation: 'Nested adaptive quadrature (reference_wang.py, epsrel 1e-11) of the raw double integral:
+    L1 300, A1 750, L2 300, A2 750, xi 600, eta 100, U 3, rho 1025. X = -1.674585e+03, Y = -1.344386e+03,
+    N = -5.165048e+04. Two lengths ahead: the loads have almost decayed.'
+  wang_reference:
+    xi: 600.0
+    eta: 100.0
+    l1: 300.0
+    a1: 750.0
+    l2: 300.0
+    a2: 750.0
+    u: 3.0
+    rho: 1025.0
+- id: wang-yaw-deep-two-lengths-ahead
+  function: digitalmodel.hydrodynamics.wang_passing_ship:wang_yaw
+  call: digitalmodel.hydrodynamics.wang_passing_ship:wang_yaw
+  kwargs:
+    stagger: 600.0
+    separation: 100.0
+    moored:
+      new: digitalmodel.hydrodynamics.wang_passing_ship:WangVessel
+      kwargs:
+        length: 300.0
+        midship_area: 750.0
+    passing:
+      new: digitalmodel.hydrodynamics.wang_passing_ship:WangVessel
+      kwargs:
+        length: 300.0
+        midship_area: 750.0
+    velocity: 3.0
+    density: 1025.0
+  outputs:
+    yaw: ''
+  expected:
+    yaw: -51650.47778
+  tolerance:
+    rel: 1.0e-06
+  units:
+    stagger: m
+    separation: m
+    moored: '-'
+    passing: '-'
+    velocity: m/s
+    density: kg/m3
+    yaw: N m
+  source:
+    type: hand_calculation
+    ref: Varyani, Krishnankutty & Vantorre, MARSIM'03 (2003), paper RC-33, Eqs. (2.4)-(2.6) deep water,
+      (2.7)-(2.9) method of images, (2.13)-(2.14) parabolic sectional area; the equations of Wang (1975),
+      J. Waterways Harbors Coastal Eng. Div. ASCE 101(WW3) 247
+  hand_calculation: 'Nested adaptive quadrature (reference_wang.py, epsrel 1e-11) of the raw double integral:
+    L1 300, A1 750, L2 300, A2 750, xi 600, eta 100, U 3, rho 1025. X = -1.674585e+03, Y = -1.344386e+03,
+    N = -5.165048e+04. Two lengths ahead: the loads have almost decayed.'
+  wang_reference:
+    xi: 600.0
+    eta: 100.0
+    l1: 300.0
+    a1: 750.0
+    l2: 300.0
+    a2: 750.0
+    u: 3.0
+    rho: 1025.0
+- id: wang-surge-deep-close-60m
+  function: digitalmodel.hydrodynamics.wang_passing_ship:wang_surge
+  call: digitalmodel.hydrodynamics.wang_passing_ship:wang_surge
+  kwargs:
+    stagger: 75.0
+    separation: 60.0
+    moored:
+      new: digitalmodel.hydrodynamics.wang_passing_ship:WangVessel
+      kwargs:
+        length: 300.0
+        midship_area: 750.0
+    passing:
+      new: digitalmodel.hydrodynamics.wang_passing_ship:WangVessel
+      kwargs:
+        length: 300.0
+        midship_area: 750.0
+    velocity: 3.0
+    density: 1025.0
+  outputs:
+    surge: ''
+  expected:
+    surge: 131856.8219
+  tolerance:
+    rel: 1.0e-06
+  units:
+    stagger: m
+    separation: m
+    moored: '-'
+    passing: '-'
+    velocity: m/s
+    density: kg/m3
+    surge: N
+  source:
+    type: hand_calculation
+    ref: Varyani, Krishnankutty & Vantorre, MARSIM'03 (2003), paper RC-33, Eqs. (2.4)-(2.6) deep water,
+      (2.7)-(2.9) method of images, (2.13)-(2.14) parabolic sectional area; the equations of Wang (1975),
+      J. Waterways Harbors Coastal Eng. Div. ASCE 101(WW3) 247
+  hand_calculation: 'Nested adaptive quadrature (reference_wang.py, epsrel 1e-11) of the raw double integral:
+    L1 300, A1 750, L2 300, A2 750, xi 75, eta 60, U 3, rho 1025. X = 1.318568e+05, Y = 2.499857e+05,
+    N = 3.375750e+07. Close pass, 60 m centreline separation (1.25 beams), quarter length ahead.'
+  wang_reference:
+    xi: 75.0
+    eta: 60.0
+    l1: 300.0
+    a1: 750.0
+    l2: 300.0
+    a2: 750.0
+    u: 3.0
+    rho: 1025.0
+- id: wang-sway-deep-close-60m
+  function: digitalmodel.hydrodynamics.wang_passing_ship:wang_sway
+  call: digitalmodel.hydrodynamics.wang_passing_ship:wang_sway
+  kwargs:
+    stagger: 75.0
+    separation: 60.0
+    moored:
+      new: digitalmodel.hydrodynamics.wang_passing_ship:WangVessel
+      kwargs:
+        length: 300.0
+        midship_area: 750.0
+    passing:
+      new: digitalmodel.hydrodynamics.wang_passing_ship:WangVessel
+      kwargs:
+        length: 300.0
+        midship_area: 750.0
+    velocity: 3.0
+    density: 1025.0
+  outputs:
+    sway: ''
+  expected:
+    sway: 249985.6824
+  tolerance:
+    rel: 1.0e-06
+  units:
+    stagger: m
+    separation: m
+    moored: '-'
+    passing: '-'
+    velocity: m/s
+    density: kg/m3
+    sway: N
+  source:
+    type: hand_calculation
+    ref: Varyani, Krishnankutty & Vantorre, MARSIM'03 (2003), paper RC-33, Eqs. (2.4)-(2.6) deep water,
+      (2.7)-(2.9) method of images, (2.13)-(2.14) parabolic sectional area; the equations of Wang (1975),
+      J. Waterways Harbors Coastal Eng. Div. ASCE 101(WW3) 247
+  hand_calculation: 'Nested adaptive quadrature (reference_wang.py, epsrel 1e-11) of the raw double integral:
+    L1 300, A1 750, L2 300, A2 750, xi 75, eta 60, U 3, rho 1025. X = 1.318568e+05, Y = 2.499857e+05,
+    N = 3.375750e+07. Close pass, 60 m centreline separation (1.25 beams), quarter length ahead.'
+  wang_reference:
+    xi: 75.0
+    eta: 60.0
+    l1: 300.0
+    a1: 750.0
+    l2: 300.0
+    a2: 750.0
+    u: 3.0
+    rho: 1025.0
+- id: wang-yaw-deep-close-60m
+  function: digitalmodel.hydrodynamics.wang_passing_ship:wang_yaw
+  call: digitalmodel.hydrodynamics.wang_passing_ship:wang_yaw
+  kwargs:
+    stagger: 75.0
+    separation: 60.0
+    moored:
+      new: digitalmodel.hydrodynamics.wang_passing_ship:WangVessel
+      kwargs:
+        length: 300.0
+        midship_area: 750.0
+    passing:
+      new: digitalmodel.hydrodynamics.wang_passing_ship:WangVessel
+      kwargs:
+        length: 300.0
+        midship_area: 750.0
+    velocity: 3.0
+    density: 1025.0
+  outputs:
+    yaw: ''
+  expected:
+    yaw: 33757497.88
+  tolerance:
+    rel: 1.0e-06
+  units:
+    stagger: m
+    separation: m
+    moored: '-'
+    passing: '-'
+    velocity: m/s
+    density: kg/m3
+    yaw: N m
+  source:
+    type: hand_calculation
+    ref: Varyani, Krishnankutty & Vantorre, MARSIM'03 (2003), paper RC-33, Eqs. (2.4)-(2.6) deep water,
+      (2.7)-(2.9) method of images, (2.13)-(2.14) parabolic sectional area; the equations of Wang (1975),
+      J. Waterways Harbors Coastal Eng. Div. ASCE 101(WW3) 247
+  hand_calculation: 'Nested adaptive quadrature (reference_wang.py, epsrel 1e-11) of the raw double integral:
+    L1 300, A1 750, L2 300, A2 750, xi 75, eta 60, U 3, rho 1025. X = 1.318568e+05, Y = 2.499857e+05,
+    N = 3.375750e+07. Close pass, 60 m centreline separation (1.25 beams), quarter length ahead.'
+  wang_reference:
+    xi: 75.0
+    eta: 60.0
+    l1: 300.0
+    a1: 750.0
+    l2: 300.0
+    a2: 750.0
+    u: 3.0
+    rho: 1025.0
+- id: wang-sway-deep-wide-300m
+  function: digitalmodel.hydrodynamics.wang_passing_ship:wang_sway
+  call: digitalmodel.hydrodynamics.wang_passing_ship:wang_sway
+  kwargs:
+    stagger: 0.0
+    separation: 300.0
+    moored:
+      new: digitalmodel.hydrodynamics.wang_passing_ship:WangVessel
+      kwargs:
+        length: 300.0
+        midship_area: 750.0
+    passing:
+      new: digitalmodel.hydrodynamics.wang_passing_ship:WangVessel
+      kwargs:
+        length: 300.0
+        midship_area: 750.0
+    velocity: 3.0
+    density: 1025.0
+  outputs:
+    sway: ''
+  expected:
+    sway: 13912.27607
+  tolerance:
+    rel: 1.0e-06
+  units:
+    stagger: m
+    separation: m
+    moored: '-'
+    passing: '-'
+    velocity: m/s
+    density: kg/m3
+    sway: N
+  source:
+    type: hand_calculation
+    ref: Varyani, Krishnankutty & Vantorre, MARSIM'03 (2003), paper RC-33, Eqs. (2.4)-(2.6) deep water,
+      (2.7)-(2.9) method of images, (2.13)-(2.14) parabolic sectional area; the equations of Wang (1975),
+      J. Waterways Harbors Coastal Eng. Div. ASCE 101(WW3) 247
+  hand_calculation: 'Nested adaptive quadrature (reference_wang.py, epsrel 1e-11) of the raw double integral:
+    L1 300, A1 750, L2 300, A2 750, xi 0, eta 300, U 3, rho 1025. X = 0.000000e+00, Y = 1.391228e+04,
+    N = 0.000000e+00. Separation of one ship length.'
+  wang_reference:
+    xi: 0.0
+    eta: 300.0
+    l1: 300.0
+    a1: 750.0
+    l2: 300.0
+    a2: 750.0
+    u: 3.0
+    rho: 1025.0
+- id: wang-surge-deep-wide-300m
+  function: digitalmodel.hydrodynamics.wang_passing_ship:wang_surge
+  call: digitalmodel.hydrodynamics.wang_passing_ship:wang_surge
+  kwargs:
+    stagger: 150.0
+    separation: 300.0
+    moored:
+      new: digitalmodel.hydrodynamics.wang_passing_ship:WangVessel
+      kwargs:
+        length: 300.0
+        midship_area: 750.0
+    passing:
+      new: digitalmodel.hydrodynamics.wang_passing_ship:WangVessel
+      kwargs:
+        length: 300.0
+        midship_area: 750.0
+    velocity: 3.0
+    density: 1025.0
+  outputs:
+    surge: ''
+  expected:
+    surge: 4542.266362
+  tolerance:
+    rel: 1.0e-06
+  units:
+    stagger: m
+    separation: m
+    moored: '-'
+    passing: '-'
+    velocity: m/s
+    density: kg/m3
+    surge: N
+  source:
+    type: hand_calculation
+    ref: Varyani, Krishnankutty & Vantorre, MARSIM'03 (2003), paper RC-33, Eqs. (2.4)-(2.6) deep water,
+      (2.7)-(2.9) method of images, (2.13)-(2.14) parabolic sectional area; the equations of Wang (1975),
+      J. Waterways Harbors Coastal Eng. Div. ASCE 101(WW3) 247
+  hand_calculation: 'Nested adaptive quadrature (reference_wang.py, epsrel 1e-11) of the raw double integral:
+    L1 300, A1 750, L2 300, A2 750, xi 150, eta 300, U 3, rho 1025. X = 4.542266e+03, Y = 3.970014e+03,
+    N = 4.617317e+05. Separation of one ship length.'
+  wang_reference:
+    xi: 150.0
+    eta: 300.0
+    l1: 300.0
+    a1: 750.0
+    l2: 300.0
+    a2: 750.0
+    u: 3.0
+    rho: 1025.0
+- id: wang-sway-deep-far-field-asymptote
+  function: digitalmodel.hydrodynamics.wang_passing_ship:wang_sway
+  call: digitalmodel.hydrodynamics.wang_passing_ship:wang_sway
+  kwargs:
+    stagger: 0.0
+    separation: 6000.0
+    moored:
+      new: digitalmodel.hydrodynamics.wang_passing_ship:WangVessel
+      kwargs:
+        length: 300.0
+        midship_area: 750.0
+    passing:
+      new: digitalmodel.hydrodynamics.wang_passing_ship:WangVessel
+      kwargs:
+        length: 300.0
+        midship_area: 750.0
+    velocity: 3.0
+    density: 1025.0
+  outputs:
+    sway: ''
+  expected:
+    sway: 0.1529379531
+  tolerance:
+    rel: 0.003
+  units:
+    stagger: m
+    separation: m
+    moored: '-'
+    passing: '-'
+    velocity: m/s
+    density: kg/m3
+    sway: N
+  source:
+    type: hand_calculation
+    ref: Varyani, Krishnankutty & Vantorre, MARSIM'03 (2003), paper RC-33, Eqs. (2.4)-(2.6) deep water,
+      (2.7)-(2.9) method of images, (2.13)-(2.14) parabolic sectional area; the equations of Wang (1975),
+      J. Waterways Harbors Coastal Eng. Div. ASCE 101(WW3) 247
+  hand_calculation: 'Nested adaptive quadrature (reference_wang.py, epsrel 1e-11) of the raw double integral:
+    L1 300, A1 750, L2 300, A2 750, xi 0, eta 6000, U 3, rho 1025. X = 0.000000e+00, Y = 1.526517e-01,
+    N = 0.000000e+00. Independent far-field limit: expand (R^2+eta^2)^-1.5 = eta^-3 (1 - 1.5 R^2/eta^2);
+    int S'' = 0 and int x S'' = -V give Y = 3 rho U^2 V1 V2 / (pi eta^4) with V = (2/3) A L = 150000 m3:
+    3 x 1025 x 9 x 150000^2 / (pi x 6000^4) = 1.529380e-01 N. Next term is O((L/eta)^2) = 2.5e-3; quadrature
+    gives 1.526517e-01 (-0.187 %).'
+  wang_reference:
+    xi: 0.0
+    eta: 6000.0
+    l1: 300.0
+    a1: 750.0
+    l2: 300.0
+    a2: 750.0
+    u: 3.0
+    rho: 1025.0
+- id: wang-sway-deep-half-speed
+  function: digitalmodel.hydrodynamics.wang_passing_ship:wang_sway
+  call: digitalmodel.hydrodynamics.wang_passing_ship:wang_sway
+  kwargs:
+    stagger: 0.0
+    separation: 100.0
+    moored:
+      new: digitalmodel.hydrodynamics.wang_passing_ship:WangVessel
+      kwargs:
+        length: 300.0
+        midship_area: 750.0
+    passing:
+      new: digitalmodel.hydrodynamics.wang_passing_ship:WangVessel
+      kwargs:
+        length: 300.0
+        midship_area: 750.0
+    velocity: 1.5
+    density: 1025.0
+  outputs:
+    sway: ''
+  expected:
+    sway: 54973.97321
+  tolerance:
+    rel: 1.0e-06
+  units:
+    stagger: m
+    separation: m
+    moored: '-'
+    passing: '-'
+    velocity: m/s
+    density: kg/m3
+    sway: N
+  source:
+    type: hand_calculation
+    ref: Varyani, Krishnankutty & Vantorre, MARSIM'03 (2003), paper RC-33, Eqs. (2.4)-(2.6) deep water,
+      (2.7)-(2.9) method of images, (2.13)-(2.14) parabolic sectional area; the equations of Wang (1975),
+      J. Waterways Harbors Coastal Eng. Div. ASCE 101(WW3) 247
+  hand_calculation: 'Nested adaptive quadrature (reference_wang.py, epsrel 1e-11) of the raw double integral:
+    L1 300, A1 750, L2 300, A2 750, xi 0, eta 100, U 1.5, rho 1025. X = 0.000000e+00, Y = 5.497397e+04,
+    N = 0.000000e+00. Half speed: forces scale with U^2, a quarter of wang-sway-deep-abeam.'
+  wang_reference:
+    xi: 0.0
+    eta: 100.0
+    l1: 300.0
+    a1: 750.0
+    l2: 300.0
+    a2: 750.0
+    u: 1.5
+    rho: 1025.0
+- id: wang-sway-deep-negative-velocity
+  function: digitalmodel.hydrodynamics.wang_passing_ship:wang_sway
+  call: digitalmodel.hydrodynamics.wang_passing_ship:wang_sway
+  kwargs:
+    stagger: 0.0
+    separation: 100.0
+    moored:
+      new: digitalmodel.hydrodynamics.wang_passing_ship:WangVessel
+      kwargs:
+        length: 300.0
+        midship_area: 750.0
+    passing:
+      new: digitalmodel.hydrodynamics.wang_passing_ship:WangVessel
+      kwargs:
+        length: 300.0
+        midship_area: 750.0
+    velocity: -3.0
+    density: 1025.0
+  outputs:
+    sway: ''
+  expected:
+    sway: 219895.8928
+  tolerance:
+    rel: 1.0e-06
+  units:
+    stagger: m
+    separation: m
+    moored: '-'
+    passing: '-'
+    velocity: m/s
+    density: kg/m3
+    sway: N
+  source:
+    type: hand_calculation
+    ref: Varyani, Krishnankutty & Vantorre, MARSIM'03 (2003), paper RC-33, Eqs. (2.4)-(2.6) deep water,
+      (2.7)-(2.9) method of images, (2.13)-(2.14) parabolic sectional area; the equations of Wang (1975),
+      J. Waterways Harbors Coastal Eng. Div. ASCE 101(WW3) 247
+  hand_calculation: 'Nested adaptive quadrature (reference_wang.py, epsrel 1e-11) of the raw double integral:
+    L1 300, A1 750, L2 300, A2 750, xi 0, eta 100, U -3, rho 1025. X = 0.000000e+00, Y = 2.198959e+05,
+    N = 0.000000e+00. Direction of travel does not change U^2: equal to wang-sway-deep-abeam.'
+  wang_reference:
+    xi: 0.0
+    eta: 100.0
+    l1: 300.0
+    a1: 750.0
+    l2: 300.0
+    a2: 750.0
+    u: -3.0
+    rho: 1025.0
+- id: wang-sway-deep-zero-speed
+  function: digitalmodel.hydrodynamics.wang_passing_ship:wang_sway
+  call: digitalmodel.hydrodynamics.wang_passing_ship:wang_sway
+  kwargs:
+    stagger: 0.0
+    separation: 100.0
+    moored:
+      new: digitalmodel.hydrodynamics.wang_passing_ship:WangVessel
+      kwargs:
+        length: 300.0
+        midship_area: 750.0
+    passing:
+      new: digitalmodel.hydrodynamics.wang_passing_ship:WangVessel
+      kwargs:
+        length: 300.0
+        midship_area: 750.0
+    velocity: 0.0
+    density: 1025.0
+  outputs:
+    sway: ''
+  expected:
+    sway: 0.0
+  tolerance:
+    abs: 1.0e-09
+  units:
+    stagger: m
+    separation: m
+    moored: '-'
+    passing: '-'
+    velocity: m/s
+    density: kg/m3
+    sway: N
+  source:
+    type: hand_calculation
+    ref: Varyani, Krishnankutty & Vantorre, MARSIM'03 (2003), paper RC-33, Eqs. (2.4)-(2.6) deep water,
+      (2.7)-(2.9) method of images, (2.13)-(2.14) parabolic sectional area; the equations of Wang (1975),
+      J. Waterways Harbors Coastal Eng. Div. ASCE 101(WW3) 247
+  hand_calculation: 'Nested adaptive quadrature (reference_wang.py, epsrel 1e-11) of the raw double integral:
+    L1 300, A1 750, L2 300, A2 750, xi 0, eta 100, U 0, rho 1025. X = 0.000000e+00, Y = 0.000000e+00,
+    N = 0.000000e+00. No passing speed, no force.'
+  wang_reference:
+    xi: 0.0
+    eta: 100.0
+    l1: 300.0
+    a1: 750.0
+    l2: 300.0
+    a2: 750.0
+    u: 0.0
+    rho: 1025.0
+- id: wang-surge-deep-smaller-passer
+  function: digitalmodel.hydrodynamics.wang_passing_ship:wang_surge
+  call: digitalmodel.hydrodynamics.wang_passing_ship:wang_surge
+  kwargs:
+    stagger: 75.0
+    separation: 60.0
+    moored:
+      new: digitalmodel.hydrodynamics.wang_passing_ship:WangVessel
+      kwargs:
+        length: 300.0
+        midship_area: 750.0
+    passing:
+      new: digitalmodel.hydrodynamics.wang_passing_ship:WangVessel
+      kwargs:
+        length: 200.0
+        midship_area: 400.0
+    velocity: 2.0
+    density: 1025.0
+  outputs:
+    surge: ''
+  expected:
+    surge: 31588.14325
+  tolerance:
+    rel: 1.0e-06
+  units:
+    stagger: m
+    separation: m
+    moored: '-'
+    passing: '-'
+    velocity: m/s
+    density: kg/m3
+    surge: N
+  source:
+    type: hand_calculation
+    ref: Varyani, Krishnankutty & Vantorre, MARSIM'03 (2003), paper RC-33, Eqs. (2.4)-(2.6) deep water,
+      (2.7)-(2.9) method of images, (2.13)-(2.14) parabolic sectional area; the equations of Wang (1975),
+      J. Waterways Harbors Coastal Eng. Div. ASCE 101(WW3) 247
+  hand_calculation: 'Nested adaptive quadrature (reference_wang.py, epsrel 1e-11) of the raw double integral:
+    L1 300, A1 750, L2 200, A2 400, xi 75, eta 60, U 2, rho 1025. X = 3.158814e+04, Y = 5.181676e+04,
+    N = 1.059163e+07. Smaller passing ship (200 m, 400 m2) at 2 m/s.'
+  wang_reference:
+    xi: 75.0
+    eta: 60.0
+    l1: 300.0
+    a1: 750.0
+    l2: 200.0
+    a2: 400.0
+    u: 2.0
+    rho: 1025.0
+- id: wang-sway-deep-smaller-passer
+  function: digitalmodel.hydrodynamics.wang_passing_ship:wang_sway
+  call: digitalmodel.hydrodynamics.wang_passing_ship:wang_sway
+  kwargs:
+    stagger: 75.0
+    separation: 60.0
+    moored:
+      new: digitalmodel.hydrodynamics.wang_passing_ship:WangVessel
+      kwargs:
+        length: 300.0
+        midship_area: 750.0
+    passing:
+      new: digitalmodel.hydrodynamics.wang_passing_ship:WangVessel
+      kwargs:
+        length: 200.0
+        midship_area: 400.0
+    velocity: 2.0
+    density: 1025.0
+  outputs:
+    sway: ''
+  expected:
+    sway: 51816.75558
+  tolerance:
+    rel: 1.0e-06
+  units:
+    stagger: m
+    separation: m
+    moored: '-'
+    passing: '-'
+    velocity: m/s
+    density: kg/m3
+    sway: N
+  source:
+    type: hand_calculation
+    ref: Varyani, Krishnankutty & Vantorre, MARSIM'03 (2003), paper RC-33, Eqs. (2.4)-(2.6) deep water,
+      (2.7)-(2.9) method of images, (2.13)-(2.14) parabolic sectional area; the equations of Wang (1975),
+      J. Waterways Harbors Coastal Eng. Div. ASCE 101(WW3) 247
+  hand_calculation: 'Nested adaptive quadrature (reference_wang.py, epsrel 1e-11) of the raw double integral:
+    L1 300, A1 750, L2 200, A2 400, xi 75, eta 60, U 2, rho 1025. X = 3.158814e+04, Y = 5.181676e+04,
+    N = 1.059163e+07. Smaller passing ship (200 m, 400 m2) at 2 m/s.'
+  wang_reference:
+    xi: 75.0
+    eta: 60.0
+    l1: 300.0
+    a1: 750.0
+    l2: 200.0
+    a2: 400.0
+    u: 2.0
+    rho: 1025.0
+- id: wang-yaw-deep-smaller-passer
+  function: digitalmodel.hydrodynamics.wang_passing_ship:wang_yaw
+  call: digitalmodel.hydrodynamics.wang_passing_ship:wang_yaw
+  kwargs:
+    stagger: 75.0
+    separation: 60.0
+    moored:
+      new: digitalmodel.hydrodynamics.wang_passing_ship:WangVessel
+      kwargs:
+        length: 300.0
+        midship_area: 750.0
+    passing:
+      new: digitalmodel.hydrodynamics.wang_passing_ship:WangVessel
+      kwargs:
+        length: 200.0
+        midship_area: 400.0
+    velocity: 2.0
+    density: 1025.0
+  outputs:
+    yaw: ''
+  expected:
+    yaw: 10591631.88
+  tolerance:
+    rel: 1.0e-06
+  units:
+    stagger: m
+    separation: m
+    moored: '-'
+    passing: '-'
+    velocity: m/s
+    density: kg/m3
+    yaw: N m
+  source:
+    type: hand_calculation
+    ref: Varyani, Krishnankutty & Vantorre, MARSIM'03 (2003), paper RC-33, Eqs. (2.4)-(2.6) deep water,
+      (2.7)-(2.9) method of images, (2.13)-(2.14) parabolic sectional area; the equations of Wang (1975),
+      J. Waterways Harbors Coastal Eng. Div. ASCE 101(WW3) 247
+  hand_calculation: 'Nested adaptive quadrature (reference_wang.py, epsrel 1e-11) of the raw double integral:
+    L1 300, A1 750, L2 200, A2 400, xi 75, eta 60, U 2, rho 1025. X = 3.158814e+04, Y = 5.181676e+04,
+    N = 1.059163e+07. Smaller passing ship (200 m, 400 m2) at 2 m/s.'
+  wang_reference:
+    xi: 75.0
+    eta: 60.0
+    l1: 300.0
+    a1: 750.0
+    l2: 200.0
+    a2: 400.0
+    u: 2.0
+    rho: 1025.0
+- id: wang-sway-deep-larger-passer
+  function: digitalmodel.hydrodynamics.wang_passing_ship:wang_sway
+  call: digitalmodel.hydrodynamics.wang_passing_ship:wang_sway
+  kwargs:
+    stagger: 0.0
+    separation: 80.0
+    moored:
+      new: digitalmodel.hydrodynamics.wang_passing_ship:WangVessel
+      kwargs:
+        length: 200.0
+        midship_area: 400.0
+    passing:
+      new: digitalmodel.hydrodynamics.wang_passing_ship:WangVessel
+      kwargs:
+        length: 300.0
+        midship_area: 750.0
+    velocity: 2.5
+    density: 1025.0
+  outputs:
+    sway: ''
+  expected:
+    sway: 107718.1328
+  tolerance:
+    rel: 1.0e-06
+  units:
+    stagger: m
+    separation: m
+    moored: '-'
+    passing: '-'
+    velocity: m/s
+    density: kg/m3
+    sway: N
+  source:
+    type: hand_calculation
+    ref: Varyani, Krishnankutty & Vantorre, MARSIM'03 (2003), paper RC-33, Eqs. (2.4)-(2.6) deep water,
+      (2.7)-(2.9) method of images, (2.13)-(2.14) parabolic sectional area; the equations of Wang (1975),
+      J. Waterways Harbors Coastal Eng. Div. ASCE 101(WW3) 247
+  hand_calculation: 'Nested adaptive quadrature (reference_wang.py, epsrel 1e-11) of the raw double integral:
+    L1 200, A1 400, L2 300, A2 750, xi 0, eta 80, U 2.5, rho 1025. X = 0.000000e+00, Y = 1.077181e+05,
+    N = 0.000000e+00. Moored ship smaller than the passer.'
+  wang_reference:
+    xi: 0.0
+    eta: 80.0
+    l1: 200.0
+    a1: 400.0
+    l2: 300.0
+    a2: 750.0
+    u: 2.5
+    rho: 1025.0
+- id: wang-surge-depth20-ahead-half-length
+  function: digitalmodel.hydrodynamics.wang_passing_ship:wang_surge
+  call: digitalmodel.hydrodynamics.wang_passing_ship:wang_surge
+  kwargs:
+    stagger: 150.0
+    separation: 100.0
+    moored:
+      new: digitalmodel.hydrodynamics.wang_passing_ship:WangVessel
+      kwargs:
+        length: 300.0
+        midship_area: 750.0
+    passing:
+      new: digitalmodel.hydrodynamics.wang_passing_ship:WangVessel
+      kwargs:
+        length: 300.0
+        midship_area: 750.0
+    velocity: 3.0
+    density: 1025.0
+    depth: 20.0
+  outputs:
+    surge: ''
+  expected:
+    surge: 364449.9461
+  tolerance:
+    rel: 1.0e-06
+  units:
+    stagger: m
+    separation: m
+    moored: '-'
+    passing: '-'
+    velocity: m/s
+    density: kg/m3
+    depth: m
+    surge: N
+  source:
+    type: hand_calculation
+    ref: Varyani, Krishnankutty & Vantorre, MARSIM'03 (2003), paper RC-33, Eqs. (2.4)-(2.6) deep water,
+      (2.7)-(2.9) method of images, (2.13)-(2.14) parabolic sectional area; the equations of Wang (1975),
+      J. Waterways Harbors Coastal Eng. Div. ASCE 101(WW3) 247
+  hand_calculation: 'Nested adaptive quadrature (reference_wang.py, epsrel 1e-11) of the raw double integral:
+    L1 300, A1 750, L2 300, A2 750, xi 150, eta 100, U 3, rho 1025, h 20, images n = -N..N. X = 3.644499e+05,
+    Y = -9.878805e+04, N = 3.879964e+07. Finite depth 20 m (1.25 x draft 16 m), 21 images: shallow water
+    raises the loads.'
+  wang_reference:
+    xi: 150.0
+    eta: 100.0
+    l1: 300.0
+    a1: 750.0
+    l2: 300.0
+    a2: 750.0
+    u: 3.0
+    rho: 1025.0
+    depth: 20.0
+- id: wang-sway-depth20-ahead-half-length
+  function: digitalmodel.hydrodynamics.wang_passing_ship:wang_sway
+  call: digitalmodel.hydrodynamics.wang_passing_ship:wang_sway
+  kwargs:
+    stagger: 150.0
+    separation: 100.0
+    moored:
+      new: digitalmodel.hydrodynamics.wang_passing_ship:WangVessel
+      kwargs:
+        length: 300.0
+        midship_area: 750.0
+    passing:
+      new: digitalmodel.hydrodynamics.wang_passing_ship:WangVessel
+      kwargs:
+        length: 300.0
+        midship_area: 750.0
+    velocity: 3.0
+    density: 1025.0
+    depth: 20.0
+  outputs:
+    sway: ''
+  expected:
+    sway: -98788.04708
+  tolerance:
+    rel: 1.0e-06
+  units:
+    stagger: m
+    separation: m
+    moored: '-'
+    passing: '-'
+    velocity: m/s
+    density: kg/m3
+    depth: m
+    sway: N
+  source:
+    type: hand_calculation
+    ref: Varyani, Krishnankutty & Vantorre, MARSIM'03 (2003), paper RC-33, Eqs. (2.4)-(2.6) deep water,
+      (2.7)-(2.9) method of images, (2.13)-(2.14) parabolic sectional area; the equations of Wang (1975),
+      J. Waterways Harbors Coastal Eng. Div. ASCE 101(WW3) 247
+  hand_calculation: 'Nested adaptive quadrature (reference_wang.py, epsrel 1e-11) of the raw double integral:
+    L1 300, A1 750, L2 300, A2 750, xi 150, eta 100, U 3, rho 1025, h 20, images n = -N..N. X = 3.644499e+05,
+    Y = -9.878805e+04, N = 3.879964e+07. Finite depth 20 m (1.25 x draft 16 m), 21 images: shallow water
+    raises the loads.'
+  wang_reference:
+    xi: 150.0
+    eta: 100.0
+    l1: 300.0
+    a1: 750.0
+    l2: 300.0
+    a2: 750.0
+    u: 3.0
+    rho: 1025.0
+    depth: 20.0
+- id: wang-yaw-depth20-ahead-half-length
+  function: digitalmodel.hydrodynamics.wang_passing_ship:wang_yaw
+  call: digitalmodel.hydrodynamics.wang_passing_ship:wang_yaw
+  kwargs:
+    stagger: 150.0
+    separation: 100.0
+    moored:
+      new: digitalmodel.hydrodynamics.wang_passing_ship:WangVessel
+      kwargs:
+        length: 300.0
+        midship_area: 750.0
+    passing:
+      new: digitalmodel.hydrodynamics.wang_passing_ship:WangVessel
+      kwargs:
+        length: 300.0
+        midship_area: 750.0
+    velocity: 3.0
+    density: 1025.0
+    depth: 20.0
+  outputs:
+    yaw: ''
+  expected:
+    yaw: 38799639.14
+  tolerance:
+    rel: 1.0e-06
+  units:
+    stagger: m
+    separation: m
+    moored: '-'
+    passing: '-'
+    velocity: m/s
+    density: kg/m3
+    depth: m
+    yaw: N m
+  source:
+    type: hand_calculation
+    ref: Varyani, Krishnankutty & Vantorre, MARSIM'03 (2003), paper RC-33, Eqs. (2.4)-(2.6) deep water,
+      (2.7)-(2.9) method of images, (2.13)-(2.14) parabolic sectional area; the equations of Wang (1975),
+      J. Waterways Harbors Coastal Eng. Div. ASCE 101(WW3) 247
+  hand_calculation: 'Nested adaptive quadrature (reference_wang.py, epsrel 1e-11) of the raw double integral:
+    L1 300, A1 750, L2 300, A2 750, xi 150, eta 100, U 3, rho 1025, h 20, images n = -N..N. X = 3.644499e+05,
+    Y = -9.878805e+04, N = 3.879964e+07. Finite depth 20 m (1.25 x draft 16 m), 21 images: shallow water
+    raises the loads.'
+  wang_reference:
+    xi: 150.0
+    eta: 100.0
+    l1: 300.0
+    a1: 750.0
+    l2: 300.0
+    a2: 750.0
+    u: 3.0
+    rho: 1025.0
+    depth: 20.0
+- id: wang-sway-depth20-abeam
+  function: digitalmodel.hydrodynamics.wang_passing_ship:wang_sway
+  call: digitalmodel.hydrodynamics.wang_passing_ship:wang_sway
+  kwargs:
+    stagger: 0.0
+    separation: 100.0
+    moored:
+      new: digitalmodel.hydrodynamics.wang_passing_ship:WangVessel
+      kwargs:
+        length: 300.0
+        midship_area: 750.0
+    passing:
+      new: digitalmodel.hydrodynamics.wang_passing_ship:WangVessel
+      kwargs:
+        length: 300.0
+        midship_area: 750.0
+    velocity: 3.0
+    density: 1025.0
+    depth: 20.0
+  outputs:
+    sway: ''
+  expected:
+    sway: 1009586.029
+  tolerance:
+    rel: 1.0e-06
+  units:
+    stagger: m
+    separation: m
+    moored: '-'
+    passing: '-'
+    velocity: m/s
+    density: kg/m3
+    depth: m
+    sway: N
+  source:
+    type: hand_calculation
+    ref: Varyani, Krishnankutty & Vantorre, MARSIM'03 (2003), paper RC-33, Eqs. (2.4)-(2.6) deep water,
+      (2.7)-(2.9) method of images, (2.13)-(2.14) parabolic sectional area; the equations of Wang (1975),
+      J. Waterways Harbors Coastal Eng. Div. ASCE 101(WW3) 247
+  hand_calculation: 'Nested adaptive quadrature (reference_wang.py, epsrel 1e-11) of the raw double integral:
+    L1 300, A1 750, L2 300, A2 750, xi 0, eta 100, U 3, rho 1025, h 20, images n = -N..N. X = 0.000000e+00,
+    Y = 1.009586e+06, N = 0.000000e+00. Finite depth 20 m, 21 images.'
+  wang_reference:
+    xi: 0.0
+    eta: 100.0
+    l1: 300.0
+    a1: 750.0
+    l2: 300.0
+    a2: 750.0
+    u: 3.0
+    rho: 1025.0
+    depth: 20.0
+- id: wang-sway-depth12-abeam
+  function: digitalmodel.hydrodynamics.wang_passing_ship:wang_sway
+  call: digitalmodel.hydrodynamics.wang_passing_ship:wang_sway
+  kwargs:
+    stagger: 0.0
+    separation: 100.0
+    moored:
+      new: digitalmodel.hydrodynamics.wang_passing_ship:WangVessel
+      kwargs:
+        length: 300.0
+        midship_area: 750.0
+    passing:
+      new: digitalmodel.hydrodynamics.wang_passing_ship:WangVessel
+      kwargs:
+        length: 300.0
+        midship_area: 750.0
+    velocity: 3.0
+    density: 1025.0
+    depth: 12.0
+  outputs:
+    sway: ''
+  expected:
+    sway: 1642122.919
+  tolerance:
+    rel: 1.0e-06
+  units:
+    stagger: m
+    separation: m
+    moored: '-'
+    passing: '-'
+    velocity: m/s
+    density: kg/m3
+    depth: m
+    sway: N
+  source:
+    type: hand_calculation
+    ref: Varyani, Krishnankutty & Vantorre, MARSIM'03 (2003), paper RC-33, Eqs. (2.4)-(2.6) deep water,
+      (2.7)-(2.9) method of images, (2.13)-(2.14) parabolic sectional area; the equations of Wang (1975),
+      J. Waterways Harbors Coastal Eng. Div. ASCE 101(WW3) 247
+  hand_calculation: 'Nested adaptive quadrature (reference_wang.py, epsrel 1e-11) of the raw double integral:
+    L1 300, A1 750, L2 300, A2 750, xi 0, eta 100, U 3, rho 1025, h 12, images n = -N..N. X = 0.000000e+00,
+    Y = 1.642123e+06, N = 0.000000e+00. Very shallow 12 m (below the draft, outside the physical range;
+    the formula is still defined).'
+  wang_reference:
+    xi: 0.0
+    eta: 100.0
+    l1: 300.0
+    a1: 750.0
+    l2: 300.0
+    a2: 750.0
+    u: 3.0
+    rho: 1025.0
+    depth: 12.0
+- id: wang-sway-depth5000-deep-limit
+  function: digitalmodel.hydrodynamics.wang_passing_ship:wang_sway
+  call: digitalmodel.hydrodynamics.wang_passing_ship:wang_sway
+  kwargs:
+    stagger: 0.0
+    separation: 100.0
+    moored:
+      new: digitalmodel.hydrodynamics.wang_passing_ship:WangVessel
+      kwargs:
+        length: 300.0
+        midship_area: 750.0
+    passing:
+      new: digitalmodel.hydrodynamics.wang_passing_ship:WangVessel
+      kwargs:
+        length: 300.0
+        midship_area: 750.0
+    velocity: 3.0
+    density: 1025.0
+    depth: 5000.0
+  outputs:
+    sway: ''
+  expected:
+    sway: 219895.8932
+  tolerance:
+    rel: 1.0e-06
+  units:
+    stagger: m
+    separation: m
+    moored: '-'
+    passing: '-'
+    velocity: m/s
+    density: kg/m3
+    depth: m
+    sway: N
+  source:
+    type: hand_calculation
+    ref: Varyani, Krishnankutty & Vantorre, MARSIM'03 (2003), paper RC-33, Eqs. (2.4)-(2.6) deep water,
+      (2.7)-(2.9) method of images, (2.13)-(2.14) parabolic sectional area; the equations of Wang (1975),
+      J. Waterways Harbors Coastal Eng. Div. ASCE 101(WW3) 247
+  hand_calculation: 'Nested adaptive quadrature (reference_wang.py, epsrel 1e-11) of the raw double integral:
+    L1 300, A1 750, L2 300, A2 750, xi 0, eta 100, U 3, rho 1025, h 5000, images n = -N..N. X = 0.000000e+00,
+    Y = 2.198959e+05, N = 0.000000e+00. Images 10 km apart contribute almost nothing: close to wang-sway-deep-abeam.'
+  wang_reference:
+    xi: 0.0
+    eta: 100.0
+    l1: 300.0
+    a1: 750.0
+    l2: 300.0
+    a2: 750.0
+    u: 3.0
+    rho: 1025.0
+    depth: 5000.0
+- id: wang-sway-depth20-numpy-int-images
+  function: digitalmodel.hydrodynamics.wang_passing_ship:wang_sway
+  call: digitalmodel.hydrodynamics.wang_passing_ship:wang_sway
+  kwargs:
+    stagger: 0.0
+    separation: 100.0
+    moored:
+      new: digitalmodel.hydrodynamics.wang_passing_ship:WangVessel
+      kwargs:
+        length: 300.0
+        midship_area: 750.0
+    passing:
+      new: digitalmodel.hydrodynamics.wang_passing_ship:WangVessel
+      kwargs:
+        length: 300.0
+        midship_area: 750.0
+    velocity: 3.0
+    density: 1025.0
+    depth: 20.0
+    n_images:
+      numpy: int64
+      value: 10
+  outputs:
+    sway: ''
+  expected:
+    sway: 1009586.029
+  tolerance:
+    rel: 1.0e-06
+  units:
+    stagger: m
+    separation: m
+    moored: '-'
+    passing: '-'
+    velocity: m/s
+    density: kg/m3
+    depth: m
+    n_images: '-'
+    sway: N
+  source:
+    type: hand_calculation
+    ref: Varyani, Krishnankutty & Vantorre, MARSIM'03 (2003), paper RC-33, Eqs. (2.4)-(2.6) deep water,
+      (2.7)-(2.9) method of images, (2.13)-(2.14) parabolic sectional area; the equations of Wang (1975),
+      J. Waterways Harbors Coastal Eng. Div. ASCE 101(WW3) 247
+  hand_calculation: 'Nested adaptive quadrature (reference_wang.py, epsrel 1e-11) of the raw double integral:
+    L1 300, A1 750, L2 300, A2 750, xi 0, eta 100, U 3, rho 1025, h 20, images n = -N..N. X = 0.000000e+00,
+    Y = 1.009586e+06, N = 0.000000e+00. n_images as numpy.int64(10): same as wang-sway-depth20-abeam.'
+  wang_reference:
+    xi: 0.0
+    eta: 100.0
+    l1: 300.0
+    a1: 750.0
+    l2: 300.0
+    a2: 750.0
+    u: 3.0
+    rho: 1025.0
+    depth: 20.0
+    n_images: 10
+- id: wang-sway-depth20-no-images
+  function: digitalmodel.hydrodynamics.wang_passing_ship:wang_sway
+  call: digitalmodel.hydrodynamics.wang_passing_ship:wang_sway
+  kwargs:
+    stagger: 0.0
+    separation: 100.0
+    moored:
+      new: digitalmodel.hydrodynamics.wang_passing_ship:WangVessel
+      kwargs:
+        length: 300.0
+        midship_area: 750.0
+    passing:
+      new: digitalmodel.hydrodynamics.wang_passing_ship:WangVessel
+      kwargs:
+        length: 300.0
+        midship_area: 750.0
+    velocity: 3.0
+    density: 1025.0
+    depth: 20.0
+    n_images: 0
+  outputs:
+    sway: ''
+  expected:
+    sway: 219895.8928
+  tolerance:
+    rel: 1.0e-06
+  units:
+    stagger: m
+    separation: m
+    moored: '-'
+    passing: '-'
+    velocity: m/s
+    density: kg/m3
+    depth: m
+    n_images: '-'
+    sway: N
+  source:
+    type: hand_calculation
+    ref: Varyani, Krishnankutty & Vantorre, MARSIM'03 (2003), paper RC-33, Eqs. (2.4)-(2.6) deep water,
+      (2.7)-(2.9) method of images, (2.13)-(2.14) parabolic sectional area; the equations of Wang (1975),
+      J. Waterways Harbors Coastal Eng. Div. ASCE 101(WW3) 247
+  hand_calculation: 'Nested adaptive quadrature (reference_wang.py, epsrel 1e-11) of the raw double integral:
+    L1 300, A1 750, L2 300, A2 750, xi 0, eta 100, U 3, rho 1025, h 20, images n = -N..N. X = 0.000000e+00,
+    Y = 2.198959e+05, N = 0.000000e+00. n_images = 0 keeps only n = 0: the deep-water value.'
+  wang_reference:
+    xi: 0.0
+    eta: 100.0
+    l1: 300.0
+    a1: 750.0
+    l2: 300.0
+    a2: 750.0
+    u: 3.0
+    rho: 1025.0
+    depth: 20.0
+    n_images: 0
+- id: wang-surge-deep-numpy-int-stagger
+  function: digitalmodel.hydrodynamics.wang_passing_ship:wang_surge
+  call: digitalmodel.hydrodynamics.wang_passing_ship:wang_surge
+  kwargs:
+    stagger:
+      numpy: int64
+      value: 150
+    separation: 100.0
+    moored:
+      new: digitalmodel.hydrodynamics.wang_passing_ship:WangVessel
+      kwargs:
+        length: 300.0
+        midship_area: 750.0
+    passing:
+      new: digitalmodel.hydrodynamics.wang_passing_ship:WangVessel
+      kwargs:
+        length: 300.0
+        midship_area: 750.0
+    velocity: 3.0
+    density: 1025.0
+  outputs:
+    surge: ''
+  expected:
+    surge: 54677.32971
+  tolerance:
+    rel: 1.0e-06
+  units:
+    stagger: m
+    separation: m
+    moored: '-'
+    passing: '-'
+    velocity: m/s
+    density: kg/m3
+    surge: N
+  source:
+    type: hand_calculation
+    ref: Varyani, Krishnankutty & Vantorre, MARSIM'03 (2003), paper RC-33, Eqs. (2.4)-(2.6) deep water,
+      (2.7)-(2.9) method of images, (2.13)-(2.14) parabolic sectional area; the equations of Wang (1975),
+      J. Waterways Harbors Coastal Eng. Div. ASCE 101(WW3) 247
+  hand_calculation: 'Nested adaptive quadrature (reference_wang.py, epsrel 1e-11) of the raw double integral:
+    L1 300, A1 750, L2 300, A2 750, xi 150, eta 100, U 3, rho 1025. X = 5.467733e+04, Y = -3.700968e+04,
+    N = 8.450667e+06. Stagger as numpy.int64(150): same as wang-surge-deep-ahead-half-length.'
+  wang_reference:
+    xi: 150.0
+    eta: 100.0
+    l1: 300.0
+    a1: 750.0
+    l2: 300.0
+    a2: 750.0
+    u: 3.0
+    rho: 1025.0
+- id: wang-sway-deep-float32-separation
+  function: digitalmodel.hydrodynamics.wang_passing_ship:wang_sway
+  call: digitalmodel.hydrodynamics.wang_passing_ship:wang_sway
+  kwargs:
+    stagger: 0.0
+    separation:
+      numpy: float32
+      value: 100.0
+    moored:
+      new: digitalmodel.hydrodynamics.wang_passing_ship:WangVessel
+      kwargs:
+        length: 300.0
+        midship_area: 750.0
+    passing:
+      new: digitalmodel.hydrodynamics.wang_passing_ship:WangVessel
+      kwargs:
+        length: 300.0
+        midship_area: 750.0
+    velocity: 3.0
+    density: 1025.0
+  outputs:
+    sway: ''
+  expected:
+    sway: 219895.8928
+  tolerance:
+    rel: 1.0e-06
+  units:
+    stagger: m
+    separation: m
+    moored: '-'
+    passing: '-'
+    velocity: m/s
+    density: kg/m3
+    sway: N
+  source:
+    type: hand_calculation
+    ref: Varyani, Krishnankutty & Vantorre, MARSIM'03 (2003), paper RC-33, Eqs. (2.4)-(2.6) deep water,
+      (2.7)-(2.9) method of images, (2.13)-(2.14) parabolic sectional area; the equations of Wang (1975),
+      J. Waterways Harbors Coastal Eng. Div. ASCE 101(WW3) 247
+  hand_calculation: 'Nested adaptive quadrature (reference_wang.py, epsrel 1e-11) of the raw double integral:
+    L1 300, A1 750, L2 300, A2 750, xi 0, eta 100, U 3, rho 1025. X = 0.000000e+00, Y = 2.198959e+05,
+    N = 0.000000e+00. Separation as numpy.float32(100.0) (exact in float32): same as wang-sway-deep-abeam.'
+  wang_reference:
+    xi: 0.0
+    eta: 100.0
+    l1: 300.0
+    a1: 750.0
+    l2: 300.0
+    a2: 750.0
+    u: 3.0
+    rho: 1025.0
+- id: wang-sway-legacy-ft-depth55
+  function: digitalmodel.hydrodynamics.wang_passing_ship:wang_sway
+  call: digitalmodel.hydrodynamics.wang_passing_ship:wang_sway
+  kwargs:
+    stagger: 0.0
+    separation: 364.042
+    moored:
+      new: digitalmodel.hydrodynamics.wang_passing_ship:WangVessel
+      kwargs:
+        length: 941.109
+        midship_area: 8103.879
+    passing:
+      new: digitalmodel.hydrodynamics.wang_passing_ship:WangVessel
+      kwargs:
+        length: 941.109
+        midship_area: 8103.879
+    velocity: 6.0
+    density: 1.9905
+    depth: 55.0
+  outputs:
+    sway: ''
+  expected:
+    sway: 87637.77424
+  tolerance:
+    rel: 1.0e-06
+  units:
+    stagger: ft
+    separation: ft
+    moored: '-'
+    passing: '-'
+    velocity: ft/s
+    density: slug/ft3
+    depth: ft
+    sway: lbf
+  source:
+    type: hand_calculation
+    ref: Varyani, Krishnankutty & Vantorre, MARSIM'03 (2003), paper RC-33, Eqs. (2.4)-(2.6) deep water,
+      (2.7)-(2.9) method of images, (2.13)-(2.14) parabolic sectional area; the equations of Wang (1975),
+      J. Waterways Harbors Coastal Eng. Div. ASCE 101(WW3) 247
+  hand_calculation: 'Nested adaptive quadrature (reference_wang.py, epsrel 1e-11) of the raw double integral:
+    L1 941.109, A1 8103.88, L2 941.109, A2 8103.88, xi 0, eta 364.042, U 6, rho 1.9905, h 55, images n
+    = -N..N. X = 0.000000e+00, Y = 8.763777e+04, N = 0.000000e+00. Legacy English units (ft, ft2, slug/ft3,
+    ft/s -> lbf), example of the passing_ship_forces workflow docstring.'
+  wang_reference:
+    xi: 0.0
+    eta: 364.042
+    l1: 941.109
+    a1: 8103.879
+    l2: 941.109
+    a2: 8103.879
+    u: 6.0
+    rho: 1.9905
+    depth: 55.0
+- id: wang-yaw-legacy-ft-deep
+  function: digitalmodel.hydrodynamics.wang_passing_ship:wang_yaw
+  call: digitalmodel.hydrodynamics.wang_passing_ship:wang_yaw
+  kwargs:
+    stagger: 470.0
+    separation: 364.042
+    moored:
+      new: digitalmodel.hydrodynamics.wang_passing_ship:WangVessel
+      kwargs:
+        length: 941.109
+        midship_area: 8103.879
+    passing:
+      new: digitalmodel.hydrodynamics.wang_passing_ship:WangVessel
+      kwargs:
+        length: 941.109
+        midship_area: 8103.879
+    velocity: 6.0
+    density: 1.9905
+  outputs:
+    yaw: ''
+  expected:
+    yaw: 1833982.793
+  tolerance:
+    rel: 1.0e-06
+  units:
+    stagger: ft
+    separation: ft
+    moored: '-'
+    passing: '-'
+    velocity: ft/s
+    density: slug/ft3
+    yaw: lbf ft
+  source:
+    type: hand_calculation
+    ref: Varyani, Krishnankutty & Vantorre, MARSIM'03 (2003), paper RC-33, Eqs. (2.4)-(2.6) deep water,
+      (2.7)-(2.9) method of images, (2.13)-(2.14) parabolic sectional area; the equations of Wang (1975),
+      J. Waterways Harbors Coastal Eng. Div. ASCE 101(WW3) 247
+  hand_calculation: 'Nested adaptive quadrature (reference_wang.py, epsrel 1e-11) of the raw double integral:
+    L1 941.109, A1 8103.88, L2 941.109, A2 8103.88, xi 470, eta 364.042, U 6, rho 1.9905. X = 3.972573e+03,
+    Y = -1.963161e+03, N = 1.833983e+06. Legacy English units, deep water.'
+  wang_reference:
+    xi: 470.0
+    eta: 364.042
+    l1: 941.109
+    a1: 8103.879
+    l2: 941.109
+    a2: 8103.879
+    u: 6.0
+    rho: 1.9905
+- id: wang-scalar-legacy-path-ahead-half-length
+  function: digitalmodel.hydrodynamics.wang_passing_ship:wang_forces_scalar
+  call: digitalmodel.hydrodynamics.wang_passing_ship:wang_forces_scalar
+  kwargs:
+    stagger: 150.0
+    separation: 100.0
+    moored:
+      new: digitalmodel.hydrodynamics.wang_passing_ship:WangVessel
+      kwargs:
+        length: 300.0
+        midship_area: 750.0
+    passing:
+      new: digitalmodel.hydrodynamics.wang_passing_ship:WangVessel
+      kwargs:
+        length: 300.0
+        midship_area: 750.0
+    velocity: 3.0
+    density: 1025.0
+  outputs:
+    surge: '0'
+    sway: '1'
+    yaw: '2'
+  expected:
+    surge: 54677.32971
+    sway: -37009.68098
+    yaw: 8450667.263
+  tolerance:
+    rel: 1.0e-05
+  units:
+    stagger: m
+    separation: m
+    moored: '-'
+    passing: '-'
+    velocity: m/s
+    density: kg/m3
+    surge: N
+    sway: N
+    yaw: N m
+  source:
+    type: hand_calculation
+    ref: Varyani, Krishnankutty & Vantorre, MARSIM'03 (2003), paper RC-33, Eqs. (2.4)-(2.6) deep water,
+      (2.7)-(2.9) method of images, (2.13)-(2.14) parabolic sectional area; the equations of Wang (1975),
+      J. Waterways Harbors Coastal Eng. Div. ASCE 101(WW3) 247
+  hand_calculation: 'Same inputs as wang-*-deep-ahead-half-length: X 5.467733e+04 N, Y -3.700968e+04 N,
+    N 8.450667e+06 N m. Legacy adaptive Gauss-Lobatto to rel 1e-6, so tolerance 1e-5.'
+  wang_reference:
+    xi: 150.0
+    eta: 100.0
+    l1: 300.0
+    a1: 750.0
+    l2: 300.0
+    a2: 750.0
+    u: 3.0
+    rho: 1025.0
+- id: wang-sway-nan-stagger-refused
+  function: digitalmodel.hydrodynamics.wang_passing_ship:wang_sway
+  call: digitalmodel.hydrodynamics.wang_passing_ship:wang_sway
+  kwargs:
+    stagger: .nan
+    separation: 100.0
+    moored:
+      new: digitalmodel.hydrodynamics.wang_passing_ship:WangVessel
+      kwargs:
+        length: 300.0
+        midship_area: 750.0
+    passing:
+      new: digitalmodel.hydrodynamics.wang_passing_ship:WangVessel
+      kwargs:
+        length: 300.0
+        midship_area: 750.0
+    velocity: 3.0
+    density: 1025.0
+  expected:
+    raises: ValueError
+  units:
+    stagger: m
+    separation: m
+    moored: '-'
+    passing: '-'
+    velocity: m/s
+    density: kg/m3
+    raises: '-'
+  source:
+    type: hand_calculation
+    ref: Varyani, Krishnankutty & Vantorre, MARSIM'03 (2003), paper RC-33, Eqs. (2.4)-(2.6) deep water,
+      (2.7)-(2.9) method of images, (2.13)-(2.14) parabolic sectional area; the equations of Wang (1975),
+      J. Waterways Harbors Coastal Eng. Div. ASCE 101(WW3) 247
+  hand_calculation: The force is undefined for NaN stagger; the call must refuse it rather than return
+    a number.
+- id: wang-sway-nan-separation-refused
+  function: digitalmodel.hydrodynamics.wang_passing_ship:wang_sway
+  call: digitalmodel.hydrodynamics.wang_passing_ship:wang_sway
+  kwargs:
+    stagger: 0.0
+    separation: .nan
+    moored:
+      new: digitalmodel.hydrodynamics.wang_passing_ship:WangVessel
+      kwargs:
+        length: 300.0
+        midship_area: 750.0
+    passing:
+      new: digitalmodel.hydrodynamics.wang_passing_ship:WangVessel
+      kwargs:
+        length: 300.0
+        midship_area: 750.0
+    velocity: 3.0
+    density: 1025.0
+  expected:
+    raises: ValueError
+  units:
+    stagger: m
+    separation: m
+    moored: '-'
+    passing: '-'
+    velocity: m/s
+    density: kg/m3
+    raises: '-'
+  source:
+    type: hand_calculation
+    ref: Varyani, Krishnankutty & Vantorre, MARSIM'03 (2003), paper RC-33, Eqs. (2.4)-(2.6) deep water,
+      (2.7)-(2.9) method of images, (2.13)-(2.14) parabolic sectional area; the equations of Wang (1975),
+      J. Waterways Harbors Coastal Eng. Div. ASCE 101(WW3) 247
+  hand_calculation: The force is undefined for NaN separation; the call must refuse it rather than return
+    a number.
+- id: wang-sway-zero-separation-refused
+  function: digitalmodel.hydrodynamics.wang_passing_ship:wang_sway
+  call: digitalmodel.hydrodynamics.wang_passing_ship:wang_sway
+  kwargs:
+    stagger: 0.0
+    separation: 0.0
+    moored:
+      new: digitalmodel.hydrodynamics.wang_passing_ship:WangVessel
+      kwargs:
+        length: 300.0
+        midship_area: 750.0
+    passing:
+      new: digitalmodel.hydrodynamics.wang_passing_ship:WangVessel
+      kwargs:
+        length: 300.0
+        midship_area: 750.0
+    velocity: 3.0
+    density: 1025.0
+  expected:
+    raises: ValueError
+  units:
+    stagger: m
+    separation: m
+    moored: '-'
+    passing: '-'
+    velocity: m/s
+    density: kg/m3
+    raises: '-'
+  source:
+    type: hand_calculation
+    ref: Varyani, Krishnankutty & Vantorre, MARSIM'03 (2003), paper RC-33, Eqs. (2.4)-(2.6) deep water,
+      (2.7)-(2.9) method of images, (2.13)-(2.14) parabolic sectional area; the equations of Wang (1975),
+      J. Waterways Harbors Coastal Eng. Div. ASCE 101(WW3) 247
+  hand_calculation: The force is undefined for zero separation (hulls on one centreline; the kernel 1/eta^2
+    is singular); the call must refuse it rather than return a number.
+- id: wang-sway-nan-velocity-refused
+  function: digitalmodel.hydrodynamics.wang_passing_ship:wang_sway
+  call: digitalmodel.hydrodynamics.wang_passing_ship:wang_sway
+  kwargs:
+    stagger: 0.0
+    separation: 100.0
+    moored:
+      new: digitalmodel.hydrodynamics.wang_passing_ship:WangVessel
+      kwargs:
+        length: 300.0
+        midship_area: 750.0
+    passing:
+      new: digitalmodel.hydrodynamics.wang_passing_ship:WangVessel
+      kwargs:
+        length: 300.0
+        midship_area: 750.0
+    velocity: .nan
+    density: 1025.0
+  expected:
+    raises: ValueError
+  units:
+    stagger: m
+    separation: m
+    moored: '-'
+    passing: '-'
+    velocity: m/s
+    density: kg/m3
+    raises: '-'
+  source:
+    type: hand_calculation
+    ref: Varyani, Krishnankutty & Vantorre, MARSIM'03 (2003), paper RC-33, Eqs. (2.4)-(2.6) deep water,
+      (2.7)-(2.9) method of images, (2.13)-(2.14) parabolic sectional area; the equations of Wang (1975),
+      J. Waterways Harbors Coastal Eng. Div. ASCE 101(WW3) 247
+  hand_calculation: The force is undefined for NaN velocity; the call must refuse it rather than return
+    a number.
+- id: wang-overlapping-hulls-refused
+  function: digitalmodel.hydrodynamics.wang_passing_ship:wang_passing_forces
+  call: digitalmodel.hydrodynamics.wang_passing_ship:wang_passing_forces
+  kwargs:
+    stagger: 0.0
+    separation: 40.0
+    moored:
+      new: digitalmodel.hydrodynamics.wang_passing_ship:WangVessel
+      kwargs:
+        length: 300.0
+        midship_area: 750.0
+    passing:
+      new: digitalmodel.hydrodynamics.wang_passing_ship:WangVessel
+      kwargs:
+        length: 300.0
+        midship_area: 750.0
+    velocity: 3.0
+    density: 1025.0
+    beams:
+    - 48.0
+    - 48.0
+  expected:
+    raises: ValueError
+  units:
+    stagger: m
+    separation: m
+    moored: '-'
+    passing: '-'
+    velocity: m/s
+    density: kg/m3
+    beams: m
+    raises: '-'
+  source:
+    type: hand_calculation
+    ref: Varyani, Krishnankutty & Vantorre, MARSIM'03 (2003), paper RC-33, Eqs. (2.4)-(2.6) deep water,
+      (2.7)-(2.9) method of images, (2.13)-(2.14) parabolic sectional area; the equations of Wang (1975),
+      J. Waterways Harbors Coastal Eng. Div. ASCE 101(WW3) 247
+  hand_calculation: Two 48 m beams need a centreline separation above (48 + 48)/2 = 48 m; 40 m means the
+    hulls overlap.
+- id: wang-router-peak-sway-abeam
+  function: digitalmodel.passing_ship_forces.workflow:router
+  adapter: passing_ship_forces_router
+  inputs:
+    length: 300.0
+    midship_area: 750.0
+    water_density: 1025.0
+    passing_velocity: 3.0
+    separation_distance: 100.0
+    stagger_values:
+    - -300.0
+    - -150.0
+    - 0.0
+    - 150.0
+    - 300.0
+  expected:
+    peak_sway_force: 219895.8928
+    peak_sway_stagger: 0.0
+    max_sway_attraction: 219895.8928
+  tolerance:
+    rel: 1.0e-06
+    peak_sway_stagger:
+      abs: 1.0e-09
+  units:
+    length: m
+    midship_area: m2
+    water_density: kg/m3
+    passing_velocity: m/s
+    separation_distance: m
+    stagger_values: m
+    peak_sway_force: N
+    peak_sway_stagger: m
+    max_sway_attraction: N
+  source:
+    type: hand_calculation
+    ref: Varyani, Krishnankutty & Vantorre, MARSIM'03 (2003), paper RC-33, Eqs. (2.4)-(2.6) deep water,
+      (2.7)-(2.9) method of images, (2.13)-(2.14) parabolic sectional area; the equations of Wang (1975),
+      J. Waterways Harbors Coastal Eng. Div. ASCE 101(WW3) 247
+  hand_calculation: Peak |Y| over the sweep is the abeam value 2.198959e+05 N (see wang-sway-deep-abeam),
+    at stagger 0.
+  wang_reference:
+    xi: 0.0
+    eta: 100.0
+    l1: 300.0
+    a1: 750.0
+    l2: 300.0
+    a2: 750.0
+    u: 3.0
+    rho: 1025.0
+- id: wang-router-peak-surge-depth20
+  function: digitalmodel.passing_ship_forces.workflow:router
+  adapter: passing_ship_forces_router
+  inputs:
+    length: 300.0
+    midship_area: 750.0
+    water_density: 1025.0
+    passing_velocity: 3.0
+    separation_distance: 100.0
+    water_depth: 20.0
+    stagger_values:
+    - 150.0
+  expected:
+    peak_surge_force: 364449.9461
+    peak_yaw_moment: 38799639.14
+  tolerance:
+    rel: 1.0e-06
+  units:
+    length: m
+    midship_area: m2
+    water_density: kg/m3
+    passing_velocity: m/s
+    separation_distance: m
+    water_depth: m
+    stagger_values: m
+    peak_surge_force: N
+    peak_yaw_moment: N m
+  source:
+    type: hand_calculation
+    ref: Varyani, Krishnankutty & Vantorre, MARSIM'03 (2003), paper RC-33, Eqs. (2.4)-(2.6) deep water,
+      (2.7)-(2.9) method of images, (2.13)-(2.14) parabolic sectional area; the equations of Wang (1975),
+      J. Waterways Harbors Coastal Eng. Div. ASCE 101(WW3) 247
+  hand_calculation: 'One stagger value 150 m at depth 20 m: X 3.644499e+05 N, N 3.879964e+07 N m (see
+    wang-*-depth20-ahead-half-length).'
+  wang_reference:
+    xi: 150.0
+    eta: 100.0
+    l1: 300.0
+    a1: 750.0
+    l2: 300.0
+    a2: 750.0
+    u: 3.0
+    rho: 1025.0
+    depth: 20.0
+- id: parship-equal-600ft-ahead-half-length
+  function: digitalmodel.subsea.mooring_analysis.dynmoor:parship_forces
+  call: digitalmodel.subsea.mooring_analysis.dynmoor:parship_forces
+  kwargs:
+    moored_length_ft: 600.0
+    passing_length_ft: 600.0
+    separation_ft: 250.0
+    water_depth_ft: 50.0
+    stagger_ft: 300.0
+    speed_fps: 10.0
+    moored_midship_area_ft2: 4000.0
+    passing_midship_area_ft2: 4000.0
+  outputs:
+    surge: surge_lb
+    sway: sway_lb
+    yaw: yaw_lb_ft
+  expected:
+    surge: 34958.39183
+    sway: -2851.113221
+    yaw: 7159478.839
+  tolerance:
+    rel: 0.01
+  units:
+    moored_length_ft: ft
+    passing_length_ft: ft
+    separation_ft: ft
+    water_depth_ft: ft
+    stagger_ft: ft
+    speed_fps: ft/s
+    moored_midship_area_ft2: ft2
+    passing_midship_area_ft2: ft2
+    surge: lbf
+    sway: lbf
+    yaw: lbf ft
+  source:
+    type: hand_calculation
+    ref: Varyani, Krishnankutty & Vantorre, MARSIM'03 (2003), paper RC-33, Eqs. (2.4)-(2.6) deep water,
+      (2.7)-(2.9) method of images, (2.13)-(2.14) parabolic sectional area; the equations of Wang (1975),
+      J. Waterways Harbors Coastal Eng. Div. ASCE 101(WW3) 247
+  hand_calculation: 'Wang forces by reference_wang.py with rho 1.9905 slug/ft3 (the PARSHIP value), L1
+    600 ft, A1 = A2 = 4000 ft2, L2 600 ft, eta 250 ft, h 50 ft, xi 300 ft, U 10 ft/s: X 3.495839e+04 lbf,
+    Y -2.851113e+03 lbf, N 7.159479e+06 lbf ft. Tolerance 0.01 covers PARSHIP''s 50-panel Simpson rule
+    and its PI = 3.1415279 (2e-5).'
+  wang_reference:
+    xi: 300.0
+    eta: 250.0
+    l1: 600.0
+    a1: 4000.0
+    l2: 600.0
+    a2: 4000.0
+    u: 10.0
+    rho: 1.9905
+    depth: 50.0
+- id: parship-passer-650ft
+  function: digitalmodel.subsea.mooring_analysis.dynmoor:parship_forces
+  call: digitalmodel.subsea.mooring_analysis.dynmoor:parship_forces
+  kwargs:
+    moored_length_ft: 600.0
+    passing_length_ft: 650.0
+    separation_ft: 250.0
+    water_depth_ft: 50.0
+    stagger_ft: 300.0
+    speed_fps: 10.0
+    moored_midship_area_ft2: 4000.0
+    passing_midship_area_ft2: 4000.0
+  outputs:
+    surge: surge_lb
+    sway: sway_lb
+    yaw: yaw_lb_ft
+  expected:
+    surge: 36010.65177
+    sway: 445.2003302
+    yaw: 7459513.348
+  tolerance:
+    rel: 0.01
+    sway:
+      abs: 360.10651770142476
+  units:
+    moored_length_ft: ft
+    passing_length_ft: ft
+    separation_ft: ft
+    water_depth_ft: ft
+    stagger_ft: ft
+    speed_fps: ft/s
+    moored_midship_area_ft2: ft2
+    passing_midship_area_ft2: ft2
+    surge: lbf
+    sway: lbf
+    yaw: lbf ft
+  source:
+    type: hand_calculation
+    ref: Varyani, Krishnankutty & Vantorre, MARSIM'03 (2003), paper RC-33, Eqs. (2.4)-(2.6) deep water,
+      (2.7)-(2.9) method of images, (2.13)-(2.14) parabolic sectional area; the equations of Wang (1975),
+      J. Waterways Harbors Coastal Eng. Div. ASCE 101(WW3) 247
+  hand_calculation: 'Wang forces by reference_wang.py with rho 1.9905 slug/ft3 (the PARSHIP value), L1
+    600 ft, A1 = A2 = 4000 ft2, L2 650 ft, eta 250 ft, h 50 ft, xi 300 ft, U 10 ft/s: X 3.601065e+04 lbf,
+    Y 4.452003e+02 lbf, N 7.459513e+06 lbf ft. Tolerance 0.01 covers PARSHIP''s 50-panel Simpson rule
+    and its PI = 3.1415279 (2e-5). 650 / 50 = 13 exactly: the Simpson step is whole.'
+  wang_reference:
+    xi: 300.0
+    eta: 250.0
+    l1: 600.0
+    a1: 4000.0
+    l2: 650.0
+    a2: 4000.0
+    u: 10.0
+    rho: 1.9905
+    depth: 50.0
+- id: parship-passer-699ft
+  function: digitalmodel.subsea.mooring_analysis.dynmoor:parship_forces
+  call: digitalmodel.subsea.mooring_analysis.dynmoor:parship_forces
+  kwargs:
+    moored_length_ft: 600.0
+    passing_length_ft: 699.0
+    separation_ft: 250.0
+    water_depth_ft: 50.0
+    stagger_ft: 300.0
+    speed_fps: 10.0
+    moored_midship_area_ft2: 4000.0
+    passing_midship_area_ft2: 4000.0
+  outputs:
+    surge: surge_lb
+    sway: sway_lb
+    yaw: yaw_lb_ft
+  expected:
+    surge: 36713.10574
+    sway: 3946.373324
+    yaw: 7633484.102
+  tolerance:
+    rel: 0.01
+  units:
+    moored_length_ft: ft
+    passing_length_ft: ft
+    separation_ft: ft
+    water_depth_ft: ft
+    stagger_ft: ft
+    speed_fps: ft/s
+    moored_midship_area_ft2: ft2
+    passing_midship_area_ft2: ft2
+    surge: lbf
+    sway: lbf
+    yaw: lbf ft
+  source:
+    type: hand_calculation
+    ref: Varyani, Krishnankutty & Vantorre, MARSIM'03 (2003), paper RC-33, Eqs. (2.4)-(2.6) deep water,
+      (2.7)-(2.9) method of images, (2.13)-(2.14) parabolic sectional area; the equations of Wang (1975),
+      J. Waterways Harbors Coastal Eng. Div. ASCE 101(WW3) 247
+  hand_calculation: 'Wang forces by reference_wang.py with rho 1.9905 slug/ft3 (the PARSHIP value), L1
+    600 ft, A1 = A2 = 4000 ft2, L2 699 ft, eta 250 ft, h 50 ft, xi 300 ft, U 10 ft/s: X 3.671311e+04 lbf,
+    Y 3.946373e+03 lbf, N 7.633484e+06 lbf ft. Tolerance 0.01 covers PARSHIP''s 50-panel Simpson rule
+    and its PI = 3.1415279 (2e-5). 699 / 50 = 13.98 but the legacy integer division gives a 13 ft step,
+    so the passing-ship integral is cut by 13/13.98 (7 %).'
+  wang_reference:
+    xi: 300.0
+    eta: 250.0
+    l1: 600.0
+    a1: 4000.0
+    l2: 699.0
+    a2: 4000.0
+    u: 10.0
+    rho: 1.9905
+    depth: 50.0
+- id: parship-passer-725ft
+  function: digitalmodel.subsea.mooring_analysis.dynmoor:parship_forces
+  call: digitalmodel.subsea.mooring_analysis.dynmoor:parship_forces
+  kwargs:
+    moored_length_ft: 600.0
+    passing_length_ft: 725.0
+    separation_ft: 250.0
+    water_depth_ft: 50.0
+    stagger_ft: 300.0
+    speed_fps: 10.0
+    moored_midship_area_ft2: 4000.0
+    passing_midship_area_ft2: 4000.0
+  outputs:
+    surge: surge_lb
+    sway: sway_lb
+    yaw: yaw_lb_ft
+  expected:
+    surge: 36954.66392
+    sway: 5883.786509
+    yaw: 7675832.508
+  tolerance:
+    rel: 0.01
+  units:
+    moored_length_ft: ft
+    passing_length_ft: ft
+    separation_ft: ft
+    water_depth_ft: ft
+    stagger_ft: ft
+    speed_fps: ft/s
+    moored_midship_area_ft2: ft2
+    passing_midship_area_ft2: ft2
+    surge: lbf
+    sway: lbf
+    yaw: lbf ft
+  source:
+    type: hand_calculation
+    ref: Varyani, Krishnankutty & Vantorre, MARSIM'03 (2003), paper RC-33, Eqs. (2.4)-(2.6) deep water,
+      (2.7)-(2.9) method of images, (2.13)-(2.14) parabolic sectional area; the equations of Wang (1975),
+      J. Waterways Harbors Coastal Eng. Div. ASCE 101(WW3) 247
+  hand_calculation: 'Wang forces by reference_wang.py with rho 1.9905 slug/ft3 (the PARSHIP value), L1
+    600 ft, A1 = A2 = 4000 ft2, L2 725 ft, eta 250 ft, h 50 ft, xi 300 ft, U 10 ft/s: X 3.695466e+04 lbf,
+    Y 5.883787e+03 lbf, N 7.675833e+06 lbf ft. Tolerance 0.01 covers PARSHIP''s 50-panel Simpson rule
+    and its PI = 3.1415279 (2e-5). 725 / 50 = 14.5; integer division gives 14 (3.4 % short).'
+  wang_reference:
+    xi: 300.0
+    eta: 250.0
+    l1: 600.0
+    a1: 4000.0
+    l2: 725.0
+    a2: 4000.0
+    u: 10.0
+    rho: 1.9905
+    depth: 50.0
+- id: parship-passer-1000ft-abeam
+  function: digitalmodel.subsea.mooring_analysis.dynmoor:parship_forces
+  call: digitalmodel.subsea.mooring_analysis.dynmoor:parship_forces
+  kwargs:
+    moored_length_ft: 600.0
+    passing_length_ft: 1000.0
+    separation_ft: 250.0
+    water_depth_ft: 50.0
+    stagger_ft: 0.0
+    speed_fps: 10.0
+    moored_midship_area_ft2: 4000.0
+    passing_midship_area_ft2: 4000.0
+  outputs:
+    surge: surge_lb
+    sway: sway_lb
+    yaw: yaw_lb_ft
+  expected:
+    surge: 0.0
+    sway: 80811.48938
+    yaw: 0.0
+  tolerance:
+    rel: 0.01
+    surge:
+      abs: 808.1148937600286
+    yaw:
+      abs: 484868.9362560172
+  units:
+    moored_length_ft: ft
+    passing_length_ft: ft
+    separation_ft: ft
+    water_depth_ft: ft
+    stagger_ft: ft
+    speed_fps: ft/s
+    moored_midship_area_ft2: ft2
+    passing_midship_area_ft2: ft2
+    surge: lbf
+    sway: lbf
+    yaw: lbf ft
+  source:
+    type: hand_calculation
+    ref: Varyani, Krishnankutty & Vantorre, MARSIM'03 (2003), paper RC-33, Eqs. (2.4)-(2.6) deep water,
+      (2.7)-(2.9) method of images, (2.13)-(2.14) parabolic sectional area; the equations of Wang (1975),
+      J. Waterways Harbors Coastal Eng. Div. ASCE 101(WW3) 247
+  hand_calculation: 'Wang forces by reference_wang.py with rho 1.9905 slug/ft3 (the PARSHIP value), L1
+    600 ft, A1 = A2 = 4000 ft2, L2 1000 ft, eta 250 ft, h 50 ft, xi 0 ft, U 10 ft/s: X 0.000000e+00 lbf,
+    Y 8.081149e+04 lbf, N 0.000000e+00 lbf ft. Tolerance 0.01 covers PARSHIP''s 50-panel Simpson rule
+    and its PI = 3.1415279 (2e-5). 1000 / 50 = 20 exactly.'
+  wang_reference:
+    xi: 0.0
+    eta: 250.0
+    l1: 600.0
+    a1: 4000.0
+    l2: 1000.0
+    a2: 4000.0
+    u: 10.0
+    rho: 1.9905
+    depth: 50.0
+- id: parship-deep-2000ft-abeam
+  function: digitalmodel.subsea.mooring_analysis.dynmoor:parship_forces
+  call: digitalmodel.subsea.mooring_analysis.dynmoor:parship_forces
+  kwargs:
+    moored_length_ft: 600.0
+    passing_length_ft: 600.0
+    separation_ft: 250.0
+    water_depth_ft: 2000.0
+    stagger_ft: 0.0
+    speed_fps: 10.0
+    moored_midship_area_ft2: 4000.0
+    passing_midship_area_ft2: 4000.0
+  outputs:
+    surge: surge_lb
+    sway: sway_lb
+    yaw: yaw_lb_ft
+  expected:
+    surge: 0.0
+    sway: 21359.98097
+    yaw: 0.0
+  tolerance:
+    rel: 0.01
+    surge:
+      abs: 213.59980971095237
+    yaw:
+      abs: 128159.88582657142
+  units:
+    moored_length_ft: ft
+    passing_length_ft: ft
+    separation_ft: ft
+    water_depth_ft: ft
+    stagger_ft: ft
+    speed_fps: ft/s
+    moored_midship_area_ft2: ft2
+    passing_midship_area_ft2: ft2
+    surge: lbf
+    sway: lbf
+    yaw: lbf ft
+  source:
+    type: hand_calculation
+    ref: Varyani, Krishnankutty & Vantorre, MARSIM'03 (2003), paper RC-33, Eqs. (2.4)-(2.6) deep water,
+      (2.7)-(2.9) method of images, (2.13)-(2.14) parabolic sectional area; the equations of Wang (1975),
+      J. Waterways Harbors Coastal Eng. Div. ASCE 101(WW3) 247
+  hand_calculation: 'Wang forces by reference_wang.py with rho 1.9905 slug/ft3 (the PARSHIP value), L1
+    600 ft, A1 = A2 = 4000 ft2, L2 600 ft, eta 250 ft, h 2000 ft, xi 0 ft, U 10 ft/s: X 0.000000e+00 lbf,
+    Y 2.135998e+04 lbf, N 0.000000e+00 lbf ft. Tolerance 0.01 covers PARSHIP''s 50-panel Simpson rule
+    and its PI = 3.1415279 (2e-5). Depth 2000 ft: images contribute little.'
+  wang_reference:
+    xi: 0.0
+    eta: 250.0
+    l1: 600.0
+    a1: 4000.0
+    l2: 600.0
+    a2: 4000.0
+    u: 10.0
+    rho: 1.9905
+    depth: 2000.0
+- id: parship-astern-one-length
+  function: digitalmodel.subsea.mooring_analysis.dynmoor:parship_forces
+  call: digitalmodel.subsea.mooring_analysis.dynmoor:parship_forces
+  kwargs:
+    moored_length_ft: 600.0
+    passing_length_ft: 600.0
+    separation_ft: 250.0
+    water_depth_ft: 50.0
+    stagger_ft: -600.0
+    speed_fps: 10.0
+    moored_midship_area_ft2: 4000.0
+    passing_midship_area_ft2: 4000.0
+  outputs:
+    surge: surge_lb
+    sway: sway_lb
+    yaw: yaw_lb_ft
+  expected:
+    surge: -1523.493713
+    sway: -30824.80324
+    yaw: 2086787.933
+  tolerance:
+    rel: 0.01
+  units:
+    moored_length_ft: ft
+    passing_length_ft: ft
+    separation_ft: ft
+    water_depth_ft: ft
+    stagger_ft: ft
+    speed_fps: ft/s
+    moored_midship_area_ft2: ft2
+    passing_midship_area_ft2: ft2
+    surge: lbf
+    sway: lbf
+    yaw: lbf ft
+  source:
+    type: hand_calculation
+    ref: Varyani, Krishnankutty & Vantorre, MARSIM'03 (2003), paper RC-33, Eqs. (2.4)-(2.6) deep water,
+      (2.7)-(2.9) method of images, (2.13)-(2.14) parabolic sectional area; the equations of Wang (1975),
+      J. Waterways Harbors Coastal Eng. Div. ASCE 101(WW3) 247
+  hand_calculation: 'Wang forces by reference_wang.py with rho 1.9905 slug/ft3 (the PARSHIP value), L1
+    600 ft, A1 = A2 = 4000 ft2, L2 600 ft, eta 250 ft, h 50 ft, xi -600 ft, U 10 ft/s: X -1.523494e+03
+    lbf, Y -3.082480e+04 lbf, N 2.086788e+06 lbf ft. Tolerance 0.01 covers PARSHIP''s 50-panel Simpson
+    rule and its PI = 3.1415279 (2e-5). Passer one length astern.'
+  wang_reference:
+    xi: -600.0
+    eta: 250.0
+    l1: 600.0
+    a1: 4000.0
+    l2: 600.0
+    a2: 4000.0
+    u: 10.0
+    rho: 1.9905
+    depth: 50.0
+- id: parship-zero-speed
+  function: digitalmodel.subsea.mooring_analysis.dynmoor:parship_forces
+  call: digitalmodel.subsea.mooring_analysis.dynmoor:parship_forces
+  kwargs:
+    moored_length_ft: 600.0
+    passing_length_ft: 600.0
+    separation_ft: 250.0
+    water_depth_ft: 50.0
+    stagger_ft: 300.0
+    speed_fps: 0.0
+    moored_midship_area_ft2: 4000.0
+    passing_midship_area_ft2: 4000.0
+  outputs:
+    surge: surge_lb
+    sway: sway_lb
+    yaw: yaw_lb_ft
+  expected:
+    surge: 0.0
+    sway: 0.0
+    yaw: 0.0
+  tolerance:
+    abs: 1.0e-09
+  units:
+    moored_length_ft: ft
+    passing_length_ft: ft
+    separation_ft: ft
+    water_depth_ft: ft
+    stagger_ft: ft
+    speed_fps: ft/s
+    moored_midship_area_ft2: ft2
+    passing_midship_area_ft2: ft2
+    surge: lbf
+    sway: lbf
+    yaw: lbf ft
+  source:
+    type: hand_calculation
+    ref: Varyani, Krishnankutty & Vantorre, MARSIM'03 (2003), paper RC-33, Eqs. (2.4)-(2.6) deep water,
+      (2.7)-(2.9) method of images, (2.13)-(2.14) parabolic sectional area; the equations of Wang (1975),
+      J. Waterways Harbors Coastal Eng. Div. ASCE 101(WW3) 247
+  hand_calculation: 'Wang forces by reference_wang.py with rho 1.9905 slug/ft3 (the PARSHIP value), L1
+    600 ft, A1 = A2 = 4000 ft2, L2 600 ft, eta 250 ft, h 50 ft, xi 300 ft, U 0 ft/s: X 0.000000e+00 lbf,
+    Y -0.000000e+00 lbf, N 0.000000e+00 lbf ft. Tolerance 0.01 covers PARSHIP''s 50-panel Simpson rule
+    and its PI = 3.1415279 (2e-5). No speed, no force.'
+  wang_reference:
+    xi: 300.0
+    eta: 250.0
+    l1: 600.0
+    a1: 4000.0
+    l2: 600.0
+    a2: 4000.0
+    u: 0.0
+    rho: 1.9905
+    depth: 50.0
+- id: parship-numpy-int-inputs
+  function: digitalmodel.subsea.mooring_analysis.dynmoor:parship_forces
+  call: digitalmodel.subsea.mooring_analysis.dynmoor:parship_forces
+  kwargs:
+    moored_length_ft:
+      numpy: int64
+      value: 600
+    passing_length_ft:
+      numpy: int64
+      value: 600
+    separation_ft: 250.0
+    water_depth_ft: 50.0
+    stagger_ft:
+      numpy: int64
+      value: 300
+    speed_fps: 10.0
+    moored_midship_area_ft2: 4000.0
+    passing_midship_area_ft2: 4000.0
+  outputs:
+    surge: surge_lb
+    sway: sway_lb
+    yaw: yaw_lb_ft
+  expected:
+    surge: 34958.39183
+    sway: -2851.113221
+    yaw: 7159478.839
+  tolerance:
+    rel: 0.01
+  units:
+    moored_length_ft: ft
+    passing_length_ft: ft
+    separation_ft: ft
+    water_depth_ft: ft
+    stagger_ft: ft
+    speed_fps: ft/s
+    moored_midship_area_ft2: ft2
+    passing_midship_area_ft2: ft2
+    surge: lbf
+    sway: lbf
+    yaw: lbf ft
+  source:
+    type: hand_calculation
+    ref: Varyani, Krishnankutty & Vantorre, MARSIM'03 (2003), paper RC-33, Eqs. (2.4)-(2.6) deep water,
+      (2.7)-(2.9) method of images, (2.13)-(2.14) parabolic sectional area; the equations of Wang (1975),
+      J. Waterways Harbors Coastal Eng. Div. ASCE 101(WW3) 247
+  hand_calculation: 'Wang forces by reference_wang.py with rho 1.9905 slug/ft3 (the PARSHIP value), L1
+    600 ft, A1 = A2 = 4000 ft2, L2 600 ft, eta 250 ft, h 50 ft, xi 300 ft, U 10 ft/s: X 3.495839e+04 lbf,
+    Y -2.851113e+03 lbf, N 7.159479e+06 lbf ft. Tolerance 0.01 covers PARSHIP''s 50-panel Simpson rule
+    and its PI = 3.1415279 (2e-5). Lengths and stagger as numpy.int64.'
+  wang_reference:
+    xi: 300.0
+    eta: 250.0
+    l1: 600.0
+    a1: 4000.0
+    l2: 600.0
+    a2: 4000.0
+    u: 10.0
+    rho: 1.9905
+    depth: 50.0
+- id: parship-nan-stagger-refused
+  function: digitalmodel.subsea.mooring_analysis.dynmoor:parship_forces
+  call: digitalmodel.subsea.mooring_analysis.dynmoor:parship_forces
+  kwargs:
+    moored_length_ft: 600.0
+    passing_length_ft: 600.0
+    separation_ft: 250.0
+    water_depth_ft: 50.0
+    stagger_ft: .nan
+    speed_fps: 10.0
+    moored_midship_area_ft2: 4000.0
+    passing_midship_area_ft2: 4000.0
+  expected:
+    raises: ValueError
+  units:
+    moored_length_ft: ft
+    passing_length_ft: ft
+    separation_ft: ft
+    water_depth_ft: ft
+    stagger_ft: ft
+    speed_fps: ft/s
+    moored_midship_area_ft2: ft2
+    passing_midship_area_ft2: ft2
+    raises: '-'
+  source:
+    type: hand_calculation
+    ref: Varyani, Krishnankutty & Vantorre, MARSIM'03 (2003), paper RC-33, Eqs. (2.4)-(2.6) deep water,
+      (2.7)-(2.9) method of images, (2.13)-(2.14) parabolic sectional area; the equations of Wang (1975),
+      J. Waterways Harbors Coastal Eng. Div. ASCE 101(WW3) 247
+  hand_calculation: A NaN stagger has no force; the call must refuse it.
+- id: parship-sweep-step-near-abeam
+  function: digitalmodel.subsea.mooring_analysis.dynmoor:passing_ship_sweep
+  adapter: passing_ship_sweep_step
+  inputs:
+    mode: parallel
+    nsteps: 300
+    start_step: 1
+    direction: 1.0
+    speed_knots: 6.0
+    moored_length_ft: 600.0
+    moored_beam_ft: 100.0
+    moored_displacement_kips: 60000.0
+    passing_length_ft: 600.0
+    passing_beam_ft: 100.0
+    separation_ft: 250.0
+    water_depth_ft: 50.0
+    moored_midship_area_ft2: 4000.0
+    passing_midship_area_ft2: 4000.0
+    step: 119
+  expected:
+    x_over_l: -0.008384368621
+    sway_lb: 95675.65672
+  tolerance:
+    x_over_l:
+      abs: 0.005
+    sway_lb:
+      rel: 0.01
+  units:
+    mode: '-'
+    nsteps: '-'
+    start_step: '-'
+    direction: '-'
+    speed_knots: kn
+    moored_length_ft: ft
+    moored_beam_ft: ft
+    moored_displacement_kips: kip
+    passing_length_ft: ft
+    passing_beam_ft: ft
+    separation_ft: ft
+    water_depth_ft: ft
+    moored_midship_area_ft2: ft2
+    passing_midship_area_ft2: ft2
+    step: '-'
+    x_over_l: '-'
+    sway_lb: lbf
+  source:
+    type: hand_calculation
+    ref: Varyani, Krishnankutty & Vantorre, MARSIM'03 (2003), paper RC-33, Eqs. (2.4)-(2.6) deep water,
+      (2.7)-(2.9) method of images, (2.13)-(2.14) parabolic sectional area; the equations of Wang (1975),
+      J. Waterways Harbors Coastal Eng. Div. ASCE 101(WW3) 247; knot = 1852 m/h and ft = 0.3048 m exactly
+      (NIST SP 811, Appendix B)
+  hand_calculation: '6 kn = 6 x 1852/3600/0.3048 = 10.126859 ft/s. Step 119 is 118 s after the start at
+    x/L = -2: x/L = (118 x 10.12686 - 1200)/600 = -0.008384. Wang sway at that stagger, h 50 ft: 9.567566e+04
+    lbf. The legacy 1.6888 ft/s per knot is 0.06 % high, inside the 1 % tolerance.'
+  wang_reference:
+    xi: -5.030621172353449
+    eta: 250.0
+    l1: 600.0
+    a1: 4000.0
+    l2: 600.0
+    a2: 4000.0
+    u: 10.126859142607174
+    rho: 1.9905
+    depth: 50.0
+- id: wind-ch-30ft
+  function: digitalmodel.subsea.mooring_analysis.dynmoor:wind_height_coefficient
+  call: digitalmodel.subsea.mooring_analysis.dynmoor:wind_height_coefficient
+  kwargs:
+    height_ft: 30.0
+  expected:
+    ch: 1.0
+  tolerance:
+    abs: 1.0e-12
+  units:
+    height_ft: ft
+    ch: '-'
+  source:
+    type: standard
+    ref: 46 CFR 174.055(b) and Table 174.055(a) (wind pressure k V^2 Ch Cs, k = 0.00338 lbf/(ft2 kn2),
+      Ch by height band above the waterline); ABS Commentary on the MODU Rules (2001), C 3-1-2/Table 1
+      and C 3-1-2/1.3.2 (same f and Ch to 350 ft)
+  hand_calculation: '30 ft is in the 0-50 ft band: Ch = 1.00.'
+- id: wind-ch-50ft-band-top
+  function: digitalmodel.subsea.mooring_analysis.dynmoor:wind_height_coefficient
+  call: digitalmodel.subsea.mooring_analysis.dynmoor:wind_height_coefficient
+  kwargs:
+    height_ft: 50.0
+  expected:
+    ch: 1.0
+  tolerance:
+    abs: 1.0e-12
+  units:
+    height_ft: ft
+    ch: '-'
+  source:
+    type: standard
+    ref: 46 CFR 174.055(b) and Table 174.055(a) (wind pressure k V^2 Ch Cs, k = 0.00338 lbf/(ft2 kn2),
+      Ch by height band above the waterline); ABS Commentary on the MODU Rules (2001), C 3-1-2/Table 1
+      and C 3-1-2/1.3.2 (same f and Ch to 350 ft)
+  hand_calculation: '50 ft is the top of the 0-50 ft band (''not exceeding''): Ch = 1.00.'
+- id: wind-ch-50p5ft
+  function: digitalmodel.subsea.mooring_analysis.dynmoor:wind_height_coefficient
+  call: digitalmodel.subsea.mooring_analysis.dynmoor:wind_height_coefficient
+  kwargs:
+    height_ft: 50.5
+  expected:
+    ch: 1.1
+  tolerance:
+    abs: 1.0e-12
+  units:
+    height_ft: ft
+    ch: '-'
+  source:
+    type: standard
+    ref: 46 CFR 174.055(b) and Table 174.055(a) (wind pressure k V^2 Ch Cs, k = 0.00338 lbf/(ft2 kn2),
+      Ch by height band above the waterline); ABS Commentary on the MODU Rules (2001), C 3-1-2/Table 1
+      and C 3-1-2/1.3.2 (same f and Ch to 350 ft)
+  hand_calculation: '50.5 ft is over 50, in 50-100 ft: Ch = 1.10.'
+- id: wind-ch-100ft-band-top
+  function: digitalmodel.subsea.mooring_analysis.dynmoor:wind_height_coefficient
+  call: digitalmodel.subsea.mooring_analysis.dynmoor:wind_height_coefficient
+  kwargs:
+    height_ft: 100.0
+  expected:
+    ch: 1.1
+  tolerance:
+    abs: 1.0e-12
+  units:
+    height_ft: ft
+    ch: '-'
+  source:
+    type: standard
+    ref: 46 CFR 174.055(b) and Table 174.055(a) (wind pressure k V^2 Ch Cs, k = 0.00338 lbf/(ft2 kn2),
+      Ch by height band above the waterline); ABS Commentary on the MODU Rules (2001), C 3-1-2/Table 1
+      and C 3-1-2/1.3.2 (same f and Ch to 350 ft)
+  hand_calculation: '100 ft closes the 50-100 ft band: Ch = 1.10.'
+- id: wind-ch-175ft
+  function: digitalmodel.subsea.mooring_analysis.dynmoor:wind_height_coefficient
+  call: digitalmodel.subsea.mooring_analysis.dynmoor:wind_height_coefficient
+  kwargs:
+    height_ft: 175.0
+  expected:
+    ch: 1.3
+  tolerance:
+    abs: 1.0e-12
+  units:
+    height_ft: ft
+    ch: '-'
+  source:
+    type: standard
+    ref: 46 CFR 174.055(b) and Table 174.055(a) (wind pressure k V^2 Ch Cs, k = 0.00338 lbf/(ft2 kn2),
+      Ch by height band above the waterline); ABS Commentary on the MODU Rules (2001), C 3-1-2/Table 1
+      and C 3-1-2/1.3.2 (same f and Ch to 350 ft)
+  hand_calculation: '150-200 ft band: Ch = 1.30.'
+- id: wind-ch-275ft
+  function: digitalmodel.subsea.mooring_analysis.dynmoor:wind_height_coefficient
+  call: digitalmodel.subsea.mooring_analysis.dynmoor:wind_height_coefficient
+  kwargs:
+    height_ft: 275.0
+  expected:
+    ch: 1.43
+  tolerance:
+    abs: 1.0e-12
+  units:
+    height_ft: ft
+    ch: '-'
+  source:
+    type: standard
+    ref: 46 CFR 174.055(b) and Table 174.055(a) (wind pressure k V^2 Ch Cs, k = 0.00338 lbf/(ft2 kn2),
+      Ch by height band above the waterline); ABS Commentary on the MODU Rules (2001), C 3-1-2/Table 1
+      and C 3-1-2/1.3.2 (same f and Ch to 350 ft)
+  hand_calculation: '250-300 ft band: Ch = 1.43.'
+- id: wind-ch-349ft
+  function: digitalmodel.subsea.mooring_analysis.dynmoor:wind_height_coefficient
+  call: digitalmodel.subsea.mooring_analysis.dynmoor:wind_height_coefficient
+  kwargs:
+    height_ft: 349.0
+  expected:
+    ch: 1.48
+  tolerance:
+    abs: 1.0e-12
+  units:
+    height_ft: ft
+    ch: '-'
+  source:
+    type: standard
+    ref: 46 CFR 174.055(b) and Table 174.055(a) (wind pressure k V^2 Ch Cs, k = 0.00338 lbf/(ft2 kn2),
+      Ch by height band above the waterline); ABS Commentary on the MODU Rules (2001), C 3-1-2/Table 1
+      and C 3-1-2/1.3.2 (same f and Ch to 350 ft)
+  hand_calculation: '300-350 ft band: Ch = 1.48.'
+- id: wind-ch-numpy-int-120ft
+  function: digitalmodel.subsea.mooring_analysis.dynmoor:wind_height_coefficient
+  call: digitalmodel.subsea.mooring_analysis.dynmoor:wind_height_coefficient
+  kwargs:
+    height_ft:
+      numpy: int64
+      value: 120
+  expected:
+    ch: 1.2
+  tolerance:
+    abs: 1.0e-12
+  units:
+    height_ft: ft
+    ch: '-'
+  source:
+    type: standard
+    ref: 46 CFR 174.055(b) and Table 174.055(a) (wind pressure k V^2 Ch Cs, k = 0.00338 lbf/(ft2 kn2),
+      Ch by height band above the waterline); ABS Commentary on the MODU Rules (2001), C 3-1-2/Table 1
+      and C 3-1-2/1.3.2 (same f and Ch to 350 ft)
+  hand_calculation: 'numpy.int64(120): 100-150 ft band, Ch = 1.20.'
+- id: wind-ch-600ft
+  function: digitalmodel.subsea.mooring_analysis.dynmoor:wind_height_coefficient
+  call: digitalmodel.subsea.mooring_analysis.dynmoor:wind_height_coefficient
+  kwargs:
+    height_ft: 600.0
+  expected:
+    ch: 1.67
+  tolerance:
+    abs: 1.0e-12
+  units:
+    height_ft: ft
+    ch: '-'
+  source:
+    type: standard
+    ref: '46 CFR 174.055 Table 174.055(a), bands above 350 ft (one source: the ABS commentary table stops
+      at 350 ft)'
+  hand_calculation: '550-600 ft band: Ch = 1.67.'
+  assumed: true
+- id: wind-ch-900ft
+  function: digitalmodel.subsea.mooring_analysis.dynmoor:wind_height_coefficient
+  call: digitalmodel.subsea.mooring_analysis.dynmoor:wind_height_coefficient
+  kwargs:
+    height_ft: 900.0
+  expected:
+    ch: 1.8
+  tolerance:
+    abs: 1.0e-12
+  units:
+    height_ft: ft
+    ch: '-'
+  source:
+    type: standard
+    ref: '46 CFR 174.055 Table 174.055(a), bands above 350 ft (one source: the ABS commentary table stops
+      at 350 ft)'
+  hand_calculation: 'Above 850 ft: Ch = 1.80.'
+  assumed: true
+- id: wind-ch-nan-refused
+  function: digitalmodel.subsea.mooring_analysis.dynmoor:wind_height_coefficient
+  call: digitalmodel.subsea.mooring_analysis.dynmoor:wind_height_coefficient
+  kwargs:
+    height_ft: .nan
+  expected:
+    raises: ValueError
+  units:
+    height_ft: ft
+    raises: '-'
+  source:
+    type: standard
+    ref: 46 CFR 174.055(b) and Table 174.055(a) (wind pressure k V^2 Ch Cs, k = 0.00338 lbf/(ft2 kn2),
+      Ch by height band above the waterline); ABS Commentary on the MODU Rules (2001), C 3-1-2/Table 1
+      and C 3-1-2/1.3.2 (same f and Ch to 350 ft)
+  hand_calculation: No band holds NaN; the call must refuse it.
+- id: wind-head-30kn
+  function: digitalmodel.subsea.mooring_analysis.dynmoor:static_wind_force
+  call: digitalmodel.subsea.mooring_analysis.dynmoor:static_wind_force
+  kwargs:
+    model:
+      new: digitalmodel.subsea.mooring_analysis.dynmoor:build_wind_model
+      kwargs:
+        frontal_areas:
+        - new: digitalmodel.subsea.mooring_analysis.dynmoor:WindArea
+          kwargs:
+            width_ft: 100.0
+            height_ft: 25.0
+            vca_above_keel_ft: 40.0
+            shape_coefficient: 1.0
+            lever_arm_ft: 0.0
+        lateral_areas:
+        - new: digitalmodel.subsea.mooring_analysis.dynmoor:WindArea
+          kwargs:
+            width_ft: 600.0
+            height_ft: 25.0
+            vca_above_keel_ft: 100.0
+            shape_coefficient: 1.0
+            lever_arm_ft: 50.0
+        draft_ft: 30.0
+    wind_speed_knots: 30.0
+    wind_direction_deg: 0.0
+    yaw_rad: 0.0
+  units:
+    model: '-'
+    wind_speed_knots: kn
+    wind_direction_deg: deg
+    yaw_rad: rad
+    fx: lbf
+    fy: lbf
+  source:
+    type: standard
+    ref: 46 CFR 174.055(b) and Table 174.055(a) (wind pressure k V^2 Ch Cs, k = 0.00338 lbf/(ft2 kn2),
+      Ch by height band above the waterline); ABS Commentary on the MODU Rules (2001), C 3-1-2/Table 1
+      and C 3-1-2/1.3.2 (same f and Ch to 350 ft)
+  hand_calculation: 'Wind from the bow at 30 kn: frontal area 100 x 25 = 2500 ft2 centred 10 ft above
+    the waterline (Ch 1.00), Cs 1.0. F = 0.00338 x 30^2 x 1.0 x 1.0 x 2500 = 7605.0000 lbf, pushing aft
+    (negative surge). No lateral component.'
+  outputs:
+    fx: '0'
+    fy: '1'
+  expected:
+    fx: -7605.0
+    fy: 0.0
+  tolerance:
+    rel: 1.0e-09
+    abs: 1.0e-06
+- id: wind-beam-50kn
+  function: digitalmodel.subsea.mooring_analysis.dynmoor:static_wind_force
+  call: digitalmodel.subsea.mooring_analysis.dynmoor:static_wind_force
+  kwargs:
+    model:
+      new: digitalmodel.subsea.mooring_analysis.dynmoor:build_wind_model
+      kwargs:
+        frontal_areas:
+        - new: digitalmodel.subsea.mooring_analysis.dynmoor:WindArea
+          kwargs:
+            width_ft: 100.0
+            height_ft: 25.0
+            vca_above_keel_ft: 40.0
+            shape_coefficient: 1.0
+            lever_arm_ft: 0.0
+        lateral_areas:
+        - new: digitalmodel.subsea.mooring_analysis.dynmoor:WindArea
+          kwargs:
+            width_ft: 600.0
+            height_ft: 25.0
+            vca_above_keel_ft: 100.0
+            shape_coefficient: 1.0
+            lever_arm_ft: 50.0
+        draft_ft: 30.0
+    wind_speed_knots: 50.0
+    wind_direction_deg: 90.0
+    yaw_rad: 0.0
+  units:
+    model: '-'
+    wind_speed_knots: kn
+    wind_direction_deg: deg
+    yaw_rad: rad
+    fx: lbf
+    fy: lbf
+  source:
+    type: standard
+    ref: 46 CFR 174.055(b) and Table 174.055(a) (wind pressure k V^2 Ch Cs, k = 0.00338 lbf/(ft2 kn2),
+      Ch by height band above the waterline); ABS Commentary on the MODU Rules (2001), C 3-1-2/Table 1
+      and C 3-1-2/1.3.2 (same f and Ch to 350 ft)
+  hand_calculation: 'Wind on the beam (90 deg) at 50 kn: lateral 600 x 25 = 15000 ft2 centred 70 ft above
+    the waterline (Ch 1.10). F = 0.00338 x 2500 x 1.10 x 15000 = 139425.0000 lbf, to port (negative sway).
+    cos 90 deg leaves |fx| < 1e-6 lbf.'
+  outputs:
+    fx: '0'
+    fy: '1'
+  expected:
+    fx: 0.0
+    fy: -139425.0
+  tolerance:
+    rel: 1.0e-09
+    abs: 1.0e-06
+- id: wind-quartering-60deg-70kn
+  function: digitalmodel.subsea.mooring_analysis.dynmoor:static_wind_force
+  call: digitalmodel.subsea.mooring_analysis.dynmoor:static_wind_force
+  kwargs:
+    model:
+      new: digitalmodel.subsea.mooring_analysis.dynmoor:build_wind_model
+      kwargs:
+        frontal_areas:
+        - new: digitalmodel.subsea.mooring_analysis.dynmoor:WindArea
+          kwargs:
+            width_ft: 100.0
+            height_ft: 25.0
+            vca_above_keel_ft: 40.0
+            shape_coefficient: 1.0
+            lever_arm_ft: 0.0
+        lateral_areas:
+        - new: digitalmodel.subsea.mooring_analysis.dynmoor:WindArea
+          kwargs:
+            width_ft: 600.0
+            height_ft: 25.0
+            vca_above_keel_ft: 100.0
+            shape_coefficient: 1.0
+            lever_arm_ft: 50.0
+        draft_ft: 30.0
+    wind_speed_knots: 70.0
+    wind_direction_deg: 60.0
+    yaw_rad: 0.0
+  units:
+    model: '-'
+    wind_speed_knots: kn
+    wind_direction_deg: deg
+    yaw_rad: rad
+    fx: lbf
+    fy: lbf
+  source:
+    type: standard
+    ref: 46 CFR 174.055(b) and Table 174.055(a) (wind pressure k V^2 Ch Cs, k = 0.00338 lbf/(ft2 kn2),
+      Ch by height band above the waterline); ABS Commentary on the MODU Rules (2001), C 3-1-2/Table 1
+      and C 3-1-2/1.3.2 (same f and Ch to 350 ft)
+  hand_calculation: '60 deg off the bow at 70 kn: fx = -8.4500 x 4900 x cos 60 = -20702.5000 lbf; fy =
+    -55.7700 x 4900 x sin 60 = -236661.3602 lbf (frontal and lateral areas each take the component normal
+    to them).'
+  outputs:
+    fx: '0'
+    fy: '1'
+  expected:
+    fx: -20702.5
+    fy: -236661.3602
+  tolerance:
+    rel: 1.0e-09
+    abs: 1.0e-06
+- id: wind-yaw-moment-60deg-70kn
+  function: digitalmodel.subsea.mooring_analysis.dynmoor:static_wind_force
+  call: digitalmodel.subsea.mooring_analysis.dynmoor:static_wind_force
+  kwargs:
+    model:
+      new: digitalmodel.subsea.mooring_analysis.dynmoor:build_wind_model
+      kwargs:
+        frontal_areas:
+        - new: digitalmodel.subsea.mooring_analysis.dynmoor:WindArea
+          kwargs:
+            width_ft: 100.0
+            height_ft: 25.0
+            vca_above_keel_ft: 40.0
+            shape_coefficient: 1.0
+            lever_arm_ft: 0.0
+        lateral_areas:
+        - new: digitalmodel.subsea.mooring_analysis.dynmoor:WindArea
+          kwargs:
+            width_ft: 600.0
+            height_ft: 25.0
+            vca_above_keel_ft: 100.0
+            shape_coefficient: 1.0
+            lever_arm_ft: 50.0
+        draft_ft: 30.0
+    wind_speed_knots: 70.0
+    wind_direction_deg: 60.0
+    yaw_rad: 0.0
+  units:
+    model: '-'
+    wind_speed_knots: kn
+    wind_direction_deg: deg
+    yaw_rad: rad
+    mz: lbf ft
+  source:
+    type: standard
+    ref: 46 CFR 174.055(b) and Table 174.055(a) (wind pressure k V^2 Ch Cs, k = 0.00338 lbf/(ft2 kn2),
+      Ch by height band above the waterline); ABS Commentary on the MODU Rules (2001), C 3-1-2/Table 1
+      and C 3-1-2/1.3.2 (same f and Ch to 350 ft)
+  hand_calculation: 'Lateral force at its 50 ft lever forward of midship: mz = -236661.3602 x 50 = -11833068.008
+    lbf ft (lever-arm moment; the CFR gives forces only).'
+  outputs:
+    mz: '2'
+  expected:
+    mz: -11833068.01
+  tolerance:
+    rel: 1.0e-09
+    abs: 1.0e-06
+  assumed: true
+- id: wind-beam-with-yaw-offset
+  function: digitalmodel.subsea.mooring_analysis.dynmoor:static_wind_force
+  call: digitalmodel.subsea.mooring_analysis.dynmoor:static_wind_force
+  kwargs:
+    model:
+      new: digitalmodel.subsea.mooring_analysis.dynmoor:build_wind_model
+      kwargs:
+        frontal_areas:
+        - new: digitalmodel.subsea.mooring_analysis.dynmoor:WindArea
+          kwargs:
+            width_ft: 100.0
+            height_ft: 25.0
+            vca_above_keel_ft: 40.0
+            shape_coefficient: 1.0
+            lever_arm_ft: 0.0
+        lateral_areas:
+        - new: digitalmodel.subsea.mooring_analysis.dynmoor:WindArea
+          kwargs:
+            width_ft: 600.0
+            height_ft: 25.0
+            vca_above_keel_ft: 100.0
+            shape_coefficient: 1.0
+            lever_arm_ft: 50.0
+        draft_ft: 30.0
+    wind_speed_knots: 50.0
+    wind_direction_deg: 90.0
+    yaw_rad: 0.1
+  units:
+    model: '-'
+    wind_speed_knots: kn
+    wind_direction_deg: deg
+    yaw_rad: rad
+    fx: lbf
+    fy: lbf
+  source:
+    type: standard
+    ref: 46 CFR 174.055(b) and Table 174.055(a) (wind pressure k V^2 Ch Cs, k = 0.00338 lbf/(ft2 kn2),
+      Ch by height band above the waterline); ABS Commentary on the MODU Rules (2001), C 3-1-2/Table 1
+      and C 3-1-2/1.3.2 (same f and Ch to 350 ft)
+  hand_calculation: 'Vessel yawed 0.1 rad toward the wind: relative angle 90 deg - 0.1 rad = 1.470796
+    rad; fx = -8.4500 x 2500 x cos = -2108.9809; fy = -138728.4557 lbf.'
+  outputs:
+    fx: '0'
+    fy: '1'
+  expected:
+    fx: -2108.980927
+    fy: -138728.4557
+  tolerance:
+    rel: 1.0e-09
+    abs: 1.0e-06
+- id: wind-zero-speed
+  function: digitalmodel.subsea.mooring_analysis.dynmoor:static_wind_force
+  call: digitalmodel.subsea.mooring_analysis.dynmoor:static_wind_force
+  kwargs:
+    model:
+      new: digitalmodel.subsea.mooring_analysis.dynmoor:build_wind_model
+      kwargs:
+        frontal_areas:
+        - new: digitalmodel.subsea.mooring_analysis.dynmoor:WindArea
+          kwargs:
+            width_ft: 100.0
+            height_ft: 25.0
+            vca_above_keel_ft: 40.0
+            shape_coefficient: 1.0
+            lever_arm_ft: 0.0
+        lateral_areas:
+        - new: digitalmodel.subsea.mooring_analysis.dynmoor:WindArea
+          kwargs:
+            width_ft: 600.0
+            height_ft: 25.0
+            vca_above_keel_ft: 100.0
+            shape_coefficient: 1.0
+            lever_arm_ft: 50.0
+        draft_ft: 30.0
+    wind_speed_knots: 0.0
+    wind_direction_deg: 45.0
+    yaw_rad: 0.0
+  units:
+    model: '-'
+    wind_speed_knots: kn
+    wind_direction_deg: deg
+    yaw_rad: rad
+    fx: lbf
+    fy: lbf
+  source:
+    type: standard
+    ref: 46 CFR 174.055(b) and Table 174.055(a) (wind pressure k V^2 Ch Cs, k = 0.00338 lbf/(ft2 kn2),
+      Ch by height band above the waterline); ABS Commentary on the MODU Rules (2001), C 3-1-2/Table 1
+      and C 3-1-2/1.3.2 (same f and Ch to 350 ft)
+  hand_calculation: No wind, no force.
+  outputs:
+    fx: '0'
+    fy: '1'
+  expected:
+    fx: 0.0
+    fy: 0.0
+  tolerance:
+    abs: 1.0e-12
+- id: wind-head-two-frontal-areas
+  function: digitalmodel.subsea.mooring_analysis.dynmoor:static_wind_force
+  call: digitalmodel.subsea.mooring_analysis.dynmoor:static_wind_force
+  kwargs:
+    model:
+      new: digitalmodel.subsea.mooring_analysis.dynmoor:build_wind_model
+      kwargs:
+        frontal_areas:
+        - new: digitalmodel.subsea.mooring_analysis.dynmoor:WindArea
+          kwargs:
+            width_ft: 100.0
+            height_ft: 25.0
+            vca_above_keel_ft: 40.0
+            shape_coefficient: 1.0
+            lever_arm_ft: 0.0
+        - new: digitalmodel.subsea.mooring_analysis.dynmoor:WindArea
+          kwargs:
+            width_ft: 60.0
+            height_ft: 40.0
+            vca_above_keel_ft: 120.0
+            shape_coefficient: 1.1
+            lever_arm_ft: 0.0
+        lateral_areas:
+        - new: digitalmodel.subsea.mooring_analysis.dynmoor:WindArea
+          kwargs:
+            width_ft: 600.0
+            height_ft: 25.0
+            vca_above_keel_ft: 100.0
+            shape_coefficient: 1.0
+            lever_arm_ft: 50.0
+        draft_ft: 30.0
+    wind_speed_knots: 40.0
+    wind_direction_deg: 0.0
+    yaw_rad: 0.0
+  units:
+    model: '-'
+    wind_speed_knots: kn
+    wind_direction_deg: deg
+    yaw_rad: rad
+    fx: lbf
+  source:
+    type: standard
+    ref: 46 CFR 174.055(b) and Table 174.055(a) (wind pressure k V^2 Ch Cs, k = 0.00338 lbf/(ft2 kn2),
+      Ch by height band above the waterline); ABS Commentary on the MODU Rules (2001), C 3-1-2/Table 1
+      and C 3-1-2/1.3.2 (same f and Ch to 350 ft)
+  hand_calculation: 'Hull 2500 ft2 (Ch 1.00, Cs 1.0) plus deckhouse cluster 60 x 40 = 2400 ft2 centred
+    90 ft above the waterline (Ch 1.10, Cs 1.1): F = 0.00338 x 1600 x (2500 + 2400 x 1.21) = 29224.8320
+    lbf aft.'
+  outputs:
+    fx: '0'
+  expected:
+    fx: -29224.832
+  tolerance:
+    rel: 1.0e-09
+    abs: 1.0e-06
+- id: wind-high-structure-ch-1p48
+  function: digitalmodel.subsea.mooring_analysis.dynmoor:static_wind_force
+  call: digitalmodel.subsea.mooring_analysis.dynmoor:static_wind_force
+  kwargs:
+    model:
+      new: digitalmodel.subsea.mooring_analysis.dynmoor:build_wind_model
+      kwargs:
+        frontal_areas:
+        - new: digitalmodel.subsea.mooring_analysis.dynmoor:WindArea
+          kwargs:
+            width_ft: 50.0
+            height_ft: 20.0
+            vca_above_keel_ft: 360.0
+            shape_coefficient: 1.0
+            lever_arm_ft: 0.0
+        lateral_areas:
+        - new: digitalmodel.subsea.mooring_analysis.dynmoor:WindArea
+          kwargs:
+            width_ft: 600.0
+            height_ft: 25.0
+            vca_above_keel_ft: 100.0
+            shape_coefficient: 1.0
+            lever_arm_ft: 50.0
+        draft_ft: 30.0
+    wind_speed_knots: 100.0
+    wind_direction_deg: 0.0
+    yaw_rad: 0.0
+  units:
+    model: '-'
+    wind_speed_knots: kn
+    wind_direction_deg: deg
+    yaw_rad: rad
+    fx: lbf
+  source:
+    type: standard
+    ref: 46 CFR 174.055(b) and Table 174.055(a) (wind pressure k V^2 Ch Cs, k = 0.00338 lbf/(ft2 kn2),
+      Ch by height band above the waterline); ABS Commentary on the MODU Rules (2001), C 3-1-2/Table 1
+      and C 3-1-2/1.3.2 (same f and Ch to 350 ft)
+  hand_calculation: 'Frontal 1000 ft2 centred 330 ft above the waterline (300-350 ft band, Ch 1.48) at
+    100 kn: F = 0.00338 x 10000 x 1.48 x 1000 = 50024.0000 lbf aft.'
+  outputs:
+    fx: '0'
+  expected:
+    fx: -50024.0
+  tolerance:
+    rel: 1.0e-09
+    abs: 1.0e-06
+- id: wind-nan-direction-refused
+  function: digitalmodel.subsea.mooring_analysis.dynmoor:static_wind_force
+  call: digitalmodel.subsea.mooring_analysis.dynmoor:static_wind_force
+  kwargs:
+    model:
+      new: digitalmodel.subsea.mooring_analysis.dynmoor:build_wind_model
+      kwargs:
+        frontal_areas:
+        - new: digitalmodel.subsea.mooring_analysis.dynmoor:WindArea
+          kwargs:
+            width_ft: 100.0
+            height_ft: 25.0
+            vca_above_keel_ft: 40.0
+            shape_coefficient: 1.0
+            lever_arm_ft: 0.0
+        lateral_areas:
+        - new: digitalmodel.subsea.mooring_analysis.dynmoor:WindArea
+          kwargs:
+            width_ft: 600.0
+            height_ft: 25.0
+            vca_above_keel_ft: 100.0
+            shape_coefficient: 1.0
+            lever_arm_ft: 50.0
+        draft_ft: 30.0
+    wind_speed_knots: 50.0
+    wind_direction_deg: .nan
+    yaw_rad: 0.0
+  units:
+    model: '-'
+    wind_speed_knots: kn
+    wind_direction_deg: deg
+    yaw_rad: rad
+    raises: '-'
+  source:
+    type: standard
+    ref: 46 CFR 174.055(b) and Table 174.055(a) (wind pressure k V^2 Ch Cs, k = 0.00338 lbf/(ft2 kn2),
+      Ch by height band above the waterline); ABS Commentary on the MODU Rules (2001), C 3-1-2/Table 1
+      and C 3-1-2/1.3.2 (same f and Ch to 350 ft)
+  hand_calculation: A NaN direction has no force; the call must refuse it instead of returning NaN.
+  expected:
+    raises: ValueError
+- id: wind-nan-yaw-refused
+  function: digitalmodel.subsea.mooring_analysis.dynmoor:static_wind_force
+  call: digitalmodel.subsea.mooring_analysis.dynmoor:static_wind_force
+  kwargs:
+    model:
+      new: digitalmodel.subsea.mooring_analysis.dynmoor:build_wind_model
+      kwargs:
+        frontal_areas:
+        - new: digitalmodel.subsea.mooring_analysis.dynmoor:WindArea
+          kwargs:
+            width_ft: 100.0
+            height_ft: 25.0
+            vca_above_keel_ft: 40.0
+            shape_coefficient: 1.0
+            lever_arm_ft: 0.0
+        lateral_areas:
+        - new: digitalmodel.subsea.mooring_analysis.dynmoor:WindArea
+          kwargs:
+            width_ft: 600.0
+            height_ft: 25.0
+            vca_above_keel_ft: 100.0
+            shape_coefficient: 1.0
+            lever_arm_ft: 50.0
+        draft_ft: 30.0
+    wind_speed_knots: 50.0
+    wind_direction_deg: 90.0
+    yaw_rad: .nan
+  units:
+    model: '-'
+    wind_speed_knots: kn
+    wind_direction_deg: deg
+    yaw_rad: rad
+    raises: '-'
+  source:
+    type: standard
+    ref: 46 CFR 174.055(b) and Table 174.055(a) (wind pressure k V^2 Ch Cs, k = 0.00338 lbf/(ft2 kn2),
+      Ch by height band above the waterline); ABS Commentary on the MODU Rules (2001), C 3-1-2/Table 1
+      and C 3-1-2/1.3.2 (same f and Ch to 350 ft)
+  hand_calculation: A NaN yaw angle has no force; the call must refuse it instead of returning NaN.
+  expected:
+    raises: ValueError
+- id: fender-first-segment
+  function: digitalmodel.subsea.mooring_analysis.dynmoor:fender_forces
+  call: digitalmodel.subsea.mooring_analysis.dynmoor:fender_forces
+  kwargs:
+    fenders:
+    - &id001
+      new: digitalmodel.subsea.mooring_analysis.dynmoor:Fender
+      kwargs:
+        station_x_ft: 30.0
+        initial_gap_ft: 0.2
+        deflections_ft:
+        - 0.7
+        - 2.8
+        - 3.5
+        - 4.2
+        forces_kips:
+        - 43.9
+        - 175.7
+        - 219.7
+        - 263.6
+    sway_ft: 0.5
+    yaw_rad: 0.0
+    side: 1
+  outputs:
+    fl: '0'
+    fmz: '1'
+  expected:
+    fl: -18814.28571
+    fmz: -564428.5714
+  tolerance:
+    rel: 1.0e-09
+    abs: 1.0e-06
+  units:
+    fenders: '-'
+    sway_ft: ft
+    yaw_rad: rad
+    side: '-'
+    fl: lbf
+    fmz: lbf ft
+  source:
+    type: hand_calculation
+    ref: 'closed form: piecewise-linear interpolation of the fender''s own force-deflection points through
+      the origin (DYNMOOR workflow docstring curve), reaction opposing the deflection, moment = reaction
+      x station'
+  hand_calculation: 'Deflection 0.5 - 0.2 gap = 0.3 ft < 0.7: F = -(43.9/0.7) x 0.3 = -18.814286 kips.'
+- id: fender-second-segment
+  function: digitalmodel.subsea.mooring_analysis.dynmoor:fender_forces
+  call: digitalmodel.subsea.mooring_analysis.dynmoor:fender_forces
+  kwargs:
+    fenders:
+    - *id001
+    sway_ft: 2.0
+    yaw_rad: 0.0
+    side: 1
+  outputs:
+    fl: '0'
+    fmz: '1'
+  expected:
+    fl: -112938.0952
+    fmz: -3388142.857
+  tolerance:
+    rel: 1.0e-09
+    abs: 1.0e-06
+  units:
+    fenders: '-'
+    sway_ft: ft
+    yaw_rad: rad
+    side: '-'
+    fl: lbf
+    fmz: lbf ft
+  source:
+    type: hand_calculation
+    ref: 'closed form: piecewise-linear interpolation of the fender''s own force-deflection points through
+      the origin (DYNMOOR workflow docstring curve), reaction opposing the deflection, moment = reaction
+      x station'
+  hand_calculation: 'Deflection 1.8 ft: F = -(43.9 + (175.7-43.9)/2.1 x 1.1) = -112.938095 kips.'
+- id: fender-yaw-adds-deflection
+  function: digitalmodel.subsea.mooring_analysis.dynmoor:fender_forces
+  call: digitalmodel.subsea.mooring_analysis.dynmoor:fender_forces
+  kwargs:
+    fenders:
+    - *id001
+    sway_ft: 1.0
+    yaw_rad: 0.01
+    side: 1
+  outputs:
+    fl: '0'
+    fmz: '1'
+  expected:
+    fl: -69004.7619
+    fmz: -2070142.857
+  tolerance:
+    rel: 1.0e-09
+    abs: 1.0e-06
+  units:
+    fenders: '-'
+    sway_ft: ft
+    yaw_rad: rad
+    side: '-'
+    fl: lbf
+    fmz: lbf ft
+  source:
+    type: hand_calculation
+    ref: 'closed form: piecewise-linear interpolation of the fender''s own force-deflection points through
+      the origin (DYNMOOR workflow docstring curve), reaction opposing the deflection, moment = reaction
+      x station'
+  hand_calculation: 'Deflection 1.0 + 30 x 0.01 - 0.2 = 1.1 ft: F = -(43.9 + 62.761905 x 0.4) = -69.004762
+    kips.'
+- id: fender-beyond-last-point
+  function: digitalmodel.subsea.mooring_analysis.dynmoor:fender_forces
+  call: digitalmodel.subsea.mooring_analysis.dynmoor:fender_forces
+  kwargs:
+    fenders:
+    - *id001
+    sway_ft: 5.0
+    yaw_rad: 0.0
+    side: 1
+  outputs:
+    fl: '0'
+    fmz: '1'
+  expected:
+    fl: -301228.5714
+    fmz: -9036857.143
+  tolerance:
+    rel: 1.0e-09
+    abs: 1.0e-06
+  units:
+    fenders: '-'
+    sway_ft: ft
+    yaw_rad: rad
+    side: '-'
+    fl: lbf
+    fmz: lbf ft
+  source:
+    type: hand_calculation
+    ref: 'closed form: piecewise-linear interpolation of the fender''s own force-deflection points through
+      the origin (DYNMOOR workflow docstring curve), reaction opposing the deflection, moment = reaction
+      x station'
+  hand_calculation: 'Deflection 4.8 ft > 4.2: last-segment stiffness 62.714286 kips/ft extrapolated, F
+    = -(219.7 + 62.714286 x 1.3) = -301.228571 kips.'
+- id: fender-gap-open
+  function: digitalmodel.subsea.mooring_analysis.dynmoor:fender_forces
+  call: digitalmodel.subsea.mooring_analysis.dynmoor:fender_forces
+  kwargs:
+    fenders:
+    - *id001
+    sway_ft: 0.1
+    yaw_rad: 0.0
+    side: 1
+  outputs:
+    fl: '0'
+    fmz: '1'
+  expected:
+    fl: 0.0
+    fmz: 0.0
+  tolerance:
+    rel: 1.0e-09
+    abs: 1.0e-06
+  units:
+    fenders: '-'
+    sway_ft: ft
+    yaw_rad: rad
+    side: '-'
+    fl: lbf
+    fmz: lbf ft
+  source:
+    type: hand_calculation
+    ref: 'closed form: piecewise-linear interpolation of the fender''s own force-deflection points through
+      the origin (DYNMOOR workflow docstring curve), reaction opposing the deflection, moment = reaction
+      x station'
+  hand_calculation: 'Sway 0.1 ft does not close the 0.2 ft gap: no force.'
+- id: ocimf-wind-head-30ms
+  function: digitalmodel.marine_ops.marine_engineering.environmental_loading.ocimf:EnvironmentalForces.calculate_total_forces
+  adapter: ocimf_forces
+  inputs:
+    table: ocimf_linear_table.csv
+    displacement: 150000.0
+    loa: 320.0
+    beam: 58.0
+    draft: 20.0
+    frontal_area_wind: 1000.0
+    lateral_area_wind: 5000.0
+    air_density: 1.225
+    water_density: 1025.0
+    wind_speed: 30.0
+    wind_direction: 0.0
+    current_speed: 0.0
+    current_direction: 0.0
+  expected:
+    CXw: 1.0
+    wind_fx: 551250.0
+    wind_fy: 0.0
+  tolerance:
+    rel: 1.0e-09
+    abs: 1.0e-06
+  units:
+    table: '-'
+    displacement: t
+    loa: m
+    beam: m
+    draft: m
+    frontal_area_wind: m2
+    lateral_area_wind: m2
+    air_density: kg/m3
+    water_density: kg/m3
+    wind_speed: m/s
+    wind_direction: deg
+    current_speed: m/s
+    current_direction: deg
+    CXw: '-'
+    wind_fx: N
+    wind_fy: N
+  source:
+    type: hand_calculation
+    ref: OCIMF force convention as printed in Oh, Ham & Ku, J. Mar. Sci. Eng. 8(11) 898 (2020), Eqs. (5)-(8)
+      (wind on A_T and A_L, current on L_BP T, citing OCIMF MEG3) and Islam, Yaakob, Abdul Malik & Kamal,
+      Scientia Iranica B 17(1) 53 (2010), current Fxc, Fyc on L T, Mc on L^2 T ('identical to OCIMF');
+      coefficients from the synthetic linear table ocimf_linear_table.csv (not OCIMF values)
+  hand_calculation: 'Heading 0: CXw = 1, CYw = 0. Fx = 0.5 x 1.225 x 30^2 x A_T 1000 x 1 = 551250.000
+    N.'
+- id: ocimf-wind-45deg-30ms
+  function: digitalmodel.marine_ops.marine_engineering.environmental_loading.ocimf:EnvironmentalForces.calculate_total_forces
+  adapter: ocimf_forces
+  inputs:
+    table: ocimf_linear_table.csv
+    displacement: 150000.0
+    loa: 320.0
+    beam: 58.0
+    draft: 20.0
+    frontal_area_wind: 1000.0
+    lateral_area_wind: 5000.0
+    air_density: 1.225
+    water_density: 1025.0
+    wind_speed: 30.0
+    wind_direction: 45.0
+    current_speed: 0.0
+    current_direction: 0.0
+  expected:
+    CXw: 0.5
+    CYw: 0.25
+    wind_fx: 275625.0
+    wind_fy: 689062.5
+  tolerance:
+    rel: 1.0e-09
+    abs: 1.0e-06
+  units:
+    table: '-'
+    displacement: t
+    loa: m
+    beam: m
+    draft: m
+    frontal_area_wind: m2
+    lateral_area_wind: m2
+    air_density: kg/m3
+    water_density: kg/m3
+    wind_speed: m/s
+    wind_direction: deg
+    current_speed: m/s
+    current_direction: deg
+    CXw: '-'
+    CYw: '-'
+    wind_fx: N
+    wind_fy: N
+  source:
+    type: hand_calculation
+    ref: OCIMF force convention as printed in Oh, Ham & Ku, J. Mar. Sci. Eng. 8(11) 898 (2020), Eqs. (5)-(8)
+      (wind on A_T and A_L, current on L_BP T, citing OCIMF MEG3) and Islam, Yaakob, Abdul Malik & Kamal,
+      Scientia Iranica B 17(1) 53 (2010), current Fxc, Fyc on L T, Mc on L^2 T ('identical to OCIMF');
+      coefficients from the synthetic linear table ocimf_linear_table.csv (not OCIMF values)
+  hand_calculation: 'Heading 45: CXw 0.5, CYw 0.25. Fx = 551.25 x 1000 x 0.5 = 275625.000 N; Fy = 551.25
+    x A_L 5000 x 0.25 = 689062.500 N.'
+- id: ocimf-wind-beam-25ms
+  function: digitalmodel.marine_ops.marine_engineering.environmental_loading.ocimf:EnvironmentalForces.calculate_total_forces
+  adapter: ocimf_forces
+  inputs:
+    table: ocimf_linear_table.csv
+    displacement: 150000.0
+    loa: 320.0
+    beam: 58.0
+    draft: 20.0
+    frontal_area_wind: 1000.0
+    lateral_area_wind: 5000.0
+    air_density: 1.225
+    water_density: 1025.0
+    wind_speed: 25.0
+    wind_direction: 90.0
+    current_speed: 0.0
+    current_direction: 0.0
+  expected:
+    CYw: 0.5
+    wind_fy: 957031.25
+    wind_fx: 0.0
+  tolerance:
+    rel: 1.0e-09
+    abs: 1.0e-06
+  units:
+    table: '-'
+    displacement: t
+    loa: m
+    beam: m
+    draft: m
+    frontal_area_wind: m2
+    lateral_area_wind: m2
+    air_density: kg/m3
+    water_density: kg/m3
+    wind_speed: m/s
+    wind_direction: deg
+    current_speed: m/s
+    current_direction: deg
+    CYw: '-'
+    wind_fy: N
+    wind_fx: N
+  source:
+    type: hand_calculation
+    ref: OCIMF force convention as printed in Oh, Ham & Ku, J. Mar. Sci. Eng. 8(11) 898 (2020), Eqs. (5)-(8)
+      (wind on A_T and A_L, current on L_BP T, citing OCIMF MEG3) and Islam, Yaakob, Abdul Malik & Kamal,
+      Scientia Iranica B 17(1) 53 (2010), current Fxc, Fyc on L T, Mc on L^2 T ('identical to OCIMF');
+      coefficients from the synthetic linear table ocimf_linear_table.csv (not OCIMF values)
+  hand_calculation: 'Heading 90: CYw 0.5, CXw 0. Fy = 0.5 x 1.225 x 625 x 5000 x 0.5 = 957031.2500 N.'
+- id: ocimf-wind-22p5deg-interpolated
+  function: digitalmodel.marine_ops.marine_engineering.environmental_loading.ocimf:EnvironmentalForces.calculate_total_forces
+  adapter: ocimf_forces
+  inputs:
+    table: ocimf_linear_table.csv
+    displacement: 150000.0
+    loa: 320.0
+    beam: 58.0
+    draft: 20.0
+    frontal_area_wind: 1000.0
+    lateral_area_wind: 5000.0
+    air_density: 1.225
+    water_density: 1025.0
+    wind_speed: 20.0
+    wind_direction: 22.5
+    current_speed: 0.0
+    current_direction: 0.0
+  expected:
+    CXw: 0.75
+    CYw: 0.125
+    wind_fy: 153125.0
+  tolerance:
+    rel: 1.0e-09
+    abs: 1.0e-09
+  units:
+    table: '-'
+    displacement: t
+    loa: m
+    beam: m
+    draft: m
+    frontal_area_wind: m2
+    lateral_area_wind: m2
+    air_density: kg/m3
+    water_density: kg/m3
+    wind_speed: m/s
+    wind_direction: deg
+    current_speed: m/s
+    current_direction: deg
+    CXw: '-'
+    CYw: '-'
+    wind_fy: N
+  source:
+    type: hand_calculation
+    ref: OCIMF force convention as printed in Oh, Ham & Ku, J. Mar. Sci. Eng. 8(11) 898 (2020), Eqs. (5)-(8)
+      (wind on A_T and A_L, current on L_BP T, citing OCIMF MEG3) and Islam, Yaakob, Abdul Malik & Kamal,
+      Scientia Iranica B 17(1) 53 (2010), current Fxc, Fyc on L T, Mc on L^2 T ('identical to OCIMF');
+      coefficients from the synthetic linear table ocimf_linear_table.csv (not OCIMF values)
+  hand_calculation: 'Heading 22.5 lies between table rows 15 and 30; the coefficients are linear, so interpolation
+    is exact: CXw 0.75, CYw 0.125, Fy = 245 x 5000 x 0.125 = 153125.000 N.'
+- id: ocimf-wind-heading-400-wraps
+  function: digitalmodel.marine_ops.marine_engineering.environmental_loading.ocimf:EnvironmentalForces.calculate_total_forces
+  adapter: ocimf_forces
+  inputs:
+    table: ocimf_linear_table.csv
+    displacement: 150000.0
+    loa: 320.0
+    beam: 58.0
+    draft: 20.0
+    frontal_area_wind: 1000.0
+    lateral_area_wind: 5000.0
+    air_density: 1.225
+    water_density: 1025.0
+    wind_speed: 20.0
+    wind_direction: 400.0
+    current_speed: 0.0
+    current_direction: 0.0
+  expected:
+    CXw: 0.5555555556
+    CYw: 0.2222222222
+  tolerance:
+    rel: 1.0e-09
+    abs: 1.0e-09
+  units:
+    table: '-'
+    displacement: t
+    loa: m
+    beam: m
+    draft: m
+    frontal_area_wind: m2
+    lateral_area_wind: m2
+    air_density: kg/m3
+    water_density: kg/m3
+    wind_speed: m/s
+    wind_direction: deg
+    current_speed: m/s
+    current_direction: deg
+    CXw: '-'
+    CYw: '-'
+  source:
+    type: hand_calculation
+    ref: OCIMF force convention as printed in Oh, Ham & Ku, J. Mar. Sci. Eng. 8(11) 898 (2020), Eqs. (5)-(8)
+      (wind on A_T and A_L, current on L_BP T, citing OCIMF MEG3) and Islam, Yaakob, Abdul Malik & Kamal,
+      Scientia Iranica B 17(1) 53 (2010), current Fxc, Fyc on L T, Mc on L^2 T ('identical to OCIMF');
+      coefficients from the synthetic linear table ocimf_linear_table.csv (not OCIMF values)
+  hand_calculation: '400 deg is 40 deg: CXw = 1 - 40/90 = 0.5556, CYw = 40/180 = 0.2222.'
+- id: ocimf-wind-315deg-port-bow
+  function: digitalmodel.marine_ops.marine_engineering.environmental_loading.ocimf:EnvironmentalForces.calculate_total_forces
+  adapter: ocimf_forces
+  inputs:
+    table: ocimf_linear_table.csv
+    displacement: 150000.0
+    loa: 320.0
+    beam: 58.0
+    draft: 20.0
+    frontal_area_wind: 1000.0
+    lateral_area_wind: 5000.0
+    air_density: 1.225
+    water_density: 1025.0
+    wind_speed: 30.0
+    wind_direction: 315.0
+    current_speed: 0.0
+    current_direction: 0.0
+  expected:
+    CXw: 0.5
+    CYw: -0.25
+    wind_fy: -689062.5
+  tolerance:
+    rel: 1.0e-09
+    abs: 1.0e-06
+  units:
+    table: '-'
+    displacement: t
+    loa: m
+    beam: m
+    draft: m
+    frontal_area_wind: m2
+    lateral_area_wind: m2
+    air_density: kg/m3
+    water_density: kg/m3
+    wind_speed: m/s
+    wind_direction: deg
+    current_speed: m/s
+    current_direction: deg
+    CXw: '-'
+    CYw: '-'
+    wind_fy: N
+  source:
+    type: hand_calculation
+    ref: OCIMF force convention as printed in Oh, Ham & Ku, J. Mar. Sci. Eng. 8(11) 898 (2020), Eqs. (5)-(8)
+      (wind on A_T and A_L, current on L_BP T, citing OCIMF MEG3) and Islam, Yaakob, Abdul Malik & Kamal,
+      Scientia Iranica B 17(1) 53 (2010), current Fxc, Fyc on L T, Mc on L^2 T ('identical to OCIMF');
+      coefficients from the synthetic linear table ocimf_linear_table.csv (not OCIMF values)
+  hand_calculation: 315 deg is the mirror of 45 deg about the centreline. A centreline-symmetric hull
+    gives CX(315) = CX(45) = 0.5 and CY(315) = -CY(45) = -0.25, so Fy = -689062.500 N (to the other side).
+- id: ocimf-wind-270deg-port-beam
+  function: digitalmodel.marine_ops.marine_engineering.environmental_loading.ocimf:EnvironmentalForces.calculate_total_forces
+  adapter: ocimf_forces
+  inputs:
+    table: ocimf_linear_table.csv
+    displacement: 150000.0
+    loa: 320.0
+    beam: 58.0
+    draft: 20.0
+    frontal_area_wind: 1000.0
+    lateral_area_wind: 5000.0
+    air_density: 1.225
+    water_density: 1025.0
+    wind_speed: 25.0
+    wind_direction: 270.0
+    current_speed: 0.0
+    current_direction: 0.0
+  expected:
+    CYw: -0.5
+    wind_fy: -957031.25
+  tolerance:
+    rel: 1.0e-09
+    abs: 1.0e-06
+  units:
+    table: '-'
+    displacement: t
+    loa: m
+    beam: m
+    draft: m
+    frontal_area_wind: m2
+    lateral_area_wind: m2
+    air_density: kg/m3
+    water_density: kg/m3
+    wind_speed: m/s
+    wind_direction: deg
+    current_speed: m/s
+    current_direction: deg
+    CYw: '-'
+    wind_fy: N
+  source:
+    type: hand_calculation
+    ref: OCIMF force convention as printed in Oh, Ham & Ku, J. Mar. Sci. Eng. 8(11) 898 (2020), Eqs. (5)-(8)
+      (wind on A_T and A_L, current on L_BP T, citing OCIMF MEG3) and Islam, Yaakob, Abdul Malik & Kamal,
+      Scientia Iranica B 17(1) 53 (2010), current Fxc, Fyc on L T, Mc on L^2 T ('identical to OCIMF');
+      coefficients from the synthetic linear table ocimf_linear_table.csv (not OCIMF values)
+  hand_calculation: '270 deg mirrors 90 deg: CY = -0.5 and Fy = -957031.2500 N.'
+- id: ocimf-wind-minus45-port-bow
+  function: digitalmodel.marine_ops.marine_engineering.environmental_loading.ocimf:EnvironmentalForces.calculate_total_forces
+  adapter: ocimf_forces
+  inputs:
+    table: ocimf_linear_table.csv
+    displacement: 150000.0
+    loa: 320.0
+    beam: 58.0
+    draft: 20.0
+    frontal_area_wind: 1000.0
+    lateral_area_wind: 5000.0
+    air_density: 1.225
+    water_density: 1025.0
+    wind_speed: 30.0
+    wind_direction: -45.0
+    current_speed: 0.0
+    current_direction: 0.0
+  expected:
+    CYw: -0.25
+    wind_fy: -689062.5
+  tolerance:
+    rel: 1.0e-09
+    abs: 1.0e-06
+  units:
+    table: '-'
+    displacement: t
+    loa: m
+    beam: m
+    draft: m
+    frontal_area_wind: m2
+    lateral_area_wind: m2
+    air_density: kg/m3
+    water_density: kg/m3
+    wind_speed: m/s
+    wind_direction: deg
+    current_speed: m/s
+    current_direction: deg
+    CYw: '-'
+    wind_fy: N
+  source:
+    type: hand_calculation
+    ref: OCIMF force convention as printed in Oh, Ham & Ku, J. Mar. Sci. Eng. 8(11) 898 (2020), Eqs. (5)-(8)
+      (wind on A_T and A_L, current on L_BP T, citing OCIMF MEG3) and Islam, Yaakob, Abdul Malik & Kamal,
+      Scientia Iranica B 17(1) 53 (2010), current Fxc, Fyc on L T, Mc on L^2 T ('identical to OCIMF');
+      coefficients from the synthetic linear table ocimf_linear_table.csv (not OCIMF values)
+  hand_calculation: '-45 deg is 315 deg: CY = -0.25, Fy = -689062.500 N.'
+- id: ocimf-wind-moment-45deg
+  function: digitalmodel.marine_ops.marine_engineering.environmental_loading.ocimf:EnvironmentalForces.calculate_total_forces
+  adapter: ocimf_forces
+  inputs:
+    table: ocimf_linear_table.csv
+    displacement: 150000.0
+    loa: 320.0
+    beam: 58.0
+    draft: 20.0
+    frontal_area_wind: 1000.0
+    lateral_area_wind: 5000.0
+    air_density: 1.225
+    water_density: 1025.0
+    wind_speed: 30.0
+    wind_direction: 45.0
+    current_speed: 0.0
+    current_direction: 0.0
+  expected:
+    CMw: 0.05
+    wind_mz: 44100000.0
+  tolerance:
+    rel: 1.0e-09
+    abs: 1.0e-06
+  units:
+    table: '-'
+    displacement: t
+    loa: m
+    beam: m
+    draft: m
+    frontal_area_wind: m2
+    lateral_area_wind: m2
+    air_density: kg/m3
+    water_density: kg/m3
+    wind_speed: m/s
+    wind_direction: deg
+    current_speed: m/s
+    current_direction: deg
+    CMw: '-'
+    wind_mz: N m
+  source:
+    type: hand_calculation
+    ref: 'Wind yaw moment 0.5 rho V^2 A_L L C_M: no source confirmed in this run'
+  hand_calculation: CMw(45) = 0.1 - 45/900 = 0.05; Mz = 551.25 x 5000 x L 320 x 0.05 = 44100000.0 N m.
+  assumed: true
+- id: ocimf-wind-zero-speed
+  function: digitalmodel.marine_ops.marine_engineering.environmental_loading.ocimf:EnvironmentalForces.calculate_total_forces
+  adapter: ocimf_forces
+  inputs:
+    table: ocimf_linear_table.csv
+    displacement: 150000.0
+    loa: 320.0
+    beam: 58.0
+    draft: 20.0
+    frontal_area_wind: 1000.0
+    lateral_area_wind: 5000.0
+    air_density: 1.225
+    water_density: 1025.0
+    wind_speed: 0.0
+    wind_direction: 45.0
+    current_speed: 0.0
+    current_direction: 0.0
+  expected:
+    wind_fx: 0.0
+    wind_fy: 0.0
+  tolerance:
+    abs: 1.0e-12
+  units:
+    table: '-'
+    displacement: t
+    loa: m
+    beam: m
+    draft: m
+    frontal_area_wind: m2
+    lateral_area_wind: m2
+    air_density: kg/m3
+    water_density: kg/m3
+    wind_speed: m/s
+    wind_direction: deg
+    current_speed: m/s
+    current_direction: deg
+    wind_fx: N
+    wind_fy: N
+  source:
+    type: hand_calculation
+    ref: OCIMF force convention as printed in Oh, Ham & Ku, J. Mar. Sci. Eng. 8(11) 898 (2020), Eqs. (5)-(8)
+      (wind on A_T and A_L, current on L_BP T, citing OCIMF MEG3) and Islam, Yaakob, Abdul Malik & Kamal,
+      Scientia Iranica B 17(1) 53 (2010), current Fxc, Fyc on L T, Mc on L^2 T ('identical to OCIMF');
+      coefficients from the synthetic linear table ocimf_linear_table.csv (not OCIMF values)
+  hand_calculation: No wind, no force.
+- id: ocimf-current-head-1ms-default-areas
+  function: digitalmodel.marine_ops.marine_engineering.environmental_loading.ocimf:EnvironmentalForces.calculate_total_forces
+  adapter: ocimf_forces
+  inputs:
+    table: ocimf_linear_table.csv
+    displacement: 150000.0
+    loa: 320.0
+    beam: 58.0
+    draft: 20.0
+    frontal_area_wind: 1000.0
+    lateral_area_wind: 5000.0
+    air_density: 1.225
+    water_density: 1025.0
+    wind_speed: 0.0
+    wind_direction: 0.0
+    current_speed: 1.0
+    current_direction: 0.0
+  expected:
+    CXc: 1.0
+    current_fx: 3280000.0
+  tolerance:
+    rel: 1.0e-09
+    abs: 1.0e-06
+  units:
+    table: '-'
+    displacement: t
+    loa: m
+    beam: m
+    draft: m
+    frontal_area_wind: m2
+    lateral_area_wind: m2
+    air_density: kg/m3
+    water_density: kg/m3
+    wind_speed: m/s
+    wind_direction: deg
+    current_speed: m/s
+    current_direction: deg
+    CXc: '-'
+    current_fx: N
+  source:
+    type: hand_calculation
+    ref: OCIMF force convention as printed in Oh, Ham & Ku, J. Mar. Sci. Eng. 8(11) 898 (2020), Eqs. (5)-(8)
+      (wind on A_T and A_L, current on L_BP T, citing OCIMF MEG3) and Islam, Yaakob, Abdul Malik & Kamal,
+      Scientia Iranica B 17(1) 53 (2010), current Fxc, Fyc on L T, Mc on L^2 T ('identical to OCIMF');
+      coefficients from the synthetic linear table ocimf_linear_table.csv (not OCIMF values)
+  hand_calculation: 'Current from ahead, areas left to the module. OCIMF: Fxc = 0.5 rho V^2 L_BP T CXc
+    = 0.5 x 1025 x 1 x 320 x 20 x 1 = 3280000.0 N.'
+- id: ocimf-current-45deg-1p5ms-default-areas
+  function: digitalmodel.marine_ops.marine_engineering.environmental_loading.ocimf:EnvironmentalForces.calculate_total_forces
+  adapter: ocimf_forces
+  inputs:
+    table: ocimf_linear_table.csv
+    displacement: 150000.0
+    loa: 320.0
+    beam: 58.0
+    draft: 20.0
+    frontal_area_wind: 1000.0
+    lateral_area_wind: 5000.0
+    air_density: 1.225
+    water_density: 1025.0
+    wind_speed: 0.0
+    wind_direction: 0.0
+    current_speed: 1.5
+    current_direction: 45.0
+  expected:
+    current_fx: 3690000.0
+    current_fy: 2121750.0
+  tolerance:
+    rel: 1.0e-09
+    abs: 1.0e-06
+  units:
+    table: '-'
+    displacement: t
+    loa: m
+    beam: m
+    draft: m
+    frontal_area_wind: m2
+    lateral_area_wind: m2
+    air_density: kg/m3
+    water_density: kg/m3
+    wind_speed: m/s
+    wind_direction: deg
+    current_speed: m/s
+    current_direction: deg
+    current_fx: N
+    current_fy: N
+  source:
+    type: hand_calculation
+    ref: OCIMF force convention as printed in Oh, Ham & Ku, J. Mar. Sci. Eng. 8(11) 898 (2020), Eqs. (5)-(8)
+      (wind on A_T and A_L, current on L_BP T, citing OCIMF MEG3) and Islam, Yaakob, Abdul Malik & Kamal,
+      Scientia Iranica B 17(1) 53 (2010), current Fxc, Fyc on L T, Mc on L^2 T ('identical to OCIMF');
+      coefficients from the synthetic linear table ocimf_linear_table.csv (not OCIMF values)
+  hand_calculation: '45 deg: CXc 0.5, CYc = 0.25 x 1.15 = 0.2875. Fxc = 1153.125 x 6400 x 0.5 = 3690000.0
+    N; Fyc = 1153.125 x 6400 x 0.2875 = 2121750.0 N.'
+- id: ocimf-current-head-explicit-lbp-t-area
+  function: digitalmodel.marine_ops.marine_engineering.environmental_loading.ocimf:EnvironmentalForces.calculate_total_forces
+  adapter: ocimf_forces
+  inputs:
+    table: ocimf_linear_table.csv
+    displacement: 150000.0
+    loa: 320.0
+    beam: 58.0
+    draft: 20.0
+    frontal_area_wind: 1000.0
+    lateral_area_wind: 5000.0
+    air_density: 1.225
+    water_density: 1025.0
+    wind_speed: 0.0
+    wind_direction: 0.0
+    current_speed: 1.0
+    current_direction: 0.0
+    frontal_area_current: 6400.0
+    lateral_area_current: 6400.0
+  expected:
+    current_fx: 3280000.0
+  tolerance:
+    rel: 1.0e-09
+    abs: 1.0e-06
+  units:
+    table: '-'
+    displacement: t
+    loa: m
+    beam: m
+    draft: m
+    frontal_area_wind: m2
+    lateral_area_wind: m2
+    air_density: kg/m3
+    water_density: kg/m3
+    wind_speed: m/s
+    wind_direction: deg
+    current_speed: m/s
+    current_direction: deg
+    frontal_area_current: m2
+    lateral_area_current: m2
+    current_fx: N
+  source:
+    type: hand_calculation
+    ref: OCIMF force convention as printed in Oh, Ham & Ku, J. Mar. Sci. Eng. 8(11) 898 (2020), Eqs. (5)-(8)
+      (wind on A_T and A_L, current on L_BP T, citing OCIMF MEG3) and Islam, Yaakob, Abdul Malik & Kamal,
+      Scientia Iranica B 17(1) 53 (2010), current Fxc, Fyc on L T, Mc on L^2 T ('identical to OCIMF');
+      coefficients from the synthetic linear table ocimf_linear_table.csv (not OCIMF values)
+  hand_calculation: 'Same as the default-area case with both current areas given as L_BP T = 6400 m2:
+    3280000.0 N.'
+- id: ocimf-current-beam-1ms-displacement-interp
+  function: digitalmodel.marine_ops.marine_engineering.environmental_loading.ocimf:EnvironmentalForces.calculate_total_forces
+  adapter: ocimf_forces
+  inputs:
+    table: ocimf_linear_table.csv
+    displacement: 150000.0
+    loa: 320.0
+    beam: 58.0
+    draft: 20.0
+    frontal_area_wind: 1000.0
+    lateral_area_wind: 5000.0
+    air_density: 1.225
+    water_density: 1025.0
+    wind_speed: 0.0
+    wind_direction: 0.0
+    current_speed: 1.0
+    current_direction: 90.0
+  expected:
+    CYc: 0.575
+    current_fy: 1886000.0
+    current_fx: 0.0
+  tolerance:
+    rel: 1.0e-09
+    abs: 1.0e-06
+  units:
+    table: '-'
+    displacement: t
+    loa: m
+    beam: m
+    draft: m
+    frontal_area_wind: m2
+    lateral_area_wind: m2
+    air_density: kg/m3
+    water_density: kg/m3
+    wind_speed: m/s
+    wind_direction: deg
+    current_speed: m/s
+    current_direction: deg
+    CYc: '-'
+    current_fy: N
+    current_fx: N
+  source:
+    type: hand_calculation
+    ref: OCIMF force convention as printed in Oh, Ham & Ku, J. Mar. Sci. Eng. 8(11) 898 (2020), Eqs. (5)-(8)
+      (wind on A_T and A_L, current on L_BP T, citing OCIMF MEG3) and Islam, Yaakob, Abdul Malik & Kamal,
+      Scientia Iranica B 17(1) 53 (2010), current Fxc, Fyc on L T, Mc on L^2 T ('identical to OCIMF');
+      coefficients from the synthetic linear table ocimf_linear_table.csv (not OCIMF values)
+  hand_calculation: 'Beam current at displacement 150000 t, between table rows 100000 and 200000: CYc
+    = 0.5 x 1.15 = 0.575 (exact, linear in D). Fyc = 512.5 x 6400 x 0.575 = 1886000.0 N; module default
+    lateral area L T.'
+- id: ocimf-current-moment-beam
+  function: digitalmodel.marine_ops.marine_engineering.environmental_loading.ocimf:EnvironmentalForces.calculate_total_forces
+  adapter: ocimf_forces
+  inputs:
+    table: ocimf_linear_table.csv
+    displacement: 150000.0
+    loa: 320.0
+    beam: 58.0
+    draft: 20.0
+    frontal_area_wind: 1000.0
+    lateral_area_wind: 5000.0
+    air_density: 1.225
+    water_density: 1025.0
+    wind_speed: 0.0
+    wind_direction: 0.0
+    current_speed: 1.0
+    current_direction: 90.0
+  expected:
+    CMc: 0.05
+    current_mz: 52480000.0
+  tolerance:
+    rel: 1.0e-09
+    abs: 1.0e-06
+  units:
+    table: '-'
+    displacement: t
+    loa: m
+    beam: m
+    draft: m
+    frontal_area_wind: m2
+    lateral_area_wind: m2
+    air_density: kg/m3
+    water_density: kg/m3
+    wind_speed: m/s
+    wind_direction: deg
+    current_speed: m/s
+    current_direction: deg
+    CMc: '-'
+    current_mz: N m
+  source:
+    type: hand_calculation
+    ref: 'Current yaw moment on L^2 T: Islam et al., Scientia Iranica B 17(1) 53 (2010) only (the second
+      source gives no moment)'
+  hand_calculation: Mc = 0.5 rho V^2 L^2 T CMc = 512.5 x 320^2 x 20 x 0.05 = 52480000.0 N m.
+  assumed: true
+- id: ocimf-total-wind-45-current-90
+  function: digitalmodel.marine_ops.marine_engineering.environmental_loading.ocimf:EnvironmentalForces.calculate_total_forces
+  adapter: ocimf_forces
+  inputs:
+    table: ocimf_linear_table.csv
+    displacement: 150000.0
+    loa: 320.0
+    beam: 58.0
+    draft: 20.0
+    frontal_area_wind: 1000.0
+    lateral_area_wind: 5000.0
+    air_density: 1.225
+    water_density: 1025.0
+    wind_speed: 30.0
+    wind_direction: 45.0
+    current_speed: 1.0
+    current_direction: 90.0
+  expected:
+    total_fy: 2575062.5
+  tolerance:
+    rel: 1.0e-09
+    abs: 1.0e-06
+  units:
+    table: '-'
+    displacement: t
+    loa: m
+    beam: m
+    draft: m
+    frontal_area_wind: m2
+    lateral_area_wind: m2
+    air_density: kg/m3
+    water_density: kg/m3
+    wind_speed: m/s
+    wind_direction: deg
+    current_speed: m/s
+    current_direction: deg
+    total_fy: N
+  source:
+    type: hand_calculation
+    ref: OCIMF force convention as printed in Oh, Ham & Ku, J. Mar. Sci. Eng. 8(11) 898 (2020), Eqs. (5)-(8)
+      (wind on A_T and A_L, current on L_BP T, citing OCIMF MEG3) and Islam, Yaakob, Abdul Malik & Kamal,
+      Scientia Iranica B 17(1) 53 (2010), current Fxc, Fyc on L T, Mc on L^2 T ('identical to OCIMF');
+      coefficients from the synthetic linear table ocimf_linear_table.csv (not OCIMF values)
+  hand_calculation: Sum of the lateral wind force 689062.500 N and lateral current force 1886000.0 N =
+    2575062.500 N.
+- id: ocimf-wind-numpy-int-heading
+  function: digitalmodel.marine_ops.marine_engineering.environmental_loading.ocimf:EnvironmentalForces.calculate_total_forces
+  adapter: ocimf_forces
+  inputs:
+    table: ocimf_linear_table.csv
+    displacement: 150000.0
+    loa: 320.0
+    beam: 58.0
+    draft: 20.0
+    frontal_area_wind: 1000.0
+    lateral_area_wind: 5000.0
+    air_density: 1.225
+    water_density: 1025.0
+    wind_speed: 30.0
+    wind_direction:
+      numpy: int64
+      value: 45
+    current_speed: 0.0
+    current_direction: 0.0
+  expected:
+    wind_fy: 689062.5
+  tolerance:
+    rel: 1.0e-09
+    abs: 1.0e-06
+  units:
+    table: '-'
+    displacement: t
+    loa: m
+    beam: m
+    draft: m
+    frontal_area_wind: m2
+    lateral_area_wind: m2
+    air_density: kg/m3
+    water_density: kg/m3
+    wind_speed: m/s
+    wind_direction: deg
+    current_speed: m/s
+    current_direction: deg
+    wind_fy: N
+  source:
+    type: hand_calculation
+    ref: OCIMF force convention as printed in Oh, Ham & Ku, J. Mar. Sci. Eng. 8(11) 898 (2020), Eqs. (5)-(8)
+      (wind on A_T and A_L, current on L_BP T, citing OCIMF MEG3) and Islam, Yaakob, Abdul Malik & Kamal,
+      Scientia Iranica B 17(1) 53 (2010), current Fxc, Fyc on L T, Mc on L^2 T ('identical to OCIMF');
+      coefficients from the synthetic linear table ocimf_linear_table.csv (not OCIMF values)
+  hand_calculation: 'numpy.int64(45) heading: same as the 45 deg case, Fy = 689062.500 N.'
