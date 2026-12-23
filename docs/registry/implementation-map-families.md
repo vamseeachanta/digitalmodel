@@ -15,6 +15,7 @@ Membership establishes neither numerical correctness nor design suitability.
 | 3 | 2026-12-19 | Source lines and digests for the drift, extreme-statistics and geotechnics families were refreshed at revision `bb41176db`, and all 30 other matching names were classified from their source. No member was added or removed. |
 | 4 | 2026-12-21 | Added pipelay screening at `1a114c47b` and traced the calls from both analytical branches of the router. |
 | 5 | 2026-12-22 | Added `post_scour_vertical_stress_kpa` to the scour lookup and refreshed the scour file digest (#5832). Existing member lines and bodies are unchanged. |
+| 6 | 2026-12-23 | `gumbel_quantile` now refuses a `p` outside (0, 1) (#6211), so its body digest and the `drilling_riser/postprocess/extremes.py` file digest were refreshed and `gumbel_fit` moved from line 117 to 122. No member was added or removed. |
 
 ## Scope and method
 
