@@ -23,10 +23,11 @@ Check names are ``pressure_containment`` and ``collapse``. Each check takes its
 own resistance factor because the code's factors differ between the two
 (e.g. gamma_m * gamma_SC, medium class: containment 1.15 x 1.138, collapse
 1.15 x 1.14). A case is a factored code check only when both its factors are
-tabulated values (CODE_FACTORS) of one safety class, matched to within
-arithmetic rounding; the tabulated value is then used. Any other case is an
-unfactored screen, never a code pass; its utilisation uses the supplied factor
-or 1.0. Utilisation is computed exactly and rounded once. Capacities are the
+tabulated values (CODE_FACTORS) of one safety class, in one of their exact
+numeric forms (literal, binary64 product, binary32); the tabulated value is
+then used. Any other case is an unfactored screen, never a code pass; its
+utilisation uses the supplied factor or 1.0. Utilisation is computed exactly;
+the unity check uses the exact ratio and only the reported ratio is rounded. Capacities are the
 characteristic resistances of ``dnv_os_f101``; the clause references follow that module and
 are not verified against the licensed text, which the output states.
 """
@@ -34,6 +35,7 @@ are not verified against the licensed text, which the output states.
 from __future__ import annotations
 
 import math
+import struct
 from fractions import Fraction
 from numbers import Real
 from typing import Any
@@ -58,43 +60,67 @@ _PIPE_KEYS = {"diameter", "t", "SMYS", "Fu", "E", "ovality", "poisson_ratio",
 _CASE_KEYS = {"name", "internal_pressure", "external_pressure",
               "min_internal_pressure", "resistance_factors", "submitted"}  # fmt: skip
 FACTORED, SCREEN = "factored code check", "unfactored screen"
-# ULS gamma_m * gamma_SC per check and safety class (gamma_m = 1.15). Only
-# values with a source the second reader could check are listed:
-# containment low 1.15 x 1.046 = 1.2029, medium 1.15 x 1.138 = 1.3087;
-# collapse low 1.15 x 1.04 = 1.196, medium 1.15 x 1.14 = 1.311, high
-# 1.15 x 1.26 = 1.449. High-class containment (1.15 x 1.308) is not yet
-# verified, so a high-class case stays a screen. A case is a code check only
+# ULS gamma_m * gamma_SC per check and safety class, gamma_m = 1.15, from the
+# ST resistance-factor table (Karamanos 2023, sec. 8.3.1, Table 8.2):
+# containment low 1.15 x 1.046 = 1.2029, medium 1.15 x 1.138 = 1.3087,
+# high 1.15 x 1.308 = 1.5042; collapse low 1.15 x 1.04 = 1.196, medium
+# 1.15 x 1.14 = 1.311, high 1.15 x 1.26 = 1.449. A case is a code check only
 # when both its factors are tabulated values of one class; any other factor
 # (copied from the other check, rounded, between classes, or conservative) is
 # a screen: its own utilisation and passes are kept, and code_pass is None.
+GAMMA_M = 1.15
+_GAMMA_SC = {
+    "pressure_containment": {"low": 1.046, "medium": 1.138, "high": 1.308},
+    "collapse": {"low": 1.04, "medium": 1.14, "high": 1.26},
+}
 CODE_FACTORS = {
-    "pressure_containment": {"low": 1.2029, "medium": 1.3087},
+    "pressure_containment": {"low": 1.2029, "medium": 1.3087, "high": 1.5042},
     "collapse": {"low": 1.196, "medium": 1.311, "high": 1.449},
 }
 CODE_MINIMUM_FACTORS = {k: min(v.values()) for k, v in CODE_FACTORS.items()}
-# Relative match allowed for arithmetic rounding: 1.15 * 1.046 is one binary64
-# step below 1.2029, and float32 input is within 6e-8. Distinct tabulated
-# values differ by more than 1e-3, so 1e-6 cannot confuse two of them.
-FACTOR_MATCH_REL_TOL = 1e-6
+
+
+def _f32(x: float) -> float:
+    """Round ``x`` to the nearest IEEE binary32 value."""
+    return struct.unpack("f", struct.pack("f", x))[0]
+
+
+def _representations(literal: float, gamma_sc: float) -> frozenset[float]:
+    """Exact numeric forms one tabulated factor can arrive in: the literal, the
+    binary64 product, and their binary32 forms. Nothing nearby is accepted."""
+    return frozenset({
+        literal, _f32(literal), GAMMA_M * gamma_sc, gamma_sc * GAMMA_M,
+        _f32(GAMMA_M * gamma_sc), _f32(_f32(GAMMA_M) * _f32(gamma_sc)),
+    })  # fmt: skip
+
+
+FACTOR_REPRESENTATIONS = {
+    check: {cls: _representations(value, _GAMMA_SC[check][cls])
+            for cls, value in values.items()}
+    for check, values in CODE_FACTORS.items()
+}  # fmt: skip
 
 
 def _safety_class(check: str, factor: float | None) -> str | None:
-    """Return the class whose tabulated factor ``factor`` is, or None."""
+    """Return the class whose tabulated factor ``factor`` exactly represents."""
     if factor is None:
         return None
-    for cls, value in CODE_FACTORS[check].items():
-        if math.isclose(factor, value, rel_tol=FACTOR_MATCH_REL_TOL, abs_tol=0.0):
+    for cls, forms in FACTOR_REPRESENTATIONS[check].items():
+        if factor in forms:
             return cls
     return None
 
 
-def _utilization(gamma: float, demand: float, capacity: float, where: str) -> float:
-    """gamma * demand / capacity, correctly rounded, without intermediate
-    overflow (2 x 1e308) or underflow (1e-322 / Pb)."""
+def _utilization(gamma: float, demand: float, capacity: float,
+                 where: str) -> tuple[float, bool]:  # fmt: skip
+    """Return (gamma * demand / capacity correctly rounded, exact ratio <= 1).
+
+    The ratio is exact, so there is no intermediate overflow (2 x 1e308) or
+    underflow (1e-322 / Pb), and the unity check is made before rounding."""
     g, q, c = (Fraction(float(x)) for x in (gamma, demand, capacity))
     exact = g * q / c
     try:
-        return float(exact)
+        return float(exact), exact <= 1
     except OverflowError:
         raise ValueError(
             f"{where} utilisation is not representable "
@@ -151,7 +177,7 @@ def _row(case, check, demand, capacity, factor, safety_class, declared,
         gamma = CODE_FACTORS[check][safety_class]
     else:
         gamma = 1.0 if factor is None else factor
-    utilization = _utilization(gamma, demand, capacity, f"{case}.{check}")
+    utilization, passes = _utilization(gamma, demand, capacity, f"{case}.{check}")
     delta = discrepancy = None
     if declared is not None:
         delta = declared - utilization
@@ -161,7 +187,7 @@ def _row(case, check, demand, capacity, factor, safety_class, declared,
                 safety_class=safety_class,
                 code_minimum_factor=CODE_MINIMUM_FACTORS[check],
                 basis=FACTORED if safety_class is not None else SCREEN,
-                utilization=utilization, passes=utilization <= 1.0,
+                utilization=utilization, passes=passes,
                 submitted=declared, delta=delta, discrepancy=discrepancy,
                 reference=_REFERENCES[check])  # fmt: skip
 

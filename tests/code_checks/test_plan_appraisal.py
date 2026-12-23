@@ -8,6 +8,7 @@ production function.
 
 import json
 import math
+from fractions import Fraction
 
 import numpy as np
 import pytest
@@ -465,19 +466,22 @@ def test_computed_low_product_is_the_same_code_fail_as_the_literal():
 
 @pytest.mark.parametrize("containment, collapse", [
     (1.15 * 1.308, 1.15 * 1.26), (1.5042, 1.449),
+    (np.float32(1.5042), np.float32(1.449)),
 ])  # fmt: skip
-def test_high_class_stays_a_screen_until_containment_factor_is_verified(
-    containment, collapse
-):
-    # Collapse 1.449 is corroborated; containment 1.15 x 1.308 = 1.5042 is not
-    # yet from an accessible source, so a high-class case is not a code check.
+def test_high_class_is_a_factored_code_check(containment, collapse):
+    # High class, ST table (Karamanos 2023, Table 8.2): containment 1.15 x
+    # 1.308 = 1.5042, collapse 1.15 x 1.26 = 1.449. At 0 / 22 MPa collapse is
+    # 22 x 1.449 / Pc = 31.878 / 24.50173434 = 1.301050756, a code failure.
     result = run_appraisal(
         _packet(internal_pressure=0, external_pressure=22,
                 resistance_factors={"pressure_containment": containment,
                                     "collapse": collapse})
     )  # fmt: skip
-    assert result["code_pass"] is None
-    assert _row(result, "pressure_containment")["safety_class"] is None
+    assert {r["safety_class"] for r in result["checks"]} == {"high"}
+    assert _row(result, "collapse")["utilization"] == pytest.approx(
+        1.301050756, abs=1e-8
+    )
+    assert (result["passes"], result["code_pass"]) == (False, False)
 
 
 def test_tiny_demand_is_not_lost_to_underflow():
@@ -507,3 +511,89 @@ def test_utilisation_is_exact_at_both_extremes(p_i, gamma, expected):
     )  # fmt: skip
     utilization = _row(result, "pressure_containment")["utilization"]
     assert utilization == pytest.approx(expected, rel=1e-12, abs=0)
+
+
+# --- second-reader round 4 -------------------------------------------------
+
+
+def _near_unity(collapse):
+    # 18.68934 x 1.311 = 24.50172474, below Pc = 24.50173434;
+    # 18.68934 x 1.311001 = 24.50174342934, above Pc.
+    return run_appraisal(
+        _packet(internal_pressure=0, external_pressure=18.68934,
+                resistance_factors={"pressure_containment": 1.3087,
+                                    "collapse": collapse})
+    )  # fmt: skip
+
+
+def test_nearby_factor_is_not_replaced_by_the_tabulated_value():
+    near = _near_unity(1.311001)
+    row = _row(near, "collapse")
+    assert row["resistance_factor"] == 1.311001
+    assert row["safety_class"] is None
+    # 24.50174342934 / 24.50173434364 = 1 + 9.0857e-6 / 24.5017 = 1.000000371
+    assert row["utilization"] == pytest.approx(1.0000003708185092, rel=1e-12, abs=0)
+    assert (near["passes"], near["code_pass"]) == (False, None)
+
+    genuine = _near_unity(1.311)
+    # 24.50172474 / Pc = 1 - 9.6036e-6 / 24.5017 = 0.999999608
+    assert _row(genuine, "collapse")["utilization"] == pytest.approx(
+        0.9999996080423017, rel=1e-12, abs=0
+    )
+    assert (genuine["passes"], genuine["code_pass"]) == (True, True)
+
+
+@pytest.mark.parametrize("collapse", [
+    1.311001, 1.3109995, 1.311 * (1 + 1e-7),
+    math.nextafter(1.311, 2.0), math.nextafter(1.15 * 1.14, 0.0),
+    np.float64(np.float32(1.311)) * (1 + 1e-9),
+])  # fmt: skip
+def test_only_exact_representations_of_a_tabulated_factor_match(collapse):
+    assert _row(_near_unity(collapse), "collapse")["safety_class"] is None
+
+
+@pytest.mark.parametrize("collapse", [
+    1.311, 1.15 * 1.14, 1.14 * 1.15, np.float32(1.311),
+    np.float32(np.float32(1.15) * np.float32(1.14)), np.float64(1.311),
+])  # fmt: skip
+def test_every_supported_representation_of_medium_collapse_matches(collapse):
+    assert _row(_near_unity(collapse), "collapse")["safety_class"] == "medium"
+
+
+def test_sub_ulp_exceedance_fails_although_reported_ratio_rounds_to_one():
+    # Stored demand x 1.2029 = 43.3012701892219394 (decimal), above stored
+    # Pb = 43.3012701892219383; the exact ratio is 1 + 9.4e-17.
+    result = run_appraisal(
+        _packet(internal_pressure=35.99739811224702, external_pressure=0,
+                resistance_factors={"pressure_containment": 1.2029,
+                                    "collapse": 1.196})
+    )  # fmt: skip
+    row = _row(result, "pressure_containment")
+    exact = (Fraction(row["resistance_factor"]) * Fraction(row["demand"])
+             / Fraction(row["capacity"]))  # fmt: skip
+    assert exact > 1
+    assert row["utilization"] == 1.0
+    assert row["passes"] is False
+    assert (result["passes"], result["code_pass"]) == (False, False)
+
+
+@pytest.mark.parametrize("gamma", [1, 2, np.int32(4)])
+def test_exact_unity_still_passes(gamma):
+    # Demand Pb / gamma is exact for powers of two, so gamma x demand / Pb = 1.
+    result = run_appraisal(
+        _packet(internal_pressure=PB / int(gamma), external_pressure=0,
+                resistance_factors={"pressure_containment": gamma})
+    )  # fmt: skip
+    row = _row(result, "pressure_containment")
+    assert row["capacity"] == PB
+    assert row["utilization"] == 1.0
+    assert row["passes"] is True
+
+
+def test_nan_factor_and_missing_pressure_still_raise():
+    with pytest.raises(ValueError, match="finite"):
+        _near_unity(float("nan"))
+    packet = _packet()
+    del packet["load_cases"][0]["external_pressure"]
+    with pytest.raises(ValueError, match="external_pressure"):
+        run_appraisal(packet)
