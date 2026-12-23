@@ -286,13 +286,6 @@ class TestMooringRouter:
         with pytest.raises(ValidationError, match="finite"):
             MooringEndpoint(type="anchor", position=[800.0, 0.0, float("nan")])
 
-    def test_anchor_exactly_at_surface_is_refused(self):
-        """z = 0 is the boundary: the mean water level is not a mooring anchor (#3988)."""
-        from pydantic import ValidationError
-
-        with pytest.raises(ValidationError, match="at or above the water surface"):
-            MooringEndpoint(type="anchor", position=[800.0, 0.0, 0.0])
-
     def test_anchor_just_below_surface_is_accepted(self):
         end = MooringEndpoint(type="anchor", position=[800.0, 0.0, -1e-6])
         assert end.position[2] == -1e-6

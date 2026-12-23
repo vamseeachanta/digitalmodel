@@ -544,3 +544,10 @@ def test_lowered_surface_datum_refuses_anchor_above_water_on_profile(example):
     example["mooring"]["lines"][0]["anchor"]["position"][2] = -10
     with pytest.raises(ValidationError, match=r"Leg1.*water surface"):
         ProjectInputSpec(**example)
+
+
+def test_anchor_exactly_at_surface_is_refused(example):
+    """z = 0 is the boundary: the mean water level is not a mooring anchor (#3988)."""
+    example["mooring"]["lines"][0]["anchor"]["position"][2] = 0.0
+    with pytest.raises(ValidationError, match="at or above the water surface"):
+        ProjectInputSpec(**example)
