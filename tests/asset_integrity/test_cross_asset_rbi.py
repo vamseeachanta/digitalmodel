@@ -413,3 +413,28 @@ def test_cumulative_total_beyond_float_range_shown_as_inf():
     out = prioritize_backlog(df)
     assert list(out["funded"]) == [True, True]
     assert list(out["cumulative_funded_cost"]) == [1e308, float("inf")]
+
+def test_fraction_with_numpy_int_edge_does_not_overflow():
+    # 16 <= 1/10**18 multiplies 16 by 10**18 = 1.6e19 > 2**63 - 1 in int64.
+    from fractions import Fraction
+
+    from digitalmodel.asset_integrity.rbi_screening import RBIParameters, risk_band
+
+    edge = Fraction(np.int64(1), np.int64(10**18))
+    params = RBIParameters(risk_band_edges=(edge, 9, 15))
+    assert risk_band(4, 4, params) == (16, "HIGH")
+    df = _register().iloc[:1].assign(est_cost=[16])
+    assert prioritize_backlog(df, budget=edge)["funded"].tolist() == [False]
+
+
+@pytest.mark.parametrize("dtype, power", [(np.int64, 62), (np.int32, 30)])
+def test_fraction_with_numpy_int_costs_sum_exactly(dtype, power):
+    # 2**62 + 2**62 = 2**63 wraps to -2**63 in int64 (2**31 to -2**31 in
+    # int32); the cap is 2**power, so only the first row fits.
+    from fractions import Fraction
+
+    x = Fraction(dtype(2**power), dtype(1))
+    df = _register().iloc[:2].assign(est_cost=[x, x])
+    out = prioritize_backlog(df, budget=2**power)
+    assert out["funded"].tolist() == [True, False]
+    assert out["cumulative_funded_cost"].tolist() == [float(2**power)] * 2

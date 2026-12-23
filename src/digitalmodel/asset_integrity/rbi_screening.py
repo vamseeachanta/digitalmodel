@@ -337,9 +337,12 @@ def exact_value(name: str, value: object) -> Fraction:
     if isinstance(scalar, np.integer):
         return Fraction(int(scalar))
     try:
-        return Fraction(scalar)  # int, Decimal, Fraction and other Rationals
+        exact = Fraction(scalar)  # int, Decimal, Fraction and other Rationals
     except TypeError:  # another Real type with no exact ratio
         return Fraction(repr(float(scalar)))
+    # Fraction(Fraction(np.int64(1), np.int64(10**18))) keeps the int64 parts,
+    # so 16 <= that edge computes 16 * 10**18, which wraps past 2**63 - 1.
+    return Fraction(int(exact.numerator), int(exact.denominator))
 
 
 def check_risk_band_edges(edges: object) -> tuple[Fraction, Fraction, Fraction]:
