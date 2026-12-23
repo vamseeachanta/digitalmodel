@@ -20,6 +20,14 @@ Sections 4 to 7 (15 cases) cover the second version (#5816 review, round 2);
    empty or failed analysis start, and subscribe replies with no session
    state;
 7. the tools test passed for a server with no tools.
+
+Section 8 (14 cases) covers the third version (#5816 review, round 3); 10 of
+those cases failed against it, 3 are pass controls, and 1 (a monitor on the
+wrong port) was already caught:
+
+8. the workflow test passed when only export ran, the live start test passed
+   on an explicit error, the error-handling test passed on any container
+   holding "status" and "errors", and the monitor test passed with no monitor.
 """
 
 from __future__ import annotations
@@ -32,7 +40,7 @@ import unittest
 from contextlib import contextmanager
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import AsyncMock, MagicMock, Mock, patch
 
 import pytest
 
@@ -316,3 +324,81 @@ def test_tools_test_fails_for_a_server_without_tools():
     with patch(f"{SERVER}.create_mcp_server", lambda *a, **k: object()):
         result = _run(module.TestMCPServerEndpoints("test_mcp_tools_defined"))
     assert not result.wasSuccessful() and not result.skipped
+
+
+# -- 8. every stage, every error form, a mapping and a real monitor ------------
+
+def _only(*kept):
+    # Run the real _execute_stage for the kept stages and skip the others.
+    from digitalmodel.workflows.mcp_server.orcawave.core.integrated_server import (
+        IntegratedOrcaWaveMCP,
+    )
+    original = IntegratedOrcaWaveMCP._execute_stage
+
+    async def execute(self, analysis_id, stage, *args, **kwargs):
+        if stage.name not in kept:
+            return None
+        return await original(self, analysis_id, stage, *args, **kwargs)
+
+    return execute
+
+
+@pytest.mark.parametrize("kept, passes", [
+    (("EXPORT",), False),
+    (("INITIALIZATION", "MESH_GENERATION", "MESH_OPTIMIZATION", "ANALYSIS_SETUP",
+      "RESULTS_PROCESSING", "EXPORT"), False),
+    (("INITIALIZATION", "MESH_GENERATION", "MESH_OPTIMIZATION", "ANALYSIS_SETUP",
+      "DIFFRACTION_ANALYSIS", "RESULTS_PROCESSING", "EXPORT"), True),
+])
+def test_analysis_workflow_needs_every_stage(kept, passes):
+    # The reviewer's mutations: only export runs, or diffraction is dropped.
+    module = _load("test_integration")
+    with patch(f"{SERVER}.IntegratedOrcaWaveMCP._execute_stage", _only(*kept)):
+        result = _run(module.TestOrcaWaveMCPIntegration("test_analysis_workflow"))
+    assert not result.errors and result.wasSuccessful() is passes
+
+
+@pytest.mark.parametrize("body, passes", [
+    (b'{"analysis_id": "a1", "status": "error", "error": "analysis rejected"}', False),
+    (b'{"analysis_id": "a1", "error": "analysis rejected"}', False),
+    (b'{"analysis_id": "a1", "status": "bogus"}', False),
+    (b'{"analysis_id": "a1", "status": "initializing"}', True),
+])
+def test_live_start_rejects_an_explicit_error(end_to_end, body, passes):
+    test_live_http_reply_is_checked(end_to_end, "test_04_analysis_workflow", body, passes)
+
+
+@pytest.mark.parametrize("reply", [
+    ["status", "errors"],
+    {"analysis_id": "a1", "status": "completed", "errors": []},
+    {"analysis_id": "a1", "status": "failed", "errors": []},
+])
+def test_error_handling_needs_a_reported_failure(end_to_end, reply):
+    # The reviewer's reproduction: a list, or a mapping without the failure.
+    case = end_to_end.TestEndToEnd("test_09_error_handling")
+    with patch(f"{SERVER}.IntegratedOrcaWaveMCP.run_analysis_integrated",
+               AsyncMock(return_value=reply)):
+        result = _run(case)
+    assert len(result.failures) == 1 and not result.errors
+
+
+def test_error_handling_passes_on_the_injected_failure(end_to_end):
+    result = _run(end_to_end.TestEndToEnd("test_09_error_handling"))
+    assert result.wasSuccessful() and not result.skipped
+
+
+@pytest.mark.parametrize("factory, outcome", [
+    (Mock(return_value=None), "failed"),
+    (Mock(return_value=Mock(port=123)), "failed"),
+    (None, "skipped"),
+])
+def test_monitor_creation_needs_a_monitor(factory, outcome):
+    # The reviewer's reproduction: the factory returns no monitor, or one on
+    # the wrong port; with no factory the test skips explicitly.
+    module = _load("test_integration")
+    with patch(f"{SERVER}.WebSocketMonitor", factory):
+        result = _run(module.TestOrcaWaveMCPIntegration("test_websocket_monitor_creation"))
+    assert not result.errors
+    assert {"failed": len(result.failures), "skipped": len(result.skipped)}[outcome] == 1
+    if factory is not None:
+        assert factory.call_count == 1

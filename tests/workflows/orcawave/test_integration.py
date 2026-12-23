@@ -30,6 +30,22 @@ EXPECTED_MCP_TOOLS = {
     "get_server_status",
 }
 
+#: Display names of the stages run_analysis_integrated runs, in order, when no
+#: geometry file is given: all of AnalysisStage up to export, less geometry
+#: import.
+WORKFLOW_STAGES_WITHOUT_GEOMETRY = [
+    stage.display_name
+    for stage in (
+        AnalysisStage.INITIALIZATION,
+        AnalysisStage.MESH_GENERATION,
+        AnalysisStage.MESH_OPTIMIZATION,
+        AnalysisStage.ANALYSIS_SETUP,
+        AnalysisStage.DIFFRACTION_ANALYSIS,
+        AnalysisStage.RESULTS_PROCESSING,
+        AnalysisStage.EXPORT,
+    )
+]
+
 
 class _IsolatedCwd(unittest.TestCase):
     """Run each test in its own empty working directory.
@@ -219,18 +235,24 @@ class TestOrcaWaveMCPIntegration(_IsolatedCwd):
         self.assertEqual(
             results['data'], {"stage": AnalysisStage.EXPORT.display_name}
         )
-        self.assertEqual(stages_run[-1], AnalysisStage.EXPORT.display_name)
-    
+        # Every stage runs, in order. With no geometry file the server skips
+        # geometry import (core/integrated_server.py, run_analysis_integrated).
+        self.assertEqual(stages_run, WORKFLOW_STAGES_WITHOUT_GEOMETRY)
+
     def test_websocket_monitor_creation(self):
         """Test WebSocket monitor can be created"""
+        from digitalmodel.workflows.mcp_server.orcawave.core import integrated_server
+
+        if integrated_server.WebSocketMonitor is None:
+            self.skipTest("WebSocketMonitor is unavailable (optional dependency)")
         server = IntegratedOrcaWaveMCP()
-        
-        # Check monitor exists (may be None if dependencies missing)
-        if server.websocket_monitor:
-            self.assertEqual(
-                server.websocket_monitor.port,
-                server.config.get('websocket_port', 8765)
-            )
+
+        # The factory is available, so the server must have built a monitor.
+        self.assertIsNotNone(server.websocket_monitor)
+        self.assertEqual(
+            server.websocket_monitor.port,
+            server.config.get('websocket_port', 8765)
+        )
     
     def test_error_handling(self):
         """Test error handling in server"""

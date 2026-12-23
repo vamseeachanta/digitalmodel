@@ -11,6 +11,7 @@ import time
 import sys
 import os
 import tempfile
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Optional, Dict, Any
 
@@ -38,6 +39,11 @@ WS_SESSION_ENV = "ORCAWAVE_WS_SESSION"
 DEFAULT_WS_SESSION = "test_session"
 #: Total time test_08 waits for the session state.
 WS_STATE_TIMEOUT_S = 6
+#: Statuses a started analysis may report from POST /analysis/start:
+#: run_analysis_integrated sets "initializing" then "completed"
+#: (core/integrated_server.py); the dashboard reports "running" and "started"
+#: (client/serve_dashboard.py).
+ACCEPTED_START_STATES = frozenset({"initializing", "running", "started", "completed"})
 #: Ports written into in-memory configs only; nothing listens on them.
 CONFIG_MCP_PORT = 3100
 CONFIG_WS_PORT = 8765
@@ -163,8 +169,12 @@ class TestEndToEnd(_IsolatedCwd):
         analysis_id = data.get("analysis_id")
         self.assertIsInstance(analysis_id, str)
         self.assertTrue(analysis_id.strip(), "empty analysis_id")
-        self.assertNotEqual(data.get("status"), "failed", data)
+        # An explicit error in either form fails, and a supplied status must
+        # be one a started analysis reports.
+        self.assertFalse(data.get("error"), data)
         self.assertFalse(data.get("errors"), data)
+        if "status" in data:
+            self.assertIn(data["status"], ACCEPTED_START_STATES, data)
     
     def test_05_progress_tracking(self):
         """Test progress tracking functionality"""
@@ -286,23 +296,34 @@ class TestEndToEnd(_IsolatedCwd):
         """Test error handling and recovery"""
         from digitalmodel.workflows.mcp_server.orcawave.core.integrated_server import IntegratedOrcaWaveMCP
         
+        from unittest.mock import AsyncMock, Mock
+
         server = IntegratedOrcaWaveMCP()
-        
-        # Test with invalid parameters
+
+        # The server does not validate inputs: an empty vessel and empty grids
+        # complete or fail depending on which control method is present. So a
+        # known failure is injected: the first stage reports an error.
+        server.coordinator = Mock()
+        server.coordinator.execute_operation = AsyncMock(
+            return_value=Mock(success=False, error="stage rejected the input")
+        )
+
         loop = asyncio.new_event_loop()
         asyncio.set_event_loop(loop)
-        
+
         async def test_errors():
-            # Test with missing vessel name
             results = await server.run_analysis_integrated(
                 vessel_name="",
                 frequencies=[],
                 directions=[]
             )
-            
-            # Should handle gracefully
-            self.assertIn("status", results)
-            self.assertIn("errors", results)
+
+            # The failure is reported, not raised, with its diagnostic.
+            self.assertIsInstance(results, Mapping)
+            self.assertEqual(results.get("status"), "failed", results)
+            self.assertEqual(results.get("errors"), ["stage rejected the input"])
+            self.assertTrue(results.get("analysis_id"), results)
+            self.assertNotIn("data", results)
             print("✓ Error handling working")
         
         try:
