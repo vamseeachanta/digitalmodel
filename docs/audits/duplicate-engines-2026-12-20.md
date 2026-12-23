@@ -30,6 +30,7 @@ Members are compared only with members that claim the same formula, standard and
 | Rainflow | `structural.fatigue_apps.rainflow_counter.RainflowCounter` | ranges rounded to 6 decimals in the input unit; damage −0.030 % (seed 108037) | `round(range, 6)` as the aggregation key | yes: smaller ranges |
 | Rainflow | `marine_ops.marine_engineering.calm_buoy_fatigue.RainflowFatigue` | ranges rounded to 8 decimals and zero keys dropped; damage −7.3e-6 relative | `round(range, 8)` as the aggregation key | yes: smaller ranges |
 | Drag | `structural.parachute.parachute_drag` | −3.6e-7 relative | `LBS_TO_NEWTONS = 4.44822`, shortened from 4.4482216152605 (NIST SP 811) | yes: lower force |
+| Thickness correction (D3, #5433) | `structural.fatigue.sn_curves.ThicknessCorrection.apply_thickness_effect` for curves without a DNV class exponent (API, BS 7608) | stress factor 0.795 at t = 10 mm, t_ref = 25 mm, k = 0.25, against 1.000 in the four other members (`fatigue.damage.thickness_correction`, `fatigue.sn_curve_algebra.thickness_factor`, `structural.fatigue.sn_definitions.thickness_stress_factor`, ANSYS `calculate_thickness_correction`); life ×2.0 at m = 3 | (t/t_ref)^k applied below t_ref; it now calls the shared `max(1, (t/t_ref)^k)` | yes: longer life |
 
 Table 2. Corrected members. Percentages are the largest relative difference over the 50 cases against the group reference.
 

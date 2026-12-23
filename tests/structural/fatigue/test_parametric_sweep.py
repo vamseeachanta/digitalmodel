@@ -233,9 +233,9 @@ class TestRunSweepValidation:
 # ---------------------------------------------------------------------------
 
 class TestThicknessCorrection:
-    def test_api_thin_section_keeps_its_existing_correction(self):
+    def test_api_thin_section_gets_no_thickness_credit(self):
         histogram = pd.DataFrame({"range": [200.0], "count": [10000.0]})
-        stress = 200.0 * (10.0 / 25.0)**0.25
+        stress = 200.0  # max(1, (10 / 25)^0.25) = 1: no credit below t_ref (#5433)
         # API X worked example in tests/fixtures/test_vectors/fatigue/sn_curves.yaml.
         expected_damage = 10000.0 * stress**3.0 / 1.01e12
         sweep = run_sweep(histogram, [1.0], [("API", "X")], [10.0], [1.0])
