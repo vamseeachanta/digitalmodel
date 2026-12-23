@@ -1,0 +1,1 @@
+- #161: ten closed-form fatigue vectors (work in progress).
