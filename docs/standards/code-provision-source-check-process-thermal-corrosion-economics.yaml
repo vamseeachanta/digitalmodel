@@ -289,16 +289,21 @@ provisions:
     tried: "phreeqc.dat and llnl.dat at the same commit (different values, given in the finding)"
   - id: chem.scale.barite_pksp_25c
     file: src/digitalmodel/production_chemistry/scale_si.py
-    provision: "pKsp barite 9.98 at 25 degC; the code's coefficients give 9.979"
+    provision: "pKsp barite 9.98 at 25 degC (module docstring); the coefficients refitted in #6100 give 9.952"
     verdict: assumed
-    finding: "Disagreement: WATEQ4F (analytic 9.970) and LLNL (tabulated 9.9711) both give 9.97, 0.0085 and 0.0077 log units below the code (2.0 % and 1.8 % in Ksp). phreeqc.dat gives 9.887. The difference is smaller than the 0.083 gap between the WATEQ4F and phreeqc.dat analytic values. The barite T terms are being refitted in open PR #6100."
+    finding: "Since #6100 the barite T terms are a least-squares fit to the mean of the three USGS analytic expressions (code comment: 9.956 at 25 degC). Those expressions give WATEQ4F 9.970, phreeqc.dat 9.887 and LLNL 10.012, mean 9.957; the code gives 9.952, 0.005 below that mean. No single source gives 9.95: WATEQ4F (analytic 9.970) and LLNL (tabulated 9.9711) both give 9.97, 0.0184 and 0.0191 log units above the code (4.3 % and 4.5 % in Ksp, from 100(10^gap - 1)); phreeqc.dat is 0.065 below. The databases themselves span 0.125 analytic (9.887 to 10.012). The docstring's 9.98 predates the refit and no longer matches the coefficients; it is recorded, not changed here."
     checks:
-      - {what: "code value at 77 degF, 14.7 psia, I = 0", expr: "10.785-1.2e-2*77+2.0e-5*77**2-5.0e-5*14.7", value: 9.979}
+      - {what: "code value at 77 degF, 14.7 psia, I = 0", expr: "10.618-1.0597e-2*77+2.541e-5*77**2-5.0e-5*14.7", value: 9.952}
       - {what: "WATEQ4F barite analytic at 298.15 K", expr: "136.035-7680.41/298.15-48.595*log10(298.15)", value: -9.970}
       - {what: "phreeqc.dat barite analytic at 298.15 K", expr: "-49.595-3.913e-2*298.15-1530/298.15+22.836*log10(298.15)", value: -9.887}
+      - {what: "LLNL barite analytic at 298.15 K", expr: "-1.8747e+2-7.5521e-2*298.15+2.079e+3/298.15+7.7998e+1*log10(298.15)+3.2497e+1/298.15**2", value: -10.012}
+      - {what: "mean pKsp of the three analytic expressions (the fit target)", expr: "-((136.035-7680.41/298.15-48.595*log10(298.15))+(-49.595-3.913e-2*298.15-1530/298.15+22.836*log10(298.15))+(-1.8747e+2-7.5521e-2*298.15+2.079e+3/298.15+7.7998e+1*log10(298.15)+3.2497e+1/298.15**2))/3", value: 9.957}
+      - {what: "Ksp gap WATEQ4F analytic vs code, %", expr: "100*(10**(-(136.035-7680.41/298.15-48.595*log10(298.15))-(10.618-1.0597e-2*77+2.541e-5*77**2-5.0e-5*14.7))-1)", value: 4.3}
+      - {what: "Ksp gap LLNL tabulated vs code, %", expr: "100*(10**(9.9711-(10.618-1.0597e-2*77+2.541e-5*77**2-5.0e-5*14.7))-1)", value: 4.5}
     sources:
-      - {title: "wateq4f.dat", publisher: USGS, year: 2026, url: "https://github.com/usgs-coupled/phreeqc3/blob/c58ac3ff80ae9b7fe3634fc946bf7158e98170cc/database/wateq4f.dat", locator: "PHASES, Barite", value: "log_k -9.97", kind: government}
-      - {title: "llnl.dat", publisher: USGS, year: 2026, url: "https://github.com/usgs-coupled/phreeqc3/blob/c58ac3ff80ae9b7fe3634fc946bf7158e98170cc/database/llnl.dat", locator: "PHASES, Barite", value: "log_k -9.9711", kind: government}
+      - {title: "wateq4f.dat", publisher: USGS, year: 2026, url: "https://github.com/usgs-coupled/phreeqc3/blob/c58ac3ff80ae9b7fe3634fc946bf7158e98170cc/database/wateq4f.dat", locator: "PHASES, Barite", value: "log_k -9.97; -analytical 136.035 0 -7680.41 -48.595 0", kind: government}
+      - {title: "llnl.dat", publisher: USGS, year: 2026, url: "https://github.com/usgs-coupled/phreeqc3/blob/c58ac3ff80ae9b7fe3634fc946bf7158e98170cc/database/llnl.dat", locator: "PHASES, Barite", value: "log_k -9.9711; -analytic -1.8747e+2 -7.5521e-2 2.079e+3 7.7998e+1 3.2497e+1", kind: government}
+    tried: "phreeqc.dat at the same commit (given in the checks); a source giving 9.95 directly"
   - id: chem.scale.celestite_pksp_25c
     file: src/digitalmodel/production_chemistry/scale_si.py
     provision: "pKsp celestite 6.63 at 25 degC; the code's coefficients give 6.629"
@@ -338,7 +343,7 @@ provisions:
     file: src/digitalmodel/production_chemistry/scale_si.py
     provision: "DEFAULT_COEFFICIENTS temperature, pressure and ionic-strength terms: configurable defaults in the Oddo-Tomson form, NOT the 1994 paper's values"
     verdict: assumed
-    finding: "The citation is confirmed: SPE Production & Facilities 9(1), 47-54, February 1994, Oddo and Tomson. The paper's coefficients are not public, and the module says it does not use them. The carbonate terms are being refitted to the USGS databases in open PR #6080, and the barite terms in #6100."
+    finding: "The citation is confirmed: SPE Production & Facilities 9(1), 47-54, February 1994, Oddo and Tomson. The paper's coefficients are not public, and the module says it does not use them. The carbonate terms are being refitted to the USGS databases in open PR #6080; the barite terms were refitted in #6100 (merged)."
     sources:
       - {title: "Crossref record, doi:10.2118/21710-PA", publisher: "Society of Petroleum Engineers (Crossref deposit)", year: 1994, url: "https://api.crossref.org/works/10.2118/21710-PA", locator: "metadata", value: "SPE Production & Facilities 9(1), 47-54, issued 1994-02-01", kind: publisher}
     tried: "paper behind the publisher's paywall"
