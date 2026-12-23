@@ -14,7 +14,9 @@ zero area, in the input or as stored, refuses the export instead of being
 dropped, and so does a triangle whose stored winding is reversed. This holds
 for each fan triangle of a polygon as well as for a standalone triangle. These
 area and winding tests use exact rational arithmetic, so a collinear triangle
-is refused however binary64 cancellation would round it. Areas and STL normals
+is refused however binary64 cancellation would round it; one exact Newell
+normal serves the planarity, turn and fan tests, so translation cannot make a
+flat face non-planar. Areas and STL normals
 are computed from the float32 coordinates that are written, so a triangle
 that collapses on rounding (e.g. two vertices 0.01 m apart near x = 1e6 m,
 where the float32 spacing is 2**-4 = 0.0625 m) is refused.
@@ -37,6 +39,7 @@ from __future__ import annotations
 import base64
 import json
 import math
+import numbers
 import struct
 from fractions import Fraction
 from pathlib import Path
@@ -52,6 +55,30 @@ class CadExportError(ValueError):
     """Geometry cannot be exported without changing it."""
 
 
+def _exact(point) -> list[Fraction]:
+    """The point's coordinates as exact rationals.
+
+    Integers (including NumPy integer types) are taken whole, so no fixed-width
+    product can overflow; any other real (float, NumPy float32) through its
+    exact binary value. A missing or non-finite coordinate refuses the export.
+    """
+    if len(point) != 3:
+        raise CadExportError(f"point {tuple(point)!r} does not have three coordinates")
+    out = []
+    for x in point:
+        if isinstance(x, numbers.Integral):
+            out.append(Fraction(int(x)))
+            continue
+        try:
+            f = float(x)
+        except (TypeError, ValueError) as exc:
+            raise CadExportError(f"coordinate {tuple(point)!r} is not a number") from exc
+        if not math.isfinite(f):
+            raise CadExportError(f"coordinate {tuple(point)!r} is not finite")
+        out.append(Fraction(f))
+    return out
+
+
 def _cross(a: Point3D, b: Point3D, c: Point3D) -> tuple[Fraction, Fraction, Fraction]:
     """Twice the vector area of triangle abc, exactly.
 
@@ -59,7 +86,7 @@ def _cross(a: Point3D, b: Point3D, c: Point3D) -> tuple[Fraction, Fraction, Frac
     computed without rounding: a collinear triangle gives exactly zero whatever
     the cancellation in binary64 would have left.
     """
-    a, b, c = ([Fraction(x) for x in p] for p in (a, b, c))
+    a, b, c = (_exact(p) for p in (a, b, c))
     u = [b[i] - a[i] for i in range(3)]
     v = [c[i] - a[i] for i in range(3)]
     return (u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0])
@@ -84,15 +111,9 @@ def stored_point(point: Point3D) -> tuple[float, float, float]:
 _PLANAR_TOL = 1e-9  # out-of-plane distance / polygon size
 
 
-def _check_turns(pts) -> None:
-    """Refuse a reflex vertex, exactly.
-
-    The Newell normal and each turn (prev, cur, next) are computed in exact
-    rationals; a turn whose dot product with the normal is negative is reflex.
-    Zero (a straight vertex) is allowed. No tolerance, so a shallow notch is
-    refused whichever vertex the fan starts from.
-    """
-    q = [[Fraction(c) for c in p] for p in pts]
+def _newell(pts) -> list[Fraction]:
+    """Twice the polygon's vector area (Newell's method), exactly."""
+    q = [_exact(p) for p in pts]
     m = len(q)
     n = [Fraction(0)] * 3
     for i in range(m):
@@ -100,39 +121,51 @@ def _check_turns(pts) -> None:
         n[0] += (a[1] - b[1]) * (a[2] + b[2])
         n[1] += (a[2] - b[2]) * (a[0] + b[0])
         n[2] += (a[0] - b[0]) * (a[1] + b[1])
+    return n
+
+
+def _check_turns(pts, n) -> None:
+    """Refuse a reflex vertex, exactly.
+
+    Each turn (prev, cur, next) is computed in exact rationals; a turn whose
+    dot product with the exact normal ``n`` is negative is reflex. Zero (a
+    straight vertex) is allowed. No tolerance, so a shallow notch is refused
+    whichever vertex the fan starts from.
+    """
+    m = len(pts)
     for i in range(m):
         if _dot(_cross(pts[i - 1], pts[i], pts[(i + 1) % m]), n) < 0:
             raise CadExportError("concave polygon; a triangle fan would add or reverse area")
 
 
-def _check_convex_planar(pts: list[Point3D]) -> list[float]:
+def _check_convex_planar(pts: list[Point3D]) -> list[Fraction]:
     """Refuse a polygon that a fan from its first vertex would not reproduce.
 
-    Normal by Newell's method; every vertex within ``_PLANAR_TOL`` x size of
-    the plane; every turn the same way about the normal (no reflex vertex);
-    turning angles summing to one full turn (2 pi), which excludes stars.
-    Checked on the input coordinates; returns the unit normal.
+    One exact Newell normal ``n`` serves every test: every vertex within
+    ``_PLANAR_TOL`` x size of the plane (the offset n . (p - p0) is exact and
+    only then divided by |n|, so translating the polygon cannot create an
+    offset); every turn the same way about ``n`` (no reflex vertex); turning
+    angles summing to one full turn (2 pi), which excludes stars. Checked on
+    the input coordinates; returns ``n`` (not normalized).
     """
-    n = [0.0, 0.0, 0.0]
-    m = len(pts)
-    for i in range(m):
-        a, b = pts[i], pts[(i + 1) % m]
-        n[0] += (a[1] - b[1]) * (a[2] + b[2])
-        n[1] += (a[2] - b[2]) * (a[0] + b[0])
-        n[2] += (a[0] - b[0]) * (a[1] + b[1])
-    size = max(math.dist(p, q) for p in pts for q in pts)
-    length = math.hypot(*n)
-    if not length > 0.0 or not size > 0.0:
+    q = [_exact(p) for p in pts]  # refuses non-finite coordinates first
+    n = _newell(pts)
+    if not any(n):
         raise CadExportError("zero-area polygon; the exporter does not repair geometry")
-    unit = [c / length for c in n]
-    if any(abs(_dot(unit, [p[k] - pts[0][k] for k in range(3)])) > _PLANAR_TOL * size for p in pts):
-        raise CadExportError("non-planar polygon; a triangle fan would not reproduce it")
-    _check_turns(pts)
+    length = math.hypot(*(float(c) for c in n))
+    size = max(math.hypot(*(float(a - b) for a, b in zip(p, r))) for p in q for r in q)
+    for p in q:
+        offset = float(abs(_dot(n, [p[k] - q[0][k] for k in range(3)])))
+        if offset > _PLANAR_TOL * size * length:
+            raise CadExportError("non-planar polygon; a triangle fan would not reproduce it")
+    _check_turns(pts, n)
+    unit = [float(c) / length for c in n]
+    m = len(q)
     total = 0.0
     for i in range(m):
-        prev, cur, nxt = pts[i - 1], pts[i], pts[(i + 1) % m]
-        e1 = [cur[k] - prev[k] for k in range(3)]
-        e2 = [nxt[k] - cur[k] for k in range(3)]
+        prev, cur, nxt = q[i - 1], q[i], q[(i + 1) % m]
+        e1 = [float(cur[k] - prev[k]) for k in range(3)]
+        e2 = [float(nxt[k] - cur[k]) for k in range(3)]
         l1, l2 = math.hypot(*e1), math.hypot(*e2)
         if l1 == 0.0 or l2 == 0.0:
             raise CadExportError("polygon repeats a vertex; the exporter does not repair geometry")
@@ -142,7 +175,7 @@ def _check_convex_planar(pts: list[Point3D]) -> list[float]:
         total += math.atan2(sin, _dot(e1, e2) / (l1 * l2))
     if abs(total - 2.0 * math.pi) > 1e-6:
         raise CadExportError("self-intersecting polygon; a triangle fan would not reproduce it")
-    return unit
+    return n
 
 
 def surface_triangles(geometry: CadGeometry) -> tuple[list[tuple[int, int, int]], int]:
@@ -175,8 +208,9 @@ def surface_triangles(geometry: CadGeometry) -> tuple[list[tuple[int, int, int]]
             raise CadExportError("a surface entity needs at least three vertices")
         unit = None
         if len(indices) > 3:
-            unit = [Fraction(c) for c in _check_convex_planar([geometry.points[i] for i in indices])]
-            _check_turns([at(i) for i in indices])  # and no reflex vertex as stored
+            unit = _check_convex_planar([geometry.points[i] for i in indices])
+            stored_pts = [at(i) for i in indices]
+            _check_turns(stored_pts, _newell(stored_pts))  # and no reflex vertex as stored
         for k in range(1, len(indices) - 1):
             tri = (indices[0], indices[k], indices[k + 1])
             # Each output triangle, fan or standalone: non-zero area in the input,

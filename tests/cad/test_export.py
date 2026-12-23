@@ -239,3 +239,58 @@ def test_refuses_shallow_concave_dart_from_any_start(tmp_path, writer, order):
     with pytest.raises(CadExportError, match="concave"):
         writer(g, tmp_path / "dart")
     assert not (tmp_path / "dart").exists()
+
+
+@pytest.mark.parametrize("writer", [write_stl, write_gltf])
+@pytest.mark.parametrize("x", [0.0, 1e6])
+def test_flat_trapezoid_is_planar_after_translation(tmp_path, writer, x):
+    """Review r7: a 10 mm trapezoid in the plane X = x. Hand: fan double areas
+    0.01 x 0.001 = 0.00001 and 0.01 x 0.01 = 0.0001 m^2, so 2 facets and area
+    (0.00001 + 0.0001) / 2 = 0.000055 m^2 at both offsets. A binary64 Newell
+    sum at X = 1e6 leaves -3.64e-12 m^2 of Y residue, a spurious 3.3e-10 m
+    offset against the 1e-9 x sqrt(2) x 0.01 = 1.41e-11 m limit."""
+    pts = ((x, 0.0, 0.0), (x, 0.01, 0.0), (x, 0.01, 0.001), (x, 0.0, 0.01))
+    g = CadGeometry(pts, (GeometryEntity("polygon", (0, 1, 2, 3)),), M, "obj")
+    info = writer(g, tmp_path / "face")
+    assert info.get("facets", info.get("triangles")) == 2
+    if writer is write_stl:
+        raw = (tmp_path / "face").read_bytes()
+        area = 0.0
+        for f in range(2):
+            a, b, c = (struct.unpack_from("<3f", raw, 84 + 50 * f + 12 * k) for k in (1, 2, 3))
+            u = [b[i] - a[i] for i in range(3)]
+            v = [c[i] - a[i] for i in range(3)]
+            area += math.hypot(u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]) / 2
+        assert area == pytest.approx(0.000055, rel=1e-6)
+
+
+SQ = ((0, 0, 0), (1, 0, 0), (1, 1, 0), (0, 1, 0))
+
+
+@pytest.mark.parametrize("writer", [write_stl, write_gltf])
+@pytest.mark.parametrize("kind", ["int32", "float32"])
+def test_numpy_coordinates_are_exported(tmp_path, writer, kind):
+    """A 2**20 m int32 square: binary64 Newell terms reach 2**41 but int32
+    products overflow; exact rationals give double area 2 x 2**40, 2 facets.
+    float32 coordinates convert exactly (previously a bare TypeError)."""
+    np = pytest.importorskip("numpy")
+    scale, dtype = (2**20, np.int32) if kind == "int32" else (1, np.float32)
+    pts = tuple(tuple(dtype(v * scale) for v in p) for p in SQ)
+    g = CadGeometry(pts, (GeometryEntity("polygon", (0, 1, 2, 3)),), M, "obj")
+    info = writer(g, tmp_path / "face")
+    assert info.get("facets", info.get("triangles")) == 2
+
+
+@pytest.mark.parametrize("writer", [write_stl, write_gltf])
+@pytest.mark.parametrize("bad", [float("nan"), float("inf"), None, "missing"])
+def test_refuses_non_finite_or_missing_coordinate(tmp_path, writer, bad):
+    pts = [list(map(float, p)) for p in SQ]
+    if bad == "missing":
+        pts = [p[:2] for p in pts]  # the Z column absent throughout
+        match = "three coordinates"
+    else:
+        pts[2][1] = bad
+        match = "not finite" if bad is not None else "not a number"
+    g = CadGeometry(tuple(map(tuple, pts)), (GeometryEntity("polygon", (0, 1, 2, 3)),), M, "obj")
+    with pytest.raises(CadExportError, match=match):
+        writer(g, tmp_path / "face")

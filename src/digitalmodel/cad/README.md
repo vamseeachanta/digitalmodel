@@ -263,7 +263,11 @@ binary64 cancellation cannot turn a collinear face into a surface, and any
 reflex vertex, however shallow, refuses the export in the input or as stored
 (a straight vertex is allowed). Every fan triangle must
 face the polygon's normal, so a crossing polygon whose turns look nearly
-straight is refused too. The exports are not yet
+straight is refused too. One exact Newell normal serves the planarity, turn
+and fan tests, so translating a flat face (for example to X = 1e6 m) does not
+make it non-planar. Integer coordinates (NumPy int32 included) are taken
+whole and float32 exactly; a missing, non-numeric or non-finite coordinate
+refuses the export. The exports are not yet
 part of the DXF pilot report.
 
 The remaining issue scope is open: real DWG conversion through LibreDWG,
