@@ -1,0 +1,1 @@
+- OpenFOAM convergence guard moved from the pyGCS pilot into `solvers/openfoam/convergence_guard.py`; `gci_report` now returns its verdict and governing order-capped GCI under `guard` (#5769).

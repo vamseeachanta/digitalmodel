@@ -21,7 +21,10 @@ apply to them:
   The accepted year range (1970 to 2040) is worldenergydata's ``validate_year``
   range and applies only on this path.
 
-Only ``ImportError`` falls back. ``FileNotFoundError`` (no index file) and
+Only ``ImportError`` falls back, and the result then has
+``unavailable=True``. A caller that returns amounts without the basis text
+(``build_economics_schedule``) must refuse that result rather than pass 2024
+figures off as the requested year. ``FileNotFoundError`` (no index file) and
 ``ValueError`` (uncovered year) propagate, so an unescalated figure is never
 labelled as restated.
 """
@@ -42,6 +45,9 @@ class Restatement:
     factor: float
     clause: str
     index_note: str
+    #: True when a year was requested but the index could not be imported, so
+    #: the factor of 1.0 leaves the amounts on the 2024 basis.
+    unavailable: bool = False
 
 
 def restatement(money_year: Optional[int]) -> Restatement:
@@ -68,6 +74,7 @@ def restatement(money_year: Optional[int]) -> Restatement:
             f"{HELD_BASIS_YEAR} basis, not escalated (money_year={money_year} "
             "requested; worldenergydata not importable); ",
             "",
+            unavailable=True,
         )
     escalation = IndexAdjustment().factor(HELD_BASIS_YEAR, money_year)
     if any(step.get("method") == "extrapolated" for step in escalation.trace):

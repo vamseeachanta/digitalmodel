@@ -1,0 +1,1 @@
+- Geotechnical cross-checks run openpile and groundhog (GPL-3.0) only in a separate process through `scripts/oss_pilots/geotech_gpl_worker.py`; digitalmodel no longer imports them (#5773).

@@ -3,6 +3,7 @@
 **Answer (batch c135, 2026-12-22).** Three open-source additions are recommended; none replaces an existing calculation:
 
 1. **ADD MoorDyn** (BSD-3-Clause) as an optional dynamic mooring-line adapter. The pilot reproduces the repository catenary solver to within 0.083 % in horizontal tension on two existing worked examples at 40 segments. A prescribed 5 m, 10 s fairlead surge gives a peak tension 2.03 times the quasi-static value. The current quasi-static chain cannot produce that figure.
+   Adapter since #5778: `src/digitalmodel/subsea/mooring_analysis/moordyn_adapter.py` (fairlead tension history in kN, static-residual and 20/40/80 segment-convergence guards, coefficients required with their basis); test `tests/subsea/mooring_analysis/test_moordyn_adapter.py`. No optional extra is declared yet.
 2. **ADD pyHAMS/HAMS** (Apache-2.0) as a second, independent open boundary element method (BEM) solver. It cross-checks the existing Capytaine wrapper without an AQWA or OrcaWave licence. On the case 2.1 cylinder it is within 0.87 % of the held OrcaWave reference, against 2.45 % for Capytaine, but takes 10.5 s against 2.1 s.
 3. **ADD OpenFAST** (Apache-2.0) as an external program called by subprocess. It is the coupled floating-wind chain (HydroDyn + MoorDyn + ElastoDyn) behind the existing RAFT and quasi-static screening.
 
@@ -62,6 +63,24 @@ Table 2. Pilot results. Percentages are MoorDyn relative to the repository solve
 - At 20 segments the stiff suspended line (EA 6.4e10 N) had not settled. The initial-condition stage ended in 0.06 s, and the result is 1.9 % low. Right after `Init`, the first `Step` returned about 0.2 % of the converged tension with no error code. The adapter therefore holds the line and averages the force. A production adapter shall check the static residual and segment convergence, and shall not trust the return code alone.
 - The dynamic amplification of 2.03 depends on the assumed drag coefficients (normal Cd 1.2, tangential 0.2, normal Ca 1.0) and on the light 100 N/m line. It is a capability demonstration, not a design value. Dynamic amplification for a project line is **not established**; that needs project line properties, sourced hydrodynamic coefficients and fairlead motions from the vessel RAOs.
 - No existing engineering number changes. The pilot only adds a script and a test.
+
+### 3a. Pilot: pyHAMS against the analytical heave solution (#5779)
+
+Script: `scripts/oss_pilots/pyhams_cylinder_pilot.py`; test: `tests/scripts/test_oss_pilot_pyhams.py` (the solver test skips without pyhams). Case 2.1 cylinder (radius 1 m, draft 0.5 m, 1000 kg/m3) in 10 m of water, 384 panels, pyHAMS 1.3.1. Comparator: `hydrodynamics/diffraction/analytical_cylinder.py` (eigenfunction heave solution).
+
+| omega, rad/s | A33 HAMS, kg | A33 analytical, kg | Difference | B33 HAMS, N s/m | B33 analytical, N s/m | Difference |
+|---:|---:|---:|---:|---:|---:|---:|
+| 0.50 | 2436.3 | 2412.0 | +1.01 % | 135.4 | 137.4 | -1.52 % |
+| 1.00 | 2376.6 | 2352.5 | +1.03 % | 377.0 | 383.6 | -1.71 % |
+| 1.50 | 2254.7 | 2228.9 | +1.16 % | 857.3 | 875.3 | -2.06 % |
+| 2.00 | 1991.5 | 1959.4 | +1.64 % | 1330.3 | 1366.3 | -2.64 % |
+| 3.00 | 1605.7 | 1557.0 | +3.13 % | 1385.0 | 1454.8 | -4.79 % |
+
+Table 2a. pyHAMS heave coefficients against the analytical solution, run on 22 December 2026 (46 s on 4 threads; the same mesh in infinite depth takes about 1 s).
+
+- `pyhams.write_control_file` writes the depth as `-waterDepth`, and HAMS reads a negative depth as infinite depth: 10 m and 100 m gave identical output. The pilot passes `-depth` so that HAMS gets the finite depth. Callers of pyHAMS should check this.
+- The difference grows with frequency at this mesh (four wall rows over 0.5 m draft). Mesh convergence of the finite-depth run is not established: the 1536-panel run did not finish in 10 minutes.
+- The Capytaine comparison and excitation forces are not run here; Capytaine was not installed in the pilot environment.
 
 ## 4. Timing and tool choice
 

@@ -6,10 +6,9 @@
 
 Purpose: run one pile case through digitalmodel's own functions and through an
 external library, and return both answers side by side. Nothing here is used in
-production calculations. The external libraries are optional and imported
-lazily; a missing library raises ``ImportError`` from the adapter call only.
+production calculations.
 
-Libraries (both GPL-3.0, used by reference at run time, never vendored):
+Libraries (both GPL-3.0, never vendored and never imported into this process):
 
 - openpile 1.0.3, https://github.com/TchilDill/openpile: Matlock (API) soft
   clay p-y curves and a Winkler beam solver.
@@ -17,23 +16,34 @@ Libraries (both GPL-3.0, used by reference at run time, never vendored):
   unit shaft friction and end bearing (alpha method in clay, beta table with
   limits in sand).
 
-Run the cross-check tests with the libraries added to the test environment:
+GPL boundary (#5773): every library call goes through ``run_gpl_worker``,
+which starts ``scripts/oss_pilots/geotech_gpl_worker.py`` in a separate
+interpreter and exchanges JSON on stdin and stdout. The interpreter command
+is ``DIGITALMODEL_GPL_PYTHON`` (split with ``shlex``), by default::
 
-    uv run --no-project --python 3.11 --no-sources --with-editable '.[test]' \
-        --with openpile --with groundhog --with "numba<0.60" \
-        python -m pytest tests/geotechnical/test_crosscheck_open_source.py
+    uv run --no-project --python 3.11 --with openpile==1.0.3 \
+        --with groundhog==0.15.0 --with "numba<0.60" --with "pandas<3" python
 
-``numba<0.60`` is needed because the test extra pins coverage 7.3.2, which
-newer numba releases cannot import.
+``numba<0.60`` keeps openpile importable with the numpy it resolves;
+``pandas<3`` avoids the read-only arrays that stop openpile 1.0.3 solves. A
+missing interpreter, worker or library raises ``GplWorkerUnavailable`` (an
+``ImportError``) from the adapter call only. The library tests run only when
+``DIGITALMODEL_GPL_PYTHON`` is set, for example to the command above.
 
 Units: m, kN, kPa, kN/m3, kN m2. Conventions are stated per function.
 """
 
 from __future__ import annotations
 
+import json
 import math
+import os
+import shlex
+import shutil
+import subprocess
 from dataclasses import dataclass
-from typing import Sequence
+from pathlib import Path
+from typing import Any, Sequence
 
 from .piles import (
     end_bearing_clay,
@@ -49,6 +59,49 @@ API_CLAY_STATIC_TABLE = ((0.0, 0.0), (0.1, 0.23), (0.3, 0.33), (1.0, 0.50), (3.0
 
 # API RP 2GEO (2011) Table 1 sand classes, as coded in groundhog 0.15.0.
 RP2GEO_SAND_CLASSES = ("Medium dense", "Dense", "Very dense")
+
+
+GPL_PYTHON_ENV = "DIGITALMODEL_GPL_PYTHON"
+GPL_WORKER_ENV = "DIGITALMODEL_GPL_WORKER"
+DEFAULT_GPL_PYTHON = ("uv run --no-project --python 3.11 --with openpile==1.0.3 "
+                      "--with groundhog==0.15.0 --with numba<0.60 --with pandas<3 python")
+GPL_WORKER = Path(__file__).resolve().parents[3] / "scripts" / "oss_pilots" / "geotech_gpl_worker.py"
+
+
+class GplWorkerUnavailable(ImportError):
+    """The GPL worker interpreter, script or library could not be run."""
+
+
+def run_gpl_worker(op: str, args: dict[str, Any], *, timeout_s: float = 900.0) -> dict[str, Any]:
+    """Run one operation of the GPL worker in a separate process; return its result.
+
+    Raises ``GplWorkerUnavailable`` when the interpreter or worker script is
+    missing or a library cannot be imported there, and ``RuntimeError`` for
+    any other failure reported by the worker.
+    """
+    command = shlex.split(os.environ.get(GPL_PYTHON_ENV) or DEFAULT_GPL_PYTHON)
+    worker = Path(os.environ.get(GPL_WORKER_ENV) or GPL_WORKER)
+    if not command or shutil.which(command[0]) is None:
+        raise GplWorkerUnavailable(f"GPL worker interpreter not found: {command[:1]}")
+    if not worker.is_file():
+        raise GplWorkerUnavailable(f"GPL worker script not found: {worker}")
+    try:
+        done = subprocess.run([*command, str(worker)], input=json.dumps({"op": op, "args": args}),
+                              capture_output=True, text=True, timeout=timeout_s, check=False)
+    except subprocess.TimeoutExpired as exc:
+        raise RuntimeError(f"GPL worker {op!r} timed out after {timeout_s} s") from exc
+    try:
+        reply = json.loads(done.stdout.strip().splitlines()[-1])
+    except (IndexError, json.JSONDecodeError):
+        raise GplWorkerUnavailable(
+            f"GPL worker {op!r} gave no reply (exit {done.returncode}): {done.stderr.strip()[-500:]}"
+        ) from None
+    if not reply.get("ok"):
+        error = str(reply.get("error"))
+        if error.startswith(("ModuleNotFoundError", "ImportError")):
+            raise GplWorkerUnavailable(f"GPL worker {op!r}: {error}")
+        raise RuntimeError(f"GPL worker {op!r} failed: {error}")
+    return reply["result"]
 
 
 def _positive(name: str, value: float) -> float:
@@ -185,36 +238,25 @@ def openpile_lateral_head(case: LateralCase, *, coarseness: float = 0.5) -> Late
     passes gamma' + 10, so openpile's effective weight equals the case's. Elevations are rounded to 1 mm because
     openpile matches supports and layer bottoms to mesh nodes by value.
     """
-    from openpile.construct import CircularPileSection, Layer, Model, Pile, SoilProfile
-    from openpile.materials import PileMaterial
-    from openpile.soilmodels import API_clay
-
     d, wall = case.diameter_m, 0.05
     if d <= 2 * wall:
         raise ValueError("diameter_m must exceed twice the 50 mm adapter wall")
-    inertia = math.pi * (d**4 - (d - 2 * wall) ** 4) / 64
     top, bottom = round(case.load_height_m, 3), -round(case.embedded_length_m, 3)
-    material = PileMaterial.custom(unitweight=24.0, young_modulus=case.ei_kn_m2 / inertia,
-                                   poisson_ratio=0.2, name="crosscheck")
-    pile = Pile(name="crosscheck", material=material,
-                sections=[CircularPileSection(top=top, bottom=bottom, diameter=d, thickness=wall)])
-    soil = SoilProfile(name="clay", top_elevation=0, water_line=0, layers=[
-        Layer(name="clay", top=0, bottom=bottom, weight=case.effective_unit_weight_kn_m3 + 10.0,
-              lateral_model=API_clay(Su=case.su_kpa, eps50=case.eps50, J=case.j, kind="static"))])
-    model = Model(name="crosscheck", pile=pile, soil=soil, coarseness=coarseness)
-    model.set_support(elevation=bottom, Tz=True)
-    model.set_pointload(elevation=top, Py=case.lateral_load_kn)
-    result = model.solve()
-    disp, forces = result.displacements, result.forces
-    deflection = disp["Deflection [m]"]
-    if not all(math.isfinite(v) for v in deflection):
+    out = run_gpl_worker("openpile_lateral_head", {
+        "diameter_m": d, "wall_m": wall, "top_m": top, "bottom_m": bottom,
+        "ei_kn_m2": case.ei_kn_m2, "total_unit_weight_kn_m3": case.effective_unit_weight_kn_m3 + 10.0,
+        "su_kpa": case.su_kpa, "eps50": case.eps50, "j": case.j,
+        "lateral_load_kn": case.lateral_load_kn, "coarseness": coarseness,
+    })
+    deflection, elevation = out["deflection_m"], out["elevation_m"]
+    if not deflection or not all(math.isfinite(v) for v in deflection):
         raise RuntimeError("openpile did not converge")
-    elevation = disp["Elevation [m]"]
-    mudline = min(range(len(elevation)), key=lambda i: abs(elevation.iloc[i]))
-    peak = forces["M [kNm]"].abs().idxmax()
+    mudline = min(range(len(elevation)), key=lambda i: abs(elevation[i]))
+    moments = out["moment_kn_m"]
+    peak = max(range(len(moments)), key=lambda i: abs(moments[i]))
     return LateralHeadResult(
-        "openpile", float(deflection.iloc[0]), float(deflection.iloc[mudline]),
-        float(abs(forces.loc[peak, "M [kNm]"])), float(top - forces.loc[peak, "Elevation [m]"]),
+        "openpile", float(deflection[0]), float(deflection[mudline]),
+        float(abs(moments[peak])), float(top - out["moment_elevation_m"][peak]),
     )
 
 
@@ -227,10 +269,9 @@ def matlock_curve_difference(
     Both curves are sampled at openpile's own displacement points for the static
     Matlock (1970) backbone. Returns max |p_ours - p_openpile| / p_ultimate.
     """
-    from openpile.utils.py_curves import matlock_1970
-
-    y, p = matlock_1970(sig=effective_stress_kpa, X=depth_m, Su=su_kpa, eps50=eps50,
-                        D=diameter_m, J=j, kind="static", output_length=40)
+    out = run_gpl_worker("matlock_1970", {"sig": effective_stress_kpa, "X": depth_m, "Su": su_kpa,
+                                          "eps50": eps50, "D": diameter_m, "J": j, "output_length": 40})
+    y, p = out["y_m"], out["p_kn_m"]
     points = sorted({float(v) for v in y})
     gamma = effective_stress_kpa / depth_m if depth_m else 1.0
     soil = SoftClay(su_kpa, gamma, eps50, j)
@@ -282,13 +323,10 @@ def axial_clay(
         unit = [skin_friction_clay(su, gamma * z).unit_friction_kpa for z in _slices(length, slices)]
         base = end_bearing_clay(su).unit_bearing_kpa
     elif library == "groundhog":
-        from groundhog.deepfoundations.axialcapacity.endbearing import API_unit_end_bearing_clay
-        from groundhog.deepfoundations.axialcapacity.skinfriction import API_unit_shaft_friction_clay
-
-        alphas = [API_unit_shaft_friction_clay(undrained_shear_strength=su, sigma_vo_eff=gamma * z)
-                  ["alpha [-]"] for z in _slices(length, slices)]
-        unit = [(min(a, 1.0) if cap_alpha else a) * su for a in alphas]
-        base = API_unit_end_bearing_clay(undrained_shear_strength=su)["q_b_plugged [kPa]"]
+        out = run_gpl_worker("groundhog_clay", {
+            "su_kpa": su, "sigma_vo_eff_kpa": [gamma * z for z in _slices(length, slices)]})
+        unit = [(min(a, 1.0) if cap_alpha else a) * su for a in out["alpha"]]
+        base = out["q_b_plugged_kpa"]
     else:
         raise ValueError("library must be 'digitalmodel' or 'groundhog'")
     return AxialResult(library, math.pi * d * step * math.fsum(unit), base * math.pi * d**2 / 4)
@@ -314,14 +352,10 @@ def axial_sand(
                 for z in _slices(length, slices)]
         base = end_bearing_sand(gamma * length, parameters).unit_bearing_kpa
     elif library == "groundhog":
-        from groundhog.deepfoundations.axialcapacity.endbearing import API_unit_end_bearing_sand_rp2geo
-        from groundhog.deepfoundations.axialcapacity.skinfriction import API_unit_shaft_friction_sand_rp2geo
-
-        unit = [API_unit_shaft_friction_sand_rp2geo(rp2geo_class, "Sand", sigma_vo_eff=gamma * z,
-                                                    fs_limit=True)["f_s_comp_out [kPa]"]
-                for z in _slices(length, slices)]
-        base = API_unit_end_bearing_sand_rp2geo(rp2geo_class, "Sand", sigma_vo_eff=gamma * length,
-                                                qb_limit=True)["q_b_plugged [kPa]"]
+        out = run_gpl_worker("groundhog_sand", {
+            "rp2geo_class": rp2geo_class, "sigma_vo_eff_base_kpa": gamma * length,
+            "sigma_vo_eff_kpa": [gamma * z for z in _slices(length, slices)]})
+        unit, base = out["f_s_comp_kpa"], out["q_b_plugged_kpa"]
     else:
         raise ValueError("library must be 'digitalmodel' or 'groundhog'")
     return AxialResult(library, math.pi * d * step * math.fsum(unit), base * math.pi * d**2 / 4)
@@ -333,7 +367,7 @@ def relative_difference(ours: float, reference: float) -> float:
 
 
 __all__: Sequence[str] = (
-    "API_CLAY_STATIC_TABLE", "RP2GEO_SAND_CLASSES", "LateralCase", "LateralHeadResult", "ours_lateral_head",
+    "API_CLAY_STATIC_TABLE", "RP2GEO_SAND_CLASSES", "GplWorkerUnavailable", "run_gpl_worker", "LateralCase", "LateralHeadResult", "ours_lateral_head",
     "openpile_lateral_head", "py_spring_table", "matlock_curve_difference", "AxialResult", "axial_clay",
     "axial_sand", "relative_difference",
 )

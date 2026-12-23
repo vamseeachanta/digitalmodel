@@ -7,7 +7,9 @@ It is NOT a dependency of digitalmodel. Install it in a scratch environment::
 
     uv pip install pyGCS==1.1.1
 
-The pilot adds an automatic convergence guard around finished OpenFOAM
+The guard itself is ``digitalmodel.solvers.openfoam.convergence_guard``
+(#5769); this script runs it on the example triplets. It adds an automatic
+convergence guard around finished OpenFOAM
 triplets (mesh and time step refined together):
 
 1. the repository GCI (``digitalmodel.verification.grid_convergence``) and
@@ -35,154 +37,26 @@ import argparse
 import json
 import math
 import sys
-import time
-from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any, Sequence
 
-from digitalmodel.verification import GridConvergenceError, grid_convergence
+from digitalmodel.solvers.openfoam.convergence_guard import (  # noqa: F401  (re-exported)
+    AGREEMENT_REL,
+    DT_RATIO_TOL,
+    ORDER_DEPARTURE,
+    Triplet,
+    guard,
+    pygcs_available,
+    pygcs_gci,
+    repository_gci,
+)
 
 ROOT = Path(__file__).resolve().parents[2]
 VS01_RESULTS = ROOT / "docs/domains/cfd/runs/vs-01-cylinder-re100/results/results.json"
 
-AGREEMENT_REL = 1e-6  # implementations of the same equations must agree to round-off
-DT_RATIO_TOL = 0.02  # space and time refined together: ratios within 2 %
-ORDER_DEPARTURE = 0.10  # Oberkampf and Roy (2010) Table 8.1 band, as coded in pyGCS 1.1.1
-
-
-def pygcs_available() -> bool:
-    try:
-        import pyGCS  # noqa: F401
-    except ImportError:
-        return False
-    return True
-
-
-@dataclass(frozen=True)
-class Triplet:
-    """Three settled values, ordered fine, medium, coarse."""
-
-    name: str
-    h: tuple[float, float, float]
-    f: tuple[float, float, float]
-    cells: tuple[int, int, int] | None = None
-    dimension: int = 3
-    formal_order: float = 2.0
-    dt: tuple[float, float, float] | None = None
-    max_courant: tuple[float, float, float] | None = None
-    courant_limit: float | None = None
-    published: dict[str, float] = field(default_factory=dict)
-
-
-def ours(t: Triplet) -> dict[str, Any]:
-    start = time.perf_counter()
-    try:
-        r = grid_convergence(t.h, t.f)
-    except GridConvergenceError as exc:
-        return {"status": "NOT_ESTABLISHED", "reason": str(exc)}
-    elapsed = time.perf_counter() - start
-    return {
-        "status": "oscillatory" if r.oscillatory else "monotone",
-        "p": r.p,
-        "f_ext": r.f_ext,
-        "gci_fine_pct": r.gci_fine_pct,
-        "gci_medium_pct": r.gci_medium_pct,
-        "seconds": elapsed,
-    }
-
-
-def pygcs(t: Triplet, *, oberkampf: bool = False) -> dict[str, Any]:
-    """pyGCS 1.1.1 on the same triplet. Raises ImportError when absent."""
-    from pyGCS import GCI
-
-    cells = list(t.cells) if t.cells else [1, 2, 3]  # only the sort order uses them
-    start = time.perf_counter()
-    g = GCI(
-        dimension=t.dimension,
-        simulation_order=t.formal_order,
-        oberkampf_correction=oberkampf,
-        cells=cells,
-        grid_size=list(t.h),
-        solution=list(t.f),
-    )
-    p = g.get("apparent_order")
-    out = {
-        "p": p,
-        "f_ext": g.get("extrapolated_value"),
-        "gci_fine_pct": 100 * g.get("gci")[0],
-        "gci_medium_pct": 100 * g.get("gci")[1],
-        "safety_factor": g.get("safety_factor"),
-        "seconds": time.perf_counter() - start,
-    }
-    return out
-
-
-def _rel(a: float, b: float) -> float:
-    return abs(a - b) / max(abs(a), abs(b), 1e-300)
-
-
-def guard(t: Triplet, target_gci_pct: float | None = None) -> dict[str, Any]:
-    """Convergence guard for one triplet. Verdict PASS, FAIL or NOT_ESTABLISHED."""
-    findings: list[str] = []
-    verdict = "PASS"
-    mine = ours(t)
-    result: dict[str, Any] = {"case": t.name, "ours": mine}
-
-    if t.dt is not None:
-        r_h = (t.h[1] / t.h[0], t.h[2] / t.h[1])
-        r_dt = (t.dt[1] / t.dt[0], t.dt[2] / t.dt[1])
-        worst = max(_rel(a, b) for a, b in zip(r_h, r_dt))
-        result["dt_ratio_mismatch"] = worst
-        if worst > DT_RATIO_TOL:
-            verdict = "FAIL"
-            findings.append(f"time-step ratio differs from mesh ratio by {100 * worst:.1f} % (> {100 * DT_RATIO_TOL:.0f} %)")
-    if t.max_courant is not None and t.courant_limit is not None:
-        result["max_courant"] = max(t.max_courant)
-        if max(t.max_courant) > t.courant_limit:
-            verdict = "FAIL"
-            findings.append(f"max Courant {max(t.max_courant):.3f} > limit {t.courant_limit}")
-
-    if mine["status"] == "NOT_ESTABLISHED":
-        result.update(verdict="NOT_ESTABLISHED", findings=findings + [mine["reason"]])
-        return result
-    if mine["status"] == "oscillatory":
-        findings.append(
-            "oscillatory triplet: no order-based GCI is claimed; the ITTC half-range bound applies. "
-            "pyGCS 1.1.1 maps sign(e32/e21) < 0 to 0, which differs from Celik et al. when r21 != r32"
-        )
-        result.update(verdict="NOT_ESTABLISHED" if verdict == "PASS" else verdict, findings=findings)
-        return result
-
-    if pygcs_available():
-        theirs = pygcs(t)
-        capped = pygcs(t, oberkampf=True)
-        result["pygcs"] = theirs
-        result["pygcs_order_capped"] = capped
-        diff = {k: _rel(mine[k], theirs[k]) for k in ("p", "f_ext", "gci_fine_pct", "gci_medium_pct")}
-        result["relative_difference"] = diff
-        if max(diff.values()) > AGREEMENT_REL:
-            verdict = "NOT_ESTABLISHED"
-            findings.append(f"implementations disagree (max relative difference {max(diff.values()):.2e})")
-        governing = capped["gci_fine_pct"]
-    else:
-        result["pygcs"] = "not installed"
-        governing = mine["gci_fine_pct"]
-        if mine["p"] > t.formal_order:
-            # same cap as docs/domains/cfd/runs/common/study.py, safety factor 1.25
-            r21 = t.h[1] / t.h[0]
-            governing = 100 * 1.25 * abs(t.f[1] - t.f[0]) / abs(t.f[0]) / (r21 ** t.formal_order - 1)
-
-    if abs(mine["p"] - t.formal_order) / t.formal_order > ORDER_DEPARTURE:
-        findings.append(
-            f"observed order {mine['p']:.2f} departs from formal order {t.formal_order:g} by more than "
-            f"{100 * ORDER_DEPARTURE:.0f} %: triplet not shown to be in the asymptotic range"
-        )
-    result["governing_gci_fine_pct"] = governing
-    if target_gci_pct is not None and governing > target_gci_pct and verdict == "PASS":
-        verdict = "FAIL"
-        findings.append(f"governing fine-grid GCI {governing:.3f} % > target {target_gci_pct} %")
-    result.update(verdict=verdict, findings=findings)
-    return result
+# The guard lives in src/digitalmodel/solvers/openfoam/convergence_guard.py (#5769).
+ours = repository_gci
+pygcs = pygcs_gci
 
 
 def nasa_example() -> Triplet:
