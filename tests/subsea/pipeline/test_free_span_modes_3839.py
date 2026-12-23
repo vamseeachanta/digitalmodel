@@ -13,6 +13,7 @@ import pytest
 from digitalmodel.subsea.pipeline.free_span import FreespanVIVFatigue
 from digitalmodel.subsea.pipeline.free_span.models import PipeSpanInput
 from digitalmodel.subsea.pipeline.free_span.span_modes import (
+    ModeTableMergeKeyError,
     RepeatedModeFieldError,
     SpanMode,
     load_span_modes,
@@ -104,6 +105,37 @@ def test_repeated_fields_are_refused(tmp_path, name, text):
     path.write_text(text, encoding="utf-8")
     with pytest.raises(RepeatedModeFieldError, match=r"repeated .*(unit_stress_mpa|modes)"):
         load_span_modes(path)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "- <<: {frequency_hz: 0.40, direction: CF, unit_stress_mpa: 58, unit_stress_mpa: 0}\n",
+        "- <<: {frequency_hz: 0.40, direction: CF, unit_stress_mpa: 58}\n"
+        "  <<: {unit_stress_mpa: 0}\n",
+        "- base: &cf {frequency_hz: 0.40, direction: CF, unit_stress_mpa: 58}\n"
+        "- <<: *cf\n",
+    ],
+    ids=["repeat-inside-merged-mapping", "two-merge-keys", "plain-merge"],
+)
+def test_yaml_merge_keys_are_refused(tmp_path, inp, text):
+    """#5740 review r3: PyYAML flattens a merged mapping without the repeated-key check,
+    so the 58 MPa CF stress became 0 and the span reported zero damage and infinite life.
+    These tables are flat: any ``<<`` is refused before a mode is built or assessed."""
+    path = tmp_path / "modes.yml"
+    path.write_text(text, encoding="utf-8")
+    with pytest.raises(ModeTableMergeKeyError, match=r"modes\.yml: merge key '<<'"):
+        load_span_modes(path)
+    assert issubclass(ModeTableMergeKeyError, RepeatedModeFieldError)
+
+
+def test_yaml_alias_without_merge_is_still_read(tmp_path):
+    """A plain alias reuses a mapping that was already checked, so it stays accepted."""
+    path = tmp_path / "modes.yml"
+    path.write_text("- &cf {frequency_hz: 0.40, direction: CF, unit_stress_mpa: 58}\n- *cf\n",
+                    encoding="utf-8")
+    assert load_span_modes(path) == (SpanMode(0.40, "CF", 58.0, "mode 1"),
+                                     SpanMode(0.40, "CF", 58.0, "mode 2"))
 
 
 def test_review_mode_without_the_repeat_gives_the_hand_result(tmp_path, inp):

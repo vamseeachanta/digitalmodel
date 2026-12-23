@@ -135,11 +135,24 @@ def _repeated(names: Iterable[Any]) -> list[Any]:
     return repeated
 
 
+class ModeTableMergeKeyError(RepeatedModeFieldError):
+    """A YAML mode table uses a ``<<`` merge key, which these flat tables do not accept.
+
+    PyYAML flattens a merged mapping without checking it for repeated keys, and repeated
+    or overlapping merges silently pick one value (#5740 review r3).
+    """
+
+
+_MERGE_TAG = "tag:yaml.org,2002:merge"
+
+
 def _unique_key_loader():
-    """A SafeLoader that refuses a mapping with a repeated key.
+    """A SafeLoader that refuses a repeated key and any ``<<`` merge key.
 
     ``yaml.safe_load`` keeps the last of two equal keys, so a repeated
-    ``unit_stress_mpa`` would silently replace the first stress (#5740 review).
+    ``unit_stress_mpa`` would silently replace the first stress (#5740 review). A merge
+    key is refused outright: the mode table is flat, and a merged mapping is flattened
+    by PyYAML without passing through this check (#5740 review r3).
     """
     import yaml
 
@@ -147,8 +160,11 @@ def _unique_key_loader():
         pass
 
     def construct(loader, node, deep=False):
-        keys = [loader.construct_object(key, deep=True) for key, _ in node.value
-                if key.tag != "tag:yaml.org,2002:merge"]
+        if any(key.tag == _MERGE_TAG for key, _ in node.value):
+            raise ModeTableMergeKeyError(
+                f"merge key '<<' is not accepted in a mode table; write each field out "
+                f"(line {node.start_mark.line + 1})")
+        keys = [loader.construct_object(key, deep=True) for key, _ in node.value]
         repeated = _repeated(keys)
         if repeated:
             raise RepeatedModeFieldError(
@@ -164,6 +180,7 @@ def load_span_modes(path: str | Path) -> tuple[SpanMode, ...]:
 
     A CSV header or a YAML mapping that names a field twice is refused with
     :class:`RepeatedModeFieldError`: both readers would otherwise keep the last value.
+    A YAML ``<<`` merge key is refused with :class:`ModeTableMergeKeyError`.
     """
     path = Path(path)
     suffix = path.suffix.lower()
@@ -181,7 +198,7 @@ def load_span_modes(path: str | Path) -> tuple[SpanMode, ...]:
         try:
             data = yaml.load(path.read_text(encoding="utf-8"), Loader=_unique_key_loader())
         except RepeatedModeFieldError as exc:
-            raise RepeatedModeFieldError(f"{path.name}: {exc}") from None
+            raise type(exc)(f"{path.name}: {exc}") from None
         if isinstance(data, Mapping):
             data = data.get("modes")
         if not isinstance(data, list):
