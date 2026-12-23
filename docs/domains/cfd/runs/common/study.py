@@ -11,7 +11,10 @@ def uncertainty(h, f, p_theory=2.0, fs=1.25):
     Follows the ITTC classification by R = e21/e32 (fine-medium over medium-coarse):
     monotonic convergence (0 < R < 1) gives the observed order and the fine-grid
     GCI; oscillatory convergence (-1 < R < 0) gives half the range; otherwise the
-    triplet does not converge and no uncertainty is claimed. When the observed
+    triplet does not converge and no uncertainty is claimed. Zero uncertainty
+    ("no change") is returned only when all three values are equal; equal coarse
+    and medium values with a different fine value leave R undefined, and no
+    uncertainty is claimed ("undefined"). When the observed
     order exceeds the scheme's order, the order used for the GCI is capped at
     ``p_theory`` so that the uncertainty is not understated.
     """
@@ -21,7 +24,9 @@ def uncertainty(h, f, p_theory=2.0, fs=1.25):
     scale = abs(f1)
     out = {"coarse": f3, "medium": f2, "fine": f1, "ratio": r, "change_fine_pct": 100 * abs(e21) / scale}
     if e32 == 0:
-        return {**out, "state": "no change", "U_fine_pct": 0.0}
+        if e21 == 0:
+            return {**out, "state": "no change", "U_fine_pct": 0.0}
+        return {**out, "state": "undefined", "U_fine_pct": None}
     big_r = e21 / e32
     out["R"] = big_r
     if 0 < big_r < 1:
