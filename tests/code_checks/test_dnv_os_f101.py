@@ -136,10 +136,11 @@ def test_local_buckling_safety_factors_applied():
     # moment_term = 1.311 * 100/200 = 0.6555
     # tension_term = (1.311 * 30/100)^2 = (0.3933)^2 = 0.15468489
     # group = (0.6555 + 0.15468489)^2
-    # Internal overpressure, Eq. 5.20: pressure_term = (20/40)^2 = 0.25, no g (#5793)
+    # internal overpressure, Eq. 5.20 (#5793): pressure_term = (20/40)^2 = 0.25,
+    # with no gamma_m gamma_sc.
     g = 1.15 * 1.14
     group = (g * 0.5 + (g * 0.3) ** 2) ** 2
-    pterm = 0.5**2
+    pterm = 0.5 ** 2
     res = local_buckling_lcc(
         design_moment=100.0,
         design_effective_tension=30.0,
@@ -150,6 +151,39 @@ def test_local_buckling_safety_factors_applied():
         pressure_capacity=40.0,
     )
     assert res.utilisation == pytest.approx(group + pterm)
+
+
+# DNV-OS-F101 (October 2013) Sec. 5 D602 / D605 worked case (#5793).
+# D 0.4064 m, t 0.01016 m, f_y 432 MPa, f_u 513.6 MPa; alpha_c 1.04198,
+# alpha_p 0.77778. Hand values (plain arithmetic, MN and MPa):
+# M_p = 432 x 0.39624^2 x 0.01016 = 0.689119 MN m; alpha_c M_p = 0.718048
+# S_p = 432 x pi x 0.39624 x 0.01016 = 5.463685 MN; alpha_c S_p = 5.693050
+# f_cb = min(432, 513.6/1.15) = 432; p_b = 2t/(D-t) f_cb 2/sqrt(3) = 25.581058
+# alpha_c p_b / alpha_p = 34.270553 MPa
+# group = (1.311 x 0.30/0.718048 + (1.311 x 0.50/5.693050)^2)^2 = 0.314712
+_LCC_CASE = dict(
+    design_moment=0.30, design_effective_tension=0.50,
+    moment_capacity=0.7180479850, axial_capacity=5.6930503598,
+)
+
+
+def test_local_buckling_internal_eq_5_20_pressure_term_unfactored():
+    """p_i 15, p_e 3: ((15 - 3)/34.270553)^2 = 0.122608; UF = 0.43732.
+    With gamma_m gamma_sc on the pressure term it was 0.52544 (+20 %)."""
+    res = local_buckling_lcc(
+        pressure_internal=15.0, pressure_external=3.0,
+        pressure_capacity=34.2705532403, **_LCC_CASE,
+    )
+    assert res.utilisation == pytest.approx(0.437321, rel=1e-5)
+
+
+def test_local_buckling_external_eq_5_28_pressure_term_factored():
+    """p_i 0, p_e 3, p_c 6.627: (1.311 x 3/6.627)^2 = 0.352220; UF = 0.66693."""
+    res = local_buckling_lcc(
+        pressure_internal=0.0, pressure_external=3.0,
+        pressure_capacity=6.627, **_LCC_CASE,
+    )
+    assert res.utilisation == pytest.approx(0.666932, rel=1e-5)
 
 
 def test_local_buckling_invalid_capacity():

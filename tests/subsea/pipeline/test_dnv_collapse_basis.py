@@ -28,7 +28,8 @@ from digitalmodel.subsea.pipeline.pipeline_pressure import (
 def test_combined_loading_accepts_explicit_elastic_properties():
     """Independent substitution gives Pc=28 MPa and pressure ratio=-0.5.
 
-    D=1 m, t=0.05 m, fy=0.96*SMYS=350 MPa, E=144000 MPa, nu=0, f0=0.005.
+    D=1 m, t=0.05 m, fy=350 MPa (SMYS 350/0.96, #5792), E=144000 MPa,
+    nu=0, f0=0.005.
     Pel=2*144000*0.05**3=36 MPa; Pp=2*350*0.05=35 MPa.
     (28-36)*(28**2-35**2)=3528=28*36*35*0.005/0.05.
     With zero mechanical loads, pi=0 and pe=14 MPa, U=abs(-14/28)=0.5.

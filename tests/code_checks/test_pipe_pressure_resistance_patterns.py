@@ -157,9 +157,9 @@ def test_characteristic_strength_and_factored_load_illustrative_example():
 def test_combined_loading_independent_ratios(moment_sign, tension_sign, pressure_sign):
     # Illustrative example: normalized M=1/5, S=1/4, net pressure=1/3.
     # M [N m], S [N], p [Pa]; capacities are chosen independently of geometry.
+    # Internal overpressure (pressure_sign +1) has no factor on the pressure
+    # term (DNV-OS-F101 2013 Eq. 5.20, #5793); external has it (Eq. 5.28).
     g = 1.2 * 1.08
-    # Eq. 5.20 internal overpressure: no g on the pressure term; Eq. 5.28
-    # external overpressure: g on it (#5793).
     pressure_factor = 1.0 if pressure_sign > 0 else g
     expected = (g / 5 + (g / 4)**2)**2 + (pressure_factor / 3)**2
     result = local_buckling_lcc(

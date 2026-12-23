@@ -1,0 +1,1 @@
+- subsea.pipeline (#3313): module report in `docs/reports/modules/subsea_pipeline/` for the pressure and local-buckling screen, the free-span natural frequency and free thermal growth, with its builder and rebuild test. No code change; observations O1 to O4 are recorded.

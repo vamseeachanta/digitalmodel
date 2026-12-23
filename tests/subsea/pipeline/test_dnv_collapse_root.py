@@ -26,15 +26,13 @@ from digitalmodel.subsea.pipeline.pipeline_pressure import (
 )
 
 
-# DNV-OS-F101 (2013) Eq. 5.4: f_y = SMYS x alpha_U, alpha_U = 0.96 (#5792).
-# SMYS = 350 / 0.96 keeps the hand roots below at fy = 350 MPa.
-ALPHA_U = 0.96
-
-
 @pytest.fixture
 def synthetic_material():
-    """Chosen yield and tensile strengths [MPa], not a standard grade."""
-    return PipeMaterial(name="synthetic", SMYS=350.0 / ALPHA_U, SMTS=400.0)
+    """Chosen strengths [MPa], not a standard grade.
+
+    SMYS = 350/0.96 so that f_y = SMYS * alpha_U = 350 MPa (#5792).
+    """
+    return PipeMaterial(name="synthetic", SMYS=350.0 / 0.96, SMTS=400.0)
 
 
 def test_default_ovality_exact_hand_root(synthetic_material):
@@ -82,20 +80,21 @@ def test_zero_ovality_lower_component(modulus, expected, synthetic_material):
 def test_issue_case_independent_substitution_bracket():
     """Independent hand substitution for the synthetic case in the pipeline pack.
 
-    D=0.3239 m, t=0.0159 m, fy=0.96*SMYS=450 MPa, E=207000 MPa, nu=0.3,
-    f0=0.005. With the component definitions cited above:
+    D=0.3239 m, t=0.0159 m, SMYS=450 MPa, E=207000 MPa, nu=0.3,
+    f0=0.005. f_y = 450 x 0.96 = 432 MPa (DNV-OS-F101, October 2013,
+    Eq. 5.4; #5792, SMYS gave 37.4116 MPa). With the component definitions:
     Pel=2*207000*(159/3239)^3/(1-0.3^2)=53.81675131438836 MPa;
-    Pp=2*450*159/3239=44.18030256251930 MPa.
+    Pp=2*432*159/3239=42.41309046001852 MPa.
     C=Pel*Pp*0.005*3239/159. Direct decimal substitution into
     g(p)=(p-Pel)*(p^2-Pp^2)-p*C yields:
-    g(37.4115634)=+0.00009265298 MPa^3,
-    g(37.4115635)=-0.00010954071 MPa^3.
+    g(36.2946552)=+0.0000267049 MPa^3,
+    g(36.2946553)=-0.0001718925 MPa^3.
     Hence the physical root lies strictly between these pressure bounds.
     Bounds are independent decimal arithmetic, not calls to the routine.
     """
-    mat = PipeMaterial(name="synthetic", SMYS=450.0 / ALPHA_U, SMTS=500.0)
+    mat = PipeMaterial(name="synthetic", SMYS=450.0, SMTS=450.0)
     actual = dnv_collapse_pressure(D=0.3239, t=0.0159, mat=mat)
-    assert 37.4115634 < actual < 37.4115635
+    assert 36.2946552 < actual < 36.2946553
 
 
 @pytest.mark.parametrize("ovality", [0.0, 0.005, 0.02])

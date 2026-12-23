@@ -4,8 +4,9 @@
 
 Hand calculation, using the existing component definitions and the interaction
 equation in EPRG, Deeper, Longer and Thicker (2022), section 3.1, equation (3):
-Pel=2*144000*0.05**3=36 MPa, Pp=2*fy*0.05=35 MPa with fy=0.96*SMYS=350 MPa
-(DNV-OS-F101 (2013) model, alpha_U = 0.96 and Eq. 5.4 assumed, unverified).
+Pel=2*144000*0.05**3=36 MPa, Pp=2*f_y*0.05=35 MPa, with
+f_y = SMYS * 0.96 = 350 MPa (DNV-OS-F101, October 2013, Eq. 5.4;
+alpha_U = 0.96 and Eq. 5.4 assumed, unverified).
 At Pc=28 MPa, (28-36)*(28**2-35**2)=3528=28*36*35*0.005/0.05.
 For pi=0, pe=14 MPa and zero mechanical loads, U=abs(-14/28)=0.5.
 All input values are chosen for arithmetic, not standard material properties.

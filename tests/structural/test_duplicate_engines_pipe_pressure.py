@@ -530,15 +530,15 @@ def test_collapse_members_agree():
     _assert_agree(
         dnv_pc,
         {
-            # Applies alpha_U itself since #5792: SMYS x alpha_fab.
             "pipeline_pressure_dnv.dnv_collapse_pressure": lambda c: (
                 ppd.dnv_collapse_pressure(
                     c["D"],
                     c["t"],
-                    _pp_mat(c["smys"] * c["alpha_fab"], c["smts"]),
+                    _pp_mat(c["smys"], c["smts"]),
                     f_0=c["f0"],
                     E=c["E"],
                     nu=c["nu"],
+                    alpha_fab=c["alpha_fab"],
                 )
             ),
             "F201 characteristic_collapse": lambda c: (

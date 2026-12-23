@@ -52,6 +52,9 @@ def dnv_collapse_pressure(
     f_0: float = 0.005,
     E: float = _E_STEEL,
     nu: float = _NU_STEEL,
+    *,
+    alpha_fab: float = 1.0,
+    temp_derating: float = 0.0,
 ) -> float:
     """Solve the existing DNV-type collapse interaction equation.
 
@@ -62,15 +65,17 @@ def dnv_collapse_pressure(
     Collapse of Thick Walled pipe (2016), Eqs. (3.9), (3.10):
     https://repository.tudelft.nl/file/File_09e16762-ff32-49eb-bff8-85cffa889063
 
-    The plastic component applies the material strength factor alpha_U =
-    0.96 (below). Assumed, pending verification against the licensed text:
-    the value 0.96 and its clause mapping, fabrication factor alpha_fab = 1.0, zero temperature de-rating
-    (f_y,temp = 0) and no elevation correction. Legacy ovality and
-    elastic-property defaults are assumed, based on previous experience; they
-    are not qualified project inputs. ``f_0`` is used as given, including
-    zero; the 0.005 floor is applied by ``dnv_external_collapse_check``.
-    Clause and equation numbers below are DNV-OS-F101 (October 2013),
-    assumed pending verification. This function alone leaves compliance with
+    The plastic term uses f_y = (SMYS - temp_derating) * alpha_U
+    (DNV-OS-F101, October 2013, Eq. 5.4, alpha_U = ``ALPHA_U`` = 0.96) and
+    the fabrication factor alpha_fab (Eq. 5.12; default 1.0, seamless), the
+    basis of the burst and propagating-buckle routes. SMYS was used before
+    #5792 and overstated p_c (3.1 % for D 0.3239 m, t 0.0159 m, X65). Legacy
+    ovality and elastic-property defaults are assumed, based on previous
+    experience; they are not qualified project inputs. ``f_0`` is used as
+    given, including zero; the 0.005 floor is applied by
+    ``dnv_external_collapse_check``. The value 0.96, its clause mapping and
+    the 2013 clause and equation numbers are assumed pending verification
+    against the licensed text. This function alone leaves compliance with
     DNV-ST-F101 (2021), System collapse, NOT_EVALUATED.
 
     Solved numerically from the cubic interaction equation::
@@ -79,21 +84,18 @@ def dnv_collapse_pressure(
 
     where::
         p_el = 2 * E * (t/D)^3 / (1 - nu^2)
-        p_p  = f_y * 2 * t / D,  f_y = SMYS * alpha_U
-
-    f_y is the characteristic yield strength of DNV-OS-F101 (October 2013)
-    Sec. 5, Eq. 5.4, without temperature de-rating, with alpha_U =
-    ``ALPHA_U`` (0.96), as Eq. 5.12 is assumed to require (unverified) and as ``dnv_burst_resistance``
-    and ``dnv_propagating_buckle_pressure`` use. Before #5792 p_p used SMYS
-    and overstated p_c (+3.1 % for D/t 20.4, SMYS 450 MPa).
+        p_p  = f_y * alpha_fab * 2 * t / D
 
     Args:
         D:    Outside diameter [m].
         t:    Wall thickness [m].
-        mat:  Pipeline material (f_y = SMYS * ALPHA_U).
+        mat:  Pipeline material (SMYS used through f_y).
         f_0:  Initial ovality (D_max - D_min)/D. Default 0.005.
         E:    Young's modulus [MPa]. Default 207000 MPa.
         nu:   Poisson's ratio. Default 0.3.
+        alpha_fab:     Fabrication factor (Table 5-5). Default 1.0.
+        temp_derating: Yield strength temperature de-rating f_y,temp [MPa].
+                       Default 0; must be >= 0.
 
     Returns:
         Characteristic collapse pressure p_c [MPa].
@@ -101,17 +103,23 @@ def dnv_collapse_pressure(
     Raises:
         ValueError: Inputs are nonfinite or outside the mathematical domain.
     """
-    values = (D, t, mat.SMYS, E, nu, f_0)
+    values = (D, t, mat.SMYS, E, nu, f_0, alpha_fab, temp_derating)
     if not all(math.isfinite(value) for value in values):
         raise ValueError("Collapse inputs must be finite")
     if D <= 0.0 or not 0.0 < t < D / 2.0:
         raise ValueError("Collapse geometry requires D > 0 and 0 < t < D/2")
     if E <= 0.0 or mat.SMYS <= 0.0 or not -1.0 < nu < 1.0 or f_0 < 0.0:
         raise ValueError("Collapse requires E, SMYS > 0, |nu| < 1 and f_0 >= 0")
+    # A negative de-rating would raise f_y above SMYS alpha_U (as dnv_burst_resistance).
+    if temp_derating < 0.0:
+        raise ValueError("Collapse requires temp_derating >= 0")
+    f_y = (mat.SMYS - temp_derating) * ALPHA_U
+    if not 0.0 < alpha_fab <= 1.0 or f_y <= 0.0:
+        raise ValueError("Collapse requires 0 < alpha_fab <= 1 and SMYS > temp_derating")
 
     # Component definitions: TU Delft (2016), Eqs. (3.9), (3.10), cited above.
     p_el = 2.0 * E * (t / D) ** 3 / (1.0 - nu ** 2)
-    p_p = mat.SMYS * ALPHA_U * 2.0 * t / D
+    p_p = f_y * alpha_fab * 2.0 * t / D
     coeff = p_el * p_p * f_0 * (D / t)
 
     if f_0 == 0.0 or coeff == 0.0:
@@ -160,14 +168,14 @@ def dnv_external_collapse_check(
     Defaults are assumed, based on previous experience; no standard-qualified
     ovality, elastic properties or seawater density is inferred from them.
 
-    Criterion, DNV-OS-F101 (October 2013) Sec. 5 D401, Eq. 5.10, with
-    p_min = 0 (empty pipe)::
+    Criterion (DNV-OS-F101, October 2013, Sec. 5 D401, Eq. 5.10)::
 
         p_water <= p_c / (gamma_m * gamma_sc)
 
-    gamma_sc is the other-limit-states row, ``GAMMA_SC_BUCKLING`` (1.04, 1.14,
-    1.26). Before #5792 the check also divided by gamma_inc, which Eq. 5.10
-    does not have, and took the pressure containment row ``GAMMA_SC``.
+    gamma_sc is the other-limit-states row ``GAMMA_SC_BUCKLING`` (1.04, 1.14,
+    1.26), not the pressure containment row. Before #5792 the check also
+    divided by gamma_inc (1.1) and used the containment row, and p_c used
+    SMYS in place of f_y. Internal pressure is taken as zero (empty pipe).
     Clause, equation and factor values are assumed pending verification
     against the licensed 2013 text.
 

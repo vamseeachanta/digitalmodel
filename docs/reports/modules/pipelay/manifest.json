@@ -1,0 +1,26 @@
+{
+  "artifacts": {
+    "README.md": "56e0101c73db72802330043347b0afeffd7e03e7e821a53cef3c3ab0c4066424",
+    "changes.json": "46b970d04a309f26c5dc7afb89fdbf4bfef870475663d945f920e5bae55ea24b",
+    "index.html": "4162c8be29ff16f5ffcd30d5c5248b45092a3626fd5a0fafab73fa955759e35d",
+    "results.json": "e0df7f29f3081fcf191229372e51af84a906f218127915048a101079b542c92b"
+  },
+  "digest_convention": "SHA-256 over exact UTF-8 delivered bytes with LF line endings; manifest excludes itself.",
+  "generator": "scripts/reports/build_pipelay_module_report.py",
+  "generator_sha256": "b1da37497cece476efdfda2c2a3a4a0dbae19c193d0b1623054755a678393f15",
+  "reviewed_source_revision": "9a5884c4697f7dbf6a6c4bada23fc23e76f14670",
+  "schema_version": 1,
+  "sources": {
+    "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
+    "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
+    "src/digitalmodel/common/limits.py": "e61d965cbea44f59bdce03642d483a9eba70af51c011ef8f0f90e80272f310db",
+    "src/digitalmodel/installation/pipelay/__init__.py": "384dd90aab9ef6cd8a5d8042fdd35a2487e85e5e36bd65c35e106db3e4c1544c",
+    "src/digitalmodel/installation/pipelay/docs/agent-pack.md": "509331895ee61ca66274a6f4a4e125f86951adf0cb0e4463b0f20a24b7046e28",
+    "src/digitalmodel/installation/pipelay/integrity.py": "a03e32a13f27bcc50653c8bd002774904ed51b07389ff466b25cc6fe73958006",
+    "src/digitalmodel/installation/pipelay/stress.py": "99f2d3aa931f4bc7072b1d94c4c1cafdbafd494b42c89dd4204cc29dc3c7901b",
+    "tests/installation/test_pipelay_integrity.py": "072c1ffe1d99afc3ad49ff59f2011bf1ff7f6f8b3f499d748cd986a06cac1564",
+    "tests/installation/test_pipelay_stress_finite_inputs.py": "38ee476fb8f69432fec6dccd594e28b4bc4099ca820c0d9cf9b8f10ca7fd5466",
+    "tests/installation/test_review_fixes_3312.py": "e5c3307daff93f6785e81c35d24bf2335bc48933da557833fe39da4eb6e837ba",
+    "tests/reporting/test_pipelay_module_report.py": "93fab84c208408634b03f12ef322ca389fa670019f641f5ae1b7778f3ffebf27"
+  }
+}
