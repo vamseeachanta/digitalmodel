@@ -43,6 +43,12 @@
 # row split into air (confirmed) and seawater-with-CP (assumed); Robertson and
 # Noor et al. attributions corrected; C203 2024 ground-weld change and the
 # F101 2017 manual evidence restated.
+#
+# Review round 2 (23 Dec 2026, the second reader): the platinum row records the
+# 02N pure-Pt rate as a sensitivity comparison and the 02A rate as a Ti example,
+# not as a disagreement; the M-506 values are attributed to the NeqSim Java
+# implementation only (the documentation page is dropped). Check values keep
+# their printed decimal places: the test compares at the last printed digit.
 
 meta:
   observed_on: "2026-12-23"
@@ -235,17 +241,16 @@ provisions:
     file: src/digitalmodel/cathodic_protection/iccp_design.py
     provision: "platinised Ti and Nb consumption 1.0e-5 kg/(A yr) (10 mg)"
     verdict: assumed
-    disagreement: "both DoD sources disagree with the value: 4.5359 and 5.9874 mg/A-yr against the code's 10 mg"
-    finding: "The 10 mg value is supported only by USNA Table 7.1, the module's cited source. The two DoD rates are lower; at fixed coating mass and current they give 2.205 and 1.670 times the life the module predicts, so the module's life is the shorter one. No independent source agrees with 10 mg."
+    finding: "The 10 mg value is supported only by USNA Table 7.1, the module's cited source, which gives 0.01 g/A-yr for both platinised Ti and platinised Nb. Neither DoD rate is a conflicting rate for platinised Nb, and neither is a second source for 10 mg. Sensitivity comparison: 02N 6.6.5 gives 0.00001 lb/A-yr (4.535924 mg) for pure platinum wire in seawater, a different product from the plated anodes that 6.6.6 begins to discuss; at fixed coating mass and current it would give 2.20462 times the module's life. Ti example: 02A p. 37 sizes platinised titanium wire for a water-tank riser with 0.0000132 lb/A-yr (5.987419 mg), which would give 1.67017 times the module's life. Both comparisons give longer lives than the module's 10 mg, so the module's life is the shorter one."
     checks:
-      - {what: "0.00001 lb in mg", expr: "1e-5*453.59237*1000", value: 4.5359}
-      - {what: "0.0000132 lb in mg", expr: "1.32e-5*453.59237*1000", value: 5.9874}
-      - {what: "life ratio, 02N rate against 10 mg", expr: "10/(1e-5*453.59237*1000)", value: 2.205}
-      - {what: "life ratio, 02A rate against 10 mg", expr: "10/(1.32e-5*453.59237*1000)", value: 1.670}
+      - {what: "0.00001 lb in mg (pure Pt wire, sensitivity comparison)", expr: "1e-5*453592.37", value: 4.535924}
+      - {what: "0.0000132 lb in mg (platinised Ti, tank riser example)", expr: "1.32e-5*453592.37", value: 5.987419}
+      - {what: "life ratio, 02N pure-Pt rate against 10 mg", expr: "10/(1e-5*453592.37)", value: 2.20462}
+      - {what: "life ratio, 02A Ti example against 10 mg", expr: "10/(1.32e-5*453592.37)", value: 1.67017}
     sources:
-      - {title: "UFC 3-570-02N (MIL-HDBK-1004/10)", publisher: "US DoD", year: 2004, url: "https://www.wbdg.org/FFC/DOD/UFC/ARCHIVES/ufc_3_570_02n_2004.pdf#page=106", locator: "para 6.6.5, p. 106", value: "0.00001 lb/A-yr (4.5359 mg), disagrees", kind: government}
-      - {title: "UFC 3-570-02A (TM 5-811-7)", publisher: "US DoD", year: 2005, url: "https://www.wbdg.org/FFC/DOD/UFC/ARCHIVES/ufc_3_570_02a_2005.pdf#page=37", locator: "example p. 37", value: "1.32e-5 lb/A-yr (5.9874 mg), disagrees", kind: government}
-      - {title: "USNA EN380 Cathodic Protection Design, Table 7.1 (code's cited source)", publisher: "US Naval Academy", year: null, url: "https://www.usna.edu/NAOE/_files/documents/Courses/EN380/Course_Notes/Cathodic%20Protection%20Design.pdf#page=13", locator: "Table 7.1", value: "10 mg/A-yr", kind: university}
+      - {title: "UFC 3-570-02N (MIL-HDBK-1004/10)", publisher: "US DoD", year: 2004, url: "https://www.wbdg.org/FFC/DOD/UFC/ARCHIVES/ufc_3_570_02n_2004.pdf#page=106", locator: "para 6.6.5 (pure platinum wire in seawater), p. 106; 6.6.6 begins plated anodes", value: "0.00001 lb/A-yr (4.535924 mg), pure Pt wire; sensitivity comparison only", kind: government}
+      - {title: "UFC 3-570-02A (TM 5-811-7)", publisher: "US DoD", year: 2005, url: "https://www.wbdg.org/FFC/DOD/UFC/ARCHIVES/ufc_3_570_02a_2005.pdf#page=37", locator: "water-tank riser example, p. 37", value: "0.0000132 lb/A-yr (5.987419 mg), platinised Ti wire example", kind: government}
+      - {title: "USNA EN380 Cathodic Protection Design, Table 7.1 (code's cited source)", publisher: "US Naval Academy", year: null, url: "https://www.usna.edu/NAOE/_files/documents/Courses/EN380/Course_Notes/zAppendix_A_Cathodic_Protection_Design.pdf#page=13", locator: "Table 7.1", value: "0.01 g/A-yr for platinised Ti and for platinised Nb", kind: university}
   - id: cp.iccp.pt_ti_limits
     file: src/digitalmodel/cathodic_protection/iccp_design.py
     provision: "platinised Ti current density 250-700 A/m2, 9 V maximum"
@@ -343,13 +348,15 @@ provisions:
     provision: "source-pending XFAIL: NORSOK M-506 expected 4.762 mm/yr at 20 degC, fCO2 1 bar, 19 Pa, pH 4.6"
     verdict: issue
     issue: "#5789"
-    finding: "An operator's open implementation of M-506 Rev. 2 (2005) gives Kt 4.762 at 20 degC and the f(pH) and shear terms; recomputed CR 4.762 x (5.1885 - 1.2353 x 4.6 + 0.0708 x 4.6^2) = 4.782 mm/yr, inside the test's 5 % band (4.524-5.000). The module's simplified model gives about 0.8 mm/yr (#5789). Whether the 2017 edition changed Table 1 was not checked."
+    finding: "An operator's open Java implementation of M-506 Rev. 2 (2005) gives the nine Kt constants (4.762 at 20 degC), the fugacity, f(pH) and shear equations; recomputed CR 4.762 x (5.1885 - 1.2353 x 4.6 + 0.0708 x 4.6^2) = 4.762 x 1.004248 = 4.78223 mm/yr, inside the test's 5 % band (4.524-5.000). The same Java equations give 6.30919 mm/yr at 60 degC, 40 bara, 1 mol% CO2, pH 4, 19 Pa. The NeqSim documentation page is not a source for either value: it describes a 2017 screening model, its example uses 60 degC, 100 bara, 2 mol% and pH 4.2, and it does not show 4.762 or Table 1. The module's simplified model gives about 0.8 mm/yr (#5789). Whether the 2017 edition changed Table 1 was not checked."
     sources:
-      - {title: "NeqSim NORSOK M-506 corrosion rate (documentation)", publisher: Equinor, year: 2025, url: "https://equinor.github.io/neqsim/process/corrosion/norsok_m506_corrosion_rate", locator: "s.5.2, Tables 1-2 cited; the worked point 60 degC, 40 bara, 1 mol% CO2, pH 4, 19 Pa = 6.309 mm/yr reproduces from the Rev. 2 code (10.695 x 0.36138^0.62 x 1.1088) but was not located on this page", value: "Kt(20 degC) 4.762", kind: operator-open-source}
-      - {title: "NeqSim NorsokM506Rev2.java", publisher: Equinor, year: 2025, url: "https://raw.githubusercontent.com/equinor/neqsim/master/src/main/java/neqsim/process/corrosion/NorsokM506Rev2.java", locator: "Kt table, f(pH) at 20 degC", value: "Kt 5/15/20/40/60/80/90/120/150 degC = 0.42/1.59/4.762/8.927/10.695/9.949/6.250/7.770/5.203", kind: operator-open-source}
+      - {title: "NeqSim NorsokM506Rev2.java", publisher: Equinor, year: 2025, url: "https://raw.githubusercontent.com/equinor/neqsim/master/src/main/java/neqsim/process/corrosion/NorsokM506Rev2.java", locator: "RATE_CONSTANT table; fugacityBar; phFactor knots 2 (20 degC) and 4 (60 degC, pH < 4.6)", value: "Kt 5/15/20/40/60/80/90/120/150 degC = 0.42/1.59/4.762/8.927/10.695/9.949/6.250/7.770/5.203", kind: operator-open-source}
     checks:
       - {what: "CR at 20 degC, fCO2 1 bar, 19 Pa, pH 4.6", expr: "4.762*(5.1885 - 1.2353*4.6 + 0.0708*4.6**2)", value: 4.78223}
-      - {what: "worked point at 60 degC, pH 4", expr: "10.695*0.36138285**0.62*1.1088", value: 6.30919}
+      - {what: "f(pH) at 20 degC, pH 4.6 (Java knot 2)", expr: "5.1885 - 1.2353*4.6 + 0.0708*4.6**2", value: 1.004248}
+      - {what: "CO2 fugacity at 60 degC, 40 bara, 1 mol% (Java fugacityBar)", expr: "0.4*10**(40*(0.0031 - 1.4/333.15))", value: 0.36138285}
+      - {what: "f(pH) at 60 degC, pH 4 (Java knot 4)", expr: "1.836 - 0.1818*4", value: 1.1088}
+      - {what: "Java point at 60 degC, 40 bara, 1 mol% CO2, pH 4, 19 Pa", expr: "10.695*0.36138285**0.62*1.1088", value: 6.30919}
     tried: "the Standards Norway PDF itself was not reached; copies on sharing sites skipped"
   - id: cp.galvanic_pd6484
     file: src/digitalmodel/cathodic_protection/corrosion_rate.py
@@ -500,7 +507,7 @@ provisions:
     finding: "2011 values match DNV's own PDF. 2021: class D and the C1 intercepts unchanged, but C1 k is 0.10 in air and with CP (code 0.15). 2024: Mehmanparast and Lotsberg sec. 2.1 keep the generic D curve and distinguish it from the monopile D curve. The OMAE 2023 abstract discusses a proposed revision of the highest ground-weld curves; neither source establishes that the final 2024 edition adopted those changes, so that part is unresolved. 2016 and 2019 not reached."
     sources:
       - {title: "DNV-RP-C203 October 2011", publisher: DNV, year: 2011, url: "https://rules.dnv.com/docs/pdf/DNVPM/codes/docs/2011-10/RP-C203.pdf", locator: "pdf pp. 18, 19, 21", value: "C1 12.449/16.081 k 0.15; D 12.164/15.606 k 0.20; D CP 11.764; D free corrosion 11.687", kind: standards-body}
-      - {title: "Della Santa, Zorzi, Mehmanparast, Wind 4 (2024) 251-275", publisher: MDPI, year: 2024, url: "https://doi.org/10.3390/wind4030013", locator: "Tables 2-5 p. 14; Table 7 p. 17 (2021 edition)", value: "D and C1 intercepts as 2011; C1 k 0.10 air and CP, 0.15 free corrosion", kind: peer-reviewed}
+      - {title: "Della Santa, Zorzi, Mehmanparast, Wind 4 (2024) 251-274", publisher: MDPI, year: 2024, url: "https://doi.org/10.3390/wind4030013", locator: "Tables 2-5 p. 14; Table 7 p. 17 (2021 edition)", value: "D and C1 intercepts as 2011; C1 k 0.10 air and CP, 0.15 free corrosion", kind: peer-reviewed}
       - {title: "Mehmanparast and Lotsberg, Engineering Structures 337 (2025) 120445", publisher: Elsevier, year: 2025, url: "https://doi.org/10.1016/j.engstruct.2025.120445", locator: "section 2.1, Table 1 (2024 edition)", value: "generic D unchanged, t_ref 25 mm, k 0.2; generic and monopile D curves distinguished; grinding changes not addressed", kind: peer-reviewed}
       - {title: "Fjeldstad and Lotsberg, OMAE2023-104845 (abstract)", publisher: ASME OMAE, year: 2023, url: "https://omae.secure-platform.com/a/solicitations/190/sessiongallery/13896/application/104845", locator: "abstract", value: "a 2023 revision proposal for the highest ground-weld curves; adoption in the 2024 edition not shown", kind: peer-reviewed}
     tried: "DNV 2016-04 and 2014-06 PDF paths give stubs; DNV download page 404"

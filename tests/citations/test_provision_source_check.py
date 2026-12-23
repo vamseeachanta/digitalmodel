@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import math
 from collections import Counter
+from decimal import Decimal
 from pathlib import Path
 
 import numpy as np
@@ -58,14 +59,62 @@ def evaluate(expr: str) -> float:
     return value
 
 
-def _decimals(value) -> int:
-    text = repr(float(value))
-    return 0 if "e" in text else max(len(text.split(".")[1]), 1)
+class Printed(float):
+    """A YAML float that keeps the text it was written as (``1.670`` keeps 3 places)."""
+
+    text: str
+
+
+class _Loader(yaml.SafeLoader):
+    pass
+
+
+def _printed_float(loader, node):
+    value = Printed(loader.construct_yaml_float(node))
+    value.text = node.value
+    return value
+
+
+_Loader.add_constructor("tag:yaml.org,2002:float", _printed_float)
+
+
+def load(text: str):
+    """Load YAML with floats that remember their printed decimal places."""
+    return yaml.load(text, Loader=_Loader)  # noqa: S506 - SafeLoader subclass
+
+
+def tolerance(value) -> float:
+    """Half a unit in the last printed place of ``value``.
+
+    Floats loaded by :func:`load` use their YAML text, so ``1.670`` gives 0.0005
+    and ``1.20e15`` gives 5e12. Integers, including NumPy integers, are exact
+    to 0.5. A value that is not finite, or a plain float whose text was lost,
+    is refused.
+    """
+    if isinstance(value, (bool, np.bool_, str)):
+        # YAML 1.1 reads 1.20e15 (no exponent sign) as a string: write 1.20e+15
+        raise TypeError(f"not a number: {value!r}")
+    if isinstance(value, (int, np.integer)):
+        return 0.5
+    if not isinstance(value, Printed):
+        raise TypeError(f"printed text lost for {value!r}; load with load()")
+    if not math.isfinite(value):
+        raise ValueError(f"non-finite check value {value.text!r}")
+    exponent = Decimal(value.text.replace("_", "")).as_tuple().exponent
+    return 0.5 * 10.0 ** exponent
+
+
+def check_matches(c) -> bool:
+    """True when the expression rounds to the printed value at its last place."""
+    value = c["value"]
+    if isinstance(value, float) and not math.isfinite(value):
+        return False
+    return abs(evaluate(c["expr"]) - float(value)) <= tolerance(value) * (1 + 1e-9)
 
 
 @pytest.fixture(scope="module")
 def audit():
-    return yaml.safe_load(AUDIT.read_text(encoding="utf-8"))
+    return load(AUDIT.read_text(encoding="utf-8"))
 
 
 @pytest.fixture(scope="module")
@@ -100,8 +149,7 @@ def test_every_check_recomputes(audit):
     checks = [(r["id"], c) for r in audit["provisions"] for c in r.get("checks", [])]
     assert len(checks) >= 20
     for rid, c in checks:
-        got = evaluate(c["expr"])
-        assert got == pytest.approx(c["value"], abs=0.5 * 10 ** -_decimals(c["value"])), (rid, c)
+        assert check_matches(c), (rid, evaluate(c["expr"]), c)
 
 
 @pytest.mark.parametrize(
@@ -184,3 +232,55 @@ def test_evaluate_refuses_nan_and_names():
     with pytest.raises(NameError):
         evaluate("__import__('os')")
     assert evaluate("min(0.5*12, 10)") == 6.0
+
+
+# -- printed precision of check values (review round 2, point 3) -----------------
+
+
+@pytest.mark.parametrize(
+    ("expr", "printed"),
+    [
+        ("10/(1.318e-5*453592.37)", "1.670"),  # 1.672703: right to 2 places, wrong at the 3rd
+        ("-0.00046", "-0.00050"),  # 0.00004 off at the printed 5th place
+        ("10/(1.32e-5*453592.37)", "1.6701"),  # 1.670169 rounds to 1.6702
+    ],
+)
+def test_check_refuses_wrong_last_printed_digit(expr, printed):
+    c = load(f'checks: [{{expr: "{expr}", value: {printed}}}]')["checks"][0]
+    assert not check_matches(c)
+
+
+@pytest.mark.parametrize(
+    ("expr", "printed"),
+    [
+        ("10/(1.32e-5*453592.37)", "1.670"),
+        ("-0.000504", "-0.00050"),
+        ("1.2e15+3e12", "1.20e+15"),
+        ("6", "6"),
+    ],
+)
+def test_check_accepts_value_within_half_last_printed_digit(expr, printed):
+    c = load(f'checks: [{{expr: "{expr}", value: {printed}}}]')["checks"][0]
+    assert check_matches(c)
+
+
+def test_check_refuses_nan_missing_value_and_numpy_int():
+    assert not check_matches(load('checks: [{expr: "1", value: .nan}]')["checks"][0])
+    with pytest.raises(KeyError):
+        check_matches(load('checks: [{expr: "1"}]')["checks"][0])
+    assert check_matches({"expr": "6", "value": np.int32(6)})
+    assert not check_matches({"expr": "7", "value": np.int32(6)})
+
+
+def test_tolerance_uses_printed_places_and_refuses_lost_text():
+    c = load("v: [1.670, -0.00050, 1.20e+15, 6]")["v"]
+    assert [tolerance(v) for v in c] == pytest.approx([5e-4, 5e-6, 5e12, 0.5])
+    assert tolerance(np.int32(6)) == 0.5
+    with pytest.raises(TypeError):
+        tolerance(1.67)  # plain float: printed places unknown
+    with pytest.raises(TypeError):
+        tolerance(True)
+    with pytest.raises(TypeError):
+        tolerance(load("v: 1.20e15")["v"])  # YAML 1.1 string, not a float
+    with pytest.raises(ValueError):
+        tolerance(load("v: .nan")["v"])
