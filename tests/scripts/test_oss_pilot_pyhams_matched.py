@@ -151,3 +151,63 @@ def test_capytaine_direct_matches_the_series_and_indirect_lags(cases):
     for key in LIMIT_TOLERANCE:
         assert abs(indirect["limit_rel"][key]) > abs(direct["limit_rel"][key]), key
 
+
+
+# --- report text against its own tables (review round 2) ---------------------
+
+REPORT = Path(__file__).resolve().parents[2] / "docs/oss-landscape/pyhams-matched-cases.md"
+
+
+def _table_rows(text: str, first_cell: str) -> list[list[str]]:
+    return [
+        [c.strip() for c in line.strip("|").split("|")]
+        for line in text.splitlines()
+        if line.startswith(f"| {first_cell}")
+    ]
+
+
+def _pct(cell: str) -> float:
+    return float(cell.replace("%", "").strip())
+
+
+def test_report_extrapolation_matches_table_1():
+    """e_1024 + (e_1024 - e_256) / 3 from Table 1; surge at infinity is +0.213 %, not within 0.2 %."""
+    text = REPORT.read_text(encoding="utf-8")
+    rows = [r for r in _table_rows(text, "A") if "omega" in r[0]]
+    assert len(rows) == 4
+    extrapolated = []
+    for row in rows:
+        e256, e1024 = (_pct(v) for v in row[2].split("/"))
+        extrapolated.append(e1024 + (e1024 - e256) / 3)
+    assert extrapolated == pytest.approx([-0.00333, 0.01667, 0.04, 0.21333], abs=1e-4)
+    assert max(extrapolated) > 0.2
+    assert "+0.213 %" in text and "about +0.21 %" in text
+    assert "within 0.2 % after" not in text
+    # observed order for surge at infinity, 256 -> 1024 panels halves the spacing
+    e256, e1024 = (_pct(v) for v in rows[3][2].split("/"))
+    assert math.log2(e256 / e1024) == pytest.approx(1.63, abs=0.005)
+
+
+def test_report_cylinder_indirect_ranges_match_table_3():
+    text = REPORT.read_text(encoding="utf-8")
+    rows = [r for r in _table_rows(text, "") if r[0] in {"0.5", "1.0", "2.0"} and len(r) == 10]
+    assert len(rows) == 3
+    a33 = sorted(abs(_pct(r[4])) for r in rows)
+    b33 = sorted(abs(_pct(r[8])) for r in rows)
+    assert (a33[0], a33[-1]) == (2.16, 2.56)
+    assert (b33[0], b33[-1]) == (5.03, 5.53)
+    assert "2.16 % to 2.56 %" in text and "5.03 % to 5.53 %" in text
+    assert "3 % to 5 % from the cylinder" not in text
+    # pyHAMS against Capytaine-direct, B33 at 2 rad/s
+    assert 100 * ((1 + _pct(rows[2][6]) / 100) / (1 + _pct(rows[2][7]) / 100) - 1) == pytest.approx(-0.399, abs=5e-4)
+
+
+def test_report_haskind_caption_renders_as_one_paragraph():
+    markdown_it = pytest.importorskip("markdown_it")
+    text = REPORT.read_text(encoding="utf-8")
+    html = markdown_it.MarkdownIt("commonmark").render(text)
+    assert "<code>B / B_Haskind - 1</code>" in html
+    caption = html[html.index("Table 2. Floating hemisphere"):]
+    caption = caption[: caption.index("</p>")]
+    assert "<ol" not in caption and "<ul" not in caption
+    assert not any(line.lstrip().startswith("- 1.") for line in text.splitlines())
