@@ -66,7 +66,7 @@ An earlier draft quoted a ratio of about 80. That figure divided rounded SDs (0.
 |---|---|---|
 | Adopt as an optional adapter | **Yes**, SALib 1.5.1 pinned | Reproduces every closed form in Table 2. MIT licence. Morris and Sobol samplers with confidence intervals and total indices, which the in-house code lacks |
 | Learn from it | **Yes** | On case 4 at equal cost, SALib's S_sn SD is 74 times smaller at 16,384 evaluations and 42 times smaller at 20,000 (Table 3). Sampling and formula both differ, so the share due to Sobol' sampling is not established. Total-effect indices and bootstrap confidence intervals should be considered for `fatigue_reliability.sensitivity_analysis` in a separate reviewed change |
-| Replace in-house code | No | SALib stays out of the required dependencies (constraint below), so it cannot back a `src/` routine. The in-house Jansen variant converges to the closed form in this example, but at the default n = 5,000 it is 42 times less accurate in RMSE than SALib at equal cost (Table 3). Any change to its sampling or formula moves published Monte Carlo numbers and should be a separate reviewed change |
+| Replace in-house code | No | SALib stays out of the required dependencies (constraint below), so it cannot back a `src/` routine. The in-house Jansen variant converges to the closed form in this example, but at the default n = 5,000 it is 42 times less accurate in RMSE than SALib at equal cost (Table 3). Any change to its sampling or formula moves published Monte Carlo numbers; a separate reviewed change is recommended |
 | Skip | No | No other variance-based screening exists in `src/` |
 
 Table 4. Recommendation.
