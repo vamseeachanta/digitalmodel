@@ -1,0 +1,276 @@
+"""Matched cases: openpile 1.0.3 against digitalmodel on the same input (#5773).
+
+Each case computes one quantity from one input in both programs. Where they
+differ, the case also checks a published value or a hand calculation.
+
+1. API sand p-y springs (O'Neill and Murchison form; C1, C2, C3 from the
+   closed-form wedge and flow equations of Reese, Cox and Koop 1974, OTC 2080,
+   K0 = 0.4): ``lateral_soil_response`` against openpile ``api_sand``.
+2. API soft clay p-y springs (Matlock 1970): ``soft_clay_py`` and the API RP
+   2GEO table against openpile ``api_clay``, the curve behind its ``API_clay``
+   model.
+3. Laterally loaded piles. Clay: FB-MultiPier vs LPILE Example 2-3 (published
+   figure readings, see ``test_crosscheck_open_source``). Sand: the D = 3 m
+   monopile inputs of Shen et al. (2023), without scour, against the
+   Matlock and Reese (1960) long-pile closed form at small load
+   (Ay = 2.435, By = 1.623, As = 1.623, Bs = 1.750 for z_max >= 5) and against
+   openpile at large load.
+4. PISA (not implemented in digitalmodel): openpile ``cowden_clay`` against a
+   hand evaluation of the published conic function (Byrne et al. 2020,
+   Geotechnique 70(11) 1030-1047, normalisation p/(su D), v G0/(su D)). The
+   calibration constants are those coded in openpile; their agreement with the
+   paper's table is not established in this module (the paper was not
+   reachable from the test machine).
+
+The openpile tests run the GPL library in a separate process and are skipped
+unless ``DIGITALMODEL_GPL_PYTHON`` names an interpreter that has openpile;
+see ``digitalmodel.geotechnical.crosscheck``. The hand calculations run always.
+"""
+
+import json
+import math
+import os
+import sys
+
+import pytest
+
+from digitalmodel.geotechnical import crosscheck
+from digitalmodel.geotechnical.crosscheck import (
+    GplWorkerUnavailable,
+    relative_difference,
+)
+from digitalmodel.geotechnical.lateral_soil_response import SandPoint, sand_resistance_n_per_m
+from digitalmodel.geotechnical.monopile_scour_lateral import (
+    SHEN_D3,
+    reese_sand_coefficients,
+    solve_head_load,
+)
+
+FT, INCH, KIP = 0.3048, 0.0254, 4.4482216152605
+
+
+@pytest.fixture
+def gpl():
+    """Skip unless the GPL worker interpreter with openpile is available."""
+    if not os.environ.get("DIGITALMODEL_GPL_PYTHON"):
+        pytest.skip("DIGITALMODEL_GPL_PYTHON not set; openpile runs only in a separate process")
+    try:
+        found = crosscheck.run_gpl_worker("probe", {"packages": ["openpile"]})
+    except GplWorkerUnavailable as exc:
+        pytest.skip(f"openpile worker unavailable: {exc}")
+    if found.get("openpile") != "1.0.3":
+        pytest.skip(f"matched cases are pinned to openpile 1.0.3, found {found.get('openpile')}")
+
+
+# --- 1. API sand p-y springs --------------------------------------------------
+
+
+def test_reese_sand_coefficients_hand_calculation_phi_35():
+    # alpha = 17.5 deg, beta = 62.5 deg, Ka = tan^2(27.5 deg) = 0.27099, K0 = 0.4.
+    # tan(beta) = 1.92098, tan(beta - phi) = tan(27.5 deg) = 0.52057.
+    # C2 = 1.92098/0.52057 - 0.27099 = 3.4192
+    # C3 = 0.27099 (1.92098^8 - 1) + 0.4 tan(35 deg) 1.92098^4 = 46.2425 + 3.8166 = 53.794 (rounded)
+    tb, tbp, ka = math.tan(math.radians(62.5)), math.tan(math.radians(27.5)), math.tan(math.radians(27.5)) ** 2
+    assert ka == pytest.approx(0.27099, abs=1e-5)
+    c1, c2, c3 = reese_sand_coefficients(35.0, 0.4)
+    assert c2 == pytest.approx(tb / tbp - ka) == pytest.approx(3.4192, abs=1e-4)
+    assert c3 == pytest.approx(53.794, abs=1e-3)
+    assert c1 == pytest.approx(2.9704, abs=1e-4)
+
+
+def test_api_sand_ultimate_hand_calculation():
+    # phi 35 deg, D 3 m, gamma' 10 kN/m3, z 6 m: sigma'v = 60 kPa.
+    # shallow (2.9704*6 + 3.4192*3)*60 = 1684.8 kN/m; deep 53.794*3*60 = 9682.9 kN/m.
+    # A = max(3 - 0.8*6/3, 0.9) = 1.4, so A pu = 2358.7 kN/m.
+    c1, c2, c3 = reese_sand_coefficients(35.0, 0.4)
+    point = SandPoint(6.0, 3.0, 10_000.0, c1, c2, c3, 33_930_892.0)
+    far = sand_resistance_n_per_m(point, 10.0, cyclic=False) / 1000
+    assert far == pytest.approx(1.4 * 1684.8, rel=2e-4)
+
+
+@pytest.mark.parametrize("friction_angle_deg", [30.0, 35.0, 39.0])
+@pytest.mark.parametrize("depth_m", [1.0, 3.0, 6.0, 12.0, 20.0])
+def test_api_sand_springs_match_openpile(gpl, friction_angle_deg, depth_m):
+    out = crosscheck.api_sand_curve_difference(
+        friction_angle_deg=friction_angle_deg, effective_unit_weight_kn_m3=10.0, depth_m=depth_m,
+        diameter_m=3.0, subgrade_modulus_kn_m3=33_930.892)
+    # openpile returns p in float32: about 1e-7 relative.
+    assert out["max_relative"] < 1e-6
+    assert max(out["openpile_kn_m"]) == pytest.approx(out["a_pu_kn_m"] * math.tanh(4), rel=1e-5)
+
+
+def test_api_sand_cyclic_springs_match_openpile(gpl):
+    out = crosscheck.api_sand_curve_difference(
+        friction_angle_deg=35.0, effective_unit_weight_kn_m3=10.0, depth_m=6.0, diameter_m=3.0,
+        subgrade_modulus_kn_m3=16_000.0, cyclic=True)
+    assert out["max_relative"] < 1e-6
+
+
+# --- 2. API soft clay p-y springs -----------------------------------------------
+
+
+@pytest.mark.parametrize("depth_m", [0.5, 2.0, 5.0, 12.0, 30.0])
+@pytest.mark.parametrize("case", [
+    dict(su_kpa=400 * 0.04788026, effective_unit_weight_kn_m3=110 * 0.157087464, diameter_m=0.5821,
+         eps50=0.02),  # Example 2-3 soil
+    dict(su_kpa=60.0, effective_unit_weight_kn_m3=8.0, diameter_m=8.0, eps50=0.01),  # monopile
+])
+def test_api_clay_springs_against_openpile(gpl, case, depth_m):
+    out = crosscheck.api_clay_curve_points(depth_m=depth_m, **case)
+    # Same pu (3c + gamma' z + J c z/D, capped at 9c) at every depth.
+    assert out["pu_openpile_kn_m"] == pytest.approx(out["pu_ours_kn_m"], rel=1e-6)
+    assert out["y_over_y50"] == pytest.approx([0, 0.1, 0.3, 1, 3, 8], abs=1e-5)
+    op, matlock, table = out["openpile_p_over_pu"], out["matlock_p_over_pu"], out["api_table_p_over_pu"]
+    # openpile codes 0.5 (y/y50)**0.33; Matlock (1970) is 0.5 (y/y50)**(1/3).
+    # Hand values: 0.5*0.1**0.33 = 0.23387, 0.5*3**0.33 = 0.71849 against
+    # 0.23208 and 0.72112. Below 8 y50 the difference stays under 0.7 % of pu.
+    assert op[1] == pytest.approx(0.5 * 0.1**0.33, abs=1e-5)
+    assert op[4] == pytest.approx(0.5 * 3**0.33, abs=1e-5)
+    assert matlock[1] == pytest.approx(0.5 * 0.1 ** (1 / 3), abs=1e-5)
+    assert max(abs(a - b) for a, b in zip(op, matlock)) < 0.007
+    # Both round to the API RP 2GEO table (0.23, 0.33, 0.50, 0.72, 1.00).
+    assert max(abs(a - b) for a, b in zip(op, table)) < 0.0062
+
+
+# --- 3. Laterally loaded piles --------------------------------------------------
+
+
+def matlock_reese_long_pile(ei_kn_m2, nh_kn_m3, shear_kn, moment_kn_m):
+    """Ground-line deflection and rotation magnitude, z_max >= 5 (Matlock and Reese 1960)."""
+    t = (ei_kn_m2 / nh_kn_m3) ** 0.2
+    y0 = 2.435 * shear_kn * t**3 / ei_kn_m2 + 1.623 * moment_kn_m * t**2 / ei_kn_m2
+    rotation = 1.623 * shear_kn * t**2 / ei_kn_m2 + 1.750 * moment_kn_m * t / ei_kn_m2
+    return t, y0, rotation
+
+
+def test_sand_pile_small_load_matches_matlock_reese_closed_form():
+    # Initial API sand slope k z: Winkler modulus n_h z with n_h = k.
+    # 10 kN at the head, 3 m above the mudline: V = 10 kN, M = 30 kN m.
+    case, load = SHEN_D3, 10.0
+    e = case.head_above_mudline_m
+    t, y0, rotation = matlock_reese_long_pile(case.ei_kn_m2, case.subgrade_modulus_kn_m3, load, load * e)
+    assert case.embedded_length_m / t == pytest.approx(5.01, abs=0.01)  # long pile, z_max >= 5
+    head = y0 + rotation * e + load * e**3 / (3 * case.ei_kn_m2)
+    ours = solve_head_load(case, load)
+    # Hand values: T = 4.789 m, y0 = 4.435e-5 m, y_head = 6.729e-5 m.
+    assert y0 == pytest.approx(4.435e-5, rel=1e-3)
+    assert ours.soil_top_displacement_m == pytest.approx(y0, rel=0.005)
+    assert ours.head_displacement_m == pytest.approx(head, rel=0.005)
+
+
+def test_sand_pile_small_load_openpile_against_closed_form(gpl):
+    case, load = SHEN_D3, 10.0
+    _, y0, _ = matlock_reese_long_pile(case.ei_kn_m2, case.subgrade_modulus_kn_m3, load,
+                                       load * case.head_above_mudline_m)
+    eb = crosscheck.openpile_sand_head(case, load, wall_m=0.04)
+    timo = crosscheck.openpile_sand_head(case, load, wall_m=0.04, element_type="Timoshenko")
+    # openpile samples tanh at 20 equal steps to 4 A pu/(k z); its first chord
+    # is tanh(4/19)/(4/19) = 0.9855 of k z, so it is about 1.3 % softer than
+    # the closed form. Timoshenko elements (its default) add about 1.6 %.
+    assert relative_difference(eb.mudline_deflection_m, y0) == pytest.approx(0.013, abs=0.004)
+    assert relative_difference(timo.mudline_deflection_m, eb.mudline_deflection_m) == pytest.approx(0.016, abs=0.006)
+
+
+@pytest.mark.parametrize("load_kn", [1000.0, 5000.0, 10000.0])
+def test_sand_pile_matches_openpile(gpl, load_kn):
+    ours = solve_head_load(SHEN_D3, load_kn)
+    ref = crosscheck.openpile_sand_head(SHEN_D3, load_kn, wall_m=0.04, coarseness=0.25)
+    assert relative_difference(ours.head_displacement_m, ref.head_deflection_m) == pytest.approx(0, abs=0.015)
+    assert relative_difference(ours.max_moment_kn_m, ref.max_moment_kn_m) == pytest.approx(0, abs=0.005)
+
+
+def test_example_2_3_openpile_against_published_figure(gpl):
+    # Inputs as in test_crosscheck_open_source.example_2_3 (same assumptions on EI).
+    psf, pcf, ksi = 0.04788026, 0.157087464, 6894.757
+    case = crosscheck.LateralCase(
+        diameter_m=2 * (18 + 18) / math.pi * INCH, embedded_length_m=56.7 * FT, load_height_m=10 * FT,
+        lateral_load_kn=10 * KIP, ei_kn_m2=4415 * ksi * 8748 * INCH**4, su_kpa=400 * psf,
+        effective_unit_weight_kn_m3=110 * pcf, eps50=0.02, j=0.5)
+    ref = crosscheck.openpile_lateral_head(case, element_type="EulerBernoulli")
+    ours = crosscheck.ours_lateral_head(case)
+    # FB-MultiPier vs LPILE Example 2-3, Figure 2.3 readings: 2.0 to 2.1 in,
+    # about 137 kip-ft about 17 to 18 ft below the head.
+    assert 1.85 <= ref.head_deflection_m / INCH <= 2.25
+    assert ref.max_moment_kn_m / KIP / FT == pytest.approx(137, rel=0.05)
+    # openpile 2.026 in, 136.4 kip-ft; digitalmodel (Matlock) 1.987 in, 138.0 kip-ft.
+    assert relative_difference(ours.head_deflection_m, ref.head_deflection_m) == pytest.approx(0, abs=0.03)
+    assert relative_difference(ours.max_moment_kn_m, ref.max_moment_kn_m) == pytest.approx(0, abs=0.02)
+
+
+def test_openpile_sand_head_rejects_scour_and_thick_wall():
+    from dataclasses import replace
+
+    with pytest.raises(ValueError):
+        crosscheck.openpile_sand_head(replace(SHEN_D3, scour_depth_m=4.5), 100.0, wall_m=0.04)
+    with pytest.raises(ValueError):
+        crosscheck.openpile_sand_head(SHEN_D3, 100.0, wall_m=1.6)
+    with pytest.raises(ValueError):
+        crosscheck.openpile_sand_head(SHEN_D3, 100.0, wall_m=0.04, element_type="Shear")
+
+
+def test_openpile_sand_head_request(tmp_path, monkeypatch):
+    log = tmp_path / "request.json"
+    script = tmp_path / "fake_worker.py"
+    reply = {"ok": True, "result": {"elevation_m": [3.0, 0.0, -24.0], "deflection_m": [0.02, 0.01, 0.0],
+                                    "moment_elevation_m": [3.0, 0.0, -24.0], "moment_kn_m": [0, 300.0, 0]}}
+    script.write_text("import json, sys\n"
+                      f"open({str(log)!r}, 'w').write(sys.stdin.read())\n"
+                      f"sys.stdout.write({json.dumps(json.dumps(reply))})\n")
+    monkeypatch.setenv("DIGITALMODEL_GPL_PYTHON", f'"{sys.executable}"')
+    monkeypatch.setenv("DIGITALMODEL_GPL_WORKER", str(script))
+    result = crosscheck.openpile_sand_head(SHEN_D3, 100.0, wall_m=0.04)
+    args = json.loads(log.read_text())["args"]
+    assert args["total_unit_weight_kn_m3"] == pytest.approx(20.4)
+    assert (args["phi_deg"], args["element_type"], args["top_m"], args["bottom_m"]) == (
+        39.0, "EulerBernoulli", 3.0, -24.0)
+    assert (result.head_deflection_m, result.max_moment_kn_m, result.max_moment_depth_below_head_m) == (
+        0.02, 300.0, 3.0)
+
+
+# --- 4. PISA (Cowden clay) -------------------------------------------------------
+
+
+def conic(x, x_u, n, k, y_u):
+    """Published PISA conic, solved for y/y_u (Byrne et al. 2020):
+    -n (y/y_u - x/x_u)^2 + (1 - n)(y/y_u - x k/y_u)(y/y_u - 1) = 0, y = y_u beyond x_u.
+    """
+    if x >= x_u:
+        return y_u
+    a = 1 - 2 * n
+    b = 2 * n * x / x_u - (1 - n) * (1 + x * k / y_u)
+    c = (1 - n) * x * k / y_u - n * (x / x_u) ** 2
+    return y_u * 2 * c / (-b + math.sqrt(b * b - 4 * a * c))
+
+
+def cowden_py_parameters(depth_m, diameter_m):
+    """Cowden clay p-y constants as coded in openpile 1.0.3 (paper table not checked here)."""
+    r = depth_m / diameter_m
+    return 241.4, 0.9390 - 0.03345 * r, 10.6 - 1.650 * r, 10.7 - 7.101 * math.exp(-0.3085 * r)
+
+
+def test_conic_limits_by_hand():
+    # n = 0 is the bilinear form min(k x, y_u); x = x_u gives y_u for any n.
+    assert conic(0.5, 10.0, 0.0, 2.0, 4.0) == pytest.approx(1.0)
+    assert conic(5.0, 10.0, 0.0, 2.0, 4.0) == pytest.approx(4.0)
+    assert conic(10.0 - 1e-9, 10.0, 0.7, 2.0, 4.0) == pytest.approx(4.0, rel=1e-6)
+    # Hand value, Cowden X/D = 0.5, x = 0.1 x_u = 24.14: k 9.775, n 0.92228,
+    # y_u 4.6140; a -0.84455, b -3.8681, c 3.9657, y/y_u 0.86272, p/(su D) 3.9806.
+    x_u, n, k, y_u = cowden_py_parameters(4.0, 8.0)
+    assert (k, n, y_u) == pytest.approx((9.775, 0.922275, 4.6140), rel=1e-4)
+    assert conic(24.14, x_u, n, k, y_u) == pytest.approx(3.9806, rel=2e-4)
+
+
+@pytest.mark.parametrize("depth_m", [1.0, 4.0, 8.0, 16.0, 30.0])
+def test_openpile_cowden_clay_matches_published_conic(gpl, depth_m):
+    su, g0, d = 100.0, 50_000.0, 8.0
+    y, p = crosscheck.openpile_pisa_curve("cowden_clay", X=depth_m, Su=su, G0=g0, D=d)
+    x_u, n, k, y_u = cowden_py_parameters(depth_m, d)
+    for yi, pi in zip(y, p):
+        x_bar = yi * g0 / (su * d)
+        assert pi / (su * d) == pytest.approx(conic(x_bar, x_u, n, k, y_u), rel=1e-4, abs=1e-6)
+    assert p[-1] / (su * d) == pytest.approx(y_u, rel=1e-6)
+
+
+def test_pisa_curve_rejects_unknown_model():
+    with pytest.raises(ValueError):
+        crosscheck.openpile_pisa_curve("api_clay", X=1.0)

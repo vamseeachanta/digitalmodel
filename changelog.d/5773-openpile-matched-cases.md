@@ -1,0 +1,1 @@
+- Add openpile matched cases (API sand and clay p-y springs, a sand pile against the Matlock-Reese closed form, Example 2-3, PISA Cowden clay conic) run out of process, with a report and recommendation.

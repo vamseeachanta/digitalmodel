@@ -11,7 +11,10 @@ production calculations.
 Libraries (both GPL-3.0, never vendored and never imported into this process):
 
 - openpile 1.0.3, https://github.com/TchilDill/openpile: Matlock (API) soft
-  clay p-y curves and a Winkler beam solver.
+  clay and API sand p-y curves, PISA Cowden clay and Dunkirk sand p-y curves
+  and a Winkler beam solver. Matched cases and their results (#5773):
+  ``tests/geotechnical/test_openpile_matched_cases.py`` and
+  ``docs/oss-landscape/openpile-matched-cases.md``.
 - groundhog 0.15.0, https://github.com/snakesonabrain/groundhog: API RP 2GEO
   unit shaft friction and end bearing (alpha method in clay, beta table with
   limits in sand).
@@ -45,6 +48,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Sequence
 
+from .lateral_soil_response import SandPoint, sand_resistance_n_per_m
+from .monopile_scour_lateral import MonopileScourCase, reese_sand_coefficients
 from .piles import (
     end_bearing_clay,
     end_bearing_sand,
@@ -228,7 +233,8 @@ def py_spring_table(case: LateralCase, *, spacing_m: float,
     return table
 
 
-def openpile_lateral_head(case: LateralCase, *, coarseness: float = 0.5) -> LateralHeadResult:
+def openpile_lateral_head(case: LateralCase, *, coarseness: float = 0.5,
+                          element_type: str = "Timoshenko") -> LateralHeadResult:
     """Solve ``case`` with openpile's Winkler model and its ``API_clay`` p-y model.
 
     The pile is a tube of fixed 50 mm wall whose Young's modulus is set so that
@@ -237,7 +243,13 @@ def openpile_lateral_head(case: LateralCase, *, coarseness: float = 0.5) -> Late
     below its water line. The adapter puts the water line at the mudline and
     passes gamma' + 10, so openpile's effective weight equals the case's. Elevations are rounded to 1 mm because
     openpile matches supports and layer bottoms to mesh nodes by value.
+
+    ``element_type`` is openpile's beam element, ``"Timoshenko"`` (its default)
+    or ``"EulerBernoulli"``. ``solve_lateral_pile`` is an Euler-Bernoulli beam;
+    the Timoshenko shear term depends on the 50 mm adapter wall and Poisson
+    ratio 0.2, which the case does not define (#5773 matched cases).
     """
+    _element_type(element_type)
     d, wall = case.diameter_m, 0.05
     if d <= 2 * wall:
         raise ValueError("diameter_m must exceed twice the 50 mm adapter wall")
@@ -247,7 +259,17 @@ def openpile_lateral_head(case: LateralCase, *, coarseness: float = 0.5) -> Late
         "ei_kn_m2": case.ei_kn_m2, "total_unit_weight_kn_m3": case.effective_unit_weight_kn_m3 + 10.0,
         "su_kpa": case.su_kpa, "eps50": case.eps50, "j": case.j,
         "lateral_load_kn": case.lateral_load_kn, "coarseness": coarseness,
+        "element_type": element_type,
     })
+    return _head_result(out, top)
+
+
+def _element_type(element_type: str) -> None:
+    if element_type not in ("Timoshenko", "EulerBernoulli"):
+        raise ValueError("element_type must be 'Timoshenko' or 'EulerBernoulli'")
+
+
+def _head_result(out: dict[str, Any], top: float) -> LateralHeadResult:
     deflection, elevation = out["deflection_m"], out["elevation_m"]
     if not deflection or not all(math.isfinite(v) for v in deflection):
         raise RuntimeError("openpile did not converge")
@@ -258,6 +280,111 @@ def openpile_lateral_head(case: LateralCase, *, coarseness: float = 0.5) -> Late
         "openpile", float(deflection[0]), float(deflection[mudline]),
         float(abs(moments[peak])), float(top - out["moment_elevation_m"][peak]),
     )
+
+
+# ---------------------------------------------------------------------------
+# Matched cases (#5773): API sand and API clay p-y springs, a sand pile, PISA
+# ---------------------------------------------------------------------------
+
+API_SAND_K0 = 0.4  # openpile 1.0.3 api_sand: fixed b = 0.4 in C1 and C3 (Reese et al. 1974 K0)
+
+
+def api_sand_curve_difference(
+    *, friction_angle_deg: float, effective_unit_weight_kn_m3: float, depth_m: float,
+    diameter_m: float, subgrade_modulus_kn_m3: float, cyclic: bool = False,
+) -> dict[str, Any]:
+    """Compare openpile's API sand p-y curve with ``lateral_soil_response``.
+
+    Same input on both sides: sigma'v = gamma' z, C1/C2/C3 from
+    ``monopile_scour_lateral.reese_sand_coefficients(phi, 0.4)`` on ours (the
+    closed form openpile codes with b = 0.4), and the same initial modulus k
+    (openpile's phi fit is bypassed). The curves are compared at openpile's own
+    displacement points. Returns openpile's points, ours, A*pu (kN/m) and
+    ``max_relative`` = max |p_ours - p_openpile| / (A pu).
+    """
+    gamma = _positive("effective_unit_weight_kn_m3", effective_unit_weight_kn_m3)
+    depth, d = _positive("depth_m", depth_m), _positive("diameter_m", diameter_m)
+    k = _positive("subgrade_modulus_kn_m3", subgrade_modulus_kn_m3)
+    c1, c2, c3 = reese_sand_coefficients(friction_angle_deg, API_SAND_K0)
+    out = run_gpl_worker("api_sand_py", {"sig": gamma * depth, "X": depth, "phi": friction_angle_deg,
+                                         "D": d, "k": k, "kind": "cyclic" if cyclic else "static"})
+    point = SandPoint(depth, d, gamma * 1000, c1, c2, c3, k * 1000)
+    ours = [sand_resistance_n_per_m(point, y, cyclic=cyclic) / 1000 for y in out["y_m"]]
+    a = 0.9 if cyclic else max(3 - 0.8 * depth / d, 0.9)
+    pu = min((c1 * depth + c2 * d) * gamma * depth, c3 * d * gamma * depth)
+    worst = max(abs(o - p) for o, p in zip(ours, out["p_kn_m"])) / (a * pu)
+    return {"y_m": out["y_m"], "openpile_kn_m": out["p_kn_m"], "ours_kn_m": ours,
+            "a_pu_kn_m": a * pu, "max_relative": worst}
+
+
+def api_clay_curve_points(
+    *, su_kpa: float, effective_unit_weight_kn_m3: float, depth_m: float, diameter_m: float,
+    eps50: float, j: float = 0.5,
+) -> dict[str, Any]:
+    """openpile's ``api_clay`` static curve beside ``soft_clay_py`` (Matlock) and the API table.
+
+    ``api_clay`` is the function behind openpile's ``API_clay`` soil model. It
+    samples 0.5 (y/y50)**0.33 at y/y50 = 0, 0.1, 0.3, 1, 3, 8 and holds pu
+    beyond 8 y50. Returns y/y50 and p/pu at those points for openpile, for
+    ``soft_clay_py`` (exponent 1/3) and for ``API_CLAY_STATIC_TABLE``, plus
+    both pu values (kN/m).
+    """
+    gamma = _positive("effective_unit_weight_kn_m3", effective_unit_weight_kn_m3)
+    depth, d = _positive("depth_m", depth_m), _positive("diameter_m", diameter_m)
+    out = run_gpl_worker("api_clay_py", {"sig": gamma * depth, "X": depth, "Su": su_kpa,
+                                         "eps50": eps50, "D": d, "J": j, "output_length": 8})
+    y50 = 2.5 * eps50 * d
+    points = [(y, p) for y, p in zip(out["y_m"], out["p_kn_m"]) if y <= 8 * y50 * (1 + 1e-6)]
+    ours = soft_clay_py(SoftClay(su_kpa, gamma, eps50, j), depth_m=depth, diameter_m=d,
+                        displacements_m=[y for y, _ in points])
+    pu = ours.ultimate_kn_m
+    table = dict(API_CLAY_STATIC_TABLE)
+    ratios = [round(y / y50, 6) for y, _ in points]
+    return {"y_over_y50": ratios, "openpile_p_over_pu": [p / pu for _, p in points],
+            "matlock_p_over_pu": [p / pu for p in ours.curve.resistances],
+            "api_table_p_over_pu": [table.get(round(r, 3)) for r in ratios],
+            "pu_ours_kn_m": pu, "pu_openpile_kn_m": max(out["p_kn_m"])}
+
+
+def openpile_pisa_curve(model: str, **args: float) -> tuple[list[float], list[float]]:
+    """openpile PISA p-y curve: ``model`` is ``"cowden_clay"`` (X, Su, G0, D) or
+    ``"dunkirk_sand"`` (sig, X, Dr, G0, D, L). Returns (y m, p kN/m).
+
+    Not implemented in digitalmodel; this returns openpile's curve for a check
+    against the published conic form (Byrne et al. 2020; Burd et al. 2020).
+    """
+    if model not in ("cowden_clay", "dunkirk_sand"):
+        raise ValueError("model must be 'cowden_clay' or 'dunkirk_sand'")
+    out = run_gpl_worker("pisa_py", {"model": model, **args})
+    return out["y_m"], out["p_kn_m"]
+
+
+def openpile_sand_head(case: MonopileScourCase, lateral_load_kn: float, *, wall_m: float, coarseness: float = 0.5,
+                       element_type: str = "EulerBernoulli") -> LateralHeadResult:
+    """Solve a ``MonopileScourCase`` without scour in openpile.
+
+    openpile ``API_sand`` with the case's phi and subgrade modulus k, a tube of
+    ``wall_m`` whose Young's modulus gives the case EI, water line at the
+    mudline and total weight gamma' + 10 kN/m3 (as ``openpile_lateral_head``),
+    load at the pile head, ``case.head_above_mudline_m`` above the mudline.
+    Compare with ``monopile_scour_lateral.solve_head_load``; both use
+    Euler-Bernoulli beams when ``element_type="EulerBernoulli"``.
+    """
+    _element_type(element_type)
+    if case.scour_depth_m != 0:
+        raise ValueError("openpile_sand_head models no scour; scour_depth_m must be 0")
+    load = _positive("lateral_load_kn", lateral_load_kn)
+    wall = _positive("wall_m", wall_m)
+    if case.diameter_m <= 2 * wall:
+        raise ValueError("diameter_m must exceed twice wall_m")
+    top, bottom = round(case.head_above_mudline_m, 3), -round(case.embedded_length_m, 3)
+    out = run_gpl_worker("openpile_sand_head", {
+        "diameter_m": case.diameter_m, "wall_m": wall, "top_m": top, "bottom_m": bottom,
+        "ei_kn_m2": case.ei_kn_m2, "total_unit_weight_kn_m3": case.effective_unit_weight_kn_m3 + 10.0,
+        "phi_deg": case.friction_angle_deg, "k_kn_m3": case.subgrade_modulus_kn_m3,
+        "lateral_load_kn": load, "coarseness": coarseness, "element_type": element_type,
+    })
+    return _head_result(out, top)
 
 
 def matlock_curve_difference(
@@ -369,5 +496,6 @@ def relative_difference(ours: float, reference: float) -> float:
 __all__: Sequence[str] = (
     "API_CLAY_STATIC_TABLE", "RP2GEO_SAND_CLASSES", "GplWorkerUnavailable", "run_gpl_worker", "LateralCase", "LateralHeadResult", "ours_lateral_head",
     "openpile_lateral_head", "py_spring_table", "matlock_curve_difference", "AxialResult", "axial_clay",
-    "axial_sand", "relative_difference",
+    "axial_sand", "relative_difference", "API_SAND_K0", "api_sand_curve_difference",
+    "api_clay_curve_points", "openpile_pisa_curve", "openpile_sand_head",
 )

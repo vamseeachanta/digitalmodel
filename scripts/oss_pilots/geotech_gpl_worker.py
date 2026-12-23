@@ -21,6 +21,11 @@ Operations:
 - ``matlock_1970``: openpile's static Matlock (1970) curve.
 - ``groundhog_clay``: API alpha per depth and plugged unit end bearing.
 - ``groundhog_sand``: API RP 2GEO unit shaft friction per depth and end bearing.
+- ``api_sand_py``: openpile's API sand p-y curve (``py_curves.api_sand``).
+- ``api_clay_py``: openpile's API clay p-y curve (``py_curves.api_clay``), the
+  function behind its ``API_clay`` model.
+- ``pisa_py``: openpile's PISA p-y curves (``cowden_clay``, ``dunkirk_sand``).
+- ``openpile_sand_head``: Winkler model with ``API_sand`` p-y curves.
 """
 
 from __future__ import annotations
@@ -57,7 +62,8 @@ def openpile_lateral_head(a: dict) -> dict:
     soil = SoilProfile(name="clay", top_elevation=0, water_line=0, layers=[
         Layer(name="clay", top=0, bottom=bottom, weight=a["total_unit_weight_kn_m3"],
               lateral_model=API_clay(Su=a["su_kpa"], eps50=a["eps50"], J=a["j"], kind="static"))])
-    model = Model(name="crosscheck", pile=pile, soil=soil, coarseness=a["coarseness"])
+    model = Model(name="crosscheck", pile=pile, soil=soil, coarseness=a["coarseness"],
+                  element_type=a.get("element_type", "Timoshenko"))
     model.set_support(elevation=bottom, Tz=True)
     model.set_pointload(elevation=top, Py=a["lateral_load_kn"])
     result = model.solve()
@@ -101,8 +107,69 @@ def groundhog_sand(a: dict) -> dict:
     return {"f_s_comp_kpa": unit, "q_b_plugged_kpa": base}
 
 
+def api_sand_py(a: dict) -> dict:
+    from openpile.utils.py_curves import api_sand
+
+    y, p = api_sand(sig=a["sig"], X=a["X"], phi=a["phi"], D=a["D"], kind=a.get("kind", "static"),
+                    below_water_table=True, k=a.get("k", 0.0), output_length=a.get("output_length", 20))
+    return {"y_m": [float(v) for v in y], "p_kn_m": [float(v) for v in p]}
+
+
+def api_clay_py(a: dict) -> dict:
+    from openpile.utils.py_curves import api_clay
+
+    y, p = api_clay(sig=a["sig"], X=a["X"], Su=a["Su"], eps50=a["eps50"], D=a["D"], J=a["J"],
+                    kind=a.get("kind", "static"), output_length=a.get("output_length", 8))
+    return {"y_m": [float(v) for v in y], "p_kn_m": [float(v) for v in p]}
+
+
+def pisa_py(a: dict) -> dict:
+    from openpile.utils import py_curves
+
+    if a["model"] == "cowden_clay":
+        y, p = py_curves.cowden_clay(X=a["X"], Su=a["Su"], G0=a["G0"], D=a["D"],
+                                     output_length=a.get("output_length", 20))
+    elif a["model"] == "dunkirk_sand":
+        y, p = py_curves.dunkirk_sand(sig=a["sig"], X=a["X"], Dr=a["Dr"], G0=a["G0"], D=a["D"],
+                                      L=a["L"], output_length=a.get("output_length", 20))
+    else:
+        raise ValueError(f"unknown PISA model {a['model']!r}")
+    return {"y_m": [float(v) for v in y], "p_kn_m": [float(v) for v in p]}
+
+
+def openpile_sand_head(a: dict) -> dict:
+    from openpile.construct import CircularPileSection, Layer, Model, Pile, SoilProfile
+    from openpile.materials import PileMaterial
+    from openpile.soilmodels import API_sand
+
+    d, wall = a["diameter_m"], a["wall_m"]
+    inertia = math.pi * (d**4 - (d - 2 * wall) ** 4) / 64
+    top, bottom = a["top_m"], a["bottom_m"]
+    material = PileMaterial.custom(unitweight=24.0, young_modulus=a["ei_kn_m2"] / inertia,
+                                   poisson_ratio=0.2, name="crosscheck")
+    pile = Pile(name="crosscheck", material=material,
+                sections=[CircularPileSection(top=top, bottom=bottom, diameter=d, thickness=wall)])
+    soil = SoilProfile(name="sand", top_elevation=0, water_line=0, layers=[
+        Layer(name="sand", top=0, bottom=bottom, weight=a["total_unit_weight_kn_m3"],
+              lateral_model=API_sand(phi=a["phi_deg"], kind="static",
+                                     initial_subgrade_modulus=a["k_kn_m3"]))])
+    model = Model(name="crosscheck", pile=pile, soil=soil, coarseness=a["coarseness"],
+                  element_type=a.get("element_type", "Timoshenko"))
+    model.set_support(elevation=bottom, Tz=True)
+    model.set_pointload(elevation=top, Py=a["lateral_load_kn"])
+    result = model.solve()
+    disp, forces = result.displacements, result.forces
+    return {
+        "elevation_m": [float(v) for v in disp["Elevation [m]"]],
+        "deflection_m": [float(v) for v in disp["Deflection [m]"]],
+        "moment_elevation_m": [float(v) for v in forces["Elevation [m]"]],
+        "moment_kn_m": [float(v) for v in forces["M [kNm]"]],
+    }
+
+
 OPERATIONS = {f.__name__: f for f in (probe, openpile_lateral_head, matlock_1970,
-                                      groundhog_clay, groundhog_sand)}
+                                      groundhog_clay, groundhog_sand, api_sand_py, api_clay_py,
+                                      pisa_py, openpile_sand_head)}
 
 
 def main() -> int:
