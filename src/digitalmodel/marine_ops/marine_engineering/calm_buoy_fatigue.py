@@ -1,7 +1,7 @@
 """
 CALM Buoy Mooring Fatigue Analysis.
 
-Spectral fatigue for CALM buoy mooring systems using time-domain tension
+Time-domain (rainflow) fatigue for CALM buoy mooring systems using tension
 histories exported from OrcaFlex.
 
 Implements:
@@ -96,7 +96,8 @@ class SNcurve:
             stress_range: Tension range in kN (or MPa for structural curves).
 
         Returns:
-            Cycles to failure. Returns math.inf when stress_range == 0.
+            Cycles to failure. Returns math.inf when stress_range <= 0
+            (negative ranges are not rejected); a NaN range returns NaN.
         """
         if stress_range <= 0.0:
             return math.inf

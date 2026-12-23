@@ -32,7 +32,7 @@ some methods use:
     eps_long <= (allowable_fraction * SMYS) / E
 
 All functions are unit-consistent: pass E, SMYS and the resulting stresses in
-the same unit system (e.g. MPa with N in newtons and A in m^2, or psi with N in
+the same unit system (e.g. MPa with N in newtons and A in mm^2, or psi with N in
 lbf and A in in^2). No internal unit conversion is performed.
 
 References

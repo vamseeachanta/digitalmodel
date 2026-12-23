@@ -370,10 +370,14 @@ class ComponentDatabase:
 
         Examples
         --------
-        >>> db = ComponentDatabase()
+        The default public seed has no chain rows, so with
+        ``ComponentDatabase()`` this raises ValueError("Chain database is
+        empty. Please load CSV data."); pass ``data_dir`` pointing at a
+        directory whose chain_properties.csv has rows.
+
+        >>> db = ComponentDatabase(data_dir=chain_dir)
         >>> chain = db.get_chain(76, "R4", "Stud Link")
-        >>> print(chain.mbl)
-        141.8
+        >>> print(chain.mbl)  # kN, from the loaded CSV row
         """
         if self.chain_db.empty:
             raise ValueError("Chain database is empty. Please load CSV data.")
@@ -431,7 +435,7 @@ class ComponentDatabase:
 
         Examples
         --------
-        >>> db = ComponentDatabase()
+        >>> db = ComponentDatabase(data_dir=chain_dir)  # default seed: no chain rows
         >>> chain = db.find_chain_by_mbl(required_mbl=1000, grade="R4")
         >>> print(f"Selected: {chain.diameter}mm, MBL={chain.mbl:.1f} kN")
         """
@@ -481,7 +485,7 @@ class ComponentDatabase:
 
         Examples
         --------
-        >>> db = ComponentDatabase()
+        >>> db = ComponentDatabase(data_dir=chain_dir)  # default seed: empty frame
         >>> r4_chains = db.list_available_chains(grade="R4")
         >>> print(r4_chains[['diameter', 'mbl', 'weight_air']])
         """

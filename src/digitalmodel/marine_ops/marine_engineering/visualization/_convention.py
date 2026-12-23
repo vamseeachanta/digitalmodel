@@ -1,6 +1,6 @@
 """OCIMF convention authority (digitalmodel#616).
 
-Citation-bound source of truth for the OCIMF MEG3/MEG4 Annex A coordinate
+Citation-bound source of truth for the OCIMF MEG3/MEG4 Appendix A coordinate
 and sign conventions. Per the plan r1 M1 enforcement: any test that pins
 arrow direction values derives them from this module, NOT from inline literals
 and NOT from build_coefficient_explorer.py's internal docstring.
@@ -55,7 +55,7 @@ from __future__ import annotations
 
 
 class _OcimfConventionAuthority:
-    """Singleton authority for OCIMF MEG3/MEG4 Annex A direction values.
+    """Singleton authority for OCIMF MEG3/MEG4 Appendix A direction values.
 
     Per TDD #17 (dataclass-count-exactly-1): this class is intentionally a
     plain class with NO @dataclass decorator. The visualization package
