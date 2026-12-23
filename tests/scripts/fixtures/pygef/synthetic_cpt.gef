@@ -1,0 +1,26 @@
+#GEFID= 1, 1, 0
+#FILEOWNER= digitalmodel synthetic example (issue 5774), not a site record
+#FILEDATE= 2026, 12, 22
+#PROJECTID= CPT, 0, -
+#COLUMN= 4
+#COLUMNSEPARATOR= ;
+#RECORDSEPARATOR= !
+#COLUMNINFO= 1, m, penetration length, 1
+#COLUMNINFO= 2, MPa, cone resistance, 2
+#COLUMNINFO= 3, MPa, local friction, 3
+#COLUMNINFO= 4, MPa, pore pressure u2, 6
+#COLUMNVOID= 2, -9999.000000
+#ZID= 31000, 1.50, 0.01
+#XYID= 31000, 100000.00, 400000.00, 0.01, 0.01
+#MEASUREMENTTEXT= 4, synthetic, cone type
+#MEASUREMENTVAR= 1, 1000, mm2, nom. surface area cone tip
+#MEASUREMENTVAR= 3, 0.80, -, net area ratio
+#PROCEDURECODE= GEF-CPT-Report, 1, 1, 0, -
+#REPORTCODE= GEF-CPT-Report, 1, 1, 0, -
+#EOH=
+0.00;0.00;0.000;0.000!
+0.02;0.50;0.005;0.010!
+0.04;1.20;0.012;0.015!
+0.06;2.40;0.020;0.018!
+0.08;-9999.000000;0.025;0.021!
+0.10;3.10;0.030;0.024!
