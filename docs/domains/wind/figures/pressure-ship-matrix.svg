@@ -46,20 +46,20 @@
 <rect x="400.0" y="266.0" width="403.9" height="12.0" fill="#E69F00" stroke="#1b1b1b" stroke-width="0.6"><title>BS 6349-1, DNV block (bound): q10 504.8 Pa x height 0.934 x C 1.200 x A 2900 m2 = 1640.9 kN</title></rect>
 <text x="809.9" y="276.0" class="s">1641</text>
 <line x1="12.0" x2="1140.0" y1="236.0" y2="236.0" stroke="#d9dee5" stroke-width="1.0"/>
-<text x="15.0" y="314.0">UFC 4-159-03</text>
-<rect x="400.0" y="292.0" width="393.4" height="12.0" fill="#0072B2" stroke="#1b1b1b" stroke-width="0.6"><title>UFC 4-159-03, UFC Eq. 4-2: q10 663.4 Pa x height 0.903 x C 0.920 x A 2900 m2 = 1598.0 kN</title></rect>
+<text x="15.0" y="314.0">UFC 2016 C2 ratio, non hurricane</text>
+<rect x="400.0" y="292.0" width="393.4" height="12.0" fill="#0072B2" stroke="#1b1b1b" stroke-width="0.6"><title>UFC 2016 C2 ratio, non hurricane, UFC Eq. 4-2: q10 663.4 Pa x height 0.903 x C 0.920 x A 2900 m2 = 1598.0 kN</title></rect>
 <text x="799.4" y="302.0" class="s">1598</text>
-<rect x="400.0" y="305.0" width="443.0" height="12.0" fill="#009E73" stroke="#1b1b1b" stroke-width="0.6"><title>UFC 4-159-03, API RP 2A overall: q10 663.4 Pa x height 0.935 x C 1.000 x A 2900 m2 = 1799.5 kN</title></rect>
+<rect x="400.0" y="305.0" width="443.0" height="12.0" fill="#009E73" stroke="#1b1b1b" stroke-width="0.6"><title>UFC 2016 C2 ratio, non hurricane, API RP 2A overall: q10 663.4 Pa x height 0.935 x C 1.000 x A 2900 m2 = 1799.5 kN</title></rect>
 <text x="849.0" y="315.0" class="s">1800</text>
-<rect x="400.0" y="318.0" width="531.5" height="12.0" fill="#E69F00" stroke="#1b1b1b" stroke-width="0.6"><title>UFC 4-159-03, DNV block (bound): q10 663.4 Pa x height 0.935 x C 1.200 x A 2900 m2 = 2159.4 kN</title></rect>
+<rect x="400.0" y="318.0" width="531.5" height="12.0" fill="#E69F00" stroke="#1b1b1b" stroke-width="0.6"><title>UFC 2016 C2 ratio, non hurricane, DNV block (bound): q10 663.4 Pa x height 0.935 x C 1.200 x A 2900 m2 = 2159.4 kN</title></rect>
 <text x="937.5" y="328.0" class="s">2159</text>
 <line x1="12.0" x2="1140.0" y1="288.0" y2="288.0" stroke="#d9dee5" stroke-width="1.0"/>
-<text x="15.0" y="366.0">UFC 4-159-03, hurricane</text>
-<rect x="400.0" y="344.0" width="447.5" height="12.0" fill="#0072B2" stroke="#1b1b1b" stroke-width="0.6"><title>UFC 4-159-03, hurricane, UFC Eq. 4-2: q10 754.7 Pa x height 0.903 x C 0.920 x A 2900 m2 = 1817.9 kN</title></rect>
+<text x="15.0" y="366.0">UFC 2016 C2 ratio, hurricane</text>
+<rect x="400.0" y="344.0" width="447.5" height="12.0" fill="#0072B2" stroke="#1b1b1b" stroke-width="0.6"><title>UFC 2016 C2 ratio, hurricane, UFC Eq. 4-2: q10 754.7 Pa x height 0.903 x C 0.920 x A 2900 m2 = 1817.9 kN</title></rect>
 <text x="853.5" y="354.0" class="s">1818</text>
-<rect x="400.0" y="357.0" width="503.1" height="12.0" fill="#009E73" stroke="#1b1b1b" stroke-width="0.6"><title>UFC 4-159-03, hurricane, API RP 2A overall: q10 754.7 Pa x height 0.934 x C 1.000 x A 2900 m2 = 2043.7 kN</title></rect>
+<rect x="400.0" y="357.0" width="503.1" height="12.0" fill="#009E73" stroke="#1b1b1b" stroke-width="0.6"><title>UFC 2016 C2 ratio, hurricane, API RP 2A overall: q10 754.7 Pa x height 0.934 x C 1.000 x A 2900 m2 = 2043.7 kN</title></rect>
 <text x="909.1" y="367.0" class="s">2044</text>
-<rect x="400.0" y="370.0" width="603.7" height="12.0" fill="#E69F00" stroke="#1b1b1b" stroke-width="0.6"><title>UFC 4-159-03, hurricane, DNV block (bound): q10 754.7 Pa x height 0.934 x C 1.200 x A 2900 m2 = 2452.5 kN</title></rect>
+<rect x="400.0" y="370.0" width="603.7" height="12.0" fill="#E69F00" stroke="#1b1b1b" stroke-width="0.6"><title>UFC 2016 C2 ratio, hurricane, DNV block (bound): q10 754.7 Pa x height 0.934 x C 1.200 x A 2900 m2 = 2452.5 kN</title></rect>
 <text x="1009.7" y="380.0" class="s">2452</text>
 <line x1="12.0" x2="1140.0" y1="340.0" y2="340.0" stroke="#d9dee5" stroke-width="1.0"/>
 <text x="15.0" y="418.0">API RP 2SK Method 1</text>

@@ -68,6 +68,9 @@ The [pipelay review and clearance index](registry/pipelay-review-clearance.json)
 
 | Report | Contents |
 |---|---|
+| [Flexible-pipe module analysis](reports/modules/flexible_pipes/index.html) | Synthetic full-wall geometry and mass example from `subsea/flexible_pipes`, independent radius-based check, CPython 3.11 and 3.12 rebuild goldens and `NOT_EVALUATED` structural and API 17J limits |
+| [Planing hull module analysis](reports/modules/planing_hull/index.html) | Synthetic below-chine wedge hydrostatic force against an independent pressure integral, generated force/depth curve, source register and `NOT_EVALUATED` motion and experimental qualification |
+| [Offshore resilience module analysis](reports/modules/offshore_resilience/index.html) | Draft for maintainer review: public-method inventory, synthetic weight, depth-midpoint and checklist examples against independent arithmetic and `NOT_EVALUATED` regulatory, cost, sensor and lifecycle criteria |
 | [Capping-stack scalar module analysis](reports/modules/capping_stack/index.html) | Public API inventory, synthetic pressure boundaries, buoyancy ratio and limits |
 | [Mooring analysis module: grounded catenary and line-strength screen](reports/modules/mooring_analysis/index.html) | Grounded catenary hand derivation, stiffness cross-checks, scalar line-strength screen, CLI catalog fix and `NOT_EVALUATED` standards limits |
 | [Parachute module analysis](reports/modules/parachute/index.html) | Existing methods, synthetic drag and elastic cantilever arithmetic, independent checks and `NOT_EVALUATED` qualification limits |
@@ -88,6 +91,7 @@ The [pipelay review and clearance index](registry/pipelay-review-clearance.json)
 | [Pipe capacity module analysis](reports/modules/pipe_capacity/index.html) | Public `structural/pipe_capacity` pressure-capacity API inventory, API RP 1111 and modified Barlow burst and required walls and the collapse-wall inverse against hand calculations, fix F1 (burst functions refuse an impossible wall), open findings F2 and F3 and `NOT_EVALUATED` code routes |
 | [Parametric hull analysis module analysis](reports/modules/parametric_hull_analysis/index.html) | Public `hydrodynamics/parametric_hull_analysis` API inventory, dispersion, encounter frequency, PIANC depth classes and the shallow-water factor against hand calculations, fix F1 (`wave_number` refuses a non-physical g), open findings F2 to F4 and `NOT_EVALUATED` BEM limits |
 | [Structural analysis buckling and capacity module analysis](reports/modules/structural_analysis_buckling/index.html) | Public `structural/structural_analysis` stress, plate and column buckling and member capacity API inventory, a synthetic S355 case against hand calculations, fixes F1 (unknown EC3 curve refused) and F2 (hogging moment counted), open findings F3 and F4 and `NOT_EVALUATED` clause limits |
+| [FOWT quasi-static module report](reports/modules/fowt_quasi_static/index.html) | `marine_ops/fowt_quasi_static` public API inventory, VolturnUS-S pretension and displacement against the published platform, mass excess shown as a fixed-draft reaction, intact and line-removed equilibrium under rated thrust, catenary and narrow-band hand checks and `NOT_EVALUATED` panel-solution and code-check limits |
 
 [Combined environmental loads](domains/environmental-loads/combined-loads.md) composes the `wave_loads`, `current_loads` and `wind` engines; tests live in `tests/wave_loads/test_combined.py`.
 

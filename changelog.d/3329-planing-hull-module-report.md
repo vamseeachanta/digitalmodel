@@ -1,0 +1,1 @@
+- Planing hull module report under `docs/reports/modules/planing_hull/`: synthetic below-chine wedge hydrostatic force checked against an independent pressure integral, with a builder and rebuild test; motion and experimental qualification stay NOT_EVALUATED (#3329).

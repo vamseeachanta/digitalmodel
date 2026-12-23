@@ -406,7 +406,7 @@ class TestNormalizeIntegration:
             yield
 
     def test_raw_subseaiq_keys_through_pipeline(self):
-        # digitalmodel/ sits alongside worldenergydata/ under workspace-hub/
+        # digitalmodel/ sits alongside worldenergydata/
         if not WORLDENERGYDATA_ROOT.exists():
             pytest.skip("worldenergydata repo not available")
         try:
