@@ -74,6 +74,8 @@ from typing import Iterable, Mapping, Optional, Sequence, Tuple
 
 import pandas as pd
 
+from digitalmodel.common.validate import finite, in_range, non_negative, positive
+
 __all__ = [
     "BrineComposition",
     "CorrelationCoefficients",
@@ -144,15 +146,16 @@ class BrineComposition:
     co2_mole_fraction_gas: Optional[float] = None
 
     def __post_init__(self) -> None:
+        # NaN is refused, not passed through: a NaN SI means "family not
+        # applicable" downstream, so a NaN input would read as no scaling.
         for name in ION_PROPERTIES:
-            if getattr(self, name) < 0:
-                raise ValueError(f"{name} concentration must be >= 0 mg/L")
-        if self.tds is not None and self.tds < 0:
-            raise ValueError("tds must be >= 0 mg/L")
-        if self.co2_mole_fraction_gas is not None and not (
-            0.0 <= self.co2_mole_fraction_gas <= 1.0
-        ):
-            raise ValueError("co2_mole_fraction_gas must be in [0, 1]")
+            non_negative(f"{name} concentration (mg/L)", getattr(self, name))
+        if self.tds is not None:
+            non_negative("tds (mg/L)", self.tds)
+        if self.ph is not None:
+            finite("ph", self.ph)
+        if self.co2_mole_fraction_gas is not None:
+            in_range("co2_mole_fraction_gas", self.co2_mole_fraction_gas, 0.0, 1.0)
 
     def molarity(self, ion: str) -> float:
         """Concentration of ``ion`` in mol/L (from mg/L)."""
@@ -405,8 +408,8 @@ def saturation_indices(
     :data:`SCALE_FAMILIES`.  ``SI > 0`` means supersaturated (scaling
     tendency); families whose ions are absent return ``si = nan``.
     """
-    if p_psia <= 0:
-        raise ValueError("p_psia must be > 0")
+    finite("t_f", t_f)
+    positive("p_psia", p_psia)
     coeffs = dict(DEFAULT_COEFFICIENTS)
     if coefficients:
         coeffs.update(coefficients)
