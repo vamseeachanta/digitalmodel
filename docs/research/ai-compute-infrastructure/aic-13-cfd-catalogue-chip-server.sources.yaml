@@ -1,0 +1,145 @@
+schema_version: 1
+document: docs/research/ai-compute-infrastructure/aic-13-cfd-catalogue-chip-server.md
+issue: 5855
+source_of_entries: AIC-13 work package of the AI compute research programme; public sources only
+checked: '2026-12-22'
+companion_file: aic-13-cfd-catalogue-chip-server.records.yaml
+sources:
+- id: C1
+  citation: Qu, W., Mudawar, I. (2002). Experimental and numerical study of pressure drop and heat transfer in a single-phase
+    micro-channel heat sink. Int. J. Heat and Mass Transfer 45:2549-2565.
+  url: https://engineering.purdue.edu/mudawar/files/articles-all/2002/2002_1.pdf
+  status: read
+- id: C2
+  citation: Qu, W., Mudawar, I. (2003). Flow boiling heat transfer in two-phase micro-channel heat sinks, I. Experimental
+    investigation and assessment of correlation methods. Int. J. Heat and Mass Transfer 46:2755-2771.
+  url: https://engineering.purdue.edu/mudawar/files/articles-all/2003/2003_2.pdf
+  status: read
+- id: C3
+  citation: 'Microsoft Source (2025). AI chips are getting hotter. A microfluidics breakthrough goes straight to the silicon
+    to cool up to three times better.'
+  url: https://news.microsoft.com/source/features/innovation/microfluidics-liquid-cooling-ai-chips/
+  status: read
+- id: C4
+  citation: EPFL POWERlab. Microfluidic cooling of electronics (group page).
+  url: https://www.epfl.ch/labs/powerlab/microfluidic-cooling
+  status: read
+- id: C5
+  citation: van Erp, R., Soleimanzadeh, R., Nela, L., Kampitsis, G., Matioli, E. (2020). Co-designing electronics with
+    microfluidics for more sustainable cooling. Nature 585:211-216. Abstract page only.
+  url: https://www.nature.com/articles/s41586-020-2666-1
+  status: read
+- id: C6
+  citation: Simon, V. S. et al. (2023). Parametric multi-objective optimization of cold plate for single-phase immersion
+    cooling. ASME InterPACK2023, IPACK2023-112010.
+  url: https://par.nsf.gov/servlets/purl/10537459
+  status: read
+- id: C7
+  citation: Open Compute Project (2026). OCP Single-Phase Direct-to-Chip Cold Plate Test Specification V1.0.0 (dated 11
+    Aug 2026, effective 3 Sep 2026).
+  url: https://www.opencompute.org/wp-content/uploads/2026/10/OCP-Cold-Plate-Test-Specification-V1.0.0.pdf
+  status: read
+- id: C8
+  citation: Martinez, V. A., Caceres, C. et al. (2024). Development of a thermal metrology standard for evaluation of cold
+    plate thermal resistance as a performance metric. J. Electronic Packaging 146(4):041118.
+  url: https://par.nsf.gov/servlets/purl/10537555
+  status: read
+- id: C9
+  citation: ASHRAE TC 9.9 (2021). Emergence and Expansion of Liquid Cooling in Mainstream Data Centers. White paper.
+  url: https://www.ashrae.org/File%20Library/Technical%20Resources/Bookstore/Emergence-and-Expansion-of-Liquid-Cooling-in-Mainstream-Data-Centers_WP.pdf
+  status: read
+- id: C10
+  citation: ASHRAE research project 1972, request for proposals (names chip-level liquid supply classes S20 to S50 per
+    search summary; text not retrieved).
+  url: https://www.ashrae.org/file%20library/technical%20resources/research/research%20project%20bidding/1972-rfp.pdf
+  status: located_not_read
+- id: C11
+  citation: Open Compute Project, OAI group (2023). OAI system liquid cooling guidelines, 3 Mar 2023 update.
+  url: https://www.opencompute.org/documents/oai-system-liquid-cooling-guidelines-in-ocp-template-mar-3-2023-update-pdf
+  status: read
+- id: C12
+  citation: NVIDIA Technical Blog. NVIDIA Blackwell Ultra for the era of AI reasoning.
+  url: https://developer.nvidia.com/blog/nvidia-blackwell-ultra-for-the-era-of-ai-reasoning
+  status: read
+- id: C13
+  citation: Lockwood, G. NVIDIA B300 (digital garden note, 1 Jul 2026). Secondary source.
+  url: https://glennklockwood.com/garden/processors/B300
+  status: read
+- id: C14
+  citation: Rajeev, S., Yogi, K. et al. (2026). Server-level demonstration of package-integrated, two-phase jet impingement
+    cooling on artificial intelligent chipsets. J. Electronic Packaging 148(2). NSF PAR record with abstract.
+  url: https://par.nsf.gov/biblio/10704495-server-level-demonstration-package-integrated-two-phase-jet-impingement-cooling-artificial-intelligent-chipsets
+  status: read
+- id: C15
+  citation: Kisitu, D., Ortega, A. Numerical and analytical investigation on the influence of geometry on thermohydraulic
+    performance of single-phase split flow cold plates for data center liquid cooling. Conference paper, about 2023 (year not confirmed).
+  url: https://par.nsf.gov/servlets/purl/10447506
+  status: read
+- id: C16
+  citation: Kary, T., Beene, R. (2022). 3M says it will stop producing forever chemicals. Fortune (Bloomberg), 20 Dec 2022.
+  url: https://fortune.com/2022/12/20/3m-stop-producing-forever-chemicals-carbon-fluorine/
+  status: read
+- id: C17
+  citation: 'Schneider Electric blog (22 May 2026). PFAS phase-out and liquid cooling: what US data center operators must
+    do now.'
+  url: https://blog.se.com/datacenter/2026/05/22/pfas-phase-out-liquid-cooling-us-data-center-operators-must-do/
+  status: read
+- id: C18
+  citation: Mlakar, G., Huang, C.-N., Kharangate, C. (2023). Effects of surface modifications on pool boiling heat transfer
+    with HFE-7100. Int. J. Thermofluids 17:100286.
+  url: https://par.nsf.gov/servlets/purl/10476513
+  status: read
+- id: C19
+  citation: Yovanovich, M. M., Muzychka, Y. S., Culham, J. R. (1999). Spreading resistance of isoflux rectangles and strips
+    on compound flux channels. J. Thermophysics and Heat Transfer 13(4).
+  url: https://uwaterloo.ca/microelectronics-heat-transfer-laboratory/sites/default/files/uploads/documents/spreading_resistance_3-mhtl99-2.pdf
+  status: read
+- id: C20
+  citation: Chalise, D. et al. (2023). Anisotropic thermal conductivity of high bandwidth memory. arXiv 2303.06785v2 (abstract).
+  url: https://arxiv.org/abs/2303.06785v2
+  status: read
+- id: C21
+  citation: Electronics Cooling (2011). New thermal testing standard (JESD51-14, transient dual interface method).
+  url: https://www.electronics-cooling.com/2011/04/new-thermal-testing-standard/
+  status: read
+- id: C22
+  citation: 'OpenFOAM Foundation (2014). OpenFOAM 2.3.0: thermal modelling (thermal baffles and contact resistance layers).'
+  url: https://openfoam.org/release/2-3-0/thermal/
+  status: read
+- id: C23
+  citation: Kong, D. et al. (2019). Single-phase thermal and hydraulic performance of embedded silicon micro-pin fin heat
+    sinks using R245fa. Int. J. Heat and Mass Transfer 141:145-155. Stanford NanoHeat publication page (abstract).
+  url: https://nanoheat.stanford.edu/?p=13516
+  status: read
+- id: C24
+  citation: Vontas, K., Pavarani, M., Miché, N., Marengo, M., Georgoulas, A. (2023). Validation of the Eulerian-Eulerian
+    two-fluid method and the RPI wall partitioning model predictions in OpenFOAM with respect to the flow boiling characteristics
+    within conventional tubes and micro-channels. Energies 16(13):4996.
+  url: https://www.mdpi.com/1996-1073/16/13/4996
+  status: read
+- id: C25
+  citation: Municchi, F., El Mellas, I., Matar, O. K., Magnini, M. (2022). Conjugate heat transfer effects on flow boiling
+    in microchannels. arXiv 2203.09305.
+  url: https://arxiv.org/pdf/2203.09305
+  status: read
+- id: C26
+  citation: 3M (20 Dec 2022). 3M to exit PFAS manufacturing by the end of 2025. Press release; the site refused automated
+    access.
+  url: https://news.3m.com/2022-12-20-3M-to-Exit-PFAS-Manufacturing-by-the-End-of-2025
+  status: located_not_read
+- id: C27
+  citation: Walsh, P. (2018). Microjet impingement cooling of high power-density electronics. MIT thesis, DSpace@MIT 1721.1/118677.
+  url: https://dspace.mit.edu/handle/1721.1/118677
+  status: located_not_read
+- id: R1
+  citation: 'digitalmodel repository. CFD programme: tools, machines, life cycle and first ten runs (18 Dec 2026).'
+  url: docs/domains/cfd/cfd-programme-2026-12.md
+  status: read
+- id: R2
+  citation: digitalmodel repository. CFD programme case matrix, December 2026.
+  url: docs/domains/cfd/cfd-programme-2026-12-cases.yaml
+  status: read
+- id: R3
+  citation: 'digitalmodel repository. HT-05: GPU cold plate, 700 W, grid study not finished (run README).'
+  url: docs/domains/cfd/runs/ht-05-gpu-cold-plate/README.md
+  status: read
