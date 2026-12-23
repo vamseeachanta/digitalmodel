@@ -206,7 +206,7 @@ class TestNorsokM506:
         Partial pressure 5 bar, coefficient 0.8: the caller passes
         f_CO2 = 5 x 0.8 = 4 bar. 40 degC, pH 4.5 (< 4.6, so
         f(pH) = 2.0676 - 0.2309 x 4.5 = 1.02855), S 19 Pa (shear term 1):
-        CR = 8.927 x 4^0.62 x 1.02855 = 8.927 x 2.361986 x 1.02855
+        CR = 8.927 x 4^0.62 x 1.02855 = 8.927 x 2.361985 x 1.02855
         = 21.6874 mm/y. The partial pressure (5 bar) and the coefficient
         (0.8) are not known to the function, so both are reported as None.
         """
@@ -233,15 +233,20 @@ class TestNorsokM506:
         "f_co2", [math.nan, math.inf, np.float64("nan"), -math.inf, 0.0, -1.0]
     )
     def test_nonfinite_or_nonpositive_fugacity_raises(self, f_co2):
-        """NaN passed the old ``<= 0`` guard and returned a NaN rate; inf gave NaN."""
+        """NaN and inf passed the old ``<= 0`` guard.
+
+        NaN gave a NaN rate. At 19 Pa, inf gave +inf, because
+        (19/19)**inf is 1; at 10 Pa the shear term is 0 and inf x 0 is NaN.
+        """
         with pytest.raises(ValueError):
             norsok_m506_co2(40.0, f_co2, ph=4.5, wall_shear_stress_Pa=19.0)
 
     def test_numpy_integer_inputs(self):
         """int32/int64 inputs give the same results as Python floats.
 
-        20 degC is a table temperature (dict lookup by np.int32); 30 degC is
-        interpolated. f_CO2 2 bar (np.int64), pH 5 (np.int32), S 19 Pa.
+        20 degC is a table temperature (the input is converted to float
+        before the table lookup); 30 degC is interpolated. f_CO2 2 bar
+        (np.int64), pH 5 (np.int32), S 19 Pa.
         """
         for t in (20, 30):
             a = norsok_m506_co2(np.int32(t), np.int64(2), ph=np.int32(5),
