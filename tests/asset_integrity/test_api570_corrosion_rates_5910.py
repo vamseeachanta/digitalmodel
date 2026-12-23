@@ -309,6 +309,70 @@ def test_router_without_corrosion_section_needs_a_rate(tmp_path):
         ip.router(cfg)
 
 
+# Review round 4, point 1: the router turned a YAML boolean into 1.0 or 0.0.
+# Slowing case with a 24 yr requirement. initial_mm true became 1 mm:
+# LT = (1-5.30)/12 = -0.358333, ST = (5.40-5.30)/2 = 0.05 governed,
+# life 1.30/0.05 = 26 yr >= 24 and interval 13 yr: a pass with no baseline.
+def _slowing_cfg(tmp_path, initial_mm=6.0):
+    return {
+        "_config_dir_path": str(tmp_path),
+        "inspection_planning": {
+            "thickness": {"current_mm": 5.30, "required_mm": 4},
+            "corrosion": {"previous_mm": 5.40, "years_between": 2,
+                          "initial_mm": initial_mm, "years_since_initial": 12},
+            "design": {"code_max_interval_years": 20,
+                       "required_remaining_life_years": 24},
+        },
+    }
+
+
+def test_router_numeric_baseline_control(tmp_path):
+    # LT = 0.70/12 = 0.058333 governs: life 1.30*12/0.70 = 22.285714 < 24.
+    result = ip.router(_slowing_cfg(tmp_path))["inspection_planning"]["result"]
+    assert result["remaining_life_years"] == pytest.approx(1.30 * 12 / 0.70)
+    assert result["next_inspection_interval_years"] == pytest.approx(1.30 * 6 / 0.70)
+    assert result["screening_status"] == "fail"
+
+
+_ROUTER_FIELDS = [
+    ("thickness", "current_mm"), ("thickness", "required_mm"),
+    ("corrosion", "previous_mm"), ("corrosion", "years_between"),
+    ("corrosion", "initial_mm"), ("corrosion", "years_since_initial"),
+    ("design", "code_max_interval_years"),
+    ("design", "required_remaining_life_years"),
+]
+
+
+@pytest.mark.parametrize("flag", [True, False, np.bool_(True)])
+@pytest.mark.parametrize("section,field", _ROUTER_FIELDS)
+def test_router_rejects_boolean_input(tmp_path, section, field, flag):
+    cfg = _slowing_cfg(tmp_path)
+    cfg["inspection_planning"][section][field] = flag
+    with pytest.raises(TypeError, match=field):
+        ip.router(cfg)
+    assert not any(tmp_path.rglob("*.json"))  # no summary published
+
+
+@pytest.mark.parametrize("flag", [True, False])
+def test_router_rejects_boolean_rate(tmp_path, flag):
+    cfg = {
+        "_config_dir_path": str(tmp_path),
+        "inspection_planning": {
+            "thickness": {"current_mm": 5.30, "required_mm": 4},
+            "corrosion": {"rate_mm_per_year": flag},
+        },
+    }
+    with pytest.raises(TypeError, match="corrosion_rate"):
+        ip.router(cfg)
+    assert not any(tmp_path.rglob("*.json"))
+
+
+def test_router_rejects_nan_baseline(tmp_path):
+    with pytest.raises(ValueError):
+        ip.router(_slowing_cfg(tmp_path, initial_mm=float("nan")))
+    assert not any(tmp_path.rglob("*.json"))
+
+
 def test_nan_current_reading_is_rejected():
     with pytest.raises(ValueError):
         ip.plan_inspection(

@@ -286,40 +286,18 @@ def router(cfg: dict) -> dict:
     corrosion = settings.get("corrosion", {})
     design = settings.get("design", {})
 
+    # Values go to the planner as given: its scalar checks reject a YAML
+    # boolean, which float() here would turn into 1.0 or 0.0.
     plan = plan_inspection(
-        current_mm=float(thickness["current_mm"]),
-        required_mm=float(thickness["required_mm"]),
-        code_max_interval_years=float(design.get("code_max_interval_years", 10.0)),
-        corrosion_rate=(
-            None
-            if corrosion.get("rate_mm_per_year") is None
-            else float(corrosion["rate_mm_per_year"])
-        ),
-        previous_mm=(
-            None
-            if corrosion.get("previous_mm") is None
-            else float(corrosion["previous_mm"])
-        ),
-        years_between=(
-            None
-            if corrosion.get("years_between") is None
-            else float(corrosion["years_between"])
-        ),
-        required_remaining_life_years=(
-            None
-            if design.get("required_remaining_life_years") is None
-            else float(design["required_remaining_life_years"])
-        ),
-        initial_mm=(
-            None
-            if corrosion.get("initial_mm") is None
-            else float(corrosion["initial_mm"])
-        ),
-        years_since_initial=(
-            None
-            if corrosion.get("years_since_initial") is None
-            else float(corrosion["years_since_initial"])
-        ),
+        current_mm=thickness["current_mm"],
+        required_mm=thickness["required_mm"],
+        code_max_interval_years=design.get("code_max_interval_years", 10.0),
+        corrosion_rate=corrosion.get("rate_mm_per_year"),
+        previous_mm=corrosion.get("previous_mm"),
+        years_between=corrosion.get("years_between"),
+        required_remaining_life_years=design.get("required_remaining_life_years"),
+        initial_mm=corrosion.get("initial_mm"),
+        years_since_initial=corrosion.get("years_since_initial"),
     )
 
     payload = {**settings, "result": asdict(plan)}

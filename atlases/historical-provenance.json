@@ -11304,12 +11304,12 @@
       }
     },
     {
-      "manifest": "atlases/inspection_planning/5cc432e99ec9/manifest.yaml",
+      "manifest": "atlases/inspection_planning/7368c551d401/manifest.yaml",
       "workflow_id": "inspection-planning",
-      "recorded_code_version": "cf5c68280",
+      "recorded_code_version": "9a78a3fb0",
       "source_publication": "first-matching-artifact-publication",
       "algorithm": "ast-v2",
-      "content_fingerprint": "5cc432e99ec96cc4d7dce452a1107e8972a9cbcdb808b8718f7713185b00f457",
+      "content_fingerprint": "7368c551d401d354da7acd5e28d65e242929ecd22a1c908b6bfae070ed5b020f",
       "status": "VERIFIED",
       "basis": {
         "spec": {
@@ -11366,13 +11366,13 @@
         "src/digitalmodel/parametric/refresh.py": "2f94a8ec7b530d8954f9e750ee9d2c2c1b24e1d461844a158aaac8866c929657",
         "src/digitalmodel/parametric/generate.py": "21c0a852dfeacfcff4eaa49bc1dc4e0df93841b40e60a103004cf56706a3c6bf",
         "examples/workflows/inspection-planning/input.yml": "9c12961a5c898fdcb4f9356230ee6f71d0ae04c33f9393898db2ea8e38c1e790",
-        "src/digitalmodel/asset_integrity/inspection_planning.py": "b57a7fed6412af963e1660cf9d0f2e591c2cc28213f4e3fb0fc49a6bbfd74279"
+        "src/digitalmodel/asset_integrity/inspection_planning.py": "e734443ed925b8eb3b3d9b53df65fe6e15cce829a1c40ff22043baa2fbb3c4e3"
       },
       "artifacts": {
-        "atlases/inspection_planning/5cc432e99ec9/manifest.yaml": "a3a3dd3a3c1b4110611e768c207fd6ec8b0f1625662e953370deb599c2a62acd",
-        "atlases/inspection_planning/5cc432e99ec9/grid.parquet": "36754cc55990aa6d7bd954f0b5734b28c37a4e235197a93f7ed9bfeab1fe3f18",
-        "atlases/inspection_planning/5cc432e99ec9/surrogate.json": "b24f2f08ca2926762e5bf96b6775c3a679607da1856e71faa3f4777a00552232",
-        "atlases/inspection_planning/5cc432e99ec9/validation.json": "5e04dc98e8a60fe324248d752e0cda282bd1ccdfc3908051dd0865c8f488db8a"
+        "atlases/inspection_planning/7368c551d401/manifest.yaml": "d3363f8039491b25e30f3c6a0f6edc4364b0a1f9083c08a9a4ba9bbc7f164d3b",
+        "atlases/inspection_planning/7368c551d401/grid.parquet": "36754cc55990aa6d7bd954f0b5734b28c37a4e235197a93f7ed9bfeab1fe3f18",
+        "atlases/inspection_planning/7368c551d401/surrogate.json": "bbe256e282d6964a8a92ff946701626d5828dd9ffdf6c7328989fc44483c8c8d",
+        "atlases/inspection_planning/7368c551d401/validation.json": "5e04dc98e8a60fe324248d752e0cda282bd1ccdfc3908051dd0865c8f488db8a"
       }
     }
   ]
