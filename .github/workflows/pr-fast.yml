@@ -206,9 +206,19 @@ jobs:
 
       # Only for tests that read evidence at an earlier commit of main. --unshallow
       # needs the shallow checkout above; on a full one git refuses it.
+      # The CI image clone is blob-less (scripts/ci/ci_image.sh) and the evidence
+      # readers forbid lazy fetches (GIT_NO_LAZY_FETCH=1), so the blobs of that
+      # history are fetched in one batch. After a full checkout none are missing.
       - name: Fetch the history of main
         if: steps.select.outputs.history == 'true'
-        run: git fetch --quiet --no-tags --unshallow origin +refs/heads/main:refs/remotes/origin/main
+        run: |
+          git fetch --quiet --no-tags --unshallow origin +refs/heads/main:refs/remotes/origin/main
+          missing="$RUNNER_TEMP/history-blobs"
+          git rev-list --objects --missing=print HEAD refs/remotes/origin/main | sed -n 's/^?//p' > "$missing"
+          if [ -s "$missing" ]; then
+            git -c fetch.negotiationAlgorithm=noop fetch -q origin --no-tags --no-write-fetch-head \
+              --recurse-submodules=no --filter=blob:none --stdin < "$missing"
+          fi
 
       # Only for the test that formats source locators.
       - name: Set up Node for source locator formatter
