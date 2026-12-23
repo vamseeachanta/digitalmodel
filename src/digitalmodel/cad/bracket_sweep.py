@@ -34,6 +34,7 @@ import os
 import time
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass
+from fractions import Fraction
 from pathlib import Path
 
 import numpy as np
@@ -165,8 +166,8 @@ def mesh_bracket(c: Concept, element_size: float | None = None, fillet_size: flo
                 # gmsh orders the last two mid-edge nodes (3-4), (2-4) in one-based numbering
                 # (gmsh reference manual, "Node ordering", Tetrahedron10 figure; p. 408 of the
                 # 5.0.0 edition). CalculiX C3D10 wants (2-4), (3-4) (CalculiX 2.24 manual,
-                # section 6.2.7, p. 99, and Fig. 63, p. 101; shape functions 9 = xi*ze and
-                # 10 = et*ze in src/shape10tet.f). INPWriter copies connectivity unchanged,
+                # section 6.2.7, p. 99, and Fig. 63, p. 101; shape functions 9 = 4*xi*ze and
+                # 10 = 4*et*ze in src/shape10tet.f). INPWriter copies connectivity unchanged,
                 # so swap here.
                 conn = conn[:, [0, 1, 2, 3, 4, 5, 6, 7, 9, 8]]
             elements[name] = {"connectivity": conn, "dimension": 3}
@@ -310,16 +311,20 @@ def fe_top_fibre_stress(nodes, stresses: dict, c: Concept, x: float, half_band: 
 def closed_form_check(fe_value: float, reference: float, tolerance: float = 0.05) -> dict:
     """Pass/fail record: |FE - reference| <= tolerance * |reference| (both ends inclusive).
 
-    The gate compares differences, not the ratio: 105 / 100 - 1 is 0.050000000000000044 in
-    floating point and would wrongly fail an exact 5 % boundary."""
+    The gate is evaluated exactly on the decimal values the floats print as (their shortest
+    repr), so its decision does not depend on units: 0.95 and 1.05 against 1.00 pass just
+    as 95 and 105 against 100 do. Binary64 forms fail some exact endpoints: |1.05 - 1.0| and
+    105 / 100 - 1 are both 0.050000000000000044, and 3e-06 - 0.05 * 3e-06 is
+    2.8500000000000002e-06, above 2.85e-06. The reported error is still fe / reference - 1."""
     fe_value, reference, tolerance = float(fe_value), float(reference), float(tolerance)
     if not (math.isfinite(fe_value) and math.isfinite(reference)) or reference == 0:
         raise ValueError("finite values and a non-zero reference are required")
     if not (math.isfinite(tolerance) and tolerance >= 0):
         raise ValueError(f"tolerance must be finite and >= 0, got {tolerance!r}")
+    fe_q, ref_q, tol_q = (Fraction(repr(v)) for v in (fe_value, reference, tolerance))
     err = fe_value / reference - 1.0
     return {"fe": fe_value, "reference": reference, "error": err, "tolerance": tolerance,
-            "status": "PASS" if abs(fe_value - reference) <= tolerance * abs(reference) else "FAIL"}
+            "status": "PASS" if abs(fe_q - ref_q) <= tol_q * abs(ref_q) else "FAIL"}
 
 
 def convergence_check(coarse: float, fine: float, tolerance: float = 0.05) -> dict:

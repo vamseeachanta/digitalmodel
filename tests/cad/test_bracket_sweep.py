@@ -207,7 +207,37 @@ def test_five_percent_gate_is_inclusive_at_both_ends():
     assert bs.closed_form_check(105, 100)["error"] == pytest.approx(0.05)
 
 
-@pytest.mark.parametrize("args", [(100, float("nan")), (float("nan"), 100), (100, 100, float("nan")), (100, 100, -0.01)])
+@pytest.mark.parametrize("check", [bs.closed_form_check, bs.convergence_check])
+@pytest.mark.parametrize("scale", [1, 100, 1e4, 1e-3])
+def test_five_percent_gate_does_not_depend_on_units(check, scale):
+    # review round 3: 0.95 and 1.05 against 1.00 failed while 95 and 105 against 100 passed;
+    # |1.05 - 1.0| = 0.050000000000000044 in binary64
+    ref = 100 / scale
+    assert check(95 / scale, ref)["status"] == "PASS"
+    assert check(105 / scale, ref)["status"] == "PASS"
+    assert check(94.999999 / scale, ref)["status"] == "FAIL"
+    assert check(105.000001 / scale, ref)["status"] == "FAIL"
+    assert check(-105 / scale, -ref)["status"] == "PASS"
+
+
+@pytest.mark.parametrize("fe, ref", [(2.85e-06, 3e-06), (0.00010395, 9.9e-05), (0.0001615, 0.00017),
+                                     (0.000315, 0.0003), (3.15e-08, 3e-08), (1.05e-07, 1e-07)])
+def test_five_percent_gate_endpoints_at_small_scales(fe, ref):
+    # exact 5 % endpoints: binary64 |fe - ref| <= tol |ref| fails all six, and the bounds form
+    # ref - tol |ref| <= fe <= ref + tol |ref| fails the first four (e.g. 3e-06 - 0.05 * 3e-06
+    # = 2.8500000000000002e-06 > 2.85e-06); the gate compares the printed decimal values
+    assert bs.closed_form_check(fe, ref)["status"] == "PASS"
+    assert bs.closed_form_check(np.float64(fe), np.float64(ref))["status"] == "PASS"
+
+
+def test_five_percent_gate_zero_tolerance_and_numpy_integers():
+    assert bs.closed_form_check(np.int32(7), np.int64(7), 0)["status"] == "PASS"
+    assert bs.closed_form_check(np.int32(95), np.int32(100), np.float64(0.05))["status"] == "PASS"
+    assert bs.closed_form_check(0.1 + 0.2, 0.3, 0)["status"] == "FAIL"  # 0.30000000000000004
+
+
+@pytest.mark.parametrize("args", [(100, float("nan")), (float("nan"), 100), (100, 100, float("nan")), (100, 100, -0.01),
+                                  (float("inf"), 100), (100, float("-inf")), (100, 100, float("inf"))])
 def test_closed_form_check_refuses_bad_input(args):
     with pytest.raises(ValueError):
         bs.closed_form_check(*args)
