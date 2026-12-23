@@ -1,0 +1,37 @@
+OPTIONS MN  CD     DY           YES
+LDOPT         +Z  1.0250  7.8490   -45.00   45.00 GLOB METN
+GRUP LEG         120.00 3.500 20.00 8.0035.50                         7.8490
+GRUP HOR          60.00 1.750 20.00 8.0035.50                         7.8490
+PGRUP PL1  2.500 20.000.300035.50                                       7.8490
+JOINT  101   14.00   0.00 -45.00                      111111
+JOINT  102   -7.00  12.12 -45.00                      111111
+JOINT  103   -7.00 -12.12 -45.00                      111111
+JOINT  201    6.50   0.00  12.00
+JOINT  202   -3.25   5.63  12.00
+JOINT  203   -3.25  -5.63  12.00
+MEMBER  101 201 LEG
+MEMBER  102 202 LEG
+MEMBER  103 203 LEG
+MEMBER1 201 202 HOR
+MEMBER OFFSETS                     -51.96 30.00  0.00 51.96-30.00  0.00
+MEMBER  202 203 HOR
+MEMBER  203 201 HOR
+MEMBER  101 102 HOR
+MEMBER  102 103 HOR
+MEMBER  103 101 HOR
+PLATE P001  201 202 203    PL1
+LOAD
+LOADCN   1
+LOADLB   1TOPSIDE WEIGHT
+LOAD    201       0.000  0.000-500.00                       GLOB JOIN   TOPS
+LOAD    202       0.000  0.000-500.00                       GLOB JOIN   TOPS
+LOAD    203       0.000  0.000-500.00                       GLOB JOIN   TOPS
+LOADCN   2
+LOADLB   2ANODES ON BASE BRACE
+LOAD Z  101 102   0.000 -0.500        -0.500                GLOB UNIF   ANODE
+LOADCN   3
+LOADLB   3WIND ON TOPSIDE +X
+LOAD    201       40.00  0.000  0.000                       GLOB JOIN   WIND
+LOAD    202       40.00  0.000  0.000                       GLOB JOIN   WIND
+LOAD    203       40.00  0.000  0.000                       GLOB JOIN   WIND
+END

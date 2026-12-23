@@ -1,0 +1,46 @@
+# Structural frame models converted to OrcaFlex text data, with their checks.
+# Loader: digitalmodel.orcaflex.structural_model_registry
+# Test:   tests/orcaflex/test_structural_model_registry.py recomputes every
+#         count, mass and bounding box below from the entry's sacinp.
+# Paths are relative to src/digitalmodel/orcaflex/data/.
+# Units: t, m, kN. Masses use the sacinp densities; weights use g = 9.80665 m/s2.
+schema_version: "1.0"
+models:
+  - id: sacs-tripod-test
+    structure_type: tripod jacket (3 legs, top and base braces, one deck plate)
+    source:
+      url: https://github.com/Asikraam/ocean-engineering-toolkit/blob/3d45623eb8b5f4ebccff9aa7c8a19c506ff7be75/examples/sacinp.tripod_test
+      commit: 3d45623eb8b5f4ebccff9aa7c8a19c506ff7be75
+      licence: MIT
+      copyright: Copyright (c) 2026 Aswal Ikraam Aritonang
+      derivation: >-
+        Joint coordinates, connectivity and tube sizes kept; cards rewritten in
+        SACS fixed columns with GRUP cards from the SECT sizes; one member
+        offset, one plate and three load cases added by digitalmodel.
+    converter:
+      url: https://github.com/Maurina98/SACS2OrcaFlex
+      commit: 2978783be1e4c50c101373e78445f5b17ffc8d6c
+      licence: MIT
+      version: 1.0.0
+      options: defaults (pipe sections, COG buoy at origin, all applied loads, offsets applied)
+    node_count: 6
+    member_count: 9
+    plate_count: 1
+    structural_mass_t: 210.6541
+    member_mass_t: 199.8828
+    plate_mass_t: 10.7713
+    applied_vertical_load_kn: 1512.1233
+    bounding_box_m: [[-7.0, -12.12, -45.0], [14.0, 12.12, 12.0]]
+    files:
+      sacinp: sacs_examples/tripod_test/sacinp.tripod_test
+      upstream_sacinp: sacs_examples/tripod_test/upstream_sacinp.tripod_test
+      orcaflex_yml: sacs_examples/tripod_test/tripod_test.yml
+      frame_analysis: sacs_examples/tripod_test/frame_analysis.json
+      readme: sacs_examples/tripod_test/README.md
+    checks:
+      matched_case: passed   # 18 of 18, sacs_matched_case.check_converted_model
+      frame_analysis: passed # PyNite base reactions equal applied loads, 4 cases
+      orcaflex_statics: not run  # needs a licensed machine
+    known_gaps:
+      - horizontal applied loads (case 3, 120 kN) are not converted
+      - converted lines all connect to one fixed COG buoy; joints are not shared

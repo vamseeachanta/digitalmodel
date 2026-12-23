@@ -350,6 +350,7 @@ digitalmodel = [
     "structural/fatigue_apps/wikis/abs-gui-115-fatigue-offshore-2020.md",
     "technical_safety/data/*.yml",
     "orcaflex/data/*.yml",
+    "orcaflex/data/sacs_examples/*/*",
     "subsea/cross_sections/fixtures/*.yml",
     "installation/pipelay/ils/data/*.json",
     "subsea/riser_study/*.schema.json",

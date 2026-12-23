@@ -1,0 +1,90 @@
+{
+  "solver": "PyNiteFEA 3.3.0",
+  "gravity_m_s2": 9.80665,
+  "mass_t": 210.6541,
+  "cog_m": [
+    -0.0022,
+    -0.004,
+    -16.4083
+  ],
+  "applied_resultant_kn": {
+    "SW": [
+      0.0,
+      0.0,
+      -2065.8107
+    ],
+    "1": [
+      0.0,
+      0.0,
+      -1500.0
+    ],
+    "2": [
+      0.0,
+      0.0,
+      -12.1233
+    ],
+    "3": [
+      120.0,
+      0.0,
+      0.0
+    ]
+  },
+  "cases": {
+    "SW": {
+      "label": "self-weight (members and plates)",
+      "base_reaction_kn": [
+        0.0,
+        0.0,
+        2065.8107
+      ],
+      "base_moment_about_origin_knm": [
+        -8.327,
+        4.645,
+        -0.0
+      ],
+      "max_horizontal_displacement_free_joint_m": 0.000334
+    },
+    "1": {
+      "label": "TOPSIDE WEIGHT",
+      "base_reaction_kn": [
+        0.0,
+        0.0,
+        1500.0
+      ],
+      "base_moment_about_origin_knm": [
+        0.0,
+        0.0,
+        -0.0
+      ],
+      "max_horizontal_displacement_free_joint_m": 3.9e-05
+    },
+    "2": {
+      "label": "ANODES ON BASE BRACE",
+      "base_reaction_kn": [
+        0.0,
+        0.0,
+        12.1233
+      ],
+      "base_moment_about_origin_knm": [
+        73.467,
+        -42.431,
+        0.0
+      ],
+      "max_horizontal_displacement_free_joint_m": 0.0
+    },
+    "3": {
+      "label": "WIND ON TOPSIDE +X",
+      "base_reaction_kn": [
+        -120.0,
+        -0.0,
+        0.0
+      ],
+      "base_moment_about_origin_knm": [
+        0.0,
+        -1440.0,
+        -0.0
+      ],
+      "max_horizontal_displacement_free_joint_m": 0.140434
+    }
+  }
+}
