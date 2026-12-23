@@ -47,31 +47,46 @@ dm = DataManagement()
 viz_templates = VisualizationTemplates()
 
 
+def _is_integer_sample(v):
+    # Python bool is an Integral; NumPy bool is not, so name it here.
+    return isinstance(v, (numbers.Integral, np.bool_))
+
+
 def _cycle_samples(time_series):
     """Return the samples rainflow should count, or raise ValueError.
 
-    Integer samples become Python ints so that ranges stay exact: a float cast
-    rounds 2**53 + 1 to 2**53, and NumPy integer arithmetic wraps on overflow.
+    Integer and boolean samples become Python ints so that ranges stay exact:
+    a float cast rounds 2**53 + 1 to 2**53, and NumPy integer arithmetic wraps
+    on overflow. A list or iterator of ints is checked element by element
+    before NumPy sees it, because np.asarray infers float64 for ints that span
+    the int64 boundary. Floats narrower than float64 are widened to float64,
+    because rainflow multiplies successive differences and sums neighbours,
+    which underflow or overflow in float16 and lose digits in float32.
     Complex samples are refused before any cast, because a cast to float
     discards the imaginary part and with it any NaN or infinity held there.
     """
     if not hasattr(time_series, "__len__"):
         time_series = list(time_series)
+    if isinstance(time_series, (list, tuple)) and all(
+        _is_integer_sample(v) for v in time_series
+    ):
+        return [int(v) for v in time_series]
     raw = np.asarray(time_series)
     if raw.ndim != 1:
         raise ValueError(
             f"time_series must be a 1-D sequence (got {raw.ndim} dimensions)"
         )
     kind = raw.dtype.kind
-    if kind in "iu":
-        return raw.tolist()
+    if kind in "iub":
+        return [int(v) for v in raw.tolist()]
     if kind == "c":
         raise ValueError("time_series must hold real numbers, not complex values")
     if kind == "f":
         finite = np.isfinite(raw)
-        samples = raw
+        samples = raw.astype(np.promote_types(raw.dtype, np.float64), copy=False)
     else:
         finite = np.empty(raw.shape, dtype=bool)
+        samples = []
         for i, v in enumerate(raw):
             if isinstance(v, (complex, np.complexfloating)):
                 raise ValueError(
@@ -81,15 +96,18 @@ def _cycle_samples(time_series):
                 raise ValueError(
                     f"time_series must hold real numbers (got {v!r} at index {i})"
                 )
-            if isinstance(v, numbers.Integral):
+            if _is_integer_sample(v):
                 finite[i] = True
+                samples.append(int(v))
                 continue
+            if isinstance(v, np.floating) and v.dtype.itemsize < 8:
+                v = float(v)
+            samples.append(v)
             try:
                 finite[i] = math.isfinite(float(v))
             except (TypeError, ValueError):
                 # None or pd.NA: a missing sample.
                 finite[i] = False
-        samples = [int(v) if isinstance(v, numbers.Integral) else v for v in raw]
     if not finite.all():
         bad = np.flatnonzero(~finite)
         raise ValueError(

@@ -170,3 +170,95 @@ def test_string_samples_raise(tsc):
 def test_two_dimensional_input_raises(tsc):
     with pytest.raises(ValueError, match="1-D"):
         tsc.count_cycles(np.zeros((2, 3)))
+
+
+# --- Round 2 of the second reader's review ---------------------------------
+
+INT64_MAX = 2**63 - 1  # 9223372036854775807; INT64_MAX + 1 needs uint64 or float
+
+
+@pytest.mark.parametrize(
+    "make",
+    [list, tuple, iter, lambda xs: (x for x in xs)],
+    ids=["list", "tuple", "iterator", "generator"],
+)
+def test_integer_list_across_int64_boundary_is_counted_exactly(tsc, make):
+    # np.asarray([INT64_MAX, INT64_MAX + 1, INT64_MAX]) infers float64 and
+    # rounds all three to 2**63, leaving one half cycle of range 0 from 0 to 2.
+    # Exact: |(2**63) - (2**63 - 1)| = 1 twice, two half cycles of range 1.
+    # Means are (2**64 - 1) / 2 = 2**63 - 0.5, which rainflow returns as float.
+    df, _ = tsc.count_cycles(make([INT64_MAX, INT64_MAX + 1, INT64_MAX]))
+    assert df["range"].tolist() == [1, 1]
+    assert df["count"].tolist() == [0.5, 0.5]
+    assert df["i_start"].tolist() == [0, 1]
+    assert df["i_end"].tolist() == [1, 2]
+
+
+def test_numpy_integer_scalars_in_a_list_are_counted_exactly(tsc):
+    # A list of np.int64 / np.uint64 scalars that together span the int64
+    # boundary also infers float64 in np.asarray.
+    history = [np.int64(INT64_MAX), np.uint64(INT64_MAX + 1), np.int64(INT64_MAX)]
+    df, _ = tsc.count_cycles(history)
+    assert df["range"].tolist() == [1, 1]
+
+
+def test_float16_small_peak_keeps_both_reversals(tsc):
+    # Differences are +2**-13 and -2**-13. Their product -2**-26 is below the
+    # smallest float16 subnormal (2**-24) and rounds to -0.0 in float16, so the
+    # peak was lost. In float64 it is exact: two half cycles of 2**-13
+    # (0.0001220703125), mean 2**-14 (0.00006103515625).
+    df, _ = tsc.count_cycles(np.array([0, 2**-13, 0], dtype=np.float16))
+    assert df["range"].tolist() == [2**-13, 2**-13]
+    assert df["mean"].tolist() == [2**-14, 2**-14]
+    assert df["count"].tolist() == [0.5, 0.5]
+    assert df["i_start"].tolist() == [0, 1]
+    assert df["i_end"].tolist() == [1, 2]
+
+
+def test_float16_mean_does_not_overflow(tsc):
+    # 32768 + 32800 = 65568 > 65504 (float16 maximum), so the float16 sum is
+    # inf. Mean (32768 + 32800) / 2 = 32784; range 32800 - 32768 = 32.
+    df, _ = tsc.count_cycles(np.array([32768, 32800, 32768], dtype=np.float16))
+    assert df["range"].tolist() == [32.0, 32.0]
+    assert df["mean"].tolist() == [32784.0, 32784.0]
+    assert df["count"].tolist() == [0.5, 0.5]
+
+
+def test_float32_range_is_computed_in_float64(tsc):
+    # 2**24 - (-1) = 16777217 is not a float32 (spacing 2 above 2**24), so
+    # float32 arithmetic gave 16777216. Mean (2**24 - 1) / 2 = 8388607.5.
+    df, _ = tsc.count_cycles(np.array([2**24, -1, 2**24], dtype=np.float32))
+    assert df["range"].tolist() == [16777217.0, 16777217.0]
+    assert df["mean"].tolist() == [8388607.5, 8388607.5]
+    assert df["count"].tolist() == [0.5, 0.5]
+
+
+def test_narrow_float_scalars_in_object_array_are_widened(tsc):
+    history = np.array(
+        [np.float16(32768), np.float16(32800), np.float16(32768)], dtype=object
+    )
+    df, _ = tsc.count_cycles(history)
+    assert df["mean"].tolist() == [32784.0, 32784.0]
+
+
+@pytest.mark.parametrize(
+    "history",
+    [[True, False, True], np.array([True, False, True]), pd.Series([True, False, True])],
+    ids=["list", "array", "series"],
+)
+def test_boolean_samples_count_as_one_and_zero(tsc, history):
+    # As before #6086 (float cast): True is 1, False is 0. Two half cycles of
+    # range |0 - 1| = 1, mean 0.5. NumPy boolean subtraction raised TypeError.
+    df, _ = tsc.count_cycles(history)
+    assert df["range"].tolist() == [1, 1]
+    assert df["mean"].tolist() == [0.5, 0.5]
+
+
+def test_nested_list_raises(tsc):
+    with pytest.raises(ValueError, match="1-D"):
+        tsc.count_cycles([[0, 5, -3], [2, 1, 0]])
+
+
+def test_float_list_nan_still_raises_at_its_position(tsc):
+    with pytest.raises(ValueError, match=r"first at index 1"):
+        tsc.count_cycles([0, float("nan"), 2**70])
