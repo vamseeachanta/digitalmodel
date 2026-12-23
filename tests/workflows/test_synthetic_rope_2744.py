@@ -121,6 +121,42 @@ def test_example_lines_match_hand_values(tmp_path):
     assert summary["screening_status"] == "fail"
 
 
+def _review_r5_line(tmp_path, design_life):
+    """Example input, polyester-01 only with the supplied models, DFF 60 and minimum
+    1,500 kN; MBL 10,000 kN, mean 3,000 kN, one 3,000 kN bin at 47,500 cycles."""
+    data = yaml.safe_load(EXAMPLE.read_text())
+    settings = data[MODULE]
+    settings["output_dir"] = str(tmp_path / "results")
+    line = settings["lines"][0]
+    line.update(MBL_kN=10000.0, mean_tension_kN=3000.0,
+                tension_range_bins=[{"tension_range_kN": 3000.0, "n_cycles": 47500}])
+    settings["lines"] = [line]
+    settings["design_life_years"] = design_life
+    return router(data)[MODULE]
+
+
+def test_rope_fatigue_margin_is_dimensionless(tmp_path):
+    """Review round 5, item 1. D = 47,500 x 0.3^13.46 / 0.259 = 0.0168052870131;
+    margin 1 / (60 D) = 0.991751385, a fail. Life 25 / D = 1,487.627 yr < 1,500 yr;
+    creep margin 100 / 75, compression 0.15 / 0.05 = 3."""
+    summary = _review_r5_line(tmp_path, 25.0)
+    line = summary["lines"][0]
+    assert line["total_damage"] == pytest.approx(0.0168052870131, rel=1e-10)
+    assert line["fatigue_margin"] == pytest.approx(0.991751385, rel=1e-9)
+    assert line["fatigue_life_years"] == pytest.approx(1487.627077, rel=1e-9)
+    assert line["creep_margin"] == pytest.approx(100.0 / 75.0, rel=1e-12)
+    assert line["compression_margin"] == pytest.approx(3.0, rel=1e-12)
+    assert line["passes"] is False
+    assert summary["screening_status"] == "fail"
+
+
+@pytest.mark.parametrize("life", [5e-324, 1e-310, 1e308], ids=["smallest", "subnormal", "huge"])
+def test_rope_unreportable_life_is_refused(tmp_path, life):
+    """At 5e-324 yr both lives rounded to 2.96e-322 yr and the line passed at margin 1.0."""
+    with pytest.raises(ValueError, match="outside the normal float range"):
+        _review_r5_line(tmp_path, life)
+
+
 # -- item 3: tension consistency --------------------------------------------
 
 

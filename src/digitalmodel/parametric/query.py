@@ -316,27 +316,45 @@ def _handle_fatigue_bins(atlas: Atlas, point: dict[str, Any]) -> dict[str, Any]:
 
     # local error of the worst bin (#828)
     e = max(atlas.local_error(query) for query in queries)
-    return _life_result(atlas, total_damage, design_life, dff, e,
+    # Bin history: D is the damage over the design life, so life = L / D and the
+    # margin 1 / (DFF x D), in which the design life cancels (review round 4, item 1).
+    if total_damage <= 0:
+        life = margin = math.inf
+    else:
+        life = _quotient(design_life, total_damage)
+        margin = _quotient(1.0, dff * total_damage)
+    return _life_result(atlas, life, design_life * dff, margin, design_life, dff, e,
                         {"total_damage": total_damage})
 
 
-def _life_result(atlas: Atlas, damage: float, design_life: float, dff: float, e: float,
+def _quotient(numerator: float, denominator: float) -> float | None:
+    """``numerator / denominator`` when the denominator and the quotient are normal
+    finite floats; None when the division would lose precision or fail."""
+    if not _normal(denominator):
+        return None
+    quotient = numerator / denominator
+    return quotient if _normal(quotient) else None
+
+
+def _normal(number: float) -> bool:
+    return sys.float_info.min <= number < math.inf
+
+
+def _life_result(atlas: Atlas, life: float | None, required: float, margin: float | None,
+                 design_life: float, dff: float, e: float,
                  extra: dict[str, Any]) -> dict[str, Any]:
     """Fatigue-life verdict shared by the bin and annual-damage handlers.
 
-    ``damage`` is the Miner sum over the design life. The verdict uses the
-    dimensionless margin 1 / (DFF x damage), in which the design life cancels
-    (review round 5, item 1): dividing two rounded lifetimes gave a pass at
-    5e-324 yr and a fail at 1e308 yr for one cycle history. A life, required
-    life or margin that is not a normal finite float cannot be stated reliably,
-    so the query escalates without a status.
+    Each handler computes its own life and margin from its own damage measure,
+    checking every denominator before it divides (review round 5, item 2): an
+    annual rate multiplied by the design life lost precision at tiny lives. The
+    verdict uses the margin. ``math.inf`` marks zero damage; None, or a life,
+    required life or margin that is not a normal finite float, cannot be stated
+    reliably, so the query escalates without a status.
     """
-    life = math.inf if damage <= 0 else design_life / damage
-    required = design_life * dff
-    margin = math.inf if damage <= 0 else 1.0 / (dff * damage)
     for name, number in (("fatigue life", life), ("required life", required),
                          ("DFF margin", margin)):
-        if number is not math.inf and not (sys.float_info.min <= number < math.inf):
+        if number is None or (number != math.inf and not _normal(number)):
             return _escalation(
                 atlas, f"{name} {number!r} is outside the normal float range for "
                        f"design life {design_life!r} yr and DFF {dff!r}")
@@ -346,6 +364,10 @@ def _life_result(atlas: Atlas, damage: float, design_life: float, dff: float, e:
     # damage truth in D / (1 +/- e), so life and margin truth in x (1 -/+ e) (r4)
     band = [math.inf, math.inf] if math.isinf(life) else [life * (1 - e), life * (1 + e)]
     margins = [math.inf, math.inf] if math.isinf(margin) else [margin * (1 - e), margin * (1 + e)]
+    if not all(x == math.inf or _normal(x) for x in band + margins):
+        return _escalation(
+            atlas, f"fatigue life band {band!r} or margin band {margins!r} is outside the "
+                   f"normal float range for design life {design_life!r} yr and DFF {dff!r}")
     verdict = _decided(margins, lambda m: within_limit(1.0, m))
     if verdict is None:
         return _escalation(
@@ -509,7 +531,15 @@ def _handle_annual_damage(atlas: Atlas, point: dict[str, Any]) -> dict[str, Any]
     if not prediction.in_range:
         return _escalation(atlas, prediction.reason)
     annual = prediction.value
-    return _life_result(atlas, annual * design_life, design_life, dff,
+    # Annual rate: life = 1 / annual directly, margin = life / (L x DFF); the
+    # required life is checked before it divides (review round 5, item 2).
+    required = design_life * dff
+    if annual <= 0:
+        life = margin = math.inf
+    else:
+        life = _quotient(1.0, annual)
+        margin = None if life is None else _quotient(life, required)
+    return _life_result(atlas, life, required, margin, design_life, dff,
                         atlas.local_error(point), {"annual_damage": annual})
 
 

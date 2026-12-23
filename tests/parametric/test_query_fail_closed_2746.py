@@ -480,6 +480,43 @@ def test_annual_damage_margin_overflow_escalates(monkeypatch):
     assert "screening_status" not in result
 
 
+def _annual_stub(annual=1.0e-3, error=0.01):
+    return SimpleNamespace(atlas_id="stub", provenance={}, validation={"threshold": 0.1},
+                           predict=lambda p: SimpleNamespace(in_range=True, value=annual),
+                           local_error=lambda p: error)
+
+
+@pytest.mark.parametrize("life, hand", [(25.0, 4.0e-23), (3e-321, 3.334468753e299),
+                                        (5e-324, 2.024022533e302)],
+                         ids=["normal", "tiny", "smallest"])
+def test_annual_life_is_one_over_annual_damage(life, hand):
+    """Review round 5, item 2: life = 1 / 0.001 = 1,000 yr, band 900-1,100 yr, at any
+    design life. Margin = 1,000 / (L x 1e24) with the represented L: 3e-321 is
+    607 x 2^-1074 = 2.99901e-321, margin 3.334468753e299; 5e-324 is 2^-1074,
+    margin 2.024022533e302. Annual x L rounded first gave 607 yr, then infinity."""
+    from fractions import Fraction
+
+    from digitalmodel.parametric import query
+
+    result = query._handle_annual_damage(_annual_stub(), {"design_life_years": life, "dff": 1e24})
+    margin = float(Fraction(1000) / (Fraction(life) * Fraction(1e24)))
+    assert result["value"] == pytest.approx(1000.0, rel=1e-12, abs=0.0)
+    assert result["confidence"]["band"] == pytest.approx([900.0, 1100.0], rel=1e-12, abs=0.0)
+    assert result["dff_margin"] == pytest.approx(margin, rel=1e-12, abs=0.0)
+    assert result["dff_margin"] == pytest.approx(hand, rel=1e-9, abs=0.0)
+    assert result["screening_status"] == ("fail" if life == 25.0 else "pass")
+
+
+def test_bin_dff_that_zeroes_the_denominator_escalates(chain_atlas):
+    """DFF 5e-324 x D 0.32805 rounds to 0; it raised ZeroDivisionError. Escalate, no status."""
+    from digitalmodel.parametric.query import _HANDLERS
+
+    result = _HANDLERS["mooring_fatigue"](
+        chain_atlas, dict(_CHAIN_27, design_life_years=25.0, dff=5e-324))
+    assert result["in_range"] is False
+    assert "screening_status" not in result
+
+
 @pytest.mark.parametrize("basename", ["pile_capacity", "anchor_capacity"])
 @pytest.mark.parametrize("demand", [-3000.0, True, False, math.nan, math.inf, "bad", 10**400,
                                     None, "missing"],
@@ -636,7 +673,7 @@ def test_mudmat_zero_sliding_capacity_is_infinite_utilisation(monkeypatch, slidi
     monkeypatch.setattr(mudmat, "mudmat_bearing_capacity", _stub_capacity(1.0e5, sliding))
     u = RESPONSE_FUNCS["mudmat_bearing_capacity"](
         {"vertical_load_kN": 1000.0, "undrained_shear_strength_kpa": 20.0})
-    assert math.isinf(u)
+    assert u == math.inf
 
 
 def test_mudmat_positive_capacity_unchanged(monkeypatch):

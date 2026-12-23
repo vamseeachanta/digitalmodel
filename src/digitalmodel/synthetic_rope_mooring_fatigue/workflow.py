@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import csv
 import math
+import sys
 from decimal import Decimal
 from pathlib import Path
 from typing import Any
@@ -305,14 +306,21 @@ def _line_summary(
     dff: float,
     creep_safety_factor: float,
 ) -> dict[str, Any]:
-    fatigue_life_years = design_life_years / total_damage
-    fatigue_required_years = design_life_years * dff
-    fatigue_margin = fatigue_life_years / fatigue_required_years
-    creep_life_years = creep["reference_life_years"] * 10 ** (
+    # Review round 5, item 1: the fatigue verdict uses the dimensionless margin
+    # 1 / (DFF x D), in which the design life cancels. Dividing two rounded
+    # lifetimes passed a 0.9918 margin at 5e-324 yr. A reported life, required
+    # life or margin that is not a normal finite float cannot be stated, so the
+    # line is refused before any verdict.
+    fatigue_life_years = _reported(design_life_years / total_damage, "fatigue life", line_id)
+    _reported(design_life_years * dff, "fatigue required life", line_id)
+    fatigue_margin = _reported(1.0 / _reported(dff * total_damage, "DFF x damage", line_id),
+                               "fatigue margin", line_id)
+    creep_life_years = _reported(creep["reference_life_years"] * 10 ** (
         (creep["load_ratio_ref"] - lm) * creep["decades_per_load_ratio"]
-    )
-    creep_required_years = design_life_years * creep_safety_factor
-    creep_margin = creep_life_years / creep_required_years
+    ), "creep life", line_id)
+    creep_required_years = _reported(design_life_years * creep_safety_factor,
+                                     "creep required life", line_id)
+    creep_margin = _reported(creep_life_years / creep_required_years, "creep margin", line_id)
     compression_margin = min_ratio / min_tension["min_ratio_allow"]
     margins = {
         "fatigue": fatigue_margin,
@@ -341,6 +349,20 @@ def _line_summary(
         "passes": line_pass,
     }
     return summary
+
+
+def _reported(value: float, name: str, line_id: str) -> float:
+    """``value`` when it is a normal finite float, else refuse the line.
+
+    A subnormal or infinite life has lost its precision, so a verdict built on
+    it could pass a failing line (review round 5, item 1).
+    """
+    if not sys.float_info.min <= value < math.inf:
+        raise ValueError(
+            f"synthetic_rope_mooring_fatigue {line_id} {name} {value!r} is outside "
+            "the normal float range; check design_life_years, dff and creep_safety_factor"
+        )
+    return value
 
 
 def _material(line: dict[str, Any]) -> str:
