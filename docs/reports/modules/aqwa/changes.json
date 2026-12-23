@@ -1,0 +1,7 @@
+[
+  {
+    "revision": "A",
+    "date": "2026-12-23",
+    "change": "First issue. The module inventory, code-review findings, five worked examples and their limits are presented for initial review (issue #3314). The LIS response transform now returns the data frame when a transform flag is off (finding F1); before the fix the CSV writer received None."
+  }
+]
