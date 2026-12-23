@@ -219,6 +219,9 @@ def _cf_peak_Vr(Vr_onset: float, A1_over_D: float) -> float:
     """Cross-flow peak reduced velocity V_R,1 (F105 Feb 2006 Sec 4.4.4).
 
     V_R,1 = 7 − (7 − V_R,onset)/1.15 × (1.3 − A_Z,1/D)
+
+    The clause mapping and the undamped A_Z,1/D input are assumed, pending
+    verification against the February 2006 edition.
     """
     return 7.0 - (7.0 - Vr_onset) / 1.15 * (1.3 - A1_over_D)
 
