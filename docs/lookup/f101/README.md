@@ -140,9 +140,10 @@ L = increase with L. "Start of pair" marks the zero cell before an increase. The
 The tests make these checks:
 
 * `test_no_new_invariant_violation` fails on any violation outside the list.
-* `test_check_finds_exactly_the_known_region_while_main_lacks_the_guard` requires the check to
-  find the whole list while the code still returns a positive pressure at d/t 0.8,
-  L/sqrt(Dt) 0.3. Once #5749 lands the test skips. The list can then be emptied.
+* `test_factored_depth_guard_leaves_no_invariant_violation` requires no violation at all,
+  now that #5749 is on main, and pins the allowable pressure at d/t 0.8, L/sqrt(Dt) 0.3,
+  D/t 15 to 0 (factored depth 1.12587). The list is kept as the record of the
+  pre-#5749 region.
 
 ## Footprint and advantage
 

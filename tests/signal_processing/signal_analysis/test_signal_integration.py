@@ -215,7 +215,18 @@ class TestSignalAnalysisIntegration:
         power_50hz_orig = spectrum_orig[notch_band]['power'].sum()
         power_50hz_notch = spectrum_notch[notch_band]['power'].sum()
         assert power_50hz_notch < power_50hz_orig * 0.1  # 90% reduction
-        
+
+        # Check bandpass 8-12 Hz keeps the 10 Hz tone and removes 50 and 150 Hz.
+        # A Butterworth bandpass has |H| = 1 at its centre sqrt(8 x 12) = 9.8 Hz and
+        # falls by orders of magnitude two octaves away, so away from the record ends
+        # the 10 Hz amplitude stays within 1 % of 1 and the 50 Hz (input 0.5) and
+        # 150 Hz (input 0.2) amplitudes drop below 1e-3. A filter that passed the
+        # signal through unchanged would leave 0.5 and 0.2.
+        core = slice(500, 2000)  # 3 s away from the filtfilt edges
+        for f_hz, low, high in ((10, 0.99, 1.01), (50, 0.0, 1e-3), (150, 0.0, 1e-3)):
+            amp = 2 * abs(np.mean(filtered_bp[core] * np.exp(-2j * np.pi * f_hz * t[core])))
+            assert low <= amp <= high, (f_hz, amp)
+
         print(f"\nFiltering Results:")
         print(f"  HF noise reduction: {(1 - hf_power_lp/hf_power_orig)*100:.1f}%")
         print(f"  50Hz noise reduction: {(1 - power_50hz_notch/power_50hz_orig)*100:.1f}%")
@@ -257,6 +268,16 @@ class TestSignalAnalysisIntegration:
         assert isinstance(fft_result, pd.DataFrame)
         assert 'fft_freq' in fft_result.columns
         assert len(fft_result) > 0
+
+        # Frequencies come from the time step: fs = 1/0.01 = 100 Hz, so a 256-sample
+        # window gives bins of 100/256 = 0.390625 Hz, and a tone with 10 cycles per
+        # window, 2 sin(2 pi 10 n / 256), sits at 10 x 0.390625 = 3.90625 Hz.
+        tone = 2 * np.sin(2 * np.pi * 10 * np.arange(1024) / 256)
+        tone_fft = adapter.window_average_fft(cfg, tone, time_step)
+        spacing = tone_fft['fft_freq'].diff().dropna().to_numpy()
+        assert spacing == pytest.approx(np.full(spacing.size, 0.390625), rel=1e-12)
+        peak = tone_fft['power'].idxmax()
+        assert tone_fft.loc[peak, 'fft_freq'] == pytest.approx(3.90625, rel=1e-12)
         
         print(f"\nBackward Compatibility Test:")
         print(f"  Adapter successfully processed legacy configuration")

@@ -187,6 +187,13 @@ def test_higher_modes_increase_frequency():
     f1 = prismatic_tank_natural_frequency(L, h, mode=1)
     f2 = prismatic_tank_natural_frequency(L, h, mode=2)
     assert f2 > f1
+    # omega_n^2 = (n pi g / L) tanh(n pi h / L) with the all-mode numbering of
+    # the function's docstring (Dodge, SwRI update of NASA SP-106, eq. 1.21).
+    # n = 2, L = 3 m, h = 1 m, g = 9.80665: k = 2 pi / 3 = 2.09440 1/m,
+    # tanh(kh) = 0.97012, f2 = sqrt(g k tanh(kh)) / (2 pi) = 0.71043 Hz.
+    # Counting only antisymmetric modes, k = (2n - 1) pi / L, would give 0.88175 Hz,
+    # still above f1, which is why f2 > f1 alone could not tell them apart.
+    assert f2 == pytest.approx(0.71043, rel=1e-5)
 
 
 # ============================================================================

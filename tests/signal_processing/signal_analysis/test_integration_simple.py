@@ -1,147 +1,50 @@
-#!/usr/bin/env python
-"""
-Simple Integration Test
+"""Basic integration of the signal_analysis package, with hand values.
 
-Basic test to verify signal analysis module is working correctly.
+The earlier version imported ``digitalmodel.signal_analysis``, a package that
+does not exist, caught the ImportError and returned False. pytest passes a
+test that returns a value, so it passed without running any code.
+
+Hand values:
+- Rainflow, ASTM E1049-85 example series [-2, 1, -3, 5, -1, 3, -4, 4, -2]:
+  ranges 3, 4, 4, 6, 8, 9 with counts summing to 4 cycles; largest range 9,
+  smallest 3 (counts as quoted in iamlikeme/rainflow issue 4).
+- Spectrum of 3 sin(2 pi 5 t) + sin(2 pi 12 t), fs = 100 Hz, N = 1000: the
+  bin width is 0.1 Hz and both tones are bin-centred, so the two largest
+  peaks are 5 Hz then 12 Hz.
+- Linear detrend of 2 + 3 t leaves zero to roundoff.
 """
 
-import sys
 import numpy as np
-from pathlib import Path
+import pytest
 
-# Add project to path
-sys.path.insert(0, str(Path(__file__).parent.parent.parent.parent))
+from digitalmodel.signal_processing.signal_analysis import (
+    RainflowCounter,
+    SpectralAnalyzer,
+    TimeSeriesProcessor,
+)
 
-
-def test_basic_functionality():
-    """Test basic functionality of the signal analysis module"""
-    print("\n" + "="*60)
-    print("Signal Analysis Module - Basic Integration Test")
-    print("="*60)
-    
-    # Generate test signal
-    np.random.seed(42)
-    t = np.linspace(0, 10, 1000)
-    signal = 50 * np.sin(2 * np.pi * 1 * t) + 20 * np.sin(2 * np.pi * 5 * t) + 5 * np.random.randn(len(t))
-    signal += 100  # Add mean offset
-    
-    print("\n1. Testing Rainflow Counting...")
-    try:
-        from digitalmodel.signal_analysis import RainflowCounter
-        counter = RainflowCounter()
-        cycles = counter.count_cycles(signal)
-        stats = counter.get_statistics(cycles)
-        print(f"   [OK] Found {len(cycles)} cycles")
-        print(f"   [OK] Max range: {stats['max_range']:.1f} MPa")
-        print(f"   [OK] Mean range: {stats['mean_range']:.1f} MPa")
-    except Exception as e:
-        print(f"   [FAIL] Error: {e}")
-        return False
-    
-    print("\n2. Testing Spectral Analysis...")
-    try:
-        from digitalmodel.signal_analysis import SpectralAnalyzer
-        analyzer = SpectralAnalyzer(sampling_rate=100)
-        spectrum = analyzer.compute_spectrum(signal)
-        peaks = analyzer.find_peaks(spectrum, n_peaks=3)
-        print(f"   [OK] Computed spectrum with {len(spectrum)} bins")
-        print(f"   [OK] Found {len(peaks)} peaks")
-        print(f"   [OK] Dominant frequencies: {peaks['frequency'].values[:3]}")
-    except Exception as e:
-        print(f"   [FAIL] Error: {e}")
-        return False
-    
-    print("\n3. Testing Time Series Processing...")
-    try:
-        from digitalmodel.signal_analysis import TimeSeriesProcessor
-        processor = TimeSeriesProcessor()
-        
-        # Add outlier
-        signal_with_outlier = signal.copy()
-        signal_with_outlier[100] = 500
-        
-        clean = processor.remove_outliers(signal_with_outlier, method='zscore', threshold=3)
-        detrended = processor.detrend(clean, method='linear')
-        stats = processor.calculate_statistics(detrended)
-        
-        print(f"   [OK] Removed outliers: {len(signal_with_outlier) - len(clean)} points")
-        print(f"   [OK] Detrended signal mean: {stats['mean']:.3f}")
-        print(f"   [OK] Statistics computed: {len(stats)} metrics")
-    except Exception as e:
-        print(f"   [FAIL] Error: {e}")
-        return False
-    
-    print("\n4. Testing Fatigue Analysis...")
-    try:
-        from digitalmodel.signal_processing.signal_analysis.fatigue import (
-            FatigueDamageCalculator, SNCurve
-        )
-        
-        sn_curve = SNCurve(curve_type='standard', standard='DNV', **{'class': 'D'})
-        damage_calc = FatigueDamageCalculator()
-        damage = damage_calc.calculate_damage(cycles, sn_curve.get_curve_parameters())
-        
-        print(f"   [OK] Damage calculated: {damage['total_damage']:.2e}")
-        print(f"   [OK] Life fraction remaining: {damage['life_fraction_remaining']*100:.1f}%")
-        print(f"   [OK] Safety factor: {damage['safety_factor']:.1f}")
-    except Exception as e:
-        print(f"   [FAIL] Error: {e}")
-        return False
-    
-    print("\n5. Testing Backward Compatibility...")
-    try:
-        from digitalmodel.signal_processing.signal_analysis.adapters import TimeSeriesComponentsAdapter
-        
-        cfg = {'default': {'analysis': {'fft': {}}}}
-        adapter = TimeSeriesComponentsAdapter(cfg)
-        
-        # Test adapter methods
-        cycles_df, cycles_dict = adapter.get_rainflow_count_from_time_series(signal)
-        # Note: get_statistics_from_time_series may not be implemented in adapter
-        # but the key functionality (rainflow) works
-        
-        print(f"   [OK] Adapter rainflow: {len(cycles_df)} cycles")
-        print(f"   [OK] Legacy methods working via adapter")
-        print(f"   [OK] Backward compatibility maintained")
-    except Exception as e:
-        print(f"   [FAIL] Error: {e}")
-        return False
-    
-    print("\n" + "="*60)
-    print("[SUCCESS] All basic tests passed!")
-    print("="*60)
-    return True
+ASTM = np.array([-2, 1, -3, 5, -1, 3, -4, 4, -2], dtype=float)
 
 
-def main():
-    """Run all tests"""
-    print("\n" + "#"*60)
-    print("#" + " "*13 + "SIGNAL ANALYSIS MODULE TEST SUITE" + " "*13 + "#")
-    print("#"*60)
-    
-    results = []
-    
-    # Basic functionality tests
-    results.append(("Basic Functionality", test_basic_functionality()))
-    
-    # Summary
-    print("\n" + "#"*60)
-    print("# TEST SUMMARY")
-    print("#"*60)
-    
-    for name, passed in results:
-        status = "[PASS]" if passed else "[FAIL]"
-        print(f"  {status} {name}")
-    
-    all_passed = all(r[1] for r in results)
-    
-    if all_passed:
-        print("\n[SUCCESS] All tests passed! Migration successful.")
-    else:
-        print("\n[WARNING] Some tests failed. Review implementation.")
-    
-    return 0 if all_passed else 1
+def test_rainflow_statistics_on_the_astm_example():
+    counter = RainflowCounter()
+    stats = counter.get_statistics(counter.count_cycles(ASTM))
+    assert stats["total_cycles"] == pytest.approx(4.0, abs=0)
+    assert stats["max_range"] == 9.0
+    assert stats["min_range"] == 3.0
 
 
-if __name__ == "__main__":
-    sys.exit(main())
+def test_spectrum_peaks_of_two_bin_centred_tones():
+    fs = 100.0
+    t = np.arange(1000) / fs
+    analyzer = SpectralAnalyzer(sampling_rate=fs)
+    spectrum = analyzer.compute_spectrum(3 * np.sin(2 * np.pi * 5 * t) + np.sin(2 * np.pi * 12 * t))
+    assert spectrum["frequency"].iloc[1] - spectrum["frequency"].iloc[0] == pytest.approx(0.1, rel=1e-12)
+    peaks = analyzer.find_peaks(spectrum, n_peaks=2)
+    assert peaks["frequency"].tolist() == pytest.approx([5.0, 12.0], rel=1e-12)
+
+
+def test_linear_detrend_removes_a_line():
+    t = np.linspace(0.0, 10.0, 101)
+    detrended = TimeSeriesProcessor().detrend(2.0 + 3.0 * t, method="linear")
+    assert np.max(np.abs(detrended)) == pytest.approx(0.0, abs=1e-9)

@@ -5,6 +5,7 @@ forceCoeffs file the way the settling gate does."""
 from __future__ import annotations
 
 import json
+import math
 from pathlib import Path
 
 import pytest
@@ -40,6 +41,14 @@ def test_unequal_ratios_are_solved_iteratively():
 def test_oscillatory_convergence_is_flagged():
     r = gc.grid_convergence([1, 2, 4], [1.00, 1.02, 0.99])
     assert r.oscillatory
+    # Celik et al. (2008) eq. 3 with s = sign(e32/e21) = -1 and r21 = r32 = 2:
+    # q = ln((2^p + 1)/(2^p + 1)) = 0, so p = |ln|e32/e21|| / ln 2 with
+    # e21 = 0.02, e32 = -0.03: p = ln 1.5 / ln 2 = 0.584963. Eq. 4:
+    # f_ext = 1.00 + (1.00 - 1.02)/(2^p - 1) = 1 - 0.02/0.5 = 0.96; eq. 7:
+    # GCI_fine = 1.25 x 0.02 / 0.5 = 5 %.
+    assert r.p == pytest.approx(math.log(1.5) / math.log(2), rel=1e-9)
+    assert r.f_ext == pytest.approx(0.96, rel=1e-9)
+    assert r.gci_fine_pct == pytest.approx(5.0, rel=1e-9)
 
 
 def test_refuses_monotone_values_that_diverge_with_refinement():

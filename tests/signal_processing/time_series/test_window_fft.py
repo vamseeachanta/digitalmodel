@@ -1,41 +1,42 @@
-# Standard library imports
-import os
-import sys
+"""TimeSeriesComponents.sample_window_averaged_fft on its built-in sample series.
 
-# Third party imports
-import pytest  # noqa
+The earlier version patched ``digitalmodel.engine.engine`` with a MagicMock,
+called the mock with a missing ``sample_window_fft.yml`` and asserted nothing.
 
-# Reader imports
-from digitalmodel.engine import engine
-from unittest.mock import patch, MagicMock
+Hand values: 1000 samples at dt = 0.02 s split into two 500-sample windows
+(10 s each), so the bin width is 1/10 = 0.1 Hz and the 0.2 Hz tone of the
+sample series is bin 2. The window average is the arithmetic mean of the two
+windows' |X[2]|^2, computed here with numpy.fft.fft on each window.
+"""
 
+import numpy as np
+import pytest
 
-def run_process(input_file, expected_result={}):
-    with patch('digitalmodel.engine.engine') as mock_engine:
-        mock_engine.return_value = {'status': 'completed', 'basename': 'time_series'}
-        
-        from digitalmodel.engine import engine
-        if input_file is not None and not os.path.isfile(input_file):
-            input_file = os.path.join(os.path.dirname(__file__), input_file)
-        cfg = engine(input_file)
+from digitalmodel.signal_processing.time_series.time_series_components import (
+    TimeSeriesComponents,
+)
 
-    # obtained_result = cfg['pipeline']['lateral_buckling'].copy()
-
-def get_valid_pytest_output_file(pytest_output_file):
-    if pytest_output_file is not None and not os.path.isfile(pytest_output_file):
-        pytest_output_file = os.path.join(os.path.dirname(__file__), pytest_output_file)
-    return pytest_output_file
-
-def test_run_process():
-    input_file = 'sample_window_fft.yml'
-    # pytest_output_file = 'results/pytest_pipeline_lateral_bucklng.yml'
-    # pytest_output_file = get_valid_pytest_output_file(pytest_output_file)
-    # expected_result = ymlInput(pytest_output_file, updateYml=None)
-
-    if len(sys.argv) > 1:
-        sys.argv.pop()
-
-    run_process(input_file, expected_result={})
+FFT_CFG = {
+    "time_step": 0.02,
+    "window": {"size": 500, "moving_average": {"flag": False}},
+    "filter": {"flag": False, "band_pass": {"flag": False}},
+    "peaks": {"flag": False},
+}
 
 
-# Removed module-level execution of test_run_process()
+def test_window_average_is_the_mean_of_the_window_powers():
+    cfg = {"fft": dict(FFT_CFG)}
+    obj = TimeSeriesComponents(cfg)
+    # Only the file and plot output is skipped; the FFT itself runs.
+    obj.save_fft_results = lambda cfg, signal_dict, filtered, label=None: cfg
+    obj.plot_fft_results = lambda cfg: None
+    signal_dict, _ = obj.sample_window_averaged_fft(cfg)
+    signal = np.asarray(signal_dict["time_trace"])
+    spectrum = signal_dict["fft"]
+    assert len(signal) == 1000
+    assert spectrum["fft_freq"].iloc[1] == pytest.approx(0.1, rel=1e-12)
+    peak = spectrum["power"].iloc[1:].idxmax()
+    assert spectrum.loc[peak, "fft_freq"] == pytest.approx(0.2, rel=1e-12)
+    windows = [np.fft.fft(signal[k * 500 : (k + 1) * 500])[2] for k in range(2)]
+    expected = np.mean([abs(x) ** 2 for x in windows])
+    assert spectrum.loc[peak, "power"] == pytest.approx(expected, rel=1e-9)

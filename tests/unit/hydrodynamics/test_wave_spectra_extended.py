@@ -67,7 +67,9 @@ class TestJonswapExtended:
         _, S1 = ws.jonswap(hs=1.0, tp=10.0, n_points=200)
         _, S3 = ws.jonswap(hs=3.0, tp=10.0, n_points=200)
         ratio = np.sum(S3) / np.sum(S1)
-        assert ratio == pytest.approx(9.0, rel=0.15)
+        # m0 = Hs^2/16 on the same grid makes the ratio exactly 3^2 = 9; rel 0.15
+        # also accepted Hs^2.1 (ratio 10.05).
+        assert ratio == pytest.approx(9.0, rel=1e-12)
 
     def test_short_peak_period_shifts_peak(self):
         """Shorter Tp should shift spectral peak to higher frequency."""
@@ -85,6 +87,10 @@ class TestJonswapExtended:
         _, S_pm = ws.pierson_moskowitz(hs=3.0, tp=10.0, n_points=200)
         ratio = np.sum(S_js1) / (np.sum(S_pm) + 1e-30)
         assert 0.5 < ratio < 2.0
+        # Both spectra are renormalised to the same m0, so the energy ratio is 1
+        # for any shape. With gamma = 1 the enhancement gamma^A is 1 everywhere and
+        # JONSWAP is the Pierson-Moskowitz shape, so they must agree point by point.
+        np.testing.assert_allclose(S_js1, S_pm, rtol=1e-12, atol=0.0)
 
     def test_gamma_effect_higher_peak(self):
         """Higher gamma should produce sharper, taller spectral peak."""
@@ -151,6 +157,26 @@ class TestJonswapExtended:
             # Spectrum should not jump discontinuously
             assert abs(S[idx_above] - S[idx_below]) < np.max(S) * 0.5
 
+    def test_sigma_is_0_07_below_and_0_09_above_the_peak(self):
+        """The enhancement ratio S_JONSWAP / S_PM on one grid cancels both
+        normalisations. With sigma 0.07 below and 0.09 above the peak (JONSWAP
+        values, as in SINTEF SIMA and DNV-RP-C205), at 1.1 and 0.9 omega_p:
+        3.3^exp(-0.01/(2 x 0.09^2)) / 3.3^exp(-0.01/(2 x 0.07^2)) = 1.90410 / 1.53779
+        = 1.23821. Swapped widths would give 0.80762.
+        """
+        ws = _ws()
+        wp = 2 * math.pi / 10.0
+        grid = dict(freq_min=0.1 * wp, freq_max=5.0 * wp, n_points=491)  # step 0.01 wp
+        omega, S_js = ws.jonswap(hs=3.0, tp=10.0, gamma=3.3, **grid)
+        _, S_pm = ws.pierson_moskowitz(hs=3.0, tp=10.0, **grid)
+        above, below = 100, 80  # 1.1 wp and 0.9 wp
+        assert omega[above] == pytest.approx(1.1 * wp, rel=1e-12)
+        assert omega[below] == pytest.approx(0.9 * wp, rel=1e-12)
+        ratio = (S_js[above] / S_pm[above]) / (S_js[below] / S_pm[below])
+        hand = 3.3 ** math.exp(-0.01 / (2 * 0.09**2)) / 3.3 ** math.exp(-0.01 / (2 * 0.07**2))
+        assert hand == pytest.approx(1.23821, rel=1e-5)
+        assert ratio == pytest.approx(hand, rel=1e-9)
+
 
 # ---------------------------------------------------------------------------
 # Pierson-Moskowitz — extended tests
@@ -179,7 +205,9 @@ class TestPiersonMoskowitzExtended:
         _, S1 = ws.pierson_moskowitz(hs=2.0, tp=10.0, n_points=200)
         _, S4 = ws.pierson_moskowitz(hs=4.0, tp=10.0, n_points=200)
         ratio = np.sum(S4) / np.sum(S1)
-        assert ratio == pytest.approx(4.0, rel=0.15)
+        # m0 = Hs^2/16 on the same grid makes the ratio exactly (4/2)^2 = 4; rel 0.15
+        # also accepted Hs^2.1 (ratio 4.29).
+        assert ratio == pytest.approx(4.0, rel=1e-12)
 
     def test_pm_custom_freq_range(self):
         ws = _ws()
