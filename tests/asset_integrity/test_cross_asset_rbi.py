@@ -502,3 +502,21 @@ def test_fraction_with_numpy_int_costs_sum_exactly(dtype, power):
     out = prioritize_backlog(df, budget=2**power)
     assert out["funded"].tolist() == [True, False]
     assert out["cumulative_funded_cost"].tolist() == [float(2**power)] * 2
+
+
+@pytest.mark.parametrize("big", [2**53 + 1, np.int64(2**53 + 1)])
+def test_mixed_float_and_int_classes_stay_distinct(big):
+    # 2**53 = 9007199254740992 has binary64 spacing 2, so a float64 class
+    # column would round 9007199254740993 down to PL-1's neighbour's class.
+    df = _register().iloc[:2].copy()
+    df["asset_class"] = pd.Series([float(2**53), big], dtype=object)
+    assert df.asset_class.nunique() == 2
+    out = prioritize_backlog(df, budget=30)
+    assert out["asset_id"].tolist() == ["PL-1", "BR-1"]
+    assert out["asset_class"].dtype == object
+    assert out["asset_class"].nunique() == 2
+    first, second = out["asset_class"].tolist()
+    assert first == 2**53 + 1 and not isinstance(first, float)
+    assert second == 2**53 and isinstance(second, float)
+    assert out["funded"].tolist() == [True, False]
+    assert out["cumulative_funded_cost"].tolist() == [30.0, 30.0]

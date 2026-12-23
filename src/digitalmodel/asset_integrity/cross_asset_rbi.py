@@ -214,6 +214,9 @@ def prioritize_backlog(
     # with 4. Python's sort is stable, so equal keys keep register order.
     rows.sort(key=lambda r: (not r["statutory_overdue"], -r["risk_score"], r["_rating"]))
     out = pd.DataFrame(rows).drop(columns="_rating")
+    # The class is the caller's value: let pandas infer a dtype and a mixed
+    # float/int column becomes float64, merging 2**53 + 1 into 2**53.
+    out["asset_class"] = pd.Series([r["asset_class"] for r in rows], dtype=object)
     # Exact running total: binary floats give 0.1 + 0.2 > 0.3 and would skip
     # an exact fit; Decimal sums round to the caller's context precision.
     spent, funded, cumulative = Fraction(0), [], []
