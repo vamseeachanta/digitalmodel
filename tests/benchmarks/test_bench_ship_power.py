@@ -167,6 +167,52 @@ def test_refusal_case_with_an_unknown_target_is_not_a_pass():
     assert not run.run([case])[0]["passes"]
 
 
+def _instance_probe(target, error, new="builtins:list", args=(3,)):
+    return {"id": "probe", "function": target, "call": target, "instance": {"new": new},
+            "args": list(args), "expected": {"raises": error}, "units": {"raises": "-"}}
+
+
+@pytest.mark.parametrize("target, error", [
+    ("builtins:list.no_such", "AttributeError"),  # member does not exist
+    ("builtins:typo.index", "ValueError"),        # declared class does not exist
+    ("builtins:dict.index", "AttributeError"),    # instance is not of the declared class
+])
+def test_instance_refusal_with_a_bad_owner_or_member_is_not_a_pass(target, error):
+    """Review round 3 repro: these passed without running any operation under test."""
+    result = run.run([_instance_probe(target, error)])[0]
+    assert not result["passes"]
+    assert "error" in result  # a setup crash, not a failed refusal row
+
+
+def test_instance_refusal_of_a_real_method_passes():
+    assert run.run([_instance_probe("builtins:list.index", "ValueError")])[0]["passes"]
+
+
+def test_instance_refusing_property_getter_passes(tmp_path, monkeypatch):
+    """A real refusing getter: the property is evaluated inside the handler."""
+    (tmp_path / "bench_probe_mod.py").write_text(
+        "class Gauge:\n"
+        "    @property\n"
+        "    def reading(self):\n"
+        "        raise ValueError('no reading')\n"
+        "    @property\n"
+        "    def zero(self):\n"
+        "        return 0.0\n", encoding="utf-8")
+    monkeypatch.syspath_prepend(str(tmp_path))
+    refusing = _instance_probe("bench_probe_mod:Gauge.reading", "ValueError",
+                               new="bench_probe_mod:Gauge", args=())
+    assert run.run_case(refusing)["passes"]
+    returning = _instance_probe("bench_probe_mod:Gauge.zero", "ValueError",
+                                new="bench_probe_mod:Gauge", args=())
+    result = run.run_case(returning)
+    assert not result["passes"]
+    assert result["rows"][0]["actual"] == "returned 0"
+    missing = _instance_probe("bench_probe_mod:Gauge.readin", "AttributeError",
+                              new="bench_probe_mod:Gauge", args=())
+    with pytest.raises(AttributeError, match="readin"):
+        run.run_case(missing)
+
+
 def test_refusal_still_passes_when_the_operation_refuses():
     case = {"id": "probe", "function": "math:sqrt", "call": "math:sqrt",
             "args": [-1.0], "expected": {"raises": "ValueError"}, "units": {"raises": "-"}}

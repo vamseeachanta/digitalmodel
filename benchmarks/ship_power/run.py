@@ -32,6 +32,9 @@ Case format (the hydrodynamics benchmark's, see cases.yaml):
   exception class (added for this benchmark: zero, NaN and out-of-range inputs).
   Inputs are built and the target resolved before the exception is expected, so
   a setup error (a typo, an unknown target) is a crash of the case, not a pass.
+  For an ``instance`` call the declared class must exist, the instance must be
+  of that class and the member must exist (static lookup) before the handler;
+  only the method call or property evaluation runs inside it.
 * ``tolerance``: ``{rel: x}`` and/or ``{abs: x}``; a mapping keyed by output
   name overrides it for that output.
 * ``units``: unit of every kwarg or adapter input and every expected output.
@@ -43,6 +46,7 @@ from __future__ import annotations
 
 import argparse
 import importlib
+import inspect
 import math
 import sys
 import warnings
@@ -226,9 +230,18 @@ def _prepare(case: dict) -> tuple[Any, str | None, list, dict]:
     args = [_build(v) for v in case.get("args", [])]
     kwargs = {k: _build(v) for k, v in case.get("kwargs", {}).items()}
     if "instance" in case:
-        _module, _, attr = case["call"].partition(":")
-        _cls, _, member = attr.rpartition(".")
-        return _build(case["instance"]), member, args, kwargs
+        module, _, attr = case["call"].partition(":")
+        owner_name, _, member = attr.rpartition(".")
+        if not owner_name:
+            raise ValueError(f"instance call {case['call']!r} must be 'module:Class.member'")
+        owner = _resolve(f"{module}:{owner_name}")  # the declared class must exist
+        instance = _build(case["instance"])
+        if not (isinstance(owner, type) and isinstance(instance, owner)):
+            raise ValueError(f"instance {type(instance).__name__!r} is not a {module}:{owner_name}")
+        # Static lookup: finds the member without running a property getter,
+        # so a missing member is a setup crash, not a refusal pass.
+        inspect.getattr_static(instance, member)
+        return instance, member, args, kwargs
     return _resolve(case["call"]), None, args, kwargs
 
 
