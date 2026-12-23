@@ -361,7 +361,8 @@ def test_anchor_capacity_off_slice_error_escalates():
 def test_code_check_off_slice_error_escalates():
     # r5 point 2: Ty = 359000 pi (0.22^2 - 0.185^2) / 4 = 3996.753809 kN,
     # Mp = 359000 (0.22^3 - 0.185^3) / 6 = 258.263104 kN m; direct
-    # sqrt((900/Ty)^2 + (160/Mp)^2) / 0.67 = 0.98385 PASSES. The atlas gives
+    # sqrt((900/Ty)^2 + (160/Mp)^2) / 0.67 = 0.98384856, reported to four
+    # decimals as 0.9838, PASSES. The atlas gives
     # 1.031056 with local e 0.030316, band [1.000719, 1.063290] FAIL; with the
     # gate 0.10 the band is [0.937324, 1.145618], so it escalates.
     from digitalmodel.parametric import query
@@ -370,7 +371,7 @@ def test_code_check_off_slice_error_escalates():
     p = dict(outer_diameter=.22, wall_thickness=.0175, effective_tension_kN=900,
              bending_moment_kNm=160, smys=359e6)
     direct = gen.RESPONSE_FUNCS["code_check"](p, **a.provenance["response_kwargs"])
-    assert direct == pytest.approx(0.98384856, abs=1e-6)
+    assert direct == 0.9838
     r = query._handle_utilisation(a, p)
     assert r["action"] == "escalate" and "straddles 1.0" in r["reason"]
 
