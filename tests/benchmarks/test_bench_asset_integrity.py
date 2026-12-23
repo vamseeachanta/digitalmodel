@@ -16,6 +16,7 @@ import math
 import sys
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -32,9 +33,6 @@ ASSUMED = [c for c in CASES if c.get("assumed")]
 
 # Case id -> issue for a known discrepancy (do not change the module here).
 KNOWN_GAPS: dict[str, str] = {
-    "ffs-level1-mawp-design-factor":
-        "#6032: check_ffs_level1 mawp_psi = 2 SMYS E t/OD, no design factor; 1560 psi "
-        "against 1123.2 psi (49 CFR 192.105, class 1)",
     "cyl-hoop-numpy-int-inputs": "#6033: cylinder_pressure_limits refuses numpy.int64 inputs",
     "pv-shell-loss-numpy-int": "#6033: pressure_vessel_metal_loss refuses numpy.int64 inputs",
     "flaw-extents-numpy-int-length": "#6033: FlawFootprint refuses a numpy.int64 length",
@@ -134,3 +132,61 @@ def test_runner_raises_case_needs_the_named_exception():
 def test_runner_infinite_expected_matches_only_infinity():
     assert run._within(math.inf, math.inf, {"rel": 1e-9})[0]
     assert not run._within(15.5, math.inf, {"rel": 1e-9})[0]
+
+
+def test_whole_psi_table_values_use_half_a_psi():
+    """A value printed to 1 psi is matched within 0.5 psi, never more."""
+    for case in CASES:
+        if case["source"]["type"] == "published_table" and "kiefner" in case["id"]:
+            assert case["tolerance"] == {"abs": 0.5}, case["id"]
+    # BT62 B31G: 39.4 psi rounds to 39, not to the printed 38
+    assert not run._within(39.4, 38, {"abs": 0.5})[0]
+    assert run._within(37.521, 38, {"abs": 0.5})[0]
+
+
+def test_b31g_bt4_table_used_0893_squared():
+    """Table 1 BT4 B31G (1325 psi) follows from 0.893^2 in the Folias term; 0.8 gives 1324.19."""
+    flow = 1.1 * 63800
+    p0 = 2 * flow * 0.375 / 30
+    z = 5.5 ** 2 / (30 * 0.375)
+    ar = (2 / 3) * 0.24 / 0.375
+
+    def pf(coefficient):
+        m = math.sqrt(1 + coefficient * z)
+        return p0 * (1 - ar) / (1 - ar / m)
+
+    assert pf(0.8) == pytest.approx(1324.192276057, rel=1e-9)
+    assert pf(0.893 ** 2) == pytest.approx(1324.649203841, rel=1e-9)
+    assert round(pf(0.893 ** 2)) == 1325
+    assert round(pf(0.8)) != 1325
+    case = next(c for c in CASES if c["id"] == "b31g-kiefner-bt4")
+    assert case["expected"]["Pf"] == pytest.approx(pf(0.8), rel=1e-9)
+
+
+def test_ffs_mawp_comparison_is_assumed():
+    """No re-rating reference with consistent inputs: kept out of the score (#6032)."""
+    case = next(c for c in CASES if c["id"] == "ffs-level1-mawp-design-factor")
+    assert case.get("assumed") is True
+    assert case["id"] not in KNOWN_GAPS
+    # 49 CFR 192.105(a) with nominal wall, class 1 F = 0.72, E = T = 1
+    assert 2 * 52000 * 0.312 / 20 * 0.72 == pytest.approx(1168.128, rel=1e-12)
+    assert 1200 * 20 / (2 * 52000 * 0.72) == pytest.approx(0.320513, abs=5e-7)
+
+
+def test_weld_dent_case_states_its_stress_premise():
+    """192.309(b) applies only at 20 % (weld) or 40 % (depth) of SMYS hoop stress."""
+    case = next(c for c in CASES if c["id"] == "dent-on-weld-3pct-reject")
+    text = case["hand_calculation"]
+    assert "72 % of SMYS" in text and "Screen-only" in text
+    assert "20 %" in case["source"]["ref"] and "40 %" in case["source"]["ref"]
+
+
+def test_runner_unusual_actuals():
+    """NaN never passes; NumPy integers compare as numbers; a missing unit is refused."""
+    assert not run._within(math.nan, 38, {"abs": 0.5})[0]
+    assert not run._within(None, 38, {"abs": 0.5})[0]
+    assert run._within(np.int32(38), 38, {"abs": 0.5})[0]
+    assert run._within(np.float32(37.6), 38, {"abs": 0.5})[0]
+    assert run._extract(np.array([np.int32(7)]), "") == 7
+    with pytest.raises(ValueError, match="units missing"):
+        run._check_units({"expected": {"Pf": 1.0}, "kwargs": {"D": 1.0}, "units": {"D": "in"}})

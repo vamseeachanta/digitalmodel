@@ -32,8 +32,10 @@
 # Sources checked for this file:
 #   * Kiefner and Zelenak (2002), Table 1: 149 burst tests with the B31G,
 #     Modified B31G and DNV predictions printed to 1 psi. The B31G, Modified
-#     B31G and DNV functions reproduce all 447 printed values within 1.1 psi;
-#     nine rows across the length range are scored here.
+#     B31G and DNV functions reproduce all 447 printed values within 1.12 psi:
+#     the largest gap is 1.113070 psi (B31G, Table 1 index 110: 2269.886930
+#     against 2271); Modified B31G and DNV stay within 0.50 psi. Nine rows
+#     across the length range are scored here.
 #   * ORNL/TM-2019/1192 (2019): B31G Eqs. 3-8, Modified criterion Eqs. 10-15,
 #     effective area Sect. 2.4.2.2, factor of safety 1.39.
 #   * 49 CFR 192.105, 192.111 and 192.309(b) (eCFR).
@@ -59,7 +61,7 @@ cases:
   expected:
     Pf: 1556
   tolerance:
-    abs: 1.5
+    abs: 0.5
   units:
     D: in
     t: in
@@ -76,8 +78,7 @@ cases:
       Based on Actual Remaining Wall Thickness, ORNL/TM-2019/1192 (May 2019), Eqs. 2, 5, 6, 8, 10, 11
   hand_calculation: 'Published B31G prediction 1556 psi (actual yield strength used as SMYS). Recomputed: flow 1.1
     x 58700 = 64570 psi; z = L^2/(D t) = 0.54538 <= 20; M = sqrt(1 + 0.8 z) = 1.19846; A/A0 = (2/3)(d/t) = 0.254799;
-    Pf = 2 S t/D (1 - A/A0)/(1 - A/A0/M) = 1644.38 x 0.946414 = 1556.3 psi. Table values are rounded to 1 psi and
-    inputs to 3 decimals, so tolerance is 1.5 psi.'
+    Pf = 2 S t/D (1 - A/A0)/(1 - A/A0/M) = 1644.38 x 0.946414 = 1556.3 psi. Table values are rounded to 1 psi, so tolerance is 0.5 psi.'
 - id: modb31g-kiefner-bt1
   function: digitalmodel.asset_integrity.corroded_pipe:modified_b31g
   call: digitalmodel.asset_integrity.corroded_pipe:modified_b31g
@@ -92,7 +93,7 @@ cases:
   expected:
     Pf: 1642
   tolerance:
-    abs: 1.5
+    abs: 0.5
   units:
     D: in
     t: in
@@ -109,7 +110,7 @@ cases:
       Based on Actual Remaining Wall Thickness, ORNL/TM-2019/1192 (May 2019), Eqs. 2, 5, 6, 8, 10, 11
   hand_calculation: 'Published Modified B31G prediction 1642 psi. Recomputed: flow SMYS + 10 ksi = 68700 psi; z
     = 0.54538; M = sqrt(1 + 0.6275 z - 0.003375 z^2) = 1.15811; A/A0 = 0.85 d/t = 0.324869; Pf = 1749.56 x 0.938355
-    = 1641.7 psi. Table values are rounded to 1 psi and inputs to 3 decimals, so tolerance is 1.5 psi.'
+    = 1641.7 psi. Table values are rounded to 1 psi, so tolerance is 0.5 psi.'
 - id: dnv-partb-kiefner-bt1
   function: digitalmodel.asset_integrity.dnv_rp_f101:dnv_f101_single_defect
   call: digitalmodel.asset_integrity.dnv_rp_f101:dnv_f101_single_defect
@@ -124,7 +125,7 @@ cases:
   expected:
     Pf: 1876
   tolerance:
-    abs: 1.5
+    abs: 0.5
   units:
     D: in
     t: in
@@ -141,7 +142,7 @@ cases:
       Based on Actual Remaining Wall Thickness, ORNL/TM-2019/1192 (May 2019), Eqs. 2, 5, 6, 8, 10, 11
   hand_calculation: 'Published ''DNV 2000'' prediction 1876 psi (actual UTS as fu). Recomputed: Q = sqrt(1 + 0.31
     L^2/(D t)) = 1.08123; 2 t fu/(D - t) = 1963.01; d/t = 0.382199; Pf = 1963.01 x (1 - d/t)/(1 - d/(t Q)) = 1963.01
-    x 0.955585 = 1875.8 psi. Table values are rounded to 1 psi and inputs to 3 decimals, so tolerance is 1.5 psi.'
+    x 0.955585 = 1875.8 psi. Table values are rounded to 1 psi, so tolerance is 0.5 psi.'
 - id: b31g-kiefner-bt4
   function: digitalmodel.asset_integrity.corroded_pipe:b31g_original
   call: digitalmodel.asset_integrity.corroded_pipe:b31g_original
@@ -154,9 +155,9 @@ cases:
   outputs:
     Pf: failure_pressure_psi
   expected:
-    Pf: 1325
+    Pf: 1324.192276057
   tolerance:
-    abs: 1.5
+    rel: 1.0e-09
   units:
     D: in
     t: in
@@ -165,16 +166,18 @@ cases:
     smys_psi: psi
     Pf: psi
   source:
-    type: published_table
-    ref: Kiefner, J. F. and Zelenak, P. A., Comparison of the Accuracy of Nine Methods for Determining the Remaining
-      Strength of Corroded Pipe, final report to Winmar Consulting Services, 10 Oct 2002 (PHMSA R&D record, Performance
-      of Offshore Pipelines report 02-48, Section 8), Table 1, burst test 4; equations p. 5-6 of the same report
-      and Oland, Lower and Rose, Review of Methods for Determining the Strength of Corroded Natural Gas Pipelines
-      Based on Actual Remaining Wall Thickness, ORNL/TM-2019/1192 (May 2019), Eqs. 2, 5, 6, 8, 10, 11
-  hand_calculation: 'Published B31G prediction 1325 psi (actual yield strength used as SMYS). Recomputed: flow 1.1
-    x 63800 = 70180 psi; z = L^2/(D t) = 2.6889 <= 20; M = sqrt(1 + 0.8 z) = 1.77514; A/A0 = (2/3)(d/t) = 0.426667;
-    Pf = 2 S t/D (1 - A/A0)/(1 - A/A0/M) = 1754.5 x 0.754741 = 1324.2 psi. Table values are rounded to 1 psi and
-    inputs to 3 decimals, so tolerance is 1.5 psi.'
+    type: hand_calculation
+    ref: Oland, Lower and Rose, Review of Methods for Determining the Strength of Corroded Natural Gas Pipelines
+      Based on Actual Remaining Wall Thickness, ORNL/TM-2019/1192 (May 2019), Eqs. 7-8 (Folias term sqrt(1 + 0.8
+      z)); inputs from Kiefner, J. F. and Zelenak, P. A., Comparison of the Accuracy of Nine Methods for Determining
+      the Remaining Strength of Corroded Pipe, final report to Winmar Consulting Services, 10 Oct 2002 (PHMSA R&D
+      record, Performance of Offshore Pipelines report 02-48, Section 8), Table 1, burst test 4
+  hand_calculation: 'Formula check, not the printed value. Flow 1.1 x 63800 = 70180 psi; 2 S t/D = 2 x 70180 x 0.375/30
+    = 1754.5 psi; z = 5.5^2/(30 x 0.375) = 2.688889 <= 20; M = sqrt(1 + 0.8 z) = 1.775137; A/A0 = (2/3)(0.24/0.375)
+    = 0.426667; Pf = 1754.5 x 0.573333/(1 - 0.426667/1.775137) = 1324.192276 psi. Table 1 prints 1325, 0.81 psi away,
+    outside whole-psi rounding: the table used 0.893^2 = 0.797449 in the Folias term, which gives M = 1.773204 and
+    Pf = 1324.649204 psi, rounding to 1325. The module uses the ORNL coefficient 0.8, so this case scores the formula
+    to rel 1e-9; the 0.893^2 convention is checked in the test file.'
 - id: modb31g-kiefner-bt4
   function: digitalmodel.asset_integrity.corroded_pipe:modified_b31g
   call: digitalmodel.asset_integrity.corroded_pipe:modified_b31g
@@ -189,7 +192,7 @@ cases:
   expected:
     Pf: 1262
   tolerance:
-    abs: 1.5
+    abs: 0.5
   units:
     D: in
     t: in
@@ -206,7 +209,7 @@ cases:
       Based on Actual Remaining Wall Thickness, ORNL/TM-2019/1192 (May 2019), Eqs. 2, 5, 6, 8, 10, 11
   hand_calculation: 'Published Modified B31G prediction 1262 psi. Recomputed: flow SMYS + 10 ksi = 73800 psi; z
     = 2.6889; M = sqrt(1 + 0.6275 z - 0.003375 z^2) = 1.63183; A/A0 = 0.85 d/t = 0.544; Pf = 1845 x 0.684035 = 1262.0
-    psi. Table values are rounded to 1 psi and inputs to 3 decimals, so tolerance is 1.5 psi.'
+    psi. Table values are rounded to 1 psi, so tolerance is 0.5 psi.'
 - id: dnv-partb-kiefner-bt4
   function: digitalmodel.asset_integrity.dnv_rp_f101:dnv_f101_single_defect
   call: digitalmodel.asset_integrity.dnv_rp_f101:dnv_f101_single_defect
@@ -221,7 +224,7 @@ cases:
   expected:
     Pf: 1393
   tolerance:
-    abs: 1.5
+    abs: 0.5
   units:
     D: in
     t: in
@@ -238,7 +241,7 @@ cases:
       Based on Actual Remaining Wall Thickness, ORNL/TM-2019/1192 (May 2019), Eqs. 2, 5, 6, 8, 10, 11
   hand_calculation: 'Published ''DNV 2000'' prediction 1393 psi (actual UTS as fu). Recomputed: Q = sqrt(1 + 0.31
     L^2/(D t)) = 1.35409; 2 t fu/(D - t) = 2040.51; d/t = 0.64; Pf = 2040.51 x (1 - d/t)/(1 - d/(t Q)) = 2040.51
-    x 0.682649 = 1392.9 psi. Table values are rounded to 1 psi and inputs to 3 decimals, so tolerance is 1.5 psi.'
+    x 0.682649 = 1392.9 psi. Table values are rounded to 1 psi, so tolerance is 0.5 psi.'
 - id: b31g-kiefner-bt35
   function: digitalmodel.asset_integrity.corroded_pipe:b31g_original
   call: digitalmodel.asset_integrity.corroded_pipe:b31g_original
@@ -253,7 +256,7 @@ cases:
   expected:
     Pf: 766
   tolerance:
-    abs: 1.5
+    abs: 0.5
   units:
     D: in
     t: in
@@ -270,8 +273,7 @@ cases:
       Based on Actual Remaining Wall Thickness, ORNL/TM-2019/1192 (May 2019), Eqs. 2, 5, 6, 8, 10, 11
   hand_calculation: 'Published B31G prediction 766 psi (actual yield strength used as SMYS). Recomputed: flow 1.1
     x 28600 = 31460 psi; z = L^2/(D t) = 5.0403 <= 20; M = sqrt(1 + 0.8 z) = 2.24327; A/A0 = (2/3)(d/t) = 0.516129;
-    Pf = 2 S t/D (1 - A/A0)/(1 - A/A0/M) = 1219.08 x 0.628468 = 766.1 psi. Table values are rounded to 1 psi and
-    inputs to 3 decimals, so tolerance is 1.5 psi.'
+    Pf = 2 S t/D (1 - A/A0)/(1 - A/A0/M) = 1219.08 x 0.628468 = 766.1 psi. Table values are rounded to 1 psi, so tolerance is 0.5 psi.'
 - id: modb31g-kiefner-bt35
   function: digitalmodel.asset_integrity.corroded_pipe:modified_b31g
   call: digitalmodel.asset_integrity.corroded_pipe:modified_b31g
@@ -286,7 +288,7 @@ cases:
   expected:
     Pf: 759
   tolerance:
-    abs: 1.5
+    abs: 0.5
   units:
     D: in
     t: in
@@ -303,7 +305,7 @@ cases:
       Based on Actual Remaining Wall Thickness, ORNL/TM-2019/1192 (May 2019), Eqs. 2, 5, 6, 8, 10, 11
   hand_calculation: 'Published Modified B31G prediction 759 psi. Recomputed: flow SMYS + 10 ksi = 38600 psi; z =
     5.0403; M = sqrt(1 + 0.6275 z - 0.003375 z^2) = 2.01917; A/A0 = 0.85 d/t = 0.658065; Pf = 1495.75 x 0.507253
-    = 758.7 psi. Table values are rounded to 1 psi and inputs to 3 decimals, so tolerance is 1.5 psi.'
+    = 758.7 psi. Table values are rounded to 1 psi, so tolerance is 0.5 psi.'
 - id: dnv-partb-kiefner-bt35
   function: digitalmodel.asset_integrity.dnv_rp_f101:dnv_f101_single_defect
   call: digitalmodel.asset_integrity.dnv_rp_f101:dnv_f101_single_defect
@@ -318,7 +320,7 @@ cases:
   expected:
     Pf: 821
   tolerance:
-    abs: 1.5
+    abs: 0.5
   units:
     D: in
     t: in
@@ -335,7 +337,7 @@ cases:
       Based on Actual Remaining Wall Thickness, ORNL/TM-2019/1192 (May 2019), Eqs. 2, 5, 6, 8, 10, 11
   hand_calculation: 'Published ''DNV 2000'' prediction 821 psi (actual UTS as fu). Recomputed: Q = sqrt(1 + 0.31
     L^2/(D t)) = 1.60078; 2 t fu/(D - t) = 1876.99; d/t = 0.774194; Pf = 1876.99 x (1 - d/t)/(1 - d/(t Q)) = 1876.99
-    x 0.4373 = 820.8 psi. Table values are rounded to 1 psi and inputs to 3 decimals, so tolerance is 1.5 psi.'
+    x 0.4373 = 820.8 psi. Table values are rounded to 1 psi, so tolerance is 0.5 psi.'
 - id: b31g-kiefner-bt44
   function: digitalmodel.asset_integrity.corroded_pipe:b31g_original
   call: digitalmodel.asset_integrity.corroded_pipe:b31g_original
@@ -350,7 +352,7 @@ cases:
   expected:
     Pf: 1048
   tolerance:
-    abs: 1.5
+    abs: 0.5
   units:
     D: in
     t: in
@@ -367,8 +369,7 @@ cases:
       Based on Actual Remaining Wall Thickness, ORNL/TM-2019/1192 (May 2019), Eqs. 2, 5, 6, 8, 10, 11
   hand_calculation: 'Published B31G prediction 1048 psi (actual yield strength used as SMYS). Recomputed: flow 1.1
     x 52000 = 57200 psi; z = L^2/(D t) = 19.345 <= 20; M = sqrt(1 + 0.8 z) = 4.05909; A/A0 = (2/3)(d/t) = 0.465201;
-    Pf = 2 S t/D (1 - A/A0)/(1 - A/A0/M) = 1735.07 x 0.604024 = 1048.0 psi. Table values are rounded to 1 psi and
-    inputs to 3 decimals, so tolerance is 1.5 psi.'
+    Pf = 2 S t/D (1 - A/A0)/(1 - A/A0/M) = 1735.07 x 0.604024 = 1048.0 psi. Table values are rounded to 1 psi, so tolerance is 0.5 psi.'
 - id: modb31g-kiefner-bt44
   function: digitalmodel.asset_integrity.corroded_pipe:modified_b31g
   call: digitalmodel.asset_integrity.corroded_pipe:modified_b31g
@@ -383,7 +384,7 @@ cases:
   expected:
     Pf: 924
   tolerance:
-    abs: 1.5
+    abs: 0.5
   units:
     D: in
     t: in
@@ -400,7 +401,7 @@ cases:
       Based on Actual Remaining Wall Thickness, ORNL/TM-2019/1192 (May 2019), Eqs. 2, 5, 6, 8, 10, 11
   hand_calculation: 'Published Modified B31G prediction 924 psi. Recomputed: flow SMYS + 10 ksi = 62000 psi; z =
     19.345; M = sqrt(1 + 0.6275 z - 0.003375 z^2) = 3.44617; A/A0 = 0.85 d/t = 0.593132; Pf = 1880.67 x 0.491454
-    = 924.3 psi. Table values are rounded to 1 psi and inputs to 3 decimals, so tolerance is 1.5 psi.'
+    = 924.3 psi. Table values are rounded to 1 psi, so tolerance is 0.5 psi.'
 - id: dnv-partb-kiefner-bt44
   function: digitalmodel.asset_integrity.dnv_rp_f101:dnv_f101_single_defect
   call: digitalmodel.asset_integrity.dnv_rp_f101:dnv_f101_single_defect
@@ -415,7 +416,7 @@ cases:
   expected:
     Pf: 759
   tolerance:
-    abs: 1.5
+    abs: 0.5
   units:
     D: in
     t: in
@@ -432,7 +433,7 @@ cases:
       Based on Actual Remaining Wall Thickness, ORNL/TM-2019/1192 (May 2019), Eqs. 2, 5, 6, 8, 10, 11
   hand_calculation: 'Published ''DNV 2000'' prediction 759 psi (actual UTS as fu). Recomputed: Q = sqrt(1 + 0.31
     L^2/(D t)) = 2.64519; 2 t fu/(D - t) = 1848.03; d/t = 0.697802; Pf = 1848.03 x (1 - d/t)/(1 - d/(t Q)) = 1848.03
-    x 0.410484 = 758.6 psi. Table values are rounded to 1 psi and inputs to 3 decimals, so tolerance is 1.5 psi.'
+    x 0.410484 = 758.6 psi. Table values are rounded to 1 psi, so tolerance is 0.5 psi.'
 - id: b31g-kiefner-bt204
   function: digitalmodel.asset_integrity.corroded_pipe:b31g_original
   call: digitalmodel.asset_integrity.corroded_pipe:b31g_original
@@ -447,7 +448,7 @@ cases:
   expected:
     Pf: 718
   tolerance:
-    abs: 1.5
+    abs: 0.5
   units:
     D: in
     t: in
@@ -464,7 +465,7 @@ cases:
       Based on Actual Remaining Wall Thickness, ORNL/TM-2019/1192 (May 2019), Eqs. 2, 5, 6, 8, 10, 11
   hand_calculation: 'Published B31G prediction 718 psi (actual yield strength used as SMYS). Recomputed: flow 1.1
     x 52200 = 57420 psi; z = 22.072 > 20, long-flaw branch Pf = 2 S t/D (1 - d/t) = 1770.45 x 0.405405 = 717.8 psi.
-    Table values are rounded to 1 psi and inputs to 3 decimals, so tolerance is 1.5 psi.'
+    Table values are rounded to 1 psi, so tolerance is 0.5 psi.'
 - id: modb31g-kiefner-bt204
   function: digitalmodel.asset_integrity.corroded_pipe:modified_b31g
   call: digitalmodel.asset_integrity.corroded_pipe:modified_b31g
@@ -479,7 +480,7 @@ cases:
   expected:
     Pf: 1102
   tolerance:
-    abs: 1.5
+    abs: 0.5
   units:
     D: in
     t: in
@@ -496,7 +497,7 @@ cases:
       Based on Actual Remaining Wall Thickness, ORNL/TM-2019/1192 (May 2019), Eqs. 2, 5, 6, 8, 10, 11
   hand_calculation: 'Published Modified B31G prediction 1102 psi. Recomputed: flow SMYS + 10 ksi = 62200 psi; z
     = 22.072; M = sqrt(1 + 0.6275 z - 0.003375 z^2) = 3.63401; A/A0 = 0.85 d/t = 0.505405; Pf = 1917.83 x 0.574493
-    = 1101.8 psi. Table values are rounded to 1 psi and inputs to 3 decimals, so tolerance is 1.5 psi.'
+    = 1101.8 psi. Table values are rounded to 1 psi, so tolerance is 0.5 psi.'
 - id: dnv-partb-kiefner-bt204
   function: digitalmodel.asset_integrity.dnv_rp_f101:dnv_f101_single_defect
   call: digitalmodel.asset_integrity.dnv_rp_f101:dnv_f101_single_defect
@@ -511,7 +512,7 @@ cases:
   expected:
     Pf: 1064
   tolerance:
-    abs: 1.5
+    abs: 0.5
   units:
     D: in
     t: in
@@ -528,7 +529,7 @@ cases:
       Based on Actual Remaining Wall Thickness, ORNL/TM-2019/1192 (May 2019), Eqs. 2, 5, 6, 8, 10, 11
   hand_calculation: 'Published ''DNV 2000'' prediction 1064 psi (actual UTS as fu). Recomputed: Q = sqrt(1 + 0.31
     L^2/(D t)) = 2.80042; 2 t fu/(D - t) = 2066.86; d/t = 0.594595; Pf = 2066.86 x (1 - d/t)/(1 - d/(t Q)) = 2066.86
-    x 0.514685 = 1063.8 psi. Table values are rounded to 1 psi and inputs to 3 decimals, so tolerance is 1.5 psi.'
+    x 0.514685 = 1063.8 psi. Table values are rounded to 1 psi, so tolerance is 0.5 psi.'
 - id: b31g-kiefner-bt92
   function: digitalmodel.asset_integrity.corroded_pipe:b31g_original
   call: digitalmodel.asset_integrity.corroded_pipe:b31g_original
@@ -543,7 +544,7 @@ cases:
   expected:
     Pf: 1207
   tolerance:
-    abs: 1.5
+    abs: 0.5
   units:
     D: in
     t: in
@@ -560,7 +561,7 @@ cases:
       Based on Actual Remaining Wall Thickness, ORNL/TM-2019/1192 (May 2019), Eqs. 2, 5, 6, 8, 10, 11
   hand_calculation: 'Published B31G prediction 1207 psi (actual yield strength used as SMYS). Recomputed: flow 1.1
     x 57500 = 63250 psi; z = 47.153 > 20, long-flaw branch Pf = 2 S t/D (1 - d/t) = 1681.4 x 0.717868 = 1207.0 psi.
-    Table values are rounded to 1 psi and inputs to 3 decimals, so tolerance is 1.5 psi.'
+    Table values are rounded to 1 psi, so tolerance is 0.5 psi.'
 - id: modb31g-kiefner-bt92
   function: digitalmodel.asset_integrity.corroded_pipe:modified_b31g
   call: digitalmodel.asset_integrity.corroded_pipe:modified_b31g
@@ -575,7 +576,7 @@ cases:
   expected:
     Pf: 1436
   tolerance:
-    abs: 1.5
+    abs: 0.5
   units:
     D: in
     t: in
@@ -592,7 +593,7 @@ cases:
       Based on Actual Remaining Wall Thickness, ORNL/TM-2019/1192 (May 2019), Eqs. 2, 5, 6, 8, 10, 11
   hand_calculation: 'Published Modified B31G prediction 1436 psi. Recomputed: flow SMYS + 10 ksi = 67500 psi; z
     = 47.153; M = sqrt(1 + 0.6275 z - 0.003375 z^2) = 4.80462; A/A0 = 0.85 d/t = 0.239812; Pf = 1794.38 x 0.800125
-    = 1435.7 psi. Table values are rounded to 1 psi and inputs to 3 decimals, so tolerance is 1.5 psi.'
+    = 1435.7 psi. Table values are rounded to 1 psi, so tolerance is 0.5 psi.'
 - id: dnv-partb-kiefner-bt92
   function: digitalmodel.asset_integrity.dnv_rp_f101:dnv_f101_single_defect
   call: digitalmodel.asset_integrity.dnv_rp_f101:dnv_f101_single_defect
@@ -607,7 +608,7 @@ cases:
   expected:
     Pf: 1595
   tolerance:
-    abs: 1.5
+    abs: 0.5
   units:
     D: in
     t: in
@@ -624,7 +625,7 @@ cases:
       Based on Actual Remaining Wall Thickness, ORNL/TM-2019/1192 (May 2019), Eqs. 2, 5, 6, 8, 10, 11
   hand_calculation: 'Published ''DNV 2000'' prediction 1595 psi (actual UTS as fu). Recomputed: Q = sqrt(1 + 0.31
     L^2/(D t)) = 3.95187; 2 t fu/(D - t) = 2063.71; d/t = 0.282132; Pf = 2063.71 x (1 - d/t)/(1 - d/(t Q)) = 2063.71
-    x 0.773058 = 1595.4 psi. Table values are rounded to 1 psi and inputs to 3 decimals, so tolerance is 1.5 psi.'
+    x 0.773058 = 1595.4 psi. Table values are rounded to 1 psi, so tolerance is 0.5 psi.'
 - id: b31g-kiefner-bt57
   function: digitalmodel.asset_integrity.corroded_pipe:b31g_original
   call: digitalmodel.asset_integrity.corroded_pipe:b31g_original
@@ -639,7 +640,7 @@ cases:
   expected:
     Pf: 389
   tolerance:
-    abs: 1.5
+    abs: 0.5
   units:
     D: in
     t: in
@@ -656,7 +657,7 @@ cases:
       Based on Actual Remaining Wall Thickness, ORNL/TM-2019/1192 (May 2019), Eqs. 2, 5, 6, 8, 10, 11
   hand_calculation: 'Published B31G prediction 389 psi (actual yield strength used as SMYS). Recomputed: flow 1.1
     x 48200 = 53020 psi; z = 54.211 > 20, long-flaw branch Pf = 2 S t/D (1 - d/t) = 1643.62 x 0.236559 = 388.8 psi.
-    Table values are rounded to 1 psi and inputs to 3 decimals, so tolerance is 1.5 psi.'
+    Table values are rounded to 1 psi, so tolerance is 0.5 psi.'
 - id: modb31g-kiefner-bt57
   function: digitalmodel.asset_integrity.corroded_pipe:modified_b31g
   call: digitalmodel.asset_integrity.corroded_pipe:modified_b31g
@@ -671,7 +672,7 @@ cases:
   expected:
     Pf: 727
   tolerance:
-    abs: 1.5
+    abs: 0.5
   units:
     D: in
     t: in
@@ -687,8 +688,7 @@ cases:
       and Oland, Lower and Rose, Review of Methods for Determining the Strength of Corroded Natural Gas Pipelines
       Based on Actual Remaining Wall Thickness, ORNL/TM-2019/1192 (May 2019), Eqs. 2, 5, 6, 8, 10, 11
   hand_calculation: 'Published Modified B31G prediction 727 psi. Recomputed: flow SMYS + 10 ksi = 58200 psi; z =
-    54.211; M = 0.032 z + 3.3 = 5.03477; A/A0 = 0.85 d/t = 0.648925; Pf = 1804.2 x 0.40302 = 727.1 psi. Table values
-    are rounded to 1 psi and inputs to 3 decimals, so tolerance is 1.5 psi.'
+    54.211; M = 0.032 z + 3.3 = 5.03477; A/A0 = 0.85 d/t = 0.648925; Pf = 1804.2 x 0.40302 = 727.1 psi. Table values are rounded to 1 psi, so tolerance is 0.5 psi.'
 - id: dnv-partb-kiefner-bt57
   function: digitalmodel.asset_integrity.dnv_rp_f101:dnv_f101_single_defect
   call: digitalmodel.asset_integrity.dnv_rp_f101:dnv_f101_single_defect
@@ -703,7 +703,7 @@ cases:
   expected:
     Pf: 576
   tolerance:
-    abs: 1.5
+    abs: 0.5
   units:
     D: in
     t: in
@@ -720,7 +720,7 @@ cases:
       Based on Actual Remaining Wall Thickness, ORNL/TM-2019/1192 (May 2019), Eqs. 2, 5, 6, 8, 10, 11
   hand_calculation: 'Published ''DNV 2000'' prediction 576 psi (actual UTS as fu). Recomputed: Q = sqrt(1 + 0.31
     L^2/(D t)) = 4.21966; 2 t fu/(D - t) = 1993.19; d/t = 0.763441; Pf = 1993.19 x (1 - d/t)/(1 - d/(t Q)) = 1993.19
-    x 0.288812 = 575.7 psi. Table values are rounded to 1 psi and inputs to 3 decimals, so tolerance is 1.5 psi.'
+    x 0.288812 = 575.7 psi. Table values are rounded to 1 psi, so tolerance is 0.5 psi.'
 - id: b31g-kiefner-mf125
   function: digitalmodel.asset_integrity.corroded_pipe:b31g_original
   call: digitalmodel.asset_integrity.corroded_pipe:b31g_original
@@ -735,7 +735,7 @@ cases:
   expected:
     Pf: 1751
   tolerance:
-    abs: 1.5
+    abs: 0.5
   units:
     D: in
     t: in
@@ -752,7 +752,7 @@ cases:
       Based on Actual Remaining Wall Thickness, ORNL/TM-2019/1192 (May 2019), Eqs. 2, 5, 6, 8, 10, 11
   hand_calculation: 'Published B31G prediction 1751 psi (actual yield strength used as SMYS). Recomputed: flow 1.1
     x 65400 = 71940 psi; z = 1234.6 > 20, long-flaw branch Pf = 2 S t/D (1 - d/t) = 2913.57 x 0.600823 = 1750.5
-    psi. Table values are rounded to 1 psi and inputs to 3 decimals, so tolerance is 1.5 psi.'
+    psi. Table values are rounded to 1 psi, so tolerance is 0.5 psi.'
 - id: modb31g-kiefner-mf125
   function: digitalmodel.asset_integrity.corroded_pipe:modified_b31g
   call: digitalmodel.asset_integrity.corroded_pipe:modified_b31g
@@ -767,7 +767,7 @@ cases:
   expected:
     Pf: 2034
   tolerance:
-    abs: 1.5
+    abs: 0.5
   units:
     D: in
     t: in
@@ -783,8 +783,7 @@ cases:
       and Oland, Lower and Rose, Review of Methods for Determining the Strength of Corroded Natural Gas Pipelines
       Based on Actual Remaining Wall Thickness, ORNL/TM-2019/1192 (May 2019), Eqs. 2, 5, 6, 8, 10, 11
   hand_calculation: 'Published Modified B31G prediction 2034 psi. Recomputed: flow SMYS + 10 ksi = 75400 psi; z
-    = 1234.6; M = 0.032 z + 3.3 = 42.8062; A/A0 = 0.85 d/t = 0.3393; Pf = 3053.7 x 0.665978 = 2033.7 psi. Table
-    values are rounded to 1 psi and inputs to 3 decimals, so tolerance is 1.5 psi.'
+    = 1234.6; M = 0.032 z + 3.3 = 42.8062; A/A0 = 0.85 d/t = 0.3393; Pf = 3053.7 x 0.665978 = 2033.7 psi. Table values are rounded to 1 psi, so tolerance is 0.5 psi.'
 - id: dnv-partb-kiefner-mf125
   function: digitalmodel.asset_integrity.dnv_rp_f101:dnv_f101_single_defect
   call: digitalmodel.asset_integrity.dnv_rp_f101:dnv_f101_single_defect
@@ -799,7 +798,7 @@ cases:
   expected:
     Pf: 1673
   tolerance:
-    abs: 1.5
+    abs: 0.5
   units:
     D: in
     t: in
@@ -816,7 +815,7 @@ cases:
       Based on Actual Remaining Wall Thickness, ORNL/TM-2019/1192 (May 2019), Eqs. 2, 5, 6, 8, 10, 11
   hand_calculation: 'Published ''DNV 2000'' prediction 1673 psi (actual UTS as fu). Recomputed: Q = sqrt(1 + 0.31
     L^2/(D t)) = 19.5887; 2 t fu/(D - t) = 2728.25; d/t = 0.399177; Pf = 2728.25 x (1 - d/t)/(1 - d/(t Q)) = 2728.25
-    x 0.613321 = 1673.3 psi. Table values are rounded to 1 psi and inputs to 3 decimals, so tolerance is 1.5 psi.'
+    x 0.613321 = 1673.3 psi. Table values are rounded to 1 psi, so tolerance is 0.5 psi.'
 - id: b31g-kiefner-bt62
   function: digitalmodel.asset_integrity.corroded_pipe:b31g_original
   call: digitalmodel.asset_integrity.corroded_pipe:b31g_original
@@ -831,7 +830,7 @@ cases:
   expected:
     Pf: 38
   tolerance:
-    abs: 1.5
+    abs: 0.5
   units:
     D: in
     t: in
@@ -848,7 +847,7 @@ cases:
       Based on Actual Remaining Wall Thickness, ORNL/TM-2019/1192 (May 2019), Eqs. 2, 5, 6, 8, 10, 11
   hand_calculation: 'Published B31G prediction 38 psi (actual yield strength used as SMYS). Recomputed: flow 1.1
     x 37900 = 41690 psi; z = 159.01 > 20, long-flaw branch Pf = 2 S t/D (1 - d/t) = 1179.83 x 0.0318021 = 37.5 psi.
-    Table values are rounded to 1 psi and inputs to 3 decimals, so tolerance is 1.5 psi.'
+    Table values are rounded to 1 psi, so tolerance is 0.5 psi.'
 - id: modb31g-kiefner-bt62
   function: digitalmodel.asset_integrity.corroded_pipe:modified_b31g
   call: digitalmodel.asset_integrity.corroded_pipe:modified_b31g
@@ -863,7 +862,7 @@ cases:
   expected:
     Pf: 266
   tolerance:
-    abs: 1.5
+    abs: 0.5
   units:
     D: in
     t: in
@@ -879,8 +878,7 @@ cases:
       and Oland, Lower and Rose, Review of Methods for Determining the Strength of Corroded Natural Gas Pipelines
       Based on Actual Remaining Wall Thickness, ORNL/TM-2019/1192 (May 2019), Eqs. 2, 5, 6, 8, 10, 11
   hand_calculation: 'Published Modified B31G prediction 266 psi. Recomputed: flow SMYS + 10 ksi = 47900 psi; z =
-    159.01; M = 0.032 z + 3.3 = 8.38834; A/A0 = 0.85 d/t = 0.822968; Pf = 1355.57 x 0.196289 = 266.1 psi. Table
-    values are rounded to 1 psi and inputs to 3 decimals, so tolerance is 1.5 psi.'
+    159.01; M = 0.032 z + 3.3 = 8.38834; A/A0 = 0.85 d/t = 0.822968; Pf = 1355.57 x 0.196289 = 266.1 psi. Table values are rounded to 1 psi, so tolerance is 0.5 psi.'
 - id: dnv-partb-kiefner-bt62
   function: digitalmodel.asset_integrity.dnv_rp_f101:dnv_f101_single_defect
   call: digitalmodel.asset_integrity.dnv_rp_f101:dnv_f101_single_defect
@@ -895,7 +893,7 @@ cases:
   expected:
     Pf: 64
   tolerance:
-    abs: 1.5
+    abs: 0.5
   units:
     D: in
     t: in
@@ -912,7 +910,7 @@ cases:
       Based on Actual Remaining Wall Thickness, ORNL/TM-2019/1192 (May 2019), Eqs. 2, 5, 6, 8, 10, 11
   hand_calculation: 'Published ''DNV 2000'' prediction 64 psi (actual UTS as fu). Recomputed: Q = sqrt(1 + 0.31
     L^2/(D t)) = 7.09178; 2 t fu/(D - t) = 1745.34; d/t = 0.968198; Pf = 1745.34 x (1 - d/t)/(1 - d/(t Q)) = 1745.34
-    x 0.0368303 = 64.3 psi. Table values are rounded to 1 psi and inputs to 3 decimals, so tolerance is 1.5 psi.'
+    x 0.0368303 = 64.3 psi. Table values are rounded to 1 psi, so tolerance is 0.5 psi.'
 - id: folias-modified-z50-boundary
   function: digitalmodel.asset_integrity.corroded_pipe:folias_modified
   call: digitalmodel.asset_integrity.corroded_pipe:folias_modified
@@ -1344,7 +1342,8 @@ cases:
       Corroded Pipe, final report to Winmar Consulting Services, 10 Oct 2002 (PHMSA R&D record, Performance of Offshore
       Pipelines report 02-48, Section 8), Table 1, p. 6
   hand_calculation: 'd/t = 0.8: B = sqrt((d/t/(1.1 d/t - 0.15))^2 - 1) = 0.448303, capped at 4.0 -> B = 0.448303;
-    L = 1.12 B sqrt(D t) = 1.12 x 0.448303 x 3.4641 = 1.739324 in.'
+    L = 1.12 B sqrt(D t) = 1.12 x 0.448303 x 3.4641 = 1.739324 in. This is the formula
+    boundary at d/t = 0.8 (ORNL states Eq. 3 for d/t below 80 %), not a qualified acceptance length.'
 - id: b31g-allowable-length-dt5-no-limit
   assumed: true
   function: digitalmodel.asset_integrity.corroded_pipe:b31g_original_allowable_length
@@ -1989,6 +1988,7 @@ cases:
   hand_calculation: 'Limit 2 sqrt(D t) = 6.32456 in. Governing candidate: single; Pf = 3543.446210 psi. ASSUMED:
     the interaction rule could not be confirmed in a second public source.'
 - id: ffs-level1-mawp-design-factor
+  assumed: true
   function: digitalmodel.asset_integrity.rsf_calculations:check_ffs_level1
   call: digitalmodel.asset_integrity.rsf_calculations:check_ffs_level1
   kwargs:
@@ -2017,9 +2017,14 @@ cases:
     ref: 49 CFR 192.105 (design formula P = (2 S t / D) F E T) and 192.111 (design factor F by class); Oland, Lower
       and Rose, Review of Methods for Determining the Strength of Corroded Natural Gas Pipelines Based on Actual
       Remaining Wall Thickness, ORNL/TM-2019/1192 (May 2019), Sect. 2.4.1 (P = 2 S t F T / D)
-  hand_calculation: 'Re-rated pressure of a 20 in X52 pipe with 0.30 in remaining, most lenient code factor (class
-    1, F = 0.72, E = T = 1): P = 2 x 52000 x 0.30/20 x 0.72 = 1123.2 psi. 2 S t/D alone (1560 psi) is the pressure
-    at which hoop stress reaches SMYS, not an allowable pressure.'
+  hand_calculation: 'ASSUMED: no public source found that re-rates a corroded line this way with these inputs.
+    The module returns 2 S E t_measured/D = 2 x 52000 x 0.300/20 = 1560 psi, the pressure at which hoop stress
+    reaches SMYS. The expected 1123.2 psi = 1560 x 0.72 assumes the class 1 design factor applied to the measured
+    wall. 49 CFR 192.105(a) uses nominal wall for design: 2 x 52000 x 0.312/20 x 0.72 (192.111(a), class 1, E =
+    T = 1) = 1168.128 psi; 1200 psi would need t = 1200 x 20/(2 x 52000 x 0.72) = 0.320513 in, and the case supplies
+    t_required = 0.25 in. Neither design pressure is an API 579 re-rating, and transmission-line corrosion goes
+    to 192.485(c) and 192.712(b). The concern stands that yield-level pressure is used as allowable (#6032), but
+    this comparison is not scored until a re-rating reference with consistent inputs is found.'
 - id: ffs-calculate-rsf-ratios
   function: digitalmodel.asset_integrity.rsf_calculations:calculate_rsf
   call: digitalmodel.asset_integrity.rsf_calculations:calculate_rsf
@@ -2743,9 +2748,14 @@ cases:
     verdict: '-'
   source:
     type: standard
-    ref: '49 CFR 192.309(b)(2)-(3): a dent affecting a longitudinal or girth weld, or deeper than 2 % of the diameter
-      in pipe over 12.75 in, is removed or repaired'
-  hand_calculation: '0.72/24 = 3 % of the diameter, on a weld: removal or repair, so the screen rejects.'
+    ref: '49 CFR 192.309(b): in steel pipe to be operated at a hoop stress of 20 % of SMYS or more, a dent affecting
+      a longitudinal or girth weld is removed ((b)(2)); at 40 % of SMYS or more, so is a dent deeper than 2 % of
+      the nominal diameter in pipe over 12.75 in ((b)(3))'
+  hand_calculation: 'Scenario (stated premise, not a function input): new construction of 24 in pipe to be operated
+    at 72 % of SMYS (class 1 design factor), above both the 20 % trigger of (b)(2) and the 40 % trigger of (b)(3).
+    The dent is on a weld and 0.72/24 = 3 % > 2 % of the diameter, so both provisions require removal: REJECT.
+    Screen-only check: assess_dent takes no hoop stress, and its own 2 % OD weld screen rejects at any stress, also
+    below 20 % SMYS where 192.309(b) does not apply.'
 - id: nde-pulse-peak-signed
   function: digitalmodel.nde.pulse_timing:pulse_peak_time
   call: digitalmodel.nde.pulse_timing:pulse_peak_time
