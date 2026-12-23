@@ -8,9 +8,13 @@ import numpy as np
 
 
 def _require_integer(value: object, name: str) -> int:
-    """Return ``value`` as an int; refuse bools, floats and other non-integers."""
+    """Return ``value`` as an int; refuse bools, durations, floats and other non-integers.
 
-    if isinstance(value, (bool, np.bool_)) or not isinstance(value, Integral):
+    NumPy derives ``timedelta64`` from ``signedinteger``, so it passes
+    ``numbers.Integral``; a duration has a unit and is not a count, so refuse it.
+    """
+
+    if isinstance(value, (bool, np.bool_, np.timedelta64)) or not isinstance(value, Integral):
         raise ValueError(f"{name} must be an integer, got {value!r}")
     return int(value)
 
