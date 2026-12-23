@@ -1,0 +1,971 @@
+{
+ "g": 9.80665,
+ "residual_tol": 1e-09,
+ "cells_refined_total": 383969,
+ "cells_base_total": 22405,
+ "violations_total": 425,
+ "violations_module_tables": 0,
+ "violations_solvers_table": 425,
+ "build_seconds": {
+  "base": 6.414838599972427,
+  "refined": 32.569832400011364
+ },
+ "tables": {
+  "dispersion": {
+   "function": "digitalmodel.hydrodynamics.diffraction.long_wave_limits.wavenumber",
+   "base": {
+    "axes": {
+     "T": 86,
+     "h": 82
+    },
+    "cells": 7052,
+    "violations": {}
+   },
+   "refined": {
+    "axes": {
+     "T": 466,
+     "h": 536
+    },
+    "axis_ranges": {
+     "T": [
+      0.1,
+      90000.0
+     ],
+     "h": [
+      0.01,
+      12000.0
+     ]
+    },
+    "cells": 249776,
+    "refine_passes": 3,
+    "refine_capped": true,
+    "checked": {
+     "no NaN": 249776,
+     "k falls as T rises": 249240,
+     "k falls as h rises": 249310,
+     "L rises with T": 249240,
+     "L rises with h": 249310,
+     "L/L0 rises with h (to the deep limit)": 249310,
+     "L/L0 falls as T rises": 249240,
+     "L/Ls falls as h rises": 249310,
+     "L/Ls rises with T (to the shallow limit)": 249240,
+     "deep limit: L/L0 >= tanh(s)": 249776,
+     "shallow limit: L/Ls >= sqrt(1 - s/3) where s < 3": 249776,
+     "0 < L/L0 <= 1": 249776,
+     "0 < L/Ls <= 1": 249776,
+     "residual <= 1e-09": 249776
+    },
+    "violations": {},
+    "violating_cells": 0,
+    "file_bytes": {
+     "csv": 58283768,
+     "meta": 22604,
+     "parquet": 18191888
+    },
+    "deep_cells": 82911,
+    "shallow_cells": 124382,
+    "max_residual": 8.029996874079402e-16
+   }
+  },
+  "universal": {
+   "function": "digitalmodel.hydrodynamics.diffraction.long_wave_limits.wavenumber",
+   "base": {
+    "axes": {
+     "log10_s": 381
+    },
+    "cells": 381,
+    "violations": {}
+   },
+   "refined": {
+    "axes": {
+     "log10_s": 8077
+    },
+    "axis_ranges": {
+     "log10_s": [
+      -12.0,
+      7.0
+     ]
+    },
+    "cells": 8077,
+    "refine_passes": 6,
+    "refine_capped": false,
+    "checked": {
+     "no NaN": 8077,
+     "kh rises with s": 8076,
+     "L/L0 rises with s (to the deep limit)": 8076,
+     "L/Ls falls as s rises (from the shallow limit)": 8076,
+     "deep limit: L/L0 >= tanh(s)": 8077,
+     "shallow limit: L/Ls >= sqrt(1 - s/3) where s < 3": 8077,
+     "0 < L/L0 <= 1": 8077,
+     "0 < L/Ls <= 1": 8077,
+     "residual <= 1e-09": 8077
+    },
+    "violations": {},
+    "violating_cells": 0,
+    "file_bytes": {
+     "csv": 952484,
+     "meta": 148109,
+     "parquet": 446777
+    },
+    "max_residual": 4.881345526041475e-16
+   }
+  },
+  "current": {
+   "function": "digitalmodel.wave_loads.theory.apparent_period",
+   "base": {
+    "axes": {
+     "U": 24,
+     "T": 30,
+     "h": 11
+    },
+    "cells": 7920,
+    "violations": {}
+   },
+   "refined": {
+    "axes": {
+     "U": 66,
+     "T": 82,
+     "h": 22
+    },
+    "axis_ranges": {
+     "U": [
+      -3.0,
+      3.0
+     ],
+     "T": [
+      0.5,
+      30.0
+     ],
+     "h": [
+      1.0,
+      3000.0
+     ]
+    },
+    "cells": 119064,
+    "refine_passes": 2,
+    "refine_capped": true,
+    "checked": {
+     "no NaN": 119064,
+     "(omega - kU)^2 = g k tanh(kh) to 1e-09": 119064,
+     "k falls as U rises (following current lengthens)": 94350,
+     "T_app > T when U > 0, < T when U < 0, k = k_still at U = 0": 119064,
+     "blocking does not undo as U falls": 117260,
+     "blocking does not undo as T falls": 117612,
+     "deep-water blocking bound U = -g/(4 omega)": 119064
+    },
+    "violations": {},
+    "violating_cells": 0,
+    "file_bytes": {
+     "csv": 18990724,
+     "meta": 3494,
+     "parquet": 4718779
+    },
+    "blocked_cells": 22910,
+    "max_residual": 6.945406684235492e-14
+   }
+  },
+  "solvers": {
+   "function": "the functions in SOLVERS",
+   "base": {
+    "axes": {
+     "T": 86,
+     "h": 82
+    },
+    "cells": 7052,
+    "violations": {
+     "solve_dispersion: residual <= 1e-09": 184,
+     "wind_energy: residual <= 1e-09": 184,
+     "capytaine_screening: residual <= 1e-09": 22,
+     "forward_speed: residual <= 1e-09": 35
+    }
+   },
+   "refined": {
+    "axes": {
+     "T": 86,
+     "h": 82
+    },
+    "axis_ranges": {
+     "T": [
+      0.1,
+      90000.0
+     ],
+     "h": [
+      0.01,
+      12000.0
+     ]
+    },
+    "cells": 7052,
+    "refine_passes": 0,
+    "refine_capped": false,
+    "checked": {
+     "every solver gives a finite k": 7052,
+     "long_wave_limits: residual <= 1e-09": 7052,
+     "wave_loads: residual <= 1e-09": 7052,
+     "solve_dispersion: residual <= 1e-09": 7052,
+     "wind_energy: residual <= 1e-09": 7052,
+     "capytaine_screening: residual <= 1e-09": 7052,
+     "wave_tank: residual <= 1e-09": 7052,
+     "motion_forecast: residual <= 1e-09": 7052,
+     "forward_speed: residual <= 1e-09": 7052
+    },
+    "violations": {
+     "solve_dispersion: residual <= 1e-09": 184,
+     "wind_energy: residual <= 1e-09": 184,
+     "capytaine_screening: residual <= 1e-09": 22,
+     "forward_speed: residual <= 1e-09": 35
+    },
+    "violating_cells": 237,
+    "file_bytes": {
+     "csv": 2096759,
+     "meta": 3065,
+     "parquet": 592937
+    },
+    "breaks_by_solver": {
+     "long_wave_limits": {
+      "cells": 0,
+      "max_residual": 5.624463871394157e-16,
+      "issue": null
+     },
+     "wave_loads": {
+      "cells": 0,
+      "max_residual": 5.399477326175865e-16,
+      "issue": null
+     },
+     "solve_dispersion": {
+      "cells": 184,
+      "max_residual": 8.14317879718141e-06,
+      "issue": 6389,
+      "T_min_s": 1584.89,
+      "h_range_m": [
+       0.01,
+       40.0
+      ],
+      "worst_cell": {
+       "T": 90000.0,
+       "h": 0.0158489,
+       "residual": 8.14317879718141e-06
+      }
+     },
+     "wind_energy": {
+      "cells": 184,
+      "max_residual": 8.14317879718141e-06,
+      "issue": 6389,
+      "T_min_s": 1584.89,
+      "h_range_m": [
+       0.01,
+       40.0
+      ],
+      "worst_cell": {
+       "T": 90000.0,
+       "h": 0.0158489,
+       "residual": 8.14317879718141e-06
+      }
+     },
+     "capytaine_screening": {
+      "cells": 22,
+      "max_residual": 2.3121860576882322e-08,
+      "issue": 6390,
+      "T_min_s": 31622.8,
+      "h_range_m": [
+       500.0,
+       12000.0
+      ],
+      "worst_cell": {
+       "T": 86400.0,
+       "h": 12000.0,
+       "residual": 2.3121860576882322e-08
+      }
+     },
+     "wave_tank": {
+      "cells": 0,
+      "max_residual": 5.399477326175865e-16,
+      "issue": null
+     },
+     "motion_forecast": {
+      "cells": 0,
+      "max_residual": 9.999547496586663e-11,
+      "issue": null
+     },
+     "forward_speed": {
+      "cells": 35,
+      "max_residual": 7.146949332646654e-08,
+      "issue": 6391,
+      "T_min_s": 19952.6,
+      "h_range_m": [
+       158.489,
+       12000.0
+      ],
+      "worst_cell": {
+       "T": 79432.8,
+       "h": 6000.0,
+       "residual": 7.146949332646654e-08
+      }
+     }
+    }
+   }
+  }
+ },
+ "limits": {
+  "deepest_h_m": 12000.0,
+  "deepest_T_le_60s_max_1_minus_L_over_L0": 4.420686039452448e-12,
+  "shallowest_h_m": 0.01,
+  "shallowest_T_ge_10s_max_1_minus_L_over_Ls": 6.709508751634452e-05,
+  "universal_s_min": 1e-12,
+  "universal_L_over_Ls_at_s_min": 0.9999999999998331,
+  "universal_s_max": 10000000.0,
+  "universal_L_over_L0_at_s_max": 1.0
+ },
+ "timing": {
+  "points": 2000,
+  "dispersion_lookup_us": 25.78644998720847,
+  "universal_lookup_us": 10.887849988648668,
+  "direct_call_us": 2.737150003667921,
+  "rel_error_k_dispersion_table_log10_k": {
+   "median": 0.00013221237228955296,
+   "p99": 0.006491868045262583,
+   "max": 0.0066961796086819625
+  },
+  "rel_error_k_universal_table": {
+   "median": 1.606665911424443e-10,
+   "p99": 9.849732407474221e-08,
+   "max": 1.1835695068462826e-07
+  },
+  "current_points_trusted_not_blocked": 500,
+  "rel_error_k_current_table": {
+   "median": 0.002939063159678623,
+   "p99": 0.027326459141041592,
+   "max": 0.06772836564427909
+  },
+  "rel_error_k_current_table_via_ratio": {
+   "median": 0.00029832247933803124,
+   "p99": 0.008865067273330807,
+   "max": 0.018288419071652573
+  }
+ },
+ "deckhand": {
+  "source": "Deckhand MCP tool wave_number (a JavaScript port of hydrodynamics.diffraction.long_wave_limits.wavenumber), tools/call on the live service at 16 nodes of the dispersion table (round cells, the four corners of the tool's input limits) and two gravity values. Values are the tool's own output, unrounded.",
+  "server_commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+  "retrieved_utc": "2026-12-23T22:48:20Z",
+  "cells_checked": 18,
+  "regimes_agree": 18,
+  "max_rel_diff": {
+   "k": 2.220446049250313e-16,
+   "L": 2.220446049250313e-16,
+   "c": 2.220446049250313e-16,
+   "kh": 2.220446049250313e-16,
+   "h_over_L": 2.220446049250313e-16,
+   "L_over_L0": 3.3306690738754696e-16,
+   "L_over_Ls": 2.220446049250313e-16
+  },
+  "cells": [
+   {
+    "inputs": {
+     "T": 10.0,
+     "h": 20.0,
+     "g": 9.80665
+    },
+    "tool_k": 0.05183725263394577,
+    "table_k": 0.05183725263394577,
+    "tool_regime": "intermediate",
+    "table_regime": "intermediate",
+    "max_rel_diff": 0.0,
+    "regime_agrees": true
+   },
+   {
+    "inputs": {
+     "T": 10.0,
+     "h": 50.0,
+     "g": 9.80665
+    },
+    "tool_k": 0.04154100063032464,
+    "table_k": 0.04154100063032464,
+    "tool_regime": "intermediate",
+    "table_regime": "intermediate",
+    "max_rel_diff": 0.0,
+    "regime_agrees": true
+   },
+   {
+    "inputs": {
+     "T": 8.0,
+     "h": 10.0,
+     "g": 9.80665
+    },
+    "tool_k": 0.08864112882243125,
+    "table_k": 0.08864112882243126,
+    "tool_regime": "intermediate",
+    "table_regime": "intermediate",
+    "max_rel_diff": 3.3306690738754696e-16,
+    "regime_agrees": true
+   },
+   {
+    "inputs": {
+     "T": 5.0,
+     "h": 100.0,
+     "g": 9.80665
+    },
+    "tool_k": 0.1610271299755095,
+    "table_k": 0.1610271299755095,
+    "tool_regime": "deep",
+    "table_regime": "deep",
+    "max_rel_diff": 0.0,
+    "regime_agrees": true
+   },
+   {
+    "inputs": {
+     "T": 12.0,
+     "h": 30.0,
+     "g": 9.80665
+    },
+    "tool_k": 0.03549778802300149,
+    "table_k": 0.03549778802300149,
+    "tool_regime": "intermediate",
+    "table_regime": "intermediate",
+    "max_rel_diff": 0.0,
+    "regime_agrees": true
+   },
+   {
+    "inputs": {
+     "T": 15.0,
+     "h": 200.0,
+     "g": 9.80665
+    },
+    "tool_k": 0.017919514387303867,
+    "table_k": 0.017919514387303867,
+    "tool_regime": "deep",
+    "table_regime": "deep",
+    "max_rel_diff": 0.0,
+    "regime_agrees": true
+   },
+   {
+    "inputs": {
+     "T": 6.0,
+     "h": 3.0,
+     "g": 9.80665
+    },
+    "tool_k": 0.20454865455244375,
+    "table_k": 0.20454865455244375,
+    "tool_regime": "intermediate",
+    "table_regime": "intermediate",
+    "max_rel_diff": 0.0,
+    "regime_agrees": true
+   },
+   {
+    "inputs": {
+     "T": 2.0,
+     "h": 0.5,
+     "g": 9.80665
+    },
+    "tool_k": 1.5492591910462195,
+    "table_k": 1.5492591910462197,
+    "tool_regime": "intermediate",
+    "table_regime": "intermediate",
+    "max_rel_diff": 2.220446049250313e-16,
+    "regime_agrees": true
+   },
+   {
+    "inputs": {
+     "T": 1.0,
+     "h": 1.0,
+     "g": 9.80665
+    },
+    "tool_k": 4.028231709999276,
+    "table_k": 4.028231709999276,
+    "tool_regime": "deep",
+    "table_regime": "deep",
+    "max_rel_diff": 0.0,
+    "regime_agrees": true
+   },
+   {
+    "inputs": {
+     "T": 20.0,
+     "h": 4000.0,
+     "g": 9.80665
+    },
+    "tool_k": 0.010064195623469134,
+    "table_k": 0.010064195623469134,
+    "tool_regime": "deep",
+    "table_regime": "deep",
+    "max_rel_diff": 0.0,
+    "regime_agrees": true
+   },
+   {
+    "inputs": {
+     "T": 3600.0,
+     "h": 4000.0,
+     "g": 9.80665
+    },
+    "tool_k": 8.81407983680471e-06,
+    "table_k": 8.81407983680471e-06,
+    "tool_regime": "shallow",
+    "table_regime": "shallow",
+    "max_rel_diff": 0.0,
+    "regime_agrees": true
+   },
+   {
+    "inputs": {
+     "T": 43200.0,
+     "h": 1000.0,
+     "g": 9.80665
+    },
+    "tool_k": 1.4687096213393405e-06,
+    "table_k": 1.4687096213393405e-06,
+    "tool_regime": "shallow",
+    "table_regime": "shallow",
+    "max_rel_diff": 0.0,
+    "regime_agrees": true
+   },
+   {
+    "inputs": {
+     "T": 0.1,
+     "h": 0.01,
+     "g": 9.80665
+    },
+    "tool_k": 402.8231709999276,
+    "table_k": 402.8231709999276,
+    "tool_regime": "deep",
+    "table_regime": "deep",
+    "max_rel_diff": 0.0,
+    "regime_agrees": true
+   },
+   {
+    "inputs": {
+     "T": 0.1,
+     "h": 12000.0,
+     "g": 9.80665
+    },
+    "tool_k": 402.5678249387654,
+    "table_k": 402.5678249387654,
+    "tool_regime": "deep",
+    "table_regime": "deep",
+    "max_rel_diff": 0.0,
+    "regime_agrees": true
+   },
+   {
+    "inputs": {
+     "T": 90000.0,
+     "h": 0.01,
+     "g": 9.80665
+    },
+    "tool_k": 0.00022293436584341138,
+    "table_k": 0.00022293436584341138,
+    "tool_regime": "shallow",
+    "table_regime": "shallow",
+    "max_rel_diff": 0.0,
+    "regime_agrees": true
+   },
+   {
+    "inputs": {
+     "T": 90000.0,
+     "h": 12000.0,
+     "g": 9.80665
+    },
+    "tool_k": 2.0351050398077558e-07,
+    "table_k": 2.0351050398077558e-07,
+    "tool_regime": "shallow",
+    "table_regime": "shallow",
+    "max_rel_diff": 0.0,
+    "regime_agrees": true
+   },
+   {
+    "inputs": {
+     "T": 10.0,
+     "h": 20.0,
+     "g": 9.7
+    },
+    "tool_k": 0.052209624810394,
+    "table_k": 0.052209624810394,
+    "tool_regime": "intermediate",
+    "table_regime": "intermediate",
+    "max_rel_diff": 0.0,
+    "regime_agrees": true
+   },
+   {
+    "inputs": {
+     "T": 10.0,
+     "h": 20.0,
+     "g": 9.9
+    },
+    "tool_k": 0.05151761531851805,
+    "table_k": 0.05151761531851805,
+    "tool_regime": "intermediate",
+    "table_regime": "intermediate",
+    "max_rel_diff": 0.0,
+    "regime_agrees": true
+   }
+  ]
+ },
+ "hand_checks": [
+  {
+   "cell": "H1 T 10 s, h 50 m (solve_dispersion docstring, #5056)",
+   "table": "dispersion",
+   "inputs": {
+    "T": 10.0,
+    "h": 50.0
+   },
+   "output": "k",
+   "hand": 0.04154100063,
+   "table_value": 0.04154100063032464,
+   "rel_diff": 7.815081914941402e-12,
+   "within": true
+  },
+  {
+   "cell": "H1 T 10 s, h 50 m (solve_dispersion docstring, #5056)",
+   "table": "dispersion",
+   "inputs": {
+    "T": 10.0,
+    "h": 50.0
+   },
+   "output": "L",
+   "hand": 151.252623,
+   "table_value": 151.2526229951453,
+   "rel_diff": 3.209665866421574e-11,
+   "within": true
+  },
+  {
+   "cell": "H2 T 8 s, h 10 m (Deckhand spot check)",
+   "table": "dispersion",
+   "inputs": {
+    "T": 8.0,
+    "h": 10.0
+   },
+   "output": "k",
+   "hand": 0.08864112882,
+   "table_value": 0.08864112882243126,
+   "rel_diff": 2.7428059823364492e-11,
+   "within": true
+  },
+  {
+   "cell": "H2 T 8 s, h 10 m (Deckhand spot check)",
+   "table": "dispersion",
+   "inputs": {
+    "T": 8.0,
+    "h": 10.0
+   },
+   "output": "L",
+   "hand": 70.88340808,
+   "table_value": 70.88340808211348,
+   "rel_diff": 2.981637159393813e-11,
+   "within": true
+  },
+  {
+   "cell": "H3 T 12 s, h 30 m",
+   "table": "dispersion",
+   "inputs": {
+    "T": 12.0,
+    "h": 30.0
+   },
+   "output": "k",
+   "hand": 0.03549778802,
+   "table_value": 0.03549778802300149,
+   "rel_diff": 8.4554363510847e-11,
+   "within": true
+  },
+  {
+   "cell": "H3 T 12 s, h 30 m",
+   "table": "dispersion",
+   "inputs": {
+    "T": 12.0,
+    "h": 30.0
+   },
+   "output": "L",
+   "hand": 177.0021643,
+   "table_value": 177.0021642787509,
+   "rel_diff": 1.200498589426502e-10,
+   "within": true
+  },
+  {
+   "cell": "H4 T 10 s, h 3 m (CEM Example II-1-1)",
+   "table": "dispersion",
+   "inputs": {
+    "T": 10.0,
+    "h": 3.0
+   },
+   "output": "k",
+   "hand": 0.1182240711,
+   "table_value": 0.1182240711019012,
+   "rel_diff": 1.6081358467090467e-11,
+   "within": true
+  },
+  {
+   "cell": "H4 T 10 s, h 3 m (CEM Example II-1-1)",
+   "table": "dispersion",
+   "inputs": {
+    "T": 10.0,
+    "h": 3.0
+   },
+   "output": "L",
+   "hand": 53.14641298,
+   "table_value": 53.14641298186985,
+   "rel_diff": 3.518296765037121e-11,
+   "within": true
+  },
+  {
+   "cell": "H5 deep: T 5 s, h 100 m, k = omega^2 / g",
+   "table": "dispersion",
+   "inputs": {
+    "T": 5.0,
+    "h": 100.0
+   },
+   "output": "k",
+   "hand": 0.16102712997550614,
+   "table_value": 0.1610271299755095,
+   "rel_diff": 2.0872192862952943e-14,
+   "within": true
+  },
+  {
+   "cell": "H5 deep: T 5 s, h 100 m, k = omega^2 / g",
+   "table": "dispersion",
+   "inputs": {
+    "T": 5.0,
+    "h": 100.0
+   },
+   "output": "L_over_L0",
+   "hand": 0.9999999999999793,
+   "table_value": 0.9999999999999792,
+   "rel_diff": 1.1102230246251565e-16,
+   "within": true
+  },
+  {
+   "cell": "H6 shallow: T 3600 s, h 4000 m, k = omega / sqrt(g h) (1 + s/6)",
+   "table": "dispersion",
+   "inputs": {
+    "T": 3600.0,
+    "h": 4000.0
+   },
+   "output": "k",
+   "hand": 8.814079837e-06,
+   "table_value": 8.81407983680471e-06,
+   "rel_diff": 2.2156609880141787e-11,
+   "within": true
+  },
+  {
+   "cell": "H7 deep current: T 5 s, U +1 m/s, h 3000 m",
+   "table": "current",
+   "inputs": {
+    "U": 1.0,
+    "T": 5.0,
+    "h": 3000.0
+   },
+   "output": "k",
+   "hand": 0.1295395311,
+   "table_value": 0.12953953111886343,
+   "rel_diff": 1.4561907235588478e-10,
+   "within": true
+  },
+  {
+   "cell": "H7 deep current: T 5 s, U +1 m/s, h 3000 m",
+   "table": "current",
+   "inputs": {
+    "U": 1.0,
+    "T": 5.0,
+    "h": 3000.0
+   },
+   "output": "T_app",
+   "hand": 5.574659813,
+   "table_value": 5.574659812635841,
+   "rel_diff": 6.53240794790122e-11,
+   "within": true
+  },
+  {
+   "cell": "H8 deep current: T 5 s, U -0.5 m/s, h 3000 m",
+   "table": "current",
+   "inputs": {
+    "U": -0.5,
+    "T": 5.0,
+    "h": 3000.0
+   },
+   "output": "k",
+   "hand": 0.185702415,
+   "table_value": 0.18570241499242168,
+   "rel_diff": 4.080902282765919e-11,
+   "within": true
+  },
+  {
+   "cell": "H8 deep current: T 5 s, U -0.5 m/s, h 3000 m",
+   "table": "current",
+   "inputs": {
+    "U": -0.5,
+    "T": 5.0,
+    "h": 3000.0
+   },
+   "output": "T_app",
+   "hand": 4.655976233,
+   "table_value": 4.655976233236597,
+   "rel_diff": 5.0815796015513115e-11,
+   "within": true
+  }
+ ],
+ "probes": [
+  {
+   "probe": "omega NaN",
+   "function": "digitalmodel.hydrodynamics.diffraction.long_wave_limits.wavenumber",
+   "expected": "refuse",
+   "got": "refuse",
+   "detail": "ValueError('frequency must be finite and positive, got nan')",
+   "as_expected": true,
+   "issue": null
+  },
+  {
+   "probe": "depth NaN",
+   "function": "digitalmodel.hydrodynamics.diffraction.long_wave_limits.wavenumber",
+   "expected": "refuse",
+   "got": "refuse",
+   "detail": "ValueError('water depth must be positive, got nan')",
+   "as_expected": true,
+   "issue": null
+  },
+  {
+   "probe": "gravity NaN",
+   "function": "digitalmodel.hydrodynamics.diffraction.long_wave_limits.wavenumber",
+   "expected": "refuse",
+   "got": "refuse",
+   "detail": "ValueError('gravity must be finite and positive, got nan')",
+   "as_expected": true,
+   "issue": null
+  },
+  {
+   "probe": "omega 0",
+   "function": "digitalmodel.hydrodynamics.diffraction.long_wave_limits.wavenumber",
+   "expected": "refuse",
+   "got": "refuse",
+   "detail": "ValueError('frequency must be finite and positive, got 0.0')",
+   "as_expected": true,
+   "issue": null
+  },
+  {
+   "probe": "depth 0",
+   "function": "digitalmodel.hydrodynamics.diffraction.long_wave_limits.wavenumber",
+   "expected": "refuse",
+   "got": "refuse",
+   "detail": "ValueError('water depth must be positive, got 0.0')",
+   "as_expected": true,
+   "issue": null
+  },
+  {
+   "probe": "depth -5",
+   "function": "digitalmodel.hydrodynamics.diffraction.long_wave_limits.wavenumber",
+   "expected": "refuse",
+   "got": "refuse",
+   "detail": "ValueError('water depth must be positive, got -5.0')",
+   "as_expected": true,
+   "issue": null
+  },
+  {
+   "probe": "omega inf",
+   "function": "digitalmodel.hydrodynamics.diffraction.long_wave_limits.wavenumber",
+   "expected": "refuse",
+   "got": "refuse",
+   "detail": "ValueError('frequency must be finite and positive, got inf')",
+   "as_expected": true,
+   "issue": null
+  },
+  {
+   "probe": "depth inf (deep water, documented)",
+   "function": "digitalmodel.hydrodynamics.diffraction.long_wave_limits.wavenumber",
+   "expected": "finite",
+   "got": "finite",
+   "detail": "0.10197162129779283",
+   "as_expected": true,
+   "issue": null
+  },
+  {
+   "probe": "numpy int64 omega and depth",
+   "function": "digitalmodel.hydrodynamics.diffraction.long_wave_limits.wavenumber",
+   "expected": "finite",
+   "got": "finite",
+   "detail": "0.12161136643620571",
+   "as_expected": true,
+   "issue": null
+  },
+  {
+   "probe": "numpy float32 omega",
+   "function": "digitalmodel.hydrodynamics.diffraction.long_wave_limits.wavenumber",
+   "expected": "finite",
+   "got": "finite",
+   "detail": "0.05273871231075402",
+   "as_expected": true,
+   "issue": null
+  },
+  {
+   "probe": "omega True",
+   "function": "digitalmodel.hydrodynamics.diffraction.long_wave_limits.wavenumber",
+   "expected": "refuse",
+   "got": "finite",
+   "detail": "0.12161136643620571",
+   "as_expected": false,
+   "issue": 6393
+  },
+  {
+   "probe": "depth True",
+   "function": "digitalmodel.hydrodynamics.diffraction.long_wave_limits.wavenumber",
+   "expected": "refuse",
+   "got": "finite",
+   "detail": "0.3248596389073319",
+   "as_expected": false,
+   "issue": 6393
+  },
+  {
+   "probe": "gravity True",
+   "function": "digitalmodel.hydrodynamics.diffraction.long_wave_limits.wavenumber",
+   "expected": "refuse",
+   "got": "finite",
+   "detail": "1.000000004122307",
+   "as_expected": false,
+   "issue": 6393
+  },
+  {
+   "probe": "omega 1e160 (omega^2 overflows)",
+   "function": "digitalmodel.hydrodynamics.diffraction.long_wave_limits.wavenumber",
+   "expected": "refuse",
+   "got": "non-finite",
+   "detail": "nan",
+   "as_expected": false,
+   "issue": 6392
+  },
+  {
+   "probe": "omega 100, depth 1e306 (omega^2 h / g overflows)",
+   "function": "digitalmodel.hydrodynamics.diffraction.long_wave_limits.wavenumber",
+   "expected": "refuse",
+   "got": "non-finite",
+   "detail": "nan",
+   "as_expected": false,
+   "issue": 6392
+  },
+  {
+   "probe": "omega 1e-200 (omega^2 / g underflows)",
+   "function": "digitalmodel.hydrodynamics.diffraction.long_wave_limits.wavenumber",
+   "expected": "refuse",
+   "got": "raises ZeroDivisionError",
+   "detail": "ZeroDivisionError('float division by zero')",
+   "as_expected": false,
+   "issue": 6392
+  },
+  {
+   "probe": "current NaN",
+   "function": "digitalmodel.wave_loads.theory.apparent_period",
+   "expected": "refuse_not_blocked",
+   "got": "refuse_blocked",
+   "detail": "ValueError('current opposes the wave strongly enough to block it')",
+   "as_expected": false,
+   "issue": 6394
+  },
+  {
+   "probe": "current +inf",
+   "function": "digitalmodel.wave_loads.theory.apparent_period",
+   "expected": "refuse_not_blocked",
+   "got": "refuse",
+   "detail": "ValueError('Geometric sequence cannot include zero')",
+   "as_expected": true,
+   "issue": null
+  },
+  {
+   "probe": "current True",
+   "function": "digitalmodel.wave_loads.theory.apparent_period",
+   "expected": "refuse",
+   "got": "finite",
+   "detail": "(10.63208134816638, 0.03735377965694544, 1.0)",
+   "as_expected": false,
+   "issue": 6393
+  }
+ ]
+}
