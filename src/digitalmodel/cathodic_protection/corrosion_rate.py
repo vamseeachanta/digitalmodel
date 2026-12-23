@@ -56,9 +56,20 @@ class CO2CorrosionResult(BaseModel):
     )
     model_used: str = Field(..., description="Corrosion model name")
     temperature_c: float = Field(..., description="Temperature [°C]")
-    co2_pressure_bar: float = Field(..., description="CO2 partial pressure [bar]")
-    fugacity_correction: float = Field(
-        default=1.0, description="CO2 fugacity correction factor"
+    co2_pressure_bar: Optional[float] = Field(
+        ...,
+        description=(
+            "CO2 partial pressure [bar]; None when the model takes fugacity "
+            "and the partial pressure is not known (NORSOK M-506)"
+        ),
+    )
+    co2_fugacity_bar: Optional[float] = Field(
+        default=None,
+        description="CO2 fugacity used by the model [bar]; None if the model takes partial pressure",
+    )
+    fugacity_correction: Optional[float] = Field(
+        default=1.0,
+        description="CO2 fugacity correction factor; None when not known (NORSOK M-506)",
     )
 
 
@@ -263,15 +274,21 @@ def norsok_m506_co2(
     Returns
     -------
     CO2CorrosionResult
-        Predicted corrosion rate.
+        Predicted corrosion rate. ``co2_fugacity_bar`` is the fugacity as
+        supplied; ``co2_pressure_bar`` and ``fugacity_correction`` are None,
+        because the function is not given the partial pressure or the
+        fugacity coefficient.
     """
-    T = temperature_c
+    T = float(temperature_c)
     if not 5.0 <= T <= 150.0:
         raise ValueError(f"temperature_c={T} outside NORSOK M-506 range 5 to 150 degC")
     if not 3.5 <= ph <= 6.5:
         raise ValueError(f"ph={ph} outside NORSOK M-506 range 3.5 to 6.5")
-    if co2_partial_pressure_bar <= 0.0:
-        raise ValueError("co2_partial_pressure_bar must be > 0")
+    f_co2 = float(co2_partial_pressure_bar)
+    if not (math.isfinite(f_co2) and f_co2 > 0.0):
+        raise ValueError(
+            f"co2_partial_pressure_bar (fugacity)={f_co2} must be finite and > 0"
+        )
     if not 1.0 <= wall_shear_stress_Pa <= 150.0:
         raise ValueError(
             f"wall_shear_stress_Pa={wall_shear_stress_Pa} outside NORSOK M-506 range 1 to 150 Pa"
@@ -279,20 +296,21 @@ def norsok_m506_co2(
 
     temps = sorted(_M506_KT)
     if T in _M506_KT:
-        vcor = _m506_rate_at(T, co2_partial_pressure_bar, ph, wall_shear_stress_Pa)
+        vcor = _m506_rate_at(T, f_co2, ph, wall_shear_stress_Pa)
     else:
         t_hi = next(t for t in temps if t > T)
         t_lo = temps[temps.index(t_hi) - 1]
-        cr_lo = _m506_rate_at(t_lo, co2_partial_pressure_bar, ph, wall_shear_stress_Pa)
-        cr_hi = _m506_rate_at(t_hi, co2_partial_pressure_bar, ph, wall_shear_stress_Pa)
+        cr_lo = _m506_rate_at(t_lo, f_co2, ph, wall_shear_stress_Pa)
+        cr_hi = _m506_rate_at(t_hi, f_co2, ph, wall_shear_stress_Pa)
         vcor = cr_lo + (cr_hi - cr_lo) * (T - t_lo) / (t_hi - t_lo)
 
     return CO2CorrosionResult(
         corrosion_rate_mm_yr=round(max(vcor, 0.0), 4),
         model_used="NORSOK_M506_rev2",
         temperature_c=T,
-        co2_pressure_bar=co2_partial_pressure_bar,
-        fugacity_correction=1.0,
+        co2_pressure_bar=None,
+        co2_fugacity_bar=f_co2,
+        fugacity_correction=None,
     )
 
 

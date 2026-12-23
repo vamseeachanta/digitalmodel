@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import math
 
+import numpy as np
 import pytest
 
 from digitalmodel.cathodic_protection.corrosion_rate import (
@@ -198,6 +199,57 @@ class TestNorsokM506:
         args.update(kwargs)
         with pytest.raises(ValueError):
             norsok_m506_co2(**args)
+
+    def test_result_reports_fugacity_not_partial_pressure(self):
+        """The input is f_CO2 (Eq. 4: f = phi x p). The result must not call it p.
+
+        Partial pressure 5 bar, coefficient 0.8: the caller passes
+        f_CO2 = 5 x 0.8 = 4 bar. 40 degC, pH 4.5 (< 4.6, so
+        f(pH) = 2.0676 - 0.2309 x 4.5 = 1.02855), S 19 Pa (shear term 1):
+        CR = 8.927 x 4^0.62 x 1.02855 = 8.927 x 2.361986 x 1.02855
+        = 21.6874 mm/y. The partial pressure (5 bar) and the coefficient
+        (0.8) are not known to the function, so both are reported as None.
+        """
+        p, phi = 5.0, 0.8
+        r = norsok_m506_co2(40.0, p * phi, ph=4.5, wall_shear_stress_Pa=19.0)
+        assert r.corrosion_rate_mm_yr == pytest.approx(21.6874, abs=1e-4)
+        assert r.corrosion_rate_mm_yr == pytest.approx(
+            8.927 * 4.0**0.62 * (2.0676 - 0.2309 * 4.5), abs=1e-4
+        )
+        assert r.co2_fugacity_bar == pytest.approx(4.0)
+        assert r.co2_pressure_bar is None
+        assert r.fugacity_correction is None
+
+    def test_de_waard_result_keeps_partial_pressure(self):
+        """de Waard-Milliams takes partial pressure; its result keeps that meaning."""
+        r = de_waard_milliams_co2(
+            CO2CorrosionInput(temperature_c=60.0, co2_partial_pressure_bar=12.0, ph=4.0)
+        )
+        assert r.co2_pressure_bar == 12.0
+        assert r.co2_fugacity_bar is None
+        assert r.fugacity_correction == 0.9
+
+    @pytest.mark.parametrize(
+        "f_co2", [math.nan, math.inf, np.float64("nan"), -math.inf, 0.0, -1.0]
+    )
+    def test_nonfinite_or_nonpositive_fugacity_raises(self, f_co2):
+        """NaN passed the old ``<= 0`` guard and returned a NaN rate; inf gave NaN."""
+        with pytest.raises(ValueError):
+            norsok_m506_co2(40.0, f_co2, ph=4.5, wall_shear_stress_Pa=19.0)
+
+    def test_numpy_integer_inputs(self):
+        """int32/int64 inputs give the same results as Python floats.
+
+        20 degC is a table temperature (dict lookup by np.int32); 30 degC is
+        interpolated. f_CO2 2 bar (np.int64), pH 5 (np.int32), S 19 Pa.
+        """
+        for t in (20, 30):
+            a = norsok_m506_co2(np.int32(t), np.int64(2), ph=np.int32(5),
+                                wall_shear_stress_Pa=np.int32(19))
+            b = norsok_m506_co2(float(t), 2.0, ph=5.0, wall_shear_stress_Pa=19.0)
+            assert a.corrosion_rate_mm_yr == b.corrosion_rate_mm_yr
+            assert a.co2_fugacity_bar == 2.0
+            assert type(a.temperature_c) is float
 
     def test_pco2_exponent_0_62_is_the_published_one(self):
         """The one published M-506 coefficient the module reproduces: f_CO2^0.62.
