@@ -240,8 +240,8 @@ cases:
   expected: {value: 1.1274563872419943, unit: Hz}
   source: {type: hand_calculation, basis: "pinned tensioned beam, dispersion relation EI k^4 + T k^2 = m omega^2, k = pi / L (Blevins 1979, beams with axial load)"}
   hand_calc: |
-    T L^2 / (pi^2 EI) = 5e5 x 900 / (9.8696044 x 3.7864772e+7) = 1.2041409
-    f_1 = 0.759416526 x sqrt(2.2041409) = 1.127456387 Hz
+    T L^2 / (pi^2 EI) = 5e5 x 900 / (9.8696044 x 3.78647722e+7) = 1.2041412101
+    f_1 = 0.759416526 x sqrt(2.2041412101) = 1.127456387 Hz
 
 - id: ov-beam-pinned-half-euler-compression
   function: digitalmodel.orcaflex.viv_screening:BeamProperties
@@ -443,7 +443,7 @@ cases:
   expected: {value: 1643746.8013594807, unit: N}
   source: {type: hand_calculation, basis: "T_eff(z) = T_top - w_s z, w_s = (rho_s A - rho_w pi D^2 / 4) g, empty pipe, g = 9.81"}
   hand_calc: |
-    w_s = (7850 x 0.015385008 - 1025 x 0.082396) x 9.81 = (120.772309 - 84.456998) x 9.81 = 356.253199 N/m
+    w_s = (7850 x 0.015385008 - 1025 x 0.0823970717) x 9.81 = (120.772309 - 84.456998) x 9.81 = 356.253199 N/m
     T_eff(1000) = 2e6 - 356 253.199 = 1 643 746.801 N
 
 - id: fc-effective-tension-nan-depth
@@ -718,7 +718,7 @@ cases:
   expected: {value: 258.8389589474699, unit: kg/m}
   source: {type: hand_calculation, basis: "steel + contents + Ca rho_e pi D^2 / 4 (Ca = 1, potential flow)"}
   hand_calc: |
-    steel 7850 x 0.015385008 = 120.772309; contents 800 x pi/4 x 0.2921^2 = 53.609652;
+    steel 7850 x 0.015385008 = 120.772309; contents 800 x pi/4 x 0.2921^2 = 53.609651;
     added 1025 x pi/4 x 0.3239^2 = 84.456998; sum = 258.838959 kg/m
 
 # ===========================================================================

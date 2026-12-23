@@ -11,6 +11,7 @@ import importlib.util
 import sys
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 _RUN = Path(__file__).resolve().parents[2] / "benchmarks" / "viv" / "run.py"
@@ -111,3 +112,66 @@ def test_runner_prints_score(capsys):
     bench.main([])
     out = capsys.readouterr().out
     assert f"/{len(_CASES)} cases pass" in out
+
+
+def _case(case_id):
+    return next(c for c in _CASES if c["id"] == case_id)
+
+
+def _patched_outcome(case_id, value):
+    from unittest.mock import patch
+
+    case = _case(case_id)
+    target = case["function"].replace(":", ".") + "." + case["method"]
+    with patch(target, return_value=value):
+        return bench.run_case(case, _DEFAULTS)
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        pytest.param(np.complex128(0.4 + 9j), id="numpy-complex"),
+        pytest.param(complex(0.4, 9.0), id="python-complex"),
+        pytest.param(np.complex64(0.4 + 0j), id="numpy-complex-zero-imag"),
+        pytest.param(np.array([0.4, 0.4]), id="array"),
+        pytest.param("0.4", id="string"),
+        pytest.param(None, id="none"),
+    ],
+)
+def test_non_real_result_does_not_pass(value):
+    """Shedding frequency 0.2 x 1 / 0.5 = 0.4 Hz; a non-real return is a FAIL."""
+    assert _patched_outcome("st-shedding-typical", value).status == "FAIL"
+
+
+@pytest.mark.parametrize("value", [True, np.bool_(True)], ids=["bool", "numpy-bool"])
+def test_boolean_is_not_scored_as_one(value):
+    """A circular cylinder has Ca = 1.0; True must not score as 1.0."""
+    case = next(c for c in _CASES if c["function"].endswith("vandiver_added_mass_coefficient"))
+    from unittest.mock import patch
+
+    with patch(case["function"].replace(":", "."), return_value=value):
+        assert bench.run_case(case, _DEFAULTS).status == "FAIL"
+
+
+@pytest.mark.parametrize("value", [False, np.bool_(False)], ids=["bool", "numpy-bool"])
+def test_boolean_is_not_scored_as_zero(value):
+    assert bench._compare(value, 0.0, {"rel": 1e-9})[0] is False
+
+
+@pytest.mark.parametrize(
+    "value",
+    [0.4, np.float64(0.4), np.array(0.4)],
+    ids=["float", "float64", "0d-array"],
+)
+def test_real_numpy_scalars_still_pass(value):
+    outcome = _patched_outcome("st-shedding-typical", value)
+    assert outcome.status == "PASS", outcome
+
+
+@pytest.mark.parametrize("value", [4, np.int32(4), np.int64(4)], ids=["int", "int32", "int64"])
+def test_integer_results_are_scored(value):
+    assert bench._compare(value, 4.0, {"rel": 1e-9}) == (True, 0.0)
+
+
+def test_nan_result_fails_against_finite_expected():
+    assert _patched_outcome("st-shedding-typical", np.float64("nan")).status == "FAIL"

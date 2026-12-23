@@ -31,6 +31,7 @@ import argparse
 import builtins
 import importlib
 import math
+import numbers
 import sys
 from dataclasses import dataclass
 from pathlib import Path
@@ -117,12 +118,27 @@ def _expected(case: dict[str, Any]) -> Any:
     return _value(spec)
 
 
+def _real(value: Any) -> float | None:
+    """``value`` as a float when it is a real number, else None.
+
+    Booleans (``bool``, ``numpy.bool_``), complex numbers (even with a zero
+    imaginary part), strings and arrays of more than one element are not real
+    results: ``float()`` would otherwise turn ``True`` into 1.0, drop the
+    imaginary part of a NumPy complex scalar or parse ``"0.4"``. Real NumPy
+    scalars (``int32``, ``float64``, ...) and 0-d real arrays are kept.
+    """
+    if isinstance(value, np.ndarray) and value.ndim == 0:
+        value = value[()]
+    if isinstance(value, (bool, np.bool_)) or not isinstance(value, numbers.Real):
+        return None
+    return float(value)
+
+
 def _compare(actual: Any, expected: Any, tol: dict[str, float]) -> tuple[bool, float | None]:
     if expected is None or isinstance(expected, (bool, str)):
         return actual == expected and type(actual) is type(expected), None
-    try:
-        actual = float(actual)
-    except (TypeError, ValueError):
+    actual = _real(actual)
+    if actual is None:
         return False, None
     expected = float(expected)
     if math.isinf(expected) or math.isnan(actual):
