@@ -1,0 +1,221 @@
+schema_version: 1
+document: docs/research/ai-compute-infrastructure/aic-09-floating-offshore-data-centres.md
+issue: 5855
+source_of_entries: AIC-09 research note, public web sources only
+checked: '2026-12-22'
+companion_file: aic-09-floating-offshore-data-centres.records.yaml
+status_key:
+  read: page fetched and read for this note
+  not_read: value taken from a search-result excerpt only; the page itself was not read (blocked, binary or not fetched)
+  failed: fetch attempted and failed; nothing from it is used as evidence
+sources:
+- id: F1
+  citation: 'Miller, R. The Data Vessel: Nautilus Data Launches Waterborne Data Center. Data Center Frontier, 21 Apr 2021.'
+  url: https://www.datacenterfrontier.com/cooling/article/11428247/the-data-vessel-nautilus-data-launches-waterborne-data-center
+  status: read
+- id: F2
+  citation: Elah buys floating data center in $25M AI-infrastructure bet. Dealroom news, 14 Dec 2026.
+  url: https://dealroom.co/news/181665-elah-buys-floating-data-center-in-25m-ai-infrastructure-bet/
+  status: read
+- id: F3
+  citation: Nautilus Data Technologies. Wikipedia, revision 1382743053 (last edited 30 Oct 2026).
+  url: https://en.wikipedia.org/wiki/Nautilus_Data_Technologies
+  status: read
+- id: F4
+  citation: Nautilus puts Stockton floating barge data center up for sale at $45m. DatacenterDynamics, 2024.
+  url: https://datacenterdynamics.com/en/news/nautilus-puts-stockton-floating-barge-data-center-up-for-sale-at-45m
+  status: not_read
+  note: HTTP 403 on fetch; asking price, 6.5 MW and 5.58 MW leased are from the search excerpt only.
+- id: F5
+  citation: Yong, J. Singapore's floating data center kicks off construction in Q1 2026; completion in 2028. W.Media, 29 Apr 2026.
+  url: https://w.media/singapores-floating-data-center-kicks-off-construction-in-q1-2026-completion-in-2028/
+  status: read
+- id: F6
+  citation: Connecting the future (Keppel NEXT 2025 feature story). Keppel Ltd, Nov 2025.
+  url: https://www.keppel.com/insights/feature-stories/connecting-the-future/
+  status: read
+- id: F7
+  citation: Keppel Data Centres partners with Toll Group and Royal Vopak to explore Floating Data Centre Park and LNG-to-power solutions in Singapore. Royal Vopak newsroom, about Apr 2020 (date inferred from attachment name).
+  url: https://www.vopak.com/newsroom/news/news-keppel-data-centres-partners-toll-group-and-royal-vopak-explore-floating-data
+  status: read
+- id: F8
+  citation: Environmental Impact Assessment list (entry for the Floating Data Centre at Loyang, Keppel Data Centre Fund II, 3 Jun 2025). Urban Redevelopment Authority, Singapore.
+  url: https://www.ura.gov.sg/Corporate/Planning/Our-Planning-Process/Bringing-plans-to-Reality/Environmental-Impact-Assessment
+  status: not_read
+  note: Entry and date seen in a search excerpt; the EIA report itself was not read.
+- id: F9
+  citation: Parties Sign MoU to Realize Offshore Floating Green Data Center Utilizing 100% Renewable Energy (joint press release). NYK Line, 27 Mar 2025.
+  url: https://www.nyk.com/english/news/2025/20250327_03.html
+  status: read
+- id: F10
+  citation: 'NYK Line Moves Toward Commercialization of Offshore Data Centers: Motivation for the Future. NYK Line, released 5 Sep 2025, updated 20 Oct 2025.'
+  url: https://www.nyk.com/english/stories/04/02/20250725.html
+  status: read
+- id: F11
+  citation: Battery storage system adopted for offshore floating data center demonstration (Japanese). PowerX Inc., 21 May 2025.
+  url: https://power-x.jp/newsroom/2025-05-21
+  status: read
+- id: F12
+  citation: 'Bhambhani, A. Asia Pacific Solar PV News Snippets: Floating Data Center Demonstration Starts in Japan. TaiyangNews, 27 Mar 2026.'
+  url: https://taiyangnews.info/markets/asia-pacific-solar-pv-news-snippets-march-27-2026
+  status: read
+- id: F13
+  citation: NYK-Led Consortium Develops Floating Data Center Concept for Ports. MarineLink, 14 Oct 2026.
+  url: https://www.marinelink.com/amp/news/nykled-consortium-develops-floating-data-543668
+  status: read
+- id: F14
+  citation: MOL and Hitachi Launch Initiative to Convert Used Ships into Floating Data Centers (press release). Hitachi Ltd, 30 Mar 2026.
+  url: https://www.hitachi.com/en/press/articles/2026/03/0330/
+  status: read
+- id: F15
+  citation: Inauguration of the DENV-R Floating Data Center in Nantes. Nantes Saint-Nazaire Port, 28 Oct 2024.
+  url: https://www.nantes.port.fr/en/news/inauguration-denv-r-floating-data-center-nantes
+  status: read
+- id: F16
+  citation: Colleau, I. DENV-R, a data center on water. I'MTech (IMT), 23 Oct 2023.
+  url: https://imtech.imt.fr/en/?p=37612
+  status: read
+- id: F17
+  citation: ABS Publishes Requirements for Floating Data Centers, Opens Silicon Valley Support Center (news release). American Bureau of Shipping, 16 Dec 2026.
+  url: https://ww2.eagle.org/en/newsdetail.ba10cf17.html
+  status: read
+  note: Body text read through the fetch tool's extracted summary, not verbatim.
+- id: F18
+  citation: Hurtado, A. ABS introduces standards for floating data centers and offshore solar farms. Offshore magazine, 17 Dec 2026.
+  url: https://www.offshore-mag.com/equipment-engineering/news/55426039/abs-introduces-standards-for-floating-data-centers-and-offshore-solar-farms
+  status: read
+- id: F19
+  citation: ABS Releases First Floating Data Center Requirements and Opens Silicon Valley Support Center. Ocean News & Technology, 17 Dec 2026.
+  url: https://oceannews.com/news/science-technology/abs-releases-first-floating-data-center-requirements-and-opens-silicon-valley-support-center/
+  status: read
+- id: F20
+  citation: ABS establishes classification requirements for floating data centers. WorkBoat, 16 Dec 2026.
+  url: https://www.workboat.com/abs-establishes-classification-requirements-for-floating-data-centers
+  status: read
+- id: F21
+  citation: Offshore Data Centers (services page). American Bureau of Shipping, 2026.
+  url: https://ww2.eagle.org/en/Products-and-Services/offshore-energy/offshore-data-centers.html
+  status: read
+- id: F22
+  citation: Requirements for Data Centers for Marine and Offshore Applications (download link given in F17 and F18). American Bureau of Shipping, Dec 2026.
+  url: https://pub-rm20.apps.eagle.org/r/Data-Centers-for-Marine-and-Offshore-Applications
+  status: failed
+  note: HTTP 404 on 22 Dec 2026. The document text, edition and clause numbers were not obtained.
+- id: F23
+  citation: 'Floating data centres: map the new ABS requirements to our modules. GitHub issue vamseeachanta/digitalmodel#5850, opened 22 Dec 2026.'
+  url: https://github.com/vamseeachanta/digitalmodel/issues/5850
+  status: read
+- id: F24
+  citation: ABS and Samsung Heavy Industries Advance 50 MW and 200 MW Floating Data Center Designs. gCaptain, 6 Aug 2026.
+  url: https://gcaptain.com/abs-and-samsung-heavy-industries-advance-50-mw-and-200-mw-floating-data-center-designs/
+  status: read
+- id: F25
+  citation: ABS Grants Approval in Principle to Hanwha Ocean's 60 MW Floating Data Center (news release). ABS, 28 Sep 2026.
+  url: https://ww2.eagle.org/en/newsdetail.011c0dac.html
+  status: read
+  note: Body text read through the fetch tool's extracted summary, not verbatim.
+- id: F26
+  citation: Beckman, J. Two Korean floating data center designs get AiP from ABS. Offshore magazine, 1 Oct 2026.
+  url: https://www.offshore-mag.com/special-reports/news/55409155/two-korean-floating-data-center-designs-get-aip-from-abs
+  status: read
+- id: F27
+  citation: Korean shipbuilders float FDCs as land-based data center pushback buoys alternative. Korea JoongAng Daily, 11 Nov 2026.
+  url: https://www.koreajoongangdaily.com/business/korean-shipbuilders-float-fdcs-as-landbased-data-center-pushback-buoys-alternativenbsp/12966137
+  status: read
+- id: F28
+  citation: Heo, J.Y. An Emerging Solution to the AI Power Bottleneck, Floating Data Centers. POSCO Newsroom (POSCO Research Institute), 11 Dec 2026.
+  url: https://newsroom.posco.com/en/an-emerging-solution-to-the-ai-power-bottleneck-floating-data-centers/
+  status: read
+- id: F29
+  citation: Walker, J. Samsung Takes Floating Data Center Plans into Engineering Phase. Data Center Knowledge, 3 Aug 2026.
+  url: https://www.datacenterknowledge.com/next-gen-data-centers/samsung-takes-floating-data-center-plans-into-engineering-phase
+  status: read
+- id: F30
+  citation: Engelland, S. Dallas Startup Mousterian Inks Deal for Its First U.S. Floating Data Center. Dallas Innovates, 5 Aug 2026.
+  url: https://dallasinnovates.com/dallas-startup-mousterian-inks-deal-for-first-u-s-floating-data-center/
+  status: read
+- id: F31
+  citation: Stanciuc, A.-M. Samsung wants to float AI data centres in Texas. The state just froze the grid they need. The Next Web, 6 Aug 2026.
+  url: https://thenextweb.com/news/samsung-mousterian-floating-data-centre-texas
+  status: read
+- id: F32
+  citation: Kim, H. (Bloomberg). Samsung Heavy Aims for World's First Large Floating Data Center. Energy Connects, 30 Nov 2026.
+  url: https://www.energyconnects.com/news/renewables/2026/november/samsung-heavy-aims-for-world-s-first-large-floating-data-center/
+  status: read
+- id: F33
+  citation: McDermott, J. (AP). Floating data center will operate off Norway to show how offshore wind could power AI. KATU, 18 Dec 2026.
+  url: https://katu.com/news/nation-world/floating-data-center-will-operate-off-norway-to-show-how-offshore-wind-could-power-ai-12-19-2026
+  status: read
+- id: F34
+  citation: Uko, E. Ambitious startup plans to put AI data centers in offshore wind turbines. New Atlas, 13 Mar 2026.
+  url: https://newatlas.com/energy/aikido-technologies-ai-data-centers-offshore-wind-turbines
+  status: read
+- id: F35
+  citation: De Chant, T. Who needs data centers in space when they can float offshore? TechCrunch, 4 Mar 2026.
+  url: https://techcrunch.com/2026/03/04/who-needs-data-centers-in-space-when-they-can-float-offshore/
+  status: read
+- id: F36
+  citation: Offshore Data Center, Kalypso eye idle Gulf platforms for gas-powered AI compute. World Oil, 20 Oct 2026.
+  url: https://www.worldoil.com/news/2026/10/20/offshore-data-center-kalypso-eye-idle-gulf-platforms-for-gas-powered-ai-compute/
+  status: read
+- id: F37
+  citation: Offshore Data Center taps Riverway to build stranded-gas data center platforms. World Oil, 14 Oct 2026.
+  url: https://worldoil.com/news/2026/10/14/offshore-data-center-taps-riverway-to-build-stranded-gas-data-center-platforms/
+  status: read
+- id: F38
+  citation: Aker BP, Armada to deploy offshore modular data center for AI-driven drilling operations. World Oil, 23 Mar 2026.
+  url: https://worldoil.com/news/2026/3/23/aker-bp-armada-to-deploy-offshore-modular-data-center-for-ai-driven-drilling-operations
+  status: read
+- id: F39
+  citation: Duckworth, R. Pilot flicks switch on data centre at WA oil and gas site (sponsored content). Business News (WA), 30 Apr 2026.
+  url: https://www.businessnews.com.au/article/Pilot-flicks-switch-on-data-centre-at-WA-oil-and-gas-site
+  status: read
+- id: F40
+  citation: Oladimeji, A.-R. Orcadian Energy Ends Data Center Deal for North Sea Gas Field. Baxtel, 13 Oct 2026.
+  url: https://baxtel.com/news/orcadian-energy-ends-data-center-deal-for-north-sea-gas-field
+  status: read
+- id: F41
+  citation: 'Genco, F. (ABS). Floating data centers: Uptime is the product. World Oil, Oct 2026.'
+  url: https://worldoil.com/magazine/2026/october/features/floating-data-centers-uptime-is-the-product/
+  status: read
+- id: F42
+  citation: 46 CFR 111.01-19, Inclination of the vessel. US Code of Federal Regulations (Cornell LII copy).
+  url: https://www.law.cornell.edu/cfr/text/46/111.01-19
+  status: read
+- id: F43
+  citation: IACS UR E10, Test specification for type approval, Rev.9 Aug 2023 (Rev.10 Aug 2024 also published).
+  url: https://iacs.s3.af-south-1.amazonaws.com/wp-content/uploads/2022/02/19142351/UR-E10-Rev.9-Aug-2023-UL.pdf
+  status: not_read
+  note: The Rev.10 PDF was fetched but its text could not be extracted; vibration values are from search excerpts only.
+- id: F44
+  citation: Dell PowerEdge environmental specifications (C6520, DL1300, C5125 operating vibration; R640 and R660xs operating shock), as quoted in search excerpts.
+  url: https://www.manualowl.com/m/Dell/PowerEdge-C6520/Manual/647513?page=9
+  status: not_read
+  note: The R640 page fetched returned no data. Values are from search excerpts only.
+- id: F45
+  citation: 'Tabakina, I. MTR 100: Royal Dutch Shell. Marine Technology News, 12 Sep 2014.'
+  url: https://www.marinetechnologynews.com/news/royal-dutch-shell-500131
+  status: read
+- id: F46
+  citation: Floating giant will revolutionize natural gas industry. GE Reports, 30 Nov 2016.
+  url: https://www.ge.com/news/reports/floating-giant-will-revolutionize-natural-gas-industry
+  status: read
+- id: F47
+  citation: Shell's Prelude FLNG gets thrusters, marine operations done. Offshore Energy.
+  url: https://www.offshore-energy.biz/?p=58488
+  status: not_read
+  note: HTTP 429 on fetch; 56,000 m3/h from 150 m and hypochlorite anti-fouling are from the search excerpt only.
+- id: F48
+  citation: Downtime doesn't compute at AI data centers. FM (FM Global) insights.
+  url: https://www.fm.com/insights/Downtime-doesnt-compute-at-AI-data-centers
+  status: not_read
+  note: Lithium-ion and water-mist points from the search excerpt only.
+- id: F49
+  citation: Nautilus Data Technologies Stockton floating data center (search excerpts reporting 4,500 gpm raw flow and 12,000 gpm from eight pumps). DatacenterDynamics and Data Center Frontier, 2021.
+  url: https://datacenterdynamics.com/en/news/nautiluss-first-floating-data-center-finishes-construction-california
+  status: not_read
+  note: DatacenterDynamics returned HTTP 403 on every fetch this session.
+- id: F50
+  citation: Denv-R floating data center listing (200 kW in a 100 m2 container on a GEPS Techno float). Datacentermap.
+  url: https://www.datacentermap.com/france/nantes/denv-r-floating-data-center/
+  status: not_read
