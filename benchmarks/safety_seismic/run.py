@@ -10,7 +10,8 @@ Usage::
 
 Exit status is 0 when the run completes, whatever the pass count: a failing
 case is a finding to report, not a broken benchmark. ``--strict`` exits 1 when
-any case fails.
+any case fails. An ``--id`` that names no case is refused (exit 2) before any
+case runs, so a mistyped id cannot shrink a strict run.
 
 Case format (see cases.yaml for the full description):
 
@@ -582,6 +583,9 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     cases = load_cases(args.cases)
     if args.id:
+        unknown = sorted(set(args.id) - {c["id"] for c in cases})
+        if unknown:
+            parser.error(f"unknown case id(s): {', '.join(unknown)}")
         cases = [c for c in cases if c["id"] in set(args.id)]
     results = run(cases)
     passed = report(results)

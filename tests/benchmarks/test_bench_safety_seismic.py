@@ -284,3 +284,41 @@ def test_damped_step_sa_expectation_is_the_closed_form_peak():
     t = (math.pi - 2 * math.asin(z)) / (w * b)
     expected = BY_ID["spectrum-step-20pct-overshoot"]["expected"]["SA_over_A"]
     assert expected == pytest.approx(1 + math.exp(-z * w * t), rel=1e-15)
+
+
+# Review round 4, point 1: under positive ground acceleration the relative
+# restoring term w^2 u + 2 z w u' is negative; u'' + ag is its negative.
+def test_damped_step_derivation_states_the_relative_equation_sign():
+    import numpy as np
+
+    from digitalmodel.seismic.sdof import integrate_sdof
+
+    w, z, dt = 2 * math.pi, 0.2, 0.001
+    t = np.arange(5001) * dt
+    r = integrate_sdof(t, np.ones(t.size), natural_period_s=1.0, damping_ratio=z)
+    restoring = w * w * r.relative_displacement_m + 2 * z * w * r.relative_velocity_m_s
+    assert restoring[445] == pytest.approx(-1.57174201, rel=1e-7)
+    assert r.relative_acceleration_m_s2[445] + 1.0 == pytest.approx(-restoring[445], rel=1e-9)
+    text = " ".join(str(v) for v in BY_ID["spectrum-step-20pct-overshoot"]["source"].values())
+    text += " " + BY_ID["spectrum-step-20pct-overshoot"]["hand_calculation"]
+    assert "-(w^2 u + 2 zeta w u')" in text
+    assert "|w^2 u + 2 zeta w u'|" not in text
+    assert "from rest, w^2 u + 2 zeta w u' =" not in text
+
+
+# Review round 4, point 2: --id must name existing cases, or a strict run
+# would score 0/0 (or a partial selection) and exit 0.
+@pytest.mark.parametrize("ids", [
+    ["spectrum-step-20pct-overshoo"],
+    ["spectrum-step-undamped-daf2", "spectrum-step-20pct-overshoo"],
+])
+def test_unknown_case_id_is_refused(ids, capsys):
+    argv = ["--strict"] + [a for i in ids for a in ("--id", i)]
+    with pytest.raises(SystemExit) as exc:
+        run.main(argv)
+    assert exc.value.code == 2
+    assert "spectrum-step-20pct-overshoo" in capsys.readouterr().err
+
+
+def test_known_case_id_runs():
+    assert run.main(["--strict", "--id", "spectrum-step-20pct-overshoot"]) == 0

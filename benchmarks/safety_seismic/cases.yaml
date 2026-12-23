@@ -785,10 +785,11 @@ cases:
     type: textbook
     ref: >-
       Chopra (2012) Sec. 4.3, 1 + exp(-pi zeta / sqrt(1 - zeta^2)) for PSA; SA is the peak of
-      |u'' + ag| = |w^2 u + 2 zeta w u'| from the same closed-form step response
+      |u'' + ag| = |-(w^2 u + 2 zeta w u')| from the same closed-form step response
   hand_calculation: >-
     PSA: zeta = 0.2: exp(-0.2 pi / 0.979796) = exp(-0.641275) = 0.526621; ratio 1.526621.
-    SA: from rest, w^2 u + 2 zeta w u' = A [1 - exp(-zeta w t) cos(wD t + phi) / b], b = sqrt(1 - zeta^2)
+    SA: from rest, u'' + ag = -(w^2 u + 2 zeta w u') = A [1 - exp(-zeta w t) cos(wD t + phi) / b],
+    b = sqrt(1 - zeta^2)
     = 0.9797959, phi = asin zeta = 0.2013579 rad. Its peak is at wD t = pi - 2 phi, so
     t = (pi - 2 asin zeta) / (w b) = 0.4448945 s, where cos(wD t + phi) = -b and SA / A =
     1 + exp(-zeta w t) = 1 + exp(-0.5590709) = 1.5717400. Average-acceleration stepping at 1 ms
