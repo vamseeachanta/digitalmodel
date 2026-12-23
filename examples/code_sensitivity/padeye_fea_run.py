@@ -120,6 +120,13 @@ def _triangulation(run: dict, key: str):
     return tri, nodes
 
 
+def contour_titles(load_kn: float, end_kn: float) -> tuple[str, str]:
+    """Panel titles; the white line is drawn at yield less 1 MPa, and the title names that level."""
+    return (f"(a) von Mises at the N001 load {load_kn:.1f} kN;\nwhite line: {YIELD_MPA - 1.0:g} MPa "
+            f"(yield {YIELD_MPA:g} MPa less 1 MPa)",
+            f"(b) plastic strain at the end of the solve, {end_kn:.0f} kN\n(the load had flattened)")
+
+
 def plastic_contour_png(run: dict, path: Path, load_kn: float, end_kn: float) -> None:
     """Two panels: von Mises at the N001 load and plastic strain at the limit, check lines marked."""
     import matplotlib
@@ -137,9 +144,8 @@ def plastic_contour_png(run: dict, path: Path, load_kn: float, end_kn: float) ->
     bar0 = fig.colorbar(filled, ax=axes[0], shrink=0.85)
     bar0.set_label("von Mises (MPa)", fontsize=7)
     bar0.ax.tick_params(labelsize=6)
-    axes[0].set_title(f"(a) von Mises at the N001 load {load_kn:.1f} kN;\nwhite line: {YIELD_MPA - 1.0:g} MPa "
-                      f"(yield {YIELD_MPA:g} MPa less 1 MPa)",
-                      fontsize=7.5)
+    titles = contour_titles(load_kn, end_kn)
+    axes[0].set_title(titles[0], fontsize=7.5)
     tri2, nodes2 = _triangulation(run, "mesh_nodes_limit")
     e = np.concatenate([nodes2[:, 4], nodes2[:, 4]]).clip(0.0, None)
     bounds = [0.0, 0.002, 0.01, 0.05, 0.1, 0.2, 0.5, 1.0]
@@ -148,8 +154,7 @@ def plastic_contour_png(run: dict, path: Path, load_kn: float, end_kn: float) ->
     bar = fig.colorbar(filled2, ax=axes[1], shrink=0.85, ticks=bounds)
     bar.set_label("equivalent plastic strain", fontsize=7)
     bar.ax.tick_params(labelsize=6)
-    axes[1].set_title(f"(b) plastic strain at the end of the solve, {end_kn:.0f} kN\n"
-                      "(on the limit-load plateau)", fontsize=7.5)
+    axes[1].set_title(titles[1], fontsize=7.5)
     for ax in axes:
         ax.plot([0.0, 0.0], [rh, rr], color="#009E73", lw=2.2, ls=(0, (4, 2)))
         for sign in (1.0, -1.0):
@@ -165,7 +170,7 @@ def plastic_contour_png(run: dict, path: Path, load_kn: float, end_kn: float) ->
         ax.set_xlabel("x (mm)", fontsize=7)
     axes[0].set_ylabel("y (mm), hole centre at 0", fontsize=7)
     fig.tight_layout()
-    fig.savefig(path, metadata={"Software": None})
+    fig.savefig(path, metadata={"Software": None, "Title": " | ".join(titles)})
     plt.close(fig)
 
 

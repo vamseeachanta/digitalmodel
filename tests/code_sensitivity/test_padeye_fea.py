@@ -385,3 +385,39 @@ def test_committed_pictures_are_small():
     doc = (ROOT / "docs/domains/lifting/code-spread-40t.html").read_text(encoding="utf-8")
     for svg in re.findall(r"<svg.*?</svg>", doc, flags=re.S):
         assert len(svg.encode("utf-8")) < 200_000
+
+
+# review round 3, point 1: the curves end at their first maximum, so no text may say the pin went past it
+PAST_PEAK = ("past the largest load", "past collapse", "past the limit load", "shears out between them",
+             "head above the hole shears out", "until the head shears out", "on the limit-load plateau")
+
+
+def test_reported_curves_end_at_their_largest_load():
+    for run in results()["plastic"]["runs"]:
+        if run["element_mm"] == 1.0:
+            loads = [p[0] for p in run["curve"]]
+            assert loads.index(max(loads)) == len(loads) - 1
+
+
+def test_report_does_not_claim_a_step_past_the_peak():
+    result = code_sensitivity("lifting_padeye", PADEYE, N001)
+    parts = report_parts(results(), result, b"\x89PNG")
+    doc = render_report(result, revision="r4", improvements=IMPROVEMENTS, **parts)
+    committed = (ROOT / "docs/domains/lifting/code-spread-40t.html").read_text(encoding="utf-8")
+    template = (ROOT / "docs/domains/reporting/calculation-report-template.md").read_text(encoding="utf-8")
+    changelog = (ROOT / "changelog.d/padeye-fea-r4.md").read_text(encoding="utf-8")
+    for text in (visible_text(doc), visible_text(committed), template, changelog):
+        assert not [p for p in PAST_PEAK if p in text]
+    assert "pin driven a further 6 mm and the load flattened" in doc
+    assert "model interpretation" in doc and "model interpretation" in template
+    assert "P_L 1451.91 kN at 355 MPa" in template and "Class 2" in template and "Class 2" in doc
+
+
+def test_committed_contour_titles_name_the_drawn_level():
+    """Review round 3, point 2: the picture says 354 MPa, the level drawn, as the caption does."""
+    from PIL import Image
+
+    with Image.open(FEA_DIR / "contour.png") as image:
+        titles = image.text.get("Title", "")
+    assert "white line: 354 MPa (yield 355 MPa less 1 MPa)" in titles
+    assert "white line: yield 355 MPa" not in titles and "plateau" not in titles

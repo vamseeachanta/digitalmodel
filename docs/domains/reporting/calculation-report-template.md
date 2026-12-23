@@ -65,7 +65,7 @@ run the largest load is the last sample, at 6.5998 mm.
 | Largest load on the curve P_L, 1 mm mesh (kN) | 1452 | 1452 |
 | Ratio 1.5 P / P_L, 1.5S = fy = 355 MPa | 0.956 | 1.302 |
 | Ratio 1.5 P / P_L, 1.5S = 1.5 Su/2.4 = 293.75 MPa (Su 470 MPa), P_L 1203 kN | 1.154 | 1.572 |
-| Same P_L with the code's material factor, U = P (fy/S) / P_L | 0.733 | 1.021 |
+| P_L 1451.91 kN at 355 MPa with the code's material factor, U = P (fy/S) / P_L | 0.733 | 1.021 |
 | Code formula, governing check | 0.864 PASS (tear-out) | 1.436 FAIL (bearing) |
 
 Table: FEA readings of r4. The FEA rows are conditional comparisons in the ASME VIII-2 5.2.3
@@ -77,13 +77,15 @@ a zero tangent modulus (2 mm). The 293.75 MPa run has one mesh (1 mm), so its me
 verified; its largest load, 1203 kN, is below the 2.7-3 design load, so it gives a ratio but no
 reading at that load. Its largest load is in the ratio of the yields to 0.1 %.
 
-At the end of the solve the head above the hole shears out on two plastic bands from the hole
-flanks to the edge of the head (a model diagnostic). The largest sampled plastic strain on the net
-section is 0.43 %; on the tear-out line 9 of 21 sampled points pass 0.2 %, about 41 % of the
-length with the crossings interpolated. The mechanism matches the codes' tear-out.
+At the end of the solve the plastic strain gathers in two bands from the hole flanks to the edge of
+the head; the pattern is read as the head starting to shear out between them (a model interpretation,
+not a recorded collapse: the curve ends at its largest load). The largest sampled plastic strain on
+the net section is 0.43 %; on the tear-out line 9 of 21 sampled points pass 0.2 %, about 41 % of
+the length with the crossings interpolated. As a model interpretation, the mechanism matches the
+codes' tear-out.
 
-ASME takes S = min(Su/2.4, Sy/1.5). Su/2.4 starts to govern below Su = 2.4 x 355 / 1.5 = 568 MPa,
-where the N001 ratio is already 0.956. Scaling P_L in proportion to 1.5S, an estimate (only 355 and
+ASME VIII-2 Class 2 takes S = min(Su/2.4, Sy/1.5) (assumed class; Class 1 uses Su/3.0 and is not
+considered). Su/2.4 starts to govern below Su = 2.4 x 355 / 1.5 = 568 MPa, where the N001 ratio is already 0.956. Scaling P_L in proportion to 1.5S, an estimate (only 355 and
 293.75 MPa were solved), puts the N001 ratio at 1 near Su = 568 x 1387.94 / 1451.91 = 543 MPa; at
 Su = 550 MPa the estimate is P_L = 1405.9 kN and a ratio of 0.987. Yield 355 MPa is the case
 assumption: EN 10025-2 gives S355 a minimum yield of 335 MPa for a 50 mm plate (40 to 63 mm), and

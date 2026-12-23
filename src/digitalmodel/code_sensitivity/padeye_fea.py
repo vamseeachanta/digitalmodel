@@ -16,8 +16,9 @@ down to a fixed base, no cheek plates, loaded in plane along the plate axis.
 
 * Elastic-plastic (``yield_mpa`` set, r4): the plate is bilinear (yield, tangent modulus), the pin
   stays elastic, small displacement. The load is applied by force to ``load_kn``, then the pin is
-  driven ``pin_travel_mm`` further by displacement, past collapse; every substep is written to the
-  load-displacement curve. ``limit_load`` reads the plateau of that curve (ASME VIII-2 5.2.3).
+  driven ``pin_travel_mm`` further by displacement; every substep is written to the
+  load-displacement curve. The committed curves flatten and end at their largest load: no step is
+  recorded past a peak. ``limit_load`` reads the plateau of that curve (ASME VIII-2 5.2.3).
 
 ``apdl_deck`` writes the deck; ``read_run`` reads the CSV files the deck writes; ``metrics``
 linearises the stresses on the two sections the codes check (ligament above the hole for
@@ -817,7 +818,7 @@ def report_parts(results: Mapping, result: Mapping, contour_png: bytes | None = 
                    "the ratio only")
         return (f"Elastic-plastic plane-stress FE (bilinear, yield {fn(run['yield_mpa'])} MPa, tangent modulus "
                 f"{fn(run['tangent_mpa'])} MPa, small displacement), elastic pin, frictionless contact; pin driven "
-                f"past the largest load; {reading}")
+                f"a further {run['pin_travel_mm']:g} mm and the load flattened; {reading}")
 
     conditional = ("Conditional comparison, no code verdict: this model's procedure (21 MPa tangent, own "
                    "stopping rule) is not shown equivalent to 5.2.3, and no allowable stress or load "
@@ -1004,13 +1005,14 @@ def report_parts(results: Mapping, result: Mapping, contour_png: bytes | None = 
         f"load changes by {pct_text(mesh_change)} from the 2 mm to the 1 mm mesh"
         + (f" and by {pct_text(abs(zero_lim - limit_load(ladder[-2])['limit_kn']) / zero_lim)} with a zero "
            "tangent modulus (2 mm), so the plateau is not hardening" if zero_lim else "") + ".",
-        "Mechanism (a model diagnostic, not a code check): at the end of the solve the plastic strain gathers "
-        "in two bands that run from the hole flanks out to the edge of the head, and the head above the hole "
-        f"shears out between them as a plug. On the tear-out line itself {lig_points} of {len(lig)} sampled "
+        "Mechanism (a model interpretation of the strain field, not a code check and not a recorded "
+        "collapse): at the end of the solve the plastic strain gathers in two bands that run from the hole "
+        "flanks out to the edge of the head; the pattern is read as the head above the hole starting to shear "
+        f"out between the bands as a plug. On the tear-out line itself {lig_points} of {len(lig)} sampled "
         f"points are past 0.2 % plastic strain, about {100 * lig_share:.0f} % of the length with the crossings "
         "interpolated (near the hole and at the outer edge). The largest sampled plastic strain on the net "
         f"section beside the hole is {100 * net_max:.2f} %. This matches the codes' tear-out (shear-out) mode, "
-        "not net-section yield and not bending of the ligament.",
+        "not net-section yield and not bending of the ligament, as an interpretation of this model.",
         (f"First yield at the hole comes at about {fy_load:.0f} kN, {100 * fy_load / design[n]:.0f} % of the N001 "
          "design load. At the N001 load the largest plastic strain, at the edge of the pin contact, is "
          + ", ".join(f"{100 * r['at_load']['max_epeq']:.1f} %" for r in ladder)
@@ -1026,8 +1028,9 @@ def report_parts(results: Mapping, result: Mapping, contour_png: bytes | None = 
         "single-lift factor beta = 0.5) and 2.7-3 gives "
         f"{next(c for c in checks[d] if c['name'] == 'pin_bearing')['demand_mpa']:.0f} MPa at its higher load.",
         f"The 2.7-3 code fails on bearing ({fr(codes[d]['value'])}). In the FEA the hole crown yields under the "
-        "pin early, but the load keeps rising until the head shears out: bearing alone does not set the limit "
-        f"load; the 2.7-3 ratio 1.5 P / P_L, {fr(u523[d])}, is set by the tear-out mechanism instead.",
+        "pin early, but the load keeps rising to the end of the solve, where the strain pattern is read as "
+        "tear-out of the head (a model interpretation): bearing alone does not set the largest load; the 2.7-3 "
+        f"ratio 1.5 P / P_L, {fr(u523[d])}, is read against that tear-out pattern instead.",
         f"The load model matters more than the mesh: a cosine pressure under-predicts the elastic tear-out Pm+Pb "
         f"by {100 * (1 - cosine['tearout']['pm_pb_mpa'] / cn['tearout']['pm_pb_mpa']):.0f} % and the peak by "
         f"{100 * (1 - cosine['peak_seqv_mpa'] / cn['peak_seqv_mpa']):.0f} % against the pin-contact model "
@@ -1043,7 +1046,8 @@ def report_parts(results: Mapping, result: Mapping, contour_png: bytes | None = 
         "for this steel and the load combination for this lift are not established, so every FEA ratio is a "
         "conditional comparison. Local strain (5.3.3) and large-displacement collapse with a true "
         "stress-strain curve (5.2.4) are not run.",
-        f"1.5S: ASME takes S = min(Su/2.4, Sy/1.5). Su/2.4 governs below Su = 2.4 x fy / 1.5 = "
+        f"1.5S: ASME VIII-2 Class 2 takes S = min(Su/2.4, Sy/1.5) (assumed class; Class 1 uses Su/3.0 and "
+        "is not considered). Su/2.4 governs below Su = 2.4 x fy / 1.5 = "
         f"{fn(2.4 * fy / 1.5)} MPa; at that Su the N001 ratio is already {fr(u523[n])}. Scaling the largest "
         f"load in proportion to 1.5S (an estimate; only {fn(su['yield_mpa']) if su else fn(YIELD_15S_SU_MPA)} MPa "
         f"and fy were solved) puts the N001 ratio at 1 near Su = {fn(su_cross)} MPa. With the minimum Su of S355 "
@@ -1098,7 +1102,8 @@ def report_parts(results: Mapping, result: Mapping, contour_png: bytes | None = 
                 "(CONTA172/TARGE169). Linear ladder (r3): 8, 4, 2, 1 mm, pin contact at each code's load and a "
                 "cosine pressure check. Elastic-plastic ladder (r4): 4, 2, 1 mm, bilinear plate (yield "
                 f"{fy:g} MPa, tangent {fine['tangent_mpa']:g} MPa), pin elastic; the N001 load is applied by force, "
-                f"then the pin is driven a further {fine['pin_travel_mm']:g} mm, past collapse. "
+                f"then the pin is driven a further {fine['pin_travel_mm']:g} mm and the load flattens (the curve "
+                "ends at its largest load; no step past a peak is recorded). "
                 f"Solved with {fine['program']} batch MAPDL on {results['solved']} (linear) and {block['solved']} "
                 "(elastic-plastic)."),
         comparison=comparison,
