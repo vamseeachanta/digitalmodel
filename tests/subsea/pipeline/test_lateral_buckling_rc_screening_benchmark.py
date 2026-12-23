@@ -29,6 +29,7 @@ from __future__ import annotations
 
 import csv
 import importlib.util
+import io
 import math
 from dataclasses import replace
 from pathlib import Path
@@ -144,13 +145,18 @@ def _saved_benchmark():
 
 def _csv_mismatches(rows, header, saved):
     """Every cell where the regenerated rows, formatted as the writer writes
-    them (six significant digits), differ from the saved CSV."""
+    them (six significant digits), differ from the saved CSV, plus any row
+    with more fields than the header."""
     out = []
     if header != list(rows[0]):
         out.append(("header", header, list(rows[0])))
     if len(saved) != len(rows):
         out.append(("row count", len(saved), len(rows)))
     for i, (got, ref) in enumerate(zip(rows, saved), start=2):
+        # DictReader keeps surplus fields under the key None; a short row
+        # gets None values. Either way the row is not the writer's row.
+        if None in ref:
+            out.append((f"line {i}", "extra fields", ref[None]))
         for key, value in screening.format_row(got).items():
             if ref.get(key) != value:
                 out.append((f"line {i}", key, ref.get(key), value))
@@ -185,6 +191,42 @@ def test_csv_check_rejects_a_dropped_column():
         del row["hobbs_4_below_rc"]
     header.remove("hobbs_4_below_rc")
     assert _csv_mismatches(screening.compare(_rc_rows()), header, saved)
+
+
+def _saved_benchmark_from_text(text):
+    reader = csv.DictReader(io.StringIO(text, newline=""))
+    return list(reader.fieldnames), list(reader)
+
+
+def _benchmark_lines():
+    path = DOC_DIR / "screening_benchmark.csv"
+    return path.read_text(encoding="utf-8").splitlines(keepends=True)
+
+
+def test_csv_check_rejects_an_extra_field_on_a_row():
+    """A row with one field more than the header (DictReader keeps the
+    surplus under the key None) must fail, header untouched."""
+    lines = _benchmark_lines()
+    lines[1] = lines[1].rstrip("\r\n") + ",False\n"
+    header, saved = _saved_benchmark_from_text("".join(lines))
+    assert saved[0][None] == ["False"]
+    bad = _csv_mismatches(screening.compare(_rc_rows()), header, saved)
+    assert bad == [("line 2", "extra fields", ["False"])]
+
+
+def test_csv_check_rejects_a_missing_field_on_a_row():
+    """A row with one field fewer than the header must fail too."""
+    lines = _benchmark_lines()
+    lines[1] = lines[1].rstrip("\r\n").rsplit(",", 1)[0] + "\n"
+    header, saved = _saved_benchmark_from_text("".join(lines))
+    bad = _csv_mismatches(screening.compare(_rc_rows()), header, saved)
+    assert [m[:2] for m in bad] == [("line 2", header[-1])]
+
+
+def test_csv_check_rejects_a_dropped_row():
+    header, saved = _saved_benchmark()
+    bad = _csv_mismatches(screening.compare(_rc_rows()), header, saved[:-1])
+    assert ("row count", 37, 38) in bad
 
 
 # --- unusual RC-table inputs --------------------------------------------------
