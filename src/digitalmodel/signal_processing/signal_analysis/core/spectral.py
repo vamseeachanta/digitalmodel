@@ -352,16 +352,19 @@ class SpectralAnalyzer:
         freq = spectrum['frequency'].values
         
         if min_distance is not None:
+            given = min_distance
             min_distance = float(min_distance)
+            if (isinstance(given, (int, np.integer))
+                    and np.isfinite(min_distance)
+                    and int(min_distance) != int(given)):
+                raise ValueError(
+                    f"min_distance {given} does not convert to a binary64 "
+                    "float without rounding")
             if not np.isfinite(min_distance) or min_distance <= 0:
                 raise ValueError(
                     f"min_distance must be a positive finite frequency "
                     f"in Hz, got {min_distance}")
-            freq = np.asarray(freq, dtype=float)
-            if not np.all(np.isfinite(freq)):
-                raise ValueError(
-                    "min_distance needs finite values in the 'frequency' "
-                    "column; found NaN or infinite values")
+            gap_freq = self._exact_gap_frequencies(freq)
 
         # Find peaks using scipy; spacing is enforced below in Hz, because
         # scipy counts `distance` in samples and a bin count is only exact
@@ -372,7 +375,7 @@ class SpectralAnalyzer:
         )
         if min_distance is not None and len(peak_indices) > 1:
             peak_indices = self._select_peaks_by_hz(
-                peak_indices, freq, power, min_distance)
+                peak_indices, gap_freq, power, min_distance)
         
         # Create peaks DataFrame
         peaks_df = pd.DataFrame({
@@ -393,7 +396,39 @@ class SpectralAnalyzer:
         return peaks_df
 
     @staticmethod
-    def _select_peaks_by_hz(peak_indices: np.ndarray, freq: np.ndarray,
+    def _exact_gap_frequencies(freq) -> list:
+        """Frequencies as Python numbers whose differences are exact.
+
+        Integer columns (any NumPy integer type) become Python ints, so
+        gaps are exact integers and comparing them with the float cutoff
+        is exact; casting to binary64 would round values above 2**53 and
+        change the gaps. Other columns become binary64 floats; the cast
+        must not change any value, so a lossy conversion raises
+        ValueError, as do NaN or infinite values. The caller's output
+        still uses the original column values.
+        """
+        raw = np.asarray(freq)
+        if raw.dtype.kind in "iu":
+            return raw.tolist()
+        try:
+            as_float = np.asarray(raw, dtype=float)
+        except (TypeError, ValueError) as exc:
+            raise ValueError(
+                "min_distance needs numeric values in the 'frequency' "
+                f"column; got dtype {raw.dtype}") from exc
+        if not np.all(np.isfinite(as_float)):
+            raise ValueError(
+                "min_distance needs finite values in the 'frequency' "
+                "column; found NaN or infinite values")
+        if raw.dtype != as_float.dtype and not np.all(as_float == raw):
+            raise ValueError(
+                "min_distance needs 'frequency' values that convert to "
+                "binary64 floats without rounding; some values would "
+                "change, so the gaps between them would too")
+        return as_float.tolist()
+
+    @staticmethod
+    def _select_peaks_by_hz(peak_indices: np.ndarray, freq: list,
                             power: np.ndarray,
                             min_distance: float) -> np.ndarray:
         """Keep the strongest peaks at least ``min_distance`` Hz apart.
@@ -401,19 +436,23 @@ class SpectralAnalyzer:
         Greedy, as scipy's sample-distance rule: visit peaks from the
         highest power down (ties: lower index first) and drop any peak
         closer than ``min_distance`` Hz to one already kept. A gap equal
-        to ``min_distance`` is kept. The slack is 8 ULPs of
-        ``min_distance`` only; a rejected gap is below ``min_distance``,
-        so this also bounds the slack relative to the gap. The slack does
-        not grow with the absolute frequency, so translating a grid
-        without changing its gaps does not change which peaks are kept.
-        Round-off in the frequency values themselves is not absorbed:
-        the gap is the binary64 difference of the two values.
+        to ``min_distance`` is kept. A gap is dropped when it is below
+        ``min_distance * (1 - 8 * eps)``, eps = 2**-52, rounded once to
+        binary64: a relative allowance of 8 eps of ``min_distance``,
+        which is 8 to 16 ULPs of ``min_distance`` depending on where it
+        sits in its power-of-two range (10 ULPs at 5 Hz, 12 at 3 Hz).
+        The allowance does not grow with the absolute frequency, so
+        translating a grid without changing its gaps does not change
+        which peaks are kept. ``freq`` holds Python ints (exact integer
+        gaps) or binary64 floats (the gap is the binary64 difference of
+        the two values; their own round-off is not absorbed).
         """
-        f = freq[peak_indices]
+        f = [freq[i] for i in peak_indices]
         order = np.argsort(-power[peak_indices], kind="stable")
         cutoff = min_distance * (1.0 - 8 * np.finfo(float).eps)
 
-        def too_close(a: float, b: float) -> bool:
+        # Python int - int is exact and int < float compares exactly.
+        def too_close(a, b) -> bool:
             return abs(a - b) < cutoff
 
         # The nearest kept frequency on each side of a candidate is the

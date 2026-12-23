@@ -7,6 +7,7 @@ Uses known analytical signals (pure sine waves, sums of sinusoids,
 DC signals, white noise) to verify correctness.
 """
 
+import math
 import numpy as np
 import pandas as pd
 import pytest
@@ -659,6 +660,77 @@ class TestFindPeaks:
         freq = offset + 7.5 + 2.5 * np.arange(5)
         assert self._two_peak_indices(freq, 5.000000001) == [1]
         assert self._two_peak_indices(freq, 5.0) == [1, 3]
+
+    # -- integer grids use exact integer gaps (round 3, point 1) --
+
+    @staticmethod
+    def _peak_freqs(freq, min_distance, power=(0, 2, 0, 1, 0)):
+        s = pd.DataFrame({"frequency": freq, "power": list(power)})
+        peaks = SpectralAnalyzer().find_peaks(s, min_distance=min_distance)
+        return peaks["frequency"].tolist()
+
+    def test_min_distance_int64_above_2_53_uses_exact_gap(self):
+        # Offsets 1 and 3 above 2**53 are 2 Hz apart; a binary64 cast
+        # rounds them to 0 and 4 (spacing 2 Hz there), a false 4 Hz gap.
+        f = 2**53 + np.arange(5, dtype=np.int64)
+        assert self._peak_freqs(f, 3) == [2**53 + 1]
+        assert sorted(self._peak_freqs(f, 2)) == [2**53 + 1, 2**53 + 3]
+
+    def test_min_distance_int64_output_keeps_original_values(self):
+        f = 2**53 + np.arange(5, dtype=np.int64)
+        s = pd.DataFrame({"frequency": f, "power": [0, 2, 0, 1, 0]})
+        peaks = SpectralAnalyzer().find_peaks(s, min_distance=1)
+        assert peaks["frequency"].dtype == np.int64
+        assert sorted(peaks["frequency"]) == [2**53 + 1, 2**53 + 3]
+
+    def test_min_distance_uint64_extreme_values_exact(self):
+        # Gap 2 at the top of uint64: no overflow, no rounding.
+        top = np.iinfo(np.uint64).max
+        f = np.array([top - 4, top - 3, top - 2, top - 1, top],
+                     dtype=np.uint64)
+        assert self._peak_freqs(f, 3) == [top - 3]
+        assert len(self._peak_freqs(f, 2)) == 2
+
+    @pytest.mark.parametrize("dtype, base", [("Int64", 2**53), ("Int32", 100)])
+    def test_min_distance_nullable_integer_column(self, dtype, base):
+        f = pd.array([base + k for k in range(5)], dtype=dtype)
+        out = self._peak_freqs(f, 3)
+        assert len(out) == 1 and out[0] == f[1]
+
+    def test_min_distance_nullable_integer_with_na_raises(self):
+        f = pd.array([0, 1, None, 3, 4], dtype="Int64")
+        with pytest.raises(ValueError, match="finite"):
+            self._peak_freqs(f, 1)
+
+    def test_min_distance_lossy_object_frequencies_raise(self):
+        # Python ints above 2**53 in an object column would round.
+        f = np.array([2**53 + k for k in range(5)], dtype=object)
+        with pytest.raises(ValueError, match="without rounding"):
+            self._peak_freqs(f, 3)
+
+    def test_min_distance_float32_column_still_works(self):
+        f = np.arange(5, dtype=np.float32)
+        assert self._peak_freqs(f, 3) == [1.0]
+        assert len(self._peak_freqs(f, 2)) == 2
+
+    def test_min_distance_int64_beyond_2_53_raises(self):
+        with pytest.raises(ValueError, match="without rounding"):
+            self._peak_freqs(np.arange(5), np.int64(2**53 + 1))
+
+    # -- the published cutoff: min_distance * (1 - 8 eps) (point 2) --
+
+    @pytest.mark.parametrize("d, ulps_kept", [(5.0, 10), (3.0, 12)])
+    def test_min_distance_cutoff_is_8_eps_relative(self, d, ulps_kept):
+        # 8 eps of d is 10 ULPs at 5 Hz (5/4 * 8) and 12 at 3 Hz (3/2 * 8).
+        u = math.ulp(d)
+        assert d * (1.0 - 8 * np.finfo(float).eps) == d - ulps_kept * u
+        keep = 1.0 + (d - ulps_kept * u)
+        drop = 1.0 + (d - (ulps_kept + 1) * u)
+        assert keep - 1.0 == d - ulps_kept * u   # exact gaps
+        assert drop - 1.0 == d - (ulps_kept + 1) * u
+        assert sorted(self._peak_freqs([0., 1., 3., keep, keep + 1], d)) \
+            == [1.0, keep]
+        assert self._peak_freqs([0., 1., 3., drop, drop + 1], d) == [1.0]
 
     def test_min_distance_missing_power_column_raises(self):
         s = self._nonuniform_spectrum().drop(columns="power")
