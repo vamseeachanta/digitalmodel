@@ -1,0 +1,424 @@
+{
+  "combination": {
+    "B33": {
+      "external": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "radiation": [
+        79.5962836859,
+        47.9028428151,
+        53.4745911792
+      ],
+      "total": [
+        3769.02018672,
+        4175.11755559,
+        1870.04702224
+      ],
+      "viscous": [
+        20.4037163141,
+        52.0971571849,
+        46.5254088208
+      ]
+    },
+    "B44": {
+      "external": [
+        13.6050069811,
+        8.54666505701,
+        4.90173481321
+      ],
+      "radiation": [
+        27.2100139621,
+        17.093330114,
+        9.80346962641
+      ],
+      "total": [
+        367511.755559,
+        585023.511118,
+        1020047.02224
+      ],
+      "viscous": [
+        59.1849790568,
+        74.360004829,
+        85.2947955604
+      ]
+    },
+    "B55": {
+      "external": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "radiation": [
+        100.0,
+        100.0,
+        100.0
+      ],
+      "total": [
+        500000.0,
+        500000.0,
+        500000.0
+      ],
+      "viscous": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    }
+  },
+  "deck6": [
+    {
+      "directions_deg": [
+        -180.0,
+        -90.0,
+        0.0
+      ],
+      "omega_rad_s": [
+        0.314159265359,
+        0.628318530718,
+        1.25663706144
+      ],
+      "structure": 1
+    },
+    {
+      "directions_deg": [
+        45.0
+      ],
+      "omega_rad_s": [
+        0.2,
+        0.4,
+        0.6,
+        0.8,
+        1.0,
+        1.57079632679
+      ],
+      "structure": 2
+    }
+  ],
+  "inputs": {
+    "added_mass_frequency": {
+      "A33": [
+        5000000.0,
+        5000000.0,
+        5000000.0,
+        5000000.0
+      ],
+      "A44": [
+        200000000.0,
+        200000000.0,
+        200000000.0,
+        200000000.0
+      ],
+      "A55": [
+        2800000000.0,
+        2600000000.0,
+        2400000000.0,
+        2200000000.0
+      ]
+    },
+    "added_mass_infinite": {
+      "A33": 5000000.0,
+      "A44": 200000000.0,
+      "A55": 2500000000.0
+    },
+    "deck6": {
+      "1": [
+        [
+          "PERD",
+          1,
+          3,
+          [
+            20.0,
+            10.0,
+            5.0
+          ]
+        ],
+        [
+          "DIRN",
+          1,
+          3,
+          [
+            -180.0,
+            -90.0,
+            0.0
+          ]
+        ]
+      ],
+      "2": [
+        [
+          "FREQ",
+          0,
+          5,
+          [
+            0.2,
+            1.0
+          ]
+        ],
+        [
+          "HRTZ",
+          6,
+          6,
+          [
+            0.25
+          ]
+        ],
+        [
+          "DIRN",
+          1,
+          1,
+          [
+            45.0
+          ]
+        ]
+      ]
+    },
+    "drag_members": {
+      "heave": [
+        {
+          "area": 10.0,
+          "cd": 1.0
+        }
+      ],
+      "roll": [
+        {
+          "area": 10.0,
+          "cd": 1.0,
+          "lever_arm": 10.0
+        },
+        {
+          "area": 10.0,
+          "cd": 1.0,
+          "lever_arm": -10.0
+        }
+      ]
+    },
+    "external": {
+      "B44": [
+        50000.0,
+        50000.0,
+        50000.0
+      ]
+    },
+    "fluid_density_kg_m3": 1025.0,
+    "heave_rao_m_per_m": [
+      [
+        0.6,
+        0.8
+      ],
+      [
+        1.0,
+        1.0
+      ],
+      [
+        0.2,
+        0.2
+      ]
+    ],
+    "inertia": {
+      "I33": 10000000.0,
+      "I44": 1000000000.0,
+      "I55": 7000000000.0
+    },
+    "lis_frame": {
+      "freq": [
+        0.5,
+        2.0
+      ],
+      "heave": [
+        1.2,
+        0.25
+      ]
+    },
+    "omega_rad_s": [
+      0.25,
+      0.5,
+      1.0
+    ],
+    "radiation": {
+      "B33": [
+        3000.0,
+        2000.0,
+        1000.0
+      ],
+      "B44": [
+        100000.0,
+        100000.0,
+        100000.0
+      ],
+      "B55": [
+        500000.0,
+        500000.0,
+        500000.0
+      ]
+    },
+    "resonance_grid_rad_s": [
+      0.2,
+      0.4,
+      0.6,
+      0.8
+    ],
+    "restoring": {
+      "C33": 3750000.0,
+      "C44": 200000000.0,
+      "C55": 2400000000.0
+    },
+    "roll_rao_deg_per_m": 5.72957795131,
+    "total_damping": {
+      "B33": [
+        300000.0,
+        300000.0,
+        300000.0,
+        300000.0
+      ],
+      "B44": [
+        10000000.0,
+        10000000.0,
+        10000000.0,
+        10000000.0
+      ],
+      "B55": [
+        200000000.0,
+        200000000.0,
+        200000000.0,
+        200000000.0
+      ]
+    },
+    "wave_amplitude": {
+      "unit": "m",
+      "value": 1.0
+    }
+  },
+  "lis_transform": [
+    {
+      "acceleration_flag": true,
+      "columns": [
+        "freq",
+        "heave",
+        "heave_vel",
+        "heave_acc"
+      ],
+      "heave_acc": [
+        0.3,
+        1.0
+      ],
+      "heave_vel": [
+        0.6,
+        0.5
+      ],
+      "returns_frame": true,
+      "velocity_flag": true
+    },
+    {
+      "acceleration_flag": false,
+      "columns": [
+        "freq",
+        "heave",
+        "heave_vel"
+      ],
+      "heave_acc": null,
+      "heave_vel": [
+        0.6,
+        0.5
+      ],
+      "returns_frame": true,
+      "velocity_flag": true
+    },
+    {
+      "acceleration_flag": true,
+      "columns": [
+        "freq",
+        "heave",
+        "heave_acc"
+      ],
+      "heave_acc": [
+        0.3,
+        1.0
+      ],
+      "heave_vel": null,
+      "returns_frame": true,
+      "velocity_flag": false
+    },
+    {
+      "acceleration_flag": false,
+      "columns": [
+        "freq",
+        "heave"
+      ],
+      "heave_acc": null,
+      "heave_vel": null,
+      "returns_frame": true,
+      "velocity_flag": false
+    }
+  ],
+  "resonance": {
+    "frequency-dependent added mass": {
+      "heave": {
+        "effective_mass_at_resonance": 15000000.0,
+        "natural_frequency_rad_s": 0.5,
+        "natural_period_s": 12.5663706144,
+        "zeta_at_natural_frequency": 0.02
+      },
+      "pitch": {
+        "effective_mass_at_resonance": 9497303974.39,
+        "natural_frequency_rad_s": 0.502696025609,
+        "natural_period_s": 12.4989754983,
+        "zeta_at_natural_frequency": 0.0209456677337
+      },
+      "roll": {
+        "effective_mass_at_resonance": 1200000000.0,
+        "natural_frequency_rad_s": 0.408248290464,
+        "natural_period_s": 15.3905979619,
+        "zeta_at_natural_frequency": 0.0102062072616
+      }
+    },
+    "infinite-frequency added mass": {
+      "heave": {
+        "effective_mass_at_resonance": 15000000.0,
+        "natural_frequency_rad_s": 0.5,
+        "natural_period_s": 12.5663706144,
+        "zeta_at_natural_frequency": 0.02
+      },
+      "pitch": {
+        "effective_mass_at_resonance": 9500000000.0,
+        "natural_frequency_rad_s": 0.50262468995,
+        "natural_period_s": 12.5007494316,
+        "zeta_at_natural_frequency": 0.0209426954146
+      },
+      "roll": {
+        "effective_mass_at_resonance": 1200000000.0,
+        "natural_frequency_rad_s": 0.408248290464,
+        "natural_period_s": 15.3905979619,
+        "zeta_at_natural_frequency": 0.0102062072616
+      }
+    }
+  },
+  "viscous": {
+    "B33_N_s_per_m": [
+      769.020186718,
+      2175.11755559,
+      870.047022236
+    ],
+    "B44_N_m_s_per_rad": [
+      217511.755559,
+      435023.511118,
+      870047.022236
+    ],
+    "B55_N_m_s_per_rad": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "citation_code_id": "AQWA-HARMONIC-1",
+    "heave_heading_rms_m_per_m": [
+      0.707106781187,
+      1.0,
+      0.2
+    ],
+    "omega_rad_s": [
+      0.25,
+      0.5,
+      1.0
+    ]
+  }
+}

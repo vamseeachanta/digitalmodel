@@ -148,6 +148,11 @@ DISCOVERY_FALSE_POSITIVES = {
         "not docs/api; tests/reporting/test_bemrosetta_module_report.py verifies "
         "byte reproduction, digest bindings and independent values"
     ),
+    "scripts/reports/build_aqwa_module_report.py": (
+        "renders the AQWA analysis under docs/reports/modules/aqwa, "
+        "not docs/api; tests/reporting/test_aqwa_module_report.py verifies "
+        "byte reproduction, digest bindings and independent values"
+    ),
     "scripts/reports/build_well_tubulars_module_report.py": (
         "renders the well-tubulars analysis under docs/reports/modules/well_tubulars, "
         "not docs/api; tests/reporting/test_well_tubulars_module_report.py verifies "
