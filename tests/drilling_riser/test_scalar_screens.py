@@ -68,3 +68,38 @@ def test_integrity():
     assert integrity.combined_loading_utilization(1, 4, 1, 2) == 0.75
     states = [dict(n_cycles=1, N_f=4), dict(n_cycles=5, N_f=10)]
     assert integrity.annual_fatigue_damage(states) == 0.75
+
+
+def test_kim_pressure_second_mode_uses_n_squared():
+    # n = 2, f = 2 Hz, L = 1 ft, W = g lbf (mu = 1 slug/ft):
+    # T_0 = 4 f² L W / (g n²) = 4 * 4 * 1 * 1 / 4 = 4 lbf.
+    kim = screening.kim_natural_frequency_with_pressure
+    # 4 psi internal on 1 in² removes all 4 lbf: frequency 0.
+    assert kim(2, 4, 0, 1, 1, G_FT, mode_number=2) == 0.0
+    # 5 psi leaves -1 lbf: outside the string model.
+    with pytest.raises(ValueError, match="internal_pressure_psi"):
+        kim(2, 5, 0, 1, 1, G_FT, mode_number=2)
+    # 12 psi external adds 3 T_0: frequency doubles to 4 Hz.
+    assert kim(2, 0, 12, 1, 1, G_FT, mode_number=2) == pytest.approx(4)
+    # Default stays the fundamental: T_0 = 16 lbf, 4 lbf off gives sqrt(3) Hz.
+    assert kim(2, 4, 0, 1, 1, G_FT) == pytest.approx(math.sqrt(3))
+
+
+@pytest.mark.parametrize("bad", [0, -1, 1.5, 2.0, True, None, "2"])
+def test_kim_pressure_rejects_bad_mode_number(bad):
+    with pytest.raises(ValueError, match="mode_number"):
+        screening.kim_natural_frequency_with_pressure(2, 0, 0, 1, 1, G_FT, mode_number=bad)
+
+
+def test_kim_pressure_exact_cancellation_is_zero():
+    # W / g = 392266 * 30480 / 980665 = 12192 slug, so
+    # T_0 = 4 * (1/16)² * 1000 * 12192 = 190500 lbf; 1905 psi * 100 in² cancels it.
+    kim = screening.kim_natural_frequency_with_pressure
+    assert kim(0.0625, 1905, 0, 100, 1000, 392266) == 0.0
+    # 1904 psi leaves 100 lbf: f = 0.0625 * sqrt(100 / 190500).
+    assert kim(0.0625, 1904, 0, 100, 1000, 392266) == pytest.approx(
+        0.0625 * math.sqrt(100 / 190500), rel=1e-9
+    )
+    # 1906 psi is 100 lbf of genuine excess compression: still rejected.
+    with pytest.raises(ValueError, match="internal_pressure_psi"):
+        kim(0.0625, 1906, 0, 100, 1000, 392266)
