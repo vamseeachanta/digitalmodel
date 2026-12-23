@@ -4,7 +4,6 @@ End-to-End Integration Tests for OrcaWave MCP System
 Tests the complete workflow from client to server
 """
 
-import importlib.util
 import unittest
 import asyncio
 import json
@@ -49,15 +48,6 @@ ACCEPTED_START_STATES = frozenset({"initializing", "running", "started", "comple
 CONFIG_MCP_PORT = 3100
 CONFIG_WS_PORT = 8765
 CONFIG_DASHBOARD_PORT = 8080
-#: Modules client/serve_dashboard.py imports, and pip-installs if absent.
-DASHBOARD_MODULES = ("aiohttp", "aiohttp_cors")
-
-
-def _find_spec(name: str):
-    try:
-        return importlib.util.find_spec(name)
-    except (ImportError, ValueError):
-        return None
 
 
 def _assert_analysis_id(case: unittest.TestCase, analysis_id) -> None:
@@ -252,27 +242,27 @@ class TestEndToEnd(_IsolatedCwd):
     def test_07_dashboard_server(self):
         """Test dashboard server"""
         # client/serve_dashboard.py runs `pip install aiohttp aiohttp-cors` on
-        # import when either is missing, so both are checked BEFORE the import
-        # and a missing one skips the test (#5816 review, round 4).
-        missing = [name for name in DASHBOARD_MODULES if _find_spec(name) is None]
-        if missing:
-            self.skipTest(f"Dashboard server dependencies not available: {missing}")
+        # import when either import fails, so both are imported here first.
+        # find_spec is not enough: a module can be found yet fail to load
+        # (#5816 review, rounds 4 and 5).
         try:
-            from digitalmodel.workflows.mcp_server.orcawave.client.serve_dashboard import DashboardServer
-            
-            server = DashboardServer(
-                port=CONFIG_DASHBOARD_PORT,
-                mcp_host="localhost",
-                mcp_port=CONFIG_MCP_PORT
-            )
-            
-            self.assertIsNotNone(server)
-            self.assertIsNotNone(server.app)
-            print("✓ Dashboard server created")
-            
+            from aiohttp import web  # noqa: F401
+            import aiohttp_cors  # noqa: F401
         except ImportError as e:
             self.skipTest(f"Dashboard server dependencies not available: {e}")
-    
+
+        from digitalmodel.workflows.mcp_server.orcawave.client.serve_dashboard import DashboardServer
+
+        server = DashboardServer(
+            port=CONFIG_DASHBOARD_PORT,
+            mcp_host="localhost",
+            mcp_port=CONFIG_MCP_PORT
+        )
+
+        self.assertIsNotNone(server)
+        self.assertIsNotNone(server.app)
+        print("✓ Dashboard server created")
+
     def test_08_websocket_monitoring(self):
         """Test WebSocket monitoring capabilities"""
         port = self._require_live(self.ws_port, WS_PORT_ENV)

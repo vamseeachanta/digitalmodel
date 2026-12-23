@@ -36,6 +36,13 @@ those cases failed against it, and 1 is a pass control:
    before skipping, the hybrid test passed when the coordinator's coroutine
    was never awaited, and both local workflow tests accepted an analysis ID
    of 7 or blanks.
+
+Section 10 (3 cases) covers the fifth version (#5816 review, round 5); all 3
+failed against it:
+
+10. the dashboard test reached the installer when aiohttp_cors was found but
+    failed to load, and both execution tests passed when the coordinator
+    received no operation.
 """
 
 from __future__ import annotations
@@ -430,9 +437,10 @@ def test_dashboard_test_installs_nothing(end_to_end):
     run.assert_not_called()
 
 
-def _adaptive_returns_unawaited():
+def _adaptive_returns_unawaited(dropped):
     # The reviewer's mutation: in adaptive mode the stage returns the
-    # coordinator's coroutine without awaiting it.
+    # coordinator's coroutine without awaiting it. Each dropped coroutine is
+    # kept in `dropped` so the test can close it.
     from digitalmodel.workflows.mcp_server.orcawave.core.integrated_server import (
         ControlMode,
         IntegratedOrcaWaveMCP,
@@ -442,7 +450,9 @@ def _adaptive_returns_unawaited():
     async def execute(self, analysis_id, stage, operation_func,
                       control_mode=ControlMode.ADAPTIVE):
         if control_mode == ControlMode.ADAPTIVE:
-            return self.coordinator.execute_operation(stage.display_name)
+            coroutine = self.coordinator.execute_operation(stage.display_name)
+            dropped.append(coroutine)
+            return coroutine
         return await original(self, analysis_id, stage, operation_func, control_mode)
 
     return execute
@@ -453,9 +463,15 @@ def test_hybrid_execution_needs_an_awaited_coordinator(mutated):
     module = _load("test_integration")
     case = module.TestOrcaWaveMCPIntegration("test_hybrid_coordinator_execution")
     if mutated:
+        dropped = []
         with patch(f"{SERVER}.IntegratedOrcaWaveMCP._execute_stage",
-                   _adaptive_returns_unawaited()):
+                   _adaptive_returns_unawaited(dropped)):
             result = _run(case)
+        # Close the deliberately dropped coroutine, so no "never awaited"
+        # warning follows (#5816 review, round 5, note 1).
+        for coroutine in dropped:
+            coroutine.close()
+        assert len(dropped) == 1
         assert len(result.failures) == 1 and not result.errors
     else:
         result = _run(case)
@@ -489,5 +505,48 @@ def test_workflow_tests_need_a_usable_analysis_id(module_name, cls, method, valu
     case = getattr(_load(module_name), cls)(method)
     with patch(f"{SERVER}.IntegratedOrcaWaveMCP.run_analysis_integrated",
                _with_analysis_id(value)):
+        result = _run(case)
+    assert len(result.failures) == 1 and not result.errors
+
+
+# -- 10. a broken optional import and a dropped operation (round 5) -----------
+
+def test_broken_cors_does_not_install(end_to_end, tmp_path, monkeypatch):
+    # The reviewer's reproduction: aiohttp_cors is discoverable, so find_spec
+    # finds it, but loading it raises ImportError. The installer is mocked.
+    (tmp_path / "aiohttp_cors.py").write_text("import missing_cors_dependency\n")
+    monkeypatch.syspath_prepend(str(tmp_path))
+    with patch.dict(sys.modules), patch("subprocess.run") as run:
+        sys.modules.pop(DASHBOARD, None)
+        sys.modules.pop("aiohttp_cors", None)
+        assert importlib.util.find_spec("aiohttp_cors") is not None
+        result = _run(end_to_end.TestEndToEnd("test_07_dashboard_server"))
+    assert len(result.skipped) == 1 and result.wasSuccessful()
+    run.assert_not_called()
+
+
+def _without_operation():
+    # The reviewer's mutation: the coordinator receives com_func=None.
+    from digitalmodel.workflows.mcp_server.orcawave.core.integrated_server import (
+        ControlMode,
+        IntegratedOrcaWaveMCP,
+    )
+    original = IntegratedOrcaWaveMCP._execute_stage
+
+    async def execute(self, analysis_id, stage, operation_func,
+                      control_mode=ControlMode.ADAPTIVE):
+        return await original(self, analysis_id, stage, None, control_mode)
+
+    return execute
+
+
+@pytest.mark.parametrize("method", [
+    "test_hybrid_coordinator_execution",
+    "test_analysis_workflow",
+])
+def test_execution_tests_need_the_operation(method):
+    module = _load("test_integration")
+    case = module.TestOrcaWaveMCPIntegration(method)
+    with patch(f"{SERVER}.IntegratedOrcaWaveMCP._execute_stage", _without_operation()):
         result = _run(case)
     assert len(result.failures) == 1 and not result.errors

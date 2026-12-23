@@ -174,11 +174,17 @@ class TestOrcaWaveMCPIntegration(_IsolatedCwd):
 
         server = IntegratedOrcaWaveMCP()
         server.coordinator = mock_instance
+        # With an API the server must hand the stage's operation to the
+        # coordinator (#5816 review, round 5).
+        server.api = Mock()
+
+        def operation():
+            return {"initialized": True}
 
         result = await server._execute_stage(
             "test_001",
             AnalysisStage.INITIALIZATION,
-            lambda: {"initialized": True},
+            operation,
             ControlMode.ADAPTIVE
         )
 
@@ -188,6 +194,9 @@ class TestOrcaWaveMCPIntegration(_IsolatedCwd):
         self.assertEqual(
             mock_instance.execute_operation.await_args.args,
             (AnalysisStage.INITIALIZATION.display_name,),
+        )
+        self.assertIs(
+            mock_instance.execute_operation.await_args.kwargs["com_func"], operation
         )
         self.assertEqual(result, mock_result.com_result)
 
@@ -208,7 +217,15 @@ class TestOrcaWaveMCPIntegration(_IsolatedCwd):
         server.coordinator = Mock()
         stages_run = []
 
-        async def mock_execute(stage_name, *args, **kwargs):
+        async def mock_execute(stage_name, *args, com_func=None, **kwargs):
+            # In COM-only mode the real coordinator fails a stage without an
+            # operation ("COM API not available", core/hybrid_coordinator.py),
+            # so the double does too (#5816 review, round 5).
+            if not callable(com_func):
+                mock_result = Mock()
+                mock_result.success = False
+                mock_result.error = "COM API not available"
+                return mock_result
             stages_run.append(stage_name)
             mock_result = Mock()
             mock_result.success = True
