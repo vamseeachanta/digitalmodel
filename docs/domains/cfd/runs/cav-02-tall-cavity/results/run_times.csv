@@ -1,0 +1,4 @@
+mesh,cells,ranks,iterations,mesh_s,solver_s,total_s,host_cpu,date
+coarse,78750,8,3000,1.0,56.3,59.3,Cortex-X925,2026-12-22T16:54Z
+medium,216090,12,3000,5.0,169.0,179.2,Cortex-X925,2026-12-22T16:57Z
+fine,651000,16,2000,14.9,812.6,840.6,Cortex-X925,2026-12-22T17:27Z

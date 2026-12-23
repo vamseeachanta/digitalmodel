@@ -18,15 +18,19 @@ from digitalmodel.uncertainty.config import UncertaintyStudy, load_study
 from digitalmodel.uncertainty.distributions import Prior
 from digitalmodel.uncertainty.doe import sample_lhs, sample_random
 from digitalmodel.uncertainty.evaluator import Evaluator, run_matrix
+from digitalmodel.uncertainty.study import StudyResult, resolve_evaluator, run_study
 
 __all__ = [
     "Evaluator",
     "Prior",
+    "StudyResult",
     "UncertaintyStudy",
     "fan",
     "load_study",
     "percentile_summary",
+    "resolve_evaluator",
     "run_matrix",
+    "run_study",
     "sample_lhs",
     "sample_random",
     "spearman_ranks",
