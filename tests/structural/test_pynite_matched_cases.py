@@ -6,9 +6,12 @@ which is right when the two codes differ. The module skips when PyNite is not
 installed; PyNite is not a dependency of digitalmodel. Report:
 ``docs/oss-landscape/pynite-matched-cases-p15.md``.
 
-Closed forms: AISC (1989), Manual of Steel Construction, ASD 9th ed., Beam
-Diagrams and Formulas; Griffel (1970), Beam Formulas, cases 72-73; method of
-joints and unit-load virtual work for the truss.
+Closed forms are written out below and stand on their own: standard
+Euler-Bernoulli beam formulas, the three-moment equation, the pinned-portal
+thrust formulas that ``beam_cases.portal_frame`` cites as Griffel (1970),
+Beam Formulas, cases 72-73 (not checked here against the printed book), the
+Navier series for the plate, and method of joints with unit-load virtual work
+for the truss.
 
 Sign convention of this module, which is that of
 ``structural_analysis.beam_cases``: deflection positive down, slope positive
@@ -149,11 +152,11 @@ def _ours_beam(support: str, load: str) -> dict[str, float]:
 
 
 # --------------------------------------------------------------------------
-# Closed forms (AISC 1989 Beam Diagrams and Formulas), this module's signs
+# Closed forms, written out; this module's signs
 # --------------------------------------------------------------------------
 
 BEAM_CLOSED_FORMS: dict[str, dict[str, float]] = {
-    # Case 7: simple span, central point load.
+    # Simple span, central point load.
     "simple.center": {
         "R left": P / 2,
         "R right": P / 2,
@@ -162,7 +165,7 @@ BEAM_CLOSED_FORMS: dict[str, dict[str, float]] = {
         "slope left": P * L**2 / (16 * EI),
         "slope right": -P * L**2 / (16 * EI),
     },
-    # Case 1: simple span, uniform load.
+    # Simple span, uniform load.
     "simple.uniform": {
         "R left": W * L / 2,
         "R right": W * L / 2,
@@ -191,7 +194,7 @@ BEAM_CLOSED_FORMS: dict[str, dict[str, float]] = {
         "slope left": -M0 * L / (6 * EI),
         "slope right": M0 * L / (3 * EI),
     },
-    # Case 16: fixed ends, central point load.
+    # Fixed ends, central point load.
     "fixed.center": {
         "R left": P / 2,
         "R right": P / 2,
@@ -201,7 +204,7 @@ BEAM_CLOSED_FORMS: dict[str, dict[str, float]] = {
         "slope left": 0.0,
         "slope right": 0.0,
     },
-    # Case 15: fixed ends, uniform load.
+    # Fixed ends, uniform load.
     "fixed.uniform": {
         "R left": W * L / 2,
         "R right": W * L / 2,
@@ -221,14 +224,14 @@ BEAM_CLOSED_FORMS: dict[str, dict[str, float]] = {
         "v mid": 0.0,
         "slope mid": M0 * L / (16 * EI),
     },
-    # Case 24: cantilever, tip load.
+    # Cantilever, tip load.
     "cantilever.tip": {
         "R left": P,
         "M left": -P * L,
         "v right": P * L**3 / (3 * EI),
         "slope right": P * L**2 / (2 * EI),
     },
-    # Case 22: cantilever, uniform load.
+    # Cantilever, uniform load.
     "cantilever.uniform": {
         "R left": W * L,
         "M left": -W * L**2 / 2,
@@ -242,14 +245,14 @@ BEAM_CLOSED_FORMS: dict[str, dict[str, float]] = {
         "v right": M0 * L**2 / (2 * EI),
         "slope right": M0 * L / EI,
     },
-    # Case 12: fixed left, propped right, uniform load.
+    # Fixed left, propped right, uniform load.
     "propped.uniform": {
         "R left": 5 * W * L / 8,
         "R right": 3 * W * L / 8,
         "M left": -W * L**2 / 8,
         "slope right": -W * L**3 / (48 * EI),
     },
-    # Case 13: fixed left, propped right, central point load.
+    # Fixed left, propped right, central point load.
     "propped.center": {
         "R left": 11 * P / 16,
         "R right": 5 * P / 16,
@@ -564,7 +567,8 @@ def _pynite_portal(load: Callable) -> dict[str, float]:
 
 def portal_rows() -> list[Row]:
     rows = []
-    # Griffel case 73, uniform load 6 on the beam (the scout pilot's case).
+    # Uniform load 6 on the beam (the scout pilot's case); portal_frame cites
+    # Griffel case 73.
     w = 6.0
     frame = portal_frame(
         Span(SPAN, EI_BEAM, (LineLoad(0, SPAN, w, w),)), HEIGHT, EI_COL
@@ -590,7 +594,8 @@ def portal_rows() -> list[Row]:
         ),
     ]
     # Point load at the quarter span: asymmetric, so the frame sways.
-    # Griffel case 72 (concentrated load): H = 3 P a b / (2 h L (2k + 3)).
+    # Concentrated load (portal_frame cites Griffel case 72):
+    # H = 3 P a b / (2 h L (2k + 3)).
     p, a = 24.0, 3.0
     b = SPAN - a
     frame = portal_frame(Span(SPAN, EI_BEAM, (PointLoad(a, p),)), HEIGHT, EI_COL)
@@ -652,7 +657,7 @@ def portal_rows() -> list[Row]:
 
 
 # --------------------------------------------------------------------------
-# Square plate (plate_capacity.elastic_bending) against PyNite MITC4
+# Square plate (plate_capacity.elastic_bending) against PyNite DKMQ
 # --------------------------------------------------------------------------
 
 
@@ -673,6 +678,9 @@ def plate_rows(divisions: int = 8) -> list[Row]:
     ours = square_bending(case).w_mm
     model = FEModel3D()
     model.add_material("steel", e, e / (2 * (1 + nu)), nu, 0.0)
+    # element_type="Quad" builds Quad3D elements, whose bending matrix in
+    # PyNiteFEA 3.3.0 is the DKMQ formulation (Quad3D.B_b calls
+    # A_Delta_inv_DKMQ), not MITC4.
     model.add_rectangle_mesh(
         "P", a / divisions, a, a, t, "steel", plane="XY", element_type="Quad"
     )
@@ -838,10 +846,23 @@ def test_navier_coefficient_matches_published_rounding():
     assert navier_square_coefficient() == pytest.approx(0.0040623527, abs=1e-10)
 
 
-def test_square_plate_matches_navier_and_pynite_mitc4():
+def test_square_plate_matches_navier_and_pynite_dkmq():
     # The in-house coefficient is rounded to 0.00406 (5.8e-4 below the
-    # series); MITC4 at 8 x 8 is 1.6e-4 below it. Both within 0.1 %.
+    # series); DKMQ at 8 x 8 is 1.6e-4 below it. Both within 0.1 %.
     _check(plate_rows(8), rel=1e-3)
+
+
+def test_pynite_quad_bending_is_dkmq():
+    # The plate comparison names the element DKMQ. Pin that to the installed
+    # PyNite: Quad3D.B_b must build the bending matrix through the DKMQ
+    # A_Delta_inv matrix, and must not be an MITC4 formulation.
+    import inspect
+
+    from Pynite.Quad3D import Quad3D
+
+    source = inspect.getsource(Quad3D.B_b)
+    assert "A_Delta_inv_DKMQ" in source
+    assert "MITC" not in source
 
 
 def test_truss_has_no_in_house_equivalent_pynite_matches_joints():

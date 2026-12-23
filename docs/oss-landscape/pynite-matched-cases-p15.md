@@ -8,10 +8,12 @@ PyNite is not installed). Upstream tracking issue: #4180.
 ## Answer
 
 **24 of 25 matched cases agree. digitalmodel has no error in any case.**
-Each matched case gives both codes the same beam: the same geometry,
-restraint, load and stiffness. The one disagreement is a PyNite defect: for
-a cantilever (L = 8000 mm, 16000 N tip load, EI = 4e14 N mm²) given as NumPy
-`int32` E, Iz, length and load, PyNite multiplies E·Iz in 32-bit integers,
+Each matched case gives both codes the same geometry, restraint, load and
+bending stiffness for the quantities compared. In the portals PyNite also
+carries a finite axial stiffness (EA = 1e9) that the in-house frame omits;
+it moves the sways by at most 1.2e-05 relative. The one disagreement is a
+PyNite defect: for a cantilever (L = 8000 mm, 16000 N tip load,
+EI = 4e14 N mm²) given as NumPy `int32` E, Iz, length and load, PyNite multiplies E·Iz in 32-bit integers,
 the product overflows, and it returns a midspan deflection of −463014 mm
 (numpy 1.26) or −2156712 mm (numpy 2.5) against 2.1333 mm, with only a
 `RuntimeWarning`. digitalmodel, given the same span and load as `int32` and
@@ -106,12 +108,14 @@ portal residual.
 | NumPy `int32` inputs, cantilever | v at L/2, v tip | 0 | wrong (Table 3) | **PyNite wrong** |
 
 Table 1. Matched cases: 96 quantities in 21 numeric cases plus 4 input
-cases, 25 in all; each gives both codes the same beam. Relative difference is
+cases, 25 in all; each gives both codes the same input for the quantities
+compared. Relative difference is
 |value − closed form| / |closed form|; for a zero closed form the absolute
 difference is below 1e-14. Translations are signed: the FE beam rows compare
 the in-house solver's nodal translation (global +y, captured from the
 router's own solve, since the router reports only the largest absolute
-displacement) with PyNite's DY at the same node; the plate row compares both
+displacement) with PyNite's translation at the same station (nodal DY for
+the cantilevers, the member deflection at x = 4 m for the fixed-fixed beam); the plate row compares both
 codes in the load direction. Stresses are peak magnitudes on both sides.
 PyNite's steel section uses the in-house area, 0.02 m². The full
 per-quantity table prints with
@@ -122,18 +126,21 @@ digitalmodel-only probes (zero load on `beam_on_supports` and the FE router;
 `int32` simple span and `beam_on_supports`; the caller-wrapped EI), which
 are not counted as matched cases.
 
-Closed forms: AISC (1989), Manual of Steel Construction, ASD 9th ed., Beam
-Diagrams and Formulas, cases 1, 7, 12, 13, 15, 16, 22 and 24; the couple cases
-by superposition of the same diagrams; three-moment equation (Clapeyron 1857)
-with M1 = −584/19 and M2 = −158/19; Griffel (1970), Beam Formulas, cases 72-73,
+Closed forms: standard Euler-Bernoulli formulas for the simple, fixed,
+propped and cantilever beams, each written out in the test module; the couple
+cases by superposition of the same formulas; three-moment equation
+(Clapeyron 1857) with M1 = −584/19 and M2 = −158/19; pinned-portal thrust
 H = 3 P a b / (2 h L (2k + 3)) and H = w L² / (4 h (2k + 3)) with
-k = (I_beam / I_column)(h / L) = 1; portal sway = P a b (b − a) h / (12 EI L).
+k = (I_beam / I_column)(h / L) = 1, the cases that
+`beam_cases.portal_frame` cites as Griffel (1970), Beam Formulas, cases
+72-73; portal sway = P a b (b − a) h / (12 EI L).
 Plate: a = 1000 mm, t = 10.000 mm, E = 200000 MPa, ν = 0.3, q = 0.01 MPa,
 D = 18315018 N mm, q a⁴ / D = 546 mm. The Navier double series, summed in the
 test over odd m, n up to 1199, gives α = 0.0040623527 and w = 2.21804 mm.
 `square_bending` uses the three-figure 0.00406, 2.21676 mm, which is the
-5.8e-04 difference; PyNite MITC4 on an 8 × 8 mesh gives 2.21768 mm, 1.6e-04
-below the series. The test allows 0.1 %.
+5.8e-04 difference; PyNite's `Quad` element (DKMQ in PyNiteFEA 3.3.0,
+`Quad3D.B_b` calls `A_Delta_inv_DKMQ`) on an 8 × 8 mesh gives 2.21768 mm,
+1.6e-04 below the series. The test allows 0.1 %.
 
 Two definitions differ but neither is an error. `beam_cases.Beam.end_moments`
 excludes an applied end couple (its docstring says so), while PyNite's
@@ -206,11 +213,18 @@ before either code is called.
   CalculiX B31/B32 comparison of the inclined member. No closed form or
   second solver was run for those in this pass; `ccx` is not installed in this
   sandbox.
-- **Citations not checked against the printed books.** The AISC 9th edition
-  case numbers, Griffel cases 72-73 and the Timoshenko table are cited from
-  the scout report. Every closed form used is written out in the test module
-  and was re-derived independently by the second reader; the plate value is
-  the series summed in the test, not a table value.
+- **Citations.** Every closed form used is written out in the test module
+  and was re-derived independently by the second reader; the results do not
+  rest on any table number. The source names come from
+  `structural_analysis/beam_cases.py`, whose header names AISC (1989) case 1
+  and Griffel (1970) cases 1-14 and 71-73, and whose `portal_frame` docstring
+  names Griffel cases 72-73. Earlier drafts gave further AISC case numbers
+  and a Timoshenko table and attributed them to the scout report; the scout
+  contains neither, so they are removed. None of these numbers was checked
+  against the printed books. The plate value is the Navier series summed in
+  the test, not a table value. The scout's Table 5 labels the same PyNite
+  element MITC4; it is DKMQ (see the plate note above). The scout is outside
+  this change and is left as published.
 
 No existing engineering number changes. This work adds a test module, this
 report and a changelog fragment.
