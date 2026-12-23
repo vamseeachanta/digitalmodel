@@ -423,3 +423,40 @@ def test_step_limiter_selects_rotation_dofs(end):
                OperatingLoads(), SolverSettings())
     np.testing.assert_array_equal(m.free[m.free_rot], np.arange(2, m.ndof, 3))
     assert not np.array_equal(m.free[2::3], np.arange(2, m.ndof, 3))
+
+
+# --- r4 finding 1: at_state must check the stored external pressure ------
+
+
+def test_at_state_rejects_stale_external_pressure():
+    # p_e_pa = 0 against an actual 15 MPa state used to give net 15 MPa,
+    # alpha_p 3.687 and eps_c 0.02309059 (index 0.17183 at the r2.1 strain).
+    pipe = RCPipe(wt_m=0.0072)
+    crit = DnvDisplacementControlled(p_min_pa=15e6, p_e_pa=0.0, alpha_gw=0.6)
+    with pytest.raises(ValueError, match="p_e_pa"):
+        crit.at_state(15e6, 15e6)
+    with pytest.raises(ValueError, match="p_e_pa"):
+        crit.at_state(0.0, 1e6)
+
+
+@pytest.mark.parametrize("p_e", [None, 15e6])
+def test_at_state_omitted_or_matching_external_pressure(p_e):
+    # D/t = 0.3239 / 0.0072 = 44.9861; net p 0 gives alpha_p 1;
+    # eps_tilde = (1/44.9861 - 0.01)(0.85/0.92)^1.5 x 0.6 = 0.0065162,
+    # below 1.5 %, so alpha_mat 0.6 and eps_c = 0.0039097.
+    # Index at the r2.1 strain 0.0014427449: 2.75 x it / eps_c = 1.01480.
+    pipe = RCPipe(wt_m=0.0072)
+    crit = DnvDisplacementControlled(p_min_pa=15e6, p_e_pa=p_e, alpha_gw=0.6)
+    s = crit.at_state(15e6, 15e6)
+    assert s.p_e_pa == 15e6 and s.p_min_pa == 15e6
+    cap = s.strain_resistance(pipe)
+    assert cap == pytest.approx(0.00390970, rel=1e-5)
+    assert 2.75 * 0.0014427449 / cap == pytest.approx(1.01480, rel=1e-5)
+
+
+def test_at_state_lay_external_overpressure_unavailable_when_p_e_omitted():
+    # p_i 0 < p_e 1 MPa: external overpressure, no index.
+    crit = DnvDisplacementControlled(p_min_pa=15e6, alpha_gw=0.6)
+    assert crit.at_state(0.0, 1e6) is None
+    # The operating-minimum cap stays separate: p_min is capped at p_i.
+    assert crit.at_state(5e6, 1e6).p_min_pa == 5e6

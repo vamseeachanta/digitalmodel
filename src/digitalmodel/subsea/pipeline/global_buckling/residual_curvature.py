@@ -354,9 +354,9 @@ class DnvDisplacementControlled:
                 state with min(p_min_pa, actual internal pressure of the
                 state), so a lay or pressure-ramp state does not borrow the
                 operating pressure benefit.
-    p_e_pa      external pressure [Pa].  ``allowable_strain`` and ``index``
-                (and the solver) take ``OperatingLoads.external_pressure_pa``
-                for ``None`` and raise for a different value; they also raise
+    p_e_pa      external pressure [Pa].  ``allowable_strain``, ``index``,
+                ``at_state`` (and the solver) take the actual external
+                pressure for ``None`` and raise for a different value; they also raise
                 when p_min_pa exceeds the operating internal pressure.
                 ``strain_resistance`` is the pressure-only calculation.
 
@@ -436,16 +436,28 @@ class DnvDisplacementControlled:
             raise ValueError(f"strain resistance must be positive and finite, got {eps_c!r}")
         return eps_c
 
+    def _external_pressure(self, p_actual_pa: float, what: str) -> float:
+        """Actual external pressure p_e [Pa]; ``ValueError`` when a stored
+        ``p_e_pa`` differs from it (shared by ``at_state`` and ``for_loads``)."""
+        if self.p_e_pa is not None and (
+                abs(self.p_e_pa - p_actual_pa) > 1e-9 * max(1.0, abs(p_actual_pa))):
+            raise ValueError(
+                f"criterion p_e_pa = {self.p_e_pa!r} differs from the "
+                f"{what} = {p_actual_pa!r}")
+        return p_actual_pa
+
     def at_state(self, p_internal_pa: float, p_external_pa: float):
         """Criterion for a state with actual pressures p_i, p_e [Pa].
 
-        The sustained pressure is min(p_min_pa, p_i).  Returns ``None`` when
-        it is below p_e (external overpressure; the combined collapse branch
-        is not implemented, so the index of that state is not available).
+        ``p_e_pa`` must equal p_e (``None`` takes it); otherwise
+        ``ValueError``.  The sustained pressure is min(p_min_pa, p_i).
+        Returns ``None`` when it is below p_e (external overpressure; the
+        combined collapse branch is not implemented, so the index of that
+        state is not available).
         """
         if self.p_min_pa is None:
             raise ValueError("p_min_pa and p_e_pa are required for the DNV check")
-        p_e = p_external_pa if self.p_e_pa is None else self.p_e_pa
+        p_e = self._external_pressure(p_external_pa, "state's p_external_pa")
         p_min = min(self.p_min_pa, p_internal_pa)
         if p_min < p_e:
             return None
@@ -461,12 +473,8 @@ class DnvDisplacementControlled:
         """
         if self.p_min_pa is None:
             raise ValueError("p_min_pa and p_e_pa are required for the DNV check")
-        p_ext = loads.external_pressure_pa
-        p_e = p_ext if self.p_e_pa is None else self.p_e_pa
-        if abs(p_e - p_ext) > 1e-9 * max(1.0, p_ext):
-            raise ValueError(
-                f"criterion p_e_pa = {p_e!r} differs from the loads' "
-                f"external_pressure_pa = {p_ext!r}")
+        p_e = self._external_pressure(loads.external_pressure_pa,
+                                      "loads' external_pressure_pa")
         p_op = loads.internal_pressure_at(1.0)
         if self.p_min_pa > p_op * (1.0 + 1e-12):
             raise ValueError(
