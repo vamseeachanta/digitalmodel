@@ -57,7 +57,7 @@ def test_hull_girder_required_modulus_uses_rule_length():
 
 def test_members_meet_required_modulus():
     est = bs.estimate(base())
-    assert len(est.members) == 9
+    assert len(est.members) == 10  # nine plus the longitudinal-bulkhead web
     for member in est.members:
         assert member["provided_sm_cm3"] >= member["required_sm_cm3"] > 0
 
@@ -142,10 +142,12 @@ def member(est, name):
 
 def test_bulkhead_stiffeners_lowest_row_and_collision():
     est = bs.estimate(bs.BargeInput(**X40))
-    # 3-2-6/5.3, lowest row 0.61 m above base: h = 0.8 x (3.5 - 0.61) + 1.22 = 3.532 m;
-    # SM = 7.8 x 0.70 x 3.532 x 0.61 x 2.4^2 = 67.76 cm3.
+    # 3-2-6/5.3, five rows at j x 3.5 / 6, lowest 0.5833 m above base (round 4; was one spacing,
+    # 0.61 m): h = 0.8 x (3.5 - 0.58333) + 1.22 = 3.55333 m;
+    # SM = 7.8 x 0.70 x 3.55333 x 0.61 x 2.4^2 = 68.168 cm3.
     lbhd = member(est, "bulkhead_stiffener")
-    assert lbhd["required_sm_cm3"] == pytest.approx(67.76, abs=0.05)
+    assert bs.lowest_row_m(bs.BargeInput(**X40)) == pytest.approx(3.5 / 6)
+    assert lbhd["required_sm_cm3"] == pytest.approx(68.17, abs=0.05)
     assert lbhd["provided_sm_cm3"] >= lbhd["required_sm_cm3"]
     # Collision bulkhead +25 %: 1.25 x 7.8 x 0.56 x (0.8 x 1.75 + 1.22) x 0.61 x 3.5^2 = 106.90 cm3.
     col = member(est, "collision_bulkhead_stiffener")
@@ -203,7 +205,9 @@ def test_longitudinals_are_counted_per_bay():
     assert (n_bottom, n_deck, n_tbhd) == (24, 24, 5)
     assert est.part_count["bulkhead_stiffeners"] == 120
     assert est.part_count["longitudinals"] == (24 + 24 + 2 * 5 + 2 * 5) * 4
-    assert est.part_count["total"] == 100 + 272 + 260 + 120
+    # 13 rings x (260 / 13 = 20 parts + a web and a face on each of 2 longitudinal bulkheads).
+    assert est.part_count["web_frame_parts"] == 13 * (20 + 4) == 312
+    assert est.part_count["total"] == 100 + 272 + 312 + 120
 
 
 @pytest.mark.parametrize("grade, expected", [("AH40", 6.5), ("AH36", 6.5), ("A", 7.5)])
@@ -245,25 +249,98 @@ def test_unusual_inputs_are_rejected(bad):
         bs.estimate(base(**bad))
 
 
-def test_hull_girder_inertia_checked_before_plates_accepted():
-    # Round 3, point 1. L = 0.96 x 71.56 = 68.6976 m; 3-2-1/5: I >= 0.03 x SMR x L
-    # = 0.03 x 5978.7338 x 68.6976 = 12321.74 cm2-m2. With 10.0 / 8.5 mm (where SMR alone stops)
-    # I = 11906.00, short; one more 0.5 mm step gives 12369.08, lightship 389.29 -> 398.85 t.
+def _independent_inertia(inp, plates, est):
+    """Midship I (cm2-m2) assembled here, not by hull_girder: point areas, rows at j D / (n + 1)."""
+    B, D = inp.beam_m, inp.depth_m
+    t = {k: v / 1000 for k, v in plates.items()}
+    area = {m["name"]: m["area_cm2"] / 1e4 for m in est.members}
+    n_bottom, n_deck, n_side, n_lbhd, *_ = bs._counts(inp)
+    nlb = inp.n_long_bulkheads
+    elems = [(B * t["bottom"], 0.0, 0.0), (B * t["deck"], D, 0.0),
+             (2 * D * t["side"], D / 2, 2 * t["side"] * D ** 3 / 12),
+             (nlb * D * t["bulkhead"], D / 2, nlb * t["bulkhead"] * D ** 3 / 12),
+             (n_bottom * area["bottom_longitudinal"], 0.08, 0.0), (n_deck * area["deck_longitudinal"], D - 0.08, 0.0)]
+    for j in range(1, n_side + 1):
+        elems.append((2 * area["side_longitudinal"], j * D / (n_side + 1), 0.0))
+    for j in range(1, n_lbhd + 1):
+        elems.append((nlb * area["bulkhead_stiffener"], j * D / (n_lbhd + 1), 0.0))
+    a = sum(e[0] for e in elems)
+    na = sum(e[0] * e[1] for e in elems) / a
+    return sum(e[2] + e[0] * (e[1] - na) ** 2 for e in elems) * 1e4
+
+
+def test_hull_girder_inertia_uses_discrete_rows():
+    # Round 4, point 1. L = 0.96 x 71.56 = 68.6976 m; 3-2-1/5: I >= 0.03 x SMR x L
+    # = 0.03 x 5978.7338 x 68.6976 = 12321.74 cm2-m2. Side and bulkhead stiffeners lie in five rows
+    # at j D / 6 (mean squared offset D^2/18, not the D^2/12 of a strip): 10 x (15.36 + 13.36)
+    # = 287.2 cm2 loses 287.2 x 3.5^2 x (1/12 - 1/18) = 97.73, so 10.5 / 9.0 mm gives
+    # 12271.36 (short, I_req / I = 1.00411) and the loop steps to 11.0 / 9.5 mm, 12734.22.
     inp = bs.BargeInput(71.56, 15.0, 3.5, 2.5).cleaned()
+    est = bs.estimate(inp)
     plates, _ = bs.plate_thicknesses(inp)
     members, _, _ = bs.framing(inp, plates)
     counts = bs._counts(inp)
-    short = bs.hull_girder(inp, {**plates, "bottom": 10.0, "deck": 8.5}, members, counts)
-    assert short["utilisation_exact"] <= 1.0
-    assert short["inertia_cm2_m2"] == pytest.approx(11906.0, abs=0.1)
+    short_plates = {**plates, "bottom": 10.5, "deck": 9.0}
+    short = bs.hull_girder(inp, short_plates, members, counts)
     assert short["inertia_required_cm2_m2"] == pytest.approx(12321.7, abs=0.1)
-    assert short["inertia_utilisation_exact"] > 1.0
-    est = bs.estimate(inp)
-    assert (est.plates_mm["bottom"], est.plates_mm["deck"]) == (10.5, 9.0)
+    assert short["inertia_cm2_m2"] == pytest.approx(12271.4, abs=0.1)
+    assert _independent_inertia(inp, short_plates, est) == pytest.approx(12271.36, abs=0.01)
+    assert short["inertia_utilisation_exact"] == pytest.approx(1.00411, abs=1e-5)
+    assert (est.plates_mm["bottom"], est.plates_mm["deck"]) == (11.0, 9.5)
     g = est.hull_girder
-    assert g["inertia_cm2_m2"] == pytest.approx(12369.1, abs=0.1)
+    assert _independent_inertia(inp, est.plates_mm, est) == pytest.approx(12734.22, abs=0.01)
+    assert g["inertia_cm2_m2"] == pytest.approx(12734.2, abs=0.1)
     assert g["inertia_utilisation_exact"] <= 1.0
-    assert est.weights_t["lightship"] == pytest.approx(398.85, abs=0.005)
+    # 408.40 t at 11 / 9.5 mm plus the bulkhead webs of point 3: 24 rings x 2 x 3.5 m x 30.0 cm2
+    # x 7.85 = 3.956 t structural, x 1.08 x 1.05 = 4.486 t -> 412.89 t.
+    assert est.weights_t["lightship"] == pytest.approx(412.89, abs=0.005)
+
+
+def test_deck_longitudinal_k_from_final_section_for_higher_strength_steel():
+    # Round 4, point 2. 90 m AH32: with k = 1 the deck longitudinal is L75x50x7 (35.79 cm3). At the
+    # r3 section, k = 12860.1454 x (6 - 2.780701) / 35071.0297 = 1.18048, c = 1/(1.709 - 0.651k)
+    # = 1.063256, h = 0.02 x 86.4 + 0.76 = 2.488 m: 7.8 x 1.063256 x 2.488 x 0.625 x 2^2 x 0.78
+    # = 40.236 cm3, so L75x50x7 is short.
+    inp = bs.BargeInput(90, 15, 6, 2.5, frame_spacing_m=2, longitudinal_spacing_mm=625, grade="AH32")
+    assert bs.deck_beam_demands(inp, 1.180480114)["sm_31_cm3"] == pytest.approx(40.236, abs=0.001)
+    assert bs.angle_with_plate(75, 50, 7, 625, 8.0)[1] == pytest.approx(35.788, abs=0.001)
+    est = bs.estimate(inp)
+    g = est.hull_girder
+    smr_31 = g["smr_cm2_m"] / 0.78
+    k = smr_31 * (6 - g["neutral_axis_m"]) / g["inertia_cm2_m2"]
+    assert k == pytest.approx(g["deck_k"], abs=2e-4) and k > 1
+    deck = member(est, "deck_longitudinal")
+    assert deck["section"] == "L100x65x7"
+    demand = 7.8 / (1.709 - 0.651 * g["deck_k_exact"]) * 2.488 * 0.625 * 4 * 0.78
+    assert deck["required_sm_cm3"] == pytest.approx(demand, abs=0.05)
+    assert bs.angle_with_plate(100, 65, 7, 625, est.plates_mm["deck"])[1] >= demand
+    # Ordinary steel: k < 1 is raised to 1, so the grade A sweep demand stays 59.35 cm3 (3.3 governs).
+    ex = bs.estimate(bs.BargeInput(**X40))
+    assert ex.hull_girder["deck_k_exact"] < 1
+    assert member(ex, "deck_longitudinal")["required_sm_cm3"] == pytest.approx(59.3, abs=0.05)
+
+
+@pytest.mark.parametrize("n_lb", [2, np.int32(2), np.int64(2)])
+def test_longitudinal_bulkhead_webs_support_the_stiffener_span(n_lb):
+    # Round 4, point 3. The 2.4 m span of the bulkhead stiffeners needs a vertical web on each
+    # longitudinal bulkhead at every ring. 3-2-6/5.5.1: h = 0.8 x 1.75 + 1.22 = 2.62 m,
+    # SM = 4.74 x 1.0 x 2.62 x 2.4 x 3.5^2 = 365.11 cm3; 5.5.2 depth 83.5 x 3.5 = 292.25 -> 300 mm.
+    # T300x7+100x7 on 0.33 x 3500 = 1155 mm of 6 mm plate: 28 cm2, 396.90 cm3.
+    est = bs.estimate(bs.BargeInput(**{**X40, "n_long_bulkheads": n_lb}))
+    web = member(est, "long_bulkhead_web")
+    assert web["required_sm_cm3"] == pytest.approx(365.11, abs=0.05)
+    assert web["section"] == "T300x7+100x7" and web["area_cm2"] == 28.0
+    assert web["provided_sm_cm3"] == pytest.approx(396.90, abs=0.05)
+    # 13 rings x 2 webs x 3.5 m x 28 cm2 x 7.85 = 2.000 t on top of r3's 21.26 t.
+    assert est.weights_t["web_frames"] == pytest.approx(21.26 + 2.0, abs=0.01)
+    assert est.part_count["web_frame_parts"] == 260 + 52
+
+
+def test_no_bulkhead_webs_without_longitudinal_bulkheads():
+    est = bs.estimate(bs.BargeInput(**{**X40, "n_long_bulkheads": 0}))
+    assert "long_bulkhead_web" not in {m["name"] for m in est.members}
+    n_rings = bs._counts(bs.BargeInput(**X40))[5]
+    assert est.part_count["web_frame_parts"] == n_rings * (4 + 4 + 4)
 
 
 @pytest.mark.parametrize("length", [40.0, 45.0, 50.0, 55.0, 60.0, 65.0, 70.0])
@@ -324,17 +401,18 @@ def test_web_frame_plating_capped_at_33_percent_of_span():
     assert bs.tee_with_plate(450, 7.5, 100, 7.5, 1155, 7.5)[1] == pytest.approx(784.2, abs=0.05)
 
 
-@pytest.mark.parametrize("light, inside", [(359.29, False), (np.float32(359.29), False), (359.27, True),
-                                           (np.int32(300), True), (230.95, False)])
+@pytest.mark.parametrize("light, inside", [(363.47, False), (np.float32(363.47), False), (363.45, True),
+                                           (np.int32(300), True), (233.64, False)])
 def test_weight_check_compares_unrounded_band(light, inside):
-    # Round 3, point 5. At 50 m the lightship is 256.622869 t; +40 % = 359.272017 t, shown as 359.3.
+    # Round 3, point 5. At 50 m (round 4, with bulkhead webs) the lightship is 259.613908 t;
+    # +40 % = 363.459471 t, shown as 363.5; -10 % = 233.652517 t.
     ref = dict(name="test", type="box", source="synthetic", length_m=50, beam_m=15, depth_m=3.5, draft_m=2.5,
                lightship_t=light)
     rows, summary = sw.weight_check([ref])
-    assert rows[0]["band_high_t"] == 359.3  # display value
+    assert rows[0]["band_high_t"] == 363.5  # display value
     assert rows[0]["within_band"] is inside and summary["all_within_band"] is inside
     est = bs.estimate(bs.BargeInput(50, 15, 3.5, 2.5))
-    assert est.weight_band_exact_t[1] == pytest.approx(359.272017, abs=1e-6)
+    assert est.weight_band_exact_t[1] == pytest.approx(363.459471, abs=1e-6)
 
 
 @pytest.mark.parametrize("field, value", [("draft_m", None), ("lightship_t", float("nan")),
