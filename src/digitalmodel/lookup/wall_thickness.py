@@ -237,7 +237,8 @@ F_B31_8 = [0.40, 0.50, 0.60, 0.72, 0.80]
 T_B31_8 = [0.867, 0.900, 0.933, 0.967, 1.000]
 #: B31.4 design factor F: 49 CFR 195.106(a) values 0.54, 0.60 and 0.72.
 F_B31_4 = [0.54, 0.60, 0.72]
-#: Longitudinal joint factor E: 49 CFR 192.113 values 0.60, 0.80 and 1.00.
+#: Longitudinal joint factor E: 49 CFR 195.106(e)(1) (liquid; the B31.4 block uses it) and
+#: 192.113(a) (gas), both 0.60, 0.80 and 1.00.
 E_B31 = [0.60, 0.80, 1.00]
 #: DNV: SMTS/SMYS. min((SMYS - f), (SMTS - f)/1.15) switches term where
 #: SMTS/SMYS = 1.15 - 0.15 f/SMYS, so 1.15 is the switch only at zero derating

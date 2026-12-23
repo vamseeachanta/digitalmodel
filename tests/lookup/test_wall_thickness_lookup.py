@@ -213,7 +213,8 @@ def test_round_trip_counts_only_rows_it_ran(tables):
 
 
 def test_zero_allowance_break_is_not_from_tolerance_alone(tables):
-    # Point 2: S7 without tolerance is below D/2; 12.5 % tolerance pushes it over.
+    # Point 2: the low-class case (p 200, D 50, f 90, CA 0) is below D/2 without tolerance;
+    # 12.5 % tolerance pushes it over. (S7 is high class and breaks at zero tolerance.)
     no_tol = wt.dnv_cell(200, 50, 245, 1.0, 90, 0, 0, safety_class="low")
     tol = wt.dnv_cell(200, 50, 245, 1.0, 90, 0, 12.5, safety_class="low")
     assert no_tol["t_mm"] == pytest.approx(23.851961, abs=5e-7) and not no_tol["half_D"]
@@ -254,3 +255,23 @@ def test_error_stats_median_averages_the_two_central_errors():
     assert stats["rel_error_median"] == pytest.approx(0.25)
     assert stats["rel_error_max"] == 0.4
     assert _load_script()._error_stats([])["rel_error_median"] is None
+
+
+def test_readme_timing_ranges_match_summary():
+    # r2 point 1: the README timing ranges must be the rounded extrema in summary.json.
+    import json
+    import re
+    from pathlib import Path
+
+    doc = Path(__file__).resolve().parents[2] / "docs" / "lookup" / "wall_thickness"
+    summary = json.loads((doc / "summary.json").read_text())
+    acc = [t["accuracy"] for t in summary["tables"].values()]
+    text = " ".join((doc / "README.md").read_text().split())
+    m = re.search(r"one lookup took (\d+) to (\d+) us and one direct call (\d+) to (\d+) us", text)
+    assert m, "README timing sentence not found"
+    got = [int(g) for g in m.groups()]
+    want = []
+    for key in ("lookup_us", "direct_call_us"):
+        vals = [a[key] for a in acc]
+        want += [round(min(vals)), round(max(vals))]
+    assert got == want

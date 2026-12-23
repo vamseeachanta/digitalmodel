@@ -105,7 +105,7 @@ t = (t1 + CA) / (1 - tol).
 
 Table 3: Spot-checks (p in MPa, lengths in mm, strengths and derating f in MPa). The relative
 difference is at most 2.3e-16. In S4 to S6, MAOP / p_d and the utilisation are 1 within
-3.3e-16. The tests repeat these cells.
+3.4e-16. The tests repeat these cells.
 
 ## Deckhand check
 
@@ -145,8 +145,8 @@ that `dnv_wall_thickness` returned. This is the disagreement reported in #6172.
   boundary and not inside a flagged region, the median relative error of the interpolated wall is 0.5 % (B31.4), 0.8 % (B31.8)
   and 0.9 % (DNV), and the largest is 8.1 %, 19.8 % and 7.9 %. For a design value, call the
   function or the Deckhand tool. Use the table to see trends and to check invariants.
-* The table is not faster. In this build one lookup took 245 to 452 us and one direct call 12 to
-  102 us (`summary.json`, `accuracy`). The times vary with machine load.
+* The table is not faster. In this build one lookup took 216 to 465 us and one direct call 9 to
+  16 us (`summary.json`, `accuracy`: mean per table over 1,000 calls). The times vary with machine load.
 
 ## Sources of the swept code values
 
