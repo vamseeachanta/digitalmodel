@@ -198,6 +198,10 @@ def _history_bins(values: list[Any], line: dict[str, Any]) -> list[dict[str, flo
     cycles = rainflow_count(samples)
     histogram = stress_histogram(cycles, n_bins=int(line.get("n_bins", 20)))
     histogram["cycles"] = histogram["cycles"] * repeat_count
+    if histogram.empty:
+        # A flat history has no reversal (#5965): one bin of zero load and
+        # zero cycles records that no cycle was counted; its damage is 0.
+        return [{"stress_range": 0.0, "cycles": 0.0, "tension_range_kN": math.nan}]
     return [
         {
             "stress_range": float(row["stress_range"]),

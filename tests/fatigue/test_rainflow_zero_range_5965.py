@@ -2,7 +2,13 @@
 
 Comparator class ``hand``: a constant or one-point history has no reversal
 (ASTM E1049-85, Sec. 5.4.4), so no range is counted and the Miner sum is 0.
-fatpack 0.8.3 (exact reversals, residue as half cycles) also counts no cycle.
+The local fatpack wrapper also returns no cycle, but only because it stops
+before calling ``fatpack.find_rainflow_cycles`` when fewer than two reversals
+remain, so fatpack does not check this result independently (see
+``test_fatpack_wrapper_does_not_count_a_flat_history``).
+
+The callers that sum damage from a rainflow count give 0 for a flat history:
+``assess_fatigue`` (and so ``assess_jumper_fatigue``) and the mooring workflow.
 
 Before the fix, ``rainflow_count`` returned one half cycle of range 0.0, and
 ``stress_histogram`` moved that zero range into a positive bin (centre 0.025
@@ -11,15 +17,21 @@ damage 1.2096787390787527e-24 for 100 samples of 50.0 MPa, class D in air.
 """
 from __future__ import annotations
 
+import sys
+from unittest.mock import MagicMock, patch
+
 import numpy as np
 import pandas as pd
 import pytest
 
+from digitalmodel.fatigue.assessment import AssessmentInput, assess_fatigue
+from digitalmodel.fatigue.counting_contract import CROSS_CHECK_PATHS
 from digitalmodel.fatigue.rainflow import (
     fatigue_life,
     rainflow_count,
     stress_histogram,
 )
+from digitalmodel.mooring_fatigue.workflow import router
 
 FLAT_HISTORIES = {
     "one_point": np.array([3.0]),
@@ -89,3 +101,66 @@ def test_nan_in_flat_history_is_still_refused():
 def test_missing_stress_range_column_is_named():
     with pytest.raises(ValueError, match="stress_range"):
         stress_histogram(pd.DataFrame({"cycles": [0.5]}))
+
+
+def _assess(*histories):
+    return assess_fatigue(AssessmentInput(
+        block_years=1.0, design_years=25.0, design_fatigue_factor=3.0,
+        sn_curve_name="D", environment="air",
+        load_cases=[{"name": f"c{i}", "kind": "history", "stress_history_mpa": h}
+                    for i, h in enumerate(histories)],
+    ))
+
+
+def test_assessment_of_a_flat_history_has_zero_damage():
+    # Before the fix miner_damage refused the empty count ("non-empty bins").
+    r = _assess([10.0, 10.0, 10.0])
+    assert r.block_damage == 0.0
+    assert r.life_years is None
+    assert r.utilisation == 0.0
+    assert r.passed
+    assert r.cases[0].cycles == []
+
+
+def test_assessment_mixes_flat_and_moving_histories():
+    # The flat case adds 0; the moving case is the same as when assessed alone.
+    alone = _assess([0.0, 100.0, 0.0])
+    mixed = _assess([7.0, 7.0], [0.0, 100.0, 0.0])
+    assert alone.block_damage > 0.0
+    assert mixed.block_damage == alone.block_damage
+    assert mixed.cases[0].block_damage == 0.0
+    assert mixed.governing_load_case == "c1"
+
+
+_MOORING_BASE = {"design_life_years": 25.0, "dff": 10.0,
+                 "sn_curve": {"curve": "DNVGL-OS-E301:studless_chain"}}
+
+
+@pytest.mark.parametrize("line", [
+    {"material": "CHAIN", "stress_history_MPa": [50.0, 50.0, 50.0], "n_repeats": 1000},
+    {"material": "CHAIN", "area_mm2": 1000.0, "n_repeats": 1000,
+     "tension_history_kN": np.full(4, 300, dtype=np.int32).tolist()},
+])
+def test_mooring_flat_history_has_zero_damage(tmp_path, line):
+    # Before the fix the empty count raised "at least one cycle bin".
+    cfg = {**_MOORING_BASE, "output_dir": str(tmp_path / "r"), "lines": [line]}
+    out = router({"mooring_fatigue": cfg})["mooring_fatigue"]
+    assert out["governing_damage"] == 0.0
+
+
+def test_mooring_flat_history_nan_is_still_refused(tmp_path):
+    line = {"material": "CHAIN", "stress_history_MPa": [5.0, np.nan, 5.0], "n_repeats": 10}
+    cfg = {**_MOORING_BASE, "output_dir": str(tmp_path / "r"), "lines": [line]}
+    with pytest.raises(ValueError, match="history samples"):
+        router({"mooring_fatigue": cfg})
+
+
+@pytest.mark.parametrize("history", [[3.0], [50.0] * 100])
+def test_fatpack_wrapper_does_not_count_a_flat_history(history):
+    # The wrapper stops before fatpack's counter, so fatpack is not an
+    # independent check of the flat-history result (second reader, round 2).
+    fake = MagicMock()
+    with patch.dict(sys.modules, {"fatpack": fake}):
+        result = CROSS_CHECK_PATHS["fatpack_core"].count(history)
+    assert result.counts.size == 0
+    fake.find_rainflow_cycles.assert_not_called()
