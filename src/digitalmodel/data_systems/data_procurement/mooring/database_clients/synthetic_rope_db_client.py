@@ -439,6 +439,8 @@ class SyntheticRopeDatabaseClient(BaseAPIClient):
         """
         import yaml
 
+        from digitalmodel.common.yaml_dump import NoAliasDumper
+
         mbl_kn = rope['minimum_breaking_load']
         if not np.isfinite(mbl_kn) or mbl_kn <= 0:
             raise ValueError("Minimum breaking load must be finite and positive")
@@ -478,6 +480,7 @@ class SyntheticRopeDatabaseClient(BaseAPIClient):
             }
 
         return yaml.dump({'LineType': orcaflex_line},
+                        Dumper=NoAliasDumper,
                         default_flow_style=False,
                         sort_keys=False)
 

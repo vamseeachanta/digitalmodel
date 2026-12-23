@@ -1,0 +1,1 @@
+- CI: the domain test matrix and Quality Gates no longer run on each push to main; the client-identifier and numeric-text scans run on each pull request in Run Quality Gates; the engineering register step checks deliverables only (docs/ci/per-merge-matrix-pilot.md).

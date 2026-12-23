@@ -395,6 +395,94 @@ Table 4-6 (p73) within 0.3 %, and the wind height part and shape function reprod
   of Eq. 4-3 (p55), which reduces to sin(theta) and gives 0.707 at 45 deg against the figure's 0.782.
   This module uses sin(5 theta) in the second term, which reproduces the six Figure 4-4 points above.
 
+## API and NPD gust spectra, side by side
+
+**On the same 25 m/s one-hour mean at 10 m and the same five seeds, the API spectrum (alpha 0.025) gives
+the larger short gust and the NPD spectrum the larger sustained wind.** Each column below is a complete
+analysis on its own: the spectrum, one hour of wind from seeds 0 to 4, the largest 3 s, 30 s, 1 min
+and 10 min means, and the gust factors G (largest mean over the one-hour mean) beside the code's own
+gust formula. API RP 2SK (2005) Appendix B states both spectra. It recommends NPD and allows the
+API upper bound (alpha 0.01) for responses with natural periods above 500 s (B.1, p59). The
+hourly-mean codes of Table 1 (API RP 2SK Method 2, DNV-OS-E301, ISO 19901-1) add one of these
+spectra to the mean; the steady codes do not use a spectrum.
+
+At 10 m the two spectra are (one-sided, (m/s)^2/Hz, f in Hz, U0 the one-hour mean at 10 m):
+
+```
+API (B.14 to B.16):  S(f) = sigma^2 / fp / (1 + 1.5 f/fp)^(5/3)
+                     sigma = I U0,  I = 0.15 (10/20)^(-0.125) = 0.164,  fp = alpha U0 / 10,  0.01 <= alpha <= 0.1
+NPD (B.5, B.6):      S(f) = 320 (U0/10)^2 / (1 + f~^0.468)^(5/(3 x 0.468)),  f~ = 172 f (U0/10)^(-0.75)
+```
+
+<!-- generated:gust-basis -->
+| Quantity | API | NPD |
+| --- | --- | --- |
+| Spectrum, API RP 2SK (2005) | B.3.2, Eq. B.14 to B.16, p60-61 | B.2.2, Eq. B.5 and B.6, p59 |
+| Gust formula, API RP 2SK (2005) | B.3.1, Eq. B.11 to B.13, p60 (t up to 60 s) | B.2.1, Eq. B.1 to B.4, p59 (t below 1 h) |
+| Parameters | U0 and alpha; alpha = 0.025, the average of measured spectra (B.16) | U0 only |
+| One-hour mean at 10 m (m/s) | 25.000 | 25.000 |
+| Records | seeds 0 to 4, 3600 s at 0.5 s | seeds 0 to 4, 3600 s at 0.5 s |
+| Standard deviation in the record (m/s) | 3.838 | 3.392 |
+| Turbulence intensity in the record | 0.154 | 0.136 |
+| Share of the variance at periods above 500 s | 3.4 % | 13.0 % |
+<!-- /generated:gust-basis -->
+
+Table 14. The two analyses: sources, inputs and what each record carries. The records run from
+1/3600 Hz to just below 1 Hz, so the API record misses the energy of its spectrum above 1 Hz and
+its intensity is below the 0.164 of B.13.
+
+![API and NPD gust spectra](figures/gust-spectra.svg)
+
+Figure 9. The two spectra on the same axes, API left and NPD right. Numbers at the surge periods:
+[Table 16](#table-16).
+
+![One hour of wind from each spectrum](figures/gust-records.svg)
+
+Figure 10. Seed 0 of each spectrum. The two records share their random phases; only the amplitudes differ.
+
+<!-- generated:gust-maxima -->
+| Mean over | API: average max (m/s) | API: largest (m/s) | API: G average | API: G largest | API: G formula | NPD: average max (m/s) | NPD: largest (m/s) | NPD: G average | NPD: G largest | NPD: G formula |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 3 s | 36.110 | 37.548 | 1.444 | 1.502 | 1.491 | 34.770 | 35.557 | 1.391 | 1.422 | 1.362 |
+| 30 s | 30.395 | 30.912 | 1.216 | 1.236 | 1.265 | 31.306 | 32.305 | 1.252 | 1.292 | 1.244 |
+| 1 min | 28.985 | 29.913 | 1.159 | 1.197 | 1.197 | 30.061 | 31.707 | 1.202 | 1.268 | 1.209 |
+| 10 min | 25.967 | 26.185 | 1.039 | 1.047 | none (t above 60 s) | 26.637 | 27.020 | 1.065 | 1.081 | 1.091 |
+| Instant, 0.5 s sample | 38.901 | 40.741 | 1.556 | 1.630 | none | 36.964 | 37.979 | 1.479 | 1.519 | none |
+<!-- /generated:gust-maxima -->
+
+Table 15. Largest t-second means in one hour, five seeds. Average max: the average of the five seed
+maxima; largest: the largest of them; G: that speed over 25 m/s. G formula: API B.11 to B.13 (t up to
+60 s, gives no 10 min value), NPD B.1 to B.4. The instant row is the largest 0.5 s sample, which
+depends on the sampling.
+
+![Gust factors by period](figures/gust-factors.svg)
+
+Figure 11. Gust factor by averaging period, API left and NPD right: the five seeds, their average and
+the code's formula. Numbers: [Table 15](#table-15).
+
+<!-- generated:gust-surge -->
+| Surge period (s) | API alpha 0.01 | API alpha 0.025 | API alpha 0.1 | NPD | NPD / API 0.025 | NPD / API 0.01 |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 60 | 211 | 153 | 57 | 123 | 0.81 | 0.59 |
+| 120 | 340 | 197 | 62 | 220 | 1.12 | 0.65 |
+| 300 | 494 | 235 | 65 | 412 | 1.75 | 0.83 |
+| 600 | 571 | 251 | 66 | 597 | 2.38 | 1.05 |
+| 1000 | 607 | 257 | 66 | 748 | 2.91 | 1.23 |
+<!-- /generated:gust-surge -->
+
+Table 16. Spectral density at 10 m, (m/s)^2/Hz, at generic surge periods, for the API spectrum at the
+three alpha values of B.16 and for NPD.
+
+<!-- generated:gust-why -->
+**Why they differ.** The two spectra hold similar total energy (standard deviation 3.84 m/s API, 3.39 m/s NPD) but put it at different periods. The API spectrum is flat below its peak frequency fp = alpha U/z and keeps 3.4 % of its variance at periods above 500 s; NPD keeps rising towards long periods and holds 13.0 %. So API gives the larger short gust (3 s gust factor 1.444 against 1.391) and NPD the larger sustained wind (10 min gust factor 1.065 against 1.039). A moored ship with a surge period of minutes does not follow a 3 s gust; its slow surge is a lightly damped oscillator whose response variance grows with the wind spectrum at its natural period, and the wind force spectrum follows the speed spectrum through the square of the speed. At a 120 s surge period NPD has 1.12 times the API (alpha 0.025) density; at 600 s, 2.38 times. For a ship with a long surge period the NPD spectrum therefore drives the larger slow motion and line tension, unless the API upper bound (alpha 0.01) is taken, which API RP 2SK B.1 (p59) allows above 500 s: there NPD is 1.05 times it at 600 s.
+<!-- /generated:gust-why -->
+
+- Five seeds show the scatter but establish no extreme: the 3 s maxima of API span 34.967 to 37.548 m/s.
+  A design value needs more records or an extreme-value fit, and the response of a particular moored
+  ship is not established on this page; no ship's damping or stiffness is modelled.
+- The NPD spectrum is stated for periods of 2 s to 600 s (ISO 19901-1 A.7.4, p38-39) and is
+  uncertain beyond (API RP 2SK B.1, p59). The 1000 s row of Table 16 lies outside that range.
+
 ## Not established, and what to read next
 
 - **Wind and current coefficients of MEG4, PIANC WG 153B, BS 6349-1, API RP 2SK and ISO 19901-1.** The
@@ -432,6 +520,8 @@ Code: `digitalmodel.wind.pressure_chain` (the chain, the systems and the spread 
 `python -m digitalmodel.wind.pressure_report --write` to regenerate this page. Code values are in
 `src/digitalmodel/wind/data/wind_basis_register.yml`, and the per-code records are in
 `src/digitalmodel/wind/data/pressure_chain_codes.yml`. Tests are in `tests/wind/test_wind_pressure_chain.py`.
+The gust spectra section uses `digitalmodel.wind.gust_spectra` and `digitalmodel.wind.gust_spectra_figures`,
+tested in `tests/wind/test_wind_gust_spectra.py`.
 
 - Wind speeds come from the Froya conversion of the mooring wind basis page, at 10 m.
 - The Froya height factor is the area-weighted (U(T, z)/U(T, 10))^2 at each part's centroid, using the

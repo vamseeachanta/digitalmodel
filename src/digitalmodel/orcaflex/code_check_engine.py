@@ -345,7 +345,9 @@ def check_dnv_os_f201(
 class APIRP2SKInput(BaseModel):
     """Input for API RP 2SK mooring safety factor check.
 
-    Reference: API RP 2SK Section 6.2, Table 1.
+    Reference: API RP 2SK, 3rd edition (October 2005), Sec. 7.2, Table 5
+    (p. 30), dynamic analysis. Table 5 has no row for a transient or
+    temporary condition, so that condition is refused (#5703).
     """
     mbl_kN: float = Field(..., gt=0.0, allow_inf_nan=False, description="Minimum breaking load (kN)")
     condition: LoadCondition = LoadCondition.EXTREME
@@ -358,21 +360,29 @@ class APIRP2SKInput(BaseModel):
         return value
 
     def required_safety_factor(self) -> float:
-        """Required safety factor per API RP 2SK Table 1.
+        """Required safety factor per API RP 2SK (2005) Sec. 7.2, Table 5.
 
         Dynamic analysis (quasi-static not used here):
         - Intact (operating): 1.67
         - Intact (extreme): 1.67
-        - Damaged (extreme): 1.25
-        - Transient: 1.05
+        - Damaged (accidental): 1.25
+        - Temporary: not established; Table 5 has no such row.
+
+        Raises:
+            ValueError: for a condition that Table 5 does not cover.
         """
         sf_map = {
             LoadCondition.OPERATING: 1.67,
             LoadCondition.EXTREME: 1.67,
             LoadCondition.ACCIDENTAL: 1.25,
-            LoadCondition.TEMPORARY: 1.05,
         }
-        return sf_map.get(self.condition, 1.67)
+        if self.condition not in sf_map:
+            raise ValueError(
+                f"API RP 2SK (2005) Sec. 7.2, Table 5 gives no safety factor "
+                f"for the {self.condition.value!r} condition; the factor is "
+                f"not established (#5703)"
+            )
+        return sf_map[self.condition]
 
     def max_allowable_tension(self) -> float:
         """Maximum allowable line tension (kN)."""
@@ -407,7 +417,7 @@ def check_mooring_api_2sk(
     Returns:
         MooringCodeCheckResult.
 
-    Reference: API RP 2SK Section 6.2.
+    Reference: API RP 2SK, 3rd edition (October 2005), Sec. 7.2, Table 5.
     """
     if isinstance(max_tension_kN, (bool, np.bool_)):
         raise ValueError("max_tension_kN must be numeric, got a boolean")

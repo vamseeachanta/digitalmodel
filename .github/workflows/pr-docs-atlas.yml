@@ -15,7 +15,8 @@ concurrency:
 
 jobs:
   paths:
-    if: ${{ !github.event.pull_request.draft }}
+    # Draft pull requests run the same checks as ready ones: agents keep number-changing
+    # pull requests in draft until a second reader approves, and that review needs CI evidence.
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:

@@ -38,6 +38,16 @@ Usage:
 
 When called with --diff BASE, only files changed since BASE are scanned.
 When called with no arguments, scans docs/ and src/ for .md and .rst files.
+
+  python scripts/enforcement/check-engineering-register.py --diff BASE --deliverables-only
+
+--deliverables-only keeps only deliverables, as the repository places them:
+reports under docs/reports/, articles under docs/articles/ (a module report or
+an article may be the README.md of its folder there) and calculation pages
+named calc-*.md or calc-*.rst. Plans and outlines are left out even there
+(a file name containing "plan" or "outline"). Plans, READMEs and test plans
+elsewhere are not deliverables. The "Run Quality Gates" CI job uses this scope
+(owner pilot, 22 Dec 2026, docs/ci/per-merge-matrix-pilot.md).
 """
 
 from __future__ import annotations
@@ -91,6 +101,19 @@ EXCLUDED_DIRS = {
     "third-party",
     "legacy",
 }
+
+
+DELIVERABLE_DIRS = ("docs/reports/", "docs/articles/")
+CALCULATION_PAGE = re.compile(r"^calc-[^/]*\.(md|rst)$", re.IGNORECASE)
+PLAN_NAME = re.compile(r"plan|outline", re.IGNORECASE)
+
+
+def is_deliverable(path: Path) -> bool:
+    """True for a report, an article or a calculation page; never a plan."""
+    posix = path.as_posix()
+    if not posix.endswith((".md", ".rst")) or PLAN_NAME.search(path.name):
+        return False
+    return posix.startswith(DELIVERABLE_DIRS) or bool(CALCULATION_PAGE.match(path.name))
 
 
 def is_excluded(path: Path) -> bool:
@@ -433,6 +456,11 @@ def main() -> int:
     parser.add_argument(
         "--diff", metavar="BASE", help="Only scan files changed since BASE"
     )
+    parser.add_argument(
+        "--deliverables-only",
+        action="store_true",
+        help="Only scan reports, articles and calculation pages",
+    )
     args = parser.parse_args()
 
     if args.self_test:
@@ -442,6 +470,8 @@ def main() -> int:
         files = diff_files(args.diff)
     else:
         files = find_files(args.paths)
+    if args.deliverables_only:
+        files = [f for f in files if is_deliverable(f)]
 
     if not files:
         print("No files to scan.")

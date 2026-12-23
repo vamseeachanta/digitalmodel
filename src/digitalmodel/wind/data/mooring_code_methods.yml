@@ -54,7 +54,7 @@ codes:
     evidence: notes
     rows: ["OCIMF MEG4 (2018)"]
     speed: {text: "60 kn from any direction, as a 30 s mean at 10 m", clause: "3.2.2, p49-50"}
-    steady: {text: "The 30 s speed is held constant. Shorter gusts are left out because a moored ship does not follow them", clause: "9.3.4.1, p208"}
+    steady: {text: "The 30 s speed is held constant. Shorter gusts are left out on the basis that a typical moored ship responds too slowly to follow them; whether a given ship follows them depends on its natural periods, damping and line stiffness", clause: "9.3.4.1, p208"}
     conversion: {text: "None of its own", clause: "9.3.4.1, p208"}
     spectrum: {text: "none; the standard criteria are steady", clause: "3.2.2, p49-50"}
     dynamic: {text: "Not needed for the standard criteria", clause: "3.2.2, p49-50; 9.3.4.1, p208"}

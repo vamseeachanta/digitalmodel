@@ -1,0 +1,1 @@
+- Mooring code checks cite API RP 2SK (2005) Sec. 7.2, Table 5 and DNV-OS-E302 Ch.2 Sec.2 Tables C1, C3 and E1; the uncited temporary factor of 1.05 is refused as not established (#5703).
