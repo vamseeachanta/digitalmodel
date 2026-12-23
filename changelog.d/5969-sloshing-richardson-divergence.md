@@ -1,0 +1,1 @@
+- CFD sloshing convergence script (#5969): `_richardson` returns None for divergent, equal-difference (p = 0) and non-finite triplets instead of a negative order and negative GCI. Monotone convergent triplets give unchanged values.
