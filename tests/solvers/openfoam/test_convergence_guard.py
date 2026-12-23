@@ -94,3 +94,42 @@ def test_nparc_with_pygcs_agrees_and_governs_with_order_capped_gci():
     # Oberkampf and Roy: |p - 2| / 2 = 0.107 > 0.10, so Fs 3 with p 1.786170:
     # 3 * |0.96854 - 0.97050| / 0.97050 / (2^1.786170 - 1) = 0.24740 %.
     assert result["governing_gci_fine_pct"] == pytest.approx(0.24740, abs=5e-5)
+
+
+# Zero fine-grid value (#5967): the relative GCI |(f1 - f2)/f1| / (r21^p - 1)
+# of Celik et al. (2008) is undefined for f1 = 0, so no target can be met.
+ZERO_FINE = Triplet("zero fine", (1.0, 2.0, 4.0), (0.0, 0.01, 0.04))  # p = log2(3) = 1.585
+
+
+@pytest.mark.parametrize("formal_order", [2.0, 1.0])  # 1.0 takes the order-capped path
+def test_zero_fine_value_is_not_established_without_pygcs(formal_order):
+    t = dataclasses.replace(ZERO_FINE, formal_order=formal_order)
+    result = guard(t, target_gci_pct=1.0, use_pygcs=False)
+    assert result["verdict"] == "NOT_ESTABLISHED"
+    assert any("fine-grid GCI is not finite" in f for f in result["findings"])
+
+
+def test_zero_fine_value_is_not_established_with_pygcs(monkeypatch):
+    import digitalmodel.solvers.openfoam.convergence_guard as cg
+
+    def divide_by_zero(*args, **kwargs):  # what pyGCS 1.1.1 does for f1 = 0
+        raise ZeroDivisionError("float division by zero")
+
+    monkeypatch.setattr(cg, "pygcs_gci", divide_by_zero)
+    assert guard(ZERO_FINE, target_gci_pct=1.0, use_pygcs=True)["verdict"] == "NOT_ESTABLISHED"
+
+
+def test_zero_fine_value_with_numpy_int32_inputs_is_not_established():
+    np = pytest.importorskip("numpy")
+    t = Triplet("int32", (1.0, 2.0, 4.0), tuple(np.int32(v) for v in (0, 1, 4)))
+    assert guard(t, target_gci_pct=1.0, use_pygcs=False)["verdict"] == "NOT_ESTABLISHED"
+
+
+def test_zero_fine_value_keeps_an_earlier_fail():
+    t = dataclasses.replace(ZERO_FINE, max_courant=(0.9, 1.1, 0.8), courant_limit=1.0)
+    assert guard(t, target_gci_pct=1.0, use_pygcs=False)["verdict"] == "FAIL"
+
+
+def test_nan_fine_value_is_never_a_pass():
+    t = Triplet("nan", (1.0, 2.0, 4.0), (float("nan"), 0.01, 0.04))
+    assert guard(t, target_gci_pct=1.0, use_pygcs=False)["verdict"] != "PASS"
