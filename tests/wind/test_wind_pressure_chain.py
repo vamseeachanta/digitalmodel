@@ -280,7 +280,11 @@ def test_figure3_markers_and_legend_by_row():
     meg4 = next(r for r in rows if r["code"] == "OCIMF MEG4")
     assert (meg4["rho"], round(meg4["q10_Pa"], 1), round(meg4["q10_common_Pa"], 1)) == (1.28, 609.8, 583.6)
     assert "* 1.225 kg/m3 assumed by this comparison" in svg
-    assert "\u2020 DNV 1.226 kg/m3: the OS-E301 value, assumed for API RP 2SK M2 and ISO 19901-1" in svg
+    assert "\u2020 1.226 kg/m3 from DNV-RP-C205 5.2.1, taken for OS-E301; assumed for API RP 2SK M2 and ISO 19901-1" in svg
+    # The density is sourced from RP-C205; no separate OS-E301 density clause was read.
+    assert "the OS-E301 value" not in svg
+    hourly = next(r for r in rows if r["rho_basis"] == "borrowed")
+    assert hourly["rho_source"].startswith("DNV-RP-C205 1.226")
     # Each legend line appears only when a row uses it.
     code_only = [r for r in rows if r["rho_basis"] == "code"]
     plain = pf.pressure_bars(code_only)

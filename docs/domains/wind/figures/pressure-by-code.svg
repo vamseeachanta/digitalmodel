@@ -66,5 +66,5 @@
 <rect x="255.0" y="419.0" width="14.0" height="14.0" fill="#D55E00" stroke="#1b1b1b" stroke-width="0.6"><title>30 s</title></rect>
 <text x="275.0" y="430.0">30 s mean</text>
 <text x="385.0" y="422.0" class="s">* 1.225 kg/m3 assumed by this comparison</text>
-<text x="385.0" y="438.0" class="s">† DNV 1.226 kg/m3: the OS-E301 value, assumed for API RP 2SK M2 and ISO 19901-1</text>
+<text x="385.0" y="438.0" class="s">† 1.226 kg/m3 from DNV-RP-C205 5.2.1, taken for OS-E301; assumed for API RP 2SK M2 and ISO 19901-1</text>
 </svg>

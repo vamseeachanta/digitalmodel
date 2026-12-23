@@ -122,7 +122,7 @@ Figure 2. Dynamic pressure against speed for air at 1.225 kg/m3 and sea water at
 | UFC 2016 C2 ratio, hurricane | 30 s | 35.160 | 1.221 | UFC 2020 Table 4-1, p53 | 754.7 | 757.2 | UFC 2016 Change 2 Figure 3-5, p39 |
 | API RP 2SK Method 1 | 1 min | 29.992 | 1.225 | 2SK density not read here; 1.225 assumed | 550.9 | 550.9 | 3.3, p15 |
 | DNV-RP-C205, 1 min | 1 min | 29.992 | 1.226 | DNV-RP-C205 5.2.1, p47 | 551.4 | 550.9 | 2.1.1, p14 |
-| 1 h mean: 2SK M2, OS-E301, ISO | 1 h | 24.823 | 1.226 | DNV 1.226 for OS-E301; assumed for 2SK and ISO | 377.7 | 377.4 | 2SK 3.3, p15; E301 Ch.2 Sec.1 B304, p24; ISO 7.2, p18 |
+| 1 h mean: 2SK M2, OS-E301, ISO | 1 h | 24.823 | 1.226 | DNV-RP-C205 1.226, taken for OS-E301; assumed for 2SK and ISO | 377.7 | 377.4 | 2SK 3.3, p15; E301 Ch.2 Sec.1 B304, p24; ISO 7.2, p18 |
 <!-- /generated:pressure -->
 
 Table 4. Wind pressure at 10 m for each code, from the same storm. Speed on the code's own period (from
@@ -144,8 +144,8 @@ comparison assumes 1.225 kg/m3 (PIANC 30 s and 60 s, BS 6349-1, API RP 2SK Metho
 API RP 2SK density clauses were not read here. BS 6349-1 gives a temperature-dependent air density range for ship wind forces from 0 to
 30 degC (42.2, p92 of the July 2000 print), not one value; 1.225 kg/m3 is ISA sea-level air at 15 degC,
 a temperature inside that span. A † marks
-the hourly row: DNV's 1.226 kg/m3 is the OS-E301 value and an assumption for API RP 2SK Method 2 and
-ISO 19901-1. Unmarked rows use the density given by the code's clause read here.
+the hourly row: 1.226 kg/m3 comes from DNV-RP-C205 (5.2.1, p47) and is taken for OS-E301 (no separate
+OS-E301 density clause was read here); it is an assumption for API RP 2SK Method 2 and ISO 19901-1. Unmarked rows use the density given by the code's clause read here.
 
 - The averaging period sets the speed. The density then moves the pressure by up to 4.9 %: MEG4's
   1.28 kg/m3 (Appendix A2, p235) against API RP 2A-WSD's 1.2198 kg/m3 (2.3.2.c, p20). MEG4's density

@@ -157,7 +157,7 @@ def pressure_bars(rows):
     if any(r["rho_basis"] == "fallback" for r in rows):
         out.append(_text(x + 10, y - 8, "* 1.225 kg/m3 assumed by this comparison", "s"))
     if any(r["rho_basis"] == "borrowed" for r in rows):
-        out.append(_text(x + 10, y + 8, "\u2020 DNV 1.226 kg/m3: the OS-E301 value, assumed for API RP 2SK M2 and ISO 19901-1", "s"))
+        out.append(_text(x + 10, y + 8, "\u2020 1.226 kg/m3 from DNV-RP-C205 5.2.1, taken for OS-E301; assumed for API RP 2SK M2 and ISO 19901-1", "s"))
     return _close(out)
 
 

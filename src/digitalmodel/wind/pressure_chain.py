@@ -126,7 +126,7 @@ WIND_BASES = (
     ("DNV-RP-C205, 1 min", "DNV-RP-C205 (2010), global", "loads.dnv.air_density", "DNV-RP-C205 5.2.1, p47",
      "Froya", "2.1.1, p14"),
     ("1 h mean: 2SK M2, OS-E301, ISO", "ISO 19901-1 (2005), global hour", "loads.dnv.air_density",
-     "DNV 1.226 for OS-E301; assumed for 2SK and ISO", "Froya",
+     "DNV-RP-C205 1.226, taken for OS-E301; assumed for 2SK and ISO", "Froya",
      "2SK 3.3, p15; E301 Ch.2 Sec.1 B304, p24; ISO 7.2, p18"),
 )
 
@@ -138,7 +138,8 @@ PERIOD_OF = {3600.0: "1 h", 60.0: "1 min", 30.0: "30 s", 3.0: "3 s"}
 #: because no single value was taken from the code: PIANC's and API RP 2SK's density clauses were not
 #: read here, and BS 6349-1 (2000) 42.2 (p92 of the July 2000 print) gives a temperature-dependent
 #: range for ship wind forces over 0 to 30 degC, not one value. "borrowed": the hourly row takes DNV's
-#: 1.226 kg/m3, which is the code value for OS-E301 but an assumption for API RP 2SK and ISO 19901-1.
+#: DNV-RP-C205 1.226 kg/m3 (5.2.1), taken for OS-E301 (no separate OS-E301 density clause read here)
+#: and an assumption for API RP 2SK and ISO 19901-1.
 RHO_CODE, RHO_FALLBACK, RHO_BORROWED = "code", "fallback", "borrowed"
 RHO_BORROWED_ROWS = {"1 h mean: 2SK M2, OS-E301, ISO"}
 
