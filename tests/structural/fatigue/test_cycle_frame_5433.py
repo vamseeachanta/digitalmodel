@@ -84,6 +84,38 @@ def test_linear_hand_value():
     assert result["total_damage"] == pytest.approx(0.0225, rel=1e-12)
 
 
+@pytest.mark.parametrize("dtype", [np.float64, np.int32])
+def test_modified_one_d_failure(dtype):
+    # Codex Acma round 2, point 1. 5000 MPa: N = 1e12 / 5000^3 = 8. Cycles 1-3 add
+    # 1/8 each (D = 3/8 > 0.3); cycles 4-7 add 1.5/8 each: D = 3/8 + 6/8 = 9/8.
+    r = ModifiedMinersRule().calculate_damage(np.full(7, 5000, dtype=dtype), _Curve())
+    assert r["total_damage"] == 1.125
+    assert r["safety_factor"] == pytest.approx(8 / 9)
+    assert r["life_fraction_used"] == 1.125
+    assert r["life_fraction_remaining"] == 0
+    assert r["estimated_remaining_cycles"] == 0
+
+
+def test_modified_table_life_fields_use_modified_total():
+    # 5000 MPa: N = 8; 2500 MPa: N = 1e12 / 2500^3 = 64. Sorted high to low:
+    # 3/8 = 0.375 (> 0.3), then 1.5 * 16/64 = 0.375, so D = 0.75 over 19 cycles.
+    # Life left 0.25 at 0.75/19 per cycle: 19/3 cycles. (Linear D = 0.625.)
+    df = pd.DataFrame({"range": [2500.0, 5000.0], "count": np.array([16, 3], dtype=np.int32)})
+    r = ModifiedMinersRule().calculate_damage(df, _Curve())
+    assert r["total_damage"] == pytest.approx(0.75, rel=1e-12)
+    assert r["safety_factor"] == pytest.approx(4 / 3, rel=1e-12)
+    assert r["life_fraction_used"] == pytest.approx(0.75, rel=1e-12)
+    assert r["life_fraction_remaining"] == pytest.approx(0.25, rel=1e-12)
+    assert r["cycles_processed"] == 19
+    assert r["estimated_remaining_cycles"] == pytest.approx(19 / 3, rel=1e-12)
+
+
+@pytest.mark.parametrize("make", ACCUMULATORS)
+def test_nan_range_in_one_d_array_is_refused(make):
+    with pytest.raises(ValueError):
+        make().calculate_damage(np.array([5000.0, np.nan]), _Curve())
+
+
 @pytest.mark.parametrize("make", ACCUMULATORS)
 def test_nan_count_is_refused(make):
     df = pd.DataFrame({"range": [100.0], "count": [np.nan]})

@@ -211,30 +211,11 @@ class LinearDamageAccumulation(DamageAccumulationBase):
 
             cycles_processed += n_applied
 
-        # Calculate derived metrics
-        life_fraction_used = total_damage / self.failure_criterion
-        life_fraction_remaining = max(0, 1 - life_fraction_used)
-        safety_factor = self.failure_criterion / total_damage if total_damage > 0 else np.inf
-
-        # Estimate remaining life
-        if total_damage > 0 and cycles_processed > 0:
-            damage_rate = total_damage / cycles_processed
-            remaining_damage = self.failure_criterion - total_damage
-            if remaining_damage > 0:
-                remaining_cycles = remaining_damage / damage_rate
-            else:
-                remaining_cycles = 0
-        else:
-            remaining_cycles = np.inf
-
         results = {
             'method': self.name,
             'total_damage': total_damage,
-            'life_fraction_used': life_fraction_used,
-            'life_fraction_remaining': life_fraction_remaining,
-            'safety_factor': safety_factor,
+            **self._life_metrics(total_damage, cycles_processed),
             'cycles_processed': cycles_processed,
-            'estimated_remaining_cycles': remaining_cycles,
             'failure_criterion': self.failure_criterion,
             'damage_contributions': damage_contributions,
             'n_stress_levels': len(damage_contributions)
@@ -244,6 +225,25 @@ class LinearDamageAccumulation(DamageAccumulationBase):
         self.damage_history.append(results)
 
         return results
+
+    def _life_metrics(self, total_damage: float, cycles_processed: float) -> Dict[str, float]:
+        """Life used and remaining, safety factor and remaining cycles of a damage total.
+
+        Remaining cycles assume the processed cycles repeat at their mean damage rate.
+        """
+        life_fraction_used = total_damage / self.failure_criterion
+        if total_damage > 0 and cycles_processed > 0:
+            damage_rate = total_damage / cycles_processed
+            remaining_damage = self.failure_criterion - total_damage
+            remaining_cycles = remaining_damage / damage_rate if remaining_damage > 0 else 0
+        else:
+            remaining_cycles = np.inf
+        return {
+            'life_fraction_used': life_fraction_used,
+            'life_fraction_remaining': max(0, 1 - life_fraction_used),
+            'safety_factor': self.failure_criterion / total_damage if total_damage > 0 else np.inf,
+            'estimated_remaining_cycles': remaining_cycles,
+        }
 
     def _apply_mean_stress_correction(self,
                                     cycles_df: pd.DataFrame,
@@ -376,6 +376,8 @@ class ModifiedMinersRule(LinearDamageAccumulation):
         results = super().calculate_damage(cycles, sn_curve, **kwargs)
         results['method'] = self.name
         results['total_damage'] = total_damage
+        # The parent's life fields come from its linear total; restate them from this one.
+        results.update(self._life_metrics(total_damage, results['cycles_processed']))
         results['damage_contributions'] = damage_contributions
         results['modification_parameters'] = {
             'acceleration_threshold': self.acceleration_threshold,
