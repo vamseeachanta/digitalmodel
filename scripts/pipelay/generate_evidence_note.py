@@ -15,11 +15,14 @@ from pathlib import Path
 
 import yaml
 
-from digitalmodel.pipelay.evidence import verify_evidence_manifest
+from digitalmodel._output_paths import validate_output_paths
+from digitalmodel.pipelay.evidence import evidence_paths, verify_evidence_manifest
 from digitalmodel.pipelay.workflow import router
 
 ROOT = Path(__file__).resolve().parents[2]
 NOTE = ROOT / "src/digitalmodel/pipelay/docs/evidence-manifest.md"
+TEMPLATE = "examples/workflows/reel-lay-pipelay/input.yml"  # Relative to ROOT.
+ISSUED, SUMMARY = "issued", "screening.json"  # Bundle location under --work-dir.
 CATENARY = (
     "https://phys.libretexts.org/Bookshelves/Classical_Mechanics/"
     "Classical_Mechanics_(Tatum)/18%3A_The_Catenary"
@@ -40,7 +43,7 @@ def build_note(work_dir: Path) -> str:
     work_dir = work_dir.resolve()
     # Fail rather than overwrite an earlier example's evidence.
     work_dir.mkdir(parents=True, exist_ok=False)
-    template = ROOT / "examples/workflows/reel-lay-pipelay/input.yml"
+    template = ROOT / TEMPLATE
     settings = yaml.safe_load(template.read_text(encoding="utf-8"))["pipelay"]
     settings.pop("case")
     settings.pop("operability")
@@ -51,7 +54,7 @@ def build_note(work_dir: Path) -> str:
         reel_core_radius_m=radius, straightener_efficiency=efficiency,
         residual_out_of_straightness_span_m=span,
     )
-    settings["outputs"] = {"directory": "issued", "summary_json": "screening.json"}
+    settings["outputs"] = {"directory": ISSUED, "summary_json": SUMMARY}
     cfg = {"basename": "pipelay", "pipelay": settings}
     # Sorted strict JSON is the evidence input; YAML source bytes are not claimed.
     received = json.loads(json.dumps(cfg, sort_keys=True, allow_nan=False))
@@ -218,6 +221,15 @@ def main():
     args = parser.parse_args()
     if args.work_dir.resolve().is_relative_to(ROOT):
         parser.error("work-dir must be outside the repository")
+    # The note is written last, after verification, so check it first against
+    # the template it reads and every bundle file, including the tamper copy.
+    try:
+        summary, input_copy, manifest = evidence_paths(args.work_dir / ISSUED / SUMMARY)
+        tampered = input_copy.with_name(input_copy.name + ".tampered")
+        validate_output_paths(
+            args.output, ROOT / TEMPLATE, summary, input_copy, manifest, tampered)
+    except ValueError:
+        parser.error("output must not be the template or a file of the bundle")
     args.output.write_text(build_note(args.work_dir), encoding="utf-8")
 
 

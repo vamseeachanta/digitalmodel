@@ -1,17 +1,19 @@
 # Multi-output generator destination audit (#2315)
 
-At least five generators in the audited set could overwrite an input or one of
-their own files. All five are now fixed:
+At least six generators in the audited set could overwrite an input or one of
+their own files. All six are now fixed:
 `scripts/capabilities/build_wall_thickness_3d_page.py` (fixed in #5924), and
 `scripts/capabilities/build_installation_forecast_page.py`,
-`structural/jacket_topside/damaged_member_screen.py`, `pipelay/evidence.py` and
-`marine_ops/fowt_quasi_static/report.py` (all fixed in the #5924 follow-up). The
-first version of this record named only the first. The second reader found the
-forecast and jacket defects after merge, and in the next round reproduced the
-pipelay and FOWT defects; the earlier revision of this record had listed those
-two as distinct by name. All four predate #5924. Five is a lower bound: several
-rows below were checked for name collisions only, not for a destination
-hard-linked to an input (see "Not covered").
+`structural/jacket_topside/damaged_member_screen.py`, `pipelay/evidence.py`,
+`marine_ops/fowt_quasi_static/report.py` and
+`scripts/pipelay/generate_evidence_note.py` (all fixed in the #5924 follow-up).
+The first version of this record named only the first. The second reader found
+the forecast and jacket defects after merge, then reproduced the pipelay and
+FOWT defects, and then the note generator's; earlier revisions of this record
+had listed the last three as distinct by name or as covered by the pipelay
+fix. All five predate #5924. Six is a lower bound: several rows below were
+checked for name collisions only, not for a destination hard-linked to an input
+(see "Not covered").
 
 Base: `origin/main` at `1dd4606c` (23 Dec 2026). Issue:
 [#2315](https://github.com/vamseeachanta/digitalmodel/issues/2315). Reference
@@ -48,7 +50,8 @@ were read but not changed (licensed solvers).
 | `solvers/orcaflex/fixed_bottom_workflow.py` | `output.with_suffix(".json")` | Equal paths are refused; both files are created exclusively. |
 | `subsea/catenary_riser/report.py`, `reporting/engine.py`, `visualization/reporting/exporters.py` | `.md` twin; `{stem}_*.json` | `digitalmodel._output_paths.validate_output_paths` runs before writing. |
 | `report_pack/workflow.py` | `{stem}_report.*`, `{stem}_citations.json`, `{stem}_manifest.json` | Distinct by construction (fixed, differing suffixes). |
-| `pipelay/evidence.py` (`write_evidence_manifest`, called by the pipelay router and by `scripts/pipelay/generate_evidence_note.py`) | `name + ".input.json"`, `name + ".manifest.json"` | **Defect, fixed in the follow-up.** The appended suffixes keep the names distinct, but not the files. The received config was written first, so an `.input.json` hard-linked to the summary replaced the summary; both digests then described the config and verification still passed. Through the router the summary was written first, so a summary hard-linked to earlier evidence replaced that file even after the writer's own check was added. `evidence_paths` now derives the summary, input and manifest paths and compares them by name and identity; the router calls it before the summary write, and the writer calls it again for direct callers. The generator script itself works in a fresh directory and goes through the router. |
+| `pipelay/evidence.py` (`write_evidence_manifest`, called by the pipelay router) | `name + ".input.json"`, `name + ".manifest.json"` | **Defect, fixed in the follow-up.** The appended suffixes keep the names distinct, but not the files. The received config was written first, so an `.input.json` hard-linked to the summary replaced the summary; both digests then described the config and verification still passed. Through the router the summary was written first, so a summary hard-linked to earlier evidence replaced that file even after the writer's own check was added. `evidence_paths` now derives the summary, input and manifest paths and compares them by name and identity; the router calls it before the summary write, and the writer calls it again for direct callers. |
+| `scripts/pipelay/generate_evidence_note.py` | `--output` note beside the YAML template it reads and the bundle under a fresh `--work-dir` (summary, input copy, manifest, `.tampered` copy) | **Defect, fixed in the follow-up.** The fresh work directory protects the bundle from earlier files, but the note is written last, after verification, to an unchecked `--output`. A note hard-linked to the template replaced the 1,443-byte YAML; a note named as the summary replaced the summary it had just verified. `main` now compares `--output` with the template and all four bundle paths, by name and identity, before the work directory is created. |
 | `marine_ops/fowt_quasi_static/report.py` | `.manifest.json` sibling | **Defect, fixed in the follow-up.** Both output names are fixed and differ from the three inputs (2 YAML files and 1 Markdown file), but a destination hard-linked to an input was not refused: the write replaced the input, whose recorded digest then no longer matched it. Both destinations are now compared with each other and with all three inputs, by name and identity, before anything is read or written. |
 | `scripts/capabilities/build_installation_forecast_page.py` | `.manifest.json` sibling | **Defect, fixed in the follow-up.** The manifest name never equals the page, but the payload, config and scan file are separate arguments, and any of them could be named `<page stem>.manifest.json` or be the page itself. The build then replaced that input, and the final check covered only the page. Both destinations are now compared with each other and with each input, by name and identity, before any read or write. |
 | `wind/spread_report.py`, `wind/benchmark_report.py` | `.csv` and `.png` from fixed internal stems | The stems are internal and have no suffix, so the names are distinct. |
@@ -87,7 +90,7 @@ All 51 tests in the file pass on Python 3.12.
 The first audit checked only whether a derived name could equal the page it
 came from. It did not compare each derived destination with every input, and
 it accepted a resolved-name comparison, or names that differ by construction,
-as a full input check. All four fixes reuse
+as a full input check. All five fixes reuse
 `digitalmodel._output_paths.validate_output_paths` (resolved, case-folded names,
 plus `samefile` for existing files). None changes a default build.
 
@@ -103,6 +106,9 @@ plus `samefile` for existing files). None changes a default build.
   files at the same names may still be replaced.
 - `fowt_quasi_static.report.build_report` calls it with the HTML, the manifest
   and the three inputs, before any of them is read.
+- `scripts/pipelay/generate_evidence_note.main` calls it with `--output`, the
+  YAML template and the four bundle paths (the three from `evidence_paths` and
+  the `.tampered` copy), before `build_note` creates the work directory.
 
 Tests:
 
@@ -129,10 +135,16 @@ Tests:
   manifest to each of the three inputs in a temporary root (2 x 3 = 6 cases),
   with case validation and plotting stubbed. Each refusal must leave every file
   byte-unchanged and create no output.
+- `tests/pipelay/test_evidence_note.py` runs the generator's `main` with a
+  temporary repository root holding a copy of the template, and an `--output`
+  that is a hard link to the template, a case-only `..` alias of it, or one of
+  the four bundle paths (6 cases). Each refusal must leave the template
+  byte-unchanged, create no work directory and write no other file.
 
 The 11 forecast refusals, 2 jacket hard-link refusals, 6 pipelay refusals
-(3 direct, 3 through the router) and 6 FOWT refusals (11 + 2 + 6 + 6 = 25 in
-all) fail on the unfixed code and pass with the fix. The 3 router refusals
+(3 direct, 3 through the router), 6 FOWT refusals and 6 note-generator
+refusals (11 + 2 + 6 + 6 + 6 = 31 in all) fail on the unfixed code and pass
+with the fix. The 3 router refusals
 failed against the first pipelay fix too, which checked only in the writer.
 
 ## Not covered
@@ -153,4 +165,4 @@ were not tested for it: `report_pack/workflow.py`, `wind/spread_report.py`,
 `wind/benchmark_report.py`, and the three `validate_output_paths` users
 (`subsea/catenary_riser/report.py`, `reporting/engine.py`,
 `visualization/reporting/exporters.py`), which compare outputs with each other
-only. Any of them may share the defect, so the count of five is a lower bound.
+only. Any of them may share the defect, so the count of six is a lower bound.
