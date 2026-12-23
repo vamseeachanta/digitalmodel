@@ -1,0 +1,1 @@
+- Dual-gradient screen: the air gap no longer counts as seawater in the dual-gradient BHP, EMW, mud-weight band and riser margin (riser-loss EMW falls by 0.052 x 8.55 x air gap; #6345), and NaN or infinite geometry, window, margin, depth, mud-weight and `step_ft` inputs are refused (#6346).

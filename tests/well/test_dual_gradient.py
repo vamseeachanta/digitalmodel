@@ -61,17 +61,24 @@ def test_dual_gradient_emw_below_conventional_for_same_mud():
     assert s.emw_conventional(d, mw) == pytest.approx(mw)
 
 
-def test_dual_gradient_above_mud_line_is_seawater():
+def test_dual_gradient_above_mud_line_is_seawater_from_sea_level():
+    """Above the mud line the column is air over the air gap, then seawater.
+
+    D = Dml - 500 ft: seawater height = D - air gap = WD - 500 ft, so
+    EMW = 8.55 * (6561.7 - 500) / (6636.7 - 500) (issue #6345).
+    """
     s = _screen()
-    d = _DML - 500  # above the mud line: pure seawater column
-    assert s.emw_dual_gradient(d, 14.0) == pytest.approx(SEAWATER_EMW_PPG)
+    d = _DML - 500
+    expected = SEAWATER_EMW_PPG * (_WATER_DEPTH - 500) / d
+    assert s.emw_dual_gradient(d, 14.0) == pytest.approx(expected, rel=1e-12)
+    assert s.bhp_dual_gradient(_AIR_GAP, 14.0) == 0.0
 
 
 def test_dual_gradient_bhp_matches_two_column_hydrostatic():
     s = _screen()
     mw = 13.0
     d = _DML + 6000
-    expected = 0.052 * (SEAWATER_EMW_PPG * _DML + mw * (d - _DML))
+    expected = 0.052 * (SEAWATER_EMW_PPG * _WATER_DEPTH + mw * (d - _DML))
     assert s.bhp_dual_gradient(d, mw) == pytest.approx(expected)
     # and the DGD BHP is below the single-gradient BHP for the same mud
     assert s.bhp_dual_gradient(d, mw) < s.bhp_conventional(d, mw)
@@ -385,3 +392,133 @@ def test_riser_margin_fields_against_hand_density_balance(mud, after, margin, de
     assert result.margin_ppg == pytest.approx(margin, rel=1e-12, abs=1e-12)
     assert result.well_dead_after_loss is dead
     assert result.as_dict()["margin_ppg"] == pytest.approx(margin, abs=1e-12)
+
+
+# -- issue #6345: the air gap holds air, not seawater ------------------------
+# Field-unit hydrostatic, 0.052 psi/(ppg*ft) (SLB glossary, above). The IADC
+# WellSharp formula sheet (field units) writes riser margin with seawater over
+# the water depth and the denominator TVD - water depth - air gap. Inputs are
+# the scored benchmark cases of PR #6361; values below are hand arithmetic.
+def _air_gap_screen():
+    window = DrillingWindow(
+        depths_ft=[5_075.0, 20_000.0],
+        pore_emw_ppg=[8.6, 14.0],
+        fracture_emw_ppg=[9.0, 16.5],
+    )
+    return DualGradientScreen(
+        water_depth_ft=5_000.0, air_gap_ft=75.0, seawater_emw_ppg=8.55,
+        window=window,
+    )
+
+
+def test_bhp_dual_gradient_air_gap_is_not_seawater():
+    """0.052 * (8.55 * 5000 + 14.0 * (15000 - 5075))
+    = 0.052 * (42750 + 138950) = 0.052 * 181700 = 9448.4 psi.
+    Main gave 9481.745 psi: the extra 0.052 * 8.55 * 75 = 33.345 psi.
+    """
+    s = _air_gap_screen()
+    assert s.bhp_dual_gradient(15_000.0, 14.0) == pytest.approx(9_448.4, rel=1e-12)
+
+
+def test_riser_margin_air_gap_is_not_seawater():
+    """EMW after loss = (8.55 * 5000 + 15.87 * 14925) / 20000
+    = (42750 + 236859.75) / 20000 = 13.9804875 ppg < pore 14.0 ppg,
+    margin -0.0195125 ppg: the well is NOT dead. Main reported +0.0126, dead.
+    Mud weight to stay dead = (14.0 * 20000 - 42750) / 14925 = 15.8961 ppg.
+    """
+    s = _air_gap_screen()
+    rm = s.riser_margin(15.87)
+    assert rm.emw_after_riser_loss_ppg == pytest.approx(13.9804875, rel=1e-12)
+    assert rm.margin_ppg == pytest.approx(-0.0195125, rel=1e-9)
+    assert rm.well_dead_after_loss is False
+    required = (14.0 * 20_000 - 8.55 * 5_000) / 14_925
+    assert required == pytest.approx(15.8961474, rel=1e-8)
+    assert s.riser_margin(required).margin_ppg == pytest.approx(0.0, abs=1e-12)
+
+
+def test_dgd_mud_weight_bound_air_gap_is_not_seawater():
+    """At TD, pore + kick margin = 14.3 ppg:
+    lo = (14.3 * 20000 - 8.55 * 5000) / 14925 = 243250 / 14925 = 16.29816 ppg.
+    Fracture - margin = 16.2 ppg:
+    hi = (16.2 * 20000 - 42750) / 14925 = 281250 / 14925 = 18.84422 ppg.
+    """
+    lo, hi = _air_gap_screen().mud_weight_bounds("dual_gradient", 20_000.0)
+    assert lo == pytest.approx(243_250 / 14_925, rel=1e-12)
+    assert hi == pytest.approx(281_250 / 14_925, rel=1e-12)
+
+
+def test_zero_air_gap_matches_closed_form():
+    """With air_gap_ft = 0 the mud line is the water depth and nothing moves."""
+    window = DrillingWindow(
+        depths_ft=[5_000.0, 20_000.0], pore_emw_ppg=[8.6, 14.0],
+        fracture_emw_ppg=[9.0, 16.5],
+    )
+    s = DualGradientScreen(
+        water_depth_ft=5_000.0, air_gap_ft=0.0, seawater_emw_ppg=8.55, window=window,
+    )
+    assert s.bhp_dual_gradient(15_000.0, 14.0) == pytest.approx(
+        0.052 * (8.55 * 5_000 + 14.0 * 10_000), rel=1e-12,
+    )
+
+
+# -- issue #6346: NaN inputs are refused -------------------------------------
+_NAN = float("nan")
+
+
+@pytest.mark.parametrize(
+    "field", ["water_depth_ft", "air_gap_ft", "seawater_emw_ppg",
+              "kick_margin_ppg", "fracture_margin_ppg"],
+)
+@pytest.mark.parametrize("bad", [_NAN, float("inf")])
+def test_screen_refuses_non_finite_constructor_input(field, bad):
+    with pytest.raises(ValueError, match=field):
+        _screen(**{field: bad})
+
+
+@pytest.mark.parametrize("array", ["depths_ft", "pore_emw_ppg", "fracture_emw_ppg"])
+def test_window_refuses_nan_entry(array):
+    base = {
+        "depths_ft": [6_000.0, 9_000.0],
+        "pore_emw_ppg": [9.0, 10.0],
+        "fracture_emw_ppg": [11.0, 12.0],
+    }
+    base[array] = [base[array][0], _NAN]
+    with pytest.raises(ValueError, match=array):
+        DrillingWindow(**base)
+
+
+@pytest.mark.parametrize("mode", ["conventional", "dual_gradient"])
+def test_nan_step_refused_not_one_string_design(mode):
+    """Main returned n_strings = 1, seat at TD and no violation for NaN."""
+    s = _screen()
+    with pytest.raises(ValueError, match="step_ft"):
+        s.casing_design(mode, step_ft=_NAN)
+    with pytest.raises(ValueError, match="step_ft"):
+        s.min_available_window_ppg(mode, step_ft=_NAN)
+
+
+def test_riser_margin_refuses_nan_mud_weight_and_depth():
+    s = _screen()
+    with pytest.raises(ValueError, match="mud_weight_ppg"):
+        s.riser_margin(_NAN)
+    with pytest.raises(ValueError, match="depth_ft"):
+        s.riser_margin(12.4, depth_ft=_NAN)
+
+
+@pytest.mark.parametrize(
+    "call",
+    [lambda s: s.bhp_dual_gradient(_NAN, 12.0),
+     lambda s: s.bhp_dual_gradient(9_000.0, _NAN),
+     lambda s: s.emw_dual_gradient(_NAN, 12.0),
+     lambda s: s.bhp_conventional(9_000.0, _NAN),
+     lambda s: s.mud_weight_bounds("dual_gradient", _NAN)],
+)
+def test_profile_calls_refuse_nan(call):
+    with pytest.raises(ValueError):
+        call(_screen())
+
+
+def test_numpy_scalars_accepted():
+    np = pytest.importorskip("numpy")
+    s = _screen(water_depth_ft=np.float64(_WATER_DEPTH), air_gap_ft=np.int64(75))
+    assert s.mud_line_depth_ft == pytest.approx(_DML)

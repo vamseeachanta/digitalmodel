@@ -28,15 +28,21 @@ the equivalent mud weight (EMW) the formation sees is constant with depth::
 Dual-gradient (the "u-tube" effect)
 -----------------------------------
 Returns are taken at the mud line, so the column above the mud line is
-seawater and only the column below the mud line carries the heavy mud::
+seawater and only the column below the mud line carries the heavy mud. The
+seawater column starts at sea level: the air gap between the rig floor and
+mean sea level holds air and adds no hydrostatic pressure::
 
-    BHP_dgd(D) = 0.052 * SW * Dml + 0.052 * MW * (D - Dml)         [psi]
+    Dml        = AG + WD                                           [ft]
+    BHP_dgd(D) = 0.052 * SW * WD + 0.052 * MW * (D - Dml)          [psi]
     EMW_dgd(D) = BHP_dgd(D) / (0.052 * D)
-               = [ SW * Dml + MW * (D - Dml) ] / D                 [ppg]
+               = [ SW * WD + MW * (D - Dml) ] / D                  [ppg]
 
-where ``SW`` is the seawater EMW, ``Dml`` the mud-line depth below the rig
-floor and ``D`` the true vertical depth (both referenced to the rig floor /
-RKB, as are the pore and fracture EMW profiles).
+where ``SW`` is the seawater EMW, ``WD`` the water depth (sea level to mud
+line), ``AG`` the air gap (rig floor to sea level), ``Dml`` the mud-line depth
+below the rig floor and ``D`` the true vertical depth (both referenced to the
+rig floor / RKB, as are the pore and fracture EMW profiles). This matches the
+IADC WellSharp field-unit riser-margin formula, which applies the seawater
+gradient over the water depth and divides by ``TVD - WD - AG`` (issue #6345).
 
 The drillable window transform
 ------------------------------
@@ -73,6 +79,7 @@ from pathlib import Path
 from typing import Any
 
 from digitalmodel.common.limits import within_limit
+from digitalmodel.common.validate import finite, non_negative, positive
 
 __all__ = [
     "SEAWATER_EMW_PPG",
@@ -157,6 +164,15 @@ class DrillingWindow:
             raise ValueError("depths, pore and fracture arrays must be equal length")
         if len(depths_ft) < 2:
             raise ValueError("need at least two depth points")
+        # NaN fails every comparison below, so refuse it first (issue #6346).
+        depths_ft = [finite(f"depths_ft[{i}]", d) for i, d in enumerate(depths_ft)]
+        pore_emw_ppg = [
+            positive(f"pore_emw_ppg[{i}]", p) for i, p in enumerate(pore_emw_ppg)
+        ]
+        fracture_emw_ppg = [
+            positive(f"fracture_emw_ppg[{i}]", f)
+            for i, f in enumerate(fracture_emw_ppg)
+        ]
         if any(b <= a for a, b in zip(depths_ft, depths_ft[1:])):
             raise ValueError("depths_ft must be strictly increasing")
         for pp, fg in zip(pore_emw_ppg, fracture_emw_ppg):
@@ -267,20 +283,15 @@ class DualGradientScreen:
         kick_margin_ppg: float = 0.3,
         fracture_margin_ppg: float = 0.3,
     ) -> None:
-        if water_depth_ft <= 0:
-            raise ValueError("water_depth_ft must be > 0")
-        if air_gap_ft < 0:
-            raise ValueError("air_gap_ft must be >= 0")
-        if seawater_emw_ppg <= 0:
-            raise ValueError("seawater_emw_ppg must be > 0")
-        if kick_margin_ppg < 0 or fracture_margin_ppg < 0:
-            raise ValueError("margins must be >= 0")
-        self.water_depth_ft = float(water_depth_ft)
-        self.air_gap_ft = float(air_gap_ft)
-        self.seawater_emw_ppg = float(seawater_emw_ppg)
+        # finite-and-signed checks: a NaN passes a bare ``<= 0`` (issue #6346)
+        self.water_depth_ft = positive("water_depth_ft", water_depth_ft)
+        self.air_gap_ft = non_negative("air_gap_ft", air_gap_ft)
+        self.seawater_emw_ppg = positive("seawater_emw_ppg", seawater_emw_ppg)
         self.window = window
-        self.kick_margin_ppg = float(kick_margin_ppg)
-        self.fracture_margin_ppg = float(fracture_margin_ppg)
+        self.kick_margin_ppg = non_negative("kick_margin_ppg", kick_margin_ppg)
+        self.fracture_margin_ppg = non_negative(
+            "fracture_margin_ppg", fracture_margin_ppg
+        )
 
         self.mud_line_depth_ft = self.air_gap_ft + self.water_depth_ft
         if window.td_ft <= self.mud_line_depth_ft:
@@ -290,25 +301,35 @@ class DualGradientScreen:
 
     def bhp_conventional(self, depth_ft: float, mud_weight_ppg: float) -> float:
         """Bottom-hole pressure for a single mud column from the rig floor, psi."""
+        depth_ft = non_negative("depth_ft", depth_ft)
+        mud_weight_ppg = positive("mud_weight_ppg", mud_weight_ppg)
         return _PSI_PER_PPG_FT * mud_weight_ppg * depth_ft
 
     def emw_conventional(self, depth_ft: float, mud_weight_ppg: float) -> float:
         """Equivalent mud weight seen by the formation (constant = MW), ppg."""
-        return mud_weight_ppg
+        non_negative("depth_ft", depth_ft)
+        return positive("mud_weight_ppg", mud_weight_ppg)
 
     def bhp_dual_gradient(self, depth_ft: float, mud_weight_ppg: float) -> float:
-        """Bottom-hole pressure with seawater above and mud below mud line, psi."""
+        """Bottom-hole pressure with seawater above and mud below mud line, psi.
+
+        Air over the air gap (zero hydrostatic), seawater from sea level to the
+        mud line, mud below the mud line (issue #6345).
+        """
+        depth_ft = non_negative("depth_ft", depth_ft)
+        mud_weight_ppg = positive("mud_weight_ppg", mud_weight_ppg)
         dml = self.mud_line_depth_ft
         if depth_ft <= dml:
-            return _PSI_PER_PPG_FT * self.seawater_emw_ppg * depth_ft
+            seawater_ft = max(depth_ft - self.air_gap_ft, 0.0)
+            return _PSI_PER_PPG_FT * self.seawater_emw_ppg * seawater_ft
         return _PSI_PER_PPG_FT * (
-            self.seawater_emw_ppg * dml + mud_weight_ppg * (depth_ft - dml)
+            self.seawater_emw_ppg * self.water_depth_ft
+            + mud_weight_ppg * (depth_ft - dml)
         )
 
     def emw_dual_gradient(self, depth_ft: float, mud_weight_ppg: float) -> float:
-        """Equivalent mud weight of the dual-gradient column, ppg."""
-        if depth_ft <= self.mud_line_depth_ft:
-            return self.seawater_emw_ppg
+        """Equivalent mud weight of the dual-gradient column, ppg (RKB datum)."""
+        depth_ft = positive("depth_ft", depth_ft)
         return self.bhp_dual_gradient(depth_ft, mud_weight_ppg) / (
             _PSI_PER_PPG_FT * depth_ft
         )
@@ -334,8 +355,9 @@ class DualGradientScreen:
 
         ``lo`` keeps EMW above pore + kick margin; ``hi`` keeps EMW below
         fracture - fracture margin. For DGD the conventional band is scaled
-        by ``D / (D - Dml)``.
+        by ``D / (D - Dml)``; the seawater term acts over the water depth only.
         """
+        depth_ft = finite("depth_ft", depth_ft)
         lo_emw = self.window.pore_at(depth_ft) + self.kick_margin_ppg
         hi_emw = self.window.fracture_at(depth_ft) - self.fracture_margin_ppg
         if mode == "conventional":
@@ -346,8 +368,9 @@ class DualGradientScreen:
             if denom <= 0:
                 # at/above mud line any deep MW is admissible (seawater column)
                 return float("-inf"), float("inf")
-            lo = (lo_emw * depth_ft - self.seawater_emw_ppg * dml) / denom
-            hi = (hi_emw * depth_ft - self.seawater_emw_ppg * dml) / denom
+            seawater = self.seawater_emw_ppg * self.water_depth_ft
+            lo = (lo_emw * depth_ft - seawater) / denom
+            hi = (hi_emw * depth_ft - seawater) / denom
             return lo, hi
         raise ValueError("mode must be 'conventional' or 'dual_gradient'")
 
@@ -369,8 +392,9 @@ class DualGradientScreen:
 
     def _open_hole_grid(self, step_ft: float) -> list[float]:
         """Sampling grid from just below the mud line to TD (inclusive)."""
-        if step_ft <= 0:
-            raise ValueError("step_ft must be > 0")
+        # A NaN step left ``d < td`` False, collapsing the grid to TD alone
+        # and giving a clean one-string design (issue #6346).
+        step_ft = positive("step_ft", step_ft)
         start = self.mud_line_depth_ft + step_ft
         td = self.window.td_ft
         grid: list[float] = []
@@ -442,11 +466,12 @@ class DualGradientScreen:
     ) -> RiserMargin:
         """Can the well stay dead if the riser is lost (mud -> seawater above ML)?
 
-        On riser loss the column above the mud line becomes seawater, so BHP
-        falls to the dual-gradient value. The well stays dead if that EMW still
-        exceeds the pore pressure.
+        On riser loss the column above the mud line becomes seawater from sea
+        level (air over the air gap), so BHP falls to the dual-gradient value.
+        The well stays dead if that EMW still exceeds the pore pressure.
         """
-        depth = self.window.td_ft if depth_ft is None else depth_ft
+        mud_weight_ppg = positive("mud_weight_ppg", mud_weight_ppg)
+        depth = self.window.td_ft if depth_ft is None else positive("depth_ft", depth_ft)
         emw_after = self.emw_dual_gradient(depth, mud_weight_ppg)
         pore = self.window.pore_at(depth)
         margin = emw_after - pore
