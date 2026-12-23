@@ -269,6 +269,8 @@ def b314_pressure_wall(p_internal_mpa: float, outer_diameter_mm: float, smys_mpa
 
 def b314_nominal_wall(pressure_wall_mm: float, allowance_mm: float) -> float:
     """ASME B31.4 t_n = t + A (mm); A here is the corrosion allowance only."""
+    if not (math.isfinite(pressure_wall_mm) and math.isfinite(allowance_mm)):
+        raise ValueError("pressure_wall_mm and allowance_mm must be finite")
     if pressure_wall_mm <= 0.0 or allowance_mm < 0.0:
         raise ValueError("pressure_wall_mm must be > 0 and allowance_mm >= 0")
     return pressure_wall_mm + allowance_mm

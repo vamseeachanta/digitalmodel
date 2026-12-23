@@ -2,7 +2,17 @@
 
 from __future__ import annotations
 
+from numbers import Integral
+
 import numpy as np
+
+
+def _require_integer(value: object, name: str) -> int:
+    """Return ``value`` as an int; refuse bools, floats and other non-integers."""
+
+    if isinstance(value, (bool, np.bool_)) or not isinstance(value, Integral):
+        raise ValueError(f"{name} must be an integer, got {value!r}")
+    return int(value)
 
 
 def pre_event_mean(
@@ -13,6 +23,7 @@ def pre_event_mean(
     """Remove the mean of the first ``samples`` acceleration values."""
 
     values = np.asarray(acceleration_m_s2, dtype=float)
+    samples = _require_integer(samples, "pre_event_mean samples")
     if samples <= 0:
         raise ValueError("pre_event_mean samples must be positive")
     if samples > values.size:
@@ -33,6 +44,7 @@ def polynomial_detrend(
     values = np.asarray(acceleration_m_s2, dtype=float)
     if time.size != values.size:
         raise ValueError("time_s and acceleration_m_s2 must have the same length")
+    order = _require_integer(order, "polynomial order")
     if order < 0:
         raise ValueError("polynomial order must be non-negative")
     if values.size <= order:

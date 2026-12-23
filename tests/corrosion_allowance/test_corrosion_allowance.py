@@ -217,3 +217,27 @@ def test_committed_csv_matches_generator():
         return row
     assert pick("25", "thin")["allowance_mm"] == "8.000"
     assert pick("15", "thick")["allowance_mm"] == "" and pick("15", "thick")["governs"] == "not held"
+
+
+@pytest.mark.parametrize(
+    "wall, allowance",
+    [
+        (float("nan"), 3.0),
+        (9.41132, float("nan")),
+        (float("inf"), 3.0),
+        (9.41132, float("inf")),
+        (float("nan"), float("nan")),
+    ],
+)
+def test_b314_nominal_wall_refuses_non_finite(wall, allowance):
+    # issue #5997: NaN passed the <= / < guards and returned NaN
+    with pytest.raises(ValueError):
+        b314_nominal_wall(wall, allowance)
+
+
+def test_b314_nominal_wall_numpy_types():
+    np = pytest.importorskip("numpy")
+    assert b314_nominal_wall(np.float32(9.5), np.int32(3)) == pytest.approx(12.5)
+    assert b314_nominal_wall(np.int64(10), 0) == pytest.approx(10.0)
+    with pytest.raises(ValueError):
+        b314_nominal_wall(np.float64("nan"), np.int32(3))
