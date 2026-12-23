@@ -12,9 +12,17 @@ Returned quantities (metres, radians):
 - trim mismatch: difference of the two keel slopes, and the face opening it gives
   over the hull depth, depth * tan(|mismatch|). The opening is undefined at a
   mismatch of 90 degrees, so a mismatch of 90 degrees or more is rejected.
-  Mismatches within 1e-9 rad of 90 degrees count as 90 degrees, so binary
-  rounding of decimal draughts cannot hide a right angle; such an opening
-  would exceed 1e9 times the depth and fail any tolerance anyway.
+
+Slopes, the centreline step and the opening are computed in exact rational
+arithmetic from the inputs as given, with
+tan(mismatch) = (s_a - s_b) / (1 + s_a * s_b), and rounded once at the end.
+As a conservative exclusion, a mismatch whose tangent is 1e9 or more (within
+about 1e-9 rad of 90 degrees) is also rejected, whatever the tolerance: it
+catches right angles hidden by binary rounding of decimal float64 draughts
+(slope errors near 1e-15). Inputs are taken at their exact value, so the
+caller sets the precision: float32 holds a draught only to about 1e-7
+relative (5.9 becomes 5.900000095), which is outside the band and changes
+the geometry being screened. Pass float64, int or Fraction draughts.
 
 The tolerance is a caller input; no yard or class tolerance is established here.
 Not covered: hull deflection, hog or sag of either part, wave or wind motion,
@@ -25,26 +33,43 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 import math
-from numbers import Real
+from fractions import Fraction
+from numbers import Integral, Rational, Real
 
 from digitalmodel.common.limits import within_limit
 
 __all__ = ["FloatingPart", "JointAlignment", "screen_joint_alignment"]
 
 _MAX_HEEL_DEG = 10.0  # small-angle screen; larger heels are outside its scope
-# Rounding band at the 90 deg singularity. Slopes from decimal draughts carry
-# errors near 1e-15 (e.g. 5.9/6.0 over 0.1 m gives 0.9999999999999964, not 1);
-# 1e-9 rad covers them with a wide margin and tan(pi/2 - 1e-9) is about 1e9.
-_RIGHT_ANGLE_BAND_RAD = 1e-9
+# Conservative exclusion at the 90 deg singularity, as a bound on the tangent:
+# reject when tan(mismatch) >= 1e9, i.e. within atan(1e-9), about 1e-9 rad, of
+# 90 deg. Slopes from decimal float64 draughts carry errors near 1e-15.
+_MAX_TAN_MISMATCH = 10**9
 
 
 def _real(name: str, value: object) -> float:
     if isinstance(value, bool) or not isinstance(value, Real):
         raise ValueError(f"{name} must be a real number, got {value!r}")
-    out = float(value)
+    try:
+        out = float(value)
+    except OverflowError:
+        out = math.inf
     if not math.isfinite(out):
         raise ValueError(f"{name} must be finite, got {value!r}")
     return out
+
+
+def _exact(value: object) -> Fraction:
+    """Exact rational value of a validated real input (no rounding)."""
+    if isinstance(value, Integral):
+        return Fraction(int(value))
+    if isinstance(value, Rational):
+        return Fraction(int(value.numerator), int(value.denominator))
+    ratio = getattr(value, "as_integer_ratio", None)  # float, NumPy floats
+    if ratio is not None:
+        n, d = ratio()
+        return Fraction(int(n), int(d))
+    return Fraction(float(value))
 
 
 def _positive(name: str, value: object) -> float:
@@ -78,14 +103,20 @@ class FloatingPart:
         if abs(heel) > _MAX_HEEL_DEG:
             raise ValueError(f"|heel_deg| must be <= {_MAX_HEEL_DEG}, got {heel}")
 
+    def _slope_exact(self) -> Fraction:
+        return (_exact(self.draft_fwd_m) - _exact(self.draft_aft_m)) / _exact(self.mark_span_m)
+
+    def _draft_at_joint_exact(self) -> Fraction:
+        return _exact(self.draft_aft_m) + self._slope_exact() * _exact(self.joint_from_aft_mark_m)
+
     @property
     def keel_slope(self) -> float:
         """Draught increase per metre forward (positive when trimmed by the head)."""
-        return (float(self.draft_fwd_m) - float(self.draft_aft_m)) / float(self.mark_span_m)
+        return float(self._slope_exact())
 
     @property
     def draft_at_joint_m(self) -> float:
-        return float(self.draft_aft_m) + self.keel_slope * float(self.joint_from_aft_mark_m)
+        return float(self._draft_at_joint_exact())
 
 
 @dataclass(frozen=True)
@@ -113,26 +144,33 @@ def screen_joint_alignment(
     ``within_tolerance`` is True when both the largest keel step and the face
     opening are no greater than ``tolerance_m``; equality is judged to 1e-9
     relative (floating-point rounding only, not an allowance).
-    Raises ``ValueError`` when the trim mismatch is 90 degrees or more,
-    counting mismatches within 1e-9 rad of 90 degrees as 90 degrees.
+    Raises ``ValueError`` when the trim mismatch is 90 degrees or more, and,
+    as a conservative exclusion, when its tangent is 1e9 or more (within
+    about 1e-9 rad of 90 degrees), whatever the tolerance.
     """
     b2 = _positive("half_breadth_m", half_breadth_m)
-    depth = _positive("depth_m", depth_m)
+    _positive("depth_m", depth_m)
     tol = _positive("tolerance_m", tolerance_m)
 
-    step_cl = part_a.draft_at_joint_m - part_b.draft_at_joint_m
+    step_cl = float(part_a._draft_at_joint_exact() - part_b._draft_at_joint_exact())
     heel_term = b2 * (math.tan(math.radians(float(part_a.heel_deg)))
                       - math.tan(math.radians(float(part_b.heel_deg))))
     step_sb = step_cl + heel_term
     step_ps = step_cl - heel_term
     max_step = max(abs(step_cl), abs(step_sb), abs(step_ps))
 
-    mismatch = math.atan(part_a.keel_slope) - math.atan(part_b.keel_slope)
-    if abs(mismatch) >= math.pi / 2 - _RIGHT_ANGLE_BAND_RAD:
+    # tan(atan s_a - atan s_b) = (s_a - s_b) / (1 + s_a s_b), exact in rationals;
+    # a denominator <= 0 means a mismatch of 90 deg or more.
+    s_a, s_b = part_a._slope_exact(), part_b._slope_exact()
+    num, den = s_a - s_b, 1 + s_a * s_b
+    if den <= 0 or abs(num) >= _MAX_TAN_MISMATCH * den:
+        mismatch_deg = math.degrees(math.atan2(float(num), float(den)))
         raise ValueError(
-            f"trim mismatch {math.degrees(mismatch):.4f} deg is 90 deg or more; "
-            "the face opening is undefined there")
-    opening = depth * math.tan(abs(mismatch))
+            f"trim mismatch {mismatch_deg:.4f} deg is 90 deg or more, or within "
+            "about 1e-9 rad of 90 deg (tangent 1e9 or more); the face opening is "
+            "undefined or outside this screen there")
+    mismatch = math.atan2(float(num), float(den))
+    opening = float(_exact(depth_m) * abs(num) / den)
 
     return JointAlignment(
         step_centreline_m=step_cl,

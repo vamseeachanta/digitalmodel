@@ -6,6 +6,7 @@ from the module.
 """
 
 import math
+from fractions import Fraction
 
 import numpy as np
 import pytest
@@ -210,3 +211,81 @@ def test_numpy_integer_exact_fit_passes():
     assert r.max_step_m == 0.0
     assert r.face_opening_m == pytest.approx(0.25, rel=1e-12)
     assert r.within_tolerance is True
+
+
+# Round 3, point 1: tan() of a float angle near 90 deg lost enough precision to
+# reverse the verdict. Slopes +1 and -1 + 2**-k, joint draughts both 6 m, step 0.
+# tan(mismatch) = (2 - 2**-k) / 2**-k = 2**(k+1) - 1, all exact in binary.
+
+def _near_right_angle(k, tol):
+    return screen_joint_alignment(FloatingPart(5, 6, 1, 1), FloatingPart(6, 5 + 2**-k, 1, 0),
+                                  half_breadth_m=14, depth_m=20, tolerance_m=tol)
+
+
+def test_opening_near_90_deg_is_exact_and_fails_a_limit_220_m_below_it():
+    # k = 28: opening 20 * (2**29 - 1) = 10,737,418,220 m. A limit of
+    # 10,737,418,000 m is 220 m below it, outside the 1e-9 relative band (10.74 m).
+    r = _near_right_angle(28, 10_737_418_000)
+    assert r.max_step_m == 0.0
+    assert r.face_opening_m == 10_737_418_220.0
+    assert r.within_tolerance is False
+    assert _near_right_angle(28, 10_737_418_220).within_tolerance is True
+
+
+def test_tangent_of_1e9_or_more_is_excluded_whatever_the_tolerance():
+    # k = 29: tan = 2**30 - 1 = 1,073,741,823 >= 1e9, opening would be
+    # 21,474,836,460 m. Conservative exclusion: raises even at a 2.5e10 m limit.
+    with pytest.raises(ValueError, match="90"):
+        _near_right_angle(29, 25_000_000_000)
+
+
+# Round 3, point 2: inputs are used at their exact value, so precision is not
+# lost converting them to float before the subtraction.
+
+def test_fraction_draughts_forming_a_right_angle_are_rejected():
+    # 6 - 5.9999998 = 0.0000002 exactly: slopes +1 and -1, mismatch 90 deg.
+    # Converted to float first, the slopes were +-0.9999999983634211 and an
+    # opening of 1.2e10 m came back.
+    x, h = Fraction("5.9999998"), Fraction("0.0000002")
+    with pytest.raises(ValueError, match="90"):
+        screen_joint_alignment(FloatingPart(x, 6, h, h), FloatingPart(6, x, h, 0),
+                               half_breadth_m=14, depth_m=20, tolerance_m=0.05)
+
+
+def test_fraction_draughts_give_an_exact_opening():
+    # Slope (1/3) / 30 = 1/90 against level: tan = 1/90, opening 9 / 90 = 0.1 m.
+    a = FloatingPart(Fraction(6), Fraction(19, 3), Fraction(30), Fraction(30))
+    b = FloatingPart(Fraction(19, 3), Fraction(19, 3), Fraction(40), Fraction(0))
+    r = screen_joint_alignment(a, b, half_breadth_m=14, depth_m=9, tolerance_m=0.1)
+    assert r.max_step_m == 0.0
+    assert r.face_opening_m == 0.1
+    assert r.within_tolerance is True
+
+
+def test_float32_draughts_are_screened_as_given():
+    # float32(5.9) = 5.900000095367431640625 and float32(0.1) =
+    # 0.100000001490116119384765625, so the slopes are +-s with
+    # s = 0.099999904632568359375 / 0.100000001490116119384765625, about
+    # 0.99999903; tan = 2s / (1 - s**2), about 1.03e6, below the 1e9 exclusion.
+    # The screen judges the float32 geometry it was given: an opening near
+    # 2.06e7 m, which fails 0.05 m.
+    x, h = np.float32(5.9), np.float32(0.1)
+    r = screen_joint_alignment(FloatingPart(x, 6, h, h), FloatingPart(6, x, h, 0),
+                               half_breadth_m=14, depth_m=20, tolerance_m=0.05)
+    s = (6 - Fraction(float(x))) / Fraction(float(h))
+    assert r.face_opening_m == float(20 * 2 * s / (1 - s * s))
+    assert r.within_tolerance is False
+
+
+@pytest.mark.parametrize("bad", [math.nan, Fraction(10**400), None])
+def test_unusual_draughts_are_rejected(bad):
+    with pytest.raises(ValueError):
+        FloatingPart(bad, 6.0, 1.0, 0.0)
+
+
+def test_numpy_int32_right_angle_is_rejected():
+    with pytest.raises(ValueError, match="90"):
+        screen_joint_alignment(FloatingPart(np.int32(5), np.int32(6), np.int32(1), np.int32(1)),
+                               FloatingPart(np.int32(6), np.int32(5), np.int32(1), np.int32(0)),
+                               half_breadth_m=np.int32(14), depth_m=np.int32(20),
+                               tolerance_m=np.int32(1))
