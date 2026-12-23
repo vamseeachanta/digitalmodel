@@ -17,11 +17,11 @@ The package has no built-in unit conversion.
 | `percentile_summary` | One column to requested percentiles in response units | [src/digitalmodel/uncertainty/analytics.py:L43-L52] |
 | `fan` | Ordered columns to percentile rows per step | [src/digitalmodel/uncertainty/analytics.py:L55-L65] |
 | `DoeConfig` | Sampling method, positive sample count and seed | [src/digitalmodel/uncertainty/config.py:L21-L26] |
-| `EvaluatorConfig` | Exactly one evaluator identifier or dotted path | [src/digitalmodel/uncertainty/config.py:L29-L39] |
-| `ScreeningConfig` | Metric, comparison operator and finite threshold | [src/digitalmodel/uncertainty/config.py:L42-L47] |
-| `OutputsConfig` | Primary response and optional screening rule | [src/digitalmodel/uncertainty/config.py:L50-L54] |
-| `UncertaintyStudy` | Priors, design, evaluator and output specifications | [src/digitalmodel/uncertainty/config.py:L57-L63] |
-| `load_study` | YAML path to validated study | [src/digitalmodel/uncertainty/config.py:L66-L70] |
+| `EvaluatorConfig` | Exactly one evaluator identifier or dotted path, plus fixed constants | [src/digitalmodel/uncertainty/config.py:L29-L40] |
+| `ScreeningConfig` | Metric, comparison operator and finite threshold | [src/digitalmodel/uncertainty/config.py:L43-L48] |
+| `OutputsConfig` | Primary response and optional screening rule | [src/digitalmodel/uncertainty/config.py:L51-L55] |
+| `UncertaintyStudy` | Priors, design, evaluator and output specifications | [src/digitalmodel/uncertainty/config.py:L58-L64] |
+| `load_study` | YAML path to validated study | [src/digitalmodel/uncertainty/config.py:L67-L71] |
 | `Prior` | Named uniform, normal, lognormal or triangular marginal | [src/digitalmodel/uncertainty/distributions.py:L13-L115] |
 | `Prior.from_dict` | Mapping to validated prior | [src/digitalmodel/uncertainty/distributions.py:L98-L99] |
 | `Prior.frozen` | Parameters to SciPy distribution | [src/digitalmodel/uncertainty/distributions.py:L101-L111] |
@@ -31,6 +31,12 @@ The package has no built-in unit conversion.
 | `Evaluator` | Single-sample evaluation protocol | [src/digitalmodel/uncertainty/evaluator.py:L11-L13] |
 | `Evaluator.run` | Named inputs to scalar output mapping | [src/digitalmodel/uncertainty/evaluator.py:L12-L13] |
 | `run_matrix` | Callable or evaluator and input table to combined rows | [src/digitalmodel/uncertainty/evaluator.py:L25-L53] |
+| `arps_decline_evaluator` | qi, decline, b and days to Arps cumulative and rate | [src/digitalmodel/uncertainty/study.py:L35-L53] |
+| `resolve_evaluator` | Study to built-in or dotted-path evaluator callable | [src/digitalmodel/uncertainty/study.py:L63-L83] |
+| `StudyResult` | Run matrix, percentiles, tornado, Spearman and screening share | [src/digitalmodel/uncertainty/study.py:L86-L94] |
+| `run_study` | Study to sampled, evaluated and summarised result | [src/digitalmodel/uncertainty/study.py:L152-L193] |
+| `plot_tornado` | Tornado table and output name to bar figure | [src/digitalmodel/uncertainty/plots.py:L13-L24] |
+| `plot_fan` | Fan table and axis label to P10-P90 band figure | [src/digitalmodel/uncertainty/plots.py:L27-L40] |
 
 Table 1. Public definitions and their implementation.
 
@@ -74,9 +80,15 @@ supplies distributions, evaluator, units and the evidence for a decision rule.
 
 ## 9. Dependencies and implementation inventory
 
-PyYAML and Pydantic load the study. Supply the callable to `run_matrix`
-explicitly. Loading the configuration alone neither runs the evaluator nor
-applies a threshold. SciPy supplies the distributions and pandas holds the rows.
+PyYAML and Pydantic load the study. `run_study` resolves the evaluator (the
+built-in `arps_decline`, or a `dotted_path`), merges fixed `constants` into each
+sample, runs the design and reports the screening share as a sample statistic,
+not an acceptance verdict. The primary output and screening metric must be
+evaluator outputs present on every row; a prior name is refused (a same-named
+result is `output_<name>`). `run_matrix` remains available for a callable given
+directly. SciPy supplies the distributions, pandas holds the rows and
+matplotlib draws the figures without pyplot. Worked example:
+`examples/uncertainty/arps_decline_study.yml` (synthetic inputs).
 
 ## 10. Coverage and open items
 

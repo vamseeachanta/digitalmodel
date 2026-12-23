@@ -1,7 +1,7 @@
 """Shared Pint UnitRegistry for digitalmodel.
 
 Provides a single UnitRegistry instance so all modules use compatible units.
-See: https://github.com/vamseeachanta/workspace-hub/issues/1484
+See: workspace-hub #1484
 """
 
 import pint

@@ -98,6 +98,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 import math
+import numbers
 from typing import NamedTuple
 
 from digitalmodel.common.limits import within_limit
@@ -181,7 +182,8 @@ class LineSection:
 
 
 def _finite(name: str, value: float) -> float:
-    if isinstance(value, bool) or not isinstance(value, (int, float)):
+    # numbers.Real admits NumPy scalars such as int32 and float32.
+    if isinstance(value, bool) or not isinstance(value, numbers.Real):
         raise ValueError(f"{name} must be a real number")
     if not math.isfinite(value):
         raise ValueError(f"{name} must be finite")

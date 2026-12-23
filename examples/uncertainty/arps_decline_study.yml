@@ -1,0 +1,14 @@
+# Worked example for #1427: Arps decline under input uncertainty.
+# Synthetic, illustrative inputs; not field data. Units: rate in bbl/d,
+# nominal decline in 1/day, time in days, cumulative in bbl.
+priors:
+  - {name: qi, dist: triangular, low: 800.0, mode: 1200.0, high: 2000.0}
+  - {name: decline, dist: uniform, low: 0.001, high: 0.003}
+  - {name: b, dist: uniform, low: 0.3, high: 0.9}
+doe: {method: lhs, n_samples: 500, seed: 1427}
+evaluator:
+  builtin: arps_decline
+  constants: {days: 3650.0}
+outputs:
+  primary: cumulative
+  screening: {metric: cumulative, operator: ">=", threshold: 1500000.0}

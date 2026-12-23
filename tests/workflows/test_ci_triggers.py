@@ -1509,3 +1509,56 @@ def test_docs_build_once_and_only_pages_publishes(tmp_path):
         subprocess.run(["bash", "-e", "-c", paths["run"]], cwd=tmp_path, check=True,
                        env={**env, "BEFORE": before, "GITHUB_OUTPUT": str(output)})
         assert output.read_text().strip() == f"publish={expected}"
+
+
+@pytest.mark.skipif(shutil.which("jq") is None, reason="jq is on the GitHub runner, not here")
+def test_history_step_fetches_legacy_blobs_in_the_blob_less_image(tmp_path) -> None:
+    """#5786: the CI image is a blob-less clone. The history step must also fetch
+    the blobs that the legacy manifest names, because legacy_evidence reads them
+    with lazy fetching off. Before the fix ``cat-file`` exited 128 for them."""
+    run = load_workflow("pr-fast.yml")["jobs"]["pr-tests"]["steps"]
+    step = next(s for s in run if s["name"] == "Fetch the history of main")
+
+    def git(*args: str, cwd: Path) -> str:
+        env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+        return subprocess.run(["git", *args], cwd=cwd, env=env, check=True,
+                              capture_output=True, text=True).stdout.strip()
+
+    origin = tmp_path / "origin"
+    origin.mkdir()
+    git("init", "-q", "-b", "main", cwd=origin)
+    git("config", "user.email", "ci@example.invalid", cwd=origin)
+    git("config", "user.name", "ci", cwd=origin)
+    git("config", "uploadpack.allowFilter", "true", cwd=origin)
+    git("config", "uploadpack.allowAnySHA1InWant", "true", cwd=origin)
+    (origin / "old.txt").write_text("frozen evidence\n", encoding="utf-8")
+    git("add", "old.txt", cwd=origin)
+    git("commit", "-q", "-m", "c1", cwd=origin)
+    frozen = git("rev-parse", "HEAD:old.txt", cwd=origin)
+    (origin / "old.txt").write_text("changed since\n", encoding="utf-8")
+    manifest = origin / "atlases/legacy-evidence/manifest.json"
+    manifest.parent.mkdir(parents=True)
+    manifest.write_text(json.dumps({"files": {"c1": {"old.txt": {
+        "storage": "same-as-root", "blob": frozen}}}}), encoding="utf-8")
+    git("add", ".", cwd=origin)
+    git("commit", "-q", "-m", "c2", cwd=origin)
+    for _ in range(2):
+        git("commit", "-q", "--allow-empty", "-m", "later", cwd=origin)
+
+    work = tmp_path / "work"
+    work.mkdir()
+    git("init", "-q", cwd=work)
+    git("remote", "add", "origin", origin.as_uri(), cwd=work)
+    git("config", "remote.origin.promisor", "true", cwd=work)
+    git("config", "remote.origin.partialclonefilter", "blob:none", cwd=work)
+    git("fetch", "-q", "--no-tags", "--depth=2", "--filter=blob:none", "origin",
+        "+main:refs/remotes/pull/7/merge", cwd=work)
+    git("checkout", "-q", "refs/remotes/pull/7/merge", cwd=work)
+    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+    result = subprocess.run(["bash", "-e", "-c", step["run"]], cwd=work, env=env,
+                            capture_output=True, text=True, timeout=60)
+    assert result.returncode == 0, result.stderr
+    read = subprocess.run(["git", "cat-file", "blob", frozen], cwd=work,
+                          env={**env, "GIT_NO_LAZY_FETCH": "1"}, capture_output=True, text=True)
+    assert read.returncode == 0, read.stderr
+    assert read.stdout == "frozen evidence\n"

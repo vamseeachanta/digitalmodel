@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AQWA module analysis</title><style>
+
+:root{
+
+  --ground:#eef3fa; --panel:#ffffff; --panel-2:#f3f6fc; --edge:#dbe4f0;
+
+  --ink:#13233f; --muted:#5b6b86; --faint:#8593ab; --grid:rgba(19,35,63,.09);
+
+  --brand:#0b3d91; --accent:#0f8a7e;
+
+  --go:#12905a; --caution:#c07d12; --nogo:#d8443f;
+
+  --shadow:0 1px 2px rgba(19,35,63,.06), 0 10px 26px rgba(19,35,63,.09);
+  --r:12px; --wrap:1240px;
+}
+
+@media (prefers-color-scheme: dark){
+  :root{
+    --ground:#0b1826; --panel:#10222f; --panel-2:#16293733; --edge:rgba(120,160,190,.17);
+    --ink:#e6eef6; --muted:#93a8bd; --faint:#66809a; --grid:rgba(140,170,200,.12);
+    --brand:#84a9e8; --accent:#3fb6c9;
+    --go:#2fce8f; --caution:#f4b93a; --nogo:#ff6b6b;
+    --shadow:0 1px 0 rgba(255,255,255,.03), 0 12px 30px rgba(0,0,0,.4);
+  }
+}
+
+
+:root[data-theme="light"]{
+  --ground:#eef3fa; --panel:#ffffff; --panel-2:#f3f6fc; --edge:#dbe4f0;
+  --ink:#13233f; --muted:#5b6b86; --faint:#8593ab; --grid:rgba(19,35,63,.09);
+  --brand:#0b3d91; --accent:#0f8a7e;
+  --go:#12905a; --caution:#c07d12; --nogo:#d8443f;
+  --shadow:0 1px 2px rgba(19,35,63,.06), 0 10px 26px rgba(19,35,63,.09);
+}
+:root[data-theme="dark"]{
+  --ground:#0b1826; --panel:#10222f; --panel-2:#16293733; --edge:rgba(120,160,190,.17);
+  --ink:#e6eef6; --muted:#93a8bd; --faint:#66809a; --grid:rgba(140,170,200,.12);
+  --brand:#84a9e8; --accent:#3fb6c9;
+  --go:#2fce8f; --caution:#f4b93a; --nogo:#ff6b6b;
+  --shadow:0 1px 0 rgba(255,255,255,.03), 0 12px 30px rgba(0,0,0,.4);
+}
+
+
+:root{
+  --navy:var(--brand);  --teal:var(--accent);
+  --line:var(--edge);   --soft:var(--panel-2);  --bg:var(--ground);
+  --mut:var(--muted);   --good:var(--go);  --warn:var(--caution);  --red:var(--nogo);
+}
+
+
+*{box-sizing:border-box}
+body{
+  margin:0; background:var(--ground); color:var(--ink);
+  font-family:-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+  line-height:1.55; -webkit-font-smoothing:antialiased;
+}
+.mono{font-family:ui-monospace,"SF Mono","Cascadia Code",Menlo,Consolas,monospace; font-variant-numeric:tabular-nums}
+.lbl{font-size:10.5px; letter-spacing:.14em; text-transform:uppercase; color:var(--muted); font-weight:600}
+
+
+a.brandmark{text-decoration:none; color:inherit; display:inline-flex; align-items:center; border-radius:6px}
+a.brandmark:hover .lbl{color:var(--ink)}
+a.brandmark:focus-visible{outline:2px solid var(--accent); outline-offset:3px}
+
+
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible{
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+.sr-only{
+  position:absolute !important; width:1px; height:1px; padding:0; margin:-1px;
+  overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; border:0;
+}
+
+
+
+*{box-sizing:border-box} body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:var(--ink);line-height:1.6;margin:0;background:var(--bg);}
+.wrap{max-width:920px;margin:0 auto;padding:0 24px 80px;background:#fff;box-shadow:0 0 40px rgba(0,0,0,.04);}
+header{border-bottom:3px solid var(--accent);padding:38px 0 22px;margin-bottom:8px}
+.kicker{text-transform:uppercase;letter-spacing:.12em;font-size:.72rem;color:var(--accent);font-weight:700}
+h1{font-size:1.8rem;line-height:1.2;margin:.3em 0 .15em} h2{font-size:1.25rem;margin:2.2em 0 .6em;padding-bottom:.3em;border-bottom:1px solid var(--line)}
+h3{font-size:1.02rem;margin:1.4em 0 .4em;color:var(--accent)} .sub{color:var(--mut);font-size:.95rem}
+.badge{display:inline-block;background:var(--good);color:#fff;font-weight:700;font-size:.8rem;padding:5px 12px;border-radius:4px}
+.meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:20px 0}
+.meta div{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:10px 12px}
+.meta b{display:block;font-size:.68rem;text-transform:uppercase;letter-spacing:.06em;color:var(--mut)} .meta span{font-size:.95rem;font-weight:600}
+table{width:100%;border-collapse:collapse;margin:14px 0;font-size:.9rem} th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line)}
+th{background:var(--bg);font-size:.74rem;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)} td.good{color:var(--good);font-weight:700} td.warn{color:var(--warn);font-weight:700}
+figure{margin:18px 0;text-align:center} figure img{max-width:100%;border:1px solid var(--line);border-radius:6px} figcaption{font-size:.84rem;color:var(--mut);margin-top:8px}
+.eq{background:var(--bg);border-left:3px solid var(--accent);padding:10px 16px;margin:12px 0;font-family:'Cambria Math',Georgia,serif;font-size:1.05rem;overflow-x:auto}
+.callout{background:#eef6fb;border:1px solid #cce3f0;border-radius:8px;padding:14px 18px;margin:16px 0} .callout.key{background:#eefaf2;border-color:#bfe6cd}
+code{background:var(--bg);padding:1px 6px;border-radius:4px;font-size:.88em} footer{margin-top:40px;padding-top:18px;border-top:1px solid var(--line);font-size:.82rem;color:var(--mut)}
+.refs li{font-size:.86rem;margin:.35em 0}
+
+.caption{font-size:0.9em;margin-top:0.25em}</style></head>
+<body class="hs-doc"><main class="wrap">
+<header><h1>AQWA module analysis</h1><p>Draft for review, revision A</p>
+<p>Readers and damping utilities in <code>digitalmodel.hydrodynamics.aqwa</code>.</p></header>
+
+<h2 id="s1">1. Executive Summary</h2>
+<ul>
+<li>The deck-6 reader converts PERD 20, 10 and 5 s to 0.314159, 0.628319, 1.256637 rad/s, equal to 2&pi;/T, and reads a generated FREQ range and a HRTZ 0.25 Hz card as 0.200000, 0.400000, 0.600000, 0.800000, 1.000000, 1.570796 rad/s [A, B].</li>
+<li>At 0.5 rad/s the harmonic viscous damping is B33 = 2175.1 N s/m and B44 = 435023.5 N m s/rad. These reproduce the E2 and E3 worked values of the damping basis, 2175.1 N s/m and 435023.5 N m s/rad, within their stated rounding [B, D].</li>
+<li>The roll resonance of the E5 example is &omega;<sub>n</sub> = 0.40824829 rad/s, T<sub>n</sub> = 15.39059796 s and &zeta; = 0.0102062073, matching the basis values 0.40824829 rad/s, 15.39059796 s and 0.0102062073 [B, C]. With an added mass linear in frequency the pitch root is 0.50269603 rad/s, the in-grid root of the cubic &omega;<sup>2</sup>(I + A(&omega;)) = C.</li>
+<li>Finding F1 is fixed: the LIS response transform returned <code>None</code> whenever a velocity or acceleration flag was off, so a configuration requesting only velocities failed at the CSV writer. All four flag combinations now return the frame [E, I].</li>
+<li>Agreement of any parsed value with an AQWA run is not established: no licensed listing, PLT or DAT file from the solver is used. The worked examples exercise the code against hand arithmetic and the basis document only.</li>
+</ul>
+
+<h2 id="s2">2. Introduction</h2>
+<p>This report reviews the readers and damping utilities of the module, states what the existing tests establish, and computes five worked examples from synthetic inputs. Scope follows issue #3314. The DAT deck writer, the external-force server, the message-file inspection, the QA gate records and the command-line interface are listed in the inventory only.</p>
+<p>Public entry points reviewed: <code>dat_frequency.read_frequency_grid_file</code>, <code>parse_frequency_grids</code> and <code>parse_frequency_records</code>; <code>AqwaDamping.derive_viscous_damping_statistical</code>, <code>compute_heading_rms</code>, <code>combine_damping</code> and <code>compute_critical_damping_ratios</code>; <code>damping_physics.critical_dof</code>; <code>AqwaLISFiles.get_output_transformed_data</code> and <code>transform_by_data_key</code>. Also present and covered by existing tests: <code>read_plt</code> and <code>write_plt</code> (binary PLT curves), <code>AqwaReader</code>, <code>MesFiles</code>, <code>AqwaDATFiles</code> and the <code>qa_gates</code> validators [F].</p>
+
+<h2 id="s3">3. Design Data and Basis</h2>
+<p>All inputs are synthetic and defined in the builder [G]. The viscous and roll-resonance inputs are the worked examples of the damping basis [B], so the module output can be compared with values that the basis states independently of the code. The other inputs are chosen so that the hand result is exact: heave restoring is (I + A) &times; 0.5<sup>2</sup>, and the pitch added mass is exactly linear, so the piecewise-linear interpolation of [C] introduces no error. These inputs exercise the software; they do not represent a vessel.</p>
+<table><thead><tr><th>Quantity</th><th>Value</th><th>Source</th></tr></thead><tbody><tr><td>Fluid density (kg/m3)</td><td>1025.0</td><td>[B] E2 example; [D] default</td></tr><tr><td>Drag coefficient, member area (m2)</td><td>1.0, 10.0</td><td>[B] E2 example</td></tr><tr><td>Roll lever arms (m)</td><td>+10.0, -10.0</td><td>[B] E3 example</td></tr><tr><td>Roll RAO (deg/m)</td><td>5.729578</td><td>[G] 0.1 rad/m written in deg/m</td></tr><tr><td>Wave amplitude (m)</td><td>1.0</td><td>[B] declared peak amplitude</td></tr><tr><td>Roll I, A, C, B (SI rotational)</td><td>1e9, 2e8, 2e8, 1e7</td><td>[B] E5 example</td></tr><tr><td>Heave I (kg), A (kg), C (N/m), B (N s/m)</td><td>1e7, 5e6, 3.75e6, 3e5</td><td>[G] synthetic, omega_n = 0.5 rad/s by construction</td></tr><tr><td>Pitch I, C, B; A(omega)</td><td>7e9, 2.4e9, 2e8; 3e9 - 1e9 omega</td><td>[G] synthetic</td></tr><tr><td>Deck-6 conversion</td><td>omega = 2 pi f; omega = 2 pi / T</td><td>[A, B]</td></tr></tbody></table><p class="caption">Table 1. Numbers used in this report and their sources.</p>
+
+<h2 id="s4">4. Analysis Methodology</h2>
+<p>Deck 6 [A, B]. Cards are read by column: card name in columns 7-10, first and last index in I5 fields, values in F10 fields. HRTZ is in Hz, FREQ in rad/s and PERD in s; all are converted to rad/s and must increase strictly. An index of zero generates evenly spaced values between two endpoints. DIRN is kept in degrees within &plusmn;180.</p>
+<p>Viscous damping [B, D]. Equating the cycle-mean power of F = &frac12;&rho;C<sub>d</sub>A|u|u and Bu for u = U cos &omega;t gives B = (4/(3&pi;)) &rho; C<sub>d</sub> A U (E1). Translation uses U = &omega;X with X = a &times; RAO (E2). Rotation uses local velocity r&omega;&theta; and a further r<sup>2</sup>, so B44 = (4/(3&pi;)) &rho; C<sub>d</sub> A |r|<sup>3</sup> &omega; &theta; (E3). The RAO across headings is reduced to the root of the mean of squares; this is a representative harmonic amplitude, not a sea-state statistic.</p>
+<p>Combination [D]. Radiation, viscous and optional external damping add; each share is its value over the total, and a zero total gives zero shares.</p>
+<p>Resonance [B, C]. The undamped equation gives &omega;<sub>n</sub><sup>2</sup>(I + A(&omega;<sub>n</sub>)) = C, with A interpolated linearly in the grid and exactly one in-grid root required (E4). B<sub>critical</sub> = 2(I + A(&omega;<sub>n</sub>))&omega;<sub>n</sub> and &zeta; = B(&omega;<sub>n</sub>)/B<sub>critical</sub> (E5).</p>
+<p>LIS transform [E]. Velocity is &omega;X and acceleration &omega;<sup>2</sup>X, each rounded to four decimals. The frequency column must hold angular frequency for this interpretation; the code does not check the column unit.</p>
+
+<h2 id="s5">5. Detailed Results</h2>
+<h3>5.1 Deck-6 grids</h3>
+<table><thead><tr><th>Structure</th><th>Cards</th><th>Omega (rad/s)</th><th>Directions (deg)</th></tr></thead><tbody><tr><td>1</td><td>PERD 20, 10, 5; DIRN -180, -90, 0</td><td>0.314159, 0.628319, 1.256637</td><td>-180.0, -90.0, 0.0</td></tr><tr><td>2</td><td>FREQ 0.2, 1; HRTZ 0.25; DIRN 45</td><td>0.200000, 0.400000, 0.600000, 0.800000, 1.000000, 1.570796</td><td>45.0</td></tr></tbody></table><p class="caption">Table 2. Deck-6 grids read from a synthetic DAT file [A, G].</p>
+<h3>5.2 Viscous damping</h3>
+<table><thead><tr><th>Omega (rad/s)</th><th>Heave RAO, heading quadrature (m/m)</th><th>B33 (N s/m)</th><th>B44 (N m s/rad)</th><th>B55 (N m s/rad)</th></tr></thead><tbody><tr><td>0.25</td><td>0.707107</td><td>769.0</td><td>217511.8</td><td>0.0</td></tr><tr><td>0.50</td><td>1.000000</td><td>2175.1</td><td>435023.5</td><td>0.0</td></tr><tr><td>1.00</td><td>0.200000</td><td>870.0</td><td>870047.0</td><td>0.0</td></tr></tbody></table><p class="caption">Table 3. Harmonic viscous damping; the 0.50 rad/s row is the E2/E3 example of the damping basis [B, D, G].</p>
+<p>Pitch has no drag members and no pitch RAO, so B55 is zero by the module rule that a degree of freedom without members contributes nothing; a member without an RAO is refused [C, D].</p>
+<h3>5.3 Damping combination</h3>
+<table><thead><tr><th>Term</th><th>Omega (rad/s)</th><th>Total</th><th>Radiation (%)</th><th>Viscous (%)</th><th>External (%)</th></tr></thead><tbody><tr><td>B33</td><td>0.25</td><td>3769.0</td><td>79.596</td><td>20.404</td><td>0.000</td></tr><tr><td>B33</td><td>0.50</td><td>4175.1</td><td>47.903</td><td>52.097</td><td>0.000</td></tr><tr><td>B33</td><td>1.00</td><td>1870.0</td><td>53.475</td><td>46.525</td><td>0.000</td></tr><tr><td>B44</td><td>0.25</td><td>367511.8</td><td>27.210</td><td>59.185</td><td>13.605</td></tr><tr><td>B44</td><td>0.50</td><td>585023.5</td><td>17.093</td><td>74.360</td><td>8.547</td></tr><tr><td>B44</td><td>1.00</td><td>1020047.0</td><td>9.803</td><td>85.295</td><td>4.902</td></tr><tr><td>B55</td><td>0.25</td><td>500000.0</td><td>100.000</td><td>0.000</td><td>0.000</td></tr><tr><td>B55</td><td>0.50</td><td>500000.0</td><td>100.000</td><td>0.000</td><td>0.000</td></tr><tr><td>B55</td><td>1.00</td><td>500000.0</td><td>100.000</td><td>0.000</td><td>0.000</td></tr></tbody></table><p class="caption">Table 4. Damping combination; totals in N s/m (B33) or N m s/rad (B44, B55) [D, G].</p>
+<h3>5.4 Resonance and critical damping ratio</h3>
+<table><thead><tr><th>Added mass</th><th>DOF</th><th>omega_n (rad/s)</th><th>T_n (s)</th><th>zeta</th><th>I + A(omega_n)</th></tr></thead><tbody><tr><td>infinite-frequency added mass</td><td>heave</td><td>0.50000000</td><td>12.56637061</td><td>0.0200000000</td><td>1.500000e+07</td></tr><tr><td>infinite-frequency added mass</td><td>roll</td><td>0.40824829</td><td>15.39059796</td><td>0.0102062073</td><td>1.200000e+09</td></tr><tr><td>infinite-frequency added mass</td><td>pitch</td><td>0.50262469</td><td>12.50074943</td><td>0.0209426954</td><td>9.500000e+09</td></tr><tr><td>frequency-dependent added mass</td><td>heave</td><td>0.50000000</td><td>12.56637061</td><td>0.0200000000</td><td>1.500000e+07</td></tr><tr><td>frequency-dependent added mass</td><td>roll</td><td>0.40824829</td><td>15.39059796</td><td>0.0102062073</td><td>1.200000e+09</td></tr><tr><td>frequency-dependent added mass</td><td>pitch</td><td>0.50269603</td><td>12.49897550</td><td>0.0209456677</td><td>9.497304e+09</td></tr></tbody></table><p class="caption">Table 5. Resonance and critical damping ratio at the solved natural frequency [B-D, G].</p>
+<p>Heave and roll do not change between the two runs because their added mass is the same constant in both. The pitch root moves from 0.50262469 rad/s with A(&infin;) = 2.5e9 to 0.50269603 rad/s with A(&omega;); the run with frequency-dependent added mass uses the added mass at the root.</p>
+<h3>5.5 LIS response transform</h3>
+<table><thead><tr><th>Velocity flag</th><th>Acceleration flag</th><th>Frame returned</th><th>Columns</th><th>Velocity</th><th>Acceleration</th></tr></thead><tbody><tr><td>on</td><td>on</td><td>yes</td><td>freq, heave, heave_vel, heave_acc</td><td>0.6, 0.5</td><td>0.3, 1</td></tr><tr><td>on</td><td>off</td><td>yes</td><td>freq, heave, heave_vel</td><td>0.6, 0.5</td><td>-</td></tr><tr><td>off</td><td>on</td><td>yes</td><td>freq, heave, heave_acc</td><td>-</td><td>0.3, 1</td></tr><tr><td>off</td><td>off</td><td>yes</td><td>freq, heave</td><td>-</td><td>-</td></tr></tbody></table><p class="caption">Table 6. LIS response transform after the F1 fix [E, I].</p>
+
+<h2 id="s6">6. Key Findings</h2>
+<ol>
+<li>F1 (fixed). <code>transform_by_data_key</code> returned the data frame only from inside its flag branch. With either flag off, <code>get_output_transformed_data</code> returned <code>None</code> and <code>AqwaLISFiles.router</code> passed it to the CSV writer. The existing tests called the function only with the flag on. The return now follows the branch; [I] covers the four combinations.</li>
+<li>F2 (open). The transform rounds velocity and acceleration to four decimal places. A rotational RAO of order 1e-5 rad/m becomes zero. The frequency column is not checked to be in rad/s; a period column would give wrong values without an error.</li>
+<li>F3 (open). <code>compute_heading_rms</code> ignores NaN headings through <code>nanmean</code>, while the damping path in [C] refuses non-finite RAOs. A caller using the first function directly gets a value from fewer headings without notice.</li>
+<li>F4 (open). <code>combine_damping</code> checks each component against the grid length but does not check the grid itself; an empty grid with empty components returns empty totals.</li>
+<li>The deck-6 reader, the viscous damping and the resonance solution reproduce the hand values and the basis examples (Tables 2, 3 and 5). The basis equations E1-E5 are derived in [B]; their agreement with the solver's own drag linearisation is not established, as [B] states.</li>
+<li>Existing tests in <code>tests/hydrodynamics/aqwa/</code> (before this change 241 passed and 10 command-line tests skipped without a solver) cover the PLT layout and round trip, DAT parsing, the QA gates, the fail-open audits and the damping basis examples. <code>run_raos</code> remains a manual-run placeholder and <code>AQWAValidator.validate_all</code> returns NOT_IMPLEMENTED [F].</li>
+</ol>
+
+<h2 id="s7">7. Limitations and Not Covered</h2>
+<p>Agreement of the LIS, PLT and DAT readers with output from a licensed AQWA run is not established; the readers are tested on synthetic files whose layout follows the cited manuals and, for PLT, an observed layout [F]. The damping calculation is single-body, single-mode and harmonic; it does not reproduce the solver's stochastic drag linearisation [B]. Heading quadrature is not a sea-state response. The global origin, heading sense, phase sign and rotational RAO convention across all readers remain the UNVERIFIED item U1 of [F]. The external-force server, the QA gate signatures and the DAT writer are not examined here.</p>
+
+<h2 id="s8">8. Recommendations</h2>
+<ul>
+<li>The LIS transform should keep full precision in the stored frame and round only for display, and should require the frequency column unit (F2).</li>
+<li><code>compute_heading_rms</code> should refuse non-finite amplitudes, as the damping path does (F3).</li>
+<li><code>combine_damping</code> should validate the frequency grid with the same rule as <code>frequency_grid</code> in [C] (F4).</li>
+<li>One listing from a licensed run, with its DAT and PLT, should be kept as a reader regression, so that parser agreement with the solver can be stated.</li>
+</ul>
+
+<h2 id="s9">9. References and Appendices</h2>
+<ol type="A" style="list-style:none;padding-left:0"><li>[A] <code>src/digitalmodel/hydrodynamics/aqwa/dat_frequency.py</code>: Deck-6 FDRn reader: HRTZ, FREQ and PERD cards to rad/s, DIRN in degrees, generated ranges, per-structure grids.</li><li>[B] <code>src/digitalmodel/hydrodynamics/aqwa/docs/damping-basis.md</code>: Damping basis revision 3: equations E1-E5, their worked values and the DAT unit conventions with Ansys help-page locators.</li><li>[C] <code>src/digitalmodel/hydrodynamics/aqwa/damping_physics.py</code>: RAO unit handling, heading quadrature, resonance root search and critical damping ratio (E4-E5).</li><li>[D] <code>src/digitalmodel/hydrodynamics/aqwa/aqwa_analysis_damping.py</code>: AqwaDamping: harmonic viscous damping (E1-E3), damping combination and critical damping ratios.</li><li>[E] <code>src/digitalmodel/hydrodynamics/aqwa/aqwa_lis_files.py</code>: LIS block extraction and the velocity/acceleration response transform.</li><li>[F] <code>src/digitalmodel/hydrodynamics/aqwa/docs/agent-pack.md</code>: Module knowledge pack: inputs, outputs, placeholders and the UNVERIFIED convention register U1.</li><li>[G] <code>scripts/reports/build_aqwa_module_report.py</code>: This builder: synthetic inputs and hand calculations.</li><li>[H] <code>tests/reporting/test_aqwa_module_report.py</code>: Rebuild test and independent value checks of every reported number.</li><li>[I] <code>tests/hydrodynamics/aqwa/test_lis_transform_flags.py</code>: Regression test for finding F1, all four flag combinations.</li></ol>
+<p>The Ansys AQWA Theory Manual 2024 R2 sections 6.1 and 6.4 and the AQWA Reference Manual 2025 R1 sections 10.3 and 10.4 are cited with their help-page locators in [B]; no text or value from them is reproduced here.</p>
+<p>Rebuild: <code>PYTHONPATH=src python scripts/reports/build_aqwa_module_report.py --scratch &lt;external-scratch&gt; --output-dir docs/reports/modules/aqwa</code>. The manifest records SHA-256 digests of the delivered files, the builder and sources A-F at build time.</p>
+<table><thead><tr><th>Revision</th><th>Date</th><th>Change and cause</th></tr></thead><tbody><tr><td>A</td><td>2026-12-23</td><td>First issue. The module inventory, code-review findings, five worked examples and their limits are presented for initial review (issue #3314). The LIS response transform now returns the data frame when a transform flag is off (finding F1); before the fix the CSV writer received None.</td></tr></tbody></table><p class="caption">Table 7. Revision history.</p>
+<details id="changes-panel"><summary>Engineering changes</summary><p>First issue. The module inventory, code-review findings, five worked examples and their limits are presented for initial review (issue #3314). The LIS response transform now returns the data frame when a transform flag is off (finding F1); before the fix the CSV writer received None.</p></details>
+
+<h2 id="s10">10. Acronyms</h2>
+<p>DAT: AQWA input deck. DIRN, FREQ, HRTZ, PERD: deck-6 direction, angular frequency, frequency and period cards. DOF: degree of freedom. FDRn: deck-6 block of structure n. LIS: AQWA listing file. PLT: AQWA binary plot file. RAO: response amplitude operator.</p>
+</main><script id="calculation" type="application/json">{"combination": {"B33": {"external": [0.0, 0.0, 0.0], "radiation": [79.5962836859, 47.9028428151, 53.4745911792], "total": [3769.02018672, 4175.11755559, 1870.04702224], "viscous": [20.4037163141, 52.0971571849, 46.5254088208]}, "B44": {"external": [13.6050069811, 8.54666505701, 4.90173481321], "radiation": [27.2100139621, 17.093330114, 9.80346962641], "total": [367511.755559, 585023.511118, 1020047.02224], "viscous": [59.1849790568, 74.360004829, 85.2947955604]}, "B55": {"external": [0.0, 0.0, 0.0], "radiation": [100.0, 100.0, 100.0], "total": [500000.0, 500000.0, 500000.0], "viscous": [0.0, 0.0, 0.0]}}, "deck6": [{"directions_deg": [-180.0, -90.0, 0.0], "omega_rad_s": [0.314159265359, 0.628318530718, 1.25663706144], "structure": 1}, {"directions_deg": [45.0], "omega_rad_s": [0.2, 0.4, 0.6, 0.8, 1.0, 1.57079632679], "structure": 2}], "inputs": {"added_mass_frequency": {"A33": [5000000.0, 5000000.0, 5000000.0, 5000000.0], "A44": [200000000.0, 200000000.0, 200000000.0, 200000000.0], "A55": [2800000000.0, 2600000000.0, 2400000000.0, 2200000000.0]}, "added_mass_infinite": {"A33": 5000000.0, "A44": 200000000.0, "A55": 2500000000.0}, "deck6": {"1": [["PERD", 1, 3, [20.0, 10.0, 5.0]], ["DIRN", 1, 3, [-180.0, -90.0, 0.0]]], "2": [["FREQ", 0, 5, [0.2, 1.0]], ["HRTZ", 6, 6, [0.25]], ["DIRN", 1, 1, [45.0]]]}, "drag_members": {"heave": [{"area": 10.0, "cd": 1.0}], "roll": [{"area": 10.0, "cd": 1.0, "lever_arm": 10.0}, {"area": 10.0, "cd": 1.0, "lever_arm": -10.0}]}, "external": {"B44": [50000.0, 50000.0, 50000.0]}, "fluid_density_kg_m3": 1025.0, "heave_rao_m_per_m": [[0.6, 0.8], [1.0, 1.0], [0.2, 0.2]], "inertia": {"I33": 10000000.0, "I44": 1000000000.0, "I55": 7000000000.0}, "lis_frame": {"freq": [0.5, 2.0], "heave": [1.2, 0.25]}, "omega_rad_s": [0.25, 0.5, 1.0], "radiation": {"B33": [3000.0, 2000.0, 1000.0], "B44": [100000.0, 100000.0, 100000.0], "B55": [500000.0, 500000.0, 500000.0]}, "resonance_grid_rad_s": [0.2, 0.4, 0.6, 0.8], "restoring": {"C33": 3750000.0, "C44": 200000000.0, "C55": 2400000000.0}, "roll_rao_deg_per_m": 5.72957795131, "total_damping": {"B33": [300000.0, 300000.0, 300000.0, 300000.0], "B44": [10000000.0, 10000000.0, 10000000.0, 10000000.0], "B55": [200000000.0, 200000000.0, 200000000.0, 200000000.0]}, "wave_amplitude": {"unit": "m", "value": 1.0}}, "lis_transform": [{"acceleration_flag": true, "columns": ["freq", "heave", "heave_vel", "heave_acc"], "heave_acc": [0.3, 1.0], "heave_vel": [0.6, 0.5], "returns_frame": true, "velocity_flag": true}, {"acceleration_flag": false, "columns": ["freq", "heave", "heave_vel"], "heave_acc": null, "heave_vel": [0.6, 0.5], "returns_frame": true, "velocity_flag": true}, {"acceleration_flag": true, "columns": ["freq", "heave", "heave_acc"], "heave_acc": [0.3, 1.0], "heave_vel": null, "returns_frame": true, "velocity_flag": false}, {"acceleration_flag": false, "columns": ["freq", "heave"], "heave_acc": null, "heave_vel": null, "returns_frame": true, "velocity_flag": false}], "resonance": {"frequency-dependent added mass": {"heave": {"effective_mass_at_resonance": 15000000.0, "natural_frequency_rad_s": 0.5, "natural_period_s": 12.5663706144, "zeta_at_natural_frequency": 0.02}, "pitch": {"effective_mass_at_resonance": 9497303974.39, "natural_frequency_rad_s": 0.502696025609, "natural_period_s": 12.4989754983, "zeta_at_natural_frequency": 0.0209456677337}, "roll": {"effective_mass_at_resonance": 1200000000.0, "natural_frequency_rad_s": 0.408248290464, "natural_period_s": 15.3905979619, "zeta_at_natural_frequency": 0.0102062072616}}, "infinite-frequency added mass": {"heave": {"effective_mass_at_resonance": 15000000.0, "natural_frequency_rad_s": 0.5, "natural_period_s": 12.5663706144, "zeta_at_natural_frequency": 0.02}, "pitch": {"effective_mass_at_resonance": 9500000000.0, "natural_frequency_rad_s": 0.50262468995, "natural_period_s": 12.5007494316, "zeta_at_natural_frequency": 0.0209426954146}, "roll": {"effective_mass_at_resonance": 1200000000.0, "natural_frequency_rad_s": 0.408248290464, "natural_period_s": 15.3905979619, "zeta_at_natural_frequency": 0.0102062072616}}}, "viscous": {"B33_N_s_per_m": [769.020186718, 2175.11755559, 870.047022236], "B44_N_m_s_per_rad": [217511.755559, 435023.511118, 870047.022236], "B55_N_m_s_per_rad": [0.0, 0.0, 0.0], "citation_code_id": "AQWA-HARMONIC-1", "heave_heading_rms_m_per_m": [0.707106781187, 1.0, 0.2], "omega_rad_s": [0.25, 0.5, 1.0]}}</script></body></html>

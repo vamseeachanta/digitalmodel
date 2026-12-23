@@ -1,0 +1,1 @@
+- `pipeline_pressure_dnv` now imports first in a fresh interpreter; `pipeline_pressure` resolves its DNV re-exports lazily (#5797).

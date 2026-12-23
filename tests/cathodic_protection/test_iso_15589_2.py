@@ -8,6 +8,10 @@ import math
 import pytest
 
 from digitalmodel.cathodic_protection.iso_15589_2 import (
+    ANODE_CAPACITY_ALZNI,
+    ANODE_UTILIZATION_BRACELET,
+    ANODE_UTILIZATION_FACTOR,
+    ANODE_UTILIZATION_SLED,
     anode_mass_requirement,
     anode_output_current,
     anode_resistance,
@@ -119,9 +123,24 @@ class TestAnodeOutputCurrent:
 
 class TestAnodeMassRequirement:
     def test_benchmark_case(self):
-        """I=1.0 A, T=25 yr: M = (1.0*25*8760)/(2000*0.90) = 121.67 kg."""
-        result = anode_mass_requirement(1.0, 25.0)
+        """I=1.0 A, T=25 yr, 2000 A-h/kg given: M = (1.0*25*8760)/(2000*0.90) = 121.67 kg."""
+        result = anode_mass_requirement(1.0, 25.0, E_capacity=2000.0)
         assert result == pytest.approx(121.67, abs=0.1)
+
+    def test_default_basis_is_iso_2004_table_4_and_7_4(self):
+        """#4276 U1: 2500 A-h/kg (Table 4), u = 0.90 sled (7.4).
+
+        M = 1.0 * 25 * 8760 / (2500 * 0.90) = 97.333 kg (was 121.67 kg with 2000 A-h/kg).
+        """
+        assert ANODE_CAPACITY_ALZNI == 2500.0
+        assert ANODE_UTILIZATION_FACTOR == ANODE_UTILIZATION_SLED == 0.90
+        assert anode_mass_requirement(1.0, 25.0) == pytest.approx(97.333, abs=1e-3)
+
+    def test_bracelet_utilisation(self):
+        """Bracelet u = 0.80 (7.4): M = 1.0 * 25 * 8760 / (2500 * 0.80) = 109.500 kg."""
+        assert ANODE_UTILIZATION_BRACELET == 0.80
+        result = anode_mass_requirement(1.0, 25.0, u_f=ANODE_UTILIZATION_BRACELET)
+        assert result == pytest.approx(109.500, abs=1e-3)
 
     def test_double_current_doubles_mass(self):
         """Doubling current demand doubles required mass."""
@@ -131,6 +150,46 @@ class TestAnodeMassRequirement:
 
 
 class TestCheckProtectionPotential:
+    def test_anaerobic_criterion(self):
+        """#4276 U1, Table 1: -0.850 V passes aerobic (-0.80) but fails anaerobic (-0.90)."""
+        assert check_protection_potential(-0.850)["pass"]
+        anaerobic = check_protection_potential(-0.850, anaerobic=True)
+        assert not anaerobic["pass"]
+        assert anaerobic["criterion_min"] == pytest.approx(-0.900)
+        assert check_protection_potential(-0.950, anaerobic=True)["pass"]
+
+    @pytest.mark.parametrize("electrode", ["SCE", "Ag/AgCl/seawater"])
+    @pytest.mark.parametrize(
+        ("measured", "anaerobic", "passes"),
+        [
+            (-0.895, True, False),   # 5 mV short of -0.900 (r4 review case)
+            (-0.900, True, True),    # anaerobic boundary
+            (-1.100, True, True),    # most negative boundary
+            (-1.101, True, False),
+            (-0.795, False, False),  # 5 mV short of -0.800
+            (-0.800, False, True),
+            (-1.100, False, True),
+        ],
+    )
+    def test_table_1_limits_hold_on_sce_and_its_seawater_equivalent(
+        self, electrode, measured, anaerobic, passes,
+    ):
+        """#4276 r4: Table 1 is on the SCE basis and treats Ag/AgCl/seawater as
+        equivalent, so neither gets the 0.250 - 0.241 = 0.009 V electrode shift."""
+        result = check_protection_potential(
+            measured, reference_electrode=electrode, anaerobic=anaerobic,
+        )
+        assert result["pass"] is passes
+        assert result["criterion_min"] == pytest.approx(-0.900 if anaerobic else -0.800)
+        assert result["criterion_max"] == pytest.approx(-1.100)
+
+    def test_other_electrodes_are_converted_from_the_table_basis(self):
+        """CSE is +0.316 V vs SHE, seawater Ag/AgCl +0.250: -0.900 - 0.066 = -0.966 V."""
+        result = check_protection_potential(-0.95, reference_electrode="CSE", anaerobic=True)
+        assert result["criterion_min"] == pytest.approx(-0.966)
+        assert result["criterion_max"] == pytest.approx(-1.166)
+        assert result["pass"] is False
+
     def test_adequately_protected(self):
         """-0.900 V is between -0.800 and -1.100 -> pass."""
         result = check_protection_potential(-0.900)
