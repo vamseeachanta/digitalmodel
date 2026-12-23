@@ -4,9 +4,15 @@ Hand values: x = 2 sin(2 pi k0 n / N) with N = 1024 and k0 = 40 gives
 |X[k0]| = A N / 2 = 1024. The one-sided density 2 |X|^2 / (N fs) is
 2 * 1024^2 / (1024 * 100) = 20.48 m^2/Hz at fs = 100 Hz, and
 sum(psd) * df = 20.48 * 100 / 1024 = 2.0 m^2 = A^2 / 2 (the mean square).
-Sources: Parseval's theorem for the DFT (Oppenheim & Schafer, Discrete-Time
-Signal Processing, 3rd ed., Eq. 8.159); scipy.signal.periodogram with
-scaling='density', which this class uses for its periodogram method.
+For even N the Nyquist bin k = N/2 is unpaired, so like DC it is not
+doubled: |X[N/2]|^2 / (N fs). x = [1, -1, 1, -1] at fs = 4 has X = [0, 0, 4, 0]
+and density 4^2 / (4 * 4) = 1 per Hz at +2 Hz; times df = 1 Hz it is 1, the
+whole mean square. The area is that of the processed (detrended) real signal.
+Sources: Parseval's (Rayleigh energy) theorem for the DFT, J. O. Smith,
+Mathematics of the DFT, https://www.dsprelated.com/freebooks/mdft/
+Rayleigh_Energy_Theorem_Parseval_s.html; scipy.signal.periodogram with
+scaling='density', which this class uses for its periodogram method and
+which keeps both the DC and Nyquist endpoints once.
 """
 
 import numpy as np
@@ -42,12 +48,47 @@ def test_compute_psd_fft_matches_periodogram_density():
     fft_psd = analyzer.compute_psd(signal, method="fft", detrend="none")
     per_psd = analyzer.compute_psd(signal, method="periodogram", window="boxcar")
     assert fft_psd["psd"].iloc[K0] == pytest.approx(20.48, rel=1e-12)
-    # Same bins up to (not including) the even-length Nyquist bin.
+    # Full arrays, Nyquist row included: 0, 100/1024, ..., 50 Hz (513 rows).
+    # The periodogram detrends by the mean; the zero-mean sine makes that
+    # equal to detrend="none" here.
+    assert len(fft_psd) == len(per_psd) == N // 2 + 1
     np.testing.assert_allclose(
-        fft_psd["psd"].to_numpy(),
-        per_psd["psd"].to_numpy()[: N // 2],
-        rtol=0,
-        atol=1e-9,
+        fft_psd["frequency"].to_numpy(), per_psd["frequency"].to_numpy(),
+        rtol=0, atol=1e-12,
+    )
+    np.testing.assert_allclose(
+        fft_psd["psd"].to_numpy(), per_psd["psd"].to_numpy(), rtol=0, atol=1e-9
+    )
+
+
+def test_alternating_signal_keeps_nyquist_power_once():
+    """x = [1, -1, 1, -1], fs = 4: X = [0, 0, 4, 0], PSD [0, 0, 1] at 0, 1, 2 Hz."""
+    x = [1.0, -1.0, 1.0, -1.0]
+    analyzer = SpectralAnalyzer(sampling_rate=4)
+    fft_psd = analyzer.compute_psd(x, method="fft", detrend="none")
+    per_psd = analyzer.compute_psd(x, method="periodogram", window="boxcar")
+    assert fft_psd["frequency"].tolist() == [0.0, 1.0, 2.0]
+    assert fft_psd["psd"].to_numpy() == pytest.approx([0, 0, 1], rel=0, abs=1e-12)
+    assert per_psd["psd"].to_numpy() == pytest.approx([0, 0, 1], rel=0, abs=1e-12)
+    assert fft_psd["psd"].sum() * 4 / len(x) == pytest.approx(1.0, rel=1e-12)
+    # The legacy alias "power" carries the same values.
+    assert fft_psd["power"].tolist() == fft_psd["psd"].tolist()
+
+
+@pytest.mark.parametrize("n", [15, 16])
+def test_parseval_odd_and_even_length_white_noise(n):
+    """Any real x: sum(psd) * fs / N equals mean(x**2) for odd and even N."""
+    x = np.random.default_rng(6000).standard_normal(n)
+    fs = 10.0
+    spectrum = SpectralAnalyzer(sampling_rate=fs).compute_spectrum(
+        x, detrend="none"
+    )
+    assert len(spectrum) == n // 2 + 1
+    assert spectrum["frequency"].iloc[-1] == pytest.approx(
+        fs * (n // 2) / n, rel=1e-15
+    )
+    assert spectrum["power"].sum() * fs / n == pytest.approx(
+        np.mean(x**2), rel=1e-12
     )
 
 
@@ -82,4 +123,12 @@ def test_nan_sample_propagates_not_silently_finite():
     spectrum = SpectralAnalyzer(sampling_rate=100.0).compute_spectrum(
         signal, detrend="none"
     )
+    assert np.isnan(spectrum["power"]).all()
+
+
+def test_fully_nan_signal_gives_all_nan_power():
+    spectrum = SpectralAnalyzer(sampling_rate=4.0).compute_spectrum(
+        np.full(8, np.nan), detrend="none"
+    )
+    assert len(spectrum) == 5
     assert np.isnan(spectrum["power"]).all()

@@ -1,1 +1,1 @@
-- `SpectralAnalyzer` FFT `power` and `compute_psd(method='fft')` now return the one-sided PSD 2|X|²/(N fs) with the DC bin not doubled, so the integral equals the mean square at any sampling rate (#6000).
+- `SpectralAnalyzer` FFT `power` and `compute_psd(method='fft')` now return the one-sided PSD 2|X|²/(N fs) with the DC bin and the even-length Nyquist bin each kept once and not doubled. The Nyquist bin is now a row at +fs/2 (N/2 + 1 rows, as `scipy.signal.periodogram`), so the integral equals the mean square of the processed real signal at any sampling rate (#6000).
