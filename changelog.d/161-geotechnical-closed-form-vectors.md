@@ -1,1 +1,1 @@
-- Geotechnical closed-form test vectors (CPT correction, normalisation, undrained strength, gravity-anchor sliding) run against the engines (#161, slice in progress).
+- Ten closed-form geotechnical test vectors (CPTU area correction and Robertson normalisation, cone-factor undrained strength, gravity-anchor sliding and bearing terms) now run against the `cpt` and `gravity_anchor_sliding` engines (#161, one slice).
