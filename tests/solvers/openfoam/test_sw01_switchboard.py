@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-CASE = Path(__file__).resolve().parents[2] / "docs/domains/cfd/runs/sw-01-switchboard-compartment"
+CASE = Path(__file__).resolve().parents[3] / "docs/domains/cfd/runs/sw-01-switchboard-compartment"
 SIGMA = 5.670374419e-8
 
 
