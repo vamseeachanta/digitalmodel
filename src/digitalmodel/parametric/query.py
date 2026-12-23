@@ -9,6 +9,7 @@ interpolation and the out-of-range rail live in Atlas.predict and are shared.
 from __future__ import annotations
 
 import math
+import sys
 from pathlib import Path
 from typing import Any, Callable
 
@@ -313,31 +314,48 @@ def _handle_fatigue_bins(atlas: Atlas, point: dict[str, Any]) -> dict[str, Any]:
             return _escalation(atlas, prediction.reason)
         total_damage += prediction.value
 
-    life = math.inf if total_damage <= 0 else design_life / total_damage
     # local error of the worst bin (#828)
     e = max(atlas.local_error(query) for query in queries)
-    return _life_result(atlas, life, design_life * dff, e,
+    return _life_result(atlas, total_damage, design_life, dff, e,
                         {"total_damage": total_damage})
 
 
-def _life_result(atlas: Atlas, life: float, required: float, e: float,
+def _life_result(atlas: Atlas, damage: float, design_life: float, dff: float, e: float,
                  extra: dict[str, Any]) -> dict[str, Any]:
-    """Fatigue-life verdict shared by the bin and annual-damage handlers."""
+    """Fatigue-life verdict shared by the bin and annual-damage handlers.
+
+    ``damage`` is the Miner sum over the design life. The verdict uses the
+    dimensionless margin 1 / (DFF x damage), in which the design life cancels
+    (review round 5, item 1): dividing two rounded lifetimes gave a pass at
+    5e-324 yr and a fail at 1e308 yr for one cycle history. A life, required
+    life or margin that is not a normal finite float cannot be stated reliably,
+    so the query escalates without a status.
+    """
+    life = math.inf if damage <= 0 else design_life / damage
+    required = design_life * dff
+    margin = math.inf if damage <= 0 else 1.0 / (dff * damage)
+    for name, number in (("fatigue life", life), ("required life", required),
+                         ("DFF margin", margin)):
+        if number is not math.inf and not (sys.float_info.min <= number < math.inf):
+            return _escalation(
+                atlas, f"{name} {number!r} is outside the normal float range for "
+                       f"design life {design_life!r} yr and DFF {dff!r}")
     e = _verdict_error(atlas, e)
     if (bad := _error_escalation(atlas, e)) is not None:
         return bad
-    # damage truth in D / (1 +/- e), so life truth in life * (1 -/+ e) (r4)
+    # damage truth in D / (1 +/- e), so life and margin truth in x (1 -/+ e) (r4)
     band = [math.inf, math.inf] if math.isinf(life) else [life * (1 - e), life * (1 + e)]
-    verdict = _decided(band, lambda years: within_limit(1.0, years / required))
+    margins = [math.inf, math.inf] if math.isinf(margin) else [margin * (1 - e), margin * (1 + e)]
+    verdict = _decided(margins, lambda m: within_limit(1.0, m))
     if verdict is None:
         return _escalation(
             atlas, f"fatigue life {life:.4g} yr band [{band[0]:.4g}, {band[1]:.4g}] "
-                   f"straddles required life {required:.4g} yr")
+                   f"straddles required life {required:.4g} yr (DFF margin {margin:.4g})")
     return {
         "response": "fatigue_life_years",
         "value": life,
         **extra,
-        "dff_margin": math.inf if math.isinf(life) else life / required,
+        "dff_margin": margin,
         "screening_status": "pass" if verdict else "fail",
         "confidence": {"band": band, "basis": f"verdict error = {e:.4f}"},
         "in_range": True,
@@ -491,10 +509,8 @@ def _handle_annual_damage(atlas: Atlas, point: dict[str, Any]) -> dict[str, Any]
     if not prediction.in_range:
         return _escalation(atlas, prediction.reason)
     annual = prediction.value
-    required = design_life * dff
-    life = math.inf if annual <= 0 else 1.0 / annual
-    return _life_result(atlas, life, required, atlas.local_error(point),
-                        {"annual_damage": annual})
+    return _life_result(atlas, annual * design_life, design_life, dff,
+                        atlas.local_error(point), {"annual_damage": annual})
 
 
 _HANDLERS: dict[str, Callable[[Atlas, dict[str, Any]], dict[str, Any]]] = {

@@ -102,8 +102,10 @@ def test_fatigue_bins_value_matches_hand_result(rope_atlas):
     bin 2: 2.5e5 x (1800/18000)^13.46 / 0.259 = 3.3468808e-8
     D = 3.34759363e-8; life = 25 / D = 7.46805e8 yr; margin = 1 / (60 D) = 4.97870e5.
 
-    The atlas holdout error is about 1e-14, so the values are pinned to 1e-9 with
-    abs=0, and each bin is checked on its own: a lost bin is caught.
+    The atlas holdout error is about 1e-14. With abs=0 the relative tolerances are
+    1e-7 per bin (the hand figures carry 8 digits), 1e-8 for the total, life and
+    margin, and 1e-9 for additivity; each bin is checked on its own, so a lost bin
+    is caught.
     """
     from digitalmodel.parametric.query import _HANDLERS
 
@@ -428,6 +430,53 @@ def test_annual_damage_rejects_invalid_dff_before_lookup(bad):
                                    {"design_life_years": 20.0, "dff": bad})
     assert result["in_range"] is False
     assert result["value"] is None
+    assert "screening_status" not in result
+
+
+# -- review round 5, item 1: a verdict must not rest on rounded lifetimes --
+
+
+# Same 27 MPa chain point, D = 0.32805. At DFF 3.45 the margin is
+# 1 / (3.45 x 0.32805) = 0.883570, a fail at any design life; 5e-324 yr made the
+# life (1.5e-323) and the required life (1.5e-323) round to the same subnormal and
+# read as a pass. At DFF 2 the margin is 1 / (2 x 0.32805) = 1.524158, a pass at any
+# design life; 1e308 yr overflowed both lives to inf and read as a fail. The life and
+# required life cannot be stated there, so the query escalates without a status.
+@pytest.mark.parametrize("life, dff", [(5e-324, 3.45), (1e308, 2.0), (1e-310, 2.0)],
+                         ids=["subnormal", "overflow", "subnormal-pass"])
+def test_unrepresentable_life_escalates(chain_atlas, life, dff):
+    from digitalmodel.parametric.query import _HANDLERS
+
+    result = _HANDLERS["mooring_fatigue"](
+        chain_atlas, dict(_CHAIN_27, design_life_years=life, dff=dff))
+    assert result["in_range"] is False
+    assert result["action"] == "escalate"
+    assert result["value"] is None
+    assert "screening_status" not in result
+
+
+@pytest.mark.parametrize("life, dff, margin, status",
+                         [(25.0, 3.45, 0.883570, "fail"), (1.0e-6, 3.45, 0.883570, "fail"),
+                          (25.0, 2.0, 1.524158, "pass"), (1.0e300, 2.0, 1.524158, "pass")])
+def test_margin_does_not_depend_on_design_life(chain_atlas, life, dff, margin, status):
+    """1 / (DFF x D): the design life cancels from the margin for a fixed cycle history."""
+    from digitalmodel.parametric.query import _HANDLERS
+
+    result = _HANDLERS["mooring_fatigue"](
+        chain_atlas, dict(_CHAIN_27, design_life_years=life, dff=dff))
+    assert result["dff_margin"] == pytest.approx(margin, rel=1e-6, abs=0.0)
+    assert result["screening_status"] == status
+
+
+def test_annual_damage_margin_overflow_escalates(monkeypatch):
+    """Spectral handler: 1e308 yr x DFF 2 overflows the required life; escalate, no status."""
+    from digitalmodel.parametric import query
+
+    atlas = SimpleNamespace(atlas_id="stub", provenance={}, validation={"threshold": 0.1},
+                            predict=lambda p: SimpleNamespace(in_range=True, value=1.0e-3),
+                            local_error=lambda p: 0.01)
+    result = query._handle_annual_damage(atlas, {"design_life_years": 1e308, "dff": 2.0})
+    assert result["in_range"] is False
     assert "screening_status" not in result
 
 
