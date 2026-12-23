@@ -563,6 +563,15 @@ docs/reports/*
 !/docs/reports/modules/fowt_quasi_static/manifest.json
 !/docs/reports/modules/fowt_quasi_static/index.html
 
+# Retain the AQWA module report and its rebuild sources (#3314).
+!/docs/reports/modules/aqwa/
+/docs/reports/modules/aqwa/*
+!/docs/reports/modules/aqwa/index.html
+!/docs/reports/modules/aqwa/changes.json
+!/docs/reports/modules/aqwa/results.json
+!/docs/reports/modules/aqwa/manifest.json
+!/docs/reports/modules/aqwa/README.md
+
 # END shared module-report retention rules
 !docs/domains/cathodic_protection/reports/
 !docs/domains/cathodic_protection/reports/**
@@ -897,6 +906,7 @@ docs/reports/abstracted-hulls/*
 !/scripts/reports/build_parachute_module_report.py
 !/scripts/reports/build_well_tubulars_module_report.py
 !/scripts/reports/build_bemrosetta_module_report.py
+!/scripts/reports/build_aqwa_module_report.py
 !/scripts/reports/build_passing_ship_module_report.py
 !/scripts/reports/build_river_currents_module_report.py
 !/scripts/reports/build_pipelay_module_report.py

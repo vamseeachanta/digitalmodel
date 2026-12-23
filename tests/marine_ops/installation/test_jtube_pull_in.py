@@ -6,6 +6,7 @@ import importlib.util
 import math
 from pathlib import Path
 
+import numpy as np
 import pytest
 from scipy.integrate import solve_ivp
 
@@ -156,6 +157,9 @@ def _call(path=HAND_PATH, line=None, **overrides):
         {"friction": 0.2},
         {"friction": Declared(0.2, "")},
         {"friction": Declared(math.nan, "x")},
+        {"friction": Declared(np.float32("nan"), "x")},
+        {"friction": Declared(None, "missing value")},
+        {"friction": Declared(np.bool_(True), "x")},
         {"friction": Declared(-0.1, "x")},
         {"back_tension_kn": Declared(math.inf, "x")},
         {"back_tension_kn": Declared(-1.0, "x")},
@@ -177,6 +181,23 @@ def _call(path=HAND_PATH, line=None, **overrides):
 def test_refuses_missing_non_finite_and_impossible_inputs(overrides):
     with pytest.raises(ValueError):
         _call(**overrides)
+
+
+def test_numpy_scalar_inputs_match_plain_floats():
+    """NumPy int32 / float32 values (as read from arrays) are accepted.
+
+    Horizontal 10 m straight, w = 1 kN/m, mu = 0.5, T_back = 5 kN:
+    T_top = 5 + 0.5 * 1 * 10 = 10 kN by hand.
+    """
+    result = jtube_pull_in(
+        [Straight(np.int32(10), np.int32(0))],
+        [LineSection("product", np.int32(10), np.int32(1), PRODUCT)],
+        friction=Declared(np.float32(0.5), "test input"),
+        back_tension_kn=Declared(np.int32(5), "test input"),
+        radial_clearance_m=Declared(np.float32(0.125), "test input"),
+    )
+    assert result["top_tension_kn"] == pytest.approx(10.0)
+    assert result["components_kn"]["straight_friction"] == pytest.approx(5.0)
 
 
 def test_line_sections_split_path_and_only_product_arcs_are_checked():

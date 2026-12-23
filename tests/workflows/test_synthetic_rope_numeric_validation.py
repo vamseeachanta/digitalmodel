@@ -365,3 +365,10 @@ def test_unnamed_synthetic_fibre_runs_on_its_own_models(cfg):
     summary = router(cfg)[MODULE]["lines"][0]
     assert summary["material"] == "SYNTHETIC"
     assert summary["total_damage"] == pytest.approx(1 / 25, rel=1e-12, abs=0.0)
+
+
+def test_misspelled_block_key_is_refused(cfg):
+    """A misspelled creep factor used to be accepted silently (#5415)."""
+    cfg[MODULE]["creep_safety_factr"] = 10.0
+    with pytest.raises(ValueError, match=r"unknown key\(s\) \['creep_safety_factr'\]"):
+        router(cfg)

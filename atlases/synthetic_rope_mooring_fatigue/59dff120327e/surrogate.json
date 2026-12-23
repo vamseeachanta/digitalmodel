@@ -1,6 +1,6 @@
 {
   "basename": "synthetic_rope_mooring_fatigue",
-  "atlas_id": "dd14f67efe5e",
+  "atlas_id": "59dff120327e",
   "physics": "log_log",
   "response": "damage",
   "axes": [

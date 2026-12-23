@@ -67,7 +67,7 @@ def worked_example() -> dict:
     dnv = pressure.dnv_collapse_pressure(d, t, steel, f_0=0.005, E=e, nu=nu)
     api = pressure.api_collapse_pressure(d, t, steel.SMYS, E=e, nu=nu)
     result["collapse_MPa"] = {
-        "DNV-ST-F101 model": dnv,
+        "DNV-OS-F101 (2013) model": dnv,
         "API RP 1111": api,
         "DNV_minus_API": dnv - api,
     }

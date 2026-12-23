@@ -20,6 +20,7 @@ checks.
 """
 
 from dataclasses import dataclass
+from fractions import Fraction
 
 from ._basis import nonnegative, positive
 
@@ -85,7 +86,9 @@ def check_suction(
     """NPSHa against NPSHr x required_ratio; each head term reported apart.
 
     required_ratio >= 1 and its basis are required. Acceptable only when
-    NPSHa >= required_ratio x NPSHr. A negative NPSHa is reported, not hidden.
+    NPSHa >= required_ratio x NPSHr, compared exactly on the float values (no
+    rounding of the ratio or the product can pass a head below the limit).
+    margin_ratio is for reporting only. A negative NPSHa is reported, not hidden.
     """
     positive(npshr_m=npshr_m, required_ratio=required_ratio)
     if required_ratio < 1:
@@ -115,7 +118,7 @@ def check_suction(
         margin_ratio=ratio,
         required_ratio=required_ratio,
         required_ratio_basis=required_ratio_basis,
-        acceptable=ratio >= required_ratio,
+        acceptable=Fraction(npsha) >= Fraction(required_ratio) * Fraction(npshr_m),
         notes=tuple(notes),
     )
 
