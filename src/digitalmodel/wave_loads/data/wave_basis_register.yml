@@ -56,7 +56,7 @@ values:
     document: dnv-rp-c205
     clause: "Sec. 3.5.11.5, p. 36 gives Hmax for a stationary sea state as a function of the band width parameter and the number of waves; it states no single ratio. 1.86 is derived: the narrow-band (Rayleigh) limit sqrt(ln N / 2) with N = 1000. Sec. 3.7.3.5, p. 40 gives 1.9 Hs for the 100-year 3-hour case, a different quantity"
     clause_status: to verify
-    source: "23 Dec 2026 multi-source check, confirmed: 1.86 is the narrow-band (rho = -1) value of C205 3.5.11.5 (DNV 2010; Longuet-Higgins 1952; Tayfun and Fedele 2007); C205's typical band width gives about 1.73; docs/standards/code-provision-source-check-pipelines-risers-hydro-mooring.yaml (wave.dnv.hmax_over_hs)"
+    assumed: "not confirmed in the 23 Dec 2026 multi-source check: derivation verified, sqrt(ln 1000 / 2) = 1.858461, the narrow-band (rho = -1) value of C205 3.5.11.5; C205's typical band width gives about 1.73; only DNV identifies the clause (Longuet-Higgins 1952 and Tayfun and Fedele 2007 give the statistics only); docs/standards/code-provision-source-check-pipelines-risers-hydro-mooring.yaml (wave.dnv.hmax_over_hs)"
     meaning: "ratio of the design (maximum) wave height to Hs; the reference case uses 18.6 / 10"
   dnv.design_wave.thmax_over_tp:
     value: 0.9
@@ -151,7 +151,7 @@ values:
     document: dnv-rp-c205
     clause: "Sec. 3.3.4, p. 29 Wave kinematics factor: given as a function of the directional spreading (cos^n spreading of 3.5.8.4); no single value is stated. 1.0 is the unidirectional (long-crested) limit of that definition"
     clause_status: to verify
-    source: "23 Dec 2026 multi-source check, confirmed: 1.0 is the unidirectional value of the C205 3.3.4 definition (DNV 2010; Venugopal et al. 2005); docs/standards/code-provision-source-check-pipelines-risers-hydro-mooring.yaml (wave.dnv.kinematics_factor)"
+    assumed: "not confirmed in the 23 Dec 2026 multi-source check: derivation verified, 1.0 is the unidirectional limit of the C205 3.3.4 definition sqrt((n+1)/(n+2)); only DNV identifies the clause (Venugopal et al. 2005 give the definition only); docs/standards/code-provision-source-check-pipelines-risers-hydro-mooring.yaml (wave.dnv.kinematics_factor)"
     meaning: "factor on regular-wave kinematics for a long-crested design wave"
   # --------------------------------------------------------- coefficients
   dnv.cd.steady_smooth:
@@ -263,7 +263,7 @@ values:
     document: api-rp-2a-wsd
     clause: "Sec. 2.3.1b(4) current blockage factors for jacket structures (table to verify); an isolated member takes 1.0"
     clause_status: to verify
-    assumed: "not confirmed in the 23 Dec 2026 multi-source check: 3- and 4-leg factors agree with BOEMRE TA&R 677 (one source); no source for 1.0; docs/standards/code-provision-source-check-pipelines-risers-hydro-mooring.yaml (wave.api2a.current_blockage)"
+    assumed: "not confirmed in the 23 Dec 2026 multi-source check: 4-leg factors agree with BOEMRE TA&R 677 and BSEE TAP 258 Sec. 5.2 (20th edition, 2.3.1b4); 3-leg factor from BOEMRE TA&R 677 only; no source for 1.0; docs/standards/code-provision-source-check-pipelines-risers-hydro-mooring.yaml (wave.api2a.current_blockage)"
     meaning: "current blockage factor on the in-line current"
   api2a.current.combination:
     value: "Morison drag on the vector sum of wave particle velocity (times kinematics factor) and the stretched, blocked current"

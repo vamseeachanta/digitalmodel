@@ -3,6 +3,7 @@
 """Contracts for the part 2 multi-source check record (PR #6071)."""
 
 from collections import Counter
+import math
 from pathlib import Path
 import re
 
@@ -14,7 +15,9 @@ REGISTERS = [
     ROOT / "src/digitalmodel/current_loads/data/current_basis_register.yml",
     ROOT / "src/digitalmodel/wave_loads/data/wave_basis_register.yml",
 ]
-CHANGELOG = ROOT / "changelog.d/citeverify2-multi-source-check.md"
+FRAGMENT = ROOT / "changelog.d/citeverify2-multi-source-check.md"
+CHANGELOG = ROOT / "CHANGELOG.md"
+VERDICTS = {"confirmed", "issue", "assumed"}
 TAP_258 = "https://www.bsee.gov/sites/bsee.gov/files/tap-technical-assessment-program/258aa.pdf"
 
 
@@ -33,7 +36,13 @@ def test_counts_match_verdicts():
     counts = data["meta"]["counts"]
     assert len({row["id"] for row in rows}) == len(rows) == counts["provisions"]
     assert dict(tally) == {k: counts[k] for k in ("confirmed", "issue", "assumed")}
-    assert counts == {"provisions": 52, "confirmed": 6, "issue": 4, "assumed": 42}
+    assert counts == {"provisions": 52, "confirmed": 4, "issue": 4, "assumed": 44}
+
+
+def test_every_row_has_a_known_verdict():
+    # A row with no verdict, a null one or a misspelt one must not drop out of the tally.
+    for row in _data()["provisions"]:
+        assert row.get("verdict") in VERDICTS, row.get("id")
 
 
 def test_verdict_fields():
@@ -46,7 +55,8 @@ def test_verdict_fields():
 
 def test_eds_limit_rests_on_one_source():
     # Brekke's 90 s is the yellow-to-red preparation interval, not an EDS limit:
-    # red = t - EDS, yellow = red - 90 s, so yellow - red = 90 s for any EDS time.
+    # red = t - EDS, yellow = red - 90 s, so red - yellow = 90 s for any EDS time
+    # (yellow - red = 150 - 240 = -90 s).
     t_pod, eds, prep = 300.0, 60.0, 90.0
     red, yellow = t_pod - eds, t_pod - eds - prep
     assert (red, yellow, red - yellow) == (240.0, 150.0, 90.0)
@@ -76,6 +86,32 @@ def test_roughness_assignment_cites_tap_258_not_csi():
         assert "CSI SAP2000" not in row["finding"] or "both" in row["finding"], rid
 
 
+def test_wave_rows_with_one_clause_source_are_assumed():
+    # Second reader, round 2: only DNV identifies the C205 clause for these two rows.
+    rows = _rows()
+    hmax = rows["wave.dnv.hmax_over_hs"]
+    kin = rows["wave.dnv.kinematics_factor"]
+    for row in (hmax, kin):
+        assert row["verdict"] == "assumed", row["id"]
+        assert row["tried"].strip(), row["id"]
+        assert "Derivation verified" in row["finding"], row["id"]
+    assert "1.858461" in hmax["finding"]
+    assert round(math.sqrt(math.log(1000) / 2), 6) == 1.858461
+    assert round(math.sqrt(math.log(1000) / 2), 2) == 1.86
+    fs = [math.sqrt((n + 1) / (n + 2)) for n in (2, 10, 100)]
+    assert [round(f, 3) for f in fs] == [0.866, 0.957, 0.995]
+    assert all(a < b < 1.0 for a, b in zip(fs, fs[1:]))
+    for n in ("0.866", "0.957", "0.995"):
+        assert n in kin["finding"]
+
+
+def test_four_leg_blockage_has_tap_258():
+    row = _rows()["wave.api2a.current_blockage"]
+    assert row["verdict"] == "assumed"
+    assert TAP_258 in [s.get("url") for s in row["sources"]]
+    assert "2.3.1b4" in row["finding"] and "3-leg 0.90 has one" in row["finding"]
+
+
 def test_register_pointers_resolve_with_matching_verdicts():
     rows = _rows()
     kind = {"source": "confirmed", "assumed": "assumed", "issue": "issue"}
@@ -91,6 +127,21 @@ def test_register_pointers_resolve_with_matching_verdicts():
     assert seen == 40
 
 
+def _changelog_text(fragment=FRAGMENT, changelog=CHANGELOG):
+    # After a release scripts/changelog_fragments.py folds the fragment into
+    # CHANGELOG.md and deletes it; read the folded entry then.
+    if fragment.exists():
+        return fragment.read_text(encoding="utf-8")
+    return changelog.read_text(encoding="utf-8")
+
+
 def test_changelog_states_the_same_tally():
-    text = CHANGELOG.read_text(encoding="utf-8")
-    assert "52 provisions, 6 confirmed, 4 " in text and "42 still assumed" in text
+    text = _changelog_text()
+    assert "52 provisions, 4 confirmed, 4 " in text and "44 still assumed" in text
+
+
+def test_changelog_read_survives_a_folded_fragment(tmp_path):
+    folded = tmp_path / "CHANGELOG.md"
+    folded.write_text("- 52 provisions, 4 confirmed, 4 contradicted\n", encoding="utf-8")
+    text = _changelog_text(tmp_path / "gone.md", folded)
+    assert "4 confirmed" in text

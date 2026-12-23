@@ -38,7 +38,7 @@ meta:
   observed_on: "2026-12-23"
   scope: pipelines, risers, VIV, wind, hydrodynamics, mooring, marine operations
   part: 2 of 2
-  counts: {provisions: 52, confirmed: 6, issue: 4, assumed: 42}
+  counts: {provisions: 52, confirmed: 4, issue: 4, assumed: 44}
   not_covered: >-
     The four records of docs/standards/hydrodynamics-edition-verification.yaml
     other than DNV-OS-E301 and DNV-OS-C301 (IMO MODU Code, ABS air gap
@@ -231,12 +231,13 @@ provisions:
     file: src/digitalmodel/wave_loads/data/wave_basis_register.yml
     key: dnv.design_wave.hmax_over_hs
     provision: "Hmax/Hs = 1.86, the narrow-band (Rayleigh) limit sqrt(ln N / 2), N = 1000; DNV-RP-C205 3.5.11.5"
-    verdict: confirmed
-    finding: "C205 3.5.11.5 p. 36 gives Hmax = (Hs/2) sqrt((1 - rho) ln N) with Naess's band-width parameter rho (3.5.9.2-3.5.9.3, p. 35); rho = -1 gives 1.86 at N = 1000, as the register states. C205's typical rho of -0.75 to -0.6 (JONSWAP gamma 3.3: -0.73) gives about 1.73, so 1.86 is the narrow-band upper value. 3.7.3.5 p. 40 gives 1.9 Hs for 3-hour sea states. Same in 2014 (pp. 54, 61)."
+    verdict: assumed
+    finding: "Derivation verified, clause from DNV only. sqrt(ln 1000 / 2) = 1.858461, which rounds to 1.86. C205 3.5.11.5 p. 36 gives Hmax = (Hs/2) sqrt((1 - rho) ln N) with Naess's band-width parameter rho (3.5.9.2-3.5.9.3, p. 35); rho = -1 gives 1.86 at N = 1000, as the register states. C205's typical rho of -0.75 to -0.6 (JONSWAP gamma 3.3: -0.73) gives about 1.73, so 1.86 is the narrow-band upper value. 3.7.3.5 p. 40 gives 1.9 Hs for 3-hour sea states. Same in 2014 (pp. 54, 61). Longuet-Higgins (1952) and Tayfun and Fedele (2007) support the narrow-band statistics only; both predate the October 2010 edition and neither identifies C205 3.5.11.5, so only one source identifies the stated clause and edition (second-reader round 2)."
     sources:
       - *dnv_c205_2010
-      - {title: "Longuet-Higgins, On the statistical distribution of the heights of sea waves, J. Marine Research 11(3)", publisher: "Yale University (EliScholar)", year: 1952, url: "https://elischolar.library.yale.edu/journal_of_marine_research/774", locator: "abstract: largest wave from Hrms under a narrow-band assumption", kind: peer-reviewed, seen: opened}
-      - {title: "Tayfun and Fedele, Ocean Engineering 34 (2007) 1631-1649", publisher: Elsevier, year: 2007, url: "https://doi.org/10.1016/j.oceaneng.2006.11.006", locator: "cites Naess (1985) band-width model", kind: peer-reviewed, seen: opened}
+      - {title: "Longuet-Higgins, On the statistical distribution of the heights of sea waves, J. Marine Research 11(3)", publisher: "Yale University (EliScholar)", year: 1952, url: "https://elischolar.library.yale.edu/journal_of_marine_research/774", locator: "abstract: largest wave from Hrms under a narrow-band assumption (background only)", kind: peer-reviewed, seen: opened}
+      - {title: "Tayfun and Fedele, Ocean Engineering 34 (2007) 1631-1649", publisher: Elsevier, year: 2007, url: "https://doi.org/10.1016/j.oceaneng.2006.11.006", locator: "cites Naess (1985) band-width model (background only)", kind: peer-reviewed, seen: opened}
+    tried: "no public source other than DNV names C205 3.5.11.5 (2010) for the Hmax expression; the two papers give the statistics, not the clause"
   - id: wave.dnv.thmax_over_tp
     file: src/digitalmodel/wave_loads/data/wave_basis_register.yml
     key: dnv.design_wave.thmax_over_tp
@@ -310,12 +311,13 @@ provisions:
     file: src/digitalmodel/wave_loads/data/wave_basis_register.yml
     key: dnv.kinematics_factor
     provision: "1.0, the long-crested limit of the C205 3.3.4 wave kinematics factor"
-    verdict: confirmed
-    finding: "C205 3.3.4 p. 29 (2014: p. 43) defines the factor as the ratio of the r.m.s. in-line velocity to the unidirectional value, with Fs = sqrt((n+1)/(n+2)) for cos^n spreading; a unidirectional sea gives 1.0 by that definition. Venugopal et al. (2005) give the same definition after Haring and Heideman (1980). The Standard Norge LOADS JIP memo (2022) recommends not below 0.95 for short-crested seas."
+    verdict: assumed
+    finding: "Derivation verified, clause from DNV only. C205 3.3.4 p. 29 (2014: p. 43) defines the factor as the ratio of the r.m.s. in-line velocity to the unidirectional value, with Fs = sqrt((n+1)/(n+2)) for cos^n spreading; a unidirectional sea gives 1.0 by that definition. Venugopal et al. (2005) give the same definition after Haring and Heideman (1980). The Standard Norge LOADS JIP memo (2022) recommends not below 0.95 for short-crested seas, in its own context. sqrt((n+1)/(n+2)) is below 1 for every finite n and tends to 1 as n grows (n = 2: 0.866; n = 10: 0.957; n = 100: 0.995). Neither Venugopal et al. nor the memo identifies C205 3.3.4 in the October 2010 edition, so only one source identifies the stated clause and edition (second-reader round 2)."
     sources:
       - *dnv_c205_2010
       - {title: "Venugopal, Wolfram, Linfoot, Ocean Engineering 32 (2005) 623-650", publisher: Elsevier, year: 2005, url: "https://doi.org/10.1016/j.oceaneng.2004.07.009", kind: peer-reviewed, seen: search}
-      - {title: "LOADS JIP and NORSOK N-003 memo, 2022-03-07", publisher: "Standard Norge", year: 2022, url: "https://standard.no/globalassets/fagomrader-sektorer/petroleum/loads-jip-and-norsok-n_003.pdf", locator: "p. 9", kind: standards-body, seen: opened}
+      - {title: "LOADS JIP and NORSOK N-003 memo, 2022-03-07", publisher: "Standard Norge", year: 2022, url: "https://standard.no/globalassets/fagomrader-sektorer/petroleum/loads-jip-and-norsok-n_003.pdf", locator: "p. 9 (0.95 floor, own context)", kind: standards-body, seen: opened}
+    tried: "no public source other than DNV names C205 3.3.4 (2010) for the factor; Venugopal et al. give the definition after Haring and Heideman (1980), the memo a floor for its own use"
   - id: wave.dnv.wake_amplification
     file: src/digitalmodel/wave_loads/data/wave_basis_register.yml
     key: dnv.cd.wake_amplification
@@ -412,9 +414,10 @@ provisions:
     key: api2a.current.blockage
     provision: "API RP 2A-WSD 2.3.1b(4) current blockage 0.90 (3 legs); 0.80 / 0.85 / 0.80 (4 legs end-on / diagonal / broadside); 1.0 isolated member"
     verdict: assumed
-    finding: "BOEMRE 677 gives the same 3- and 4-leg factors (and 6- and 8-leg rows) and calls API, ISO 19902 (A.9.5) and NORSOK identical; it labels the API clause 2.3.2, probably a slip for 2.3.1b(4). One source for the values; Archer et al. (2024) confirm only that simple current blockage is adopted in API 2A-WSD (2000). No source for 1.0 on an isolated member."
+    finding: "BOEMRE 677 gives the same 3- and 4-leg factors (and 6- and 8-leg rows) and calls API, ISO 19902 (A.9.5) and NORSOK identical; it labels the API clause 2.3.2, probably a slip for 2.3.1b(4). BSEE TAP 258 Sec. 5.2 p. 5-2 gives the four-leg factors 0.80 end-on and broadside and 0.85 diagonal under Sec. 2.3.1b4 of the 20th edition, so the four-leg values have two sources; the 3-leg 0.90 has one (BOEMRE 677) and the 21st-edition sub-item is not shown publicly. Archer et al. (2024) confirm only that simple current blockage is adopted in API 2A-WSD (2000). No source for 1.0 on an isolated member."
     sources:
       - *boemre_677
+      - *bsee_tap_258
       - {title: "Archer et al., ADV measurements of blockage flow effects, J. Fluids and Structures 125 (2024) 104076", publisher: "Elsevier (open access, Strathclyde repository)", year: 2024, url: "https://strathprints.strath.ac.uk/88156/1/Archer-etal-JFS-2024-ADV-measurements-of-blockage-flow-effects.pdf", kind: peer-reviewed, seen: opened}
     tried: "Archer et al. J. Fluid Mech. 1009 (2025) A7; Santo et al. (Jack-up 2019); Taylor (1991) OTC abstract; HSE OTO current-code reports (404)"
   - id: wave.api2a.current_combination
