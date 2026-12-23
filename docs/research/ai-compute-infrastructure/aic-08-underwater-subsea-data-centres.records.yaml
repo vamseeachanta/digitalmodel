@@ -40,7 +40,7 @@ projects:
   cooling: seawater piped directly through radiators on the back of each rack and back to the sea (pumped; U44)
   failures: 6 of 855 submerged against 8 of 135 on land (0.70 % against 5.9 %, computed); 9 of 864 servers outside U8's denominator, unexplained
   evidence: measured
-  sources: [U1, U2, U3, U5, U8, U44]
+  sources: [U1, U2, U3, U5, U6, U8, U44]
 - id: P03
   name: HiCloud Hainan underwater data centre
   owner: HiCloud (Highlander group)
@@ -144,7 +144,7 @@ projects:
   cooling: shell conduction supplementing internal cooling; pumped seawater dropped
   plume: 2 degF over 8 ft2 (company model)
   evidence: plan
-  sources: [U27, U28, U46]
+  sources: [U27, U28, U37, U46]
 - id: P11
   name: NetworkOcean floating solar barge
   owner: NetworkOcean

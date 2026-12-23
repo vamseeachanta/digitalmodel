@@ -1,5 +1,7 @@
 """Offline checks for the AIC-08 underwater data-centre records (#5855)."""
 
+import math
+import numbers
 import re
 from pathlib import Path
 
@@ -22,14 +24,65 @@ def files():
     return projects, costs, src, note
 
 
+SOURCE_ID = re.compile(r"\bU\d+\b")
+NUM = r"\d+(?:\.\d+)?"
+
+
+def _texts(value):
+    """Yield every string held in a record value, however deeply nested."""
+    if isinstance(value, str):
+        yield value
+    elif isinstance(value, dict):
+        for item in value.values():
+            yield from _texts(item)
+    elif isinstance(value, (list, tuple)):
+        for item in value:
+            yield from _texts(item)
+
+
+def _inline_ids(row):
+    """Source ids named in a row's text fields (everything but its id and list)."""
+    fields = {k: v for k, v in row.items() if k not in ("id", "sources")}
+    return {m for text in _texts(fields) for m in SOURCE_ID.findall(text)}
+
+
+def _lead_range(value):
+    """(low, high) of the leading figure of a record value.
+
+    Accepts 17.6, numpy scalars, '17.6 (range 8.9-23.3)' and '10-20'.
+    Rejects None, booleans, NaN and text with no leading number.
+    """
+    if value is None or isinstance(value, bool):
+        raise ValueError(f"no figure: {value!r}")
+    if isinstance(value, numbers.Real):
+        v = float(value)
+        if not math.isfinite(v):
+            raise ValueError(f"not finite: {value!r}")
+        return v, v
+    m = re.match(rf"\s*({NUM})(?:\s*-\s*({NUM}))?", str(value))
+    if not m:
+        raise ValueError(f"no leading figure: {value!r}")
+    return float(m[1]), float(m[2] or m[1])
+
+
 def test_every_cited_source_resolves(files):
     projects, costs, src, note = files
     ids = [s["id"] for s in src["sources"]]
     assert len(ids) == len(set(ids))
-    cited = set(re.findall(r"\[(U\d+)\]", note))
+    cited = set(SOURCE_ID.findall(note))
     for row in list(projects.values()) + list(costs.values()):
         cited.update(row["sources"])
+        cited.update(_inline_ids(row))
     assert cited <= set(ids)
+
+
+def test_inline_citations_are_in_the_row_source_list(files):
+    projects, costs, _, _ = files
+    missing = {
+        row["id"]: sorted(_inline_ids(row) - set(row["sources"]))
+        for row in list(projects.values()) + list(costs.values())
+    }
+    assert {k: v for k, v in missing.items() if v} == {}
 
 
 def test_it_loads_are_not_mixed_with_supply_or_cumulative_targets(files):
@@ -65,10 +118,47 @@ def test_lingang_immersion_uses_site_depth_not_cylinder_height(files):
     assert "take the base at 17 m" not in note
 
 
-def test_cost_labels(files):
+# Published figures, each read on its primary page (fix round 3).
+U47_LAND_USD_M_PER_MW = 17.6  # Cushman & Wakefield, US and Canada average, 2026
+U46_BASELINE_USD_M_PER_MW = (10.0, 20.0)  # NetworkOcean launch post, land baseline
+LINGANG_USD_M = (222.7, 240.0)  # CNY 1.6 bn as reported in USD (U11, U19)
+LINGANG_PLANNED_MW = 24  # cumulative planned capacity (U11, U43)
+
+
+def test_cost_records_match_published_figures(files):
     _, costs, _, note = files
     assert "baseline" in costs["C04"]["item"]
-    lo, hi = 1600 / 7.1846 / 24, 1600 / 6.6667 / 24
-    assert lo / 17.6 == pytest.approx(0.527, abs=0.001)
-    assert hi / 17.6 == pytest.approx(0.568, abs=0.001)
     assert "close to the USD 17.6" not in note
+
+    c02 = _lead_range(costs["C02"].get("value_usd_m_per_mw"))
+    assert c02 == pytest.approx((U47_LAND_USD_M_PER_MW,) * 2)
+    c04 = _lead_range(costs["C04"].get("value_usd_m_per_mw"))
+    assert c04 == pytest.approx(U46_BASELINE_USD_M_PER_MW)
+
+    lo, hi = (usd / LINGANG_PLANNED_MW for usd in LINGANG_USD_M)
+    c01 = _lead_range(costs["C01"].get("value_usd_m_per_mw"))
+    assert c01 == pytest.approx((lo, hi), abs=0.05)
+
+    pct = re.search(rf"({NUM})-({NUM}) % of C02", costs["C01"]["basis"])
+    assert pct, "C01 basis must state its share of C02"
+    land = c02[0]
+    assert float(pct[1]) == pytest.approx(100 * lo / land, abs=0.05)
+    assert float(pct[2]) == pytest.approx(100 * hi / land, abs=0.05)
+
+
+@pytest.mark.parametrize("bad", [None, True, float("nan"), float("inf"), "", "n/a"])
+def test_lead_range_rejects_missing_or_non_numeric(bad):
+    with pytest.raises(ValueError):
+        _lead_range(bad)
+
+
+def test_lead_range_accepts_plain_and_numpy_numbers():
+    np = pytest.importorskip("numpy")
+    assert _lead_range(np.int32(20)) == (20.0, 20.0)
+    assert _lead_range(np.float64(17.6)) == (17.6, 17.6)
+    assert _lead_range(17) == (17.0, 17.0)
+    assert _lead_range("17.6 (range 8.9-23.3)") == (17.6, 17.6)
+    assert _lead_range("10-20") == (10.0, 20.0)
+    assert _lead_range(" 9.3 - 10.0") == (9.3, 10.0)
+    with pytest.raises(ValueError):
+        _lead_range(np.float32("nan"))
