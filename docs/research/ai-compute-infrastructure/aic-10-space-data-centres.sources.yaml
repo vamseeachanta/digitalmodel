@@ -78,8 +78,9 @@ sources:
   citation: Lumen Orbit (now Starcloud). Why we should train AI in space, white paper v1.03, Sep 2024.
   url: https://starcloudinc.github.io/wp.pdf
   status: read
-  note: Table 1 ($167m against $8.2m, 40 MW, ten years; shell and IT hardware treated as equal); radiator 633 W/m2 net
-    at 20 C.
+  note: Table 1 ($167m against $8.2m, 40 MW, ten years; shell and IT hardware treated as equal). Radiator, p. 3 - a
+    black plate at 20 C radiates about 838 W/m2 from both sides (gross); p. 9 - net 633.08 W/m2 = 770.48 - 122.94 -
+    14.46 with emissivity 0.92 and solar absorptance 0.09 (text extracted from the PDF on 22 Dec 2026).
 - id: S14
   citation: Blocks and Files. Starcloud pitches orbital datacenters as cheaper, cooler and cleaner, 23 Oct 2025.
   url: https://www.blocksandfiles.com/architecture/2025/10/23/starcloud-pitches-orbital-datacenters-as-cheaper-cooler-and-cleaner/1597295
@@ -134,17 +135,20 @@ sources:
   citation: SpaceNexus. Cowboy Space (formerly Aetherflux) tracker profile, 2026. Unverified secondary tracker.
   url: https://spacenexus.us/orbital-data-centers/cowboy-space
   status: read
-  note: Reports Reason-1 flew on 1 Oct 2026; no primary confirmation found.
+  note: Reports Reason-1 flew on 1 Oct 2026; superseded by the primary announcement S59.
 - id: S25
   citation: Thales Alenia Space. Thales Alenia Space reveals results of ASCEND feasibility study on space data centers
     (press release), 27 Jun 2024.
   url: https://thalesaleniaspace.com/en/press-releases/thales-alenia-space-reveals-results-ascend-feasibility-study-space-data-centers-0
   status: read
+  note: Cannes, 27 Jun 2024; funded by the European Commission under Horizon Europe; draws on ESA's separate PROTEIN
+    feasibility study; aims at 1 GW before 2050.
 - id: S26
   citation: CORDIS. ASCEND project 101082517, periodic reporting page.
   url: https://cordis.europa.eu/project/id/101082517/reporting
   status: read
-  note: 10 MW minimum viable product; 1 GW by 2050; new European super-heavy launcher; robotic assembly.
+  note: Coordinator Thales Alenia Space France SAS; HORIZON-RIA, 1 Jan 2023 to 30 Apr 2024; 10 MW minimum viable
+    product; 1 GW by 2050; new European super-heavy launcher; robotic assembly.
 - id: S27
   citation: Live Science. China is building a constellation of AI supercomputers in space and just launched the
     first pieces, May 2025.
@@ -163,12 +167,13 @@ sources:
   citation: SatNews. China completes in-orbit testing of Three-Body AI computing constellation, 16 Feb 2026.
   url: https://satnews.com/2026/02/16/china-completes-in-orbit-testing-of-three-body-ai-computing-constellation/
   status: read
-  note: Describes three primary experimental units; conflicts with the 12 satellites in S27 to S29.
+  note: Secondary report of the Feb 2026 test results; the 'three units' refers to a three-satellite experiment (see
+    S63), not the number launched.
 - id: S31
   citation: NASA. Active Thermal Control System (ATCS) overview, ISS.
   url: https://www.nasa.gov/wp-content/uploads/2021/02/473486main_iss_atcs_overview.pdf
   status: read
-  note: EATCS 70 kW, two ammonia loops, six radiator ORUs of eight panels, 23.3 m x 3.4 m and 1,122.64 kg each;
+  note: EATCS 35 kW per loop, 70 kW total (PDF p. 5), two ammonia loops, six radiator ORUs of eight panels, 23.3 m x 3.4 m and 1,122.64 kg each;
     ammonia freezing point -77 C.
 - id: S32
   citation: Rodriguez, A. and Morton, R. ISS radiator face sheet anomaly investigation and return to function, ICES
@@ -257,14 +262,16 @@ sources:
 - id: S50
   citation: HPE. GB200 NVL72 rack QuickSpecs collateral a50009224enw (1,472 kg, 132 kW TDP).
   url: https://www.hpe.com/int/en/collaterals/collateral.a50009224enw.html
-  status: located_not_read
-  note: Connection refused to automated fetch. The high IT mass resting on it is marked unverified.
+  status: corroborated
+  note: Page timed out to automated fetch on 22 Dec 2026. Web search of the same document gives about 3,245 lb fully
+    loaded and 132 kW TDP nominal; the second reader read 3,245 lb from the page. 3,245 x 0.45359237 = 1,471.9 kg.
 - id: S51
   citation: 'Pablo, H. et al. The BRITE Constellation nanosatellite mission: testing, commissioning and operations,
     arXiv 1608.00282.'
   url: https://arxiv.org/pdf/1608.00282
   status: read
-  note: Dawn-dusk SSO eclipses of about 20 minutes per 100-minute orbit, November to February.
+  note: Section 4.1.1 and Table 6 - UniBRITE and BRITE-Austria at 775-790 km dawn-dusk SSO dip into shadow for about
+    20 minutes per 100-minute orbit, November to February. Not a 650 km value; the note computes 19.6 min at 650 km.
 - id: S52
   citation: New Space Economy. How accurate were Elon Musk's Falcon 9 and Starship $/kg claims, 21 Jun 2026.
   url: https://newspaceeconomy.ca/2026/06/21/how-accurate-were-elon-musks-falcon-9-and-starship-kg-claims/
@@ -302,3 +309,35 @@ sources:
   citation: NASA. Intuitive Machines-2 lifts off (image article), 26 Feb 2025.
   url: https://www.nasa.gov/image-article/intuitive-machines-2-lifts-off/
   status: read
+- id: S59
+  citation: Cowboy Space. Reason-1 takes flight (company news), 1 Oct 2026.
+  url: https://www.cowboyspace.com/news/reason-1-takes-flight
+  status: read
+  note: Reason-1, first mission, launched on Falcon 9 Transporter-18 on 1 Oct 2026; designed to test power beaming from
+    orbit to Earth; work began at Aetherflux and continues as Cowboy Space. No beaming result and no compute launch.
+- id: S60
+  citation: Kepler Communications. Kepler successfully launches first tranche of optical relay satellites (press
+    release), 11 Jan 2026.
+  url: https://kepler.space/kepler-successfully-launches-first-tranche-of-optical-relay-satellites/
+  status: read
+  note: Ten satellites on Falcon 9 from Vandenberg; collaboration with Axiom Space for on-orbit data centre nodes.
+- id: S61
+  citation: Payload. 2026 wrapped - orbital data centers, 21 Dec 2026.
+  url: https://payloadspace.com/2026-wrapped-orbital-data-centers/
+  status: read
+  note: Axiom put its first two ODC nodes on the Kepler satellites; Cowboy Space and Star Catcher flew power-beaming
+    demos on the same rideshare; Suncatcher prototype runs about 20 minutes at a time.
+- id: S62
+  citation: Xinhua via Digital China (digitalchina.gov.cn). Three-Body Computing Constellation launch report, 15 May
+    2025 (Chinese).
+  url: https://www.digitalchina.gov.cn/2025/xwzx/qwfb/202505/t20250515_5019069.htm
+  status: read
+  note: 12 satellites on one rocket, 14 May 2025; maximum single-satellite compute 744 TOPS; 5 POPS and 30 TB in total;
+    1,000 POPS when complete.
+- id: S63
+  citation: Science and Technology Daily via szzg.gov.cn. Three-Body Computing Constellation in-orbit test report, 13
+    Feb 2026 (Chinese).
+  url: https://www.szzg.gov.cn/2025/xwzx/qwfb/202602/t20260213_5285645.htm
+  status: read
+  note: 12 satellites in orbit since 14 May 2025; nine months of in-orbit testing; early Feb 2026 three-satellite
+    cooperative processing experiment; links built between six satellites; 5 POPS in total.

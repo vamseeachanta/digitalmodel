@@ -9,14 +9,14 @@ Orbital compute exists today only as demonstrators of about a kilowatt or less. 
 
 A worked example for 1 MW of IT load in a dawn-dusk sun-synchronous orbit at 650 km gives, by calculation in this note:
 - radiator planform area of about 870 to 1,730 m2 for a two-sided panel at 350 to 300 K, with Earth loads and a fin efficiency of 0.85;
-- solar array area of about 3,650 m2 with III-V cells, or about 5,000 m2 with silicon cells;
-- a mass of about 21.5 to 47 t, that is 21.5 to 47 kg per kW of IT load, before radiation shielding.
+- solar array area of about 4,600 m2 with III-V cells, or about 6,270 m2 with silicon cells, sized so that the array runs the bus and recharges the battery in sunlight through a 20-minute eclipse;
+- a mass of about 24 to 51 t, that is 24.1 to 50.8 kg per kW of IT load, before radiation shielding.
 
 A published model gives 34 to 59 kg/kW for the same 1 MW case [S37]. It assumes a one-sided radiator, and so needs about 2,500 m2 of radiator at 350 K.
 
-Launch cost governs the economics. At 21.5 to 47 kg/kW and a five-year life, launch alone costs about $860 to $1,900 per kW-year at $200/kg. At the 2018 Falcon 9 list price of $2,720/kg it costs about $11,700 to $25,800 per kW-year (computed). A terrestrial site costs about $590 to $1,550 per kW-year of capital (computed from [S41, S56]) plus about $630 to $2,630 per kW-year of energy (computed). Orbit therefore needs launch near or below $200/kg, which Google projects for the mid-2030s [S3]. Even with launch near $100/kg, one consultancy still finds orbit 1.1 to 1.2 times dearer than ground [S40]. Orbit also carries hardware, radiation, repair and debris risks that terrestrial sites do not.
+Launch cost governs the economics. At 24.1 to 50.8 kg/kW and a five-year life, launch alone costs about $965 to $2,030 per kW-year at $200/kg. At the 2018 Falcon 9 list price of $2,720/kg it costs about $13,100 to $27,600 per kW-year (computed). A terrestrial site costs about $590 to $1,550 per kW-year of capital (computed from [S41, S56]) plus about $630 to $2,630 per kW-year of energy (computed), $1,220 to $4,180 in total. Launch alone equals that ground total at $120 to $870/kg for this design, depending on mass and ground cost (computed). This is an upper limit on launch price, not a break-even: the spacecraft hardware, assembly, shielding and replacement are not priced here. Google's $200/kg for the mid-2030s is a projection, and its parity case compares launched power with terrestrial electricity only [S3]; it is a scenario for this design, not a demonstrated threshold. Even with launch near $100/kg, one consultancy still finds orbit 1.1 to 1.2 times dearer than ground [S40]. Orbit also carries hardware, radiation, repair and debris risks that terrestrial sites do not.
 
-**Source status.** 49 of the 56 sources listed were read directly on 22 Dec 2026. Seven could not be read because their sites refused automated access. Four of those were replaced by readable sources and are no longer cited. The one number that rests only on an unread source, the high IT hardware mass, is marked "unverified".
+**Source status.** 54 of the 61 sources listed were read directly on 22 Dec 2026. The HPE rack sheet [S50] timed out; its rack mass is corroborated by a search of the same document and by the second reader. Six could not be read because their sites refused automated access. Four of those were replaced by readable sources and are no longer cited.
 
 ## Findings: projects
 
@@ -24,11 +24,11 @@ Launch cost governs the economics. At 21.5 to 47 kg/kW and a five-year life, lau
 |---|---|---|---|---|
 | Suncatcher | Google, with Planet | Prototype launched 1 Oct 2026 on a Falcon 9 rideshare; four TPUs; two more satellites planned for 2027 for optical links [S5, S6] | Press and Google posts | L6 |
 | Starcloud-1, -2 | Starcloud | Starcloud-1, 60 kg, one H100, launched 2 Nov 2025 [S9, S10]; two Starcloud-2 satellites of 8 kW each planned for rideshare in 2027 [S54] | Company claims and press | L6 |
-| Orbital Data Center nodes | Axiom Space | Two nodes hosted on Kepler optical relay satellites, launch stated as 11 Jan 2026 [S15, S16] | Company page only for the launch | L6 |
+| Orbital Data Center nodes | Axiom Space | Two nodes hosted on Kepler optical relay satellites launched 11 Jan 2026 [S15, S16, S60, S61] | Kepler release and an independent trade report | L6 |
 | Freedom | Lonestar | Data storage payload on the IM-2 Athena lander; launched 26 Feb 2025; the lander came down on its side in a crater and its batteries ran down [S18, S58, S20] | Press, NASA and company | L6 |
-| Galactic Brain | Aetherflux (reported renamed Cowboy Space) | Data centre satellite targeted for Q1 2027; first satellite is a power-beaming demonstration [S21, S22, S23] | Company targets; demonstrator launch reported by one tracker only [S24] | L6 |
-| ASCEND | Thales Alenia Space for the European Commission | Feasibility study, results June 2024; 10 MW first product and 1 GW by 2050 as targets [S25, S26] | Study press release and EU report | L6, L7 |
-| Three-Body Computing Constellation | ADA Space, Zhejiang Lab | 12 satellites launched 14 May 2025 on a Long March 2D; 2,800 planned [S27, S28] | State media and press | L6 |
+| Galactic Brain | Cowboy Space (formerly Aetherflux) | Power-beaming demonstrator Reason-1 launched 1 Oct 2026 on Transporter-18; compute satellite targeted for Q1 2027 [S21, S22, S59] | Company announcement for the launch; beaming result not published; compute is a target | L6 |
+| ASCEND | Thales Alenia Space France (coordinator); funded by the European Commission under Horizon Europe | Feasibility study, results June 2024; 10 MW first product and 1 GW by 2050 as targets [S25, S26] | Study press release and EU report | L6, L7 |
+| Three-Body Computing Constellation | ADA Space, Zhejiang Lab | 12 satellites launched 14 May 2025 on a Long March 2D; 2,800 planned [S27, S28, S62] | State media and press | L6 |
 
 Caption: Orbital and lunar compute projects, status as found on 22 Dec 2026. Details and per-row sources are in the records file.
 
@@ -50,12 +50,12 @@ Caption: Orbital and lunar compute projects, status as found on 22 Dec 2026. Det
 - In March 2026 Starcloud-2 was to fly later that year with several GPUs, including a Blackwell [S12]. By August 2026 the plan was two 8 kW satellites on rideshare flights in 2027 [S54]. The company claims Starcloud-2 will carry the largest deployable radiator flown on a private satellite [S12]; no flight data are public.
 - Starcloud-3 is planned as a 200 kW, three-tonne spacecraft for Starship [S12].
 - The 2024 white paper compares a 40 MW cluster over ten years: $167 million on Earth against $8.2 million in orbit [S13]. The table treats the building shell and IT hardware as equal cost and leaves them out [S13, S14]. The claim is therefore not a total-cost comparison.
-- The same white paper sizes a two-sided black radiator at 20 °C: it nets about 633 W/m2 with one face in sunlight [S13]. At that rate 1.05 MW needs about 1,660 m2 (computed).
+- The same white paper gives two radiator figures [S13]. A black plate at 20 °C radiates about 838 W/m2 from both faces, gross, to deep space (p. 3). Its net sizing (p. 9) uses emissivity 0.92 and solar absorptance 0.09 with one face in sunlight: 2 × 0.92 × σ × 293.15⁴ − 0.09 × 1,366 − 14.46 = 770.48 − 122.94 − 14.46 = 633.08 W/m2. A black surface (absorptance 1) in sunlight would absorb 1,366 W/m2, more than the 837 W/m2 it emits, so the 633 W/m2 result holds only with those coating properties. At 633 W/m2, 1.05 MW needs about 1,660 m2 (computed).
 
 ### Axiom Space orbital data centre nodes (L6)
 
 - Axiom planned two nodes, ODC 1 and 2, hosted on Kepler Communications optical relay satellites [S16]. Their optical links run at 2.5 Gbps [S16].
-- Axiom's page states that the nodes reached orbit on 11 Jan 2026 [S15]. No independent confirmation was found.
+- The nodes reached orbit on 11 Jan 2026 [S15]. Kepler confirms the launch of its first tranche of ten optical relay satellites that day and its collaboration with Axiom on orbital data centre nodes [S60]. Payload reports both Axiom nodes on those satellites [S61].
 - A prototype, AxDCU-1, went to the ISS in the autumn of 2025 [S15]. The Texas Space Commission awarded up to $5.5 million [S17].
 
 ### Lonestar (L6)
@@ -66,15 +66,16 @@ Caption: Orbital and lunar compute projects, status as found on 22 Dec 2026. Det
 - Lonestar's account of what Freedom did in transit and on the surface was not read (source blocked); it is unverified.
 - The mission shows payload delivery, not a lunar data centre service.
 
-### Aetherflux (L6)
+### Cowboy Space, formerly Aetherflux (L6)
 
 - Aetherflux announced Galactic Brain, solar-powered compute satellites in LEO, with the first node targeted for Q1 2027 [S21, S22].
 - Its first satellite is a subscale power-beaming demonstration, planned for 2026 [S21, S23]. It raised a $50 million Series A in 2025 [S23].
-- One tracker reports that the company is renamed Cowboy Space and that its demonstrator flew on 1 Oct 2026 [S24]. TechCrunch also uses the name Cowboy Space [S6]. No primary source confirms the launch. It is not established.
+- The company, now Cowboy Space, announced that Reason-1 launched on 1 Oct 2026 on SpaceX's Transporter-18 rideshare; the mission is designed to test power beaming from orbit to Earth [S59]. Payload independently reports the power-beaming demonstration on that rideshare [S61].
+- Whether the beaming succeeded is not established; no result is published in [S59] or [S61]. No compute satellite has launched; the compute node is a target [S21, S22].
 
-### ESA ASCEND (L6, L7)
+### ASCEND (L6, L7)
 
-- ASCEND was a Horizon Europe feasibility study led by Thales Alenia Space; results were announced on 27 Jun 2024 [S25, S26].
+- ASCEND was a feasibility study funded by the European Commission under Horizon Europe and coordinated by Thales Alenia Space France [S25, S26]. It ran from January 2023 to April 2024; results were announced on 27 Jun 2024 [S25, S26]. It drew on ESA's separate PROTEIN study [S25].
 - To reduce emissions, it requires a launcher about ten times less emissive over its life cycle [S25].
 - It defines a first product of 10 MW and targets 1 GW deployed by 2050 [S25, S26]. It claims a return of several billion euros by 2050 [S25]. These are study targets.
 - It needs a new European super-heavy launcher and in-orbit robotic assembly [S26].
@@ -82,8 +83,8 @@ Caption: Orbital and lunar compute projects, status as found on 22 Dec 2026. Det
 ### Chinese computing constellation (L6)
 
 - ADA Space and Zhejiang Lab launched the first 12 satellites of the Three-Body Computing Constellation on 14 May 2025 [S27, S28]. The plan is 2,800 satellites [S27, S28].
-- State media report 744 TOPS per satellite and laser links up to 100 Gbps [S29]. The first batch totals about 5 POPS; the target is 1,000 POPS [S27, S29].
-- A report states that nine months of in-orbit testing ended in February 2026 [S30]. It describes three primary experimental units, not twelve; the difference is not resolved.
+- State media report up to 744 TOPS for a single satellite, about 5 POPS for the first batch of 12, and a target of 1,000 POPS [S62]. 12 × 744 TOPS would be 8.9 POPS, so 744 TOPS is the best satellite, not the average. Laser links run up to 100 Gbps [S29].
+- A February 2026 report states that nine months of in-orbit testing are complete, with all 12 satellites in orbit [S63, S30]. It describes a three-satellite cooperative processing experiment in early February 2026 and links built between six satellites [S63]. These are experiment sizes; they do not contradict the launch count.
 - The constellation processes data in orbit, at the edge. It is not a training cluster.
 
 ## Worked example: 1 MW of IT load in orbit (L6)
@@ -92,9 +93,9 @@ All values in this section are computed in this note unless a source is cited. I
 
 ### Basis
 
-- IT load 1.00 MW. Power conversion efficiency 0.95 and housekeeping load 3 % (both assumed). Bus power = 1.00 / 0.95 × 1.03 = 1.084 MW.
+- IT load 1.00 MW. Power conversion efficiency 0.95 and housekeeping load 3 % (both assumed). Bus power = 1.00 / 0.95 × 1.03 = 1.084 MW, in sunlight and in eclipse.
 - Heat to reject = 1.05 MW (assumed: IT load plus conversion loss; housekeeping heat neglected).
-- Orbit: dawn-dusk sun-synchronous, 650 km, following the Suncatcher concept [S2].
+- Orbit: dawn-dusk sun-synchronous, 650 km, following the Suncatcher concept [S2]. Period P = 2π √(7,021³ / 398,600.436) / 60 = 97.58 min (computed; mean Earth radius 6,371 km and GM 398,600.436 km3/s2, JPL).
 - Solar irradiance S = 1,361 W/m2 (assumed; Google's preprint uses 1,361 W/m2 [S3], and space cell tests use 1,353 W/m2 [S57]).
 - Earth albedo 0.30 and Earth infrared 239 W/m2 (assumed; a published orbit thermal model uses albedo 0.3 and 225 W/m2 [S48], so 239 W/m2 is the hotter case).
 - Radiator coating: emissivity 0.90, solar absorptance 0.20 (assumed, white paint or optical solar reflector class).
@@ -128,35 +129,37 @@ Caption: Radiator planform area to reject 1.05 MW, two-sided panel. Computed in 
 
 ### Solar array area
 
+- The array must run the bus and recharge the battery in the sunlit part of each orbit. With lossless storage, Turyshev's energy balance [S37, Eq. 15 with storage efficiency 1] gives array power in sunlight = bus power × P / (P − t_eclipse) = 1.084 × 97.58 / 77.58 = 1.084 × 1.2578 = 1.364 MW (computed). This is a lower bound: with Turyshev's base storage round-trip efficiency of 0.90 [S37] the factor is 1.2864, 2.3 % more.
+- Without the recharge term the array would deliver 1.084 MW in sunlight, the bus would draw all of it, and each 20-minute eclipse would take 1.084 × 20 / 60 = 0.361 MWh from the battery with nothing left to replace it.
 - System efficiency = cell efficiency × packing 0.85 × temperature 0.90 × end-of-life 0.95 (all three factors assumed).
-- III-V triple-junction cells: the best production UTJ cells reached 30.2 % at AM0 (1,353 W/m2), and the highest-power devices exceed 28.3 % [S57]. With 30 % cells the system efficiency is 0.218 and the area is 1.084 MW / (1,361 × 0.218) = 3,654 m2.
-- Silicon cells at 22 % (assumed; Google's preprint also uses 22 % [S3]): system efficiency 0.160, area 4,983 m2.
-- A NASA design for an advanced flexible array gives about 130 W/kg at beginning of life; rigid-panel arrays are two to three times heavier per watt [S55]. Turyshev's survey range is 30 to 165 W/kg [S37]. With 100 (assumed) to 130 W/kg [S55], the array mass is 8.8 to 11.4 t (computed: 1.084 MW / 0.95 / specific power).
-- For scale: one ISS roll-out array (iROSA) gives more than 28 kW at beginning of life [S33]. 1 MW needs about 39 such arrays (computed: 1,084 / 28).
+- III-V triple-junction cells: the best production UTJ cells reached 30.2 % at AM0 (1,353 W/m2), and the highest-power devices exceed 28.3 % [S57]. With 30 % cells the system efficiency is 0.218025 and the area is 1.364 MW / (1,361 × 0.218025) = 4,596 m2.
+- Silicon cells at 22 % (assumed; Google's preprint also uses 22 % [S3]): system efficiency 0.159885, area 6,267 m2.
+- A NASA design for an advanced flexible array gives about 130 W/kg at beginning of life; rigid-panel arrays are two to three times heavier per watt [S55]. Turyshev's survey range is 30 to 165 W/kg [S37]. With 100 (assumed) to 130 W/kg [S55], the array mass is 11.04 to 14.36 t (computed: 1.364 MW / 0.95 / specific power).
+- For scale: one ISS roll-out array (iROSA) gives more than 28 kW at beginning of life [S33]. 1 MW needs about 51 such arrays (computed: 1.364 / 0.95 × 1,000 / 28 = 51.3).
 
 ### Eclipse and storage
 
-- A dawn-dusk orbit has a seasonal eclipse of about 20 minutes per orbit, from November to February [S51].
+- A dawn-dusk orbit has a seasonal eclipse, November to February. BRITE reports about 20 minutes per 100-minute orbit at 775 to 790 km [S51]. At 650 km a cylindrical-shadow calculation (06:00/18:00 node, inclination 97.96°, minimum Sun angle to the orbit plane 58.6° at the December solstice, against a shadow limit of asin(6,371 / 7,021) = 65.15°) gives a maximum of 19.6 minutes (computed). This note uses 20 minutes.
 - Battery at 20 minutes, 80 % usable fraction (assumed): 1.084 MW × 0.333 h / 0.8 = 0.45 MWh; 1.8 to 3.0 t at 250 to 150 Wh/kg. This is the battery energy range surveyed by Turyshev, 150 to 265 Wh/kg [S37].
-- An ISS-like inclined orbit with about 36 minutes of eclipse per orbit (assumed) needs 0.81 MWh and an array 1.61 times larger. The dawn-dusk orbit is the only practical choice for a solar data centre in LEO.
+- An ISS-like inclined orbit with about 36 minutes of eclipse per orbit (assumed) needs 0.81 MWh and, at P = 95 min (assumed), an array factor of 95 / 59 = 1.61 instead of 1.26 (computed). The dawn-dusk orbit therefore needs the least array and storage for a solar data centre in LEO; whether other orbits are impractical is not established here.
 
 ### Mass budget
 
 | Item | Low (t) | High (t) | Basis |
 |---|---|---|---|
-| IT hardware | 5.0 | 11.2 | High: a GB200 NVL72 rack is 1,472 kg for 132 kW [S50], so 11.2 kg/kW (unverified: source not read). Low: assumed space repackaging without rack frame, busway or liquid manifolds |
+| IT hardware | 5.0 | 11.2 | High: a GB200 NVL72 rack is 3,245 lb = 1,471.9 kg fully loaded for 132 kW [S50], so 11.2 kg/kW (corroborated). Low: assumed space repackaging without rack frame, busway or liquid manifolds |
 | Radiator panels at 325 K, 1,205 m2 | 2.4 | 12.0 | 2 kg/m2 carbon-carbon goal to 10 kg/m2 metal [S46] |
 | Pumped loop, pumps, fluid | 0.7 | 3.6 | Assumed 30 % of radiator mass |
-| Solar array | 8.8 | 11.4 | 130 [S55] to 100 (assumed) W/kg |
+| Solar array, sized for recharge | 11.0 | 14.4 | 130 [S55] to 100 (assumed) W/kg |
 | Battery, dawn-dusk orbit | 1.8 | 3.0 | Computed above |
-| Structure, propulsion, avionics, communications | 2.8 | 6.2 | Assumed 15 % of the subtotal |
-| **Total** | **21.5** | **47.4** | Radiation shielding excluded |
+| Structure, propulsion, avionics, communications | 3.1 | 6.6 | Assumed 15 % of the subtotal (21.0 and 44.2 t) |
+| **Total** | **24.1** | **50.8** | Radiation shielding excluded |
 
-Caption: Mass budget for 1 MW of IT load, computed in this note. That is 21.5 to 47.4 kg/kW.
+Caption: Mass budget for 1 MW of IT load, computed in this note. That is 24.1 to 50.8 kg/kW. Totals use unrounded rows: low 1.15 × (5.0 + 2.41 + 0.72 + 11.04 + 1.81) = 24.13 t; high 1.15 × (11.15 + 12.05 + 3.62 + 14.36 + 3.01) = 50.81 t.
 
 - Turyshev gives 29.4 kg/kW for array, storage and radiator in his base case, and 34 to 59 kg/kW with fixed spacecraft mass [S37]. His fixed mass includes 3 to 12 t per MW for compute packaging, cold plates and local power distribution, but no line for the servers themselves [S37].
 - The solar array and IT hardware dominate. Radiator mass matters most for heavy metal panels. ISS-class panels at 14 kg/m2 would weigh about 17 t for 1,205 m2 (computed), more than the high case.
-- One Starship-class launch of 100 to 150 t (assumed payload) could carry two to six such megawatt units. Deploying thousands of m2 of array and radiator per megawatt is the harder problem.
+- One Starship-class launch of 100 to 150 t (assumed payload) could carry one to six such megawatt units (computed: 100 / 50.8 = 1.97 to 150 / 24.1 = 6.2). Deploying thousands of m2 of array and radiator per megawatt is the harder problem.
 
 ### Radiation
 
@@ -177,8 +180,8 @@ Caption: Mass budget for 1 MW of IT load, computed in this note. That is 21.5 to
 ## Engineering view (L6)
 
 - Heat rejection is the defining constraint. It sets radiator temperature, coolant loop design and attitude. The first Suncatcher prototype already runs its chips in short bursts [S5, S6].
-- Area, not mass, is the dominant difficulty. About 1,200 m2 of radiator and 3,650 m2 of array per MW must deploy, hold flatness, and keep their attitude.
-- A single-phase pumped loop at 1 MW is about 15 times the ISS loop [S31]. Two-phase pumped loops or loop heat pipes would reduce pump power and temperature drop; flight heritage at this scale does not exist.
+- Area, not mass, is the dominant difficulty. About 1,200 m2 of radiator and 4,600 m2 of array per MW must deploy, hold flatness, and keep their attitude.
+- A single-phase pumped loop system at 1.05 MW is about 30 times one ISS loop of 35 kW and 15 times the 70 kW two-loop system [S31] (computed: 1,050 / 35 and 1,050 / 70). Two-phase pumped loops or loop heat pipes would reduce pump power and temperature drop; flight heritage at this scale does not exist.
 - Ammonia freezes at about −77 °C [S31]. Radiator panels on the cold side need freeze tolerance or bypass control.
 - Large radiators are exposed to micrometeoroids, debris and material faults, so they need redundant flow paths. On the ISS one radiator panel's face sheet peeled from its core in 2008. The radiator was isolated and its ammonia vented; it returned to service in January 2025 [S32].
 - Repair is by replacement. A failed rack in orbit means a failed satellite or a servicing mission.
@@ -206,18 +209,21 @@ Caption: Launch cost per kg to LEO. The long series is in [S36].
 
 ### Cost per kW-year
 
-- Launch cost per kW-year = launch $/kg × kg/kW / life. With 21.5 to 47.4 kg/kW and five years (computed):
-  - $2,720/kg: $11,700 to $25,800 per kW-year;
-  - $1,400/kg: $6,000 to $13,300 per kW-year;
-  - $200/kg: $860 to $1,900 per kW-year;
-  - $100/kg: $430 to $950 per kW-year.
+- Launch cost per kW-year = launch $/kg × kg/kW / life. With 24.1 to 50.8 kg/kW and five years (computed):
+  - $2,720/kg: $13,100 to $27,600 per kW-year;
+  - $1,400/kg: $6,760 to $14,230 per kW-year;
+  - $200/kg: $965 to $2,030 per kW-year;
+  - $100/kg: $483 to $1,016 per kW-year.
 - Google's preprint uses a Starlink V2 mini proxy (575 kg, about 28 kW, five years). It finds about $810 per kW-year at $200/kg, and $14,700 per kW-year at $3,600/kg [S3]. Its terrestrial comparator is $570 to $3,000 per kW-year of power spend, at $0.06 to $0.25 per kWh and PUE 1.09 to 1.4 [S3].
 - Terrestrial capital: Cushman & Wakefield's 2026 guide gives an average of $17.6 million per MW for modern facilities, excluding chips and GPUs [S41], and a range of $8.9 to $23.3 million per MW, as reported [S56]. Over 15 years, straight line, that is $590 to $1,550 per kW-year, with the average at $1,170 (computed).
 - Terrestrial energy at PUE 1.2 (assumed) and $0.06 to $0.25 per kWh (the range in [S3]): $630 to $2,630 per kW-year (computed: 1.2 × 8,760 h × price).
-- Space removes the energy bill and grid wait. But its launch cost alone at $200/kg matches the terrestrial building and energy cost per kW-year. Spacecraft hardware, deployment and shielding come on top.
+- Space removes the energy bill and grid wait. Terrestrial capital plus energy is $1,220 to $4,180 per kW-year (computed: 593 + 631 and 1,553 + 2,628). Launch alone equals that total at a launch price of ground cost × 5 / kg per kW (computed):
+  - lowest ground cost ($1,224): $120/kg for the heavy case (50.8 kg/kW) and $254/kg for the light case (24.1 kg/kW);
+  - highest ground cost ($4,181): $411/kg heavy and $866/kg light.
+- These are ceilings on launch price alone, not break-even prices. Spacecraft hardware, deployment, shielding and replacement are not priced here and come on top. At $200/kg launch alone ($965 to $2,030 per kW-year) overlaps the ground range ($1,220 to $4,180) only in part; $200/kg is a scenario, not a demonstrated threshold for this design.
 - Thresholds differ:
   - space solar matches off-grid terrestrial power at about $250/kg [S39];
-  - Google finds cost rough parity with terrestrial energy spend at about $200/kg [S3];
+  - Google finds launched-power cost roughly equal to terrestrial electricity spend at about $200/kg [S3]; the comparison excludes the satellite and the terrestrial building;
   - Turyshev allows only $250 to $1,000/kg for launch and spacecraft build together, at 40 kg/kW [S37];
   - BCG expects launch near $100/kg and still finds orbit 1.1 to 1.2 times dearer, with failure rates of 5 to 10 % [S40].
 - Thermal hardware is estimated at 2 to 5 % of total cost at high radiator performance [S39].
@@ -225,12 +231,12 @@ Caption: Launch cost per kg to LEO. The long series is in [S36].
 
 ## Risks, stated plainly (L6, L7)
 
-1. **Launch cost.** The case needs $200/kg or less. That is a projection [S3], not a price. Today's price is about seven to more than ten times higher [S3, S35, S40].
+1. **Launch cost.** For this design, launch alone reaches the ground cost at $120 to $870/kg (computed), before any spacecraft cost; $200/kg is a projection [S3], not a price. Today's price is about seven to more than ten times higher [S3, S35, S40].
 2. **Heat.** Large deployed radiators at 300 to 350 K have no flight heritage above 70 kW [S31]. The first prototype runs its chips in short bursts [S5, S6].
 3. **Radiation.** HBM errors and system crashes occur at measured rates [S3]. Cluster-scale effects on training are not established.
 4. **Hardware life.** Accelerators turn over in about five years on Earth. In orbit the whole satellite is the unit of replacement, so obsolescence and failure write off launch cost. BCG treats satellite failure rate as a main cost driver [S40].
 5. **Debris and space traffic.** Thousands of m2 per MW raise collision cross-section. A 2,800-satellite constellation [S28] adds to congestion. Deorbit and debris rules apply; they are not assessed here.
-6. **Claims outrun evidence.** The Starcloud 20-fold cost claim omits IT and shell costs [S13, S14]. The Aetherflux launch is not confirmed [S24]. The Axiom launch date is company-reported only [S15].
+6. **Claims outrun evidence.** The Starcloud 20-fold cost claim omits IT and shell costs [S13, S14]. Cowboy Space has launched a power-beaming demonstrator, not a compute satellite, and has published no beaming result [S59]. Axiom's nodes fly on Kepler relay satellites [S60, S61]; their compute performance in orbit is not published.
 7. **Bandwidth.** Ground links of hundreds of Gbps [S45] limit data-heavy workloads.
 8. **Emissions.** The environmental case depends on cleaner launch [S25, S53].
 
@@ -238,7 +244,7 @@ Caption: Launch cost per kg to LEO. The long series is in [S36].
 
 - What radiator temperature do flight accelerators allow, given junction limits and the cold-plate resistance from AIC-03?
 - What are the Starcloud-2 radiator area and mass, and how does the radiator perform in orbit?
-- Did the Aetherflux (Cowboy Space) demonstrator launch, and what did it show?
+- Did the Cowboy Space (Aetherflux) Reason-1 demonstrator beam power successfully?
 - What are the in-orbit error rates from the Suncatcher prototype compared with the ground test [S3]?
 - What does a 1 MW payload of flight-packaged accelerators weigh, without a terrestrial rack frame?
 - What are deorbit and space-traffic obligations for a 1 MW, several-thousand-m2 spacecraft?
@@ -246,8 +252,9 @@ Caption: Launch cost per kg to LEO. The long series is in [S36].
 ## Continual improvement
 
 What to check next:
-- Read the sources still blocked: the HPE GB200 NVL72 QuickSpecs [S50], which carries the high IT mass; the Lonestar account of Freedom [S19]; and the AZUR cell paper [S49].
-- Find a primary record of the Cowboy Space (Aetherflux) demonstrator launch and of the Three-Body satellite count after testing [S24, S30].
+- Read the sources still blocked: the HPE GB200 NVL72 QuickSpecs page itself [S50], which carries the high IT mass; the Lonestar account of Freedom [S19]; and the AZUR cell paper [S49].
+- Find a published result of the Reason-1 beaming test [S59].
+- Include storage round-trip efficiency and battery cycle-life limits in the array and battery sizing [S37].
 - Replace assumed values (coating properties, packing and temperature factors, structure fraction, IT mass in orbit) with cited values.
 - Run the radiator fin analysis case proposed above under AIC-14.
 

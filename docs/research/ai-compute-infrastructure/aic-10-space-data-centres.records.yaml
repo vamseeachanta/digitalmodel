@@ -2,7 +2,7 @@ schema_version: 1
 document: docs/research/ai-compute-infrastructure/aic-10-space-data-centres.md
 issue: 5855
 checked: '2026-12-22'
-note: Sources are in aic-10-space-data-centres.sources.yaml; 49 of 56 were read on 22 Dec 2026. Values tagged
+note: Sources are in aic-10-space-data-centres.sources.yaml; 54 of 61 were read on 22 Dec 2026, one (S50) is corroborated and six are unread. Values tagged
   computed are derived in the note; inputs tagged assumed have no source; values tagged unverified rest on an unread
   source.
 projects:
@@ -53,13 +53,16 @@ projects:
   name: Axiom ODC nodes 1 and 2
   owner: Axiom Space
   level: L6
-  first_flight: 2026-01-11 (company-reported)
+  first_flight: '2026-01-11'
   hardware: compute nodes hosted on Kepler optical relay satellites; 2.5 Gbps optical links
-  status: company states in orbit; no independent confirmation found
+  status: in orbit; Kepler confirms the 11 Jan 2026 tranche launch and the Axiom collaboration (S60); Payload reports
+    both nodes on those satellites (S61)
   sources:
   - S15
   - S16
   - S17
+  - S60
+  - S61
 - id: P6
   name: Lonestar Freedom
   owner: Lonestar Data Holdings
@@ -74,18 +77,21 @@ projects:
   - S58
 - id: P7
   name: Aetherflux Galactic Brain
-  owner: Aetherflux (reported renamed Cowboy Space)
+  owner: Cowboy Space (formerly Aetherflux)
   level: L6
-  first_flight: Q1 2027 target for compute; power-beaming demonstrator launch not confirmed
-  status: announced
+  first_flight: Reason-1 power-beaming demonstrator launched 1 Oct 2026 on Transporter-18 (S59); compute node Q1 2027
+    target
+  status: compute announced, not launched; beaming result not published (S59, S61)
   sources:
   - S21
   - S22
   - S23
   - S24
+  - S59
+  - S61
 - id: P8
   name: ASCEND
-  owner: Thales Alenia Space for the European Commission
+  owner: Thales Alenia Space France (coordinator), funded by the European Commission under Horizon Europe
   level: L6, L7
   status: feasibility study results June 2024; 10 MW first product; 1 GW by 2050 target
   sources:
@@ -96,13 +102,16 @@ projects:
   owner: ADA Space and Zhejiang Lab
   level: L6
   first_flight: '2025-05-14'
-  hardware: 12 satellites, 744 TOPS each, laser links up to 100 Gbps
-  status: in orbit; 2,800 planned; nine-month test campaign reported complete Feb 2026
+  hardware: 12 satellites, up to 744 TOPS per satellite, about 5 POPS in total; laser links up to 100 Gbps (S29)
+  status: in orbit; 2,800 planned (S27); nine months of in-orbit testing reported Feb 2026, with a three-satellite
+    processing experiment and links built between six satellites (S63)
   sources:
   - S27
   - S28
   - S29
   - S30
+  - S62
+  - S63
 inputs:
 - id: I1
   item: IT load
@@ -176,14 +185,15 @@ inputs:
   basis: '[S46]'
 - id: I15
   item: IT hardware mass
-  value: 5.0 to 11.2
+  value: 5.0 to 11.15
   unit: kg/kW
-  basis: high from 1472 kg per 132 kW [S50], unverified (source not read); low assumed
+  basis: high from 3,245 lb = 1,471.9 kg per 132 kW [S50], corroborated (page not fetched); low assumed
 - id: I16
   item: dawn-dusk maximum eclipse
   value: 20
   unit: min
-  basis: '[S51]'
+  basis: S51 gives about 20 min for 775-790 km dawn-dusk orbits; computed 19.6 min at 650 km (cylindrical shadow,
+    6/18 h node, solstice); 20 min used
 computed:
 - id: C1
   item: view factor plate facing nadir at 650 km
@@ -224,32 +234,32 @@ computed:
   value: 1.084
   unit: MW
 - id: C10
-  item: solar array area, III-V 30 % cells
-  value: 3654
+  item: solar array area, III-V 30 % cells, sized to run the bus and recharge the battery in sunlight
+  value: 4596
   unit: m2
 - id: C11
-  item: solar array area, silicon 22 % cells
-  value: 4983
+  item: solar array area, silicon 22 % cells, sized to run the bus and recharge the battery in sunlight
+  value: 6267
   unit: m2
 - id: C12
   item: solar array mass
-  value: 8.8 to 11.4
+  value: 11.04 to 14.36
   unit: t
 - id: C13
   item: battery energy, dawn-dusk orbit
-  value: 0.45
+  value: 0.452
   unit: MWh
 - id: C14
   item: total mass before shielding
-  value: 21.5 to 47.4
+  value: 24.1 to 50.8
   unit: t
 - id: C15
   item: launch cost per kW-year at 200 USD/kg, 5-year life
-  value: 860 to 1900
+  value: 965 to 2030
   unit: USD/kW-yr
 - id: C16
   item: launch cost per kW-year at 2720 USD/kg, 5-year life
-  value: 11700 to 25800
+  value: 13130 to 27640
   unit: USD/kW-yr
 - id: C17
   item: terrestrial capital per kW-year, 15-year straight line
@@ -271,6 +281,22 @@ computed:
   value: 30
   unit: 1/yr
   inputs: 1 per 5 krad [S3]
+- id: C21
+  item: orbital period, circular, 650 km
+  value: 97.58
+  unit: min
+  method: 2 pi sqrt(a^3/GM)/60, a = 7021 km, GM = 398600.436 km3/s2
+- id: C22
+  item: array power in sunlight to run the bus and recharge (lossless storage, lower bound)
+  value: 1.364
+  unit: MW
+  method: 1.0842 x 97.58 / (97.58 - 20) [S37 Eq. 15 with storage efficiency 1]
+- id: C23
+  item: launch price at which launch alone equals ground capital plus energy, 5-year life
+  value: 120 to 866
+  unit: USD/kg
+  method: ground 1,220 to 4,180 USD/kW-yr x 5 / 50.8 to 24.1 kg/kW; a scenario, not a break-even (other spacecraft
+    costs unpriced)
 launch_cost:
 - vehicle: average 1970 to 2000
   usd_per_kg: 18500
@@ -278,6 +304,7 @@ launch_cost:
   source: S35
 - vehicle: Space Shuttle
   usd_per_kg: 54500
+  basis: headline value in S35 abstract, 1.5 billion USD / 27,500 kg; dollar year not stated
   source: S35
 - vehicle: Falcon 9
   usd_per_kg: 2720
