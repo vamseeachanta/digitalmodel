@@ -1,0 +1,1474 @@
+# Ship power and fuel benchmark: ITTC-1957 friction, Reynolds and Froude
+# numbers, Holtrop-Mennen (1982) resistance, effective, shaft and added power,
+# ITTC-1978 model-ship transfer, the alternative-fuel chain (power -> fuel mass
+# -> tank volume, boil-off), ITC 69 tonnage, the speed-power trade study,
+# wind-assist saving, MEPC.1/Circ.896 available effective power of wind
+# propulsion, and the electrical power package (IEEE C37.112 relay curves,
+# governor droop, Newton-Raphson load flow).
+# Run with benchmarks/ship_power/run.py.
+#
+# EEDI, EEXI and CII arithmetic is not implemented in the repository; only the
+# MEPC.1/Circ.896 wind-propulsion term (f_eff P_eff) is, and it is scored here.
+#
+# One entry per case:
+#   id           unique, prefixed by topic
+#   function     the public function, method or property the case scores
+#   call / instance / args / kwargs, or adapter / inputs   (see run.py)
+#   outputs      output name -> path into the result (call cases)
+#   expected     output name -> expected value; {raises: ValueError} = refusal
+#   tolerance    {rel: x} and/or {abs: x}; a key per output overrides
+#   units        unit of every input key and expected output ("-" = none)
+#   source       type: textbook | standard | published_table | hand_calculation
+#                ref: the publication, by section or equation number only
+#                (no text from paid standards)
+#   hand_calculation   the arithmetic behind the expected value
+#   assumed      true when the value is confirmed by one source only: the case
+#                is run and reported but not scored
+#
+# Constants: g = 9.80665 m/s2; sea water rho = 1025 kg/m3 and
+# nu = 1.1892e-6 m2/s (the module constants; H82 p. 169 states 1025 kg/m3 at
+# 15 deg C and prints no viscosity). 1 kn = 1852/3600 m/s and
+# 1 ft = 0.3048 m exactly, so 1 kn = 1.6878098571 ft/s.
+#
+# H82 = J. Holtrop and G.G.J. Mennen, An approximate power prediction method,
+# International Shipbuilding Progress 29 (335), 1982, pp. 166-170,
+# DOI 10.3233/ISP-1982-2933501. Its p. 170 example ship: L = 205 m, B = 32 m,
+# T = 10 m, volume 37500 m3 (CB = 0.5716463), CM = 0.98, CWP = 0.75,
+# lcb = -0.75 % L, Cstern = 10, V = 25 kn, ABT = 20 m2, hB = 4 m, TF = 10 m,
+# AT = 16 m2, one appendage 50 m2 with 1+k2 = 1.5. The paper prints 3 to 6
+# figures and neither its viscosity nor its gravity, so its values get rel
+# 1e-3 (as tests/naval_architecture/test_holtrop_published_example.py). Each
+# H82 value below was also recomputed independently from the H82 equations
+# (column "independent" in the note); several printed values (S, 1+k1, Fn,
+# RF) are reproduced by independent open implementations as well.
+#
+# Fuel thermochemistry: CODATA key values (Cox, Wagman and Medvedev 1989),
+# also listed in the NIST Chemistry WebBook: dfH H2O(g) = -241.826 kJ/mol,
+# CO2(g) = -393.51 kJ/mol, NH3(g) = -45.94 kJ/mol; methanol liquid
+# dfH = -238.4 and -239.5 kJ/mol (two NIST WebBook entries); molar masses
+# H2 2.01588, NH3 17.0305, CH3OH 32.0419 g/mol (NIST WebBook).
+# Liquid densities at the normal boiling point (NIST WebBook fluid tables,
+# interpolated to 0.101325 MPa): parahydrogen 70.83, normal hydrogen 70.85,
+# ammonia 681.6 kg/m3; methanol 791.01 kg/m3 at 293.15 K.
+
+cases:
+
+# ===========================================================================
+# ITTC-1957 model-ship correlation line  CF = 0.075 / (log10 Re - 2)^2
+# ===========================================================================
+- id: ittc57-re1e7
+  function: digitalmodel.naval_architecture.resistance:ittc_1957_cf
+  call: digitalmodel.naval_architecture.resistance:ittc_1957_cf
+  kwargs: {rn: 1.0e+7}
+  expected: {cf: 0.003}
+  tolerance: {rel: 1.0e-12}
+  units: {rn: "-", cf: "-"}
+  source:
+    type: standard
+    ref: ITTC Recommended Procedure 7.5-02-03-01.4, ITTC-1957 line
+  hand_calculation: CF = 0.075 / (7 - 2)^2 = 0.075 / 25 = 0.003.
+
+- id: ittc57-re1e9
+  function: digitalmodel.naval_architecture.resistance:ittc_1957_cf
+  call: digitalmodel.naval_architecture.resistance:ittc_1957_cf
+  kwargs: {rn: 1.0e+9}
+  expected: {cf: 0.0015306122448979592}
+  tolerance: {rel: 1.0e-12}
+  units: {rn: "-", cf: "-"}
+  source:
+    type: standard
+    ref: ITTC Recommended Procedure 7.5-02-03-01.4, ITTC-1957 line
+  hand_calculation: CF = 0.075 / 7^2 = 0.075 / 49 = 0.00153061224.
+
+- id: ittc57-re1e12-limit
+  function: digitalmodel.naval_architecture.resistance:ittc_1957_cf
+  call: digitalmodel.naval_architecture.resistance:ittc_1957_cf
+  kwargs: {rn: 1.0e+12}
+  expected: {cf: 0.00075}
+  tolerance: {rel: 1.0e-12}
+  units: {rn: "-", cf: "-"}
+  source:
+    type: standard
+    ref: ITTC Recommended Procedure 7.5-02-03-01.4, ITTC-1957 line (above any ship Re)
+  hand_calculation: CF = 0.075 / 10^2 = 0.00075.
+
+- id: ittc57-re101-near-singular
+  function: digitalmodel.naval_architecture.resistance:ittc_1957_cf
+  call: digitalmodel.naval_architecture.resistance:ittc_1957_cf
+  kwargs: {rn: 101.0}
+  expected: {cf: 4016.220955386423}
+  tolerance: {rel: 1.0e-9}
+  units: {rn: "-", cf: "-"}
+  source:
+    type: hand_calculation
+    ref: ITTC-1957 line evaluated just above its singularity at Re = 100 (the module's stated domain Re > 100)
+  hand_calculation: log10(101) - 2 = 0.00432137; CF = 0.075 / 0.00432137^2 = 4016.22 (no physical meaning; the formula only).
+
+- id: ittc57-h82-ship
+  function: digitalmodel.naval_architecture.resistance:ittc_1957_cf
+  call: digitalmodel.naval_architecture.resistance:ittc_1957_cf
+  kwargs: {rn: 2217060021.676571}
+  expected: {cf: 0.001390}
+  tolerance: {rel: 1.0e-3}
+  units: {rn: "-", cf: "-"}
+  source:
+    type: published_table
+    ref: H82 p. 170, CF of the example ship
+  hand_calculation: Re = 12.861111 x 205 / 1.1892e-6 = 2.21706e9; log10 = 9.345776; CF = 0.075 / 7.345776^2 = 0.00138991 (independent); printed 0.001390.
+
+- id: ittc57-numpy-int64
+  function: digitalmodel.naval_architecture.resistance:ittc_1957_cf
+  call: digitalmodel.naval_architecture.resistance:ittc_1957_cf
+  kwargs: {rn: {int64: 10000000}}
+  expected: {cf: 0.003}
+  tolerance: {rel: 1.0e-12}
+  units: {rn: "-", cf: "-"}
+  source:
+    type: hand_calculation
+    ref: ITTC-1957 line; a NumPy integer Reynolds number is a valid number
+  hand_calculation: Same as ittc57-re1e7 with Re given as numpy.int64.
+
+- id: ittc57-refuses-re100
+  function: digitalmodel.naval_architecture.resistance:ittc_1957_cf
+  call: digitalmodel.naval_architecture.resistance:ittc_1957_cf
+  kwargs: {rn: 100.0}
+  expected: {raises: ValueError}
+  units: {rn: "-", raises: "-"}
+  source:
+    type: hand_calculation
+    ref: ITTC-1957 line is singular at log10 Re = 2
+  hand_calculation: log10(100) - 2 = 0, division by zero; the line has no value.
+
+- id: ittc57-refuses-nan
+  function: digitalmodel.naval_architecture.resistance:ittc_1957_cf
+  call: digitalmodel.naval_architecture.resistance:ittc_1957_cf
+  kwargs: {rn: .nan}
+  expected: {raises: ValueError}
+  units: {rn: "-", raises: "-"}
+  source:
+    type: hand_calculation
+    ref: IEEE 754 NaN has no physical value; the module's docstring states Re must be finite
+  hand_calculation: A NaN Reynolds number shall be refused, not propagated.
+
+- id: ittc57-friction-scaling-re5e6
+  function: digitalmodel.naval_architecture.friction_scaling:ittc57_cf
+  call: digitalmodel.naval_architecture.friction_scaling:ittc57_cf
+  kwargs: {re: 5.0e+6}
+  expected: {cf: 0.0033966900412411463}
+  tolerance: {rel: 1.0e-12}
+  units: {re: "-", cf: "-"}
+  source:
+    type: standard
+    ref: ITTC Recommended Procedure 7.5-02-03-01.4, ITTC-1957 line
+  hand_calculation: log10(5e6) = 6.698970; CF = 0.075 / 4.698970^2 = 0.00339669.
+
+- id: ittc57-friction-scaling-refuses-inf
+  function: digitalmodel.naval_architecture.friction_scaling:ittc57_cf
+  call: digitalmodel.naval_architecture.friction_scaling:ittc57_cf
+  kwargs: {re: .inf}
+  expected: {raises: ValueError}
+  units: {re: "-", raises: "-"}
+  source:
+    type: hand_calculation
+    ref: an infinite Reynolds number has no physical value
+  hand_calculation: Re = inf would give CF = 0; it shall be refused.
+
+# ===========================================================================
+# Reynolds and Froude numbers, Froude scaling
+# ===========================================================================
+- id: reynolds-ft-knots
+  function: digitalmodel.naval_architecture.resistance:reynolds_number
+  call: digitalmodel.naval_architecture.resistance:reynolds_number
+  kwargs: {length_ft: 500.0, speed_knots: 20.0, nu: 1.2791e-5}
+  expected: {rn: 1319529244.8606017}
+  tolerance: {rel: 1.0e-5}
+  units: {length_ft: ft, speed_knots: kn, nu: ft2/s, rn: "-"}
+  source:
+    type: textbook
+    ref: USNA EN400 Ch. 7, Rn = V L / nu; 1 kn = 1852/3600 m/s (SI brochure, BIPM, Table 8), 1 ft = 0.3048 m
+  hand_calculation: >-
+    V = 20 x 1.6878098571 = 33.756197 ft/s; Rn = 33.756197 x 500 / 1.2791e-5 =
+    1.3195292e9. Tolerance 1e-5: the module uses 1.6878 ft/s per knot (EN400's
+    rounded factor, 5.8e-6 low).
+
+- id: reynolds-si-h82
+  function: digitalmodel.naval_architecture.friction_scaling:reynolds_number_si
+  call: digitalmodel.naval_architecture.friction_scaling:reynolds_number_si
+  kwargs:
+    speed_m_s: 12.86111111111111
+    length_m: 205.0
+    fluid: {new: "digitalmodel.naval_architecture.friction_scaling:Fluid", args: [sea water 15 C, 1025.0, 1.1892e-6]}
+  expected: {re: 2217060021.676571}
+  tolerance: {rel: 1.0e-12}
+  units: {speed_m_s: m/s, length_m: m, fluid: "-", re: "-"}
+  source:
+    type: hand_calculation
+    ref: Re = U L / nu (H82 example ship at 25 kn)
+  hand_calculation: 12.861111 x 205 / 1.1892e-6 = 2.2170600e9.
+
+- id: froude-h82
+  function: digitalmodel.naval_architecture.friction_scaling:froude_number
+  call: digitalmodel.naval_architecture.friction_scaling:froude_number
+  kwargs: {speed_m_s: 12.86111111111111, length_m: 205.0}
+  expected: {fn: 0.2868}
+  tolerance: {rel: 2.0e-4}
+  units: {speed_m_s: m/s, length_m: m, fn: "-"}
+  source:
+    type: published_table
+    ref: H82 p. 170, Fn = 0.2868
+  hand_calculation: 12.861111 / sqrt(9.80665 x 205) = 0.2868410 (independent); printed 0.2868.
+
+- id: froude-refuses-nan-speed
+  function: digitalmodel.naval_architecture.friction_scaling:froude_number
+  call: digitalmodel.naval_architecture.friction_scaling:froude_number
+  kwargs: {speed_m_s: .nan, length_m: 205.0}
+  expected: {raises: ValueError}
+  units: {speed_m_s: m/s, length_m: m, raises: "-"}
+  source:
+    type: hand_calculation
+    ref: a NaN speed has no Froude number
+  hand_calculation: Refusal expected.
+
+- id: froude-speed-scaling-25
+  function: digitalmodel.naval_architecture.resistance:froude_speed_scaling
+  call: digitalmodel.naval_architecture.resistance:froude_speed_scaling
+  kwargs: {model_speed_fps: 5.0, ship_length_ft: 400.0, model_length_ft: 16.0}
+  expected: {ship_speed_kn: 14.812095032397409}
+  tolerance: {rel: 1.0e-5}
+  units: {model_speed_fps: ft/s, ship_length_ft: ft, model_length_ft: ft, ship_speed_kn: kn}
+  source:
+    type: textbook
+    ref: USNA EN400 Ch. 7, Froude similarity Vs = Vm sqrt(Ls / Lm)
+  hand_calculation: lambda = 25; Vs = 5 x 5 = 25 ft/s = 25 / 1.6878098571 = 14.812095 kn (module factor 1.6878 gives 5.8e-6 more).
+
+- id: froude-speed-scaling-refuses-nan
+  function: digitalmodel.naval_architecture.resistance:froude_speed_scaling
+  call: digitalmodel.naval_architecture.resistance:froude_speed_scaling
+  kwargs: {model_speed_fps: .nan, ship_length_ft: 400.0, model_length_ft: 16.0}
+  expected: {raises: ValueError}
+  units: {model_speed_fps: ft/s, ship_length_ft: ft, model_length_ft: ft, raises: "-"}
+  source:
+    type: hand_calculation
+    ref: a NaN model speed has no ship speed; model_tow_speed_fps, the inverse in the same module, refuses it
+  hand_calculation: Refusal expected, as the module's positive()/non_negative() checks do elsewhere.
+
+- id: froude-model-tow-speed
+  function: digitalmodel.naval_architecture.resistance:model_tow_speed_fps
+  call: digitalmodel.naval_architecture.resistance:model_tow_speed_fps
+  kwargs: {ship_speed_knots: 15.0, ship_length_ft: 400.0, model_length_ft: 16.0}
+  expected: {vm: 5.063429571303587}
+  tolerance: {rel: 1.0e-5}
+  units: {ship_speed_knots: kn, ship_length_ft: ft, model_length_ft: ft, vm: ft/s}
+  source:
+    type: textbook
+    ref: USNA EN400 Example 7.4 method, Vm = Vs sqrt(Lm / Ls)
+  hand_calculation: 15 x 1.6878098571 x sqrt(16/400) = 25.317148 x 0.2 = 5.0634296 ft/s.
+
+# ===========================================================================
+# Effective, shaft and added power
+# ===========================================================================
+- id: power-ehp-us
+  function: digitalmodel.naval_architecture.resistance:effective_horsepower
+  call: digitalmodel.naval_architecture.resistance:effective_horsepower
+  kwargs: {resistance_lbf: 100000.0, speed_knots: 20.0}
+  expected: {ehp: 6137.490389458893}
+  tolerance: {rel: 1.0e-5}
+  units: {resistance_lbf: lbf, speed_knots: kn, ehp: hp}
+  source:
+    type: textbook
+    ref: USNA EN400 Sec. 7.4, EHP = R V / 550 (1 hp = 550 ft lbf/s)
+  hand_calculation: 100000 x 33.756197 / 550 = 6137.49 hp.
+
+- id: power-shp-from-pc
+  function: digitalmodel.naval_architecture.resistance:shaft_horsepower
+  call: digitalmodel.naval_architecture.resistance:shaft_horsepower
+  kwargs: {ehp: 6000.0, propulsive_coefficient: 0.7}
+  expected: {shp: 8571.428571428572}
+  tolerance: {rel: 1.0e-12}
+  units: {ehp: hp, propulsive_coefficient: "-", shp: hp}
+  source:
+    type: textbook
+    ref: USNA EN400 Ch. 7, SHP = EHP / PC
+  hand_calculation: 6000 / 0.7 = 8571.43 hp.
+
+- id: power-shp-refuses-zero-pc
+  function: digitalmodel.naval_architecture.resistance:shaft_horsepower
+  call: digitalmodel.naval_architecture.resistance:shaft_horsepower
+  kwargs: {ehp: 6000.0, propulsive_coefficient: 0.0}
+  expected: {raises: ValueError}
+  units: {ehp: hp, propulsive_coefficient: "-", raises: "-"}
+  source:
+    type: hand_calculation
+    ref: SHP = EHP / PC has no value at PC = 0
+  hand_calculation: Refusal expected.
+
+- id: power-shp-refuses-nan-ehp
+  function: digitalmodel.naval_architecture.resistance:shaft_horsepower
+  call: digitalmodel.naval_architecture.resistance:shaft_horsepower
+  kwargs: {ehp: .nan, propulsive_coefficient: 0.7}
+  expected: {raises: ValueError}
+  units: {ehp: hp, propulsive_coefficient: "-", raises: "-"}
+  source:
+    type: hand_calculation
+    ref: a NaN effective power has no shaft power
+  hand_calculation: Refusal expected.
+
+- id: power-pe-h82
+  function: digitalmodel.naval_architecture.holtrop_mennen:effective_power
+  call: digitalmodel.naval_architecture.holtrop_mennen:effective_power
+  kwargs: {resistance_n: 1793260.0, speed_ms: 12.86111111111111}
+  expected: {pe: 23063000.0}
+  tolerance: {rel: 1.0e-3}
+  units: {resistance_n: N, speed_ms: m/s, pe: W}
+  source:
+    type: published_table
+    ref: H82 p. 170, PE = 23063 kW at RT = 1793.26 kN
+  hand_calculation: 1793260 x 12.861111 = 23.0633e6 W (independent 23063.3 kW).
+
+- id: power-pe-zero-speed
+  function: digitalmodel.naval_architecture.holtrop_mennen:effective_power
+  call: digitalmodel.naval_architecture.holtrop_mennen:effective_power
+  kwargs: {resistance_n: 0.0, speed_ms: 0.0}
+  expected: {pe: 0.0}
+  tolerance: {abs: 0.0}
+  units: {resistance_n: N, speed_ms: m/s, pe: W}
+  source:
+    type: hand_calculation
+    ref: PE = R V; a ship at rest needs no towing power
+  hand_calculation: 0 x 0 = 0 W.
+
+- id: power-pe-refuses-nan
+  function: digitalmodel.naval_architecture.holtrop_mennen:effective_power
+  call: digitalmodel.naval_architecture.holtrop_mennen:effective_power
+  kwargs: {resistance_n: .nan, speed_ms: 10.0}
+  expected: {raises: ValueError}
+  units: {resistance_n: N, speed_ms: m/s, raises: "-"}
+  source:
+    type: hand_calculation
+    ref: a NaN resistance has no effective power
+  hand_calculation: Refusal expected.
+
+- id: power-added-shaft
+  function: digitalmodel.hydrodynamics.added_resistance.propulsion:added_shaft_power
+  call: digitalmodel.hydrodynamics.added_resistance.propulsion:added_shaft_power
+  kwargs: {resistance_n: 100000.0, speed_m_s: 6.0, propulsive_efficiency: 0.7}
+  expected: {p: 857142.8571428572}
+  tolerance: {rel: 1.0e-12}
+  units: {resistance_n: N, speed_m_s: m/s, propulsive_efficiency: "-", p: W}
+  source:
+    type: standard
+    ref: ITTC 7.5-02-07-02.8 (2024 rev. 02) Sec. 2.5.4, P = R U / eta_D
+  hand_calculation: 100000 x 6 / 0.7 = 857142.86 W.
+
+- id: power-added-shaft-refuses-eta-above-1
+  function: digitalmodel.hydrodynamics.added_resistance.propulsion:added_shaft_power
+  call: digitalmodel.hydrodynamics.added_resistance.propulsion:added_shaft_power
+  kwargs: {resistance_n: 100000.0, speed_m_s: 6.0, propulsive_efficiency: 1.2}
+  expected: {raises: ValueError}
+  units: {resistance_n: N, speed_m_s: m/s, propulsive_efficiency: "-", raises: "-"}
+  source:
+    type: hand_calculation
+    ref: an overall propulsive efficiency is useful power over shaft power, at most 1
+  hand_calculation: Refusal expected.
+
+# ===========================================================================
+# Holtrop-Mennen 1982, the published example (H82 p. 170)
+# ===========================================================================
+- id: holtrop-length-of-run
+  function: digitalmodel.naval_architecture.holtrop_coefficients:length_of_run
+  call: digitalmodel.naval_architecture.holtrop_coefficients:length_of_run
+  kwargs: {lwl: 205.0, cp: 0.583312593330015, lcb_pct: -0.75}
+  expected: {lr: 81.385}
+  tolerance: {rel: 1.0e-4}
+  units: {lwl: m, cp: "-", lcb_pct: "% L", lr: m}
+  source:
+    type: published_table
+    ref: H82 p. 166 (LR) and p. 170 (81.385 m)
+  hand_calculation: 205 (1 - 0.583313 + 0.06 x 0.583313 x (-0.75) / (4 x 0.583313 - 1)) = 81.38487 m (independent).
+
+- id: holtrop-c12
+  function: digitalmodel.naval_architecture.holtrop_coefficients:coeff_c12
+  call: digitalmodel.naval_architecture.holtrop_coefficients:coeff_c12
+  kwargs: {t_over_l: 0.04878048780487805}
+  expected: {c12: 0.5102}
+  tolerance: {rel: 1.0e-3}
+  units: {t_over_l: "-", c12: "-"}
+  source:
+    type: published_table
+    ref: H82 p. 166 (0.02 < T/L < 0.05 branch) and p. 170
+  hand_calculation: 48.20 (0.0487805 - 0.02)^2.078 + 0.479948 = 0.510221 (independent).
+
+- id: holtrop-form-factor
+  function: digitalmodel.naval_architecture.holtrop_mennen:form_factor_k1
+  call: digitalmodel.naval_architecture.holtrop_mennen:form_factor_k1
+  kwargs: {lwl: 205.0, beam: 32.0, draft: 10.0, cp: 0.583312593330015, lcb_pct: -0.75, cstern: 10}
+  expected: {one_plus_k1: 1.156}
+  tolerance: {abs: 5.0e-4}
+  units: {lwl: m, beam: m, draft: m, cp: "-", lcb_pct: "% L", cstern: "-", one_plus_k1: "-"}
+  source:
+    type: published_table
+    ref: H82 p. 166 and p. 170
+  hand_calculation: 1.030 (0.93 + 0.510221 (32/81.38487)^0.92497 (0.95 - 0.583313)^-0.521448 (1 - 0.583313 - 0.016875)^0.6906) = 1.156444 (independent).
+
+- id: holtrop-wetted-surface
+  function: digitalmodel.naval_architecture.holtrop_mennen:wetted_surface_holtrop
+  call: digitalmodel.naval_architecture.holtrop_mennen:wetted_surface_holtrop
+  kwargs: {lwl: 205.0, beam: 32.0, draft: 10.0, cb: 0.5716463414634146, cm: 0.98, cwp: 0.75, abt: 20.0}
+  expected: {s: 7381.45}
+  tolerance: {rel: 1.0e-5}
+  units: {lwl: m, beam: m, draft: m, cb: "-", cm: "-", cwp: "-", abt: m2, s: m2}
+  source:
+    type: published_table
+    ref: H82 p. 166 and p. 170
+  hand_calculation: 205 x 52 x sqrt(0.98) (0.4530 + 0.4425 cb - 0.2862 x 0.98 - 0.003467 x 3.2 + 0.3696 x 0.75) + 2.38 x 20 / cb = 7381.449 m2 (independent).
+
+- id: holtrop-c7
+  function: digitalmodel.naval_architecture.holtrop_coefficients:coeff_c7
+  call: digitalmodel.naval_architecture.holtrop_coefficients:coeff_c7
+  kwargs: {b_over_l: 0.15609756097560976}
+  expected: {c7: 0.1561}
+  tolerance: {rel: 1.0e-3}
+  units: {b_over_l: "-", c7: "-"}
+  source:
+    type: published_table
+    ref: H82 p. 167 (0.11 < B/L < 0.25 branch, c7 = B/L) and p. 170
+  hand_calculation: c7 = 32/205 = 0.156098.
+
+- id: holtrop-half-angle-entrance
+  function: digitalmodel.naval_architecture.holtrop_coefficients:half_angle_of_entrance
+  call: digitalmodel.naval_architecture.holtrop_coefficients:half_angle_of_entrance
+  kwargs: {lwl: 205.0, beam: 32.0, cwp: 0.75, cp: 0.583312593330015, lcb_pct: -0.75, lr: 81.38487323947686, cb: 0.5716463414634146, draft: 10.0}
+  expected: {ie: 12.08}
+  tolerance: {rel: 1.0e-3}
+  units: {lwl: m, beam: m, cwp: "-", cp: "-", lcb_pct: "% L", lr: m, cb: "-", draft: m, ie: deg}
+  source:
+    type: published_table
+    ref: H82 p. 167 and p. 170
+  hand_calculation: 1 + 89 exp(-(6.40625)^0.80856 (0.25)^0.30484 (0.433562)^0.6367 (2.543277)^0.34574 (0.435243)^0.16302) = 12.0775 deg (independent).
+
+- id: holtrop-c1
+  function: digitalmodel.naval_architecture.holtrop_coefficients:coeff_c1
+  call: digitalmodel.naval_architecture.holtrop_coefficients:coeff_c1
+  kwargs: {lwl: 205.0, beam: 32.0, draft: 10.0, cb: 0.5716463414634146, cwp: 0.75, cp: 0.583312593330015, lcb_pct: -0.75, lr: 81.38487323947686}
+  expected: {c1: 1.398}
+  tolerance: {rel: 1.0e-3}
+  units: {lwl: m, beam: m, draft: m, cb: "-", cwp: "-", cp: "-", lcb_pct: "% L", lr: m, c1: "-"}
+  source:
+    type: published_table
+    ref: H82 p. 167 and p. 170
+  hand_calculation: 2223105 x 0.156098^3.78613 x 0.3125^1.07961 x (90 - 12.0775)^-1.37565 = 1.397725 (independent).
+
+- id: holtrop-c3-bulb
+  function: digitalmodel.naval_architecture.holtrop_coefficients:coeff_c3
+  call: digitalmodel.naval_architecture.holtrop_coefficients:coeff_c3
+  kwargs: {abt: 20.0, beam: 32.0, draft: 10.0, tf: 10.0, hb: 4.0}
+  expected: {c3: 0.02119}
+  tolerance: {rel: 1.0e-3}
+  units: {abt: m2, beam: m, draft: m, tf: m, hb: m, c3: "-"}
+  source:
+    type: published_table
+    ref: H82 p. 167 and p. 170
+  hand_calculation: 0.56 x 20^1.5 / (320 x (0.31 sqrt(20) + 10 - 4)) = 50.0879 / 2363.62 = 0.0211910 (independent).
+
+- id: holtrop-c2-bulb
+  function: digitalmodel.naval_architecture.holtrop_coefficients:coeff_c2
+  call: digitalmodel.naval_architecture.holtrop_coefficients:coeff_c2
+  kwargs: {c3_val: 0.021191048493160156}
+  expected: {c2: 0.7595}
+  tolerance: {rel: 1.0e-3}
+  units: {c3_val: "-", c2: "-"}
+  source:
+    type: published_table
+    ref: H82 p. 167 and p. 170
+  hand_calculation: exp(-1.89 sqrt(0.0211910)) = exp(-0.275129) = 0.759473 (independent).
+
+- id: holtrop-c5-transom
+  function: digitalmodel.naval_architecture.holtrop_coefficients:coeff_c5
+  call: digitalmodel.naval_architecture.holtrop_coefficients:coeff_c5
+  kwargs: {at: 16.0, beam: 32.0, draft: 10.0, cm: 0.98}
+  expected: {c5: 0.9592}
+  tolerance: {rel: 1.0e-3}
+  units: {at: m2, beam: m, draft: m, cm: "-", c5: "-"}
+  source:
+    type: published_table
+    ref: H82 p. 167 and p. 170
+  hand_calculation: 1 - 0.8 x 16 / (32 x 10 x 0.98) = 1 - 12.8 / 313.6 = 0.959184 (independent).
+
+- id: holtrop-m1
+  function: digitalmodel.naval_architecture.holtrop_coefficients:exponent_m1
+  call: digitalmodel.naval_architecture.holtrop_coefficients:exponent_m1
+  kwargs: {lwl: 205.0, draft: 10.0, beam: 32.0, vol: 37500.0, cp: 0.583312593330015}
+  expected: {m1: -2.1274}
+  tolerance: {rel: 1.0e-3}
+  units: {lwl: m, draft: m, beam: m, vol: m3, cp: "-", m1: "-"}
+  source:
+    type: published_table
+    ref: H82 p. 167 and p. 170
+  hand_calculation: 0.0140407 x 20.5 - 1.75254 x 33.4716 / 205 - 4.79323 x 0.156098 - c16 (c16 = 1.731280) = -2.127403 (independent).
+
+- id: holtrop-m2
+  function: digitalmodel.naval_architecture.holtrop_coefficients:exponent_m2
+  call: digitalmodel.naval_architecture.holtrop_coefficients:exponent_m2
+  kwargs: {cp: 0.583312593330015, l3_over_vol: 229.73666666666668, fn: 0.286840996064782}
+  expected: {m2: -0.17087}
+  tolerance: {rel: 1.0e-3}
+  units: {cp: "-", l3_over_vol: "-", fn: "-", m2: "-"}
+  source:
+    type: published_table
+    ref: H82 p. 167 (c15 = -1.69385 for L^3/vol < 512) and p. 170
+  hand_calculation: -1.69385 x 0.583313^2 x exp(-0.1 / 0.286841^2) = -0.170938 (independent).
+
+- id: holtrop-lambda
+  function: digitalmodel.naval_architecture.holtrop_coefficients:lambda_wave
+  call: digitalmodel.naval_architecture.holtrop_coefficients:lambda_wave
+  kwargs: {lwl: 205.0, beam: 32.0, cp: 0.583312593330015}
+  expected: {lam: 0.6513}
+  tolerance: {rel: 1.0e-3}
+  units: {lwl: m, beam: m, cp: "-", lam: "-"}
+  source:
+    type: published_table
+    ref: H82 p. 167 (L/B < 12 branch) and p. 170
+  hand_calculation: 1.446 x 0.583313 - 0.03 x 6.40625 = 0.651283 (independent).
+
+- id: holtrop-rf
+  function: digitalmodel.naval_architecture.holtrop_mennen:frictional_resistance
+  call: digitalmodel.naval_architecture.holtrop_mennen:frictional_resistance
+  kwargs: {lwl: 205.0, speed_ms: 12.86111111111111, wetted_surface: 7381.45}
+  expected: {rf: 869630.0}
+  tolerance: {rel: 1.0e-3}
+  units: {lwl: m, speed_ms: m/s, wetted_surface: m2, rf: N}
+  source:
+    type: published_table
+    ref: H82 p. 170, RF = 869.63 kN
+  hand_calculation: 0.5 x 1025 x 12.861111^2 x 7381.45 x 0.00138991 = 869717 N (independent, 0.01 % above print).
+
+- id: holtrop-rapp
+  function: digitalmodel.naval_architecture.holtrop_mennen:appendage_resistance
+  call: digitalmodel.naval_architecture.holtrop_mennen:appendage_resistance
+  kwargs: {speed_ms: 12.86111111111111, appendage_areas: [50.0], appendage_factors: [1.5], lwl: 205.0}
+  expected: {rapp: 8830.0}
+  tolerance: {rel: 1.0e-3}
+  units: {speed_ms: m/s, appendage_areas: m2, appendage_factors: "-", lwl: m, rapp: N}
+  source:
+    type: published_table
+    ref: H82 p. 167 and p. 170, RAPP = 8.83 kN
+  hand_calculation: 0.5 x 1025 x 12.861111^2 x 50 x 0.00138991 x 1.5 = 8836.9 N (independent).
+
+- id: holtrop-rw
+  function: digitalmodel.naval_architecture.holtrop_mennen:wave_resistance
+  call: digitalmodel.naval_architecture.holtrop_mennen:wave_resistance
+  kwargs: {lwl: 205.0, beam: 32.0, draft: 10.0, cb: 0.5716463414634146, cm: 0.98, cwp: 0.75, cp: 0.583312593330015, lcb_pct: -0.75, cstern: 10, speed_ms: 12.86111111111111, abt: 20.0, tf: 10.0, hb: 4.0, at: 16.0}
+  expected: {rw: 557110.0}
+  tolerance: {rel: 1.0e-3}
+  units: {lwl: m, beam: m, draft: m, cb: "-", cm: "-", cwp: "-", cp: "-", lcb_pct: "% L", cstern: "-", speed_ms: m/s, abt: m2, tf: m, hb: m, at: m2, rw: N}
+  source:
+    type: published_table
+    ref: H82 p. 167 and p. 170, RW = 557.11 kN
+  hand_calculation: c1 c2 c5 rho g vol exp(m1 Fn^-0.9 + m2 cos(lambda Fn^-2)) = 1.397725 x 0.759473 x 0.959184 x 376.95e6 x exp(...) = 556953 N (independent, -0.03 %).
+
+- id: holtrop-rb
+  function: digitalmodel.naval_architecture.holtrop_mennen:bulbous_bow_resistance
+  call: digitalmodel.naval_architecture.holtrop_mennen:bulbous_bow_resistance
+  kwargs: {speed_ms: 12.86111111111111, abt: 20.0, tf: 10.0, hb: 4.0}
+  expected: {rb: 49.0}
+  tolerance: {rel: 0.0102}
+  units: {speed_ms: m/s, abt: m2, tf: m, hb: m, rb: N}
+  source:
+    type: published_table
+    ref: H82 p. 168 and p. 170, RB = 0.049 kN (two figures, so half a last digit, 1.02 %)
+  hand_calculation: PB = 0.56 sqrt(20) / (10 - 6) = 0.626099; Fni = 12.8611 / sqrt(9.80665 (10 - 4 - 1.118034) + 0.15 x 165.41) = 1.70955; RB = 0.11 exp(-3 PB^-2) Fni^3 20^1.5 x 1025 x 9.80665 / (1 + Fni^2) = 49.19 N (independent).
+
+- id: holtrop-rtr-dry-transom
+  function: digitalmodel.naval_architecture.holtrop_mennen:transom_resistance
+  call: digitalmodel.naval_architecture.holtrop_mennen:transom_resistance
+  kwargs: {speed_ms: 12.86111111111111, at: 16.0, beam: 32.0, cwp: 0.75, lwl: 205.0}
+  expected: {rtr: 0.0}
+  tolerance: {abs: 1.0e-9}
+  units: {speed_ms: m/s, at: m2, beam: m, cwp: "-", lwl: m, rtr: N}
+  source:
+    type: published_table
+    ref: H82 p. 168 (c6 = 0 for FnT >= 5) and p. 170, RTR = 0
+  hand_calculation: FnT = 12.8611 / sqrt(2 x 9.80665 x 16 / (32 + 24)) = 5.433 > 5, so c6 = 0 and RTR = 0.
+
+- id: holtrop-ca
+  function: digitalmodel.naval_architecture.holtrop_mennen:correlation_allowance
+  call: digitalmodel.naval_architecture.holtrop_mennen:correlation_allowance
+  kwargs: {lwl: 205.0, cb: 0.5716463414634146, draft: 10.0, c2: 0.7594733474184135}
+  expected: {ca: 0.000352}
+  tolerance: {rel: 1.5e-3}
+  units: {lwl: m, cb: "-", draft: m, c2: "-", ca: "-"}
+  source:
+    type: published_table
+    ref: H82 p. 168 and p. 170, CA = 0.000352
+  hand_calculation: c4 = min(10/205, 0.04) = 0.04 removes the last term; 0.006 x 305^-0.16 - 0.00205 = 0.000352499 (independent).
+
+- id: holtrop-total-h82
+  function: digitalmodel.naval_architecture.holtrop_mennen:total_resistance
+  call: digitalmodel.naval_architecture.holtrop_mennen:total_resistance
+  kwargs: {lwl: 205.0, beam: 32.0, draft: 10.0, cb: 0.5716463414634146, cm: 0.98, cwp: 0.75, cp: 0.583312593330015, lcb_pct: -0.75, cstern: 10, speed_ms: 12.86111111111111, abt: 20.0, tf: 10.0, hb: 4.0, at: 16.0, appendage_areas: [50.0], appendage_factors: [1.5]}
+  expected: {rt: 1793260.0}
+  tolerance: {rel: 1.0e-3}
+  units: {lwl: m, beam: m, draft: m, cb: "-", cm: "-", cwp: "-", cp: "-", lcb_pct: "% L", cstern: "-", speed_ms: m/s, abt: m2, tf: m, hb: m, at: m2, appendage_areas: m2, appendage_factors: "-", rt: N}
+  source:
+    type: published_table
+    ref: H82 p. 170, Rtotal = 1793.26 kN
+  hand_calculation: RF (1+k1) + RAPP + RW + RB + RTR + RA = 1005773 + 8837 + 556953 + 49 + 0 + 220572 = 1792191 N (independent, -0.06 %).
+
+- id: holtrop-total-numpy-int-dimensions
+  function: digitalmodel.naval_architecture.holtrop_mennen:total_resistance
+  call: digitalmodel.naval_architecture.holtrop_mennen:total_resistance
+  kwargs: {lwl: {int64: 205}, beam: {int64: 32}, draft: {int64: 10}, cb: 0.5716463414634146, cm: 0.98, cwp: 0.75, cp: 0.583312593330015, lcb_pct: -0.75, cstern: {int64: 10}, speed_ms: 12.86111111111111, abt: {int64: 20}, tf: {int64: 10}, hb: {int64: 4}, at: {int64: 16}, appendage_areas: [50.0], appendage_factors: [1.5]}
+  expected: {rt: 1793260.0}
+  tolerance: {rel: 1.0e-3}
+  units: {lwl: m, beam: m, draft: m, cb: "-", cm: "-", cwp: "-", cp: "-", lcb_pct: "% L", cstern: "-", speed_ms: m/s, abt: m2, tf: m, hb: m, at: m2, appendage_areas: m2, appendage_factors: "-", rt: N}
+  source:
+    type: published_table
+    ref: H82 p. 170 with the dimensions given as NumPy integers
+  hand_calculation: As holtrop-total-h82.
+
+- id: holtrop-workflow-hull-resistance
+  function: digitalmodel.naval_architecture.workflow_calculations:run_hull_resistance
+  call: digitalmodel.naval_architecture.workflow_calculations:run_hull_resistance
+  args:
+    - hull: {lwl_m: 205.0, beam_m: 32.0, draft_m: 10.0, displacement_m3: 37500.0, midship_area_m2: 313.6, waterplane_area_m2: 4920.0, lcb_pct: -0.75, cstern: 10, bulbous_bow_area_m2: 20.0, transom_area_m2: 16.0, bulb_centre_height_m: 4.0, draft_forward_m: 10.0, appendage_areas_m2: [50.0], appendage_factors: [1.5]}
+      operating: {speed_ms: 12.86111111111111}
+  outputs: {rt: total_resistance_N, pe: effective_power_W, s: wetted_surface_m2}
+  expected: {rt: 1793260.0, pe: 23063000.0, s: 7381.45}
+  tolerance: {rel: 1.0e-3}
+  units: {rt: N, pe: W, s: m2}
+  source:
+    type: published_table
+    ref: H82 p. 170 through the hull-resistance workflow (CM = 313.6 / 320 = 0.98, CWP = 4920 / 6560 = 0.75, CP = CB / CM)
+  hand_calculation: Same ship as holtrop-total-h82, coefficients derived by the workflow from areas and displacement.
+
+- id: holtrop-refuses-fn-above-0p4
+  function: digitalmodel.naval_architecture.holtrop_mennen:total_resistance
+  call: digitalmodel.naval_architecture.holtrop_mennen:total_resistance
+  kwargs: {lwl: 205.0, beam: 32.0, draft: 10.0, cb: 0.5716463414634146, cm: 0.98, cwp: 0.75, cp: 0.583312593330015, lcb_pct: -0.75, cstern: 10, speed_ms: 18.4, abt: 20.0, tf: 10.0, hb: 4.0, at: 16.0}
+  expected: {raises: ValueError}
+  units: {lwl: m, beam: m, draft: m, cb: "-", cm: "-", cwp: "-", cp: "-", lcb_pct: "% L", cstern: "-", speed_ms: m/s, abt: m2, tf: m, hb: m, at: m2, raises: "-"}
+  source:
+    type: published_table
+    ref: Holtrop 1984 (ISP 31 (363)) Sec. 2, the 1982 wave formula holds for Fn <= 0.4
+  hand_calculation: Fn = 18.4 / sqrt(9.80665 x 205) = 0.4104 > 0.4, refusal expected.
+
+- id: holtrop-refuses-nan-speed
+  function: digitalmodel.naval_architecture.holtrop_mennen:total_resistance
+  call: digitalmodel.naval_architecture.holtrop_mennen:total_resistance
+  kwargs: {lwl: 205.0, beam: 32.0, draft: 10.0, cb: 0.5716463414634146, cm: 0.98, cwp: 0.75, cp: 0.583312593330015, lcb_pct: -0.75, cstern: 10, speed_ms: .nan, abt: 20.0, tf: 10.0, hb: 4.0, at: 16.0}
+  expected: {raises: ValueError}
+  units: {lwl: m, beam: m, draft: m, cb: "-", cm: "-", cwp: "-", cp: "-", lcb_pct: "% L", cstern: "-", speed_ms: m/s, abt: m2, tf: m, hb: m, at: m2, raises: "-"}
+  source:
+    type: hand_calculation
+    ref: a NaN speed has no resistance
+  hand_calculation: Refusal expected.
+
+- id: holtrop-refuses-zero-speed
+  function: digitalmodel.naval_architecture.holtrop_mennen:wave_resistance
+  call: digitalmodel.naval_architecture.holtrop_mennen:wave_resistance
+  kwargs: {lwl: 205.0, beam: 32.0, draft: 10.0, cb: 0.5716463414634146, cm: 0.98, cwp: 0.75, cp: 0.583312593330015, lcb_pct: -0.75, cstern: 10, speed_ms: 0.0, abt: 20.0, tf: 10.0, hb: 4.0, at: 16.0}
+  expected: {raises: ValueError}
+  units: {lwl: m, beam: m, draft: m, cb: "-", cm: "-", cwp: "-", cp: "-", lcb_pct: "% L", cstern: "-", speed_ms: m/s, abt: m2, tf: m, hb: m, at: m2, raises: "-"}
+  source:
+    type: published_table
+    ref: H82 p. 167, RW has Fn^-0.9 and Fn^-2, undefined at Fn = 0
+  hand_calculation: The formula has no value at zero speed; refusal expected.
+
+# ===========================================================================
+# ITTC-1978 model-ship transfer of CT (form factor method)
+# ===========================================================================
+- id: transfer-model-to-ship
+  function: digitalmodel.naval_architecture.friction_scaling:transfer_model_to_ship
+  call: digitalmodel.naval_architecture.friction_scaling:transfer_model_to_ship
+  kwargs: {ct_model: 0.005, re_model: 1.0e+7, re_ship: 1.0e+9, form_factor_k: 0.2, fn_model: 0.25, fn_ship: 0.25, ca_ship: 0.0002, cite: false}
+  outputs: {ct_ship: ct_ship, cr: cr}
+  expected: {ct_ship: 0.0034367346938775512, cr: 0.0014}
+  tolerance: {rel: 1.0e-12}
+  units: {ct_model: "-", re_model: "-", re_ship: "-", form_factor_k: "-", fn_model: "-", fn_ship: "-", ca_ship: "-", cite: "-", ct_ship: "-", cr: "-"}
+  source:
+    type: standard
+    ref: ITTC Recommended Procedure 7.5-02-03-01.4, CTS = (1+k) CFS + CR + dCF + CA, CR = CTM - (1+k) CFM
+  hand_calculation: CFM = 0.003, CFS = 0.00153061; CR = 0.005 - 1.2 x 0.003 = 0.0014; CTS = 1.2 x 0.00153061 + 0.0014 + 0.0002 = 0.00343673.
+
+- id: transfer-ship-to-model
+  function: digitalmodel.naval_architecture.friction_scaling:transfer_ship_to_model
+  call: digitalmodel.naval_architecture.friction_scaling:transfer_ship_to_model
+  kwargs: {ct_ship: 0.0035, re_model: 1.0e+7, re_ship: 1.0e+9, form_factor_k: 0.2, fn_model: 0.25, fn_ship: 0.25, ca_ship: 0.0002, delta_cf: 0.0001, cite: false}
+  outputs: {ct_model: ct_model, cr: cr}
+  expected: {ct_model: 0.004963265306122449, cr: 0.001363265306122449}
+  tolerance: {rel: 1.0e-12}
+  units: {ct_ship: "-", re_model: "-", re_ship: "-", form_factor_k: "-", fn_model: "-", fn_ship: "-", ca_ship: "-", delta_cf: "-", cite: "-", ct_model: "-", cr: "-"}
+  source:
+    type: standard
+    ref: ITTC Recommended Procedure 7.5-02-03-01.4, the same relation inverted at conserved CR
+  hand_calculation: CR = 0.0035 - 1.2 x 0.00153061 - 0.0002 - 0.0001 = 0.00136327; CTM = 1.2 x 0.003 + 0.00136327 = 0.00496327.
+
+- id: transfer-refuses-froude-mismatch
+  function: digitalmodel.naval_architecture.friction_scaling:transfer_model_to_ship
+  call: digitalmodel.naval_architecture.friction_scaling:transfer_model_to_ship
+  kwargs: {ct_model: 0.005, re_model: 1.0e+7, re_ship: 1.0e+9, form_factor_k: 0.2, fn_model: 0.25, fn_ship: 0.26, cite: false}
+  expected: {raises: ValueError}
+  units: {ct_model: "-", re_model: "-", re_ship: "-", form_factor_k: "-", fn_model: "-", fn_ship: "-", cite: "-", raises: "-"}
+  source:
+    type: standard
+    ref: ITTC 7.5-02-03-01.4, CR is transferred at equal Froude number
+  hand_calculation: Fn 0.25 against 0.26 differ by 3.8 %, beyond the 0.1 % tolerance; refusal expected.
+
+# ===========================================================================
+# Alternative-fuel chain: power -> fuel mass -> tank volume
+# ===========================================================================
+- id: fuel-endurance-hours
+  function: digitalmodel.alt_fuel_ship_sizing.lh2_fuel_chain:endurance_hours
+  call: digitalmodel.alt_fuel_ship_sizing.lh2_fuel_chain:endurance_hours
+  kwargs: {distance_nm: 3000.0, speed_kn: 15.0}
+  expected: {hours: 200.0}
+  tolerance: {rel: 1.0e-12}
+  units: {distance_nm: nmi, speed_kn: kn, hours: h}
+  source:
+    type: hand_calculation
+    ref: definition of the knot (1 nmi per hour), SI brochure, BIPM, Table 8
+  hand_calculation: 3000 / 15 = 200 h.
+
+- id: fuel-endurance-refuses-nan
+  function: digitalmodel.alt_fuel_ship_sizing.lh2_fuel_chain:endurance_hours
+  call: digitalmodel.alt_fuel_ship_sizing.lh2_fuel_chain:endurance_hours
+  kwargs: {distance_nm: .nan, speed_kn: 15.0}
+  expected: {raises: ValueError}
+  units: {distance_nm: nmi, speed_kn: kn, raises: "-"}
+  source:
+    type: hand_calculation
+    ref: a NaN distance has no endurance; the function refuses a non-positive distance
+  hand_calculation: Refusal expected; NaN <= 0 is false, so a NaN check is needed.
+
+- id: fuel-electrical-power
+  function: digitalmodel.alt_fuel_ship_sizing.lh2_fuel_chain:electrical_power_kw
+  call: digitalmodel.alt_fuel_ship_sizing.lh2_fuel_chain:electrical_power_kw
+  kwargs: {shaft_power_kw: 5000.0, hotel_load_kw: 500.0, eta_electric_drivetrain: 0.95}
+  expected: {p: 5763.1578947368425}
+  tolerance: {rel: 1.0e-12}
+  units: {shaft_power_kw: kW, hotel_load_kw: kW, eta_electric_drivetrain: "-", p: kW}
+  source:
+    type: hand_calculation
+    ref: energy balance, P_elec = P_shaft / eta + P_hotel
+  hand_calculation: 5000 / 0.95 + 500 = 5763.158 kW.
+
+- id: fuel-electrical-refuses-nan-shaft
+  function: digitalmodel.alt_fuel_ship_sizing.lh2_fuel_chain:electrical_power_kw
+  call: digitalmodel.alt_fuel_ship_sizing.lh2_fuel_chain:electrical_power_kw
+  kwargs: {shaft_power_kw: .nan, hotel_load_kw: 500.0, eta_electric_drivetrain: 0.95}
+  expected: {raises: ValueError}
+  units: {shaft_power_kw: kW, hotel_load_kw: kW, eta_electric_drivetrain: "-", raises: "-"}
+  source:
+    type: hand_calculation
+    ref: a NaN shaft power has no electrical demand
+  hand_calculation: Refusal expected.
+
+- id: fuel-mass-flow-lh2
+  function: digitalmodel.alt_fuel_ship_sizing.lh2_fuel_chain:fuel_mass_flow_kg_per_h
+  call: digitalmodel.alt_fuel_ship_sizing.lh2_fuel_chain:fuel_mass_flow_kg_per_h
+  kwargs: {electrical_demand_kw: 5763.1578947368425, eta_fuel_cell_lhv: 0.5, lhv_mj_per_kg: 119.96}
+  expected: {mdot: 345.90477527596926}
+  tolerance: {rel: 1.0e-12}
+  units: {electrical_demand_kw: kW, eta_fuel_cell_lhv: "-", lhv_mj_per_kg: MJ/kg, mdot: kg/h}
+  source:
+    type: hand_calculation
+    ref: mdot = P / (eta LHV); 1 kW h = 3.6 MJ
+  hand_calculation: 5763.158 / 0.5 x 3.6 / 119.96 = 345.905 kg/h.
+
+- id: fuel-mass-flow-zero-demand
+  function: digitalmodel.alt_fuel_ship_sizing.lh2_fuel_chain:fuel_mass_flow_kg_per_h
+  call: digitalmodel.alt_fuel_ship_sizing.lh2_fuel_chain:fuel_mass_flow_kg_per_h
+  kwargs: {electrical_demand_kw: 0.0, eta_fuel_cell_lhv: 0.5, lhv_mj_per_kg: 119.96}
+  expected: {mdot: 0.0}
+  tolerance: {abs: 0.0}
+  units: {electrical_demand_kw: kW, eta_fuel_cell_lhv: "-", lhv_mj_per_kg: MJ/kg, mdot: kg/h}
+  source:
+    type: hand_calculation
+    ref: no demand, no fuel
+  hand_calculation: 0 kg/h.
+
+- id: fuel-mass-flow-refuses-nan-lhv
+  function: digitalmodel.alt_fuel_ship_sizing.lh2_fuel_chain:fuel_mass_flow_kg_per_h
+  call: digitalmodel.alt_fuel_ship_sizing.lh2_fuel_chain:fuel_mass_flow_kg_per_h
+  kwargs: {electrical_demand_kw: 1000.0, eta_fuel_cell_lhv: 0.5, lhv_mj_per_kg: .nan}
+  expected: {raises: ValueError}
+  units: {electrical_demand_kw: kW, eta_fuel_cell_lhv: "-", lhv_mj_per_kg: MJ/kg, raises: "-"}
+  source:
+    type: hand_calculation
+    ref: a NaN heating value has no fuel mass; the function refuses a non-positive LHV
+  hand_calculation: Refusal expected.
+
+- id: fuel-lhv-hydrogen
+  function: digitalmodel.alt_fuel_ship_sizing.lh2_fuel_chain:fuel_preset
+  call: digitalmodel.alt_fuel_ship_sizing.lh2_fuel_chain:fuel_preset
+  args: [lh2]
+  outputs: {lhv: lhv_mj_per_kg}
+  expected: {lhv: 119.96051352263031}
+  tolerance: {rel: 1.0e-3}
+  units: {lhv: MJ/kg}
+  source:
+    type: hand_calculation
+    ref: CODATA key values (1989) and NIST Chemistry WebBook, dfH H2O(g) = -241.826 kJ/mol, M(H2) = 2.01588 g/mol
+  hand_calculation: H2 + 1/2 O2 -> H2O(g); 241.826 / 2.01588 = 119.9605 MJ/kg.
+
+- id: fuel-lhv-ammonia
+  function: digitalmodel.alt_fuel_ship_sizing.lh2_fuel_chain:fuel_preset
+  call: digitalmodel.alt_fuel_ship_sizing.lh2_fuel_chain:fuel_preset
+  args: [nh3_refrigerated]
+  outputs: {lhv: lhv_mj_per_kg}
+  expected: {lhv: 18.601861366372095}
+  tolerance: {rel: 3.0e-3}
+  units: {lhv: MJ/kg}
+  source:
+    type: hand_calculation
+    ref: CODATA key values and NIST Chemistry WebBook, dfH NH3(g) = -45.94 kJ/mol (Chase 1998 -45.90), M = 17.0305 g/mol
+  hand_calculation: NH3(g) + 3/4 O2 -> 1/2 N2 + 3/2 H2O(g); (1.5 x 241.826 - 45.94) / 17.0305 = 316.799 / 17.0305 = 18.6019 MJ/kg (gas basis; liquid feed is lower by the heat of vaporization).
+
+- id: fuel-lhv-methanol
+  function: digitalmodel.alt_fuel_ship_sizing.lh2_fuel_chain:fuel_preset
+  call: digitalmodel.alt_fuel_ship_sizing.lh2_fuel_chain:fuel_preset
+  args: [methanol]
+  outputs: {lhv: lhv_mj_per_kg}
+  expected: {lhv: 19.918}
+  tolerance: {rel: 3.0e-3}
+  units: {lhv: MJ/kg}
+  source:
+    type: hand_calculation
+    ref: CODATA key values for CO2(g) and H2O(g); NIST Chemistry WebBook liquid methanol dfH -238.4 and -239.5 kJ/mol; M = 32.0419 g/mol
+  hand_calculation: CH3OH(l) + 3/2 O2 -> CO2 + 2 H2O(g); (393.51 + 483.652 - 238.4) / 32.0419 = 19.935 and with -239.5, 19.901 MJ/kg; mean 19.918, spread 0.09 %.
+
+- id: fuel-density-lh2
+  function: digitalmodel.alt_fuel_ship_sizing.lh2_fuel_chain:fuel_preset
+  call: digitalmodel.alt_fuel_ship_sizing.lh2_fuel_chain:fuel_preset
+  args: [lh2]
+  outputs: {rho: density_kg_per_m3}
+  expected: {rho: 70.83}
+  tolerance: {rel: 2.0e-3}
+  units: {rho: kg/m3}
+  assumed: true
+  source:
+    type: published_table
+    ref: NIST Chemistry WebBook fluid tables (Leachman et al. 2009 EOS), parahydrogen saturated liquid at 0.101325 MPa
+  hand_calculation: Interpolated 70.83 kg/m3 (normal hydrogen 70.85). One primary source only, so assumed.
+
+- id: fuel-density-ammonia
+  function: digitalmodel.alt_fuel_ship_sizing.lh2_fuel_chain:fuel_preset
+  call: digitalmodel.alt_fuel_ship_sizing.lh2_fuel_chain:fuel_preset
+  args: [nh3_refrigerated]
+  outputs: {rho: density_kg_per_m3}
+  expected: {rho: 681.6}
+  tolerance: {rel: 2.0e-3}
+  units: {rho: kg/m3}
+  assumed: true
+  source:
+    type: published_table
+    ref: NIST Chemistry WebBook fluid tables, ammonia saturated liquid at 0.101325 MPa (239.83 K)
+  hand_calculation: Interpolated between 681.92 (239.60 K) and 681.49 kg/m3 (239.95 K). One source only, so assumed.
+
+- id: fuel-density-methanol
+  function: digitalmodel.alt_fuel_ship_sizing.lh2_fuel_chain:fuel_preset
+  call: digitalmodel.alt_fuel_ship_sizing.lh2_fuel_chain:fuel_preset
+  args: [methanol]
+  outputs: {rho: density_kg_per_m3}
+  expected: {rho: 791.01}
+  tolerance: {rel: 2.0e-3}
+  units: {rho: kg/m3}
+  assumed: true
+  source:
+    type: published_table
+    ref: NIST Chemistry WebBook fluid tables, methanol liquid at 293.15 K, 0.101325 MPa
+  hand_calculation: 791.01 kg/m3 tabulated. One source checked, so assumed.
+
+- id: fuel-hvap-ammonia
+  function: digitalmodel.alt_fuel_ship_sizing.lh2_fuel_chain:fuel_preset
+  call: digitalmodel.alt_fuel_ship_sizing.lh2_fuel_chain:fuel_preset
+  args: [nh3_refrigerated]
+  outputs: {hvap: heat_of_vaporization_kj_per_kg}
+  expected: {hvap: 1369.7}
+  tolerance: {rel: 3.0e-3}
+  units: {hvap: kJ/kg}
+  assumed: true
+  source:
+    type: published_table
+    ref: NIST Chemistry WebBook fluid tables, ammonia at 0.101325 MPa, h_vapour - h_liquid
+  hand_calculation: 1564.1 - 194.4 = 1369.7 kJ/kg. One source only, so assumed.
+
+- id: fuel-tank-volume-by-energy-lh2
+  function: digitalmodel.alt_fuel_ship_sizing.lh2_fuel_chain:size_fuel_chain
+  call: digitalmodel.alt_fuel_ship_sizing.lh2_fuel_chain:size_fuel_chain
+  kwargs:
+    distance_nm: 1500.0
+    speed_kn: 15.0
+    shaft_power_kw: 1000.0
+    hotel_load_kw: 0.0
+    eta_electric_drivetrain: 1.0
+    eta_fuel_cell_lhv: 1.0
+    tank: {new: "digitalmodel.alt_fuel_ship_sizing.lh2_fuel_chain:TankParameters", kwargs: {ullage_fraction: 0.08, insulation_heat_flux_w_per_m2: 1.0}}
+    fuel: {new: "digitalmodel.alt_fuel_ship_sizing.lh2_fuel_chain:FuelProperties", kwargs: {density_kg_per_m3: 70.83, lhv_mj_per_kg: 119.96051352263031, heat_of_vaporization_kj_per_kg: 446.0, storage_temperature_k: 20.27}}
+    fuel_margin_fraction: 0.0
+  outputs: {mass: required_fuel_mass_kg, net: net_tank_volume_m3, gross: gross_tank_volume_m3}
+  expected: {mass: 3000.987486870725, net: 42.36887599704539, gross: 46.05312608374499}
+  tolerance: {rel: 1.0e-9}
+  units: {distance_nm: nmi, speed_kn: kn, shaft_power_kw: kW, hotel_load_kw: kW, eta_electric_drivetrain: "-", eta_fuel_cell_lhv: "-", tank: "-", fuel: "-", fuel_margin_fraction: "-", mass: kg, net: m3, gross: m3}
+  source:
+    type: hand_calculation
+    ref: energy density, m = E / LHV, V = m / rho, gross = V / (1 - ullage); BOG consumed by the fuel cell so none is added
+  hand_calculation: E = 1000 kW x 100 h x 3.6 = 360000 MJ; m = 360000 / 119.9605 = 3000.99 kg; V = 3000.99 / 70.83 = 42.369 m3; gross 42.369 / 0.92 = 46.053 m3.
+
+- id: fuel-tank-volume-by-energy-nh3
+  function: digitalmodel.alt_fuel_ship_sizing.lh2_fuel_chain:size_fuel_chain
+  call: digitalmodel.alt_fuel_ship_sizing.lh2_fuel_chain:size_fuel_chain
+  kwargs:
+    distance_nm: 1500.0
+    speed_kn: 15.0
+    shaft_power_kw: 1000.0
+    hotel_load_kw: 0.0
+    eta_electric_drivetrain: 1.0
+    eta_fuel_cell_lhv: 1.0
+    tank: {new: "digitalmodel.alt_fuel_ship_sizing.lh2_fuel_chain:TankParameters", kwargs: {ullage_fraction: 0.08, insulation_heat_flux_w_per_m2: 1.0}}
+    fuel: {new: "digitalmodel.alt_fuel_ship_sizing.lh2_fuel_chain:FuelProperties", kwargs: {density_kg_per_m3: 681.6, lhv_mj_per_kg: 18.601861366372095, heat_of_vaporization_kj_per_kg: 1369.7, storage_temperature_k: 239.83}}
+    fuel_margin_fraction: 0.0
+  outputs: {mass: required_fuel_mass_kg, net: net_tank_volume_m3}
+  expected: {mass: 19352.90199779671, net: 28.39334213291771}
+  tolerance: {rel: 1.0e-9}
+  units: {distance_nm: nmi, speed_kn: kn, shaft_power_kw: kW, hotel_load_kw: kW, eta_electric_drivetrain: "-", eta_fuel_cell_lhv: "-", tank: "-", fuel: "-", fuel_margin_fraction: "-", mass: kg, net: m3}
+  source:
+    type: hand_calculation
+    ref: energy density as fuel-tank-volume-by-energy-lh2
+  hand_calculation: m = 360000 / 18.60186 = 19352.9 kg; V = 19352.9 / 681.6 = 28.393 m3 (0.67 of the LH2 tank for the same energy).
+
+- id: fuel-tank-volume-by-energy-methanol-margin
+  function: digitalmodel.alt_fuel_ship_sizing.lh2_fuel_chain:size_fuel_chain
+  call: digitalmodel.alt_fuel_ship_sizing.lh2_fuel_chain:size_fuel_chain
+  kwargs:
+    distance_nm: 1500.0
+    speed_kn: 15.0
+    shaft_power_kw: 1000.0
+    hotel_load_kw: 0.0
+    eta_electric_drivetrain: 1.0
+    eta_fuel_cell_lhv: 1.0
+    tank: {new: "digitalmodel.alt_fuel_ship_sizing.lh2_fuel_chain:TankParameters", kwargs: {ullage_fraction: 0.0, insulation_heat_flux_w_per_m2: 1.0}}
+    fuel: {new: "digitalmodel.alt_fuel_ship_sizing.lh2_fuel_chain:FuelProperties", kwargs: {density_kg_per_m3: 791.01, lhv_mj_per_kg: 19.918, heat_of_vaporization_kj_per_kg: 1100.0, storage_temperature_k: 293.15}}
+    fuel_margin_fraction: 0.1
+  outputs: {mass: required_fuel_mass_kg, net: net_tank_volume_m3}
+  expected: {mass: 19881.514208253844, net: 25.13433990499974}
+  tolerance: {rel: 1.0e-9}
+  units: {distance_nm: nmi, speed_kn: kn, shaft_power_kw: kW, hotel_load_kw: kW, eta_electric_drivetrain: "-", eta_fuel_cell_lhv: "-", tank: "-", fuel: "-", fuel_margin_fraction: "-", mass: kg, net: m3}
+  source:
+    type: hand_calculation
+    ref: energy density with a 10 % design margin on the burned fuel
+  hand_calculation: m = 1.1 x 360000 / 19.918 = 19881.51 kg; V = 19881.51 / 791.01 = 25.1343 m3.
+
+- id: fuel-tank-volume-lh2-preset
+  function: digitalmodel.alt_fuel_ship_sizing.lh2_fuel_chain:size_fuel_chain
+  call: digitalmodel.alt_fuel_ship_sizing.lh2_fuel_chain:size_fuel_chain
+  kwargs:
+    distance_nm: 1500.0
+    speed_kn: 15.0
+    shaft_power_kw: 1000.0
+    hotel_load_kw: 0.0
+    eta_electric_drivetrain: 1.0
+    eta_fuel_cell_lhv: 1.0
+    tank: {new: "digitalmodel.alt_fuel_ship_sizing.lh2_fuel_chain:TankParameters", kwargs: {ullage_fraction: 0.08, insulation_heat_flux_w_per_m2: 1.0}}
+    fuel: {new: "digitalmodel.alt_fuel_ship_sizing.lh2_fuel_chain:fuel_preset", args: [lh2]}
+    fuel_margin_fraction: 0.0
+  outputs: {net: net_tank_volume_m3}
+  expected: {net: 42.36887599704539}
+  tolerance: {rel: 3.0e-3}
+  units: {distance_nm: nmi, speed_kn: kn, shaft_power_kw: kW, hotel_load_kw: kW, eta_electric_drivetrain: "-", eta_fuel_cell_lhv: "-", tank: "-", fuel: "-", fuel_margin_fraction: "-", net: m3}
+  assumed: true
+  source:
+    type: hand_calculation
+    ref: as fuel-tank-volume-by-energy-lh2, through the module's LH2 preset (density single-source, so assumed)
+  hand_calculation: 42.369 m3 with CODATA LHV and NIST density.
+
+- id: fuel-tank-cylinder-geometry
+  function: digitalmodel.alt_fuel_ship_sizing.lh2_fuel_chain:cylindrical_tank_geometry
+  call: digitalmodel.alt_fuel_ship_sizing.lh2_fuel_chain:cylindrical_tank_geometry
+  kwargs: {gross_volume_m3: 1000.0, length_to_diameter: 5.0}
+  outputs: {d: diameter_m, l: length_m, a: surface_area_m2}
+  expected: {d: 6.338405767549083, l: 31.692028837745415, a: 694.1808652464006}
+  tolerance: {rel: 1.0e-12}
+  units: {gross_volume_m3: m3, length_to_diameter: "-", d: m, l: m, a: m2}
+  source:
+    type: hand_calculation
+    ref: right circular cylinder, V = pi D^2 L / 4, A = pi D L + pi D^2 / 2
+  hand_calculation: D = (4000 / (5 pi))^(1/3) = 6.338406 m; L = 31.692 m; A = pi x 6.3384 x 31.692 + pi x 6.3384^2 / 2 = 694.181 m2.
+
+- id: fuel-boil-off-lh2
+  function: digitalmodel.alt_fuel_ship_sizing.lh2_fuel_chain:boil_off
+  call: digitalmodel.alt_fuel_ship_sizing.lh2_fuel_chain:boil_off
+  kwargs:
+    tank_geometry: {new: "digitalmodel.alt_fuel_ship_sizing.lh2_fuel_chain:cylindrical_tank_geometry", args: [1000.0, 5.0]}
+    tank: {new: "digitalmodel.alt_fuel_ship_sizing.lh2_fuel_chain:TankParameters", kwargs: {ullage_fraction: 0.08, insulation_heat_flux_w_per_m2: 1.0}}
+    fuel: {new: "digitalmodel.alt_fuel_ship_sizing.lh2_fuel_chain:FuelProperties", kwargs: {density_kg_per_m3: 70.85, lhv_mj_per_kg: 119.96, heat_of_vaporization_kj_per_kg: 446.0, storage_temperature_k: 20.28}}
+  outputs: {bog: bog_kg_per_day, bor: bog_rate_percent_per_day}
+  expected: {bog: 134.47808689975113, bor: 0.20631169172432748}
+  tolerance: {rel: 1.0e-12}
+  units: {tank_geometry: "-", tank: "-", fuel: "-", bog: kg/d, bor: "%/d"}
+  source:
+    type: hand_calculation
+    ref: heat-leak boil-off, mdot = q A / h_vap; BOR on the full-load liquid mass
+  hand_calculation: Q = 1 x 694.181 W; mdot = 694.181 / 446000 x 86400 = 134.478 kg/d; full load 70.85 x 1000 x 0.92 = 65182 kg; BOR = 0.20631 %/d.
+
+- id: fuel-lost-bog-fixed-point
+  function: digitalmodel.alt_fuel_ship_sizing.lh2_fuel_chain:size_fuel_chain
+  adapter: lost_bog_balance
+  inputs: {fuel: lh2, distance_nm: 3000.0, speed_kn: 15.0, shaft_power_kw: 1000.0, heat_flux_w_per_m2: 5.0, ullage_fraction: 0.08, length_to_diameter: 5.0}
+  expected: {required_fuel_mass_kg: 7304.4023569714955, bog_lost_kg: 1302.4016900825325}
+  tolerance: {rel: 1.0e-6}
+  units: {fuel: "-", distance_nm: nmi, speed_kn: kn, shaft_power_kw: kW, heat_flux_w_per_m2: W/m2, ullage_fraction: "-", length_to_diameter: "-", required_fuel_mass_kg: kg, bog_lost_kg: kg}
+  source:
+    type: hand_calculation
+    ref: mass balance m = burn + BOG(m) over the voyage, the cylinder and heat-leak relations above, the module's LH2 preset as input (70.85 kg/m3, 119.96 MJ/kg, 446 kJ/kg)
+  hand_calculation: >-
+    burn = 1000 x 200 x 3.6 / 119.96 = 6002.0007 kg; solved m - burn - lost(m) = 0 by
+    bisection to 1e-12 kg, lost(m) = 5 A(m) x 86400 / 446000 x 200 / 24 with
+    A from V = m / 70.85 / 0.92: m = 7304.4024 kg, lost = 1302.4017 kg.
+
+# ===========================================================================
+# ITC 69 tonnage (Annex I, Regulations 3 and 4)
+# ===========================================================================
+- id: tonnage-gt-10000
+  function: digitalmodel.alt_fuel_ship_sizing.tonnage:gross_tonnage
+  call: digitalmodel.alt_fuel_ship_sizing.tonnage:gross_tonnage
+  kwargs: {total_enclosed_volume_m3: 10000.0}
+  expected: {gt: 2800.0}
+  tolerance: {rel: 1.0e-12}
+  units: {total_enclosed_volume_m3: m3, gt: "-"}
+  source:
+    type: standard
+    ref: ITC 69 Annex I Reg. 3, GT = K1 V, K1 = 0.2 + 0.02 log10 V (treaty text, UN Treaty Series vol. 1291)
+  hand_calculation: K1 = 0.2 + 0.02 x 4 = 0.28; GT = 2800.
+
+- id: tonnage-gt-small-craft
+  function: digitalmodel.alt_fuel_ship_sizing.tonnage:gross_tonnage
+  call: digitalmodel.alt_fuel_ship_sizing.tonnage:gross_tonnage
+  kwargs: {total_enclosed_volume_m3: 100.0}
+  expected: {gt: 24.0}
+  tolerance: {rel: 1.0e-12}
+  units: {total_enclosed_volume_m3: m3, gt: "-"}
+  source:
+    type: standard
+    ref: ITC 69 Annex I Reg. 3
+  hand_calculation: K1 = 0.24; GT = 24.
+
+- id: tonnage-gt-numpy-int
+  function: digitalmodel.alt_fuel_ship_sizing.tonnage:gross_tonnage
+  call: digitalmodel.alt_fuel_ship_sizing.tonnage:gross_tonnage
+  kwargs: {total_enclosed_volume_m3: {int64: 10000}}
+  expected: {gt: 2800.0}
+  tolerance: {rel: 1.0e-12}
+  units: {total_enclosed_volume_m3: m3, gt: "-"}
+  source:
+    type: standard
+    ref: ITC 69 Annex I Reg. 3 with a NumPy integer volume
+  hand_calculation: As tonnage-gt-10000.
+
+- id: tonnage-gt-refuses-zero
+  function: digitalmodel.alt_fuel_ship_sizing.tonnage:gross_tonnage
+  call: digitalmodel.alt_fuel_ship_sizing.tonnage:gross_tonnage
+  kwargs: {total_enclosed_volume_m3: 0.0}
+  expected: {raises: ValueError}
+  units: {total_enclosed_volume_m3: m3, raises: "-"}
+  source:
+    type: standard
+    ref: ITC 69 Annex I Reg. 3, log10 V undefined at V = 0
+  hand_calculation: Refusal expected.
+
+- id: tonnage-nt-with-passengers
+  function: digitalmodel.alt_fuel_ship_sizing.tonnage:tonnage
+  call: digitalmodel.alt_fuel_ship_sizing.tonnage:tonnage
+  kwargs: {total_enclosed_volume_m3: 20000.0, cargo_volume_m3: 12000.0, moulded_draught_m: 8.0, moulded_depth_m: 11.0, passengers_in_cabins_up_to_8_berths: 20, passengers_other: 100}
+  outputs: {gt: gross_tonnage, nt: net_tonnage, k3: k3}
+  expected: {gt: 5720.411998265593, nt: 3236.2698030547126, k3: 1.9650514997831994}
+  tolerance: {rel: 1.0e-12}
+  units: {total_enclosed_volume_m3: m3, cargo_volume_m3: m3, moulded_draught_m: m, moulded_depth_m: m, passengers_in_cabins_up_to_8_berths: "-", passengers_other: "-", gt: "-", nt: "-", k3: "-"}
+  source:
+    type: standard
+    ref: ITC 69 Annex I Reg. 4, NT = K2 Vc (4d/3D)^2 + K3 (N1 + N2/10), K3 = 1.25 (GT + 10000) / 10000
+  hand_calculation: >-
+    GT = (0.2 + 0.02 log10 20000) 20000 = 5720.412; K2 = 0.281584; (4 x 8 / 33)^2 =
+    0.940312; cargo term 3177.318 (> 0.25 GT = 1430.1); K3 = 1.965051; NT = 3177.318 +
+    1.965051 x (20 + 10) = 3236.270 (> 0.30 GT = 1716.1).
+
+- id: tonnage-nt-12-passengers-taken-as-zero
+  function: digitalmodel.alt_fuel_ship_sizing.tonnage:tonnage
+  call: digitalmodel.alt_fuel_ship_sizing.tonnage:tonnage
+  kwargs: {total_enclosed_volume_m3: 20000.0, cargo_volume_m3: 12000.0, moulded_draught_m: 8.0, moulded_depth_m: 11.0, passengers_in_cabins_up_to_8_berths: 12, passengers_other: 0}
+  outputs: {nt: net_tonnage}
+  expected: {nt: 3177.3182580612165}
+  tolerance: {rel: 1.0e-12}
+  units: {total_enclosed_volume_m3: m3, cargo_volume_m3: m3, moulded_draught_m: m, moulded_depth_m: m, passengers_in_cabins_up_to_8_berths: "-", passengers_other: "-", nt: "-"}
+  source:
+    type: standard
+    ref: ITC 69 Annex I Reg. 4(1)(c), N1 + N2 below 13 are taken as zero
+  hand_calculation: NT = cargo term 3177.318 only.
+
+- id: tonnage-nt-floor-0p30-gt
+  function: digitalmodel.alt_fuel_ship_sizing.tonnage:tonnage
+  call: digitalmodel.alt_fuel_ship_sizing.tonnage:tonnage
+  kwargs: {total_enclosed_volume_m3: 20000.0, cargo_volume_m3: 1000.0, moulded_draught_m: 8.0, moulded_depth_m: 11.0}
+  outputs: {nt: net_tonnage, cargo_floor: cargo_term_floor_applied, nt_floor: nt_floor_applied}
+  expected: {nt: 1716.1235994796778, cargo_floor: true, nt_floor: true}
+  tolerance: {rel: 1.0e-12}
+  units: {total_enclosed_volume_m3: m3, cargo_volume_m3: m3, moulded_draught_m: m, moulded_depth_m: m, nt: "-", cargo_floor: "-", nt_floor: "-"}
+  source:
+    type: standard
+    ref: ITC 69 Annex I Reg. 4(2), cargo term not less than 0.25 GT; NT not less than 0.30 GT
+  hand_calculation: K2 Vc f = 0.26 x 1000 x 0.940312 = 244.48 < 0.25 GT = 1430.10; NT = max(1430.10, 0.30 x 5720.412 = 1716.124) = 1716.124.
+
+- id: tonnage-nt-draught-factor-capped
+  function: digitalmodel.alt_fuel_ship_sizing.tonnage:tonnage
+  call: digitalmodel.alt_fuel_ship_sizing.tonnage:tonnage
+  kwargs: {total_enclosed_volume_m3: 20000.0, cargo_volume_m3: 12000.0, moulded_draught_m: 10.0, moulded_depth_m: 11.0}
+  outputs: {factor: draught_depth_factor, nt: net_tonnage}
+  expected: {factor: 1.0, nt: 3379.0034990510303}
+  tolerance: {rel: 1.0e-12}
+  units: {total_enclosed_volume_m3: m3, cargo_volume_m3: m3, moulded_draught_m: m, moulded_depth_m: m, factor: "-", nt: "-"}
+  source:
+    type: standard
+    ref: ITC 69 Annex I Reg. 4(2), (4d/3D)^2 not taken greater than unity
+  hand_calculation: (40/33)^2 = 1.469 -> 1; NT = 0.281584 x 12000 = 3379.003.
+
+# ===========================================================================
+# Speed-power trade study and wind assist
+# ===========================================================================
+- id: trade-cube-law
+  function: digitalmodel.alt_fuel_ship_sizing.trade_study:shaft_power_at_speed
+  call: digitalmodel.alt_fuel_ship_sizing.trade_study:shaft_power_at_speed
+  args:
+    - {new: "digitalmodel.alt_fuel_ship_sizing.trade_study:TradeStudyInputs", kwargs: {distance_nm: 3000.0, reference_speed_kn: 14.0, reference_shaft_power_kw: 5000.0, hotel_load_kw: 0.0, eta_electric_drivetrain: 0.95, eta_fuel_cell_lhv: 0.5, tank: {new: "digitalmodel.alt_fuel_ship_sizing.lh2_fuel_chain:TankParameters", kwargs: {insulation_heat_flux_w_per_m2: 1.0}}}}
+    - 12.0
+  expected: {p: 3148.68804664723}
+  tolerance: {rel: 1.0e-12}
+  units: {p: kW}
+  source:
+    type: textbook
+    ref: Admiralty (cube) law P ~ V^3 at constant displacement, e.g. Molland, Turnock and Hudson, Ship Resistance and Propulsion (2017) Ch. 16
+  hand_calculation: 5000 x (12/14)^3 = 3148.688 kW.
+
+- id: trade-curve-interpolation
+  function: digitalmodel.alt_fuel_ship_sizing.trade_study:shaft_power_at_speed
+  call: digitalmodel.alt_fuel_ship_sizing.trade_study:shaft_power_at_speed
+  args:
+    - {new: "digitalmodel.alt_fuel_ship_sizing.trade_study:TradeStudyInputs", kwargs: {distance_nm: 3000.0, reference_speed_kn: 14.0, reference_shaft_power_kw: 5000.0, hotel_load_kw: 0.0, eta_electric_drivetrain: 0.95, eta_fuel_cell_lhv: 0.5, tank: {new: "digitalmodel.alt_fuel_ship_sizing.lh2_fuel_chain:TankParameters", kwargs: {insulation_heat_flux_w_per_m2: 1.0}}, speed_power_curve: [[10.0, 2000.0], [12.0, 3000.0], [14.0, 5200.0]]}}
+    - 13.0
+  expected: {p: 4100.0}
+  tolerance: {rel: 1.0e-12}
+  units: {p: kW}
+  source:
+    type: hand_calculation
+    ref: linear interpolation between calm-water prediction points
+  hand_calculation: 3000 + (5200 - 3000) x 0.5 = 4100 kW.
+
+- id: trade-refuses-nan-speed
+  function: digitalmodel.alt_fuel_ship_sizing.trade_study:shaft_power_at_speed
+  call: digitalmodel.alt_fuel_ship_sizing.trade_study:shaft_power_at_speed
+  args:
+    - {new: "digitalmodel.alt_fuel_ship_sizing.trade_study:TradeStudyInputs", kwargs: {distance_nm: 3000.0, reference_speed_kn: 14.0, reference_shaft_power_kw: 5000.0, hotel_load_kw: 0.0, eta_electric_drivetrain: 0.95, eta_fuel_cell_lhv: 0.5, tank: {new: "digitalmodel.alt_fuel_ship_sizing.lh2_fuel_chain:TankParameters", kwargs: {insulation_heat_flux_w_per_m2: 1.0}}}}
+    - .nan
+  expected: {raises: ValueError}
+  units: {raises: "-"}
+  source:
+    type: hand_calculation
+    ref: a NaN speed has no power; the function refuses a non-positive speed
+  hand_calculation: Refusal expected.
+
+- id: wind-assist-saving
+  function: digitalmodel.alt_fuel_ship_sizing.wind_assist:wind_assist_saving
+  call: digitalmodel.alt_fuel_ship_sizing.wind_assist:wind_assist_saving
+  kwargs:
+    matrix: {new: "digitalmodel.alt_fuel_ship_sizing.wind_assist:ThrustMatrix.from_lists", args: [[0.0, 20.0], [0.0, 180.0], [[0.0, 0.0], [100.0, 100.0]]]}
+    wind_rose:
+      - {new: "digitalmodel.alt_fuel_ship_sizing.wind_assist:WindRoseBin", args: [10.0, 90.0, 0.5]}
+    ship_speed_kn: 12.0
+    required_shaft_power_kw: 2000.0
+    propulsive_efficiency: 0.7
+  outputs: {saving: expected_power_saving_kw, fraction: saving_fraction}
+  expected: {saving: 220.47619047619048, fraction: 0.11023809523809524}
+  tolerance: {rel: 1.0e-12}
+  units: {matrix: "-", wind_rose: "-", ship_speed_kn: kn, required_shaft_power_kw: kW, propulsive_efficiency: "-", saving: kW, fraction: "-"}
+  source:
+    type: hand_calculation
+    ref: P = T V / eta_D per bin, weighted by probability (MEPC.1/Circ.896 para 2.3.1 structure)
+  hand_calculation: Bilinear thrust at 10 m/s = 50 kN; V = 12 x 1852/3600 = 6.173333 m/s; 50 x 6.173333 / 0.7 = 440.952 kW; x 0.5 = 220.476 kW; / 2000 = 0.110238.
+
+- id: wind-assist-saving-capped-at-required
+  function: digitalmodel.alt_fuel_ship_sizing.wind_assist:wind_assist_saving
+  call: digitalmodel.alt_fuel_ship_sizing.wind_assist:wind_assist_saving
+  kwargs:
+    matrix: {new: "digitalmodel.alt_fuel_ship_sizing.wind_assist:ThrustMatrix.from_lists", args: [[0.0, 20.0], [0.0, 180.0], [[0.0, 0.0], [100.0, 100.0]]]}
+    wind_rose:
+      - {new: "digitalmodel.alt_fuel_ship_sizing.wind_assist:WindRoseBin", args: [20.0, 90.0, 1.0]}
+    ship_speed_kn: 12.0
+    required_shaft_power_kw: 300.0
+    propulsive_efficiency: 0.7
+  outputs: {saving: expected_power_saving_kw, effective: effective_shaft_power_kw}
+  expected: {saving: 300.0, effective: 0.0}
+  tolerance: {rel: 1.0e-12, abs: 1.0e-9}
+  units: {matrix: "-", wind_rose: "-", ship_speed_kn: kn, required_shaft_power_kw: kW, propulsive_efficiency: "-", saving: kW, effective: kW}
+  source:
+    type: hand_calculation
+    ref: the saving cannot exceed the power required (MEPC.1/Circ.896 para 2.4.3.1.6 item .8 limits F to the ship resistance)
+  hand_calculation: 100 x 6.173333 / 0.7 = 881.9 kW > 300 kW, capped at 300 kW; effective power 0.
+
+# ===========================================================================
+# MEPC.1/Circ.896 para 2.3.1, available effective power of wind propulsion
+# ===========================================================================
+- id: circ896-feff-peff-q2
+  function: digitalmodel.wind_propulsion.performance:available_effective_power
+  call: digitalmodel.wind_propulsion.performance:available_effective_power
+  kwargs:
+    cells:
+      - {new: "digitalmodel.wind_propulsion.performance:ForceCell", args: [10.0, 90.0, 0.4, 10.0, 1.0]}
+      - {new: "digitalmodel.wind_propulsion.performance:ForceCell", args: [12.0, 90.0, 0.3, 100.0, 10.0]}
+      - {new: "digitalmodel.wind_propulsion.performance:ForceCell", args: [8.0, 90.0, 0.3, 50.0, 5.0]}
+    v_ref_kn: 12.0
+  outputs: {feff_peff: feff_peff_kw, q: q, eta_d: eta_d}
+  expected: {feff_peff: 653.8714285714286, q: 2, eta_d: 0.7}
+  tolerance: {rel: 1.0e-12}
+  units: {cells: "-", v_ref_kn: kn, feff_peff: kW, q: "-", eta_d: "-"}
+  source:
+    type: standard
+    ref: IMO MEPC.1/Circ.896 (2021) Annex, para 2.3.1 and 2.3.1.4 (eta_D = 0.7 by default); forces sorted descending, q the first count with cumulative W >= 0.5
+  hand_calculation: >-
+    Sorted F: 100 (W 0.3), 50 (0.3), 10 (0.4); cumulative 0.3, 0.6 -> q = 2, sum W =
+    0.6. (0.5144 x 12 / 0.7 x (100 x 0.3 + 50 x 0.3) - (10 x 0.3 + 5 x 0.3)) / 0.6 =
+    (396.8229 - 4.5) / 0.6 = 653.871 kW.
+
+- id: circ896-feff-peff-q1-own-eta
+  function: digitalmodel.wind_propulsion.performance:available_effective_power
+  call: digitalmodel.wind_propulsion.performance:available_effective_power
+  kwargs:
+    cells:
+      - {new: "digitalmodel.wind_propulsion.performance:ForceCell", args: [10.0, 60.0, 0.5, 80.0, 4.0]}
+      - {new: "digitalmodel.wind_propulsion.performance:ForceCell", args: [6.0, 60.0, 0.5, 40.0, 2.0]}
+    v_ref_kn: 14.0
+    eta_d: 0.75
+  outputs: {feff_peff: feff_peff_kw, q: q}
+  expected: {feff_peff: 764.1706666666666, q: 1}
+  tolerance: {rel: 1.0e-12}
+  units: {cells: "-", v_ref_kn: kn, eta_d: "-", feff_peff: kW, q: "-"}
+  source:
+    type: standard
+    ref: IMO MEPC.1/Circ.896 (2021) Annex, para 2.3.1, cumulative W reaching exactly 1/2
+  hand_calculation: q = 1 (W = 0.5 >= 0.5); (0.5144 x 14 / 0.75 x 80 x 0.5 - 4 x 0.5) / 0.5 = 764.171 kW.
+
+- id: circ896-refuses-probability-below-half
+  function: digitalmodel.wind_propulsion.performance:available_effective_power
+  call: digitalmodel.wind_propulsion.performance:available_effective_power
+  kwargs:
+    cells:
+      - {new: "digitalmodel.wind_propulsion.performance:ForceCell", args: [10.0, 60.0, 0.2, 80.0, 4.0]}
+      - {new: "digitalmodel.wind_propulsion.performance:ForceCell", args: [6.0, 60.0, 0.2, 40.0, 2.0]}
+    v_ref_kn: 14.0
+  expected: {raises: ValueError}
+  units: {cells: "-", v_ref_kn: kn, raises: "-"}
+  source:
+    type: standard
+    ref: IMO MEPC.1/Circ.896 para 2.3.1.6, the matrix W sums to 1; no q exists below 1/2
+  hand_calculation: Cumulative W reaches 0.4 only; refusal expected.
+
+# ===========================================================================
+# Electrical power: IEEE C37.112 inverse-time curves, t = TD (A / (M^p - 1) + B)
+# ===========================================================================
+- id: relay-mi-m5
+  function: digitalmodel.power.protection.relay_coordination:inverse_time_curve
+  call: digitalmodel.power.protection.relay_coordination:inverse_time_curve
+  kwargs: {fault_current_A: 500.0, pickup_current_A: 100.0, time_dial_setting: 1.0, curve_type: {new: "digitalmodel.power.protection.relay_coordination:CurveType", args: [moderately_inverse]}}
+  expected: {t: 1.688325597526334}
+  tolerance: {rel: 1.0e-12}
+  units: {fault_current_A: A, pickup_current_A: A, time_dial_setting: "-", curve_type: "-", t: s}
+  source:
+    type: standard
+    ref: IEEE C37.112 Table 1, MI A = 0.0515, B = 0.1140, p = 0.02 (values as tabulated in vendor relay manuals implementing the standard)
+  hand_calculation: 5^0.02 - 1 = 0.0327113; 0.0515 / 0.0327113 + 0.114 = 1.688326 s.
+
+- id: relay-vi-m5
+  function: digitalmodel.power.protection.relay_coordination:inverse_time_curve
+  call: digitalmodel.power.protection.relay_coordination:inverse_time_curve
+  kwargs: {fault_current_A: 500.0, pickup_current_A: 100.0, time_dial_setting: 1.0, curve_type: {new: "digitalmodel.power.protection.relay_coordination:CurveType", args: [very_inverse]}}
+  expected: {t: 1.3080833333333333}
+  tolerance: {rel: 1.0e-12}
+  units: {fault_current_A: A, pickup_current_A: A, time_dial_setting: "-", curve_type: "-", t: s}
+  source:
+    type: standard
+    ref: IEEE C37.112 Table 1, VI A = 19.61, B = 0.491, p = 2
+  hand_calculation: 19.61 / 24 + 0.491 = 1.308083 s.
+
+- id: relay-ei-m5
+  function: digitalmodel.power.protection.relay_coordination:inverse_time_curve
+  call: digitalmodel.power.protection.relay_coordination:inverse_time_curve
+  kwargs: {fault_current_A: 500.0, pickup_current_A: 100.0, time_dial_setting: 1.0, curve_type: {new: "digitalmodel.power.protection.relay_coordination:CurveType", args: [extremely_inverse]}}
+  expected: {t: 1.2967}
+  tolerance: {rel: 1.0e-12}
+  units: {fault_current_A: A, pickup_current_A: A, time_dial_setting: "-", curve_type: "-", t: s}
+  source:
+    type: standard
+    ref: IEEE C37.112 Table 1, EI A = 28.2, B = 0.1217, p = 2
+  hand_calculation: 28.2 / 24 + 0.1217 = 1.2967 s.
+
+- id: relay-vi-m2-td0p5
+  function: digitalmodel.power.protection.relay_coordination:inverse_time_curve
+  call: digitalmodel.power.protection.relay_coordination:inverse_time_curve
+  kwargs: {fault_current_A: 200.0, pickup_current_A: 100.0, time_dial_setting: 0.5, curve_type: {new: "digitalmodel.power.protection.relay_coordination:CurveType", args: [very_inverse]}}
+  expected: {t: 3.513833333333333}
+  tolerance: {rel: 1.0e-12}
+  units: {fault_current_A: A, pickup_current_A: A, time_dial_setting: "-", curve_type: "-", t: s}
+  source:
+    type: standard
+    ref: IEEE C37.112 Table 1, near-pickup region
+  hand_calculation: 0.5 (19.61 / 3 + 0.491) = 3.513833 s.
+
+- id: relay-ei-m10-td2
+  function: digitalmodel.power.protection.relay_coordination:inverse_time_curve
+  call: digitalmodel.power.protection.relay_coordination:inverse_time_curve
+  kwargs: {fault_current_A: 1000.0, pickup_current_A: 100.0, time_dial_setting: 2.0, curve_type: {new: "digitalmodel.power.protection.relay_coordination:CurveType", args: [extremely_inverse]}}
+  expected: {t: 0.8130969696969697}
+  tolerance: {rel: 1.0e-12}
+  units: {fault_current_A: A, pickup_current_A: A, time_dial_setting: "-", curve_type: "-", t: s}
+  source:
+    type: standard
+    ref: IEEE C37.112 Table 1
+  hand_calculation: 2 (28.2 / 99 + 0.1217) = 0.813097 s.
+
+- id: relay-refuses-at-pickup
+  function: digitalmodel.power.protection.relay_coordination:inverse_time_curve
+  call: digitalmodel.power.protection.relay_coordination:inverse_time_curve
+  kwargs: {fault_current_A: 100.0, pickup_current_A: 100.0, time_dial_setting: 1.0, curve_type: {new: "digitalmodel.power.protection.relay_coordination:CurveType", args: [very_inverse]}}
+  expected: {raises: ValueError}
+  units: {fault_current_A: A, pickup_current_A: A, time_dial_setting: "-", curve_type: "-", raises: "-"}
+  source:
+    type: standard
+    ref: IEEE C37.112, M = 1 is the asymptote (no operation)
+  hand_calculation: M^p - 1 = 0; refusal expected.
+
+- id: relay-refuses-nan-current
+  function: digitalmodel.power.protection.relay_coordination:inverse_time_curve
+  call: digitalmodel.power.protection.relay_coordination:inverse_time_curve
+  kwargs: {fault_current_A: .nan, pickup_current_A: 100.0, time_dial_setting: 1.0, curve_type: {new: "digitalmodel.power.protection.relay_coordination:CurveType", args: [very_inverse]}}
+  expected: {raises: ValueError}
+  units: {fault_current_A: A, pickup_current_A: A, time_dial_setting: "-", curve_type: "-", raises: "-"}
+  source:
+    type: hand_calculation
+    ref: a NaN fault current has no operating time; the function refuses a current at or below pickup
+  hand_calculation: Refusal expected; NaN <= pickup is false, so a NaN check is needed.
+
+- id: relay-coordination-margin
+  function: digitalmodel.power.protection.relay_coordination:coordination_check
+  call: digitalmodel.power.protection.relay_coordination:coordination_check
+  kwargs:
+    upstream: {new: "digitalmodel.power.protection.relay_coordination:OvercurrentRelay", args: [up, {new: "digitalmodel.power.protection.relay_coordination:RelayType", args: [overcurrent_51]}, {new: "digitalmodel.power.protection.relay_coordination:CurveType", args: [very_inverse]}, 100.0, 2.0]}
+    downstream: {new: "digitalmodel.power.protection.relay_coordination:OvercurrentRelay", args: [down, {new: "digitalmodel.power.protection.relay_coordination:RelayType", args: [overcurrent_51]}, {new: "digitalmodel.power.protection.relay_coordination:CurveType", args: [very_inverse]}, 100.0, 1.0]}
+    fault_current_A: 500.0
+  outputs: {margin: margin_s, ok: pass}
+  expected: {margin: 1.3080833333333333, ok: true}
+  tolerance: {rel: 1.0e-12}
+  units: {upstream: "-", downstream: "-", fault_current_A: A, margin: s, ok: "-"}
+  source:
+    type: standard
+    ref: IEEE C37.112 Table 1 VI curve; grading margin 0.3 s
+  hand_calculation: t_up = 2 x 1.308083 = 2.616167 s; t_down = 1.308083 s; margin 1.308083 s >= 0.3 s.
+
+# ===========================================================================
+# Governor droop and parallel load sharing
+# ===========================================================================
+- id: droop-power-at-59p4
+  function: digitalmodel.power.microgrid.droop_control:power_at_frequency
+  call: digitalmodel.power.microgrid.droop_control:power_at_frequency
+  kwargs: {governor: {new: "digitalmodel.power.microgrid.droop_control:GovernorDroop", args: [1000.0, 5.0, 60.0]}, frequency_hz: 59.4}
+  expected: {p: 200.0}
+  tolerance: {rel: 1.0e-9}
+  units: {governor: "-", frequency_hz: Hz, p: kW}
+  source:
+    type: textbook
+    ref: speed droop R = (df / f_nom) / (dP / P_rated), Kundur, Power System Stability and Control (1994) Sec. 11.1
+  hand_calculation: 1000 x 0.6 / (60 x 0.05) = 200 kW.
+
+- id: droop-power-clamped-above-nominal
+  function: digitalmodel.power.microgrid.droop_control:power_at_frequency
+  call: digitalmodel.power.microgrid.droop_control:power_at_frequency
+  kwargs: {governor: {new: "digitalmodel.power.microgrid.droop_control:GovernorDroop", args: [1000.0, 5.0, 60.0]}, frequency_hz: 60.6}
+  expected: {p: 0.0}
+  tolerance: {abs: 1.0e-12}
+  units: {governor: "-", frequency_hz: Hz, p: kW}
+  source:
+    type: hand_calculation
+    ref: a generator does not absorb power above its no-load frequency (output limited to 0..rated)
+  hand_calculation: max(0, -200) = 0 kW.
+
+- id: droop-power-clamped-at-rated
+  function: digitalmodel.power.microgrid.droop_control:power_at_frequency
+  call: digitalmodel.power.microgrid.droop_control:power_at_frequency
+  kwargs: {governor: {new: "digitalmodel.power.microgrid.droop_control:GovernorDroop", args: [1000.0, 5.0, 60.0]}, frequency_hz: 56.0}
+  expected: {p: 1000.0}
+  tolerance: {rel: 1.0e-12}
+  units: {governor: "-", frequency_hz: Hz, p: kW}
+  source:
+    type: hand_calculation
+    ref: output limited to rated power
+  hand_calculation: 1000 x 4 / 3 = 1333 kW -> 1000 kW.
+
+- id: droop-parallel-sharing-equal
+  function: digitalmodel.power.microgrid.droop_control:parallel_load_sharing
+  call: digitalmodel.power.microgrid.droop_control:parallel_load_sharing
+  kwargs:
+    generators:
+      - {new: "digitalmodel.power.microgrid.droop_control:Generator", args: [g1, {new: "digitalmodel.power.microgrid.droop_control:GovernorDroop", args: [1000.0, 5.0, 60.0]}, {new: "digitalmodel.power.microgrid.droop_control:AVRDroop", args: [500.0, 3.0, 480.0]}]}
+      - {new: "digitalmodel.power.microgrid.droop_control:Generator", args: [g2, {new: "digitalmodel.power.microgrid.droop_control:GovernorDroop", args: [1000.0, 5.0, 60.0]}, {new: "digitalmodel.power.microgrid.droop_control:AVRDroop", args: [500.0, 3.0, 480.0]}]}
+    total_load_kw: 1000.0
+  outputs: {f: frequency_hz, p1: gen_outputs.0.power_kw, p2: gen_outputs.1.power_kw}
+  expected: {f: 58.5, p1: 500.0, p2: 500.0}
+  tolerance: {f: {abs: 1.0e-4}, p1: {abs: 0.01}, p2: {abs: 0.01}}
+  units: {generators: "-", total_load_kw: kW, f: Hz, p1: kW, p2: kW}
+  source:
+    type: textbook
+    ref: Kundur (1994) Sec. 11.1.1, load sharing by parallel units with droop
+  hand_calculation: Equal units share equally, 500 kW each; f = 60 - 0.5 x 0.05 x 60 = 58.5 Hz. Tolerance from the module's 0.01 kW bisection stop.
+
+- id: droop-parallel-sharing-unequal
+  function: digitalmodel.power.microgrid.droop_control:parallel_load_sharing
+  call: digitalmodel.power.microgrid.droop_control:parallel_load_sharing
+  kwargs:
+    generators:
+      - {new: "digitalmodel.power.microgrid.droop_control:Generator", args: [g1, {new: "digitalmodel.power.microgrid.droop_control:GovernorDroop", args: [2000.0, 4.0, 60.0]}, {new: "digitalmodel.power.microgrid.droop_control:AVRDroop", args: [500.0, 3.0, 480.0]}]}
+      - {new: "digitalmodel.power.microgrid.droop_control:Generator", args: [g2, {new: "digitalmodel.power.microgrid.droop_control:GovernorDroop", args: [1000.0, 5.0, 60.0]}, {new: "digitalmodel.power.microgrid.droop_control:AVRDroop", args: [500.0, 3.0, 480.0]}]}
+    total_load_kw: 1200.0
+  outputs: {f: frequency_hz, p1: gen_outputs.0.power_kw, p2: gen_outputs.1.power_kw}
+  expected: {f: 58.971428571428575, p1: 857.142857142854, p2: 342.8571428571416}
+  tolerance: {f: {abs: 1.0e-4}, p1: {abs: 0.01}, p2: {abs: 0.01}}
+  units: {generators: "-", total_load_kw: kW, f: Hz, p1: kW, p2: kW}
+  source:
+    type: textbook
+    ref: Kundur (1994) Sec. 11.1.1, units share load in proportion to rating over droop
+  hand_calculation: >-
+    P1 = 2000 (60 - f) / (60 x 0.04) = 833.333 (60 - f); P2 = 1000 (60 - f) / 3 =
+    333.333 (60 - f); sum 1166.667 (60 - f) = 1200 -> f = 58.971429 Hz, P1 = 857.143 kW,
+    P2 = 342.857 kW.
+
+# ===========================================================================
+# Newton-Raphson load flow, two-bus closed form
+# ===========================================================================
+- id: loadflow-two-bus-lossless
+  function: digitalmodel.power.analysis.load_flow:solve_power_flow
+  call: digitalmodel.power.analysis.load_flow:solve_power_flow
+  kwargs:
+    network:
+      new: "digitalmodel.power.analysis.load_flow:Network"
+      kwargs:
+        buses:
+          - {new: "digitalmodel.power.analysis.load_flow:Bus", kwargs: {bus_id: 1, bus_type: {new: "digitalmodel.power.analysis.load_flow:BusType", args: [slack]}, voltage_pu: 1.0}}
+          - {new: "digitalmodel.power.analysis.load_flow:Bus", kwargs: {bus_id: 2, bus_type: {new: "digitalmodel.power.analysis.load_flow:BusType", args: [pq]}, p_load_pu: 0.5, q_load_pu: 0.0}}
+        branches:
+          - {new: "digitalmodel.power.analysis.load_flow:Branch", kwargs: {from_bus: 1, to_bus: 2, r_pu: 0.0, x_pu: 0.1}}
+        base_mva: 100.0
+    tol: 1.0e-10
+  outputs: {v2: bus_results.1.v_pu, angle2: bus_results.1.angle_deg, converged: converged}
+  expected: {v2: 0.9987460731103327, angle2: -2.8695852386333933, converged: true}
+  tolerance: {rel: 1.0e-8}
+  units: {network: "-", tol: pu, v2: pu, angle2: deg, converged: "-"}
+  source:
+    type: textbook
+    ref: Grainger and Stevenson, Power System Analysis (1994) Ch. 9, power over a lossless line P = V1 V2 sin(d) / X, Q2 = (V1 V2 cos d - V2^2) / X
+  hand_calculation: Q2 = 0 gives V2 = cos d; P = sin(2d) / (2 X) = 0.5 -> sin 2d = 0.1, d = 0.0500837 rad = 2.869585 deg; V2 = cos d = 0.998746 pu.
