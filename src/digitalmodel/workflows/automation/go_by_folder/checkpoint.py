@@ -7,7 +7,8 @@ import shutil
 from pathlib import Path
 from typing import Dict, Any, Optional, List
 from datetime import datetime
-from dataclasses import dataclass, asdict, field
+from dataclasses import dataclass, asdict, field, fields
+import re
 import logging
 import hashlib
 
@@ -49,14 +50,28 @@ class CheckpointDataError(ValueError):
 # would come back from JSON as the plain base type.
 _JSON_SCALARS = (str, int, float, bool, type(None))
 
+# JSON writes each surrogate as its own \u escape, and the reader joins a
+# high/low pair into one character: "\ud83d\ude00" (2 characters) reads
+# back as "\U0001f600" (1 character), and two such keys can collide.
+_SURROGATE = re.compile("[\\ud800-\\udfff]")
+
+
+def _check_str(text: str, where: str) -> None:
+    if _SURROGATE.search(text):
+        raise CheckpointDataError(
+            f"{where} holds a surrogate code point in {text!r}; JSON would "
+            "not read it back unchanged"
+        )
+
 
 def _check_json_value(obj: Any, where: str = "state") -> None:
     """Raise unless JSON writes ``obj`` and reads back an equal value of the same type.
 
     Allowed: dicts with string keys, lists, str, int, float, bool and None.
-    Refused: non-string keys (``1`` and ``"1"`` become the same name), and
-    any other type, such as a tuple (read back as a list), a set or a Path
-    (which ``default=str`` used to turn into a string).
+    Refused: non-string keys (``1`` and ``"1"`` become the same name),
+    strings (keys or values) holding surrogate code points, and any other
+    type, such as a tuple (read back as a list), a set, a Path (which
+    ``default=str`` used to turn into a string) or a dataclass.
     """
     kind = type(obj)
     if kind is dict:
@@ -66,7 +81,10 @@ def _check_json_value(obj: Any, where: str = "state") -> None:
                     f"{where} has key {key!r} of type {type(key).__name__}; "
                     "checkpoint keys must be strings to survive JSON"
                 )
+            _check_str(key, f"{where} key")
             _check_json_value(value, f"{where}[{key!r}]")
+    elif kind is str:
+        _check_str(obj, where)
     elif kind is list:
         for i, value in enumerate(obj):
             _check_json_value(value, f"{where}[{i}]")
@@ -158,7 +176,10 @@ class CheckpointManager:
                     return True  # Skip save, not enough progress
             
             # Refuse lossy state before the backup or primary is touched.
-            state = self.state.to_dict()
+            # Check the field values themselves: asdict() would first turn
+            # a nested dataclass into a plain dict that passes the check.
+            state = {f.name: getattr(self.state, f.name)
+                     for f in fields(self.state)}
             _check_json_value(state)
 
             # Backup existing checkpoint if enabled
@@ -272,23 +293,37 @@ class CheckpointManager:
         self.state.phase_progress[phase].update(kwargs)
         self.state.current_phase = phase
     
-    def mark_complete(self) -> None:
-        """Mark operation as complete and clean up checkpoints."""
+    def mark_complete(self) -> bool:
+        """Mark operation as complete and clean up checkpoints.
+
+        Returns:
+            True if the final state was saved. If the save fails, the
+            pre-completion state is restored, the checkpoint is kept as it
+            was and False is returned.
+        """
+        saved_phase = self.state.current_phase
+        saved_progress = dict(self.state.progress)
         try:
             # Save final state
             self.state.current_phase = "completed"
             self.state.progress['completed'] = True
             self.state.progress['completion_time'] = datetime.now().isoformat()
-            self.save(force=True)
+            if not self.save(force=True):
+                self.state.current_phase = saved_phase
+                self.state.progress = saved_progress
+                logger.error("Completion not saved; checkpoint left unchanged")
+                return False
             
             # Optionally remove checkpoint directory
             if self.state.config.get('remove_checkpoint_on_success', True):
                 self.cleanup()
             else:
                 logger.info(f"Checkpoint preserved at {self.checkpoint_dir}")
+            return True
                 
         except Exception as e:
             logger.warning(f"Error marking checkpoint complete: {e}")
+            return False
     
     def cleanup(self) -> None:
         """Remove checkpoint directory."""
