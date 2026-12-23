@@ -1,5 +1,6 @@
 """Static equilibrium with prescribed SCR departure and fixed jumper length."""
 import argparse
+import importlib.util
 import json
 import math
 from dataclasses import asdict, replace
@@ -14,6 +15,15 @@ from digitalmodel.subsea.riser.buoyancy_supported_riser import (
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "docs/domains/risers/worked-configurations"
+
+
+def _round_values(value):
+    """Six significant figures, so the saved JSON matches on every platform (issue #5482)."""
+    path = Path(__file__).with_name("build_scr_slwr_worked_configurations.py")
+    spec = importlib.util.spec_from_file_location("scr_worked_builder", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module.round_values(value)
 
 
 def cases():
@@ -61,12 +71,12 @@ def solve(c, removed, factor):
 
 def drawing(c, row):
     length = c["depth_m"] - c["buoy_depth_m"]
-    x = 190 + row["offset_m"]
+    x = round(190 + row["offset_m"], 2)
     return f"""<svg xmlns="http://www.w3.org/2000/svg" width="450" height="300" viewBox="0 0 450 300">
 <title>Buoy and tether at {c['depth_m']} m, schematic only</title>
 <g stroke="currentColor" fill="none" stroke-width="2">
-<path d="M10 30H430 M10 266H430 M{x} 86L190 266 M{x} 75Q105 266 20 266 M{x} 75Q280 190 380 30"/>
-<rect x="{x-20}" y="65" width="40" height="21"/><rect x="350" y="12" width="60" height="18"/>
+<path d="M10 30H430 M10 266H430 M{x:.2f} 86L190 266 M{x:.2f} 75Q105 266 20 266 M{x:.2f} 75Q280 190 380 30"/>
+<rect x="{x-20:.2f}" y="65" width="40" height="21"/><rect x="350" y="12" width="60" height="18"/>
 </g><g fill="currentColor" font-size="14" font-family="sans-serif">
 <text x="15" y="57">Buoy {c['buoy_depth_m']} m below surface</text>
 <text x="30" y="173">{c['riser_count']} SCRs</text><text x="296" y="144">{c['jumper_count']} jumpers</text>
@@ -104,9 +114,11 @@ def build():
                              "{tension_n_pct:+.2f} | {inclination_deg:.3f} | {inclination_deg_pct:+.2f} | "
                              "{tension_ratio:.3f} | {scr_ratio:.3f} | {radius_m:.2f} | {missed} |".format(
                                  **r, kn=r["tension_n"]/1000, missed=missed))
+                # Relative closure is solver noise. Twelve decimals keep a real misclosure visible.
+                r["closure_residual"] = round(r["closure_residual"], 12)
                 trials.append(r)
         lines.extend(["", f"Table {i}. Changes relative to nominal uplift for the same SCR count.", ""])
-        rows.append(dict(inputs=c, trials=trials))
+        rows.append(dict(inputs=c, trials=_round_values(trials)))
     lines.extend(["Dynamic response, tether fatigue and installation sequence loads are not established.",
                   "", "## Reproduce", "", "```sh", "export PYTHONPATH=src",
                   "python scripts/riser_capability/build_bsr_worked_configurations.py --check",
@@ -130,7 +142,7 @@ def main(argv=None):
             if not path.exists() or path.read_text(encoding="utf8") != text+"\n":
                 drift.append(name)
         else:
-            path.write_text(text+"\n", encoding="utf8")
+            path.write_text(text+"\n", encoding="utf8", newline="\n")
     if drift:
         print("Out of date", *drift)
     return int(bool(drift))
