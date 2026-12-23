@@ -29,23 +29,32 @@ grid_events:
   place: Virginia, Eastern Interconnection, 230 kV
   type: impulsive load loss
   load_mw: 1500
-  detail: 6 faults in 82 s, 42-66 ms each, 0.25-0.40 pu; 60.047 Hz peak; 1.07 pu peak voltage; about 1,260 MW stayed off for hours; 60 load points, 25 substations
+  detail: 6 faults in 82 s, 42-66 ms each, 0.25-0.40 pu; 60.047 Hz peak; 1.07 pu peak voltage; about 1,260 MW stayed off for hours; about 60 load points across roughly 25-30 substations (S9 Table I)
   level: L5
   sources: [S4, S9]
 - date: '2025-02-17'
   place: Dominion zone (PJM)
   type: load transfer
-  load_mw: 1500
+  load_mw: 1800
+  load_basis: about 1.8 GW in PJM's FERC filing of 16 Nov 2026, p. 6 (S26), the later estimate; PJM Inside Lines of 11 Aug 2026 (S5) gave about 1,500 MW
   detail: similar transfer event reported by PJM
   level: L5
-  sources: [S5]
+  sources: [S26, S5]
 - date: '2026-07-22'
   place: Northern Virginia, Dominion 230 kV
   type: load transfer in two steps
   load_mw: 3800
-  detail: 2,970 MW then 1,099 MW to on-site generation after a normally cleared fault; PJM load 99,984 to 96,205 MW; net estimate 3,869 MW in S9
+  load_basis: PJM's attributed summary, "approximately 3,800 MW" (S25 slides 2-3; S5); not the sum of the steps
+  reported_steps_mw: [2970, 1099]
+  reported_steps_sum_mw: 4069
+  dominion_net_estimate_mw: 3869
+  dominion_net_basis: 17,448 MW at 07:56 minus 13,579 MW at 07:57 (S25 slide 28)
+  pjm_rto_load_change_mw: 3779
+  pjm_rto_load_change_basis: 99,984 MW at 07:55:40 minus 96,205 MW at 07:56:45 (S25 slide 4); window ends before the second loss at 07:57:40
+  pjm_filing_estimate_mw: 3900
+  detail: initial loss 2,970 MW at 07:56:33, secondary loss 1,099 MW at 07:57:40, after a normally cleared 230 kV fault (S25 slide 27)
   level: L5
-  sources: [S5, S9]
+  sources: [S25, S5, S9, S26]
 lead_times_and_prices:
 - item: power transformer
   lead_time_weeks: 128
@@ -81,8 +90,8 @@ stage_efficiency:
 - stage: MV/LV distribution transformer
   value: 0.985
   status: assumed
-  note: placeholder; 10 CFR 431.196 table values not read in this pass
-  sources: [S18]
+  note: placeholder for full-load chain efficiency; 10 CFR 431.196 minima are at 50 % load (99.48-99.53 % for 1,500-2,500 kVA three-phase liquid-immersed) and do not give full-load efficiency
+  sources: [S29]
 - stage: double-conversion UPS
   value: 0.96
   status: assumed
@@ -126,5 +135,56 @@ stage_efficiency:
 - stage: worked chain, transformer + Mt. Diablo power rack at 50 % load
   value: 0.965
   status: computed
-  note: 0.985 x 0.98
+  note: 0.985 x 0.98 = 0.96530; Table 9 minimum at 50 % load; at 100 % load 0.985 x 0.97 = 0.95545
   sources: [S10]
+pulse_requirements:
+  note: Mt. Diablo 1.0.0 Table 5, rack power capabilities; vendor cells are merged and read down the column (S10 p. 16)
+  rows:
+  - requirement: 175 % of TDP
+    duration: '<2 ms load step'
+    vendors: [Microsoft, Meta]
+  - requirement: 180 % of TDP
+    duration: '<0.5 ms load step'
+    vendors: [Microsoft, Meta, Google]
+  - requirement: 150 % of TDP
+    duration: '<50 ms load step'
+    vendors: [Microsoft, Meta, Google]
+  - requirement: 100 % of TDP
+    duration: 1 s moving average
+    vendors: [Microsoft, Meta, Google]
+computed_checks:
+- id: power_rack_loss_input_basis_kw
+  formula: p_in_kw * (1 - eff)
+  inputs: {p_in_kw: 1000, eff: 0.98}
+  value: 20.0
+  note: eff 0.98 at full load is assumed; S10 Table 9 sets >0.97 at 100 % load; power rack is fully air-cooled (S10 section 12)
+- id: power_rack_loss_output_basis_kw
+  formula: p_out_kw * (1 / eff - 1)
+  inputs: {p_out_kw: 1000, eff: 0.98}
+  value: 20.41
+- id: sst_break_even_50pct_load
+  formula: eff_transformer * eff_rack
+  inputs: {eff_transformer: 0.985, eff_rack: 0.98}
+  value: 0.9653
+  note: transformer value assumed; rack value is the S10 Table 9 minimum at 50 % load, 480 VAC
+- id: sst_break_even_full_load_lower_bound
+  formula: eff_transformer * eff_rack
+  inputs: {eff_transformer: 0.985, eff_rack: 0.97}
+  value: 0.95545
+- id: annual_saving_fixed_output_gwh
+  formula: hours * p_out_gw * (1 / eff_old - 1 / eff_new)
+  inputs: {hours: 8760, p_out_gw: 1, eff_old: 0.96, eff_new: 0.99}
+  value: 276.52
+- id: annual_extra_output_fixed_input_gwh
+  formula: hours * p_in_gw * (eff_new - eff_old)
+  inputs: {hours: 8760, p_in_gw: 1, eff_old: 0.96, eff_new: 0.99}
+  value: 262.8
+- id: ohio_dct_floor_example_mw
+  formula: max(0.85 * hpd_11m_mw, ohio_dct_minimum_demand(contract_mw))
+  inputs: {contract_mw: 50, hpd_11m_mw: 45}
+  value: 38.25
+  note: Schedule DCT sheet 223, after the load ramp (S27)
+- id: bbu_energy_kwh
+  formula: p_kw * seconds / 3600
+  inputs: {p_kw: 1000, seconds: [45, 90]}
+  value: [12.5, 25.0]

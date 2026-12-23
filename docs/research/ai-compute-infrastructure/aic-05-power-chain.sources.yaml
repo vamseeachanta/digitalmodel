@@ -90,8 +90,8 @@ sources:
   url: https://www.se.com/ww/en/work/products/product-launch/econversion-high-efficiency-ups-mode
   status: read
 - id: S22
-  citation: '89(R) SB 6, committee report (substituted) bill analysis. Texas Legislature, 2025.'
-  url: https://capitol.texas.gov/tlodocs/89R/analysis/html/SB00006H.htm
+  citation: '89(R) SB 6, enrolled version (Utilities Code 37.0561, 39.170; Act section 6). Texas Legislature, 2025.'
+  url: https://capitol.texas.gov/tlodocs/89R/billtext/html/SB00006F.htm
   status: read
 - id: S23
   citation: 'Regulator Approves AEP Ohio''s Landmark Data Center Tariff. POWER magazine, 10 Jul 2025.'
@@ -101,3 +101,35 @@ sources:
   citation: 'Eaton launches NeoCore medium voltage solid state transformer system. DatacenterDynamics (page refused automated reading; known from search listing only).'
   url: https://www.datacenterdynamics.com/en/news/eaton-launches-neocore-medium-voltage-solid-state-transformer-system/
   status: located_not_read
+- id: S25
+  citation: 'Wharton M. (PJM) and Dominion Energy. July 22, 2026 Dominion Load Transfer Event. PJM Operating Committee, item 05, 6 Aug 2026 (preliminary findings).'
+  url: https://www.pjm.com/-/media/DotCom/committees-groups/committees/oc/2026/20260806/20260806-item-05---dominion-july-loss-of-load-event---presentation.pdf
+  status: read
+- id: S26
+  citation: 'PJM Interconnection. Filing in FERC Docket ER27-522-000 (computational load ride-through), 16 Nov 2026.'
+  url: https://www.pjm.com/pjmfiles/directory/etariff/FercDockets/9995/20261116-er27-522-000.pdf
+  status: read
+- id: S27
+  citation: 'Ohio Power Company (AEP Ohio). Schedule DCT (Data Center Tariff), P.U.C.O. No. 22, sheets 223-1 to 223-8, effective 28 Aug 2026, in the December 2026 Ohio Power tariff book; summary page at aepohio.com.'
+  url: https://www.aepohio.com/lib/docs/ratesandtariffs/Ohio/December_2026_Ohio_Power_Tariff_Book.pdf
+  status: read
+- id: S28
+  citation: 'Solid State Transformer (SST) Specification, Medium Voltage to 800 VDC Power Conversion Platform, revision 0.3.0, effective 22 Jun 2026. Open Compute Project (authors Google, Microsoft, NVIDIA).'
+  url: https://www.opencompute.org/documents/ocp-sst-design-specification-v0-3-final-pdf/
+  status: read
+- id: S29
+  citation: '10 CFR 431.192 (definitions) and 431.196 (energy conservation standards for distribution transformers). Read from the Cornell LII copy; eCFR redirected automated reads.'
+  url: https://www.ecfr.gov/current/title-10/chapter-II/subchapter-D/part-431/subpart-K/section-431.196
+  status: read
+- id: S30
+  citation: 'FERC. Order Directing NERC to File Reliability Standard(s) Pertaining to Computational Load Integration, Docket RD26-7-000, 196 FERC 61,031, issued 16 Jul 2026.'
+  url: https://www.ferc.gov/sites/default/files/2026-07/RD26-7-000.pdf
+  status: read
+- id: S31
+  citation: 'FERC Considering Expedited Approval of Reliability Standards for Computational Loads. Davis Wright Tremaine blog, Dec 2026 (secondary; known from search listing only).'
+  url: https://www.dwt.com/blogs/energy--environmental-law-blog/2026/12/nerc-data-center-reliability-standards-ferc
+  status: located_not_read
+- id: S32
+  citation: 'Data Center Facility - Low Voltage Direct Current Power Distribution, white paper version 1.0, 30 Mar 2026. Open Compute Project.'
+  url: https://www.opencompute.org/documents/dcf-power-distribution-lvdc-white-paper-version-1-0-final-pdf-1/
+  status: read
