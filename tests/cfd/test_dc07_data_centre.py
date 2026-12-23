@@ -255,11 +255,21 @@ def test_patch_value_of_an_empty_history_is_missing(tmp_path):
     out = tmp_path / "postProcessing/inrowInletFlow/0"
     out.mkdir(parents=True)
     (out / "surfaceFieldValue.dat").write_text("# Time sum(phi)\n")          # headers only
-    assert math.isnan(dc.patch_value(tmp_path, "inrowInletFlow"))
+    assert math.isnan(dc.patch_value(tmp_path, "inrowInletFlow", 20, 20))
     (out / "surfaceFieldValue.dat").write_text("# Time sum(phi)\n10 0.4\n20 nan\n")
-    assert math.isnan(dc.patch_value(tmp_path, "inrowInletFlow"))
+    assert math.isnan(dc.patch_value(tmp_path, "inrowInletFlow", 20, 20))
     (out / "surfaceFieldValue.dat").write_text("# Time sum(phi)\n10 0.4\n20 0.6\n")
-    assert dc.patch_value(tmp_path, "inrowInletFlow") == pytest.approx(0.5)
+    assert dc.patch_value(tmp_path, "inrowInletFlow", 20, 20) == pytest.approx(0.5)
+    # review round 6, point 3: the window must run through the requested end at every scheduled iteration
+    assert math.isnan(dc.patch_value(tmp_path, "inrowInletFlow", 30, 20))           # stops at 20, not 30
+    (out / "surfaceFieldValue.dat").write_text("# Time sum(phi)\n10 0.4\n25 0.6\n30 0.6\n")
+    assert math.isnan(dc.patch_value(tmp_path, "inrowInletFlow", 30, 20))           # 25 is not scheduled
+    (out / "surfaceFieldValue.dat").write_text("# Time sum(phi)\nnan 0.4\n20 0.6\n30 0.8\n")
+    assert math.isnan(dc.patch_value(tmp_path, "inrowInletFlow", 30, 20))           # a non-finite iteration
+    (out / "surfaceFieldValue.dat").write_text("# Time sum(phi)\n10 0.4\n20 0.6\n30 0.8\n")
+    assert dc.patch_value(tmp_path, "inrowInletFlow", 30, 20) == pytest.approx(0.7)   # 10 is before the window
+    (out / "surfaceFieldValue.dat").write_text("# Time sum(phi)\n10 0.4\n20 0.6\n30 0.8 0.1\n")
+    assert math.isnan(dc.patch_value(tmp_path, "inrowInletFlow", 30, 20))           # a row with two values
 
 
 @pytest.mark.skipif(not RESULTS_PATH.is_file(), reason="no stored results")
@@ -429,6 +439,8 @@ def test_a_missing_rack_column_is_refused(tmp_path):
     ([2990, 4000], "samples"),                                         # one sample in each window
     (list(range(10, 3010, 10)), "ends at iteration 3000"),            # stops before the requested 4000
     (EVERY_10[:3] + [EVERY_10[2]] + EVERY_10[3:], "increase"),        # a repeated row, as a restored history gives
+    (EVERY_10[:300] + list(range(3901, 4001)), "samples"),             # review round 6, point 4: a 900-iteration gap
+    (EVERY_10[:-1] + [3995, 4000], "samples"),                         # an unscheduled sample, 101 rows in the last window
 ])
 def test_a_history_without_both_full_windows_is_refused(tmp_path, iters, match):
     # 4000 iterations, probes every 10, window 1000: each of the last two windows needs 100 samples

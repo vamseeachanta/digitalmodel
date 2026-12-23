@@ -123,23 +123,50 @@ def _periodic_writes(ctrl: Path, end: int, every: int = 1000) -> None:
 
 
 def _restart_fields(case: Path, time: int) -> list[str]:
-    """Fields of the case's ``0`` folder that its ``time`` folder lacks (all of them if it has none)."""
+    """Fields of the case's ``0`` folder that its ``time`` folder lacks (all of them if it has none).
+
+    A field counts only when its file opens with an OpenFOAM ``FoamFile`` header (written in ASCII for
+    binary fields too); an empty or truncated file is lacking (review round 6, point 1).
+    """
     zero, folder = case / "0", case / str(time)
     fields = [f.name for f in zero.iterdir() if f.is_file() and not f.name.startswith(".")] if zero.is_dir() else []
     if not fields:
         return ["0"]
-    return [f for f in fields if not (folder / f).is_file() or not (folder / f).stat().st_size]
+    return [f for f in fields if not _foam_file(folder / f)]
+
+
+def _foam_file(path: Path) -> bool:
+    if path.is_symlink() or not path.is_file():
+        return False
+    with open(path, "rb") as fh:
+        return b"FoamFile" in fh.read(4096)
+
+
+def _first_manifest(src: Path) -> dict:
+    """The first run's manifest, checked for every value the extension's manifest needs."""
+    try:
+        first = json.loads((src / "manifest.json").read_text())
+    except ValueError as err:
+        raise RuntimeError(f"{src}/manifest.json is not JSON; not extended") from err
+    wall = first.get("solver_wall_s") if isinstance(first, dict) else None
+    if not (_finite(wall) and wall >= 0 and isinstance(first.get("iterations"), int)):
+        raise RuntimeError(f"{src}/manifest.json lacks a whole iteration count or a finite solver_wall_s; "
+                           "not extended")
+    return first
 
 
 def extend(root: Path, variant: str, grid: str, end: int) -> dict:
     """Continue a finished run to ``end`` iterations in DIR/<variant>-ext, keeping the original run.
 
     The copy restarts from the first run's final fields, so the probe history runs on from it. Everything
-    is checked before anything is removed: the first run is this driver's, finished (manifest iterations
-    equal to its set-up's), has a restart folder with every field and ends before ``end``; an existing
-    destination must be this driver's extension of the same run. The new copy is built in a staging
-    folder and replaces the old extension only once it is complete, so a failed copy keeps the old one.
-    Links in the first run are copied as files, so no later write reaches outside the extension.
+    is checked before anything is touched: the first run is this driver's first run (not an extension),
+    finished (manifest iterations equal to its set-up's), with a finite wall time, a restart folder with
+    an OpenFOAM file for every field, and ends before ``end``; an existing destination must be this
+    driver's extension of the same run. The copy is built, decomposed, solved, reconstructed and given
+    its manifest in a staging folder; only then does it replace the previous extension. A failure at any
+    step leaves the previous extension untouched and the staging folder in place as a failed diagnostic
+    (review round 6, point 1). Links in the first run are copied as files, so no later write reaches
+    outside the extension.
     """
     src = root / variant / f"table1-{grid}"
     dst = root / f"{variant}-ext" / f"table1-{grid}"
@@ -152,19 +179,22 @@ def extend(root: Path, variant: str, grid: str, end: int) -> dict:
         raise RuntimeError(f"{src} is not this script's {variant} {grid} run")
     if not finished(src) or (src / "manifest.json").is_symlink():
         raise RuntimeError(f"{src} is not finished (no manifest with its set-up's iterations); not extended")
-    first = json.loads((src / "manifest.json").read_text())
-    start = int(first["iterations"])
+    first = _first_manifest(src)
+    start = first["iterations"]
     if end <= start:
         raise RuntimeError(f"the extension must end later than the first run's {start} iterations, not at {end}")
     lacking = _restart_fields(src, start)
     if lacking:
         raise RuntimeError(f"{src}: the restart folder {start} lacks fields {lacking}; not extended")
-    if dst.exists() or dst.is_symlink():
-        if not (dc07.owned_case(dst, own) and "extended_from" in json.loads((dst / "case_setup.json").read_text())):
-            raise RuntimeError(f"{dst} exists and is not this script's extension of {src}; remove it by hand")
+    if (dst.exists() or dst.is_symlink()) and not dc07.owned_case(dst, own, extension=True):
+        raise RuntimeError(f"{dst} exists and is not this script's extension of {src}; remove it by hand")
     for leftover in (stage, old):
         if leftover.exists() or leftover.is_symlink():
-            raise RuntimeError(f"{leftover} is left from an interrupted extension; remove it by hand")
+            raise RuntimeError(f"{leftover} is left from an earlier extension (a failed run is kept there as a "
+                               "diagnostic); remove it by hand")
+    split = dc07.load()["decomposition"]
+    ranks = split[0] * split[1] * split[2]
+    env = ht.foam_env()
     dst.parent.mkdir(parents=True, exist_ok=True)
     shutil.copytree(src, stage, ignore=shutil.ignore_patterns("processor*"))
     # the first run's log: its time is in its manifest, so it is kept under another name
@@ -176,21 +206,19 @@ def extend(root: Path, variant: str, grid: str, end: int) -> dict:
     ctrl.write_text(text)
     _periodic_writes(ctrl, end)
     setup_rec = json.loads((stage / "case_setup.json").read_text())
-    setup_rec |= {"iterations": end, "extended_from": start}
+    setup_rec |= {"iterations": end, dc07.EXTENSION_KEY: start}
     (stage / "case_setup.json").write_text(json.dumps(setup_rec, indent=2))
+    ht.sh(stage, env, "decomposePar", ["decomposePar", "-force", "-latestTime"])
+    seconds = ht.solve(stage, env, "buoyantSimpleFoam", ranks)
+    ht.sh(stage, env, "reconstructPar", ["reconstructPar", "-latestTime"])
+    record = ht.manifest(stage, env, "buoyantSimpleFoam", ranks, split, first["solver_wall_s"] + seconds, end,
+                         setup_rec["mesh"]["cells"])
     if dst.exists():
         dst.rename(old)
     stage.rename(dst)
     if old.exists():
         shutil.rmtree(old)
-    env = ht.foam_env()
-    split = dc07.load()["decomposition"]
-    ranks = split[0] * split[1] * split[2]
-    ht.sh(dst, env, "decomposePar", ["decomposePar", "-force", "-latestTime"])
-    seconds = ht.solve(dst, env, "buoyantSimpleFoam", ranks)
-    ht.sh(dst, env, "reconstructPar", ["reconstructPar", "-latestTime"])
-    return ht.manifest(dst, env, "buoyantSimpleFoam", ranks, split, first["solver_wall_s"] + seconds, end,
-                       setup_rec["mesh"]["cells"])
+    return record
 
 
 # ---------------------------------------------------------------- reduce ---
@@ -201,8 +229,14 @@ def finished(case: Path) -> bool:
     """
     if not (case / "manifest.json").is_file() or not (case / "case_setup.json").is_file():
         return False
-    return (json.loads((case / "manifest.json").read_text())["iterations"]
-            == json.loads((case / "case_setup.json").read_text())["iterations"])
+    try:
+        done = json.loads((case / "manifest.json").read_text())
+        asked = json.loads((case / "case_setup.json").read_text())
+    except ValueError:
+        return False
+    if not (isinstance(done, dict) and isinstance(asked, dict)):
+        return False
+    return isinstance(done.get("iterations"), int) and done.get("iterations") == asked.get("iterations")
 
 
 def assess(base: dict, band: dict, meas: dict, runs: dict[str, dict], supply_c: float) -> dict:

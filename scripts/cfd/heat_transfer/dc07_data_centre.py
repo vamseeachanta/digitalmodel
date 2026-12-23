@@ -528,12 +528,20 @@ def probe_points(cfg: dict) -> list[str]:
 SETUP_WRITER = "dc07_data_centre.py setup"     # recorded in every case_setup.json this script writes
 
 
-def owned_case(case: Path, identity: dict) -> bool:
+# keys of a case_setup.json that describe the case rather than name it; every other key is an identity key
+SETUP_BODY_KEYS = frozenset({"writer", "iterations", "servers", "total_power_w", "mesh"})
+EXTENSION_KEY = "extended_from"       # set by dc07b_cooler_boundary.py extend on its copies
+
+
+def owned_case(case: Path, identity: dict, extension: bool = False) -> bool:
     """True only when ``case`` is a real folder whose case_setup.json names this driver and ``identity``.
 
-    A case_setup.json alone proves nothing (any folder can carry one), so the writer and every identity
-    key (grid, variant and the caller's own keys) must match. Folders written before the writer was
-    recorded are refused and are removed by hand, never by this script.
+    A case_setup.json alone proves nothing (any folder can carry one), so the writer must be this
+    driver's and the record's identity keys must be exactly ``identity``, in both directions: a base run
+    refuses a record with a caller's extra key (a DC-07b ``dc07b_variant``), and a caller refuses a record
+    without its key. ``extension`` says whether the case is an extension copy (``extended_from``); a first
+    run refuses an extension and the reverse (review round 6, point 2). Folders written before the writer
+    was recorded are refused and are removed by hand, never by this script.
     """
     rec_path = case / "case_setup.json"
     if case.is_symlink() or not case.is_dir() or rec_path.is_symlink() or not rec_path.is_file():
@@ -542,8 +550,10 @@ def owned_case(case: Path, identity: dict) -> bool:
         rec = json.loads(rec_path.read_text())
     except ValueError:
         return False
-    return (isinstance(rec, dict) and rec.get("writer") == SETUP_WRITER
-            and all(rec.get(k) == v for k, v in identity.items()))
+    if not isinstance(rec, dict) or rec.get("writer") != SETUP_WRITER or (EXTENSION_KEY in rec) != extension:
+        return False
+    named = {k: v for k, v in rec.items() if k not in SETUP_BODY_KEYS and k != EXTENSION_KEY}
+    return named == identity
 
 
 def setup(root: Path, cfg: dict, grid: str, variant: str, identity: dict | None = None) -> Path:
@@ -646,10 +656,10 @@ def setup(root: Path, cfg: dict, grid: str, variant: str, identity: dict | None 
                          "probeLocations": "(\n" + "\n".join(probe_points(cfg)) + "\n)"}}
     for patch in ("inrowInlet", "inrowOutlet"):
         funcs[patch + "Flow"] = {"type": "surfaceFieldValue", "libs": "(fieldFunctionObjects)",
-                                 "writeControl": "timeStep", "writeInterval": 10, "writeFields": False,
+                                 "writeControl": "timeStep", "writeInterval": PROBE_EVERY, "writeFields": False,
                                  "regionType": "patch", "name": patch, "operation": "sum", "fields": "(phi)"}
         funcs[patch + "T"] = {"type": "surfaceFieldValue", "libs": "(fieldFunctionObjects)",
-                              "writeControl": "timeStep", "writeInterval": 10, "writeFields": False,
+                              "writeControl": "timeStep", "writeInterval": PROBE_EVERY, "writeFields": False,
                               "regionType": "patch", "name": patch, "operation": "weightedAverage",
                               "weightField": "phi", "fields": "(T)"}
     ht.write_dict(case / "system/controlDict", {
@@ -706,13 +716,28 @@ def probe_history(case: Path, n_probes: int) -> tuple[np.ndarray, np.ndarray]:
 UNSET_C = 1e3
 
 
+def scheduled(it: np.ndarray, end: int, span: int, every: int) -> bool:
+    """True when the samples after ``end - span`` are exactly end - span + every, ..., end in steps of ``every``.
+
+    A write every ``every`` iterations (OpenFOAM writeControl timeStep) gives exactly these iterations; a
+    row count alone accepts a gap filled by samples from elsewhere (review round 6, point 4). Every
+    iteration must be finite.
+    """
+    it = np.asarray(it, dtype=float)
+    if not np.all(np.isfinite(it)):
+        return False
+    expected = np.arange(end - span + every, end + 1, every, dtype=float)
+    return bool(np.array_equal(it[it > end - span], expected))
+
+
 def window_stats(it: np.ndarray, temps: np.ndarray, window: int, every: int | None = None) -> dict:
     """Mean over the last window, half its range, and the change from the window before.
 
     Unset samples (|T| > UNSET_C) become NaN before averaging, so they never count as a temperature. An
     unset sample in the last window makes all three values NaN; one only in the window before makes the
     drift NaN and leaves the mean and half-range. DC-07b's run checks refuse a run with any NaN.
-    With ``every`` (iterations between samples), each window must hold all window / every samples.
+    With ``every`` (iterations between samples), the last two windows must hold every scheduled sample
+    (``scheduled``): the iterations themselves are compared, not only their count.
     """
     temps = np.where(np.abs(temps) > UNSET_C, np.nan, temps)
     end = it[-1]
@@ -720,24 +745,39 @@ def window_stats(it: np.ndarray, temps: np.ndarray, window: int, every: int | No
     prev = temps[(it > end - 2 * window) & (it <= end - window)]
     if not len(last) or not len(prev):
         raise ValueError("history shorter than two windows")
-    if every and not len(last) == len(prev) == window // every:
-        raise ValueError(f"the last two {window}-iteration windows hold {len(prev)} and {len(last)} samples, "
-                         f"not {window // every} each")
+    if every and not scheduled(it, end, 2 * window, every):
+        raise ValueError(f"the last two {window}-iteration windows do not hold the samples every {every} "
+                         f"iterations through {end:g} ({len(prev)} and {len(last)} rows)")
     return {"mean": last.mean(0), "half_range": 0.5 * (last.max(0) - last.min(0)),
             "drift": last.mean(0) - prev.mean(0)}
 
 
-def patch_value(case: Path, function: str, rows: int = 100) -> float:
-    """Mean of the last ``rows`` entries of a surfaceFieldValue output; NaN when it has no finite rows.
+def patch_value(case: Path, function: str, end: int, window: int, every: int = PROBE_EVERY) -> float:
+    """Mean of a surfaceFieldValue output over the last ``window`` iterations through ``end``.
 
-    NaN marks the value as missing; the run checks of DC-07b refuse a run with a missing value.
+    The window must hold every scheduled sample (``scheduled``: end - window + every, ..., end), each row
+    an iteration and one finite value; otherwise the value is missing (NaN), and the run checks of DC-07b
+    refuse a run with a missing value. A stale file that stops early, or has a gap, is therefore never
+    averaged (review round 6, point 3).
     """
-    table = ht.read_table(ht.latest(case, function, "surfaceFieldValue.dat"))
-    tail = table[-rows:]
-    vals = [r[1] for r in tail if len(r) > 1]       # read_table drops words such as nan, leaving a short row
-    if not tail or len(vals) < len(tail) or not all(math.isfinite(v) for v in vals):
+    rows = []
+    for line in ht.latest(case, function, "surfaceFieldValue.dat").read_text().splitlines():
+        if not line.strip() or line.startswith("#"):
+            continue
+        words = line.split()
+        try:
+            rows.append([float(w) for w in words])
+        except ValueError:
+            return math.nan
+        if len(words) != 2:
+            return math.nan
+    if not rows:
         return math.nan
-    return float(np.mean(vals))
+    table = np.array(rows)
+    if not scheduled(table[:, 0], end, window, every):
+        return math.nan
+    vals = table[table[:, 0] > end - window, 1]
+    return float(vals.mean()) if np.all(np.isfinite(vals)) else math.nan
 
 
 def interval_check(error: float, u_num: float, u_d: float, tol: float, k: float) -> dict:
@@ -858,9 +898,11 @@ def run_record(case: Path, cfg: dict) -> dict:
     end = setup_rec["iterations"]
     if it[-1] != end:
         raise ValueError(f"{case.name}: probe history ends at iteration {it[-1]:g}, not at the set-up's {end}")
-    st = window_stats(it, temps, min(cfg["average_window"], int(end) // 3), PROBE_EVERY)
-    m_out = patch_value(case, "inrowInletFlow")            # kg/s leaving the room through the cooler return
-    t_ret = patch_value(case, "inrowInletT")
+    window = min(cfg["average_window"], int(end) // 3)
+    st = window_stats(it, temps, window, PROBE_EVERY)
+    # the cooler return over the same final window, sampled at the same iterations as the probes
+    m_out = patch_value(case, "inrowInletFlow", end, window)     # kg/s leaving the room through the cooler return
+    t_ret = patch_value(case, "inrowInletT", end, window)
     mesh = setup_rec["mesh"]
     n = len(cfg["sensors"]["Z_m"])     # the rack probes come first (layout checked in probe_history)
     return {"variant": setup_rec["variant"], "grid": setup_rec["grid"], "cells": mesh["cells"],
@@ -1054,10 +1096,11 @@ def write_tables(cfg: dict, out: dict) -> None:
                   "convergence, an observed order near the formal order, a justified GCI conversion and the input "
                   "and placement uncertainties; this driver supplies only the first two checks, so every ladder "
                   "verdict is unresolved. Refinement "
-                  f"ratios (cells^1/3, coarse to medium, medium to fine): {ratios}"
-                  + (" (constant within 1 %, at least 1.3)." if gs["met"] else ", not constant.")
+                  f"ratios (cells^1/3, coarse to medium, medium to fine): {ratios}; "
+                  + ("constant" if gs["constant_ratio"] else "not constant") + " within 1 %; "
+                  + ("each" if gs["ratio_at_least_1p3"] else "not each") + " at least 1.3."
                   + " R = (medium - fine) / (coarse - medium). Two local diagnostics, not ladder verdicts: "
-                  "monotone-grid (GCI on these unequal-ratio grids, order capped at 2, where 0 < R < 1; otherwise "
+                  "monotone-grid (GCI on these grids, order capped at 2, where 0 < R < 1; otherwise "
                   f"unresolved): {mc['pass']} pass, {mc['fail']} fail, {mc['unresolved']} unresolved; spread "
                   f"(also 3 x the grid spread where not monotone): {lc['pass']} pass, {lc['fail']} fail, "
                   f"{lc['unresolved']} unresolved. "

@@ -272,7 +272,7 @@ def _first_run(tmp_path, variant="log_load") -> Path:
     for t in ("0", "4000"):
         (src / t).mkdir(parents=True)
         for f in FIELDS:
-            (src / t / f).write_text(f"field {f} at {t}")
+            (src / t / f).write_text(f"FoamFile\n{{\n    object {f};\n}}\n// field {f} at {t}\n")
     (src / "system").mkdir()
     (src / "system/controlDict").write_text(CTRL.format(end=4000))
     (src / "case_setup.json").write_text(json.dumps(
@@ -383,10 +383,19 @@ def _restart_field_missing(src):
     (src / "4000/U").unlink()
 
 
+def _no_wall_time(src):                  # review round 6, point 1: the KeyError after the old result was gone
+    (src / "manifest.json").write_text(json.dumps({"iterations": 4000}))
+
+
+def _one_byte_field(src):                 # review round 6, point 1: no OpenFOAM header
+    (src / "4000/U").write_text("x")
+
+
 @pytest.mark.parametrize("damage, end, match", [
     (_no_manifest, 8000, "not finished"), (_unfinished, 8000, "not finished"),
     (_no_restart_time, 8000, "restart"), (_restart_field_missing, 8000, "restart"),
     (lambda src: None, 4000, "later than"),
+    (_no_wall_time, 8000, "solver_wall_s"), (_one_byte_field, 8000, "lacks fields \\['U'\\]"),
 ])
 def test_extend_checks_the_first_run_before_removing_the_old_extension(tmp_path, monkeypatch, damage, end, match):
     dst = _ext_root(tmp_path, OWN_EXT)
@@ -412,6 +421,34 @@ def test_a_failed_copy_keeps_the_old_extension(tmp_path, monkeypatch):
     with pytest.raises(OSError, match="disk full"):
         b.extend(tmp_path, "log_load", "coarse", 8000)
     assert (dst / "keep").read_text() == "unrelated"
+
+
+@pytest.mark.parametrize("step", ["decomposePar", "solve", "reconstructPar", "manifest"])
+def test_a_failed_solve_keeps_the_previous_extension(tmp_path, monkeypatch, step):
+    # review round 6, point 1: the previous extension stays in place until the new one has its manifest
+    dst = _ext_root(tmp_path, OWN_EXT)
+    (dst / "manifest.json").write_text(json.dumps({"iterations": 8000, "solver_wall_s": 300.0}))
+    _fake_foam(monkeypatch, [RuntimeError("stopped")] if step == "solve" else [50], [])
+    real_sh = b.ht.sh
+
+    def sh(case, env, name, cmd):
+        if name == step:
+            raise RuntimeError(f"{name} stopped")
+        return real_sh(case, env, name, cmd)
+
+    monkeypatch.setattr(b.ht, "sh", sh)
+    if step == "manifest":
+        monkeypatch.setattr(b.ht, "manifest", lambda *a, **k: (_ for _ in ()).throw(OSError("disk full")))
+    monkeypatch.setattr(b.shutil, "rmtree", _no_rmtree)
+    with pytest.raises((RuntimeError, OSError), match="stopped|disk full"):
+        b.extend(tmp_path, "log_load", "coarse", 8000)
+    assert (dst / "keep").read_text() == "unrelated"
+    assert json.loads((dst / "manifest.json").read_text()) == {"iterations": 8000, "solver_wall_s": 300.0}
+    assert b.finished(dst)
+    stage = dst.with_name(f".{dst.name}.staging")
+    assert stage.is_dir() and not b.finished(stage)              # the failed run, kept as a diagnostic
+    with pytest.raises(RuntimeError, match="remove it by hand"):  # and never overwritten by the next attempt
+        b.extend(tmp_path, "log_load", "coarse", 8000)
 
 
 def test_extend_writes_no_log_through_a_link_in_the_first_run(tmp_path, monkeypatch):
@@ -452,3 +489,115 @@ def test_window_stats_never_average_the_unset_marker():
     assert st["mean"][1] == 25.0 and st["drift"][1] == 0.0
     temps[::7, 1] = -1e300                     # an unset sample now and then in a real probe
     assert np.isnan(b.dc07.window_stats(it, temps, 1000)["mean"][1])
+
+
+# ------------------------------------------------------------- review round 6 ---
+def _variant_root(tmp_path, monkeypatch):
+    (tmp_path / "ref").mkdir()
+    (tmp_path / "mesh-coarse").mkdir()
+    (tmp_path / "mesh-coarse/mesh.json").write_text("{}")
+    monkeypatch.setattr(b.dc07, "fv_options", lambda path: {})
+    monkeypatch.setattr(b.dc07.shutil, "rmtree", _record_rmtree)
+    return b.variant_root(tmp_path, "log_load")
+
+
+@pytest.mark.parametrize("extra", [{}, {"extended_from": 4000}])
+def test_the_base_driver_refuses_a_dc07b_run_or_extension(tmp_path, monkeypatch, extra):
+    # point 2: dc07_data_centre.py run --root DIR/log_load --grid coarse reached the DC-07b run's folder
+    vroot = _variant_root(tmp_path, monkeypatch)
+    src = _first_run(tmp_path)
+    rec = json.loads((src / "case_setup.json").read_text()) | extra
+    (src / "case_setup.json").write_text(json.dumps(rec))
+    with pytest.raises(RuntimeError, match="remove it by hand"):
+        b.dc07.setup(vroot, b.dc07.load(), "coarse", "table1")
+    assert b.finished(src) and (src / "4000/U").is_file()
+
+
+def test_a_first_run_refuses_an_extension_and_a_base_run(tmp_path, monkeypatch):
+    vroot = _variant_root(tmp_path, monkeypatch)
+    src = _first_run(tmp_path)
+    rec = json.loads((src / "case_setup.json").read_text())
+    own = b.identity("log_load") | {"grid": "coarse", "variant": "table1"}
+    assert b.dc07.owned_case(src, own) and not b.dc07.owned_case(src, own, extension=True)
+    (src / "case_setup.json").write_text(json.dumps(rec | {"extended_from": 4000}))
+    assert not b.dc07.owned_case(src, own) and b.dc07.owned_case(src, own, extension=True)
+    with pytest.raises(RuntimeError, match="remove it by hand"):     # a DC-07b run over an extension record
+        b.dc07.setup(vroot, b.dc07.load(), "coarse", "table1", b.identity("log_load"))
+    with pytest.raises(RuntimeError, match="not this script's log_load coarse run"):
+        b.extend(tmp_path, "log_load", "coarse", 12000)
+    base = {k: v for k, v in rec.items() if k != "dc07b_variant"}     # a DC-07 base record at the variant path
+    (src / "case_setup.json").write_text(json.dumps(base))
+    with pytest.raises(RuntimeError, match="remove it by hand"):
+        b.dc07.setup(vroot, b.dc07.load(), "coarse", "table1", b.identity("log_load"))
+    assert (src / "4000/U").is_file()
+
+
+N_PROBES = len(BASE["sensors"]["Z_m"]) + b.dc07.LINE_N        # 12 + 198 = 210
+EVERY_10 = list(range(10, 4010, 10))
+
+
+def _balanced_medium(tmp_path, probe_iters=EVERY_10, cooler_iters=EVERY_10):
+    """The reviewer's round-6 case: a log_load medium run whose cooler heat equals its power at the logged return.
+
+    Return 298.73884 K; mass flow = power / (cp x (return - 294.11985 K supply)) = 0.9596 kg/s at 4432.47 W.
+    """
+    power = TERMS["log_load_w"]
+    case = tmp_path / "table1-medium"
+    (case / "postProcessing/sensors/0").mkdir(parents=True)
+    (case / "postProcessing/sensors/0/T").write_text("# Time\n" + "".join(
+        " ".join(map(str, [i] + [298.15] * N_PROBES)) + "\n" for i in probe_iters))
+    t_ret = TERMS["supply_k"] + TERMS["rise_k"]
+    m = power / (BASE["air"]["cp"] * (t_ret - BASE["cooler"]["supply_k"]))
+    for func, val in (("inrowInletFlow", m), ("inrowInletT", t_ret)):
+        (case / "postProcessing" / func / "0").mkdir(parents=True)
+        (case / "postProcessing" / func / "0/surfaceFieldValue.dat").write_text(
+            "# Time v\n" + "".join(f"{i} {val}\n" for i in cooler_iters))
+    (case / "case_setup.json").write_text(json.dumps({"variant": "table1", "grid": "medium", "iterations": 4000,
+                                                      "total_power_w": power, "servers": [],
+                                                      "mesh": {"cells": 551449}}))
+    (case / "manifest.json").write_text('{"iterations": 4000}')
+    (case / "log.buoyantSimpleFoam").write_text("")
+    return case, m
+
+
+def _evaluate_with_medium(rec):
+    out = json.loads(RESULTS.read_text())
+    out = {k: out[k] for k in ("cooler_terms", "measured", "dc07_fine")} | {
+        "variants": {"log_load": copy.deepcopy(out["variants"]["log_load"])}}
+    entry = out["variants"]["log_load"]
+    logged = out["cooler_terms"]["supply_k"] - 273.15 + out["cooler_terms"]["rise_k"]
+    for r in entry["runs"].values():
+        r |= {"cooler_heat_w": r["power_w"], "return_c": logged, "sensor_drift_k": [0.01] * 12}
+    entry["runs"]["medium"] = rec | {"iterations": 4000}
+    return b.evaluate(BASE, OWN, out), entry
+
+
+@pytest.mark.skipif(not RESULTS.is_file(), reason="no stored results")
+def test_a_complete_balanced_run_forms_the_comparison(tmp_path):
+    case, m = _balanced_medium(tmp_path)
+    assert m == pytest.approx(0.9596, abs=1e-4)
+    out, _ = _evaluate_with_medium(b.dc07.run_record(case, BASE))
+    assert out["status"]["comparisons"] == ["log_load"] and out["status"]["failed_runs"] == 0
+
+
+@pytest.mark.skipif(not RESULTS.is_file(), reason="no stored results")
+@pytest.mark.parametrize("cooler_iters", [[10], EVERY_10[:-1], EVERY_10[:300] + list(range(3901, 4001))])
+def test_a_stale_or_gapped_cooler_history_withholds_the_comparison(tmp_path, cooler_iters):
+    # point 3: one cooler sample at iteration 10 (3 990 iterations before the end), one short, a 900-iteration gap
+    case, _ = _balanced_medium(tmp_path, cooler_iters=cooler_iters)
+    rec = b.dc07.run_record(case, BASE)
+    out, entry = _evaluate_with_medium(rec)
+    assert out["status"]["comparisons"] == [] and "comparison" not in entry
+    failed = entry["comparison_withheld"]["failed_runs"]["log_load-medium, 4000 it"]
+    assert "cooler_heat_w" in failed["missing"] and "return_c" in failed["missing"]
+
+
+def test_a_probe_gap_in_the_final_window_is_refused(tmp_path):
+    # point 4: 10..3000 by tens, then 3901..4000 by ones: 100 rows in each window, but 10 of the last 100
+    # scheduled samples
+    iters = EVERY_10[:300] + list(range(3901, 4001))
+    assert len([i for i in iters if i > 3000]) == len([i for i in iters if 2000 < i <= 3000]) == 100
+    assert len(set(iters[300:]) & set(range(3010, 4001, 10))) == 10
+    case, _ = _balanced_medium(tmp_path, probe_iters=iters)
+    with pytest.raises(ValueError, match="do not hold the samples every 10 iterations"):
+        b.dc07.run_record(case, BASE)
