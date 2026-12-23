@@ -27,9 +27,12 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any, Dict, List, Optional
+
+import numpy as np
 
 from digitalmodel.solvers.openfoam_runtime import recorded_run
 from digitalmodel.solvers.openfoam.runner import OpenFOAMRunConfig, OpenFOAMRunner
@@ -88,18 +91,35 @@ def _case(work_dir: Path, cpb: int, dt: float, tag: str) -> Dict[str, Any]:
     return row
 
 
+def _input_eps(x: Any) -> float:
+    """Machine epsilon of a scalar's floating type; binary64 for Python and integer types."""
+    dtype = getattr(x, "dtype", None)
+    if dtype is not None and np.issubdtype(dtype, np.floating):
+        return max(float(np.finfo(dtype).eps), sys.float_info.epsilon)
+    return sys.float_info.epsilon
+
+
 def _richardson(cpbs: List[int], freqs: List[float]) -> Optional[Dict[str, float]]:
     """Richardson extrapolation + GCI from the three finest (uniform-refinement) grids.
 
     Uses cell size h ∝ 1/cpb. Returns observed order p, extrapolated f0, and the
-    fine-grid GCI (Roache, Fs=1.25). Needs a monotone triple with a non-degenerate ratio.
+    fine-grid GCI (Roache, Fs=1.25), using the Celik et al. (2008) extrapolation
+    and GCI formulas. Only monotonic convergence is accepted: ITTC 7.5-03-01-01
+    Rev. 02 (2008), p. 5, Eqs. 9-12, restricts generalized Richardson extrapolation
+    to 0 < R < 1 with R = e21/e32 (fine-first). Returns None otherwise.
     """
-    if len(cpbs) < 3:
+    if len(cpbs) < 3 or len(freqs) != len(cpbs):
         return None
     # three finest
     idx = sorted(range(len(cpbs)), key=lambda i: cpbs[i])[-3:]
     c1, c2, c3 = (cpbs[i] for i in idx)          # coarse->fine by cpb ascending
-    f1, f2, f3 = (freqs[i] for i in idx)
+    try:
+        f1, f2, f3 = (float(freqs[i]) for i in idx)
+    except (TypeError, ValueError):              # missing (None) or non-numeric value
+        return None
+    # Machine epsilon of the coarsest input precision (float32 inputs carry
+    # ~1.2e-7 relative roundoff, binary64 ~2.2e-16).
+    eps = max(_input_eps(freqs[i]) for i in idx)
     h1, h2, h3 = 1.0 / c1, 1.0 / c2, 1.0 / c3    # coarse->fine cell size (h1>h2>h3)
     r21 = h1 / h2
     r32 = h2 / h3
@@ -107,9 +127,16 @@ def _richardson(cpbs: List[int], freqs: List[float]) -> Optional[Dict[str, float
         return None
     e21 = f2 - f1
     e32 = f3 - f2
-    # Monotone convergence only (Celik et al. 2008): same-sign differences that
-    # shrink with refinement. Divergent or equal differences give p <= 0 (#5969).
-    if e32 == 0 or e21 == 0 or (e32 / e21) <= 0 or abs(e32) >= abs(e21):
+    # Roundoff in the inputs and subtractions: in binary64, decimal steps of
+    # 0.1 Hz become 0.10000000000000009 and 0.09999999999999987. Steps, or a
+    # change in step size, within this allowance are treated as zero (#5969).
+    tol = 8.0 * eps * max(abs(f1), abs(f2), abs(f3))
+    if abs(e21) <= tol or abs(e32) <= tol:
+        return None
+    # Monotonic convergence only (ITTC 0 < R < 1): same-sign differences that
+    # shrink with refinement by more than roundoff. Divergent, oscillatory or
+    # equal differences give p <= 0 or no estimate.
+    if (e32 / e21) <= 0 or abs(e21) - abs(e32) <= tol:
         return None
     # constant-ratio Richardson (approx if ratios differ slightly)
     r = 0.5 * (r21 + r32)
