@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import math
 from collections import Counter
+from decimal import Decimal
 from pathlib import Path
 
 import numpy as np
@@ -55,14 +56,49 @@ def evaluate(expr: str) -> float:
     return value
 
 
+class _Written(float):
+    """A YAML number that keeps the text it was written as (-8.480 keeps 3 decimals)."""
+
+    text: str
+
+
+class _Loader(yaml.SafeLoader):
+    pass
+
+
+def _construct_float(loader, node):
+    number = _Written(loader.construct_yaml_float(node))
+    number.text = node.value
+    return number
+
+
+_Loader.add_constructor("tag:yaml.org,2002:float", _construct_float)
+
+
+def load_audit_text(text: str):
+    """Load the record; numbers keep their written text for the check tolerance."""
+    return yaml.load(text, Loader=_Loader)  # noqa: S506 - SafeLoader subclass
+
+
 def _decimals(value) -> int:
-    text = repr(float(value))
-    return 0 if "e" in text else max(len(text.split(".")[1]), 1)
+    """Decimal places as written (trailing zeros count); refuse NaN and inf."""
+    if isinstance(value, (int, np.integer)) and not isinstance(value, bool):
+        return 0
+    text = getattr(value, "text", None) or repr(float(value))
+    number = Decimal(text.replace("_", ""))
+    if not number.is_finite():
+        raise ValueError(f"non-finite check value {value!r}")
+    return max(-number.as_tuple().exponent, 0)
+
+
+def check_matches(expr: str, value) -> bool:
+    """True when expr rounds to value at the decimals written."""
+    return abs(evaluate(expr) - float(value)) <= 0.5 * 10 ** -_decimals(value)
 
 
 @pytest.fixture(scope="module")
 def audit():
-    return yaml.safe_load(AUDIT.read_text(encoding="utf-8"))
+    return load_audit_text(AUDIT.read_text(encoding="utf-8"))
 
 
 @pytest.fixture(scope="module")
@@ -108,8 +144,7 @@ def test_every_check_recomputes(audit):
     checks = [(r["id"], c) for r in audit["provisions"] for c in r.get("checks", [])]
     assert len(checks) >= 25
     for rid, c in checks:
-        got = evaluate(c["expr"])
-        assert got == pytest.approx(c["value"], abs=0.5 * 10 ** -_decimals(c["value"])), (rid, c)
+        assert check_matches(c["expr"], c["value"]), (rid, c, evaluate(c["expr"]))
 
 
 def test_no_unofficial_hosts(audit):
@@ -216,3 +251,22 @@ def test_evaluate_refuses_nan_zero_division_and_names():
         evaluate("__import__('os')")
     assert evaluate("min(0.5*12, 10)") == 6.0
     assert evaluate("0") == 0.0
+
+
+def test_check_tolerance_keeps_the_written_trailing_zero():
+    data = load_audit_text("value: -8.480\nother: 446.7\nsci: 1.0e-6\nn: 6\n")
+    assert _decimals(data["value"]) == 3
+    assert _decimals(data["other"]) == 1
+    assert _decimals(data["sci"]) == 7
+    assert _decimals(data["n"]) == 0
+    assert check_matches("1.8487-10.3288", data["value"])
+    assert not check_matches("-8.476", data["value"])
+
+
+def test_check_tolerance_refuses_nan_and_numpy_values():
+    with pytest.raises(ValueError):
+        check_matches("1", float("nan"))
+    with pytest.raises(ValueError):
+        _decimals(float("nan"))
+    assert _decimals(np.int32(6)) == 0
+    assert _decimals(np.float64(0.5)) == 1
