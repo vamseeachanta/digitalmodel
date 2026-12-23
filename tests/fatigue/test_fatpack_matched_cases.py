@@ -196,15 +196,28 @@ def test_non_finite_history_refused_by_both(y):
         fatpack.find_rainflow_ranges(np.asarray(y))
 
 
-@pytest.mark.xfail(strict=True, reason="#5966: count_cycles accepts NaN and drops ranges")
-def test_time_series_components_count_cycles_refuses_nan():
-    """The entry point named in #5966, called directly; its fix turns this into XPASS."""
+@pytest.mark.parametrize(
+    "y, index", [([0.0, 5.0, np.nan, -3.0, 2.0], 2), ([0.0, np.inf, 1.0], 1)]
+)
+def test_time_series_components_count_cycles_refuses_nan(y, index):
+    """The entry point named in #5966, called directly; fixed on main by #6086."""
     from digitalmodel.signal_processing.time_series.time_series_components import (
         TimeSeriesComponents,
     )
 
-    with pytest.raises(ValueError):
-        TimeSeriesComponents().count_cycles(np.array([0.0, 5.0, np.nan, -3.0, 2.0]))
+    with pytest.raises(ValueError, match=f"first at index {index}"):
+        TimeSeriesComponents().count_cycles(np.array(y))
+
+
+def test_time_series_components_count_cycles_int32_matches_hand():
+    """int32 input is accepted; (0, 5, -3, 2): halves (5, 2.5), (8, 1), (5, -0.5)."""
+    from digitalmodel.signal_processing.time_series.time_series_components import (
+        TimeSeriesComponents,
+    )
+
+    _, d = TimeSeriesComponents().count_cycles(np.array([0, 5, -3, 2], dtype=np.int32))
+    rows = sorted(zip(d["range"].values(), d["mean"].values(), d["count"].values()))
+    assert rows == [(5.0, -0.5, 0.5), (5.0, 2.5, 0.5), (8.0, 1.0, 0.5)]
 
 
 @pytest.mark.xfail(strict=True, reason="registry adapter calls rainflow.extract_cycles, which accepts NaN")

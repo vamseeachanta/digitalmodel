@@ -33,8 +33,12 @@ segments is a separate column (Tables 1 and 2). The 19 differences are
   histogram places range 0 at 0.025 MPa; hand value 0): issue #5965.
 
 A second digitalmodel defect was found by running the NaN case on every
-registered counting path: `TimeSeriesComponents.count_cycles` accepts NaN and
-returns one half cycle of 2.0 for `[0, 5, NaN, -3, 2]` (issue #5966).
+registered counting path. Historical result: at the PR's first revision,
+`TimeSeriesComponents.count_cycles` accepted NaN and returned one half cycle
+(range 2, mean 1) for `[0, 5, NaN, -3, 2]` (issue #5966). #6086 fixed that
+method on main: it now raises ValueError at index 2. The `pypi_rainflow`
+registry adapter (`fatigue/counting_contract.py`) calls
+`rainflow.extract_cycles` itself and still returns that half cycle.
 
 Reasons for keeping digitalmodel's code:
 
@@ -199,15 +203,16 @@ cycles. Free corrosion has one slope (m = 3) and no knee.
 | Path (`COUNTING_PATHS`) | `[0, 5, NaN, -3, 2]` |
 |---|---|
 | `pylife_4pt` (`fatigue.rainflow.rainflow_count`) | ValueError |
-| `pypi_rainflow` (adapter calls `rainflow.extract_cycles`, as `TimeSeriesComponents.count_cycles` does) | one half cycle of 2.0 (#5966) |
+| `pypi_rainflow` (adapter calls `rainflow.extract_cycles` itself) | one half cycle of 2.0 |
 | `sigproc_astm`, `calm_buoy`, `fapps_counting`, `fapps_counter` | ValueError |
 | `struct_fatigue` | NaN sample removed by design (code comment), then 5: 1, 8: 0.5 |
 
 Table 3. Non-finite input on the seven registered counting paths. Not a
 fatpack comparison; run because the NaN case was in the matched set. The
-registry adapter does not call `TimeSeriesComponents.count_cycles`; the
-test module calls that method directly (strict xfail, #5966) and keeps the
-registry sweep as a separate strict xfail.
+registry adapter does not call `TimeSeriesComponents.count_cycles`. The test
+module calls that method directly and expects ValueError (fixed by #6086;
+before it, the method gave the same half cycle as the adapter). The registry
+sweep stays a separate strict xfail for the `pypi_rainflow` adapter.
 
 ## Timing
 
@@ -237,5 +242,6 @@ uv run --no-project --python 3.12 --no-sources \
 ```
 
 Issues opened: #5965 (zero range gives non-zero damage in `fatigue_life`),
-#5966 (`count_cycles` accepts NaN). Both are pinned as strict xfail tests in
-the test module.
+pinned as a strict xfail; #5966 (`count_cycles` accepts NaN), fixed on main
+by #6086 and tested directly as a refusal. The `pypi_rainflow` registry
+adapter still accepts NaN and is pinned as a strict xfail.

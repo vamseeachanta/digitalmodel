@@ -503,9 +503,9 @@ def registered_paths_nonfinite() -> dict[str, str]:
 
     Not a fatpack comparison: the pathological NaN case run on the seven
     paths of ``COUNTING_PATHS``. Expected: refusal. The ``pypi_rainflow``
-    adapter calls ``rainflow.extract_cycles`` directly; the entry point named
-    in #5966, ``TimeSeriesComponents.count_cycles``, delegates to the same
-    call and is tested on its own.
+    adapter calls ``rainflow.extract_cycles`` directly and still counts NaN.
+    The entry point named in #5966, ``TimeSeriesComponents.count_cycles``,
+    refuses non-finite input since #6086 and is tested on its own.
     """
     from digitalmodel.fatigue.counting_contract import COUNTING_PATHS
 
