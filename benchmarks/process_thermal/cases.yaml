@@ -488,7 +488,7 @@ cases:
   mcp_tool: thermal_growth
   source:
     type: textbook
-    ref: OpenStax University Physics Vol. 2 sec. 1.3, Example 1.3 (Golden Gate Bridge main span, -15 to 40 C, steel 12e-6/C)
+    ref: OpenStax University Physics Vol. 2 sec. 1.3, Example 1.2 and eq. 1.2 (Golden Gate Bridge main span, -15 to 40 C, steel 12e-6/C)
   hand_calculation: 12e-6 x 1275 x 55 = 0.8415 m, which the book gives to two figures as 0.84 m.
 
 - id: thermal-growth-cooling
@@ -609,8 +609,8 @@ cases:
     type: hand_calculation
     ref: Colebrook (1939) J. ICE 11(4), 1/sqrt(f) = -2 log10(k/(3.7 D) + 2.51/(Re sqrt f)); Moody chart about 0.0185
   hand_calculation: >-
-    Bisection on x = 1/sqrt(f): x = 7.34937, check -2 log10(1e-4/3.7 + 2.51 x 7.34937/1e5) = 7.34937;
-    f = 0.0185139.
+    Bisection on x = 1/sqrt(f): x = 7.34939249, check -2 log10(1e-4/3.7 + 2.51 x 7.34939249/1e5) = 7.34939249;
+    f = 1/x^2 = 0.0185138661.
 
 - id: cw-smooth-re1e6
   function: digitalmodel.water_pipelines.rising_main:colebrook_white_friction_factor
@@ -620,7 +620,7 @@ cases:
   tolerance: {rel: 1.0e-9}
   units: {reynolds: "-", relative_roughness: "-", f: "-"}
   source: {type: hand_calculation, ref: Colebrook-White smooth-pipe limit (Prandtl-von Karman form)}
-  hand_calculation: Root of x = -2 log10(2.51 x / 1e6), x = 9.26685, f = 0.0116450.
+  hand_calculation: Root of x = -2 log10(2.51 x / 1e6), x = 9.26679358, f = 1/x^2 = 0.0116450410.
 
 - id: cw-fully-rough-re1e8-kd0p01
   function: digitalmodel.water_pipelines.rising_main:colebrook_white_friction_factor
@@ -631,8 +631,9 @@ cases:
   units: {reynolds: "-", relative_roughness: "-", f: "-"}
   source: {type: hand_calculation, ref: Colebrook-White near the von Karman rough limit 1/sqrt(f) = -2 log10(k/3.7D)}
   hand_calculation: >-
-    Rough limit x = -2 log10(0.01/3.7) = 5.13640 (f = 0.037902); the Re term adds 4.7e-6 to the
-    log argument, f = 0.0379043.
+    Rough limit x = -2 log10(0.01/3.7) = 5.13640345 (f = 0.03790371189). At Re = 1e8 the root of
+    x + 2 log10(0.01/3.7 + 2.51 x/Re) = 0 is x = 5.13636202; the Re term 2.51 x 5.13636202/1e8 =
+    1.28923e-7 is added to the log argument 0.002702703, f = 1/x^2 = 0.03790432339.
 
 - id: cw-transitional-re4000
   function: digitalmodel.water_pipelines.rising_main:colebrook_white_friction_factor
@@ -965,7 +966,7 @@ cases:
   units: {t_previous_mm: mm, t_actual_mm: mm, years_between: yr, t_required_mm: mm, rate: mm/yr, life: yr, interval: yr}
   source:
     type: standard
-    ref: API 570 7.1.1 (rate, remaining life) and 6.3 (thickness interval the lesser of half the remaining life and the class maximum, Class 2 = 10 yr)
+    ref: API 570 5th ed. (2024) 7.1.2 (corrosion rate, existing piping), 7.2 (remaining life) and 6.3.3 and Table 1 (thickness interval the lesser of half the remaining life and the class maximum, Class 2 = 10 yr)
   hand_calculation: rate (12 - 11)/5 = 0.2 mm/yr; life (11 - 8)/0.2 = 15 yr; interval min(7.5, 10) = 7.5 yr.
 
 - id: ca-remaining-life-class-max-governs
@@ -976,7 +977,7 @@ cases:
   expected: {life: 195.0, interval: 10.0}
   tolerance: {rel: 1.0e-9}
   units: {t_previous_mm: mm, t_actual_mm: mm, years_between: yr, t_required_mm: mm, life: yr, interval: yr}
-  source: {type: standard, ref: "API 570 6.3, Class 2 thickness interval maximum 10 yr"}
+  source: {type: standard, ref: "API 570 5th ed. 7.2 (remaining life) and 6.3.3 and Table 1, Class 2 thickness interval maximum 10 yr"}
   hand_calculation: rate 0.1/5 = 0.02 mm/yr; life 3.9/0.02 = 195 yr; half 97.5 > 10, interval 10 yr.
 
 - id: ca-remaining-life-zero-rate
@@ -987,7 +988,7 @@ cases:
   expected: {life: null, interval: 10.0}
   tolerance: {rel: 1.0e-12}
   units: {t_previous_mm: mm, t_actual_mm: mm, years_between: yr, t_required_mm: mm, life: yr, interval: yr}
-  source: {type: standard, ref: "API 570 6.3; zero rate gives unbounded life (documented as None), interval the class maximum"}
+  source: {type: standard, ref: "API 570 5th ed. 7.2 and 6.3.3 and Table 1; zero rate gives unbounded life (documented as None), interval the class maximum"}
   hand_calculation: rate 0; life unbounded; interval 10 yr.
 
 - id: ca-remaining-life-at-tmin
@@ -998,7 +999,7 @@ cases:
   expected: {life: 0.0, interval: 0.0, status: fail}
   tolerance: {abs: 0.0}
   units: {t_previous_mm: mm, t_actual_mm: mm, years_between: yr, t_required_mm: mm, life: yr, interval: yr, status: "-"}
-  source: {type: standard, ref: "API 570 7.1.1, t_actual = t_required leaves no life"}
+  source: {type: standard, ref: "API 570 5th ed. 7.2, t_actual = t_required leaves no life"}
   hand_calculation: (8 - 8)/0.2 = 0 yr; fail.
 
 - id: ca-thickness-gain-refused
@@ -1286,7 +1287,7 @@ cases:
   units: {reynolds: "-", prandtl: "-", conductivity: W/(m K), hydraulic_diameter: m, length: m, fluid_mode: "-",
           nu: "-", h: W/(m2 K)}
   source: {type: textbook, ref: "Incropera 7th ed. eq. 8.60, Nu = 0.023 Re^0.8 Pr^0.4 (heating)"}
-  hand_calculation: 0.023 x 20000^0.8 x 0.7^0.4 = 0.023 x 2759.459 x 0.867044 = 55.0289; h = 55.0289 x 0.026 / 0.008333 = 171.697.
+  hand_calculation: 0.023 x 20000^0.8 x 0.7^0.4 = 0.023 x 2759.459 x 0.867040 = 55.0289; h = 55.0289 x 0.026 / 0.008333 = 171.697.
 
 - id: heat-dittus-boelter-low-re-refused
   function: digitalmodel.thermal.lumped_network:dittus_boelter
@@ -1311,8 +1312,8 @@ cases:
   units: {reynolds: "-", prandtl: "-", conductivity: W/(m K), hydraulic_diameter: m, length: m, nu: "-", h: W/(m2 K)}
   source: {type: textbook, ref: Incropera 7th ed. eqs. 8.21 (Petukhov f) and 8.62 (Gnielinski)}
   hand_calculation: >-
-    f = (0.790 ln 1e4 - 1.64)^-2 = 0.031618; Nu = (f/8)(Re - 1000) Pr / (1 + 12.7 sqrt(f/8) (Pr^(2/3) - 1))
-    = 69.9125; h = 69.9125 x 0.6 / 0.02 = 2097.37 W/(m2 K).
+    f = (0.790 ln 1e4 - 1.64)^-2 = 0.03147980; Nu = (f/8)(Re - 1000) Pr / (1 + 12.7 sqrt(f/8) (Pr^(2/3) - 1))
+    = 69.91247; h = 69.91247 x 0.6 / 0.02 = 2097.37 W/(m2 K).
 
 - id: heat-flat-plate-laminar
   function: digitalmodel.thermal.lumped_network:flat_plate_laminar
@@ -1354,10 +1355,10 @@ cases:
   expected: {eta: 0.7484875139}
   tolerance: {rel: 1.0e-9}
   units: {height: m, width: m, thickness: m, conductivity: W/(m K), h: W/(m2 K), eta: "-"}
-  source: {type: textbook, ref: "Incropera 7th ed. eq. 3.89, eta = tanh(mL)/(mL), adiabatic tip"}
+  source: {type: textbook, ref: "Incropera 7th ed. sec. 3.6.4 (fin efficiency), eta = tanh(mL)/(mL), adiabatic tip"}
   hand_calculation: >-
-    m = sqrt(171.69 x 2 (0.201) / (200 x 0.2 x 0.001)) = sqrt(1725.48) = 41.539; mL = 1.03848;
-    eta = tanh(1.03848)/1.03848 = 0.748488.
+    m = sqrt(171.69 x 2 (0.201) / (200 x 0.2 x 0.001)) = sqrt(1725.4845) = 41.538952; mL = 41.538952 x 0.025 = 1.03847379;
+    eta = tanh(1.03847379)/1.03847379 = 0.748488.
 
 # ===========================================================================
 # Liquid cooling loop and data-centre air side (thermal.liquid_cooling, thermal.datacenter)
@@ -1479,9 +1480,11 @@ cases:
   tolerance: {rel: 1.0e-9}
   units: {q: m3/s}
   assumed: >-
-    the heat-removal formula with the combustion-air credit q_h = Phi/(rho c dT) - 0.4 q_c is
-    quoted from ISO 8861 in one public source only (a Physics Forums thread); the module omits the credit
-  source: {type: standard, ref: ISO 8861:1998 cl. 5.3 heat-removal airflow}
+    the heat-removal formula with the combustion-air credit q_h = Phi/(rho c dT) - 0.4 q_c is shown
+    in two public sources (Inventions 7(3) 78, 2022, eqs. 2-5, stated as per ISO 8861; and a Physics
+    Forums thread), but the ISO 8861 text itself was not inspected and the paper uses dT = 10 K, not
+    the 12.5 K used here; the module omits the credit. Unscored until the ISO assumptions are confirmed
+  source: {type: standard, ref: "ISO 8861:1998 cl. 5.3 heat-removal airflow; Inventions 7(3) 78 (2022) eqs. 2-5"}
   hand_calculation: >-
     q_h = 300 / (1.13 x 1.01 x 12.5) - 0.4 x 3.539823 = 21.02865 - 1.41593 = 19.61272;
     q = max(3.539823 + 19.61272, 5.3097) = 23.15255 m3/s (without the credit 24.56847 m3/s).
