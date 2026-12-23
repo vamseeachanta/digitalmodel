@@ -2,7 +2,7 @@
   "artifacts": {
     "README.md": "e4171f09ccac0cfb4d9566a129541704489712f593dd434b5d791a2c0799d355",
     "changes.json": "ba94e533027c2f3825b83486058a6e8ddfd323dde5a452b4d621f55a3d581907",
-    "index.html": "c1d6d1bb70c3de35155f58e189e9ceae360536733e8f0ed443f63dbc2453ae80",
+    "index.html": "b96281e0abb6ea8ec320db9f69a760d6fc952f6dede4f182d98b7cb3a14382e7",
     "results.json": "a7c6d4e66903b3cea31dd0c60cdf9050c26f94947eb3d7df3cd2615e61594f4c"
   },
   "digest_convention": "SHA-256 over exact UTF-8 delivered bytes with LF line endings; manifest excludes itself.",
@@ -16,11 +16,11 @@
     "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
     "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
     "src/digitalmodel/structural/fatigue/__init__.py": "15337d0f7106f84018a5420b914274bad3eb41f55b4892818b0855c636602ad2",
-    "src/digitalmodel/structural/fatigue/damage_accumulation.py": "3756b547943b0ec0f8b42f65c852c343788dbf8474e4aeefd4ddb47be377fdf6",
+    "src/digitalmodel/structural/fatigue/damage_accumulation.py": "e918b67c07fd26ce297185910d9b6799e055b1f8a9deb402529fe4df0659ab99",
     "src/digitalmodel/structural/fatigue/docs/agent-pack.md": "c9227983e92534e908a5dc49ed01c3c5e459c59eb52634f3a2942384695c3716",
     "src/digitalmodel/structural/fatigue/frequency_domain.py": "4709066cc0769ece38422a848f49bb25594f9386fe3a8b95ba4ddbfdee22b1b3",
     "src/digitalmodel/structural/fatigue/rainflow.py": "348ec8ed4ef1fe9d34940879acc59653f5b665771079000194da57f7b74773ed",
-    "src/digitalmodel/structural/fatigue/sn_curves.py": "a6118b2d0d41aae7ccaa89a97b9e25520f82762f791c79704029593691774c0b",
+    "src/digitalmodel/structural/fatigue/sn_curves.py": "332be7a1c2de26a67adc6c559dcfdf67c9c1d5dfa3f464116d41742ebe4cd062",
     "tests/reporting/test_fatigue_module_report.py": "48d3f048a11c899e6f2de76704857f75b0e69345c215bf054c999667663fa737"
   }
 }

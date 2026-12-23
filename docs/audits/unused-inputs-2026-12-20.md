@@ -1,6 +1,6 @@
 # Unused workflow inputs · 20 December 2026
 
-**After the third part (PRO-107), no offline registry workflow has an open engineering input without effect, and the engine refuses a misspelled top-level or `default` key before it merges the input; 79 workflows still accept a misspelled key inside their own block without a message.**
+**After the third part (PRO-107), no offline registry workflow has an open engineering input without effect, and the engine refuses a misspelled top-level or `default` key before it merges the input; 77 workflows still accept a misspelled key inside their own block without a message (79 before `mooring-fatigue` and `synthetic-rope-mooring-fatigue` declared their keys, 22 December 2026).**
 The 76 open rows of 21 workflows are now used, named beside the result in `inputs_not_used`, or marked harmless with the reason; the sample FFT of `time-series` read built-in defaults instead of its `fft` block and now reads it. A nightly test runs the sweep so that a new workflow cannot add a silent input.
 The 13 pass or fail workflows left open by PRO-91 now refuse a misspelled key in their block and name, beside the result, each supplied input their method does not read; the inputs that are used but had no effect in the example are marked harmless with the reason. The list is in [unused-inputs-2026-12-20.csv](unused-inputs-2026-12-20.csv), with one row per changed or added input (issue #5415, jobs PRO-91 and PRO-99).
 
@@ -34,12 +34,12 @@ uv run --python 3.12 --no-sources --extra test python scripts/audits/unused_inpu
 | Status | Rows |
 |---|---:|
 | used (the change altered the result) | 1,102 |
-| refused with a message by the workflow | 206 |
+| refused with a message by the workflow | 209 |
 | refused by the engine before the merge (top-level and `default` keys, PRO-107) | 212 |
 | harmless, with the reason | 93 |
 | reported beside the result (`inputs_not_used` or not evaluated) | 88 |
 | fixed (PRO-91, PRO-107) | 11 |
-| open: a misspelled key inside a workflow block, accepted silently | 98 |
+| open: a misspelled key inside a workflow block, accepted silently | 95 |
 | not run | 22 |
 
 Counts are from the PRO-107 rerun on 20 December 2026 (1,832 rows, the same rows as before).
@@ -99,4 +99,6 @@ Each correction has a test in `tests/workflows/test_unused_inputs_5415_part3_{a,
 
 **Nightly.** `tests/workflows/test_unused_inputs_sweep_nightly.py` (marked `slow`, so the nightly full run keeps it and the PR gate leaves it out) runs the sweep for every offline workflow. A misspelled top-level or `default` key must be refused; any other silent input must already be in the CSV with a disposition other than `used`.
 
-**Still open:** 98 rows in 79 workflows: a misspelled key inside a workflow block is accepted silently. Each needs a declared key set in its router (`refuse_unknown_keys`).
+**Corrected on 22 December 2026:** `mooring-fatigue` (versions 1 and 2) and `synthetic-rope-mooring-fatigue` refuse an unknown key in their block with `refuse_unknown_keys`; three rows move from open to refused. Tests: `tests/fatigue/test_mooring_fatigue_fail_closed.py::test_misspelled_block_key_is_refused` and `tests/workflows/test_synthetic_rope_numeric_validation.py::test_misspelled_block_key_is_refused`.
+
+**Still open:** 95 rows in 77 workflows: a misspelled key inside a workflow block is accepted silently. Each needs a declared key set in its router (`refuse_unknown_keys`).

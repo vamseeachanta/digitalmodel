@@ -73,7 +73,8 @@ VESSEL_METADATA = ("data/vessels/COVERAGE.md", "data/vessels/README.md", "data/v
 CODE_ROOTS = ("src/digitalmodel/fatigue/", "src/digitalmodel/materials/line_pipe.py")
 NON_CATALOGUE = {
     "src/digitalmodel/fatigue/c203_editions.py": ("DNV_RP_C203_SN_TABLES",),
-    "src/digitalmodel/fatigue/counting_contract.py": ("CONTRACT_EXACT", "CONTRACT_SIGNALS", "COUNTING_SCAN_PACKAGES"),
+    "src/digitalmodel/fatigue/counting_contract.py": (
+        "CONTRACT_EXACT", "CONTRACT_SIGNALS", "COUNTING_SCAN_PACKAGES", "CROSS_CHECK_PATHS"),
     "src/digitalmodel/fatigue/crack_growth.py": ("BS7910_LAWS",),
     "src/digitalmodel/fatigue/fatlas_benchmark.py": (
         "DATASET_CITATIONS", "EXCLUDED_DATASETS", "GUSSET_CHECK_LENGTH_MM", "WELD_GROUPS"),

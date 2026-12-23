@@ -34,6 +34,7 @@ from .sn_library import (
     _bilinear_cycles,
     _switch_stress,
     get_library_curve,
+    require_confirmed_curve,
     search_curves as _search_curves,
 )
 
@@ -102,6 +103,9 @@ class SNCurve(BaseModel):
         Thickness correction exponent k.
     note : str
         Free-text description.
+    unconfirmed : str | None
+        Refusal text of a withdrawn library curve; :func:`calculate_endurance`
+        refuses it, and also refuses a withdrawn library ``curve_id`` (#5886).
     """
 
     curve_id: str
@@ -117,6 +121,7 @@ class SNCurve(BaseModel):
     thickness_ref: float = 25.0
     thickness_exponent: float = 0.25
     note: str = ""
+    unconfirmed: Optional[str] = None
 
 
 class ComparisonData(BaseModel):
@@ -172,6 +177,7 @@ def _record_to_sncurve(rec: SNCurveRecord) -> SNCurve:
         thickness_ref=rec.thickness_ref,
         thickness_exponent=rec.thickness_exponent,
         note=rec.note,
+        unconfirmed=rec.unconfirmed,
     )
 
 
@@ -263,11 +269,18 @@ def calculate_endurance(
     float or np.ndarray
         Allowable number of cycles. ``inf`` for zero/negative stress.
 
+    Raises
+    ------
+    UnconfirmedSNCurveError
+        If ``curve.unconfirmed`` is set or ``curve.curve_id`` is a withdrawn
+        library curve (#5886 review).
+
     Examples
     --------
     >>> c = get_curve("DNV-RP-C203:D:air")
     >>> calculate_endurance(c, 100.0)  # ≈ 1.46e6
     """
+    require_confirmed_curve(curve.curve_id, curve.unconfirmed)
     s_switch = _switch_stress(
         curve.standard,
         curve.log_a1,
