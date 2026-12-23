@@ -1,0 +1,415 @@
+"""Lookup table: submerged weight and specific gravity of a coated pipe (P14 module 17).
+
+Each cell calls the module code and repeats no weight formula:
+
+* :func:`digitalmodel.subsea.on_bottom_stability.e305_simplified.weight_build_up`,
+  the layered build-up (steel, corrosion coating, concrete, contents), and
+* :func:`digitalmodel.subsea.on_bottom_stability.dnv_rp_f109.submerged_weight_per_meter`,
+  the single-coating function the Deckhand tool ``submerged_pipe_weight`` is
+  ported from. It is called with one coating of the same outer diameter and the
+  same coating mass (the volume-weighted density of the corrosion coating and
+  the concrete), so it must give the same weight as the build-up.
+
+The specific gravity is the pipe's mass per metre over the mass of water it
+displaces, ``weight_n_m / buoyancy_n_m`` of the build-up. ``sinks`` (the
+pass/fail flag) is a positive submerged weight.
+
+Invariants (the owner's two, plus bookkeeping checks): a thicker concrete layer
+or denser contents never lower the submerged weight; the specific gravity rises
+with every added mass at fixed volume (denser steel coating, concrete or
+contents); see ``docs/lookup/submerged_weight/README.md``.
+"""
+
+from __future__ import annotations
+
+import math
+from typing import Mapping, Optional, Sequence
+
+import numpy as np
+
+from digitalmodel.lookup.invariants import Invariant, Monotone, NoNaN, RowRule, Violation
+from digitalmodel.lookup.table import LookupResult, Table, _num, lookup, sweep
+from digitalmodel.subsea.on_bottom_stability import dnv_rp_f109 as f109
+from digitalmodel.subsea.on_bottom_stability import e305_simplified as e305
+
+__all__ = [
+    "AXES",
+    "FIXED",
+    "MAX_CELLS",
+    "G",
+    "LayerThickness",
+    "RisesWithMass",
+    "cell",
+    "build_table",
+    "invariants",
+    "PROBES",
+    "KNOWN_CAUSES",
+    "range_probes",
+    "lookup_weight",
+]
+
+#: Gravity of both module functions' clause-1.5 basis (m/s2). The build-up takes
+#: g as an input; the single-coating function has 9.81 built in.
+G = 9.81
+
+#: Inputs held constant. Steel density 7850 kg/m3 (assumed: the common C-Mn
+#: value, not confirmed here from two primary sources). The build-up's other
+#: terms (inside corrosion allowance, water absorption of the concrete, marine
+#: growth, field joints, added mass) are zero: this table covers the four
+#: layers only.
+FIXED = {
+    "steel_density_kg_m3": 7850.0,
+    "corrosion_allowance_m": 0.0,
+    "absorption_mass_fraction": 0.0,
+    "marine_growth_m": 0.0,
+    "marine_growth_density_kg_m3": 0.0,
+    "field_joint_fraction": 0.0,
+    "field_joint_m": 0.0,
+    "field_joint_density_kg_m3": 0.0,
+    "added_mass_kg_m": 0.0,
+}
+
+#: Axis values. Geometry axes come first, so that when refinement candidates
+#: tie (every pass/fail flip scores infinity) the cell cap is spent on geometry,
+#: where the weight bends, and not on the density axes, where it is linear.
+#: Ties are taken in axis order, so concrete (the largest change of outer
+#: diameter) leads and the thin corrosion coating comes last.
+#: Ranges are the worker's choice (assumed; see the README):
+#: steel OD 4.5 in to 60 in; wall 5 to 40 mm; corrosion coating 0 to 10 mm at
+#: 900 to 1450 kg/m3; concrete 0 to 150 mm at 2250 to 3400 kg/m3; contents 0
+#: (empty) to 1250 kg/m3; water 1000 to 1050 kg/m3.
+AXES = {
+    "concrete_m": [0.0, 0.025, 0.05, 0.1, 0.15],
+    "steel_od_m": [0.1143, 0.2191, 0.3239, 0.508, 0.762, 1.067, 1.524],
+    "wall_m": [0.005, 0.0127, 0.02, 0.03, 0.04],
+    "corrosion_coating_m": [0.0, 0.005, 0.010],
+    "corrosion_coating_density_kg_m3": [900.0, 1175.0, 1450.0],
+    "concrete_density_kg_m3": [2250.0, 2825.0, 3400.0],
+    "contents_density_kg_m3": [0.0, 625.0, 1250.0],
+    "water_density_kg_m3": [1000.0, 1025.0, 1050.0],
+}
+
+MAX_CELLS = 300_000
+
+#: Refinement tolerance: a midpoint goes in where neighbouring specific
+#: gravities differ by more than this, or where ``sinks`` flips.
+SG_TOL = 0.25
+
+
+def _f(x) -> float:
+    """Plain float of an axis or fixed value (NumPy scalars included)."""
+    return float(x)
+
+
+def cell(
+    concrete_m: float,
+    steel_od_m: float,
+    wall_m: float,
+    corrosion_coating_m: float,
+    corrosion_coating_density_kg_m3: float,
+    concrete_density_kg_m3: float,
+    contents_density_kg_m3: float,
+    water_density_kg_m3: float,
+    **fixed: float,
+) -> dict:
+    """One cell: the build-up and the single-coating function at one point.
+
+    Positional arguments follow :data:`AXES` (concrete thickness first).
+    """
+    kw = dict(FIXED)
+    kw.update(fixed)
+    pipe = e305.Pipe(
+        steel_od_m=_f(steel_od_m),
+        wall_m=_f(wall_m),
+        corrosion_coating_m=_f(corrosion_coating_m),
+        corrosion_coating_density_kg_m3=_f(corrosion_coating_density_kg_m3),
+        concrete_m=_f(concrete_m),
+        concrete_density_kg_m3=_f(concrete_density_kg_m3),
+        contents_density_kg_m3=_f(contents_density_kg_m3),
+        water_density_kg_m3=_f(water_density_kg_m3),
+        **{k: _f(v) for k, v in kw.items()},
+    )
+    res = e305.weight_build_up(pipe, g=G)
+    masses = dict(res.component_mass_kg_m)
+    # One coating with the same outer diameter and the same coating mass.
+    coat_t = pipe.corrosion_coating_m + pipe.concrete_m
+    coat_mass = masses["corrosion_coating"] + masses["concrete"]
+    d, dc = pipe.steel_od_m, pipe.steel_od_m + 2.0 * coat_t
+    coat_area = math.pi * (dc * dc - d * d) / 4.0
+    rho_eq = coat_mass / coat_area if coat_t > 0 else 0.0
+    w_f109 = f109.submerged_weight_per_meter(
+        d, pipe.wall_m, pipe.steel_density_kg_m3, rho_eq, coat_t,
+        pipe.contents_density_kg_m3, pipe.water_density_kg_m3)
+    return {
+        "submerged_weight_n_m": res.submerged_weight_n_m,
+        "specific_gravity": res.weight_n_m / res.buoyancy_n_m,
+        "mass_kg_m": res.mass_kg_m,
+        "buoyancy_n_m": res.buoyancy_n_m,
+        "outer_diameter_m": res.hydrodynamic_diameter_m,
+        "steel_mass_kg_m": masses["steel"],
+        "corrosion_coating_mass_kg_m": masses["corrosion_coating"],
+        "concrete_mass_kg_m": masses["concrete"],
+        "contents_mass_kg_m": masses["contents"],
+        "equivalent_coating_density_kg_m3": rho_eq,
+        "f109_submerged_weight_n_m": w_f109,
+        "sinks": res.submerged_weight_n_m > 0.0,
+    }
+
+
+def build_table(
+    grid: Optional[Mapping[str, Sequence[float]]] = None,
+    *,
+    refine: bool = True,
+    max_cells: int = MAX_CELLS,
+    sg_tol: float = SG_TOL,
+) -> Table:
+    """Sweep :func:`cell`. ``grid`` overrides axis values by name.
+
+    Refinement inserts midpoints where ``sinks`` flips (the pipe turns from
+    floating to sinking) or the specific gravity of neighbours differs by more
+    than ``sg_tol``.
+    """
+    over = dict(grid or {})
+    g = {a: list(over.get(a, vals)) for a, vals in AXES.items()}
+    table = sweep(cell, g, {}, flags=("sinks",), refine_tol={"specific_gravity": sg_tol},
+                  refine=refine, max_cells=max_cells)
+    table.meta.update({
+        "function": "digitalmodel.subsea.on_bottom_stability.e305_simplified.weight_build_up; "
+                    "digitalmodel.subsea.on_bottom_stability.dnv_rp_f109.submerged_weight_per_meter",
+        "g_m_s2": G,
+        "held_constant": dict(FIXED),
+        "sg_tol": sg_tol,
+    })
+    return table
+
+
+# ---------------------------------------------------------------------------
+# Invariants
+# ---------------------------------------------------------------------------
+class LayerThickness(Invariant):
+    """Along a layer-thickness axis, the weight moves with the sign of (layer - displaced) density.
+
+    Thickening an outer layer adds mass at the layer density and displaces
+    water at the water density, so the weight must not fall where the layer is
+    denser than the water and must not rise where it is lighter (a polyethylene
+    coating at 900 kg/m3 in 1025 kg/m3 water). For the steel wall the
+    displaced medium is the contents: the wall grows inward. ``density`` and
+    ``displaced`` name columns, or a number for ``density``.
+
+    The rule holds only for the outermost layer: a thicker corrosion coating
+    under concrete also pushes the concrete ring outward and enlarges it, so
+    ``only_where_zero="concrete_m"`` limits that check to cells without
+    concrete.
+    """
+
+    def __init__(self, output: str, along: str, density, displaced: str, *,
+                 only_where_zero: Optional[str] = None,
+                 rel_tol: float = 1e-12, name: Optional[str] = None) -> None:
+        self.output, self.along, self.density, self.displaced = output, along, density, displaced
+        self.only_where_zero = only_where_zero
+        self.rel_tol = rel_tol
+        self.name = name or f"{output} follows sign of density - {displaced} in {along}"
+
+    def _rho(self, row) -> float:
+        return _f(self.density) if not isinstance(self.density, str) else _num(row[self.density])
+
+    def evaluate(self, table: Table) -> tuple[list, int]:
+        out, n = [], 0
+        for line in table.lines(self.along):
+            for i, j in zip(line, line[1:]):
+                ri, rj = table[i], table[j]
+                a, b = _num(ri[self.output]), _num(rj[self.output])
+                if not (math.isfinite(a) and math.isfinite(b)):
+                    continue
+                if self.only_where_zero and _num(ri[self.only_where_zero]) != 0:
+                    continue
+                n += 1
+                excess = self._rho(ri) - _num(ri[self.displaced])
+                tol = self.rel_tol * max(abs(a), abs(b), _num(ri["buoyancy_n_m"]))
+                bad = (b < a - tol) if excess >= 0 else (b > a + tol)
+                if bad:
+                    out.append(Violation(
+                        self.name, [table.inputs_of(ri), table.inputs_of(rj)],
+                        f"{self.output} {a:.9g} -> {b:.9g} as {self.along} increases "
+                        f"(density excess {excess:g} kg/m3)", [a, b]))
+        return out, n
+
+
+class RisesWithMass(Invariant):
+    """``output`` rises strictly along a density axis wherever that layer has volume.
+
+    ``active`` names the thickness column that must be positive (``None``: the
+    layer always has volume, as the bore does). Where the layer has no volume
+    the output must not change.
+    """
+
+    def __init__(self, output: str, along: str, active: Optional[str] = None,
+                 name: Optional[str] = None) -> None:
+        self.output, self.along, self.active = output, along, active
+        self.name = name or f"{output} rises with {along}"
+
+    def evaluate(self, table: Table) -> tuple[list, int]:
+        out, n = [], 0
+        for line in table.lines(self.along):
+            for i, j in zip(line, line[1:]):
+                ri, rj = table[i], table[j]
+                a, b = _num(ri[self.output]), _num(rj[self.output])
+                if not (math.isfinite(a) and math.isfinite(b)):
+                    continue
+                n += 1
+                has_volume = self.active is None or _num(ri[self.active]) > 0
+                bad = not (b > a) if has_volume else b != a
+                if bad:
+                    out.append(Violation(
+                        self.name, [table.inputs_of(ri), table.inputs_of(rj)],
+                        f"{self.output} {a!r} -> {b!r} as {self.along} increases"
+                        f"{'' if has_volume else ' (layer has no volume)'}", [a, b]))
+        return out, n
+
+
+def _close(a: float, b: float, scale: float, rel: float = 1e-12) -> bool:
+    return abs(a - b) <= rel * max(abs(a), abs(b), abs(scale))
+
+
+def invariants() -> list:
+    """The declared invariants of the table."""
+    w, sg = "submerged_weight_n_m", "specific_gravity"
+    rho_s = FIXED["steel_density_kg_m3"]
+    return [
+        NoNaN([w, sg, "mass_kg_m", "buoyancy_n_m", "f109_submerged_weight_n_m"]),
+        # Owner: thicker concrete never lowers the weight (every concrete
+        # density on the grid exceeds every water density).
+        Monotone(w, "concrete_m", "non_decreasing", rel_tol=1e-12,
+                 name="W non-decreasing in concrete thickness"),
+        # Owner: denser contents never lower the weight.
+        Monotone(w, "contents_density_kg_m3", "non_decreasing", rel_tol=1e-12,
+                 name="W non-decreasing in contents density"),
+        # Owner: SG rises with every added mass at fixed volume.
+        RisesWithMass(sg, "contents_density_kg_m3", name="SG rises with contents density"),
+        RisesWithMass(sg, "concrete_density_kg_m3", "concrete_m",
+                      name="SG rises with concrete density (concrete present)"),
+        RisesWithMass(sg, "corrosion_coating_density_kg_m3", "corrosion_coating_m",
+                      name="SG rises with coating density (coating present)"),
+        RisesWithMass(w, "concrete_density_kg_m3", "concrete_m",
+                      name="W rises with concrete density (concrete present)"),
+        RisesWithMass(w, "corrosion_coating_density_kg_m3", "corrosion_coating_m",
+                      name="W rises with coating density (coating present)"),
+        Monotone(sg, "water_density_kg_m3", "non_increasing", rel_tol=1e-12,
+                 name="SG non-increasing in water density"),
+        Monotone(w, "water_density_kg_m3", "non_increasing", rel_tol=1e-12,
+                 name="W non-increasing in water density"),
+        # Physics of thickness: the sign follows (layer - displaced) density.
+        LayerThickness(w, "concrete_m", "concrete_density_kg_m3", "water_density_kg_m3",
+                       name="W in concrete thickness follows concrete - water density"),
+        LayerThickness(w, "corrosion_coating_m", "corrosion_coating_density_kg_m3",
+                       "water_density_kg_m3", only_where_zero="concrete_m",
+                       name="W in coating thickness follows coating - water density (no concrete)"),
+        LayerThickness(w, "wall_m", rho_s, "contents_density_kg_m3",
+                       name="W in wall thickness follows steel - contents density"),
+        # Bookkeeping
+        RowRule("single-coating F109 function = layered build-up",
+                lambda r: _close(r["f109_submerged_weight_n_m"], r[w], r["buoyancy_n_m"]),
+                lambda r: f"{r['f109_submerged_weight_n_m']!r} vs {r[w]!r}"),
+        RowRule("outer diameter = OD + 2 coating + 2 concrete",
+                lambda r: _close(r["outer_diameter_m"],
+                                 r["steel_od_m"] + 2 * r["corrosion_coating_m"] + 2 * r["concrete_m"],
+                                 r["outer_diameter_m"]),
+                lambda r: f"{r['outer_diameter_m']!r}"),
+        RowRule("sinks = W > 0", lambda r: r["sinks"] == (r[w] > 0),
+                lambda r: f"sinks {r['sinks']!r}, W {r[w]!r}"),
+    ]
+
+
+# ---------------------------------------------------------------------------
+# Out-of-range probes
+# ---------------------------------------------------------------------------
+_BASE_F109 = {"D_outer_m": 0.508, "t_wall_m": 0.02, "rho_steel_kg_m3": 7850.0,
+              "rho_coat_kg_m3": 2825.0, "t_coat_m": 0.05, "rho_contents_kg_m3": 625.0,
+              "rho_w_kg_m3": 1025.0}
+_BASE_E305 = dict(FIXED, steel_od_m=0.508, wall_m=0.02, corrosion_coating_m=0.003,
+                  corrosion_coating_density_kg_m3=1175.0, concrete_m=0.05,
+                  concrete_density_kg_m3=2825.0, contents_density_kg_m3=625.0,
+                  water_density_kg_m3=1025.0)
+
+#: (function, input, value): booleans, a zero density under a positive
+#: thickness, and finite inputs so large that the squares overflow.
+PROBES = (
+    ("f109", "D_outer_m", True),
+    ("f109", "rho_w_kg_m3", True),
+    ("f109", "rho_contents_kg_m3", True),
+    ("f109", "D_outer_m", 1e155),
+    ("f109", "rho_coat_kg_m3", 0.0),
+    ("e305", "steel_od_m", True),
+    ("e305", "concrete_density_kg_m3", 0.0),
+    ("e305", "corrosion_coating_density_kg_m3", 0.0),
+    ("e305", "steel_od_m", 1e155),
+)
+
+#: Issue that records why a probe is accepted or raises something other than
+#: the modules' ``ValueError``, keyed by (function, input, repr(value)):
+#: #6334 booleans, #6335 overflow, #6336 zero density under a positive
+#: thickness. The refused probes need no entry.
+KNOWN_CAUSES = {
+    ("f109", "D_outer_m", "True"): 6334,
+    ("f109", "rho_w_kg_m3", "True"): 6334,
+    ("f109", "rho_contents_kg_m3", "True"): 6334,
+    ("f109", "D_outer_m", "1e+155"): 6335,
+    ("e305", "steel_od_m", "1e+155"): 6335,
+    ("e305", "concrete_density_kg_m3", "0.0"): 6336,
+    ("e305", "corrosion_coating_density_kg_m3", "0.0"): 6336,
+}
+
+
+def range_probes() -> list:
+    """Call both functions with each of :data:`PROBES`.
+
+    Returns one dict per probe: function, input, value, ``refused`` (a
+    ``ValueError``, the modules' refusal), ``error`` (the name of any other
+    exception raised), the weight returned when accepted and whether it is
+    finite.
+    """
+    out = []
+    for func, name, value in PROBES:
+        rec = {"function": func, "input": name, "value": value, "refused": False,
+               "error": None, "weight_n_m": None, "finite": None}
+        try:
+            if func == "f109":
+                kw = dict(_BASE_F109, **{name: value})
+                wt = f109.submerged_weight_per_meter(**kw)
+            else:
+                kw = dict(_BASE_E305, **{name: value})
+                wt = e305.weight_build_up(e305.Pipe(**kw), g=G).submerged_weight_n_m
+        except ValueError:
+            rec["refused"] = True
+        except ArithmeticError as exc:  # OverflowError and kin: not a refusal
+            rec["error"] = type(exc).__name__
+        else:
+            rec["weight_n_m"] = wt
+            rec["finite"] = math.isfinite(wt)
+        out.append(rec)
+    return out
+
+
+def lookup_weight(table: Table, outputs: Optional[Sequence[str]] = None,
+                  **point: float) -> LookupResult:
+    """:func:`digitalmodel.lookup.lookup` that refuses a non-finite, negative or boolean input.
+
+    Diameter, wall and densities other than the contents must be positive;
+    the two layer thicknesses and the contents density may be zero. NumPy
+    scalars are accepted.
+    """
+    may_be_zero = {"corrosion_coating_m", "concrete_m", "contents_density_kg_m3"}
+    clean = {}
+    for a in table.inputs:
+        if a not in point:
+            raise KeyError(f"point lacks swept input {a!r}; the table needs {table.inputs}")
+        raw = point[a]
+        if isinstance(raw, (bool, np.bool_)):
+            raise ValueError(f"{a} must be a number, not a boolean")
+        v = float(raw)
+        if not math.isfinite(v):
+            raise ValueError(f"{a} must be finite, got {raw!r}")
+        if v < 0 or (v == 0 and a not in may_be_zero):
+            raise ValueError(f"{a} must be {'non-negative' if a in may_be_zero else 'positive'}, got {raw!r}")
+        clean[a] = v
+    return lookup(table, clean, outputs)

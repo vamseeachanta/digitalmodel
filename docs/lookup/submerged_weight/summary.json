@@ -1,0 +1,325 @@
+{
+ "cells": 284310,
+ "function": "digitalmodel.subsea.on_bottom_stability.e305_simplified.weight_build_up; digitalmodel.subsea.on_bottom_stability.dnv_rp_f109.submerged_weight_per_meter",
+ "g_m_s2": 9.81,
+ "held_constant": {
+  "steel_density_kg_m3": 7850.0,
+  "corrosion_allowance_m": 0.0,
+  "absorption_mass_fraction": 0.0,
+  "marine_growth_m": 0.0,
+  "marine_growth_density_kg_m3": 0.0,
+  "field_joint_fraction": 0.0,
+  "field_joint_m": 0.0,
+  "field_joint_density_kg_m3": 0.0,
+  "added_mass_kg_m": 0.0
+ },
+ "axes": {
+  "concrete_m": {
+   "values": 10,
+   "min": 0.0,
+   "max": 0.15
+  },
+  "steel_od_m": {
+   "values": 13,
+   "min": 0.1143,
+   "max": 1.524
+  },
+  "wall_m": {
+   "values": 9,
+   "min": 0.005,
+   "max": 0.04
+  },
+  "corrosion_coating_m": {
+   "values": 3,
+   "min": 0.0,
+   "max": 0.01
+  },
+  "corrosion_coating_density_kg_m3": {
+   "values": 3,
+   "min": 900.0,
+   "max": 1450.0
+  },
+  "concrete_density_kg_m3": {
+   "values": 3,
+   "min": 2250.0,
+   "max": 3400.0
+  },
+  "contents_density_kg_m3": {
+   "values": 3,
+   "min": 0.0,
+   "max": 1250.0
+  },
+  "water_density_kg_m3": {
+   "values": 3,
+   "min": 1000.0,
+   "max": 1050.0
+  }
+ },
+ "refine_passes": 2,
+ "refine_capped": true,
+ "max_cells": 300000,
+ "sg_tol": 0.25,
+ "cells_that_sink": 255071,
+ "cells_that_float": 29239,
+ "specific_gravity_range": [
+  0.09779084372983582,
+  7.2556534927884675
+ ],
+ "invariants_checked": {
+  "no NaN": 284310,
+  "W non-decreasing in concrete thickness": 255879,
+  "W non-decreasing in contents density": 189540,
+  "SG rises with contents density": 189540,
+  "SG rises with concrete density (concrete present)": 189540,
+  "SG rises with coating density (coating present)": 189540,
+  "W rises with concrete density (concrete present)": 189540,
+  "W rises with coating density (coating present)": 189540,
+  "SG non-increasing in water density": 189540,
+  "W non-increasing in water density": 189540,
+  "W in concrete thickness follows concrete - water density": 255879,
+  "W in coating thickness follows coating - water density (no concrete)": 18954,
+  "W in wall thickness follows steel - contents density": 252720,
+  "single-coating F109 function = layered build-up": 284310,
+  "outer diameter = OD + 2 coating + 2 concrete": 284310,
+  "sinks = W > 0": 284310
+ },
+ "invariant_breaks": {
+  "no NaN": 0,
+  "W non-decreasing in concrete thickness": 0,
+  "W non-decreasing in contents density": 0,
+  "SG rises with contents density": 0,
+  "SG rises with concrete density (concrete present)": 0,
+  "SG rises with coating density (coating present)": 0,
+  "W rises with concrete density (concrete present)": 0,
+  "W rises with coating density (coating present)": 0,
+  "SG non-increasing in water density": 0,
+  "W non-increasing in water density": 0,
+  "W in concrete thickness follows concrete - water density": 0,
+  "W in coating thickness follows coating - water density (no concrete)": 0,
+  "W in wall thickness follows steel - contents density": 0,
+  "single-coating F109 function = layered build-up": 0,
+  "outer diameter = OD + 2 coating + 2 concrete": 0,
+  "sinks = W > 0": 0
+ },
+ "breaks_total": 0,
+ "hand_cells": [
+  {
+   "cell": "H1 bare 20 in, empty",
+   "inputs": {
+    "concrete_m": 0.0,
+    "steel_od_m": 0.508,
+    "wall_m": 0.02,
+    "corrosion_coating_m": 0.0,
+    "corrosion_coating_density_kg_m3": 900.0,
+    "concrete_density_kg_m3": 2250.0,
+    "contents_density_kg_m3": 0.0,
+    "water_density_kg_m3": 1025.0
+   },
+   "hand_w_n_m": 323.202,
+   "hand_sg": 1.15859,
+   "module_w_n_m": 323.20218587429713,
+   "module_sg": 1.1585857318056099,
+   "rel_diff_w": 5.751025584643799e-07,
+   "rel_diff_sg": 3.683955834388186e-06,
+   "table_node": true
+  },
+  {
+   "cell": "H2 12.75 in, 50 mm concrete at 3400, empty",
+   "inputs": {
+    "concrete_m": 0.05,
+    "steel_od_m": 0.3239,
+    "wall_m": 0.0127,
+    "corrosion_coating_m": 0.0,
+    "corrosion_coating_density_kg_m3": 900.0,
+    "concrete_density_kg_m3": 3400.0,
+    "contents_density_kg_m3": 0.0,
+    "water_density_kg_m3": 1025.0
+   },
+   "hand_w_n_m": 1496.02,
+   "hand_sg": 2.05421,
+   "module_w_n_m": 1496.0235759907243,
+   "module_sg": 2.054214172434491,
+   "rel_diff_w": 2.390336174995511e-06,
+   "rel_diff_sg": 2.031162583682189e-06,
+   "table_node": true
+  },
+  {
+   "cell": "H3 30 in, 5 mm coating at 900 + 100 mm concrete at 2250, contents 625",
+   "inputs": {
+    "concrete_m": 0.1,
+    "steel_od_m": 0.762,
+    "wall_m": 0.02,
+    "corrosion_coating_m": 0.005,
+    "corrosion_coating_density_kg_m3": 900.0,
+    "concrete_density_kg_m3": 2250.0,
+    "contents_density_kg_m3": 625.0,
+    "water_density_kg_m3": 1025.0
+   },
+   "hand_w_n_m": 4792.21,
+   "hand_sg": 1.64227,
+   "module_w_n_m": 4792.211060542548,
+   "module_sg": 1.6422744607723478,
+   "rel_diff_w": 2.2130552457255703e-07,
+   "rel_diff_sg": 2.716223488130609e-06,
+   "table_node": true
+  },
+  {
+   "cell": "H4 60 in, 5 mm wall, bare, empty, water 1050 (floats)",
+   "inputs": {
+    "concrete_m": 0.0,
+    "steel_od_m": 1.524,
+    "wall_m": 0.005,
+    "corrosion_coating_m": 0.0,
+    "corrosion_coating_density_kg_m3": 900.0,
+    "concrete_density_kg_m3": 2250.0,
+    "contents_density_kg_m3": 0.0,
+    "water_density_kg_m3": 1050.0
+   },
+   "hand_w_n_m": -16952.2,
+   "hand_sg": 0.0977908,
+   "module_w_n_m": -16952.17207732074,
+   "module_sg": 0.09779084372983582,
+   "rel_diff_w": 1.6471419201913307e-06,
+   "rel_diff_sg": 4.4717740133037864e-07,
+   "table_node": true
+  },
+  {
+   "cell": "H5 4.5 in, 10 mm coating at 1450, contents 1250, water 1000",
+   "inputs": {
+    "concrete_m": 0.0,
+    "steel_od_m": 0.1143,
+    "wall_m": 0.005,
+    "corrosion_coating_m": 0.01,
+    "corrosion_coating_density_kg_m3": 1450.0,
+    "concrete_density_kg_m3": 2250.0,
+    "contents_density_kg_m3": 1250.0,
+    "water_density_kg_m3": 1000.0
+   },
+   "hand_w_n_m": 153.564,
+   "hand_sg": 2.10504,
+   "module_w_n_m": 153.56443532836508,
+   "module_sg": 2.105044412743277,
+   "rel_diff_w": 2.8348334575323264e-06,
+   "rel_diff_sg": 2.096275261820324e-06,
+   "table_node": true
+  }
+ ],
+ "deckhand": {
+  "tool": "submerged_pipe_weight",
+  "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+  "cells": 24,
+  "cells_not_table_nodes": 0,
+  "equal_to_f109_column": 24,
+  "max_diff_over_buoyancy_vs_build_up": 9.61646631521158e-16
+ },
+ "accuracy": {
+  "points": 2000,
+  "trusted": 1514,
+  "untrusted_flag_boundary": 486,
+  "sg_rel_error": {
+   "median": 0.0010067834211928695,
+   "p99": 0.0057264834218333505,
+   "max": 0.009496889565660416
+  },
+  "w_error_over_buoyancy": {
+   "median": 0.0011000676226281553,
+   "p99": 0.009495291838589104,
+   "max": 0.018990068078683087
+  },
+  "lookup_us": 1318.1549497821834,
+  "direct_us": 34.61109616091202
+ },
+ "range_probes": [
+  {
+   "function": "f109",
+   "input": "D_outer_m",
+   "value": "True",
+   "refused": false,
+   "error": null,
+   "weight_n_m": 4194.777347345851,
+   "finite": true,
+   "known_cause_issue": 6334
+  },
+  {
+   "function": "f109",
+   "input": "rho_w_kg_m3",
+   "value": "True",
+   "refused": false,
+   "error": null,
+   "weight_n_m": 5842.164631877831,
+   "finite": true,
+   "known_cause_issue": 6334
+  },
+  {
+   "function": "f109",
+   "input": "rho_contents_kg_m3",
+   "value": "True",
+   "refused": false,
+   "error": null,
+   "weight_n_m": 1872.6210941994732,
+   "finite": true,
+   "known_cause_issue": 6334
+  },
+  {
+   "function": "f109",
+   "input": "D_outer_m",
+   "value": "1e+155",
+   "refused": false,
+   "error": "OverflowError",
+   "weight_n_m": null,
+   "finite": null,
+   "known_cause_issue": 6335
+  },
+  {
+   "function": "f109",
+   "input": "rho_coat_kg_m3",
+   "value": "0.0",
+   "refused": true,
+   "error": null,
+   "weight_n_m": null,
+   "finite": null,
+   "known_cause_issue": null
+  },
+  {
+   "function": "e305",
+   "input": "steel_od_m",
+   "value": "True",
+   "refused": true,
+   "error": null,
+   "weight_n_m": null,
+   "finite": null,
+   "known_cause_issue": null
+  },
+  {
+   "function": "e305",
+   "input": "concrete_density_kg_m3",
+   "value": "0.0",
+   "refused": false,
+   "error": null,
+   "weight_n_m": 494.16918018429396,
+   "finite": true,
+   "known_cause_issue": 6336
+  },
+  {
+   "function": "e305",
+   "input": "corrosion_coating_density_kg_m3",
+   "value": "0.0",
+   "refused": false,
+   "error": null,
+   "weight_n_m": 2893.8531843718374,
+   "finite": true,
+   "known_cause_issue": 6336
+  },
+  {
+   "function": "e305",
+   "input": "steel_od_m",
+   "value": "1e+155",
+   "refused": false,
+   "error": "OverflowError",
+   "weight_n_m": null,
+   "finite": null,
+   "known_cause_issue": 6335
+  }
+ ],
+ "build_seconds": 44.6
+}

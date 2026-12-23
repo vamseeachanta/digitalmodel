@@ -1,0 +1,625 @@
+{
+ "note": "Deckhand MCP tool submerged_pipe_weight (server aceengineer 1.0.0, commit c6f946f914a353106bfc9ce883aae396c6fa74b7, a JavaScript port of on_bottom_stability.dnv_rp_f109.submerged_weight_per_meter), run on 23 Dec 2026 as the local stdio server of that commit, at 24 nodes of the submerged weight table (seed 1717): 7 with the corrosion coating only, 7 with concrete only, 8 with both layers given to the single-coating tool as one coating of the same outer diameter and mass (the table's equivalent_coating_density_kg_m3), 2 bare (one the lightest pipe, which floats). Steel density 7850 kg/m3. Values are the tool's own output, unrounded. The node OD 0.508 m, wall 0.02 m, 5 mm coating at 1175 kg/m3, contents 625, water 1025 was also called on the live service: 1389.7638518351714 N/m.",
+ "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+ "live_check": {
+  "inputs": {
+   "concrete_m": 0.0,
+   "steel_od_m": 0.508,
+   "wall_m": 0.02,
+   "corrosion_coating_m": 0.005,
+   "corrosion_coating_density_kg_m3": 1175.0,
+   "concrete_density_kg_m3": 2250.0,
+   "contents_density_kg_m3": 625.0,
+   "water_density_kg_m3": 1025.0
+  },
+  "submerged_weight_n_per_m": 1389.7638518351714
+ },
+ "cells": [
+  {
+   "kind": "coating_only",
+   "inputs": {
+    "concrete_m": 0.0,
+    "steel_od_m": 0.2191,
+    "wall_m": 0.0127,
+    "corrosion_coating_m": 0.005,
+    "corrosion_coating_density_kg_m3": 900.0,
+    "concrete_density_kg_m3": 3400.0,
+    "contents_density_kg_m3": 0.0,
+    "water_density_kg_m3": 1050.0
+   },
+   "tool_arguments": {
+    "outside_diameter_m": 0.2191,
+    "wall_thickness_m": 0.0127,
+    "steel_density_kg_m3": 7850.0,
+    "coating_density_kg_m3": 900.0,
+    "coating_thickness_m": 0.005,
+    "contents_density_kg_m3": 0.0,
+    "water_density_kg_m3": 1050.0
+   },
+   "submerged_weight_n_per_m": 240.62601289903134,
+   "coated_diameter_m": 0.2291,
+   "warnings": []
+  },
+  {
+   "kind": "coating_only",
+   "inputs": {
+    "concrete_m": 0.0,
+    "steel_od_m": 0.3239,
+    "wall_m": 0.04,
+    "corrosion_coating_m": 0.005,
+    "corrosion_coating_density_kg_m3": 1175.0,
+    "concrete_density_kg_m3": 3400.0,
+    "contents_density_kg_m3": 1250.0,
+    "water_density_kg_m3": 1025.0
+   },
+   "tool_arguments": {
+    "outside_diameter_m": 0.3239,
+    "wall_thickness_m": 0.04,
+    "steel_density_kg_m3": 7850.0,
+    "coating_density_kg_m3": 1175.0,
+    "coating_thickness_m": 0.005,
+    "contents_density_kg_m3": 1250.0,
+    "water_density_kg_m3": 1025.0
+   },
+   "submerged_weight_n_per_m": 2499.3467352087478,
+   "coated_diameter_m": 0.33390000000000003,
+   "warnings": []
+  },
+  {
+   "kind": "coating_only",
+   "inputs": {
+    "concrete_m": 0.0,
+    "steel_od_m": 0.508,
+    "wall_m": 0.03,
+    "corrosion_coating_m": 0.005,
+    "corrosion_coating_density_kg_m3": 1450.0,
+    "concrete_density_kg_m3": 2825.0,
+    "contents_density_kg_m3": 625.0,
+    "water_density_kg_m3": 1050.0
+   },
+   "tool_arguments": {
+    "outside_diameter_m": 0.508,
+    "wall_thickness_m": 0.03,
+    "steel_density_kg_m3": 7850.0,
+    "coating_density_kg_m3": 1450.0,
+    "coating_thickness_m": 0.005,
+    "contents_density_kg_m3": 625.0,
+    "water_density_kg_m3": 1050.0
+   },
+   "submerged_weight_n_per_m": 2379.6354586443636,
+   "coated_diameter_m": 0.518,
+   "warnings": []
+  },
+  {
+   "kind": "coating_only",
+   "inputs": {
+    "concrete_m": 0.0,
+    "steel_od_m": 0.2191,
+    "wall_m": 0.04,
+    "corrosion_coating_m": 0.005,
+    "corrosion_coating_density_kg_m3": 1450.0,
+    "concrete_density_kg_m3": 2250.0,
+    "contents_density_kg_m3": 1250.0,
+    "water_density_kg_m3": 1050.0
+   },
+   "tool_arguments": {
+    "outside_diameter_m": 0.2191,
+    "wall_thickness_m": 0.04,
+    "steel_density_kg_m3": 7850.0,
+    "coating_density_kg_m3": 1450.0,
+    "coating_thickness_m": 0.005,
+    "contents_density_kg_m3": 1250.0,
+    "water_density_kg_m3": 1050.0
+   },
+   "submerged_weight_n_per_m": 1544.983573086531,
+   "coated_diameter_m": 0.2291,
+   "warnings": []
+  },
+  {
+   "kind": "coating_only",
+   "inputs": {
+    "concrete_m": 0.0,
+    "steel_od_m": 0.1143,
+    "wall_m": 0.0127,
+    "corrosion_coating_m": 0.01,
+    "corrosion_coating_density_kg_m3": 1175.0,
+    "concrete_density_kg_m3": 2825.0,
+    "contents_density_kg_m3": 625.0,
+    "water_density_kg_m3": 1050.0
+   },
+   "tool_arguments": {
+    "outside_diameter_m": 0.1143,
+    "wall_thickness_m": 0.0127,
+    "steel_density_kg_m3": 7850.0,
+    "coating_density_kg_m3": 1175.0,
+    "coating_thickness_m": 0.01,
+    "contents_density_kg_m3": 625.0,
+    "water_density_kg_m3": 1050.0
+   },
+   "submerged_weight_n_per_m": 249.3208165424436,
+   "coated_diameter_m": 0.1343,
+   "warnings": []
+  },
+  {
+   "kind": "coating_only",
+   "inputs": {
+    "concrete_m": 0.0,
+    "steel_od_m": 1.067,
+    "wall_m": 0.005,
+    "corrosion_coating_m": 0.005,
+    "corrosion_coating_density_kg_m3": 1175.0,
+    "concrete_density_kg_m3": 2825.0,
+    "contents_density_kg_m3": 1250.0,
+    "water_density_kg_m3": 1000.0
+   },
+   "tool_arguments": {
+    "outside_diameter_m": 1.067,
+    "wall_thickness_m": 0.005,
+    "steel_density_kg_m3": 7850.0,
+    "coating_density_kg_m3": 1175.0,
+    "coating_thickness_m": 0.005,
+    "contents_density_kg_m3": 1250.0,
+    "water_density_kg_m3": 1000.0
+   },
+   "submerged_weight_n_per_m": 3301.9367407210634,
+   "coated_diameter_m": 1.077,
+   "warnings": []
+  },
+  {
+   "kind": "coating_only",
+   "inputs": {
+    "concrete_m": 0.0,
+    "steel_od_m": 0.2191,
+    "wall_m": 0.02,
+    "corrosion_coating_m": 0.005,
+    "corrosion_coating_density_kg_m3": 900.0,
+    "concrete_density_kg_m3": 2250.0,
+    "contents_density_kg_m3": 625.0,
+    "water_density_kg_m3": 1000.0
+   },
+   "tool_arguments": {
+    "outside_diameter_m": 0.2191,
+    "wall_thickness_m": 0.02,
+    "steel_density_kg_m3": 7850.0,
+    "coating_density_kg_m3": 900.0,
+    "coating_thickness_m": 0.005,
+    "contents_density_kg_m3": 625.0,
+    "water_density_kg_m3": 1000.0
+   },
+   "submerged_weight_n_per_m": 744.509000786395,
+   "coated_diameter_m": 0.2291,
+   "warnings": []
+  },
+  {
+   "kind": "concrete_only",
+   "inputs": {
+    "concrete_m": 0.05,
+    "steel_od_m": 0.2191,
+    "wall_m": 0.04,
+    "corrosion_coating_m": 0.0,
+    "corrosion_coating_density_kg_m3": 1450.0,
+    "concrete_density_kg_m3": 2250.0,
+    "contents_density_kg_m3": 0.0,
+    "water_density_kg_m3": 1000.0
+   },
+   "tool_arguments": {
+    "outside_diameter_m": 0.2191,
+    "wall_thickness_m": 0.04,
+    "steel_density_kg_m3": 7850.0,
+    "coating_density_kg_m3": 2250.0,
+    "coating_thickness_m": 0.05,
+    "contents_density_kg_m3": 0.0,
+    "water_density_kg_m3": 1000.0
+   },
+   "submerged_weight_n_per_m": 1881.6538881521556,
+   "coated_diameter_m": 0.3191,
+   "warnings": []
+  },
+  {
+   "kind": "concrete_only",
+   "inputs": {
+    "concrete_m": 0.05,
+    "steel_od_m": 0.1143,
+    "wall_m": 0.04,
+    "corrosion_coating_m": 0.0,
+    "corrosion_coating_density_kg_m3": 1175.0,
+    "concrete_density_kg_m3": 2825.0,
+    "contents_density_kg_m3": 1250.0,
+    "water_density_kg_m3": 1000.0
+   },
+   "tool_arguments": {
+    "outside_diameter_m": 0.1143,
+    "wall_thickness_m": 0.04,
+    "steel_density_kg_m3": 7850.0,
+    "coating_density_kg_m3": 2825.0,
+    "coating_thickness_m": 0.05,
+    "contents_density_kg_m3": 1250.0,
+    "water_density_kg_m3": 1000.0
+   },
+   "submerged_weight_n_per_m": 1091.7363590165057,
+   "coated_diameter_m": 0.2143,
+   "warnings": []
+  },
+  {
+   "kind": "concrete_only",
+   "inputs": {
+    "concrete_m": 0.1,
+    "steel_od_m": 0.3239,
+    "wall_m": 0.02,
+    "corrosion_coating_m": 0.0,
+    "corrosion_coating_density_kg_m3": 1450.0,
+    "concrete_density_kg_m3": 3400.0,
+    "contents_density_kg_m3": 625.0,
+    "water_density_kg_m3": 1050.0
+   },
+   "tool_arguments": {
+    "outside_diameter_m": 0.3239,
+    "wall_thickness_m": 0.02,
+    "steel_density_kg_m3": 7850.0,
+    "coating_density_kg_m3": 3400.0,
+    "coating_thickness_m": 0.1,
+    "contents_density_kg_m3": 625.0,
+    "water_density_kg_m3": 1050.0
+   },
+   "submerged_weight_n_per_m": 4079.922054877752,
+   "coated_diameter_m": 0.5239,
+   "warnings": []
+  },
+  {
+   "kind": "concrete_only",
+   "inputs": {
+    "concrete_m": 0.05,
+    "steel_od_m": 0.2191,
+    "wall_m": 0.0127,
+    "corrosion_coating_m": 0.0,
+    "corrosion_coating_density_kg_m3": 1450.0,
+    "concrete_density_kg_m3": 2825.0,
+    "contents_density_kg_m3": 625.0,
+    "water_density_kg_m3": 1050.0
+   },
+   "tool_arguments": {
+    "outside_diameter_m": 0.2191,
+    "wall_thickness_m": 0.0127,
+    "steel_density_kg_m3": 7850.0,
+    "coating_density_kg_m3": 2825.0,
+    "coating_thickness_m": 0.05,
+    "contents_density_kg_m3": 625.0,
+    "water_density_kg_m3": 1050.0
+   },
+   "submerged_weight_n_per_m": 1162.5201467767629,
+   "coated_diameter_m": 0.3191,
+   "warnings": []
+  },
+  {
+   "kind": "concrete_only",
+   "inputs": {
+    "concrete_m": 0.1,
+    "steel_od_m": 0.3239,
+    "wall_m": 0.005,
+    "corrosion_coating_m": 0.0,
+    "corrosion_coating_density_kg_m3": 1450.0,
+    "concrete_density_kg_m3": 2250.0,
+    "contents_density_kg_m3": 1250.0,
+    "water_density_kg_m3": 1000.0
+   },
+   "tool_arguments": {
+    "outside_diameter_m": 0.3239,
+    "wall_thickness_m": 0.005,
+    "steel_density_kg_m3": 7850.0,
+    "coating_density_kg_m3": 2250.0,
+    "coating_thickness_m": 0.1,
+    "contents_density_kg_m3": 1250.0,
+    "water_density_kg_m3": 1000.0
+   },
+   "submerged_weight_n_per_m": 2159.432010962948,
+   "coated_diameter_m": 0.5239,
+   "warnings": []
+  },
+  {
+   "kind": "concrete_only",
+   "inputs": {
+    "concrete_m": 0.05,
+    "steel_od_m": 0.762,
+    "wall_m": 0.02,
+    "corrosion_coating_m": 0.0,
+    "corrosion_coating_density_kg_m3": 1450.0,
+    "concrete_density_kg_m3": 2250.0,
+    "contents_density_kg_m3": 0.0,
+    "water_density_kg_m3": 1050.0
+   },
+   "tool_arguments": {
+    "outside_diameter_m": 0.762,
+    "wall_thickness_m": 0.02,
+    "steel_density_kg_m3": 7850.0,
+    "coating_density_kg_m3": 2250.0,
+    "coating_thickness_m": 0.05,
+    "contents_density_kg_m3": 0.0,
+    "water_density_kg_m3": 1050.0
+   },
+   "submerged_weight_n_per_m": 394.32787025511146,
+   "coated_diameter_m": 0.862,
+   "warnings": []
+  },
+  {
+   "kind": "concrete_only",
+   "inputs": {
+    "concrete_m": 0.05,
+    "steel_od_m": 1.524,
+    "wall_m": 0.005,
+    "corrosion_coating_m": 0.0,
+    "corrosion_coating_density_kg_m3": 1175.0,
+    "concrete_density_kg_m3": 2825.0,
+    "contents_density_kg_m3": 0.0,
+    "water_density_kg_m3": 1000.0
+   },
+   "tool_arguments": {
+    "outside_diameter_m": 1.524,
+    "wall_thickness_m": 0.005,
+    "steel_density_kg_m3": 7850.0,
+    "coating_density_kg_m3": 2825.0,
+    "coating_thickness_m": 0.05,
+    "contents_density_kg_m3": 0.0,
+    "water_density_kg_m3": 1000.0
+   },
+   "submerged_weight_n_per_m": -11630.968650977857,
+   "coated_diameter_m": 1.624,
+   "warnings": [
+    "Buoyancy exceeds the weight of the pipe, coating and contents. The net force is upward."
+   ]
+  },
+  {
+   "kind": "both",
+   "inputs": {
+    "concrete_m": 0.025,
+    "steel_od_m": 0.1143,
+    "wall_m": 0.0127,
+    "corrosion_coating_m": 0.01,
+    "corrosion_coating_density_kg_m3": 900.0,
+    "concrete_density_kg_m3": 2825.0,
+    "contents_density_kg_m3": 1250.0,
+    "water_density_kg_m3": 1000.0
+   },
+   "tool_arguments": {
+    "outside_diameter_m": 0.1143,
+    "wall_thickness_m": 0.0127,
+    "steel_density_kg_m3": 7850.0,
+    "coating_density_kg_m3": 2367.0964501004687,
+    "coating_thickness_m": 0.035,
+    "contents_density_kg_m3": 1250.0,
+    "water_density_kg_m3": 1000.0
+   },
+   "submerged_weight_n_per_m": 507.786723856021,
+   "coated_diameter_m": 0.18430000000000002,
+   "warnings": []
+  },
+  {
+   "kind": "both",
+   "inputs": {
+    "concrete_m": 0.05,
+    "steel_od_m": 0.3239,
+    "wall_m": 0.0127,
+    "corrosion_coating_m": 0.01,
+    "corrosion_coating_density_kg_m3": 1175.0,
+    "concrete_density_kg_m3": 3400.0,
+    "contents_density_kg_m3": 1250.0,
+    "water_density_kg_m3": 1000.0
+   },
+   "tool_arguments": {
+    "outside_diameter_m": 0.3239,
+    "wall_thickness_m": 0.0127,
+    "steel_density_kg_m3": 7850.0,
+    "coating_density_kg_m3": 3077.464834592343,
+    "coating_thickness_m": 0.060000000000000005,
+    "contents_density_kg_m3": 1250.0,
+    "water_density_kg_m3": 1000.0
+   },
+   "submerged_weight_n_per_m": 2480.7483499438395,
+   "coated_diameter_m": 0.4439,
+   "warnings": []
+  },
+  {
+   "kind": "both",
+   "inputs": {
+    "concrete_m": 0.15,
+    "steel_od_m": 1.524,
+    "wall_m": 0.0127,
+    "corrosion_coating_m": 0.005,
+    "corrosion_coating_density_kg_m3": 1175.0,
+    "concrete_density_kg_m3": 3400.0,
+    "contents_density_kg_m3": 1250.0,
+    "water_density_kg_m3": 1000.0
+   },
+   "tool_arguments": {
+    "outside_diameter_m": 1.524,
+    "wall_thickness_m": 0.0127,
+    "steel_density_kg_m3": 7850.0,
+    "coating_density_kg_m3": 3334.6380333916113,
+    "coating_thickness_m": 0.155,
+    "contents_density_kg_m3": 1250.0,
+    "water_density_kg_m3": 1000.0
+   },
+   "submerged_weight_n_per_m": 27102.744013513853,
+   "coated_diameter_m": 1.834,
+   "warnings": []
+  },
+  {
+   "kind": "both",
+   "inputs": {
+    "concrete_m": 0.1,
+    "steel_od_m": 0.2191,
+    "wall_m": 0.02,
+    "corrosion_coating_m": 0.005,
+    "corrosion_coating_density_kg_m3": 900.0,
+    "concrete_density_kg_m3": 3400.0,
+    "contents_density_kg_m3": 1250.0,
+    "water_density_kg_m3": 1000.0
+   },
+   "tool_arguments": {
+    "outside_diameter_m": 0.2191,
+    "wall_thickness_m": 0.02,
+    "steel_density_kg_m3": 7850.0,
+    "coating_density_kg_m3": 3317.684136289505,
+    "coating_thickness_m": 0.10500000000000001,
+    "contents_density_kg_m3": 1250.0,
+    "water_density_kg_m3": 1000.0
+   },
+   "submerged_weight_n_per_m": 3333.1837831095277,
+   "coated_diameter_m": 0.42910000000000004,
+   "warnings": []
+  },
+  {
+   "kind": "both",
+   "inputs": {
+    "concrete_m": 0.15,
+    "steel_od_m": 0.1143,
+    "wall_m": 0.0127,
+    "corrosion_coating_m": 0.005,
+    "corrosion_coating_density_kg_m3": 1450.0,
+    "concrete_density_kg_m3": 3400.0,
+    "contents_density_kg_m3": 0.0,
+    "water_density_kg_m3": 1025.0
+   },
+   "tool_arguments": {
+    "outside_diameter_m": 0.1143,
+    "wall_thickness_m": 0.0127,
+    "steel_density_kg_m3": 7850.0,
+    "coating_density_kg_m3": 3372.1338476096935,
+    "coating_thickness_m": 0.155,
+    "contents_density_kg_m3": 0.0,
+    "water_density_kg_m3": 1025.0
+   },
+   "submerged_weight_n_per_m": 3228.4198525757433,
+   "coated_diameter_m": 0.4243,
+   "warnings": []
+  },
+  {
+   "kind": "both",
+   "inputs": {
+    "concrete_m": 0.025,
+    "steel_od_m": 0.762,
+    "wall_m": 0.005,
+    "corrosion_coating_m": 0.005,
+    "corrosion_coating_density_kg_m3": 1450.0,
+    "concrete_density_kg_m3": 2250.0,
+    "contents_density_kg_m3": 0.0,
+    "water_density_kg_m3": 1025.0
+   },
+   "tool_arguments": {
+    "outside_diameter_m": 0.762,
+    "wall_thickness_m": 0.005,
+    "steel_density_kg_m3": 7850.0,
+    "coating_density_kg_m3": 2120.875420875421,
+    "coating_thickness_m": 0.030000000000000002,
+    "contents_density_kg_m3": 0.0,
+    "water_density_kg_m3": 1025.0
+   },
+   "submerged_weight_n_per_m": -2867.395052326458,
+   "coated_diameter_m": 0.8220000000000001,
+   "warnings": [
+    "Buoyancy exceeds the weight of the pipe, coating and contents. The net force is upward."
+   ]
+  },
+  {
+   "kind": "both",
+   "inputs": {
+    "concrete_m": 0.05,
+    "steel_od_m": 0.2191,
+    "wall_m": 0.005,
+    "corrosion_coating_m": 0.01,
+    "corrosion_coating_density_kg_m3": 900.0,
+    "concrete_density_kg_m3": 3400.0,
+    "contents_density_kg_m3": 1250.0,
+    "water_density_kg_m3": 1050.0
+   },
+   "tool_arguments": {
+    "outside_diameter_m": 0.2191,
+    "wall_thickness_m": 0.005,
+    "steel_density_kg_m3": 7850.0,
+    "coating_density_kg_m3": 3057.978024602889,
+    "coating_thickness_m": 0.060000000000000005,
+    "contents_density_kg_m3": 1250.0,
+    "water_density_kg_m3": 1050.0
+   },
+   "submerged_weight_n_per_m": 1328.0268903144308,
+   "coated_diameter_m": 0.3391,
+   "warnings": []
+  },
+  {
+   "kind": "both",
+   "inputs": {
+    "concrete_m": 0.025,
+    "steel_od_m": 0.3239,
+    "wall_m": 0.005,
+    "corrosion_coating_m": 0.005,
+    "corrosion_coating_density_kg_m3": 900.0,
+    "concrete_density_kg_m3": 3400.0,
+    "contents_density_kg_m3": 0.0,
+    "water_density_kg_m3": 1050.0
+   },
+   "tool_arguments": {
+    "outside_diameter_m": 0.3239,
+    "wall_thickness_m": 0.005,
+    "steel_density_kg_m3": 7850.0,
+    "coating_density_kg_m3": 3012.7672600546293,
+    "coating_thickness_m": 0.030000000000000002,
+    "contents_density_kg_m3": 0.0,
+    "water_density_kg_m3": 1050.0
+   },
+   "submerged_weight_n_per_m": 179.2536866599391,
+   "coated_diameter_m": 0.3839,
+   "warnings": []
+  },
+  {
+   "kind": "bare",
+   "inputs": {
+    "concrete_m": 0.0,
+    "steel_od_m": 0.2191,
+    "wall_m": 0.0127,
+    "corrosion_coating_m": 0.0,
+    "corrosion_coating_density_kg_m3": 1450.0,
+    "concrete_density_kg_m3": 2825.0,
+    "contents_density_kg_m3": 1250.0,
+    "water_density_kg_m3": 1050.0
+   },
+   "tool_arguments": {
+    "outside_diameter_m": 0.2191,
+    "wall_thickness_m": 0.0127,
+    "steel_density_kg_m3": 7850.0,
+    "coating_density_kg_m3": 0.0,
+    "coating_thickness_m": 0.0,
+    "contents_density_kg_m3": 1250.0,
+    "water_density_kg_m3": 1050.0
+   },
+   "submerged_weight_n_per_m": 607.1559903527798,
+   "coated_diameter_m": 0.2191,
+   "warnings": []
+  },
+  {
+   "kind": "bare",
+   "inputs": {
+    "concrete_m": 0.0,
+    "steel_od_m": 1.524,
+    "wall_m": 0.005,
+    "corrosion_coating_m": 0.0,
+    "corrosion_coating_density_kg_m3": 900.0,
+    "concrete_density_kg_m3": 2250.0,
+    "contents_density_kg_m3": 0.0,
+    "water_density_kg_m3": 1050.0
+   },
+   "tool_arguments": {
+    "outside_diameter_m": 1.524,
+    "wall_thickness_m": 0.005,
+    "steel_density_kg_m3": 7850.0,
+    "coating_density_kg_m3": 0.0,
+    "coating_thickness_m": 0.0,
+    "contents_density_kg_m3": 0.0,
+    "water_density_kg_m3": 1050.0
+   },
+   "submerged_weight_n_per_m": -16952.17207732074,
+   "coated_diameter_m": 1.524,
+   "warnings": [
+    "Buoyancy exceeds the weight of the pipe, coating and contents. The net force is upward."
+   ]
+  }
+ ]
+}
