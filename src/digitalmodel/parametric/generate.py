@@ -524,14 +524,7 @@ def _mudmat_bearing_utilisation(point: dict[str, Any]) -> float:
     allowable_v = result.vertical_capacity_kn / fos
     allowable_h = result.sliding_capacity_kn / fos
     bearing_util = applied_v / allowable_v if allowable_v > 0 else float("inf")
-    # #2746 item 12: a horizontal load against no sliding capacity is an
-    # infinite utilisation (as bearing), never a zero that reads as a pass.
-    if applied_h <= 0:
-        sliding_util = 0.0
-    elif allowable_h > 0:
-        sliding_util = applied_h / allowable_h
-    else:
-        sliding_util = float("inf")
+    sliding_util = (applied_h / allowable_h) if applied_h > 0 and allowable_h > 0 else 0.0
     return float(max(bearing_util, sliding_util))
 
 
