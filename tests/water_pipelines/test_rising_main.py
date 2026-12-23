@@ -540,3 +540,29 @@ def test_surge_screen_custom_material_and_bad_support():
     assert r.material_basis == "caller value"
     with pytest.raises(ValueError):
         _screen(support="clamped")
+
+
+# ------------------------------------------- scalar types (issue 5995)
+
+np = pytest.importorskip("numpy")
+
+
+@pytest.mark.parametrize("int_type", [np.int64, np.int32])
+def test_numpy_integer_inputs_match_python_values(int_type):
+    dw = darcy_weisbach_head_loss(0.1, 0.3, int_type(1000), 4.5e-5)
+    assert dw.friction_head_m == pytest.approx(
+        darcy_weisbach_head_loss(0.1, 0.3, 1000.0, 4.5e-5).friction_head_m)
+    hw = hazen_williams_head_loss(0.1, 0.3, int_type(1000), int_type(130))
+    assert hw.friction_head_m == pytest.approx(
+        hazen_williams_head_loss(0.1, 0.3, 1000.0, 130.0).friction_head_m)
+    assert joukowsky_head_rise(int_type(1000), 1.0) == pytest.approx(1000.0 / GRAVITY)
+    assert pipe_period(int_type(2000), np.float32(1000)) == pytest.approx(4.0)
+
+
+@pytest.mark.parametrize("bad", [True, False, np.bool_(True), "1000", None,
+                                 float("nan"), np.float64("nan"), float("inf")])
+def test_non_real_or_non_finite_inputs_refused(bad):
+    with pytest.raises(ValueError, match="length_m must be finite"):
+        darcy_weisbach_head_loss(0.1, 0.3, bad, 4.5e-5)
+    with pytest.raises(ValueError, match="velocity_change_m_s must be finite"):
+        joukowsky_head_rise(1000.0, bad)
