@@ -164,7 +164,12 @@ def test_valid_custom_edges_still_rank():
     assert out.set_index("asset_id").loc["BR-1", "risk_score"] == 16
 
 
-@pytest.mark.parametrize("missing", [np.nan, None, "", "  ", pd.NA, np.ma.masked])
+_BLANK_ARRAYS = [np.array(""), np.array("  "), np.array(np.nan), np.array(None, dtype=object)]
+
+
+@pytest.mark.parametrize(
+    "missing", [np.nan, None, "", "  ", pd.NA, np.ma.masked, *_BLANK_ARRAYS]
+)
 def test_missing_asset_id_rejected_with_row(missing):
     df = _register().astype({"asset_id": object})
     df.at[1, "asset_id"] = missing
@@ -172,7 +177,9 @@ def test_missing_asset_id_rejected_with_row(missing):
         prioritize_backlog(df, budget=30)
 
 
-@pytest.mark.parametrize("missing", [np.nan, None, "", pd.NA, np.ma.masked])
+@pytest.mark.parametrize(
+    "missing", [np.nan, None, "", "  ", pd.NA, np.ma.masked, *_BLANK_ARRAYS]
+)
 def test_missing_asset_class_rejected_with_asset(missing):
     df = _register().astype({"asset_class": object})
     df.at[1, "asset_class"] = missing
@@ -189,6 +196,31 @@ def test_masked_fields_rejected_before_funding():
         assert np.ma.is_masked(df[field].iloc[1])
         with pytest.raises(ValueError, match=match):
             prioritize_backlog(df, budget=30)
+
+
+def test_blank_zero_dim_array_rejected_before_funding():
+    # A 0-d ndarray is not a str, and pd.isna(np.array("")) is False, so a
+    # blank used to pass: the empty ID or class funded PL-1 at 30 of 30.
+    for blank in (np.array(""), np.array("   ")):
+        for field, match in (("asset_id", r"row 1 .*asset_id"), ("asset_class", r"PL-1.*asset_class")):
+            df = _register().iloc[:2].astype({field: object})
+            df.at[1, field] = blank
+            assert isinstance(df[field].iloc[1], np.ndarray)
+            with pytest.raises(ValueError, match=match):
+                prioritize_backlog(df, budget=30)
+
+
+def test_zero_dim_array_text_kept_as_given():
+    df = _register().astype({"asset_id": object, "asset_class": object})
+    df.at[1, "asset_id"] = np.array(" A ")
+    df.at[2, "asset_id"] = np.array("--")
+    df.at[3, "asset_id"] = np.array(101, dtype=np.int32)
+    df.at[0, "asset_class"] = np.array("bridge")
+    out = prioritize_backlog(df, budget=30)
+    assert {" A ", "--", "101", "BR-1"} == set(out["asset_id"])
+    row = out.set_index("asset_id").loc[" A "]
+    assert (row["est_cost"], bool(row["funded"])) == (30.0, True)
+    assert out.set_index("asset_id").loc["BR-1", "asset_class"] == "bridge"
 
 
 def test_literal_dash_text_is_not_the_masked_sentinel():

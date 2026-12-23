@@ -102,6 +102,12 @@ def _missing_text(value: object) -> bool:
     # while str() turns it into "--". A real string "--" is not masked.
     if np.ma.is_masked(value):
         return True
+    # A 0-d ndarray is not a str and pd.isna(np.array("")) is False, so read
+    # its scalar first; masked 0-d arrays give np.ma.masked, caught next.
+    while isinstance(value, np.ndarray) and value.ndim == 0:
+        value = value[()]
+    if np.ma.is_masked(value):
+        return True
     if value is None or (not isinstance(value, str) and bool(pd.isna(value))):
         return True
     return isinstance(value, str) and not value.strip()
