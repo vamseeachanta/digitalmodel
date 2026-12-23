@@ -208,7 +208,17 @@ jobs:
       # needs the shallow checkout above; on a full one git refuses it.
       - name: Fetch the history of main
         if: steps.select.outputs.history == 'true'
-        run: git fetch --quiet --no-tags --unshallow origin +refs/heads/main:refs/remotes/origin/main
+        run: |
+          git fetch --quiet --no-tags --unshallow origin +refs/heads/main:refs/remotes/origin/main
+          # The CI image is a blob-less clone, so the fetch above brings no old
+          # blobs, and legacy_evidence reads with lazy fetching off. Fetch the
+          # blobs the frozen manifest names in the reset tree (#5786).
+          if [ "$(git config --get remote.origin.promisor)" = true ]; then
+            jq -r '.files[][] | select(.storage == "same-as-root") | .blob' \
+              atlases/legacy-evidence/manifest.json | sort -u |
+              git -c fetch.negotiationAlgorithm=noop fetch -q origin --no-tags --no-write-fetch-head \
+                --recurse-submodules=no --filter=blob:none --stdin
+          fi
 
       # Only for the test that formats source locators.
       - name: Set up Node for source locator formatter
