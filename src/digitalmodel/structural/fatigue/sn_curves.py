@@ -933,8 +933,10 @@ class ThicknessCorrection:
         class_exponent = base_curve._dnv_thickness_exponent
         if thickness_exponent is _DEFAULT_THICKNESS_EXPONENT and class_exponent is not None:
             thickness_exponent = class_exponent
-        # max(1, (t / t_ref)^k) for every curve, as in the shared copy: the
-        # DNV, API, BS 7608 and IIW thickness effects give no credit below t_ref (#5433).
+        # max(1, (t / t_ref)^k) for every curve, as in the shared copy (#5433).
+        # This is the shared default: no automatic credit below t_ref. BS 7608
+        # (combined thickness and bending) and IIW (with test evidence) can give
+        # thin-section credit, but this helper has no bending or evidence input.
         thickness_factor = _shared_thickness_factor(
             actual_thickness, reference_thickness, thickness_exponent
         )
