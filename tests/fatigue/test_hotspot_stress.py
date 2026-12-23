@@ -134,7 +134,8 @@ class TestExtrapolateHotspot:
         # Two points fix the line exactly: slope = (180 - 200) / (25 - 10)
         # = -4/3 MPa/mm, so the value at the weld toe (x = 0) is
         # 200 + (4/3) * 10 = 213.333 MPa (the result rounds to 3 decimals).
-        # The rounded DNV coefficients 1.67 / 0.67 give 213.4 instead.
+        # The exact weights for 0.4t and 1.0t are 5/3 and -2/3; the helper's
+        # rounded coefficients 1.67 / 0.67 give 213.4 instead.
         # A tolerance of 1.5 MPa also passed a fit evaluated at x = 1 mm (212.0).
         assert result.hotspot_stress == pytest.approx(213.333, abs=5e-4)
 

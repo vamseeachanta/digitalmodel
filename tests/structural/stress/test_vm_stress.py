@@ -166,7 +166,11 @@ class TestPipeStressAnalyzer:
 
         # Hand values for OD 0.24765 m, t 0.034925 m: ro = 0.123825 m,
         # ri = 0.0889 m.
-        # Hoop on the inner radius: 10e6 * 0.0889 / 0.034925 = 25.454545 MPa.
+        # Mean hoop stress using the inner radius (the helper's documented
+        # thin-wall form): 10e6 * ri / t = 10e6 * 0.0889 / 0.034925
+        #   = 25.454545 MPa. This is the through-wall average, not the bore
+        #   value: the elastic (Lame) hoop stress at ri is
+        #   10e6 * (ro**2 + ri**2) / (ro**2 - ri**2) = 31.275441 MPa.
         # Closed-end axial: 10e6 * ri**2 / (ro**2 - ri**2)
         #   = 10e6 * 0.00790321 / 0.007429420625 = 10.637720 MPa.
         # The old checks (hoop > 0, hoop > axial) also passed the thin-wall
@@ -186,12 +190,16 @@ class TestPipeStressAnalyzer:
 
         assert 'von_mises' in results
         assert 'safety_factor' in results
-        # Hand values (ro = 0.123825 m, ri = 0.0889 m):
+        # Hand values for the helper's result, which adds the mean hoop
+        # stress (p*ri/t), the bore radial stress (-p) and the outer-fiber
+        # bending stress. These components do not describe one point in the
+        # wall; the test checks the helper as documented, not a point stress.
+        # (ro = 0.123825 m, ri = 0.0889 m):
         #   A = pi*(ro**2 - ri**2) = 0.02334021 m2
         #   I = pi/4*(ro**4 - ri**4) = 1.3558237e-4 m4
         #   axial = 5e6*ri**2/(ro**2 - ri**2) + 1e6/A + 1e6*ro/I
         #         = 5.31886 + 42.84451 + 913.28247 = 961.44584 MPa
-        #   hoop = 5e6*ri/t = 12.72727 MPa, radial = -5 MPa
+        #   mean hoop = 5e6*ri/t = 12.72727 MPa, bore radial = -5 MPa
         #   von Mises = sqrt(((sx-sy)**2 + (sy-sz)**2 + (sz-sx)**2)/2)
         #             = 957.70526 MPa
         #   safety factor = 0.666*552 MPa / 957.70526 MPa = 0.383868
