@@ -374,9 +374,12 @@ def test_all_three_equal_is_no_change(tmp_path):
 
 
 def test_nan_history_and_int32_cells(tmp_path):
-    """A NaN mid-height history gives no verdict; NumPy int32 cell counts give the same result as int."""
-    r, out, c = _reduced(tmp_path, (12.0, float("nan"), 12.0))
-    assert c["numerical_uncertainty_within_limit"] is None
+    """A NaN mid-height history is not a complete run (round 6: rejected on reduction, not just unknown);
+    NumPy int32 cell counts give the same result as int."""
+    (tmp_path / "nan").mkdir()
+    with pytest.raises(RuntimeError, match="medium/Tz0500: 50 non-finite"):
+        _reduced(tmp_path / "nan", (12.0, float("nan"), 12.0))
+    r, out, c = _reduced(tmp_path, (12.0, 12.0, 12.0))
     for g, n in zip(r.GRIDS, CELLS):
         out["grids"][g]["manifest"]["cells_total"] = np.int32(n)
         out["grids"][g]["air_rise_K"]["0.5"]["mean"] = 12.0
@@ -559,3 +562,126 @@ def test_whole_times_written_as_decimals_are_accepted(tmp_path):
     r, runs = _grid_runs(tmp_path, (12.0, 12.0, 12.0))
     _displace_last(runs / "fine/postProcessing/air/Tz0500/0/surfaceFieldValue.dat", "3000.0")
     assert r.reduce_case(runs / "fine", 3000)["air_rise_K"]["0.5"]["samples"] == 50
+
+
+# --------------------------------------------------------------------------- round 6, point 1
+def _restart(runs: Path, rel: str, rows: list[str]) -> None:
+    _dat(runs / "fine/postProcessing" / rel, rows)
+
+
+def test_restart_drops_superseded_rows_of_the_older_run(tmp_path):
+    """A restart from 2800 that ends at 2999.6: the older run's 3000 row is superseded and must not fill the
+    window (old valid 2510-2800 = 30 times, new 2810-2990 = 19 times, 49 of 50)."""
+    r, runs = _grid_runs(tmp_path, (12.0, 12.0, 12.0))
+    _restart(runs, "air/Tz0500/2800/surfaceFieldValue.dat",
+             [f"{t} 320.15" for t in range(2810, 3000, 10)] + ["2999.6 320.15"])
+    with pytest.raises(r.IncompleteRun, match="fine"):
+        r.reduce_case(runs / "fine", 3000)
+
+
+def test_complete_restart_uses_only_the_new_rows_after_the_boundary(tmp_path):
+    """Restart from 2800 to 3000 at 338.15 K (rise 30 K): window mean (30 x 12 + 20 x 30) / 50 = 19.2 K."""
+    r, runs = _grid_runs(tmp_path, (12.0, 12.0, 12.0))
+    _restart(runs, "air/Tz0500/2800/surfaceFieldValue.dat", [f"{t} 338.15" for t in range(2810, 3001, 10)])
+    m = r.reduce_case(runs / "fine", 3000)["air_rise_K"]["0.5"]
+    assert m["samples"] == 50 and m["mean"] == pytest.approx((30 * 12 + 20 * 30) / 50)
+
+
+@pytest.mark.parametrize("patches", [("walls",), ("roof",), ()])
+def test_restart_flux_needs_both_patches_from_the_active_segment(tmp_path, patches):
+    """The restart writes 2810-3000 but lacks a patch: the older run's patch must not be borrowed."""
+    r, runs = _grid_runs(tmp_path, (12.0, 12.0, 12.0))
+    rows = []
+    for t in range(2810, 3001, 10):
+        rows += [f"{t} {p} -1 -1 {-POWER if p == 'walls' else 0.0}" for p in patches]
+        rows += [f"{t} floor 0 0 0"]
+    _restart(runs, "air/q_air/2800/wallHeatFlux.dat", rows)
+    with pytest.raises(r.IncompleteRun, match="fine"):
+        r.reduce_case(runs / "fine", 3000)
+
+
+def test_merge_restarts_keeps_the_restart_time_of_the_older_run():
+    mc = load("make_case")
+    merged = mc.merge_restarts([(0.0, {2790.0: "a", 2800.0: "a", 2810.0: "a"}), (2800.0, {2810.0: "b"})])
+    assert merged == {2790.0: "a", 2800.0: "a", 2810.0: "b"}
+
+
+# --------------------------------------------------------------------------- round 6, point 2
+PHYSICAL = [("emissivity_bars", 0.1), ("emissivity_enclosure", 0.5), ("ambient_k", 300.0),
+            ("h_out_wall", 3.0), ("h_out_roof", 4.0), ("power", {"total_w": 100.0})]
+
+
+@pytest.mark.parametrize("key, coarse", PHYSICAL)
+def test_different_physical_inputs_withhold_grid_uncertainty(tmp_path, key, coarse):
+    """Rises 13.12, 12.1, 12 K would give U = 1.77397 % (a pass); with one coarse input changed the three
+    runs are not one refinement study (ITTC 7.5-03-01-01, 3.3), so no uncertainty verdict is issued."""
+    r, runs = _grid_runs(tmp_path, (13.12, 12.1, 12.0))
+    for k in r.GRIDS:
+        s = _stored()["grids"][k]["setup"]
+        s[key] = coarse if k == "coarse" else s[key]
+        (runs / k / "case_setup.json").write_text(json.dumps(s))
+    res = {k: r.reduce_case(runs / k, 3000) for k in r.GRIDS}
+    c = r.checks({"grids": res})
+    assert c["numerical_uncertainty_mid_height_pct"] is None
+    assert c["numerical_uncertainty_within_limit"] is None
+    assert "physical inputs" in r.grid_study(res)["items"]["air rise at 0.5 h (K)"]["state"]
+
+
+def test_same_physical_inputs_keep_the_uncertainty(tmp_path):
+    """Same published setups on all grids: U = 125 x 0.10 / (12 (r^2 - 1)) with r = 1.259840 = 1.77397 %."""
+    r, runs = _grid_runs(tmp_path, (13.12, 12.1, 12.0))
+    for k in r.GRIDS:
+        (runs / k / "case_setup.json").write_text(json.dumps(_stored()["grids"][k]["setup"]))
+    res = {k: r.reduce_case(runs / k, 3000) for k in r.GRIDS}
+    c = r.checks({"grids": res})
+    rr = 1.259840
+    assert c["numerical_uncertainty_mid_height_pct"] == pytest.approx(125 * 0.10 / (12 * (rr**2 - 1)), rel=1e-4)
+    assert c["numerical_uncertainty_within_limit"] is True
+
+
+def test_physical_input_recorded_on_one_grid_only_is_a_fault():
+    r = load("reduce")
+    stored = _stored()
+    stored["grids"]["coarse"]["setup"].pop("emissivity_bars")
+    assert "physical inputs" in r.grid_fault(stored["grids"])
+    stored = _stored()
+    stored["grids"]["fine"]["setup"]["ambient_k"] = float("nan")
+    assert "physical inputs" in r.grid_fault(stored["grids"])
+    stored = _stored()
+    stored["grids"]["fine"]["setup"]["ambient_k"] = np.float32(308.15)   # 308.149993896..., not equal
+    assert "physical inputs" in r.grid_fault(stored["grids"])
+    assert r.grid_fault(_stored()["grids"]) is None
+
+
+# --------------------------------------------------------------------------- round 6, point 3
+@pytest.mark.parametrize("monitor", ["Tz0250", "airMean", "bars_volAverage", "bars_max"])
+@pytest.mark.parametrize("bad", ["nan", "inf"])
+def test_nonfinite_required_reading_is_incomplete(tmp_path, monitor, bad):
+    """3000 nan in a required monitor: 49 finite readings of 50; the run is not complete."""
+    r, runs = _grid_runs(tmp_path, (12.0, 12.0, 12.0))
+    f = runs / f"fine/postProcessing/air/{monitor}/0/surfaceFieldValue.dat"
+    lines = f.read_text(encoding="utf-8").splitlines()
+    f.write_text("\n".join(ln.split()[0] + f" {bad}" if ln.startswith("3000 ") else ln for ln in lines) + "\n")
+    with pytest.raises(r.IncompleteRun, match="fine"):
+        r.reduce_case(runs / "fine", 3000)
+
+
+def test_nonfinite_flux_reading_is_incomplete(tmp_path):
+    r, runs = _grid_runs(tmp_path, (12.0, 12.0, 12.0))
+    f = runs / "fine/postProcessing/air/q_air/0/wallHeatFlux.dat"
+    text = f.read_text()
+    assert "3000 roof -1 -1 -0.0" in text
+    f.write_text(text.replace("3000 roof -1 -1 -0.0", "3000 roof -1 -1 nan"))
+    with pytest.raises(r.IncompleteRun, match="fine"):
+        r.reduce_case(runs / "fine", 3000)
+
+
+@pytest.mark.parametrize("field", ["mean", "half_range", "drift"])
+def test_stored_nonfinite_summary_is_not_complete(field):
+    """A stored 0.25 h summary with NaN: complete() is False, so no pass stands."""
+    r = load("reduce")
+    stored = _windowed()
+    stored["grids"]["fine"]["air_rise_K"]["0.25"][field] = float("nan")
+    assert r.complete(stored["grids"]["fine"], "fine") is False
+    stored["grids"]["fine"]["air_rise_K"]["0.25"][field] = np.float32(1.0)
+    assert r.complete(stored["grids"]["fine"], "fine") is True

@@ -350,15 +350,26 @@ def execute(case: Path, np_: int, start_from: Path | None) -> dict:
     return manifest
 
 
+def merge_restarts(segments) -> dict:
+    """Merge {time: row} of each run segment, given as (start time, rows) in start order.
+
+    A restart from time s supersedes every earlier row after s, whether or not it rewrote that time, so a
+    row the restart did not reach cannot be borrowed from the older run. Rows at or before s are kept.
+    """
+    out: dict = {}
+    for start, rows in segments:
+        out = {t: v for t, v in out.items() if t <= start}
+        out.update(rows)
+    return out
+
+
 def history(case: Path, name: str) -> list[list[float]]:
-    """Rows of one function object over every restart, in time order."""
+    """Rows of one function object over every restart, in time order (superseded rows dropped)."""
     files = [f for f in Path(case).glob(f"postProcessing/*/{name}/*/*.dat")]
     if not files:
         raise FileNotFoundError(f"{name} in {case}/postProcessing")
-    rows = {}
-    for f in sorted(files, key=lambda q: float(q.parent.name)):
-        for r in of.table(f):
-            rows[r[0]] = r
+    files.sort(key=lambda q: float(q.parent.name))
+    rows = merge_restarts((float(f.parent.name), {r[0]: r for r in of.table(f)}) for f in files)
     return [rows[k] for k in sorted(rows)]
 
 

@@ -10,7 +10,9 @@ all its samples in the common final window (the last WINDOW iterations, one samp
 OUTPUT_EVERY). Every value is the mean over that window; its half-range is the iterative
 uncertainty. The heat balance is the exterior loss integrated over walls and roof at each
 sample (wallHeatFlux, radiation included), then averaged; without that record no
-heat-balance pass is issued.
+heat-balance pass is issued. A restart supersedes the older run's rows after its start time, so
+missing rows are never borrowed; a non-finite reading makes the run incomplete. The grid uncertainty needs
+the same physical inputs (power, ambient, exterior coefficients, emissivities) on all three grids.
 
 A stored result counts as complete only if it records that window and every required monitor has its
 samples; results without a window record give runs_complete = null, and passes that depend on it are
@@ -83,7 +85,11 @@ def in_window(times, end: int, where: str) -> list[int]:
     return [at[w] for w in want]
 
 
-def stats(v: np.ndarray) -> dict:
+def stats(v: np.ndarray, where: str = "") -> dict:
+    """Window summary; every reading must be finite (a NaN reading is not a sample)."""
+    v = np.asarray(v, dtype=float)
+    if not np.isfinite(v).all():
+        raise IncompleteRun(f"{where}: {int((~np.isfinite(v)).sum())} non-finite readings in the final window")
     half = len(v) // 2
     return {"mean": float(v.mean()), "half_range": float((v.max() - v.min()) / 2),
             "drift": float(v[half:].mean() - v[:half].mean()), "samples": int(len(v))}
@@ -92,21 +98,27 @@ def stats(v: np.ndarray) -> dict:
 def settled(case: Path, name: str, end: int, col: int = 1, offset: float = 0.0) -> dict:
     rows = mc.history(case, name)
     idx = in_window([r[0] for r in rows], end, f"{Path(case).name}/{name}")
-    return stats(np.array([rows[i][col] for i in idx]) - offset)
+    return stats(np.array([rows[i][col] for i in idx]) - offset, f"{Path(case).name}/{name}")
 
 
 def patch_integrals(case: Path, name: str) -> dict:
-    """wallHeatFlux rows (time patch min max integral) of every restart: {time: {patch: integral}}."""
+    """wallHeatFlux rows (time patch min max integral) over every restart: {time: {patch: integral}}.
+
+    Each time takes its patches from one segment only: a restart supersedes the older run after its start
+    (make_case.merge_restarts), so a patch the restart did not write is missing, not borrowed.
+    """
     files = sorted(Path(case).glob(f"postProcessing/*/{name}/*/*.dat"), key=lambda q: float(q.parent.name))
     if not files:
         raise FileNotFoundError(f"{name} in {case}/postProcessing")
-    out: dict = {}
+    segments = []
     for f in files:
+        rows: dict = {}
         for line in f.read_text(encoding="utf-8").splitlines():
             if line.strip() and not line.startswith("#"):
                 t, patch, _mn, _mx, integral = line.split()[:5]
-                out.setdefault(float(t), {})[patch] = float(integral)
-    return out
+                rows.setdefault(float(t), {})[patch] = float(integral)
+        segments.append((float(f.parent.name), rows))
+    return mc.merge_restarts(segments)
 
 
 def exterior_loss(case: Path, end: int) -> dict:
@@ -119,9 +131,13 @@ def exterior_loss(case: Path, end: int) -> dict:
     """
     rows = patch_integrals(case, "q_air")
     times = sorted(rows)
-    idx = in_window(times, end, f"{Path(case).name}/q_air")
+    where = f"{Path(case).name}/q_air"
+    idx = in_window(times, end, where)
+    gaps = [times[i] for i in idx if not {"walls", "roof"} <= set(rows[times[i]])]
+    if gaps:
+        raise IncompleteRun(f"{where}: walls or roof missing at {len(gaps)} window times, first {gaps[0]:g}")
     v = np.array([-(rows[times[i]]["walls"] + rows[times[i]]["roof"]) for i in idx])
-    return stats(v)
+    return stats(v, where)
 
 
 def iec(power: float) -> dict:
@@ -198,12 +214,28 @@ def reduce_case(case: Path, expected_steps: int) -> dict:
     return out
 
 
+PHYSICAL_INPUTS = ("power", "ambient_k", "h_out_wall", "h_out_roof", "emissivity_bars", "emissivity_enclosure")
+_ABSENT = object()
+
+
+def _physical(v):
+    """A recorded input in comparable form: finite numbers as float, dicts of them by key; None if malformed."""
+    if v is _ABSENT:
+        return v
+    if isinstance(v, dict):
+        out = {k: _physical(x) for k, x in v.items()}
+        return None if any(x is None for x in out.values()) else out
+    return float(v) if _finite(v) else None
+
+
 def grid_fault(res: dict) -> str | None:
     """Why the three folders are not a refinement sequence, or None.
 
     The cell counts must be positive whole numbers that increase strictly from coarse to fine, and where a
     run's setup records its grid name or cell counts they must match the folder and the manifest. Copies of one
-    solution give no evidence of discretization error.
+    solution give no evidence of discretization error. The physical inputs (PHYSICAL_INPUTS: power, ambient,
+    exterior coefficients, emissivities) must be recorded identically on all three grids, or the change between
+    grids is not discretization error alone (ITTC 7.5-03-01-01 rev. 05, 3.3: other parameters held fixed).
     """
     faults, n = [], []
     for g in GRIDS:
@@ -218,6 +250,12 @@ def grid_fault(res: dict) -> str | None:
             parts = [_whole(v) for v in cs.values()]
             if None in parts or sum(parts) != c:
                 faults.append(f"the {g} setup cells do not add up to the manifest total {c}")
+    setups = [(res.get(g) or {}).get("setup") or {} for g in GRIDS]
+    for key in PHYSICAL_INPUTS:
+        vals = [_physical(s.get(key, _ABSENT)) for s in setups]
+        if any(v is _ABSENT for v in vals) and not all(v is _ABSENT for v in vals) or any(
+                v is None for v in vals) or any(v != vals[0] for v in vals):
+            faults.append(f"the physical inputs differ between grids ({key})")
     if any(c is None or c <= 0 for c in n):
         faults.append("cell counts are not positive whole numbers")
     elif not n[0] < n[1] < n[2]:
@@ -386,7 +424,8 @@ def complete(r: dict, key: str) -> bool | None:
     """Evidence that the run finished and every required monitor covers the expected final window.
 
     True: the manifest reports the expected iterations, the stored window is the expected one, and every
-    required monitor (five air levels, air mean, bar mean, bar maximum) has that window's samples.
+    required monitor (five air levels, air mean, bar mean, bar maximum) has that window's samples and finite
+    mean, half-range and drift.
     False: any of these is shown to be wrong or missing. None: nothing is wrong but the window is not
     recorded (results reduced before the window was stored), so alignment is not verified.
     """
@@ -406,7 +445,8 @@ def complete(r: dict, key: str) -> bool | None:
             mons += list(m.values())
         else:
             mons.append(m)
-    if not all(isinstance(m, dict) and _whole(m.get("samples")) == expect["samples"] for m in mons):
+    if not all(isinstance(m, dict) and _whole(m.get("samples")) == expect["samples"]
+               and all(_finite(m.get(f)) for f in ("mean", "half_range", "drift")) for m in mons):
         return False
     win = r.get("window")
     if win is None:
