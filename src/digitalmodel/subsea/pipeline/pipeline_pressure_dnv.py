@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import math
 
-from digitalmodel.code_checks.dnv_os_f101 import propagation_pressure
+from digitalmodel.code_checks.dnv_os_f101 import MINIMUM_OVALITY, propagation_pressure
 from digitalmodel.subsea.pipeline.pipeline_pressure import (
     ALPHA_U,
     GAMMA_SC,
@@ -71,8 +71,12 @@ def dnv_collapse_pressure(
     basis of the burst and propagating-buckle routes. SMYS was used before
     #5792 and overstated p_c (3.1 % for D 0.3239 m, t 0.0159 m, X65). Legacy
     ovality and elastic-property defaults are assumed, based on previous
-    experience; they are not qualified project inputs. This function alone
-    leaves compliance with DNV-ST-F101 (2021), System collapse, NOT_EVALUATED.
+    experience; they are not qualified project inputs. ``f_0`` is used as
+    given, including zero; the 0.005 floor is applied by
+    ``dnv_external_collapse_check``. The value 0.96, its clause mapping and
+    the 2013 clause and equation numbers are assumed pending verification
+    against the licensed text. This function alone leaves compliance with
+    DNV-ST-F101 (2021), System collapse, NOT_EVALUATED.
 
     Solved numerically from the cubic interaction equation::
 
@@ -172,6 +176,13 @@ def dnv_external_collapse_check(
     1.26), not the pressure containment row. Before #5792 the check also
     divided by gamma_inc (1.1) and used the containment row, and p_c used
     SMYS in place of f_y. Internal pressure is taken as zero (empty pipe).
+    Clause, equation and factor values are assumed pending verification
+    against the licensed 2013 text.
+
+    ``t`` is used as supplied; for D401 pass the minimum wall t1 (the
+    sizing workflow does). ``f_0`` below ``MINIMUM_OVALITY`` (0.005, the
+    floor of ``code_checks.dnv_os_f101.collapse_pressure``) is raised to
+    0.005 before p_c is solved; the value used is returned as ``f_0``.
 
     Args:
         depth:         Water depth [m].
@@ -179,17 +190,26 @@ def dnv_external_collapse_check(
         t:             Wall thickness [m].
         mat:           Pipeline material.
         safety_class:  One of ``"low"``, ``"normal"``, ``"high"``.
-        f_0:           Initial ovality. Default 0.005.
+        f_0:           Initial ovality. Default 0.005; values below 0.005
+                       are raised to 0.005.
         E:             Young's modulus [MPa]. Default 207000 MPa.
         nu:            Poisson's ratio. Default 0.3.
         rho_sw:        Seawater density [kg/m3]. Default 1025 kg/m3.
 
     Returns:
         Dict with keys: ``pass``, ``utilization``, ``p_water``, ``p_c``,
-        ``p_allowable``, ``standard_compliance`` and ``not_evaluated``.
+        ``p_allowable``, ``f_0`` (ovality used), ``standard_compliance`` and
+        ``not_evaluated``.
+
+    Raises:
+        ValueError: If f_0 is not finite and nonnegative, or another input is
+            invalid.
     """
     _validate_safety_class(safety_class)
     gsc = GAMMA_SC_BUCKLING[safety_class]
+    if not math.isfinite(f_0) or f_0 < 0.0:
+        raise ValueError("f_0 must be finite and >= 0")
+    f_0 = max(f_0, MINIMUM_OVALITY)
 
     p_water = api_water_pressure(depth=depth, rho_sw=rho_sw)
     p_c = dnv_collapse_pressure(D=D, t=t, mat=mat, f_0=f_0, E=E, nu=nu)
@@ -202,6 +222,7 @@ def dnv_external_collapse_check(
         "p_water": p_water,
         "p_c": p_c,
         "p_allowable": p_allowable,
+        "f_0": f_0,
         "standard_compliance": "NOT_EVALUATED",
         "not_evaluated": _COLLAPSE_NOT_EVALUATED,
     }

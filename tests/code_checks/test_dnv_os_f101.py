@@ -407,3 +407,48 @@ def test_propagation_pressure_scales_linearly_with_alpha_fab():
     seamless = propagation_pressure(_MCP_D_M, _MCP_T_M, _MCP_FY_MPA, alpha_fab=1.0)
     welded = propagation_pressure(_MCP_D_M, _MCP_T_M, _MCP_FY_MPA, alpha_fab=0.93)
     assert welded == pytest.approx(0.93 * seamless, rel=1e-12)
+
+
+# --- LCC pressure term by regime, DNV-OS-F101 (2013) Sec. 5 D602 (#5793) ------
+# Eq. 5.20 (internal net overpressure): the pressure term is
+# (alpha_p (p_i - p_e) / (alpha_c p_b))^2, without gamma_m gamma_SC. Eq. 5.28
+# (external net overpressure) keeps gamma_m gamma_SC on the pressure term.
+# Inputs and hand values are those of issue #5793 (benchmark cases
+# dnv-cc-lcc-internal and dnv-cc-lcc-external): D 0.4064 m, t 0.01016 m (D/t
+# 40), f_y 432 MPa, f_u 513.6 MPa, M_Sd 0.30 MN m, S_Sd 0.50 MN, alpha_c
+# 1.04198, alpha_p 0.77778, gamma_m 1.15, gamma_SC 1.14. Capacities are passed
+# as alpha_c M_p, alpha_c S_p and alpha_c p_b / alpha_p. Units: MN, m, MPa.
+
+_LCC_D, _LCC_T, _LCC_FY, _LCC_FU = 0.4064, 0.01016, 432.0, 513.6
+_LCC_ALPHA_C, _LCC_ALPHA_P = 1.04198, 0.77778
+_LCC_M_SD, _LCC_S_SD = 0.30, 0.50
+
+
+def _lcc(p_i, p_e, pressure_capacity):
+    return local_buckling_lcc(
+        _LCC_M_SD,
+        _LCC_S_SD,
+        p_i,
+        p_e,
+        _LCC_ALPHA_C * plastic_moment_capacity(_LCC_D, _LCC_T, _LCC_FY),
+        _LCC_ALPHA_C * plastic_axial_capacity(_LCC_D, _LCC_T, _LCC_FY),
+        pressure_capacity,
+        gamma_m=1.15,
+        gamma_sc=1.14,
+    )
+
+
+def test_internal_overpressure_term_has_no_resistance_factors():
+    # 0.314715 (moment + tension group) + 0.122609 (pressure) = 0.43732;
+    # 0.52545 before #5793, with gamma_m gamma_SC on the pressure term.
+    p_b = pressure_containment_resistance(_LCC_D, _LCC_T, _LCC_FY, _LCC_FU)
+    p_b_eff = _LCC_ALPHA_C * p_b / _LCC_ALPHA_P
+    result = _lcc(15.0, 3.0, p_b_eff)
+    assert result.utilisation == pytest.approx(0.43732, abs=5e-6)
+    assert result.passes is True
+
+
+def test_external_overpressure_term_keeps_resistance_factors():
+    # Unchanged by #5793: p_i 0, p_e 3 MPa, p_c 6.627 MPa gives 0.66693.
+    result = _lcc(0.0, 3.0, 6.627)
+    assert result.utilisation == pytest.approx(0.66693, abs=5e-6)
