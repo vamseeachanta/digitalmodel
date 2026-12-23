@@ -2,8 +2,8 @@ schema_version: 1
 document: docs/research/ai-compute-infrastructure/aic-01-accelerator-power-heat-flux.md
 issue: 5855
 source_of_entries: public web search, 22 Dec 2026; each page then fetched and read on 22 Dec 2026 in a source-verification
-  pass
-checked: '2026-12-22'
+  pass; A89 and A90 were added and read on 23 Dec 2026
+checked: '2026-12-23'
 companion_file: aic-01-accelerator-power-heat-flux.records.yaml
 status_note: status read means the page was fetched and the cited values were found on it. located_not_read means the
   page could not be fetched; values resting only on such a source are marked unverified in the note and records.
