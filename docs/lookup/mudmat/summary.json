@@ -236,9 +236,9 @@
     "rel_error_median": 0.024592531225253653,
     "rel_error_p99": 0.0711939253144931,
     "rel_error_max": 0.08633286026868921,
-    "flag_boundary_points": 95,
-    "rel_error_max_at_flag_boundary": 0.28099602491162207,
-    "points_without_capacity": 770
+    "flag_boundary_points": 10,
+    "rel_error_max_at_flag_boundary": 0.06493436187134448,
+    "points_without_capacity": 855
    }
   },
   "clay_loads_L": {
@@ -358,9 +358,9 @@
     "rel_error_median": 0.020238526948096764,
     "rel_error_p99": 0.06451032697130044,
     "rel_error_max": 0.07658951703144048,
-    "flag_boundary_points": 122,
-    "rel_error_max_at_flag_boundary": 0.2489780938778328,
-    "points_without_capacity": 689
+    "flag_boundary_points": 5,
+    "rel_error_max_at_flag_boundary": 0.06224181597405197,
+    "points_without_capacity": 806
    }
   },
   "sand_footprint": {
@@ -588,9 +588,9 @@
     "rel_error_median": 0.10998224343723847,
     "rel_error_p99": 0.2897998225602959,
     "rel_error_max": 0.29374558879695245,
-    "flag_boundary_points": 153,
-    "rel_error_max_at_flag_boundary": 0.4996392931885132,
-    "points_without_capacity": 766
+    "flag_boundary_points": 106,
+    "rel_error_max_at_flag_boundary": 0.3767460836929664,
+    "points_without_capacity": 813
    }
   },
   "sand_loads_L": {
@@ -711,9 +711,9 @@
     "rel_error_median": 0.08102030181702201,
     "rel_error_p99": 0.23180202515657228,
     "rel_error_max": 0.2874347054562458,
-    "flag_boundary_points": 190,
+    "flag_boundary_points": 129,
     "rel_error_max_at_flag_boundary": 0.5419243995207156,
-    "points_without_capacity": 684
+    "points_without_capacity": 745
    }
   },
   "cphi_loads": {
@@ -846,9 +846,9 @@
     "rel_error_median": 0.16505884360775958,
     "rel_error_p99": 0.9879789546839413,
     "rel_error_max": 1.714462353968079,
-    "flag_boundary_points": 377,
-    "rel_error_max_at_flag_boundary": 2.5467360268658483,
-    "points_without_capacity": 353
+    "flag_boundary_points": 187,
+    "rel_error_max_at_flag_boundary": 1.4035032499347075,
+    "points_without_capacity": 543
    }
   }
  },

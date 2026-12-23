@@ -84,6 +84,20 @@ def _direct(name, point):
     return mb.cell(**fixed, **point)
 
 
+def _comparable(lr, q) -> bool:
+    """True if a lookup result and a direct capacity ``q`` both have a capacity.
+
+    Left out: a point whose direct call slides or overturns (``q`` zero or NaN),
+    and a point whose cell has a corner, at a weight above zero, that slides
+    (capacity 0) or overturns (NaN). Such a corner has no capacity to
+    interpolate, so the error would measure the regime change, not the grid.
+    """
+    v = lr.values["vcap_kn"]
+    if any(lr.flags.get(f) or f in lr.flag_boundary for f in ("slides", "overturns")):
+        return False
+    return math.isfinite(v) and math.isfinite(q) and q > 0
+
+
 def _timing(name, table, n=1000, seed=1410):
     rng = random.Random(seed)
     pts = [_random_point(table, rng) for _ in range(n)]
@@ -95,10 +109,10 @@ def _timing(name, table, n=1000, seed=1410):
     t_direct = (time.perf_counter() - t0) / n
     errs, errs_boundary, skipped = [], [], 0
     for lr, q in zip(res, direct):
-        v = lr.values["vcap_kn"]
-        if not (math.isfinite(v) and math.isfinite(q)) or q <= 0:
-            skipped += 1  # overturned or sliding corner or point: no capacity to compare
+        if not _comparable(lr, q):
+            skipped += 1
             continue
+        v = lr.values["vcap_kn"]
         (errs if lr.trusted else errs_boundary).append(abs(v - q) / q)
     errs.sort()
     errs_boundary.sort()
@@ -126,6 +140,8 @@ def _breaks(table, report):
     for v in report.violations:
         cause = mb.known_cause(table, v)
         out[f"{v.invariant} | {cause}"] += 1
+        if len(v.values) != 2:
+            continue  # a one-cell (row) rule: no pair, so no drop
         a, b = v.values
         if a > 0:
             drops.append((1 - b / a, v.cells))

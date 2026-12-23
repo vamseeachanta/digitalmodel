@@ -36,8 +36,10 @@ Invariants on every cell and grid line (the owner's three, plus bookkeeping):
 3. utilisation V / capacity does not fall as the load rises (V axis);
 4. capacity does not fall as the embedment D rises (an extra physical check);
 5. sliding resistance does not fall as the footprint or the strength rises;
-6. no NaN or infinite capacity except where the base overturns (e >= B'/2,
-   which the module refuses), and utilisation = V / capacity.
+6. capacity, q_ult and sliding resistance are finite and not negative except
+   where the base overturns (|e| >= B/2 across B or |e| >= L/2 along L, so
+   that B' or L' is zero or less, which the module refuses), and utilisation
+   = V / capacity.
 """
 
 from __future__ import annotations
@@ -144,7 +146,9 @@ _OUTPUTS_NAN = {
 
 
 def _f(x) -> float:
-    """Plain float of an axis or fixed value (NumPy scalars included)."""
+    """Plain float of an axis or fixed value (NumPy scalars included; bool refused)."""
+    if isinstance(x, bool) or type(x).__name__ == "bool_":
+        raise TypeError(f"expected a number, got {x!r}")
     return float(x)
 
 
@@ -165,7 +169,8 @@ def cell(
 ) -> dict:
     """One table cell: ``mudmat_bearing_capacity`` at B, L = B L/B, H = h V, M = e V.
 
-    A base that overturns (the module refuses e >= B'/2) gives NaN outputs and
+    A base that overturns (the module refuses |e| >= B/2 across B or
+    |e| >= L/2 along L, where B' = B - 2|e| or L' = L - 2|e| reaches zero) gives NaN outputs and
     ``overturns`` True. Any other refusal is raised.
     """
     B, L_B, D, V, h, e = _f(B), _f(L_B), _f(D), _f(V), _f(h), _f(e)
@@ -274,7 +279,7 @@ def _consistent(row) -> bool:
     if row["overturns"]:
         return all(math.isnan(row[k]) for k in ("vcap_kn", "utilisation"))
     vals = [row[k] for k in ("vcap_kn", "q_ult_kpa", "sliding_kn")]
-    if not all(math.isfinite(v) for v in vals) or row["vcap_kn"] < 0:
+    if not all(math.isfinite(v) and v >= 0 for v in vals):
         return False
     if row["vcap_kn"] == 0:
         return math.isinf(row["utilisation"])
@@ -325,13 +330,36 @@ def known_cause(table: Table, violation) -> Optional[str]:
 
 def lookup_capacity(table: Table, outputs: Optional[Sequence[str]] = None,
                     **point: float) -> LookupResult:
-    """:func:`digitalmodel.lookup.lookup` that refuses a non-finite or missing input."""
+    """:func:`digitalmodel.lookup.lookup` that refuses a bad point.
+
+    Refused: a missing swept input, a non-finite value, a key that is neither a
+    swept input nor a fixed input of the table, and a fixed input given with a
+    value other than the table's (for example ``h=0.2`` in ``clay_footprint``,
+    which holds h at 0). A fixed input equal to the table's value is accepted.
+    """
+    def _num(a, x):
+        if isinstance(x, bool) or type(x).__name__ == "bool_":
+            raise TypeError(f"{a} must be a number, got {x!r}")
+        v = float(x)
+        if not math.isfinite(v):
+            raise ValueError(f"{a} must be finite, got {x!r}")
+        return v
+
+    fixed = dict(table.fixed)
+    unknown = sorted(set(point) - set(table.inputs) - set(fixed))
+    if unknown:
+        raise ValueError(f"{unknown} are neither swept inputs {table.inputs} nor fixed "
+                         f"inputs {sorted(fixed)} of this table")
+    for k in set(point) & set(fixed):
+        want, got = fixed[k], point[k]
+        if isinstance(want, str):
+            if got != want:
+                raise ValueError(f"{k} is fixed at {want!r} in this table, got {got!r}")
+        elif _num(k, got) != float(want):
+            raise ValueError(f"{k} is fixed at {want!r} in this table, got {got!r}")
     clean = {}
     for a in table.inputs:
         if a not in point:
             raise KeyError(f"point lacks swept input {a!r}; the table needs {table.inputs}")
-        v = float(point[a])
-        if not math.isfinite(v):
-            raise ValueError(f"{a} must be finite, got {point[a]!r}")
-        clean[a] = v
+        clean[a] = _num(a, point[a])
     return lookup(table, clean, outputs)

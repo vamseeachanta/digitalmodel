@@ -62,12 +62,17 @@ Table 1: The seven tables. The interface friction angle is the module default (=
 | h = H/V | 0 to 1 | 0, 0.02, 0.05, 0.1, 0.15, 0.25, 0.35, 0.5, 0.75, 1 |
 | e = M/V, m | 0 to 5 | 0, 0.05, 0.1, 0.25, 0.5, 0.75, 1, 1.5, 2.5, 3.5, 5 |
 
-Table 2: Axes. B, L, D, su, phi' and V span the Deckhand tool's input limits. L above 100 m
-(B x L/B > 100) is inside the module's input range but outside the tool's.
+Table 2: Axes. B, L, D, su and phi' span the Deckhand tool's input limits, and V reaches its maximum
+of 1,000,000 kN; a tool minimum of 10 kN is not established. L above 100 m (B x L/B > 100) is inside
+the module's input range but outside the tool's. `cphi_loads` has its own nodes: phi' 0, 0.1, 0.5,
+1, 2, 5, 10, 15, 20, 25, 30, 35, 40; h 0, 0.02, 0.05, 0.1, 0.2, 0.35, 0.5, 0.75, 1; c' 1, 5, 20, 100;
+B 1, 5, 20; V 100 to 100,000 kN (100, 1,000, 10,000, 100,000).
 
 **Refinement.** A midpoint is added where neighbouring log10(capacity) differ by more than 0.15, or
 where a flag flips: `bearing_ok` (V <= capacity, the pass/fail boundary), `slides` (H above the
-sliding resistance), `overturns` (e >= B'/2, which the module refuses), `deep_embedment` (D >= B',
+sliding resistance), `overturns` (|e| >= B/2 across B or |e| >= L/2 along L, with the original
+dimensions, so that B' = B - 2|e| or L' = L - 2|e| is zero or less; the module refuses these),
+`deep_embedment` (D >= B',
 where the depth-factor rule changes) or `inclination_floor` (a drained inclination factor at its floor
 of zero; never reached in these grids). Midpoints are geometric on B, D, su, V, h, e and c'. Every
 table stopped at its cell cap (60,000; 180,000 for the four load tables) after one or two passes.
@@ -131,20 +136,23 @@ r.flags       # {"bearing_ok": True, "slides": False, "overturns": False, ...}
   infinite in cells where the base slides, so interpolating it gives infinity next to such a
   cell, and between the decade-spaced V nodes it is coarse (0.159 against 0.133 at the point
   above).
-* `lookup_capacity` refuses a NaN or infinite input and a missing axis.
+* `lookup_capacity` refuses a NaN, infinite or Boolean input, a missing axis, a key that is not an
+  input of the table, and a fixed input with another value than the table's (for example `h=0.2`
+  in `clay_footprint`, which holds h at 0). A fixed input equal to the table's value is accepted.
 * Interpolation is multilinear. Relative error of `vcap_kn` against a direct call, at 1,000 random
-  points per table (points where the direct call or a corner has no capacity, because the base
-  slides or overturns, are left out):
+  points per table (seed 1410). Left out: points where the direct call has no capacity, and points
+  whose cell has a corner, at a weight above zero, that slides (capacity 0) or overturns (NaN).
+  The last column covers the remaining points whose cell spans another flag change:
 
 | Table | Trusted points | Median | 99th percentile | Max (trusted) | Max where the cell spans a flag change |
 |---|---|---|---|---|---|
 | `clay_footprint` | 785 | 2.9 % | 11.9 % | 12.5 % | 5.3 % |
-| `clay_loads_B` | 135 | 2.5 % | 7.1 % | 8.6 % | 28.1 % |
-| `clay_loads_L` | 189 | 2.0 % | 6.5 % | 7.7 % | 24.9 % |
+| `clay_loads_B` | 135 | 2.5 % | 7.1 % | 8.6 % | 6.5 % |
+| `clay_loads_L` | 189 | 2.0 % | 6.5 % | 7.7 % | 6.2 % |
 | `sand_footprint` | 780 | 3.7 % | 14.2 % | 17.1 % | 9.2 % |
-| `sand_loads_B` | 81 | 11.0 % | 29.0 % | 29.4 % | 50.0 % |
+| `sand_loads_B` | 81 | 11.0 % | 29.0 % | 29.4 % | 37.7 % |
 | `sand_loads_L` | 126 | 8.1 % | 23.2 % | 28.7 % | 54.2 % |
-| `cphi_loads` | 270 | 16.5 % | 98.8 % | 171 % | 255 % |
+| `cphi_loads` | 270 | 16.5 % | 98.8 % | 171 % | 140 % |
 
 Table 3: Interpolation error. The load tables have six axes, so a few nodes per axis is all a
 180,000-cell cap allows, and the sand capacity varies strongly with phi', B' = B - 2e and the
@@ -206,7 +214,7 @@ D > B'), the two D > B' cells will differ until the tool is ported again; the te
 | Value | Used | Checked against | Status |
 |---|---|---|---|
 | Nq = exp(pi tan phi) tan^2(45 + phi/2), Nc = (Nq - 1) cot phi | module | Qureshi et al. (2026), Geotech. Eng. J. SEAGS & AGSSEA, doi 10.14456/seagj.2026.4, Eqs. 33-34; Wikipedia, "Bearing capacity" (Nq in the equivalent (1 + sin phi)/(1 - sin phi) form) | confirmed |
-| Nc = 2 + pi at phi = 0 | module | Molina and Kellezi (2016), 25th EYGEC, ISSMGE online library, Eq. 2; Qureshi et al., Eq. 52.1 (5.14) | confirmed |
+| Nc = 2 + pi at phi = 0 | module | Molina and Kellezi (2016), 25th EYGEC, ISSMGE online library, Eq. 2 (2 + pi, additive undrained form); USACE EM 1110-1-1905, Table 4-4, phi = 0 row (read by the second reader; HTTP 403 here) | confirmed |
 | Ngamma = 1.5 (Nq - 1) tan phi (Brinch Hansen 1970) | module | Lyamin, Salgado, Sloan and Prezzi, "Two- and three-dimensional bearing capacity of footings in sand" (author copy, Purdue, 26 Nov 2006), Eq. 5; Qureshi et al., Eq. 35 | confirmed |
 | sgamma = 1 - 0.4 B/L | module | Lyamin et al., Table 1; Qureshi et al., Eq. 38 | confirmed |
 | sq = 1 + (B/L) tan phi | module | Lyamin et al., Table 1 and Qureshi et al., Eq. 22, both give this as **Vesic's** (1973) form; both give Brinch Hansen's (1970) as 1 + (B/L) sin phi (Eq. 36) | confirmed as Vesic's form; the module labels its factors Brinch Hansen |
@@ -215,12 +223,14 @@ D > B'), the two D > B' cells will differ until the tool is ported again; the te
 | Undrained sc = 1 + 0.2 B/L, dc = 1 + 0.4 k | module (as a product; the Brinch Hansen form is additive, #5989) | Qureshi et al., Eqs. 18, 27 (additive s'c, d'c); Molina and Kellezi, Eq. 2 (additive form, no values) | **assumed** (values from one source) |
 | iq = (1 - 0.5 H/(V + A c cot phi))^5, igamma = (1 - 0.7 H/(...))^5, ic = iq - (1 - iq)/(Nq - 1) | module | Qureshi et al., Eqs. 39-41. Van Baars, "100 year Prandtl's wedge" (University of Luxembourg report), Eq. 12.3, attributes a different inclination form to Brinch Hansen (1970) | **assumed** (one source; another differs) |
 | Undrained ic = 0.5 + 0.5 sqrt(1 - H/(A' su)) | module (as a product) | not found in a public source fetched here | **assumed** |
-| Effective area B' = B - 2e | module | not confirmed from two public sources here | **assumed** |
+| Effective area B' = B - 2e, L' = L - 2e | module | FHWA GEC 6, Eqs. 6-6 and 6-7; USACE EM 1110-1-1905, Eqs. 4-4a and 4-4b (both read by the second reader; HTTP 500 and 403 here) | **assumed** until read here |
 | Axis ranges | axes | the Deckhand tool limits | not a code value |
 
 Table 4: Sources. No licensed text is quoted, and no copy of a standard was used. The module cites
 DNV-RP-C212 without an edition or clause, and the Deckhand tool says the edition is not established.
-The USACE EM 1110-1-1905 and FHWA GEC 6 manuals could not be fetched here (HTTP 403).
+The USACE EM 1110-1-1905, FHWA GEC 6 and Molina and Kellezi PDFs could not be fetched here (HTTP 403
+or 500, 23 Dec 2026). Qureshi et al., Eq. 52.1 is no longer cited for Nc(0): its left side is gc,
+and the 5.14 there is in a denominator.
 
 ## Rebuild
 

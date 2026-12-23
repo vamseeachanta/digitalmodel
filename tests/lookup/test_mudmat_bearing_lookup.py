@@ -262,3 +262,98 @@ def test_summary_is_consistent():
     assert doc["violations_unexplained"] == 0
     assert doc["deckhand"]["max_rel_diff"] < 1e-12
     assert all(h["rel_diff"] < 1e-6 for h in doc["hand_checks"])
+
+
+# --- Review round 2 -------------------------------------------------------
+
+def _build_script():
+    import importlib.util
+
+    path = Path(__file__).resolve().parents[2] / "scripts" / "lookup" / "build_mudmat_table.py"
+    spec = importlib.util.spec_from_file_location("build_mudmat_table", path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def test_lookup_refuses_a_fixed_input_with_another_value():
+    # clay_footprint holds h = 0, e = 0 and V = 1,000 kN. With h = 0.2 the direct
+    # call slides (H 200 kN > su A' = 20 x 2 x 4 = 160 kN) and gives capacity 0,
+    # so returning the h = 0 node (1,133.904 kN, trusted) would be wrong.
+    t = mb.build_table("clay_footprint", {"B": [2.0], "L_B": [2.0], "D": [1.0], "su": [20.0]},
+                       refine=False)
+    direct = _direct("clay_footprint", B=2.0, L_B=2.0, D=1.0, su=20.0)
+    assert direct["vcap_kn"] == pytest.approx(1133.904368, rel=1e-8)
+    slid = mb.cell(condition="undrained", B=2.0, L_B=2.0, D=1.0, su=20.0, V=1000.0, h=0.2,
+                   e=0.0, gamma=6.0)
+    assert slid["slides"] and slid["vcap_kn"] == 0.0 and slid["sliding_kn"] == 160.0
+    with pytest.raises(ValueError, match="h is fixed at 0.0"):
+        mb.lookup_capacity(t, ["vcap_kn"], B=2, L_B=2, D=1, su=20, h=0.2)
+    with pytest.raises(ValueError, match="V is fixed at 1000.0"):
+        mb.lookup_capacity(t, ["vcap_kn"], B=2, L_B=2, D=1, su=20, V=2000.0)
+    with pytest.raises(ValueError, match="axis is fixed"):
+        mb.lookup_capacity(t, ["vcap_kn"], B=2, L_B=2, D=1, su=20, axis="L")
+    with pytest.raises(ValueError, match="neither swept inputs"):
+        mb.lookup_capacity(t, ["vcap_kn"], B=2, L_B=2, D=1, su=20, H=200.0)
+    with pytest.raises(ValueError, match="neither swept inputs"):
+        mb.lookup_capacity(t, ["vcap_kn"], B=2, L_B=2, D=1, su=20, phi=30.0)
+    with pytest.raises(ValueError, match="must be finite"):
+        mb.lookup_capacity(t, ["vcap_kn"], B=2, L_B=2, D=1, su=20, h=math.nan)
+    # A fixed input equal to the table's value, also as a NumPy integer, is accepted.
+    ok = mb.lookup_capacity(t, ["vcap_kn"], B=2, L_B=2, D=1, su=20, h=0, e=0.0,
+                            V=np.int32(1000), condition="undrained", axis="B")
+    assert ok.values["vcap_kn"] == direct["vcap_kn"] and ok.trusted
+
+
+@pytest.mark.parametrize("bad", [True, np.bool_(True)])
+def test_boolean_inputs_are_refused(small, bad):
+    with pytest.raises(TypeError):
+        _direct("clay_footprint", B=bad, L_B=2.0, D=1.0, su=20.0)
+    with pytest.raises(TypeError):
+        mb.lookup_capacity(small["clay_footprint"], B=1.0, L_B=bad, D=0.5, su=20.0)
+
+
+@pytest.mark.parametrize("col", ["vcap_kn", "q_ult_kpa", "sliding_kn"])
+@pytest.mark.parametrize("bad", [-1.0, math.nan, math.inf])
+def test_row_check_refuses_negative_or_non_finite_outputs(col, bad):
+    t = mb.build_table("clay_footprint", {"B": [2.0], "L_B": [2.0], "D": [1.0], "su": [20.0]},
+                       refine=False)
+    assert check(t, mb.invariants("clay_footprint")).ok
+    t[0][col] = bad
+    assert not check(t, mb.invariants("clay_footprint")).ok
+
+
+def test_overturning_threshold_is_half_the_original_dimension():
+    # Across B: B 1 m refuses e = 0.5 = B/2 only; e = 0.25 = B/4 (where B' = 0.5 and
+    # e = B'/2) still has a capacity.
+    quarter = _direct("clay_loads_B", B=1.0, L_B=1.0, su=20.0, V=100.0, h=0.0, e=0.25)
+    assert not quarter["overturns"] and quarter["b_eff_m"] == 0.5 and quarter["vcap_kn"] > 0
+    # Along L: L 2 m refuses e = 1.0 = L/2, not e = 0.999.
+    near = _direct("clay_loads_L", B=1.0, L_B=2.0, su=20.0, V=100.0, h=0.0, e=0.999)
+    assert not near["overturns"] and near["vcap_kn"] > 0
+    edge = _direct("clay_loads_L", B=1.0, L_B=2.0, su=20.0, V=100.0, h=0.0, e=1.0)
+    assert edge["overturns"] and math.isnan(edge["vcap_kn"])
+
+
+def test_error_sample_leaves_out_a_sliding_corner():
+    bs = _build_script()
+    g = {"su": [20.0], "e": [0.0], "B": [2.0], "h": [0.0, 0.2], "L_B": [2.0], "V": [1000.0]}
+    t = mb.build_table("clay_loads_B", g, refine=False)
+    # h = 0.1: H 100 kN < su A' = 160 kN, so the direct call has a capacity, but the
+    # h = 0.2 corner slides (200 > 160) and holds capacity 0.
+    lr = mb.lookup_capacity(t, ["vcap_kn"], su=20, e=0, B=2, h=0.1, L_B=2, V=1000)
+    q = _direct("clay_loads_B", su=20.0, e=0.0, B=2.0, h=0.1, L_B=2.0, V=1000.0)["vcap_kn"]
+    assert q > 0 and math.isfinite(lr.values["vcap_kn"]) and "slides" in lr.flag_boundary
+    assert not bs._comparable(lr, q)
+    node = mb.lookup_capacity(t, ["vcap_kn"], su=20, e=0, B=2, h=0.0, L_B=2, V=1000)
+    assert bs._comparable(node, node.values["vcap_kn"])
+
+
+def test_breaks_counts_a_row_rule_failure_without_a_pair():
+    bs = _build_script()
+    t = mb.build_table("clay_footprint", {"B": [2.0, 5.0], "L_B": [2.0], "D": [1.0],
+                                          "su": [20.0]}, refine=False)
+    t[0]["utilisation"] = 0.0
+    rep = check(t, mb.invariants("clay_footprint"))
+    causes, worst = bs._breaks(t, rep)
+    assert causes == {"finite and utilisation = V / capacity | None": 1} and worst is None
