@@ -299,3 +299,60 @@ def test_mix_brines_linear_concentrations_and_h_ion_mixing():
 def test_mixing_fraction_out_of_range_rejected():
     with pytest.raises(ValueError, match="fraction_b"):
         mix_brines(formation_water(), seawater(), 1.5)
+
+
+# ---------------------------------------------------------------------------
+# Carbonate-system constants vs USGS PHREEQC database values (issue #6047)
+# ---------------------------------------------------------------------------
+
+# (constant, T degC, expected K at I = 0, P = 14.7 psia).  Expected values
+# are the mean of wateq4f.dat, phreeqc.dat and llnl.dat analytical
+# expressions as tabulated in issue #6047 (values only).
+_CARBONATE_DATABASE_K = [
+    ("calcite_ph", 25.0, 1.849),
+    ("calcite_ph", 100.0, 0.815),
+    ("calcite_ph", 150.0, 0.138),
+    ("calcite_co2", 25.0, 7.132),
+    ("calcite_co2", 60.0, 7.882),
+    ("calcite_co2", 100.0, 8.733),
+    ("calcite_co2", 150.0, 9.836),
+    ("ph_from_co2", 25.0, 8.98),
+    ("ph_from_co2", 100.0, 9.538),
+    ("ph_from_co2", 150.0, 9.959),
+]
+
+
+@pytest.mark.parametrize("name, t_c, expected", _CARBONATE_DATABASE_K)
+def test_carbonate_constants_match_database_values(name, t_c, expected):
+    """reference-anchored: default carbonate constants within 0.05 log units
+    of the USGS database values from 25 to 150 degC (issue #6047)."""
+    t_f = t_c * 9.0 / 5.0 + 32.0
+    k = default_coefficients()[name].value(t_f, 14.7, 0.0)
+    assert k == pytest.approx(expected, abs=0.05)
+
+
+def test_estimated_ph_at_150c_matches_database():
+    """reference-anchored: in-situ pH for HCO3 1e-3 mol/L, fCO2 1 psia at
+    150 degC is 6.959 (issue #6047)."""
+    hco3_mg_l = 1e-3 * 61.016 * 1000.0
+    brine = BrineComposition(ca=40.078, hco3=hco3_mg_l, co2_mole_fraction_gas=1.0)
+    res = saturation_indices(brine, t_f=302.0, p_psia=1.0)
+    assert res["calcite"].details["estimated_ph"] == pytest.approx(6.959, abs=0.1)
+
+
+def test_carbonate_constant_accepts_numpy_scalars_and_propagates_nan():
+    """unusual inputs: NumPy integer/float temperatures give the same value
+    as a Python float; a NaN temperature yields NaN, not a number."""
+    np = pytest.importorskip("numpy")
+    c = default_coefficients()["calcite_co2"]
+    ref = c.value(212.0, 14.7, 0.0)
+    assert c.value(np.int32(212), np.int64(15) - 0.3, 0.0) == pytest.approx(ref)
+    assert c.value(np.float32(212.0), 14.7, np.float64(0.0)) == pytest.approx(ref)
+    assert math.isnan(c.value(float("nan"), 14.7, 0.0))
+
+
+def test_calcite_si_nan_when_bicarbonate_missing():
+    """unusual input: a brine with no bicarbonate gives SI = NaN."""
+    brine = formation_water(hco3=0.0)
+    res = saturation_indices(brine, t_f=212.0, p_psia=2_000.0)
+    assert math.isnan(res["calcite"].si)
