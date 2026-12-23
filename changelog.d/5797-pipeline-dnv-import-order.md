@@ -1,0 +1,1 @@
+- Importing `pipeline_pressure_dnv` first in a fresh interpreter no longer fails with a circular ImportError: `pipeline_pressure` now resolves its DNV-ST-F101 re-exports on first access (#5797).

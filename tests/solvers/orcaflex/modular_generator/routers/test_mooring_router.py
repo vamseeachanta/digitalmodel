@@ -286,6 +286,27 @@ class TestMooringRouter:
         with pytest.raises(ValidationError, match="finite"):
             MooringEndpoint(type="anchor", position=[800.0, 0.0, float("nan")])
 
+    def test_anchor_exactly_at_surface_is_refused(self):
+        """z = 0 is the boundary: the mean water level is not a mooring anchor (#3988)."""
+        from pydantic import ValidationError
+
+        with pytest.raises(ValidationError, match="at or above the water surface"):
+            MooringEndpoint(type="anchor", position=[800.0, 0.0, 0.0])
+
+    def test_anchor_just_below_surface_is_accepted(self):
+        end = MooringEndpoint(type="anchor", position=[800.0, 0.0, -1e-6])
+        assert end.position[2] == -1e-6
+
+    def test_generated_line_keeps_the_global_anchor_position(self, router):
+        """The anchor is written as Fixed at the same global x, y, z (#3988)."""
+        line = MooringLine(
+            name="ML1", segments=[_chain_segment()],
+            anchor=_anchor(x=-512.5, y=33.0, z=-150.0), fairlead=_fairlead(),
+        )
+        props = router.route(MooringSystem(lines=[line]))["lines"][0]["properties"]
+        assert props["EndAConnection"] == "Fixed"
+        assert (props["EndAX"], props["EndAY"], props["EndAZ"]) == (-512.5, 33.0, -150.0)
+
     def test_fixed_endpoint_may_sit_above_surface(self):
         """A fixed endpoint is any global point, for example on a platform (#3988)."""
         end = MooringEndpoint(type="fixed", position=[0.0, 0.0, 15.0])
