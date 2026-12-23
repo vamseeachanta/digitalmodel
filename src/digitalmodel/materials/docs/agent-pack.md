@@ -6,24 +6,28 @@
 | Package | `src/digitalmodel/materials` |
 | Pack revision / date | 4 / 2026-10-21 |
 | Code revision | digest-only; assigned after merge ([#2778](https://github.com/vamseeachanta/digitalmodel/issues/2778)) |
-| Normalized grades.py SHA-256 | `cfa29b1941de49c6552254735655ca3b85485cfeb1855ee1c9b2adfb25e29fd1` |
-
-Issue #5999 changed the EN 10025-2 S275 and S355 tensile minima to 410 and 470 MPa
-(3 mm <= t <= 16 mm). The bracketed line citations below were anchored at the
-previous pinned revision, the PR #2741 merge; they become current again when the
-merge revision is assigned.
+| Normalized grades.py SHA-256 | `d1af2c74bbe1c77e67292c9edce5ce6939ba6f9c405f00028416a43f743c9282` |
 | Analysis family | Engineering calculations (EC), AQG r0 Python calculations |
 | Review role | Engineering calculations quality manager |
 | Status | DRAFT; independent review pending |
 
-The assigned revision identifies the inspected grade source on main. The digest
-above hashes UTF-8 text after replacing CRLF and lone CR with LF. All bracketed
-line citations below are one-based, inclusive locators at that revision,
-including citations to tests, documentation and generated map metadata. They
-can be read with `git show <code-revision>:<path>`; they do not refer to the
-working tree. Citation ranges were re-anchored to that revision. Missing history
-fails the provenance tests rather than skipping them. This establishes repository
-traceability; original-standard qualification remains pending.
+The code revision is not yet assigned: the pin is digest-only, so assignment
+and reachability from main are pending (reported as skipped tests) and are
+enforced on main (issue #2778). The digest above hashes UTF-8 text after
+replacing CRLF and lone CR with LF; it identifies the inspected grade source
+bytes only.
+
+Issue #5999 changed the EN 10025-2 S275 and S355 tensile minima to 410 and
+470 MPa (3 mm <= t <= 16 mm) and recorded S420 as an EN 10025-3/-4 grade with
+an unresolved product standard. All bracketed line citations below are
+one-based, inclusive historical locators at the PR #2741 merge
+(`b4c10284fa7d28398e6fa02c262c219c0fec8fef`), including citations to tests,
+documentation and generated map metadata. They can be read with
+`git show b4c10284fa7d28398e6fa02c262c219c0fec8fef:<path>`; they do not refer to
+the working tree or to the current grade source. They are re-anchored when the
+merge revision is assigned (issue #6120). Missing history fails the provenance
+tests rather than skipping them. This establishes repository traceability;
+original-standard qualification remains pending.
 
 ## Revision history
 
@@ -142,7 +146,7 @@ Gate applicability follows AQG r0, section 10, Python calculations, with G5 requ
 | C07 | G1 | Import and execute `grades`, `load_database`, `line_pipe`, `lower_bound_toughness` and `TrueStressStrainCurve` through all collected materials nodes: 0 collection errors and 0 failed nodes, count | `python -m pytest tests/materials/ -q -rA -p no:cacheprovider`; imports are the actual Python load route. [tests/materials/test_database.py:L10-L13] [tests/materials/test_ffs_material_library.py:L25-L35] |
 | C08 | G2 | `TrueStressStrainCurve.stress_from_plastic_strain` and `stress` return 450 MPa at V2 inputs within 1e-8 MPa; `lower_bound_toughness().k_mat_mpa_sqrt_m` meets V3–V6 anchors within 1% | V2–V6 test nodes in section 4; hardening-removal mutation fails both true/engineering-input cases. V1 remains an endpoint regression. [#2730](https://github.com/vamseeachanta/digitalmodel/issues/2730) |
 | C09 | G5 | `normalised_source_digest` equals pinned provenance and load flag is true: 0 digest mismatches, count | `tests/materials/test_database.py::test_provenance_pins_the_repository_source`, `tests/materials/test_database.py::test_source_drift_requires_refreshed_provenance`; line-ending and deliberate-drift tests exercise detection. [tests/materials/test_database.py:L76-L86] [tests/materials/test_database.py:L266-L297] |
-| C10 | G5 | `load_database` outputs match `grades.get` strengths/citations; PSL1 output provenance names 46th edition, clause 9.3.1: 0 mismatches | `tests/materials/test_database.py::test_values_and_citations_equal_the_source_records`; `tests/materials/test_audit_regressions.py::test_psl1_si_minima_and_table_provenance`. Pack citation ranges resolve at the assigned revision; no licensed qualification is inferred. |
+| C10 | G5 | `load_database` outputs match `grades.get` strengths/citations; PSL1 output provenance names 46th edition, clause 9.3.1: 0 mismatches | `tests/materials/test_database.py::test_values_and_citations_equal_the_source_records`; `tests/materials/test_audit_regressions.py::test_psl1_si_minima_and_table_provenance`. Pack citation ranges resolve at the historical locator anchor (PR #2741 merge); no licensed qualification is inferred. |
 | C11 | G1 | `TrueStressStrainCurve.table(n_points=25)` and `plastic_table(n_points=10)` have exactly 25/10 rows and no descending stress/strain pairs | `tests/materials/test_ffs_material_library.py::test_curve_table_for_solver_decks`; a missing interior plastic row fails `len(plastic) == 10`. [#2729](https://github.com/vamseeachanta/digitalmodel/issues/2729) |
 | C12 | G0 | `lower_bound_toughness` auto method route and tagged-unit equivalence: 0 method mismatches; relative toughness difference ≤ 1e-6, dimensionless | `tests/materials/test_ffs_material_library.py::test_toughness_auto_method_selection`, `tests/materials/test_ffs_material_library.py::test_toughness_tagged_quantities_are_converted`. [tests/materials/test_ffs_material_library.py:L192-L227] |
 | C13 | G1 | `LinePipe.weight_kg_m` and `weight_lb_ft` fixed-density conversion consistency: relative differences ≤ 1e-12 and ≤ 1e-6, dimensionless; kg/m and lb/ft quantities | R1. [tests/materials/test_line_pipe.py:L56-L61] |
@@ -229,7 +233,7 @@ Downstream grade-table consumers are documented in the migration matrix; legacy-
 
 ### Map basis and counted family
 
-Map source: the repository-relative implementation map. Its embedded historical revision does not pin the current materials source. Map citations below resolve at the assigned revision; generated inventory claims retain their snapshot scope. [docs/registry/implementation-map.yaml:L1-L4]
+Map source: the repository-relative implementation map. Its embedded historical revision does not pin the current materials source. Map citations below resolve at the historical locator anchor (PR #2741 merge); generated inventory claims retain their snapshot scope. [docs/registry/implementation-map.yaml:L1-L4]
 
 The map snapshot lists `api-5ct-5l-grade-tables` as the in-package family. Its row counts are generated metadata, not a current completeness claim. [docs/registry/implementation-map.yaml:L24063-L24069] [docs/registry/implementation-map.yaml:L24216-L24225]
 
@@ -242,7 +246,7 @@ materials row identifies the grade registry. Package methods outside that
 family still require the associations described below.
 
 The historical signals below were re-run with case-sensitive Python `re.search`
-over each package Python file at the assigned revision. Each matching line is
+over each package Python file at the historical locator anchor (PR #2741 merge). Each matching line is
 assigned to its smallest enclosing function/class; module-level matches are
 grouped once per file. This produced 34 enclosing definitions across six source
 files. It is a text-discovery count, not a count of qualified implementations.
@@ -258,7 +262,7 @@ signals = [
 ]
 ```
 
-Source locators in this pack refer to the assigned revision, including map
+Source locators in this pack refer to the historical locator anchor, including map
 metadata; no completeness or zero-miss claim is made for the generated map.
 
 Map follow-up: pipe dimensions and section properties, IACS/EN/ASTM registry families, toughness/Charpy-transition/Master Curve/ASME routes and the tensile constitutive model need explicit family coverage or association; metadata projection and the delegated Charpy route will remain classified as helpers where applicable, issue pending (4). [src/digitalmodel/materials/line_pipe.py:L34-L215] [src/digitalmodel/materials/grades.py:L172-L217] [src/digitalmodel/materials/ffs_material_library.py:L197-L213] [src/digitalmodel/materials/ffs_material_library.py:L299-L368] [src/digitalmodel/materials/ffs_material_library.py:L473-L556]

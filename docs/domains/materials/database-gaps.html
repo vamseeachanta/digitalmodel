@@ -27,9 +27,12 @@ null. Aliases, including the distinct API and hull Grade A names, follow
 normalized SHA-256 and UTC retrieval date. The pin is digest-only: the source
 revision in <code>repository_revision</code> is null and is assigned after merge
 (<a href="https://github.com/vamseeachanta/digitalmodel/issues/2778">#2778</a>),
-because issue #5999 corrected the EN 10025-2 S275 and S355 tensile minima.
+because issue #5999 corrected the EN 10025-2 S275 and S355 tensile minima and
+recorded S420 as an EN 10025-3/-4 grade whose product standard is unresolved.
+While the pin is digest-only, assignment and reachability from main are reported
+as pending (skipped tests) and are enforced on main.
 The normalized digest is
-<code>cfa29b1941de49c6552254735655ca3b85485cfeb1855ee1c9b2adfb25e29fd1</code>.
+<code>d1af2c74bbe1c77e67292c9edce5ce6939ba6f9c405f00028416a43f743c9282</code>.
 Normalization decodes UTF-8, replaces CRLF and lone CR with LF, and encodes UTF-8
 before hashing. The loader reports digest drift through
 <code>source_digest_matches</code>; the provenance tests require a match.
@@ -40,9 +43,9 @@ existing citation; editions not recorded there remain null. Repository
 That licence does not establish original standards reuse rights. The source was
 inspected on 2026-10-18 UTC; no original standard was fetched.
 <a href="https://github.com/vamseeachanta/digitalmodel/issues/2778">#2778</a>
-records the provenance assignment and knowledge-pack citation audit. The
-assigned revision identifies bytes matching the digest; missing Git history
-fails the provenance check. CI fetches full history for the materials gate.</p>
+records the provenance assignment and knowledge-pack citation audit. Once
+assigned, the revision must identify bytes matching the digest; missing Git
+history fails the provenance check. CI fetches full history for the materials gate.</p>
 <table>
 <thead><tr><th>Gap</th><th>Evidence and required next input</th></tr></thead>
 <tbody>

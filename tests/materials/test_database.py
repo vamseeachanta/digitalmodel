@@ -1,5 +1,6 @@
 """Offline database contracts; strength fixtures remain in test_grade_matrix.py."""
 from dataclasses import FrozenInstanceError, replace
+import os
 from pathlib import Path
 import re
 import subprocess
@@ -87,17 +88,47 @@ def test_provenance_pins_the_repository_source(database):
         assert provenance.original_source_terms == "not re-verified in this job"
 
 
+# The PR #2741 merge: the revision the pack's line locators were last anchored
+# at. Historical evidence only; it does not identify the current grade source.
+_HISTORICAL_LOCATOR_ANCHOR = "b4c10284fa7d28398e6fa02c262c219c0fec8fef"
+
+
+def _require_assigned_revision(revision):
+    """Report an unpinned revision as pending; on main it is a failure.
+
+    Main is recognised from GitHub's ref (the nightly sweep on main sets
+    refs/heads/main) or from DIGITALMODEL_ENFORCE_SOURCE_REVISION=1.
+    """
+    if revision is not None:
+        return
+    reason = ("PENDING: grades.py provenance is digest-only; assignment and "
+              "reachability from main are unverified until the merge revision "
+              "is pinned (issue #2778)")
+    if (os.environ.get("GITHUB_REF") == "refs/heads/main"
+            or os.environ.get("DIGITALMODEL_ENFORCE_SOURCE_REVISION") == "1"):
+        pytest.fail(reason + "; main requires an assigned revision")
+    pytest.skip(reason)
+
+
+def test_digest_only_pin_matches_working_tree_source(database):
+    """Digest check only: the pinned SHA-256 identifies these source bytes.
+
+    It establishes neither an assigned revision nor reachability from main.
+    """
+    digest = database_module.normalised_source_digest(Path(grades.__file__).read_bytes())
+    assert database_module._SOURCE_SHA256 == digest
+    assert all(record.provenance.sha256 == digest for record in database.values())
+
+
 def test_source_revision_is_assigned_and_reachable_from_main(database):
     """Issue #2778: the source revision must belong to current or archived main.
 
-    A digest-only pin (None) is allowed until the merge revision is assigned;
-    the shipped-docs test then requires the docs to say so.
+    Pending (skipped) while the pin is digest-only; enforced on main.
     """
     revision = database_module._SOURCE_REVISION
     assert all(record.provenance.repository_revision == revision
                for record in database.values())
-    if revision is None:
-        return
+    _require_assigned_revision(revision)
     assert re.fullmatch(r"[a-f0-9]{40}", revision)
     provenance = database.lookup("X52").provenance
     source = legacy_evidence.read_evidence(
@@ -106,12 +137,60 @@ def test_source_revision_is_assigned_and_reachable_from_main(database):
     assert database_module.normalised_source_digest(source) == provenance.sha256
 
 
+@pytest.fixture
+def unpinned_database(monkeypatch):
+    monkeypatch.setattr(database_module, "_SOURCE_REVISION", None)
+    monkeypatch.delenv("GITHUB_REF", raising=False)
+    monkeypatch.delenv("DIGITALMODEL_ENFORCE_SOURCE_REVISION", raising=False)
+    return load_database()
+
+
+def test_unpinned_revision_is_reported_pending_off_main(unpinned_database):
+    with pytest.raises(pytest.skip.Exception, match="PENDING"):
+        test_source_revision_is_assigned_and_reachable_from_main(unpinned_database)
+    with pytest.raises(pytest.skip.Exception, match="PENDING"):
+        test_pack_line_citations_resolve_at_assigned_revision(unpinned_database)
+
+
+@pytest.mark.parametrize("variable, value", [
+    ("GITHUB_REF", "refs/heads/main"),
+    ("DIGITALMODEL_ENFORCE_SOURCE_REVISION", "1"),
+])
+def test_unpinned_revision_fails_on_main(
+    monkeypatch, unpinned_database, variable, value,
+):
+    monkeypatch.setenv(variable, value)
+    with pytest.raises(pytest.fail.Exception, match="main requires"):
+        test_source_revision_is_assigned_and_reachable_from_main(unpinned_database)
+    with pytest.raises(pytest.fail.Exception, match="main requires"):
+        test_pack_line_citations_resolve_at_assigned_revision(unpinned_database)
+
+
+def test_unpinned_revision_stays_pending_on_a_pull_request_ref(
+    monkeypatch, unpinned_database,
+):
+    monkeypatch.setenv("GITHUB_REF", "refs/pull/6121/merge")
+    with pytest.raises(pytest.skip.Exception, match="PENDING"):
+        test_source_revision_is_assigned_and_reachable_from_main(unpinned_database)
+
+
 @pytest.mark.parametrize("name, smts", [("S275", 410.0), ("S355", 470.0)])
 def test_en_10025_record_carries_corrected_tensile_minimum(database, name, smts):
     """Issue #5999: database records project the 3 mm <= t <= 16 mm Rm minima."""
     record = database.lookup(name)
     assert record.strengths.smts_mpa == smts
     assert "3 mm <= t <= 16 mm" in record.provenance.citation
+
+
+def test_s420_record_does_not_claim_en_10025_2(database):
+    """S420's product standard is unresolved; the record keeps the assumed pair."""
+    record = database.lookup("S420")
+    assert (record.strengths.smys_mpa, record.strengths.smts_mpa) == (420.0, 520.0)
+    assert record.specification == "EN 10025-3/-4 (unresolved)"
+    assert "10025-2" not in record.specification
+    assert "10025-2" not in record.provenance.citation
+    assert record.edition is None and record.product_level is None
+    assert "assumed" in record.notes.lower()
 
 
 def test_digest_only_provenance_needs_no_git_history(monkeypatch):
@@ -367,8 +446,8 @@ def test_key_lookup_does_not_reenter_grade_reconciliation(database, monkeypatch)
     assert database[record.key] is record
 
 
-def test_pack_line_citations_resolve_at_assigned_revision(database):
-    """Issue #2778: every locator must name a nonempty range in pinned history.
+def _assert_pack_citations_resolve(revision):
+    """Every pack locator must name a nonempty range in the given Git tree.
 
     Expected bounds come from Git's source text, independently of the loader.
     This checks resolution; engineering meaning still requires document review.
@@ -377,10 +456,6 @@ def test_pack_line_citations_resolve_at_assigned_revision(database):
     pack = (root / "src/digitalmodel/materials/docs/agent-pack.md").read_text(
         encoding="utf-8"
     )
-    # Digest-only pin (issue #5999): the citations stay anchored at the
-    # PR #2741 merge until the merge revision is assigned and they are re-anchored.
-    revision = (database.lookup("X52").provenance.repository_revision
-                or "b4c10284fa7d28398e6fa02c262c219c0fec8fef")
     citations = re.findall(r"\[([^\]\s]+):L(\d+)-L(\d+)\]", pack)
     assert citations, "the pack must retain its source locators"
     sources = {}
@@ -392,6 +467,22 @@ def test_pack_line_citations_resolve_at_assigned_revision(database):
         # One-based, inclusive source locators, as specified in the pack header.
         assert 1 <= int(first) <= int(last) <= len(sources[path]), path
         assert any(line.strip() for line in sources[path][int(first) - 1:int(last)])
+
+
+def test_pack_line_citations_resolve_at_assigned_revision(database):
+    """Issue #2778: locators resolve at the assigned revision (pending if unpinned)."""
+    revision = database.lookup("X52").provenance.repository_revision
+    _require_assigned_revision(revision)
+    _assert_pack_citations_resolve(revision)
+
+
+def test_pack_line_citations_resolve_at_historical_anchor():
+    """Historical locator check only: the PR #2741 merge, not the current source.
+
+    The pack's locators were anchored there; this keeps them readable until
+    they are re-anchored at the assigned revision (issue #6120).
+    """
+    _assert_pack_citations_resolve(_HISTORICAL_LOCATOR_ANCHOR)
 
 
 def test_materials_ci_checkout_includes_pinned_history():
