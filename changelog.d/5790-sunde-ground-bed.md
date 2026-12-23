@@ -1,1 +1,0 @@
-- `design_ground_bed` resistance for two or more anodes now uses Sunde's multiple-rod formula (attribution to Peabody 2001, Ch. 9 unverified) with the actual spacing, replacing an unsourced 0.8 divisor: 4.803 ohm against 5.405 ohm for 5 A in 30 ohm-m (#5790).

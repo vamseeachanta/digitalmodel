@@ -1,0 +1,1 @@
+- Add wind and current loads and heel for barges (`marine_ops.barge_environmental_loads`), a textbook-form rudder force and yaw moment (`marine_ops.rudder_forces`) and gravity anchor sliding and bearing terms (`geotechnical.gravity_anchor_sliding`), with tests.

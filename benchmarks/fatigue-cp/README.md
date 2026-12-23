@@ -1,6 +1,6 @@
 # Fatigue and corrosion protection benchmark (fatigue-cp)
 
-**187 of 188 cases pass.** The 1 failure is a confirmed discrepancy with an open issue (label `benchmark-gap`). #5787 (DNV temperature factor) and #5790 (ground-bed resistance) were fixed in #5802:
+**187 of 188 cases pass.** The 1 failure is a confirmed discrepancy with an open issue (label `benchmark-gap`):
 
 | Case | Expected | Computed | Issue |
 |---|---|---|---|

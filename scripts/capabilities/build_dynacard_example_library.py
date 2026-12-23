@@ -53,6 +53,12 @@ SEEDS = [711, 42, 7, 2026, 101]
 SEVERITY_SWEEPS = {"severity": [0.3, 0.7], "drop_position": [0.45, 0.75]}
 
 
+def require(condition: object, message: str) -> None:
+    """Raise when a runtime check fails; unlike ``assert`` it survives ``python -O``."""
+    if not condition:
+        raise RuntimeError(message)
+
+
 def synthetic_cards() -> list[dict]:
     import inspect
 
@@ -145,7 +151,7 @@ def digitized_cards() -> list[dict]:
 def main() -> None:
     cards = synthetic_cards() + measured_cards() + digitized_cards()
     ids = [c["id"] for c in cards]
-    assert len(ids) == len(set(ids)), "duplicate example-card ids"
+    require(len(ids) == len(set(ids)), "duplicate example-card ids")
     by_source: dict[str, int] = {}
     for c in cards:
         by_source[c["source"]] = by_source.get(c["source"], 0) + 1

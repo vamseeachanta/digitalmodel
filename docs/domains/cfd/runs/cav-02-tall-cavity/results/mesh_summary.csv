@@ -1,0 +1,4 @@
+mesh,cells,iterations,drift_window,drift_T_K,drift_V_mps,drift_q_pct,drift_q_window,nu_hot,nu_cold,nu_mean,nu_diff_pct,heat_balance_pct,yplus_hot_avg,yplus_hot_max,yplus_cold_avg,yplus_cold_max,t_rms_pct_dT_all,v_rms_pct_peak_all,v_down_mid,v_up_mid
+coarse,78750,3000,2000-3000,0.492,0.004696,0.0508015,not recorded,4.71302,4.66237,4.68769,-19.8685,1.0745,2.3036,2.8337,2.39274,5.10843,4.38816,19.2549,-0.178304,0.180199
+medium,216090,3000,2000-3000,0.039,0.007395,-0.0151482,not recorded,4.66501,4.63341,4.64921,-20.5264,0.677389,1.6354,2.01495,1.70361,3.39927,3.98022,17.0909,-0.174628,0.176077
+fine,651000,2000,1000-2000,0.061,0.00174,-0.110259,not recorded,4.64725,4.6207,4.63397,-20.7868,0.571375,1.13688,1.38984,1.18537,2.06106,3.68329,15.8295,-0.172621,0.174254

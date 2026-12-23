@@ -9,6 +9,8 @@ References:
 """
 from __future__ import annotations
 
+import math
+
 import numpy as np
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -16,6 +18,10 @@ from enum import Enum
 
 from digitalmodel.common.limits import within_limit
 from .models import GoNoGoState, InstallationPhase, InstallationCriteria
+
+
+#: Fewest readings from which the buffer computes a significant heave.
+MIN_READINGS_FOR_STATISTICS = 10
 
 
 @dataclass
@@ -75,7 +81,7 @@ class MRUBuffer:
 
     def significant_heave(self) -> float:
         """Compute significant heave from buffer (4 * std)."""
-        if len(self.readings) < 10:
+        if len(self.readings) < MIN_READINGS_FOR_STATISTICS:
             return 0.0
         heaves = np.array([r.heave_m for r in self.readings])
         return 4.0 * np.std(heaves)
@@ -134,6 +140,13 @@ class InstallationStateMachine:
             Current go/no-go state.
         """
         now = datetime.now()
+        # Too few readings gave a significant heave of 0.0 and so GO with no
+        # data, and max() dropped a NaN roll or pitch after the first reading.
+        # Both now give NO_GO with the reason recorded as an exceedance.
+        refusal = self._data_refusal(buffer, now)
+        if refusal is not None:
+            self.exceedances.append(refusal)
+            return self._set_state(GoNoGoState.NO_GO, now)
         sig_heave = buffer.significant_heave()
         max_roll = buffer.max_roll()
         max_pitch = buffer.max_pitch()
@@ -168,11 +181,33 @@ class InstallationStateMachine:
         else:
             new_state = GoNoGoState.GO
 
+        return self._set_state(new_state, now)
+
+    def _set_state(self, new_state: GoNoGoState, now: datetime) -> GoNoGoState:
         if new_state != self.current_state:
             self.state_history.append((now, new_state, self.current_phase))
             self.current_state = new_state
-
         return new_state
+
+    def _data_refusal(self, buffer: MRUBuffer, now: datetime) -> CriteriaExceedance | None:
+        """The exceedance that blocks a decision on ``buffer``, or None when it is usable."""
+        count = len(buffer.readings)
+        if count < MIN_READINGS_FOR_STATISTICS:
+            return CriteriaExceedance(
+                timestamp=now, criterion="insufficient_mru_data",
+                measured_value=float(count),
+                allowable_value=float(MIN_READINGS_FOR_STATISTICS),
+                phase=self.current_phase,
+            )
+        for reading in buffer.readings:
+            values = (reading.heave_m, reading.roll_deg, reading.pitch_deg)
+            if any(isinstance(v, bool) or not math.isfinite(v) for v in values):
+                return CriteriaExceedance(
+                    timestamp=now, criterion="invalid_mru_reading",
+                    measured_value=float("nan"), allowable_value=float("nan"),
+                    phase=self.current_phase,
+                )
+        return None
 
     def advance_phase(self, next_phase: InstallationPhase) -> None:
         """Advance to the next installation phase."""

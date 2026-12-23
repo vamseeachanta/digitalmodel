@@ -128,20 +128,30 @@ def design_ground_bed(
 ) -> ImpressedCurrentGroundBed:
     """Size an impressed current ground bed using high-silicon cast iron anodes.
 
-    A single anode uses the Dwight equation (via api_rp_1632). Two or more
-    anodes in a line at spacing S use Sunde's multiple-rod formula
-    R = rho / (2 pi N L) * [ln(8L/d) - 1 + (2L/S) ln(0.656 N)] (#5790).
-    The attribution of this form and its constant 0.656 to Peabody, Control
-    of Pipeline Corrosion, 2nd ed. (2001), Ch. 9 is unverified pending an
-    edition check. Anode count keeps each anode's current at or below 2 A,
-    an assumed maximum; no manufacturer rating is supplied.
+    Anode count keeps each anode's output at or below 2 A, a sizing
+    assumption (its manufacturer basis is not verified here). The anodes stand vertically in a line at spacing
+    S = max(3 m, 3 L). One anode uses the Dwight single-rod equation (via
+    api_rp_1632). Two or more use Sunde's equation for N vertical rods in a
+    line, which accounts for mutual interference through the spacing::
+
+        R = rho / (2 pi N L) * [ln(8 L / d) - 1 + (2 L / S) ln(0.656 N)]
+
+    Source: Peabody, *Control of Pipeline Corrosion*, 2nd ed., NACE 2001,
+    Ch. 7 (Ground Bed Design), p. 134, Eq. (2), where it is written in feet,
+    ohm-cm and common logs. The SI natural-log form above, and the use of the
+    single-rod equation for one anode, follow SRNL-STI-2026-00371 Rev. 0,
+    p. 10, Eq. (1), for the anode resistance R2. At N = 1 the multi-rod form would fall below the single
+    rod, since ln(0.656) < 0.
+
+    Issue #5790: this replaces an unsourced 0.8 utilisation divisor on the
+    parallel Dwight resistance.
     """
     _v.positive("soil_resistivity_ohm_m", soil_resistivity_ohm_m)
     _v.non_negative("total_current_a", total_current_a)
     _v.positive("anode_length_m", anode_length_m)
-    max_current_per_anode = 2.0  # assumed maximum per anode; no manufacturer rating
+    _v.positive("anode_diameter_m", anode_diameter_m)
+    max_current_per_anode = 2.0
     n_anodes = max(1, math.ceil(total_current_a / max_current_per_anode))
-
     anode_spacing = max(3.0, anode_length_m * 3.0)
 
     if n_anodes == 1:
@@ -149,12 +159,15 @@ def design_ground_bed(
             soil_resistivity_ohm_m, anode_length_m, anode_diameter_m
         )
     else:
-        # Sunde, N vertical rods in a line (source attribution unverified).
-        L, n = anode_length_m, n_anodes
-        r_ground_bed = (soil_resistivity_ohm_m / (2.0 * math.pi * n * L)) * (
-            math.log(8.0 * L / anode_diameter_m)
-            - 1.0
-            + (2.0 * L / anode_spacing) * math.log(0.656 * n)
+        r_ground_bed = (
+            soil_resistivity_ohm_m
+            / (2.0 * math.pi * n_anodes * anode_length_m)
+            * (
+                math.log(8.0 * anode_length_m / anode_diameter_m)
+                - 1.0
+                + (2.0 * anode_length_m / anode_spacing)
+                * math.log(0.656 * n_anodes)
+            )
         )
 
     return ImpressedCurrentGroundBed(

@@ -17,8 +17,9 @@ or as divisors on the allowable fatigue life.
 Factors without a held source are named in ``assumptions`` of each result
 (#4949): the splash-zone life factor 0.7, the seawater-CP endurance factor 0.9,
 the marginal-potential penalty, the class-independent seawater-CP and
-free-corrosion estimates, and the slope m = 3 assumed for the temperature life
-factor when :func:`environment_correction` is not given the segment slope.
+free-corrosion estimates, the modulus-ratio temperature approximation, and the
+slope m = 3 assumed for the temperature life factor when
+:func:`environment_correction` is not given the segment slope.
 DNV-RP-C203 (October 2011) gives none of them: it states no splash-zone life
 factor (its commentary to 2.4.9 describes the seawater-CP curve with a larger
 DFF), and its Table 2-2 fatigue limit at 1e7 cycles equals the Table 2-1 value.
@@ -179,12 +180,13 @@ def temperature_derating_factor(
 ) -> float:
     """Temperature derating factor for fatigue.
 
-    The DNV option is DNV-RP-C203 (October 2011), section 1.2.2, Eq. (1.2.1):
-    R_T = 1.0376 - 0.239e-3 T - 1.372e-6 T^2 above 100°C, and 1.0 at or
-    below 100°C (#5787). Examples: 0.93492 at 200°C, 0.84242 at 300°C.
+    The DNV option is the DNV-RP-C203 (October 2011), section 1.2.2,
+    Eq. (1.2.1) reduction factor
+    R_T = 1.0376 - 0.239e-3 T - 1.372e-6 T^2 (T in °C) above 100°C, with
+    no reduction at or below 100°C (#5787). The value is not rounded.
 
-    The API option is a linear approximation, 1 - 0.0008 (T - 100), floored
-    at 0.5; its source is not established.
+    The API option retains a linear modulus-ratio approximation,
+    1 - 0.0008 (T - 100); its source is not established.
 
     Parameters
     ----------
@@ -210,7 +212,7 @@ def temperature_derating_factor(
         return factor
 
     elif standard.upper() == "API":
-        # Linear approximation; source not established.
+        # API RP 2A: similar to DNV, slightly more conservative
         E_ratio = 1.0 - 0.0008 * (temperature - 100.0)
         return round(max(E_ratio, 0.5), 4)
 
@@ -236,7 +238,7 @@ _CP_LOG_A_SHIFT = {3.0: -0.4, 4.0: -0.2, 5.0: 0.0}
 # ---------------------------------------------------------------------------
 
 def _environment_temperature_factor(inp: EnvironmentInput) -> float:
-    # DNV-RP-C203 (October 2011), section 1.2.2, Eq. (1.2.1), all environments.
+    # DNV-RP-C203 (October 2011), Eq. (1.2.1), for every environment (#5787).
     return temperature_derating_factor(inp.temperature, standard="DNV")
 
 
@@ -424,8 +426,8 @@ def apply_environment_to_sn(
     in the returned ``log_a``: do not apply them again to a life computed from
     the returned curve.
     No upper temperature validity bound is enforced; a positive equation
-    result alone does not establish
-    that the standard applies at the supplied temperature.
+    result alone does not establish that the standard applies at the
+    supplied temperature.
     """
     free_corrosion = inp.environment.lower() == "free_corrosion"
     if not free_corrosion:

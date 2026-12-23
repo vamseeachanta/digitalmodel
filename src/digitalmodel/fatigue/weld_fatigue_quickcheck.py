@@ -64,6 +64,7 @@ from typing import Sequence
 import pandas as pd
 
 from digitalmodel.common.limits import within_limit
+from digitalmodel.common.validate import non_negative, positive
 from . import c203_sn_tables as _c203
 from .sn_curves import get_sn_curve
 from .sn_library import get_library_curve
@@ -163,10 +164,17 @@ def weld_fatigue_quickcheck(
         Occupied bins below 10,000 allowable cycles after thickness
         correction fall outside the MCP high-cycle S-N screen.
     """
-    if block_years <= 0:
-        raise ValueError("block_years must be > 0")
-    if design_life_years <= 0:
-        raise ValueError("design_life_years must be > 0")
+    # NaN or inf here made the thickness test (t > t_ref) False and so dropped
+    # the thickness penalty, or drove the extrapolated damage to 0 or the
+    # allowable damage to inf; each gave a false PASS.
+    positive("block_years", block_years)
+    positive("design_life_years", design_life_years)
+    positive("allowable_damage", allowable_damage)
+    positive("t_ref_mm", t_ref_mm)
+    if thickness_mm is not None:
+        positive("thickness_mm", thickness_mm)
+    if thickness_exponent is not None:
+        non_negative("thickness_exponent", thickness_exponent)
 
     # Normalise the histogram to a DataFrame with float dtypes.
     if isinstance(histogram, pd.DataFrame):

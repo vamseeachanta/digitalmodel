@@ -103,10 +103,30 @@ def hs_to_tp(hs: float, config: Optional[Any] = None) -> float:
     return coeff * math.sqrt(hs)
 
 
+def _checked_utilisations(phase_utils: Dict[str, float]) -> Dict[str, float]:
+    """Refuse an empty set or a boolean, non-finite or negative phase utilisation.
+
+    ``max()`` keeps a NaN only when it comes first, so an unchecked NaN phase can
+    leave the overall status at GO; a negative utilisation (negative SWL, MBL or
+    load) reads as spare capacity. Neither is a valid result.
+    """
+    if not phase_utils:
+        raise ValueError("no phase utilisations given; the installation status is not established")
+    for phase, util in phase_utils.items():
+        if isinstance(util, bool) or not isinstance(util, (int, float)):
+            raise TypeError(f"phase {phase!r} utilisation must be a real number, got {util!r}")
+        if not math.isfinite(util) or util < 0:
+            raise ValueError(
+                f"phase {phase!r} utilisation must be finite and non-negative, got {util!r}; "
+                "check the capacities and loads of that phase"
+            )
+    return phase_utils
+
+
 def status_from_utils(phase_utils: Dict[str, float], config: Optional[Any] = None) -> str:
     nogo = _cfg(config, "nogo_utilisation", 1.0)
     marginal = _cfg(config, "go_marginal_threshold", 0.85)
-    max_util = max(phase_utils.values()) if phase_utils else 0.0
+    max_util = max(_checked_utilisations(phase_utils).values())
     if not within_limit(max_util, nogo):
         return "NO_GO"
     if within_limit(marginal, max_util):
@@ -337,7 +357,7 @@ def run_single_case(
         "lowering": p4["utilisation"],
         "tie_in": p5["utilisation"],
     }
-    max_util = max(phase_utils.values())
+    max_util = max(_checked_utilisations(phase_utils).values())
     return {
         "vessel": vessel["name"],
         "vessel_id": vessel["id"],

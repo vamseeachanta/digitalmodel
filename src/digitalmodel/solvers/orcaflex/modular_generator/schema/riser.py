@@ -46,6 +46,7 @@ class RiserLineType(BaseModel):
         axial_stiffness: Axial stiffness EA (kN).
         torsional_stiffness: Torsional stiffness GJ (kN.m2). Default 10.
         poisson_ratio: Poisson's ratio. Default 0.5.
+        compression_is_limited: Apply the OrcaFlex compression limit.
         allowable_tension: Maximum allowable tension (kN). Optional.
         min_bend_radius: Minimum bend radius (m). Optional.
         drag_coefficient: Drag coefficient or table name. Default 1.2.
@@ -71,6 +72,7 @@ class RiserLineType(BaseModel):
     poisson_ratio: float = Field(default=0.5, ge=0, le=0.5, description="Poisson's ratio")
 
     # Limits
+    compression_is_limited: bool = Field(default=False, description="Limit compression")
     allowable_tension: float | None = Field(default=None, gt=0, description="Max tension (kN)")
     min_bend_radius: float | None = Field(default=None, gt=0, description="Min bend radius (m)")
 
@@ -169,6 +171,8 @@ class EndConnection(BaseModel):
         A negative z is below the seabed, the sign of a global elevation such
         as the mooring convention (#3988). Use ``fixed`` for a global position.
         """
+        if self.type == ConnectionType.ANCHOR and not math.isfinite(self.position[2]):
+            raise ValueError("Riser anchor height must be finite")
         if self.type == ConnectionType.ANCHOR and self.position[2] < 0:
             raise ValueError(
                 f"riser anchor z={self.position[2]} is below the seabed: an anchor "

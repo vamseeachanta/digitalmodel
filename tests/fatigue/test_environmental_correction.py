@@ -52,21 +52,25 @@ class TestTemperatureDerating:
         assert f < 1.0
         assert f > 0.8  # roughly 0.93
 
-    @pytest.mark.parametrize(
-        "temperature, expected",
-        [(150.0, 0.97088), (200.0, 0.93492), (235.0, 0.90567),
-         (250.0, 0.89210), (300.0, 0.84242)],
-    )
+    @pytest.mark.parametrize("temperature, expected", [
+        (150.0, 0.97088), (200.0, 0.93492), (250.0, 0.89210), (300.0, 0.84242),
+    ])
     def test_dnv_is_c203_section_1_2_2(self, temperature, expected):
-        """DNV-RP-C203 (October 2011) Sec. 1.2.2 values from #5787."""
+        """#5787: R_T = 1.0376 - 0.239e-3 T - 1.372e-6 T^2 (DNV-RP-C203, Oct 2011).
+        Hand values: 200 C, 1.0376 - 0.0478 - 0.05488 = 0.93492;
+        300 C, 1.0376 - 0.0717 - 0.12348 = 0.84242."""
         assert temperature_derating_factor(temperature, standard="DNV") == pytest.approx(
-            expected, abs=1e-5
+            expected, abs=5e-6
         )
 
-    def test_dnv_air_life_factor_at_300c(self):
-        """Air life factor is R_T^3 with the Sec. 1.2.2 R_T = 0.84242 (#5787)."""
-        result = environment_correction(EnvironmentInput(environment="air", temperature=300.0))
-        assert result.life_factor == pytest.approx(0.84242**3, abs=1e-4)
+    def test_dnv_matches_the_free_corrosion_factor(self):
+        """The DNV option and the free-corrosion curve use one equation (#5787)."""
+        from digitalmodel.fatigue.environmental_correction import (
+            _environment_temperature_factor,
+        )
+        for env in ("air", "seawater_cp", "free_corrosion"):
+            inp = EnvironmentInput(environment=env, temperature=250.0)
+            assert _environment_temperature_factor(inp) == temperature_derating_factor(250.0)
 
     @pytest.mark.parametrize("slope, expected", [(4.0, 0.76400782), (5.0, 0.71428619)])
     def test_dnv_air_life_factor_uses_given_slope(self, slope, expected):

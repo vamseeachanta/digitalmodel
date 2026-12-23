@@ -25,6 +25,8 @@ from typing import Dict, Optional
 import math
 import logging
 
+import numpy as np
+
 from digitalmodel import codes as _codes
 from digitalmodel.subsea.pipeline.pipeline_pressure import dnv_containment_resistance_factor
 from digitalmodel.common.limits import within_limit
@@ -232,8 +234,17 @@ class DesignLoads:
 
     def validate(self) -> None:
         for name in ("internal_pressure", "external_pressure", "bending_moment", "effective_tension"):
-            if not math.isfinite(getattr(self, name)):
+            value = getattr(self, name)
+            # A bool is an int in Python: True would be read as 1 Pa, 1 N or 1 N·m.
+            if isinstance(value, (bool, np.bool_)):
+                raise TypeError(f"{name} must be a number, got {value!r}")
+            if not math.isfinite(value):
                 raise ValueError(f"{name} must be finite")
+        # Pressures are absolute. A negative internal pressure stood for a net
+        # external pressure that no collapse check saw, and the result was safe.
+        for name in ("internal_pressure", "external_pressure"):
+            if getattr(self, name) < 0.0:
+                raise ValueError(f"{name} must not be negative, got {getattr(self, name)!r}")
 
     @property
     def net_internal_pressure(self) -> float:
