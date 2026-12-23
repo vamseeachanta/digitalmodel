@@ -718,3 +718,130 @@ def test_a_late_write_failure_leaves_the_stored_report_whole(tmp_path, monkeypat
         dc.finish(tmp_path, CFG, d)
     assert {n: (doc / n).read_bytes() for n in BENCH_FILES} == saved
     assert sorted(p.name for p in doc.parent.iterdir()) == ["doc"]     # no staging directory left behind
+
+
+# ---- #6044 after-merge read: per-metric cooler windows, all-or-nothing report replacement ----
+def _cooler_file(tmp_path, records):
+    rows = ["192.168.0.2 SERVER VALUES"]
+    rows += ["{%r: [%s]}" % (stamp, ", ".join("{%r: %s}" % kv for kv in vals.items())) for stamp, vals in records]
+    path = tmp_path / "cooler.txt"
+    path.write_text("\n".join(rows) + "\n", encoding="utf-8")
+    return path
+
+
+def test_cooler_window_counts_only_the_readings_each_mean_holds(tmp_path):
+    # 12:40:00 holds only the flow; :10 and :20 only the supply: (20.9 + 21.1) / 2 = 21.0 degC over 2 samples, 10 s
+    path = _cooler_file(tmp_path, [("2022-06-03 12:40:00", {"airIRG2GroupStatusAirFlowMetric[L/s]": 8}),
+                                   ("2022-06-03 12:40:10", {"SupplyAirTemp[C]": 20.9}),
+                                   ("2022-06-03 12:40:20", {"SupplyAirTemp[C]": 21.1})])
+    out = dc.cooler_log(path)
+    assert out["supply_c"] == pytest.approx(21.0)
+    assert out["flow_metric"] == 8.0
+    assert out["windows"]["supply_c"] == {"start": "2022-06-03 12:40:10", "end": "2022-06-03 12:40:20", "samples": 2}
+    assert out["windows"]["flow_metric"] == {"start": "2022-06-03 12:40:00", "end": "2022-06-03 12:40:00", "samples": 1}
+    assert "samples" not in out and "start" not in out    # no shared window: the metrics cover different stamps
+    assert dc.measured_window(out["windows"]["supply_c"]).startswith("10 s mean (2 samples")
+
+
+def test_cooler_window_skips_a_non_finite_reading(tmp_path):
+    # 1e999 parses as inf: (20.9 + 21.1) / 2 = 21.0 over :00 and :20; the flow, 8 at all three, keeps 3 stamps
+    path = _cooler_file(tmp_path, [
+        ("2022-06-03 12:40:00", {"SupplyAirTemp[C]": 20.9, "airIRG2GroupStatusAirFlowMetric[L/s]": 8}),
+        ("2022-06-03 12:40:10", {"SupplyAirTemp[C]": "1e999", "airIRG2GroupStatusAirFlowMetric[L/s]": 8}),
+        ("2022-06-03 12:40:20", {"SupplyAirTemp[C]": 21.1, "airIRG2GroupStatusAirFlowMetric[L/s]": 8})])
+    out = dc.cooler_log(path)
+    assert out["supply_c"] == pytest.approx(21.0)
+    assert out["windows"]["supply_c"]["samples"] == 2
+    assert out["windows"]["flow_metric"]["samples"] == 3
+    assert "samples" not in out
+
+
+def test_cooler_means_take_numpy_numbers_and_refuse_nan_and_flags():
+    recs = [("2022-06-03 12:40:00", {"SupplyAirTemp[C]": np.float64("nan"), "GroupStatusAirFlowMetric": np.int64(8),
+                                     "ReturnAirTemp[C]": True}),
+            ("2022-06-03 12:40:10", {"SupplyAirTemp[C]": np.float32(21.0), "GroupStatusAirFlowMetric": np.int32(8),
+                                     "ReturnAirTemp[C]": np.bool_(True)})]
+    out = dc.cooler_means(recs)
+    assert out["flow_metric"] == 8.0 and type(out["flow_metric"]) is float      # (8 + 8) / 2
+    assert out["supply_c"] == pytest.approx(21.0)
+    assert out["windows"]["supply_c"]["samples"] == 1 and out["windows"]["flow_metric"]["samples"] == 2
+    assert "return_c" not in out and "return_c" not in out["windows"]          # flags are not readings
+    assert "cool_output" not in out and "cool_output" not in out["windows"]    # a fully missing column
+    json.dumps(out)                                                            # every value is a plain type
+
+
+def test_cooler_shared_window_needs_the_same_stamps_for_every_mean(tmp_path):
+    # complete fixture: flow (8 + 8) / 2 = 8 L/s and supply 21.0 degC over the same two stamps, 10 x 0 and 10 x 1 s
+    path = _cooler_file(tmp_path, [
+        ("2022-06-03 12:40:00", {"airIRG2GroupStatusAirFlowMetric[L/s]": 8.0, "SupplyAirTemp[C]": 20.9}),
+        ("2022-06-03 12:40:10", {"airIRG2GroupStatusAirFlowMetric[L/s]": 8.0, "SupplyAirTemp[C]": 21.1})])
+    out = dc.cooler_log(path)
+    assert out["flow_metric"] == 8.0
+    assert (out["start"], out["end"], out["samples"]) == ("2022-06-03 12:40:00", "2022-06-03 12:40:10", 2)
+    assert "return_c" not in out["windows"]
+
+
+def test_an_empty_cooler_log_reports_no_window(tmp_path):
+    out = dc.cooler_log(_cooler_file(tmp_path, []))
+    assert out == {"windows": {}}
+
+
+def _failing_replace(monkeypatch, dst, *, when):
+    """os.replace that raises PermissionError for ``dst`` on the calls ``when`` picks; the others run."""
+    real, calls = dc.os.replace, []
+
+    def replace(src, d):
+        if Path(d) == dst:
+            calls.append(src)
+            if when(len(calls), Path(src)):
+                raise PermissionError(f"denied: {d}")
+        return real(src, d)
+    monkeypatch.setattr(dc.os, "replace", replace)
+
+
+def _changed_results(tmp_path, monkeypatch):
+    d = json.loads(RESULTS_PATH.read_text(encoding="utf-8"))
+    d["cooler_log"]["supply_c"] += 1.0                         # 20.97 -> 21.97 degC: results.json differs
+    d["measured"]["end"] = "2022-06-03 12:40:10"               # results.md differs
+    monkeypatch.setattr(dc.np, "genfromtxt", lambda *_a, **_k: _line_csv(d))
+    monkeypatch.setattr(dc, "plot", lambda _c, _o, dest: (dest / "profiles.png").write_bytes(b"new plot"))
+    return d
+
+
+@pytest.mark.skipif(not RESULTS_PATH.is_file(), reason="no stored results")
+@pytest.mark.parametrize("target", BENCH_FILES)
+def test_a_failed_move_leaves_every_previous_file(tmp_path, monkeypatch, target):
+    d = _changed_results(tmp_path, monkeypatch)
+    doc, saved = _bench_doc(tmp_path, monkeypatch)
+    _failing_replace(monkeypatch, doc / target, when=lambda n, _src: n == 1)   # the forward move only
+    with pytest.raises(PermissionError, match=target):
+        dc.finish(tmp_path, CFG, d)
+    assert {n: (doc / n).read_bytes() for n in BENCH_FILES} == saved
+    assert sorted(p.name for p in doc.parent.iterdir()) == ["doc"]
+
+
+@pytest.mark.skipif(not RESULTS_PATH.is_file(), reason="no stored results")
+def test_a_failed_move_removes_a_file_that_was_not_there_before(tmp_path, monkeypatch):
+    d = _changed_results(tmp_path, monkeypatch)
+    doc, saved = _bench_doc(tmp_path, monkeypatch)
+    (doc / "results.md").unlink()
+    _failing_replace(monkeypatch, doc / "profiles.png", when=lambda n, _src: n == 1)
+    with pytest.raises(PermissionError):
+        dc.finish(tmp_path, CFG, d)
+    assert sorted(p.name for p in doc.iterdir()) == ["profiles.png", "results.json"]
+    assert {n: (doc / n).read_bytes() for n in ("results.json", "profiles.png")} == \
+        {n: saved[n] for n in ("results.json", "profiles.png")}
+
+
+@pytest.mark.skipif(not RESULTS_PATH.is_file(), reason="no stored results")
+def test_a_failed_rollback_keeps_the_previous_bytes_and_says_where(tmp_path, monkeypatch):
+    d = _changed_results(tmp_path, monkeypatch)
+    doc, saved = _bench_doc(tmp_path, monkeypatch)
+    _failing_replace(monkeypatch, doc / "profiles.png", when=lambda n, _src: n == 1)
+    _failing_replace(monkeypatch, doc / "results.json", when=lambda n, _src: n == 2)  # the restore of move one
+    with pytest.raises(RuntimeError, match="previous report kept in") as err:
+        dc.finish(tmp_path, CFG, d)
+    kept = Path(str(err.value).split("previous report kept in ")[1].split(";")[0])
+    assert (kept / "results.json").read_bytes() == saved["results.json"]
+    assert (doc / "results.md").read_bytes() == saved["results.md"]          # restored
+    assert (doc / "profiles.png").read_bytes() == saved["profiles.png"]      # never replaced

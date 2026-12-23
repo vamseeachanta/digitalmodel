@@ -26,6 +26,7 @@ import ast
 import hashlib
 import json
 import math
+import numbers
 import os
 import re
 import shutil
@@ -129,22 +130,47 @@ def sensor_log(path: Path) -> dict:
             "unit": units, "mean_c": data.mean(0).tolist(), "std_c": data.std(0, ddof=1).tolist()}
 
 
+COOLER_TAGS = {"supply_c": "SupplyAirTemp", "return_c": "ReturnAirTemp", "flow_metric": "GroupStatusAirFlowMetric",
+               "cool_output": "CoolOutput"}
+
+
+def _finite(v) -> bool:
+    """A finite real reading (Python or NumPy number); a flag, text, NaN or infinity is no reading."""
+    return isinstance(v, numbers.Real) and not isinstance(v, (bool, np.bool_)) and math.isfinite(v)
+
+
+def cooler_means(records) -> dict:
+    """Mean of each cooler metric over ``(stamp, {key: value})`` records, with the window each mean covers.
+
+    ``windows[metric]`` holds the first and last stamp and the number of stamps with a finite reading of that
+    metric; a stamp missing the metric does not count toward it. The top-level start, end and samples are
+    given only when every reported metric covers the same stamps, so one window never stands for means taken
+    over different readings.
+    """
+    vals: dict[str, list[float]] = {k: [] for k in COOLER_TAGS}
+    seen: dict[str, list[str]] = {k: [] for k in COOLER_TAGS}
+    for stamp, flat in records:
+        for out, tag in COOLER_TAGS.items():
+            got = [float(v) for k, v in flat.items() if tag in k and _finite(v)]
+            if got:
+                vals[out] += got
+                seen[out].append(stamp)
+    res: dict = {k: float(np.mean(v)) for k, v in vals.items() if v}
+    res["windows"] = {k: {"start": s[0], "end": s[-1], "samples": len(s)} for k, s in seen.items() if s}
+    stamp_sets = {tuple(s) for s in seen.values() if s}
+    if len(stamp_sets) == 1:       # one shared window: every mean holds the same stamps
+        s = stamp_sets.pop()
+        res.update(start=s[0], end=s[-1], samples=len(s))
+    return res
+
+
 def cooler_log(path: Path) -> dict:
-    keys = {"supply_c": "SupplyAirTemp", "return_c": "ReturnAirTemp", "flow_metric": "GroupStatusAirFlowMetric",
-            "cool_output": "CoolOutput"}
-    acc: dict[str, list[float]] = {k: [] for k in keys}
-    stamps = []
+    records = []
     for line in path.read_text(encoding="utf-8").splitlines():
         if line.startswith("{"):
             (stamp, values), = ast.literal_eval(line).items()
-            stamps.append(stamp)
-            flat = {k: v for item in values for k, v in item.items()}
-            for out, tag in keys.items():
-                acc[out] += [v for k, v in flat.items() if tag in k]
-    out: dict = {k: float(np.mean(v)) for k, v in acc.items() if v}
-    if stamps:                     # the window these means cover, so it is reported, never assumed
-        out.update(start=stamps[0], end=stamps[-1], samples=len(stamps))
-    return out
+            records.append((stamp, {k: v for item in values for k, v in item.items()}))
+    return cooler_means(records)
 
 
 def measured_window(meas: dict) -> str:
@@ -890,19 +916,56 @@ def finish(root: Path, cfg: dict, out: dict) -> dict:
     return out
 
 
+REPORT_FILES = ("results.json", "results.md", "profiles.png")
+
+
 def publish(cfg: dict, out: dict) -> None:
-    """Write the three report files to a staging directory beside DOC and move them in only when all are
-    written: a failure on any of them leaves the stored report as it was, never a mix of old and new."""
+    """Write the three report files to a staging directory beside DOC, then move them in as one set.
+
+    Each previous file is copied aside first. If any move fails, the files already moved are put back (a file
+    that did not exist before is removed), so the report is either all new or all as it was. If the restore
+    itself fails, the staging directory with the previous bytes is kept and its path is named in the error.
+    """
     DOC.mkdir(parents=True, exist_ok=True)
     stage = Path(tempfile.mkdtemp(prefix=".dc07-stage-", dir=DOC.parent))
+    new, old = stage / "new", stage / "old"
+    keep = False
     try:
-        ht.write_json(stage / "results.json", out)
-        write_tables(cfg, out, stage)
-        plot(cfg, out, stage)
-        for name in ("results.json", "results.md", "profiles.png"):
-            os.replace(stage / name, DOC / name)
+        new.mkdir()
+        old.mkdir()
+        ht.write_json(new / "results.json", out)
+        write_tables(cfg, out, new)
+        plot(cfg, out, new)
+        missing = [n for n in REPORT_FILES if not (new / n).is_file()]
+        if missing:
+            raise RuntimeError(f"report files not written: {missing}; stored report unchanged")
+        existed = {n: (DOC / n).is_file() for n in REPORT_FILES}
+        for name in REPORT_FILES:
+            if existed[name]:
+                shutil.copy2(DOC / name, old / name)
+        moved = []
+        try:
+            for name in REPORT_FILES:
+                os.replace(new / name, DOC / name)
+                moved.append(name)
+        except BaseException as err:
+            failed = []
+            for name in reversed(moved):
+                try:
+                    if existed[name]:
+                        os.replace(old / name, DOC / name)
+                    else:
+                        (DOC / name).unlink()
+                except OSError as undo:
+                    failed.append(f"{name}: {undo}")
+            if failed:
+                keep = True
+                raise RuntimeError(f"report move failed ({err}) and the restore failed for {'; '.join(failed)}; "
+                                   f"previous report kept in {old}; restore it by hand") from err
+            raise
     finally:
-        shutil.rmtree(stage, ignore_errors=True)
+        if not keep:
+            shutil.rmtree(stage, ignore_errors=True)
 
 
 def _no_verdict(check: dict) -> dict:
