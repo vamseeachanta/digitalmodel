@@ -1,19 +1,21 @@
 # Galvanic anode design (DNV-RP-B401) lookup tables
 
-**Answer.** 297,536 cells in three tables (stand-off, flush-mounted, bracelet
-anode). Every cell was checked against 57 invariants (16,425,712 comparisons)
+**Answer.** 297,600 cells in three tables (stand-off, flush-mounted, bracelet
+anode). Every cell was checked against 57 invariants (16,428,000 comparisons)
 and none was broken, so no issue was opened. Six hand calculations and 12
 outputs of the Deckhand tool `cathodic_protection_anode_design` agree with the
-table.
+table, except one tool count that is one anode too many at a whole-number
+ratio (see "Other checks").
 
 | Table | Anode (fixed) | Cells | Area x life x depth x temperature nodes | Breaks |
 |---|---|---:|---|---:|
 | `stand_off` | 200 kg, L 2.0 m, r 0.10759 m (cylinder of the net mass), u 0.90 | 99,968 | 22 x 71 x 8 x 8 | 0 |
-| `flush_mount` | 25 kg, L 1.0 m, width 0.2 m, thickness 0.05 m, u 0.85 | 98,304 | 32 x 48 x 8 x 8 | 0 |
+| `flush_mount` | 25 kg, L 1.0 m, width 0.2 m, thickness 0.05 m, u 0.85 | 98,368 | 29 x 53 x 8 x 8 | 0 |
 | `bracelet` | 45 kg, L 0.5 m, outer r 0.20 m, inner r 0.17 m, u 0.80 | 99,264 | 33 x 47 x 8 x 8 | 0 |
 
-Built by `python scripts/lookup/build_b401_table.py` (148 s here); the numbers
-above are in `summary.json`.
+Built by `python scripts/lookup/build_b401_table.py` (263 s for the refined
+tables, 7 min 42 s for the whole script with the checks); the numbers above
+are in `summary.json`.
 
 ## What each cell is
 
@@ -84,13 +86,23 @@ declared direction: the tables are not monotone in depth.
   masses and counts as 2010 (77,760 reruns, no difference).
 - **Deckhand.** `tests/lookup/data/b401_deckhand_cells.json` holds 12 calls of
   the tool (7 stand-off, 5 flush-mounted; all five coating columns), each given
-  the cell's densities, breakdown factors and utilisation. All counts, governing
-  cases, demands and resistances equal the table; the masses differ by at most
-  0.003 kg because the tool rounds to 2 decimals and the module to 3. The tool
-  has no bracelet option, so the bracelet table was not compared.
+  the cell's densities, breakdown factors and utilisation. Governing cases,
+  demands, resistances and 47 of the 48 counts equal the table; the masses
+  differ by at most 0.003 kg because the tool rounds to 2 decimals and the
+  module to 3. The one count that differs is the tool's, and it is one too
+  many: flush-mounted, category III, (10,000 m2, 30 years, 100 m, 20 °C) has
+  `I_ci = 10000 x 0.14 x 0.02 = 28 A` at `I_a = 0.25 / 0.25 = 1 A`, so 28
+  anodes; the tool reports 29 initial (the governing count, 606 by mass, is
+  unchanged). The tool has no bracelet option, so the bracelet table was not
+  compared.
+- **Whole-number counts.** The counts use `common.limits.ceil_count`: a ratio
+  within 1e-12 relative of a whole number is that number. `math.ceil` gave 512
+  for `102,200 kg / 200 kg = 511`, because binary arithmetic gives
+  511.00000000000006. A ratio more than 1e-12 above still rounds up.
 - **Unusual inputs.** NaN, infinite, zero area, zero life and negative depth
   are refused with `ValueError`; NumPy integer and float32 inputs give the
-  float result.
+  float result. `lookup_anodes` refuses NaN and infinite coordinates
+  (`ValueError`), a missing axis and an unknown column (`KeyError`).
 
 ## Hand checks
 
@@ -130,14 +142,14 @@ so long flush, u = 0.85. `I_cm = 3.85 A`, `M = 3.85 x 40 x 8760 / (2000 x 0.85) 
 793.553 kg`, `N_mass = ceil(31.74) = 32`. Fresh `R = rho / (L + w) = 0.3 / 1.2 =
 0.25 ohm`, `I_a = 1.0 A`; `I_ci = 1.1 A`, `N_initial = 2`. Depleted semi-cylinder:
 `V = 25 x 0.15 / 2750 = 0.00136364 m3`, `r_f = sqrt(2V / (pi x 0.9)) = 0.0310576 m`,
-width `0.0621153 m`, `R_f = 0.3 / (0.9 + 0.0621153) = 0.311813 ohm`,
+width `0.0621152 m`, `R_f = 0.3 / (0.9 + 0.0621153) = 0.311813 ohm`,
 `I_af = 0.801763 A`; `I_cf = 11.05 A`, `N_final = ceil(13.78) = 14`.
 **N = 32, mass governs.**
 
 **H5** bracelet, bare, 1,000 m2, 10 years, 30 m ("0-30"), 12 °C (sub-tropical):
 densities 0.17 / 0.08 / 0.11, u = 0.80. `M = 80 x 10 x 8760 / 1600 = 4,380 kg`,
 `N_mass = ceil(97.33) = 98`. Fresh area `2 pi x 0.20 x 0.5 = 0.628319 m2`,
-`R = 0.315 x 0.3 / sqrt(0.628319) = 0.119218 ohm`, `I_a = 2.09699 A`,
+`R = 0.315 x 0.3 / sqrt(0.628319) = 0.119218 ohm`, `I_a = 2.09700 A`,
 `N_initial = ceil(81.07) = 82`. Final area (inner face) `2 pi x 0.17 x 0.5 =
 0.534071 m2`, `R_f = 0.129310 ohm`, `I_af = 1.93334 A`, `N_final = ceil(56.90) = 57`.
 **N = 98, mass governs.**
@@ -160,10 +172,17 @@ and `.meta.json` (71 to 73 MB of CSV per table, so they are not committed).
 from digitalmodel.lookup import b401, read_csv
 
 t = read_csv("reports/lookup/b401/stand_off.csv")     # or b401.build_table("stand_off")
-r = b401.lookup_anodes(t, ["mass_III", "n_III"], area_m2=2500, design_life_years=27,
-                       depth_m=80, temperature_c=9)
+r = b401.lookup_anodes(t, ["mass_III", "n_III", "governing_III"], area_m2=2500,
+                       design_life_years=27, depth_m=80, temperature_c=9)
 r.values, r.trusted, r.flag_boundary
+b401.b401_cell(2500, 27, 80, 9)["n_III"]                # the count: call the cell
 ```
+
+This point is untrusted in the refined stand-off table: `flag_boundary` is
+`["gov_initial_bare"]`, because the bare column's governing case changes over
+the cell (`trusted` covers every flag of the row). The interpolated `mass_III`
+is 3,365.300 kg against 3,363.840 kg direct, and the interpolated `n_III` is
+30.2565 against a direct count of 30: rounding it up would give 31.
 
 Columns per coating `c` in bare, I, II, III, IV: `f_ci_c`, `f_cm_c`, `f_cf_c`,
 `I_ci_c`, `I_cm_c`, `I_cf_c` (A), `mass_c` (kg), `u_c`, `n_c`, `n_mass_c`,
@@ -171,14 +190,23 @@ Columns per coating `c` in bare, I, II, III, IV: `f_ci_c`, `f_cm_c`, `f_cf_c`,
 `i_ci_A_m2`, `i_cm_A_m2`, `i_cf_A_m2` and the one-anode `R_initial_ohm`,
 `R_final_ohm`, `I_anode_initial_A`, `I_anode_final_A`.
 
-- **Mass** interpolates well: over 1,000 random points per table the largest
-  relative error of a trusted lookup was 1.1 % (median 0.07 to 0.43 %), because
-  the mass is quadratic in life through `f_cm`.
-- **Counts** are integers. An interpolated count is not a count: round it up,
-  or call `b401_cell` at the point.
-- **Bands.** Depth and temperature are stepwise. A point between a band edge
-  and its probe lies across a step; `r.flag_boundary` lists the flags that
-  differ over the cell, and `trusted` is False there and outside the grid.
+- **Mass** interpolates closely: in a sample of 1,000 random points per table
+  (seed 401), 811, 931 and 953 were trusted (stand-off, flush-mounted,
+  bracelet); the largest relative error of a trusted lookup in this sample was
+  about 1.12 % (median 0.07 to 0.43 %), because the mass is quadratic in life
+  through `f_cm`. This is a sample statistic, not a bound.
+- **Counts** are integers. An interpolated count is not a design count, even
+  when trusted and rounded up; for the count call `b401_cell` at the point.
+- **Bands.** Depth and temperature are stepwise, and a band edge changes the
+  densities without changing any cap or governing flag. `lookup_anodes`
+  therefore compares the `climate` and `depth_band` of every corner with a
+  nonzero weight (and of the point itself); when they differ it adds
+  `climate` or `depth_band` to `r.flag_boundary` and `trusted` is False. A point
+  on a grid node takes only that node. `trusted` is also False outside the grid
+  and where a cap or governing flag differs over the cell.
+- **Labels.** `climate`, `depth_band` and `governing_c` are returned as the
+  label shared by the contributing corners (`None` where they differ), never
+  interpolated. An unknown column raises `KeyError`.
 - **Flags** `cf_capped_c`, `cm_capped_c` (breakdown factor at 1),
   `gov_initial_c`, `gov_final_c` (which case governs) mark regime changes.
 
@@ -199,5 +227,5 @@ Assumed (not confirmed from two public sources):
 
 The 2010 Sec. 6.4.5 allows a lower `f_cm` when the design life exceeds the
 coating life. The module does not offer it; its `min(a + b t/2, 1)` is never
-lower than that average, so its masses are on the safe side. This is not an
+lower than that average, so its masses are never below the Sec. 6.4.5 masses. This is not an
 invariant break.

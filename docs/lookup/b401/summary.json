@@ -9,12 +9,12 @@
   "III",
   "IV"
  ],
- "cells_refined_total": 297536,
+ "cells_refined_total": 297600,
  "cells_base_total": 25920,
  "violations_total": 0,
  "build_seconds": {
-  "base": 10.583924799982924,
-  "refined": 147.49693660001503
+  "base": 19.904540634714067,
+  "refined": 263.14209708198905
  },
  "tables": {
   "stand_off": {
@@ -69,8 +69,8 @@
     "violating_cells": 0,
     "file_bytes": {
      "csv": 71201062,
-     "meta": 4097,
-     "parquet": 3471008
+     "meta": 3845,
+     "parquet": 3470750
     }
    },
    "flag_counts": {
@@ -128,12 +128,12 @@
     ],
     "cells": 8640,
     "differences": 0,
-    "seconds": 11.004185700032394
+    "seconds": 18.48279303777963
    },
    "timing": {
     "points": 1000,
-    "lookup_us": 134.5187000115402,
-    "direct_call_us": 361.36270000133663,
+    "lookup_us": 275.2986289560795,
+    "direct_call_us": 643.1981511414051,
     "trusted_points": 811,
     "rel_error_mass_median": 0.0006721313704641812,
     "rel_error_mass_p99": 0.009734392981540453,
@@ -164,8 +164,8 @@
    },
    "refined": {
     "axes": {
-     "area_m2": 32,
-     "design_life_years": 48,
+     "area_m2": 29,
+     "design_life_years": 53,
      "depth_m": 8,
      "temperature_c": 8
     },
@@ -187,64 +187,64 @@
       30.0
      ]
     },
-    "cells": 98304,
+    "cells": 98368,
     "refine_passes": 3,
     "refine_capped": true,
     "invariants_checked": 57,
-    "comparisons": 5429248,
+    "comparisons": 5431536,
     "violations": 0,
     "violating_cells": 0,
     "file_bytes": {
-     "csv": 72725026,
-     "meta": 4083,
-     "parquet": 3742093
+     "csv": 72476554,
+     "meta": 3858,
+     "parquet": 3702682
     }
    },
    "flag_counts": {
-    "gov_initial_bare": 36096,
+    "gov_initial_bare": 39756,
     "gov_final_bare": 0,
-    "cf_capped_I": 46080,
-    "cm_capped_I": 31232,
+    "cf_capped_I": 42224,
+    "cm_capped_I": 28304,
     "gov_initial_I": 312,
-    "gov_final_I": 44852,
-    "cf_capped_II": 16896,
-    "cm_capped_II": 2048,
+    "gov_final_I": 48852,
+    "cf_capped_II": 15312,
+    "cm_capped_II": 1856,
     "gov_initial_II": 820,
-    "gov_final_II": 38668,
-    "cf_capped_III": 1024,
+    "gov_final_II": 41420,
+    "cf_capped_III": 928,
     "cm_capped_III": 0,
     "gov_initial_III": 516,
-    "gov_final_III": 35784,
+    "gov_final_III": 37644,
     "cf_capped_IV": 0,
     "cm_capped_IV": 0,
-    "gov_initial_IV": 1308,
-    "gov_final_IV": 31680
+    "gov_initial_IV": 1276,
+    "gov_final_IV": 33420
    },
    "governing_counts": {
     "bare": {
-     "mass": 62208,
-     "initial": 36096,
+     "mass": 58612,
+     "initial": 39756,
      "final": 0
     },
     "I": {
-     "mass": 53140,
+     "mass": 49204,
      "initial": 312,
-     "final": 44852
+     "final": 48852
     },
     "II": {
-     "mass": 58816,
+     "mass": 56128,
      "initial": 820,
-     "final": 38668
+     "final": 41420
     },
     "III": {
-     "mass": 62004,
+     "mass": 60208,
      "initial": 516,
-     "final": 35784
+     "final": 37644
     },
     "IV": {
-     "mass": 65316,
-     "initial": 1308,
-     "final": 31680
+     "mass": 63672,
+     "initial": 1276,
+     "final": 33420
     }
    },
    "edition_check": {
@@ -255,17 +255,17 @@
     ],
     "cells": 8640,
     "differences": 0,
-    "seconds": 11.172003799991217
+    "seconds": 17.258820557035506
    },
    "timing": {
     "points": 1000,
-    "lookup_us": 191.06669997563586,
-    "direct_call_us": 359.78329996578395,
-    "trusted_points": 931,
-    "rel_error_mass_median": 0.003881418811622151,
+    "lookup_us": 397.1303077414632,
+    "direct_call_us": 593.2113211601973,
+    "trusted_points": 933,
+    "rel_error_mass_median": 0.0037967409914572876,
     "rel_error_mass_p99": 0.011123598840779462,
     "rel_error_mass_max": 0.011235610420079879,
-    "flag_boundary_points": 69,
+    "flag_boundary_points": 67,
     "rel_error_mass_max_at_flag_boundary": 0.006985129486194049
    }
   },
@@ -322,8 +322,8 @@
     "violating_cells": 0,
     "file_bytes": {
      "csv": 72651770,
-     "meta": 4064,
-     "parquet": 3651384
+     "meta": 3826,
+     "parquet": 3648222
     }
    },
    "flag_counts": {
@@ -381,12 +381,12 @@
     ],
     "cells": 8640,
     "differences": 0,
-    "seconds": 11.299209399963729
+    "seconds": 16.65985754970461
    },
    "timing": {
     "points": 1000,
-    "lookup_us": 163.4116999921389,
-    "direct_call_us": 357.06159996334463,
+    "lookup_us": 249.49564412236214,
+    "direct_call_us": 578.5483447834849,
     "trusted_points": 953,
     "rel_error_mass_median": 0.004335533948468782,
     "rel_error_mass_p99": 0.011123501857382641,
@@ -414,6 +414,7 @@
     "table_mass_kg": 9733.333,
     "mass_abs_diff_kg": 0.0030000000006111804,
     "counts_and_governing_match": true,
+    "tool_initial_count_one_over_whole_ratio": false,
     "currents_match": true,
     "resistances_match": true
    },
@@ -432,6 +433,7 @@
     "table_mass_kg": 7056.667,
     "mass_abs_diff_kg": 0.0029999999997016857,
     "counts_and_governing_match": true,
+    "tool_initial_count_one_over_whole_ratio": false,
     "currents_match": true,
     "resistances_match": true
    },
@@ -450,6 +452,7 @@
     "table_mass_kg": 9538.667,
     "mass_abs_diff_kg": 0.0030000000006111804,
     "counts_and_governing_match": true,
+    "tool_initial_count_one_over_whole_ratio": false,
     "currents_match": true,
     "resistances_match": true
    },
@@ -468,6 +471,7 @@
     "table_mass_kg": 282266.667,
     "mass_abs_diff_kg": 0.002999999967869371,
     "counts_and_governing_match": true,
+    "tool_initial_count_one_over_whole_ratio": false,
     "currents_match": true,
     "resistances_match": true
    },
@@ -486,6 +490,7 @@
     "table_mass_kg": 0.308,
     "mass_abs_diff_kg": 0.0020000000000000018,
     "counts_and_governing_match": true,
+    "tool_initial_count_one_over_whole_ratio": false,
     "currents_match": true,
     "resistances_match": true
    },
@@ -504,6 +509,7 @@
     "table_mass_kg": 3893.333,
     "mass_abs_diff_kg": 0.003000000000156433,
     "counts_and_governing_match": true,
+    "tool_initial_count_one_over_whole_ratio": false,
     "currents_match": true,
     "resistances_match": true
    },
@@ -522,6 +528,7 @@
     "table_mass_kg": 1051200.0,
     "mass_abs_diff_kg": 0.0,
     "counts_and_governing_match": true,
+    "tool_initial_count_one_over_whole_ratio": false,
     "currents_match": true,
     "resistances_match": true
    },
@@ -540,6 +547,7 @@
     "table_mass_kg": 793.553,
     "mass_abs_diff_kg": 0.0030000000000427463,
     "counts_and_governing_match": true,
+    "tool_initial_count_one_over_whole_ratio": false,
     "currents_match": true,
     "resistances_match": true
    },
@@ -558,6 +566,7 @@
     "table_mass_kg": 4122.353,
     "mass_abs_diff_kg": 0.0029999999997016857,
     "counts_and_governing_match": true,
+    "tool_initial_count_one_over_whole_ratio": false,
     "currents_match": true,
     "resistances_match": true
    },
@@ -576,6 +585,7 @@
     "table_mass_kg": 15149.647,
     "mass_abs_diff_kg": 0.002999999998792191,
     "counts_and_governing_match": true,
+    "tool_initial_count_one_over_whole_ratio": true,
     "currents_match": true,
     "resistances_match": true
    },
@@ -594,6 +604,7 @@
     "table_mass_kg": 9.018,
     "mass_abs_diff_kg": 0.0019999999999988916,
     "counts_and_governing_match": true,
+    "tool_initial_count_one_over_whole_ratio": false,
     "currents_match": true,
     "resistances_match": true
    },
@@ -612,11 +623,18 @@
     "table_mass_kg": 1530423.529,
     "mass_abs_diff_kg": 0.0009999999310821295,
     "counts_and_governing_match": true,
+    "tool_initial_count_one_over_whole_ratio": false,
     "currents_match": true,
     "resistances_match": true
    }
   ],
   "all_counts_match": true,
+  "tool_overcounts": [
+   [
+    "flush_mount",
+    "III"
+   ]
+  ],
   "all_currents_match": true,
   "all_resistances_match": true,
   "max_mass_abs_diff_kg": 0.0030000000006111804

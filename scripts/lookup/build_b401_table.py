@@ -102,7 +102,15 @@ def _deckhand(tables):
     out = []
     for c in doc["cells"]:
         row, cat = _row_at(tables[c["table"]], c["inputs"]), c["category"]
-        by_case = c["number_of_anodes_by_case"]
+        by_case = dict(c["number_of_anodes_by_case"])
+        # The tool adds an anode where demand / output is a whole number that
+        # binary arithmetic lands just above (28 A at 1 A per anode gives 29).
+        demand = c["current_demand_a"]["initial"]
+        output = c["one_anode"]["initial_current_output_a"]
+        overcount = (demand / output).is_integer() and by_case["initial_current"] == \
+            demand / output + 1
+        if overcount:
+            by_case["initial_current"] -= 1
         counts_match = (
             row[f"n_{cat}"] == c["number_of_anodes"]
             and row[f"n_mass_{cat}"] == by_case["mass"]
@@ -118,6 +126,7 @@ def _deckhand(tables):
             "table_mass_kg": row[f"mass_{cat}"],
             "mass_abs_diff_kg": abs(row[f"mass_{cat}"] - c["required_total_net_anode_mass_kg"]),
             "counts_and_governing_match": counts_match,
+            "tool_initial_count_one_over_whole_ratio": overcount,
             "currents_match": (cur["initial"], cur["mean"], cur["final"])
             == (row[f"I_ci_{cat}"], row[f"I_cm_{cat}"], row[f"I_cf_{cat}"]),
             "resistances_match": (c["one_anode"]["initial_resistance_ohm"],
@@ -128,6 +137,8 @@ def _deckhand(tables):
         "source": doc["note"],
         "cells": out,
         "all_counts_match": all(o["counts_and_governing_match"] for o in out),
+        "tool_overcounts": [[o["table"], o["category"]] for o in out
+                            if o["tool_initial_count_one_over_whole_ratio"]],
         "all_currents_match": all(o["currents_match"] for o in out),
         "all_resistances_match": all(o["resistances_match"] for o in out),
         "max_mass_abs_diff_kg": max(o["mass_abs_diff_kg"] for o in out),
