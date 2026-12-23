@@ -1,0 +1,1 @@
+- `splash_zone_assessment` uses the DNV-RP-H103 4.3 simplified-method kinematics: wave amplitude 0.9 Hs, surface particle velocity from Tz = Tp / 1.4049, slamming velocity vc + sqrt(vct^2 + vw^2) and an optional crane-tip amplitude in the displaced volume; varying buoyancy and slamming rise (box case: 904663 N, was 502591 N; 676662 N, was 302048 N) (#6307).

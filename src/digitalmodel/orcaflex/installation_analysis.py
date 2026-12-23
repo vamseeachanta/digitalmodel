@@ -585,9 +585,10 @@ class SplashZoneInput(BaseModel):
         est_volume = self.projected_area_m2 * self.height_m * 0.5  # estimated submerged volume
         F_added_mass = self.added_mass_coefficient * rho * est_volume * a_ct
 
-        # Snap load estimate (worst case during splash zone)
-        snap_load = F_slam + F_drag + F_added_mass / 1000.0  # in kN
-        snap_load_kN = snap_load / 1000.0
+        # Snap load estimate (worst case during splash zone). All three
+        # forces are in N; convert the sum to kN once (#6306).
+        snap_load_N = F_slam + F_drag + F_added_mass
+        snap_load_kN = snap_load_N / 1000.0
 
         # Total dynamic hook load
         min_hook_load = self.submerged_weight_kN - snap_load_kN - half_submerged_buoyancy

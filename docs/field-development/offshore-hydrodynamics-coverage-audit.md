@@ -31,7 +31,7 @@ The **Tests** column counts distinct pytest cases that executed code in that mod
 | Vessel lookup and synthetic response | `orcawave/vessel_database.py` | None | 1/14 | 5/8 (62.5%) | 62 | 130/132 (98.5%) | 23/24 (95.8%) | PARTIAL |
 | Natural periods and encounter frequency | `naval_architecture/seakeeping.py` | None | 1/15 | 7/8 (87.5%) | 52 | 64/64 (100.0%) | 21/22 (95.5%) | PARTIAL |
 | Hull geometry inputs | `naval_architecture/hull_form.py` | None | 1/19 | 12/19 (63.2%) | 29 | 123/161 (76.4%) | 38/68 (55.9%) | PARTIAL |
-| Lift and splash-zone response | `orcaflex/installation_analysis.py` | DNV-RP-H103, DNVGL-ST-E273, N001 | 1/46 | 6/8 (75.0%) | 63 | 235/237 (99.2%) | 78/80 (97.5%) | PARTIAL |
+| Lift and splash-zone response | `orcaflex/installation_analysis.py` | DNV-RP-H103, DNVGL-ST-E273, N001 | 1/47 | 6/8 (75.0%) | 63 | 235/237 (99.2%) | 78/80 (97.5%) | PARTIAL |
 | Vortex-induced vibration (VIV) screen | `orcaflex/viv_screening.py` | DNV-RP-C205, DNV-RP-F105 | 1/19 | 6/9 (66.7%) | 65 | 122/123 (99.2%) | 41/42 (97.6%) | PARTIAL |
 | Grid-normalized spectra | `hydrodynamics/wave_spectra.py` | DNV-RP-C205 §§3.5.1–2 | 3/103 | 1/3 (33.3%) | 179 | 130/132 (98.5%) | 22/24 (91.7%) | PARTIAL |
 | Single-axis spectral operability | `hydrodynamics/seakeeping.py` | DNV-RP-C205 in module notes | 2/22 | 5/5 (100.0%) | 63 | 55/60 (91.7%) | 19/24 (79.2%) | PARTIAL |
@@ -105,7 +105,7 @@ The public names below are defined in the modules. Package exports are narrower,
 
 - `VesselType` and `LiftPhase` describe the operation. `VesselRAO.crane_tip_heave` combines scalar motions by root sum of squares. `crane_tip_velocity` assumes sinusoidal motion. `DAFInput.natural_period` and `calculate_daf` use an equivalent oscillator with capped amplification. Callers supply motion values directly. There is no call to `motion_statistics`.
 - `SlingConfig.effective_skew_load_factor` and `calculate_sling_tension` handle load shares, including a small least-squares solve for two or three legs. The skew defaults cite DNVGL-ST-E273 (2016) §3.5.5 for portable units. The code distinguishes the N001 lift basis. DNV-OS-H101 and API RP 2A-WSD appear in the header only.
-- `SplashZoneInput.calculate_splash_zone_loads` cites H103 §6. `WeightManagement` aggregates `WeightItem` via `total_dry_weight`, `total_submerged_weight`, `total_with_contingency`, `calculate_cog` and `generate_summary`. Tests cover geometry, skew, weights and clamp behavior. The strict component-sum check fails. `lifting_lug/workflow.py` shares skew constants, without testing the full spectral-to-hook chain.
+- `SplashZoneInput.calculate_splash_zone_loads` cites H103 §6. `WeightManagement` aggregates `WeightItem` via `total_dry_weight`, `total_submerged_weight`, `total_with_contingency`, `calculate_cog` and `generate_summary`. Tests cover geometry, skew, weights and clamp behavior. The component-sum check failed at the audited source; it passes since #6306. `lifting_lug/workflow.py` shares skew constants, without testing the full spectral-to-hook chain.
 
 ### `orcaflex/viv_screening.py`
 
@@ -185,7 +185,7 @@ These are source comparisons at the linked revisions. Counts are `test_*` defini
 
 Priority follows observed incorrect results first, then silent changes in interpretation and finally incomplete validation.
 
-1. **P0 — Correct the splash-zone sum.** In `orcaflex/installation_analysis.py`, added mass is divided by 1,000 inside the sum and again with the total. With default inputs, 500 + 88.9 + 52.3 + 59.3 gives about 700.5 kN versus 641.2 kN returned. Convert the sum once and make `test_hook_load_equals_force_component_sum` pass without its expected-failure marker.
+1. **P0 — Correct the splash-zone sum.** In `orcaflex/installation_analysis.py`, added mass is divided by 1,000 inside the sum and again with the total. With default inputs, 500 + 88.9 + 52.3 + 59.3 gives about 700.5 kN versus 641.2 kN returned. Convert the sum once and make `test_hook_load_equals_force_component_sum` pass without its expected-failure marker. Done in #6306.
 2. **P1 — Make spectral conventions explicit (G2).** Reconcile band normalization in `orcawave/wave_spectrum.py` and `hydrodynamics/wave_spectra.py`. Test m0, m2 and m4 on shared grids, including truncated spectra. Preserve nonuniform bins or reject them in `hydrodynamics/seakeeping.py`. Use the existing moment APIs.
 3. **P1 — Qualify natural periods and resonance margins (G1).** `hydrodynamics/diffraction/report_computations.py` picks the nearest added-mass intersection. `hydrodynamics/capytaine/screening.py` iterates on interpolated inertia and has a fixed ±20% drag band. `hydrodynamics/aqwa/aqwa_analysis_raos.py` reads solver periods. `hydrodynamics/diffraction/roll_damping.py` uses total roll inertia. Record the basis and compare like-for-like periods to encounter peaks with an explicit operating margin.
 4. **P1 — Preserve solver data across representations.** `hydrodynamics/coefficient_database.py` validates with `HydrodynamicMatrix` from `hydrodynamics/models.py`, then stores lists under six-decimal frequency keys. Distinct nearby frequencies can collide. Round-trip a coupled matrix and complex load across storage and `orcawave/hydro_coefficients.py` with units, axes and missing values checked. Repeat against native evidence.

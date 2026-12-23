@@ -94,14 +94,33 @@ def varying_buoyancy_force(
     return rho_w * 9.80665 * A_wp * wave_amplitude_m
 
 
+# DNV-RP-H103 (2011 and 2014 editions) 4.3.4.3: characteristic wave amplitude
+# for a lowering through the splash zone within 30 min (#6307).
+_WAVE_AMPLITUDE_PER_HS = 0.9
+# Tp / Tz for the Pierson-Moskowitz spectrum, DNV-RP-C205 (October 2010) 3.5.5.4.
+_TP_PER_TZ_PM = 1.4049
+
+
 def splash_zone_assessment(
     case: InstallationCase,
     crane_tip_velocity_m_s: float,
     lowering_velocity_m_s: float = 0.25,
+    crane_tip_amplitude_m: float = 0.0,
 ) -> SplashZoneResult:
     """Complete splash zone force assessment per DNV-RP-H103 §4.
 
-    Computes all splash zone forces and determines min/max hook loads.
+    Computes all splash zone forces and determines min/max hook loads with
+    the simplified-method wave kinematics of DNV-RP-H103 4.3 (#6307):
+
+    - characteristic wave amplitude zeta_a = 0.9 Hs (4.3.4.3), valid for a
+      lowering through the splash zone within 30 min; the 1.10 factor for
+      longer operations is not applied;
+    - surface vertical water particle velocity vw = zeta_a 2 pi / Tz
+      (4.3.4.4 at d = 0), with Tz = Tp / 1.4049 (PM spectrum, DNV-RP-C205
+      3.5.5.4);
+    - slamming impact velocity vs = vc + sqrt(vct^2 + vw^2) (4.3.5.2);
+    - change in displaced volume dV = Aw sqrt(zeta_a^2 + eta_ct^2)
+      (4.3.6.2).
 
     Parameters
     ----------
@@ -111,30 +130,48 @@ def splash_zone_assessment(
         Significant crane tip vertical velocity [m/s] from spectral analysis.
     lowering_velocity_m_s : float
         Steady lowering velocity through crane [m/s].
+    crane_tip_amplitude_m : float
+        Characteristic single-amplitude vertical crane-tip motion eta_ct [m]
+        for the change in displaced volume (4.3.6.2). The default 0.0
+        leaves crane-tip motion out of the varying buoyancy.
 
     Returns
     -------
     SplashZoneResult
         Complete splash zone assessment results.
+
+    Raises
+    ------
+    ValueError
+        If ``case.wave_tp_s`` is not finite and > 0 (#6308), or
+        ``case.wave_hs_m`` or ``crane_tip_amplitude_m`` is not finite and
+        >= 0.
     """
+    positive(wave_tp_s=case.wave_tp_s)
+    non_negative(
+        wave_hs_m=case.wave_hs_m, crane_tip_amplitude_m=crane_tip_amplitude_m
+    )
     s = case.structure
     rho = case.rho_w_kg_m3
 
-    # Wave amplitude (significant single amplitude)
-    zeta_a = case.wave_hs_m / 2.0
+    # Characteristic wave amplitude, DNV-RP-H103 4.3.4.3
+    zeta_a = _WAVE_AMPLITUDE_PER_HS * case.wave_hs_m
 
-    # Wave particle velocity at surface (linear wave theory approximation)
-    omega_p = 2 * np.pi / case.wave_tp_s
-    v_wave = omega_p * zeta_a
+    # Vertical water particle velocity at the surface, 4.3.4.4 with d = 0
+    tz_s = case.wave_tp_s / _TP_PER_TZ_PM
+    v_wave = zeta_a * 2.0 * np.pi / tz_s
 
-    # Total relative velocity for slamming
-    v_total = lowering_velocity_m_s + crane_tip_velocity_m_s + v_wave
+    # Slamming impact velocity, 4.3.5.2
+    v_total = lowering_velocity_m_s + float(
+        np.hypot(crane_tip_velocity_m_s, v_wave)
+    )
 
     # Slamming force
     F_slam = slamming_force(s, v_total, rho_w=rho)
 
-    # Varying buoyancy
-    F_var = varying_buoyancy_force(s, zeta_a, rho_w=rho)
+    # Varying buoyancy, 4.3.6.2: dV = Aw sqrt(zeta_a^2 + eta_ct^2)
+    dv_amplitude = float(np.hypot(zeta_a, crane_tip_amplitude_m))
+    F_var = varying_buoyancy_force(s, dv_amplitude, rho_w=rho)
 
     # Static weight in air
     W_air = s.weight_air_N
@@ -165,6 +202,10 @@ def splash_zone_assessment(
             "wave_particle_velocity_m_s": v_wave,
             "total_relative_velocity_m_s": v_total,
             "wave_amplitude_m": zeta_a,
+            "wave_amplitude_basis": "0.9 Hs, DNV-RP-H103 4.3.4.3 (operation within 30 min)",
+            "wave_tz_s": tz_s,
+            "crane_tip_amplitude_m": crane_tip_amplitude_m,
+            "displaced_volume_amplitude_m": dv_amplitude,
             "weight_air_N": W_air,
             "weight_submerged_half_N": W_sub_half,
             "snap_risk": F_min < 0,

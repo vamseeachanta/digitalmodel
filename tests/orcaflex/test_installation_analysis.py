@@ -387,11 +387,6 @@ class TestSlingConfig:
 class TestSplashZone:
     """Tests for splash zone analysis."""
 
-    @pytest.mark.xfail(
-        strict=True,
-        reason="splash-zone added-mass force is divided by 1000 twice",
-        raises=AssertionError,
-    )
     def test_hook_load_equals_force_component_sum(self):
         """Hook load must include each reported force component once in kN."""
         sz = SplashZoneInput()
@@ -408,6 +403,24 @@ class TestSplashZone:
         assert result["max_dynamic_hook_load_kN"] == pytest.approx(
             sz.dry_weight_kN + components, abs=0.2
         )
+
+    def test_hook_loads_keep_added_mass_force_6306(self):
+        """Defaults: dry 500 kN, submerged 350 kN, z = 1.5 m, T = 8 s, A = 25 m2, h = 5 m, Ca = 1.
+
+        Hand calculation (#6306), rho = 1025 kg/m3:
+          omega = 2 pi / 8 = 0.785398 rad/s; v = 1.178097 m/s; a = 0.925275 m/s2
+          slam  = 0.5 x 1025 x 5 x 25 x 1.178097^2          = 88913.2 N
+          drag  = 0.5 x 1025 x 2 x 25 x (1.178097 + 0.25)^2 = 52261.2 N
+          added = 1 x 1025 x (25 x 5 x 0.5) x 0.925275      = 59275.5 N
+          max = 500 + 200.4498 = 700.4498 kN (641.2 kN before the fix)
+          min = 350 - 200.4498 - 0.5 x (500 - 350) = 74.5502 kN (133.8 kN before)
+        """
+        result = SplashZoneInput().calculate_splash_zone_loads()
+        assert result["added_mass_force_kN"] == pytest.approx(59.3, abs=0.05)
+        assert result["max_dynamic_hook_load_kN"] == pytest.approx(700.4498, abs=0.05)
+        assert result["min_dynamic_hook_load_kN"] == pytest.approx(74.5502, abs=0.05)
+        no_ca = SplashZoneInput(added_mass_coefficient=0.0).calculate_splash_zone_loads()
+        assert no_ca["max_dynamic_hook_load_kN"] == pytest.approx(641.1744, abs=0.05)
 
     def test_slamming_force_positive(self):
         """Slamming force should be positive."""
