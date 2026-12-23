@@ -179,7 +179,7 @@ provisions:
     file: src/digitalmodel/geotechnical/piles.py
     provision: "DEFAULT_NC 9.0, clay end bearing q = 9 su; API RP 2GEO Sec. 8.1.3 Eq. 20; also pile_capacity.py and drilling_riser/conductor_capacity.py"
     verdict: assumed
-    finding: "Value confirmed: Lehane et al. (2022) give API (2011) plugged end bearing as 9 su (p. 5); edafos gives q_p = 9 su. The Eq. 20 locator is not shown by any public source, so the row stays assumed."
+    finding: "Value confirmed: Lehane et al. (2022) give API (2011) plugged end bearing as 9 su (section on end bearing); edafos gives q_p = 9 su. The Eq. 20 locator is not shown by any public source, so the row stays assumed."
     sources: [*lehane_2022, *edafos_docs]
     tried: "as geotech.piles.alpha_method"
   - id: geotech.piles.sand_table
@@ -206,7 +206,7 @@ provisions:
     file: src/digitalmodel/geotechnical/py_curves.py
     provision: "Matlock (1970) soft clay p-y: Np = 3 + gamma' z/su + J z/D <= 9, J 0.5, y50 = 2.5 eps50 D, p/pu = 0.5 (y/y50)^(1/3) to 8 y50, cyclic 0.72 pu with 3 and 15 y50; also lateral_soil_response.py; API RP 2GEO conformance NOT_EVALUATED"
     verdict: assumed
-    finding: "Meyer and Reese (1979) give Matlock's 3, J = 0.5, the limit 9, p/pu = 0.5 (y/y50)^(1/3), cyclic 0.72 pu and the 3 and 15 y50 knots (Fig. 2.1), and the transition depth x_r = 6D / (gamma' D / c + J) with no floor; the 2.5 factor in y50 and the 8 y50 end of the static curve are in figures not read. The other source (OpenPile) is the one the code cites. The citation record's 2.5 D floor on the cyclic transition is not in Matlock's x_r; open PR #6087 (#5993) already removes it from py_curves.py."
+    finding: "Meyer and Reese (1979) give Matlock's 3, J = 0.5, the limit 9, p/pu = 0.5 (y/y50)^(1/3), cyclic 0.72 pu and the 3 and 15 y50 knots (Fig. 2.1), and the transition depth for uniform strength (Eq. 2.3) with no floor in diameters; the 2.5 factor in y50 and the 8 y50 end of the static curve are in figures not read. The other source (OpenPile) is the one the code cites. The citation record's 2.5 D floor on the cyclic transition is not in Matlock's x_r; open PR #6087 (#5993) already removes it from py_curves.py."
     sources:
       - *ctr_244_1
       - {title: "RSPile help, Soft Clay Soil (Matlock)", publisher: "Rocscience", url: "https://rocscience.com/help/rspile/documentation/soil-properties/lateral-analysis/soft-clay-soil", kind: software-vendor, seen: search}
