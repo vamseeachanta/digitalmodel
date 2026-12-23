@@ -573,7 +573,7 @@ def test_cached_summary_drops_rejected_case(tmp_path, variant):
     assert not any(r[0] == "4-leg jacket" and r[1] == "temperate" for r in rows)
     # The ERROR case's old figures (229.6 A, 27,934.7 kg, 140 anodes) are not shown.
     assert not any("27934.7" in c or "27,934.7" in c for r in rows for c in r)
-    assert "Not in the table (fails the screening check): 4-leg jacket, temperate" in body
+    assert "Not in the table (missing, or fails the screening check): 4-leg jacket, temperate" in body
 
 
 def test_unexpected_zone_key_is_error_and_a_named_gap(tmp_path, monkeypatch):
@@ -608,3 +608,37 @@ def test_valid_plet_keeps_absent_zones_blank(monkeypatch):
     fig5 = demo.build_chart_5_anode_distribution(data["results"])
     plet = {t.name: t.y[list(t.x).index("subsea PLET frame")] for t in fig5.data}
     assert plet == {"Splash": None, "Tidal": None, "Submerged": 17, "Buried Mudline": 1}
+
+
+# ---------------------------------------------------------------------------
+# #5744 round 7: the anode constants are shown with the precision they were sized with
+# ---------------------------------------------------------------------------
+
+@pytest.mark.parametrize("cached", [False, True])
+def test_fractional_anode_mass_is_shown_as_sized(tmp_path, monkeypatch, cached):
+    """Review round 7, item 1: a 199.5 kg anode is not printed as 200 kg."""
+    monkeypatch.setattr(demo, "ANODE_NET_MASS_KG", 199.5)
+    results_path = tmp_path / "results.json"
+    demo.run_pipeline(from_cache=False, output_path=tmp_path / "fresh.html", results_path=results_path)
+    report_path = tmp_path / "report.html"
+    demo.run_pipeline(from_cache=cached, output_path=report_path, results_path=results_path)
+    body = report_path.read_text(encoding="utf-8").split("</head>", 1)[1]
+    # 229.6 A x 25 yr x 8760 h / (2000 A-h/kg x 0.90) = 27,934.67 kg; 140 x 199.5 = 27,930 kg
+    # falls short, so 141 anodes (200 kg would give ceil(139.67) = 140).
+    jacket = [r for r in _summary_rows(body) if r[0] == "4-leg jacket" and r[1] == "temperate"]
+    assert jacket and jacket[0][-1] == "141", jacket
+    assert "<tr><th>Anode net mass (kg)</th><td>199.5</td></tr>" in body
+    assert "<tr><th>Anode capacity (A-h/kg)</th><td>2000</td></tr>" in body
+    assert "<tr><th>Utilisation factor</th><td>0.90</td></tr>" in body
+    assert "whole 199.5 kg anodes" in body
+    assert "Single anode net mass = 199.5 kg" in body
+    assert "no difference from this script" in body
+    assert ">200</td>" not in body and "200 kg" not in body
+
+
+@pytest.mark.parametrize("value, places, text", [
+    (200.0, 0, "200"), (199.5, 0, "199.5"), (2000.0, 0, "2000"),
+    (0.9, 2, "0.90"), (0.905, 2, "0.905"), (200.0001, 0, "200.0001"),
+])
+def test_exact_keeps_every_saved_digit(value, places, text):
+    assert demo._exact(value, places) == text

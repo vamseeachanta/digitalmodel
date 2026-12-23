@@ -518,7 +518,7 @@ def cached_inputs(metadata: Dict[str, Any]) -> Tuple[Dict[str, Any], List[str]]:
                 if held is None:
                     notes.append(f"{name} not recorded in cache")
                 elif float(held) != float(value):
-                    notes.append(f"{name}: cache {held:g}, script {value:g}")
+                    notes.append(f"{name}: cache {_exact(held)}, script {_exact(value)}")
         elif list(saved) != list(current[key]):
             notes.append(f"{key}: cache {saved}, script {current[key]}")
     return inputs, notes
@@ -1048,9 +1048,9 @@ def build_report(
     <p>Total anode mass is sized from the mean current demand over the design
     life (DNV-RP-B401):
     M = (I<sub>mean</sub> &times; life<sub>yr</sub> &times; 8760) &divide;
-    (capacity &times; utilisation), with capacity = {anode_capacity:.0f}
-    A&middot;h/kg (Al-Zn-In), utilisation = {utilisation:.2f}. The anode
-    count is M rounded up to whole {anode_mass:.0f} kg anodes.</p>
+    (capacity &times; utilisation), with capacity = {_exact(anode_capacity)}
+    A&middot;h/kg (Al-Zn-In), utilisation = {_exact(utilisation, 2)}. The anode
+    count is M rounded up to whole {_exact(anode_mass)} kg anodes.</p>
 
     <h3>Anode Distribution</h3>
     <p>Anodes are distributed across the zones in proportion to each zone's
@@ -1103,7 +1103,7 @@ def build_report(
         subtitle=(
             "Mean current demand, total anode mass, and anode count per structure and "
             "climate region, SIZED cases only."
-            + (" Not in the table (fails the screening check): " + "; ".join(left_out) + "."
+            + (" Not in the table (missing, or fails the screening check): " + "; ".join(left_out) + "."
                if left_out else "")
         ),
     )
@@ -1120,8 +1120,8 @@ def build_report(
         "selected by exposure zone and climate region",
         "Splash zone carries no CP current demand in this screening; corrosion there is managed by "
         "coatings + a corrosion allowance, outside the anode sizing",
-        f"Single anode net mass = {anode_mass:.0f} kg, electrochemical capacity = "
-        f"{anode_capacity:.0f} A-h/kg (Al-Zn-In), utilisation factor = {utilisation:.2f}",
+        f"Single anode net mass = {_exact(anode_mass)} kg, electrochemical capacity = "
+        f"{_exact(anode_capacity)} A-h/kg (Al-Zn-In), utilisation factor = {_exact(utilisation, 2)}",
         "Structure exposure-zone surface areas are representative screening values for the named "
         "structure types (4-leg jacket, XL monopile, subsea PLET frame), not project-specific takeoffs",
         "Coating-breakdown factors per zone are representative profiles (bare / good / aged / premium); "
@@ -1142,6 +1142,17 @@ def build_report(
     html = report.build(output_path)
     print(f"  Report saved to: {output_path}")
     return html
+
+
+def _exact(value: Any, places: int = 0) -> str:
+    """Anode constant as text: ``places`` decimals if exact, else every saved digit.
+
+    200.0 -> "200" and 0.9 -> "0.90" (places=2), but 199.5 -> "199.5", never
+    "200": the report must show the value the anode count was sized with.
+    """
+    x = float(value)
+    text = f"{x:.{places}f}"
+    return text if float(text) == x else repr(x)
 
 
 def _provenance_html(provenance: Dict[str, Any], standard: str) -> str:
@@ -1166,9 +1177,9 @@ def _provenance_html(provenance: Dict[str, Any], standard: str) -> str:
         ("Climate regions", ", ".join(inputs["climate_regions"])),
         ("Design lives (yr)", ", ".join(f"{float(x):g}" for x in inputs["design_lives_years"])),
         ("Coating profiles", ", ".join(inputs["coating_profiles"])),
-        ("Anode net mass (kg)", f"{float(constants['anode_net_mass_kg']):.0f}"),
-        ("Anode capacity (A-h/kg)", f"{float(constants['anode_capacity_Ah_kg']):.0f}"),
-        ("Utilisation factor", f"{float(constants['utilization_factor']):.2f}"),
+        ("Anode net mass (kg)", _exact(constants['anode_net_mass_kg'])),
+        ("Anode capacity (A-h/kg)", _exact(constants['anode_capacity_Ah_kg'])),
+        ("Utilisation factor", _exact(constants['utilization_factor'], 2)),
         ("Reference design life (yr)", f"{float(reference['reference_design_life_years']):g}"),
         ("Reference coating", reference["reference_coating"]),
         ("Input check", "; ".join(notes) if notes else "no difference from this script"),
