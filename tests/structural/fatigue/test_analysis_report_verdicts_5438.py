@@ -7,6 +7,7 @@ that the result does not hold is never printed as 0.0 %.
 
 from __future__ import annotations
 
+from dataclasses import replace
 from decimal import Decimal
 
 import numpy as np
@@ -78,10 +79,36 @@ def test_safety_factor_just_below_target_gains_digits(engine_and_result):
 )
 def test_safety_factor_keeps_its_side_of_both_limits(engine_and_result, target, sf, shown):
     _, result = engine_and_result
-    engine = FatigueAnalysisEngine(
-        FatigueAnalysisConfig(sn_standard="DNV", sn_curve_class="D", safety_factor_target=target)
-    )
-    assert _lines(engine, result, 1 / sf, safety_factor=sf)["Safety Factor:"] == shown
+    config = replace(result["configuration"], safety_factor_target=target)
+    result = {**result, "configuration": config}
+    # The result's target decides; a writer with the default target 2.0 agrees.
+    for engine in (FatigueAnalysisEngine(config), FatigueAnalysisEngine()):
+        assert _lines(engine, result, 1 / sf, safety_factor=sf)["Safety Factor:"] == shown
+
+
+@pytest.mark.parametrize("target_type", [float, np.float64, np.float32])
+def test_any_writer_uses_the_results_target(target_type):
+    # The second reader's repro: a real result, calculated with target 1.005,
+    # so that its safety factor is 1.005 - 4e-7. No edits to the result.
+    target = target_type(1.005)
+    calc = FatigueAnalysisEngine(FatigueAnalysisConfig(safety_factor_target=target))
+    hz = np.linspace(0.01, 1.0, 200)
+    psd = 2000.0 * np.exp(-(((hz - 0.2) / 0.05) ** 2))
+    rate = calc.analyze_psd(psd, hz)["damage_results"]["damage_rate"]
+    sf = float(target) - 4e-7
+    result = calc.analyze_psd(psd, hz, duration=(1 / sf) / rate)
+    assert result["damage_results"]["safety_factor"] == pytest.approx(sf, abs=1e-12)
+    for writer in (calc, FatigueAnalysisEngine()):
+        lines = _lines(writer, result, result["damage_results"]["total_damage"])
+        assert lines["Safety Factor:"] == f"{sf:.7f}"
+
+
+def test_nan_target_on_the_result_does_not_crash(engine_and_result):
+    engine, result = engine_and_result
+    config = replace(result["configuration"], safety_factor_target=float("nan"))
+    lines = _lines(engine, {**result, "configuration": config}, 0.4)
+    # No target to compare with; the 1.0 limit alone sets the digits: 1/0.4 = 2.50.
+    assert lines["Safety Factor:"] == "2.50"
 
 
 def test_validation_message_safety_factor_gains_digits(engine_and_result):

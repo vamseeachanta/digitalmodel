@@ -948,8 +948,9 @@ class FatigueAnalysisEngine:
             "FATIGUE DAMAGE ASSESSMENT",
             "-" * 40,
             f"Total Damage: {_shown(total_damage, 6, (1.0,))}",
+            # The target the result was calculated with, not this writer's (#5925 review).
             "Safety Factor: "
-            f"{_shown(safety_factor, 2, (1.0, self.config.safety_factor_target))}",
+            f"{_shown(safety_factor, 2, (1.0, config.safety_factor_target))}",
             # float before scaling: 100 * np.int32(2**30) wraps to 0 (#5925 review).
             "Life Fraction Used: "
             f"{_shown(None if _is_missing(life_used) else 100.0 * float(life_used), 1, (100.0,))}"
