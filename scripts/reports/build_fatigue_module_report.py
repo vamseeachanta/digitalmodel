@@ -19,7 +19,7 @@ SPEC = kit.ReportSpec(
     title="Structural fatigue module analysis",
     subtitle="S-N curves, rainflow counting, Miner damage and narrow-band spectral damage",
     package=PACKAGE,
-    reviewed_revision="7b434eb4ded08a52c121bd37975f2119a723cb2c",
+    reviewed_revision="1dd4606c9944ffea26756909b5f9bac74c7326da",
     builder="scripts/reports/build_fatigue_module_report.py",
     report_test="tests/reporting/test_fatigue_module_report.py",
     sources=[f"{PACKAGE}/{name}.py" for name in
@@ -28,7 +28,11 @@ SPEC = kit.ReportSpec(
     changes=[{"revision": "A", "date": "2026-12-22", "change":
               "Initial module report for #3321: public API inventory, a synthetic S-N, rainflow, "
               "Miner and narrow-band worked example checked against hand calculations, open "
-              "finding F1 on the single-slope cycle cap."}],
+              "finding F1 on the single-slope cycle cap."},
+             {"revision": "B", "date": "2026-12-23", "change":
+              "Reviewed source revision moved to 1dd4606 (#5921), the commit whose "
+              "damage_accumulation.py the manifest binds; revision A named 7b434eb, which "
+              "predates the refusal of zero, negative or NaN allowable cycles. No result changed."}],
     readme_intro=("inventories the public S-N, rainflow, damage and spectral API of\n"
                   "`src/digitalmodel/structural/fatigue`, works one synthetic example against\n"
                   "independent hand calculations and records open finding F1. All inputs are\n"

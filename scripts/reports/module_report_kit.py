@@ -233,6 +233,41 @@ def main(build_function, description):
     build_function(args.scratch, args.output_dir)
 
 
+FULL_SHA = re.compile(r"[0-9a-f]{40}")
+
+
+def _git(*args):
+    import subprocess
+
+    return subprocess.run(["git", "-C", str(ROOT), *args], capture_output=True, check=False)
+
+
+def check_reviewed_revision(spec, manifest):
+    """The named revision must hold the exact package bytes the manifest binds.
+
+    Raises AssertionError on a mismatch, a short or malformed SHA, an unknown
+    commit or a source absent at that commit. Raises LookupError only when the
+    checkout is shallow and lacks the commit, so callers may skip, not pass.
+    """
+    revision = manifest["reviewed_source_revision"]
+    assert revision == spec.reviewed_revision, "manifest revision differs from the builder"
+    assert isinstance(revision, str) and FULL_SHA.fullmatch(revision), \
+        f"reviewed revision must be a full lowercase 40-hex SHA, got {revision!r}"
+    if _git("cat-file", "-e", f"{revision}^{{commit}}").returncode:
+        shallow = _git("rev-parse", "--is-shallow-repository").stdout.strip() == b"true"
+        if shallow:
+            raise LookupError(f"{revision} is not in this shallow checkout")
+        raise AssertionError(f"reviewed revision {revision} is not a commit of this repository")
+    for path in spec.sources:
+        assert path in manifest["sources"], f"{path} is not bound by the manifest"
+        shown = _git("show", f"{revision}:{path}")
+        assert shown.returncode == 0, f"{path} does not exist at {revision}"
+        digest = hashlib.sha256(shown.stdout).hexdigest()
+        assert digest == manifest["sources"][path], (
+            f"{path} at {revision} has SHA-256 {digest[:12]}, manifest binds "
+            f"{manifest['sources'][path][:12]}; set reviewed_revision to the commit the report was built from")
+
+
 def check_delivery(spec, build_function, tmp_path):
     """Integrity checks shared by every report test; raises AssertionError."""
     from html.parser import HTMLParser

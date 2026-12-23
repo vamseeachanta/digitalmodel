@@ -3,5 +3,10 @@
     "change": "Initial module report for #3321: public API inventory, a synthetic S-N, rainflow, Miner and narrow-band worked example checked against hand calculations, open finding F1 on the single-slope cycle cap.",
     "date": "2026-12-22",
     "revision": "A"
+  },
+  {
+    "change": "Reviewed source revision moved to 1dd4606 (#5921), the commit whose damage_accumulation.py the manifest binds; revision A named 7b434eb, which predates the refusal of zero, negative or NaN allowable cycles. No result changed.",
+    "date": "2026-12-23",
+    "revision": "B"
   }
 ]

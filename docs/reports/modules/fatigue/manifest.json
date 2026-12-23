@@ -1,16 +1,16 @@
 {
   "artifacts": {
     "README.md": "e4171f09ccac0cfb4d9566a129541704489712f593dd434b5d791a2c0799d355",
-    "changes.json": "ba94e533027c2f3825b83486058a6e8ddfd323dde5a452b4d621f55a3d581907",
-    "index.html": "5dc545be67d70268e15d32afb4e9273d08f9ac6f9cdc4aa61cd901741b066dec",
+    "changes.json": "5cd713fbad18b1da0c0a91c2149bca21ba9adce55fdf866bf91c82ab979b7381",
+    "index.html": "28a1b87b2ac156365bf8c73da0235dd25b2cdb8ad11dfacd27cbb33d79ef5759",
     "results.json": "a7c6d4e66903b3cea31dd0c60cdf9050c26f94947eb3d7df3cd2615e61594f4c"
   },
   "digest_convention": "SHA-256 over exact UTF-8 delivered bytes with LF line endings; manifest excludes itself.",
   "generator": "scripts/reports/build_fatigue_module_report.py",
-  "generator_sha256": "09c3070bba59b9bcc2b754cccf03f94f0788b58b1d283887d764f16a6d9ca51b",
+  "generator_sha256": "48b42cea1ef5606e34f31e563175b938779c50d17511a5092e06c8c325946f31",
   "kit": "scripts/reports/module_report_kit.py",
-  "kit_sha256": "3a810851c491de3cc2f5c341991d77fa5aad8c75a0119b1d00c121d8f5520ebb",
-  "reviewed_source_revision": "7b434eb4ded08a52c121bd37975f2119a723cb2c",
+  "kit_sha256": "f4aa49ad245adfadd21c8a404cd9e1f7cbc3b493ce2875ec48d517cb280dc5c6",
+  "reviewed_source_revision": "1dd4606c9944ffea26756909b5f9bac74c7326da",
   "schema_version": 1,
   "sources": {
     "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
@@ -21,6 +21,6 @@
     "src/digitalmodel/structural/fatigue/frequency_domain.py": "4709066cc0769ece38422a848f49bb25594f9386fe3a8b95ba4ddbfdee22b1b3",
     "src/digitalmodel/structural/fatigue/rainflow.py": "348ec8ed4ef1fe9d34940879acc59653f5b665771079000194da57f7b74773ed",
     "src/digitalmodel/structural/fatigue/sn_curves.py": "a6118b2d0d41aae7ccaa89a97b9e25520f82762f791c79704029593691774c0b",
-    "tests/reporting/test_fatigue_module_report.py": "48d3f048a11c899e6f2de76704857f75b0e69345c215bf054c999667663fa737"
+    "tests/reporting/test_fatigue_module_report.py": "231c077c771624373510dd5a5dfb8f64865a5f6aaca2477fa826b329afeabeac"
   }
 }
