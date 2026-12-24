@@ -27,7 +27,7 @@ def decks(tmp_path, n=3):
     out = []
     for i in range(n):
         deck = tmp_path / f"deck{i}.inp"
-        deck.write_text(f"/PREP7\n! synthetic deck {i}\nFINISH\n")
+        deck.write_text(f"/PREP7\n! synthetic deck {i}\nFINISH\n", encoding="utf-8")
         out.append(deck)
     return out
 
@@ -122,10 +122,10 @@ import sys, time
 from pathlib import Path
 args = sys.argv[1:]
 out = Path(args[args.index("-o") + 1])
-mode = Path(args[args.index("-i") + 1]).read_text()
+mode = Path(args[args.index("-i") + 1]).read_text(encoding="utf-8")
 if "SLEEP" in mode:
     time.sleep(30)
-out.write_text("synthetic log\n" + ("" if "NOEND" in mode else {end!r}))
+out.write_text("synthetic log\n" + ("" if "NOEND" in mode else {end!r}), encoding="utf-8")
 '''
 
 
@@ -133,14 +133,14 @@ out.write_text("synthetic log\n" + ("" if "NOEND" in mode else {end!r}))
 def solver(tmp_path):
     exe = tmp_path / "bin" / "ansys261"
     exe.parent.mkdir()
-    exe.write_text(FAKE.format(py=sys.executable, end=NORMAL_END))
+    exe.write_text(FAKE.format(py=sys.executable, end=NORMAL_END), encoding="utf-8")
     exe.chmod(0o755)
     return exe
 
 
 def _one(tmp_path, solver, body, **kw):
     deck = tmp_path / "job.inp"
-    deck.write_text(body)
+    deck.write_text(body, encoding="utf-8")
     result = queue(tmp_path, [deck], lmstat=lmstat(1), executable_path=solver, **kw).run()
     return deck, result.receipts[0]
 
@@ -162,7 +162,7 @@ def test_receipt_fields_and_deck_hash(tmp_path, solver):
     deck, receipt = _one(tmp_path, solver, "/PREP7\nFINISH\n")
     assert receipt["status"] == "completed"
     assert receipt["deck_sha256"] == hashlib.sha256(deck.read_bytes()).hexdigest()
-    on_disk = json.loads(Path(receipt["receipt_path"]).read_text())
+    on_disk = json.loads(Path(receipt["receipt_path"]).read_text(encoding="utf-8"))
     assert set(on_disk) >= {"deck", "deck_sha256", "solver_version", "licence_feature",
                             "seat_check", "started_at", "ended_at", "wall_time_seconds",
                             "machine_role", "status", "cores"}
@@ -175,7 +175,7 @@ def test_receipt_fields_and_deck_hash(tmp_path, solver):
 
 def test_deck_changed_during_run_fails(tmp_path):
     def mutate(deck, job_dir, cores, wall):
-        deck.write_text("edited\n")
+        deck.write_text("edited\n", encoding="utf-8")
         return ANSYSRunResult(status=ANSYSRunStatus.COMPLETED, output_dir=job_dir)
     result = queue(tmp_path, decks(tmp_path, 1), lmstat=lmstat(1), run_job=mutate).run()
     assert result.receipts[0]["status"] == "failed"
