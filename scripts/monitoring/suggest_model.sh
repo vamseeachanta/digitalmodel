@@ -87,7 +87,7 @@ if is_private_repo; then
     complexity=$((complexity - 1))
 else
     case "$REPO" in
-        workspace-hub|digitalmodel)
+        digitalmodel)
             repo_tier="Work Tier 1 (Production)"
             complexity=$((complexity + 1))
             ;;
@@ -151,23 +151,6 @@ fi
 echo "  • Repository tier: $repo_tier"
 echo ""
 
-# Check current usage and warn if needed
-USAGE_LOG="${HOME}/.workspace-hub/claude_usage.log"
-if [ -f "$USAGE_LOG" ]; then
-    today_date=$(date +%Y-%m-%d)
-    sonnet_today=$(grep "$today_date" "$USAGE_LOG" 2>/dev/null | grep -c "sonnet" || true)
-    total_today=$(grep "$today_date" "$USAGE_LOG" 2>/dev/null | grep -cE "opus|sonnet|haiku" || true)
-
-    if [ "${total_today:-0}" -gt 0 ]; then
-        sonnet_pct=$((sonnet_today * 100 / total_today))
-        if [ "$sonnet_pct" -gt 60 ] && [ "$model" = "sonnet" ]; then
-            echo -e "${YELLOW}⚠️  Warning: Sonnet usage today is ${sonnet_pct}%${NC}"
-            echo -e "   Consider using ${GREEN}Opus${NC} or ${YELLOW}Haiku${NC} instead"
-            echo ""
-        fi
-    fi
-fi
-
 # Alternative suggestions
 echo -e "${CYAN}Alternatives:${NC}"
 case $model in
@@ -186,13 +169,3 @@ esac
 echo ""
 echo -e "${CYAN}═══════════════════════════════════════${NC}"
 echo ""
-
-# Option to log this prediction
-read -p "Use this recommendation? (y/n): " use_rec
-if [ "$use_rec" = "y" ]; then
-    # Log to usage monitor if available
-    if [ -x "./scripts/monitoring/check_claude_usage.sh" ]; then
-        read -p "Estimated tokens (or press Enter to skip): " tokens
-        ./scripts/monitoring/check_claude_usage.sh log "$model" "$REPO" "$TASK" "${tokens:-0}"
-    fi
-fi

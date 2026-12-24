@@ -196,23 +196,30 @@ C133_G=HW_G/s_G*(t_G/TW_G)**3*sqrt(1-x3)
 
 Beta_G=(3*C133_G+0.2)/(C133_G+0.2)
 
-x5=5.34*(L_G/LG_G)+4
+# Shear buckling coefficient, simply supported field in pure shear: both
+# branches square the side ratio (FHWA LRFD reference manual, Eqs.
+# 6.5.7.2-2 and -3). The matching DNV-RP-C201 clause was not checked.
+# The first and third lines had lost the square.
+x5=5.34*(L_G/LG_G)**2+4
 
 x6=5.34+4*(L_G/LG_G)**2  #136
 
-x7=5.34*(s_G/L_G)+4
+x7=5.34*(s_G/L_G)**2+4
 
 x8=5.34+4*(s_G/L_G)**2  #137
 
-if(L_G>L_G):
-    print(x5)
+# Select each coefficient once and print it.
+if(L_G>LG_G):
+    kg_G=x5   # girder field
 else:
-    print(x6)
-    
+    kg_G=x6
+print(kg_G)
+
 if(L_G<s_G):
-    print(x7)
+    kl_G=x7   # stiffener field
 else:
-    print(x8)
+    kl_G=x8
+print(kl_G)
 
 
 fr_G=fy_G*Ksi_G

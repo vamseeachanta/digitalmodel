@@ -59,9 +59,10 @@ class OrcaFlexCustomAnalysis:
         filename = self.simulation_filenames[fileIndex]
         analysis_root_folder = self.cfg["Analysis"]["analysis_root_folder"]
         file_is_valid, filename = is_file_valid_func(filename, analysis_root_folder)
-        filename_components = filename.split(".")
-        filename_without_extension = filename.replace("." + filename_components[-1], "")
-        if len(filename_components) > 1:
+        # Suffix-aware split (#2315): string replacement of the last dotted
+        # component also matched dots in directory names and earlier text.
+        filename_without_extension, extension = os.path.splitext(filename)
+        if extension:
             input_files_with_extension.append(filename)
             input_files_without_extension.append(filename_without_extension)
         elif os.path.isfile(filename_without_extension + ".yml"):

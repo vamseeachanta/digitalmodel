@@ -4,7 +4,7 @@ basename: vessel_stability_screening
 # condition (displacement, KG with free-surface correction, trim via
 # MTC/LCF), GZ curve from a GZ table or KN cross-curves, IMO IS Code 2008
 # Part A intact criteria + 46 CFR 170.170 weather criterion + optional
-# lifting/crane-heel load case (46 CFR 173.005-series style), max-KG
+# lifting/crane-heel load case (cosine arm, 46 CFR 173.025(c)), max-KG
 # (KG-limit) screening, and a damage_cases section (added-weight flooded
 # compartment groups or directly supplied damaged hydrostatics/KN with
 # cited survival criteria — 46 CFR Part 174 per applicable class /

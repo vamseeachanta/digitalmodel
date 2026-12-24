@@ -1,0 +1,360 @@
+"""Blowdown need, wall heat-up and time to rupture against hand calculations.
+
+Synthetic criteria and curves only: no current standard limit or material
+strength is asserted. Closed-form comparators are noted on each test.
+"""
+
+import math
+
+import pytest
+from pydantic import ValidationError
+
+from digitalmodel.foam_system.sizing import Citation
+from digitalmodel.technical_safety import (
+    BlowdownNeedInputs,
+    RuptureInputs,
+    WallThermalInputs,
+    get_criteria,
+    screen_blowdown_need,
+    screen_time_to_rupture,
+)
+from digitalmodel.technical_safety.blowdown_screen import STEFAN_BOLTZMANN
+from digitalmodel.technical_safety.criteria import CitedValue, EditionCriteria
+
+BASIS = Citation("Synthetic scenario", "1", "assumed input")
+FLUX = CitedValue(
+    value=100.0, unit="kW/m2", citation=Citation("Synthetic flux", "1", "fixture")
+)
+# rho c t = 7850 * 500 * 0.01 = 39,250 J/(m2 K); alpha q = 100,000 W/m2.
+# Adiabatic heating rate = 100,000 / 39,250 = 2.5478 K/s.
+RHO_C_T = 7850.0 * 500.0 * 0.01
+
+
+def criteria(threshold=1.0, volume=6.0, delay=180.0, edition="test-A", keys=None):
+    citation = Citation("Synthetic screening basis", edition, "arithmetic fixture")
+    values = {
+        "blowdown_inventory_threshold": CitedValue(
+            value=threshold, unit="t", citation=citation
+        ),
+        "unmanned_exemption_volume": CitedValue(
+            value=volume, unit="m3", citation=citation
+        ),
+        "manual_blowdown_start_delay": CitedValue(
+            value=delay, unit="s", citation=citation
+        ),
+    }
+    if keys is not None:
+        values = {k: v for k, v in values.items() if k in keys}
+    return EditionCriteria(
+        standard=citation.standard, edition=edition, status="project", values=values
+    )
+
+
+def need(**changes):
+    base = dict(
+        hydrocarbon_inventory_t=2.0,
+        hydrocarbon_volume_m3=10.0,
+        normally_unmanned=False,
+        initiation="manual",
+    )
+    return BlowdownNeedInputs(**(base | changes))
+
+
+def wall(**changes):
+    base = dict(
+        wall_thickness_m=0.01,
+        outside_diameter_m=0.51,
+        density_kg_m3=7850.0,
+        specific_heat_j_kg_k=500.0,
+        thermal_conductivity_w_m_k=45.0,
+        absorptivity=1.0,
+        emissivity=0.0,
+        convection_coefficient_w_m2_k=0.0,
+        initial_temperature_c=20.0,
+        sink_temperature_c=20.0,
+        property_citation=BASIS,
+    )
+    return WallThermalInputs(**(base | changes))
+
+
+# Strength falls linearly from 400 MPa at 20 degC to 0 at 820 degC:
+# S(T) = 400 - 0.5 (T - 20). Hoop stress at 10 MPa: 10 * 0.50 / 0.02 = 250 MPa.
+STRENGTH = ((20.0, 400.0), (820.0, 0.0))
+
+
+def rupture(curve=((0.0, 10.0), (60.0, 2.0)), strength=STRENGTH):
+    return RuptureInputs(
+        initial_pressure_mpa=curve[0][1],
+        depressuring_curve=curve,
+        pressure_citation=BASIS,
+        strength_curve=strength,
+        strength_citation=BASIS,
+    )
+
+
+# ------------------------------------------------------------------------ need
+
+
+def test_manned_inventory_above_threshold_requires_blowdown():
+    result = screen_blowdown_need(need(), criteria())
+    assert result.depressuring_required
+    assert result.start_delay_s == 180.0
+    assert result.manual_start_delay.citation.edition == "test-A"
+    assert result.exemption_volume is None
+
+
+def test_inventory_below_threshold_and_equal_to_threshold():
+    assert not screen_blowdown_need(
+        need(hydrocarbon_inventory_t=0.5), criteria()
+    ).depressuring_required
+    # Equality is screened as required (inclusivity not established from source).
+    assert screen_blowdown_need(
+        need(hydrocarbon_inventory_t=1.0), criteria()
+    ).depressuring_required
+
+
+def test_unmanned_exemption_inclusive_at_volume():
+    exempt = screen_blowdown_need(
+        need(normally_unmanned=True, hydrocarbon_volume_m3=6.0), criteria()
+    )
+    assert not exempt.depressuring_required
+    assert exempt.exemption_volume.value == 6.0
+    over = screen_blowdown_need(
+        need(normally_unmanned=True, hydrocarbon_volume_m3=6.5), criteria()
+    )
+    assert over.depressuring_required
+
+
+def test_automatic_initiation_has_no_delay_and_needs_no_delay_value():
+    result = screen_blowdown_need(
+        need(initiation="automatic"),
+        criteria(keys={"blowdown_inventory_threshold"}),
+    )
+    assert result.start_delay_s == 0.0
+    assert result.manual_start_delay is None
+
+
+def test_missing_criteria_refused():
+    with pytest.raises(ValueError, match="manual_blowdown_start_delay"):
+        screen_blowdown_need(need(), criteria(keys={"blowdown_inventory_threshold"}))
+    with pytest.raises(ValueError, match="unmanned_exemption_volume"):
+        screen_blowdown_need(
+            need(normally_unmanned=True),
+            criteria(
+                keys={"blowdown_inventory_threshold", "manual_blowdown_start_delay"}
+            ),
+        )
+
+
+def test_switching_edition_changes_need_and_delay():
+    strict = screen_blowdown_need(
+        need(hydrocarbon_inventory_t=0.5),
+        criteria(threshold=0.4, delay=120.0, edition="test-B"),
+    )
+    assert strict.depressuring_required
+    assert strict.start_delay_s == 120.0
+    assert strict.inventory_threshold.citation.edition == "test-B"
+
+
+def test_historical_criteria_require_opt_in():
+    historical = get_criteria("s_dp_001_1996_rev2")
+    with pytest.raises(ValueError, match="superseded"):
+        screen_blowdown_need(need(), historical)
+    result = screen_blowdown_need(need(), historical, allow_test_criteria=True)
+    assert result.inventory_threshold.value == 1.0
+    assert result.start_delay_s == 180.0
+    unmanned = screen_blowdown_need(
+        need(normally_unmanned=True, hydrocarbon_volume_m3=5.0),
+        historical,
+        allow_test_criteria=True,
+    )
+    assert not unmanned.depressuring_required
+    assert unmanned.exemption_volume.value == 6.0
+    assert unmanned.exemption_volume.unit == "m3"
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [
+        dict(hydrocarbon_inventory_t=-1.0),
+        dict(hydrocarbon_volume_m3=math.nan),
+        dict(normally_unmanned=1),
+        dict(initiation="remote"),
+    ],
+)
+def test_invalid_need_inputs_refused(changes):
+    with pytest.raises(ValidationError):
+        need(**changes)
+
+
+# ------------------------------------------------------------------ heat-up
+
+
+def test_adiabatic_heat_up_is_linear():
+    # Closed form: T = T0 + alpha q t / (rho c t_w); 2.5478 K/s for 100 s.
+    result = screen_time_to_rupture(
+        wall(),
+        rupture(curve=((0.0, 0.1),), strength=((0.0, 400.0), (2000.0, 400.0))),
+        FLUX,
+        start_delay_s=0.0,
+        duration_s=100.0,
+    )
+    assert result.status == "no_rupture"
+    assert result.wall_temperature_c[-1] == pytest.approx(
+        20.0 + 1e5 * 100.0 / RHO_C_T, rel=1e-12
+    )
+    assert result.times_s[-1] == 100.0
+    assert result.biot_number == 0.0
+
+
+def test_convective_heat_up_matches_exponential_solution():
+    # Closed form with eps = 0: T = Ts + (q/h)(1 - exp(-t/tau)), tau = rho c t / h.
+    h = 50.0
+    result = screen_time_to_rupture(
+        wall(convection_coefficient_w_m2_k=h),
+        rupture(curve=((0.0, 0.1),), strength=((0.0, 400.0), (3000.0, 400.0))),
+        FLUX,
+        start_delay_s=0.0,
+        duration_s=600.0,
+        time_step_s=2.0,
+    )
+    tau = RHO_C_T / h
+    expected = 20.0 + (1e5 / h) * (1 - math.exp(-600.0 / tau))
+    assert result.wall_temperature_c[-1] == pytest.approx(expected, rel=1e-9)
+    # Bi = h t / k = 50 * 0.01 / 45 = 0.0111 < 0.1.
+    assert result.biot_number == pytest.approx(50.0 * 0.01 / 45.0)
+    assert result.lumped_model_valid
+
+
+def test_radiative_wall_approaches_equilibrium():
+    # Energy balance at steady state: alpha q = eps sigma (T^4 - Ts^4).
+    t_eq = (1e5 / STEFAN_BOLTZMANN + 293.15**4) ** 0.25 - 273.15  # 880.44 degC
+    result = screen_time_to_rupture(
+        wall(emissivity=1.0),
+        rupture(curve=((0.0, 0.1),), strength=((0.0, 400.0), (1500.0, 400.0))),
+        FLUX,
+        start_delay_s=0.0,
+        duration_s=7200.0,
+        time_step_s=5.0,
+    )
+    assert t_eq == pytest.approx(880.438, abs=1e-3)
+    assert result.peak_wall_temperature_c == pytest.approx(t_eq, abs=0.01)
+    assert result.peak_wall_temperature_c <= t_eq + 1e-9
+
+
+# ------------------------------------------------------------------ rupture
+
+
+def test_manual_delay_ruptures_at_full_pressure():
+    # Pressure still 10 MPa at rupture (delay 180 s): sigma_h = 250 MPa.
+    # S(T) = 250 at T = 320 degC; t = 300 K * 39,250 / 100,000 = 117.75 s.
+    result = screen_time_to_rupture(
+        wall(), rupture(), FLUX, start_delay_s=180.0, duration_s=600.0
+    )
+    assert result.status == "rupture"
+    assert result.time_to_rupture_s == pytest.approx(117.75, rel=1e-9)
+    assert result.hoop_stress_mpa[0] == pytest.approx(250.0)
+
+
+def test_immediate_blowdown_delays_rupture():
+    # Pressure falls 10 -> 2 MPa in 60 s; sigma_h = 50 MPa thereafter.
+    # S(T) = 50 at T = 720 degC; t = 700 * 39,250 / 100,000 = 274.75 s.
+    result = screen_time_to_rupture(
+        wall(), rupture(), FLUX, start_delay_s=0.0, duration_s=600.0
+    )
+    assert result.status == "rupture"
+    assert result.time_to_rupture_s == pytest.approx(274.75, rel=1e-9)
+    assert result.pressure_mpa[-1] == pytest.approx(2.0)
+
+
+def test_no_rupture_within_duration_and_curve_range_exceeded():
+    short = screen_time_to_rupture(
+        wall(), rupture(), FLUX, start_delay_s=0.0, duration_s=200.0
+    )
+    assert short.status == "no_rupture"
+    assert short.time_to_rupture_s is None
+    # Curve to 600 degC only: at 2 MPa the wall leaves the range before rupture.
+    capped = screen_time_to_rupture(
+        wall(),
+        rupture(strength=((20.0, 400.0), (600.0, 110.0))),
+        FLUX,
+        start_delay_s=0.0,
+        duration_s=600.0,
+    )
+    assert capped.status == "strength_curve_exceeded"
+    assert capped.time_to_rupture_s is None
+    assert capped.peak_wall_temperature_c <= 600.0
+    # 580 K at 2.5478 K/s = 227.6 s; the stop is the first step past it.
+    assert capped.stop_time_s == pytest.approx(228.0)
+
+
+def test_blowdown_chain_with_historical_criteria():
+    historical = get_criteria("s_dp_001_1996_rev2")
+    manual = screen_blowdown_need(need(), historical, allow_test_criteria=True)
+    automatic = screen_blowdown_need(
+        need(initiation="automatic"), historical, allow_test_criteria=True
+    )
+    flux = historical.require("jet_peak", allow_test_criteria=True)  # 250 kW/m2
+    slow = screen_time_to_rupture(
+        wall(), rupture(), flux, start_delay_s=manual.start_delay_s, duration_s=900.0
+    )
+    fast = screen_time_to_rupture(
+        wall(), rupture(), flux, start_delay_s=automatic.start_delay_s, duration_s=900.0
+    )
+    # 300 K * 39,250 / 250,000 = 47.1 s; 700 K * 39,250 / 250,000 = 109.9 s.
+    assert slow.time_to_rupture_s == pytest.approx(47.1)
+    assert fast.time_to_rupture_s == pytest.approx(109.9)
+    assert fast.incident_flux.citation.clause == "11.3, step 3"
+
+
+@pytest.mark.parametrize(
+    "kwargs",
+    [
+        dict(curve=((5.0, 10.0), (60.0, 2.0))),
+        dict(curve=((0.0, 10.0), (0.0, 2.0))),
+        dict(curve=((0.0, 10.0), (60.0, -1.0))),
+        dict(strength=((20.0, 400.0),)),
+        dict(strength=((20.0, 400.0), (10.0, 300.0))),
+        dict(strength=((20.0, math.nan), (100.0, 300.0))),
+    ],
+)
+def test_bad_curves_refused(kwargs):
+    with pytest.raises((ValueError, ValidationError)):
+        rupture(**kwargs)
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [
+        dict(wall_thickness_m=0.3),
+        dict(absorptivity=0.0),
+        dict(emissivity=1.5),
+        dict(initial_temperature_c=-300.0),
+        dict(property_citation=dict(standard="", edition="1", clause="x")),
+    ],
+)
+def test_bad_wall_inputs_refused(changes):
+    with pytest.raises((ValueError, ValidationError)):
+        wall(**changes)
+
+
+@pytest.mark.parametrize(
+    "kwargs",
+    [
+        dict(start_delay_s=-1.0, duration_s=60.0),
+        dict(start_delay_s=0.0, duration_s=0.0),
+        dict(start_delay_s=0.0, duration_s=60.0, time_step_s=120.0),
+        dict(start_delay_s=math.inf, duration_s=60.0),
+    ],
+)
+def test_bad_run_settings_refused(kwargs):
+    with pytest.raises(ValueError):
+        screen_time_to_rupture(wall(), rupture(), FLUX, **kwargs)
+
+
+def test_wrong_flux_unit_refused():
+    energy = CitedValue(value=14.0, unit="MJ", citation=BASIS)
+    with pytest.raises(ValueError, match="kW/m2"):
+        screen_time_to_rupture(
+            wall(), rupture(), energy, start_delay_s=0.0, duration_s=60.0
+        )

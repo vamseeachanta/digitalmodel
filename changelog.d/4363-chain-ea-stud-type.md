@@ -1,0 +1,1 @@
+- mooring: chain EA depends on construction, 101.0 d^2 kN stud link and 85.4 d^2 kN studless (Orcina "Chain" data); stud link EA at 76 mm moves from 493,270 to 583,376 kN (#4363).

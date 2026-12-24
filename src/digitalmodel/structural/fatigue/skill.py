@@ -151,19 +151,29 @@ def _validate_input(inp: FatigueAssessmentInput) -> None:
             f"Supported: {sorted(_VALID_STANDARDS)}"
         )
 
-    curve_class = inp.sn_curve_name.upper()
     valid_for_standard = _VALID_CLASSES[standard]
-    if curve_class not in valid_for_standard:
+    if _canonical_class(standard, inp.sn_curve_name) is None:
         raise ValueError(
             f"Unknown sn_curve_name '{inp.sn_curve_name}' for standard '{standard}'. "
             f"Valid classes: {sorted(valid_for_standard)}"
         )
 
 
+def _canonical_class(standard: str, name: str) -> str | None:
+    """Listed class matching ``name`` without regard to case, or None.
+
+    Upper-casing alone turned API 'X_prime' into 'X_PRIME', which no list holds (#6321).
+    """
+    for listed in _VALID_CLASSES[standard]:
+        if listed.upper() == name.upper():
+            return listed
+    return None
+
+
 def _get_sn_curve(design_code: str, curve_class: str):
     """Retrieve the appropriate S-N curve object."""
     standard = design_code.upper()
-    cls = curve_class.upper()
+    cls = _canonical_class(standard, curve_class)
     if standard == "DNV":
         return get_dnv_curve(cls)
     elif standard == "API":

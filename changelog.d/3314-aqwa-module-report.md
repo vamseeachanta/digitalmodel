@@ -1,0 +1,1 @@
+- AQWA module report with deck-6, viscous damping, resonance and LIS worked examples; the LIS response transform now returns the data frame when a transform flag is off (#3314).
