@@ -177,7 +177,10 @@ def _spectrum(inp: dict) -> dict:
     two-sided spectrum, whose mirror bins would be integrated) raises
     ValueError, and so does a requested bin k that is not returned. Fewer rows
     (an even record without its Nyquist endpoint) are allowed here; the
-    Nyquist case scores that bin's density directly.
+    Nyquist case scores that bin's density directly. A negative value in the
+    scored density column raises ValueError before the sum, since it would
+    cancel energy in other bins; NaN is left to the sum (comparisons with NaN
+    are false) so it still makes the integral nonfinite.
     """
     from digitalmodel.signal_processing.signal_analysis import SpectralAnalyzer
 
@@ -207,6 +210,10 @@ def _spectrum(inp: dict) -> dict:
     else:
         df = freq[1] - freq[0]
     density = s["psd"] if method == "psd_fft" else s["power"]
+    if (density.to_numpy(dtype=float) < 0).any():
+        raise ValueError("negative power or density: squared FFT moduli scaled by "
+                         "positive factors cannot be negative, and a negative bin "
+                         "would cancel energy in the Parseval sum")
     out = {"dc": float(s["magnitude"].iloc[0]), "mean_square": float(density.sum(skipna=False) * df),
            "f_peak": float(freq[int(np.argmax(density.to_numpy()))]), "n_bins": len(s)}
     if "k" in inp and method in _FFT_GRID_METHODS:

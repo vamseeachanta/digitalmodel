@@ -375,3 +375,53 @@ def test_parseval_refs_do_not_cite_dct_equation():
     # Oppenheim & Schafer (2010) Eq. 8.159 is the DCT-II pair, not DFT Parseval.
     text = run.DEFAULT_CASES.read_text(encoding="utf-8")
     assert "8.159" not in text and "8.6.4" not in text
+
+
+def test_nyquist_rejects_negative_power(fake_analyzer):
+    # 64 at bin 32 plus +64 at bin 1 and -64 at bin 2: (64 + 64 - 64)/64 = 1 m2
+    # would pass, while the positive bins alone hold (64 + 64)/64 = 2 m2.
+    frame = _psd_frame(power_k=64.0, psd_k=0.0, n=33, k=32)
+    frame["frequency"] = np.arange(33) / 64
+    frame.loc[1, "power"] = 64.0
+    frame.loc[2, "power"] = -64.0
+    fake_analyzer.frame = frame
+    assert not run.run([_case("fft-parseval-nyquist-bin")])[0]["passes"]
+
+
+def test_psd_rejects_negative_density(fake_analyzer):
+    # (20.48 + 20.48 - 20.48) x 100/1024 = 2 m2 with bin 40 unchanged.
+    frame = _psd_frame(power_k=2048.0, psd_k=20.48)
+    frame.loc[41, "psd"] = 20.48
+    frame.loc[42, "psd"] = -20.48
+    fake_analyzer.frame = frame
+    assert not run.run([_psd_case()])[0]["passes"]
+
+
+def test_psd_rejects_negative_int32_density(fake_analyzer):
+    # int32 column: 20 at 40, +20 at 41, -20 at 42 sums to 20 x 100/1024 = 1.953125.
+    frame = _psd_frame(power_k=0.0, psd_k=20, psd_dtype=np.int32)
+    frame.loc[41, "psd"] = np.int32(20)
+    frame.loc[42, "psd"] = np.int32(-20)
+    fake_analyzer.frame = frame
+    with pytest.raises(ValueError, match="negative"):
+        run._spectrum(_psd_case()["inputs"])
+
+
+def test_zero_record_rejects_cancelling_power(fake_analyzer):
+    # N = 16, fs = 10: nine rows on k x 10/16 Hz; +1 and -1 at bins 1, 2 sum to 0.
+    frame = _psd_frame(power_k=0.0, psd_k=0.0, n=9, fs=10.0 * 1024 / 16, k=0)
+    frame.loc[1, "power"] = 1.0
+    frame.loc[2, "power"] = -1.0
+    fake_analyzer.frame = frame
+    assert not run.run([_case("fft-zero-record")])[0]["passes"]
+    frame.loc[[1, 2], "power"] = 0.0
+    fake_analyzer.frame = frame
+    assert run.run([_case("fft-zero-record")])[0]["passes"]
+
+
+def test_negative_check_keeps_nan_failing(fake_analyzer):
+    # NaN is not negative: the case still fails through the nonfinite sum.
+    frame = _psd_frame(power_k=2048.0, psd_k=20.48)
+    frame.loc[41, "psd"] = float("nan")
+    fake_analyzer.frame = frame
+    assert np.isnan(run._spectrum(_psd_case()["inputs"])["mean_square"])
