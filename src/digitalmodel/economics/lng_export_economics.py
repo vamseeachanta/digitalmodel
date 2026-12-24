@@ -128,6 +128,11 @@ def shipping_cost_per_mmbtu(
     fob_usd_per_mmbtu: float,
 ) -> tuple[float, float]:
     """Cost per MMBtu delivered and the delivered MMBtu, for one round trip."""
+    # #6299: a zero cargo raised ZeroDivisionError; NaN gave a NaN cost.
+    if not (math.isfinite(loaded_mmbtu) and loaded_mmbtu > 0):
+        raise ValueError(f"loaded_mmbtu must be finite and > 0, got {loaded_mmbtu}")
+    _non_negative("port_and_canal_usd", port_and_canal_usd)
+    _non_negative("fob_usd_per_mmbtu", fob_usd_per_mmbtu)
     b = _frac(boil_off_per_day, "boil_off_per_day")
     lost = loaded_mmbtu * (1 - (1 - b) ** one_way_days.value)
     delivered = loaded_mmbtu - lost
