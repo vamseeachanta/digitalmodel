@@ -213,8 +213,17 @@ class TestStressRangeDomain:
             np.array([100.0, b"50"], dtype=object),
             np.array([100.0, np.datetime64("2026-12-24")], dtype=object),
             np.array([100.0, 100 + 0j], dtype=object),
+            # np.timedelta64 subclasses np.signedinteger, so numbers.Real
+            # accepts it; astype(float) would read 100 s as 100 MPa and NaT
+            # as -9.2e18 (N = inf, zero damage).
+            np.array([100.0, np.timedelta64(100, "s")], dtype=object),
+            np.array([100.0, np.timedelta64("NaT")], dtype=object),
+            np.array([np.timedelta64("NaT")], dtype=object),
         ],
-        ids=["none", "all-none", "bool", "np-bool", "str", "bytes", "datetime64", "complex"],
+        ids=[
+            "none", "all-none", "bool", "np-bool", "str", "bytes", "datetime64", "complex",
+            "timedelta64", "timedelta64-nat", "timedelta64-nat-only",
+        ],
     )
     def test_object_array_with_non_real_still_refused(self, bad):
         from digitalmodel.fatigue.sn_library_api import calculate_endurance, get_curve
@@ -223,6 +232,13 @@ class TestStressRangeDomain:
             get_library_curve("DNV-RP-C203:F:air").cycles(bad)
         with pytest.raises(TypeError, match="stress_range"):
             calculate_endurance(get_curve("DNV-RP-C203:F:air"), bad)
+
+    def test_object_series_with_timedelta64_refused(self):
+        pd = pytest.importorskip("pandas")
+        curve = get_library_curve("DNV-RP-C203:F:air")
+        for td in (np.timedelta64(100, "s"), np.timedelta64("NaT")):
+            with pytest.raises(TypeError, match="stress_range"):
+                curve.cycles(pd.Series([100.0, td], dtype=object))
 
     def test_object_array_with_nan_raises_value_error(self):
         with pytest.raises(ValueError, match="NaN"):

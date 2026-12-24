@@ -302,12 +302,18 @@ def _bilinear_cycles(
     ``stress_range`` (MPa) must be a real number or an array of them: Python
     or NumPy int/float, including an object-dtype array or pandas Series whose
     elements are all such numbers and Python ints beyond int64. Zero and
-    negative stress give ``inf``. NaN raises ValueError; None, booleans, text
-    and other types raise TypeError (#6489).
+    negative stress give ``inf``. NaN raises ValueError; None, booleans, text,
+    dates, timedeltas (including np.timedelta64 and NaT) and other types
+    raise TypeError (#6489). A Python int beyond float range raises
+    OverflowError.
     """
     raw = np.asarray(stress_range)
     if raw.dtype.kind == "O" and all(
-        isinstance(x, numbers.Real) and not isinstance(x, (bool, np.bool_))
+        isinstance(x, numbers.Real)
+        # np.timedelta64 subclasses np.signedinteger, so it passes
+        # numbers.Real; astype(float) would read 100 s as 100 MPa and NaT
+        # as -9.2e18 (N = inf).
+        and not isinstance(x, (bool, np.bool_, np.timedelta64))
         for x in raw.flat
     ):
         try:

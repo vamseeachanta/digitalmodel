@@ -278,7 +278,10 @@ def calculate_endurance(
     ValueError
         If ``stress_range`` contains NaN (#6489).
     TypeError
-        If ``stress_range`` is None, boolean, text or another non-numeric type.
+        If ``stress_range`` is None, boolean, text, a date or timedelta
+        (including ``np.timedelta64`` and NaT) or another non-numeric type.
+    OverflowError
+        If ``stress_range`` holds a Python int beyond float range.
 
     Examples
     --------
