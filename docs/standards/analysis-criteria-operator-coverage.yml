@@ -105,10 +105,9 @@ rows:
     operator: "Criterion(operator=absolute_residual, comparator=<=).evaluate(actual, expected), limit absolute_tolerance of the verification entry"
     class: shared-operator
   - module: src/digitalmodel/ansys/results_extractor.py
-    line: 499
-    operator: "abs(force_val) <= abs(criterion) (local magnitude of parsed convergence value)"
-    class: gap
-    follow_up: 6999
+    line: 57
+    operator: "Criterion(operator=absolute_residual, comparator=<=).evaluate(force value, zero origin), limit |criterion| as printed by the solver"
+    class: shared-operator
   - module: src/digitalmodel/ansys/fatigue_postprocessor.py
     line: 444
     operator: within_limit(utilization, 1.0) from digitalmodel.common.limits
