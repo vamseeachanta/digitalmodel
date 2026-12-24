@@ -1,0 +1,446 @@
+[
+  {
+    "inputs": {
+      "source": "Generic uniform string case for issue 3946. Applies to all fields.",
+      "status": "assumed",
+      "length_m": 1000,
+      "od_m": 0.168275,
+      "wall_m": 0.016,
+      "step_m": 0.002,
+      "steel_kg_m3": 7850,
+      "inside_kg_m3": 1050,
+      "outside_kg_m3": 1050,
+      "gravity_m_s2": 9.81,
+      "modulus_pa": 207000000000,
+      "yield_pa": 550000000,
+      "allowable_ratio": 0.67,
+      "payload_n": 250000,
+      "overpull_n": 50000,
+      "surface_pa": 10000000
+    },
+    "trials": [
+      {
+        "sections": [
+          {
+            "name": "uniform",
+            "depth_top_m": 0.0,
+            "depth_bottom_m": 1000.0,
+            "effective_tension_top_n": 752638.3881046327,
+            "effective_tension_bottom_n": 300000.0,
+            "wall_tension_top_n": 907181.7786737097,
+            "wall_tension_bottom_n": 384650.6982882146,
+            "axial_stress_top_pa": 133696751.49553774,
+            "axial_stress_bottom_pa": 56688251.49553773,
+            "stretch_m": 0.45986715698327413
+          }
+        ],
+        "hook_load_n": 752638.3881046327,
+        "axial_stretch_m": 0.45986715698327413,
+        "ends": [
+          {
+            "depth_m": 0,
+            "axial_pa": 133696751.49553774,
+            "hoop_pa": 55551949.49880779,
+            "radial_pa": -10000000.0,
+            "von_mises_pa": 124604222.54597296,
+            "utilisation": 0.3381390028384612
+          },
+          {
+            "depth_m": 1000,
+            "axial_pa": 56688251.49553773,
+            "hoop_pa": 45251449.49880779,
+            "radial_pa": -20300500.0,
+            "von_mises_pa": 71955286.04573923,
+            "utilisation": 0.1952653624036343
+          }
+        ],
+        "wall_mm": 14.0,
+        "utilisation": 0.3381390028384612,
+        "margin": 0.6618609971615388,
+        "within_limit": true,
+        "axial_stretch_m_pct": 10.108083296011428,
+        "utilisation_pct": 6.270615541372959
+      },
+      {
+        "sections": [
+          {
+            "name": "uniform",
+            "depth_top_m": 0.0,
+            "depth_bottom_m": 1000.0,
+            "effective_tension_top_n": 810594.7953691818,
+            "effective_tension_bottom_n": 300000.0,
+            "wall_tension_top_n": 956450.1114547562,
+            "wall_tension_bottom_n": 367013.4726829801,
+            "axial_stress_top_pa": 124957940.45215777,
+            "axial_stress_bottom_pa": 47949440.452157736,
+            "stretch_m": 0.4176506785128394
+          }
+        ],
+        "hook_load_n": 810594.7953691818,
+        "axial_stretch_m": 0.4176506785128394,
+        "ends": [
+          {
+            "depth_m": 0,
+            "axial_pa": 124957940.45215777,
+            "hoop_pa": 48111302.793055326,
+            "radial_pa": -10000000.0,
+            "von_mises_pa": 117251812.18834893,
+            "utilisation": 0.31818673592496316
+          },
+          {
+            "depth_m": 1000,
+            "axial_pa": 47949440.452157736,
+            "hoop_pa": 37810802.793055326,
+            "radial_pa": -20300500.0,
+            "von_mises_pa": 63787811.757465884,
+            "utilisation": 0.17310125307317745
+          }
+        ],
+        "wall_mm": 16.0,
+        "utilisation": 0.31818673592496316,
+        "margin": 0.6818132640750368,
+        "within_limit": true,
+        "axial_stretch_m_pct": 0.0,
+        "utilisation_pct": 0.0
+      },
+      {
+        "sections": [
+          {
+            "name": "uniform",
+            "depth_top_m": 0.0,
+            "depth_bottom_m": 1000.0,
+            "effective_tension_top_n": 866874.6477318454,
+            "effective_tension_bottom_n": 300000.0,
+            "wall_tension_top_n": 1004293.2167462044,
+            "wall_tension_bottom_n": 349886.4542910594,
+            "axial_stress_top_pa": 118182021.67050673,
+            "axial_stress_bottom_pa": 41173521.670506716,
+            "stretch_m": 0.3849167713551049
+          }
+        ],
+        "hook_load_n": 866874.6477318454,
+        "axial_stretch_m": 0.3849167713551049,
+        "ends": [
+          {
+            "depth_m": 0,
+            "axial_pa": 118182021.67050673,
+            "hoop_pa": 42341957.56853177,
+            "radial_pa": -10000000.0,
+            "von_mises_pa": 111628908.72134313,
+            "utilisation": 0.3029278391352595
+          },
+          {
+            "depth_m": 1000,
+            "axial_pa": 41173521.670506716,
+            "hoop_pa": 32041457.568531767,
+            "radial_pa": -20300500.0,
+            "von_mises_pa": 57454897.342239186,
+            "utilisation": 0.1559155965868092
+          }
+        ],
+        "wall_mm": 18.000000000000004,
+        "utilisation": 0.3029278391352595,
+        "margin": 0.6970721608647406,
+        "within_limit": true,
+        "axial_stretch_m_pct": -7.837628152381459,
+        "utilisation_pct": -4.795579157423491
+      }
+    ]
+  },
+  {
+    "inputs": {
+      "source": "Generic uniform string case for issue 3946. Applies to all fields.",
+      "status": "assumed",
+      "length_m": 2000,
+      "od_m": 0.168275,
+      "wall_m": 0.016,
+      "step_m": 0.002,
+      "steel_kg_m3": 7850,
+      "inside_kg_m3": 1050,
+      "outside_kg_m3": 1050,
+      "gravity_m_s2": 9.81,
+      "modulus_pa": 207000000000,
+      "yield_pa": 550000000,
+      "allowable_ratio": 0.67,
+      "payload_n": 250000,
+      "overpull_n": 50000,
+      "surface_pa": 10000000
+    },
+    "trials": [
+      {
+        "sections": [
+          {
+            "name": "uniform",
+            "depth_top_m": 0.0,
+            "depth_bottom_m": 2000.0,
+            "effective_tension_top_n": 1205276.7762092655,
+            "effective_tension_bottom_n": 300000.0,
+            "wall_tension_top_n": 1359820.1667783423,
+            "wall_tension_bottom_n": 314758.0060073522,
+            "axial_stress_top_pa": 200404751.49553776,
+            "axial_stress_bottom_pa": 46387751.49553772,
+            "stretch_m": 1.192234313966548
+          }
+        ],
+        "hook_load_n": 1205276.7762092655,
+        "axial_stretch_m": 1.192234313966548,
+        "ends": [
+          {
+            "depth_m": 0,
+            "axial_pa": 200404751.49553776,
+            "hoop_pa": 55551949.49880779,
+            "radial_pa": -10000000.0,
+            "von_mises_pa": 186479961.09675846,
+            "utilisation": 0.5060514548080284
+          },
+          {
+            "depth_m": 2000,
+            "axial_pa": 46387751.49553772,
+            "hoop_pa": 34950949.498807766,
+            "radial_pa": -30601000.0,
+            "von_mises_pa": 71955286.04573923,
+            "utilisation": 0.1952653624036343
+          }
+        ],
+        "wall_mm": 14.0,
+        "utilisation": 0.5060514548080284,
+        "margin": 0.4939485451919716,
+        "within_limit": true,
+        "axial_stretch_m_pct": 7.621669390942243,
+        "utilisation_pct": 3.7168785740688604
+      },
+      {
+        "sections": [
+          {
+            "name": "uniform",
+            "depth_top_m": 0.0,
+            "depth_bottom_m": 2000.0,
+            "effective_tension_top_n": 1321189.5907383636,
+            "effective_tension_bottom_n": 300000.0,
+            "wall_tension_top_n": 1467044.906823938,
+            "wall_tension_bottom_n": 288171.62928038597,
+            "axial_stress_top_pa": 191665940.4521578,
+            "axial_stress_bottom_pa": 37648940.45215774,
+            "stretch_m": 1.107801357025679
+          }
+        ],
+        "hook_load_n": 1321189.5907383636,
+        "axial_stretch_m": 1.107801357025679,
+        "ends": [
+          {
+            "depth_m": 0,
+            "axial_pa": 191665940.4521578,
+            "hoop_pa": 48111302.793055326,
+            "radial_pa": -10000000.0,
+            "von_mises_pa": 179797120.44996107,
+            "utilisation": 0.4879162020351725
+          },
+          {
+            "depth_m": 2000,
+            "axial_pa": 37648940.45215774,
+            "hoop_pa": 27510302.79305531,
+            "radial_pa": -30601000.0,
+            "von_mises_pa": 63787811.75746588,
+            "utilisation": 0.17310125307317742
+          }
+        ],
+        "wall_mm": 16.0,
+        "utilisation": 0.4879162020351725,
+        "margin": 0.5120837979648275,
+        "within_limit": true,
+        "axial_stretch_m_pct": 0.0,
+        "utilisation_pct": 0.0
+      },
+      {
+        "sections": [
+          {
+            "name": "uniform",
+            "depth_top_m": 0.0,
+            "depth_bottom_m": 2000.0,
+            "effective_tension_top_n": 1433749.2954636908,
+            "effective_tension_bottom_n": 300000.0,
+            "wall_tension_top_n": 1571167.8644780498,
+            "wall_tension_bottom_n": 262354.3395677597,
+            "axial_stress_top_pa": 184890021.67050675,
+            "axial_stress_bottom_pa": 30873021.67050671,
+            "stretch_m": 1.0423335427102098
+          }
+        ],
+        "hook_load_n": 1433749.2954636908,
+        "axial_stretch_m": 1.0423335427102098,
+        "ends": [
+          {
+            "depth_m": 0,
+            "axial_pa": 184890021.67050675,
+            "hoop_pa": 42341957.56853177,
+            "radial_pa": -10000000.0,
+            "von_mises_pa": 174702249.05257705,
+            "utilisation": 0.4740902280938319
+          },
+          {
+            "depth_m": 2000,
+            "axial_pa": 30873021.67050671,
+            "hoop_pa": 21740957.568531755,
+            "radial_pa": -30601000.0,
+            "von_mises_pa": 57454897.34223917,
+            "utilisation": 0.15591559658680915
+          }
+        ],
+        "wall_mm": 18.000000000000004,
+        "utilisation": 0.4740902280938319,
+        "margin": 0.525909771906168,
+        "within_limit": true,
+        "axial_stretch_m_pct": -5.909706997583298,
+        "utilisation_pct": -2.8336779725023242
+      }
+    ]
+  },
+  {
+    "inputs": {
+      "source": "Generic uniform string case for issue 3946. Applies to all fields.",
+      "status": "assumed",
+      "length_m": 3000,
+      "od_m": 0.168275,
+      "wall_m": 0.016,
+      "step_m": 0.002,
+      "steel_kg_m3": 7850,
+      "inside_kg_m3": 1050,
+      "outside_kg_m3": 1050,
+      "gravity_m_s2": 9.81,
+      "modulus_pa": 207000000000,
+      "yield_pa": 550000000,
+      "allowable_ratio": 0.67,
+      "payload_n": 250000,
+      "overpull_n": 50000,
+      "surface_pa": 10000000
+    },
+    "trials": [
+      {
+        "sections": [
+          {
+            "name": "uniform",
+            "depth_top_m": 0.0,
+            "depth_bottom_m": 3000.0,
+            "effective_tension_top_n": 1657915.164313898,
+            "effective_tension_bottom_n": 300000.0,
+            "wall_tension_top_n": 1812458.5548829748,
+            "wall_tension_bottom_n": 244865.31372648978,
+            "axial_stress_top_pa": 267112751.49553776,
+            "axial_stress_bottom_pa": 36087251.49553771,
+            "stretch_m": 2.197101470949822
+          }
+        ],
+        "hook_load_n": 1657915.164313898,
+        "axial_stretch_m": 2.197101470949822,
+        "ends": [
+          {
+            "depth_m": 0,
+            "axial_pa": 267112751.49553776,
+            "hoop_pa": 55551949.49880779,
+            "radial_pa": -10000000.0,
+            "von_mises_pa": 250845079.7464657,
+            "utilisation": 0.6807193480229734
+          },
+          {
+            "depth_m": 3000,
+            "axial_pa": 36087251.49553771,
+            "hoop_pa": 24650449.498807777,
+            "radial_pa": -40901500.0,
+            "von_mises_pa": 71955286.04573923,
+            "utilisation": 0.1952653624036343
+          }
+        ],
+        "wall_mm": 14.0,
+        "utilisation": 0.6807193480229734,
+        "margin": 0.3192806519770266,
+        "within_limit": true,
+        "axial_stretch_m_pct": 6.116994416553223,
+        "utilisation_pct": 2.573090433697711
+      },
+      {
+        "sections": [
+          {
+            "name": "uniform",
+            "depth_top_m": 0.0,
+            "depth_bottom_m": 3000.0,
+            "effective_tension_top_n": 1831784.386107545,
+            "effective_tension_bottom_n": 300000.0,
+            "wall_tension_top_n": 1977639.7021931196,
+            "wall_tension_bottom_n": 209329.7858777917,
+            "axial_stress_top_pa": 258373940.45215777,
+            "axial_stress_bottom_pa": 27348440.452157736,
+            "stretch_m": 2.0704520355385183
+          }
+        ],
+        "hook_load_n": 1831784.386107545,
+        "axial_stretch_m": 2.0704520355385183,
+        "ends": [
+          {
+            "depth_m": 0,
+            "axial_pa": 258373940.45215777,
+            "hoop_pa": 48111302.793055326,
+            "radial_pa": -10000000.0,
+            "von_mises_pa": 244552522.19256243,
+            "utilisation": 0.6636432081209293
+          },
+          {
+            "depth_m": 3000,
+            "axial_pa": 27348440.452157736,
+            "hoop_pa": 17209802.793055292,
+            "radial_pa": -40901500.0,
+            "von_mises_pa": 63787811.75746588,
+            "utilisation": 0.17310125307317742
+          }
+        ],
+        "wall_mm": 16.0,
+        "utilisation": 0.6636432081209293,
+        "margin": 0.33635679187907075,
+        "within_limit": true,
+        "axial_stretch_m_pct": 0.0,
+        "utilisation_pct": 0.0
+      },
+      {
+        "sections": [
+          {
+            "name": "uniform",
+            "depth_top_m": 0.0,
+            "depth_bottom_m": 3000.0,
+            "effective_tension_top_n": 2000623.943195536,
+            "effective_tension_bottom_n": 300000.0,
+            "wall_tension_top_n": 2138042.512209895,
+            "wall_tension_bottom_n": 174822.22484446003,
+            "axial_stress_top_pa": 251598021.67050675,
+            "axial_stress_bottom_pa": 20572521.6705067,
+            "stretch_m": 1.9722503140653147
+          }
+        ],
+        "hook_load_n": 2000623.943195536,
+        "axial_stretch_m": 1.9722503140653147,
+        "ends": [
+          {
+            "depth_m": 0,
+            "axial_pa": 251598021.67050675,
+            "hoop_pa": 42341957.56853177,
+            "radial_pa": -10000000.0,
+            "von_mises_pa": 239751231.30807766,
+            "utilisation": 0.6506139248523138
+          },
+          {
+            "depth_m": 3000,
+            "axial_pa": 20572521.6705067,
+            "hoop_pa": 11440457.568531752,
+            "radial_pa": -40901500.0,
+            "von_mises_pa": 57454897.34223917,
+            "utilisation": 0.15591559658680915
+          }
+        ],
+        "wall_mm": 18.000000000000004,
+        "utilisation": 0.6506139248523138,
+        "margin": 0.34938607514768616,
+        "within_limit": true,
+        "axial_stretch_m_pct": -4.74300876270537,
+        "utilisation_pct": -1.963296408247306
+      }
+    ]
+  }
+]

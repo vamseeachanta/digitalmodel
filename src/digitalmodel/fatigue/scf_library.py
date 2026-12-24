@@ -23,6 +23,7 @@ References
 """
 
 import math
+import numbers
 from typing import Literal
 
 from pydantic import BaseModel
@@ -115,6 +116,20 @@ class SCFResult(BaseModel):
 # Efthymiou SCF equations — T/Y joints
 # ---------------------------------------------------------------------------
 
+def _require_factor_inputs(beta: object, gamma: object, alpha: object) -> None:
+    """Refuse non-real, boolean, NaN or out-of-range short-chord inputs (#4068).
+
+    NumPy integer and floating scalars are accepted; ``None``, ``bool``,
+    ``numpy.bool_`` and strings raise ``ValueError`` naming the input.
+    """
+    for name, value in (("beta", beta), ("gamma", gamma), ("alpha", alpha)):
+        if isinstance(value, bool) or not isinstance(value, numbers.Real):
+            raise ValueError(f"{name} must be a real number, got {value!r}")
+    require_inputs(
+        beta=(beta, "fraction"), gamma=(gamma, "positive"), alpha=(alpha, "positive")
+    )
+
+
 def short_chord_factor_f1(beta: float, gamma: float, alpha: float) -> float:
     """Efthymiou short-chord correction factor F1 (axial saddle terms).
 
@@ -138,7 +153,7 @@ def short_chord_factor_f1(beta: float, gamma: float, alpha: float) -> float:
     gamma : float — chord radius/thickness ratio D/(2T).
     alpha : float — chord length parameter 2L/D.
     """
-    require_inputs(beta=(beta, 'fraction'))  # #5364
+    _require_factor_inputs(beta, gamma, alpha)  # #5364, #4068
     if alpha >= 12.0:
         return 1.0
     return 1.0 - (0.83 * beta - 0.56 * beta**2 - 0.02) * gamma**0.23 * math.exp(
@@ -158,7 +173,7 @@ def short_chord_factor_f2(beta: float, gamma: float, alpha: float) -> float:
     ``beta=d/D``, ``gamma=D/(2T)``, ``alpha=2L/D``. For ``alpha >= 12``,
     return exactly 1.0. F2 corrects both axial saddles, never the crowns.
     """
-    require_inputs(beta=(beta, 'fraction'))  # #5364
+    _require_factor_inputs(beta, gamma, alpha)  # #5364, #4068
     if alpha >= 12.0:
         return 1.0
     return 1.0 - (1.43 * beta - 0.97 * beta**2 - 0.03) * gamma**0.04 * math.exp(
@@ -178,6 +193,7 @@ def short_chord_factor_f3(beta: float, gamma: float, alpha: float) -> float:
     ``beta=d/D``, ``gamma=D/(2T)``, ``alpha=2L/D``. For ``alpha >= 12``,
     return exactly 1.0. IPB crown terms take no short-chord correction.
     """
+    _require_factor_inputs(beta, gamma, alpha)  # #4068
     if alpha >= 12.0:
         return 1.0
     return 1.0 - 0.55 * beta**1.8 * gamma**0.16 * math.exp(
@@ -232,15 +248,14 @@ def _check_efthymiou_ty_inputs(geom: TubularJointGeometry) -> None:
     ``2.5*D`` default). The non-dimensional parameters must then lie inside
     :data:`_EFTHYMIOU_VALIDITY`; outside it the equations are not established.
     The box implies ``d <= D``, ``t <= T`` and walls thinner than the radius.
+    A non-real value assigned after construction (bool, ``numpy.bool_``,
+    None, text, complex, date, timedelta, masked) raises ``TypeError``.
     """
+    from digitalmodel.common import validate as _v  # #6778
+
     for name in ("D", "T", "d", "t", "theta"):
-        value = getattr(geom, name)
-        if not math.isfinite(value) or value <= 0.0:
-            raise ValueError(f"{name} must be finite and > 0, got {value!r}")
-    if not math.isfinite(geom.L) or geom.L < 0.0:
-        raise ValueError(
-            f"L must be finite and >= 0 (0 selects 2.5*D), got {geom.L!r}"
-        )
+        _v.positive(name, getattr(geom, name))
+    _v.non_negative("L", geom.L)  # 0 selects 2.5*D
     for name, (lo, hi) in _EFTHYMIOU_VALIDITY.items():
         value = getattr(geom, name)
         if not lo <= value <= hi:
@@ -251,7 +266,10 @@ def _check_efthymiou_ty_inputs(geom: TubularJointGeometry) -> None:
 
 
 def efthymiou_ty_axial(
-    geom: TubularJointGeometry, *, chord_ends: Literal["fixed", "pinned"] = "fixed",
+    geom: TubularJointGeometry,
+    *,
+    chord_ends: Literal["fixed", "pinned", "general"] = "fixed",
+    fixity: float | None = None,
 ) -> SCFResult:
     """T/Y axial SCF, DNV-RP-C203 (2021) App. B Table B-1; OTC 4829 (1988).
 
@@ -260,7 +278,7 @@ def efthymiou_ty_axial(
     ``20 <= theta <= 90`` deg, with ``beta=d/D``, ``tau=t/T``,
     ``gamma=D/(2T)``, ``alpha=2L/D``. Non-finite or non-positive dimensions,
     a negative ``L`` and any value outside the range raise ``ValueError``
-    naming the input.
+    naming the input; a non-real value set later raises ``TypeError``.
 
     Worked case (pinned in ``tests/fatigue/test_scf_library.py``): D 1000,
     T 40, d 500, t 20 mm, theta 90 deg, L 10,000 mm, fixed ends gives chord
@@ -268,18 +286,69 @@ def efthymiou_ty_axial(
 
     Fixed ends use F1 on both saddles; pinned ends use F2 for ``alpha < 12``.
     Default ``L=2.5*D`` gives ``alpha=5``. Crowns are never factor-corrected.
-    Pinned approximation: F2 applied to fixed-end saddle form; Eqn-5/6/7
-    general-fixity base equations deferred because the appendix is unavailable.
-    Fixed-end crowns (Eqns 2/4) and saddles (Eqns 1/3) are retained.
-    An upper bound is not established: retained crowns may understate the
-    general-fixity brace SCF at oblique angles when the brace crown governs.
+    Pinned: the fixed-end saddle forms with F2, and the fixed-end crown forms
+    uncorrected. This is the
+    general-fixity set below at ``C = 0.5`` (``C1 = 0``, ``C2 = 0.25``,
+    ``C3 = 0.1``), the lower end of the stated range. It is not an upper
+    bound: a larger ``C`` raises both crowns, so the brace crown can govern
+    at oblique angles. Use ``chord_ends="general"`` with the analysed ``C``.
+
+    General fixity (``chord_ends="general"``, ``fixity=C``, ``0.5 <= C <=
+    1.0``, typically 0.7), DNV-RP-C203 (October 2011) App. B Table B-1,
+    Eqns 5, 6a, (3) and 7a, checked against the public October 2011 text::
+
+        chord saddle = [Eqn 1 + C1 (0.8 alpha - 6) tau beta^2
+                        (1 - beta^2)^0.5 sin^2(2 theta)] * F2      (5)
+        chord crown  = gamma^0.2 tau (2.65 + 5 (beta - 0.65)^2)
+                       + tau beta (C2 alpha - 3) sin(theta)          (6a)
+        brace saddle = Eqn 3 * F2
+        brace crown  = 3 + gamma^1.2 (0.12 exp(-4 beta) + 0.011 beta^2
+                       - 0.045) + beta tau (C3 alpha - 1.2)          (7a)
+
+    with ``C1 = 2 (C - 0.5)``, ``C2 = C/2`` and ``C3 = C/5``. ``fixity`` is
+    required for ``"general"`` and refused for the other two options.
     """
-    if chord_ends not in ("fixed", "pinned"):
-        raise ValueError("chord_ends must be 'fixed' or 'pinned'")
+    if chord_ends not in ("fixed", "pinned", "general"):
+        raise ValueError("chord_ends must be 'fixed', 'pinned' or 'general'")
+    if chord_ends == "general":
+        if isinstance(fixity, bool) or not isinstance(fixity, numbers.Real):
+            raise ValueError(
+                "fixity (chord end fixity parameter C) is required as a real "
+                f"number for chord_ends='general', got {fixity!r}"
+            )
+        c_fix = float(fixity)
+        if not math.isfinite(c_fix) or not 0.5 <= c_fix <= 1.0:
+            raise ValueError(
+                f"fixity C={fixity!r} is outside 0.5 <= C <= 1.0 "
+                "(DNV-RP-C203 App. B Table B-1)"
+            )
+    elif fixity is not None:
+        raise ValueError(
+            "fixity applies only to chord_ends='general'; "
+            f"got chord_ends={chord_ends!r}"
+        )
     _check_efthymiou_ty_inputs(geom)
     b, g, t, a = geom.beta, geom.gamma, geom.tau, geom.alpha
     sin_th = math.sin(math.radians(geom.theta))
     scf_cs, scf_cc, scf_bs, scf_bc = _axial_base_terms(b, g, t, a, sin_th)
+    if chord_ends == "general":
+        c1, c2, c3 = 2.0 * (c_fix - 0.5), c_fix / 2.0, c_fix / 5.0
+        # Eqn 5: Eqn 1 plus the fixity term (F2 applied below).
+        scf_cs += (
+            c1 * (0.8 * a - 6.0) * t * b**2 * math.sqrt(1.0 - b**2)
+            * math.sin(2.0 * math.radians(geom.theta)) ** 2
+        )
+        # Eqn 6a: chord crown with C2 in place of 0.25.
+        scf_cc = (
+            g**0.2 * t * (2.65 + 5.0 * (b - 0.65) ** 2)
+            + t * b * (c2 * a - 3.0) * sin_th
+        )
+        # Eqn 7a: brace crown with C3 in place of 0.1.
+        scf_bc = (
+            3.0
+            + g**1.2 * (0.12 * math.exp(-4.0 * b) + 0.011 * b**2 - 0.045)
+            + b * t * (c3 * a - 1.2)
+        )
     factor = short_chord_factor_f1 if chord_ends == "fixed" else short_chord_factor_f2
     correction = factor(b, g, a)
     scf_cs *= correction
@@ -289,15 +358,23 @@ def efthymiou_ty_axial(
     scf_brace = max(abs(scf_bs), abs(scf_bc), 1.0)
 
     factor_name = "F1" if chord_ends == "fixed" else "F2"
-    approximation = (
-        "; fixed-end base approximation; upper bound not established"
-        if chord_ends == "pinned" else ""
-    )
+    if chord_ends == "pinned":
+        approximation = (
+            "; fixed-end base approximation (general fixity C=0.5); "
+            "upper bound not established"
+        )
+        eqns = factor_name
+    elif chord_ends == "general":
+        approximation = f", C={c_fix:g}"
+        eqns = f"Eqns 5, 6a, 3, 7a, {factor_name}"
+    else:
+        approximation = ""
+        eqns = factor_name
     return SCFResult(
         scf_chord=round(scf_chord, 3),
         scf_brace=round(scf_brace, 3),
         method=f"Efthymiou T/Y axial, {chord_ends} chord ends{approximation} "
-        f"(DNV-RP-C203 App. B Table B-1, {factor_name})",
+        f"(DNV-RP-C203 App. B Table B-1, {eqns})",
     )
 
 
@@ -307,17 +384,18 @@ def efthymiou_ty_ipb(geom: TubularJointGeometry) -> SCFResult:
     DNV-RP-C203 (October 2011) App. B, Table B-1, Eqns 8 and 9; OTC 4829 (1988).
     No short-chord correction — DNV-RP-C203 App. B marks IPB crowns 'None'.
 
-    Validity range of Tables B-1 to B-5: 0.2 ≤ β ≤ 1.0, 0.2 ≤ τ ≤ 1.0,
-    8 ≤ γ ≤ 32, 4 ≤ α ≤ 40, 20° ≤ θ ≤ 90°. It is not enforced here.
+    Validity range of Tables B-1 to B-5, enforced as in
+    :func:`efthymiou_ty_axial`: 0.2 ≤ β ≤ 1.0, 0.2 ≤ τ ≤ 1.0, 8 ≤ γ ≤ 32,
+    4 ≤ α ≤ 40, 20° ≤ θ ≤ 90°. Non-finite or non-positive dimensions, a
+    negative ``L`` and values outside the range raise ``ValueError`` naming
+    the input; a non-real value assigned after construction raises
+    ``TypeError`` (#6778). The model itself turns ``True`` into 1.0, which
+    then fails the box. Eqns 8-9 do not use α, but α is still checked.
 
-    Parameters
-    ----------
-    geom : TubularJointGeometry
-
-    Returns
-    -------
-    SCFResult
+    Worked case: D 1000, T 50, d 500, t 25 mm, theta 90 deg gives chord
+    1.838 and brace 2.249 (``tests/fatigue/test_scf_library.py``).
     """
+    _check_efthymiou_ty_inputs(geom)
     b = geom.beta
     g = geom.gamma
     t = geom.tau
@@ -347,8 +425,21 @@ def efthymiou_ty_opb(geom: TubularJointGeometry) -> SCFResult:
 
     DNV-RP-C203 (October 2011) App. B, Table B-1, Eqns 10 and 11; OTC 4829
     (1988). F3 reduces both saddles for ``alpha < 12``; ``alpha >= 12`` is
-    unreduced. The brace saddle is a multiple of the chord saddle.
+    unreduced. The brace saddle (Eqn 11) is a multiple of the chord saddle::
+
+        chord saddle = gamma tau beta (1.7 - 1.05 beta^3) sin(theta)^1.6 * F3
+        brace saddle = tau^-0.54 gamma^-0.05 (0.99 - 0.47 beta + 0.08 beta^4)
+                       * chord saddle
+
+    Worked case (``tests/fatigue/test_short_chord_factors.py``): D 1200,
+    T 50, d 600, t 25 mm, theta 90 deg, L 7200 mm (alpha 12, F3 = 1) gives
+    chord 4.706 and brace 4.593; the default L (alpha 5) gives 4.288 / 4.185.
+
+    The validity range of :func:`efthymiou_ty_axial` is enforced: inputs
+    outside it, non-finite or non-positive dimensions and a negative ``L``
+    raise ``ValueError`` naming the input (#4068).
     """
+    _check_efthymiou_ty_inputs(geom)
     b = geom.beta
     g = geom.gamma
     t = geom.tau

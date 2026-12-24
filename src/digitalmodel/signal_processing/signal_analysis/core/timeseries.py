@@ -339,17 +339,27 @@ class TimeSeriesProcessor:
         -------
         np.ndarray
             Indices of zero crossings. Index i means the crossing lies
-            between samples i and i+1. Samples exactly on zero and NaN
-            samples are skipped, so -1, 0, 1 is one crossing (index 1)
-            and 1, 0, 1 is none.
+            between samples i and i+1, both observed. Samples exactly on
+            zero are skipped, so -1, 0, 1 is one crossing (index 1) and
+            1, 0, 1 is none. NaN and infinite samples split the signal:
+            a sign change across such a gap is not reported, because no
+            pair of observed samples brackets it.
         """
-        sign = np.sign(np.asarray(signal, dtype=float))
+        values = np.asarray(signal, dtype=float)
+        sign = np.sign(values)
+        finite = np.isfinite(values)
 
-        # Keep only samples with a definite sign; a run of zero (or NaN)
-        # samples between two signs is one crossing, not two.
-        kept = np.flatnonzero(np.isfinite(sign) & (sign != 0))
+        # Keep only samples with a definite sign; a run of zero samples
+        # between two signs is one crossing, not two.
+        kept = np.flatnonzero(finite & (sign != 0))
         sign_change = np.diff(sign[kept])
-        # Report the sample just before the first one with the new sign.
+        # Gap number of each sample; two kept samples belong to the same
+        # observed segment only if no NaN/inf lies between them.
+        gap = np.cumsum(~finite)
+        sign_change[gap[kept[1:]] != gap[kept[:-1]]] = 0
+        # Report the sample just before the first one with the new sign;
+        # within a segment it is either the old sign or a zero, so the
+        # root lies in [index, index + 1].
         index = kept[1:] - 1
 
         if direction == 'both':

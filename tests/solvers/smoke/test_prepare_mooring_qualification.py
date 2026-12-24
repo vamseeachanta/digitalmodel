@@ -119,8 +119,11 @@ def test_failed_generation_retains_inputs_and_partial_output(
     """Expected bytes are supplied by the fixture; no native construction occurs."""
     original = error_type("injected generation failure")
 
-    def fail(self, bundle, *, allow_validation_errors):
+    def fail(self, bundle, *, allow_validation_errors, revision_sources,
+             starting_guess_lines=frozenset()):
         assert allow_validation_errors is False
+        assert revision_sources is None
+        assert starting_guess_lines == frozenset()
         (bundle / "partial.yml").write_bytes(b"partial: evidence\n")
         raise original
 
