@@ -355,14 +355,14 @@ class PerformanceVisualizer:
         print("="*60)
 
 
-def main():
+def main(argv=None):
     """Main entry point."""
     parser = argparse.ArgumentParser(description="Generate performance charts")
     parser.add_argument('--input', required=True, help='Path to metrics JSON file')
     parser.add_argument('--output', default='docs/charts/phase3/performance',
                        help='Output directory for charts')
 
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
 
     visualizer = PerformanceVisualizer(args.input, args.output)
     visualizer.generate_all_charts()

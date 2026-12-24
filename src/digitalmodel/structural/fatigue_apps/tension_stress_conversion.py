@@ -432,16 +432,21 @@ def main():
         viz_path = Path(args.output_dir) / "lookup_visualization.png"
         converter.visualize_lookup_table(viz_path)
     
+    # Match each file to the longest SCF location in its name
+    locations = {loc: loc for loc in sorted(converter.scf_dict, key=lambda k: -len(str(k)))}
+
     if args.single_file:
         # Process single file
-        result = converter.process_rainflow_results(args.single_file)
+        name = Path(args.single_file).name
+        location = next((loc for loc in locations if str(loc) in name), None)
+        result = converter.process_rainflow_results(args.single_file, location)
         output_path = Path(args.output_dir) / f"{Path(args.single_file).stem}_stress.csv"
         converter.save_stress_data(result, output_path)
         logger.info(f"Processed {args.single_file}")
         logger.info(f"Results saved to: {output_path}")
     else:
         # Process batch
-        summary = converter.process_batch(args.input_dir, args.pattern)
+        summary = converter.process_batch(args.input_dir, args.pattern, locations)
         logger.info("Stress conversion complete!")
         logger.info(f"Processed {len(summary)} files")
         logger.info(f"Results saved to: {args.output_dir}")
