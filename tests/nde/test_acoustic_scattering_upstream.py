@@ -12,12 +12,15 @@ from __future__ import annotations
 
 import inspect
 import math
+from pathlib import Path
 from unittest.mock import patch
 
 import numpy as np
 import pytest
 
 from digitalmodel.nde.well_acoustic import acoustic_scattering_loader as mod
+
+ROOT = Path(__file__).resolve().parents[2]
 
 UPSTREAM_ACOUSTIC_DATASETS = {
     "acoustic_scattering_maze",
@@ -36,10 +39,11 @@ class _UpstreamSignatureWellDataset:
         well_base_path=None,
         well_dataset_name=None,
         well_split_name=None,
-        include_filters=(),
-        exclude_filters=(),
+        include_filters=[],  # noqa: B006 - 1.2.0 uses list defaults
+        exclude_filters=[],  # noqa: B006
         use_normalization=False,
         normalization_type=None,
+        max_rollout_steps=100,
         n_steps_input=1,
         n_steps_output=1,
         min_dt_stride=1,
@@ -94,10 +98,79 @@ def test_numpy_integer_n_steps_accepted():
     assert _stream(n_steps=np.int32(4))["n_steps"] == 4
 
 
-@pytest.mark.parametrize("bad", [0, -1, math.nan, 2.5, True, "3", None])
+@pytest.mark.parametrize(
+    "bad",
+    [
+        0,
+        -1,
+        math.nan,
+        2.5,
+        True,
+        "3",
+        None,
+        np.timedelta64("NaT"),
+        np.timedelta64(3, "s"),
+    ],
+)
 def test_invalid_n_steps_rejected(bad):
     with pytest.raises((ValueError, TypeError), match="n_steps"):
         _stream(n_steps=bad)
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        np.timedelta64("NaT"),
+        np.timedelta64(3, "s"),
+        np.timedelta64(3),
+        np.timedelta64(0),
+        np.timedelta64(-1, "D"),
+        np.datetime64("2026-12-24"),
+        np.float64("nan"),
+        np.bool_(True),
+        np.array(3),
+    ],
+)
+def test_numpy_non_integer_n_steps_type_error(bad):
+    # np.timedelta64 subclasses np.signedinteger, so numbers.Integral accepts it;
+    # NaT compares False with every count, so the loop would read the whole split.
+    with pytest.raises(TypeError, match="n_steps"):
+        _stream(n_steps=bad)
+
+
+@pytest.mark.parametrize(
+    ("count", "expected"),
+    [
+        (np.int8(1), 1),
+        (np.int64(4), 4),
+        (np.uint8(20), 20),
+        (np.uint64(2**64 - 1), 20),
+    ],
+)
+def test_numpy_integer_n_steps_counts(count, expected):
+    # The stub holds 20 items, so a larger request returns all 20.
+    assert _stream(n_steps=count)["n_steps"] == expected
+
+
+def test_numpy_unsigned_zero_n_steps_value_error():
+    with pytest.raises(ValueError, match="n_steps"):
+        _stream(n_steps=np.uint8(0))
+
+
+def test_public_text_matches_upstream():
+    """Pack row and module docstring describe the 1.2.0 keywords and dataset card."""
+    pack = (ROOT / "src/digitalmodel/nde/docs/agent-pack.md").read_text(encoding="utf-8")
+    row = next(
+        line
+        for line in pack.splitlines()
+        if line.startswith("| backend compatibility |")
+    )
+    assert "Code uses dataset_name and split" not in row
+    assert "open integration defect" not in row
+    assert "well_split_name" in row
+    # Upstream card: two smoothly varying sub-domains, one discontinuous interface.
+    assert "piecewise-constant" not in mod.__doc__
+    assert "two smoothly varying media" in mod.__doc__
 
 
 def test_real_welldataset_accepts_loader_keywords():
