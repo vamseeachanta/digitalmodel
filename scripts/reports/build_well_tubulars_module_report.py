@@ -33,6 +33,22 @@ SOURCES = [f"{PACKAGE}/{name}" for name in (
 # Every public top-level class or function, per file. Drift fails the build.
 # Status words: "Evaluated" means exercised in section 5 against hand arithmetic.
 INVENTORY = {
+    "api_5c3_collapse.py": {
+        "formula_factors": "Collapse formula factors A, B, C from the yield strength. NOT_EVALUATED.",
+        "transition_factors": "Transition collapse factors F and G. NOT_EVALUATED.",
+        "yield_collapse_pressure": "Yield-strength collapse pressure [psi]. NOT_EVALUATED.",
+        "plastic_collapse_pressure": "Plastic collapse pressure [psi]. NOT_EVALUATED.",
+        "transition_collapse_pressure": "Transition collapse pressure [psi]. NOT_EVALUATED.",
+        "elastic_collapse_pressure": "Elastic collapse pressure [psi]. NOT_EVALUATED.",
+        "collapse_regime_limits": "D/t limits between the collapse regimes. NOT_EVALUATED.",
+        "collapse_pressure_from_factors": "Collapse pressure [psi] and regime for given formula factors. NOT_EVALUATED.",
+        "pipe_end_areas": "Areas enclosed by the outside and inside diameters. NOT_EVALUATED.",
+        "axial_stress_from_effective_tension": "Axial wall stress from an effective tension [psi]. NOT_EVALUATED.",
+        "axial_stress_equivalent_yield": "Yield strength of the axial-stress-equivalent grade [psi]. NOT_EVALUATED.",
+        "equivalent_external_pressure": "Equivalent external pressure with internal pressure [psi]. NOT_EVALUATED.",
+        "burst_pressure": "Internal yield pressure with a stated wall tolerance [psi]. NOT_EVALUATED.",
+        "fluid_column_pressure": "Pressure at the foot of a fluid column; unit-neutral. NOT_EVALUATED.",
+    },
     "casing.py": {
         "CasingGrade": "Frozen grade record: minimum and maximum yield, minimum tensile [psi]. Catalog values NOT_EVALUATED.",
         "casing_grade": "Case-insensitive grade lookup; KeyError on unknown grade. Evaluated (P110).",
