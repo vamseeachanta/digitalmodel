@@ -110,9 +110,20 @@ does not authenticate a project-specific alpha or standards citation.
 
 Issue #2769 acceptance and audit #2747, section 12 require alpha selection
 to account for planned operation period, design significant wave height and
-forecast level. This is an evidence requirement; no standard designation,
-edition, clause, table or selection relationship has been verified here.
-The API does not yet accept those selection inputs or qualified citations.
+forecast level. `alpha_factor.wave_alpha_factor` now selects the wave alpha
+from DNV-OS-H101, October 2011, Sec.4 B702, B705, B707 and B708, Tables 4-1
+to 4-3, checked against the public PDF on rules.dnv.com (values and clause
+numbers only). T_POP in (0, 72] h selects a row; there is no interpolation
+between rows. Design Hs of at least 1 m interpolates linearly between the 1,
+2, 4 and 6 m columns. Forecast level C (one forecast, or the mean of two or
+more) uses Table 4-1, B (highest of two sources) Table 4-2, and A (with a
+meteorologist at site) Table 4-3. The monitoring Tables 4-4 and 4-5 are not
+implemented. Whether DNV-ST-N001, which replaced DNV-OS-H101, keeps these
+values was not checked, so that match is assumed.
+
+`operation_envelope` does not call this selector yet. It does not accept the
+selection inputs, and the motion limits of table B6 still have no standard
+clause.
 
 Every computed result therefore retains `unverified_screening` and carries
 `citation_sidecar.qualification.status = "NOT_EVALUATED"`. This status concerns
@@ -133,8 +144,8 @@ is referenced only when the operation matches its catalogue entry; custom
 operations, including changed operations reusing a catalogue key, carry a null
 `catalogue_table`. Separate results receive independent metadata records.
 
-Later work must confirm the applicable designation, edition and governing
-clauses from authorized references, document alpha selection over the required
-dependencies, and validate citations against the actual inputs before permitting
-qualified status. No licensed standard content or new engineering limit is
+Later work must pass the selection inputs and the selector's citation record
+into the envelope result, find a clause or project basis for the motion limits,
+and validate citations against the actual inputs before permitting qualified
+status. No licensed standard content or new engineering limit is
 introduced by these gap records.
