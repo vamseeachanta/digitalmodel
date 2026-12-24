@@ -910,7 +910,7 @@ extractor.generate_html_report()
         print("\n" + "=" * 80)
 
 
-def main():
+def main(argv=None):
     """Main execution function."""
     import argparse
 
@@ -924,7 +924,7 @@ def main():
     parser.add_argument('--output', type=str, default='data/marine_engineering/hydrodynamic',
                        help='Output directory for data files')
 
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
 
     # Create extractor
     extractor = HydrodynamicCoefficientExtractor(

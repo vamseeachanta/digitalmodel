@@ -166,6 +166,94 @@ class TestGigoDiagnosticCauses:
             assert DiagnosticCause.STABILIZATION in result.likely_causes
 
 
+class TestGasBreakoutAndDamage:
+    """GAS_BREAKOUT and SCALE_OR_DAMAGE are reachable (issue #6280).
+
+    The default record has watercut 100/600 = 0.167, endpoint variation
+    10/500 = 0.02 and drawdown 400/1200 = 0.333, so none of the other
+    causes fires. Its test GOR is 250 Mscf/d * 1000 / 500 STB/d = 500 scf/STB.
+    """
+
+    MODEL_RATE = 1000.0
+    TEST_RATE = 500.0  # model over-predicts
+
+    def _causes(self, test=None, model_rate=MODEL_RATE, test_rate=TEST_RATE, **kw):
+        test = test or make_test_record()
+        return detector._diagnose(test, model_rate, test_rate, **kw)
+
+    # GOR: |GOR_test / GOR_model - 1| > 0.25
+    def test_gor_25_percent_above_model_is_not_flagged(self):
+        # 500 / 400 - 1 = 0.25 exactly: not above the threshold
+        assert self._causes(model_gor_scf_per_bbl=400.0) == [DiagnosticCause.UNKNOWN]
+
+    def test_gor_above_25_percent_high_is_gas_breakout(self):
+        # 500 / 399 - 1 = 0.2531
+        assert self._causes(model_gor_scf_per_bbl=399.0) == [DiagnosticCause.GAS_BREAKOUT]
+
+    def test_gor_25_percent_below_model_is_not_flagged(self):
+        test = make_test_record(gas_rate_mscfd=187.5)  # 375 scf/STB; 375/500 - 1 = -0.25
+        causes = self._causes(test=test, model_gor_scf_per_bbl=500.0)
+        assert causes == [DiagnosticCause.UNKNOWN]
+
+    def test_gor_above_25_percent_low_is_gas_breakout(self):
+        test = make_test_record(gas_rate_mscfd=187.0)  # 374 scf/STB; -0.252
+        causes = self._causes(test=test, model_gor_scf_per_bbl=500.0)
+        assert causes == [DiagnosticCause.GAS_BREAKOUT]
+
+    def test_zero_model_gor_with_gas_on_test_is_gas_breakout(self):
+        assert self._causes(model_gor_scf_per_bbl=0.0) == [DiagnosticCause.GAS_BREAKOUT]
+
+    def test_zero_model_gor_without_gas_is_not_flagged(self):
+        test = make_test_record(gas_rate_mscfd=0.0)
+        causes = self._causes(test=test, model_gor_scf_per_bbl=0.0)
+        assert causes == [DiagnosticCause.UNKNOWN]
+
+    # Skin: S > 0 and test rate below model rate
+    def test_zero_skin_is_not_damage(self):
+        assert self._causes(skin=0.0) == [DiagnosticCause.UNKNOWN]
+
+    def test_positive_skin_with_over_prediction_is_damage(self):
+        assert self._causes(skin=0.1) == [DiagnosticCause.SCALE_OR_DAMAGE]
+
+    def test_positive_skin_with_under_prediction_is_not_damage(self):
+        causes = self._causes(model_rate=500.0, test_rate=1000.0, skin=5.0)
+        assert causes == [DiagnosticCause.UNKNOWN]
+
+    def test_inputs_omitted_keep_previous_diagnosis(self):
+        assert self._causes() == [DiagnosticCause.UNKNOWN]
+
+    def test_compare_passes_gor_and_skin_through(self):
+        ipr = VogelIpr(reservoir=make_reservoir(), qmax_bopd=2000.0)
+        test = make_test_record(oil_rate_bopd=50.0, gas_rate_mscfd=25.0)  # 500 scf/STB
+        result = detector.compare(
+            test=test, ipr=ipr, tubing=make_tubing(), fluid=make_fluid(),
+            whp_psi=test.flowing_wellhead_pressure_psi,
+            model_gor_scf_per_bbl=300.0, skin=3.0,
+        )
+        assert result.flagged is True
+        assert result.model_rate_bopd > result.test_rate_bopd
+        assert DiagnosticCause.GAS_BREAKOUT in result.likely_causes
+        assert DiagnosticCause.SCALE_OR_DAMAGE in result.likely_causes
+        assert "gor_pvt_mismatch" in result.diagnosis_summary
+
+    @pytest.mark.parametrize(
+        "kwargs",
+        [
+            {"model_gor_scf_per_bbl": -1.0},
+            {"model_gor_scf_per_bbl": float("nan")},
+            {"skin": float("nan")},
+        ],
+    )
+    def test_invalid_inputs_are_rejected(self, kwargs):
+        ipr = VogelIpr(reservoir=make_reservoir(), qmax_bopd=2000.0)
+        test = make_test_record()
+        with pytest.raises(ValueError):
+            detector.compare(
+                test=test, ipr=ipr, tubing=make_tubing(), fluid=make_fluid(),
+                whp_psi=test.flowing_wellhead_pressure_psi, **kwargs,
+            )
+
+
 # ---------------------------------------------------------------------------
 # Ordered pre-stimulation triage exposed on the detector (issue #3830)
 # ---------------------------------------------------------------------------

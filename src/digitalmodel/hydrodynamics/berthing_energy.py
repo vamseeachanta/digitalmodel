@@ -106,7 +106,13 @@ def berthing_energy(
     v = _finite("velocity_m_s", velocity_m_s, nonneg=True)
     product = 1.0
     for name, value in (("ce", ce), ("cm", cm), ("cs", cs), ("cc", cc)):
-        product *= _finite(name, value, positive=True)
+        x = _finite(name, value, positive=True)
+        # Ce, Cs and Cc never raise the energy; added mass is not negative (#6288).
+        if name == "cm" and x < 1.0:
+            raise ValueError(f"cm must be at least 1, got {value!r}")
+        if name != "cm" and x > 1.0:
+            raise ValueError(f"{name} must not exceed 1, got {value!r}")
+        product *= x
     return 0.5 * m * v**2 * product
 
 
