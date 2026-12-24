@@ -167,7 +167,7 @@ def test_6370_numpy_and_negative_mechanical_loads_accepted():
 
 def test_6371_net_internal_pressure_refused():
     """p_li = 20 > p_e = 10 MPa is the internal form (D605 Eq. 5.19), not p_c."""
-    with pytest.raises(ValueError, match="internal overpressure"):
+    with pytest.raises(ValueError, match=r"internal overpressure.*D605, Eq\. 5\.19"):
         dnv_combined_loading_check(**{**BASE, "p_li": 20.0})
 
 
