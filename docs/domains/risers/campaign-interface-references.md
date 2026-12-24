@@ -116,7 +116,7 @@ evidence and access authorization have not been supplied for this change. Until
 the required readback is established, `external_consumer_completeness`,
 `private_readback` and `campaign_qualification` remain `NOT_EVALUATED`.
 
-Later slices cover the open-water and hang-off W5 field inventories,
+Later slices cover the hang-off W5 field inventory,
 authorized sidecar creation and readback, actual consumer coverage, and intended-use
 qualification.
 No engineering acceptance result is asserted by this documentation.
@@ -175,3 +175,22 @@ recoil diagnostics. Units follow `UNITS` where it declares them. The shear force
 The entry keeps a null consumer reference and `NOT_EVALUATED` status.
 `tests/drilling_riser/test_campaign_w5_references.py` parses the producer as
 text and compares its keys with the entry.
+
+## Open-water W5 document
+
+The JSON entry `nested_interfaces.w5_open_water` records the fields of
+`w5_channels.extract_open_water` at public revision
+`0f3aeeaaf2e68e20a0143d02836a0bd117a5ab55`. The document adds `riser_kind`,
+`frame`, `stroke`, `top_tension`, `vessel` and `contents` to the shared
+`schema`, `analysis`, `units`, `points` and `range_graphs` keys; `time` is
+present on dynamics only. Point records, statistics, extreme rows and range
+graphs follow the drilling layout, with `OW_RANGE` selecting the range-graph
+variables per line. There is no `event_series` or `recoil` key.
+
+`stroke` is the tension-frame elevation relative to the vessel point at the
+frame, in metres as `UNITS` declares. The frame position, vessel position and
+top tension are not declared in `UNITS`; metres and kilonewtons are assumed
+from the variable names and marked as such. The entry keeps a null consumer
+reference and `NOT_EVALUATED` status.
+`tests/drilling_riser/test_campaign_w5_open_water_references.py` parses the
+producer as text and compares its keys with the entry.
