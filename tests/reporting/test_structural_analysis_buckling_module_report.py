@@ -12,6 +12,7 @@ import json
 import math
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -130,3 +131,55 @@ def test_misrounded_hand_step_fails_the_step_check():
     page = (REPORT / "index.html").read_text(encoding="utf-8")
     with pytest.raises(AssertionError):
         hand_steps(page.replace("= 0.91065.", "= 0.91064."))
+
+
+def _f3_paragraph():
+    data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
+    text = "".join(builder().sections(data))
+    start = text.index("<p>F3 (open).")
+    return text[start:text.index("</p>", start)]
+
+
+def test_f3_quotes_match_the_documentation_in_source():
+    """Every “quoted” documentation text in the F3 paragraph is in the source today."""
+    import re
+
+    sources = "".join(
+        (ROOT / "src/digitalmodel/structural/structural_analysis" / name).read_text(encoding="utf-8")
+        for name in ("buckling.py", "cli.py", "README.md")
+    )
+    quotes = re.findall(r"“([^”]+)”", _f3_paragraph())
+    assert quotes, "F3 paragraph quotes no documentation text"
+    for quote in quotes:
+        assert quote in sources, quote
+
+
+def test_f3_claims_match_the_plate_check():
+    """F3: sigma_y does not move the utilization and is listed as not evaluated."""
+    from digitalmodel.structural.structural_analysis.buckling import PlateBucklingAnalyzer
+    from digitalmodel.structural.structural_analysis.models import STEEL_S355, PlateGeometry
+
+    analyzer = PlateBucklingAnalyzer(STEEL_S355)
+    plate = PlateGeometry(2400.0, 800.0, 12.0)
+    base = analyzer.check_plate_buckling(plate, 100.0, 0.0, 30.0, 1.15)
+    for sigma_y in (150.0, -50.0, np.int32(150), np.float32(150.0)):
+        res = analyzer.check_plate_buckling(plate, 100.0, sigma_y, 30.0, 1.15)
+        assert res.utilization == base.utilization
+        assert tuple(res.not_evaluated) == ("sigma_y",)
+    assert tuple(base.not_evaluated) == ()
+    paragraph = _f3_paragraph()
+    assert f"{base.utilization:.6f}" in paragraph
+    assert "not_evaluated" in paragraph and "NOT ESTABLISHED" in paragraph
+    assert "disagree" not in paragraph
+
+
+@pytest.mark.parametrize("bad", [True, np.bool_(True), 0, -1, 6739.0, float("nan"), None, "", "<script>"])
+def test_issue_link_refuses_non_issue_numbers(bad):
+    with pytest.raises(ValueError):
+        builder().kit_issue(bad)
+
+
+def test_issue_link_accepts_numpy_integers():
+    assert builder().kit_issue(np.int32(6739)) == (
+        '<a href="https://github.com/vamseeachanta/digitalmodel/issues/6739">#6739</a>'
+    )
