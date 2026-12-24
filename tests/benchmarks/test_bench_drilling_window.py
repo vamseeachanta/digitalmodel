@@ -172,10 +172,46 @@ def test_tolerance_with_unusual_values(value, passes):
 
 
 def test_air_gap_cases_isolate_the_air_gap():
-    """With the air gap set to zero the same riser and BHP checks pass (#6345 is the air gap only)."""
+    """With the air gap set to zero the same riser and BHP checks pass (#6345 is the air gap only).
+
+    The BHP pair differs only in the air gap. The riser pair also changes the mud
+    weight (16 to 15.87 ppg), so it shows the sign flip, not a one-variable twin.
+    """
     ids = {c["id"]: c for c in CASES}
     for clean, gap in (("dgd-riser-margin-no-air-gap", "dgd-riser-margin-air-gap-not-seawater"),
                        ("dgd-bhp-dual-gradient", "dgd-bhp-dual-gradient-with-air-gap")):
         assert ids[clean]["instance"]["kwargs"]["air_gap_ft"] == 0.0
         assert ids[gap]["instance"]["kwargs"]["air_gap_ft"] == 75.0
         assert run.run_case(ids[clean])["passes"]
+
+
+def _header_text() -> str:
+    """The comment header of cases.yaml as one line, comment marks removed."""
+    text = (ROOT / "benchmarks" / "drilling_window" / "cases.yaml").read_text(encoding="utf-8")
+    header = [ln.lstrip("#").strip() for ln in text.splitlines() if ln.startswith("#")]
+    return " ".join(header)
+
+
+def test_iadc_formula_numbers_match_each_revision():
+    """Riser margin is formula 28 in rev 3 (2018) and 30 in rev 4 (2025), both page 3;
+    hydrostatic pressure is formula 11 in rev 3 and 13 in rev 4."""
+    header = _header_text()
+    assert "rev 3 (7 May 2018) formula 28 and rev 4 (26 Mar 2025) formula 30: riser margin" in header
+    assert "rev 3 formula 11, rev 4 formula 13" in header
+    refs = [c["source"]["ref"] for c in CASES] + [header]
+    for ref in refs:
+        assert "rev 3 formula 30" not in ref and "rev 4 formula 28" not in ref
+        assert "formula 30 and rev 4 (2025) formula 28" not in ref
+
+
+def test_bowers_int64_hand_calculation_carries_full_precision():
+    """The printed effective stress reproduces the scored Pp within the case tolerance."""
+    import re
+
+    case = next(c for c in CASES if c["id"] == "bowers-numpy-int64-inputs")
+    stated = float(re.search(r"\(4000/9\)\^\(1/0\.75\) = ([0-9.]+) psi",
+                             case["hand_calculation"]).group(1))
+    exact = (4000 / 9) ** (1 / 0.75)
+    assert math.isclose(stated, exact, rel_tol=1e-12), (stated, exact)
+    pp = 18 - stated / (0.052 * 12000)
+    assert math.isclose(pp, case["expected"]["pp"], rel_tol=case["tolerance"]["rel"])

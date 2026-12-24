@@ -48,10 +48,13 @@
 #          UCS)/(1 + q), q = (1 + sin phi)/(1 - sin phi)) with Problem 6.1
 #          (4279 psi); node101 Eqs. 6.16-6.18 (breakdown Pp - s'Hmax +
 #          3 s'hmin + Ts) with Problem 6.3 (4320 psi).
-#   [IADC] IADC WellSharp formula sheet, field units, rev 3 (2018) formula 30
-#          and rev 4 (2025) formula 28: riser margin = (riser mud hydrostatic -
-#          seawater hydrostatic) / 0.052 / (well TVD - water depth - air gap
-#          (RKB-MSL)); hydrostatic pressure = MW x 0.052 x TVD (formulas 11/13).
+#   [IADC] IADC WellSharp formula sheet, field units, page 3: rev 3 (7 May
+#          2018) formula 28 and rev 4 (26 Mar 2025) formula 30: riser margin =
+#          (riser mud hydrostatic - seawater hydrostatic) / 0.052 / (well TVD -
+#          water depth - air gap (RKB-MSL)); hydrostatic pressure = MW x 0.052
+#          x TVD (rev 3 formula 11, rev 4 formula 13). The riser cases score a
+#          derived head balance (EMW after riser loss minus pore EMW), not the
+#          IADC riser-margin mud-weight increment.
 #   [ADE]  Bourgoyne, Millheim, Chenevert and Young, Applied Drilling
 #          Engineering, SPE Textbook Series Vol. 2 (1986): ch. 4 laminar
 #          Bingham slot flow dp/dL = mu_p v/(1000 d^2) + tau_y/(200 d)
@@ -121,8 +124,8 @@ cases:
   kwargs: {overburden_emw_ppg: 19.0, normal_pressure_emw_ppg: 8.6, observed: 0.0, normal: 1.0}
   expected: {raises: ValueError}
   units: {overburden_emw_ppg: ppg, normal_pressure_emw_ppg: ppg, observed: ohm.m, normal: ohm.m, raises: "-"}
-  source: {type: hand_calculation, ref: "a log value of zero has no ratio to a trend"}
-  hand_calculation: "R_obs = 0 gives ratio 0 and Pp = overburden; the input is outside the method and must be refused"
+  source: {type: hand_calculation, ref: "Eaton needs a positive log value; zero violates the positive-input requirement"}
+  hand_calculation: "R_obs = 0 gives the ratio 0/1 = 0 and Pp = overburden; a zero reading violates the positive-input requirement and must be refused"
 - id: eaton-nan-observed-refused
   function: digitalmodel.well.drilling.pore_pressure:eaton_pore_pressure
   call: digitalmodel.well.drilling.pore_pressure:eaton_pore_pressure
@@ -137,7 +140,7 @@ cases:
   kwargs: {overburden_emw_ppg: 19.0, normal_pressure_emw_ppg: 8.6, observed: 0.5, normal: 1.0, exponent: -1.2}
   expected: {raises: ValueError}
   units: {overburden_emw_ppg: ppg, normal_pressure_emw_ppg: ppg, observed: ohm.m, normal: ohm.m, exponent: "-", raises: "-"}
-  source: {type: textbook, ref: "[EAT75] exponents are positive (1.2, 3; calibrated values about 0.6 to 3.7)"}
+  source: {type: textbook, ref: "[EAT75] exponents are positive (1.2 for resistivity, 3 for sonic)"}
   hand_calculation: "with n = -1.2, 0.5^-1.2 = 2.297, Pp = 19.0 - 10.4 x 2.297 = -4.89 ppg, a negative pore pressure; n must be > 0"
 - id: eaton-overburden-not-above-normal-refused
   function: digitalmodel.well.drilling.pore_pressure:eaton_pore_pressure
@@ -185,7 +188,7 @@ cases:
   tolerance: {rel: 1.0e-9}
   units: {overburden_emw_ppg: ppg, tvd_ft: ft, velocity_ft_s: ft/s, v0_ft_s: ft/s, a: "ft/s/psi^b", b: "-", pp: ppg}
   source: {type: hand_calculation, ref: "[BOW95] with numpy.int64 inputs"}
-  hand_calculation: "s' = (4000/9)^(1/0.75) = 3389.346 psi; Pp = 18 - 3389.346/(0.052 x 12000) = 12.564510 ppg"
+  hand_calculation: "s' = (4000/9)^(1/0.75) = 3391.745903862 psi; Pp = 18 - 3391.745903862/(0.052 x 12000) = 18 - 5.435490230548 = 12.564509769452 ppg"
 - id: bowers-both-velocity-inputs-refused
   function: digitalmodel.well.drilling.pore_pressure:bowers_pore_pressure
   call: digitalmodel.well.drilling.pore_pressure:bowers_pore_pressure
@@ -519,7 +522,7 @@ cases:
   tolerance: {rel: 1.0e-9}
   units: {trip_speed_ft_min: ft/min, ve: ft/min, dp: psi, surge: ppg, swab: ppg}
   source: {type: textbook, ref: "[ADE] ch. 4 Bingham slot flow, ch. 6 effective velocity; [IADC] 0.052"}
-  hand_calculation: "ve = 90 x (0.45 + 0.5291005) = 88.119048 ft/min; d = 3.5 in; dp = (20 x 88.119048/(59850 x 12.25) + 15/(200 x 3.5)) x 10000 = (0.00240383 + 0.02142857) x 10000 = 238.32378 psi; dEMW = 238.32378/520 = 0.458315; 12.458315 / 11.541685 ppg"
+  hand_calculation: "ve = 90 x (0.45 + 0.5291005) = 88.119048 ft/min; d = 3.5 in; dp = (20 x 88.119048/(59850 x 12.25) + 15/(200 x 3.5)) x 10000 = (0.00240381 + 0.02142857) x 10000 = 238.32378 psi; dEMW = 238.32378/520 = 0.458315; 12.458315 / 11.541685 ppg"
 - id: swab-pulling-speed-sign-ignored
   function: digitalmodel.well.drilling.swab_surge:SwabSurge.evaluate
   call: digitalmodel.well.drilling.swab_surge:SwabSurge.evaluate
@@ -553,7 +556,7 @@ cases:
   units: {trip_speed_ft_min: ft/min, ve: ft/min, dp: psi}
   assumed: true
   source: {type: hand_calculation, ref: "open pipe: steel displacement split by flow area (not confirmed from two sources)"}
-  hand_calculation: "(25 - 18.284)/(72.25 - 25 + 18.284) = 0.1024782; ve = 90 x 0.5524782 = 49.723037; dp = (20 x 49.723037/(59850 x 12.25) + 0.02142857) x 10000 = 227.8497 psi"
+  hand_calculation: "4.276^2 = 18.284176; (25 - 18.284176)/(72.25 - 25 + 18.284176) = 0.1024782; ve = 90 x 0.5524782 = 49.723037; dp = (20 x 49.723037/(59850 x 12.25) + 0.02142857) x 10000 = 227.8497 psi"
 - id: swab-numpy-int64-inputs
   function: digitalmodel.well.drilling.swab_surge:SwabSurge.evaluate
   call: digitalmodel.well.drilling.swab_surge:SwabSurge.evaluate
@@ -704,7 +707,7 @@ cases:
   expected: {emw: 14.1375, margin: 0.1375, dead: true}
   tolerance: {rel: 1.0e-9}
   units: {mud_weight_ppg: ppg, emw: ppg, margin: ppg, dead: "-"}
-  source: {type: standard, ref: "[IADC] riser margin (rev 3 formula 30, rev 4 formula 28)"}
+  source: {type: standard, ref: "[IADC] hydrostatic (rev 3 formula 11, rev 4 formula 13) after riser loss; margin = post-loss EMW - pore EMW, a head balance, not the riser-margin increment (rev 3 formula 28, rev 4 formula 30)"}
   hand_calculation: "riser replaced by seawater: (8.55 x 5000 + 16 x 15000)/20000 = 14.1375 ppg; pore at TD 14.0, margin +0.1375, well dead"
 - id: dgd-riser-margin-air-gap-not-seawater
   function: digitalmodel.well.drilling.dual_gradient:DualGradientScreen.riser_margin
