@@ -6,8 +6,12 @@ validates results against expected sequences, and produces punch lists.
 """
 
 import csv
+import re
 from dataclasses import dataclass
+from decimal import Decimal
 from enum import Enum
+
+from digitalmodel.common import validate
 
 
 class CommissioningPhase(str, Enum):
@@ -169,6 +173,19 @@ class CommissioningSequenceGenerator:
 
 
 _REQUIRED_CSV_COLUMNS = {"step_id", "status", "actual_value", "notes", "timestamp"}
+_STATUSES = ("pass", "fail", "not_run")
+_OHMS_PER_UNIT = {"Ohm": 1, "kOhm": 10**3, "MOhm": 10**6, "GOhm": 10**9}
+_NUMBER = r"[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?"
+_UNIT = "(" + "|".join(_OHMS_PER_UNIT) + ")"
+# Only a bare inclusive limit is judged; e.g. "R >= 1 MOhm per km" needs a length and stays advisory.
+_RESISTANCE_CRITERION = re.compile(rf"R (>=|<=) ({_NUMBER}) {_UNIT}")
+_RESISTANCE_READING = re.compile(rf"\s*({_NUMBER}) ?{_UNIT}\s*")
+
+
+def _ohms(name: str, number: str, unit: str) -> Decimal:
+    """Return a finite, nonnegative resistance in ohms; Decimal keeps unit scaling exact."""
+    validate.non_negative(name, Decimal(number))
+    return Decimal(number) * _OHMS_PER_UNIT[unit]
 
 
 class TestResultsValidator:
@@ -177,6 +194,32 @@ class TestResultsValidator:
     def __init__(self, sequence: list[TestStep]):
         self._sequence = sequence
         self._step_map = {s.step_id: s for s in sequence}
+
+    def _assess(self, step: TestStep, r: TestResult) -> tuple[str | None, str | None, bool]:
+        """Return (effective status, error, overridden by the resistance criterion).
+
+        Accepts status "pass", "fail" or "not_run" and a text ``actual_value``.
+        A "pass" on a step whose criterion is "R >= x <unit>" or "R <= x <unit>"
+        (units Ohm, kOhm, MOhm, GOhm; limit inclusive) becomes "fail" when the
+        reading misses the limit or is not a finite, nonnegative "<number> <unit>".
+        """
+        if not isinstance(r.status, str) or r.status not in _STATUSES:
+            return None, f"Step {r.step_id}: unknown status {r.status!r}", False
+        if not isinstance(r.actual_value, str):
+            return None, f"Step {r.step_id}: actual_value must be text, got {r.actual_value!r}", False
+        criterion = _RESISTANCE_CRITERION.fullmatch(step.acceptance_criteria)
+        if r.status != "pass" or criterion is None:
+            return r.status, None, False
+        reading = _RESISTANCE_READING.fullmatch(r.actual_value)
+        try:
+            if reading is None:
+                raise ValueError(f"reading must be '<number> <unit>', got {r.actual_value!r}")
+            actual = _ohms("actual_value", *reading.groups())
+        except ValueError as exc:
+            return "fail", f"Step {r.step_id}: {exc} for {step.acceptance_criteria!r}", True
+        limit = _ohms("acceptance limit", criterion[2], criterion[3])
+        met = actual >= limit if criterion[1] == ">=" else actual <= limit
+        return ("pass", None, False) if met else ("fail", None, True)
 
     def load_results_csv(self, filepath: str) -> list[TestResult]:
         """Load test results from a CSV file."""
@@ -213,11 +256,14 @@ class TestResultsValidator:
             if r.step_id not in self._step_map:
                 errors.append(f"Unknown step_id '{r.step_id}'")
                 continue
-            if r.status == "pass":
+            status, error, _ = self._assess(self._step_map[r.step_id], r)
+            if error:
+                errors.append(error)
+            if status == "pass":
                 passed += 1
-            elif r.status == "fail":
+            elif status == "fail":
                 failed += 1
-            elif r.status == "not_run":
+            elif status == "not_run":
                 not_run += 1
 
         # Count steps with no result as not_run
@@ -233,18 +279,23 @@ class TestResultsValidator:
         }
 
     def generate_punch_list(self, results: list[TestResult]) -> list[PunchItem]:
-        """Generate punch list from failed test results."""
+        """Generate a critical punch item for each failed result, including a
+        "pass" whose reading misses its resistance criterion."""
         punch_items = []
         for r in results:
-            if r.status != "fail":
-                continue
             step = self._step_map.get(r.step_id)
             if step is None:
                 continue
+            status, _, overridden = self._assess(step, r)
+            if status != "fail":
+                continue
+            description = f"{step.description}: {r.actual_value}"
+            if overridden:
+                description += f" (criterion: {step.acceptance_criteria})"
             punch_items.append(
                 PunchItem(
                     step_id=r.step_id,
-                    description=f"{step.description}: {r.actual_value}",
+                    description=description,
                     phase=step.phase,
                     severity="critical",
                     action_required=f"Investigate and retest: {r.notes}" if r.notes else "Investigate and retest",
