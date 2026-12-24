@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import math
 
+import numpy as np
 import pytest
 
 from digitalmodel.lookup import (
@@ -37,7 +38,9 @@ def test_lookup_is_exact_for_a_multilinear_function():
     t = sweep(plane, {"x": [0.0, 0.5, 1.0], "y": [0.0, 1.0]}, refine=False)
     r = lookup(t, {"x": 0.3, "y": 0.4})
     assert r.values["z"] == pytest.approx(2.0 * 0.3 + 3.0 * 0.4)
-    assert r.trusted
+    # "pass" is a boolean output (not a declared flag) that differs over the cell.
+    assert r.bool_mix == ["pass"] and r.values["pass"] is None and not r.trusted
+    assert lookup(t, {"x": 0.3, "y": 0.4}, ["z"]).trusted
 
 
 def test_lookup_flags_points_outside_the_grid_and_clamps():
@@ -194,3 +197,25 @@ def test_lookup_check_must_name_a_function_in_the_lookup_package():
     t.meta["lookup_check"] = "os:system"
     with pytest.raises(ValueError):
         lookup(t, {"x": 0.5, "y": 0.5})
+
+
+def _screen(x):
+    return {"ok": x < 1.5, "np_ok": np.bool_(x < 1.5), "v": x}
+
+
+def test_boolean_outputs_are_not_interpolated(tmp_path):
+    # Review round 3, point 3: a False/True cell must not come back as a truthy 0.5.
+    t = sweep(_screen, {"x": [1.0, 2.0, 3.0]}, refine=False)
+    for tab in (t, None):
+        if tab is None:  # the same after a CSV reload
+            save(t, tmp_path / "s")
+            tab = read_csv(tmp_path / "s.csv")
+        r = lookup(tab, {"x": 1.5}, ["ok", "np_ok", "v"])
+        assert r.values["ok"] is None and r.values["np_ok"] is None
+        assert r.bool_mix == ["ok", "np_ok"] and not r.trusted
+        assert r.values["v"] == pytest.approx(1.5)
+        r = lookup(tab, {"x": 2.5}, ["ok", "np_ok"])  # both corners False: a real False
+        assert r.values["ok"] is False and r.values["np_ok"] is False and r.trusted
+        r = lookup(tab, {"x": np.int32(1)}, ["ok"])  # at a node
+        assert r.values["ok"] is True and r.trusted
+        assert lookup(tab, {"x": 1.5}, ["v"]).trusted  # a numeric output alone is not judged

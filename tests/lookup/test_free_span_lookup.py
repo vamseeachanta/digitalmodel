@@ -258,10 +258,16 @@ def test_r2_p1_interpolated_limit_beyond_euler_length_is_not_trusted(euler_table
 def test_r2_p1_check_accepts_numpy_integers_and_tension(euler_table):
     p = {**EULER_POINT, "S_kN": np.int32(-200), "Uw": np.int64(0)}
     assert lookup(euler_table, p, ["L_allow_pp"]).checks_failed
-    # Under tension there is no Euler length, so the check is silent.
-    assert fs.lookup_check({**EULER_POINT, "S_kN": 100.0}, {"L_allow_pp": 1e6}) == []
+    # Under tension and with no flow there is no limit, so the check is silent.
+    assert fs.lookup_check({**EULER_POINT, "S_kN": 100.0, "Uc": 0.0}, {"L_allow_pp": 1e6}) == []
     # A NaN or infinite value is not a length to test.
-    assert fs.lookup_check(EULER_POINT, {"L_allow_pp": math.nan, "L_CF_pp": math.inf}) == []
+    assert fs.lookup_check(EULER_POINT, {"L_allow_pp": math.nan}) == []
+    # No flow: an infinite in-line or cross-flow limit is "no screen", but an
+    # infinite allowable length under compression is past the Euler length.
+    no_flow = {**EULER_POINT, "Uc": 0.0}
+    assert fs.lookup_check(no_flow, {"L_CF_pp": math.inf, "L_IL_ff": math.inf}) == []
+    assert fs.lookup_check(no_flow, {"L_allow_pp": math.inf})
+    assert fs.lookup_check(no_flow, {"L_ax_pp": math.inf})
     # A length below the Euler length at the point passes the check.
     assert fs.lookup_check(EULER_POINT, {"L_allow_pp": 4.10}) == []
 
@@ -325,3 +331,103 @@ def test_r2_p4_onset_constants_kept_when_pinned_buckles():
 def test_r2_ld_140_flag_includes_equality():
     assert fs.free_span_cell(14.0, 0.1, 0.0, 1.5, 0.3, 0.0)["beyond_L_D_140"] is True
     assert fs.free_span_cell(13.9, 0.1, 0.0, 1.5, 0.3, 0.0)["beyond_L_D_140"] is False
+
+
+# -- review round 3 ------------------------------------------------------------
+@pytest.mark.parametrize("col, metres", [
+    ("L_allow_pp", (3.38766546 + 5.83746072) / 2),
+    ("L_allow_over_D_pp", (3.38766546 + 5.83746072) / 2),
+    ("log10_L_allow_pp", math.sqrt(3.38766546 * 5.83746072)),  # 10 to the mean log
+    ("L_ax_pp", (3.39059139 + 5.87267656) / 2),
+])
+def test_r3_p1_every_length_column_is_checked(euler_table, tmp_path, col, metres):
+    EI, _, _ = _section(0.1, 0.8)
+    L_euler = math.sqrt(math.pi**2 * EI / 2e5)  # 4.152609 m
+    save(euler_table, tmp_path / "allow")
+    for t in (euler_table, read_csv(tmp_path / "allow.csv")):
+        for p in (EULER_POINT, {**EULER_POINT, "S_kN": np.int32(-200), "Uw": np.int64(0)}):
+            lr = lookup(t, p, [col])
+            v = lr.values[col]
+            L = v * 0.1 if col.endswith("over_D_pp") else 10**v if col.startswith("log10") else v
+            assert L == pytest.approx(metres, rel=1e-8)
+            assert L > L_euler and not lr.flag_boundary and not lr.nonfinite_mix
+            assert not lr.trusted
+            assert any(c.startswith(col + " ") for c in lr.checks_failed)
+
+
+def test_r3_p1_node_values_stay_trusted(euler_table):
+    # At a node every representation equals the direct limit, so nothing is refused.
+    p = {**EULER_POINT, "S_kN": -300.0}
+    cols = ["L_allow_pp", "L_allow_over_D_pp", "log10_L_allow_pp", "L_ax_pp", "L_IL_pp",
+            "L_CF_pp", "L_IL_check_pp", "L_CF_check_pp", "L_allow_ff", "L_ax_fp"]
+    lr = lookup(euler_table, p, cols)
+    assert lr.trusted, lr.checks_failed
+
+
+R3_IL_GRID = {"od_m": [0.1, 0.2], "S_kN": [0.0], "e_D": [0.8], "Uc": [0.6, 0.8], "Uw": [0.0]}
+R3_IL_POINT = {"od_m": 0.1, "S_kN": 0.0, "e_D": 0.8, "Uc": 0.7, "Uw": 0.0}
+
+
+def test_r3_p2_interpolated_limit_failing_in_line_at_zero_force_is_not_trusted(tmp_path):
+    t = fs.build_allowable_table(R3_IL_GRID, refine=False)
+    save(t, tmp_path / "il")
+    EI, m, _ = _section(0.1, 0.8)
+    a = 9.87 / (2 * math.pi) * math.sqrt(EI / m)
+    assert a == pytest.approx(183.923722, rel=1e-8)
+
+    def margin(L):  # in-line screen by hand, S = 0, U = Uc = 0.7 m/s
+        return a / (1.4 * L**2) - 0.7 * 1.1 / 0.1 * (1 - L / 25.0)
+
+    assert margin(4.59) == pytest.approx(-0.050593, abs=1e-6)
+    direct = fs.allowable_cell(**R3_IL_POINT)["L_allow_pp"]
+    assert direct == pytest.approx(4.569160, rel=1e-6) and abs(margin(direct)) < 1e-6
+    assert fs.free_span_cell(4.59, 0.1, 0.0, 0.8, 0.7, 0.0)["il_screen_pp"] is False
+    for tab in (t, read_csv(tmp_path / "il.csv")):
+        for col, scale in (("L_allow_pp", 1.0), ("L_allow_over_D_pp", 0.1), ("L_IL_pp", 1.0)):
+            lr = lookup(tab, R3_IL_POINT, [col])
+            assert lr.values[col] * scale == pytest.approx((4.98644158 + 4.24004341) / 2, rel=1e-8)
+            assert not lr.flag_boundary and not lr.nonfinite_mix
+            assert not lr.trusted and "IL screen" in lr.checks_failed[0]
+            # A 4.59 m span, which fails in-line, cannot pass on a trusted lookup.
+            assert not (lr.trusted and 4.59 <= lr.values[col] * scale)
+    # A length below the direct limit passes; one above fails, at any force sign.
+    assert fs.lookup_check(R3_IL_POINT, {"L_allow_pp": 4.56}) == []
+    assert fs.lookup_check(R3_IL_POINT, {"L_allow_pp": 4.58})
+    assert fs.lookup_check({**R3_IL_POINT, "S_kN": 300.0}, {"L_allow_pp": 1e3})
+
+
+def test_r3_check_ignores_values_that_are_not_lengths():
+    p = R3_IL_POINT
+    assert fs.lookup_check(p, {}) == []  # a column not requested is not judged
+    assert fs.lookup_check(p, {"L_allow_pp": None, "L_IL_pp": True, "gov_pp": "IL",
+                               "L_CF_pp": math.nan, "L_allow_over_D_pp": 0.0,
+                               "log10_L_allow_pp": -math.inf}) == []
+    assert fs.lookup_check(p, {"L_allow_pp": np.float32(5.0)})  # NumPy float: judged
+    assert fs.lookup_check(p, {"L_CF_pp": math.inf})  # infinite at positive flow: refused
+
+
+R3_CF_POINT = {"L_m": 2.5446160854950204, "od_m": 0.1, "S_kN": -500.0, "e_D": 0.5,
+               "Uc": 1.25, "Uw": 0.0}
+
+
+def test_r3_p3_screen_booleans_are_not_interpolated(tmp_path):
+    t = fs.build_table({"L_m": [R3_CF_POINT["L_m"]], "od_m": [0.1], "S_kN": [-500.0],
+                        "e_D": [0.5], "Uc": [1.0, 1.5], "Uw": [0.0]}, refine=False)
+    save(t, tmp_path / "cf")
+    row = fs.free_span_cell(**R3_CF_POINT)
+    psi = 0.2 * (4.0 + 1.25 * 0.5)
+    demand = 1.25 / (3.0 * psi / 1.2 * 0.1)
+    assert demand == pytest.approx(5.405405, rel=1e-6)
+    assert row["fn_pp"] / 1.4 == pytest.approx(4.916647, rel=1e-6)
+    assert row["fn_pp"] / 1.4 < demand
+    assert row["cf_screen_pp"] is False
+    for tab in (t, read_csv(tmp_path / "cf.csv")):
+        lr = lookup(tab, R3_CF_POINT, ["cf_screen_pp", "il_screen_pp", "wave_check_required",
+                                       "beyond_L_D_140"])
+        assert not lr.flag_boundary  # the 12 flags agree at 1.0 and 1.5 m/s
+        assert lr.values["cf_screen_pp"] is None and "cf_screen_pp" in lr.bool_mix
+        assert not lr.trusted
+        assert lr.values["wave_check_required"] is False
+        assert lr.values["beyond_L_D_140"] is False
+        node = lookup(tab, {**R3_CF_POINT, "Uc": 1.5}, ["cf_screen_pp"])
+        assert node.values["cf_screen_pp"] is False and node.trusted

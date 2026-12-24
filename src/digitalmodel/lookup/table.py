@@ -271,11 +271,17 @@ class LookupResult:
     cell: list = field(default_factory=list)  # inputs of the cell corners
     nonfinite_mix: list = field(default_factory=list)  # finite and inf/NaN corners mixed, or NaN
     checks_failed: list = field(default_factory=list)  # reasons from the table's lookup check
+    bool_mix: list = field(default_factory=list)  # boolean outputs that differ over the cell
 
     @property
     def trusted(self) -> bool:
         return not (self.outside_grid or self.flag_boundary or self.nonfinite_mix
-                    or self.checks_failed)
+                    or self.checks_failed or self.bool_mix)
+
+
+def _is_bool(x: Any) -> bool:
+    """True for a Python or NumPy boolean (not for 0/1 numbers)."""
+    return isinstance(x, bool) or type(x).__name__ == "bool_"
 
 
 def _coord(point: Mapping[str, Any], axis: str) -> float:
@@ -316,6 +322,11 @@ def lookup(
     ``"digitalmodel.lookup.<module>:<name>"``, it is called with the point and
     the interpolated values and returns reasons not to trust them, listed in
     ``checks_failed``.
+    A boolean output (a screen result or a warning held as an output, not a
+    flag) is not interpolated: where every touching corner holds the same
+    value it is returned as that ``bool``; where they differ the value is
+    ``None`` and the column is listed in ``bool_mix``, so a decision cannot
+    come back as a truthy fraction.
     A NaN or infinite coordinate raises ``ValueError`` naming the axis.
     """
     missing = [a for a in table.inputs if a not in point]
@@ -336,6 +347,8 @@ def lookup(
     corners = []
     flag_vals: dict[str, set] = {f: set() for f in table.flags}
     finite: dict[str, set] = {c: set() for c in outputs}
+    bools: dict[str, set] = {c: set() for c in outputs}
+    numeric: set = set()
     choices = []
     for a in table.inputs:
         i, w = brackets[a]
@@ -353,14 +366,29 @@ def lookup(
             flag_vals[f].add(bool(row.get(f)))
         for c in outputs:
             raw = row.get(c)
+            if _is_bool(raw):
+                bools[c].add(bool(raw))
+                continue
+            numeric.add(c)
             v = _num(raw)
             if not isinstance(raw, str):  # text columns (a governing-screen name) are not judged
                 finite[c].add(math.isfinite(v))
             acc[c] += weight * v
     boundary = [f for f, s in flag_vals.items() if len(s) > 1]
     uniform = {f: next(iter(s)) for f, s in flag_vals.items() if len(s) == 1}
-    mixed = [c for c, s in finite.items() if len(s) > 1 or (s and math.isnan(acc[c]))]
+    bool_mix = []
+    for c, s in bools.items():
+        if not s:
+            continue
+        if len(s) > 1 or c in numeric:  # differing corners, or booleans mixed with numbers
+            bool_mix.append(c)
+            acc[c] = None
+        else:
+            acc[c] = next(iter(s))
+    mixed = [c for c, s in finite.items()
+             if c not in bool_mix and (len(s) > 1 or (s and math.isnan(acc[c])))]
     result = LookupResult(acc, outside, boundary, uniform, corners, mixed)
+    result.bool_mix = bool_mix
     hook = _lookup_check(table)
     if hook is not None:
         pt = {a: _coord(point, a) for a in table.inputs}
@@ -437,6 +465,7 @@ def spread(
         "flag_boundary": centre.flag_boundary,
         "nonfinite_mix": centre.nonfinite_mix,
         "checks_failed": centre.checks_failed,
+        "bool_mix": centre.bool_mix,
     }
 
 

@@ -104,8 +104,12 @@ def _time_lookups(table, output, *, with_L, n=2000, seed=105):
     cell = fs.free_span_cell if with_L else fs.allowable_cell
     errs = []
     flag_trusted = 0
+    refused = []  # passed every other test, refused only by the table's length check
     for p in pts:
         lr = lookup(table, p, [output])
+        if lr.checks_failed and not (lr.outside_grid or lr.flag_boundary or lr.nonfinite_mix
+                                     or lr.bool_mix):
+            refused.append(p)
         if not lr.trusted:
             continue
         flag_trusted += 1
@@ -123,6 +127,7 @@ def _time_lookups(table, output, *, with_L, n=2000, seed=105):
         "module_call": "SpanNaturalFrequency.compute, pinned-pinned" if with_L
                        else "SpanAllowableLength.limits, pinned-pinned",
         "trusted_points": flag_trusted,
+        "refused_by_length_check": len(refused),
         "error_points": len(errs),
         "error_points_rule": "trusted, every support stable at every corner, finite values"
                              if with_L else "trusted, finite values",

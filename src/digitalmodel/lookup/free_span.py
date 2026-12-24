@@ -130,7 +130,7 @@ def span_input(L_m, od_m, S_kN, e_D, Uc, Uw, bc=BoundaryConditionF105.PINNED_PIN
     )
 
 
-@functools.lru_cache(maxsize=None)
+@functools.lru_cache(maxsize=65536)  # bounded: lookup_check calls it at any point
 def _section(od_m: float, e_D: float) -> tuple[float, float]:
     """(EI, m_e) from the module, at zero axial force (neither depends on it)."""
     res = SpanNaturalFrequency(span_input(10.0, od_m, 0.0, e_D, 0.0, 0.0)).compute()
@@ -350,33 +350,93 @@ def build_table(
 
 # Interpolated span limits that the generic lookup cannot judge from flags.
 LOOKUP_CHECK = "digitalmodel.lookup.free_span:lookup_check"
-_LIMIT_COLUMNS = tuple(f"L_{n}_{k}" for k in BCS
-                       for n in ("IL", "CF", "allow", "IL_check", "CF_check"))
+
+
+def _limit_columns() -> dict:
+    """Every column that holds a span length: (support, screens it must pass, unit)."""
+    out = {}
+    for k in BCS:
+        for n in ("IL", "IL_check"):
+            out[f"L_{n}_{k}"] = (k, ("IL",), "m")
+        for n in ("CF", "CF_check"):
+            out[f"L_{n}_{k}"] = (k, ("CF",), "m")
+        out[f"L_allow_{k}"] = (k, ("IL", "CF"), "m")
+        out[f"L_allow_over_D_{k}"] = (k, ("IL", "CF"), "D")
+        out[f"log10_L_allow_{k}"] = (k, ("IL", "CF"), "log10")
+        out[f"L_ax_{k}"] = (k, (), "m")
+    return out
+
+
+_LIMIT_COLUMNS = _limit_columns()
+
+
+def _as_length(value, unit: str, od_m: float) -> float:
+    """The span length in metres of a column value, NaN if it is not a number."""
+    if isinstance(value, (bool, np.bool_)) or value is None:
+        return math.nan
+    try:
+        v = float(value)
+    except (TypeError, ValueError):
+        return math.nan
+    if unit == "D":
+        return v * od_m
+    if unit == "log10":
+        return 10.0 ** v if math.isfinite(v) else (math.inf if v > 0 else math.nan)
+    return v
 
 
 def lookup_check(point: dict, values: dict) -> list:
-    """Reasons not to trust interpolated span limits at ``point``.
+    """Reasons not to trust interpolated span lengths at ``point``.
 
-    A span limit can never exceed the Euler length, but interpolating it across
-    the axial force (or diameter) can: between two IL-governed nodes the
-    limit is a curve, and the straight chord can pass the buckling length at the
-    requested point (review round 2, point 1). Every interpolated limit column
-    is therefore checked with the module's own stability test
-    (``SpanNaturalFrequency.is_axially_stable``) at the requested inputs and the
-    interpolated length. A failure names the column; call the module there.
+    Interpolating a span limit across the grid can overshoot the limit at the
+    requested inputs: the limits are curves in force, flow and diameter, and a
+    straight chord between two nodes can lie above them (review round 2,
+    point 1; round 3, points 1 and 2). Every interpolated length column, in
+    any representation (metres, ``L/D``, ``log10``, and the axial limit), is
+    converted to metres and tested at the requested inputs:
+
+    * with the module's stability test (``SpanNaturalFrequency.is_axially_stable``),
+      when there is compression;
+    * against the in-line and/or cross-flow limits found directly at the point
+      by :func:`independent_limits` (first failing span of a 0.2 % scan, then
+      bisection; the cross-flow limit in closed form), to ``LIMIT_REL_TOL``.
+      An allowable length must pass both screens, an in-line limit the in-line
+      one and a cross-flow limit the cross-flow one. A length that equals a
+      limit to the tolerance passes, so a lookup at a node stays trusted.
+
+    A failure names the column; call the module there.
     """
-    if float(point["S_kN"]) >= 0.0:
-        return []  # tension or zero force: no Euler length
+    od, S, e, Uc, Uw = (float(point[a]) for a in ("od_m", "S_kN", "e_D", "Uc", "Uw"))
+    direct: dict = {}
     out = []
-    for col in _LIMIT_COLUMNS:
-        v = values.get(col)
-        if v is None or not math.isfinite(v) or v <= 0.0:
+    for col, (key, screens, unit) in _LIMIT_COLUMNS.items():
+        if col not in values:
             continue
-        key = col.rsplit("_", 1)[-1]
-        inp = span_input(v, point["od_m"], point["S_kN"], point["e_D"], point["Uc"],
-                         point["Uw"], BCS[key])
-        if not SpanNaturalFrequency(inp).is_axially_stable:
-            out.append(f"{col} = {v:.6g} m is at or beyond the Euler length at this point")
+        L = _as_length(values[col], unit, od)
+        if math.isnan(L) or L <= 0.0:
+            continue  # not a length, or no span allowed: nothing to overshoot
+        if S < 0.0:
+            if math.isfinite(L):
+                stable = SpanNaturalFrequency(
+                    span_input(L, od, S, e, Uc, Uw, BCS[key])).is_axially_stable
+            else:
+                # An infinite in-line or cross-flow limit means "no such screen" (no
+                # flow) and is judged by the screens below; an infinite allowable or
+                # axial length under compression is past the Euler length.
+                stable = len(screens) == 1
+            if not stable:
+                out.append(f"{col} = {L:.6g} m is at or beyond the Euler length at this point")
+                continue
+        if not screens:
+            continue
+        if key not in direct:
+            direct[key] = independent_limits.__wrapped__(od, S, e, Uc, Uw, key)
+        for scr in screens:
+            lim = direct[key][f"L_{scr}_check"]
+            if L > lim * (1.0 + LIMIT_REL_TOL):
+                out.append(f"{col} = {L:.6g} m fails the {scr} screen at this point "
+                           f"(direct limit {lim:.6g} m)")
+                break
     return out
 
 
