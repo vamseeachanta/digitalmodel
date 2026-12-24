@@ -39,6 +39,13 @@ class PipeEndCondition(str, Enum):
     UNCAPPED = "uncapped"
 
 
+def _refuse_boolean(value: object) -> object:
+    """Pydantic reads True as 1.0 for a float field; refuse it (NumPy numbers pass)."""
+    if isinstance(value, (bool, np.bool_)):
+        raise ValueError(f"must be a real number, not a boolean ({value!r})")
+    return value
+
+
 # ---------------------------------------------------------------------------
 # Pipe properties
 # ---------------------------------------------------------------------------
@@ -58,6 +65,11 @@ class PipelayPipeProperties(BaseModel):
     coating_thickness: float = Field(0.06, ge=0.0, description="Concrete + anti-corrosion coating (m)")
     coating_density: float = Field(2400.0, ge=0.0, description="Coating density (kg/m^3)")
     seawater_density: float = Field(1025.0, gt=0.0, description="Seawater density (kg/m^3)")
+
+    @field_validator("*", mode="before")
+    @classmethod
+    def refuse_boolean(cls, value: object) -> object:
+        return _refuse_boolean(value)
 
     @model_validator(mode='after')
     def validate_annulus(self):
@@ -106,7 +118,7 @@ class PipelayPipeProperties(BaseModel):
 # ---------------------------------------------------------------------------
 
 class SLayConfig(BaseModel):
-    """S-Lay configuration: finite positive numbers (NumPy too); no bool or text.
+    """S-Lay configuration: finite positive numbers (NumPy too), no booleans.
 
     Reference: Bai & Bai (2014) Chapter 4.
     """
@@ -120,18 +132,23 @@ class SLayConfig(BaseModel):
     strain_limit_overbend: float = Field(0.002, gt=0.0, description="Allowable overbend strain")
     strain_limit_sagbend: float = Field(0.002, gt=0.0, description="Allowable sagbend strain")
 
-    @field_validator('*', mode='before')
+    @field_validator("*", mode="before")
     @classmethod
-    def _refuse_bool_or_text(cls, value):
-        if isinstance(value, (bool, np.bool_, str, bytes)):
-            raise ValueError('SLayConfig inputs must be numbers, not booleans or text')
-        return value
+    def refuse_boolean(cls, value: object) -> object:
+        return _refuse_boolean(value)
 
     def calculate_overbend_stress(self) -> Dict[str, float]:
-        """Overbend strain D/(2R) and stress E * strain, unrounded (#6423)."""
+        """Calculate overbend (stinger) stress.
+
+        Bending strain = D/(2R), bending stress = E * strain.
+
+        Returns:
+            Dict with overbend results, unrounded; round in the report (#6423).
+        """
         D = self.pipe.outer_diameter
         R = self.stinger_radius
         E = self.pipe.youngs_modulus
+
         bending_strain = D / (2.0 * R)
         bending_stress = E * bending_strain
         utilisation = bending_strain / self.strain_limit_overbend
@@ -260,6 +277,11 @@ class JLayConfig(BaseModel):
     tower_angle: float = Field(gt=0.0, le=15.0,
                                description="J-lay tower angle from vertical (deg)")
     top_tension: Optional[float] = Field(None, gt=0.0, description="Top tension check (kN)")
+
+    @field_validator("*", mode="before")
+    @classmethod
+    def refuse_boolean(cls, value: object) -> object:
+        return _refuse_boolean(value)
 
     def calculate_sagbend(self) -> Dict[str, float]:
         """Calculate sagbend geometry for J-Lay.

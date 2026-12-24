@@ -220,9 +220,9 @@ class TimeSeriesComponents:
                         )
 
                 average_fft_df = sum_window_fft.copy()
-                average_fft_df["power"] = average_fft_df["power"] / (
-                    number_of_windows + 1
-                )
+                # Mean of the K window spectra: divide by K (issue 6004;
+                # Welch 1967, IEEE Trans. Audio Electroacoust. AU-15, 70-73).
+                average_fft_df["power"] = average_fft_df["power"] / number_of_windows
 
                 if cfg_fft["window"]["moving_average"]["flag"]:
                     rolling_window_size = cfg_fft["window"]["moving_average"][

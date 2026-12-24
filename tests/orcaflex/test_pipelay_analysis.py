@@ -193,12 +193,12 @@ def test_slay_utilisation_and_radius_agree_with_strain_6423():
 
 
 @pytest.mark.parametrize("field,value", [
-    ("stinger_radius", True), ("lay_tension", False), ("water_depth", "200"),
-    ("departure_angle", "ten"), ("stinger_radius", float("inf")),
+    ("stinger_radius", float("inf")), ("water_depth", float("-inf")),
     ("lay_tension", float("nan")), ("strain_limit_overbend", None),
-    ("stinger_length", b"80"), ("strain_limit_sagbend", "numpy-bool"),
+    ("departure_angle", "ten"), ("stinger_radius", True),
+    ("strain_limit_sagbend", "numpy-bool"),
 ])
-def test_slay_refuses_non_numeric_inputs_6423(field, value):
+def test_slay_refuses_non_finite_or_non_numeric_inputs_6423(field, value):
     import numpy as np
     if value == "numpy-bool":
         value = np.bool_(True)
