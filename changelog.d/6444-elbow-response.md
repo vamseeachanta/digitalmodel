@@ -1,0 +1,1 @@
+- Add `peak_moment` and `ring_ovalization` for the elbow bending benchmark: the limit moment of a moment against end-rotation curve and the caliper ovalization of a deformed ring (#6444).

@@ -1,4 +1,5 @@
 """Regression contracts for the reviewed S-lay input correction; no solver."""
+import math
 import json
 from copy import deepcopy
 from pathlib import Path
@@ -66,10 +67,11 @@ def test_declared_layout_and_anchor(case_id, arc, end_b):
     assert bottom[1:4] == pytest.approx([end_b, 0, 0.485])
     vessel = VesselBuilder(spec, BuilderContext()).build()["Vessels"][0]
     supports = vessel["Supports"]
-    assert len(supports) == len(stinger.rollers) + 12
-    firing = supports[:12]
+    count = math.ceil(stinger.firing_line_length / stinger.firing_line_spacing)
+    assert len(supports) == len(stinger.rollers) + count
+    firing = supports[:count]
     assert [r["SupportPosition"][0] for r in firing] == pytest.approx(
-        [-31.1 - 5*k for k in range(12)])
+        [-31.1 - stinger.firing_line_spacing*k for k in range(count)])
     assert all(r["SupportPosition"][2] == -1.485 for r in firing)
     assert all(r["SupportType"] == "Support type2" for r in firing)
     winch = WinchBuilder(spec, BuilderContext()).build()["Winches"][0]
