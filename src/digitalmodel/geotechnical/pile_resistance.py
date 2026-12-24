@@ -34,14 +34,21 @@ from __future__ import annotations
 
 from dataclasses import dataclass, fields
 import math
+import numbers
 
 import numpy as np
 
 from digitalmodel.structural.stress.vm_stress import PipeGeometry
 
 
+def _is_number(value: object) -> bool:
+    # NumPy timedelta64 is a numbers.Real; only integer and floating dtypes are numbers here.
+    dtype_kind = getattr(getattr(value, "dtype", None), "kind", "f")
+    return isinstance(value, numbers.Real) and dtype_kind in "iuf"
+
+
 def _finite(value: float, name: str, *, nonnegative: bool = True) -> float:
-    if isinstance(value, bool) or not isinstance(value, (float, int)):
+    if isinstance(value, bool) or not _is_number(value):
         raise ValueError(f'{name} must be a finite number')
     if not math.isfinite(value) or (nonnegative and value < 0):
         raise ValueError(f'{name} must be finite and nonnegative')
@@ -49,8 +56,10 @@ def _finite(value: float, name: str, *, nonnegative: bool = True) -> float:
 
 
 def _check_fields(record: object) -> None:
+    # Store the validated floats: fixed-width NumPy integers (np.uint16, np.int32)
+    # would otherwise wrap on later products, differences and negation.
     for field in fields(record):
-        _finite(getattr(record, field.name), field.name)
+        object.__setattr__(record, field.name, _finite(getattr(record, field.name), field.name))
 
 
 @dataclass(frozen=True)
@@ -102,9 +111,9 @@ class FrictionCurve:
             raise ValueError('curve requires at least two strength/friction pairs')
         if points[0] != (0., 0.):
             raise ValueError('curve must start at the origin (0, 0)')
+        points = tuple((_finite(strength, 'strength_kpa'), _finite(friction, 'friction_kpa'))
+                       for strength, friction in points)
         for strength, friction in points:
-            _finite(strength, 'strength_kpa')
-            _finite(friction, 'friction_kpa')
             if friction > strength:
                 raise ValueError('friction cannot exceed strength')
         if any(b[0] <= a[0] or b[1] < a[1] for a, b in zip(points, points[1:])):
@@ -131,10 +140,10 @@ def capped_sand_friction(effective_stress_kpa: float, interface_angle_deg: float
     coefficient, or stress limit is inferred. The caller qualifies
     delta (interface_angle_deg) for the soil and interface conditions.
     """
-    for value, name in ((effective_stress_kpa, 'effective_stress_kpa'),
-                        (interface_angle_deg, 'interface_angle_deg'),
-                        (earth_pressure_ratio, 'earth_pressure_ratio'), (limit_kpa, 'limit_kpa')):
-        _finite(value, name)
+    effective_stress_kpa = _finite(effective_stress_kpa, 'effective_stress_kpa')
+    interface_angle_deg = _finite(interface_angle_deg, 'interface_angle_deg')
+    earth_pressure_ratio = _finite(earth_pressure_ratio, 'earth_pressure_ratio')
+    limit_kpa = _finite(limit_kpa, 'limit_kpa')
     if interface_angle_deg >= 90:
         raise ValueError('interface angle must be below 90 degrees')
     friction = earth_pressure_ratio * math.tan(math.radians(interface_angle_deg)) * effective_stress_kpa
