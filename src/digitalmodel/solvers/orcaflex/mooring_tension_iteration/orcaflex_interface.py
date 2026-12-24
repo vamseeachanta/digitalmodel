@@ -12,6 +12,7 @@ from dataclasses import dataclass
 from loguru import logger
 from abc import ABC, abstractmethod
 
+from digitalmodel.common.validate import positive
 from digitalmodel.solvers.orcaflex.run_state import check_statics
 
 
@@ -218,6 +219,59 @@ class MockOrcaFlexAPI(OrcaFlexAPIBase):
             raise ValueError(f"No tension data for line {line_name}")
         
         return self.last_result.tensions[line_name]
+
+
+class ElasticMockAPI(MockOrcaFlexAPI):
+    """
+    Stationary stand-in for software tests (#1318): taut elastic lines.
+
+    Each line runs between fixed ends a stretched length Ls (m) apart and has
+    axial stiffness EA (kN). Its tension is T = EA (Ls - L0) / L0 (kN) for the
+    unstretched length L0 = sum of sections (m), and 0 when L0 >= Ls. The
+    tension depends only on L0, so a converged iteration can be checked by
+    hand: L0 = EA Ls / (EA + T). Not an engineering result.
+
+    Accepted input: ``lines`` maps a name to ``sections`` (non-empty list of
+    positive finite lengths), ``EA`` and ``stretched_length`` (positive finite).
+    """
+
+    def __init__(self, lines: Dict[str, Dict[str, Any]]):
+        super().__init__()
+        if not isinstance(lines, dict) or not lines:
+            raise ValueError("mock_lines must map line names to line data")
+        self._spec: Dict[str, Tuple[List[float], float, float]] = {}
+        for name, spec in lines.items():
+            if not isinstance(spec, dict):
+                raise ValueError(f"mock_lines.{name} must be a mapping")
+            sections = spec.get("sections")
+            if not isinstance(sections, list) or not sections:
+                raise ValueError(f"mock_lines.{name}.sections must be a non-empty list")
+            self._spec[name] = (
+                [positive(f"mock_lines.{name}.sections", s) for s in sections],
+                positive(f"mock_lines.{name}.EA", spec.get("EA")),
+                positive(f"mock_lines.{name}.stretched_length", spec.get("stretched_length")),
+            )
+
+    def load_model(self, filepath: str) -> Dict:
+        """Build the stand-in lines; ``filepath`` is not read."""
+        self.create_model()
+        for name, (sections, _, _) in self._spec.items():
+            self.lines[name] = MooringLine(name=name, length=list(sections))
+            self.model["lines"][name] = self.lines[name]
+        return self.model
+
+    def run_static_analysis(self) -> StaticResult:
+        """Tension of each line from T = EA (Ls - L0) / L0, slack lines at 0."""
+        tensions = {}
+        for name, line in self.lines.items():
+            _, ea, stretched = self._spec[name]
+            unstretched = line.total_length
+            tensions[name] = max(0.0, ea * (stretched - unstretched) / unstretched)
+        self.last_result = StaticResult(
+            converged=True, iterations=1, tensions=tensions,
+            positions={name: (0.0, 0.0, 0.0) for name in self.lines},
+        )
+        return self.last_result
 
 
 class OrcaFlexAPI(OrcaFlexAPIBase):

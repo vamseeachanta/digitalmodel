@@ -348,6 +348,13 @@ def engine(
         from digitalmodel.asset_integrity.mooring_chain_degradation import router
 
         cfg_base = router(cfg_base)
+    elif basename == "mooring_tension_iteration":
+        # #1318: iterate line lengths to target pretensions. NEW basename.
+        from digitalmodel.solvers.orcaflex.mooring_tension_iteration.workflow import (
+            router as mooring_tension_iteration,
+        )
+
+        cfg_base = mooring_tension_iteration(cfg_base)
     elif basename == "mooring_fatigue":
         from digitalmodel.mooring_fatigue.workflow import router as mooring_fatigue
 
