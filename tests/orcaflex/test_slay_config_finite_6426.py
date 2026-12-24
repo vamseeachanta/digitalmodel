@@ -31,7 +31,7 @@ def test_non_finite_refused(field, value):
         SLayConfig(pipe=_pipe(), **{field: value})
 
 
-@pytest.mark.parametrize("value", [math.inf, math.nan])
+@pytest.mark.parametrize("value", [math.inf, -math.inf, math.nan])
 def test_non_finite_departure_angle_refused(value):
     with pytest.raises(ValidationError):
         SLayConfig(departure_angle=value)
