@@ -152,10 +152,13 @@ CASES = [
         kind="unusual",
         args=args(2000, 50, 8761, 7),
         expected={"refused": True},
+        refusal_match="net_energy_mwh_per_mw_yr: must be at most 8760",
         units={},
         source="tool schema: net_energy_mwh_per_mw_yr maximum 8760 (more than one MWh per MW-hour is impossible)",
         status="confirmed",
-        note="8761 MWh/MW/yr exceeds the hours in a year; the tool must refuse.",
+        note="8761 MWh/MW/yr exceeds the 8,760 hours of the tool's 365-day year (capacity factor 8761 / 8760 = "
+        "100.0114 %), so the tool must refuse. The limit follows that 365-day convention: over a 366-day year "
+        "(8,784 h) the same energy is 8761 / 8784 = 99.7382 %.",
     ),
     dict(
         id="unusual_nan_energy_direct",
@@ -163,7 +166,7 @@ CASES = [
         channels=("direct",),
         args=args(2000, 50, 3000, 7),
         direct_args=args(2000, 50, float("nan"), 7),
-        expected={"raises": "ValueError"},
+        expected={"raises": "ValueError", "match": "net_mwh_per_mw_yr must be finite"},
         units={},
         source="closed form: a NaN energy has no LCOE; the function should refuse it",
         status="confirmed",

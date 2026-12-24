@@ -17,8 +17,10 @@ rows were not checked: "not run" (the optional package OPTIONAL does not
 import) and "schema only" (a refusal that only the tool's schema makes; the
 case declares ``schema_only`` and has no direct expectation). Every other
 verdict is a finding. A required refusal on the direct channel names its
-exception in ``direct_expected`` ({"raises": name, "match": text}); any other
-exception, or a normal return, is a finding.
+exception and a fragment of its message in ``direct_expected`` ({"raises": name,
+"match": text}); a live refusal names a fragment of its reason in ``refusal_match``.
+The loader refuses an empty or missing fragment. Any other exception, the right
+exception for another reason ("wrong reason"), or a normal return, is a finding.
 """
 
 import argparse
@@ -61,6 +63,11 @@ OPTIONAL = ("worldenergydata",)  # the only package whose absence leaves rows un
 REPO = HERE.parents[2]
 
 
+def _reason(text):
+    """A case-specific reason: a nonempty fragment of the expected message, not just its prefix."""
+    return isinstance(text, str) and len(text.strip()) >= 8
+
+
 def load(tool):
     path = CASE_DIR / f"{tool}.py"
     spec = importlib.util.spec_from_file_location(f"group_c_{tool}", path)
@@ -81,6 +88,12 @@ def load(tool):
             # The direct channel needs its own expectation: the exception it must raise, or the values
             # it must return. A refusal that only the tool's schema makes is declared schema_only instead.
             assert c.get("direct_expected"), (tool, c["id"], "give direct_expected or schema_only")
+        if "mcp" in channels and c["expected"].get("refused"):
+            # A refusal for the wrong reason must not pass: name a fragment of this case's own reason.
+            assert _reason(c.get("refusal_match")), (tool, c["id"], "give refusal_match")
+        want = c.get("direct_expected", c["expected"])
+        if "direct" in channels and want.get("raises"):
+            assert _reason(want.get("match")), (tool, c["id"], "give direct_expected match")
     return module
 
 
@@ -231,9 +244,13 @@ def mcp_rows(case, item):
     tol = case.get("tol", {"rel": 1e-6})
     if expected.get("refused"):
         error = item.get("error", "")
-        ok = error.startswith("Input refused")
-        return [("refusal", "refused", error or json.dumps(item.get("result")), "", "",
-                 "refused" if ok else "missed refusal")]
+        reason = case["refusal_match"]
+        if not error.startswith("Input refused"):
+            verdict = "missed refusal"
+        else:
+            verdict = "refused" if reason in error else "wrong reason"
+        return [("refusal", f"refused: {reason}", error or json.dumps(item.get("result")), "", "",
+                 verdict)]
     if "error" in item:
         return [("result", json.dumps(expected), item["error"], "", "", "wrong refusal")]
     rows = []
@@ -256,7 +273,7 @@ def direct_rows(module, case):
     expected = case.get("direct_expected", case["expected"])
     fields = getattr(module, "DIRECT_FIELDS", None)  # fields the ported function returns
     if fields is not None and "direct_expected" not in case:
-        expected = {k: v for k, v in expected.items() if k in fields or k == "raises"}
+        expected = {k: v for k, v in expected.items() if k in fields or k in ("raises", "match")}
     tol = case.get("tol", {"rel": 1e-6})
     args = case.get("direct_args", case["args"])
     try:
@@ -268,11 +285,15 @@ def direct_rows(module, case):
         if missing_optional(exc):
             return [("import", "", text, "", "", "not run")]
         want = expected.get("raises")
-        if want and type(exc).__name__ == want and expected.get("match", "") in str(exc):
-            return [("raises", want, text, "", "", "raised")]
+        if want and type(exc).__name__ == want:
+            reason = expected["match"]  # the loader requires one; an empty fragment would match anything
+            if reason in str(exc):
+                return [("raises", f"{want}: {reason}", text, "", "", "raised")]
+            return [("raises", f"{want}: {reason}", text, "", "", "wrong reason")]
         return [("result", json.dumps(expected, default=str), text, "", "", "unexpected raise")]
     if expected.get("raises"):
-        return [("raises", expected["raises"], json.dumps(got, default=str), "", "", "missed raise")]
+        return [("raises", f"{expected['raises']}: {expected['match']}", json.dumps(got, default=str), "", "",
+                 "missed raise")]
     rows = []
     for field, x in expected.items():
         y = lookup(got, field)

@@ -225,7 +225,8 @@ CASES = [
         "Coated, f 0.02/0.05/0.08: Ic = 5000 x 0.150 x 0.02 = 15 A, 5000 x 0.070 x 0.05 = 17.5 A, 5000 x 0.090 x 0.08 = 36 A. "
         "Ma = 17.5 x 25 x 8760 / 1800 = 2129.17 kg, / 150 = 14.19 -> 15. Ra = 0.3 / (2 pi 1.5) (ln(50) - 1) = 0.031831 x 2.91202 "
         "= 0.092693 ohm, Ia 2.6971 A -> 6. rf = sqrt(150 x 0.1 / 2750 / (pi 1.35)) = 0.035862 m, Raf = 0.035368 x (ln(5.4 / 0.035862) "
-        "- 1) = 0.0353678 x 4.01447 = 0.141983 ohm, Iaf 1.7608 A, 36 / 1.7608 = 20.45 -> 21. N = 21, final governs (2005 edition, same constants).",
+        "- 1) = 0.0353678 x 4.01447 = 0.141983 ohm, Iaf 1.7608 A, 36 / 1.7608 = 20.45 -> 21. N = 21, final governs (2005 edition, same constants). "
+        "The id is kept because the capture is keyed by it; the counts are 15 by mass, 6 initial and 21 final.",
     ),
     case(
         "limit_mass_count_exact_integer", "limit", EXACT,
@@ -295,6 +296,7 @@ CASES = [
         kind="unusual",
         args=FLUSH_DEPLETED,
         expected={"refused": True},
+        refusal_match="outside the long flush-mounted resistance formula",
         units={},
         source=METHOD + "; Table 10-7 long flush needs L >= 4 x width, also for the depleted anode (7.9.5)",
         status="confirmed",
@@ -311,6 +313,7 @@ CASES = [
         kind="unusual",
         args=dict(BELOW_4R, anode_utilisation_factor=0.90),
         expected={"refused": True},
+        refusal_match="anode_utilisation_factor exceeds 0.85",
         units={},
         source=METHOD + "; Table 10-8: short slender stand-off L < 4r, u = 0.85",
         status="confirmed",
@@ -324,6 +327,7 @@ CASES = [
         kind="unusual",
         args=dict(EXAMPLE, anode_equivalent_radius_m=0.0538),
         expected={"refused": True},
+        refusal_match="anode_net_mass_kg is more aluminium alloy than the anode dimensions hold",
         units={},
         source="closed form: net mass cannot exceed alloy density x anode volume; cylinder pi r^2 L",
         status="confirmed",
@@ -336,7 +340,7 @@ CASES = [
         channels=("direct",),
         args=EXAMPLE,
         direct_args=dict(EXAMPLE, seawater_resistivity_ohm_m=float("nan")),
-        expected={"raises": "ValidationError"},
+        expected={"raises": "ValidationError", "match": "resistivity_ohm_m\n  Input should be greater than 0"},
         units={},
         source="closed form: a NaN resistivity has no anode resistance; the function must refuse it",
         status="confirmed",

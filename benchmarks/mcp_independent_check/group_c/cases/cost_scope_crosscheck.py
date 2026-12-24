@@ -219,7 +219,11 @@ CASES = [
         f"{F(2020):.6f} = {SURF_S['high']:.4f} USD MM/km; 3 points, so no percentiles; 4 one-sided rows. x 30 km: "
         f"{SURF_S['low'] * 30:.3f} to {SURF_S['high'] * 30:.3f} USD MM. Quote 250 / 30 = 8.3333 per km, within the span; "
         "against each row: below 4 (9.28+, 10.17, 12.50, 10.51-17.52), within 3, above 3 (4.11-8.20, 4.84, <=8.22). "
-        "No development_type, so the register length check has no range. " + NOTE_TOL,
+        "No development_type, so the register length check has no range. "
+        "Source finding (worldenergydata#2658): the 2.88 row (inst-culzean-subsea7-2015) says the condensate line length "
+        "is not stated, but its cited article gives 52 km of gas export line and a 3.6 km condensate pipe-in-pipe. "
+        "150 / 52 = 2.884615 (2.88 x F(2015) 1.162588 = 3.3483 in 2026 money); counting both, 150 / 55.6 = 2.697842. "
+        "The capture is kept as received; the expected value follows the register as held. " + NOTE_TOL,
     ),
     dict(
         id="typical_tree_quote_2025_money",
@@ -434,6 +438,7 @@ CASES = [
         args=dict(development_type="subsea_tieback",
                   quotes={"project_capex": {"value": 900, "currency": "USD", "money_year": 2026}}),
         expected={"refused": True},
+        refusal_match="quotes.project_capex needs quantities.wells above 0",
         units={},
         source="tool schema: quotes 'CAPEX needs wells'",
         status="confirmed",
@@ -445,6 +450,7 @@ CASES = [
         kind="unusual",
         args={},
         expected={"refused": True},
+        refusal_match="at least one quantity or quote is required",
         units={},
         source="tool description: at least one quantity or quote is required",
         status="confirmed",
@@ -457,6 +463,7 @@ CASES = [
         kind="unusual",
         args=dict(quantities={"trees": 4}, quotes={"trees": {"value": 0, "currency": "USD", "money_year": 2025}}),
         expected={"refused": True},
+        refusal_match="quotes.trees.value: must be greater than 0",
         units={},
         source="tool schema: quote value exclusiveMinimum 0",
         status="confirmed",
@@ -469,7 +476,7 @@ CASES = [
         channels=("direct",),
         args=dict(quantities={"surf_km": 30}),
         direct_args=dict(quantities={"surf_km": float("nan")}),
-        expected={"raises": "ScopeInputError"},
+        expected={"raises": "ScopeInputError", "match": "quantities.surf_km: must be a finite number"},
         units={},
         source="closed form: a NaN length has no per-km value; mcp_tool refuses non-finite numbers",
         status="confirmed",

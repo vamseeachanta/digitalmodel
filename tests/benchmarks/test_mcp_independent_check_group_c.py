@@ -116,7 +116,7 @@ def test_schema_only_rows_are_reported_and_never_counted_as_passes():
 
 def test_zero_bore_pipe_must_raise():
     case = _case("corrosion_capacity", "unusual_diameter_equal_twice_wall_refused")
-    assert case["direct_expected"] == {"raises": "ValueError"}
+    assert case["direct_expected"] == {"raises": "ValueError", "match": "Invalid geometry"}
     assert _verdict(lambda a: {"capacity_pressure_psi": 125449.610}, case) == "missed raise"
 
 
@@ -174,3 +174,53 @@ def test_capture_holds_no_name_on_the_identifier_deny_list():
     for path in sorted((GROUP_C / "capture").glob("*.json")):
         data = json.loads(path.read_text(encoding="utf-8"))
         assert RUNNER.redact(data, red) == data, path.name
+
+
+def test_a_refusal_for_the_wrong_reason_fails_on_both_channels():
+    """The second reader's third-round reproduction: right exception type and refusal prefix, wrong reason."""
+    case = _case("pile_axial_capacity_clay", "unusual_wall_half_diameter_refused")
+    direct = RUNNER.direct_rows(SimpleNamespace(direct=_boom(ValueError("could not convert string to float"))), case)
+    live = RUNNER.mcp_rows(case, {"error": "Input refused. Unknown argument."})
+    assert direct[0][-1] == "wrong reason"
+    assert live[0][-1] == "wrong reason"
+    assert RUNNER.case_state([("direct",) + direct[0], ("mcp",) + live[0]]) == "fail"
+    right_direct = _boom(ValueError("wall_thickness_m must be less than half the pile diameter"))
+    assert _verdict(right_direct, case) == "raised"
+    right_live = "Input refused. wall_thickness_m must be less than half of outside_diameter_m. Received: ..."
+    assert RUNNER.mcp_rows(case, {"error": right_live})[0][-1] == "refused"
+
+
+def test_every_claimed_rejection_names_a_case_specific_reason():
+    for tool, module in MODULES.items():
+        for c in module.CASES:
+            channels = c.get("channels", ("mcp", "direct"))
+            if c["expected"].get("refused") and "mcp" in channels:
+                assert RUNNER._reason(c.get("refusal_match")), (tool, c["id"])
+            want = c.get("direct_expected", c["expected"])
+            if want.get("raises") and "direct" in channels:
+                assert RUNNER._reason(want.get("match")), (tool, c["id"])
+
+
+@pytest.mark.parametrize(
+    "case_text",
+    [
+        'dict(id="r", expected={"refused": True}, direct_expected={"raises": "ValueError", "match": "wall too thick"})',
+        'dict(id="r", expected={"refused": True}, refusal_match="wall too thick", direct_expected={"raises": "ValueError"})',
+        'dict(id="r", expected={"refused": True}, refusal_match="", direct_expected={"raises": "ValueError", "match": "x"})',
+        'dict(id="r", channels=("direct",), expected={"raises": "ValueError", "match": ""})',
+    ],
+)
+def test_loader_refuses_a_rejection_without_a_reason(tmp_path, monkeypatch, case_text):
+    filler = "".join(
+        f'dict(id="v{i}", kind="typical", status="confirmed", source="s", note="n", args={{}}, expected={{"x": 1}}),'
+        for i in range(6)
+    )
+    bad = case_text.replace("dict(", 'dict(kind="unusual", status="confirmed", source="s", note="n", args={}, ', 1)
+    (tmp_path / "fake_tool.py").write_text(f'TOOL = "fake_tool"\nCASES = [{filler} {bad}]\n', encoding="utf-8")
+    monkeypatch.setattr(RUNNER, "CASE_DIR", tmp_path)
+    with pytest.raises(AssertionError):
+        RUNNER.load("fake_tool")
+    good = 'refusal_match="wall too thick", direct_expected={"raises": "ValueError", "match": "wall too thick"}'
+    ok = f'dict(id="r", kind="unusual", status="confirmed", source="s", note="n", args={{}}, expected={{"refused": True}}, {good})'
+    (tmp_path / "fake_tool.py").write_text(f'TOOL = "fake_tool"\nCASES = [{filler} {ok}]\n', encoding="utf-8")
+    assert len(RUNNER.load("fake_tool").CASES) == 7  # the same file with both reasons loads

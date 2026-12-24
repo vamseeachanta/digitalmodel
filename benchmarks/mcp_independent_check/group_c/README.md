@@ -26,8 +26,10 @@ already stops.** Live capture at service revision `c6f946f9`, 23 December 2026. 
 "Schema only" counts refusals that only the tool's schema makes. The ported function has no such limit
 and computes, so these cases carry no direct expectation. Each states its reason (`schema_only`) and is
 reported as a `schema only` row. It is never counted as a direct pass. A required refusal on the direct
-channel names its exception and message (`direct_expected`). A normal return, or any other exception,
-is a finding.
+channel names its exception and a fragment of its message (`direct_expected`). A live refusal names a
+fragment of its own reason (`refusal_match`); the "Input refused" prefix alone is not enough. The loader
+refuses an empty or missing fragment. A normal return, another exception, or the right exception or
+refusal for another reason (`wrong reason`), is a finding.
 
 | Finding | Case (direct channel) | Expected | Computed | Issue |
 |---|---|---|---|---|
@@ -44,6 +46,13 @@ USD 150-300 million range (4.17 to 8.33 USD MM/km over 36 km) to the NS Energy a
 the 36 km length but no range. The band is Subsea7's own contract-size classification, footnote 1 of its
 release. The captured reply is kept as received. The correction is filed upstream as worldenergydata #2656,
 to be applied before the next recapture.
+
+Source finding, not a failed case: the register row `inst-culzean-subsea7-2015` sets the lowest SURF bound,
+2.88 USD MM/km (150 / 52 = 2.884615, rounded; x F(2015) 1.162588 = 3.3483 in 2026 money). Its note says the
+condensate line length is not stated. The cited article gives 52 km of gas export line and a 3.6 km condensate
+pipe-in-pipe. Counting both gives 150 / 55.6 = 2.697842. Export-only can be defended, but only as a stated
+choice. The captured reply is kept as received, and the cases follow the register as held. The correction is
+filed upstream as worldenergydata #2658, to be applied before the next recapture.
 
 `results.csv` was written with worldenergydata `c77dfeae4` importable. Without that package, the three
 economics tools' direct rows read `not run`. Those cases count as unchecked, never as passes, so the
