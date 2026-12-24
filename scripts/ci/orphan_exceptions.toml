@@ -133,6 +133,7 @@ paths = [
     "tests/hydrodynamics/test_wang_passing_ship.py",
     "tests/hydrodynamics/test_weibull_peaks.py",
     "tests/hydrostatics/test_fluid_column.py",
+    "tests/hydrostatics/test_standard_gravity_6179.py",
     "tests/hygiene/test_todo_tags.py",
     "tests/infrastructure/test_analysis_criteria.py",
     "tests/infrastructure/test_input_provenance.py",
