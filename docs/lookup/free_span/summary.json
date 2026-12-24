@@ -1,0 +1,294 @@
+{
+ "function": "digitalmodel.subsea.pipeline.free_span",
+ "fixed": {
+  "wall": "od_m / 20",
+  "other_inputs": "PipeSpanInput defaults",
+  "boundary_conditions": {
+   "pp": "pinned-pinned",
+   "fp": "fixed-pinned",
+   "ff": "fixed-fixed"
+  }
+ },
+ "cells_total": 298980,
+ "onset_table": {
+  "base_axes": {
+   "L_m": 12,
+   "od_m": 6,
+   "S_kN": 9,
+   "e_D": 5,
+   "Uc": 6,
+   "Uw": 4
+  },
+  "base_cells": 77760,
+  "axes": {
+   "L_m": 23,
+   "od_m": 6,
+   "S_kN": 9,
+   "e_D": 5,
+   "Uc": 6,
+   "Uw": 4
+  },
+  "cells": 149040,
+  "function_calls": 149040,
+  "refine_passes": 1,
+  "refine_capped": true,
+  "build_seconds": 37.932378995232284,
+  "file_bytes": {
+   "csv": 97288737,
+   "meta": 2210,
+   "parquet": 3171532
+  },
+  "invariants_checked": 64,
+  "violations": {},
+  "violations_by_cause": {},
+  "violating_cells": 0,
+  "governing_pp": {
+   "axial": 2760,
+   "IL": 131675,
+   "none": 3450,
+   "CF": 11155
+  },
+  "base_violations": {},
+  "axis_values": {
+   "L_m": [
+    2.0,
+    2.5446160854950204,
+    3.23753551128,
+    4.119142469682402,
+    5.2408180934,
+    6.66793501080964,
+    8.483667342771,
+    10.79383819220203,
+    13.733087144054,
+    17.472717225132797,
+    22.23067865419,
+    28.284271247462037,
+    35.986305791399,
+    45.78566628716916,
+    58.25347145972,
+    74.11636025616558,
+    94.298841253093,
+    119.97717414808328,
+    152.647923614728,
+    194.2151809237298,
+    247.101536712929,
+    314.3892725351353,
+    400.0
+   ],
+   "od_m": [
+    0.1,
+    0.2,
+    0.3,
+    0.5,
+    0.75,
+    1.0
+   ],
+   "S_kN": [
+    -2000.0,
+    -1000.0,
+    -500.0,
+    -200.0,
+    0.0,
+    200.0,
+    500.0,
+    1000.0,
+    2000.0
+   ],
+   "e_D": [
+    0.0,
+    0.2,
+    0.5,
+    0.8,
+    1.5
+   ],
+   "Uc": [
+    0.0,
+    0.1,
+    0.3,
+    0.6,
+    1.0,
+    1.5
+   ],
+   "Uw": [
+    0.0,
+    0.2,
+    0.5,
+    1.0
+   ]
+  },
+  "cells_stable_pp": 116760,
+  "cells_pass_pp": 60989,
+  "cells_beyond_L_D_140": 59400,
+  "timing": {
+   "output": "fn_pp",
+   "points": 2000,
+   "lookup_us": 569.1533107310534,
+   "module_call_us": 13.766161166131496,
+   "module_call": "SpanNaturalFrequency.compute, pinned-pinned",
+   "trusted_points": 799,
+   "refused_by_length_check": 0,
+   "error_points": 799,
+   "error_points_rule": "trusted, every support stable at every corner, finite values",
+   "rel_error_median": 0.03579124565077041,
+   "rel_error_p99_rule": "sorted errors at index int(0.99 (n - 1))",
+   "rel_error_p99": 0.27349630945919867,
+   "rel_error_max": 0.5211537164623415
+  }
+ },
+ "allowable_table": {
+  "base_axes": {
+   "od_m": 8,
+   "S_kN": 13,
+   "e_D": 7,
+   "Uc": 12,
+   "Uw": 7
+  },
+  "base_cells": 61152,
+  "axes": {
+   "od_m": 15,
+   "S_kN": 17,
+   "e_D": 7,
+   "Uc": 12,
+   "Uw": 7
+  },
+  "cells": 149940,
+  "function_calls": 149940,
+  "refine_passes": 1,
+  "refine_capped": true,
+  "build_seconds": 397.42562869377434,
+  "file_bytes": {
+   "csv": 79340267,
+   "meta": 1908,
+   "parquet": 15065721
+  },
+  "invariants_checked": 20,
+  "violations": {},
+  "violations_by_cause": {},
+  "violating_cells": 0,
+  "governing_pp": {
+   "IL": 142846,
+   "CF": 7094
+  },
+  "base_violations": {},
+  "axis_values": {
+   "od_m": [
+    0.1,
+    0.11787686347922564,
+    0.138949549437,
+    0.16378937069508362,
+    0.193069772888,
+    0.22758459260729894,
+    0.268269579528,
+    0.31622776601664454,
+    0.372759372031,
+    0.4393970560757366,
+    0.517947467923,
+    0.6105402296583969,
+    0.719685673001,
+    0.8483428982439825,
+    1.0
+   ],
+   "S_kN": [
+    -2000.0,
+    -1750.0,
+    -1500.0,
+    -1250.0,
+    -1000.0,
+    -850.0,
+    -700.0,
+    -600.0,
+    -500.0,
+    -300.0,
+    -100.0,
+    0.0,
+    100.0,
+    300.0,
+    500.0,
+    1000.0,
+    2000.0
+   ],
+   "e_D": [
+    0.0,
+    0.1,
+    0.2,
+    0.4,
+    0.6,
+    0.8,
+    1.5
+   ],
+   "Uc": [
+    0.05,
+    0.1,
+    0.15,
+    0.2,
+    0.3,
+    0.4,
+    0.5,
+    0.6,
+    0.8,
+    1.0,
+    1.25,
+    1.5
+   ],
+   "Uw": [
+    0.0,
+    0.1,
+    0.2,
+    0.35,
+    0.5,
+    0.75,
+    1.0
+   ]
+  },
+  "timing": {
+   "output": "L_allow_pp",
+   "points": 2000,
+   "lookup_us": 485.2513652294874,
+   "module_call_us": 999.3700091727078,
+   "module_call": "SpanAllowableLength.limits, pinned-pinned",
+   "trusted_points": 47,
+   "refused_by_length_check": 1553,
+   "error_points": 47,
+   "error_points_rule": "trusted, finite values",
+   "rel_error_median": 0.00046813212510739326,
+   "rel_error_p99_rule": "sorted errors at index int(0.99 (n - 1))",
+   "rel_error_p99": 0.00913534288667941,
+   "rel_error_max": 0.012846659306322722
+  }
+ },
+ "tangency_probes": {
+  "rows": 10827,
+  "rows_with_in_line_window": 5400,
+  "module_limit_longer_than_check": 2241,
+  "of_which_allowable_span_changed": 0,
+  "U_over_tangency_range_missed": [
+   1.000002,
+   1.000166
+  ],
+  "example": {
+   "bc": "pp",
+   "od_m": 0.1,
+   "e_D": 0.0,
+   "Uc": 0.10884766530222287,
+   "U_over_tangency": 1.000002,
+   "L_IL": "inf",
+   "L_CF": 14.272466370502023,
+   "L_ax": "inf",
+   "L_allow": 14.272466370502023,
+   "gov": "CF",
+   "error": "",
+   "L_IL_check": 16.653054697707564,
+   "L_CF_check": 14.272466370502023
+  }
+ },
+ "chart": {
+  "path": "free_span_allowable_vs_current.png",
+  "od_m": 0.31622776601664454,
+  "e_D": 0.4,
+  "S_kN": [
+   0.0,
+   -500.0
+  ],
+  "bytes": 98452
+ }
+}

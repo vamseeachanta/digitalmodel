@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import math
 
+import numpy as np
 import pytest
 
 from digitalmodel.lookup import (
@@ -39,6 +40,9 @@ def test_lookup_is_exact_for_a_multilinear_function():
     assert r.values["z"] == pytest.approx(2.0 * 0.3 + 3.0 * 0.4)
     # The unlisted bool output "pass" is a flag and flips inside this cell.
     assert r.flag_boundary == ["pass"] and not r.trusted
+    # Asked for by name, the boolean is not interpolated either.
+    rb = lookup(t, {"x": 0.3, "y": 0.4}, ["pass"])
+    assert rb.bool_mix == ["pass"] and rb.values["pass"] is None and not rb.trusted
 
 
 def test_lookup_flags_points_outside_the_grid_and_clamps():
@@ -170,3 +174,53 @@ def test_lookup_still_raises_key_error_for_a_missing_axis():
     t = sweep(plane, {"x": [0.0, 1.0], "y": [0.0, 1.0]}, refine=False)
     with pytest.raises(KeyError):
         lookup(t, {"x": 0.5})
+
+
+def _recip(x):
+    return {"z": math.inf if x == 0.0 else 1.0 / x, "w": math.nan if x > 1.5 else x,
+            "name": "a" if x < 1.0 else "b"}
+
+
+def test_lookup_distrusts_a_mix_of_finite_and_infinite_or_nan_corners():
+    t = sweep(_recip, {"x": [0.0, 1.0, 2.0]}, refine=False)
+    r = lookup(t, {"x": 0.5}, ["z", "name"])
+    assert math.isinf(r.values["z"]) and r.nonfinite_mix == ["z"] and not r.trusted
+    r = lookup(t, {"x": 1.5}, ["w"])
+    assert math.isnan(r.values["w"]) and r.nonfinite_mix == ["w"] and not r.trusted
+    r = lookup(t, {"x": 0.0}, ["z"])  # at a node: inf is the value, not a mix
+    assert r.trusted and math.isinf(r.values["z"])
+    assert lookup(t, {"x": 1.5}, ["z"]).trusted  # text column not judged, finite z
+    with pytest.raises(KeyError):
+        lookup(t, {"x": 0.5}, ["missing"])
+
+
+def test_lookup_check_must_name_a_function_in_the_lookup_package():
+    t = sweep(plane, {"x": [0.0, 1.0], "y": [0.0, 1.0]}, refine=False)
+    t.meta["lookup_check"] = "os:system"
+    with pytest.raises(ValueError):
+        lookup(t, {"x": 0.5, "y": 0.5})
+
+
+def _screen(x):
+    return {"ok": x < 1.5, "np_ok": np.bool_(x < 1.5), "v": x}
+
+
+def test_boolean_outputs_are_not_interpolated(tmp_path):
+    # Review round 3, point 3: a False/True cell must not come back as a truthy 0.5.
+    t = sweep(_screen, {"x": [1.0, 2.0, 3.0]}, refine=False)
+    for tab in (t, None):
+        if tab is None:  # the same after a CSV reload
+            save(t, tmp_path / "s")
+            tab = read_csv(tmp_path / "s.csv")
+        r = lookup(tab, {"x": 1.5}, ["ok", "np_ok", "v"])
+        assert r.values["ok"] is None and r.values["np_ok"] is None
+        assert r.bool_mix == ["ok", "np_ok"] and not r.trusted
+        assert r.values["v"] == pytest.approx(1.5)
+        r = lookup(tab, {"x": 2.5}, ["ok", "np_ok"])  # both corners False: a real False
+        assert r.values["ok"] is False and r.values["np_ok"] is False and r.trusted
+        r = lookup(tab, {"x": np.int32(1)}, ["ok"])  # at a node
+        assert r.values["ok"] is True and r.trusted
+        # A numeric output alone is not interpolated as a boolean, but the
+        # flipping boolean outputs are flags of the table and mark the cell (#6527).
+        rv = lookup(tab, {"x": 1.5}, ["v"])
+        assert not rv.bool_mix and rv.flag_boundary == ["ok", "np_ok"] and not rv.trusted
