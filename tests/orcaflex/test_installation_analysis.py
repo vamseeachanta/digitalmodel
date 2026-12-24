@@ -42,6 +42,45 @@ class TestVesselRAO:
         v_short = rao.crane_tip_velocity(hs=2.0, tp=6.0)
         assert v_short > v_long
 
+    # Input rule #5364, issue #6305: refuse NaN and values with no physical meaning.
+    @pytest.mark.parametrize(
+        "hs", [float("nan"), float("inf"), -2.0, -1e-9, None, "2.0", True]
+    )
+    def test_crane_tip_heave_refuses_bad_hs(self, hs):
+        with pytest.raises(ValueError, match="hs"):
+            VesselRAO().crane_tip_heave(hs)
+
+    @pytest.mark.parametrize("tp", [0.0, -10.0, float("nan"), float("inf"), None])
+    def test_crane_tip_velocity_refuses_bad_tp(self, tp):
+        with pytest.raises(ValueError, match="tp"):
+            VesselRAO().crane_tip_velocity(2.0, tp)
+
+    @pytest.mark.parametrize("hs", [float("nan"), -2.0])
+    def test_crane_tip_velocity_refuses_bad_hs(self, hs):
+        with pytest.raises(ValueError, match="hs"):
+            VesselRAO().crane_tip_velocity(hs, 10.0)
+
+    def test_numpy_integer_inputs_match_float(self):
+        import numpy as np
+
+        rao = VesselRAO()
+        assert rao.crane_tip_heave(np.int32(2)) == rao.crane_tip_heave(2.0)
+        assert rao.crane_tip_velocity(np.int32(2), np.int64(10)) == (
+            rao.crane_tip_velocity(2.0, 10.0)
+        )
+        assert rao.crane_tip_heave(np.float32(2.0)) == pytest.approx(
+            rao.crane_tip_heave(2.0)
+        )
+
+    def test_valid_values_unchanged(self):
+        """Pinned from main d5b03e09b before the guards were added."""
+        rao = VesselRAO()
+        assert rao.crane_tip_heave(0.0) == 0.0
+        assert rao.crane_tip_heave(2.0) == pytest.approx(1.5339, abs=5e-5)
+        assert rao.crane_tip_velocity(2.0, 10.0) == pytest.approx(
+            2.0 * math.pi * rao.crane_tip_heave(2.0) / 10.0
+        )
+
 
 class TestDAF:
     """Tests for Dynamic Amplification Factor."""
