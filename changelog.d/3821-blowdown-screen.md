@@ -1,0 +1,1 @@
+- Add the technical-safety blowdown screen (#3821 job 3): depressuring need and start delay from cited, edition-keyed criteria, lumped-capacitance wall heat-up under the cited fire flux, and time to rupture from thin-wall hoop stress against a caller-supplied, cited strength-temperature curve.

@@ -313,8 +313,11 @@ class SpectralAnalyzer:
         doubling[0] = 1.0
         if window_size % 2 == 0:
             doubling[-1] = 1.0
-        # magnitude: amplitude scale |X|/N per side.
-        spectrum_df['magnitude'] *= doubling / window_size
+        # magnitude: amplitude scale |X|/N per side, divided by the window's
+        # coherent gain sum(w)/N so a tone's amplitude does not depend on
+        # the window (Harris 1978, Table I: Hann 0.50, rectangular 1.00).
+        coherent_gain = window.sum() / window_size
+        spectrum_df['magnitude'] *= doubling / window_size / coherent_gain
         # power: one-sided PSD 2|X_w|^2 / (fs * sum(w^2)) per Hz, as
         # scipy.signal.welch(scaling='density') with no detrend (#6160).
         spectrum_df['power'] *= doubling / (float(fs) * np.sum(window ** 2))
