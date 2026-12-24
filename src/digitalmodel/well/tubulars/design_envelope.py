@@ -183,8 +183,15 @@ def _validate_design_factor(design_factor: float) -> float:
 
 
 def _validate_n_points(n_points: int) -> int:
-    """Return n_points as an int >= 4 (two points per envelope branch)."""
-    if isinstance(n_points, bool) or not isinstance(n_points, (int, np.integer)):
+    """Return n_points as an int >= 4 (two points per envelope branch).
+
+    Accepts Python int and NumPy signed/unsigned integer scalars only.
+    bool and np.timedelta64 (a NumPy signedinteger subclass) are refused.
+    """
+    if (
+        isinstance(n_points, (bool, np.bool_, np.timedelta64))
+        or not isinstance(n_points, (int, np.integer))
+    ):
         raise ValueError(f"n_points must be an integer, got {n_points!r}")
     if n_points < 4:
         raise ValueError(f"n_points must be at least 4, got {n_points}")

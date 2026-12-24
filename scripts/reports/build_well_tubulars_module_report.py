@@ -407,7 +407,7 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }} svg text {{ fill: curr
 <details id="changes-panel"><summary>Engineering changes</summary><p>{escape(CHANGES[-1]['change'])}</p></details>
 <h2 id="s10">10. References and evidence</h2>
 <ul><li>[H] Independent hand arithmetic in section 5 from the stated synthetic inputs; repeated in the dedicated test without importing implementation constants.</li>
-<li>[S] Public package source: historical baseline revision <code>{REVIEWED_REVISION}</code> (revisions A and B), plus the revision C change (#6275) after it. The exact hashes that follow identify the calculation source; the baseline revision alone does not reproduce Table 5 or these hashes. Docstrings and comments are descriptions of code, not evidence of standards conformance.</li>
+<li>[S] Public package source: historical baseline revision <code>{REVIEWED_REVISION}</code> (revisions A and B), plus later main changes, including the revision C change (#6275). The exact hashes that follow identify the calculation source; the baseline revision alone does not reproduce Table 5 or these hashes. Docstrings and comments are descriptions of code, not evidence of standards conformance.</li>
 <li>[W] Linked repository evidence: module knowledge pack, tubular stress invariants note and the pipe-capacity worked example.</li>
 <li>[T] <code>tests/reporting/test_well_tubulars_module_report.py</code> (independent oracle, finding probes, negative controls, replay, rebuild, manifest and links). Test outcomes belong to the delivery record; running the builder does not assert a passing test run.</li></ul>
 <p>No external source is cited: every number is computed by the builder from the public API, derived by hand above, or marked as implemented or NOT_EVALUATED.</p>
@@ -464,7 +464,7 @@ def build(scratch, output_dir):
     manifest = {
         "schema_version": 1, "reviewed_source_revision": REVIEWED_REVISION,
         "reviewed_source_revision_role": "historical baseline",
-        "calculation_source": "The files and digests under sources: the baseline plus revision C (#6275).",
+        "calculation_source": "The files and digests under sources identify the source: the baseline plus later main changes, including revision C (#6275).",
         "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
         "sources": {path: hashlib.sha256((ROOT / path).read_bytes()).hexdigest() for path in SOURCES},
         "artifacts": {name: hashlib.sha256((output_dir / name).read_bytes()).hexdigest() for name in outputs},

@@ -265,6 +265,23 @@ def test_source_revision_is_named_as_baseline_only():
     assert "baseline revision alone does not reproduce Table 5" in page
 
 
+def test_source_statement_does_not_claim_baseline_plus_revision_c_only():
+    """#6330 r4 point 2: four other main commits after 141aa9f also changed hashed files.
+
+    #5344, #5392, #5750 (adds api_5c3_collapse.py) and #6471 changed the package
+    files between 141aa9f and revision C, so "141aa9f plus #6275" does not
+    reproduce the digests. The text must name the later main changes and leave
+    the digests as the identifier.
+    """
+    manifest = json.loads((REPORT / "manifest.json").read_text())
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    for text in (manifest["calculation_source"], page):
+        assert "plus revision C (#6275)" not in text
+        assert "plus the revision C change (#6275)" not in text
+    assert "later main changes" in manifest["calculation_source"]
+    assert "later main changes, including the revision C change (#6275)" in page
+
+
 def test_table5_zero_axial_force_is_not_labelled_tension():
     """Table 5 points 2 and 7 carry F = 0; they are neither tension nor compression."""
     page = (REPORT / "index.html").read_text(encoding="utf-8")

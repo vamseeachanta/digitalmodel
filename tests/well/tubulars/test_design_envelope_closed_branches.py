@@ -296,10 +296,14 @@ class TestUnusualInputs:
         with pytest.raises(ValueError, match="collapse_rating_psi"):
             geom(collapse_rating_psi=-1.0)
 
-    @pytest.mark.parametrize("n_points", [0, 3, 2.5, True])
-    def test_bad_n_points_rejected(self, n_points):
+    @pytest.mark.parametrize("n_points", [
+        0, 3, 2.5, True, np.timedelta64(10), np.timedelta64(5, "s"),
+        np.timedelta64("NaT"),
+    ])
+    @pytest.mark.parametrize("cls", [IsotropicVmeEnvelope, ApiEllipseEnvelope])
+    def test_bad_n_points_rejected(self, cls, n_points):
         with pytest.raises(ValueError, match="n_points"):
-            IsotropicVmeEnvelope(geom(), 1.0).compute(n_points=n_points)
+            cls(geom(), 1.0).compute(n_points=n_points)
 
     def test_int32_inputs_match_python(self):
         ref = design_envelope_points(geom(), design_factor=1.2, n_points=11,
