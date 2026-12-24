@@ -1,6 +1,6 @@
 # Copyright (c) 2024 Digital Model Project
 # Licensed under the MIT License. See LICENSE file for details.
-"""Headless, local DXF batch exports with a check record for every input."""
+"""Headless, local DXF and STEP batch exports with a check record for every input."""
 
 from __future__ import annotations
 
@@ -14,10 +14,14 @@ from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 from typing import Any, Sequence
 
+from digitalmodel.common import validate
+
 from .models import CadGeometry, LengthUnit
 from .reader import read_cad
 
 _CHECKS = ("input", "geometry_and_units", "json", "svg", "artifacts")
+_STEP_CHECKS = ("input", "step_check", "stl", "gltf", "artifacts")
+_STEP_SUFFIXES = (".step", ".stp")
 _SVG = "{http://www.w3.org/2000/svg}"
 
 
@@ -80,28 +84,64 @@ def _validate_artifacts(directory: Path, payload: str) -> None:
         raise ValueError("SVG contains no graphical elements")
 
 
+def _step_exports(snapshot: Path, row: dict[str, Any], deflection: float) -> None:
+    """Run the kernel check, STL and glTF exports and their artifact check."""
+    from .export import write_gltf, write_stl
+    from .step_check import check_step
+    from .step_mesh import tessellate_step
+
+    result = check_step(snapshot)
+    row["step"] = json.loads(json.dumps(asdict(result), allow_nan=False))
+    if not result.valid or result.volume_m3 <= 0:
+        raise ValueError("STEP solid is not a valid closed volume")
+    row["checks"]["step_check"] = "pass"
+    geometry = tessellate_step(snapshot, deflection)
+    facets = write_stl(geometry, snapshot.with_name("mesh.stl"))["facets"]
+    row["checks"]["stl"] = "pass"
+    write_gltf(geometry, snapshot.with_name("mesh.gltf"))
+    row["checks"]["gltf"] = "pass"
+    gltf = json.loads(snapshot.with_name("mesh.gltf").read_text(encoding="utf-8"))
+    if (snapshot.with_name("mesh.stl").stat().st_size != 84 + 50 * facets
+            or gltf["asset"]["version"] != "2.0"
+            or gltf["accessors"][1]["count"] != 3 * facets):
+        raise ValueError("STL or glTF artifact does not match the facet count")
+    row["checks"]["artifacts"] = "pass"
+
+
 def _convert(
-    source: Path, index: int, output: Path, units: LengthUnit | None
+    source: Path,
+    index: int,
+    output: Path,
+    units: LengthUnit | None,
+    deflection: float | None = None,
 ) -> dict[str, Any]:
     started = time.perf_counter()
+    suffix = source.suffix.casefold()
+    is_step = suffix in _STEP_SUFFIXES
     row: dict[str, Any] = {
         "index": index,
+        "format": "step" if is_step else "dxf",
         "input_sha256": None,
         "status": "fail",
-        "checks": dict.fromkeys(_CHECKS, "not_run"),
+        "checks": dict.fromkeys(_STEP_CHECKS if is_step else _CHECKS, "not_run"),
         "outputs": {},
     }
     stage = "input"
     try:
-        if source.suffix.casefold() != ".dxf" or not source.is_file():
-            raise ValueError("A regular DXF input is required")
+        if not (is_step or suffix == ".dxf") or not source.is_file():
+            raise ValueError("A regular DXF or STEP input is required")
         content = source.read_bytes()
         row["input_sha256"] = hashlib.sha256(content).hexdigest()
         directory = output / f"{index:04d}"
         directory.mkdir()
-        snapshot = directory / "source.dxf"
+        snapshot = directory / ("source.step" if is_step else "source.dxf")
         snapshot.write_bytes(content)
         row["checks"][stage] = "pass"
+        if is_step:
+            _step_exports(snapshot, row, deflection)
+            row["outputs"] = {"stl": f"{index:04d}/mesh.stl", "gltf": f"{index:04d}/mesh.gltf"}
+            row["status"] = "pass"
+            return row
         stage = "geometry_and_units"
         geometry = read_cad(snapshot, units=units)
         row["checks"][stage] = "pass"
@@ -123,13 +163,17 @@ def _convert(
     except Exception as error:
         # Each input must leave a result and later inputs must still be checked.
         # Raw library exceptions can expose source content and local paths.
+        # The failed stage is the first check that has not passed.
+        stage = next(k for k, v in row["checks"].items() if v == "not_run")
         row["checks"][stage] = "fail"
+        extra = "cad" if is_step else "drawings"
         row["error"] = (
-            "dependency_unavailable: install digitalmodel[drawings]"
+            f"dependency_unavailable: install digitalmodel[{extra}]"
             if isinstance(error, ImportError)
             else f"{stage}_failed"
         )
-    row["elapsed_seconds"] = round(time.perf_counter() - started, 1)
+    finally:
+        row["elapsed_seconds"] = round(time.perf_counter() - started, 1)
     return row
 
 
@@ -138,8 +182,19 @@ def run_dxf_pilot(
     output: str | Path,
     *,
     units: LengthUnit | None = None,
+    step_deflection_m: float | None = None,
 ) -> dict[str, Any]:
-    """Export a nonempty DXF batch into a new directory and retain report.json.
+    """Export a nonempty DXF and STEP batch into a new directory with report.json.
+
+    A ``.dxf`` input gets normalized JSON and an XY SVG preview. A ``.step`` or
+    ``.stp`` input gets the kernel check (``check_step``), whose validity, solid
+    count, bounding box and volume are logged in its row, then a tessellation
+    with chord deflection ``step_deflection_m`` written as STL and glTF.
+    ``step_deflection_m`` is required when any STEP input is given and, when
+    given, is a real, finite value > 0 in metres (``validate.positive``):
+    booleans, None, NaN, complex, text, masked, datetime and timedelta values
+    raise ``TypeError`` or ``ValueError`` before the destination is created.
+    A STEP solid that is not valid or has no positive volume fails its check.
 
     Only inputs passing all five checks count toward the issue's 90% target.
     Partial files from failures are retained but are absent from ``outputs``.
@@ -149,11 +204,16 @@ def run_dxf_pilot(
     started = time.perf_counter()
     sources = [Path(path) for path in paths]
     if not sources:
-        raise ValueError("Supply at least one DXF input")
+        raise ValueError("Supply at least one DXF or STEP input")
+    deflection = None
+    if step_deflection_m is not None:
+        deflection = validate.positive("step_deflection_m", step_deflection_m)
+    elif any(path.suffix.casefold() in _STEP_SUFFIXES for path in sources):
+        raise ValueError("step_deflection_m is required for STEP inputs")
     destination = Path(output)
     destination.mkdir(parents=True, exist_ok=False)
     rows = [
-        _convert(path, index, destination, units)
+        _convert(path, index, destination, units, deflection)
         for index, path in enumerate(sources, 1)
     ]
     succeeded = sum(row["status"] == "pass" for row in rows)
@@ -162,9 +222,9 @@ def run_dxf_pilot(
     except PackageNotFoundError:
         ezdxf_version = "unavailable"
     report = {
-        "schema_version": 1,
+        "schema_version": 2,
         "toolchain": {"python": sys.version.split()[0], "ezdxf": ezdxf_version},
-        "scope": "DXF strict primitives; normalized JSON; XY SVG preview",
+        "scope": "DXF strict primitives to JSON and XY SVG; STEP solids to STL and glTF",
         "total": len(rows),
         "succeeded": succeeded,
         "success_percent": round(100 * succeeded / len(rows), 1),
@@ -185,17 +245,19 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("inputs", nargs="+", type=Path)
     parser.add_argument("--output", required=True, type=Path, help="new output directory")
     parser.add_argument("--units", choices=("m", "mm", "cm", "in", "ft"))
+    parser.add_argument("--step-deflection", type=float, help="STEP chord deflection, m")
     args = parser.parse_args(argv)
     try:
-        report = run_dxf_pilot(args.inputs, args.output, units=args.units)
-    except (OSError, ValueError):
+        report = run_dxf_pilot(args.inputs, args.output, units=args.units,
+                               step_deflection_m=args.step_deflection)
+    except (OSError, TypeError, ValueError):
         print(
             "Cannot create pilot output; supply inputs and a new writable directory.",
             file=sys.stderr,
         )
         return 2
     print(
-        f"DXF exports: {report['succeeded']}/{report['total']}; "
+        f"CAD exports: {report['succeeded']}/{report['total']}; "
         f"{report['success_percent']:.1f}%"
     )
     return 0 if report["accepted"] else 1

@@ -26,6 +26,14 @@ CHANGES = [{
         "nodal moment ('y' had acted as a moment); inclined or reversed "
         "elements and ignored boundary-condition keys are refused."
     ),
+}, {
+    "revision": "B", "date": "2026-12-24",
+    "change": (
+        "The Euler relative error is derived from the stored 10-significant-"
+        "figure loads, so eigensolver round-off on another platform no longer "
+        "changes the rebuilt bytes (#6946). Stored errors move in their 5th "
+        "to 10th significant figure; the displayed percentages are unchanged."
+    ),
 }]
 SOURCES = [
     f"{PACKAGE}/{name}" for name in (
@@ -139,7 +147,12 @@ def calculate():
             block.update(axial_force=1.0, num_modes=2,
                          reference={"effective_length_factor": k_factor})
             s = elastic_buckling_workflow.router({"basename": "report", "elastic_buckling": block})
-        return _sig({k: s["elastic_buckling"][k] for k in keep_eb})
+        row = _sig({k: s["elastic_buckling"][k] for k in keep_eb})
+        # The error is a difference of near-equal loads: derive it from the
+        # stored loads, so eigensolver round-off cannot change its digits (#6946).
+        first, euler = row["first_critical_load"], row["euler_reference_load"]
+        row["euler_relative_error"] = _sig(abs(first - euler) / euler)
+        return row
 
     n = i["n_elements"]
     force = [{"node": n, "direction": "y", "magnitude": -i["tip_force_n"]}]
