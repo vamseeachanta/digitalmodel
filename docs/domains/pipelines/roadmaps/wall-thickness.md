@@ -53,7 +53,7 @@ collected tests on `main` at 1680521f5; all 922 tests in the listed files pass.
 | ISO 13623 (2017) | 2 t f_y e_j / (D gamma_s), gamma_s = 1.39, corroded wall | Cubic, f_0 = 0.005, f_c = 0.80 | 24 sigma_y (t/D)^2.4, f_p = 0.80 | None |
 | PD 8010-2 (2015) | Hoop stress, f_d = 0.72, corroded wall | Cubic, f_0 = 0.005, f_c = 0.80 | 24 sigma_y (t/D)^2.4, f_p = 0.80 | None |
 | DNV-ST-F201 (2021) | Burst LRFD with gamma_dyn | Inside the combined check | None | Eqs. 5.25 to 5.26 moment-tension-pressure |
-| API RP 2RD (2013) | Burst, f_d = 0.667; hoop stress 0.6 SMYS | f_c = 0.667 | None | None |
+| API RP 2RD (1998) | Burst, f_d = 0.667; hoop stress 0.6 SMYS | f_c = 0.667 | None | None |
 | API STD 2RD (2013) | Burst, F_d = 0.80 | F_d = 0.60 | None | F_d = 0.80 |
 
 Table 2. Limit states each registered strategy evaluates. Factors are the

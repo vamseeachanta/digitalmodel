@@ -1,0 +1,1 @@
+- `codes.API_RP_2RD` now carries the 1st edition, 1998, and its 30 CFR 250.198 title; 2013 is the API STD 2RD edition (#6319).

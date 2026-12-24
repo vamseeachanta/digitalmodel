@@ -71,7 +71,12 @@ API_RP_1111 = CodeReference(
     "API RP 1111", "2015",
     "Design, Construction, Operation and Maintenance of Offshore Hydrocarbon "
     "Pipelines (Limit State Design)")
-API_RP_2RD = CodeReference("API RP 2RD", "2013", "Dynamic Risers for FPS")
+# #6319: the Recommended Practice is the 1st edition, June 1998, reaffirmed
+# May 2006 (30 CFR 250.198). 2013 is the edition of API STD 2RD below.
+API_RP_2RD = CodeReference(
+    "API RP 2RD", "1998",
+    "Design of Risers for Floating Production Systems (FPSs) and "
+    "Tension-Leg Platforms (TLPs)")
 API_STD_2RD = CodeReference("API STD 2RD", "2013", "Dynamic Risers for FPS")
 DNV_ST_F201 = CodeReference("DNV-ST-F201", "2021", "Dynamic Risers")
 # #1588: the pipeline factors were checked against the October 2013 edition

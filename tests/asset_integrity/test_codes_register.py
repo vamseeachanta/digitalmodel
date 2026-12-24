@@ -54,3 +54,21 @@ def test_ffs_citation_register_and_rows():
     assert any(row[:2] == ["ASME B31.8", "2020"] and "asme_b31_8.py" in row[2]
                for row in rows)
     assert any(row[:2] == ["DNV-RP-F101", "January 2015"] for row in rows)
+
+
+def test_api_rp_2rd_label_is_the_1998_recommended_practice():
+    # #6319 item 8: the Recommended Practice exists only as the 1st edition,
+    # June 1998, reaffirmed May 2006 (30 CFR 250.198 incorporation list).
+    # 2013 is the edition of API STD 2RD, a separate document.
+    rp = codes.API_RP_2RD
+    assert rp.edition == "1998"
+    assert rp.label == "API RP 2RD (1998)"
+    assert "Tension-Leg Platforms" in rp.title
+    assert codes.API_STD_2RD.label == "API STD 2RD (2013)"
+    rows = [
+        [cell.strip() for cell in line.strip("|").split("|")]
+        for line in _REGISTER_DOC.read_text(encoding="utf-8").splitlines()
+        if line.startswith("| ")
+    ]
+    assert any(row[:2] == ["API RP 2RD", "1998"] for row in rows)
+    assert not any(row[:2] == ["API RP 2RD", "2013"] for row in rows)

@@ -44,7 +44,7 @@ fitness-for-service edition. The 2016 citations belong to legacy helpers.
 | Standard | Edition | Module(s) | Tests |
 |---|---|---|---|
 | API RP 1111 | 2015 | `structural/analysis/wall_thickness_codes/api_rp_1111.py` | `test_wall_thickness_codes` |
-| API RP 2RD | 2013 | `.../wall_thickness_codes/api_rp_2rd.py` | `test_wall_thickness_codes` |
+| API RP 2RD | 1998 | `.../wall_thickness_codes/api_rp_2rd.py` | `test_wall_thickness_codes` |
 | API STD 2RD | 2013 | `.../wall_thickness_codes/api_std_2rd.py` | `test_wall_thickness_codes` |
 | DNV-ST-F201 | 2021 | `.../wall_thickness_codes/dnv_st_f201.py` | `test_wall_thickness_codes` |
 | DNV-OS-F101 | 2013 | `.../wall_thickness_codes/dnv_st_f101.py`, `subsea/pipeline/pipeline_pressure.py` | `test_wall_thickness_codes`, `test_wall_thickness_collapse_solver`, `test_low_class_system_pressure_test` |
@@ -64,16 +64,19 @@ This establishes publication metadata only, not implemented equations.
 
 | Document | Field | Value retained from main | Publisher response and retrieval time (UTC) | Disposition |
 |---|---|---|---|---|
-| API RP 2RD | Title | Dynamic Risers for FPS | [Catalogue](https://www.api.org/-/media/files/publications/2024-catalog/2024-publication-catalog.pdf), HTTP 200, 2026-10-12 21:10:46; no RP entry | not verified: source did not open; restored unchanged from main |
-| API RP 2RD | Edition | 2013 | Same catalogue response; no RP entry | not verified: source did not open; restored unchanged from main |
+| API RP 2RD | Title | Dynamic Risers for FPS (main before #6319) | [Catalogue](https://www.api.org/-/media/files/publications/2024-catalog/2024-publication-catalog.pdf), HTTP 200, 2026-10-12 21:10:46; no RP entry | not verified: source did not open; restored unchanged from main |
+| API RP 2RD | Edition | 2013 (main before #6319) | Same catalogue response; no RP entry | not verified: source did not open; restored unchanged from main |
 | API RP 2RD | Title and edition | Same main values | [Earlier catalogue address](https://www.api.org/-/media/files/publications/2010-catalog/2010-publications-catalog.pdf), HTTP 200, 2026-10-12 21:11:24; 404 page without entry; [store address](https://www.apiwebstore.org/standards/2rd), HTTP 200, 2026-10-12 21:11:25; entry requires JavaScript | not verified: source did not open |
 | DNV-RP-C203 | VIV reference year | 2016 | [Publisher page](https://www.dnv.com/energy/standards-guidelines/dnv-rp-c203-fatigue-design-of-offshore-steel-structures/), HTTP 403, 2026-10-12 21:11:52 | not verified: source did not open; main reference line restored unchanged |
 
 Table: Publisher retrieval evidence; successful HTTP responses without the required entry do not verify a label.
 
-Multi-source check, 23 Dec 2026 (public sources; the labels above are
-unchanged): the 2RD Recommended Practice exists only as the 1st edition,
-June 1998, reaffirmed May 2006, so its 2013 label disagrees (#2166); the 2RD
+Multi-source check, 23 Dec 2026 (public sources): the 2RD Recommended
+Practice exists only as the 1st edition, June 1998, reaffirmed May 2006, so
+its 2013 label disagreed (#2166). Since #6319, `codes.API_RP_2RD` carries
+edition 1998 and the 30 CFR 250.198 title; the atlas fingerprint in
+`parametric/refresh.py` still cites 2013 (changing it invalidates the
+atlas). The 2RD
 Standard 2nd edition, September 2013, reaffirmed September 2020, is
 confirmed, and a 3rd edition followed in October 2025; the F201 label is
 edition 2020-01, amended 2021-10, with no separate 2021 edition (#2166); the
@@ -92,17 +95,17 @@ Its lookup key remains unchanged.
 
 | Location | Stated label / edition | Disposition |
 |---|---|---|
-| `src/digitalmodel/codes.py` / RP row above | RP 2RD; 2013 | Restored unchanged from main; title and edition not verified; STD row unchanged |
+| `src/digitalmodel/codes.py` / RP row above | RP 2RD; 1998 | Corrected in #6319 to the 1st edition, June 1998, and the 30 CFR 250.198 title; STD row unchanged |
 | `src/digitalmodel/parametric/refresh.py:34` | API-RP-2RD; 2013 | Left: fingerprint input and identifier; generator is `src/digitalmodel/parametric/refresh.py` |
-| `docs/api/structural/wall-thickness-explorer.json:59` | API RP 2RD (2013) | Unchanged from main; generator is `scripts/capabilities/build_wall_thickness_explorer.py` |
-| `docs/api/structural/wall-thickness-explorer.html:76` | API RP 2RD (2013) | Unchanged from main; same generator and embedded dataset |
+| `docs/api/structural/wall-thickness-explorer.json:63` | API RP 2RD (1998) | Regenerated in #6319; generator is `scripts/capabilities/build_wall_thickness_explorer.py` |
+| `docs/api/structural/wall-thickness-explorer.html:78` | API RP 2RD (1998) | Regenerated in #6319; same generator and embedded dataset |
 | `tests/fixtures/test_vectors/structural/wall_thickness.yaml:197` | API RP 2RD:2013 | Left: extracted fixture; generator not identified in the worktree |
 | `src/digitalmodel/structural/analysis/wall_thickness_codes/dnv_st_f201.py:24` | ST-F201; 2021 | Retained; implemented edition not established |
 | `src/digitalmodel/codes.py` / ST-F201 row above | ST-F201; 2021 | Retained; same unresolved strategy |
 | `src/digitalmodel/structural/analysis/wall_thickness_codes/manifest.yaml:33` | ST-F201; 2021 | Retained; same unresolved strategy |
 | `src/digitalmodel/structural/fatigue/worked_examples.py:320` | DNVGL-ST-F201; 2018 | Retained; fatigue-factor edition not established |
 | `tests/fixtures/test_vectors/fatigue/worked_examples.yaml:159` | DNVGL-ST-F201; 2018 | Retained; extracted worked-example citation |
-| `docs/api/structural/wall-thickness-explorer.json:57` and HTML dataset | ST-F201; 2021 | Unchanged from main; same explorer generator |
+| `docs/api/structural/wall-thickness-explorer.json:61` and HTML dataset | ST-F201; 2021 | Unchanged from main; same explorer generator |
 
 Table: Riser label inventory and disposition; locators refer to the named files.
 
