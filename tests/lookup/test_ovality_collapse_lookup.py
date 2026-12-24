@@ -1,9 +1,9 @@
 """Ovality collapse lookup table (pilot P14).
 
-The small grids below run in well under a second. On main, the only breaks
-come from #6383 (``dnv_external_collapse_check`` has no fabrication factor).
-The tests ask that every break has a known cause, so they stay green after the
-module is fixed. See docs/lookup/ovality_collapse/README.md.
+The small grids below run in well under a second. Every invariant holds:
+``KNOWN_CAUSES`` is empty since #6541 gave ``dnv_external_collapse_check`` the
+fabrication factor (#6383), so a return of that fault fails the tests. See
+docs/lookup/ovality_collapse/README.md.
 """
 
 from __future__ import annotations
@@ -29,15 +29,15 @@ DATA = Path(__file__).parent / "data" / "ovality_collapse_deckhand_cells.json"
 # Hand calculation in docs/lookup/ovality_collapse/README.md (Table 3):
 # f_y = 0.96 SMYS, p_el = 2E/(1-nu^2) (t/D)^3, p_p = 2 f_y alpha_fab t/D, p_c the root of
 # (p - p_el)(p^2 - p_p^2) = p p_el p_p f0 D/t below min(p_el, p_p); the check floors f0 at
-# 0.005 and takes alpha_fab = 1 (#6383); allowable normal = p_c / (1.15 x 1.14);
+# 0.005 and uses the cell's alpha_fab (#6541); allowable normal = p_c / (1.15 x 1.14);
 # API: p_c = p_y p_e / sqrt(p_y^2 + p_e^2), p_y = 2 SMYS t/D, allowable 0.7 p_c / (1 + 10 f0).
 HAND = [
     # D/t, f0, SMYS, alpha_fab: p_c, p_c round, check p_c, allowable normal, API allowable
     ((20.0, 0.01, 450.0, 1.0), (33.8322, 43.2000, 33.8322, 25.8064, 22.4562)),
-    ((30.0, 0.02, 360.0, 0.93), (10.4153, 16.8498, 10.7874, 8.2284, 8.0444)),
-    ((45.0, 0.005, 485.0, 0.85), (4.6716, 4.9925, 4.7221, 3.6019, 3.2425)),
+    ((30.0, 0.02, 360.0, 0.93), (10.4153, 16.8498, 10.4153, 7.9446, 8.0444)),
+    ((45.0, 0.005, 485.0, 0.85), (4.6716, 4.9925, 4.6716, 3.5634, 3.2425)),
     ((12.0, 0.03, 555.0, 1.0), (69.6844, 88.8000, 69.6844, 53.1536, 46.9918)),
-    ((60.0, 0.0, 245.0, 0.93), (2.1062, 2.1062, 1.9397, 1.4796, 1.4276)),
+    ((60.0, 0.0, 245.0, 0.93), (2.1062, 2.1062, 1.9267, 1.4697, 1.4276)),
 ]
 
 
@@ -61,10 +61,11 @@ def test_every_break_has_a_known_cause(table):
     assert report.checked["p_c_mpa non-increasing in D/t"] > 0
 
 
-def test_breaks_only_where_alpha_fab_is_below_one(table):
+def test_no_invariant_breaks_and_no_whitelist(table):
+    assert oc.KNOWN_CAUSES == {}
     report = check(table, oc.invariants())
-    for v in report.violations:
-        assert all(c["alpha_fab"] < 1.0 for c in v.cells), v
+    assert not _broken(report), report.counts()
+    assert report.checked[oc.CHECK_USES_ALPHA_FAB] == len(table)
 
 
 def test_zero_ovality_matches_the_round_pipe_table(table):
@@ -72,19 +73,21 @@ def test_zero_ovality_matches_the_round_pipe_table(table):
     assert rows
     for r in rows:
         assert r["p_c_mpa"] == pytest.approx(min(r["p_el_mpa"], r["p_p_mpa"]), rel=1e-12, abs=0)
-        if r["alpha_fab"] == 1.0:  # #6383: the check ignores alpha_fab < 1
-            assert r["p_c_check_mpa"] == pytest.approx(r["p_c_6009_mpa"], rel=1e-12, abs=0)
+        assert r["p_c_check_mpa"] == pytest.approx(r["p_c_6009_mpa"], rel=1e-12, abs=0)
 
 
-def test_design_check_ignores_alpha_fab_while_6383_stands():
-    t = oc.D_M / 20.0
-    mat = PipeMaterial("X65", 450.0, 531.0)
-    check_pc = dnv_external_collapse_check(1000.0, oc.D_M, t, mat, f_0=0.005)["p_c"]
-    char_085 = dnv_collapse_pressure(oc.D_M, t, mat, f_0=0.005, alpha_fab=0.85)
-    char_100 = dnv_collapse_pressure(oc.D_M, t, mat, f_0=0.005, alpha_fab=1.0)
-    if check_pc != pytest.approx(char_100, rel=1e-12, abs=0):
-        pytest.skip("dnv_external_collapse_check no longer uses alpha_fab = 1 (#6383 fixed?)")
-    assert char_085 / check_pc == pytest.approx(0.8742, abs=1e-4)
+def test_design_check_columns_use_the_cell_alpha_fab():
+    # Review round 2, point 1: cell(30, 0.01, 450, 0.85) passed at alpha_fab 1 (util 0.9601)
+    # but fails at the cell's 0.85 (util 1.0084).
+    r = oc.cell(30.0, 0.01, 450.0, 0.85)
+    t = oc.D_M / 30.0
+    mat = PipeMaterial("grade", 450.0, oc.SMTS_OVER_SMYS * 450.0)
+    ref = dnv_external_collapse_check(1000.0, oc.D_M, t, mat, "normal", f_0=0.01,
+                                      E=oc.E_MPA, nu=oc.NU, alpha_fab=0.85)
+    assert r["p_c_check_mpa"] == pytest.approx(r["p_c_floor_mpa"], rel=1e-12, abs=0)
+    assert r["util_normal"] == pytest.approx(ref["utilization"], rel=1e-12, abs=0)
+    assert r["util_normal"] == pytest.approx(1.0084, abs=1e-4)
+    assert r["pass_normal"] is False
 
 
 @pytest.mark.parametrize("cell, expected", HAND)
@@ -136,12 +139,40 @@ def test_cell_refuses_unusable_ovality(bad):
 def test_cell_refuses_zero_alpha_fab_and_zero_d_over_t():
     with pytest.raises(ValueError):
         oc.cell(20.0, 0.01, 450.0, 0.0)
-    with pytest.raises((ValueError, ZeroDivisionError)):
+    with pytest.raises(ValueError, match="D_t"):
         oc.cell(0.0, 0.01, 450.0, 1.0)
 
 
-# Input probes of the module (#6384). Each tuple: call, expected outcome on a fixed module,
-# issue that explains the other outcome.
+@pytest.mark.parametrize("name, args", [
+    ("D_t None", (None, 0.01, 450.0, 1.0)),
+    ("D_t True", (True, 0.01, 450.0, 1.0)),
+    ("smys None", (20.0, 0.01, None, 1.0)),
+    ("smys text", (20.0, 0.01, "450", 1.0)),
+    ("ovality None", (20.0, None, 450.0, 1.0)),
+    ("ovality True", (20.0, True, 450.0, 1.0)),
+])
+def test_cell_refuses_non_real_inputs(name, args):
+    with pytest.raises(TypeError):
+        oc.cell(*args)
+
+
+@pytest.mark.parametrize("bad", [float("nan"), float("inf"), -1.0, 0.0])
+def test_cell_refuses_unusable_d_over_t_and_smys(bad):
+    with pytest.raises(ValueError, match="D_t"):
+        oc.cell(bad, 0.01, 450.0, 1.0)
+    with pytest.raises(ValueError, match="smys_mpa"):
+        oc.cell(20.0, 0.01, bad, 1.0)
+
+
+def test_numpy_int32_inputs_give_the_same_cell():
+    a = oc.cell(20.0, 0.0, 450.0, 1.0)
+    b = oc.cell(np.int32(20), np.int32(0), np.int32(450), np.int32(1))
+    for k, v in a.items():
+        assert b[k] == v, k
+
+
+# Input probes of the module. #6384 (booleans and nu > 0.5 accepted) was fixed by #6548:
+# each probe must now be refused. nu = 0.5 is still accepted (-1 < nu <= 0.5).
 _X65 = PipeMaterial("X65", 450.0, 531.0)
 _T = oc.D_M / 20.0
 PROBES = [
@@ -156,12 +187,9 @@ PROBES = [
 
 
 @pytest.mark.parametrize("name, call, issue", PROBES, ids=[p[0] for p in PROBES])
-def test_input_probes_refuse_or_have_a_known_cause(name, call, issue):
-    try:
+def test_input_probes_are_refused(name, call, issue):
+    with pytest.raises((TypeError, ValueError)):
         call()
-    except (TypeError, ValueError):
-        return
-    assert issue == 6384
 
 
 @pytest.mark.parametrize("bad", [float("nan"), float("inf")])

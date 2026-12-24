@@ -23,8 +23,9 @@ Each cell calls:
   It is called three times: at f0, at f0 = 0 (round pipe) and at
   max(f0, 0.005) (the design basis);
 * :func:`~digitalmodel.subsea.pipeline.pipeline_pressure_dnv.dnv_external_collapse_check`
-  once per safety class (low, normal, high) at :data:`DESIGN_DEPTH_M`. It
-  floors f0 at 0.005 and has no fabrication-factor input;
+  once per safety class (low, normal, high) at :data:`DESIGN_DEPTH_M`, with
+  the cell's alpha_fab (keyword added to the check in #6541). It floors f0 at
+  0.005;
 * :func:`~digitalmodel.subsea.pipeline.pipeline_pressure.api_external_collapse_check`,
   the other ovality form in the package (API RP 1111 shell formula times
   g(delta) = 1/(1 + 20 delta)), for the seamless/ERW (0.7) and DSAW (0.6)
@@ -42,6 +43,8 @@ depend on the depth.
 
 from __future__ import annotations
 
+import math
+import numbers
 from typing import Optional, Sequence
 
 from digitalmodel.code_checks.dnv_os_f101 import MINIMUM_OVALITY
@@ -94,8 +97,26 @@ GRADES = {
 FLAGS = tuple(f"pass_{sc}" for sc in SAFETY_CLASSES) + tuple(f"api_pass_{r}" for r in API_ROUTES)
 
 
+def _positive(name: str, x) -> float:
+    """``x`` as a float; TypeError unless a real scalar, ValueError unless finite and > 0."""
+    if isinstance(x, bool) or not isinstance(x, numbers.Real):
+        raise TypeError(f"{name} must be a real scalar, got {type(x).__name__}")
+    x = float(x)
+    if not math.isfinite(x) or x <= 0.0:
+        raise ValueError(f"{name} must be finite and > 0, got {x!r}")
+    return x
+
+
 def cell(D_t: float, ovality: float, smys_mpa: float, alpha_fab: float) -> dict:
-    """One cell (pressures in MPa)."""
+    """One cell (pressures in MPa).
+
+    Accepted inputs: real scalars (Python or NumPy, integer or float; not bool
+    or None). ``D_t`` and ``smys_mpa`` must be finite and > 0 (TypeError or
+    ValueError here); the repository functions then refuse D/t <= 2, ovality
+    < 0 or non-finite, and alpha_fab outside (0, 1].
+    """
+    D_t = _positive("D_t", D_t)
+    smys_mpa = _positive("smys_mpa", smys_mpa)
     t = D_M / D_t
     mat = PipeMaterial(name="grade", SMYS=smys_mpa, SMTS=SMTS_OVER_SMYS * smys_mpa)
     kw = {"E": E_MPA, "nu": NU, "alpha_fab": alpha_fab}
@@ -117,7 +138,7 @@ def cell(D_t: float, ovality: float, smys_mpa: float, alpha_fab: float) -> dict:
     }
     for sc in SAFETY_CLASSES:
         r = dnv_external_collapse_check(DESIGN_DEPTH_M, D_M, t, mat, sc, f_0=ovality,
-                                        E=E_MPA, nu=NU)
+                                        E=E_MPA, nu=NU, alpha_fab=alpha_fab)
         out["p_c_check_mpa"] = r["p_c"]
         out["f_0_used"] = r["f_0"]
         out["p_water_mpa"] = r["p_water"]
@@ -213,12 +234,10 @@ CAPACITY_COLUMNS = (
     "p_allow_high_mpa", "api_p_allow_seamless_mpa", "api_p_allow_dsaw_mpa",
 )
 
-#: Invariant name to the issue that explains its breaks.
-#: #6383: `dnv_external_collapse_check` has no alpha_fab input (takes 1.0).
-KNOWN_CAUSES: dict = {
-    ZERO_CHECK: 6383,
-    CHECK_USES_ALPHA_FAB: 6383,
-}
+#: Invariant name to the issue that explains its breaks. Empty: every invariant holds on
+#: main. #6383 (the check took alpha_fab = 1.0) was fixed by #6541; ZERO_CHECK and
+#: CHECK_USES_ALPHA_FAB are not listed, so a return of that fault fails the tests.
+KNOWN_CAUSES: dict = {}
 
 
 def _zero_char(r) -> bool:

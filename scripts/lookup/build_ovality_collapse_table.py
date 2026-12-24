@@ -157,6 +157,8 @@ def main(argv=None):
             "cells": len(zero),
             "max_rel_characteristic_vs_min_pel_pp": zero_char,
             "max_rel_check_vs_6009_seamless": check_rel_seamless,
+            "max_rel_check_vs_6009_all": max(abs(r["p_c_check_mpa"] / r["p_c_6009_mpa"] - 1.0)
+                                             for r in zero),
         },
         "max_rel_floor_vs_6009_all_cells": floor_rel,
         "design_check_fabrication_factor": _fab_overstatement(table),
