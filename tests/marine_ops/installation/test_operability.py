@@ -339,6 +339,68 @@ class TestWeatherWindowAllOperableEndpoint:
         assert 0.0 <= pct <= 100.0
 
 
+    # Very large weights (#6562 after-merge read): 100 * operable and the
+    # sums overflowed to inf, and min(100.0, inf or nan) read as 100 %.
+    @pytest.mark.parametrize(
+        "counts, limit_m, expected",
+        [
+            ([[1e307], [1e307]], 1.0, 50.0),
+            ([[9e306], [1e306]], 1.0, 90.0),
+            ([[1.8e306], [1.8e306]], 1.0, 50.0),
+            ([[1e308], [1e308], [1e308], [1e308]], 2.0, 50.0),
+            ([[1.7976931348623157e308], [1.7976931348623157e308]], 1.0, 50.0),
+            ([[5e-324], [5e-324]], 1.0, 50.0),  # subnormal weights
+            ([[1e-310], [3e-310]], 1.0, 25.0),
+        ],
+    )
+    def test_extreme_magnitude_weights_give_true_share(self, counts, limit_m, expected):
+        hs = np.arange(1.0, len(counts) + 1.0)
+        pct = weather_window_operability(
+            self._hs_limit(limit_m), hs, np.array([6.0]), np.array(counts)
+        )
+        assert np.isfinite(pct)
+        assert pct == pytest.approx(expected, rel=1e-14)
+        assert pct <= 100.0
+
+    def test_huge_all_operable_still_exactly_100(self):
+        counts = np.array([[1e308, 1e308], [1e308, 1e308]])
+        pct = weather_window_operability(
+            self._hs_limit(2.0), np.array([1.0, 2.0]), np.array([6.0, 8.0]), counts
+        )
+        assert pct == 100.0
+
+    @pytest.mark.parametrize("dtype", [np.int64, np.int32, np.uint8, np.uint64, np.float32])
+    def test_hand_case_20_of_25_any_dtype(self, dtype):
+        # Hs rows 1, 2, 3 m; limit 2.0 m keeps rows 1-2: (10+5+3+2)/25 = 80 %.
+        counts = np.array([[10, 5], [3, 2], [1, 4]], dtype=dtype)
+        pct = weather_window_operability(
+            self._hs_limit(np.int64(2)), np.array([1, 2, 3]), np.array([6, 8]), counts
+        )
+        assert pct == 80.0
+
+    def test_uint64_counts_near_type_max(self):
+        big = np.iinfo(np.uint64).max
+        counts = np.array([[big], [big]], dtype=np.uint64)
+        pct = weather_window_operability(
+            self._hs_limit(1.0), np.array([1.0, 2.0]), np.array([6.0]), counts
+        )
+        assert pct == 50.0
+
+    def test_nan_count_still_refused(self):
+        with pytest.raises(ValueError):
+            weather_window_operability(
+                self._hs_limit(1.0), np.array([1.0, 2.0]), np.array([6.0]),
+                np.array([[1e307], [np.nan]]),
+            )
+
+    def test_missing_tp_column_still_refused(self):
+        with pytest.raises(ValueError):
+            weather_window_operability(
+                self._hs_limit(1.0), np.array([1.0, 2.0]), np.array([6.0, 8.0]),
+                np.array([[1e307], [1e307]]),
+            )
+
+
 class TestWeatherWindowLimitAndBinValidation:
     """Hs limit, Tp-limit curve and bin centres are finite real numbers (#6412)."""
 
@@ -355,7 +417,11 @@ class TestWeatherWindowLimitAndBinValidation:
         )
 
     @pytest.mark.parametrize(
-        "hs_limit", [np.nan, np.inf, None, True, np.bool_(False), "1.5", np.float32(np.nan)]
+        "hs_limit",
+        [
+            np.nan, np.inf, None, True, np.bool_(False), "1.5", np.float32(np.nan),
+            np.timedelta64(100, "s"),  # a NumPy integer subclass, but a duration
+        ],
     )
     def test_bad_hs_limit_is_refused(self, hs_limit):
         # A NaN limit made every comparison false and returned 0 %.
@@ -369,6 +435,21 @@ class TestWeatherWindowLimitAndBinValidation:
         with pytest.raises(ValueError, match="tp_limits_s"):
             weather_window_operability(
                 self._curve(hs_curve), np.array([1.0, 2.0]), np.array([6.0, 8.0]), self.COUNTS
+            )
+
+    def test_missing_tp_curve_is_refused(self):
+        # details["tp_range_s"] = None is missing data, not an empty curve.
+        result = OperabilityResult(1.5, np.array([1.5, 1.5]), "g", 0.0, {"tp_range_s": None})
+        with pytest.raises(ValueError, match="tp_range_s"):
+            weather_window_operability(
+                result, np.array([1.0, 2.0]), np.array([6.0, 8.0]), self.COUNTS
+            )
+
+    def test_missing_details_is_refused(self):
+        result = OperabilityResult(1.5, np.array([]), "g", 0.0, None)
+        with pytest.raises(ValueError, match="details"):
+            weather_window_operability(
+                result, np.array([1.0, 2.0]), np.array([6.0, 8.0]), self.COUNTS
             )
 
     def test_bad_tp_curve_is_refused(self):
