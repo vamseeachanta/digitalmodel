@@ -26,10 +26,13 @@ OC4 semi, trimmed for tests
             1   CompInflow      - Compute inflow wind velocities (switch)
             2   CompAero        - Compute aerodynamic loads (switch)
             1   CompServo       - Compute control and electrical-drive dynamics (switch)
+            4   OutFileFmt      - Format for tabular output file (switch): 1 text .out, 4 binary .outb
 {seast_line}"OC4_ElastoDyn.dat"    EDFile          - Name of file containing ElastoDyn input parameters (quoted string)
 "OC4_HydroDyn.dat"    HydroFile       - Name of file containing hydrodynamic input parameters (quoted string)
 {seast_file}"""
 ED = """\
+True          GenDOF      - Generator DOF (flag)
+True          YawDOF      - Yaw DOF (flag)
          12.1   RotSpeed        - Initial or fixed rotor speed (rpm)
             1   PtfmSurge       - Initial or fixed horizontal surge translational displacement of platform (meters)
             0   PtfmSway        - Initial or fixed horizontal sway translational displacement of platform (meters)
@@ -93,6 +96,18 @@ def test_seastate_carries_wavemod_and_potfile_kept(case, tmp_path):
     assert read_value(hd, "PotFile") == "../5MW_Baseline/HydroData/marin_semi"
     ed = (tmp_path / read_value(text, "EDFile")).read_text()
     assert read_value(ed, "PtfmHeave") == "-3.0" and read_value(ed, "PtfmSurge") == "0"
+
+
+@pytest.mark.parametrize("dof", sorted(DECAY_DOFS))
+def test_decay_case_locks_rotor_and_nacelle_and_writes_text_output(case, tmp_path, dof):
+    # The r-test OC4 decks set GenDOF and YawDOF True and OutFileFmt 4 (binary
+    # .outb). With ServoDyn off there is no generator torque and no yaw spring,
+    # and run_openfast reads only the text .out.
+    text = write_decay_case(case(seastate=True), dof, 2.0, tmax_s=60).read_text()
+    assert read_value(text, "OutFileFmt") == "1"
+    ed = (tmp_path / read_value(text, "EDFile")).read_text()
+    assert (read_value(ed, "GenDOF"), read_value(ed, "YawDOF")) == ("False", "False")
+    assert read_value((tmp_path / "OC4_ElastoDyn.dat").read_text(), "YawDOF") == "True"
 
 
 @pytest.mark.parametrize("dof", ["Pitch", "rotor", "", None, 3, True])
