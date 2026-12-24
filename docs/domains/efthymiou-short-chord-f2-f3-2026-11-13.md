@@ -44,6 +44,7 @@ source-verified here and is not introduced as a calculation or a golden.
 | 6 | 2026-11-14 | The focused-test dependency note now records the import requirements and points to the recorded results without retaining a temporary environment narrative. |
 | 7 | 2026-11-15 | The focused-test dependency note now includes numpy, scipy and pydantic to describe the eager package imports. |
 | 8 | 2026-11-15 | The revision 7 date was corrected to match its commit date in UTC; calculation and test evidence are unchanged. |
+| 9 | 2026-12-24 | OPB brace-saddle values replace the superseded Table 3 brace column; general fixity and input refusals are recorded (#4068). |
 
 Table 1a. Validation-record revisions.
 
@@ -207,6 +208,51 @@ supplied the equations this record could not check. `scf_library` now uses them:
 
 The F1, F2 and F3 factors, the axial results and the OPB chord results in this
 record are unchanged.
+
+## Update, 2026-12-24: OPB brace values, general fixity and input refusals (#4068)
+
+The Eqn 11 brace saddle in `efthymiou_ty_opb` is
+`tau^-0.54 * gamma^-0.05 * (0.99 - 0.47*beta + 0.08*beta^4)` times the
+F3-corrected Eqn 10 chord saddle. Table 3a replaces the superseded brace
+column of Table 3; the chord column is unchanged. Each value equals an
+independent 40-digit mpmath evaluation of Eqns 10 and 11 rounded to three
+decimals.
+
+| D / T / d / t (mm); theta (deg) | OPB chord SCF | OPB brace SCF, Table 3 → Eqn 11 | 40-digit brace value |
+|---|---|---|---|
+| 1000 / 50 / 500 / 25; 90 | 3.637 | 1.000 → 3.582 | 3.58150183994 |
+| 1000 / 50 / 500 / 25; 45 | 2.089 | 1.000 → 2.057 | 2.05703263598 |
+| 1000 / 50 / 300 / 15; 90 | 1.461 | 1.000 → 2.119 | 2.11933337647 |
+| 1000 / 50 / 800 / 40; 90 | 6.178 | 1.000 → 4.017 | 4.01745897990 |
+| 1200 / 50 / 600 / 25; 90 | 4.288 | 1.000 → 4.185 | 4.18463267970 |
+
+Table 3a. Dimensionless OPB SCFs at `alpha=5` (default `L`).
+
+At `beta=0.3` the brace saddle governs (2.119 against chord 1.461). Hand
+check at `D=1200`, `L=7200 mm` (`alpha=12`, F3 = 1): chord
+`12*0.5*0.5*(1.7 - 1.05*0.125) = 4.70625`, ratio
+`2^0.54 * 12^-0.05 * 0.76 = 1.45397 * 0.88316 * 0.76 = 0.97591`, so the
+brace saddle is 4.593.
+
+General fixity (`chord_ends="general"`, `fixity=C`, `0.5 <= C <= 1.0`)
+implements Eqns 5, 6a and 7a with `C1 = 2(C - 0.5)`, `C2 = C/2` and
+`C3 = C/5`, and F2 on both saddles. At `D/T/d/t = 1000/50/500/25 mm`,
+`theta = 45 deg` and `alpha = 5`, the 40-digit evaluation gives chord/brace
+2.695/2.530 at C = 0.5, 2.617/2.530 at C = 0.7 and 2.499/2.538 at
+C = 1.0. At C = 1.0 the brace crown (Eqn 7a, 2.53777) governs the brace.
+C = 0.5 reproduces the pinned path.
+
+Source status: the equation forms match the record of the check against
+the public October 2011 edition of DNV-RP-C203, App. B, Table B-1. The source
+was not re-opened for revision 9; the publisher host was unreachable from
+the build environment. The goldens above are independent evaluations of
+those recorded forms, not a fresh source check.
+
+`efthymiou_ty_opb` now enforces the same validity box as
+`efthymiou_ty_axial`. Short-chord factors F1, F2 and F3 refuse `None`,
+booleans, strings, NaN, `beta` outside (0, 1], and non-positive `gamma` or
+`alpha`. Before this change, a NaN `L` silently gave the default
+`alpha = 5`. Finite results inside the validity box are unchanged.
 
 ## Functions reviewed but NOT changed
 
