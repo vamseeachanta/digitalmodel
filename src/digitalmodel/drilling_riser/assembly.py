@@ -26,6 +26,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Iterable, Mapping, Optional
 
+import numpy as np
+
 from digitalmodel.drilling_riser.adapter import (
     KIPS_TO_KN,
     compute_riser_string_weight_kn,
@@ -51,6 +53,10 @@ class StackupItem:
     count: int
 
     def __post_init__(self) -> None:
+        # A joint count is a Python or NumPy integer (not a bool): NaN, 2.5
+        # and True would otherwise pass ``count < 1``.
+        if isinstance(self.count, bool) or not isinstance(self.count, (int, np.integer)):
+            raise TypeError(f"count must be an integer, got {self.count!r}")
         if self.count < 1:
             raise ValueError(f"count must be >= 1, got {self.count}")
 
@@ -232,6 +238,7 @@ def minimum_top_tension_16q(
     n_fail=1, efficiency=0.9, fleet_angle_factor=1.02)``.
     """
     _v.non_negative("t_srmin_kn", t_srmin_kn)
+    fleet_angle_factor = _v.finite("fleet_angle_factor", fleet_angle_factor)
     if fleet_angle_factor < 1.0:
         raise ValueError(
             f"fleet_angle_factor must be >= 1.0, got {fleet_angle_factor}"
