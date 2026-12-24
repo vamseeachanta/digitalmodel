@@ -35,14 +35,23 @@ Key reported quantities (see :class:`MetalLossFFSResult`):
   for any non-negative loss and decreases monotonically with loss).
 - ``max_acceptable_loss_mm`` -- the largest *metal loss* (excluding FCA) for
   which the section still passes (utilisation <= 1.0) at the given stress.
+- ``not_evaluated``          -- applied inputs the buckling check accepted but
+  did not evaluate: ``("sigma_y",)`` for a plate route with nonzero
+  ``sigma_y`` (no biaxial interaction, #6739). The numbers above then cover
+  only ``sigma_x`` and ``tau``. The panel routes refuse a nonzero ``sigma_y``.
+
+Every stress, thickness, loss, patch and material input is a real, finite
+scalar (NumPy integers accepted); bool, None, NaN, infinity, complex, text and
+masked values are refused.
 
 Units are consistent with the rest of ``structural_analysis``: lengths/thickness
 in mm, stresses in MPa.
 """
 
-import math
 from dataclasses import dataclass, field
-from typing import Dict, Optional
+from typing import Dict, Optional, Tuple
+
+from digitalmodel.common import validate as _v
 
 from digitalmodel.common.limits import within_limit
 
@@ -84,6 +93,10 @@ class MetalLossFFSResult:
     max_acceptable_loss_mm: Optional[float] = None
     details: Dict = field(default_factory=dict)
     code_reference: str = _METAL_LOSS_FFS_CODE  # FFS framing + capacity basis
+    # Applied inputs the buckling check accepted but did not evaluate, e.g.
+    # ("sigma_y",) for a plate route with nonzero sigma_y. utilization, passes
+    # and max_acceptable_loss_mm then cover only the evaluated inputs (#6739).
+    not_evaluated: Tuple[str, ...] = ()
 
 
 # ---------------------------------------------------------------------------
@@ -91,8 +104,7 @@ class MetalLossFFSResult:
 # ---------------------------------------------------------------------------
 def _positive(**values: float) -> None:
     for name, value in values.items():
-        if not math.isfinite(value) or value <= 0:
-            raise ValueError(f"{name} must be finite and positive")
+        _v.positive(name, value)
 
 
 def _validate_buckling_inputs(geometry, material, sigma_x, sigma_y, tau, gamma_m):
@@ -101,8 +113,7 @@ def _validate_buckling_inputs(geometry, material, sigma_x, sigma_y, tau, gamma_m
     if not -1 < material.poissons_ratio <= 0.5:
         raise ValueError("poissons_ratio must be in (-1, 0.5]")
     for name, value in (("sigma_x", sigma_x), ("sigma_y", sigma_y), ("tau", tau)):
-        if not math.isfinite(value):
-            raise ValueError(f"{name} must be finite")
+        _v.finite(name, value)
     if isinstance(geometry, StiffenedPanelGeometry):
         stiffener = geometry.stiffener
         _positive(plate_length=geometry.plate_length, plate_thickness=geometry.plate_thickness,
@@ -123,8 +134,7 @@ def _validate_loss_inputs(t_nominal: float, metal_loss_mm: float, fca_mm: float)
     a non-positive remaining wall is a perforation, not a buckling problem.
     """
     for name, value in (("metal_loss_mm", metal_loss_mm), ("fca_mm", fca_mm)):
-        if not math.isfinite(value) or value < 0:
-            raise ValueError(f"{name} must be finite and >= 0")
+        _v.non_negative(name, value)
     t_rem = t_nominal - metal_loss_mm - fca_mm
     if t_rem <= 0:
         raise ValueError(
@@ -136,14 +146,16 @@ def _validate_loss_inputs(t_nominal: float, metal_loss_mm: float, fca_mm: float)
 
 
 # ---------------------------------------------------------------------------
-# Plate evaluators (thin wrappers returning (utilisation, critical_stress, mode))
+# Evaluators (thin wrappers returning
+# (utilisation, critical_stress, mode, not_evaluated))
 # ---------------------------------------------------------------------------
 def _plate_eval(material, geometry, t, sigma_x, sigma_y, tau, gamma_m):
     res = PlateBucklingAnalyzer(material).check_plate_buckling(
         PlateGeometry(geometry.length, geometry.width, t),
         sigma_x, sigma_y=sigma_y, tau=tau, gamma_m=gamma_m,
     )
-    return float(res.utilization), float(res.critical_stress), res.mode
+    return (float(res.utilization), float(res.critical_stress), res.mode,
+            tuple(res.not_evaluated))
 
 
 def _panel_eval(material, panel, t, sigma_x, sigma_y, tau, gamma_m):
@@ -156,7 +168,10 @@ def _panel_eval(material, panel, t, sigma_x, sigma_y, tau, gamma_m):
     res = StiffenedPanelBucklingAnalyzer(material).check_panel(
         thinned, sigma_x, sigma_y=sigma_y, tau=tau, gamma_m=gamma_m,
     )
-    return float(res.utilization), float(res.critical_stress), res.governing_mode
+    # check_panel refuses a nonzero sigma_y here (no girder flag is passed),
+    # so every input it returns a result for was evaluated.
+    return (float(res.utilization), float(res.critical_stress),
+            res.governing_mode, ())
 
 
 # ---------------------------------------------------------------------------
@@ -187,9 +202,9 @@ def assess_plate_uniform_loss(
     t_nom = geometry.thickness
     t_rem = _validate_loss_inputs(t_nom, metal_loss_mm, fca_mm)
 
-    util, sigma_cr, mode = _plate_eval(
+    util, sigma_cr, mode, not_eval = _plate_eval(
         material, geometry, t_rem, sigma_x, sigma_y, tau, gamma_m)
-    util0, sigma_cr0, _ = _plate_eval(
+    util0, sigma_cr0, _, _ = _plate_eval(
         material, geometry, t_nom, sigma_x, sigma_y, tau, gamma_m)
 
     capacity_retained = sigma_cr / sigma_cr0 if sigma_cr0 > 0 else 0.0
@@ -208,6 +223,7 @@ def assess_plate_uniform_loss(
         mode=mode,
         governing_mode=None,
         max_acceptable_loss_mm=max_loss["metal_loss_mm"],
+        not_evaluated=not_eval,
         details={
             "kind": "plate_uniform",
             "nominal_thickness_mm": t_nom,
@@ -218,6 +234,7 @@ def assess_plate_uniform_loss(
             "max_acceptable_loss_pct": max_loss["metal_loss_pct"],
             "standard": "DNV-RP-C201 (buckling) + ASME FFS-1-style screening",
             "preliminary": PRELIMINARY,
+            "not_evaluated": list(not_eval),
         },
     )
 
@@ -252,9 +269,9 @@ def assess_panel_uniform_loss(
     t_nom = panel.plate_thickness
     t_rem = _validate_loss_inputs(t_nom, metal_loss_mm, fca_mm)
 
-    util, crit, gov_mode = _panel_eval(
+    util, crit, gov_mode, not_eval = _panel_eval(
         material, panel, t_rem, sigma_x, sigma_y, tau, gamma_m)
-    util0, crit0, gov_mode0 = _panel_eval(
+    util0, crit0, gov_mode0, _ = _panel_eval(
         material, panel, t_nom, sigma_x, sigma_y, tau, gamma_m)
 
     # Allowable-load ratio (governing-mode robust). util increases with loss,
@@ -275,6 +292,7 @@ def assess_panel_uniform_loss(
         mode=None,
         governing_mode=gov_mode,
         max_acceptable_loss_mm=max_loss["metal_loss_mm"],
+        not_evaluated=not_eval,
         details={
             "kind": "panel_uniform",
             "nominal_plate_thickness_mm": t_nom,
@@ -287,6 +305,7 @@ def assess_panel_uniform_loss(
             "max_acceptable_loss_pct": max_loss["metal_loss_pct"],
             "standard": "DNV-RP-C201 (buckling) + ASME FFS-1-style screening",
             "preliminary": PRELIMINARY,
+            "not_evaluated": list(not_eval),
         },
     )
 
@@ -315,7 +334,10 @@ def max_acceptable_loss(
     - ``limited_by`` -- ``"buckling"`` (utilisation limit reached) or
       ``"already_failing"`` (the nominal/zero-loss section already fails) or
       ``"perforation"`` (the section passes right down to the wall limit set by
-      FCA, so loss is bounded by geometry not buckling).
+      FCA, so loss is bounded by geometry not buckling),
+    - ``not_evaluated`` -- applied inputs the buckling check did not evaluate
+      (``["sigma_y"]`` for a plate with nonzero ``sigma_y``, #6739); the loss
+      then covers only the evaluated inputs.
 
     Utilisation is monotonically increasing in metal loss (thinner -> weaker),
     so a simple bisection on the utilisation = 1 crossing is exact to ``tol_mm``.
@@ -323,7 +345,7 @@ def max_acceptable_loss(
     t_nom = geometry.plate_thickness if is_panel else geometry.thickness
     _validate_buckling_inputs(geometry, material, sigma_x, sigma_y, tau, gamma_m)
     _positive(tol_mm=tol_mm)
-    if not math.isfinite(fca_mm) or not 0 <= fca_mm < t_nom:
+    if not _v.non_negative("fca_mm", fca_mm) < t_nom:
         raise ValueError(
             f"fca_mm must be finite and in [0, {t_nom})")
 
@@ -331,8 +353,13 @@ def max_acceptable_loss(
 
     def util_at_loss(loss):
         t = t_nom - loss - fca_mm
-        u, _, _ = evaluator(material, geometry, t, sigma_x, sigma_y, tau, gamma_m)
+        u, _, _, _ = evaluator(material, geometry, t, sigma_x, sigma_y, tau, gamma_m)
         return u
+
+    # Inputs the buckling check does not evaluate (sigma_y on a plate, #6739);
+    # the loss found below covers only the evaluated inputs.
+    not_eval = list(evaluator(
+        material, geometry, t_nom - fca_mm, sigma_x, sigma_y, tau, gamma_m)[3])
 
     # Loss budget: from 0 up to (but not including) the perforation limit.
     hi_limit = t_nom - fca_mm
@@ -344,6 +371,7 @@ def max_acceptable_loss(
             "metal_loss_pct": 0.0,
             "remaining_thickness_mm": t_nom - fca_mm,
             "limited_by": "already_failing",
+            "not_evaluated": not_eval,
         }
 
     # Does it still pass right up against the perforation limit?
@@ -354,6 +382,7 @@ def max_acceptable_loss(
             "metal_loss_pct": float(100.0 * loss / t_nom),
             "remaining_thickness_mm": float(t_nom - loss - fca_mm),
             "limited_by": "perforation",
+            "not_evaluated": not_eval,
         }
 
     # Bisect for the utilisation = 1 crossing. lo passes, hi fails.
@@ -371,6 +400,7 @@ def max_acceptable_loss(
         "metal_loss_pct": float(100.0 * loss / t_nom),
         "remaining_thickness_mm": float(t_nom - loss - fca_mm),
         "limited_by": "buckling",
+        "not_evaluated": not_eval,
     }
 
 
@@ -434,13 +464,13 @@ def assess_plate_local_loss(
     t_rem = _validate_loss_inputs(t_nom, metal_loss_mm, fca_mm)
 
     patch = PlateGeometry(patch_length_mm, patch_width_mm, t_rem)
-    util, sigma_cr, mode = _plate_eval(
+    util, sigma_cr, mode, not_eval = _plate_eval(
         material, patch, t_rem, sigma_x, sigma_y, tau, gamma_m)
     # Reference: the same patch field, intact (nominal thickness).
-    util0, sigma_cr0, _ = _plate_eval(
+    util0, sigma_cr0, _, _ = _plate_eval(
         material, patch, t_nom, sigma_x, sigma_y, tau, gamma_m)
     # Context only: the governing full-plate nominal utilisation.
-    full_util0, _, _ = _plate_eval(
+    full_util0, _, _, _ = _plate_eval(
         material, geometry, t_nom, sigma_x, sigma_y, tau, gamma_m)
 
     capacity_retained = sigma_cr / sigma_cr0 if sigma_cr0 > 0 else 0.0
@@ -460,6 +490,7 @@ def assess_plate_local_loss(
         mode=mode,
         governing_mode=None,
         max_acceptable_loss_mm=max_loss["metal_loss_mm"],
+        not_evaluated=not_eval,
         details={
             "kind": "plate_local_patch",
             "nominal_thickness_mm": t_nom,
@@ -478,5 +509,6 @@ def assess_plate_local_loss(
             "critical_stress_nominal_MPa": sigma_cr0,
             "standard": "DNV-RP-C201 (buckling) + ASME FFS-1-style screening",
             "preliminary": PRELIMINARY,
+            "not_evaluated": list(not_eval),
         },
     )

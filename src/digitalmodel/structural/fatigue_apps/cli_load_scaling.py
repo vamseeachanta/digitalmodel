@@ -6,18 +6,15 @@ Command Line Interface for Load Scaling Module
 Standalone CLI runner for the load scaling module that can be executed
 directly from the command line with various options.
 
+Status (#6509): only ``--dry-run`` works. This CLI is not wired to
+``LoadScalingProcessor``, which takes a YAML configuration file, so every
+other run exits with code 2 and names the working entry point:
+
+    python -m digitalmodel.structural.fatigue_apps.load_scaling config.yml
+
 Usage Examples:
-    # Run with YAML configuration
-    python cli_load_scaling.py config.yml
-    
-    # Run with verbose output
-    python cli_load_scaling.py config.yml --verbose
-    
-    # Validate configuration only
-    python cli_load_scaling.py config.yml --validate-only
-    
-    # Generate template configuration
-    python cli_load_scaling.py --generate-template > my_config.yml
+    # Show the parsed options without processing
+    python cli_load_scaling.py --dry-run
 """
 
 import argparse
@@ -38,7 +35,11 @@ import time
 MODULE_DIR = Path(__file__).parent
 sys.path.insert(0, str(MODULE_DIR.parent.parent))
 
-from digitalmodel.structural.fatigue_apps.load_scaling import LoadScalingProcessor
+NOT_WIRED = (
+    "cli_load_scaling is not wired to a load scaling processor; run "
+    "'python -m digitalmodel.structural.fatigue_apps.load_scaling <config.yml>' "
+    "with a YAML config instead (#6509)."
+)
 
 # Configure logging
 def setup_logging(verbose: bool = False):
@@ -83,38 +84,9 @@ class LoadScalingCLI:
         self.output_dir.mkdir(parents=True, exist_ok=True)
     
     def process_single_configuration(self, config: str) -> Dict:
-        """Process a single configuration"""
-        self.logger.info(f"\nProcessing configuration: {config}")
-        self.logger.info("=" * 60)
-        
-        try:
-            # Initialize load scaler
-            scaler = LoadScaler(
-                reference_seastates_path=self.args.reference_seastates,
-                fatigue_conditions_path=self.args.fatigue_conditions,
-                output_dir=str(self.output_dir / config)
-            )
-            
-            # Process all conditions
-            summary = scaler.process_all_conditions(save_outputs=not self.args.no_save)
-            
-            # Calculate statistics
-            stats = {
-                'config': config,
-                'conditions_processed': len(summary),
-                'max_load': summary['max_load'].max(),
-                'mean_load': summary['mean_load'].mean(),
-                'processing_time': time.time() - self.start_time
-            }
-            
-            self.logger.info(f"✓ Completed {config}: {len(summary)} conditions processed")
-            
-            return stats
-            
-        except Exception as e:
-            self.logger.error(f"✗ Failed to process {config}: {str(e)}")
-            return {'config': config, 'error': str(e)}
-    
+        """Refuse: no processor takes these CSV arguments (#6509)."""
+        raise NotImplementedError(NOT_WIRED)
+
     def process_batch(self):
         """Process multiple configurations in batch mode"""
         configs = self.args.config if isinstance(self.args.config, list) else [self.args.config]
@@ -343,9 +315,9 @@ Examples:
             print(f"  {key}: {value}")
         return 0
     
-    # Create and run CLI
-    cli = LoadScalingCLI(args)
-    return cli.run()
+    # Every processing mode needs the missing processor, so refuse (#6509).
+    print(f"ERROR: {NOT_WIRED}", file=sys.stderr)
+    return 2
 
 
 if __name__ == "__main__":

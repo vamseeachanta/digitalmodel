@@ -20,10 +20,13 @@ CHANGES = [{
 }, {
     "revision": "B", "date": "2026-12-20",
     "change": "A design factor shown beside its minimum (Table 4 and the summary) now carries the digits that separate it from that minimum, so a factor of 1.0996 against 1.10 reads 1.0996, not 1.100, beside a failed check (PRO-122). No calculated number or pass result changed, and every design factor of this example reads as in revision A.",
+}, {
+    "revision": "C", "date": "2026-12-23",
+    "change": "Finding F2 is closed (#6275): IsotropicVmeEnvelope.compute now returns the burst root from axial compression to tension and the collapse root back on the same grid, so Table 5 has a burst and a collapse point at every axial force; for example point 4 changes from (-81,028.7 lbf, +16,874.0 psi) to (+729,258.7 lbf, +17,954.8 psi), and every point is now checked against hand values of the closed ellipse. The public function inventory now lists api_5c3_collapse.py (NOT_EVALUATED), which was added to the package after revision B. Section 2 and the source list now name revision 141aa9f as the historical baseline of revisions A and B; the revision C calculation source is identified by the SHA-256 digests in section 10, because 141aa9f does not contain the revision C code. Table 5 labels zero axial force (points 2 and 7) none instead of tension. No casing rating, load profile, design factor or pass result of this example changed.",
 }]
 SOURCES = [f"{PACKAGE}/{name}" for name in (
     "__init__.py", "casing.py", "casing_design.py", "design_envelope.py",
-    "tubing_design.py", "sucker_rod.py",
+    "tubing_design.py", "sucker_rod.py", "api_5c3_collapse.py",
 )] + [
     "scripts/reports/build_well_tubulars_module_report.py",
     "tests/reporting/test_well_tubulars_module_report.py",
@@ -83,9 +86,9 @@ INVENTORY = {
         "TubularGeometry": "OD, ID, SMYS, burst and collapse ratings; derived wall, mean diameter, area, yield force. Evaluated via Casing.to_tubular_geometry.",
         "compute_hoop_stress": "Thin-wall mean-diameter hoop stress [psi]. Evaluated (through check_triaxial).",
         "compute_vme_stress": "sqrt(sa^2 + st^2 - sa st + 3 tau^2) [psi]. Evaluated (through check_triaxial).",
-        "IsotropicVmeEnvelope": "Axial force against differential pressure on the VME limit. Probed for finding F2 only.",
-        "ApiEllipseEnvelope": "Biaxial-factor scaled burst and collapse ratings. NOT_EVALUATED.",
-        "AnisotropicVmeEnvelope": "VME envelope with a hoop/axial yield ratio. NOT_EVALUATED; same root selection as F2 per the review.",
+        "IsotropicVmeEnvelope": "Closed envelope of axial force against differential pressure on the VME limit. Probed at 10 points (Table 5); F2 closed in revision C.",
+        "ApiEllipseEnvelope": "Rated burst and collapse pressures each multiplied by an ellipse root, a model assumption, not a verified API clause. NOT_EVALUATED.",
+        "AnisotropicVmeEnvelope": "VME envelope with separate axial and hoop yields. NOT_EVALUATED here; same closed sweep as IsotropicVmeEnvelope.",
         "design_envelope_points": "Dictionary of the envelope curves. NOT_EVALUATED.",
     },
     "tubing_design.py": {
@@ -104,6 +107,22 @@ INVENTORY = {
         "sucker_rod": "Rod product builder. NOT_EVALUATED.",
         "RodTaperSection": "Taper section record. NOT_EVALUATED.",
         "rod_string_goodman": "Goodman check over a tapered string. NOT_EVALUATED.",
+    },
+    "api_5c3_collapse.py": {
+        "formula_factors": "Collapse formula factors A, B, C from yield [psi]. NOT_EVALUATED.",
+        "transition_factors": "Transition collapse factors F, G from yield and A, B. NOT_EVALUATED.",
+        "yield_collapse_pressure": "Yield-strength collapse pressure [psi]. NOT_EVALUATED.",
+        "plastic_collapse_pressure": "Plastic collapse pressure [psi]. NOT_EVALUATED.",
+        "transition_collapse_pressure": "Transition collapse pressure [psi]. NOT_EVALUATED.",
+        "elastic_collapse_pressure": "Elastic collapse pressure [psi]. NOT_EVALUATED.",
+        "collapse_regime_limits": "D/t limits between the collapse regimes. NOT_EVALUATED.",
+        "collapse_pressure_from_factors": "Collapse pressure [psi] and regime for given factors. NOT_EVALUATED.",
+        "pipe_end_areas": "Areas inside the outside and inside diameters. NOT_EVALUATED.",
+        "axial_stress_from_effective_tension": "Axial wall stress from effective tension. NOT_EVALUATED.",
+        "axial_stress_equivalent_yield": "Yield of the axial stress equivalent grade. NOT_EVALUATED.",
+        "equivalent_external_pressure": "Equivalent external pressure with internal pressure. NOT_EVALUATED.",
+        "burst_pressure": "Internal yield pressure with wall tolerance. NOT_EVALUATED.",
+        "fluid_column_pressure": "Pressure at the foot of a fluid column. NOT_EVALUATED.",
     },
 }
 
@@ -300,7 +319,7 @@ def render(data):
         for mode, row in list(ch.items()) + [("triaxial (frac case, called directly)", ft)])
     env = data["vme_envelope_probe"]
     env_rows = "".join(
-        f'<tr><td>{n}</td><td>{x:,.0f}</td><td>{"compression" if x < 0 else "tension"}</td><td>{y:,.1f}</td>'
+        f'<tr><td>{n}</td><td>{x:,.0f}</td><td>{"none" if abs(x) < 0.5 else "compression" if x < 0 else "tension"}</td><td>{y:,.1f}</td>'
         f'<td>{"burst" if y > 0 else "collapse" if y < 0 else "zero"}</td></tr>' for n, (x, y) in enumerate(env))
     numbers = [
         ("Catalog wall, 5.5 in 23 lb/ft", f"{p['wall_in']:.3f} in", "[S] catalog value; NOT_EVALUATED against API 5CT"),
@@ -333,10 +352,10 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }} svg text {{ fill: curr
 <a href="#s5">Calculation</a><a href="#s7">Results</a><a href="#s8">Limits</a><a href="#s10">Evidence</a></nav>
 <h2 id="s1">1. Summary</h2>
 <p>For a synthetic 10,000 ft well with 5.5 in 23 lb/ft P110 production casing, the public <code>check_production_casing</code> reproduces independent hand arithmetic for every rating, load profile and design factor to floating-point roundoff [H, S, T]. Against the implemented minimums, the frac screen-out governs burst at DF {df_text(burst['min_design_factor'], burst['required_design_factor'])} (minimum {burst['required_design_factor']:.2f}), evacuation collapse gives DF {df_text(col['min_design_factor'], col['required_design_factor'])} (minimum {col['required_design_factor']:.2f}), tension DF {df_text(ten['min_design_factor'], ten['required_design_factor'])} (minimum {ten['required_design_factor']:.2f}) and the reported triaxial DF is {df_text(tri['min_design_factor'], tri['required_design_factor'])} (minimum {tri['required_design_factor']:.2f}) [H, S]. These numbers check the arithmetic of the implemented forms and constants; standards conformance is NOT_EVALUATED.</p>
-<p>The review confirms two open findings and changes no source. F1: the triaxial check always uses the tubing-leak case, although the docstring says it uses the governing burst case; called on the governing frac case, the same function returns DF {df_text(ft['min_design_factor'])} instead of {df_text(tri['min_design_factor'])}. F2: <code>IsotropicVmeEnvelope.compute</code> returns burst points only under compression and collapse points only under tension. Both are listed in section 8.</p>
+<p>One finding remains open. F1: the triaxial check always uses the tubing-leak case, although the docstring says it uses the governing burst case; called on the governing frac case, the same function returns DF {df_text(ft['min_design_factor'])} instead of {df_text(tri['min_design_factor'])}. Finding F2 is closed in revision C: <code>IsotropicVmeEnvelope.compute</code> now returns a burst and a collapse point at every axial force (Table 5). Both are described in section 8.</p>
 <h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody>{history}</tbody></table>
 <h2 id="s2">2. Context and scope</h2>
-<p>The package rates API casing and tubing products, builds triaxial envelopes, checks production casing and tubing against well load cases and checks sucker rods on a modified Goodman diagram. Reviewed source revision: <code>{REVIEWED_REVISION}</code> [S]. This report evaluates the casing ratings in <code>casing.py</code> and the production-casing checks in <code>casing_design.py</code>, and probes one envelope class for finding F2. Every other public symbol is inventoried in section 4 and marked NOT_EVALUATED.</p>
+<p>The package rates API casing and tubing products, builds triaxial envelopes, checks production casing and tubing against well load cases and checks sucker rods on a modified Goodman diagram. Historical baseline revision (revisions A and B): <code>{REVIEWED_REVISION}</code>; the revision C calculation source is the package source given by the SHA-256 digests in section 10, which that baseline does not produce [S]. This report evaluates the casing ratings in <code>casing.py</code> and the production-casing checks in <code>casing_design.py</code>, and probes the isotropic VME envelope (Table 5). Every other public symbol is inventoried in section 4 and marked NOT_EVALUATED.</p>
 <p>Related evidence is linked, not repeated: the <a href="../../../../src/digitalmodel/well/tubulars/docs/agent-pack.md">module knowledge pack</a> holds input contracts, source citations and test inventory; the <a href="../../../../src/digitalmodel/well/tubulars/docs/worked-tubular-stress-invariants.md">tubular stress invariants worked note</a> covers the envelope stress identities; the <a href="../pipe_capacity/README.md">pipe-capacity worked example</a> covers pipeline section properties and does not overlap [W].</p>
 <h2 id="s3">3. Input basis</h2>
 <p>[H] defines every well input as a synthetic arithmetic value for this calculation only; no project well, operator practice or product selection is implied. The product (grade, OD, nominal weight) is chosen because the module and its tests already use it as their worked example; its wall and yield come from the module's own catalog [S].</p>
@@ -365,7 +384,7 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }} svg text {{ fill: curr
 <figure>{profile_figure(data["profiles"], i["td_ft"])}<figcaption>Figure 1. Generated pressure profiles at the anchor depths from public API output [H, S].</figcaption></figure>
 <figure>{bar_figure(ch, ft)}<figcaption>Figure 2. Generated minimum design factors from public API output; the vertical tick marks the implemented minimum for each mode [H, S].</figcaption></figure>
 <h2 id="s6">6. Checks</h2>
-<p>The dedicated test writes every formula above independently, with the as-implemented constants as literals, and does not call the implementation for expected values. Closed forms use relative tolerance 1e-12 for binary roundoff. Decision flags, governing depths, load-case labels and the collapse regime are compared exactly. The envelope probe asserts the observed sign pattern of finding F2, so a fix to F2 fails the test and forces a report revision [T].</p>
+<p>The dedicated test writes every formula above independently, with the as-implemented constants as literals, and does not call the implementation for expected values. Closed forms use relative tolerance 1e-12 for binary roundoff. Decision flags, governing depths, load-case labels and the collapse regime are compared exactly. The envelope probe checks every point of Table 5 against hand values of the closed ellipse: axial force = r F_y with r = &minus;1, &minus;0.5, 0, 0.5, 1, and differential pressure = q &times; 110,000 &times; 0.830/5.085 = q &times; 17,954.769 psi with q = r/2 &plusmn; &radic;(1 &minus; 3r<sup>2</sup>/4) [T].</p>
 <p>Separate checks compare API replay, two clean external rebuilds and committed bytes. A negative control regenerates a coherent report with a wrong value: the manifest passes and the hand oracle fails. Tampering without regeneration fails the manifest check [T]. These are arithmetic and freshness checks, not physical or standards validation.</p>
 <h2 id="s7">7. Results</h2>
 <table><thead><tr><th>Depth [ft]</th><th>Backup [psi]</th><th>Leak internal [psi]</th><th>Leak net [psi]</th><th>Frac internal [psi]</th><th>Frac net [psi]</th><th>Mud column [psi]</th><th>Basis</th></tr></thead><tbody>{profile_rows}</tbody></table>
@@ -373,22 +392,22 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }} svg text {{ fill: curr
 <table><thead><tr><th>Mode</th><th>Load case</th><th>Rating [psi or lbf]</th><th>Maximum load [psi, lbf or psi VME]</th><th>Depth [ft]</th><th>Minimum DF [-]</th><th>Required DF [-]</th><th>Passes</th><th>Basis</th></tr></thead><tbody>{check_rows}</tbody></table>
 <p>Table 4. Design-factor results of <code>check_production_casing</code>, and of <code>check_triaxial</code> called directly on the frac case. Every mode passes its implemented minimum; the pass flags are arithmetic outcomes, not a casing qualification.</p>
 <table><thead><tr><th>Point</th><th>Axial force [lbf]</th><th>Axial sense</th><th>Differential pressure [psi]</th><th>Branch</th></tr></thead><tbody>{env_rows}</tbody></table>
-<p>Table 5. <code>IsotropicVmeEnvelope(geometry, 1.0).compute(10)</code> for the same product. All burst points lie in compression and all collapse points in tension (finding F2) [S, T].</p>
+<p>Table 5. <code>IsotropicVmeEnvelope(geometry, 1.0).compute(10)</code> for the same product. Points 0 to 4 are the burst root from compression to tension and points 5 to 9 the collapse root on the same forces in reverse, so each axial force carries both limits (finding F2 closed, revision C). F_y = 110,000 &times; 6.629624 = 729,258.688 lbf [H, S, T].</p>
 <table><thead><tr><th>Number</th><th>Value</th><th>Source</th></tr></thead><tbody>{number_rows}</tbody></table>
 <p>Table 6. Numbers and sources. Display values are rounded; <a href="results.json">results.json</a> keeps unrounded API outputs.</p>
 <h2 id="s8">8. Limits / NOT_EVALUATED</h2>
 <ul><li>Standards conformance: the formulas, constants, catalog walls, grade strengths and default design factors are reported as implemented [S]. No clause text or table is reproduced and none is checked here; conformance to API 5CT, API 5C3 / API TR 5C3, NACE MR0175 / ISO 15156 or any operator practice is NOT_EVALUATED.</li>
 <li>Open finding F1: <code>check_production_casing</code> passes the tubing-leak profile to <code>check_triaxial</code> whatever the governing burst case is; its docstring says the triaxial check runs on the governing burst case. In this example the reported triaxial DF is {df_text(tri['min_design_factor'])}; on the governing frac case it is {df_text(ft['min_design_factor'])}. The leak-only result overstates the triaxial margin whenever another burst case governs. Both cases still pass the implemented 1.25 here [S, T].</li>
-<li>Open finding F2: <code>IsotropicVmeEnvelope.compute</code> sweeps axial stress from compression to tension and takes the burst root for the first half and the collapse root for the second, so it returns burst points only in compression and collapse points only in tension. The plotted curve is half of each branch, not the closed VME ellipse. The knowledge-pack review states that <code>AnisotropicVmeEnvelope</code> selects roots the same way; that class is not probed here [S, T].</li>
+<li>Closed finding F2 (revision C, #6275): before revision C, <code>IsotropicVmeEnvelope.compute</code> took the burst root for the first half of its axial sweep and the collapse root for the second, so it returned burst points only in compression and collapse points only in tension. It now evaluates both roots on one axial grid, as Table 5 shows. <code>AnisotropicVmeEnvelope</code> uses the same sweep and is not probed here. The sweep still stops at |&sigma;_a| = Y_p; the ellipse tips out to 2Y_p/&radic;3 are not traced [S, T].</li>
 <li>Observation O1: <code>api_round_pressure_psi</code> uses Python <code>round</code>, which resolves an exact tie to the even multiple. The tie here (14,525 psi) rounds to 14,520 psi. Whether the governing rounding rule is ties-to-even or half-up is NOT_EVALUATED [S].</li>
 <li>Tension derating of collapse, ballooning and cooling adders, sour-service screen, connection classes, tubing checks, sucker-rod Goodman checks, the API ellipse and anisotropic envelopes, and other catalog sizes and grades are NOT_EVALUATED here.</li>
 <li>The triaxial check uses thin-wall hoop stress, omits radial stress, bending, torsion and temperature effects, and takes axial load from the buoyancy-factor method, which leaves out pressure end loads; physical validation and measured material data are NOT_EVALUATED.</li></ul>
 <h2 id="s9">9. Way forward</h2>
-<p>Finding F1 should be fixed by passing the governing burst profile (or checking triaxial for every burst case and reporting the lowest) with a value-asserting test on this example. Finding F2 should be fixed by evaluating both roots at every axial stress so the envelope closes, with a test that tension and compression each carry burst and collapse points. Each fix changes this report's pinned values and requires a revision. Before engineering use, the inputs should be replaced by specified well and product data, and the forms and catalog values checked against the governing editions by a qualified reviewer.</p>
+<p>Finding F1 should be fixed by passing the governing burst profile (or checking triaxial for every burst case and reporting the lowest) with a value-asserting test on this example. That fix changes this report's pinned values and requires a revision. Before engineering use, the inputs should be replaced by specified well and product data, and the forms and catalog values checked against the governing editions by a qualified reviewer.</p>
 <details id="changes-panel"><summary>Engineering changes</summary><p>{escape(CHANGES[-1]['change'])}</p></details>
 <h2 id="s10">10. References and evidence</h2>
 <ul><li>[H] Independent hand arithmetic in section 5 from the stated synthetic inputs; repeated in the dedicated test without importing implementation constants.</li>
-<li>[S] Public package source at reviewed revision <code>{REVIEWED_REVISION}</code>; exact hashes follow. Docstrings and comments are descriptions of code, not evidence of standards conformance.</li>
+<li>[S] Public package source: historical baseline revision <code>{REVIEWED_REVISION}</code> (revisions A and B), plus later main changes, including the revision C change (#6275). The exact hashes that follow identify the calculation source; the baseline revision alone does not reproduce Table 5 or these hashes. Docstrings and comments are descriptions of code, not evidence of standards conformance.</li>
 <li>[W] Linked repository evidence: module knowledge pack, tubular stress invariants note and the pipe-capacity worked example.</li>
 <li>[T] <code>tests/reporting/test_well_tubulars_module_report.py</code> (independent oracle, finding probes, negative controls, replay, rebuild, manifest and links). Test outcomes belong to the delivery record; running the builder does not assert a passing test run.</li></ul>
 <p>No external source is cited: every number is computed by the builder from the public API, derived by hand above, or marked as implemented or NOT_EVALUATED.</p>
@@ -404,9 +423,9 @@ README = """# Well tubulars module analysis
 The [module report](index.html) inventories the public API of `well/tubulars`
 and works one synthetic production-casing case (5.5 in 23 lb/ft P110, 10,000 ft)
 through the casing ratings and `check_production_casing` against independent
-hand arithmetic. It records two open findings: the triaxial check always uses
-the tubing-leak case (F1), and `IsotropicVmeEnvelope` selects one root per half
-of its axial sweep (F2). Formulas and constants are reported as implemented;
+hand arithmetic. It records one open finding: the triaxial check always uses
+the tubing-leak case (F1). Finding F2 (`IsotropicVmeEnvelope` selected one
+root per half of its axial sweep) is closed in revision C. Formulas and constants are reported as implemented;
 standards conformance is `NOT_EVALUATED`.
 
 Rebuild with normal source imports and caller-selected external scratch:
@@ -444,6 +463,8 @@ def build(scratch, output_dir):
         (output_dir / name).write_text(text, encoding="utf-8", newline="\n")
     manifest = {
         "schema_version": 1, "reviewed_source_revision": REVIEWED_REVISION,
+        "reviewed_source_revision_role": "historical baseline",
+        "calculation_source": "The files and digests under sources identify the source: the baseline plus later main changes, including revision C (#6275).",
         "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
         "sources": {path: hashlib.sha256((ROOT / path).read_bytes()).hexdigest() for path in SOURCES},
         "artifacts": {name: hashlib.sha256((output_dir / name).read_bytes()).hexdigest() for name in outputs},

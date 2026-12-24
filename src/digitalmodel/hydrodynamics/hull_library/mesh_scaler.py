@@ -13,6 +13,7 @@ from pathlib import Path
 
 import numpy as np
 
+from digitalmodel.common import validate
 from digitalmodel.hydrodynamics.bemrosetta.models.mesh_models import (
     MeshFormat,
     PanelMesh,
@@ -177,29 +178,60 @@ def scale_mesh_to_target(
     )
 
 
-def validate_scaled_mesh(mesh: PanelMesh, target_dims: ScaleDimensions) -> dict:
+def validate_scaled_mesh(
+    mesh: PanelMesh,
+    target_dims: ScaleDimensions,
+    *,
+    waterline_z: float = 0.0,
+) -> dict:
     """Validate a scaled mesh against target dimensions.
 
     Checks performed:
 
-    * **bounding_box_ok** -- actual dimensions within 1% of target.
+    * **bounding_box_ok** -- actual length, beam and draft each within 1%
+      of target (relative difference below 0.01). Length is the X extent.
+      Beam is the Y extent, or twice the largest Y for a mesh with a Y
+      symmetry plane. Draft is ``abs(z_min - waterline_z)``, the vertical
+      distance from the waterline to the lowest vertex; the default
+      ``waterline_z = 0.0`` assumes the waterline is the plane z = 0.
     * **no_degenerate_panels** -- all panel areas exceed 1e-4 m^2.
-    * **normals_consistent** -- all normals point outward (positive dot
-      product of normal with vector from mesh centroid to panel center).
+    * **normals_consistent** -- every normal points outward: the dot product
+      of the normal with the vector from the mesh centroid to the panel
+      center exceeds -1e-6. A dot product of zero (normal in the plane
+      normal to that vector) therefore passes.
     * **max_aspect_ratio** -- worst panel aspect ratio.
     * **high_aspect_panels** -- count of panels with aspect ratio > 10.
 
     Args:
-        mesh: The scaled panel mesh to validate.
-        target_dims: The intended principal dimensions.
+        mesh: The scaled panel mesh to validate; a ``PanelMesh``.
+        target_dims: The intended principal dimensions. Each of
+            ``length_m``, ``beam_m`` and ``draft_m`` must be a real scalar
+            (booleans, None, complex, text, dates and timedeltas raise);
+            a NaN, infinite or non-positive value is not evaluated and
+            gives ``bounding_box_ok = False``.
+        waterline_z: Z coordinate of the waterline in the mesh frame, m.
+            Any finite real scalar; default 0.0.
 
     Returns:
         Dict with validation results.
+
+    Raises:
+        TypeError: *mesh* is not a ``PanelMesh``, or a target dimension or
+            *waterline_z* is not a real scalar.
+        ValueError: *waterline_z* is not finite.
     """
+    if not isinstance(mesh, PanelMesh):
+        raise TypeError(f"mesh must be a PanelMesh, got {type(mesh).__name__}")
+    target_values = {
+        label: validate.real(f"target_dims.{label}", getattr(target_dims, label))
+        for label in ("length_m", "beam_m", "draft_m")
+    }
+    waterline = validate.finite("waterline_z", waterline_z)
+
     bb_min, bb_max = mesh.bounding_box
 
     actual_length = float(bb_max[0] - bb_min[0])
-    actual_draft = float(abs(bb_min[2]))
+    actual_draft = float(abs(bb_min[2] - waterline))
 
     # Beam: if symmetric about Y, actual beam = 2 * max_y
     if mesh.symmetry_plane and "y" in (mesh.symmetry_plane or "").lower():
@@ -216,9 +248,9 @@ def validate_scaled_mesh(mesh: PanelMesh, target_dims: ScaleDimensions) -> dict:
             return False
         return abs(actual - target) / target < tol
 
-    length_ok = _dim_ok(actual_length, target_dims.length_m)
-    beam_ok = _dim_ok(actual_beam, target_dims.beam_m)
-    draft_ok = _dim_ok(actual_draft, target_dims.draft_m)
+    length_ok = _dim_ok(actual_length, target_values["length_m"])
+    beam_ok = _dim_ok(actual_beam, target_values["beam_m"])
+    draft_ok = _dim_ok(actual_draft, target_values["draft_m"])
 
     # Degenerate panels (an empty mesh has no valid panels: not a pass)
     min_area = 1e-4

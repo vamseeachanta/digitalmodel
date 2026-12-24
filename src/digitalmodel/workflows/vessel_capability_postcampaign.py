@@ -10,6 +10,7 @@ import time
 
 import psutil
 
+from digitalmodel.common.source_digest import source_text_sha256
 from digitalmodel.workflows.vessel_capability_report import generate_report
 
 
@@ -226,7 +227,7 @@ def run(config):
     paths['receipt'].parent.mkdir(parents=True, exist_ok=True)
     record = dict(schema_version=1, status='FAILED', started_utc=_utc(), config=config,
                   engineering_acceptance='NOT EVALUATED',
-                  module_sha256=sha256(Path(__file__).read_bytes()).hexdigest(),
+                  module_sha256=source_text_sha256(__file__),
                   code_identity=_code_identity())
     try:
         _generate(config, paths, record)

@@ -10,8 +10,11 @@ permissions:
 
 concurrency:
   group: pages
-  # Serialize publications, keeping pending deployments in order.
-  queue: max
+  # One deploy at a time. A newer push replaces the older pending deploy, so the site
+  # follows main after at most one more build (queue: max kept every pending deploy:
+  # 68 waited on 24 Dec 2026, about 4 hours behind main). The running deploy is never
+  # cancelled, so a busy merge rate cannot keep the site from publishing.
+  cancel-in-progress: false
 
 env:
   UV_PYTHON: "3.12"
