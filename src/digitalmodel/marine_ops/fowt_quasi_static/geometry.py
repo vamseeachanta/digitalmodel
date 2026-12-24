@@ -63,7 +63,7 @@ def _horizontal_faces(polygon: Polygon, z: float, step: float, up: bool) -> list
         for part in constrained_delaunay_triangles(clipped).geoms:
             if part.area > 1e-10:
                 xy = np.array(part.exterior.coords[:3])
-                if np.cross(xy[1] - xy[0], xy[2] - xy[0]) < 0:
+                if np.linalg.det(xy[1:] - xy[0]) < 0:
                     xy = xy[::-1]
                 if not up:
                     xy = xy[::-1]

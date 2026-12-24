@@ -30,7 +30,8 @@ OPAQUE_STEPS = {
     "docs": "0af977b47e8a9060459b",
     # Order nightly domains by duration and publish exact over-budget IDs after all shards
     # report, failures included (failed tests are not listed).
-    "full-matrix-sweep": "d97789c9c6cd7e3bdfea",
+    # Field-development keeps docs/domains in its full checkout; no test command added.
+    "full-matrix-sweep": "707c60c3eab0869ceebe",
     # Runtime resolver added to explicit pytest and Ruff lists; OC4 selectors retained.
     "gmsh-meshing-tests": "caecda72b3e29afde591",
     # Calls docs.yml for validation before the strict build and deployment.
@@ -54,8 +55,9 @@ OPAQUE_STEPS = {
     "pr-base-change": "fe07aee797da3ca70d84",
     "publish": "b40937cfdd7c3fa2f5fd",
     # Locked project environments. Pushes defer two timing checks to the full sweep.
+    # Field-development keeps docs/domains in its full checkout; no test command added.
     # c145: no push-to-main trigger; develop pushes and manual runs keep every command.
-    "quality-gates-by-domain": "e26ea9a1905d27b125db",
+    "quality-gates-by-domain": "2037edc441a4f4d9e6e3",
     # 19 Dec 2026: no "edited" trigger, plus workflow_call for pr-base-change; no test command added.
     # c131: pull requests mount the CI image; the checks below it are unchanged.
     # c145: quality_gates_cli and its uploads removed; pr_legal_scans.py runs the two

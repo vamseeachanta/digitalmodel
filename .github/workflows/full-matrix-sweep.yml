@@ -111,7 +111,7 @@ jobs:
           # fetch file contents on demand. Every other shard, and any new one, keeps
           # the full checkout. tests/workflows/test_light_checkout.py checks the list.
           case "$SHARD" in
-            citations|field-development|misc)
+            citations|misc)
               echo "filter=blob:none" >> "$GITHUB_OUTPUT"
               printf 'sparse-checkout<<EOF\n/*\n!/docs/domains/\nEOF\n' >> "$GITHUB_OUTPUT"
               ;;
