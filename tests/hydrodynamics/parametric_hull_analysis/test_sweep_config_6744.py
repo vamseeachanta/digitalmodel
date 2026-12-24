@@ -114,3 +114,10 @@ def test_generate_time_history_refuses_bad_n_points(bad):
 def test_generate_time_history_refuses_dt_with_n_points():
     with pytest.raises(ValueError, match="not both"):
         generate_time_history(_calc(), 3.0, 60.0, dt=1.0, n_points=40)
+
+
+@pytest.mark.parametrize("name", ["speed_ms", "separation_m"])
+def test_generate_time_history_none_axis_names_argument(name):
+    kwargs = {"speed_ms": 3.0, "separation_m": 60.0, name: None}
+    with pytest.raises(TypeError, match=f"{name} must be a real number"):
+        generate_time_history(_calc(), **kwargs)

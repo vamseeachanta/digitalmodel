@@ -183,7 +183,9 @@ def generate_time_history(
         ("speed_ms", speed_ms), ("separation_m", separation_m), ("dt", dt)
     ):
         if value is None:
-            continue
+            if name == "dt":
+                continue
+            raise TypeError(f"{name} must be a real number, got None")
         if not (math.isfinite(value) and value > 0):
             raise ValueError(f"{name} must be positive and finite, got {value}")
     if not (
