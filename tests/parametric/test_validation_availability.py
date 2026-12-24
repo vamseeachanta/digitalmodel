@@ -304,6 +304,7 @@ def _routed(tmp_path, monkeypatch, validation, x, policy):
     atlas = _atlas(validation)
     root = atlas.save(tmp_path / "atlases").parent.parent
     monkeypatch.setitem(q._HANDLERS, "synthetic", q._handle_utilisation)
+    monkeypatch.setattr(q, "_staleness", lambda atlas: None)  # unfingerprinted fixture (#2746)
     cfg = {"parametric_query": {"atlas": "synthetic", "atlas_root": str(root),
                                 "point": {"x": x}, "output_dir": str(tmp_path / "out"),
                                 "policy": {"on_out_of_range": policy}}}
@@ -366,6 +367,7 @@ def _capacity_atlas(validation):
 def _routed_capacity(tmp_path, monkeypatch, validation, policy):
     root = _capacity_atlas(validation).save(tmp_path / "atlases").parent.parent
     monkeypatch.setitem(q._HANDLERS, "synthetic_capacity", q._handle_capacity_demand)
+    monkeypatch.setattr(q, "_staleness", lambda atlas: None)  # unfingerprinted fixture (#2746)
     cfg = {"parametric_query": {"atlas": "synthetic_capacity", "atlas_root": str(root),
                                 "point": {"x": 0.0, "demand_kN": 1.0, "factor_of_safety": 1.0},
                                 "output_dir": str(tmp_path / "out"),
@@ -477,6 +479,7 @@ def _routed_record(tmp_path, monkeypatch, record, handler, point, policy):
     out = atlas.save(tmp_path / "atlases")
     (out / "validation.json").write_text(json.dumps(record), encoding="utf-8")
     monkeypatch.setitem(q._HANDLERS, "synthetic", handler)
+    monkeypatch.setattr(q, "_staleness", lambda atlas: None)  # unfingerprinted fixture (#2746)
     cfg = {"parametric_query": {"atlas": "synthetic", "atlas_root": str(out.parent.parent),
                                 "point": point, "output_dir": str(tmp_path / "out"),
                                 "policy": {"on_out_of_range": policy}}}

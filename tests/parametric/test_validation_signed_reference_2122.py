@@ -154,6 +154,7 @@ def test_router_escalates_undefined_local_error(monkeypatch, tmp_path):
     a = _missed_zero(monkeypatch)
     a.save(tmp_path / "atlases")
     monkeypatch.setitem(query._HANDLERS, "signed_fake", query._handle_capacity_demand)
+    monkeypatch.setattr(query, "_staleness", lambda atlas: None)  # unfingerprinted fixture (#2746)
     cfg = {"parametric_query": {"atlas": "signed_fake", "atlas_root": str(tmp_path / "atlases"),
                                 "point": {"x": 0.5, "demand_kN": 0.125, "factor_of_safety": 1.0},
                                 "output_dir": str(tmp_path / "out")}}
