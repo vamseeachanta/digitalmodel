@@ -108,3 +108,40 @@ def test_input_validation():
         s.screen_tank(geometry="rectangular", fill_depth=20.0)  # missing length
     with pytest.raises(ValueError):
         s.screen_tank(geometry="spherical", fill_depth=20.0, diameter=10.0)
+
+
+# --- n_modes validation for rectangular / oval / horizontal cylinder (#6296) ---
+
+_BAD_N_MODES = [0, -1, math.nan, 2.5, True, False, "2", None]
+
+
+@pytest.mark.parametrize("n_modes", _BAD_N_MODES)
+def test_rectangular_rejects_bad_n_modes(n_modes):
+    with pytest.raises(ValueError, match="n_modes"):
+        s.rectangular_tank_periods(10.0, 5.0, n_modes)
+
+
+@pytest.mark.parametrize("n_modes", _BAD_N_MODES)
+def test_oval_and_horizontal_cylinder_reject_bad_n_modes(n_modes):
+    with pytest.raises(ValueError, match="n_modes"):
+        s.oval_tank_periods(4.0, 3.0, 0.5, n_modes)
+    with pytest.raises(ValueError, match="n_modes"):
+        s.horizontal_cylinder_periods(4.0, 0.5, n_modes)
+
+
+def test_screen_tank_and_router_raise_value_error_for_zero_n_modes():
+    with pytest.raises(ValueError, match="n_modes"):
+        s.screen_tank("rectangular", 5.0, length=10.0, n_modes=0)
+    with pytest.raises(ValueError, match="n_modes"):
+        s.router({"sloshing": {"geometry": "rectangular", "fill_depth": 5.0,
+                               "length": 10.0, "n_modes": 0}})
+
+
+def test_numpy_integer_n_modes_still_accepted():
+    np = pytest.importorskip("numpy")
+    for n in (np.int32(2), np.int64(2)):
+        assert len(s.rectangular_tank_periods(10.0, 5.0, n)) == 2
+        assert len(s.oval_tank_periods(4.0, 3.0, 0.5, n)) == 2
+        assert len(s.horizontal_cylinder_periods(4.0, 0.5, n)) == 2
+    assert s.rectangular_tank_periods(10.0, 5.0, np.int32(2)) == \
+        s.rectangular_tank_periods(10.0, 5.0, 2)
