@@ -49397,7 +49397,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/geotechnical/py_curves.py
   symbol: CyclicDegradation
-  line: 64
+  line: 71
   families:
   - *a39dabc73ba
   disposition: needs_review
@@ -52974,14 +52974,14 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/geotechnical/py_curves.py
   symbol: _band_solve
-  line: 458
+  line: 468
   families:
   - *ada1ca9f368
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/geotechnical/py_curves.py
   symbol: solve_lateral_pile
-  line: 487
+  line: 497
   families:
   - *ada1ca9f368
   disposition: needs_review
@@ -57258,28 +57258,28 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/geotechnical/pile_resistance.py
   symbol: SandLateralResistance
-  line: 73
+  line: 82
   families:
   - dnv-rp-e305-on-bottom-stability
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/geotechnical/pile_resistance.py
   symbol: sand_lateral_resistance
-  line: 80
+  line: 89
   families:
   - dnv-rp-e305-on-bottom-stability
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/geotechnical/py_curves.py
   symbol: LateralPileResult
-  line: 445
+  line: 455
   families:
   - dnv-rp-e305-on-bottom-stability
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/geotechnical/py_curves.py
   symbol: solve_lateral_pile
-  line: 487
+  line: 497
   families:
   - dnv-rp-e305-on-bottom-stability
   disposition: needs_review

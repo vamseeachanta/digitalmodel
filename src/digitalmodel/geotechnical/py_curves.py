@@ -27,8 +27,14 @@ from typing import Mapping, Sequence
 from digitalmodel.geotechnical.database_schema import Quantity
 
 
+def _is_number(value: object) -> bool:
+    # NumPy timedelta64 is a numbers.Real; only integer and floating dtypes are numbers here.
+    dtype_kind = getattr(getattr(value, "dtype", None), "kind", "f")
+    return isinstance(value, numbers.Real) and dtype_kind in "iuf"
+
+
 def _number(value: float, name: str, *, positive: bool = False) -> float:
-    if isinstance(value, bool) or not isinstance(value, numbers.Real):
+    if isinstance(value, bool) or not _is_number(value):
         raise ValueError(f"{name} must be a finite number")
     if not math.isfinite(value) or (value <= 0 if positive else value < 0):
         bound = "positive" if positive else "nonnegative"
@@ -37,7 +43,7 @@ def _number(value: float, name: str, *, positive: bool = False) -> float:
 
 
 def _signed(value: float, name: str) -> float:
-    if isinstance(value, bool) or not isinstance(value, numbers.Real):
+    if isinstance(value, bool) or not _is_number(value):
         raise ValueError(f"{name} must be a finite number")
     if not math.isfinite(value):
         raise ValueError(f"{name} must be finite")

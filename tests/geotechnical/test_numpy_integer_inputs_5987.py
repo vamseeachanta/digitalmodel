@@ -214,3 +214,17 @@ def test_clay_end_bearing_refuses_bad_factor(bad):
 
     with pytest.raises((ValueError, TypeError)):
         end_bearing_clay(50.0, nc=bad)
+
+
+@pytest.mark.parametrize("bad", [np.timedelta64(5, "s"), np.timedelta64("NaT")])
+def test_timedelta_refused_with_value_error(bad):
+    """np.timedelta64 is a numbers.Real; it must be refused as on main, with ValueError."""
+    from digitalmodel.geotechnical.pile_resistance import ResistanceNode
+    from digitalmodel.geotechnical.py_curves import Curve, _signed
+
+    with pytest.raises(ValueError):
+        ResistanceNode(1.0, bad)
+    with pytest.raises(ValueError):
+        Curve((0.0, 0.05), (0.0, bad), "kN/m", True)
+    with pytest.raises(ValueError):
+        _signed(bad, "moment")

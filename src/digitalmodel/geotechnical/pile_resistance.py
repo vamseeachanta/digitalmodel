@@ -41,8 +41,14 @@ import numpy as np
 from digitalmodel.structural.stress.vm_stress import PipeGeometry
 
 
+def _is_number(value: object) -> bool:
+    # NumPy timedelta64 is a numbers.Real; only integer and floating dtypes are numbers here.
+    dtype_kind = getattr(getattr(value, "dtype", None), "kind", "f")
+    return isinstance(value, numbers.Real) and dtype_kind in "iuf"
+
+
 def _finite(value: float, name: str, *, nonnegative: bool = True) -> float:
-    if isinstance(value, bool) or not isinstance(value, numbers.Real):
+    if isinstance(value, bool) or not _is_number(value):
         raise ValueError(f'{name} must be a finite number')
     if not math.isfinite(value) or (nonnegative and value < 0):
         raise ValueError(f'{name} must be finite and nonnegative')
