@@ -83,7 +83,7 @@ def _read_xtract_tokens(path):
     text field stayed text (#5957 round 4). Here every token stays text and
     ``_xtract_numbers`` parses each column by its own rule.
     """
-    with open(path) as handle:
+    with open(path, encoding="utf-8") as handle:
         lines = handle.read().splitlines()
     if len(lines) < 6:
         raise ValueError(f"SESAM Xtract file {path} has no header on line 6")
