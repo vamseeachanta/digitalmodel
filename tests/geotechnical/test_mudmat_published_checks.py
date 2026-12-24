@@ -109,30 +109,34 @@ def test_drained_total_hand_calculation_with_cohesion():
     iq = 0.934127**5 = 0.711268; igamma = 0.907778**5 = 0.616456;
     ic = 0.711268 - 0.288732/17.4011 = 0.694675.
     sc = 1 + 0.5 * 18.4011/30.1396 = 1.305265; sq = 1.288675; sgamma = 0.8.
-    dq = 1 + 2 * 0.577350 * 0.25 * 0.25 = 1.072169; dc = 1.072169 + 0.072169/17.4011 = 1.076316.
-    c term 5 * 30.1396 * 1.305265 * 1.076316 * 0.694675 = 147.07
+    dq = 1 + 2 * 0.577350 * 0.25 * 0.25 = 1.072169; dc = 1 + 0.4 * 0.25 = 1.1 (#6300).
+    c term 5 * 30.1396 * 1.305265 * 1.1 * 0.694675 = 150.31
     q term 9 * 18.4011 * 1.288675 * 1.072169 * 0.711268 = 162.75
     g term 0.5 * 9 * 4 * 15.0698 * 0.8 * 0.616456 = 133.77
     """
     result = mudmat_bearing_capacity(
         4.0, 8.0, 1.0, "drained", 9.0, 2000.0, friction_angle_deg=30.0,
         effective_cohesion_kpa=5.0, horizontal_load_kn=300.0)
-    assert result.q_ult_kpa == pytest.approx(147.07 + 162.75 + 133.77, rel=2e-4)
+    assert result.q_ult_kpa == pytest.approx(150.31 + 162.75 + 133.77, rel=2e-4)
 
 
 @pytest.mark.parametrize("phi_deg", [0.01, 1.0, 5.0, 10.0, 20.0, 30.0, 35.0])
-def test_cohesion_depth_factor_matches_handbook_form(phi_deg):
-    """Equation 4-22 writes the factor as 1 + 2*(1 - sin phi)**2 * k * Nq/Nc.
+def test_cohesion_depth_factor_is_hansen_not_handbook_form(phi_deg):
+    """The module uses Brinch Hansen's dc = 1 + 0.4 k for every phi (#6300).
 
-    k is D/B here and arctan(D/B) in the handbook. Nq and Nc are the textbook values.
+    Handbook Equation 4-22 writes 1 + 2*(1 - sin phi)**2 * k * Nq/Nc, the form the
+    module used before; it tends to 1 + 0.389 k as phi -> 0, not to the phi = 0
+    value. At D/B = 0.5 it is 0.46 % below 1.2 at phi = 0.01 deg, 0.19 % above at
+    10 deg and 6.08 % below at 35 deg.
     """
     phi = math.radians(phi_deg)
     nq = math.exp(math.pi * math.tan(phi)) * (1 + math.sin(phi)) / (1 - math.sin(phi))
     nc = (nq - 1) / math.tan(phi)
     result = mudmat_bearing_capacity(4.0, 4.0, 2.0, "drained", 8.0, 1000.0,
                                      friction_angle_deg=phi_deg)
-    assert result.depth_factors["dc"] == pytest.approx(
-        1 + 2 * (1 - math.sin(phi)) ** 2 * 0.5 * nq / nc, rel=1e-9)
+    handbook = 1 + 2 * (1 - math.sin(phi)) ** 2 * 0.5 * nq / nc
+    assert result.depth_factors["dc"] == pytest.approx(1.2, rel=1e-12)
+    assert result.depth_factors["dc"] == pytest.approx(handbook, rel=0.065)
 
 
 def test_cohesion_depth_factor_is_continuous_at_zero_friction():

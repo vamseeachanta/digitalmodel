@@ -14,6 +14,9 @@ Bearing-capacity factors (Brinch Hansen 1970 / DNV-RP-C212):
     Nc     = (Nq - 1) / tan(phi)          (phi -> 0: Nc = 2 + pi = 5.14)
     Ngamma = 1.5 * (Nq - 1) * tan(phi)
 
+Depth factors (Brinch Hansen 1970), k = D/B for D/B <= 1, arctan(D/B) above:
+    dc = 1 + 0.4*k (every phi),  dq = 1 + 2*tan(phi)*(1 - sin(phi))**2*k,  dgamma = 1
+
 Load-inclination factors, for a horizontal load H at base level:
     undrained: ic = 0.5 + 0.5*sqrt(1 - H/(A'*su)), and p0' is not reduced.
                This is the multiplicative variant. Brinch Hansen (1970) writes
@@ -94,18 +97,18 @@ def _shape_factors(
 
 
 def _depth_factors(
-    phi_deg: float, depth: float, b_eff: float, nc: float
+    phi_deg: float, depth: float, b_eff: float
 ) -> dict[str, float]:
     # Brinch Hansen (1970) depth factors: k = D/B for D/B <= 1 and k = arctan(D/B)
-    # (radians) for D/B > 1 (issues #6027, #5989). Nc*tan(phi) = Nq - 1, so dc
-    # stays close to the undrained value as the friction angle goes to zero.
+    # (radians) for D/B > 1 (issues #6027, #5989). dc = 1 + 0.4 k for every phi,
+    # so dc is continuous at phi = 0 (issue #6300).
     ratio = depth / b_eff
     k = ratio if ratio <= 1.0 else math.atan(ratio)
+    dc = 1.0 + 0.4 * k
     if phi_deg == 0.0:
-        return {"dc": 1.0 + 0.4 * k, "dq": 1.0, "dgamma": 1.0}
+        return {"dc": dc, "dq": 1.0, "dgamma": 1.0}
     phi = math.radians(phi_deg)
     dq = 1.0 + 2.0 * math.tan(phi) * (1.0 - math.sin(phi)) ** 2 * k
-    dc = dq - (1.0 - dq) / (nc * math.tan(phi))
     return {"dc": dc, "dq": dq, "dgamma": 1.0}
 
 
@@ -242,7 +245,7 @@ def mudmat_bearing_capacity(
 
     nc, nq, ngamma = bearing_capacity_factors(phi_deg)
     shape = _shape_factors(phi_deg, bearing_b, bearing_l, nc, nq)
-    depth = _depth_factors(phi_deg, embedment_depth_m, bearing_b, nc)
+    depth = _depth_factors(phi_deg, embedment_depth_m, bearing_b)
 
     # Base sliding resistance.
     if condition == "undrained":
