@@ -75,7 +75,10 @@ jobs:
               --jq '.workflow_runs[].id') || runs=""
             for run in $runs; do
               rm -rf "$RUNNER_TEMP/test-budget"
-              if gh run download "$run" --name test-budget --dir "$RUNNER_TEMP/test-budget" &&
+              # --repo: this step runs before any checkout, and without it gh
+              # looks for a git remote and fails ("not a git repository").
+              if gh run download "$run" --repo "$GITHUB_REPOSITORY" --name test-budget \
+                    --dir "$RUNNER_TEMP/test-budget" &&
                   [ -f "$RUNNER_TEMP/test-budget/slow-tests.txt" ]; then
                 mv "$RUNNER_TEMP/test-budget/slow-tests.txt" "$RUNNER_TEMP/slow-tests.txt"
                 echo "Test budget from nightly run $run."
