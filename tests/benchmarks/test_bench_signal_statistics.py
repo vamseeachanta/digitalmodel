@@ -33,7 +33,6 @@ KNOWN_GAPS: dict[str, str] = {
     "fft-psd-parseval-100hz": "#6000: compute_psd(method='fft') is not a density (2048 for 20.48 m2/Hz)",
     "fft-parseval-nyquist-bin": "#6002: even-length FFT spectrum drops the Nyquist bin (no bin 32 for 64 m2/Hz and 1.0 m2)",
     "wfft-hann-amplitude": "#6003: window_averaged_fft omits the Hann coherent gain (1.0 for 2.0 m)",
-    "damage-basquin-single-cycle": "#6072: Basquin curve uses the stress range, not the alternating stress (0.001953125 for 1.9073486328125e-06)",
 }
 
 SOURCE_TYPES = {"textbook", "standard", "published_table", "hand_calculation"}
