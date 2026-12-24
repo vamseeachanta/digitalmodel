@@ -173,37 +173,48 @@ class RainflowCounter:
         
         return stats
     
-    def validate_against_astm(self, signal: Union[list, np.ndarray]) -> bool:
+    def validate_against_astm(self, signal: None = None) -> bool:
         """
-        Validate implementation against ASTM E1049-85 test cases
-        
+        Check this counter against the ASTM E1049-85 worked signal.
+
+        Counts ``[-2, 1, -3, 5, -1, 3, -4, 4, -2]`` and compares every
+        ``(range, mean, count)`` row with the hand-derived table
+        ``CONTRACT_EXACT`` in :mod:`digitalmodel.fatigue.counting_contract`
+        (counts by range: 3 -> 0.5, 4 -> 1.5, 6 -> 0.5, 8 -> 1.0, 9 -> 0.5).
+        Rows with the same range and mean are summed first, so grouped and
+        ``half_cycle`` output are compared alike. ``self.cycles`` is left as
+        it was.
+
         Parameters
         ----------
-        signal : array-like
-            Test signal
-            
+        signal : None
+            Not used; the check always runs on the fixed worked signal. Any
+            other value raises ``TypeError``.
+
         Returns
         -------
         bool
-            True if validation passes
+            True when every row matches, False otherwise (each difference
+            is logged as a warning).
         """
-        # ASTM E1049-85 Example test case
-        test_signal = [-2, 1, -3, 5, -1, 3, -4, 4, -2]
-        expected_cycles = [
-            (8, 0.5, 0.5),  # Range 8, mean 0.5
-            (6, -0.5, 0.5),  # Range 6, mean -0.5
-            (4, 1, 0.5),    # Range 4, mean 1
-            (4, 1, 0.5),    # Range 4, mean 1
-            (3, -0.5, 0.5), # Range 3, mean -0.5
-        ]
-        
-        # Count cycles
-        cycles_df = self.count_cycles(test_signal, extract_info=False)
-        
-        # Check against expected
-        # Note: Exact matching depends on implementation details
-        # This is a simplified validation
-        
-        logger.info("ASTM E1049-85 validation completed")
-        
-        return True
+        if signal is not None:
+            raise TypeError(
+                "validate_against_astm takes no signal; it checks the fixed "
+                "ASTM E1049-85 worked signal"
+            )
+        from digitalmodel.fatigue.counting_contract import (
+            CONTRACT_EXACT,
+            CycleCount,
+            check_exact_distribution,
+        )
+
+        stored = self.cycles
+        try:
+            df = self.count_cycles(CONTRACT_EXACT["signal"], extract_info=False)
+        finally:
+            self.cycles = stored
+        result = CycleCount(ranges=df["range"], counts=df["count"], means=df["mean"])
+        violations = check_exact_distribution(result, CONTRACT_EXACT["expected"])
+        for violation in violations:
+            logger.warning("ASTM E1049-85 check: %s", violation)
+        return not violations
