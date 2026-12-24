@@ -40,7 +40,7 @@ from digitalmodel.hydrodynamics.seakeeping import (
 from digitalmodel.hydrodynamics.wave_spectra import WaveSpectra
 from .envelope_numerics import (
     MAX_EXTRAPOLATED_ENERGY, extrapolated_fraction, finite_grid, heading_column, positive, spectrum,
-    validate_component, validate_operation,
+    response_evidence, validate_component, validate_operation,
 )
 
 DEFAULT_TP_RANGE_S = [round(4.0 + 0.5 * i, 1) for i in range(33)]  # 4.0 .. 20.0 s
@@ -243,8 +243,8 @@ def operation_envelope(
     (default: all RAO headings) and the operation's criteria DOFs.
 
     Numerical evaluation does not qualify the screening inputs. The citation
-    sidecar records the limits used and explicit standards evidence gaps;
-    alpha selection dependencies remain unknown (see envelope-basis.md).
+    sidecar records the limits used and standards, RAO convention and out-of-band
+    evidence gaps; alpha selection dependencies remain unknown (envelope-basis.md).
     """
     op = resolve_operation(operation)
     validate_operation(op)
@@ -285,8 +285,8 @@ def operation_envelope(
                  'unit': limit.unit}
                 for limit in op.limits
             ],
-            # No designation, edition, clause or table has been verified.
-            # A caller's basis string is descriptive, not qualification evidence.
+            # No standard evidence is verified; a caller's basis string is not evidence.
+            **response_evidence(rao_set, op, points),  # Issue #2768: conventions, out-of-band.
             'qualification': {
                 'status': 'NOT_EVALUATED',
                 'reason': 'Standard evidence and alpha selection inputs are unavailable.',

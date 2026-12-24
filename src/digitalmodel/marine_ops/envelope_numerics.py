@@ -8,13 +8,14 @@ MAX_EXTRAPOLATED_ENERGY = .01  # Response-moment screening tolerance, basis B4.
 
 
 def positive(value, name):
-    if not np.isscalar(value) or not np.isfinite(value) or value <= 0:
-        raise ValueError(f'{name} must be finite and positive')
+    from digitalmodel.common import validate  # Refuses bool, text, None, complex and time.
+    validate.positive(name, value)
 
 
 def finite_grid(values, name, *, positive_values=False):
-    array = np.asarray(values, dtype=float)
-    if array.ndim != 1 or not array.size or not np.all(np.isfinite(array)):
+    from digitalmodel.common.validate import finite_values  # Same refusals, per entry.
+    array = finite_values(name, values)
+    if array.ndim != 1 or not array.size:
         raise ValueError(f'{name} must be a non-empty finite 1D grid')
     if positive_values and np.any(array <= 0):
         raise ValueError(f'{name} must be positive')
@@ -48,13 +49,12 @@ def validate_component(component, dof):
         raise ValueError('frequencies must contain at least two distinct values')
     if len(np.unique(heads % 360)) != len(heads):
         raise ValueError('headings must be distinct modulo 360')
-    magnitude = np.asarray(component.magnitude, dtype=float)
+    from digitalmodel.common.validate import non_negative_values
+    magnitude = non_negative_values('RAO magnitude', component.magnitude)
     if magnitude.shape != (len(freqs), len(heads)):
         raise ValueError('RAO magnitude shape must be (n_frequency, n_heading)')
     if len(freqs) == len(heads):
         raise ValueError('ambiguous square RAO grid: provide a non-square grid')
-    if not np.all(np.isfinite(magnitude)) or np.any(magnitude < 0):
-        raise ValueError('RAO magnitude must be finite and non-negative')
 
 
 def integrate(x, y):
@@ -125,3 +125,33 @@ def heading_column(available, target):
     if distance[column] > tolerance + 1e-9:
         raise ValueError(f'heading {target} exceeds supported heading mismatch')
     return column
+
+
+def response_evidence(rao_set, op, points):
+    """Convention and out-of-band records for the citation sidecar (B4, B5).
+
+    RAOSet declares no reference origin, heading-direction or phase convention,
+    so both records deny qualification. Only magnitudes are used. Rotation
+    amplitudes do not depend on the reference point; translations do. If the
+    true out-of-band |RAO| lies between zero and the held edge, each evaluated
+    limit H lies in [H, H/sqrt(1-f)], f the largest evaluated fraction, to
+    quadrature accuracy. An unseen out-of-band resonance is not bounded.
+    """
+    fractions = [p.extrapolated_energy_fraction for p in points if p.evaluated]
+    worst = max(fractions) if fractions else None
+    return {
+        'conventions': {
+            'status': 'NOT_EVALUATED',
+            'reason': 'RAOSet declares no reference origin or heading convention.',
+            'analysis_tool': rao_set.analysis_tool, 'source_file': rao_set.source_file,
+            'reference_origin': None, 'heading_convention': None,
+            'phase_convention': None, 'phase_used': False,
+            'origin_dependent_dofs': [lim.dof for lim in op.limits if DOF_UNITS[lim.dof] == 'm'],
+        },
+        'out_of_band': {
+            'status': 'NOT_EVALUATED', 'continuation': 'held_edge',
+            'max_extrapolated_energy_fraction': worst,
+            'zero_continuation_hs_ratio_max': None if worst is None else float(1 / np.sqrt(1 - worst)),
+            'unseen_resonance_bounded': False,
+        },
+    }
