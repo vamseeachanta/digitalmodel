@@ -1,162 +1,69 @@
-#!/usr/bin/env python3
-"""Test direct manufacturer website scraping."""
+"""Manufacturer-site scraping paths of FenderScraper (#4982).
 
-import sys
-from pathlib import Path
+Offline: synthetic HTML through ``fetch_page``. Live checks are ``network``.
+"""
 
-# Add parent to path
-sys.path.insert(0, str(Path(__file__).parent))
+from __future__ import annotations
 
-from scrapers.fender_scraper import FenderScraper
-from validators.data_validator import DataValidator
+from types import SimpleNamespace
 
+import pytest
 
-def test_pacific_marine():
-    """Test scraping Pacific Marine & Industrial website."""
-    print("="*60)
-    print("TESTING DIRECT MANUFACTURER - PACIFIC MARINE")
-    print("="*60)
+from digitalmodel.data_systems.data_scraping.scrapers.fender_scraper import FenderScraper
 
-    url = "https://www.pacificmarine.net/marine-deck/marine-fenders.htm"
-    print(f"\nURL: {url}")
-    print("Expected: Simpler HTML structure than NauticExpo")
-
-    output_dir = Path("data/equipment/raw/fenders")
-
-    scraper = FenderScraper(
-        base_url=url,
-        output_dir=output_dir
-    )
-
-    print("\nScraping Pacific Marine...")
-    df = scraper.scrape_pacific_marine(url)
-
-    if df is not None and not df.empty:
-        print(f"\n✓ Successfully scraped {len(df)} rows")
-        print(f"  Columns ({len(df.columns)}): {list(df.columns)[:10]}")
-
-        # Show sample
-        print(f"\nFirst 3 rows:")
-        print(df.head(3))
-
-        # Validate
-        validator = DataValidator()
-        results = validator.validate_dataframe(df)
-
-        print(f"\n--- Quality Report ---")
-        print(f"Quality Score: {results.get('quality_score', 0):.1f}/100")
-        print(f"Total Rows: {results.get('total_rows', 0)}")
-        if 'missing_percentage' in results:
-            print(f"Completeness: {(1 - results['missing_percentage']/100)*100:.1f}%")
-
-        if results.get('issues'):
-            print(f"\nIssues:")
-            for issue in results['issues'][:5]:
-                print(f"  - {issue}")
-
-        # Save
-        output_file = output_dir / "pacific_marine_test.csv"
-        df.to_csv(output_file, index=False)
-        print(f"\n✓ Saved to {output_file}")
-
-    else:
-        print("\n✗ No data scraped from Pacific Marine")
-
-    scraper.close()
+# Made-up page: two product links, one unrelated link, one spec table.
+SYNTHETIC_HOME = """
+<html><body>
+<a href="/products/cone">Cone fender products</a>
+<a href="https://example.invalid/catalog.pdf">Catalog</a>
+<a href="/about">About us</a>
+<table>
+  <tr><th>Name</th><th>Material</th></tr>
+  <tr><td>SYN-A</td><td>Rubber</td></tr>
+  <tr><td>SYN-B</td><td>Foam</td></tr>
+</table>
+</body></html>
+"""
 
 
-def test_marine_fenders_intl():
-    """Test scraping Marine Fenders International website."""
-    print("\n" + "="*60)
-    print("TESTING DIRECT MANUFACTURER - MARINE FENDERS INTL")
-    print("="*60)
-
-    url = "https://www.marinefendersintl.com/"
-    print(f"\nURL: {url}")
-
-    output_dir = Path("data/equipment/raw/fenders")
-
-    scraper = FenderScraper(
-        base_url=url,
-        output_dir=output_dir
-    )
-
-    print("\nScraping Marine Fenders International...")
-    df = scraper.scrape_marine_fenders_intl(url)
-
-    if df is not None and not df.empty:
-        print(f"\n✓ Successfully scraped {len(df)} rows")
-        print(f"  Columns: {list(df.columns)[:10]}")
-
-        # Validate
-        validator = DataValidator()
-        results = validator.validate_dataframe(df)
-
-        print(f"\n--- Quality Report ---")
-        print(f"Quality Score: {results.get('quality_score', 0):.1f}/100")
-
-    else:
-        print("\n✗ No data scraped")
-
-    scraper.close()
+@pytest.fixture
+def scraper(tmp_path):
+    return FenderScraper(base_url="https://example.invalid/", output_dir=tmp_path,
+                         rate_limit=0.0)
 
 
-def test_trelleborg():
-    """Test scraping Trelleborg website."""
-    print("\n" + "="*60)
-    print("TESTING DIRECT MANUFACTURER - TRELLEBORG")
-    print("="*60)
-
-    # Try Trelleborg marine fenders page
-    url = "https://www.trelleborg.com/en/marine-and-infrastructure/marine-and-infrastructure/products-and-solutions/marine-fenders"
-
-    print(f"\nURL: {url}")
-
-    output_dir = Path("data/equipment/raw/fenders")
-
-    scraper = FenderScraper(
-        base_url=url,
-        output_dir=output_dir
-    )
-
-    print("\nAttempting to scrape Trelleborg...")
-
-    # Try custom URL scraping
-    df = scraper.scrape(custom_url=url, use_selenium=False)
-
-    if df is not None and not df.empty:
-        print(f"\n✓ Successfully scraped {len(df)} rows")
-        print(f"  Columns: {list(df.columns)[:10]}")
-
-        # Save
-        output_file = output_dir / "trelleborg_test.csv"
-        df.to_csv(output_file, index=False)
-        print(f"\n✓ Saved to {output_file}")
-
-    else:
-        print("\n✗ No data scraped - may need Selenium or different URL")
-
-    scraper.close()
+def test_marine_fenders_intl_reads_the_page_table(scraper, monkeypatch):
+    monkeypatch.setattr(scraper, "fetch_page",
+                        lambda url, **kw: SimpleNamespace(text=SYNTHETIC_HOME))
+    df = scraper.scrape_marine_fenders_intl("https://example.invalid/")
+    assert list(df["product_name"]) == ["SYN-A", "SYN-B"]
+    assert list(df["material"]) == ["Rubber", "Foam"]
+    assert set(df["source_url"]) == {"https://example.invalid/"}
 
 
-if __name__ == "__main__":
-    try:
-        # Test Pacific Marine (most likely to work)
-        test_pacific_marine()
+def test_page_without_table_gives_empty_frame(scraper, monkeypatch):
+    monkeypatch.setattr(scraper, "fetch_page",
+                        lambda url, **kw: SimpleNamespace(text="<html><p>none</p></html>"))
+    assert scraper.scrape_marine_fenders_intl("https://example.invalid/").empty
+    assert scraper.scrape_pacific_marine("https://example.invalid/").empty
 
-        # Test Marine Fenders International
-        test_marine_fenders_intl()
 
-        # Test Trelleborg
-        test_trelleborg()
+def test_relative_links_are_made_absolute(scraper):
+    assert scraper._make_absolute_url("/products/cone") == "https://example.invalid/products/cone"
+    assert scraper._make_absolute_url("https://other.invalid/x") == "https://other.invalid/x"
 
-        print("\n" + "="*60)
-        print("DIRECT MANUFACTURER TESTS COMPLETE")
-        print("="*60)
 
-    except KeyboardInterrupt:
-        print("\n\nTest interrupted by user")
-    except Exception as e:
-        print(f"\n✗ Test failed with error: {e}")
-        import traceback
-        traceback.print_exc()
+def test_combined_scrape_skips_unknown_source_and_writes_csv(scraper, monkeypatch, tmp_path):
+    monkeypatch.setattr(scraper, "fetch_page",
+                        lambda url, **kw: SimpleNamespace(text=SYNTHETIC_HOME))
+    df = scraper.scrape(sources=["marine_fenders_intl", "no_such_source"])
+    assert len(df) == 2
+    assert len(list(tmp_path.glob("fenders_*.csv"))) == 1
+
+
+@pytest.mark.network
+@pytest.mark.parametrize("method", ["scrape_marine_fenders_intl", "scrape_pacific_marine"])
+def test_live_manufacturer_pages(tmp_path, method):
+    scraper = FenderScraper(base_url="https://example.invalid/", output_dir=tmp_path)
+    df = getattr(scraper, method)()
+    assert not df.empty, f"{method}: no table on the live page; the site may have changed"

@@ -9,6 +9,7 @@ from functools import lru_cache
 import json
 from pathlib import Path, PurePosixPath
 import re
+import subprocess
 
 import pytest
 
@@ -18,11 +19,28 @@ ROOT = Path(__file__).resolve().parents[2]
 REVIEW = ROOT / "docs/domains/cathodic_protection/reviews/edition-paths-review.json"
 
 
+def head_bytes(path: str) -> bytes:
+    """HEAD bytes of ``path``, also in the blob-less CI clone (#5786 r4).
+
+    The PR test image fetches trees but not unchanged blobs, and lazy fetching
+    is off, so ``git show HEAD:path`` fails there. The working-tree file is
+    used only when its blob id equals the id HEAD's tree records for it.
+    """
+    repo = ["-C", str(ROOT)]
+    try:
+        return git_output(repo, "show", f"HEAD:{path}")
+    except subprocess.CalledProcessError:
+        head_oid = git_output(repo, "rev-parse", f"HEAD:{path}").strip()
+        if git_output(repo, "hash-object", "--", path).strip() != head_oid:
+            raise
+        return (ROOT / path).read_bytes()
+
+
 @lru_cache
 def git_text(revision: str, path: str) -> str:
     """Read repository bytes without inherited repository bindings."""
     if revision == "HEAD":
-        return git_output(["-C", str(ROOT)], "show", f"HEAD:{path}").decode("utf-8")
+        return head_bytes(path).decode("utf-8")
     return read_evidence(ROOT, revision, path).decode("utf-8")
 
 

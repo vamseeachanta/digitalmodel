@@ -1,0 +1,1 @@
+- Added an OpenFAST subprocess runner and text `.out` reader in `floating_wind.openfast_runner`; OpenFAST stays an optional external program (#5780).

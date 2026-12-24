@@ -17,20 +17,20 @@ def _check(**limits):
     return SimpleCatenaryAnalyzer().check_design_limits(RESULT, **limits)
 
 
+def test_no_limit_is_not_a_pass():
+    """Issue 2756, limit handling: an empty set of checks must fail loudly."""
+    with pytest.raises(ValueError, match="no design limit supplied"):
+        _check()
+    with pytest.raises(ValueError, match="nothing was checked"):
+        _check(max_top_tension=None, min_touchdown_angle=None, max_curvature=None)
+
+
 def test_each_limit_is_checked_and_a_value_at_the_limit_passes():
     assert _check(max_top_tension=1000.0, min_touchdown_angle=5.0, max_curvature=0.002) == {
         "top_tension_ok": True, "touchdown_angle_ok": True, "curvature_ok": True, "all_pass": True}
     assert _check(max_top_tension=999.0, max_curvature=0.002) == {
         "top_tension_ok": False, "curvature_ok": True, "all_pass": False}
     assert _check(min_touchdown_angle=5.1)["all_pass"] is False
-
-
-def test_no_limit_is_not_a_pass():
-    """#2756: all([]) is True, so an empty limit set used to report all_pass for an unchecked riser."""
-    with pytest.raises(ValueError, match="at least one limit"):
-        _check()
-    with pytest.raises(ValueError, match="at least one limit"):
-        _check(max_top_tension=None, min_touchdown_angle=None, max_curvature=None)
 
 
 def test_a_limit_of_zero_is_a_limit():

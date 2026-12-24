@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pipelay stress and integrity module analysis</title><style>
+
+:root{
+
+  --ground:#eef3fa; --panel:#ffffff; --panel-2:#f3f6fc; --edge:#dbe4f0;
+
+  --ink:#13233f; --muted:#5b6b86; --faint:#8593ab; --grid:rgba(19,35,63,.09);
+
+  --brand:#0b3d91; --accent:#0f8a7e;
+
+  --go:#12905a; --caution:#c07d12; --nogo:#d8443f;
+
+  --shadow:0 1px 2px rgba(19,35,63,.06), 0 10px 26px rgba(19,35,63,.09);
+  --r:12px; --wrap:1240px;
+}
+
+@media (prefers-color-scheme: dark){
+  :root{
+    --ground:#0b1826; --panel:#10222f; --panel-2:#16293733; --edge:rgba(120,160,190,.17);
+    --ink:#e6eef6; --muted:#93a8bd; --faint:#66809a; --grid:rgba(140,170,200,.12);
+    --brand:#84a9e8; --accent:#3fb6c9;
+    --go:#2fce8f; --caution:#f4b93a; --nogo:#ff6b6b;
+    --shadow:0 1px 0 rgba(255,255,255,.03), 0 12px 30px rgba(0,0,0,.4);
+  }
+}
+
+
+:root[data-theme="light"]{
+  --ground:#eef3fa; --panel:#ffffff; --panel-2:#f3f6fc; --edge:#dbe4f0;
+  --ink:#13233f; --muted:#5b6b86; --faint:#8593ab; --grid:rgba(19,35,63,.09);
+  --brand:#0b3d91; --accent:#0f8a7e;
+  --go:#12905a; --caution:#c07d12; --nogo:#d8443f;
+  --shadow:0 1px 2px rgba(19,35,63,.06), 0 10px 26px rgba(19,35,63,.09);
+}
+:root[data-theme="dark"]{
+  --ground:#0b1826; --panel:#10222f; --panel-2:#16293733; --edge:rgba(120,160,190,.17);
+  --ink:#e6eef6; --muted:#93a8bd; --faint:#66809a; --grid:rgba(140,170,200,.12);
+  --brand:#84a9e8; --accent:#3fb6c9;
+  --go:#2fce8f; --caution:#f4b93a; --nogo:#ff6b6b;
+  --shadow:0 1px 0 rgba(255,255,255,.03), 0 12px 30px rgba(0,0,0,.4);
+}
+
+
+:root{
+  --navy:var(--brand);  --teal:var(--accent);
+  --line:var(--edge);   --soft:var(--panel-2);  --bg:var(--ground);
+  --mut:var(--muted);   --good:var(--go);  --warn:var(--caution);  --red:var(--nogo);
+}
+
+
+*{box-sizing:border-box}
+body{
+  margin:0; background:var(--ground); color:var(--ink);
+  font-family:-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+  line-height:1.55; -webkit-font-smoothing:antialiased;
+}
+.mono{font-family:ui-monospace,"SF Mono","Cascadia Code",Menlo,Consolas,monospace; font-variant-numeric:tabular-nums}
+.lbl{font-size:10.5px; letter-spacing:.14em; text-transform:uppercase; color:var(--muted); font-weight:600}
+
+
+a.brandmark{text-decoration:none; color:inherit; display:inline-flex; align-items:center; border-radius:6px}
+a.brandmark:hover .lbl{color:var(--ink)}
+a.brandmark:focus-visible{outline:2px solid var(--accent); outline-offset:3px}
+
+
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible{
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+.sr-only{
+  position:absolute !important; width:1px; height:1px; padding:0; margin:-1px;
+  overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; border:0;
+}
+
+
+*{box-sizing:border-box} body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:var(--ink);line-height:1.6;margin:0;background:var(--bg);}
+.wrap{max-width:920px;margin:0 auto;padding:0 24px 80px;background:#fff;box-shadow:0 0 40px rgba(0,0,0,.04);}
+header{border-bottom:3px solid var(--accent);padding:38px 0 22px;margin-bottom:8px}
+.kicker{text-transform:uppercase;letter-spacing:.12em;font-size:.72rem;color:var(--accent);font-weight:700}
+h1{font-size:1.8rem;line-height:1.2;margin:.3em 0 .15em} h2{font-size:1.25rem;margin:2.2em 0 .6em;padding-bottom:.3em;border-bottom:1px solid var(--line)}
+h3{font-size:1.02rem;margin:1.4em 0 .4em;color:var(--accent)} .sub{color:var(--mut);font-size:.95rem}
+.badge{display:inline-block;background:var(--good);color:#fff;font-weight:700;font-size:.8rem;padding:5px 12px;border-radius:4px}
+.meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:20px 0}
+.meta div{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:10px 12px}
+.meta b{display:block;font-size:.68rem;text-transform:uppercase;letter-spacing:.06em;color:var(--mut)} .meta span{font-size:.95rem;font-weight:600}
+table{width:100%;border-collapse:collapse;margin:14px 0;font-size:.9rem} th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line)}
+th{background:var(--bg);font-size:.74rem;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)} td.good{color:var(--good);font-weight:700} td.warn{color:var(--warn);font-weight:700}
+figure{margin:18px 0;text-align:center} figure img{max-width:100%;border:1px solid var(--line);border-radius:6px} figcaption{font-size:.84rem;color:var(--mut);margin-top:8px}
+.eq{background:var(--bg);border-left:3px solid var(--accent);padding:10px 16px;margin:12px 0;font-family:'Cambria Math',Georgia,serif;font-size:1.05rem;overflow-x:auto}
+.callout{background:#eef6fb;border:1px solid #cce3f0;border-radius:8px;padding:14px 18px;margin:16px 0} .callout.key{background:#eefaf2;border-color:#bfe6cd}
+code{background:var(--bg);padding:1px 6px;border-radius:4px;font-size:.88em} footer{margin-top:40px;padding-top:18px;border-top:1px solid var(--line);font-size:.82rem;color:var(--mut)}
+.refs li{font-size:.86rem;margin:.35em 0}</style></head>
+<body class="hs-doc"><main class="wrap">
+<header><h1>Pipelay stress and integrity module analysis</h1><p>S-lay overbend and sagbend %SMYS, concrete crushing, lay tension, route radius and weld repair</p></header>
+<nav aria-label="Evidence"><a href="results.json">Canonical results</a> · <a href="manifest.json">Byte manifest</a> · <a href="README.md">Rebuild instructions</a> · <a href="#changes-panel">Change history</a></nav>
+<h2 id="s1">1. Summary</h2>
+<p>The public stress and integrity functions of <code>installation/pipelay</code> reproduce independent hand values for every number in this report [H1 to H6]. In the synthetic S-lay case the overbend governing stress is 249.490 MPa against the 0.85 SMYS screening allowable of 382.500 MPa (PASS, utilisation 0.652); the sagbend, under a compressive wall force, gives 81.872 MPa against 324.000 MPa (PASS, utilisation 0.253). The code review corrected one defect, F1: <code>smys_stress_check</code> subtracted a compressive wall force from the bending stress, which under-reported the compression fibre and could pass a failing section (section 8). The 0.85 and 0.72 SMYS fractions are screening inputs, not a cited clause; DNV-ST-F101 installation criteria are NOT_EVALUATED.</p>
+<h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody><tr><td>A</td><td>2026-12-22</td><td>Initial module report for #3312: public stress and integrity API inventory, hand-checked synthetic S-lay values, and review finding F1 (compressive wall force subtracted from the bending stress) corrected.</td></tr></tbody></table>
+<h2 id="s2">2. Context and scope</h2>
+<p>Reviewed source revision: <code>9a5884c4697f7dbf6a6c4bada23fc23e76f14670</code> with the correction of this report. The manifest binds the exact source bytes. Scope is the closed-form stress check [S] and the integrity screening functions [I] exported by <code>digitalmodel.installation.pipelay</code>. The lay report, lay table, as-laid, screening and ILS sub-modules are outside this report; they carry their own tests and documentation. No OrcaFlex or other licensed solver is run.</p>
+<table><thead><tr><th>Source</th><th>Public functions and classes (parameter names)</th><th>Input → output and units</th></tr></thead><tbody><tr><td><a href="../../../../src/digitalmodel/installation/pipelay/stress.py">stress</a></td><td><code>bending_stress_from_radius(outer_diameter, bend_radius, youngs_modulus) [line 69]<br>axial_stress(axial_force, steel_area) [line 106]<br>SmysCheck [line 131]<br>smys_stress_check(outer_diameter, bend_radius, youngs_modulus, smys, allowable_fraction, axial_force, steel_area) [line 141]<br>allowable_bend_radius(outer_diameter, youngs_modulus, smys, allowable_fraction) [line 229]</code></td><td>diameter and radius m (or any length), E and SMYS in one stress unit, force over area in that stress unit → stress, utilisation, %SMYS, radius</td></tr><tr><td><a href="../../../../src/digitalmodel/installation/pipelay/integrity.py">integrity</a></td><td><code>bending_strain_from_radius(outer_diameter, bend_radius) [line 76]<br>concrete_crushing_strain(bending_strain, strain_concentration_factor) [line 98]<br>CrushingCheck [line 111]<br>concrete_crushing_check(outer_diameter, bend_radius, crushing_strain_limit, strain_concentration_factor, factor_of_safety) [line 121]<br>minimum_route_radius(bottom_tension, lateral_friction, submerged_weight_per_length) [line 182]<br>route_radius_factor_of_safety(planned_radius, minimum_radius) [line 207]<br>weld_repair_allowable_length(total_weld_length, allowable_fraction, minimum_repair_length) [line 239]<br>is_weld_repair_acceptable(repair_length, total_weld_length, allowable_fraction, minimum_repair_length) [line 269]<br>displaced_weight_per_length(outer_diameter, water_density, gravity) [line 303]<br>submerged_weight_per_length(dry_weight_per_length, outer_diameter, water_density, gravity) [line 323]<br>horizontal_lay_tension(submerged_weight_per_length, sagbend_radius) [line 353]<br>top_lay_tension(submerged_weight_per_length, water_depth, sagbend_radius) [line 368]</code></td><td>diameter, radius, depth, lengths m; weights N/m; tensions N; density kg/m³; g m/s² → strains, utilisations, radii, tensions, verdicts</td></tr></tbody></table>
+<h2 id="s3">3. Input basis</h2>
+<p>All inputs are synthetic and in SI units: a 323.9 mm × 15.9 mm steel line pipe with 50 mm of concrete coating, laid in 50 m of sea water. Wall forces are passed in MN with the area in m² so that stresses are in MPa, consistent with E and SMYS. The 0.85 and 0.72 SMYS fractions are the package defaults, described in [S] as typical values; the crushing strain, strain concentration factor, friction coefficient and weld fraction are screening inputs, not measured or cited values.</p>
+<table><thead><tr><th>Input</th><th>Value</th></tr></thead><tbody><tr><td><code>outer_diameter_m</code></td><td>0.3239</td></tr><tr><td><code>wall_thickness_m</code></td><td>0.0159</td></tr><tr><td><code>youngs_modulus_MPa</code></td><td>207000.0</td></tr><tr><td><code>smys_MPa</code></td><td>450.0</td></tr><tr><td><code>overbend_radius_m</code></td><td>150.0</td></tr><tr><td><code>overbend_fraction</code></td><td>0.85</td></tr><tr><td><code>overbend_wall_force_N</code></td><td>400000.0</td></tr><tr><td><code>sagbend_radius_m</code></td><td>600.0</td></tr><tr><td><code>sagbend_fraction</code></td><td>0.72</td></tr><tr><td><code>sagbend_wall_force_N</code></td><td>-400000.0</td></tr><tr><td><code>coated_diameter_m</code></td><td>0.4239</td></tr><tr><td><code>dry_weight_N_per_m</code></td><td>2600.0</td></tr><tr><td><code>water_density_kg_m3</code></td><td>1025.0</td></tr><tr><td><code>gravity_m_s2</code></td><td>9.80665</td></tr><tr><td><code>water_depth_m</code></td><td>50.0</td></tr><tr><td><code>concrete_crushing_strain</code></td><td>0.002</td></tr><tr><td><code>strain_concentration_factor</code></td><td>1.2</td></tr><tr><td><code>crushing_factor_of_safety</code></td><td>1.0</td></tr><tr><td><code>bottom_tension_N</code></td><td>200000.0</td></tr><tr><td><code>lateral_friction</code></td><td>0.5</td></tr><tr><td><code>planned_route_radius_m</code></td><td>1000.0</td></tr><tr><td><code>weld_repair_fraction</code></td><td>0.3</td></tr><tr><td><code>weld_repair_length_m</code></td><td>0.25</td></tr></tbody></table>
+<h2 id="s4">4. Method</h2>
+<p>[S] Bending stress E (OD/2)/R; axial stress N/A; governing outer-fibre stress |N/A| + E (OD/2)/R, compared with f × SMYS; minimum pure-bending radius E (OD/2)/(f SMYS). [I] Steel bending strain (OD/2)/R amplified by the strain concentration factor and compared with crushing strain / FoS (Verley and Ness limiting-strain form, strict inequality); displaced weight ρ g π/4 D²; submerged weight w_dry − displaced; catenary horizontal tension H = w R and top tension w (R + d); minimum stable route radius F/(S w); weld-repair length max(f π OD, 50 mm) and acceptance between the minimum and the fractional limit.</p>
+<h2 id="s5">5. Worked calculation</h2>
+<p>[H1] ID = 0.3239 − 2 × 0.0159 = 0.2921 m; A = π/4 (0.3239² − 0.2921²) m². Overbend: N/A = 0.4/A MPa; E (OD/2)/R = 207000 × 0.16195/150 MPa; governing stress is their sum; allowable 0.85 × 450 = 382.5 MPa; R_min = 207000 × 0.16195/382.5 m.</p>
+<p>[H2] Sagbend: N/A = −0.4/A MPa; E (OD/2)/R = 207000 × 0.16195/600 MPa; governing stress 0.4/A + 207000 × 0.16195/600 MPa at the compression fibre (F1); allowable 0.72 × 450 = 324 MPa; R_min = 207000 × 0.16195/324 m.</p>
+<p>[H3] Steel strain 0.16195/150; concrete strain 1.2 × 0.16195/150; allowable 0.002/1.0; utilisation 1.2 × 0.16195/(150 × 0.002).</p>
+<p>[H4] Displaced weight 1025 × 9.80665 × π/4 × 0.4239² N/m; submerged weight 2600 minus that; H = w × 600 N; top tension w × 650 N.</p>
+<p>[H5] R_min = 200000/(0.5 w) m; factor of safety 1000/R_min.</p>
+<p>[H6] Weld length π × 0.3239 m; allowable max(0.30 × π × 0.3239, 0.05) m; a 0.25 m repair lies between 0.05 m and the fractional limit, so it is accepted.</p>
+<h2 id="s6">6. Checks</h2>
+<p>The report tests [Q] compare the canonical results and a fresh run of the public functions with H1 to H6 at relative tolerance 1e-12, which covers floating-point and 13-digit serialization roundoff; absolute tolerance is zero. A negative control changes a delivered value, regenerates an internally consistent report and manifest, and requires the hand checks to fail. Two clean builds must give identical bytes, and every manifest digest is read back. Finding F1 has its own tests [F], which fail on the reviewed revision.</p>
+<h2 id="s7">7. Results</h2>
+<p>Every cell is formatted from the canonical results; values carry 13 significant digits in <a href="results.json">results.json</a> and are shown here to three decimals.</p>
+<table><thead><tr><th>Stress quantity</th><th>Value</th><th>Unit</th><th>Basis</th></tr></thead><tbody><tr><td>Steel area π/4 (OD² − ID²)</td><td>153.850</td><td>cm²</td><td>[S, H1]</td></tr><tr><td>Overbend axial stress N/A</td><td>25.999</td><td>MPa</td><td>[S, H1]</td></tr><tr><td>Overbend bending stress E (OD/2)/R</td><td>223.491</td><td>MPa</td><td>[S, H1]</td></tr><tr><td>Overbend governing stress |N/A| + E (OD/2)/R</td><td>249.490</td><td>MPa</td><td>[S, H1]</td></tr><tr><td>Overbend allowable 0.85 SMYS</td><td>382.500</td><td>MPa</td><td>[S, H1]</td></tr><tr><td>Overbend utilisation</td><td>0.652</td><td>dimensionless</td><td>[S, H1]</td></tr><tr><td>Overbend minimum radius, pure bending</td><td>87.644</td><td>m</td><td>[S, H1]</td></tr><tr><td>Sagbend axial stress N/A (compressive)</td><td>-25.999</td><td>MPa</td><td>[S, H2]</td></tr><tr><td>Sagbend bending stress</td><td>55.873</td><td>MPa</td><td>[S, H2]</td></tr><tr><td>Sagbend governing stress</td><td>81.872</td><td>MPa</td><td>[S, H2]</td></tr><tr><td>Sagbend allowable 0.72 SMYS</td><td>324.000</td><td>MPa</td><td>[S, H2]</td></tr><tr><td>Sagbend utilisation</td><td>0.253</td><td>dimensionless</td><td>[S, H2]</td></tr><tr><td>Sagbend minimum radius, pure bending</td><td>103.468</td><td>m</td><td>[S, H2]</td></tr></tbody></table>
+<table><thead><tr><th>Integrity quantity</th><th>Value</th><th>Unit</th><th>Basis</th></tr></thead><tbody><tr><td>Overbend steel bending strain</td><td>0.108</td><td>%</td><td>[I, H3]</td></tr><tr><td>Concrete strain SCF × strain</td><td>0.130</td><td>%</td><td>[I, H3]</td></tr><tr><td>Crushing utilisation</td><td>0.648</td><td>dimensionless</td><td>[I, H3]</td></tr><tr><td>Displaced weight of the coated pipe</td><td>1418.604</td><td>N/m</td><td>[I, H4]</td></tr><tr><td>Submerged weight</td><td>1181.396</td><td>N/m</td><td>[I, H4]</td></tr><tr><td>Horizontal lay tension w R</td><td>708.837</td><td>kN</td><td>[I, H4]</td></tr><tr><td>Top lay tension w (R + d)</td><td>767.907</td><td>kN</td><td>[I, H4]</td></tr><tr><td>Minimum stable route radius F/(S w)</td><td>338.583</td><td>m</td><td>[I, H5]</td></tr><tr><td>Planned route radius factor of safety</td><td>2.953</td><td>dimensionless</td><td>[I, H5]</td></tr><tr><td>Girth-weld length π OD</td><td>1.018</td><td>m</td><td>[I, H6]</td></tr><tr><td>Allowable weld-repair length</td><td>0.305</td><td>m</td><td>[I, H6]</td></tr></tbody></table>
+<p>Verdicts against the screening criteria of [S] and [I]: overbend PASS, sagbend PASS, concrete crushing PASS, weld repair of 0.25 m accepted.</p>
+<details><summary>Canonical calculation data</summary><pre>{
+  &quot;crushing&quot;: {
+    &quot;allowable_strain&quot;: 0.002,
+    &quot;bending_strain&quot;: 0.001079666666667,
+    &quot;concrete_strain&quot;: 0.0012956,
+    &quot;passes&quot;: true,
+    &quot;utilisation&quot;: 0.6478
+  },
+  &quot;inputs&quot;: {
+    &quot;bottom_tension_N&quot;: 200000.0,
+    &quot;coated_diameter_m&quot;: 0.4239,
+    &quot;concrete_crushing_strain&quot;: 0.002,
+    &quot;crushing_factor_of_safety&quot;: 1.0,
+    &quot;dry_weight_N_per_m&quot;: 2600.0,
+    &quot;gravity_m_s2&quot;: 9.80665,
+    &quot;lateral_friction&quot;: 0.5,
+    &quot;outer_diameter_m&quot;: 0.3239,
+    &quot;overbend_fraction&quot;: 0.85,
+    &quot;overbend_radius_m&quot;: 150.0,
+    &quot;overbend_wall_force_N&quot;: 400000.0,
+    &quot;planned_route_radius_m&quot;: 1000.0,
+    &quot;sagbend_fraction&quot;: 0.72,
+    &quot;sagbend_radius_m&quot;: 600.0,
+    &quot;sagbend_wall_force_N&quot;: -400000.0,
+    &quot;smys_MPa&quot;: 450.0,
+    &quot;strain_concentration_factor&quot;: 1.2,
+    &quot;wall_thickness_m&quot;: 0.0159,
+    &quot;water_density_kg_m3&quot;: 1025.0,
+    &quot;water_depth_m&quot;: 50.0,
+    &quot;weld_repair_fraction&quot;: 0.3,
+    &quot;weld_repair_length_m&quot;: 0.25,
+    &quot;youngs_modulus_MPa&quot;: 207000.0
+  },
+  &quot;overbend&quot;: {
+    &quot;allowable_stress_MPa&quot;: 382.5,
+    &quot;axial_stress_MPa&quot;: 25.99933726895,
+    &quot;bending_stress_MPa&quot;: 223.491,
+    &quot;longitudinal_stress_MPa&quot;: 249.490337269,
+    &quot;passes&quot;: true,
+    &quot;percent_smys&quot;: 55.44229717088,
+    &quot;utilisation&quot;: 0.6522623196574
+  },
+  &quot;overbend_minimum_radius_m&quot;: 87.64352941176,
+  &quot;route&quot;: {
+    &quot;factor_of_safety&quot;: 2.953489384364,
+    &quot;minimum_radius_m&quot;: 338.5825611204
+  },
+  &quot;sagbend&quot;: {
+    &quot;allowable_stress_MPa&quot;: 324.0,
+    &quot;axial_stress_MPa&quot;: -25.99933726895,
+    &quot;bending_stress_MPa&quot;: 55.87275,
+    &quot;longitudinal_stress_MPa&quot;: 81.87208726895,
+    &quot;passes&quot;: true,
+    &quot;percent_smys&quot;: 18.19379717088,
+    &quot;utilisation&quot;: 0.2526916273733
+  },
+  &quot;sagbend_minimum_radius_m&quot;: 103.4680555556,
+  &quot;steel_area_m2&quot;: 0.01538500754316,
+  &quot;tension&quot;: {
+    &quot;horizontal_N&quot;: 708837.4522474,
+    &quot;top_N&quot;: 767907.2399347
+  },
+  &quot;weight&quot;: {
+    &quot;displaced_N_per_m&quot;: 1418.604246254,
+    &quot;submerged_N_per_m&quot;: 1181.395753746
+  },
+  &quot;weld&quot;: {
+    &quot;allowable_length_m&quot;: 0.3052685581493,
+    &quot;repair_accepted&quot;: true,
+    &quot;total_length_m&quot;: 1.017561860498
+  }
+}
+</pre></details>
+<h2 id="s8">8. Limits / NOT_EVALUATED and review findings</h2>
+<p>Corrected in this revision, with a test that fails on the reviewed revision [F]:</p>
+<ul><li>F1. <code>smys_stress_check</code> formed <code>N/A + E (OD/2)/R</code> with the signed wall force. A compressive force therefore reduced the reported stress, although it adds to the bending stress at the compression fibre. With 300 MPa of bending and −200 MPa of axial stress the function reported 100 MPa and a pass against 0.72 × 450 = 324 MPa; the compression fibre carries 500 MPa. The check now uses |N/A| + E (OD/2)/R. The existing test that pinned the signed sum was corrected with it. No other package caller passes a compressive force.</li></ul>
+<p>Open items: the 0.85 and 0.72 SMYS fractions and the 30 % / 20 % / 50 mm weld-repair figures have no verified standard edition and clause in the package, so DNV-ST-F101 compliance is not established. The weld-repair interpretation where the fractional limit falls below the 50 mm minimum is unresolved and recorded as a strict expected failure in [T2]. The crushing check uses the steel outer-fibre strain and an input strain concentration factor; the composite-section derivation of that factor is NOT_EVALUATED. The catenary tension ignores bending stiffness and stinger reaction. Strain-based, displacement-controlled and local-buckling checks are outside these functions (see the screening module).</p>
+<h2 id="s9">9. Way forward</h2>
+<p>A verified edition and clause for the installation %SMYS fractions and the weld-repair limits should be bound to the defaults by a citation sidecar before they carry a compliance verdict. A measured or published Verley and Ness strain concentration factor should replace the input value before the crushing verdict is used for a project.</p>
+<h2 id="s10">10. References and evidence</h2>
+<ul><li>[S] <a href="../../../../src/digitalmodel/installation/pipelay/stress.py">src/digitalmodel/installation/pipelay/stress.py</a>: overbend and sagbend %SMYS check.</li>
+<li>[I] <a href="../../../../src/digitalmodel/installation/pipelay/integrity.py">src/digitalmodel/installation/pipelay/integrity.py</a>: crushing, route radius, weld repair and lay tension.</li>
+<li>[T1] <a href="../../../../tests/installation/test_pipelay_stress_finite_inputs.py">tests/installation/test_pipelay_stress_finite_inputs.py</a>: stress-check hand values, including the corrected signed-force row.</li>
+<li>[T2] <a href="../../../../tests/installation/test_pipelay_integrity.py">tests/installation/test_pipelay_integrity.py</a>: integrity hand values and the unresolved weld-repair interpretation.</li>
+<li>[F] <a href="../../../../tests/installation/test_review_fixes_3312.py">tests/installation/test_review_fixes_3312.py</a>: tests of finding F1.</li>
+<li>[A] <a href="../../../../src/digitalmodel/installation/pipelay/docs/agent-pack.md">src/digitalmodel/installation/pipelay/docs/agent-pack.md</a>: module knowledge pack.</li>
+<li>[Q] <a href="../../../../tests/reporting/test_pipelay_module_report.py">tests/reporting/test_pipelay_module_report.py</a>: hand checks, negative control, links and byte rebuild.</li>
+<li>[H1] to [H6]: hand calculations in section 5.</li></ul>
+<p>Source register bound by the manifest:</p><ul><li><a href="../../../../src/digitalmodel/installation/pipelay/__init__.py">src/digitalmodel/installation/pipelay/__init__.py</a>; SHA-256: <code>384dd90aab9ef6cd8a5d8042fdd35a2487e85e5e36bd65c35e106db3e4c1544c</code></li><li><a href="../../../../src/digitalmodel/installation/pipelay/stress.py">src/digitalmodel/installation/pipelay/stress.py</a>; SHA-256: <code>99f2d3aa931f4bc7072b1d94c4c1cafdbafd494b42c89dd4204cc29dc3c7901b</code></li><li><a href="../../../../src/digitalmodel/installation/pipelay/integrity.py">src/digitalmodel/installation/pipelay/integrity.py</a>; SHA-256: <code>a03e32a13f27bcc50653c8bd002774904ed51b07389ff466b25cc6fe73958006</code></li><li><a href="../../../../src/digitalmodel/common/limits.py">src/digitalmodel/common/limits.py</a>; SHA-256: <code>e61d965cbea44f59bdce03642d483a9eba70af51c011ef8f0f90e80272f310db</code></li><li><a href="../../../../src/digitalmodel/installation/pipelay/docs/agent-pack.md">src/digitalmodel/installation/pipelay/docs/agent-pack.md</a>; SHA-256: <code>509331895ee61ca66274a6f4a4e125f86951adf0cb0e4463b0f20a24b7046e28</code></li><li><a href="../../../../tests/installation/test_pipelay_stress_finite_inputs.py">tests/installation/test_pipelay_stress_finite_inputs.py</a>; SHA-256: <code>38ee476fb8f69432fec6dccd594e28b4bc4099ca820c0d9cf9b8f10ca7fd5466</code></li><li><a href="../../../../tests/installation/test_pipelay_integrity.py">tests/installation/test_pipelay_integrity.py</a>; SHA-256: <code>072c1ffe1d99afc3ad49ff59f2011bf1ff7f6f8b3f499d748cd986a06cac1564</code></li><li><a href="../../../../tests/installation/test_review_fixes_3312.py">tests/installation/test_review_fixes_3312.py</a>; SHA-256: <code>e5c3307daff93f6785e81c35d24bf2335bc48933da557833fe39da4eb6e837ba</code></li><li><a href="../../../../tests/reporting/test_pipelay_module_report.py">tests/reporting/test_pipelay_module_report.py</a>; SHA-256: <code>93fab84c208408634b03f12ef322ca389fa670019f641f5ae1b7778f3ffebf27</code></li><li><a href="../../../../docs/api/_assets/brand.css">docs/api/_assets/brand.css</a>; SHA-256: <code>a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a</code></li><li><a href="../../../../docs/api/cfd/turbulent-flat-plate-verification.html">docs/api/cfd/turbulent-flat-plate-verification.html</a>; SHA-256: <code>bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25</code></li></ul>
+<details id="changes-panel"><summary>Change history</summary><pre>[
+  {
+    &quot;change&quot;: &quot;Initial module report for #3312: public stress and integrity API inventory, hand-checked synthetic S-lay values, and review finding F1 (compressive wall force subtracted from the bending stress) corrected.&quot;,
+    &quot;date&quot;: &quot;2026-12-22&quot;,
+    &quot;revision&quot;: &quot;A&quot;
+  }
+]
+</pre><a href="changes.json">Machine-readable change history</a></details>
+<script id="calculation" type="application/json">{
+  "crushing": {
+    "allowable_strain": 0.002,
+    "bending_strain": 0.001079666666667,
+    "concrete_strain": 0.0012956,
+    "passes": true,
+    "utilisation": 0.6478
+  },
+  "inputs": {
+    "bottom_tension_N": 200000.0,
+    "coated_diameter_m": 0.4239,
+    "concrete_crushing_strain": 0.002,
+    "crushing_factor_of_safety": 1.0,
+    "dry_weight_N_per_m": 2600.0,
+    "gravity_m_s2": 9.80665,
+    "lateral_friction": 0.5,
+    "outer_diameter_m": 0.3239,
+    "overbend_fraction": 0.85,
+    "overbend_radius_m": 150.0,
+    "overbend_wall_force_N": 400000.0,
+    "planned_route_radius_m": 1000.0,
+    "sagbend_fraction": 0.72,
+    "sagbend_radius_m": 600.0,
+    "sagbend_wall_force_N": -400000.0,
+    "smys_MPa": 450.0,
+    "strain_concentration_factor": 1.2,
+    "wall_thickness_m": 0.0159,
+    "water_density_kg_m3": 1025.0,
+    "water_depth_m": 50.0,
+    "weld_repair_fraction": 0.3,
+    "weld_repair_length_m": 0.25,
+    "youngs_modulus_MPa": 207000.0
+  },
+  "overbend": {
+    "allowable_stress_MPa": 382.5,
+    "axial_stress_MPa": 25.99933726895,
+    "bending_stress_MPa": 223.491,
+    "longitudinal_stress_MPa": 249.490337269,
+    "passes": true,
+    "percent_smys": 55.44229717088,
+    "utilisation": 0.6522623196574
+  },
+  "overbend_minimum_radius_m": 87.64352941176,
+  "route": {
+    "factor_of_safety": 2.953489384364,
+    "minimum_radius_m": 338.5825611204
+  },
+  "sagbend": {
+    "allowable_stress_MPa": 324.0,
+    "axial_stress_MPa": -25.99933726895,
+    "bending_stress_MPa": 55.87275,
+    "longitudinal_stress_MPa": 81.87208726895,
+    "passes": true,
+    "percent_smys": 18.19379717088,
+    "utilisation": 0.2526916273733
+  },
+  "sagbend_minimum_radius_m": 103.4680555556,
+  "steel_area_m2": 0.01538500754316,
+  "tension": {
+    "horizontal_N": 708837.4522474,
+    "top_N": 767907.2399347
+  },
+  "weight": {
+    "displaced_N_per_m": 1418.604246254,
+    "submerged_N_per_m": 1181.395753746
+  },
+  "weld": {
+    "allowable_length_m": 0.3052685581493,
+    "repair_accepted": true,
+    "total_length_m": 1.017561860498
+  }
+}
+</script>
+</main></body></html>

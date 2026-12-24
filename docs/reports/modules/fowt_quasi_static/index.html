@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FOWT quasi-static module report</title>
+<style>
+:root{color-scheme:light;--ink:#183449;--report-accent:#137e8a;--muted:#516573;--line:#d3dfe4}
+*{box-sizing:border-box}body{margin:0;color:var(--ink);background:#edf2f4;font:16px/1.65 Georgia,serif}
+header{background:var(--ink);color:white;padding:58px max(6vw,24px);border-bottom:8px solid var(--report-accent)}
+h1{max-width:1100px;font:600 clamp(28px,3.5vw,46px)/1.2 Georgia,serif;margin:0}
+.layout{display:grid;grid-template-columns:220px minmax(0,1fr);max-width:1440px;margin:auto;background:white}
+nav{padding:32px 22px;font:14px/1.8 sans-serif;border-right:1px solid var(--line)}
+nav ol{padding-left:18px}nav a{color:var(--ink);text-decoration:none}nav a:hover{text-decoration:underline}
+main{padding:24px 42px 70px;min-width:0}section{padding:20px 0;border-bottom:1px solid var(--line)}
+h2{font:600 27px/1.3 Georgia,serif;margin:12px 0 22px}h3{font:600 20px/1.4 Georgia,serif;margin-top:26px}
+.prose h2{font-size:21px}.prose strong{color:#085965}p{max-width:86ch}
+.table-wrap{overflow-x:auto;margin:24px 0}table{border-collapse:collapse;width:100%;font:13px/1.5 sans-serif}
+th{background:var(--ink);color:white;text-align:left;padding:11px 9px}td{padding:9px;border-bottom:1px solid var(--line);vertical-align:top}
+tbody tr:nth-child(even){background:#f2f7f8}caption{caption-side:bottom;text-align:left;color:var(--muted);padding:9px 0;font-size:13px}
+figure{margin:26px 0}svg,img{display:block;max-width:100%;height:auto}figcaption{color:var(--muted);font:13px/1.6 sans-serif;margin-top:10px}
+.source{font:13px/1.5 sans-serif;color:var(--muted)}
+header .kv{max-width:1100px;margin-top:24px}header .cap{font-weight:bold}
+header .kv tr{background:transparent}header .kv a{color:inherit}
+@media(max-width:900px){.layout{display:block}nav{border-bottom:1px solid var(--line);border-right:0}nav ol{columns:2}main{padding:16px 20px}}
+@media print{body{background:white;font-size:10pt}header{padding:24px;background:white;color:var(--ink)}h1{font-size:25pt}.layout{display:block}nav{display:none}main{padding:0}figure{break-inside:avoid}h2,h3{break-after:avoid}table{font-size:8pt}th,td{padding:5px}thead{display:table-header-group}}
+</style>
+<style>.caption{font-size:.9em;margin:.4em 0 1.2em}.formula{font-family:monospace}</style>
+</head>
+<body class="hs-doc" id="fowt-quasi-static-module-report" data-revision="00">
+<header><h1>Module report: floating wind quasi-static mooring and response
+(<code>marine_ops.fowt_quasi_static</code>)</h1>
+<p>Draft for maintainer review</p><p>Revision 00 · 2026-12-23</p></header>
+<div class="layout"><nav aria-label="Contents"><ol><li><a href="#section-1">Executive Summary</a></li><li><a href="#section-2">Introduction</a></li><li><a href="#section-3">Data Basis</a></li><li><a href="#section-4">Theory and Equations</a></li><li><a href="#section-5">Worked Example</a></li><li><a href="#section-6">Validation Evidence</a></li><li><a href="#section-7">Limits of Use</a></li><li><a href="#section-8">Recommendations</a></li><li><a href="#section-9">References</a></li><li><a href="#section-10">Appendix</a></li></ol></nav><main>
+<section id="section-1"><h2>1. Executive Summary</h2>
+<p>The module reproduces the published static properties of the public VolturnUS-S
+reference platform. The fairlead pretension differs from the published
+<span data-value="published.pretension.value" data-scale="0.001">2437</span> kN by <span data-value="mooring.pretension_difference_percent.0" data-scale="1">−0.025</span> %
+and the displaced volume from the published value by
+<span data-value="hydrostatics.volume_difference_percent" data-scale="1">0.0017</span> % [<a href="#ref-1">1</a>].
+The system mass aggregated from the reference turbine repository components [<a href="#ref-2">2</a>] exceeds the
+published system mass by <span data-value="rigid_body.mass_difference_percent" data-scale="1">0.865</span> %. The published mass
+balances buoyancy less the mooring load within
+<span data-value="hydrostatics.balancing_mass_difference_percent" data-scale="1">−0.0086</span> %, so the excess appears as a downward
+fixed-draft reaction (Table 5). The source of the mass difference is not established; the
+component-by-component comparison with the definition report has not been made.</p>
+<ul>
+<li>Under rated thrust at 0° heading the intact surge offset is <span data-value="mooring.cases.intact.offset_m.0" data-scale="1">23.56</span> m
+and the highest factored utilisation is <span data-value="mooring.cases.intact.lines.0.utilisation" data-scale="1">0.388</span> against the
+utilisation limit of 1.0 set in the case input.</li>
+<li>With line 1 removed the platform moves <span data-value="mooring.cases.line_1_removed.offset_m.0" data-scale="1">808.7</span> m downwind, beyond the
+anchors of the two remaining lines at x = <span data-value="mooring.anchor_x_m.1" data-scale="1">418.8</span> m. The static model
+finds an equilibrium only after the remaining lines reverse direction. The factored
+utilisation is <span data-value="mooring.cases.line_1_removed.lines.0.utilisation" data-scale="1">0.299</span>, so the governing damaged-case
+consequence is the excursion, not line strength.</li>
+<li>The code review found no correctness defect in the public functions; no source change is made.
+Natural periods, RAOs, wave-frequency tensions and any design-code check are NOT_EVALUATED here.</li>
+</ul>
+</section>
+<div id="revision-history"><h3>Revision history</h3><div class="table-wrap"><table><thead><tr><th scope="col">Revision</th><th scope="col">Date</th><th scope="col">What changed and why</th></tr></thead><tbody><tr><td>00</td><td>2026-12-23</td><td>First issue: public-method inventory, code review, worked example on the public VolturnUS-S basis, comparisons with published values and NOT_EVALUATED limits for the panel solution and code checks.</td></tr></tbody></table><p class="caption">Table 1. Revision history.</p></div></div>
+<section id="section-2"><h2>2. Introduction</h2>
+<p>The module computes the static and quasi-static response of a three-column
+semi-submersible floating wind turbine held by three catenary chains. It aggregates the rigid
+body, builds the submerged hull, solves first-order panel hydrodynamics with Capytaine, solves
+mooring equilibrium with MoorPy and combines them into linear response statistics. The
+workflow and the finished case report are in <code>workflow.py</code> and <code>report.py</code>;
+the case report is <code>docs/reports/fowt-volturnus-mooring-analysis.html</code>.</p>
+<p>This report documents the public functions (Table 2), checks the parts that run without the
+panel solver against published values and hand calculations, and states what remains unchecked.</p>
+<div class="table-wrap"><table><thead><tr><th scope="col">Function</th><th scope="col">File</th><th scope="col">Purpose</th><th scope="col">Evidence in this report</th></tr></thead><tbody><tr><td><code>parallel_axis</code>, <code>aggregate</code></td><td>basis.py</td><td>Rigid-body mass, centre of gravity and inertia of platform, tower and RNA</td><td>Table 4</td></tr><tr><td><code>analytical_volume</code></td><td>geometry.py</td><td>Submerged volume of the column and pontoon union by exact chords</td><td>Table 4</td></tr><tr><td><code>hull_mesh</code></td><td>geometry.py</td><td>Panel mesh for the BEM solver</td><td>Not run (Section 7)</td></tr><tr><td><code>solve_hydrodynamics</code>, <code>coefficient_arrays</code></td><td>hydrodynamics.py</td><td>Capytaine radiation and diffraction solution</td><td>Not run (Section 7)</td></tr><tr><td><code>grounded_horizontal_tension</code></td><td>mooring.py</td><td>Inextensible grounded catenary, closed form</td><td>Section 6, hand check</td></tr><tr><td><code>mooring_system</code>, <code>forces</code>, <code>stiffness</code>, <code>equilibrate</code>, <code>line_results</code></td><td>mooring.py</td><td>MoorPy three-chain system, fixed-attitude horizontal equilibrium, line results</td><td>Tables 4 to 7</td></tr><tr><td><code>spectrum</code>, <code>wave_statistics</code></td><td>response.py</td><td>JONSWAP density and narrow-band statistics</td><td>Table 8, Section 6</td></tr><tr><td><code>mass_matrix</code></td><td>response.py</td><td>Six-degree rigid-body mass matrix</td><td>Section 6</td></tr><tr><td><code>natural_periods</code>, <code>response_operators</code></td><td>response.py</td><td>Coupled natural periods and RAOs from BEM coefficients</td><td>Not run (Section 7)</td></tr><tr><td><code>load_basis</code>, <code>summarise</code> and helpers</td><td>workflow.py</td><td>Case input, retained panel provenance and the case report</td><td>Inputs only</td></tr></tbody></table><p class="caption">Table 2. Public functions of <code>marine_ops.fowt_quasi_static</code>.</p></div>
+</section>
+<section id="section-3"><h2>3. Data Basis</h2>
+<p>All inputs come from the attributed public basis. Each value keeps its source and locator in
+the basis file; the sources are the platform definition report [<a href="#ref-1">1</a>], the turbine definition
+report and the reference turbine repository at a pinned commit [<a href="#ref-2">2</a>]. Table 3 lists the inputs
+used here.</p>
+<div class="table-wrap"><table><thead><tr><th scope="col">Quantity</th><th scope="col">Value</th><th scope="col">Unit</th><th scope="col">Source</th></tr></thead><tbody><tr><td>Water depth</td><td><span data-value="inputs.water_depth.value" data-scale="1">200.0</span></td><td>m</td><td>Allen et al. (2020), NREL/TP-5000-76773; Table 1; printed page 3</td></tr><tr><td>Water density</td><td><span data-value="inputs.water_density.value" data-scale="1">1025</span></td><td>kg/m^3</td><td>IEA-15-240-RWT; OpenFAST/IEA-15-240-RWT-UMaineSemi/IEA-15-240-RWT-UMaineSemi.fst; WtrDens; commit e4993d63de10f165389534461dd544006750fe60</td></tr><tr><td>Gravity</td><td><span data-value="inputs.gravity.value" data-scale="1">9.810</span></td><td>m/s^2</td><td>IEA-15-240-RWT; OpenFAST/IEA-15-240-RWT-UMaineSemi/IEA-15-240-RWT-UMaineSemi.fst; Gravity; commit e4993d63de10f165389534461dd544006750fe60</td></tr><tr><td>Draft</td><td><span data-value="inputs.draft.value" data-scale="1">20.00</span></td><td>m</td><td>IEA-15-240-RWT; WT_Ontology/IEA-15-240-RWT_VolturnUS-S.yaml; floating_platform.joints.main_keel.location; commit e4993d63de10f165389534461dd544006750fe60</td></tr><tr><td>Central column diameter</td><td><span data-value="inputs.central_column_diameter.value" data-scale="1">10.00</span></td><td>m</td><td>IEA-15-240-RWT; WT_Ontology/IEA-15-240-RWT_VolturnUS-S.yaml; floating_platform.members.main_column.outer_shape; commit e4993d63de10f165389534461dd544006750fe60</td></tr><tr><td>Outer column diameter</td><td><span data-value="inputs.outer_column_diameter.value" data-scale="1">12.50</span></td><td>m</td><td>IEA-15-240-RWT; WT_Ontology/IEA-15-240-RWT_VolturnUS-S.yaml; floating_platform.members.column1.outer_shape; commit e4993d63de10f165389534461dd544006750fe60</td></tr><tr><td>Outer column radius from centre</td><td><span data-value="inputs.outer_column_radius.value" data-scale="1">51.75</span></td><td>m</td><td>IEA-15-240-RWT; WT_Ontology/IEA-15-240-RWT_VolturnUS-S.yaml; floating_platform.joints.col1_keel.location; commit e4993d63de10f165389534461dd544006750fe60</td></tr><tr><td>Pontoon width</td><td><span data-value="inputs.pontoon_width.value" data-scale="1">12.50</span></td><td>m</td><td>IEA-15-240-RWT; WT_Ontology/IEA-15-240-RWT_VolturnUS-S.yaml; floating_platform.members.Y_pontoon_lower1.outer_shape; commented rectangular side_length_a; commit e4993d63de10f165389534461dd544006750fe60</td></tr><tr><td>Pontoon height</td><td><span data-value="inputs.pontoon_height.value" data-scale="1">7.000</span></td><td>m</td><td>IEA-15-240-RWT; WT_Ontology/IEA-15-240-RWT_VolturnUS-S.yaml; floating_platform.members.Y_pontoon_lower1.outer_shape; commented rectangular side_length_b; commit e4993d63de10f165389534461dd544006750fe60</td></tr><tr><td>Chain mass per length</td><td><span data-value="inputs.line_mass.value" data-scale="1">685.0</span></td><td>kg/m</td><td>Allen et al. (2020), NREL/TP-5000-76773; Table 6; printed page 13</td></tr><tr><td>Chain volume-equivalent diameter</td><td><span data-value="inputs.line_volume_diameter.value" data-scale="1">0.3330</span></td><td>m</td><td>IEA-15-240-RWT; OpenFAST/IEA-15-240-RWT-UMaineSemi/IEA-15-240-RWT-UMaineSemi_MoorDyn.dat; LINE TYPES main Diam; use for buoyancy, not nominal chain size; commit e4993d63de10f165389534461dd544006750fe60</td></tr><tr><td>Chain axial stiffness</td><td><span data-value="inputs.line_axial_stiffness.value" data-scale="1">3,270,000,000</span></td><td>N</td><td>Allen et al. (2020), NREL/TP-5000-76773; Table 6; MN converted to N; printed page 13</td></tr><tr><td>Unstretched line length</td><td><span data-value="inputs.line_length.value" data-scale="1">850.0</span></td><td>m</td><td>Allen et al. (2020), NREL/TP-5000-76773; Table 6; printed page 13</td></tr><tr><td>Minimum breaking load</td><td><span data-value="inputs.minimum_breaking_load.value" data-scale="1">22,286,000</span></td><td>N</td><td>Allen et al. (2020), NREL/TP-5000-76773; Table 6; kN converted to N; printed page 13</td></tr><tr><td>Rated rotor thrust</td><td><span data-value="inputs.rated_rotor_thrust.value" data-scale="1">2,457,230</span></td><td>N</td><td>IEA-15-240-RWT; Documentation/IEA-15-240-RWT_tabular.xlsx; Rotor Performance row30 H30; power C30=15 MW; MN converted to N; commit e4993d63de10f165389534461dd544006750fe60</td></tr><tr><td>Hub height</td><td><span data-value="inputs.hub_height.value" data-scale="1">150.0</span></td><td>m</td><td>IEA-15-240-RWT; Documentation/IEA-15-240-RWT_tabular.xlsx; Overview B13; commit e4993d63de10f165389534461dd544006750fe60</td></tr><tr><td>Screening tension factor</td><td><span data-value="inputs.intact_tension_factor.value" data-scale="1">1.953</span></td><td>dimensionless</td><td>assumed; independent screening criterion: three multiplicative 25% allowances for uncertainty in mean loading, wave excursion and quasi-static line demand; computed as 1.25**3. Equal allowances are assumed for intact and damaged configurations. This criterion does not establish standard compliance.</td></tr></tbody></table><p class="caption">Table 3. Inputs read from <code>docs/domains/orcaflex/wind/fowt-volturnus/basis.yml</code> through <code>examples/workflows/fowt-volturnus-mooring/input.yml</code>. The screening factor is an assumption of the case input, not a code value.</p></div>
+</section>
+<section id="section-4"><h2>4. Theory and Equations</h2>
+<p>The rigid body is aggregated with the parallel-axis identity
+<span class="formula">I_O = I_G + m[(r·r)I − r⊗r]</span>; the tower is integrated piecewise with
+three-point Gauss–Legendre quadrature.</p>
+<p>The submerged volume is the pontoon height times the plan area of the union of the four
+circular columns and three rectangular pontoons, plus the column area over the remaining
+draft. The union area is integrated over x from exact chord lengths.</p>
+<p>The inextensible grounded catenary follows Irvine (1981) [<a href="#ref-3">3</a>]: with catenary parameter
+a = H/w, suspended length <span class="formula">s = √(z² + 2az)</span> and horizontal span of the
+suspended part <span class="formula">x_s = a·acosh(1 + z/a)</span>, the line length L and the
+horizontal anchor distance X satisfy <span class="formula">L − X = s − x_s</span>. The system
+solution uses the elastic catenary with seabed contact of MoorPy 1.3.0 [<a href="#ref-4">4</a>]. Equilibrium is
+solved in surge and sway only, at the published draft and zero heel; the vertical force and
+moments are reported as constraint reactions.</p>
+<p>The JONSWAP density uses peak shape σ = 0.07 below and 0.09 above the peak frequency
+[<a href="#ref-5">5</a>] and is normalised so that its zeroth moment over the full positive frequency axis is
+Hs²/16. The most probable maximum of a narrow-band response is
+<span class="formula">√(2m₀ ln N)</span> with <span class="formula">N = T/(2π√(m₀/m₂))</span> [<a href="#ref-6">6</a>].</p>
+</section>
+<section id="section-5"><h2>5. Worked Example</h2>
+<p>The VolturnUS-S platform with the IEA 15 MW turbine is loaded by the rated rotor thrust of
+<span data-value="inputs.rated_rotor_thrust.value" data-scale="1e-06">2.457</span> MN applied at hub height <span data-value="inputs.hub_height.value" data-scale="1">150.0</span> m,
+at 0° heading (wind and thrust toward +x). Line 1 lies upwind, with its anchor at
+x = <span data-value="mooring.anchor_x_m.0" data-scale="1">−837.6</span> m.</p>
+<div class="table-wrap"><table><thead><tr><th scope="col">Quantity</th><th scope="col">Module</th><th scope="col">Published</th><th scope="col">Difference</th><th scope="col">Published source</th></tr></thead><tbody><tr><td>System mass (kg)</td><td><span data-value="rigid_body.mass_kg" data-scale="1">20,266,900</span></td><td><span data-value="published.system_mass.value" data-scale="1">20,093,000</span></td><td><span data-value="rigid_body.mass_difference_percent" data-scale="1">0.865</span> %</td><td>Allen et al. (2020), NREL/TP-5000-76773; Table 1; metric tonnes converted to kg; printed page 3</td></tr><tr><td>Displaced volume (m³)</td><td><span data-value="hydrostatics.volume_m3" data-scale="1">20,206</span></td><td><span data-value="published.displacement.value" data-scale="1">20,206</span></td><td><span data-value="hydrostatics.volume_difference_percent" data-scale="1">0.0017</span> %</td><td>Allen et al. (2020), NREL/TP-5000-76773; Table 2; printed page 6</td></tr><tr><td>Fairlead pretension, line 1 (N)</td><td><span data-value="mooring.fairlead_pretension_n.0" data-scale="1">2,436,390</span></td><td><span data-value="published.pretension.value" data-scale="1">2,437,000</span></td><td><span data-value="mooring.pretension_difference_percent.0" data-scale="1">−0.025</span> %</td><td>Allen et al. (2020), NREL/TP-5000-76773; Table 6; kN converted to N; printed page 13</td></tr><tr><td>Fairlead pretension, lines 2 and 3 (N)</td><td><span data-value="mooring.fairlead_pretension_n.1" data-scale="1">2,436,410</span></td><td><span data-value="published.pretension.value" data-scale="1">2,437,000</span></td><td><span data-value="mooring.pretension_difference_percent.1" data-scale="1">−0.024</span> %</td><td>Allen et al. (2020), NREL/TP-5000-76773; Table 6; kN converted to N; printed page 13</td></tr></tbody></table><p class="caption">Table 4. Module results against the published reference platform. Mass and volume differences are representation checks; the pretension is an independent published value for the same line definition.</p></div>
+<div class="table-wrap"><table><thead><tr><th scope="col">Term</th><th scope="col">Value (MN)</th><th scope="col">Basis</th></tr></thead><tbody><tr><td>Buoyancy ρgV</td><td><span data-value="hydrostatics.buoyancy_n" data-scale="1e-06">203.18</span></td><td>Table 4 volume, Table 3 ρ and g</td></tr><tr><td>Weight mg</td><td><span data-value="hydrostatics.weight_n" data-scale="1e-06">198.82</span></td><td>Table 4 module mass</td></tr><tr><td>Mooring vertical force at zero offset</td><td><span data-value="hydrostatics.mooring_vertical_n" data-scale="1e-06">−6.085</span></td><td><code>forces</code> at the still-water position</td></tr><tr><td>Net vertical force</td><td><span data-value="hydrostatics.vertical_imbalance_n" data-scale="1e-06">−1.722</span></td><td><span data-value="hydrostatics.vertical_imbalance_percent_of_weight" data-scale="1">−0.866</span> % of weight</td></tr></tbody></table><p class="caption">Table 5. Vertical balance at the fixed published draft. A negative net force is a downward resultant held by the fixed-draft constraint.</p></div>
+<p>The zero-offset restoring stiffness is <span data-value="mooring.zero_offset_stiffness.surge_n_per_m" data-scale="0.001">71.92</span> kN/m
+in surge and <span data-value="mooring.zero_offset_stiffness.sway_n_per_m" data-scale="0.001">71.92</span> kN/m in sway; equal values
+follow from the three-fold symmetry of the line layout.</p>
+<div class="table-wrap"><table><thead><tr><th scope="col">Line</th><th scope="col">Tension (MN)</th><th scope="col">Factored utilisation</th><th scope="col">Grounded length (m)</th><th scope="col">Anchor uplift angle (°)</th></tr></thead><tbody><tr><td>1</td><td><span data-value="mooring.cases.intact.lines.0.tension" data-scale="1e-06">4.424</span></td><td><span data-value="mooring.cases.intact.lines.0.utilisation" data-scale="1">0.388</span></td><td><span data-value="mooring.cases.intact.lines.0.grounded_length" data-scale="1">353.3</span></td><td><span data-value="mooring.cases.intact.lines.0.anchor_angle" data-scale="1">0</span></td></tr><tr><td>2</td><td><span data-value="mooring.cases.intact.lines.1.tension" data-scale="1e-06">2.010</span></td><td><span data-value="mooring.cases.intact.lines.1.utilisation" data-scale="1">0.176</span></td><td><span data-value="mooring.cases.intact.lines.1.grounded_length" data-scale="1">544.5</span></td><td><span data-value="mooring.cases.intact.lines.1.anchor_angle" data-scale="1">0</span></td></tr><tr><td>3</td><td><span data-value="mooring.cases.intact.lines.2.tension" data-scale="1e-06">2.010</span></td><td><span data-value="mooring.cases.intact.lines.2.utilisation" data-scale="1">0.176</span></td><td><span data-value="mooring.cases.intact.lines.2.grounded_length" data-scale="1">544.5</span></td><td><span data-value="mooring.cases.intact.lines.2.anchor_angle" data-scale="1">0</span></td></tr></tbody></table><p class="caption">Table 6. Intact system under rated thrust at 0° heading: surge offset <span data-value="mooring.cases.intact.offset_m.0" data-scale="1">23.56</span> m. Utilisation is tension × <span data-value="inputs.intact_tension_factor.value" data-scale="1">1.953</span> / MBL.</p></div>
+<div class="table-wrap"><table><thead><tr><th scope="col">Line</th><th scope="col">Tension (MN)</th><th scope="col">Factored utilisation</th><th scope="col">Grounded length (m)</th><th scope="col">Anchor uplift angle (°)</th></tr></thead><tbody><tr><td>2</td><td><span data-value="mooring.cases.line_1_removed.lines.0.tension" data-scale="1e-06">3.417</span></td><td><span data-value="mooring.cases.line_1_removed.lines.0.utilisation" data-scale="1">0.299</span></td><td><span data-value="mooring.cases.line_1_removed.lines.0.grounded_length" data-scale="1">422.5</span></td><td><span data-value="mooring.cases.line_1_removed.lines.0.anchor_angle" data-scale="1">0</span></td></tr><tr><td>3</td><td><span data-value="mooring.cases.line_1_removed.lines.1.tension" data-scale="1e-06">3.417</span></td><td><span data-value="mooring.cases.line_1_removed.lines.1.utilisation" data-scale="1">0.299</span></td><td><span data-value="mooring.cases.line_1_removed.lines.1.grounded_length" data-scale="1">422.5</span></td><td><span data-value="mooring.cases.line_1_removed.lines.1.anchor_angle" data-scale="1">0</span></td></tr></tbody></table><p class="caption">Table 7. Line 1 removed, rated thrust at 0° heading: surge offset <span data-value="mooring.cases.line_1_removed.offset_m.0" data-scale="1">808.7</span> m.</p></div>
+<p>The horizontal equilibrium residual is below 1 N in both cases; <code>equilibrate</code>
+refuses a residual above 100 N.</p>
+<div class="table-wrap"><table><thead><tr><th scope="col">Sea state</th><th scope="col">Hs (m)</th><th scope="col">Tp (s)</th><th scope="col">γ</th><th scope="col">m₀ in band (m²)</th><th scope="col">Hs²/16 (m²)</th><th scope="col">Fraction in band</th></tr></thead><tbody><tr><td>Operating</td><td><span data-value="spectra.operating.hs_m" data-scale="1">1.84</span></td><td><span data-value="spectra.operating.tp_s" data-scale="1">7.44</span></td><td><span data-value="spectra.operating.gamma" data-scale="1">1.00</span></td><td><span data-value="spectra.operating.m0_band_m2" data-scale="1">0.2034</span></td><td><span data-value="spectra.operating.m0_total_m2" data-scale="1">0.2116</span></td><td><span data-value="spectra.operating.band_fraction" data-scale="1">0.9610</span></td></tr><tr><td>Extreme</td><td><span data-value="spectra.extreme.hs_m" data-scale="1">10.7</span></td><td><span data-value="spectra.extreme.tp_s" data-scale="1">14.2</span></td><td><span data-value="spectra.extreme.gamma" data-scale="1">2.75</span></td><td><span data-value="spectra.extreme.m0_band_m2" data-scale="1">7.140</span></td><td><span data-value="spectra.extreme.m0_total_m2" data-scale="1">7.156</span></td><td><span data-value="spectra.extreme.band_fraction" data-scale="1">0.9979</span></td></tr></tbody></table><p class="caption">Table 8. JONSWAP zeroth moment inside the case analysis band against the full-axis value Hs²/16. Sea states from Allen et al. (2020) Table 12 [<a href="#ref-1">1</a>].</p></div>
+</section>
+<section id="section-6"><h2>6. Validation Evidence</h2>
+<p>Comparator classes are kept apart. Table 4 compares module results with published values:
+the pretension is an independent published value; volume and mass compare the module's
+representation with the same reference platform. The hand checks below are closed-form and
+are asserted in <code>tests/marine_ops/fowt_quasi_static/test_module_report.py</code>:</p>
+<ul>
+<li>Grounded catenary: for a = 1000 m, z = 186 m, L = 850 m and w = 5,846 N/m the closed form gives
+s = 637.649 m, x_s = 600.839 m and X = 813.191 m. <code>grounded_horizontal_tension</code> returns
+H = 5.846 MN at that X.</li>
+<li>Narrow-band statistics: a unit RAO on a constant density of 2 m²·s/rad over 0.5–1.0 rad/s gives
+m₀ = 1 m², m₂ = 0.58333 m²/s², N = 1312.8 cycles in 3 h and a most probable maximum of 3.7894 m.</li>
+<li>Rigid-body mass matrix: the surge–pitch term equals m·z_G
+(<span data-value="rigid_body.surge_pitch_coupling_kg_m" data-scale="1">−31,911,100</span> kg·m) and the matrix is symmetric.</li>
+<li>Submerged volume: the exact-chord integral is compared with an independent polygon union of
+finely segmented circles.</li>
+<li>Vertical balance (Table 5): a conservation check. The net downward force is
+<span data-value="hydrostatics.vertical_imbalance_percent_of_weight" data-scale="-1">0.866</span> % of weight. The mass that balances
+buoyancy less the mooring load, <span data-value="hydrostatics.balancing_mass_kg" data-scale="1">20,091,300</span> kg, differs from the published
+system mass by <span data-value="hydrostatics.balancing_mass_difference_percent" data-scale="1">−0.0086</span> %; the module holds draft
+fixed and reports the difference as a constraint reaction.</li>
+</ul>
+<p>The existing module suite covers the closed-form catenary against MoorPy, line-removal
+equilibrium, mesh closure and volume, the BEM phasor convention, low-frequency radiation,
+coupled natural periods and the case report rebuild.</p>
+</section>
+<section id="section-7"><h2>7. Limits of Use</h2>
+<ul><li>Panel (BEM) added mass, damping and excitation; natural periods; RAOs: NOT_EVALUATED.</li><li>Wave-frequency and slow-drift tensions and offsets: NOT_EVALUATED.</li><li>Design-code checks of line strength, offset or anchor capacity: NOT_EVALUATED.</li></ul>
+<p>Offsets are static, at fixed draft and attitude, under mean rated thrust only. No current,
+wind drag on the hull, wave drift or dynamic amplification is included. The seabed friction of
+MoorPy is zero [<a href="#ref-4">4</a>]. The screening factor 1.953125 (= 1.25³) is an assumption of the case
+input and does not establish compliance with any design code. The JONSWAP band of
+<span data-value="analysis_band_rad_s.0" data-scale="1">0.050</span>–<span data-value="analysis_band_rad_s.1" data-scale="1">2.0</span> rad/s holds
+<span data-value="spectra.operating.band_fraction" data-scale="100">96.10</span> % of the operating-sea energy and
+<span data-value="spectra.extreme.band_fraction" data-scale="100">99.79</span> % of the extreme-sea energy (Table 8).</p>
+</section>
+<section id="section-8"><h2>8. Recommendations</h2>
+<ul>
+<li>The damaged-line excursion of <span data-value="mooring.cases.line_1_removed.offset_m.0" data-scale="1">808.7</span> m should be treated as the governing
+result of the static screen; a transient line-break simulation is recommended before any
+redundancy conclusion is drawn.</li>
+<li>The <span data-value="rigid_body.mass_difference_percent" data-scale="1">0.865</span> % mass excess should be resolved against the
+platform definition report before draft-sensitive results are used, since it appears directly
+as the vertical constraint reaction in Table 5.</li>
+<li>Code checks of line strength, offset and anchor load should be added with the governing code
+named in the case input; none is applied here.</li>
+</ul>
+</section>
+<section id="section-9"><h2>9. References</h2>
+<ol>
+<li id="ref-1">Allen, C., et al. (2020). Definition of the UMaine VolturnUS-S Reference Platform
+Developed for the IEA Wind 15-Megawatt Offshore Reference Wind Turbine. NREL/TP-5000-76773.
+Tables 1, 2, 6 and 12. <a href="https://docs.nlr.gov/docs/fy20osti/76773.pdf">docs.nlr.gov/docs/fy20osti/76773.pdf</a></li>
+<li id="ref-2">Gaertner, E., et al. (2020). IEA Wind TCP Task 37: Definition of the IEA 15-Megawatt
+Offshore Reference Wind Turbine. NREL/TP-5000-75698; and the IEA-15-240-RWT repository at
+commit e4993d63de10f165389534461dd544006750fe60,
+<a href="https://github.com/IEAWindTask37/IEA-15-240-RWT">github.com/IEAWindTask37/IEA-15-240-RWT</a>.</li>
+<li id="ref-3">Irvine, H. M. (1981). Cable Structures. MIT Press. Catenary equations as cited in
+<code>mooring.py</code>.</li>
+<li id="ref-4">MoorPy 1.3.0, <code>moorpy/Catenary.py</code> and <code>moorpy/line.py</code>,
+<a href="https://github.com/NatLabRockies/MoorPy/releases/tag/v1.3.0">release v1.3.0</a>.</li>
+<li id="ref-5">Hasselmann, K., et al. (1973). Measurements of wind-wave growth and swell decay
+during the Joint North Sea Wave Project (JONSWAP). Deutsche Hydrographische Zeitschrift,
+Reihe A, Nr. 12.</li>
+<li id="ref-6">Longuet-Higgins, M. S. (1952). On the statistical distribution of the heights of
+sea waves. Journal of Marine Research 11(3), 245–266.</li>
+</ol>
+<div class="table-wrap"><table><thead><tr><th scope="col">Record</th><th scope="col">Repository locator</th></tr></thead><tbody><tr><td>Module source</td><td><code>src/digitalmodel/marine_ops/fowt_quasi_static/</code></td></tr><tr><td>Attributed public basis</td><td><code>docs/domains/orcaflex/wind/fowt-volturnus/basis.yml</code></td></tr><tr><td>Case input</td><td><code>examples/workflows/fowt-volturnus-mooring/input.yml</code></td></tr><tr><td>Source register</td><td><code>docs/domains/orcaflex/wind/fowt-volturnus/SOURCES.md</code></td></tr><tr><td>Case report with the panel solution</td><td><code>docs/reports/fowt-volturnus-mooring-analysis.html</code></td></tr><tr><td>Existing module tests</td><td><code>tests/marine_ops/fowt_quasi_static/</code></td></tr><tr><td>Report tests and hand checks</td><td><code>tests/marine_ops/fowt_quasi_static/test_module_report.py</code></td></tr><tr><td>Report builder</td><td><code>docs/reports/modules/fowt_quasi_static/build_report.py</code></td></tr></tbody></table><p class="caption">Table 9. Repository records.</p></div>
+</section>
+<section id="section-10"><h2>10. Appendix</h2>
+<h3>10.1 Code review</h3>
+<p>The public functions in Table 2 were read against their stated equations. The catenary
+residual, the JONSWAP normalisation, the narrow-band maximum, the parallel-axis shift, the
+rigid-body mass matrix sign convention and the thrust moment arm are consistent with the
+references. One observation is recorded without a change: <code>hull_mesh</code> sizes the
+column facet count from a literal 12.5 m diameter instead of the basis value. The basis value
+is 12.5 m, so results are unaffected; changing the line would also change the retained panel
+provenance digests that the case report verifies.</p>
+<h3>10.2 Rebuild</h3>
+<p><code>PYTHONPATH=src python docs/reports/modules/fowt_quasi_static/build_report.py</code>. The results record stores six significant figures so that the
+rebuild is byte-stable across platforms; the report displays four.</p>
+<details id="engineering-changes"><summary>Engineering changes in this revision</summary><ul><li>First issue: public-method inventory, code review, worked example on the public VolturnUS-S basis, comparisons with published values and NOT_EVALUATED limits for the panel solution and code checks.</li></ul></details>
+</section></main></div>
+<script type="application/json" id="calculation-record">{"analysis_band_rad_s": [0.05, 2.0], "basis": "docs/domains/orcaflex/wind/fowt-volturnus/basis.yml", "hydrostatics": {"balancing_mass_difference_percent": -0.00860353, "balancing_mass_kg": 20091300.0, "buoyancy_n": 203180000.0, "mooring_vertical_n": -6084520.0, "vertical_imbalance_n": -1722450.0, "vertical_imbalance_percent_of_weight": -0.866345, "volume_difference_percent": 0.00172667, "volume_m3": 20206.3, "weight_n": 198818000.0}, "input": "examples/workflows/fowt-volturnus-mooring/input.yml", "inputs": {"central_column_diameter": {"source": "IEA-15-240-RWT; WT_Ontology/IEA-15-240-RWT_VolturnUS-S.yaml; floating_platform.members.main_column.outer_shape; commit e4993d63de10f165389534461dd544006750fe60", "unit": "m", "value": 10.0}, "draft": {"source": "IEA-15-240-RWT; WT_Ontology/IEA-15-240-RWT_VolturnUS-S.yaml; floating_platform.joints.main_keel.location; commit e4993d63de10f165389534461dd544006750fe60", "unit": "m", "value": 20.0}, "gravity": {"source": "IEA-15-240-RWT; OpenFAST/IEA-15-240-RWT-UMaineSemi/IEA-15-240-RWT-UMaineSemi.fst; Gravity; commit e4993d63de10f165389534461dd544006750fe60", "unit": "m/s^2", "value": 9.81}, "hub_height": {"source": "IEA-15-240-RWT; Documentation/IEA-15-240-RWT_tabular.xlsx; Overview B13; commit e4993d63de10f165389534461dd544006750fe60", "unit": "m", "value": 150.0}, "intact_tension_factor": {"source": "assumed; independent screening criterion: three multiplicative 25% allowances for uncertainty in mean loading, wave excursion and quasi-static line demand; computed as 1.25**3. Equal allowances are assumed for intact and damaged configurations. This criterion does not establish standard compliance.", "unit": "dimensionless", "value": 1.95312}, "line_axial_stiffness": {"source": "Allen et al. (2020), NREL/TP-5000-76773; Table 6; MN converted to N; printed page 13", "unit": "N", "value": 3270000000.0}, "line_length": {"source": "Allen et al. (2020), NREL/TP-5000-76773; Table 6; printed page 13", "unit": "m", "value": 850.0}, "line_mass": {"source": "Allen et al. (2020), NREL/TP-5000-76773; Table 6; printed page 13", "unit": "kg/m", "value": 685.0}, "line_volume_diameter": {"source": "IEA-15-240-RWT; OpenFAST/IEA-15-240-RWT-UMaineSemi/IEA-15-240-RWT-UMaineSemi_MoorDyn.dat; LINE TYPES main Diam; use for buoyancy, not nominal chain size; commit e4993d63de10f165389534461dd544006750fe60", "unit": "m", "value": 0.333}, "minimum_breaking_load": {"source": "Allen et al. (2020), NREL/TP-5000-76773; Table 6; kN converted to N; printed page 13", "unit": "N", "value": 22286000.0}, "outer_column_diameter": {"source": "IEA-15-240-RWT; WT_Ontology/IEA-15-240-RWT_VolturnUS-S.yaml; floating_platform.members.column1.outer_shape; commit e4993d63de10f165389534461dd544006750fe60", "unit": "m", "value": 12.5}, "outer_column_radius": {"source": "IEA-15-240-RWT; WT_Ontology/IEA-15-240-RWT_VolturnUS-S.yaml; floating_platform.joints.col1_keel.location; commit e4993d63de10f165389534461dd544006750fe60", "unit": "m", "value": 51.75}, "pontoon_height": {"source": "IEA-15-240-RWT; WT_Ontology/IEA-15-240-RWT_VolturnUS-S.yaml; floating_platform.members.Y_pontoon_lower1.outer_shape; commented rectangular side_length_b; commit e4993d63de10f165389534461dd544006750fe60", "unit": "m", "value": 7.0}, "pontoon_width": {"source": "IEA-15-240-RWT; WT_Ontology/IEA-15-240-RWT_VolturnUS-S.yaml; floating_platform.members.Y_pontoon_lower1.outer_shape; commented rectangular side_length_a; commit e4993d63de10f165389534461dd544006750fe60", "unit": "m", "value": 12.5}, "rated_rotor_thrust": {"source": "IEA-15-240-RWT; Documentation/IEA-15-240-RWT_tabular.xlsx; Rotor Performance row30 H30; power C30=15 MW; MN converted to N; commit e4993d63de10f165389534461dd544006750fe60", "unit": "N", "value": 2457230.0}, "water_density": {"source": "IEA-15-240-RWT; OpenFAST/IEA-15-240-RWT-UMaineSemi/IEA-15-240-RWT-UMaineSemi.fst; WtrDens; commit e4993d63de10f165389534461dd544006750fe60", "unit": "kg/m^3", "value": 1025.0}, "water_depth": {"source": "Allen et al. (2020), NREL/TP-5000-76773; Table 1; printed page 3", "unit": "m", "value": 200.0}}, "mooring": {"anchor_x_m": [-837.6, 418.8, 418.8], "cases": {"intact": {"heading_deg": 0.0, "horizontal_residual_within_1_n": true, "lines": [{"anchor_angle": 0.0, "grounded_length": 353.285, "line": 1, "tension": 4423510.0, "utilisation": 0.387673}, {"anchor_angle": 0.0, "grounded_length": 544.524, "line": 2, "tension": 2009900.0, "utilisation": 0.176146}, {"anchor_angle": 0.0, "grounded_length": 544.524, "line": 3, "tension": 2009900.0, "utilisation": 0.176146}], "offset_m": [23.5642, 0.0]}, "line_1_removed": {"heading_deg": 0.0, "horizontal_residual_within_1_n": true, "lines": [{"anchor_angle": 0.0, "grounded_length": 422.504, "line": 2, "tension": 3416590.0, "utilisation": 0.299427}, {"anchor_angle": 0.0, "grounded_length": 422.504, "line": 3, "tension": 3416590.0, "utilisation": 0.299427}], "offset_m": [808.66, 0.0]}}, "fairlead_pretension_n": [2436390.0, 2436410.0, 2436410.0], "pretension_difference_percent": [-0.0252341, -0.024257, -0.024257], "submerged_weight_n_per_m": 5844.12, "zero_offset_stiffness": {"surge_n_per_m": 71915.7, "sway_n_per_m": 71916.8, "yaw_nm_per_rad": 252379000.0}}, "not_evaluated": ["Panel (BEM) added mass, damping and excitation; natural periods; RAOs", "Wave-frequency and slow-drift tensions and offsets", "Design-code checks of line strength, offset or anchor capacity"], "published": {"displacement": {"source": "Allen et al. (2020), NREL/TP-5000-76773; Table 2; printed page 6", "unit": "m^3", "value": 20206.0}, "pretension": {"source": "Allen et al. (2020), NREL/TP-5000-76773; Table 6; kN converted to N; printed page 13", "unit": "N", "value": 2437000.0}, "system_mass": {"source": "Allen et al. (2020), NREL/TP-5000-76773; Table 1; metric tonnes converted to kg; printed page 3", "unit": "kg", "value": 20093000.0}}, "report": "fowt-quasi-static-module-report", "revision": "00", "rigid_body": {"cg_m": [-0.341639, -0.00465673, -1.57455], "mass_difference_percent": 0.865238, "mass_kg": 20266900.0, "surge_pitch_coupling_kg_m": -31911100.0}, "spectra": {"extreme": {"band_fraction": 0.99788, "gamma": 2.75, "hs_m": 10.7, "m0_band_m2": 7.14045, "m0_total_m2": 7.15562, "tp_s": 14.2, "wave_maximum_band_m": 9.90935}, "operating": {"band_fraction": 0.96104, "gamma": 1.0, "hs_m": 1.84, "m0_band_m2": 0.203356, "m0_total_m2": 0.2116, "tp_s": 7.44, "wave_maximum_band_m": 1.74847}}}</script>
+</body></html>

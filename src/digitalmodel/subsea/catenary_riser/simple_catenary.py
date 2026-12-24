@@ -292,13 +292,13 @@ class SimpleCatenaryAnalyzer:
             Dictionary of check results
 
         Raises:
-            ValueError: no limit is supplied. An empty limit set is not a pass:
-                ``all([])`` is True, so it would certify an unchecked riser (#2756).
+            ValueError: when no limit is supplied. A check of nothing is not a
+                pass, so ``all_pass`` is never reported for an empty set.
         """
         if max_top_tension is None and min_touchdown_angle is None and max_curvature is None:
             raise ValueError(
-                "check_design_limits needs at least one limit: max_top_tension, "
-                "min_touchdown_angle or max_curvature"
+                "no design limit supplied (max_top_tension, min_touchdown_angle or "
+                "max_curvature); nothing was checked"
             )
         checks = {}
 

@@ -16,6 +16,7 @@ from typing import Any
 
 import yaml
 
+from .turbine_version_gate import turbine_version_issue
 from .starting_shape_validation import StartingShapeFinding, validate_starting_shapes
 from .yaml_timestep_validation import inspect_source
 
@@ -173,13 +174,20 @@ def _add_source_issues(result, source_issues, filename):
 class OrcaFlexYAMLValidator:
     """Validates OrcaFlex YAML files for structural correctness."""
 
-    def __init__(self, *, strict_profile: bool = False) -> None:
+    def __init__(
+        self, *, strict_profile: bool = False, target_orcaflex_version: Any = None,
+    ) -> None:
         """Optionally require unique string keys and preflight input shapes.
 
         Native numeric names and repeated directives fall outside that profile.
         Existing callers retain the default compatibility checks.
+
+        ``target_orcaflex_version`` (for example ``"12.0"`` or the value of
+        ``OrcFxAPI.DLLVersion()``) adds the turbine text-file check of #4821:
+        12.0 and later cannot open a turbine text file written before 12.0.
         """
         self.strict_profile = strict_profile
+        self.target_orcaflex_version = target_orcaflex_version
 
     def validate_file(self, path: Path) -> ValidationResult:
         """Validate a single YAML file.
@@ -241,6 +249,11 @@ class OrcaFlexYAMLValidator:
                 "Unknown top-level section: 'PyModels'; use 'P-yModels'.",
                 file=filename, prop="PyModels",
             )
+
+        if self.target_orcaflex_version is not None:
+            issue = turbine_version_issue(raw_text, self.target_orcaflex_version, data)
+            if issue is not None:
+                result.add(Severity(issue[0]), issue[1], file=filename, prop="Turbines")
 
         fmt = self._detect_format(data)
         result.format_detected = fmt
@@ -811,17 +824,23 @@ class OrcaFlexYAMLValidator:
                 self._check_invalid_properties_recursive(item, result, filename)
 
 
-def validate_orcaflex_yaml(path: Path, *, strict_profile: bool = False) -> ValidationResult:
+def validate_orcaflex_yaml(
+    path: Path, *, strict_profile: bool = False, target_orcaflex_version: Any = None,
+) -> ValidationResult:
     """Convenience function to validate an OrcaFlex YAML file or directory.
 
     Args:
         path: Path to a YAML file or directory of YAML files.
         strict_profile: Require unique string keys and strict input shapes.
+        target_orcaflex_version: OrcaFlex version that will open the file;
+            adds the pre-12.0 turbine text-file check (#4821).
 
     Returns:
         ValidationResult with issues found.
     """
-    validator = OrcaFlexYAMLValidator(strict_profile=strict_profile)
+    validator = OrcaFlexYAMLValidator(
+        strict_profile=strict_profile, target_orcaflex_version=target_orcaflex_version,
+    )
     if path.is_dir():
         return validator.validate_directory(path)
     return validator.validate_file(path)

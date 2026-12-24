@@ -17,6 +17,8 @@ screening, writes strict JSON, and merges the output into the supplied configura
 `run_jlay` delegates geometry to `JLayConfig.calculate_sagbend`;
 `run_reel_lay` reports core strain, residual curvature and out-of-straightness.
 The package also contains `validation.py`, which validates inputs and records defaults.
+`moment_curvature.py` gives the elastic-perfectly-plastic tube moment at a curvature and the springback residual curvature; it is not yet wired into `run_reel_lay` ([reeling-cycle-scope.md](reeling-cycle-scope.md), #5870).
+`reeling_stages.py` traces the section through reel on, reel off, aligner and straightener with bilinear kinematic hardening and reports per-stage strains; it is not yet wired into `run_reel_lay` either ([reeling-stages.md](reeling-stages.md), #5870).
 No native model, dynamics, cyclic-plasticity or ovalisation solution is produced.
 Source: [workflow.py](../workflow.py), [validation.py](../validation.py).
 
@@ -86,6 +88,8 @@ qualify the regression formulas, not a native installation model.
 |---|---|---|
 | J-lay template | `tests/pipelay/test_pipelay_workflow.py::test_jlay_template_runs_offline` | w=1658.33 N/m, a=82.8394 m, strain=0.00195438, T=2624.9 kN, offset=301.7453 m, length=1580.6702 m; relative tolerance 0.001 |
 | Reel template | `tests/pipelay/test_pipelay_workflow.py::test_reel_lay_template_runs_offline` | core strain=0.017069, residual curvature=0.00625 1/m, radius=160 m, strain=0.000853, offset=0.1125 m; relative tolerance 0.001; core formula uses input values |
+| EPP section | `tests/pipelay/test_moment_curvature.py` | ring M/M_y=2/3+sqrt(3)/pi at phi=2 and 4/pi plastic; tube M=EI kappa elastic, M_p=sigma_y(D^3-D_i^3)/6; fibre-grid agreement within relative 1e-4 |
+| Reeling stages | `tests/pipelay/test_reeling_stages.py` | reel strain D/(2R)=0.01706875; thin-wall M_p=4R_m^2 t sigma_y=413.61 kN m and exact identity +sigma_y t^3/3; EPP accumulated plastic strain 0.014895, 0.027616, 0.036923, 0.049096 by hand; Masing memory against kinematic fibre model within 3e-4; zero-residual setting -0.020985 1/m independent of h |
 | Tight core | `tests/pipelay/test_pipelay_workflow.py::test_reeling_strain_exceeding_limit_fails` | `run_reel_lay` utilisation exceeds one and status is fail |
 | Unsupported method | `tests/pipelay/test_pipelay_workflow.py::test_router_rejects_unknown_method` | `router` raises ValueError |
 | Feasible higher tension | `tests/pipelay/test_pipelay_workflow.py::test_jlay_higher_tension_reduces_sagbend_strain` | consistent angle changes with tension; `run_jlay` strain decreases |

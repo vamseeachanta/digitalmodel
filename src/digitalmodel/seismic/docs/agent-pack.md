@@ -6,14 +6,17 @@ Engineering calculations (EC) · source revision `a4f93b328` · screening
 
 Choose the quantity needed before processing a record. The response-spectrum
 workflow produces ground kinematics. Use `integrate_sdof` separately for linear
-relative oscillator motion. The elastic layer model returns a scalar amplification.
+relative oscillator motion, and `elastic_response_spectrum` for its peak over a
+set of periods (it refuses a time step above T/10). `intensity_measures` gives
+PGA, Arias intensity, CAV and D5-95. The elastic layer model returns a scalar
+amplification.
 
 ## 2. Inputs and outputs
 
 | Public symbol | Inputs and result | Source |
 | --- | --- | --- |
-| `pre_event_mean` | Acceleration and window size to residuals and mean (m/s²) | [src/digitalmodel/seismic/baseline.py:L8-L21] |
-| `polynomial_detrend` | Time (s), acceleration and order to residuals and descending coefficients | [src/digitalmodel/seismic/baseline.py:L24-L42] |
+| `pre_event_mean` | Acceleration and window size to residuals and mean (m/s²) | [src/digitalmodel/seismic/baseline.py:L22-L38] |
+| `polynomial_detrend` | Time (s), acceleration and order to residuals and descending coefficients | [src/digitalmodel/seismic/baseline.py:L41-L64] |
 | `ElasticLayerAmplitude` | Surface/outcrop amplitude ratio and status | [src/digitalmodel/seismic/elastic_layer.py:L65-L69] |
 | `elastic_layer_amplification` | Frequency (Hz), thickness (m) and shear speed (m/s) to ratio and status | [src/digitalmodel/seismic/elastic_layer.py:L72-L130] |
 | `AccelerogramRecord` | Immutable SI snapshots and source identity | [src/digitalmodel/seismic/readers/ascii.py:L17-L101] |
@@ -29,6 +32,10 @@ relative oscillator motion. The elastic layer model returns a scalar amplificati
 | `router` | Preprocessing configuration to CSV, HTML and screening metadata | [src/digitalmodel/seismic/response_spectrum/workflow.py:L16-L47] |
 | `SDOFResult` | Time, relative motion and absolute acceleration in SI | [src/digitalmodel/seismic/sdof.py:L37-L50] |
 | `integrate_sdof` | Uniform time, ground acceleration, period and oscillator settings to motion history | [src/digitalmodel/seismic/sdof.py:L53-L162] |
+| `ResponseSpectrum` | Periods (s), damping ratio, SD (m), PSV (m/s), PSA and SA (m/s²) | [src/digitalmodel/seismic/spectrum.py:L38-L47] |
+| `elastic_response_spectrum` | Uniform record, periods and damping ratio to elastic spectrum | [src/digitalmodel/seismic/spectrum.py:L50-L100] |
+| `IntensityMeasures` | PGA (m/s²), Arias intensity and CAV (m/s), D5-95 (s) | [src/digitalmodel/seismic/spectrum.py:L120-L127] |
+| `intensity_measures` | Record and gravity to peak, cumulative and duration measures | [src/digitalmodel/seismic/spectrum.py:L130-L164] |
 
 Table 1. Public definitions and their implementation.
 
@@ -83,5 +90,6 @@ and trapezoidal integration. Neither step calls the oscillator solver.
 
 ## 10. Coverage and open items
 
-NOT_EVALUATED — nonlinear response, multilayer transfer, site calibration
-and design-spectrum compliance. The preprocessing router supplies no limit.
+NOT_EVALUATED — nonlinear (constant-ductility) response, multilayer
+transfer, site calibration and design-spectrum compliance. The elastic
+spectrum is not yet wired into the response-spectrum workflow report. The preprocessing router supplies no limit.

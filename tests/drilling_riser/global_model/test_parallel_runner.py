@@ -100,6 +100,45 @@ def test_input_digest_covers_model_files_and_case(tmp_path: Path):
     assert len({d1, d2, d3}) == 3
 
 
+def test_input_digest_hashes_references_inside_the_model_folder(tmp_path):
+    """#2519: an in-folder IncludeFile is resolved and its edit changes the digest."""
+    (tmp_path / "lib").mkdir()
+    (tmp_path / "master.yml").write_text(
+        "BaseFile: base.yml\nLines:\n  - IncludeFile: 'lib/line.yml'  # comment\n", encoding="utf-8")
+    (tmp_path / "base.yml").write_text("General: {}\n", encoding="utf-8")
+    (tmp_path / "lib" / "line.yml").write_text("Length: 10\n", encoding="utf-8")
+    case = {"case_id": "C1", "analysis": "statics"}
+    before = pr.input_digest(tmp_path / "master.yml", case)
+    (tmp_path / "lib" / "line.yml").write_text("Length: 11\n", encoding="utf-8")
+    assert pr.input_digest(tmp_path / "master.yml", case) != before
+
+
+@pytest.mark.parametrize("reference", (
+    "BaseFile: ../outside.yml",
+    "- IncludeFile: ../outside.yml",
+    "RestartingFrom: \"../outside.yml\"",
+    "IncludeFile: missing.yml",
+))
+def test_input_digest_refuses_references_it_cannot_hash(tmp_path, reference):
+    """#2519: a reference outside the folder (or to no file) would load unhashed."""
+    model = tmp_path / "model"
+    model.mkdir()
+    (tmp_path / "outside.yml").write_text("a: 1\n", encoding="utf-8")
+    (model / "master.yml").write_text(f"General: {{}}\n{reference}\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="model folder"):
+        pr.input_digest(model / "master.yml", {"case_id": "C1", "analysis": "statics"})
+
+
+def test_input_digest_refuses_absolute_reference_outside(tmp_path):
+    model = tmp_path / "model"
+    model.mkdir()
+    outside = tmp_path / "outside.yml"
+    outside.write_text("a: 1\n", encoding="utf-8")
+    (model / "master.yml").write_text(f"IncludeFile: {outside.as_posix()}\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="outside the model folder"):
+        pr.input_digest(model / "master.yml", {"case_id": "C1", "analysis": "statics"})
+
+
 @pytest.mark.parametrize("other_content", ("a: 1\n", "a: 2\n"))
 def test_input_digest_binds_selected_master(tmp_path, other_content):
     approved = tmp_path / "approved.yml"
@@ -330,7 +369,8 @@ def test_input_digest_covers_non_yaml_model_files(tmp_path):
 
 def test_failed_case_leaves_no_orphan_sim_when_not_kept(monkeypatch, tmp_path):
     class Model:
-        def __init__(self, path):
+        def __init__(self, path, *, threadCount):
+            assert threadCount == 1
             self.state = "static"
             self.threadCount = 1
 
@@ -481,7 +521,8 @@ def test_native_file_status_keeps_retry_policy(monkeypatch, tmp_path, status, ex
     class FileFailure(Exception):
         pass
 
-    def load(_):
+    def load(_, *, threadCount):
+        assert threadCount == 1
         error = FileFailure("native file unavailable")
         error.status = status
         raise error
