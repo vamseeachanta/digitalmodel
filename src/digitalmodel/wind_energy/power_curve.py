@@ -92,16 +92,26 @@ class PowerCurve:
         A turbine at density ``rho`` sees the same power at speed V as the
         reference curve at V_eq = V (rho / rho_ref)^(1/3), capped at rated
         power. The site table holds the reference speed points plus each
-        reference point mapped to site speed (V_ref / factor), so linear
-        interpolation of the returned curve equals the reference curve at V_eq
-        everywhere, not only on the table points.
+        reference point mapped to site speed (V_ref / factor), so for a speed
+        V inside the site table whose V_eq is inside the reference table,
+        linear interpolation of the returned curve equals the reference curve
+        at V_eq, between table points as well as on them.
 
-        For rho < rho_ref the site turbine cuts in later, at
-        V_min = V_ref,0 / factor; the table starts there, so :meth:`power`
-        gives zero below it (and the thrust coefficient is that of a parked
-        rotor). The thrust coefficient is otherwise kept as a function of the
-        actual speed (screening simplification; it matters above rated, where
-        pitch control acts).
+        Bounds are kept at actual speed, not at V_eq:
+
+        * cut-out stays at the reference cut-out speed, exactly;
+        * for rho < rho_ref the site turbine cuts in later, at
+          V_min = V_ref,0 / factor; the table starts there, so :meth:`power`
+          gives zero below it (and the thrust coefficient is that of a parked
+          rotor);
+        * for rho > rho_ref, speeds just below cut-out have V_eq beyond the
+          reference table; the site curve keeps the last reference power
+          there (rated, for a pitch regulated table) where the reference
+          curve would give zero.
+
+        The thrust coefficient is kept as a function of the actual speed
+        (screening simplification; it matters above rated, where pitch control
+        acts).
         """
         rho = float(rho)
         if not (np.isfinite(rho) and rho > 0.0):
@@ -113,9 +123,10 @@ class PowerCurve:
             raise ValueError(f"air density {rho} puts site cut-in {lo:.3f} m/s above cut-out")
         mapped = self.wind_speed / factor
         u = np.concatenate([self.wind_speed, mapped, [lo]])
+        # keep every point, including near-duplicates: np.unique already gives
+        # strictly increasing speeds, and a spacing filter could drop the exact
+        # cut-out (a mapped point a rounding error below it) or the cut-in
         u = np.unique(u[(u >= lo) & (u <= hi)])
-        # drop points closer than 1e-9 m/s (rounding duplicates of a knot)
-        u = u[np.concatenate([[True], np.diff(u) > 1e-9])]
         # u >= lo, so v_eq >= the first reference speed; clip only rounding
         v_eq = np.maximum(u * factor, self.wind_speed[0])
         p = np.minimum(np.interp(v_eq, self.wind_speed, self.power_kw, left=0.0), self.rated_kw)
@@ -128,6 +139,8 @@ class PowerCurve:
         """Mean power over the finite records of a hub height speed series."""
         u = np.asarray(u_series, dtype=float)
         u = u[np.isfinite(u)]
+        if u.size == 0:
+            raise ValueError("wind speed series has no finite record")
         return float(self.power(u).mean())
 
     def aep_mwh_from_series(self, u_series) -> float:

@@ -94,3 +94,78 @@ def test_density_too_low_to_reach_cut_in_raises(generic):
 def test_nan_speed_gives_zero_power(generic):
     site = generic.at_density(1.1)
     assert np.all(site.power(np.array([np.nan, np.inf, 3.05])) == 0.0)
+
+
+# --- after-merge read of #6164 -------------------------------------------------
+# Reference curve: P = min(5000, 3.436762955 V^3) kW, with
+# 0.5 x 1.225 x pi x 63^2 x 0.45 / 1000 = 3.436762955 kW/(m/s)^3.
+# Above rated Ct = 0.8 (U_r / U)^3 with U_r^3 = 5000 / 3.436762955 = 1454.85 (m/s)^3,
+# so Ct(25) = 0.8 x 1454.85 / 15625 = 0.074488699.
+CT_25 = 0.074488699
+
+
+def test_cut_out_kept_when_mapped_point_rounds_just_below_it(generic):
+    # factor 0.9900000000277633: the mapped 24.75 m/s point lands 7.011e-10 m/s
+    # below 25; the site table must still end at the exact cut-out.
+    rho = 1.1886162751
+    site = generic.at_density(rho)
+    assert site.cut_out == 25.0
+    # V_eq = 25 x 0.99 = 24.750000000694 m/s, above rated, so 5000 kW
+    assert site.power(25.0) == pytest.approx(5000.0, abs=1e-6)
+    assert site.thrust_coefficient(25.0) == pytest.approx(CT_25, abs=1e-9)
+    # one record at rated: 5000 kW x 8760 h / 1000 = 43800 MWh
+    assert site.aep_mwh_from_series([25.0]) == pytest.approx(43800.0, abs=1e-6)
+
+
+def test_density_limit_keeps_both_endpoints(generic):
+    # site cut-in reaches cut-out at rho = 1.225 x (3 / 25)^3 = 0.0021168 kg/m3;
+    # in floating point the cut-in is 24.999999999999996 m/s, just below 25.
+    site = generic.at_density(0.0021168)
+    assert site.cut_out == 25.0
+    # V_eq = 25 x 0.12 = 3 m/s, so the reference power 3.436762955 x 27 = 92.792600 kW
+    assert site.power(25.0) == pytest.approx(92.792600, abs=1e-6)
+    assert site.thrust_coefficient(25.0) == pytest.approx(CT_25, abs=1e-9)
+
+
+@pytest.mark.parametrize("rho", list(np.linspace(0.0022, 1.225, 409)) + [1.1886162751])
+def test_endpoints_exact_over_density_sweep(generic, rho):
+    # for rho <= rho_ref every site speed maps inside the reference table, so the
+    # site power at cut-out equals the reference power at the equivalent speed
+    site = generic.at_density(rho)
+    factor = (rho / generic.rho_ref) ** (1.0 / 3.0)
+    assert site.cut_out == generic.cut_out
+    assert np.all(np.diff(site.wind_speed) > 0.0)
+    assert site.power(25.0) == pytest.approx(float(generic.power(25.0 * factor)), abs=1e-6)
+    assert site.thrust_coefficient(25.0) == pytest.approx(CT_25, abs=1e-9)
+
+
+@pytest.mark.parametrize("rho", [np.int64(1), np.float64(1.1886162751), np.float32(1.1)])
+def test_numpy_scalar_density_keeps_cut_out(generic, rho):
+    assert generic.at_density(rho).cut_out == 25.0
+
+
+def test_high_density_keeps_actual_speed_cut_out(generic):
+    # Documented bound: for rho > rho_ref the site table still ends at the actual
+    # cut-out, 25 m/s. At 1.3 kg/m3, 24.8 m/s has V_eq 24.8 (1.3/1.225)^(1/3) =
+    # 25.296131 m/s, beyond the reference table, where the reference gives zero;
+    # the site curve keeps rated power there.
+    site = generic.at_density(1.3)
+    v_eq = 24.8 * (1.3 / 1.225) ** (1.0 / 3.0)
+    assert v_eq == pytest.approx(25.296131, abs=1e-6)
+    assert generic.power(v_eq) == 0.0
+    assert site.power(24.8) == pytest.approx(5000.0, abs=1e-9)
+    assert site.cut_out == 25.0
+
+
+@pytest.mark.parametrize("series", [[], [np.nan], [np.nan, np.inf, -np.inf]])
+def test_series_with_no_finite_record_raises(generic, series):
+    # a fully missing speed column has no mean; refuse it instead of NaN
+    with pytest.raises(ValueError, match="finite"):
+        generic.aep_mwh_from_series(np.array(series, dtype=float))
+
+
+def test_csv_missing_column_raises(tmp_path):
+    path = tmp_path / "no_ct.csv"
+    path.write_text("wind_speed_ms,power_kw\n3,100\n4,200\n", encoding="utf-8")
+    with pytest.raises((KeyError, ValueError), match="ct"):
+        PowerCurve.from_csv(path, 126.0, 90.0)
