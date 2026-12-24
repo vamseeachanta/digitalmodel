@@ -1,0 +1,1 @@
+- Add `digitalmodel.solvers.launch_packet`: records the SHA-256 of each staged input, the resolved executable and its SHA-256, and the exact argv, and refuses a launch that differs from the approved packet. No runner adopts it yet (part of #7049).

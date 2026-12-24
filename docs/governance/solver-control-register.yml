@@ -289,8 +289,8 @@ rows:
   C5: not-assessed
 - module: src/digitalmodel/solvers/openfoam/runner.py
   calls:
-  - 652
-  - 733
+  - 673
+  - 754
   C1: not-assessed
   C2: absent
   finding: 'partial: the detached path starts the solver in its own session and kills the process group
@@ -298,15 +298,15 @@ rows:
     a subprocess.run timeout, which kills the direct child only'
   evidence:
   - file: src/digitalmodel/solvers/openfoam/runner.py
-    line: 652
+    line: 673
   - file: src/digitalmodel/solvers/openfoam/runner.py
-    line: 658
+    line: 679
   - file: src/digitalmodel/solvers/openfoam/runner.py
-    line: 738
+    line: 759
   - file: src/digitalmodel/solvers/openfoam/runner.py
-    line: 870
+    line: 891
   - file: src/digitalmodel/solvers/openfoam/runner.py
-    line: 913
+    line: 934
   C3: not-assessed
   C4: not-assessed
   C5: not-assessed
