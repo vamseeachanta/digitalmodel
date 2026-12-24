@@ -264,7 +264,8 @@ class HullLookup:
         Raises:
             ValueError: If required dimensions are missing or not finite
                         positive numbers, or supplied displacement is not a
-                        finite positive number.
+                        finite positive number, or the best score is below
+                        ``MIN_SIMILARITY_SCORE``.
         """
         matches = self.find_closest(target, n=1)
         return matches[0]
@@ -383,7 +384,8 @@ def get_hull_form(target_dimensions: dict) -> HullMatch:
         Best-matching ``HullMatch``.
 
     Raises:
-        ValueError: If required keys are missing or dimensions are invalid.
+        ValueError: If required keys are missing, dimensions are invalid,
+                    or the best score is below ``MIN_SIMILARITY_SCORE``.
 
     Example::
 
