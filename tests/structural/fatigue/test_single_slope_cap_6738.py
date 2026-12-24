@@ -129,3 +129,25 @@ def test_comparison_points_drop_zero_ranges(capped):
     n, s = _curve_points(capped, 1e3, 1e9, 7)
     np.testing.assert_allclose(n, [1e3, 1e4, 1e5, 1e6, 1e7])
     assert np.all(s > 0)
+
+
+def test_equivalent_range_on_threshold_with_fatigue_limit_below_cap():
+    """Second read, point 2: damage == rate / cap with a fatigue limit of 20.
+
+    rate / (rate / 1e7) rounds to 10000000.000000002, one ulp past the cap.
+    In exact arithmetic the life is the cap, so the inverse is the cap stress
+    (1e12 / 1e7) ** (1/3) = 46.416 MPa and the life is attained, not the
+    20 MPa fatigue limit.
+    """
+    from digitalmodel.structural.fatigue.frequency_domain import _equivalent_range
+
+    curve = PowerLawSNCurve("f", 1e12, 3, fatigue_limit=20.0)
+    rate, damage = 0.0782820705176294, 7.82820705176294e-09
+    assert damage == rate / 1e7
+    assert rate / damage > 1e7  # the rounding this test pins
+    stress, attained = _equivalent_range(curve, rate, damage)
+    assert stress == pytest.approx(CAP_STRESS, rel=1e-12)
+    assert attained is True
+    # Clearly below rate / cap the life is past the cap: the limit, unattained.
+    stress, attained = _equivalent_range(curve, rate, damage * 0.5)
+    assert (stress, attained) == (20.0, False)

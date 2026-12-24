@@ -211,7 +211,9 @@ class PowerLawSNCurve(SNCurveBase):
         ``cycles`` is a real scalar or array; each entry is positive and
         finite, ``+inf`` (result: ``fatigue_limit``) or NaN for a missing
         count (result: NaN). Zero, negatives, ``-inf``, booleans, complex,
-        masked, time and text values are refused (``ValueError``).
+        masked, time and text values are refused (``ValueError``), and so is
+        an object-dtype array, even one holding only numbers and NaN: pass a
+        float array for missing counts.
 
         A single-slope curve caps life at ``cutoff_cycles`` above the
         fatigue limit, so for N above the cap only ranges at or below the

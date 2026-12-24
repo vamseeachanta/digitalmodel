@@ -230,8 +230,14 @@ def _equivalent_range(curve, rate, damage):
             return np.nan, False
     # Every positive range of a capped single slope has life <= the cap, so a
     # longer life is quadrature rounding; invert at the cap stress (#6738).
-    stress = curve.get_stress_range(
-        min(life, curve.cutoff_cycles) if _capped_single_slope(curve) else life)
+    # With a fatigue limit, damage >= rate / cap means life <= cap exactly,
+    # so rate / damage one ulp past the cap is rounding too.
+    single_slope = _uses_power_law_life(curve) and curve.m2 is None
+    if _capped_single_slope(curve) or (
+            single_slope and damage >= rate / curve.cutoff_cycles):
+        stress = curve.get_stress_range(min(life, curve.cutoff_cycles))
+    else:
+        stress = curve.get_stress_range(life)
     if isinstance(curve, BilinearSNCurve) or (
             isinstance(curve, PowerLawSNCurve) and curve.m2 is not None):
         if isclose(curve.get_allowable_cycles(stress), life, rel_tol=1e-12):
