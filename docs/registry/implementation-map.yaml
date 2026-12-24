@@ -1103,17 +1103,17 @@ families:
     body_sha256: a53053af133cf4711e5352aed717dbe373b65073956c754d66966f234cdcc423
   - path: &ad62d2dc32b src/digitalmodel/orcaflex/pipelay_analysis.py
     symbol: &aa219209f04 JLayConfig.calculate_sagbend
-    line: 264
+    line: 286
     kind: function
     what: *a072da784e4
     signals: *abfbf37eaef
     relation: independent
     module: &a595831fd2c orcaflex/pipelay_analysis.py
-    file_sha256: a4d228114b6c7042e266d8a6bc2cf21c6f5c075f3157cbeba163e7458057f5f4
+    file_sha256: 6315cc124ffb4961028399777f9df7d0fcfedb30dc8f9228e34ca3d310a14003
     defects:
     - issue: 2050
       affected: not_applicable
-      evidence: 'src/digitalmodel/orcaflex/pipelay_analysis.py:L264-L304'
+      evidence: 'src/digitalmodel/orcaflex/pipelay_analysis.py:L286-L326'
     body_sha256: b9507e2f62261de69a949dca3828f42b5df554bec87c78e8e887cf01a10bea3d
   - path: &af346a9131f src/digitalmodel/orcaflex/riser_config.py
     symbol: &ae2fcc2dd48 SCRDesignInput.calculate_geometry
@@ -3770,13 +3770,13 @@ families:
     body_sha256: be865c6b9e85a6c2e57393ea36b7655d011e60b9729ac74129967a02c0f5da28
   - path: *ad62d2dc32b
     symbol: *aa219209f04
-    line: 264
+    line: 286
     kind: function
     what: *a4cbd82cf2b
     signals: *ac227a1b9d3
     relation: independent
     module: *a595831fd2c
-    file_sha256: a4d228114b6c7042e266d8a6bc2cf21c6f5c075f3157cbeba163e7458057f5f4
+    file_sha256: 6315cc124ffb4961028399777f9df7d0fcfedb30dc8f9228e34ca3d310a14003
     body_sha256: b9507e2f62261de69a949dca3828f42b5df554bec87c78e8e887cf01a10bea3d
   - path: *af346a9131f
     symbol: *ae2fcc2dd48
@@ -3848,7 +3848,7 @@ families:
     delegates_to:
     - {path: src/digitalmodel/orcaflex/pipelay_analysis.py, symbol: JLayConfig.calculate_sagbend}
     module: pipelay/workflow.py
-    file_sha256: 575b816a8574f0fdb8e274157300c2a434bf5f64c632addc087aedd68ab9f9fb
+    file_sha256: 5cddbf75f2c9a735cd8bc9123829fbc3d42a5bd130579c544480fc95f889b6ce
     body_sha256: 2bb2e45306bb21acde6ec1154484cbaff337e825fc819e600296c14cc4200dea
   - path: *aa9e31d180b
     symbol: _lazy_row
@@ -27340,7 +27340,7 @@ families:
     what: Evaluates the existing depth-dependent stress-reduction approximation.
     relation: independent
     module: geotechnical/liquefaction.py
-    file_sha256: 25d3bbe77f43eecf9638ff4a624297ff510ad1e5122db7d8f4aa3c946bd4536e
+    file_sha256: bb5867f5b3392331eb375645dc820e8143b15aedc1950a701989f36909c61fb1
     body_sha256: 8a25e892e61e1e77eca0b6baaab349a9572500a090606fbe04d1198b3ec5c433
     signals: []
   - path: src/digitalmodel/geotechnical/liquefaction.py
@@ -27350,7 +27350,7 @@ families:
     what: Evaluates the existing earthquake magnitude adjustment.
     relation: independent
     module: geotechnical/liquefaction.py
-    file_sha256: 25d3bbe77f43eecf9638ff4a624297ff510ad1e5122db7d8f4aa3c946bd4536e
+    file_sha256: bb5867f5b3392331eb375645dc820e8143b15aedc1950a701989f36909c61fb1
     body_sha256: eb76f827d4d3bb716e526f1b59ec2b330e4afd159057918b673a5caca3154926
     signals: []
   - path: src/digitalmodel/geotechnical/liquefaction.py
@@ -27360,7 +27360,7 @@ families:
     what: Calculates earthquake-induced cyclic stress ratio.
     relation: independent
     module: geotechnical/liquefaction.py
-    file_sha256: 25d3bbe77f43eecf9638ff4a624297ff510ad1e5122db7d8f4aa3c946bd4536e
+    file_sha256: bb5867f5b3392331eb375645dc820e8143b15aedc1950a701989f36909c61fb1
     body_sha256: 63b6840008fc193b31f08a4293c5feb6f4ea328b4aee1b90ad46300fb0bb73ef
     signals: []
   - path: src/digitalmodel/geotechnical/liquefaction.py
@@ -27370,7 +27370,7 @@ families:
     what: Evaluates the stored penetration-resistance correlation.
     relation: independent
     module: geotechnical/liquefaction.py
-    file_sha256: 25d3bbe77f43eecf9638ff4a624297ff510ad1e5122db7d8f4aa3c946bd4536e
+    file_sha256: bb5867f5b3392331eb375645dc820e8143b15aedc1950a701989f36909c61fb1
     body_sha256: 0a72cd807e6d2fc7cd22b745e1ab6aa1f5ada18463247746a33a3cb52379239e
     signals: []
   - path: src/digitalmodel/geotechnical/liquefaction.py
@@ -27380,8 +27380,8 @@ families:
     what: Screens soil layers using cyclic resistance and demand.
     relation: independent
     module: geotechnical/liquefaction.py
-    file_sha256: 25d3bbe77f43eecf9638ff4a624297ff510ad1e5122db7d8f4aa3c946bd4536e
-    body_sha256: 291e37b4f32666f0ce967d6006e372c2e7cb6dbcd20763940eda47f0a4fb5ba4
+    file_sha256: bb5867f5b3392331eb375645dc820e8143b15aedc1950a701989f36909c61fb1
+    body_sha256: 2e6f41b0672f6e994083b4d3af42291b8467b62d29a1cd738de6f40380dc58ed
     signals: []
   - path: src/digitalmodel/geotechnical/cfg_workflows.py
     symbol: AnchorCapacityWorkflow.router
@@ -27583,8 +27583,8 @@ families:
     what: Routes J-lay and reel-lay requests and adds the minimum stinger radius to both summaries.
     relation: delegate
     module: pipelay/workflow.py
-    file_sha256: 575b816a8574f0fdb8e274157300c2a434bf5f64c632addc087aedd68ab9f9fb
-    body_sha256: 3a6fc014f33c3c60f861ac3cbb53204ccb6ef151a11fc21e7552d78d202de771
+    file_sha256: 5cddbf75f2c9a735cd8bc9123829fbc3d42a5bd130579c544480fc95f889b6ce
+    body_sha256: c78dc22e0b128cf6e1aad4f40a0428d6eac4957356bb1bf7af9f031141a1988d
     signals: []
     delegates_to:
     - path: src/digitalmodel/pipelay/workflow.py
@@ -27600,7 +27600,7 @@ families:
     what: Compares the calculated sagbend strain with the supplied limit and optionally checks laying and welding.
     relation: delegate
     module: pipelay/workflow.py
-    file_sha256: 575b816a8574f0fdb8e274157300c2a434bf5f64c632addc087aedd68ab9f9fb
+    file_sha256: 5cddbf75f2c9a735cd8bc9123829fbc3d42a5bd130579c544480fc95f889b6ce
     body_sha256: 2bb2e45306bb21acde6ec1154484cbaff337e825fc819e600296c14cc4200dea
     signals: []
     delegates_to:
@@ -27615,7 +27615,7 @@ families:
     what: Requests the residual curvature screen and optional lay-only operability.
     relation: delegate
     module: pipelay/workflow.py
-    file_sha256: 575b816a8574f0fdb8e274157300c2a434bf5f64c632addc087aedd68ab9f9fb
+    file_sha256: 5cddbf75f2c9a735cd8bc9123829fbc3d42a5bd130579c544480fc95f889b6ce
     body_sha256: 7972cdab275e067c76cb828fdbe2a70f25743cc41a1b5db1f7b7510c9b500aa7
     signals: []
     delegates_to:
@@ -27630,7 +27630,7 @@ families:
     what: Computes reeling strain, residual curvature and midspan offset after straightening.
     relation: independent
     module: pipelay/workflow.py
-    file_sha256: 575b816a8574f0fdb8e274157300c2a434bf5f64c632addc087aedd68ab9f9fb
+    file_sha256: 5cddbf75f2c9a735cd8bc9123829fbc3d42a5bd130579c544480fc95f889b6ce
     body_sha256: 3aea4757f8e5a3d15a558b2695c5891227b54f7c175206c8115d61ee008afeb1
     signals: []
   - path: src/digitalmodel/pipelay/workflow.py
@@ -27640,7 +27640,7 @@ families:
     what: Selects the applicable wave height limit and requests a lay rate table.
     relation: delegate
     module: pipelay/workflow.py
-    file_sha256: 575b816a8574f0fdb8e274157300c2a434bf5f64c632addc087aedd68ab9f9fb
+    file_sha256: 5cddbf75f2c9a735cd8bc9123829fbc3d42a5bd130579c544480fc95f889b6ce
     body_sha256: 867ffb5c5ba434eeceb6fd128d1e3efb6cee228864660141da701715d0d5c058
     signals: []
     delegates_to:
@@ -27648,22 +27648,22 @@ families:
       symbol: LayOperability.generate_operability_table
   - path: src/digitalmodel/orcaflex/pipelay_analysis.py
     symbol: JLayConfig.calculate_sagbend
-    line: 264
+    line: 286
     kind: function
     what: Calculates flexible-line equilibrium, derived top tension and sagbend strain.
     relation: independent
     module: orcaflex/pipelay_analysis.py
-    file_sha256: a4d228114b6c7042e266d8a6bc2cf21c6f5c075f3157cbeba163e7458057f5f4
+    file_sha256: 6315cc124ffb4961028399777f9df7d0fcfedb30dc8f9228e34ca3d310a14003
     body_sha256: b9507e2f62261de69a949dca3828f42b5df554bec87c78e8e887cf01a10bea3d
     signals: []
   - path: src/digitalmodel/orcaflex/pipelay_analysis.py
     symbol: LayOperability.generate_operability_table
-    line: 341
+    line: 363
     kind: function
     what: Samples the lay rate at successive significant wave heights.
     relation: delegate
     module: orcaflex/pipelay_analysis.py
-    file_sha256: a4d228114b6c7042e266d8a6bc2cf21c6f5c075f3157cbeba163e7458057f5f4
+    file_sha256: 6315cc124ffb4961028399777f9df7d0fcfedb30dc8f9228e34ca3d310a14003
     body_sha256: 4f78e49ed648e8ee674b430a5603accabe0647545ab5ac66de9110a13a2a3ee9
     signals: []
     delegates_to:
@@ -27671,22 +27671,22 @@ families:
       symbol: LayOperability.lay_rate_at_hs
   - path: src/digitalmodel/orcaflex/pipelay_analysis.py
     symbol: LayOperability.lay_rate_at_hs
-    line: 325
+    line: 347
     kind: function
     what: Applies the laying and optional welding limits and calculates rate degradation.
     relation: independent
     module: orcaflex/pipelay_analysis.py
-    file_sha256: a4d228114b6c7042e266d8a6bc2cf21c6f5c075f3157cbeba163e7458057f5f4
+    file_sha256: 6315cc124ffb4961028399777f9df7d0fcfedb30dc8f9228e34ca3d310a14003
     body_sha256: 587e3e192459c42ed78261e500dbd198e8044725cdb6cb110d90ae68182439ae
     signals: []
   - path: src/digitalmodel/orcaflex/pipelay_analysis.py
     symbol: calculate_stinger_radius
-    line: 355
+    line: 377
     kind: function
     what: Calculates minimum radius from pipe diameter and allowable overbend strain.
     relation: independent
     module: orcaflex/pipelay_analysis.py
-    file_sha256: a4d228114b6c7042e266d8a6bc2cf21c6f5c075f3157cbeba163e7458057f5f4
+    file_sha256: 6315cc124ffb4961028399777f9df7d0fcfedb30dc8f9228e34ca3d310a14003
     body_sha256: 18bc8c714d9a5a316a1aff674f3efe50eb0ca83ac884dbd96524bf5dcb4188cb
     signals: []
   identical_groups: []
@@ -37577,21 +37577,21 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/installation/pipelay/ils/section.py
   symbol: PipeSection.axial_stiffness_n
-  line: 65
+  line: 69
   families:
   - *a60c0aff48e
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/installation/pipelay/integrity.py
   symbol: displaced_weight_per_length
-  line: 303
+  line: 306
   families:
   - *a60c0aff48e
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/installation/pipelay/integrity.py
   symbol: submerged_weight_per_length
-  line: 323
+  line: 326
   families:
   - *a60c0aff48e
   disposition: needs_review
@@ -44808,14 +44808,14 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/installation/pipelay/integrity.py
   symbol: _validate_weld
-  line: 232
+  line: 235
   families:
   - irregular-frequency-treatment
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/installation/pipelay/screening.py
   symbol: _validated_citations
-  line: 79
+  line: 80
   families:
   - irregular-frequency-treatment
   disposition: needs_review
@@ -45585,7 +45585,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *ad62d2dc32b
   symbol: PipelayPipeProperties.validate_annulus
-  line: 62
+  line: 74
   families:
   - irregular-frequency-treatment
   disposition: needs_review
@@ -57709,7 +57709,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/installation/pipelay/integrity.py
   symbol: submerged_weight_per_length
-  line: 323
+  line: 326
   families:
   - dnv-rp-e305-on-bottom-stability
   disposition: needs_review
@@ -58213,21 +58213,21 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *ad62d2dc32b
   symbol: PipelayPipeProperties.validate_annulus
-  line: 62
+  line: 74
   families:
   - dnv-rp-e305-on-bottom-stability
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *ad62d2dc32b
   symbol: PipelayPipeProperties.submerged_weight_per_m
-  line: 92
+  line: 104
   families:
   - dnv-rp-e305-on-bottom-stability
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *ad62d2dc32b
   symbol: SLayConfig._require_positive_submerged_weight
-  line: 146
+  line: 163
   families:
   - dnv-rp-e305-on-bottom-stability
   disposition: needs_review

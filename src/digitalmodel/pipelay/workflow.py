@@ -42,7 +42,7 @@ from digitalmodel.orcaflex.pipelay_analysis import (
     LayOperability,
     calculate_stinger_radius,
 )
-from digitalmodel.pipelay.validation import OUTPUT_DEFAULTS, validate_settings
+from digitalmodel.pipelay.validation import OUTPUT_DEFAULTS, validate_outputs, validate_settings
 from digitalmodel.pipelay.evidence import evidence_paths, write_evidence_manifest
 from digitalmodel.common.limits import within_limit
 
@@ -170,6 +170,7 @@ def router(cfg: dict) -> dict:
     settings = cfg.get("pipelay", {})
     if not isinstance(settings, dict):
         raise ValueError('pipelay must be a mapping')
+    validate_outputs(settings.get("outputs", {}))
     method = str(settings.get("method", LayMethod.J_LAY.value)).strip().lower()
 
     if method in ("j-lay", "jlay", "j_lay"):
