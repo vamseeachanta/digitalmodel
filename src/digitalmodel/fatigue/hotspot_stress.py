@@ -129,6 +129,11 @@ def extrapolate_hotspot_linear(
     -------
     HotspotResult
     """
+    require_inputs(  # #6291: NaN passed through; t = 0 divided by zero
+        plate_thickness=(plate_thickness, 'positive'),
+        stress_at_04t=(stress_at_04t, 'finite'),
+        stress_at_10t=(stress_at_10t, 'finite'),
+    )
     hs = 1.67 * stress_at_04t - 0.67 * stress_at_10t
     d1 = 0.4 * plate_thickness
     d2 = 1.0 * plate_thickness

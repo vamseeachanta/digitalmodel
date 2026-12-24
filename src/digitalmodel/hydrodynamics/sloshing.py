@@ -112,6 +112,20 @@ def _require_finite_positive(**values: float) -> None:
             raise ValueError(f"{name} must be a finite positive number, got {value!r}")
 
 
+def _period_from_omega_sq(omega_sq: float) -> float:
+    """Return 2*pi/sqrt(omega_sq); raise ValueError if omega_sq is not finite and > 0.
+
+    A finite but extreme input (for example a 1e200 m tank) can make omega^2
+    underflow to 0 or overflow to inf; that is a bad input, not a period.
+    """
+    if not (math.isfinite(omega_sq) and omega_sq > 0):
+        raise ValueError(
+            f"omega^2 = {omega_sq!r} is not finite and positive: the tank size or g "
+            "is outside the range this screen can evaluate"
+        )
+    return 2.0 * math.pi / math.sqrt(omega_sq)
+
+
 def rectangular_tank_periods(
     length: float, fill_depth: float, n_modes: int = 3, g: float = G_STD
 ) -> List[float]:
@@ -129,7 +143,7 @@ def rectangular_tank_periods(
     while len(periods) < n_modes:
         k = n * math.pi / length
         omega_sq = g * k * math.tanh(k * fill_depth)
-        periods.append(2.0 * math.pi / math.sqrt(omega_sq))
+        periods.append(_period_from_omega_sq(omega_sq))
         n += 2  # antisymmetric modes only
     return periods
 
@@ -156,7 +170,7 @@ def cylindrical_tank_periods(
     periods: List[float] = []
     for eps in _BESSEL_J1_PRIME_ROOTS[:n_modes]:
         omega_sq = g * (eps / radius) * math.tanh(eps * fill_depth / radius)
-        periods.append(2.0 * math.pi / math.sqrt(omega_sq))
+        periods.append(_period_from_omega_sq(omega_sq))
     return periods
 
 
@@ -217,6 +231,7 @@ def oval_tank_periods(
     """
     if width <= 0 or height <= 0:
         raise ValueError("width and height must be positive")
+    _require_finite_positive(width=width, height=height, g=g)
     if not OVAL_FILL_LIMITS[0] <= fill_fraction <= OVAL_FILL_LIMITS[1]:
         raise ValueError(
             f"fill_fraction must be in [{OVAL_FILL_LIMITS[0]}, {OVAL_FILL_LIMITS[1]}], "
@@ -228,7 +243,7 @@ def oval_tank_periods(
     while len(periods) < n_modes:
         k = n * math.pi / b_s
         omega_sq = g * k * math.tanh(k * h_eq)
-        periods.append(2.0 * math.pi / math.sqrt(omega_sq))
+        periods.append(_period_from_omega_sq(omega_sq))
         n += 2  # antisymmetric transverse modes
     return periods
 
