@@ -377,6 +377,7 @@ class TestF8IsConstant:
         assert "Simplified implementation" in row
 
 
+# ---------------------------------------------------------------------------
 # BourgoineYoungROP.predict — input domain (#6421)
 # ---------------------------------------------------------------------------
 

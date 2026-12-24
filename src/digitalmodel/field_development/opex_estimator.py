@@ -20,8 +20,8 @@ Low-high values at 100k bopd, field age 5 (screening assumption, not sourced):
 Base-case OPEX per barrel at these conditions is $1.37-7.40/bbl. Amounts scale
 by (bopd/100,000)^0.7. Field age effect: the factor is 0.85 at year 0, rises
 0.03 per year to 1.0 at year 5, then maintenance costs rise
-2.5% per year after year 5, compounded. The basis string still says
-$15-50/bbl (#6279).
+2.5% per year after year 5, compounded. The basis string of every
+estimate states the same $1.37-7.40/bbl reference range.
 
 Usage
 -----
