@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import numbers
 import re
 from pathlib import Path
 from typing import Any
@@ -52,23 +53,78 @@ def _public_use_status(spec: ReportSpec) -> None:
                 block.markdown = block.markdown.replace(_USE_STATUS, _PUBLIC_USE_STATUS)
 
 
+def _count(value: Any) -> int | None:
+    """Return an integer anode count; refuse bools, floats, NaN and text."""
+    if isinstance(value, numbers.Integral) and not isinstance(value, bool):
+        return int(value)
+    return None
+
+
+_FLAT_CHECKS = (("count_by_initial_current", "initial current-output"),
+                ("count_by_final_current", "final current-output"),
+                ("count_by_mass", "anode-mass"))
+
+
+def _flat_change(check: dict[str, Any]) -> str | None:
+    needed = _count(check.get("recommended_anode_count"))
+    installed = _count(check.get("anode_count"))
+    if check.get("adequate") is not False or needed is None or installed is None \
+            or needed <= installed:
+        return None
+    governing = [label for key, label in _FLAT_CHECKS if _count(check.get(key)) == needed]
+    if not governing:
+        return None
+    text = f"Use at least {needed} anodes instead of {installed} ({needed - installed} more). "
+    if governing == ["anode-mass"]:
+        return text + ("The anode-mass check sets this count; rerun the calculation to "
+                       "confirm any other arrangement.")
+    current = [label for label in governing if label != "anode-mass"]
+    names = " and ".join(label.replace(" current-output", "") for label in current)
+    verb = "check sets" if len(current) == 1 else "checks set"
+    tail = "" if "anode-mass" in governing else ", not the anode mass"
+    return text + (f"The {names} current-output {verb} this count{tail}. Longer anodes "
+                   "have lower resistance and more output each, so fewer of them may pass; "
+                   "rerun the calculation to confirm any other arrangement.")
+
+
+def _family_change(check: dict[str, Any]) -> str | None:
+    families = check.get("families")
+    if not isinstance(families, dict) or not families:
+        return None
+    short = []
+    for name, family in sorted(families.items()):
+        if not isinstance(family, dict):
+            return None
+        needed = _count(family.get("recommended_anode_count"))
+        installed = _count(family.get("anode_count"))
+        if needed is not None and installed is not None and needed > installed:
+            failed = sorted(k for k, v in (family.get("checks") or {}).items() if v is False)
+            basis = f", {'/'.join(failed)} check" if failed else ""
+            short.append(f"{name} {needed} instead of {installed}{basis}")
+    if not short:
+        return None
+    return ("This report does not derive one replacement count for the whole structure; "
+            "each anode family is checked separately. The family records name these counts: "
+            + "; ".join(short) + ". The component records in the appendices give the count "
+            "each component needs. Rerun the calculation after any change.")
+
+
 def _recommendation(results: dict[str, Any]) -> str:
     """State the design change from the calculated counts; never invent one."""
-    if results.get("status", {}).get("result") != "FAIL":
+    verdict = results.get("status", {}).get("result")
+    if verdict == "PASS":
         return "No design change is needed for this worked example."
+    if verdict != "FAIL":
+        return ("Design adequacy is not established; the calculation records give no PASS "
+                "or FAIL verdict. Rerun the calculation before drawing a conclusion.")
     check = results.get("current_output_verification") or {}
-    needed, installed = check.get("recommended_anode_count"), check.get("anode_count")
-    if (check.get("adequate") is False and isinstance(needed, int)
-            and isinstance(installed, int) and needed > installed
-            and needed == check.get("count_by_final_current")):
-        return (f"Use at least {needed} anodes instead of {installed} "
-                f"({needed - installed} more). The final current-output check sets this "
-                "count, not the anode mass. Longer anodes have lower resistance and more "
-                "output each, so fewer of them may pass; rerun the calculation to "
-                "confirm any other arrangement.")
+    if isinstance(check, dict):
+        change = _family_change(check) or _flat_change(check)
+        if change:
+            return change
     return ("A case-specific design change is not established; the calculation records "
-            "do not name a count that passes every check. Revise the arrangement and "
-            "rerun the calculation.")
+            "available to this report name no replacement count. Revise the arrangement "
+            "and rerun the calculation.")
 
 
 def _sections(spec: ReportSpec, label: str, recommendation: str) -> list[Section]:

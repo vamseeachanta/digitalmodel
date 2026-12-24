@@ -123,3 +123,19 @@ def test_fixture_data_basis_comes_from_the_release_record() -> None:
     assert fixture_basis("manifold.yml") == "synthetic"
     with pytest.raises(ValueError, match="data basis"):
         fixture_basis("ships.yml")
+
+
+def test_index_names_only_verified_synthetic_packs_as_synthetic(tmp_path: Path) -> None:
+    import json
+    import sys
+    sys.path.insert(0, str(ROOT / "scripts/reporting"))
+    from build_cp_review_portfolio import write_index
+    coverage = json.loads((ROOT / "docs/domains/cathodic_protection/reports/coverage.json")
+                          .read_text("utf-8"))
+    write_index(tmp_path, coverage["rows"])
+    page = (tmp_path / "index.html").read_text("utf-8")
+    assert ("S01, S02, S03, S05, S06, S07, S08, S09, S10, S11: worked examples on "
+            "synthetic data, not client work.") in page
+    assert "S04: not published; the input is client-derived and pending release." in page
+    assert "A, B, C, D, E: not published; no data basis is claimed here." in page
+    assert "Worked examples on synthetic data" not in page

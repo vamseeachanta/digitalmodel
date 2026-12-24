@@ -350,6 +350,23 @@ def benchmark_rows(destination: Path) -> list[dict[str, Any]]:
 PUBLIC_USE = {"client-use-with-eor-check": "worked example only; not for design use"}
 
 
+def data_basis_note(rows: list[dict[str, Any]]) -> str:
+    """Name only rows whose release record is a verified synthetic pack."""
+    synthetic = [row["id"] for row in rows if row.get("pack_state") == "verified"
+                 and row.get("source_class") == "synthetic_repository_regression"]
+    client = [row["id"] for row in rows if row["id"] not in synthetic
+              and str(row.get("source_class", "")).startswith("client_derived")]
+    others = [row["id"] for row in rows if row["id"] not in synthetic + client]
+    text = (f"{', '.join(synthetic)}: worked examples on synthetic data, not client work."
+            if synthetic else "No row is a verified worked example on synthetic data.")
+    if client:
+        text += (f" {', '.join(client)}: not published; the input is client-derived and "
+                 "pending release.")
+    if others:
+        text += f" {', '.join(others)}: not published; no data basis is claimed here."
+    return f"<p>{html.escape(text)}</p>"
+
+
 def write_index(destination: Path, rows: list[dict[str, Any]]) -> None:
     summary = coverage_summary(rows)
     write_json(destination / "coverage.json", {"summary": summary, "rows": rows,
@@ -368,7 +385,7 @@ def write_index(destination: Path, rows: list[dict[str, Any]]) -> None:
                        f"<td>{html.escape(PUBLIC_USE.get(row.get('use_status', ''), row.get('use_status', row.get('reason', ''))))}</td></tr>")
     page = '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width">'
     page += '<title>CP worked examples</title><style>body{font:16px system-ui;max-width:1100px;margin:2rem auto;padding:1rem}td,th{padding:.6rem;border:1px solid #ccc;text-align:left}table{border-collapse:collapse}div{overflow:auto}</style>'
-    page += '<h1>CP worked examples — incomplete</h1><p>Worked examples on synthetic data, not client work. No engineering acceptance is implied. Comprehensive visual/UI/print review deferred by owner.</p>'
+    page += '<h1>CP worked examples — incomplete</h1>' + data_basis_note(rows) + '<p>No engineering acceptance is implied. Comprehensive visual/UI/print review deferred by owner.</p>'
     page += f'<p>{summary["verified"]} of {summary["required"]} packs verified. Benchmark blockers do not count as completed reports.</p>'
     page += '<p>Calculation PASS does not establish route eligibility or engineering approval. Proposed reporting conventions apply only to this portfolio.</p>'
     page += '<div><table><tr><th>Case</th><th>Structure</th><th>Pack</th><th>Calculation</th><th>Use status / gap</th></tr>'
