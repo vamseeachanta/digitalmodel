@@ -2,7 +2,7 @@
   "artifacts": {
     "README.md": "cb015a6e2a755af16e71cd3e16add2bebada4ad684681f66f5952c6cc8f4f7d9",
     "changes.json": "8f504b0e7b5d8e254e4a6471159d4f3fc91ac8deae5b28c4fa0b5339e6895585",
-    "index.html": "d28cfea20041ba83af071cbf9441d033068679db1757cb7971176c894ecab2f2",
+    "index.html": "6fe2017d8165ebeef5b12da774cb8489470178ef3298771c7044b5ff7ec8b98b",
     "results.json": "b40f3f3da5d2a723004d0594e375f301341d186e87212ac2928fbcb3dc8d5e36"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
@@ -14,7 +14,7 @@
     "docs/domains/passing_ship/wang_benchmark/REPORT.md": "28910cc18154cbaab4cad367de3af7cec92ee5ebf4a6cfce8cd2de527db6d751",
     "docs/reports/modules/passing_ship/build_worked_example.py": "ca79efdf01120b0cfb783856b97ee139a54a85e404ec842a10be1ee2dd1c58ba",
     "scripts/reports/build_passing_ship_module_report.py": "84a4acd443810dc0caf4904084c436924ae60f4bc3acbc24ff677243e07d59c4",
-    "src/digitalmodel/hydrodynamics/passing_ship/CONVENTIONS.md": "0a775d7d8db08c52fb1bd475e691a40d4ee33bd514af44f328c0d77ae0c7c45e",
+    "src/digitalmodel/hydrodynamics/passing_ship/CONVENTIONS.md": "8ce182f3ede79cd7ffb714a33297b27e95b2a6a8d772b90b40db6858fbc8433c",
     "src/digitalmodel/hydrodynamics/passing_ship/__init__.py": "646c1a8471e719e1434a62e24180044f42ef02a5128cd6d42422ee6c9d3d8fe3",
     "src/digitalmodel/hydrodynamics/passing_ship/analysis.py": "7326e46d97665d7c1cf93cbcc3209e00b563036325a8b8f8716a2884b6f31a28",
     "src/digitalmodel/hydrodynamics/passing_ship/benchmark_report.py": "af47298b50548c9b7e4d85f242dee0453b52e092b7b498c193fa2b4e9fe82746",

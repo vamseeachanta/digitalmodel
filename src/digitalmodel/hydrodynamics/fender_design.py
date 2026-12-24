@@ -955,8 +955,10 @@ _FT = 0.3048
 #: 20,000 tons)") covers 1,000 to 20,000 LT and Fig. 5-4 ("Large Ship") 5,000
 #: to 100,000 LT. Below 5,000 LT the rows are Fig. 5-3; from 5,000 to 20,000 LT,
 #: where both figures apply, each class takes the larger of the two figures
-#: (Fig. 5-3 is higher for the moderate class, by up to 0.07 ft/s at 5,000 LT,
-#: Fig. 5-4 for the sheltered class from 8,000 LT); above 20,000 LT Fig. 5-4.
+#: (Fig. 5-3 is higher for the moderate class up to 10,000 LT, by up to 0.07 ft/s
+#: at 5,000 LT; Fig. 5-4 is higher for the sheltered class from 8,000 LT, the
+#: moderate class at 15,000 LT and the exposed class at 6,000 and 8,000 LT);
+#: above 20,000 LT Fig. 5-4.
 #: Both figures were digitized from the gridlines of the WBDG copy (+/-0.015
 #: ft/s, the largest spread between two independent readings): Fig. 5-3 at 5,000 / 6,000 / 8,000 / 10,000 / 15,000 /
 #: 20,000 LT gives 0.36 / 0.34 / 0.31 / 0.28 / 0.25 / 0.24 (sheltered),

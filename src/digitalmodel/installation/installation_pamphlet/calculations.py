@@ -4,10 +4,13 @@ Every function here is a composable "workflow" step. They are deterministic:
 no ``datetime.now``, no randomness, no network. The only file IO permitted is
 through the explicit ``load_*`` helpers, which take an explicit path argument.
 
-Physics / numbers are NOT invented here — they are produced by validated
+Apart from the splash-zone screen named below, physics / numbers are NOT
+invented here — they are produced by validated
 digitalmodel engines (``vessel_suitability``, ``operation_envelope``,
-``weather_window``, parametric RAO database). This module only orchestrates and
-shapes those engine outputs into the pamphlet data structure.
+``weather_window``, parametric RAO database). This module orchestrates and
+shapes those engine outputs into the pamphlet data structure; the one local
+closed-form calculation is the per-structure splash-zone screen
+(``compute_splashzone_envelope``).
 """
 
 from __future__ import annotations
