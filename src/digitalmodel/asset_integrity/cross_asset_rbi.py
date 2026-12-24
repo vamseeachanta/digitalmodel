@@ -26,6 +26,7 @@ from __future__ import annotations
 
 import math
 import os
+import re
 import warnings
 from typing import IO, Optional, Sequence, Union
 
@@ -105,6 +106,10 @@ def adjusted_pof_category(
     return int(min(5.0, max(1.0, cat)))
 
 
+# read_csv's name for the Nth exact repeat of a header name X: "X.N".
+_MANGLED = re.compile(r"(.+)\.(\d+)", re.DOTALL)
+
+
 def _parse_number(asset: str, column: str, text: str) -> float:
     try:
         value = float(text)
@@ -125,8 +130,11 @@ def load_asset_register(
     ``source`` is a path or an open text file. The header must hold
     :data:`REQUIRED_COLUMNS` (any order; extra columns kept as text). Header
     names and cells are stripped of surrounding spaces; header names that are
-    equal after the strip are refused. Every cell is read as text, so
-    ``asset_id`` "007" keeps its zeros.
+    equal after the strip are refused, exact repeats included. pandas renames
+    an exact repeat ``X`` to ``X.1``, so a header holding both ``X`` and
+    ``X.N`` (N a whole number) is refused as a duplicate, even when ``X.N``
+    was written in the file. Every cell is read as text, so ``asset_id``
+    "007" keeps its zeros.
 
     Refused with ValueError naming the asset: a blank or duplicate
     ``asset_id``; a :data:`NUMERIC_COLUMNS` cell that is blank, not a number,
@@ -159,8 +167,16 @@ def load_asset_register(
     raw.columns = [str(c).strip() for c in raw.columns]
     # "asset_id" and "asset_id " are distinct to read_csv but equal after the
     # strip; to_dict would keep only the last and hide the first's cells.
+    # An exact repeat is renamed by read_csv before the strip ("est_cost" ->
+    # "est_cost.1"), and its cells would skip every check; refuse it too.
     names = list(raw.columns)
-    dup = sorted({c for c in names if names.count(c) > 1})
+    dup = {c for c in names if names.count(c) > 1}
+    dup |= {
+        base
+        for c in names
+        if (m := _MANGLED.fullmatch(c)) and (base := m.group(1).strip()) in names
+    }
+    dup = sorted(dup)
     if dup:
         raise ValueError(f"asset register has duplicate columns {dup}")
     missing = [c for c in REQUIRED_COLUMNS if c not in raw.columns]
