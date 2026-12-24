@@ -250,6 +250,7 @@ paths = [
     "tests/security/test_issue_620_remediation.py",
     "tests/security/test_review_20260523_remaining.py",
     "tests/seismic/test_baseline.py",
+    "tests/seismic/test_design_spectra.py",
     "tests/seismic/test_elastic_layer.py",
     "tests/seismic/test_mdof.py",
     "tests/seismic/test_readers.py",
