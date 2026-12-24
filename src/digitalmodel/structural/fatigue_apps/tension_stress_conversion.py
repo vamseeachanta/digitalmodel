@@ -321,7 +321,7 @@ class TensionStressConverter:
             # Add to summary
             results.append({
                 'file': file_path.name,
-                'location': location or 'default',
+                'location': 'default' if location is None else location,
                 'num_ranges': result['statistics']['num_ranges'],
                 'max_stress_mpa': result['statistics']['max_stress'],
                 'mean_stress_mpa': result['statistics']['mean_stress'],

@@ -91,6 +91,22 @@ def test_location_zero_applies_its_scf(tmp_path):
     assert float(conv.convert_tension_to_stress(250.0, 0)) == pytest.approx(500.0)
 
 
+@pytest.mark.parametrize("ids", [[0, 1, 3], [0.0, 1.0, 3.0]], ids=["int", "float"])
+def test_location_zero_is_labelled_in_the_batch_summary(tmp_path, monkeypatch, ids):
+    # Round 2 point 1: the summary row of a location-0 file said "default" while its SCF was applied
+    files = ["FC001_0_cycles.csv", "FC001_1_cycles.csv", "FC001_9_cycles.csv"]
+    lookup, scf, cycles, out = _cli_inputs(tmp_path, {"location": ids, "scf": [2.0, 1.5, 1.3]}, files)
+    _run_cli(monkeypatch, lookup, scf, cycles, out)
+    summary = pd.read_csv(out / "stress_conversion_summary.csv", dtype={"location": str}).set_index("file")
+    # 250 x 2.0 = 500.0 and 250 x 1.5 = 375.0; "9" has no SCF entry, so 250 x 1.0 = 250.0
+    assert summary.loc["FC001_0_cycles.csv", "max_stress_mpa"] == pytest.approx(500.0)
+    assert float(summary.loc["FC001_0_cycles.csv", "location"]) == 0.0
+    assert float(summary.loc["FC001_1_cycles.csv", "location"]) == 1.0
+    assert summary.loc["FC001_1_cycles.csv", "max_stress_mpa"] == pytest.approx(375.0)
+    assert summary.loc["FC001_9_cycles.csv", "location"] == "default"
+    assert summary.loc["FC001_9_cycles.csv", "max_stress_mpa"] == pytest.approx(250.0)
+
+
 def test_unmatched_file_logs_a_warning(tmp_path, monkeypatch, caplog):
     lookup, scf, cycles, out = _cli_inputs(
         tmp_path, {"location": ["Strut1_top"], "scf": [1.15]}, ["FC001_cycles.csv"])
