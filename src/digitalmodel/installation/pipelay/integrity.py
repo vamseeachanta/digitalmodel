@@ -29,6 +29,7 @@ import math
 from dataclasses import dataclass
 
 from digitalmodel.common.limits import within_limit
+from digitalmodel.common import validate as _v
 
 # Standard acceleration of gravity [m/s^2].
 G_STANDARD: float = 9.80665
@@ -63,12 +64,14 @@ G_STANDARD: float = 9.80665
 
 def _positive(**values: float) -> None:
     for name, value in values.items():
+        _v.real(name, value)  # a boolean, None or text is a TypeError
         if not math.isfinite(value) or value <= 0:
             raise ValueError(f"{name} must be finite and positive")
 
 
 def _nonnegative(**values: float) -> None:
     for name, value in values.items():
+        _v.real(name, value)  # a boolean, None or text is a TypeError
         if not math.isfinite(value) or value < 0:
             raise ValueError(f"{name} must be finite and >= 0")
 
