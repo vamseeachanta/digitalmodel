@@ -64,6 +64,11 @@ def h_external_axial(u: float, length: float, sw: dict = SW) -> float:
     Local Nu_x = 0.0308 Re_x^0.8 Pr^(1/3) (uniform heat flux, Incropera Eq. 7.46);
     the length-mean wall excess temperature is dT(L)/1.2, so h_mean = 1.2 h(L).
     """
+    # #6299: NaN gave a NaN h; zero length divided by zero; u < 0 gave a complex power.
+    if not (math.isfinite(u) and u > 0):
+        raise ValueError(f"u must be finite and > 0 m/s, got {u!r}")
+    if not (math.isfinite(length) and length > 0):
+        raise ValueError(f"length must be finite and > 0 m, got {length!r}")
     nu = sw["mu"] / sw["rho"]
     pr = sw["mu"] * sw["cp"] / sw["k"]
     re = u * length / nu

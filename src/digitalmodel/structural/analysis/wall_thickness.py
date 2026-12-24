@@ -100,6 +100,40 @@ class FabricationType(Enum):
     ERW = "erw"
 
 
+def wall_tolerance_os_f101_2005(wall_thickness, fabrication) -> float:
+    """Negative wall tolerance as a fraction of the nominal wall (#5704).
+
+    DNV-OS-F101 (January 2000, amended October 2005) Table 6-14, p. 63,
+    wall thickness rows. Welded pipe: t <= 15 mm 0.75 mm, 15 < t < 20 mm
+    1.0 mm, t >= 20 mm 1.0 mm (minus side). Seamless pipe: t < 20 mm 12.5 % t,
+    t >= 20 mm 10 % t but max. 3 mm. ``wall_thickness`` is the specified
+    nominal wall in metres; ``fabrication`` a :class:`FabricationType` or its
+    value, every route but ``SEAMLESS`` being welded. The result is the
+    ``PipeGeometry.fabrication_tolerance`` input. That field's 0.125 default
+    is only the seamless t < 20 mm row.
+    """
+    if (
+        isinstance(wall_thickness, (bool, np.bool_))
+        or not isinstance(wall_thickness, (int, float, np.integer, np.floating))
+    ):
+        raise ValueError("Wall thickness must be a real number in metres")
+    t = float(wall_thickness)
+    if not math.isfinite(t) or t <= 0:
+        raise ValueError("Wall thickness must be finite and positive")
+    try:
+        route = FabricationType(fabrication)
+    except ValueError:
+        raise ValueError(f"Unknown fabrication route: {fabrication!r}") from None
+    t_mm = round(t * 1000.0, 9)
+    if route is FabricationType.SEAMLESS:
+        if t_mm < 20.0:
+            return 0.125
+        return min(0.10 * t_mm, 3.0) / t_mm
+    if t_mm <= 15.0:
+        return 0.75 / t_mm
+    return 1.0 / t_mm
+
+
 # ---------------------------------------------------------------------------
 # Dataclasses
 # ---------------------------------------------------------------------------
@@ -111,7 +145,9 @@ class PipeGeometry:
     outer_diameter: float
     wall_thickness: float
     corrosion_allowance: float = 0.0
-    fabrication_tolerance: float = 0.125  # 12.5 % default per DNV
+    # 0.125: DNV-OS-F101 (2000/2005) Table 6-14 seamless t < 20 mm row only;
+    # other routes and walls: wall_tolerance_os_f101_2005().
+    fabrication_tolerance: float = 0.125
 
     def __post_init__(self):
         for field_name, label in (
@@ -286,7 +322,8 @@ class DesignFactors:
         """Safety class resistance factor for the other limit states.
 
         DNV-OS-F101 (October 2013) Table 5-3, row "Other". It applies to
-        collapse (Eq. 5.10) and propagation buckling (Eq. 5.15).
+        collapse (Eq. 5.10), propagation buckling (Eq. 5.15) and combined
+        loading (Eq. 5.28).
         """
         return {
             SafetyClass.LOW: 1.04,
@@ -487,7 +524,8 @@ class WallThicknessAnalyzer:
         smys = self.material.smys
         alpha_fab = self.material.alpha_fab
 
-        gamma_sc = self.factors.gamma_sc
+        # Eq. 5.28: gamma_SC from the "other" row of Table 5-3 (#6112)
+        gamma_sc = self.factors.gamma_sc_other
         gamma_m = self.factors.gamma_m
 
         # Plastic moment capacity — Eq 5.24
