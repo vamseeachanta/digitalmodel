@@ -88,6 +88,8 @@ def test_valid_boundary_values_still_accepted():
 # 89.745 deg: exp(pi*tan(phi)) = 3.62065e306 times tan(45 + phi/2)**2 = 201940.5
 #   overflows Nq. 89.74 deg: Nq = 8.94754e305 is finite, Ngamma ~ 2.958e308 is not.
 # 89.738 deg: all factors finite; q_ult ~ 1.582e307 kPa times A' = 16 m2 is not.
+# Before the fix the workflow gave inf and "pass" at 89.74 and 89.738 deg, and at
+# 89.745 deg 0 * inf = NaN in c' * Nc gave NaN and "fail".
 @pytest.mark.parametrize("phi", [89.745, np.float64(89.745)])
 def test_bearing_factor_product_overflow_is_refused(phi):
     from digitalmodel.geotechnical.mudmat import bearing_capacity_factors
@@ -96,7 +98,9 @@ def test_bearing_factor_product_overflow_is_refused(phi):
         bearing_capacity_factors(phi)
 
 
-@pytest.mark.parametrize("phi", [89.745, 89.74, 89.738, np.float64(89.74)])
+@pytest.mark.parametrize(
+    "phi", [89.745, 89.74, 89.738, np.float64(89.745), np.float64(89.74), np.float64(89.738)]
+)
 def test_overflowing_drained_capacity_is_refused(phi):
     with pytest.raises(ValueError):
         _drained(friction_angle_deg=phi)
@@ -107,9 +111,29 @@ def test_large_finite_angle_below_overflow_still_returns_finite_capacity():
     assert math.isfinite(r.vertical_capacity_kn) and r.vertical_capacity_kn > 0.0
 
 
-def test_overflowing_cohesion_times_area_is_refused():
-    with pytest.raises(ValueError, match="not finite"):
+def test_overflowing_bearing_pressure_is_refused():
+    # c' * Nc = 1e307 * 30.13963 = 3.01396e308 kPa > 1.797693e308, so q_ult is
+    # inf; c' * A' = 1e307 * 16 = 1.6e308 kN (the sliding term) is still finite.
+    with pytest.raises(ValueError, match="q_ult_kpa is not finite"):
         _drained(effective_cohesion_kpa=1e307)
+
+
+def test_overflowing_sliding_capacity_alone_is_refused():
+    # V tan(75 deg) = 1e308 * 3.7320508 = 3.73205e308 kN overflows, while the
+    # vertical capacity stays 2604.064 kN (it does not depend on V).
+    with pytest.raises(ValueError, match="sliding_capacity_kn is not finite"):
+        _drained(vertical_load_kn=1e308, interface_friction_angle_deg=75.0)
+
+
+@pytest.mark.parametrize("phi", [120.0, np.float64(120.0), np.int32(120)])
+def test_undrained_ignores_out_of_range_soil_angle(phi):
+    # Undrained mode uses phi = 0 and ignores friction_angle_deg (documented).
+    # 5 m x 10 m, su = 10: 10 * 50 * (2 + pi) * (1 + 0.2 * 5/10) = 2827.876 kN.
+    r = mudmat_bearing_capacity(
+        5.0, 10.0, 0.0, "undrained", 6.0, 500.0,
+        undrained_shear_strength_kpa=10.0, friction_angle_deg=phi,
+    )
+    assert r.vertical_capacity_kn == pytest.approx(500.0 * (2.0 + math.pi) * 1.1)
 
 
 def _workflow_cfg(tmp_path, phi, design=None):

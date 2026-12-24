@@ -13,6 +13,7 @@ arguments even when the selected drainage condition does not use them.
 | 2 | 2026-10-20 | Validate horizontal load and safety factor before summary output, collect the examples in normal tests, and identify the example values as synthetic. |
 | 3 | 2026-10-20 | Fail sliding screening when positive load has no positive resistance, check hand-derived capacities, and explain configuration coercion limits. |
 | 4 | 2026-12-10 | Add the `horizontal_load_kn` calculator argument, which lowers the bearing capacity through the load-inclination factors. |
+| 5 | 2026-12-23 | #5990: refuse negative strength, an interface angle outside [0, 90) deg, a drained soil angle of 90 deg or more, and any non-finite factor or capacity from overflow. |
 
 ## Input contract
 
@@ -34,8 +35,9 @@ angle in the drained sliding calculation.
 Python's [3.11 `math.isfinite` reference](https://docs.python.org/3.11/library/math.html#math.isfinite)
 defines NaN and both infinities as non-finite, and zero as finite. Boolean rejection
 is an additional calculator contract. The existing physical range checks still
-apply after this validation. No additional engineering coefficient, friction-angle
-limit, or unit-weight sign limit is introduced.
+apply after this validation. The range limits added by #5990 (negative strength,
+interface angle, drained soil angle below 90 degrees) and the overflow refusal are
+described below. No engineering coefficient or unit-weight sign limit is introduced.
 
 ## Worked example
 
@@ -172,6 +174,7 @@ validation or change any of these modules.
 | `liquefaction.py` | Acceleration, magnitude, stress and required safety factor include positivity comparisons. | Audit scalar and layer inputs. |
 
 Finite input alone does not guarantee finite output: extreme finite values may
-overflow. Wider physical validity limits, overflow handling, and validation in
-other calculators remain outside this change.
-Atlas data and calculator source bytes are retained.
+overflow. Since #5990 this calculator refuses such an overflow (see above) rather
+than report it. Wider physical validity limits, such as a realistic upper soil
+angle, and validation in other calculators remain outside this change.
+Atlas grid values are retained; the calculator source changes only to add the #5990 refusals.
