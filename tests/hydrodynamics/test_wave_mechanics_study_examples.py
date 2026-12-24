@@ -88,7 +88,7 @@ def test_design_wave_depth_cap():
 
 def test_morison_pile_pinned_case():
     r = morison_pile_load(6.0, 10.0, 50.0, 2.0)
-    assert r["base_shear_kn"] == pytest.approx(183.0, rel=1e-3)
+    assert r["base_shear_kn"] == pytest.approx(184.4, rel=1e-3)
     assert r["mudline_moment_knm"] == pytest.approx(5855.7, rel=1e-3)
     # inertia-dominated regime: peak shear near the inertia amplitude
     assert r["base_shear_kn"] == pytest.approx(r["inertia_amplitude_kn"], rel=0.02)

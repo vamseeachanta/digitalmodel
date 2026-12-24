@@ -54,7 +54,7 @@ Hs = 4 m, Tp = 10 s; input values and results below are asserted in `tests/hydro
 | JONSWAP: m2 | 0.6507 m²/s² |
 | Deep-water k at T = 10 s | 0.04026 1/m (ω²/g) |
 | Design wave Hmax at h = 100 m | 7.44 m (1.86 Hs, below the 0.78h limit of 78 m) |
-| Morison pile, H = 6 m, T = 10 s, h = 50 m, D = 2 m, C_D = 1.0, C_M = 2.0 | Base shear 183.0 kN; mudline moment 5855.7 kN·m |
+| Morison pile, H = 6 m, T = 10 s, h = 50 m, D = 2 m, C_D = 1.0, C_M = 2.0 | Peak base shear 184.4 kN; peak mudline moment 5855.7 kN·m (each at its own phase) |
 | Heave-type RAO (ωn = 0.6 rad/s, ζ = 0.1) × JONSWAP | m0 = 10.29; significant amplitude 6.416; P(X > 2.0) = 0.823 |
 | Holtrop-Mennen, 121.92 m hull, 7.72 m/s | R_T = 195.7 kN |
 

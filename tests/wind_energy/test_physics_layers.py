@@ -232,6 +232,43 @@ def test_design_wave_cap():
     assert capped and h == pytest.approx(0.78 * 20.0)
 
 
+def test_morison_base_shear_is_the_peak_over_the_cycle():
+    """Issue #6374: shear and moment peak at different phases.
+
+    The independent ``wave_loads.loads.morison_member_load`` (Airy + Wheeler)
+    gives a peak shear of 15.1922 kN for this wave (issue #6374).
+    """
+    both = waves.morison_pile_load(2.0, 8.0, 30.0, 1.0)
+    inertia = waves.morison_pile_load(2.0, 8.0, 30.0, 1.0, 0.0, 2.0)
+    drag = waves.morison_pile_load(2.0, 8.0, 30.0, 1.0, 1.0, 0.0)
+    assert both["base_shear_kn"] >= max(inertia["base_shear_kn"], drag["base_shear_kn"])
+    assert both["base_shear_kn"] == pytest.approx(15.1922, rel=1e-3)
+    assert both["shear_phase_deg"] == pytest.approx(272.5) and both["phase_deg"] == pytest.approx(277.5)
+    # moment unchanged: still the peak moment at its own phase
+    assert both["mudline_moment_knm"] >= max(inertia["mudline_moment_knm"], drag["mudline_moment_knm"])
+
+
+@pytest.mark.parametrize("name, value", [
+    ("height_m", float("nan")), ("height_m", None), ("height_m", True), ("height_m", "2"),
+    ("height_m", 0.0), ("period_s", -8.0), ("depth_m", float("inf")), ("diameter_m", 0.0),
+    ("cd", -1.0), ("cm", float("nan")), ("rho", 0.0), ("n_z", 1), ("n_z", 80.0), ("n_phase", True),
+    ("stretching", "Wheeler"), ("stretching", None), ("height_m", 60.0),  # trough below the seabed
+])
+def test_morison_pile_load_refuses_bad_input(name, value):
+    kw = dict(height_m=2.0, period_s=8.0, depth_m=30.0, diameter_m=1.0)
+    kw[name] = value
+    with pytest.raises((TypeError, ValueError), match=name):  # refused at the boundary, by name
+        waves.morison_pile_load(**kw)
+
+
+def test_morison_pile_load_accepts_numpy_scalars():
+    ref = waves.morison_pile_load(2.0, 8.0, 30.0, 1.0, n_z=80, n_phase=144)
+    r = waves.morison_pile_load(np.float32(2.0), np.int32(8), np.int64(30), np.float64(1.0),
+                                n_z=np.int32(80), n_phase=np.int64(144))
+    assert r["base_shear_kn"] == pytest.approx(ref["base_shear_kn"], rel=1e-12)
+    assert type(r["wave_height_m"]) is float and type(r["period_s"]) is float
+
+
 # --- monopile ---------------------------------------------------------------
 
 
