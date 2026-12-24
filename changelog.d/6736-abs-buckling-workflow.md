@@ -1,0 +1,1 @@
+- ABS 3-2-A4/9.1 buckling workflow for one longitudinal and its plate: mode utilisations, flange check and a one-page Markdown report (`structural_analysis.abs_buckling_workflow`, part of #6736).
