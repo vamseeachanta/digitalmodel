@@ -354,10 +354,13 @@ def test_lookup_refuses_a_fixed_input_with_another_value():
 NOT_REAL = [True, np.bool_(True), np.array(True), np.array([True]),
             np.array(True, dtype=object), np.array(False), np.array([2.0]),
             np.array(2.0, dtype=object), np.complex128(2 + 3j), complex(2, 0),
-            np.timedelta64(2), np.datetime64("2026-01-01"), "2", None]
+            np.timedelta64(2), np.datetime64("2026-01-01"), "2", None,
+            # Masked (missing) NumPy values: .item() would drop the mask.
+            np.ma.masked, np.ma.array([0.5, 2.0], mask=[False, True])[1],
+            np.ma.array(2.0, mask=True), np.ma.array(2.0)]
 
 
-@pytest.mark.parametrize("bad", NOT_REAL, ids=repr)
+@pytest.mark.parametrize("bad", NOT_REAL, ids=lambda b: f"{type(b).__name__}:{b!r}")
 def test_inputs_that_are_not_real_numbers_are_refused(small, bad):
     from decimal import Decimal
 
@@ -374,6 +377,26 @@ def test_inputs_that_are_not_real_numbers_are_refused(small, bad):
         mb.lookup_capacity(small["clay_footprint"], B=1.0, L_B=2.0, D=0.5, su=20.0, h=bad)
     with pytest.raises(TypeError):
         mb.lookup_capacity(small["clay_footprint"], B=1.0, L_B=2.0, D=0.5, su=Decimal("20"))
+
+
+def test_a_masked_value_is_refused_not_read_as_its_hidden_data(small):
+    # r3 read a masked D as 0.0 (np.ma.masked) and returned the D = 0 capacity, trusted.
+    t = small["clay_footprint"]
+    missing_d = np.ma.array([0.5, 2.0], mask=[False, True])[1]
+    with pytest.raises(TypeError):
+        mb.lookup_capacity(t, ["vcap_kn"], su=20.0, D=missing_d, B=1.0, L_B=2.0)
+    with pytest.raises(TypeError):
+        mb.lookup_capacity(t, ["vcap_kn"], su=20.0, D=0.5, B=1.0, L_B=2.0,
+                           h=np.ma.masked)
+    for name in ("B", "L_B", "D", "V", "h", "e", "su"):
+        kw = dict(condition="undrained", B=2.0, L_B=2.0, D=1.0, V=1000.0, h=0.0, e=0.0,
+                  su=20.0)
+        kw[name] = np.ma.array(kw[name], mask=True)
+        with pytest.raises(TypeError):
+            mb.cell(**kw)
+    # An unmasked element of a masked array is a plain NumPy scalar and is accepted.
+    present_d = np.ma.array([0.5, 2.0], mask=[False, True])[0]
+    assert mb.lookup_capacity(t, ["vcap_kn"], su=20.0, D=present_d, B=1.0, L_B=2.0).trusted
 
 
 def test_a_0d_real_array_is_its_value(small):

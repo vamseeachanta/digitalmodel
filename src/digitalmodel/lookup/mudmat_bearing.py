@@ -156,9 +156,14 @@ def _real(x, name: str = "value") -> float:
     Accepted: ``int``, ``float`` and the NumPy integer and floating scalars, and a
     0-d NumPy array holding one of these. Refused: ``bool`` and ``np.bool_`` (also
     wrapped in a 0-d array), arrays with one or more dimensions, object arrays,
-    complex numbers, ``np.timedelta64`` and ``np.datetime64``, strings, ``Decimal``
-    and ``None``. A non-finite value is passed on (the callers refuse it).
+    complex numbers, ``np.timedelta64`` and ``np.datetime64``, strings, ``Decimal``,
+    ``None`` and any ``np.ma.MaskedArray`` (``np.ma.masked``, a masked element, a
+    masked or unmasked 0-d masked array). A non-finite value is passed on (the callers refuse it).
     """
+    if isinstance(x, np.ma.MaskedArray):
+        # A masked (missing) value: .item() would drop the mask and give 0 or the
+        # hidden data. Refuse every masked array, masked or not.
+        raise TypeError(f"{name} must be a real number, got a masked array {x!r}")
     if isinstance(x, np.ndarray):
         if x.ndim != 0 or x.dtype == object:
             raise TypeError(f"{name} must be a real number, got an array {x!r}")
@@ -378,7 +383,7 @@ def lookup_capacity(table: Table, outputs: Optional[Sequence[str]] = None,
 
     Refused: a missing swept input, a value that is not a real number (see
     :func:`_real`: Booleans, also wrapped in a 0-d array, arrays, complex numbers,
-    time deltas, strings and ``Decimal``), a non-finite value, a key that is neither a
+    time deltas, strings, ``Decimal`` and masked arrays), a non-finite value, a key that is neither a
     swept input nor a fixed input of the table, and a fixed input given with a
     value other than the table's (for example ``h=0.2`` in ``clay_footprint``,
     which holds h at 0). A fixed input equal to the table's value is accepted.

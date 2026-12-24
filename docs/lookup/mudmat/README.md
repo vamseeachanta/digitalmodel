@@ -124,7 +124,7 @@ Figure 1: Left, drained capacity for c' 5 kPa near phi' = 0: the diamonds (phi' 
 curves for phi' > 0, by much when H > 0 and slightly at H = 0 (sc 1.1 against 1.0972, dc 1.04
 against 1.0389). Right, undrained utilisation against eccentricity: it rises with e and with H. The
 H/V = 0.25 line ends where the base slides (e above 1.875 m); the other two leave the plot at
-utilisation 2. The H/V = 0 line has a kink at e = 2.25 m, where B' = 5 - 2e = 0.5 m = D, so
+utilisation 2. The H/V = 0 line steps up at e = 2.25 m, where B' = 5 - 2e = 0.5 m = D, so
 k changes from D/B' to arctan(D/B').
 
 ## How to read the table
@@ -149,7 +149,9 @@ r.flags       # {"bearing_ok": True, "slides": False, "overturns": False, ...}
 * `lookup_capacity` and `cell` accept a real number: `int`, `float`, a NumPy integer or float, or
   a 0-d NumPy array holding one. They refuse with TypeError a Boolean (also `np.bool_` and a
   Boolean in a 0-d array), an array with one or more dimensions, an object array, a complex number,
-  `np.timedelta64`, `np.datetime64`, a string, `Decimal` and `None`.
+  `np.timedelta64`, `np.datetime64`, a string, `Decimal`, `None` and a NumPy masked array
+  (`np.ma.masked`, a masked element, or any 0-d masked array, masked or not), so a missing value
+  never gives a capacity.
 * `lookup_capacity` refuses a NaN or infinite input, a missing axis, a key that is not an
   input of the table, and a fixed input with another value than the table's (for example `h=0.2`
   in `clay_footprint`, which holds h at 0). A fixed input equal to the table's value is accepted.
@@ -232,7 +234,7 @@ phi' 45 gives 23,580,391 kN and 23,877,931 kN (1.26 %). The test and `summary.js
 | Value | Used | Checked against | Status |
 |---|---|---|---|
 | Nq = exp(pi tan phi) tan^2(45 + phi/2), Nc = (Nq - 1) cot phi | module | Qureshi et al. (2026), Geotech. Eng. J. SEAGS & AGSSEA, doi 10.14456/seagj.2026.4, Eqs. 33-34; Wikipedia, "Bearing capacity" (Nq in the equivalent (1 + sin phi)/(1 - sin phi) form) | confirmed |
-| Nc = 2 + pi at phi = 0 | module | Molina and Kellezi (2016), 25th EYGEC, ISSMGE online library, Eq. 2 (2 + pi, additive undrained form); USACE EM 1110-1-1905, Table 4-4, phi = 0 row (read by the second reader; HTTP 403 here) | confirmed |
+| Nc = 2 + pi at phi = 0 | module | Molina and Kellezi (2016), 25th EYGEC, ISSMGE online library, Eq. 2 (2 + pi, additive undrained form); USACE EM 1110-1-1905, Table 4-4, phi = 0 row (cited by the first reader, not read; HTTP 403 here) | confirmed |
 | Ngamma = 1.5 (Nq - 1) tan phi (Brinch Hansen 1970) | module | Lyamin, Salgado, Sloan and Prezzi, "Two- and three-dimensional bearing capacity of footings in sand" (author copy, Purdue, 26 Nov 2006), Eq. 5; Qureshi et al., Eq. 35 | confirmed |
 | sgamma = 1 - 0.4 B/L | module | Lyamin et al., Table 1; Qureshi et al., Eq. 38 | confirmed |
 | sq = 1 + (B/L) tan phi | module | Lyamin et al., Table 1 and Qureshi et al., Eq. 22, both give this as **Vesic's** (1973) form; both give Brinch Hansen's (1970) as 1 + (B/L) sin phi (Eq. 36) | confirmed as Vesic's form; the module labels its factors Brinch Hansen |
@@ -241,7 +243,7 @@ phi' 45 gives 23,580,391 kN and 23,877,931 kN (1.26 %). The test and `summary.js
 | Undrained sc = 1 + 0.2 B/L, dc = 1 + 0.4 k | module (as a product; the Brinch Hansen form is additive, #5989) | Qureshi et al., Eqs. 18, 27 (additive s'c, d'c); Molina and Kellezi, Eq. 2 (additive form, no values) | **assumed** (values from one source) |
 | iq = (1 - 0.5 H/(V + A c cot phi))^5, igamma = (1 - 0.7 H/(...))^5, ic = iq - (1 - iq)/(Nq - 1) | module | Qureshi et al., Eqs. 39-41. Van Baars, "100 year Prandtl's wedge" (University of Luxembourg report), Eq. 12.3, attributes a different inclination form to Brinch Hansen (1970) | **assumed** (one source; another differs) |
 | Undrained ic = 0.5 + 0.5 sqrt(1 - H/(A' su)) | module (as a product) | not found in a public source fetched here | **assumed** |
-| Effective area B' = B - 2e, L' = L - 2e | module | FHWA GEC 6, Eqs. 6-6 and 6-7; USACE EM 1110-1-1905, Eqs. 4-4a and 4-4b (both read by the second reader; HTTP 500 and 403 here) | **assumed** until read here |
+| Effective area B' = B - 2e, L' = L - 2e | module | FHWA GEC 6, Eqs. 6-6 and 6-7; USACE EM 1110-1-1905, Eqs. 4-4a and 4-4b (both cited by the first reader, not read; HTTP 500 and 403 here) | **assumed** until read here |
 | Axis ranges | axes | the Deckhand tool limits | not a code value |
 
 Table 4: Sources. No licensed text is quoted, and no copy of a standard was used. The module cites
