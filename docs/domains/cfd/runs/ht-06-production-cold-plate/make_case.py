@@ -404,7 +404,7 @@ def main():
     state = {"solver": "chtMultiRegionSimpleFoam", "ranks": a.np, "partition": "hierarchical",
              "partition_md5": of.partition_md5(case, regions), "cells": cells, "cells_total": sum(cells.values()),
              "end": a.end, "start_from": a.start_from.name if a.start_from else None, "wall_s": wall, "chunks": [],
-             "cpu": next((x.split(":", 1)[1].strip() for x in Path("/proc/cpuinfo").read_text().splitlines()
+             "cpu": next((x.split(":", 1)[1].strip() for x in Path("/proc/cpuinfo").read_text(encoding="utf-8").splitlines()
                           if x.startswith("model name")), "unknown"),
              "machine_state": "shared with another CFD job; run under nice 19; rates are upper bounds"}
     (case / "manifest.json").write_text(json.dumps(state, indent=2) + "\n", encoding="utf-8")
