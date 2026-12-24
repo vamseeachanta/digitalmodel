@@ -46,12 +46,18 @@ def kinematics(height_m: float, period_s: float, depth_m: float, z, phase):
 
     ``z`` is measured upward from still water level (seabed at -depth).
     ``phase`` is k x - omega t; the crest passes at phase 0.
+
+    The depth shape cosh(k(z + d)) / sinh(k d) is evaluated as
+    exp(k z) (1 + exp(-2 k (z + d))) / (1 - exp(-2 k d)), which is the same
+    value but does not overflow when k d exceeds about 710 (cosh and sinh
+    leave the float range there). ``expm1`` keeps the denominator exact at
+    small k d. Valid for z from -d up to the surface.
     """
     k = wave_number(period_s, depth_m)
     omega = 2.0 * np.pi / period_s
     z = np.asarray(z, dtype=float)
     phase = np.asarray(phase, dtype=float)
-    shape = np.cosh(k * (z + depth_m)) / np.sinh(k * depth_m)
+    shape = np.exp(k * z) * (1.0 + np.exp(-2.0 * k * (z + depth_m))) / -np.expm1(-2.0 * k * depth_m)
     u = omega * height_m / 2.0 * shape * np.cos(phase)
     a = omega**2 * height_m / 2.0 * shape * np.sin(phase)
     return u, a
@@ -80,7 +86,9 @@ def morison_pile_load(height_m: float, period_s: float, depth_m: float, diameter
     the kinematics at z' = h (z - eta) / (h + eta); ``'none'`` stops at still
     water level. The depth integral uses ``n_z`` Gauss-Legendre points on
     each panel of :func:`_depth_nodes`, which follow the exp(k z) decay of the
-    kinematics; it matches the Airy closed forms at any kd (issue #6375).
+    kinematics. It matches the Airy closed forms to a relative 1e-6 or better
+    for kd from 0.02 to 1006 (issue #6375); the kinematics do not overflow
+    above kd 710.
 
     Accepted inputs: finite real scalars (Python or NumPy), with H, T, d, D and
     ``rho`` above zero, ``cd`` and ``cm`` at or above zero, and ``n_z`` and
@@ -142,8 +150,10 @@ def _depth_nodes(k: float, depth_m: float, n: int) -> tuple[np.ndarray, np.ndarr
     Linear kinematics decay as exp(k z') below the surface, so the panels start
     at the surface and double in width downward: 1/k, 1/k, 2/k, 4/k, ... until
     the seabed. Each panel carries ``n`` points. In shallow water (kd <= 1) this
-    is a single panel over the full depth.
+    is a single panel over the full depth. ``k`` must be finite and above zero.
     """
+    if not (k > 0.0 and np.isfinite(k)):
+        raise ValueError(f"wave number k must be finite and above zero, got {k!r}")
     edges = [0.0]
     width = 1.0 / k
     while edges[-1] < depth_m:
