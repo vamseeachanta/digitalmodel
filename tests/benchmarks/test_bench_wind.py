@@ -5,7 +5,8 @@ with a published value or an independent closed-form calculation. A case that
 disagrees is a finding with an open benchmark-gap issue; it is marked xfail
 (strict) here until the module is fixed, so a fix shows up as XPASS. A case
 marked ``assumed`` (value not confirmed from two sources) is run but kept out
-of the score; it is a non-strict xfail if it disagrees.
+of the score; it is a non-strict xfail if it disagrees. A harness error
+(run.HarnessError) is never absorbed by either xfail.
 """
 
 from __future__ import annotations
@@ -51,7 +52,10 @@ def _param(case):
         marks.append(pytest.mark.xfail(reason=KNOWN_GAPS[case["id"]], strict=True,
                                        raises=AssertionError))
     elif case.get("assumed"):
-        marks.append(pytest.mark.xfail(reason="assumed value, not scored", strict=False))
+        # raises=AssertionError (review round 4): an assumed value may disagree,
+        # but a harness error in an assumed case is still a plain failure.
+        marks.append(pytest.mark.xfail(reason="assumed value, not scored", strict=False,
+                                       raises=AssertionError))
     return pytest.param(case, id=case["id"], marks=marks)
 
 
@@ -368,3 +372,59 @@ def test_known_case_ids_still_run_strict(capsys):
             "--id", "turbine-density-correction-near-rated"]
     assert run.main(argv) == 0
     assert "2/2 cases pass" in capsys.readouterr().out
+
+
+# Review round 4, point 1: a harness error in an assumed case shall fail both
+# gates. The assumed xfail takes only AssertionError, and --strict counts a
+# harness error whether or not the case is scored.
+_ASSUMED_PROBE = {"id": "probe-assumed-absent-register-item", "assumed": True,
+                  "function": "math:sqrt", "call": "math:sqrt",
+                  "args": [{"item": "absent", "of": {}}], "kwargs": {},
+                  "expected": {"x": 2.0}, "units": {"x": "-"}}
+
+
+def _write_cases(tmp_path, cases):
+    import yaml
+
+    path = tmp_path / "cases.yaml"
+    path.write_text(yaml.safe_dump({"cases": cases}), encoding="utf-8")
+    return path
+
+
+def test_assumed_xfail_expects_only_case_failures():
+    assumed = [c for c in CASES if c.get("assumed")]
+    assert assumed
+    for case in assumed + [_ASSUMED_PROBE]:
+        (mark,) = _param(case).marks
+        assert mark.kwargs.get("raises") is AssertionError, case["id"]
+
+
+def test_assumed_harness_error_is_raised_not_absorbed():
+    with pytest.raises(run.HarnessError):
+        run.run_case(dict(_ASSUMED_PROBE))
+    (result,) = run.run([dict(_ASSUMED_PROBE)])
+    assert result["assumed"] and result["harness_error"]
+    with pytest.raises(run.HarnessError):
+        _check_result(result)
+
+
+def test_strict_fails_on_an_assumed_harness_error(tmp_path, capsys):
+    passing = {"id": "probe-sqrt", "function": "math:sqrt", "call": "math:sqrt",
+               "args": [4.0], "kwargs": {}, "expected": {"x": 2.0}, "units": {"x": "-"}}
+    path = _write_cases(tmp_path, [passing, _ASSUMED_PROBE])
+    assert run.main(["--strict", "--cases", str(path)]) == 1
+    assert "1/1 cases pass" in capsys.readouterr().out
+    assert run.main(["--cases", str(path)]) == 0  # lenient: a finding, not a broken run
+
+
+# Review round 4, point 2: --strict shall not pass a run that scored nothing.
+def test_strict_fails_when_nothing_is_scored(tmp_path, capsys):
+    empty = _write_cases(tmp_path, [])
+    assert run.main(["--strict", "--cases", str(empty)]) == 2
+    assert "nothing scored" in capsys.readouterr().err
+    assert run.main(["--cases", str(empty)]) == 0
+    failing_assumed = {"id": "probe-assumed-fails", "assumed": True,
+                       "function": "math:sqrt", "call": "math:sqrt", "args": [4.0],
+                       "kwargs": {}, "expected": {"x": 3.0}, "units": {"x": "-"}}
+    only_assumed = _write_cases(tmp_path, [failing_assumed])
+    assert run.main(["--strict", "--cases", str(only_assumed)]) == 2

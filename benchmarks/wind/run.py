@@ -10,8 +10,10 @@ Usage::
 
 Exit status is 0 when the run completes, whatever the pass count: a failing
 case is a finding to report, not a broken benchmark. ``--strict`` exits 1 when
-any case fails. An ``--id`` that names no case exits 2 before anything runs,
-with or without ``--strict``.
+any scored case fails or any case (assumed or not) has a harness error, and
+exits 2 when nothing was scored (an empty case list, or only assumed cases).
+An ``--id`` that names no case exits 2 before anything runs, with or without
+``--strict``.
 
 Case format (see cases.yaml for the full description):
 
@@ -415,7 +417,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--cases", type=Path, default=DEFAULT_CASES)
     parser.add_argument("--id", action="append", help="run only these case ids")
-    parser.add_argument("--strict", action="store_true", help="exit 1 if any case fails")
+    parser.add_argument("--strict", action="store_true", help="exit 1 on a scored failure or any harness error; 2 if nothing is scored")
     args = parser.parse_args(argv)
     cases = load_cases(args.cases)
     if args.id:
@@ -430,7 +432,14 @@ def main(argv: list[str] | None = None) -> int:
     results = run(cases)
     passed = report(results)
     scored = sum(not r.get("assumed") for r in results)
-    return 1 if args.strict and passed < scored else 0
+    if not args.strict:
+        return 0
+    if any(r.get("harness_error") for r in results):
+        return 1  # assumed or not: the harness, not the module, failed
+    if scored == 0:
+        print("--strict: nothing scored (no case, or only assumed cases)", file=sys.stderr)
+        return 2
+    return 1 if passed < scored else 0
 
 
 if __name__ == "__main__":
