@@ -146,7 +146,11 @@ class ChainProperties:
         MBL: 6001.3 kN
         """
         # The fits depend on diameter squared, so -D would return the +D chain.
-        validate.positive("Chain diameter", diameter)
+        # Keep the checked float: a Decimal or 0-d array must not reach the
+        # formulas or ChainProperties.diameter. The part number keeps the
+        # caller's text (76 -> "76mm").
+        label = diameter
+        diameter = validate.positive("Chain diameter", diameter)
 
         stud_type = "studlink" if link_type == LinkType.STUD_LINK else "studless"
         # Axial stiffness EA (kN), not a modulus (#5434, PRO-118).
@@ -174,7 +178,7 @@ class ChainProperties:
             fatigue_category="T-curve",  # Typical for offshore chain
             certification="not specified",
             manufacturer="Generic",
-            part_number=f"{diameter}mm-{grade.value}-{link_type.value.replace(' ', '')}",
+            part_number=f"{label}mm-{grade.value}-{link_type.value.replace(' ', '')}",
             notes="MBL from the grade formula c d^2 (44 - 0.08 d); EA = 101.0 / 85.4 d^2 kN; mass 0.0219 / 0.0199 d^2 kg/m (stud link / studless)"
         )
 

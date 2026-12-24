@@ -8,6 +8,8 @@ https://ramnas.com/wp-content/uploads/2012/11/Ramnas-Technical-Broschure.pdf.
 """
 
 import math
+from decimal import Decimal
+from fractions import Fraction
 
 import numpy as np
 import pytest
@@ -63,3 +65,14 @@ def test_mbl_refuses_non_real_or_non_positive_diameter(diameter):
 def test_formula_chain_refuses_bad_diameter(diameter):
     with pytest.raises((TypeError, ValueError)):
         ChainProperties.from_excel_formula(diameter, ChainGrade.R4, LinkType.STUDLESS)
+
+
+@pytest.mark.parametrize("diameter", [Decimal("76"), Fraction(76), np.int32(76),
+                                      np.float32(76.0), np.array(76), 76])
+def test_formula_chain_accepts_real_scalar_diameters(diameter):
+    # R4 76 mm: 0.0274 x 76^2 x (44 - 0.08 x 76) = 0.0274 x 5776 x 37.92 = 6001.310208 kN.
+    # Studless EA 85.4 x 5776 = 493270.4 kN.
+    chain = ChainProperties.from_excel_formula(diameter, ChainGrade.R4, LinkType.STUDLESS)
+    assert type(chain.diameter) is float and chain.diameter == 76.0
+    assert chain.mbl == pytest.approx(6001.310208, rel=1e-12)
+    assert chain.stiffness == pytest.approx(493270.4, rel=1e-12)
