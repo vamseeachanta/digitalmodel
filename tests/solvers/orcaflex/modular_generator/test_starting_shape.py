@@ -233,7 +233,7 @@ def test_attached_end_needs_finite_connection_xyz(line, target, axis, value):
 
 def test_numpy_integer_xyz_is_refused_on_a_fixed_end_too(line):
     line[ENDS][1][1] = np.int64(4)
-    with pytest.raises(ValueError, match="EndB endpoint FAIL.*finite numeric"):
+    with pytest.raises(ValueError, match="connection XYZ must be finite"):
         check_starting_shape(line)
 
 
@@ -432,3 +432,102 @@ def test_named_attached_end_data_errors_still_block(line, tmp_path, value, units
     generator = ModularModelGenerator.from_spec(_elbow_spec(line))
     with pytest.raises(ModelValidationError, match=reason):
         generator._run_post_validation(includes, starting_guess_lines=frozenset({"Elbow"}))
+
+
+# Second read of #6774: a geometry finding raised first must not hide a data
+# error on the same line. Every data check runs before any certification
+# finding is raised, so these stay plain ValueError and block a named line.
+SEABED_ENDS = ENDS + ", ConnectionzRelativeTo"
+MISMATCH = {NODES: [[0, 0, 0], [4, 0, 0], [4, 0, -3]]}  # 3 nodes for 2 + 1 segments
+ARC_FAIL = {SECTIONS: [["A", 4, 2], ["B", 4, 1]]}  # 8 m of sections, 7 m of nodes
+
+
+@pytest.mark.parametrize("geometry,data,reason", [
+    (MISMATCH, {ENDS: [["Fixed", 0, 0, 0], ["Fixed", float("nan"), 0, -3]]},
+     "connection XYZ must be finite"),
+    (ARC_FAIL, {ENDS: [["Fixed", 0, 0, 0], ["Fixed", float("nan"), 0, -3]]},
+     "connection XYZ must be finite"),
+    (ARC_FAIL, {ENDS: [["Fixed", 0, 0, 0], ["Fixed", "abc", 0, -3]]},
+     "connection XYZ must be finite"),
+    (ARC_FAIL, {ENDS: [["Fixed", 0, 0, 0], ["Free", 4, 0, float("nan")]]},
+     "connection XYZ must be finite"),
+    (ARC_FAIL, {ENDS: [["Free", None, 0, 0], ["Fixed", 4, 0, -3]]},
+     "connection XYZ must be finite"),
+    (MISMATCH, {ENDS: [["Fixed", 0, 0, 0], [None, 4, 0, -3]]}, "non-empty name"),
+    (MISMATCH, {ENDS: [["Fixed", 0, 0, 0], ["Fixed", 4, 0, -3], ["Free", 0, 0, 0]]},
+     "two connection rows"),
+    (MISMATCH, {ENDS: [["Fixed", 0, 0, 0], ["Vessel1", float("nan"), 0, -3]]},
+     "connection XYZ must be finite"),
+    (MISMATCH, {SECTIONS: [["A", 4, 2], [None, 3, 1]]}, "line type"),
+    (ARC_FAIL, {SECTIONS: [["A", 4, 2], ["", 4, 1]]}, "line type"),
+    ({NODES: [[0, 0, 0], [4, 0, 0], [4, 0, -3]]},
+     {NODES: [[0, 0, 0], [-1.7e308, 0, 0], [1.7e308, 0, 0]]}, "arc length FAIL"),
+    ({}, {NODES: [[0, 0, 0]], SECTIONS: [["A", 1, 1]], "NumberOfSections": 1},
+     "table FAIL"),
+    ({SEABED_ENDS: [["Fixed", 0, 0, 0, "Seabed"], ["Vessel1", float("nan"), 0, -3, None]]},
+     {}, "connection XYZ must be finite"),
+    ({SEABED_ENDS: [["Fixed", float("nan"), 0, 0, "Seabed"], ["Fixed", 4, 0, -3, None]]},
+     {}, "connection XYZ must be finite"),
+    ({SEABED_ENDS: [["Fixed", 0, 0, 0, "Seabed"], ["Fixed", 4, 0, -3, None]]},
+     {NODES: [[0, 0, 0], [-1.7e308, 0, 0], [1.7e308, 0, 0], [4, 0, -3]]},
+     "arc length FAIL"),
+], ids=["A1-mismatch-fixed-nan", "A2-arc-fixed-nan", "A3-arc-fixed-text",
+        "arc-free-endb-nan", "arc-free-enda-null", "A4-mismatch-null-name",
+        "A5-mismatch-three-rows", "A7-mismatch-attached-nan", "mismatch-null-linetype",
+        "arc-empty-linetype", "mismatch-overflow", "single-node",
+        "A8-seabed-attached-nan", "seabed-fixed-nan", "seabed-overflow"])
+def test_data_error_is_not_masked_by_a_geometry_finding(line, geometry, data, reason):
+    if SEABED_ENDS in geometry:
+        del line[ENDS]
+    line.update(geometry)
+    line.update(data)
+    with pytest.raises(ValueError, match=reason) as caught:
+        check_starting_shape(line)
+    assert type(caught.value) is ValueError
+
+
+@pytest.mark.parametrize("geometry,reason", [
+    (MISMATCH, "nodes disagree"),
+    (ARC_FAIL, "arc length FAIL"),
+    ({SEABED_ENDS: [["Fixed", 0, 0, 0, "Seabed"], ["Fixed", 4, 0, -3, None]]},
+     "global connection position"),
+])
+def test_geometry_finding_with_finite_data_stays_certification_only(line, geometry, reason):
+    if SEABED_ENDS in geometry:
+        del line[ENDS]
+    line.update(geometry)
+    line[ENDS if ENDS in line else SEABED_ENDS][1][0] = "Free"
+    with pytest.raises(StartingShapeNotCertified, match=reason):
+        check_starting_shape(line)
+
+
+@pytest.mark.parametrize("value", [float("nan"), np.float64("nan"), None, np.int32(4),
+                                   date(2026, 12, 24), "abc"],
+                         ids=["nan", "np-nan", "null", "np-int32", "date", "text"])
+@pytest.mark.parametrize("geometry", [MISMATCH, ARC_FAIL], ids=["mismatch", "arc"])
+def test_bad_free_end_beside_a_geometry_finding_is_data(line, geometry, value):
+    line.update(geometry)
+    line[ENDS] = [["Fixed", 0, 0, 0], ["Free", value, 0, -3]]
+    with pytest.raises(ValueError, match="connection XYZ must be finite") as caught:
+        check_starting_shape(line)
+    assert type(caught.value) is ValueError
+
+
+@pytest.mark.parametrize("geometry", [MISMATCH, ARC_FAIL], ids=["mismatch", "arc"])
+@pytest.mark.parametrize("value", [float("nan"), None, "abc"], ids=["nan", "null", "text"])
+def test_named_line_with_geometry_finding_and_bad_free_end_blocks(line, tmp_path, geometry,
+                                                                   value):
+    line.update(geometry)
+    line[ENDS] = [["Fixed", 0, 0, 0], ["Free", value, 0, -3]]
+    generator = ModularModelGenerator.from_spec(_elbow_spec(line))
+    with pytest.raises(ModelValidationError, match="connection XYZ must be finite"):
+        generator.generate(tmp_path / "out", starting_guess_lines=["Elbow"])
+    assert not (tmp_path / "out").exists()
+
+
+def test_named_line_with_geometry_finding_and_finite_free_end_publishes(line, tmp_path):
+    line.update(ARC_FAIL)
+    line[ENDS] = [["Fixed", 0, 0, 0], ["Free", 4, 0, -3]]
+    generator = ModularModelGenerator.from_spec(_elbow_spec(line))
+    generator.generate(tmp_path / "out", starting_guess_lines=["Elbow"])
+    assert (tmp_path / "out").exists()

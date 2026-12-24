@@ -207,13 +207,20 @@ def test_native_comparison_checks_both_solves(monkeypatch, outcome):
             statics.compare_statics(source, master)
 
 
-@pytest.mark.parametrize("row,column,table", [
-    (1, 0, "StartingShapeX, StartingShapeY, StartingShapeZ"),
-    (1, 1, "Connection, ConnectionX, ConnectionY, ConnectionZ"),
+@pytest.mark.parametrize("line,row,column,table", [
+    ("Sling#1", 1, 0, "StartingShapeX, StartingShapeY, StartingShapeZ"),
+    ("Sling#1", 1, 1, "Connection, ConnectionX, ConnectionY, ConnectionZ"),
+    # Second read of #6774: these Free ends sit on lines that also carry an
+    # arc-length finding, which used to mask the NaN and publish.
+    ("Connector1", 0, 1, "Connection, ConnectionX, ConnectionY, ConnectionZ"),
+    ("Cranewire#2", 0, 3, "Connection, ConnectionX, ConnectionY, ConnectionZ"),
+    ("Cranewire#2", 1, 1, "Connection, ConnectionX, ConnectionY, ConnectionZ"),
 ])
-def test_named_rigging_line_with_nan_still_blocks(monkeypatch, tmp_path, row, column, table):
+def test_named_rigging_line_with_nan_still_blocks(monkeypatch, tmp_path, line, row, column,
+                                                  table):
     # After-merge read of #6616: a named rigging line skips only the geometry
-    # screen. A NaN node or attached-end coordinate stays a refusal.
+    # screen. A NaN node or connection coordinate stays a refusal, even when
+    # the same line also has a geometry finding.
     from digitalmodel.solvers.orcaflex.modular_generator import ModelValidationError
 
     ref = JumperReference("plet_to_plem", "DZ_AHCoff")
@@ -222,12 +229,12 @@ def test_named_rigging_line_with_nan_still_blocks(monkeypatch, tmp_path, row, co
     def poisoned(self, depths=None, hs=None):
         for name, spec in cases(self, depths, hs):
             data = spec.model_dump()
-            sling, = [item for item in data["generic"]["lines"] if item["name"] == "Sling#1"]
-            key, = [k for k in sling["properties"] if k.startswith(table)]
-            sling["properties"][key][row][column] = float("nan")
+            target, = [item for item in data["generic"]["lines"] if item["name"] == line]
+            key, = [k for k in target["properties"] if k.startswith(table)]
+            target["properties"][key][row][column] = float("nan")
             yield name, type(spec).model_validate(data)
 
     monkeypatch.setattr(JumperReference, "cases", poisoned)
-    assert "Sling#1" in starting_guess_lines(ref)
-    with pytest.raises(ModelValidationError, match="Sling#1.*finite"):
+    assert line in starting_guess_lines(ref)
+    with pytest.raises(ModelValidationError, match=f"{line}.*finite"):
         generate(ref, tmp_path)
