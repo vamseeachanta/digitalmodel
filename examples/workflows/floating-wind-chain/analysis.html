@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>R0000-RPT-001-02 Rev 02 - Floating wind sizing analysis</title>
-<meta name="description" content="Floating wind sizing analysis (R0000-RPT-001-02 Rev 02) - Generic / Generic">
+<title>R0000-RPT-001-03 Rev 03 - Floating wind sizing analysis</title>
+<meta name="description" content="Floating wind sizing analysis (R0000-RPT-001-03 Rev 03) - Generic / Generic">
 <style>
   /* ============================ TOKENS ============================ */
   :root{
@@ -426,7 +426,7 @@ figure img,figure svg{max-width:100%;height:auto;display:block}
 <header class="masthead" id="report-header">
   <div class="wrap">
     <span class="brand">digitalmodel</span>
-    <span class="docno num"><b>R0000-RPT-001-02</b> &middot; Rev 02</span>
+    <span class="docno num"><b>R0000-RPT-001-03</b> &middot; Rev 03</span>
     <div class="mh-legend chips" id="header-standards">
     </div>
   </div>
@@ -440,11 +440,11 @@ figure img,figure svg{max-width:100%;height:auto;display:block}
       <div class="kv">
         <div class="cap">Document</div>
         <table>
-          <tr><td>Document number</td><td>R0000-RPT-001-02</td></tr>
-          <tr><td>Revision</td><td>02</td></tr>
+          <tr><td>Document number</td><td>R0000-RPT-001-03</td></tr>
+          <tr><td>Revision</td><td>03</td></tr>
           <tr><td>Project</td><td>Generic</td></tr>
           <tr><td>Client</td><td>Generic</td></tr>
-          <tr><td>Date</td><td>2026-10-22</td></tr>
+          <tr><td>Date</td><td>2026-12-24</td></tr>
         </table>
       </div>
       <div class="kv">
@@ -453,6 +453,9 @@ figure img,figure svg{max-width:100%;height:auto;display:block}
           <tr><td>Prepared by</td><td>&mdash;</td></tr>
           <tr><td>Checked by</td><td>&mdash;</td></tr>
           <tr><td>Approved by</td><td>&mdash;</td></tr>
+          <tr><td>AI assistance</td><td>not stated</td></tr>
+          <tr><td>Sources</td><td>case — not established · input_digest — not established · screening_input — not established</td></tr>
+          <tr><td>Independent check</td><td>not established</td></tr>
           <tr><td>Standards</td><td>&mdash;</td></tr>
         </table>
       </div>
@@ -465,6 +468,7 @@ figure img,figure svg{max-width:100%;height:auto;display:block}
           <tr><td>00</td><td>2026-10-20</td><td>Initial offline mapping example; identify data needed for coupled analysis.</td><td></td><td></td><td></td></tr>
           <tr><td>01</td><td>2026-10-22</td><td>Require explicit mass basis and spectral waves; publish UTF-8 outputs after validation and record the hull equilibrium gap.</td><td></td><td></td><td></td></tr>
           <tr><td>02</td><td>2026-10-22</td><td>Correct screening limits and basis; retain output directory permissions.</td><td></td><td></td><td></td></tr>
+          <tr><td>03</td><td>2026-12-24</td><td>Validate the diffraction input against the repository schema without loading the solver subpackage.</td><td></td><td></td><td></td></tr>
         </tbody>
       </table>
     </div>
@@ -512,6 +516,7 @@ figure img,figure svg{max-width:100%;height:auto;display:block}
             <tr><td>00</td><td>2026-10-20</td><td>Initial offline mapping example; identify data needed for coupled analysis.</td></tr>
             <tr><td>01</td><td>2026-10-22</td><td>Require explicit mass basis and spectral waves; publish UTF-8 outputs after validation and record the hull equilibrium gap.</td></tr>
             <tr><td>02</td><td>2026-10-22</td><td>Correct screening limits and basis; retain output directory permissions.</td></tr>
+            <tr><td>03</td><td>2026-12-24</td><td>Validate the diffraction input against the repository schema without loading the solver subpackage.</td></tr>
           </tbody>
         </table>
       </div>
@@ -607,7 +612,6 @@ figure img,figure svg{max-width:100%;height:auto;display:block}
             <tr><th>Check</th><th>Status</th><th>Way forward</th></tr>
           </thead>
           <tbody>
-            <tr><td>diffraction_schema</td><td>NOT_EVALUATED</td><td>Diffraction package initialization imports solver components; validation deferred.</td></tr>
             <tr><td>mesh_quality</td><td>NOT_EVALUATED</td><td>Supply a wetted hull mesh consistent with the sized geometry; no mesh is inferred.</td></tr>
             <tr><td>diffraction_import</td><td>NOT_EVALUATED</td><td>Import new radiation, added-mass, damping and load-RAO data for this geometry.</td></tr>
             <tr><td>topside_inventory</td><td>NOT_EVALUATED</td><td>Confirm separate RNA/tower mass, CG and inertia in the supplied template.</td></tr>
@@ -671,7 +675,7 @@ figure img,figure svg{max-width:100%;height:auto;display:block}
       <div>
         <h3>Document</h3>
         <ul>
-          <li><span class="k">Number</span> R0000-RPT-001-02 &middot; Rev 02</li>
+          <li><span class="k">Number</span> R0000-RPT-001-03 &middot; Rev 03</li>
           <li><span class="k">Project</span> Generic</li>
           <li><span class="k">Client</span> Generic</li>
         </ul>
@@ -693,7 +697,7 @@ figure img,figure svg{max-width:100%;height:auto;display:block}
       </div>
     </div>
     <div class="foot-bar">
-      <span>R0000-RPT-001-02 Rev 02 &middot; Floating wind sizing analysis</span>
+      <span>R0000-RPT-001-03 Rev 03 &middot; Floating wind sizing analysis</span>
       <span class="pdf" id="pdf-status">PDF: derivative of this HTML; render status in the manifest</span>
     </div>
   </div>

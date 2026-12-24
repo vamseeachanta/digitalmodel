@@ -98,6 +98,10 @@ def _rows_to_histogram(rows: Union[pd.DataFrame, List[Dict[str, Any]], None]) ->
     if "count" not in df.columns:
         df["count"] = 0.0
     df = df[["range", "count"]].astype(float)
+    # A NaN row was dropped without a word, so the report understated damage (#6321).
+    missing = df.index[df.isna().any(axis=1)].tolist()
+    if missing:
+        raise ValueError(f"histogram rows {missing} have a NaN range or count")
     return df[df["range"] > 0].copy()
 
 
@@ -147,6 +151,9 @@ def _compute_contributions(
 
 
 def _recommendations_for_damage(damage: float) -> List[str]:
+    """Advice for the design damage D x DFF, the value the PASS/FAIL status uses (#6321)."""
+    if math.isnan(damage):
+        return ["Damage is not evaluated; no recommendation is given."]
     if damage < 0.1:
         return [
             "Structure is in good condition.",
@@ -323,7 +330,7 @@ class DesignCodeReport:
 
     def generate(self, output_path: Optional[str] = None) -> str:
         damage = float(self.payload["damage"])
-        recs = _recommendations_for_damage(damage)
+        recs = _recommendations_for_damage(damage * float(self.payload["dff"]))
         recs_html = "".join(f"<li>{item}</li>" for item in recs)
         chart_json = self._sn_chart_json()
         html = _HTML_TEMPLATE.format(
