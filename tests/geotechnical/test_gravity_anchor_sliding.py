@@ -102,3 +102,34 @@ def test_numpy_nan_and_negative_infinity_still_refused(bad):
         G.base_friction_resistance(np.float64(bad), np.uint32(1), 30.0)
     with pytest.raises(ValueError):
         G.undrained_sliding_resistance(np.int16(1), np.float32(bad))
+
+
+# Second-reader round 2: integral loads must be subtracted exactly, not rounded to binary64 first.
+@pytest.mark.parametrize("kind", ["int", "int64", "uint64"])
+def test_large_integral_loads_subtracted_exactly(kind):
+    # W' = 2**53 + 2 = 9,007,199,254,740,994 and V = 2**53 + 1 = 9,007,199,254,740,993; W' - V = 1.
+    # float(V) rounds down to 2**53, so a float subtraction gives 2 and doubles the friction.
+    np = pytest.importorskip("numpy")
+    cast = {"int": int, "int64": np.int64, "uint64": np.uint64}[kind]
+    w, v = cast(2**53 + 2), cast(2**53 + 1)
+    r = G.base_friction_resistance(w, v, 45.0)
+    assert r == pytest.approx(1.0)  # 1 x tan 45 = 1
+    assert G.factor_of_safety(r, 1.5) == pytest.approx(2 / 3)  # 1 / 1.5 = 0.6667, below unity
+    assert type(r) is float
+
+
+def test_large_integral_weight_minus_float_uplift_exact():
+    # Exact: (2**53 + 1) - 1.0 = 2**53 = 9,007,199,254,740,992.
+    # Rounding first: float(2**53 + 1) = 2**53, then - 1.0 = 2**53 - 1.
+    # math.tan(radians(45)) = 1 - 2**-53, so the exact path gives 2**53 - 1 and the rounded path 2**53 - 2.
+    tan45 = math.tan(math.radians(45.0))
+    r = G.base_friction_resistance(2**53 + 1, 1.0, 45.0)
+    assert r == float(2**53) * tan45 == 9007199254740991.0
+
+
+def test_zero_dim_arrays_and_numpy_bool_still_accepted():
+    # (1000 - 200) tan 45 = 800; 0-d arrays and NumPy bool take the float path.
+    np = pytest.importorskip("numpy")
+    assert G.base_friction_resistance(np.array(1000.0), 200, 45.0) == pytest.approx(800.0)
+    assert G.base_friction_resistance(np.array(1000), np.array(200), 45.0) == pytest.approx(800.0)
+    assert G.base_friction_resistance(np.bool_(True), 0, 45.0) == pytest.approx(1.0)

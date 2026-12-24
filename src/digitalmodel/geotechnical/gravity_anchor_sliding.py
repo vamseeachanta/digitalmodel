@@ -24,6 +24,9 @@ Units: any consistent set (kN, m, kPa, kN/m3).
 from __future__ import annotations
 
 import math
+import numbers
+import operator
+from fractions import Fraction
 
 __all__ = [
     "submerged_weight",
@@ -60,6 +63,18 @@ def _check_nonnegative(**values: float) -> tuple[float, ...]:
     return tuple(out)
 
 
+def _exact(value) -> int | Fraction:
+    """The exact value of a checked input: integers as Python ``int``, floats as ``Fraction``.
+
+    Converting a large integer to float first can lose units
+    (``float(2**53 + 1) == 2**53``), so a difference of two loads is taken
+    exactly and rounded once.
+    """
+    if isinstance(value, numbers.Integral):
+        return operator.index(value)
+    return Fraction(float(value))
+
+
 def submerged_weight(mass: float, volume: float, water_density: float, gravity: float = 1.0) -> float:
     """``(m - rho_w V) g``.
 
@@ -77,8 +92,9 @@ def line_load_components(tension: float, angle_above_horizontal_deg: float) -> t
 
 def base_friction_resistance(submerged_weight_on_base: float, uplift: float, phi_deg: float) -> float:
     """Drained base friction ``max(0, (W' - V) tan phi')``."""
-    weight, uplift = _check_nonnegative(submerged_weight_on_base=submerged_weight_on_base, uplift=uplift)
-    return max(0.0, (weight - uplift) * math.tan(_check_phi(phi_deg)))
+    _check_nonnegative(submerged_weight_on_base=submerged_weight_on_base, uplift=uplift)
+    net = float(_exact(submerged_weight_on_base) - _exact(uplift))
+    return max(0.0, net * math.tan(_check_phi(phi_deg)))
 
 
 def passive_earth_coefficient(phi_deg: float) -> float:
