@@ -14,12 +14,12 @@ References:
 
 import math
 from enum import Enum
-from typing import Dict, List, Optional, Tuple
+from typing import Dict, List, Optional
 
 import numpy as np
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
-from digitalmodel.common.limits import display_round, within_limit
+from digitalmodel.common.limits import within_limit
 
 
 # ---------------------------------------------------------------------------
@@ -106,10 +106,11 @@ class PipelayPipeProperties(BaseModel):
 # ---------------------------------------------------------------------------
 
 class SLayConfig(BaseModel):
-    """S-Lay configuration parameters.
+    """S-Lay configuration: finite positive numbers (NumPy too); no bool or text.
 
     Reference: Bai & Bai (2014) Chapter 4.
     """
+    model_config = ConfigDict(extra='forbid', allow_inf_nan=False)
     water_depth: float = Field(200.0, gt=0.0, description="Water depth (m)")
     pipe: PipelayPipeProperties = Field(default_factory=PipelayPipeProperties)
     stinger_radius: float = Field(120.0, gt=0.0, description="Stinger radius of curvature (m)")
@@ -119,28 +120,27 @@ class SLayConfig(BaseModel):
     strain_limit_overbend: float = Field(0.002, gt=0.0, description="Allowable overbend strain")
     strain_limit_sagbend: float = Field(0.002, gt=0.0, description="Allowable sagbend strain")
 
+    @field_validator('*', mode='before')
+    @classmethod
+    def _refuse_bool_or_text(cls, value):
+        if isinstance(value, (bool, np.bool_, str, bytes)):
+            raise ValueError('SLayConfig inputs must be numbers, not booleans or text')
+        return value
+
     def calculate_overbend_stress(self) -> Dict[str, float]:
-        """Calculate overbend (stinger) stress.
-
-        Bending strain = D/(2R), bending stress = E * strain.
-
-        Returns:
-            Dict with overbend stress results.
-        """
+        """Overbend strain D/(2R) and stress E * strain, unrounded (#6423)."""
         D = self.pipe.outer_diameter
         R = self.stinger_radius
         E = self.pipe.youngs_modulus
-
         bending_strain = D / (2.0 * R)
         bending_stress = E * bending_strain
         utilisation = bending_strain / self.strain_limit_overbend
-
         return {
-            "overbend_bending_strain": round(bending_strain, 6),
-            "overbend_bending_stress_MPa": round(bending_stress / 1e6, 1),
-            "overbend_strain_utilisation": display_round(utilisation, 3, 1.0),
+            "overbend_bending_strain": bending_strain,
+            "overbend_bending_stress_MPa": bending_stress / 1e6,
+            "overbend_strain_utilisation": utilisation,
             "stinger_radius_m": self.stinger_radius,
-            "min_stinger_radius_m": round(D / (2.0 * self.strain_limit_overbend), 1),
+            "min_stinger_radius_m": D / (2.0 * self.strain_limit_overbend),
         }
 
     def _require_positive_submerged_weight(self) -> None:
@@ -165,7 +165,7 @@ class SLayConfig(BaseModel):
         Reference: Mousselli (1981) Ch. 5.
 
         Returns:
-            Dict with sagbend stress results.
+            Dict with sagbend results, unrounded; round in the report (#6423).
         """
         w = self.pipe.submerged_weight_per_m  # N/m
         T = self.lay_tension * 1000.0  # N
@@ -186,11 +186,11 @@ class SLayConfig(BaseModel):
         utilisation = bending_strain / self.strain_limit_sagbend
 
         return {
-            "sagbend_radius_m": round(R_sag, 1),
-            "sagbend_bending_strain": round(bending_strain, 6),
-            "sagbend_bending_stress_MPa": round(bending_stress / 1e6, 1),
-            "sagbend_strain_utilisation": display_round(utilisation, 3, 1.0),
-            "horizontal_tension_kN": round(H / 1000.0, 1),
+            "sagbend_radius_m": R_sag,
+            "sagbend_bending_strain": bending_strain,
+            "sagbend_bending_stress_MPa": bending_stress / 1e6,
+            "sagbend_strain_utilisation": utilisation,
+            "horizontal_tension_kN": H / 1000.0,
         }
 
     def calculate_departure_angle_table(self) -> List[Dict[str, Optional[float]]]:

@@ -146,3 +146,76 @@ class TestStingerRadius:
         R_loose = calculate_stinger_radius(pipe_od=0.3, max_overbend_strain=0.003)
         R_tight = calculate_stinger_radius(pipe_od=0.3, max_overbend_strain=0.001)
         assert R_tight > R_loose
+
+
+def _issue_6423_config(**overrides):
+    """Issue #6423 case: 60.3 mm bare pipe, 100 km stinger, 10,000 kN tension."""
+    pipe = PipelayPipeProperties(
+        outer_diameter=0.0603, wall_thickness=0.003015, coating_thickness=0.0
+    )
+    kwargs = dict(pipe=pipe, water_depth=3000.0, stinger_radius=100000.0,
+                  departure_angle=10.0, lay_tension=10000.0)
+    kwargs.update(overrides)
+    return SLayConfig(**kwargs)
+
+
+def test_slay_strains_below_rounding_unit_are_not_zero_6423():
+    """Hand oracle: overbend 0.0603 / (2 * 100000) = 3.015e-07. Sagbend from
+    Archimedes, w = (7850 A_steel - 1025 pi D^2 / 4) g = 13.06 N/m,
+    H = 1e7 cos(10 deg), R = H / w = 753,797 m, strain 4.0e-08."""
+    cfg = _issue_6423_config()
+    over = cfg.calculate_overbend_stress()
+    assert over["overbend_bending_strain"] == pytest.approx(3.015e-07, rel=1e-12, abs=0)
+    assert over["overbend_bending_stress_MPa"] == pytest.approx(
+        207e9 * 3.015e-07 / 1e6, rel=1e-12, abs=0)
+    d, t = 0.0603, 0.003015
+    steel = math.pi / 4.0 * (d**2 - (d - 2 * t) ** 2)
+    w = (7850.0 * steel - 1025.0 * math.pi / 4.0 * d**2) * 9.80665
+    assert w == pytest.approx(13.06, abs=0.01)
+    h = 1e7 * math.cos(math.radians(10.0))
+    sag = cfg.calculate_sagbend_stress()
+    assert sag["sagbend_radius_m"] == pytest.approx(h / w, rel=1e-12, abs=0)
+    assert sag["horizontal_tension_kN"] == pytest.approx(h / 1000.0, rel=1e-12, abs=0)
+    assert sag["sagbend_bending_strain"] == pytest.approx(d * w / (2 * h), rel=1e-12, abs=0)
+    assert 3.9e-08 < sag["sagbend_bending_strain"] < 4.1e-08
+
+
+def test_slay_utilisation_and_radius_agree_with_strain_6423():
+    """Default pipe: min stinger radius 0.3238 / (2 * 0.002) = 80.95 m."""
+    cfg = SLayConfig()
+    over = cfg.calculate_overbend_stress()
+    assert over["min_stinger_radius_m"] == pytest.approx(80.95, rel=1e-12, abs=0)
+    assert over["overbend_strain_utilisation"] == pytest.approx(
+        over["overbend_bending_strain"] / 0.002, rel=1e-12, abs=0)
+    sag = cfg.calculate_sagbend_stress()
+    assert sag["sagbend_strain_utilisation"] == pytest.approx(
+        sag["sagbend_bending_strain"] / 0.002, rel=1e-12, abs=0)
+
+
+@pytest.mark.parametrize("field,value", [
+    ("stinger_radius", True), ("lay_tension", False), ("water_depth", "200"),
+    ("departure_angle", "ten"), ("stinger_radius", float("inf")),
+    ("lay_tension", float("nan")), ("strain_limit_overbend", None),
+    ("stinger_length", b"80"), ("strain_limit_sagbend", "numpy-bool"),
+])
+def test_slay_refuses_non_numeric_inputs_6423(field, value):
+    import numpy as np
+    if value == "numpy-bool":
+        value = np.bool_(True)
+    with pytest.raises(ValueError, match=field):
+        _issue_6423_config(**{field: value})
+
+
+def test_slay_refuses_unknown_field_6423():
+    with pytest.raises(ValueError, match="stinger_radus"):
+        _issue_6423_config(stinger_radus=120.0)
+
+
+def test_slay_accepts_numpy_numbers_6423():
+    import numpy as np
+    plain = _issue_6423_config()
+    numpy_cfg = _issue_6423_config(stinger_radius=np.int32(100000),
+                                   lay_tension=np.int64(10000),
+                                   departure_angle=np.float32(10.0))
+    assert numpy_cfg.calculate_overbend_stress() == plain.calculate_overbend_stress()
+    assert numpy_cfg.calculate_sagbend_stress() == plain.calculate_sagbend_stress()
