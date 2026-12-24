@@ -181,7 +181,7 @@ def moment_rotation(dat_path, mesh: ElbowMesh) -> tuple[np.ndarray, np.ndarray]:
         raise TypeError("mesh must be an ElbowMesh")
     ring = mesh.nodes[mesh.end_ring]
     offsets = (ring - ring.mean(axis=0))[:, :2]
-    lines = Path(dat_path).read_text().splitlines()
+    lines = Path(dat_path).read_text(encoding="utf-8").splitlines()
     moves, forces = _blocks(lines, "displacements"), _blocks(lines, "forces")
     if not moves or len(moves) != len(forces):
         raise ValueError("No matching U and RF tables for set GAUGE")
