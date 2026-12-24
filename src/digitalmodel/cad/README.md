@@ -290,10 +290,19 @@ the solid. Facets are chords of curved faces: a synthetic cylinder's faceted
 volume lies within 1% below the closed form, and a drilled box checks the hole
 wall's outward winding. Watertightness and fidelity are NOT_EVALUATED.
 
-The remaining issue scope is open: real DWG conversion through LibreDWG
-and a gmsh mesh with CalculiX/Abaqus input export. Commercial-use terms and
-installation feasibility for those tools, mixed-format success rate, and a
-one-minute complete rebuild are not established by this DXF slice.
+`digitalmodel.cad.step_volume.mesh_step_tetra` passes those outward
+triangles to gmsh (the `cfd` extra, GPL, free for commercial use) as one
+discrete surface, merges coincident nodes and fills the enclosed volume with
+linear tetrahedra, without the gmsh OpenCASCADE kernel. The tetrahedra must
+all have positive volume and sum to the facet volume within 1e-9 (relative).
+`write_c3d4_inp` writes the nodes and `*ELEMENT, TYPE=C3D4` cards only;
+material, section, boundary and step cards belong to the analysis deck. A
+synthetic box fills to 10 x 20 x 30 mm3 = 6.0e-6 m3, and, where `ccx` is
+installed, a CalculiX static run of it returns base reactions equal to the
+1000 N applied to the free top nodes. Mesh quality is NOT_EVALUATED.
+
+The remaining issue scope is open: real DWG conversion through LibreDWG,
+mixed-format success rate and a one-minute complete rebuild.
 
 The SVG API basis is the ezdxf drawing add-on documentation,
 [SVGBackend usage](https://ezdxf.readthedocs.io/en/stable/addons/drawing.html#svgbackend).
