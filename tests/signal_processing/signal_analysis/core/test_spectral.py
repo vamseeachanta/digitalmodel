@@ -335,7 +335,7 @@ class TestWindowAveragedFFT:
             window_function="boxcar",
         )
 
-        interior = spectrum.iloc[1:]
+        interior = spectrum.iloc[1:-1]  # last row is the fs/2 bin (#6092)
         expected_magnitudes = np.zeros(window_size // 2 - 1)
         expected_powers = np.zeros(window_size // 2 - 1)
         expected_magnitudes[4 - 1] = expected_magnitude

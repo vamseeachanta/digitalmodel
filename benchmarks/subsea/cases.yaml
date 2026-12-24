@@ -1,0 +1,2835 @@
+# Subsea and seabed benchmark: submerged weight and specific gravity,
+# DNV-RP-F109 absolute static stability (Eqs. 3.38-3.39), peak loads and
+# current profile, the Morison helpers behind the morison_pipe_loads tool,
+# seabed (hydrostatic) pressure, mudmat bearing capacity, J-tube pull-in,
+# jumper section stiffness and catenary, snap-back energy and free thermal
+# growth. Run with benchmarks/subsea/run.py. Cases already scored in
+# benchmarks/pipeline (f109-*, obs-*) are not repeated: every input set here
+# differs from those.
+#
+# Not covered, because no public function implements them: the DNV-RP-F109
+# generalised (Sec. 3.5) and dynamic (Sec. 3.4) methods (the name
+# generalized_stability_check is a static alias, scored as such), DNV-RP-F114
+# pipe-soil resistance, and spool leg flexibility (guided-cantilever or
+# L/Z-spool stiffness).
+#
+# One entry per case (the hydrodynamics format, see run.py):
+#   id           unique, prefixed by topic
+#   function     the public function or method the case scores
+#   call / args / kwargs   the call; {new: ...} builds an argument object
+#   outputs      output name -> path into the result
+#   expected     output name -> expected value; error: ValueError expects a refusal
+#   tolerance    {rel: x} and/or {abs: x}
+#   units        unit of every keyword input and expected output ("-" = none)
+#   source       type: textbook | standard | published_table | hand_calculation
+#                ref: the publication, by section or equation number only
+#                (no text from paid standards; values and formulas only)
+#   hand_calculation   the arithmetic behind the expected value
+#   mcp_tool     the Deckhand MCP tool that calls this function, if any
+#   assumed      true when the formula could not be confirmed from two
+#                sources: the case runs but is kept out of the score
+#
+# Expected values were computed independently with mpmath at 40 digits from
+# the cited formula (never by calling digitalmodel). Constants: g = 9.81 m/s2
+# where DNV-RP-F109 Sec. 1.5 or the module's stated basis uses it, g = 9.80665
+# m/s2 (standard gravity) for tonne-force. Closed forms get rel 1e-9; ODE
+# references (J-tube bends) get rel 1e-8; published two-decimal tables get
+# abs 0.005 (half a unit in the last place); a check against a published
+# factor of n significant digits gets half a unit in its last digit, scaled
+# by the input. Mudmat cases that combine inclination with shape or depth
+# factors check the module's documented multiplicative variant (see the
+# source of mudmat-undrained-embedded-horizontal), not a textbook combination.
+
+cases:
+- id: weight-bare-steel-empty
+  function: digitalmodel.subsea.on_bottom_stability.dnv_rp_f109:submerged_weight_per_meter
+  call: digitalmodel.subsea.on_bottom_stability.dnv_rp_f109:submerged_weight_per_meter
+  kwargs:
+    D_outer_m: 0.2731
+    t_wall_m: 0.0127
+    rho_steel_kg_m3: 7850.0
+    rho_coat_kg_m3: 0.0
+    t_coat_m: 0.0
+    rho_contents_kg_m3: 0.0
+    rho_w_kg_m3: 1025.0
+  expected:
+    ws: 211.0649464
+  tolerance:
+    rel: 1.0e-09
+  units: &id001
+    D_outer_m: m
+    t_wall_m: m
+    rho_steel_kg_m3: kg/m3
+    rho_coat_kg_m3: kg/m3
+    t_coat_m: m
+    rho_contents_kg_m3: kg/m3
+    rho_w_kg_m3: kg/m3
+    ws: N/m
+    error: '-'
+  source:
+    type: hand_calculation
+    ref: DNV-RP-F109 (2021-05, method unchanged from Oct 2010 and May 2017) Sec. 1.5 (g = 9.81 m/s2) and Sec. 2.3
+      (submerged weight of pipe, coating and minimum contents less displaced water); Archimedes' principle, OpenStax
+      University Physics Vol. 1 (2016) Sec. 14.4
+  hand_calculation: '10.75 in x 0.5 in bare steel, empty (installation). D_i = 0.2477 m, D_c = 0.2731 m. Masses
+    per metre: steel 7850.0 pi/4 (D^2 - D_i^2) = 81.55756, coating 0.0, contents 0.0, displaced water 1025.0 pi/4
+    D_c^2 = 60.04228 kg/m. w_s = (81.55756 + 0.0 + 0.0 - 60.04228) x 9.81 = 211.0649464 N/m.'
+  mcp_tool: submerged_pipe_weight
+- id: weight-water-flooded
+  function: digitalmodel.subsea.on_bottom_stability.dnv_rp_f109:submerged_weight_per_meter
+  call: digitalmodel.subsea.on_bottom_stability.dnv_rp_f109:submerged_weight_per_meter
+  kwargs:
+    D_outer_m: 0.2731
+    t_wall_m: 0.0127
+    rho_steel_kg_m3: 7850.0
+    rho_coat_kg_m3: 0.0
+    t_coat_m: 0.0
+    rho_contents_kg_m3: 1025.0
+    rho_w_kg_m3: 1025.0
+  expected:
+    ws: 695.6106726
+  tolerance:
+    rel: 1.0e-09
+  units: *id001
+  source:
+    type: hand_calculation
+    ref: DNV-RP-F109 (2021-05, method unchanged from Oct 2010 and May 2017) Sec. 1.5 (g = 9.81 m/s2) and Sec. 2.3
+      (submerged weight of pipe, coating and minimum contents less displaced water); Archimedes' principle, OpenStax
+      University Physics Vol. 1 (2016) Sec. 14.4
+  hand_calculation: 'Same pipe, flooded with sea water (hydrotest). D_i = 0.2477 m, D_c = 0.2731 m. Masses per metre:
+    steel 7850.0 pi/4 (D^2 - D_i^2) = 81.55756, coating 0.0, contents 49.39304, displaced water 1025.0 pi/4 D_c^2
+    = 60.04228 kg/m. w_s = (81.55756 + 0.0 + 49.39304 - 60.04228) x 9.81 = 695.6106726 N/m.'
+  mcp_tool: submerged_pipe_weight
+- id: weight-gas-concrete-coated
+  function: digitalmodel.subsea.on_bottom_stability.dnv_rp_f109:submerged_weight_per_meter
+  call: digitalmodel.subsea.on_bottom_stability.dnv_rp_f109:submerged_weight_per_meter
+  kwargs:
+    D_outer_m: 0.508
+    t_wall_m: 0.0206
+    rho_steel_kg_m3: 7850.0
+    rho_coat_kg_m3: 3040.0
+    t_coat_m: 0.06
+    rho_contents_kg_m3: 180.0
+    rho_w_kg_m3: 1027.0
+  expected:
+    ws: 2803.549986
+  tolerance:
+    rel: 1.0e-09
+  units: *id001
+  source:
+    type: hand_calculation
+    ref: DNV-RP-F109 (2021-05, method unchanged from Oct 2010 and May 2017) Sec. 1.5 (g = 9.81 m/s2) and Sec. 2.3
+      (submerged weight of pipe, coating and minimum contents less displaced water); Archimedes' principle, OpenStax
+      University Physics Vol. 1 (2016) Sec. 14.4
+  hand_calculation: '20 in gas line with 60 mm concrete at 3040 kg/m3, gas at 180 kg/m3. D_i = 0.4668 m, D_c = 0.628
+    m. Masses per metre: steel 7850.0 pi/4 (D^2 - D_i^2) = 247.6123, coating 325.4791, contents 30.8052, displaced
+    water 1027.0 pi/4 D_c^2 = 318.1117 kg/m. w_s = (247.6123 + 325.4791 + 30.8052 - 318.1117) x 9.81 = 2803.549986
+    N/m.'
+  mcp_tool: submerged_pipe_weight
+- id: weight-buoyant-large-thin
+  function: digitalmodel.subsea.on_bottom_stability.dnv_rp_f109:submerged_weight_per_meter
+  call: digitalmodel.subsea.on_bottom_stability.dnv_rp_f109:submerged_weight_per_meter
+  kwargs:
+    D_outer_m: 0.9144
+    t_wall_m: 0.0159
+    rho_steel_kg_m3: 7850.0
+    rho_coat_kg_m3: 0.0
+    t_coat_m: 0.0
+    rho_contents_kg_m3: 0.0
+    rho_w_kg_m3: 1025.0
+  expected:
+    ws: -3146.972401
+  tolerance:
+    rel: 1.0e-09
+  units: *id001
+  source:
+    type: hand_calculation
+    ref: DNV-RP-F109 (2021-05, method unchanged from Oct 2010 and May 2017) Sec. 1.5 (g = 9.81 m/s2) and Sec. 2.3
+      (submerged weight of pipe, coating and minimum contents less displaced water); Archimedes' principle, OpenStax
+      University Physics Vol. 1 (2016) Sec. 14.4
+  hand_calculation: '36 in x 0.625 in empty: negative w_s (the pipe floats). D_i = 0.8826 m, D_c = 0.9144 m. Masses
+    per metre: steel 7850.0 pi/4 (D^2 - D_i^2) = 352.3179, coating 0.0, contents 0.0, displaced water 1025.0 pi/4
+    D_c^2 = 673.1102 kg/m. w_s = (352.3179 + 0.0 + 0.0 - 673.1102) x 9.81 = -3146.972401 N/m.'
+  mcp_tool: submerged_pipe_weight
+- id: weight-mcp-ordinary-438
+  function: digitalmodel.subsea.on_bottom_stability.dnv_rp_f109:submerged_weight_per_meter
+  call: digitalmodel.subsea.on_bottom_stability.dnv_rp_f109:submerged_weight_per_meter
+  kwargs:
+    D_outer_m: 0.438
+    t_wall_m: 0.018
+    rho_steel_kg_m3: 7850.0
+    rho_coat_kg_m3: 2280.0
+    t_coat_m: 0.034
+    rho_contents_kg_m3: 847.0
+    rho_w_kg_m3: 1025.0
+  expected:
+    ws: 1989.240466
+  tolerance:
+    rel: 1.0e-09
+  units: *id001
+  source:
+    type: hand_calculation
+    ref: DNV-RP-F109 (2021-05, method unchanged from Oct 2010 and May 2017) Sec. 1.5 (g = 9.81 m/s2) and Sec. 2.3
+      (submerged weight of pipe, coating and minimum contents less displaced water); Archimedes' principle, OpenStax
+      University Physics Vol. 1 (2016) Sec. 14.4
+  hand_calculation: 'Ordinary input of the independent MCP check (benchmarks/mcp_independent_check, buoyancy). D_i
+    = 0.402 m, D_c = 0.506 m. Masses per metre: steel 7850.0 pi/4 (D^2 - D_i^2) = 186.441, coating 114.9491, contents
+    107.5042, displaced water 1025.0 pi/4 D_c^2 = 206.1175 kg/m. w_s = (186.441 + 114.9491 + 107.5042 - 206.1175)
+    x 9.81 = 1989.240466 N/m.'
+  mcp_tool: submerged_pipe_weight
+- id: weight-numpy-int-densities
+  function: digitalmodel.subsea.on_bottom_stability.dnv_rp_f109:submerged_weight_per_meter
+  call: digitalmodel.subsea.on_bottom_stability.dnv_rp_f109:submerged_weight_per_meter
+  kwargs:
+    D_outer_m: 0.2731
+    t_wall_m: 0.0127
+    rho_steel_kg_m3:
+      numpy: int64
+      value: 7850
+    rho_coat_kg_m3:
+      numpy: int64
+      value: 0
+    t_coat_m: 0.0
+    rho_contents_kg_m3:
+      numpy: int64
+      value: 1025
+    rho_w_kg_m3:
+      numpy: int64
+      value: 1025
+  expected:
+    ws: 695.6106726
+  tolerance:
+    rel: 1.0e-09
+  units: *id001
+  source:
+    type: hand_calculation
+    ref: DNV-RP-F109 (2021-05, method unchanged from Oct 2010 and May 2017) Sec. 1.5 (g = 9.81 m/s2) and Sec. 2.3
+      (submerged weight of pipe, coating and minimum contents less displaced water); Archimedes' principle, OpenStax
+      University Physics Vol. 1 (2016) Sec. 14.4
+  hand_calculation: 'As weight-water-flooded with every density as a NumPy int64. D_i = 0.2477 m, D_c = 0.2731 m.
+    Masses per metre: steel 7850.0 pi/4 (D^2 - D_i^2) = 81.55756, coating 0.0, contents 49.39304, displaced water
+    1025.0 pi/4 D_c^2 = 60.04228 kg/m. w_s = (81.55756 + 0.0 + 49.39304 - 60.04228) x 9.81 = 695.6106726 N/m.'
+- id: weight-nan-contents-refused
+  function: digitalmodel.subsea.on_bottom_stability.dnv_rp_f109:submerged_weight_per_meter
+  call: digitalmodel.subsea.on_bottom_stability.dnv_rp_f109:submerged_weight_per_meter
+  kwargs:
+    D_outer_m: 0.2731
+    t_wall_m: 0.0127
+    rho_steel_kg_m3: 7850.0
+    rho_coat_kg_m3: 0.0
+    t_coat_m: 0.0
+    rho_contents_kg_m3:
+      float: nan
+    rho_w_kg_m3: 1025.0
+  expected:
+    error: ValueError
+  units: *id001
+  source:
+    type: hand_calculation
+    ref: DNV-RP-F109 (2021-05, method unchanged from Oct 2010 and May 2017) Sec. 1.5 (g = 9.81 m/s2) and Sec. 2.3
+      (submerged weight of pipe, coating and minimum contents less displaced water); Archimedes' principle, OpenStax
+      University Physics Vol. 1 (2016) Sec. 14.4; domain of the formula
+  hand_calculation: 'A NaN contents density has no physical meaning; the docstring requires a phase-specific value.
+    Expected: ValueError.'
+- id: weight-wall-half-diameter-refused
+  function: digitalmodel.subsea.on_bottom_stability.dnv_rp_f109:submerged_weight_per_meter
+  call: digitalmodel.subsea.on_bottom_stability.dnv_rp_f109:submerged_weight_per_meter
+  kwargs:
+    D_outer_m: 0.2731
+    t_wall_m: 0.13655
+    rho_steel_kg_m3: 7850.0
+    rho_coat_kg_m3: 0.0
+    t_coat_m: 0.0
+    rho_contents_kg_m3: 0.0
+    rho_w_kg_m3: 1025.0
+  expected:
+    error: ValueError
+  units: *id001
+  source:
+    type: hand_calculation
+    ref: DNV-RP-F109 (2021-05, method unchanged from Oct 2010 and May 2017) Sec. 1.5 (g = 9.81 m/s2) and Sec. 2.3
+      (submerged weight of pipe, coating and minimum contents less displaced water); Archimedes' principle, OpenStax
+      University Physics Vol. 1 (2016) Sec. 14.4; domain of the formula
+  hand_calculation: 't = D/2 leaves no bore (D_i = 0); the function states ''t_wall_m must leave a positive bore''.
+    Expected: ValueError.'
+- id: weight-coating-without-density-refused
+  function: digitalmodel.subsea.on_bottom_stability.dnv_rp_f109:submerged_weight_per_meter
+  call: digitalmodel.subsea.on_bottom_stability.dnv_rp_f109:submerged_weight_per_meter
+  kwargs:
+    D_outer_m: 0.2731
+    t_wall_m: 0.0127
+    rho_steel_kg_m3: 7850.0
+    rho_coat_kg_m3: 0.0
+    t_coat_m: 0.05
+    rho_contents_kg_m3: 0.0
+    rho_w_kg_m3: 1025.0
+  expected:
+    error: ValueError
+  units: *id001
+  source:
+    type: hand_calculation
+    ref: DNV-RP-F109 (2021-05, method unchanged from Oct 2010 and May 2017) Sec. 1.5 (g = 9.81 m/s2) and Sec. 2.3
+      (submerged weight of pipe, coating and minimum contents less displaced water); Archimedes' principle, OpenStax
+      University Physics Vol. 1 (2016) Sec. 14.4; domain of the formula
+  hand_calculation: 'A 50 mm coating with zero density is not a coating; the function refuses it. Expected: ValueError.'
+- id: weight-sg-flooded-dry-and-buoyancy
+  function: digitalmodel.subsea.on_bottom_stability.simplified:submerged_weight
+  call: digitalmodel.subsea.on_bottom_stability.simplified:submerged_weight
+  kwargs:
+    od_steel_m: 0.2731
+    wt_steel_m: 0.0127
+    coating_thickness_m: 0.0
+    rho_steel: 7850.0
+    rho_coating: 0.0
+    rho_contents: 1025.0
+    rho_seawater: 1025.0
+  outputs:
+    ws: ws_n_per_m
+    dry: dry_weight_n_per_m
+    buoyancy: buoyancy_n_per_m
+  expected:
+    ws: 695.6106726
+    dry: 1284.625401
+    buoyancy: 589.0147283
+  tolerance:
+    rel: 1.0e-09
+  units:
+    od_steel_m: m
+    wt_steel_m: m
+    coating_thickness_m: m
+    rho_steel: kg/m3
+    rho_coating: kg/m3
+    rho_contents: kg/m3
+    rho_seawater: kg/m3
+    ws: N/m
+    dry: N/m
+    buoyancy: N/m
+  source:
+    type: hand_calculation
+    ref: DNV-RP-F109 (2021-05, method unchanged from Oct 2010 and May 2017) Sec. 1.5 (g = 9.81 m/s2) and Sec. 2.3
+      (submerged weight of pipe, coating and minimum contents less displaced water); Archimedes' principle, OpenStax
+      University Physics Vol. 1 (2016) Sec. 14.4
+  hand_calculation: Flooded bare pipe. Dry weight (steel + coating + contents) = 1284.625401 N/m; buoyancy = 1025.0
+    x 9.81 x pi/4 x 0.2731^2 = 589.0147283 N/m; w_s = dry - buoyancy = 695.6106726 N/m. Specific gravity SG = dry/buoyancy
+    = 2.18097 (no SG function exists; it follows from these two outputs).
+- id: weight-sg-concrete-gas-dry-and-buoyancy
+  function: digitalmodel.subsea.on_bottom_stability.simplified:submerged_weight
+  call: digitalmodel.subsea.on_bottom_stability.simplified:submerged_weight
+  kwargs:
+    od_steel_m: 0.508
+    wt_steel_m: 0.0206
+    coating_thickness_m: 0.06
+    rho_steel: 7850.0
+    rho_coating: 3040.0
+    rho_contents: 180.0
+    rho_seawater: 1027.0
+  outputs:
+    ws: ws_n_per_m
+    dry: dry_weight_n_per_m
+    buoyancy: buoyancy_n_per_m
+  expected:
+    ws: 2803.549986
+    dry: 5924.225547
+    buoyancy: 3120.675561
+  tolerance:
+    rel: 1.0e-09
+  units:
+    od_steel_m: m
+    wt_steel_m: m
+    coating_thickness_m: m
+    rho_steel: kg/m3
+    rho_coating: kg/m3
+    rho_contents: kg/m3
+    rho_seawater: kg/m3
+    ws: N/m
+    dry: N/m
+    buoyancy: N/m
+  source:
+    type: hand_calculation
+    ref: DNV-RP-F109 (2021-05, method unchanged from Oct 2010 and May 2017) Sec. 1.5 (g = 9.81 m/s2) and Sec. 2.3
+      (submerged weight of pipe, coating and minimum contents less displaced water); Archimedes' principle, OpenStax
+      University Physics Vol. 1 (2016) Sec. 14.4
+  hand_calculation: Concrete-coated gas line. Dry weight (steel + coating + contents) = 5924.225547 N/m; buoyancy
+    = 1027.0 x 9.81 x pi/4 x 0.628^2 = 3120.675561 N/m; w_s = dry - buoyancy = 2803.549986 N/m. Specific gravity
+    SG = dry/buoyancy = 1.89838 (no SG function exists; it follows from these two outputs).
+- id: abs-mcp-ordinary-682
+  function: digitalmodel.subsea.on_bottom_stability.dnv_rp_f109:absolute_stability_margin
+  call: digitalmodel.subsea.on_bottom_stability.dnv_rp_f109:absolute_stability_margin
+  kwargs:
+    W_s_N_m: 682.0
+    F_H_N_m: 137.0
+    F_L_N_m: 87.0
+    mu_soil: 0.4
+    gamma_SC: 1.3
+  outputs:
+    required: required_weight_N_m
+    ratio: weight_margin_ratio
+    lateral: lateral_utilisation
+    vertical: vertical_utilisation
+    is_stable: is_stable
+  expected:
+    required: 558.35
+    ratio: 1.221456076
+    lateral: 0.8186950147
+    vertical: 0.1658357771
+    is_stable: true
+  tolerance:
+    rel: 1.0e-09
+  units: &id002
+    W_s_N_m: N/m
+    F_H_N_m: N/m
+    F_L_N_m: N/m
+    mu_soil: '-'
+    gamma_SC: '-'
+    F_R_N_m: N/m
+    passive_resistance_basis: '-'
+    required: N/m
+    margin: N/m
+    ratio: '-'
+    lateral: '-'
+    vertical: '-'
+    is_stable: '-'
+    governing: '-'
+    error: '-'
+  source: &id003
+    type: standard
+    ref: DNV-RP-F109 (2021-05, method unchanged from Oct 2010 and May 2017) Sec. 3.6.2 Eqs. (3.38) and (3.39); Technical
+      Toolboxes OBS help, Absolute Stability Method Analysis (2024), UF1 and UF2
+  mcp_tool: stability_weight
+  hand_calculation: 'Ordinary input of the independent MCP check (static_weight). Lateral (3.38): gamma (F_Y + mu
+    F_Z)/(mu w_s + F_R) = 1.3 (137.0 + 0.4 x 87.0)/(0.4 x 682.0 + 0.0) = 0.8186950147. Vertical (3.39): gamma F_Z/w_s
+    = 0.1658357771. Required w_s = max((gamma (F_Y + mu F_Z) - F_R)/mu, gamma F_Z, 0) = max(558.35, 113.1) = 558.35
+    N/m; governing absolute_lateral; stable = True.'
+- id: abs-mcp-limit-558p34
+  function: digitalmodel.subsea.on_bottom_stability.dnv_rp_f109:absolute_stability_margin
+  call: digitalmodel.subsea.on_bottom_stability.dnv_rp_f109:absolute_stability_margin
+  kwargs:
+    W_s_N_m: 558.34
+    F_H_N_m: 137.0
+    F_L_N_m: 87.0
+    mu_soil: 0.4
+    gamma_SC: 1.3
+  outputs:
+    required: required_weight_N_m
+    margin: weight_margin_N_m
+    is_stable: is_stable
+  expected:
+    required: 558.35
+    margin: -0.01
+    is_stable: false
+  tolerance:
+    rel: 1.0e-09
+  units: *id002
+  source: *id003
+  mcp_tool: stability_weight
+  hand_calculation: 'Just below the required weight 558.35 N/m (2e-5 relative): must fail. Lateral (3.38): gamma
+    (F_Y + mu F_Z)/(mu w_s + F_R) = 1.3 (137.0 + 0.4 x 87.0)/(0.4 x 558.34 + 0.0) = 1.00001791. Vertical (3.39):
+    gamma F_Z/w_s = 0.2025647455. Required w_s = max((gamma (F_Y + mu F_Z) - F_R)/mu, gamma F_Z, 0) = max(558.35,
+    113.1) = 558.35 N/m; governing absolute_lateral; stable = False.'
+- id: abs-exact-equality-875
+  function: digitalmodel.subsea.on_bottom_stability.dnv_rp_f109:absolute_stability_margin
+  call: digitalmodel.subsea.on_bottom_stability.dnv_rp_f109:absolute_stability_margin
+  kwargs:
+    W_s_N_m: 875.0
+    F_H_N_m: 300.0
+    F_L_N_m: 100.0
+    mu_soil: 0.5
+    gamma_SC: 1.25
+  outputs:
+    required: required_weight_N_m
+    margin: weight_margin_N_m
+    lateral: lateral_utilisation
+    is_stable: is_stable
+  expected:
+    required: 875.0
+    margin: 0.0
+    lateral: 1.0
+    is_stable: true
+  tolerance:
+    rel: 1.0e-09
+  units: *id002
+  source: *id003
+  mcp_tool: stability_weight
+  hand_calculation: 'Supplied weight equals the required weight: utilisation 1.0 passes (<= 1). Lateral (3.38):
+    gamma (F_Y + mu F_Z)/(mu w_s + F_R) = 1.25 (300.0 + 0.5 x 100.0)/(0.5 x 875.0 + 0.0) = 1.0. Vertical (3.39):
+    gamma F_Z/w_s = 0.1428571429. Required w_s = max((gamma (F_Y + mu F_Z) - F_R)/mu, gamma F_Z, 0) = max(875.0,
+    125.0) = 875.0 N/m; governing absolute_lateral; stable = True.'
+- id: abs-passive-resistance-uplift-governs
+  function: digitalmodel.subsea.on_bottom_stability.dnv_rp_f109:absolute_stability_margin
+  call: digitalmodel.subsea.on_bottom_stability.dnv_rp_f109:absolute_stability_margin
+  kwargs:
+    W_s_N_m: 1000.0
+    F_H_N_m: 200.0
+    F_L_N_m: 500.0
+    mu_soil: 0.5
+    gamma_SC: 1.4
+    F_R_N_m: 800.0
+    passive_resistance_basis: initial_penetration
+  outputs:
+    required: required_weight_N_m
+    lateral: lateral_utilisation
+    vertical: vertical_utilisation
+    is_stable: is_stable
+    governing: governing_check
+  expected:
+    required: 700.0
+    lateral: 0.4846153846
+    vertical: 0.7
+    is_stable: true
+    governing: uplift
+  tolerance:
+    rel: 1.0e-09
+  units: *id002
+  source: *id003
+  mcp_tool: stability_weight
+  hand_calculation: 'Passive resistance relieves the lateral check, so uplift governs. Lateral (3.38): gamma (F_Y
+    + mu F_Z)/(mu w_s + F_R) = 1.4 (200.0 + 0.5 x 500.0)/(0.5 x 1000.0 + 800.0) = 0.4846153846. Vertical (3.39):
+    gamma F_Z/w_s = 0.7. Required w_s = max((gamma (F_Y + mu F_Z) - F_R)/mu, gamma F_Z, 0) = max(0.0, 700.0) = 700.0
+    N/m; governing uplift; stable = True.'
+- id: abs-clay-high-gamma
+  function: digitalmodel.subsea.on_bottom_stability.dnv_rp_f109:absolute_stability_margin
+  call: digitalmodel.subsea.on_bottom_stability.dnv_rp_f109:absolute_stability_margin
+  kwargs:
+    W_s_N_m: 2400.0
+    F_H_N_m: 900.0
+    F_L_N_m: 450.0
+    mu_soil: 0.2
+    gamma_SC: 1.83
+  outputs:
+    required: required_weight_N_m
+    ratio: weight_margin_ratio
+    lateral: lateral_utilisation
+    is_stable: is_stable
+    governing: governing_check
+  expected:
+    required: 9058.5
+    ratio: 0.2649445272
+    lateral: 3.774375
+    is_stable: false
+    governing: absolute_lateral
+  tolerance:
+    rel: 1.0e-09
+  units: *id002
+  source: *id003
+  mcp_tool: stability_weight
+  hand_calculation: 'Low friction (clay, mu = 0.2) and a high safety factor. Lateral (3.38): gamma (F_Y + mu F_Z)/(mu
+    w_s + F_R) = 1.83 (900.0 + 0.2 x 450.0)/(0.2 x 2400.0 + 0.0) = 3.774375. Vertical (3.39): gamma F_Z/w_s = 0.343125.
+    Required w_s = max((gamma (F_Y + mu F_Z) - F_R)/mu, gamma F_Z, 0) = max(9058.5, 823.5) = 9058.5 N/m; governing
+    absolute_lateral; stable = False.'
+- id: abs-zero-load
+  function: digitalmodel.subsea.on_bottom_stability.dnv_rp_f109:absolute_stability_margin
+  call: digitalmodel.subsea.on_bottom_stability.dnv_rp_f109:absolute_stability_margin
+  kwargs:
+    W_s_N_m: 800.0
+    F_H_N_m: 0.0
+    F_L_N_m: 0.0
+    mu_soil: 0.6
+    gamma_SC: 1.1
+  outputs:
+    required: required_weight_N_m
+    ratio: weight_margin_ratio
+    lateral: lateral_utilisation
+    is_stable: is_stable
+    governing: governing_check
+  expected:
+    required: 0.0
+    ratio: null
+    lateral: 0.0
+    is_stable: true
+    governing: no_load
+  tolerance:
+    rel: 1.0e-09
+  units: *id002
+  source: *id003
+  mcp_tool: stability_weight
+  hand_calculation: 'No hydrodynamic load: nothing is required; ratio undefined (None). Lateral (3.38): gamma (F_Y
+    + mu F_Z)/(mu w_s + F_R) = 1.1 (0.0 + 0.6 x 0.0)/(0.6 x 800.0 + 0.0) = 0.0. Vertical (3.39): gamma F_Z/w_s =
+    0.0. Required w_s = max((gamma (F_Y + mu F_Z) - F_R)/mu, gamma F_Z, 0) = max(0.0, 0.0) = 0.0 N/m; governing
+    no_load; stable = True.'
+- id: abs-negative-weight-unsupported
+  function: digitalmodel.subsea.on_bottom_stability.dnv_rp_f109:absolute_stability_margin
+  call: digitalmodel.subsea.on_bottom_stability.dnv_rp_f109:absolute_stability_margin
+  kwargs:
+    W_s_N_m: -150.0
+    F_H_N_m: 100.0
+    F_L_N_m: 50.0
+    mu_soil: 0.6
+    gamma_SC: 1.1
+  outputs:
+    required: required_weight_N_m
+    is_stable: is_stable
+  expected:
+    required: 238.3333333
+    is_stable: false
+  tolerance:
+    rel: 1.0e-09
+  units: *id002
+  source: *id003
+  mcp_tool: stability_weight
+  hand_calculation: 'A buoyant pipe (w_s < 0) has no submerged weight to resist either load, so neither
+    check can be met. The literal quotients are not utilisations: lateral (3.38) gamma (F_Y + mu F_Z)/(mu w_s + F_R)
+    = 1.1 (100.0 + 0.6 x 50.0)/(0.6 x -150.0 + 0.0) = 143/(-90) = -1.58888889, and vertical (3.39) gamma F_Z/w_s
+    = 55/(-150) = -0.36666667; a negative ratio would read as a pass. The module therefore guards w_s <= 0 (and a
+    non-positive lateral capacity) and reports the utilisations as +inf, an API sentinel for unsupported, not the
+    value of either division. Required w_s = max((gamma (F_Y + mu F_Z) - F_R)/mu, gamma F_Z, 0) = max(143/0.6, 55.0)
+    = max(238.3333333, 55.0) = 238.3333333 N/m; governing absolute_lateral; stable = False.'
+- id: abs-numpy-int-forces
+  function: digitalmodel.subsea.on_bottom_stability.dnv_rp_f109:absolute_stability_margin
+  call: digitalmodel.subsea.on_bottom_stability.dnv_rp_f109:absolute_stability_margin
+  kwargs:
+    W_s_N_m:
+      numpy: int64
+      value: 1500
+    F_H_N_m:
+      numpy: int64
+      value: 400
+    F_L_N_m:
+      numpy: int64
+      value: 200
+    mu_soil: 0.6
+    gamma_SC: 1.1
+  outputs:
+    required: required_weight_N_m
+    lateral: lateral_utilisation
+    is_stable: is_stable
+  expected:
+    required: 953.3333333
+    lateral: 0.6355555556
+    is_stable: true
+  tolerance:
+    rel: 1.0e-09
+  units: *id002
+  source: *id003
+  mcp_tool: stability_weight
+  hand_calculation: 'Forces as NumPy int64. Lateral (3.38): gamma (F_Y + mu F_Z)/(mu w_s + F_R) = 1.1 (400.0 + 0.6
+    x 200.0)/(0.6 x 1500.0 + 0.0) = 0.6355555556. Vertical (3.39): gamma F_Z/w_s = 0.1466666667. Required w_s =
+    max((gamma (F_Y + mu F_Z) - F_R)/mu, gamma F_Z, 0) = max(953.3333333, 220.0) = 953.3333333 N/m; governing absolute_lateral;
+    stable = True.'
+- id: abs-nan-friction-refused
+  function: digitalmodel.subsea.on_bottom_stability.dnv_rp_f109:absolute_stability_margin
+  call: digitalmodel.subsea.on_bottom_stability.dnv_rp_f109:absolute_stability_margin
+  kwargs:
+    W_s_N_m: 1500.0
+    F_H_N_m: 400.0
+    F_L_N_m: 200.0
+    mu_soil:
+      float: nan
+    gamma_SC: 1.1
+  expected:
+    error: ValueError
+  units: *id002
+  source: *id003
+  mcp_tool: stability_weight
+  hand_calculation: 'NaN friction coefficient. Outside the domain of Eqs. (3.38)-(3.39). Expected: ValueError.'
+- id: abs-passive-without-basis-refused
+  function: digitalmodel.subsea.on_bottom_stability.dnv_rp_f109:absolute_stability_margin
+  call: digitalmodel.subsea.on_bottom_stability.dnv_rp_f109:absolute_stability_margin
+  kwargs:
+    W_s_N_m: 1500.0
+    F_H_N_m: 400.0
+    F_L_N_m: 200.0
+    mu_soil: 0.6
+    gamma_SC: 1.1
+    F_R_N_m: 300.0
+  expected:
+    error: ValueError
+  units: *id002
+  source: *id003
+  mcp_tool: stability_weight
+  hand_calculation: 'Passive resistance without an initial_penetration or prior_loading basis (Sec. 3.6.5). Outside
+    the domain of Eqs. (3.38)-(3.39). Expected: ValueError.'
+- id: abs-negative-lift-refused
+  function: digitalmodel.subsea.on_bottom_stability.dnv_rp_f109:absolute_stability_margin
+  call: digitalmodel.subsea.on_bottom_stability.dnv_rp_f109:absolute_stability_margin
+  kwargs:
+    W_s_N_m: 1500.0
+    F_H_N_m: 400.0
+    F_L_N_m: -50.0
+    mu_soil: 0.6
+    gamma_SC: 1.1
+  expected:
+    error: ValueError
+  units: *id002
+  source: *id003
+  mcp_tool: stability_weight
+  hand_calculation: 'A peak load is a nonnegative magnitude. Outside the domain of Eqs. (3.38)-(3.39). Expected:
+    ValueError.'
+- id: abs-generalized-alias-static
+  function: digitalmodel.subsea.on_bottom_stability.dnv_rp_f109:generalized_stability_check
+  call: digitalmodel.subsea.on_bottom_stability.dnv_rp_f109:generalized_stability_check
+  kwargs:
+    W_s_N_m: 1200.0
+    F_H_N_m: 350.0
+    F_L_N_m: 150.0
+    mu_soil: 0.5
+    F_R_N_m: 0.0
+    gamma_SC: 1.32
+  outputs:
+    utilisation: utilisation
+  expected:
+    utilisation: 0.935
+  tolerance:
+    rel: 1.0e-09
+  units:
+    W_s_N_m: N/m
+    F_H_N_m: N/m
+    F_L_N_m: N/m
+    mu_soil: '-'
+    F_R_N_m: N/m
+    gamma_SC: '-'
+    utilisation: '-'
+  source: *id003
+  hand_calculation: 'The deprecated name evaluates the static Eq. (3.38), not the generalised Sec. 3.5 method: 1.32
+    (350 + 0.5 x 150)/(0.5 x 1200) = 561/600 = 0.935.'
+- id: peak-wave-only
+  function: digitalmodel.subsea.on_bottom_stability.dnv_rp_f109:absolute_peak_loads
+  call: digitalmodel.subsea.on_bottom_stability.dnv_rp_f109:absolute_peak_loads
+  kwargs:
+    rho_w_kg_m3: 1025.0
+    D_outer_m: 0.5
+    U_extreme_m_s: 2.0
+    T_extreme_s: 10.0
+    V_extreme_m_s: 0.0
+    C_H: 1.2
+    C_Z: 0.8
+    reduction_horizontal: 1.0
+    reduction_vertical: 1.0
+  outputs:
+    FY: horizontal_N_m
+    FZ: lift_N_m
+    KC: KC_extreme
+    M: current_ratio
+  expected:
+    FY: 1230.0
+    FZ: 820.0
+    KC: 40.0
+    M: 0.0
+  tolerance:
+    rel: 1.0e-09
+  units: &id004
+    rho_w_kg_m3: kg/m3
+    D_outer_m: m
+    U_extreme_m_s: m/s
+    T_extreme_s: s
+    V_extreme_m_s: m/s
+    C_H: '-'
+    C_Z: '-'
+    reduction_horizontal: '-'
+    reduction_vertical: '-'
+    FY: N/m
+    FZ: N/m
+    KC: '-'
+    M: '-'
+    error: '-'
+  source: &id005
+    type: standard
+    ref: DNV-RP-F109 (2021-05, method unchanged from Oct 2010 and May 2017) Sec. 3.6.4 Eqs. (3.40)-(3.41), K* =
+      U* T*/D, M* = V*/U*; Technical Toolboxes OBS help, Absolute Stability Method Analysis (2024), UF1 and UF2
+  hand_calculation: No current, no reductions. q = 0.5 rho D (U* + V*)^2 = 0.5 x 1025 x 0.5 x (2.0 + 0.0)^2 = 1025.0
+    N/m; F_Y* = 1.0 x 1.2 x q = 1230.0; F_Z* = 1.0 x 0.8 x q = 820.0 N/m; K* = 2.0 x 10.0/0.5 = 40.0; M* = 0.0.
+- id: peak-current-dominated
+  function: digitalmodel.subsea.on_bottom_stability.dnv_rp_f109:absolute_peak_loads
+  call: digitalmodel.subsea.on_bottom_stability.dnv_rp_f109:absolute_peak_loads
+  kwargs:
+    rho_w_kg_m3: 1025.0
+    D_outer_m: 0.3239
+    U_extreme_m_s: 0.3
+    T_extreme_s: 14.0
+    V_extreme_m_s: 1.2
+    C_H: 2.1
+    C_Z: 1.1
+    reduction_horizontal: 0.7
+    reduction_vertical: 0.63
+  outputs:
+    FY: horizontal_N_m
+    FZ: lift_N_m
+    KC: KC_extreme
+    M: current_ratio
+  expected:
+    FY: 549.0408656
+    FZ: 258.8335509
+    KC: 12.96696511
+    M: 4.0
+  tolerance:
+    rel: 1.0e-09
+  units: *id004
+  source: *id005
+  hand_calculation: Current 4 x wave amplitude (M* = 4), with reductions. q = 0.5 rho D (U* + V*)^2 = 0.5 x 1025
+    x 0.3239 x (0.3 + 1.2)^2 = 373.4971875 N/m; F_Y* = 0.7 x 2.1 x q = 549.0408656; F_Z* = 0.63 x 1.1 x q = 258.8335509
+    N/m; K* = 0.3 x 14.0/0.3239 = 12.96696511; M* = 4.0.
+- id: peak-zero-wave-refused
+  function: digitalmodel.subsea.on_bottom_stability.dnv_rp_f109:absolute_peak_loads
+  call: digitalmodel.subsea.on_bottom_stability.dnv_rp_f109:absolute_peak_loads
+  kwargs:
+    rho_w_kg_m3: 1025.0
+    D_outer_m: 0.5
+    U_extreme_m_s: 0.0
+    T_extreme_s: 10.0
+    V_extreme_m_s: 1.0
+    C_H: 1.2
+    C_Z: 0.8
+    reduction_horizontal: 1.0
+    reduction_vertical: 1.0
+  expected:
+    error: ValueError
+  units: *id004
+  source: *id005
+  hand_calculation: 'U* = 0 makes M* = V*/U* undefined; the coefficient tables need a finite M*. The module documents
+    the zero-wave limit as open. Expected: ValueError.'
+- id: current-mean-sand-90deg
+  function: digitalmodel.subsea.on_bottom_stability.dnv_rp_f109:diameter_mean_current
+  call: digitalmodel.subsea.on_bottom_stability.dnv_rp_f109:diameter_mean_current
+  kwargs:
+    V_ref_m_s: 1.2
+    D_outer_m: 0.508
+    reference_height_m: 3.0
+    roughness_m: 4.0e-05
+    heading_rad: 1.5707963267948966
+  outputs:
+    V: ''
+  expected:
+    V: 0.9033393462
+  tolerance:
+    rel: 1.0e-09
+  units: &id006
+    V_ref_m_s: m/s
+    D_outer_m: m
+    reference_height_m: m
+    roughness_m: m
+    heading_rad: rad
+    V: m/s
+  source: &id007
+    type: standard
+    ref: DNV-RP-F109 (2021-05, method unchanged from Oct 2010 and May 2017) Sec. 3.4.2 Eq. (3.2) log profile and
+      Eq. (3.3), its mean over the diameter; Technical Toolboxes OBS help, Absolute Stability Method Analysis (2024),
+      UF1 and UF2 (log profile)
+  hand_calculation: 'Medium sand roughness, current normal to the pipe. Independent numerical mean of Eq. (3.2)
+    over 0 <= z <= D: (1/D) int ln(z/z0 + 1) dz = 8.45018005958; V = 1.2 sin(1.570796) x that / ln(3.0/4e-05 + 1)
+    = 0.9033393462 m/s (mpmath quadrature at 40 digits; equals the closed form (1 + z0/D) ln(D/z0 + 1) - 1).'
+- id: current-mean-gravel-30deg
+  function: digitalmodel.subsea.on_bottom_stability.dnv_rp_f109:diameter_mean_current
+  call: digitalmodel.subsea.on_bottom_stability.dnv_rp_f109:diameter_mean_current
+  kwargs:
+    V_ref_m_s: 0.8
+    D_outer_m: 0.2731
+    reference_height_m: 2.0
+    roughness_m: 0.003
+    heading_rad: 0.5235987755982989
+  outputs:
+    V: ''
+  expected:
+    V: 0.2196766576
+  tolerance:
+    rel: 1.0e-09
+  units: *id006
+  source: *id007
+  hand_calculation: 'Gravel roughness, 30 deg heading. Independent numerical mean of Eq. (3.2) over 0 <= z <= D:
+    (1/D) int ln(z/z0 + 1) dz = 3.57182659918; V = 0.8 sin(0.5235988) x that / ln(2.0/0.003 + 1) = 0.2196766576
+    m/s (mpmath quadrature at 40 digits; equals the closed form (1 + z0/D) ln(D/z0 + 1) - 1).'
+- id: current-mean-tiny-diameter-series
+  function: digitalmodel.subsea.on_bottom_stability.dnv_rp_f109:diameter_mean_current
+  call: digitalmodel.subsea.on_bottom_stability.dnv_rp_f109:diameter_mean_current
+  kwargs:
+    V_ref_m_s: 1.0
+    D_outer_m: 0.0005
+    reference_height_m: 3.0
+    roughness_m: 10.0
+    heading_rad: 1.5707963267948966
+  outputs:
+    V: ''
+  expected:
+    V: 9.528577908e-05
+  tolerance:
+    rel: 1.0e-09
+  units: *id006
+  source: *id007
+  hand_calculation: 'D/z0 = 5e-5: the module switches to a series; the exact integral checks it. Independent numerical
+    mean of Eq. (3.2) over 0 <= z <= D: (1/D) int ln(z/z0 + 1) dz = 2.49995833437e-5; V = 1.0 sin(1.570796) x that
+    / ln(3.0/10.0 + 1) = 9.528577908e-5 m/s (mpmath quadrature at 40 digits; equals the closed form (1 + z0/D) ln(D/z0
+    + 1) - 1).'
+- id: current-e305-mean-equals-f109
+  function: digitalmodel.subsea.on_bottom_stability.e305_simplified:diameter_averaged_current
+  call: digitalmodel.subsea.on_bottom_stability.e305_simplified:diameter_averaged_current
+  args:
+  - 1.2
+  kwargs:
+    reference_height_m: 3.0
+    diameter_m: 0.508
+    roughness_m: 4.0e-05
+  outputs:
+    V: ''
+  expected:
+    V: 0.9033393462
+  tolerance:
+    rel: 1.0e-09
+  units:
+    reference_height_m: m
+    diameter_m: m
+    roughness_m: m
+    V: m/s
+  source: *id007
+  hand_calculation: 'Same profile and inputs as current-mean-sand-90deg (reference current 1.2 m/s, normal heading):
+    V = 0.9033393462 m/s.'
+- id: current-height-at-seabed-zero
+  function: digitalmodel.subsea.on_bottom_stability.dnv_rp_f109:transverse_current_at_height
+  call: digitalmodel.subsea.on_bottom_stability.dnv_rp_f109:transverse_current_at_height
+  kwargs:
+    V_ref_m_s: 1.0
+    height_m: 0.0
+    reference_height_m: 3.0
+    roughness_m: 1.0e-05
+    heading_rad: 1.0
+  outputs:
+    V: ''
+  expected:
+    V: 0.0
+  tolerance:
+    rel: 1.0e-09
+    abs: 1.0e-15
+  units:
+    V_ref_m_s: m/s
+    height_m: m
+    reference_height_m: m
+    roughness_m: m
+    heading_rad: rad
+    V: m/s
+  source: *id007
+  hand_calculation: At z = 0, ln(1) = 0. V(z) = V_r sin(theta) ln(z/z0 + 1)/ln(z_r/z0 + 1) = 0.0 m/s.
+- id: current-height-above-reference
+  function: digitalmodel.subsea.on_bottom_stability.dnv_rp_f109:transverse_current_at_height
+  call: digitalmodel.subsea.on_bottom_stability.dnv_rp_f109:transverse_current_at_height
+  kwargs:
+    V_ref_m_s: 1.0
+    height_m: 6.0
+    reference_height_m: 3.0
+    roughness_m: 1.0e-05
+    heading_rad: 1.0471975511965979
+  outputs:
+    V: ''
+  expected:
+    V: 0.9136232048
+  tolerance:
+    rel: 1.0e-09
+    abs: 1.0e-15
+  units:
+    V_ref_m_s: m/s
+    height_m: m
+    reference_height_m: m
+    roughness_m: m
+    heading_rad: rad
+    V: m/s
+  source: *id007
+  hand_calculation: Above z_r, 60 deg. V(z) = V_r sin(theta) ln(z/z0 + 1)/ln(z_r/z0 + 1) = 0.9136232048 m/s.
+- id: morison-reversed-flow
+  function: digitalmodel.subsea.on_bottom_stability.simplified:hydrodynamic_loads
+  call: digitalmodel.subsea.on_bottom_stability.simplified:hydrodynamic_loads
+  kwargs:
+    od_total_m: 0.6
+    water_velocity_m_s: -1.5
+    water_acceleration_m_s2: 0.8
+    rho_seawater: 1025.0
+    cd: 1.0
+    cm: 2.0
+    cl: 0.9
+  outputs:
+    drag: drag_n_per_m
+    inertia: inertia_n_per_m
+    total: total_horizontal_n_per_m
+    lift: lift_n_per_m
+  expected:
+    drag: -691.875
+    inertia: 463.6990757
+    total: -228.1759243
+    lift: 622.6875
+  tolerance:
+    rel: 1.0e-09
+    abs: 1.0e-09
+  units: &id008
+    od_total_m: m
+    water_velocity_m_s: m/s
+    water_acceleration_m_s2: m/s2
+    rho_seawater: kg/m3
+    cd: '-'
+    cm: '-'
+    cl: '-'
+    drag: N/m
+    inertia: N/m
+    total: N/m
+    lift: N/m
+  mcp_tool: morison_pipe_loads
+  source:
+    type: textbook
+    ref: Morison et al. (1950), J. Petroleum Technology 2(5); Sumer & Fredsoe, Hydrodynamics Around Cylindrical
+      Structures (2006) Ch. 4 (Morison) and Ch. 3 (lift F_L = 0.5 rho C_L D U^2)
+  hand_calculation: 'Flow reversal: drag takes the sign of U, lift stays upward. drag 0.5 x 1025 x 1.0 x 0.6 x U|U|
+    = -691.875; inertia 1025 x 2.0 x pi/4 x 0.6^2 x 0.8 = 463.6990757; lift 0.5 x 1025 x 0.9 x 0.6 x U^2 = 622.6875
+    N/m.'
+- id: morison-slack-water
+  function: digitalmodel.subsea.on_bottom_stability.simplified:hydrodynamic_loads
+  call: digitalmodel.subsea.on_bottom_stability.simplified:hydrodynamic_loads
+  kwargs:
+    od_total_m: 0.6
+    water_velocity_m_s: 0.0
+    water_acceleration_m_s2: -1.1
+    rho_seawater: 1025.0
+    cd: 1.0
+    cm: 2.0
+    cl: 0.9
+  outputs:
+    drag: drag_n_per_m
+    inertia: inertia_n_per_m
+    total: total_horizontal_n_per_m
+    lift: lift_n_per_m
+  expected:
+    drag: 0.0
+    inertia: -637.586229
+    total: -637.586229
+    lift: 0.0
+  tolerance:
+    rel: 1.0e-09
+    abs: 1.0e-09
+  units: *id008
+  mcp_tool: morison_pipe_loads
+  source:
+    type: textbook
+    ref: Morison et al. (1950), J. Petroleum Technology 2(5); Sumer & Fredsoe, Hydrodynamics Around Cylindrical
+      Structures (2006) Ch. 4 (Morison) and Ch. 3 (lift F_L = 0.5 rho C_L D U^2)
+  hand_calculation: 'U = 0: inertia only. drag 0.5 x 1025 x 1.0 x 0.6 x U|U| = 0.0; inertia 1025 x 2.0 x pi/4 x
+    0.6^2 x -1.1 = -637.586229; lift 0.5 x 1025 x 0.9 x 0.6 x U^2 = 0.0 N/m.'
+- id: morison-numpy-int-velocity
+  function: digitalmodel.subsea.on_bottom_stability.simplified:hydrodynamic_loads
+  call: digitalmodel.subsea.on_bottom_stability.simplified:hydrodynamic_loads
+  kwargs:
+    od_total_m: 0.6
+    water_velocity_m_s:
+      numpy: int64
+      value: 2
+    water_acceleration_m_s2:
+      numpy: int64
+      value: 0
+    rho_seawater: 1025.0
+    cd: 1.0
+    cm: 2.0
+    cl: 0.9
+  outputs:
+    drag: drag_n_per_m
+    inertia: inertia_n_per_m
+    total: total_horizontal_n_per_m
+    lift: lift_n_per_m
+  expected:
+    drag: 1230.0
+    inertia: 0.0
+    total: 1230.0
+    lift: 1107.0
+  tolerance:
+    rel: 1.0e-09
+    abs: 1.0e-09
+  units: *id008
+  mcp_tool: morison_pipe_loads
+  source:
+    type: textbook
+    ref: Morison et al. (1950), J. Petroleum Technology 2(5); Sumer & Fredsoe, Hydrodynamics Around Cylindrical
+      Structures (2006) Ch. 4 (Morison) and Ch. 3 (lift F_L = 0.5 rho C_L D U^2)
+  hand_calculation: U and a as NumPy int64. drag 0.5 x 1025 x 1.0 x 0.6 x U|U| = 1230.0; inertia 1025 x 2.0 x pi/4
+    x 0.6^2 x 0 = 0.0; lift 0.5 x 1025 x 0.9 x 0.6 x U^2 = 1107.0 N/m.
+- id: e305-phase-zero-crest
+  function: digitalmodel.subsea.on_bottom_stability.e305_simplified:evaluate_case
+  call: digitalmodel.subsea.on_bottom_stability.e305_simplified:evaluate_case
+  args:
+  - new: digitalmodel.subsea.on_bottom_stability.e305_simplified:Case
+    kwargs:
+      role: extreme_wave
+      wave_velocity_m_s: 1.5
+      current_m_s: 0.4
+      period_s: 11.0
+      R: 0.8
+      Fw: 1.1
+      cd: 0.7
+      cm: 3.29
+      cl: 0.9
+      mu: 0.6
+      target_safety_factor: 1.1
+      gamma_st: 1.1
+      reduction_application: wave_velocity
+      phase_rad: 0.0
+  kwargs:
+    diameter_m: 0.6
+    rho_water_kg_m3: 1025.0
+    available_weight_n_m: 1500.0
+  outputs:
+    unfactored: unfactored_weight_n_m
+    required: required_weight_n_m
+    K: K
+  expected:
+    unfactored: 1789.568
+    required: 1968.5248
+    K: 27.5
+  tolerance:
+    rel: 1.0e-09
+  units:
+    diameter_m: m
+    rho_water_kg_m3: kg/m3
+    available_weight_n_m: N/m
+    unfactored: N/m
+    required: N/m
+    K: '-'
+  source:
+    type: standard
+    ref: DNV-RP-E305 (1988) Sec. 5 simplified static method, w_s >= F_w (F_D + F_I + mu F_L)/mu; not confirmed from
+      a second source, so the case is assumed
+  assumed: true
+  hand_calculation: U = Uc + R Uw cos(phase) = 1.6 m/s; a = -R Uw (2 pi/T) sin(phase) = 0.0 m/s2; F_D = 551.04,
+    F_I = 0.0, F_L = 708.48 N/m; demand = (|F_D + F_I| + mu F_L)/mu x F_w = 1789.568; x 1.1 = 1968.5248 N/m; K =
+    1.5 x 11/0.6 = 27.5.
+- id: e305-phase-60deg
+  function: digitalmodel.subsea.on_bottom_stability.e305_simplified:evaluate_case
+  call: digitalmodel.subsea.on_bottom_stability.e305_simplified:evaluate_case
+  args:
+  - new: digitalmodel.subsea.on_bottom_stability.e305_simplified:Case
+    kwargs:
+      role: extreme_wave
+      wave_velocity_m_s: 1.5
+      current_m_s: 0.4
+      period_s: 11.0
+      R: 0.8
+      Fw: 1.1
+      cd: 0.7
+      cm: 3.29
+      cl: 0.9
+      mu: 0.6
+      target_safety_factor: 1.1
+      gamma_st: 1.1
+      reduction_application: wave_velocity
+      phase_rad: 1.0471975511965979
+  kwargs:
+    diameter_m: 0.6
+    rho_water_kg_m3: 1025.0
+    available_weight_n_m: 1500.0
+  outputs:
+    unfactored: unfactored_weight_n_m
+    required: required_weight_n_m
+    K: K
+  expected:
+    unfactored: 947.4541831
+    required: 1042.199601
+    K: 27.5
+  tolerance:
+    rel: 1.0e-09
+  units:
+    diameter_m: m
+    rho_water_kg_m3: kg/m3
+    available_weight_n_m: N/m
+    unfactored: N/m
+    required: N/m
+    K: '-'
+  source:
+    type: standard
+    ref: DNV-RP-E305 (1988) Sec. 5 simplified static method, w_s >= F_w (F_D + F_I + mu F_L)/mu; not confirmed from
+      a second source, so the case is assumed
+  assumed: true
+  hand_calculation: U = Uc + R Uw cos(phase) = 1.0 m/s; a = -R Uw (2 pi/T) sin(phase) = -0.5936070647 m/s2; F_D
+    = 215.25, F_I = -565.9931908, F_L = 276.75 N/m; demand = (|F_D + F_I| + mu F_L)/mu x F_w = 947.4541831; x 1.1
+    = 1042.199601 N/m; K = 1.5 x 11/0.6 = 27.5.
+- id: weight-buildup-concrete-absorption
+  function: digitalmodel.subsea.on_bottom_stability.e305_simplified:weight_build_up
+  call: digitalmodel.subsea.on_bottom_stability.e305_simplified:weight_build_up
+  args:
+  - new: digitalmodel.subsea.on_bottom_stability.e305_simplified:Pipe
+    kwargs:
+      steel_od_m: 0.3239
+      wall_m: 0.0159
+      corrosion_allowance_m: 0.003
+      steel_density_kg_m3: 7850.0
+      corrosion_coating_m: 0.003
+      corrosion_coating_density_kg_m3: 940.0
+      concrete_m: 0.05
+      concrete_density_kg_m3: 3040.0
+      absorption_mass_fraction: 0.02
+      marine_growth_m: 0.0
+      marine_growth_density_kg_m3: 1325.0
+      field_joint_fraction: 0.0
+      field_joint_m: 0.0
+      field_joint_density_kg_m3: 0.0
+      contents_density_kg_m3: 0.0
+      added_mass_kg_m: 0.0
+      water_density_kg_m3: 1025.0
+  kwargs:
+    g: 9.81
+  outputs:
+    ws: submerged_weight_n_m
+    D_h: hydrodynamic_diameter_m
+  expected:
+    ws: 1354.692694
+    D_h: 0.4299
+  tolerance:
+    rel: 1.0e-09
+  units:
+    g: m/s2
+    ws: N/m
+    D_h: m
+  source:
+    type: hand_calculation
+    ref: DNV-RP-F109 (2021-05, method unchanged from Oct 2010 and May 2017) Sec. 1.5 (g = 9.81 m/s2) and Sec. 2.3
+      (submerged weight of pipe, coating and minimum contents less displaced water); Archimedes' principle, OpenStax
+      University Physics Vol. 1 (2016) Sec. 14.4
+  hand_calculation: 'Steel with internal corrosion allowance, FBE, concrete with 2 % water absorption. Bore = 0.3239
+    - 2 (0.0159 - 0.003) = 0.2981 m; FBE OD 0.3299, concrete OD 0.4299 m. Masses: steel 98.93948, FBE 2.896102,
+    concrete x 1.02 185.0389, displaced 148.7814 kg/m; w_s = (98.93948 + 2.896102 + 185.0389 - 148.7814) x 9.81
+    = 1354.692694 N/m.'
+- id: weight-buildup-numpy-int-density
+  function: digitalmodel.subsea.on_bottom_stability.e305_simplified:weight_build_up
+  call: digitalmodel.subsea.on_bottom_stability.e305_simplified:weight_build_up
+  args:
+  - new: digitalmodel.subsea.on_bottom_stability.e305_simplified:Pipe
+    kwargs:
+      steel_od_m: 0.3239
+      wall_m: 0.0159
+      corrosion_allowance_m: 0.003
+      steel_density_kg_m3:
+        numpy: int64
+        value: 7850
+      corrosion_coating_m: 0.003
+      corrosion_coating_density_kg_m3: 940.0
+      concrete_m: 0.05
+      concrete_density_kg_m3: 3040.0
+      absorption_mass_fraction: 0.02
+      marine_growth_m: 0.0
+      marine_growth_density_kg_m3: 1325.0
+      field_joint_fraction: 0.0
+      field_joint_m: 0.0
+      field_joint_density_kg_m3: 0.0
+      contents_density_kg_m3: 0.0
+      added_mass_kg_m: 0.0
+      water_density_kg_m3: 1025.0
+  kwargs:
+    g: 9.81
+  outputs:
+    ws: submerged_weight_n_m
+    D_h: hydrodynamic_diameter_m
+  expected:
+    ws: 1354.692694
+    D_h: 0.4299
+  tolerance:
+    rel: 1.0e-09
+  units:
+    g: m/s2
+    ws: N/m
+    D_h: m
+  source:
+    type: hand_calculation
+    ref: DNV-RP-F109 (2021-05, method unchanged from Oct 2010 and May 2017) Sec. 1.5 (g = 9.81 m/s2) and Sec. 2.3
+      (submerged weight of pipe, coating and minimum contents less displaced water); Archimedes' principle, OpenStax
+      University Physics Vol. 1 (2016) Sec. 14.4
+  hand_calculation: 'As weight-buildup-concrete-absorption with steel density as a NumPy int64. Bore = 0.3239 -
+    2 (0.0159 - 0.003) = 0.2981 m; FBE OD 0.3299, concrete OD 0.4299 m. Masses: steel 98.93948, FBE 2.896102, concrete
+    x 1.02 185.0389, displaced 148.7814 kg/m; w_s = (98.93948 + 2.896102 + 185.0389 - 148.7814) x 9.81 = 1354.692694
+    N/m.'
+- id: seabed-pressure-1000m-absolute
+  function: digitalmodel.hydrostatics.fluid_column:seabed_pressure
+  call: digitalmodel.hydrostatics.fluid_column:seabed_pressure
+  kwargs:
+    density: 1025.0
+    height: 1000.0
+    surface_pressure: 101325.0
+    gravity: 9.80665
+  outputs:
+    p: ''
+  expected:
+    p: 10153141.25
+  tolerance:
+    rel: 1.0e-09
+  units: &id009
+    density: kg/m3
+    height: m
+    surface_pressure: Pa
+    gravity: m/s2
+    p: Pa
+    error: '-'
+  source: &id010
+    type: textbook
+    ref: Pascal's law p = p0 + rho g h, OpenStax University Physics Vol. 1 (2016) Sec. 14.1 Eq. 14.4 (pressure with
+      depth in a fluid of constant density; Sec. 14.2 covers measurement); White, Fluid Mechanics (7th ed.) Sec. 2.3
+  mcp_tool: seabed_pressure
+  hand_calculation: 1000 m with 1 atm at the surface. p = 101325.0 + 1025.0 x 9.80665 x 1000.0 = 10153141.25 Pa.
+- id: seabed-pressure-3000m-gauge-default-g
+  function: digitalmodel.hydrostatics.fluid_column:seabed_pressure
+  call: digitalmodel.hydrostatics.fluid_column:seabed_pressure
+  kwargs:
+    density: 1025.0
+    height: 3000.0
+    surface_pressure: 0.0
+  outputs:
+    p: ''
+  expected:
+    p: 30165750.0
+  tolerance:
+    rel: 1.0e-09
+  units: *id009
+  source: *id010
+  mcp_tool: seabed_pressure
+  hand_calculation: Gauge, default g = 9.81. p = 0.0 + 1025.0 x 9.81 x 3000.0 = 30165750.0 Pa.
+- id: seabed-pressure-mcp-ordinary-158m
+  function: digitalmodel.hydrostatics.fluid_column:seabed_pressure
+  call: digitalmodel.hydrostatics.fluid_column:seabed_pressure
+  kwargs:
+    density: 1023.0
+    height: 158.0
+    surface_pressure: 101325.0
+    gravity: 9.81
+  outputs:
+    p: ''
+  expected:
+    p: 1686954.54
+  tolerance:
+    rel: 1.0e-09
+  units: *id009
+  source: *id010
+  mcp_tool: seabed_pressure
+  hand_calculation: Ordinary input of the MCP check (head). p = 101325.0 + 1023.0 x 9.81 x 158.0 = 1686954.54 Pa.
+- id: seabed-pressure-zero-depth
+  function: digitalmodel.hydrostatics.fluid_column:seabed_pressure
+  call: digitalmodel.hydrostatics.fluid_column:seabed_pressure
+  kwargs:
+    density: 1025.0
+    height: 0.0
+    surface_pressure: 101325.0
+    gravity: 9.81
+  outputs:
+    p: ''
+  expected:
+    p: 101325.0
+  tolerance:
+    rel: 1.0e-09
+  units: *id009
+  source: *id010
+  mcp_tool: seabed_pressure
+  hand_calculation: 'Zero column: surface pressure only. p = 101325.0 + 1025.0 x 9.81 x 0.0 = 101325.0 Pa.'
+- id: seabed-pressure-nan-surface-refused
+  function: digitalmodel.hydrostatics.fluid_column:seabed_pressure
+  call: digitalmodel.hydrostatics.fluid_column:seabed_pressure
+  kwargs:
+    density: 1025.0
+    height: 100.0
+    surface_pressure:
+      float: nan
+  expected:
+    error: ValueError
+  units: *id009
+  source: *id010
+  mcp_tool: seabed_pressure
+  hand_calculation: 'NaN surface pressure. Density, height and gravity are refused when NaN; the surface pressure
+    is the same kind of input. Expected: ValueError.'
+- id: seabed-pressure-negative-height-refused
+  function: digitalmodel.hydrostatics.fluid_column:seabed_pressure
+  call: digitalmodel.hydrostatics.fluid_column:seabed_pressure
+  kwargs:
+    density: 1025.0
+    height: -10.0
+    surface_pressure: 0.0
+  expected:
+    error: ValueError
+  units: *id009
+  source: *id010
+  mcp_tool: seabed_pressure
+  hand_calculation: 'Negative column height (the docstring: height positive downward). Expected: ValueError.'
+- id: seabed-pressure-array-height
+  function: digitalmodel.hydrostatics.fluid_column:seabed_pressure
+  call: digitalmodel.hydrostatics.fluid_column:seabed_pressure
+  kwargs:
+    density: 1025.0
+    height:
+      array:
+      - 500.0
+    surface_pressure: 101325.0
+    gravity: 9.80665
+  outputs:
+    p: ''
+  expected:
+    p: 5127233.125
+  tolerance:
+    rel: 1.0e-09
+  units: *id009
+  source: *id010
+  mcp_tool: seabed_pressure
+  hand_calculation: 'Array input of one height: p = 101325 + 1025 x 9.80665 x 500 = 5127233.125 Pa.'
+- id: seabed-psi-from-pa
+  function: digitalmodel.hydrostatics.fluid_column:pa_to_psi
+  call: digitalmodel.hydrostatics.fluid_column:pa_to_psi
+  args:
+  - 10153141.25
+  outputs:
+    y: ''
+  expected:
+    y: 1472.58863776
+  tolerance:
+    rel: 1.0e-10
+  units:
+    y: psi
+  source: &id011
+    type: standard
+    ref: NIST SP 811 (2008) Appendix B.8 and B.9 conversion factors; NIST Handbook 44 Appendix C (exact definitions
+      of the pound and the inch)
+  mcp_tool: seabed_pressure
+  hand_calculation: 1 psi = 0.45359237 x 9.80665 / 0.0254^2 = 6894.757293 Pa (exact by definition). Input 10153141.25
+    Pa -> 1472.58863776 psi.
+- id: seabed-ppg-to-kg-m3
+  function: digitalmodel.hydrostatics.fluid_column:ppg_to_kg_m3
+  call: digitalmodel.hydrostatics.fluid_column:ppg_to_kg_m3
+  args:
+  - 12.5
+  outputs:
+    y: ''
+  expected:
+    y: 1497.83
+  tolerance:
+    abs: 0.000625
+  units:
+    y: kg/m3
+  source: *id011
+  mcp_tool: seabed_pressure
+  hand_calculation: 'Agreement at NIST precision. NIST SP 811 B.9 lists 1 lb/US gal = 1.198264 E+02 kg/m3 (7 digits),
+    so 12.5 ppg = 12.5 x 119.8264 = 1497.83 kg/m3, and the tolerance is half a unit in the 7th digit scaled by the
+    input: 12.5 x 0.00005 = 0.000625 kg/m3. The exact value 12.5 x 0.45359237/(231 x 0.0254^3) = 1497.830341461
+    is 0.000341 from 1497.83, inside the tolerance; a factor of 119.8265 (wrong last digit) is 12.5 x 0.0001 = 0.00125 off and fails. The
+    exact-definition check is seabed-ppg-to-kg-m3-exact-definition.'
+- id: seabed-ppg-to-kg-m3-exact-definition
+  function: digitalmodel.hydrostatics.fluid_column:ppg_to_kg_m3
+  call: digitalmodel.hydrostatics.fluid_column:ppg_to_kg_m3
+  args:
+  - 12.5
+  outputs:
+    y: ''
+  expected:
+    y: 1497.830341461
+  tolerance:
+    rel: 1.0e-09
+  units:
+    y: kg/m3
+  source:
+    type: standard
+    ref: NIST Handbook 44 Appendix C (exact definitions 1 lb = 0.45359237 kg, 1 US gal = 231 in3, 1 in = 0.0254 m);
+      NIST SP 811 (2008) Appendix B.9
+  mcp_tool: seabed_pressure
+  hand_calculation: 'Closed form from exact definitions: 1 US gal = 231 x 0.0254^3 = 0.003785411784 m3, 1 lb/US gal
+    = 0.45359237/0.003785411784 = 119.8264273169 kg/m3; 12.5 ppg -> 12.5 x 119.8264273169 = 1497.830341461 kg/m3
+    (closed form, rel 1e-9).'
+- id: seabed-bar-to-psi
+  function: digitalmodel.hydrostatics.fluid_column:bar_to_psi
+  call: digitalmodel.hydrostatics.fluid_column:bar_to_psi
+  args:
+  - 1.0
+  outputs:
+    y: ''
+  expected:
+    y: 14.503773773
+  tolerance:
+    rel: 1.0e-10
+  units:
+    y: psi
+  source: *id011
+  mcp_tool: seabed_pressure
+  hand_calculation: 1 bar = 1e5 Pa = 14.50377 psi. Input 1.0 bar -> 14.503773773 psi.
+- id: mudmat-factors-phi20
+  function: digitalmodel.geotechnical.mudmat:bearing_capacity_factors
+  call: digitalmodel.geotechnical.mudmat:bearing_capacity_factors
+  args:
+  - 20.0
+  outputs:
+    Nc: '0'
+    Nq: '1'
+    Ngamma: '2'
+  expected:
+    Nc: 14.83
+    Nq: 6.4
+    Ngamma: 2.95
+  tolerance:
+    abs: 0.005
+  units:
+    Nc: '-'
+    Nq: '-'
+    Ngamma: '-'
+  source: &id012
+    type: published_table
+    ref: 'Brinch Hansen (1970), Danish Geotechnical Institute Bulletin 28: Nq = e^(pi tan phi) tan^2(45 + phi/2),
+      Nc = (Nq - 1) cot phi, Ngamma = 1.5 (Nq - 1) tan phi; tabulated in Bowles, Foundation Analysis and Design
+      (5th ed.) Table 4-4'
+  mcp_tool: mudmat_bearing_capacity
+  hand_calculation: phi = 20 deg. Published two-decimal factors; tolerance is half a unit in the last place
+    (0.005).
+- id: mudmat-factors-phi30
+  function: digitalmodel.geotechnical.mudmat:bearing_capacity_factors
+  call: digitalmodel.geotechnical.mudmat:bearing_capacity_factors
+  args:
+  - 30.0
+  outputs:
+    Nc: '0'
+    Nq: '1'
+    Ngamma: '2'
+  expected:
+    Nc: 30.14
+    Nq: 18.4
+    Ngamma: 15.07
+  tolerance:
+    abs: 0.005
+  units:
+    Nc: '-'
+    Nq: '-'
+    Ngamma: '-'
+  source: *id012
+  mcp_tool: mudmat_bearing_capacity
+  hand_calculation: phi = 30 deg. Published two-decimal factors; tolerance is half a unit in the last place
+    (0.005).
+- id: mudmat-factors-phi40
+  function: digitalmodel.geotechnical.mudmat:bearing_capacity_factors
+  call: digitalmodel.geotechnical.mudmat:bearing_capacity_factors
+  args:
+  - 40.0
+  outputs:
+    Nc: '0'
+    Nq: '1'
+    Ngamma: '2'
+  expected:
+    Nc: 75.31
+    Nq: 64.2
+    Ngamma: 79.54
+  tolerance:
+    abs: 0.005
+  units:
+    Nc: '-'
+    Nq: '-'
+    Ngamma: '-'
+  source: *id012
+  mcp_tool: mudmat_bearing_capacity
+  hand_calculation: phi = 40 deg. Published two-decimal factors; tolerance is half a unit in the last place
+    (0.005).
+- id: mudmat-factors-phi0
+  function: digitalmodel.geotechnical.mudmat:bearing_capacity_factors
+  call: digitalmodel.geotechnical.mudmat:bearing_capacity_factors
+  args:
+  - 0.0
+  outputs:
+    Nc: '0'
+    Nq: '1'
+    Ngamma: '2'
+  expected:
+    Nc: 5.14159265359
+    Nq: 1.0
+    Ngamma: 0.0
+  tolerance:
+    rel: 1.0e-12
+    abs: 1.0e-12
+  units:
+    Nc: '-'
+    Nq: '-'
+    Ngamma: '-'
+  source: *id012
+  mcp_tool: mudmat_bearing_capacity
+  hand_calculation: 'phi = 0 (undrained): Nc = 2 + pi = 5.141593 (Prandtl), Nq = 1, Ngamma = 0.'
+- id: mudmat-mcp-ordinary-eccentric
+  function: digitalmodel.geotechnical.mudmat:mudmat_bearing_capacity
+  call: digitalmodel.geotechnical.mudmat:mudmat_bearing_capacity
+  kwargs:
+    width_b_m: 5.6
+    length_l_m: 9.0
+    embedment_depth_m: 0.0
+    condition: undrained
+    undrained_shear_strength_kpa: 14.0
+    submerged_unit_weight_kn_m3: 7.0
+    vertical_load_kn: 936.0
+    moment_knm: 234.0
+  outputs:
+    q_ult: q_ult_kpa
+    V_cap: vertical_capacity_kn
+    H_cap: sliding_capacity_kn
+    B_eff: effective_width_m
+  expected:
+    q_ult: 80.14029083
+    V_cap: 3678.439349
+    H_cap: 642.6
+    B_eff: 5.1
+  tolerance:
+    rel: 1.0e-09
+  units: &id013
+    width_b_m: m
+    length_l_m: m
+    embedment_depth_m: m
+    condition: '-'
+    submerged_unit_weight_kn_m3: kN/m3
+    vertical_load_kn: kN
+    moment_knm: kN m
+    undrained_shear_strength_kpa: kPa
+    friction_angle_deg: deg
+    effective_cohesion_kpa: kPa
+    horizontal_load_kn: kN
+    interface_friction_angle_deg: deg
+    q_ult: kPa
+    V_cap: kN
+    H_cap: kN
+    B_eff: m
+    dc: '-'
+    ic: '-'
+    iq: '-'
+    igamma: '-'
+    error: '-'
+  source: &id014
+    type: textbook
+    ref: Brinch Hansen (1970) DGI Bulletin 28 (depth factors dc = 1 + 0.4 k, dq = 1 + 2 tan phi (1 - sin phi)^2
+      k, k = D/B for D/B <= 1 and arctan(D/B) for D/B > 1; inclination iq, igamma with exponent 5; undrained i'c
+      = 0.5 - 0.5 sqrt(1 - H/(A su))); Meyerhof (1953) effective width B' = B - 2e; De Beer (1970) shape factors
+      as given in Das, Principles of Foundation Engineering, Ch. 4. Cases with one non-unit correction (or shape and
+      depth only, drained) need no combination rule; cases combining inclination with shape or depth use the
+      variant source below. Kouretzis, Fundamentals of Foundation Engineering and their Applications (2nd ed., CAUL
+      OER, 2025) Sec. 5.4, Eqs. 5.26-5.27 and the note by Table 5.6, uses inclination factors without shape or
+      embedment factors
+  mcp_tool: mudmat_bearing_capacity
+  hand_calculation: 'Ordinary input of the MCP check (mat): e = 234/936 = 0.25 m. Nc = 5.141593, Nq = 1.0, Ngamma
+    = 0.0; B'' = 5.1 m, A'' = 45.9 m2; k = 0.0; sc = 1.113333, sq = 1.0, sgamma = 1.0; dc = 1.0, dq = 1.0; ic =
+    1.0, iq = 1.0, igamma = 1.0; q_ult = c Nc sc dc ic + p0 Nq sq dq iq + 0.5 gamma'' B'' Ngamma sgamma igamma =
+    80.14029083 kPa; V_cap = q_ult A'' = 3678.439349 kN; H_cap = 642.6 kN.'
+- id: mudmat-undrained-embedded-horizontal
+  function: digitalmodel.geotechnical.mudmat:mudmat_bearing_capacity
+  call: digitalmodel.geotechnical.mudmat:mudmat_bearing_capacity
+  kwargs:
+    width_b_m: 4.0
+    length_l_m: 6.0
+    embedment_depth_m: 1.0
+    condition: undrained
+    undrained_shear_strength_kpa: 20.0
+    submerged_unit_weight_kn_m3: 6.0
+    vertical_load_kn: 500.0
+    horizontal_load_kn: 100.0
+  outputs:
+    q_ult: q_ult_kpa
+    V_cap: vertical_capacity_kn
+    dc: depth_factors.dc
+    ic: inclination_factors.ic
+  expected:
+    q_ult: 127.1305995
+    V_cap: 3051.134387
+    dc: 1.1
+    ic: 0.9448782605
+  tolerance:
+    rel: 1.0e-09
+  units: *id013
+  source: &id014v
+    type: hand_calculation
+    ref: 'Variant check: the multiplicative form documented in digitalmodel.geotechnical.mudmat, q_ult = c Nc sc dc
+      ic + p0 Nq sq dq iq + 0.5 gamma B Ngamma sgamma igamma, every correction applied as a product. The product of
+      shape, depth and inclination factors is the general equation of Meyerhof (1963), Can. Geotech. J. 1(1) 16-26;
+      the factor values inside it are Brinch Hansen (1970) DGI Bulletin 28 (depth; undrained ic = 1 - i''c with i''c
+      = 0.5 - 0.5 sqrt(1 - H/(A su)); drained iq, igamma with exponent 5) and De Beer (1970) shape factors as in Das,
+      Principles of Foundation Engineering, Ch. 4. This combination is not taken from one textbook: Brinch Hansen
+      (1970) writes the phi = 0 case additively, q = su Nc (1 + s''c + d''c - i''c) + p0, and Kouretzis (2nd ed.,
+      CAUL OER, 2025) Sec. 5.4 does not combine inclination with shape or embedment factors (Eqs. 5.26-5.27, note
+      by Table 5.6). Expected values are derived by hand from the product form above, never by calling digitalmodel.'
+  mcp_tool: mudmat_bearing_capacity
+  hand_calculation: Undrained, D/B = 0.25, H/(A su) = 100/480. Nc = 5.141593, Nq = 1.0, Ngamma = 0.0; B' = 4.0 m,
+    A' = 24.0 m2; k = 0.25; sc = 1.133333, sq = 1.0, sgamma = 1.0; dc = 1.1, dq = 1.0; ic = 0.9448783, iq = 1.0,
+    igamma = 1.0; q_ult = c Nc sc dc ic + p0 Nq sq dq iq + 0.5 gamma' B' Ngamma sgamma igamma = 127.1305995 kPa;
+    V_cap = q_ult A' = 3051.134387 kN; H_cap = 480.0 kN. Product variant, with i'c = (1 - sqrt(1 - 100/480))/2 =
+    0.05512174, q_ult = 20 (2 + pi)(1 + 0.2 x 4/6)(1 + 0.4/4)(1 - i'c) + 6 = 127.1305995 kPa. Brinch Hansen's
+    additive phi = 0 form with the same increments gives 20 (2 + pi)(1 + 0.2 x 4/6 + 0.4/4 - i'c) + 6 = 127.1576815
+    kPa (product is 0.0213 % lower).
+- id: mudmat-drained-square-sand
+  function: digitalmodel.geotechnical.mudmat:mudmat_bearing_capacity
+  call: digitalmodel.geotechnical.mudmat:mudmat_bearing_capacity
+  kwargs:
+    width_b_m: 3.0
+    length_l_m: 3.0
+    embedment_depth_m: 0.5
+    condition: drained
+    friction_angle_deg: 30.0
+    submerged_unit_weight_kn_m3: 9.0
+    vertical_load_kn: 1000.0
+  outputs:
+    q_ult: q_ult_kpa
+    V_cap: vertical_capacity_kn
+    H_cap: sliding_capacity_kn
+  expected:
+    q_ult: 258.9621605
+    V_cap: 2330.659445
+    H_cap: 577.3502692
+  tolerance:
+    rel: 1.0e-09
+  units: *id013
+  source: *id014
+  mcp_tool: mudmat_bearing_capacity
+  hand_calculation: Drained square base on sand, c' = 0. Nc = 30.13963, Nq = 18.40112, Ngamma = 15.06981; B' = 3.0
+    m, A' = 9.0 m2; k = 0.1666667; sc = 1.610529, sq = 1.57735, sgamma = 0.6; dc = 1.050877, dq = 1.048113; ic =
+    1.0, iq = 1.0, igamma = 1.0; q_ult = c Nc sc dc ic + p0 Nq sq dq iq + 0.5 gamma' B' Ngamma sgamma igamma = 258.9621605
+    kPa; V_cap = q_ult A' = 2330.659445 kN; H_cap = 577.3502692 kN.
+- id: mudmat-drained-inclined-load
+  function: digitalmodel.geotechnical.mudmat:mudmat_bearing_capacity
+  call: digitalmodel.geotechnical.mudmat:mudmat_bearing_capacity
+  kwargs:
+    width_b_m: 3.0
+    length_l_m: 3.0
+    embedment_depth_m: 0.5
+    condition: drained
+    friction_angle_deg: 30.0
+    submerged_unit_weight_kn_m3: 9.0
+    vertical_load_kn: 1000.0
+    horizontal_load_kn: 200.0
+  outputs:
+    q_ult: q_ult_kpa
+    iq: inclination_factors.iq
+    igamma: inclination_factors.igamma
+  expected:
+    q_ult: 138.2590191
+    iq: 0.59049
+    igamma: 0.4704270176
+  tolerance:
+    rel: 1.0e-09
+  units: *id013
+  source: *id014v
+  mcp_tool: mudmat_bearing_capacity
+  hand_calculation: 'Product variant (inclination multiplied with shape and depth factors). As mudmat-drained-square-sand with H = 200 kN: H/V = 0.2. Nc = 30.13963, Nq = 18.40112, Ngamma
+    = 15.06981; B'' = 3.0 m, A'' = 9.0 m2; k = 0.1666667; sc = 1.610529, sq = 1.57735, sgamma = 0.6; dc = 1.050877,
+    dq = 1.048113; ic = 0.5669565, iq = 0.59049, igamma = 0.470427; q_ult = c Nc sc dc ic + p0 Nq sq dq iq + 0.5
+    gamma'' B'' Ngamma sgamma igamma = 138.2590191 kPa; V_cap = q_ult A'' = 1244.331172 kN; H_cap = 577.3502692
+    kN.'
+- id: mudmat-undrained-deep-embedment-D-over-B-2
+  function: digitalmodel.geotechnical.mudmat:mudmat_bearing_capacity
+  call: digitalmodel.geotechnical.mudmat:mudmat_bearing_capacity
+  kwargs:
+    width_b_m: 2.0
+    length_l_m: 4.0
+    embedment_depth_m: 4.0
+    condition: undrained
+    undrained_shear_strength_kpa: 15.0
+    submerged_unit_weight_kn_m3: 6.0
+    vertical_load_kn: 300.0
+  outputs:
+    q_ult: q_ult_kpa
+    dc: depth_factors.dc
+  expected:
+    q_ult: 146.4068297
+    dc: 1.442859487
+  tolerance:
+    rel: 1.0e-09
+  units: *id013
+  source: *id014v
+  mcp_tool: mudmat_bearing_capacity
+  hand_calculation: 'Product variant (sc x dc). Skirted base with D/B = 2 > 1: k = arctan(2) = 1.107149 rad. Nc = 5.141593, Nq = 1.0, Ngamma
+    = 0.0; B'' = 2.0 m, A'' = 8.0 m2; k = 1.107149; sc = 1.1, sq = 1.0, sgamma = 1.0; dc = 1.442859, dq = 1.0; ic
+    = 1.0, iq = 1.0, igamma = 1.0; q_ult = c Nc sc dc ic + p0 Nq sq dq iq + 0.5 gamma'' B'' Ngamma sgamma igamma
+    = 146.4068297 kPa; V_cap = q_ult A'' = 1171.254638 kN; H_cap = 120.0 kN. The depth finding (#6027) holds in
+    both forms: product 15 (2 + pi) x 1.1 x 1.442859 + 24 = 146.4068297 kPa against 142.7707903 kPa with k capped
+    at 1 (-2.48 %); Brinch Hansen''s additive form 15 (2 + pi)(1 + 0.1 + 0.442859) + 24 = 142.9913251 kPa against
+    139.6858347 kPa capped (-2.31 %).'
+- id: mudmat-drained-deep-embedment-D-over-B-1p2
+  function: digitalmodel.geotechnical.mudmat:mudmat_bearing_capacity
+  call: digitalmodel.geotechnical.mudmat:mudmat_bearing_capacity
+  kwargs:
+    width_b_m: 2.5
+    length_l_m: 2.5
+    embedment_depth_m: 3.0
+    condition: drained
+    friction_angle_deg: 32.0
+    submerged_unit_weight_kn_m3: 9.0
+    vertical_load_kn: 800.0
+  outputs:
+    q_ult: q_ult_kpa
+  expected:
+    q_ult: 1403.105759
+  tolerance:
+    rel: 1.0e-09
+  units: *id013
+  source: *id014
+  mcp_tool: mudmat_bearing_capacity
+  hand_calculation: 'Drained, D/B = 1.2 > 1: k = arctan(1.2) = 0.876058 rad. Nc = 35.49026, Nq = 23.17678, Ngamma
+    = 20.78638; B'' = 2.5 m, A'' = 6.25 m2; k = 0.8760581; sc = 1.653046, sq = 1.624869, sgamma = 0.6; dc = 1.252843,
+    dq = 1.241934; ic = 1.0, iq = 1.0, igamma = 1.0; q_ult = c Nc sc dc ic + p0 Nq sq dq iq + 0.5 gamma'' B'' Ngamma
+    sgamma igamma = 1403.105759 kPa; V_cap = q_ult A'' = 8769.410991 kN; H_cap = 499.8954815 kN.'
+- id: mudmat-undrained-sliding-exceeded
+  function: digitalmodel.geotechnical.mudmat:mudmat_bearing_capacity
+  call: digitalmodel.geotechnical.mudmat:mudmat_bearing_capacity
+  kwargs:
+    width_b_m: 2.0
+    length_l_m: 3.0
+    embedment_depth_m: 0.0
+    condition: undrained
+    undrained_shear_strength_kpa: 10.0
+    submerged_unit_weight_kn_m3: 6.0
+    vertical_load_kn: 200.0
+    horizontal_load_kn: 61.0
+  outputs:
+    V_cap: vertical_capacity_kn
+    H_cap: sliding_capacity_kn
+  expected:
+    V_cap: 0.0
+    H_cap: 60.0
+  tolerance:
+    rel: 1.0e-09
+    abs: 1.0e-09
+  units: *id013
+  source: *id014
+  mcp_tool: mudmat_bearing_capacity
+  hand_calculation: 'Sliding resistance su A = 10 x 6 = 60 kN < H = 61 kN: H/(A su) > 1, i''c has no real value;
+    the base slides and carries no inclined bearing load (V_cap = 0).'
+- id: mudmat-overturning-refused
+  function: digitalmodel.geotechnical.mudmat:mudmat_bearing_capacity
+  call: digitalmodel.geotechnical.mudmat:mudmat_bearing_capacity
+  kwargs:
+    width_b_m: 2.0
+    length_l_m: 3.0
+    embedment_depth_m: 0.0
+    condition: undrained
+    undrained_shear_strength_kpa: 10.0
+    submerged_unit_weight_kn_m3: 6.0
+    vertical_load_kn: 200.0
+    moment_knm: 200.0
+  expected:
+    error: ValueError
+  units: *id013
+  source: *id014
+  mcp_tool: mudmat_bearing_capacity
+  hand_calculation: 'e = M/V = 1.0 m = B/2: B'' = 0, the resultant leaves the base. Expected: ValueError.'
+- id: mudmat-nan-strength-refused
+  function: digitalmodel.geotechnical.mudmat:mudmat_bearing_capacity
+  call: digitalmodel.geotechnical.mudmat:mudmat_bearing_capacity
+  kwargs:
+    width_b_m: 2.0
+    length_l_m: 3.0
+    embedment_depth_m: 0.0
+    condition: undrained
+    undrained_shear_strength_kpa:
+      float: nan
+    submerged_unit_weight_kn_m3: 6.0
+    vertical_load_kn: 200.0
+  expected:
+    error: ValueError
+  units: *id013
+  source: *id014
+  mcp_tool: mudmat_bearing_capacity
+  hand_calculation: 'NaN undrained shear strength. Expected: ValueError.'
+- id: mudmat-numpy-int-dimensions
+  function: digitalmodel.geotechnical.mudmat:mudmat_bearing_capacity
+  call: digitalmodel.geotechnical.mudmat:mudmat_bearing_capacity
+  kwargs:
+    width_b_m:
+      numpy: int64
+      value: 4
+    length_l_m:
+      numpy: int64
+      value: 6
+    embedment_depth_m:
+      numpy: int64
+      value: 1
+    condition: undrained
+    undrained_shear_strength_kpa: 20.0
+    submerged_unit_weight_kn_m3: 6.0
+    vertical_load_kn: 500.0
+    horizontal_load_kn: 100.0
+  outputs:
+    q_ult: q_ult_kpa
+    V_cap: vertical_capacity_kn
+  expected:
+    q_ult: 127.1305995
+    V_cap: 3051.134387
+  tolerance:
+    rel: 1.0e-09
+  units: *id013
+  source: *id014v
+  mcp_tool: mudmat_bearing_capacity
+  hand_calculation: Product variant, as mudmat-undrained-embedded-horizontal with B, L, D as NumPy int64. Nc = 5.141593, Nq = 1.0,
+    Ngamma = 0.0; B' = 4.0 m, A' = 24.0 m2; k = 0.25; sc = 1.133333, sq = 1.0, sgamma = 1.0; dc = 1.1, dq = 1.0;
+    ic = 0.9448783, iq = 1.0, igamma = 1.0; q_ult = c Nc sc dc ic + p0 Nq sq dq iq + 0.5 gamma' B' Ngamma sgamma
+    igamma = 127.1305995 kPa; V_cap = q_ult A' = 3051.134387 kN; H_cap = 480.0 kN.
+- id: jtube-vertical-straight-weight-only
+  function: digitalmodel.marine_ops.installation.jtube_pull_in:jtube_pull_in
+  call: digitalmodel.marine_ops.installation.jtube_pull_in:jtube_pull_in
+  kwargs:
+    path:
+    - new: digitalmodel.marine_ops.installation.jtube_pull_in:Straight
+      args:
+      - 50.0
+      - 1.5707963267948966
+    line:
+    - new: digitalmodel.marine_ops.installation.jtube_pull_in:LineSection
+      args:
+      - riser
+      - 60.0
+      - 1.0
+    friction:
+      new: digitalmodel.marine_ops.installation.jtube_pull_in:Declared
+      args:
+      - 0.3
+      - benchmark input
+    back_tension_kn:
+      new: digitalmodel.marine_ops.installation.jtube_pull_in:Declared
+      args:
+      - 10.0
+      - benchmark input
+    radial_clearance_m:
+      new: digitalmodel.marine_ops.installation.jtube_pull_in:Declared
+      args:
+      - 0.0
+      - benchmark input
+  outputs:
+    T_top: top_tension_kn
+  expected:
+    T_top: 60.0
+  tolerance:
+    rel: 1.0e-09
+    abs: 1.0e-09
+  units: &id015
+    path: m, rad
+    line: m, kN/m
+    friction: '-'
+    back_tension_kn: kN
+    radial_clearance_m: m
+    T_top: kN
+    bend_friction: kN
+    weight: kN
+    straight_friction: kN
+    stress: MPa
+    rise: m
+    q_max: kN/m
+    error: '-'
+  source: &id016
+    type: textbook
+    ref: 'Capstan (Euler-Eytelwein) relation T = T0 exp(mu theta), Hibbeler, Engineering Mechanics: Statics (14th
+      ed.) Sec. 8.5; Weisstein, MathWorld ''Capstan Equation''; string-on-a-rough-curve balance dT/ds = w sin(phi)
+      + mu |T/R - w cos(phi)| (same section, with self-weight)'
+  mcp_tool: jtube_pull_in
+  hand_calculation: 'Vertical straight: T = T0 + w L sin 90 + mu w |cos 90| L = 10 + 50 = 60 kN.'
+- id: jtube-inclined-straight
+  function: digitalmodel.marine_ops.installation.jtube_pull_in:jtube_pull_in
+  call: digitalmodel.marine_ops.installation.jtube_pull_in:jtube_pull_in
+  kwargs:
+    path:
+    - new: digitalmodel.marine_ops.installation.jtube_pull_in:Straight
+      args:
+      - 40.0
+      - 0.5235987755982989
+    line:
+    - new: digitalmodel.marine_ops.installation.jtube_pull_in:LineSection
+      args:
+      - riser
+      - 40.0
+      - 0.8
+    friction:
+      new: digitalmodel.marine_ops.installation.jtube_pull_in:Declared
+      args:
+      - 0.25
+      - benchmark input
+    back_tension_kn:
+      new: digitalmodel.marine_ops.installation.jtube_pull_in:Declared
+      args:
+      - 5.0
+      - benchmark input
+    radial_clearance_m:
+      new: digitalmodel.marine_ops.installation.jtube_pull_in:Declared
+      args:
+      - 0.0
+      - benchmark input
+  outputs:
+    T_top: top_tension_kn
+    straight_friction: components_kn.straight_friction
+  expected:
+    T_top: 27.92820323
+    straight_friction: 6.92820323
+  tolerance:
+    rel: 1.0e-09
+    abs: 1.0e-09
+  units: *id015
+  source: *id016
+  mcp_tool: jtube_pull_in
+  hand_calculation: '30 deg straight: T = 5 + 0.8 x 40 x 0.5 + 0.25 x 0.8 x cos 30 x 40 = 27.92820323 kN.'
+- id: jtube-capstan-weightless-90deg
+  function: digitalmodel.marine_ops.installation.jtube_pull_in:jtube_pull_in
+  call: digitalmodel.marine_ops.installation.jtube_pull_in:jtube_pull_in
+  kwargs:
+    path:
+    - new: digitalmodel.marine_ops.installation.jtube_pull_in:Arc
+      args:
+      - 10.0
+      - 0.0
+      - 1.5707963267948966
+    line:
+    - new: digitalmodel.marine_ops.installation.jtube_pull_in:LineSection
+      args:
+      - wire
+      - 20.0
+      - 0.0
+    friction:
+      new: digitalmodel.marine_ops.installation.jtube_pull_in:Declared
+      args:
+      - 0.3
+      - benchmark input
+    back_tension_kn:
+      new: digitalmodel.marine_ops.installation.jtube_pull_in:Declared
+      args:
+      - 20.0
+      - benchmark input
+    radial_clearance_m:
+      new: digitalmodel.marine_ops.installation.jtube_pull_in:Declared
+      args:
+      - 0.0
+      - benchmark input
+  outputs:
+    T_top: top_tension_kn
+  expected:
+    T_top: 32.03955303
+  tolerance:
+    rel: 1.0e-09
+    abs: 1.0e-09
+  units: *id015
+  source: *id016
+  mcp_tool: jtube_pull_in
+  hand_calculation: 'w = 0: T = 20 exp(0.3 pi/2) = 32.03955303 kN.'
+- id: jtube-capstan-weightless-180deg
+  function: digitalmodel.marine_ops.installation.jtube_pull_in:jtube_pull_in
+  call: digitalmodel.marine_ops.installation.jtube_pull_in:jtube_pull_in
+  kwargs:
+    path:
+    - new: digitalmodel.marine_ops.installation.jtube_pull_in:Arc
+      args:
+      - 5.0
+      - -1.5707963267948966
+      - 1.5707963267948966
+    line:
+    - new: digitalmodel.marine_ops.installation.jtube_pull_in:LineSection
+      args:
+      - wire
+      - 20.0
+      - 0.0
+    friction:
+      new: digitalmodel.marine_ops.installation.jtube_pull_in:Declared
+      args:
+      - 0.15
+      - benchmark input
+    back_tension_kn:
+      new: digitalmodel.marine_ops.installation.jtube_pull_in:Declared
+      args:
+      - 20.0
+      - benchmark input
+    radial_clearance_m:
+      new: digitalmodel.marine_ops.installation.jtube_pull_in:Declared
+      args:
+      - 0.0
+      - benchmark input
+  outputs:
+    T_top: top_tension_kn
+  expected:
+    T_top: 32.03955303
+  tolerance:
+    rel: 1.0e-09
+    abs: 1.0e-09
+  units: *id015
+  source: *id016
+  mcp_tool: jtube_pull_in
+  hand_calculation: 'w = 0, 180 deg wrap: T = 20 exp(0.15 pi) = 32.03955303 kN.'
+- id: jtube-frictionless-bend-weight
+  function: digitalmodel.marine_ops.installation.jtube_pull_in:jtube_pull_in
+  call: digitalmodel.marine_ops.installation.jtube_pull_in:jtube_pull_in
+  kwargs:
+    path:
+    - new: digitalmodel.marine_ops.installation.jtube_pull_in:Arc
+      args:
+      - 10.0
+      - 0.0
+      - 1.5707963267948966
+    line:
+    - new: digitalmodel.marine_ops.installation.jtube_pull_in:LineSection
+      args:
+      - riser
+      - 20.0
+      - 0.5
+    friction:
+      new: digitalmodel.marine_ops.installation.jtube_pull_in:Declared
+      args:
+      - 0.0
+      - benchmark input
+    back_tension_kn:
+      new: digitalmodel.marine_ops.installation.jtube_pull_in:Declared
+      args:
+      - 20.0
+      - benchmark input
+    radial_clearance_m:
+      new: digitalmodel.marine_ops.installation.jtube_pull_in:Declared
+      args:
+      - 0.0
+      - benchmark input
+  outputs:
+    T_top: top_tension_kn
+    rise: rise_m
+  expected:
+    T_top: 25.0
+    rise: 10.0
+  tolerance:
+    rel: 1.0e-09
+    abs: 1.0e-09
+  units: *id015
+  source: *id016
+  mcp_tool: jtube_pull_in
+  hand_calculation: 'mu = 0: T = T0 + w x rise = 20 + 0.5 x R (1 - cos 90) = 25 kN; rise = 10 m.'
+- id: jtube-bend-weight-and-friction
+  function: digitalmodel.marine_ops.installation.jtube_pull_in:jtube_pull_in
+  call: digitalmodel.marine_ops.installation.jtube_pull_in:jtube_pull_in
+  kwargs:
+    path:
+    - new: digitalmodel.marine_ops.installation.jtube_pull_in:Arc
+      args:
+      - 12.0
+      - 0.0
+      - 1.5707963267948966
+    line:
+    - new: digitalmodel.marine_ops.installation.jtube_pull_in:LineSection
+      args:
+      - riser
+      - 20.0
+      - 0.6
+    friction:
+      new: digitalmodel.marine_ops.installation.jtube_pull_in:Declared
+      args:
+      - 0.2
+      - benchmark input
+    back_tension_kn:
+      new: digitalmodel.marine_ops.installation.jtube_pull_in:Declared
+      args:
+      - 30.0
+      - benchmark input
+    radial_clearance_m:
+      new: digitalmodel.marine_ops.installation.jtube_pull_in:Declared
+      args:
+      - 0.0
+      - benchmark input
+  outputs:
+    T_top: top_tension_kn
+  expected:
+    T_top: 47.40330323
+  tolerance:
+    rel: 1.0e-08
+    abs: 1.0e-09
+  units: *id015
+  source: *id016
+  mcp_tool: jtube_pull_in
+  hand_calculation: 'Arc R = 12 m from 0 to 90 deg, w = 0.6 kN/m, mu = 0.2, T0 = 30 kN. dT/dphi = R (w sin phi +
+    mu |T/R - w cos phi|) integrated with mpmath odefun (Taylor series, 40 digits): T = 47.4033032251 kN.'
+- id: jtube-full-path-umbilical
+  function: digitalmodel.marine_ops.installation.jtube_pull_in:jtube_pull_in
+  call: digitalmodel.marine_ops.installation.jtube_pull_in:jtube_pull_in
+  kwargs:
+    path: &id017
+    - new: digitalmodel.marine_ops.installation.jtube_pull_in:Straight
+      args:
+      - 20.0
+      - 0.0
+    - new: digitalmodel.marine_ops.installation.jtube_pull_in:Arc
+      args:
+      - 9.0
+      - 0.0
+      - 1.5707963267948966
+    - new: digitalmodel.marine_ops.installation.jtube_pull_in:Straight
+      args:
+      - 45.0
+      - 1.5707963267948966
+    line: &id018
+    - new: digitalmodel.marine_ops.installation.jtube_pull_in:LineSection
+      args:
+      - umbilical
+      - 80.0
+      - 0.45
+      - new: digitalmodel.marine_ops.installation.jtube_pull_in:Product
+        args:
+        - 0.16
+        - 0.1
+        - 80.0
+    friction:
+      new: digitalmodel.marine_ops.installation.jtube_pull_in:Declared
+      args:
+      - 0.25
+      - benchmark input
+    back_tension_kn:
+      new: digitalmodel.marine_ops.installation.jtube_pull_in:Declared
+      args:
+      - 15.0
+      - benchmark input
+    radial_clearance_m:
+      new: digitalmodel.marine_ops.installation.jtube_pull_in:Declared
+      args:
+      - 0.06
+      - benchmark input
+  outputs:
+    T_top: top_tension_kn
+    stress: peak_bending_stress_mpa
+  expected:
+    T_top: 49.18319561
+    stress: 26.26019581
+  tolerance:
+    rel: 1.0e-08
+    abs: 1.0e-09
+  units: *id015
+  source: *id016
+  mcp_tool: jtube_pull_in
+  hand_calculation: 'Seabed straight 20 m: T1 = 15 + 0.25 x 0.45 x 20 = 17.25 kN; bend R = 9 m (ODE as jtube-bend-weight-and-friction):
+    T2 = 28.933195609 kN; vertical 45 m: T = T2 + 0.45 x 45 = 49.183195609 kN. Product on the intrados: radius R
+    - c = 8.94 m; I = pi (0.16^4 - 0.10^4)/64 = 2.726117e-5 m4; stress = EI kappa (D/2)/I = 80/8.94 x 0.08/I/1000
+    = 26.26019581 MPa.'
+- id: jtube-float32-lengths
+  function: digitalmodel.marine_ops.installation.jtube_pull_in:jtube_pull_in
+  call: digitalmodel.marine_ops.installation.jtube_pull_in:jtube_pull_in
+  kwargs:
+    path:
+    - new: digitalmodel.marine_ops.installation.jtube_pull_in:Straight
+      args:
+      - numpy: float32
+        value: 40.0
+      - 0.5235987755982989
+    line:
+    - new: digitalmodel.marine_ops.installation.jtube_pull_in:LineSection
+      args:
+      - riser
+      - 40.0
+      - 0.8
+    friction:
+      new: digitalmodel.marine_ops.installation.jtube_pull_in:Declared
+      args:
+      - 0.25
+      - benchmark input
+    back_tension_kn:
+      new: digitalmodel.marine_ops.installation.jtube_pull_in:Declared
+      args:
+      - 5.0
+      - benchmark input
+    radial_clearance_m:
+      new: digitalmodel.marine_ops.installation.jtube_pull_in:Declared
+      args:
+      - 0.0
+      - benchmark input
+  outputs:
+    T_top: top_tension_kn
+  expected:
+    T_top: 27.92820323
+  tolerance:
+    rel: 1.0e-09
+    abs: 1.0e-09
+  units: *id015
+  source: *id016
+  mcp_tool: jtube_pull_in
+  hand_calculation: As jtube-inclined-straight with the straight length as a NumPy float32 (40.0 is exact in float32).
+- id: jtube-nan-friction-refused
+  function: digitalmodel.marine_ops.installation.jtube_pull_in:jtube_pull_in
+  call: digitalmodel.marine_ops.installation.jtube_pull_in:jtube_pull_in
+  kwargs:
+    path:
+    - new: digitalmodel.marine_ops.installation.jtube_pull_in:Straight
+      args:
+      - 40.0
+      - 0.5
+    line:
+    - new: digitalmodel.marine_ops.installation.jtube_pull_in:LineSection
+      args:
+      - riser
+      - 40.0
+      - 0.8
+    friction:
+      new: digitalmodel.marine_ops.installation.jtube_pull_in:Declared
+      args:
+      - float: nan
+      - benchmark input
+    back_tension_kn:
+      new: digitalmodel.marine_ops.installation.jtube_pull_in:Declared
+      args:
+      - 5.0
+      - benchmark input
+    radial_clearance_m:
+      new: digitalmodel.marine_ops.installation.jtube_pull_in:Declared
+      args:
+      - 0.0
+      - benchmark input
+  outputs: {}
+  expected:
+    error: ValueError
+  tolerance:
+    rel: 1.0e-09
+    abs: 1.0e-09
+  units: *id015
+  source: *id016
+  mcp_tool: jtube_pull_in
+  hand_calculation: 'NaN friction coefficient. Expected: ValueError.'
+- id: jtube-kinked-path-refused
+  function: digitalmodel.marine_ops.installation.jtube_pull_in:jtube_pull_in
+  call: digitalmodel.marine_ops.installation.jtube_pull_in:jtube_pull_in
+  kwargs:
+    path:
+    - new: digitalmodel.marine_ops.installation.jtube_pull_in:Straight
+      args:
+      - 10.0
+      - 0.0
+    - new: digitalmodel.marine_ops.installation.jtube_pull_in:Straight
+      args:
+      - 10.0
+      - 1.5707963267948966
+    line:
+    - new: digitalmodel.marine_ops.installation.jtube_pull_in:LineSection
+      args:
+      - riser
+      - 20.0
+      - 0.5
+    friction:
+      new: digitalmodel.marine_ops.installation.jtube_pull_in:Declared
+      args:
+      - 0.2
+      - benchmark input
+    back_tension_kn:
+      new: digitalmodel.marine_ops.installation.jtube_pull_in:Declared
+      args:
+      - 5.0
+      - benchmark input
+    radial_clearance_m:
+      new: digitalmodel.marine_ops.installation.jtube_pull_in:Declared
+      args:
+      - 0.0
+      - benchmark input
+  outputs: {}
+  expected:
+    error: ValueError
+  tolerance:
+    rel: 1.0e-09
+    abs: 1.0e-09
+  units: *id015
+  source: *id016
+  mcp_tool: jtube_pull_in
+  hand_calculation: 'A 90 deg kink cannot be carried by a string model. Expected: ValueError.'
+- id: jtube-compression-refused
+  function: digitalmodel.marine_ops.installation.jtube_pull_in:jtube_pull_in
+  call: digitalmodel.marine_ops.installation.jtube_pull_in:jtube_pull_in
+  kwargs:
+    path:
+    - new: digitalmodel.marine_ops.installation.jtube_pull_in:Straight
+      args:
+      - 30.0
+      - -1.5707963267948966
+    line:
+    - new: digitalmodel.marine_ops.installation.jtube_pull_in:LineSection
+      args:
+      - riser
+      - 30.0
+      - 1.0
+    friction:
+      new: digitalmodel.marine_ops.installation.jtube_pull_in:Declared
+      args:
+      - 0.0
+      - benchmark input
+    back_tension_kn:
+      new: digitalmodel.marine_ops.installation.jtube_pull_in:Declared
+      args:
+      - 0.0
+      - benchmark input
+    radial_clearance_m:
+      new: digitalmodel.marine_ops.installation.jtube_pull_in:Declared
+      args:
+      - 0.0
+      - benchmark input
+  outputs: {}
+  expected:
+    error: ValueError
+  tolerance:
+    rel: 1.0e-09
+    abs: 1.0e-09
+  units: *id015
+  source: *id016
+  mcp_tool: jtube_pull_in
+  hand_calculation: 'Pulling downhill with zero back tension: T = 0 - 1.0 x 30 = -30 kN, compression in a string.
+    Expected: ValueError.'
+- id: jtube-check-bending-utilisation
+  function: digitalmodel.marine_ops.installation.jtube_pull_in:check_bending
+  call: digitalmodel.marine_ops.installation.jtube_pull_in:check_bending
+  args:
+  - new: digitalmodel.marine_ops.installation.jtube_pull_in:jtube_pull_in
+    args:
+    - *id017
+    - *id018
+    kwargs:
+      friction:
+        new: digitalmodel.marine_ops.installation.jtube_pull_in:Declared
+        args:
+        - 0.25
+        - benchmark input
+      back_tension_kn:
+        new: digitalmodel.marine_ops.installation.jtube_pull_in:Declared
+        args:
+        - 15.0
+        - benchmark input
+      radial_clearance_m:
+        new: digitalmodel.marine_ops.installation.jtube_pull_in:Declared
+        args:
+        - 0.06
+        - benchmark input
+  kwargs:
+    allowable_bending_stress_mpa:
+      new: digitalmodel.marine_ops.installation.jtube_pull_in:Declared
+      args:
+      - 400.0
+      - benchmark input
+  outputs:
+    util: utilisation
+    status: status
+  expected:
+    util: 0.06565048953
+    status: within_allowable
+  tolerance:
+    rel: 1.0e-09
+  units:
+    allowable_bending_stress_mpa: MPa
+    util: '-'
+    status: '-'
+  source:
+    type: hand_calculation
+    ref: Utilisation = stress/allowable, Euler-Bernoulli stress M c/I
+  mcp_tool: jtube_pull_in
+  hand_calculation: Peak stress of jtube-full-path-umbilical 26.26019581 MPa / 400 MPa = 0.06565048953.
+- id: jumper-section-8in-stiffness
+  function: digitalmodel.subsea.jumper_tools.jumper_section_properties:calculate_section_properties
+  call: digitalmodel.subsea.jumper_tools.jumper_section_properties:calculate_section_properties
+  args:
+  - new: digitalmodel.subsea.jumper_tools.jumper_section_properties:SectionInputs
+    kwargs:
+      outer_diameter_m: 0.2191
+      wall_thickness_m: 0.0127
+      coating_thickness_m: 0.003
+      pipe_density_kg_m3: 7850.0
+      coating_density_kg_m3: 900.0
+      contents_density_kg_m3: 800.0
+      water_density_kg_m3: 1025.0
+      youngs_modulus_pa: 207000000000.0
+      gravity_m_s2: 9.81
+  outputs:
+    I: second_moment_m4
+    EI: bending_stiffness_n_m2
+    EA: axial_stiffness_n
+    S: section_modulus_m3
+    ws: submerged_weight_n_m
+  expected:
+    I: 4.401835897e-05
+    EI: 9111800.308
+    EA: 1704643756.0
+    S: 0.0004018106707
+    ws: 483.7497594
+  tolerance:
+    rel: 1.0e-09
+  units:
+    I: m4
+    EI: N m2
+    EA: N
+    S: m3
+    ws: N/m
+  source: &id019
+    type: textbook
+    ref: Gere & Goodno, Mechanics of Materials, Appendix E (I = pi (D^4 - d^4)/64, S = 2I/D); OpenStax University
+      Physics Vol. 1 Sec. 14.4 (buoyancy)
+  hand_calculation: 8.625 in x 0.5 in rigid jumper, 3 mm coating, oil-filled. d = 0.1937 m; I = pi (0.2191^4 - 0.1937^4)/64
+    = 4.401835897e-5 m4; EI = 207e9 I = 9111800.308 N m2; A = 0.008234993991 m2, EA = 1704643756.0 N; S = 2I/D =
+    0.0004018106707 m3; w_s = 483.7497594 N/m.
+- id: jumper-section-numpy-int-modulus
+  function: digitalmodel.subsea.jumper_tools.jumper_section_properties:calculate_section_properties
+  call: digitalmodel.subsea.jumper_tools.jumper_section_properties:calculate_section_properties
+  args:
+  - new: digitalmodel.subsea.jumper_tools.jumper_section_properties:SectionInputs
+    kwargs:
+      outer_diameter_m: 0.2191
+      wall_thickness_m: 0.0127
+      coating_thickness_m: 0.003
+      pipe_density_kg_m3: 7850.0
+      coating_density_kg_m3: 900.0
+      contents_density_kg_m3: 800.0
+      water_density_kg_m3: 1025.0
+      youngs_modulus_pa:
+        numpy: int64
+        value: 207000000000
+      gravity_m_s2: 9.81
+  outputs:
+    I: second_moment_m4
+    EI: bending_stiffness_n_m2
+    EA: axial_stiffness_n
+    S: section_modulus_m3
+    ws: submerged_weight_n_m
+  expected:
+    I: 4.401835897e-05
+    EI: 9111800.308
+    EA: 1704643756.0
+    S: 0.0004018106707
+    ws: 483.7497594
+  tolerance:
+    rel: 1.0e-09
+  units:
+    I: m4
+    EI: N m2
+    EA: N
+    S: m3
+    ws: N/m
+  source: *id019
+  hand_calculation: As jumper-section-8in-stiffness with E as a NumPy int64. d = 0.1937 m; I = pi (0.2191^4 - 0.1937^4)/64
+    = 4.401835897e-5 m4; EI = 207e9 I = 9111800.308 N m2; A = 0.008234993991 m2, EA = 1704643756.0 N; S = 2I/D =
+    0.0004018106707 m3; w_s = 483.7497594 N/m.
+- id: jumper-section-nan-coating-refused
+  function: digitalmodel.subsea.jumper_tools.jumper_section_properties:calculate_section_properties
+  call: digitalmodel.subsea.jumper_tools.jumper_section_properties:calculate_section_properties
+  args:
+  - new: digitalmodel.subsea.jumper_tools.jumper_section_properties:SectionInputs
+    kwargs:
+      outer_diameter_m: 0.2191
+      wall_thickness_m: 0.0127
+      coating_thickness_m:
+        float: nan
+      pipe_density_kg_m3: 7850.0
+      coating_density_kg_m3: 900.0
+      contents_density_kg_m3: 800.0
+      water_density_kg_m3: 1025.0
+      youngs_modulus_pa: 207000000000.0
+      gravity_m_s2: 9.81
+  expected:
+    error: ValueError
+  units:
+    error: '-'
+  source: *id019
+  hand_calculation: 'NaN coating thickness. Expected: ValueError.'
+- id: jumper-catenary-flexible-30m
+  function: digitalmodel.subsea.jumper_tools.jumper_catenary_config:calculate_catenary_config
+  call: digitalmodel.subsea.jumper_tools.jumper_catenary_config:calculate_catenary_config
+  kwargs:
+    horizontal_tension_n: 50000.0
+    submerged_weight_n_m: 500.0
+    rise_m: 30.0
+    total_length_m: 200.0
+  outputs:
+    s: suspended_length_m
+    x: suspended_span_m
+    T: top_tension_n
+    angle: hangoff_angle_from_horizontal_rad
+  expected:
+    s: 83.06623863
+    x: 75.64329109
+    T: 65000.0
+    angle: 0.6931599076
+  tolerance:
+    rel: 1.0e-09
+    abs: 1.0e-12
+  units: &id020
+    horizontal_tension_n: N
+    submerged_weight_n_m: N/m
+    rise_m: m
+    total_length_m: m
+    s: m
+    x: m
+    T: N
+    angle: rad
+    error: '-'
+  source: &id021
+    type: textbook
+    ref: 'Catenary y = a cosh(x/a), a = H/w: arc length s = a sinh(x/a), so s^2 = h (h + 2a) and x = a asinh(s/a);
+      Irvine, Cable Structures (1981) Ch. 1; Encyclopedia of Mathematics, ''Catenary'''
+  hand_calculation: a = 100 m. s = sqrt(h (h + 2a)) = 83.06623863 m; x = a asinh(s/a) = 75.64329109 m; T_top = H
+    + w h = 65000.0 N; angle = atan(w s/H) = 0.6931599076 rad.
+- id: jumper-catenary-taut-low-rise
+  function: digitalmodel.subsea.jumper_tools.jumper_catenary_config:calculate_catenary_config
+  call: digitalmodel.subsea.jumper_tools.jumper_catenary_config:calculate_catenary_config
+  kwargs:
+    horizontal_tension_n: 2000000.0
+    submerged_weight_n_m: 300.0
+    rise_m: 2.0
+    total_length_m: 300.0
+  outputs:
+    s: suspended_length_m
+    x: suspended_span_m
+    T: top_tension_n
+    angle: hangoff_angle_from_horizontal_rad
+  expected:
+    s: 163.3115632
+    x: 163.295234
+    T: 2000600.0
+    angle: 0.02449183616
+  tolerance:
+    rel: 1.0e-09
+    abs: 1.0e-12
+  units: *id020
+  source: *id021
+  hand_calculation: a = 6666.7 m, nearly straight. s = sqrt(h (h + 2a)) = 163.3115632 m; x = a asinh(s/a) = 163.295234
+    m; T_top = H + w h = 2000600.0 N; angle = atan(w s/H) = 0.02449183616 rad.
+- id: jumper-catenary-zero-rise
+  function: digitalmodel.subsea.jumper_tools.jumper_catenary_config:calculate_catenary_config
+  call: digitalmodel.subsea.jumper_tools.jumper_catenary_config:calculate_catenary_config
+  kwargs:
+    horizontal_tension_n: 50000.0
+    submerged_weight_n_m: 500.0
+    rise_m: 0.0
+    total_length_m: 50.0
+  outputs:
+    s: suspended_length_m
+    x: suspended_span_m
+    T: top_tension_n
+    angle: hangoff_angle_from_horizontal_rad
+  expected:
+    s: 0.0
+    x: 0.0
+    T: 50000.0
+    angle: 0.0
+  tolerance:
+    rel: 1.0e-09
+    abs: 1.0e-12
+  units: *id020
+  source: *id021
+  hand_calculation: 'h = 0: no suspended length. s = sqrt(h (h + 2a)) = 0.0 m; x = a asinh(s/a) = 0.0 m; T_top =
+    H + w h = 50000.0 N; angle = atan(w s/H) = 0.0 rad.'
+- id: jumper-catenary-numpy-int
+  function: digitalmodel.subsea.jumper_tools.jumper_catenary_config:calculate_catenary_config
+  call: digitalmodel.subsea.jumper_tools.jumper_catenary_config:calculate_catenary_config
+  kwargs:
+    horizontal_tension_n:
+      numpy: int64
+      value: 50000
+    submerged_weight_n_m:
+      numpy: int64
+      value: 500
+    rise_m:
+      numpy: int64
+      value: 30
+    total_length_m:
+      numpy: int64
+      value: 200
+  outputs:
+    s: suspended_length_m
+    x: suspended_span_m
+    T: top_tension_n
+    angle: hangoff_angle_from_horizontal_rad
+  expected:
+    s: 83.06623863
+    x: 75.64329109
+    T: 65000.0
+    angle: 0.6931599076
+  tolerance:
+    rel: 1.0e-09
+    abs: 1.0e-12
+  units: *id020
+  source: *id021
+  hand_calculation: As jumper-catenary-flexible-30m with NumPy int64 inputs. s = sqrt(h (h + 2a)) = 83.06623863
+    m; x = a asinh(s/a) = 75.64329109 m; T_top = H + w h = 65000.0 N; angle = atan(w s/H) = 0.6931599076 rad.
+- id: jumper-catenary-buoyant-refused
+  function: digitalmodel.subsea.jumper_tools.jumper_catenary_config:calculate_catenary_config
+  call: digitalmodel.subsea.jumper_tools.jumper_catenary_config:calculate_catenary_config
+  kwargs:
+    horizontal_tension_n: 50000.0
+    submerged_weight_n_m: -200.0
+    rise_m: 30.0
+    total_length_m: 200.0
+  expected:
+    error: ValueError
+  units: *id020
+  source: *id021
+  hand_calculation: 'A sagging catenary needs w > 0; a buoyant section hogs. Expected: ValueError.'
+- id: snapback-half-mbl-synthetic
+  function: digitalmodel.tug.towline:snapback_recoil_energy
+  call: digitalmodel.tug.towline:snapback_recoil_energy
+  kwargs:
+    line_load_t: 50.0
+    line_length_m: 100.0
+    line_mbl_t: 100.0
+    elongation_at_break: 0.2
+  outputs:
+    E: ''
+  expected:
+    E: 2451.6625
+  tolerance:
+    rel: 1.0e-09
+    abs: 1.0e-12
+  units: &id022
+    line_load_t: t
+    line_length_m: m
+    line_mbl_t: t
+    elongation_at_break: '-'
+    E: kJ
+    error: '-'
+  source: &id023
+    type: textbook
+    ref: 'Linear spring strain energy U = F^2/(2k), k = MBL g/(L eps_b): OpenStax University Physics Vol. 1 (2016)
+      Sec. 8.1 Eq. 8.6; Hibbeler, Mechanics of Materials Sec. 14.1; g = 9.80665 m/s2 (tonne-force)'
+  mcp_tool: snapback_energy
+  hand_calculation: Half MBL, 20 % elongation. F = 50.0 x 9806.65 = 490332.5 N; k = 100.0 x 9806.65/(100.0 x 0.2)
+    = 49033.25 N/m; U = F^2/(2k) = 2451.6625 kJ.
+- id: snapback-at-mbl-hmpe
+  function: digitalmodel.tug.towline:snapback_recoil_energy
+  call: digitalmodel.tug.towline:snapback_recoil_energy
+  kwargs:
+    line_load_t: 300.0
+    line_length_m: 250.0
+    line_mbl_t: 300.0
+    elongation_at_break: 0.035
+  outputs:
+    E: ''
+  expected:
+    E: 12871.22812
+  tolerance:
+    rel: 1.0e-09
+    abs: 1.0e-12
+  units: *id022
+  source: *id023
+  mcp_tool: snapback_energy
+  hand_calculation: 'At break, HMPE 3.5 % elongation: U = 0.5 MBL g L eps. F = 300.0 x 9806.65 = 2941995.0 N; k
+    = 300.0 x 9806.65/(250.0 x 0.035) = 336228.0 N/m; U = F^2/(2k) = 12871.22812 kJ.'
+- id: snapback-mcp-ordinary-63t
+  function: digitalmodel.tug.towline:snapback_recoil_energy
+  call: digitalmodel.tug.towline:snapback_recoil_energy
+  kwargs:
+    line_load_t: 63.0
+    line_length_m: 83.0
+    line_mbl_t: 171.0
+    elongation_at_break: 0.14
+  outputs:
+    E: ''
+  expected:
+    E: 1322.457721
+  tolerance:
+    rel: 1.0e-09
+    abs: 1.0e-12
+  units: *id022
+  source: *id023
+  mcp_tool: snapback_energy
+  hand_calculation: Ordinary input of the MCP check (spring). F = 63.0 x 9806.65 = 617818.95 N; k = 171.0 x 9806.65/(83.0
+    x 0.14) = 144314.7289 N/m; U = F^2/(2k) = 1322.457721 kJ.
+- id: snapback-zero-load
+  function: digitalmodel.tug.towline:snapback_recoil_energy
+  call: digitalmodel.tug.towline:snapback_recoil_energy
+  kwargs:
+    line_load_t: 0.0
+    line_length_m: 100.0
+    line_mbl_t: 100.0
+    elongation_at_break: 0.2
+  outputs:
+    E: ''
+  expected:
+    E: 0.0
+  tolerance:
+    rel: 1.0e-09
+    abs: 1.0e-12
+  units: *id022
+  source: *id023
+  mcp_tool: snapback_energy
+  hand_calculation: No load, no energy. F = 0.0 x 9806.65 = 0.0 N; k = 100.0 x 9806.65/(100.0 x 0.2) = 49033.25
+    N/m; U = F^2/(2k) = 0.0 kJ.
+- id: snapback-nan-load-refused
+  function: digitalmodel.tug.towline:snapback_recoil_energy
+  call: digitalmodel.tug.towline:snapback_recoil_energy
+  kwargs:
+    line_load_t:
+      float: nan
+    line_length_m: 100.0
+    line_mbl_t: 100.0
+    elongation_at_break: 0.2
+  expected:
+    error: ValueError
+  units: *id022
+  source: *id023
+  mcp_tool: snapback_energy
+  hand_calculation: 'NaN line load. Outside the spring model''s domain. Expected: ValueError.'
+- id: snapback-nan-elongation-refused
+  function: digitalmodel.tug.towline:snapback_recoil_energy
+  call: digitalmodel.tug.towline:snapback_recoil_energy
+  kwargs:
+    line_load_t: 50.0
+    line_length_m: 100.0
+    line_mbl_t: 100.0
+    elongation_at_break:
+      float: nan
+  expected:
+    error: ValueError
+  units: *id022
+  source: *id023
+  mcp_tool: snapback_energy
+  hand_calculation: 'NaN elongation: the positivity test ''eps <= 0'' is False for NaN. Outside the spring model''s
+    domain. Expected: ValueError.'
+- id: snapback-negative-load-refused
+  function: digitalmodel.tug.towline:snapback_recoil_energy
+  call: digitalmodel.tug.towline:snapback_recoil_energy
+  kwargs:
+    line_load_t: -20.0
+    line_length_m: 100.0
+    line_mbl_t: 100.0
+    elongation_at_break: 0.2
+  expected:
+    error: ValueError
+  units: *id022
+  source: *id023
+  mcp_tool: snapback_energy
+  hand_calculation: 'A rope carries no compression; F^2 would report energy for a negative load. Outside the spring
+    model''s domain. Expected: ValueError.'
+- id: thermal-spool-heating
+  function: digitalmodel.subsea.pipeline.thermal_expansion:free_thermal_expansion
+  call: digitalmodel.subsea.pipeline.thermal_expansion:free_thermal_expansion
+  kwargs:
+    length: 1500.0
+    thermal_expansion_coefficient: 1.17e-05
+    temperature_change: 85.0
+  outputs:
+    dL: ''
+  expected:
+    dL: 1.49175
+  tolerance:
+    rel: 1.0e-12
+  units: &id024
+    length: m
+    thermal_expansion_coefficient: 1/degC
+    temperature_change: degC
+    dL: m
+    error: '-'
+  source: &id025
+    type: textbook
+    ref: Linear expansion dL = alpha L dT, OpenStax University Physics Vol. 2 (2016) Sec. 1.3 Eq. 1.2; Halliday,
+      Resnick & Walker, Fundamentals of Physics Ch. 18
+  mcp_tool: thermal_growth
+  hand_calculation: Pipeline end feeding a spool, 85 degC rise. dL = 1500.0 x 1.17e-05 x 85.0 = 1.49175 m.
+- id: thermal-mcp-cooling
+  function: digitalmodel.subsea.pipeline.thermal_expansion:free_thermal_expansion
+  call: digitalmodel.subsea.pipeline.thermal_expansion:free_thermal_expansion
+  kwargs:
+    length: 378.0
+    thermal_expansion_coefficient: 1.17e-05
+    temperature_change: -34.0
+  outputs:
+    dL: ''
+  expected:
+    dL: -0.1503684
+  tolerance:
+    rel: 1.0e-12
+  units: *id024
+  source: *id025
+  mcp_tool: thermal_growth
+  hand_calculation: 'Ordinary input of the MCP check (growth): cooling. dL = 378.0 x 1.17e-05 x -34.0 = -0.1503684
+    m.'
+- id: thermal-numpy-int-length
+  function: digitalmodel.subsea.pipeline.thermal_expansion:free_thermal_expansion
+  call: digitalmodel.subsea.pipeline.thermal_expansion:free_thermal_expansion
+  kwargs:
+    length:
+      numpy: int64
+      value: 1500
+    thermal_expansion_coefficient: 1.17e-05
+    temperature_change:
+      numpy: int64
+      value: 85
+  outputs:
+    dL: ''
+  expected:
+    dL: 1.49175
+  tolerance:
+    rel: 1.0e-12
+  units: *id024
+  source: *id025
+  mcp_tool: thermal_growth
+  hand_calculation: Length and dT as NumPy int64. dL = 1500 x 1.17e-05 x 85 = 1.49175 m.
+- id: thermal-nan-delta-refused
+  function: digitalmodel.subsea.pipeline.thermal_expansion:free_thermal_expansion
+  call: digitalmodel.subsea.pipeline.thermal_expansion:free_thermal_expansion
+  kwargs:
+    length: 1500.0
+    thermal_expansion_coefficient: 1.17e-05
+    temperature_change:
+      float: nan
+  expected:
+    error: ValueError
+  units: *id024
+  source: *id025
+  mcp_tool: thermal_growth
+  hand_calculation: 'NaN temperature change. Expected: ValueError.'

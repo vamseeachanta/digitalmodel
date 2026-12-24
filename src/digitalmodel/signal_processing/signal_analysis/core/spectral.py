@@ -134,9 +134,12 @@ class SpectralAnalyzer:
             spectrum_df.attrs['nyquist_coefficient'] = fft[n // 2]
             spectrum_df.attrs['nyquist_frequency'] = fs / 2
         
-        # Normalize power (one-sided spectrum)
-        spectrum_df['power'] *= 2 / n
-        spectrum_df['magnitude'] *= 2 / n
+        # Normalize (one-sided): bins with a negative twin get 2/N; the DC
+        # bin has none and gets 1/N, so it equals the record mean.
+        scale = np.full(len(spectrum_df), 2 / n)
+        scale[0] = 1 / n
+        spectrum_df['power'] *= scale
+        spectrum_df['magnitude'] *= scale
         
         logger.info(f"Computed FFT spectrum with {len(spectrum_df)} frequency bins")
         
@@ -293,21 +296,30 @@ class SpectralAnalyzer:
         else:
             raise ValueError("Signal too short for specified window size")
         
-        # Create frequency array
-        freq = scipy.fftpack.fftfreq(window_size, d=1/fs)
-        
-        # Create DataFrame (positive frequencies only)
-        positive_freq_idx = freq >= 0
-        
+        # One-sided bins 0..window_size//2. fftfreq labels the even-window
+        # Nyquist bin -fs/2, so take |freq| to keep it as +fs/2.
+        n_bins = window_size // 2 + 1
+        freq = np.abs(scipy.fftpack.fftfreq(window_size, d=1/fs)[:n_bins])
+
         spectrum_df = pd.DataFrame({
-            'frequency': freq[positive_freq_idx],
-            'power': accumulated_spectrum[positive_freq_idx],
-            'magnitude': np.sqrt(accumulated_spectrum[positive_freq_idx])
+            'frequency': freq,
+            'power': accumulated_spectrum[:n_bins],
+            'magnitude': np.sqrt(accumulated_spectrum[:n_bins])
         })
-        
-        # Normalize
-        spectrum_df['power'] *= 2 / window_size
-        spectrum_df['magnitude'] *= 2 / window_size
+
+        # Normalize (one-sided): DC is not doubled, as in _compute_fft, and
+        # the even-window Nyquist bin has no negative twin either, so both
+        # get 1/N instead of 2/N.
+        # Divide by the window's coherent gain sum(w)/N so a tone's
+        # amplitude does not depend on the window (Harris 1978, Table I:
+        # Hann 0.50, rectangular 1.00).
+        scale = np.full(n_bins, 2 / window_size)
+        scale[0] = 1 / window_size
+        if window_size % 2 == 0:
+            scale[-1] = 1 / window_size
+        coherent_gain = window.sum() / window_size
+        spectrum_df['power'] *= scale / coherent_gain**2
+        spectrum_df['magnitude'] *= scale / coherent_gain
         
         logger.info(f"Computed window-averaged FFT with {num_windows} windows")
         
