@@ -190,9 +190,10 @@ class MaterialBalance:
         free gas in the tank. Below the bubble point Rs falls and the
         denominator would need the (Rsi - Rs) Bg term, which needs Rsi. So no
         estimate is made when the initial pressure, the current pressure or a
-        pressure recorded with ``add_pressure_data`` between the first and
-        last production dates is below ``pvt.bubble_point`` or
-        ``fluids.bubble_point_pressure`` (either one, when given), or when
+        pressure recorded with ``add_pressure_data`` on a calendar day from
+        the first to the last production day (inclusive, any time of day) is
+        below ``pvt.bubble_point`` or ``fluids.bubble_point_pressure`` (either
+        one, when given; a missing recorded pressure counts as below), or when
         ``reservoir.gas_saturation`` is above 1e-9 (the margin absorbs
         round-off when Sg is derived as 1 - Sw - So). Only one well is
         supported: the cumulatives are a single trapezoid over all records,
@@ -290,11 +291,16 @@ class MaterialBalance:
         pressures = [("initial", float(self.reservoir.pvt.initial_pressure)),
                      ("current", float(current_pressure))]
         if self.production_history:
-            start = self.production_history[0].date
-            end = self.production_history[-1].date
-            pressures += [(f"recorded on {date:%Y-%m-%d}", float(value))
+            # Calendar days, so a survey later on the last production day (or
+            # earlier on the first) is still inside the production period.
+            start = self.production_history[0].date.date()
+            end = self.production_history[-1].date.date()
+            # A missing recorded pressure (None, pd.NA) becomes NaN: it fails
+            # the bubble-point check below and is ignored when pb is not given.
+            pressures += [(f"recorded on {date:%Y-%m-%d}",
+                           np.nan if pd.isna(value) else value)
                           for date, value in self.pressure_history
-                          if start <= date <= end]
+                          if not pd.isna(date) and start <= date.date() <= end]
         for label, bubble_point in (
                 ("pvt.bubble_point", self.reservoir.pvt.bubble_point),
                 ("fluids.bubble_point_pressure",
@@ -305,6 +311,7 @@ class MaterialBalance:
             if not np.isfinite(bubble_point):
                 return f"{label} is {bubble_point}; saturation cannot be checked"
             for which, pressure in pressures:
+                pressure = float(pressure)
                 # Written as "not >=" so a NaN pressure also fails the check.
                 if not pressure >= bubble_point:
                     return (f"{which} pressure {pressure:g} psi is below {label} = "

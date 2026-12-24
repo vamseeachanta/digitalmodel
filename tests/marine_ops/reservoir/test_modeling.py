@@ -519,7 +519,7 @@ class TestTankMaterialBalanceHavlenaOdeh:
 
     @staticmethod
     def _gas_case(**bubble_points):
-        # The second reader's case: Gp = Np Rs, pressure 5,000 -> 4,600 psi.
+        # Review case: Gp = Np Rs, pressure 5,000 -> 4,600 psi.
         mb = TestTankMaterialBalanceHavlenaOdeh._mb(gas_rate=500.0)
         mb.reservoir.fluids.solution_gor = 500.0
         mb.reservoir.fluids.gas_formation_volume_factor = 0.005
@@ -614,7 +614,7 @@ class TestTankMaterialBalanceHavlenaOdeh:
         return mb
 
     def test_recorded_pressure_below_bubble_point_withholds_estimate(self):
-        # The second reader's case: 4,400 psi on day 50 < 4,500 psi. Gp by then
+        # Review case: 4,400 psi on day 50 < 4,500 psi. Gp by then
         # is 600 x 50 x 1,000 = 30e6 scf > Np Rs = 50,000 x 500 = 25e6 scf.
         mb = self._mid_pressure_case(4400.0, mid_gas_rate=600.0, end_gas_rate=200.0)
         with pytest.warns(UserWarning, match="recorded on 2024-02-20"):
@@ -646,8 +646,62 @@ class TestTankMaterialBalanceHavlenaOdeh:
         result = mb.tank_material_balance(4600.0, initial_oil_fvf=1.51)
         assert result['ooip_estimate'] == pytest.approx(11201281.984043334, rel=1e-6)
 
+    def test_survey_later_on_last_production_day_is_checked(self):
+        # Records at 00:00 on 2024-01-01 and 2024-04-10; a 4,400 psi survey at
+        # 10:00 on 2024-04-10 is on a production day and below pb = 4,500 psi.
+        mb = self._gas_case(bubble_point=4500.0)
+        mb.add_pressure_data(datetime(2024, 4, 10, 10, 0), 4400.0)
+        with pytest.warns(UserWarning, match="recorded on 2024-04-10"):
+            result = mb.tank_material_balance(4600.0, initial_oil_fvf=1.51)
+        assert result['ooip_estimate'] is None
+
+    def test_survey_earlier_on_first_production_day_is_checked(self):
+        # Records at 08:00; a 4,400 psi survey at 00:00 on the first day.
+        mb = self._gas_case(bubble_point=4500.0)
+        for record in mb.production_history:
+            record.date = record.date + timedelta(hours=8)
+        mb.add_pressure_data(datetime(2024, 1, 1), 4400.0)
+        with pytest.warns(UserWarning, match="recorded on 2024-01-01"):
+            result = mb.tank_material_balance(4600.0, initial_oil_fvf=1.51)
+        assert result['ooip_estimate'] is None
+
+    def test_survey_outside_production_days_is_not_checked(self):
+        # A 4,400 psi survey the day after the last record is out of range.
+        mb = self._gas_case(bubble_point=4500.0)
+        mb.add_pressure_data(datetime(2024, 4, 11), 4400.0)
+        with warnings.catch_warnings():
+            warnings.simplefilter("error")
+            result = mb.tank_material_balance(4600.0, initial_oil_fvf=1.51)
+        assert result['ooip_estimate'] == pytest.approx(11201281.984043341, rel=1e-6)
+
+    def test_survey_without_date_is_not_checked(self):
+        # A NaT survey date cannot be placed in the production period.
+        mb = self._gas_case(bubble_point=4500.0)
+        mb.pressure_history.append((pd.NaT, 4400.0))
+        with warnings.catch_warnings():
+            warnings.simplefilter("error")
+            result = mb.tank_material_balance(4600.0, initial_oil_fvf=1.51)
+        assert result['ooip_estimate'] == pytest.approx(11201281.984043341, rel=1e-6)
+
+    @pytest.mark.parametrize("missing", [None, pd.NA])
+    def test_missing_recorded_pressure_without_bubble_point_keeps_estimate(
+            self, missing):
+        mb = self._mb()
+        mb.add_pressure_data(datetime(2024, 2, 20), missing)
+        result = mb.tank_material_balance(4600.0, initial_oil_fvf=1.51)
+        assert result['ooip_estimate'] == pytest.approx(11201281.984043334, rel=1e-6)
+
+    @pytest.mark.parametrize("missing", [None, pd.NA])
+    def test_missing_recorded_pressure_with_bubble_point_withholds_estimate(
+            self, missing):
+        mb = self._gas_case(bubble_point=4500.0)
+        mb.add_pressure_data(datetime(2024, 2, 20), missing)
+        with pytest.warns(UserWarning, match="recorded on 2024-02-20"):
+            result = mb.tank_material_balance(4600.0, initial_oil_fvf=1.51)
+        assert result['ooip_estimate'] is None
+
     def test_earlier_gas_excess_withholds_estimate(self):
-        # The second reader's case: every pressure clears pb = 4,500 psi. By
+        # Review case: every pressure clears pb = 4,500 psi. By
         # day 50 Gp = 600 x 50 x 1,000 = 30e6 scf > Np Rs = 50,000 x 500 =
         # 25e6 scf; the next 50 days add (600 + 200) / 2 x 50 x 1,000 = 20e6,
         # so the final Gp = 50e6 = Np Rs hides the excess.
@@ -675,7 +729,7 @@ class TestTankMaterialBalanceHavlenaOdeh:
     ])
     def test_gas_excess_inside_interval_withholds_estimate(
             self, day0_gas, day100_gas, peak_gas):
-        # The second reader's cases A and B: oil 1,000 STB/d, Rs = 500, records
+        # Review cases A and B: oil 1,000 STB/d, Rs = 500, records
         # on days 0 and 100 only. h = gas x 1,000 - 500 x 1,000 scf/d falls
         # from h0 > 0 to h1 < 0, so Gp - Np Rs peaks at tau = h0 x 100 /
         # (h0 - h1) = 50 d (20 Feb 2024). A: Gp = 600 x 50 - 200 x 50^2 / 200
@@ -706,7 +760,7 @@ class TestTankMaterialBalanceHavlenaOdeh:
         assert result['ooip_estimate'] == pytest.approx(11201281.984043341, rel=1e-6)
 
     def test_fractional_day_history_is_not_truncated(self):
-        # The second reader's case: 1,000 STB/d for 36 hours. Np = 1,500 STB,
+        # Review case: 1,000 STB/d for 36 hours. Np = 1,500 STB,
         # F = 1,500 x 1.52 = 2,280 rb, N = 2,280 / 0.0135698753246753 =
         # 168,019.23 STB (truncating to 1 day gave 1,000 STB, 112,012.82 STB).
         mb = self._mb(Np=1500.0, days=1.5)
@@ -729,7 +783,7 @@ class TestTankMaterialBalanceHavlenaOdeh:
         assert result['ooip_estimate'] == pytest.approx(168019.22976065, rel=1e-6)
 
     def test_two_wells_withhold_estimate(self):
-        # The second reader's case: W1 and W2 each give 100,000 STB, so the
+        # Review case: W1 and W2 each give 100,000 STB, so the
         # tank N is 304,000 / 0.0135698753246753 = 22,402,563.97 STB; the single
         # trapezoid would give half. Not supported, so no estimate.
         mb = self._mb()
