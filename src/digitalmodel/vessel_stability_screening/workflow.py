@@ -6,7 +6,7 @@ into a registry workflow: hydrostatic-table lookup (draft-indexed, CSV or
 inline YAML) -> loading condition with per-tank free-surface correction ->
 draft/trim/GM equilibrium -> GZ curve from a GZ table or KN cross-curves ->
 IMO IS Code 2008 Part A intact criteria + 46 CFR 170.170 weather criterion
--> optional lifting/crane-heel load case (46 CFR 173.005-series style) ->
+-> optional lifting/crane-heel load case (cosine heeling arm, 46 CFR 173.025(c)) ->
 optional max-KG (KG-limit) screening -> optional damage-case screening
 (added-weight flooded-compartment groups or directly supplied damaged
 hydrostatics/KN, cited survival criteria — 46 CFR Part 174 per applicable
@@ -68,26 +68,32 @@ Config schema (YAML basename ``vessel_stability_screening``)::
         hook_load_t: 100.0
         transverse_outreach_m: 15.0
         # or heeling_moment_t_m: 1500.0  (one form only)
-        criteria:                        # thresholds cited (46 CFR 173)
-          max_equilibrium_heel_deg: 5.0
-          residual_area_ratio_min: 1.4   # optional
-          residual_range_limit_deg: 40.0 # optional
-          citation: {standard: "46 CFR Part 173 Subpart B", edition: "2024",
-                     clause: "173.005-series"}
+        criteria:                        # thresholds cited (job criteria)
+          max_equilibrium_heel_deg: 5.0  # example values: Subpart B
+          residual_area_ratio_min: 1.4   #   states no 5 deg heel limit
+          residual_range_limit_deg: 40.0 #   and no 1.4 ratio; its 40 deg
+          #   is the area cap in 173.020(b); cite the job's source
+          citation: {standard: "Project lifting criteria (example)",
+                     edition: "job-specific", clause: "owner specification"}
+          # 46 CFR 173.020(b): area to min(max-GZ angle, downflooding, 40 deg)
+          #   >= 3.05 m-deg (protected/partially protected) / 4.57 m-deg
+          #   (exposed waters); 173.020(d): geometric heel limits for the
+          #   173.020(c) route; 173.025: Area II > Area I + K, K = 0 or
+          #   2.13 m-deg (none of these checked here)
       max_kg:                            # optional KG-limit screening
         enabled: true
         tolerance_m: 0.0001
       damage_cases:                      # optional damage screening (slice 2)
         water_density_t_m3: 1.025        # floodwater density (added weight)
-        criteria:                        # cited thresholds (46 CFR 174 per
-          max_equilibrium_heel_deg: 15.0 #   class / IMO MODU Code 2009 —
-          min_gm_m: 0.05                 #   ALL config-supplied + cited)
-          min_downflooding_margin_deg: 7.0
+        criteria:                        # ALL config-supplied + cited;
+          max_equilibrium_heel_deg: 15.0 #   illustrative values only: MODU
+          min_gm_m: 0.05                 #   Code 2009 damage criteria (3.4)
+          min_downflooding_margin_deg: 7.0        # are unit-type specific
           min_range_beyond_equilibrium_deg: 7.0   # needs damaged gz
           min_residual_area_m_rad: 0.05            # needs damaged gz
           # min_area_ratio: 1.0          # needs gz + heeling arm
-          citation: {standard: "IMO MODU Code 2009 (Res. A.1023(26))",
-                     edition: "2009", clause: "3.6"}
+          citation: {standard: "Project damage criteria (example)",
+                     edition: "job-specific", clause: "owner specification"}
         cases:
           - name: side compartment       # added-weight path
             compartments:

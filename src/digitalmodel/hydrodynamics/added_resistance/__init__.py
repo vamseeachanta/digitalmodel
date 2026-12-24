@@ -8,6 +8,7 @@ source access limits and the reproducible synthetic example. No solver runs.
 
 from .energy import (
     SectionalEnergy,
+    radiated_energy_resistance,
     radiated_energy_table,
     relative_vertical_velocity,
     sectional_energy,
@@ -43,6 +44,7 @@ __all__ = [
     "integrate_regular_table",
     "mean_added_resistance",
     "pm_spectrum",
+    "radiated_energy_resistance",
     "radiated_energy_table",
     "relative_vertical_velocity",
     "sectional_energy",

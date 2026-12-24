@@ -1,0 +1,1 @@
+- `solvers.openfoam.convergence_guard.guard` returns NOT_ESTABLISHED, not PASS, when the fine-grid GCI is not finite (fine value 0), with or without pyGCS and with the order cap (#5967).

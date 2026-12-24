@@ -96,9 +96,9 @@ def _settings(**overrides):
                 "max_equilibrium_heel_deg": 5.0,
                 "residual_area_ratio_min": 1.4,
                 "citation": {
-                    "standard": "46 CFR Part 173 Subpart B",
-                    "edition": "2024",
-                    "clause": "173.005-series",
+                    "standard": "Project lifting criteria (example)",
+                    "edition": "job-specific",
+                    "clause": "owner specification",
                 },
             },
         },
@@ -152,7 +152,7 @@ def test_router_criteria_table_cited_and_passing(tmp_path):
     assert by_key["lifting_equilibrium_heel"]["value"] == pytest.approx(
         1.9377, abs=5e-3
     )
-    assert "46 CFR Part 173" in by_key["lifting_equilibrium_heel"]["citation"]
+    assert "Project lifting criteria" in by_key["lifting_equilibrium_heel"]["citation"]
 
 
 def test_router_lifting_result_block(tmp_path):
@@ -363,3 +363,13 @@ def test_router_engine_arm_routes_basename():
     from digitalmodel import vessel_stability_screening as package
 
     assert package.router is router
+
+
+def test_router_lifting_missing_heel_limit_raises(tmp_path):
+    """A criteria block with no max_equilibrium_heel_deg key is refused."""
+    cfg = _cfg(tmp_path)
+    del cfg["vessel_stability_screening"]["lifting"]["criteria"][
+        "max_equilibrium_heel_deg"
+    ]
+    with pytest.raises(ValueError, match="max_equilibrium_heel_deg"):
+        router(cfg)
