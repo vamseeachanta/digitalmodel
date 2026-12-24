@@ -7,7 +7,8 @@
   Gp - Np Rs inside each interval, with straight-line rates; not only in the
   final totals), for water without Bw, and for NaN or missing rates. It also warns and
   gives no OOIP when the initial pressure, the current pressure or a pressure
-  recorded within the production period is below either supplied bubble point
+  recorded on any calendar day from the first to the last production day
+  (a missing recorded pressure counts as below) is below either supplied bubble point
   (`pvt.bubble_point`, `fluids.bubble_point_pressure`), or when
   `gas_saturation` is above 1e-9 (a round-off margin), since free gas is
   outside this balance. It gives no OOIP for production from more than one
