@@ -12,7 +12,9 @@ Heave excitation per unit wave amplitude, linear Airy wave of heading ``beta``:
 * Froude-Krylov: the incident pressure ``rho g P(z)`` on every horizontal face, upward on a
   bottom face and downward on a submerged top face, ``P(z) = cosh k(z + h) / cosh kh``
   (``e^{kz}`` in deep water). Where a member stands on another the shared face cancels, so
-  only wetted faces remain. The plane-wave phase is averaged over each face: ``2 J1(kR)/(kR)``
+  only wetted faces remain. Members may share a face but not a volume: overlapping members
+  are refused by name (#6438), since their waterplane, faces and added mass would count twice.
+  The plane-wave phase is averaged over each face: ``2 J1(kR)/(kR)``
   for a circle, ``sinc`` in x and y for a rectangle.
 * Diffraction (inertia) correction: ``-a33 omega^2 sinh(k(z_c+h))/sinh(kh)`` with the heave added mass ``a33``
   of each submerged member (no top face at the waterline) at its centre height ``z_c``. The
@@ -56,6 +58,7 @@ RHO_SEAWATER_T_M3 = 1.025
 RESONANCE_BAND = 0.15  # #5465: no RAO within 15 % of T_n without damping
 COMPARE_BAND_S = (13.0, 17.0)
 COMPARE_LIMIT = 0.20  # #5465: refuse the RAO above 20 % difference in COMPARE_BAND_S
+OVERLAP_TOL_M = 1e-6  # #6438: members touching within 1 micrometre share a face
 DEFAULT_PERIODS_S = tuple(float(t) for t in np.arange(5.0, 30.0 + 1e-9, 0.5))
 
 METHOD = ("Froude-Krylov pressure on the wetted horizontal faces (finite-depth Airy wave, plane-"
@@ -67,6 +70,7 @@ SOURCE = ("Linear wave theory with Froude-Krylov integration and a strip added-m
 LIMITS = (
     "Feasibility estimate, not a diffraction analysis; uncoupled rigid-body heave.",
     "Long-crested regular waves; added mass constant with frequency.",
+    "Members may share a face but not a volume; overlapping members are refused.",
     "Damping B is an input; without it no RAO is given within 15 % of the natural period.",
     "The in-phase cancellation search covers periods from 3 to 60 s.",
     "A supplied reference must span 13 to 17 s. A difference above 20 % at a reference, "
@@ -74,14 +78,43 @@ LIMITS = (
 )
 
 
-def _num(name: str, value, *, positive: bool = True, allow_zero: bool = False) -> float:
+def _num(name: str, value, *, positive: bool = True, allow_zero: bool = False,
+         allow_inf: bool = False) -> float:
+    """``value`` as a Python float. Accepts int, float, NumPy integer or float scalars and
+    0-d arrays of them; refuses None and masked values as missing, NaN, infinities (``+inf``
+    too when ``allow_inf``), booleans in any wrapper, complex numbers, arrays with a
+    dimension, text and other non-numbers (#6437)."""
     if value is None:
         raise ValueError(f"missing input: {name}")
-    v = float(value)
-    bad = (v < 0.0) if allow_zero else (v <= 0.0)
-    if not math.isfinite(v) or (positive and bad):
-        raise ValueError(f"{name} must be finite and {'non-negative' if allow_zero else 'positive'}, "
-                         f"got {value!r}")
+    if (isinstance(value, (str, bytes, bytearray, memoryview, np.datetime64, np.timedelta64,
+                           complex, np.complexfloating))
+            or (isinstance(value, np.ndarray) and value.dtype.kind in "cmMSUV")):
+        # text, dates or durations, and complex: float() reads a nanosecond date as a count
+        # and keeps only the real part of a NumPy complex (#6715 after-merge read)
+        raise ValueError(f"{name} must be a number, got {value!r}")
+    if not isinstance(value, (int, float, np.generic)) and np.ndim(value) != 0:
+        # np.array([True]) or a pandas slice is not one number (#6568 after-merge read)
+        raise ValueError(f"{name} must be a single number, got {value!r}")
+    if isinstance(value, np.ndarray):  # 0-d: np.array(True) and its object form hide a bool
+        if np.ma.is_masked(value):  # .item() returns the data under the mask (#6715 read)
+            raise ValueError(f"missing input: {name}")
+        return _num(name, value.item(), positive=positive, allow_zero=allow_zero,
+                    allow_inf=allow_inf)
+    if isinstance(value, (bool, np.bool_)):  # a flag is not 1 (#6436)
+        raise ValueError(f"{name} must be a number, not a boolean, got {value!r}")
+    try:
+        v = float(value)
+    except (TypeError, ValueError, OverflowError):
+        raise ValueError(f"{name} must be a number, got {value!r}") from None
+    if (math.isnan(v) or (math.isinf(v) and not (allow_inf and v > 0.0))
+            or (positive and (v < 0.0 if allow_zero else v <= 0.0))):
+        if allow_inf:
+            want = "a positive number (math.inf for deep water)"
+        elif not positive:
+            want = "finite"
+        else:
+            want = f"finite and {'non-negative' if allow_zero else 'positive'}"
+        raise ValueError(f"{name} must be {want}, got {value!r}")
     return v
 
 
@@ -100,25 +133,41 @@ class Member:
     width_m: Optional[float] = None
 
     def __post_init__(self) -> None:
+        # Hold every size and coordinate as a Python float: a NumPy integer size would keep
+        # its fixed width, and length_m * width_m could wrap to a negative area (#6437).
         for n in ("x_m", "y_m", "z_bottom_m", "z_top_m"):
-            _num(f"member {self.name!r} {n}", getattr(self, n), positive=False)
+            object.__setattr__(self, n, _num(f"member {self.name!r} {n}", getattr(self, n),
+                                             positive=False))
         if not self.z_top_m > self.z_bottom_m or not self.z_bottom_m < 0.0:
             raise ValueError(f"member {self.name!r}: need z_bottom_m < 0 and z_top_m > z_bottom_m")
         circle = self.diameter_m is not None
         rect = self.length_m is not None or self.width_m is not None
         if circle == rect:
             raise ValueError(f"member {self.name!r}: give diameter_m, or length_m and width_m")
-        if circle:
-            _num(f"member {self.name!r} diameter_m", self.diameter_m)
-        else:
-            _num(f"member {self.name!r} length_m", self.length_m)
-            _num(f"member {self.name!r} width_m", self.width_m)
+        for n in (("diameter_m",) if circle else ("length_m", "width_m")):
+            object.__setattr__(self, n, _num(f"member {self.name!r} {n}", getattr(self, n)))
 
     @property
     def area_m2(self) -> float:
         if self.diameter_m is not None:
             return math.pi * self.diameter_m ** 2 / 4.0
         return self.length_m * self.width_m
+
+    def overlaps(self, other: "Member") -> bool:
+        """True when the two prisms share a volume, not just a face or an edge
+        (``OVERLAP_TOL_M`` absorbs rounding in touching faces)."""
+        if min(self.z_top_m, other.z_top_m) - max(self.z_bottom_m, other.z_bottom_m) <= OVERLAP_TOL_M:
+            return False
+        dx, dy = abs(self.x_m - other.x_m), abs(self.y_m - other.y_m)
+        circles = [m for m in (self, other) if m.diameter_m is not None]
+        if len(circles) == 2:
+            return math.hypot(dx, dy) < 0.5 * (self.diameter_m + other.diameter_m) - OVERLAP_TOL_M
+        if len(circles) == 1:
+            rect = other if circles[0] is self else self
+            gap = math.hypot(max(dx - 0.5 * rect.length_m, 0.0), max(dy - 0.5 * rect.width_m, 0.0))
+            return gap < 0.5 * circles[0].diameter_m - OVERLAP_TOL_M
+        return (dx < 0.5 * (self.length_m + other.length_m) - OVERLAP_TOL_M
+                and dy < 0.5 * (self.width_m + other.width_m) - OVERLAP_TOL_M)
 
     @property
     def pierces_surface(self) -> bool:
@@ -155,25 +204,33 @@ class HeaveInput:
         names = [m.name for m in self.members]
         if len(set(names)) != len(names):
             raise ValueError("member names must be unique: the added mass is shared by name")
-        _num("mass_t", self.mass_t)
-        _num("rho_t_m3", self.rho_t_m3)
-        _num("gravity_m_s2", self.gravity_m_s2)
-        _num("heading_deg", self.heading_deg, positive=False)
-        if not (self.water_depth_m > 0.0):
-            raise ValueError("water_depth_m must be positive (math.inf for deep water)")
+        for i, a in enumerate(self.members):
+            for b in self.members[i + 1:]:
+                if a.overlaps(b):
+                    raise ValueError(f"members {a.name!r} and {b.name!r} overlap: members may share "
+                                     "a face but not a volume (the overlap would count twice)")
+        # Hold each number as the float _num returns: a raw Decimal or 0-d array kept here
+        # would fail, or count a flag as 1, further on (#6568 after-merge read).
+        def hold(name: str, **kw) -> None:
+            object.__setattr__(self, name, _num(name, getattr(self, name), **kw))
+
+        for name in ("mass_t", "rho_t_m3", "gravity_m_s2"):
+            hold(name)
+        hold("heading_deg", positive=False)
+        hold("water_depth_m", allow_inf=True)
         for member in self.members:
             if member.z_bottom_m < -self.water_depth_m:
                 raise ValueError(f"water_depth_m places member {member.name!r} below the seabed")
         if self.damping_kn_s_m is not None:
-            _num("damping_kn_s_m", self.damping_kn_s_m, allow_zero=True)
+            hold("damping_kn_s_m", allow_zero=True)
         given, coef = self.added_mass_t is not None, self.pontoon_added_mass_coefficient is not None
         if given == coef:
             raise ValueError("missing input: give added_mass_t, or pontoon_added_mass_coefficient "
                              "with coefficient_source")
         if given:
-            _num("added_mass_t", self.added_mass_t, allow_zero=True)
+            hold("added_mass_t", allow_zero=True)
         else:
-            _num("pontoon_added_mass_coefficient", self.pontoon_added_mass_coefficient)
+            hold("pontoon_added_mass_coefficient")
             if not isinstance(self.coefficient_source, str) or not self.coefficient_source.strip():
                 raise ValueError("missing input: coefficient_source (the source of the pontoon "
                                  "added-mass coefficient)")
@@ -342,6 +399,9 @@ def heave_screen(inp: HeaveInput, periods_s: Sequence[float] = DEFAULT_PERIODS_S
     added = sum(_member_added_mass(inp).values())
     total_mass = inp.mass_t + added
     tn = 2 * math.pi * math.sqrt(total_mass / stiffness)
+    if not math.isfinite(tn):  # a subnormal rho or g passes _num and overflows (#6568 read)
+        raise ValueError(f"natural period is not finite (stiffness {stiffness!r} kN/m): check "
+                         "rho_t_m3, gravity_m_s2 and the waterplane")
     tc = _cancellation(inp)
     notes = []
     periods = tuple(_num("period", t) for t in periods_s)
