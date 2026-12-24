@@ -5,6 +5,7 @@ from pathlib import Path
 import pytest
 import yaml
 
+from digitalmodel.workflow_registry import load_registry
 from digitalmodel.hull_wastage_screen.workflow import router
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -102,7 +103,7 @@ def test_unsupported_plate_capacity_is_retained_as_unevaluated(
 
 
 def test_registry_and_engine_route():
-    registry = yaml.safe_load((ROOT / "docs/registry/workflows.yaml").read_text())
+    registry = load_registry()
     rows = [r for r in registry["workflows"] if r["id"] == "hull-wastage-screen"]
     assert len(rows) == 1
     assert rows[0]["basename"] == "hull_wastage_screen"

@@ -143,6 +143,10 @@ def compute_fft_spectrum(
     Raises:
         ValueError: If the signal has fewer than two samples.
     """
+    # #5364: refuse NaN and values with no physical meaning.
+    v = float(sample_rate)
+    if not (math.isfinite(v) and v > 0):
+        raise ValueError(f"sample_rate must be finite and > 0, got {sample_rate!r}")
     sig = np.asarray(signal, dtype=np.float64).ravel()
     if sig.size < 2:
         raise ValueError("Signal must contain at least two samples.")
@@ -370,12 +374,12 @@ def prismatic_tank_natural_frequency(
         Natural frequency f_n in Hz ( = omega_n / (2*pi) ).
 
     Raises:
-        ValueError: If length/fill_depth are non-positive or mode < 1.
+        ValueError: If length/fill_depth are not finite and positive, or mode < 1.
     """
-    if length <= 0:
-        raise ValueError("length must be positive.")
-    if fill_depth <= 0:
-        raise ValueError("fill_depth must be positive.")
+    if not (math.isfinite(length) and length > 0):
+        raise ValueError(f"length must be finite and positive: got {length}")
+    if not (math.isfinite(fill_depth) and fill_depth > 0):
+        raise ValueError(f"fill_depth must be finite and positive: got {fill_depth}")
     if mode < 1:
         raise ValueError("mode must be >= 1.")
 

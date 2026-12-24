@@ -24,6 +24,7 @@ from digitalmodel.naval_architecture.floating_platform_stability import (
     compute_area_under_gz,
     compute_gz_curve,
 )
+from digitalmodel.common.limits import within_limit
 
 
 @dataclass
@@ -65,6 +66,13 @@ def heeling_arm_curve(
     Returns:
         List of (heel_deg, heeling_arm_m) pairs.
     """
+    # #5364: refuse NaN and values with no physical meaning.
+    v = float(towline_force_t)
+    if not (math.isfinite(v) and v >= 0):
+        raise ValueError(f"towline_force_t must be finite and >= 0, got {towline_force_t!r}")
+    v = float(tow_point_lever_m)
+    if not (math.isfinite(v) and v >= 0):
+        raise ValueError(f"tow_point_lever_m must be finite and >= 0, got {tow_point_lever_m!r}")
     if displacement_t <= 0:
         raise ValueError("displacement_t must be positive")
     if heel_angles_deg is None:
@@ -147,6 +155,13 @@ def critical_towline_force(
         Critical towline force, tonnes-force (0.0 if no stable equilibrium
         exists under any load up to the deck edge).
     """
+    # #5364: refuse NaN and values with no physical meaning.
+    v = float(displacement_t)
+    if not (math.isfinite(v) and v > 0):
+        raise ValueError(f"displacement_t must be finite and > 0, got {displacement_t!r}")
+    v = float(deck_edge_angle_deg)
+    if not (math.isfinite(v) and v > 0):
+        raise ValueError(f"deck_edge_angle_deg must be finite and > 0, got {deck_edge_angle_deg!r}")
     if tow_point_lever_m <= 0:
         raise ValueError("tow_point_lever_m must be positive")
 
@@ -207,6 +222,13 @@ def assess_girting(
     Returns:
         GirtingResult with equilibrium heel, margin, critical load, and pass/fail.
     """
+    # #5364: refuse NaN and values with no physical meaning.
+    v = float(displacement_t)
+    if not (math.isfinite(v) and v > 0):
+        raise ValueError(f"displacement_t must be finite and > 0, got {displacement_t!r}")
+    v = float(deck_edge_angle_deg)
+    if not (math.isfinite(v) and v > 0):
+        raise ValueError(f"deck_edge_angle_deg must be finite and > 0, got {deck_edge_angle_deg!r}")
     equilibrium = _equilibrium_heel(
         gz_curve,
         towline_force_t,
@@ -240,6 +262,7 @@ def assess_girting(
         deck_edge_angle_deg=deck_edge_angle_deg,
         margin_deg=margin,
         critical_towline_t=crit,
+        # Strict: no equilibrium heel is left at the critical force.
         girting_safe=margin > 0 and towline_force_t < crit,
     )
 
@@ -248,12 +271,24 @@ def angle_of_vanishing_stability(gz_curve: list[tuple[float, float]]) -> float:
     """Angle at which GZ returns to zero (range of positive stability), degrees.
 
     Returns the largest heel in the curve if GZ stays positive throughout.
+    Positive stability ends at the first point after the first heel where GZ
+    is at or below zero; if GZ is not positive just before it, the range ends
+    at the previous heel. Every heel and GZ must be finite and the heels
+    strictly increasing: a NaN or a skipped crossing would otherwise extend the
+    range to the last heel.
     """
+    for i, (heel, gz) in enumerate(gz_curve):
+        if not (math.isfinite(heel) and math.isfinite(gz)):
+            raise ValueError(f"gz_curve[{i}] must be finite (heel, GZ), got {(heel, gz)}")
+        if i and heel <= gz_curve[i - 1][0]:
+            raise ValueError("gz_curve heels must be strictly increasing")
     for i in range(1, len(gz_curve)):
         h0, gz0 = gz_curve[i - 1]
         h1, gz1 = gz_curve[i]
-        if gz0 > 0 >= gz1:
-            t = gz0 / (gz0 - gz1) if gz0 != gz1 else 0.0
+        if gz1 <= 0:
+            if gz0 <= 0:
+                return h0
+            t = gz0 / (gz0 - gz1)
             return h0 + t * (h1 - h0)
     return gz_curve[-1][0]
 
@@ -262,8 +297,14 @@ def is_self_righting(
     gz_curve: list[tuple[float, float]],
     threshold_deg: float = 90.0,
 ) -> bool:
-    """Self-righting if positive stability extends to at least `threshold_deg`."""
-    return angle_of_vanishing_stability(gz_curve) >= threshold_deg
+    """Self-righting if positive stability extends to at least `threshold_deg`.
+
+    ``threshold_deg`` must be in (0, 180] degrees; a negative threshold would
+    pass any curve.
+    """
+    if not 0 < threshold_deg <= 180:
+        raise ValueError(f"threshold_deg must be in (0, 180] degrees, got {threshold_deg}")
+    return within_limit(threshold_deg, angle_of_vanishing_stability(gz_curve))
 
 
 __all__ = [

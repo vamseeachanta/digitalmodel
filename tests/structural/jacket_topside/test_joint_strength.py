@@ -31,6 +31,11 @@ def joint(kind="T/Y", D=40.0, T=1.0, d=20.0, t=0.75, theta=90.0, **kwargs):
     )
 
 
+def typed(kind):
+    """The load fractions of a brace that is wholly of one type."""
+    return {"classification": {kind: 1.0}}
+
+
 def capacity(geometry, *, axial=1.0, chord_fy=50.0, chord_loads=NO_CHORD_LOAD, **kwargs):
     return joint_strength_uc(geometry, JointLoads(axial_load=axial), chord_fy, chord_loads, **kwargs)
 
@@ -50,7 +55,7 @@ def capacity(geometry, *, axial=1.0, chord_fy=50.0, chord_loads=NO_CHORD_LOAD, *
     ],
 )
 def test_axial_compression_capacity(kind, D, d, t, expected):
-    result = capacity(joint(kind, D=D, d=d, t=t))
+    result = capacity(joint(kind, D=D, d=d, t=t), **typed(kind))
     assert result.allowable_axial == pytest.approx(expected, rel=1e-4)
     assert result.joint_type.value == kind
 
@@ -64,7 +69,7 @@ def test_ty_capacity_at_the_36_beta_limit_does_not_grow_with_gamma():
 @pytest.mark.parametrize(
     "geometry, qu",
     [
-        (joint("T/Y"), 15.0),  # 30 beta
+        (joint(), 15.0),  # 30 beta
         (joint("X"), 11.5),  # 23 beta
         (joint("X", d=40.0, brace_eccentricity=0.0), 32.7),  # 20.7 + 0.1 (340 - 220)
         (joint("X", d=40.0, brace_eccentricity=10.0), 23.0),  # e/D = 0.25: 23 beta
@@ -72,12 +77,13 @@ def test_ty_capacity_at_the_36_beta_limit_does_not_grow_with_gamma():
     ],
 )
 def test_axial_tension_qu(geometry, qu):
-    assert capacity(geometry, axial=-1.0).allowable_axial == pytest.approx(qu * 31.25)
+    kind = "T/Y" if geometry.num_braces == 1 else "X"
+    assert capacity(geometry, axial=-1.0, **typed(kind)).allowable_axial == pytest.approx(qu * 31.25)
 
 
 def test_x_joint_q_beta_above_0_6():
     # beta = 0.8: Qbeta = 0.3 / (0.8 (1 - 0.6664)) = 1.124101; Qu = 14 x 1.124101 = 15.7374.
-    assert capacity(joint("X", d=32.0)).allowable_axial == pytest.approx(491.79, rel=1e-4)
+    assert capacity(joint("X", d=32.0), **typed("X")).allowable_axial == pytest.approx(491.79, rel=1e-4)
 
 
 def test_moment_capacity_and_interaction_ratio():
@@ -104,7 +110,7 @@ def test_chord_load_factor(kind, c1, c2, c3):
     # Py = 50 x pi/4 x (40^2 - 38^2) = 6126.106 kips; Mp = 50 x (40^3 - 38^3)/6 = 76066.67 kip-in.
     axial = -0.25 * 6126.106  # chord compression: FS Pc/Py = -0.4
     moment = 0.1875 * 76066.67  # FS M/Mp = 0.3, in-plane
-    result = capacity(joint(kind), chord_loads=ChordLoads(axial, moment, 0.0))
+    result = capacity(joint(kind), chord_loads=ChordLoads(axial, moment, 0.0), **typed(kind))
     expected = 1 - 0.4 * c1 - 0.3 * c2 - c3 * 0.25  # A^2 = 0.16 + 0.09
     assert result.details["Qf_axial"][kind] == pytest.approx(expected, rel=1e-6)
     assert result.details["Qf_moment"] == pytest.approx(1 - 0.08 - 0.1, rel=1e-6)
@@ -112,7 +118,9 @@ def test_chord_load_factor(kind, c1, c2, c3):
 
 def test_x_joint_chord_coefficients_at_beta_1():
     # Table 4.3-2 at beta = 1.0: C1 = -0.2, C2 = 0, C3 = 0.2; A^2 = 0.16.
-    result = capacity(joint("X", d=40.0), chord_loads=ChordLoads(-0.25 * 6126.106, 0.0, 0.0))
+    result = capacity(
+        joint("X", d=40.0), chord_loads=ChordLoads(-0.25 * 6126.106, 0.0, 0.0), **typed("X")
+    )
     assert result.details["Qf_axial"]["X"] == pytest.approx(1 + 0.08 - 0.032, rel=1e-6)
 
 
@@ -149,6 +157,46 @@ def test_weighted_average_for_mixed_classification():
     assert mixed.allowable_axial == pytest.approx(0.6 * 584.71 + 0.4 * 458.61, rel=1e-4)
     with pytest.raises(ValueError, match="add up to 1.0"):
         capacity(joint("K"), classification={"K": 0.6})
+
+
+def two_brace_case(**kwargs):
+    """Issue #5202: chord 1200 x 40 mm, braces 600 x 20 mm at 45 deg, Fy 345 MPa."""
+    return JointGeometry(
+        1200 / 25.4, 40 / 25.4, [45.0, 45.0], [600 / 25.4] * 2, [20 / 25.4] * 2,
+        **{"gap": 100 / 25.4, **kwargs},
+    )
+
+
+FY_345 = 345 / 6.894757  # ksi
+MN = 1 / 224.8089  # per kip
+
+
+def test_two_brace_joint_without_load_path_takes_the_lowest_capacity():
+    # beta 0.5, gamma 15; Fyc T^2 / (1.6 sin 45) = 345 x 1600 / 1.131371 = 487,904 N.
+    # K:   Qg = 1 + 0.2 (1 - 2.8/12)^3 = 1.090126; Qu = (16 + 18) x 0.435275 x Qg = 16.1332 -> 7.871 MN
+    # T/Y: Qu = 2.8 + (20 + 12) x 0.329877 = 13.3561 -> 6.517 MN
+    # X:   Qu = 2.8 + (12 + 1.5) x 0.5 = 9.55 -> 4.659 MN
+    by_type = {"K": 7.871, "T/Y": 6.517, "X": 4.659}
+    for kind, expected in by_type.items():
+        stated = capacity(two_brace_case(), chord_fy=FY_345, **typed(kind))
+        assert stated.allowable_axial * MN == pytest.approx(expected, rel=2e-4)
+    result = capacity(two_brace_case(), chord_fy=FY_345)
+    assert result.allowable_axial * MN == pytest.approx(4.659, rel=2e-4)
+    assert result.joint_type is JointType.X
+    assert result.details["classification_basis"] == "lowest capacity of K, T/Y, X"
+    assert {k: v * MN for k, v in result.details["allowable_axial_by_type"].items()} == (
+        pytest.approx(by_type, rel=2e-4)
+    )
+    assert any("load path not given" in item for item in result.details["assumptions"])
+
+
+def test_default_is_the_lowest_type_in_tension_and_on_opposite_faces():
+    # X tension at beta 1, coaxial: 20.7 + 0.1 (17 x 30 - 220) = 49.7; T/Y: 30. T/Y is lower.
+    opposite = joint("X", D=60.0, d=60.0, t=1.0, brace_eccentricity=0.0)
+    result = capacity(opposite, axial=-1.0)
+    assert result.joint_type is JointType.T_Y
+    assert result.allowable_axial == pytest.approx(30 * 31.25)
+    assert result.details["classification_basis"] == "lowest capacity of T/Y, X"
 
 
 def test_gap_interpolation_below_0_05():

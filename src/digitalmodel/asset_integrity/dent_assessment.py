@@ -93,6 +93,7 @@ from dataclasses import dataclass, field
 from typing import Optional
 
 from digitalmodel.codes import API_579, ASME_B31_8
+from digitalmodel.common.limits import within_limit
 
 # --- Published screening defaults (all parameterized in assess_dent) --------
 #: Plain-dent depth acceptance, d/OD.  EPRG plain-dent guideline (7 % OD);
@@ -272,6 +273,8 @@ def assess_dent(
         smys_psi: specified minimum yield strength (psi).  Recorded only;
             the geometric/strain screens implemented here do not use it
             (reserved for pressure-based dent-gouge follow-up models).
+            When given it must be finite and positive, and a validity note
+            states that it was not used (issue #3279, A31).
         plain_dent_depth_limit: plain-dent d/OD acceptance (default 0.07,
             EPRG; ASME B31.8 operational practice = 0.06).
         weld_dent_depth_limit: d/OD acceptance for dents on welds
@@ -293,6 +296,10 @@ def assess_dent(
             _require_finite(name, val)
             if val <= 0:
                 raise ValueError(f"{name} must be > 0 if given (got {val}).")
+    if smys_psi is not None:
+        _require_finite("smys_psi", smys_psi)
+        if smys_psi <= 0:
+            raise ValueError(f"smys_psi must be > 0 if given (got {smys_psi}).")
     for name, val in (("plain_dent_depth_limit", plain_dent_depth_limit),
                       ("weld_dent_depth_limit", weld_dent_depth_limit),
                       ("strain_limit", strain_limit)):
@@ -342,12 +349,12 @@ def assess_dent(
     # --- Verdict ------------------------------------------------------------
     # Independent criteria are each evaluated; the worst required action
     # governs (issue #3279, A30).  Feature flags escalate, never relax.
-    strain_ok = strain is not None and strain.eps_max <= strain_limit
-    strain_bad = strain is not None and strain.eps_max > strain_limit
+    strain_ok = strain is not None and within_limit(strain.eps_max, strain_limit)
+    strain_bad = strain is not None and not strain_ok
     criteria: list = []   # (verdict, governing text)
 
     # Pipe-body depth / strain screen (always evaluated).
-    if depth_ratio <= plain_dent_depth_limit:
+    if within_limit(depth_ratio, plain_dent_depth_limit):
         if strain_bad:
             criteria.append(("NEEDS_ASSESSMENT", (
                 f"plain-dent depth screen passes (d/OD = "
@@ -385,7 +392,7 @@ def assess_dent(
                "estimate") + " — detailed assessment required")))
 
     if on_weld:
-        if depth_ratio <= weld_dent_depth_limit:
+        if within_limit(depth_ratio, weld_dent_depth_limit):
             criteria.append(("MONITOR", (
                 f"dent on weld with d/OD = {depth_ratio:.4f} <= "
                 f"{weld_dent_depth_limit:.2%} OD weld screen — shallow enough "
@@ -431,6 +438,10 @@ def assess_dent(
         notes.append(
             "restrained dent: depth may increase if the restraint is "
             "removed; include in fatigue-susceptibility review.")
+    if smys_psi is not None:
+        notes.append(
+            "smys_psi is recorded only: the depth and strain screens do not "
+            "depend on material strength (issue #3279, A31).")
 
     return DentAssessment(
         od_in=od_in,

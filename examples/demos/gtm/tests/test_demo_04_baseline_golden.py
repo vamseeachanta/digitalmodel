@@ -182,6 +182,208 @@ def test_five_nogo_are_large_plv_at_7m_depth_envelope(produced_serialised):
 
 
 # ---------------------------------------------------------------------------
+# Public S-lay barge references, outside the illustrative sweep.
+# ---------------------------------------------------------------------------
+
+
+@pytest.fixture(scope="module")
+def barge_sheets():
+    config = load_demo04_config(_BASELINE_CONFIG_PATH)
+    catalog = json.loads(config.vessels_path.read_text(encoding="utf-8"))
+    rows = catalog["_sheet_references"]["PLV-002"]
+    by_name = {row["name"]: row for row in rows}
+    assert len(by_name) == len(rows)
+    return by_name
+
+
+@pytest.fixture(scope="module")
+def pipelay_fleet():
+    fleet_path = _GTM_DIR.parents[2] / "assets/data/vessel_specs_pipelay.json"
+    fleet = json.loads(fleet_path.read_text(encoding="utf-8"))
+    return {row["vessel_name"]: row for row in fleet}
+
+
+def test_db30_installed_tension_matches_november_2013_sheet(barge_sheets, pipelay_fleet):
+    """Offshore, November 2013 pipelay survey, row 22 (Derrick Barge 30)."""
+    barge = barge_sheets["DB30"]
+    db30 = pipelay_fleet["DB30"]
+    assert barge["name"] == db30["vessel_name"]
+    assert "operator" not in barge  # Neutral reference: the operator is not named.
+    assert barge["source"]["url"] == db30["field_sources"]["tensioner_capacity_tonnes"]
+    assert barge["source"]["date"] == "2013-11"
+    assert barge["source"]["row"] == 22
+
+    system = barge["pipelay_system"]
+    assert system["method"] == "S-lay"
+    # Total for both installed units. 550 kip × 0.45359237 tf/kip = 249.4758035 tf.
+    assert system["tensioner"]["installed_count"] == 2
+    assert system["tensioner"]["capacity_te"] == db30["tensioner_capacity_tonnes"] == 249.5
+
+    # Sheet dimensions in feet and pipe diameters in inches.
+    assert barge["general"]["loa_m"] == pytest.approx(420 * 0.3048)
+    assert barge["general"]["beam_m"] == pytest.approx(158 * 0.3048)
+    pipe = system["pipe_capacity"]
+    assert pipe["min_diameter_in"] == 4
+    assert pipe["max_diameter_in"] == db30["max_pipe_diameter_inches"] == 60
+    assert pipe["min_diameter_m"] == pytest.approx(4 * 0.0254)
+    assert pipe["max_diameter_m"] == pytest.approx(60 * 0.0254)
+    assert system["water_depth_range"]["min_m"] == db30["water_depth_min_m"] == 6.096
+    # The sheet gives a case-specific maximum. Experience does not set a limit.
+    assert system["water_depth_range"]["max_m"] is None
+    assert system["stinger"]["length_m"] is None
+    assert system["stinger"]["adjustable_angle_range_deg"] is None
+    assert system["typical_lay_rate"]["min_km_per_day"] is None
+    assert system["typical_lay_rate"]["max_km_per_day"] is None
+    assert barge["general"]["displacement_te"] is None
+
+
+@pytest.mark.parametrize(
+    "name, operator, edition, page, count, unit_tf",
+    [
+        # Operator sheets, Pipelaying system and Pipelay. Exclude squeeze force and A&R.
+        ("Castoro 12", None, "2023-03", 2, 1, 30),
+        ("PLV-002-REF-C", None, "2025", 2, 2, 130),
+        # Allseas, printed page 12, Tension capacity. Exclude anchor winches.
+        ("Sandpiper", "Allseas", "2026-02", 12, 2, 75),
+    ],
+)
+def test_installed_tension_from_operator_sheet(
+    barge_sheets, name, operator, edition, page, count, unit_tf
+):
+    barge = barge_sheets[name]
+    assert barge.get("operator") == operator
+    assert barge["source"]["date"] == edition
+    assert barge["source"]["page"] == page
+    system = barge["pipelay_system"]
+    assert system["method"] == "S-lay"
+    tensioner = system["tensioner"]
+    assert tensioner["installed_count"] == count
+    assert tensioner["capacity_per_unit_te"] == unit_tf
+    assert tensioner["capacity_te"] == count * unit_tf
+    assert system["stinger"]["adjustable_angle_range_deg"] is None
+    assert system["typical_lay_rate"]["min_km_per_day"] is None
+    assert system["typical_lay_rate"]["max_km_per_day"] is None
+
+
+_BOEM_2019_070 = (
+    "https://www.govinfo.gov/content/pkg/GOVPUB-I-6bce2d11b0f3ee9cd181574057c283af/pdf/"
+    "GOVPUB-I-6bce2d11b0f3ee9cd181574057c283af.pdf"
+)
+
+
+@pytest.mark.parametrize(
+    "name, fleet_sheet_folder, title, edition, page, depth_sources, depth_note, report_paths",
+    [
+        # Minimum: operator annual report 2025, printed p. 52. Maximum: BOEM 2019-070.
+        (
+            "Castoro 12",
+            "2023-03",
+            "Castoro 12 brochure",
+            "2023-03",
+            2,
+            {"water_depth_max_m": _BOEM_2019_070},
+            "Operator annual report 2025, printed p. 52 (minimum). "
+            "BOEM 2019-070, section 6.3.1, printed p. 63 (maximum).",
+            # The fleet cites the minimum to the 2025 annual report, not the brochure.
+            {"water_depth_min_m": "/2026-04/Annual_Report_2025.pdf"},
+        ),
+        # The datasheet gives no depth bounds, so no depth source is cited.
+        ("PLV-002-REF-C", "2025-10", "PLV-002-REF-C datasheet", "2025", 2, {}, None, {}),
+    ],
+)
+def test_operator_sheets_match_fleet_operating_limits(
+    barge_sheets, pipelay_fleet, name, fleet_sheet_folder, title, edition, page,
+    depth_sources, depth_note, report_paths,
+):
+    barge = barge_sheets[name]
+    # Select the fleet row by its own sheet's edition folder, not by operator name.
+    folder = f"/{fleet_sheet_folder}/"
+    rows = [row for row in pipelay_fleet.values() if folder in (row.get("source_url") or "")]
+    assert len(rows) == 1
+    row = rows[0]
+    # Neutral references carry no operator URL. Pin the document, edition and page,
+    # and tie the edition to the fleet row's own sheet.
+    assert "url" not in barge["source"]
+    assert barge["source"]["title"] == title
+    assert barge["source"]["date"] == edition
+    assert barge["source"]["page"] == page
+    assert fleet_sheet_folder.startswith(edition)
+    system = barge["pipelay_system"]
+    assert system["tensioner"]["capacity_te"] == row["tensioner_capacity_tonnes"]
+    assert system["pipe_capacity"]["max_diameter_in"] == row["max_pipe_diameter_inches"]
+    # The expected citations, not the data under test, decide which bounds are cited.
+    assert barge.get("field_sources", {}) == depth_sources
+    for field, url in depth_sources.items():
+        assert row["field_sources"][field] == url
+    assert system["water_depth_range"].get("_note") == depth_note
+    # Bounds cited only by the note must still carry the expected report in the fleet.
+    assert not set(report_paths) & set(depth_sources)
+    for field, path in report_paths.items():
+        url = row["field_sources"][field]
+        assert url.endswith(path)
+        assert url != row["source_url"]
+    for bound in ("min_m", "max_m"):
+        field = f"water_depth_{bound}"
+        assert system["water_depth_range"][bound] == row[field]
+        if row[field] is not None:
+            # Every bound the fleet records is cited, by URL or by a pinned report path.
+            assert field in depth_sources or field in report_paths
+
+
+@pytest.mark.parametrize(
+    "name, loa, beam, displacement, stinger, pipes_in, depths_m",
+    [
+        # Castoro 12 includes ramps and uses full-load displacement.
+        ("Castoro 12", 106, 29.35, 3818.99, None, (None, 40), (1.4, 12)),
+        ("PLV-002-REF-C", 146.3, 42, 38199.9, 38, (6, 60), (None, None)),
+        ("Sandpiper", 120, 32, None, None, (8, 60), (None, 150)),
+    ],
+)
+def test_barge_dimensions_and_operating_bounds(
+    barge_sheets, name, loa, beam, displacement, stinger, pipes_in, depths_m
+):
+    """Pin each endpoint independently. Draft and achieved depths cannot fill gaps."""
+    barge = barge_sheets[name]
+    general = barge["general"]
+    assert general["loa_m"] == loa
+    assert general["beam_m"] == beam
+    assert general["displacement_te"] == displacement
+    system = barge["pipelay_system"]
+    assert system["stinger"]["length_m"] == stinger
+    pipe = system["pipe_capacity"]
+    depth = system["water_depth_range"]
+    assert (depth["min_m"], depth["max_m"]) == depths_m
+    for bound, inches in zip(("min", "max"), pipes_in, strict=True):
+        assert pipe[f"{bound}_diameter_in"] == inches
+        metres = pipe[f"{bound}_diameter_m"]
+        if inches is None:
+            assert metres is None
+        else:
+            assert metres == pytest.approx(inches * 0.0254)
+
+
+def test_sandpiper_sources(barge_sheets):
+    barge = barge_sheets["Sandpiper"]
+    assert barge["source"]["url"] == (
+        "https://www.allseas.com/sites/d10p.allseas.com/files/2026-02/"
+        "sandpiper-vessel-specs-2026.pdf"
+    )
+    operator = "https://www.allseas.com/en/who-we-are"
+    assert barge["field_sources"]["method"] == (
+        f"{operator}/news-and-media/sea-trials-sandpiper-completed"
+    )
+    assert barge["field_sources"]["water_depth_max_m"] == f"{operator}/our-fleet/sandpiper"
+
+
+def test_sheet_reference_stays_out_of_sweep():
+    config = load_demo04_config(_BASELINE_CONFIG_PATH)
+    vessels = demo.load_vessels(config=config)
+    assert [v["id"] for v in vessels] == config.vessels
+    barge = next(v for v in vessels if v["id"] == "PLV-002")
+    assert demo.extract_vessel_params(barge)["tensioner_capacity_te"] == 250
+
+
+# ---------------------------------------------------------------------------
 # Loader round-trip + type unit tests.
 # ---------------------------------------------------------------------------
 

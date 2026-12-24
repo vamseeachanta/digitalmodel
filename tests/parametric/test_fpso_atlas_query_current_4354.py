@@ -15,7 +15,7 @@ import pytest
 import yaml
 
 from digitalmodel.parametric.query import router
-from digitalmodel.parametric.refresh import REPO_ROOT, content_fingerprint
+from digitalmodel.parametric.refresh import REPO_ROOT, basis_status
 
 ATLAS_DIR = REPO_ROOT / "atlases" / "fpso_mooring_full"
 QUERY_INPUT = REPO_ROOT / "examples" / "workflows" / "fpso-mooring-atlas-query" / "input.yml"
@@ -27,11 +27,13 @@ def _default_id() -> str:
 
 def test_default_pointer_names_an_atlas_built_from_the_current_basis():
     atlas_id = _default_id()
-    assert content_fingerprint("fpso-mooring-full").startswith(atlas_id)
     manifest = yaml.safe_load((ATLAS_DIR / atlas_id / "manifest.yaml").read_text())
-    assert manifest["provenance"]["content_fingerprint"] == content_fingerprint(
-        "fpso-mooring-full"
-    )
+    provenance = manifest["provenance"]
+    # The folder is named after the fingerprint recorded at build; a legacy
+    # record is judged through the fingerprint equivalence table.
+    assert provenance["content_fingerprint"].startswith(atlas_id)
+    stale, reason = basis_status("fpso-mooring-full", provenance)
+    assert stale is False, reason
 
 
 def test_shipped_query_interpolates_instead_of_escalating(tmp_path: Path):
@@ -62,6 +64,11 @@ def test_shipped_query_interpolates_instead_of_escalating(tmp_path: Path):
     # archived-run pin: value from atlas ff145d68304b (elastic catenary with the
     # flat-bed grounded branch, #4278 item 3). Atlas 1e5aa37d689b gave
     # 8654157.953267828 N from free-hanging lines that passed below the bed.
-    assert result["value"] == pytest.approx(8498264.052992396, rel=1e-6)
+    # Atlas c8dca5bc406c: chain EA is 85.4 d^2 kN (#5446), 44 times lower than the
+    # modulus used before, and the tension changes from 8498264.05 N.
+    # Atlas 16554ca09c6b: studless chain mass 0.0199 d^2 kg/m (Orcina / Ramnas,
+    # #4363) replaces the uncited 0.0277 d^2, and the tension changes from
+    # 8430303.276736258 N (atlas aba5d84c1721), -8.60 %.
+    assert result["value"] == pytest.approx(7705192.481998112, rel=1e-6)
     lo, hi = result["confidence"]["band"]
     assert lo <= result["value"] <= hi

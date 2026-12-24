@@ -76,14 +76,17 @@ def test_cover_check_needs_a_demand():
 
 @pytest.mark.parametrize("value", [0, 0.0, -1.0, float("nan"), float("inf"), "30", True])
 def test_unusable_demand_is_refused(value):
-    with pytest.raises(ValueError, match="required_download_N_m"):
-        UpheavalBuckling().get_cover_check(33.0, value)
+    with pytest.raises(ValueError, match="required_download.value"):
+        UpheavalBuckling().get_required_download(
+            {"required_download": {"value": value, "unit": "N/m"}}
+        )
 
 
 def burial_cfg(trench_depth):
     return {
         "pipeline": {
             "soil": {
+                "submerged_load_basis": "weight_per_length",  # PRO-139, #5467
                 "displacement_at_full_friction_mobilization": 1.0,
                 "trench": {
                     "burial_depth_to_pipe_center_line": 1.0,

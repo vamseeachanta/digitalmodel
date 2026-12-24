@@ -1,0 +1,1 @@
+- The installation pamphlet names the lift with the highest unrounded utilisation and reserves the green note for fully evaluated lifts within capacity (#5438).

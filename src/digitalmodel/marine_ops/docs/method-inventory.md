@@ -10,6 +10,14 @@ Inventory is not numerical qualification. Sub-packages retain separate packs.
 |---|---|---|
 | 1 | 2026-11-05 | Enumerate direct definitions, classify relations and check neutral documentation references to expose discovery gaps. |
 | 2 | 2026-12-19 | Add `arps.py` (shared scalar Arps decline equations, #4814), which the inventory omitted, so the file and definition counts match the source AST. |
+| 3 | 2026-12-19 | Update the line numbers of the files that import the shared limit comparison. The definitions and their relations are unchanged. |
+| 4 | 2026-12-20 | Add `_checks.py` (shared input checks for the #5364 input sweep, PRO-59) and update the line numbers of `arps.py`, which now calls it. |
+| 5 | 2026-12-23 | Add `dp_asog.py` (ASOG limit status, #3832) and `dp_capability.py` (DP capability polar by linear programming, #3929), which PR #5786 added without inventory rows. |
+| 6 | 2026-12-24 | Update the line numbers of three `operation_envelope.py` helpers after the `plot_envelopes()` selection checks (#2768). The definitions and their relations are unchanged. |
+| 7 | 2026-12-24 | Add `barge_environmental_loads.py`, `pretension_balance.py` (#5954) and `rudder_forces.py`, which merged without inventory rows; add the `arps.py` input check `_check` and its moved line numbers (#6124); correct the stated total, which still read 12 files and 75 definitions. |
+| 8 | 2026-12-24 | Add `dp_capability_table.py` (table and CSV export of the DP capability polar, #3929). |
+| 9 | 2026-12-24 | Add `dp_environment_loads.py` (environment loads per heading from coefficient tables for the DP capability polar, #3929). |
+| 10 | 2026-12-24 | Add `dp_capability_number.py` (DP capability numbers on a caller's environment table, intact and worst-case failure, #3832). |
 
 ## Evidence and search scope
 
@@ -61,8 +69,15 @@ source comparison. Formal registration of missing families remains open.
 | File | Definition count |
 |---|---|
 | `__init__.py` | 0 |
-| `arps.py` | 3 |
+| `_checks.py` | 5 |
+| `arps.py` | 4 |
+| `barge_environmental_loads.py` | 10 |
 | `batch_envelope.py` | 3 |
+| `dp_asog.py` | 4 |
+| `dp_capability.py` | 9 |
+| `dp_capability_number.py` | 8 |
+| `dp_capability_table.py` | 3 |
+| `dp_environment_loads.py` | 5 |
 | `envelope_numerics.py` | 8 |
 | `failure_sequence.py` | 5 |
 | `jackup_failure_sequence.py` | 16 |
@@ -70,10 +85,12 @@ source comparison. Formal registration of missing families remains open.
 | `jackup_screening.py` | 6 |
 | `operation_envelope.py` | 15 |
 | `preload_sequence.py` | 7 |
+| `pretension_balance.py` | 10 |
 | `response_benchmark.py` | 3 |
+| `rudder_forces.py` | 7 |
 | `self_elevating_monitoring.py` | 3 |
 
-Total: 12 direct files and 75 explicit definitions.
+Total: 21 direct files and 139 explicit definitions.
 
 ## Direct definitions
 
@@ -82,12 +99,57 @@ is checked against the source AST, including nested local functions and classes.
 
 | File | Symbol | Line | Method family / role | Structural relation | Historical map disposition |
 |---|---|---|---|---|---|
-| `arps.py` | `_log_decline` | 15 | Arps decline equations | helper | not mapped |
-| `arps.py` | `arps_rate` | 22 | Arps decline equations | independent | not mapped |
-| `arps.py` | `arps_cumulative` | 27 | Arps decline equations | independent | not mapped |
+| `_checks.py` | `finite` | 8 | Input checks | helper | not mapped |
+| `_checks.py` | `positive` | 15 | Input checks | helper | not mapped |
+| `_checks.py` | `non_negative` | 22 | Input checks | helper | not mapped |
+| `_checks.py` | `fraction` | 29 | Input checks | helper | not mapped |
+| `_checks.py` | `finite_all` | 36 | Input checks | helper | not mapped |
+| `arps.py` | `_check` | 18 | Arps decline equations | helper | not mapped |
+| `arps.py` | `_log_decline` | 26 | Arps decline equations | helper | not mapped |
+| `arps.py` | `arps_rate` | 33 | Arps decline equations | independent | not mapped |
+| `arps.py` | `arps_cumulative` | 39 | Arps decline equations | independent | not mapped |
+| `barge_environmental_loads.py` | `_nonneg` | 47 | barge wind/current loads and heel | helper | not mapped |
+| `barge_environmental_loads.py` | `abs_wind_pressure` | 53 | barge wind/current loads and heel | independent | not mapped |
+| `barge_environmental_loads.py` | `drag_force` | 62 | barge wind/current loads and heel | independent | not mapped |
+| `barge_environmental_loads.py` | `exposed_current_area` | 68 | barge wind/current loads and heel | independent | not mapped |
+| `barge_environmental_loads.py` | `force_at_heading` | 74 | barge wind/current loads and heel | helper | not mapped |
+| `barge_environmental_loads.py` | `resultant_force` | 79 | barge wind/current loads and heel | helper | not mapped |
+| `barge_environmental_loads.py` | `block_displaced_volume` | 84 | barge wind/current loads and heel | independent | not mapped |
+| `barge_environmental_loads.py` | `waterplane_transverse_inertia` | 90 | barge wind/current loads and heel | independent | not mapped |
+| `barge_environmental_loads.py` | `metacentric_radius` | 96 | barge wind/current loads and heel | independent | not mapped |
+| `barge_environmental_loads.py` | `heel_angle_deg` | 103 | barge wind/current loads and heel | independent | not mapped |
 | `batch_envelope.py` | `allowable_hs_table` | 59 | batch spectral envelope | independent | not mapped |
 | `batch_envelope.py` | `_criterion_component` | 141 | batch spectral envelope | helper | not mapped |
 | `batch_envelope.py` | `_cell` | 182 | batch spectral envelope | helper | not mapped |
+| `dp_asog.py` | `AsogLimit.__post_init__` | 50 | ASOG limit status | helper | not mapped |
+| `dp_asog.py` | `AsogLimit.status` | 64 | ASOG limit status | independent | not mapped |
+| `dp_asog.py` | `evaluate_asog` | 84 | ASOG limit status | independent | not mapped |
+| `dp_asog.py` | `shared_failure_modes` | 115 | ASOG limit status | independent | not mapped |
+| `dp_capability.py` | `Thruster.__post_init__` | 81 | DP capability polar | helper | not mapped |
+| `dp_capability.py` | `Thruster.allowed_wedges` | 99 | DP capability polar | helper | not mapped |
+| `dp_capability.py` | `_load` | 159 | DP capability polar | helper | not mapped |
+| `dp_capability.py` | `_solve` | 170 | DP capability polar | independent | not mapped |
+| `dp_capability.py` | `_check_balance` | 231 | DP capability polar | helper | not mapped |
+| `dp_capability.py` | `capability_polar` | 249 | DP capability polar | independent | not mapped |
+| `dp_capability.py` | `_no_thrust_point` | 328 | DP capability polar | helper | not mapped |
+| `dp_capability.py` | `failure_groups` | 344 | DP capability polar | helper | not mapped |
+| `dp_capability.py` | `worst_case_failure_polar` | 359 | DP capability polar | wrapper | not mapped |
+| `dp_capability_number.py` | `_zero` | 43 | DP capability number | helper | not mapped |
+| `dp_capability_number.py` | `_table` | 47 | DP capability number | helper | not mapped |
+| `dp_capability_number.py` | `_numbers` | 66 | DP capability number | independent | not mapped |
+| `dp_capability_number.py` | `_numbers.fixed` | 72 | DP capability number | helper | not mapped |
+| `dp_capability_number.py` | `_check` | 87 | DP capability number | helper | not mapped |
+| `dp_capability_number.py` | `capability_numbers` | 97 | DP capability number | wrapper | not mapped |
+| `dp_capability_number.py` | `worst_case_capability_numbers` | 114 | DP capability number | wrapper | not mapped |
+| `dp_capability_number.py` | `_rank` | 145 | DP capability number | helper | not mapped |
+| `dp_capability_table.py` | `_ratio` | 38 | DP capability polar | helper | not mapped |
+| `dp_capability_table.py` | `polar_rows` | 47 | DP capability polar | independent | not mapped |
+| `dp_capability_table.py` | `write_polar_csv` | 97 | DP capability polar | wrapper | not mapped |
+| `dp_environment_loads.py` | `coefficient_load` | 32 | DP capability polar | independent | not mapped |
+| `dp_environment_loads.py` | `coefficient_load.load` | 54 | DP capability polar | helper | not mapped |
+| `dp_environment_loads.py` | `combined_load` | 61 | DP capability polar | helper | not mapped |
+| `dp_environment_loads.py` | `combined_load.load` | 68 | DP capability polar | helper | not mapped |
+| `dp_environment_loads.py` | `environment_loads` | 77 | DP capability polar | wrapper | not mapped |
 | `envelope_numerics.py` | `positive` | 10 | envelope validation and quadrature | helper | not mapped |
 | `envelope_numerics.py` | `finite_grid` | 15 | envelope validation and quadrature | helper | not mapped |
 | `envelope_numerics.py` | `validate_operation` | 24 | envelope validation and quadrature | helper | not mapped |
@@ -125,12 +187,12 @@ is checked against the source AST, including nested local functions and classes.
 | `jackup_inputs.py` | `_replayed_annual_maxima.ExtractClient.stream_lines` | 149 | input evidence and extremes | helper | not mapped |
 | `jackup_inputs.py` | `frozen_annual_maxima` | 175 | input evidence and extremes | helper | not mapped |
 | `jackup_inputs.py` | `frozen_environment` | 192 | input evidence and extremes | helper | not mapped |
-| `jackup_screening.py` | `_signed_finite` | 22 | static jack-up equilibrium | helper | not mapped |
-| `jackup_screening.py` | `StaticScreen.admissible` | 39 | static jack-up equilibrium | helper | not mapped |
-| `jackup_screening.py` | `StaticScreen.failing_checks` | 44 | static jack-up equilibrium | helper | not mapped |
-| `jackup_screening.py` | `screen_three_leg_unit` | 51 | static jack-up equilibrium | independent | not mapped |
-| `jackup_screening.py` | `environmental_actions` | 120 | static jack-up equilibrium | independent | not mapped |
-| `jackup_screening.py` | `static_operating_envelope` | 183 | static jack-up equilibrium | independent | not mapped |
+| `jackup_screening.py` | `_signed_finite` | 23 | static jack-up equilibrium | helper | not mapped |
+| `jackup_screening.py` | `StaticScreen.admissible` | 40 | static jack-up equilibrium | helper | not mapped |
+| `jackup_screening.py` | `StaticScreen.failing_checks` | 45 | static jack-up equilibrium | helper | not mapped |
+| `jackup_screening.py` | `screen_three_leg_unit` | 52 | static jack-up equilibrium | independent | not mapped |
+| `jackup_screening.py` | `environmental_actions` | 121 | static jack-up equilibrium | independent | not mapped |
+| `jackup_screening.py` | `static_operating_envelope` | 184 | static jack-up equilibrium | independent | not mapped |
 | `operation_envelope.py` | `jackup_operating_envelope` | 50 | static jack-up envelope adapter | wrapper | not mapped |
 | `operation_envelope.py` | `available_operations` | 133 | vessel spectral envelope | helper | not mapped |
 | `operation_envelope.py` | `resolve_operation` | 137 | vessel spectral envelope | helper | not mapped |
@@ -143,19 +205,36 @@ is checked against the source AST, including nested local functions and classes.
 | `operation_envelope.py` | `_evaluate_point` | 304 | vessel spectral envelope | helper | not mapped |
 | `operation_envelope.py` | `envelope_for_operations` | 326 | operation selection and aggregation | wrapper | not mapped |
 | `operation_envelope.py` | `plot_envelopes` | 355 | envelope presentation | helper | not mapped |
-| `operation_envelope.py` | `_component_for` | 400 | RAO selection and interpolation | helper | not mapped |
-| `operation_envelope.py` | `_rao_by_heading` | 404 | RAO selection and interpolation | helper | not mapped |
-| `operation_envelope.py` | `_significant_response` | 418 | vessel spectral envelope | wrapper | wave-spectra / independent |
-| `preload_sequence.py` | `_decimal_input` | 28 | preload history screening | helper | not mapped |
-| `preload_sequence.py` | `PreloadCriteria.validate` | 83 | preload history screening | helper | not mapped |
-| `preload_sequence.py` | `_validate_history` | 134 | preload history screening | helper | not mapped |
-| `preload_sequence.py` | `_planned_depth` | 160 | preload history screening | helper | not mapped |
-| `preload_sequence.py` | `_settlement_rate` | 172 | preload history screening | helper | not mapped |
-| `preload_sequence.py` | `_hold_evidence` | 191 | preload history screening | helper | not mapped |
-| `preload_sequence.py` | `screen_preload_sequence` | 215 | preload history screening | independent | not mapped |
+| `operation_envelope.py` | `_component_for` | 406 | RAO selection and interpolation | helper | not mapped |
+| `operation_envelope.py` | `_rao_by_heading` | 410 | RAO selection and interpolation | helper | not mapped |
+| `operation_envelope.py` | `_significant_response` | 424 | vessel spectral envelope | wrapper | wave-spectra / independent |
+| `preload_sequence.py` | `_decimal_input` | 29 | preload history screening | helper | not mapped |
+| `preload_sequence.py` | `PreloadCriteria.validate` | 84 | preload history screening | helper | not mapped |
+| `preload_sequence.py` | `_validate_history` | 135 | preload history screening | helper | not mapped |
+| `preload_sequence.py` | `_planned_depth` | 161 | preload history screening | helper | not mapped |
+| `preload_sequence.py` | `_settlement_rate` | 173 | preload history screening | helper | not mapped |
+| `preload_sequence.py` | `_hold_evidence` | 192 | preload history screening | helper | not mapped |
+| `preload_sequence.py` | `screen_preload_sequence` | 216 | preload history screening | independent | not mapped |
+| `pretension_balance.py` | `_matrix` | 50 | mooring pretension balance | helper | not mapped |
+| `pretension_balance.py` | `_independent_rows` | 66 | mooring pretension balance | helper | not mapped |
+| `pretension_balance.py` | `_pinv` | 87 | mooring pretension balance | helper | not mapped |
+| `pretension_balance.py` | `_scipy` | 96 | mooring pretension balance | wrapper | not mapped |
+| `pretension_balance.py` | `_gekko` | 123 | mooring pretension balance | wrapper | not mapped |
+| `pretension_balance.py` | `_stationary` | 140 | mooring pretension balance | helper | not mapped |
+| `pretension_balance.py` | `_nearest` | 162 | mooring pretension balance | independent | not mapped |
+| `pretension_balance.py` | `balance_pretension` | 211 | mooring pretension balance | independent | not mapped |
+| `pretension_balance.py` | `balance_pretension.unbalance` | 265 | mooring pretension balance | helper | not mapped |
+| `pretension_balance.py` | `balance_pretension.balanced` | 269 | mooring pretension balance | helper | not mapped |
 | `response_benchmark.py` | `ReferenceIntake.intake_complete` | 68 | benchmark evidence intake | helper | not mapped |
 | `response_benchmark.py` | `inspect_response_reference` | 73 | benchmark evidence intake | helper | not mapped |
 | `response_benchmark.py` | `_present` | 121 | benchmark evidence intake | helper | not mapped |
+| `rudder_forces.py` | `rudder_area_estimate` | 46 | rudder force and yaw moment | independent | not mapped |
+| `rudder_forces.py` | `composite_area_centroid` | 54 | rudder force and yaw moment | helper | not mapped |
+| `rudder_forces.py` | `speed_through_water` | 64 | rudder force and yaw moment | helper | not mapped |
+| `rudder_forces.py` | `rudder_force` | 70 | rudder force and yaw moment | independent | not mapped |
+| `rudder_forces.py` | `rudder_normal_force` | 82 | rudder force and yaw moment | independent | not mapped |
+| `rudder_forces.py` | `rudder_transverse_force` | 87 | rudder force and yaw moment | independent | not mapped |
+| `rudder_forces.py` | `yaw_moment` | 93 | rudder force and yaw moment | independent | not mapped |
 | `self_elevating_monitoring.py` | `AlertRule.__post_init__` | 192 | monitoring alerts | helper | not mapped |
 | `self_elevating_monitoring.py` | `evaluate` | 216 | monitoring alerts | independent | not mapped |
 | `self_elevating_monitoring.py` | `synthetic_cases` | 274 | monitoring alerts | helper | not mapped |
@@ -218,7 +297,8 @@ withheld. No restricted source is renamed or guessed.
 Only two direct definitions occur in the historical wave-spectra map. Missing
 registry entries include envelope validation, criterion aggregation, RAO
 selection/interpolation, coverage, result lookup/presentation and the newer
-batch, failure-ranking, jack-up, preload, monitoring and input-evidence methods.
+batch, failure-ranking, jack-up, preload, monitoring, input-evidence, DP,
+Arps decline, barge load and heel, pretension balance and rudder force methods.
 Their structural relations are enumerated here; formal registry family IDs,
 repository-wide candidate reconciliation and numerical equivalence are not
 established. The historical registry is not regenerated in this bounded update.

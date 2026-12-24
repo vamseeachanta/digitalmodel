@@ -49,8 +49,10 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass, field
 from decimal import Decimal
-from numbers import Real
+from numbers import Integral, Real
 from typing import List
+
+from digitalmodel.common.limits import within_limit
 
 # Standard gravity (m/s^2)
 G_STD = 9.80665
@@ -110,6 +112,20 @@ def _require_finite_positive(**values: float) -> None:
             raise ValueError(f"{name} must be a finite positive number, got {value!r}")
 
 
+def _period_from_omega_sq(omega_sq: float) -> float:
+    """Return 2*pi/sqrt(omega_sq); raise ValueError if omega_sq is not finite and > 0.
+
+    A finite but extreme input (for example a 1e200 m tank) can make omega^2
+    underflow to 0 or overflow to inf; that is a bad input, not a period.
+    """
+    if not (math.isfinite(omega_sq) and omega_sq > 0):
+        raise ValueError(
+            f"omega^2 = {omega_sq!r} is not finite and positive: the tank size or g "
+            "is outside the range this screen can evaluate"
+        )
+    return 2.0 * math.pi / math.sqrt(omega_sq)
+
+
 def rectangular_tank_periods(
     length: float, fill_depth: float, n_modes: int = 3, g: float = G_STD
 ) -> List[float]:
@@ -127,7 +143,7 @@ def rectangular_tank_periods(
     while len(periods) < n_modes:
         k = n * math.pi / length
         omega_sq = g * k * math.tanh(k * fill_depth)
-        periods.append(2.0 * math.pi / math.sqrt(omega_sq))
+        periods.append(_period_from_omega_sq(omega_sq))
         n += 2  # antisymmetric modes only
     return periods
 
@@ -144,13 +160,17 @@ def cylindrical_tank_periods(
     if diameter <= 0 or fill_depth <= 0:
         raise ValueError("diameter and fill_depth must be positive")
     _require_finite_positive(diameter=diameter, fill_depth=fill_depth, g=g)
+    if isinstance(n_modes, bool) or not isinstance(n_modes, Integral) or n_modes < 1:
+        raise ValueError(
+            f"n_modes must be an integer in 1..{len(_BESSEL_J1_PRIME_ROOTS)}, got {n_modes!r}"
+        )
     if n_modes > len(_BESSEL_J1_PRIME_ROOTS):
         raise ValueError(f"n_modes must be <= {len(_BESSEL_J1_PRIME_ROOTS)}")
     radius = diameter / 2.0
     periods: List[float] = []
     for eps in _BESSEL_J1_PRIME_ROOTS[:n_modes]:
         omega_sq = g * (eps / radius) * math.tanh(eps * fill_depth / radius)
-        periods.append(2.0 * math.pi / math.sqrt(omega_sq))
+        periods.append(_period_from_omega_sq(omega_sq))
     return periods
 
 
@@ -211,6 +231,7 @@ def oval_tank_periods(
     """
     if width <= 0 or height <= 0:
         raise ValueError("width and height must be positive")
+    _require_finite_positive(width=width, height=height, g=g)
     if not OVAL_FILL_LIMITS[0] <= fill_fraction <= OVAL_FILL_LIMITS[1]:
         raise ValueError(
             f"fill_fraction must be in [{OVAL_FILL_LIMITS[0]}, {OVAL_FILL_LIMITS[1]}], "
@@ -222,7 +243,7 @@ def oval_tank_periods(
     while len(periods) < n_modes:
         k = n * math.pi / b_s
         omega_sq = g * k * math.tanh(k * h_eq)
-        periods.append(2.0 * math.pi / math.sqrt(omega_sq))
+        periods.append(_period_from_omega_sq(omega_sq))
         n += 2  # antisymmetric transverse modes
     return periods
 
@@ -622,20 +643,40 @@ def api650_annex_e(
                ni, nc, hydro, dynamic, combined)
     if not all(math.isfinite(value) for value in results):
         raise ValueError("Annex E results exceed the finite numerical range")
-    status = ("no_calculated_uplift" if j <= .785 else
-              "uplift_requires_further_checks" if j <= 1.54 else
+    status = ("no_calculated_uplift" if within_limit(j, .785) else
+              "uplift_requires_further_checks" if within_limit(j, 1.54) else
               "redesign_or_mechanical_anchorage_required")
     return AnnexEResult(
-        product_weight_n=wp, impulsive_weight_n=wi, convective_weight_n=wc,
-        xi_m=xi, xc_m=xc, xis_m=xis, xcs_m=xcs, convective_period_s=tc,
-        ai_g=ai, ac_g=ac, af_g=af, impulsive_shear_n=vi, convective_shear_n=vc,
-        base_shear_n=math.hypot(vi, vc), ringwall_moment_nm=mrw, slab_moment_nm=ms,
-        wave_height_m=wave, required_freeboard_m=required, advisory_freeboard_m=advisory,
+        product_weight_n=wp,
+        impulsive_weight_n=wi,
+        convective_weight_n=wc,
+        xi_m=xi,
+        xc_m=xc,
+        xis_m=xis,
+        xcs_m=xcs,
+        convective_period_s=tc,
+        ai_g=ai,
+        ac_g=ac,
+        af_g=af,
+        impulsive_shear_n=vi,
+        convective_shear_n=vc,
+        base_shear_n=math.hypot(vi, vc),
+        ringwall_moment_nm=mrw,
+        slab_moment_nm=ms,
+        wave_height_m=wave,
+        required_freeboard_m=required,
+        advisory_freeboard_m=advisory,
         freeboard_required=freeboard_required,
-        freeboard_ok=(v["available_freeboard_m"] >= required) if freeboard_required else None,
-        anchorage_ratio_j=j, anchorage_status=status, evaluation_depth_m=y,
-        impulsive_hoop_force_n_per_m=ni, convective_hoop_force_n_per_m=nc,
-        hydrostatic_hoop_stress_pa=hydro, hydrodynamic_hoop_stress_pa=dynamic,
+        freeboard_ok=(within_limit(required, v["available_freeboard_m"]))
+        if freeboard_required
+        else None,
+        anchorage_ratio_j=j,
+        anchorage_status=status,
+        evaluation_depth_m=y,
+        impulsive_hoop_force_n_per_m=ni,
+        convective_hoop_force_n_per_m=nc,
+        hydrostatic_hoop_stress_pa=hydro,
+        hydrodynamic_hoop_stress_pa=dynamic,
         combined_hoop_stress_pa=combined,
         citations=tuple(dict(citation) for citation in _ANNEX_E_CITATIONS),
         limitations=(

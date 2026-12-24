@@ -34,6 +34,8 @@ import math
 from dataclasses import dataclass, field
 from typing import Optional
 
+from digitalmodel.common.limits import within_limit
+
 
 # ---------------------------------------------------------------------------
 # Configuration dataclasses
@@ -366,7 +368,7 @@ class ASMEThicknessCalc:
         return {
             "area_required_mm2": float(area_required),
             "area_available_mm2": float(area_available),
-            "is_adequate": area_available >= area_required,
+            "is_adequate": within_limit(area_required, area_available),
             "t_required_shell_mm": float(t_r),
             "t_required_nozzle_mm": float(t_rn),
             "excess_shell_mm2": float(area_shell_excess),

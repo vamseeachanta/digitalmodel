@@ -60,6 +60,9 @@ def run_parametric_sweep(
     ValueError
         If the solver RAO result has no amplitudes, phases, frequencies
         or headings (HL-06).
+    OSError
+        If ``output_dir`` is given and the RAO database cannot be saved
+        there (HL-24).
     """
     # HL-05: the BEM inputs carry no speed and no speed correction is
     # applied, so a non-zero speed would label stationary RAOs as
@@ -93,6 +96,7 @@ def run_parametric_sweep(
     )
 
     # Set up output directory
+    save_requested = output_dir is not None
     if output_dir is None:
         import tempfile
         output_dir = Path(tempfile.mkdtemp(prefix="hull_sweep_"))
@@ -166,6 +170,7 @@ def run_parametric_sweep(
                 "n_panels": panel_mesh.n_panels,
                 "gdf_path": str(gdf_path),
                 "solve_time_s": time.monotonic() - t0,
+                **_mass_basis(body_config),
             },
         )
         results.append(entry)
@@ -178,14 +183,22 @@ def run_parametric_sweep(
             "  Completed in %.1fs", time.monotonic() - t0,
         )
 
-    # Save database to disk if output_dir provided
-    if output_dir is not None:
-        db_path = output_dir / "rao_database.parquet"
-        try:
-            rao_db.save_to_disk(db_path)
-            logger.info("RAO database saved: %s", db_path)
-        except Exception:
+    # Save the database beside the meshes.  HL-24: when the caller gave
+    # output_dir, a failed save is an error, not a log line beside a
+    # successful return.  The temporary directory keeps the old warning.
+    db_path = output_dir / "rao_database.parquet"
+    try:
+        rao_db.save_to_disk(db_path)
+    except Exception as exc:
+        if not save_requested:
             logger.warning("Could not save RAO database to disk", exc_info=True)
+        else:
+            raise OSError(
+                f"Could not save the RAO database to {db_path}: "
+                f"{type(exc).__name__}: {exc}"
+            ) from exc
+    else:
+        logger.info("RAO database saved: %s", db_path)
 
     logger.info(
         "Sweep complete: %d variations processed", len(results),
@@ -227,6 +240,10 @@ def sweep_to_dataframe(results: list[SweepResultEntry]) -> pd.DataFrame:
         # Add metadata
         row["n_panels"] = entry.metadata.get("n_panels")
         row["solve_time_s"] = entry.metadata.get("solve_time_s")
+        # HL-21: the roll, pitch and yaw peaks rest on an assumed CoG.
+        row["rotational_raos_qualified"] = entry.metadata.get(
+            "rotational_raos_qualified", False
+        )
 
         rows.append(row)
 
@@ -276,6 +293,21 @@ def _profile_to_body_config(profile: object, gdf_path: Path) -> object:
         dofs=DOF.all_dofs(),
         center_of_mass=(profile.length_bp / 2.0, 0.0, -profile.draft / 2.0),
     )
+
+
+def _mass_basis(body_config: object) -> dict:
+    """Record the assumed mass properties behind the RAOs (HL-21).
+
+    HullProfile carries no centre of gravity or gyradii. The sweep assumes the
+    CoG and the solver derives the inertia of a homogeneous displaced body, so
+    the rotational RAOs are not those of a loaded vessel.
+    """
+    return {
+        "center_of_mass_m": list(body_config.center_of_mass),
+        "center_of_mass_source": "assumed (L/2, 0, -T/2)",
+        "inertia_source": "homogeneous displaced volume about the assumed CoG",
+        "rotational_raos_qualified": False,
+    }
 
 
 def _require_rao_arrays(rao_result: object, variation_id: str) -> None:

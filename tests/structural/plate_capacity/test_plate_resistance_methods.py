@@ -88,7 +88,9 @@ def test_elastic_directional_stresses_from_plate_rigidity(edge):
 def test_edge_coefficients_at_round_aspect_ratios(aspect, edge):
     """Illustrative example coefficients; restraint formulas are source-stated methods."""
     if edge == PlateEdgeCondition.SIMPLY_SUPPORTED:
-        transverse, shear = (1 + aspect**2)**2, 5.34 + 4 * aspect**2
+        # Classical k_tau: 5.34 + 4 (b/l)^2 holds for b <= l; b > l uses 4 + 5.34 (b/l)^2.
+        transverse = (1 + aspect**2)**2
+        shear = 5.34 + 4 * aspect**2 if aspect <= 1 else 4 + 5.34 * aspect**2
     else:
         transverse, shear = 1 + 2.5 * aspect**2 + 5 * aspect**4, 9 + 5.6 * aspect**2
     coefficients = BucklingCoefficients()
@@ -227,9 +229,8 @@ def test_characteristic_resistance_rejects_nonpositive_yield(yield_pa, method):
         method(yield_pa, 0.5)
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason='Existing transverse method applies an additional column reduction; source method differs')
 def test_source_pattern_transverse_resistance_has_no_extra_column_multiplier():
-    """Illustrative example: source interpolation uses ki once; API also applies a separate column reduction."""
+    """Illustrative example: source interpolation uses ki once and the API applies no separate column reduction (#5721)."""
     yield_pa, modulus_pa, thickness_m, breadth_m, length_m, factor = 280e6, 180e9, 0.018, 1.2, 3.6, 1.3
     column_slenderness = 1.1 * breadth_m / thickness_m * math.sqrt(yield_pa / modulus_pa)
     ki = 1 / (2 * column_slenderness**2) + 0.07  # Source branch for slenderness above two.

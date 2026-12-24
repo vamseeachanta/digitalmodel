@@ -1,0 +1,81 @@
+basename: platform_screen
+
+default:
+  log_level: INFO
+  config:
+    overwrite:
+      output: true
+
+# ALL INPUTS ARE INVENTED for illustration. They describe no real platform, line,
+# riser or site. The criteria are example values chosen by the user of the screen;
+# the governing standard sets the real ones.
+platform_screen:
+  case:
+    id: registry_platform_screen
+    description: Semisubmersible feasibility screen - mooring, stability, heave and riser travel in one pass
+  water_depth_m: 1000.0
+  hull:                       # semisub_stability inputs (m, t); weight and KG without ballast
+    pontoon: ring
+    column_length_m: 12.0
+    column_width_m: 12.0
+    column_spacing_long_m: 60.0
+    column_spacing_trans_m: 60.0
+    column_top_m: 36.0
+    pontoon_width_m: 12.0
+    pontoon_height_m: 8.0
+    draft_m: 20.0
+    weight_t: 22000.0
+    kg_m: 24.0
+    lcg_m: 0.0
+    tanks:                    # four tanks in each side pontoon, 16 m x 11 m x 7 m, 98 % usable
+      - {name: pontoon port 1, x_m: [-35.0, -19.0], y_m: [24.5, 35.5], z_m: [0.5, 7.5], usable_fraction: 0.98}
+      - {name: pontoon port 2, x_m: [-17.0, -1.0], y_m: [24.5, 35.5], z_m: [0.5, 7.5], usable_fraction: 0.98}
+      - {name: pontoon port 3, x_m: [1.0, 17.0], y_m: [24.5, 35.5], z_m: [0.5, 7.5], usable_fraction: 0.98}
+      - {name: pontoon port 4, x_m: [19.0, 35.0], y_m: [24.5, 35.5], z_m: [0.5, 7.5], usable_fraction: 0.98}
+      - {name: pontoon starboard 1, x_m: [-35.0, -19.0], y_m: [-35.5, -24.5], z_m: [0.5, 7.5], usable_fraction: 0.98}
+      - {name: pontoon starboard 2, x_m: [-17.0, -1.0], y_m: [-35.5, -24.5], z_m: [0.5, 7.5], usable_fraction: 0.98}
+      - {name: pontoon starboard 3, x_m: [1.0, 17.0], y_m: [-35.5, -24.5], z_m: [0.5, 7.5], usable_fraction: 0.98}
+      - {name: pontoon starboard 4, x_m: [19.0, 35.0], y_m: [-35.5, -24.5], z_m: [0.5, 7.5], usable_fraction: 0.98}
+    compartments:
+      - {name: port pontoon mid-length void, x_m: [-1.0, 1.0], y_m: [24.0, 36.0], z_m: [0.0, 8.0], permeability: 0.95}
+  heave:                      # semisub_heave inputs; the members and mass come from the hull
+    added_mass_t: 12000.0
+    damping_kn_s_m: 500.0
+  mooring:                    # spread_mooring_screen inputs (m, N); the water depth comes from above
+    load: {magnitude: 2.0e+6, heading_deg: 30.0}
+    lines:
+      - &line {name: L1, fairlead: [36.0, 36.0, -15.0], azimuth_deg: 40.0, pretension: 1.4e+6,
+               segments: [{name: bottom chain, length: 250.0, weight_per_length: 1450.0, ea: 7.6e+8, mbl: 9.0e+6},
+                          {name: polyester, length: 1300.0, weight_per_length: 60.0, ea: 1.8e+8, mbl: 1.0e+7},
+                          {name: top chain, length: 120.0, weight_per_length: 1450.0, ea: 7.6e+8, mbl: 9.0e+6}]}
+      - {<<: *line, name: L2, azimuth_deg: 50.0}
+      - {<<: *line, name: L3, fairlead: [-36.0, 36.0, -15.0], azimuth_deg: 130.0}
+      - {<<: *line, name: L4, fairlead: [-36.0, 36.0, -15.0], azimuth_deg: 140.0}
+      - {<<: *line, name: L5, fairlead: [-36.0, -36.0, -15.0], azimuth_deg: 220.0}
+      - {<<: *line, name: L6, fairlead: [-36.0, -36.0, -15.0], azimuth_deg: 230.0}
+      - {<<: *line, name: L7, fairlead: [36.0, -36.0, -15.0], azimuth_deg: 310.0}
+      - {<<: *line, name: L8, fairlead: [36.0, -36.0, -15.0], azimuth_deg: 320.0}
+  riser:                      # heave_response.riser_travel inputs (SI)
+    wellhead_height_m: 5.0          # above the seabed
+    tensioner_elevation_m: 20.0     # above the still waterline
+    tensioner_x_m: 0.0              # longitudinal position, from the centre of the column pattern
+    top_tension_n: 4.0e+6
+    weight_in_water_n_m: 1500.0
+    axial_stiffness_n: 2.0e+10
+    draft_change_m: 0.5
+    up_travel_available_m: 7.5
+    down_travel_available_m: 7.5
+    neutral_position_basis: tensioned
+  sea_state:
+    hs_m: 6.0
+    period_s: 12.0                  # period at which the heave RAO is read
+    tide_amplitude_m: 1.0
+    dynamic_offset_m: 3.0
+  criteria:                   # example values; the governing standard sets them
+    gm_min_m: 1.0
+    mooring_sf_intact_min: 2.0
+    mooring_sf_line_lost_min: 1.43
+    flooded_heel_max_deg: 10.0
+  outputs:
+    directory: results/platform_screen
+    summary_json: platform_screen_summary.json

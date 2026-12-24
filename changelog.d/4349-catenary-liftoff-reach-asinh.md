@@ -1,0 +1,1 @@
+- Mooring catenary (#4349): `check_touchdown` evaluates the lift-off reach as `a*asinh(L/a)`, equal to `a*acosh(1 + z/a)` but without the precision loss as z/a tends to 0; for L 2000 m, z 0.001 m the reach is 1999.99999999967 m instead of 2000.0889 m.

@@ -5,6 +5,7 @@ cofactor expressions in Table 2-7.1 equations (18)-(27).
 """
 
 from math import log10
+from digitalmodel.common.inputs import require_inputs
 
 
 def flange_factors(K):
@@ -59,6 +60,12 @@ def _solve3(matrix, rhs):
 
 def hub_factors(*, g0, g1, h, h0):
     """Return integral hub F, V, f; apply the uniform-hub special case."""
+    require_inputs(  # #5364
+        g0=(g0, 'positive'),
+        g1=(g1, 'positive'),
+        h=(h, 'positive'),
+        h0=(h0, 'positive'),
+    )
     if g1 == g0:
         return {"F": 0.908920, "V": 0.550103, "f": 1.0}
     a = g1 / g0 - 1

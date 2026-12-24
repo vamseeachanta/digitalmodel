@@ -175,10 +175,23 @@ class TestGetHullFormConvenienceFunction:
         assert isinstance(result_without, HullMatch)
         assert isinstance(result_with, HullMatch)
 
-    def test_very_different_dimensions_still_returns_result(self):
-        result = get_hull_form({"loa_m": 999, "beam_m": 200, "draft_m": 50})
-        assert isinstance(result, HullMatch)
-        assert result.similarity_score >= 0.0
+    def test_very_different_dimensions_are_refused(self):
+        with pytest.raises(ValueError, match="no similar hull"):
+            get_hull_form({"loa_m": 999, "beam_m": 200, "draft_m": 50})
+
+    def test_low_score_refusal_matches_hand_value(self):
+        # Nearest is FPSO-320 (320, 60, 18): distance =
+        # sqrt((680/200)^2 + (16/40)^2 + (5/12)^2) = 3.449, e^-3.449 = 0.032.
+        with pytest.raises(ValueError, match=r"'FPSO-320' with score 0\.032"):
+            get_hull_form({"loa_m": 1000, "beam_m": 44, "draft_m": 13})
+
+    @pytest.mark.parametrize(
+        "func", [get_hull_form, HullLookup.get_hull_form], ids=["module", "method"]
+    )
+    def test_docstring_raises_names_min_similarity_refusal(self, func):
+        # Issue #6748: the Raises section must list the low-score refusal.
+        raises = func.__doc__.split("Raises:", 1)[1].split("Example", 1)[0]
+        assert "MIN_SIMILARITY_SCORE" in raises
 
     def test_lngc_target_matches_lngc_hull(self):
         result = get_hull_form({"loa_m": 250, "beam_m": 43, "draft_m": 11.5})

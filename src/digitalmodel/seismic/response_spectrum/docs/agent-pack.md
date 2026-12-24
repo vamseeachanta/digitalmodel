@@ -25,6 +25,17 @@ Scope is the four Python files in the header package; the sibling reader, baseli
 
 ## 2. Inputs and outputs
 
+The inventory below tracks the current package. Historical evidence retains its original revision.
+
+| Public symbol | Inputs and result | Source |
+| --- | --- | --- |
+| `KinematicResult` | Record, time series, summary and processing chain | [src/digitalmodel/seismic/response_spectrum/calculations.py:L25-L32] |
+| `compute_kinematics` | Record and processing choices to corrected motion history | [src/digitalmodel/seismic/response_spectrum/calculations.py:L35-L64] |
+| `render_report` | Kinematics and provenance to HTML or output path | [src/digitalmodel/seismic/response_spectrum/render.py:L30-L59] |
+| `router` | Preprocessing configuration to CSV, HTML and screening metadata | [src/digitalmodel/seismic/response_spectrum/workflow.py:L16-L47] |
+
+Table 1. Public definitions and their implementation.
+
 ### Inputs
 
 | Input | Unit | Range or behaviour | Default | Evidence |
@@ -50,7 +61,7 @@ UNVERIFIED: physical axis, sensor orientation, spatial origin and acceleration p
 | `processing_chain` | list of mappings | baseline parameters and filter requested/effective band | [src/digitalmodel/seismic/response_spectrum/calculations.py:L63-L64] [src/digitalmodel/seismic/response_spectrum/calculations.py:L67-L122] |
 | `<stem>_timeseries.csv` | Text, SI columns | No row index; numeric format %.10g | [src/digitalmodel/seismic/response_spectrum/workflow.py:L32-L36] [src/digitalmodel/seismic/response_spectrum/workflow.py:L78-L80] |
 | `<stem>_report.html` | HTML | Summary, timeseries and processing, with provenance and assumption ledger | [src/digitalmodel/seismic/response_spectrum/render.py:L29-L53] |
-| Returned configuration | mappings and paths | Unconditional `screening_status: pass` after successful output; result method/summary/chain/paths and outputs mapping | [src/digitalmodel/seismic/response_spectrum/workflow.py:L43-L58] |
+| Returned configuration | mappings and paths | Unconditional `screening_status: not_evaluated` after successful output (no acceptance criterion is applied, PRO-122); result method/summary/chain/paths and outputs mapping | [src/digitalmodel/seismic/response_spectrum/workflow.py:L43-L58] |
 
 External source identifiers retain a basename and digest, whereas external output paths are returned as absolute paths; those identifiers must not be published without inspection. [src/digitalmodel/seismic/response_spectrum/workflow.py:L70-L75] [src/digitalmodel/seismic/response_spectrum/workflow.py:L111-L116]
 
@@ -118,7 +129,7 @@ sweep: 41 found
 
 The sweep records 33 lexical candidate lines and 8 additional default/output sites from manual inspection, including benign conventions; it does not mean 41 confirmed defects. Each candidate below retains its disposition and detection gap. The package has no record-skipping `continue`, explicit `return None`, error-return empty container or cache-write implementation. [src/digitalmodel/seismic/response_spectrum/calculations.py:L24-L132] [src/digitalmodel/seismic/response_spectrum/render.py:L26-L154] [src/digitalmodel/seismic/response_spectrum/workflow.py:L13-L116]
 
-Exact lexical command (case-sensitive); manual inspection additionally covers conditional empty provenance, falsey label fallback, assumed-default/high-confidence ledger entries, current-directory fallback, unconditional pass fields and CSV precision:
+Exact lexical command (case-sensitive); manual inspection additionally covers conditional empty provenance, falsey label fallback, assumed-default/high-confidence ledger entries, current-directory fallback, unconditional not-evaluated status fields and CSV precision:
 
 ```sh
 rg -n 'except|continue|return None|return \[\]|return \{\}|= 0(\.0)?\b|1970|0\.05|5 ?%|int\(|float\(|\.get\(|\.setdefault\(|min\(|cache|units|initial=|or \{' src/digitalmodel/seismic/response_spectrum --glob '*.py'
@@ -166,8 +177,8 @@ All rows describe the pinned implementation; observations were recorded 2026-11-
 | S36 render:138 | Explicit caller processing still tagged ASSUMED_DEFAULT | no detection check exists for provenance origin; issue pending (2) | [src/digitalmodel/seismic/response_spectrum/render.py:L132-L142] |
 | S37 render:140 | Ledger confidence always HIGH independent of validation | no detection check exists; issue pending (2) | [src/digitalmodel/seismic/response_spectrum/render.py:L132-L142] |
 | S38 workflow:102 | Missing config metadata resolves paths against current working directory | no detection check exists; issue pending (3) | [src/digitalmodel/seismic/response_spectrum/workflow.py:L97-L102] |
-| S39 workflow:43 | Output success unconditionally labelled pass; not engineering acceptance | C1 checks current contract; engineering criterion absent, #1182 | [src/digitalmodel/seismic/response_spectrum/workflow.py:L36-L47] |
-| S40 workflow:52 | Payload duplicates unconditional pass field | C1 for top-level field only; no detection check exists for payload acceptance, #1182 | [src/digitalmodel/seismic/response_spectrum/workflow.py:L50-L58] |
+| S39 workflow:43 | Output success labelled `not_evaluated` (formerly an unconditional pass); no engineering acceptance | C1 checks current contract; engineering criterion absent, #1182 | [src/digitalmodel/seismic/response_spectrum/workflow.py:L36-L47] |
+| S40 workflow:52 | Payload duplicates the unconditional `not_evaluated` field | C1 checks both fields; no detection check exists for payload acceptance, #1182 | [src/digitalmodel/seismic/response_spectrum/workflow.py:L50-L58] |
 | S41 workflow:80 | CSV uses 10 significant digits, so serialization is not exact binary preservation | C1 round-trip fixture; no detection check exists for large-dynamic-range precision; issue pending (3) | [src/digitalmodel/seismic/response_spectrum/workflow.py:L78-L80] |
 
 | Additional pitfall | Cause and consequence | Detection / tracking | Evidence |

@@ -21,6 +21,12 @@ from digitalmodel.solvers.openfoam.warm_start.record import RecordStore
 from .test_force_cycle_average import write_force
 
 
+@pytest.fixture(autouse=True)
+def isolated_campaign(tmp_path, monkeypatch):
+    """Keep the default ledger out of the operator's campaign directory."""
+    monkeypatch.setenv("DM_CFD_ROOT", str(tmp_path))
+
+
 FIELD = """FoamFile { format ascii; class volVectorField; object U; }
 internalField uniform (-1 0 0);
 boundaryField
@@ -394,6 +400,7 @@ def test_successful_run_writes_field_hash_marker_before_launch(tmp_path: Path, m
                "--relaunch", str(warm_chain)])
 
     assert rc == 0 and launches == [str(warm_chain)]
+    assert (tmp_path / "warm_start.tsv").is_file()
     marker = yaml.safe_load((target / "WARM_FIELDS").read_text())
     assert marker["source"] == str(source.resolve())
     assert marker["source_time"] == "20"

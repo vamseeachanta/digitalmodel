@@ -16,6 +16,9 @@ References:
 
 from dataclasses import dataclass
 
+from digitalmodel.common.limits import within_limit
+from digitalmodel.tug._inputs import _finite as _number
+
 
 @dataclass
 class AssistedVessel:
@@ -133,8 +136,37 @@ def berthing_energy(
     Returns:
         BerthingEnergyResult with required energy, utilisation and pass/fail.
     """
+    raw = {
+        "displacement_t": displacement_t,
+        "approach_speed_m_s": approach_speed_m_s,
+        "fender_rated_energy_kj": fender_rated_energy_kj,
+        "mass_coefficient": mass_coefficient,
+        "eccentricity_coefficient": eccentricity_coefficient,
+        "softness_coefficient": softness_coefficient,
+    }
+    # A bool is an int subclass, so True would be read as 1 t or 1 m/s
+    # (issue #6289); refuse it as hydrodynamics.berthing_energy does.
+    inputs = {name: _number(name, value) for name, value in raw.items()}
+    displacement_t = inputs["displacement_t"]
+    approach_speed_m_s = inputs["approach_speed_m_s"]
+    fender_rated_energy_kj = inputs["fender_rated_energy_kj"]
+    mass_coefficient = inputs["mass_coefficient"]
+    eccentricity_coefficient = inputs["eccentricity_coefficient"]
+    softness_coefficient = inputs["softness_coefficient"]
     if displacement_t <= 0 or approach_speed_m_s < 0:
         raise ValueError("invalid displacement or approach speed")
+    # A negative coefficient or rating makes the required energy negative and
+    # passes any fender.
+    for name in ("fender_rated_energy_kj", "mass_coefficient",
+                 "eccentricity_coefficient", "softness_coefficient"):
+        if inputs[name] <= 0:
+            raise ValueError(f"{name} must be > 0, got {inputs[name]}")
+    # Ce and Cs never raise the energy; added mass is not negative (#6288).
+    if mass_coefficient < 1.0:
+        raise ValueError(f"mass_coefficient must be >= 1, got {mass_coefficient}")
+    for name in ("eccentricity_coefficient", "softness_coefficient"):
+        if inputs[name] > 1.0:
+            raise ValueError(f"{name} must be <= 1, got {inputs[name]}")
 
     mass_kg = displacement_t * 1000.0
     energy_j = (
@@ -156,5 +188,5 @@ def berthing_energy(
         berthing_energy_kj=energy_kj,
         fender_rated_energy_kj=fender_rated_energy_kj,
         utilisation=utilisation,
-        adequate=utilisation <= 1.0,
+        adequate=within_limit(utilisation, 1.0),
     )

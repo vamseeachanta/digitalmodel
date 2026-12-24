@@ -1,0 +1,10 @@
+order: 69
+id: orcaflex-6dbuoy-dnvrph103
+basename: code_dnvrph103
+title: DNV-RP-H103 6D buoy OrcaFlex YAML model preparation
+input: examples/workflows/orcaflex-6dbuoy-dnvrph103/input.yml
+outputs:
+  - examples/workflows/orcaflex-6dbuoy-dnvrph103/results/input.yml
+  - examples/workflows/orcaflex-6dbuoy-dnvrph103/results/dnvrph103_demo_6dbuoy_deep.yml
+test: tests/workflows/test_durable_workflows.py::test_workflow_registry[orcaflex-6dbuoy-dnvrph103]
+runtime: offline

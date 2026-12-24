@@ -245,3 +245,96 @@ def quantity(name: str, value: object, unit: str) -> float:
             raise ValueError(f"{name} must be finite, got {_describe(converted)}")
         raise ValueError(f"{name} must fit in a float, got {_describe(value)}")
     return number
+
+
+def non_negative_values(name: str, values: object) -> np.ndarray:
+    """Return a float array whose entries are all finite and at least zero.
+
+    Accepts what ``finite_values`` accepts and refuses an entry below zero.
+    """
+    numbers = finite_values(name, values)
+    bad = numbers < 0.0
+    if bad.any():
+        raise ValueError(
+            f"{name} must be finite and non-negative, got {numbers[bad].flat[0]!r}"
+        )
+    return numbers
+
+
+def _hidden_sequence_cell(item: object) -> bool:
+    """Return True for a list cell whose float cast would hide what it is."""
+    if isinstance(item, (bool, np.bool_, np.timedelta64, np.datetime64)):
+        return True
+    if isinstance(item, np.ndarray):
+        # A 0-d array survives as one object cell; a masked one hides a value.
+        return item.dtype.kind in "bmM" or bool(np.ma.getmask(item).any())
+    return False
+
+
+def finite_values(name: str, values: object) -> np.ndarray:
+    """Return a float array whose entries are all finite; negatives are allowed.
+
+    Complex input is refused before the float cast, which would otherwise
+    drop the imaginary part, and with it any NaN or infinity held there.
+    An object array hides a complex element from the dtype check, so its
+    elements are checked one by one. A cell that is itself an array would
+    hide its own contents the same way, so such a cell is refused. A
+    structured (record) array also hides a complex field from the dtype
+    check, so structured arrays and record cells are refused too.
+
+    Booleans are refused, as the scalar checks refuse them: a boolean
+    dtype, or a ``bool``/``np.bool_`` element of an object array or of a
+    sequence (``[1.0, False]`` would otherwise cast to a float array). A
+    ``numpy.ma`` array with any masked entry is refused, because the cast
+    drops the mask and reads the hidden value; one with no masked entry
+    is accepted and returned as a plain array. In a list or tuple, a 0-d
+    array cell is refused only when it is boolean, a time value or masked;
+    a numeric one, such as ``[np.array(1.0), np.array(2.0)]``, is accepted.
+
+    Only integer, unsigned integer, float and object dtypes are accepted.
+    A ``timedelta64`` or ``datetime64`` array would cast to tick counts,
+    and NaT to about -9.2e18, a large finite number, so time dtypes are
+    refused, as are bytes and text dtypes. An object array is checked for
+    ``np.timedelta64`` and ``np.datetime64`` cells as well, because
+    ``np.timedelta64`` subclasses ``np.signedinteger`` and so passes
+    ``numbers.Real``.
+    """
+    try:
+        if np.iscomplexobj(values):
+            raise TypeError("complex input")
+        if np.ma.isMaskedArray(values) and np.ma.getmask(values).any():
+            raise TypeError("masked entry")
+        array = np.asarray(values)
+        if array.dtype.fields is not None:
+            raise TypeError("structured (record) array")
+        if array.dtype.kind == "b":
+            raise TypeError("boolean array")
+        # np.timedelta64 subclasses np.signedinteger, so it passes numbers.Real.
+        if array.dtype == object and any(
+            isinstance(item, (np.ndarray, np.void, bool, np.bool_, np.timedelta64, np.datetime64))
+            or np.iscomplexobj(item)
+            for item in array.flat
+        ):
+            raise TypeError("array, record, boolean, time or complex element")
+        # A list or tuple that mixes booleans or time values with numbers casts
+        # to a numeric dtype, so read its elements as objects to find them.
+        # Anything with its own dtype (an ndarray, a Series) already shows a
+        # boolean or time dtype above or below, and needs no object copy. A
+        # complex cell already makes the list's own dtype complex, so a numeric
+        # 0-d array cell is accepted here; it hides nothing (#6694 read).
+        if array.dtype != object and not hasattr(values, "dtype") and any(
+            _hidden_sequence_cell(item) for item in np.asarray(values, dtype=object).flat
+        ):
+            raise TypeError("boolean, time or masked element")
+        # Only integer, unsigned, float and object dtypes hold real numbers. A
+        # time dtype casts to tick counts (NaT to about -9.2e18, a finite
+        # number), and a bytes or text dtype is not a number at all.
+        if array.dtype.kind not in "iufO":
+            raise TypeError(f"{array.dtype} array")
+        numbers = np.asarray(array, dtype=float)
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise ValueError(f"{name} must be finite numbers") from exc
+    bad = ~np.isfinite(numbers)
+    if bad.any():
+        raise ValueError(f"{name} must be finite, got {numbers[bad].flat[0]!r}")
+    return numbers

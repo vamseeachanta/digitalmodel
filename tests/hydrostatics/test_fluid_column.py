@@ -3,6 +3,8 @@
 Oracle values are the computed cells of a generic "Fluid Column and
 Pressure" design spreadsheet (seabed-pressure worksheet). All inputs
 are generic round numbers — no project- or client-specific data.
+The worksheet rounds psi to 6894.744825 Pa, 1.8 ppm below the exact
+6894.757293; psi checks against it use rel=3e-6.
 
 Worksheet scenario (generic):
     density        = 18.0 ppg          -> 2156.875679 kg/m^3
@@ -11,6 +13,7 @@ Worksheet scenario (generic):
     surface press. = seabed - rho*g*h  -> 73402415.65 Pa = 10646.13956 psi
 """
 
+import warnings
 from pathlib import Path
 
 import numpy as np
@@ -28,6 +31,13 @@ from digitalmodel.hydrostatics.fluid_column import (
 )
 
 
+def _nested_object(value):
+    """An object array whose only cell is a 0-d object array holding value."""
+    outer = np.empty(1, dtype=object)
+    outer[0] = np.array(value, dtype=object)
+    return outer
+
+
 class TestUnitConversions:
     def test_ppg_to_kg_m3(self):
         assert ppg_to_kg_m3(18.0) == pytest.approx(2156.875679, rel=1e-6)
@@ -36,19 +46,18 @@ class TestUnitConversions:
         assert ft_to_m(10000.0) == pytest.approx(3048.0, rel=1e-9)
 
     def test_psi_to_pa(self):
-        assert psi_to_pa(20000.0) == pytest.approx(137894896.5, rel=1e-6)
+        assert psi_to_pa(20000.0) == pytest.approx(20000 * 6894.757293168361, rel=1e-12)
 
     def test_pa_to_psi_roundtrip(self):
-        assert pa_to_psi(137894896.5) == pytest.approx(20000.0, rel=1e-6)
+        assert pa_to_psi(137894896.5) == pytest.approx(20000.0, rel=3e-6)
 
     def test_surface_pressure_pa_to_psi(self):
         # 73402415.65 Pa -> 10646.13956 psi (worksheet)
-        assert pa_to_psi(73402415.65) == pytest.approx(10646.13956, rel=1e-6)
+        assert pa_to_psi(73402415.65) == pytest.approx(10646.13956, rel=3e-6)
 
     def test_bar_psi_roundtrip(self):
-        # 1 bar = 1e5 Pa -> ~14.5038 psi (uses the sheet's psi<->Pa factor,
-        # so it agrees with the literature 14.5037738 to ~1e-5, not exactly).
-        assert bar_to_psi(1.0) == pytest.approx(14.5037738, rel=1e-5)
+        # 1 bar = 1e5 Pa / 6894.757293168 Pa = 14.503773773 psi
+        assert bar_to_psi(1.0) == pytest.approx(14.503773773020923, rel=1e-12)
         # round-trip must be exact regardless of the constant chosen
         assert psi_to_bar(bar_to_psi(1.0)) == pytest.approx(1.0, rel=1e-12)
 
@@ -86,6 +95,105 @@ class TestSeabedPressure:
         rho, h = 1025.0, 50.0
         assert seabed_pressure(rho, h) == pytest.approx(
             hydrostatic_pressure(rho, h), rel=1e-12
+        )
+
+    # Issue #6029: surface pressure was never checked, so NaN passed through.
+    @pytest.mark.parametrize(
+        "surface",
+        [
+            float("nan"),
+            float("inf"),
+            -float("inf"),
+            np.float32("nan"),
+            np.array([101325.0, np.nan]),
+            "abc",
+            None,
+            np.array([np.nan, None], dtype=object),
+            _nested_object(101325.0),  # review round 4: nested cells refused
+            # Issue #6674: text and time dtypes are not real numbers.
+            "100",
+            np.array([101325], dtype="timedelta64[s]"),
+            np.array([np.timedelta64("NaT", "s")]),
+        ],
+        ids=[
+            "nan", "inf", "-inf", "float32-nan", "array-with-nan",
+            "nonnumeric-text", "none", "object-nan-none", "nested-object-real",
+            "numeric-text", "timedelta64", "nat",
+        ],
+    )
+    def test_non_finite_surface_pressure_refused(self, surface):
+        with pytest.raises(ValueError, match="surface_pressure"):
+            seabed_pressure(1025.0, 100.0, surface_pressure=surface)
+
+    # Review round 2: a float cast drops the imaginary part, so a NaN or
+    # infinity hidden there used to pass the check and reach the result.
+    @pytest.mark.parametrize(
+        "surface",
+        [
+            np.array([complex(101325.0, np.nan)]),
+            np.complex128(complex(101325.0, np.inf)),
+            complex(101325.0, 0.0),
+            [complex(101325.0, np.nan)],
+            # Review round 3: an object array hides the complex dtype.
+            np.array([np.complex128(complex(101325.0, np.nan))], dtype=object),
+            np.array([np.complex128(complex(101325.0, np.inf))], dtype=object),
+            np.array([101325.0, complex(0.0, 1.0)], dtype=object),
+            # Review round 4: a 0-d object array nested in an object cell.
+            _nested_object(np.complex128(complex(101325.0, np.nan))),
+            _nested_object(np.complex128(complex(101325.0, np.inf))),
+            # Review round 5: a single-field record hides the complex dtype.
+            np.array([(complex(101325.0, np.nan),)], dtype=[("pa", np.complex128)]),
+            np.array([(complex(101325.0, np.inf),)], dtype=[("pa", np.complex128)]),
+            np.array([(complex(101325.0, np.nan),)], dtype=[("pa", np.complex128)])[0],
+            np.array(
+                [np.array([(complex(101325.0, np.nan),)], dtype=[("pa", np.complex128)])[0]],
+                dtype=object,
+            ),
+        ],
+        ids=[
+            "array-nan-imag",
+            "complex128-inf-imag",
+            "python-complex",
+            "list-complex",
+            "object-nan-imag",
+            "object-inf-imag",
+            "object-mixed-complex",
+            "nested-object-nan-imag",
+            "nested-object-inf-imag",
+            "record-nan-imag",
+            "record-inf-imag",
+            "record-scalar-nan-imag",
+            "object-record-nan-imag",
+        ],
+    )
+    def test_complex_surface_pressure_refused(self, surface):
+        with warnings.catch_warnings():
+            warnings.simplefilter("error")  # no ComplexWarning may be raised
+            with pytest.raises(ValueError, match="surface_pressure"):
+                seabed_pressure(1025.0, 100.0, surface_pressure=surface)
+
+    def test_negative_gauge_surface_pressure_allowed(self):
+        # A negative gauge surface pressure is physically meaningful.
+        got = seabed_pressure(1025.0, 100.0, surface_pressure=-5000.0)
+        assert got == pytest.approx(-5000.0 + 1025.0 * 9.81 * 100.0, rel=1e-12)
+
+    def test_numpy_integer_surface_pressure_accepted(self):
+        got = seabed_pressure(1025.0, 1000.0, np.int32(101325), gravity=9.80665)
+        assert got == pytest.approx(10_153_141.25, rel=1e-12)
+
+    def test_object_array_of_real_numbers_accepted(self):
+        surface = np.array([np.int32(0), 101325.0], dtype=object)
+        with warnings.catch_warnings():
+            warnings.simplefilter("error")
+            got = seabed_pressure(1025.0, 100.0, surface)
+        np.testing.assert_allclose(
+            np.asarray(got, dtype=float), [1_005_525.0, 1_106_850.0], rtol=1e-12
+        )
+
+    def test_array_surface_pressure_kept_elementwise(self):
+        got = seabed_pressure(1025.0, 100.0, np.array([0.0, 101325.0]))
+        np.testing.assert_allclose(
+            got, np.array([0.0, 101325.0]) + 1025.0 * 9.81 * 100.0, rtol=1e-12
         )
 
 

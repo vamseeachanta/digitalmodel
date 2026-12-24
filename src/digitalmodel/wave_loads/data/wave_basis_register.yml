@@ -1,0 +1,332 @@
+# Register of code values for digitalmodel.wave_loads (issue #5003, wave phase).
+#
+# Same form as current_loads/data/current_basis_register.yml. Every entry names
+# its document, edition and clause. clause_status is one of:
+#   confirmed  - value and clause read from the named document and checked;
+#   to verify  - value entered from working knowledge of the document; the
+#                exact clause number (and, where noted, the value) is to be
+#                checked against the edition a project uses before design use.
+#
+# State (19 Dec 2026): the documents could not be retrieved in the session that
+# built this file, so no entry is confirmed. A value of null means the module
+# holds no value and the caller supplies it (MissingCodeValue otherwise).
+#
+# Entries under "module.*" are rules this module adopts to approximate a chart
+# or to fill a gap; they cite the chart they approximate and stay "to verify"
+# until the chart is read.
+#
+# Issue #5705 (22 Dec 2026): every DNV-RP-C205 clause below was checked against
+# the public October 2010 copy (rules.dnv.com/docs/pdf/DNVPM/codes/docs/2010-10/RP-C205.pdf,
+# text layer). Clause numbers and printed pages now follow that copy. An entry is
+# "confirmed" only where its value is printed in the cited clause; entries that
+# the clause gives as a method or a range stay "to verify" and name that clause.
+#
+# Multi-source check (23 Dec 2026): each "to verify" row now carries ``source``
+# (two or more independent public sources agree), ``assumed`` (what was found
+# and what was tried) or ``issue`` (a public source disagrees). Rows keep "to
+# verify" until review, since the status shows in reported results. The
+# evidence per row is in
+# docs/standards/code-provision-source-check-pipelines-risers-hydro-mooring.yaml.
+
+documents:
+  dnv-rp-c205:
+    title: DNV-RP-C205 Environmental conditions and environmental loads
+    edition: "October 2010 (later editions renumber Sections 3 and 6)"
+  api-rp-2a-wsd:
+    title: API RP 2A-WSD Planning, Designing and Constructing Fixed Offshore Platforms - Working Stress Design
+    edition: "21st edition with Errata and Supplements"
+  iso-19901-1:
+    title: ISO 19901-1 Metocean design and operating considerations
+    edition: "edition to be recorded when confirmed"
+  iso-19902:
+    title: ISO 19902 Fixed steel offshore structures
+    edition: "edition to be recorded when confirmed"
+  fenton-1988:
+    title: "Fenton, J.D. (1988) The numerical solution of steady water wave problems, Computers and Geosciences 14(3)"
+    edition: "journal paper"
+  module:
+    title: digitalmodel.wave_loads module rule
+    edition: "this repository"
+
+values:
+  # ------------------------------------------------------------ design wave
+  dnv.design_wave.hmax_over_hs:
+    value: 1.86
+    unit: "-"
+    document: dnv-rp-c205
+    clause: "Sec. 3.5.11.5, p. 36 gives Hmax for a stationary sea state as a function of the band width parameter and the number of waves; it states no single ratio. 1.86 is derived: the narrow-band (Rayleigh) limit sqrt(ln N / 2) with N = 1000. Sec. 3.7.3.5, p. 40 gives 1.9 Hs for the 100-year 3-hour case, a different quantity"
+    clause_status: to verify
+    assumed: "not confirmed in the 23 Dec 2026 multi-source check: derivation verified, sqrt(ln 1000 / 2) = 1.858461, the narrow-band (rho = -1) value of C205 3.5.11.5; C205's typical band width gives about 1.73; only DNV identifies the clause (Longuet-Higgins 1952 and Tayfun and Fedele 2007 give the statistics only); docs/standards/code-provision-source-check-pipelines-risers-hydro-mooring.yaml (wave.dnv.hmax_over_hs)"
+    meaning: "ratio of the design (maximum) wave height to Hs; the reference case uses 18.6 / 10"
+  dnv.design_wave.thmax_over_tp:
+    value: 0.9
+    unit: "-"
+    document: dnv-rp-c205
+    clause: "Sec. 3.7.4.1-3.7.4.2, pp. 40-41 relate T_Hmax to Hmax (or H100), not to Tp, and give a range to vary over; no T_Hmax / Tp ratio is stated. 0.9 is a module choice to be checked against that range for each case"
+    clause_status: to verify
+    assumed: "not confirmed in the 23 Dec 2026 multi-source check: module choice; C205 3.7.4 range 2.55 to 3.32 sqrt(H) holds the reference case; DNV only; docs/standards/code-provision-source-check-pipelines-risers-hydro-mooring.yaml (wave.dnv.thmax_over_tp)"
+    meaning: "period of the maximum wave over the spectral peak period; the reference case uses 12.6 / 14"
+  # ----------------------------------------------------------- wave theory
+  dnv.theory.ursell_limit:
+    value: 30.0
+    unit: "-"
+    document: dnv-rp-c205
+    clause: "Sec. 3.2.3.6, p. 27: Stokes 5th order for U_R < 30; cnoidal or stream function theory for U_R > 30 (Ursell number defined in 3.2.1, p. 24)"
+    clause_status: confirmed
+    meaning: "Ursell number above which Stokes expansions are not used (shallow-water range)"
+  dnv.theory.chart:
+    value: "ranges of validity in H/(g T^2) and d/(g T^2): linear, Stokes 5th, cnoidal, stream function, breaking"
+    unit: "-"
+    document: dnv-rp-c205
+    clause: "Sec. 3.2.1, p. 24 and Figure 3-2, p. 25 Ranges of validity for various wave theories (Figure 3-3 is wave length and phase velocity). The chart curves are not transcribed; module.chart.* approximates them"
+    clause_status: confirmed
+    meaning: "wave-theory selection chart"
+  api2a.theory.chart:
+    value: "regions of applicability of stream function, Stokes V and linear theory in H/(g T_app^2) and d/(g T_app^2)"
+    unit: "-"
+    document: api-rp-2a-wsd
+    clause: "Sec. 2.3.1b(3) Two-dimensional wave kinematics, Figure 2.3.1-3"
+    clause_status: to verify
+    assumed: "not confirmed in the 23 Dec 2026 multi-source check: sub-clause and figure not public; docs/standards/code-provision-source-check-pipelines-risers-hydro-mooring.yaml (wave.api2a.theory_chart)"
+    meaning: "wave-theory selection chart, entered with the apparent period"
+  module.chart.linear_steepness:
+    value: 0.001
+    unit: "-"
+    document: module
+    clause: "approximates the linear-theory boundary of DNV-RP-C205 Fig. 3-2 / API RP 2A-WSD Fig. 2.3.1-3: H/(g T^2) below this value is linear"
+    clause_status: to verify
+    assumed: "not confirmed in the 23 Dec 2026 multi-source check: module approximation of a chart curve; docs/standards/code-provision-source-check-pipelines-risers-hydro-mooring.yaml (wave.module.linear_steepness)"
+    meaning: "steepness H/(g T^2) below which linear (Airy) theory is selected"
+  module.chart.stokes5_relative_height:
+    value: 0.5
+    unit: "-"
+    document: module
+    clause: "approximates the Stokes V / stream function boundary of the charts: H/H_b above this value selects stream function"
+    clause_status: to verify
+    assumed: "not confirmed in the 23 Dec 2026 multi-source check: module approximation of a chart curve; docs/standards/code-provision-source-check-pipelines-risers-hydro-mooring.yaml (wave.module.stokes5_relative_height)"
+    meaning: "relative height H/H_b above which stream function is selected over Stokes 5th"
+  module.chart.breaking_miche:
+    value: 0.142
+    unit: "-"
+    document: module
+    clause: "Miche breaking limit H_b = 0.142 L tanh(k d), and H_b <= 0.78 d; both charts draw a breaking limit of this form"
+    clause_status: to verify
+    source: "23 Dec 2026 multi-source check, confirmed: 0.142 tanh form in C205 3.4.6.1 p. 30, USACE CEM II-1 and Saket et al. (2017); docs/standards/code-provision-source-check-pipelines-risers-hydro-mooring.yaml (wave.module.breaking_miche)"
+    meaning: "breaking limit used by the selection rule"
+  module.chart.breaking_depth_ratio:
+    value: 0.78
+    unit: "-"
+    document: module
+    clause: "depth-limited breaking H/d = 0.78 (McCowan), as drawn on the charts"
+    clause_status: to verify
+    source: "23 Dec 2026 multi-source check, confirmed: 0.78 d in C205 3.4.6.2 p. 30, USACE CEM II-4 and Saket et al. (2017); docs/standards/code-provision-source-check-pipelines-risers-hydro-mooring.yaml (wave.module.breaking_depth_ratio)"
+    meaning: "depth-limited breaking ratio"
+  fenton.stream_function:
+    value: "Fourier stream-function solution; Eulerian mean current criterion c_E = c - u_bar"
+    unit: "-"
+    document: fenton-1988
+    clause: "Sections 2-3 (Fourier approximation method)"
+    clause_status: to verify
+    assumed: "not confirmed in the 23 Dec 2026 multi-source check: paper, DOI and method confirmed; section numbers not checked; docs/standards/code-provision-source-check-pipelines-risers-hydro-mooring.yaml (wave.fenton.stream_function)"
+    meaning: "numerical method used for the Stokes 5th and stream-function regions"
+  # ---------------------------------------------------- kinematics factors
+  api2a.kinematics_factor:
+    value: {tropical: [0.85, 0.95], extratropical: [0.95, 1.0]}
+    unit: "-"
+    document: api-rp-2a-wsd
+    clause: "Sec. 2.3.1b(3) Wave kinematics factor applied to horizontal velocities and accelerations from 2D regular wave theory"
+    clause_status: to verify
+    assumed: "not confirmed in the 23 Dec 2026 multi-source check: ranges confirmed (BOEMRE TA&R 677; Venugopal et al. 2005), sub-item 2.3.1b(3) not public; docs/standards/code-provision-source-check-pipelines-risers-hydro-mooring.yaml (wave.api2a.kinematics_factor)"
+    meaning: "wave kinematics factor ranges (directional spreading and irregularity)"
+  iso19901.kinematics_factor:
+    value: null
+    unit: "-"
+    document: iso-19901-1
+    clause: "Annex A, A.8.7.2, Table A.2 directional spreading factor by storm type and latitude (2005 edition, p. 56); ISO 19902 Clause 9 applies it"
+    clause_status: confirmed
+    meaning: "directional spreading (kinematics) factor for the ISO basis; Table A.2 values are not held, so the caller supplies the factor. The tropical 0.85-0.95 and extratropical 0.95-1.0 ranges held here before are the API RP 2A-WSD 2.3.1b(3) ranges, not Table A.2 values"
+  dnv.kinematics_factor:
+    value: 1.0
+    unit: "-"
+    document: dnv-rp-c205
+    clause: "Sec. 3.3.4, p. 29 Wave kinematics factor: given as a function of the directional spreading (cos^n spreading of 3.5.8.4); no single value is stated. 1.0 is the unidirectional (long-crested) limit of that definition"
+    clause_status: to verify
+    assumed: "not confirmed in the 23 Dec 2026 multi-source check: derivation verified, 1.0 is the unidirectional limit of the C205 3.3.4 definition sqrt((n+1)/(n+2)); only DNV identifies the clause (Venugopal et al. 2005 give the definition only); docs/standards/code-provision-source-check-pipelines-risers-hydro-mooring.yaml (wave.dnv.kinematics_factor)"
+    meaning: "factor on regular-wave kinematics for a long-crested design wave"
+  # --------------------------------------------------------- coefficients
+  dnv.cd.steady_smooth:
+    value: 0.65
+    unit: "-"
+    document: dnv-rp-c205
+    clause: "Sec. 6.7.1.5, p. 56, C_DS(Delta) for Delta < 1e-4 (Re > 1e6); the same value as current_loads dnv.cd.steady_smooth"
+    clause_status: confirmed
+    meaning: "steady-flow drag coefficient, smooth"
+  dnv.cd.steady_rough:
+    value: 1.05
+    unit: "-"
+    document: dnv-rp-c205
+    clause: "Sec. 6.7.1.5, p. 56, C_DS(Delta) for Delta > 1e-2 (Re > 1e6); the same value as current_loads dnv.cd.steady_rough"
+    clause_status: confirmed
+    meaning: "steady-flow drag coefficient, rough"
+  dnv.cd.wake_amplification:
+    value: "C_D = C_DS psi(KC); psi = C_pi + 0.10 (KC - 12) for 2 <= KC < 12; C_pi - 1.0 for 0.75 <= KC < 2; C_pi - 1.0 - 2.0 (KC - 0.75) for KC < 0.75; C_pi = 1.50 - 0.024 (12/C_DS - 10)"
+    unit: "-"
+    document: dnv-rp-c205
+    clause: "Sec. 6.7.2.1-6.7.2.2, p. 56 wake amplification factor psi(KC) for KC < 12 (equations not checked against the page image)"
+    clause_status: to verify
+    assumed: "not confirmed in the 23 Dec 2026 multi-source check: expressions match C205 2010 6.7.2.2 and 2014 exactly; DNV only; docs/standards/code-provision-source-check-pipelines-risers-hydro-mooring.yaml (wave.dnv.wake_amplification)"
+    meaning: "KC dependence of the drag coefficient below KC = 12"
+  dnv.cd.wake_amplification_high_kc:
+    value: null
+    unit: "-"
+    document: dnv-rp-c205
+    clause: "Sec. 6.7.2.1, Figure 6-5, p. 55 psi(KC) at KC >= 12 (curve not transcribed)"
+    clause_status: to verify
+    assumed: "not confirmed in the 23 Dec 2026 multi-source check: figure only; no value held; docs/standards/code-provision-source-check-pipelines-risers-hydro-mooring.yaml (wave.dnv.wake_amplification_high_kc)"
+    meaning: "psi for KC >= 12 is read from a figure; not held, so the caller supplies it"
+  dnv.cm.kc:
+    value: "C_M = 2.0 for KC < 3; C_M = max(2.0 - 0.044 (KC - 3), 1.6 - (C_DS - 0.65)) for KC > 3"
+    unit: "-"
+    document: dnv-rp-c205
+    clause: "Sec. 6.9.1.1-6.9.1.2 and Figure 6-8, p. 57: added mass coefficient C_A against KC (C_A = 1.0 for KC < 3); C_M = 1 + C_A (6.1.3, p. 52). Sec. 6.7.3 is wall interaction"
+    clause_status: to verify
+    assumed: "not confirmed in the 23 Dec 2026 multi-source check: matches C205 2010 6.9.1 (as C_A) and 2014 6.9.1 (as C_M); DNV only; docs/standards/code-provision-source-check-pipelines-risers-hydro-mooring.yaml (wave.dnv.cm_kc)"
+    meaning: "inertia coefficient by KC and roughness"
+  api2a.cd.smooth:
+    value: 0.65
+    unit: "-"
+    document: api-rp-2a-wsd
+    clause: "Sec. 2.3.1b(7) unshielded circular members, smooth"
+    clause_status: to verify
+    assumed: "not confirmed in the 23 Dec 2026 multi-source check: value and surface confirmed (BOEMRE TA&R 677; BSEE TAP 258 Sec. 5.2, 20th edition; CSI SAP2000 for the numbers only, both rows labelled smooth), 21st-edition sub-item not public; docs/standards/code-provision-source-check-pipelines-risers-hydro-mooring.yaml (wave.api2a.cd_smooth)"
+    meaning: "drag coefficient, smooth"
+  api2a.cd.rough:
+    value: 1.05
+    unit: "-"
+    document: api-rp-2a-wsd
+    clause: "Sec. 2.3.1b(7) unshielded circular members, rough"
+    clause_status: to verify
+    assumed: "not confirmed in the 23 Dec 2026 multi-source check: value and surface confirmed (BOEMRE TA&R 677; BSEE TAP 258 Sec. 5.2, 20th edition; CSI SAP2000 for the numbers only, both rows labelled smooth), 21st-edition sub-item not public; docs/standards/code-provision-source-check-pipelines-risers-hydro-mooring.yaml (wave.api2a.cd_rough)"
+    meaning: "drag coefficient, rough"
+  api2a.cm.smooth:
+    value: 1.6
+    unit: "-"
+    document: api-rp-2a-wsd
+    clause: "Sec. 2.3.1b(7) unshielded circular members, smooth"
+    clause_status: to verify
+    assumed: "not confirmed in the 23 Dec 2026 multi-source check: value and surface confirmed (BOEMRE TA&R 677; BSEE TAP 258 Sec. 5.2, 20th edition; CSI SAP2000 for the numbers only, both rows labelled smooth), 21st-edition sub-item not public; docs/standards/code-provision-source-check-pipelines-risers-hydro-mooring.yaml (wave.api2a.cm_smooth)"
+    meaning: "inertia coefficient, smooth"
+  api2a.cm.rough:
+    value: 1.2
+    unit: "-"
+    document: api-rp-2a-wsd
+    clause: "Sec. 2.3.1b(7) unshielded circular members, rough"
+    clause_status: to verify
+    assumed: "not confirmed in the 23 Dec 2026 multi-source check: value and surface confirmed (BOEMRE TA&R 677; BSEE TAP 258 Sec. 5.2, 20th edition; CSI SAP2000 for the numbers only, both rows labelled smooth), 21st-edition sub-item not public; docs/standards/code-provision-source-check-pipelines-risers-hydro-mooring.yaml (wave.api2a.cm_rough)"
+    meaning: "inertia coefficient, rough"
+  api2a.coeff.kc_adjustment:
+    value: null
+    unit: "-"
+    document: api-rp-2a-wsd
+    clause: "Commentary C2.3.1b(7) Cd and Cm dependence on KC (figures not transcribed)"
+    clause_status: to verify
+    assumed: "not confirmed in the 23 Dec 2026 multi-source check: commentary figures not public; no value held; docs/standards/code-provision-source-check-pipelines-risers-hydro-mooring.yaml (wave.api2a.kc_adjustment)"
+    meaning: "KC adjustment of Cd and Cm at low KC; not held. The storm design coefficients are used unadjusted"
+  iso19902.cd_cm:
+    value: {cd_smooth: 0.65, cd_rough: 1.05, cm_smooth: 1.6, cm_rough: 1.2}
+    unit: "-"
+    document: iso-19902
+    clause: "Clause 9.5.2 hydrodynamic coefficients for circular members (sub-clause to verify)"
+    clause_status: to verify
+    assumed: "not confirmed in the 23 Dec 2026 multi-source check: clause 9.5.2 confirmed (2020 edition), values from BOEMRE TA&R 677 only; docs/standards/code-provision-source-check-pipelines-risers-hydro-mooring.yaml (wave.iso19902.cd_cm)"
+    meaning: "drag and inertia coefficients"
+  # ------------------------------------------------- wave plus current rule
+  api2a.current.doppler:
+    value: "apparent period T_app from L/T = L/T_app + V_I, L = g T_app^2 / (2 pi) tanh(2 pi d / L); V_I = (2k / sinh 2kd) integral U_c(z) cosh 2k(z+d) dz"
+    unit: "-"
+    document: api-rp-2a-wsd
+    clause: "Sec. 2.3.1b(1) apparent wave period and Figure 2.3.1-2; effective in-line current V_I (commentary C2.3.1b(1))"
+    clause_status: to verify
+    assumed: "not confirmed in the 23 Dec 2026 multi-source check: sub-clause and figure not public; docs/standards/code-provision-source-check-pipelines-risers-hydro-mooring.yaml (wave.api2a.current_doppler)"
+    meaning: "Doppler shift of the wave by the current"
+  api2a.current.stretching:
+    value: "current profile stretched to the instantaneous wave surface; linear stretching acceptable"
+    unit: "-"
+    document: api-rp-2a-wsd
+    clause: "Sec. 2.3.1b(4) current stretching (sub-clause to verify)"
+    clause_status: to verify
+    assumed: "not confirmed in the 23 Dec 2026 multi-source check: sub-clause not public; docs/standards/code-provision-source-check-pipelines-risers-hydro-mooring.yaml (wave.api2a.current_stretching)"
+    meaning: "current profile stretching under the wave"
+  api2a.current.blockage:
+    value: {isolated_member: 1.0, three_leg: 0.90, four_leg_end_on: 0.80, four_leg_diagonal: 0.85, four_leg_broadside: 0.80}
+    unit: "-"
+    document: api-rp-2a-wsd
+    clause: "Sec. 2.3.1b(4) current blockage factors for jacket structures (table to verify); an isolated member takes 1.0"
+    clause_status: to verify
+    assumed: "not confirmed in the 23 Dec 2026 multi-source check: 4-leg factors agree with BOEMRE TA&R 677 and BSEE TAP 258 Sec. 5.2 (20th edition, 2.3.1b4); 3-leg factor from BOEMRE TA&R 677 only; no source for 1.0; docs/standards/code-provision-source-check-pipelines-risers-hydro-mooring.yaml (wave.api2a.current_blockage)"
+    meaning: "current blockage factor on the in-line current"
+  api2a.current.combination:
+    value: "Morison drag on the vector sum of wave particle velocity (times kinematics factor) and the stretched, blocked current"
+    unit: "-"
+    document: api-rp-2a-wsd
+    clause: "Sec. 2.3.1b(6)-(7) combined wave and current kinematics in Morison's equation"
+    clause_status: to verify
+    assumed: "not confirmed in the 23 Dec 2026 multi-source check: sub-clauses not public; docs/standards/code-provision-source-check-pipelines-risers-hydro-mooring.yaml (wave.api2a.current_combination)"
+    meaning: "wave plus current combination"
+  api2a.acceleration:
+    value: "local acceleration du/dt"
+    unit: "-"
+    document: api-rp-2a-wsd
+    clause: "Sec. 2.3.1b(7) Morison equation, local acceleration of the water"
+    clause_status: to verify
+    assumed: "not confirmed in the 23 Dec 2026 multi-source check: API wording not public; docs/standards/code-provision-source-check-pipelines-risers-hydro-mooring.yaml (wave.api2a.acceleration)"
+    meaning: "acceleration used in the inertia term"
+  iso19902.current.rule:
+    value: "as API RP 2A-WSD: apparent period, kinematics factor, current blockage, stretched current added vectorially"
+    unit: "-"
+    document: iso-19902
+    clause: "Clause 9.5 actions from waves and currents (sub-clauses to verify)"
+    clause_status: to verify
+    assumed: "not confirmed in the 23 Dec 2026 multi-source check: Clause 9.5 exists; sub-clauses not public; docs/standards/code-provision-source-check-pipelines-risers-hydro-mooring.yaml (wave.iso19902.current_rule)"
+    meaning: "wave plus current rule"
+  dnv.current.combination:
+    value: "current velocity added vectorially to wave particle velocity in the Morison drag term; current profile stretched to the wave surface"
+    unit: "-"
+    document: dnv-rp-c205
+    clause: "Sec. 6.1.2.3, p. 52: wave and current particle velocities added as vectors; more exact wave/current interaction theories are preferred where available. Sec. 4.1.5, p. 45: current stretched to the wave surface. C205 states no Doppler rule: the Doppler shift in the DNV rows is the module rule module.current.doppler_dnv_rows"
+    clause_status: to verify
+    assumed: "not confirmed in the 23 Dec 2026 multi-source check: not re-checked in this pass; docs/standards/code-provision-source-check-pipelines-risers-hydro-mooring.yaml (wave.dnv.current_combination)"
+    meaning: "wave plus current rule"
+  dnv.current.profile:
+    value: "tidal current, power law exponent 1/7"
+    unit: "-"
+    document: dnv-rp-c205
+    clause: "Sec. 4.1.4.1, p. 44 tidal current power-law profile (see current_loads register)"
+    clause_status: to verify
+    assumed: "not confirmed in the 23 Dec 2026 multi-source check: DNV text only (#5705); no independent source sought; docs/standards/code-provision-source-check-pipelines-risers-hydro-mooring.yaml (wave.dnv.current_profile)"
+    meaning: "current profile used in the DNV rows"
+  dnv.acceleration:
+    value: "local acceleration du/dt of the undisturbed flow"
+    unit: "-"
+    document: dnv-rp-c205
+    clause: "Sec. 6.2.1, p. 52 Morison load formula, fixed structure in waves and current (total or local acceleration: to verify)"
+    clause_status: to verify
+    assumed: "not confirmed in the 23 Dec 2026 multi-source check: C205 6.2.1 does not say local or total acceleration; docs/standards/code-provision-source-check-pipelines-risers-hydro-mooring.yaml (wave.dnv.acceleration)"
+    meaning: "acceleration used in the inertia term"
+  # ------------------------------------------------------------- fluid
+  module.current.doppler_dnv_rows:
+    value: "apparent period from the API RP 2A-WSD Doppler rule (api2a.current.doppler) also applied in the DNV rows"
+    unit: "-"
+    document: module
+    clause: "module rule, not a DNV-RP-C205 clause. C205 Sec. 6.1.2.3, p. 52 prefers more exact wave/current interaction where available and Sec. 8.2.7, p. 77 asks for wave-current interaction in strong currents; the rule adopted is API RP 2A-WSD Sec. 2.3.1b(1)"
+    clause_status: to verify
+    assumed: "not confirmed in the 23 Dec 2026 multi-source check: module rule built on an unconfirmed API rule; docs/standards/code-provision-source-check-pipelines-risers-hydro-mooring.yaml (wave.module.doppler_dnv_rows)"
+    meaning: "Doppler shift of the wave period by an in-line current, in the DNV rows"
+  fluid.seawater_density:
+    value: 1025.0
+    unit: kg/m3
+    document: module
+    clause: "design value used by this module, not a tabulated value. DNV-RP-C205 App. F, Table F-1, p. 123 tabulates sea water density by temperature (salinity 35 per mille); 1025.0 lies between its 15 degC and 20 degC rows. A project supplies its own value for its water temperature"
+    clause_status: to verify
+    assumed: "not confirmed in the 23 Dec 2026 multi-source check: as the current register row; docs/standards/code-provision-source-check-pipelines-risers-hydro-mooring.yaml (wave.fluid.seawater_density)"
+    meaning: "sea water density"

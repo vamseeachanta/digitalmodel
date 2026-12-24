@@ -20,6 +20,7 @@ import yaml
 
 from digitalmodel.common import fast_yaml
 from .schema.generic import SECTION_REGISTRY, SINGLETON_SECTIONS
+from .starting_shape import check_starting_shape
 
 logger = logging.getLogger(__name__)
 
@@ -103,6 +104,23 @@ def _object_name_key(name: Any) -> str:
     Stringification matches the registry's handling of numeric YAML names.
     """
     return str(name).casefold()
+
+
+def _header_column_index(header: Any, column: str) -> int | None:
+    """Return the position of ``column`` in a comma-separated table header.
+
+    OrcaFlex text data files write a multi-column table under one key that
+    lists its column names separated by commas (Orcina OrcaFlex webhelp,
+    "Text data files", unversioned:
+    https://www.orcina.com/webhelp/OrcaFlex/Content/html/Textdatafiles.htm).
+    Names are trimmed and matched exactly, so ``MidLineConnection`` does not
+    match ``Connection``. Returns ``None`` when the column is absent.
+    """
+    names = [name.strip() for name in str(header).split(",")]
+    try:
+        return names.index(column)
+    except ValueError:
+        return None
 
 
 @dataclass
@@ -396,19 +414,19 @@ class PostGenerationValidator:
                     )
                     if key in line_obj
                 ]
-                # Collect connection rows (multi-column header).
+                # Collect connection rows (multi-column header). The target
+                # is read from the column named exactly ``Connection``,
+                # wherever it sits; tables without that column are ignored.
                 for key, value in line_obj.items():
-                    if (
-                        "Connection" in str(key)
-                        and "ConnectionX" in str(key)
-                    ):
-                        if not isinstance(value, list):
-                            continue
-                        for row_idx, row in enumerate(value):
-                            if isinstance(row, list) and len(row) >= 1:
-                                connections.append((
-                                    "End A" if row_idx == 0 else "End B", row[0]
-                                ))
+                    column = _header_column_index(key, "Connection")
+                    if column is None or not isinstance(value, list):
+                        continue
+                    for row_idx, row in enumerate(value):
+                        if isinstance(row, list) and len(row) > column:
+                            connections.append((
+                                "End A" if row_idx == 0 else "End B",
+                                row[column],
+                            ))
                 for end_label, target in connections:
                     self_connection = (
                         isinstance(target, (str, int, float))
@@ -442,6 +460,13 @@ class PostGenerationValidator:
                                     f"Line '{line_name}' {end_label} cannot "
                                     f"connect to itself via '{target}'"
                                     if self_connection else
+                                    f"Line '{line_name}' {end_label} "
+                                    f"connection is a "
+                                    f"{type(target).__name__}, not the name "
+                                    f"of a defined Vessel, 6D Buoy, 3D Buoy, "
+                                    f"Constraint, Turbine, other Line, "
+                                    f"or built-in connection"
+                                    if isinstance(target, (list, dict)) else
                                     f"Line '{line_name}' {end_label} "
                                     f"references '{target}' which "
                                     f"is not a defined Vessel, 6D Buoy, 3D Buoy, "
@@ -663,14 +688,130 @@ class PostGenerationValidator:
 
         defined_objects = self._build_object_registry(files)
 
+        warnings.extend(self._check_starting_shapes(files))
         warnings.extend(self._check_line_type_references(files, defined_objects))
         warnings.extend(self._check_vessel_references(files, defined_objects))
         warnings.extend(self._check_winch_references(files, defined_objects))
         warnings.extend(self._check_duplicate_names_from_files(files))
         warnings.extend(self._check_wave_types(files))
         warnings.extend(self._check_connection_targets(files, defined_objects))
+        warnings.extend(self._check_support_type_references(files, defined_objects))
 
         return warnings
+
+    @staticmethod
+    def _check_starting_shapes(files: dict[str, Any]) -> list[ValidationWarning]:
+        findings = []
+        units = [data["General"]["UnitsSystem"] for data in files.values()
+                 if isinstance(data.get("General"), dict) and "UnitsSystem" in data["General"]]
+        for filename, data in files.items():
+            lines = data.get("Lines", [])
+            if isinstance(lines, dict):
+                entries = lines.items()
+            elif isinstance(lines, list):
+                entries = ((line.get("Name", "<unknown>"), line) for line in lines
+                           if isinstance(line, dict))
+            else:
+                continue
+            for name, line in entries:
+                if not isinstance(line, dict) or line.get("StaticsStep1") != "User specified":
+                    continue
+                try:
+                    if not units or any(unit != "SI" for unit in units):
+                        raise ValueError("SI length units not established")
+                    check_starting_shape(line)
+                except (ValueError, OverflowError) as exc:
+                    findings.append(ValidationWarning(
+                        level="error", category="starting_shape", file=filename,
+                        object_name=str(name), message=f"Line '{name}': {exc}",
+                    ))
+        return findings
+
+    def _check_support_type_references(
+        self,
+        files: dict[str, Any],
+        defined: dict[str, dict[str, str]],
+    ) -> list[ValidationWarning]:
+        """Check that every support names a defined support type (#4954).
+
+        Supports are read from a ``Supports`` list of mappings and from a
+        table whose comma-separated header has a ``SupportType`` column, on
+        any named object (vessels, 6D buoys and others).
+        """
+        warnings: list[ValidationWarning] = []
+        defined_types = {_object_name_key(n) for n in defined.get("SupportTypes", {})}
+        # OrcaFlex also writes collections name-keyed: ``New: <name>`` and a
+        # ``<name>:`` block (route A stern-chute model); the registry reads
+        # list-style collections only.
+        for data in files.values():
+            mapping = data.get("SupportTypes")
+            if isinstance(mapping, dict):
+                defined_types.update(
+                    _object_name_key(n) for n in self._mapping_style_names(mapping)
+                )
+
+        for file_name, data in files.items():
+            for section, objects in data.items():
+                if section == "SupportTypes" or not isinstance(objects, list):
+                    continue
+                for obj in objects:
+                    if not isinstance(obj, dict):
+                        continue
+                    obj_name = str(obj.get("Name", "<unknown>"))
+                    for support_type in self._support_types_named(obj):
+                        if _object_name_key(support_type) in defined_types:
+                            continue
+                        warnings.append(
+                            ValidationWarning(
+                                level="error",
+                                category="reference",
+                                message=(
+                                    f"{section} '{obj_name}' has a support with "
+                                    f"SupportType '{support_type}' which is not defined"
+                                ),
+                                file=file_name,
+                                object_name=obj_name,
+                            )
+                        )
+        return warnings
+
+    @staticmethod
+    def _mapping_style_names(mapping: dict[str, Any]) -> list[str]:
+        """Object names of a name-keyed collection: the ``New`` entries and
+        every key whose value is an object block."""
+        names: list[str] = []
+        new = mapping.get("New")
+        if isinstance(new, list):
+            names.extend(str(n) for n in new)
+        elif new is not None:
+            names.append(str(new))
+        names.extend(
+            str(key) for key, value in mapping.items()
+            if key != "New" and isinstance(value, dict)
+        )
+        return names
+
+    @staticmethod
+    def _support_types_named(obj: dict[str, Any]) -> list[str]:
+        """Support type names used by the supports of one object."""
+        names: list[str] = []
+        supports = obj.get("Supports")
+        if isinstance(supports, list):
+            names.extend(
+                str(row["SupportType"]) for row in supports
+                if isinstance(row, dict) and row.get("SupportType")
+            )
+        for key, rows in obj.items():
+            if "," not in str(key) or not isinstance(rows, list):
+                continue
+            index = _header_column_index(key, "SupportType")
+            if index is None:
+                continue
+            names.extend(
+                str(row[index]) for row in rows
+                if isinstance(row, list) and len(row) > index and row[index]
+            )
+        return names
 
     def _check_duplicate_names_from_files(
         self, files: dict[str, Any]

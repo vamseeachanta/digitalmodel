@@ -28,6 +28,8 @@ from digitalmodel.mooring_fatigue.curves import (
     orq_breaking_strength_kN,
 )
 from digitalmodel.riser_fatigue.validation import finite_number
+from digitalmodel.common.limits import within_limit
+from digitalmodel.common.workflow_inputs import refuse_unknown_keys
 
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
@@ -40,6 +42,9 @@ LOAD_ROUTES = (
 )
 STRESS_ROUTES = ("stress_range_bins", "stress_history_MPa")
 SYNTHETIC_MATERIALS = {"SYNTHETIC", "SYNTHETIC-ROPE", "POLYESTER", "NYLON", "HMPE"}
+# Keys the router reads from the ``mooring_fatigue`` block; any other key, such
+# as a misspelled ``dff``, is refused (#5415).
+BLOCK_KEYS = ("design_life_years", "dff", "lines", "sn_curve", "output_dir")
 
 
 @dataclass(frozen=True)
@@ -54,6 +59,7 @@ class _LineCurve:
 
 def router(cfg: dict) -> dict:
     settings = cfg.get("mooring_fatigue") or {}
+    refuse_unknown_keys("mooring_fatigue", settings, BLOCK_KEYS)
     design_life_years = _positive_float(settings, "design_life_years")
     dff = _positive_float(settings, "dff")
 
@@ -83,7 +89,7 @@ def router(cfg: dict) -> dict:
         "governing_dff_margin": governing["dff_margin"],
         # Top-level pass/fail (governing line is worst-case): drives the
         # report template's mitigation-on-fail section.
-        "screening_status": "pass" if governing["dff_margin"] >= 1.0 else "fail",
+        "screening_status": "pass" if within_limit(1.0, governing["dff_margin"]) else "fail",
         "lines": summaries,
         "results_csv": _display_path(csv_path),
         "summary_csv": _display_path(summary_path),
@@ -113,7 +119,7 @@ def _evaluate_line(
         "fatigue_life_years": fatigue_life,
         "required_life_years": required_life,
         "dff_margin": dff_margin,
-        "passes_dff": dff_margin >= 1.0,
+        "passes_dff": within_limit(1.0, dff_margin),
         **curve.basis,
     }
     return rows, summary
@@ -189,9 +195,16 @@ def _history_bins(values: list[Any], line: dict[str, Any]) -> list[dict[str, flo
         raise ValueError("mooring_fatigue history samples must be finite")
     # One history covers an unknown share of the design life, so the count is required.
     repeat_count = _first_float(line, ("n_repeats", "n_histories"), "n_repeats")
+    n_bins = _bin_count(line.get("n_bins", 20))
     cycles = rainflow_count(samples)
-    histogram = stress_histogram(cycles, n_bins=int(line.get("n_bins", 20)))
+    histogram = stress_histogram(cycles, n_bins=n_bins)
     histogram["cycles"] = histogram["cycles"] * repeat_count
+    if histogram.empty:
+        if samples.size == 0 or not np.all(samples == samples[0]):
+            raise ValueError("mooring_fatigue line must contain at least one cycle bin")
+        # A flat history has no reversal (#5965): one bin of zero load and
+        # zero cycles records that no cycle was counted; its damage is 0.
+        return [{"stress_range": 0.0, "cycles": 0.0, "tension_range_kN": math.nan}]
     return [
         {
             "stress_range": float(row["stress_range"]),
@@ -200,6 +213,19 @@ def _history_bins(values: list[Any], line: dict[str, Any]) -> list[dict[str, flo
         }
         for _, row in histogram.iterrows()
     ]
+
+
+def _bin_count(value: Any) -> int:
+    """Return a positive whole bin count; zero bins would drop every cycle."""
+    if isinstance(value, (bool, np.bool_)):
+        raise ValueError("mooring_fatigue n_bins must be a positive whole number")
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        raise ValueError("mooring_fatigue n_bins must be a positive whole number") from None
+    if not math.isfinite(number) or number < 1 or number != int(number):
+        raise ValueError("mooring_fatigue n_bins must be a positive whole number")
+    return int(number)
 
 
 def _damage_rows(

@@ -169,7 +169,8 @@ def test_governing_mode_switches_with_layout():
 
     The longitudinal stiffener is the DNV-RP-C201 (2010) Sec. 7.7.1 check
     with the Sec. 7.3 effective width, which covers the plate between
-    stiffeners (Sec. 7.1); at s_T = 1800 mm it governs at 1.186 (#5173).
+    stiffeners (Sec. 7.1); at s_T = 1800 mm it governs at 1.177 (#5173; 1.186
+    before the flat-bar fET took the 2 (h_w / l_T)^2 term of Eq. 7.34).
     """
     A = GrillageBucklingAnalyzer(STEEL_AH36)
 
@@ -179,7 +180,7 @@ def test_governing_mode_switches_with_layout():
 
     tight = A.check_grillage(_canonical_grillage(s_T=1800, length_x=14400), 150.0)
     assert tight.longitudinal_utilization < wide.longitudinal_utilization
-    assert tight.longitudinal_utilization == pytest.approx(1.186, abs=0.001)
+    assert tight.longitudinal_utilization == pytest.approx(1.177, abs=0.001)
     assert tight.plate_utilization == pytest.approx(0.851, abs=0.001)
 
 

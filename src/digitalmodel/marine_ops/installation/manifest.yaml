@@ -90,3 +90,15 @@ functions:
     description: "Time-domain lowering of the pile in an irregular sea"
     inputs: [system, time_s, tip_depth_m, hs_m, tp_s, gamma, seeds]
     outputs: [Lowering]
+  - name: jtube_pull_in
+    clause: "N/A (string equilibrium in a curved tube, derived in the module docstring)"
+    equation: "dT/ds = w sin(phi) + mu |eps T/R - w cos(phi)|; closed form per contact side"
+    description: "J-tube pull force split into back tension, weight, straight and bend friction; bend contact force and product curvature"
+    inputs: [path, line, friction, back_tension_kn, radial_clearance_m]
+    outputs: [top_tension_kn, components_kn, segments, peak_bending_stress_mpa]
+  - name: check_bending
+    clause: "N/A (caller-supplied allowable with its basis)"
+    equation: "utilisation = sigma_b / allowable"
+    description: "Compare peak product bending stress in the J-tube bends with a declared allowable"
+    inputs: [result, allowable_bending_stress_mpa]
+    outputs: [status, utilisation]

@@ -149,7 +149,7 @@ towing-tank accuracy criterion. No benchmark or analytical evidence gate is run.
 |---|---|---|---|
 | Mesh plus friction correlation | Empirical correlation on integrated geometry | Closed surface, wetted S and L; smooth bare hull | Box arithmetic verified; geometry cost follows mesh faces; no total-force accuracy claim |
 | Existing form-factor fit and scale transfer | Empirical fit and similarity transfer | Matched conditions and independently determined form factor | `prohaska.py`, `friction_scaling.py`; low-cost scalar/least-squares kernels; inherited assumptions still apply |
-| Existing empirical hull method | Empirical correlation | Hull coefficients | `holtrop_mennen.py`; #2020 remains open; not used as a trusted validation oracle |
+| Existing empirical hull method | Empirical correlation | Hull coefficients | `holtrop_mennen.py`; reproduces the published 1982 example; not used as a trusted validation oracle |
 | Thin-ship method | Linear-theory integral evaluated numerically | Converged sections, slender-hull assumptions | NOT_EVALUATED pending readable source and independent linear-theory benchmark; no full-bodied use or closed-form label |
 | Potential-flow panels | Numerical integral-equation method | Surface panels and boundary conditions | Follow-up; excludes turbulent separation and needs its own mesh convergence evidence |
 | RANS resistance | Numerical PDE solution | Volume/domain mesh and full conditions | Owned by #1173/#2023; no solver is invoked here and existing accuracy evidence is not promoted |

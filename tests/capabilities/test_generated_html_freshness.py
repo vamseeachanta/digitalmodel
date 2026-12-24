@@ -206,8 +206,8 @@ def test_registry_has_reasoned_complete_ownership() -> None:
     outputs = checker.all_registered_outputs(checker.REPO)
 
     assert checker.validate_registry(checker.REPO) == []
-    assert len(checker.GENERATORS) == 30
-    assert len(outputs) == 36  # includes the FFS campaign report and the showcase sidecar
+    assert len(checker.GENERATORS) == 31
+    assert len(outputs) == 37  # includes the FFS campaign report and the showcase sidecar
     assert all(reason.strip() for reason in checker.PAGE_EXCLUSIONS.values())
     assert len(checker.PAGE_EXCLUSIONS) == 22
     assert len(checker.EXCLUDED_GENERATORS) == 9
@@ -262,6 +262,21 @@ def test_parachute_report_has_scoped_ownership(monkeypatch) -> None:
     reason = checker.DISCOVERY_FALSE_POSITIVES.get(script, "")
     assert "docs/reports/modules/parachute" in reason
     assert "tests/reporting/test_parachute_module_report.py" in reason
+    assert script in checker.discover_candidate_generators(checker.REPO)
+    assert checker.validate_registry(checker.REPO) == []
+
+    monkeypatch.delitem(checker.DISCOVERY_FALSE_POSITIVES, script)
+    assert checker.validate_registry(checker.REPO) == [
+        f"unregistered candidate generator(s): {script}"
+    ]
+
+
+def test_passing_ship_report_has_scoped_ownership(monkeypatch) -> None:
+    """Keep the report discoverable and require its non-API classification."""
+    script = "scripts/reports/build_passing_ship_module_report.py"
+    reason = checker.DISCOVERY_FALSE_POSITIVES.get(script, "")
+    assert "docs/reports/modules/passing_ship" in reason
+    assert "tests/reporting/test_passing_ship_module_report.py" in reason
     assert script in checker.discover_candidate_generators(checker.REPO)
     assert checker.validate_registry(checker.REPO) == []
 
@@ -583,7 +598,7 @@ def test_readiness_shadow_regeneration(tmp_path, monkeypatch):
     from scripts.ffs import build_ffs_readiness as builder
 
     entry = next(e for e in checker.GENERATORS if e.script == "scripts/ffs/build_ffs_readiness.py")
-    registry = builder.yaml.safe_load((checker.REPO / builder.REGISTRY).read_text())
+    registry = builder.load_registry()
     assert builder.evidence_targets(builder.oc.load(), registry) <= set(entry.inputs)
     monkeypatch.setattr(checker, "GENERATORS", (entry,))
     checker.prepare_shadow(checker.REPO, tmp_path)

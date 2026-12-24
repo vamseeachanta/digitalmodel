@@ -1,6 +1,7 @@
 """Synthetic operator protocols; launch is always replaced and never native."""
 import copy
 import json
+from functools import lru_cache
 from pathlib import Path
 
 import pytest
@@ -28,6 +29,13 @@ def reapprove_manifest(bundle, approval, manifest):
     approval['manifest_sha256'] = digest_bytes(raw)
 
 
+@lru_cache(maxsize=len(ORDER))
+def _deck_bytes(case_id):
+    # Only the immutable synthetic input is shared. Each protocol can tamper
+    # with its own bundle and still exercises the live source inventory.
+    return build_case(case_id)['deck_bytes']
+
+
 @pytest.fixture
 def protocol(tmp_path):
     bundle = tmp_path / 'bundle'
@@ -36,7 +44,7 @@ def protocol(tmp_path):
     for name in ['reference.json', *[f'{case}.inp' for case in ORDER]]:
         data = b'synthetic; never a native engineering input'
         if name.endswith('.inp'):
-            data = build_case(Path(name).stem)['deck_bytes']
+            data = _deck_bytes(Path(name).stem)
         (bundle / name).write_bytes(data)
         artifacts.append({'path': name, 'sha256': digest_bytes(data)})
     manifest = {'schema': 'cylinder-b1-1', 'case_order': ORDER,

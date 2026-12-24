@@ -1,12 +1,15 @@
 """
 Extractor for environmental loading conditions from OrcaFlex models.
 """
-try:
-    import OrcFxAPI as ofx
-except ImportError:
-    ofx = None
+# #5219: routed through the orcaflex_api gate instead of `import OrcFxAPI`, so
+# importing this module never loads the binding before
+# orcaflex_api.configure() can select the OrcaFlex version.
+from digitalmodel.solvers.orcaflex.orcaflex_api import available as _orcfxapi_available
+from digitalmodel.solvers.orcaflex.orcaflex_api import lazy_api as _orcfxapi_lazy_api
 
 from ..models.loads import EnvironmentData, LoadCaseData, HydroCoeffData
+
+ofx = _orcfxapi_lazy_api() if _orcfxapi_available() else None
 
 
 def extract_loads(model: 'ofx.Model') -> EnvironmentData:

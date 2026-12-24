@@ -15,6 +15,7 @@ every observed table; observation-only calls retain their existing behavior.
 | Initial | 2026-10-28 | Remove remaining extent heuristics and reject inconsistent returned grids to prevent silent truncation; refs #2107. |
 | Independent count | 2026-11-16 | Reject mismatches against a caller-supplied deck count while preserving observation-only calls; refs #2107. |
 | Deck-aware grid | 2026-12-19 | Read declared frequencies and headings from the run's own Deck 6 and reject listed grids that differ; refs #2107. |
+| Callers find the deck | 2026-12-20 | The diffraction command line, batch processor and run extractor find and pass the deck and report the check with every result; refs #2107. |
 
 `parse_all` requires each coefficient table's frequency keys to equal the
 extracted frequency keys. Displacement keys must equal the Cartesian product
@@ -128,6 +129,48 @@ the last data card, an omitted frequency, a substituted frequency, a missing
 and a surplus heading, printed rounding at and beyond the tolerances, invalid
 declarations, the deck reader's failure modes and the converter path.
 
+### Callers find the deck
+
+`digitalmodel.hydrodynamics.diffraction.aqwa_deck_check` finds the deck of a
+listing and reports the comparison as `deck_check` with every parse:
+`status`, `deck`, `reason`, and the declared and listed frequency and heading
+counts. A mismatch raises `ValueError`; it is never a status.
+
+| Status | Meaning |
+| --- | --- |
+| `checked` | Listed frequencies and headings equal the Deck 6 declaration. |
+| `frequencies checked` | Listed frequencies equal the declaration; headings were not compared. |
+| `not checked against the deck` | No comparison was made; `reason` names why. |
+
+The deck is the `.dat` file beside the listing with the same stem, compared
+without case (`001_SHIP_RAOS.LIS` finds `001_ship_raos.dat`). Two decks that
+differ only in case raise. The callers use it as follows:
+
+| Caller | Deck used | Result carries |
+| --- | --- | --- |
+| `diffraction convert-aqwa`, `diffraction compare` | `--deck PATH`, else the deck beside the listing | a status line; the result notes |
+| `BatchProcessor` (`diffraction batch`) | `dat_file` of the configuration, else the deck beside the listing | `BatchResult.deck_check`, in the exported report; status `warning` unless `checked` |
+| `AQWAResultExtractor` | the run's recorded `input_file` (`.dat`), else the deck beside the listing | `AQWAExtractionResult.deck_check`; a recorded deck that is missing fails extraction |
+| `AQWAConverter(find_deck=True)` | the deck beside the listing | `converter.deck_check`; the result notes and source files |
+
+A deck named by the caller (`--deck`, `dat_file`) is compared strictly, as in
+`parse_aqwa_lis_file(dat_file=...)`: every limit below raises. A deck that was
+found, or recorded by the runner, is compared under these limits:
+
+| Deck | Status | Why |
+| --- | --- | --- |
+| More than one structure (`ELMn` or `FDRn` numbers) | `not checked against the deck` | The listing parser reads one table per quantity and does not attribute it to a structure. |
+| `SYMX` or `SYMY` option (columns 7-10) | `frequencies checked` | The listed heading set under a symmetry option has not been checked against a real listing. |
+| Structure grid only in `FILE`/`CSTR`/`CPDB` | `not checked against the deck` | The external database is not read. |
+| No deck found | `not checked against the deck` | Nothing to compare. |
+
+`tests/hydrodynamics/diffraction/test_aqwa_deck_check.py` covers each status
+and each caller with a hand-counted listing of 3 frequencies and 2 headings
+(3 added-mass, 3 damping and 6 RAO rows): a matching deck, a deck with 4
+frequencies, a deck with 3 headings, symmetric, two-structure and
+external-database decks, a malformed deck, and the shipped `001_ship_raos`
+pair (8 frequencies, 9 headings), which is `checked`.
+
 ## Open completeness contract
 
 An absent entire heading group cannot be inferred from observed headings.
@@ -136,10 +179,11 @@ their agreement. The optional count detects a count mismatch only when a caller
 supplies an independent declaration; omitted or `None` declarations check
 internal consistency only. Equal-sized substituted frequency grids cannot be
 detected by a count alone; the deck-aware check above detects them when a
-caller supplies `dat_file`. The deck is not discovered automatically: callers
-that do not pass it, including the diffraction CLI and batch processor, still
-check internal consistency only. Listings from runs with symmetry options or
-multiple structures have not been checked against their decks. Duplicate-key semantics and
+caller supplies `dat_file` or a deck is found beside the listing. A listing
+with no deck checks internal consistency only and is reported as `not checked
+against the deck`. Headings of runs with symmetry options and every table of
+multi-structure runs are reported, not compared: no listing of either layout
+has been checked against its deck. Duplicate-key semantics and
 unsupported listing layouts are not qualified by these probes. No licensed
 solver was imported or invoked, no solver accuracy checks were performed, and no hydrodynamic accuracy
 qualification is claimed.

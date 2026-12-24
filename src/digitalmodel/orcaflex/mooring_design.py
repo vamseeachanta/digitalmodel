@@ -7,7 +7,9 @@ Provides catenary equations, anchor radius calculation, line length estimation,
 pretension calculation, and a library of chain/wire/polyester properties.
 Supports spread mooring and turret mooring configurations.
 The companion ``mooring_design_fowt`` module checks the floating-wind watch
-circle against dynamic-cable curvature and emits a DNV-RP-0360 sidecar.
+circle against dynamic-cable curvature. It cites DNV-ST-0359 (2025-12) for
+wind-farm cable scope. Dynamic applicability is not established by the public
+scope description. The caller supplies the minimum bend radius.
 
 Does NOT require OrcFxAPI — all calculations are analytical/numerical.
 
@@ -29,9 +31,11 @@ from pydantic import BaseModel, Field
 
 from digitalmodel.citations import Citation, CitationResolutionError, CitedValue
 from digitalmodel.citations.registry import (
+    ABS_POSITION_MOORING_WIKI_PATH,
     MooringCondition,
     get_mooring_safety_factor,
 )
+from digitalmodel.common.limits import within_limit
 
 
 _INTACT_FIELD_DEFAULT: float = 1.67
@@ -105,7 +109,8 @@ class SegmentMaterial(str, Enum):
 class MooringMaterialProperties(BaseModel):
     """Material properties for a mooring line component.
 
-    Reference: API RP 2SK Table C-1, DNV-OS-E302 Table B1.
+    Reference: API RP 2SK Table C-1; DNV-OS-E302 (October 2008, amended
+    October 2009) Ch.2 Sec.2 Tables C1, C3 and E1 (#5703).
     """
 
     material: SegmentMaterial
@@ -506,7 +511,7 @@ class MooringLineDesign(BaseModel):
         if citation is None:
             raise CitationResolutionError(
                 code_id="ABS-POSITION-MOORING",
-                wiki_path="wikis/engineering/wiki/standards/abs-position-mooring.md",
+                wiki_path=ABS_POSITION_MOORING_WIKI_PATH,
                 reason=(
                     "standalone_no_citation: set DIGITALMODEL_REPO_ROOT or use "
                     "check_mbl_with_safety_factor() which degrades gracefully"
@@ -524,7 +529,7 @@ class MooringLineDesign(BaseModel):
         if citation is None:
             raise CitationResolutionError(
                 code_id="ABS-POSITION-MOORING",
-                wiki_path="wikis/engineering/wiki/standards/abs-position-mooring.md",
+                wiki_path=ABS_POSITION_MOORING_WIKI_PATH,
                 reason=(
                     "standalone_no_citation: set DIGITALMODEL_REPO_ROOT or use "
                     "check_mbl_with_safety_factor() which degrades gracefully"
@@ -573,7 +578,7 @@ class MooringLineDesign(BaseModel):
             per_segment[seg.material_key] = {
                 "utilisation_no_sf": round(util_no_sf, 4),
                 "utilisation_with_sf": round(util_with_sf, 4),
-                "passes": util_with_sf < 1.0,
+                "passes": within_limit(util_with_sf, 1.0),
             }
         return {
             "results": per_segment,
@@ -699,6 +704,9 @@ def estimate_line_length(
 
     Reference: API RP 2SK Section 5 — scope ratios typically 3-5 for catenary.
     """
+    for name, value in (("water_depth", water_depth), ("scope_ratio", scope_ratio)):
+        if not math.isfinite(value) or value <= 0:
+            raise ValueError(f"{name} must be finite and > 0, got {value}")
     length = water_depth * scope_ratio
     if catenary:
         length *= 1.10
@@ -723,7 +731,16 @@ def calculate_pretension(
 
     Returns:
         Pretension at fairlead (kN).
+
+    ``water_depth`` is not read. A negative submerged weight (a buoyant line)
+    enters squared.
     """
+    for name, value in (("horizontal_tension", horizontal_tension),
+                        ("suspended_length", suspended_length)):
+        if not math.isfinite(value) or value < 0:
+            raise ValueError(f"{name} must be finite and >= 0, got {value}")
+    if not math.isfinite(submerged_weight_per_m):
+        raise ValueError(f"submerged_weight_per_m must be finite, got {submerged_weight_per_m}")
     w_kn = submerged_weight_per_m / 1000.0
     V = w_kn * suspended_length
     return math.sqrt(horizontal_tension**2 + V**2)

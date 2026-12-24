@@ -279,12 +279,12 @@ class TestLinearDamageAccumulation:
         result = calc.calculate_damage(df, simple_curve)
         assert result["total_damage"] > 0
 
-    def test_missing_count_column_defaults_to_one(self, simple_curve):
+    def test_missing_count_column_is_refused(self, simple_curve):
+        # #5433 D2: no count is not one cycle per row.
         df = pd.DataFrame({"range": [100.0], "mean": [0.0]})
         calc = LinearDamageAccumulation()
-        result = calc.calculate_damage(df, simple_curve)
-        expected = 1.0 / 1e6
-        assert pytest.approx(result["total_damage"], rel=1e-6) == expected
+        with pytest.raises(ValueError, match="count"):
+            calc.calculate_damage(df, simple_curve)
 
     def test_missing_range_column_raises(self, simple_curve):
         df = pd.DataFrame({"stress": [100.0], "count": [1000.0]})
@@ -303,15 +303,24 @@ class TestLinearDamageAccumulation:
         result = calc.calculate_damage(df, simple_curve)
         assert result["n_stress_levels"] == 1
 
-    def test_negative_stress_range_skipped(self, simple_curve):
+    def test_negative_stress_range_refused(self, simple_curve):
         df = pd.DataFrame({
             "range": [-50.0, 100.0],
             "mean": [0.0, 0.0],
             "count": [1000.0, 1000.0],
         })
-        calc = LinearDamageAccumulation()
-        result = calc.calculate_damage(df, simple_curve)
-        assert result["n_stress_levels"] == 1
+        with pytest.raises(ValueError, match="cycle range"):
+            LinearDamageAccumulation().calculate_damage(df, simple_curve)
+
+    # Issue #6674: a timedelta count cast to nanosecond ticks, so 1 s read as 1e9 cycles.
+    def test_timedelta_cycle_count_refused(self, simple_curve):
+        df = pd.DataFrame({
+            "range": [100.0],
+            "mean": [0.0],
+            "count": pd.to_timedelta([1], unit="s"),
+        })
+        with pytest.raises(ValueError, match="cycle count must be finite numbers"):
+            LinearDamageAccumulation().calculate_damage(df, simple_curve)
 
     def test_zero_count_skipped(self, simple_curve):
         df = pd.DataFrame({
@@ -337,7 +346,7 @@ class TestLinearDamageAccumulation:
 
     def test_no_valid_cycles_zero_damage(self, simple_curve):
         df = pd.DataFrame({
-            "range": [0.0, -10.0],
+            "range": [0.0, 0.0],
             "mean": [0.0, 0.0],
             "count": [100.0, 200.0],
         })
@@ -583,9 +592,9 @@ class TestNonlinearDamageMarcoStarkey:
         # (1e-4)^0.9 > 1e-4 since exponent < 1 and base < 1
         assert result_nl["total_damage"] > result_lin["total_damage"]
 
-    def test_zero_and_negative_stress_skipped(self, simple_curve):
+    def test_zero_stress_skipped(self, simple_curve):
         df = pd.DataFrame({
-            "range": [0.0, -10.0, 100.0],
+            "range": [0.0, 0.0, 100.0],
             "mean": [0.0, 0.0, 0.0],
             "count": [100.0, 100.0, 100.0],
         })

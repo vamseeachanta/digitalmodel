@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>R0000-RPT-001-02 Rev 02 - Floating wind sizing analysis</title>
-<meta name="description" content="Floating wind sizing analysis (R0000-RPT-001-02 Rev 02) - Generic / Generic">
+<title>R0000-RPT-001-03 Rev 03 - Floating wind sizing analysis</title>
+<meta name="description" content="Floating wind sizing analysis (R0000-RPT-001-03 Rev 03) - Generic / Generic">
 <style>
   /* ============================ TOKENS ============================ */
   :root{
@@ -258,6 +258,13 @@
   .kv td:last-child{width:99%;white-space:normal;overflow-wrap:break-word}
   .kv td:last-child{color:var(--ink);font-weight:600;font-family:var(--mono);font-size:13px}
   .kv td .un{color:var(--ink-muted);font-weight:400;font-size:11px}
+  /* The revision table keeps the 440px floor. Its description wraps, and on a
+     screen narrower than the table the table scrolls inside its own section;
+     .doc{overflow-x:hidden} otherwise clipped the description and By column
+     with no cue (issue #2024 render review). */
+  .revhist th:nth-child(3),.revhist td:nth-child(3){text-align:left}
+  .revhist td:nth-child(3){white-space:normal;overflow-wrap:break-word}
+  @media screen{section:has(> table.revhist),.l2:has(> table.revhist){overflow-x:auto}}
 
   /* equation cards */
   .eq{display:grid;grid-template-columns:1fr auto;align-items:center;gap:18px;background:var(--surface);
@@ -333,6 +340,12 @@
 .chip.std .ed{color:var(--cfd);font-weight:700;margin-left:6px}
 .chip.std .prov{color:var(--ink-muted);margin-left:6px}
 .masthead .mh-legend{margin-left:auto}
+/* #1625: the chips wrap inside the masthead instead of widening the page. The
+   house masthead row has a fixed 56 px height and flex items keep their content
+   width, so on a phone the chip row pushed the page 200 px past the viewport. */
+.masthead .wrap{flex-wrap:wrap;height:auto;min-height:56px;row-gap:8px;padding-top:8px;padding-bottom:8px}
+.masthead .mh-legend{min-width:0;max-width:100%;justify-content:flex-end}
+.chip.std{max-width:100%;overflow-wrap:anywhere}
 
 /* title block */
 .titleblock{margin-top:26px;display:grid;grid-template-columns:1fr 1fr;gap:18px}
@@ -372,6 +385,9 @@ figure img,figure svg{max-width:100%;height:auto;display:block}
 .prose pre{font-family:var(--mono);font-size:13px;background:var(--surface-2);border:1px solid var(--hairline);
   border-radius:10px;padding:12px 14px;overflow-x:auto}
 .prose code{font-family:var(--mono);font-size:.9em;background:var(--surface-2);padding:1px 5px;border-radius:5px}
+/* #1625: long module names and file paths in inline code break instead of widening the page */
+.prose{overflow-wrap:break-word}
+.prose code{overflow-wrap:anywhere}
 .prose pre code{background:none;padding:0}
 
 /* references / data sources / input echo */
@@ -410,7 +426,7 @@ figure img,figure svg{max-width:100%;height:auto;display:block}
 <header class="masthead" id="report-header">
   <div class="wrap">
     <span class="brand">digitalmodel</span>
-    <span class="docno num"><b>R0000-RPT-001-02</b> &middot; Rev 02</span>
+    <span class="docno num"><b>R0000-RPT-001-03</b> &middot; Rev 03</span>
     <div class="mh-legend chips" id="header-standards">
     </div>
   </div>
@@ -424,11 +440,11 @@ figure img,figure svg{max-width:100%;height:auto;display:block}
       <div class="kv">
         <div class="cap">Document</div>
         <table>
-          <tr><td>Document number</td><td>R0000-RPT-001-02</td></tr>
-          <tr><td>Revision</td><td>02</td></tr>
+          <tr><td>Document number</td><td>R0000-RPT-001-03</td></tr>
+          <tr><td>Revision</td><td>03</td></tr>
           <tr><td>Project</td><td>Generic</td></tr>
           <tr><td>Client</td><td>Generic</td></tr>
-          <tr><td>Date</td><td>2026-10-22</td></tr>
+          <tr><td>Date</td><td>2026-12-24</td></tr>
         </table>
       </div>
       <div class="kv">
@@ -437,6 +453,9 @@ figure img,figure svg{max-width:100%;height:auto;display:block}
           <tr><td>Prepared by</td><td>&mdash;</td></tr>
           <tr><td>Checked by</td><td>&mdash;</td></tr>
           <tr><td>Approved by</td><td>&mdash;</td></tr>
+          <tr><td>AI assistance</td><td>not stated</td></tr>
+          <tr><td>Sources</td><td>case — not established · input_digest — not established · screening_input — not established</td></tr>
+          <tr><td>Independent check</td><td>not established</td></tr>
           <tr><td>Standards</td><td>&mdash;</td></tr>
         </table>
       </div>
@@ -449,6 +468,7 @@ figure img,figure svg{max-width:100%;height:auto;display:block}
           <tr><td>00</td><td>2026-10-20</td><td>Initial offline mapping example; identify data needed for coupled analysis.</td><td></td><td></td><td></td></tr>
           <tr><td>01</td><td>2026-10-22</td><td>Require explicit mass basis and spectral waves; publish UTF-8 outputs after validation and record the hull equilibrium gap.</td><td></td><td></td><td></td></tr>
           <tr><td>02</td><td>2026-10-22</td><td>Correct screening limits and basis; retain output directory permissions.</td><td></td><td></td><td></td></tr>
+          <tr><td>03</td><td>2026-12-24</td><td>Validate the diffraction input against the repository schema without loading the solver subpackage.</td><td></td><td></td><td></td></tr>
         </tbody>
       </table>
     </div>
@@ -496,6 +516,7 @@ figure img,figure svg{max-width:100%;height:auto;display:block}
             <tr><td>00</td><td>2026-10-20</td><td>Initial offline mapping example; identify data needed for coupled analysis.</td></tr>
             <tr><td>01</td><td>2026-10-22</td><td>Require explicit mass basis and spectral waves; publish UTF-8 outputs after validation and record the hull equilibrium gap.</td></tr>
             <tr><td>02</td><td>2026-10-22</td><td>Correct screening limits and basis; retain output directory permissions.</td></tr>
+            <tr><td>03</td><td>2026-12-24</td><td>Validate the diffraction input against the repository schema without loading the solver subpackage.</td></tr>
           </tbody>
         </table>
       </div>
@@ -591,7 +612,6 @@ figure img,figure svg{max-width:100%;height:auto;display:block}
             <tr><th>Check</th><th>Status</th><th>Way forward</th></tr>
           </thead>
           <tbody>
-            <tr><td>diffraction_schema</td><td>NOT_EVALUATED</td><td>Diffraction package initialization imports solver components; validation deferred.</td></tr>
             <tr><td>mesh_quality</td><td>NOT_EVALUATED</td><td>Supply a wetted hull mesh consistent with the sized geometry; no mesh is inferred.</td></tr>
             <tr><td>diffraction_import</td><td>NOT_EVALUATED</td><td>Import new radiation, added-mass, damping and load-RAO data for this geometry.</td></tr>
             <tr><td>topside_inventory</td><td>NOT_EVALUATED</td><td>Confirm separate RNA/tower mass, CG and inertia in the supplied template.</td></tr>
@@ -624,7 +644,7 @@ figure img,figure svg{max-width:100%;height:auto;display:block}
         <table class="sources">
           <thead><tr><th>Kind</th><th>Identifier</th><th>Digest</th><th>Retrieved</th><th>Description</th></tr></thead>
           <tbody>
-            <tr><td>input</td><td>shared-input</td><td>sha256:c5aff8d4af7467f1e9947cc79480223eb5337749ccf0f06dec60839739c3475b</td><td></td><td>Canonical sizing and template input</td></tr>
+            <tr><td>input</td><td>shared-input</td><td>sha256:736bfa4f81cce06c0ac4098c8c1123b958bd62edc3ac9f0d8cad43dac06ddf60</td><td></td><td>Canonical sizing and template input</td></tr>
           </tbody>
         </table>
       </div>
@@ -639,7 +659,7 @@ figure img,figure svg{max-width:100%;height:auto;display:block}
             <thead><tr><th>Key</th><th>Value</th></tr></thead>
             <tbody>
               <tr><td>case</td><td>generic-barge</td></tr>
-              <tr><td>input_digest</td><td>c5aff8d4af7467f1e9947cc79480223eb5337749ccf0f06dec60839739c3475b</td></tr>
+              <tr><td>input_digest</td><td>736bfa4f81cce06c0ac4098c8c1123b958bd62edc3ac9f0d8cad43dac06ddf60</td></tr>
               <tr><td>screening_input</td><td>shared-input.json</td></tr>
             </tbody>
           </table>
@@ -655,7 +675,7 @@ figure img,figure svg{max-width:100%;height:auto;display:block}
       <div>
         <h3>Document</h3>
         <ul>
-          <li><span class="k">Number</span> R0000-RPT-001-02 &middot; Rev 02</li>
+          <li><span class="k">Number</span> R0000-RPT-001-03 &middot; Rev 03</li>
           <li><span class="k">Project</span> Generic</li>
           <li><span class="k">Client</span> Generic</li>
         </ul>
@@ -677,7 +697,7 @@ figure img,figure svg{max-width:100%;height:auto;display:block}
       </div>
     </div>
     <div class="foot-bar">
-      <span>R0000-RPT-001-02 Rev 02 &middot; Floating wind sizing analysis</span>
+      <span>R0000-RPT-001-03 Rev 03 &middot; Floating wind sizing analysis</span>
       <span class="pdf" id="pdf-status">PDF: derivative of this HTML; render status in the manifest</span>
     </div>
   </div>

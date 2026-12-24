@@ -20,7 +20,6 @@ of accuracy, and a GCI. Also records the run-time-estimator prediction vs actual
 Runs the cases with an in-process thread pool (uncapped per case). Reuses the
 validated free-decay framework in sloshing_2d.py.
 
-    source /usr/lib/openfoam/openfoam2312/etc/bashrc
     uv run python scripts/cfd/run_sloshing_convergence.py --work-dir $HOME/sloshing_cfd_work
 """
 from __future__ import annotations
@@ -28,16 +27,21 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
+import numpy as np
+
+from digitalmodel.solvers.openfoam_runtime import recorded_run
 from digitalmodel.solvers.openfoam.runner import OpenFOAMRunConfig, OpenFOAMRunner
 from digitalmodel.solvers.openfoam.validation.sloshing_2d import (
     SloshingFreeDecayConfig,
     analyze_free_decay,
     build_free_decay_case,
 )
+from digitalmodel.verification import GridConvergenceError, observed_order
 
 _REPO = Path(__file__).resolve().parents[2]
 _MANIFEST = _REPO / "docs" / "api" / "cfd" / "sloshing-convergence.json"
@@ -73,7 +77,7 @@ def _case(work_dir: Path, cpb: int, dt: float, tag: str) -> Dict[str, Any]:
     row: Dict[str, Any] = {
         "tag": tag, "cells_per_breadth": cpb, "cells": cells, "dt": dt,
         "timesteps": timesteps, "cell_size": round(BREADTH / cpb, 6),
-        "status": res.status.value, "runtime_s": round(res.duration_seconds, 1),
+        **res.metadata, "status": res.status.value, "runtime_s": round(res.duration_seconds, 1),
         "predicted_runtime_s": round(STATIC_RATE_US * 1e-6 * cells * timesteps, 1),
     }
     if res.status.value == "completed":
@@ -88,33 +92,69 @@ def _case(work_dir: Path, cpb: int, dt: float, tag: str) -> Dict[str, Any]:
     return row
 
 
+def _input_eps(x: Any) -> float:
+    """Machine epsilon of a scalar's floating type; binary64 for Python and integer types."""
+    dtype = getattr(x, "dtype", None)
+    if dtype is not None and np.issubdtype(dtype, np.floating):
+        return max(float(np.finfo(dtype).eps), sys.float_info.epsilon)
+    return sys.float_info.epsilon
+
+
 def _richardson(cpbs: List[int], freqs: List[float]) -> Optional[Dict[str, float]]:
     """Richardson extrapolation + GCI from the three finest (uniform-refinement) grids.
 
     Uses cell size h ∝ 1/cpb. Returns observed order p, extrapolated f0, and the
-    fine-grid GCI (Roache, Fs=1.25). Needs a monotone triple with a non-degenerate ratio.
+    fine-grid GCI (Roache, Fs=1.25), using the Celik et al. (2008) extrapolation
+    and GCI formulas. Only monotonic convergence is accepted: ITTC 7.5-03-01-01
+    Rev. 02 (2008), p. 5, Eqs. 9-12, restricts generalized Richardson extrapolation
+    to 0 < R < 1 with R = e21/e32 (fine-first). Returns None otherwise, and
+    when the fine value is 0 (the relative GCI is undefined).
     """
-    if len(cpbs) < 3:
+    if len(cpbs) < 3 or len(freqs) != len(cpbs):
         return None
     # three finest
     idx = sorted(range(len(cpbs)), key=lambda i: cpbs[i])[-3:]
     c1, c2, c3 = (cpbs[i] for i in idx)          # coarse->fine by cpb ascending
-    f1, f2, f3 = (freqs[i] for i in idx)
+    try:
+        f1, f2, f3 = (float(freqs[i]) for i in idx)
+    except (TypeError, ValueError):              # missing (None) or non-numeric value
+        return None
+    # Machine epsilon of the coarsest input precision (float32 inputs carry
+    # ~1.2e-7 relative roundoff, binary64 ~2.2e-16).
+    eps = max(_input_eps(freqs[i]) for i in idx)
     h1, h2, h3 = 1.0 / c1, 1.0 / c2, 1.0 / c3    # coarse->fine cell size (h1>h2>h3)
     r21 = h1 / h2
     r32 = h2 / h3
+    if not all(math.isfinite(f) for f in (f1, f2, f3)):
+        return None
     e21 = f2 - f1
     e32 = f3 - f2
-    if e32 == 0 or e21 == 0 or (e32 / e21) <= 0:
+    # Roundoff in the inputs and subtractions: in binary64, decimal steps of
+    # 0.1 Hz become 0.10000000000000009 and 0.09999999999999987. Steps, or a
+    # change in step size, within this allowance are treated as zero (#5969).
+    tol = 8.0 * eps * max(abs(f1), abs(f2), abs(f3))
+    if abs(e21) <= tol or abs(e32) <= tol:
         return None
-    # constant-ratio Richardson (approx if ratios differ slightly)
-    r = 0.5 * (r21 + r32)
+    # Monotonic convergence only (ITTC 0 < R < 1): same-sign differences that
+    # shrink with refinement by more than roundoff. Divergent, oscillatory or
+    # equal differences give p <= 0 or no estimate.
+    if (e32 / e21) <= 0 or abs(e21) - abs(e32) <= tol:
+        return None
+    # Celik et al. (2008) Eq. (3) with both ratios, not a mean ratio (#5968).
+    # Celik numbers fine first: its r21 is our r32 (fine pair).
     try:
-        p = math.log(abs(e21 / e32)) / math.log(r)
-    except (ValueError, ZeroDivisionError):
+        p = observed_order(e21 / e32, r32, r21)
+    except GridConvergenceError:
         return None
-    f0 = f3 + (f3 - f2) / (r ** p - 1.0)         # extrapolated (h->0)
-    gci_fine = 1.25 * abs((f3 - f2) / f3) / (r ** p - 1.0)
+    denom = r32 ** p - 1.0                       # Eq. (3) order, fine pair
+    if not (math.isfinite(p) and p > 0 and denom > 0):
+        return None
+    f0 = f3 + (f3 - f2) / denom                  # extrapolated (h->0)
+    if f3 == 0.0:                                # relative GCI |e32/f_fine| is undefined
+        return None
+    gci_fine = 1.25 * abs((f3 - f2) / f3) / denom
+    if not (math.isfinite(f0) and math.isfinite(gci_fine)):
+        return None
     return {"observed_order_p": round(p, 3),
             "extrapolated_freq_hz": round(f0, 6),
             "gci_fine_pct": round(gci_fine * 100, 4)}
@@ -155,13 +195,13 @@ def main(argv: List[str] | None = None) -> int:
         "meta": {"generated_by": "scripts/cfd/run_sloshing_convergence.py",
                  "epic": "#1429", "issue": "#1433",
                  "case": f"rectangular free-decay, L={BREADTH} m, h/L={FILL_LEVEL}",
-                 "solver": "interFoam (VOF), OpenFOAM ESI v2312",
+                 "solver": "interFoam (VOF), OpenCFD OpenFOAM",
                  "note": "h/L=0.30 lands exactly on a cell face for every mesh, so the analytical target is identical."},
         "analytical_freq_hz": mesh[0]["freq_analytical_hz"] if mesh else None,
-        "mesh_sweep": [{k: r[k] for k in ("cells_per_breadth", "cells", "dt", "freq_meas_hz",
-                        "rel_error_pct", "runtime_s", "predicted_runtime_s")} for r in mesh],
-        "dt_sweep": [{k: r[k] for k in ("dt", "cells_per_breadth", "timesteps", "freq_meas_hz",
-                      "rel_error_pct", "runtime_s")} for r in dt_rows],
+        "mesh_sweep": [{**recorded_run(r), **{k: r[k] for k in ("cells_per_breadth", "cells", "dt", "freq_meas_hz",
+                        "rel_error_pct", "runtime_s", "predicted_runtime_s")}} for r in mesh],
+        "dt_sweep": [{**recorded_run(r), **{k: r[k] for k in ("dt", "cells_per_breadth", "timesteps", "freq_meas_hz",
+                      "rel_error_pct", "runtime_s")}} for r in dt_rows],
         "richardson": rich,
     }
     _MANIFEST.parent.mkdir(parents=True, exist_ok=True)

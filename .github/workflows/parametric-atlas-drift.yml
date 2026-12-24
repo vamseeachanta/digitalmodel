@@ -15,48 +15,39 @@
 name: Parametric atlas drift
 
 on:
-  # Pull requests no longer run this (about 3 minutes); pushes to main and
-  # develop do, and the nightly full run covers tests/parametric.
-  # Owner decision, 17 Dec 2026: PR checks finish in 2 to 3 minutes.
+  # pr-docs-atlas calls both jobs only for changes to their inputs.
+  workflow_call:
   push:
     branches: [main, develop]
-    # The atlas build basis: workflow sources, registry, input templates (examples/),
-    # specs and fixtures under tests/ and scripts/, and the committed atlases.
-    paths:
-      - "src/**"
-      - "atlases/**"
-      - "examples/**"
-      - "tests/**"
-      - "scripts/**"
-      - "data/**"
-      - "docs/registry/**"
-      - "docs/standards/**"
-      - "pyproject.toml"
-      - "uv.lock"
-      - ".github/workflows/parametric-atlas-drift.yml"
+  schedule:
+    - cron: "47 6 * * *"
   workflow_dispatch:
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || github.event_name == 'push' && format('push-{0}', github.ref) || format('run-{0}', github.run_id) }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'push' }}
+  group: Parametric atlas drift-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || format('run-{0}', github.run_id) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
 
+env:
+  UV_PYTHON: "3.12"
+
 jobs:
   atlas-drift:
     name: Atlas staleness check
-    # Draft pull requests wait: the gates start when the pull request is marked ready.
-    if: ${{ github.event_name != 'pull_request' || !github.event.pull_request.draft }}
-    # GitHub-hosted: one job per main push, no local data or licence (licensed-solver drift is
-    # only reported). On the busy self-hosted pool it queued for hours behind the domain shards.
+    # Draft pull requests run the same checks as ready ones: agents keep number-changing
+    # pull requests in draft until a second reader approves, and that review needs CI evidence.
     timeout-minutes: 15
-    runs-on: ubuntu-latest
+    runs-on: &atlas-runner >-
+      ${{ (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'))
+          && fromJSON('["self-hosted","Linux","X64"]') || 'ubuntu-latest' }}
     steps:
       - &atlas-checkout
         name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
+          persist-credentials: false
           repository: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
 
@@ -130,14 +121,15 @@ jobs:
           printf 'tip=%s\n' "$tip" >> "$GITHUB_OUTPUT"
 
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: '3.12'
 
       - name: Install uv
-        run: |
-          curl -LsSf https://astral.sh/uv/install.sh | sh
-          echo "$HOME/.cargo/bin" >> $GITHUB_PATH
+        uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5
+        with: &atlas-cache
+          enable-cache: ${{ runner.environment != 'self-hosted' }}
+          cache-local-path: ${{ runner.environment == 'self-hosted' && '~/.cache/uv-ci' || '' }}
 
       - name: Create virtual environment and install
         run: |
@@ -152,11 +144,12 @@ jobs:
   parametric-tests:
     name: Parametric package tests
     timeout-minutes: 15
-    runs-on: ubuntu-latest
+    runs-on: *atlas-runner
     steps:
       - name: Checkout code with full history
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
+          persist-credentials: false
           repository: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           fetch-depth: 0
@@ -172,10 +165,11 @@ jobs:
           git config maintenance.auto false
           git fetch --no-tags "$DEFAULT_REPOSITORY_URL" \
             "+refs/heads/${DEFAULT_BRANCH}:refs/remotes/origin/${DEFAULT_BRANCH}"
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: '3.12'
-      - uses: astral-sh/setup-uv@v5
+      - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5
+        with: *atlas-cache
       - name: Test parametric package
         run: |
           uv run --no-sources --extra test \

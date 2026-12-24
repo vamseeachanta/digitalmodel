@@ -4,9 +4,13 @@ ABOUTME: Natural frequency calculator for tubular members using beam vibration
 theory with added mass effects and different boundary conditions.
 """
 
+import math
+
 import numpy as np
 from typing import List, Optional
 import logging
+
+from digitalmodel.common.limits import within_limit
 
 from .models import (
     TubularMember,
@@ -287,7 +291,17 @@ class FrequencyCalculator:
 
         Returns:
             Effective tension (N)
+
+        Raises:
+            ValueError: top_tension is not finite, or depth is not finite
+                and within [0, member.length].
         """
+        if not math.isfinite(top_tension):
+            raise ValueError('top_tension must be finite')
+        if not math.isfinite(depth) or not 0.0 <= depth <= member.length:
+            raise ValueError(
+                f'depth must be finite and within [0, {member.length}] m'
+            )
         if not include_weight:
             return top_tension
 
@@ -338,4 +352,4 @@ class FrequencyCalculator:
             depth=member.length
         )
 
-        return T_bottom >= min_tension
+        return within_limit(min_tension, T_bottom)

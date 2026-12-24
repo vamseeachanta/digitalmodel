@@ -241,21 +241,22 @@ class TestComputeRadiiOfGyration:
         assert result["r_yy"] == pytest.approx(20.0, rel=1e-6)
         assert result["r_zz"] == pytest.approx(22.0, rel=1e-6)
 
-    def test_zero_mass_returns_empty(self):
+    def test_zero_mass_is_not_evaluated(self):
         hs = _make_hydrostatic(mass=0.0)
         result = compute_radii_of_gyration(hs)
-        assert result == {}
+        assert result == {"r_xx": None, "r_yy": None, "r_zz": None}
 
-    def test_negative_mass_returns_empty(self):
+    def test_negative_mass_is_not_evaluated(self):
         hs = _make_hydrostatic(mass=-100.0)
         result = compute_radii_of_gyration(hs)
-        assert result == {}
+        assert result == {"r_xx": None, "r_yy": None, "r_zz": None}
 
-    def test_zero_inertia_returns_zero_radius(self):
-        """If I_44 = 0 but M > 0, radius should be 0."""
+    def test_zero_inertia_is_not_evaluated(self):
+        """A body with mass cannot have I_44 = 0 (D2-16)."""
         hs = _make_hydrostatic(r_xx=0.0)
         result = compute_radii_of_gyration(hs)
-        assert result["r_xx"] == pytest.approx(0.0)
+        assert result["r_xx"] is None
+        assert result["r_yy"] == pytest.approx(20.0)
 
     def test_returns_three_keys(self):
         hs = _make_hydrostatic()
@@ -726,14 +727,14 @@ class TestGenerateExecutiveWarnings:
         assert any("CRITICAL" in w for w in warnings)
 
     def test_low_gm_warning(self):
-        """GM_T < 1.0m triggers WARNING (DNV-OS-C301 threshold)."""
+        """GM_T < 1.0m triggers WARNING (0030/ND 10.2.4 floor; OS-C301 states none)."""
         rd = DiffractionReportData(
             vessel_name="LowGMVessel",
             gm_transverse=0.8,
         )
         warnings = generate_executive_warnings(rd)
         assert any("WARNING" in w and "Low GM_T" in w for w in warnings)
-        assert any("DNV-OS-C301" in w for w in warnings)
+        assert any("0030/ND" in w and "10.2.4" in w for w in warnings)
 
     def test_gm_exactly_1_no_warning(self):
         """GM_T = 1.0m should NOT trigger low GM warning."""

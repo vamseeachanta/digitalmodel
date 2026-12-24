@@ -22,7 +22,7 @@ import pytest
 
 from digitalmodel.citations import CitationResolutionError
 from digitalmodel.citations.resolver import (
-    ROUTING_RULE_URL,
+    ROUTING_RULE_REFERENCE,
     resolve_wiki_base,
     resolve_wiki_path,
     _validate_clone,
@@ -265,8 +265,32 @@ def test_resolver_fail_closed_message_is_actionable(tmp_path, monkeypatch, isola
     assert "LLM_WIKI_PATH" in msg
     assert configured_remote not in msg
     assert 'git clone "$DIGITALMODEL_WIKI_URL"' in msg
-    assert "codes-standards-data-routing" in msg or ROUTING_RULE_URL in msg
+    assert ROUTING_RULE_REFERENCE in msg
     assert "export LLM_WIKI_PATH=" in msg
+
+
+def test_routing_rule_is_a_reference_without_a_link():
+    """The rule lives in a private repository, so no link to it may be shown."""
+    import digitalmodel.citations as citations
+
+    assert "codes-standards-data-routing" in ROUTING_RULE_REFERENCE
+    assert "://" not in ROUTING_RULE_REFERENCE
+    assert citations.ROUTING_RULE_REFERENCE is ROUTING_RULE_REFERENCE
+    assert not hasattr(citations, "ROUTING_RULE_URL")
+
+
+def test_unconfigured_message_has_no_web_link(tmp_path, monkeypatch):
+    """The setup message must not send a reader to a page that is not public."""
+    from digitalmodel.citations import resolver
+
+    monkeypatch.delenv("LLM_WIKI_PATH", raising=False)
+    monkeypatch.delenv("DIGITALMODEL_REPO_ROOT", raising=False)
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "config"))
+    monkeypatch.setattr(resolver, "_KNOWN_LOCAL_CLONES", ())
+    monkeypatch.setattr(resolver, "__file__", str(tmp_path / "resolver.py"))
+    with pytest.raises(CitationResolutionError) as exc:
+        resolve_wiki_base()
+    assert "://" not in str(exc.value)
 
 
 # ---------------------------------------------------------------------------
@@ -276,13 +300,15 @@ def test_resolver_fail_closed_message_is_actionable(tmp_path, monkeypatch, isola
 
 def test_resolver_info_log_on_success(tmp_path, monkeypatch, caplog):
     """Successful resolution emits an INFO log naming the resolved base."""
+    # Exercise the non-home case even when the test runner puts TMPDIR under home.
+    monkeypatch.setattr(Path, "home", classmethod(lambda cls: tmp_path / "home"))
     standalone = _make_standalone_clone(tmp_path / "ok")
     monkeypatch.setenv("LLM_WIKI_PATH", str(standalone))
 
     with caplog.at_level(logging.INFO, logger="digitalmodel.citations.resolver"):
         resolve_wiki_base()
     info_records = [r for r in caplog.records if r.levelno == logging.INFO]
-    assert any(str(standalone) in r.getMessage() for r in info_records)
+    assert any(standalone.as_posix() in r.getMessage() for r in info_records)
 
 
 def test_resolver_error_log_on_failure(tmp_path, monkeypatch, caplog, isolated_known_clones):

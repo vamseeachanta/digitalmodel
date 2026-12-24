@@ -7,7 +7,8 @@ tidy table with a per-variant verdict.
 
 Checks (closed-form / licence-free first tier)
 ----------------------------------------------
-1. **Stability** -- intact ``GM`` against a minimum (DNV-OS-C301 style floor).
+1. **Stability** -- intact ``GM`` against a caller-set minimum (default 1.0 m;
+   DNV-OS-C301 (April 2011) states no GM minimum, see ``ScreeningCriteria``).
 2. **Motion** -- a dynamic-amplification proxy: the rigid-body natural period vs
    the load-case peak wave period ``Tp``. A hull resonant with the sea state
    amplifies; one well separated does not.
@@ -41,6 +42,7 @@ from digitalmodel.floating_wind.floaters import (
     build_floater,
 )
 from digitalmodel.orcaflex.batch_parametric import ParameterSweep, ParametricStudy
+from digitalmodel.common.limits import within_limit
 
 __all__ = [
     "LoadCase",
@@ -70,7 +72,13 @@ class LoadCase(BaseModel):
 class ScreeningCriteria(BaseModel):
     """Acceptance thresholds for the four screening checks."""
 
-    gm_min_m: float = Field(1.0, description="Minimum intact metacentric height (m)")
+    gm_min_m: float = Field(
+        1.0,
+        description=("Minimum intact metacentric height (m). Default 1.0 m: Noble Denton "
+                     "0030/ND (Rev 6.1) 10.2.4 normally requires about 1.0 m for marine "
+                     "transportations; DNV-OS-C301 (April 2011) states no GM minimum. "
+                     "Set the floor that the governing floating-wind standard gives."),
+    )
     daf_limit: float = Field(
         2.0, gt=1.0, description="Max acceptable dynamic-amplification factor"
     )
@@ -123,9 +131,9 @@ def _stability_check(p: FloaterProperties, c: ScreeningCriteria) -> CheckResult:
         name="stability",
         value=p.GM_m,
         limit=c.gm_min_m,
-        passed=margin >= 0.0,
+        passed=within_limit(c.gm_min_m, p.GM_m),
         margin=margin,
-        basis="intact GM vs minimum (DNV-OS-C301)",
+        basis="intact GM vs caller-set minimum (default 1.0 m, 0030/ND 10.2.4; DNV-OS-C301 states none)",
     )
 
 
@@ -140,7 +148,7 @@ def _motion_check(
         name="motion",
         value=governing,
         limit=c.daf_limit,
-        passed=margin >= 0.0,
+        passed=within_limit(governing, c.daf_limit),
         margin=margin,
         basis=f"max(heave,pitch) DAF at Tp={lc.tp_s:g}s",
     )
@@ -192,7 +200,7 @@ def _mooring_check(
         name="mooring",
         value=offset,
         limit=c.max_offset_m,
-        passed=margin >= 0.0,
+        passed=within_limit(offset, c.max_offset_m),
         margin=margin,
         basis="steady offset magnitude = |load| / mooring stiffness vs allowable",
     )

@@ -1,9 +1,17 @@
-"""Selected towing gear checks outside ice, DNV-ST-N001 (December 2023)."""
+"""Selected towing gear checks outside ice, DNV-ST-N001 (December 2023).
+
+The towline and connection factors were verified against Noble Denton
+0030/ND Rev 6.1 (June 2016), 13.2.1, Table 13-1 and 13.2.4, the guideline
+that DNV-ST-N001 replaced; the values are the same
+(``citations/edition_evidence.yaml``, ``noble-denton-0030nd-2016-towing-gear``).
+"""
 
 from dataclasses import dataclass
 
+from digitalmodel.common.limits import within_limit
 from digitalmodel.tug.constants import GRAVITY_M_S2
 
+from ._validation import efficiency as check_efficiency
 from ._validation import nonnegative, positive
 
 _N_PER_TF = 1000 * GRAVITY_M_S2
@@ -24,8 +32,7 @@ class TowEquipment:
             towline_mbl_n=self.towline_mbl_n,
             bridle_leg_ulc_n=self.bridle_leg_ulc_n,
         )
-        if not 0 < self.efficiency <= 1:
-            raise ValueError("efficiency must be in (0, 1]")
+        check_efficiency(self.efficiency)
 
 
 @dataclass(frozen=True)
@@ -59,6 +66,6 @@ def check_towing_gear(
     return GearCheck(
         required,
         leg,
-        equipment.towline_mbl_n >= required,
-        equipment.bridle_leg_ulc_n >= leg,
+        within_limit(required, equipment.towline_mbl_n),
+        within_limit(leg, equipment.bridle_leg_ulc_n),
     )

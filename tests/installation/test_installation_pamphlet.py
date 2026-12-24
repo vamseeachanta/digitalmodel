@@ -86,6 +86,43 @@ def _assemble(vessel_info, lifts, basis, runs=None):
     )
 
 
+def test_lift_verdict_and_governing_item_use_full_precision(monkeypatch, vessel_info):
+    """At 130 te SWL, masses 100 and 100.04 te × 1.30 use 100 and 100.04%."""
+    from types import SimpleNamespace
+
+    from digitalmodel.marine_ops.installation import vessel_suitability
+
+    monkeypatch.setattr(
+        vessel_suitability, "assess_named", lambda name, req: SimpleNamespace(swl_at_radius_te=130.0)
+    )
+    items = [{"item": "At limit", "mass_air_te": 100.0},
+             {"item": "Overload", "mass_air_te": 100.04}]
+    result = _assemble(vessel_info, items, "barge")
+    table = render_pamphlet_html(result, "test").split("Lift Suitability")[1].split("<h2>")[0]
+    assert "100.04%" in table and "<b>FAIL</b>" in table
+    assert table.count(">PASS<") == 1
+    assert "Lift capacity is exceeded" in table
+    assert "highest crane use: Overload" in table and "at 100.04% of SWL" in table
+    assert 'class="note g"' not in table
+    assert result["lifts"][1]["utilization_pct"] == pytest.approx(100.04)
+
+
+@pytest.mark.parametrize("capacity", [None, 0.0, -1.0, float("nan"), float("inf")])
+def test_unusable_capacity_cannot_show_a_green_lift_note(monkeypatch, vessel_info, capacity):
+    from types import SimpleNamespace
+
+    from digitalmodel.marine_ops.installation import vessel_suitability
+
+    monkeypatch.setattr(
+        vessel_suitability, "assess_named", lambda name, req: SimpleNamespace(swl_at_radius_te=capacity)
+    )
+    result = _assemble(vessel_info, [{"item": "Unrated", "mass_air_te": 10.0}], "barge")
+    table = render_pamphlet_html(result, "test").split("Lift Suitability")[1].split("<h2>")[0]
+    assert "NOT EVALUATED" in table and "Lift capacity is not evaluated" in table
+    assert 'class="note g"' not in table and ">PASS<" not in table
+    assert result["lifts"][0]["utilization_pct"] is None
+
+
 # ---------------------------------------------------------------- select_rao_basis
 def test_select_rao_basis_empty_is_barge():
     assert calc.select_rao_basis([]) == "barge"
@@ -311,6 +348,16 @@ def test_render_contains_core_sections(vessel_info, lifts):
     # live monitor widget is present but is the optional client-side script
     assert "marine-api.open-meteo.com" in html
     assert "Analysis progress" in html
+
+
+def test_deck_area_without_cited_value_is_not_printed(vessel_info, lifts):
+    """HLV-A's deck area is a generic assumption, so the pamphlet prints no number."""
+    assert vessel_info["deck_area_m2"] is None
+    html = render_pamphlet_html(_assemble(vessel_info, lifts, "drillship", runs=[DRILLSHIP_RUN]), "LBL")
+    assert "<td>Free deck area</td><td>— (no cited value)</td>" in html
+    cited = dict(vessel_info, deck_area_m2=5500.0)
+    html = render_pamphlet_html(_assemble(cited, lifts, "drillship", runs=[DRILLSHIP_RUN]), "LBL")
+    assert "<td>Free deck area</td><td>5,500 m&sup2;</td>" in html
 
 
 # ---------------------------------------------------------------- scan helper

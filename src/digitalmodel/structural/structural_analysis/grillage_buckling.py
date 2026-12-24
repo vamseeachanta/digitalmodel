@@ -99,9 +99,11 @@ from typing import Dict
 import numpy as np
 
 from digitalmodel.codes import DNV_RP_C201
+from digitalmodel.common import validate as _v
+from digitalmodel.common.limits import within_limit
 
 from .models import MaterialProperties, PlateGeometry
-from .buckling import PlateBucklingAnalyzer
+from .buckling import PlateBucklingAnalyzer, _require_gamma_m
 from .panel_buckling import (
     StiffenerGeometry,
     StiffenedPanelGeometry,
@@ -373,6 +375,11 @@ class GrillageBucklingAnalyzer:
         gamma_m: float = 1.15,
     ) -> GrillageBucklingResult:
         """Run all four modes and report the governing (most-utilised) one."""
+        # max(modes, key=...) skips a NaN utilisation, so a NaN stress used to
+        # drop its mode and report the remaining ones as a pass.
+        for name, value in (("sigma_x", sigma_x), ("sigma_y", sigma_y), ("tau", tau)):
+            _v.finite(name, value)
+        _require_gamma_m(gamma_m)
         # Mode 1: plate field (between both stiffener families).
         plate_res = self.plate_field(
             g, sigma_x, sigma_y=sigma_y, tau=tau, gamma_m=gamma_m
@@ -454,7 +461,7 @@ class GrillageBucklingAnalyzer:
             overall_critical_stress=overall["sigma_cr"],
             overall_half_waves=int(overall["m"]),
             overall_mode_applicable=bool(overall["applicable"]),
-            passes=bool(governing_util <= 1.0),
+            passes=bool(within_limit(governing_util, 1.0)),
             details=details,
             code_reference=GRILLAGE_CODE_REFERENCE,
         )

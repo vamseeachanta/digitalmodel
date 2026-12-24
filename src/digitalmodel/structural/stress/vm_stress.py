@@ -243,6 +243,11 @@ class PipeStressAnalyzer:
         """
         Calculate pressure-induced stresses in pipe
 
+        Thin-wall hoop stress on the inner radius,
+        sigma_h = (p_i - p_o) * r_i / t; radial stress -p_i (inner surface);
+        closed-end axial stress (p_i - p_o) * r_i^2 / (r_o^2 - r_i^2).
+        No standard is stated in source for this variant.
+
         Args:
             internal_pressure: Internal pressure (Pa)
             external_pressure: External pressure (Pa)
@@ -250,6 +255,11 @@ class PipeStressAnalyzer:
         Returns:
             Dictionary containing radial, circumferential, and axial stresses
         """
+        # NaN compared False against the negative guard and flowed out (#6291).
+        for name, value in (("internal_pressure", internal_pressure),
+                            ("external_pressure", external_pressure)):
+            if not math.isfinite(value):
+                raise ValueError(f"{name} must be finite, got {value}")
         if internal_pressure < 0 or external_pressure < 0:
             raise ValueError("Pressures must be non-negative")
 

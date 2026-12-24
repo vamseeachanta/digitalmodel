@@ -13,11 +13,14 @@ consumer helper degrades.
 
 from __future__ import annotations
 
+import datetime
+import math
 import shutil
 import time
 import warnings
 from pathlib import Path, PureWindowsPath
 
+import numpy as np
 import pytest
 
 from digitalmodel.citations.resolver import find_wiki_content_root
@@ -90,6 +93,29 @@ def test_get_riser_dff_emits_f201_citation():
     assert cv.citation.revision == "2010"
     assert cv.citation.source_sibling == "generic"
     assert cv.units == "dimensionless"
+
+
+def test_get_riser_dff_without_class_states_high_class_basis():
+    # #2742 item 3: 10.0 is the DNV-OS-F201 High-class value; the note must say so.
+    cv = getters.get_riser_dff(repo_root=_fixture_repo_root())
+    assert "High safety class (no safety_class given): DFF 10.0" in cv.citation.note
+    assert "Low 3.0, Normal 6.0, High 10.0" in cv.citation.note
+
+
+@pytest.mark.parametrize(("safety_class", "expected"),
+                         [("low", 3.0), ("normal", 6.0), ("high", 10.0)])
+def test_get_riser_dff_by_safety_class(safety_class, expected):
+    cv = getters.get_riser_dff(safety_class=safety_class, repo_root=_fixture_repo_root())
+    assert cv.value == expected
+    assert f"{safety_class.capitalize()} safety class" in cv.citation.note
+    assert cv.citation.code_id == "dnv-os-f201"
+
+
+def test_get_riser_dff_override_cites_class_value():
+    cv = getters.get_riser_dff(safety_class="normal", override=4.0,
+                               repo_root=_fixture_repo_root())
+    assert cv.value == 4.0
+    assert cv.citation.note == "user override; standard value 6.0 (Normal safety class)"
 
 
 def test_get_riser_scf_emits_c203_citation():
@@ -521,3 +547,91 @@ def test_user_override_wins_for_von_mises_and_angle_limits():
         limit = getters.get_flexjoint_angle_limit(kind, override=1.5, repo_root=root)
         assert limit.value == 1.5
         assert limit.citation.note == f"user override; standard value {standard}"
+
+
+# -- #3272: SCF clause locator and override domain --------------------------------
+
+
+def test_get_riser_scf_cites_the_scf_section_3272():
+    """The official October 2011 contents list Sec.2 as fatigue analysis based
+    on S-N data and Sec.3 as stress concentration factors. The 2021 numbering
+    was not checked against the licensed copy, so the locator says so."""
+    for override in (None, 1.2):
+        cv = getters.get_riser_scf(override=override, repo_root=_fixture_repo_root())
+        assert cv.citation.section == (
+            "Sec.3 (stress concentration factors; 2021 numbering assumed)")
+
+
+def test_get_riser_scf_override_domain_3272():
+    """A positive finite real scalar, NumPy integers included; nothing else."""
+    import datetime
+
+    import numpy as np
+
+    for value in (np.int32(2), np.int64(2), np.float32(1.5), 0.8):
+        cv = getters.get_riser_scf(override=value, repo_root=_fixture_repo_root())
+        assert cv.value == float(value) and type(cv.value) is float
+    bad_values = (
+        True, False, np.bool_(True), float("nan"), float("inf"), np.float64("nan"),
+        0.0, -1.0, np.int32(0), object(), "1.2", "", 1 + 0j, np.complex128(1),
+        datetime.timedelta(1), datetime.datetime(2021, 1, 1), np.ma.masked,
+    )
+    for bad in bad_values:
+        with pytest.raises((TypeError, ValueError), match="scf override"):
+            getters.get_riser_scf(override=bad, repo_root=_fixture_repo_root())
+
+
+# -- #6723 S14-S17: f_wt, f_bt, design factor and angle override domains ----------
+# f_wt: positive finite real scalar. f_bt: (0, 1], a buoyancy loss factor.
+# Von Mises design factor: (0, 1], allowable = DF x SMYS. Angle: (0, 90] degrees.
+
+
+def _angle_mean_6723(**kw):
+    return getters.get_flexjoint_angle_limit("mean", **kw)
+
+
+def _angle_max_6723(**kw):
+    return getters.get_flexjoint_angle_limit("max", **kw)
+
+
+CASES_6723 = [
+    ("f_wt override", getters.get_tension_weight_factor, (1.1, np.int32(2), 5.0), ()),
+    ("f_bt override", getters.get_buoyancy_tension_factor, (0.9, 1.0, np.float32(0.5)), (1.01, 2.0)),
+    ("design factor override", getters.get_von_mises_design_factor, (0.8, 1.0, np.int64(1)), (1.01,)),
+    ("angle override", _angle_mean_6723, (1.5, np.int32(3), 90.0), (90.5, 360.0)),
+    ("angle override", _angle_max_6723, (1.5, np.int16(10), 0.5), (91.0,)),
+]
+
+COMMON_BAD_6723 = (
+    True, False, np.bool_(True), math.nan, math.inf, -math.inf, np.float64("nan"),
+    0.0, -1.0, np.int32(0), np.int32(-2), object(), "1.0", "nan", "",
+    1 + 0j, np.complex128(1), datetime.timedelta(1), datetime.datetime(2021, 1, 1),
+    np.ma.masked, [1.0], np.array([1.0]),
+)
+
+
+@pytest.mark.parametrize("name, getter, good, _bad", CASES_6723)
+def test_override_accepts_domain_6723(name, getter, good, _bad):
+    for value in good:
+        cv = getter(override=value, repo_root=_fixture_repo_root())
+        assert cv.value == float(value) and type(cv.value) is float
+        assert "user override" in cv.citation.note
+
+
+@pytest.mark.parametrize("name, getter, _good, extra_bad", CASES_6723)
+def test_override_refuses_outside_domain_6723(name, getter, _good, extra_bad):
+    for bad in COMMON_BAD_6723 + tuple(extra_bad):
+        with pytest.raises((TypeError, ValueError), match=name):
+            getter(override=bad, repo_root=_fixture_repo_root())
+
+
+@pytest.mark.parametrize("name, getter, _good, _bad", CASES_6723)
+def test_no_override_keeps_standard_value_6723(name, getter, _good, _bad):
+    expected = {
+        getters.get_tension_weight_factor: 1.05,
+        getters.get_buoyancy_tension_factor: 0.96,
+        getters.get_von_mises_design_factor: 0.67,
+        _angle_mean_6723: 2.0,
+        _angle_max_6723: 4.0,
+    }[getter]
+    assert getter(repo_root=_fixture_repo_root()).value == expected

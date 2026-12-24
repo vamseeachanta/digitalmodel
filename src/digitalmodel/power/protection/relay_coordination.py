@@ -17,6 +17,8 @@ from dataclasses import dataclass
 from enum import Enum
 from typing import Optional
 
+from digitalmodel.common.limits import within_limit
+
 
 # ── Enums ───────────────────────────────────────────────────────────
 
@@ -70,6 +72,22 @@ _CURVE_CONSTANTS: dict[CurveType, tuple[float, float, float]] = {
 }
 
 
+# ── Input checks ────────────────────────────────────────────────────
+
+
+def _require_finite(name: str, value: float) -> None:
+    """Raise ValueError if *value* is NaN or infinite."""
+    if not math.isfinite(value):
+        raise ValueError(f"{name} must be finite, got {value}")
+
+
+def _require_positive(name: str, value: float) -> None:
+    """Raise ValueError if *value* is not finite or not positive."""
+    _require_finite(name, value)
+    if value <= 0:
+        raise ValueError(f"{name} must be positive, got {value}")
+
+
 # ── Dataclasses ─────────────────────────────────────────────────────
 
 
@@ -101,14 +119,8 @@ class OvercurrentRelay:
     instantaneous_pickup_A: Optional[float] = None
 
     def __post_init__(self) -> None:
-        if self.pickup_current_A <= 0:
-            raise ValueError(
-                f"pickup_current_A must be positive, got {self.pickup_current_A}"
-            )
-        if self.time_dial_setting <= 0:
-            raise ValueError(
-                f"time_dial_setting must be positive, got {self.time_dial_setting}"
-            )
+        _require_positive("pickup_current_A", self.pickup_current_A)
+        _require_positive("time_dial_setting", self.time_dial_setting)
 
 
 @dataclass
@@ -178,8 +190,13 @@ def inverse_time_curve(
     Raises
     ------
     ValueError
-        If fault current does not exceed pickup current.
+        If any input is not finite (NaN or infinite), if the pickup
+        current or time dial is not positive, or if the fault current
+        does not exceed the pickup current.
     """
+    _require_finite("fault_current_A", fault_current_A)
+    _require_positive("pickup_current_A", pickup_current_A)
+    _require_positive("time_dial_setting", time_dial_setting)
     if fault_current_A <= pickup_current_A:
         raise ValueError(
             f"Fault current ({fault_current_A} A) must exceed "
@@ -239,7 +256,7 @@ def coordination_check(
     )
     margin = t_up - t_down
     return {
-        "pass": margin >= min_margin_s,
+        "pass": within_limit(min_margin_s, margin),
         "margin_s": margin,
         "upstream_time_s": t_up,
         "downstream_time_s": t_down,

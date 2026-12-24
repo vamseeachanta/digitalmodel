@@ -2,12 +2,14 @@
 # # Licensed under the MIT License. See LICENSE file for details.
 
 """Licence-free tests; temporary output uses the standard-library default."""
+import copy
+import functools
 import hashlib
 import json
 from pathlib import Path
 import tempfile
 import unittest
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 import yaml
 
@@ -17,9 +19,26 @@ from digitalmodel.drilling_riser import generic_campaign as campaign
 ROOT = Path(__file__).resolve().parents[2]
 
 
+# libyaml reads the 24 generated and 24 committed models about ten times faster.
+FAST_LOADER = getattr(yaml, "CSafeLoader", yaml.SafeLoader)
+
+
+@functools.cache
+def _campaign_table():
+    return campaign.case_table(ROOT)
+
+
 class GenericCampaignTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.addClassCleanup(_campaign_table.cache_clear)
+
+    def case_table(self):
+        # The motion refusal test changes a nested case. Keep every copy local.
+        return copy.deepcopy(_campaign_table())
+
     def test_tension_acceptance_warning_is_carried_with_prepared_inputs(self):
-        table = campaign.case_table(ROOT)
+        table = self.case_table()
         note = table['tension_acceptance_basis']
         self.assertIn('legacy screen reading, not graded', note)
         self.assertIn('Check A:', note)
@@ -36,7 +55,7 @@ class GenericCampaignTests(unittest.TestCase):
         self.assertEqual(preparation['tension_acceptance_basis'], note)
 
     def test_shielding_basis_distinguishes_submerged_protrusion(self):
-        table = campaign.case_table(ROOT)
+        table = self.case_table()
         note = table['drill_string_current_basis']['value']
         for phrase in ('shielded', '34.9996 m', '14.60 m', '18.86 m',
                        '3.836 m above', '0.356 m below', 'submerged',
@@ -48,7 +67,7 @@ class GenericCampaignTests(unittest.TestCase):
         public = ROOT / campaign.DEST
         committed_text = (public / 'case-table.yml').read_text(encoding='utf-8')
         table = yaml.safe_load(committed_text)
-        expected_table = campaign.case_table(ROOT)
+        expected_table = self.case_table()
         method = expected_table['statics_method']
         self.assertIn('25%, 50%, 75% and 100%', method['value'])
         self.assertEqual(table['statics_method'], method)
@@ -72,20 +91,20 @@ class GenericCampaignTests(unittest.TestCase):
         source = Mock()
         source.read_text.return_value = json.dumps(data)
         with self.assertRaisesRegex(ValueError, 'Derived stress limit'):
-            campaign.load_criteria(source, campaign.case_table(ROOT))
+            campaign.load_criteria(source, self.case_table())
 
     def test_criteria_digest_binds_the_parsed_snapshot(self):
         fixture = Path(__file__).parent / 'fixtures/generic_synthetic_criteria.json'
         snapshot = fixture.read_text(encoding='utf-8')
         source = Mock()
         source.read_text.return_value = snapshot
-        criteria, identity = campaign.load_criteria(source, campaign.case_table(ROOT))
+        criteria, identity = campaign.load_criteria(source, self.case_table())
         self.assertEqual(identity, hashlib.sha256(snapshot.encode('utf-8')).hexdigest())
         self.assertIn('synthetic', criteria['mean_angle_deg']['source'])
         source.read_text.assert_called_once_with(encoding='utf-8')
 
     def test_runtime_criteria_are_not_public_values(self):
-        table = campaign.case_table(ROOT)
+        table = self.case_table()
         for key in ('mean_angle_deg', 'max_angle_deg', 'stress_limit_mpa'):
             self.assertIsNone(table['criteria'][key]['value'])
         for key in ('yield_strength_mpa', 'stress_design_factor'):
@@ -105,7 +124,7 @@ class GenericCampaignTests(unittest.TestCase):
         self.assertIn('synthetic', limits['mean_angle_deg']['source'])
 
     def test_offset_with_motion_is_refused(self):
-        table = campaign.case_table(ROOT)
+        table = self.case_table()
         table['cases'][0]['PrescribedMotionSpeedValue'] = campaign.tagged(1)
         with tempfile.TemporaryDirectory() as temporary:
             with self.assertRaisesRegex(ValueError, 'PrescribedMotionSpeedValue'):
@@ -123,7 +142,7 @@ class GenericCampaignTests(unittest.TestCase):
     def test_runtime_criteria_validation(self):
         fixture = Path(__file__).parent / 'fixtures/generic_synthetic_criteria.json'
         data = json.loads(fixture.read_text(encoding='utf-8'))
-        table = campaign.case_table(ROOT)
+        table = self.case_table()
         with tempfile.TemporaryDirectory() as temporary:
             criteria = Path(temporary) / 'criteria.json'
             for key, field, value in (
@@ -153,7 +172,7 @@ class GenericCampaignTests(unittest.TestCase):
             self.assertNotEqual(original, campaign.calculation_fingerprints(folder))
 
     def test_case_values_have_sources(self):
-        table = campaign.case_table(ROOT)
+        table = self.case_table()
         self.assertEqual(len(table['cases']), 24)
         self.assertEqual(len({c['id'] for c in table['cases']}), 24)
         for case in table['cases']:
@@ -164,25 +183,30 @@ class GenericCampaignTests(unittest.TestCase):
         self.assertEqual(table['method'], campaign.METHOD)
 
     def test_generated_models_and_repeatability(self):
-        table = campaign.case_table(ROOT)
+        table = self.case_table()
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
-            for build in ('first', 'second'):
-                campaign.build_models(ROOT, root / build, table)
+            # The specification does not change between the 48 builds: parse it once.
+            specification = functools.lru_cache(campaign.read_spec)
+            with patch.object(campaign, 'read_spec', lambda folder: copy.deepcopy(specification(folder))):
+                for build in ('first', 'second'):
+                    campaign.build_models(ROOT, root / build, table)
             def hashes(folder):
                 return {p.relative_to(folder).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest()
                         for p in folder.rglob('*.yml')}
-            self.assertEqual(hashes(root / 'first'), hashes(root / 'second'))
+            first = hashes(root / 'first')
+            self.assertEqual(first, hashes(root / 'second'))
             # Legacy imports can suppress aliases without changing model data.
             committed = ROOT / campaign.DEST / 'models'
-            self.assertEqual(set(hashes(root / 'first')), set(hashes(committed)))
-            for relative in hashes(committed):
+            committed_files = hashes(committed)
+            self.assertEqual(set(first), set(committed_files))
+            for relative in committed_files:
                 self.assertEqual(
-                    yaml.safe_load((root / 'first' / relative).read_text(encoding='utf-8')),
-                    yaml.safe_load((committed / relative).read_text(encoding='utf-8')))
+                    yaml.load((root / 'first' / relative).read_text(encoding='utf-8'), Loader=FAST_LOADER),
+                    yaml.load((committed / relative).read_text(encoding='utf-8'), Loader=FAST_LOADER))
             for case in table['cases']:
                 folder = root / 'first' / case['id']
-                data = yaml.safe_load((folder / 'includes/20_generic_objects.yml').read_text(encoding='utf-8'))
+                data = yaml.load((folder / 'includes/20_generic_objects.yml').read_text(encoding='utf-8'), Loader=FAST_LOADER)
                 vessel = data['Vessels'][0]
                 self.assertAlmostEqual(vessel['InitialPosition'][0], -case['offset_m']['value'])
                 self.assertEqual(vessel['InitialPosition'][1:], [0, 0])
@@ -190,7 +214,7 @@ class GenericCampaignTests(unittest.TestCase):
                 self.assertEqual(vessel['SuperimposedMotion'], 'None')
                 self.assertFalse(any(k.startswith('PrescribedMotion') for k in vessel))
                 self.assertIn(campaign.METHOD, (folder / 'master.yml').read_text(encoding='utf-8'))
-                environment = yaml.safe_load((folder / 'includes/03_environment.yml').read_text(encoding='utf-8'))
+                environment = yaml.load((folder / 'includes/03_environment.yml').read_text(encoding='utf-8'), Loader=FAST_LOADER)
                 for wave in environment['Environment']['WaveTrains']:
                     self.assertEqual(wave['WaveHeight'], 0)
                     self.assertEqual(wave['WaveType'], 'Airy')
@@ -204,7 +228,7 @@ class GenericCampaignTests(unittest.TestCase):
                 campaign.validate_model(folder)
 
     def test_screen_is_explicitly_approximate(self):
-        table = campaign.case_table(ROOT)
+        table = self.case_table()
         rows = campaign.screen_rows(ROOT, table)
         self.assertEqual(len(rows), 24)
         self.assertNotIn('lower_angle_deg', rows[0])

@@ -5,6 +5,7 @@
 
 import logging
 import shutil
+from collections.abc import Iterable
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -15,7 +16,7 @@ import yaml
 
 from ..yaml_utils import _represent_none, load_yaml_document
 
-from .input_manifest import write_input_manifest
+from .input_manifest import RevisionSources, write_input_manifest
 from .schema import ProjectInputSpec
 from .schema._overrides import _mark_edited_ancestors
 from .builders.base import BaseBuilder
@@ -46,7 +47,6 @@ from .post_validator import (
 )
 from .routers.fowt_router import FowtRouter
 from .routers.mooring_router import MooringRouter
-from .routers.vessel_router import VesselRouter
 from .schema.generic import GenericModel
 
 logger = logging.getLogger(__name__)
@@ -71,12 +71,16 @@ def _staged_output(output_dir: Path, failure_dir: Path | None = None):
     against I/O failures during the copy itself.
     Optional failure retention copies staging before temporary cleanup. A copy
     failure is noted without replacing the original generation exception.
+    After publication, an include file named by a registered builder that this
+    run did not generate is removed, so a regenerated folder holds only the
+    current model's includes (#4954). Other files in ``includes/`` are kept.
     """
     with TemporaryDirectory(prefix="modular-model-") as temporary:
         staging = Path(temporary)
         try:
             yield staging
             shutil.copytree(staging, output_dir, dirs_exist_ok=True)
+            _remove_stale_includes(staging, output_dir)
         except BaseException as exc:
             if failure_dir is not None:
                 try:
@@ -84,6 +88,25 @@ def _staged_output(output_dir: Path, failure_dir: Path | None = None):
                 except Exception as error:
                     exc.add_note(f"Failed staging could not be retained ({type(error).__name__})")
             raise
+
+
+def _line_names(names: Iterable[str]) -> frozenset[str]:
+    """Refuse a bare string, which would otherwise split into characters."""
+    if not isinstance(names, (list, tuple, set, frozenset)):
+        raise TypeError("starting_guess_lines must be a list, tuple or set of line names")
+    if not all(type(name) is str for name in names):
+        raise TypeError("starting_guess_lines must be a list, tuple or set of line names")
+    return frozenset(names)
+
+
+def _remove_stale_includes(staging: Path, output_dir: Path) -> None:
+    """Delete generator include files left from an earlier run (#4954)."""
+    generated = {path.name for path in (staging / "includes").glob("*")}
+    for name in BuilderRegistry.get_include_order():
+        stale = output_dir / "includes" / name
+        if name not in generated and stale.is_file():
+            logger.info("Removing stale include file %s from an earlier run", stale)
+            stale.unlink()
 
 
 class _NoAliasDumper(yaml.Dumper):
@@ -193,10 +216,6 @@ class ModularModelGenerator:
             )
             router_outputs.append(mooring_result)
 
-        # Route vessel from equipment (if standalone vessel model)
-        # VesselRouter is available for from_hull_catalog() calls
-        # but automatic routing requires explicit vessel spec
-
         if not router_outputs:
             return
 
@@ -236,7 +255,8 @@ class ModularModelGenerator:
 
     def generate(
         self, output_dir: Path, *, allow_validation_errors: bool = False,
-        failure_dir: Path | None = None,
+        failure_dir: Path | None = None, revision_sources: RevisionSources | None = None,
+        starting_guess_lines: Iterable[str] = (),
     ) -> None:
         """Validate then publish inputs; errors raise ModelValidationError.
 
@@ -244,11 +264,24 @@ class ModularModelGenerator:
         findings remain logged at ERROR level. Collection collisions still raise.
         If failure_dir is supplied, copy failed staging there before cleanup.
         An existing diagnostic directory is never overwritten.
-        """
-        with _staged_output(Path(output_dir), failure_dir) as staging:
-            self._generate(staging, allow_validation_errors=allow_validation_errors)
 
-    def _generate(self, output_dir: Path, *, allow_validation_errors: bool) -> None:
+        starting_guess_lines names lines whose user-specified shape is a
+        statics starting guess copied from a native model (#6574). Their
+        starting-shape findings are logged at WARNING and do not block
+        publication; every other check still applies to them. It accepts a
+        list, tuple or set of str names; a bare str or any non-str name
+        raises TypeError before anything is written.
+        """
+        guesses = _line_names(starting_guess_lines)
+        with _staged_output(Path(output_dir), failure_dir) as staging:
+            self._generate(staging, allow_validation_errors=allow_validation_errors,
+                           revision_sources=revision_sources, starting_guess_lines=guesses)
+
+    def _generate(
+        self, output_dir: Path, *, allow_validation_errors: bool,
+        revision_sources: RevisionSources | None,
+        starting_guess_lines: frozenset[str] = frozenset(),
+    ) -> None:
         """Build into temporary storage; callers publish only after validation."""
         output_dir = Path(output_dir)
         includes_dir = output_dir / 'includes'
@@ -295,19 +328,23 @@ class ModularModelGenerator:
         check_collection_collisions(master_path, raise_on_collision=True)
 
         # Post-generation cross-builder validation
-        self._run_post_validation(includes_dir, allow_validation_errors=allow_validation_errors)
-        self._write_input_manifest(output_dir, generated_files)
+        self._run_post_validation(includes_dir, allow_validation_errors=allow_validation_errors,
+                                  starting_guess_lines=starting_guess_lines)
+        self._write_input_manifest(output_dir, generated_files, revision_sources)
 
     @staticmethod
-    def _write_input_manifest(output_dir: Path, generated_files: list[str]) -> Path:
+    def _write_input_manifest(
+        output_dir: Path, generated_files: list[str], revision_sources: RevisionSources | None,
+    ) -> Path:
         """Cover every generated input, including parameters outside the include graph."""
         return write_input_manifest(output_dir, [
             "master.yml", "inputs/parameters.yml",
             *(f"includes/{name}" for name in generated_files),
-        ])
+        ], revision_sources=revision_sources)
 
     def _run_post_validation(
         self, includes_dir: Path, *, allow_validation_errors: bool = False,
+        starting_guess_lines: frozenset[str] = frozenset(),
     ) -> list[ValidationWarning]:
         """Run post-generation validation and log any findings.
 
@@ -326,17 +363,47 @@ class ModularModelGenerator:
         """
         validator = PostGenerationValidator()
         findings = validator.validate_directory(includes_dir)
+        findings.extend(self._spec_check_findings())
+        for finding in findings:
+            if (finding.category == "starting_shape"
+                    and finding.object_name in starting_guess_lines):
+                finding.level = "warning"
+                finding.message += " (named starting guess; native statics decides)"
         for finding in findings:
             if finding.level == "error":
                 logger.error(
                     "Post-validation %s: %s", finding.category, finding.message
                 )
             else:
-                logger.info(
-                    "Post-validation %s: %s", finding.category, finding.message
+                logger.log(
+                    logging.WARNING if finding.category == "starting_shape" else logging.INFO,
+                    "Post-validation %s: %s", finding.category, finding.message,
                 )
         if not allow_validation_errors and any(w.level == "error" for w in findings):
             raise ModelValidationError(findings)
+        return findings
+
+    def _spec_check_findings(self) -> list[ValidationWarning]:
+        """Checks of spec inputs that no builder writes into the model (#4954)."""
+        findings: list[ValidationWarning] = []
+        tensioner = self.spec.equipment.tensioner if self.spec.equipment else None
+        if tensioner is not None:
+            check = tensioner.capacity_check()
+            if check["status"] == "FAIL":
+                findings.append(ValidationWarning(
+                    "error", "tensioner_capacity",
+                    f"tension {check['tension_kn']} kN exceeds tensioner capacity "
+                    f"{check['capacity_kn']} kN (utilisation {check['utilisation']:.3f}); "
+                    "criterion: tension_value <= capacity_kn",
+                    object_name=tensioner.name,
+                ))
+            elif check["status"] == "NOT_EVALUATED":
+                findings.append(ValidationWarning(
+                    "warning", "tensioner_capacity",
+                    f"tensioner capacity not evaluated: capacity_kn is not given "
+                    f"(tension {check['tension_kn']} kN)",
+                    object_name=tensioner.name,
+                ))
         return findings
 
     def _write_parameters(self, path: Path) -> None:
@@ -352,7 +419,13 @@ class ModularModelGenerator:
             params['wind_speed'] = env.wind.speed
         if env.waves is not None:
             params['hs'] = env.waves.height
-            params['tp'] = env.waves.period
+            # The period keeps its meaning (#4954): tp or tz for a spectral
+            # wave as given, period for a regular one. No conversion is made.
+            for key in ('tp', 'tz', 'period'):
+                value = getattr(env.waves, key)
+                if value is not None:
+                    params[key] = value
+                    break
             params['wave_direction'] = env.waves.direction
         params['stage_durations'] = self.spec.simulation.stages
         params['time_step'] = self.spec.simulation.time_step
@@ -383,6 +456,7 @@ class ModularModelGenerator:
         template_base_dir: Path | None = None,
         *,
         allow_validation_errors: bool = False,
+        revision_sources: RevisionSources | None = None,
     ) -> GenerationResult:
         """Validate overridden inputs before publishing, preserving result paths.
 
@@ -393,7 +467,7 @@ class ModularModelGenerator:
         output_dir = Path(output_dir)
         with _staged_output(output_dir) as staging:
             result = self._generate_with_overrides(
-                staging, sections, variables, template_base_dir,
+                staging, sections, variables, template_base_dir, revision_sources=revision_sources,
                 allow_validation_errors=allow_validation_errors,
             )
             result.master_file = output_dir / result.master_file.relative_to(staging)
@@ -410,6 +484,7 @@ class ModularModelGenerator:
         template_base_dir: Path | None,
         *,
         allow_validation_errors: bool,
+        revision_sources: RevisionSources | None,
     ) -> GenerationResult:
         """Generate model with optional section overrides.
 
@@ -508,7 +583,7 @@ class ModularModelGenerator:
                 f"[{finding.level}] {finding.category}: {finding.message}"
             )
 
-        manifest_path = self._write_input_manifest(output_dir, generated_files)
+        manifest_path = self._write_input_manifest(output_dir, generated_files, revision_sources)
         return GenerationResult(
             master_file=master_path,
             manifest_file=manifest_path,

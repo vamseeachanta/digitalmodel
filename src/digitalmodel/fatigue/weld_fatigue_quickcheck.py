@@ -21,7 +21,12 @@ This module is a thin orchestration layer over the already-validated
 ``digitalmodel.fatigue`` engine and does NOT re-implement the S-N math:
 
     * S-N class parameters  -> ``get_sn_curve`` (DNV-RP-C203 Table 2-1 /
-      Table 2-2, pyLife ``WoehlerCurve`` backend).
+      Table 2-2), checked for the class and environment.
+    * allowable cycles      -> the shared curve of ``fatigue.sn_library``
+      (log a1 at and above the knee stress, the tabulated log a2 below it), so
+      both segments give the table value (#5433). The one-knee pyLife curve
+      lowers its knee cycles to stay below the tabulated second segment and is
+      0.1534 % short on the first segment for D and F; it is not used here.
     * allowable cycles + Miner damage -> ``miner_damage``.
     * thickness correction            -> ``thickness_correction``.
 
@@ -58,8 +63,11 @@ from typing import Sequence
 
 import pandas as pd
 
+from digitalmodel.common.limits import within_limit
+from digitalmodel.common.validate import non_negative, positive
 from . import c203_sn_tables as _c203
 from .sn_curves import get_sn_curve
+from .sn_library import get_library_curve
 from .damage import miner_damage, thickness_correction
 
 # DNV-RP-C203 Sec. 2.4 default thickness-correction reference thickness.
@@ -68,6 +76,8 @@ _DEFAULT_T_REF = 25.0
 # verified against the 2011 edition, #2165). Used only when t > t_ref.
 _THICKNESS_EXPONENT = {name: p.k for name, p in _c203.BILINEAR.items()}
 _DEFAULT_K = 0.25
+# Below this many allowable cycles the result carries a note (#6186).
+_LOW_CYCLE_CAP_CYCLES = 1e5
 
 
 @dataclass
@@ -149,11 +159,26 @@ def weld_fatigue_quickcheck(
     Returns
     -------
     WeldFatigueResult
+        ``notes`` warns when an occupied bin has fewer than 1e5 allowable
+        cycles, where the C203 low-cycle cap is not applied.
+
+    Raises
+    ------
+    ValueError
+        Occupied bins below 10,000 allowable cycles after thickness
+        correction fall outside the MCP high-cycle S-N screen.
     """
-    if block_years <= 0:
-        raise ValueError("block_years must be > 0")
-    if design_life_years <= 0:
-        raise ValueError("design_life_years must be > 0")
+    # NaN or inf here made the thickness test (t > t_ref) False and so dropped
+    # the thickness penalty, or drove the extrapolated damage to 0 or the
+    # allowable damage to inf; each gave a false PASS.
+    positive("block_years", block_years)
+    positive("design_life_years", design_life_years)
+    positive("allowable_damage", allowable_damage)
+    positive("t_ref_mm", t_ref_mm)
+    if thickness_mm is not None:
+        positive("thickness_mm", thickness_mm)
+    if thickness_exponent is not None:
+        non_negative("thickness_exponent", thickness_exponent)
 
     # Normalise the histogram to a DataFrame with float dtypes.
     if isinstance(histogram, pd.DataFrame):
@@ -201,11 +226,30 @@ def weld_fatigue_quickcheck(
             )
 
     # --- allowable cycles + Miner damage for one block ----------------
-    sn_curve = get_sn_curve(weld_class, environment)
+    get_sn_curve(weld_class, environment)  # refuses an unknown class or environment
+    sn_curve = get_library_curve(f"DNV-RP-C203:{weld_class.upper()}:{environment}")
     block = pd.DataFrame(
         {"stress_range": corrected, "cycles": hist["cycles"].to_numpy()}
     )
     block = miner_damage(block, sn_curve)
+    # MCP sn_fatigue_life validity floor on the thickness-corrected C203 curve.
+    occupied = block["cycles"] > 0
+    if (block.loc[occupied, "allowable_cycles"] < 10_000).any():
+        raise ValueError("low-cycle fatigue outside S-N screen (fewer than 10,000 allowable cycles)")
+    # Same warning as the MCP sn_fatigue_life tool (#6186). The C203 low-cycle
+    # cap (Sec. 2.4.4, 2011) is not modelled below 1e5 cycles.
+    if (block.loc[occupied, "allowable_cycles"] < _LOW_CYCLE_CAP_CYCLES).any():
+        notes.append(
+            "A stress range gives fewer than 1e5 allowable cycles. The low-cycle "
+            "cap of DNV-RP-C203 in that range is not applied, so its damage may "
+            "be understated."
+        )
+        if weld_class.upper() in ("B1", "B2") and environment == "free_corrosion":
+            notes.append(
+                "B1 and B2 below 1e5 cycles: the published curves cross (m = 3 "
+                "free corrosion, m = 4 in air and with CP), so free corrosion can "
+                "give more life than CP or air here."
+            )
     block_damage = float(block.attrs["total_damage"])
 
     # --- extrapolate to design life -----------------------------------
@@ -216,7 +260,7 @@ def weld_fatigue_quickcheck(
         life_factor = allowable_damage / total_damage
     else:
         life_factor = float("inf")
-    pass_fail = "PASS" if total_damage <= allowable_damage else "FAIL"
+    pass_fail = "PASS" if within_limit(total_damage, allowable_damage) else "FAIL"
 
     bins = block.copy()
     bins.insert(0, "nominal_stress_range", nominal)
@@ -302,6 +346,12 @@ def result_to_html(result: WeldFatigueResult) -> str:
         border=0,
     )
     notes = "".join(f"<li>{n}</li>" for n in result.notes) or "<li>none</li>"
+    # Damage and life factor keep the digits that stop a fail reading as its
+    # limit (1.0000 / 1.00, life factor 1.000) beside the FAIL badge (#5438).
+    from digitalmodel.reporting.display import format_ratio
+
+    damage_text = format_ratio(result.total_damage, 4, limit=result.allowable_damage)
+    life_factor_text = format_ratio(result.life_factor, 3)
     return f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <title>Weld-Fatigue Quick-Check — {result.weld_class}</title>
@@ -325,8 +375,8 @@ def result_to_html(result: WeldFatigueResult) -> str:
  <tr><td><b>Design life</b></td><td>{result.design_life_years} yr
      (block {result.block_years} yr)</td></tr>
  <tr><td><b>Total Miner damage</b></td>
-     <td>{result.total_damage:.4f} / {result.allowable_damage:.2f} allowable</td></tr>
- <tr><td><b>Life factor</b></td><td>{result.life_factor:.3f}</td></tr>
+     <td>{damage_text} / {result.allowable_damage:.2f} allowable</td></tr>
+ <tr><td><b>Life factor</b></td><td>{life_factor_text}</td></tr>
 </table>
 <h2>Per-bin breakdown</h2>
 {rows}

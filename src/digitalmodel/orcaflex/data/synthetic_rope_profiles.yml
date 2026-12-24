@@ -24,12 +24,15 @@ fatigue_event_thresholds:
     watch: 1000000
     critical: 5000000
 
+# submerged_weight_n_m = mass x 9.80665 x (1 - 1025 / fibre density), N/m, with the specific gravities of
+# synthetic_rope_db_client FIBER_TYPES (polyester 1.38, HMPE 0.97, nylon 1.14, aramid 1.44). Before #5426,
+# four values were 84 to 90 % low; nylon and aramid held the result in kg/m.
 profiles:
   160mm_polyester:
     material: polyester
     nominal_diameter_mm: 160
     mass_per_unit_length_kg_m: 18.5
-    submerged_weight_n_m: 7.5
+    submerged_weight_n_m: 46.67
     mbl_kn: 8500.0
     axial_stiffness_kn: 200000.0
     cd_normal: 1.2
@@ -48,7 +51,7 @@ profiles:
     material: polyester
     nominal_diameter_mm: 220
     mass_per_unit_length_kg_m: 35.0
-    submerged_weight_n_m: 14.0
+    submerged_weight_n_m: 88.30
     mbl_kn: 16000.0
     axial_stiffness_kn: 400000.0
     cd_normal: 1.2
@@ -86,7 +89,7 @@ profiles:
     material: nylon
     nominal_diameter_mm: 160
     mass_per_unit_length_kg_m: 15.3
-    submerged_weight_n_m: 1.5
+    submerged_weight_n_m: 15.14
     mbl_kn: 3840.0
     axial_stiffness_kn: 75000.0
     cd_normal: 1.2
@@ -105,7 +108,7 @@ profiles:
     material: aramid
     nominal_diameter_mm: 160
     mass_per_unit_length_kg_m: 19.3
-    submerged_weight_n_m: 5.6
+    submerged_weight_n_m: 54.55
     mbl_kn: 9800.0
     axial_stiffness_kn: 760000.0
     cd_normal: 1.2

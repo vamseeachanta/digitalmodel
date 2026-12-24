@@ -36,6 +36,14 @@ _PERIOD = 8.0
 _GAMMA = 2.0
 
 
+def _period_key(raw_trains, wave_type):
+    """Spectral trains take the key of their raw period (#4954)."""
+    if wave_type not in ("jonswap", "pierson_moskowitz"):
+        return "period"
+    first = next((train for train in raw_trains if train), {})
+    return "tp" if "WaveTp" in first and "WaveTz" not in first else "tz"
+
+
 def _spec(raw_trains, wave_type="jonswap"):
     return ProjectInputSpec.model_validate({
         "metadata": {
@@ -49,7 +57,7 @@ def _spec(raw_trains, wave_type="jonswap"):
             "seabed": {"stiffness": {"normal": 0, "shear": 0}},
             "waves": {
                 "type": wave_type, "height": _HEIGHT,
-                "period": _PERIOD, "gamma": _GAMMA,
+                _period_key(raw_trains, wave_type): _PERIOD, "gamma": _GAMMA,
             },
             "raw_properties": {"WaveTrains": raw_trains},
         },

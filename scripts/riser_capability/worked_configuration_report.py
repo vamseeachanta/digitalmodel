@@ -12,12 +12,24 @@ REVISIONS = (
 
 def number(value):
     """Keep absent evidence distinct from a numerical zero."""
-    return "not established" if value is None else format(value, ".6g")
+    return "not established" if value is None or value != value else format(value, ".6g")
+
+
+def beside_limit(value, limit, status):
+    """``number``; a violation that reads as its limit carries the digits that separate the two (PRO-122)."""
+    shown = number(value)
+    if status != "violation" or value is None or value != value or limit is None or shown != number(limit):
+        return shown
+    for digits in range(7, 18):
+        shown = format(value, f".{digits}g")
+        if shown != format(limit, f".{digits}g"):
+            return shown
+    return shown
 
 
 def percentage(value):
     """Display percentage comparisons to one decimal without negative zero."""
-    if value is None:
+    if value is None or value != value:  # NaN is absent evidence, not "nan" (#5438)
         return "not established"
     return format(value, ".1f") if round(value, 1) else "0.0"
 
@@ -98,7 +110,8 @@ def result_tables(case):
         display = lambda value: "not applicable" if check["status"] == "not_applicable" else number(value)
         rows.append([name, f"{criterion['relation']} {number(criterion['limit'])} {criterion['unit']}",
                      display(zero["criteria"][name]["computed"]), display(governing["criteria"][name]["computed"]),
-                     display(check["computed"]), "not applicable" if check["margin"] is None else offset(check["offset_m"]),
+                     "not applicable" if check["status"] == "not_applicable" else beside_limit(check["computed"], criterion["limit"], check["status"]),
+                     "not applicable" if check["margin"] is None else offset(check["offset_m"]),
                      display(check["margin"]), check["status"], criterion["basis"]])
     text += table(["Criterion", "Limit", "Zero computed", "Governing computed", "Envelope computed", "Controlling offset", "Margin", "Status", "Basis"], rows,
                   f"Table {case['case_id']}-2. Each constraint is evaluated over all offsets. Margin is limit minus computed for upper limits, computed minus limit for lower limits; units follow the limit. SCR hog values are not applicable, rather than missing evidence.")
@@ -226,7 +239,7 @@ def render_report(data):
         limiting = sorted((c for c in case["constraint_envelope"].values() if c["margin"] is not None),
                           key=lambda c: c["margin"] / max(abs(c["criterion"]["limit"]), 1e-12))
         evidence = [c for c in limiting if c["status"] == "violation"] or limiting[:1]
-        descriptions = [f"{c['criterion']['name']}: computed {number(c['computed'])}, limit {c['criterion']['relation']} {number(c['criterion']['limit'])} {c['criterion']['unit']}, margin {number(c['margin'])} at {offset(c['offset_m'])}"
+        descriptions = [f"{c['criterion']['name']}: computed {beside_limit(c['computed'], c['criterion']['limit'], c['status'])}, limit {c['criterion']['relation']} {number(c['criterion']['limit'])} {c['criterion']['unit']}, margin {number(c['margin'])} at {offset(c['offset_m'])}"
                         for c in evidence]
         rows.append([case["case_id"], f"{case['feasible_count']} / {case['grid_size']}",
                      "feasible under stated screening limits" if case["feasible"] else "not feasible under stated screening limits",

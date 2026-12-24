@@ -50,18 +50,34 @@ class BaseMeshHandler(MeshHandlerInterface):
     def validate_mesh(self, mesh: PanelMesh) -> MeshQualityReport:
         """Validate mesh quality and return report.
 
+        The report is invalid (``is_valid`` False, reason in ``errors``) for a
+        mesh with no panels, non-finite vertices, degenerate panels, normals
+        that are inconsistent or point inward, or stored normals that oppose
+        the panel winding (AQ-09). Where the surface has holes the orientation
+        cannot be established; that is a warning, not a pass of the check.
+
         Args:
             mesh: PanelMesh to validate.
 
         Returns:
-            MeshQualityReport with quality metrics and warnings.
+            MeshQualityReport with quality metrics, errors and warnings.
         """
+        unusable = self._unusable_reason(mesh)
+        if unusable:
+            report = MeshQualityReport(
+                n_panels=mesh.n_panels, n_vertices=mesh.n_vertices, quality_score=0.0
+            )
+            report.add_error(unusable)
+            return report
+
         warnings = []
+        errors = []
 
         # Check for degenerate panels
         n_degenerate = self._count_degenerate_panels(mesh)
         if n_degenerate > 0:
             warnings.append(f"{n_degenerate} degenerate panels found")
+            errors.append(f"{n_degenerate} degenerate (zero-area) panels")
 
         # Check for duplicate vertices
         n_duplicates = self._count_duplicate_vertices(mesh)
@@ -74,7 +90,9 @@ class BaseMeshHandler(MeshHandlerInterface):
             warnings.append(f"High aspect ratio panels: {aspect_ratio_max:.1f}")
 
         # Check normal consistency
-        has_consistent_normals = self._check_normal_consistency(mesh)
+        has_consistent_normals, normal_errors, normal_warnings = self._check_orientation(mesh)
+        errors.extend(normal_errors)
+        warnings.extend(normal_warnings)
         if not has_consistent_normals:
             warnings.append("Inconsistent panel normals detected")
 
@@ -84,6 +102,7 @@ class BaseMeshHandler(MeshHandlerInterface):
         )
 
         return MeshQualityReport(
+            is_valid=not errors,
             n_panels=mesh.n_panels,
             n_vertices=mesh.n_vertices,
             total_area=mesh.total_area,
@@ -93,10 +112,74 @@ class BaseMeshHandler(MeshHandlerInterface):
             aspect_ratio_max=aspect_ratio_max,
             n_degenerate_panels=n_degenerate,
             n_duplicate_vertices=n_duplicates,
+            has_degenerate_panels=n_degenerate > 0,
+            has_duplicate_vertices=n_duplicates > 0,
             has_consistent_normals=has_consistent_normals,
+            has_inconsistent_normals=not has_consistent_normals,
             quality_score=quality_score,
+            errors=errors,
             warnings=warnings,
         )
+
+    @staticmethod
+    def _unusable_reason(mesh: PanelMesh) -> str | None:
+        """Return why no quality metric can be computed, or None."""
+        if mesh.n_panels == 0:
+            return "mesh has no panels"
+        n_bad = int(np.sum(~np.all(np.isfinite(mesh.vertices), axis=1)))
+        if n_bad:
+            return f"{n_bad} vertices have non-finite coordinates"
+        return None
+
+    def _check_orientation(self, mesh: PanelMesh) -> tuple[bool, list[str], list[str]]:
+        """Return (consistent, errors, warnings) for the panel orientation.
+
+        The winding and the sign of the enclosed volume decide, through
+        ``GeometryQualityChecker.check_normals``. Coincident vertices are merged
+        first, so that a mesh stored panel by panel still shares its edges.
+        Where the surface has holes the volume is undefined and the centre-point
+        heuristic is reported instead.
+        """
+        from digitalmodel.hydrodynamics.diffraction.geometry_quality import (
+            GeometryQualityChecker,
+        )
+
+        extent = float(np.max(np.ptp(mesh.vertices, axis=0)))
+        _, merged = np.unique(
+            np.round(mesh.vertices / (1e-6 * max(extent, 1e-12))), axis=0, return_inverse=True
+        )
+        merged = merged.reshape(-1)
+        nodes = np.zeros((int(merged.max()) + 1, 3))
+        nodes[merged] = mesh.vertices
+        panels = [merged[[i for i in panel if i >= 0]] for panel in mesh.panels]
+        # Degenerate panels are reported separately and have no orientation.
+        panels = [
+            p for p, area in zip(panels, mesh.panel_areas) if len(p) >= 3 and area >= 1e-10
+        ]
+        if not panels:
+            return False, ["no panel has a normal; orientation not evaluated"], []
+
+        consistent, issues = GeometryQualityChecker().check_normals(nodes, panels)
+        errors: list[str] = []
+        warnings: list[str] = []
+        if not consistent:
+            errors.extend(issues)
+        elif issues:
+            warnings.extend(issues)
+            consistent = self._check_normal_consistency(mesh)
+
+        opposed = self._count_opposed_normals(mesh)
+        if opposed:
+            consistent = False
+            errors.append(f"{opposed} stored panel normals oppose the panel winding")
+        return consistent, errors, warnings
+
+    @staticmethod
+    def _count_opposed_normals(mesh: PanelMesh) -> int:
+        """Count stored normals that point against the winding of their panel."""
+        winding = PanelMesh(vertices=mesh.vertices, panels=mesh.panels).normals
+        dots = np.einsum("ij,ij->i", np.asarray(mesh.normals, dtype=float), winding)
+        return int(np.sum(dots[np.asarray(mesh.panel_areas) >= 1e-10] < 0.0))
 
     def _count_degenerate_panels(self, mesh: PanelMesh) -> int:
         """Count panels with zero or near-zero area.

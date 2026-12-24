@@ -39,6 +39,7 @@ is 40 kN. Its pair percentages are converted to the fine-value basis here.
 from __future__ import annotations
 
 import math
+import sys
 from dataclasses import asdict, dataclass
 from itertools import pairwise
 from typing import Sequence
@@ -84,6 +85,8 @@ def grid_convergence(
     """
     if len(h) != 3 or len(f) != 3:
         raise GridConvergenceError("need exactly three meshes: fine, medium, coarse")
+    if not (math.isfinite(fs) and fs > 0):
+        raise GridConvergenceError(f"fs (safety factor) must be finite and > 0, got {fs}")
     h1, h2, h3 = (float(x) for x in h)
     f1, f2, f3 = (float(x) for x in f)
     if not (0 < h1 < h2 < h3):
@@ -111,12 +114,12 @@ def grid_convergence(
                 p = p_new
                 break
             p = p_new
-    elif r21 == r32:
-        p = math.log(ratio) / math.log(r21)
     else:
-        p = _unequal_order(ratio, r21, r32, max_iter)
+        p = observed_order(ratio, r21, r32, max_iter)
     if not math.isfinite(p) or p <= 0:
         raise GridConvergenceError(f"observed order is not positive/finite: p={p}")
+    if not min(r21, r32) ** p - 1.0 > 0:
+        raise GridConvergenceError(f"r**p - 1 is not positive for p={p}; no estimate")
     f_ext = f1 - e21 / (r21**p - 1.0)
     ea21 = abs(e21 / f1) if f1 else float("nan")
     ea32 = abs(e32 / f2) if f2 else float("nan")
@@ -144,6 +147,52 @@ def grid_convergence(
 
 def _gci_pct(relative_change: float, r: float, p: float, fs: float) -> float:
     return 100 * (fs * relative_change / (r**p - 1.0))
+
+
+def observed_order(ratio: float, r21: float, r32: float, max_iter: int = 100) -> float:
+    """Observed order of a monotone triplet, Celik et al. (2008) Eq. (3).
+
+    ``ratio`` is e32/e21 = (f3 - f2)/(f2 - f1), finest first; ``r21`` and
+    ``r32`` are the two refinement ratios, solved separately rather than
+    replaced by one mean ratio. Raises GridConvergenceError when no
+    positive, finite order exists.
+    """
+    ratio, r21, r32 = float(ratio), float(r21), float(r32)
+    if not all(math.isfinite(x) for x in (ratio, r21, r32)) or min(r21, r32) <= 1:
+        raise GridConvergenceError(
+            f"need finite ratios and refinement ratios > 1, got {ratio}, {r21}, {r32}"
+        )
+    if ratio <= 0:
+        raise GridConvergenceError(f"triplet is not monotone: e32/e21 = {ratio}")
+    # Exact equality only: for nearly equal ratios the closed form can report
+    # p > 0 below the limit ln(r32)/ln(r21).
+    if r21 == r32:
+        p = math.log(ratio) / math.log(r21)
+    else:
+        p = _unequal_order(ratio, r21, r32, max_iter)
+    if not math.isfinite(p) or p <= 0:
+        raise GridConvergenceError(f"observed order is not positive/finite: p={p}")
+    if not _above_zero_order_limit(ratio, math.log(r21), math.log(r32)):
+        raise GridConvergenceError(
+            f"e32/e21 = {ratio} is within rounding of the p -> 0 limit "
+            f"ln(r32)/ln(r21); p = {p} is rounding noise, not an observed order"
+        )
+    return p
+
+
+def _above_zero_order_limit(ratio: float, a: float, b: float) -> bool:
+    """True when e32/e21 exceeds the p -> 0 limit b/a beyond rounding.
+
+    ``a`` and ``b`` are ln(r21) and ln(r32). Eq. (3) gives e32/e21 = b/a at
+    p = 0 and rises with p, so a ratio at the limit has no positive order.
+    Each logarithm carries a relative rounding error of about eps/ln(r), and
+    the quotients about eps each, so a ratio within 8 eps (2 + 1/a + 1/b) of
+    the limit cannot be told from it: an order found there is rounding noise
+    of order 1e-16 and gives a meaningless GCI (#5968, round 3).
+    """
+    limit = b / a
+    tol = 8 * sys.float_info.epsilon * (2 + 1 / a + 1 / b)
+    return ratio > limit * (1 + tol)
 
 
 def _unequal_order(ratio: float, r21: float, r32: float, max_iter: int) -> float:

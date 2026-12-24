@@ -69,11 +69,18 @@ def plot_pairwise_correlation_heatmap(
     output_dir: Path,
     page_title: Optional[str] = None,
 ) -> Path:
-    """Heatmap of mean pairwise magnitude correlation across all DOFs."""
+    """Heatmap of mean pairwise magnitude correlation across all DOFs.
+
+    A cell has a colour only when no degree of freedom was refused. Otherwise
+    it is blank and its label gives the number of degrees of freedom compared
+    (D1-20).
+    """
     n = len(report.solver_names)
     matrix = np.full((n, n), None, dtype=object)
+    labels = np.full((n, n), "", dtype=object)
     for index in range(n):
         matrix[index, index] = 1.0
+        labels[index, index] = "1.000"
 
     name_to_idx = {
         name: idx for idx, name in enumerate(report.solver_names)
@@ -85,11 +92,25 @@ def plot_pairwise_correlation_heatmap(
             c.magnitude_stats.correlation for c in rao_comps.values()
             if c.magnitude_stats.correlation is not None
         ]
+        refused = len(rao_comps) < len(DOF) or any(
+            c.magnitude_stats.correlation is None
+            and is_refusal_quality(c.magnitude_stats.quality)
+            for c in rao_comps.values()
+        )
         mean_corr = float(np.mean(corrs)) if corrs else None
+        coverage = f"{len(corrs)}/{len(DOF)} DOF"
+        if mean_corr is None:
+            label = "Unavailable"
+        elif refused:
+            label = f"Partial ({coverage})<br>mean r = {mean_corr:.3f}"
+        elif len(corrs) < len(DOF):
+            label = f"{mean_corr:.3f} ({coverage})"
+        else:
+            label = f"{mean_corr:.3f}"
         i = name_to_idx[pw_result.solver_a]
         j = name_to_idx[pw_result.solver_b]
-        matrix[i, j] = mean_corr
-        matrix[j, i] = mean_corr
+        matrix[i, j] = matrix[j, i] = None if refused else mean_corr
+        labels[i, j] = labels[j, i] = label
 
     fig = go.Figure(
         data=go.Heatmap(
@@ -99,10 +120,7 @@ def plot_pairwise_correlation_heatmap(
             colorscale="RdYlGn",
             zmin=0.0,
             zmax=1.0,
-            text=[
-                ["Unavailable" if value is None else f"{value:.3f}" for value in row]
-                for row in matrix
-            ],
+            text=labels.tolist(),
             texttemplate="%{text}",
         )
     )

@@ -102,6 +102,7 @@ import ast
 import re
 import tomllib
 from dataclasses import dataclass
+from functools import cache
 from pathlib import Path
 
 import pytest
@@ -525,14 +526,16 @@ def _iter_modules():
             continue
 
 
-def scan_source_tree() -> tuple[list[Requirement], list[str]]:
+@cache
+def scan_source_tree() -> tuple[tuple[Requirement, ...], tuple[str, ...]]:
+    """Scan the shipped modules once; the five contract tests read one result."""
     reqs: list[Requirement] = []
     unknown: list[str] = []
     for where, tree in _iter_modules():
         r, u = scan_tree(tree, where)
         reqs.extend(r)
         unknown.extend(u)
-    return reqs, unknown
+    return tuple(reqs), tuple(unknown)
 
 
 def _spec_name(spec: str) -> str:

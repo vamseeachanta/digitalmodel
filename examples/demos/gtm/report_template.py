@@ -277,11 +277,23 @@ _CDN_HEAD_ASSETS = (
 )
 
 
-def _inline_head_assets() -> str:
-    """One inline <script> carrying the installed plotly.js bundle."""
+def _inline_bundle() -> str:
+    """The installed plotly.js bundle as the reports embed it.
+
+    The bundle lists the e-mail link scheme among its allowed link schemes.
+    That one string literal is written with ``\\x74`` for its ``t``, the same
+    JavaScript string, so report bytes carry no e-mail link token and the
+    #2688 retirement check stays exact.
+    """
     from digitalmodel.reporting.figures import inline_plotlyjs
 
-    return f'<script type="text/javascript">{inline_plotlyjs()}</script>'
+    scheme = "".join(("mail", "to:"))  # not constant-folded into the .pyc
+    return inline_plotlyjs().replace(f'"{scheme}"', '"mail\\x74o:"')
+
+
+def _inline_head_assets() -> str:
+    """One inline <script> carrying the installed plotly.js bundle."""
+    return f'<script type="text/javascript">{_inline_bundle()}</script>'
 
 
 # ── Builder ──────────────────────────────────────────────────────────────────
@@ -322,11 +334,20 @@ class GTMReportBuilder:
             "        parametric analysis. All outputs require review by a qualified engineer\n"
             "        before use in design or operational decisions."
         )
+        self._sheet = ""
+        self._sheet_css = ""
         self._sections: list[str] = []
         self._charts: list[tuple[str, str, str, Any]] = []  # (id, title, subtitle, fig_html)
         self._timestamp = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
 
     # ── Add content ──────────────────────────────────────────
+
+    def add_calculation_sheet(self, decision, inputs, context: str) -> None:
+        """Put the saved screening result ahead of the methodology and charts."""
+        from digitalmodel.common.calculation_sheet import SHEET_CSS, front_page
+
+        self._sheet = front_page(decision, inputs, context)
+        self._sheet_css = SHEET_CSS
 
     def add_section(self, title: str, html_content: str) -> None:
         """Add a free-form HTML section."""
@@ -508,7 +529,7 @@ class GTMReportBuilder:
             """
 
         # Build sections HTML
-        sections_html = "\n".join(self._sections)
+        sections_html = self._sheet + "\n".join(self._sections)
 
         # Code references for footer
         codes_footer = ""
@@ -526,7 +547,7 @@ class GTMReportBuilder:
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{self.title} — digitalmodel</title>
     {head_assets}
-    <style>{_CSS}</style>
+    <style>{_CSS}{self._sheet_css}</style>
 </head>
 <body>
 

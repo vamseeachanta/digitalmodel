@@ -32,6 +32,14 @@ from digitalmodel.solvers.orcaflex.modular_generator.builders.environment_builde
 from digitalmodel.solvers.orcaflex.modular_generator.schema import ProjectInputSpec
 
 
+def _period_key(raw_trains, wave_type):
+    """Spectral trains take the key of their raw period (#4954)."""
+    if wave_type not in ("jonswap", "pierson_moskowitz"):
+        return "period"
+    first = next((train for train in raw_trains if train), {})
+    return "tp" if "WaveTp" in first and "WaveTz" not in first else "tz"
+
+
 def _spec(raw_trains, wave_type="airy"):
     return ProjectInputSpec.model_validate({
         "metadata": {
@@ -42,7 +50,10 @@ def _spec(raw_trains, wave_type="airy"):
             # Schema-only positive depth and zero stiffness are synthetic.
             "water": {"depth": 1},
             "seabed": {"stiffness": {"normal": 0, "shear": 0}},
-            "waves": {"type": wave_type, "height": 2, "period": 8, "gamma": 2},
+            "waves": {
+                "type": wave_type, "height": 2,
+                _period_key(raw_trains, wave_type): 8, "gamma": 2,
+            },
             "raw_properties": {"WaveTrains": raw_trains},
         },
         "generic": {},
@@ -129,6 +140,10 @@ def test_raw_mapping_edits_rebuild_selectors_and_keep_source_order(extra_raw):
     source["WaveJONSWAPParameters"] = "Automatic"
     # Automatic takes Tz, so the input edit changes the period key too.
     source["WaveTz"] = source.pop("WaveTp")
+    typed = spec.environment.waves.trains[0]
+    if not extra_raw:
+        # The typed period selects the key (#4954); edit it with the raw train.
+        typed.tp, typed.tz = None, 8
     before = deepcopy(list(source.items()))
     automatic = _trains(spec)[-1]
     _assert_selector_order(automatic)
@@ -138,6 +153,8 @@ def test_raw_mapping_edits_rebuild_selectors_and_keep_source_order(extra_raw):
     assert list(first.items()) == first_items
     source["WaveJONSWAPParameters"] = "Partially specified"
     source["WaveTp"] = source.pop("WaveTz")
+    if not extra_raw:
+        typed.tp, typed.tz = 8, None
     partial = _trains(spec)[-1]
     _assert_selector_order(partial)
     assert partial["WaveGamma"] == 2
@@ -157,7 +174,11 @@ def test_typed_type_edit_reorders_common_raw_fields(initial, edited, native, hei
     """
     spec = _spec([{"WaveDirection": 4, "WaveType": "Airy", "WaveTimeOrigin": 2}], initial)
     _trains(spec)
-    spec.environment.waves.trains[0].type = edited
+    edited_train = spec.environment.waves.trains[0]
+    edited_train.type = edited
+    if edited == "jonswap":
+        # A spectral train takes tz or tp, not period (#4954).
+        edited_train.period, edited_train.tz = None, 8
     before = spec.model_dump()
     train, = _trains(spec)
     _assert_selector_order(train)

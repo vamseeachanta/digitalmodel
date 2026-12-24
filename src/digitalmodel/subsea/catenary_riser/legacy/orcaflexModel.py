@@ -9,6 +9,9 @@ from collections import OrderedDict
 
 import yaml
 
+from digitalmodel.common.yaml_dump import NoAliasDumper
+from digitalmodel.common.units import KPA_PER_PSI
+
 
 def orcaflexModel(data, FEAType, LoadingIndex=0):
     from digitalmodel.units import Q_
@@ -169,9 +172,9 @@ def orcaflexModel(data, FEAType, LoadingIndex=0):
             "FrictionCoefficient"
         ]["Axial"],
         "CorrosionThickness": 0,
-        "SMYS": data["Material"]["Steel"]["SMYS"] * 6.894745,
-        "E": data["Material"]["Steel"]["E"] * 6.894745,
-        "SMUS": data["Material"]["Steel"]["SMUS"] * 6.894745,
+        "SMYS": data["Material"]["Steel"]["SMYS"] * KPA_PER_PSI,
+        "E": data["Material"]["Steel"]["E"] * KPA_PER_PSI,
+        "SMUS": data["Material"]["Steel"]["SMUS"] * KPA_PER_PSI,
         "RayleighDampingCoefficients": data["FEASettings"]["Damping"][FEAType]["Name"],
         "APISTD2RDFd1": data["EnvironmentLoad"][FEAType][LoadingIndex]["CodeChecks"][
             "APISTD2RDFd1"
@@ -227,9 +230,9 @@ def orcaflexModel(data, FEAType, LoadingIndex=0):
             "FrictionCoefficient"
         ]["Axial"],
         "CorrosionThickness": 0,
-        "SMYS": data["Material"]["Steel"]["SMYS"] * 6.894745,
-        "E": data["Material"]["Steel"]["E"] * 6.894745,
-        "SMUS": data["Material"]["Steel"]["SMUS"] * 6.894745,
+        "SMYS": data["Material"]["Steel"]["SMYS"] * KPA_PER_PSI,
+        "E": data["Material"]["Steel"]["E"] * KPA_PER_PSI,
+        "SMUS": data["Material"]["Steel"]["SMUS"] * KPA_PER_PSI,
         "RayleighDampingCoefficients": data["FEASettings"]["Damping"][FEAType]["Name"],
         "APISTD2RDFd1": data["EnvironmentLoad"][FEAType][LoadingIndex]["CodeChecks"][
             "APISTD2RDFd1"
@@ -271,7 +274,7 @@ def orcaflexModel(data, FEAType, LoadingIndex=0):
         "ID": Q_(data["MainPipe"]["SteelSection"]["ID"]
         + 2 * data["FEASettings"]["CorrosionAllowance"][FEAType], 'inch').to('m').magnitude,
         "MaterialDensity": data["Material"]["Steel"]["Rho"] / 1000,
-        "E": data["Material"]["Steel"]["E"] * 6.894745,
+        "E": data["Material"]["Steel"]["E"] * KPA_PER_PSI,
         "PoissonRatio": data["Material"]["Steel"]["PoissionsRatio"],
         "Cdn": 1,
         "Cdz": 0.008,
@@ -284,10 +287,10 @@ def orcaflexModel(data, FEAType, LoadingIndex=0):
         "SeabedAxialFrictionCoefficient": data["FEASettings"]["Seabed"][
             "FrictionCoefficient"
         ]["Axial"],
-        "AllowableStress": data["Material"]["Steel"]["SMYS"] * 6.894745,
+        "AllowableStress": data["Material"]["Steel"]["SMYS"] * KPA_PER_PSI,
         "CorrosionThickness": 0,
-        "SMYS": data["Material"]["Steel"]["SMYS"] * 6.894745,
-        "SMUS": data["Material"]["Steel"]["SMUS"] * 6.894745,
+        "SMYS": data["Material"]["Steel"]["SMYS"] * KPA_PER_PSI,
+        "SMUS": data["Material"]["Steel"]["SMUS"] * KPA_PER_PSI,
         "RayleighDampingCoefficients": data["FEASettings"]["Damping"][FEAType]["Name"],
         "APISTD2RDFd1": data["EnvironmentLoad"][FEAType][LoadingIndex]["CodeChecks"][
             "APISTD2RDFd1"
@@ -1121,7 +1124,7 @@ def lines(data, FEAType, LoadingIndex):
     model.update(
         {
             "ContentsPressure": data["FEASettings"]["DesignPressure"]["Surface"]
-            * 6.894745
+            * KPA_PER_PSI
         }
     )
     model.update({"ContentsFlowRate": 0})
@@ -1217,7 +1220,7 @@ def WriteOrcaflexModel(Files, cfg):
                 with open(file, "r") as infile:
                     f.write(infile.read())
             else:
-                f.write(file.decode("utf-8") if isinstance(file, bytes) else yaml.dump(dict(file), sort_keys=False))
+                f.write(file.decode("utf-8") if isinstance(file, bytes) else yaml.dump(dict(file), Dumper=NoAliasDumper, sort_keys=False))
     print('Successfully write file: "{0}"'.format(cfg["Analysis"]["fe_filename"]))
 
 

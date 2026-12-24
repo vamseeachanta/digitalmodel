@@ -1,0 +1,1 @@
+- fatigue_apps: strut life in the named processor is 1 / summed annual damage, `--gate-value` removes small rainflow ranges, the tension-stress command line applies `--scf-file`, and the configuration summary uses the given design life (#6318).

@@ -1,7 +1,14 @@
 # Legal Scanning — CP Stream Repos
 
+> **Pull request scan restored on 2026-12-22 (owner pilot,
+> [per-merge matrix pilot](ci/per-merge-matrix-pilot.md)).** The
+> `Run Quality Gates` check runs `scripts/legal/check_identifiers.py` on each
+> pull request's changed files and `scripts/legal/check_numeric_text.py` on its
+> changed data files, through `scripts/ci/pr_legal_scans.py`. A finding fails the
+> check. The retirement note below remains in force for pre-commit.
+
 > **Retired as a repository gate on 2026-10-03.** Under the owner's decision in
-> [workspace-hub issue 3936](https://github.com/vamseeachanta/workspace-hub/issues/3936),
+> workspace-hub issue 3936,
 > legal/identifier scans and the supporting census no longer run in pre-commit
 > or CI. The historical gate instructions below are superseded. Existing scanner
 > modules remain available to preserve sanitizer redaction consumers and tests;

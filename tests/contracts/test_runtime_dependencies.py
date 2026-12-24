@@ -33,6 +33,7 @@ import ast
 import re
 import sys
 import tomllib
+from functools import cache
 from pathlib import Path
 
 import pytest
@@ -112,6 +113,14 @@ DYNAMIC_RUNTIME: dict[str, str] = {
 #: ``KNOWN_STRING_ADDRESSED`` for the four it found that live in extras or in
 #: legacy corners tracked by #1900.
 
+#: Runtime dependencies that shipped code imports only inside a function, on
+#: purpose, so that importing the module stays fast. They are still needed at
+#: run time, so they stay in [project] dependencies. The test below requires a
+#: deferred import to exist for each entry.
+DEFERRED_RUNTIME: dict[str, str] = {
+    "sectionproperties": "imported on first use in digitalmodel/sections.py (#5372)",
+}
+
 #: FROZEN 2026-07-29 (#1632). Module-level imports in shipped code that resolve to
 #: nothing installable. Two kinds, both pre-existing and both out of scope for the
 #: dependency un-merge -- enumerated here so they are visible debt rather than a
@@ -128,11 +137,11 @@ DYNAMIC_RUNTIME: dict[str, str] = {
 #: fails if an entry stops being an offender, so fixing one forces deleting it.
 KNOWN_UNDECLARED: frozenset[str] = frozenset({
     # (a) bare sibling names -- broken imports, not dependencies
-    "ai-cad-agent", "apistd2rdmethods", "batch-converter", "common", "custom",
-    "data-manager", "datamanager", "dataprovision", "enhanced-downloader",
+    "ai-cad-agent", "apistd2rdmethods", "common",
+    "data-manager", "datamanager", "dataprovision",
     "excel-reader", "extractdata", "fatigue-plotraodirection", "filelist",
     "logs", "pilot-dashboard", "plotraodirection", "results", "scrapers",
-    "services", "xlsx-to-dataframe",
+    "services",
     # (b) real packages, legacy corners only
     "bokeh", "exchangelib", "flask-cors", "flask-flatpages",
     "finvizfinance", "flask-wtf", "markitdown",
@@ -168,11 +177,11 @@ def _import_names(node: ast.AST) -> set[str]:
     return set()
 
 
-def hard_imports() -> set[str]:
-    """Distributions imported at MODULE level, outside try/except and outside any
-    function or class body, by code that ships in the wheel.
+@cache
+def _runtime_imports() -> tuple[frozenset[str], frozenset[str]]:
+    """Parse each shipped module once for the hard and deferred import checks.
 
-    Only ``tree.body`` is examined, and that is sufficient: a module-level
+    For hard imports only ``tree.body`` is examined: a module-level
     ``try: import x`` is an ``ast.Try`` node whose children are NOT direct
     children of ``tree.body``, and a lazy import inside a function is inside an
     ``ast.FunctionDef``. Both are therefore already excluded.
@@ -185,7 +194,8 @@ def hard_imports() -> set[str]:
     (``structural/pipe_capacity/common/PipeCapacity.py``, 1192 LOC, whose test
     carries a ``sys.path`` hack to work around the broken import).
     """
-    out: set[str] = set()
+    hard: set[str] = set()
+    deferred: set[str] = set()
     stdlib = set(sys.stdlib_module_names)
     for path in sorted(SRC.rglob("*.py")):
         try:
@@ -198,8 +208,20 @@ def hard_imports() -> set[str]:
         for mod in top:
             if mod in stdlib or mod in NOT_A_DEPENDENCY or mod.startswith("_"):
                 continue
-            out.add(_dist(mod))
-    return out
+            hard.add(_dist(mod))
+        for func in ast.walk(tree):
+            if isinstance(func, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                for node in ast.walk(func):
+                    deferred.update(_dist(mod) for mod in _import_names(node))
+    return frozenset(hard), frozenset(deferred)
+
+
+def hard_imports() -> frozenset[str]:
+    return _runtime_imports()[0]
+
+
+def deferred_imports() -> frozenset[str]:
+    return _runtime_imports()[1]
 
 
 def declared_runtime() -> set[str]:
@@ -234,13 +256,28 @@ def test_dynamic_runtime_entries_are_declared_and_still_used():
         )
 
 
+def test_deferred_runtime_entries_are_declared_and_still_deferred():
+    """Each entry is declared, has a deferred import and no module-level one."""
+    entries = set(DEFERRED_RUNTIME)
+    assert entries <= declared_runtime(), "declare the entry or drop it"
+    assert entries <= deferred_imports(), "no function imports it any more: drop it"
+    assert not entries & hard_imports(), "imported at module level: drop the entry"
+
+
 def test_no_runtime_dependency_is_unused():
     """Every runtime dependency is imported by shipped code.
+
+    ``DYNAMIC_RUNTIME`` and ``DEFERRED_RUNTIME`` name the exceptions.
 
     A failure here usually means a dependency belongs in an extra instead: the
     ``[test]`` extra for anything the test runner needs, ``[dev]`` for tooling.
     """
-    unused = sorted(declared_runtime() - hard_imports() - set(DYNAMIC_RUNTIME))
+    unused = sorted(
+        declared_runtime()
+        - hard_imports()
+        - set(DYNAMIC_RUNTIME)
+        - set(DEFERRED_RUNTIME)
+    )
     assert not unused, (
         "runtime dependencies that no shipped module imports at module level "
         f"({len(unused)}): {unused}\n"

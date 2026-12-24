@@ -510,14 +510,22 @@ class TestRAOData:
         assert amp == pytest.approx(0.5)
 
     def test_get_rao_nearest_frequency(self, simple_rao_data):
-        """get_rao should snap to nearest available frequency."""
-        # query at freq far from any grid point
+        """get_rao should snap to nearest available frequency within the table."""
         amp, _ = simple_rao_data.get_rao(
-            frequency=99.0,
+            frequency=0.51,
             direction=0.0,
             dof=MatrixDOF.HEAVE,
         )
         assert amp == pytest.approx(0.5)
+
+    def test_get_rao_refuses_frequency_outside_table(self, simple_rao_data):
+        """The edge value is not the response at 99 rad/s (#4979 HY-14)."""
+        with pytest.raises(ValueError, match="outside the tabulated"):
+            simple_rao_data.get_rao(
+                frequency=99.0,
+                direction=0.0,
+                dof=MatrixDOF.HEAVE,
+            )
 
     def test_get_rao_nearest_direction(self, simple_rao_data):
         """get_rao should snap to nearest available direction."""

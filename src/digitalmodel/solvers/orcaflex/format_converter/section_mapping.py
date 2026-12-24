@@ -6,8 +6,12 @@ and INPUT_PARAMETERS (OrcaFlex paths -> simplified parameter names).
 Extracted from scripts/conversion/yaml_to_include.py.
 """
 
-# Maps OrcaFlex YAML section names to numbered include filenames.
-# Numbered prefixes (01-19) define the standard include order.
+# Maps OrcaFlex YAML section names to numbered include filenames. The keys are
+# the names in ``yaml_validator.VALID_TOP_LEVEL_SECTIONS`` (#4955).
+# The file names sort into the include order in master.yml. OrcaFlex reads
+# declarations in sequence, so types referenced by Lines or Shapes come before
+# 07_lines.yml, and sections that refer to other objects come after them. The
+# order follows ``_SECTION_ORDER`` in modular_generator/builders/generic_builder.py.
 SECTION_MAPPING: dict[str, str] = {
     'General': '01_general.yml',
     'VariableData': '02_var_data.yml',
@@ -34,6 +38,26 @@ SECTION_MAPPING: dict[str, str] = {
     'DragChains': '17_drag_chains.yml',
     'FlexJoints': '18_flex_joints.yml',
     'SolidFrictionCoefficients': '19_friction.yml',
+    'ExpansionTables': '02a_expansion_tables.yml',
+    'RayleighDampingCoefficients': '02b_rayleigh_damping.yml',
+    'ClumpTypes': '05a_attachment_types.yml',
+    'WingTypes': '05a_attachment_types.yml',
+    'LineContents': '05b_line_contents.yml',
+    'FlexJointTypes': '05c_flex_joint_types.yml',
+    'SolidTypes': '05d_solid_types.yml',
+    'StiffenerTypes': '05e_stiffener_types.yml',
+    'P-yModels': '05f_py_models.yml',
+    'WakeModels': '05g_wake_models.yml',
+    'MultibodyGroups': '15a_multibody_groups.yml',
+    # 'FrictionCoefficients' is the modern key for 'SolidFrictionCoefficients'
+    # (modular_generator/extractor.py _SECTION_ALIASES).
+    'FrictionCoefficients': '19_friction.yml',
+    'AttachedBuoys': '20_attached_buoys.yml',
+    'LineContactData': '20a_line_contact_data.yml',
+    'CodeChecks': '21_code_checks.yml',
+    'Shear7Data': '21a_shear7_data.yml',
+    'VIVAData': '21b_viva_data.yml',
+    'BrowserGroups': '22_browser_groups.yml',
 }
 
 # Reverse mapping: include filename -> list of section names

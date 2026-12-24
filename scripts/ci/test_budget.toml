@@ -1,0 +1,16 @@
+unit_seconds = 2
+integration_seconds = 10
+
+# Duration logs omit pytest marks. This test runs nested pytest processes.
+integration = ["tests/scripts/test_fast_gate.py::test_budget_defers_only_exact_cases_and_nightly_runs_them"]
+
+# Keep mandatory checks in the gate and leave existing slow markers alone.
+keep_lists = [
+    "scripts/ci/smoke_tests.txt",
+    "scripts/ci/repo_contract_tests.txt",
+    "scripts/ci/slow_tests.txt",
+]
+keep = [
+    "*security*", "*secret*", "*credential*", "*privacy*", "*legal*",
+    "*internal_host*", "*tampering*", "*personal_name*",
+]

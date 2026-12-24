@@ -336,9 +336,10 @@ def dirlik_damage(
         MPa**2 * (rad/s)**n, with m1**2 <= m0*m2 and m2**2 <= m0*m4.
     sn_slope : float
         S-N curve slope *m* (-), finite and at least 1. The caller supplies
-        it from a sourced curve, for example DNV-RP-C203 (2021) Sec. 2.4,
-        Table 2-1 (in air): curve D, m = 3.0, log10(a) = 12.164 for
-        N <= 1e7. A one-slope curve is assumed over all ranges.
+        it from a sourced curve, for example DNV-RP-C203 (October 2011)
+        Sec. 2.4, Table 2-1 (in air): curve D, m = 3.0, log10(a) = 12.164
+        for N <= 1e7, as checked in ``fatigue.c203_sn_tables`` (#2165; the
+        2021 edition was not checked). A one-slope curve is assumed over all ranges.
     sn_intercept : float
         log10 of the S-N intercept *a* for stress ranges in MPa, not *a*
         itself; finite and at most 30.

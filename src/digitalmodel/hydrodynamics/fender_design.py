@@ -35,6 +35,7 @@ chooses method, navigation condition and factors and owns their basis.
 from __future__ import annotations
 
 import math
+import numbers
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 
@@ -407,6 +408,7 @@ def eccentricity_k2_numerator(k_m: float, r_m: float, phi_deg: float) -> float:
     the error found in spreadsheets; never use it for design."""
     k2 = _finite("k_m", k_m, positive=True) ** 2
     r2 = _finite("r_m", r_m, nonneg=True) ** 2
+    phi_deg = _finite("phi_deg", phi_deg)
     return (k2 + k2 * math.cos(math.radians(phi_deg)) ** 2) / (k2 + r2)
 
 
@@ -474,7 +476,7 @@ def berth_configuration(
         raise ValueError(f"structure must be one of {STRUCTURES}")
     if basis not in CC_BASES:
         raise ValueError(f"cc_basis must be one of {CC_BASES}, got {basis!r}")
-    ratio = _finite("ukc_over_draft", ukc_over_draft)
+    ratio = _finite("ukc_over_draft", ukc_over_draft, nonneg=True)
     angle = abs(_finite("berthing_angle_deg", berthing_angle_deg))
     where = f"{structure} structure, angle {berthing_angle_deg:g} deg"
     if structure == "open" or angle > 5.0:
@@ -1014,6 +1016,7 @@ def ufc_f_cb(ship: Ship, berthing_coefficient: float, basis: str = "berthing_coe
     ship's block coefficient."""
     if basis not in UFC_F_BASES:
         raise ValueError(f"ufc_f_basis must be one of {UFC_F_BASES}, got {basis!r}")
+    berthing_coefficient = _finite("berthing_coefficient", berthing_coefficient, positive=True)
     return berthing_coefficient if basis == "berthing_coefficient" else ship.cb
 
 
@@ -1985,10 +1988,12 @@ def _crossing(sweep: Sweep, fn, cap: float, n: int, *, method: str, base: Method
 
 def check_fenders_in_contact(fenders_in_contact) -> int:
     """The number of fenders sharing the energy: a whole number of 1 or more
-    (an int, not a boolean or a float), as :func:`select_fenders` requires."""
-    if isinstance(fenders_in_contact, bool) or not isinstance(fenders_in_contact, int) or fenders_in_contact < 1:
+    (an int or a NumPy integer such as int32, not a boolean or a float), as
+    :func:`select_fenders` requires. Returns a plain int."""
+    if (isinstance(fenders_in_contact, bool) or not isinstance(fenders_in_contact, numbers.Integral)
+            or fenders_in_contact < 1):
         raise ValueError("fenders_in_contact must be a whole number >= 1")
-    return fenders_in_contact
+    return int(fenders_in_contact)
 
 
 def check_limit(name: str, value) -> float | None:

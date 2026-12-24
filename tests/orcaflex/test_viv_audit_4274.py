@@ -108,15 +108,15 @@ def test_nonpinned_axial_correction_is_unqualified(boundary, tension):
 
 
 def test_every_mode_drives_response_summary(tmp_path):
-    # Independently set U so pinned modes have Vr=72/n^2.
+    # Independently set U so pinned modes have Vr=72/n^2: 72 and 18 are above the 3 to 16 band.
     ei = 207e9 * math.pi * (.273**4 - .203**4) / 64
     f1 = math.pi / (2 * 100**2) * math.sqrt(ei / 120)
     vin = VIVScreeningInput(current_speed=72 * f1 * .273)
     result = viv_screening(vin, BeamProperties(), n_modes=4)
     assert [r['reduced_velocity'] for r in result.details] == [72, 18, 8, 4.5]
     assert result.critical_mode == 4
-    # Inherited response law: exp(-.15*Ks)*(1-((Vr-6)/2)^2).
-    amplitude = round(math.exp(-.15 * 2 * 1.5 * .01) * (1 - ((4.5-6)/2)**2), 4)
+    # Inherited response law: exp(-.15*Ks)*(1-((Vr-6)/2)^2), Ks = pi^2 m* zeta.
+    amplitude = round(math.exp(-.15 * math.pi**2 * 1.5 * .01) * (1 - ((4.5-6)/2)**2), 4)
     assert result.details[3]['a_d_ratio'] == amplitude
     cfg = {'basename': 'viv_parametric_screening',
            'Analysis': {'result_folder': str(tmp_path)},
@@ -279,7 +279,8 @@ def test_engine_route_matches_updated_snapshot():
 
 
 def test_zero_current_screen_preserves_base_pass():
-    result = viv_screening(VIVScreeningInput(current_speed=0), BeamProperties(), n_modes=3)
+    vin = VIVScreeningInput(**{**DECLARED_INPUT, "current_speed": 0})
+    result = viv_screening(vin, BeamProperties(**DECLARED_BEAM), n_modes=3)
     assert result.screening_pass is True
     assert result.critical_mode is None
     for row in result.details:
@@ -295,9 +296,9 @@ def test_zero_current_bypasses_strouhal_lookup(monkeypatch):
     def unavailable(*args):
         pytest.fail('zero current must not request Strouhal')
     monkeypatch.setattr(module, 'strouhal_number', unavailable)
-    vin = VIVScreeningInput(current_speed=0, lock_in_vr_range=(0, 8))
+    vin = VIVScreeningInput(**{**DECLARED_INPUT, "current_speed": 0}, lock_in_vr_range=(0, 8))
     assert vin.vortex_shedding_frequency == 0.
-    assert viv_screening(vin, BeamProperties(), n_modes=3).screening_pass is True
+    assert viv_screening(vin, BeamProperties(**DECLARED_BEAM), n_modes=3).screening_pass is True
 
 
 @pytest.mark.parametrize('speed', [.001, 100 * 1.19e-6 / .273])

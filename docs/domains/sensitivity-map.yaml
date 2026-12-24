@@ -1,0 +1,2097 @@
+schema_version: 1
+website_revision: 4bb065f1b7c84ce78b3cd12e5f7b4f28ba84a848
+digitalmodel_revision: d28bf0239fae441a7765cf08872ff8d55380aed7
+inventory: https://github.com/vamseeachanta/aceengineer-website/tree/4bb065f1b7c84ce78b3cd12e5f7b4f28ba84a848/docs/mcp/tools
+scope: Offshore oil and gas screening. Other calculations are included for inventory coverage.
+sensitivity_modes:
+  full_sweep: Repeat across the credible joint input envelope and valid discrete cases. Retain governing cases,
+    switches and invalid states.
+  class: sensitivity based on past experience for this class
+limitations: Historical cases and universal input ranges are not established. These local numerical
+  responses apply only to the example cases and branches below.
+class_sweep:
+  run_date: '2026-12-22'
+  script: scripts/sensitivity/class_sweep.py
+  digitalmodel_revision: 24d653026976d76336e6a0759953286f28e1a8ca
+  worldenergydata_revision: db0787dad0b769fb30ffe77b70ea690d7067702e
+  past_case_evidence: not established
+  basis: Synthetic inputs in two_point.case use the units in their names. All monetary inputs and
+    outputs are dimensionless indices. Fixed text fields select the case.
+  input_change_pct: [-10, 10]
+  change_pct: Each pair follows input_change_pct in order. Change one numeric leaf at a time.
+    Report 100 times (result / baseline - 1) before rounding to six decimal places.
+    Zero means no change at that precision. Unavailable comparisons are not established.
+  calendar_years: Both shifts of 2010 and 2020 fall outside the held 1998 to 2026 series.
+excluded:
+  bsee_lease_history: Lease records and holdings by date
+  bsee_production_lookup: Recorded production totals by year
+  code_values_needed: Lists fields for another calculation
+mapping:
+  join: Select rules by country and intersection of topics with tools. Filter by asset, service, lifecycle
+    and legal scope. A topic match triggers review only.
+  no_match: not established
+  unspecified_edition: not established
+  status:
+    required: Applicable legal duty, subject to scope
+    guidance: Regulator guidance or examples
+    scope: Jurisdiction or procedure to check
+  implementation: implemented_codes covers only the method in the port. other_python keys point to separate
+    implementations. references_only and rule codes do not establish implementation.
+
+topics:
+  pressure: Internal pressure and wall
+  pipe: Rigid line and installation loads
+  support: Subsea support, protection and stability
+  integrity: Pipeline metal loss
+  structure: Platform structure
+  foundation: Platform foundations
+  metocean: Platform environmental actions
+  floating: Floating platform
+  mooring: Platform stationkeeping
+  lift: Offshore lifting
+  pull: Tug capability
+  tow: Towline and recoil
+  operations: Marine weather limits
+  well: Casing seat and well control
+  tank: Tank period
+  berth: Berth equipment
+  forecast: Production forecast
+  economics: Economic comparisons
+
+jurisdictions:
+  US:
+    name: United States
+    scope: Federal oil and gas on the Outer Continental Shelf. Interior Order 3451 transferred BSEE and BOEM
+      functions to the Marine Minerals Administration (MMA) and retained existing rules. BSEE appears in transition
+      documents. Check 30 CFR 250.198 for incorporated editions. Separate transportation lines and vessel duties.
+    sources: [interior, order, ibr, proposal]
+  CA:
+    name: Canada
+    scope: Accord areas only for CA1–CA5 and CA7–CA8. C-NLOER covers Newfoundland and Labrador, CNSOER covers
+      Nova Scotia. Check Canada Energy Regulator jurisdiction elsewhere. Extension of these codes to other
+      waters is not established.
+    sources: [nl, ns, cer]
+  UK:
+    name: United Kingdom
+    scope: Health and Safety Executive (HSE) offshore safety guidance. Check the dutyholder’s demonstration
+      of risk reduction and equivalent safety. Maritime and Coastguard Agency (MCA) guidance concerns vessel
+      operations.
+    sources: [ukpipe, ukstruct, mca]
+  'NO':
+    name: Norway
+    scope: Norwegian Ocean Industry Authority (Havtil) guidance for petroleum facilities and activities. Follow
+      the relevant facility and service category. Norwegian Maritime Authority (NMA) vessel and mobile unit
+      rules have their own scope.
+    sources: [loads, nma]
+  BR:
+    name: Brazil
+    scope: ANP regulates operational safety of offshore petroleum facilities, subsea systems and wells. Check
+      labour and maritime requirements separately.
+    sources: [sgss, sgso, sgip]
+
+rules:
+
+  US1:
+    country: US
+    regulator: DOI MMA (BSEE)
+    topics: [pressure]
+    status: required
+    instrument: 30 CFR 250.1002(a),(c)
+    codes: [ANSI B31.8]
+    scope: DOI steel line design pressure uses specified B31.8 provisions including joint and temperature factors.
+      The November notice identifies the existing edition as 2003. Check all MAOP constraints separately.
+    sources: [pipe, proposal]
+    editions:
+      ANSI B31.8: '2003'
+
+  US2:
+    country: US
+    regulator: DOI MMA (BSEE)
+    topics: [pressure, pipe]
+    status: required
+    instrument: 30 CFR 250.1002(b)(5)
+    codes: [API RP 2RD]
+    scope: Only for pipeline risers of tension leg and other floating platforms. Check RP versus STD before
+      choosing a strategy.
+    sources: [pipe, platform]
+    editions:
+      API RP 2RD: 1998 with 2009 errata
+
+  US3:
+    country: US
+    regulator: DOT PHMSA
+    topics: [pressure, pipe, integrity, support]
+    status: scope
+    instrument: Transportation pipelines
+    codes: [49 CFR Part 192, 49 CFR Part 195]
+    scope: Check jurisdiction and product first. Gas and hazardous liquid have separate rules. An individual
+      design code for this route is not established.
+    sources: [dot]
+
+  US4:
+    country: US
+    regulator: DOI MMA (BSEE)
+    topics: [structure, floating]
+    status: required
+    instrument: 30 CFR 250.901(a),(d)
+    codes: [API RP 2A-WSD, API RP 2FPS]
+    scope: Apply the platform table by type. 2FPS concerns floating systems. Check the selected component and
+      lifecycle stage.
+    sources: [platform]
+    editions:
+      API RP 2A-WSD: '2014'
+      API RP 2FPS: '2011'
+
+  US5:
+    country: US
+    regulator: DOI MMA (BSEE)
+    topics: [foundation]
+    status: required
+    instrument: 30 CFR 250.901(a),(d)
+    codes: [API RP 2GEO]
+    scope: Platform foundations within the applicability table. The amendment took effect 10 August 2026.
+    sources: [platform]
+    editions:
+      API RP 2GEO: 2011 with 2014 addendum
+
+  US6:
+    country: US
+    regulator: DOI MMA (BSEE)
+    topics: [mooring]
+    status: required
+    instrument: 30 CFR 250.901(a),(d)
+    codes: [API RP 2SK, API RP 2SM, API RP 2MIM]
+    scope: Floating platform stationkeeping, synthetic lines and integrity management respectively. Static
+      shape alone cannot check them.
+    sources: [platform]
+    editions:
+      API RP 2SK: 2005 with 2008 addendum
+      API RP 2SM: '2014'
+      API RP 2MIM: '2019'
+
+  US7:
+    country: US
+    regulator: DOI MMA (BSEE)
+    topics: [well]
+    status: required
+    instrument: 30 CFR 250.414(c)
+    codes: [not established]
+    scope: Drilling prognosis and pressure margin. A prescribed bubble model is not established.
+    sources: [drill]
+
+  US8:
+    country: US
+    regulator: DOI MMA (BSEE)
+    topics: [lift]
+    status: required
+    instrument: 30 CFR 250.108(a)
+    codes: [API RP 2D]
+    scope: Fixed-platform crane operation. A sling force check alone does not cover operation or hardware.
+    sources: [crane, platform]
+    editions:
+      API RP 2D: '2007'
+
+  US9:
+    country: US
+    regulator: United States Coast Guard
+    topics: [pull, tow]
+    status: guidance
+    instrument: USCG guide citing 33 CFR 164.74(a)(1)
+    codes: [not established]
+    scope: For covered astern tows check service loads and line suitability. The cited guide is for uninspected
+      vessels. Verify current vessel applicability.
+    sources: [uscg]
+
+  US10:
+    country: US
+    regulator: DOI MMA (BSEE)
+    topics: [metocean]
+    status: required
+    instrument: 30 CFR 250.901(a),(d)
+    codes: [API RP 2MET]
+    scope: Platform metocean basis where applicable. The reference concerns metocean conditions. A prescribed
+      wave solver is not established.
+    sources: [platform]
+    editions:
+      API RP 2MET: '2021'
+
+  US11:
+    country: US
+    regulator: DOI MMA (BSEE)
+    topics: [integrity, support, pipe]
+    status: required
+    instrument: 30 CFR 250.1002(e),(f)
+    codes: [not established]
+    scope: External coating, cathodic protection and environmental hazard duties on DOI lines. A specific calculation
+      standard for those duties is not established.
+    sources: [pipe]
+
+  US12:
+    country: US
+    regulator: DOI MMA (BSEE)
+    topics: [operations]
+    status: required
+    instrument: 30 CFR 250.1913(a)
+    codes: [not established]
+    scope: SEMS operating procedures cover emergency operations and weather-related evacuation. A wave-height
+      cutoff is not established.
+    sources: [sems]
+
+  CA1:
+    country: CA
+    regulator: C-NLOER or CNSOER
+    topics: [pressure, pipe, integrity, support]
+    status: required
+    instrument: SOR/2024-25 and SOR/2024-26 s. 168(1)
+    codes: [CSA Z662]
+    scope: Offshore pipeline provisions across design, construction, installation, operations and maintenance.
+      Verify the asset boundary.
+    sources: [nlframe, nsframe]
+
+  CA2:
+    country: CA
+    regulator: C-NLOER or CNSOER
+    topics: [floating]
+    status: required
+    instrument: SOR/2024-25 and SOR/2024-26 ss. 142(3), 144(2)
+    codes: [IMO MODU Code, IMO IS Code Part B]
+    scope: Applicable stability and motion provisions for floating platforms. MODU provisions also govern ballast
+      and bilge systems.
+    sources: [nlframe, nsframe]
+
+  CA3:
+    country: CA
+    regulator: C-NLOER or CNSOER
+    topics: [mooring]
+    status: required
+    instrument: SOR/2024-25 and SOR/2024-26 s. 147
+    codes: [not established]
+    scope: Analysis, model tests and redundancy for floating platform mooring. A single catenary cannot demonstrate
+      these.
+    sources: [nlframe, nsframe]
+
+  CA4:
+    country: CA
+    regulator: C-NLOER or CNSOER
+    topics: [well]
+    status: required
+    instrument: SOR/2024-25 and SOR/2024-26 s. 69(3)
+    codes: [not established]
+    scope: Casing depth must provide adequate kick tolerance and well control. A specific formula is not established.
+    sources: [nlframe, nsframe]
+
+  CA5:
+    country: CA
+    regulator: C-NLOER or CNSOER
+    topics: [lift]
+    status: required
+    instrument: SOR/2021-247 and SOR/2021-248 s. 125
+    codes: [ASME B30.9, ASME B30.10, ASME B30.20, ASME B30.26]
+    scope: Check the applicable sling, hook, lifting device and hardware provisions within the offshore workplace
+      scope.
+    sources: [nllift, nslift]
+
+  CA6:
+    country: CA
+    regulator: Transport Canada
+    topics: [pull]
+    status: guidance
+    instrument: TP 15491E question 8
+    codes: [not established]
+    scope: Bollard pull suitability for tugs within the small vessel programme. Confirm vessel scope before
+      using the guidance.
+    sources: [tug]
+
+  CA7:
+    country: CA
+    regulator: C-NLOER or CNSOER
+    topics: [structure, foundation, metocean]
+    status: required
+    instrument: SOR/2024-25 and SOR/2024-26 s. 104
+    codes: [not established]
+    scope: Installation design needs site-specific physical and environmental criteria including combined conditions.
+      A calculation code is not established.
+    sources: [nlframe, nsframe]
+
+  CA8:
+    country: CA
+    regulator: C-NLOER or CNSOER
+    topics: [pull, tow, operations]
+    status: required
+    instrument: SOR/2024-25 and SOR/2024-26 s. 121(2)
+    codes: [not established]
+    scope: Transportation and positioning risk assessment covers tow gear limits and forecasting. For floating
+      platforms check the issuing class society’s plan rules.
+    sources: [nlframe, nsframe]
+
+  UK1:
+    country: UK
+    regulator: HSE
+    topics: [pressure, pipe, support]
+    status: guidance
+    instrument: Pipelines Safety Regulations 1996, HSE subsea list
+    codes: [PD 8010-2, DNV-OS-F101]
+    scope: Examples of good practice for subsea lines. Retain the OS designation on this dated list. A substitution
+      by a later ST edition needs review.
+    sources: [ukpipe]
+
+  UK2:
+    country: UK
+    regulator: HSE
+    topics: [integrity]
+    status: guidance
+    instrument: HSE pipeline defect assessment list
+    codes: [ASME B31G, DNV-RP-F101, API RP 579]
+    scope: Defect assessment choices. Match defect mechanism and assessment level. The older API designation
+      is as listed by HSE.
+    sources: [ukpipe]
+
+  UK3:
+    country: UK
+    regulator: HSE
+    topics: [structure, foundation, metocean, floating, mooring]
+    status: guidance
+    instrument: Offshore structural integrity
+    codes: [ISO 19900 series]
+    scope: Design and reassessment of installations. Check gaps against relevant ISO provisions when using
+      another basis. The particular part for each screen is not established by this page.
+    sources: [ukstruct]
+
+  UK4:
+    country: UK
+    regulator: HSE
+    topics: [well]
+    status: guidance
+    instrument: DCR 1996, HSE L84
+    codes: [not established]
+    scope: Well design and control duties. Selection of the static kick model is not established.
+    sources: [ukwell]
+
+  UK5:
+    country: UK
+    regulator: HSE
+    topics: [lift]
+    status: guidance
+    instrument: Offshore mechanical handling inspection guide
+    codes: [LOLER 1998]
+    scope: Lifting equipment and operations within scope. The regulation sets duties beyond equal-load statics.
+    sources: [uklift]
+
+  UK6:
+    country: UK
+    regulator: MCA
+    topics: [pull, tow]
+    status: guidance
+    instrument: MGN 592 (M+F) Amendment 2
+    codes: [IACS UR A2, IACS Rec 10]
+    scope: Vessel towing and mooring equipment references. Consider the line lead and snap-back exposure separately
+      from stored energy.
+    sources: [mca]
+
+  UK7:
+    country: UK
+    regulator: HSE
+    topics: [operations]
+    status: guidance
+    instrument: Offshore Marine Operations Inspection Guide
+    codes: [not established]
+    scope: Check adverse weather policy and cessation criteria. A required percentage or wave limit is not
+      established.
+    sources: [ukops]
+
+  NO1:
+    country: 'NO'
+    regulator: Havtil
+    topics: [pressure, pipe, support]
+    status: guidance
+    instrument: Facilities §11
+    codes: [ISO 13623, DNV-ST-F101]
+    scope: Steel pipeline loads, effects, resistance and combinations. Review ISO chapter 6 and DNV sections
+      3–5. A method for a particular defect is not established here.
+    sources: [loads]
+
+  NO2:
+    country: 'NO'
+    regulator: Havtil
+    topics: [pressure, pipe]
+    status: guidance
+    instrument: Facilities §11
+    codes: [DNV-ST-F201, API Spec 17J, NORSOK L-002]
+    scope: Separate branches for catenary metallic risers, flexible systems and production plant piping respectively.
+      Do not transfer rigid pipe checks to flexible pipe.
+    sources: [loads]
+
+  NO3:
+    country: 'NO'
+    regulator: Havtil
+    topics: [structure, foundation, metocean, floating]
+    status: guidance
+    instrument: Facilities §§11, 56
+    codes: [NORSOK N-001, NORSOK N-003, NORSOK N-004]
+    scope: Load-bearing structures and their actions. Check independent verification and the facility type.
+    sources: [loads, structure]
+
+  NO4:
+    country: 'NO'
+    regulator: Havtil
+    topics: [floating]
+    status: guidance
+    instrument: Facilities §62
+    codes: [NMA mobile facilities stability regulations]
+    scope: Buoyancy, subdivision and stability. The guideline points to sections 8–51.
+    sources: [stability]
+
+  NO5:
+    country: 'NO'
+    regulator: Havtil
+    topics: [mooring]
+    status: guidance
+    instrument: Facilities §63
+    codes: [NMA anchoring regulations 09, NORSOK N-001]
+    scope: Anchoring and positioning. Review NMA sections 6–17 and N-001 chapters 7.9–7.10.
+    sources: [anchor]
+
+  NO6:
+    country: 'NO'
+    regulator: Havtil
+    topics: [well]
+    status: guidance
+    instrument: Facilities §§48, 11
+    codes: [NORSOK D-010, NORSOK D-001]
+    scope: D-010 for barriers. Check equipment loads separately under §11. A specific kick volume method is
+      not established.
+    sources: [barrier, loads]
+
+  NO7:
+    country: 'NO'
+    regulator: Havtil
+    topics: [lift]
+    status: guidance
+    instrument: Activities §92
+    codes: [NORSOK R-003]
+    scope: Lifting operations. Check the entire operation and gear.
+    sources: [lift]
+
+  NO8:
+    country: 'NO'
+    regulator: NMA
+    topics: [pull, tow]
+    status: required
+    instrument: Regulation No. 1392 of 4 December 2015
+    codes: [not established]
+    scope: Towing arrangements and transit of covered mobile offshore units. Check force and towing arrangement
+      provisions and exclusions.
+    sources: [nma]
+
+  NO9:
+    country: 'NO'
+    regulator: Havtil
+    topics: [operations]
+    status: required
+    instrument: Activities §27
+    codes: [not established]
+    scope: Critical work is limited by engineering and risk assessment restrictions. A workability formula
+      is not established.
+    sources: [critical]
+
+  NO10:
+    country: 'NO'
+    regulator: Havtil
+    topics: [integrity]
+    status: required
+    instrument: Activities §50
+    codes: [not established]
+    scope: Inspection of hazardous pipeline failure modes. A metal-loss resistance equation is not established.
+    sources: [monitor]
+
+  BR1:
+    country: BR
+    regulator: ANP
+    topics: [pressure, pipe, support, integrity]
+    status: required
+    instrument: Resolution 41/2015, SGSS 20.2.1–2
+    codes: [not established]
+    scope: For covered subsea systems identify the principal recognised design standard and justify compatible
+      provisions for gaps. A single prescribed API, DNV, ISO or ASME calculation code is not established.
+    sources: [sgss, subsea]
+
+  BR2:
+    country: BR
+    regulator: ANP
+    topics: [structure, foundation, metocean, floating, mooring, lift, operations]
+    status: required
+    instrument: Resolution 43/2007, SGSO
+    codes: [not established]
+    scope: Operational safety management for offshore drilling and production installations. A calculation
+      standard is not established on the overview.
+    sources: [sgso]
+
+  BR3:
+    country: BR
+    regulator: ANP
+    topics: [well]
+    status: required
+    instrument: Resolution 46/2016, SGIP
+    codes: [not established]
+    scope: Well integrity management. A kick volume formula is not established on the overview.
+    sources: [sgip]
+
+  BR4:
+    country: BR
+    regulator: Ministry of Labour and Employment
+    topics: [lift]
+    status: required
+    instrument: NR-37 item 37.20.1
+    codes: [NR-37, NR-12]
+    scope: Covered platform cargo handling equipment. Check applicable national and international technical
+      standards in the stated order.
+    sources: [nr37]
+
+  BR5:
+    country: BR
+    regulator: Navy DPC
+    topics: [pull]
+    status: scope
+    instrument: Tug static pull survey
+    codes: [NORMAM-201]
+    scope: Chapter 3 for open-water tug survey. The survey establishes available pull. Required tow force needs
+      a separate calculation.
+    sources: [dpc]
+
+watch:
+  - rule: US1
+    source: proposal
+    status: proposed
+    instrument: MMA-2026-0166
+    change: B31.8 from 2003 to 2022. Confirm final text, applicability and effective date before changing the
+      baseline.
+other_python_root: src/digitalmodel
+
+other_python:
+  line:
+    codes: [ISO 13623, PD 8010-2, ASME B31.4, ASME B31.8, API RP 1111, DNV-OS-F101]
+    sources:
+      - structural/analysis/wall_thickness_codes/iso_13623.py
+      - structural/analysis/wall_thickness_codes/pd_8010_2.py
+      - structural/analysis/wall_thickness_codes/asme_b31_4.py
+      - structural/analysis/wall_thickness_codes/asme_b31_8.py
+      - structural/analysis/wall_thickness_codes/api_rp_1111.py
+      - structural/analysis/wall_thickness_codes/dnv_st_f101.py
+    scope: Separate pipe pressure, collapse and propagation strategies. The register lists ISO 13623 (2017),
+      PD 8010-2 (2015), B31.4 (2019), B31.8 (2020), API RP 1111 (2015) and DNV-OS-F101 (2013). Match fluid,
+      design format, resistance and load factors. A hoop check does not return an unfactored burst pressure.
+  riser:
+    codes: [API RP 2RD, API STD 2RD, DNV-ST-F201]
+    sources:
+      - structural/analysis/wall_thickness_codes/api_rp_2rd.py
+      - structural/analysis/wall_thickness_codes/api_std_2rd.py
+      - structural/analysis/wall_thickness_codes/dnv_st_f201.py
+    scope: Riser strategies only. Separate working stress and factored design. F201 covers containment and
+      combined loading here. The register labels RP 2RD as 2013. Equivalence to the 1998 RP in US2 is not established.
+  interaction:
+    codes: [DNV-OS-F101, DNV-ST-F101]
+    sources: [subsea/pipeline/pipeline_pressure_dnv.py]
+    scope: OS 2013 propagation method. The DNV-type collapse and combined checks do not establish ST 2021 qualification.
+  loss:
+    codes: [ASME B31G]
+    sources: [asset_integrity/corroded_pipe.py]
+    scope: Original and modified metal-loss methods, 2012 basis. Check flow stress, defect representation and
+      the criterion before comparing.
+  cp:
+    codes: [DNV-RP-F103, ISO 15589-2]
+    sources: [cathodic_protection/dnv_rp_f103.py, cathodic_protection/iso_15589_2.py]
+    scope: Pipeline anodes only. F103 supports 2010 and 2019 with 2021 an alias. ISO uses 2004. Rebuild the
+      coating and joint inputs.
+  fatigue:
+    codes: [API RP 2A-WSD, BS 7608]
+    sources: [fatigue/sn_library.py]
+    scope: Other welded-detail curves. Select comparable details, environment and thickness treatment separately.
+  current:
+    codes: [API RP 2A-WSD, ISO 19901-1, ISO 19902]
+    sources: [current_loads/codes.py]
+    scope: Reference drag comparisons use specified profiles and coefficients. Check site profile and regime
+      before comparison.
+  strength:
+    codes: [API RP 2SK, DNV-OS-E301]
+    sources: [subsea/mooring_analysis/screening.py]
+    scope: Line strength checks require independent design tensions, condition and capacity. A catenary is
+      only a static shape.
+  gear:
+    codes: [DNVGL-RU-SHIP, DNV ship rules, ABS]
+    sources: [tug/towline.py]
+    scope: Ship gear factors with separate service assumptions. Check classification scope before comparing
+      to a marine operation.
+
+tools:
+
+  pipe_burst:
+    topics: [pressure]
+    port: mcp-server/tools/pipe-burst.js
+    functions:
+      - digitalmodel.subsea.pipeline.pipeline_pressure_workflow.api_burst_pressure
+      - digitalmodel.subsea.pipeline.pipeline_pressure_workflow.api_internal_pressure_check
+    inputs:
+      - outside_diameter_m
+      - wall_thickness_m
+      - smys_mpa
+      - smts_mpa
+      - burst_design_factor
+      - net_internal_pressure_mpa
+      - pressure_type
+    drivers: Wall relative to OD and the sum of yield and tensile strengths drive burst. Net pressure, pressure
+      type and design factor drive utilisation.
+    implemented_codes: [API RP 1111]
+    method: 2009 burst and optional internal pressure check.
+    other_python: [line, riser]
+    sensitivity: class
+    two_point:
+      case:
+        outside_diameter_m: 0.5
+        wall_thickness_m: 0.02
+        smys_mpa: 400
+        smts_mpa: 540
+        burst_design_factor: 0.85
+        net_internal_pressure_mpa: 15
+        pressure_type: design
+      baseline: {burst_mpa: 35.25, utilisation: 0.625782228}
+      change_pct:
+        outside_diameter_m: {burst_mpa: [11.627907, -9.433962], utilisation: [-10.416667, 10.416667]}
+        wall_thickness_m: {burst_mpa: [-10.373444, 10.460251], utilisation: [11.574074, -9.469697]}
+        smys_mpa: {burst_mpa: [-4.255319, 4.255319], utilisation: [4.444444, -4.081633]}
+        smts_mpa: {burst_mpa: [-5.744681, 5.744681], utilisation: [6.094808, -5.432596]}
+        burst_design_factor: {burst_mpa: [0.0, 0.0], utilisation: [11.111111, -9.090909]}
+        net_internal_pressure_mpa: {burst_mpa: [0.0, 0.0], utilisation: [-10.0, 10.0]}
+    reason: Both wall branches increase with wall at fixed OD. Check both sides if the diameter to wall ratio
+      crosses 15.
+
+  pipe_pressure_containment_dnv:
+    topics: [pressure]
+    port: mcp-server/tools/pipe-pressure-containment-dnv.js
+    functions:
+      - digitalmodel.subsea.pipeline.pipeline_pressure.dnv_burst_resistance
+      - digitalmodel.subsea.pipeline.pipeline_pressure.dnv_maop
+      - digitalmodel.subsea.pipeline.pipeline_pressure.dnv_containment_resistance_factor
+    inputs:
+      - outside_diameter_m
+      - wall_thickness_m
+      - smys_mpa
+      - smts_mpa
+      - safety_class
+      - fabrication_tolerance_pct
+      - corrosion_allowance_m
+      - temperature_derating_mpa
+      - design_pressure_mpa
+      - code_values
+    drivers: Fabrication tolerance and corrosion reduce wall. OD, weaker derated strength, safety class and
+      supplied factors set MAOP. Design pressure sets demand.
+    implemented_codes: [DNV-OS-F101]
+    method: 2013 containment factors. The ST label in function descriptions does not establish a 2021 check.
+    other_python: [line, riser]
+    sensitivity: class
+    two_point:
+      note: Each code value scales the corresponding built-in low-class factor for this numerical exercise only.
+      case:
+        outside_diameter_m: 0.5
+        wall_thickness_m: 0.02
+        smys_mpa: 400
+        smts_mpa: 540
+        safety_class: low
+        fabrication_tolerance_pct: 10
+        corrosion_allowance_m: 0.002
+        temperature_derating_mpa: 20
+        design_pressure_mpa: 15
+        code_values: {gamma_sc: 1, system_pressure_test_factor: 1, gamma_m: 1, gamma_inc: 1, alpha_u: 1}
+      baseline: {maop_mpa: 20.434752399, utilisation: 0.734043638}
+      change_pct:
+        outside_diameter_m: {maop_mpa: [11.520737, -9.363296], utilisation: [-10.330579, 10.330579]}
+        wall_thickness_m: {maop_mpa: [-11.578839, 11.665284], utilisation: [13.0951, -10.446652]}
+        smys_mpa: {maop_mpa: [-10.526316, 10.526316], utilisation: [11.764706, -9.52381]}
+        smts_mpa: {maop_mpa: [0.0, 0.0], utilisation: [0.0, 0.0]}
+        fabrication_tolerance_pct: {maop_mpa: [1.291856, -1.290789], utilisation: [-1.27538, 1.307668]}
+        corrosion_allowance_m: {maop_mpa: [1.291856, -1.290789], utilisation: [-1.27538, 1.307668]}
+        temperature_derating_mpa: {maop_mpa: [0.526316, -0.526316], utilisation: [-0.52356, 0.529101]}
+        design_pressure_mpa: {maop_mpa: [0.0, 0.0], utilisation: [-10.0, 10.0]}
+        code_values.gamma_sc: {maop_mpa: [11.111111, -9.090909], utilisation: [-10.0, 10.0]}
+        code_values.system_pressure_test_factor: {maop_mpa: [11.111111, -9.090909], utilisation: [-10.0, 10.0]}
+        code_values.gamma_m: {maop_mpa: [11.111111, -9.090909], utilisation: [-10.0, 10.0]}
+        code_values.gamma_inc: {maop_mpa: [11.111111, -9.090909], utilisation: [-10.0, 10.0]}
+        code_values.alpha_u: {maop_mpa: [-10.0, 10.0], utilisation: [11.111111, -9.090909]}
+    reason: For one class and strength branch, less effective wall lowers capacity. Recheck the test constraint
+      and strength crossover separately.
+    code_fields: [gamma_sc, system_pressure_test_factor, gamma_m, gamma_inc, alpha_u]
+    code_fields_note: Possible code_values entries. Use code_values_needed to select fields for this case.
+      Equations stay fixed.
+    subfields:
+      code_values: [standard, edition, clause, values]
+
+  pipe_wall_thickness:
+    topics: [pressure]
+    port: mcp-server/tools/pipe-wall-thickness.js
+    functions:
+      - digitalmodel.process_piping.b31_wall_thickness.compare_b31_wall_thickness
+      - digitalmodel.process_piping.pressure.pressure_thickness
+    inputs:
+      - design_pressure_mpa
+      - outside_diameter_mm
+      - corrosion_allowance_mm
+      - mill_undertolerance_fraction
+      - smys_mpa
+      - smts_mpa
+      - b31_1
+      - b31_3
+      - b31_4
+      - b31_8
+    drivers: Pressure, OD and allowance increase required wall. B31.1 and B31.3 use stress, weld, joint, Y
+      and mill inputs with a tensile bound. B31.4 and B31.8 use yield, design and joint factors, plus temperature
+      for gas.
+    implemented_codes: [ASME B31.1, ASME B31.3, ASME B31.4, ASME B31.8]
+    method: Straight pipe under internal pressure. Editions not established. Separate power, process, liquid
+      and gas service.
+    other_python: [line]
+    sensitivity: class
+    two_point:
+      note: Nominal wall by block. Tensile strength checks the input bound.
+      case:
+        design_pressure_mpa: 8
+        outside_diameter_mm: 500
+        corrosion_allowance_mm: 2.000
+        mill_undertolerance_fraction: 0.125
+        smys_mpa: 400
+        smts_mpa: 540
+        b31_1: {allowable_stress_mpa: 110, joint_efficiency: 0.9, weld_strength_factor: 0.9, y: 0.4}
+        b31_3: {allowable_stress_mpa: 135, quality_factor: 0.9, weld_strength_factor: 0.9, y: 0.4}
+        b31_4: {design_factor: 0.6, joint_factor: 0.9}
+        b31_8: {design_factor: 0.6, joint_factor: 0.9, temperature_derating_factor: 0.9}
+      baseline: {B31.1_mm: 27.050, B31.3_mm: 22.594, B31.4_mm: 11.259, B31.8_mm: 12.288}
+      change_pct:
+        design_pressure_mpa: {B31.1_mm: [-8.868341, 8.807061], B31.3_mm: [-8.757704, 8.708046], B31.4_mm: [-8.223684, 8.223684], B31.8_mm: [-8.372405, 8.372405]}
+        outside_diameter_mm: {B31.1_mm: [-9.154994, 9.154994], B31.3_mm: [-8.98836, 8.98836], B31.4_mm: [-8.223684, 8.223684], B31.8_mm: [-8.372405, 8.372405]}
+        corrosion_allowance_mm: {B31.1_mm: [-0.845006, 0.845006], B31.3_mm: [-1.01164, 1.01164], B31.4_mm: [-1.776316, 1.776316], B31.8_mm: [-1.627595, 1.627595]}
+        mill_undertolerance_fraction: {B31.1_mm: [-1.408451, 1.449275], B31.3_mm: [-1.408451, 1.449275], B31.4_mm: [0.0, 0.0], B31.8_mm: [0.0, 0.0]}
+        smys_mpa: {B31.1_mm: [0.0, 0.0], B31.3_mm: [0.0, 0.0], B31.4_mm: [9.137427, -7.476077], B31.8_mm: [9.302672, -7.611277]}
+        smts_mpa: {B31.1_mm: [0.0, 0.0], B31.3_mm: [0.0, 0.0], B31.4_mm: [0.0, 0.0], B31.8_mm: [0.0, 0.0]}
+        b31_1.allowable_stress_mpa: {B31.1_mm: [9.781868, -8.059579], B31.3_mm: [0.0, 0.0], B31.4_mm: [0.0, 0.0], B31.8_mm: [0.0, 0.0]}
+        b31_1.joint_efficiency: {B31.1_mm: [9.781868, -8.059579], B31.3_mm: [0.0, 0.0], B31.4_mm: [0.0, 0.0], B31.8_mm: [0.0, 0.0]}
+        b31_1.weld_strength_factor: {B31.1_mm: [9.781868, -8.059579], B31.3_mm: [0.0, 0.0], B31.4_mm: [0.0, 0.0], B31.8_mm: [0.0, 0.0]}
+        b31_1.y: {B31.1_mm: [0.318504, -0.316303], B31.3_mm: [0.0, 0.0], B31.4_mm: [0.0, 0.0], B31.8_mm: [0.0, 0.0]}
+        b31_3.allowable_stress_mpa: {B31.1_mm: [0.0, 0.0], B31.3_mm: [9.67256, -7.959486], B31.4_mm: [0.0, 0.0], B31.8_mm: [0.0, 0.0]}
+        b31_3.quality_factor: {B31.1_mm: [0.0, 0.0], B31.3_mm: [9.67256, -7.959486], B31.4_mm: [0.0, 0.0], B31.8_mm: [0.0, 0.0]}
+        b31_3.weld_strength_factor: {B31.1_mm: [0.0, 0.0], B31.3_mm: [9.67256, -7.959486], B31.4_mm: [0.0, 0.0], B31.8_mm: [0.0, 0.0]}
+        b31_3.y: {B31.1_mm: [0.0, 0.0], B31.3_mm: [0.256284, -0.254831], B31.4_mm: [0.0, 0.0], B31.8_mm: [0.0, 0.0]}
+        b31_4.design_factor: {B31.1_mm: [0.0, 0.0], B31.3_mm: [0.0, 0.0], B31.4_mm: [9.137427, -7.476077], B31.8_mm: [0.0, 0.0]}
+        b31_4.joint_factor: {B31.1_mm: [0.0, 0.0], B31.3_mm: [0.0, 0.0], B31.4_mm: [9.137427, -7.476077], B31.8_mm: [0.0, 0.0]}
+        b31_8.design_factor: {B31.1_mm: [0.0, 0.0], B31.3_mm: [0.0, 0.0], B31.4_mm: [0.0, 0.0], B31.8_mm: [9.302672, -7.611277]}
+        b31_8.joint_factor: {B31.1_mm: [0.0, 0.0], B31.3_mm: [0.0, 0.0], B31.4_mm: [0.0, 0.0], B31.8_mm: [9.302672, -7.611277]}
+        b31_8.temperature_derating_factor: {B31.1_mm: [0.0, 0.0], B31.3_mm: [0.0, 0.0], B31.4_mm: [0.0, 0.0], B31.8_mm: [9.302672, -7.611277]}
+    reason: Each fixed block gives a direct pressure trend. Review each applicable block. The largest nominal
+      wall cannot select the legal scope.
+    subfields:
+      b31_1: [allowable_stress_mpa, joint_efficiency, weld_strength_factor, y]
+      b31_3: [allowable_stress_mpa, quality_factor, weld_strength_factor, y]
+      b31_4: [design_factor, joint_factor]
+      b31_8: [design_factor, joint_factor, temperature_derating_factor]
+
+  pipe_collapse:
+    topics: [pipe]
+    port: mcp-server/tools/pipe-collapse.js
+    functions:
+      - digitalmodel.subsea.pipeline.pipeline_pressure.api_collapse_pressure
+      - digitalmodel.subsea.pipeline.pipeline_pressure.api_elastic_collapse_pressure
+      - digitalmodel.subsea.pipeline.pipeline_pressure.api_external_collapse_check
+    inputs:
+      - outside_diameter_m
+      - wall_thickness_m
+      - smys_mpa
+      - youngs_modulus_mpa
+      - poisson_ratio
+      - manufacturing
+      - water_depth_m
+    drivers: Wall relative to OD governs elastic resistance with modulus and Poisson ratio, and yield resistance
+      with SMYS. Manufacturing and depth affect the check.
+    implemented_codes: [API RP 1111]
+    method: 2009 elastic and yield interaction, with optional external check.
+    other_python: [line, interaction]
+    sensitivity: class
+    two_point:
+      note: Pressure and utilisation use the same varied elastic constants and fixed manufacturing factor.
+      case:
+        outside_diameter_m: 0.5
+        wall_thickness_m: 0.02
+        smys_mpa: 400
+        youngs_modulus_mpa: 207000
+        poisson_ratio: 0.3
+        manufacturing: seamless
+        water_depth_m: 500
+      baseline: {collapse_mpa: 21.535884081, utilisation: 0.333504833}
+      change_pct:
+        outside_diameter_m: {collapse_mpa: [23.315241, -18.81492], utilisation: [-18.907023, 23.175342]}
+        wall_thickness_m: {collapse_mpa: [-20.659539, 20.989897], utilisation: [26.039096, -17.348471]}
+        smys_mpa: {collapse_mpa: [-4.923095, 4.178348], utilisation: [5.178014, -4.010764]}
+        youngs_modulus_mpa: {collapse_mpa: [-5.858174, 5.114591], utilisation: [6.222711, -4.865729]}
+        poisson_ratio: {collapse_mpa: [-1.021803, 1.143763], utilisation: [1.032352, -1.130829]}
+        water_depth_m: {collapse_mpa: [0.0, 0.0], utilisation: [-10.0, 10.0]}
+    reason: Capacity rises with wall on both branches. Check the elastic to yield crossover and the actual
+      manufacturing category.
+
+  ovality_collapse:
+    topics: [pipe]
+    port: mcp-server/tools/ovality-collapse.js
+    functions: [digitalmodel.subsea.pipeline.pipeline_pressure_dnv.dnv_collapse_pressure]
+    inputs:
+      - outside_diameter_m
+      - wall_thickness_m
+      - smys_mpa
+      - youngs_modulus_mpa
+      - poisson_ratio
+      - ovality_fraction
+    drivers: Out-of-roundness couples elastic stiffness and yield. OD, wall, modulus, Poisson ratio and SMYS
+      set the limiting pressures.
+    implemented_codes: [not established]
+    method: EPRG 2022 equation 3 interaction root. DNV-ST-F101 qualification is not established.
+    other_python: [line, interaction]
+    sensitivity: class
+    two_point:
+      case:
+        outside_diameter_m: 0.5
+        wall_thickness_m: 0.02
+        smys_mpa: 400
+        youngs_modulus_mpa: 207000
+        poisson_ratio: 0.3
+        ovality_fraction: 0.005
+      baseline: {collapse_mpa: 22.956831271}
+      change_pct:
+        outside_diameter_m: {collapse_mpa: [22.901873, -19.926785]}
+        wall_thickness_m: {collapse_mpa: [-21.907591, 20.73323]}
+        smys_mpa: {collapse_mpa: [-5.515477, 4.282335]}
+        youngs_modulus_mpa: {collapse_mpa: [-5.777231, 4.54593]}
+        poisson_ratio: {collapse_mpa: [-0.968595, 1.061704]}
+        ovality_fraction: {collapse_mpa: [1.42055, -1.339598]}
+    reason: At fixed geometry and material the physical root falls with ovality. Bound it against the round-pipe
+      case.
+    references_only: [DNV-ST-F101]
+
+  propagating_buckle:
+    topics: [pipe]
+    port: mcp-server/tools/propagating-buckle.js
+    functions:
+      - digitalmodel.subsea.pipeline.pipeline_pressure.api_propagating_buckle_pressure
+      - digitalmodel.subsea.pipeline.pipeline_pressure.api_transition_water_depth
+      - digitalmodel.subsea.pipeline.pipeline_pressure.api_arrestor_limit
+      - digitalmodel.subsea.pipeline.pipeline_pressure.api_water_pressure
+    inputs:
+      - outside_diameter_m
+      - wall_thickness_m
+      - smys_mpa
+      - water_depth_m
+      - seawater_density_kg_m3
+    drivers: Wall to OD ratio drives propagation resistance by a power law. Yield scales it. Density and depth
+      raise external head.
+    implemented_codes: [API RP 1111]
+    method: 2009 propagation and arrestor screen.
+    other_python: [line, interaction]
+    sensitivity: class
+    two_point:
+      note: Ratio of water pressure to the arrestor limit for an empty pipe.
+      case:
+        outside_diameter_m: 0.5
+        wall_thickness_m: 0.02
+        smys_mpa: 400
+        water_depth_m: 150
+        seawater_density_kg_m3: 1025
+      baseline: {propagation_mpa: 4.23852952, limit_mpa: 3.390823616, head_over_limit: 0.444814497}
+      change_pct:
+        outside_diameter_m: {propagation_mpa: [28.770973, -20.446818], limit_mpa: [28.770973, -20.446818], head_over_limit: [-22.342747, 25.702074]}
+        wall_thickness_m: {propagation_mpa: [-22.342747, 25.702074], limit_mpa: [-22.342747, 25.702074], head_over_limit: [28.770973, -20.446818]}
+        smys_mpa: {propagation_mpa: [-10.0, 10.0], limit_mpa: [-10.0, 10.0], head_over_limit: [11.111111, -9.090909]}
+        water_depth_m: {propagation_mpa: [0.0, 0.0], limit_mpa: [0.0, 0.0], head_over_limit: [-10.0, 10.0]}
+        seawater_density_kg_m3: {propagation_mpa: [0.0, 0.0], limit_mpa: [0.0, 0.0], head_over_limit: [-10.0, 10.0]}
+    reason: Resistance and hydrostatic demand move predictably. Bracket the arrestor threshold separately from
+      buckle initiation.
+
+  pipe_bending_external_pressure:
+    topics: [pipe]
+    port: mcp-server/tools/pipe-bending-external-pressure.js
+    functions:
+      - digitalmodel.subsea.pipeline.pipeline_pressure.api_combined_loading_external_check
+      - digitalmodel.subsea.pipeline.pipeline_pressure.api_collapse_pressure
+      - digitalmodel.subsea.pipeline.pipeline_pressure.api_ovality_reduction_factor
+    inputs:
+      - outside_diameter_m
+      - wall_thickness_m
+      - smys_mpa
+      - external_pressure_mpa
+      - internal_pressure_mpa
+      - bending_strain_percent
+      - ovality_percent
+      - manufacturing
+      - load_condition
+    drivers: Bending strain and net external pressure consume capacity. OD, wall, yield, ovality, fabrication
+      and load condition set the limit.
+    implemented_codes: [API RP 1111]
+    method: 2009 external pressure and bending interaction.
+    other_python: [interaction, riser]
+    sensitivity: class
+    two_point:
+      case:
+        outside_diameter_m: 0.5
+        wall_thickness_m: 0.02
+        smys_mpa: 400
+        external_pressure_mpa: 5
+        internal_pressure_mpa: 1
+        bending_strain_percent: 0.2
+        ovality_percent: 0.5
+        manufacturing: seamless
+        load_condition: installation
+      baseline: {utilisation: 0.658171662}
+      change_pct:
+        outside_diameter_m: {utilisation: [-13.949893, 15.842714]}
+        wall_thickness_m: {utilisation: [17.731049, -12.752793]}
+        smys_mpa: {utilisation: [2.296233, -1.778607]}
+        external_pressure_mpa: {utilisation: [-5.543228, 5.543228]}
+        internal_pressure_mpa: {utilisation: [1.108646, -1.108646]}
+        bending_strain_percent: {utilisation: [-5.565417, 5.565417]}
+        ovality_percent: {utilisation: [-0.909091, 0.909091]}
+    reason: For one condition the strain and pressure contributions add. Bound both in the same physical load
+      case.
+
+  pipe_combined_loading:
+    topics: [pressure]
+    port: mcp-server/tools/pipe-combined-loading.js
+    functions: [digitalmodel.subsea.pipeline.pipeline_pressure.api_combined_loading_internal_check]
+    inputs:
+      - outside_diameter_m
+      - wall_thickness_m
+      - smys_mpa
+      - smts_mpa
+      - internal_pressure_mpa
+      - external_pressure_mpa
+      - effective_tension_kn
+      - load_condition
+    drivers: Net internal pressure relative to burst and absolute tension relative to yield compete. OD, wall,
+      strengths and load category set the scales.
+    implemented_codes: [API RP 1111]
+    method: 2009 internal differential and effective tension, zero bending moment.
+    other_python: [interaction, riser]
+    sensitivity: class
+    two_point:
+      note: Zero bending moment. Operational load factor.
+      case:
+        outside_diameter_m: 0.5
+        wall_thickness_m: 0.02
+        smys_mpa: 400
+        smts_mpa: 540
+        internal_pressure_mpa: 15
+        external_pressure_mpa: 5
+        effective_tension_kn: 2000
+        load_condition: operational
+      baseline: {utilisation: 0.365087473}
+      change_pct:
+        outside_diameter_m: {utilisation: [-4.321482, 5.717416]}
+        wall_thickness_m: {utilisation: [11.339571, -9.275829]}
+        smys_mpa: {utilisation: [6.181346, -5.331725]}
+        smts_mpa: {utilisation: [4.57692, -4.020402]}
+        internal_pressure_mpa: {utilisation: [-10.941307, 11.3732]}
+        external_pressure_mpa: {utilisation: [3.749982, -3.70248]}
+        effective_tension_kn: {utilisation: [-2.448455, 2.638255]}
+    reason: Both normalised magnitudes increase utilisation on this branch. Evaluate coincident loads and refer
+      pressure reversal to the external check.
+
+  slay_strain:
+    topics: [pipe]
+    port: mcp-server/tools/slay-strain.js
+    functions: [digitalmodel.subsea.pipeline.api_rp_1111_installation.slay_bending_check]
+    inputs:
+      - outside_diameter_m
+      - sagbend_radius_m
+      - overbend_radius_m
+      - wall_thickness_m
+      - smys_mpa
+      - sagbend_water_depth_m
+      - overbend_water_depth_m
+      - ovality_percent
+      - manufacturing
+      - strain_amplification_factor
+      - bending_safety_factor
+    drivers: OD and bend radii set strain. Depth at each bend, wall, yield, ovality, manufacture, amplification
+      and safety factor govern the optional check.
+    implemented_codes: [API RP 1111]
+    method: Geometry alone or the optional 2009 installation check.
+    other_python: [interaction]
+    sensitivity: class
+    two_point:
+      case:
+        outside_diameter_m: 0.5
+        wall_thickness_m: 0.02
+        smys_mpa: 400
+        sagbend_radius_m: 180
+        overbend_radius_m: 120
+        sagbend_water_depth_m: 300
+        overbend_water_depth_m: 10
+        ovality_percent: 0.5
+        manufacturing: seamless
+        strain_amplification_factor: 1.2
+        bending_safety_factor: 2
+      baseline: {sagbend_strain: 0.001388889, overbend_strain: 0.002083333, sagbend_utilisation: 0.403446523, overbend_utilisation: 0.282337106}
+      change_pct:
+        outside_diameter_m: {sagbend_strain: [-10.0, 10.0], overbend_strain: [-10.0, 10.0], sagbend_utilisation: [-18.949273, 22.186827], overbend_utilisation: [-18.997584, 21.056531]}
+        wall_thickness_m: {sagbend_strain: [0.0, 0.0], overbend_strain: [0.0, 0.0], sagbend_utilisation: [19.255552, -13.596087], overbend_utilisation: [11.499045, -9.305499]}
+        smys_mpa: {sagbend_strain: [0.0, 0.0], overbend_strain: [0.0, 0.0], sagbend_utilisation: [2.825032, -2.188201], overbend_utilisation: [0.134561, -0.104228]}
+        sagbend_radius_m: {sagbend_strain: [11.111111, -9.090909], overbend_strain: [0.0, 0.0], sagbend_utilisation: [5.049088, -4.131072], overbend_utilisation: [0.0, 0.0]}
+        overbend_radius_m: {sagbend_strain: [0.0, 0.0], overbend_strain: [11.111111, -9.090909], sagbend_utilisation: [0.0, 0.0], overbend_utilisation: [10.822366, -8.854663]}
+        sagbend_water_depth_m: {sagbend_strain: [0.0, 0.0], overbend_strain: [0.0, 0.0], sagbend_utilisation: [-5.455821, 5.455821], overbend_utilisation: [0.0, 0.0]}
+        overbend_water_depth_m: {sagbend_strain: [0.0, 0.0], overbend_strain: [0.0, 0.0], sagbend_utilisation: [0.0, 0.0], overbend_utilisation: [-0.25987, 0.25987]}
+        ovality_percent: {sagbend_strain: [0.0, 0.0], overbend_strain: [0.0, 0.0], sagbend_utilisation: [-0.909091, 0.909091], overbend_utilisation: [-0.909091, 0.909091]}
+        strain_amplification_factor: {sagbend_strain: [0.0, 0.0], overbend_strain: [0.0, 0.0], sagbend_utilisation: [-4.544179, 4.544179], overbend_utilisation: [-9.74013, 9.74013]}
+        bending_safety_factor: {sagbend_strain: [0.0, 0.0], overbend_strain: [0.0, 0.0], sagbend_utilisation: [-4.544179, 4.544179], overbend_utilisation: [-9.74013, 9.74013]}
+    reason: Smaller radius increases strain at either bend. Check both locations at their own depths. Sweep
+      if the lay configuration changes the radii and depths together.
+
+  corrosion_capacity:
+    topics: [integrity]
+    port: mcp-server/tools/corrosion-capacity.js
+    functions: [digitalmodel.asset_integrity.dnv_rp_f101.dnv_f101_single_defect]
+    inputs:
+      - outside_diameter_in
+      - wall_thickness_in
+      - defect_depth_in
+      - defect_length_in
+      - smts_psi
+      - pipe_temperature_c
+      - smts_reduction_psi
+    drivers: Depth relative to wall and length relative to pipe size reduce resistance. OD, wall and temperature-adjusted
+      tensile strength set intact capacity.
+    implemented_codes: [DNV-RP-F101]
+    method: 2010 Part B single-defect failure pressure under internal pressure.
+    other_python: [loss]
+    sensitivity: class
+    two_point:
+      note: Temperature checks the need for derating. The supplied reduction stays independent.
+      case:
+        outside_diameter_in: 20
+        wall_thickness_in: 0.750
+        defect_depth_in: 0.25
+        defect_length_in: 6
+        smts_psi: 75000
+        pipe_temperature_c: 80
+        smts_reduction_psi: 3000
+      baseline: {capacity_psi: 5003.085490361}
+      change_pct:
+        outside_diameter_in: {capacity_psi: [10.738388, -8.796703]}
+        wall_thickness_in: {capacity_psi: [-12.807623, 12.682007]}
+        defect_depth_in: {capacity_psi: [1.570665, -1.680432]}
+        defect_length_in: {capacity_psi: [1.479123, -1.397967]}
+        smts_psi: {capacity_psi: [-10.416667, 10.416667]}
+        pipe_temperature_c: {capacity_psi: [0.0, 0.0]}
+        smts_reduction_psi: {capacity_psi: [0.416667, -0.416667]}
+    reason: Greater isolated loss lowers capacity. Bound inspection errors on depth and length together. Interacting
+      defects need a separate method.
+
+  thermal_growth:
+    topics: [pipe]
+    port: mcp-server/tools/thermal-growth.js
+    functions: [digitalmodel.subsea.pipeline.thermal_expansion.free_thermal_expansion]
+    inputs: [length_m, expansion_coefficient_per_c, temperature_change_c]
+    drivers: Length and expansion coefficient scale signed temperature change.
+    implemented_codes: [not established]
+    method: Unrestrained uniform thermal expansion.
+    other_python: []
+    sensitivity: class
+    two_point:
+      case:
+        length_m: 1000
+        expansion_coefficient_per_c: 1.2e-05
+        temperature_change_c: 50
+      baseline: {growth_m: 0.6}
+      change_pct:
+        length_m: {growth_m: [-10.0, 10.0]}
+        expansion_coefficient_per_c: {growth_m: [-10.0, 10.0]}
+        temperature_change_c: {growth_m: [-10.0, 10.0]}
+    reason: The product gives direction directly. Restraint, soil reaction and buckling require a different
+      model.
+
+  submerged_pipe_weight:
+    topics: [support]
+    port: mcp-server/tools/submerged-pipe-weight.js
+    functions: [digitalmodel.subsea.on_bottom_stability.dnv_rp_f109.submerged_weight_per_meter]
+    inputs:
+      - outside_diameter_m
+      - wall_thickness_m
+      - steel_density_kg_m3
+      - coating_density_kg_m3
+      - coating_thickness_m
+      - contents_density_kg_m3
+      - water_density_kg_m3
+    drivers: OD and wall set steel and contents areas. Coating thickness changes displacement as well as mass.
+      Steel, coating, fill and water densities set net weight.
+    implemented_codes: [DNV-RP-F109]
+    method: 2010 amended 2011, single coating.
+    other_python: []
+    sensitivity: class
+    two_point:
+      case:
+        outside_diameter_m: 0.5
+        wall_thickness_m: 0.02
+        steel_density_kg_m3: 7850
+        coating_density_kg_m3: 3000
+        coating_thickness_m: 0.05
+        contents_density_kg_m3: 800
+        water_density_kg_m3: 1025
+      baseline: {weight_n_per_m: 3326.29725295}
+      change_pct:
+        outside_diameter_m: {weight_n_per_m: [-8.631173, 8.370587]}
+        wall_thickness_m: {weight_n_per_m: [-6.035579, 5.983323]}
+        steel_density_kg_m3: {weight_n_per_m: [-6.982303, 6.982303]}
+        coating_density_kg_m3: {weight_n_per_m: [-7.643843, 7.643843]}
+        coating_thickness_m: {weight_n_per_m: [-5.443922, 5.535416]}
+        contents_density_kg_m3: {weight_n_per_m: [-3.92106, 3.92106]}
+        water_density_kg_m3: {weight_n_per_m: [8.547207, -8.547207]}
+    reason: Each area contribution has a known sign at fixed density contrast. Check empty and flooded states
+      and bracket neutral buoyancy.
+
+  morison_pipe_loads:
+    topics: [support]
+    port: mcp-server/tools/morison-pipe-loads.js
+    functions: [digitalmodel.subsea.on_bottom_stability.simplified.hydrodynamic_loads]
+    inputs:
+      - coated_diameter_m
+      - water_velocity_m_s
+      - water_acceleration_m_s2
+      - water_density_kg_m3
+      - cd
+      - cm
+      - cl
+    drivers: Coated diameter, water density and coefficients scale loads. Signed velocity drives quadratic
+      drag, acceleration drives inertia and speed drives lift.
+    implemented_codes: [not established]
+    method: Morison drag and inertia plus separate quadratic lift.
+    other_python: []
+    sensitivity: class
+    two_point:
+      case:
+        coated_diameter_m: 0.6
+        water_velocity_m_s: 2
+        water_acceleration_m_s2: 1
+        water_density_kg_m3: 1025
+        cd: 1
+        cm: 2
+        cl: 0.7
+      baseline: {drag_n_per_m: 1230.0, inertia_n_per_m: 579.623844587, horizontal_n_per_m: 1809.623844587, lift_n_per_m: 861.0}
+      change_pct:
+        coated_diameter_m: {drag_n_per_m: [-10.0, 10.0], inertia_n_per_m: [-19.0, 21.0], horizontal_n_per_m: [-12.882707, 13.523308], lift_n_per_m: [-10.0, 10.0]}
+        water_velocity_m_s: {drag_n_per_m: [-19.0, 21.0], inertia_n_per_m: [0.0, 0.0], horizontal_n_per_m: [-12.914286, 14.273685], lift_n_per_m: [-19.0, 21.0]}
+        water_acceleration_m_s2: {drag_n_per_m: [0.0, 0.0], inertia_n_per_m: [-10.0, 10.0], horizontal_n_per_m: [-3.203007, 3.203007], lift_n_per_m: [0.0, 0.0]}
+        water_density_kg_m3: {drag_n_per_m: [-10.0, 10.0], inertia_n_per_m: [-10.0, 10.0], horizontal_n_per_m: [-10.0, 10.0], lift_n_per_m: [-10.0, 10.0]}
+        cd: {drag_n_per_m: [-10.0, 10.0], inertia_n_per_m: [0.0, 0.0], horizontal_n_per_m: [-6.796993, 6.796993], lift_n_per_m: [0.0, 0.0]}
+        cm: {drag_n_per_m: [0.0, 0.0], inertia_n_per_m: [-10.0, 10.0], horizontal_n_per_m: [-3.203007, 3.203007], lift_n_per_m: [0.0, 0.0]}
+        cl: {drag_n_per_m: [0.0, 0.0], inertia_n_per_m: [0.0, 0.0], horizontal_n_per_m: [0.0, 0.0], lift_n_per_m: [-10.0, 10.0]}
+    reason: For one simultaneous velocity and acceleration pair the terms are explicit. Sweep wave phase if
+      cancellation or peak timing is at issue.
+
+  stability_weight:
+    topics: [support]
+    port: mcp-server/tools/stability-weight.js
+    functions: [digitalmodel.subsea.on_bottom_stability.dnv_rp_f109.absolute_stability_margin]
+    inputs:
+      - submerged_weight_n_per_m
+      - horizontal_peak_n_per_m
+      - lift_peak_n_per_m
+      - mu_soil
+      - gamma_sc
+      - passive_resistance_n_per_m
+    context_only: [passive_resistance_basis]
+    drivers: Submerged weight, horizontal and lift peaks, friction, safety factor and passive resistance set
+      competing margins.
+    implemented_codes: [DNV-RP-F109]
+    method: 2010 amended 2011 absolute lateral and vertical stability.
+    other_python: []
+    sensitivity: full_sweep
+    reason: Sweep credible joint force and soil cases including loss of passive resistance. Low friction amplifies
+      lateral demand and uplift can take control.
+
+  cathodic_protection_anode_design:
+    topics: [structure, support]
+    port: mcp-server/tools/anode-design.js
+    functions:
+      - digitalmodel.cathodic_protection.anode_sizing.design_cp_system
+      - digitalmodel.cathodic_protection.b401_tables.anode_capacity
+      - digitalmodel.cathodic_protection.b401_tables.design_driving_voltage
+      - digitalmodel.cathodic_protection.dnv_rp_b401.equivalent_radius_from_mass
+    inputs:
+      - b401_edition
+      - surface_area_m2
+      - initial_current_density_ma_m2
+      - mean_current_density_ma_m2
+      - final_current_density_ma_m2
+      - initial_coating_breakdown_factor
+      - mean_coating_breakdown_factor
+      - final_coating_breakdown_factor
+      - design_life_years
+      - seawater_resistivity_ohm_m
+      - anode_type
+      - anode_net_mass_kg
+      - anode_length_m
+      - anode_utilisation_factor
+      - anode_equivalent_radius_m
+      - anode_width_m
+      - anode_thickness_m
+      - code_values
+    context_only: [component]
+    drivers: Edition selects the reference tables. Supplied values change the comparison. Area, phase current
+      densities and coating breakdown drive demand. Life, capacity, utilisation and anode mass control inventory.
+      Resistivity, voltage and anode shape control current output.
+    implemented_codes: [DNV-RP-B401]
+    method: Aluminium in seawater. 2005 and 2010 bases, 2017 and 2021 value tables only. All use 2010 depletion
+      geometry.
+    other_python: [cp]
+    sensitivity: full_sweep
+    reason: Sweep coating ageing, demand, resistivity, life and feasible anode sizes together. Rounded count
+      can switch between mass, initial output and depleted output.
+    code_fields:
+      - initial_current_density_ma_m2
+      - mean_current_density_ma_m2
+      - final_current_density_ma_m2
+      - initial_coating_breakdown_factor
+      - mean_coating_breakdown_factor
+      - final_coating_breakdown_factor
+      - anode_utilisation_factor
+      - anode_capacity_ah_per_kg
+      - design_driving_voltage_v
+    code_fields_note: Possible code_values entries. Use code_values_needed to select fields for this case.
+      Equations stay fixed.
+    subfields:
+      code_values: [standard, edition, clause, values]
+    context_note: Component changes the stated assumptions. Hold the actual exposed area fixed when comparing.
+
+  sn_fatigue_life:
+    topics: [structure]
+    port: mcp-server/tools/sn-fatigue-life.js
+    functions: [digitalmodel.fatigue.weld_fatigue_quickcheck.weld_fatigue_quickcheck]
+    inputs:
+      - detail_class
+      - environment
+      - thickness_mm
+      - stress_histogram
+      - histogram_period_years
+      - design_life_years
+      - allowable_damage
+      - code_values
+    drivers: Stress ranges and cycle counts, detail, environment, thickness and curve values set damage. Block
+      duration and design life set repetitions. Allowable damage sets the verdict.
+    implemented_codes: [DNV-RP-C203]
+    method: 2011 welded-detail curves and cumulative damage.
+    other_python: [fatigue]
+    sensitivity: full_sweep
+    reason: Sweep credible spectra, thickness and applicable curves. High ranges can dominate a sparse tail
+      and bins can cross a curve knee.
+    code_fields:
+      - m1
+      - log10_a1
+      - m2
+      - log10_a2
+      - slope_change_cycles
+      - thickness_exponent_k
+      - reference_thickness_mm
+    code_fields_note: Possible code_values entries. Use code_values_needed to select fields for this case.
+      Equations stay fixed.
+    subfields:
+      stress_histogram: [stress_range_mpa, cycles]
+      code_values: [standard, edition, clause, values]
+
+  current_drag:
+    topics: [metocean]
+    port: mcp-server/tools/current-drag.js
+    functions:
+      - digitalmodel.current_loads.loads.drag_per_metre
+      - digitalmodel.current_loads.loads.reynolds_number
+      - digitalmodel.current_loads.codes.dnv_cd_steady
+    inputs:
+      - current_speed_m_s
+      - diameter_m
+      - drag_coefficient
+      - roughness_ratio
+      - water_density_kg_m3
+      - kinematic_viscosity_m2_s
+    drivers: Speed enters quadratically. Diameter, density and supplied or roughness-derived drag coefficient
+      scale force. Viscosity affects Reynolds validity.
+    implemented_codes: [DNV-RP-C205]
+    method: Morison drag with optional 2010 steady coefficient from roughness.
+    other_python: [current]
+    sensitivity: class
+    two_point:
+      note: Separate supplied coefficient and roughness cases. Viscosity affects the Reynolds check.
+      case:
+        current_speed_m_s: 2
+        diameter_m: 1
+        drag_coefficient: 1
+        roughness_ratio: 0.001
+        water_density_kg_m3: 1025
+        kinematic_viscosity_m2_s: 1.0e-06
+      baseline: {supplied_n_per_m: 2050.0, roughness_n_per_m: 1742.5, reynolds: 2000000.0}
+      change_pct:
+        current_speed_m_s: {supplied_n_per_m: [-19.0, 21.0], roughness_n_per_m: [-19.0, 21.0], reynolds: [-10.0, 10.0]}
+        diameter_m: {supplied_n_per_m: [-10.0, 10.0], roughness_n_per_m: [-10.0, 10.0], reynolds: [-10.0, 10.0]}
+        drag_coefficient: {supplied_n_per_m: [-10.0, 10.0], roughness_n_per_m: [0.0, 0.0], reynolds: [0.0, 0.0]}
+        roughness_ratio: {supplied_n_per_m: [0.0, 0.0], roughness_n_per_m: [-1.076647, 0.973946], reynolds: [0.0, 0.0]}
+        water_density_kg_m3: {supplied_n_per_m: [-10.0, 10.0], roughness_n_per_m: [-10.0, 10.0], reynolds: [0.0, 0.0]}
+        kinematic_viscosity_m2_s: {supplied_n_per_m: [0.0, 0.0], roughness_n_per_m: [0.0, 0.0], reynolds: [11.111111, -9.090909]}
+    reason: With a valid coefficient branch, speed has a known effect. Recheck flow regime and roughness branch
+      before transferring the trend.
+
+  seabed_pressure:
+    topics: [pipe]
+    port: mcp-server/tools/seabed-pressure.js
+    functions:
+      - digitalmodel.hydrostatics.fluid_column.seabed_pressure
+      - digitalmodel.hydrostatics.fluid_column.hydrostatic_pressure
+      - digitalmodel.hydrostatics.fluid_column.pa_to_psi
+    inputs: [density_kg_m3, height_m, gravity_m_s2, surface_pressure_pa]
+    drivers: Density, gravity and height multiply to give pressure rise. Surface pressure sets the absolute
+      reference when supplied on that basis.
+    implemented_codes: [not established]
+    method: Static uniform fluid column.
+    other_python: []
+    sensitivity: class
+    two_point:
+      case:
+        density_kg_m3: 1000
+        height_m: 100
+        gravity_m_s2: 9.81
+        surface_pressure_pa: 100000
+      baseline: {pressure_pa: 1081000.0}
+      change_pct:
+        density_kg_m3: {pressure_pa: [-9.074931, 9.074931]}
+        height_m: {pressure_pa: [-9.074931, 9.074931]}
+        gravity_m_s2: {pressure_pa: [-9.074931, 9.074931]}
+        surface_pressure_pa: {pressure_pa: [-0.925069, 0.925069]}
+    reason: Each multiplier acts directly. Preserve the pressure datum when subtracting from internal pressure.
+
+  wave_number:
+    topics: [metocean]
+    port: mcp-server/tools/wave-number.js
+    functions: [digitalmodel.hydrodynamics.diffraction.long_wave_limits.wavenumber]
+    inputs: [period_s, water_depth_m, gravity_m_s2]
+    drivers: Period sets frequency. Depth and gravity set the corresponding wave number.
+    implemented_codes: [not established]
+    method: Linear gravity wave dispersion.
+    other_python: []
+    sensitivity: class
+    two_point:
+      case:
+        period_s: 10
+        water_depth_m: 20
+        gravity_m_s2: 9.81
+      baseline: {k_per_m: 0.051825681}
+      change_pct:
+        period_s: {k_per_m: [15.231468, -11.461295]}
+        water_depth_m: {k_per_m: [3.810551, -3.170831]}
+        gravity_m_s2: {k_per_m: [7.233326, -5.969891]}
+    reason: The positive root is unique and falls with increasing period or depth. Depth has little influence
+      in the deep-water limit.
+
+  tank_sloshing_period:
+    topics: [tank]
+    port: mcp-server/tools/tank-sloshing-period.js
+    functions: [digitalmodel.hydrodynamics.sloshing.api650_convective_period]
+    inputs: [tank_diameter_m, liquid_height_m]
+    drivers: Diameter sets the period scale and fill depth relative to diameter controls the shallow-fill correction.
+    implemented_codes: [API STD 650]
+    method: 2007 Annex E circular tank period only. Applicability to an offshore tank is not established.
+    other_python: []
+    sensitivity: class
+    two_point:
+      case:
+        tank_diameter_m: 30
+        liquid_height_m: 10
+      baseline: {period_s: 6.211630227}
+      change_pct:
+        tank_diameter_m: {period_s: [-7.069687, 7.180962]}
+        liquid_height_m: {period_s: [2.444067, -1.864636]}
+    reason: Period falls towards a limit as fill increases. Sweep fill against excitation periods for resonance
+      screening.
+
+  semisub_heave:
+    topics: [floating, metocean]
+    port: mcp-server/tools/semisub-heave.js
+    functions:
+      - digitalmodel.naval_architecture.semisub_heave.heave_screen
+      - digitalmodel.naval_architecture.semisub_heave.heave_force_per_amplitude
+      - digitalmodel.hydrodynamics.diffraction.long_wave_limits.wavenumber
+    inputs: [members, mass_t, added_mass_t, damping_kn_s_m, water_depth_m, heading_deg]
+    drivers: Member faces, positions and waterplane set forcing and restoring stiffness. Mass and added mass
+      move resonance. Damping, heading and depth shape response.
+    implemented_codes: [not established]
+    method: Linear heave oscillator and Froude–Krylov excitation.
+    other_python: []
+    sensitivity: full_sweep
+    reason: Sweep loading, hydrodynamic assumptions, geometry and headings across the period response. Cancellation
+      and resonance can move between samples. Flag withheld undamped values.
+    subfields:
+      members: [x_m, y_m, z_bottom_m, z_top_m, diameter_m, length_m, width_m]
+
+  semisub_stability:
+    topics: [floating]
+    port: mcp-server/tools/semisub-stability.js
+    functions: [digitalmodel.naval_architecture.semisub_stability.semisub_stability]
+    inputs: [pontoon, columns_m, pontoon_m, draft_m, weight_t, kg_m, lcg_m, tanks, compartments]
+    drivers: Pontoon layout, column dimensions and draft set buoyancy and inertia. Weight, KG, LCG, tank geometry
+      and usable fractions, flooded boxes and permeability shift equilibrium.
+    implemented_codes: [not established]
+    method: Box hydrostatics, ballast and flooding. Web intact GM uses level trim, Python uses the solved waterplane.
+      Trimmed intact results can differ.
+    other_python: []
+    sensitivity: full_sweep
+    reason: Sweep loading and centres with each tank outage and damage case. Free surfaces, trim and loss of
+      equilibrium can change the worst case.
+    subfields:
+      tanks: [box_m, usable_fraction, permeability]
+      compartments: [box_m, usable_fraction, permeability]
+
+  mooring_catenary:
+    topics: [mooring]
+    port: mcp-server/tools/mooring-catenary.js
+    functions: [digitalmodel.subsea.mooring_analysis.catenary.CatenaryAnalyzer.solve_catenary]
+    inputs: [horizontal_tension_kn, height_m, length_m, submerged_weight_kg_per_m]
+    drivers: Horizontal tension relative to submerged line weight and vertical rise set suspended arc, reach
+      and fairlead load. Total length limits touchdown feasibility.
+    implemented_codes: [not established]
+    method: Uniform inextensible line with horizontal touchdown.
+    other_python: [strength]
+    sensitivity: class
+    two_point:
+      case:
+        horizontal_tension_kn: 500
+        height_m: 100
+        length_m: 600
+        submerged_weight_kg_per_m: 100
+      baseline: {fairlead_kn: 598.1, grounded_m: 265.430426989, suspended_m: 334.569573011, reach_m: 314.273100609}
+      change_pct:
+        horizontal_tension_kn: {fairlead_kn: [-8.359806, 8.359806], grounded_m: [5.876342, -5.61433], suspended_m: [-4.66199, 4.454123], reach_m: [-5.291821, 5.026939]}
+        height_m: {fairlead_kn: [-1.640194, 1.640194], grounded_m: [7.003701, -6.741454], suspended_m: [-5.556379, 5.348326], reach_m: [-4.986294, 4.721466]}
+        length_m: {fairlead_kn: [0.0, 0.0], grounded_m: [-22.604794, 22.604794], suspended_m: [0.0, 0.0], reach_m: [0.0, 0.0]}
+        submerged_weight_kg_per_m: {fairlead_kn: [-1.640194, 1.640194], grounded_m: [-6.223436, 5.330308], suspended_m: [4.937356, -4.228795], reach_m: [5.570785, -4.798667]}
+    reason: For this fixed contact state the shape follows directly. A shorter line than the suspended arc
+      invalidates the assumed touchdown.
+
+  mudmat_bearing_capacity:
+    topics: [foundation]
+    port: mcp-server/tools/mudmat-bearing-capacity.js
+    functions: [digitalmodel.geotechnical.mudmat.mudmat_bearing_capacity]
+    inputs:
+      - width_b_m
+      - length_l_m
+      - embedment_depth_m
+      - condition
+      - submerged_unit_weight_kn_m3
+      - vertical_load_kn
+      - horizontal_load_kn
+      - moment_knm
+      - eccentricity_axis
+      - undrained_shear_strength_kpa
+      - friction_angle_deg
+      - effective_cohesion_kpa
+      - interface_friction_angle_deg
+    drivers: Footprint, embedment, unit weight, drainage, strength and interface friction set resistance. Vertical
+      and horizontal load, moment and axis change contact and sliding.
+    implemented_codes: [not established]
+    method: Brinch Hansen type effective area and sliding. DNV-RP-C212 is cited only. Edition not established.
+    other_python: []
+    sensitivity: full_sweep
+    reason: Sweep compatible soil and load sets by drainage state. Eccentricity shrinks contact and extra vertical
+      load can help sliding while worsening bearing.
+    references_only: [DNV-RP-C212]
+
+  pile_axial_capacity_clay:
+    topics: [foundation]
+    port: mcp-server/tools/pile-axial-capacity-clay.js
+    functions:
+      - digitalmodel.geotechnical.pile_capacity.alpha_method_capacity
+      - digitalmodel.geotechnical.piles.tip_resistance
+    inputs:
+      - outside_diameter_m
+      - embedded_length_m
+      - undrained_shear_strength_kpa
+      - effective_overburden_kpa
+      - bearing_capacity_factor
+      - wall_thickness_m
+      - tip_condition
+    drivers: OD and embedment set shaft area. Undrained strength and effective overburden set adhesion. Bearing
+      factor, tip condition and wall set base resistance.
+    implemented_codes: [API RP 2GEO]
+    method: Single-layer alpha method and compression tip check. Edition not established.
+    other_python: []
+    sensitivity: class
+    two_point:
+      note: Open end with wall given. The function selects the lesser tip resistance.
+      case:
+        outside_diameter_m: 2
+        embedded_length_m: 5
+        undrained_shear_strength_kpa: 60
+        effective_overburden_kpa: 40
+        bearing_capacity_factor: 9
+        wall_thickness_m: 0.05
+        tip_condition: open
+      baseline: {capacity_kn: 1826.073261753}
+      change_pct:
+        outside_diameter_m: {capacity_kn: [-10.25641, 10.25641]}
+        embedded_length_m: {capacity_kn: [-9.094205, 9.094205]}
+        undrained_shear_strength_kpa: {capacity_kn: [-7.815473, 7.644555]}
+        effective_overburden_kpa: {capacity_kn: [-2.364153, 2.192948]}
+        bearing_capacity_factor: {capacity_kn: [-0.905795, 0.905795]}
+        wall_thickness_m: {capacity_kn: [-0.651708, 0.647062]}
+    reason: For fixed clay and tip state the shaft and tip trends are explicit. Check both tip bounds when
+      plugging is uncertain.
+    references_only: [ISO 19901-4]
+
+  berthing_energy:
+    topics: [berth]
+    port: mcp-server/tools/berthing-energy.js
+    functions: [digitalmodel.tug.fendering.berthing_energy]
+    inputs:
+      - displacement_t
+      - approach_speed_m_s
+      - fender_rated_energy_kj
+      - mass_coefficient
+      - eccentricity_coefficient
+      - softness_coefficient
+    drivers: Normal approach speed enters squared. Displacement and mass, eccentricity and softness coefficients
+      multiply demand. Rated fender energy sets the comparator.
+    implemented_codes: [PIANC WG33]
+    method: 2002 cited for berthing energy. Edition verification not established.
+    other_python: []
+    sensitivity: class
+    two_point:
+      case:
+        displacement_t: 10000
+        approach_speed_m_s: 0.2
+        fender_rated_energy_kj: 300
+        mass_coefficient: 1.5
+        eccentricity_coefficient: 0.7
+        softness_coefficient: 0.9
+      baseline: {energy_kj: 189.0, utilisation: 0.63}
+      change_pct:
+        displacement_t: {energy_kj: [-10.0, 10.0], utilisation: [-10.0, 10.0]}
+        approach_speed_m_s: {energy_kj: [-19.0, 21.0], utilisation: [-19.0, 21.0]}
+        fender_rated_energy_kj: {energy_kj: [0.0, 0.0], utilisation: [11.111111, -9.090909]}
+        mass_coefficient: {energy_kj: [-10.0, 10.0], utilisation: [-10.0, 10.0]}
+        eccentricity_coefficient: {energy_kj: [-10.0, 10.0], utilisation: [-10.0, 10.0]}
+        softness_coefficient: {energy_kj: [-10.0, 10.0], utilisation: [-10.0, 10.0]}
+    reason: At fixed berthing geometry speed has a predictable quadratic effect. Check the approach envelope
+      and fender rating.
+
+  bollard_pull_required:
+    topics: [pull]
+    port: mcp-server/tools/bollard-pull-required.js
+    functions: [digitalmodel.tug.bollard_pull.required_bollard_pull]
+    inputs:
+      - wind_parts
+      - wind_speed_m_s
+      - current_speed_m_s
+      - bow_area_m2
+      - drag_coefficient
+      - beam_m
+      - hs_m
+      - reflection_coefficient
+      - tug_efficiency
+      - gravity_m_s2
+    drivers: Wind areas and coefficients, current area and drag, beam and reflection scale squared wind speed,
+      current speed and wave height terms. Efficiency divides required pull. Gravity affects force conversion.
+    implemented_codes: [DNV-OS-C301, DNV-RP-H103]
+    method: 2012 wind and 2011 drag and drift references for a stationary head tow. Edition verification not
+      established. Verify the force conversion for nonstandard gravity.
+    other_python: []
+    sensitivity: class
+    two_point:
+      note: One exposed wind part.
+      case:
+        wind_parts: {area_m2: 1000, shape_coefficient: 1.2, height_coefficient: 1}
+        wind_speed_m_s: 15
+        current_speed_m_s: 1
+        bow_area_m2: 200
+        drag_coefficient: 1
+        beam_m: 30
+        hs_m: 2
+        reflection_coefficient: 0.8
+        tug_efficiency: 0.8
+        gravity_m_s2: 9.81
+      baseline: {required_pull_t: 46.362723254}
+      change_pct:
+        wind_parts.area_m2: {required_pull_t: [-4.528079, 4.528079]}
+        wind_parts.shape_coefficient: {required_pull_t: [-4.528079, 4.528079]}
+        wind_parts.height_coefficient: {required_pull_t: [-4.528079, 4.528079]}
+        wind_speed_m_s: {required_pull_t: [-8.60335, 9.508966]}
+        current_speed_m_s: {required_pull_t: [-5.35424, 5.917845]}
+        bow_area_m2: {required_pull_t: [-2.818021, 2.818021]}
+        drag_coefficient: {required_pull_t: [-2.818021, 2.818021]}
+        beam_m: {required_pull_t: [-2.6539, 2.6539]}
+        hs_m: {required_pull_t: [-5.042409, 5.573189]}
+        reflection_coefficient: {required_pull_t: [-5.042409, 5.573189]}
+        tug_efficiency: {required_pull_t: [11.111111, -9.090909]}
+        gravity_m_s2: {required_pull_t: [-2.6539, 2.6539]}
+    reason: Aligned contributions add. Compare the terms at coincident conditions and bound efficiency. Recheck
+      units when changing gravity.
+    subfields:
+      wind_parts: [area_m2, shape_coefficient, height_coefficient]
+
+  towline_load:
+    topics: [tow]
+    port: mcp-server/tools/towline-load.js
+    functions: [digitalmodel.marine_operations.towing.check_towing_gear]
+    inputs: [continuous_bollard_pull_t, towing_area, selected_mbl_t]
+    drivers: Continuous bollard pull and area category set the required minimum breaking load. Selected strength
+      sets the verdict.
+    implemented_codes: [DNV-ST-N001]
+    method: Table 11-18 towline branch. Python cites 2023. MCP edition verification not established.
+    other_python: [gear]
+    sensitivity: class
+    two_point:
+      case:
+        continuous_bollard_pull_t: 60
+        towing_area: unrestricted
+        selected_mbl_t: 200
+      baseline: {required_mbl_t: 160.0, utilisation: 0.8}
+      change_pct:
+        continuous_bollard_pull_t: {required_mbl_t: [-6.625, 5.875], utilisation: [-6.625, 5.875]}
+        selected_mbl_t: {required_mbl_t: [0.0, 0.0], utilisation: [11.111111, -9.090909]}
+    reason: The requirement is piecewise and increases within each area class. Check factor breakpoints and
+      the agreed area.
+
+  snapback_energy:
+    topics: [tow]
+    port: mcp-server/tools/snapback-energy.js
+    functions: [digitalmodel.tug.towline.snapback_recoil_energy]
+    inputs: [line_load_t, line_length_m, line_mbl_t, elongation_at_break_percent]
+    drivers: Energy grows with load squared, line length and elongation at break and falls with breaking strength
+      at fixed load.
+    implemented_codes: [not established]
+    method: Linear spring energy only.
+    other_python: []
+    sensitivity: class
+    two_point:
+      case:
+        line_load_t: 50
+        line_length_m: 200
+        line_mbl_t: 200
+        elongation_at_break_percent: 20
+      baseline: {energy_kj: 2451.6625}
+      change_pct:
+        line_load_t: {energy_kj: [-19.0, 21.0]}
+        line_length_m: {energy_kj: [-10.0, 10.0]}
+        line_mbl_t: {energy_kj: [11.111111, -9.090909]}
+        elongation_at_break_percent: {energy_kj: [-10.0, 10.0]}
+    reason: The elastic proxy has a direct trend at fixed rope type. It cannot locate a recoil zone or represent
+      nonlinear rope behaviour.
+
+  sling_tension:
+    topics: [lift]
+    port: mcp-server/tools/sling-tension.js
+    functions: [digitalmodel.specialized.rigging.statics.calculate_two_leg_sling_forces]
+    inputs: [load_kn, angle_from_vertical_deg]
+    drivers: Total force scales both leg forces. Increasing inclination from vertical reduces the vertical
+      share of each unit of tension.
+    implemented_codes: [not established]
+    method: Two identical legs and a centred static load.
+    other_python: []
+    sensitivity: class
+    two_point:
+      case:
+        load_kn: 100
+        angle_from_vertical_deg: 60
+      baseline: {tension_kn: 100.0}
+      change_pct:
+        load_kn: {tension_kn: [-10.0, 10.0]}
+        angle_from_vertical_deg: {tension_kn: [-14.934919, 22.929667]}
+    reason: The geometric amplification is explicit. Check the largest credible angle. Unequal sharing or dynamics
+      require another model.
+
+  jtube_pull_in:
+    topics: [pipe]
+    port: mcp-server/tools/jtube-pull-in.js
+    functions:
+      - digitalmodel.marine_ops.installation.jtube_pull_in.jtube_pull_in
+      - digitalmodel.marine_ops.installation.jtube_pull_in.check_bending
+    inputs:
+      - path
+      - line
+      - friction_coefficient
+      - back_tension_kn
+      - radial_clearance_m
+      - allowable_bending_stress_mpa
+    context_only: [friction_basis, back_tension_basis, radial_clearance_basis, allowable_basis]
+    drivers: Segment order, radii and angles, line lengths and submerged weights, friction and back tension
+      set pull. Clearance, stiffness, diameters and allowable govern bending.
+    implemented_codes: [not established]
+    method: Sliding string equilibrium with optional bending stress comparison.
+    other_python: []
+    sensitivity: full_sweep
+    reason: Sweep installation stages and plausible friction, tension and clearance combinations. Contact can
+      switch walls and the worst bend can move.
+    subfields:
+      path:
+        - kind
+        - length_m
+        - inclination_deg
+        - radius_m
+        - start_inclination_deg
+        - end_inclination_deg
+      line:
+        - name
+        - length_m
+        - submerged_weight_kn_m
+        - outer_diameter_m
+        - inner_diameter_m
+        - bending_stiffness_kn_m2
+
+  scatter_workability:
+    topics: [operations]
+    port: mcp-server/tools/scatter-workability.js
+    functions: [digitalmodel.marine_ops.installation.operability.weather_window_operability]
+    inputs: [Hs, Tp, counts, limits]
+    drivers: Wave height and peak period bins, their joint counts and the height limit or limit curve determine
+      included weight.
+    implemented_codes: [not established]
+    method: Occurrence share in a wave scatter diagram.
+    other_python: []
+    sensitivity: full_sweep
+    reason: Sweep supported limits and representative scatter tables. A small shift can include an entire occupied
+      bin. Duration cannot be recovered.
+    references_only: [DNV-ST-N001, DNV-RP-H103]
+    subfields:
+      limits: [Tp, Hs]
+
+  weather_window:
+    topics: [operations]
+    port: mcp-server/tools/weather-window.js
+    functions:
+      - digitalmodel.weather_window.workflow.assess_weather_window
+      - digitalmodel.orcaflex.weather_window.analyse_persistence
+    inputs:
+      - hs_series_m
+      - time_step_hours
+      - hs_limit_m
+      - required_duration_hours
+      - required_workability_pct
+    drivers: Ordered wave heights, sample interval and height limit define runs. Required duration removes
+      short runs. Target workability affects the verdict.
+    implemented_codes: [not established]
+    method: Time series persistence. DNVGL-ST-N001 is cited for context. A code criterion is not established.
+    other_python: []
+    sensitivity: full_sweep
+    reason: Sweep representative records and allowed limits and durations. One exceedance can split a usable
+      run and erase both shorter windows.
+    references_only: [DNV-ST-N001, DNV-RP-H103]
+
+  casing_kick_tolerance:
+    topics: [well]
+    port: mcp-server/tools/casing-kick-tolerance.js
+    functions:
+      - digitalmodel.well.drilling.casing_seats.kick_tolerance
+      - digitalmodel.well.drilling.casing_seats.select_casing_seats
+    inputs:
+      - shoe_depth_ft
+      - section_bottom_depth_ft
+      - pore_emw_at_bottom_ppg
+      - fracture_emw_at_shoe_ppg
+      - trip_margin_ppg
+      - kick_margin_ppg
+      - kick_intensity_ppg
+      - influx_density_ppg
+      - hole_diameter_in
+      - pipe_diameter_in
+      - minimum_volume_bbl
+    drivers: Shoe and bottom depths, pore and fracture gradients, trip margin, kick intensity and influx density
+      set available height. Annulus diameters scale volume. Kick margin and minimum volume gate the verdict.
+    implemented_codes: [not established]
+    method: Static single bubble in a vertical well.
+    other_python: []
+    sensitivity: full_sweep
+    reason: Sweep plausible paired pressure profiles, shoe depths and influx cases. Tolerance can fall to zero
+      or fail a separate shoe margin.
+
+  decline_and_eur:
+    topics: [forecast]
+    port: mcp-server/tools/decline-eur.js
+    functions:
+      - digitalmodel.marine_ops.reservoir.modeling.ProductionForecast.arps_decline_analysis
+      - digitalmodel.production_engineering.marginal_well_economics.monthly_rate
+    inputs: [first_month, monthly_oil_rate_bopd, model, economic_limit_bopd, max_forecast_months]
+    drivers: Dated monthly rates determine fitted decline and produced volume. Model, economic limit and month
+      cap govern the forecast tail.
+    implemented_codes: [not established]
+    method: Arps exponential or harmonic fit.
+    other_python: []
+    sensitivity: full_sweep
+    reason: Refit alternate credible histories and both supported models. The tail can dominate recovery or
+      be truncated by the horizon.
+
+  cash_flow_value:
+    topics: [economics]
+    port: mcp-server/tools/cash-flow-value.js
+    functions:
+      - worldenergydata.fdas.core.financial.calculate_npv
+      - worldenergydata.fdas.core.financial.payback_analysis
+      - worldenergydata.common.finance.internal_rates_of_return
+    inputs: [cash_flows, discount_rate_percent, period]
+    drivers: Signed flows and their timing set roots and payback. Period convention converts the discount rate
+      for NPV.
+    implemented_codes: [not established]
+    method: Periodic NPV, real IRR roots and simple payback.
+    other_python: []
+    sensitivity: full_sweep
+    reason: Sweep timing, signed flow scenarios and discount rates. Sign reversals can create several roots
+      and payback can disappear.
+
+  cost_escalation_factor:
+    topics: [economics]
+    port: mcp-server/tools/cost-escalation-factor.js
+    functions: [worldenergydata.cost.escalation_mcp.mcp_tool]
+    inputs: [amount_usd, base_year, target_year]
+    drivers: Base and target years select index ratios. The amount scales the converted result only.
+    implemented_codes: [not established]
+    method: Equal-weight BLS producer index comparison.
+    other_python: []
+    sensitivity: class
+    two_point:
+      note: Unit index for the amount. Both year shifts fall outside the held series.
+      case:
+        amount_usd: 1
+        base_year: 2010
+        target_year: 2020
+      baseline: {factor: 1.0264675, converted_index: 1.0264675}
+      change_pct:
+        amount_usd: {factor: [0.0, 0.0], converted_index: [-10.0, 10.0]}
+        base_year: {factor: [not established, not established], converted_index: [not established, not established]}
+        target_year: {factor: [not established, not established], converted_index: [not established, not established]}
+    reason: The year pair fixes the factor. Compare supported pairs explicitly because the historical series
+      need not be monotone.
+
+  cost_scope_crosscheck:
+    topics: [economics]
+    port: mcp-server/tools/cost-scope-crosscheck.js
+    functions:
+      - worldenergydata.cost.scope_crosscheck_mcp.mcp_tool
+      - worldenergydata.cost.scope_crosscheck.cross_check
+    inputs: [development_type, quantities, quotes]
+    context_only: [region, host_type, water_depth_m, fid_year, award_year]
+    drivers: Development type selects project peers. Quantities, quote scope, units and money year affect comparisons.
+      Some elements use their own reference pool.
+    implemented_codes: [not established]
+    method: Reference distributions from published records and index adjustments.
+    other_python: []
+    sensitivity: class
+    two_point:
+      note: Unit quote indices. The unit and quantity outputs compare the returned values to their
+        respective upper bounds. Each supported baseline is indexed to one. The converted index
+        tracks restatement alone where the unit range is missing. Rounding in the source affects
+        small changes. Missing comparisons and out-of-series years are not established.
+      case:
+        development_type: subsea_tieback
+        quantities:
+          wells: 10
+          trees: 10
+          manifolds: 10
+          risers: 10
+          surf_km: 50
+          umbilical_km: 30
+          tieback_km: 20
+          host_tonnes: 10000
+        quotes:
+          project_capex: {value: 1, money_year: 2020}
+          surf_km: {value: 1, money_year: 2020}
+          trees: {value: 1, money_year: 2020}
+          manifolds: {value: 1, money_year: 2020}
+          umbilical_km: {value: 1, money_year: 2020}
+          risers: {value: 1, money_year: 2020}
+          host_tonnes: {value: 1, money_year: 2020}
+          opex_per_boe: {value: 1, money_year: 2020, cost_scope: lifting}
+      baseline: {surf_km_unit: 1, trees_unit: 1, manifolds_unit: not established, manifolds_converted: 1, umbilical_km_unit: not established, umbilical_km_converted: 1, risers_unit: not established, risers_converted: 1, host_tonnes_unit: 1, project_capex_unit: 1, opex_per_boe_unit: not established, wells_quantity: 1, manifolds_quantity: 1, surf_km_quantity: 1, umbilical_km_quantity: 1, tieback_km_quantity: 1}
+      change_pct:
+        quantities.wells: {wells_quantity: [-10.0, 10.0], project_capex_unit: [11.181602, -9.040444]}
+        quantities.trees: {trees_unit: [11.181602, -9.040444]}
+        quantities.manifolds: {manifolds_quantity: [-10.0, 10.0], manifolds_unit: [not established, not established]}
+        quantities.risers: {risers_unit: [not established, not established]}
+        quantities.surf_km: {surf_km_quantity: [-10.0, 10.0], surf_km_unit: [11.111111, -9.126984]}
+        quantities.umbilical_km: {umbilical_km_quantity: [-10.0, 10.0], umbilical_km_unit: [not established, not established]}
+        quantities.tieback_km: {tieback_km_quantity: [-10.0, 10.0]}
+        quantities.host_tonnes: {host_tonnes_unit: [11.111076, -9.090931]}
+        quotes.project_capex.value: {project_capex_unit: [-9.99207, 10.071372]}
+        quotes.project_capex.money_year: {project_capex_unit: [not established, not established]}
+        quotes.surf_km.value: {surf_km_unit: [-9.920635, 10.31746]}
+        quotes.surf_km.money_year: {surf_km_unit: [not established, not established]}
+        quotes.trees.value: {trees_unit: [-9.99207, 10.071372]}
+        quotes.trees.money_year: {trees_unit: [not established, not established]}
+        quotes.manifolds.value: {manifolds_unit: [not established, not established], manifolds_converted: [-9.996829, 10.004757]}
+        quotes.manifolds.money_year: {manifolds_unit: [not established, not established], manifolds_converted: [not established, not established]}
+        quotes.umbilical_km.value: {umbilical_km_unit: [not established, not established], umbilical_km_converted: [-9.996829, 10.004757]}
+        quotes.umbilical_km.money_year: {umbilical_km_unit: [not established, not established], umbilical_km_converted: [not established, not established]}
+        quotes.risers.value: {risers_unit: [not established, not established], risers_converted: [-9.996829, 10.004757]}
+        quotes.risers.money_year: {risers_unit: [not established, not established], risers_converted: [not established, not established]}
+        quotes.host_tonnes.value: {host_tonnes_unit: [-9.999968, 9.999968]}
+        quotes.host_tonnes.money_year: {host_tonnes_unit: [not established, not established]}
+        quotes.opex_per_boe.value: {opex_per_boe_unit: [not established, not established]}
+        quotes.opex_per_boe.money_year: {opex_per_boe_unit: [not established, not established]}
+    reason: For a fixed cohort and scope the observation moves against fixed bounds. Rebuild the comparison
+      if the cohort changes. Flag missing ranges.
+    subfields:
+      quantities: [wells, trees, manifolds, risers, surf_km, umbilical_km, tieback_km, host_tonnes]
+      quotes:
+        - project_capex
+        - surf_km
+        - trees
+        - manifolds
+        - umbilical_km
+        - risers
+        - host_tonnes
+        - opex_per_boe
+    context_note: Recorded descriptors do not select the reference cohort. Quote money year is separate.
+
+  wind_lcoe:
+    topics: [economics]
+    port: mcp-server/tools/wind-lcoe.js
+    functions: [digitalmodel.wind_energy.costing.lcoe_fcr]
+    inputs:
+      - capex_usd_per_kw
+      - opex_usd_per_kw_yr
+      - net_energy_mwh_per_mw_yr
+      - fixed_charge_rate_percent
+    drivers: Capital intensity times fixed charge rate plus annual operating intensity forms the numerator.
+      Net annual energy divides it.
+    implemented_codes: [not established]
+    method: NREL fixed charge rate method.
+    other_python: []
+    sensitivity: class
+    two_point:
+      note: Dimensionless cost inputs on a common scale. Annualised capital and operating shares are four to one.
+      case:
+        capex_usd_per_kw: 1
+        opex_usd_per_kw_yr: 0.025
+        net_energy_mwh_per_mw_yr: 4000
+        fixed_charge_rate_percent: 10
+      baseline: {lcoe_index: 0.03125}
+      change_pct:
+        capex_usd_per_kw: {lcoe_index: [-8.0, 8.0]}
+        opex_usd_per_kw_yr: {lcoe_index: [-2.0, 2.0]}
+        net_energy_mwh_per_mw_yr: {lcoe_index: [11.111111, -9.090909]}
+        fixed_charge_rate_percent: {lcoe_index: [-8.0, 8.0]}
+    reason: Each cost term is linear at fixed financing and energy. A lower yield raises the result inversely.
+
+sources:
+  interior:
+    url: https://www.doi.gov/mma-reunification
+    read_utc: '2026-12-21'
+  order:
+    url: https://edit.doi.gov/sites/default/files/document_secretarys_orders/so-marine-minerals-administration_final_508.pdf
+    read_utc: '2026-12-21'
+  ibr:
+    url: https://www.bsee.gov/what-we-do/offshore-regulatory-programs/regulations-standards
+    read_utc: '2026-12-21'
+  platform:
+    url: https://www.govinfo.gov/content/pkg/FR-2026-06-10/html/2026-11648.htm
+    read_utc: '2026-12-21'
+  proposal:
+    url: https://www.govinfo.gov/content/pkg/FR-2026-11-24/html/2026-23859.htm
+    read_utc: '2026-12-21'
+  pipe:
+    url: https://www.ecfr.gov/current/title-30/chapter-II/subchapter-B/part-250/subpart-J/section-250.1002
+    read_utc: '2026-12-21'
+  drill:
+    url: https://www.govinfo.gov/content/pkg/CFR-2025-title30-vol2/xhtml/CFR-2025-title30-vol2-sec250-414.html
+    read_utc: '2026-12-21'
+  crane:
+    url: https://www.govinfo.gov/content/pkg/CFR-2025-title30-vol2/pdf/CFR-2025-title30-vol2-part250.pdf#page=18
+    read_utc: '2026-12-21'
+  dot:
+    url: https://primis.phmsa.dot.gov/stakeholder-comms/factsheets/fsoffshorepipelines/
+    read_utc: '2026-12-21'
+  uscg:
+    url: https://www.dco.uscg.mil/Portals/9/DCO%20Documents/5p/CG-5PC/CG-CVC/CVC1/towing/guidance/UTV_Guidebook_change_3.pdf#page=65
+    read_utc: '2026-12-21'
+  nl:
+    url: https://www.cnloer.ca/
+    read_utc: '2026-12-21'
+  ns:
+    url: https://cnsoer.ca/regulatory-framework/legislation-and-regulatory-instruments
+    read_utc: '2026-12-21'
+  cer:
+    url: https://cer-rec.gc.ca/en/about/north-offshore/what-we-regulate.html
+    read_utc: '2026-12-21'
+  nlframe:
+    url: https://laws-lois.justice.gc.ca/PDF/SOR-2024-25.pdf
+    read_utc: '2026-12-21'
+  nsframe:
+    url: https://laws-lois.justice.gc.ca/eng/regulations/SOR-2024-26/FullText.html?txthl=development
+    read_utc: '2026-12-21'
+  nllift:
+    url: https://laws-lois.justice.gc.ca/eng/regulations/SOR-2021-247/section-125.html?txthl=design
+    read_utc: '2026-12-21'
+  nslift:
+    url: https://laws-lois.justice.gc.ca/eng/regulations/SOR-2021-248/section-125.html?txthl=asme
+    read_utc: '2026-12-21'
+  tug:
+    url: https://tc.canada.ca/sites/default/files/2024-06/TP15491E.pdf#page=13
+    read_utc: '2026-12-21'
+  ukpipe:
+    url: https://www.hse.gov.uk/pipelines/resources/pipelinestandards.htm
+    read_utc: '2026-12-21'
+  ukstruct:
+    url: https://www.hse.gov.uk/offshore/structuralintegrity.htm
+    read_utc: '2026-12-21'
+  ukwell:
+    url: https://www.hse.gov.uk/pubns/priced/l84.pdf
+    read_utc: '2026-12-21'
+  uklift:
+    url: https://www.hse.gov.uk/offshore/assets/docs/ed-mechanical-handling-and-crane-operations.pdf
+    read_utc: '2026-12-21'
+  mca:
+    url: https://www.gov.uk/government/publications/mgn-592-mf-anchoring-mooring-towing-or-hauling-equipment/mgn-592-mf-amendment-2-anchoring-mooring-towing-or-hauling-equipment-on-all-vessels
+    read_utc: '2026-12-21'
+  loads:
+    url: https://www.havtil.no/en/regulations/all-acts/the-facilities-regulations3/III/11/?expandGuideline=true&hideParagraph=true
+    read_utc: '2026-12-21'
+  structure:
+    url: https://www.havtil.no/en/regulations/all-acts/the-facilities-regulations3/X/56/?expandGuideline=true&hideParagraph=true
+    read_utc: '2026-12-21'
+  stability:
+    url: https://www.havtil.no/en/regulations/all-acts/the-facilities-regulations3/XII/62/
+    read_utc: '2026-12-21'
+  anchor:
+    url: https://www.havtil.no/en/regulations/all-acts/the-facilities-regulations3/XII/63/?expandGuideline=true&hideParagraph=true
+    read_utc: '2026-12-21'
+  barrier:
+    url: https://www.havtil.no/en/regulations/all-acts/the-facilities-regulations3/VIII/48/
+    read_utc: '2026-12-21'
+  lift:
+    url: https://www.havtil.no/en/regulations/all-acts/the-activities-regulations3/XVIII/92/?expandGuideline=true&hideParagraph=false
+    read_utc: '2026-12-21'
+  nma:
+    url: https://www.sdir.no/siteassets/engelske-forskrifter-pdf/4-december-2015-no.-1392-towing-arrangement-and-transit-of-mobile-offshore-units.pdf
+    read_utc: '2026-12-21'
+  sgss:
+    url: https://www.gov.br/anp/pt-br/assuntos/exploracao-e-producao-de-oleo-e-gas/seguranca-operacional/gerenciamento-de-seguranca-operacional-de-sistemas-submarinos-sgss
+    read_utc: '2026-12-21'
+  subsea:
+    url: https://www.gov.br/anp/pt-br/assuntos/exploracao-e-producao-de-oleo-e-gas/seguranca-operacional/arq/regulamento_tecnico-sgss.pdf
+    read_utc: '2026-12-21'
+  sgso:
+    url: https://www.gov.br/anp/pt-br/assuntos/exploracao-e-producao-de-oleo-e-gas/seguranca-operacional/gerenciamento-de-seguranca-operacional-sgso
+    read_utc: '2026-12-21'
+  sgip:
+    url: https://www.gov.br/anp/pt-br/assuntos/exploracao-e-producao-de-oleo-e-gas/seguranca-operacional/sistema-de-gerenciamento-da-integridade-de-pocos-sgip
+    read_utc: '2026-12-21'
+  nr37:
+    url: https://www.gov.br/trabalho-e-emprego/pt-br/assuntos/inspecao-do-trabalho/seguranca-e-saude-no-trabalho/ctpp-nrs/nr-37-atualizada-2023.pdf
+    read_utc: '2026-12-21'
+  dpc:
+    url: https://www.marinha.mil.br/dpc/carta-de-servicos/autoriza%C3%A7%C3%A3o-para-vistoria-de-tra%C3%A7%C3%A3o-est%C3%A1tica-para-rebocadores
+    read_utc: '2026-12-21'
+  ukops:
+    url: https://www.hse.gov.uk/offshore/assets/docs/ed-offshore-inspection-guide-marine-operations.pdf#page=13
+    read_utc: '2026-12-21'
+  critical:
+    url: https://www.havtil.no/en/regulations/all-acts/the-activities-regulations3/VI/27/?expandGuideline=true&hideParagraph=false
+    read_utc: '2026-12-21'
+  sems:
+    url: https://www.govinfo.gov/content/pkg/CFR-2025-title30-vol2/xhtml/CFR-2025-title30-vol2-part250.html
+    read_utc: '2026-12-21'
+  monitor:
+    url: https://www.havtil.no/en/regulations/all-acts/the-activities-regulations3/IX/50/
+    read_utc: '2026-12-21'

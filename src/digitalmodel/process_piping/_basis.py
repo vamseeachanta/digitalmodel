@@ -7,6 +7,8 @@ Calculation-time resolution is bounded to this package, including in a wheel.
 from pathlib import Path
 import math
 
+import numpy as np
+
 from digitalmodel.citations.schema import Citation, validate_citation
 
 _BASIS_ROOT = Path(__file__).parent / "basis"
@@ -55,6 +57,12 @@ _RECORDS = {
         "Chapter 22, Table 22, selected water-service upper bounds",
     ),
     "erosion": ("api-rp-14e", "API", "1991", "Fifth edition, 2.5(a), eq. (2.14)"),
+    "b16_5": (
+        "asme-b16-5",
+        "ASME",
+        "2013",
+        "2.1 and 2.4, p. 2; 2.6, pp. 2-3; 8.2.2, p. 14 (rules only; ratings are user input)",
+    ),
 }
 
 
@@ -77,12 +85,18 @@ def citations(*keys: str) -> tuple[Citation, ...]:
     return tuple(result)
 
 
+def is_real(value: object) -> bool:
+    """True for a Python or NumPy real scalar; False for Booleans (#5992)."""
+    if isinstance(value, (bool, np.bool_)):
+        return False
+    return isinstance(value, (int, float, np.integer, np.floating))
+
+
 def positive(**values: float) -> None:
     """Reject missing, Boolean, nonnumeric, nonfinite and nonpositive inputs."""
     for name, value in values.items():
         if (
-            isinstance(value, bool)
-            or not isinstance(value, (int, float))
+            not is_real(value)
             or not math.isfinite(value)
             or value <= 0
         ):
@@ -93,8 +107,7 @@ def nonnegative(**values: float) -> None:
     """Validate finite nonnegative scalars."""
     for name, value in values.items():
         if (
-            isinstance(value, bool)
-            or not isinstance(value, (int, float))
+            not is_real(value)
             or not math.isfinite(value)
             or value < 0
         ):

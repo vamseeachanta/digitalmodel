@@ -289,7 +289,16 @@ def create_hydrostatic_restoring(
 
     Returns:
         6x6 matrix as nested lists.
+
+    A negative GM is an unstable condition and gives a negative restoring term.
     """
+    for name, value in (("displaced_volume_m3", displaced_volume_m3),
+                        ("waterplane_area_m2", waterplane_area_m2), ("rho", rho), ("g", g)):
+        if not np.isfinite(value) or value <= 0:
+            raise ValueError(f"{name} must be finite and > 0, got {value}")
+    for name, value in (("gm_t", gm_t), ("gm_l", gm_l)):
+        if not np.isfinite(value):
+            raise ValueError(f"{name} must be finite, got {value}")
     c = np.zeros((6, 6))
     mass = rho * displaced_volume_m3
     c[2, 2] = rho * g * waterplane_area_m2  # heave

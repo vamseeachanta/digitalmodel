@@ -1,48 +1,41 @@
 name: Repository Structure
 
+# Ready pull requests run the validator in the required Quality Gates job.
 on:
-  pull_request:
-    types: [opened, synchronize, reopened, ready_for_review]
   push:
     branches: [main]
   workflow_dispatch:
 
-# Read-only checks can stop superseded runs within the same workflow/ref.
-# GitHub Actions workflow syntax, concurrency (unversioned):
-# https://docs.github.com/en/actions/reference/workflow-syntax-for-github-actions#concurrency
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  group: ${{ github.workflow }}-run-${{ github.run_id }}
+  cancel-in-progress: false
 
 permissions:
   contents: read
 
+env:
+  UV_PYTHON: "3.12"
+
 jobs:
   repo-structure:
     name: Repository structure contract
-    # No paths filter: a file added anywhere can break the structure contract.
-    # Draft pull requests wait: the gates start when the pull request is marked ready.
-    if: ${{ github.event_name != 'pull_request' || !github.event.pull_request.draft }}
     # GitHub-hosted runner: no queue behind the self-hosted test shards.
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      # A pull request checks out its merge commit; its first parent is the base
-      # tip. The retirement check diffs against origin/<base>, so point that ref
-      # at HEAD^1 instead of fetching the whole history.
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
-          fetch-depth: ${{ github.event_name == 'pull_request' && 2 || 0 }}
+          fetch-depth: 0
           persist-credentials: false
-      - name: Point the base ref at the merge commit's base parent
-        if: github.event_name == 'pull_request'
-        run: git update-ref "refs/remotes/origin/${GITHUB_BASE_REF}" HEAD^1
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: '3.12'
-      - uses: astral-sh/setup-uv@v5
+      - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5
         with:
           enable-cache: true
+          cache-dependency-glob: "uv.lock"
+          cache-suffix: repo-structure
+          prune-cache: false
       - name: Validate repository structure
         run: >-
           uv run --no-project --with pyyaml python
@@ -52,7 +45,6 @@ jobs:
       # run covers them too (contracts shard). A PR that changes them runs them
       # in the PR fast gate.
       - name: Test structure contract and enforcement
-        if: github.event_name != 'pull_request'
         run: >-
           uv run --no-project --with pytest --with pytest-asyncio --with pyyaml
           python -m pytest tests/repo_structure

@@ -11,7 +11,58 @@ from scipy import interpolate
 viz_templates = VisualizationTemplates()
 
 # Factor from the stated unit to pressure times area (psi and inch give lbf).
-_LAY_TENSION_FACTORS = {None: 1.0, "lbf": 1.0, "kip": 1000.0}
+_TENSION_FACTORS = {None: 1.0, "lbf": 1.0, "kip": 1000.0}
+
+
+G_STANDARD = 9.80665  # m/s2
+N_PER_M_PER_LBF_PER_IN = 4.4482216152605 / 0.0254  # 1 lbf/in in N/m
+
+# How pipeline.system_properties mass in water is to be read as the normal force
+# per length (PRO-139, #5467). The buckling calculations work in lbf/in.
+# pipe_properties gives mass from lb/in^3 densities and in^2 areas, i.e. lb/in,
+# which equals lbf/in at standard gravity; an SI caller gives kg/m, which is
+# multiplied by g and converted to lbf/in. The caller states which one it is.
+SUBMERGED_LOAD_BASES = {
+    "weight_per_length": 1.0,  # already lbf/in
+    "mass_kg_per_m": G_STANDARD / N_PER_M_PER_LBF_PER_IN,  # kg/m -> N/m -> lbf/in
+}
+
+
+def submerged_weight_per_length(cfg):
+    """Submerged weight per length in lbf/in from ``system_properties`` mass in water.
+
+    ``pipeline.soil.submerged_load_basis`` must say whether the entry is a weight
+    per length in lbf/in (``weight_per_length``; lb/in from lb/in^3 densities) or
+    a mass in kg/m (``mass_kg_per_m``, multiplied by g and converted to lbf/in,
+    the unit of every consumer). A missing or other value is refused: the
+    friction normal force is not guessed.
+    """
+    basis = (cfg["pipeline"].get("soil") or {}).get("submerged_load_basis")
+    if basis not in SUBMERGED_LOAD_BASES:
+        raise ValueError(
+            "pipeline.soil.submerged_load_basis must be 'weight_per_length' (the mass in "
+            "water entry is lbf/in, e.g. lb/in from lb/in^3 densities at standard "
+            "gravity) or 'mass_kg_per_m' (a mass in kg/m, multiplied by "
+            f"g = {G_STANDARD} m/s2 and converted to lbf/in); got {basis!r}"
+        )
+    mass_in_water = cfg["pipeline"]["system_properties"]["mass"]["water"]["with_internal_fluid"]
+    return mass_in_water * SUBMERGED_LOAD_BASES[basis]
+
+
+def get_tension(cfg, key):
+    """``pipeline.tension[key]`` in lbf, converted from ``pipeline.tension.unit``.
+
+    ``key`` is ``lay_tension``, ``start`` or ``end``. A missing value is zero. A
+    value without a unit is taken in the force unit of pressure times area.
+    """
+    tension_cfg = cfg["pipeline"].get("tension") or {}
+    unit = tension_cfg.get("unit")
+    if unit not in _TENSION_FACTORS:
+        raise ValueError(
+            f"pipeline.tension.unit {unit!r} is not supported; use one of "
+            f"{[item for item in _TENSION_FACTORS if item]}"
+        )
+    return (tension_cfg.get(key) or 0.0) * _TENSION_FACTORS[unit]
 
 
 class CommonBucklingCaculations:
@@ -26,10 +77,14 @@ class CommonBucklingCaculations:
         self.save_results(cfg, lateral_buckling_df)
 
     def get_friction_force(self, cfg):
-        pipe_properties = cfg["pipeline"]["pipe_properties"]
-        system_properties = cfg["pipeline"]["system_properties"]
+        """Coulomb friction per length, mu x submerged weight per length (no standard stated).
 
-        mass_in_water = system_properties["mass"]["water"]["with_internal_fluid"]
+        Basis: the normal force is system_properties mass in water read on the basis
+        the caller states in pipeline.soil.submerged_load_basis (PRO-139, #5467);
+        a missing basis is refused.
+        """
+        pipe_properties = cfg["pipeline"]["pipe_properties"]
+        mass_in_water = submerged_weight_per_length(cfg)
         friction_cfg = cfg["pipeline"]["soil"]
 
         axial_friction_force = (
@@ -177,14 +232,8 @@ class CommonBucklingCaculations:
         section = pipe_properties[0]["section"]
         material = pipe_properties[0]["material"]
         A = section["A"]
-        tension_cfg = cfg["pipeline"].get("tension", {})
-        unit = tension_cfg.get("unit")
-        if unit not in _LAY_TENSION_FACTORS:
-            raise ValueError(
-                f"pipeline.tension.unit {unit!r} is not supported; use one of "
-                f"{[item for item in _LAY_TENSION_FACTORS if item]}"
-            )
-        lay_tension = (tension_cfg.get("lay_tension") or 0.0) * _LAY_TENSION_FACTORS[unit]
+        tension_cfg = cfg["pipeline"].get("tension") or {}
+        lay_tension = get_tension(cfg, "lay_tension")
         pressure_at_lay = tension_cfg.get("internal_pressure_at_lay") or 0.0
 
         longitudinal_stress_fully_restrained = df[

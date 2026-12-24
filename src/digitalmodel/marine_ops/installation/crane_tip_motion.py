@@ -72,9 +72,29 @@ def _point_motion(
     )
 
 
+def point_derivative_raos(
+    displacement_rao: np.ndarray, frequencies: np.ndarray
+) -> tuple[np.ndarray, np.ndarray]:
+    """Velocity and acceleration RAOs from a complex displacement RAO.
+
+    For x(t) = Re{X e^(i w t)}: velocity = i w X, acceleration = -w^2 X
+    (Journee and Massie 2001, Eqs. 8.57 and 8.60). Amplitudes are w|X| and
+    w^2|X|; phases lead the displacement by 90 and 180 degrees. Example:
+    0.5 m/m at w = 0.6 rad/s gives 0.30 m/s per m and 0.18 m/s^2 per m.
+
+    ``frequencies`` [rad/s] has shape (n_freq,) and broadcasts over any
+    trailing heading axis of ``displacement_rao``.
+    """
+    z = np.asarray(displacement_rao, dtype=complex)
+    w = np.asarray(frequencies, dtype=float).reshape((-1,) + (1,) * (z.ndim - 1))
+    return 1j * w * z, -(w**2) * z
+
+
 def crane_tip_raos(
     vessel: Vessel,
     crane_tip: CraneTipConfig | None = None,
+    *,
+    derivatives: bool = False,
 ) -> dict[str, dict[str, np.ndarray]]:
     """Compute RAOs at crane tip from vessel CoG RAOs.
 
@@ -85,6 +105,11 @@ def crane_tip_raos(
     crane_tip : CraneTipConfig, optional
         Override crane tip position. Defaults to vessel.crane_tip.
 
+    derivatives : bool
+        Also return velocity and acceleration RAOs (``point_derivative_raos``)
+        under 'velocity_amplitude' [m/s per m], 'velocity_phase',
+        'acceleration_amplitude' [m/s^2 per m] and 'acceleration_phase'.
+
     Returns
     -------
     dict
@@ -94,7 +119,8 @@ def crane_tip_raos(
     Raises
     ------
     ValueError
-        If vessel does not have complete 6-DOF RAOs.
+        If vessel does not have complete 6-DOF RAOs, or an RAO, the tip
+        position or (with ``derivatives``) a frequency is NaN or infinite.
     """
     if not vessel.has_complete_raos():
         raise ValueError(f"Vessel '{vessel.name}' missing required DOFs")
@@ -102,6 +128,17 @@ def crane_tip_raos(
     tip = crane_tip or vessel.crane_tip
     x, y, z = tip.x_m, tip.y_m, tip.z_m
     rao = vessel.rao_data
+    # Input rule #5364: refuse NaN and infinity where they enter (#6309).
+    if not np.all(np.isfinite(np.asarray([x, y, z], dtype=float))):
+        raise ValueError("crane tip position must be finite")
+    for dof in ("surge", "sway", "heave", "roll", "pitch", "yaw"):
+        for part in ("amplitude", "phase"):
+            if not np.all(np.isfinite(np.asarray(rao[dof][part], dtype=float))):
+                raise ValueError(f"{dof} {part} must contain finite values")
+    if derivatives and not np.all(
+        np.isfinite(np.asarray(vessel.rao_frequencies, dtype=float))
+    ):
+        raise ValueError("rao_frequencies must contain finite values")
 
     # Build complex RAOs for translational DOFs
     surge_c = _complex_rao(rao["surge"]["amplitude"], rao["surge"]["phase"])
@@ -129,6 +166,12 @@ def crane_tip_raos(
     ]:
         amp, phase = _decompose_complex(complex_rao)
         result[name] = {"amplitude": amp, "phase": phase}
+        if derivatives:
+            vel, acc = point_derivative_raos(complex_rao, vessel.rao_frequencies)
+            for key, value in (("velocity", vel), ("acceleration", acc)):
+                amp_d, phase_d = _decompose_complex(value)
+                result[name][f"{key}_amplitude"] = amp_d
+                result[name][f"{key}_phase"] = phase_d
 
     return result
 
@@ -167,6 +210,7 @@ def crane_tip_significant_motion(
     float
         Significant single-amplitude motion [m].
     """
+    _validate_amplitudes(tip_rao_amplitude)
     S = _wave_spectrum(frequencies, hs_m, tp_s, spectrum_type, gamma)
 
     # Response spectrum
@@ -186,14 +230,103 @@ def crane_tip_significant_velocity(
 
     v_sig = 2 * sqrt(m2) where m2 = integral of w^2 * RAO^2 * S(w) dw.
     """
+    _validate_amplitudes(tip_rao_amplitude)
     S = _wave_spectrum(frequencies, hs_m, tp_s, spectrum_type, gamma)
     m2 = _trapezoid(frequencies**2 * tip_rao_amplitude**2 * S, frequencies)
     return 2.0 * np.sqrt(m2)
 
 
+def crane_tip_significant_acceleration(
+    tip_rao_amplitude: np.ndarray,
+    hs_m: float,
+    tp_s: float,
+    frequencies: np.ndarray,
+    spectrum_type: str = "jonswap",
+    gamma: float = 3.3,
+) -> float:
+    """Significant single-amplitude acceleration [m/s^2].
+
+    a_sig = 2 * sqrt(m4) where m4 = integral of w^4 * RAO^2 * S(w) dw.
+    """
+    _validate_amplitudes(tip_rao_amplitude)
+    S = _wave_spectrum(frequencies, hs_m, tp_s, spectrum_type, gamma)
+    m4 = _trapezoid(frequencies**4 * tip_rao_amplitude**2 * S, frequencies)
+    return 2.0 * np.sqrt(m4)
+
+
+def response_statistics(
+    rao_amplitude: np.ndarray,
+    frequencies: np.ndarray,
+    wave_spectrum: np.ndarray,
+    duration_s: float = 10800.0,
+) -> dict:
+    """Significant and most probable maximum (MPM) displacement, velocity, acceleration.
+
+    Spectral moments of the displacement response S_x = |RAO|^2 S(w):
+    m_k = integral of w^k S_x dw (trapezoid on the supplied grid). Velocity
+    and acceleration are the processes with spectra w^2 S_x and w^4 S_x.
+    For each process with variance m (m0, m2 or m4) and next even moment m':
+
+    - significant single amplitude = 2 sqrt(m)
+    - Tz = 2 pi sqrt(m / m'), N = duration_s / Tz
+    - Rayleigh MPM = sqrt(m) * sqrt(2 ln N)
+
+    The Rayleigh peak law F(x) = 1 - exp(-x^2 / (2 sigma^2)) and its largest of
+    N peaks are derived in ``orcawave/docs/engineering-citations.md`` (R1);
+    the statistics come from ``orcawave.motion_statistics.short_term_statistics``.
+    The narrow-band assumption is not checked against the spectral bandwidth.
+    A zero response returns zeros.
+    """
+    from digitalmodel.orcawave.motion_statistics import (
+        compute_response_spectrum,
+        short_term_statistics,
+    )
+
+    if not np.isfinite(duration_s) or duration_s <= 0:
+        raise ValueError("duration_s must be finite and positive")
+    omega = np.asarray(frequencies, dtype=float)
+    rao = np.abs(np.asarray(rao_amplitude))
+    s_wave = np.asarray(wave_spectrum, dtype=float)
+    moments = {f"m{k}": float(_trapezoid(omega**k * rao**2 * s_wave, omega))
+               for k in (0, 2, 4)}
+    out = {"moments": moments, "duration_s": float(duration_s),
+           "mpm_basis": "Rayleigh MPM = sigma * sqrt(2 ln N), N = duration / Tz"}
+    for power, name in ((0, "displacement"), (1, "velocity"), (2, "acceleration")):
+        if moments["m0"] == 0.0:
+            out[name] = {"significant": 0.0, "rms": 0.0, "tz_s": None, "mpm": 0.0}
+            continue
+        stats = short_term_statistics(
+            compute_response_spectrum(omega, omega**power * rao, s_wave), duration_s)
+        out[name] = {"significant": stats.significant_single_amplitude, "rms": stats.rms,
+                     "tz_s": stats.mean_zero_crossing_period, "mpm": stats.most_probable_maximum}
+    return out
+
+
+def point_motion_statistics(
+    tip_rao_amplitude: np.ndarray,
+    hs_m: float,
+    tp_s: float,
+    frequencies: np.ndarray,
+    duration_s: float = 10800.0,
+    spectrum_type: str = "jonswap",
+    gamma: float = 3.3,
+) -> dict:
+    """``response_statistics`` for a JONSWAP or PM sea on the RAO frequency grid."""
+    _validate_amplitudes(tip_rao_amplitude)
+    S = _wave_spectrum(frequencies, hs_m, tp_s, spectrum_type, gamma)
+    return response_statistics(tip_rao_amplitude, frequencies, S, duration_s)
+
+
+def _validate_amplitudes(tip_rao_amplitude: np.ndarray) -> None:
+    if not np.all(np.isfinite(tip_rao_amplitude) & (tip_rao_amplitude >= 0)):
+        raise ValueError("tip_rao_amplitude must contain finite values >= 0")
+
+
 def _wave_spectrum(
     frequencies: np.ndarray, hs_m: float, tp_s: float, spectrum_type: str, gamma: float
 ) -> np.ndarray:
+    if not np.isfinite(tp_s) or tp_s <= 0:
+        raise ValueError("tp_s must be finite and positive")
     name = spectrum_type.lower()
     if name == "pm":
         gamma = 1.0
@@ -217,6 +350,15 @@ def _jonswap_spectrum(
     retain their bandwidth loss. See docs/domains/installation/
     jonswap-normalisation.md for the public source and numerical basis.
     """
+    if not np.isfinite(hs) or hs < 0:
+        raise ValueError("hs_m must be finite and >= 0")
+    if not np.isfinite(wp) or wp <= 0:
+        raise ValueError("wp must be finite and positive")
+    if not np.isfinite(gamma) or gamma <= 0:
+        raise ValueError("gamma must be finite and positive")
+    if not np.all(np.isfinite(omega) & (omega >= 0)):
+        raise ValueError("frequencies must contain finite values >= 0")
+
     g = 9.80665
 
     # Spectral width parameter
@@ -236,5 +378,8 @@ def _jonswap_spectrum(
         S_pm = (alpha_pm * g**2 / omega**5) * np.exp(-1.25 * (wp / omega) ** 4)
         S = (S_pm * C_gamma) * gamma**a
 
-    S = np.nan_to_num(S, nan=0.0, posinf=0.0, neginf=0.0)
+    # The spectrum tends to zero at the origin. No other bin can be discarded.
+    S = np.where(omega == 0, 0.0, S)
+    if not np.all(np.isfinite(S)):
+        raise ValueError("wave spectrum must be finite")
     return S

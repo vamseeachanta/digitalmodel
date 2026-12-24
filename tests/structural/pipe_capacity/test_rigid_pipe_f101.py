@@ -16,6 +16,7 @@ import sys
 from pathlib import Path
 from zipfile import ZipFile
 
+import numpy as np
 import pytest
 
 from digitalmodel.structural.pipe_capacity.custom.DNV_OS_F101 import RigidPipe as rp
@@ -166,9 +167,10 @@ def test_moment_and_tension_are_taken_from_the_same_load_combination(environment
         )
 
     first = (combination(moment, factors["functional"]), combination(tension, factors["functional"]))
+    # Favourable functional load: gamma_F = 1/1.1 (Table 4-4 footnote 1, #4636 item 2).
     second = (
-        combination(moment, 1 / factors["functional"]),
-        combination(tension, 1 / factors["functional"]),
+        combination(moment, 1 / 1.1),
+        combination(tension, 1 / 1.1),
     )
     # The two combinations must disagree on which governs moment and tension,
     # otherwise the test cannot detect a mixed pair.
@@ -189,7 +191,7 @@ def test_moment_and_tension_are_taken_from_the_same_load_combination(environment
     # Table 4-4 combination b (local check) is checked alongside a.
     candidates = [first, second] + [
         (combination(moment, f, local), combination(tension, f, local))
-        for f in (local["functional"], 1 / local["functional"])
+        for f in (local["functional"], 1 / 1.1)
     ]
     expected = max(candidates, key=interaction)
     assert (pipe.Msd, pipe.Ssd) == pytest.approx(expected)
@@ -793,7 +795,7 @@ def test_displacement_external_pressure_withholds_and_restores_verdict(caplog):
 @pytest.mark.parametrize("sign", [1, -1])
 @pytest.mark.parametrize("moment, tension_component, pressure, ratios, governing", [
     ({"environmental": 150}, "functional", 0.1,
-     (0.430789419278, 0.299159318943, 0.394890301005, 0.326355620665), (195, 1980)),
+     (0.430789419278, 0.326355620665, 0.394890301005, 0.326355620665), (195, 1980)),
     ({"functional": 400, "environmental": -340}, "environmental", 0,
      (0.251293827912, 0.251293827912, 0.466688537551, 0.466688537551), (242, 1260)),
 ])
@@ -847,3 +849,110 @@ def test_displacement_withholds_margin_for_nonpositive_strain_capacity(wall, ext
     assert pipe.localBucklingCombinedLoadingDisplacementControlledCheckApplicable is False
     assert "nonpositive strain capacity" in caplog.text
     assert pipe.localBucklingCombinedLoadingDisplacementControlledCriterion is None
+
+
+# #4636 item 2 ---------------------------------------------------------------------
+# DNV-OS-F101 (August 2012) Table 4-4, footnote 1 to the functional-load column
+# (Sec.4, page 61): "If the functional load effect reduces the combined load
+# effects, gammaF shall be taken as 1/1.1." The October 2013 edition cited by
+# the module was not opened; the August 2012 text was read for this change.
+
+
+def test_favourable_functional_factor_is_one_over_1_1_under_combination_a():
+    # Functional moment -100 kN.m against environmental +600 kN.m, gamma_c 1.0.
+    # a, unfavourable: -100 x 1.2   + 600 x 0.7 = 300.000
+    # a, favourable:   -100 / 1.1   + 600 x 0.7 = 329.090909 (was -100/1.2 + 420 = 336.666667)
+    # b, unfavourable: -100 x 1.1   + 600 x 1.3 = 670.000
+    # b, favourable:   -100 / 1.1   + 600 x 1.3 = 689.090909
+    pipe = make_pipe(internal=0, external=0)
+    set_loads(pipe, moment={"functional": -100.0, "environmental": 600.0}, tension={})
+    effects = pipe._designLoadEffects("bendingMoment", "ULS", 1.0)
+    assert effects == pytest.approx([300.0, 329.090909, 670.0, 689.090909], rel=1e-8)
+
+
+@pytest.mark.parametrize("state", ["FLS", "ALS"])
+def test_other_limit_states_keep_their_own_functional_factor(state):
+    # Combinations c and d (gamma_F 1.0) are outside the #4636 ruling: unchanged.
+    pipe = make_pipe(internal=0, external=0)
+    set_loads(pipe, moment={"functional": -100.0, "environmental": 600.0}, tension={})
+    assert pipe._designLoadEffects("bendingMoment", state, 1.0) == pytest.approx([500.0, 500.0])
+
+
+# #5704: DNV-OS-F101 (Jan 2000, amended Oct 2005) Table 5-8 (p. 39) gives two
+# gamma_eps rows. The ini holds 2.0/2.5/3.3 (pipe with supplementary
+# requirement U); pipe without U takes 2.1/2.6/3.5. The caller may pass the
+# factor; the ini row stays the default.
+@pytest.mark.parametrize("safety_class, gamma", [("low", 2.1), ("medium", 2.6), ("high", 3.5)])
+def test_gamma_epsilon_row_without_supplementary_u(safety_class, gamma):
+    pressure, strain = 1, 0.001
+    pb = 2 * WALL / (OD - WALL) * FY * 2 / math.sqrt(3)
+    ec = 0.78 * (WALL / OD - 0.01) * (1 + 5.75 * pressure / pb) * 0.92**-1.5 * 0.60
+    assert rp.GAMMA_EPSILON_2005_WITHOUT_U[safety_class] == gamma
+    pipe = make_pipe(internal=pressure, minimumInternal=pressure, external=0)
+    set_loads(pipe, moment={}, tension={}, strain={"functional": strain})
+    pipe.localBucklingCombinedLoadingDisplacementControlled(
+        WALL, "Seamless", "operation", safetyClass=safety_class,
+        gammaEpsilon=rp.GAMMA_EPSILON_2005_WITHOUT_U[safety_class],
+    )
+    assert pipe.localBucklingCombinedLoadingDisplacementControlledCheckMargin == pytest.approx(
+        1 - 1.2 * strain * gamma / ec
+    )
+
+
+@pytest.mark.parametrize("gamma", [np.int32(3), np.float64(3.5), 3])
+def test_gamma_epsilon_accepts_numpy_and_int(gamma):
+    pressure, strain = 1, 0.001
+    pb = 2 * WALL / (OD - WALL) * FY * 2 / math.sqrt(3)
+    ec = 0.78 * (WALL / OD - 0.01) * (1 + 5.75 * pressure / pb) * 0.92**-1.5 * 0.60
+    pipe = make_pipe(internal=pressure, minimumInternal=pressure, external=0)
+    set_loads(pipe, moment={}, tension={}, strain={"functional": strain})
+    pipe.localBucklingCombinedLoadingDisplacementControlled(
+        WALL, "Seamless", "operation", gammaEpsilon=gamma
+    )
+    margin = pipe.localBucklingCombinedLoadingDisplacementControlledCheckMargin
+    assert isinstance(margin, float)
+    assert margin == pytest.approx(1 - 1.2 * strain * float(gamma) / ec)
+
+
+def test_gamma_epsilon_external_branch_uses_caller_factor():
+    pipe = make_pipe(internal=0, minimumInternal=0.5)
+    pipe.collapse(WALL, "Seamless")
+    pipe.Parameters.loadPressure.external = 0.5 + 0.2 * pipe.collapsePressure
+    set_loads(pipe, strain={"functional": 0.001})
+    pipe.localBucklingCombinedLoadingDisplacementControlled(
+        WALL, "Seamless", "operation", gammaEpsilon=3.5
+    )
+    ec = 0.78 * (WALL / OD - 0.01) * 0.92**-1.5 * 0.60
+    interaction = (1.2 * 0.001 * 3.5 / ec)**0.8 + 1.15 * 1.26 * 0.2
+    assert pipe.localBucklingCombinedLoadingDisplacementControlledCheckMargin == pytest.approx(
+        1 - interaction
+    )
+
+
+@pytest.mark.parametrize(
+    "gamma",
+    [
+        float("nan"), float("inf"), 0, -2.5, True, "2.6", None,
+        # Review round 2: each converted to 1.0 and turned a fail into a pass.
+        np.bool_(True), b"1", np.complex128(1 + 4j),
+    ],
+)
+def test_gamma_epsilon_refuses_invalid_factor(gamma):
+    if gamma is None:  # None keeps the ini row: 3.3 for the high class.
+        pipe = make_pipe(internal=1, minimumInternal=1, external=0)
+        set_loads(pipe, moment={}, tension={}, strain={"functional": 0.001})
+        pipe.localBucklingCombinedLoadingDisplacementControlled(
+            WALL, "Seamless", "operation", gammaEpsilon=None
+        )
+        pb = 2 * WALL / (OD - WALL) * FY * 2 / math.sqrt(3)
+        ec = 0.78 * (WALL / OD - 0.01) * (1 + 5.75 / pb) * 0.92**-1.5 * 0.60
+        assert pipe.localBucklingCombinedLoadingDisplacementControlledCheckMargin == pytest.approx(
+            1 - 1.2 * 0.001 * 3.3 / ec
+        )
+        return
+    pipe = make_pipe(internal=1, minimumInternal=1, external=0)
+    set_loads(pipe, moment={}, tension={}, strain={"functional": 0.001})
+    with pytest.raises(ValueError, match="gammaEpsilon must be a finite number > 0"):
+        pipe.localBucklingCombinedLoadingDisplacementControlled(
+            WALL, "Seamless", "operation", gammaEpsilon=gamma
+        )

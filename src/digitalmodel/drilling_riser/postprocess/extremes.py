@@ -21,6 +21,7 @@ import math
 from dataclasses import asdict, dataclass
 from statistics import NormalDist
 from typing import Iterable
+from digitalmodel.common import validate as _v
 
 EULER_GAMMA = 0.5772156649015329
 _VAR_LOC = 1.0 + 6.0 / math.pi**2 * (1.0 - EULER_GAMMA) ** 2
@@ -47,7 +48,14 @@ class GumbelFit:
 
 
 def gumbel_quantile(loc: float, scale: float, p: float) -> float:
-    """Quantile of a Gumbel maximum distribution at non-exceedance probability ``p``."""
+    """Quantile of a Gumbel maximum distribution at non-exceedance probability ``p``.
+
+    x_p = loc - scale ln(-ln p) is defined for 0 < p < 1 only, so any other
+    ``p``, NaN included, raises ValueError naming ``p`` (#6211).
+    """
+    _v.finite("loc", loc)
+    _v.non_negative("scale", scale)
+    _v.in_range("p", p, 0.0, 1.0, low_inclusive=False, high_inclusive=False)
     return loc - scale * math.log(-math.log(p))
 
 
@@ -94,10 +102,28 @@ def _ppcc(x: list[float], loc: float, scale: float) -> float:
     return 1.0 if sxx == 0.0 else sxy / math.sqrt(sxx * syy)
 
 
+def gumbel_mpm(values: Iterable[float], *, kind: str = "max") -> float:
+    """Most probable extreme only (the maximum-likelihood location), as ``gumbel_fit(...).mpm``.
+
+    Skips the confidence interval and leave-one-out refits, for callers that
+    evaluate many seed subsets.
+    """
+    if kind not in ("max", "min"):
+        raise ValueError(f"kind must be 'max' or 'min', not {kind!r}")
+    raw = [float(v) for v in values]
+    if len(raw) < 2:
+        raise ValueError("a Gumbel fit needs at least 2 seed extremes")
+    if not all(math.isfinite(v) for v in raw):
+        raise ValueError("seed extremes must be finite")
+    sign = 1.0 if kind == "max" else -1.0
+    return sign * _mle([sign * v for v in raw])[0]
+
+
 def gumbel_fit(values: Iterable[float], *, kind: str = "max", confidence: float = 0.90) -> GumbelFit:
     """Gumbel fit over seed extremes. ``kind`` = ``max`` (seed maxima) or ``min`` (seed minima)."""
     if kind not in ("max", "min"):
         raise ValueError(f"kind must be 'max' or 'min', not {kind!r}")
+    _v.in_range("confidence", confidence, 0.0, 1.0, low_inclusive=False, high_inclusive=False)
     raw = [float(v) for v in values]
     if len(raw) < 2:
         raise ValueError("a Gumbel fit needs at least 2 seed extremes")

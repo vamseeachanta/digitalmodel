@@ -20,6 +20,7 @@ from numbers import Real
 from pathlib import Path
 
 from digitalmodel.citations.schema import Citation, validate_citation
+from digitalmodel.common.limits import within_limit
 
 STANDARD = "NOT_ESTABLISHED"
 # Public research report, not a design standard or a compliance assertion.
@@ -491,7 +492,7 @@ def rock_armour_thickness(
         if not math.isfinite(stability):
             raise ValueError("stability_number must be finite")
         if stability_limit is not None:
-            status = "PASS" if stability <= stability_limit else "FAIL"
+            status = "PASS" if within_limit(stability, stability_limit) else "FAIL"
     thickness = None if layer_count is None else layer_count * rock_d50_m
     if thickness is not None:
         _positive("nominal layer thickness", thickness)
@@ -508,3 +509,85 @@ def rock_armour_thickness(
         stability_status=status,
         reason=reason,
     )
+
+
+def post_scour_vertical_stress_kpa(
+    *,
+    depth_below_scour_base_m: float,
+    effective_unit_weight_kn_m3: float,
+    scour_depth_m: float,
+    pile_diameter_m: float,
+    top_width_m: float | None,
+    radial_steps: int = 200,
+    angular_steps: int = 180,
+) -> float:
+    """Vertical effective stress (kPa) in the soil at the pile face below scour.
+
+    The scoured soil is removed. The remaining soil is then loaded only by
+    what is left of the original overburden, as set out below.
+
+    General scour (``top_width_m=None``): the whole layer of thickness
+    ``scour_depth_m`` is removed, so sigma'v = gamma' z', with z' the depth
+    below the new seabed.
+
+    Local scour: a conical hole around a pile of diameter D, ``scour_depth_m``
+    deep at the pile face and reaching the original seabed ``top_width_m``
+    from the pile face (Shen et al. 2023, J. Mar. Sci. Eng. 11, 183, Fig. 5b
+    and Table 4; no flat bottom). The soil left above the scour base acts as a
+    surcharge q(r) = gamma' Sd min((r - D/2)/Sw, 1) on the base plane, and
+    q = 0 inside the pile. The stress it adds at the pile face, depth z'
+    below the base, is the Boussinesq point-load solution integrated over the
+    plane (Boussinesq 1885; public form in Poulos and Davis, Elastic Solutions
+    for Soil and Rock Mechanics, 1974, eq. 2.1):
+    d sigma_z = 3 q dA z'^3 / (2 pi rho^5).
+    Polar coordinates centred on the point with w = 1 - (1 + (s/z')^2)^-1.5
+    map the kernel to a unit measure, so midpoint quadrature in w and angle
+    is smooth. sigma'v = gamma' z' + that surcharge stress.
+
+    This is an elastic half-space stress estimate. Stress history (unloading
+    leaves the soil overconsolidated), arching and the stiffness of the pile
+    are NOT_EVALUATED. Quadrature counts are numerical controls only.
+    """
+    for name, value in (
+        ("depth_below_scour_base_m", depth_below_scour_base_m),
+        ("scour_depth_m", scour_depth_m),
+    ):
+        if not math.isfinite(value) or value < 0.0:
+            raise ValueError(f"{name} must be nonnegative and finite")
+    _positive("effective_unit_weight_kn_m3", effective_unit_weight_kn_m3)
+    _positive("pile_diameter_m", pile_diameter_m)
+    z = float(depth_below_scour_base_m)
+    gamma = float(effective_unit_weight_kn_m3)
+    if top_width_m is None or scour_depth_m == 0.0:
+        return gamma * z
+    _positive("top_width_m", top_width_m)
+    if (
+        isinstance(radial_steps, bool) or isinstance(angular_steps, bool)
+        or not isinstance(radial_steps, int) or not isinstance(angular_steps, int)
+        or radial_steps < 1 or angular_steps < 1
+    ):
+        raise ValueError("quadrature step counts must be positive integers")
+    if z == 0.0:
+        # The surcharge is continuous and zero at the pile face, so the
+        # Boussinesq stress tends to its local value of zero.
+        return 0.0
+    radius = pile_diameter_m / 2.0
+    full = gamma * scour_depth_m
+
+    def surcharge(r: float) -> float:
+        if r <= radius:
+            return 0.0
+        return full * min((r - radius) / top_width_m, 1.0)
+
+    total = 0.0
+    for i in range(radial_steps):
+        w = (i + 0.5) / radial_steps
+        s = z * math.sqrt((1.0 - w) ** (-2.0 / 3.0) - 1.0)
+        ring = 0.0
+        for j in range(angular_steps):
+            psi = 2.0 * math.pi * (j + 0.5) / angular_steps
+            # The point lies on the pile face at (radius, 0) in plan.
+            r = math.hypot(radius + s * math.cos(psi), s * math.sin(psi))
+            ring += surcharge(r)
+        total += ring / angular_steps
+    return gamma * z + total / radial_steps

@@ -11,12 +11,13 @@ not establish a self-propulsion point or agreement with experimental scatter.
 | --- | --- | --- |
 | 0 | 2026-10-23 | Add a reproducible case, controller, reference readback and startup evidence before validation. |
 | 1 | 2026-10-23 | Initialize submerged inlet faces, reject changed reference data before startup or resume, and state the transport and controller assumptions. |
+| 2 | 2026-12-20 | The fixed-step controlDict no longer writes the inactive `maxCo` and `maxDeltaT` (#2132); `maxAlphaCo` is kept. The v2312 smoke above predates this change and has not been repeated. |
 
 ## Reproduce
 
 Run from a repository checkout. Set `CASE` to a new external output directory,
-set `RESULT` to a JSON output beside it, and source the environment file of
-the newest installed OpenFOAM version. The smoke was exercised with v2312.
+and set `RESULT` to a JSON output beside it. The smoke resolves the newest
+installed OpenCFD release at run time and records the version and path. The smoke was exercised with v2312.
 No Python package beyond the standard library is needed by these commands.
 The builder refuses an existing destination and prints its measured wall time.
 

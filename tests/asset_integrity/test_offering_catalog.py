@@ -37,7 +37,6 @@ DESIGN_CATALOG = (
     / "ffs_design_screen_catalog.yml"
 )
 PAGE = REPO / "docs" / "domains" / "asset-integrity" / "ffs-offering-catalog.md"
-REGISTRY = REPO / "docs" / "registry" / "workflows.yaml"
 
 STATUSES = oc.STATUSES
 TIERS = oc.TIERS
@@ -61,7 +60,7 @@ def rows(cat) -> list[oc.Row]:
 
 @pytest.fixture(scope="module")
 def registry_ids() -> set[str]:
-    return oc.load_registry_ids(REGISTRY)
+    return oc.load_registry_ids()
 
 
 def test_top_level_shape(catalog):
@@ -133,3 +132,14 @@ def test_page_summary_matches_catalog(rows):
         )
     m = re.search(r"^\| total \| (\d+) \|", block, re.M)
     assert m and int(m.group(1)) == len(rows)
+
+
+def test_fixed_platform_subsidence_row_uses_the_air_gap_engine(catalog):
+    """#3443: the subsidence row names the air-gap engine, which has a module and a test."""
+    engine = catalog["engines"]["air-gap"]
+    assert engine["module"] == "asset_integrity.air_gap"
+    assert engine["status"] == "engine"
+    assert (REPO / engine["test"]).is_file()
+    fixed = next(s for s in catalog["industries"] if s["id"] == "upstream-offshore-fixed")
+    rows = [d for a in fixed["assets"] for d in a["defects"] if "subsidence" in d["mechanism"]]
+    assert len(rows) == 1 and "air-gap" in rows[0]["engines"]

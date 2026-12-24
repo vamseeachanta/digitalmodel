@@ -1,0 +1,96 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1160" height="618" role="img">
+<title>Steps 6 to 8: beam wind force on the generic ship (kN), pressure basis by coefficient model</title>
+<rect width="100%" height="100%" fill="#fbfcfd"/>
+<style>text{font:13px sans-serif;fill:#1b1b1b}.t{font-size:15px;font-weight:600}.s{font-size:11.5px;fill:#5a5a5a}.b{font-weight:600}.h{paint-order:stroke;stroke:#fff;stroke-width:3px;stroke-linejoin:round}</style>
+<text class="t" x="15" y="26">Steps 6 to 8: beam wind force on the generic ship (kN), pressure basis by coefficient model</text>
+<line x1="400.0" x2="400.0" y1="72.0" y2="548.0" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="400.0" y="564.0" class="s" text-anchor="middle">0</text>
+<line x1="523.1" x2="523.1" y1="72.0" y2="548.0" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="523.1" y="564.0" class="s" text-anchor="middle">500</text>
+<line x1="646.2" x2="646.2" y1="72.0" y2="548.0" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="646.2" y="564.0" class="s" text-anchor="middle">1000</text>
+<line x1="769.2" x2="769.2" y1="72.0" y2="548.0" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="769.2" y="564.0" class="s" text-anchor="middle">1500</text>
+<line x1="892.3" x2="892.3" y1="72.0" y2="548.0" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="892.3" y="564.0" class="s" text-anchor="middle">2000</text>
+<line x1="1015.4" x2="1015.4" y1="72.0" y2="548.0" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="1015.4" y="564.0" class="s" text-anchor="middle">2500</text>
+<text x="15.0" y="106.0">OCIMF MEG4</text>
+<rect x="400.0" y="84.0" width="361.5" height="12.0" fill="#0072B2" stroke="#1b1b1b" stroke-width="0.6"><title>OCIMF MEG4, UFC Eq. 4-2: q10 609.8 Pa x height 0.903 x C 0.920 x A 2900 m2 = 1468.7 kN</title></rect>
+<text x="767.5" y="94.0" class="s">1469</text>
+<rect x="400.0" y="97.0" width="407.8" height="12.0" fill="#009E73" stroke="#1b1b1b" stroke-width="0.6"><title>OCIMF MEG4, API RP 2A overall: q10 609.8 Pa x height 0.937 x C 1.000 x A 2900 m2 = 1656.6 kN</title></rect>
+<text x="813.8" y="107.0" class="s">1657</text>
+<rect x="400.0" y="110.0" width="489.3" height="12.0" fill="#E69F00" stroke="#1b1b1b" stroke-width="0.6"><title>OCIMF MEG4, DNV block (bound): q10 609.8 Pa x height 0.937 x C 1.200 x A 2900 m2 = 1987.9 kN</title></rect>
+<text x="895.3" y="120.0" class="s">1988</text>
+<text x="15.0" y="158.0">PIANC WG 153B, 30 s</text>
+<rect x="400.0" y="136.0" width="346.0" height="12.0" fill="#0072B2" stroke="#1b1b1b" stroke-width="0.6"><title>PIANC WG 153B, 30 s, UFC Eq. 4-2: q10 583.6 Pa x height 0.903 x C 0.920 x A 2900 m2 = 1405.6 kN</title></rect>
+<text x="752.0" y="146.0" class="s">1406</text>
+<rect x="400.0" y="149.0" width="390.3" height="12.0" fill="#009E73" stroke="#1b1b1b" stroke-width="0.6"><title>PIANC WG 153B, 30 s, API RP 2A overall: q10 583.6 Pa x height 0.937 x C 1.000 x A 2900 m2 = 1585.4 kN</title></rect>
+<text x="796.3" y="159.0" class="s">1585</text>
+<rect x="400.0" y="162.0" width="468.3" height="12.0" fill="#E69F00" stroke="#1b1b1b" stroke-width="0.6"><title>PIANC WG 153B, 30 s, DNV block (bound): q10 583.6 Pa x height 0.937 x C 1.200 x A 2900 m2 = 1902.5 kN</title></rect>
+<text x="874.3" y="172.0" class="s">1902</text>
+<line x1="12.0" x2="1140.0" y1="132.0" y2="132.0" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="15.0" y="210.0">PIANC WG 153B, 60 s</text>
+<rect x="400.0" y="188.0" width="326.7" height="12.0" fill="#0072B2" stroke="#1b1b1b" stroke-width="0.6"><title>PIANC WG 153B, 60 s, UFC Eq. 4-2: q10 550.9 Pa x height 0.903 x C 0.920 x A 2900 m2 = 1327.1 kN</title></rect>
+<text x="732.7" y="198.0" class="s">1327</text>
+<rect x="400.0" y="201.0" width="367.0" height="12.0" fill="#009E73" stroke="#1b1b1b" stroke-width="0.6"><title>PIANC WG 153B, 60 s, API RP 2A overall: q10 550.9 Pa x height 0.933 x C 1.000 x A 2900 m2 = 1490.9 kN</title></rect>
+<text x="773.0" y="211.0" class="s">1491</text>
+<rect x="400.0" y="214.0" width="440.4" height="12.0" fill="#E69F00" stroke="#1b1b1b" stroke-width="0.6"><title>PIANC WG 153B, 60 s, DNV block (bound): q10 550.9 Pa x height 0.933 x C 1.200 x A 2900 m2 = 1789.1 kN</title></rect>
+<text x="846.4" y="224.0" class="s">1789</text>
+<line x1="12.0" x2="1140.0" y1="184.0" y2="184.0" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="15.0" y="262.0">BS 6349-1</text>
+<rect x="400.0" y="240.0" width="299.3" height="12.0" fill="#0072B2" stroke="#1b1b1b" stroke-width="0.6"><title>BS 6349-1, UFC Eq. 4-2: q10 504.8 Pa x height 0.903 x C 0.920 x A 2900 m2 = 1215.9 kN</title></rect>
+<text x="705.3" y="250.0" class="s">1216</text>
+<rect x="400.0" y="253.0" width="336.6" height="12.0" fill="#009E73" stroke="#1b1b1b" stroke-width="0.6"><title>BS 6349-1, API RP 2A overall: q10 504.8 Pa x height 0.934 x C 1.000 x A 2900 m2 = 1367.4 kN</title></rect>
+<text x="742.6" y="263.0" class="s">1367</text>
+<rect x="400.0" y="266.0" width="403.9" height="12.0" fill="#E69F00" stroke="#1b1b1b" stroke-width="0.6"><title>BS 6349-1, DNV block (bound): q10 504.8 Pa x height 0.934 x C 1.200 x A 2900 m2 = 1640.9 kN</title></rect>
+<text x="809.9" y="276.0" class="s">1641</text>
+<line x1="12.0" x2="1140.0" y1="236.0" y2="236.0" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="15.0" y="314.0">UFC 2016 C2 ratio, non hurricane</text>
+<rect x="400.0" y="292.0" width="393.4" height="12.0" fill="#0072B2" stroke="#1b1b1b" stroke-width="0.6"><title>UFC 2016 C2 ratio, non hurricane, UFC Eq. 4-2: q10 663.4 Pa x height 0.903 x C 0.920 x A 2900 m2 = 1598.0 kN</title></rect>
+<text x="799.4" y="302.0" class="s">1598</text>
+<rect x="400.0" y="305.0" width="443.0" height="12.0" fill="#009E73" stroke="#1b1b1b" stroke-width="0.6"><title>UFC 2016 C2 ratio, non hurricane, API RP 2A overall: q10 663.4 Pa x height 0.935 x C 1.000 x A 2900 m2 = 1799.5 kN</title></rect>
+<text x="849.0" y="315.0" class="s">1800</text>
+<rect x="400.0" y="318.0" width="531.5" height="12.0" fill="#E69F00" stroke="#1b1b1b" stroke-width="0.6"><title>UFC 2016 C2 ratio, non hurricane, DNV block (bound): q10 663.4 Pa x height 0.935 x C 1.200 x A 2900 m2 = 2159.4 kN</title></rect>
+<text x="937.5" y="328.0" class="s">2159</text>
+<line x1="12.0" x2="1140.0" y1="288.0" y2="288.0" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="15.0" y="366.0">UFC 2016 C2 ratio, hurricane</text>
+<rect x="400.0" y="344.0" width="447.5" height="12.0" fill="#0072B2" stroke="#1b1b1b" stroke-width="0.6"><title>UFC 2016 C2 ratio, hurricane, UFC Eq. 4-2: q10 754.7 Pa x height 0.903 x C 0.920 x A 2900 m2 = 1817.9 kN</title></rect>
+<text x="853.5" y="354.0" class="s">1818</text>
+<rect x="400.0" y="357.0" width="503.1" height="12.0" fill="#009E73" stroke="#1b1b1b" stroke-width="0.6"><title>UFC 2016 C2 ratio, hurricane, API RP 2A overall: q10 754.7 Pa x height 0.934 x C 1.000 x A 2900 m2 = 2043.7 kN</title></rect>
+<text x="909.1" y="367.0" class="s">2044</text>
+<rect x="400.0" y="370.0" width="603.7" height="12.0" fill="#E69F00" stroke="#1b1b1b" stroke-width="0.6"><title>UFC 2016 C2 ratio, hurricane, DNV block (bound): q10 754.7 Pa x height 0.934 x C 1.200 x A 2900 m2 = 2452.5 kN</title></rect>
+<text x="1009.7" y="380.0" class="s">2452</text>
+<line x1="12.0" x2="1140.0" y1="340.0" y2="340.0" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="15.0" y="418.0">API RP 2SK Method 1</text>
+<rect x="400.0" y="396.0" width="326.7" height="12.0" fill="#0072B2" stroke="#1b1b1b" stroke-width="0.6"><title>API RP 2SK Method 1, UFC Eq. 4-2: q10 550.9 Pa x height 0.903 x C 0.920 x A 2900 m2 = 1327.1 kN</title></rect>
+<text x="732.7" y="406.0" class="s">1327</text>
+<rect x="400.0" y="409.0" width="367.0" height="12.0" fill="#009E73" stroke="#1b1b1b" stroke-width="0.6"><title>API RP 2SK Method 1, API RP 2A overall: q10 550.9 Pa x height 0.933 x C 1.000 x A 2900 m2 = 1490.9 kN</title></rect>
+<text x="773.0" y="419.0" class="s">1491</text>
+<rect x="400.0" y="422.0" width="440.4" height="12.0" fill="#E69F00" stroke="#1b1b1b" stroke-width="0.6"><title>API RP 2SK Method 1, DNV block (bound): q10 550.9 Pa x height 0.933 x C 1.200 x A 2900 m2 = 1789.1 kN</title></rect>
+<text x="846.4" y="432.0" class="s">1789</text>
+<line x1="12.0" x2="1140.0" y1="392.0" y2="392.0" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="15.0" y="470.0">DNV-RP-C205, 1 min</text>
+<rect x="400.0" y="448.0" width="326.9" height="12.0" fill="#0072B2" stroke="#1b1b1b" stroke-width="0.6"><title>DNV-RP-C205, 1 min, UFC Eq. 4-2: q10 551.4 Pa x height 0.903 x C 0.920 x A 2900 m2 = 1328.1 kN</title></rect>
+<text x="732.9" y="458.0" class="s">1328</text>
+<rect x="400.0" y="461.0" width="367.3" height="12.0" fill="#009E73" stroke="#1b1b1b" stroke-width="0.6"><title>DNV-RP-C205, 1 min, API RP 2A overall: q10 551.4 Pa x height 0.933 x C 1.000 x A 2900 m2 = 1492.1 kN</title></rect>
+<text x="773.3" y="471.0" class="s">1492</text>
+<rect x="400.0" y="474.0" width="440.7" height="12.0" fill="#E69F00" stroke="#1b1b1b" stroke-width="0.6"><title>DNV-RP-C205, 1 min, DNV block (bound): q10 551.4 Pa x height 0.933 x C 1.200 x A 2900 m2 = 1790.5 kN</title></rect>
+<text x="846.7" y="484.0" class="s">1791</text>
+<line x1="12.0" x2="1140.0" y1="444.0" y2="444.0" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="15.0" y="522.0">1 h mean: 2SK M2, OS-E301, ISO</text>
+<rect x="400.0" y="500.0" width="224.0" height="12.0" fill="#0072B2" stroke="#1b1b1b" stroke-width="0.6"><title>1 h mean: 2SK M2, OS-E301, ISO, UFC Eq. 4-2: q10 377.7 Pa x height 0.903 x C 0.920 x A 2900 m2 = 909.8 kN</title></rect>
+<text x="630.0" y="510.0" class="s">910</text>
+<rect x="400.0" y="513.0" width="244.5" height="12.0" fill="#009E73" stroke="#1b1b1b" stroke-width="0.6"><title>1 h mean: 2SK M2, OS-E301, ISO, API RP 2A overall: q10 377.7 Pa x height 0.907 x C 1.000 x A 2900 m2 = 993.2 kN</title></rect>
+<text x="650.5" y="523.0" class="s">993</text>
+<rect x="400.0" y="526.0" width="293.4" height="12.0" fill="#E69F00" stroke="#1b1b1b" stroke-width="0.6"><title>1 h mean: 2SK M2, OS-E301, ISO, DNV block (bound): q10 377.7 Pa x height 0.907 x C 1.200 x A 2900 m2 = 1191.8 kN</title></rect>
+<text x="699.4" y="536.0" class="s">1192</text>
+<line x1="12.0" x2="1140.0" y1="496.0" y2="496.0" stroke="#d9dee5" stroke-width="1.0"/>
+<rect x="15.0" y="585.0" width="14.0" height="14.0" fill="#0072B2" stroke="#1b1b1b" stroke-width="0.6"><title>UFC Eq. 4-2</title></rect>
+<text x="35.0" y="596.0">UFC Eq. 4-2</text>
+<rect x="147.5" y="585.0" width="14.0" height="14.0" fill="#009E73" stroke="#1b1b1b" stroke-width="0.6"><title>API RP 2A overall</title></rect>
+<text x="167.5" y="596.0">API RP 2A overall</text>
+<rect x="325.0" y="585.0" width="14.0" height="14.0" fill="#E69F00" stroke="#1b1b1b" stroke-width="0.6"><title>DNV block (bound)</title></rect>
+<text x="345.0" y="596.0">DNV block (bound)</text>
+<text x="512.5" y="596.0" class="s">Laden ship, 2900 m2, beam wind.</text>
+</svg>

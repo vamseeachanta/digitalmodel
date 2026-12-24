@@ -71,16 +71,24 @@ class PipeSpanInput:
                      repository C203 transcription. The exponent depends on
                      the detail, so set it for details whose k differs.
 
-    Partial safety factors (F105 Sec 3.4)
-    ----------------------------------------
+    Partial safety factors (F105, February 2006, Table 2-2)
+    -------------------------------------------------------
     gamma_on_IL   IL onset safety factor (default 1.1)
-    gamma_on_CF   CF onset safety factor (default 1.3)
-    gamma_k       stability parameter safety factor (default 1.15)
+    gamma_on_CF   CF onset safety factor (default 1.2)
+    gamma_k       stability parameter safety factor (default 1.15, safety class normal)
 
     Screening factors (F105, February 2006, Table 2-1)
     --------------------------------------------------
     gamma_IL      in-line screening factor on fn (default 1.4)
     gamma_CF      cross-flow screening factor on fn (default 1.4)
+
+    Stress range (F105, February 2006, Sec. 4; #1732)
+    -------------------------------------------------
+    stress_concentration_factor  SCF on the VIV stress range at the detail (default 1.0)
+    gamma_s       stress-range safety factor. Default 1.0 is a neutral software default
+                  (factor not applied), not a code value; F105 (2006) Table 2-2 gives one
+                  value, 1.3, for all safety classes, so supply it for a design check
+    Both multiply the stress range before the S-N lookup: S_eff = S x SCF x gamma_s.
     """
     # --- geometry ---
     od_m: float
@@ -120,7 +128,7 @@ class PipeSpanInput:
 
     # --- partial safety factors ---
     gamma_on_IL: float = 1.1
-    gamma_on_CF: float = 1.3
+    gamma_on_CF: float = 1.2
     gamma_k: float = 1.15
 
     # Optional sea state, appended to preserve existing positional arguments.
@@ -135,6 +143,12 @@ class PipeSpanInput:
     # Screening factors of the allowable span length (#5167), appended likewise.
     gamma_IL: float = 1.4
     gamma_CF: float = 1.4
+
+    # Stress-range multipliers (#1732), appended likewise. Both default to 1.0 so existing
+    # results are unchanged (1.0 is a neutral software default, not a code value); F105
+    # (2006) Sec. 4 gives S = 2 A (A/D) ... gamma_s and Table 2-2 gives gamma_s = 1.3.
+    stress_concentration_factor: float = 1.0
+    gamma_s: float = 1.0
 
 
 @dataclass

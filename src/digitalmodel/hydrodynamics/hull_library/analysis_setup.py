@@ -6,6 +6,7 @@ ABOUTME: Single invocation from target dimensions to (scaled_mesh, rao_data) rea
 from __future__ import annotations
 
 import logging
+import numbers
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Optional
@@ -56,6 +57,9 @@ class HullAnalysisResult:
             "draft": float} to resize the reference hull to the target.
         mesh_quality: Quality metrics dict (panel count, aspect ratios, etc.)
             if a PanelMesh was available and processed; None otherwise.
+            It also states ``refinement_applied`` and ``refinement_error``
+            (a failed refinement leaves the unrefined mesh), and the scale
+            check as ``bounding_box_ok`` and ``scale_validation``.
         rao_available: True if an RAO dataset was found for the reference
             hull and the reference-to-target scale deviation is within
             the stated limit.
@@ -67,10 +71,13 @@ class HullAnalysisResult:
         rao_status: ``"REFERENCE_HULL_UNSCALED"`` when reference-hull RAOs
             are returned, ``"NOT_APPLICABLE"`` when RAOs exist but the
             scale deviation exceeds the limit, ``"NOT_FOUND"`` when none
-            were found, ``"NOT_REQUESTED"`` when the step was skipped.
+            were found, ``"LOOKUP_FAILED"`` when the registry raised or a
+            registered file is missing (reason in ``rao_reason``),
+            ``"NOT_REQUESTED"`` when the step was skipped.
         rao_scaled: Always False: no Froude or dimensional scaling is
             applied to returned RAOs.
-        rao_reason: Explanation for a ``"NOT_APPLICABLE"`` status.
+        rao_reason: Explanation for a ``"NOT_APPLICABLE"`` or
+            ``"LOOKUP_FAILED"`` status.
     """
 
     hull_id: str
@@ -105,6 +112,32 @@ def _validate_input(inp: HullAnalysisInput) -> None:
         raise ValueError(f"beam_m must be a positive number, got {inp.beam_m!r}")
     if inp.draft_m is None or inp.draft_m <= 0:
         raise ValueError(f"draft_m must be a positive number, got {inp.draft_m!r}")
+    levels = inp.mesh_refinement_levels
+    # A NaN or negative count silently skipped refinement (#5364).
+    if (
+        isinstance(levels, bool)
+        or not isinstance(levels, numbers.Integral)
+        or levels < 0
+    ):
+        raise ValueError(
+            f"mesh_refinement_levels must be an integer >= 0, got {levels!r}"
+        )
+
+
+def _validate_max_rao_scale_deviation(value: float) -> float:
+    """Return the deviation limit; refuse NaN and negative values (#5364).
+
+    ``math.inf`` is kept: it admits any deviation.
+    """
+    if (
+        isinstance(value, bool)
+        or not isinstance(value, numbers.Real)
+        or not value >= 0.0
+    ):
+        raise ValueError(
+            f"max_rao_scale_deviation must be a number >= 0 (not NaN), got {value!r}"
+        )
+    return float(value)
 
 
 # ---------------------------------------------------------------------------
@@ -188,16 +221,24 @@ def _attempt_mesh_pipeline(
         )
         scale_result = scale_mesh_to_target(source_mesh, source_dims, target_dims)
         mesh = scale_result.mesh
+        # HL-24: the scale check was discarded; it is now reported.
+        scale_validation = dict(scale_result.validation)
     except Exception as exc:  # noqa: BLE001
         logger.warning(
             "Hull %s: mesh scaling failed (%s) — skipping", match.hull_id, exc
         )
         return None
 
+    # HL-24: a failed refinement used to return the unrefined mesh's metrics
+    # with nothing to say so.  The metrics now state whether refinement ran.
+    refinement_applied = False
+    refinement_error: Optional[str] = None
     if inp.mesh_refinement_levels > 0:
         try:
             mesh = refine_mesh(mesh, levels=inp.mesh_refinement_levels)
+            refinement_applied = True
         except Exception as exc:  # noqa: BLE001
+            refinement_error = f"{type(exc).__name__}: {exc}"
             logger.warning(
                 "Hull %s: mesh refinement failed (%s) — using unrefined mesh",
                 match.hull_id,
@@ -217,6 +258,11 @@ def _attempt_mesh_pipeline(
             "max_aspect_ratio": metrics.max_aspect_ratio,
             "mean_aspect_ratio": metrics.mean_aspect_ratio,
             "degenerate_count": metrics.degenerate_count,
+            "refinement_levels_requested": inp.mesh_refinement_levels,
+            "refinement_applied": refinement_applied,
+            "refinement_error": refinement_error,
+            "bounding_box_ok": bool(scale_validation.get("bounding_box_ok", False)),
+            "scale_validation": scale_validation,
         }
     except Exception as exc:  # noqa: BLE001
         logger.warning(
@@ -234,21 +280,23 @@ def _attempt_rao_lookup(
     hull_id: str,
     draft_m: float,
     raos_dir: Optional[Path] = None,
-) -> tuple[bool, Optional[dict]]:
+) -> tuple[bool, Optional[dict], Optional[str]]:
     """Try to fetch RAO data for the hull.
 
-    Returns ``(rao_available, rao_data)``.  On any failure or missing data,
-    returns ``(False, None)`` without raising.
+    Returns ``(rao_available, rao_data, error)``.  On missing data,
+    returns ``(False, None, None)``.  When the registry raises or a
+    registered file is missing, returns ``(False, None, message)`` so the
+    caller can report a failed lookup rather than an absent one (HL-24).
     """
     try:
         from .rao_registry import RaoRegistry
     except ImportError as exc:
         logger.warning("rao_registry not importable (%s) — RAO lookup skipped", exc)
-        return False, None
+        return False, None, f"rao_registry not importable: {exc}"
 
     if raos_dir is None:
         logger.debug("No raos_dir provided — RAO lookup skipped for hull %s", hull_id)
-        return False, None
+        return False, None, None
 
     if not raos_dir.exists():
         logger.debug(
@@ -256,14 +304,14 @@ def _attempt_rao_lookup(
             raos_dir,
             hull_id,
         )
-        return False, None
+        return False, None, None
 
     try:
         registry = RaoRegistry(raos_dir)
         refs = registry.get_raos(hull_id, draft_m=draft_m)
         if not refs:
             logger.debug("No RAO data found for hull %s at draft %.2fm", hull_id, draft_m)
-            return False, None
+            return False, None, None
 
         # Load the first matching dataset
         data = registry.load_rao_data(refs[0])
@@ -272,12 +320,12 @@ def _attempt_rao_lookup(
                 "RAO reference found for %s but file is missing — returning no data",
                 hull_id,
             )
-            return False, None
+            return False, None, f"RAO reference for {hull_id} found but its file is missing"
 
-        return True, data
+        return True, data, None
     except Exception as exc:  # noqa: BLE001
         logger.warning("RAO lookup failed for hull %s: %s", hull_id, exc)
-        return False, None
+        return False, None, f"RAO lookup failed for {hull_id}: {type(exc).__name__}: {exc}"
 
 
 # ---------------------------------------------------------------------------
@@ -323,6 +371,7 @@ def setup_hull_analysis(
         ValueError: If required dimensions are missing or non-positive.
     """
     _validate_input(inp)
+    max_rao_scale_deviation = _validate_max_rao_scale_deviation(max_rao_scale_deviation)
 
     # Step 1: Nearest-neighbour hull lookup
     target = HullLookupTarget(
@@ -364,11 +413,15 @@ def setup_hull_analysis(
     rao_status = "NOT_REQUESTED"
     rao_reason: Optional[str] = None
     if inp.include_rao:
-        rao_available, rao_data = _attempt_rao_lookup(
+        rao_available, rao_data, rao_error = _attempt_rao_lookup(
             match.hull_id, inp.draft_m, raos_dir
         )
         if raos_dir is not None:
             rao_status = "REFERENCE_HULL_UNSCALED" if rao_available else "NOT_FOUND"
+        if rao_error is not None:
+            # HL-24: a registry error is not the same as no data.
+            rao_status = "LOOKUP_FAILED"
+            rao_reason = rao_error
         if rao_available:
             # HL-08: reference-hull RAOs are returned unscaled, so they are
             # only offered when the reference hull is dimensionally close.
@@ -398,6 +451,8 @@ def setup_hull_analysis(
         "target_beam_m": inp.beam_m,
         "target_draft_m": inp.draft_m,
         "scaling_factors": match.scaling_factors,
+        # Not part of the score; shows a target that the reference hull does not fit.
+        "displacement_ratio": match.displacement_ratio,
         "mesh_available": mesh_quality is not None,
         "rao_available": rao_available,
         "rao_status": rao_status,

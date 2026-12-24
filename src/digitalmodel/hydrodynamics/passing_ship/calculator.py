@@ -28,7 +28,7 @@ from .formulations import (
     calculate_sway_force_infinite as sway_force_infinite, 
     calculate_yaw_moment_infinite as yaw_moment_infinite,
     finite_depth_correction, calculate_forces_with_depth,
-    FINITE_DEPTH_CORRECTION_STATUS,
+    FINITE_DEPTH_CORRECTION_STATUS, require_placeholder_accepted,
 )
 
 logger = logging.getLogger(__name__)
@@ -151,10 +151,6 @@ class PassingShipCalculator:
         # finite-depth correction status (PS-04).
         self.last_result: Optional[ForceResults] = None
 
-        # Integration parameters from config
-        self.integration_tolerance = self.calculation_config.integration_tolerance
-        self.max_iterations = self.calculation_config.max_iterations
-        
         logger.info(f"Initialized calculator for {moored_vessel.name or 'moored vessel'} "
                    f"and {passing_vessel.name or 'passing vessel'}")
     
@@ -271,21 +267,35 @@ class PassingShipCalculator:
             separation, stagger, velocity
         )
         
-        # Account for current if present
+        # The current has no direction input: it is taken to run with the
+        # passing ship and is subtracted from its speed. At or above that speed
+        # the relative flow stops or reverses, which the U^2 model cannot show
+        # (PS-08).
+        velocity_relative = velocity
         if self.environment.current_velocity:
             velocity_relative = velocity - self.environment.current_velocity
-        else:
-            velocity_relative = velocity
+            if velocity_relative <= 0:
+                raise ValueError(
+                    f"current_velocity {self.environment.current_velocity} m/s is not "
+                    f"below the passing speed {velocity} m/s; the model has no "
+                    "current direction and cannot evaluate a reversed flow"
+                )
         
         # Check cache
         if use_cache:
+            # Every model input enters the key. The configs validate on
+            # assignment and may be mutated, so a key of lengths and depth
+            # alone returned stale forces after a beam, draft, Cb or
+            # density change (#4979 PS-09).
             cache_params = {
                 'separation': separation,
                 'stagger': stagger,
                 'velocity': velocity_relative,
-                'moored_length': self.moored_vessel.length,
-                'passing_length': self.passing_vessel.length,
-                'water_depth': self.environment.water_depth
+                'moored_vessel': self.moored_vessel.model_dump(),
+                'passing_vessel': self.passing_vessel.model_dump(),
+                'environment': self.environment.model_dump(),
+                'tolerance': self.calculation_config.integration_tolerance,
+                'depth_modes': self.calculation_config.depth_modes,
             }
             
             cached = self.cache.get(**cache_params)
@@ -391,6 +401,7 @@ class PassingShipCalculator:
         common = dict(
             U=velocity, y=separation, x=stagger, rho=rho,
             L1=L1, A1=A1, L2=L2, A2=A2,
+            tolerance=self.calculation_config.integration_tolerance,
         )
 
         surge = surge_force_infinite(**common)
@@ -405,11 +416,11 @@ class PassingShipCalculator:
         stagger: float,
         velocity: float
     ) -> Dict[str, float]:
-        """Calculate forces with finite water depth corrections."""
-        # Get infinite depth forces first
-        forces_inf = self._calculate_infinite_depth(separation, stagger, velocity)
-        
-        # Apply finite depth corrections
+        """Calculate forces with the placeholder finite-depth factor.
+
+        Raises NotImplementedError unless the calculation settings accept the
+        placeholder (PS-04).
+        """
         h = self.environment.water_depth
         max_draft = max(self.moored_vessel.draft, self.passing_vessel.draft)
         if h <= max_draft:
@@ -417,27 +428,35 @@ class PassingShipCalculator:
                 f"water depth {h} m does not exceed the deepest draft "
                 f"{max_draft} m; a grounded hull is outside the force model"
             )
+        require_placeholder_accepted(
+            self.calculation_config.accept_placeholder_depth_factor,
+            "CalculationConfig.accept_placeholder_depth_factor",
+        )
         logger.warning(
             "Finite-depth factor is an uncited placeholder (status %s); "
             "forces at h=%s m are not a qualified finite-depth prediction",
             FINITE_DEPTH_CORRECTION_STATUS, h,
         )
+        forces_inf = self._calculate_infinite_depth(separation, stagger, velocity)
         T_avg = (self.moored_vessel.draft + self.passing_vessel.draft) / 2
         
         # Calculate correction factors for each force component
         surge_corr = finite_depth_correction(
             h=h, T=T_avg, L=self.moored_vessel.length,
-            y=separation, mode='surge'
+            y=separation, mode='surge', accept_placeholder=True,
+            n_terms=self.calculation_config.depth_modes,
         )
         
         sway_corr = finite_depth_correction(
             h=h, T=T_avg, L=self.moored_vessel.length,
-            y=separation, mode='sway'
+            y=separation, mode='sway', accept_placeholder=True,
+            n_terms=self.calculation_config.depth_modes,
         )
         
         yaw_corr = finite_depth_correction(
             h=h, T=T_avg, L=self.moored_vessel.length,
-            y=separation, mode='yaw'
+            y=separation, mode='yaw', accept_placeholder=True,
+            n_terms=self.calculation_config.depth_modes,
         )
         
         # Apply corrections

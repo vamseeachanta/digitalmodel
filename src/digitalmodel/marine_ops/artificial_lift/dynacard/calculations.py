@@ -2,6 +2,7 @@
 # ABOUTME: Ported from an operator's well-management system, with Pydantic models.
 
 import numpy as np
+from digitalmodel.marine_ops._checks import finite, non_negative, positive
 from typing import Optional, Tuple
 from .models import (
     DynacardAnalysisContext, CardData, AnalysisResults,
@@ -182,6 +183,13 @@ def calculate_tubing_gradient(
         (tubing_gradient, fluid_density): psi/ft and lbs/ft^3
     """
     # Calculate oil specific gravity from API
+    finite(oil_api=oil_api)
+    if oil_api <= -131.5:
+        raise ValueError(f"oil_api must be > -131.5, got {oil_api}")
+    positive(water_sg=water_sg)
+    non_negative(water_cut=water_cut)
+    if water_cut > 100.0:
+        raise ValueError(f"water_cut must be in [0, 100] percent, got {water_cut}")
     oil_sg = 141.5 / (oil_api + 131.5)
 
     # Water cut as fraction

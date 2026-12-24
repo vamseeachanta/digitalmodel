@@ -109,7 +109,7 @@ class HybridCoordinator:
         
         logger.info("hybrid_coordinator_initialized", 
                    mode=control_mode.value,
-                   verification_level=verification_config.level.name)
+                   verification_level=self.verification_config.level.name)
     
     def register_verification(self, operation: str, callback: Callable):
         """

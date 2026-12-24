@@ -29,12 +29,21 @@ from pydantic import BaseModel, Field, model_validator
 from scipy.optimize import brentq
 
 from digitalmodel.cathodic_protection._experimental import require_experimental
+from digitalmodel.common import validate as _v
 
 
 class CO2CorrosionInput(BaseModel):
     """Input for CO2 corrosion rate prediction."""
 
-    temperature_c: float = Field(..., description="Temperature [°C]")
+    # Finite and above absolute zero: the model divides by T + 273.15, so
+    # NaN gave a NaN rate, -273.15 a ZeroDivisionError and colder values a
+    # huge rate (issue #6052).
+    temperature_c: float = Field(
+        ...,
+        gt=-273.15,
+        allow_inf_nan=False,
+        description="Temperature [°C]",
+    )
     co2_partial_pressure_bar: float = Field(
         ..., gt=0, description="CO2 partial pressure [bar]"
     )
@@ -99,6 +108,9 @@ def faraday_rate_factor(molar_mass_g_mol: float, valence: int, density_kg_m3: fl
     float
         Rate factor [mm/yr per mA/m²].
     """
+    _v.positive("molar_mass_g_mol", molar_mass_g_mol)
+    _v.positive("valence", valence)
+    _v.positive("density_kg_m3", density_kg_m3)
     return (
         molar_mass_g_mol
         * SECONDS_PER_YEAR
@@ -409,6 +421,7 @@ def oxygen_limiting_current_density(
     (n = 4 electrons per O2). All inputs are required physical data; this
     module carries no default dissolved-oxygen or diffusion-layer value.
     """
+    _v.positive("electrons", electrons)
     for name, v in (
         ("diffusion_coefficient_m2_s", diffusion_coefficient_m2_s),
         ("bulk_concentration_mol_m3", bulk_concentration_mol_m3),
@@ -646,6 +659,8 @@ def pitting_rate_estimate(
     ValueError
         If confidence_level is not a string naming one of the three levels.
     """
+    _v.non_negative("general_corrosion_rate_mm_yr", general_corrosion_rate_mm_yr)
+    _v.positive("pitting_factor", pitting_factor)
     factor_adjustment = {
         "mean": 1.0,
         "p90": 5.0 / 3.0,

@@ -1,0 +1,1 @@
+- Add a synthetic unit-member dynamic check using the existing SDOF solver, with ten seeded wind records, wave-current loading, period and damping lookups, monochrome charts and independent analytical checks.

@@ -26,7 +26,7 @@ from pathlib import Path
 from typing import Any, Literal
 
 import yaml
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
 from digitalmodel.floating_wind import floaters
 from digitalmodel.floating_wind.floaters import (
@@ -61,7 +61,6 @@ SOURCES = (
     "https://www.nodc.noaa.gov/OC5/wod-woa-faqs.html",
 )
 NOT_EVALUATED = {
-    "diffraction_schema": "Diffraction package initialization imports solver components; validation deferred.",
     "mesh_quality": "Supply a wetted hull mesh consistent with the sized geometry; no mesh is inferred.",
     "diffraction_import": "Import new radiation, added-mass, damping and load-RAO data for this geometry.",
     "topside_inventory": "Confirm separate RNA/tower mass, CG and inertia in the supplied template.",
@@ -384,8 +383,8 @@ def prepare_chain(inputs: ChainInput, out_dir: str | Path) -> ChainBundle:
         if not spectral:
             raise ValueError("spectral wave type required for shared Hs and Tp inputs")
         train.height = lc.hs_m
-        train.period = lc.tp_s
-        # The repository builder selects Tp only from a Tp-only raw train.
+        # The shared sea state gives Tp; the builder writes tp as WaveTp (#4954).
+        train.period, train.tp, train.tz = None, lc.tp_s, None
         # Remove inherited period keys so the shared sea state is authoritative.
         raw = spec.environment.raw_properties
         raw_trains = raw.get("WaveTrains", [])
@@ -450,6 +449,23 @@ def prepare_chain(inputs: ChainInput, out_dir: str | Path) -> ChainBundle:
         (stage / "diffraction.yml").write_text(
             yaml.safe_dump(diffraction, sort_keys=False), encoding="utf-8", newline="\n"
         )
+        # Structural repository check of the written text; unknown keys are
+        # ignored by the schema. Importing it loads no solver binding (#2526).
+        from digitalmodel.hydrodynamics.diffraction.input_schemas import (
+            DiffractionSpec,
+        )
+
+        try:
+            DiffractionSpec.model_validate(
+                yaml.safe_load((stage / "diffraction.yml").read_text(encoding="utf-8"))
+            )
+        except ValidationError as error:
+            raise ValueError("diffraction input failed repository validation") from error
+        manifest["diffraction_validation"] = {
+            "schema": "digitalmodel.hydrodynamics.diffraction.input_schemas.DiffractionSpec",
+            "status": "PASSED",
+            "scope": "structural; unknown keys are ignored",
+        }
         for name, spec in coupled.items():
             spec_path = stage / f"{name}.yml"
             spec_path.write_text(
@@ -555,10 +571,16 @@ def compare_results(
     return rows
 
 
+def _margin_3g(margin: float) -> str:
+    """A NaN margin reads "not evaluated" rather than "nan" (#5438)."""
+    return "not evaluated" if math.isnan(margin) else f"{margin:.3g}"
+
+
 def build_chain_report(
     bundle: ChainBundle, *, document: Any, records: list[ResultRecord] | None = None
 ) -> Any:
     """Build the standard report spec with evidence gaps and a way forward."""
+    from digitalmodel.floating_wind.report import _value_beside_limit
     from digitalmodel.reporting._metadata import package_code_edition
     from digitalmodel.reporting import (
         Provenance,
@@ -582,7 +604,7 @@ def build_chain_report(
             "Offline mapping prepared. Solver response and controller compatibility remain NOT_EVALUATED. Screening verdict: "
             + ("PASS" if bundle.variant.passed else "FAIL")
             + f"; governing check {bundle.variant.governing_check}, "
-            + f"margin {bundle.variant.governing_margin:.3g} against zero. "
+            + f"margin {_margin_3g(bundle.variant.governing_margin)} against zero. "
             + "The check values, limits and basis are listed below.",
         ),
         Section(
@@ -641,11 +663,13 @@ def build_chain_report(
                     rows=[
                         [
                             check.name,
-                            f"{check.value:.3g}",
+                            _value_beside_limit(
+                                check.value, check.limit, check.passed, ".3g"
+                            ),
                             f"{modal_low:.3g}\u2013{modal_high:.3g} (excluded)"
                             if check.name == "modal"
                             else f"{check.limit:.3g}",
-                            f"{check.margin:.3g}",
+                            _margin_3g(check.margin),
                             {
                                 "stability": "m",
                                 "modal": "s",

@@ -11,6 +11,8 @@ Reference: DNV-RP-H103 (2011) Modelling and Analysis of Marine Operations.
 from __future__ import annotations
 
 import numpy as np
+
+from digitalmodel.marine_ops._checks import finite, non_negative, positive
 from .models import Structure, InstallationCase, SplashZoneResult
 
 
@@ -42,6 +44,11 @@ def slamming_force(
     float
         Slamming force [N].
     """
+    finite(
+        lowering_velocity_m_s=lowering_velocity_m_s,
+        wave_particle_velocity_m_s=wave_particle_velocity_m_s,
+    )
+    positive(rho_w=rho_w, C_s=structure.C_s, A_projected_m2=structure.A_projected_m2)
     v_rel = abs(lowering_velocity_m_s + wave_particle_velocity_m_s)
     return 0.5 * rho_w * structure.C_s * structure.A_projected_m2 * v_rel**2
 
@@ -73,7 +80,16 @@ def varying_buoyancy_force(
     -------
     float
         Peak varying buoyancy force [N].
+
+    Raises
+    ------
+    ValueError
+        If ``wave_amplitude_m`` is not finite or is negative, or ``rho_w``
+        is not finite and > 0 (#6011). A negative force would raise the
+        minimum hook load in :func:`splash_zone_assessment`.
     """
+    non_negative(wave_amplitude_m=wave_amplitude_m)
+    positive(rho_w=rho_w)
     A_wp = structure.length_m * structure.width_m
     return rho_w * 9.80665 * A_wp * wave_amplitude_m
 

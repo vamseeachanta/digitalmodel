@@ -26,10 +26,14 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Iterable, Mapping, Optional
 
+import numpy as np
+
 from digitalmodel.drilling_riser.adapter import (
     KIPS_TO_KN,
     compute_riser_string_weight_kn,
 )
+from digitalmodel.common.limits import within_limit
+from digitalmodel.common import validate as _v
 
 __all__ = [
     "RigCapabilityCheck",
@@ -49,6 +53,9 @@ class StackupItem:
     count: int
 
     def __post_init__(self) -> None:
+        # An integer count (NumPy integers accepted); NaN, floats, booleans and text are refused.
+        if isinstance(self.count, (bool, np.bool_)) or not isinstance(self.count, (int, np.integer)):
+            raise TypeError(f"count must be an integer, got {self.count!r}")
         if self.count < 1:
             raise ValueError(f"count must be >= 1, got {self.count}")
 
@@ -228,7 +235,11 @@ def minimum_top_tension_16q(
 
     Example (synthetic): ``minimum_top_tension_16q(1000.0, n_units=8,
     n_fail=1, efficiency=0.9, fleet_angle_factor=1.02)``.
+    ``fleet_angle_factor`` is a finite real scalar >= 1.0 (NumPy accepted); NaN,
+    infinity, None, booleans and text are refused.
     """
+    _v.non_negative("t_srmin_kn", t_srmin_kn)
+    fleet_angle_factor = _v.finite("fleet_angle_factor", fleet_angle_factor)
     if fleet_angle_factor < 1.0:
         raise ValueError(
             f"fleet_angle_factor must be >= 1.0, got {fleet_angle_factor}"
@@ -329,5 +340,5 @@ def check_rig_capability(
         capacity_kn=capacity_kn,
         utilization=utilization,
         n_units=n_units,
-        verdict="PASS" if utilization <= 1.0 else "EXCEEDS",
+        verdict="PASS" if within_limit(utilization, 1.0) else "EXCEEDS",
     )

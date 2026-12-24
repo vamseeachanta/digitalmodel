@@ -21,8 +21,8 @@ traffic-light:
 Line factors use ABS April 2022 Section 3/7.7, Table 3, DEC quasi-static:
 intact 2.00, one broken line at new equilibrium 1.43. The atlas uses static
 equilibrium, and the damaged tension remains a redistribution screening proxy;
-foundation 1.5 per DNV-OS-E301 practice. All factors are exposed on
-:class:`ResilienceFactors`.
+foundation 1.5 is an assumed screening factor (see citations registry).
+All factors are exposed on :class:`ResilienceFactors`.
 
 Out-of-range atlas queries are not extrapolated -- the check is marked for
 escalation (a full on-demand run), mirroring the repo's parametric-query policy.
@@ -39,8 +39,10 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Optional
 
+from digitalmodel.common.validate import finite, non_negative, positive
 from digitalmodel.parametric.atlas import Atlas
 from digitalmodel.parametric.query import DEFAULT_ATLAS_ROOT
+from digitalmodel.common.limits import within_limit
 
 
 @dataclass(frozen=True)
@@ -64,13 +66,15 @@ class Metocean:
 class ResilienceFactors:
     fos_intact: float = 2.00       # ABS DEC quasi-static, intact
     fos_damaged: float = 1.43      # ABS DEC quasi-static, damaged new equilibrium
-    fos_foundation: float = 1.5    # geotechnical SF (DNV-OS-E301 practice)
+    fos_foundation: float = 1.5    # geotechnical SF, assumed (see citations registry)
     redistribution: float = 1.30   # damaged/intact peak-tension ratio (spread)
     design_life_years: float = 25.0
     annual_cycles: float = 3.15e6  # ~1 wave cycle / 10 s over a year
     # Dynamic tension range scales with sea state: dT = k * Hs (screening proxy).
     dyn_tension_per_Hs_kN: float = 45.0
-    # DNV-OS-E301 / DNV-RP-C203 studless chain T-N: N = a_D * S^-m  (S in MPa)
+    # Studless chain T-N, DNVGL-OS-E301 (July 2018) Ch.2 Sec.2 [6.2.1],
+    # Table 4: N = a_D * S^-m (S in MPa), the curve of
+    # mooring_fatigue.curves "DNVGL-OS-E301:studless_chain" (PRO-108).
     sn_a_D: float = 6.0e10
     sn_m: float = 3.0
     # Chain condition, 1 (as new) to 7 (severe corrosion), on the scale of Lone
@@ -142,11 +146,14 @@ def chain_corrosion_life_factor(grade: float) -> float:
 
 def _fatigue_life_years(met: Metocean, cfg: MooringConfig,
                         f: ResilienceFactors) -> float:
-    """Closed-form DNV chain T-N screening life [years].
+    """Closed-form DNVGL-OS-E301 (July 2018) studless chain T-N screening life [years].
 
     Fatigue is driven by the *dynamic* tension range (taken proportional to Hs),
     not the static peak -- a constant-amplitude rainflow-equivalent proxy.
     """
+    non_negative("Hs", met.Hs)
+    positive("line_area_mm2", cfg.line_area_mm2)
+    positive("annual_cycles", f.annual_cycles)
     tension_range_kN = f.dyn_tension_per_Hs_kN * met.Hs
     stress_range_MPa = (tension_range_kN * 1e3) / cfg.line_area_mm2  # kN->N / mm^2
     if stress_range_MPa <= 0:
@@ -161,18 +168,46 @@ def _traffic_light(gov_util: float, fatigue_margin: float,
                    escalate: bool) -> str:
     if escalate:
         return "ESCALATE"
-    if gov_util > 1.0 or fatigue_margin < 1.0:
+    if not within_limit(gov_util, 1.0) or not within_limit(1.0, fatigue_margin):
         return "RED"
     if gov_util > 0.8 or fatigue_margin < 2.0:
         return "AMBER"
     return "GREEN"
 
 
+def _at_least_one(name: str, value: object) -> float:
+    number = finite(name, value)
+    if number < 1.0:
+        raise ValueError(f"{name} must be at least 1.0, got {value!r}")
+    return number
+
+
+def _check_inputs(cfg: MooringConfig, f: ResilienceFactors) -> None:
+    """Refuse inputs that would turn a utilisation or fatigue margin into a false GREEN.
+
+    A non-positive or NaN MBL gives a negative or dropped utilisation, a safety
+    factor or redistribution ratio below 1 relaxes the check, and a NaN or
+    negative T-N parameter gives an infinite fatigue margin.
+    """
+    positive("mbl_kN", cfg.mbl_kN)
+    for name in ("fos_intact", "fos_damaged", "fos_foundation", "redistribution"):
+        _at_least_one(name, getattr(f, name))
+    for name in ("design_life_years", "dyn_tension_per_Hs_kN", "sn_a_D", "sn_m"):
+        positive(name, getattr(f, name))
+    finite("chain_corrosion_grade", f.chain_corrosion_grade)
+
+
 def assess(cfg: MooringConfig, met: Metocean,
            factors: ResilienceFactors | None = None,
            atlas_root: Path | str | None = None) -> ResilienceResult:
-    """Full resilience screening for one config + metocean case."""
+    """Full resilience screening for one config + metocean case.
+
+    Raises ``ValueError`` or ``TypeError`` for a missing, non-finite, boolean or
+    non-positive MBL, a safety factor or redistribution ratio below 1, or a
+    non-positive design life, dynamic tension coefficient or T-N parameter.
+    """
     f = factors or ResilienceFactors()
+    _check_inputs(cfg, f)
     notes: list[str] = []
 
     t_intact, intact_ok, intact_reason = intact_tension_kN(cfg, met, atlas_root)
@@ -200,6 +235,8 @@ def assess(cfg: MooringConfig, met: Metocean,
 
     life = _fatigue_life_years(met, cfg, f) if intact_ok else math.nan
     margin = (life / f.design_life_years) if intact_ok else math.nan
+    if intact_ok and math.isnan(margin):
+        raise ValueError("fatigue margin is NaN for an in-range case; check the T-N inputs")
 
     finite_utils = [u for u in (util_intact, util_damaged, util_found) if not math.isnan(u)]
     gov = max(finite_utils) if finite_utils else math.nan

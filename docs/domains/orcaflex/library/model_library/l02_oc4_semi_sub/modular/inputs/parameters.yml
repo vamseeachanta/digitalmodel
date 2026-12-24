@@ -5,7 +5,7 @@ stage_durations:
 - 8
 - 200
 time_step: 0.1
-tp: 8.0
+tz: 8.0
 water_density: 1.025
 water_depth: 200.0
 wave_direction: 0.0

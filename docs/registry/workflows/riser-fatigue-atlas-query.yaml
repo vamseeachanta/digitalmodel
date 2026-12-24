@@ -1,0 +1,9 @@
+order: 11
+id: riser-fatigue-atlas-query
+basename: parametric_query
+title: Instant interpolated riser fatigue life from the pre-computed annual-damage atlas
+input: examples/workflows/riser-fatigue-atlas-query/input.yml
+outputs:
+  - examples/workflows/riser-fatigue-atlas-query/results/input_result.yml
+test: tests/workflows/test_durable_workflows.py::test_workflow_registry[riser-fatigue-atlas-query]
+runtime: offline

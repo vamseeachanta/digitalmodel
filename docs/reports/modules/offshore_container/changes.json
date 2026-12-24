@@ -1,0 +1,7 @@
+[
+  {
+    "change": "Initial module report: code review, hand-calculated worked example and sweeps. A single pad eye now takes the module's 5 R g factor on a vertical line; it had been clamped to two pad eyes and took 3 R g.",
+    "date": "2026-12-21",
+    "revision": "A"
+  }
+]

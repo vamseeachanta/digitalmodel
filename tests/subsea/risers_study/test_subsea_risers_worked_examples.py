@@ -108,11 +108,11 @@ def test_flexible_armour_utilisation_hand_check():
     sigma = armour_tension_stress(arm, 500e3)
     # 500e3 / (0.004 cos35) = 152.6 MPa
     assert sigma == pytest.approx(152.6e6, rel=1e-3)
-    assert allowable_wire_stress(700e6, LoadCase.NORMAL) == pytest.approx(469e6)
-    res = verify_flexible_pipe(arm, 500e3, load_case=LoadCase.NORMAL)
+    assert allowable_wire_stress(700e6, LoadCase.NORMAL, edition="2008") == pytest.approx(469e6)
+    res = verify_flexible_pipe(arm, 500e3, load_case=LoadCase.NORMAL, edition="2008")
     assert res.u_tension == pytest.approx(sigma / 469e6)
     assert res.passes
-    assert not verify_flexible_pipe(arm, 1.6e6, load_case=LoadCase.NORMAL).passes
+    assert not verify_flexible_pipe(arm, 1.6e6, load_case=LoadCase.NORMAL, edition="2008").passes
 
 
 def test_invalid_inputs_rejected():

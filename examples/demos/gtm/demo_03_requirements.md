@@ -7,7 +7,7 @@
 Demonstrate ACE Engineer's deepwater installation analysis capability by
 running a parametric comparison of 2 vessels × 3 mudmat sizes × 6 water depths.
 The hero deliverable is a Go/No-Go heatmap that instantly answers:
-"Can my vessel install this structure at this water depth?"
+"Can the vessel install this structure at this water depth?"
 
 ## 2. PARAMETER MATRIX (36 cases)
 
@@ -24,7 +24,7 @@ Each of the 36 cases evaluates ALL 5 phases. A case is GO only if ALL phases pas
 
 ### Phase 1: Lift-off
 - **Calculation**: Hook load = mass_air × g × DAF_lift
-  - DAF_lift = 1.10 (sheltered waters, DNV-ST-N001)
+  - DAF_lift from DNVGL-ST-N001 (2016) Table 16-1, offshore: 1.35 at 50 t, 1.25 from 100 t to 300 t
 - **Check**: Hook load ≤ crane SWL at operating radius
 - **Crane capacity**: Interpolate from crane_capacity_curve in vessel data
 - **Utilisation**: hook_load / crane_SWL_at_radius
@@ -118,7 +118,7 @@ Governing phase = the phase with highest utilisation ratio.
 |---------------------|-------------------------------------------------------|
 | models.py           | Structure, Vessel, CraneCurve, InstallationCriteria   |
 | splash_zone.py      | slamming_force(), varying_buoyancy_force()             |
-| crane_tip_motion.py | crane_tip_raos() if we have full RAOs                 |
+| crane_tip_motion.py | crane_tip_raos() if full RAOs are held                |
 | operability.py      | hs_limit_for_criterion(), compute_operability()        |
 | vessel_screening.py | screen_vessels() for multi-vessel comparison           |
 
@@ -177,6 +177,6 @@ Before building, you should review and confirm:
 [ ] Go/No-Go thresholds — utilisation ratios for MARGINAL vs NO_GO
 [ ] Chart 1 layout — two side-by-side heatmaps or single with vessel selector?
 [ ] Bearing pressure limit — 50 kPa for soft clay, or parametric soil?
-[ ] DAF values — 1.10 for lift-off, 1.30 for splash zone, what for lowering?
-[ ] Should we use Hs = 2.0m as the reference sea state for all cases?
+[ ] DAF values — DNVGL-ST-N001 (2016) Table 16-1 offshore for lift-off, 1.30 for splash zone, what for lowering?
+[ ] Should Hs = 2.0m be the reference sea state for all cases?
     Or sweep Hs too? (Would change matrix from 36 to 36×N cases)

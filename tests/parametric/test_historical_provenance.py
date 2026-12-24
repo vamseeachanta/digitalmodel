@@ -40,10 +40,17 @@ def _checkout_metadata(env):
         "refs": git("for-each-ref", "--format=%(refname) %(objectname)",
                     head_ref),
     }
-    for name in ("HEAD", "index", "config", "config.worktree"):
+    for name in ("HEAD", "config", "config.worktree"):
         path = _checkout_git_path(name, env)
         # An absent optional worktree config must remain absent as well.
         metadata[name] = hashlib.sha256(path.read_bytes()).hexdigest() if path.exists() else None
+    # Compare the staged entries, not the index bytes: any `git status` or `git diff`
+    # in this checkout (another test, another worker, an editor) may rewrite the
+    # cached file times in the index without changing what is staged.
+    index = _checkout_git_path("index", env)
+    metadata["index"] = (
+        hashlib.sha256(git("ls-files", "--stage", "-z")).hexdigest() if index.exists() else None
+    )
     return metadata
 
 
@@ -111,18 +118,44 @@ def test_fixture_child_ignores_parent_index(tmp_path, monkeypatch):
         assert sentinel.read_bytes() == original
 
 
+@pytest.fixture(scope="module")
+def fixture_clone(tmp_path_factory):
+    """One clone of this repository for the module; each test copies it.
+
+    A clone of a shallow checkout (the default in CI) cannot hard-link the
+    source objects and writes a new pack: about 10 s for every clone (PRO-133).
+    """
+    env = dict(os.environ)
+    for name in GIT_BINDINGS:
+        env.pop(name, None)
+    clone = tmp_path_factory.mktemp("provenance-clone") / "checkout"
+    subprocess.run(
+        ["git", "clone", "--shared", "--no-checkout", "--single-branch",
+         "--origin", "fixture", str(ROOT), str(clone)],
+        env=env, check=True, capture_output=True,
+    )
+    return clone
+
+
+def _link_pack(source, target):
+    """Hard-link the immutable pack files; copy everything else."""
+    if Path(source).parent.name == "pack":
+        try:
+            os.link(source, target)
+            return target
+        except OSError:
+            pass
+    return shutil.copy2(source, target)
+
+
 @pytest.mark.parametrize("detached", [False, True])
-def test_checkout_metadata_ignores_remote_tracking_refs(tmp_path, monkeypatch, detached):
+def test_checkout_metadata_ignores_remote_tracking_refs(tmp_path, monkeypatch, fixture_clone, detached):
     """Missing or moved remote refs cannot change a shallow caller snapshot."""
     env = dict(os.environ)
     for name in GIT_BINDINGS:
         env.pop(name, None)
     checkout = tmp_path / "checkout"
-    subprocess.run(
-        ["git", "clone", "--shared", "--no-checkout", "--single-branch",
-         "--origin", "fixture", str(ROOT), str(checkout)],
-        env=env, check=True, capture_output=True,
-    )
+    shutil.copytree(fixture_clone, checkout, copy_function=_link_pack)
     monkeypatch.setattr(sys.modules[__name__], "ROOT", checkout)
 
     def git(*args, data=None):
@@ -223,13 +256,60 @@ def test_atlas_reader_rejects_existence_only_legacy_evidence():
 
 
 def test_all_retained_bases_reconstruct(inventory):
-    for row in inventory["atlases"]:
-        result = history.verify_git(row, ROOT, retained_ref="origin/main")
-        assert result["status"] == row["status"], row["manifest"]
-        if result["status"] == "VERIFIED":
-            assert result["fingerprint"] == row["content_fingerprint"]
-        else:
-            assert result["reason"] == row["reason"]
+    with history.repository_snapshot():
+        for row in inventory["atlases"]:
+            result = history.verify_git(row, ROOT, retained_ref="origin/main")
+            assert result["status"] == row["status"], row["manifest"]
+            if result["status"] == "VERIFIED":
+                assert result["fingerprint"] == row["content_fingerprint"]
+            else:
+                assert result["reason"] == row["reason"]
+
+
+def test_snapshot_asks_git_once_and_still_rejects_changed_evidence(inventory, monkeypatch):
+    """Reuse covers Git answers only: each record is still checked on its own."""
+    good = next(r for r in inventory["atlases"]
+                if r["status"] == "VERIFIED" and "source_revision" in r)
+    bad = copy.deepcopy(good)
+    bad["sources"][next(iter(bad["sources"]))] = "0" * 64
+    unknown = {**copy.deepcopy(good), "source_revision": "0" * 40}
+    expected = history.verify_git(good, ROOT)
+    asked, run = [], history._run_git
+
+    def counted(root, *args, input_bytes=None):
+        asked.append((args, input_bytes))
+        return run(root, *args, input_bytes=input_bytes)
+
+    monkeypatch.setattr(history, "_run_git", counted)
+    with history.repository_snapshot():
+        assert history.verify_git(good, ROOT) == expected
+        for _ in range(2):  # a stored failure is raised again
+            with pytest.raises(history.EvidenceError):
+                history.verify_git(unknown, ROOT)
+        with pytest.raises(history.EvidenceError, match="digest mismatch"):
+            history.verify_git(bad, ROOT)
+        assert history.verify_git(good, ROOT) == expected
+        questions = [args for args, data in asked if data is None]
+        assert len(questions) == len(set(questions))
+        # The four artifacts of the working tree are hashed again for each good record.
+        assert sum(args[0] == "hash-object" for args, _ in asked) == 2 * len(good["artifacts"])
+    asked.clear()
+    assert history.verify_git(good, ROOT) == expected
+    assert asked, "nothing is kept after the block"
+
+
+def test_snapshot_blob_reader_matches_git_and_rejects_other_objects():
+    head = history._git(ROOT, "rev-parse", "HEAD").decode().strip()
+    blob = history._tree_entry(ROOT, head, "AGENTS.md").split(None, 3)[2].decode()
+    expected = history._git(ROOT, "cat-file", "blob", blob)
+    with history.repository_snapshot():
+        for unavailable in ("0" * 40, head):  # a missing object and a commit
+            with pytest.raises(OSError):
+                history._blob(ROOT, unavailable)
+        assert history._blob(ROOT, blob) == expected
+        reader = history._SNAPSHOT.get()[(str(ROOT), "blob reader")]
+        assert reader._process.poll() is None
+    assert reader._process.poll() == 0, "the Git process ends with the snapshot"
 
 
 def test_historical_viv_standards_are_not_current_defaults(inventory):

@@ -28,6 +28,8 @@ from digitalmodel.cathodic_protection import dnv_rp_f106
 from digitalmodel.cathodic_protection.reference_electrodes import (
     ReferenceElectrode, convert_potential,
 )
+from digitalmodel.common.limits import within_limit
+from digitalmodel.common import validate as _v
 
 _MA_PER_A: float = 1000.0
 
@@ -207,7 +209,7 @@ def anode_spacing(
     # Clamp to min/max
     spacing = max(min_spacing_m, min(spacing, max_spacing_m))
     n_anodes = max(1, math.ceil(pipeline_length_m / spacing))
-    if n_anodes * anode_current_output_A < current_demand_A:
+    if not within_limit(current_demand_A, n_anodes * anode_current_output_A):
         raise ValueError(
             f"infeasible: {n_anodes} anodes at the {min_spacing_m:g} m minimum pitch supply "
             f"{n_anodes * anode_current_output_A:g} A, below the {current_demand_A:g} A demand "
@@ -241,15 +243,12 @@ def holiday_detection_voltage(
     10 kV/mm capped at 25 kV; asphalt/coal-tar enamel: 15 kV). F106 leaves FBE
     to the project ITP, so FBE uses the NACE SP0490 section 5 rule
     ``V = 525 * sqrt(t_mil)`` (= 3294 * sqrt(t_mm)); 0.4 mm FBE gives ~2.08 kV.
-
-    The previous body (``5 * sqrt(t_um)``) gave 100 V for 0.4 mm FBE, twenty
-    times too low (issue #2209), and its first parameter was misnamed
-    ``wall_thickness_mm`` -- it was always the coating thickness.
+    The old ``5 * sqrt(t_um)`` body gave 100 V for 0.4 mm FBE (issue #2209).
 
     Parameters
     ----------
     coating_thickness_mm : float
-        Coating dry film thickness [mm].
+        Coating dry film thickness [mm]; finite real scalar > 0 (NumPy scalars OK).
     coating_type : str
         Coating family: "FBE"/"EPOXY", or any alias accepted by F106
         ("PE", "3LPE", "PP", "3LPP", "ASPHALT", "COAL_TAR", ...).
@@ -263,9 +262,11 @@ def holiday_detection_voltage(
 
     Raises
     ------
+    TypeError
+        If the thickness is bool, text or another non-real; or coating_type isn't str.
     ValueError
-        If the thickness is missing/non-positive, or the coating family has
-        no tabulated rule in F106 (e.g. polychloroprene is project-specific).
+        If the thickness is missing, NaN, infinite or <= 0, or the coating family
+        has no tabulated rule in F106 (e.g. polychloroprene is project-specific).
     """
     if wall_thickness_mm is not None:
         warnings.warn(
@@ -281,8 +282,9 @@ def holiday_detection_voltage(
         coating_thickness_mm = wall_thickness_mm
     if coating_thickness_mm is None:
         raise ValueError("coating_thickness_mm is required")
-    if coating_thickness_mm <= 0.0:
-        raise ValueError("coating_thickness_mm must be positive")
+    coating_thickness_mm = _v.positive("coating_thickness_mm", coating_thickness_mm)
+    if not isinstance(coating_type, str):
+        raise TypeError(f"coating_type must be a str, got {coating_type!r}")
 
     key = coating_type.strip().replace("-", "_").replace(" ", "_").upper()
     if key in _FBE_ALIASES:
@@ -473,6 +475,7 @@ def soil_resistivity_correction(
     float
         Correction factor (>1 for low resistivity, <1 for high).
     """
+    _v.positive("resistivity_ohm_m", resistivity_ohm_m)
     if resistivity_ohm_m <= 0:
         return 1.0
     return float((reference_ohm_m / resistivity_ohm_m) ** 0.3)
@@ -523,10 +526,10 @@ def check_potential_criteria(
     # Validate the measurement in the same shared conversion path.
     convert_potential(measured_potential_V_CSE, reference_electrode, reference_electrode, **options)
     # Protection: measured must be more negative than (or equal to) criterion
-    is_protected = measured_potential_V_CSE <= criterion
+    is_protected = within_limit(measured_potential_V_CSE, criterion)
 
     # Overprotection: very negative potentials risk hydrogen embrittlement
-    is_overprotected = measured_potential_V_CSE < overprotection_limit
+    is_overprotected = not within_limit(overprotection_limit, measured_potential_V_CSE)
 
     return CriteriaResult(
         reference_electrode=reference_electrode,

@@ -14,6 +14,7 @@ narrow_band_damage : Rayleigh-based narrow-band fatigue damage.
 
 from dataclasses import dataclass
 import math
+from digitalmodel.common.inputs import require_inputs
 
 
 @dataclass
@@ -24,6 +25,7 @@ class FatigueDamageResult:
     cycles: float
     stress_range_rms: float
     standard: str = "DNV-RP-C203"
+    clause: str = "October 2011, App. D, Eq. (D.13-6), one sea state"
 
 
 def spectral_moment(freqs: list, spectrum: list, n: int = 0) -> float:
@@ -50,6 +52,11 @@ def spectral_moment(freqs: list, spectrum: list, n: int = 0) -> float:
     ValueError
         If inputs are empty or mismatched in length.
     """
+    require_inputs(  # #5364
+        freqs=(freqs, 'nonnegative'),
+        spectrum=(spectrum, 'nonnegative'),
+        n=(n, 'nonnegative'),
+    )
     if len(freqs) == 0 or len(spectrum) == 0:
         raise ValueError("freqs and spectrum must be non-empty")
     if len(freqs) != len(spectrum):
@@ -111,6 +118,7 @@ def bandwidth_parameter(m0: float, m2: float, m4: float) -> float:
     float
         Bandwidth parameter (0 = narrow-band, 1 = wide-band).
     """
+    require_inputs(m0=(m0, 'positive'), m2=(m2, 'positive'), m4=(m4, 'positive'))  # #5364
     ratio = m2 ** 2 / (m0 * m4)
     # Clamp for numerical safety
     val = 1.0 - ratio
@@ -126,7 +134,10 @@ def narrow_band_damage(
     sn_log_a: float,
     sn_m: float,
 ) -> FatigueDamageResult:
-    """Narrow-band fatigue damage per DNV-RP-C203 Section 4.3.
+    """Narrow-band fatigue damage, DNV-RP-C203 (October 2011) App. D, Eq. (D.13-6).
+
+    The equation is applied to one sea state and one heading (r_ij = 1);
+    nu_0 * T_d is the cycle count N below (#4275 item 35).
 
     Uses Rayleigh distribution of stress ranges for a Gaussian
     narrow-band process.
@@ -153,6 +164,12 @@ def narrow_band_damage(
     FatigueDamageResult
         Damage, cycle count, and RMS stress range.
     """
+    require_inputs(  # #5364
+        m0=(m0, 'nonnegative'),
+        tz_seconds=(tz_seconds, 'positive'),
+        duration_seconds=(duration_seconds, 'nonnegative'),
+        sn_m=(sn_m, 'positive'),
+    )
     if m0 <= 0:
         return FatigueDamageResult(
             damage=0.0, cycles=0.0, stress_range_rms=0.0

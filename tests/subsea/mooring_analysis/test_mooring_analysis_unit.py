@@ -77,7 +77,8 @@ class TestMooringLineProperties:
         """Test accessing material library"""
         chain = get_material('chain_r3_84')
         assert chain.diameter == 84.0
-        assert chain.mbl == 8500.0
+        # Grade formula 0.0223 x 84^2 x (44 - 0.08 x 84) (#5434); was 8500.
+        assert chain.mbl == pytest.approx(0.0223 * 84**2 * (44 - 0.08 * 84), abs=1e-3)
 
         polyester = get_material('polyester_140')
         assert polyester.diameter == 140.0
@@ -117,7 +118,7 @@ class TestMooringLine:
 
     def test_min_mbl(self, sample_line):
         """Test minimum breaking load"""
-        assert sample_line.min_mbl == 8500.0
+        assert sample_line.min_mbl == pytest.approx(0.0223 * 84**2 * (44 - 0.08 * 84), abs=1e-3)
 
 
 class TestCatenaryAnalyzer:
@@ -207,6 +208,13 @@ class TestCatenaryAnalyzer:
                 target_fairlead_tension=2000.0,
                 tolerance=1.0
             )
+
+        # The same suspended arc fits a 550 m line.
+        result = analyzer.solve_for_horizontal_tension(
+            replace(chain_segment, length=550.0), target_fairlead_tension=2000.0
+        )
+        assert result.fairlead_tension == pytest.approx(2000.0)
+        assert result.arc_length == pytest.approx(520.773, abs=1e-3)
 
     def test_catenary_stiffness(self, analyzer, chain_segment):
         """Test stiffness calculation"""

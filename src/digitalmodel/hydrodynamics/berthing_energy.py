@@ -40,6 +40,8 @@ import math
 from dataclasses import dataclass
 from pathlib import Path
 
+from digitalmodel.common.limits import within_limit
+
 SEAWATER_DENSITY_T_M3 = 1.025
 
 
@@ -104,7 +106,13 @@ def berthing_energy(
     v = _finite("velocity_m_s", velocity_m_s, nonneg=True)
     product = 1.0
     for name, value in (("ce", ce), ("cm", cm), ("cs", cs), ("cc", cc)):
-        product *= _finite(name, value, positive=True)
+        x = _finite(name, value, positive=True)
+        # Ce, Cs and Cc never raise the energy; added mass is not negative (#6288).
+        if name == "cm" and x < 1.0:
+            raise ValueError(f"cm must be at least 1, got {value!r}")
+        if name != "cm" and x > 1.0:
+            raise ValueError(f"{name} must not exceed 1, got {value!r}")
+        product *= x
     return 0.5 * m * v**2 * product
 
 
@@ -403,14 +411,14 @@ def select_fenders(
     for f in catalogue:
         capacity = f.rated_energy_knm * (1.0 - e_tol) * ang
         # skip a capacity that underflows to zero as well as one below demand
-        if capacity <= 0.0 or demand > capacity:
+        if capacity <= 0.0 or not within_limit(demand, capacity):
             continue
         reaction = f.reaction_kn * r_up
         pressure = None if f.hull_pressure_kpa is None else f.hull_pressure_kpa * r_up
-        if max_reaction_kn is not None and reaction > max_reaction_kn:
+        if max_reaction_kn is not None and not within_limit(reaction, max_reaction_kn):
             continue
         if max_hull_pressure_kpa is not None and (
-            pressure is None or pressure > max_hull_pressure_kpa
+            pressure is None or not within_limit(pressure, max_hull_pressure_kpa)
         ):
             continue
         picks.append(

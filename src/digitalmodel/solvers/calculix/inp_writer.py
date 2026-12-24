@@ -14,6 +14,8 @@ from typing import Optional
 
 import numpy as np
 
+from digitalmodel.common.validate import finite_values
+
 from .beam_connectivity import beam_connectivity, validate_beam_node_order
 from .beam_validation import validate_beam_sections
 
@@ -62,15 +64,33 @@ class INPWriter:
     only during serialization; caller arrays and other element types are unchanged.
     ``quadratic_beam_type`` names the CalculiX element written for "Line 3":
     "B32" (default) or the reduced-integration "B32R" that PIPE sections need.
+
+    Element groups without a CalculiX mapping make ``write`` fail (#2080).
+    A caller that deliberately drops a group, such as boundary triangles of a
+    volume mesh, names it in ``ignored_element_types``; ignored groups are not
+    written and do not count toward exported element IDs. A supported type
+    cannot be ignored.
+
+    Solid elements take their material from ``add_solid_section``. Without
+    one, the writer assigns ``EALL`` to the single defined material, and fails
+    when zero or several materials make that assignment ambiguous.
     """
 
     def __init__(self, nodes: np.ndarray, elements: dict, *,
                  beam_node_order: str = "calculix",
-                 quadratic_beam_type: str = "B32"):
+                 quadratic_beam_type: str = "B32",
+                 ignored_element_types=()):
         validate_beam_node_order(beam_node_order)
         if quadratic_beam_type not in ("B32", "B32R"):
             raise ValueError("quadratic_beam_type must be 'B32' or 'B32R'")
         self._element_types = {**ELEMENT_TYPE_MAP, "Line 3": quadratic_beam_type}
+        if isinstance(ignored_element_types, str):
+            raise ValueError("ignored_element_types must be a collection of names")
+        ignored = frozenset(ignored_element_types)
+        supported = sorted(ignored & self._element_types.keys())
+        if supported:
+            raise ValueError(f"Supported element types cannot be ignored: {supported}")
+        self.ignored_element_types = ignored
         self.beam_node_order = beam_node_order
         self.nodes = nodes
         self.elements = elements
@@ -79,6 +99,7 @@ class INPWriter:
         self._element_sets: list[dict] = []
         self._beam_sections: list[dict] = []
         self._shell_sections: list[dict] = []
+        self._solid_sections: list[dict] = []
         self._boundary_conditions: list[dict] = []
         self._loads: list[dict] = []
         self._steps: list[dict] = []
@@ -113,6 +134,23 @@ class INPWriter:
                 return
         raise ValueError("Plasticity requires an existing material")
 
+    def add_user_material(self, name: str, constants, depvar: int = 0):
+        """Add an external (MFront) material: ``*USER MATERIAL`` and ``*DEPVAR``.
+
+        ``name`` is ``@LIBRARY_FUNCTION`` (``mfront.mfront_material_name``);
+        ``constants`` are finite values in the behaviour's order, written eight
+        per line; ``depvar`` is the integer count of state variables, at least 0.
+        Solid elements take it through the single-material ``EALL`` default.
+        """
+        if not isinstance(name, str) or not re.fullmatch(r"@[A-Z][A-Z0-9]*_[A-Z][A-Z0-9]*", name):
+            raise ValueError("User material names have the form @LIBRARY_FUNCTION")
+        values = finite_values("constants", constants).ravel().tolist()
+        if not values:
+            raise ValueError("A user material needs at least one constant")
+        if type(depvar) is not int and not isinstance(depvar, np.integer) or depvar < 0:
+            raise ValueError("depvar must be an integer of at least zero")
+        self._materials.append({"name": name, "user": values, "depvar": int(depvar)})
+
     def add_shell_section(self, elset: str, material: str, thickness: float):
         """Homogeneous shell thickness; CalculiX 2.22 (2024), section 7.117."""
         thickness = _finite(thickness)
@@ -120,6 +158,13 @@ class INPWriter:
             raise ValueError("Shell thickness must be positive")
         self._shell_sections.append({"elset": _name(elset),
                                      "material": _name(material), "thickness": thickness})
+
+    def add_solid_section(self, elset: str, material: str):
+        """Assign a material to a solid-only element set (CalculiX *SOLID SECTION).
+
+        Solid sections must together cover every solid element exactly once.
+        """
+        self._solid_sections.append({"elset": _name(elset), "material": _name(material)})
 
     def add_node_set(self, name: str, node_ids: list[int]):
         """Define a named node set. node_ids are 0-based."""
@@ -242,8 +287,15 @@ class INPWriter:
     def add_step(self, step_type: str = "static", description: str = "", *,
                  nlgeom: bool = False, increments: tuple | None = None,
                  modes: int | None = None, max_increments: int | None = None,
-                 perturbation: bool = False):
+                 perturbation: bool = False, output_2d: bool = False,
+                 dat_stress_set: str | None = None,
+                 dat_force_sets: tuple[str, ...] = ()):
         """Start a step; subsequent BCs and loads belong to this step only.
+
+        output_2d requests original shell nodes in FRD. dat_stress_set requests
+        global integration-point tensors separately in DAT. dat_force_sets
+        requests total nodal forces for each named set. These include applied
+        loads, so use unloaded constrained sets for reactions.
 
         Pending BCs/loads before the first step move into that step. CalculiX
         itself retains static loads/BCs between steps (2.22 sections 7.5, 7.122,
@@ -270,7 +322,13 @@ class INPWriter:
             increments = tuple(map(_finite, increments))
             if len(increments) != 4 or not 0 < increments[2] <= increments[0] <= increments[3] <= increments[1]:
                 raise ValueError("Require 0 < minimum <= initial <= maximum <= period")
+        if isinstance(dat_force_sets, str):
+            raise ValueError("DAT force output requires a collection of node sets")
+        force_sets = tuple(_name(name) for name in dat_force_sets)
         self._steps.append({"type": kind, "description": description,
+                            "dat_force_sets": force_sets,
+                            "output_2d": output_2d,
+                            "dat_stress_set": None if dat_stress_set is None else _name(dat_stress_set),
                             "nlgeom": nlgeom, "increments": increments, "modes": modes,
                             "max_increments": max_increments, "perturbation": perturbation,
                             "bcs": self._boundary_conditions, "loads": self._loads})
@@ -283,12 +341,13 @@ class INPWriter:
     def write(self, filepath: Path) -> Path:
         """Write the .inp file and return its path."""
         filepath = Path(filepath)
+        self._validate_element_types()
         validate_beam_sections(
             self.elements, self._element_sets, self._beam_sections,
             element_type_map=self._element_types, beam_types=BEAM_ELEMENT_TYPES,
             shell_types=SHELL_ELEMENT_TYPES,
         )
-        self._validate_shell_sections()
+        solid_sections = self._validate_shell_sections()
         lines: list[str] = []
 
         self._write_heading(lines)
@@ -297,7 +356,7 @@ class INPWriter:
         self._write_node_sets(lines)
         self._write_element_sets(lines)
         self._write_materials(lines)
-        self._write_solid_sections(lines)
+        self._write_solid_sections(lines, solid_sections)
         self._write_beam_sections(lines)
         self._write_shell_sections(lines)
         self._write_steps(lines)
@@ -356,21 +415,65 @@ class INPWriter:
     def _write_materials(self, lines: list[str]):
         for mat in self._materials:
             lines.append(f"*MATERIAL, NAME={mat['name']}")
+            if "user" in mat:
+                values = mat["user"]
+                lines.append(f"*USER MATERIAL, CONSTANTS={len(values)}")
+                lines.extend(", ".join(map(str, values[i:i + 8]))
+                             for i in range(0, len(values), 8))
+                if mat["depvar"]:
+                    lines.extend(["*DEPVAR", str(mat["depvar"])])
+                continue
             lines.append("*ELASTIC")
             lines.append(f"{mat['E']}, {mat['nu']}")
             if "plastic" in mat:
                 lines.append("*PLASTIC")
                 lines.extend(f"{stress}, {strain}" for stress, strain in mat["plastic"])
 
-    def _write_solid_sections(self, lines: list[str]):
-        has_solid = any(
-            self._element_types.get(name) not in BEAM_ELEMENT_TYPES | SHELL_ELEMENT_TYPES
-            for name in self.elements
-            if self._element_types.get(name) is not None
+    def _write_solid_sections(self, lines: list[str], sections):
+        for section in sections:
+            lines.append(
+                f"*SOLID SECTION, ELSET={section['elset']}, MATERIAL={section['material']}"
+            )
+
+    def _validate_element_types(self):
+        """Reject element groups that would be dropped without being named."""
+        unknown = sorted(
+            str(name) for name in self.elements
+            if name not in self._element_types and name not in self.ignored_element_types
         )
-        if self._materials and has_solid:
-            mat_name = self._materials[0]["name"]
-            lines.append(f"*SOLID SECTION, ELSET=EALL, MATERIAL={mat_name}")
+        if unknown:
+            raise ValueError(
+                f"Unsupported element types {unknown}; map them or name them in "
+                "ignored_element_types"
+            )
+
+    def _validate_solid_sections(self, groups, solid_ids):
+        """Resolve one material per solid element; reject ambiguous assignment."""
+        materials = {m["name"] for m in self._materials}
+        if not self._solid_sections:
+            if solid_ids and len(materials) != 1:
+                raise ValueError(
+                    "Solid elements need add_solid_section unless exactly one "
+                    f"material is defined; found {len(materials)}"
+                )
+            if not solid_ids:
+                return []
+            return [{"elset": "EALL", "material": self._materials[0]["name"]}]
+        # CalculiX set names are case-insensitive: case variants form one set.
+        folded = {}
+        for name, ids in groups.items():
+            folded.setdefault(name.upper(), set()).update(ids)
+        assigned = set()
+        for section in self._solid_sections:
+            ids = folded.get(section["elset"].upper(), set())
+            if not ids or not ids <= solid_ids or assigned & ids:
+                raise ValueError("Solid section requires a nonempty, disjoint solid-only set")
+            if section["material"] not in materials:
+                raise ValueError("Solid section material is undefined")
+            assigned.update(ids)
+        if assigned != solid_ids:
+            raise ValueError("Every solid element requires exactly one solid section")
+        return list(self._solid_sections)
 
     def _write_beam_sections(self, lines: list[str]):
         for bs in self._beam_sections:
@@ -387,8 +490,11 @@ class INPWriter:
             lines.append(str(section["thickness"]))
 
     def _validate_shell_sections(self):
-        """Require exactly one shell section per shell element; reject mixed sets."""
-        groups, shell_ids, kinds, eid = {}, set(), {}, 0
+        """Require exactly one section per shell and solid element; reject mixed sets.
+
+        Returns the solid sections to write.
+        """
+        groups, shell_ids, solid_ids, kinds, eid = {}, set(), set(), {}, 0
         for name, data in self.elements.items():
             kind = self._element_types.get(name)
             if kind is None:
@@ -401,6 +507,8 @@ class INPWriter:
             else:
                 group = f"EBEAM_{kind}" if kind in BEAM_ELEMENT_TYPES else "EALL"
                 groups.setdefault(group, set()).update(ids)
+                if kind not in BEAM_ELEMENT_TYPES:
+                    solid_ids.update(ids)
             eid += len(ids)
         for group in self._element_sets:
             groups.setdefault(group["name"], set()).update(group["ids"])
@@ -414,7 +522,13 @@ class INPWriter:
             assigned.update(ids)
         if assigned != shell_ids:
             raise ValueError("Every shell element requires a shell section")
+        solid_sections = self._validate_solid_sections(groups, solid_ids)
+        for step in self._steps:
+            target = step["dat_stress_set"]
+            if target is not None and not groups.get(target):
+                raise ValueError("DAT stress output requires a nonempty element set")
         self._validate_pressures(groups, shell_ids, kinds)
+        return solid_sections
 
     def _validate_pressures(self, groups, shell_ids, kinds):
         loads = self._loads + [load for step in self._steps for load in step["loads"]]
@@ -459,9 +573,16 @@ class INPWriter:
                 lines.append(", ".join(map(str, step["increments"])))
             self._write_boundary_conditions(lines, step["bcs"])
             self._write_loads(lines, step["loads"])
-            lines.append("*NODE FILE")
+            for name in step["dat_force_sets"]:
+                if not any(ns["name"] == name and len(ns["ids"]) for ns in self._node_sets):
+                    raise ValueError("DAT force output requires a nonempty node set")
+                lines.extend([f"*NODE PRINT, NSET={name}, TOTALS=ONLY", "RF"])
+            if step["dat_stress_set"] is not None:
+                lines.extend([f"*EL PRINT, ELSET={step['dat_stress_set']}, GLOBAL=YES", "S"])
+            output = ", OUTPUT=2D" if step["output_2d"] else ""
+            lines.append("*NODE FILE" + output)
             lines.append("U")
-            lines.append("*EL FILE")
+            lines.append("*EL FILE" + output)
             lines.append("S, E, PEEQ" if step["type"] == "static" else "S")
             lines.append("*END STEP")
 

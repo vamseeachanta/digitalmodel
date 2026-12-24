@@ -11,7 +11,8 @@ No material allowables, quality factors or temperature tables are supplied.
 from dataclasses import dataclass
 
 from digitalmodel.citations.schema import Citation
-from ._basis import citations, positive, nonnegative
+from digitalmodel.common.limits import within_limit
+from ._basis import citations, is_real, positive, nonnegative
 
 
 @dataclass(frozen=True)
@@ -76,9 +77,9 @@ def pressure_thickness(design: PressureDesign) -> ThicknessResult:
     ):
         raise ValueError("E and W must be <=1, Y<=1, and mill tolerance <1")
     p, d, s = design.pressure_pa, design.outside_diameter_m, design.allowable_stress_pa
-    if p / (s * design.quality_factor) > 0.385:
+    if not within_limit(p / (s * design.quality_factor), 0.385):
         raise ValueError(
-            "B31.3 304.1.2(b) special high-pressure consideration required"
+            "pressure_pa: B31.3 304.1.2(b) special high-pressure consideration required"
         )
     t = (
         p
@@ -87,7 +88,7 @@ def pressure_thickness(design: PressureDesign) -> ThicknessResult:
     )
     finished = t + design.corrosion_allowance_m + design.mechanical_allowance_m
     nominal = finished / (1 - design.mill_tolerance_fraction)
-    if nominal >= d / 6:
+    if within_limit(d / 6, nominal):
         raise ValueError(
             "ordered wall >= D/6: outside this screen (project rule; "
             "B31.3 304.1.2 applies D/6 to t)")
@@ -154,12 +155,10 @@ def hydrotest_pressure(
         test_yield_pa=test_yield_pa,
         component_test_limit_pa=component_test_limit_pa,
     )
-    if isinstance(other_longitudinal_stress_pa, bool) or not isinstance(
-        other_longitudinal_stress_pa, (float, int)
-    ):
+    if not is_real(other_longitudinal_stress_pa):
         raise ValueError("other longitudinal stress must be finite")
     nonnegative(longitudinal_magnitude=abs(other_longitudinal_stress_pa))
-    if minimum_test_wall_m >= outside_diameter_m / 6:
+    if within_limit(outside_diameter_m / 6, minimum_test_wall_m):
         raise ValueError("hydro screen requires wall < D/6")
     remaining = test_yield_pa - abs(other_longitudinal_stress_pa)
     if remaining <= 0:
@@ -181,7 +180,7 @@ def hydrotest_pressure(
         required,
         limit,
         target,
-        target < required,
-        target <= component_test_limit_pa,
+        not within_limit(required, target),
+        within_limit(target, component_test_limit_pa),
         refs,
     )

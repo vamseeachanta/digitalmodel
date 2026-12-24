@@ -103,17 +103,17 @@ every commit, including commits with no matching filenames. Its isolated Python
 environment includes PyYAML. Install the repository's configured hooks before
 using local enforcement.
 
-The Repository Structure workflow runs the checker and its regression tests on
-every pull request and every push to `main`, without path filters or optional
-failure handling. Docs CI also covers `docs/standards/**` and `docs/domains/**`
-and runs the docs routing contract tests plus `markdown-link-check` on this
-standard, using the local hook's configured version and link configuration.
-These checks do not change source,
-move evidence, or regenerate skill pointers.
+The required `Run Quality Gates` job validates structure on every ready pull
+request, including base changes. Its checkout keeps the full Git index and
+the merge commit's first parent for retirement comparisons. The validator
+checks every path, including assets absent from the sparse working tree.
+A violation fails the job.
 
-Repository administrators must require the `Repository structure contract`
-status check in branch protection to prevent merging a failing check. Workflow
-wiring alone does not establish that this repository setting is enabled.
+The Repository Structure workflow runs the validator and its regression
+tests on every push to `main` and on manual runs. The nightly suite also
+runs the regression tests. Docs CI covers `docs/standards/**` and
+`docs/domains/**`, checks routing and runs `markdown-link-check` on this
+standard with the local hook's version and link configuration.
 
 ## Generated-file retirement
 

@@ -27,13 +27,13 @@ The **Tests** column counts distinct pytest cases that executed code in that mod
 | CSV and complex RAO interpolation | `orcawave/rao_processing.py` | None | 1/14 | 8/10 (80.0%) | 26 | 130/131 (99.2%) | 35/36 (97.2%) | STRONG |
 | Response moments and extremes | `orcawave/motion_statistics.py` | ISO 2631-1, ISO 8041 for MSI | 1/17 | 7/12 (58.3%) | 60 | 128/137 (93.4%) | 34/43 (79.1%) | PARTIAL |
 | Added mass, damping and excitation | `orcawave/hydro_coefficients.py` | None | 1/14 | 9/12 (75.0%) | 51 | 122/129 (94.6%) | 49/54 (90.7%) | PARTIAL |
-| Angular spectra and moments | `orcawave/wave_spectrum.py` | DNV-RP-C205 (2014) §3.5.5 | 1/20 | 11/14 (78.6%) | 69 | 150/157 (95.5%) | 38/45 (84.4%) | PARTIAL |
+| Angular spectra and moments | `orcawave/wave_spectrum.py` | DNV-RP-C205 (2014) §3.5.5 | 1/26 | 11/14 (78.6%) | 69 | 150/157 (95.5%) | 38/45 (84.4%) | PARTIAL |
 | Vessel lookup and synthetic response | `orcawave/vessel_database.py` | None | 1/14 | 5/8 (62.5%) | 62 | 130/132 (98.5%) | 23/24 (95.8%) | PARTIAL |
 | Natural periods and encounter frequency | `naval_architecture/seakeeping.py` | None | 1/15 | 7/8 (87.5%) | 52 | 64/64 (100.0%) | 21/22 (95.5%) | PARTIAL |
-| Hull geometry inputs | `naval_architecture/hull_form.py` | None | 1/19 | 12/17 (70.6%) | 29 | 123/161 (76.4%) | 38/68 (55.9%) | PARTIAL |
-| Lift and splash-zone response | `orcaflex/installation_analysis.py` | DNV-RP-H103, DNVGL-ST-E273, N001 | 1/35 | 6/8 (75.0%) | 63 | 235/237 (99.2%) | 78/80 (97.5%) | PARTIAL |
-| Vortex-induced vibration (VIV) screen | `orcaflex/viv_screening.py` | DNV-RP-C205, DNV-RP-F105 | 1/17 | 6/8 (75.0%) | 65 | 122/123 (99.2%) | 41/42 (97.6%) | PARTIAL |
-| Grid-normalized spectra | `hydrodynamics/wave_spectra.py` | DNV-RP-C205 §§3.5.1–2 | 3/102 | 1/3 (33.3%) | 179 | 130/132 (98.5%) | 22/24 (91.7%) | PARTIAL |
+| Hull geometry inputs | `naval_architecture/hull_form.py` | None | 1/19 | 12/19 (63.2%) | 29 | 123/161 (76.4%) | 38/68 (55.9%) | PARTIAL |
+| Lift and splash-zone response | `orcaflex/installation_analysis.py` | DNV-RP-H103, DNVGL-ST-E273, N001 | 1/59 | 6/8 (75.0%) | 63 | 235/237 (99.2%) | 78/80 (97.5%) | PARTIAL |
+| Vortex-induced vibration (VIV) screen | `orcaflex/viv_screening.py` | DNV-RP-C205, DNV-RP-F105 | 1/19 | 6/9 (66.7%) | 65 | 122/123 (99.2%) | 41/42 (97.6%) | PARTIAL |
+| Grid-normalized spectra | `hydrodynamics/wave_spectra.py` | DNV-RP-C205 §§3.5.1–2 | 3/103 | 1/3 (33.3%) | 179 | 130/132 (98.5%) | 22/24 (91.7%) | PARTIAL |
 | Single-axis spectral operability | `hydrodynamics/seakeeping.py` | DNV-RP-C205 in module notes | 2/22 | 5/5 (100.0%) | 63 | 55/60 (91.7%) | 19/24 (79.2%) | PARTIAL |
 | Shared encounter-based resonance margin | — | No verified criterion | — | — | — | — | — | GAP |
 | Joint motion limits by vessel class and operation | — | No verified criterion | — | — | — | — | — | GAP |
@@ -48,10 +48,12 @@ The **Tests** column counts distinct pytest cases that executed code in that mod
 | Diffraction result screening | `hydrodynamics/diffraction/output_validator.py` | None | 1/22 | 2/2 (100.0%) | 40 | 191/198 (96.5%) | 98/108 (90.7%) | PARTIAL |
 | Mean and slow drift | `orcawave/drift_forces.py` | None | 1/11 | 6/8 (75.0%) | 115 | 161/161 (100.0%) | 52/52 (100.0%) | PARTIAL |
 | Per-axis vessel criteria | `vessel_seakeeping/workflow.py` | DNV-RP-C205 for spectra | 2/12 | 1/1 (100.0%) | 10 | 103/124 (83.1%) | 36/57 (63.2%) | PARTIAL |
-| Crane-tip operating limits | `marine_ops/installation/operability.py` | DNV-RP-H103, DNV-ST-N001 | 1/12 | 3/3 (100.0%) | 12 | 52/53 (98.1%) | 19/20 (95.0%) | PARTIAL |
-| Jumper lift decisions | `marine_ops/installation/go_no_go.py` | DNV-RP-H103, DNV-ST-N001 | 1/29 | 6/6 (100.0%) | 26 | 127/139 (91.4%) | 35/46 (76.1%) | STRONG |
+| Crane-tip operating limits | `marine_ops/installation/operability.py` | DNV-RP-H103, DNV-ST-N001 | 1/52 | 3/3 (100.0%) | 92 | 107/107 (100.0%) | 56/56 (100.0%) | PARTIAL |
+| Jumper lift decisions | `marine_ops/installation/go_no_go.py` | DNV-RP-H103, DNV-ST-N001 | 1/47 | 6/6 (100.0%) | 26 | 127/139 (91.4%) | 35/46 (76.1%) | STRONG |
 | Rolling motion decisions | `motion_forecast/decision.py` | Per criterion configuration | 1/8 | 1/2 (50.0%) | 8 | 42/42 (100.0%) | 8/8 (100.0%) | PARTIAL |
-| Wave-only weather windows | `orcaflex/weather_window.py` | C205, H103, N001, API RP 2MET | 1/17 | 6/7 (85.7%) | 50 | 103/103 (100.0%) | 36/38 (94.7%) | STRONG |
+| Wave-only weather windows | `orcaflex/weather_window.py` | C205, H103, N001, API RP 2MET | 1/26 | 6/7 (85.7%) | 76 | 126/126 (100.0%) | 40/42 (95.2%) | STRONG |
+
+The wave-only weather window row was remeasured on 2026-12-23 with Python 3.12, after the input checks of #6210, using the focused suite below. The other rows retain the original audit results.
 
 ## Per-module review
 
@@ -95,7 +97,7 @@ The public names below are defined in the modules. Package exports are narrower,
 
 ### `naval_architecture/hull_form.py`
 
-- `block_coefficient`, `prismatic_coefficient`, `midship_coefficient`, `waterplane_coefficient`, `displacement_from_cb`, `froude_number`, `wetted_surface_denny_mumford`, `series_60_cr` and `lcb_from_cb` supply geometry and resistance estimates. PNA, EN400 and Todd appear in the header. The Series 60 guard accepts wider coefficient and Froude ranges than the docstring.
+- `block_coefficient`, `prismatic_coefficient`, `midship_coefficient`, `waterplane_coefficient`, `displacement_from_cb`, `froude_number`, `wetted_surface_denny_mumford`, `series_60_cr` and `lcb_from_cb` supply geometry and resistance estimates. PNA, EN400 and Todd appear in the header. The Series 60 guard accepts wider coefficient and Froude ranges than the docstring. `vertical_prismatic_coefficient` and `volumetric_coefficient` (PNA Vol. I, p. 19) were added after the audit and are not referenced in the direct test file.
 - `rig_type_to_hull_form`, `estimate_rig_hull_dimensions` and `classify_rig_hull_geometry` support `validate_drilling_rig_hull_form`, `validate_drilling_rig_fleet` and `summarize_drilling_rig_hull_validation`. Results use `RigHullEstimate` and `RigHullValidation`. Each eligible record triggers a `HullLookup` in `hydrodynamics/hull_library/lookup.py`.
 - Coefficient tests and `test_vessel_fleet_adapter.py` cover synthetic records, missing draft and geometry mismatches. Batch validation, its summary and several invalid input paths remain unexecuted. Four external-data tests skipped.
 
@@ -108,13 +110,14 @@ The public names below are defined in the modules. Package exports are narrower,
 ### `orcaflex/viv_screening.py`
 
 - `VIVDirection`, `BoundaryCondition`, `strouhal_number` and `VIVScreeningInput` expose `reynolds_number`, `st`, `vortex_shedding_frequency`, `stability_parameter` and `check_reduced_velocity`. `BeamProperties` supplies `moment_of_inertia`, `bending_stiffness`, `boundary_constants`, `natural_frequency` and `natural_frequencies`.
-- `viv_screening` loops over modes and returns `VIVScreeningResult` with the first critical mode. `estimate_response_amplitude` uses a fixed cross-flow band. Docstrings cite C205 (2019) §9, F105 (2017) §§4–5 and Blevins. R2 H34 frames the wider VIV problem.
+- `viv_screening` loops over modes and returns `VIVScreeningResult` with the first critical mode. `estimate_response_amplitude` uses a fixed cross-flow band. `round_positive` rounds for presentation without turning a positive value into zero. Docstrings cite C205 (2019) §9, F105 (2017) §§4–5 and Blevins. R2 H34 frames the wider VIV problem.
 - Domain and parametric tests cover invalid bands, a pinned-beam hand calculation and JSON/CSV output through `orcaflex/viv_screening_workflow.py`. The nonpositive natural frequency guard was missed. Full fatigue assessment belongs to Domain 4.
 
 ### `hydrodynamics/wave_spectra.py`
 
 - `default_frequency_grid` and `WaveSpectra.generate_spectrum` dispatch `jonswap`, `pierson_moskowitz`, `bretschneider` and `issc`. `spectral_moment` supports inverse moments. `significant_height_from_spectrum`, `zero_crossing_period_from_spectrum`, `energy_period_from_spectrum`, `peak_frequency_from_spectrum`, `wave_power` and `spectrum_statistics` supply derived quantities.
 - `SpectrumBandCoverageError` is raised instead of rescaling a sampled band that excludes the spectral peak or holds less than `MIN_BAND_ENERGY_FRACTION` (50 %, a screening choice of the module, not a sourced value) of the spectrum m0. `operability_analysis` marks such a sea state as not evaluated.
+- Nonfinite or negative Hs, Tp and spectral density are refused, as is a JONSWAP gamma outside `JONSWAP_GAMMA_RANGE` (1 to 7).
 - Grid docstrings quantify truncation errors. Tail tests check quadrature, power and downstream fatigue. In `tests/marine_ops/marine_engineering/test_wave_spectra.py`, 1,000-point JONSWAP generation and moment integration passed the respective 10 ms and 1 ms limits. These are local timing checks.
 - **Observed overlap.** For Hs 4 m, Tp 10 s, gamma 3.3 and 21 equally spaced points from 0.2 to 1.2 rad/s, trapezoidal m0 was **1.0000 m²** here and **0.9421 m²** for `orcawave.wave_spectrum.jonswap`. This library scales the sampled band to Hs²/16. OrcaWave retains the analytical normalization and finite-band loss.
 
@@ -136,7 +139,7 @@ The public names below are defined in the modules. Package exports are narrower,
 - `vessel_seakeeping/workflow.py` uses `router` to compare each axis's occurrence-weighted percentage with a common target. Every axis must pass. The minimum percentage can exceed the proportion of states in which all axes pass together. Report tests rebuild per-axis results.
 - `marine_ops/installation/operability.py` searches Hs with `hs_limit_for_criterion`. `compute_operability` takes the lesser crane-tip heave and velocity limit per Tp, then applies a contingency factor. `weather_window_operability` weights the resulting envelope by scatter counts. Tests exercise both steps. Hook load and tilt appear in the overview but are absent from this minimum.
 - `evaluate_go_no_go` and `print_decision` apply jumper-specific rules to lift results. Tests exercise warning bands, multiple failures and missing conditions. The documented default for omitted splash-zone Hs is zero. `rolling_decision` in `motion_forecast/decision.py` instead checks one forecast series and time to threshold using `motion_forecast/criteria_defaults.yml`. Its decision tests and criteria-loading tests cover separate steps.
-- `ScatterDiagram`, `OperabilityInput` and `OperabilityTable` calculate wave-only occurrence. `analyse_persistence` returns `PersistenceResult` for consecutive windows. `SeasonalOperability` and `WoWEstimate` summarize availability and waiting time. The [worked example](../../examples/solvers/orcaflex/wave_only_operability.py) and tests verify that joint wind/current limits are rejected. The API RP 2MET citation is attached to seasonal summaries.
+- `ScatterDiagram`, `OperabilityInput` and `OperabilityTable` calculate wave-only occurrence. `analyse_persistence` returns `PersistenceResult` for consecutive windows. `SeasonalOperability` and `WoWEstimate` summarize availability and waiting time. `WoWEstimate.estimate_wow_hours()` and its alias `screening_wow_hours()` use the operability fraction. `replay_wow_hours` accepts equality at the Hs limit and excludes starts after the final feasible start. The [worked example](../../examples/solvers/orcaflex/wave_only_operability.py) and tests verify that joint wind/current limits are rejected. The API RP 2MET citation is attached to seasonal summaries.
 
 ## Integration diagram
 

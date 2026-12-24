@@ -27,8 +27,10 @@ from jinja2 import Environment, FileSystemLoader, select_autoescape
 from markupsafe import Markup
 
 from digitalmodel._output_paths import validate_output_paths
+from digitalmodel._report_signoff import sign_off
 from digitalmodel.reporting.calc_report import _DEFAULT_TEMPLATE, _template_parts
 from digitalmodel.reporting.figures import inline_plotlyjs, plotly_div
+from digitalmodel.reporting.display import NOT_EVALUATED, is_missing
 from digitalmodel.reporting.pdf import PdfMode, PdfStatus, render_pdf
 from digitalmodel.reporting.spec import FigureBlock, ReportSpec
 
@@ -146,8 +148,9 @@ def markdown_to_html(text: str) -> str:
 
 
 def _format_cell(value: Any) -> str:
-    if value is None:
-        return ""
+    # A missing result reads "not evaluated", never an empty cell or "nan" (#5438).
+    if is_missing(value):
+        return NOT_EVALUATED
     if isinstance(value, bool):
         return "yes" if value else "no"
     if isinstance(value, float):
@@ -166,6 +169,16 @@ def _flatten_echo(mapping: Mapping[str, Any], prefix: str = "") -> list[tuple[st
         else:
             rows.append((dotted, _format_cell(value)))
     return rows
+
+
+def _signoff_input(key: str) -> bool:
+    """Whether an echo key is an engineering input the sign-off should source.
+
+    ``report.*`` holds document-control notes, and ``verification_evidence``
+    holds the published values that the comparison section already cites.
+    """
+    parts = key.split(".")
+    return parts[0] != "report" and "verification_evidence" not in parts
 
 
 def _image_data_uri(image_path: str) -> str:
@@ -222,6 +235,12 @@ def render_html(spec: ReportSpec, *, pdf_status: str = PDF_STATUS_PLACEHOLDER,
     if assessment_presentation:
         template_name = "assessment_report.html.j2"
     template = _environment().get_template(template_name)
+    inputs = _flatten_echo(spec.input_echo)
+    document = spec.document
+    signoff = sign_off(
+        document.model_dump(),
+        ((key, document.input_sources.get(key)) for key, _ in inputs if _signoff_input(key)),
+    )
     return template.render(
         brand=BRAND,
         doc=spec.document,
@@ -231,7 +250,8 @@ def render_html(spec: ReportSpec, *, pdf_status: str = PDF_STATUS_PLACEHOLDER,
         appendices=spec.appendices,
         letters=APPENDIX_LETTERS,
         provenance=spec.provenance,
-        input_echo=_flatten_echo(spec.input_echo),
+        input_echo=inputs,
+        signoff=signoff,
         figure_html=_figure_html(spec.figure_blocks()),
         plotlyjs=inline_plotlyjs() if spec.has_plotly() else "",
         house_css=house_css,

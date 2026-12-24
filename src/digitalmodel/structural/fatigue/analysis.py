@@ -31,9 +31,14 @@ from typing import Dict, Optional, Union, Tuple, List, Literal, Any
 from dataclasses import dataclass, field
 from pathlib import Path
 import logging
+import copy
+import math
 import json
 from datetime import datetime
 import warnings
+
+from digitalmodel.common.limits import within_limit
+from digitalmodel.reporting.display import NOT_EVALUATED
 
 # np.trapezoid was added in NumPy 2.0; fall back to np.trapz for 1.x
 
@@ -51,6 +56,7 @@ from .frequency_domain import (
     FrequencyDomainBase, DirlikMethod, TovoBenasciuttiMethod,
     NarrowBandMethod, ResponsePSDCalculator
 )
+from digitalmodel.common.inputs import require_inputs
 
 _trapezoid = getattr(np, "trapezoid", None) or np.trapz
 
@@ -59,6 +65,43 @@ logger = logging.getLogger(__name__)
 # Type aliases
 AnalysisInput = Union[np.ndarray, pd.Series, pd.DataFrame]
 AnalysisResults = Dict[str, Any]
+
+
+def _is_missing(value: Any) -> bool:
+    """True for None and for a NaN of a real-number scalar: float, NumPy
+    scalars and Decimal (anything ``float()`` accepts, strings excluded)."""
+    if value is None:
+        return True
+    if isinstance(value, (str, bytes)):
+        return False
+    try:
+        return math.isnan(float(value))
+    except (TypeError, ValueError, OverflowError):
+        return False
+
+
+def _side(value: float, limit: float) -> int:
+    """-1, 0 or 1: ``value`` below, at (to within_limit's tolerance) or above ``limit``."""
+    if within_limit(value, limit) and within_limit(limit, value):
+        return 0
+    return -1 if value < limit else 1
+
+
+def _shown(value: Any, digits: int, limits: Tuple[float, ...], max_digits: int = 12) -> str:
+    """Report text of a result: 'not evaluated' when missing; otherwise ``digits``
+    decimals, plus as many more as are needed for the shown number to sit on the
+    same side of every one of ``limits`` as the full value does (#5438)."""
+    if _is_missing(value):
+        return NOT_EVALUATED
+    value = float(value)
+    if not math.isfinite(value):
+        return f"{value:.{digits}f}"
+    sides = [_side(value, limit) for limit in limits]
+    for n in range(digits, max_digits + 1):
+        shown = round(value, n)
+        if all(_side(shown, limit) == side for limit, side in zip(limits, sides)):
+            return f"{shown:.{n}f}"
+    return repr(value)
 
 
 @dataclass
@@ -385,7 +428,8 @@ class FatigueAnalysisEngine:
         results = {
             'analysis_type': 'time_domain',
             'timestamp': datetime.now().isoformat(),
-            'configuration': self.config,
+            # A copy: a later change to self.config must not alter this result (#5925 review).
+            'configuration': copy.copy(self.config),
             'input_statistics': {
                 'n_points': len(stress),
                 'duration': float(time[-1] - time[0]) if len(time) > 1 else 0.0,
@@ -487,7 +531,8 @@ class FatigueAnalysisEngine:
         results = {
             'analysis_type': 'frequency_domain',
             'timestamp': datetime.now().isoformat(),
-            'configuration': self.config,
+            # A copy: a later change to self.config must not alter this result (#5925 review).
+            'configuration': copy.copy(self.config),
             'input_statistics': {
                 'frequency_range': (float(frequency[0]), float(frequency[-1])),
                 'n_frequency_points': len(frequency),
@@ -732,16 +777,17 @@ class FatigueAnalysisEngine:
 
         # Check damage level
         total_damage = damage_result.get('total_damage', 0.0)
-        if total_damage > 1.0:
+        if not within_limit(total_damage, 1.0):
             validation.add_warning("Total damage exceeds 1.0 - structure may have failed")
         elif total_damage > 0.5:
             validation.add_warning("High damage level detected - detailed inspection recommended")
 
         # Check safety factor
         safety_factor = damage_result.get('safety_factor', np.inf)
-        if safety_factor < self.config.safety_factor_target:
+        if not within_limit(self.config.safety_factor_target, safety_factor):
             validation.add_error(
-                f"Safety factor {safety_factor:.2f} below target {self.config.safety_factor_target}"
+                f"Safety factor {_shown(safety_factor, 2, (self.config.safety_factor_target,))}"
+                f" below target {self.config.safety_factor_target}"
             )
         elif safety_factor < self.config.safety_factor_target * 1.5:
             validation.add_warning("Safety factor close to minimum acceptable level")
@@ -895,22 +941,34 @@ class FatigueAnalysisEngine:
 
         # Damage Results
         damage_result = analysis_result['damage_results']
+        total_damage = damage_result.get('total_damage')
+        # A missing damage leaves no safety factor or life fraction (#5438):
+        # analyze_psd stores inf for a NaN damage, which must not read as safe.
+        missing = _is_missing(total_damage)
+        safety_factor = None if missing else damage_result.get('safety_factor')
+        life_used = None if missing else damage_result.get('life_fraction_used')
         report_lines.extend([
             "FATIGUE DAMAGE ASSESSMENT",
             "-" * 40,
-            f"Total Damage: {damage_result['total_damage']:.6f}",
-            f"Safety Factor: {damage_result['safety_factor']:.2f}",
-            f"Life Fraction Used: {damage_result.get('life_fraction_used', 0):.1%}",
+            f"Total Damage: {_shown(total_damage, 6, (1.0,))}",
+            # The target the result was calculated with, not this writer's (#5925 review).
+            "Safety Factor: "
+            f"{_shown(safety_factor, 2, (1.0, config.safety_factor_target))}",
+            # float before scaling: 100 * np.int32(2**30) wraps to 0 (#5925 review).
+            "Life Fraction Used: "
+            f"{_shown(None if _is_missing(life_used) else 100.0 * float(life_used), 1, (100.0,))}"
+            f"{'' if _is_missing(life_used) else '%'}",
             ""
         ])
 
         # Engineering Assessment
-        total_damage = damage_result['total_damage']
-        if total_damage < 0.1:
+        if missing:
+            assessment = "NOT EVALUATED - total damage is missing"
+        elif total_damage < 0.1:
             assessment = "ACCEPTABLE - Low damage, structure is safe"
         elif total_damage < 0.5:
             assessment = "MONITOR - Moderate damage, increase inspection frequency"
-        elif total_damage < 1.0:
+        elif within_limit(total_damage, 1.0):
             assessment = "CONCERN - High damage, detailed inspection required"
         else:
             assessment = "CRITICAL - Damage exceeds limit, immediate action required"
@@ -1031,6 +1089,7 @@ def quick_frequency_domain_analysis(stress_psd: np.ndarray,
     AnalysisResults
         Analysis results
     """
+    require_inputs(duration=(duration, 'positive'))  # #5364
     config = FatigueAnalysisConfig(
         sn_standard=sn_standard,
         sn_curve_class=sn_curve_class,

@@ -26,7 +26,7 @@ The mud's effective annular velocity from pipe motion uses Burkhardt's mud
 ``V_e`` is fed into the same Bingham-Plastic annular friction model as
 :class:`digitalmodel.well.drilling.hydraulics.WellboreHydraulics`::
 
-    dp = [ PV * V_e / (239400 * D_eq^2) + YP / (200 * D_eq) ] * TVD     [psi]
+    dp = [ PV * V_e / (59850 * D_eq^2) + YP / (200 * D_eq) ] * TVD      [psi]
 
 and converted to an equivalent mud-weight swing ``dEMW = dp / (0.052 * TVD)``.
 
@@ -43,12 +43,35 @@ from __future__ import annotations
 
 import math
 
+import numpy as np
+
+from digitalmodel.common.validate import finite
+
 __all__ = ["SwabSurgeResult", "TripSpeedLimit", "SwabSurge"]
 
 # Friction constants (identical to WellboreHydraulics; SI-derived field units).
-_K_VISCOUS = 239400.0
+_K_VISCOUS = 59850.0  # gap D_eq/2 in 12*mu*v/h^2 (#5434); was 239400
 _K_YIELD = 200.0
 _PSI_PER_PPG_FT = 0.052
+
+
+def _check_clinging_constant(value: object) -> float:
+    """Return Burkhardt's Kc as a float in [0, 1], or raise ValueError.
+
+    Kc is the fraction of pipe speed carried by mud clinging to the pipe, so
+    it is accepted only as a finite real number with 0 <= Kc <= 1. Booleans,
+    None, strings and other non-numeric types are refused (#6344).
+    """
+    if isinstance(value, (bool, np.bool_)) or not isinstance(
+        value, (int, float, np.integer, np.floating)
+    ):
+        raise ValueError(
+            f"clinging_constant must be a real number, got {type(value).__name__}"
+        )
+    kc = float(value)
+    if not math.isfinite(kc) or not 0.0 <= kc <= 1.0:
+        raise ValueError(f"clinging_constant must be finite and in [0, 1], got {kc}")
+    return kc
 
 
 class SwabSurgeResult:
@@ -126,6 +149,13 @@ class SwabSurge:
         clinging_constant: float = 0.45,
         pipe_config: str = "closed",
     ) -> None:
+        pipe_od = finite("pipe_od", pipe_od)
+        pipe_id = finite("pipe_id", pipe_id)
+        hole_diameter = finite("hole_diameter", hole_diameter)
+        mud_weight = finite("mud_weight", mud_weight)
+        tvd = finite("tvd", tvd)
+        plastic_viscosity = finite("plastic_viscosity", plastic_viscosity)
+        yield_point = finite("yield_point", yield_point)
         if hole_diameter <= pipe_od:
             raise ValueError("hole_diameter must exceed pipe_od")
         if pipe_id >= pipe_od:
@@ -136,6 +166,7 @@ class SwabSurge:
             raise ValueError("PV and YP must be >= 0")
         if pipe_config not in ("closed", "open"):
             raise ValueError("pipe_config must be 'closed' or 'open'")
+        kc = _check_clinging_constant(clinging_constant)
 
         self.pipe_od = float(pipe_od)
         self.pipe_id = float(pipe_id)
@@ -144,7 +175,7 @@ class SwabSurge:
         self.tvd = float(tvd)
         self.plastic_viscosity = float(plastic_viscosity)
         self.yield_point = float(yield_point)
-        self.clinging_constant = float(clinging_constant)
+        self.clinging_constant = kc
         self.pipe_config = pipe_config
 
     # -- geometry ----------------------------------------------------------
@@ -163,6 +194,7 @@ class SwabSurge:
 
     def effective_velocity(self, trip_speed_ft_min: float) -> float:
         """Effective annular mud velocity from pipe motion, ft/min."""
+        trip_speed_ft_min = finite("trip_speed_ft_min", trip_speed_ft_min)
         return abs(trip_speed_ft_min) * (
             self.clinging_constant + self.displacement_factor()
         )
@@ -232,6 +264,7 @@ class SwabSurge:
 
     def evaluate(self, trip_speed_ft_min: float) -> SwabSurgeResult:
         """Swab and surge equivalent mud weights at a tripping speed."""
+        trip_speed_ft_min = finite("trip_speed_ft_min", trip_speed_ft_min)
         p = self.pressure(trip_speed_ft_min)
         demw = self._demw(p)
         return SwabSurgeResult(
@@ -267,6 +300,8 @@ class SwabSurge:
         Swab limit: pulling out must not drop EMW below the pore pressure.
         Surge limit: running in must not raise EMW above the fracture gradient.
         """
+        pore_pressure_emw_ppg = finite("pore_pressure_emw_ppg", pore_pressure_emw_ppg)
+        fracture_emw_ppg = finite("fracture_emw_ppg", fracture_emw_ppg)
         swab_margin_ppg = self.mud_weight - pore_pressure_emw_ppg
         surge_margin_ppg = fracture_emw_ppg - self.mud_weight
         swab_dp = max(0.0, swab_margin_ppg) * _PSI_PER_PPG_FT * self.tvd

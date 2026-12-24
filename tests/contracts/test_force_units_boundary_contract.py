@@ -532,7 +532,7 @@ def test_envelope_von_mises_n_to_kn_seam():
         criteria=criteria,
         offsets_pct=[0.0],
         current_speeds_mps=[0.0],
-        seastates=[SeaState(hs_m=0.0, tp_s=8.0)],
+        seastates=[SeaState(hs_m=0.0, tp_s=8.0)], constant_tension=True
     )
     util = float(result.per_limit_utilisation["von_mises"][0, 0, 0])
 
@@ -610,7 +610,7 @@ def test_drift_off_kn_to_n_seam_go_nogo_flip():
         length_m=1500.0,
         tension_n=2.0e6,
         criteria=criteria,
-        config=config,
+        config=config, constant_tension=True
     )
     # correct N conversion -> net drift force > 0 -> a NO-GO verdict
     assert res.status in (DRIFT_OFF, ESCALATE)
@@ -683,7 +683,7 @@ def test_sling_tension_kn_seam():
     """``installation_analysis.SlingConfig.calculate_sling_tension(hook_load_kN)``
     -- same-class kN seam. Hand-calc with defaults (n=4, 60 deg, SKF=1.33,
     tilt=1.05):
-        T = W*SKF*tilt/(n*sin60) = 5000*1.33*1.05/(4*0.8660254) = 2015.7 kN
+        T = W*SKF*tilt/(n*sin60) = 5000*1.33*1.05/(4*0.8660254) = 2015.67 kN
     SKF: DNVGL-ST-E273, 2.7-3 Portable offshore units, April 2016, §3.5.5.
     """
     from digitalmodel.orcaflex.installation_analysis import SlingConfig
@@ -693,8 +693,8 @@ def test_sling_tension_kn_seam():
     out = cfg.calculate_sling_tension(hook_load_kN)
 
     sin60 = math.sin(math.radians(60.0))
-    expected_t = round(5000.0 * 1.33 * 1.05 / (4.0 * sin60), 1)  # 2015.7
-    assert out["sling_tension_per_leg_kN"] == expected_t
+    expected_t = 5000.0 * 1.33 * 1.05 / (4.0 * sin60)  # 2015.674 kN, unrounded (#6348)
+    assert out["sling_tension_per_leg_kN"] == pytest.approx(expected_t, rel=1e-12, abs=0)
     assert _in_window("sling_tension_kn", out["sling_tension_per_leg_kN"])
     assert _in_window("mooring_mbl_kn", cfg.sling_mbl_kN)  # 2000 kN sling MBL
     # a x1000 hook-load slip -> ~1.9e6 kN; a div-1000 slip -> ~1.9 kN; both out

@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import csv
 import math
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -38,8 +39,10 @@ from digitalmodel.current_loads import (
     slab_profile,
     spread_by_step,
     spread_summary,
+    spread_table_markdown,
 )
 from digitalmodel.current_loads import lookup
+from digitalmodel.current_loads.codes import PostCriticalReynoldsWarning, dnv_cd_reynolds_check
 from digitalmodel.current_loads.sources import MissingCodeValue, parse_register
 
 K = 0.5 * 1025.0 * 0.65 * 1.0
@@ -161,7 +164,8 @@ def test_reynolds_reference_case():
 
 
 def test_reference_spread_and_steps():
-    rows = reference_spread()
+    with pytest.warns(PostCriticalReynoldsWarning):
+        rows = reference_spread()
     summary = spread_summary(rows)
     assert summary["force_min"] == pytest.approx(25909.72, rel=1e-6)
     assert summary["force_max"] == pytest.approx(53812.5, rel=1e-9)  # slab, Cd 1.05
@@ -170,6 +174,69 @@ def test_reference_spread_and_steps():
     assert steps["profile"]["force"] == pytest.approx(9 / 7, rel=1e-9)
     assert steps["profile"]["moment"] == pytest.approx(8 / 7, rel=1e-9)
     assert steps["cd"]["force"] == pytest.approx(1.05 / 0.65)
+
+
+def test_missing_2sk_coefficient_is_not_borrowed():
+    rows = reference_spread(surface_speed=2.0)
+    missing = next(r for r in rows if r.basis.code == "API RP 2SK")
+    assert missing.basis.cd is None and missing.load is None and missing.f_surface is None
+    assert "not established" in spread_table_markdown([missing])
+    assert spread_summary(rows) == spread_summary([r for r in rows if r is not missing])
+    with pytest.raises(ValueError, match="no total-current loads"):
+        spread_summary([missing])
+    # Explicit input remains a what-if calculation: 0.5 * 1025 * 2² * 0.8 * 100.
+    supplied = reference_spread(cd_2sk=0.8, surface_speed=2.0)
+    example = next(r for r in supplied if r.basis.code == "API RP 2SK")
+    assert example.basis.cd_basis == "input"
+    assert example.load.force == pytest.approx(164000)
+
+
+def test_one_metre_verification_by_code():
+    # x = height above bed / 100 m. The member spans x = 0.75 to 0.76.
+    # Divide the integral of x^(2 alpha) by its width 0.01.
+    # For linear shear the mean square is (a² + ab + b²) / 3.
+    factors = {
+        "slab": 1.0,
+        "power_1_5": 500 / 7 * (0.76 ** (7 / 5) - 0.75 ** (7 / 5)),
+        "power_1_7": 700 / 9 * (0.76 ** (9 / 7) - 0.75 ** (9 / 7)),
+        "linear_shear": (0.76**2 + 0.76 * 0.75 + 0.75**2) / 3,
+    }
+    path = REPO / "docs/domains/current/current-1m-verification.csv"
+    with path.open(newline="", encoding="utf-8") as fh:
+        rows = list(csv.DictReader(fh))
+    assert rows == lookup.verification_rows()
+    assert {(r["water_depth_m"], r["surface_speed_m_per_s"], r["top_m"], r["bottom_m"])
+            for r in rows} == {("100", "2", "24", "25")}
+    indexed = {(r["profile"], r["code"], r["surface"]): r for r in rows}
+    assert len(indexed) == len(rows) == len(factors) * 7
+    for profile, factor in factors.items():
+        for code, prefix in (("DNV-RP-C205", "dnv.cd.steady_"),
+                             ("API RP 2A-WSD", "api2a.cd."),
+                             ("ISO 19902", "iso19902.cd.")):
+            for surface, cd in (("smooth", 0.65), ("rough", 1.05)):
+                row = indexed[profile, code, surface]
+                assert row["cd_basis"] == prefix + surface
+                assert row["cd_status"] == ("confirmed" if code == "DNV-RP-C205" else "to verify")
+                assert float(row["cd"]) == cd
+                assert float(row["profile_factor"]) == pytest.approx(factor, abs=5e-9)
+                assert float(row["K"]) == pytest.approx(cd * factor, abs=5e-9)
+                # Slab with Cd = 1: 0.5 * 1025 * 2² * 1 * 1 = 2050 N.
+                assert float(row["force_N"]) == pytest.approx(2050 * cd * factor, abs=0.0005)
+                assert float(row["code_max_min"]) == 1.0
+        missing = indexed[profile, "API RP 2SK", "not established"]
+        for key in ("cd", "cd_status", "K", "force_N", "code_max_min"):
+            assert missing[key] == "not established"
+
+
+def test_code_spread_compares_only_like_surfaces(monkeypatch):
+    # Synthetic sensitivity check. Double one smooth input, leaving rough unchanged.
+    bases = lookup.reference_bases()
+    varied = [replace(b, cd=2 * b.cd) if b.cd_basis == "api2a.cd.smooth" else b for b in bases]
+    monkeypatch.setattr(lookup, "reference_bases", lambda: varied)
+    ratios = {"smooth": 2.0, "rough": 1.0}
+    for row in lookup.verification_rows():
+        if row["surface"] in ratios:
+            assert float(row["code_max_min"]) == ratios[row["surface"]]
 
 
 def test_register_entries_cite_clause_and_status():
@@ -201,3 +268,182 @@ def test_lookup_rows_hand_values():
     r = rows[("power_1_7", "100", "100", "2")]
     assert float(r["total_force_kN"]) == pytest.approx(159.4444, abs=1e-4)
     assert math.isclose(float(r["f_at_depth_N_per_m"]), 0.0)
+
+
+# --------------------------------------------------------------- issue #5198
+# Entries confirmed from the repository's wind register, which records a read of
+# the public October 2010 copy of DNV-RP-C205: Sec. 6.7.1.5, p. 56.
+
+WIND_REGISTER = REPO / "src/digitalmodel/wind/data/wind_basis_register.yml"
+CONFIRMED_5198 = (
+    "dnv.cd.steady_smooth",
+    "dnv.cd.steady_rough",
+    "dnv.cd.steady_transition",
+    "dnv.cd.steady_reynolds_min",
+)
+
+
+def _wind_cds():
+    import yaml
+
+    with open(WIND_REGISTER, encoding="utf-8") as fh:
+        entry = yaml.safe_load(fh)["values"]["cylinder.dnv.cds"]
+    assert entry["locator_status"] == "confirmed"
+    assert entry["locator"].startswith("6.7.1.5, p. 56")
+    return entry
+
+
+def test_confirmed_entries_cite_6_7_1_5_and_their_source():
+    reg = load_register()
+    for key in CONFIRMED_5198:
+        assert reg[key].clause_status == "confirmed", key
+        assert reg[key].clause.startswith("Sec. 6.7.1.5, p. 56"), key
+    # Sec. 6.7.2 (the register's former citation) is no longer cited for C_DS.
+    assert not any("6.7.2" in reg[k].clause for k in CONFIRMED_5198)
+
+
+def test_6_7_1_5_smooth_and_rough_limits_match_the_read_record():
+    """Sec. 6.7.1.5: C_DS = 0.65 below k/D 1e-4 and 1.05 above 1e-2."""
+    cds = _wind_cds()["value"]
+    reg = load_register()
+    assert reg["dnv.cd.steady_smooth"].value == cds["smooth"] == 0.65
+    assert reg["dnv.cd.steady_rough"].value == cds["rough"] == 1.05
+    assert dnv_cd_steady(1e-5) == cds["smooth"]
+    assert dnv_cd_steady(2e-2) == cds["rough"]
+
+
+def test_6_7_1_5_transition_matches_the_read_record():
+    """Sec. 6.7.1.5: C_DS = (29 + 4 log10(k/D)) / 20 for 1e-4 < k/D < 1e-2."""
+    cds = _wind_cds()["value"]
+    for ratio in (2e-4, 1e-3, 5e-3):
+        expected = (cds["a"] + cds["b"] * math.log10(ratio)) / cds["div"]
+        assert dnv_cd_steady(ratio) == pytest.approx(expected, rel=1e-12)
+    # hand value: k/D = 1e-3 -> (29 - 12) / 20 = 0.85
+    assert dnv_cd_steady(1e-3) == pytest.approx(0.85, rel=1e-12)
+
+
+def test_6_7_1_5_reynolds_limit_and_reference_case_warning():
+    """Sec. 6.7.1.5 applies for Re > 1e6; the reference case is at about 8.4e5."""
+    assert "Re > 1e6" in _wind_cds()["locator"]
+    check = dnv_cd_reynolds_check(1.0, 1.0)
+    assert check["reynolds_min"] == 1.0e6
+    assert check["reynolds"] == pytest.approx(1.0 / 1.19e-6)  # 840 336
+    assert check["below_range"] is True
+    with pytest.warns(PostCriticalReynoldsWarning, match="8.4e\\+05"):
+        reference_spread()
+    # 2 m/s on a 1 m member: Re = 1.68e6, inside the range, no warning
+    assert dnv_cd_reynolds_check(1.0, 2.0)["below_range"] is False
+    import warnings
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", PostCriticalReynoldsWarning)
+        reference_spread(surface_speed=2.0)
+
+
+def test_roughness_table_reference_and_status():
+    """Table 6-1 steel values match the read record; marine growth stays unconfirmed."""
+    import yaml
+
+    with open(WIND_REGISTER, encoding="utf-8") as fh:
+        wind = yaml.safe_load(fh)["values"]["cylinder.dnv.roughness_m"]
+    assert wind["locator"] == "Table 6-1, p. 56"
+    k = load_register()["dnv.roughness.k"]
+    assert k.clause.startswith("Table 6-1, p. 56")
+    assert k.value["steel_new_uncoated"] == wind["value"]["new_uncoated"]
+    assert k.value["steel_painted"] == wind["value"]["painted"]
+    assert k.value["steel_highly_corroded"] == wind["value"]["highly_corroded"]
+    assert k.clause_status == "to verify"
+
+
+def test_entries_still_to_verify_count():
+    """Issue #5198: 18 entries were 'to verify'; three of them were confirmed.
+
+    Issue #5705: five more were confirmed against the public October 2010 copy of
+    DNV-RP-C205 (tidal exponent, wind-current reference depth and factor,
+    superposition, sea water viscosity); sea water density became a module value.
+    """
+    statuses = [v.clause_status for v in load_register().values()]
+    assert statuses.count("to verify") == 10
+
+
+def test_iso19901_profile_locator_is_clause_9_currents():
+    """Issue #6068: ISO 19901-1:2015 has Currents in Clause 9; Clause 8 is Waves.
+
+    Read from the public contents preview of STN EN ISO 19901-1:2016 (the
+    second edition, which supersedes the 2005 edition). The locator changes,
+    the entry stays 'to verify'.
+    """
+    entry = load_register()["iso19901.profile.rule"]
+    assert isinstance(entry.clause, str)
+    assert entry.clause.startswith("ISO 19901-1:2015 (2nd ed.) Clause 9 Currents")
+    assert "9.3 current profile" in entry.clause
+    assert "9.4 current profile stretching" in entry.clause
+    assert "Clause 8 Currents" not in entry.clause
+    assert "Clause 8 is Waves" in entry.clause
+    assert entry.clause_status == "to verify"
+
+
+def test_api2sk_profile_locator_is_3_5_current():
+    """Issue #6068: API RP 2SK 3rd ed. has current criteria in 3.5 Current.
+
+    Read from API's May 2008 Addendum contents: Section 3 is Environmental
+    Criteria (3.5 Current); Section 4 is Environmental Forces and Vessel Motions.
+    """
+    entry = load_register()["api2sk.profile.rule"]
+    assert isinstance(entry.clause, str)
+    assert entry.clause.startswith("Sec. 3.5 Current, under Sec. 3 Environmental Criteria")
+    assert "Sec. 4 environmental criteria" not in entry.clause
+    assert "Sec. 4 is Environmental Forces and Vessel Motions" in entry.clause
+    assert entry.clause_status == "to verify"
+
+
+@pytest.mark.parametrize("speed", [float("nan"), float("inf"), -float("inf"), -0.1])
+def test_drag_per_metre_refuses_non_finite_or_negative_speed(speed):
+    """Issue #6366: a NaN or infinite speed raises, as reynolds_number does."""
+    with pytest.raises(ValueError, match="speed must be finite and >= 0"):
+        drag_per_metre(speed, 1.0, 1.0)
+
+
+@pytest.mark.parametrize("speed", [float("nan"), float("inf")])
+def test_drag_per_metre_refuses_numpy_non_finite_speed(speed):
+    import numpy as np
+
+    for typed in (np.float64(speed), np.float32(speed)):
+        with pytest.raises(ValueError, match="speed must be finite and >= 0"):
+            drag_per_metre(typed, 1.0, 1.0)
+
+
+@pytest.mark.parametrize(
+    "speed, diameter, cd, rho",
+    [(1e200, 1e200, 1.0, 1025.0), (1e155, 1.0, 1.0, 1025.0), (1.0, 1e200, 1e200, 1025.0)],
+)
+def test_drag_per_metre_refuses_overflowed_result(speed, diameter, cd, rho):
+    """Issue #6366: finite inputs whose product overflows to inf raise."""
+    with pytest.raises(ValueError, match="not finite"):
+        drag_per_metre(speed, diameter, cd, rho)
+
+
+def test_drag_per_metre_float32_speed_computes_in_float64():
+    """A float32 speed of 1e20 squares past the float32 range (3.4e38); the
+    result is 0.5 * 1025 * 1 * 1 * 1e40 = 5.125e42 N/m, finite in float64."""
+    import numpy as np
+
+    result = drag_per_metre(np.float32(1e20), 1.0, 1.0)
+    assert type(result) is float
+    assert result == pytest.approx(0.5 * 1025.0 * float(np.float32(1e20)) ** 2, rel=1e-12)
+
+
+def test_drag_per_metre_accepts_numpy_integer_and_zero_speed():
+    """D = 0.5 m, Cd = 1.05, V = 2 m/s: 0.5 * 1025 * 1.05 * 0.5 * 4 = 1076.25 N/m."""
+    import numpy as np
+
+    assert drag_per_metre(np.int32(2), 0.5, 1.05) == pytest.approx(1076.25, rel=1e-12)
+    assert drag_per_metre(np.int64(2), np.int32(1), 1.05) == pytest.approx(2152.5, rel=1e-12)
+    assert drag_per_metre(0.0, 1.0, 1.0) == 0.0
+    assert drag_per_metre(np.int32(0), 1.0, 1.0) == 0.0
+
+
+@pytest.mark.parametrize("speed", [None, "1.0", "fast"])
+def test_drag_per_metre_refuses_non_numeric_speed(speed):
+    with pytest.raises(TypeError):
+        drag_per_metre(speed, 1.0, 1.0)

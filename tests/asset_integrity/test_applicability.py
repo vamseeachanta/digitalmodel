@@ -20,6 +20,7 @@ import pytest
 
 from digitalmodel.asset_integrity import corroded_pipe as cp
 from digitalmodel.asset_integrity import dnv_rp_f101 as dnv
+from digitalmodel.asset_integrity.dnv_rp_f101 import DNV_F101_FACTORED_DEPTH_FLAG
 from digitalmodel.asset_integrity.applicability import (
     API579_FOLIAS_LAMBDA_FLAG,
     B31G_RELATIVE_DEPTH_FLAG,
@@ -170,21 +171,32 @@ def test_dnv_single_defect_no_flag_at_limit():
 
 def test_dnv_psf_flags_depth_and_sizing_std_independently():
     both = dnv.dnv_f101_psf(
-        D=20.0, t=0.5, d=0.45, L=4.0, smts_psi=66_700.0, std_rel_depth=0.20
+        D=20.0, t=0.5, d=0.45, L=4.0, smts_psi=66_700.0, std_rel_depth=0.20,
+        edition="2010", safety_class="high", measurement_method="absolute",
     )
     assert both.applicability.ok is False
+    # d/t 0.90 with StD 0.20: (d/t)* = 1.300496 and gamma_d (d/t)* = 2.0587,
+    # so the factored-depth guard (#1146, #5749) also leaves no capacity.
+    assert both.allowable_pressure_psi == 0.0
     assert both.applicability.flags == [
+        DNV_F101_FACTORED_DEPTH_FLAG,
         DNV_F101_RELATIVE_DEPTH_FLAG,
         DNV_F101_SIZING_STD_FLAG,
     ]
     assert both.details["applicability_note"] == "; ".join(both.applicability.notes)
 
+    # d/t 0.10 keeps gamma_d (d/t)* = 1.583 x 0.500496 = 0.792 below 1; at
+    # d/t 0.40 the factored depth is 1.267 and the depth guard also fires.
     std_only = dnv.dnv_f101_psf(
-        D=20.0, t=0.5, d=0.20, L=4.0, smts_psi=66_700.0, std_rel_depth=0.20
+        D=20.0, t=0.5, d=0.05, L=4.0, smts_psi=66_700.0, std_rel_depth=0.20,
+        edition="2010", safety_class="high", measurement_method="absolute",
     )
     assert std_only.applicability.flags == [DNV_F101_SIZING_STD_FLAG]
 
-    clean = dnv.dnv_f101_psf(D=20.0, t=0.5, d=0.20, L=4.0, smts_psi=66_700.0)
+    clean = dnv.dnv_f101_psf(
+        D=20.0, t=0.5, d=0.20, L=4.0, smts_psi=66_700.0, std_rel_depth=0.08,
+        edition="2010", safety_class="high", measurement_method="absolute",
+    )
     assert clean.applicability.ok is True and clean.applicability.flags == []
 
 
@@ -202,9 +214,12 @@ def test_dnv_interacting_propagates_governing_case_flag():
     assert ok.applicability.ok is True
 
 
-def test_dnv_safety_class_factors_are_explicit_inputs_with_documented_defaults():
-    # Defaults reproduce the historical scalar PSFs (Very-High / absolute, StD 0.08).
-    r = dnv.dnv_f101_psf(D=20.0, t=0.5, d=0.2, L=4.0, smts_psi=66_700.0)
+def test_dnv_safety_class_factors_are_explicit_inputs():
+    # Very-High / absolute / StD 0.08 gives the historical scalar gamma_m.
+    r = dnv.dnv_f101_psf(
+        D=20.0, t=0.5, d=0.2, L=4.0, smts_psi=66_700.0, edition="2015",
+        safety_class="very high", measurement_method="absolute", std_rel_depth=0.08,
+    )
     assert r.details["safety_class"] == "very high"
     assert r.details["gamma_m"] == pytest.approx(0.77)
     # epsilon_d quadratic at StD 0.08 is 1.0031, i.e. the legacy scalar 1.0
@@ -216,8 +231,10 @@ def test_dnv_safety_class_factors_are_explicit_inputs_with_documented_defaults()
         d=0.2,
         L=4.0,
         smts_psi=66_700.0,
+        edition="2015",
         safety_class="medium",
         measurement_method="relative",
+        std_rel_depth=0.08,
     )
     assert med.details["gamma_m"] == pytest.approx(0.85)
     assert med.details["safety_class"] == "medium"
@@ -226,13 +243,15 @@ def test_dnv_safety_class_factors_are_explicit_inputs_with_documented_defaults()
 # --- findings 5 / 11: Level 2 Folias lambda cap is flagged, not silent ------
 def _lml_grid(n_rows: int) -> pd.DataFrame:
     # Uniform 0.42 in against a 0.50 in nominal: every row is a "flaw" row
-    # (below 0.9 t_nom), so L_a = n_rows (unit row spacing).
+    # (below 0.9 t_nom), so L_a = n_rows at the 1 in row pitch the callers
+    # pass explicitly (generated labels are not a pitch, #3851).
     return pd.DataFrame(np.full((n_rows, 4), 0.42))
 
 
 def test_level2_lml_flags_lambda_beyond_table_range():
     # t_min 0.45 > t_mm 0.42 -> Rt = 0.933 < 1, so M_t participates in the RSF.
-    engine = Level2Engine("LML", nominal_od_in=12.75, nominal_wt_in=0.5, t_min_in=0.45)
+    engine = Level2Engine("LML", nominal_od_in=12.75, nominal_wt_in=0.5, t_min_in=0.45,
+                          row_spacing_in=1.0)
     long_flaw = engine.evaluate(_lml_grid(60))
     assert long_flaw["rt"] < 1.0
     assert long_flaw["lambda"] > _LAMBDA_UPPER
@@ -339,7 +358,8 @@ _INDEXED_KEYS = {
 def test_assess_component_escalates_on_flag_and_exposes_applicability():
     # 2650 psi -> B31.8 t_min = 0.453 in > t_mm = 0.42 in, so Rt < 1 and the
     # 60-row flaw (lambda ~ 33) exercises the frozen Folias factor.
-    res = assess_component(_pipe(2650.0), _lml_grid(60), force_type="LML")
+    res = assess_component(_pipe(2650.0), _lml_grid(60), force_type="LML",
+                           row_spacing_in=1.0)
     assert res.t_min_in > res.t_measured_min_in
     assert res.applicability.ok is False
     assert res.applicability.flags == [API579_FOLIAS_LAMBDA_FLAG]

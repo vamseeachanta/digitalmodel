@@ -127,9 +127,11 @@ class VesselBuilder(BaseBuilder):
                 theta = roller.arc_length / radius
                 sx = origin[0] - radius * math.sin(theta)
                 sz = origin[2] - radius * (1 - math.cos(theta)) + roller.z_offset
+                # The arc lies in the vertical plane through the stinger
+                # origin, as the firing-line supports above (#4954).
                 supports.append({
                     "SupportType": roller.support_type,
-                    "SupportPosition": [round(sx, 3), 0, round(sz, 3)],
+                    "SupportPosition": [round(sx, 3), origin[1], round(sz, 3)],
                     "SupportOrientation": [0, 0, 0],
                 })
 

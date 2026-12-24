@@ -86,7 +86,16 @@ def test_complete_bundle_and_reference_differences(packaging, tmp_path):
     assert differences["difference_count"] == len(differences["differences"])
     assert differences["difference_count"] > 0
     assert differences["reference_compatible"] is False
-    assert differences["schema_version"] == 2
+    assert differences["schema_version"] == 3
+    assert differences["representation_rule"] == packaging._representation_rule()
+    assert differences["representation_rule"]["waives_difference"] is False
+    counts = differences["value_or_type_representation_counts"]
+    assert set(counts) == set(packaging.REPRESENTATION_CLASSES)
+    rows = differences["differences"]
+    assert sum(counts.values()) == sum(x["kind"] == "value_or_type" for x in rows)
+    assert differences["missing_member_count"] == sum(
+        x["kind"] in ("missing_key", "missing_item") for x in rows)
+    assert all((x["kind"] == "value_or_type") is ("representation" in x) for x in rows)
     assert differences["missing_member_hash_rule"] == packaging._missing_member_hash_rule()
     absent = packaging._value_hash(None, present=False)
     for item in differences["differences"]:
@@ -110,8 +119,11 @@ def test_failed_generation_retains_inputs_and_partial_output(
     """Expected bytes are supplied by the fixture; no native construction occurs."""
     original = error_type("injected generation failure")
 
-    def fail(self, bundle, *, allow_validation_errors):
+    def fail(self, bundle, *, allow_validation_errors, revision_sources,
+             starting_guess_lines=frozenset()):
         assert allow_validation_errors is False
+        assert revision_sources is None
+        assert starting_guess_lines == frozenset()
         (bundle / "partial.yml").write_bytes(b"partial: evidence\n")
         raise original
 
@@ -368,3 +380,43 @@ def test_source_copy_failure_records_unknown_digest(packaging, tmp_path, monkeyp
     assert json.loads((output / "failure.json").read_bytes()) == {
         "status": "failed", "phase": "source_copy", "source_sha256": None,
     }
+
+
+@pytest.mark.parametrize("reference,candidate,expected", [
+    (4, 4.0, "equal_numeric_value"),
+    (0.0, 0, "equal_numeric_value"),
+    (-190, -190.0, "equal_numeric_value"),
+    (True, "Yes", "boolean_yes_no_spelling"),
+    ("No", False, "boolean_yes_no_spelling"),
+    (None, "", "null_empty_string"),
+    ("", None, "null_empty_string"),
+    # Negative controls: value changes and near-misses stay unclassified.
+    (4, 4.5, "unclassified"),
+    (2**53 + 1, float(2**53), "unclassified"),
+    (float("nan"), float("nan"), "unclassified"),
+    (1, True, "unclassified"),
+    (0, False, "unclassified"),
+    (True, "No", "unclassified"),
+    (False, "no", "unclassified"),
+    (True, 1.0, "unclassified"),
+    (None, "x", "unclassified"),
+    (None, 0, "unclassified"),
+    ("4", 4, "unclassified"),
+])
+def test_representation_classes(packaging, reference, candidate, expected):
+    assert packaging._representation(reference, candidate) == expected
+
+
+def test_representation_class_does_not_waive_difference(packaging):
+    reference = {"General": {"Mass": 4, "Ramped": False, "Restart": None, "Depth": 100}}
+    candidate = {"General": {"Mass": 4.0, "Ramped": "No", "Restart": "", "Depth": 101.0}}
+    rows = {x["path"]: x for x in packaging._differences(reference, candidate)}
+    assert {path: row["representation"] for path, row in rows.items()} == {
+        "/General/Mass": "equal_numeric_value",
+        "/General/Ramped": "boolean_yes_no_spelling",
+        "/General/Restart": "null_empty_string",
+        "/General/Depth": "unclassified",
+    }
+    # Every row is still reported as a difference with distinct value hashes.
+    assert all(row["reference_value_sha256"] != row["candidate_value_sha256"]
+               for row in rows.values())

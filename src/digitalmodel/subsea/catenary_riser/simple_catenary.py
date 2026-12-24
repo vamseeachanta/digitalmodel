@@ -12,6 +12,8 @@ from typing import Optional, Tuple, Dict
 import logging
 from dataclasses import replace
 
+from digitalmodel.common.limits import within_limit
+
 from .models import (
     RiserConfiguration,
     CatenaryRiserResult,
@@ -288,17 +290,26 @@ class SimpleCatenaryAnalyzer:
 
         Returns:
             Dictionary of check results
+
+        Raises:
+            ValueError: when no limit is supplied. A check of nothing is not a
+                pass, so ``all_pass`` is never reported for an empty set.
         """
+        if max_top_tension is None and min_touchdown_angle is None and max_curvature is None:
+            raise ValueError(
+                "no design limit supplied (max_top_tension, min_touchdown_angle or "
+                "max_curvature); nothing was checked"
+            )
         checks = {}
 
         if max_top_tension is not None:
-            checks['top_tension_ok'] = result.top_tension <= max_top_tension
+            checks['top_tension_ok'] = within_limit(result.top_tension, max_top_tension)
 
         if min_touchdown_angle is not None:
-            checks['touchdown_angle_ok'] = result.touchdown_angle >= min_touchdown_angle
+            checks['touchdown_angle_ok'] = within_limit(min_touchdown_angle, result.touchdown_angle)
 
         if max_curvature is not None:
-            checks['curvature_ok'] = result.max_curvature <= max_curvature
+            checks['curvature_ok'] = within_limit(result.max_curvature, max_curvature)
 
         checks['all_pass'] = all(checks.values())
 

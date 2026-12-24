@@ -1,0 +1,1 @@
+- Make CI measurement, test fixtures, Git path selection and dynacard report output portable to Windows; preserve failure decisions and engineering assertions.

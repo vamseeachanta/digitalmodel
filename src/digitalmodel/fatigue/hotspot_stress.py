@@ -30,6 +30,7 @@ from typing import List, Optional, Tuple, Union
 
 import numpy as np
 from pydantic import BaseModel, Field
+from digitalmodel.common.inputs import require_inputs
 
 _trapezoid = getattr(np, "trapezoid", None) or np.trapz
 
@@ -128,6 +129,11 @@ def extrapolate_hotspot_linear(
     -------
     HotspotResult
     """
+    require_inputs(  # #6291: NaN passed through; t = 0 divided by zero
+        plate_thickness=(plate_thickness, 'positive'),
+        stress_at_04t=(stress_at_04t, 'finite'),
+        stress_at_10t=(stress_at_10t, 'finite'),
+    )
     hs = 1.67 * stress_at_04t - 0.67 * stress_at_10t
     d1 = 0.4 * plate_thickness
     d2 = 1.0 * plate_thickness
@@ -346,6 +352,7 @@ def recommended_readout_distances(
     list[float]
         Distances in mm.
     """
+    require_inputs(plate_thickness=(plate_thickness, 'positive'))  # #5364
     t = plate_thickness
     if method == "linear":
         return [0.4 * t, 1.0 * t]

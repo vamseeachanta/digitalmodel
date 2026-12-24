@@ -23,6 +23,13 @@ equilibria_at_temperature   Roots of P0 = EA alpha dT (0, 1 or 2)
 governing_mode          Mode with the lowest critical force
 screen_modes            Utilisation of a driving force against every mode
 effective_driving_force Fully-restrained S_eff from dT, pressure and lay tension
+friction_force_per_length  Axial friction f_a = mu_a W
+anchor_length           Free end to full restraint, (S_fr + T) / f_a
+is_short_line           Friction cannot build full restraint before mid-line
+virtual_anchor_spacing  2 (|S_fr| - |P_b|) / f_a
+feed_in_per_buckle      Expansion fed into one buckle, (S_fr - P_b)^2 / (f_a EA)
+solve_rc_buckling       Beam-on-friction model with residual-curvature sections
+rc_length_table         Peak screening index against RC length (issue #5841)
 
 Quick-start::
 
@@ -44,6 +51,13 @@ DNV-RP-F110 for the design framework.
 """
 from __future__ import annotations
 
+from .axial_profile import (
+    anchor_length,
+    feed_in_per_buckle,
+    friction_force_per_length,
+    is_short_line,
+    virtual_anchor_spacing,
+)
 from .hobbs_lateral import (
     critical_state,
     effective_driving_force,
@@ -51,6 +65,17 @@ from .hobbs_lateral import (
     governing_mode,
     lateral_equilibrium,
     screen_modes,
+)
+from .residual_curvature import (
+    DnvDisplacementControlled,
+    OperatingLoads,
+    RCLayout,
+    RCPipe,
+    Seabed,
+    StrainLimit,
+    crossover_length,
+    rc_length_table,
+    solve_rc_buckling,
 )
 from .models import (
     MODE_CONSTANTS,
@@ -63,6 +88,15 @@ from .models import (
 )
 
 __all__ = [
+    "DnvDisplacementControlled",
+    "OperatingLoads",
+    "RCLayout",
+    "RCPipe",
+    "Seabed",
+    "StrainLimit",
+    "crossover_length",
+    "rc_length_table",
+    "solve_rc_buckling",
     "MODE_CONSTANTS",
     "HobbsConstants",
     "HobbsMode",
@@ -70,10 +104,15 @@ __all__ = [
     "ModeSusceptibility",
     "PipeSection",
     "SoilResistance",
+    "anchor_length",
     "critical_state",
     "effective_driving_force",
     "equilibria_at_temperature",
+    "feed_in_per_buckle",
+    "friction_force_per_length",
     "governing_mode",
+    "is_short_line",
     "lateral_equilibrium",
     "screen_modes",
+    "virtual_anchor_spacing",
 ]

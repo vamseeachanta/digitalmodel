@@ -32,7 +32,7 @@ def shaft_horsepower(ehp: float, propulsive_coefficient: float) -> float:
     """
     if not (math.isfinite(propulsive_coefficient) and propulsive_coefficient > 0):
         raise ValueError("Propulsive coefficient must be positive")
-    finite(ehp=ehp)
+    non_negative(ehp=ehp)
     return ehp / propulsive_coefficient
 
 
@@ -65,7 +65,10 @@ def ittc_1957_cf(rn: float) -> float:
     """
     if not (math.isfinite(rn) and rn > 100.0):
         raise ValueError(f"Reynolds number must be finite and exceed 100, got {rn}")
-    return 0.075 / (math.log10(rn) - 2) ** 2
+    denom = math.log10(rn) - 2
+    if denom <= 0:  # log10 rounds to 2 just above Rn = 100 (e.g. 100.00000000000001)
+        raise ValueError(f"ITTC-57 line is singular at Rn = {rn!r}")
+    return 0.075 / denom**2
 
 
 def ittc_1957_cf_cited(rn: float, *, repo_root: Optional[Path] = None) -> dict:
@@ -114,9 +117,14 @@ def froude_speed_scaling(
 
     Vs = Vm * sqrt(lambda), where lambda = Ls/Lm
 
+    Both lengths must be finite and > 0. The model speed must be finite; it
+    is signed, so a negative (astern) speed scales to a negative ship speed.
+
     Returns:
         Ship speed in knots
     """
+    positive(ship_length_ft=ship_length_ft, model_length_ft=model_length_ft)
+    finite(model_speed_fps=model_speed_fps)
     scale_ratio = ship_length_ft / model_length_ft
     ship_speed_fps = model_speed_fps * math.sqrt(scale_ratio)
     return ship_speed_fps / KNOTS_TO_FPS

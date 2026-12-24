@@ -32,6 +32,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from math import isfinite
 
+from digitalmodel.common.limits import within_limit
+
 CODE_REFERENCE = "IACS UR S11 / S11A"
 
 # Permissible hull-girder bending stress numerator (N/mm^2): sigma_perm = 175/k.
@@ -325,6 +327,14 @@ def combined_bending_moment(
     # the hogging extreme (for example a positive sag entered with the sign
     # reversed) would shrink the sagging envelope. A ship that hogs in every
     # still-water condition has a positive sagging extreme and is accepted.
+    # NA-09: the envelope carries no applicability flag, so a wave moment
+    # extrapolated outside the rule length range is refused here.
+    if not wave.length_applicable:
+        lo, hi = WAVE_LENGTH_RANGE_M
+        raise ValueError(
+            "the wave bending moment is an extrapolation outside the IACS UR S11 "
+            f"rule length range ({lo:g}-{hi:g} m); the envelope is not evaluated"
+        )
     if not isfinite(msw_hogging_kn_m):
         raise ValueError("msw_hogging_kn_m must be finite")
     if not isfinite(msw_sagging_kn_m):
@@ -423,7 +433,7 @@ def section_modulus_check(
     return SectionModulusCheck(
         stress_mpa=sigma, permissible_mpa=perm,
         utilization=sigma / perm if perm > 0 else float("inf"),
-        passes=bool(sigma <= perm),
+        passes=bool(within_limit(sigma, perm)),
     )
 
 
@@ -487,7 +497,7 @@ def ultimate_strength_check(
         ultimate_capacity_kn_m=abs(ultimate_moment_kn_m),
         factored_capacity_kn_m=factored_cap,
         utilization=design / factored_cap if factored_cap > 0 else float("inf"),
-        passes=bool(design <= factored_cap),
+        passes=bool(within_limit(design, factored_cap)),
         gamma_s=gamma_s, gamma_w=gamma_w, gamma_r=gamma_r,
     )
 

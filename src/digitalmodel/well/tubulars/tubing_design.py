@@ -54,6 +54,7 @@ from digitalmodel.well.tubulars.casing_design import (
     fluid_column_profile,
     shut_in_tubing_pressure,
 )
+from digitalmodel.common import validate as _v
 
 SOURCE_REFERENCE = (
     "Hansen (Devon Energy), EPA Hydraulic Fracturing Technical Workshop, "
@@ -79,6 +80,8 @@ def shut_in_tubing_profile(
     """
     if td_ft <= 0.0:
         raise ValueError("td_ft must be positive")
+    _v.non_negative("sitp_psi", sitp_psi)
+    _v.non_negative("gas_gradient_psi_ft", gas_gradient_psi_ft)
     return PressureProfile(
         (0.0, td_ft),
         (sitp_psi, sitp_psi + gas_gradient_psi_ft * td_ft),

@@ -26,9 +26,12 @@ Pure functions and dataclasses for:
    (Res. MSC.267(85)) and are config-overridable.
 6. **Lifting/crane-heel load case**: cosine heeling-arm curve from a hook
    load x transverse outreach (or a direct heeling moment), static
-   equilibrium heel angle, and 46 CFR 173.005-series style criteria
-   (max equilibrium heel, residual righting-energy ratio) — thresholds are
-   config-supplied and MUST be cited.
+   equilibrium heel angle, and cited criteria (max equilibrium heel,
+   residual righting-energy ratio) — thresholds are config-supplied and
+   MUST be cited. 46 CFR 173 Subpart B states no numeric heel limit and
+   no residual-area ratio (173.020(d) gives deck-immersion/bilge-emergence
+   or half-freeboard/half-draft heel limits for the 173.020(c) route);
+   cite the source of the job's values.
 7. **Max-KG screening**: iterate the fluid KG to the limiting value per
    criterion at a given displacement -> KG-limit table.
 
@@ -62,6 +65,7 @@ from digitalmodel.naval_architecture.reference_constants import (
     IMO_MAX_GZ_ANGLE_MIN,
     RHO_SEAWATER_T_M3 as RHO_SEAWATER_T_M3,
 )
+from digitalmodel.common.limits import within_limit
 
 
 # -- citations (foam_system pattern) ------------------------------------------
@@ -218,10 +222,29 @@ class HydrostaticTable:
 def rectangular_fsm_t_m(
     length_m: float, breadth_m: float, density_t_m3: float
 ) -> float:
-    """Free-surface moment of a slack rectangular tank: ``rho * l * b^3 / 12``."""
-    if length_m <= 0.0 or breadth_m <= 0.0 or density_t_m3 <= 0.0:
-        raise ValueError("rectangular tank FSM needs positive l, b and density")
-    return density_t_m3 * length_m * breadth_m**3 / 12.0
+    """Free-surface moment of a slack rectangular tank: ``rho * l * b^3 / 12``.
+
+    Each input must be finite and > 0; NaN and infinity are refused (a NaN
+    passes every ``<= 0`` comparison). A moment that overflows is refused too.
+    """
+    values = {
+        "length_m": length_m,
+        "breadth_m": breadth_m,
+        "density_t_m3": density_t_m3,
+    }
+    for name, value in values.items():
+        if not math.isfinite(value) or value <= 0.0:
+            raise ValueError(
+                f"rectangular tank FSM needs finite, positive l, b and density; "
+                f"{name}={value!r}"
+            )
+    try:
+        moment = float(density_t_m3) * float(length_m) * float(breadth_m) ** 3 / 12.0
+    except OverflowError:
+        moment = math.inf
+    if not math.isfinite(moment):
+        raise ValueError("rectangular tank FSM is not finite for these dimensions")
+    return moment
 
 
 #: What a weight item holds, as far as its free surface is concerned.
@@ -462,6 +485,15 @@ def kn_at_displacement(
         raise ValueError("KN grid: displacements_t and kn_grid_m lengths differ")
     if any(len(row) != len(heel_deg) for row in kn_grid_m):
         raise ValueError("KN grid: every row must match heel_deg length")
+    for name, values in (("heel_deg", heel_deg), ("displacements_t", displacements_t)):
+        if any(not math.isfinite(v) for v in values):
+            raise ValueError(f"KN grid: {name} must be finite")
+    if any(not math.isfinite(v) for row in kn_grid_m for v in row):
+        raise ValueError("KN grid: kn_grid_m must be finite")
+    if displacements_t and displacements_t[0] <= 0.0:
+        raise ValueError(
+            f"KN grid displacements must be > 0, got {displacements_t[0]:g}"
+        )
     if any(b <= a for a, b in zip(displacements_t, displacements_t[1:])):
         raise ValueError("KN grid displacements must be strictly increasing")
     if not displacements_t[0] <= displacement_t <= displacements_t[-1]:
@@ -520,9 +552,9 @@ def _evaluate(
     if value is None:
         passed = False
     elif comparison == ">=":
-        passed = value >= required
+        passed = within_limit(required, value)
     elif comparison == "<=":
-        passed = value <= required
+        passed = within_limit(value, required)
     else:
         raise ValueError(f"criterion '{key}': comparison must be >= or <=")
     return CriterionResult(
@@ -739,7 +771,8 @@ class CraneHeelingCase:
     Either a direct ``heeling_moment_t_m`` or ``hook_load_t`` x
     ``transverse_outreach_m`` (moment about centreline at zero heel).
     The heeling arm varies as ``HA(phi) = HM * cos(phi) / W`` — the
-    standard 46 CFR 173 Subpart B heeling-moment form.
+    form of 46 CFR 173.025(c), ``HA = HA0 cos(T)`` (stated in the
+    counterballasted-vessel section; used here only for the arm's form).
     """
 
     name: str
@@ -772,7 +805,12 @@ class CraneHeelingCase:
 
 @dataclass(frozen=True)
 class LiftingCriteria:
-    """46 CFR 173.005-series style lifting criteria — thresholds cited.
+    """Lifting criteria — thresholds config-supplied and cited.
+
+    46 CFR 173 Subpart B states no numeric heel limit and no
+    residual-area ratio (173.020(d) gives deck-immersion/bilge-emergence or
+    half-freeboard/half-draft heel limits for the 173.020(c) route); cite
+    the source of the job's values.
 
     ``max_equilibrium_heel_deg``: static heel under the lift must not
     exceed this angle, nor the deck-edge immersion or downflooding angle
@@ -1096,12 +1134,16 @@ def max_kg_screening(
             )
         return results
 
+    def inside(criterion: CriterionResult) -> bool:
+        # Plain comparison: the verdict tolerance must not move the KG found.
+        return criterion.margin is not None and criterion.margin >= 0.0
+
     base = criteria_at(0.0)
     if not base:
         raise ValueError("max KG screening: no criteria to limit the KG")
     limits: list[KgLimit] = []
     for idx, criterion in enumerate(base):
-        if not criterion.passed:
+        if not inside(criterion):
             limits.append(
                 KgLimit(
                     key=criterion.key,
@@ -1112,7 +1154,7 @@ def max_kg_screening(
                 )
             )
             continue
-        if criteria_at(km_m)[idx].passed:
+        if inside(criteria_at(km_m)[idx]):
             limits.append(
                 KgLimit(
                     key=criterion.key,
@@ -1128,7 +1170,7 @@ def max_kg_screening(
             mid = 0.5 * (lo + hi)
             if mid in (lo, hi):  # the tolerance is below float resolution
                 break
-            if criteria_at(mid)[idx].passed:
+            if inside(criteria_at(mid)[idx]):
                 lo = mid
             else:
                 hi = mid

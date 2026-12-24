@@ -77,9 +77,10 @@ performance and motion feedback remain under [#467](https://github.com/vamseeach
 
 ### Demo 1: DNV Freespan / VIV Screening
 
-**Script:** `demo_01_dnv_freespan_viv.py` (1,257 lines) | **Cases:** 680
+**Script:** `demo_01_dnv_freespan_viv.py` | **Cases:** 680
 
-Parametric VIV screening per DNV-RP-F105 simplified methodology:
+Free spans against the in-line and cross-flow screens of DNV-RP-F105 (February 2006),
+Sec. 2.3.3 and 2.3.4. The limits come from the `SpanAllowableLength` calculator:
 
 - 3 pipeline sizes (8", 12", 16") x 8 spans x 5 currents x 4 gap ratios = 480 pipeline cases
 - 1 rigid jumper (8") x 8 spans x 5 currents x 5 gap ratios = 200 jumper cases
@@ -147,6 +148,31 @@ Self-contained S-lay catenary mechanics -- no external pipeline modules:
 PYTHONPATH=examples/demos/gtm:src uv run python \
     examples/demos/gtm/demo_04_shallow_water_pipelay.py
 ```
+
+#### S-lay barge references
+
+The sweep still uses the illustrative 250 te barge in `vessels`. The Sandpiper
+public reference, one of those under `_sheet_references["PLV-002"]` in the
+[demo catalogue](data/pipelay_vessels.json), supports comparison only.
+Installed tension excludes optional equipment, winches and squeeze force.
+
+| Operator and barge | Installed tension (tf) | Pipe diameter (in) | Operating depth (m) | Length × beam (m) | Displacement (t) | Stinger length (m) |
+| --- | --- | --- | --- | --- | --- | --- |
+| [Allseas Sandpiper][sandpiper] | 2 × 75 = 150 | 8–60 | Max 150 | 120 × 32 | not established | not established |
+
+The table reports tension in tonnes-force (tf) and displacement in tonnes (t).
+The catalogue converts inches to metres at 0.0254 m/in. Where only one bound
+is shown, the other is **not established**. Stinger angle ranges and typical
+lay rates are **not established** for this barge.
+
+- **Sandpiper.** The [February 2026 sheet][sandpiper], printed page 12, gives
+  overall lengths with and without the stinger. Their difference does not
+  establish its length. [Sea trials, 26 March 2024][trials] confirm S-lay.
+  The [operator's depth limit][depth] applies before deeper-water modifications.
+
+[sandpiper]: https://www.allseas.com/sites/d10p.allseas.com/files/2026-02/sandpiper-vessel-specs-2026.pdf
+[trials]: https://www.allseas.com/en/who-we-are/news-and-media/sea-trials-sandpiper-completed
+[depth]: https://www.allseas.com/en/who-we-are/our-fleet/sandpiper
 
 ---
 

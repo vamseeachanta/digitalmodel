@@ -84,21 +84,25 @@ def compute_stability(
 
 def compute_radii_of_gyration(
     hydrostatics: HydrostaticData,
-) -> Dict[str, float]:
+) -> Dict[str, Optional[float]]:
     """Compute radii of gyration from inertia matrix and mass.
 
     r_xx = sqrt(I_44 / M)
     r_yy = sqrt(I_55 / M)
     r_zz = sqrt(I_66 / M)
+
+    A radius is None (not evaluated) when M or its diagonal inertia is not
+    finite and positive (D2-16).
     """
     M = hydrostatics.mass
     I = hydrostatics.inertia_matrix
-    result: Dict[str, float] = {}
+    result: Dict[str, Optional[float]] = {}
 
-    if M > 0 and I is not None:
+    if I is not None:
         for label, idx in [("r_xx", 3), ("r_yy", 4), ("r_zz", 5)]:
             val = I[idx][idx]
-            result[label] = math.sqrt(val / M) if val > 0 else 0.0
+            valid = all(math.isfinite(v) and v > 0 for v in (val, M))
+            result[label] = math.sqrt(val / M) if valid else None
 
     return result
 
@@ -318,7 +322,9 @@ def generate_executive_warnings(
         elif report_data.gm_transverse < 1.0:
             warnings.append(
                 f"WARNING: Low GM_T ({report_data.gm_transverse:.3f}m) "
-                "-- below DNV-OS-C301 minimum of 1.0m for mobile offshore units."
+                "-- below the 1.0 m screening floor (Noble Denton 0030/ND Rev 6.1 "
+                "10.2.4 normally requires about 1.0 m for marine transportations; "
+                "DNV-OS-C301 (April 2011) states no GM minimum)."
             )
 
     # Mesh quality

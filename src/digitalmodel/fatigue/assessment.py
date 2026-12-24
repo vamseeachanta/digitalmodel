@@ -19,6 +19,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from digitalmodel.fatigue.damage import miner_damage
 from digitalmodel.fatigue.rainflow import rainflow_count
 from digitalmodel.fatigue.sn_curves import get_sn_curve
+from digitalmodel.common.limits import within_limit
 
 Positive = Annotated[float, Field(gt=0, strict=True)]
 Nonnegative = Annotated[float, Field(ge=0, strict=True)]
@@ -133,6 +134,14 @@ def _case_result(name: str, frame: pd.DataFrame) -> CaseResult:
                       cycles=cycles)
 
 
+def _case_damage(case: HistogramCase | HistoryCase, curve) -> CaseResult:
+    """Miner damage of one case; a flat history counts no cycle (#5965)."""
+    frame = _case_histogram(case)
+    if isinstance(case, HistoryCase) and frame.empty:
+        return CaseResult(name=case.name, block_damage=0.0, cycles=[])
+    return _case_result(case.name, miner_damage(frame, curve))
+
+
 def assess_fatigue(inp: AssessmentInput) -> AssessmentResult:
     """Calculate damage, duration-scaled life and governing case.
 
@@ -143,8 +152,7 @@ def assess_fatigue(inp: AssessmentInput) -> AssessmentResult:
     """
     inp = AssessmentInput.model_validate(inp.model_dump())
     curve = get_sn_curve(inp.sn_curve_name, inp.environment)
-    cases = [_case_result(case.name, miner_damage(_case_histogram(case), curve))
-             for case in inp.load_cases]
+    cases = [_case_damage(case, curve) for case in inp.load_cases]
     damage = sum(case.block_damage for case in cases)
     utilisation = damage * inp.design_years / inp.block_years * inp.design_fatigue_factor
     if not np.isfinite(damage) or not np.isfinite(utilisation):
@@ -154,7 +162,7 @@ def assess_fatigue(inp: AssessmentInput) -> AssessmentResult:
         raise ValueError("computed fatigue life is non-finite")
     return AssessmentResult(
         block_damage=damage, life_years=life, utilisation=utilisation,
-        passed=utilisation <= 1.0,
+        passed=within_limit(utilisation, 1.0),
         governing_load_case=max(cases, key=lambda case: case.block_damage).name,
         cases=cases,
     )

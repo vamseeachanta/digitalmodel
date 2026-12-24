@@ -19,6 +19,7 @@ import os
 import re
 import subprocess
 import sys
+import threading
 import time
 from pathlib import Path
 
@@ -176,6 +177,11 @@ def test_poll_terminates_detached_run_past_declared_budget(tmp_path) -> None:
     # A budget already exhausted at launch.
     proc = _launch_sleeper(case, seconds=60, budget_hours=1.0 / 3600.0)
     pid = proc.pid
+    # Reap the child as soon as it dies, as the launching session does in use.
+    # Unreaped, it stays a zombie that the poller's liveness probe counts as
+    # alive, and each signal waits out its full 5 s grace (PRO-133: 11 s -> 1 s).
+    reaper = threading.Thread(target=proc.wait, daemon=True)
+    reaper.start()
     try:
         time.sleep(1.2)
         result = poll_detached_run(case)
@@ -273,25 +279,14 @@ def test_parallel_utilities_are_wrapped_in_mpirun() -> None:
     ]
 
 
-def _tutorial_allrun() -> Path | None:
-    root = os.environ.get("FOAM_TUTORIALS")
-    if not root:
-        return None
-    cand = (Path(root) / "multiphase" / "interFoam" / "RAS" / "DTCHull"
-            / "Allrun")
-    return cand if cand.is_file() else None
-
-
-@pytest.mark.skipif(_tutorial_allrun() is None, reason="FOAM_TUTORIALS unset")
-def test_stage_plan_covers_dtchull_allrun() -> None:
+def test_stage_plan_covers_dtchull_allrun(dtc_tutorial) -> None:
     """Asserted against the command sequence PARSED from the shipped Allrun.
 
     A hand-maintained list is exactly what drifted, so this test does not carry
     one: it reads the tutorial and requires the emitted plan to be a superset
     of what it finds.
     """
-    allrun = _tutorial_allrun()
-    assert allrun is not None, "guard did not skip; refusing to pass silently"
+    allrun = dtc_tutorial / "Allrun"
 
     # Join shell line-continuations first. The tutorial writes
     #     runApplication -s "$i" \

@@ -124,6 +124,7 @@ def ref1_calculator():
         lateral_separation=REF1_SEP_M,
         passing_velocity=REF1_U_MS,
         stagger_distance=0.0,
+        accept_placeholder_depth_factor=True,
     )
     return PassingShipCalculator(
         moored_vessel=moored,
@@ -458,6 +459,7 @@ class TestDepthEffects:
             moored_vessel=moored,
             passing_vessel=passing,
             environment=env_deep,
+            calculation_config=CalculationConfig(accept_placeholder_depth_factor=True),
         )
         result_deep = deep_calc.calculate_forces(
             separation=REF1_SEP_M, stagger=0.0, velocity=REF1_U_MS

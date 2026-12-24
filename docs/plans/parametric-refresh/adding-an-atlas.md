@@ -4,7 +4,7 @@
 > contracts). This is the **recipe**: how to turn an existing offline,
 > closed-form digitalmodel workflow into a committed, drift-gated atlas queried
 > through `parametric_query` (see the query examples and outputs in
-> [`docs/registry/workflows.yaml`](../../registry/workflows.yaml)).
+> [the workflow directory](../../registry/workflows/)).
 >
 > Deckhand retired 2026-10-18 (execution-service issue 599).
 
@@ -37,11 +37,13 @@ hindcast), `riser_fatigue` (#991, annual damage). All follow this exactly.
    `SOURCE_FILES[<basename>]` (the response-relevant source module(s)) and, if a
    code/standard governs the formula, `STANDARDS[<basename>]`. These feed
    `content_fingerprint`, so the atlas reads stale when its basis moves.
-3. **Registry `parametric:` block** — `docs/registry/workflows.yaml`, on the
-   workflow's existing row: `physics`, `response` (a name), `tolerance`
+   Python sources count by code only: a docstring, comment or formatting edit
+   does not make the atlas stale (scheme `ast-v2`, `parametric/fingerprint.py`).
+3. **Registry** — Add a `parametric:` block to `docs/registry/workflows/<id>.yaml`
+   with `physics`, `response` (a name), `tolerance`
    (`{metric: max_rel_error, threshold: 0.10}`), `axes` (each `{name, scale,
    grid}` with ~5 knots), `atlas: atlases/<basename>`.
-4. **Query row** — also in `workflows.yaml`: a `<id>-atlas-query` row with
+4. **Query row** — Create `docs/registry/workflows/<id>-atlas-query.yaml` with
    `basename: parametric_query`, `input: examples/workflows/<id>-atlas-query/input.yml`,
    the result output, and the durable test id.
 5. **Handler** — `src/digitalmodel/parametric/query.py`. Add
@@ -103,11 +105,10 @@ uv run --with ruff ruff check <edited .py files>
 
 ## Shared-file note (parallel authoring)
 
-Every atlas edits the same five shared files (`generate.py`, `refresh.py`,
-`query.py`, `workflows.yaml`, the durable test). If several atlases are authored
-in parallel (e.g. an agent team), they conflict pairwise on additive hunks —
-build in parallel but **merge sequentially**, resolving the trivial keep-both
-conflicts. Do not attempt a parallel merge.
+Each registry file holds one YAML mapping. New files need no `order` field.
+The loader places them in filename order after the existing ordered rows.
+Parallel additions can still touch shared handlers in `generate.py`,
+`refresh.py`, `query.py` and the durable test.
 
 ## Served atlases (live index)
 

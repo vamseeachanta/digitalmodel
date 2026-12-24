@@ -7,6 +7,7 @@ Survey applicability, uncertainty and plan additions are never inferred.
 from __future__ import annotations
 
 import math
+import numbers
 from decimal import Decimal
 
 from digitalmodel.asset_integrity.assessment.ffs_decision import Verdict, action_for
@@ -14,6 +15,7 @@ from digitalmodel.naval_architecture.hull_girder_screening import (
     SectionElement,
     section_properties,
 )
+from digitalmodel.common.limits import within_limit
 
 CSR_SOURCE = (
     "IACS CSR BC&OT, 01 July 2025, Pt 1 Ch 13 Sec 2 [2.1, 2.2]; "
@@ -21,14 +23,14 @@ CSR_SOURCE = (
 )
 Z7_SOURCE = (
     "IACS UR Z7 Rev.21 (2014), 1.2.8; "
-    "https://www.turkloydu.org/pdf-files/iacs-karar-ve-csr-degisimleri/iacs-es-gereklilikleri/UR_Z7.pdf"
+    "https://iacs.org.uk/resolutions/unified-requirements/ur-z"
 )
 
 
 def number(data, key, *, positive=False):
-    """Require a finite numeric input; booleans and numeric strings are rejected."""
+    """Require a finite real input (NumPy scalars included); booleans and strings are rejected."""
     value = data.get(key)
-    if isinstance(value, bool) or not isinstance(value, (int, float)):
+    if isinstance(value, bool) or not isinstance(value, numbers.Real):
         raise ValueError(f"{key} must be a finite number")
     if not math.isfinite(value) or (value <= 0 if positive else value < 0):
         raise ValueError(f"{key} must be {'positive' if positive else 'nonnegative'} and finite")
@@ -80,9 +82,9 @@ def age_applicability(block):
 
 
 def thickness_status(lower, renewal, boundary):
-    if lower < renewal:
+    if not within_limit(renewal, lower):
         return "RENEW"
-    return "MONITOR" if lower < boundary else "ACCEPT"
+    return "MONITOR" if not within_limit(boundary, lower) else "ACCEPT"
 
 
 def governing_status(statuses):
@@ -96,6 +98,9 @@ def decimal(value):
 
 
 def lower_bound_mm(measured, uncertainty):
+    for name, value in (("measured", measured), ("uncertainty", uncertainty)):
+        if not (math.isfinite(value) and value >= 0):
+            raise ValueError(f"{name} must be finite and >= 0 mm, got {value}")
     return max(0., float(decimal(measured) - decimal(uncertainty)))
 
 
@@ -207,8 +212,8 @@ def global_screen(block, items, local, family):
     ratios = {key: m[key] / g[key] for key in ("sm_deck_m3", "sm_keel_m3")}
     failed = [name for name, key in (("deck_modulus", "sm_deck_m3"),
                                      ("bottom_modulus", "sm_keel_m3"))
-              if ratios[key] < modulus_fraction]
-    if na_current < na_required:
+              if not within_limit(modulus_fraction, ratios[key])]
+    if not within_limit(na_required, na_current):
         failed.append("neutral_axis_area")
     return {"status": "RENEW" if failed else "ACCEPT", "gross": g,
             "failed_checks": failed, "na_corrosion_fraction": corrosion_fraction,

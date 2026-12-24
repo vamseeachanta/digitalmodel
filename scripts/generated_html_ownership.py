@@ -31,6 +31,10 @@ from pathlib import Path
 
 
 DISCOVERY_FALSE_POSITIVES = {
+    "scripts/audits/edition_labels.py": (
+        "scans src files (html among them) for edition labels and writes the "
+        "docs/audits edition-label Markdown and JSON, not docs/api pages"
+    ),
     "scripts/attestation_manifest.py": (
         "writes a caller-selected attestation summary, not committed docs/api pages"
     ),
@@ -59,14 +63,94 @@ DISCOVERY_FALSE_POSITIVES = {
         "not docs/api; tests/reporting/test_capping_stack_module_report.py verifies "
         "byte-identical rebuilds and independent hand balances"
     ),
+    "scripts/reports/build_offshore_container_module_report.py": (
+        "renders the offshore-container screening analysis under "
+        "docs/reports/modules/offshore_container, not docs/api; "
+        "tests/reporting/test_offshore_container_module_report.py verifies "
+        "byte reproduction, digest bindings and hand arithmetic"
+    ),
+    "scripts/reports/build_structural_fe_module_report.py": (
+        "renders the structural FE workflow analysis under "
+        "docs/reports/modules/structural_fe, not docs/api; "
+        "tests/reporting/test_structural_fe_module_report.py verifies "
+        "byte reproduction, digest bindings and hand arithmetic"
+    ),
+    "scripts/reports/build_pipe_cross_section_module_report.py": (
+        "renders the pipe cross-section analysis under "
+        "docs/reports/modules/pipe_cross_section, not docs/api; "
+        "tests/reporting/test_pipe_cross_section_module_report.py verifies "
+        "byte reproduction, digest bindings and hand arithmetic"
+    ),
+    "scripts/reports/build_mooring_analysis_module_report.py": (
+        "renders the mooring catenary analysis under "
+        "docs/reports/modules/mooring_analysis, not docs/api; "
+        "tests/reporting/test_mooring_analysis_module_report.py verifies "
+        "byte reproduction, digest bindings and hand arithmetic"
+    ),
     "scripts/reports/build_parachute_module_report.py": (
         "renders the parachute analysis under docs/reports/modules/parachute, "
         "not docs/api; tests/reporting/test_parachute_module_report.py verifies "
         "byte reproduction, digest bindings and independent arithmetic"
     ),
+    "scripts/reports/build_passing_ship_module_report.py": (
+        "renders the passing-ship analysis under docs/reports/modules/passing_ship, "
+        "not docs/api; tests/reporting/test_passing_ship_module_report.py verifies "
+        "byte reproduction, digest bindings and independent hand integrals"
+    ),
+    "scripts/reports/build_vertical_riser_module_report.py": (
+        "renders the vertical riser joint-property analysis under "
+        "docs/reports/modules/vertical_riser, not docs/api; "
+        "tests/reporting/test_vertical_riser_module_report.py verifies "
+        "byte reproduction, digest bindings and hand arithmetic"
+    ),
+    "scripts/reports/build_subsea_trees_connectors_module_report.py": (
+        "renders docs/reports/modules/subsea_trees_connectors. "
+        "tests/reporting/test_subsea_trees_connectors_module_report.py checks "
+        "rebuilds, source digests and independent calculations"
+    ),
+    "scripts/reports/build_hipps_module_report.py": (
+        "renders the HIPPS analysis under docs/reports/modules/hipps, "
+        "not docs/api; tests/reporting/test_hipps_module_report.py verifies "
+        "byte reproduction, digest bindings and hand calculations"
+    ),
+    "scripts/reports/module_report_kit.py": (
+        "shared renderer of the deterministic module reports under "
+        "docs/reports/modules, not docs/api; each report test verifies byte "
+        "reproduction, digest bindings and hand calculations"
+    ),
+    "scripts/reports/build_pipe_capacity_module_report.py": (
+        "renders the pipe_capacity analysis under docs/reports/modules/pipe_capacity, "
+        "not docs/api; tests/reporting/test_pipe_capacity_module_report.py verifies "
+        "byte reproduction, digest bindings and hand calculations"
+    ),
+    "scripts/reports/build_jacket_topside_module_report.py": (
+        "renders the jacket_topside analysis under docs/reports/modules/jacket_topside, "
+        "not docs/api; tests/reporting/test_jacket_topside_module_report.py verifies "
+        "byte reproduction, digest bindings and hand calculations"
+    ),
+    "scripts/reports/build_subsea_pipeline_module_report.py": (
+        "renders the subsea pipeline analysis under docs/reports/modules/subsea_pipeline, "
+        "not docs/api; tests/reporting/test_subsea_pipeline_module_report.py verifies "
+        "byte reproduction, digest bindings and hand calculations"
+    ),
+    "scripts/reports/build_pipelay_module_report.py": (
+        "renders the pipelay analysis under docs/reports/modules/pipelay, "
+        "not docs/api; tests/reporting/test_pipelay_module_report.py verifies "
+        "byte reproduction, digest bindings and hand calculations"
+    ),
+    "scripts/reports/build_river_currents_module_report.py": (
+        "renders the river-currents analysis under docs/reports/modules/river_currents, "
+        "not docs/api; tests/reporting/test_river_currents_module_report.py verifies "
+        "byte reproduction, digest bindings and hand calculations"
+    ),
     "scripts/reports/build_bemrosetta_module_report.py": (
         "renders the BEMRosetta analysis under docs/reports/modules/bemrosetta, "
         "not docs/api; tests/reporting/test_bemrosetta_module_report.py verifies "
+        "byte reproduction, digest bindings and independent values"
+    ),
+    "scripts/reports/build_aqwa_module_report.py": (
+        "renders the AQWA analysis under docs/reports/modules/aqwa, "
+        "not docs/api; tests/reporting/test_aqwa_module_report.py verifies "
         "byte reproduction, digest bindings and independent values"
     ),
     "scripts/reports/build_well_tubulars_module_report.py": (
@@ -77,6 +161,12 @@ DISCOVERY_FALSE_POSITIVES = {
     "scripts/reports/build_vessel_seakeeping_module_report.py": (
         "renders the seakeeping analysis under docs/reports, not docs/api; "
         "dedicated reporting tests verify byte reproduction and worked values"
+    ),
+    "scripts/reports/build_structural_analysis_module_report.py": (
+        "renders the wall-thickness analysis under "
+        "docs/reports/modules/structural_analysis, not docs/api; "
+        "tests/reporting/test_structural_analysis_module_report.py verifies "
+        "byte reproduction, digest bindings and hand arithmetic"
     ),
     "scripts/benchmark/compare_hydro_properties.py": (
         "writes a user-selected benchmark report, not a committed docs/api page"

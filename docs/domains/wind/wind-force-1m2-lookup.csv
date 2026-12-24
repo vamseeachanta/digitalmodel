@@ -1,0 +1,103 @@
+code,setting,stated_period,K_min,K_max,F_min_kN_at_30_m_s,F_max_kN_at_30_m_s,models,basis
+"EN 1991-1-4, category II",onshore,3 s,1.17681,1.17681,0.648715,0.648715,Durst curve,peak velocity pressure qp(10 m); cs cd = 1
+"EN 1991-1-4, category II",onshore,1 min,1.74797,1.74797,0.96357,0.96357,Durst curve,peak velocity pressure qp(10 m); cs cd = 1
+"EN 1991-1-4, category II",onshore,10 min,2.4003,2.4003,1.32316,1.32316,Durst curve,peak velocity pressure qp(10 m); cs cd = 1
+"EN 1991-1-4, category II",onshore,1 h,2.72248,2.72248,1.50076,1.50076,Durst curve,peak velocity pressure qp(10 m); cs cd = 1
+"EN 1991-1-4, category 0",offshore,3 s,1.82089,2.10671,1.00377,1.16132,"Froya, DNV; Froya, API",peak velocity pressure qp(10 m); cs cd = 1
+"EN 1991-1-4, category 0",offshore,1 min,2.35871,2.55784,1.30024,1.41001,"Froya, DNV; Froya, API",peak velocity pressure qp(10 m); cs cd = 1
+"EN 1991-1-4, category 0",offshore,10 min,3.04544,3.04544,1.6788,1.6788,"Froya, DNV; Froya, API",peak velocity pressure qp(10 m); cs cd = 1
+"EN 1991-1-4, category 0",offshore,1 h,3.56526,3.94983,1.96535,2.17734,"Froya, DNV; Froya, API",peak velocity pressure qp(10 m); cs cd = 1
+"ASCE 7-02, exposure C",onshore,3 s,0.851488,0.851488,0.469383,0.469383,Durst curve,q = 0.613 Kz V^2 with G = 0.85 (rigid)
+"ASCE 7-02, exposure C",onshore,1 min,1.26476,1.26476,0.697198,0.697198,Durst curve,q = 0.613 Kz V^2 with G = 0.85 (rigid)
+"ASCE 7-02, exposure C",onshore,10 min,1.73675,1.73675,0.957384,0.957384,Durst curve,q = 0.613 Kz V^2 with G = 0.85 (rigid)
+"ASCE 7-02, exposure C",onshore,1 h,1.96987,1.96987,1.08589,1.08589,Durst curve,q = 0.613 Kz V^2 with G = 0.85 (rigid)
+UFC 4-159-03 (mooring),both,3 s,0.759832,0.856278,0.418857,0.472023,"Durst curve; Froya, DNV; Froya, API",30 s mean at 10 m
+UFC 4-159-03 (mooring),both,1 min,1.0475,1.12862,0.577434,0.62215,"Durst curve; Froya, DNV; Froya, API",30 s mean at 10 m
+UFC 4-159-03 (mooring),both,10 min,1.25635,1.5498,0.692561,0.854329,"Durst curve; Froya, DNV; Froya, API",30 s mean at 10 m
+UFC 4-159-03 (mooring),both,1 h,1.48125,1.87346,0.816537,1.03274,"Durst curve; Froya, DNV; Froya, API",30 s mean at 10 m
+"API RP 2A-WSD, member",offshore,3 s,0.995755,0.995755,0.54891,0.54891,"Froya, DNV; Froya, API",2.3.2.b.3: 3 s
+"API RP 2A-WSD, member",offshore,1 min,1.22398,1.33077,0.674721,0.733586,"Froya, DNV; Froya, API",2.3.2.b.3: 3 s
+"API RP 2A-WSD, member",offshore,10 min,1.47484,1.77664,0.813005,0.979374,"Froya, DNV; Froya, API",2.3.2.b.3: 3 s
+"API RP 2A-WSD, member",offshore,1 h,1.74663,2.39048,0.962827,1.31775,"Froya, DNV; Froya, API",2.3.2.b.3: 3 s
+"API RP 2A-WSD, global, with waves, dynamic",offshore,3 s,0.756791,0.815282,0.417181,0.449424,"Froya, DNV; Froya, API",2.3.2.b.3: 60 s
+"API RP 2A-WSD, global, with waves, dynamic",offshore,1 min,0.995755,0.995755,0.54891,0.54891,"Froya, DNV; Froya, API",2.3.2.b.3: 60 s
+"API RP 2A-WSD, global, with waves, dynamic",offshore,10 min,1.19244,1.30754,0.65733,0.72078,"Froya, DNV; Froya, API",2.3.2.b.3: 60 s
+"API RP 2A-WSD, global, with waves, dynamic",offshore,1 h,1.40379,1.72784,0.773841,0.95247,"Froya, DNV; Froya, API",2.3.2.b.3: 60 s
+"API RP 2A-WSD, global, with waves, static",offshore,3 s,0.483139,0.597785,0.26633,0.329529,"Froya, DNV; Froya, API",2.3.2.b.3: 3600 s
+"API RP 2A-WSD, global, with waves, static",offshore,1 min,0.616314,0.721882,0.339743,0.397938,"Froya, DNV; Froya, API",2.3.2.b.3: 3600 s
+"API RP 2A-WSD, global, with waves, static",offshore,10 min,0.782474,0.854963,0.431339,0.471298,"Froya, DNV; Froya, API",2.3.2.b.3: 3600 s
+"API RP 2A-WSD, global, with waves, static",offshore,1 h,0.995755,0.995755,0.54891,0.54891,"Froya, DNV; Froya, API",2.3.2.b.3: 3600 s
+"DNV-RP-C205, member",offshore,3 s,1.00082,1.00082,0.5517,0.5517,"Froya, DNV; Froya, API",API member period; the DNV period was not read
+"DNV-RP-C205, member",offshore,1 min,1.2302,1.33753,0.67815,0.737315,"Froya, DNV; Froya, API",API member period; the DNV period was not read
+"DNV-RP-C205, member",offshore,10 min,1.48234,1.78567,0.817138,0.984352,"Froya, DNV; Froya, API",API member period; the DNV period was not read
+"DNV-RP-C205, member",offshore,1 h,1.7555,2.40263,0.967721,1.32445,"Froya, DNV; Froya, API",API member period; the DNV period was not read
+One-hour mean,normalized mooring,3 s,0.555204,0.555204,0.306056,0.306056,Froya common hour mean; code step,"DNV-RP-C205 Environmental conditions and environmental loads (October 2010), 2.3.2.12, p. 16-17; rho=1.225; Cf=1; A=1"
+BS 6349-1 (2000),normalized mooring,3 s,0.7225,0.7225,0.398278,0.398278,Froya common hour mean; code step,"BS 6349-1 (2000), 34 p79 (July 2000 print); rho=1.225; Cf=1; A=1"
+API RP 2SK (2005) Method 1,normalized mooring,3 s,0.796212,0.796212,0.438912,0.438912,Froya common hour mean; code step,"API RP 2SK (2005), 3.3 p15; Appendix B B.2.1 p59; rho=1.225; Cf=1; A=1"
+"PIANC WG 153B (2022), 60 s",normalized mooring,3 s,0.796212,0.796212,0.438912,0.438912,Froya common hour mean; code step,"PIANC WG 153B (2022), 7.3 p7-152; rho=1.225; Cf=1; A=1"
+"PIANC WG 153B (2022), 30 s",normalized mooring,3 s,0.841301,0.841301,0.463767,0.463767,Froya common hour mean; code step,"PIANC WG 153B (2022), 7.3 p7-152; rho=1.225; Cf=1; A=1"
+OCIMF MEG4 (2018),normalized mooring,3 s,0.841301,0.841301,0.463767,0.463767,Froya common hour mean; code step,"OCIMF Mooring Equipment Guidelines (4 (2018)), 3.2.2 p49-50; 9.3.4.1 p208; rho=1.225; Cf=1; A=1"
+"UFC (2016), non hurricane",normalized mooring,3 s,0.97918,0.97918,0.539773,0.539773,Froya common hour mean; code step,"UFC 4-159-03 (2016 Change 2), Figure 3-5, p39; rho=1.225; Cf=1; A=1"
+"UFC (2016), hurricane",normalized mooring,3 s,1.11389,1.11389,0.614033,0.614033,Froya common hour mean; code step,"UFC 4-159-03 (2016 Change 2), Figure 3-5, p39; rho=1.225; Cf=1; A=1"
+"DNV-RP-C205 (2010), global",normalized mooring,3 s,0.796212,0.796212,0.438912,0.438912,Froya common hour mean; code step,"DNV-RP-C205 Environmental conditions and environmental loads (October 2010), 2.1.1 p14; 5.1 p47; rho=1.225; Cf=1; A=1"
+"ISO 19901-1 (2005), local",normalized mooring,3 s,1,1,0.55125,0.55125,Froya common hour mean; code step,"ISO 19901-1 Petroleum and natural gas industries - Specific requirements for offshore structures - Part 1 Metocean design and operating considerations (2005), 7.2 p18; A.7.2 p37; rho=1.225; Cf=1; A=1"
+"ISO 19901-1 (2005), global minute",normalized mooring,3 s,0.796212,0.796212,0.438912,0.438912,Froya common hour mean; code step,"ISO 19901-1 Petroleum and natural gas industries - Specific requirements for offshore structures - Part 1 Metocean design and operating considerations (2005), 7.2 p18; A.7.2 p37; rho=1.225; Cf=1; A=1"
+"ISO 19901-1 (2005), global hour",normalized mooring,3 s,0.555204,0.555204,0.306056,0.306056,Froya common hour mean; code step,"ISO 19901-1 Petroleum and natural gas industries - Specific requirements for offshore structures - Part 1 Metocean design and operating considerations (2005), 7.2 p18; A.7.2 p37; rho=1.225; Cf=1; A=1"
+"API RP 2A-WSD, component",normalized mooring,3 s,1,1,0.55125,0.55125,Froya common hour mean; code step,"API RP 2A-WSD Planning, Designing and Constructing Fixed Offshore Platforms - Working Stress Design (21st edition with Errata and Supplements 1-3 (2000-2007)), 2.3.2.b.3, p. 19; rho=1.225; Cf=1; A=1"
+"UFC (2016) Figure 3-5, 3 s speed step",normalized mooring,3 s,1.28373,1.28373,0.707656,0.707656,Froya common hour mean; code step,"UFC 4-159-03 (2016 Change 2), Figure 3-5, p39; rho=1.225; Cf=1; A=1"
+One-hour mean,normalized mooring,30 s,0.650084,0.650084,0.358359,0.358359,Froya common hour mean; code step,"DNV-RP-C205 Environmental conditions and environmental loads (October 2010), 2.3.2.12, p. 16-17; rho=1.225; Cf=1; A=1"
+BS 6349-1 (2000),normalized mooring,30 s,0.863406,0.863406,0.475953,0.475953,Froya common hour mean; code step,"BS 6349-1 (2000), 34 p79 (July 2000 print); rho=1.225; Cf=1; A=1"
+API RP 2SK (2005) Method 1,normalized mooring,30 s,0.944691,0.944691,0.520761,0.520761,Froya common hour mean; code step,"API RP 2SK (2005), 3.3 p15; Appendix B B.2.1 p59; rho=1.225; Cf=1; A=1"
+"PIANC WG 153B (2022), 60 s",normalized mooring,30 s,0.944691,0.944691,0.520761,0.520761,Froya common hour mean; code step,"PIANC WG 153B (2022), 7.3 p7-152; rho=1.225; Cf=1; A=1"
+"PIANC WG 153B (2022), 30 s",normalized mooring,30 s,1,1,0.55125,0.55125,Froya common hour mean; code step,"PIANC WG 153B (2022), 7.3 p7-152; rho=1.225; Cf=1; A=1"
+OCIMF MEG4 (2018),normalized mooring,30 s,1,1,0.55125,0.55125,Froya common hour mean; code step,"OCIMF Mooring Equipment Guidelines (4 (2018)), 3.2.2 p49-50; 9.3.4.1 p208; rho=1.225; Cf=1; A=1"
+"UFC (2016), non hurricane",normalized mooring,30 s,1.14651,1.14651,0.632016,0.632016,Froya common hour mean; code step,"UFC 4-159-03 (2016 Change 2), Figure 3-5, p39; rho=1.225; Cf=1; A=1"
+"UFC (2016), hurricane",normalized mooring,30 s,1.30425,1.30425,0.718967,0.718967,Froya common hour mean; code step,"UFC 4-159-03 (2016 Change 2), Figure 3-5, p39; rho=1.225; Cf=1; A=1"
+"DNV-RP-C205 (2010), global",normalized mooring,30 s,0.944691,0.944691,0.520761,0.520761,Froya common hour mean; code step,"DNV-RP-C205 Environmental conditions and environmental loads (October 2010), 2.1.1 p14; 5.1 p47; rho=1.225; Cf=1; A=1"
+"ISO 19901-1 (2005), local",normalized mooring,30 s,1.19503,1.19503,0.658758,0.658758,Froya common hour mean; code step,"ISO 19901-1 Petroleum and natural gas industries - Specific requirements for offshore structures - Part 1 Metocean design and operating considerations (2005), 7.2 p18; A.7.2 p37; rho=1.225; Cf=1; A=1"
+"ISO 19901-1 (2005), global minute",normalized mooring,30 s,0.944691,0.944691,0.520761,0.520761,Froya common hour mean; code step,"ISO 19901-1 Petroleum and natural gas industries - Specific requirements for offshore structures - Part 1 Metocean design and operating considerations (2005), 7.2 p18; A.7.2 p37; rho=1.225; Cf=1; A=1"
+"ISO 19901-1 (2005), global hour",normalized mooring,30 s,0.650084,0.650084,0.358359,0.358359,Froya common hour mean; code step,"ISO 19901-1 Petroleum and natural gas industries - Specific requirements for offshore structures - Part 1 Metocean design and operating considerations (2005), 7.2 p18; A.7.2 p37; rho=1.225; Cf=1; A=1"
+"API RP 2A-WSD, component",normalized mooring,30 s,1.19503,1.19503,0.658758,0.658758,Froya common hour mean; code step,"API RP 2A-WSD Planning, Designing and Constructing Fixed Offshore Platforms - Working Stress Design (21st edition with Errata and Supplements 1-3 (2000-2007)), 2.3.2.b.3, p. 19; rho=1.225; Cf=1; A=1"
+"UFC (2016) Figure 3-5, 3 s speed step",normalized mooring,30 s,1.50311,1.50311,0.828589,0.828589,Froya common hour mean; code step,"UFC 4-159-03 (2016 Change 2), Figure 3-5, p39; rho=1.225; Cf=1; A=1"
+One-hour mean,normalized mooring,60 s,0.684987,0.684987,0.377599,0.377599,Froya common hour mean; code step,"DNV-RP-C205 Environmental conditions and environmental loads (October 2010), 2.3.2.12, p. 16-17; rho=1.225; Cf=1; A=1"
+BS 6349-1 (2000),normalized mooring,60 s,0.916223,0.916223,0.505068,0.505068,Froya common hour mean; code step,"BS 6349-1 (2000), 34 p79 (July 2000 print); rho=1.225; Cf=1; A=1"
+API RP 2SK (2005) Method 1,normalized mooring,60 s,1,1,0.55125,0.55125,Froya common hour mean; code step,"API RP 2SK (2005), 3.3 p15; Appendix B B.2.1 p59; rho=1.225; Cf=1; A=1"
+"PIANC WG 153B (2022), 60 s",normalized mooring,60 s,1,1,0.55125,0.55125,Froya common hour mean; code step,"PIANC WG 153B (2022), 7.3 p7-152; rho=1.225; Cf=1; A=1"
+"PIANC WG 153B (2022), 30 s",normalized mooring,60 s,1.05921,1.05921,0.58389,0.58389,Froya common hour mean; code step,"PIANC WG 153B (2022), 7.3 p7-152; rho=1.225; Cf=1; A=1"
+OCIMF MEG4 (2018),normalized mooring,60 s,1.05921,1.05921,0.58389,0.58389,Froya common hour mean; code step,"OCIMF Mooring Equipment Guidelines (4 (2018)), 3.2.2 p49-50; 9.3.4.1 p208; rho=1.225; Cf=1; A=1"
+"UFC (2016), non hurricane",normalized mooring,60 s,1.20807,1.20807,0.665949,0.665949,Froya common hour mean; code step,"UFC 4-159-03 (2016 Change 2), Figure 3-5, p39; rho=1.225; Cf=1; A=1"
+"UFC (2016), hurricane",normalized mooring,60 s,1.37427,1.37427,0.757567,0.757567,Froya common hour mean; code step,"UFC 4-159-03 (2016 Change 2), Figure 3-5, p39; rho=1.225; Cf=1; A=1"
+"DNV-RP-C205 (2010), global",normalized mooring,60 s,1,1,0.55125,0.55125,Froya common hour mean; code step,"DNV-RP-C205 Environmental conditions and environmental loads (October 2010), 2.1.1 p14; 5.1 p47; rho=1.225; Cf=1; A=1"
+"ISO 19901-1 (2005), local",normalized mooring,60 s,1.26813,1.26813,0.699056,0.699056,Froya common hour mean; code step,"ISO 19901-1 Petroleum and natural gas industries - Specific requirements for offshore structures - Part 1 Metocean design and operating considerations (2005), 7.2 p18; A.7.2 p37; rho=1.225; Cf=1; A=1"
+"ISO 19901-1 (2005), global minute",normalized mooring,60 s,1,1,0.55125,0.55125,Froya common hour mean; code step,"ISO 19901-1 Petroleum and natural gas industries - Specific requirements for offshore structures - Part 1 Metocean design and operating considerations (2005), 7.2 p18; A.7.2 p37; rho=1.225; Cf=1; A=1"
+"ISO 19901-1 (2005), global hour",normalized mooring,60 s,0.684987,0.684987,0.377599,0.377599,Froya common hour mean; code step,"ISO 19901-1 Petroleum and natural gas industries - Specific requirements for offshore structures - Part 1 Metocean design and operating considerations (2005), 7.2 p18; A.7.2 p37; rho=1.225; Cf=1; A=1"
+"API RP 2A-WSD, component",normalized mooring,60 s,1.26813,1.26813,0.699056,0.699056,Froya common hour mean; code step,"API RP 2A-WSD Planning, Designing and Constructing Fixed Offshore Platforms - Working Stress Design (21st edition with Errata and Supplements 1-3 (2000-2007)), 2.3.2.b.3, p. 19; rho=1.225; Cf=1; A=1"
+"UFC (2016) Figure 3-5, 3 s speed step",normalized mooring,60 s,1.58381,1.58381,0.873075,0.873075,Froya common hour mean; code step,"UFC 4-159-03 (2016 Change 2), Figure 3-5, p39; rho=1.225; Cf=1; A=1"
+One-hour mean,normalized mooring,600 s,0.832553,0.832553,0.458945,0.458945,Froya common hour mean; code step,"DNV-RP-C205 Environmental conditions and environmental loads (October 2010), 2.3.2.12, p. 16-17; rho=1.225; Cf=1; A=1"
+BS 6349-1 (2000),normalized mooring,600 s,1.14506,1.14506,0.631212,0.631212,Froya common hour mean; code step,"BS 6349-1 (2000), 34 p79 (July 2000 print); rho=1.225; Cf=1; A=1"
+API RP 2SK (2005) Method 1,normalized mooring,600 s,1.2377,1.2377,0.682281,0.682281,Froya common hour mean; code step,"API RP 2SK (2005), 3.3 p15; Appendix B B.2.1 p59; rho=1.225; Cf=1; A=1"
+"PIANC WG 153B (2022), 60 s",normalized mooring,600 s,1.2377,1.2377,0.682281,0.682281,Froya common hour mean; code step,"PIANC WG 153B (2022), 7.3 p7-152; rho=1.225; Cf=1; A=1"
+"PIANC WG 153B (2022), 30 s",normalized mooring,600 s,1.31421,1.31421,0.724459,0.724459,Froya common hour mean; code step,"PIANC WG 153B (2022), 7.3 p7-152; rho=1.225; Cf=1; A=1"
+OCIMF MEG4 (2018),normalized mooring,600 s,1.31421,1.31421,0.724459,0.724459,Froya common hour mean; code step,"OCIMF Mooring Equipment Guidelines (4 (2018)), 3.2.2 p49-50; 9.3.4.1 p208; rho=1.225; Cf=1; A=1"
+"UFC (2016), non hurricane",normalized mooring,600 s,1.46832,1.46832,0.809413,0.809413,Froya common hour mean; code step,"UFC 4-159-03 (2016 Change 2), Figure 3-5, p39; rho=1.225; Cf=1; A=1"
+"UFC (2016), hurricane",normalized mooring,600 s,1.67033,1.67033,0.92077,0.92077,Froya common hour mean; code step,"UFC 4-159-03 (2016 Change 2), Figure 3-5, p39; rho=1.225; Cf=1; A=1"
+"DNV-RP-C205 (2010), global",normalized mooring,600 s,1.2377,1.2377,0.682281,0.682281,Froya common hour mean; code step,"DNV-RP-C205 Environmental conditions and environmental loads (October 2010), 2.1.1 p14; 5.1 p47; rho=1.225; Cf=1; A=1"
+"ISO 19901-1 (2005), local",normalized mooring,600 s,1.58485,1.58485,0.87365,0.87365,Froya common hour mean; code step,"ISO 19901-1 Petroleum and natural gas industries - Specific requirements for offshore structures - Part 1 Metocean design and operating considerations (2005), 7.2 p18; A.7.2 p37; rho=1.225; Cf=1; A=1"
+"ISO 19901-1 (2005), global minute",normalized mooring,600 s,1.2377,1.2377,0.682281,0.682281,Froya common hour mean; code step,"ISO 19901-1 Petroleum and natural gas industries - Specific requirements for offshore structures - Part 1 Metocean design and operating considerations (2005), 7.2 p18; A.7.2 p37; rho=1.225; Cf=1; A=1"
+"ISO 19901-1 (2005), global hour",normalized mooring,600 s,0.832553,0.832553,0.458945,0.458945,Froya common hour mean; code step,"ISO 19901-1 Petroleum and natural gas industries - Specific requirements for offshore structures - Part 1 Metocean design and operating considerations (2005), 7.2 p18; A.7.2 p37; rho=1.225; Cf=1; A=1"
+"API RP 2A-WSD, component",normalized mooring,600 s,1.58485,1.58485,0.87365,0.87365,Froya common hour mean; code step,"API RP 2A-WSD Planning, Designing and Constructing Fixed Offshore Platforms - Working Stress Design (21st edition with Errata and Supplements 1-3 (2000-2007)), 2.3.2.b.3, p. 19; rho=1.225; Cf=1; A=1"
+"UFC (2016) Figure 3-5, 3 s speed step",normalized mooring,600 s,1.92501,1.92501,1.06116,1.06116,Froya common hour mean; code step,"UFC 4-159-03 (2016 Change 2), Figure 3-5, p39; rho=1.225; Cf=1; A=1"
+One-hour mean,normalized mooring,3600 s,1,1,0.55125,0.55125,Froya common hour mean; code step,"DNV-RP-C205 Environmental conditions and environmental loads (October 2010), 2.3.2.12, p. 16-17; rho=1.225; Cf=1; A=1"
+BS 6349-1 (2000),normalized mooring,3600 s,1.41491,1.41491,0.77997,0.77997,Froya common hour mean; code step,"BS 6349-1 (2000), 34 p79 (July 2000 print); rho=1.225; Cf=1; A=1"
+API RP 2SK (2005) Method 1,normalized mooring,3600 s,1.5145,1.5145,0.834869,0.834869,Froya common hour mean; code step,"API RP 2SK (2005), 3.3 p15; Appendix B B.2.1 p59; rho=1.225; Cf=1; A=1"
+"PIANC WG 153B (2022), 60 s",normalized mooring,3600 s,1.5145,1.5145,0.834869,0.834869,Froya common hour mean; code step,"PIANC WG 153B (2022), 7.3 p7-152; rho=1.225; Cf=1; A=1"
+"PIANC WG 153B (2022), 30 s",normalized mooring,3600 s,1.61213,1.61213,0.888689,0.888689,Froya common hour mean; code step,"PIANC WG 153B (2022), 7.3 p7-152; rho=1.225; Cf=1; A=1"
+OCIMF MEG4 (2018),normalized mooring,3600 s,1.61213,1.61213,0.888689,0.888689,Froya common hour mean; code step,"OCIMF Mooring Equipment Guidelines (4 (2018)), 3.2.2 p49-50; 9.3.4.1 p208; rho=1.225; Cf=1; A=1"
+"UFC (2016), non hurricane",normalized mooring,3600 s,1.76364,1.76364,0.972207,0.972207,Froya common hour mean; code step,"UFC 4-159-03 (2016 Change 2), Figure 3-5, p39; rho=1.225; Cf=1; A=1"
+"UFC (2016), hurricane",normalized mooring,3600 s,2.00628,2.00628,1.10596,1.10596,Froya common hour mean; code step,"UFC 4-159-03 (2016 Change 2), Figure 3-5, p39; rho=1.225; Cf=1; A=1"
+"DNV-RP-C205 (2010), global",normalized mooring,3600 s,1.5145,1.5145,0.834869,0.834869,Froya common hour mean; code step,"DNV-RP-C205 Environmental conditions and environmental loads (October 2010), 2.1.1 p14; 5.1 p47; rho=1.225; Cf=1; A=1"
+"ISO 19901-1 (2005), local",normalized mooring,3600 s,1.95836,1.95836,1.07954,1.07954,Froya common hour mean; code step,"ISO 19901-1 Petroleum and natural gas industries - Specific requirements for offshore structures - Part 1 Metocean design and operating considerations (2005), 7.2 p18; A.7.2 p37; rho=1.225; Cf=1; A=1"
+"ISO 19901-1 (2005), global minute",normalized mooring,3600 s,1.5145,1.5145,0.834869,0.834869,Froya common hour mean; code step,"ISO 19901-1 Petroleum and natural gas industries - Specific requirements for offshore structures - Part 1 Metocean design and operating considerations (2005), 7.2 p18; A.7.2 p37; rho=1.225; Cf=1; A=1"
+"ISO 19901-1 (2005), global hour",normalized mooring,3600 s,1,1,0.55125,0.55125,Froya common hour mean; code step,"ISO 19901-1 Petroleum and natural gas industries - Specific requirements for offshore structures - Part 1 Metocean design and operating considerations (2005), 7.2 p18; A.7.2 p37; rho=1.225; Cf=1; A=1"
+"API RP 2A-WSD, component",normalized mooring,3600 s,1.95836,1.95836,1.07954,1.07954,Froya common hour mean; code step,"API RP 2A-WSD Planning, Designing and Constructing Fixed Offshore Platforms - Working Stress Design (21st edition with Errata and Supplements 1-3 (2000-2007)), 2.3.2.b.3, p. 19; rho=1.225; Cf=1; A=1"
+"UFC (2016) Figure 3-5, 3 s speed step",normalized mooring,3600 s,2.31218,2.31218,1.27459,1.27459,Froya common hour mean; code step,"UFC 4-159-03 (2016 Change 2), Figure 3-5, p39; rho=1.225; Cf=1; A=1"

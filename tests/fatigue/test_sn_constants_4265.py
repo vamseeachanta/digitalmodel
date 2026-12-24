@@ -19,6 +19,12 @@ from digitalmodel.fatigue.sn_library import (
 )
 from digitalmodel.fatigue.sn_library_api import calculate_endurance, get_curve
 
+#: The seven ASME VIII-2 rows, withdrawn under #5621.
+ASME_CLASSES = [
+    "Ferritic-110", "Ferritic-130", "Austenitic-110", "Austenitic-160",
+    "Welded-63", "Welded-40", "Bolting-110",
+]
+
 
 # ---------------------------------------------------------------------------
 # BS 7608 free corrosion: factor of 3 on life (was 2)
@@ -39,7 +45,8 @@ def test_bs7608_class_d_free_corrosion_worked_case():
 
 @pytest.mark.parametrize("cls", ["B", "C", "D", "E", "F", "F2", "G", "G2", "W1"])
 def test_bs7608_free_corrosion_is_one_third_of_air_first_segment(cls):
-    air = get_library_curve(f"BS7608:{cls}:air")
+    # Class B (plain steel) is first downgraded to class C (16.3.4, #5230).
+    air = get_library_curve(f"BS7608:{'C' if cls == 'B' else cls}:air")
     fc = get_library_curve(f"BS7608:{cls}:free_corrosion")
     s = 150.0  # above every class's knee, so air uses its first segment
     assert fc.cycles(s) == pytest.approx(air.cycles(s) / 3.0, rel=2e-4)
@@ -137,4 +144,59 @@ def test_unconfirmed_curves_are_exactly_the_withdrawn_sets():
     assert unconfirmed == sorted(
         [f"API-RP-2A:{cls}:air" for cls in ["X", "X'", "E", "ET", "K", "K2"]]
         + ["BS7608:S1:free_corrosion"]
+        + [f"ASME-VIII:{cls}:air" for cls in ASME_CLASSES]
     )
+
+
+# ---------------------------------------------------------------------------
+# ASME VIII-2 rows: unchecked against Annex 3-F, refuse to run (#5621)
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("cls", ASME_CLASSES)
+def test_asme_viii_library_curves_refuse(cls):
+    curve_id = f"ASME-VIII:{cls}:air"
+    with pytest.raises(UnconfirmedSNCurveError, match="5621"):
+        get_library_curve(curve_id)
+    rec = next(c for c in get_catalog().curves if c.curve_id == curve_id)
+    with pytest.raises(UnconfirmedSNCurveError, match="amplitude"):
+        rec.cycles(100.0)
+
+
+def test_asme_viii_rows_disagree_with_their_own_knee():
+    # Ferritic-110 by hand: log a = 13.60, m = 3.5, stated fatigue limit
+    # 82.7 MPa, stated knee 1e6 cycles.
+    #   S(1e6) = 10**((13.60 - 6) / 3.5) = 10**2.1714 = 148.4 MPa, not 82.7.
+    #   N(82.7) = 10**(13.60 - 3.5 * log10(82.7)) = 10**6.889 = 7.74e6.
+    # Bolting-110: N(48.3) = 10**(17.90 - 5 * 1.683947) = 10**9.480264
+    #   = 3,021,790,463 cycles (the largest).
+    # Austenitic-110: N(93.1) = 10**(13.50 - 3.5 * 1.968950) = 10**6.608676
+    #   = 4,061,403 cycles (the smallest).
+    # Every row reaches its fatigue limit between about 4.06 million and
+    # 3.02 billion cycles, so the constants are not the curves they are
+    # labelled as (#5886 review: the bound was misstated as 3e9).
+    hand = {
+        "Ferritic-110": 7.74e6, "Austenitic-110": 4.061403e6,
+        "Bolting-110": 3.021790e9,
+    }
+    n_at_limits = []
+    for c in get_catalog().curves:
+        if not c.curve_id.startswith("ASME-VIII:"):
+            continue
+        assert c.n_transition == 1e6
+        n_at_limit = 10 ** (c.log_a1 - c.m1 * math.log10(c.endurance_limit))
+        n_at_limits.append(n_at_limit)
+        if c.curve_class in hand:
+            assert n_at_limit == pytest.approx(hand[c.curve_class], rel=1e-2)
+    assert min(n_at_limits) == pytest.approx(4.061403e6, rel=1e-6)
+    assert max(n_at_limits) == pytest.approx(3.021790e9, rel=1e-6)
+
+
+def test_asme_refusal_states_the_bounds_it_tests():
+    # The refusal text must state the range the test above computes
+    # (#5886 review: it said "between 4e6 and 3e9", which excludes
+    # Bolting-110 at 3.02e9).
+    rec = next(c for c in get_catalog().curves if c.curve_id == "ASME-VIII:Bolting-110:air")
+    assert "3e9" not in rec.unconfirmed
+    assert "4.06 million" in rec.unconfirmed
+    assert "3.02 billion" in rec.unconfirmed

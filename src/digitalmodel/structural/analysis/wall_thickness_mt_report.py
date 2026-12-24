@@ -38,6 +38,8 @@ from digitalmodel.structural.analysis.wall_thickness import (
     WallThicknessAnalyzer,
 )
 from digitalmodel.structural.analysis.wall_thickness_codes import CODE_REGISTRY, ApiStd2rdStrategy
+from digitalmodel.common.limits import within_limit
+from digitalmodel.reporting.display import NOT_EVALUATED, format_ratio, is_missing
 
 logger = logging.getLogger(__name__)
 
@@ -182,6 +184,33 @@ CONDITIONS_BY_CODE = {
     DesignCode.API_STD_2RD: API_STD_2RD_CONDITIONS,
     DesignCode.DNV_ST_F101: DNV_ST_F101_CONDITIONS,
 }
+
+
+#: Every M-T chart and table in this report is in wall (true) tension: the
+#: key points use T_y = A x SMYS and the stress is T/A (#4277 item 36).
+WALL_TENSION_AXIS = "Wall tension T_w (kN)"
+WALL_TENSION_NOTE = (
+    "Tension in the charts and tables is wall (true) tension T<sub>w</sub>. "
+    "Convert an effective tension from a global analysis with "
+    "T<sub>w</sub> = T<sub>eff</sub> + P<sub>i</sub>A<sub>i</sub> &minus; P<sub>e</sub>A<sub>o</sub> "
+    "(closed-end thrust above) before reading it against these limits."
+)
+
+
+def end_thrust(D: float, d_i: float, internal_pressure: float, external_pressure: float) -> float:
+    """Closed-end pressure thrust p_i A_i - p_e A_o [N] (#4277 item 36).
+
+    Wall tension is ``T_w = T_eff + end_thrust`` with ``A_i = pi d_i^2 / 4``
+    and ``A_o = pi D^2 / 4``.
+    """
+    return (internal_pressure * math.pi * d_i**2 / 4
+            - external_pressure * math.pi * D**2 / 4)
+
+
+def wall_tension(effective_tension: float, D: float, d_i: float,
+                 internal_pressure: float, external_pressure: float) -> float:
+    """Wall (true) tension from effective tension [N]: T_eff + p_i A_i - p_e A_o."""
+    return effective_tension + end_thrust(D, d_i, internal_pressure, external_pressure)
 
 
 def _most_restrictive(conditions: List[Dict]) -> Dict:
@@ -430,7 +459,7 @@ def _point_row(
         "M_ratio": M / M_p if M_p > 0 else 0.0,
         "util": util,
         "margin": max(0.0, (1.0 - util) * 100),
-        "status": "PASS" if util <= 1.0 else "FAIL",
+        "status": "PASS" if within_limit(util, 1.0) else "FAIL",
     }
 
 
@@ -779,7 +808,7 @@ def _build_pressure_sensitivity_chart(
             f"Pressure Sensitivity — {first_cond['name']} Envelope "
             f"(f<sub>d</sub> = {first_cond['f_d']})"
         ),
-        xaxis_title="Effective Tension (kN)",
+        xaxis_title=WALL_TENSION_AXIS,
         yaxis_title="Bending Moment (kN·m)",
         template="plotly_white",
         hovermode="closest",
@@ -949,7 +978,7 @@ def _build_contour_chart(
             f"P<sub>i</sub>={pi / 1e6:.1f} MPa, "
             f"P<sub>e</sub>={pe / 1e6:.1f} MPa</sub>"
         ),
-        xaxis_title="Effective Tension (kN)",
+        xaxis_title=WALL_TENSION_AXIS,
         yaxis_title="Bending Moment (kN\u00b7m)",
         template="plotly_white",
         hovermode="closest",
@@ -1114,7 +1143,7 @@ def _build_envelope_chart(
 
     fig.update_layout(
         title="Allowable Bending Envelope by Operating Condition",
-        xaxis_title="Effective Tension (kN)",
+        xaxis_title=WALL_TENSION_AXIS,
         yaxis_title="Bending Moment (kN·m)",
         template="plotly_white",
         hovermode="closest",
@@ -1136,9 +1165,9 @@ def _build_envelope_chart(
 # HTML builder
 # ---------------------------------------------------------------------------
 
-def _fmt_mpa(val_pa: float) -> str:
-    """Format Pa value as MPa string."""
-    return f"{val_pa / 1e6:.2f}"
+def _fmt_mpa(val_pa: Optional[float]) -> str:
+    """Format Pa value as MPa string; a missing value reads not evaluated."""
+    return NOT_EVALUATED if is_missing(val_pa) else f"{val_pa / 1e6:.2f}"
 
 
 def _fmt_mm(val_m: float) -> str:
@@ -1147,10 +1176,28 @@ def _fmt_mm(val_m: float) -> str:
 
 
 def _status_tag(status: str) -> str:
-    """HTML tag for PASS/FAIL status."""
+    """HTML tag for PASS/FAIL/NOT EVALUATED status."""
     if status == "PASS":
         return '<span class="tag pass">PASS</span>'
+    if status == "NOT EVALUATED":
+        return '<span class="tag na">NOT EVALUATED</span>'
     return '<span class="tag fail">FAIL</span>'
+
+
+def _margin_text(status: str, margin_pct: float) -> str:
+    """Margin cell; a failing row reads "exceeded", never 0.0 % (#5438)."""
+    if status == "FAIL":
+        return "exceeded"
+    if status == "NOT EVALUATED":
+        return NOT_EVALUATED
+    return f"{margin_pct:.1f}%"
+
+
+def _util_status(util: Optional[float]) -> str:
+    """Shown verdict of one utilisation; a missing one is NOT EVALUATED (#5438)."""
+    if is_missing(util):
+        return "NOT EVALUATED"
+    return "PASS" if within_limit(util, 1.0) else "FAIL"
 
 
 def _pressure_check_row(
@@ -1163,21 +1210,22 @@ def _pressure_check_row(
     demand_key: str,
 ) -> str:
     """Build a table row for a pressure check."""
-    capacity = details.get(capacity_key, 0.0)
-    factor = details.get(factor_key, 0.0)
-    allowable = details.get(allowable_key, 0.0)
-    demand = details.get(demand_key, 0.0)
-    util = details.get("utilisation", 0.0)
-    status = "PASS" if util <= 1.0 else "FAIL"
+    # A missing detail reads "not evaluated", never 0.00 or a PASS (#5438).
+    capacity = details.get(capacity_key)
+    factor = details.get(factor_key)
+    allowable = details.get(allowable_key)
+    demand = details.get(demand_key)
+    util = details.get("utilisation")
+    status = _util_status(util)
 
     return (
         f"<tr>"
         f"<td><strong>{name}</strong><br><small>{section_ref}</small></td>"
         f"<td>{_fmt_mpa(capacity)}</td>"
-        f"<td>{factor:.2f}</td>"
+        f"<td>{NOT_EVALUATED if is_missing(factor) else f'{factor:.2f}'}</td>"
         f"<td>{_fmt_mpa(allowable)}</td>"
         f"<td>{_fmt_mpa(demand)}</td>"
-        f"<td>{util:.3f}</td>"
+        f"<td>{format_ratio(util, 3)}</td>"
         f"<td>{_status_tag(status)}</td>"
         f"</tr>"
     )
@@ -1237,8 +1285,8 @@ def _build_html(
             # Generic row for unknown checks
             pressure_rows += (
                 f"<tr><td><strong>{check_name.title()}</strong></td>"
-                f"<td colspan='5'>util = {util:.3f}</td>"
-                f"<td>{_status_tag('PASS' if util <= 1.0 else 'FAIL')}</td></tr>"
+                f"<td colspan='5'>util = {format_ratio(util, 3)}</td>"
+                f"<td>{_status_tag(_util_status(util))}</td></tr>"
             )
 
     # Key points rows (with margin %)
@@ -1251,8 +1299,8 @@ def _build_html(
             f"<td>{pt['M_kNm']:.1f}</td>"
             f"<td>{pt['T_ratio']:.3f}</td>"
             f"<td>{pt['M_ratio']:.3f}</td>"
-            f"<td>{pt['util']:.3f}</td>"
-            f"<td>{pt['margin']:.1f}%</td>"
+            f"<td>{format_ratio(pt['util'], 3)}</td>"
+            f"<td>{_margin_text(pt['status'], pt['margin'])}</td>"
             f"<td>{_status_tag(pt['status'])}</td>"
             f"</tr>"
         )
@@ -1288,7 +1336,7 @@ def _build_html(
             indices.append(n_total - 1)
 
         # Header row
-        hdr_cells = "<th>Tension (kN)</th>"
+        hdr_cells = "<th>Wall tension T<sub>w</sub> (kN)</th>"
         for condition in conditions:
             name = condition["name"]
             hdr_cells += f"<th>{name}<br>M<sub>allow</sub> (kN&middot;m)</th>"
@@ -1347,21 +1395,30 @@ def _build_html(
         ps_table_html += "</tbody></table>"
 
     # Governing check
-    max_util = 0.0
+    # The headline is the worst evaluated check. A check without a
+    # utilisation, or no check at all, makes the headline NOT EVALUATED unless
+    # another check fails; it is never shown as PASS or 0.000 (#5438).
+    max_util = None
     governing = ""
     for name, (util, _) in raw_results.items():
-        if util > max_util:
+        if not is_missing(util) and (max_util is None or util > max_util):
             max_util = util
             governing = name
 
-    overall_status = "PASS" if max_util <= 1.0 else "FAIL"
-    overall_margin = max(0.0, (1.0 - max_util) * 100)
-    governing_label = governing.replace('_', ' ').title()
+    shown = [_util_status(u) for u, _ in raw_results.values()]
+    if "FAIL" in shown:
+        overall_status = "FAIL"
+    elif not shown or "NOT EVALUATED" in shown:
+        overall_status = "NOT EVALUATED"
+    else:
+        overall_status = "PASS"
+    overall_margin = 0.0 if max_util is None else max(0.0, (1.0 - max_util) * 100)
+    governing_label = governing.replace('_', ' ').title() or NOT_EVALUATED
 
     # Executive summary: count pass/fail across pressure checks
     n_checks = len(raw_results)
-    n_pass = sum(1 for _, (u, _) in raw_results.items() if u <= 1.0)
-    n_fail = n_checks - n_pass
+    n_pass = shown.count("PASS")
+    n_fail = shown.count("FAIL")
 
     html = f"""<!DOCTYPE html>
 <html lang="en">
@@ -1433,6 +1490,7 @@ def _build_html(
         }}
         .tag.pass {{ background: #d4edda; color: #155724; }}
         .tag.fail {{ background: #f8d7da; color: #721c24; }}
+        .tag.na {{ background: #e2e3e5; color: #383d41; }}
         .exec-summary {{
             display: grid; grid-template-columns: auto 1fr; gap: 1.5em;
             align-items: start;
@@ -1446,6 +1504,9 @@ def _build_html(
         }}
         .verdict-badge.fail {{
             background: #f8d7da; color: #721c24; border: 3px solid #dc3545;
+        }}
+        .verdict-badge.na {{
+            background: #e2e3e5; color: #383d41; border: 3px solid #6c757d;
         }}
         .exec-details {{ font-size: 0.95em; }}
         .exec-details table td:first-child {{ color: #666; width: 200px; }}
@@ -1479,7 +1540,7 @@ def _build_html(
             </div>
             <div class="summary-item">
                 <strong>Governing</strong> {governing_label}
-                &mdash; {max_util:.3f}
+                &mdash; {format_ratio(max_util, 3)}
                 {_status_tag(overall_status)}
             </div>
         </div>
@@ -1491,15 +1552,15 @@ def _build_html(
         <div class="card">
             <h2>Executive Summary</h2>
             <div class="exec-summary">
-                <div class="verdict-badge {'pass' if overall_status == 'PASS' else 'fail'}">
+                <div class="verdict-badge {'pass' if overall_status == 'PASS' else 'na' if overall_status == 'NOT EVALUATED' else 'fail'}">
                     {overall_status}
                 </div>
                 <div class="exec-details">
                     <table>
                         <tr><td>Overall Verdict</td><td>{_status_tag(overall_status)} &mdash; {n_pass}/{n_checks} checks passed</td></tr>
                         <tr><td>Governing Check</td><td>{governing_label}</td></tr>
-                        <tr><td>Governing Utilisation</td><td>{max_util:.3f}</td></tr>
-                        <tr><td>Margin</td><td>{overall_margin:.1f}%</td></tr>
+                        <tr><td>Governing Utilisation</td><td>{format_ratio(max_util, 3)}</td></tr>
+                        <tr><td>Margin</td><td>{_margin_text(overall_status, overall_margin)}</td></tr>
                         <tr><td>Design Code</td><td>{code_label}</td></tr>
                         <tr><td>Pipe</td><td>OD {_fmt_mm(D)} mm &times; WT {_fmt_mm(t)} mm, {material.grade}</td></tr>
                         <tr><td>Pressure</td><td>P<sub>i</sub>&nbsp;=&nbsp;{_fmt_mpa(pi)}&nbsp;MPa, P<sub>e</sub>&nbsp;=&nbsp;{_fmt_mpa(pe)}&nbsp;MPa (P<sub>net</sub>&nbsp;=&nbsp;{_fmt_mpa(p_net)}&nbsp;MPa)</td></tr>
@@ -1661,7 +1722,9 @@ def _build_html(
                         <tr><td>External Pressure (P<sub>e</sub>)</td><td>{_fmt_mpa(pe)} MPa</td></tr>
                         <tr><td>Net Pressure (P<sub>net</sub>)</td><td>{_fmt_mpa(p_net)} MPa</td></tr>
                         <tr><td>Hoop Stress (&sigma;<sub>h</sub>)</td><td>{_fmt_mpa(sigma_h)} MPa</td></tr>
+                        <tr><td>Closed-end thrust (P<sub>i</sub>A<sub>i</sub> &minus; P<sub>e</sub>A<sub>o</sub>)</td><td>{end_thrust(geometry.outer_diameter, geometry.outer_diameter - 2 * geometry.wall_thickness, pi, pe) / 1e3:.1f} kN</td></tr>
                     </table>
+                    <p class="note">{WALL_TENSION_NOTE}</p>
                 </div>
                 <div class="data-group">
                     <h3>Derived Section Properties</h3>

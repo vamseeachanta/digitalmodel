@@ -1,0 +1,341 @@
+# ABOUTME: Closed-form ITTC-1957 friction, Reynolds/Froude numbers, Froude scaling, ITTC-78 transfer, Holtrop friction and
+# ABOUTME: Prohaska fit at chosen inputs, evaluated with Python math outside digitalmodel; #161
+source_type: literature
+source_description: 'Closed-form ship-resistance relations: the ITTC-1957 correlation line, Reynolds and Froude numbers, Froude
+  scaling, the 1978 ITTC simplified resistance transfer, the Holtrop-Mennen friction term and the Prohaska form-factor regression.
+  Inputs are synthetic test choices, not values printed in the sources. Outputs are the formulas evaluated in double precision
+  with Python math outside digitalmodel (comparator class closed-form).'
+extracted_date: '2026-12-23'
+category: marine
+subcategory: closed_form_resistance
+worked_examples:
+- id: ittc57_cf_decade_1
+  description: 'Re = 1e6: log10 Re - 2 = 4 exactly, so C_F = 0.075/16 = 0.0046875'
+  provenance_type: closed_form_evaluation
+  source: United States Naval Academy, EN400 Principles of Ship Performance, course notes
+  source_version: Summer 2020 (edition named in naval_architecture/reference_constants.py)
+  source_section: Chapter 7, ITTC-1957 model-ship correlation line (resistance.py). The equation is printed in ITTC 7.5-02-02-01,
+    rev. 05 (2021), section 3.6.1, p. 10 (checked against the public copy); ITTC 7.5-02-03-01.4 names the line without printing
+    it. The EN400 chapter is the one named in the engine docstring and was not re-confirmed against a copy of the notes.
+  formula: C_F = 0.075 / (log10 Re - 2)^2
+  inputs:
+    Re: 1000000.0
+  input_units:
+    Re: '-'
+  outputs:
+    Cf: 0.0046875
+  output_units:
+    Cf: '-'
+  tolerance: 1.0e-12
+  tolerance_kind: relative
+  tolerance_basis: Fixed before the engines were run. Engine and formula perform the same few floating-point operations, so
+    only operation order separates them; 1e-12 relative bounds that with margin.
+  use_as_test: true
+- id: ittc57_cf_model_1
+  description: Model-scale Reynolds number 1.4e7 (synthetic choice)
+  provenance_type: closed_form_evaluation
+  source: United States Naval Academy, EN400 Principles of Ship Performance, course notes
+  source_version: Summer 2020 (edition named in naval_architecture/reference_constants.py)
+  source_section: Chapter 7, ITTC-1957 model-ship correlation line (resistance.py). The equation is printed in ITTC 7.5-02-02-01,
+    rev. 05 (2021), section 3.6.1, p. 10 (checked against the public copy); ITTC 7.5-02-03-01.4 names the line without printing
+    it. The EN400 chapter is the one named in the engine docstring and was not re-confirmed against a copy of the notes.
+  formula: C_F = 0.075 / (log10 Re - 2)^2
+  inputs:
+    Re: 14000000.0
+  input_units:
+    Re: '-'
+  outputs:
+    Cf: 0.002832044602543756
+  output_units:
+    Cf: '-'
+  tolerance: 1.0e-12
+  tolerance_kind: relative
+  tolerance_basis: Fixed before the engines were run. Engine and formula perform the same few floating-point operations, so
+    only operation order separates them; 1e-12 relative bounds that with margin.
+  use_as_test: true
+- id: ittc57_cf_ship_1
+  description: Ship-scale Reynolds number 2.0e9 (synthetic choice)
+  provenance_type: closed_form_evaluation
+  source: United States Naval Academy, EN400 Principles of Ship Performance, course notes
+  source_version: Summer 2020 (edition named in naval_architecture/reference_constants.py)
+  source_section: Chapter 7, ITTC-1957 model-ship correlation line (resistance.py). The equation is printed in ITTC 7.5-02-02-01,
+    rev. 05 (2021), section 3.6.1, p. 10 (checked against the public copy); ITTC 7.5-02-03-01.4 names the line without printing
+    it. The EN400 chapter is the one named in the engine docstring and was not re-confirmed against a copy of the notes.
+  formula: C_F = 0.075 / (log10 Re - 2)^2
+  inputs:
+    Re: 2000000000.0
+  input_units:
+    Re: '-'
+  outputs:
+    Cf: 0.001406996438055277
+  output_units:
+    Cf: '-'
+  tolerance: 1.0e-12
+  tolerance_kind: relative
+  tolerance_basis: Fixed before the engines were run. Engine and formula perform the same few floating-point operations, so
+    only operation order separates them; 1e-12 relative bounds that with margin.
+  use_as_test: true
+- id: reynolds_froude_si_1
+  description: 'SI model: U 2.0 m/s, L 7.0 m, nu 1.1e-6 m2/s, g 9.80665 m/s2'
+  provenance_type: closed_form_evaluation
+  source: United States Naval Academy, EN400 Principles of Ship Performance, course notes
+  source_version: Summer 2020 (edition named in naval_architecture/reference_constants.py)
+  source_section: Chapter 7, Reynolds number and Froude number definitions. Section and equation references are those named
+    in the engine docstrings; they were not re-confirmed against a copy of the source in this change.
+  formula: Re = U L / nu; Fn = U / sqrt(g L)
+  inputs:
+    U: 2.0
+    L: 7.0
+    nu: 1.1e-06
+    g: 9.80665
+  input_units:
+    U: m/s
+    L: m
+    nu: m2/s
+    g: m/s2
+  outputs:
+    Re: 12727272.727272727
+    Fn: 0.24139075766162432
+  output_units:
+    Re: '-'
+    Fn: '-'
+  tolerance: 1.0e-12
+  tolerance_kind: relative
+  tolerance_basis: Fixed before the engines were run. Engine and formula perform the same few floating-point operations, so
+    only operation order separates them; 1e-12 relative bounds that with margin.
+  use_as_test: true
+- id: reynolds_imperial_1
+  description: 'Customary units: L 500 ft, 20 kn, nu 1.2791e-5 ft2/s'
+  provenance_type: closed_form_evaluation
+  source: United States Naval Academy, EN400 Principles of Ship Performance, course notes
+  source_version: Summer 2020 (edition named in naval_architecture/reference_constants.py)
+  source_section: Chapter 7, Reynolds number Rn = V L / nu with V in ft/s. Section and equation references are those named
+    in the engine docstrings; they were not re-confirmed against a copy of the source in this change.
+  formula: Re = (V_kn x 1852/(3600 x 0.3048)) L / nu
+  inputs:
+    L: 500.0
+    V: 20.0
+    nu: 1.2791e-05
+  input_units:
+    L: ft
+    V: kn
+    nu: ft2/s
+  outputs:
+    Re: 1319529244.8606017
+  output_units:
+    Re: '-'
+  tolerance: 6.0e-06
+  tolerance_kind: relative
+  tolerance_basis: The formula uses the exact knot, 1852/(3600 x 0.3048) = 11575/6858 = 1.6878098571011957 ft/s; the engine
+    uses KNOTS_TO_FPS = 1.6878 ft/s (reference_constants.py), 5.840173e-6 relative lower, and the result scales linearly with
+    that factor (directly for Re and model speed, inversely for ship speed). 6e-6 relative, symmetric as math.isclose applies
+    it, admits factors from 1.687800 to 1.687819 either way (band 1.6877997302 to 1.6878199840), so 1.6878 passes with
+    0.159827e-6 margin; the earlier 1e-5 admitted factors down to 1.687793.
+  use_as_test: true
+- id: froude_scaling_1
+  description: 'Froude scaling: 20 ft model at 3.0 ft/s to a 400 ft ship, and a 15 kn ship back to the model'
+  provenance_type: closed_form_evaluation
+  source: United States Naval Academy, EN400 Principles of Ship Performance, course notes
+  source_version: Summer 2020 (edition named in naval_architecture/reference_constants.py)
+  source_section: Chapter 7, Froude scaling V_s = V_m sqrt(L_s/L_m) and Example 7.4 (model tow speed). Section and equation
+    references are those named in the engine docstrings; they were not re-confirmed against a copy of the source in this change.
+  formula: V_s = V_m sqrt(L_s/L_m) / (1852/(3600 x 0.3048)) kn; V_m = V_s,kn x 1852/(3600 x 0.3048) x sqrt(L_m/L_s)
+  inputs:
+    model_speed: 3.0
+    ship_length: 400.0
+    model_length: 20.0
+    ship_speed: 15.0
+  input_units:
+    model_speed: ft/s
+    ship_length: ft
+    model_length: ft
+    ship_speed: kn
+  outputs:
+    ship_speed_kn: 7.949004331590613
+    model_speed_fps: 5.661086360358719
+  output_units:
+    ship_speed_kn: kn
+    model_speed_fps: ft/s
+  tolerance: 6.0e-06
+  tolerance_kind: relative
+  tolerance_basis: The formula uses the exact knot, 1852/(3600 x 0.3048) = 11575/6858 = 1.6878098571011957 ft/s; the engine
+    uses KNOTS_TO_FPS = 1.6878 ft/s (reference_constants.py), 5.840173e-6 relative lower, and the result scales linearly with
+    that factor (directly for Re and model speed, inversely for ship speed). 6e-6 relative, symmetric as math.isclose applies
+    it, admits factors from 1.687800 to 1.687819 either way (band 1.6877997302 to 1.6878199840), so 1.6878 passes with
+    0.159827e-6 margin; the earlier 1e-5 admitted factors down to 1.687793.
+  use_as_test: true
+- id: viscosity_and_coefficient_1
+  description: Viscosity chosen to reproduce Re 1.4e7 at U 2.0 m/s, L 7.0 m; coefficient of an 80 N force on 9.5 m2 in 998.2
+    kg/m3
+  provenance_type: closed_form_evaluation
+  source: United States Naval Academy, EN400 Principles of Ship Performance, course notes
+  source_version: Summer 2020 (edition named in naval_architecture/reference_constants.py)
+  source_section: Chapter 7, Rn = V L / nu solved for nu, and the wetted-surface coefficient C = R / (0.5 rho S V^2). Section
+    and equation references are those named in the engine docstrings; they were not re-confirmed against a copy of the source
+    in this change.
+  formula: nu = U L / Re; C = R / (0.5 rho S U^2)
+  inputs:
+    U: 2.0
+    L: 7.0
+    Re: 14000000.0
+    R: 80.0
+    rho: 998.2
+    S: 9.5
+  input_units:
+    U: m/s
+    L: m
+    Re: '-'
+    R: N
+    rho: kg/m3
+    S: m2
+  outputs:
+    nu: 1.0e-06
+    C: 0.004218118929863228
+  output_units:
+    nu: m2/s
+    C: '-'
+  tolerance: 1.0e-12
+  tolerance_kind: relative
+  tolerance_basis: Fixed before the engines were run. Engine and formula perform the same few floating-point operations, so
+    only operation order separates them; 1e-12 relative bounds that with margin.
+  use_as_test: true
+- id: ittc78_transfer_1
+  description: Model C_T 4.0e-3 at Re 1.4e7 to ship Re 2.0e9, form factor k 0.10, equal Fn 0.26, ship allowance C_A 2.0e-4,
+    model allowance 0, roughness allowance 0
+  provenance_type: closed_form_evaluation
+  source: ITTC Recommended Procedures and Guidelines 7.5-02-03-01.4, 1978 ITTC Performance Prediction Method
+  source_version: rev. 05 (2021), effective 2021
+  source_section: 'Section 2.4.1, p. 5, total resistance of a ship without bilge keels: C_TS = (1+k) C_FS + dC_F + C_A + C_W
+    + C_AAS with C_W = C_TM - C_FM (1+k) (checked against the public copy). Here C_AAS = 0 and C_W is the C_R below; the model
+    allowance C_A,m is an engine extension (friction_scaling.py), set to 0 in this vector.'
+  formula: C_R = C_T,m - (1+k) C_F,m - C_A,m; C_T,s = (1+k) C_F,s + C_R + C_A,s + dC_F
+  inputs:
+    ct_model: 0.004
+    re_model: 14000000.0
+    re_ship: 2000000000.0
+    k: 0.1
+    fn: 0.26
+    ca_model: 0.0
+    ca_ship: 0.0002
+    delta_cf: 0.0
+  input_units:
+    ct_model: '-'
+    re_model: '-'
+    re_ship: '-'
+    k: '-'
+    fn: '-'
+    ca_model: '-'
+    ca_ship: '-'
+    delta_cf: '-'
+  outputs:
+    Cf_model: 0.002832044602543756
+    Cf_ship: 0.001406996438055277
+    C_R: 0.0008847509372018683
+    C_T_ship: 0.0026324470190626733
+  output_units:
+    Cf_model: '-'
+    Cf_ship: '-'
+    C_R: '-'
+    C_T_ship: '-'
+  tolerance: 1.0e-11
+  tolerance_kind: relative
+  tolerance_basis: Fixed before the engine was run. C_R is a difference of terms of similar size (4.0e-3 minus 3.1e-3), which
+    costs about one decimal digit; 1e-11 relative allows that.
+  use_as_test: true
+- id: holtrop_friction_1
+  description: Frictional resistance, L_WL 200 m, U 10 m/s, S 7000 m2, sea water rho 1025 kg/m3, nu 1.1892e-6 m2/s (the engine's
+    RHO_SW and NU_SW)
+  provenance_type: closed_form_evaluation
+  source: Holtrop, J. and Mennen, G.G.J., An approximate power prediction method, International Shipbuilding Progress 29(335),
+    1982
+  source_version: 1982 paper (H82 in holtrop_mennen.py)
+  source_section: Friction resistance R_F = 0.5 rho U^2 S C_F with the ITTC-1957 line (holtrop_mennen.frictional_resistance).
+    Section and equation references are those named in the engine docstrings; they were not re-confirmed against a copy of
+    the source in this change.
+  formula: Re = U L_WL / nu; C_F = 0.075/(log10 Re - 2)^2; R_F = 0.5 rho U^2 S C_F
+  inputs:
+    lwl: 200.0
+    U: 10.0
+    S: 7000.0
+    rho: 1025.0
+    nu: 1.1892e-06
+  input_units:
+    lwl: m
+    U: m/s
+    S: m2
+    rho: kg/m3
+    nu: m2/s
+  outputs:
+    Cf: 0.0014364561851260872
+    R_F: 515328.6564139838
+  output_units:
+    Cf: '-'
+    R_F: N
+  tolerance: 1.0e-12
+  tolerance_kind: relative
+  tolerance_basis: Fixed before the engines were run. Engine and formula perform the same few floating-point operations, so
+    only operation order separates them; 1e-12 relative bounds that with margin.
+  use_as_test: true
+- id: prohaska_exact_1
+  description: Prohaska fit on noise-free data built from k 0.12 and c 0.6 at Fn 0.10-0.20 (6 points, L 7 m, nu 1.1e-6 m2/s);
+    the fit must return the k and c that built the data
+  provenance_type: closed_form_evaluation
+  source: ITTC Recommended Procedures and Guidelines 7.5-02-02-01, Resistance Test
+  source_version: rev. 05 (2021), effective 2021
+  source_section: 'Section 3.6.2, p. 10 (reached from 7.5-02-03-01.4 rev. 05, section 2.4.1): Prohaska plot of C_TM/C_FM against
+    Fr^4/C_FM, intercept (1+k), in a low-speed region given as an example, "say 0.1 < Fr < 0.2"; no minimum point count
+    (checked against the public copy). The inclusive window Fn 0.10-0.20 and the six-point minimum are prohaska.py choices.'
+  formula: C_T = C_F ((1+k) + c Fn^4/C_F), C_F from the ITTC-1957 line at Re = Fn sqrt(g L) L / nu; least squares returns
+    k and c
+  inputs:
+    Fn:
+    - 0.1
+    - 0.12
+    - 0.14
+    - 0.16
+    - 0.18
+    - 0.2
+    Re:
+    - 5272477.227613457
+    - 6326972.673136148
+    - 7381468.11865884
+    - 8435963.564181529
+    - 9490459.009704221
+    - 10544954.455226913
+    Cf:
+    - 0.003363617409059043
+    - 0.0032535868165775085
+    - 0.0031647153556124733
+    - 0.003090641972400112
+    - 0.003027442183305613
+    - 0.0029725363629850305
+    C_T:
+    - 0.0038272514981461283
+    - 0.00376843323456681
+    - 0.0037749771982859706
+    - 0.003854735009088126
+    - 0.004020591245302287
+    - 0.004289240726543235
+    L: 7.0
+    nu: 1.1e-06
+    g: 9.80665
+  input_units:
+    Fn: '-'
+    Re: '-'
+    Cf: '-'
+    C_T: '-'
+    L: m
+    nu: m2/s
+    g: m/s2
+  outputs:
+    k: 0.12
+    c: 0.6
+  output_units:
+    k: '-'
+    c: '-'
+  tolerance: 1.0e-09
+  tolerance_kind: relative
+  tolerance_basis: Fixed before the engine was run. The data carry only double-precision rounding and the two-column design
+    matrix is well conditioned, so the QR solution recovers k and c to about 1e-14; 1e-9 relative leaves margin and still
+    fails on any change to the fitted model.
+  use_as_test: true

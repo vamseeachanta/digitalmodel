@@ -31,11 +31,13 @@ Example:
 """
 
 import logging
+import warnings
 from typing import Dict, Any, List, Optional, Iterator
 from pathlib import Path
 import numpy as np
 
 from ...common.base_client import BaseAPIClient
+from digitalmodel.common.limits import within_limit
 
 logger = logging.getLogger(__name__)
 
@@ -216,7 +218,9 @@ class SyntheticRopeDatabaseClient(BaseAPIClient):
             'description': props['description'],
 
             # Mechanical properties
-            'minimum_breaking_load': round(mbl, 1),  # kN
+            'minimum_breaking_load': float(mbl),  # kN, full value: compared with the required MBL (#5414)
+            'confirmed': False,  # #5426: strength not confirmed by a source
+            'strength_basis': 'mbl_factor x d^2; the factor has no source in this repository',
             'elongation_at_50_mbl': props['elongation_50'],  # %
             'elongation_at_100_mbl': props['elongation_100'],  # %
             'creep': 'low',  # Design consideration
@@ -337,8 +341,12 @@ class SyntheticRopeDatabaseClient(BaseAPIClient):
 
         suitable_ropes = []
         for rope in candidates:
-            if rope['minimum_breaking_load'] >= required_mbl:
+            if within_limit(required_mbl, rope['minimum_breaking_load']):
                 suitable_ropes.append(rope.copy())
+
+        if suitable_ropes:
+            warnings.warn("the strengths of these synthetic ropes are not confirmed by a source in this "
+                          "repository; check them before use (#5426)", UserWarning, stacklevel=2)
 
         suitable_ropes.sort(key=lambda r: r['diameter'])
 
@@ -431,6 +439,8 @@ class SyntheticRopeDatabaseClient(BaseAPIClient):
         """
         import yaml
 
+        from digitalmodel.common.yaml_dump import NoAliasDumper
+
         mbl_kn = rope['minimum_breaking_load']
         if not np.isfinite(mbl_kn) or mbl_kn <= 0:
             raise ValueError("Minimum breaking load must be finite and positive")
@@ -470,6 +480,7 @@ class SyntheticRopeDatabaseClient(BaseAPIClient):
             }
 
         return yaml.dump({'LineType': orcaflex_line},
+                        Dumper=NoAliasDumper,
                         default_flow_style=False,
                         sort_keys=False)
 

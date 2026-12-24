@@ -27,6 +27,7 @@ from .design_checks_17J import (
     allowable_wire_stress,
     armour_bending_stress,
     armour_tension_stress,
+    utilisation_basis,
     verify_flexible_pipe,
 )
 from .bend_stiffener import (
@@ -51,6 +52,7 @@ __all__ = [
     "allowable_wire_stress",
     "armour_bending_stress",
     "armour_tension_stress",
+    "utilisation_basis",
     "verify_flexible_pipe",
     # bend_stiffener
     "BendStiffenerResult",

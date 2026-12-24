@@ -5,7 +5,7 @@
 
 The constant-KT propeller is a controller demonstrator, not an independently
 validated KP505 performance model. Run this file directly to avoid optional
-package dependencies. OpenFOAM v2312 must be sourced before the smoke command.
+package dependencies. The smoke command resolves OpenCFD at runtime.
 """
 
 from __future__ import annotations
@@ -112,7 +112,15 @@ def source_dictionary(force_n: float) -> str:
 
 
 def control_dictionary(end: float, dt: float) -> str:
-    """Write transient controls and physical full-hull forces for each segment."""
+    """Write transient controls and physical full-hull forces for each segment.
+
+    The step is fixed (adjustTimeStep no), so the global Courant and maximum
+    step caps maxCo and maxDeltaT are not written: OpenCFD v2312
+    readTimeControls.H and VoF/setDeltaT.H use them only when adjustTimeStep
+    is enabled (sources in effective_time_controls, #2132). maxAlphaCo stays:
+    VoF/alphaCourantNo.H reads it on every fixed step, and start-up without it
+    is not established.
+    """
     return header("controlDict") + f"""application interFoam;
 startFrom latestTime;
 startTime 0;
@@ -120,9 +128,7 @@ stopAt endTime;
 endTime {end:.12g};
 deltaT {dt:.12g};
 adjustTimeStep no;
-maxCo 0.5;
 maxAlphaCo 0.5;
-maxDeltaT {dt:.12g};
 writeControl timeStep;
 writeInterval 1;
 purgeWrite 0;
@@ -364,7 +370,7 @@ boundaryField
 
 
 def read_resistance(path: Path) -> list[tuple[float, float]]:
-    """Read v2312 force.dat: time, total vector, pressure vector, viscous vector.
+    """Read OpenCFD force.dat: time, total vector, pressure vector, viscous vector.
 
     Full-domain hull force is downstream-positive resistance in N. No factor
     of two is applied. Unsupported legacy forces.dat layouts are rejected.
@@ -375,7 +381,7 @@ def read_resistance(path: Path) -> list[tuple[float, float]]:
             continue
         numbers = [float(v) for v in re.findall(NUMBER, line)]
         if len(numbers) != 10 or not all(math.isfinite(v) for v in numbers):
-            raise ValueError("invalid v2312 force.dat row")
+            raise ValueError("invalid OpenCFD force.dat row")
         rows.append((numbers[0], numbers[1]))
     if not rows or any(b[0] <= a[0] for a, b in zip(rows, rows[1:])):
         raise ValueError("force history is empty or unordered")
@@ -413,10 +419,10 @@ def compare_point(rows: list[dict]) -> dict:
             "reference_sha256": hashlib.sha256(REFERENCE.read_bytes()).hexdigest()}
 
 
-def _run_tool(case: Path, tool: str, log_name: str) -> None:
+def _run_tool(case: Path, tool: str, log_name: str, env: dict) -> None:
     with (case / log_name).open("xb") as output:
         subprocess.run(["nice", "-n", "10", tool, "-case", str(case)],
-                       stdout=output, stderr=subprocess.STDOUT, check=True, timeout=600)
+                       env=env, stdout=output, stderr=subprocess.STDOUT, check=True, timeout=600)
 
 
 def smoke(case: Path) -> dict:
@@ -449,6 +455,21 @@ def smoke(case: Path) -> dict:
         if hashlib.sha256((case / f"log.{name}").read_bytes()).hexdigest() != digest:
             raise ValueError("completed tool log digest mismatch")
 
+    if __package__:
+        from ..openfoam_runtime import resolve_openfoam, run_metadata
+    else:  # Standalone CLI without optional digitalmodel dependencies.
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+        try:
+            from openfoam_runtime import resolve_openfoam, run_metadata
+        finally:
+            sys.path.pop(0)
+
+    foam = resolve_openfoam()
+    if state.get("openfoam_path", str(foam.root)) != str(foam.root):
+        raise ValueError("smoke checkpoint OpenFOAM installation mismatch")
+    state.update(run_metadata(foam))
+    env = foam.environment()
+
     def save():
         checkpoint = [p for folder in ("0", "constant", "system")
                       for p in (case / folder).rglob("*") if p.is_file()]
@@ -468,9 +489,9 @@ def smoke(case: Path) -> dict:
         if tool == "snappyHexMesh":
             with (case / log_name).open("xb") as output:
                 subprocess.run(["nice", "-n", "10", tool, "-overwrite", "-case", str(case)],
-                               stdout=output, stderr=subprocess.STDOUT, check=True, timeout=600)
+                               env=env, stdout=output, stderr=subprocess.STDOUT, check=True, timeout=600)
         else:
-            _run_tool(case, tool, log_name)
+            _run_tool(case, tool, log_name, env)
         log = (case / log_name).read_text()
         if tool == "checkMesh" and "Mesh OK." not in log:
             raise ValueError("coarse checkMesh did not report Mesh OK")
@@ -488,7 +509,7 @@ def smoke(case: Path) -> dict:
         _write(case, "constant/fvOptions", source_dictionary(applied))
         _write(case, "system/controlDict", control_dictionary(end, 0.0005))
         log_name = f"log.interFoam.{index+1}"
-        _run_tool(case, "interFoam", log_name)
+        _run_tool(case, "interFoam", log_name, env)
         samples = []
         for path in (case / "postProcessing/hullForces").glob("*/force.dat"):
             samples.extend((t, r) for t, r in read_resistance(path) if start < t <= end + 1e-12)
@@ -517,7 +538,7 @@ def smoke(case: Path) -> dict:
     steps = sum(len(re.findall(r"^Time = ", (case / f"log.interFoam.{i}").read_text(), re.MULTILINE)) for i in range(1, 4))
     if steps != 6:
         raise ValueError("solver logs do not contain six advanced steps")
-    return {"solver": "interFoam", "ranks": 1, "steps": steps, "end_time_s": 0.003,
+    return {**run_metadata(foam), "solver": "interFoam", "ranks": 1, "steps": steps, "end_time_s": 0.003,
             "mesh_cells": cells, "disk_cells": zone_cells, "mesh_check": "Mesh OK",
             "rpm_by_segment": [round(row["rpm"], 1) for row in state["rows"]],
             "manifest_sha256": binding, "comparison": compare_point(state["rows"]),

@@ -44,6 +44,7 @@ from digitalmodel.riser_fatigue.touchdown import (
     TouchdownFatigueInput,
     assess_touchdown_fatigue,
 )
+from digitalmodel.common.limits import within_limit
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 SECONDS_PER_YEAR = 365.25 * 24.0 * 3600.0
@@ -56,14 +57,29 @@ def resolve_dff(settings: dict, repo_root: Optional[Path] = None) -> float:
 
     * an explicit ``dff`` in ``settings`` wins — validated exactly as before
       (finite positive float); a present null is invalid;
-    * when ``dff`` is absent, the cited standard default resolves via
+    * when ``dff`` is absent, the cited standard value resolves via
       :func:`digitalmodel.riser_database.getters.get_riser_dff` (DNV-OS-F201) —
-      where the citation resolves, and raises ``CitationResolutionError``
-      standalone. A pass/fail-driving input never silently defaults.
+      by ``safety_class`` (low 3.0, normal 6.0, high 10.0) when given, else the
+      High-class 10.0 — where the citation resolves, and raises
+      ``CitationResolutionError`` standalone. A pass/fail-driving input never
+      silently defaults.
     """
     if "dff" in settings:
         return _positive_float(settings, "dff")
-    return finite_number(get_riser_dff(repo_root=repo_root).value, "resolved dff")
+    value = get_riser_dff(
+        safety_class=settings.get("safety_class"), repo_root=repo_root
+    ).value
+    return finite_number(value, "resolved dff")
+
+
+def _dff_basis(settings: dict) -> str:
+    if "dff" in settings:
+        return "explicit input"
+    if settings.get("safety_class") is not None:
+        return (f"resolved cited value: DNV-OS-F201, safety class "
+                f"{str(settings['safety_class']).strip().capitalize()}")
+    return ("resolved cited default: DNV-OS-F201, High safety class "
+            "(no safety_class given; Normal 6.0, Low 3.0)")
 
 
 def router(cfg: dict) -> dict:
@@ -94,7 +110,7 @@ def router(cfg: dict) -> dict:
     cfg["riser_fatigue"] = {
         "design_life_years": design_life_years,
         "dff": dff,
-        "dff_basis": "explicit input" if "dff" in settings else "resolved cited default: DNV-OS-F201",
+        "dff_basis": _dff_basis(settings),
         "sn_curve": {"curve": default_curve, "environment": default_env,
                      "basis": settings["sn_curve"]["basis"]},
         "governing_segment": governing["segment_id"],
@@ -105,7 +121,7 @@ def router(cfg: dict) -> dict:
         "governing_dff_margin": governing["dff_margin"],
         # PASS criterion: every segment's fatigue life >= finite design life × DFF.
         # Governing segment has the greatest positive design-life damage.
-        "screening_status": "pass" if governing["dff_margin"] >= 1.0 else "fail",
+        "screening_status": "pass" if within_limit(1.0, governing["dff_margin"]) else "fail",
         "segments": summaries,
         "results_csv": _display_path(csv_path),
         "summary_csv": _display_path(summary_path),
@@ -163,7 +179,7 @@ def _evaluate_segment(
         "required_life_years": required_life,
         "dff_margin": dff_margin,
         # PASS criterion: positive calculated fatigue life >= finite required life.
-        "passes_dff": dff_margin >= 1.0,
+        "passes_dff": within_limit(1.0, dff_margin),
         # Evaluated criterion: validated finite loading produces positive damage.
         # Exclusion criterion: no contribution data and a reason plus evidence.
         "wave_status": "evaluated" if wave_rows else "not_applicable",

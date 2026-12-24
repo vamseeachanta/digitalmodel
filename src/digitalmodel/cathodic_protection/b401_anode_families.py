@@ -27,6 +27,7 @@ from digitalmodel.cathodic_protection.b401_tables import (
     design_driving_voltage,
     utilisation_factor,
 )
+from digitalmodel.common.limits import within_limit
 
 CASE_ORDER = ("mass", "initial", "final")
 
@@ -243,7 +244,7 @@ def _verification(
         "total_output_initial_A": count * output_initial,
         "total_output_final_A": count * output_final,
         "adequacy_ratios": ratios,
-        "checks": {key: value <= 1.0 for key, value in ratios.items()},
+        "checks": {key: within_limit(value, 1.0) for key, value in ratios.items()},
         "governing_case": governing_case,
         "governing_ratio": governing_ratio,
     }

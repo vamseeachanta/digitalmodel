@@ -22,6 +22,8 @@ from dataclasses import dataclass
 from scipy.optimize import brentq
 
 from digitalmodel.installation.pipelay.ils.section import PipeSection
+from digitalmodel.common.limits import within_limit
+from digitalmodel.common import validate as _v
 
 SOURCE = "https://doi.org/10.2478/IJNAOE-2013-0156"
 SOURCE_LOCATOR = "Table 5 and the paragraph above it, p. 605"
@@ -51,7 +53,7 @@ class Check:
 
     @property
     def passes(self) -> bool:
-        return self.utilisation <= 1
+        return within_limit(self.utilisation, 1)
 
     def as_dict(self) -> dict:
         return {"name": self.name, "demand": self.demand, "limit": self.limit,
@@ -66,6 +68,9 @@ def overbend_check(name: str, *, bending_strain: float, tension_n: float,
     ``analysis`` is ``static`` or ``dynamic``. The stinger is taken as near the
     surface, so the wall force equals the lay tension.
     """
+    _v.non_negative("bending_strain", bending_strain)
+    _v.non_negative("tension_n", tension_n)
+    _v.positive("dynamic_factor", dynamic_factor)
     if grade not in OVERBEND_STRAIN_LIMITS:
         raise ValueError(f"grade must be one of {', '.join(OVERBEND_STRAIN_LIMITS)}")
     if analysis not in ("static", "dynamic"):
@@ -83,6 +88,9 @@ def sagbend_stress(*, bending_strain: float, effective_tension_n: float, depth_m
     area; hoop stress is -p*D/(2t). The section stress for a strain follows the
     steel curve of ``section``.
     """
+    _v.non_negative("bending_strain", bending_strain)
+    _v.finite("effective_tension_n", effective_tension_n)
+    _v.non_negative("depth_m", depth_m)
     d, t = section.outer_diameter_m, section.wall_thickness_m
     pressure = SEAWATER_WEIGHT_N_PER_M3 * max(depth_m, 0.0)
     axial = (effective_tension_n - pressure * math.pi / 4 * d**2) / section.steel_area_m2
@@ -94,7 +102,14 @@ def sagbend_stress(*, bending_strain: float, effective_tension_n: float, depth_m
 
 def sagbend_check(name: str, *, bending_strain: float, effective_tension_n: float,
                   depth_m: float, section: PipeSection, dynamic_factor: float = 1.0) -> Check:
-    """Equivalent stress against 87 % of SMYS."""
+    """Equivalent stress against 87 % of SMYS.
+
+    ``dynamic_factor`` multiplies the bending strain. As in
+    :func:`overbend_check` it must be a finite real scalar above zero; 0, a
+    negative value, NaN, infinity, None, a boolean or text is refused.
+    """
+    _v.non_negative("bending_strain", bending_strain)
+    _v.positive("dynamic_factor", dynamic_factor)
     stress = sagbend_stress(bending_strain=bending_strain * dynamic_factor,
                             effective_tension_n=effective_tension_n, depth_m=depth_m,
                             section=section)
@@ -104,6 +119,8 @@ def sagbend_check(name: str, *, bending_strain: float, effective_tension_n: floa
 def sagbend_strain_limit(*, effective_tension_n: float, depth_m: float,
                          section: PipeSection) -> float:
     """Bending strain at which the equivalent stress reaches the limit; 0 if none is left."""
+    _v.finite("effective_tension_n", effective_tension_n)
+    _v.non_negative("depth_m", depth_m)
     limit = SAGBEND_STRESS_FRACTION * section.smys_pa
 
     def excess(strain: float) -> float:

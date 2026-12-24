@@ -1,0 +1,9 @@
+order: 14
+id: mooring-fatigue-atlas-query
+basename: parametric_query
+title: Instant interpolated mooring fatigue life from the pre-computed atlas
+input: examples/workflows/mooring-fatigue-atlas-query/input.yml
+outputs:
+  - examples/workflows/mooring-fatigue-atlas-query/results/input_result.yml
+test: tests/workflows/test_durable_workflows.py::test_workflow_registry[mooring-fatigue-atlas-query]
+runtime: offline

@@ -13,7 +13,8 @@ Implements:
 - Propagation buckling          - DNV Sec 5 D600, API 4.3.3
 - Combined loading (P+M+T)      - DNV Sec 5 D700
 
-Standards: DNV-ST-F101 (2021), API RP 1111 (2015)
+Standards: DNV-OS-F101 (October 2013), the edition the DNV factors were checked
+against (DNV-ST-F101 2021 was not checked, #1588); API RP 1111 (2015)
 Units: SI throughout (metres, Pascals, Newtons)
 """
 
@@ -24,7 +25,11 @@ from typing import Dict, Optional
 import math
 import logging
 
+import numpy as np
+
 from digitalmodel import codes as _codes
+from digitalmodel.subsea.pipeline.pipeline_pressure import dnv_containment_resistance_factor
+from digitalmodel.common.limits import within_limit
 
 logger = logging.getLogger(__name__)
 
@@ -95,6 +100,40 @@ class FabricationType(Enum):
     ERW = "erw"
 
 
+def wall_tolerance_os_f101_2005(wall_thickness, fabrication) -> float:
+    """Negative wall tolerance as a fraction of the nominal wall (#5704).
+
+    DNV-OS-F101 (January 2000, amended October 2005) Table 6-14, p. 63,
+    wall thickness rows. Welded pipe: t <= 15 mm 0.75 mm, 15 < t < 20 mm
+    1.0 mm, t >= 20 mm 1.0 mm (minus side). Seamless pipe: t < 20 mm 12.5 % t,
+    t >= 20 mm 10 % t but max. 3 mm. ``wall_thickness`` is the specified
+    nominal wall in metres; ``fabrication`` a :class:`FabricationType` or its
+    value, every route but ``SEAMLESS`` being welded. The result is the
+    ``PipeGeometry.fabrication_tolerance`` input. That field's 0.125 default
+    is only the seamless t < 20 mm row.
+    """
+    if (
+        isinstance(wall_thickness, (bool, np.bool_))
+        or not isinstance(wall_thickness, (int, float, np.integer, np.floating))
+    ):
+        raise ValueError("Wall thickness must be a real number in metres")
+    t = float(wall_thickness)
+    if not math.isfinite(t) or t <= 0:
+        raise ValueError("Wall thickness must be finite and positive")
+    try:
+        route = FabricationType(fabrication)
+    except ValueError:
+        raise ValueError(f"Unknown fabrication route: {fabrication!r}") from None
+    t_mm = round(t * 1000.0, 9)
+    if route is FabricationType.SEAMLESS:
+        if t_mm < 20.0:
+            return 0.125
+        return min(0.10 * t_mm, 3.0) / t_mm
+    if t_mm <= 15.0:
+        return 0.75 / t_mm
+    return 1.0 / t_mm
+
+
 # ---------------------------------------------------------------------------
 # Dataclasses
 # ---------------------------------------------------------------------------
@@ -106,7 +145,9 @@ class PipeGeometry:
     outer_diameter: float
     wall_thickness: float
     corrosion_allowance: float = 0.0
-    fabrication_tolerance: float = 0.125  # 12.5 % default per DNV
+    # 0.125: DNV-OS-F101 (2000/2005) Table 6-14 seamless t < 20 mm row only;
+    # other routes and walls: wall_tolerance_os_f101_2005().
+    fabrication_tolerance: float = 0.125
 
     def __post_init__(self):
         for field_name, label in (
@@ -185,6 +226,15 @@ class PipeMaterial:
         return cls(**fields)
 
     def __post_init__(self):
+        for field_name in ("smys", "smts", "youngs_modulus", "poissons_ratio"):
+            if not math.isfinite(getattr(self, field_name)):
+                raise ValueError(f"{field_name} must be finite")
+        # Isotropic elasticity needs positive shear and bulk moduli,
+        # G = E/(2(1+nu)) > 0 and K = E/(3(1-2nu)) > 0, so -1 < nu < 0.5;
+        # the incompressible limit nu = 0.5 is kept. Outside this range the
+        # elastic collapse term 2E(t/D)^3/(1-nu^2) divides by zero or flips sign.
+        if not -1 < self.poissons_ratio <= 0.5:
+            raise ValueError("Poisson's ratio must be in (-1, 0.5]")
         if self.smys <= 0:
             raise ValueError("SMYS must be positive")
         if self.smts <= 0:
@@ -220,8 +270,17 @@ class DesignLoads:
 
     def validate(self) -> None:
         for name in ("internal_pressure", "external_pressure", "bending_moment", "effective_tension"):
-            if not math.isfinite(getattr(self, name)):
+            value = getattr(self, name)
+            # A bool is an int in Python: True would be read as 1 Pa, 1 N or 1 N·m.
+            if isinstance(value, (bool, np.bool_)):
+                raise TypeError(f"{name} must be a number, got {value!r}")
+            if not math.isfinite(value):
                 raise ValueError(f"{name} must be finite")
+        # Pressures are absolute. A negative internal pressure stood for a net
+        # external pressure that no collapse check saw, and the result was safe.
+        for name in ("internal_pressure", "external_pressure"):
+            if getattr(self, name) < 0.0:
+                raise ValueError(f"{name} must not be negative, got {getattr(self, name)!r}")
 
     @property
     def net_internal_pressure(self) -> float:
@@ -236,7 +295,10 @@ class DesignFactors:
 
     @property
     def gamma_sc(self) -> float:
-        """Safety class resistance factor for pressure containment."""
+        """Safety class resistance factor for pressure containment, Table 5-3.
+
+        Without the system pressure test; see :attr:`gamma_sc_containment`.
+        """
         return {
             SafetyClass.LOW: 1.046,
             SafetyClass.MEDIUM: 1.138,
@@ -244,11 +306,24 @@ class DesignFactors:
         }[self.safety_class]
 
     @property
+    def gamma_sc_containment(self) -> float:
+        """Factor on p_b / gamma_m, with the system pressure test included.
+
+        DNV-OS-F101 (October 2013) Table 5-3 note 2: in safety class low the
+        system pressure test governs and adds 3 %, 1.046 x 1.03 = 1.07738.
+        Medium and high keep ``gamma_sc``. The value comes from
+        ``subsea.pipeline.pipeline_pressure``, where medium is named normal.
+        """
+        name = "normal" if self.safety_class is SafetyClass.MEDIUM else self.safety_class.value
+        return dnv_containment_resistance_factor(name)
+
+    @property
     def gamma_sc_other(self) -> float:
         """Safety class resistance factor for the other limit states.
 
         DNV-OS-F101 (October 2013) Table 5-3, row "Other". It applies to
-        collapse (Eq. 5.10) and propagation buckling (Eq. 5.15).
+        collapse (Eq. 5.10), propagation buckling (Eq. 5.15) and combined
+        loading (Eq. 5.28).
         """
         return {
             SafetyClass.LOW: 1.04,
@@ -276,7 +351,7 @@ class WallThicknessResult:
     governing_check: Optional[str] = None
     max_utilisation: float = 0.0
     details: Dict[str, Dict[str, float]] = field(default_factory=dict)
-    code_reference: str = ""   # governing design code, e.g. "DNV-ST-F101 (2021)"
+    code_reference: str = ""   # governing design code, e.g. "DNV-OS-F101 (2013)"
     # Nonzero loads that no check of the selected code evaluated. A result
     # with unevaluated loads is never safe (#4277 items 15, 16).
     unevaluated_loads: tuple = ()
@@ -343,7 +418,7 @@ class WallThicknessAnalyzer:
         p_b = (2 * t1 / (D - t1)) * (2 / math.sqrt(3)) * f_cb
 
         # Design pressure resistance
-        gamma_sc = self.factors.gamma_sc
+        gamma_sc = self.factors.gamma_sc_containment
         gamma_m = self.factors.gamma_m
         gamma_inc = self.factors.gamma_inc
         p_b_design = p_b / (gamma_sc * gamma_m * gamma_inc)
@@ -449,7 +524,8 @@ class WallThicknessAnalyzer:
         smys = self.material.smys
         alpha_fab = self.material.alpha_fab
 
-        gamma_sc = self.factors.gamma_sc
+        # Eq. 5.28: gamma_SC from the "other" row of Table 5-3 (#6112)
+        gamma_sc = self.factors.gamma_sc_other
         gamma_m = self.factors.gamma_m
 
         # Plastic moment capacity — Eq 5.24
@@ -609,7 +685,7 @@ class WallThicknessAnalyzer:
             code_reference = _codes.CodeReference(standard, str(edition.edition_year)).label
         result = WallThicknessResult(
             checks=checks,
-            is_safe=max_util <= 1.0 and not unevaluated,
+            is_safe=within_limit(max_util, 1.0) and not unevaluated,
             governing_check=governing,
             max_utilisation=max_util,
             details=details,

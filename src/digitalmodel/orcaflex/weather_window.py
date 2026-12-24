@@ -14,10 +14,12 @@ References:
 """
 
 import math
-from typing import Dict, List, Optional
+from typing import Dict, List, Optional, Sequence
 
 import numpy as np
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
+
+from digitalmodel.common.limits import within_limit
 
 
 # ---------------------------------------------------------------------------
@@ -41,6 +43,14 @@ class ScatterDiagram(BaseModel):
         None,
         description="2D array [n_hs x n_tp] of occurrence counts or probabilities",
     )
+
+    @field_validator("occurrences", mode="before")
+    @classmethod
+    def _refuse_bad_cells(cls, value):
+        """Refuse boolean, NaN, infinite or negative cells (#6408)."""
+        if value is not None:
+            _check_cells(value)
+        return value
 
     def generate_default_scatter(self) -> List[List[float]]:
         """Generate a default scatter diagram (GOM-like distribution).
@@ -87,17 +97,58 @@ class ScatterDiagram(BaseModel):
             hs_limit: Maximum significant wave height (m).
             tp_limit: Maximum peak period (s). If None, no Tp limit.
 
+        Occurrences may be counts or probabilities: the operable sum is divided
+        by the sum of all cells that have both an Hs and a Tp bin, so the result
+        is a share of that total (#6408). Cells beyond the bins are not counted.
+
         Returns:
-            Total probability (0-1).
+            Total probability (0-1), rounded to 4 decimals.
+
+        Raises:
+            ValueError: ``hs_limit`` or ``tp_limit`` is NaN; a cell is boolean,
+                NaN, infinite or negative; or the counted cells sum to zero.
         """
+        if math.isnan(hs_limit):
+            raise ValueError("hs_limit must not be NaN")
+        if tp_limit is not None and math.isnan(tp_limit):
+            raise ValueError("tp_limit must not be NaN")
+        if self.occurrences is not None:
+            _check_cells(self.occurrences)  # also covers assignment after construction
         scatter = self.get_occurrences()
+        below = 0.0
         total = 0.0
         for i, hs in enumerate(self.hs_bins):
             for j, tp in enumerate(self.tp_bins):
                 if i < scatter.shape[0] and j < scatter.shape[1]:
-                    if hs <= hs_limit and (tp_limit is None or tp <= tp_limit):
-                        total += scatter[i, j]
-        return round(total, 4)
+                    total += scatter[i, j]
+                    if within_limit(hs, hs_limit) and (
+                        tp_limit is None or within_limit(tp, tp_limit)
+                    ):
+                        below += scatter[i, j]
+        if total <= 0.0:
+            raise ValueError("scatter has no occurrences within its Hs/Tp bins")
+        return round(float(below / total), 4)
+
+
+def _check_cells(rows) -> None:
+    """Raise ValueError unless every cell is a finite, non-negative number."""
+    if isinstance(rows, (str, bytes)):
+        raise ValueError("scatter occurrences must be a 2D array of numbers")
+    for row in rows:
+        if isinstance(row, (str, bytes)) or not hasattr(row, "__iter__"):
+            raise ValueError("scatter occurrences must be a 2D array of numbers")
+        for cell in row:
+            if isinstance(cell, (bool, np.bool_)):
+                raise ValueError("scatter occurrences must be numbers, not booleans")
+            try:
+                value = float(cell)
+            except (TypeError, ValueError):
+                raise ValueError(f"scatter occurrence {cell!r} is not a number") from None
+            if not math.isfinite(value) or value < 0.0:
+                raise ValueError(
+                    "scatter occurrences must be finite and non-negative, got "
+                    f"{cell!r}"
+                )
 
 
 # ---------------------------------------------------------------------------
@@ -220,9 +271,20 @@ def analyse_persistence(
     Returns:
         PersistenceResult with window statistics.
 
+    Raises:
+        ValueError: if ``time_step_hours`` is not finite and positive, or
+            ``hs_limit`` is not finite. A NaN Hs value stays a gap.
+
     Reference: DNV-OS-H101 Section 3, Noble Denton 0027/ND.
     """
-    below = hs_timeseries <= hs_limit
+    # Window hours are steps x step length, so a zero, negative or NaN step
+    # would go straight into the result; a NaN limit fails every comparison
+    # and would report a record with no workable window (#6210).
+    if not math.isfinite(time_step_hours) or time_step_hours <= 0:
+        raise ValueError("time_step_hours must be finite and positive")
+    if not math.isfinite(hs_limit):
+        raise ValueError("hs_limit must be finite")
+    below = np.array([within_limit(hs, hs_limit) for hs in hs_timeseries], dtype=bool)
     total_below = float(np.sum(below)) * time_step_hours
 
     # Find consecutive windows
@@ -293,7 +355,7 @@ class SeasonalOperability(BaseModel):
         """
         return [
             m for m, op in zip(self.month_names, self.operability_pct)
-            if op >= min_operability
+            if within_limit(min_operability, op)
         ]
 
     def annual_average(self) -> float:
@@ -308,33 +370,67 @@ class SeasonalOperability(BaseModel):
 class WoWEstimate(BaseModel):
     """Waiting-on-Weather estimate for operation planning.
 
-    Reference: Noble Denton 0027/ND Section 4, DNV-OS-H101.
+    Use estimate_wow_hours for operability screening or replay_wow_hours
+    for a fixed-duration operation in a regularly sampled Hs record.
+
+    References: Noble Denton 0027/ND Section 4, DNV-OS-H101.
     """
     operation_duration_hours: float = Field(72.0, gt=0.0, description="Reference operation duration (hours)")
     operability_pct: float = Field(70.0, gt=0.0, le=100.0, description="Operability (%)")
     contingency_factor: float = Field(1.5, ge=1.0, description="Contingency factor on WoW")
 
     def estimate_wow_hours(self) -> Dict[str, float]:
-        """Estimate waiting-on-weather hours.
+        """Screen using the operability fraction, ignoring storm clustering.
 
-        Simple model: WoW = (1/operability - 1) * duration * contingency
-        Better: use persistence analysis for access probability.
-
-        Returns:
-            Dict with WoW estimates.
+        Return the historical estimates rounded to one decimal place.
         """
         op_frac = self.operability_pct / 100.0
-        if op_frac >= 1.0:
-            wow_base = 0.0
-        else:
-            wow_base = (1.0 / op_frac - 1.0) * self.operation_duration_hours
+        wow_base = (1.0 / op_frac - 1.0) * self.operation_duration_hours
+        return {k: round(v, 1) for k, v in self._duration_summary(wow_base).items()}
 
+    def screening_wow_hours(self) -> Dict[str, float]:
+        """Alias for the operability screening estimate."""
+        return self.estimate_wow_hours()
+
+    def replay_wow_hours(
+        self, hs_timeseries: Sequence[float], hs_limit: float, time_step_hours: float = 1.0
+    ) -> Dict[str, float]:
+        """Replay a fixed operation as in metocean-stats WeatherWindow 1.3.
+
+        Each sample covers one time step. A full window requires consecutive
+        samples at or below the inclusive Hs maximum. NaN breaks a window.
+        HourlyCampaign retains its separate strict stop threshold (Hs < limit).
+
+        Average waits to the next feasible start, including zero waits.
+        Starts after the last feasible start are right-censored and excluded.
+        Raise ValueError if no complete window exists. The conditional mean
+        ignores operability_pct. Only the design wait includes contingency.
+        """
+        if not math.isfinite(time_step_hours) or time_step_hours <= 0:
+            raise ValueError("time_step_hours must be finite and positive")
+        hs = np.asarray(hs_timeseries, dtype=float)
+        if hs.ndim != 1 or np.isinf(hs).any() or (hs < 0).any():
+            raise ValueError("expected a series of nonnegative Hs values or NaN")
+        if not math.isfinite(hs_limit) or hs_limit <= 0:
+            raise ValueError("hs_limit must be finite and positive")
+
+        steps = math.ceil(self.operation_duration_hours / time_step_hours)
+        bad = np.r_[0, np.cumsum(~(hs <= hs_limit))]
+        starts = np.flatnonzero(bad[steps:] == bad[:-steps])
+        if not starts.size:
+            raise ValueError("no complete weather window for the operation")
+
+        # Between feasible starts d steps apart the waits are d-1, ..., 0.
+        gaps = np.diff(starts, prepend=-1).astype(float)
+        mean_steps = np.sum(gaps * (gaps - 1) / 2) / (starts[-1] + 1)
+        return self._duration_summary(float(mean_steps * time_step_hours))
+
+    def _duration_summary(self, wow_base: float) -> Dict[str, float]:
         wow_design = wow_base * self.contingency_factor
         total_duration = self.operation_duration_hours + wow_design
-
         return {
-            "base_wow_hours": round(wow_base, 1),
-            "design_wow_hours": round(wow_design, 1),
-            "total_operation_hours": round(total_duration, 1),
-            "total_operation_days": round(total_duration / 24.0, 1),
+            "base_wow_hours": wow_base,
+            "design_wow_hours": wow_design,
+            "total_operation_hours": total_duration,
+            "total_operation_days": total_duration / 24.0,
         }

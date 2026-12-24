@@ -161,6 +161,12 @@ modules:
     owner_wiki: docs/domains/fatigue/
     key_tests: [tests/fatigue/]
     operator_map_row: docs/maps/digitalmodel-operator-map.md#fatigue
+  - module: fea
+    entry_point: src/digitalmodel/fea/
+    maturity: development
+    owner_wiki: docs/domains/fea/straight-scl.md
+    key_tests: [tests/solvers/fea/, tests/structural/mesh_machine/, tests/solvers/calculix/test_strip_native.py]
+    operator_map_row: docs/maps/digitalmodel-operator-map.md#fea
   - module: field_development
     entry_point: src/digitalmodel/field_development/
     submodules:
@@ -187,12 +193,31 @@ modules:
     owner_wiki: docs/domains/README.md
     key_tests: [tests/gis/]
     operator_map_row: docs/maps/digitalmodel-operator-map.md#gis
+  - module: corrosion_allowance
+    entry_point: src/digitalmodel/corrosion_allowance/
+    maturity: development
+    owner_wiki: docs/domains/corrosion/README.md
+    key_tests: [tests/corrosion_allowance/]
+    operator_map_row: docs/maps/digitalmodel-operator-map.md#corrosion_allowance
   - module: current_loads
     entry_point: src/digitalmodel/current_loads/
     maturity: development
     owner_wiki: docs/domains/current/README.md
     key_tests: [tests/current_loads/]
     operator_map_row: docs/maps/digitalmodel-operator-map.md#current_loads
+  - module: lookup
+    entry_point: src/digitalmodel/lookup/
+    maturity: development
+    owner_wiki: docs/lookup/f101/README.md
+    key_tests: [tests/lookup/]
+    operator_map_row: docs/maps/digitalmodel-operator-map.md#lookup
+  - module: wave_loads
+    entry_point: src/digitalmodel/wave_loads/
+    maturity: development
+    owner_wiki: docs/domains/wave/README.md
+    report_navigation: [docs/domains/environmental-loads/combined-loads.md, docs/domains/environmental-loads/dynamic-check.md]
+    key_tests: [tests/wave_loads/]
+    operator_map_row: docs/maps/digitalmodel-operator-map.md#wave_loads
   - module: hydrodynamics
     entry_point: src/digitalmodel/hydrodynamics/
     maturity: production
@@ -290,6 +315,12 @@ modules:
     owner_wiki: docs/domains/wind/bottom-up-farm-workflow.md
     key_tests: [tests/wind_energy/]
     operator_map_row: docs/maps/digitalmodel-operator-map.md#wind_energy
+  - module: wind
+    entry_point: src/digitalmodel/wind/
+    maturity: development
+    owner_wiki: docs/domains/wind/README.md
+    key_tests: [tests/wind/]
+    operator_map_row: docs/maps/digitalmodel-operator-map.md#wind
   - module: hydrostatics
     entry_point: src/digitalmodel/hydrostatics/
     maturity: beta
@@ -496,6 +527,9 @@ modules:
   - module: seismic
     entry_point: src/digitalmodel/seismic/
     submodules:
+      seismic:
+        agent_pack: src/digitalmodel/seismic/docs/agent-pack.md
+        qa_family: EC
       readers:
         agent_pack: src/digitalmodel/seismic/readers/docs/agent-pack.md
         qa_family: EC
@@ -567,9 +601,6 @@ modules:
         qa_family: MR
       orcaflex/post_process:
         agent_pack: src/digitalmodel/solvers/orcaflex/post_process/docs/agent-pack.md
-        qa_family: MR
-      orcaflex/post_results:
-        agent_pack: src/digitalmodel/solvers/orcaflex/post_results/docs/agent-pack.md
         qa_family: MR
       orcaflex/results_analysis:
         agent_pack: src/digitalmodel/solvers/orcaflex/results_analysis/docs/agent-pack.md
@@ -645,6 +676,9 @@ modules:
     key_tests: [tests/subsea/]
     operator_map_row: docs/maps/digitalmodel-operator-map.md#subsea
     submodules:
+      trees:
+        agent_pack: src/digitalmodel/subsea/trees/docs/agent-pack.md
+        qa_family: EC
       connectors:
         agent_pack: src/digitalmodel/subsea/connectors/docs/agent-pack.md
         qa_family: EC
@@ -744,6 +778,12 @@ modules:
     owner_wiki: docs/domains/README.md
     key_tests: [tests/code_checks/]
     operator_map_row: docs/maps/digitalmodel-operator-map.md#code_checks
+  - module: code_sensitivity
+    entry_point: src/digitalmodel/code_sensitivity/
+    maturity: beta
+    owner_wiki: examples/workflows/code-sensitivity/README.md
+    key_tests: [tests/code_sensitivity/]
+    operator_map_row: docs/maps/digitalmodel-operator-map.md#code_sensitivity
   - module: compare_tool
     entry_point: src/digitalmodel/compare_tool/
     maturity: development
@@ -774,6 +814,10 @@ modules:
     operator_map_row: docs/maps/digitalmodel-operator-map.md#fatg_spectral_fatigue
   - module: passing_ship_forces
     entry_point: src/digitalmodel/passing_ship_forces/
+    submodules:
+      passing_ship_forces:
+        agent_pack: src/digitalmodel/passing_ship_forces/docs/agent-pack.md
+        qa_family: EC
     maturity: development
     owner_wiki: docs/domains/hydrodynamics/wang-passing-ship-forces.md
     key_tests: [tests/hydrodynamics/test_wang_passing_ship.py, tests/hydrodynamics/test_passing_ship_forces_workflow.py]
@@ -933,6 +977,10 @@ modules:
     operator_map_row: docs/maps/digitalmodel-operator-map.md#usecase_registry
   - module: vessel_seakeeping
     entry_point: src/digitalmodel/vessel_seakeeping/
+    submodules:
+      vessel_seakeeping:
+        agent_pack: src/digitalmodel/vessel_seakeeping/docs/agent-pack.md
+        qa_family: EC
     maturity: development
     owner_wiki: docs/domains/README.md
     key_tests: [tests/]
@@ -1011,6 +1059,10 @@ modules:
     operator_map_row: docs/maps/digitalmodel-operator-map.md#tug
   - module: uncertainty
     entry_point: src/digitalmodel/uncertainty/
+    submodules:
+      uncertainty:
+        agent_pack: src/digitalmodel/uncertainty/docs/agent-pack.md
+        qa_family: EC
     maturity: development
     owner_wiki: docs/domains/README.md
     key_tests: [tests/uncertainty/]
@@ -1045,3 +1097,9 @@ modules:
     owner_wiki: src/digitalmodel/marine_operations/towing/README.md
     key_tests: [tests/marine_ops/marine_engineering/test_towing.py]
     operator_map_row: docs/maps/digitalmodel-operator-map.md#marine_operations
+  - module: water_pipelines
+    entry_point: src/digitalmodel/water_pipelines/
+    maturity: development
+    owner_wiki: docs/domains/pipelines/water/scope.md
+    key_tests: [tests/water_pipelines/]
+    operator_map_row: docs/maps/digitalmodel-operator-map.md#water_pipelines

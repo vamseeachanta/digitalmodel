@@ -22,7 +22,7 @@ loader refuses a table whose fingerprint drifted.
 **Licensing rule:** no DNV/API clause text, table content, or S-N parameter
 values in this public repo. Values come through `CitedValue` getters resolving
 against the **private** wiki (`.claude/rules/codes-standards-data-routing.md`
-in workspace-hub). The schema tests enforce exact column allowlists plus
+kept outside this repository). The schema tests enforce exact column allowlists plus
 content-shape tripwires (clause-locator regex for `section`; length and
 numeric-token-density caps on free text) so values cannot ride free-text
 columns either.
@@ -49,7 +49,8 @@ from digitalmodel.riser_database import (
     get_tension_weight_factor, get_buoyancy_tension_factor, riser_citations,
 )
 
-get_riser_dff().value                  # 10.0 — DNV-OS-F201 (allowable damage = 1/DFF)
+get_riser_dff().value                  # 10.0 — DNV-OS-F201 High safety class (allowable damage = 1/DFF)
+get_riser_dff(safety_class="normal")   # 6.0 (Low 3.0, High 10.0); the note names the class
 get_riser_scf().value                  # 1.0  — DNV-RP-C203 methodology (neutral default)
 get_tension_weight_factor().value      # 1.05 — API RP 16Q (1st Ed. 1993) §3.3, f_wt
 get_buoyancy_tension_factor().value    # 0.96 — API RP 16Q (1st Ed. 1993) §3.3, f_bt
@@ -73,7 +74,9 @@ the riser literals (`touchdown.py` `dff=10.0`, `scf=1.0`; `stackup.py`
 `F_WT_DEFAULT=1.05`, `F_BT_DEFAULT=0.96`) so the #1246 wiring has day-one
 parity. `riser_fatigue/workflow.py` resolves DFF through `resolve_dff()`:
 an explicit `dff` in settings wins; an absent `dff` resolves the cited
-DNV-OS-F201 default in-context and **raises** standalone (never a silent
+DNV-OS-F201 value in-context, by `safety_class` (low 3.0, normal 6.0, high 10.0)
+when given and otherwise the High-class 10.0, the largest of the three, so its
+allowable damage 1/DFF is the smallest (#2742), and **raises** standalone (never a silent
 default on a pass/fail input).
 
 Getter provenance discipline: a getter only cites a standard the code actually
@@ -96,15 +99,16 @@ likewise carries no standards attribution (generic formula, project default).
   the raw data files. Patterns are generic and contain no private identifiers
   or licensed values.
 * **Layer B** (in-context): every public row matched against the PRIVATE
-  workspace-hub `.legal-deny-list.yaml` with case/separator normalization.
-  Skips loudly when workspace-hub is absent.
+  `.legal-deny-list.yaml` with case/separator normalization. The list is in the
+  private fleet-ops repository. A checkout beside this one or in the home folder is
+  found; set `FLEET_OPS_ROOT` for any other place, and a missing list then fails.
+  `WORKSPACE_HUB_ROOT`, or `workspace_root` in `paths.json`, may name another folder.
+  Skips loudly when no list is found.
 
-**Merge-gate procedure:** Layer B must run GREEN in a workspace-hub checkout
+**Merge-gate procedure:** Layer B must run GREEN with the private list configured
 **before the branch is first pushed** (exposure happens at push, not merge).
-Additionally run `workspace-hub/scripts/legal/legal-sanity-scan.sh
---repo=digitalmodel --diff-only` **while the changes are still uncommitted**
-(the flag diffs the working tree against HEAD; at PR time it is vacuous) and
-attach the output to the PR as evidence.
+Additionally run `python scripts/legal/check_identifiers.py <changed files>` in
+this repository before the first push and attach the output to the PR as evidence.
 
 ## Extension map
 
@@ -247,7 +251,8 @@ the maximum-angle check. Utilisation is that displacement over
 added). The drop is rig geometry with no default and no column in the public
 rig table: without it the moonpool limit is inactive (NaN) even when the
 moonpool size is known. Before this change the check used the vessel offset
-itself and governed 13,123 of the 15,240 fleet cases with moonpool data
+itself and governed 13,123 of the 15,240 fleet cases with moonpool data in
+revision 1 of the fleet study. Revision 2 reports those cases as not evaluated
 (`docs/domains/riser/fleet-brute-force-2026-12.md`).
 
 **C2 (#1345, #1281b) — wellhead/conductor moment + flex-joint hardware rating.**

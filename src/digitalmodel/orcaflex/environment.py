@@ -123,7 +123,8 @@ class CurrentProfile(BaseModel):
 class WaveSpectrumParams(BaseModel):
     """Wave spectrum parameters.
 
-    Reference: DNV-RP-C205 Section 3.5 (JONSWAP), Section 3.5.2 (PM).
+    Reference: DNV-RP-C205 (October 2010), Sec. 3.5.5.2 (JONSWAP) and
+    Sec. 3.5.5.1 (PM).
     """
     spectrum_type: WaveSpectrumType = WaveSpectrumType.JONSWAP
     hs: float = Field(3.0, gt=0.0, description="Significant wave height Hs (m)")
@@ -155,6 +156,12 @@ class WaveSpectrumParams(BaseModel):
 
         JONSWAP: S(f) = alpha * g^2 / (16 pi^4 f^5) * exp(-5/4 (fp/f)^4) * gamma^r
         Simplified parameterisation from DNV-RP-C205.
+
+        Normalisation: PM and ISSC use the analytic form (5/16) Hs^2 fp^4 f^-5,
+        whose full-spectrum m0 is Hs^2/16. JONSWAP is band renormalised: the
+        sampled ``f`` grid is rescaled so its trapezoidal m0 equals Hs^2/16
+        (energy outside the grid is moved into it); the DNV-RP-C205 normaliser
+        1 - 0.287 ln(gamma) is not used (PRO-108 audit).
         """
         g = 9.80665
         fp = self.fp

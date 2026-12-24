@@ -5,7 +5,9 @@ import ast
 import csv
 import hashlib
 import importlib.util
+import inspect
 import json
+from functools import lru_cache
 from pathlib import Path
 import re
 import sys
@@ -51,6 +53,8 @@ INPUTS = (
     ("Line pipe and tubulars", "src/digitalmodel/materials/line_pipe.py", "NPS_OD_IN", "NPS outside-diameter entries"),
     ("Line pipe and tubulars", "src/digitalmodel/materials/line_pipe.py", "SCHEDULE_WT_IN",
      "NPS-schedule wall-thickness entries"),
+    ("Line pipe and tubulars", "src/digitalmodel/materials/line_pipe.py", "UNSCHEDULED_WT_IN",
+     "NPS and wall pairs without a schedule"),
     ("S-N, SCF, DFF", "src/digitalmodel/fatigue/c203_sn_tables.py", "BILINEAR", "S-N classes (air, seawater with CP)"),
     ("S-N, SCF, DFF", "src/digitalmodel/fatigue/c203_sn_tables.py", "FREE_CORROSION", "S-N classes (free corrosion)"),
     ("S-N, SCF, DFF", "src/digitalmodel/fatigue/fatg.py", "FATG_SN_CURVES", "S-N curves"),
@@ -69,14 +73,21 @@ VESSEL_METADATA = ("data/vessels/COVERAGE.md", "data/vessels/README.md", "data/v
 CODE_ROOTS = ("src/digitalmodel/fatigue/", "src/digitalmodel/materials/line_pipe.py")
 NON_CATALOGUE = {
     "src/digitalmodel/fatigue/c203_editions.py": ("DNV_RP_C203_SN_TABLES",),
-    "src/digitalmodel/fatigue/counting_contract.py": ("CONTRACT_EXACT", "CONTRACT_SIGNALS", "COUNTING_SCAN_PACKAGES"),
+    "src/digitalmodel/fatigue/c203_sn_tables.py": ("LATER_EDITION_REPORTED",),
+    "src/digitalmodel/fatigue/counting_contract.py": (
+        "CONTRACT_EXACT", "CONTRACT_SIGNALS", "COUNTING_SCAN_PACKAGES", "CROSS_CHECK_PATHS"),
     "src/digitalmodel/fatigue/crack_growth.py": ("BS7910_LAWS",),
     "src/digitalmodel/fatigue/fatlas_benchmark.py": (
         "DATASET_CITATIONS", "EXCLUDED_DATASETS", "GUSSET_CHECK_LENGTH_MM", "WELD_GROUPS"),
     "src/digitalmodel/fatigue/fatlas_growth_multiaxial.py": ("DATASETS", "GROWTH_CASES", "STEEL_FAMILIES"),
     "src/digitalmodel/fatigue/fatg.py": ("FATG_BLOCK_FACTORS", "FATG_DIRECTION_FACTOR_PRESETS", "FATG_SPREADING_MATRIX"),
 }
-DEFERRED = ("src/digitalmodel/fatigue/ (function-built S-N, SCF and DFF catalogues)",)
+FATIGUE_ROOT = "src/digitalmodel/fatigue"
+# Only the checkout's trusted implementations may be executed, even for a copied input tree.
+FATIGUE_SOURCES = (
+    "sn_library", "sn_curves", "c203_sn_tables", "c203_editions", "weld_classification",
+    "scf_library", "_scf_details", "design_fatigue_factor",
+)
 OUTPUT = "docs/domains/risers/riser-input-database-register"
 STANDARD = re.compile(r"\b(?:API|ASME|DNV|ISO|BS|ABS)[- ](?:(?:RP|Spec|TR|STD) +)?[A-Z0-9][\w.-]*\w")
 
@@ -88,6 +99,12 @@ def input_file(root: Path, relative: str) -> Path:
     if not path.is_file():
         raise ValueError(f"{relative}: required input is missing")
     return path
+
+
+@lru_cache(maxsize=32)
+def _parse_yaml(text: str) -> dict:
+    """Read-only documents. Key by contents so edits and copied inputs work."""
+    return yaml.safe_load(text)
 
 
 def read_json(root: Path, relative: str) -> dict:
@@ -132,7 +149,7 @@ def count_input(root: Path, relative: str, selector: str) -> tuple[int, str, str
         records = array(read_json(root, relative)["records"], selector)
         count = inventory.record_count(path)
         schema = read_json(root, str(Path(relative).with_name("schema.json")))
-        sources = yaml.safe_load(input_file(root, str(Path(relative).with_name("sources.yml"))).read_text(encoding="utf-8"))
+        sources = _parse_yaml(input_file(root, str(Path(relative).with_name("sources.yml"))).read_text(encoding="utf-8"))
         fields = schema["properties"]["records"]["items"]["properties"]
         if "citation_id" in fields and "citations" in sources:
             provenance = "citation_id per row resolved in sources.yml"
@@ -158,7 +175,7 @@ def count_input(root: Path, relative: str, selector: str) -> tuple[int, str, str
         if any(entry.get("sources") for entry in manifest["entries"]):
             provenance = "sources in rao_database.manifest.json entries"
     else:
-        data = yaml.safe_load(path.read_text(encoding="utf-8"))
+        data = _parse_yaml(path.read_text(encoding="utf-8"))
         if selector == "curves":
             count = sum(len(s.get("curves", {})) for s in data["standards"].values())
             count += len(data["standards"]["DNV"]["multislope"])
@@ -176,21 +193,29 @@ def count_input(root: Path, relative: str, selector: str) -> tuple[int, str, str
     return count, provenance, status
 
 
-def literal_tables(root: Path, relative: str) -> dict[str, ast.expr]:
+@lru_cache(maxsize=64)
+def _parse_source(text: str) -> tuple[dict[str, ast.expr], str]:
     """Public module-level dict, list, tuple and set literals; the code is never imported."""
     tables = {}
-    for node in ast.parse(input_file(root, relative).read_text(encoding="utf-8")).body:
+    tree = ast.parse(text)
+    for node in tree.body:
         targets = node.targets if isinstance(node, ast.Assign) else [node.target] if isinstance(node, ast.AnnAssign) else []
         for target in targets:
             if (isinstance(target, ast.Name) and not target.id.startswith("_")
                     and isinstance(node.value, (ast.Dict, ast.List, ast.Tuple, ast.Set))):
                 tables[target.id] = node.value
-    return tables
+    return tables, ast.get_docstring(tree) or ""
+
+
+def _source(root: Path, relative: str) -> tuple[dict[str, ast.expr], str]:
+    # Resolve the path on every call, even on a cache hit.
+    return _parse_source(input_file(root, relative).read_text(encoding="utf-8"))
 
 
 def literal_table(root: Path, relative: str, name: str) -> tuple[int, str]:
     """Count one literal table; a mapping of mappings counts its inner entries."""
-    table = literal_tables(root, relative).get(name)
+    tables, docstring = _source(root, relative)
+    table = tables.get(name)
     if table is None:
         raise ValueError(f"{relative}: {name} is not a module-level literal table")
     for node in ast.walk(table):
@@ -203,11 +228,14 @@ def literal_table(root: Path, relative: str, name: str) -> tuple[int, str]:
                     raise ValueError(f"{relative}: {name} duplicate dictionary key")
                 keys.add(key.value)
     items = table.values if isinstance(table, ast.Dict) else table.elts
+    if name == "UNSCHEDULED_WT_IN":
+        if not isinstance(table, ast.Dict) or not all(isinstance(item, ast.Tuple) for item in items):
+            raise ValueError(f"{relative}: {name} requires a tuple of walls per NPS")
+        return sum(len(item.elts) for item in items), "ENIPROM and Southwest Pipe Services (line-pipe-walls.md)"
     if isinstance(table, ast.Dict) and items and all(isinstance(item, ast.Dict) for item in items):
         count = sum(len(item.keys) for item in items)
     else:
         count = len(items)
-    docstring = ast.get_docstring(ast.parse(input_file(root, relative).read_text(encoding="utf-8"))) or ""
     cited = sorted(set(STANDARD.findall(docstring)))
     return count, "module docstring cites " + ", ".join(cited) if cited else "none"
 
@@ -237,7 +265,8 @@ def check_roots(root: Path) -> None:
                 continue
             if member.suffix != ".py" or not member.is_file():
                 raise ValueError(f"{name}: unclassified member of {code_root}")
-            for table in literal_tables(root, name):
+            tables, _ = _source(root, name)
+            for table in tables:
                 if (name, table) not in declared and table not in NON_CATALOGUE.get(name, ()):
                     raise ValueError(f"{name}: unclassified literal table {table}")
 
@@ -279,6 +308,49 @@ def library_rows(root: Path) -> list[dict]:
     return rows
 
 
+def fatigue_rows(root: Path) -> list[dict]:
+    """Count runtime catalogues separately from their underlying literal tables."""
+    fatigue = importlib.import_module("digitalmodel.fatigue")
+
+    for name in FATIGUE_SOURCES:
+        relative = f"{FATIGUE_ROOT}/{name}.py"
+        source = input_file(root, relative)
+        loaded = Path(getattr(fatigue, name).__file__).resolve()
+        if loaded != ROOT / relative or source.read_bytes() != loaded.read_bytes():
+            raise ValueError(f"{relative}: runtime source differs from register input")
+
+    def row(module, selector, count, unit, provenance):
+        return dict(category="S-N, SCF, DFF", path=f"{FATIGUE_ROOT}/{module}.py", format="py",
+                    selector=selector, count=count, unit=unit, provenance=provenance,
+                    status=inventory.population(count).split(" ", 1)[0], issue=None)
+
+    curves = fatigue.sn_library.get_catalog().curves
+    if len({curve.curve_id for curve in curves}) != len(curves):
+        raise ValueError("sn_library.py: duplicate curve_id")
+    cited = sum(bool((curve.source or "").strip()) for curve in curves)
+    rows = [
+        row("sn_library", "get_catalog", len(curves), "S-N curve records",
+            f"source on {cited} of {len(curves)} records" if cited else "none"),
+        row("sn_curves", "DNV_CURVES", len(fatigue.sn_curves.DNV_CURVES),
+            "air curve keys", "derived from c203_sn_tables.BILINEAR"),
+        row("weld_classification", "list_dnv_detail_categories",
+            len(fatigue.weld_classification.list_dnv_detail_categories()),
+            "weld detail labels", "function docstring cites DNV-RP-C203"),
+        row("design_fatigue_factor", "DFFCategory", len(fatigue.design_fatigue_factor.DFFCategory),
+            "DFF categories (no default factors)", "caller supplies a Citation for each selected factor"),
+    ]
+    # Split by defining module so re-exported plate functions are counted once.
+    for module, prefix, provenance in (
+        ("scf_library", "efthymiou_", "module references and equation docstrings"),
+        ("_scf_details", "scf_", "function docstrings and AssumedSCF assumptions"),
+    ):
+        functions = inspect.getmembers(getattr(fatigue, module), inspect.isfunction)
+        count = sum(name.startswith(prefix) and fn.__module__ == f"digitalmodel.fatigue.{module}"
+                    for name, fn in functions)
+        rows.append(row(module, prefix + "*", count, "SCF equations", provenance))
+    return rows
+
+
 def build_register(root: Path = ROOT) -> dict:
     check_roots(root)
     rows = []
@@ -289,18 +361,19 @@ def build_register(root: Path = ROOT) -> dict:
             raise ValueError(f"{relative}: {error}") from error
         rows.append(dict(category=category, path=relative, format=Path(relative).suffix[1:],
                          selector=selector, count=count, unit=unit, provenance=provenance, status=status, issue=None))
+    rows.extend(fatigue_rows(root))
     rows.extend(library_rows(root))
     source = input_file(root, "data/riser_capability/riser_types.yml")
-    for absent in yaml.safe_load(source.read_text(encoding="utf-8"))["absent_database_categories"]:
+    for absent in _parse_yaml(source.read_text(encoding="utf-8"))["absent_database_categories"]:
         rows.append(dict(category=absent["category"], path=None, format=None, selector=None,
                          count=None, unit=None, provenance="none", status="absent", issue=absent["issue"]))
-    return {"not_yet_counted": sorted(DEFERRED), "rows": rows}
+    return {"not_yet_counted": [], "rows": rows}
 
 
 def render(register: dict) -> dict[str, bytes]:
     lines = ["# Riser input-database register", "",
              "#3954: single-file inputs, `config/pipe/`, `data/vessels/`, the line-type and buoy-type libraries",
-             "and the literal tables in `src/digitalmodel/fatigue/` and `src/digitalmodel/materials/line_pipe.py`.", "",
+             "and the code catalogues in `src/digitalmodel/fatigue/` and `src/digitalmodel/materials/line_pipe.py`.", "",
              "Generated by `scripts/riser_capability/build_database_register.py`; counts are recomputed.",
              "Population only: engineering qualification, standards verification and source redistribution rights",
              "are not established. Empty means zero records; seeded means all catalogue rows are synthetic;",
@@ -308,19 +381,23 @@ def render(register: dict) -> dict[str, bytes]:
              "Library rows count one direct `.yml` member as one type-definition file; YAML models and includes",
              "are not evaluated. Library population states file presence only; model validity and engineering",
              "suitability are not established. Provenance labels are detected without copying source values.", "",
-             "Source rows count the entries of a public module-level literal table, read with `ast` without",
+             "Literal rows count the entries of a public module-level literal table, read with `ast` without",
              "importing the module; a mapping of mappings counts its inner entries. Schedule counts include",
              "designation keys, including STD/XS/XXS designation keys; these can alias numbered schedules.",
              "The pipe configuration directory has one aggregate row; member filenames are omitted.",
-             "The provenance mechanism is",
-             "the standard designations named in the module docstring. S-N curves, SCFs and DFFs that the",
-             "fatigue package constructs in functions are not counted; counting them requires executing the code.", "",
+             "Walls without a schedule count once per NPS and thickness in the [supplier comparison](../materials/line-pipe-walls.md).",
+             "The fatigue package builds its S-N catalogue at runtime. Counts include unconfirmed curves.",
+             "The air keys and weld labels overlap the source tables. Do not sum these rows.",
+             "SCF counts cover Efthymiou and detail equations, excluding short-chord correction helpers.",
+             "DFF categories require caller-supplied values and citations. No default factors are implied.", "",
              "## Revision history", "",
              "| Revision | Date | What changed and why |", "| --- | --- | --- |",
              "| 1 | 2026-11-16 | Count the line-type and buoy-type library members to expose remaining input coverage. |",
              "| 2 | 2026-12-05 | Count `config/pipe/`, `data/vessels/` and the fatigue and line-pipe code tables to close the remaining scope. |",
              "| 3 | 2026-12-12 | Aggregate pipe filenames, validate records and literal keys, correct metocean units and retain deferred catalogues. |",
-             "| 4 | 2026-12-14 | Count the new coatings and joints catalogues to distinguish empty records from missing catalogues. |", "",
+             "| 4 | 2026-12-14 | Count the new coatings and joints catalogues to distinguish empty records from missing catalogues. |",
+             "| 5 | 2026-12-20 | Count line-pipe walls without a schedule separately from named schedules. |",
+             "| 6 | 2026-12-22 | Distinguish runtime curves, weld labels, SCF equations and DFF categories. |", "",
              "Table 1. Register revision history.", "",
              "| Category | Path | Format | Count | Unit | Status | Provenance mechanism | Open issue |",
              "| --- | --- | --- | --- | --- | --- | --- | --- |"]
@@ -337,7 +414,7 @@ def render(register: dict) -> dict[str, bytes]:
               "Code tables that are not S-N, SCF or DFF records are excluded: "
               + "; ".join(f"`{p}` " + ", ".join(f"`{n}`" for n in names) for p, names in NON_CATALOGUE.items()) + ".",
               "Any other file or literal table under a covered root stops generation.", "",
-              "## Not yet counted (remaining scope of #3954)", ""]
+              "## Uncounted catalogues", ""]
     lines += [f"- `{path}`" for path in register["not_yet_counted"]] or ["None."]
     lines += ["", "## Reproduce", "", "```bash", "export MPLCONFIGDIR=$(mktemp -d)",
               "PYTHONPATH=src uv run python scripts/riser_capability/build_database_register.py",
@@ -345,7 +422,7 @@ def render(register: dict) -> dict[str, bytes]:
               'PYTHONPATH=src uv run python -m pytest tests/riser_capability/test_database_register.py -q -m "not solver"',
               "```", "", "## Run-it-yourself prompt", "",
               "Regenerate the register, independently recount its covered inputs, and run the commands above.",
-              "Keep the deferred roots explicit; report population without an engineering qualification claim.", ""]
+              "Report population without an engineering qualification claim.", ""]
     encoded = ['{', '"not_yet_counted": ' + json.dumps(register["not_yet_counted"]) + ',', '"rows": [']
     encoded += [json.dumps(row, sort_keys=True, separators=(",", ":")) + ("," if i < len(register["rows"])-1 else "")
                 for i, row in enumerate(register["rows"])]

@@ -13,6 +13,7 @@ from pathlib import Path
 
 import pytest
 
+from digitalmodel.hydrodynamics.diffraction.geometry_quality import GeometryQualityChecker
 from digitalmodel.hydrodynamics.diffraction.input_schemas import DiffractionSpec
 from digitalmodel.hydrodynamics.diffraction.mesh_packaging import (
     package_spec_meshes,
@@ -48,8 +49,8 @@ def _zone(rinner="3.0", counts="1 0", record="1 1 2 2 0 1 1 0"):
 
 # Two disjoint panels: a sliver (aspect ratio ~10000) and a large quad —
 # non-watertight, too few panels, terrible aspect ratio, wild element-size
-# variance. Fails enough checks to score FAIL.
-BAD_GDF = """\
+# variance. These screening warnings alone cannot block a package.
+SLIVER_GDF = """\
 deliberately bad mesh for quality gate tests
 1.0  9.81
 0  0
@@ -63,6 +64,40 @@ deliberately bad mesh for quality gate tests
 5.000000  5.000000  -2.000000
 0.000000  5.000000  -2.000000
 """
+
+
+# The same mesh plus a third, collinear panel of zero area.
+BAD_GDF = SLIVER_GDF.replace("\n2\n", "\n3\n") + """0 0 -3
+1 0 -3
+2 0 -3
+3 0 -3
+"""
+
+
+def test_multiple_screening_breaches_do_not_block(tmp_path):
+    path = tmp_path / "sliver.gdf"
+    path.write_text(SLIVER_GDF)
+    result = run_mesh_quality_gate(path, curvature=False)
+    assert result.status == "WARNING"
+    assert not result.blocking
+    assert any("aspect" in issue for issue in result.warnings)
+    path.write_text(BAD_GDF)
+    result = run_mesh_quality_gate(path, curvature=False)
+    assert result.blocking == ["1 degenerate panels (zero area)"]
+    assert any("aspect" in issue for issue in result.warnings)
+
+
+def test_preflight_and_package_share_thresholds(good_mesh_spec, tmp_path):
+    converter = SpecConverter(good_mesh_spec)
+    checker = GeometryQualityChecker(min_panels=100, max_aspect_ratio=2)
+    gate, = converter.check_mesh_quality(quality_checker=checker)
+    assert gate.report.panel_count_low_status == "WARNING"
+    assert any("caller minimum 100" in issue for issue in gate.warnings)
+    out = tmp_path / "package"
+    converter.convert("orcawave", output_dir=out, quality_checker=checker)
+    record, = json.loads((out / QUALITY_REPORT_FILENAME).read_text())
+    assert record["report"]["screening_thresholds"] == checker.screening_thresholds
+    assert record["report"]["panel_count_low_status"] == "WARNING"
 
 
 def _spec_in_tmp(tmp_path: Path, mesh_name: str = "body.gdf") -> Path:
@@ -247,3 +282,47 @@ class TestValidateSpecQuality:
             spec_dir=good_mesh_spec.parent,
         )
         assert warnings
+
+
+class TestConvertAllGating:
+    """``convert_all`` and ``convert-spec --solver all`` honour the gate switch."""
+
+    def test_convert_all_blocks_bad_mesh(self, bad_mesh_spec, tmp_path):
+        with pytest.raises(MeshQualityError, match="quality gates failed"):
+            SpecConverter(bad_mesh_spec).convert_all(output_dir=tmp_path / "out")
+
+    def test_convert_all_escape_hatch(self, bad_mesh_spec, tmp_path):
+        converter = SpecConverter(bad_mesh_spec)
+        results = converter.convert_all(
+            output_dir=tmp_path / "out", quality_gates=False
+        )
+        assert set(results) == {"aqwa", "orcawave"}
+        assert all(path.exists() for path in results.values())
+        assert converter.quality_warnings == []
+
+    def test_convert_all_forwards_checker(self, good_mesh_spec, tmp_path):
+        converter = SpecConverter(good_mesh_spec)
+        checker = GeometryQualityChecker(min_panels=100)
+        converter.convert_all(output_dir=tmp_path / "out", quality_checker=checker)
+        assert any("caller minimum 100" in w for w in converter.quality_warnings)
+        record, = json.loads(
+            (tmp_path / "out" / "orcawave" / QUALITY_REPORT_FILENAME).read_text()
+        )
+        assert record["report"]["screening_thresholds"] == checker.screening_thresholds
+
+    @pytest.mark.parametrize(
+        ("flag", "exit_code"), [("--quality-gates", 1), ("--no-quality-gates", 0)]
+    )
+    def test_cli_solver_all_gate_switch(self, bad_mesh_spec, tmp_path, flag, exit_code):
+        from click.testing import CliRunner
+
+        from digitalmodel.hydrodynamics.diffraction.cli import cli
+
+        result = CliRunner().invoke(
+            cli,
+            [
+                "convert-spec", str(bad_mesh_spec), "--solver", "all",
+                "-o", str(tmp_path / "out"), flag,
+            ],
+        )
+        assert result.exit_code == exit_code, result.output

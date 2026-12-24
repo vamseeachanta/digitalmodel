@@ -45,6 +45,7 @@ class TestPileAxialCapacity:
         result = axial_capacity(
             pile_diameter_m=1.0,
             pile_length_m=30.0,
+            wall_thickness_m=0.025,
             layers=[
                 {
                     "type": "clay",

@@ -84,3 +84,9 @@ def test_empty_or_reversed_period_is_rejected():
         assess(FakeClient([1.0] * 3), hours=12)
     with pytest.raises(ValueError, match="end must be after start"):
         assess(FakeClient([1.0] * 24), hours=-1)
+
+
+def test_missing_wave_height_breaks_forecast_window():
+    result = assess(FakeClient([1, -99, 1, 1, 1, 1], first=START), hours=5)
+    assert result["first_viable_window_start"] == "2026-01-01T08:00:00"
+    assert result["workability_pct"] == pytest.approx(400 / 6)

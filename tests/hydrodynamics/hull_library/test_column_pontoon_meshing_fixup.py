@@ -85,8 +85,8 @@ def test_oc4_style_target_controls_count_and_quality(record_property):
     coarse, coarse_report = form.generate_column_pontoon(params)
     fine, fine_report = form.generate_column_pontoon(params.model_copy(
         update={'panel_target_size': 2.5}))
-    record_property('oc4_coarse_count', coarse.n_panels)
-    record_property('oc4_fine_count', fine.n_panels)
+    record_property('oc4_coarse_count', int(coarse.n_panels))
+    record_property('oc4_fine_count', int(fine.n_panels))
     record_property('oc4_coarse_max_edge_ratio', float(coarse_report.max_aspect_ratio))
     record_property('oc4_fine_max_edge_ratio', float(fine_report.max_aspect_ratio))
     assert fine.n_panels >= 1.5*coarse.n_panels

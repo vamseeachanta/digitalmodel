@@ -13,7 +13,9 @@ References:
 from __future__ import annotations
 
 import numpy as np
+from collections.abc import Mapping
 from typing import Callable
+from digitalmodel.common.limits import within_limit
 from .models import (
     Vessel,
     Structure,
@@ -67,7 +69,7 @@ def hs_limit_for_criterion(
     hs_limit = 0.0
     for hs in hs_range:
         response = criterion_fn(hs)
-        if response <= allowable:
+        if within_limit(response, allowable):
             hs_limit = float(hs)
         else:
             break
@@ -187,6 +189,28 @@ def compute_operability(
     )
 
 
+def _finite_real_1d(values, name: str) -> np.ndarray:
+    """Return ``values`` as a 1-D float array, or raise for NaN, inf, bool,
+    None, text or complex entries (#6412), or masked (missing) entries.
+
+    ``np.asarray`` drops a mask and keeps the placeholder under it, so a
+    masked entry is refused before the cast, as for the counts (#6013).
+    """
+    if np.ma.isMaskedArray(values):
+        if np.any(np.ma.getmaskarray(values)):
+            raise ValueError(f"{name} must not hold masked (missing) entries")
+        values = np.ma.getdata(values)
+    arr = np.asarray(values)
+    if arr.dtype.kind not in "iuf":
+        raise ValueError(f"{name} must be real numbers, not dtype {arr.dtype}")
+    if arr.ndim != 1:
+        raise ValueError(f"{name} must be 1-D, not shape {arr.shape}")
+    arr = arr.astype(float)
+    if not np.all(np.isfinite(arr)):
+        raise ValueError(f"{name} must be finite (no NaN or inf)")
+    return arr
+
+
 def weather_window_operability(
     operability: OperabilityResult,
     scatter_hs: np.ndarray,
@@ -195,7 +219,7 @@ def weather_window_operability(
 ) -> float:
     """Compute % operability from a wave scatter diagram.
 
-    Sums occurrences where Hs < Hs_limit for each Tp bin.
+    Sums occurrences where Hs <= Hs_limit for each Tp bin.
 
     Parameters
     ----------
@@ -211,25 +235,108 @@ def weather_window_operability(
     Returns
     -------
     float
-        Operability percentage (0–100).
+        Operability percentage, within [0, 100]. Exactly 100.0 when no
+        weight lies outside the Hs limit, whatever the rounding of
+        fractional weights (#6409).
+
+    Raises
+    ------
+    ValueError
+        If ``scatter_counts`` does not have shape (n_hs, n_tp), holds a
+        non-finite or negative occurrence count, has masked entries, or is
+        not a real integer or float array (complex, bool, string or object
+        with None) (#6013).
+    ValueError
+        If ``scatter_hs`` or ``scatter_tp`` is not a 1-D array of finite real
+        numbers, or the Hs limit used is not finite: ``hs_limit_m`` when
+        ``details["tp_range_s"]`` is empty or absent, otherwise the
+        ``tp_limits_s`` curve over ``tp_range_s``. Booleans, None, text,
+        complex, masked (missing) and NaN or inf values are refused; NumPy
+        integer and float scalars are accepted (#6412). An all-bool array is
+        refused; a bool inside a mixed list is read as 0 or 1.
+    ValueError
+        If ``details["tp_range_s"]`` is not in strictly ascending order.
     """
-    total = np.sum(scatter_counts)
-    if total == 0:
+    scatter_hs = _finite_real_1d(scatter_hs, "scatter_hs")
+    scatter_tp = _finite_real_1d(scatter_tp, "scatter_tp")
+    details = operability.details
+    if not isinstance(details, Mapping):
+        raise ValueError(f"operability.details must be a dict, not {details!r}")
+    tp_limits = details.get("tp_range_s", np.array([]))
+    if tp_limits is None:
+        raise ValueError("details['tp_range_s'] is None: give a Tp curve or leave it out")
+    if len(tp_limits) > 0:
+        tp_limits = _finite_real_1d(tp_limits, "details['tp_range_s']")
+        hs_limits = _finite_real_1d(operability.tp_limits_s, "tp_limits_s")
+        # np.interp needs strictly ascending Tp nodes and does not check:
+        # a descending curve returns the wrong end value at every bin.
+        if np.any(np.diff(tp_limits) <= 0):
+            raise ValueError(
+                "details['tp_range_s'] must be in strictly ascending order"
+            )
+    else:
+        hs_lim = operability.hs_limit_m
+        # np.timedelta64 subclasses np.signedinteger but is a duration.
+        if isinstance(hs_lim, (bool, np.bool_, np.timedelta64)) or not isinstance(
+            hs_lim, (int, float, np.integer, np.floating)
+        ) or not np.isfinite(hs_lim):
+            raise ValueError(f"hs_limit_m must be a finite real number, not {hs_lim!r}")
+        hs_lim = float(hs_lim)
+
+    # Check the mask and dtype before any cast: np.asarray drops a mask
+    # (hidden placeholders would count as observations) and a complex-to-real
+    # cast drops the imaginary part, NaN included (#6013).
+    if np.ma.isMaskedArray(scatter_counts):
+        if np.any(np.ma.getmaskarray(scatter_counts)):
+            raise ValueError("scatter_counts must not hold masked (missing) counts")
+        scatter_counts = np.ma.getdata(scatter_counts)
+    raw_counts = np.asarray(scatter_counts)
+    if raw_counts.dtype.kind not in "iuf":
+        raise ValueError(
+            "scatter_counts must be real numbers (integer or float), "
+            f"not dtype {raw_counts.dtype}"
+        )
+    scatter_counts = raw_counts.astype(float)
+    expected_shape = (len(scatter_hs), len(scatter_tp))
+    if scatter_counts.shape != expected_shape:
+        raise ValueError(
+            f"scatter_counts shape {scatter_counts.shape} does not match the "
+            f"(n_hs, n_tp) bins {expected_shape}"
+        )
+    if not np.all(np.isfinite(scatter_counts)):
+        raise ValueError("scatter_counts must be finite (no NaN or inf)")
+    if np.any(scatter_counts < 0):
+        raise ValueError("scatter_counts must be non-negative occurrence counts")
+
+    if scatter_counts.size == 0 or np.max(scatter_counts) == 0:
         return 0.0
+    # Scale by a power of two so the largest weight lies in [0.5, 1): sums of
+    # very large weights (above ~1e306) then cannot overflow to inf or NaN,
+    # which min(100.0, ...) below would hide as 100 %. A power of two scales
+    # exactly, so ordinary scatters give the same bits as before.
+    _, exponent = np.frexp(np.max(scatter_counts))
+    scatter_counts = np.ldexp(scatter_counts, -int(exponent))
+    total = np.sum(scatter_counts)
 
     operable = 0.0
-    tp_limits = operability.details.get("tp_range_s", np.array([]))
-    hs_limits = operability.tp_limits_s
-
+    inoperable = 0.0
     for j, tp_bin in enumerate(scatter_tp):
         # Interpolate Hs limit at this Tp
         if len(tp_limits) > 0:
             hs_lim = float(np.interp(tp_bin, tp_limits, hs_limits))
-        else:
-            hs_lim = operability.hs_limit_m
 
         for i, hs_bin in enumerate(scatter_hs):
-            if hs_bin <= hs_lim:
+            if within_limit(hs_bin, hs_lim):
                 operable += scatter_counts[i, j]
+            else:
+                inoperable += scatter_counts[i, j]
 
-    return 100.0 * operable / total
+    # Fractional weights summed in a different order from np.sum can round
+    # the ratio past 100 %: keep the all-operable endpoint exact and never
+    # report more than 100 % (#6409).
+    if inoperable == 0.0:
+        return 100.0
+    pct = 100.0 * operable / total
+    if not np.isfinite(pct):  # cannot happen after scaling; never hide it
+        raise ArithmeticError(f"operability ratio is not finite: {pct!r}")
+    return min(100.0, pct)

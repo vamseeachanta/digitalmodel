@@ -54,6 +54,7 @@ from digitalmodel.solvers.openfoam.validation.ship_resistance import (
     read_force_rows,
     resistance_coefficient,
 )
+from digitalmodel.verification import GridConvergenceError, observed_order
 
 # --------------------------------------------------------------------------- #
 #  The averaging window - a STATED parameter with a DERIVED minimum
@@ -261,6 +262,10 @@ def averaging_window_adequacy(
     A sample count without its iteration span is uninterpretable, so the span
     is carried in the verdict.
     """
+    # #5364: refuse NaN and values with no physical meaning.
+    v = float(window_iterations)
+    if not (math.isfinite(v) and v >= 1 and float(v).is_integer()):
+        raise ValueError(f"window_iterations must be a whole number >= 1, got {window_iterations!r}")
     if samples < 1:
         raise ValueError(f"samples must be positive, got {samples}")
     statistic_available = samples >= MIN_SAMPLES_FOR_A_STATISTIC
@@ -332,6 +337,10 @@ def iterative_uncertainty(series: Sequence[float]) -> Dict[str, Any]:
     value is returned labelled rather than withheld - withholding it would make
     an unconverged run look like a converged one with no data.
     """
+    # #5364: refuse NaN and values with no physical meaning.
+    for v in __import__('numpy').asarray(series, dtype=float).ravel():
+        if not (math.isfinite(v) and True):
+            raise ValueError(f"series must be finite, got an element {v}")
     values = [float(v) for v in series]
     n = len(values)
     if n < MIN_SAMPLES_FOR_A_STATISTIC:
@@ -403,6 +412,13 @@ def iterative_uncertainty(series: Sequence[float]) -> Dict[str, Any]:
 #  Grid uncertainty
 # --------------------------------------------------------------------------- #
 
+def _is_finite_number(value: Any) -> bool:
+    try:
+        return math.isfinite(float(value))
+    except (TypeError, ValueError):
+        return False
+
+
 def grid_uncertainty(levels: Sequence[GridLevel]) -> Dict[str, Any]:
     """Discretisation uncertainty from a grid-refinement study.
 
@@ -444,6 +460,18 @@ def grid_uncertainty(levels: Sequence[GridLevel]) -> Dict[str, Any]:
         "refinement_ratio_adequate": None,
         "note": "",
     }
+
+    bad = [lv.name for lv in ordered if not _is_finite_number(lv.value)]
+    if bad:
+        # Every comparison on a NaN ratio is False, so without this a NaN
+        # level would fall through to the monotonic branch (issue #5971).
+        base["classification"] = "non_finite_input"
+        base["note"] = (
+            f"level(s) {bad} carry a non-finite value; a non-finite "
+            "coefficient is not a grid-convergence result, so no "
+            "discretisation-error estimate is formed."
+        )
+        return base
 
     if n < 2:
         base["note"] = (
@@ -501,7 +529,7 @@ def grid_uncertainty(levels: Sequence[GridLevel]) -> Dict[str, Any]:
     r = math.sqrt(r21 * r32)
     base["refinement_ratio"] = r
     base["refinement_ratio_adequate"] = min(r21, r32) >= MIN_REFINEMENT_RATIO
-    base["constant_refinement_ratio"] = abs(r21 - r32) <= 0.02 * r
+    base["constant_refinement_ratio"] = bool(abs(r21 - r32) <= 0.02 * r)
 
     if eps32 == 0.0:
         base["classification"] = "degenerate"
@@ -514,7 +542,7 @@ def grid_uncertainty(levels: Sequence[GridLevel]) -> Dict[str, Any]:
     ratio = eps21 / eps32
     base["convergence_ratio"] = ratio
 
-    if ratio > 1.0 or ratio <= -1.0:
+    if ratio <= -1.0:
         base["classification"] = "divergent"
         base["note"] = (
             f"convergence ratio R = {ratio:.3f}. The sequence is divergent: "
@@ -549,9 +577,27 @@ def grid_uncertainty(levels: Sequence[GridLevel]) -> Dict[str, Any]:
         )
         return base
 
-    p = math.log(abs(eps32 / eps21)) / math.log(r)
-    denom = r**p - 1.0
-    if denom <= 0:
+    # Same-sign changes. Celik et al. (2008) Eq. (3) with r21 and r32 kept
+    # separate (#5968) decides convergence: with equal ratios it is R < 1, but
+    # with unequal ratios a positive order can exist for R >= 1.
+    try:
+        p = observed_order(eps32 / eps21, r21, r32)
+    except GridConvergenceError as exc:
+        if math.isfinite(ratio) and min(r21, r32) > 1.0:
+            base["classification"] = "divergent"
+            base["note"] = (
+                f"convergence ratio R = {ratio:.3f} with refinement ratios "
+                f"r21 = {r21:.3f}, r32 = {r32:.3f}: no positive order of "
+                f"accuracy fits the three levels, so the sequence is divergent "
+                f"and there is no discretisation-error estimate or band to "
+                f"quote. This is a result, not a missing measurement."
+            )
+        else:
+            base["classification"] = "degenerate"
+            base["note"] = f"no positive observed order for these levels: {exc}"
+        return base
+    denom = r21**p - 1.0
+    if not denom > 0:
         base["classification"] = "degenerate"
         base["note"] = "r^p - 1 is non-positive; no Richardson estimate exists."
         return base
@@ -612,6 +658,17 @@ def plausibility_report(
     None of these gate. They are evidence in the deliverable, in exactly the
     way ``scripts/cfd/yplus_after.sh`` made y+ evidence rather than a gate.
     """
+    # #5364: refuse NaN. A finite non-positive measured coefficient is not
+    # refused: the sign checks below report it as evidence.
+    for name, value in (("ct", ct), ("cp", cp), ("cv", cv), ("cf", cf)):
+        if not math.isfinite(float(value)):
+            raise ValueError(f"{name} must be finite, got {value!r}")
+    v = float(froude)
+    if not (math.isfinite(v) and v >= 0):
+        raise ValueError(f"froude must be finite and >= 0, got {froude!r}")
+    for v in __import__('numpy').asarray(form_factor_band, dtype=float).ravel():
+        if not (math.isfinite(v) and v > 0):
+            raise ValueError(f"form_factor_band must be finite and > 0, got an element {v}")
     checks: List[Dict[str, Any]] = []
     identity_residual = abs((cp + cv) - ct)
     checks.append({

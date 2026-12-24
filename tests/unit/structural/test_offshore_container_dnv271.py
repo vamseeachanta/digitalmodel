@@ -102,3 +102,63 @@ def test_factor_citations_degrade_gracefully(tmp_path):
     with pytest.warns(RuntimeWarning):
         out = factor_citations(repo_root=empty)
     assert out == {}
+
+
+# --- hand-calculated values (#3325) ----------------------------------------
+# Synthetic case: L = 6.0 m, B = 2.5 m, so the plan half-diagonal is
+# 0.5 * sqrt(36 + 6.25) = 3.25 m; a link height of 3.25 m gives v = 45 deg.
+# R = 10 000 kg, SHS 200 x 10, Re = 355 MPa, four pad eyes, pad-eye area
+# 0.002 m^2. Factors are the module's stated design basis (2.5, 3, 5, 0.85,
+# tare 0.25), written out here as numbers rather than read from the code.
+G0 = 9.80665
+HAND = dict(length=6.0, width=2.5, lift_height=3.25, rating_kg=10_000.0,
+            section=SHS(b=0.2, t=0.01), fy=355e6, n_padeyes=4,
+            padeye_area_m2=0.002)
+AREA = 0.2 ** 2 - 0.18 ** 2                  # 7.6e-3 m^2
+MODULUS = (0.2 ** 4 - 0.18 ** 4) / 12 / 0.1  # 4.585333e-4 m^3
+ALLOW = 0.85 * 355e6                         # 301.75 MPa
+
+
+def test_hand_case_sling_angle_is_45_deg():
+    assert utilization(**HAND).sling_angle_to_vertical_deg == pytest.approx(45.0, rel=1e-12)
+
+
+def test_hand_case_pad_eye_top_rail_and_floor():
+    u = utilization(**HAND)
+    fp_per = 3 * 10_000 * G0 / 3          # Fp shared by n - 1 = 3 pad eyes: R g
+    rsl = fp_per * math.sqrt(2)           # / cos 45 deg
+    assert u.rsl_kN == pytest.approx(rsl / 1e3, rel=1e-12)
+    assert u.rsl_kN == pytest.approx(138.687, abs=5e-4)
+    # inward component fp_per * tan 45 deg = fp_per, axial in the top rail
+    assert u.top_rail == pytest.approx(fp_per / AREA / ALLOW, rel=1e-12)
+    assert u.pad_eye == pytest.approx(rsl / 0.002 / ALLOW, rel=1e-12)
+    # Fi = (2.5 R - 0.25 R) g as a UDL on one long rail carrying half of it
+    w = (2.25 * 10_000 * G0 / 2) / 6.0
+    moment = w * 6.0 ** 2 / 8
+    assert u.floor == pytest.approx(moment / MODULUS / ALLOW, rel=1e-12)
+    assert (round(u.top_rail, 4), round(u.pad_eye, 4), round(u.floor, 4)) == (
+        0.0428, 0.2298, 0.5980)
+    assert u.governing == u.floor
+    assert u.FL_kN == pytest.approx(2.5 * 10_000 * G0 / 1e3, rel=1e-12)
+
+
+def test_single_pad_eye_uses_five_R_g_vertical():
+    """#3325: n_padeyes=1 was clamped to 2 and took 3 R g instead of 5 R g."""
+    u = utilization(**{**HAND, "n_padeyes": 1})
+    assert u.rsl_kN == pytest.approx(5 * 10_000 * G0 / 1e3, rel=1e-12)
+    assert u.sling_angle_to_vertical_deg == 0.0
+    assert u.top_rail == 0.0
+    assert u.pad_eye == pytest.approx(5 * 10_000 * G0 / 0.002 / ALLOW, rel=1e-12)
+    # the floor check does not depend on the pad-eye arrangement
+    assert u.floor == pytest.approx(utilization(**HAND).floor, rel=1e-12)
+
+
+def test_two_pad_eyes_share_on_one():
+    u = utilization(**{**HAND, "n_padeyes": 2})
+    assert u.rsl_kN == pytest.approx(3 * 10_000 * G0 * math.sqrt(2) / 1e3, rel=1e-12)
+
+
+def test_more_than_four_pad_eyes_share_as_four():
+    five = utilization(**{**HAND, "n_padeyes": 5})
+    four = utilization(**HAND)
+    assert five.rsl_kN == pytest.approx(four.rsl_kN, rel=1e-12)

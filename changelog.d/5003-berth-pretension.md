@@ -1,0 +1,1 @@
+- Add `balance_pretension`: hold a ship at its berth position and balance the pretension of each line inside a stated range of MBL, with the guideline values, a worked example and the slide that equal pretension would cause (#5003).

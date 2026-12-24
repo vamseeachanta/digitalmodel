@@ -31,8 +31,25 @@ standard tables work without it.
 | `stepped_hub` | sections [(diameter, length), ...], bore | base on z = 0 |
 | `padeye` | base_width, hole_height, thickness, hole_d, cheek_d, cheek_t | base on y = 0, plate centred on z = 0 |
 | `clamp_segment` | inner_d, outer_d, length, lug_width, lug_thickness, bolt_hole_d, n_bolts_per_lug | split on y = 0, body on y >= 0 |
+| `pipe_run` | od, points, bore, bend_radii | centreline through `points`; a bend radius per corner, 0 = mitre; ends cut square |
+| `l_bracket` | length, width, thickness, flange_height, flange_thickness, fillet_r (root fillet, 0 = sharp) | flange back face on x = -flange_thickness, arm along +x on z in [0, thickness], width along +y |
 
 Bolt holes on a circle straddle the +X axis: the first hole is at 180/n degrees.
+
+## Design sweep (L bracket)
+
+`digitalmodel.cad.bracket_sweep` and `scripts/cad/bracket_sweep.py` mesh each row of a
+parameter table with gmsh (quadratic tetrahedra), solve it with CalculiX `ccx`, and write a
+ranked table as CSV and HTML (#5906). The ranked table gives mass, peak von Mises stress,
+maximum deflection, utilisation against the stated allowable, and wall time. One concept is
+checked against the closed-form cantilever stress, with a two-mesh convergence check. The
+30-concept table and its committed results are in `examples/cad/bracket_sweep/`.
+`l_bracket_profile` gives the outline that the build123d solid and the gmsh mesher share.
+
+```bash
+python scripts/cad/bracket_sweep.py --table examples/cad/bracket_sweep/concepts_30.csv \
+    --out examples/cad/bracket_sweep/results --jobs 8
+```
 
 ## Standard sizes
 

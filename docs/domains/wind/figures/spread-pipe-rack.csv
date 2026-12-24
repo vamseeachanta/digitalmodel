@@ -1,0 +1,13 @@
+code,model,native,in_setting,period_s,F_kN,averaging_conversion,height_profile,air_density,gust_factor,shape_coefficient,dynamic_factor,shielding
+EN 1991-1-4,Durst curve,True,True,600,34.9502,1,0.77315,1.02041,2.51083,1.10379,1,1
+EN 1991-1-4,"Froya, DNV",False,False,600,34.9502,1,0.77315,1.02041,2.51083,1.10379,1,1
+EN 1991-1-4,"Froya, API",False,False,600,34.9502,1,0.77315,1.02041,2.51083,1.10379,1,1
+ASCE 7-02,Durst curve,True,True,3,29.0536,2.03967,0.876283,1.00082,0.85,1.1954,1,1
+ASCE 7-02,"Froya, DNV",False,False,3,22.2827,1.56433,0.876283,1.00082,0.85,1.1954,1,1
+ASCE 7-02,"Froya, API",False,False,3,22.2827,1.56433,0.876283,1.00082,0.85,1.1954,1,1
+DNV-RP-C205,Durst curve,False,True,5,31.2122,1.96,0.907286,1.00082,1,1.13548,1,0.966232
+DNV-RP-C205,"Froya, DNV",True,False,5,23.9576,1.50444,0.907286,1.00082,1,1.13548,1,0.966232
+DNV-RP-C205,"Froya, API",False,False,5,23.9576,1.50444,0.907286,1.00082,1,1.13548,1,0.966232
+API RP 2A-WSD,Durst curve,False,True,5,23.3692,1.96,0.906391,0.995755,1,0.826436,1,1
+API RP 2A-WSD,"Froya, DNV",False,False,5,17.9375,1.50444,0.906391,0.995755,1,0.826436,1,1
+API RP 2A-WSD,"Froya, API",True,False,5,17.9375,1.50444,0.906391,0.995755,1,0.826436,1,1

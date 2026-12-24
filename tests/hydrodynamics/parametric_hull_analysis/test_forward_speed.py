@@ -204,11 +204,12 @@ class TestStripTheorySpeedCorrection:
         # At least one frequency should have changed A[2,4]
         assert not np.allclose(A_corr[:, 2, 4], A[:, 2, 4])
 
-    def test_surge_pitch_coupling_modified(self):
-        """Non-zero speed modifies A[0,4] (surge-pitch coupling)."""
+    def test_surge_pitch_coupling_not_modified(self):
+        """Surge-pitch has no strip-theory speed term (#5333): A[0,4] unchanged."""
         A, B, omegas = self._make_matrices()
-        A_corr, _ = strip_theory_speed_correction(A, B, omegas, 5.0, 100.0)
-        assert not np.allclose(A_corr[:, 0, 4], A[:, 0, 4])
+        A_corr, B_corr = strip_theory_speed_correction(A, B, omegas, 5.0, 100.0)
+        np.testing.assert_array_equal(A_corr[:, 0, 4], A[:, 0, 4])
+        np.testing.assert_array_equal(B_corr[:, 0, 4], B[:, 0, 4])
 
     def test_sway_yaw_coupling_modified(self):
         """Non-zero speed modifies A[1,5] (sway-yaw coupling)."""
@@ -217,16 +218,18 @@ class TestStripTheorySpeedCorrection:
         assert not np.allclose(A_corr[:, 1, 5], A[:, 1, 5])
 
     def test_correction_formula_heave_pitch(self):
-        """Verify A_35(U) = A_35(0) - U * A_33(0) / omega exactly."""
+        """A_35 = A_35(0) - U B_33/w^2, B_35 = B_35(0) + U A_33 (#5333)."""
         n = 3
         A = np.ones((n, 6, 6)) * 10.0
         B = np.ones((n, 6, 6)) * 1.0
         omegas = np.array([0.5, 1.0, 2.0])
         U = 3.0
-        A_corr, _ = strip_theory_speed_correction(A, B, omegas, U, 100.0)
+        A_corr, B_corr = strip_theory_speed_correction(A, B, omegas, U, 100.0)
         for i, w in enumerate(omegas):
-            expected = 10.0 - U * 10.0 / w  # A_35(0) - U * A_33(0) / w
-            np.testing.assert_allclose(A_corr[i, 2, 4], expected, rtol=1e-12)
+            np.testing.assert_allclose(A_corr[i, 2, 4], 10.0 - U * 1.0 / w**2, rtol=1e-12)
+            np.testing.assert_allclose(A_corr[i, 4, 2], 10.0 + U * 1.0 / w**2, rtol=1e-12)
+            np.testing.assert_allclose(B_corr[i, 2, 4], 1.0 + U * 10.0, rtol=1e-12)
+            np.testing.assert_allclose(B_corr[i, 4, 2], 1.0 - U * 10.0, rtol=1e-12)
 
     def test_does_not_mutate_input(self):
         """Input arrays should not be modified in place."""
@@ -246,12 +249,19 @@ class TestStripTheorySpeedCorrection:
         delta_2 = A_u2[:, 2, 4] - A[:, 2, 4]
         np.testing.assert_allclose(delta_2, 2.0 * delta_1, rtol=1e-10)
 
-    def test_diagonal_elements_unchanged(self):
-        """Diagonal added mass elements should not be modified."""
+    def test_diagonal_elements(self):
+        """Surge to roll diagonals unchanged; pitch and yaw gain U^2/w^2 terms."""
         A, B, omegas = self._make_matrices()
-        A_corr, _ = strip_theory_speed_correction(A, B, omegas, 5.0, 100.0)
-        for dof in range(6):
+        U = 5.0
+        A_corr, B_corr = strip_theory_speed_correction(A, B, omegas, U, 100.0)
+        for dof in range(4):
             np.testing.assert_array_equal(A_corr[:, dof, dof], A[:, dof, dof])
+            np.testing.assert_array_equal(B_corr[:, dof, dof], B[:, dof, dof])
+        s2 = U**2 / omegas**2
+        np.testing.assert_allclose(A_corr[:, 4, 4], A[:, 4, 4] + s2 * A[:, 2, 2], rtol=1e-12)
+        np.testing.assert_allclose(B_corr[:, 4, 4], B[:, 4, 4] + s2 * B[:, 2, 2], rtol=1e-12)
+        np.testing.assert_allclose(A_corr[:, 5, 5], A[:, 5, 5] + s2 * A[:, 1, 1], rtol=1e-12)
+        np.testing.assert_allclose(B_corr[:, 5, 5], B[:, 5, 5] + s2 * B[:, 1, 1], rtol=1e-12)
 
 
 # ===================================================================

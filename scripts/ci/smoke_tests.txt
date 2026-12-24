@@ -7,3 +7,4 @@ tests/structural/pipe_capacity/test_pipe_capacity_import.py
 tests/subsea/viv_analysis/test_import_boundaries.py
 tests/hydrodynamics/diffraction/test_solver_smoke_unit.py
 tests/asset_integrity/test_dnv_rp_f101.py
+tests/contracts/test_mcp_ported_functions.py

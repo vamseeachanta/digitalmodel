@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import csv
 import json
+import math
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -57,7 +58,7 @@ def test_components_are_summed_and_incomplete_ones_reported():
 def test_static_response_rejects_bad_inputs(change, message):
     good = dict(length_m=1000.0, top_offset_m=10.0, tension_n=1e6, ei_nm2=1e8, current_load_n_per_m=0.0, n_nodes=11)
     with pytest.raises(ValueError, match=message):
-        solve_static_response(**{**good, **change})
+        solve_static_response(**{**good, **change}, constant_tension=True)
 
 
 def test_an_unknown_criteria_set_is_rejected():
@@ -75,7 +76,7 @@ def test_clearance_angle_limits():
     """With a point pivot member (d = 0) the angle is atan(D / 2h): D = 2, h = 1 gives 45 deg."""
     assert limiting_angle_deg(1.0, 0.0, 2.0) == pytest.approx(45.0)
     assert limiting_angle_deg(1.0, 2.0, 2.0) == 0.0  # fills the opening when straight
-    assert limiting_angle_deg(0.0, 1e-6, 2.0) == 89.9  # never touches
+    assert limiting_angle_deg(0.0, 1e-6, 2.0) == pytest.approx(math.degrees(math.acos(5e-7)))  # #6517: no 89.9 cap
 
 
 # ---------------------------------------------------------------- stress range

@@ -1,0 +1,10 @@
+order: 98
+id: rop-analysis
+basename: rop_analysis
+title: Bourgoyne-Young and Warren ROP model comparison
+input: examples/workflows/rop-analysis/input.yml
+outputs:
+  - examples/workflows/rop-analysis/results/input.yml
+  - examples/workflows/rop-analysis/results/rop_analysis/rop_analysis_summary.json
+test: tests/workflows/test_durable_workflows.py::test_workflow_registry[rop-analysis]
+runtime: offline

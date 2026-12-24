@@ -22,29 +22,35 @@ class TestChainProperties:
     """Test chain property calculations from Excel formulas."""
 
     def test_excel_mbl_formula_76mm_r4_stud_link(self):
-        """Check the historical 76 mm R4 stud-link MBL formula in kN."""
+        """76 mm R4 stud link: 0.0274 x 76^2 x (44 - 0.08 x 76) = 6001.310 kN (#5432)."""
         chain = ChainProperties.from_excel_formula(
             diameter=76,
             grade=ChainGrade.R4,
             link_type=LinkType.STUD_LINK
         )
 
-        # Phase 1 final validation report, "Component Database": historical R4
-        # stud-link fit, with diameter in mm and the result in kN.
-        expected_mbl = 21.9 * 76**2 / 1000 * 1.12
-        assert chain.mbl == pytest.approx(expected_mbl, rel=0.01)
+        assert chain.mbl == pytest.approx(0.0274 * 76**2 * (44 - 0.08 * 76), rel=1e-12)
+        assert chain.mbl == pytest.approx(6001.310208, rel=1e-9)
+        # Historical value, kept as a record: the Phase 1 final validation
+        # report ("Component Database") pinned 21.9 x 76^2 / 1000 x 1.12 =
+        # 141.674 kN. 21.9 d^2/1000 is the stud-link mass in kg/m (0.0219 d^2),
+        # used there as a strength; it is no longer returned (#5432).
+        historical_mbl = 21.9 * 76**2 / 1000 * 1.12
+        assert historical_mbl == pytest.approx(141.673728, rel=1e-9)
+        assert chain.mbl / historical_mbl > 40
 
     def test_excel_stiffness_formula_stud_link(self):
-        """Check the stud-link branch of the historical Sheet 15 formula."""
+        """EA is the stud link axial stiffness 101.0 d^2 kN (#5434, #4363)."""
         chain = ChainProperties.from_excel_formula(76, ChainGrade.R4, LinkType.STUD_LINK)
 
-        # marine_excel_analysis_report.md §3.2.3 transcribes Sheet 15's
-        # stud-link axial rigidity in N. The component schema reports EA in kN.
-        sheet_ea_n = 64_000_000_000
-        assert chain.stiffness == sheet_ea_n / 1000
+        # marine_excel_analysis_report.md section 3.2.3 transcribes Sheet 15's
+        # stud-link value 64e9 for every diameter: a modulus (64 GPa in N/m^2),
+        # not a stiffness. Orcina's stud link 1.01e8 d^2 kN (d in m) gives
+        # 583,376 kN at 76 mm; before #4363 the studless 493,270.4 kN was used.
+        assert chain.stiffness == pytest.approx(583376.0, rel=1e-12)
 
     def test_grade_factors(self):
-        """Validate grade factors: R3=1.0, R4=1.12, R5=1.25."""
+        """At a fixed diameter the MBL ratio is the ratio of grade coefficients."""
         diameter = 50
 
         chain_r3 = ChainProperties.from_excel_formula(
@@ -57,21 +63,13 @@ class TestChainProperties:
             diameter, ChainGrade.R5, LinkType.STUD_LINK
         )
 
-        # Phase 1 final validation report, grade factors at fixed diameter.
-        # R4 should be 1.12× R3
-        ratio_r4_r3 = chain_r4.mbl / chain_r3.mbl
-        assert ratio_r4_r3 == pytest.approx(1.12, rel=1e-6), (
-            f"R4/R3 ratio {ratio_r4_r3:.3f} != expected 1.12"
-        )
+        # Coefficients 0.0223 (R3), 0.0274 (R4), 0.0320 (R5); the historical
+        # grade factors 1.12 and 1.25 belonged to the mass-coefficient fit.
+        assert chain_r4.mbl / chain_r3.mbl == pytest.approx(0.0274 / 0.0223, rel=1e-12)
+        assert chain_r5.mbl / chain_r3.mbl == pytest.approx(0.0320 / 0.0223, rel=1e-12)
 
-        # R5 should be 1.25× R3
-        ratio_r5_r3 = chain_r5.mbl / chain_r3.mbl
-        assert ratio_r5_r3 == pytest.approx(1.25, rel=1e-6), (
-            f"R5/R3 ratio {ratio_r5_r3:.3f} != expected 1.25"
-        )
-
-    def test_studless_vs_stud_link_mbl(self):
-        """Validate studless has lower MBL than stud link."""
+    def test_studless_and_stud_link_share_the_grade_formula(self):
+        """The grade formula has no link-type term (#5432)."""
         diameter = 50
 
         stud = ChainProperties.from_excel_formula(
@@ -81,13 +79,8 @@ class TestChainProperties:
             diameter, ChainGrade.R3, LinkType.STUDLESS
         )
 
-        # Sheet 15 fits in marine_excel_analysis_report.md §3.2.3 share
-        # the same diameter term, leaving the ratio of their coefficients.
-        ratio = studless.mbl / stud.mbl
-        expected_ratio = 19900 / 21900
-
-        assert ratio == pytest.approx(expected_ratio, rel=1e-6), (
-            f"Studless/Stud ratio {ratio:.3f} != expected {expected_ratio:.3f}"
+        assert studless.mbl == stud.mbl == pytest.approx(
+            0.0223 * 50**2 * (44 - 0.08 * 50), rel=1e-12
         )
 
     def test_weight_calculations(self):
@@ -132,44 +125,24 @@ class TestChainProperties:
 class TestWireRopeProperties:
     """Test wire rope property calculations."""
 
-    def test_6x36_iwrc_mbl_formula(self):
-        """Validate 6×36 IWRC MBL formula."""
-        diameter = 40
-        wire = WireRopeProperties.from_excel_formula(
-            diameter, construction="6x36 IWRC"
-        )
+    def test_6x36_iwrc_mbl_from_table_row(self):
+        """6x36 IWRC MBL is the aqwa/wire.csv 6x36ws IWRC row (#5434)."""
+        wire = WireRopeProperties.from_excel_formula(26, construction="6x36 IWRC")
+        assert wire.mbl == pytest.approx(472.0)
 
-        # At fixed construction and grade the historical MBL law is quadratic
-        # in diameter. Its construction coefficient cancels in the size ratio.
-        small = WireRopeProperties.from_excel_formula(20, construction="6x36 IWRC")
-        assert small.mbl > 0
-        assert wire.mbl / small.mbl == pytest.approx((diameter / 20) ** 2, rel=1e-6)
+    def test_constructions_without_table_rows_are_refused(self):
+        """No breaking-force factor K is held for the other constructions."""
+        for construction in ("6x19 Seale", "8x19 Warrington", "Spiral Strand"):
+            with pytest.raises(ValueError, match="breaking-force factor"):
+                WireRopeProperties.from_excel_formula(26, construction)
 
-    def test_construction_mbl_differences(self):
-        """Validate different constructions have different MBL factors."""
-        diameter = 40
-
-        wire_6x36 = WireRopeProperties.from_excel_formula(diameter, "6x36 IWRC")
-        wire_6x19 = WireRopeProperties.from_excel_formula(diameter, "6x19 Seale")
-        wire_8x19 = WireRopeProperties.from_excel_formula(diameter, "8x19 Warrington")
-
-        # Historical ordering at a common diameter and grade: the 6x36 fit
-        # gives a higher MBL than each of the other two construction fits.
-        assert wire_6x36.mbl > wire_6x19.mbl
-        assert wire_6x36.mbl > wire_8x19.mbl
-
-    @pytest.mark.xfail(
-        strict=True, raises=AssertionError,
-        reason="The historical wire helper returns constant EA for every diameter of a construction.",
-    )
     def test_effective_modulus(self):
-        """Check axial rigidity for geometrically similar wires of the same grade."""
-        small = WireRopeProperties.from_excel_formula(20, "6x36 IWRC")
-        large = WireRopeProperties.from_excel_formula(40, "6x36 IWRC")
+        """EA scales with the metallic area of the table rows (one modulus)."""
+        small = WireRopeProperties.from_excel_formula(19, "6x36 IWRC")
+        large = WireRopeProperties.from_excel_formula(38, "6x36 IWRC")
 
-        # EA = E_eff * A. Fixed construction and grade give the same modulus
-        # and fill factor, so EA scales with nominal diameter squared.
-        assert large.stiffness / small.stiffness == pytest.approx((40 / 20) ** 2)
+        # aqwa/wire.csv: EA = 58.86 GPa x metallic area (189.74 and 733.33 mm^2).
+        assert large.stiffness / small.stiffness == pytest.approx(733.333333 / 189.74359, rel=1e-6)
 
 
 class TestComponentDatabase:

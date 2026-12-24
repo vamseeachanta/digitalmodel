@@ -41,6 +41,8 @@ from digitalmodel.cathodic_protection.b401_tables import (
     utilisation_factor,
 )
 from digitalmodel.citations import Citation, CitedValue
+from digitalmodel.common.limits import within_limit
+from digitalmodel.common import validate as _v
 
 
 # ---------------------------------------------------------------------------
@@ -636,6 +638,9 @@ def fresh_short_flush_area(length_m: float, width_m: float, thickness_m: float) 
     The face against the structure is not. At end of life only the face
     remains, ``L w`` (DNV-RP-B401 (2010) 7.9.6, ``final_anode_geometry``).
     """
+    _v.positive("length_m", length_m)
+    _v.positive("width_m", width_m)
+    _v.positive("thickness_m", thickness_m)
     return length_m * width_m + 2.0 * (length_m + width_m) * thickness_m
 
 
@@ -750,7 +755,7 @@ def design_cp_system(
     # Step 5: governing count
     n_anodes = max(1, n_mass, n_initial, n_final)
     provided_mass = n_anodes * p.anode_net_mass_kg
-    mass_check_ok = provided_mass >= total_mass
+    mass_check_ok = within_limit(total_mass, provided_mass)
 
     return AnodeSizingResult(
         current_demand_A=round(i_mean, 4),

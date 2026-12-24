@@ -33,6 +33,8 @@ import math
 from numbers import Real
 from typing import Literal
 
+from digitalmodel.common.limits import within_limit
+
 from .mudmat import mudmat_bearing_capacity
 
 
@@ -211,13 +213,22 @@ def check_gravity_base(
     if base.embedment_m > short:
         notes.append("embedment exceeds the effective width: the depth factor is capped")
     return GravityBaseResult(
-        base=base, eccentricity_m=e, effective_width_m=width, effective_length_m=length,
-        effective_area_m2=area, effective_area_ratio=area / gross,
+        base=base,
+        eccentricity_m=e,
+        effective_width_m=width,
+        effective_length_m=length,
+        effective_area_m2=area,
+        effective_area_ratio=area / gross,
         bearing_capacity_kn=capacity.vertical_capacity_kn,
-        sliding_capacity_kn=capacity.sliding_capacity_kn, restoring_moment_knm=restoring,
-        bearing_ratio=bearing, sliding_ratio=sliding, overturning_ratio=overturning,
-        bearing_pass=bearing >= factors.bearing, sliding_pass=sliding >= factors.sliding,
-        overturning_pass=overturning >= factors.overturning, notes=tuple(notes),
+        sliding_capacity_kn=capacity.sliding_capacity_kn,
+        restoring_moment_knm=restoring,
+        bearing_ratio=bearing,
+        sliding_ratio=sliding,
+        overturning_ratio=overturning,
+        bearing_pass=within_limit(factors.bearing, bearing),
+        sliding_pass=within_limit(factors.sliding, sliding),
+        overturning_pass=within_limit(factors.overturning, overturning),
+        notes=tuple(notes),
     )
 
 

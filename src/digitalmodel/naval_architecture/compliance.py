@@ -12,8 +12,13 @@ from digitalmodel.naval_architecture.imo_weather_criterion import (
     imo_weather_criterion,
     not_evaluated as weather_not_evaluated,
 )
+from digitalmodel.common.limits import within_limit
 
-_FREEBOARD_COEFF = 0.025  # ICLL 1966 simplified Type B
+_FREEBOARD_COEFF = 0.025  # module screening rule, not ICLL Type B (#6178)
+_FREEBOARD_BASIS = (
+    "module screening rule 0.025 x LWL, not ICLL 1966 Type B; "
+    "46 CFR 42.20-15(b)(1) table and 42.20-5 corrections not applied"
+)
 _IMO_INTACT_NAME = "IMO Intact Stability (Part A 2.2, 6 criteria)"
 _POSITIVE_INPUTS = {
     "lwl_m", "beam_m", "draft_m", "depth_m", "prop_diameter_m",
@@ -75,8 +80,13 @@ def _evaluated(name, code, passed, **values) -> dict:
             "status": "PASS" if passed else "FAIL", **values}
 
 
-def check_imo_intact(angles_deg, gz_m, gm_m, *, downflooding_angle_deg=None) -> dict:
-    """Screen the six Part A 2.2 criteria; Part A 2.3 is ``check_imo_weather``."""
+def check_imo_intact(angles_deg, gz_m, gm_m, *, downflooding_angle_deg=None,
+                     downflooding_not_limiting=None) -> dict:
+    """Screen the six Part A 2.2 criteria; Part A 2.3 is ``check_imo_weather``.
+
+    Give the downflooding angle, or the reason no opening limits the curve.
+    Without either, a curve that meets the criteria is NOT_EVALUATED.
+    """
     invalid = _validate_inputs(_IMO_INTACT_NAME, "IMO-IS-2008",
                                angles_deg=angles_deg, gz_m=gz_m, gm_m=gm_m)
     if invalid is not None:
@@ -91,8 +101,15 @@ def check_imo_intact(angles_deg, gz_m, gm_m, *, downflooding_angle_deg=None) -> 
         return _not_evaluated(
             _IMO_INTACT_NAME, "IMO-IS-2008",
             f"angles_deg must start at 0 and cover at least {limit:g} degrees")
-    r = check_imo_intact_stability(
-        angles_deg, gz_m, gm_m, downflooding_angle_deg=downflooding_angle_deg)
+    try:
+        r = check_imo_intact_stability(
+            angles_deg, gz_m, gm_m, downflooding_angle_deg=downflooding_angle_deg,
+            downflooding_not_limiting=downflooding_not_limiting)
+    except ValueError as exc:
+        return _not_evaluated(_IMO_INTACT_NAME, "IMO-IS-2008", str(exc))
+    if r["status"] == "not_evaluated":
+        return {**_not_evaluated(_IMO_INTACT_NAME, "IMO-IS-2008", r["reason"]),
+                "details": r["criteria"]}
     return _evaluated(_IMO_INTACT_NAME, "IMO-IS-2008", r["overall_pass"],
                       details=r["criteria"])
 
@@ -131,14 +148,22 @@ def check_imo_weather(angles_deg, gz_m, gm_m, lwl_m, beam_m, draft_m,
 
 
 def check_min_freeboard(freeboard_m: float, lwl_m: float) -> dict:
-    """ICLL 1966 minimum freeboard check (simplified Type B)."""
-    name, code = "Minimum freeboard (Type B)", "ICLL-1966"
+    """Module screening rule: freeboard >= 0.025 x LWL (issue #6178).
+
+    This is not the ICLL 1966 Type B freeboard. The Load Line tabular value
+    (46 CFR 42.20-15(b)(1)) is 33 % to 65 % of 0.025 L over 80-1200 ft, and
+    the 42.20-5 corrections are not applied here. A ship at its assigned
+    Load Line freeboard can fail this screen.
+    """
+    name, code = "Minimum freeboard screen (0.025 x LWL)", "MODULE-SCREEN"
     invalid = _validate_inputs(name, code, "m", freeboard_m=freeboard_m, lwl_m=lwl_m)
     if invalid is not None:
+        invalid["basis"] = _FREEBOARD_BASIS
         return invalid
     req = _FREEBOARD_COEFF * lwl_m
-    return _evaluated(name, code, freeboard_m >= req,
-                      value=round(freeboard_m, 2), required=round(req, 2), unit="m")
+    return _evaluated(name, code, within_limit(req, freeboard_m),
+                      value=round(freeboard_m, 2), required=round(req, 2), unit="m",
+                      basis=_FREEBOARD_BASIS)
 
 
 def check_beam_draft_ratio(beam_m, draft_m, max_ratio=5.0, min_ratio=1.8) -> dict:
@@ -149,7 +174,7 @@ def check_beam_draft_ratio(beam_m, draft_m, max_ratio=5.0, min_ratio=1.8) -> dic
     if invalid is not None:
         return invalid
     r = beam_m / draft_m
-    return _evaluated(name, code, min_ratio <= r <= max_ratio,
+    return _evaluated(name, code, (within_limit(min_ratio, r) and within_limit(r, max_ratio)),
                       value=round(r, 2), required=f"{min_ratio}-{max_ratio}",
                       unit="dimensionless")
 
@@ -162,7 +187,7 @@ def check_length_beam_ratio(lwl_m, beam_m, max_ratio=11.0, min_ratio=4.0) -> dic
     if invalid is not None:
         return invalid
     r = lwl_m / beam_m
-    return _evaluated(name, code, min_ratio <= r <= max_ratio,
+    return _evaluated(name, code, (within_limit(min_ratio, r) and within_limit(r, max_ratio)),
                       value=round(r, 2), required=f"{min_ratio}-{max_ratio}",
                       unit="dimensionless")
 
@@ -175,7 +200,7 @@ def check_draft_depth_ratio(draft_m, depth_m=None, max_ratio=0.85) -> dict:
     if invalid is not None:
         return invalid
     r = draft_m / depth_m
-    return _evaluated(name, code, r <= max_ratio,
+    return _evaluated(name, code, within_limit(r, max_ratio),
                       value=round(r, 2), required=f"≤{max_ratio}", unit="dimensionless")
 
 
@@ -187,7 +212,7 @@ def check_section_modulus(lwl_m, beam_m, draft_m, cb, actual_z_cm3) -> dict:
     if invalid is not None:
         return invalid
     z_req = 0.01 * lwl_m**2 * beam_m * (cb + 0.7)
-    return _evaluated(name, code, actual_z_cm3 >= z_req,
+    return _evaluated(name, code, within_limit(z_req, actual_z_cm3),
                       value=round(actual_z_cm3, 0), required=round(z_req, 0), unit="cm³")
 
 
@@ -200,7 +225,7 @@ def check_displacement_lwl_ratio(displacement_tonnes, lwl_m) -> dict:
     if invalid is not None:
         return invalid
     r = displacement_tonnes / (0.01 * lwl_m) ** 3
-    return _evaluated(name, code, 30.0 <= r <= 600.0,
+    return _evaluated(name, code, (within_limit(30.0, r) and within_limit(r, 600.0)),
                       value=round(r, 1), required="30-600", unit=unit)
 
 
@@ -213,7 +238,7 @@ def check_propeller_immersion(draft_m, prop_diameter_m=None) -> dict:
         return invalid
     tip = draft_m - prop_diameter_m
     req = 0.1 * prop_diameter_m
-    return _evaluated(name, code, tip >= req,
+    return _evaluated(name, code, within_limit(req, tip),
                       value=round(tip, 2), required=round(req, 2), unit="m")
 
 
@@ -225,7 +250,7 @@ def check_max_trim(trim_m, lwl_m, max_trim_fraction=0.015) -> dict:
     if invalid is not None:
         return invalid
     mx = max_trim_fraction * lwl_m
-    return _evaluated(name, code, abs(trim_m) <= mx,
+    return _evaluated(name, code, within_limit(abs(trim_m), mx),
                       value=round(abs(trim_m), 2), required=round(mx, 2), unit="m")
 
 

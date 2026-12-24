@@ -1,0 +1,1 @@
+- Chain database: proof load from the DNV-OS-E302 (2008) Table C1 grade and construction coefficients instead of 2/3 of MBL (4.5 to 18.4 % higher), and link proportions 6 d x 3.6 d (stud link) or 6 d x 3.35 d (studless, E302 B202) instead of 6.35 d x 3.18 d.

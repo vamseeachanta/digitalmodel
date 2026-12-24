@@ -19,6 +19,8 @@ from enum import Enum
 from typing import Optional
 
 from digitalmodel.naval_architecture._checks import finite, positive
+from digitalmodel.common.limits import within_limit
+from digitalmodel.naval_architecture.reference_constants import IMO_AREA_30_40_MIN
 
 
 class PlatformType(Enum):
@@ -38,10 +40,19 @@ class StabilityCriteria:
     min_area_0_to_30: float    # Area under GZ curve 0-30 deg, m-rad
     min_area_0_to_40: float    # Area under GZ curve 0-40 deg, m-rad
     min_angle_max_gz: float    # Angle of max GZ, degrees
+    # Area under GZ from 30 deg to 40 deg (or the flooding angle if less),
+    # m-rad. None: the row sets no such limit (#6301).
+    min_area_30_to_40: Optional[float] = None
+    # True: IS Code Part A 2.2.2 reading, the largest GZ at a heel of 30 deg
+    # or more (up to the flooding angle when given) meets min_gz_at_30deg.
+    # False: GZ at 30 deg itself must meet it.
+    gz_at_or_beyond_30: bool = False
 
 
-# IMO IS Code criteria by platform type
-# These are minimum requirements for intact stability
+# Intact stability criteria by platform type.
+# The FPSO and barge rows apply the general criteria of the 2008 IS Code
+# (IMO MSC.267(85)), Part A 2.2.1 to 2.2.4. The semisubmersible, spar and TLP
+# rows are not traced to a source (#6239) and set no 30-40 deg area limit.
 STABILITY_CRITERIA = {
     PlatformType.FPSO: StabilityCriteria(
         min_gm_m=0.15,
@@ -50,6 +61,8 @@ STABILITY_CRITERIA = {
         min_area_0_to_30=0.055,
         min_area_0_to_40=0.090,
         min_angle_max_gz=25.0,
+        min_area_30_to_40=IMO_AREA_30_40_MIN,
+        gz_at_or_beyond_30=True,
     ),
     PlatformType.SEMISUB: StabilityCriteria(
         min_gm_m=1.0,
@@ -82,6 +95,8 @@ STABILITY_CRITERIA = {
         min_area_0_to_30=0.055,
         min_area_0_to_40=0.090,
         min_angle_max_gz=25.0,
+        min_area_30_to_40=IMO_AREA_30_40_MIN,
+        gz_at_or_beyond_30=True,
     ),
 }
 
@@ -90,16 +105,21 @@ STABILITY_CRITERIA = {
 class StabilityResult:
     """Stability analysis result."""
     gm_m: float               # Metacentric height, m
-    kz_m: float               # KG, m
-    kb_m: float               # KB, m
-    bm_m: float               # BM, m
+    kz_m: Optional[float]     # KG, m, when known
+    kb_m: Optional[float]     # KB, m, when known
+    bm_m: Optional[float]     # BM, m, when known
     max_gz_m: float           # Maximum righting arm, m
     heel_at_max_gz: float     # Heel angle at max GZ, degrees
-    gz_at_30deg: float        # GZ at 30 degrees, m
+    gz_at_30deg: Optional[float]  # GZ at 30 degrees, m, if covered
     area_0_to_30: float       # Area under GZ, 0-30 deg, m-rad
-    area_0_to_40: float       # Area under GZ, 0-40 deg, m-rad
+    area_0_to_40: float       # Area under GZ, 0-40 deg (or flooding), m-rad
     wind_criterion_ok: bool    # Wind heel passing
     intact: bool               # All IMO criteria satisfied
+    area_30_to_40: float = 0.0  # Area under GZ, 30-40 deg (or flooding), m-rad
+    area_limit_deg: float = 40.0  # Upper limit of the 0-40 and 30-40 areas, deg
+    flooding_angle_deg: Optional[float] = None  # Flooding angle used, deg
+    gz_at_or_beyond_30_m: Optional[float] = None  # Largest GZ at 30 deg or more, m
+    heel_at_gz_beyond_30_deg: Optional[float] = None  # Heel of that GZ, deg
 
 
 @dataclass
@@ -173,7 +193,8 @@ def compute_gz_curve(
     GZ = KN - KG * sin(heel)  (cross curves method)
 
     Args:
-        gm_m: metacentric height
+        gm_m: metacentric height. Not used with ``kn_values``: GZ then comes
+            from KN and KG only (#5484).
         heel_angles_deg: list of heel angles
         kg_m: KG for the cross-curve method; required with ``kn_values``
         kn_values: optional KN values from cross curves
@@ -184,8 +205,9 @@ def compute_gz_curve(
         List of (heel_deg, gz_m) pairs.
 
     Raises:
-        ValueError: For nonfinite input, KN without KG, KN values that do not
-            match their angles, or a heel angle outside the KN table.
+        ValueError: For nonfinite input, KN without KG, KG or KN angles
+            without KN values, KN values that do not match their angles, or
+            a heel angle outside the KN table.
     """
     if heel_angles_deg is None:
         heel_angles_deg = list(range(0, 91, 5))
@@ -196,6 +218,10 @@ def compute_gz_curve(
     if kn_values is None:
         if kn_angles_deg is not None:
             raise ValueError("kn_angles_deg needs kn_values")
+        if kg_m is not None:
+            raise ValueError(
+                "kg_m needs kn_values: GZ = GM sin(heel) does not use KG"
+            )
         return [(heel, gm_m * math.sin(math.radians(heel))) for heel in heel_angles_deg]
 
     if kg_m is None:
@@ -241,17 +267,18 @@ def compute_area_under_gz(
     angle_start: float,
     angle_end: float,
 ) -> float:
-    """Integrate GZ curve area using trapezoidal rule (m-radians)."""
-    filtered = [(h, gz) for h, gz in gz_curve if angle_start <= h <= angle_end]
-    if len(filtered) < 2:
-        return 0.0
-
+    """Integrate the piecewise linear GZ curve over the covered interval (m-radians)."""
+    finite(angle_start=angle_start, angle_end=angle_end)
     area = 0.0
-    for i in range(1, len(filtered)):
-        h0, gz0 = filtered[i - 1]
-        h1, gz1 = filtered[i]
-        dh_rad = math.radians(h1 - h0)
-        area += 0.5 * (gz0 + gz1) * dh_rad
+    for (h0, gz0), (h1, gz1) in zip(gz_curve, gz_curve[1:]):
+        if h1 <= h0:
+            raise ValueError("gz_curve heel angles must be strictly increasing")
+        a, b = max(angle_start, h0), min(angle_end, h1)
+        if b > a:
+            slope = (gz1 - gz0) / (h1 - h0)
+            left = gz0 + slope * (a - h0)
+            right = gz1 - slope * (h1 - b)
+            area += 0.5 * (left + right) * math.radians(b - a)
 
     return area
 
@@ -307,7 +334,7 @@ def compute_wind_heel(
     # IMO criterion: steady wind heel <= 16 degrees (or 0.5 * angle of deck edge immersion)
     # A heeling moment above W*GM has no equilibrium (heel clamped to 90 deg),
     # which fails this limit.
-    passing = abs(heel_deg) <= 16.0
+    passing = within_limit(abs(heel_deg), 16.0)
 
     return WindHeelResult(
         heel_angle_deg=heel_deg,
@@ -317,79 +344,145 @@ def compute_wind_heel(
     )
 
 
+def _gz_at(curve: list[tuple[float, float]], heel: float) -> Optional[float]:
+    """Linear GZ at ``heel``; None outside the curve."""
+    for h, gz in curve:
+        if h == heel:
+            return gz
+    for (h0, gz0), (h1, gz1) in zip(curve, curve[1:]):
+        if h0 <= heel <= h1:
+            return gz0 + (heel - h0) / (h1 - h0) * (gz1 - gz0)
+    return None
+
+
 def check_intact_stability(
     platform_type: str,
     gm_m: float,
     gz_curve: list[tuple[float, float]],
     wind_result: WindHeelResult,
+    *,
+    flooding_angle_deg: Optional[float] = None,
 ) -> StabilityResult:
-    """Check intact stability against IMO IS Code.
+    """Screen intact stability against the selected thresholds.
+
+    For the FPSO and barge rows these are the general criteria of the 2008
+    IS Code, Part A 2.2: areas under GZ to 30 deg (0.055 m-rad), to 40 deg
+    or the flooding angle (0.090 m-rad) and between 30 deg and 40 deg or the
+    flooding angle (0.030 m-rad); GZ of 0.20 m at a heel of 30 deg or more;
+    maximum GZ at 25 deg or more; initial GM of 0.15 m. The steady wind heel
+    must be 16 deg or less.
 
     Args:
-        platform_type: one of 'fpso', 'semisubmersible', 'spar', 'tlp', 'barge'
+        platform_type: one of 'fpso', 'semisubmersible', 'spar', 'tlp',
+            'barge', or a PlatformType
         gm_m: computed metacentric height
-        gz_curve: GZ curve as list of (heel_deg, gz_m)
+        gz_curve: GZ curve as (heel_deg, gz_m) pairs with strictly
+            increasing heel angles
         wind_result: wind heel analysis result
+        flooding_angle_deg: angle at which openings that cannot be closed
+            weathertight immerse. Below 40 deg it ends the 0-40 and 30-40
+            areas, and the curve beyond it is not counted. None means
+            40 deg is used: no opening is taken to flood before 40 deg.
 
     Returns:
-        StabilityResult with pass/fail for all criteria.
+        A pass requires data spanning 0 deg through 40 deg (or the flooding
+        angle, which must then be 30 deg or more). Areas on shorter records
+        cover only the supplied interval. GM alone cannot determine the
+        individual values of KG, KB and BM.
+
+    Raises:
+        ValueError: for an unknown platform type, nonfinite input, heel
+            angles that do not strictly increase, or a flooding angle that
+            is not finite and positive.
     """
-    pt = PlatformType(platform_type.lower())
+    pt = PlatformType(
+        platform_type
+        if isinstance(platform_type, PlatformType)
+        else str(platform_type).lower()
+    )
     criteria = STABILITY_CRITERIA[pt]
+    finite(
+        gm_m=gm_m,
+        heel_angle_deg=wind_result.heel_angle_deg,
+        wind_pressure_kpa=wind_result.wind_pressure_kpa,
+        heeling_arm_m=wind_result.heeling_arm_m,
+    )
+    curve = [(float(heel), float(gz)) for heel, gz in gz_curve]
+    for heel, gz in curve:
+        finite(gz_curve_heel_deg=heel, gz_curve_gz_m=gz)
+    if any(h1 <= h0 for (h0, _), (h1, _) in zip(curve, curve[1:])):
+        raise ValueError("gz_curve heel angles must be strictly increasing")
+
+    limit = 40.0
+    if flooding_angle_deg is not None:
+        positive(flooding_angle_deg=flooding_angle_deg)
+        flooding_angle_deg = float(flooding_angle_deg)
+        limit = min(limit, flooding_angle_deg)
+        # IS Code 2.2.1: the curve beyond the flooding angle does not count.
+        end_gz = _gz_at(curve, flooding_angle_deg)
+        if end_gz is not None:
+            curve = [p for p in curve if p[0] < flooding_angle_deg]
+            curve.append((flooding_angle_deg, end_gz))
 
     # Extract GZ curve metrics
     max_gz = 0.0
     heel_at_max = 0.0
-    gz_at_30 = 0.0
-
-    for heel, gz in gz_curve:
+    for heel, gz in curve:
         if gz > max_gz:
             max_gz = gz
             heel_at_max = heel
-        if 28 <= heel <= 32:
-            gz_at_30 = gz
 
-    # Interpolate GZ at exactly 30 deg
-    for i in range(1, len(gz_curve)):
-        h0, gz0 = gz_curve[i - 1]
-        h1, gz1 = gz_curve[i]
-        if h0 <= 30 <= h1:
-            t = (30 - h0) / (h1 - h0) if h1 != h0 else 0
-            gz_at_30 = gz0 + t * (gz1 - gz0)
-            break
+    gz_at_30 = _gz_at(curve, 30.0)
+    gz_beyond, heel_beyond = gz_at_30, (30.0 if gz_at_30 is not None else None)
+    if gz_at_30 is not None:
+        for heel, gz in curve:
+            if heel > 30.0 and gz > gz_beyond:
+                gz_beyond, heel_beyond = gz, heel
 
-    area_30 = compute_area_under_gz(gz_curve, 0, 30)
-    area_40 = compute_area_under_gz(gz_curve, 0, 40)
+    area_30 = compute_area_under_gz(curve, 0, 30)
+    area_40 = compute_area_under_gz(curve, 0, limit)
+    area_30_40 = compute_area_under_gz(curve, 30, limit) if limit > 30 else 0.0
 
-    # KG = KB + BM - GM; use simplified
-    kb_m = 0.0
-    gz_at_30_ok = gz_at_30 >= criteria.min_gz_at_30deg
-    area_30_ok = area_30 >= criteria.min_area_0_to_30
-    area_40_ok = area_40 >= criteria.min_area_0_to_40
-    max_gz_ok = max_gz >= criteria.max_gz_m
-    angle_max_ok = heel_at_max >= criteria.min_angle_max_gz
-    wind_ok = wind_result.passing
+    covers_range = (
+        len(curve) >= 2 and curve[0][0] <= 0 and curve[-1][0] >= limit and limit >= 30
+    )
+    gz_checked = gz_beyond if criteria.gz_at_or_beyond_30 else gz_at_30
+    gz_at_30_ok = gz_checked is not None and within_limit(criteria.min_gz_at_30deg, gz_checked)
+    area_30_ok = within_limit(criteria.min_area_0_to_30, area_30)
+    area_40_ok = within_limit(criteria.min_area_0_to_40, area_40)
+    area_30_40_ok = criteria.min_area_30_to_40 is None or within_limit(
+        criteria.min_area_30_to_40, area_30_40
+    )
+    max_gz_ok = within_limit(criteria.max_gz_m, max_gz)
+    angle_max_ok = within_limit(criteria.min_angle_max_gz, heel_at_max)
+    wind_ok = bool(wind_result.passing) and within_limit(abs(wind_result.heel_angle_deg), 16.0)
 
     intact = (
-        gm_m >= criteria.min_gm_m
+        covers_range and within_limit(criteria.min_gm_m, gm_m)
         and gz_at_30_ok
         and area_30_ok
         and area_40_ok
+        and area_30_40_ok
         and max_gz_ok
         and angle_max_ok
         and wind_ok
     )
 
     return StabilityResult(
-        gm_m=gm_m,
-        kz_m=0.0,  # would need KG input
-        kb_m=kb_m,
-        bm_m=gm_m - kb_m + 0.0,  # simplified
+        gm_m=float(gm_m),
+        kz_m=None,
+        kb_m=None,
+        bm_m=None,
         max_gz_m=max_gz,
         heel_at_max_gz=heel_at_max,
         gz_at_30deg=gz_at_30,
         area_0_to_30=area_30,
         area_0_to_40=area_40,
         wind_criterion_ok=wind_ok,
-        intact=intact,
+        intact=bool(intact),
+        area_30_to_40=area_30_40,
+        area_limit_deg=limit,
+        flooding_angle_deg=flooding_angle_deg,
+        gz_at_or_beyond_30_m=gz_beyond,
+        heel_at_gz_beyond_30_deg=heel_beyond,
     )

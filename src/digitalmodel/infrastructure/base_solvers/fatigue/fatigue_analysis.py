@@ -5,10 +5,13 @@ import pandas as pd
 from assetutilities.common.yml_utilities import WorkingWithYAML
 
 # Reader imports
-from digitalmodel.signal_processing.time_series.time_series_analysis import TimeSeriesAnalysis
+from digitalmodel.common.validate import non_negative
+from digitalmodel.signal_processing.time_series.time_series_components import TimeSeriesComponents
 
 wwy = WorkingWithYAML()
-tsa = TimeSeriesAnalysis()
+# TimeSeriesAnalysis is the router and has no count_cycles; the ASTM E1049
+# rainflow count lives on TimeSeriesComponents (#785).
+tsa = TimeSeriesComponents()
 
 
 class FatigueAnalysis:
@@ -64,12 +67,12 @@ class FatigueAnalysis:
         fatigue_curve = self.get_fatigue_curve(cfg)
         damage = 0
         for sn in cfg["inputs"]["SN"]:
-            s = sn["s"]
-            n = sn["n_cycles"]
+            s = non_negative("s", sn["s"])
+            n = non_negative("n_cycles", sn["n_cycles"])
             N = self.get_cycles_to_failure(fatigue_curve, s)
             damage += n / N
 
-        cfg.update({"fatigue_analysis": {"damage": damage}})
+        cfg.update({"fatigue_analysis": {"damage": damage, "inputs_not_used": _sn_not_used(cfg)}})
 
         return cfg
 
@@ -86,8 +89,8 @@ class FatigueAnalysis:
         """
         damage = 0
         for index, row in rainflow_df.iterrows():
-            s = row["range"]
-            n = row["count"]
+            s = non_negative("range", row["range"])
+            n = non_negative("count", row["count"])
             N = self.get_cycles_to_failure(fatigue_curve, s)
 
             damage += n / N
@@ -374,3 +377,24 @@ def _branch_laws(curve):
             "and no log10 intercepts with stated knees"
         )
     return _log10_branch_laws(curve, slope_count)
+
+
+# The S-N damage applies no thickness correction: the S-N curve rows give no
+# thickness exponent or reference thickness, so a supplied thickness changes
+# no result (#5415).
+_SN_NOT_USED = {
+    "thickness": (
+        "not read: no thickness correction is applied; the S-N curve row gives "
+        "no thickness exponent or reference thickness"
+    ),
+}
+
+
+def _sn_not_used(cfg):
+    """Entries of ``inputs.SN`` that the S-N damage does not read (#5415)."""
+    from digitalmodel.common.workflow_inputs import inputs_not_used
+
+    not_used = []
+    for index, sn in enumerate(cfg["inputs"]["SN"]):
+        not_used += inputs_not_used(f"inputs.SN[{index}]", sn, _SN_NOT_USED)
+    return not_used

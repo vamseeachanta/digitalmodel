@@ -3,6 +3,8 @@ ABOUTME: Comprehensive tests for solver benchmarking framework
 ABOUTME: Demonstrates 50+ benchmark methods across categories
 """
 
+import gc
+
 import pytest
 import logging
 from pathlib import Path
@@ -20,6 +22,21 @@ from digitalmodel.base_solvers.benchmarks import (
 )
 
 logger = logging.getLogger(__name__)
+
+
+@pytest.fixture(scope="module", autouse=True)
+def _freeze_earlier_objects():
+    """Collect once, then freeze what the earlier test modules left alive.
+
+    ``BenchmarkExecutor`` calls ``gc.collect()`` before every iteration. Late in a
+    full run each call walked the objects of all earlier modules: 41 s for
+    ``test_config_manager_operations`` there, 0.03 s with this file alone
+    (PRO-133). ``tests/conftest.py`` freezes the collected items the same way;
+    the conftest unfreezes everything when the session finishes.
+    """
+    gc.collect()
+    gc.freeze()
+    yield
 
 
 # Mock solver implementations for testing

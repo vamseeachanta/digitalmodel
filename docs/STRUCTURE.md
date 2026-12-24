@@ -40,11 +40,11 @@ Consult [CODEOWNERS](../CODEOWNERS) for review ownership. A dash marks an option
 | [`atlases/code_check/23c33b5a2782/`](../atlases/code_check/23c33b5a2782/) | The grid and surrogate tabulate riser code-check utilisation for code revision a3a67b4b alongside the validation record. | — | — |
 | [`atlases/code_check/4b48e8c976cd/`](../atlases/code_check/4b48e8c976cd/) | The grid and surrogate tabulate riser code-check utilisation for code revision 415b13d0 alongside the validation record. | — | — |
 | [`atlases/diffraction_library/`](../atlases/diffraction_library/) | This library holds a synthetic placeholder for heave response amplitude operators. | — | — |
-| [`atlases/diffraction_library/e70b23544de6/`](../atlases/diffraction_library/e70b23544de6/) | The synthetic grid illustrates lookup of heave response amplitude operators pending a licensed solver run. | — | — |
+| [`atlases/diffraction_library/611dc8860aeb/`](../atlases/diffraction_library/611dc8860aeb/) | The synthetic grid illustrates lookup of heave response amplitude operators pending a licensed solver run. | — | — |
 | [`atlases/drilling_riser_drift_off/`](../atlases/drilling_riser_drift_off/) | This library holds a synthetic placeholder for drilling riser drift-off amplification. | — | — |
-| [`atlases/drilling_riser_drift_off/d53bddd904d1/`](../atlases/drilling_riser_drift_off/d53bddd904d1/) | The synthetic grid illustrates lookup of drilling riser drift-off amplification pending a licensed solver run. | — | — |
+| [`atlases/drilling_riser_drift_off/8e8869bea805/`](../atlases/drilling_riser_drift_off/8e8869bea805/) | The synthetic grid illustrates lookup of drilling riser drift-off amplification pending a licensed solver run. | — | — |
 | [`atlases/drilling_riser_envelope/`](../atlases/drilling_riser_envelope/) | This library holds a synthetic placeholder for dynamic amplification of drilling riser equivalent stress. | — | — |
-| [`atlases/drilling_riser_envelope/7ca25705d065/`](../atlases/drilling_riser_envelope/7ca25705d065/) | The synthetic grid illustrates lookup of dynamic amplification of drilling riser equivalent stress pending a licensed solver run. | — | — |
+| [`atlases/drilling_riser_envelope/600e7851a283/`](../atlases/drilling_riser_envelope/600e7851a283/) | The synthetic grid illustrates lookup of dynamic amplification of drilling riser equivalent stress pending a licensed solver run. | — | — |
 | [`atlases/drilling_riser_operability/`](../atlases/drilling_riser_operability/) | This family groups lookup tables for governing drilling riser utilisation. | — | — |
 | [`atlases/drilling_riser_operability/229487678a1a/`](../atlases/drilling_riser_operability/229487678a1a/) | The grid screens static drilling riser utilisation using the 2025 edition of API Standard 2RD. | — | — |
 | [`atlases/drilling_riser_operability/23440a4a34b0/`](../atlases/drilling_riser_operability/23440a4a34b0/) | The grid screens static drilling riser utilisation using the 2013 edition of API Standard 2RD, rebuilt after the conductor moment sign correction. The values are unchanged. | — | — |
@@ -87,7 +87,7 @@ Consult [CODEOWNERS](../CODEOWNERS) for review ownership. A dash marks an option
 | [`atlases/mudmat_bearing_capacity/857c35d04107/`](../atlases/mudmat_bearing_capacity/857c35d04107/) | The grid and surrogate tabulate mudmat bearing capacity utilisation for code revision 7207ec61 alongside the validation record. | — | — |
 | [`atlases/mudmat_bearing_capacity/d13b181053b8/`](../atlases/mudmat_bearing_capacity/d13b181053b8/) | The grid and surrogate tabulate mudmat bearing capacity utilisation for code revision ed74ae49e alongside the validation record. | - | - |
 | [`atlases/orcaflex_library/`](../atlases/orcaflex_library/) | This library holds a synthetic placeholder for maximum effective line tension. | — | — |
-| [`atlases/orcaflex_library/c198e029c428/`](../atlases/orcaflex_library/c198e029c428/) | The synthetic grid illustrates lookup of maximum effective line tension pending a licensed solver run. | — | — |
+| [`atlases/orcaflex_library/615f32ca9da3/`](../atlases/orcaflex_library/615f32ca9da3/) | The synthetic grid illustrates lookup of maximum effective line tension pending a licensed solver run. | — | — |
 | [`atlases/pile_capacity/`](../atlases/pile_capacity/) | This family groups lookup tables for pile capacity. | — | — |
 | [`atlases/pile_capacity/ff5a09087842/`](../atlases/pile_capacity/ff5a09087842/) | The grid and surrogate tabulate pile capacity for code revision a3a67b4b alongside the validation record. | — | — |
 | [`atlases/rao_tabulation/`](../atlases/rao_tabulation/) | This family groups lookup tables for heave response. | — | — |
@@ -514,7 +514,7 @@ Consult [CODEOWNERS](../CODEOWNERS) for review ownership. A dash marks an option
 | [`examples/mining_lift_riser/`](../examples/mining_lift_riser/) | A synthetic lift-riser input and analysis script illustrate a mining riser calculation. | — | — |
 | [`examples/naval_architecture/`](../examples/naval_architecture/) | These examples cover hull resistance, effective power, and tension-leg platform setdown. | — | — |
 | [`examples/openfoam/`](../examples/openfoam/) | These examples document an OpenFOAM cavity check and illustrate the preparation of resistance, wake, and wave studies. | — | — |
-| [`examples/openfoam/cavity-v2312/`](../examples/openfoam/cavity-v2312/) | The instructions describe how to reproduce the cavity smoke check with OpenFOAM v2312. | — | — |
+| [`examples/openfoam/cavity/`](../examples/openfoam/cavity/) | The instructions describe how to reproduce the cavity smoke check with the newest installed OpenCFD release. | — | — |
 | [`examples/orcaflex/`](../examples/orcaflex/) | These examples cover installation simulation diagnostics, worker configuration, and conversion of model data back into specifications. | — | — |
 | [`examples/orcaflex/reverse_extraction/`](../examples/orcaflex/reverse_extraction/) | This example extracts supported model fields from OrcaFlex YAML and writes a specification and conversion report. | — | — |
 | [`examples/parametrics/`](../examples/parametrics/) | These scripts illustrate building and querying engineering response atlases from parameter sweeps. | — | — |
@@ -910,7 +910,7 @@ Consult [CODEOWNERS](../CODEOWNERS) for review ownership. A dash marks an option
 | [`src/digitalmodel/structural/`](../src/digitalmodel/structural/) | Calculates structural response and capacity for pipes, plates, frames and offshore structures. | — | — |
 | [`src/digitalmodel/subsea/`](../src/digitalmodel/subsea/) | Models subsea equipment, risers, moorings, pipelines and their cross sections. | — | — |
 | [`src/digitalmodel/synthetic_rope_mooring_fatigue/`](../src/digitalmodel/synthetic_rope_mooring_fatigue/) | Evaluates fatigue for synthetic rope in mooring systems. | — | — |
-| [`src/digitalmodel/technical_safety/`](../src/digitalmodel/technical_safety/) | Screens accidental impact loads and fire heat flux against selected criteria. | — | — |
+| [`src/digitalmodel/technical_safety/`](../src/digitalmodel/technical_safety/) | Screens accidental impact loads, fire heat flux and emergency move-off against selected criteria. | — | — |
 | [`src/digitalmodel/thermal/`](../src/digitalmodel/thermal/) | Solves steady lumped thermal-resistance networks as hand checks for electronics-cooling CFD results. | — | — |
 | [`src/digitalmodel/tug/`](../src/digitalmodel/tug/) | Evaluates tug performance, towing loads, fendering and emissions. | — | — |
 | [`src/digitalmodel/uncertainty/`](../src/digitalmodel/uncertainty/) | Samples uncertain inputs and evaluates and summarizes the resulting model outputs. | — | — |
@@ -1155,7 +1155,7 @@ Consult [CODEOWNERS](../CODEOWNERS) for review ownership. A dash marks an option
 | [`tests/subsea/vertical_riser/`](../tests/subsea/vertical_riser/) | Checks component units and suspended tension in vertical risers. | — | — |
 | [`tests/subsea/viv_analysis/`](../tests/subsea/viv_analysis/) | Tests vortex-induced vibration calculations, frequency limits and evidence checks. | — | — |
 | [`tests/subsea/viv_tools/`](../tests/subsea/viv_tools/) | Tests mode identification for SHEAR7 vibration analysis. | — | — |
-| [`tests/technical_safety/`](../tests/technical_safety/) | Tests accidental load calculations, fire heat flux and associated screening criteria. | — | — |
+| [`tests/technical_safety/`](../tests/technical_safety/) | Tests accidental load calculations, fire heat flux, move-off and associated screening criteria. | — | — |
 | [`tests/test_automation/`](../tests/test_automation/) | Implements utilities for discovering, analyzing, repairing and reporting on tests. | — | — |
 | [`tests/test_automation/cli/`](../tests/test_automation/cli/) | Provides command-line access to the test automation tools. | — | — |
 | [`tests/test_automation/core/`](../tests/test_automation/core/) | Implements test discovery, analysis, comparison and automated repairs. | — | — |

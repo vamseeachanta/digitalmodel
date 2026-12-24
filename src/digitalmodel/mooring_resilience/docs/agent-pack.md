@@ -11,7 +11,7 @@
 | Quality role | Engineering calculations quality manager |
 | Status | DRAFT |
 
-Accuracy update, 2026-12-18: statements marked `main 205ab782a` were checked against that revision; all other citations keep the code pin above.
+The atlas pointers in section 2 and the standards in section 3 were checked at `a4f93b328` on 2026-12-22. The original code pin applies to the historical examples and dependency inventory.
 
 ## 1. Purpose and scope
 
@@ -25,7 +25,7 @@ The tension query uses only wave height, period and water depth; changing `n_lin
 
 ## 2. Inputs and outputs
 
-Input ranges below describe the pinned default atlas grids, not a general design envelope; the dataclasses contain no range validation. [src/digitalmodel/mooring_resilience/screening.py:L43-L72] [atlases/fpso_mooring_full/879f4f041243/manifest.yaml:L5-L24] [atlases/anchor_capacity/c8f67ad7b69c/manifest.yaml:L5-L29] On main the `default.txt` pointers select other atlas ids (`1e5aa37d689b` for `fpso_mooring_full`, `8a4c6161728c` for `anchor_capacity`) [atlases/fpso_mooring_full/default.txt:L1-L1] (main 205ab782a) [atlases/anchor_capacity/default.txt:L1-L1] (main 205ab782a); their manifests carry the same axes and grids as the cited ones and differ in recorded validation error, code version and fingerprints. [atlases/fpso_mooring_full/1e5aa37d689b/manifest.yaml:L1-L40] (main 205ab782a)
+The ranges below describe the original atlas grids. The default FPSO tension and anchor capacity grids retain these axes at revision `a4f93b328`. Check the default pointers when reproducing a result. [atlases/fpso_mooring_full/default.txt:L1-L1] [atlases/fpso_mooring_full/b3f70599bbba/manifest.yaml:L5-L24] [atlases/anchor_capacity/default.txt:L1-L1] [atlases/anchor_capacity/0f16f3a82530/manifest.yaml:L5-L29]
 
 | Input | Unit | Allowed range / behavior | Default | Source |
 | --- | --- | --- | --- | --- |
@@ -54,25 +54,39 @@ No coordinate, origin, sign or phase convention is encoded: the API consumes sca
 
 Atlas persistence consists of `default.txt`, `surrogate.json`, `manifest.yaml`, `validation.json` and `grid.parquet`; the loader reads them directly, while the wrapper assumes the response units described above. [src/digitalmodel/parametric/atlas.py:L270-L288] [src/digitalmodel/mooring_resilience/screening.py:L101-L116]
 
+| Public symbol | Role | Source |
+| --- | --- | --- |
+| `MooringConfig` | Line strength, anchor dimensions, soil and depth inputs | [src/digitalmodel/mooring_resilience/screening.py:L49-L56] |
+| `Metocean` | Significant wave height and peak period | [src/digitalmodel/mooring_resilience/screening.py:L60-L62] |
+| `ResilienceFactors` | Default strength factors, redistribution and fatigue assumptions | [src/digitalmodel/mooring_resilience/screening.py:L66-L82] |
+| `ResilienceResult` | Tensions, capacity, utilizations, fatigue margin and verdict | [src/digitalmodel/mooring_resilience/screening.py:L86-L97] |
+| `intact_tension_kN` | Converts the peak tension from N to kN | [src/digitalmodel/mooring_resilience/screening.py:L105-L114] |
+| `foundation_capacity_kN` | Queries the anchor capacity in kN | [src/digitalmodel/mooring_resilience/screening.py:L117-L126] |
+| `chain_corrosion_life_factor` | Adjusts the chain fatigue intercept for corrosion | [src/digitalmodel/mooring_resilience/screening.py:L135-L144] |
+| `assess` | Applies the screening factors and assigns the verdict | [src/digitalmodel/mooring_resilience/screening.py:L178-L224] |
+| `safety_factor_citations` | Resolves the default line and foundation factor citations | [src/digitalmodel/mooring_resilience/screening.py:L230-L264] |
+
+Public interfaces for tracing loads and factors at `a4f93b328`.
+
 ## 3. Method and governing standards
 
 | Method / reference | Implementation and provenance limits |
 | --- | --- |
-| Intact and damaged strength | `intact_tension_kN` delegates to `Atlas.predict`; `assess` computes damaged tension = intact tension × redistribution, then each strength utilization = its factor × tension / MBL. [src/digitalmodel/mooring_resilience/screening.py:L95-L104] [src/digitalmodel/mooring_resilience/screening.py:L162-L165] |
-| Foundation | `foundation_capacity_kN` queries anchor diameter, length and undrained strength; utilization = foundation factor × damaged tension / capacity. [src/digitalmodel/mooring_resilience/screening.py:L107-L116] [src/digitalmodel/mooring_resilience/screening.py:L166-L166] |
-| Chain fatigue proxy | `_fatigue_life_years`: ΔT = dynamic coefficient × Hs; Δσ = 1000 ΔT / area; allowable cycles = `sn_a_D` × Δσ raised to negative `sn_m`; life = allowable cycles / annual cycles for positive damage. This is the implemented proxy, not an independently checked fatigue reference. [src/digitalmodel/mooring_resilience/screening.py:L119-L132] |
-| Decision criterion | `_traffic_light` gives ESCALATE first; otherwise RED if governing utilization > 1 or fatigue margin < 1, AMBER if utilization > 0.8 or margin < 2, GREEN otherwise; equality follows those strict comparisons. [src/digitalmodel/mooring_resilience/screening.py:L135-L143] |
-| Line strength | The ABS Guide for Position Mooring Systems (April 2022), Section 3/7.7, Table 3 gives design environmental condition (DEC) factors for intact lines and one broken line at new equilibrium. The registry covers dynamic and quasi-static analysis. `safety_factor_citations` selects the quasi-static cases for the resilience screen. [src/digitalmodel/citations/registry.py:L59-L73] [src/digitalmodel/mooring_resilience/screening.py:L212-L216] |
-| Foundation screening | The foundation sidecar cites DNV-OS-E301 (2021-07), Section 2, for the representative anchor resistance factor. [src/digitalmodel/citations/registry.py:L38-L43] [src/digitalmodel/citations/registry.py:L142-L159] |
-| DNV-RP-C203 | The T-N comment names this standard alongside DNV-OS-E301 without an edition, clause or equation identifier; `assess` emits neither fatigue citation nor citation sidecar. Clause text not checked against the licensed copy. [src/digitalmodel/mooring_resilience/screening.py:L70-L72] [src/digitalmodel/mooring_resilience/screening.py:L178-L184] |
-| Tension atlas provenance | The FPSO atlas records DNV-OS-E301 (2018-07) as provenance for its maximum line tension response. The resilience screen applies the ABS line factors after querying the atlas. [atlases/fpso_mooring_full/879f4f041243/manifest.yaml:L1-L5] [atlases/fpso_mooring_full/879f4f041243/manifest.yaml:L30-L39] [src/digitalmodel/mooring_resilience/screening.py:L152-L168] |
-| Upstream anchor reference | The anchor atlas declares DNV-RP-E303, edition 2005, without a clause; it does not establish the basis of the package's separate foundation factor. Clause text not checked against the licensed copy. [atlases/anchor_capacity/c8f67ad7b69c/manifest.yaml:L35-L44] [src/digitalmodel/mooring_resilience/screening.py:L64-L64] |
+| Intact and damaged strength | The atlas supplies the intact tension. Damaged tension equals intact tension times the redistribution factor. Each utilization equals its line factor times tension divided by MBL. [src/digitalmodel/mooring_resilience/screening.py:L105-L114] [src/digitalmodel/mooring_resilience/screening.py:L202-L205] |
+| Foundation | The capacity query uses anchor diameter, length and undrained strength. Foundation utilization equals the foundation factor times damaged tension divided by capacity. [src/digitalmodel/mooring_resilience/screening.py:L117-L126] [src/digitalmodel/mooring_resilience/screening.py:L206-L206] |
+| Chain fatigue proxy | Tension range scales with wave height. Stress range equals tension range divided by line area. The T-N curve gives allowable cycles using the corrosion-adjusted intercept. Life in years equals allowable cycles divided by annual cycles for positive damage. [src/digitalmodel/mooring_resilience/screening.py:L129-L164] |
+| Decision criterion | Out-of-range queries give ESCALATE. RED follows a failed utilization or fatigue margin check against 1 using `within_limit`. Otherwise utilization above 0.8 or fatigue margin below 2 gives AMBER. All remaining cases give GREEN. [src/digitalmodel/mooring_resilience/screening.py:L167-L175] [src/digitalmodel/mooring_resilience/screening.py:L185-L192] |
+| Line strength | The ABS Guide for Position Mooring Systems (April 2022), Section 3/7.7, Table 3 supplies the quasi-static design environmental condition factors. The screen defaults to 2.00 for intact lines and 1.43 for one broken line at new equilibrium. [src/digitalmodel/citations/registry.py:L65-L79] [src/digitalmodel/mooring_resilience/screening.py:L65-L70] [src/digitalmodel/mooring_resilience/screening.py:L248-L255] |
+| Foundation screening | The registry attributes the representative anchor resistance factor of 1.5 to DNV-OS-E301 (2021-07), Section 2. The applicable factor depends on anchor type and consequence class. [src/digitalmodel/citations/registry.py:L44-L49] [src/digitalmodel/citations/registry.py:L170-L188] |
+| Chain fatigue source | The screen uses the studless chain T-N curve attributed to DNVGL-OS-E301 (July 2018), Ch. 2 Sec. 2 [6.2.1], Table 4. The corrosion adjustment and the assumed dynamic tension range are separate inputs. [src/digitalmodel/mooring_resilience/screening.py:L73-L82] [src/digitalmodel/mooring_resilience/screening.py:L147-L164] |
+| Tension atlas provenance | The FPSO atlas returns peak static line tension in N. Its standards list is empty. The historical DNV-OS-E301 label was removed in `98a98db99` because the tension calculation applies no E301 factor or curve. The screen converts N to kN and applies the ABS line factors after the query. [atlases/fpso_mooring_full/b3f70599bbba/manifest.yaml:L30-L37] [src/digitalmodel/parametric/refresh.py:L52-L55] [src/digitalmodel/mooring_resilience/screening.py:L105-L114] [src/digitalmodel/mooring_resilience/screening.py:L202-L206] |
+| Upstream anchor reference | The anchor capacity atlas cites DNV-RP-E303 (2005) without a clause. The screen applies its own foundation factor to the damaged tension. [atlases/anchor_capacity/0f16f3a82530/manifest.yaml:L35-L44] [src/digitalmodel/mooring_resilience/screening.py:L202-L206] |
 
-The example README and report template previously labelled the line checks as API RP 2SK; on main they label them ABS DEC quasi-static (intact and damaged) and the foundation check DNV-OS-E301 geotechnical, without editions or clauses, and give none for DNV-RP-C203. [examples/marine_ops/mooring_resilience/README.md:L13-L18] (main 205ab782a) [examples/marine_ops/mooring_resilience/run_resilience_curves.py:L151-L156] (main 205ab782a)
+The worked example lists the ABS line factors and the separate geotechnical and fatigue checks. [examples/marine_ops/mooring_resilience/README.md:L13-L18]
 
-The numeric factors remain in `ResilienceFactors`; citation getters are separate, and the equality test compares only the defaults against a synthetic standards-page fixture. [src/digitalmodel/mooring_resilience/screening.py:L60-L72] [src/digitalmodel/mooring_resilience/screening.py:L150-L150] [tests/unit/marine_ops/test_mooring_resilience.py:L130-L147]
+The defaults reside in `ResilienceFactors`. The registry points to `wikis/engineering-standards/wiki/standards/abs-position-mooring.md`. The regression uses synthetic wiki metadata to check the factor values and identifiers. [src/digitalmodel/citations/registry.py:L32-L41] [tests/unit/marine_ops/test_mooring_resilience.py:L165-L188]
 
-UNVERIFIED: U1 — applicability of the named standards, exact fatigue basis, API/C203 editions and missing clause titles are not established by the implementation or the synthetic citation fixture; issue pending (2). [src/digitalmodel/mooring_resilience/screening.py:L62-L72] [tests/unit/marine_ops/test_mooring_resilience.py:L130-L147]
+U1 remains open. Project applicability and calibration of the damage redistribution and fatigue proxy are not established by the citation test. [tests/unit/marine_ops/test_mooring_resilience.py:L176-L188]
 
 ## 4. Validated worked examples
 
@@ -239,7 +253,7 @@ rg -n '_fatigue_life_years|dyn_tension_per_Hs_kN|def _traffic_light|fos_damaged.
 | `mooring_resilience.screening._traffic_light` / `assess` | Own criteria and factored-utilization formulas, already described in section 3; map gaps. [src/digitalmodel/mooring_resilience/screening.py:L135-L184] |
 | `mooring_fatigue.workflow._evaluate_line`, `_fatigue_life_years` | Related implementation outside this package: Miner-damage route and life/design conversion; not the same wave-height proxy and not a counted miss. [src/digitalmodel/mooring_fatigue/workflow.py:L58-L86] [src/digitalmodel/mooring_fatigue/workflow.py:L230-L239] |
 | `fatigue.damage.miner_damage`, `design_life_check` | Related cumulative-damage implementation outside this package; not delegated to by the screen. [src/digitalmodel/fatigue/damage.py:L13-L39] [src/digitalmodel/fatigue/damage.py:L71-L87] [src/digitalmodel/mooring_resilience/screening.py:L119-L132] |
-| `structural.fatigue.analysis.MultislopeSNCurve.get_allowable_cycles` | Separate multi-slope allowable-cycle algorithm outside this package; no equivalence or benchmark accuracy inferred. [src/digitalmodel/structural/fatigue/analysis.py:L171-L208] |
+| `structural.fatigue.analysis.MultislopeSNCurve.get_allowable_cycles` | Separate multi-slope allowable-cycle algorithm outside this package; no equivalence or benchmark accuracy inferred. [src/digitalmodel/structural/fatigue/analysis.py:L172-L209] |
 | `run_resilience_curves` functions | Downstream plotting/report wrappers around `assess`, not further numerical implementations. [examples/marine_ops/mooring_resilience/run_resilience_curves.py:L47-L133] [examples/marine_ops/mooring_resilience/run_resilience_curves.py:L136-L186] |
 
 ## 10. Coverage and open items
@@ -261,14 +275,14 @@ Documentation discovery used `rg -n 'mooring_resilience|mooring.resilience' docs
 | `docs/archive/archive-candidates-2026-10-08.summary.json` | Four example plot paths, discovery metadata only; [docs/archive/archive-candidates-2026-10-08.summary.json:L1513-L1544] |
 | `docs/api/structural/anchor-holding-explorer.html` | Related anchor-screen description, not a module validation case; [docs/api/structural/anchor-holding-explorer.html:L36-L40] |
 
-Licensed standard text was not inspected; clause text not checked against the licensed copy. API and C203 editions and missing clause titles remain U1 rather than invented references. [src/digitalmodel/mooring_resilience/screening.py:L20-L22] [src/digitalmodel/mooring_resilience/screening.py:L62-L72]
+The cited clause references follow the code and registry. Independent verification against licensed editions is not established.
 
 No private sidecar or client-derived value is included; no sidecar entry was required for the public code/test facts documented here. [src/digitalmodel/mooring_resilience/screening.py:L43-L72] [tests/unit/marine_ops/test_mooring_resilience.py:L23-L25]
 
 | Open item / acceptance limit | Responsibility | Tracking |
 | --- | --- | --- |
 | Positive/finite scalar and factor guards; fixed-configuration eligibility; error substitutions and unvalidated unit schema (S05, S10, S12, S14, S17–S18, S20–S21, S28–S30) | Maintainers | issue pending (1); [src/digitalmodel/mooring_resilience/screening.py:L43-L72] [src/digitalmodel/mooring_resilience/screening.py:L95-L176] |
-| U1: standards applicability, API/C203 editions and clauses, and fatigue/redistribution calibration (S01–S04, S06–S09) | Maintainers | issue pending (2); [src/digitalmodel/mooring_resilience/screening.py:L62-L72] [src/digitalmodel/citations/registry.py:L59-L73] |
+| U1, standards applicability and fatigue and redistribution calibration (S01–S04, S06–S09) | Maintainers | Issue pending (2). [src/digitalmodel/mooring_resilience/screening.py:L65-L82] [src/digitalmodel/citations/registry.py:L65-L79] |
 | Citation suppression, repeated-warning coverage and custom-factor/result sidecar parity (S31–S32) | Maintainers | issue pending (3); previous additions #996 and #1000; [src/digitalmodel/mooring_resilience/screening.py:L190-L224] |
 | U2: independent absolute references and eligibility; U3: deputy appointment; missing evidence/freshness records, shared-log identifiers, anchor-only rejection and NaN branch assertions (S11, S15, S22, S24–S27) | Maintainers / engineering calculations quality manager | issue pending (4); [src/digitalmodel/mooring_resilience/screening.py:L75-L116] [tests/unit/marine_ops/test_mooring_resilience.py:L28-L44] [tests/unit/marine_ops/test_mooring_resilience.py:L79-L157] |
 | Implementation-map coverage of every section-3 family; exploratory outside-package findings need classification in the map | Maintainers | issue pending (5); [docs/registry/implementation-map.yaml:L345-L26478] [src/digitalmodel/mooring_resilience/screening.py:L95-L184] |

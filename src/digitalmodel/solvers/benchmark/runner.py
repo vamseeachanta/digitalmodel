@@ -29,7 +29,8 @@ BUSY_CORE_PCT = 80.0
 # Only these per-repeat keys reach the receipt; everything else a case returns
 # (stdout, environment values, paths) is dropped before serialisation.
 _REPEAT_KEYS = ("ok", "wall_s", "solve_s", "phases", "fingerprint",
-                "threads_observed", "input_sha256", "timing_basis", "note", "error")
+                "threads_observed", "input_sha256", "timing_basis", "note", "error",
+                "openfoam_version", "openfoam_path")
 
 # Environment variables whose values name licence servers.
 _LICENCE_ENV = ("ANSYSLMD_LICENSE_FILE", "ANSYSLI_SERVERS", "ORCINA_LICENSE_FILE",
@@ -109,8 +110,26 @@ def _clean(outcome: dict, variant) -> dict:
     return kept
 
 
+def _fresh_dir(root: Path, name: str) -> Path:
+    """Create and return a work folder no earlier run owns (#2124).
+
+    A shared work root can already hold a folder of the same name, for example
+    the retained evidence of an earlier failed run. Reusing it would let this
+    run's clean-up delete that evidence, so a collision takes the next free
+    suffix (``name.2``, ``name.3`` ...) instead.
+    """
+    root.mkdir(parents=True, exist_ok=True)
+    candidate, n = root / name, 1
+    while True:
+        try:
+            candidate.mkdir()
+            return candidate
+        except FileExistsError:
+            n += 1
+            candidate = root / f"{name}.{n}"
+
+
 def _run_once(case: Case, work_dir: Path, variant: int) -> dict:
-    work_dir.mkdir(parents=True, exist_ok=True)
     try:
         return _clean(case.run(work_dir, variant), variant)
     except Exception as exc:
@@ -214,7 +233,8 @@ def _run_variant(case, variant, root, repeats, warmup, load_sampler, allow_busy,
     entry = {"case": case.name, "solver": case.solver, "variant": variant,
              "variant_label": case.variant_label, "warmup": warmup,
              "solver_version": case.version(), "rel_tol": case.rel_tol,
-             "abs_tol": case.abs_tol, "load_before": [], "busy_allowed": False}
+             "abs_tol": case.abs_tol, "load_before": [], "busy_allowed": False,
+             "retained_failed_work": []}
     repeats_out, errors = [], []
     for i in range(warmup + repeats):
         load = load_sampler()
@@ -225,9 +245,14 @@ def _run_variant(case, variant, root, repeats, warmup, load_sampler, allow_busy,
             break
         if reason:
             entry["busy_allowed"] = True
-        work = root / f"{case.name}-{variant}-{i}"
+        work = _fresh_dir(root, f"{case.name}-{variant}-{i}")
         outcome = _run_once(case, work, variant)
-        if not keep:
+        if not outcome.get("ok"):
+            # #2124: a failed repeat keeps its inputs and partial outputs as
+            # evidence; only successful work folders are routine clean-up.
+            # The receipt names the folder by basename only (no paths).
+            entry["retained_failed_work"].append(work.name)
+        elif not keep:
             shutil.rmtree(work, ignore_errors=True)
         if i < warmup:
             continue
@@ -268,6 +293,16 @@ def run_pack(cases, work_root: Path, *, machine_label: str, repeats: int = 3,
     if repeats < 1 or warmup < 0:
         raise ValueError(f"repeats must be >= 1 and warmup >= 0 "
                          f"(got repeats={repeats}, warmup={warmup})")
+    # #5364: a NaN or non-positive core count used to become a negative
+    # variant. The check sits here, the only caller of resolve_variants,
+    # because cases.py is pinned by the parametric RAO pilot record.
+    for name, value in (("cores", cores), ("physical_cores", physical_cores)):
+        if value is not None and (
+            isinstance(value, bool)
+            or not isinstance(value, (int, float))
+            or not (math.isfinite(value) and value >= 1 and float(value).is_integer())
+        ):
+            raise ValueError(f"{name} must be None or a whole number >= 1, got {value!r}")
     work_root = Path(work_root)
     work_root.mkdir(parents=True, exist_ok=True)
     cores = cores or os.cpu_count() or 1

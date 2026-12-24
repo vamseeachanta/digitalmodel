@@ -172,6 +172,7 @@ def test_shallow_history_and_missing_revision_fail_closed(builder, tmp_path):
         builder.build(tmp_path, rev)
 
 
+@pytest.mark.usefixtures("freeze_before_yaml_scan")
 def test_repository_rows_matches_and_input_bytes_are_reproducible(builder):
     if git(ROOT, "rev-parse", "--is-shallow-repository").strip() == b"true":
         pytest.skip("Only the repository-history rebuild is skipped: first reachable appearance needs full history; "
@@ -220,3 +221,13 @@ def test_outputs_cannot_escape_the_requested_repository(builder, tmp_path):
     with pytest.raises(ValueError, match="output path"):
         builder.write_outputs(root, data)
     assert list(target.iterdir()) == []
+
+
+def test_forked_normalization_equals_one_by_one(builder):
+    raws = [b"a: 1.5\nb: [1, 2, x]\n", b"b: [1, 2, x]\na: 1.5\n", b"a: 1\na: 2\n",
+            b"t: 2001-12-14t21:59:43.10-05:00\n", b"k: !!python/name:os.system\n", b"x: 1",
+            b"a: 1.5\nb: [1, 2, x]\n"]
+    serial = {builder.digest(raw): builder.normalize(raw) for raw in raws}
+    assert builder.normalize_many(raws, workers=3) == serial
+    assert builder.normalize_many(raws, workers=1) == serial
+    assert len(serial) == 6 and sum(v["sha256"] is None for v in serial.values()) == 2

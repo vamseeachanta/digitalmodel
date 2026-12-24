@@ -51,6 +51,8 @@ import math
 
 from scipy.optimize import brentq, minimize_scalar
 
+from digitalmodel.common.limits import within_limit
+
 from .models import (
     MODE_CONSTANTS,
     HobbsMode,
@@ -59,6 +61,7 @@ from .models import (
     PipeSection,
     SoilResistance,
 )
+from digitalmodel.common import validate as _v
 
 __all__ = [
     "critical_state",
@@ -74,6 +77,10 @@ __all__ = [
 # realistic combination of section stiffness and soil resistance.
 _SCAN_DECADES = 5.0
 _SCAN_POINTS = 121
+
+# Relative allowance for a given bore area against pi r_o^2 - A_s, so that an
+# area computed as pi/4 d^2 from the same dimensions is not refused for rounding.
+_BORE_RTOL = 1e-9
 
 
 def _as_mode(mode: HobbsMode | str | int) -> HobbsMode:
@@ -296,7 +303,7 @@ def effective_driving_force(
     *,
     temperature_rise_K: float,
     internal_pressure_pa: float = 0.0,
-    internal_area_m2: float = 0.0,
+    internal_area_m2: float | None = None,
     poisson_ratio: float = 0.3,
     residual_lay_tension_N: float = 0.0,
 ) -> float:
@@ -306,14 +313,39 @@ def effective_driving_force(
 
     ``H`` is the residual (as-laid) tension, which relieves compression.  The
     result is clipped at zero: a line in net tension cannot buckle globally.
+
+    ``A_i`` is the bore area.  When ``internal_area_m2`` is omitted it is taken
+    from the section as ``pi r_o^2 - A_s``.  A given area larger than that bore
+    is refused, and so is a zero area with a nonzero pressure, which would drop
+    the pressure term without a word (issue #6353).  A smaller area is accepted
+    so that published rounded section properties can be reproduced.
     """
-    if internal_pressure_pa < 0.0:
-        raise ValueError("internal_pressure_pa must be non-negative")
-    if internal_area_m2 < 0.0:
-        raise ValueError("internal_area_m2 must be non-negative")
+    pressure_pa = _v.non_negative("internal_pressure_pa", internal_pressure_pa)
+    _v.in_range("poisson_ratio", poisson_ratio, -1.0, 0.5, low_inclusive=False)
+    tension_N = _v.non_negative("residual_lay_tension_N", residual_lay_tension_N)
+    bore_m2 = math.pi * pipe.outer_radius_m**2 - pipe.area_m2
+    if internal_area_m2 is None:
+        if pressure_pa > 0.0 and not bore_m2 > 0.0:
+            raise ValueError(
+                "the section leaves no bore (pi r_o^2 - A_s = "
+                f"{bore_m2!r} m^2); give internal_area_m2"
+            )
+        area_m2 = max(bore_m2, 0.0)
+    else:
+        area_m2 = _v.non_negative("internal_area_m2", internal_area_m2)
+        if area_m2 > bore_m2 * (1.0 + _BORE_RTOL):
+            raise ValueError(
+                f"internal_area_m2 = {area_m2!r} m^2 exceeds the bore of the "
+                f"section, pi r_o^2 - A_s = {bore_m2!r} m^2"
+            )
+        if pressure_pa > 0.0 and area_m2 == 0.0:
+            raise ValueError(
+                "internal_area_m2 is zero with a nonzero internal_pressure_pa; "
+                "omit internal_area_m2 to use the bore of the section"
+            )
     thermal = pipe.fully_restrained_thermal_force(temperature_rise_K)
-    pressure = internal_pressure_pa * internal_area_m2 * (1.0 - 2.0 * poisson_ratio)
-    return max(0.0, thermal + pressure - residual_lay_tension_N)
+    pressure = pressure_pa * area_m2 * (1.0 - 2.0 * poisson_ratio)
+    return max(0.0, thermal + pressure - tension_N)
 
 
 def screen_modes(
@@ -339,7 +371,7 @@ def screen_modes(
                 critical_state=state,
                 driving_force_N=driving_force_N,
                 utilisation=utilisation,
-                susceptible=utilisation >= 1.0,
+                susceptible=within_limit(1.0, utilisation),
             )
         )
     return tuple(sorted(results, key=lambda r: r.critical_state.far_field_force_N))

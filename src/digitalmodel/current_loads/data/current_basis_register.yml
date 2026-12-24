@@ -7,8 +7,29 @@
 #                checked against the edition a project uses before design use.
 #
 # State (19 Dec 2026): the documents could not be retrieved in the session that
-# built this file, so no entry is confirmed. Clause numbers follow the editions
+# built this file, so no entry was confirmed. Clause numbers follow the editions
 # listed under "documents"; later editions renumber several clauses.
+#
+# Issue #5198 (19 Dec 2026): four entries are confirmed, as recorded in "source".
+# The source is the repository's wind register
+# (src/digitalmodel/wind/data/wind_basis_register.yml, entries cylinder.dnv.cds and
+# cylinder.dnv.roughness_m). Those entries were read against the page images of the
+# public October 2010 copy of DNV-RP-C205. In the #5198 session the DNV and
+# archive.org copies could not be fetched (network policy), so every entry that no
+# repository record supports stays "to verify", whatever the issue reports.
+#
+# Issue #5705 (22 Dec 2026): the DNV-RP-C205 entries were checked against the
+# text layer of the public October 2010 copy
+# (rules.dnv.com/docs/pdf/DNVPM/codes/docs/2010-10/RP-C205.pdf). Clause numbers
+# and printed pages follow that copy; entries whose value is printed there are
+# confirmed. Sea water density is recorded as a module design value.
+#
+# Multi-source check (23 Dec 2026): each "to verify" row now carries ``source``
+# (two or more independent public sources agree), ``assumed`` (what was found
+# and what was tried) or ``issue`` (a public source disagrees; the issue holds
+# the evidence). Rows keep "to verify" until review, since the status shows in
+# reported results. The evidence per row is in
+# docs/standards/code-provision-source-check-pipelines-risers-hydro-mooring.yaml.
 #
 # To confirm an entry: read the clause, correct value and clause if needed, set
 # clause_status: confirmed, and add a test that reproduces the clause.
@@ -29,6 +50,9 @@ documents:
   api-rp-2sk:
     title: API RP 2SK Design and Analysis of Stationkeeping Systems for Floating Structures
     edition: "3rd edition (2005)"
+  module:
+    title: digitalmodel.current_loads module rule
+    edition: "this repository"
 
 values:
   # ---------------------------------------------------------------- DNV-RP-C205
@@ -36,51 +60,62 @@ values:
     value: 0.142857142857
     unit: "-"
     document: dnv-rp-c205
-    clause: "Sec. 4.1.4 Current velocity, tidal current profile v(z) = v(0) ((d+z)/d)^alpha"
-    clause_status: to verify
+    clause: "Sec. 4.1.4.1, p. 44, tidal current profile v(z) = v(0) ((d+z)/d)^alpha; alpha typically 1/7 in the list of symbols, p. 45"
+    clause_status: confirmed
     meaning: "power-law exponent alpha for tidal current, 1/7"
   dnv.profile.wind_current_reference_depth:
     value: 50.0
     unit: m
     document: dnv-rp-c205
-    clause: "Sec. 4.1.4 Current velocity, wind-generated current v(z) = v(0) (d0+z)/d0 for -d0 <= z <= 0"
-    clause_status: to verify
+    clause: "Sec. 4.1.4.2-4.1.4.3, p. 44, wind-generated current v(z) = v(0) (d0+z)/d0 for -d0 <= z <= 0; d0 = 50 m in the list of symbols, p. 45"
+    clause_status: confirmed
     meaning: "reference depth d0 below which wind-generated current is zero"
   dnv.profile.wind_current_factor:
     value: [0.015, 0.03]
     unit: "-"
     document: dnv-rp-c205
-    clause: "Sec. 4.1.4 Current velocity, v_wind(0) = k U(1 hour, 10 m)"
-    clause_status: to verify
+    clause: "Sec. 4.1.4.4, p. 45, v_wind(0) = k U(1 hour, 10 m), deep water along an open coastline"
+    clause_status: confirmed
     meaning: "range of k relating surface wind-generated current to the 1 h mean wind at 10 m"
   dnv.profile.superposition:
     value: "v(z) = v_tide(z) + v_wind(z) + other components, vectorial sum"
     unit: "-"
     document: dnv-rp-c205
-    clause: "Sec. 4.1.4 Current velocity"
-    clause_status: to verify
+    clause: "Sec. 4.1.3.3, p. 44, total current is the vector sum of the components present"
+    clause_status: confirmed
     meaning: "total current is the sum of its components"
   dnv.cd.steady_smooth:
     value: 0.65
     unit: "-"
     document: dnv-rp-c205
-    clause: "Sec. 6.7.2 Drag coefficient for circular cylinder in steady flow, C_DS(Delta) for Delta < 1e-4"
-    clause_status: to verify
+    clause: "Sec. 6.7.1.5, p. 56, drag coefficient in steady flow for Re > 1e6, C_DS(Delta) for Delta < 1e-4"
+    clause_status: confirmed
+    source: "wind_basis_register.yml cylinder.dnv.cds (locator 6.7.1.5, p. 56, Re > 1e6), read from the public October 2010 copy"
     meaning: "steady-flow drag coefficient, smooth circular cylinder, post-critical Reynolds number"
   dnv.cd.steady_rough:
     value: 1.05
     unit: "-"
     document: dnv-rp-c205
-    clause: "Sec. 6.7.2 Drag coefficient for circular cylinder in steady flow, C_DS(Delta) for Delta > 1e-2"
-    clause_status: to verify
+    clause: "Sec. 6.7.1.5, p. 56, drag coefficient in steady flow for Re > 1e6, C_DS(Delta) for Delta > 1e-2"
+    clause_status: confirmed
+    source: "wind_basis_register.yml cylinder.dnv.cds (locator 6.7.1.5, p. 56, Re > 1e6), read from the public October 2010 copy"
     meaning: "steady-flow drag coefficient, rough circular cylinder, post-critical Reynolds number"
   dnv.cd.steady_transition:
     value: "C_DS = (29 + 4 log10(Delta)) / 20 for 1e-4 < Delta < 1e-2, Delta = k/D"
     unit: "-"
     document: dnv-rp-c205
-    clause: "Sec. 6.7.2 Drag coefficient for circular cylinder in steady flow"
-    clause_status: to verify
+    clause: "Sec. 6.7.1.5, p. 56, drag coefficient in steady flow for Re > 1e6"
+    clause_status: confirmed
+    source: "wind_basis_register.yml cylinder.dnv.cds (a = 29, b = 4, div = 20 between k/D 1e-4 and 1e-2), read from the public October 2010 copy"
     meaning: "steady-flow drag coefficient between the smooth and rough limits"
+  dnv.cd.steady_reynolds_min:
+    value: 1.0e6
+    unit: "-"
+    document: dnv-rp-c205
+    clause: "Sec. 6.7.1.5, p. 56, the steady-flow drag coefficients apply for Re > 1e6"
+    clause_status: confirmed
+    source: "wind_basis_register.yml cylinder.dnv.cds (locator 6.7.1.5, p. 56, Re > 1e6), read from the public October 2010 copy"
+    meaning: "Reynolds number above which C_DS(Delta) of Sec. 6.7.1.5 applies"
   dnv.roughness.k:
     value:
       steel_new_uncoated: 5.0e-5
@@ -90,8 +125,10 @@ values:
       marine_growth_max: 5.0e-2
     unit: m
     document: dnv-rp-c205
-    clause: "Sec. 6.7.2, surface roughness table (table number to verify)"
+    clause: "Table 6-1, p. 56 (marine growth values to verify)"
     clause_status: to verify
+    assumed: "not confirmed in the 23 Dec 2026 multi-source check: marine growth range matches the 2010 and 2014 DNV editions only; no independent source; docs/standards/code-provision-source-check-pipelines-risers-hydro-mooring.yaml (current.dnv.roughness_k)"
+    source: "wind_basis_register.yml cylinder.dnv.roughness_m (Table 6-1, p. 56) confirms the three steel values only; the marine growth range has no repository record"
     meaning: "surface roughness k for Delta = k/D"
   # -------------------------------------------------------- API RP 2A-WSD / ISO
   api2a.cd.smooth:
@@ -100,6 +137,7 @@ values:
     document: api-rp-2a-wsd
     clause: "Sec. 2.3.1b(7) Drag and inertia force coefficients, unshielded circular members, smooth"
     clause_status: to verify
+    assumed: "not confirmed in the 23 Dec 2026 multi-source check: value and surface confirmed (BOEMRE TA&R 677; BSEE TAP 258 Sec. 5.2, 20th edition; CSI SAP2000 for the numbers only, both rows labelled smooth), 21st-edition sub-item 2.3.1b(7) not public; docs/standards/code-provision-source-check-pipelines-risers-hydro-mooring.yaml (current.api2a.cd_smooth)"
     meaning: "drag coefficient for a smooth circular member (design storm, wave plus current)"
   api2a.cd.rough:
     value: 1.05
@@ -107,6 +145,7 @@ values:
     document: api-rp-2a-wsd
     clause: "Sec. 2.3.1b(7) Drag and inertia force coefficients, unshielded circular members, rough"
     clause_status: to verify
+    assumed: "not confirmed in the 23 Dec 2026 multi-source check: value and surface confirmed (BOEMRE TA&R 677; BSEE TAP 258 Sec. 5.2, 20th edition; CSI SAP2000 for the numbers only, both rows labelled smooth), 21st-edition sub-item 2.3.1b(7) not public; docs/standards/code-provision-source-check-pipelines-risers-hydro-mooring.yaml (current.api2a.cd_rough)"
     meaning: "drag coefficient for a rough (fouled) circular member"
   api2a.profile.rule:
     value: "site-specific current profile; no default shape; profile stretched to the wave surface"
@@ -114,6 +153,7 @@ values:
     document: api-rp-2a-wsd
     clause: "Sec. 2.3.1b Current and Sec. 2.3.1b current stretching (sub-clause to verify); Gulf of Mexico guideline profile Sec. 2.3.4"
     clause_status: to verify
+    assumed: "not confirmed in the 23 Dec 2026 multi-source check: Sec. 2.3.4 confirmed by BOEMRE TA&R 677 only; 2.3.1b sub-clauses not public; docs/standards/code-provision-source-check-pipelines-risers-hydro-mooring.yaml (current.api2a.profile_rule)"
     meaning: "profile rule; the module uses slab and 1/7 power law as the two analyst choices"
   iso19902.cd.smooth:
     value: 0.65
@@ -121,6 +161,7 @@ values:
     document: iso-19902
     clause: "Clause 9.5.2 hydrodynamic coefficients for circular members (sub-clause to verify)"
     clause_status: to verify
+    assumed: "not confirmed in the 23 Dec 2026 multi-source check: clause 9.5.2 confirmed (2020 edition), value from BOEMRE TA&R 677 only; docs/standards/code-provision-source-check-pipelines-risers-hydro-mooring.yaml (current.iso19902.cd_smooth)"
     meaning: "drag coefficient, smooth circular member"
   iso19902.cd.rough:
     value: 1.05
@@ -128,21 +169,24 @@ values:
     document: iso-19902
     clause: "Clause 9.5.2 hydrodynamic coefficients for circular members (sub-clause to verify)"
     clause_status: to verify
+    assumed: "not confirmed in the 23 Dec 2026 multi-source check: clause 9.5.2 confirmed (2020 edition), value from BOEMRE TA&R 677 only; docs/standards/code-provision-source-check-pipelines-risers-hydro-mooring.yaml (current.iso19902.cd_rough)"
     meaning: "drag coefficient, rough circular member"
   iso19901.profile.rule:
     value: "site-specific profile from measurement or hindcast; tidal component commonly a power law; wind-driven component decaying with depth"
     unit: "-"
     document: iso-19901-1
-    clause: "Clause 8 Currents and Annex A (current profiles); clause numbers to verify"
+    clause: "ISO 19901-1:2015 (2nd ed.) Clause 9 Currents: 9.3 current profile, 9.4 current profile stretching; guidance in Annex A (informative). Clause 8 is Waves. Third edition (2026) numbering not checked"
     clause_status: to verify
+    issue: "#6068: currents are Clause 9 (A.9) in ISO 19901-1 2005 and 2015, not Clause 8; docs/standards/code-provision-source-check-pipelines-risers-hydro-mooring.yaml (current.iso19901.profile_rule)"
     meaning: "profile rule; ISO 19901-1 holds metocean conditions, coefficients sit in ISO 19902"
   # ----------------------------------------------------------------- API RP 2SK
   api2sk.profile.rule:
     value: "site-specific current speed and profile; current force on the hull and on lines and risers computed from the profile"
     unit: "-"
     document: api-rp-2sk
-    clause: "Sec. 4 environmental criteria, current (sub-clause to verify)"
+    clause: "Sec. 3.5 Current, under Sec. 3 Environmental Criteria (3rd ed. with May 2008 Addendum contents); Sec. 4 is Environmental Forces and Vessel Motions"
     clause_status: to verify
+    issue: "#6068: current criteria are 3.5 under Section 3 of API RP 2SK 3rd edition, not Sec. 4; docs/standards/code-provision-source-check-pipelines-risers-hydro-mooring.yaml (current.api2sk.profile_rule)"
     meaning: "profile rule for stationkeeping analysis"
   api2sk.cd.circular_member:
     value: null
@@ -150,19 +194,21 @@ values:
     document: api-rp-2sk
     clause: "current force on column / member drag coefficient (clause and value not transcribed)"
     clause_status: to verify
+    assumed: "not confirmed in the 23 Dec 2026 multi-source check: API 2008 contents list no circular-member Cd (one source); docs/standards/code-provision-source-check-pipelines-risers-hydro-mooring.yaml (current.api2sk.cd_circular_member)"
     meaning: "API RP 2SK drag coefficient for a circular vertical member; not held, so the caller supplies it"
   # ------------------------------------------------------------- fluid property
   fluid.seawater_density:
     value: 1025.0
     unit: kg/m3
-    document: dnv-rp-c205
-    clause: "Appendix, density of sea water (table to verify); 1025 kg/m3 is the common design value"
+    document: module
+    clause: "design value used by this module, not a tabulated value. DNV-RP-C205 App. F, Table F-1, p. 123 tabulates sea water density by temperature (salinity 35 per mille); 1025.0 lies between its 15 degC and 20 degC rows. A project supplies its own value for its water temperature"
     clause_status: to verify
+    assumed: "not confirmed in the 23 Dec 2026 multi-source check: Table F-1 gives 1025.9 at 15 degC, ITTC 2024 gives 1026.0; 1025.0 is a rounded design value; the 20 degC row not read; docs/standards/code-provision-source-check-pipelines-risers-hydro-mooring.yaml (current.fluid.seawater_density)"
     meaning: "sea water density"
   fluid.seawater_kinematic_viscosity:
     value: 1.19e-6
     unit: m2/s
     document: dnv-rp-c205
-    clause: "Appendix, kinematic viscosity of sea water at about 15 degC (table to verify)"
-    clause_status: to verify
+    clause: "App. F, Table F-1, p. 123, sea water (salinity 35 per mille) at 15 degC"
+    clause_status: confirmed
     meaning: "used only to report the Reynolds number"

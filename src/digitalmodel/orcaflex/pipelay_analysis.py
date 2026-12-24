@@ -14,10 +14,12 @@ References:
 
 import math
 from enum import Enum
-from typing import Dict, List, Optional, Tuple
+from typing import Dict, List, Optional
 
 import numpy as np
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+
+from digitalmodel.common.limits import within_limit
 
 
 # ---------------------------------------------------------------------------
@@ -35,6 +37,13 @@ class PipeEndCondition(str, Enum):
     """Pipe end condition for stress calculation."""
     CAPPED = "capped"
     UNCAPPED = "uncapped"
+
+
+def _refuse_boolean(value: object) -> object:
+    """Pydantic reads True and "207e9" as floats; refuse bool and text (NumPy numbers pass)."""
+    if isinstance(value, (bool, np.bool_, str, bytes)):
+        raise ValueError(f"must be a real number, not a boolean or text ({value!r})")
+    return value
 
 
 # ---------------------------------------------------------------------------
@@ -56,6 +65,11 @@ class PipelayPipeProperties(BaseModel):
     coating_thickness: float = Field(0.06, ge=0.0, description="Concrete + anti-corrosion coating (m)")
     coating_density: float = Field(2400.0, ge=0.0, description="Coating density (kg/m^3)")
     seawater_density: float = Field(1025.0, gt=0.0, description="Seawater density (kg/m^3)")
+
+    @field_validator("*", mode="before")
+    @classmethod
+    def refuse_boolean(cls, value: object) -> object:
+        return _refuse_boolean(value)
 
     @model_validator(mode='after')
     def validate_annulus(self):
@@ -104,10 +118,11 @@ class PipelayPipeProperties(BaseModel):
 # ---------------------------------------------------------------------------
 
 class SLayConfig(BaseModel):
-    """S-Lay configuration parameters.
+    """S-Lay configuration: finite positive numbers (NumPy too), no booleans.
 
     Reference: Bai & Bai (2014) Chapter 4.
     """
+    model_config = ConfigDict(extra='forbid', allow_inf_nan=False)
     water_depth: float = Field(200.0, gt=0.0, description="Water depth (m)")
     pipe: PipelayPipeProperties = Field(default_factory=PipelayPipeProperties)
     stinger_radius: float = Field(120.0, gt=0.0, description="Stinger radius of curvature (m)")
@@ -117,13 +132,18 @@ class SLayConfig(BaseModel):
     strain_limit_overbend: float = Field(0.002, gt=0.0, description="Allowable overbend strain")
     strain_limit_sagbend: float = Field(0.002, gt=0.0, description="Allowable sagbend strain")
 
+    @field_validator("*", mode="before")
+    @classmethod
+    def refuse_boolean(cls, value: object) -> object:
+        return _refuse_boolean(value)
+
     def calculate_overbend_stress(self) -> Dict[str, float]:
         """Calculate overbend (stinger) stress.
 
         Bending strain = D/(2R), bending stress = E * strain.
 
         Returns:
-            Dict with overbend stress results.
+            Dict with overbend results, unrounded; round in the report (#6423).
         """
         D = self.pipe.outer_diameter
         R = self.stinger_radius
@@ -132,13 +152,12 @@ class SLayConfig(BaseModel):
         bending_strain = D / (2.0 * R)
         bending_stress = E * bending_strain
         utilisation = bending_strain / self.strain_limit_overbend
-
         return {
-            "overbend_bending_strain": round(bending_strain, 6),
-            "overbend_bending_stress_MPa": round(bending_stress / 1e6, 1),
-            "overbend_strain_utilisation": round(utilisation, 3),
+            "overbend_bending_strain": bending_strain,
+            "overbend_bending_stress_MPa": bending_stress / 1e6,
+            "overbend_strain_utilisation": utilisation,
             "stinger_radius_m": self.stinger_radius,
-            "min_stinger_radius_m": round(D / (2.0 * self.strain_limit_overbend), 1),
+            "min_stinger_radius_m": D / (2.0 * self.strain_limit_overbend),
         }
 
     def _require_positive_submerged_weight(self) -> None:
@@ -163,7 +182,7 @@ class SLayConfig(BaseModel):
         Reference: Mousselli (1981) Ch. 5.
 
         Returns:
-            Dict with sagbend stress results.
+            Dict with sagbend results, unrounded; round in the report (#6423).
         """
         w = self.pipe.submerged_weight_per_m  # N/m
         T = self.lay_tension * 1000.0  # N
@@ -184,11 +203,11 @@ class SLayConfig(BaseModel):
         utilisation = bending_strain / self.strain_limit_sagbend
 
         return {
-            "sagbend_radius_m": round(R_sag, 1),
-            "sagbend_bending_strain": round(bending_strain, 6),
-            "sagbend_bending_stress_MPa": round(bending_stress / 1e6, 1),
-            "sagbend_strain_utilisation": round(utilisation, 3),
-            "horizontal_tension_kN": round(H / 1000.0, 1),
+            "sagbend_radius_m": R_sag,
+            "sagbend_bending_strain": bending_strain,
+            "sagbend_bending_stress_MPa": bending_stress / 1e6,
+            "sagbend_strain_utilisation": utilisation,
+            "horizontal_tension_kN": H / 1000.0,
         }
 
     def calculate_departure_angle_table(self) -> List[Dict[str, Optional[float]]]:
@@ -224,7 +243,7 @@ class SLayConfig(BaseModel):
             H_req = w * R_min
             # H = T*cos(theta) <= T, so no departure angle reaches R_min when
             # the required horizontal tension exceeds the lay tension.
-            feasible = H_req <= T
+            feasible = within_limit(H_req, T)
             if feasible:
                 cos_theta = H_req / T
                 cos_theta = min(1.0, max(-1.0, cos_theta))
@@ -258,6 +277,11 @@ class JLayConfig(BaseModel):
     tower_angle: float = Field(gt=0.0, le=15.0,
                                description="J-lay tower angle from vertical (deg)")
     top_tension: Optional[float] = Field(None, gt=0.0, description="Top tension check (kN)")
+
+    @field_validator("*", mode="before")
+    @classmethod
+    def refuse_boolean(cls, value: object) -> object:
+        return _refuse_boolean(value)
 
     def calculate_sagbend(self) -> Dict[str, float]:
         """Calculate sagbend geometry for J-Lay.

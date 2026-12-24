@@ -96,7 +96,10 @@ The offline harmonic approximation is independently derived in [damping-basis.md
 | `ViscousDampingDetermination._characteristic_ratio` | zeta at 0.5 rad/s, independent of off-resonance peak | `tests/hydrodynamics/aqwa/test_audit_damping.py::test_summary_uses_resonance_not_grid_peak` |
 | `AqwaDATFiles._parse_deck6` | 50 angular frequencies, first 0.1000 rad/s; 9 separate directions | `tests/hydrodynamics/aqwa/test_audit_dat.py::test_deck6_template` |
 | `AqwaLISFiles.get_data`, category `displacement_raos` | 72 rows; first frequency 0.1 rad/s, heading -180 degrees, heave 0.9973 m/m | `tests/hydrodynamics/aqwa/test_aqwa_lis_parser_real_data.py::TestAqwaLISFilesRealData::test_get_data_from_lis_file` |
+| `AqwaLISFiles.get_output_transformed_data`, either flag off | Frame returned; velocity omega X, acceleration omega² X (fix F1, #3314) | `tests/hydrodynamics/aqwa/test_lis_transform_flags.py::test_each_flag_combination_returns_the_frame` |
 | `ViscousDampingDetermination._process_case` | LIS restoring takes precedence over DAT; missing LIS falls back per coefficient | `tests/hydrodynamics/aqwa/test_viscous_damping_determination.py::test_restoring_prioritizes_lis_values`; `tests/hydrodynamics/aqwa/test_viscous_damping_determination.py::test_restoring_falls_back_to_dat_when_lis_missing` |
+
+The [AQWA module report](../../../../../docs/reports/modules/aqwa/index.html) works these readers and damping functions on synthetic inputs and records open findings F2–F4.
 
 ## 5. QA gates
 
@@ -797,7 +800,6 @@ Every row below identifies one implementation row at the map revision, preservin
 | 78 | `src/digitalmodel/solvers/orcaflex/run_to_sim.py` / `OrcaFlexModelRunner.run_single_model` | independent; [docs/registry/implementation-map.yaml:L25270-L25279] |
 | 79 | `src/digitalmodel/solvers/orcaflex/run_to_sim.py` / `run_models` | independent; [docs/registry/implementation-map.yaml:L25280-L25289] |
 | 80 | `src/digitalmodel/solvers/orcaflex/schematic_capture.py` / `save_orcaflex_views` | independent; [docs/registry/implementation-map.yaml:L25290-L25299] |
-| 81 | `src/digitalmodel/solvers/orcaflex/time_trace_processor.py` / `OrcaFlexTimeTraceProcessor._load_from_orcaflex` | independent; [docs/registry/implementation-map.yaml:L25300-L25309] |
 | 82 | `src/digitalmodel/solvers/orcaflex/universal/batch_processor.py` / `BatchProcessor._default_processor` | independent; [docs/registry/implementation-map.yaml:L25310-L25319] |
 | 83 | `src/digitalmodel/solvers/orcaflex/universal/universal_runner.py` / `UniversalOrcaFlexRunner._process_single_model` | independent; [docs/registry/implementation-map.yaml:L25320-L25329] |
 | 84 | `src/digitalmodel/solvers/orcawave/diffraction/orchestrator.py` / `OrcaWaveOrchestrator._convert_to_orcaflex` | independent; [docs/registry/implementation-map.yaml:L25330-L25339] |

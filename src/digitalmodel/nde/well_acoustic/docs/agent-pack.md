@@ -5,7 +5,7 @@
 | Module | `nde/well_acoustic` |
 | Repository | `digitalmodel` |
 | Package path | `src/digitalmodel/nde/well_acoustic` |
-| Pack revision | 1 |
+| Pack revision | 2 |
 | Code revision | `309d343e08a2f83aebc6ea5344e586407b80c1f8` |
 | Analysis family | Engineering calculations; routing code `EC` |
 | Quality role | Engineering calculations quality manager |
@@ -21,6 +21,9 @@
 |---|---|---|
 | 0 | 2026-11-07 | Document wrapper contracts, synthetic evidence and data qualification gaps. |
 | 1 | 2026-11-07 | Record the invalid default dataset identifier and qualify mock checks, import failures, non-finite requests and upstream sample interpretation. |
+| 2 | 2026-12-24 | Status note only: the keyword, default-name and n_steps defects recorded below are fixed on main by #6498 and its follow-up. The body still describes the code revision in the header. |
+
+Status on main (revision 2). The body and its line locators describe code revision `309d343e`. Since then: the loader passes `well_base_path`, `well_dataset_name` and `well_split_name` (the_well 1.2.0 keywords); `basic` maps to `acoustic_scattering_discontinuous`, which is in 1.2.0 `WELL_DATASETS`; and `stream_sample` raises TypeError for a non-integer request (bool, float, NaN, numpy.timedelta64 including NaT) and ValueError below 1. So the interface defect, the dataset identity defect and S3 in section 6 (and the matching rows of sections 2, 3 and 10) are closed on main. Exhaustion (S4), item schema (S5) and real-backend streaming remain open. The current contract and locators are in `src/digitalmodel/nde/docs/agent-pack.md`.
 
 The existing NDE routing entry records maturity `development`; this is routing metadata rather than evidence of physical validation. [docs/registry/module-routing.yaml:L335-L344]
 
@@ -165,7 +168,7 @@ Implementation map source: `docs/registry/implementation-map.yaml` on `origin/co
 
 The inventory search checks every implementation row against the package prefix; counted-family searches, when applicable, use unmodified `search_signals` as case-sensitive Python regular expressions and exclude signals matching the relative package path case-insensitively. No counted family exists at this map pin. [docs/registry/implementation-map.yaml:L345-L26502]
 
-The additional whole-repository search, including `scripts/`, used `git grep -n -E 'AcousticScatteringLoader|WellDataset|acoustic_scattering' <code-pin> -- '*.py'`; symbol inspection finds the acoustic class here, re-exports, test doubles, test call sites and the demonstration, plus a separate shear-flow collector. The latter collects and transforms velocity/vorticity fields rather than computing an acoustic result; it is a related map-follow-up candidate outside the package, not a counted-family miss; issue pending (3). [src/digitalmodel/nde/well_acoustic/acoustic_scattering_loader.py:L76-L149] [src/digitalmodel/nde/well_acoustic/__init__.py:L25-L35] [tests/test_acoustic_scattering_loader.py:L30-L58] [tests/nde/test_nde.py:L102-L126] [docs/examples/acoustic_nde_validation.py:L68-L80] [src/digitalmodel/hydrodynamics/well_datasets/shear_flow_loader.py:L89-L164]
+The additional whole-repository search, including `scripts/`, used `git grep -n -E 'AcousticScatteringLoader|WellDataset|acoustic_scattering' <code-pin> -- '*.py'`; symbol inspection finds the acoustic class here, re-exports, test doubles, test call sites and the demonstration, plus a separate shear-flow collector. The latter collects and transforms velocity/vorticity fields rather than computing an acoustic result; it is a related map-follow-up candidate outside the package, not a counted-family miss; issue pending (3). [src/digitalmodel/nde/well_acoustic/acoustic_scattering_loader.py:L76-L149] [src/digitalmodel/nde/well_acoustic/__init__.py:L25-L35] [tests/test_acoustic_scattering_loader.py:L30-L58] [tests/nde/test_nde.py:L102-L126] [docs/examples/acoustic_nde_validation.py:L68-L80] [src/digitalmodel/hydrodynamics/well_datasets/shear_flow_loader.py:L89-L154]
 
 ## 10. Coverage and open items
 
@@ -173,7 +176,7 @@ The additional whole-repository search, including `scripts/`, used `git grep -n 
 |---|---|
 | Entire package | `__init__.py` and `acoustic_scattering_loader.py`; no subpackage excluded. [src/digitalmodel/nde/well_acoustic/__init__.py:L1-L35] [src/digitalmodel/nde/well_acoustic/acoustic_scattering_loader.py:L1-L149] |
 | Tests | All of `tests/test_acoustic_scattering_loader.py`, `tests/nde/test_nde.py`, `tests/nde/test_pulse_timing.py`, `tests/nde/test_agent_pack_values.py` and the comment-only test-package initializer; 55 collected nodes, of which 25 are in the dedicated loader file. [tests/test_acoustic_scattering_loader.py:L1-L299] [tests/nde/test_nde.py:L1-L126] [tests/nde/test_pulse_timing.py:L1-L83] [tests/nde/test_agent_pack_values.py:L1-L25] |
-| Parent and consumer code | Parent package exports, pulse timing, example and related shear-flow collector. [src/digitalmodel/nde/__init__.py:L1-L10] [src/digitalmodel/nde/pulse_timing.py:L1-L51] [docs/examples/acoustic_nde_validation.py:L1-L91] [src/digitalmodel/hydrodynamics/well_datasets/shear_flow_loader.py:L77-L164] |
+| Parent and consumer code | Parent package exports, pulse timing, example and related shear-flow collector. [src/digitalmodel/nde/__init__.py:L1-L10] [src/digitalmodel/nde/pulse_timing.py:L1-L51] [docs/examples/acoustic_nde_validation.py:L1-L91] [src/digitalmodel/hydrodynamics/well_datasets/shear_flow_loader.py:L77-L154] |
 | Documentation and routing | Existing parent pack, documentation index, operator-map NDE row, registry NDE entry and dependency extras. [src/digitalmodel/nde/docs/agent-pack.md:L1-L117] [docs/README.md:L9-L17] [docs/maps/digitalmodel-operator-map.md:L55-L55] [docs/registry/module-routing.yaml:L335-L344] [pyproject.toml:L248-L255] |
 | Generated documentation discovery | The evidence indexes list the dedicated loader test file; their presence is discovery evidence rather than an adopted maturity or validation figure. [docs/audits/module-report-evidence.html:L695-L695] [docs/audits/module-report-evidence.json:L10261-L10261] |
 | Additional documentation discovery | UNVERIFIED: U2 — a public locator for 1 discovery file with an identifying path is not supplied; issue pending (4). |

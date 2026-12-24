@@ -15,6 +15,9 @@ import pandas as pd
 from pylife.stress.rainflow import FourPointDetector
 from pylife.stress.rainflow.recorders import LoopValueRecorder
 
+from digitalmodel.common.limits import within_limit
+from digitalmodel.common.validate import positive
+
 from .damage import miner_damage
 from .sn_curves import get_sn_curve
 
@@ -85,6 +88,7 @@ def rainflow_count(
     pd.DataFrame
         Columns: 'stress_range', 'mean_stress', 'cycles', in the unit of
         the input. Each row is one counted cycle (1.0) or half-cycle (0.5).
+        A constant or one-point history has no reversal and gives no row.
 
     Raises
     ------
@@ -119,6 +123,9 @@ def rainflow_count(
     if len(residuals) > 1:
         for i in range(len(residuals) - 1):
             sr = abs(residuals[i + 1] - residuals[i])
+            if sr == 0.0:
+                # A constant or one-point history has no reversal (#5965).
+                continue
             ms = (residuals[i] + residuals[i + 1]) / 2.0
             rows.append({"stress_range": float(sr), "mean_stress": float(ms), "cycles": 0.5})
 
@@ -152,6 +159,7 @@ def stress_histogram(
     -------
     pd.DataFrame
         Columns: 'stress_range' (bin centre) and 'cycles' (weighted sum).
+        Rows with a stress range of exactly 0 are left out.
         Compatible with :func:`~digitalmodel.fatigue.damage.miner_damage`.
 
     Raises
@@ -159,12 +167,21 @@ def stress_histogram(
     ValueError
         If explicit ``bin_edges`` leave out any cycle; dropping cycles would
         understate the damage.
+        If ``cycle_counts`` lacks the 'stress_range' or 'cycles' column.
     """
-    if cycle_counts.empty:
-        return pd.DataFrame(columns=["stress_range", "cycles"])
+    missing = [c for c in ("stress_range", "cycles") if c not in cycle_counts.columns]
+    if missing:
+        raise ValueError(f"cycle_counts lacks column(s) {missing}")
 
-    ranges = cycle_counts["stress_range"].values
-    weights = cycle_counts["cycles"].values
+    # A zero range does no damage; binning would move it to a positive bin
+    # centre (#5965), so it is left out before binning.
+    ranges = np.asarray(cycle_counts["stress_range"].values, dtype=float)
+    weights = np.asarray(cycle_counts["cycles"].values, dtype=float)
+    keep = ranges != 0.0
+    ranges = ranges[keep]
+    weights = weights[keep]
+    if ranges.size == 0:
+        return pd.DataFrame(columns=["stress_range", "cycles"])
 
     if bin_edges is None:
         lo = ranges.min()
@@ -236,6 +253,8 @@ def fatigue_life(
         - histogram : pd.DataFrame — binned stress histogram
         - cycle_count : pd.DataFrame — raw rainflow output
     """
+    # target_years=True was read as a 1-year target; 0 raised ZeroDivisionError.
+    positive("target_years", target_years)
     sn_curve = get_sn_curve(sn_curve_name, environment)
     cycles = rainflow_count(time_series)
     hist = stress_histogram(cycles, n_bins=n_bins)
@@ -264,7 +283,7 @@ def fatigue_life(
         "damage": total_damage,
         "life_factor": life_factor,
         "years_to_failure": years_to_failure,
-        "pass_fail": "PASS" if life_factor >= 1.0 else "FAIL",
+        "pass_fail": "PASS" if within_limit(1.0, life_factor) else "FAIL",
         "histogram": hist,
         "cycle_count": cycles,
     }

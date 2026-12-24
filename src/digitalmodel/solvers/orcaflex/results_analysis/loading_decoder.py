@@ -8,7 +8,7 @@ Decodes: hwl/lwl, 125km3/180km3, pb/sb, environmental conditions.
 import re
 import logging
 from typing import Dict, List, Optional, Tuple, Union
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 import pandas as pd
 from enum import Enum
@@ -59,6 +59,8 @@ class EnvironmentalConditions:
     wave_direction: Optional[float] = None   # Wave direction (degrees)
     wind_direction: Optional[float] = None   # Wind direction (degrees)
     current_direction: Optional[float] = None # Current direction (degrees)
+    # Headings found without a wave, wind or current name in front (degrees)
+    unassigned_directions: List[float] = field(default_factory=list)
 
 
 @dataclass
@@ -143,13 +145,31 @@ class LoadingDecoder:
             _B + r'curr?(?:ent)?[_\s-]*' + _NUM + r'\s*m/?s' + _END,  # curr 1.5 m/s
             _B + r'c[_\s]?' + _NUM + _END,                             # C 1.5
         ],
-        'direction': [
-            r'(?<![\d.])(\d+)\s*deg',                # 180 deg
-            _B + r'dir[_\s-]*(\d+)(?![\d.])',        # dir 180
-            r'(?<![\d.])(\d+)°',                     # 180°
-        ]
     }
     
+    # A heading belongs to the name written directly in front of it, as in
+    # "wave dir 180deg" or "wind_270deg". A heading without a name is kept in
+    # ``unassigned_directions``; the order of headings in a file name does not
+    # say which one is the wind (#4958).
+    DIRECTION_PATTERN = (
+        r'(?:(?<![a-z])(?P<name>waves?|swell|wind|curr(?:ent)?)[_\s-]*)?'
+        r'(?P<dir>(?<![a-z])(?:dir(?:ection)?|heading|hdg)[_\s-]*)?'
+        r'(?<![\d.])(?P<value>\d+(?:\.\d+)?)(?![\d.]*\d)'
+        r'(?P<unit>\s*(?:deg(?![a-z])|degrees?(?![a-z])|°))?'
+    )
+
+    # Whole-word names used to read environmental columns (#4958): "output"
+    # holds no "tp", and a wind direction or force is not a wind speed.
+    COLUMN_NAMES = {
+        'wave_height': re.compile(r'(?<![a-z])(hs|(wave|sig(nificant)?)[_\s-]*(wave[_\s-]*)?(height|hs))(?![a-z])'),
+        'wave_period': re.compile(r'(?<![a-z])(tp|(wave|peak)[_\s-]*(wave[_\s-]*)?(period|tp))(?![a-z])'),
+        'wind_speed': re.compile(r'(?<![a-z])wind(?![a-z])'),
+        'current_speed': re.compile(r'(?<![a-z])(current|curr)(?![a-z])'),
+    }
+    NOT_A_SPEED = re.compile(
+        r'(?<![a-z])(dir(ection)?|heading|hdg|deg(rees?)?|angle|forces?|loads?|moments?|'
+        r'tension|drag|pressure|area|coeff(icient)?|factor|height|period|gust|k?n|k?nm)(?![a-z])|°')
+
     def __init__(self):
         """Initialize loading decoder"""
         self.logger = logging.getLogger(f"{__name__}.{self.__class__.__name__}")
@@ -166,6 +186,7 @@ class LoadingDecoder:
                     re.compile(pattern, re.IGNORECASE) for pattern in patterns
                 ]
         
+        self.compiled_direction = re.compile(self.DIRECTION_PATTERN, re.IGNORECASE)
         self.compiled_env_patterns = {}
         for env_type, patterns in self.ENV_PATTERNS.items():
             self.compiled_env_patterns[env_type] = [
@@ -297,22 +318,18 @@ class LoadingDecoder:
                     env_conditions.current_speed = float(match.group(1))
                     break
             
-            # Extract directions (simplified - would need more context)
-            # One number matched by two patterns ("dir 180deg") counts once;
-            # directions are taken in their order in the text.
-            found = {}
-            for pattern in self.compiled_env_patterns['direction']:
-                for m in pattern.finditer(text):
-                    found.setdefault(m.start(1), float(m.group(1)))
-            direction_matches = [found[k] for k in sorted(found)]
-            
-            # Assign directions heuristically (first found goes to wave)
-            if len(direction_matches) > 0:
-                env_conditions.wave_direction = direction_matches[0]
-            if len(direction_matches) > 1:
-                env_conditions.wind_direction = direction_matches[1]
-            if len(direction_matches) > 2:
-                env_conditions.current_direction = direction_matches[2]
+            for match in self.compiled_direction.finditer(text):
+                if not (match['dir'] or match['unit']):
+                    continue  # a number that is not a heading
+                value = float(match['value'])
+                name = (match['name'] or '').lower()
+                attr = ('wind_direction' if name == 'wind'
+                        else 'current_direction' if name.startswith('curr')
+                        else 'wave_direction' if name else None)
+                if attr is None or getattr(env_conditions, attr) is not None:
+                    env_conditions.unassigned_directions.append(value)
+                else:
+                    setattr(env_conditions, attr, value)
         
         except (ValueError, AttributeError) as e:
             self.logger.debug(f"Error extracting environmental conditions: {e}")
@@ -333,7 +350,7 @@ class LoadingDecoder:
         water_level = WaterLevel.UNKNOWN
         volume_condition = VolumeCondition.UNKNOWN
         side_config = SideConfiguration.UNKNOWN
-        loading_phase = LoadingPhase.CONNECTED  # Default assumption for data files
+        loading_phase = LoadingPhase.UNKNOWN  # Column data does not state the phase (#4958)
         
         column_text = ' '.join(df.columns).lower()
         confidence_scores = []
@@ -387,58 +404,33 @@ class LoadingDecoder:
         return loading_conditions
     
     def _infer_environmental_from_data(self, df: pd.DataFrame) -> EnvironmentalConditions:
-        """Infer environmental conditions from data patterns"""
+        """Read environmental conditions from columns that name them.
+
+        A value is the mean of the first column whose name is a whole-word
+        match, when that mean lies in the plausible range below. Columns with
+        a direction, force or other quantity in the name are not speeds.
+        """
         env_conditions = EnvironmentalConditions()
-        
-        try:
-            # Look for wave-related columns
-            wave_cols = [col for col in df.columns 
-                        if any(wave_word in col.lower() 
-                              for wave_word in ['wave', 'hs', 'tp', 'elevation'])]
-            
-            if wave_cols:
-                # Try to extract typical wave parameters
-                for col in wave_cols:
-                    data = pd.to_numeric(df[col], errors='coerce').dropna()
-                    if len(data) > 0:
-                        data_range = data.max() - data.min()
-                        data_mean = abs(data.mean())
-                        
-                        # Heuristic classification
-                        if 'hs' in col.lower() or 'height' in col.lower():
-                            if 0.1 <= data_mean <= 10:  # Reasonable wave height range
-                                env_conditions.wave_height = round(data_mean, 1)
-                        
-                        elif 'tp' in col.lower() or 'period' in col.lower():
-                            if 3 <= data_mean <= 20:  # Reasonable wave period range
-                                env_conditions.wave_period = round(data_mean, 1)
-            
-            # Look for wind columns
-            wind_cols = [col for col in df.columns if 'wind' in col.lower()]
-            if wind_cols:
-                for col in wind_cols:
-                    data = pd.to_numeric(df[col], errors='coerce').dropna()
-                    if len(data) > 0:
-                        data_mean = abs(data.mean())
-                        if 0 <= data_mean <= 50:  # Reasonable wind speed range
-                            env_conditions.wind_speed = round(data_mean, 1)
-                            break
-            
-            # Look for current columns
-            current_cols = [col for col in df.columns 
-                           if any(curr_word in col.lower() 
-                                 for curr_word in ['current', 'curr', 'flow'])]
-            if current_cols:
-                for col in current_cols:
-                    data = pd.to_numeric(df[col], errors='coerce').dropna()
-                    if len(data) > 0:
-                        data_mean = abs(data.mean())
-                        if 0 <= data_mean <= 5:  # Reasonable current speed range
-                            env_conditions.current_speed = round(data_mean, 2)
-                            break
-        
-        except Exception as e:
-            self.logger.debug(f"Error inferring environmental conditions: {e}")
+        plausible = {  # attribute: (low, high, decimals)
+            'wave_height': (0.1, 10, 1),
+            'wave_period': (3, 20, 1),
+            'wind_speed': (0, 50, 1),
+            'current_speed': (0, 5, 2),
+        }
+        for attr, (low, high, decimals) in plausible.items():
+            for col in df.columns:
+                name = str(col).lower()
+                if not self.COLUMN_NAMES[attr].search(name):
+                    continue
+                if attr.endswith('_speed') and self.NOT_A_SPEED.search(name.replace('_', ' ')):
+                    continue
+                data = pd.to_numeric(df[col], errors='coerce').dropna()
+                if len(data) == 0:
+                    continue
+                mean = abs(data.mean())
+                if low <= mean <= high:
+                    setattr(env_conditions, attr, round(float(mean), decimals))
+                    break
         
         return env_conditions
     
@@ -495,14 +487,18 @@ class LoadingDecoder:
         
         # Combine environmental conditions
         if filename_cond.environmental and data_cond.environmental:
+            # A value of zero in the file name is a value, not a gap (#4958)
+            def first(attr):
+                value = getattr(filename_cond.environmental, attr)
+                return value if value is not None else getattr(data_cond.environmental, attr)
+
             combined.environmental = EnvironmentalConditions(
-                wave_height=filename_cond.environmental.wave_height or data_cond.environmental.wave_height,
-                wave_period=filename_cond.environmental.wave_period or data_cond.environmental.wave_period,
-                wind_speed=filename_cond.environmental.wind_speed or data_cond.environmental.wind_speed,
-                current_speed=filename_cond.environmental.current_speed or data_cond.environmental.current_speed,
-                wave_direction=filename_cond.environmental.wave_direction or data_cond.environmental.wave_direction,
-                wind_direction=filename_cond.environmental.wind_direction or data_cond.environmental.wind_direction,
-                current_direction=filename_cond.environmental.current_direction or data_cond.environmental.current_direction
+                **{attr: first(attr) for attr in (
+                    'wave_height', 'wave_period', 'wind_speed', 'current_speed',
+                    'wave_direction', 'wind_direction', 'current_direction')},
+                unassigned_directions=(
+                    filename_cond.environmental.unassigned_directions
+                    + data_cond.environmental.unassigned_directions),
             )
         elif filename_cond.environmental:
             combined.environmental = filename_cond.environmental

@@ -35,7 +35,7 @@ def handoff(tmp_path_factory):
     restored.load_from_disk(path)
     entry = restored.get_by_id("cylinder")
     coeffs = xlsx_to_hydro_coefficients(WORKBOOK)
-    results = rao_data_to_diffraction_results(entry.rao_data, coeffs)
+    results = rao_data_to_diffraction_results(entry.rao_data, coeffs, water_depth=100.0)
     return entry, results
 
 
@@ -192,7 +192,7 @@ def test_same_grid_from_different_workbook_cannot_claim_solver_provenance(handof
     coeffs = xlsx_to_hydro_coefficients(WORKBOOK)
     coeffs.source_sha256 = "0" * 64
     with pytest.raises(ValueError, match="same workbook"):
-        rao_data_to_diffraction_results(entry.rao_data, coeffs)
+        rao_data_to_diffraction_results(entry.rao_data, coeffs, water_depth=100.0)
 
 
 def test_period_workbook_sorts_rao_and_matrix_rows_together(tmp_path):
@@ -310,7 +310,7 @@ def test_infinite_frequency_added_mass_is_separate_from_solver_damping(handoff, 
 
 def test_offset_body_uses_global_phase_origin_in_vessel_coordinates(edited_workbook, tmp_path):
     path = edited_workbook(("Hydrostatics", "B5", 12.5))
-    outputs = convert_orcawave_xlsx_to_orcaflex(path, tmp_path)
+    outputs = convert_orcawave_xlsx_to_orcaflex(path, tmp_path, water_depth=100.0)
     native = yaml.safe_load(outputs["native_vessel_type"].read_text())
     draught = native["VesselTypes"][0]["Draughts"][0]
     assert draught["ReferenceOrigin"] == draught["DisplacementRAOs"]["RAOOrigin"] == [0, 0, 0]
@@ -319,7 +319,7 @@ def test_offset_body_uses_global_phase_origin_in_vessel_coordinates(edited_workb
 
 def test_rotated_body_keeps_the_other_outputs(edited_workbook, tmp_path):
     path = edited_workbook(("Summary", "D104", 90))
-    outputs = convert_orcawave_xlsx_to_orcaflex(path, tmp_path)
+    outputs = convert_orcawave_xlsx_to_orcaflex(path, tmp_path, water_depth=100.0)
     assert "native_vessel_type" not in outputs
     assert not list(tmp_path.glob("*_native.yml"))
     for name in ("vessel_type", "rao_csv", "added_mass_csv", "damping_csv", "excel", "summary"):
@@ -332,7 +332,7 @@ def test_rotated_body_keeps_the_other_outputs(edited_workbook, tmp_path):
 def test_unqualified_matrices_cannot_be_exported_as_native(handoff, tmp_path, provenance):
     entry, _ = handoff
     coeffs = None if provenance == "placeholder" else xlsx_to_hydro_coefficients(WORKBOOK)
-    results = rao_data_to_diffraction_results(entry.rao_data, coeffs, matrix_source="unknown")
+    results = rao_data_to_diffraction_results(entry.rao_data, coeffs, matrix_source="unknown", water_depth=100.0)
     for family in (results.added_mass, results.damping):
         assert {m.source for m in family.matrices} == {provenance}
     with pytest.raises(ValueError, match="solver matrices"):
@@ -346,7 +346,7 @@ def test_native_reader_cannot_pair_displaced_rao_and_matrix_grids(edited_workboo
         ("Displacement RAOs", "B12", 0.15),
     )
     with pytest.raises(ValueError, match="frequency grid"):
-        convert_orcawave_xlsx_to_orcaflex(path, tmp_path)
+        convert_orcawave_xlsx_to_orcaflex(path, tmp_path, water_depth=100.0)
 
 
 def test_signed_phase_lead_and_degree_amplitude_are_not_converted_twice(edited_workbook, tmp_path):
@@ -355,7 +355,7 @@ def test_signed_phase_lead_and_degree_amplitude_are_not_converted_twice(edited_w
         (sheet, "I9", "deg/m"), (sheet, "K9", "deg/m"), (sheet, "M9", "deg/m"),
         (sheet, "K10", 2.75), (sheet, "L10", -47.5),
     )
-    outputs = convert_orcawave_xlsx_to_orcaflex(path, tmp_path)
+    outputs = convert_orcawave_xlsx_to_orcaflex(path, tmp_path, water_depth=100.0)
     native = yaml.safe_load(outputs["native_vessel_type"].read_text())
     draught = native["VesselTypes"][0]["Draughts"][0]
     row = draught["DisplacementRAOs"]["RAOs"][0][RAO_TABLE][0]

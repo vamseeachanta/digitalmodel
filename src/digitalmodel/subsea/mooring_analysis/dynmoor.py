@@ -66,11 +66,12 @@ Faithfulness notes (all deliberate):
 * All arithmetic is float64. The legacy binary is default ``REAL*4``;
   agreement with it is therefore limited to single precision (~1e-6
   relative), which the validation tolerances reflect.
-* ``PARSHIP`` legacy quirks are preserved: the truncated
-  ``PI = 3.1415279`` (a typo in the source), and the *implicit INTEGER*
-  passing-ship length ``L2`` in blank COMMON, which truncates the passing
-  ship length to a whole foot and makes the Simpson step
-  ``step2 = L2/NT`` an integer division.
+* ``PARSHIP`` keeps one legacy quirk: the truncated ``PI = 3.1415279``
+  (a typo in the source). The legacy *implicit INTEGER* passing-ship
+  length ``L2`` is not kept (issue 5972): the passing hull now uses 50
+  equal intervals of ``L2/NT`` over the exact, possibly fractional,
+  length. Lengths that are whole multiples of 50 ft give the legacy
+  result.
 * All three catenary models evaluate the fitted spring law in percent of
   the spring's own breaking strength.
 * ``SUB`` uses friction coefficient times submerged weight as the grounded
@@ -100,6 +101,7 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 from typing import Optional, Sequence
+from digitalmodel.common import validate as _v
 
 __all__ = [
     "GRAVITY_FT_S2",
@@ -792,6 +794,11 @@ def interp_table(table: LineTable, distance_ft: float) -> tuple[float, float]:
     supported excursion range. For coordinate inputs, obtain the distance
     with ``table.span_from_coordinates(fairlead, anchor)``.
     """
+    for _name in ("h", "ha", "p", "t", "bottom_slope_deg"):
+        _values = getattr(table, _name, None)
+        if _values is not None:
+            for _i, _value in enumerate(_values if hasattr(_values, "__iter__") else [_values]):
+                _v.finite(f"table.{_name}[{_i}]", _value)
     _check_excursion(table, distance_ft)
     n = N_TABLE
     idx = None
@@ -832,6 +839,11 @@ def anchor_pull(table: LineTable, horizontal_lb: float) -> tuple[float, float]:
     negative or nonfinite tension): the table has no qualified row there, and
     quadratic extrapolation reported an unbounded anchor pull (#4278 item 39).
     """
+    for _name in ("h", "ha", "p", "t", "bottom_slope_deg"):
+        _values = getattr(table, _name, None)
+        if _values is not None:
+            for _i, _value in enumerate(_values if hasattr(_values, "__iter__") else [_values]):
+                _v.finite(f"table.{_name}[{_i}]", _value)
     # Same one-rounding-step endpoint allowance as _check_excursion.
     if not 0.0 <= horizontal_lb <= math.nextafter(table.h[-1], math.inf):
         raise ValueError(
@@ -881,6 +893,11 @@ def qinter_table(table: LineTable, distance_ft: float) -> tuple[float, float]:
     at a fairlead-anchor horizontal distance. Uses the same excursion
     range and slack row as interp_table. For coordinate inputs, obtain the
     distance with ``table.span_from_coordinates(fairlead, anchor)``."""
+    for _name in ("h", "ha", "p", "t", "bottom_slope_deg"):
+        _values = getattr(table, _name, None)
+        if _values is not None:
+            for _i, _value in enumerate(_values if hasattr(_values, "__iter__") else [_values]):
+                _v.finite(f"table.{_name}[{_i}]", _value)
     _check_excursion(table, distance_ft)
     if distance_ft <= table.u[0]:
         return table.z[0], table.vertical_anchor_pull_lb[0] / 1000.0
@@ -984,6 +1001,7 @@ def solve_pretension(
 
 def anchor_position(line: DynmoorLine, horizontal_distance_ft: float):
     """Anchor coordinates for a fairlead-anchor distance along the line."""
+    _v.non_negative("horizontal_distance_ft", horizontal_distance_ft)
     gamma = line.angle_deg * _DEG
     return (
         line.fairlead_x_ft + horizontal_distance_ft * math.cos(gamma),
@@ -1087,6 +1105,18 @@ class Fender:
         )
 
 
+def _require_finite(**values: float) -> None:
+    for name, value in values.items():
+        if not math.isfinite(value):
+            raise ValueError(f"{name} must be finite")
+
+
+def _require_positive(**values: float) -> None:
+    for name, value in values.items():
+        if not math.isfinite(value) or value <= 0:
+            raise ValueError(f"{name} must be finite and positive")
+
+
 def fender_forces(
     fenders: Sequence[Fender], sway_ft: float, yaw_rad: float, side: int = 1
 ):
@@ -1095,8 +1125,10 @@ def fender_forces(
     ``side`` is ISIDE: fenders engage for positive local deflection when
     ``side >= 0``, negative when ``side < 0``.
     """
+    _require_finite(sway_ft=sway_ft, yaw_rad=yaw_rad, side=side)
     per_fender: list[float] = []
     for fen in fenders:
+        _require_finite(station_x_ft=fen.station_x_ft, initial_gap_ft=fen.initial_gap_ft)
         y = sway_ft + fen.station_x_ft * yaw_rad - fen.initial_gap_ft
         engaged = (y < 0.0) if side < 0 else (y > 0.0)
         if not engaged:
@@ -1153,6 +1185,8 @@ def wind_height_coefficient(height_ft: float) -> float:
     The legacy cascade leaves CH undefined at exactly 50 ft; this port
     treats ``height <= 50`` as 1.0.
     """
+    _v.positive("height_ft", height_ft)
+    _require_finite(height_ft=height_ft)
     ch = 1.0
     for threshold, value in _WCOEF_STEPS:
         if height_ft > threshold:
@@ -1206,6 +1240,8 @@ def static_wind_force(
 ):
     """Steady wind force (lb, lb, lb-ft) as applied in OSCILL:
     ``FWD = -(WNFF cos, WNFL sin, WNMY sin)(theta_rel) * V^2/10``."""
+    _v.non_negative("wind_speed_knots", wind_speed_knots)
+    _require_finite(wind_direction_deg=wind_direction_deg, yaw_rad=yaw_rad)
     thetr = wind_direction_deg * _DEG - yaw_rad
     fac = wind_speed_knots * wind_speed_knots / 10.0
     return (
@@ -1249,19 +1285,30 @@ def parship_forces(
     (midship-to-midship, XI in the source); ``speed_fps`` is the speed
     over ambient (SOA, ft/s). Returns surge/sway lb and yaw lb-ft.
 
-    Legacy quirks preserved: the passing length is truncated to a whole
-    foot and the passing-side Simpson step uses integer division
-    (implicit-INTEGER ``L2`` in blank COMMON); ``PI = 3.1415279``.
+    The passing hull is split into ``NT`` equal intervals of ``L2 / NT``
+    over the exact passer length (Wang 1975; Varyani et al., MARSIM'03,
+    Eqs. 2.4-2.9). The legacy code truncated ``L2`` to a whole foot, placed
+    stations at ``(i * L2) // NT`` (uneven intervals) and weighted them with
+    the step ``L2 // NT``; when ``L2`` was not a multiple of 50 ft this was
+    wrong by an amount with no fixed bound or sign (issue 5972).
+    Legacy quirk preserved: ``PI = 3.1415279``.
     """
+    _require_positive(
+        moored_length_ft=moored_length_ft, passing_length_ft=passing_length_ft,
+        separation_ft=separation_ft, water_depth_ft=water_depth_ft,
+        moored_midship_area_ft2=moored_midship_area_ft2,
+        passing_midship_area_ft2=passing_midship_area_ft2,
+    )
+    _require_finite(stagger_ft=stagger_ft, speed_fps=speed_fps)
     l1 = moored_length_ft
     a1 = moored_midship_area_ft2
     a2 = passing_midship_area_ft2
     nt = _PARSHIP_NT
-    l2 = int(passing_length_ft)  # implicit INTEGER L2
+    l2 = float(passing_length_ft)
     step = l1 / nt
-    step2 = float(l2 // nt)  # integer division L2/NT
+    step2 = l2 / nt
     x1 = [i * l1 / nt - l1 / 2.0 for i in range(nt + 1)]
-    x2 = [float((i * l2) // nt) - l2 / 2.0 for i in range(nt + 1)]
+    x2 = [i * l2 / nt - l2 / 2.0 for i in range(nt + 1)]
 
     def ds1(x: float) -> float:
         return -8.0 * x / (l1 * l1) * a1
@@ -1273,7 +1320,7 @@ def parship_forces(
 
     def y_funcs(x: float, xx: float, eta: float) -> tuple[float, float]:
         """Subroutine Y: kernel pair (func1 -> sway, func2 -> surge)."""
-        base = -8.0 * xx / float(l2 * l2) * a2
+        base = -8.0 * xx / (l2 * l2) * a2
         den = ((xx - x + stagger_ft) ** 2 + eta * eta) ** 1.5
         return base / den, base * (xx - x + stagger_ft) / den
 
@@ -1377,6 +1424,14 @@ def pership_forces(
     zero outside ``-2 <= x/L <= 2`` (the caller's cutoff in the legacy
     time loop).
     """
+    _require_positive(
+        moored_length_ft=moored_length_ft, passing_length_ft=passing_length_ft,
+        moored_displacement_kips=moored_displacement_kips,
+        passing_displacement_kips=passing_displacement_kips,
+        passing_draft_ft=passing_draft_ft, water_depth_ft=water_depth_ft,
+        separation_ft=separation_ft,
+    )
+    _require_finite(stagger_ft=stagger_ft, speed_fps=speed_fps)
     dr = passing_displacement_kips / moored_displacement_kips
     t_over_wd = passing_draft_ft / water_depth_ft
     cls_over_sl = separation_ft / moored_length_ft
@@ -1459,6 +1514,13 @@ def passing_ship_sweep(
     """
     if mode not in ("parallel", "perpendicular"):
         raise ValueError(f"mode must be parallel or perpendicular, got {mode!r}")
+    _require_positive(moored_length_ft=moored_length_ft, separation_ft=separation_ft,
+                      moored_beam_ft=moored_beam_ft, passing_beam_ft=passing_beam_ft)
+    _require_finite(current_knots=current_knots, current_direction_deg=current_direction_deg)
+    if direction not in (-1, 1):
+        raise ValueError("direction must be -1 or 1")
+    if not math.isfinite(speed_knots) or speed_knots < 0:
+        raise ValueError("speed_knots must be finite and >= 0")
     if mode == "parallel":
         if separation_ft <= passing_beam_ft / 2.0 + moored_beam_ft / 2.0:
             raise ValueError(

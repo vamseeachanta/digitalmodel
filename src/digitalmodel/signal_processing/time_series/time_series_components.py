@@ -98,7 +98,7 @@ class TimeSeriesComponents:
         """
         Sample Window average fft
         """
-        time_vector, signal, time_step, peak_period = self.get_sample_time_series(cfg)
+        time_vector, signal, time_step, peak_period = self.get_sample_time_series(cfg.get("fft"))
         average_fft_df = self.fft_window_analysis(cfg, signal, time_step)
         signal_dict = {"time_trace": signal, "fft": average_fft_df}
         filtered_signal_dict = None
@@ -111,7 +111,7 @@ class TimeSeriesComponents:
         """
         Sample analysis for time series
         """
-        time_vector, signal, time_step, peak_period = self.get_sample_time_series(cfg)
+        time_vector, signal, time_step, peak_period = self.get_sample_time_series(cfg.get("fft"))
         signal_dict, filtered_signal_dict = self.run_simple_fft_example(
             cfg, signal, time_step
         )
@@ -264,11 +264,11 @@ class TimeSeriesComponents:
         )
 
     def filter_spectrum(self, cfg, average_fft_df):
-        cfg_fft = cfg["fft"].copy()
-        if cfg_fft.__contains__("filter") and cfg_fft["filter"]["flag"]:
-            min_frequency = cfg_fft["filter"].get("min_frequency", None)
-            max_frequency = cfg_fft["filter"].get("max_frequency", None)
-
+        cfg_filter = cfg["fft"].get("filter") or {}
+        if not cfg_filter.get("flag", False):
+            return average_fft_df  # filter off or absent: unfiltered (#6332)
+        min_frequency = cfg_filter.get("min_frequency", None)
+        max_frequency = cfg_filter.get("max_frequency", None)
         fft_freq = average_fft_df["fft_freq"]
         index_selected = (fft_freq > min_frequency) & (fft_freq < max_frequency)
         average_fft_df = average_fft_df[index_selected].copy()
@@ -305,8 +305,8 @@ class TimeSeriesComponents:
                 sum_window_fft["fft"] = sum_window_fft["fft"] + window_fft["fft"]
 
         average_fft_df = sum_window_fft.copy()
-        average_fft_df["power"] = average_fft_df["power"] / (number_of_windows + 1)
-        average_fft_df["fft"] = average_fft_df["fft"] / (number_of_windows + 1)
+        average_fft_df["power"] = average_fft_df["power"] / number_of_windows
+        average_fft_df["fft"] = average_fft_df["fft"] / number_of_windows
 
         if cfg_fft["window"]["moving_average"]["flag"]:
             rolling_window_size = cfg_fft["window"]["moving_average"]["window_size"]
@@ -651,8 +651,21 @@ class TimeSeriesComponents:
         """
         logging.debug("Rainflow count from time series ... BEGIN")
 
+        # A NaN sample silently drops every range that crosses it (#5966), so
+        # refuse non-finite input as fatigue.rainflow_count does.
+        if hasattr(time_series, "__len__"):
+            values = np.asarray(time_series, dtype=float)
+        else:
+            values = np.fromiter(time_series, dtype=float)
+        if not np.all(np.isfinite(values)):
+            bad = np.flatnonzero(~np.isfinite(values))
+            raise ValueError(
+                "time_series must not contain NaN or infinite values "
+                f"(first at index {int(bad[0])})"
+            )
+
         df_columns = ["range", "mean", "count", "i_start", "i_end"]
-        df = pd.DataFrame(rainflow.extract_cycles(time_series), columns=df_columns)
+        df = pd.DataFrame(rainflow.extract_cycles(values), columns=df_columns)
         dict = df.to_dict()
 
         logging.debug("Rainflow count from time series ... END")

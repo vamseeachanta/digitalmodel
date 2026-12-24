@@ -16,6 +16,8 @@ from numbers import Integral
 from pathlib import Path
 from typing import Literal
 
+from digitalmodel.common.limits import within_limit
+
 # API 579-1 Table 4-4: default RSF_allowable for Level 1/2
 RSF_ALLOWABLE = 0.90
 
@@ -38,7 +40,17 @@ def calculate_rsf(
 
     Returns:
         dict with rsf, ffs_acceptable, mawp_ratio, metal_loss_fraction.
+        ``ffs_acceptable`` requires both ``rsf >= RSF_ALLOWABLE`` and
+        ``t_measured >= t_required`` (issue #3279, A52).
+
+    Raises:
+        ValueError: A thickness is non-finite, ``t_nominal`` or
+            ``t_required`` is not positive, or ``t_measured`` is negative.
     """
+    for name, value in (("t_measured", t_measured), ("t_required", t_required),
+                        ("t_nominal", t_nominal)):
+        if not _is_finite(value):
+            raise ValueError(f"{name} must be a finite number")
     if t_nominal <= 0:
         raise ValueError("t_nominal must be positive")
     if t_required <= 0:
@@ -49,10 +61,12 @@ def calculate_rsf(
     # RSF: ratio of actual to nominal thickness (Level 1 conservative)
     rsf = t_measured / t_nominal
     # Refined RSF for MAWP comparison
-    rsf_refined = t_measured / t_required if t_required > 0 else 0.0
-    ffs_acceptable = rsf >= RSF_ALLOWABLE
+    rsf_refined = t_measured / t_required
+    # The nominal-wall ratio alone cannot establish acceptance: a measured
+    # wall below the required wall fails irrespective of rsf (#3279, A52).
+    ffs_acceptable = within_limit(RSF_ALLOWABLE, rsf) and within_limit(t_required, t_measured)
     # MAWP scales linearly with remaining thickness
-    mawp_ratio = t_measured / t_required if t_required > 0 else 0.0
+    mawp_ratio = t_measured / t_required
     metal_loss_fraction = (t_nominal - t_measured) / t_nominal
 
     return {
@@ -121,10 +135,10 @@ def check_ffs_level1(
     # Barlow MAWP with measured thickness
     mawp_psi = (2.0 * smys_psi * weld_efficiency * t_measured) / outer_diameter_in
 
-    pressure_capacity_ok = mawp_psi >= design_pressure_psi
+    pressure_capacity_ok = within_limit(design_pressure_psi, mawp_psi)
     acceptable = (
-        rsf_result["rsf"] >= RSF_ALLOWABLE
-        and t_measured >= t_required
+        within_limit(RSF_ALLOWABLE, rsf_result["rsf"])
+        and within_limit(t_required, t_measured)
         and pressure_capacity_ok
     )
     remaining_pressure_fraction = mawp_psi / design_pressure_psi
@@ -133,7 +147,7 @@ def check_ffs_level1(
         "acceptable": acceptable,
         "rsf": rsf_result["rsf"],
         "mawp_psi": mawp_psi,
-        "mawp_reduced": mawp_psi < design_pressure_psi,
+        "mawp_reduced": not within_limit(design_pressure_psi, mawp_psi),
         "remaining_pressure_fraction": remaining_pressure_fraction,
         "metal_loss_fraction": rsf_result["metal_loss_fraction"],
     }
@@ -337,7 +351,7 @@ def process_ut_grid(
     t_min = min(flat)
     t_max = max(flat)
     t_avg = sum(flat) / len(flat)
-    critical_points = sum(1 for v in flat if v < t_required)
+    critical_points = sum(1 for v in flat if not within_limit(t_required, v))
     metal_loss_pct = (t_nominal - t_avg) / t_nominal * 100
 
     return {

@@ -17,6 +17,8 @@ from digitalmodel.current_loads.codes import (
     REFERENCE_CASE,
     CodeBasis,
     dnv_cd_steady,
+    PostCriticalReynoldsWarning,
+    dnv_cd_reynolds_check,
     reference_bases,
     reference_spread,
     spread_by_step,
@@ -41,7 +43,7 @@ from digitalmodel.current_loads.profiles import (
 from digitalmodel.current_loads.sources import CodeValue, MissingCodeValue, load_register
 
 __all__ = [
-    "PROFILE_RULES", "REFERENCE_CASE", "CodeBasis", "dnv_cd_steady", "reference_bases",
+    "PROFILE_RULES", "REFERENCE_CASE", "CodeBasis", "PostCriticalReynoldsWarning", "dnv_cd_reynolds_check", "dnv_cd_steady", "reference_bases",
     "reference_spread", "spread_by_step", "spread_summary", "spread_table_markdown", "RHO_SEAWATER", "MemberLoad",
     "drag_per_metre", "member_load", "reynolds_number", "CurrentProfile", "PowerLawProfile",
     "SumProfile", "TabulatedProfile", "linear_shear_profile", "slab_profile", "CodeValue",

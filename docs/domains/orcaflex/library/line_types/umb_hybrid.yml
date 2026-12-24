@@ -2,14 +2,16 @@
 # Category: line_types
 # Generated: 2026-01-19 08:13:51
 # Description: Hybrid with high power capacity
+# Units: OrcaFlex SI, te/m, kN, kN.m^2 (#5434: kg/m, N and N.m^2 divided by 1000)
+# Illustrative equivalent properties only (#4007). Manufacturer data are not established.
 # NOTE: No section header - properties only for IncludeFile
 OD: 0.14
 ID: 0.0
-MassPerUnitLength: 32.5
-EA: 405000000.0
+MassPerUnitLength: 0.0325
+EA: 405000.0
 CompressionIsLimited: Yes
 EI:
-- 350000.0
+- 350.0
 - ~
 GJ: 0
 PoissonRatio: 0.5

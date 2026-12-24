@@ -28,26 +28,79 @@ Noble Denton 0027/ND; API RP 2MET.
 from __future__ import annotations
 
 import json
+import math
+from numbers import Real
 from pathlib import Path
 from typing import Any
+
+from digitalmodel.common import validate
+from digitalmodel.common.limits import within_limit
+
+
+def _positive(**values: float) -> None:
+    """Accept Python or NumPy real scalars that are finite and > 0 (#6413).
+
+    Booleans (including ``numpy.bool_``), None, text and sequences raise
+    TypeError; NaN, infinity, zero and negatives raise ValueError.
+    """
+    for name, value in values.items():
+        validate.positive(name, value)
+
+
+def _validate_windows(windows: list[float], record_hours: float) -> None:
+    _positive(record_hours=record_hours)
+    if any(not math.isfinite(hours) or hours < 0 for hours in windows):
+        raise ValueError("windows must contain finite durations >= 0")
+
+
+def _reading(hs: Any) -> float:
+    """One Hs reading as a float: a real number (NumPy scalars included), not
+    a boolean and not infinite. NaN and negatives (-99) pass as missing."""
+    if isinstance(hs, bool) or not isinstance(hs, Real):
+        raise ValueError(f"Hs readings must be real numbers, got {hs!r}")
+    value = float(hs)
+    if math.isinf(value):
+        raise ValueError("Hs readings must not be infinite (#6414)")
+    return value
+
+
+def window_spans(
+    hs_timeseries: list[float], hs_limit: float, time_step_hours: float
+) -> list[dict[str, float]]:
+    """Each window in time order: ``start_hours`` from the start of the record
+    and ``duration_hours`` (consecutive samples at or below the limit times the
+    step), from one pass over the series.
+
+    Short runs and runs that touch either end of the record are included; the
+    list is empty when no sample qualifies. A missing reading (negative, such
+    as -99, or NaN) ends a window and stays in the record (#5369). An infinite
+    reading, a boolean or a non-number raises ``ValueError`` (#6414).
+    """
+    _positive(hs_limit=hs_limit, time_step_hours=time_step_hours)
+    readings = [_reading(hs) for hs in hs_timeseries]
+    windows: list[dict[str, float]] = []
+    run, start = 0, 0
+    for index, hs in enumerate(readings):
+        if hs >= 0 and within_limit(hs, hs_limit):
+            if run == 0:
+                start = index
+            run += 1
+        else:
+            if run > 0:
+                windows.append({"start_hours": start * time_step_hours,
+                                "duration_hours": run * time_step_hours})
+            run = 0
+    if run > 0:
+        windows.append({"start_hours": start * time_step_hours,
+                        "duration_hours": run * time_step_hours})
+    return windows
 
 
 def window_lengths_hours(
     hs_timeseries: list[float], hs_limit: float, time_step_hours: float
 ) -> list[float]:
-    """Durations (hours) of each continuous spell with Hs <= hs_limit."""
-    windows: list[float] = []
-    run = 0
-    for hs in hs_timeseries:
-        if hs <= hs_limit:
-            run += 1
-        else:
-            if run > 0:
-                windows.append(run * time_step_hours)
-            run = 0
-    if run > 0:
-        windows.append(run * time_step_hours)
-    return windows
+    """Durations in hours. Missing readings break a spell and stay in the record."""
+    return [w["duration_hours"] for w in window_spans(hs_timeseries, hs_limit, time_step_hours)]
 
 
 WORKABILITY_BASIS = (
@@ -59,6 +112,7 @@ WORKABILITY_BASIS = (
 
 def calm_hours_pct(windows: list[float], record_hours: float) -> float:
     """Percentage of record hours at or below the limit, any window length."""
+    _validate_windows(windows, record_hours)
     return 100.0 * sum(windows) / record_hours
 
 
@@ -70,7 +124,9 @@ def window_workability(
     A window is usable when its unrounded duration is at least
     ``required_duration_hours``.
     """
-    usable = [hours for hours in windows if hours >= required_duration_hours]
+    _validate_windows(windows, record_hours)
+    _positive(required_duration_hours=required_duration_hours)
+    usable = [hours for hours in windows if within_limit(required_duration_hours, hours)]
     return len(usable), 100.0 * sum(usable) / record_hours
 
 
@@ -95,17 +151,16 @@ def assess_weather_window(
 
     if not hs_timeseries:
         raise ValueError("hs_timeseries must be a non-empty list")
-    if hs_limit <= 0.0:
-        raise ValueError("hs_limit must be positive")
-    if required_duration_hours <= 0.0:
-        raise ValueError("required_duration_hours must be positive")
-    if time_step_hours <= 0.0:
-        raise ValueError("time_step_hours must be positive")
+    if required_workability_pct is not None and not 0 <= required_workability_pct <= 100:
+        raise ValueError("required_workability_pct must be in [0, 100]")
 
+    spans = window_spans(hs_timeseries, hs_limit, time_step_hours)
+    windows = [span["duration_hours"] for span in spans]
+    # The persistence helper counts anything below the limit, including -99.
+    heights = np.asarray(hs_timeseries, dtype=float)
     persistence = analyse_persistence(
-        np.asarray(hs_timeseries, dtype=float), hs_limit, time_step_hours
+        np.where(heights < 0, np.nan, heights), hs_limit, time_step_hours
     )
-    windows = window_lengths_hours(hs_timeseries, hs_limit, time_step_hours)
     total_hours = len(hs_timeseries) * time_step_hours
     num_viable, workability_pct = window_workability(
         windows, required_duration_hours, total_hours
@@ -113,7 +168,8 @@ def assess_weather_window(
     calm_pct = calm_hours_pct(windows, total_hours)
     has_window = num_viable > 0
     workability_ok = (
-        required_workability_pct is None or workability_pct >= required_workability_pct
+        required_workability_pct is None
+        or within_limit(required_workability_pct, workability_pct)
     )
     status = "pass" if has_window and workability_ok else "fail"
 
@@ -128,6 +184,7 @@ def assess_weather_window(
         "workability_basis": WORKABILITY_BASIS,
         "required_workability_pct": required_workability_pct,
         "longest_window_hours": max(windows, default=0.0),
+        "windows": spans,
         "mean_window_hours": persistence.mean_window_hours,
         "p10_window_hours": persistence.p10_window_hours,
         "p90_window_hours": persistence.p90_window_hours,

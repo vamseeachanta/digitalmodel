@@ -75,12 +75,31 @@ def test_clay_over_dense_sand_case(penetration_m, capacity_mn, tip_condition):
 def test_80_m_case_by_hand():
     # Sand from 40 to 80 m: 0.46 x 320 = 147 kPa > 96, so f = 96 kPa throughout:
     # pi x 2 x 40 x 96 = 24,127 kN. Tip: 40 x 720 = 28.8 MPa > 10, so q A = 10,000 pi = 31,416 kN.
-    result = axial_capacity(2.0, 80.0, clay_over_sand(80))
+    result = axial_capacity(2.0, 80.0, clay_over_sand(80), tip_condition="closed")
     assert result.end_bearing_kn == pytest.approx(31416, abs=1)
-    clay = axial_capacity(2.0, 40.0, clay_over_sand(80)[:40])
+    clay = axial_capacity(2.0, 40.0, clay_over_sand(80)[:40], tip_condition="closed")
     assert result.skin_friction_kn - clay.skin_friction_kn == pytest.approx(24127, abs=1)
-    assert result.tip_condition == "plugged (assumed)"
+    assert result.tip_condition == "closed (stated by the caller)"
     assert result.sand_sources == ["API RP 2GEO (2011) Sec. 8.1.4, Table 1, dense sand"]
+
+
+def test_50_m_case_is_unplugged_and_needs_the_wall():
+    # Issue #5201, wall 50 mm. Tip: 40 x 420 = 16.8 MPa > 10, so plugged 10,000 pi = 31,416 kN.
+    # Sand 40 to 50 m: 0.46 x 320 = 147 > 96 kPa: pi x 2 x 10 x 96 = 6,031.9 kN.
+    # Clay: f = alpha su, alpha = 0.5 (su/8z)^-0.5 or 0.5 (su/8z)^-0.25, 1 m layers: 11,199 kN.
+    # Qf = 17,231 kN. Unplugged: 31,416 x (1 - 0.95^2) + 0.95 x 17,231 = 3,063 + 16,369 = 19,432 kN.
+    layers = clay_over_sand(50)
+    with pytest.raises(ValueError, match="not taken as plugged by default"):
+        axial_capacity(2.0, 50.0, layers)
+    with pytest.raises(ValueError, match="give wall_thickness_m"):
+        axial_capacity(2.0, 50.0, layers, wall_thickness_m=0.05, tip_condition="closed")
+    result = axial_capacity(2.0, 50.0, layers, wall_thickness_m=0.050)
+    assert result.tip_condition == "unplugged"
+    assert result.skin_friction_kn == pytest.approx(17231, abs=10)
+    assert result.end_bearing_kn == pytest.approx(19432, abs=10)
+    assert result.total_capacity_kn == pytest.approx(36660, abs=10)
+    closed = axial_capacity(2.0, 50.0, layers, tip_condition="closed")
+    assert closed.total_capacity_kn == pytest.approx(48650, abs=10)  # 1.33 times
 
 
 def test_short_wide_pile_is_unplugged():
@@ -98,7 +117,7 @@ def test_caller_supplied_parameters_need_all_four_and_a_source():
     layer = {"type": "sand", "thickness_m": 10.0, "sigma_v_kpa": 100.0}
     own = dict(beta=0.30, limiting_friction_kpa=25.0, nq=10.0, limiting_bearing_kpa=800.0,
                source="site CPT report")
-    result = axial_capacity(1.0, 10.0, [{**layer, "sand_parameters": own}])
+    result = axial_capacity(1.0, 10.0, [{**layer, "sand_parameters": own}], tip_condition="closed")
     assert result.skin_friction_kn == pytest.approx(math.pi * 10 * 25)
     assert result.end_bearing_kn == pytest.approx(800 * math.pi / 4)
     assert result.sand_sources == ["site CPT report"]

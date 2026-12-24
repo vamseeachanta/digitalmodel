@@ -182,6 +182,37 @@ def test_wider_spacing_reduces_wake_loss(iea):
     assert loss(10.0) < loss(5.0)
 
 
+def test_kept_farm_table_cannot_be_altered_through_a_returned_table(iea):
+    # Issue #2313: the kept table must survive write-flag restoration, in-place
+    # shape changes, deepcopy and pickle of a returned table.
+    import copy
+    import pickle
+
+    layout = Layout([0.0, 1000.0], [0.0, 0.0])
+    first = farm_table(layout, iea, "gaussian", direction_step_deg=45.0)
+    power = first.turbine_power_kw.copy()
+    speeds = first.speeds.copy()
+
+    with pytest.raises(ValueError):
+        first.turbine_power_kw.flags.writeable = True
+    with pytest.raises(ValueError):
+        first.turbine_power_kw[...] = 0.0
+    first.speeds.shape = (1, -1)
+    for clone in (copy.deepcopy(first), pickle.loads(pickle.dumps(first))):
+        try:
+            clone.turbine_power_kw.flags.writeable = True
+            clone.turbine_power_kw[...] = 0.0
+        except ValueError:
+            pass  # a read-only clone is also acceptable
+        clone.speeds.shape = (1, -1)
+
+    again = farm_table(layout, iea, "gaussian", direction_step_deg=45.0)
+    assert again.speeds.shape == speeds.shape
+    np.testing.assert_array_equal(again.speeds, speeds)
+    np.testing.assert_array_equal(again.turbine_power_kw, power)
+    assert again.turbine_power_kw is not first.turbine_power_kw
+
+
 # --- waves ------------------------------------------------------------------
 
 
@@ -336,3 +367,31 @@ def test_capital_cost_labels_and_totals():
     c = capital_cost(q, r)
     assert c["total_usd"] == pytest.approx(1.1 * 5000.0)
     assert {x["basis"] for x in c["lines"]} == {"allowance", "bottom-up", "fraction of hard cost"}
+
+
+def test_farm_table_is_kept_by_value_and_read_only(iea, monkeypatch):
+    from digitalmodel.wind_energy import wake
+
+    monkeypatch.setattr(wake, "_KEPT_TABLES", {})
+    calls, tabulate = [], wake._tabulate
+    monkeypatch.setattr(wake, "_tabulate", lambda *a: calls.append(1) or tabulate(*a))
+    lay = grid_layout(1, 3, 7 * 240.0, 0.0)
+    first = farm_table(lay, iea, "jensen", direction_step_deg=90.0)
+    again = farm_table(grid_layout(1, 3, 7 * 240.0, 0.0), iea, "jensen", direction_step_deg=90.0)
+    assert len(calls) == 1
+    np.testing.assert_array_equal(again.turbine_power_kw, first.turbine_power_kw)
+    with pytest.raises(ValueError, match="read-only"):
+        first.turbine_power_kw[0] = 0.0
+    lay.x[2] += 240.0  # changed in place: a different farm
+    moved = farm_table(lay, iea, "jensen", direction_step_deg=90.0)
+    farm_table(lay, iea.at_density(1.1), "jensen", direction_step_deg=90.0)
+    farm_table(lay, iea, "jensen", k=0.05, direction_step_deg=90.0)
+    assert len(calls) == 4
+    assert moved.farm_power_kw[1].sum() > first.farm_power_kw[1].sum()  # wider spacing, wind along the row
+
+
+def test_speeds_without_thrust_pass_the_farm_unchanged(iea):
+    speeds = np.array([1.0, 10.0, 30.0])  # below cut-in, operating, above cut-out
+    u = turbine_speeds(grid_layout(1, 3, 5 * 240.0, 0.0), iea, 270.0, speeds, "gaussian")
+    assert (u[0] == 1.0).all() and (u[2] == 30.0).all()
+    assert u[1, 0] == 10.0 and u[1, 2] < 10.0

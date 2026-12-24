@@ -1,0 +1,1 @@
+- The `wind_basis` code comparison names what causes each difference: the averaging period, or the BS 6349-1 speed factor (#5003).

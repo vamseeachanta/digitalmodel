@@ -6,7 +6,7 @@ Status: draft for owner review, 16 December 2026. Source: `src/digitalmodel/geot
 
 | Subcategory | Function (module) | Method | Standard or source as stated in the code | Verification held |
 |---|---|---|---|---|
-| Axial, clay | `skin_friction_clay`, `end_bearing_clay`, `axial_capacity` (`piles.py`); `alpha_method_capacity`, `alpha_method_capacity_multilayer` (`pile_capacity.py`) | Alpha method, alpha capped at 1.0; Nc = 9 | API RP 2GEO (2011), alpha method | Unit tests; cross-check against groundhog (section 2) |
+| Axial, clay | `skin_friction_clay`, `end_bearing_clay`, `axial_capacity` (`piles.py`); `alpha_method_capacity`, `alpha_method_capacity_multilayer` (`pile_capacity.py`) | Alpha method, alpha capped at 1.0; Nc = 9; plugged and unplugged tip compared, or the tip condition stated | API RP 2GEO (2011), alpha method | Unit tests; cross-check against groundhog (section 2) |
 | Axial, sand | `sand_design_parameters`, `skin_friction_sand`, `end_bearing_sand` (`piles.py`) | f = min(beta sigma'v, f limit); q = min(Nq sigma'v, q limit) by density class; loose sand and silt refused | API RP 2GEO (2011) Sec. 8.1.4, Table 1 | Unit tests; cross-check against groundhog (section 2) |
 | Axial load transfer | `clay_tz`, `clay_qz`, `clay_tz_kraft` (`py_curves.py`) | Caller-supplied t-z and Q-z tables; Kraft et al. (1981) shaft backbone | API RP 2GEO (2011) tables, conformance NOT_EVALUATED | Unit tests |
 | Lateral, soft clay | `soft_clay_py`, `assemble_py_family`, `solve_lateral_pile` (`py_curves.py`) | Matlock (1970) static and cyclic p-y; Euler beam on nonlinear springs, secant iteration | OTC 1204 (1970) via public OpenPile notes; Hetenyi (1946) closed form as solver check | Unit tests; cross-check against openpile and published LPILE case (section 2) |
@@ -32,8 +32,10 @@ for natural frequency, suction bucket installation in sand.
 ## 2. Cross-checks on published cases
 
 Adapter: `src/digitalmodel/geotechnical/crosscheck.py`. Tests:
-`tests/geotechnical/test_crosscheck_open_source.py` (18 tests; 10 need openpile
-and groundhog and skip without them).
+`tests/geotechnical/test_crosscheck_open_source.py` (28 tests; 15 run openpile
+and groundhog in a separate process through
+`scripts/oss_pilots/geotech_gpl_worker.py` and skip unless
+`DIGITALMODEL_GPL_PYTHON` is set, #5773).
 
 Published case: University of Florida Bridge Software Institute,
 *FB-MultiPier p-y Modeling Comparison: FB-MultiPier vs LPILE*, Example 2-3

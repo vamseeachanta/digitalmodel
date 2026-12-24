@@ -1,0 +1,172 @@
+"""Generic lookup-table behaviour on functions with known answers (c143 pilot)."""
+
+from __future__ import annotations
+
+import math
+
+import pytest
+
+from digitalmodel.lookup import (
+    MaxJump,
+    Monotone,
+    NoNaN,
+    NotAbove,
+    RowRule,
+    check,
+    lookup,
+    read_csv,
+    save,
+    spread,
+    sweep,
+)
+
+
+def plane(x, y, c=0.0):
+    return {"z": 2.0 * x + 3.0 * y + c, "pass": x + y < 1.0}
+
+
+def test_sweep_rows_hold_inputs_fixed_and_outputs():
+    t = sweep(plane, {"x": [0.0, 1.0], "y": [0.0, 0.5, 1.0]}, {"c": 1.0}, flags=["pass"],
+              refine=False)
+    assert isinstance(t, list) and len(t) == 6
+    assert t[0] == {"x": 0.0, "y": 0.0, "c": 1.0, "z": 1.0, "pass": True}
+    assert t.inputs == ["x", "y"] and t.outputs == ["z"] and t.flags == ["pass"]
+
+
+def test_lookup_is_exact_for_a_multilinear_function():
+    t = sweep(plane, {"x": [0.0, 0.5, 1.0], "y": [0.0, 1.0]}, refine=False)
+    r = lookup(t, {"x": 0.3, "y": 0.4})
+    assert r.values["z"] == pytest.approx(2.0 * 0.3 + 3.0 * 0.4)
+    # The unlisted bool output "pass" is a flag and flips inside this cell.
+    assert r.flag_boundary == ["pass"] and not r.trusted
+
+
+def test_lookup_flags_points_outside_the_grid_and_clamps():
+    t = sweep(plane, {"x": [0.0, 1.0], "y": [0.0, 1.0]}, refine=False)
+    r = lookup(t, {"x": 1.5, "y": 0.5})
+    assert r.outside_grid == ["x"]
+    assert r.values["z"] == pytest.approx(2.0 * 1.0 + 3.0 * 0.5)
+    assert not r.trusted
+
+
+def test_lookup_flags_a_cell_that_straddles_a_flag_boundary():
+    t = sweep(plane, {"x": [0.0, 0.25, 0.5, 0.75, 1.0], "y": [0.0, 1.0]}, flags=["pass"],
+              refine=False)
+    assert lookup(t, {"x": 0.1, "y": 0.0}).flag_boundary == []
+    assert lookup(t, {"x": 0.1, "y": 0.0}).flags == {"pass": True}
+    assert lookup(t, {"x": 0.1, "y": 0.5}).flag_boundary == ["pass"]
+
+
+def test_refinement_adds_midpoints_where_outputs_change_fast_and_respects_the_cap():
+    step = lambda x: {"v": 0.0 if x < 0.37 else 1.0}  # noqa: E731
+    t = sweep(step, {"x": [0.0, 0.5, 1.0]}, refine_tol={"v": 0.5}, max_passes=10,
+              max_cells=50)
+    xs = t.axes["x"]
+    # Midpoints only bracket the step at 0.37; the smooth half is untouched.
+    assert len(xs) > 3 and all(0.0 <= x <= 0.5 or x == 1.0 for x in xs)
+    gap = min(b - a for a, b in zip(xs, xs[1:]) if a < 0.37 <= b)
+    assert gap == pytest.approx(0.5 / 2 ** t.meta["refine_passes"])
+    capped = sweep(step, {"x": [0.0, 0.5, 1.0]}, refine_tol={"v": 0.5}, max_passes=50,
+                   max_cells=6)
+    assert len(capped) == 6 and capped.meta["refine_capped"] is True
+
+
+def test_refinement_on_a_flag_flip_and_on_a_log_axis():
+    f = lambda L: {"ok": L < 3.0}  # noqa: E731
+    t = sweep(f, {"L": [1.0, 10.0]}, flags=["ok"], axis_scale={"L": "log"}, max_passes=1)
+    assert t.axes["L"] == pytest.approx([1.0, math.sqrt(10.0), 10.0])
+
+
+def test_spread_reports_min_and_max_over_neighbouring_cells():
+    t = sweep(lambda x: {"v": x * x}, {"x": [0.0, 1.0, 2.0, 3.0, 4.0]}, refine=False)
+    s = spread(t, {"x": 2.5}, "v")  # cell [2, 3] plus one node each side
+    assert (s["min"], s["max"], s["cells"]) == (1.0, 16.0, 4)
+    assert s["value"] == pytest.approx(6.5)
+    s0 = spread(t, {"x": 2.5}, "v", ring=0)
+    assert (s0["min"], s0["max"]) == (4.0, 9.0)
+
+
+def test_spread_hold_keeps_a_held_axis_on_its_node():
+    t = sweep(plane, {"x": [0.0, 1.0, 2.0], "y": [0.0, 1.0, 2.0]}, refine=False)
+    s = spread(t, {"x": 1.0, "y": 1.0}, "z", ring=0, hold=("y",))
+    assert (s["min"], s["max"]) == (5.0, 7.0)  # x in {1, 2} at y = 1 only
+
+
+def test_check_reports_each_invariant_with_the_violating_cells():
+    def f(x, y):
+        z = x * (1 - y)
+        if x == 2.0 and y == 0.5:
+            z = 5.0  # planted bump: breaks monotone in x and in y, and the cap
+        return {"z": z, "cap": 1.5 * x + 0.1, "w": math.nan if (x, y) == (1.0, 0.0) else 0.0}
+
+    t = sweep(f, {"x": [0.0, 1.0, 2.0, 3.0], "y": [0.0, 0.5, 1.0]}, refine=False)
+    rep = check(t, [
+        Monotone("z", "x", "non_decreasing"),
+        Monotone("z", "y"),
+        NotAbove("z", "cap"),
+        NoNaN(["w"]),
+        RowRule("z non-negative", lambda r: r["z"] >= 0),
+    ])
+    assert rep.counts() == {
+        "z non_decreasing in x": 1, "z non_increasing in y": 1,
+        "z not above cap": 1, "no NaN": 1, "z non-negative": 0,
+    }
+    mono_x = [v for v in rep.violations if v.invariant == "z non_decreasing in x"][0]
+    assert mono_x.cells == [{"x": 2.0, "y": 0.5}, {"x": 3.0, "y": 0.5}]
+    assert {"x": 1.0, "y": 0.0} in rep.cells()
+
+
+def test_max_jump_skips_recorded_boundaries():
+    f = lambda x: {"v": 0.0 if x < 0.5 else 10.0, "edge": x >= 0.5, "w": 0.0 if x < 0.7 else 9.0}  # noqa: E731,E501
+    t = sweep(f, {"x": [0.0, 0.25, 0.5, 0.75, 1.0]}, flags=["edge"], refine=False)
+    rep = check(t, [MaxJump("v", "x", 1.0, boundaries=["edge"]),
+                    MaxJump("w", "x", 1.0, boundaries=["edge"])])
+    assert rep.counts() == {"v jump in x <= 1": 0, "w jump in x <= 1": 1}
+
+
+def test_save_writes_csv_and_parquet_and_reads_back(tmp_path):
+    t = sweep(plane, {"x": [0.0, 0.1], "y": [0.2, 0.3]}, {"c": 0.5}, flags=["pass"],
+              refine=False)
+    paths = save(t, tmp_path / "plane")
+    assert paths["csv"].exists() and paths["meta"].exists()
+    pytest.importorskip("pyarrow")
+    assert paths["parquet"].exists()
+    back = read_csv(paths["csv"])
+    assert list(back) == list(t)  # floats round-trip exactly through repr
+    assert lookup(back, {"x": 0.05, "y": 0.25}).values == lookup(t, {"x": 0.05, "y": 0.25}).values
+
+
+# Issue #6170: a non-finite coordinate must be refused, not interpolated to NaN
+# and reported as trusted.
+@pytest.mark.parametrize("bad", [math.nan, math.inf, -math.inf])
+@pytest.mark.parametrize("axis", ["x", "y"])
+def test_lookup_refuses_a_non_finite_coordinate_naming_the_axis(bad, axis):
+    t = sweep(plane, {"x": [0.0, 0.5, 1.0], "y": [0.0, 1.0]}, refine=False)
+    point = {"x": 0.3, "y": 0.4, axis: bad}
+    with pytest.raises(ValueError, match=f"'{axis}'"):
+        lookup(t, point)
+    with pytest.raises(ValueError, match=f"'{axis}'"):
+        spread(t, point, "z")
+
+
+def test_lookup_refuses_nan_on_a_single_node_axis():
+    t = sweep(plane, {"x": [0.0, 1.0], "y": [0.5]}, refine=False)
+    with pytest.raises(ValueError, match="'y'"):
+        lookup(t, {"x": 0.5, "y": math.nan})
+
+
+def test_lookup_accepts_numpy_scalars_and_rejects_numpy_nan():
+    np = pytest.importorskip("numpy")
+    t = sweep(plane, {"x": [0.0, 0.5, 1.0], "y": [0.0, 1.0]}, refine=False)
+    r = lookup(t, {"x": np.float32(0.5), "y": np.int32(1)})
+    assert r.values["z"] == pytest.approx(2.0 * 0.5 + 3.0 * 1.0)
+    assert r.trusted
+    assert spread(t, {"x": np.int64(0), "y": np.float64(0.0)}, "z")["value"] == 0.0
+    with pytest.raises(ValueError, match="'x'"):
+        lookup(t, {"x": np.float64("nan"), "y": np.int32(0)})
+
+
+def test_lookup_still_raises_key_error_for_a_missing_axis():
+    t = sweep(plane, {"x": [0.0, 1.0], "y": [0.0, 1.0]}, refine=False)
+    with pytest.raises(KeyError):
+        lookup(t, {"x": 0.5})

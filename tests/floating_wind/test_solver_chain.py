@@ -72,7 +72,7 @@ def test_each_load_case_drives_screen_and_time_domain(inputs, tmp_path):
     bundle = prepare_chain(ChainInput.model_validate(inputs), tmp_path)
     assert set(bundle.coupled_specs) == {"operating", "parked"}
     parked = bundle.coupled_specs["parked"]["environment"]["waves"]["trains"][0]
-    assert (parked["height"], parked["period"]) == (3, 9)
+    assert (parked["height"], parked["tp"]) == (3, 9)
     turbine = bundle.coupled_specs["operating"]["generic"]["turbines"][0]
     assert turbine == inputs["template"]["generic"]["turbines"][0]
     assert bundle.variant.params == inputs["params"]
@@ -316,14 +316,23 @@ import importlib.abc
 import sys
 class NoSolver(importlib.abc.MetaPathFinder):
     def find_spec(self, fullname, *args):
-        if fullname.startswith(("OrcFxAPI", "OrcaWave", "digitalmodel.hydrodynamics.diffraction")):
-            raise AssertionError("forbidden solver import")
+        if fullname.startswith(FORBIDDEN):
+            raise AssertionError("forbidden solver import: " + fullname)
+FORBIDDEN = (
+    "OrcFxAPI",
+    "OrcaWave",
+    "digitalmodel.hydrodynamics.diffraction.solver",
+    "digitalmodel.hydrodynamics.diffraction.orcawave_test_utilities",
+)
 sys.meta_path.insert(0, NoSolver())
 import yaml
 from digitalmodel.floating_wind.solver_chain import ChainInput, prepare_chain
 from pathlib import Path
 inputs = yaml.safe_load(Path(sys.argv[1]).read_text(encoding="utf-8"))
 prepare_chain(ChainInput.model_validate(inputs), Path(sys.argv[2]))
+# The diffraction input is validated by the repository schema (#2435).
+assert "digitalmodel.hydrodynamics.diffraction.input_schemas" in sys.modules
+assert not any(name.startswith(FORBIDDEN) for name in sys.modules)
 """
     result = subprocess.run(
         [sys.executable, "-c", script, str(EXAMPLE), str(tmp_path)],
@@ -332,6 +341,55 @@ prepare_chain(ChainInput.model_validate(inputs), Path(sys.argv[2]))
         check=False,
     )
     assert result.returncode == 0, result.stderr
+
+
+def test_diffraction_input_passes_repository_schema(inputs, tmp_path):
+    """Published diffraction.yml reads back through DiffractionSpec (#2435).
+
+    Volume 20*10*2*1.0 = 400 m3; 400*1025/1000 = 410 t; hull 410-10-20 = 380 t
+    = 380000 kg; CG z = (100*0.5*2 + 280*0.1)/380 - 2 m (docstring above).
+    """
+    from digitalmodel.hydrodynamics.diffraction.input_schemas import DiffractionSpec
+
+    bundle = prepare_chain(ChainInput.model_validate(inputs), tmp_path)
+    raw = yaml.safe_load((tmp_path / "diffraction.yml").read_text(encoding="utf-8"))
+    # Density and gravity equal the schema defaults, so require the keys.
+    assert {"water_density", "gravity"} <= set(raw["environment"])
+    spec = DiffractionSpec.model_validate(raw)
+    assert spec.vessel.inertia.mass == 380000.0
+    assert spec.vessel.inertia.centre_of_gravity[2] == pytest.approx(
+        -1.6631578947368422, rel=1e-12
+    )
+    assert list(spec.vessel.inertia.radii_of_gyration) == [3.0, 5.0, 5.0]
+    assert spec.environment.water_depth == 50.0
+    assert spec.environment.water_density == 1025.0
+    assert spec.environment.gravity == 9.80665
+    assert list(spec.frequencies.values) == [0.4, 0.8]
+    assert list(spec.wave_headings.values) == [0.0, 90.0]
+    written = json.loads((tmp_path / "manifest.json").read_text(encoding="utf-8"))
+    for manifest in (bundle.manifest, written):
+        assert manifest["diffraction_validation"]["status"] == "PASSED"
+        assert "diffraction_schema" not in manifest["not_evaluated"]
+
+
+@pytest.mark.parametrize("density", [0.0, -1025.0, float("nan"), None, True])
+def test_invalid_diffraction_input_rejected_before_writing(
+    inputs, tmp_path, monkeypatch, density
+):
+    """A diffraction input the schema refuses is never published (#2435)."""
+    import digitalmodel.floating_wind.solver_chain as solver_chain
+
+    original = solver_chain.build_orcawave_spec
+
+    def broken(*args, **kwargs):
+        spec = original(*args, **kwargs)
+        spec["environment"]["water_density"] = density
+        return spec
+
+    monkeypatch.setattr(solver_chain, "build_orcawave_spec", broken)
+    with pytest.raises(ValueError, match="diffraction input failed repository validation"):
+        prepare_chain(ChainInput.model_validate(inputs), tmp_path)
+    assert list(tmp_path.iterdir()) == []
 
 
 def test_existing_output_is_preserved(inputs, tmp_path):
@@ -685,7 +743,10 @@ runpy.run_path(runner, run_name='__main__')
 def test_regular_waves_rejected_without_design_wave_conversion(
     inputs, tmp_path, wave_type
 ):
-    inputs["template"]["environment"]["waves"]["type"] = wave_type
+    waves = inputs["template"]["environment"]["waves"]
+    waves["type"] = wave_type
+    # A regular wave takes period, not the spectral tz (#4954).
+    waves["period"] = waves.pop("tz")
     with pytest.raises(ValueError, match="spectral wave type"):
         prepare_chain(ChainInput.model_validate(inputs), tmp_path)
     assert not list(tmp_path.iterdir())

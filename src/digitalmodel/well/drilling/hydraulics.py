@@ -24,6 +24,22 @@ Units throughout:
 """
 
 
+from digitalmodel.common.validate import finite, non_negative, positive
+
+FIELD_GRADIENT_FACTOR = 0.052  # (psi/ft)/ppg, rounded field convention
+
+
+def _ecd(
+    mud_weight: float, tvd: float, annular_pressure_loss: float, gradient_factor: float
+) -> float:
+    """MW + annular loss / (gradient factor × TVD), Bourgoyne et al., ch. 4.
+
+    Shared by the field hydraulics model and the field/SI rig calculators.
+    The caller supplies consistent units and a positive vertical depth.
+    """
+    return mud_weight + annular_pressure_loss / (gradient_factor * tvd)
+
+
 class WellboreHydraulics:
     """
     Wellbore hydraulics calculator for a single pipe-in-hole section.
@@ -107,7 +123,7 @@ class WellboreHydraulics:
         Uses the Bingham Plastic laminar slot-flow approximation derived from
         SI first principles and converted to field units:
 
-            dp/dL [psi/ft] = PV * AV / (239400 * D_eq^2)
+            dp/dL [psi/ft] = PV * AV / (59850 * D_eq^2)
                            + YP / (200 * D_eq)
 
         where:
@@ -117,10 +133,17 @@ class WellboreHydraulics:
             YP    = yield point, lbf/100 ft^2
 
         Constant derivation:
-            Slot-flow Bingham: dp/dz [Pa/m] = 12*mu*v/w^2 + 6*tau_y/w
-            Converting v[ft/min -> m/s], w[in -> m], mu[cp -> Pa.s], tau_y[lbf/100ft^2 -> Pa]:
-            K1 = 12 * 0.3048 / (1000 * 196.85 * 0.0254^2 * 6894.757) ≈ 1/239400
+            Slot-flow Bingham with gap h = D_eq/2 (the annulus clearance):
+            dp/dz [Pa/m] = 12*mu*v/h^2 + 3*tau_y/h = 48*mu*v/D_eq^2 + 6*tau_y/D_eq
+            Converting v[ft/min -> m/s], D_eq[in -> m], mu[cp -> Pa.s], tau_y[lbf/100ft^2 -> Pa]:
+            K1 = 48 * 0.3048 / (1000 * 196.85 * 0.0254^2 * 6894.757) ≈ 1/59850
             K2 = 6 * 0.4788 * 0.3048 / (0.0254 * 6894.757)           ≈ 1/200
+            K1 equals the laminar Bingham annulus term mu*v/(1000*D_eq^2) with v
+            in ft/s (Bourgoyne et al., Applied Drilling Engineering, 1986,
+            section 4.6) after v = AV/60. The former 239400 put D_eq where the
+            gap D_eq/2 belongs and made the viscous term 4 times too small
+            (#5434): for 400 gpm in 8.5 x 5 in it understated the annular loss
+            by 16 % and overstated the swab-limited trip speed about 4 times.
 
         Returns frictional pressure loss = (dp/dL) * tvd.
         """
@@ -129,7 +152,7 @@ class WellboreHydraulics:
             return 0.0
         d_eq = self.hole_diameter - self.pipe_od  # inches
         dp_per_ft = (
-            (self.plastic_viscosity * av) / (239400.0 * d_eq ** 2)
+            (self.plastic_viscosity * av) / (59850.0 * d_eq ** 2)
             + self.yield_point / (200.0 * d_eq)
         )
         return dp_per_ft * self.tvd
@@ -153,7 +176,8 @@ class WellboreHydraulics:
         float
             ECD in ppg.
         """
-        return self.mud_weight + annular_pressure_loss / (0.052 * self.tvd)
+        loss = finite("annular_pressure_loss", annular_pressure_loss)
+        return _ecd(self.mud_weight, self.tvd, loss, FIELD_GRADIENT_FACTOR)
 
     def cuttings_transport_ratio(self) -> float:
         """
@@ -184,6 +208,15 @@ class WellboreHydraulics:
         plastic_viscosity: float,
         yield_point: float,
     ) -> None:
+        # Finite checks first: NaN fails every comparison and would pass them (#6016).
+        pipe_od = positive("pipe_od", pipe_od)
+        pipe_id = positive("pipe_id", pipe_id)
+        hole_diameter = positive("hole_diameter", hole_diameter)
+        mud_weight = positive("mud_weight", mud_weight)
+        non_negative("flow_rate", flow_rate)
+        positive("tvd", tvd)
+        non_negative("plastic_viscosity", plastic_viscosity)
+        non_negative("yield_point", yield_point)
         if pipe_id >= pipe_od:
             raise ValueError(
                 f"pipe_id ({pipe_id}) must be less than pipe_od ({pipe_od})"
@@ -192,13 +225,3 @@ class WellboreHydraulics:
             raise ValueError(
                 f"hole_diameter ({hole_diameter}) must be greater than pipe_od ({pipe_od})"
             )
-        if mud_weight <= 0.0:
-            raise ValueError(f"mud_weight must be > 0, got {mud_weight}")
-        if flow_rate < 0.0:
-            raise ValueError(f"flow_rate must be >= 0, got {flow_rate}")
-        if tvd <= 0.0:
-            raise ValueError(f"tvd must be > 0, got {tvd}")
-        if plastic_viscosity < 0.0:
-            raise ValueError(f"plastic_viscosity must be >= 0, got {plastic_viscosity}")
-        if yield_point < 0.0:
-            raise ValueError(f"yield_point must be >= 0, got {yield_point}")

@@ -69,8 +69,10 @@ import math
 from dataclasses import dataclass, field
 from typing import Dict, Optional
 
+from digitalmodel.common.limits import within_limit
+
 from .models import MaterialProperties, PlateGeometry
-from .buckling import PlateBucklingAnalyzer, ColumnBucklingAnalyzer
+from .buckling import PlateBucklingAnalyzer, ColumnBucklingAnalyzer, _require_gamma_m
 from digitalmodel.codes import DNV_RP_C201
 
 
@@ -105,6 +107,15 @@ class StiffenerGeometry:
                 f"section_type must be 'tee', 'flatbar' or 'angle', got {self.section_type!r}"
             )
         self.section_type = st
+        # #5364: NaN or negative dimensions gave a tripping capacity.
+        for name in ("web_height", "web_thickness", "spacing"):
+            value = getattr(self, name)
+            if not math.isfinite(value) or value <= 0:
+                raise ValueError(f"stiffener {name} must be finite and > 0 mm, got {value}")
+        for name in ("flange_width", "flange_thickness"):
+            value = getattr(self, name)
+            if not math.isfinite(value) or value < 0:
+                raise ValueError(f"stiffener {name} must be finite and >= 0 mm, got {value}")
         if st == "flatbar":
             # A flat-bar has no flange.
             self.flange_width = 0.0
@@ -128,8 +139,16 @@ class StiffenedPanelGeometry:
     torsional_restraint_spacing: Optional[float] = None  # L_T (mm)
 
     def __post_init__(self):
+        for name in ("plate_length", "plate_thickness"):
+            value = getattr(self, name)
+            if not math.isfinite(value) or value <= 0:
+                raise ValueError(f"{name} must be finite and > 0 mm, got {value}")
         if self.torsional_restraint_spacing is None:
             self.torsional_restraint_spacing = self.plate_length
+        elif (not math.isfinite(self.torsional_restraint_spacing)
+              or self.torsional_restraint_spacing <= 0):
+            raise ValueError("torsional_restraint_spacing must be finite and > 0 mm, "
+                             f"got {self.torsional_restraint_spacing}")
 
 
 @dataclass
@@ -398,8 +417,11 @@ class StiffenedPanelBucklingAnalyzer:
             )
             term2 = math.pi ** 2 * E * I_z / ((A_w / 3.0 + A_f) * L_t ** 2)
         else:
-            # Flat-bar: no flange -> warping term vanishes, web St-Venant only.
-            term1 = beta * G * (t_w / h_w) ** 2
+            # Flat bar, DNV-RP-C201 Eq. (7.34) (October 2002, amended October
+            # 2008, p. 19, checked on the page image):
+            # fET = [beta + 2 (h_w / l_T)^2] G (t_w / h_w)^2. Before this change
+            # the 2 (h_w / l_T)^2 term was omitted.
+            term1 = (beta + 2.0 * (h_w / L_t) ** 2) * G * (t_w / h_w) ** 2
             term2 = 0.0
         fET = term1 + term2
 
@@ -604,7 +626,7 @@ class StiffenedPanelBucklingAnalyzer:
         return StiffenerInteractionResult(
             utilization=utilization,
             critical_stress=critical,
-            passes=utilization <= 1.0,
+            passes=within_limit(utilization, 1.0),
             details=details,
         )
 
@@ -637,6 +659,8 @@ class StiffenedPanelBucklingAnalyzer:
         states that the stiffener is checked neglecting sigma_y (Sec. 7.1,
         method 2 of Sec. 8.4). Sniped stiffeners (Sec. 7.7.2) are not covered.
         """
+        # A negative gamma_m turned a failing column mode into a pass.
+        _require_gamma_m(gamma_m)
         if sigma_y != 0.0 and not sigma_y_carried_by_girder:
             raise ValueError(
                 "sigma_y != 0: DNV-RP-C201 Sec. 7.3 Cys (Eq. 7.16) and p0 "
@@ -691,7 +715,7 @@ class StiffenedPanelBucklingAnalyzer:
             stiffener_utilization=tors_util,
             column_utilization=col_util,
             critical_stress=critical_stress,
-            passes=governing_util <= 1.0,
+            passes=within_limit(governing_util, 1.0),
             details=details,
             code_reference=DNV_RP_C201.label,
         )

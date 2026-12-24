@@ -10,6 +10,8 @@ from typing import Any, Dict, List, Optional, Tuple
 
 import pandas as pd
 
+from digitalmodel.lifting_lug.code_checks import lift_dynamic_factor
+from digitalmodel.common.limits import within_limit
 
 logger = logging.getLogger(__name__)
 REPO_ROOT = Path(__file__).resolve().parents[4]
@@ -20,7 +22,6 @@ GRAVITY = 9.80665
 WATER_DEPTHS = [500, 1000, 1500, 2000, 2500, 3000]
 HS_VALUES = [1.0, 1.5, 2.0, 2.5, 3.0]
 REFERENCE_HS = 2.0
-DAF_LIFT = 1.10
 DAF_SPLASH = 1.30
 RIGGING_MASS_KG = 5000.0
 CS_PIPE = math.pi
@@ -46,6 +47,34 @@ def _cfg(config: Optional[Any], attr: str, fallback: Any) -> Any:
     if config is None:
         return fallback
     return getattr(config, attr)
+
+
+def lift_factor(
+    jumper: Dict[str, Any], common: Dict[str, Any], config: Optional[Any] = None
+) -> Tuple[float, str, float]:
+    """Lift dynamic factor, its basis, and the static hook load (kg).
+
+    ``config`` carries ``daf_liftoff`` or ``lift_location``; without either the
+    calculation refuses. The static hook load is the jumper plus the rigging.
+    """
+    rigging_kg = _cfg(config, "rigging_mass_kg", RIGGING_MASS_KG)
+    mass_total = common["mass_per_meter"]["total_air_kg_per_m"] * jumper["length_m"] + rigging_kg
+    factor, basis = lift_dynamic_factor(
+        mass_total / 1000.0,
+        getattr(config, "daf_liftoff", None),
+        getattr(config, "lift_location", None),
+    )
+    return factor, basis, mass_total
+
+
+def daf_range_text(liftoffs: List[Dict[str, Any]]) -> str:
+    """The lift factors of a set of lift-off results, for a report: range and basis."""
+    if not liftoffs:
+        return "not evaluated"
+    factors = [item["daf"] for item in liftoffs]
+    low, high = f"{min(factors):.2f}", f"{max(factors):.2f}"
+    bases = "; ".join(sorted({item["daf_basis"] for item in liftoffs}))
+    return f"{low if low == high else low + ' to ' + high} ({bases})"
 
 
 def load_vessel_data(path: Optional[Path] = None) -> List[Dict[str, Any]]:
@@ -74,13 +103,33 @@ def hs_to_tp(hs: float, config: Optional[Any] = None) -> float:
     return coeff * math.sqrt(hs)
 
 
+def _checked_utilisations(phase_utils: Dict[str, float]) -> Dict[str, float]:
+    """Refuse an empty set or a boolean, non-finite or negative phase utilisation.
+
+    ``max()`` keeps a NaN only when it comes first, so an unchecked NaN phase can
+    leave the overall status at GO; a negative utilisation (negative SWL, MBL or
+    load) reads as spare capacity. Neither is a valid result.
+    """
+    if not phase_utils:
+        raise ValueError("no phase utilisations given; the installation status is not established")
+    for phase, util in phase_utils.items():
+        if isinstance(util, bool) or not isinstance(util, (int, float)):
+            raise TypeError(f"phase {phase!r} utilisation must be a real number, got {util!r}")
+        if not math.isfinite(util) or util < 0:
+            raise ValueError(
+                f"phase {phase!r} utilisation must be finite and non-negative, got {util!r}; "
+                "check the capacities and loads of that phase"
+            )
+    return phase_utils
+
+
 def status_from_utils(phase_utils: Dict[str, float], config: Optional[Any] = None) -> str:
     nogo = _cfg(config, "nogo_utilisation", 1.0)
     marginal = _cfg(config, "go_marginal_threshold", 0.85)
-    max_util = max(phase_utils.values()) if phase_utils else 0.0
-    if max_util > nogo:
+    max_util = max(_checked_utilisations(phase_utils).values())
+    if not within_limit(max_util, nogo):
         return "NO_GO"
-    if max_util >= marginal:
+    if within_limit(marginal, max_util):
         return "MARGINAL"
     return "GO"
 
@@ -97,12 +146,7 @@ def calc_phase_1_liftoff(
     vessel: Dict[str, Any],
     config: Optional[Any] = None,
 ) -> Dict[str, Any]:
-    g = _cfg(config, "gravity_m_s2", GRAVITY)
-    daf_lift = _cfg(config, "daf_liftoff", DAF_LIFT)
-    rigging_kg = _cfg(config, "rigging_mass_kg", RIGGING_MASS_KG)
-
-    mass_per_m = common["mass_per_meter"]["total_air_kg_per_m"]
-    mass_total = mass_per_m * jumper["length_m"] + rigging_kg
+    daf_lift, daf_basis, mass_total = lift_factor(jumper, common, config)
     hook_load_te = mass_total * daf_lift / 1000.0
     crane_swl_te = vessel["crane_main"]["swl_max_te"]
     utilisation = hook_load_te / crane_swl_te
@@ -112,9 +156,10 @@ def calc_phase_1_liftoff(
         "mass_total_kg": round(mass_total, 1),
         "hook_load_te": round(hook_load_te, 2),
         "crane_swl_te": crane_swl_te,
-        "daf": daf_lift,
+        "daf": round(daf_lift, 4),
+        "daf_basis": daf_basis,
         "utilisation": round(utilisation, 4),
-        "status": "PASS" if utilisation <= 1.0 else "FAIL",
+        "status": "PASS" if within_limit(utilisation, 1.0) else "FAIL",
     }
 
 
@@ -128,7 +173,7 @@ def calc_phase_2_inair_bending(
     i_steel = common["i_steel_m4"]
     smys = common["smys_pa"]
 
-    daf_lift = _cfg(config, "daf_liftoff", DAF_LIFT)
+    daf_lift, daf_basis, _ = lift_factor(jumper, common, config)
     bending_allow = _cfg(config, "bending_allowable", BENDING_ALLOWABLE)
     span_fraction = _cfg(config, "lift_span_fraction", LIFT_SPAN_FRACTION)
     span_override = _cfg(config, "lift_span_m", LIFT_SPAN_M)
@@ -149,14 +194,15 @@ def calc_phase_2_inair_bending(
     return {
         "phase": "in_air_bending",
         "weight_per_m_n": round(w_air, 2),
-        "lift_daf": daf_lift,
+        "lift_daf": round(daf_lift, 4),
+        "lift_daf_basis": daf_basis,
         "lift_span_m": round(lift_span, 3),
         "w_eff_n_per_m": round(w_eff, 2),
         "bending_moment_knm": round(m_max / 1000.0, 2),
         "bending_stress_mpa": round(sigma / 1e6, 2),
         "allowable_stress_mpa": round(allowable / 1e6, 2),
         "utilisation": round(utilisation, 4),
-        "status": "PASS" if utilisation <= 1.0 else "FAIL",
+        "status": "PASS" if within_limit(utilisation, 1.0) else "FAIL",
     }
 
 
@@ -201,7 +247,7 @@ def calc_phase_3_splash(
         "v_wave_ms": round(v_wave, 3),
         "v_rel_ms": round(v_rel, 3),
         "utilisation": round(utilisation, 4),
-        "status": "PASS" if utilisation <= 1.0 else "FAIL",
+        "status": "PASS" if within_limit(utilisation, 1.0) else "FAIL",
     }
 
 
@@ -242,7 +288,7 @@ def calc_phase_4_lowering(
         "wire_mbl_te": wire_mbl_te,
         "allowable_te": round(allowable_te, 2),
         "utilisation": round(utilisation, 4),
-        "status": "PASS" if utilisation <= 1.0 else "FAIL",
+        "status": "PASS" if within_limit(utilisation, 1.0) else "FAIL",
     }
 
 
@@ -287,7 +333,7 @@ def calc_phase_5_tiein(
         "deflection_mm": round(delta_mm, 4),
         "tolerance_mm": tolerance_mm,
         "utilisation": round(utilisation, 4),
-        "status": "PASS" if utilisation <= 1.0 else "FAIL",
+        "status": "PASS" if within_limit(utilisation, 1.0) else "FAIL",
     }
 
 
@@ -311,7 +357,7 @@ def run_single_case(
         "lowering": p4["utilisation"],
         "tie_in": p5["utilisation"],
     }
-    max_util = max(phase_utils.values())
+    max_util = max(_checked_utilisations(phase_utils).values())
     return {
         "vessel": vessel["name"],
         "vessel_id": vessel["id"],
@@ -353,6 +399,9 @@ def run_parametric_sweep(
         swept_jumpers = list(jumpers)
         depths = list(WATER_DEPTHS)
         hs_values = list(HS_VALUES)
+
+    for jumper in swept_jumpers:
+        lift_factor(jumper, common, config)  # refuse before the sweep, not once per case
 
     total = len(swept_vessels) * len(swept_jumpers) * len(depths) * len(hs_values)
     print(f"PARAMETRIC JUMPER INSTALLATION SWEEP: {total} cases")

@@ -29,6 +29,23 @@ def test_fingerprint_is_deterministic():
     assert len(a) == 64
 
 
+def test_registry_lookups_isolate_mutations_and_see_edits(tmp_path, monkeypatch):
+    registry = tmp_path / "docs/registry/workflows.yaml"
+    rows = registry.with_suffix("")
+    rows.mkdir(parents=True)
+    registry.write_text("schema_version: 2\n")
+    monkeypatch.setattr(refresh, "REGISTRY", registry)
+    row = rows / "demo.yaml"
+    prefix = "id: demo\ninput: input.yml\ntest: test_demo.py\n"
+    (tmp_path / "input.yml").touch()
+    (tmp_path / "test_demo.py").touch()
+    row.write_text(prefix + "parametric: {axes: [a]}\n")
+    refresh._row("demo")["parametric"]["axes"].append("extra")
+    assert refresh._row("demo")["parametric"]["axes"] == ["a"]
+    row.write_text(prefix + "parametric: {axes: [b]}\n")
+    assert refresh._row("demo")["parametric"]["axes"] == ["b"]
+
+
 def test_parametric_workflow_ids_discovered():
     ids = set(refresh.parametric_workflow_ids())
     assert {"mooring-fatigue", "api-rp-2rd-riser", "rao-tabulation"} <= ids
@@ -172,7 +189,11 @@ def test_riser_fatigue_fingerprint_tracks_touchdown(tmp_path):
     assert before == refresh.content_fingerprint("riser-fatigue")
 
     touchdown = tmp_path / rel
-    touchdown.write_bytes(touchdown.read_bytes() + b"\n# edited\n")
+    original = touchdown.read_bytes()
+    # A comment is not code (scheme ast-v2): the fingerprint holds.
+    touchdown.write_bytes(original + b"\n# edited\n")
+    assert refresh.content_fingerprint("riser-fatigue", repo_root=tmp_path) == before
+    touchdown.write_bytes(original + b"\n_EDITED = 1\n")
     after = refresh.content_fingerprint("riser-fatigue", repo_root=tmp_path)
     assert after != before
 
@@ -600,7 +621,7 @@ def test_cleanup_failure_preserves_build_outcome(
             "inspect before removal") in capsys.readouterr().out
 
 
-def test_parametric_tests_have_a_hosted_job():
+def test_parametric_tests_use_the_same_x64_pool_as_atlas_drift():
     import yaml
 
     workflow = yaml.safe_load(
@@ -609,11 +630,13 @@ def test_parametric_tests_have_a_hosted_job():
         )
     )
     job = workflow["jobs"]["parametric-tests"]
-    assert job["runs-on"] == "ubuntu-latest"
-    # No condition: the workflow runs on main pushes and manual dispatch only.
+    assert job["runs-on"] == workflow["jobs"]["atlas-drift"]["runs-on"]
+    assert '["self-hosted","Linux","X64"]' in job["runs-on"]
+    assert "|| 'ubuntu-latest'" in job["runs-on"]
+    # Run both jobs whenever the caller selects the atlas workflow.
     assert "if" not in job
     checkout = job["steps"][0]
-    assert checkout["uses"] == "actions/checkout@v4"
+    assert checkout["uses"] == "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
     assert checkout["with"]["fetch-depth"] == 0
     assert "if" not in checkout
     drift_steps = workflow["jobs"]["atlas-drift"]["steps"]

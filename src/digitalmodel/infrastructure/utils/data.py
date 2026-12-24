@@ -468,12 +468,14 @@ class SaveData():
 
     def saveDataYaml(self, data, fileName, default_flow_style=False):
         import yaml
+
+        from digitalmodel.common.yaml_dump import NoAliasSafeDumper
         if default_flow_style == None:
             with open(fileName + '.yml', 'w') as f:
                 yaml.dump(data, f)
         elif default_flow_style == 'NonAlias':
             with open(fileName + '.yml', 'w') as f:
-                yaml.dump(data, f, Dumper=noalias_dumper)
+                yaml.dump(data, f, Dumper=NoAliasSafeDumper)
         elif default_flow_style == 'ruamel':
             with open(fileName + '.yml', 'w') as f:
                 ruamel.yaml.dump(data, f)
@@ -975,7 +977,8 @@ class PandasChainedAssignent:
 
     def __init__(self, chained=None):
         acceptable = [None, 'warn', 'raise']
-        assert chained in acceptable, "chained must be in " + str(acceptable)
+        if chained not in acceptable:
+            raise ValueError("chained must be in " + str(acceptable))
         self.swcw = chained
 
     def __enter__(self):

@@ -2,7 +2,9 @@
 import math
 from collections.abc import Mapping
 
+from digitalmodel.common import validate
 from digitalmodel.orcaflex.pipelay_analysis import LayOperability, PipelayPipeProperties
+from digitalmodel.pipelay.reeling_stages import _scalar
 
 PIPE_REQUIRED = {'outer_diameter', 'wall_thickness', 'steel_density',
                  'coating_thickness', 'coating_density', 'seawater_density'}
@@ -10,6 +12,12 @@ COMMON_DEFAULTS = {'allowable_overbend_strain': 0.002}
 JLAY_DEFAULTS = {'allowable_sagbend_strain': 0.002, **COMMON_DEFAULTS}
 REEL_DEFAULTS = {'allowable_reeling_strain': 0.02, 'straightener_efficiency': 0.95,
                  'residual_out_of_straightness_span_m': 12.0, **COMMON_DEFAULTS}
+# Optional reel-lay keys that request the reeling-cycle ECA inputs (#5870).
+CYCLE_CHECKS = {
+    'cycle_aligner_radius_m': validate.positive,
+    'cycle_hardening_ratio': lambda n, v: validate.in_range(n, v, 0.0, 1.0, high_inclusive=False),
+    'cycle_straightener_curvature_1_per_m': validate.finite,
+}
 OUTPUT_DEFAULTS = {'directory': 'results/pipelay', 'summary_json': 'pipelay_summary.json'}
 
 
@@ -39,21 +47,59 @@ def finite_number(value, key, lower=0.0, upper=math.inf, inclusive=False):
     return number
 
 
+def validate_outputs(outputs):
+    """Check the output destination before any calculation or file creation (#2763).
+
+    ``summary_json`` shall be a bare ``.json`` file name: a separator, ``..`` or an
+    absolute path would place the summary outside ``directory``. ``directory`` shall
+    be non-empty text; a relative directory resolves against the config folder.
+    """
+    check_keys(outputs, OUTPUT_DEFAULTS, 'outputs')
+    directory = outputs.get('directory', OUTPUT_DEFAULTS['directory'])
+    if not isinstance(directory, str) or not directory.strip():
+        raise ValueError('outputs.directory must be a non-empty path string')
+    name = outputs.get('summary_json', OUTPUT_DEFAULTS['summary_json'])
+    if (not isinstance(name, str) or name in ('.json', '..') or '/' in name or '\\' in name
+            or not name.lower().endswith('.json') or name != name.strip()):
+        raise ValueError('outputs.summary_json must be a bare .json file name inside outputs.directory')
+    return outputs
+
+
+def validate_cycle(config):
+    """Split and check the optional ``cycle_*`` keys; ``{}`` when none are given.
+
+    ``cycle_aligner_radius_m`` (real, finite, positive) is required once any
+    ``cycle_*`` key is given; ``cycle_hardening_ratio`` is real in ``[0, 1)``
+    (default 0, elastic-perfectly-plastic); ``cycle_straightener_curvature_1_per_m``
+    is real and finite (omitted: the zero-residual setting). Booleans, NaN,
+    infinities, None, text, complex, dates, times and masked values are refused.
+    """
+    cycle = {k: config.pop(k) for k in list(config) if k in CYCLE_CHECKS}
+    if cycle and 'cycle_aligner_radius_m' not in cycle:
+        raise ValueError('cycle_aligner_radius_m is required when any cycle_* key is given')
+    return {k: _scalar(CYCLE_CHECKS[k], k, v) for k, v in cycle.items()}
+
+
 def validate_settings(settings, method):
     """Reject unknown fields before missing-field checks; return applied defaults."""
-    check_keys(settings, {'method', 'case', 'pipe', 'config', 'operability', 'outputs'}, 'pipelay')
+    check_keys(settings, {'method', 'case', 'pipe', 'config', 'operability', 'outputs', 'vessel_motion'}, 'pipelay')
     required = ({'water_depth_m', 'tower_angle_deg', 'top_tension_kN'}
                 if method == 'J-Lay' else {'reel_core_radius_m'})
     defaults = JLAY_DEFAULTS if method == 'J-Lay' else REEL_DEFAULTS
     pipe_cfg, config = settings.get('pipe', {}), settings.get('config', {})
     check_keys(pipe_cfg, PipelayPipeProperties.model_fields, 'pipe')
-    check_keys(config, required | defaults.keys(), 'config')
+    cycle_keys = CYCLE_CHECKS.keys() if method != 'J-Lay' else set()
+    check_keys(config, required | defaults.keys() | cycle_keys, 'config')
     check_keys(settings.get('case', {}), {'id', 'description'}, 'case')
     check_keys(settings.get('outputs', {}), OUTPUT_DEFAULTS, 'outputs')
     check_keys(settings.get('operability', {}), LayOperability.model_fields, 'operability')
     require(config, required, 'config')
     require(pipe_cfg, PIPE_REQUIRED, 'pipe')
+    # PyYAML loads 207.0e9 (no exponent sign) as text; the model refuses text (#6583).
+    pipe_cfg = {k: finite_number(v, f'pipe.{k}', lower=-math.inf) if isinstance(v, str) else v
+                for k, v in pipe_cfg.items()}
     config = {**defaults, **config}
+    cycle = validate_cycle(config)
     for key, value in config.items():
         upper = {'allowable_sagbend_strain': 0.01, 'allowable_reeling_strain': 0.05,
                  'allowable_overbend_strain': 1.0}.get(key, math.inf)
@@ -70,4 +116,8 @@ def validate_settings(settings, method):
     if 'operability' in settings:
         applied.update({f'operability.{k}': f.default for k, f in LayOperability.model_fields.items()
                         if k not in settings['operability']})
+    if cycle:
+        if 'cycle_hardening_ratio' not in cycle:
+            cycle['cycle_hardening_ratio'] = applied['config.cycle_hardening_ratio'] = 0.0
+        config['cycle'] = cycle
     return PipelayPipeProperties(**pipe_cfg), config, applied

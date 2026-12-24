@@ -17,7 +17,6 @@ Generates:
 - HTML dashboard
 """
 
-import sys
 import time
 import cProfile
 import pstats
@@ -49,8 +48,6 @@ except ImportError:
         mem_after = process.memory_info().rss / 1024 / 1024  # MB
         return max(mem_after, mem_before)
 
-# Add src to path
-sys.path.insert(0, str(Path(__file__).parent.parent / 'src'))
 
 from digitalmodel.hydrodynamics.wave_spectra import WaveSpectra
 from digitalmodel.marine_ops.marine_engineering.environmental_loading import (
@@ -510,7 +507,7 @@ class PerformanceProfiler:
         return self.metrics
 
 
-def main():
+def main(argv=None):
     """Main entry point."""
     parser = argparse.ArgumentParser(description="Profile marine engineering modules")
     parser.add_argument('--module', choices=['all', 'wave_spectra', 'ocimf',
@@ -519,7 +516,7 @@ def main():
     parser.add_argument('--output', default='outputs/profiling',
                        help='Output directory for profiling results')
 
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
 
     profiler = PerformanceProfiler(output_dir=args.output)
 

@@ -24,12 +24,18 @@ concurrency:
 
 permissions:
   contents: read
-  issues: write
-  pull-requests: write
 
 jobs:
   quality-gates:
     name: Gates on the new base
-    # Only a base change: a title or description edit runs nothing. Drafts wait for ready.
-    if: ${{ github.event.changes.base && !github.event.pull_request.draft }}
+    # Only a base change: a title or description edit runs nothing. Drafts run too.
+    if: ${{ github.event.changes.base }}
     uses: ./.github/workflows/quality-gates.yml
+
+  tests:
+    permissions:
+      contents: read
+      actions: read
+    name: Tests on the new base
+    if: ${{ github.event.changes.base }}
+    uses: ./.github/workflows/pr-fast.yml

@@ -20,6 +20,10 @@ with the code strategy. No strategy calculation changes accompany this record.
 | 2 | 2026-10-26 | Require complete, consistent evidence and the current implementation digest before releasing the label; retain institutional citation details without personal attribution. |
 | 3 | 2026-10-26 | Distinguish the original and revised software test counts and record a repeated focused run; engineering equivalence remains unestablished. |
 | 4 | 2026-12-19 | Bind the record to the strategy after #5141. The collapse check now uses the minimum wall t1. The pressure term here keeps t2, and its collapse pressure now includes the 0.96 material strength factor. The interaction form and the finding do not change. |
+| 5 | 2026-12-19 | Bind the record to the strategy after the pressure containment check took the system pressure test factor in safety class low. The combined check, its factors, the interaction form and the finding do not change. |
+| 6 | 2026-12-20 | Bind the record to the strategy after #1588 relabelled its edition keys to DNV-OS-F101 (2013), the edition the factors were checked against. `_check_combined_loading` and every other check method are unchanged; the interaction form and the finding do not change. |
+| 7 | 2026-12-23 | Bind the record to the strategy after #6356 added D/t2 range and collapse-pressure flags to `_check_propagation_buckling`. The source of `_check_combined_loading` is byte-identical; the interaction form and the finding do not change. |
+| 8 | 2026-12-23 | Bind the record to the strategy after #6112: the moment and tension terms use the safety class factor for the other limit states. Revision `3a5ea5e7` is now labelled a historical baseline, and the digest identifies the calculation source after #6112 and #6356. The interaction form and the finding do not change. |
 
 Table 1. Review issues.
 
@@ -29,8 +33,10 @@ The companion [JSON record](f101-combined-form-review.json) identifies the form,
 source, comparison points, agreement and status with reasons. The inspected
 implementation is `DnvStF101Strategy._check_combined_loading` in
 `src/digitalmodel/structural/analysis/wall_thickness_codes/dnv_st_f101.py`, at
-revision `3a5ea5e79f1197335d032c6d6b17cb8751d9911f`. Its content digest is recorded
-in JSON so that a changed strategy needs a new review.
+revision `3a5ea5e79f1197335d032c6d6b17cb8751d9911f`. That revision is a historical
+baseline: #6112 later changed the safety class factor on the moment and tension
+terms. The recorded content digest identifies the calculation source after #6112,
+not the file at the baseline revision; a changed strategy needs a new digest.
 
 The secondary source is *Yield and Plastic Flow*, **2001**,
 *Modules in Mechanics of Materials*, Massachusetts Institute of Technology,
@@ -58,7 +64,8 @@ q = (p_i - p_e) / p_c
 These expressions identify the code being reviewed; they are not attributed to
 the textbook. `M` is bending moment, `S` is effective tension, `p_i` and `p_e`
 are internal and external pressure, and `gamma_sc` and `gamma_m` are the
-implementation's factors. `M_p` and `S_p` are its plastic moment and tension
+implementation's factors; since #6112 `gamma_sc` is the safety class factor for
+the limit states other than pressure containment. `M_p` and `S_p` are its plastic moment and tension
 capacities on `t2`, the nominal wall minus corrosion allowance. `p_c` is its
 characteristic collapse pressure, rather than a yield-pressure normalisation.
 The pressure term has no additional factor in this function. Zero or invalid

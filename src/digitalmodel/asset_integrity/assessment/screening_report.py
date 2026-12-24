@@ -23,11 +23,12 @@ def generate_screening_html(component_id, title, decision, sections, limitations
     from .ffs_report import FFSReport
 
     def escape(value):
-        return html.escape("not evaluated" if value is None else str(value))
+        missing = value is None or (isinstance(value, float) and math.isnan(value))
+        return html.escape("not evaluated" if missing else str(value))
     parts = [FFSReport._html_head(str(component_id), datetime.now(timezone.utc).date().isoformat()),
              f"<h2>{escape(title)}</h2>",
-             f"<p>Screening verdict: <strong>{escape(decision['verdict'])}</strong></p>",
-             f"<p>{escape(decision['governing_criterion'])}</p>",
+             f"<p>Screening verdict: <strong>{escape(decision.get('verdict'))}</strong></p>",
+             f"<p>{escape(decision.get('governing_criterion'))}</p>",
              "<p>Published-case validation: not evaluated. Formula checks only.</p>"]
     for heading, metrics in sections.items():
         rows = ''.join(f"<tr><td>{escape(k)}</td><td>{escape(v)}</td></tr>"

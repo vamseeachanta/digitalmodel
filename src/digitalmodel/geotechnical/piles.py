@@ -3,8 +3,10 @@
 """Pile axial capacity, API RP 2GEO main text method.
 
 Clauses are those of API Spec 2GEO / ISO 19901-4, 1st edition, page proof 1
-(January 2011). API RP 2A-WSD, 21st edition, Supplement 3 (October 2007),
-Sec. 6.4.1 to 6.4.3 gives the same values.
+(January 2011). The values were verified against API RP 2A-WSD, 21st edition
+(December 2000) with Supplement 3 (October 2007), Sec. 6.4.1 to 6.4.3 (Eq.
+6.4.2-2, Eq. 6.4.2-3 and Table 6.4.3-1), which give the same values
+(``citations/edition_evidence.yaml``, ``api-rp-2a-wsd-2000-pile-soil``).
 
 Implements:
 - skin_friction_clay: alpha method for cohesive soils (Sec. 8.1.3, Eq. 17 and 18)
@@ -16,6 +18,7 @@ Implements:
 """
 from dataclasses import dataclass, field
 import math
+import numbers
 from typing import Any
 
 
@@ -82,7 +85,10 @@ class SkinFrictionClayResult:
 
 
 def _finite(name: str, value: float, *, positive: bool = True) -> float:
-    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+    # NumPy timedelta64 is a numbers.Real; only integer and floating dtypes are numbers here.
+    dtype_kind = getattr(getattr(value, "dtype", None), "kind", "f")
+    if (isinstance(value, bool) or not isinstance(value, numbers.Real)
+            or dtype_kind not in "iuf" or not math.isfinite(value)):
         raise ValueError(f"{name} must be a finite number, got {value!r}")
     if value < 0 or (positive and value == 0):
         raise ValueError(f"{name} must be {'positive' if positive else 'nonnegative'}, got {value!r}")
@@ -172,16 +178,17 @@ class EndBearingResult:
 class AxialCapacityResult:
     """Total axial pile capacity breakdown.
 
-    ``tip_condition`` is "plugged", "unplugged" (Sec. 8.1.2 comparison made), or
-    "plugged (assumed)" when no wall thickness was given. For an unplugged pile
-    ``end_bearing_kn`` is the annulus bearing plus the internal friction.
+    ``tip_condition`` is "plugged" or "unplugged" where the wall thickness was
+    given and the Sec. 8.1.2 comparison made, else the statement of the caller
+    (see :func:`tip_resistance`). For an unplugged pile ``end_bearing_kn`` is the
+    annulus bearing plus the internal friction.
     """
 
     total_capacity_kn: float
     skin_friction_kn: float
     end_bearing_kn: float
     standard: str = STANDARD
-    tip_condition: str = "plugged (assumed)"
+    tip_condition: str = "not stated"
     sand_sources: list[str] = field(default_factory=list)
 
 
@@ -205,21 +212,27 @@ def skin_friction_clay(
         SkinFrictionClayResult with unit friction and alpha factor.
 
     Raises:
-        ValueError: If validate=True and inputs are out of valid range.
+        ValueError: If Su is not finite and >= 0, if sigma_v' is not finite
+            and > 0, or if validate=True and inputs are out of typical range.
+            Su = 0 returns f = 0 only with validate=False; the project's
+            screen starts at 10 kPa.
     """
+    su = _finite("undrained_shear_strength_kpa", undrained_shear_strength_kpa, positive=False)
+    sigma_v = _finite("effective_overburden_kpa", effective_overburden_kpa)
     if validate:
-        validate_pile_inputs(
-            su_kpa=undrained_shear_strength_kpa,
-            sigma_v_kpa=effective_overburden_kpa,
-        )
-    psi = undrained_shear_strength_kpa / effective_overburden_kpa
+        validate_pile_inputs(su_kpa=su, sigma_v_kpa=sigma_v)
+    if su == 0.0:
+        # f = alpha su gives f = 0 at su = 0. Alpha = 1.0 is the limiting
+        # convention (alpha -> cap as psi -> 0), not a value the standard states.
+        return SkinFrictionClayResult(unit_friction_kpa=0.0, alpha=1.0)
+    psi = su / sigma_v
     if psi <= 1.0:
         alpha = 0.5 * psi ** (-0.5)
     else:
         alpha = 0.5 * psi ** (-0.25)
     alpha = min(alpha, 1.0)
 
-    unit_friction = alpha * undrained_shear_strength_kpa
+    unit_friction = alpha * su
     return SkinFrictionClayResult(
         unit_friction_kpa=unit_friction,
         alpha=alpha,
@@ -264,6 +277,13 @@ def end_bearing_clay(
     Returns:
         EndBearingResult with unit bearing pressure.
     """
+    # #5364: refuse NaN and values with no physical meaning.
+    v = float(nc)
+    if not (math.isfinite(v) and v > 0):
+        raise ValueError(f"nc must be finite and > 0, got {nc!r}")
+    v = float(undrained_shear_strength_kpa)
+    if not (math.isfinite(v) and v >= 0):
+        raise ValueError(f"undrained_shear_strength_kpa must be finite and >= 0, got {undrained_shear_strength_kpa!r}")
     return EndBearingResult(
         unit_bearing_kpa=nc * undrained_shear_strength_kpa,
     )
@@ -285,6 +305,57 @@ def end_bearing_sand(
     unlimited = parameters.nq * sigma_v
     limit = parameters.limiting_bearing_kpa
     return EndBearingResult(unit_bearing_kpa=min(unlimited, limit), limited=unlimited > limit)
+
+
+TIP_CONDITIONS = ("closed", "plugged", "open_lower_bound")
+
+
+def tip_resistance(
+    unit_bearing_kpa: float,
+    pile_diameter_m: float,
+    shaft_friction_kn: float,
+    wall_thickness_m: float | None = None,
+    tip_condition: str | None = None,
+) -> tuple[float, str]:
+    """Tip resistance (kN) in compression and its basis, API RP 2GEO Sec. 8.1.2.
+
+    Open-ended pile: the lesser of q on the full end area (plugged) and q on the
+    wall annulus plus internal friction (unplugged). The internal unit friction
+    equals the outer one (Sec. 8.1.3 and 8.1.4).
+
+    Give exactly one of:
+        wall_thickness_m: the comparison is made.
+        tip_condition "closed": closed-ended pile, q on the full end area.
+        tip_condition "plugged": the caller has shown that the pile plugs.
+        tip_condition "open_lower_bound": open-ended, wall not known. Returns the
+            lesser of the plugged value and the outer shaft friction. The
+            unplugged value is concave in the wall thickness, from the shaft
+            friction at zero wall to the plugged value for a solid pile, so no
+            wall gives less.
+
+    Raises:
+        ValueError: If neither or both are given, or for an unusable value.
+    """
+    if (wall_thickness_m is None) == (tip_condition is None):
+        raise ValueError(
+            "give wall_thickness_m for an open-ended pile, or tip_condition, one of "
+            f"{TIP_CONDITIONS}. An open-ended pile is not taken as plugged by default "
+            "(API RP 2GEO Sec. 8.1.2)"
+        )
+    plugged = unit_bearing_kpa * math.pi * (pile_diameter_m / 2.0) ** 2
+    if tip_condition is not None:
+        if tip_condition not in TIP_CONDITIONS:
+            raise ValueError(f"tip_condition must be one of {TIP_CONDITIONS}, got {tip_condition!r}")
+        if tip_condition == "open_lower_bound":
+            return min(plugged, shaft_friction_kn), "open-ended, wall not given: lower bound for any wall"
+        return plugged, f"{tip_condition} (stated by the caller)"
+    if 2 * _finite("wall_thickness_m", wall_thickness_m) >= pile_diameter_m:
+        raise ValueError("wall_thickness_m must be less than half the pile diameter")
+    inner_ratio = 1.0 - 2.0 * wall_thickness_m / pile_diameter_m
+    unplugged = plugged * (1.0 - inner_ratio**2) + shaft_friction_kn * inner_ratio
+    if unplugged < plugged:
+        return unplugged, "unplugged"
+    return plugged, "plugged"
 
 
 def _layer_sand_parameters(layer: dict[str, Any]) -> SandDesignParameters:
@@ -311,6 +382,7 @@ def axial_capacity(
     layers: list[dict[str, Any]],
     validate: bool = False,
     wall_thickness_m: float | None = None,
+    tip_condition: str | None = None,
 ) -> AxialCapacityResult:
     """Total axial compressive pile capacity per API RP 2GEO Sec. 8.1.2, Eq. 16.
 
@@ -327,10 +399,8 @@ def axial_capacity(
     The last layer also gives the end bearing, so its sigma_v_kpa and su_kpa
     should be the tip values. Use thin layers: friction is constant in a layer.
 
-    With wall_thickness_m, the end bearing is the lesser of q on the full end
-    area and q on the wall annulus plus internal friction, the internal unit
-    friction being equal to the outer one (Sec. 8.1.2 to 8.1.4). Without it the
-    pile is taken as fully plugged and the result says so.
+    The end bearing needs wall_thickness_m or tip_condition, see
+    :func:`tip_resistance`. Neither has a default.
 
     Args:
         pile_diameter_m: Outer diameter of pile (m).
@@ -338,12 +408,14 @@ def axial_capacity(
         layers: List of soil layer dicts.
         validate: If True, raise ValueError if pile dimensions are outside the typical ranges.
         wall_thickness_m: Wall thickness at the tip of an open-ended pile (m).
+        tip_condition: "closed", "plugged" or "open_lower_bound", instead of the wall.
 
     Returns:
         AxialCapacityResult with total, skin friction, and end bearing.
 
     Raises:
-        ValueError: If layers is empty or does not add up to the pile length, if a sand
+        ValueError: If neither wall_thickness_m nor tip_condition is given, or both;
+                    if layers is empty or does not add up to the pile length, if a sand
                     layer has no usable parameters, if pile dimensions are invalid, or validate=True and
                     inputs are outside the typical ranges.
     """
@@ -351,8 +423,6 @@ def axial_capacity(
         raise ValueError("layers must not be empty")
     _finite("pile_diameter_m", pile_diameter_m)
     _finite("pile_length_m", pile_length_m)
-    if wall_thickness_m is not None and 2 * _finite("wall_thickness_m", wall_thickness_m) >= pile_diameter_m:
-        raise ValueError("wall_thickness_m must be less than half the pile diameter")
     total_thickness = math.fsum(_finite("thickness_m", layer["thickness_m"]) for layer in layers)
     if not math.isclose(total_thickness, pile_length_m, rel_tol=1e-6):
         raise ValueError(
@@ -366,7 +436,6 @@ def axial_capacity(
         )
 
     perimeter = math.pi * pile_diameter_m
-    tip_area = math.pi * (pile_diameter_m / 2.0) ** 2
 
     total_skin_friction_kn = 0.0
 
@@ -402,22 +471,14 @@ def axial_capacity(
         )
     else:
         eb = end_bearing_sand(tip_layer["sigma_v_kpa"], _layer_sand_parameters(tip_layer))
-    end_bearing_kn = eb.unit_bearing_kpa * tip_area
-    tip_condition = "plugged (assumed)"
-    if wall_thickness_m is not None:
-        inner_diameter = pile_diameter_m - 2.0 * wall_thickness_m
-        annulus = tip_area - math.pi * (inner_diameter / 2.0) ** 2
-        unplugged_kn = (
-            eb.unit_bearing_kpa * annulus
-            + total_skin_friction_kn * inner_diameter / pile_diameter_m
-        )
-        tip_condition = "unplugged" if unplugged_kn < end_bearing_kn else "plugged"
-        end_bearing_kn = min(end_bearing_kn, unplugged_kn)
+    end_bearing_kn, tip_basis = tip_resistance(
+        eb.unit_bearing_kpa, pile_diameter_m, total_skin_friction_kn, wall_thickness_m, tip_condition
+    )
 
     return AxialCapacityResult(
         total_capacity_kn=total_skin_friction_kn + end_bearing_kn,
         skin_friction_kn=total_skin_friction_kn,
         end_bearing_kn=end_bearing_kn,
-        tip_condition=tip_condition,
+        tip_condition=tip_basis,
         sand_sources=sand_sources,
     )

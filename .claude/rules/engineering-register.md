@@ -1,6 +1,7 @@
 # Engineering Writing Register
 
-Canonical source: `workspace-hub/config/agents/SHARED_SOUL.md`, section "Engineering register".
+Canonical copy for this repository. The text came from the workspace-hub
+`SHARED_SOUL.md`, section "Engineering register".
 
 These rules apply to documents, wiki pages, commit messages, chat, and email
 produced by this repository's contributors and agents.
@@ -37,7 +38,7 @@ produced by this repository's contributors and agents.
 
 - **Level 2:** `scripts/enforcement/check-engineering-register.py` runs
   manually or via `make check-register`. The self-test validates the detector fixtures.
-- **Level 3:** Pre-commit hook and a dedicated CI step block violations in changed Markdown/reStructuredText files. The CI comparison uses `origin/main` for pull requests and the prior event SHA for pushes; existing findings in a modified file are also reported.
+- **Level 3:** Pre-commit hook blocks violations in changed Markdown/reStructuredText files. A dedicated CI step blocks violations in changed deliverables only: reports under `docs/reports/`, articles under `docs/articles/` and calculation pages `calc-*.md`, without plans or outlines (`--deliverables-only`, owner pilot 22 Dec 2026, `docs/ci/per-merge-matrix-pilot.md`). The CI comparison uses the pull request's base tip (`HEAD^1` of the merge commit) and the prior event SHA for pushes; existing findings in a modified file are also reported.
 
 Register detector regressions shall cover quoted examples, code blocks, unrelated
 dimensional quantities, failed Git comparisons, disposable repositories and

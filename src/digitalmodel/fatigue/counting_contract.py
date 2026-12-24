@@ -1,6 +1,6 @@
 """Correctness contract for rainflow cycle counting, and the registry of paths.
 
-Issue: https://github.com/vamseeachanta/workspace-hub/issues/3839
+Issue: workspace-hub #3839
 Plan:  workspace-hub ``docs/plans/2026-09-11-issue-3839-rainflow-divergence.md``
 
 Seven cycle-counting entry points exist in this repository. Four of them once
@@ -46,13 +46,14 @@ import numpy as np
 
 __all__ = [
     "ISSUE_NUMBER",
-    "ISSUE_URL",
+    "ISSUE_REFERENCE",
     "ResidualPolicy",
     "ContractViolation",
     "NonConservativeCountingError",
     "CycleCount",
     "CountingPath",
     "COUNTING_PATHS",
+    "CROSS_CHECK_PATHS",
     "COUNTING_SCAN_PACKAGES",
     "CONTRACT_SIGNALS",
     "CONTRACT_EXACT",
@@ -68,11 +69,11 @@ __all__ = [
 ]
 
 ISSUE_NUMBER = 3839
-ISSUE_URL = "https://github.com/vamseeachanta/workspace-hub/issues/3839"
+ISSUE_REFERENCE = f"workspace-hub #{ISSUE_NUMBER}"
 
 #: Relative tolerance on range comparisons. Loose enough to admit an
 #: implementation that rounds its aggregation key to six decimals
-#: (``fatigue_apps/rainflow_counter.py`` does), tight enough that every
+#: (``fatigue_apps/rainflow_counter.py`` did until PRO-108), tight enough that every
 #: recorded failure — the smallest of which understates the span by 4.3 % —
 #: is rejected by four orders of magnitude.
 DEFAULT_RTOL = 1e-6
@@ -303,7 +304,7 @@ def assert_counting_contract(
         prefix = f"{label}: " if label else ""
         raise ContractViolation(
             prefix
-            + f"cycle count violates the counting contract ({ISSUE_URL})\n  "
+            + f"cycle count violates the counting contract ({ISSUE_REFERENCE})\n  "
             + "\n  ".join(violations)
         )
 
@@ -380,7 +381,7 @@ def assert_exact_distribution(
         prefix = f"{label}: " if label else ""
         raise ContractViolation(
             prefix
-            + f"cycle distribution differs from the hand-derived table ({ISSUE_URL})\n  "
+            + f"cycle distribution differs from the hand-derived table ({ISSUE_REFERENCE})\n  "
             + "\n  ".join(violations)
         )
 
@@ -400,7 +401,7 @@ def refuse_damage_calculation(path_key: str, entry_point: str) -> NoReturn:
         f"{entry_point} refuses to compute fatigue damage. The '{path_key}' "
         f"counter conforms to the counting contract, but "
         f"{COUNTING_PATHS[path_key].damage_hold} "
-        f"Issue #{ISSUE_NUMBER}: {ISSUE_URL}"
+        f"Issue: {ISSUE_REFERENCE}"
     )
 
 
@@ -487,6 +488,38 @@ def _adapt_struct_fatigue(signal: Any) -> CycleCount:
 
     result = RainflowCounter().count_cycles(np.asarray(signal, dtype=float))
     return CycleCount(ranges=result["ranges"], counts=result["counts"])
+
+
+def _adapt_fatpack_core(signal: Any) -> CycleCount:
+    """fatpack's rainflow core on exact turning points, residue as half cycles.
+
+    fatpack (ISC, PyPI ``fatpack``) is optional and imported lazily; an
+    ``ImportError`` reaches the caller when it is absent (#5772). Its default
+    ``find_rainflow_ranges`` classifies loads into 64 classes and closes the
+    residue as full cycles; neither is used here, so the convention matches
+    the ``RETAIN`` paths of :data:`COUNTING_PATHS`.
+    """
+    import fatpack
+
+    rev = reversals_with_endpoints(signal)
+    if rev.size < 2:
+        empty = np.array([], dtype=float)
+        return CycleCount(ranges=empty, counts=empty.copy(), means=empty.copy())
+    cycles, residue = fatpack.find_rainflow_cycles(rev)
+    cycles = np.asarray(cycles, dtype=float).reshape(-1, 2)
+    residue = np.asarray(residue, dtype=float)
+    half = (
+        np.column_stack((residue[:-1], residue[1:]))
+        if residue.size > 1
+        else np.empty((0, 2))
+    )
+    pairs = np.vstack((cycles, half))
+    counts = np.concatenate((np.ones(len(cycles)), np.full(len(half), 0.5)))
+    return CycleCount(
+        ranges=np.abs(pairs[:, 1] - pairs[:, 0]),
+        counts=counts,
+        means=pairs.mean(axis=1),
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -580,13 +613,6 @@ _PATHS: tuple[CountingPath, ...] = (
             "digitalmodel.signal_processing.signal_analysis.adapters:"
             "OrcaFlexAdapter.RainflowHalfCycles",
         ),
-        damage_entry_points=(
-            "digitalmodel.solvers.orcaflex.time_trace_processor:"
-            "OrcaFlexTimeTraceProcessor._perform_fatigue_analysis",
-            "digitalmodel.solvers.orcaflex.time_trace_processor:"
-            "OrcaFlexTimeTraceProcessor._analyze_single_trace",
-        ),
-        damage_hold="design-life duration scaling on this route is not verified.",
         note="Uses the shared structural rainflow kernel and retains residual half cycles.",
     ),
     CountingPath(
@@ -601,17 +627,6 @@ _PATHS: tuple[CountingPath, ...] = (
             "RainflowFatigue.count_cycles",
             "digitalmodel.marine_ops.marine_engineering.calm_buoy_fatigue:"
             "RainflowFatigue._rainflow_algorithm",
-        ),
-        damage_entry_points=(
-            "digitalmodel.marine_ops.marine_engineering.calm_buoy_fatigue:"
-            "compute_fatigue_life",
-            "digitalmodel.marine_ops.marine_engineering.calm_buoy_fatigue:"
-            "ScatterDiagramFatigue.compute",
-        ),
-        damage_hold=(
-            "the damage of one tension history is reported as design-life damage "
-            "without scaling by its duration, and the chain and wire curves do "
-            "not state whether their range is a tension (kN) or a stress (MPa)."
         ),
         note="Uses the shared structural rainflow kernel and retains residual half cycles.",
     ),
@@ -650,9 +665,8 @@ _PATHS: tuple[CountingPath, ...] = (
         ),
         note=(
             "Uses the shared structural rainflow kernel. "
-            "Aggregates on a range key rounded to six decimals, so the emitted "
-            "maximum can differ from the span by up to 5e-7; DEFAULT_RTOL admits "
-            "that and nothing larger."
+            "Aggregates equal ranges only; the range key is no longer rounded "
+            "to six decimals (PRO-108)."
         ),
     ),
     CountingPath(
@@ -682,6 +696,27 @@ _PATHS: tuple[CountingPath, ...] = (
 
 #: Every counting path in the repository, keyed by its stable identifier.
 COUNTING_PATHS: Mapping[str, CountingPath] = {p.key: p for p in _PATHS}
+
+#: Independent third-party counters used only to cross-check the paths above
+#: (#5772). They are optional dependencies, never a production damage path, and
+#: are not part of :data:`COUNTING_PATHS`; callers skip a path whose package is
+#: not installed (its adapter raises ``ImportError``).
+CROSS_CHECK_PATHS: Mapping[str, CountingPath] = {
+    "fatpack_core": CountingPath(
+        key="fatpack_core",
+        module="fatpack",
+        entry_point="find_rainflow_cycles",
+        residual_policy=ResidualPolicy.RETAIN,
+        contract_status="cross-check only",
+        adapter=_adapt_fatpack_core,
+        note=(
+            "fatpack (ISC, https://github.com/Gunnstein/fatpack) rainflow core on "
+            "exact turning points; first-pass residue counted as half cycles. "
+            "Tested with fatpack 0.8.3. Not a damage path: its bilinear S-N curve "
+            "cannot hold both tabulated DNV-RP-C203 intercepts (#5433)."
+        ),
+    ),
+}
 
 
 # ---------------------------------------------------------------------------

@@ -14,7 +14,12 @@ from typing import Optional
 
 from digitalmodel.citations.registry import get_en400_reference
 from digitalmodel.citations.schema import CitationResolutionError
-from digitalmodel.naval_architecture._checks import finite, positive
+from digitalmodel.naval_architecture._checks import (
+    finite,
+    non_negative,
+    positive,
+    water_kind,
+)
 
 # One-shot guard so standalone mode warns once, not per call (mirrors the
 # DNV-OS-E301 mooring pilot's degradation behavior).
@@ -30,7 +35,8 @@ def buoyant_force(volume_ft3: float, water: str = "saltwater") -> float:
 
     Fb = gamma * V
     """
-    gamma = GAMMA_SW if water == "saltwater" else GAMMA_FW
+    non_negative(volume_ft3=volume_ft3)
+    gamma = GAMMA_SW if water_kind(water) == "saltwater" else GAMMA_FW
     return gamma * volume_ft3
 
 
@@ -80,7 +86,8 @@ def submerged_volume(
 
     V = W(lb) / gamma
     """
-    gamma = GAMMA_SW if water == "saltwater" else GAMMA_FW
+    non_negative(displacement_lt=displacement_lt)
+    gamma = GAMMA_SW if water_kind(water) == "saltwater" else GAMMA_FW
     return displacement_lt * LT_TO_LB / gamma
 
 
@@ -115,9 +122,18 @@ def transverse_cg_after_weight_shift(
     """New TCG after moving a weight transversely.
 
     TCG_new = (W*TCG ∓ w*d) / W
-    Port shift subtracts, starboard adds.
+    Port shift subtracts, starboard adds. ``direction`` is "port" or
+    "starboard", in any case; anything else raises ValueError.
     """
-    sign = -1 if direction == "port" else 1
+    positive(displacement_lt=displacement_lt)
+    non_negative(weight_moved_lt=weight_moved_lt, distance_ft=distance_ft)
+    finite(initial_tcg_ft=initial_tcg_ft)
+    side = direction.strip().lower() if isinstance(direction, str) else None
+    if side not in ("port", "starboard"):
+        raise ValueError(
+            f"direction must be 'port' or 'starboard', got {direction!r}"
+        )
+    sign = -1 if side == "port" else 1
     return (
         displacement_lt * initial_tcg_ft + sign * weight_moved_lt * distance_ft
     ) / displacement_lt

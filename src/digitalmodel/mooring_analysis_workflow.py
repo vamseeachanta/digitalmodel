@@ -1,6 +1,8 @@
-"""Offline generic-vessel case inventory, analytical screens and metric review.
+"""Offline generic-vessel case inventory, native YAML generation, analytical
+screens and metric review.
 
-No solver integration is imported. API RP 2SK and DNV-OS-E301 limits are
+The OrcaFlex binding (OrcFxAPI) is never imported; ``generate_models`` imports
+the offline template loader and YAML validator only when it is called. API RP 2SK and DNV-OS-E301 limits are
 intentionally absent: the caller supplies a condition-specific criterion.
 """
 
@@ -13,6 +15,8 @@ import math
 from pathlib import Path
 
 import yaml
+
+from digitalmodel.common.limits import display_round, within_limit
 
 # Proposed enumeration for issue 2426, not standard-required directional coverage.
 HEADINGS_DEG = tuple(range(0, 360, 45))
@@ -87,6 +91,131 @@ def build_case_table(repo_root: Path, damaged_lines: dict | None = None) -> list
                     }
                 )
     return cases
+
+
+_CASE_KEYS = ("case_id", "system", "condition", "heading_deg", "removed_line", "basis_sha256")
+
+
+def _check_references(model):
+    """Raise on duplicate lines, undefined section line types or dangling ends.
+
+    Covers only these reference classes; vessel types and geometry are unchecked.
+    """
+    names = [line["Name"] for line in model["Lines"]]
+    if len(names) != len(set(names)):
+        raise ValueError("duplicate line name")
+    types = {t["Name"] for t in model.get("LineTypes", [])}
+    objects = {"Anchored", "Fixed"} | {
+        o["Name"] for key in ("Vessels", "6DBuoys", "3DBuoys") for o in model.get(key, [])
+    }
+    for line in model["Lines"]:
+        for row in line.get("LineType, Length, TargetSegmentLength", []):
+            if row[0] not in types:
+                raise ValueError(f"{line['Name']}: undefined line type {row[0]}")
+        for end in ("EndAConnection", "EndBConnection"):
+            if line.get(end) not in objects:
+                raise ValueError(f"{line['Name']}: dangling {end} connection")
+    for buoy in model.get("6DBuoys", []):
+        if "Connection" in buoy and buoy["Connection"] not in objects | {"Free"}:
+            raise ValueError(f"{buoy['Name']}: dangling buoy connection")
+
+
+def generate_models(cases, repo_root, output_dir) -> list[dict]:
+    """Write one inlined native YAML per generatable case; never run a solver.
+
+    ``cases`` is a non-empty list of unmodified ``build_case_table`` records from
+    ``repo_root``; any stale or altered record raises ``ValueError`` before any
+    write. Damaged cases without a removed line are skipped (NOT_EVALUATED).
+    Models are topologically and schema checked only: native loadability and
+    line geometry are not established.
+    """
+    import os
+
+    from digitalmodel.solvers.orcaflex.calm_workflow import _load_generic
+    from digitalmodel.solvers.orcaflex.yaml_utils import OrcaFlexDumper
+    from digitalmodel.solvers.orcaflex.yaml_validator import OrcaFlexYAMLValidator
+
+    for name, value in (("repo_root", repo_root), ("output_dir", output_dir)):
+        if not isinstance(value, (str, os.PathLike)) or not str(value).strip():
+            raise ValueError(f"{name} must be a non-empty path")
+    if not isinstance(cases, list) or not cases:
+        raise ValueError("cases must be a non-empty list of case records")
+    if not all(isinstance(c, dict) and set(_CASE_KEYS) <= set(c) for c in cases):
+        raise ValueError("each case must be a build_case_table record")
+    removed = {}
+    try:
+        for c in cases:
+            if c["condition"] == "damaged" and c["removed_line"] is not None:
+                if removed.setdefault(c["system"], c["removed_line"]) != c["removed_line"]:
+                    raise ValueError("conflicting removed lines for one system")
+        fresh = {c["case_id"]: c for c in build_case_table(Path(repo_root), removed)}
+        stale = [
+            json.dumps([c[k] for k in _CASE_KEYS], allow_nan=False)
+            != json.dumps([fresh.get(c["case_id"], {}).get(k) for k in _CASE_KEYS])
+            for c in cases
+        ]
+    except (TypeError, ValueError, KeyError) as error:
+        raise ValueError(f"case basis digest mismatch; rebuild the case table ({error})")
+    if any(stale) or len({c["case_id"] for c in cases}) != len(cases):
+        raise ValueError("case basis digest mismatch; rebuild the case table")
+
+    root, output = Path(repo_root), Path(output_dir)
+    bases, models = {}, []
+    for case in (fresh[c["case_id"]] for c in cases):
+        if case["condition"] == "damaged" and case["removed_line"] is None:
+            models.append((case, None))
+            continue
+        system = case["system"]
+        if system not in bases:
+            path = root / TEMPLATE_ROOT / f"{system}_mooring_hybrid/base/{system}_mooring_base.yml"
+            sources = {}
+            bases[system] = (_load_generic(path, root, sources), sources)
+        model = copy.deepcopy(bases[system][0])
+        for wave in model["Environment"]["WaveTrains"]:
+            wave["WaveDirection"] = case["heading_deg"]
+        model["Environment"]["RefCurrentDirection"] = case["heading_deg"]
+        model["Lines"] = [ln for ln in model["Lines"] if ln["Name"] != case["removed_line"]]
+        _check_references(model)
+        models.append((case, yaml.dump(model, Dumper=OrcaFlexDumper, sort_keys=False).encode()))
+    for case, raw in models:
+        target = output / f"{case['case_id']}.yml"
+        if raw is not None and target.exists() and target.read_bytes() != raw:
+            raise ValueError(f"existing model {target.name} differs; choose a new output directory")
+
+    output.mkdir(parents=True, exist_ok=True)
+    records = []
+    for case, raw in models:
+        record = {
+            "case_id": case["case_id"],
+            "basis_sha256": case["basis_sha256"],
+            "model_file": None,
+            "model_sha256": None,
+            "sources": {},
+            "yaml_valid": None,
+            "yaml_warnings": [],
+            "native_status": "NOT_EVALUATED",
+            "reason": "damaged line unspecified",
+        }
+        if raw is not None:
+            target = output / f"{case['case_id']}.yml"
+            if not target.exists():
+                target.write_bytes(raw)
+            result = OrcaFlexYAMLValidator().validate_file(target)
+            if not result.valid:
+                raise ValueError(
+                    "generated YAML validation failed: "
+                    + "; ".join(i.message for i in result.errors)
+                )
+            record.update(
+                model_file=target.name,
+                model_sha256=hashlib.sha256(raw).hexdigest(),
+                sources=dict(bases[case["system"]][1]),
+                yaml_valid=True,
+                yaml_warnings=[i.message for i in result.warnings],
+                reason="native loading, statics and dynamics need the licensed solver",
+            )
+        records.append(record)
+    return records
 
 
 def catenary_screen(horizontal_kn, weight_kn_m, height_m, length_m) -> dict:
@@ -266,7 +395,7 @@ def assess_case(case, result=None, *, capacities_kn=None, limit=None, screen=Non
             limit_ratio=ratio,
             capacities_kn=dict(capacities_kn),
             tensions_kn=dict(tensions),
-            status="PASS" if max(utils.values()) <= 1 else "FAIL",
+            status="PASS" if within_limit(max(utils.values()), 1) else "FAIL",
             reason="supplied peak/MBL ratio compared with supplied limit",
         )
     if screen is not None:
@@ -282,8 +411,16 @@ def assess_case(case, result=None, *, capacities_kn=None, limit=None, screen=Non
     return out
 
 
+def _shown_ratio(value, places, limit):
+    """Round for display; a value beyond ``limit`` never reads as it (#5438)."""
+    if limit is None or not isinstance(value, float):
+        return round(value, places)
+    return display_round(value, places, limit)
+
+
 def _presentation_echo(assessment):
     """Round computed metrics for display; preserve input records unrounded."""
+    limits = {"utilisation": 1.0, "peak_mbl_ratio": assessment.get("limit_ratio")}
     computed = {
         "utilisation",
         "offset_m",
@@ -294,7 +431,7 @@ def _presentation_echo(assessment):
     }
     return {
         key: (
-            round(value, 1 if key.endswith("_pct") else 3)
+            _shown_ratio(value, 1 if key.endswith("_pct") else 3, limits.get(key))
             if key in computed and isinstance(value, float)
             else value
         )
@@ -342,16 +479,23 @@ def render_report(cases, assessments, *, revision, date) -> str:
         if item.get("basis_sha256") != case["basis_sha256"]:
             raise ValueError("assessment basis digest mismatch")
 
-        def fmt(value, places=1):
-            return "Not established" if value is None else f"{value:.{places}f}"
+        def fmt(value, places=1, limit=None):
+            # A missing value reads "not evaluated" (#5438); a ratio beyond its
+            # limit gains digits so it never reads as the limit.
+            if value is None:
+                return "not evaluated"
+            shown = value if limit is None else display_round(value, places, limit)
+            while limit is not None and places < 12 and round(value, places) != shown:
+                places += 1
+            return f"{shown:.{places}f}"
 
         rows.append(
             [
                 case["case_id"],
                 item["status"],
-                fmt(item.get("peak_mbl_ratio"), 3),
+                fmt(item.get("peak_mbl_ratio"), 3, item.get("limit_ratio")),
                 fmt(item.get("limit_ratio"), 3),
-                fmt(item.get("utilisation"), 3),
+                fmt(item.get("utilisation"), 3, 1.0),
                 fmt(item.get("offset_m")),
                 fmt(item.get("offset_difference_pct")),
                 fmt(item.get("tension_difference_pct")),

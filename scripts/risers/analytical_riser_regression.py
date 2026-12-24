@@ -48,13 +48,13 @@ PINS: dict[str, SourcePin] = {
     "LICENSE": {"path": "LICENSE",
                 "sha256": "abe9282066701ba45ec516e77329e14f5e27e5ae462fd1fd23fe9f62e27d4d91", "bytes": 1071},
     "SCR_INTERFACE": {"path": "src/digitalmodel/marine_ops/marine_analysis/catenary/simplified.py",
-                      "sha256": "8cc895c94b79c2c5cca5a9b89a64d295bf0aadfda6fd6c177c5400d5dcd742b1"},
+                      "sha256": "cdb457d8ceef30dde8e0328c6b81a0b211797d1ddf8fabfd9f809d9f5103882d"},
     "SLWR_INTERFACE": {"path": "src/digitalmodel/marine_ops/marine_analysis/catenary/lazy_wave.py",
-                       "sha256": "a22950e6640006721649df7db82e686bfce4037c7895469d5b23d01c4a37a17b"},
+                       "sha256": "e94a62720173c6fe406cebaaf2391ce2e1945cbfa6ee7d41c23e1fa300f7ae7f"},
     "INTEGRATION_INTERFACE": {"path": "docs/benchmarks/catenary_closed_form/catenary_hand_values.py",
                               "sha256": "ec0a7c5262873566d28c77fa0271086f3f22d83d0a7f5c4b09e65ecfe14a1197"},
     "WEIGHT_MAPPING": {"path": "src/digitalmodel/orcaflex/riser_config.py",
-                       "sha256": "4fa1bf445420b62a1a19d2081bbcc13f7f1fb5c0f60189e4e46bb9a47dfd6acd"},
+                       "sha256": "27dff9fdf32df1f9eb3d055cbf5a229aaa67aee2602e5a22d7256f37ca4bc326"},
 }
 FAMILIES = {"scr-shallow": "SCR", "scr-deep": "SCR",
             "slwr-shallow": "SLWR", "slwr-deep": "SLWR"}

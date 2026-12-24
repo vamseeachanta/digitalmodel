@@ -1,8 +1,8 @@
 """Serve a sweep-built atlas via the parametric_query workflow (parametrics #975).
 
 End-to-end, offline: parametrics FOWT sweep -> atlas_from_summary -> Atlas.save
--> parametric_query router serves an interpolated utilisation answer, and gates
-out-of-range points to escalation.
+-> parametric_query router. Without held-out validation the in-range verdict
+escalates (#2118); out-of-range points escalate on coverage.
 """
 
 from __future__ import annotations
@@ -14,7 +14,7 @@ from digitalmodel.parametrics import ParameterSweep, ParametricStudy
 from digitalmodel.parametrics.atlas_bridge import atlas_from_summary
 from digitalmodel.parametrics.pilots import orcaflex_fowt_watch_circle_sweep
 
-RADII = (15.0, 25.0, 35.0)
+RADII = (10.0, 15.0, 20.0)  # the cable folds from 30 m
 MBR = (4.0, 5.0, 6.0)
 
 
@@ -53,24 +53,29 @@ def _query(atlas_root: Path, point: dict, out_dir: Path) -> dict:
     return parametric_query(cfg)["parametric_query"]["result"]
 
 
-def test_in_range_query_serves_utilisation(tmp_path: Path):
+def test_in_range_query_without_holdout_validation_escalates(tmp_path: Path):
+    """#2118: a sweep grid has no held-out validation, so its interpolation
+    error is unknown and the pass/fail verdict escalates rather than reading a
+    zero-width band as certainty. The interior point stays inside coverage
+    (in_range True); only the evidence is missing."""
     _save_fowt_atlas(tmp_path / "atlases")
     result = _query(
         tmp_path / "atlases",
-        {"watch_circle_radius": 20.0, "mbr_limit_m": 4.5},  # interpolated interior
+        {"watch_circle_radius": 12.5, "mbr_limit_m": 4.5},  # interpolated interior
         tmp_path / "out",
     )
     assert result["in_range"] is True
-    assert result["response"] == "utilisation"
-    assert result["screening_status"] == "pass"  # UC ~0.03 << 1.0
-    assert result["value"] > 0.0
+    assert result["validation_available"] is False
+    assert result["action"] == "escalate"
+    assert result["value"] is None
+    assert "validation unavailable" in result["reason"]
 
 
 def test_out_of_range_query_escalates(tmp_path: Path):
     _save_fowt_atlas(tmp_path / "atlases")
     result = _query(
         tmp_path / "atlases",
-        {"watch_circle_radius": 80.0, "mbr_limit_m": 5.0},  # beyond [15, 35]
+        {"watch_circle_radius": 80.0, "mbr_limit_m": 5.0},  # beyond [10, 20]
         tmp_path / "out",
     )
     assert result["in_range"] is False

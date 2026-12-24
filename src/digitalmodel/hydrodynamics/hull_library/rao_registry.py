@@ -76,7 +76,12 @@ class RaoRegistry:
         Exact serialized values define identity, including condition and revision,
         excluding registration date. Identical repeats preserve the original
         reference and bytes. Lookup tolerance is never used to replace entries.
+
+        Raises ValueError unless the draft and frequencies are finite and > 0,
+        headings and phases are finite, amplitudes are finite and >= 0, and
+        both arrays have shape (n_frequencies, n_headings, 6) (HL-14).
         """
+        _validate_rao(draft_m, headings_deg, frequencies, amplitudes, phases)
         rao_data = {
             "hull_id": hull_id,
             "solver": solver,
@@ -150,7 +155,11 @@ class RaoRegistry:
         Condition and revision filters match exact, case-sensitive metadata;
         None omits that filter, while an empty string selects an empty label.
         All supplied filters must match. Selection does not verify integrity.
+        A non-finite draft filter raises ValueError; an entry without a draft
+        does not match a draft filter.
         """
+        if draft_m is not None and not np.isfinite(draft_m):
+            raise ValueError(f"draft_m must be finite, got {draft_m!r}")
         entries = self._index.get(hull_id, [])
         results = []
         for entry in entries:
@@ -167,8 +176,10 @@ class RaoRegistry:
             ):
                 continue
             if draft_m is not None:
-                entry_draft = entry.get("draft_m", 0)
-                if abs(entry_draft - draft_m) > _DRAFT_TOLERANCE_M:
+                entry_draft = entry.get("draft_m")
+                if entry_draft is None or not (
+                    abs(entry_draft - draft_m) <= _DRAFT_TOLERANCE_M
+                ):
                     continue
             results.append(RaoReference(**entry))
         return results
@@ -219,6 +230,26 @@ class RaoRegistry:
                 entry.raos = raos
                 updated += 1
         return updated
+
+
+def _validate_rao(draft_m, headings_deg, frequencies, amplitudes, phases) -> None:
+    """Refuse a payload that is not a physical, complete RAO table."""
+    if not (np.isfinite(draft_m) and draft_m > 0):
+        raise ValueError(f"draft_m must be finite and > 0, got {draft_m!r}")
+    headings = np.asarray(headings_deg, dtype=float)
+    omega = np.asarray(frequencies, dtype=float)
+    if headings.ndim != 1 or not headings.size or not np.isfinite(headings).all():
+        raise ValueError("headings_deg must be a non-empty list of finite values")
+    if omega.ndim != 1 or not omega.size or not (np.isfinite(omega) & (omega > 0)).all():
+        raise ValueError("frequencies must be a non-empty 1-D array, finite and > 0")
+    expected = (omega.size, headings.size, 6)
+    for name, values in (("amplitudes", amplitudes), ("phases", phases)):
+        if np.shape(values) != expected:
+            raise ValueError(f"{name} must have shape {expected}, got {np.shape(values)}")
+        if not np.isfinite(values).all():
+            raise ValueError(f"{name} must be finite")
+    if np.any(np.asarray(amplitudes) < 0):
+        raise ValueError("amplitudes must be >= 0")
 
 
 def _content_digest(data: dict) -> str:

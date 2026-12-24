@@ -1,5 +1,8 @@
 # SCR Catenary Riser Model Template
 # Base OrcaFlex model structure - components will be assembled into this template
+# Units: OrcaFlex SI (m, te, kN). Density in te/m^3, masses in te, inertias in
+# te.m^2, EA in kN, EI in kN.m^2 (#5434, PRO-118: density was 1025, vessel mass
+# and inertias in kg and kg.m^2, line mass, EA and EI in kg/m, N and N.m^2).
 
 General:
   StageDuration: []
@@ -11,7 +14,7 @@ Environment:
   WaterTemperature: 4.0
   SeabedType: Elastic
   SeabedModel: P-Y Curves
-  Density: 1025.0
+  Density: 1.025  # te/m^3
   KinematicViscosity: 1.35e-6
 
   # Wave parameters (will be populated from component lookup)
@@ -35,10 +38,10 @@ Vessel:
   InitialOrientation: [0.0, 0.0, 180.0]
 
   # Mass and geometry (from lookup)
-  Mass: 200000000
-  MomentOfInertiaAboutX: 5e11
-  MomentOfInertiaAboutY: 5e11
-  MomentOfInertiaAboutZ: 5e11
+  Mass: 200000.0  # te
+  MomentOfInertiaAboutX: 5.0e8  # te.m^2
+  MomentOfInertiaAboutY: 5.0e8
+  MomentOfInertiaAboutZ: 5.0e8
 
   # Hydrodynamic properties (from lookup)
   DragCoefficient: 1.0
@@ -63,11 +66,12 @@ Line:
   OuterDiameter: 0.2731
   WallThickness: 0.0135
   ContentsFluidType: Oil
-  MassPerUnitLength: 80.5
+  MassPerUnitLength: 0.086429  # te/m, bare steel at 7850 kg/m^3
 
-  # Structural properties (from lookup)
-  EA: 7.85e8
-  EI: 1.85e6
+  # Structural properties (from lookup; SCR_10inch_X65 row of risers.csv:
+  # OD 0.2731 m, ID 0.2461 m, E 207 GPa)
+  EA: 2279100.0  # kN
+  EI: 19251.0  # kN.m^2
   GJ: 0.0
   PoissonRatio: 0.3
 

@@ -5,6 +5,8 @@ from __future__ import annotations
 import math
 from typing import Any, Mapping
 
+from digitalmodel.common.limits import within_limit
+
 
 def _positive(value: Any, name: str) -> float:
     try:
@@ -112,8 +114,8 @@ def evaluate_layout(layout: Mapping[str, Any]) -> dict[str, Any]:
         }
     limit = _spacing_limit(layout, high, mechanical)
     checks = {
-        "spacing": spacing <= limit,
-        "project_location_minimum": per_location >= minimum,
+        "spacing": within_limit(spacing, limit),
+        "project_location_minimum": within_limit(minimum, per_location),
         "uniform_distribution": uniform,
         "bilge_damage_avoided": bilge_safe,
         "bilge_keel_alternation": not bilge_fitted or bilge_alternating,

@@ -63,17 +63,34 @@ def second_order_frequencies(
     Pairs outside ``min_frequency`` to ``max_frequency`` are left out, as the
     QTF period range of the run does. The zero difference (mean drift) has no
     wave and is left out too.
+
+    Raises ValueError for limits that are not ``0 <= min <= max``, and for
+    limits that leave out every second-order frequency of the run.
     """
     if frequency_types not in ("sum", "difference", "both"):
         raise ValueError(f"unknown frequency_types {frequency_types!r}")
+    if not (0.0 <= min_frequency <= max_frequency and math.isfinite(min_frequency)):
+        raise ValueError(
+            "frequency limits must satisfy 0 <= min_frequency <= max_frequency, "
+            f"got {min_frequency!r} and {max_frequency!r}"
+        )
     values = sorted(set(frequencies_rad_s))
+    if not all(math.isfinite(w) and w > 0.0 for w in values):
+        raise ValueError(f"each wave frequency must be finite and positive: {values}")
     pairs = [(a, b) for i, a in enumerate(values) for b in values[i:]]
     result: set[float] = set()
     if frequency_types in ("sum", "both"):
         result.update(a + b for a, b in pairs)
     if frequency_types in ("difference", "both"):
         result.update(b - a for a, b in pairs if b > a)
-    return sorted(w for w in result if min_frequency <= w <= max_frequency)
+    kept = sorted(w for w in result if min_frequency <= w <= max_frequency)
+    if result and not kept:
+        raise ValueError(
+            f"no second-order frequency lies from {min_frequency} to "
+            f"{max_frequency} rad/s; the run has {min(result):.4g} to "
+            f"{max(result):.4g} rad/s"
+        )
+    return kept
 
 
 def wavelength_range(

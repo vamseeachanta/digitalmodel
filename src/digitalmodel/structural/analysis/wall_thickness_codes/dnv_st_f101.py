@@ -1,11 +1,19 @@
 """DNV-ST-F101 wall thickness design code implementation."""
 
-# ABOUTME: DNV-ST-F101 submarine pipeline design code strategy implementation
+# ABOUTME: DNV-ST-F101 / DNV-OS-F101 (2013-checked) pipeline design code strategy
 # ABOUTME: Extracts burst, collapse, propagation, combined loading checks from monolithic analyzer
 
 import math
 import logging
+import warnings
 from typing import Dict, List, Optional, Tuple
+
+from digitalmodel.citations.edition_evidence import EditionLabelWarning
+from digitalmodel.code_checks.dnv_os_f101 import (
+    PropagationValidityWarning,
+    propagation_d_over_t_in_range,
+    warn_propagation_d_over_t,
+)
 
 from digitalmodel.structural.analysis.wall_thickness import (
     CodeEdition,
@@ -19,15 +27,73 @@ from .base import register_code
 
 logger = logging.getLogger(__name__)
 
-# Edition-keyed design parameters for DNV-ST-F101.
-# 2007 = DNV-OS-F101 (2007/2010/2013 editions, same factors)
-# 2021 = DNV-ST-F101 (2017/2019/2021, renumbered gamma_SC)
+# Edition-keyed design parameters for DNV-ST-F101 / DNV-OS-F101.
+#
+# The factors were checked against DNV-OS-F101 (October 2013) only (#1588):
+# Table 5-3 holds both safety class resistance factor rows, one for pressure
+# containment and one for the other limit states, and the checks below take
+# each limit state's row from DesignFactors (wall_thickness.py). Evidence:
+# tests/structural/analysis/wall_thickness_codes/test_low_class_system_pressure_test.py,
+# test_collapse_code_values_5141.py and tests/subsea/pipeline/test_pipeline_pressure.py.
+# DNV-OS-F101 2007/2010 and DNV-ST-F101 2017/2021 were not checked.
+#
+# Keys 2007 and 2021 are kept so existing callers keep working; they warn and
+# run as the 2013 edition (LEGACY_EDITIONS). Their numbers are unchanged:
+#   2007 holds the row for the other limit states of the 2013 Table 5-3 under
+#        "gamma_SC"; it is not another edition.
+#   2021 holds the pressure-containment row of the same 2013 table.
+CHECKED_EDITION = 2013
+
+#: DNV-OS-F101, January 2000, amended October 2005 (#5704). Read from the public
+#: copy at rules.dnv.com/docs/pdf/DNVPM/codes/docs/2005-10/OS-F101.pdf, page images:
+#: alpha_U Table 5-1 (p. 33); gamma_m Table 5-4 and gamma_SC Table 5-5 (p. 37);
+#: containment Eqs. 5.14-5.17 on t1 (p. 38), the same form as 2013; system collapse
+#: Sec. 5 D504, Eq. 5.22 (p. 38): p_e <= p_c / (1.1 gamma_m gamma_SC), with p_c on
+#: t2 (Eqs. 5.18-5.20; t2 = t - t_corr, C 300 Eq. 5.8, p. 35); ovality f_0 not below
+#: 0.005 (Eq. 5.21); propagation Sec. 5 D510 (p. 39): p_e <= p_pr / (gamma_m gamma_SC),
+#: the same form as 2013.
+EDITION_2005 = 2005
+
 EDITION_FACTORS: Dict[int, Dict] = {
-    2007: {
+    EDITION_2005: {
+        "f_y": 0.96,       # alpha_U, Table 5-1 (normal)
+        "f_u": 0.96,
+        "f_0": 0.005,      # Eq. 5.21 lower limit
+        "gamma_m": 1.15,   # Table 5-4, SLS/ULS/ALS
+        "gamma_SC": {      # Table 5-5, pressure containment
+            "low": 1.046,
+            "medium": 1.138,
+            "high": 1.308,
+        },
+        "gamma_SC_other": {  # Table 5-5, other
+            "low": 1.04,
+            "medium": 1.14,
+            "high": 1.26,
+        },
+        "collapse_wall": "t2",      # Eqs. 5.18-5.20 on t2
+        "collapse_divisor": 1.1,    # D504, Eq. 5.22
+    },
+    2013: {
         "f_y": 0.96,       # Material strength factor for SMYS
         "f_u": 0.96,       # Material strength factor for SMTS
         "f_0": 0.005,      # Default ovality (D_max-D_min)/D
         "gamma_m": 1.15,   # Material resistance factor
+        "gamma_SC": {      # Table 5-3, pressure containment
+            "low": 1.046,
+            "medium": 1.138,
+            "high": 1.308,
+        },
+        "gamma_SC_other": {  # Table 5-3, other limit states
+            "low": 1.04,
+            "medium": 1.14,
+            "high": 1.26,
+        },
+    },
+    2007: {
+        "f_y": 0.96,
+        "f_u": 0.96,
+        "f_0": 0.005,
+        "gamma_m": 1.15,
         "gamma_SC": {
             "low": 1.04,
             "medium": 1.14,
@@ -47,24 +113,54 @@ EDITION_FACTORS: Dict[int, Dict] = {
     },
 }
 
-EDITION_METADATA: Dict[int, CodeEdition] = {
-    2007: CodeEdition(DesignCode.DNV_ST_F101, 2007, "DNV-OS-F101"),
-    2021: CodeEdition(DesignCode.DNV_ST_F101, 2021, "DNV-ST-F101"),
+#: What each legacy edition key really is. The strategy warns and labels the
+#: result with the checked edition.
+LEGACY_EDITIONS: Dict[int, str] = {
+    2007: (
+        "DNV-ST-F101 edition=2007 is not a separate edition: its gamma_SC set "
+        "(1.04/1.14/1.26) is the row for the other limit states of DNV-OS-F101 "
+        "(October 2013) Table 5-3. The checks use the 2013 factors and are "
+        "labelled DNV-OS-F101 (2013); the 2007 edition was not checked."
+    ),
+    2021: (
+        "DNV-ST-F101 edition=2021: the factors were checked against DNV-OS-F101 "
+        "(October 2013) only; its gamma_SC set (1.046/1.138/1.308) is the "
+        "pressure-containment row of the 2013 Table 5-3. The checks are "
+        "labelled DNV-OS-F101 (2013); DNV-ST-F101 (2021) was not checked."
+    ),
 }
 
+_CHECKED_METADATA = CodeEdition(DesignCode.DNV_ST_F101, CHECKED_EDITION, "DNV-OS-F101")
+
+#: Label metadata by edition key; the legacy keys carry the checked edition.
+EDITION_METADATA: Dict[int, CodeEdition] = {
+    CHECKED_EDITION: _CHECKED_METADATA,
+    EDITION_2005: CodeEdition(DesignCode.DNV_ST_F101, EDITION_2005, "DNV-OS-F101"),
+    2007: _CHECKED_METADATA,
+    2021: _CHECKED_METADATA,
+}
+
+#: Edition used when none is given: the checked edition.
+DEFAULT_EDITION = CHECKED_EDITION
+
+#: Latest edition key offered. Kept for existing callers; it is a legacy key
+#: (see LEGACY_EDITIONS) and is not the default.
 LATEST_EDITION = 2021
 
 
 @register_code(DesignCode.DNV_ST_F101)
 class DnvStF101Strategy:
-    """DNV-ST-F101 submarine pipeline design checks.
+    """DNV-ST-F101 / DNV-OS-F101 submarine pipeline design checks.
 
-    Supports edition-aware factor lookup. When no edition is specified,
-    defaults to the latest edition (2021).
+    The factors were checked against DNV-OS-F101 (October 2013) only, and
+    results are labelled with that edition. When no edition is given the
+    strategy uses 2013.
 
-    Available editions:
-        - 2007: DNV-OS-F101 (2007/2010/2013)
-        - 2021: DNV-ST-F101 (2017/2019/2021)
+    Edition keys:
+        - 2013: DNV-OS-F101 (October 2013), the checked edition.
+        - 2007, 2021: legacy keys, kept working; they warn
+          (:class:`~digitalmodel.citations.edition_evidence.EditionLabelWarning`)
+          and run as 2013. See :data:`LEGACY_EDITIONS` for what each really is.
     """
 
     code_name = "DNV-ST-F101"
@@ -72,16 +168,21 @@ class DnvStF101Strategy:
 
     def __init__(self, edition: Optional[int] = None):
         if edition is None:
-            edition = LATEST_EDITION
+            edition = DEFAULT_EDITION
         if edition not in EDITION_FACTORS:
             available = sorted(EDITION_FACTORS.keys())
             raise ValueError(
                 f"Unknown edition {edition} for DNV-ST-F101. "
                 f"Available editions: {available}"
             )
-        self.edition_year = edition
-        self._factors = EDITION_FACTORS[edition]
+        if edition in LEGACY_EDITIONS:
+            warnings.warn(LEGACY_EDITIONS[edition], EditionLabelWarning, stacklevel=2)
+        #: Edition key the caller asked for (a legacy key is kept here).
+        self.requested_edition = edition
         self.edition_info = EDITION_METADATA[edition]
+        #: Edition the factors were checked against and the result names.
+        self.edition_year = self.edition_info.edition_year
+        self._factors = EDITION_FACTORS[edition]
         logger.info(
             "DnvStF101Strategy: using %s", self.edition_info.display_label
         )
@@ -129,7 +230,7 @@ class DnvStF101Strategy:
         p_b = (2 * t1 / (D - t1)) * (2 / math.sqrt(3)) * f_cb
 
         # Design pressure resistance
-        gamma_sc = factors.gamma_sc
+        gamma_sc = factors.gamma_sc_containment
         gamma_m = factors.gamma_m
         gamma_inc = factors.gamma_inc
         p_b_design = p_b / (gamma_sc * gamma_m * gamma_inc)
@@ -184,15 +285,20 @@ class DnvStF101Strategy:
         deducted (D401 guidance note; C401 and Table 5-6). The wall between t1
         and t2 that the note allows for documented seamless pipe is not taken.
         The minimum internal pressure p_min is zero.
+
+        Edition 2005 (DNV-OS-F101, January 2000, amended October 2005) takes
+        Sec. 5 D504, Eq. 5.22 instead: p_c on t2 and the extra divisor 1.1.
         """
-        t1 = geometry.t1
-        collapse = self.characteristic_collapse(geometry, material, t1)
+        wall_key = self._factors.get("collapse_wall", "t1")
+        wall = geometry.t2 if wall_key == "t2" else geometry.t1
+        collapse = self.characteristic_collapse(geometry, material, wall)
         p_c = collapse["p_c"]
 
         gamma_sc = factors.gamma_sc_other
         gamma_m = factors.gamma_m
         gamma_inc = factors.gamma_inc
-        p_c_design = p_c / (gamma_sc * gamma_m * gamma_inc)
+        divisor = self._factors.get("collapse_divisor", 1.0)
+        p_c_design = p_c / (divisor * gamma_sc * gamma_m * gamma_inc)
 
         p_e = loads.external_pressure
 
@@ -202,10 +308,12 @@ class DnvStF101Strategy:
             utilisation = p_e / p_c_design
 
         details = {
-            "t1": t1,
+            wall_key: wall,
             **collapse,
             "gamma_sc": gamma_sc,
             "gamma_m": gamma_m,
+            **({"t_collapse": wall} if wall_key != "t1" else {}),
+            **({"collapse_divisor": divisor} if divisor != 1.0 else {}),
             "p_c_design": p_c_design,
             "p_e": p_e,
             "utilisation": utilisation,
@@ -268,6 +376,24 @@ class DnvStF101Strategy:
         else:
             utilisation = p_e / p_pr_design
 
+        # Validity (#6356): Eq. 5.16 is stated for 15 < D/t2 < 45 (2013 Sec. 5
+        # D500), and p_c > p_init > p_pr (D500 Guidance note 1). Flag, do not
+        # refuse: the utilisation is unchanged and rests on an extrapolated p_pr.
+        d_over_t2 = D / t2
+        in_range = propagation_d_over_t_in_range(D, t2)
+        p_c = self.characteristic_collapse(geometry, material, t2)["p_c"]
+        above_collapse = p_pr >= p_c
+        if not in_range:
+            warn_propagation_d_over_t(D, t2)
+        if above_collapse:
+            warnings.warn(
+                f"p_pr = {p_pr:.6g} >= p_c = {p_c:.6g} at D/t2 = {d_over_t2:.4g}; "
+                "DNV-OS-F101 requires p_c > p_pr, the propagation pressure is "
+                "extrapolated (issue #6356)",
+                PropagationValidityWarning,
+                stacklevel=3,
+            )
+
         details = {
             "t2": t2,
             "f_y": f_y,
@@ -277,6 +403,10 @@ class DnvStF101Strategy:
             "p_pr_design": p_pr_design,
             "p_e": p_e,
             "utilisation": utilisation,
+            "D_over_t2": d_over_t2,
+            "D_over_t2_in_range": in_range,
+            "p_c": p_c,
+            "p_pr_above_collapse": above_collapse,
         }
 
         logger.info("Propagation buckling: p_pr=%.2f MPa, util=%.3f", p_pr / 1e6, utilisation)
@@ -288,7 +418,9 @@ class DnvStF101Strategy:
         smys = material.smys
         alpha_fab = material.alpha_fab
 
-        gamma_sc = factors.gamma_sc
+        # Eq. 5.28 factors M and S by gamma_SC from the "other" row of
+        # Table 5-3, not the pressure-containment row (#6112).
+        gamma_sc = factors.gamma_sc_other
         gamma_m = factors.gamma_m
 
         M_p = smys * alpha_fab * (D - t2) ** 2 * t2

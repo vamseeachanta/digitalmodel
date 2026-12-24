@@ -373,6 +373,13 @@ def three_grid_gci(h: list[float], values: list[float], minimum_order: float = .
     separately by ``compare_triplet``. The upstream implementation owns the
     three-grid safety factor; this wrapper introduces no alternative factor.
     """
+    # #5364: refuse NaN and values with no physical meaning.
+    v = float(minimum_order)
+    if not (math.isfinite(v) and v > 0):
+        raise ValueError(f"minimum_order must be finite and > 0, got {minimum_order!r}")
+    v = float(maximum_asymptotic_deviation)
+    if not (math.isfinite(v) and v >= 0):
+        raise ValueError(f"maximum_asymptotic_deviation must be finite and >= 0, got {maximum_asymptotic_deviation!r}")
     if len(h) != 3 or len(values) != 3:
         raise ValueError("GCI requires exactly three meshes")
     if not all(math.isfinite(x) and x > 0 for x in [*h, *values]):

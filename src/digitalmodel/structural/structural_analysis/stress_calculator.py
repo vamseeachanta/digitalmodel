@@ -99,6 +99,9 @@ class StressCalculator:
         """
         Calculate hoop stress in thin-walled cylinder.
 
+        sigma_h = p * r_i / t (thin-wall, inner radius). No standard is stated
+        in source for this variant.
+
         Args:
             pressure: Internal pressure (MPa)
             radius: Inner radius (m)

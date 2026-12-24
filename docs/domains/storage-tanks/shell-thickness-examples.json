@@ -164,8 +164,8 @@
   "qualified_engineering_input": false,
   "schema": "shell-thickness-examples/v1",
   "sha256": {
-    "one-foot-worked-example.html": "47f1ca7e8538ea7fa8abdf017f2df9f019cff4e9797796663365efe6bf91ebe5",
-    "pressure-vessel-example.html": "ddb4d2dd713e42b20f64c7dd12ececa98dd0f094f04d3471848f9da64f09e955"
+    "one-foot-worked-example.html": "a0fdfbe1fc16ab9c96078a3d23100afdb62b7b41ec412067336197e975846bec",
+    "pressure-vessel-example.html": "83541ab0e090fa67ea693d7b65985aa397802344040fa2ede84a9b08c5e38e1d"
   },
   "shell_mass_kg": 165404.8532115026,
   "source": "Public issue 2958; standard edition unverified",

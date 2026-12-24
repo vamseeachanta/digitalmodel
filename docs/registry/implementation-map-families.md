@@ -1,7 +1,8 @@
 # Supplemental engineering families
 
 The [implementation map](implementation-map.yaml) includes existing drift,
-extreme-statistics, design-wave, sloshing, geotechnics and scour members for
+extreme-statistics, design-wave, sloshing, geotechnics, scour, pipelay and riser
+database members for
 review and module knowledge packs. These are bounded inventories of source
 definitions, with calculations, data models and delegates identified separately.
 Membership establishes neither numerical correctness nor design suitability.
@@ -13,6 +14,12 @@ Membership establishes neither numerical correctness nor design suitability.
 | 1 | 2026-10-23 | Six source inventories and lookup examples were added so reviews can cite existing methods and their limits. |
 | 2 | 2026-12-02 | The HEC-18 calculation was added to the scour lookup, and its source evidence and unresolved candidates were refreshed. |
 | 3 | 2026-12-19 | Source lines and digests for the drift, extreme-statistics and geotechnics families were refreshed at revision `bb41176db`, and all 30 other matching names were classified from their source. No member was added or removed. |
+| 4 | 2026-12-21 | Added pipelay screening at `1a114c47b` and traced the calls from both analytical branches of the router. |
+| 5 | 2026-12-22 | Added `post_scour_vertical_stress_kpa` to the scour lookup and refreshed the scour file digest (#5832). Existing member lines and bodies are unchanged. |
+| 6 | 2026-12-23 | `gumbel_quantile` now refuses a `p` outside (0, 1) (#6211), so its body digest and the `drilling_riser/postprocess/extremes.py` file digest were refreshed and `gumbel_fit` moved from line 117 to 122. No member was added or removed. |
+| 7 | 2026-12-23 | `assess_liquefaction` now refuses a non-finite `N1_60cs` (#6299), so its body digest and the `geotechnical/liquefaction.py` file digest were refreshed. Member lines are unchanged and no member was added or removed. |
+| 8 | 2026-12-24 | Added the riser database family at `8a8a29a81` (#6725), covering its four method families, and rejected `get_buoyancy_tension_factor` as an on-bottom stability candidate. |
+| 9 | 2026-12-24 | `run_reel_lay` now adds the reeling-cycle ECA inputs on request (#5870), so its body digest, the `pipelay/workflow.py` file digest and five member lines were refreshed. No member was added or removed. |
 
 ## Scope and method
 
@@ -35,7 +42,7 @@ Algorithm, vocabulary and key searches run independently over each family's
 listed source files. `search_audit` counts files per signal, not implementations.
 Other matching definition names are kept in `rejected_candidates`, each with the
 reason it is not a member; a name found later starts as
-`disposition: needs_review`. These rows are excluded from member counts. All six
+`disposition: needs_review`. These rows are excluded from member counts. All eight
 families remain `partial`, including when every matching name is accounted for.
 Dynamic dispatch and semantic completeness are not established by name searches.
 
@@ -53,12 +60,26 @@ A full regeneration can rebuild groups across all families.
 | `design-waves` | 5 | Prescribed regular-wave data, input builders, a surface-elevation evaluator and linear dispersion. Conditioned design waves, crest selection and breaking limits are NOT_EVALUATED. |
 | `sloshing` | 8 | Analytical modal periods, equivalent geometry and resonance screening. Empirical constants, tolerances, nonlinear impact and CFD qualification are NOT_EVALUATED. |
 | `geotechnics` | 22 | Piles, anchors, mudmat bearing, liquefaction and configuration routes; a slope-analysis delegate is identified. Soil parameters, empirical factors and compliance are NOT_EVALUATED. |
-| `scour` | 6 | Sediment-motion threshold conversion, pipeline and monopile screens, the HEC-18 circular-pier screen, armour thickness and a configuration delegate. Marine HEC-18 use is limited to steady-current screening. Legacy curve attribution and design suitability are NOT_EVALUATED. |
+| `scour` | 7 | Sediment-motion threshold conversion, pipeline and monopile screens, the HEC-18 circular-pier screen, armour thickness, post-scour vertical stress and a configuration delegate. Marine HEC-18 use is limited to steady-current screening. Legacy curve attribution and design suitability are NOT_EVALUATED. |
+| `pipelay-screening` | 9 | Five delegates connect the router to four calculations for sagbend, residual curvature, lay rate and stinger radius. Numerical and native solver qualification are not established. |
+| `riser-database-tables-and-lookups` | 12 | Bounded table loading and its manifest delegate, two unit-converting catalogue extractors in the table generator, seven cited factor lookups and one wiki-side criteria lookup. Factor values and clause text are not checked against the licensed standards. |
 
-The inventory holds 60 members. The 30 other matching names in the same source
+The inventory holds 82 members. The 30 other matching names in the same source
 files were read and are not members: they are result records, classes that hold a
 mapped method, configuration adapters, input checks and simple accessors. These
 counts cover the listed files only.
+
+## Pipelay screening routes
+
+For [issue 2766](https://github.com/vamseeachanta/digitalmodel/issues/2766),
+the [router](../../src/digitalmodel/pipelay/workflow.py) calls `run_jlay` or
+`run_reel_lay`. The first uses `JLayConfig.calculate_sagbend` for tension and
+strain. The second calls `_reel_result` for straightening and residual curvature.
+Both can call `_operability`, which requests a table from
+`LayOperability.generate_operability_table`. Each row calls
+`LayOperability.lay_rate_at_hs`. Only the J-lay route requires welding.
+The router calls [calculate_stinger_radius](../../src/digitalmodel/orcaflex/pipelay_analysis.py)
+for both routes. The S-lay branch is outside this inventory.
 
 ## Worked example: scour lookup
 
@@ -66,7 +87,7 @@ counts cover the listed files only.
 wave or calibration values are supplied because this example locates methods.
 
 **Method:** read `families`, select the exact `id`, then separate rows by
-`relation`. The independent hand count comes from the five public calculation
+`relation`. The independent hand count comes from the six public calculation
 definitions in [scour.py](../../src/digitalmodel/geotechnical/scour.py) and the
 single `ScourWorkflow.router` definition in
 [cfg_workflows.py](../../src/digitalmodel/geotechnical/cfg_workflows.py).
@@ -88,9 +109,10 @@ print(delegates)
 ```
 
 **Answer:** `critical_sediment_motion`, `monopile_scour_depth`,
-`monopile_scour_depth_hec18`, `pipeline_scour_depth`, `rock_armour_thickness`;
+`monopile_scour_depth_hec18`, `pipeline_scour_depth`, `post_scour_vertical_stress_kpa`,
+`rock_armour_thickness`;
 delegate `ScourWorkflow.router`.
-Five calculations plus one delegate gives six callable members. The threshold
+Six calculations plus one delegate gives seven callable members. The threshold
 converter does not predict scour depth; the delegate does not add an independent
 calculation. Result records do not increase that count.
 

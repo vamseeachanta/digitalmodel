@@ -5,7 +5,7 @@
 Triaxial Stress Design Envelope for Casing / Tubing Strings
 =============================================================
 Implements three standard design envelope representations used in casing/tubing
-string design per API TR 5C3 / ISO 10400:
+string design per API TR 5C3 / ISO/TR 10400:2007:
 
 1. **IsotropicVmeEnvelope**  — Von Mises equivalent (VME) ellipse for isotropic
    steel grades (J-55, N-80, L-80, P-110, Q-125).
@@ -25,7 +25,9 @@ Sign conventions
 
 Key references
 --------------
-- API TR 5C3 / ISO 10400:2011 — Formulae and equations for casing/tubing properties
+- API TR 5C3 / ISO/TR 10400:2007 — Formulae and equations for casing/tubing properties
+  (ISO publishes it as a Technical Report, edition 1; CEN ISO/TR 10400:2011 is the
+  identical European adoption. ISO 10400:1993 is a different, earlier document.)
 - Bourgoyne et al., *Applied Drilling Engineering*, SPE Textbook Vol. 2, Ch. 7
 - SPE 48330 — Casing design for directional and horizontal wells
 """
@@ -37,6 +39,9 @@ from dataclasses import dataclass, field
 from typing import Optional
 
 import numpy as np
+from digitalmodel.common import validate as _v
+
+CODE_REFERENCE = "API TR 5C3 / ISO/TR 10400:2007"
 
 
 # ---------------------------------------------------------------------------
@@ -114,6 +119,11 @@ def compute_hoop_stress(
     float
         Hoop stress (psi).  Positive = tensile (burst load).
     """
+    _v.finite("differential_pressure_psi", differential_pressure_psi)
+    _v.positive("od_in", od_in)
+    _v.positive("id_in", id_in)
+    if id_in >= od_in:
+        raise ValueError(f"id_in must be below od_in, got {id_in} >= {od_in}")
     t = (od_in - id_in) / 2.0
     d_mean = (od_in + id_in) / 2.0
     return differential_pressure_psi * d_mean / (2.0 * t)
@@ -143,6 +153,10 @@ def compute_vme_stress(
     float
         Von Mises equivalent stress (psi), always >= 0.
     """
+    for name, value in (("sigma_axial_psi", sigma_axial_psi),
+                        ("sigma_hoop_psi", sigma_hoop_psi), ("tau_psi", tau_psi)):
+        if not math.isfinite(value):
+            raise ValueError(f"{name} must be finite, got {value}")
     sa, st, tau = sigma_axial_psi, sigma_hoop_psi, tau_psi
     val = sa**2 + st**2 - sa * st + 3.0 * tau**2
     return math.sqrt(max(0.0, val))

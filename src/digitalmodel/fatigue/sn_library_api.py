@@ -1,5 +1,5 @@
 """
-S-N Curve Library API — Programmatic Access to 222 Curves
+S-N Curve Library API — Programmatic Access to 224 Curves
 ==========================================================
 
 High-level API wrapping :mod:`sn_library` to provide a clean, typed interface
@@ -7,7 +7,7 @@ for listing, querying, and computing with the full S-N curve catalogue.
 
 This module exposes:
 
-- :func:`list_curves` — list/filter the 222-curve catalogue
+- :func:`list_curves` — list/filter the 224-curve catalogue
 - :func:`get_curve` — look up one curve by ``curve_id``
 - :func:`calculate_endurance` — allowable cycles for a stress range
 - :func:`compare_curves` — multi-curve comparison data (plot-ready)
@@ -18,7 +18,8 @@ Issue: #1676 (P0 — fatigue expansion)
 
 References
 ----------
-- DNV-RP-C203 (2021), Fatigue Design of Offshore Steel Structures
+- DNV-RP-C203 (October 2011), Fatigue Design of Offshore Steel Structures;
+  S-N values checked against this edition only, later editions not checked
 - BS 7608:2014, Fatigue design and assessment of steel structures
 - API RP 2A-WSD (2014), Section 5
 """
@@ -33,6 +34,7 @@ from .sn_library import (
     _bilinear_cycles,
     _switch_stress,
     get_library_curve,
+    require_confirmed_curve,
     search_curves as _search_curves,
 )
 
@@ -101,6 +103,9 @@ class SNCurve(BaseModel):
         Thickness correction exponent k.
     note : str
         Free-text description.
+    unconfirmed : str | None
+        Refusal text of a withdrawn library curve; :func:`calculate_endurance`
+        refuses it, and also refuses a withdrawn library ``curve_id`` (#5886).
     """
 
     curve_id: str
@@ -116,6 +121,7 @@ class SNCurve(BaseModel):
     thickness_ref: float = 25.0
     thickness_exponent: float = 0.25
     note: str = ""
+    unconfirmed: Optional[str] = None
 
 
 class ComparisonData(BaseModel):
@@ -171,6 +177,7 @@ def _record_to_sncurve(rec: SNCurveRecord) -> SNCurve:
         thickness_ref=rec.thickness_ref,
         thickness_exponent=rec.thickness_exponent,
         note=rec.note,
+        unconfirmed=rec.unconfirmed,
     )
 
 
@@ -198,8 +205,8 @@ def list_curves(
 
     Examples
     --------
-    >>> len(list_curves())  # all 222 curves
-    222
+    >>> len(list_curves())  # all 224 curves
+    224
     >>> len(list_curves(standard="BS 7608"))  # 20 BS 7608 curves
     20
     """
@@ -242,7 +249,7 @@ def calculate_endurance(
     """Calculate allowable cycles N for a given stress range.
 
     Uses the same switch stress as the catalog record: the calculated knee
-    for DNV-RP-C203 and BS 7608 Class C, W1 and S1 in air, otherwise the
+    for DNV-RP-C203 and every BS 7608 class in air, otherwise the
     endurance limit (#2165)::
 
         if S >= S_s:  N = 10^(log_a1) · S^(-m1)
@@ -255,18 +262,29 @@ def calculate_endurance(
     curve : SNCurve
         S-N curve parameters.
     stress_range : float or np.ndarray
-        Applied stress range(s) in MPa.
+        Applied stress range(s) in MPa: Python or NumPy int/float.
 
     Returns
     -------
     float or np.ndarray
         Allowable number of cycles. ``inf`` for zero/negative stress.
 
+    Raises
+    ------
+    UnconfirmedSNCurveError
+        If ``curve.unconfirmed`` is set or ``curve.curve_id`` is a withdrawn
+        library curve (#5886 review).
+    ValueError
+        If ``stress_range`` contains NaN (#6489).
+    TypeError
+        If ``stress_range`` is None, boolean, text or another non-numeric type.
+
     Examples
     --------
     >>> c = get_curve("DNV-RP-C203:D:air")
     >>> calculate_endurance(c, 100.0)  # ≈ 1.46e6
     """
+    require_confirmed_curve(curve.curve_id, curve.unconfirmed)
     s_switch = _switch_stress(
         curve.standard,
         curve.log_a1,

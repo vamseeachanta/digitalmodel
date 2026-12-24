@@ -8,6 +8,8 @@ Member capacity checks for combined loading including:
 """
 
 from typing import Dict
+
+from digitalmodel.common.limits import within_limit
 from .models import MaterialProperties, CapacityResult
 from .stress_calculator import StressCalculator
 from .buckling import PlateBucklingAnalyzer, ColumnBucklingAnalyzer
@@ -63,7 +65,7 @@ class MemberCapacityChecker:
             demand=axial_force,
             utilization=util,
             governing_mode=governing,
-            passes=util <= 1.0,
+            passes=within_limit(util, 1.0),
             details={'N_pl': N_pl, 'N_u': N_u},
             code_reference=EUROCODE_3.label,
         )
@@ -111,8 +113,10 @@ class MemberCapacityChecker:
 
         # Interaction check (simplified)
         util_N = N / (chi * N_Rk / gamma_m1) if N > 0 else 0
-        util_My = M_y / (M_y_Rk / gamma_m1) if M_y_Rk > 0 else 0
-        util_Mz = M_z / (M_z_Rk / gamma_m1) if M_z_Rk > 0 else 0
+        # #3311 F2: a hogging (negative) moment subtracted from the
+        # utilization; bending capacity is symmetric, so use the magnitude.
+        util_My = abs(M_y) / (M_y_Rk / gamma_m1) if M_y_Rk > 0 else 0
+        util_Mz = abs(M_z) / (M_z_Rk / gamma_m1) if M_z_Rk > 0 else 0
 
         # Combined utilization (simplified linear)
         util_combined = util_N + util_My + util_Mz
@@ -122,7 +126,7 @@ class MemberCapacityChecker:
             demand=N,
             utilization=util_combined,
             governing_mode="combined",
-            passes=util_combined <= 1.0,
+            passes=within_limit(util_combined, 1.0),
             details={
                 'util_N': util_N,
                 'util_My': util_My,

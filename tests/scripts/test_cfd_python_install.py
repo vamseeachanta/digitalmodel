@@ -17,7 +17,6 @@ WORKFLOW = ROOT / ".github/workflows/gmsh-meshing-tests.yml"
 QUALITY_WORKFLOW = ROOT / ".github/workflows/quality-gates-by-domain.yml"
 QUALITY_GATES = ROOT / ".claude/quality-gates.yaml"
 
-OPENFOAM_VERSION = "2312.260127-2"
 OPENMPI_VERSION = "4.1.6-7ubuntu2"
 INSTALLER_SHA256 = "f7fa288327e936b5a85e3e4a0b29bf039c06d214916f39400b830b63a3310b5b"
 ASSETUTILITIES_COMMIT = "993f1b5ddc90b56ecf531bedb1b84f5efe096700"
@@ -38,17 +37,18 @@ def test_cfd_extra_is_linux_safe_and_gmsh_locked() -> None:
     assert all("OrcFxAPI" not in requirement for requirement in cfd)
 
 
-def test_provisioner_pins_and_holds_solver_packages() -> None:
+def test_provisioner_tracks_opencfd_and_holds_mpi() -> None:
     script = _read(PROVISION)
 
     assert "libglu1-mesa" in script
-    assert f'OPENFOAM_PACKAGE_VERSION="{OPENFOAM_VERSION}"' in script
+    assert "apt-cache pkgnames" in script
+    assert "OPENFOAM_VERSION" in script
     assert f'OPENMPI_PACKAGE_VERSION="{OPENMPI_VERSION}"' in script
-    assert '"openfoam2312-default=${OPENFOAM_PACKAGE_VERSION}"' in script
+    assert 'apt-get install -y -qq "$package"' in script
     assert '"openmpi-bin=${OPENMPI_PACKAGE_VERSION}"' in script
     assert '"libopenmpi-dev=${OPENMPI_PACKAGE_VERSION}"' in script
     assert "apt-mark hold" in script
-    assert "openfoam2312-default openmpi-bin libopenmpi-dev" in script
+    assert "apt-mark hold openfoam" not in script
 
 
 def test_openfoam_repo_installer_is_checksum_verified_before_execution() -> None:
@@ -100,7 +100,8 @@ def test_repository_detection_accepts_linked_git_worktrees() -> None:
 def test_verifier_checks_exact_packages_clean_tree_and_gmsh() -> None:
     script = _read(VERIFY)
 
-    assert OPENFOAM_VERSION in script
+    assert "cfd_load_openfoam" in script
+    assert 'package="${WM_PROJECT_DIR##*/}-default"' in script
     assert OPENMPI_VERSION in script
     assert "dpkg-query" in script
     assert "git diff --quiet" in script
@@ -122,7 +123,7 @@ def test_verifier_attests_dependency_identity_and_package_holds() -> None:
     assert "rev-parse HEAD" in script
     assert "rev-parse 'HEAD^{tree}'" in script
     assert "apt-mark showhold" in script
-    for package in ("openfoam2312-default", "openmpi-bin", "libopenmpi-dev"):
+    for package in ("openmpi-bin", "libopenmpi-dev"):
         assert f'package_is_held "{package}"' in script
 
 

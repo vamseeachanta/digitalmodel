@@ -146,7 +146,7 @@ plotter.generate_all_plots()
 
 **Option 2: Command line**
 ```bash
-cd D:/workspace-hub/digitalmodel
+cd digitalmodel
 python -m digitalmodel.marine_ops.marine_analysis.visualization.rao_plotter
 ```
 

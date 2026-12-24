@@ -1,0 +1,79 @@
+{
+  "jurisdiction": "uk",
+  "location": "not established",
+  "assessment_date": "not established",
+  "numerical_result": "not established",
+  "records": [
+    {
+      "id": "psr-design",
+      "source_url": "https://www.legislation.gov.uk/uksi/1996/825/data.html",
+      "supporting_urls": [
+        "https://www.hse.gov.uk/pipelines/resources/pipelinestandards.htm"
+      ],
+      "provision": "Pipelines Safety Regulations 1996, SI 1996/825, regs 1, 4 and 5, Schedule 1.",
+      "authority": "Health and Safety Executive (HSE)",
+      "asset_scope": "Offshore pipeline segments within the geographic reach of reg 4 after Schedule 1 exclusions.",
+      "cited_code": "not established",
+      "edition": "not established",
+      "effective_date": "1996-04-11",
+      "retrieved_at": "2026-12-21T04:58:11Z",
+      "source_status": "in_force",
+      "status": "unresolved",
+      "rationale": "Check operating loads, conveyed fluids, external loads and chemical effects before conveyance. Regulation 5 sets a performance duty. It names no design code.",
+      "reviewer": "not established"
+    },
+    {
+      "id": "psr-isolation",
+      "source_url": "https://www.legislation.gov.uk/uksi/1996/825/data.html",
+      "supporting_urls": [],
+      "provision": "Pipelines Safety Regulations 1996, SI 1996/825, regs 1, 18 and 19, Schedules 2 and 3.",
+      "authority": "Health and Safety Executive (HSE)",
+      "asset_scope": "Major accident hazard pipeline connected to an offshore installation with pipeline internal diameter of at least 40 mm.",
+      "cited_code": "not established",
+      "edition": "not established",
+      "effective_date": "1996-04-11",
+      "retrieved_at": "2026-12-21T04:58:11Z",
+      "source_status": "in_force",
+      "status": "unresolved",
+      "rationale": "Confirm the fluid classification and connection. Regulation 19 directs the operator to the riser isolation provisions in Schedule 3 and requires the installation duty holder to facilitate compliance.",
+      "reviewer": "not established"
+    },
+    {
+      "id": "psr-guidance",
+      "source_url": "https://www.hse.gov.uk/pipelines/resources/pipelinestandards.htm",
+      "supporting_urls": [
+        "https://www.legislation.gov.uk/uksi/1996/825/data.html"
+      ],
+      "provision": "HSE, Use of pipeline standards and good practice guidance, offshore major accident hazard pipelines.",
+      "authority": "Health and Safety Executive (HSE)",
+      "asset_scope": "UK offshore major accident hazard pipelines. One example from the HSE design guidance.",
+      "cited_code": "DNV-OS-F101",
+      "edition": "not established",
+      "effective_date": "not established",
+      "retrieved_at": "2026-12-21T04:58:11Z",
+      "source_status": "guidance",
+      "status": "unresolved",
+      "rationale": "HSE lists this designation among several options. The page supplies no edition year. Retain the published identifier and check the project basis separately.",
+      "reviewer": "not established"
+    },
+    {
+      "id": "installation-case",
+      "source_url": "https://www.legislation.gov.uk/uksi/2015/398/data.html",
+      "supporting_urls": [
+        "https://www.legislation.gov.uk/uksi/1996/825/data.html",
+        "https://www.hse.gov.uk/offshore/omar/authority.htm"
+      ],
+      "provision": "Offshore Installations (Offshore Safety Directive) (Safety Case etc.) Regulations 2015, SI 2015/398, regs 1 and 17, Schedule 6 para 14 and Schedule 14.",
+      "authority": "Offshore Major Accident Regulator (OMAR, HSE and OPRED)",
+      "asset_scope": "Production installations in UK external waters with pipelines capable of causing a major accident, subject to transitional provisions.",
+      "cited_code": "Pipelines Safety Regulations, reg 23",
+      "edition": "SI 1996/825",
+      "effective_date": "2015-07-19",
+      "retrieved_at": "2026-12-21T04:58:11Z",
+      "source_status": "in_force",
+      "status": "unresolved",
+      "rationale": "The safety case describes the pipeline and summarises the regulation 23 document. Operation requires competent authority acceptance of the safety case. A calculation cannot establish acceptance.",
+      "reviewer": "not established"
+    }
+  ]
+}

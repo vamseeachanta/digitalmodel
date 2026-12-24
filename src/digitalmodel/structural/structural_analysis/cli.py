@@ -12,6 +12,12 @@ import json
 from pathlib import Path
 from typing import Optional
 
+from digitalmodel.common.limits import display_round, within_limit
+from digitalmodel.reporting.display import format_ratio
+
+# Utilisations and safety factors are rounded for display, but never to the
+# limit (1.000 / 1.00) beside a FAIL; display_round adds the digits (#5438).
+
 from .models import (
     StressState, MaterialProperties, PlateGeometry,
     STEEL_S275, STEEL_S355, STEEL_S420
@@ -74,8 +80,8 @@ def calculate_stress(sigma_x, sigma_y, sigma_z, tau_xy, tau_xz, tau_yz, material
         'max_shear_stress': round(max_shear, 2),
         'material': material,
         'yield_strength': mat.yield_strength,
-        'safety_factor': round(mat.yield_strength / von_mises, 2) if von_mises > 0 else float('inf'),
-        'status': 'PASS' if von_mises <= mat.yield_strength else 'FAIL'
+        'safety_factor': display_round(mat.yield_strength / von_mises, 2, 1.0) if von_mises > 0 else float('inf'),
+        'status': 'PASS' if within_limit(von_mises, mat.yield_strength) else 'FAIL'
     }
 
     # Output
@@ -86,7 +92,7 @@ def calculate_stress(sigma_x, sigma_y, sigma_z, tau_xy, tau_xz, tau_yz, material
     click.echo(f"Principal Stresses:   σ1={principals[0]:.2f}, σ2={principals[1]:.2f}, σ3={principals[2]:.2f} MPa")
     click.echo(f"Max Shear Stress:     {max_shear:.2f} MPa")
     click.echo(f"Material:             {material} (fy = {mat.yield_strength} MPa)")
-    click.echo(f"Safety Factor:        {results['safety_factor']:.2f}")
+    click.echo(f"Safety Factor:        {format_ratio(results['safety_factor'], 2)}")
     click.echo(f"Status:               {results['status']}")
     click.echo("=" * 70 + "\n")
 
@@ -101,7 +107,8 @@ def calculate_stress(sigma_x, sigma_y, sigma_z, tau_xy, tau_xz, tau_yz, material
 @click.option('--width', type=float, required=True, help='Plate width b (mm)')
 @click.option('--thickness', type=float, required=True, help='Plate thickness t (mm)')
 @click.option('--sigma-x', type=float, required=True, help='Compressive stress (MPa)')
-@click.option('--sigma-y', type=float, default=0.0, help='Transverse stress (MPa)')
+@click.option('--sigma-y', type=float, default=0.0,
+              help='Transverse stress (MPa); not evaluated: a nonzero value gives status NOT ESTABLISHED')
 @click.option('--tau', type=float, default=0.0, help='Shear stress (MPa)')
 @click.option('--material', type=click.Choice(['S275', 'S355', 'S420']), default='S355')
 @click.option('--gamma-m', type=float, default=1.15, help='Material safety factor')
@@ -128,11 +135,14 @@ def check_plate_buckling(length, width, thickness, sigma_x, sigma_y, tau, materi
             'tau': tau
         },
         'critical_stress': round(result.critical_stress, 2),
-        'utilization': round(result.utilization, 3),
-        'safety_factor': round(result.safety_factor, 2),
+        'utilization': display_round(result.utilization, 3, 1.0),
+        'safety_factor': display_round(result.safety_factor, 2, 1.0),
         'material': material,
         'gamma_m': gamma_m,
-        'status': 'PASS' if result.passes else 'FAIL'
+        'not_evaluated': list(result.not_evaluated),
+        # A check that left an applied stress out is not a pass (#6739).
+        'status': ('NOT ESTABLISHED' if result.not_evaluated
+                   else 'PASS' if result.passes else 'FAIL')
     }
 
     # Output
@@ -142,9 +152,12 @@ def check_plate_buckling(length, width, thickness, sigma_x, sigma_y, tau, materi
     click.echo(f"Plate: {length}mm x {width}mm x {thickness}mm")
     click.echo(f"Applied Stress:       σx={sigma_x:.1f} MPa, τ={tau:.1f} MPa")
     click.echo(f"Critical Stress:      {result.critical_stress:.2f} MPa")
-    click.echo(f"Utilization:          {result.utilization:.3f} ({result.utilization*100:.1f}%)")
-    click.echo(f"Safety Factor:        {result.safety_factor:.2f}")
+    click.echo(f"Utilization:          {format_ratio(result.utilization, 3)} ({format_ratio(result.utilization * 100, 1, limit=100.0)}%)")
+    click.echo(f"Safety Factor:        {format_ratio(result.safety_factor, 2)}")
     click.echo(f"Status:               {results['status']}")
+    if result.not_evaluated:
+        click.echo(f"Not evaluated:        {', '.join(result.not_evaluated)} "
+                   "(no biaxial interaction; utilization covers σx and τ only)")
     click.echo("=" * 70 + "\n")
 
     if output:
@@ -183,8 +196,8 @@ def check_column_buckling(axial_force, area, i_min, l_eff, curve, material, gamm
         'axial_force': axial_force,
         'critical_stress': round(result.critical_stress, 2),
         'applied_stress': round(result.applied_stress, 2),
-        'utilization': round(result.utilization, 3),
-        'safety_factor': round(result.safety_factor, 2),
+        'utilization': display_round(result.utilization, 3, 1.0),
+        'safety_factor': display_round(result.safety_factor, 2, 1.0),
         'material': material,
         'status': 'PASS' if result.passes else 'FAIL'
     }
@@ -197,8 +210,8 @@ def check_column_buckling(axial_force, area, i_min, l_eff, curve, material, gamm
     click.echo(f"Area:                 {area:.0f} mm²")
     click.echo(f"Applied Stress:       {result.applied_stress:.2f} MPa")
     click.echo(f"Critical Stress:      {result.critical_stress:.2f} MPa")
-    click.echo(f"Utilization:          {result.utilization:.3f} ({result.utilization*100:.1f}%)")
-    click.echo(f"Safety Factor:        {result.safety_factor:.2f}")
+    click.echo(f"Utilization:          {format_ratio(result.utilization, 3)} ({format_ratio(result.utilization * 100, 1, limit=100.0)}%)")
+    click.echo(f"Safety Factor:        {format_ratio(result.safety_factor, 2)}")
     click.echo(f"Buckling Curve:       {curve}")
     click.echo(f"Status:               {results['status']}")
     click.echo("=" * 70 + "\n")
@@ -234,7 +247,7 @@ def check_capacity(tension, axial_force, area_gross, area_net, material, output)
             'area_gross': area_gross,
             'area_net': area_net,
             'capacity': round(result.capacity, 2),
-            'utilization': round(result.utilization, 3),
+            'utilization': display_round(result.utilization, 3, 1.0),
             'governing_mode': result.governing_mode,
             'material': material,
             'status': 'PASS' if result.passes else 'FAIL'
@@ -246,7 +259,7 @@ def check_capacity(tension, axial_force, area_gross, area_net, material, output)
         click.echo("=" * 70)
         click.echo(f"Tension Force:        {axial_force/1e6:.2f} MN")
         click.echo(f"Design Capacity:      {result.capacity/1e6:.2f} MN")
-        click.echo(f"Utilization:          {result.utilization:.3f} ({result.utilization*100:.1f}%)")
+        click.echo(f"Utilization:          {format_ratio(result.utilization, 3)} ({format_ratio(result.utilization * 100, 1, limit=100.0)}%)")
         click.echo(f"Governing Mode:       {result.governing_mode}")
         click.echo(f"Status:               {results['status']}")
         click.echo("=" * 70 + "\n")

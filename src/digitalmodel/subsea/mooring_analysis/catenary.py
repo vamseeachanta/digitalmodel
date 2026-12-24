@@ -328,6 +328,11 @@ class CatenaryAnalyzer:
         # the whole line is suspended, s = L, so s^2 = z^2 + 2*a*z gives
         # a = (L^2 - z^2) / (2z), and the reach is x = a*acosh(1 + z/a). Any
         # smaller reach leaves grounded length, so the line touches down.
+        # Evaluated as x = a*asinh(L/a) (#4349). Derivation: cosh(x/a) = 1 + z/a
+        # gives sinh(x/a) = sqrt((z/a)*(z/a + 2)) = sqrt(z^2 + 2*a*z)/a = L/a,
+        # the suspended-length relation s = a*sinh(x/a) at s = L. The acosh form
+        # loses precision as z/a -> 0: for L 2000 m, z 0.001 m it gave
+        # 2000.0889 m, beyond the line length.
         _check_line(line)
         _check_height(z)
         if w <= 0:
@@ -341,7 +346,7 @@ class CatenaryAnalyzer:
             )
         a_critical = (L**2 - z**2) / (2 * z)
         H_liftoff = a_critical * w
-        x_max = a_critical * np.arccosh(1 + z / a_critical)
+        x_max = a_critical * np.arcsinh(L / a_critical)
 
         has_touchdown = bool(horizontal_distance <= x_max)
 

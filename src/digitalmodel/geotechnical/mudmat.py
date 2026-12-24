@@ -34,6 +34,8 @@ import math
 from dataclasses import dataclass, field
 from typing import Literal
 
+from digitalmodel.common.limits import within_limit
+
 
 @dataclass
 class BearingCapacityResult:
@@ -94,10 +96,11 @@ def _shape_factors(
 def _depth_factors(
     phi_deg: float, depth: float, b_eff: float, nc: float
 ) -> dict[str, float]:
-    # Brinch Hansen depth factors, valid for D/B <= 1. Nc*tan(phi) = Nq - 1, so dc
+    # Brinch Hansen (1970) depth factors: k = D/B for D/B <= 1 and k = arctan(D/B)
+    # (radians) for D/B > 1 (issues #6027, #5989). Nc*tan(phi) = Nq - 1, so dc
     # stays close to the undrained value as the friction angle goes to zero.
-    k = depth / b_eff
-    k = min(k, 1.0)
+    ratio = depth / b_eff
+    k = ratio if ratio <= 1.0 else math.atan(ratio)
     if phi_deg == 0.0:
         return {"dc": 1.0 + 0.4 * k, "dq": 1.0, "dgamma": 1.0}
     phi = math.radians(phi_deg)
@@ -165,6 +168,10 @@ def mudmat_bearing_capacity(
     horizontal load above ``sliding_capacity_kn`` cannot be carried: the base
     slides, and the bearing capacity is returned as zero with a note.
     """
+    # #5364: refuse NaN and values with no physical meaning.
+    v = float(submerged_unit_weight_kn_m3)
+    if not (math.isfinite(v) and v >= 0):
+        raise ValueError(f"submerged_unit_weight_kn_m3 must be finite and >= 0, got {submerged_unit_weight_kn_m3!r}")
     _validate_finite_inputs(
         width_b_m=width_b_m,
         length_l_m=length_l_m,
@@ -250,7 +257,7 @@ def mudmat_bearing_capacity(
             vertical_load_kn * math.tan(math.radians(delta_deg)) + cohesion * area_eff
         )
 
-    if horizontal_load_kn > max(sliding_capacity, 0.0):
+    if not within_limit(horizontal_load_kn, max(sliding_capacity, 0.0)):
         inclination = {"ic": 0.0, "iq": 0.0, "igamma": 0.0}
         notes.append(
             "horizontal load exceeds the base sliding resistance: the base slides and "

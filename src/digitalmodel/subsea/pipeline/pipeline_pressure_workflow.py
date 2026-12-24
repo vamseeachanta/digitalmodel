@@ -20,6 +20,8 @@ import os
 import warnings
 from typing import Any
 
+from digitalmodel.common import validate as _v
+from digitalmodel.common.limits import within_limit
 from digitalmodel.subsea.pipeline.pipeline_pressure import (
     MATERIAL_LIBRARY,
     GAMMA_INC,
@@ -46,8 +48,18 @@ from digitalmodel.subsea.pipeline.pipeline_pressure_dnv import (
 # API RP 1111: internal pressure design factor
 # ---------------------------------------------------------------------------
 
-#: Design factor for burst/internal pressure (API RP 1111 Table 1)
+#: Overall factor on p_b for the design pressure of a pipeline: the burst design
+#: factor 0.90 times 0.80, API RP 1111 (2009) Section 4.3.1. Risers have 0.75 x 0.80 = 0.60.
 DF_BURST: float = 0.72
+
+#: API RP 1111 (2009) Section 4.3.1, Equations (1) to (3). The burst design
+#: factor f_d limits the hydrostatic test pressure p_t <= f_d p_b. The design
+#: pressure is limited to 0.80 p_t and the incidental overpressure to 0.90 p_t.
+PRESSURE_BASIS_FACTORS: dict[str, float] = {
+    "hydrostatic_test": 1.0,
+    "design": 0.80,
+    "incidental": 0.90,
+}
 
 
 # ---------------------------------------------------------------------------
@@ -59,7 +71,7 @@ def api_burst_pressure(
     t: float,
     mat: PipeMaterial,
 ) -> float:
-    """Burst pressure per API RP 1111 Section 4.3.1.
+    """Burst pressure per API RP 1111 (2009) Section 4.3.1, Equations (4) and (5).
 
     Two-range formula based on D/t ratio::
 
@@ -74,6 +86,10 @@ def api_burst_pressure(
     Returns:
         Burst pressure p_b [MPa].
     """
+    _v.positive("D", D)  # issue #6188: NaN or inf D or t gave NaN or 0.0
+    _v.positive("t", t)
+    if D <= 2 * t:
+        raise ValueError("wall thickness and inside diameter must be positive (D > 2t)")
     d_over_t = D / t
     if d_over_t <= 15.0:
         return 0.45 * (mat.SMYS + mat.SMTS) * math.log(D / (D - 2.0 * t))
@@ -90,35 +106,80 @@ def api_internal_pressure_check(
     D: float,
     t: float,
     mat: PipeMaterial,
-    df_burst: float = DF_BURST,
+    df_burst: float | None = None,
+    pressure_basis: str | None = None,
 ) -> dict[str, object]:
-    """Check net internal pressure against API RP 1111 burst resistance.
+    """Check net internal pressure against API RP 1111 (2009) Section 4.3.1.
 
-    Criterion (API RP 1111 Section 4.3.1)::
+    The limit depends on which pressure is checked (Equations (1) to (3))::
 
-        p_i - p_e <= df_burst * p_b
+        hydrostatic_test:  p_i - p_e <= f_d * p_b
+        design:            p_i - p_e <= 0.80 * f_d * p_b
+        incidental:        p_i - p_e <= 0.90 * f_d * p_b
+
+    The weld joint factor and the temperature derating factor of Equation (1)
+    are taken as 1.0.
 
     Args:
-        p_i:       Internal (design) pressure [MPa].
-        p_e:       External pressure [MPa].
-        D:         Outside diameter [m].
-        t:         Wall thickness [m].
-        mat:       Pipeline material.
-        df_burst:  Design factor for burst. Default 0.72.
+        p_i:             Internal pressure [MPa].
+        p_e:             External pressure [MPa].
+        D:               Outside diameter [m].
+        t:               Wall thickness [m].
+        mat:             Pipeline material.
+        df_burst:        Burst design factor f_d: 0.90 for pipelines and 0.75 for
+                         pipeline risers in the 2009 edition.
+        pressure_basis:  Which pressure ``p_i - p_e`` is: "hydrostatic_test",
+                         "design" or "incidental".
+
+            Give ``df_burst`` and ``pressure_basis`` together. With neither, the
+            check is the design pressure of a pipeline: 0.90 x 0.80 = 0.72.
 
     Returns:
-        Dict with keys: ``pass``, ``utilization``, ``p_b``, ``p_allowable``.
+        Dict with keys: ``pass``, ``utilization``, ``p_b``, ``p_allowable``
+        (for the pressure checked), ``pressure_basis``,
+        ``p_test_allowable``, ``p_design_allowable`` and ``p_incidental_allowable``.
+
+    Raises:
+        ValueError: If only one of ``df_burst`` and ``pressure_basis`` is given,
+            or either is invalid, or if p_i or p_e is negative or not finite.
+        TypeError: If a pressure or df_burst is not a real number (a bool included).
     """
+    # Absolute pressures: NaN, infinite or negative values made the utilisation
+    # NaN, -inf or negative and the check passed.
+    _v.non_negative("p_i", p_i)
+    _v.non_negative("p_e", p_e)
+    if df_burst is not None:
+        _v.finite("df_burst", df_burst)
+    if (df_burst is None) != (pressure_basis is None):
+        raise ValueError(
+            "df_burst and pressure_basis go together: the burst design factor limits "
+            "the hydrostatic test pressure, and the design pressure is limited to 0.80 of that"
+        )
+    if df_burst is None:
+        pressure_basis = "design"
+        df_burst = DF_BURST / PRESSURE_BASIS_FACTORS[pressure_basis]
+    if pressure_basis not in PRESSURE_BASIS_FACTORS:
+        raise ValueError(
+            f"pressure_basis must be one of {', '.join(PRESSURE_BASIS_FACTORS)}, got {pressure_basis!r}"
+        )
+    if not 0.0 < df_burst <= 1.0:
+        raise ValueError(f"df_burst must be above 0 and at most 1, got {df_burst!r}")
     p_b = api_burst_pressure(D=D, t=t, mat=mat)
-    p_allowable = df_burst * p_b
+    limits = {name: factor * df_burst * p_b for name, factor in PRESSURE_BASIS_FACTORS.items()}
+    p_allowable = limits[pressure_basis]
     p_net = p_i - p_e
     utilization = p_net / p_allowable if p_allowable > 0.0 else float("inf")
 
     return {
-        "pass": utilization <= 1.0,
+        # A pressure exactly at the limit passes; the tolerance covers rounding only.
+        "pass": within_limit(utilization, 1.0),
         "utilization": utilization,
         "p_b": p_b,
         "p_allowable": p_allowable,
+        "pressure_basis": pressure_basis,
+        "p_test_allowable": limits["hydrostatic_test"],
+        "p_design_allowable": limits["design"],
+        "p_incidental_allowable": limits["incidental"],
     }
 
 
@@ -207,7 +268,7 @@ def api_combined_loading_check(
         utilization = float("inf")
 
     return {
-        "pass": utilization <= 1.0,
+        "pass": within_limit(utilization, 1.0),
         "utilization": utilization,
         "M_p": M_p,
         "S_p": S_p,
@@ -321,7 +382,8 @@ class WallThicknessSizingWorkflow:
 
         Returns:
             Dict with keys: ``t_min_m``, ``t_min_dnv_m``, ``t_min_collapse_m``,
-            ``governing_mode``, ``material_grade``, ``dnv_pressure_containment``,
+            ``t_dnv_collapse_m`` (minimum wall t1 used by
+            ``dnv_external_collapse``), ``governing_mode``, ``material_grade``, ``dnv_pressure_containment``,
             ``api_external_collapse``, ``api_propagating_buckle``,
             ``dnv_external_collapse``, ``dnv_propagating_buckle``.
         """
@@ -342,7 +404,7 @@ class WallThicknessSizingWorkflow:
             if not math.isfinite(p_d) or p_d <= 0:
                 raise ValueError("design_pressure_MPa must be finite and positive")
             hipps_check = {
-                "pass": setpoint <= p_d,
+                "pass": within_limit(setpoint, p_d),
                 "setpoint_MPa": setpoint,
                 "design_pressure_MPa": p_d,
                 "margin_MPa": p_d - setpoint,
@@ -366,7 +428,8 @@ class WallThicknessSizingWorkflow:
 
         dnv_cont = dnv_pressure_containment_check(
             p_li=p_d * GAMMA_INC, D=D, t_nom=t_min, mat=mat,
-            safety_class=safety_class, t_corr=t_corr, t_fab_neg=fab_tol,
+            safety_class=safety_class, p_e=p_water,
+            t_corr=t_corr, t_fab_neg=fab_tol,
         )
         api_collapse_result = api_external_collapse_check(
             depth=depth, D=D, t=t_min, SMYS=mat.SMYS
@@ -374,8 +437,12 @@ class WallThicknessSizingWorkflow:
         api_prop_result = api_propagating_buckle_check(
             depth=depth, D=D, t=t_min, SMYS=mat.SMYS
         )
+        # System collapse is checked on the minimum wall t1 = t(1 - f) - c,
+        # the basis of dnv_wall_thickness (DNV-OS-F101, October 2013, Sec. 5
+        # D401 and Table 5-6, assumed pending verification), not on t_nom.
+        t_collapse = t_min * (1.0 - fab_tol / 100.0) - t_corr
         dnv_collapse_result = dnv_external_collapse_check(
-            depth=depth, D=D, t=t_min, mat=mat, safety_class=safety_class,
+            depth=depth, D=D, t=t_collapse, mat=mat, safety_class=safety_class,
         )
         dnv_prop_result = dnv_propagating_buckle_check(
             depth=depth, D=D, t=t_min, mat=mat, safety_class=safety_class,
@@ -385,6 +452,7 @@ class WallThicknessSizingWorkflow:
             "t_min_m": t_min,
             "t_min_dnv_m": t_min_dnv,
             "t_min_collapse_m": t_min_collapse,
+            "t_dnv_collapse_m": t_collapse,
             "governing_mode": governing,
             "material_grade": grade,
             "dnv_pressure_containment": dnv_cont,

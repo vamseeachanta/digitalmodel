@@ -252,8 +252,45 @@ Other tests exercise units, malformed or missing inputs, export failures,
 duplicate basenames, small and axis-aligned geometry, and destination retention.
 These results do not establish the conversion rate or runtime for legacy files.
 
-The remaining issue scope is open: real DWG conversion through LibreDWG,
-STEP validity, bounding box and volume through build123d, glTF and STL exports,
+`digitalmodel.cad.export` writes the triangle and polygon faces of a
+`CadGeometry` as binary STL (metres, no units in the file) and as glTF 2.0
+(metres, CAD Z-up mapped to glTF Y-up by (x, y, z) -> (x, z, -y)), without
+extra dependencies. Polygons are fan-triangulated from their first vertex;
+concave, self-intersecting and non-planar polygons refuse the export, as does a
+face with zero area in the float32 coordinates written. Triangle areas,
+windings and polygon turns are computed in exact rational arithmetic, so
+binary64 cancellation cannot turn a collinear face into a surface, and any
+reflex vertex, however shallow, refuses the export in the input or as stored
+(a straight vertex is allowed). Every fan triangle must
+face the polygon's normal, so a crossing polygon whose turns look nearly
+straight is refused too. One exact Newell normal serves the planarity, turn
+and fan tests, so translating a flat face (for example to X = 1e6 m) does not
+make it non-planar. Integer coordinates (NumPy int32 included) are taken
+whole, Fraction and Decimal values exactly and float32 exactly, and the glTF
+axis map negates the float values (a NumPy uint8 or int32 cannot wrap); a
+missing, non-numeric or non-finite coordinate
+refuses the export. The exports are not yet
+part of the DXF pilot report.
+
+`digitalmodel.cad.step_check.check_step` reads one STEP file with the
+OpenCASCADE kernel of the `cad` extra (cadquery-ocp, the kernel build123d
+wraps) and returns B-rep validity, solid count, the exact bounding box in
+metres and the volume in cubic metres. The file's own length unit sets the
+scale; a file without a solid, malformed text and non-finite results are
+refused. Validity is topological only; fidelity is NOT_EVALUATED. Synthetic
+box, cylinder and two-solid STEP files in `tests/cad/test_step_check.py` check
+the values against closed-form volumes and extents.
+
+`digitalmodel.cad.step_mesh.tessellate_step` meshes the faces of the same
+STEP solids with OpenCASCADE `BRepMesh` and returns the triangles as a
+`CadGeometry` in metres, which `write_stl` and `write_gltf` export. The caller
+sets the chord deflection in metres and the angular deflection in radians,
+(0, pi]; triangles on reversed faces are flipped so every normal points out of
+the solid. Facets are chords of curved faces: a synthetic cylinder's faceted
+volume lies within 1% below the closed form, and a drilled box checks the hole
+wall's outward winding. Watertightness and fidelity are NOT_EVALUATED.
+
+The remaining issue scope is open: real DWG conversion through LibreDWG
 and a gmsh mesh with CalculiX/Abaqus input export. Commercial-use terms and
 installation feasibility for those tools, mixed-format success rate, and a
 one-minute complete rebuild are not established by this DXF slice.

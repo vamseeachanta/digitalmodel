@@ -93,27 +93,28 @@
     },
     {
       "path": "src/digitalmodel/solvers/orcaflex/modular_generator/input_manifest.py",
-      "source_role": "write_input_manifest:181 fingerprints explicit seeds plus YAML composition closure; verify_input_manifest:201 recomputes the bundle.",
-      "required_inputs": "_input_path:55 rejects missing/escaping dependencies; _capture:119 requires seeds, reads bytes or raises, discovers repeated includes and BaseFile references, detects cycles and records exact path/digest pairs.",
+      "source_role": "write_input_manifest:209 fingerprints explicit seeds, the YAML composition closure and supplied revision artifacts. verify_input_manifest:234 recomputes the evidence.",
+      "required_inputs": "_input_path:89 confines dependencies to the bundle. _capture:153 requires seeds, reads bytes, discovers repeated includes and BaseFile references, detects cycles and records path/digest pairs. Revision sources require all three roles together.",
       "optional_outputs": "The manifest is the output, excluded from its own inputs. Opaque dependency graphs and unresolved external references give NOT_EVALUATED rather than complete coverage.",
-      "consumer": "verify_input_manifest compares file-set union, aggregate and metadata fingerprints plus full recomputed evidence; callers inspect revision status separately.",
+      "consumer": "verify_input_manifest compares file-set union, aggregate, metadata and independently recomputed revision records. The qualified flag requires both complete dependency coverage and resolved revisions.",
       "child_success": "Not applicable: offline fingerprints do not execute a solver or accept child success.",
       "cleanup_request": "Not applicable: no owned native process.",
       "cleanup_observation": "Not applicable: local file hashing does not observe process lifecycle.",
       "existing_tests": [
         "tests/solvers/orcaflex/modular_generator/test_input_manifest.py::test_transitive_repeated_keys_and_nested_basefile",
         "tests/solvers/orcaflex/modular_generator/test_input_manifest.py::test_opaque_base_is_hashed_but_coverage_is_not_evaluated",
-        "tests/solvers/orcaflex/modular_generator/test_input_manifest.py::test_missing_or_invalid_manifest_fails"
+        "tests/solvers/orcaflex/modular_generator/test_input_manifest.py::test_missing_or_invalid_manifest_fails",
+        "tests/solvers/orcaflex/modular_generator/test_input_manifest.py::test_all_three_revision_artifacts_resolve_after_relocation"
       ],
-      "test_execution": "Inspected only; generator and manifest tests were not executed.",
+      "test_execution": "Reinspected for #2515. The offline input manifest tests passed for both generation routes.",
       "limitations": [
-        "Seed completeness is the caller's obligation (:184); recomputation cannot discover an omitted unreferenced seed independently.",
-        "Revisions remain NOT_EVALUATED (:171-176); integrity is not solver attestation.",
-        "Traversal continues at :88, :139, :144 and :152 skip empty/seen nodes, graph exits, already-hashed paths and opaque parsing respectively; unresolved coverage remains explicit.",
-        "verify_input_manifest:251-258 converts read/parse errors into FAIL findings, not an empty success record."
+        "The caller declares every seed. Recomputing the closure cannot discover an omitted, unreferenced seed.",
+        "The caller identifies which source artifacts were used. Without them, revision status remains NOT_EVALUATED. Content equality alone cannot attest solver execution.",
+        "Traversal skips seen nodes and opaque dependencies. The recorded coverage identifies uninspected graphs and unresolved external references.",
+        "verify_input_manifest reports unreadable or malformed evidence as FAIL."
       ],
       "status": "reviewed-with-evidence",
-      "sha256": "7757c389a7375a777bc12cf59981e60cf31dc1b1769afc15afd0b81cd3572f0a"
+      "sha256": "bdf5b6ab747b363026d89a522957e783b8c27e44fb70bc2aeadeebc2eb95209d"
     }
   ]
 }

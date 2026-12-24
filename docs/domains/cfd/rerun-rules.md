@@ -13,12 +13,12 @@ No case is moved between machines, restarted on a different build or kept "in ca
 
 The rules were proven on the DTCHull benchmark (Section 6). The calendar (Section 5) fits the benchmark phase into about two days of compute on the fastest host class, and the target-hull spot checks into about three more.
 
-Companion pages: [open-source cases and speed-ups](open-source-and-speed-ups.md), [current practice](ship-resistance-cfd-practice.md), [road map](roadmaps/ship-resistance-cfd.md).
+Companion pages: [study archive and restore test](study-archive.md), [open-source cases and speed-ups](open-source-and-speed-ups.md), [current practice](ship-resistance-cfd-practice.md), [road map](roadmaps/ship-resistance-cfd.md).
 
 ## 1. The rules
 
 1. **One machine per study.**
-   - Every run of a study, benchmark included, runs on the same host with the same rank count and decomposition method (scotch).
+   - Every run of a study, benchmark included, runs on the same host with the same rank count and decomposition. Scotch partitions are not repeatable even on one host ([decomposition record](decomposition-record.md), Table 2), so the first run's `cellDecomposition` is passed to later runs on the same mesh with `--partition`, and `decomposition-record.json` is kept with each run.
    - A run that is not finished is rerun from its start on that host, not continued elsewhere.
    - If the host must change, the study restarts with the benchmark.
 2. **One OpenFOAM build, pinned.**
@@ -51,6 +51,7 @@ Companion pages: [open-source cases and speed-ups](open-source-and-speed-ups.md)
    | `results.tar.zst` | all logs, `postProcessing/` (forces, residuals, wave probes, snapshots), `system/` and the transport and turbulence dictionaries | a few MB |
    | `final.tar.zst` (with `--keep-final`) | mesh and final fields, for a spot-check restart or a figure | about 0.1 to 0.2 kB per cell |
    | `template-md5.txt` | MD5 of every template file | 2 kB |
+   | `cellDecomposition`, `decomposition-record.json` (decomposed runs) | the cell-to-rank map the run used; method, ranks, mesh and partition hashes, solver build | about 2 bytes per cell; 1 kB |
 
    Table 1. What a run keeps.
 

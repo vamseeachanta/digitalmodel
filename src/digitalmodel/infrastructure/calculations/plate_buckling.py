@@ -21,6 +21,25 @@ from assetutilities.units import unit_checked
 logger = logging.getLogger(__name__)
 
 
+def dnv_c201_kappa(lambda_c: float) -> float:
+    """Reduction factor kappa for transverse compression, DNV-RP-C201 Eq. (6.7).
+
+    Three branches, checked on the page image of DNV-RP-C201 (October 2002,
+    amended October 2008), Sec. 6.3, p. 11: 1.0 for lambda_c <= 0.2; the
+    quadratic root with mu = 0.21 (lambda_c - 0.2) (Eq. 6.9) for
+    0.2 < lambda_c < 2.0; and 1 / (2 lambda_c^2) + 0.07 for lambda_c >= 2.0.
+    """
+    if not math.isfinite(lambda_c) or lambda_c < 0:
+        raise ValueError(f"lambda_c must be finite and >= 0, got {lambda_c}")
+    if lambda_c <= 0.2:
+        return 1.0
+    if lambda_c >= 2.0:
+        return 1.0 / (2.0 * lambda_c ** 2) + 0.07
+    mu = 0.21 * (lambda_c - 0.2)
+    term1 = 1.0 + mu + lambda_c ** 2
+    return (term1 - math.sqrt(term1 ** 2 - 4.0 * lambda_c ** 2)) / (2.0 * lambda_c ** 2)
+
+
 class PlateEdgeCondition(Enum):
     """Enumeration for plate edge boundary conditions."""
     SIMPLY_SUPPORTED = "simply_supported"
@@ -81,7 +100,13 @@ class BucklingCoefficients:
             Shear buckling coefficient
         """
         if edge_condition == PlateEdgeCondition.SIMPLY_SUPPORTED:
-            return 5.34 + 4 * aspect_ratio**2
+            # Classical k_tau with both branches: 5.34 + 4 (b/l)^2 for b <= l,
+            # 4 + 5.34 (b/l)^2 for b > l (stress still on (t/b)^2).
+            from digitalmodel.structural.structural_analysis.girder_web_frame import (
+                web_shear_buckling_coefficient,
+            )
+
+            return web_shear_buckling_coefficient(aspect_ratio, 1.0)
         elif edge_condition == PlateEdgeCondition.CLAMPED:
             return 9 + 5.6 * aspect_ratio**2
         else:
@@ -148,6 +173,10 @@ class ElasticBucklingCalculator:
 
         Returns:
             Longitudinal elastic buckling stress
+
+        Simply supported edges use k = 4 for every aspect ratio: the lower bound
+        of the classical minimum over half-waves, exact at integer length/breadth
+        and below it otherwise (see plate_capacity.classical_elastic_buckling).
         """
         base_factor = self.calculate_base_factor(youngs_modulus, poisson_ratio, thickness, breadth)
 
@@ -430,7 +459,7 @@ class UltimateStrengthCalculator:
                                           thickness: float,
                                           breadth: float,
                                           length: float,
-                                          k4_factor: float = 1.0,
+                                          k4_factor: Optional[float] = None,
                                           pressure: float = 0.0,
                                           material_factor: float = 1.15) -> float:
         """
@@ -442,7 +471,13 @@ class UltimateStrengthCalculator:
             thickness: Plate thickness
             breadth: Plate breadth
             length: Plate length
-            k4_factor: Buckling factor from standards
+            k4_factor: kappa of DNV-RP-C201 Eq. (6.6). None (default) computes it
+                from lambda_c by Eq. (6.7), all three branches (dnv_c201_kappa);
+                a value replaces kappa, so 1.0 gives fy/gamma_M times the
+                pressure factor with no slenderness reduction. Before #5721 a
+                value set only the interpolation and an internal reduction was
+                still applied; callers who want Eq. (6.7) should omit the
+                argument or pass None.
             pressure: Applied pressure
             material_factor: Material safety factor
 
@@ -452,13 +487,7 @@ class UltimateStrengthCalculator:
         # Calculate column-like slenderness
         lambda_c = 1.1 * (breadth / thickness) * math.sqrt(yield_strength / youngs_modulus)
 
-        if lambda_c <= 0.2:
-            reduction_factor = 1.0
-        else:
-            mu = 0.21 * (lambda_c - 0.2)
-            term1 = 1 + mu + lambda_c**2
-            term2 = math.sqrt(term1**2 - 4*lambda_c**2)
-            reduction_factor = (term1 - term2) / (2 * lambda_c**2)
+        kappa = dnv_c201_kappa(lambda_c) if k4_factor is None else k4_factor
 
         # Pressure effect (simplified)
         pressure_factor = 1.0
@@ -469,11 +498,13 @@ class UltimateStrengthCalculator:
                 pressure_factor = 1 - h_alpha * (pressure/yield_strength - 2*(thickness/breadth)**2)
                 pressure_factor = max(0, pressure_factor)
 
-        # Base resistance
-        sigma_y_base = (1.3 * thickness/length * math.sqrt(youngs_modulus/yield_strength) +
-                       k4_factor * (1 - 1.3 * thickness/length * math.sqrt(youngs_modulus/yield_strength)))
+        # DNV-RP-C201 Eq. (6.6): kappa enters once, inside the bracket. Before
+        # this change the bracket was also multiplied by an internal kappa
+        # (quadratic root only, no lambda_c >= 2.0 branch).
+        a = 1.3 * thickness/length * math.sqrt(youngs_modulus/yield_strength)
+        sigma_y_base = a + kappa * (1 - a)
 
-        sigma_yrd = reduction_factor * sigma_y_base * yield_strength * pressure_factor / material_factor
+        sigma_yrd = sigma_y_base * yield_strength * pressure_factor / material_factor
         return sigma_yrd
 
     @staticmethod
@@ -641,8 +672,12 @@ def calculate_plate_buckling_212(plate_data: Dict[str, float]) -> Dict[str, floa
     sig_cr2 = (math.pi**2 * E * lam_1 / (12 * (1 - v**2))) * (t_p / b_p)**2 * k_1
     sig_cr3 = (math.pi**2 * E * math.sqrt(lam_1) / (12 * (1 - v**2))) * (t_p / b_p)**2 * k_1
 
-    # Shear buckling
-    k_2 = 5.34 + (4 / math.sqrt(l1_p))
+    # Shear buckling. The coefficient takes the aspect ratio b/l, as in
+    # BucklingCoefficients.get_shear_coefficient; 5.34 + 4/sqrt(l) took the
+    # root of a length in inches and changed with the length unit (#5432).
+    k_2 = BucklingCoefficients().get_shear_coefficient(
+        b_p / l1_p, PlateEdgeCondition.SIMPLY_SUPPORTED
+    )
     sig_cr7 = (math.sqrt(3) * k_2 * math.pi**2 * E / (12 * (1 - v**2))) * (t_p / b_p)**2
 
     results = {

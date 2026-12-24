@@ -50,6 +50,8 @@ from digitalmodel.installation.pipelay.integrity import (
     top_lay_tension,
 )
 from digitalmodel.installation.pipelay.stress import _require_finite
+from digitalmodel.common.limits import within_limit
+from digitalmodel.common import validate as _v
 
 
 CATENARY_SOURCE = "https://doi.org/10.1007/s40868-023-00131-8#Sec3"
@@ -117,7 +119,14 @@ def _validated_citations(citations: tuple[Citation, ...]) -> tuple[Citation, ...
     return citations
 
 
+def _real(values: dict[str, object]) -> None:
+    """Refuse a boolean, None or text with TypeError; NumPy real scalars pass."""
+    for name, value in values.items():
+        _v.real(name, value)
+
+
 def _positive(**values: float) -> None:
+    _real(values)
     _require_finite(**values)
     for name, value in values.items():
         if value <= 0:
@@ -125,6 +134,7 @@ def _positive(**values: float) -> None:
 
 
 def _nonnegative(**values: float) -> None:
+    _real(values)
     _require_finite(**values)
     for name, value in values.items():
         if value < 0:
@@ -132,6 +142,7 @@ def _nonnegative(**values: float) -> None:
 
 
 def _factors(**values: float) -> None:
+    _real(values)
     _require_finite(**values)
     for name, value in values.items():
         if value < 1:
@@ -258,6 +269,7 @@ def pressure_screen(
               fabrication_factor=fabrication_factor)
     _nonnegative(ovality=ovality, external_pressure_pa=external_pressure_pa,
                  minimum_internal_pressure_pa=minimum_internal_pressure_pa)
+    _real({"poisson_ratio": poisson_ratio})
     _require_finite(poisson_ratio=poisson_ratio)
     _factors(gamma_m=gamma_m, gamma_sc=gamma_sc)
     if not -1 < poisson_ratio < 0.5:
@@ -289,8 +301,20 @@ def pressure_screen(
         raise ValueError("derived pressures are outside numerical range") from exc
     _nonnegative(collapse_utilisation=uc, propagation_utilisation=up)
     # The helper's documented imperfection floor is exposed, never hidden.
-    return PressureScreen(net, max(ovality, MINIMUM_OVALITY), pel, pp, pc, ppr, uc, up,
-                          uc <= 1, up <= 1, (PRESSURE_SOURCE, OVALITY_SOURCE), citations)
+    return PressureScreen(
+        net,
+        max(ovality, MINIMUM_OVALITY),
+        pel,
+        pp,
+        pc,
+        ppr,
+        uc,
+        up,
+        within_limit(uc, 1),
+        within_limit(up, 1),
+        (PRESSURE_SOURCE, OVALITY_SOURCE),
+        citations,
+    )
 
 
 @dataclass(frozen=True)
@@ -349,7 +373,7 @@ def displacement_controlled_check(
     except OverflowError as exc:
         raise ValueError("derived utilisation is outside numerical range") from exc
     _nonnegative(strain_term=strain, pressure_term=pressure, utilisation=utilisation)
-    return DisplacementCheck(strain, pressure, utilisation, utilisation <= 1,
+    return DisplacementCheck(strain, pressure, utilisation, within_limit(utilisation, 1),
                              (INTERACTION_SOURCE,), citations)
 
 

@@ -11,8 +11,8 @@ The section-6 invalid-input and fallback entries include silent zero stresses,
 out-of-table sizing results, missing load nodes and signed-stress cancellation.
 The viewer also writes Unicode HTML using the platform default encoding; the
 reviewed cp1252 run fails all five `TestGenerateViewerHtml` cases.
-[src/digitalmodel/structural/parachute/member_check.py:L22-L71]
-[src/digitalmodel/structural/parachute/stroud_sizing.py:L40-L73]
+[src/digitalmodel/structural/parachute/member_check.py:L23-L80]
+[src/digitalmodel/structural/parachute/stroud_sizing.py:L41-L78]
 [src/digitalmodel/structural/parachute/frame_viewer_3d.py:L124-L138]
 
 Calculation maintainer closure criteria: define finite/domain and missing-data
@@ -48,7 +48,7 @@ post-inflation drag and deceleration at a given speed are overstated relative to
 steady drag; impulse and speed decay are biased. Monotone-speed regression
 does not detect this discrepancy or qualify `peak_force_lbs`, `impulse_lbf_s`
 and the speed history.
-[src/digitalmodel/structural/parachute/chute_assessment.py:L232-L242]
+[src/digitalmodel/structural/parachute/chute_assessment.py:L252-L262]
 [docs/domains/structural/parachute/parachute-aerodynamics.md:L19-L19]
 [docs/domains/structural/parachute/parachute-aerodynamics.md:L49-L51]
 
@@ -66,7 +66,7 @@ but lacks a map row; tube sections, stiffness, stress/unity, connections, sizing
 traction and CAD arc geometry lack counted family coverage. Repository-wide
 name matches remain discovery candidates, not confirmed independent methods.
 [docs/registry/implementation-map.yaml:L16246-L16301]
-[src/digitalmodel/structural/parachute/chute_assessment.py:L103-L128]
+[src/digitalmodel/structural/parachute/chute_assessment.py:L104-L141]
 
 Map maintainer closure criteria: classify the discovery candidates, add the
 missing lift row and method families with package rows, then repeat the

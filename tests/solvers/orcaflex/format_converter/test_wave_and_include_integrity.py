@@ -35,18 +35,19 @@ def _write_modular(tmp_path: Path, wave_train: dict, extra_includes=()) -> Path:
 
 
 class TestModularToSpecWaves:
-    def test_peak_period_only_train_raises_naming_wavetp(self, tmp_path):
-        """WaveTp (peak period) has no place in spec.yml: spec ``period`` is
-        re-emitted as WaveTz, so silently copying or dropping Tp shifts the
-        spectrum. The converter must stop and name WaveTp."""
+    def test_peak_period_only_train_is_kept_as_tp(self, tmp_path):
+        """WaveTp (peak period) is carried as spec ``tp`` and written back as
+        WaveTp (#4954); it is neither converted nor relabelled as Tz."""
         master = _write_modular(
             tmp_path,
             {"Name": "W1", "WaveType": "JONSWAP", "WaveDirection": 180,
              "WaveHs": 3.5, "WaveTp": 9.0, "WaveGamma": 3.3},
         )
-        with pytest.raises(ValueError, match="WaveTp"):
-            ModularToSpecConverter().convert(master, tmp_path / "spec.yml")
-        assert not (tmp_path / "spec.yml").exists()
+        report = ModularToSpecConverter().convert(master, tmp_path / "spec.yml")
+        assert report.success
+        waves = yaml.safe_load((tmp_path / "spec.yml").read_text())["environment"]["waves"]
+        assert waves["tp"] == 9.0
+        assert "period" not in waves and "tz" not in waves
 
     def test_tz_train_still_extracted(self, tmp_path):
         master = _write_modular(
@@ -59,7 +60,8 @@ class TestModularToSpecWaves:
         spec = yaml.safe_load((tmp_path / "spec.yml").read_text())
         waves = spec["environment"]["waves"]
         assert waves["height"] == 3.5
-        assert waves["period"] == 7.0
+        assert waves["tz"] == 7.0
+        assert "period" not in waves
         assert waves["type"] == "jonswap"
 
 

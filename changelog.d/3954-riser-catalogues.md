@@ -1,0 +1,1 @@
+- Riser inputs (#3954) count the runtime S-N catalogue, weld labels, SCF equations and DFF categories and check the generated register for drift.

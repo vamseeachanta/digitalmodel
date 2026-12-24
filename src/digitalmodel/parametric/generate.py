@@ -172,7 +172,7 @@ def _free_span_utilisation(point: dict[str, Any]) -> float:
         sn_curve_class="F",
         environment=EnvironmentType("seawater_cp"),
         gamma_on_IL=1.1,
-        gamma_on_CF=1.3,
+        gamma_on_CF=1.2,
         gamma_k=1.15,
     )
     result = FreespanVIVFatigue(
@@ -181,9 +181,12 @@ def _free_span_utilisation(point: dict[str, Any]) -> float:
     return float(result.span_utilization)
 
 
-def _pile_capacity_kn(point: dict[str, Any]) -> float:
+def _pile_capacity_kn(
+    point: dict[str, Any], tip_condition: str = "open_lower_bound"
+) -> float:
     """API RP 2GEO alpha-method axial pile capacity (kN) — geometry/soil only;
-    the load case is applied at query time."""
+    the load case is applied at query time. The atlas has no wall axis, so the
+    tip resistance is the lower bound for an open-ended pile of any wall."""
     from digitalmodel.geotechnical.pile_capacity import alpha_method_capacity
 
     result = alpha_method_capacity(
@@ -192,6 +195,7 @@ def _pile_capacity_kn(point: dict[str, Any]) -> float:
         Su=float(point["Su_kpa"]),
         sigma_v=float(point["sigma_v_kpa"]),
         Nc=float(point.get("Nc", 9.0)),
+        tip_condition=tip_condition,
     )
     return float(result.total_capacity_kn)
 
@@ -235,7 +239,12 @@ def _spectral_fatigue_annual_damage(
         LEGACY_FREQ_MAX, LEGACY_N_POINTS, WaveSpectra,
     )
 
-    # Response-grid follow-up #4094 (from #2613): preserve the legacy fatigue basis.
+    # No grid converges for a constant gain (#4094, PRO-93): the stress PSD keeps
+    # the omega^-5 wave tail, m4 grows with ln(cutoff) and Dirlik damage rises
+    # by 1-2.5 % per doubling of cutoff and points for Tp 4-20 s. A constant gain
+    # at high frequency is not physical (a real stress RAO rolls off), so the
+    # legacy 2.0 rad/s band is kept as a stated truncation of this quasi-static
+    # screening model, not as a converged grid.
     omega, s_omega = WaveSpectra().jonswap(
         hs=float(point["Hs"]), tp=float(point["Tp"]), gamma=gamma,
         freq_max=LEGACY_FREQ_MAX, n_points=LEGACY_N_POINTS,
@@ -370,7 +379,7 @@ def _span_rectification_utilisation(point: dict[str, Any]) -> float:
         sn_curve_class="F",
         environment=EnvironmentType("seawater_cp"),
         gamma_on_IL=1.1,
-        gamma_on_CF=1.3,
+        gamma_on_CF=1.2,
         gamma_k=1.15,
     )
     allowable = SpanAllowableLength(inp, submerged_weight_N_m=850.0).max_span_m()
@@ -380,7 +389,9 @@ def _span_rectification_utilisation(point: dict[str, Any]) -> float:
 def _fowt_mbr_utilisation(point: dict[str, Any]) -> float:
     """FOWT watch-circle vs dynamic-cable MBR utilisation (mbr_limit / governing
     bend radius) for one (watch_circle_radius, mbr_limit_m) point, at a fixed
-    reference cable geometry. UC <= 1 passes (governing radius >= MBR limit)."""
+    reference cable geometry. UC <= 1 passes (governing radius >= MBR limit).
+    The radius of this cable falls to zero at a 30 m offset (span = L - h),
+    where the utilisation is infinite; the registered axis ends at 25 m."""
     from digitalmodel.orcaflex.mooring_design_fowt import (
         DynamicCableConfig,
         check_watch_circle_vs_cable,
@@ -393,6 +404,8 @@ def _fowt_mbr_utilisation(point: dict[str, Any]) -> float:
         mbr_limit_m=float(point["mbr_limit_m"]),
     )
     result = check_watch_circle_vs_cable(float(point["watch_circle_radius"]), cable)
+    if result.governing_bend_radius_m <= 0.0:
+        return math.inf
     return float(result.mbr_limit_m / result.governing_bend_radius_m)
 
 
@@ -633,6 +646,40 @@ def _atlas_id(spec: dict[str, Any], provenance: dict[str, Any]) -> str:
     return hashlib.sha256(blob.encode()).hexdigest()[:12]
 
 
+_ZERO_MISS = "zero reference mispredicted"
+
+
+def _holdout_error(predicted, actual) -> tuple[float | None, str | None]:
+    """(relative error, None) for a scored hold-out, else (None, reason)."""
+    if not predicted.in_range:
+        return None, f"prediction failed: {predicted.reason or 'out of range'}"
+    value = predicted.value
+    try:
+        actual = float(actual)
+    except (TypeError, ValueError):
+        return None, f"reference not a number: {actual!r}"
+    if not math.isfinite(actual):
+        return None, f"reference not finite: {actual!r}"
+    if not math.isfinite(value):
+        return None, f"prediction not finite: {value!r}"
+    if actual == 0:
+        return (0.0, None) if value == 0 else (None, _ZERO_MISS)
+    rel = abs(value - actual) / abs(actual)
+    if not math.isfinite(rel):
+        return None, f"relative error not finite: {rel!r}"
+    return rel, None
+
+
+def _json_number(x) -> float | None:
+    """A float for JSON, or None for NaN/infinity (RFC 8259 §6); the sample's
+    ``undefined`` reason keeps the original value's repr."""
+    try:
+        x = float(x)
+    except (TypeError, ValueError):
+        return None
+    return x if math.isfinite(x) else None
+
+
 def generate_atlas(
     basename: str,
     physics: str,
@@ -694,29 +741,50 @@ def generate_atlas(
 
     # held-out validation -------------------------------------------------
     worst = 0.0
+    zero_reference_misses = 0
+    undefined = 0
     samples = []
-    # local_error_map[cat_key][axis] = [rel_error per interval] (#828)
-    local_error_map: dict[str, dict[str, list[float]]] = {}
+    # local_error_map[cat_key][axis] = [rel_error per interval] (#828); None
+    # marks an interval whose error is undefined (see below).
+    local_error_map: dict[str, dict[str, list[float | None]]] = {}
     for entry in _holdout_points(axes):
         point = entry["point"]
         predicted = atlas.predict(point)
         actual = fn(point, **response_kwargs)
-        rel = abs(predicted.value - actual) / actual if actual else 0.0
-        worst = max(worst, rel)
-        samples.append(
-            {"point": point, "predicted": predicted.value, "actual": actual,
-             "rel_error": rel, "in_range": predicted.in_range}
-        )
+        # #2122: the error is a magnitude. Dividing by the signed reference made
+        # every negative response score a negative error and pass. A sample has
+        # no relative error when the prediction failed, either value is not
+        # finite, or a zero reference was mispredicted; such a sample fails the
+        # gate and is recorded with rel_error None and the reason.
+        rel, reason = _holdout_error(predicted, actual)
+        sample = {"point": point, "predicted": _json_number(predicted.value),
+                  "actual": _json_number(actual),
+                  "rel_error": rel, "in_range": predicted.in_range}
+        if reason is None:
+            worst = max(worst, rel)
+        else:
+            undefined += 1
+            zero_reference_misses += reason == _ZERO_MISS
+            sample["undefined"] = reason
+        samples.append(sample)
         per_axis = local_error_map.setdefault(entry["cat_key"], {}).setdefault(
             entry["axis"], [])
         per_axis.append(rel)  # intervals arrive in ascending order
-    worst_samples = sorted(samples, key=lambda s: -s["rel_error"])[:15]
+    # Undefined errors rank first so the worst-sample list, and the knot the
+    # adaptive refinement inserts, never skip them for a scored sample.
+    worst_samples = sorted(
+        samples, key=lambda s: (s["rel_error"] is not None, -(s["rel_error"] or 0.0))
+    )[:15]
     atlas.validation = {
         "metric": "max_rel_error",
+        # over the samples with a defined error; undefined_errors counts the rest
         "max_rel_error": worst,
         "threshold": tolerance,
-        "passes": worst <= tolerance,
+        # an empty hold-out set (one knot per axis) is no evidence (r3)
+        "passes": bool(samples) and worst <= tolerance and not undefined,
         "n_holdout": len(samples),
+        "undefined_errors": undefined,
+        "zero_reference_misses": zero_reference_misses,
         "worst_samples": worst_samples,
         "local_error_map": local_error_map,
     }
@@ -760,6 +828,8 @@ def generate_atlas_adaptive(
     atlas = generate_atlas(basename, physics, response, axes, **kwargs)
     rounds = 0
     while not atlas.validation["passes"] and rounds < max_rounds:
+        if not atlas.validation["worst_samples"]:
+            break  # no hold-out to refine toward (single-knot grid)
         name, knot, axes = _refine_axis(axes, atlas.validation["worst_samples"][0]["point"])
         if name is None:
             break  # nothing left to refine (e.g. categorical-only error)

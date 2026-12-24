@@ -9,7 +9,10 @@ from typing import Any
 from digitalmodel.infrastructure.base_solvers.structural.stress.von_mises import (
     VonMisesSolver,
 )
+from digitalmodel.common.workflow_inputs import inputs_not_used, refuse_unknown_keys
 from digitalmodel.structural.fe.model_builder import (
+    BEAM_MODEL_KEYS,
+    MATERIAL_NOT_USED,
     BeamModel,
     build_beam_model,
     display_path,
@@ -17,15 +20,30 @@ from digitalmodel.structural.fe.model_builder import (
 )
 
 
+# Workflow load direction -> the solver's per-node coordinate. The element's
+# coordinates are transverse displacement (index 0) and rotation (index 1);
+# the solver names them "x" and "y", so a "y" load used to act as a moment and
+# an "x" load as a transverse force (#3324).
+_SOLVER_DIRECTION = {"y": "x", "moment": "y"}
+
+
 def router(cfg: dict) -> dict:
     settings = cfg.get("von_mises") or {}
-    model = build_beam_model(settings, "von_mises")
+    refuse_unknown_keys("von_mises", settings, BEAM_MODEL_KEYS)
+    # The static solver applies fixed_nodes only; pinned_nodes and fixed_dofs
+    # would be ignored, so they are refused.
+    model = build_beam_model(
+        settings,
+        "von_mises",
+        load_directions=tuple(_SOLVER_DIRECTION),
+        boundary_condition_keys=("fixed_nodes",),
+    )
 
     solver = VonMisesSolver()
     solver.set_nodes(model.nodes)
     solver.set_elements(model.elements)
     solver.set_boundary_conditions(model.boundary_conditions)
-    solver.set_loads(model.loads)
+    solver.set_loads(_solver_loads(model.loads))
     solver.set_material_properties(model.material)
     results = solver.solve()
     if results.get("status") != "completed":
@@ -45,8 +63,18 @@ def router(cfg: dict) -> dict:
         "max_displacement": summary["max_displacement"],
         "yield_strength": results["yield_strength"],
         "results_csv": display_path(csv_path),
+        "inputs_not_used": inputs_not_used(
+            "von_mises.material", settings.get("material"), MATERIAL_NOT_USED
+        ),
     }
     return cfg
+
+
+def _solver_loads(loads: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Map transverse force [N] ("y") and nodal moment [N m] ("moment")."""
+    return [
+        {**load, "direction": _SOLVER_DIRECTION[load["direction"]]} for load in loads
+    ]
 
 
 def _write_element_results_csv(

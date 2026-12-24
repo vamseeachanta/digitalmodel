@@ -10,6 +10,8 @@ additional measured data.
 
 from __future__ import annotations
 
+import numbers
+
 import numpy as np
 from scipy.optimize import brentq
 
@@ -81,17 +83,61 @@ def finite_depth_wave_number(period: float, depth: float, gravity: float) -> flo
         depth: Water depth in m.
         gravity: Acceleration of gravity in m/s2.
 
+    Accepted inputs are real scalars (Python or NumPy integers and floats)
+    that are finite and positive. NaN, infinity, None, booleans, text and
+    arrays raise ValueError. NumPy time deltas also raise ValueError. The
+    terms omega^2, omega^2 / g and omega^2 h / g must also be finite normal
+    floats (at least the smallest normal double, about 2.2e-308); otherwise
+    ValueError names the term (issue 6392). A root k = (k h) / h that
+    overflows (a subnormal depth) also raises ValueError.
+
+    The root is solved in the dimensionless form x tanh(x) = omega^2 h / g,
+    x = k h, to a relative tolerance (brentq rtol of four machine epsilons)
+    inside a factor-two bracket, so the residual stays near machine precision
+    relative to omega squared at long periods too (issue 6390) and no
+    intermediate product can overflow or underflow.
+
     Returns:
         Wave number in rad/m.
     """
+    values = (period, depth, gravity)
+    if not all(isinstance(v, numbers.Real) and not isinstance(v, (bool, np.bool_, np.timedelta64))
+               for v in values):
+        raise ValueError("Dispersion inputs must be real scalars, not booleans or time deltas")
+    period, depth, gravity = (float(v) for v in values)
     if not all(np.isfinite(value) and value > 0.0 for value in (period, depth, gravity)):
         raise ValueError("Dispersion inputs must be finite and positive")
-    omega_squared = (2.0 * np.pi / period)**2
-    upper = omega_squared / gravity
-    residual = lambda k: gravity * k * np.tanh(k * depth) - omega_squared
-    while residual(upper) < 0.0:
-        upper *= 2.0
-    return float(brentq(residual, 0.0, upper, xtol=1e-14))
+    omega = 2.0 * np.pi / period
+    omega_squared = omega * omega
+    terms = (("omega^2", omega_squared), ("omega^2 / g", omega_squared / gravity),
+             ("omega^2 h / g", omega_squared / gravity * depth))
+    for name, term in terms:
+        if not (np.isfinite(term) and term >= np.finfo(float).tiny):
+            raise ValueError(f"{name} = {term!r} is outside the floating-point range "
+                             f"(period={period!r} s, depth={depth!r} m, gravity={gravity!r} m/s2)")
+    # Solve the dimensionless form x tanh(x) = D for x = k h, with
+    # D = omega^2 h / g in [tiny, MAX]. The residual x tanh(x) / D - 1 is of
+    # order one, so neither it nor brentq's internal products can overflow
+    # or underflow (g k overflowed or k * f underflowed before; after-merge
+    # read of PR 6659). Since tanh(x) <= 1 and tanh(x) <= x, the root is at
+    # least max(D, sqrt(D)); for D above about 19, tanh(D) rounds to one and
+    # D is the root itself, so the doubling stays below about 3 * max(D, 1).
+    scaled_depth = terms[2][1]
+    residual = lambda x: x * np.tanh(x) / scaled_depth - 1.0
+    lower = max(scaled_depth, np.sqrt(scaled_depth))
+    if residual(lower) >= 0.0:
+        root = lower
+    else:
+        upper = 2.0 * lower
+        while residual(upper) < 0.0:
+            lower, upper = upper, 2.0 * upper
+        eps = np.finfo(float).eps
+        root = brentq(residual, lower, upper, xtol=np.finfo(float).tiny, rtol=4.0 * eps)
+    wave_number = root / depth
+    if not np.isfinite(wave_number):
+        raise ValueError(f"wave number k = (k h) / h = {root!r} / {depth!r} overflows; the depth is "
+                         f"too small (period={period!r} s, depth={depth!r} m, gravity={gravity!r} m/s2)")
+    return float(wave_number)
 
 
 def natural_period(periods: np.ndarray, added_mass: np.ndarray, mass: float, stiffness: float) -> float:
@@ -99,9 +145,9 @@ def natural_period(periods: np.ndarray, added_mass: np.ndarray, mass: float, sti
 
     Moebs, Ling and Sanny (2016), University Physics Volume 1, section 15.1,
     equation 15.10, gives T = 2 pi sqrt(m/k). The effective mass is M + A(T).
-    Linear interpolation and nearest-endpoint values outside the stored range
-    are assumed, based on previous experience; out-of-range results must be
-    identified as not bracketed by their caller.
+    Linear interpolation is assumed, based on previous experience. A result
+    outside the stored periods is not bracketed by the added-mass data and
+    raises ValueError.
     https://openstax.org/books/university-physics-volume-1/pages/15-1-simple-harmonic-motion
 
     Args:
@@ -117,7 +163,9 @@ def natural_period(periods: np.ndarray, added_mass: np.ndarray, mass: float, sti
     added_mass = np.asarray(added_mass, dtype=float)
     if periods.ndim != 1 or periods.shape != added_mass.shape or periods.size < 2:
         raise ValueError("Natural-period interpolation needs matching stored curves")
-    if mass <= 0.0 or stiffness <= 0.0:
+    if not (np.all(np.isfinite(periods) & (periods > 0.0)) and np.all(np.isfinite(added_mass))):
+        raise ValueError("Stored periods must be finite and positive and added mass finite")
+    if not all(np.isfinite(v) and v > 0.0 for v in (mass, stiffness)):
         raise ValueError("Natural-period mass and stiffness must be positive")
     order = np.argsort(periods)
     value = 2.0 * np.pi * np.sqrt(mass / stiffness)
@@ -127,6 +175,13 @@ def natural_period(periods: np.ndarray, added_mass: np.ndarray, mass: float, sti
             raise ValueError("The interpolated effective mass is not positive")
         updated = 2.0 * np.pi * np.sqrt(effective / stiffness)
         if abs(updated - value) <= 1e-6 * updated:
+            low, high = float(periods.min()), float(periods.max())
+            slack = 1e-6 * high  # iteration tolerance
+            if not low - slack <= updated <= high + slack:
+                raise ValueError(
+                    f"Natural period not bracketed: {updated:.4g} s is outside "
+                    f"the stored periods {low:g} to {high:g} s"
+                )
             return float(updated)
         value = updated
     raise ValueError("The stored added-mass natural-period iteration did not converge")
@@ -145,7 +200,13 @@ def drag_band_flags(periods: np.ndarray, natural_periods: list[float]) -> np.nda
         Boolean flags with the same shape as periods.
     """
     periods = np.asarray(periods, dtype=float)
+    if not np.all(np.isfinite(periods) & (periods > 0.0)):
+        raise ValueError("Wave periods must be finite and positive")
     flagged = np.zeros(periods.shape, dtype=bool)
     for natural in natural_periods:
+        if not (np.isfinite(natural) and natural > 0.0):
+            raise ValueError(
+                f"Each natural period must be finite and positive, got {natural}"
+            )
         flagged |= (periods >= 0.8 * natural) & (periods <= 1.2 * natural)
     return flagged

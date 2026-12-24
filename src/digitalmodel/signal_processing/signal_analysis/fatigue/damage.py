@@ -11,6 +11,8 @@ import pandas as pd
 from typing import Union, Dict, Optional, Tuple
 import logging
 
+from digitalmodel.common.validate import non_negative_values
+
 from .curves import resolve_bilinear_parameters
 
 logger = logging.getLogger(__name__)
@@ -73,6 +75,8 @@ class FatigueDamageCalculator:
                 raise ValueError("A counted cycle needs a numeric stress range") from exc
             if not np.isfinite(ranges.to_numpy(dtype=float)).all():
                 raise ValueError("A counted cycle needs a finite stress range")
+            non_negative_values("cycle range", ranges)
+            non_negative_values("cycle count", cycles_df['count'])
             cycles_df = cycles_df.assign(range=ranges)
         if sn_curve.get('curve_id') == 'BS7608:C:air':
             # The catalogue ID selects the curve type; only a conflicting type is an error.
@@ -278,11 +282,11 @@ class FatigueDamageCalculator:
                 N = A2 * (stress_range ** (-m2))
                 
         elif curve_type == 'basquin':
-            # Basquin's equation: S = sigma_f * (2N)^b
+            # Basquin's equation: S_a = sigma_f * (2N)^b, S_a = range / 2
             sigma_f = sn_curve.get('sigma_f', 1000)  # Fatigue strength coefficient
             b = sn_curve.get('b', -0.1)  # Fatigue strength exponent
-            
-            N = 0.5 * ((stress_range / sigma_f) ** (1 / b))
+
+            N = 0.5 * ((0.5 * stress_range / sigma_f) ** (1 / b))
             
         else:
             raise ValueError(f"Unknown S-N curve type: {curve_type}")

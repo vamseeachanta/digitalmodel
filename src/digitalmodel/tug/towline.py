@@ -22,6 +22,8 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 from digitalmodel.tug.constants import GRAVITY_M_S2
+from digitalmodel.common.limits import within_limit
+from digitalmodel.tug._inputs import _number
 
 
 def _dnv_2020_factor(bollard_pull_t: float) -> float:
@@ -107,6 +109,19 @@ def speed_amplification_factor(
     Returns:
         Dynamic amplification factor (>= 1.0).
     """
+    # #5364: refuse NaN and values with no physical meaning.
+    v = float(assist_speed_kn)
+    if not (math.isfinite(v) and v >= 0):
+        raise ValueError(f"assist_speed_kn must be finite and >= 0, got {assist_speed_kn!r}")
+    v = float(reference_speed_kn)
+    if not (math.isfinite(v) and v > 0):
+        raise ValueError(f"reference_speed_kn must be finite and > 0, got {reference_speed_kn!r}")
+    v = float(exponent)
+    if not (math.isfinite(v) and v >= 0):
+        raise ValueError(f"exponent must be finite and >= 0, got {exponent!r}")
+    v = float(cap)
+    if not (math.isfinite(v) and v > 0):
+        raise ValueError(f"cap must be finite and > 0, got {cap!r}")
     if assist_speed_kn < 0 or reference_speed_kn <= 0:
         raise ValueError("invalid speeds")
     raw = (assist_speed_kn / reference_speed_kn) ** exponent
@@ -151,6 +166,10 @@ def towline_load(
         ValueError: nonfinite or out-of-range input, or a society without a
             cited rule.
     """
+    bollard_pull_t = _number("bollard_pull_t", bollard_pull_t)
+    dynamic_factor = _number("dynamic_factor", dynamic_factor)
+    if selected_mbl_t is not None:
+        selected_mbl_t = _number("selected_mbl_t", selected_mbl_t)
     if not math.isfinite(bollard_pull_t) or bollard_pull_t <= 0:
         raise ValueError("bollard_pull_t must be positive and finite")
     if not math.isfinite(dynamic_factor) or dynamic_factor < 1.0:
@@ -171,7 +190,7 @@ def towline_load(
 
     design_load = bollard_pull_t * dynamic_factor
     required_mbl = design_load * sf
-    adequate = None if selected_mbl_t is None else selected_mbl_t >= required_mbl
+    adequate = None if selected_mbl_t is None else within_limit(required_mbl, selected_mbl_t)
 
     return TowlineLoadResult(
         static_load_t=bollard_pull_t,
@@ -207,11 +226,24 @@ def snapback_recoil_energy(
 
     Returns:
         Stored elastic energy released on parting, kJ.
+
+    Raises:
+        ValueError: if line_load_t is non-finite or negative (a rope carries
+            tension only; U = P^2 / 2k holds for P >= 0), or if a line
+            property is not finite and positive.
     """
-    if line_length_m <= 0 or line_mbl_t <= 0 or elongation_at_break <= 0:
+    if not (math.isfinite(line_load_t) and line_load_t >= 0):
         raise ValueError(
-            "line_length_m, line_mbl_t, elongation_at_break must be positive"
+            f"line_load_t must be finite and >= 0 (tension), got {line_load_t!r}"
         )
+    for name, value in (
+        ("line_length_m", line_length_m),
+        ("line_mbl_t", line_mbl_t),
+        ("elongation_at_break", elongation_at_break),
+    ):
+        # `value <= 0` is False for NaN, so test finiteness explicitly (#6028).
+        if not (math.isfinite(value) and value > 0):
+            raise ValueError(f"{name} must be finite and positive, got {value!r}")
 
     f = line_load_t * 1000.0 * GRAVITY_M_S2  # N
     mbl_n = line_mbl_t * 1000.0 * GRAVITY_M_S2  # N

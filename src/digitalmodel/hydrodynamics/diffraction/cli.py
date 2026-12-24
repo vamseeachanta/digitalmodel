@@ -101,6 +101,16 @@ def _echo_validation_block(result) -> None:
             click.echo(f"      ... and {extra} more")
 
 
+def _echo_deck_check(deck_check) -> None:
+    """Print whether the AQWA listing was compared with its deck."""
+    from digitalmodel.hydrodynamics.diffraction.aqwa_deck_check import CHECKED, describe
+
+    if not deck_check:
+        return
+    colour = 'green' if deck_check['status'] == CHECKED else 'yellow'
+    click.echo(click.style(f"[{deck_check['status'].upper()}] {describe(deck_check)}", fg=colour))
+
+
 @click.group()
 @click.version_option(version="3.0.0", prog_name="diffraction")
 def cli():
@@ -127,7 +137,11 @@ def cli():
                                 'damping_csv', 'excel', 'summary']),
               default=['all'],
               help='Export formats (default: all)')
-def convert_aqwa(analysis_folder, vessel_name, water_depth, output, validate, formats):
+@click.option('--deck', type=click.Path(exists=True, dir_okay=False), default=None,
+              help='AQWA .dat deck of the run. Default: the .dat beside the .LIS '
+                   'with the same stem; without one the result is reported as '
+                   'not checked against the deck.')
+def convert_aqwa(analysis_folder, vessel_name, water_depth, output, validate, formats, deck):
     """
     Convert AQWA diffraction results to OrcaFlex format.
 
@@ -152,11 +166,14 @@ def convert_aqwa(analysis_folder, vessel_name, water_depth, output, validate, fo
         click.echo("Converting AQWA results...")
         converter = AQWAConverter(
             analysis_folder=Path(analysis_folder),
-            vessel_name=vessel_name
+            vessel_name=vessel_name,
+            dat_file=Path(deck) if deck else None,
+            find_deck=True,
         )
 
         results = converter.convert_to_unified_schema(water_depth=water_depth)
         click.echo(click.style("[OK] Conversion successful", fg='green'))
+        _echo_deck_check(converter.deck_check)
 
         # Validate
         if validate:
@@ -340,7 +357,11 @@ def convert_orcawave(model_file, vessel_name, water_depth, output, validate, for
               help='Output directory (default: comparison)')
 @click.option('--tolerance', '-t', type=float, default=None,
               help='Retired scalar option; use the Python comparison policy API.')
-def compare(aqwa_folder, orcawave_file, vessel_name, water_depth, output, tolerance):
+@click.option('--deck', type=click.Path(exists=True, dir_okay=False), default=None,
+              help='AQWA .dat deck of the run. Default: the .dat beside the .LIS '
+                   'with the same stem; without one the result is reported as '
+                   'not checked against the deck.')
+def compare(aqwa_folder, orcawave_file, vessel_name, water_depth, output, tolerance, deck):
     """
     Compare AQWA and OrcaWave diffraction results.
 
@@ -374,9 +395,12 @@ def compare(aqwa_folder, orcawave_file, vessel_name, water_depth, output, tolera
     try:
         # Convert AQWA
         click.echo("Converting AQWA results...")
-        aqwa_converter = AQWAConverter(Path(aqwa_folder), vessel_name)
+        aqwa_converter = AQWAConverter(
+            Path(aqwa_folder), vessel_name,
+            dat_file=Path(deck) if deck else None, find_deck=True)
         aqwa_results = aqwa_converter.convert_to_unified_schema(water_depth)
         click.echo(click.style("[OK] AQWA conversion complete", fg='green'))
+        _echo_deck_check(aqwa_converter.deck_check)
 
         # Convert OrcaWave
         click.echo("Converting OrcaWave results...")
@@ -434,12 +458,17 @@ def batch(config_file):
           "source_type": "aqwa",
           "source_path": "./aqwa_analysis",
           "water_depth": 1200.0,
-          "output_dir": "./output/FPSO_A"
+          "output_dir": "./output/FPSO_A",
+          "dat_file": "./aqwa_analysis/FPSO_A.dat"
         }
       ],
       "parallel": true,
       "max_workers": 4
     }
+
+    "dat_file" is optional: without it the .dat beside the .LIS with the
+    same stem is used, and a configuration whose listing is not checked
+    against a deck ends with status 'warning'.
     """
     click.echo("=" * 80)
     click.echo("Batch Diffraction Processing")
@@ -529,7 +558,11 @@ def convert_spec(spec_path, solver, fmt, output, quality_gates):
         converter = SpecConverter(Path(spec_path))
 
         if solver == "all":
-            results = converter.convert_all(format=fmt, output_dir=Path(output))
+            results = converter.convert_all(
+                format=fmt,
+                output_dir=Path(output),
+                quality_gates=quality_gates,
+            )
             click.echo(click.style("[OK] Conversion complete:", fg="green"))
             for name, path in results.items():
                 click.echo(f"  {name}: {path}")
@@ -548,6 +581,67 @@ def convert_spec(spec_path, solver, fmt, output, quality_gates):
     except Exception as e:
         click.echo(click.style(f"\n[ERROR] {e}", fg="red", bold=True))
         sys.exit(1)
+
+
+@cli.command("spec-info")
+@click.argument("spec_path", type=click.Path(exists=True, dir_okay=False, path_type=Path))
+def spec_info(spec_path):
+    """List bodies, mesh references and grids without generating a deck."""
+    from digitalmodel.hydrodynamics.diffraction.spec_converter import SpecConverter
+
+    try:
+        spec = SpecConverter(spec_path).spec
+        for body in spec.get_bodies():
+            click.echo(f"{body.vessel.name}: {body.vessel.geometry.mesh_file}")
+        click.echo(f"Frequencies: {len(spec.frequencies.to_frequencies_rad_s())}")
+        click.echo(f"Headings: {len(spec.wave_headings.to_heading_list())}")
+    except Exception as exc:
+        raise click.ClickException(str(exc)) from exc
+
+
+@cli.command("mesh-validate")
+@click.argument("mesh_path", type=click.Path(exists=True, dir_okay=False, path_type=Path))
+@click.option("--report", is_flag=True, help="Show the full mesh quality report as JSON.")
+def mesh_validate(mesh_path, report):
+    """Check one GDF, DAT or STL panel mesh offline."""
+    from digitalmodel.hydrodynamics.diffraction.mesh_pipeline import MeshPipeline
+
+    pipeline = MeshPipeline()
+    try:
+        quality = pipeline.validate(pipeline.load(mesh_path))
+        if report:
+            click.echo(json.dumps(quality.to_dict(), indent=2, allow_nan=False))
+        else:
+            click.echo(f"{quality.n_panels} panels, {quality.n_vertices} vertices")
+            for warning in quality.warnings:
+                click.echo(f"Warning: {warning}")
+            for error in quality.errors:
+                click.echo(f"Error: {error}")
+    except Exception as exc:
+        raise click.ClickException(str(exc)) from exc
+    if not quality.is_valid:
+        raise click.exceptions.Exit(1)
+
+
+@cli.command("mesh-convert")
+@click.argument("source", type=click.Path(exists=True, dir_okay=False, path_type=Path))
+@click.argument("destination", type=click.Path(dir_okay=False, path_type=Path))
+def mesh_convert(source, destination):
+    """Convert a panel mesh using the destination extension (GDF, DAT or STL)."""
+    from digitalmodel.hydrodynamics.diffraction.mesh_pipeline import MeshPipeline
+
+    if destination.exists() or destination.is_symlink():
+        raise click.ClickException(f"Destination already exists: {destination}")
+    pipeline = MeshPipeline()
+    try:
+        target = pipeline.detect_format(destination)
+        mesh = pipeline.load(source)
+        quality = pipeline.validate(mesh)
+        if not quality.is_valid:
+            raise ValueError("Invalid mesh: " + ", ".join(quality.errors))
+        click.echo(pipeline.convert(mesh, target, destination))
+    except Exception as exc:
+        raise click.ClickException(str(exc)) from exc
 
 
 @cli.command("validate-spec")
@@ -607,6 +701,70 @@ def validate_spec(spec_path):
         sys.exit(1)
 
 
+def _resolve_partial_spec(template, mass, cog, radii):
+    """Combine non-overlapping template and command-line inputs."""
+    import yaml
+
+    data = yaml.safe_load(template.read_text(encoding="utf-8")) if template else {}
+    if not isinstance(data, dict):
+        raise ValueError("--template must contain a YAML mapping")
+    vessel = data.setdefault("vessel", {})
+    if not isinstance(vessel, dict):
+        raise ValueError("vessel must be a mapping")
+    geometry = vessel.get("geometry", {})
+    environment = data.get("environment", {})
+    inertia = vessel.setdefault("inertia", {})
+    if not all(isinstance(block, dict) for block in (geometry, environment, inertia)):
+        raise ValueError("geometry, environment and inertia must be mappings")
+    if "mesh_file" in geometry:
+        raise ValueError("vessel.geometry.mesh_file conflicts with --mesh")
+    if "water_depth" in environment:
+        raise ValueError("environment.water_depth conflicts with --water-depth")
+    if ("mode" in inertia and click.get_current_context().get_parameter_source("inertia_mode")
+            == click.core.ParameterSource.COMMANDLINE):
+        raise ValueError("vessel.inertia.mode supplied twice")
+    for name, value in (
+        ("mass", mass), ("centre_of_gravity", cog), ("radii_of_gyration", radii),
+    ):
+        if value is not None:
+            if name in inertia:
+                raise ValueError(f"vessel.inertia.{name} supplied twice")
+            inertia[name] = value
+    return data
+
+
+@cli.command("plan-study")
+@click.argument("study", type=click.Path(exists=True, dir_okay=False, path_type=Path))
+@click.argument("spec", type=click.Path(exists=True, dir_okay=False, path_type=Path))
+@click.option("--output", "-o", type=click.Path(path_type=Path), required=True)
+@click.option("--max-cases", required=True, type=click.IntRange(min=1))
+def plan_study(study, spec, output, max_cases):
+    """Dry-run an OrcaWave mesh and grid study into a new output directory."""
+    from .orcawave_convergence import prepare_study
+
+    try:
+        manifest = prepare_study(study, spec, output, max_cases=max_cases)
+    except (OSError, ValueError) as exc:
+        raise click.ClickException(str(exc)) from exc
+    for case in manifest["cases"]:
+        click.echo(f"{case['directory']} {case['deck']}")
+        for warning in case["warnings"]:
+            click.echo(f"  {warning}")
+    click.echo(f"[DRY_RUN] {output / 'study.json'}")
+
+
+@cli.command("compare-study")
+@click.argument("directory", type=click.Path(exists=True, file_okay=False, path_type=Path))
+def compare_study_cmd(directory):
+    """Compare exported results.json files for a planned study and print JSON."""
+    from .orcawave_convergence import compare_study
+
+    try:
+        click.echo(json.dumps(compare_study(directory), indent=2, allow_nan=False))
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        raise click.ClickException(str(exc)) from exc
+
+
 @cli.command("resolve")
 @click.option(
     "--outcome",
@@ -630,6 +788,12 @@ def validate_spec(spec_path):
     default="free_floating",
     show_default=True,
 )
+@click.option("--mass", type=float, help="Body mass in kg.")
+@click.option("--cog", nargs=3, type=float, help="Centre of gravity X Y Z in m.")
+@click.option("--radii-of-gyration", nargs=3, type=float, help="Kxx Kyy Kzz in m about body axes.")
+@click.option("--estimate-inertia", is_flag=True, help="Allow uncited estimates of missing inertia.")
+@click.option("--template", type=click.Path(exists=True, dir_okay=False, path_type=Path),
+              help="Partial YAML spec with inertia or frequency and heading grids.")
 def resolve_cmd(
     outcome,
     mesh_file,
@@ -641,9 +805,28 @@ def resolve_cmd(
     displacement,
     hull_id,
     inertia_mode,
+    mass,
+    cog,
+    radii_of_gyration,
+    estimate_inertia,
+    template,
 ):
-    """Resolve sparse inputs into a complete DiffractionSpec YAML."""
+    """Resolve a mesh into a DiffractionSpec YAML.
+
+    A mesh cannot establish mass (kg), centre of gravity (m), radii of
+    gyration (m) or water depth (m). Displacement in tonnes does not
+    replace --mass. Use --estimate-inertia only for an uncited estimate.
+
+    Defaults are 30 frequencies from 0.2 to 2.0 rad/s and headings from 0
+    to 180 degrees every 15 degrees. Override in --template using angular
+    frequencies (rad/s) or periods (s). Hz is unsupported.
+
+    Check with diffraction validate-spec SPEC and package with
+    diffraction run-orcawave SPEC --dry-run.
+    """
     from digitalmodel.hydrodynamics.diffraction.resolver import (
+        INERTIA_ESTIMATE_TAG,
+        MissingInertiaError,
         PrincipalDimensions,
         ResolverInputs,
         resolve,
@@ -680,7 +863,9 @@ def resolve_cmd(
             outcome,
             ResolverInputs(
                 dimensions=dimensions,
-                mesh_file=mesh_file,
+                mesh_file=str(Path(mesh_file).resolve()),
+                partial_spec=_resolve_partial_spec(template, mass, cog, radii_of_gyration),
+                estimate_inertia=estimate_inertia,
                 water_depth=wd,
                 hull_id=hull_id,
                 inertia_mode=inertia_mode,
@@ -691,6 +876,9 @@ def resolve_cmd(
         spec.to_yaml(out)
         click.echo(click.style("[OK] Resolved diffraction spec.", fg="green"))
         click.echo(f"Spec: {out}")
+        if INERTIA_ESTIMATE_TAG in spec.metadata.tags:
+            click.echo("[UNCITED ESTIMATE] Vessel inertia includes estimates from "
+                       "dimensions or hull lookup without a cited applicability range.")
         click.echo("Assumptions:")
         if not ledger:
             click.echo("  No assumed values — all inputs were user-supplied.")
@@ -701,6 +889,11 @@ def resolve_cmd(
                     f"{record.field}: {record.value} "
                     f"[{record.source.value}, {record.confidence.value}]"
                 )
+    except MissingInertiaError as exc:
+        click.echo(f"[ERROR] {exc}")
+        click.echo("Supply --mass, --cog and --radii-of-gyration or vessel.inertia "
+                   "in --template, or pass --estimate-inertia for an uncited estimate.")
+        sys.exit(1)
     except Exception as e:
         click.echo(click.style(f"\n[ERROR] {e}", fg="red", bold=True))
         sys.exit(1)

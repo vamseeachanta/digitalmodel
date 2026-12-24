@@ -12,7 +12,11 @@ effective/wall tension and the bending stress from curvature:
 
     sigma_axial = N / A
     sigma_bend  = E * (OD / 2) / R          (= E * curvature * neutral-axis dist)
-    sigma_long  = sigma_axial + sigma_bend
+    sigma_long  = |sigma_axial| + sigma_bend
+
+``sigma_long`` is the magnitude at the governing outer fibre: a tensile wall
+force governs at the tension fibre and a compressive one at the compression
+fibre, so the axial term always adds to the bending term in magnitude.
 
 The acceptance criterion is
 
@@ -42,6 +46,8 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 
+from digitalmodel.common.limits import within_limit
+
 # Common installation %SMYS acceptance values (fractions, not percentages).
 DEFAULT_OVERBEND_FRACTION: float = 0.85
 DEFAULT_SAGBEND_FRACTION: float = 0.72
@@ -52,6 +58,12 @@ def _require_finite(**quantities: float) -> None:
     for name, value in quantities.items():
         if not math.isfinite(value):
             raise ValueError(f"{name} must be finite")
+
+
+def _validate_bending_inputs(outer_diameter: float, youngs_modulus: float) -> None:
+    for name, value in (("outer_diameter", outer_diameter), ("youngs_modulus", youngs_modulus)):
+        if not math.isfinite(value) or value <= 0:
+            raise ValueError(f"{name} must be finite and positive")
 
 
 def bending_stress_from_radius(
@@ -79,14 +91,11 @@ def bending_stress_from_radius(
     Raises
     ------
     ValueError
-        If an input or the resulting stress is nonfinite, or the radius is
-        nonpositive. The message names the invalid quantity.
+        If an input or the resulting stress is nonfinite, or the diameter, radius
+        or modulus is nonpositive. The message names the invalid quantity.
     """
-    _require_finite(
-        outer_diameter=outer_diameter,
-        bend_radius=bend_radius,
-        youngs_modulus=youngs_modulus,
-    )
+    _validate_bending_inputs(outer_diameter, youngs_modulus)
+    _require_finite(bend_radius=bend_radius)
     if bend_radius <= 0.0:
         raise ValueError("bend_radius must be positive")
     stress = youngs_modulus * (outer_diameter / 2.0) / bend_radius
@@ -122,7 +131,7 @@ def axial_stress(axial_force: float, steel_area: float) -> float:
 class SmysCheck:
     """Result of an over/sagbend longitudinal-stress %SMYS acceptance check."""
 
-    longitudinal_stress: float  # combined outer-fibre longitudinal stress [stress]
+    longitudinal_stress: float  # governing outer-fibre stress magnitude [stress]
     allowable_stress: float  # allowable_fraction * SMYS [stress]
     utilisation: float  # longitudinal_stress / allowable_stress [-]
     percent_smys: float  # longitudinal_stress / SMYS * 100 [%]
@@ -141,8 +150,10 @@ def smys_stress_check(
     """Longitudinal-stress %SMYS acceptance check for an over/sagbend section.
 
     Combines the outer-fibre bending stress from the section curvature with an
-    optional axial (membrane) stress, and compares the total against
-    ``allowable_fraction * SMYS``.
+    optional axial (membrane) stress, and compares the governing outer-fibre
+    magnitude ``|N/A| + E (OD/2)/R`` against ``allowable_fraction * SMYS``.
+    A compressive (negative) wall force governs at the compression fibre; it
+    is never subtracted from the bending stress (#3312, finding F1).
 
     Parameters
     ----------
@@ -193,7 +204,9 @@ def smys_stress_check(
             raise ValueError("steel_area is required when axial_force is non-zero")
         sigma_axial = axial_stress(axial_force, steel_area)
 
-    sigma_long = sigma_axial + sigma_bend
+    # Governing outer fibre: the axial and bending terms add in magnitude for
+    # either sign of the wall force (#3312, F1).
+    sigma_long = abs(sigma_axial) + sigma_bend
     _require_finite(longitudinal_stress=sigma_long)
     allowable = allowable_fraction * smys
     # A positive finite product can underflow to zero in floating-point arithmetic.
@@ -209,7 +222,7 @@ def smys_stress_check(
         allowable_stress=allowable,
         utilisation=utilisation,
         percent_smys=percent_smys,
-        passes=sigma_long <= allowable,
+        passes=within_limit(sigma_long, allowable),
     )
 
 
@@ -244,15 +257,11 @@ def allowable_bend_radius(
     Raises
     ------
     ValueError
-        If an input or the resulting radius is nonfinite, SMYS or the computed
-        allowable stress is nonpositive, or the fraction is outside its range.
+        If an input or the resulting radius is nonfinite, the diameter, modulus,
+        SMYS or allowable stress is nonpositive, or the fraction is outside its range.
     """
-    _require_finite(
-        outer_diameter=outer_diameter,
-        youngs_modulus=youngs_modulus,
-        smys=smys,
-        allowable_fraction=allowable_fraction,
-    )
+    _validate_bending_inputs(outer_diameter, youngs_modulus)
+    _require_finite(smys=smys, allowable_fraction=allowable_fraction)
     if not 0.0 < allowable_fraction <= 1.0:
         raise ValueError("allowable_fraction must be in (0, 1]")
     if smys <= 0.0:

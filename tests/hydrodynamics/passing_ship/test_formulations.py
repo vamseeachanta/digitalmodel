@@ -333,7 +333,7 @@ class TestFiniteDepthCorrections:
         L = 200.0
         y = 50.0
         
-        correction = formulations.finite_depth_correction(h, T, L, y, 'surge')
+        correction = formulations.finite_depth_correction(h, T, L, y, 'surge', accept_placeholder=True)
         assert np.isclose(correction, 1.0, rtol=0.01)
         
     def test_shallow_water_amplification(self):
@@ -343,7 +343,7 @@ class TestFiniteDepthCorrections:
         L = 200.0
         y = 50.0
         
-        correction = formulations.finite_depth_correction(h, T, L, y, 'surge')
+        correction = formulations.finite_depth_correction(h, T, L, y, 'surge', accept_placeholder=True)
         assert correction > 1.0  # Should amplify forces
         
     def test_depth_correction_modes(self):
@@ -358,9 +358,9 @@ class TestFiniteDepthCorrections:
         L = 200.0
         y = 5.0    # Small separation amplifies harmonic differences
 
-        surge_corr = formulations.finite_depth_correction(h, T, L, y, 'surge')
-        sway_corr = formulations.finite_depth_correction(h, T, L, y, 'sway')
-        yaw_corr = formulations.finite_depth_correction(h, T, L, y, 'yaw')
+        surge_corr = formulations.finite_depth_correction(h, T, L, y, 'surge', accept_placeholder=True)
+        sway_corr = formulations.finite_depth_correction(h, T, L, y, 'sway', accept_placeholder=True)
+        yaw_corr = formulations.finite_depth_correction(h, T, L, y, 'yaw', accept_placeholder=True)
 
         # Different modes should have different corrections
         assert not np.allclose([surge_corr, sway_corr, yaw_corr],
@@ -392,7 +392,8 @@ class TestFiniteDepthCorrections:
 
         # Calculate with finite depth
         surge_fin, sway_fin, yaw_fin = formulations.calculate_forces_with_depth(
-            vessel_params, passing_params, water_depth=20.0
+            vessel_params, passing_params, water_depth=20.0,
+            accept_placeholder=True,
         )
 
         # All infinite-depth forces should be non-zero with stagger

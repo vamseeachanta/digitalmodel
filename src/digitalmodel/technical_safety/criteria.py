@@ -1,7 +1,8 @@
 """Edition-keyed, citation-carrying screening inputs, following foam_system.
 
 Bundled values are issue-supplied (#3821) NORSOK S-DP-001 Rev. 2 (1996), clauses
-7.8/8.1 and 11.3 step 3: superseded regression inputs, not independently
+7.8/8.1, 11.3 step 3, 12.5 item 6/12.7 and the blowdown clauses 9.4, 11.3
+steps 4-5 and 13.3.2: superseded regression inputs, not independently
 source-verified design data. Current licensed values must be supplied by the
 caller. Structural validation does not authenticate a standard or its contents.
 """
@@ -41,7 +42,27 @@ CriterionKey = Literal[
     "pool_ventilation_controlled_peak",
     "pool_ventilation_controlled_average",
     "pool_ventilation_controlled_water_average",
+    "move_off_distance",
+    "move_off_time",
+    "blowdown_inventory_threshold",
+    "unmanned_exemption_volume",
+    "manual_blowdown_start_delay",
 ]
+
+
+def expected_unit(key: str) -> str:
+    """SI unit required for a criterion key."""
+    if key.endswith("collision_energy"):
+        return "MJ"
+    if key == "move_off_distance":
+        return "m"
+    if key in ("move_off_time", "manual_blowdown_start_delay"):
+        return "s"
+    if key == "blowdown_inventory_threshold":
+        return "t"
+    if key == "unmanned_exemption_volume":
+        return "m3"
+    return "kW/m2"
 
 
 class _UniqueKeyLoader(yaml.SafeLoader):
@@ -78,7 +99,7 @@ class CitedValue(ScreeningModel):
     """A positive SI screening value and its mandatory Citation sidecar."""
 
     value: Positive
-    unit: Literal["MJ", "kW/m2"]
+    unit: Literal["MJ", "kW/m2", "m", "s", "t", "m3"]
     citation: Citation
 
     _citation_valid = field_validator("citation")(validate_citation)
@@ -101,7 +122,7 @@ class EditionCriteria(ScreeningModel):
         if not self.values or not self.standard.strip() or not self.edition.strip():
             raise ValueError("standard, edition and values must be non-empty")
         for key, value in self.values.items():
-            expected = "MJ" if key.endswith("collision_energy") else "kW/m2"
+            expected = expected_unit(key)
             if value.unit != expected:
                 raise ValueError(f"{key}: unit must be {expected}")
             if (value.citation.standard, value.citation.edition) != (

@@ -1,0 +1,1051 @@
+group,formula,member,case,value,reference_member,rel_diff
+padeye,pin_bearing_nominal_P_over_dt,lifting_lug/mechanics.py:plate_demands_mpa,0,413.8921467511747,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,lifting_lug/mechanics.py:plate_demands_mpa,1,24.420758612464482,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,lifting_lug/mechanics.py:plate_demands_mpa,2,109.61178405039463,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,lifting_lug/mechanics.py:plate_demands_mpa,3,458.86840741531563,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,lifting_lug/mechanics.py:plate_demands_mpa,4,40.66417876644096,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,lifting_lug/mechanics.py:plate_demands_mpa,5,13.828005860835196,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,lifting_lug/mechanics.py:plate_demands_mpa,6,844.2987432291567,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,lifting_lug/mechanics.py:plate_demands_mpa,7,59.30332319805025,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,lifting_lug/mechanics.py:plate_demands_mpa,8,1423.820263729903,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,lifting_lug/mechanics.py:plate_demands_mpa,9,42.85022065511822,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,lifting_lug/mechanics.py:plate_demands_mpa,10,247.7103042173022,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,lifting_lug/mechanics.py:plate_demands_mpa,11,398.3284333325191,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,lifting_lug/mechanics.py:plate_demands_mpa,12,1190.3730478658451,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,lifting_lug/mechanics.py:plate_demands_mpa,13,107.81127635417536,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,lifting_lug/mechanics.py:plate_demands_mpa,14,13.631300966352697,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,lifting_lug/mechanics.py:plate_demands_mpa,15,23.11165697078449,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,lifting_lug/mechanics.py:plate_demands_mpa,16,19.819689045330573,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,lifting_lug/mechanics.py:plate_demands_mpa,17,33.273357267049064,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,lifting_lug/mechanics.py:plate_demands_mpa,18,171.82936319923735,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,lifting_lug/mechanics.py:plate_demands_mpa,19,1840.021635888334,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,lifting_lug/mechanics.py:plate_demands_mpa,20,1764.648571646191,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,lifting_lug/mechanics.py:plate_demands_mpa,21,29.448953673705926,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,lifting_lug/mechanics.py:plate_demands_mpa,22,13.170480154552411,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,lifting_lug/mechanics.py:plate_demands_mpa,23,197.19455985168773,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,lifting_lug/mechanics.py:plate_demands_mpa,24,682.479742168751,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,lifting_lug/mechanics.py:plate_demands_mpa,25,63.082760324514425,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,lifting_lug/mechanics.py:plate_demands_mpa,26,14.837289799790545,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,lifting_lug/mechanics.py:plate_demands_mpa,27,75.1910880704512,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,lifting_lug/mechanics.py:plate_demands_mpa,28,762.0750464505912,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,lifting_lug/mechanics.py:plate_demands_mpa,29,134.2485485479027,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,lifting_lug/mechanics.py:plate_demands_mpa,30,595.9590233507075,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,lifting_lug/mechanics.py:plate_demands_mpa,31,27.3298070082294,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,lifting_lug/mechanics.py:plate_demands_mpa,32,29.74680604562004,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,lifting_lug/mechanics.py:plate_demands_mpa,33,297.97017439918733,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,lifting_lug/mechanics.py:plate_demands_mpa,34,2417.4215288942605,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,lifting_lug/mechanics.py:plate_demands_mpa,35,65.82430793466449,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,lifting_lug/mechanics.py:plate_demands_mpa,36,97.83541125471969,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,lifting_lug/mechanics.py:plate_demands_mpa,37,21.06686809903911,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,lifting_lug/mechanics.py:plate_demands_mpa,38,37.79473859843764,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,lifting_lug/mechanics.py:plate_demands_mpa,39,186.63273492891193,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,lifting_lug/mechanics.py:plate_demands_mpa,40,512.6818865628766,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,lifting_lug/mechanics.py:plate_demands_mpa,41,1127.381864251114,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,lifting_lug/mechanics.py:plate_demands_mpa,42,635.1455694184782,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,lifting_lug/mechanics.py:plate_demands_mpa,43,133.30403135268722,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,lifting_lug/mechanics.py:plate_demands_mpa,44,25.490548190979887,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,lifting_lug/mechanics.py:plate_demands_mpa,45,519.1781830644082,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,lifting_lug/mechanics.py:plate_demands_mpa,46,22.670937165718627,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,lifting_lug/mechanics.py:plate_demands_mpa,47,225.84967505572337,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,lifting_lug/mechanics.py:plate_demands_mpa,48,17.85451753979466,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,lifting_lug/mechanics.py:plate_demands_mpa,49,83.60449880908419,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,lifting_lug/workflow.py:lug_checks(pin_bearing),0,413.8921467511747,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,lifting_lug/workflow.py:lug_checks(pin_bearing),1,24.420758612464482,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,lifting_lug/workflow.py:lug_checks(pin_bearing),2,109.61178405039463,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,lifting_lug/workflow.py:lug_checks(pin_bearing),3,458.86840741531563,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,lifting_lug/workflow.py:lug_checks(pin_bearing),4,40.66417876644096,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,lifting_lug/workflow.py:lug_checks(pin_bearing),5,13.828005860835196,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,lifting_lug/workflow.py:lug_checks(pin_bearing),6,844.2987432291567,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,lifting_lug/workflow.py:lug_checks(pin_bearing),7,59.30332319805025,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,lifting_lug/workflow.py:lug_checks(pin_bearing),8,1423.820263729903,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,lifting_lug/workflow.py:lug_checks(pin_bearing),9,42.85022065511822,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,lifting_lug/workflow.py:lug_checks(pin_bearing),10,247.7103042173022,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,lifting_lug/workflow.py:lug_checks(pin_bearing),11,398.3284333325191,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,lifting_lug/workflow.py:lug_checks(pin_bearing),12,1190.3730478658451,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,lifting_lug/workflow.py:lug_checks(pin_bearing),13,107.81127635417536,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,lifting_lug/workflow.py:lug_checks(pin_bearing),14,13.631300966352697,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,lifting_lug/workflow.py:lug_checks(pin_bearing),15,23.11165697078449,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,lifting_lug/workflow.py:lug_checks(pin_bearing),16,19.819689045330573,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,lifting_lug/workflow.py:lug_checks(pin_bearing),17,33.273357267049064,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,lifting_lug/workflow.py:lug_checks(pin_bearing),18,171.82936319923735,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,lifting_lug/workflow.py:lug_checks(pin_bearing),19,1840.021635888334,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,lifting_lug/workflow.py:lug_checks(pin_bearing),20,1764.648571646191,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,lifting_lug/workflow.py:lug_checks(pin_bearing),21,29.448953673705926,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,lifting_lug/workflow.py:lug_checks(pin_bearing),22,13.170480154552411,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,lifting_lug/workflow.py:lug_checks(pin_bearing),23,197.19455985168773,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,lifting_lug/workflow.py:lug_checks(pin_bearing),24,682.479742168751,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,lifting_lug/workflow.py:lug_checks(pin_bearing),25,63.082760324514425,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,lifting_lug/workflow.py:lug_checks(pin_bearing),26,14.837289799790545,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,lifting_lug/workflow.py:lug_checks(pin_bearing),27,75.1910880704512,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,lifting_lug/workflow.py:lug_checks(pin_bearing),28,762.0750464505912,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,lifting_lug/workflow.py:lug_checks(pin_bearing),29,134.2485485479027,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,lifting_lug/workflow.py:lug_checks(pin_bearing),30,595.9590233507075,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,lifting_lug/workflow.py:lug_checks(pin_bearing),31,27.3298070082294,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,lifting_lug/workflow.py:lug_checks(pin_bearing),32,29.74680604562004,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,lifting_lug/workflow.py:lug_checks(pin_bearing),33,297.97017439918733,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,lifting_lug/workflow.py:lug_checks(pin_bearing),34,2417.4215288942605,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,lifting_lug/workflow.py:lug_checks(pin_bearing),35,65.82430793466449,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,lifting_lug/workflow.py:lug_checks(pin_bearing),36,97.83541125471969,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,lifting_lug/workflow.py:lug_checks(pin_bearing),37,21.06686809903911,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,lifting_lug/workflow.py:lug_checks(pin_bearing),38,37.79473859843764,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,lifting_lug/workflow.py:lug_checks(pin_bearing),39,186.63273492891193,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,lifting_lug/workflow.py:lug_checks(pin_bearing),40,512.6818865628766,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,lifting_lug/workflow.py:lug_checks(pin_bearing),41,1127.381864251114,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,lifting_lug/workflow.py:lug_checks(pin_bearing),42,635.1455694184782,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,lifting_lug/workflow.py:lug_checks(pin_bearing),43,133.30403135268722,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,lifting_lug/workflow.py:lug_checks(pin_bearing),44,25.490548190979887,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,lifting_lug/workflow.py:lug_checks(pin_bearing),45,519.1781830644082,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,lifting_lug/workflow.py:lug_checks(pin_bearing),46,22.670937165718627,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,lifting_lug/workflow.py:lug_checks(pin_bearing),47,225.84967505572337,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,lifting_lug/workflow.py:lug_checks(pin_bearing),48,17.85451753979466,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,lifting_lug/workflow.py:lug_checks(pin_bearing),49,83.60449880908419,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,lifting_lug/assessment.py:PlateGeometry.demands,0,413.8921467511747,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,lifting_lug/assessment.py:PlateGeometry.demands,1,24.420758612464482,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,lifting_lug/assessment.py:PlateGeometry.demands,2,109.61178405039463,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,lifting_lug/assessment.py:PlateGeometry.demands,3,458.86840741531563,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,lifting_lug/assessment.py:PlateGeometry.demands,4,40.66417876644096,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,lifting_lug/assessment.py:PlateGeometry.demands,5,13.828005860835196,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,lifting_lug/assessment.py:PlateGeometry.demands,6,844.2987432291567,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,lifting_lug/assessment.py:PlateGeometry.demands,7,59.30332319805025,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,lifting_lug/assessment.py:PlateGeometry.demands,8,1423.820263729903,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,lifting_lug/assessment.py:PlateGeometry.demands,9,42.85022065511822,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,lifting_lug/assessment.py:PlateGeometry.demands,10,247.7103042173022,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,lifting_lug/assessment.py:PlateGeometry.demands,11,398.3284333325191,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,lifting_lug/assessment.py:PlateGeometry.demands,12,1190.3730478658451,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,lifting_lug/assessment.py:PlateGeometry.demands,13,107.81127635417536,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,lifting_lug/assessment.py:PlateGeometry.demands,14,13.631300966352697,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,lifting_lug/assessment.py:PlateGeometry.demands,15,23.11165697078449,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,lifting_lug/assessment.py:PlateGeometry.demands,16,19.819689045330573,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,lifting_lug/assessment.py:PlateGeometry.demands,17,33.273357267049064,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,lifting_lug/assessment.py:PlateGeometry.demands,18,171.82936319923735,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,lifting_lug/assessment.py:PlateGeometry.demands,19,1840.021635888334,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,lifting_lug/assessment.py:PlateGeometry.demands,20,1764.648571646191,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,lifting_lug/assessment.py:PlateGeometry.demands,21,29.448953673705926,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,lifting_lug/assessment.py:PlateGeometry.demands,22,13.170480154552411,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,lifting_lug/assessment.py:PlateGeometry.demands,23,197.19455985168773,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,lifting_lug/assessment.py:PlateGeometry.demands,24,682.479742168751,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,lifting_lug/assessment.py:PlateGeometry.demands,25,63.082760324514425,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,lifting_lug/assessment.py:PlateGeometry.demands,26,14.837289799790545,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,lifting_lug/assessment.py:PlateGeometry.demands,27,75.1910880704512,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,lifting_lug/assessment.py:PlateGeometry.demands,28,762.0750464505912,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,lifting_lug/assessment.py:PlateGeometry.demands,29,134.2485485479027,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,lifting_lug/assessment.py:PlateGeometry.demands,30,595.9590233507075,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,lifting_lug/assessment.py:PlateGeometry.demands,31,27.3298070082294,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,lifting_lug/assessment.py:PlateGeometry.demands,32,29.74680604562004,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,lifting_lug/assessment.py:PlateGeometry.demands,33,297.97017439918733,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,lifting_lug/assessment.py:PlateGeometry.demands,34,2417.4215288942605,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,lifting_lug/assessment.py:PlateGeometry.demands,35,65.82430793466449,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,lifting_lug/assessment.py:PlateGeometry.demands,36,97.83541125471969,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,lifting_lug/assessment.py:PlateGeometry.demands,37,21.06686809903911,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,lifting_lug/assessment.py:PlateGeometry.demands,38,37.79473859843764,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,lifting_lug/assessment.py:PlateGeometry.demands,39,186.63273492891193,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,lifting_lug/assessment.py:PlateGeometry.demands,40,512.6818865628766,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,lifting_lug/assessment.py:PlateGeometry.demands,41,1127.381864251114,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,lifting_lug/assessment.py:PlateGeometry.demands,42,635.1455694184782,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,lifting_lug/assessment.py:PlateGeometry.demands,43,133.30403135268722,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,lifting_lug/assessment.py:PlateGeometry.demands,44,25.490548190979887,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,lifting_lug/assessment.py:PlateGeometry.demands,45,519.1781830644082,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,lifting_lug/assessment.py:PlateGeometry.demands,46,22.670937165718627,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,lifting_lug/assessment.py:PlateGeometry.demands,47,225.84967505572337,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,lifting_lug/assessment.py:PlateGeometry.demands,48,17.85451753979466,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,lifting_lug/assessment.py:PlateGeometry.demands,49,83.60449880908419,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,structural/parachute/deployment_checks.py:clevis(pin_bearing),0,413.8921467511747,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,structural/parachute/deployment_checks.py:clevis(pin_bearing),1,24.420758612464482,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,structural/parachute/deployment_checks.py:clevis(pin_bearing),2,109.61178405039463,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,structural/parachute/deployment_checks.py:clevis(pin_bearing),3,458.86840741531563,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,structural/parachute/deployment_checks.py:clevis(pin_bearing),4,40.66417876644096,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,structural/parachute/deployment_checks.py:clevis(pin_bearing),5,13.828005860835196,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,structural/parachute/deployment_checks.py:clevis(pin_bearing),6,844.2987432291567,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,structural/parachute/deployment_checks.py:clevis(pin_bearing),7,59.30332319805025,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,structural/parachute/deployment_checks.py:clevis(pin_bearing),8,1423.820263729903,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,structural/parachute/deployment_checks.py:clevis(pin_bearing),9,42.85022065511822,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,structural/parachute/deployment_checks.py:clevis(pin_bearing),10,247.7103042173022,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,structural/parachute/deployment_checks.py:clevis(pin_bearing),11,398.3284333325191,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,structural/parachute/deployment_checks.py:clevis(pin_bearing),12,1190.3730478658451,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,structural/parachute/deployment_checks.py:clevis(pin_bearing),13,107.81127635417536,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,structural/parachute/deployment_checks.py:clevis(pin_bearing),14,13.631300966352697,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,structural/parachute/deployment_checks.py:clevis(pin_bearing),15,23.11165697078449,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,structural/parachute/deployment_checks.py:clevis(pin_bearing),16,19.819689045330573,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,structural/parachute/deployment_checks.py:clevis(pin_bearing),17,33.273357267049064,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,structural/parachute/deployment_checks.py:clevis(pin_bearing),18,171.82936319923735,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,structural/parachute/deployment_checks.py:clevis(pin_bearing),19,1840.021635888334,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,structural/parachute/deployment_checks.py:clevis(pin_bearing),20,1764.648571646191,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,structural/parachute/deployment_checks.py:clevis(pin_bearing),21,29.448953673705926,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,structural/parachute/deployment_checks.py:clevis(pin_bearing),22,13.170480154552411,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,structural/parachute/deployment_checks.py:clevis(pin_bearing),23,197.19455985168773,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,structural/parachute/deployment_checks.py:clevis(pin_bearing),24,682.479742168751,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,structural/parachute/deployment_checks.py:clevis(pin_bearing),25,63.082760324514425,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,structural/parachute/deployment_checks.py:clevis(pin_bearing),26,14.837289799790545,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,structural/parachute/deployment_checks.py:clevis(pin_bearing),27,75.1910880704512,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,structural/parachute/deployment_checks.py:clevis(pin_bearing),28,762.0750464505912,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,structural/parachute/deployment_checks.py:clevis(pin_bearing),29,134.2485485479027,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,structural/parachute/deployment_checks.py:clevis(pin_bearing),30,595.9590233507075,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,structural/parachute/deployment_checks.py:clevis(pin_bearing),31,27.3298070082294,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,structural/parachute/deployment_checks.py:clevis(pin_bearing),32,29.74680604562004,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,structural/parachute/deployment_checks.py:clevis(pin_bearing),33,297.97017439918733,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,structural/parachute/deployment_checks.py:clevis(pin_bearing),34,2417.4215288942605,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,structural/parachute/deployment_checks.py:clevis(pin_bearing),35,65.82430793466449,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,structural/parachute/deployment_checks.py:clevis(pin_bearing),36,97.83541125471969,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,structural/parachute/deployment_checks.py:clevis(pin_bearing),37,21.06686809903911,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,structural/parachute/deployment_checks.py:clevis(pin_bearing),38,37.79473859843764,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,structural/parachute/deployment_checks.py:clevis(pin_bearing),39,186.63273492891193,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,structural/parachute/deployment_checks.py:clevis(pin_bearing),40,512.6818865628766,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,structural/parachute/deployment_checks.py:clevis(pin_bearing),41,1127.381864251114,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,structural/parachute/deployment_checks.py:clevis(pin_bearing),42,635.1455694184782,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,structural/parachute/deployment_checks.py:clevis(pin_bearing),43,133.30403135268722,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,structural/parachute/deployment_checks.py:clevis(pin_bearing),44,25.490548190979887,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,structural/parachute/deployment_checks.py:clevis(pin_bearing),45,519.1781830644082,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,structural/parachute/deployment_checks.py:clevis(pin_bearing),46,22.670937165718627,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,structural/parachute/deployment_checks.py:clevis(pin_bearing),47,225.84967505572337,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,structural/parachute/deployment_checks.py:clevis(pin_bearing),48,17.85451753979466,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,structural/parachute/deployment_checks.py:clevis(pin_bearing),49,83.60449880908419,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,structural/parachute/deployment_checks.py:bolt_group(plate_bearing),0,413.8921467511747,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,structural/parachute/deployment_checks.py:bolt_group(plate_bearing),1,24.420758612464482,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,structural/parachute/deployment_checks.py:bolt_group(plate_bearing),2,109.61178405039462,lifting_lug/mechanics.py:plate_demands_mpa,-1.296e-16
+padeye,pin_bearing_nominal_P_over_dt,structural/parachute/deployment_checks.py:bolt_group(plate_bearing),3,458.8684074153157,lifting_lug/mechanics.py:plate_demands_mpa,1.239e-16
+padeye,pin_bearing_nominal_P_over_dt,structural/parachute/deployment_checks.py:bolt_group(plate_bearing),4,40.66417876644096,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,structural/parachute/deployment_checks.py:bolt_group(plate_bearing),5,13.828005860835196,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,structural/parachute/deployment_checks.py:bolt_group(plate_bearing),6,844.2987432291566,lifting_lug/mechanics.py:plate_demands_mpa,-1.347e-16
+padeye,pin_bearing_nominal_P_over_dt,structural/parachute/deployment_checks.py:bolt_group(plate_bearing),7,59.30332319805025,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,structural/parachute/deployment_checks.py:bolt_group(plate_bearing),8,1423.820263729903,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,structural/parachute/deployment_checks.py:bolt_group(plate_bearing),9,42.85022065511822,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,structural/parachute/deployment_checks.py:bolt_group(plate_bearing),10,247.7103042173022,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,structural/parachute/deployment_checks.py:bolt_group(plate_bearing),11,398.3284333325191,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,structural/parachute/deployment_checks.py:bolt_group(plate_bearing),12,1190.3730478658451,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,structural/parachute/deployment_checks.py:bolt_group(plate_bearing),13,107.81127635417536,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,structural/parachute/deployment_checks.py:bolt_group(plate_bearing),14,13.631300966352697,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,structural/parachute/deployment_checks.py:bolt_group(plate_bearing),15,23.11165697078449,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,structural/parachute/deployment_checks.py:bolt_group(plate_bearing),16,19.819689045330577,lifting_lug/mechanics.py:plate_demands_mpa,1.793e-16
+padeye,pin_bearing_nominal_P_over_dt,structural/parachute/deployment_checks.py:bolt_group(plate_bearing),17,33.273357267049064,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,structural/parachute/deployment_checks.py:bolt_group(plate_bearing),18,171.82936319923738,lifting_lug/mechanics.py:plate_demands_mpa,1.654e-16
+padeye,pin_bearing_nominal_P_over_dt,structural/parachute/deployment_checks.py:bolt_group(plate_bearing),19,1840.021635888334,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,structural/parachute/deployment_checks.py:bolt_group(plate_bearing),20,1764.6485716461907,lifting_lug/mechanics.py:plate_demands_mpa,-1.288e-16
+padeye,pin_bearing_nominal_P_over_dt,structural/parachute/deployment_checks.py:bolt_group(plate_bearing),21,29.448953673705926,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,structural/parachute/deployment_checks.py:bolt_group(plate_bearing),22,13.170480154552411,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,structural/parachute/deployment_checks.py:bolt_group(plate_bearing),23,197.19455985168773,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,structural/parachute/deployment_checks.py:bolt_group(plate_bearing),24,682.479742168751,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,structural/parachute/deployment_checks.py:bolt_group(plate_bearing),25,63.082760324514425,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,structural/parachute/deployment_checks.py:bolt_group(plate_bearing),26,14.837289799790547,lifting_lug/mechanics.py:plate_demands_mpa,1.197e-16
+padeye,pin_bearing_nominal_P_over_dt,structural/parachute/deployment_checks.py:bolt_group(plate_bearing),27,75.1910880704512,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,structural/parachute/deployment_checks.py:bolt_group(plate_bearing),28,762.0750464505912,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,structural/parachute/deployment_checks.py:bolt_group(plate_bearing),29,134.24854854790266,lifting_lug/mechanics.py:plate_demands_mpa,-2.117e-16
+padeye,pin_bearing_nominal_P_over_dt,structural/parachute/deployment_checks.py:bolt_group(plate_bearing),30,595.9590233507075,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,structural/parachute/deployment_checks.py:bolt_group(plate_bearing),31,27.3298070082294,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,structural/parachute/deployment_checks.py:bolt_group(plate_bearing),32,29.746806045620037,lifting_lug/mechanics.py:plate_demands_mpa,-1.194e-16
+padeye,pin_bearing_nominal_P_over_dt,structural/parachute/deployment_checks.py:bolt_group(plate_bearing),33,297.9701743991873,lifting_lug/mechanics.py:plate_demands_mpa,-1.908e-16
+padeye,pin_bearing_nominal_P_over_dt,structural/parachute/deployment_checks.py:bolt_group(plate_bearing),34,2417.4215288942605,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,structural/parachute/deployment_checks.py:bolt_group(plate_bearing),35,65.82430793466447,lifting_lug/mechanics.py:plate_demands_mpa,-2.159e-16
+padeye,pin_bearing_nominal_P_over_dt,structural/parachute/deployment_checks.py:bolt_group(plate_bearing),36,97.83541125471969,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,structural/parachute/deployment_checks.py:bolt_group(plate_bearing),37,21.06686809903911,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,structural/parachute/deployment_checks.py:bolt_group(plate_bearing),38,37.79473859843764,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,structural/parachute/deployment_checks.py:bolt_group(plate_bearing),39,186.63273492891193,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,structural/parachute/deployment_checks.py:bolt_group(plate_bearing),40,512.6818865628766,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,structural/parachute/deployment_checks.py:bolt_group(plate_bearing),41,1127.381864251114,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,structural/parachute/deployment_checks.py:bolt_group(plate_bearing),42,635.1455694184782,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,structural/parachute/deployment_checks.py:bolt_group(plate_bearing),43,133.30403135268722,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,structural/parachute/deployment_checks.py:bolt_group(plate_bearing),44,25.490548190979887,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,structural/parachute/deployment_checks.py:bolt_group(plate_bearing),45,519.1781830644084,lifting_lug/mechanics.py:plate_demands_mpa,2.190e-16
+padeye,pin_bearing_nominal_P_over_dt,structural/parachute/deployment_checks.py:bolt_group(plate_bearing),46,22.670937165718627,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,structural/parachute/deployment_checks.py:bolt_group(plate_bearing),47,225.84967505572337,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,pin_bearing_nominal_P_over_dt,structural/parachute/deployment_checks.py:bolt_group(plate_bearing),48,17.854517539794664,lifting_lug/mechanics.py:plate_demands_mpa,1.990e-16
+padeye,pin_bearing_nominal_P_over_dt,structural/parachute/deployment_checks.py:bolt_group(plate_bearing),49,83.60449880908419,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,net_tension_P_over_(W-Dh)t,lifting_lug/mechanics.py:plate_demands_mpa,0,568.0656119687178,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,net_tension_P_over_(W-Dh)t,lifting_lug/mechanics.py:plate_demands_mpa,1,23.342780075472216,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,net_tension_P_over_(W-Dh)t,lifting_lug/mechanics.py:plate_demands_mpa,2,89.10547701614229,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,net_tension_P_over_(W-Dh)t,lifting_lug/mechanics.py:plate_demands_mpa,3,495.95676126031077,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,net_tension_P_over_(W-Dh)t,lifting_lug/mechanics.py:plate_demands_mpa,4,14.107111046502872,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,net_tension_P_over_(W-Dh)t,lifting_lug/mechanics.py:plate_demands_mpa,5,10.273520714992685,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,net_tension_P_over_(W-Dh)t,lifting_lug/mechanics.py:plate_demands_mpa,6,1319.046025259,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,net_tension_P_over_(W-Dh)t,lifting_lug/mechanics.py:plate_demands_mpa,7,62.12034228949213,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,net_tension_P_over_(W-Dh)t,lifting_lug/mechanics.py:plate_demands_mpa,8,656.6901082527246,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,net_tension_P_over_(W-Dh)t,lifting_lug/mechanics.py:plate_demands_mpa,9,35.14713043757435,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,net_tension_P_over_(W-Dh)t,lifting_lug/mechanics.py:plate_demands_mpa,10,158.8757728630621,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,net_tension_P_over_(W-Dh)t,lifting_lug/mechanics.py:plate_demands_mpa,11,345.2562371124563,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,net_tension_P_over_(W-Dh)t,lifting_lug/mechanics.py:plate_demands_mpa,12,467.4188927740286,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,net_tension_P_over_(W-Dh)t,lifting_lug/mechanics.py:plate_demands_mpa,13,42.31886365321144,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,net_tension_P_over_(W-Dh)t,lifting_lug/mechanics.py:plate_demands_mpa,14,5.9577635196284255,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,net_tension_P_over_(W-Dh)t,lifting_lug/mechanics.py:plate_demands_mpa,15,23.581602483670224,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,net_tension_P_over_(W-Dh)t,lifting_lug/mechanics.py:plate_demands_mpa,16,20.21557957193686,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,net_tension_P_over_(W-Dh)t,lifting_lug/mechanics.py:plate_demands_mpa,17,16.908427425111746,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,net_tension_P_over_(W-Dh)t,lifting_lug/mechanics.py:plate_demands_mpa,18,241.60681234048488,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,net_tension_P_over_(W-Dh)t,lifting_lug/mechanics.py:plate_demands_mpa,19,812.531740524404,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,net_tension_P_over_(W-Dh)t,lifting_lug/mechanics.py:plate_demands_mpa,20,2109.661768146193,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,net_tension_P_over_(W-Dh)t,lifting_lug/mechanics.py:plate_demands_mpa,21,29.24999788275736,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,net_tension_P_over_(W-Dh)t,lifting_lug/mechanics.py:plate_demands_mpa,22,9.45631900622497,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,net_tension_P_over_(W-Dh)t,lifting_lug/mechanics.py:plate_demands_mpa,23,79.93245017012161,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,net_tension_P_over_(W-Dh)t,lifting_lug/mechanics.py:plate_demands_mpa,24,355.25251641572737,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,net_tension_P_over_(W-Dh)t,lifting_lug/mechanics.py:plate_demands_mpa,25,52.23133696707631,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,net_tension_P_over_(W-Dh)t,lifting_lug/mechanics.py:plate_demands_mpa,26,8.419601776416256,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,net_tension_P_over_(W-Dh)t,lifting_lug/mechanics.py:plate_demands_mpa,27,29.47297255052303,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,net_tension_P_over_(W-Dh)t,lifting_lug/mechanics.py:plate_demands_mpa,28,538.958400712907,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,net_tension_P_over_(W-Dh)t,lifting_lug/mechanics.py:plate_demands_mpa,29,120.98488772854043,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,net_tension_P_over_(W-Dh)t,lifting_lug/mechanics.py:plate_demands_mpa,30,218.76877834828738,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,net_tension_P_over_(W-Dh)t,lifting_lug/mechanics.py:plate_demands_mpa,31,11.906140291707752,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,net_tension_P_over_(W-Dh)t,lifting_lug/mechanics.py:plate_demands_mpa,32,13.907055346317975,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,net_tension_P_over_(W-Dh)t,lifting_lug/mechanics.py:plate_demands_mpa,33,112.37110976994356,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,net_tension_P_over_(W-Dh)t,lifting_lug/mechanics.py:plate_demands_mpa,34,3083.244117136306,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,net_tension_P_over_(W-Dh)t,lifting_lug/mechanics.py:plate_demands_mpa,35,43.04823118201407,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,net_tension_P_over_(W-Dh)t,lifting_lug/mechanics.py:plate_demands_mpa,36,47.75121833327254,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,net_tension_P_over_(W-Dh)t,lifting_lug/mechanics.py:plate_demands_mpa,37,8.59826297349644,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,net_tension_P_over_(W-Dh)t,lifting_lug/mechanics.py:plate_demands_mpa,38,20.47736199561899,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,net_tension_P_over_(W-Dh)t,lifting_lug/mechanics.py:plate_demands_mpa,39,216.61603581555477,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,net_tension_P_over_(W-Dh)t,lifting_lug/mechanics.py:plate_demands_mpa,40,691.98429428067,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,net_tension_P_over_(W-Dh)t,lifting_lug/mechanics.py:plate_demands_mpa,41,863.6790608283874,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,net_tension_P_over_(W-Dh)t,lifting_lug/mechanics.py:plate_demands_mpa,42,763.8955400160937,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,net_tension_P_over_(W-Dh)t,lifting_lug/mechanics.py:plate_demands_mpa,43,61.89709356236478,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,net_tension_P_over_(W-Dh)t,lifting_lug/mechanics.py:plate_demands_mpa,44,19.921984796602132,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,net_tension_P_over_(W-Dh)t,lifting_lug/mechanics.py:plate_demands_mpa,45,536.8161537536058,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,net_tension_P_over_(W-Dh)t,lifting_lug/mechanics.py:plate_demands_mpa,46,14.318971219037149,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,net_tension_P_over_(W-Dh)t,lifting_lug/mechanics.py:plate_demands_mpa,47,79.73115582013169,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,net_tension_P_over_(W-Dh)t,lifting_lug/mechanics.py:plate_demands_mpa,48,14.769125882789012,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,net_tension_P_over_(W-Dh)t,lifting_lug/mechanics.py:plate_demands_mpa,49,58.55497894791929,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,net_tension_P_over_(W-Dh)t,lifting_lug/workflow.py:lug_checks(net_tension),0,568.0656119687178,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,net_tension_P_over_(W-Dh)t,lifting_lug/workflow.py:lug_checks(net_tension),1,23.342780075472216,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,net_tension_P_over_(W-Dh)t,lifting_lug/workflow.py:lug_checks(net_tension),2,89.10547701614229,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,net_tension_P_over_(W-Dh)t,lifting_lug/workflow.py:lug_checks(net_tension),3,495.95676126031077,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,net_tension_P_over_(W-Dh)t,lifting_lug/workflow.py:lug_checks(net_tension),4,14.107111046502872,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,net_tension_P_over_(W-Dh)t,lifting_lug/workflow.py:lug_checks(net_tension),5,10.273520714992685,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,net_tension_P_over_(W-Dh)t,lifting_lug/workflow.py:lug_checks(net_tension),6,1319.046025259,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,net_tension_P_over_(W-Dh)t,lifting_lug/workflow.py:lug_checks(net_tension),7,62.12034228949213,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,net_tension_P_over_(W-Dh)t,lifting_lug/workflow.py:lug_checks(net_tension),8,656.6901082527246,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,net_tension_P_over_(W-Dh)t,lifting_lug/workflow.py:lug_checks(net_tension),9,35.14713043757435,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,net_tension_P_over_(W-Dh)t,lifting_lug/workflow.py:lug_checks(net_tension),10,158.8757728630621,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,net_tension_P_over_(W-Dh)t,lifting_lug/workflow.py:lug_checks(net_tension),11,345.2562371124563,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,net_tension_P_over_(W-Dh)t,lifting_lug/workflow.py:lug_checks(net_tension),12,467.4188927740286,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,net_tension_P_over_(W-Dh)t,lifting_lug/workflow.py:lug_checks(net_tension),13,42.31886365321144,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,net_tension_P_over_(W-Dh)t,lifting_lug/workflow.py:lug_checks(net_tension),14,5.9577635196284255,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,net_tension_P_over_(W-Dh)t,lifting_lug/workflow.py:lug_checks(net_tension),15,23.581602483670224,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,net_tension_P_over_(W-Dh)t,lifting_lug/workflow.py:lug_checks(net_tension),16,20.21557957193686,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,net_tension_P_over_(W-Dh)t,lifting_lug/workflow.py:lug_checks(net_tension),17,16.908427425111746,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,net_tension_P_over_(W-Dh)t,lifting_lug/workflow.py:lug_checks(net_tension),18,241.60681234048488,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,net_tension_P_over_(W-Dh)t,lifting_lug/workflow.py:lug_checks(net_tension),19,812.531740524404,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,net_tension_P_over_(W-Dh)t,lifting_lug/workflow.py:lug_checks(net_tension),20,2109.661768146193,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,net_tension_P_over_(W-Dh)t,lifting_lug/workflow.py:lug_checks(net_tension),21,29.24999788275736,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,net_tension_P_over_(W-Dh)t,lifting_lug/workflow.py:lug_checks(net_tension),22,9.45631900622497,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,net_tension_P_over_(W-Dh)t,lifting_lug/workflow.py:lug_checks(net_tension),23,79.93245017012161,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,net_tension_P_over_(W-Dh)t,lifting_lug/workflow.py:lug_checks(net_tension),24,355.25251641572737,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,net_tension_P_over_(W-Dh)t,lifting_lug/workflow.py:lug_checks(net_tension),25,52.23133696707631,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,net_tension_P_over_(W-Dh)t,lifting_lug/workflow.py:lug_checks(net_tension),26,8.419601776416256,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,net_tension_P_over_(W-Dh)t,lifting_lug/workflow.py:lug_checks(net_tension),27,29.47297255052303,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,net_tension_P_over_(W-Dh)t,lifting_lug/workflow.py:lug_checks(net_tension),28,538.958400712907,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,net_tension_P_over_(W-Dh)t,lifting_lug/workflow.py:lug_checks(net_tension),29,120.98488772854043,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,net_tension_P_over_(W-Dh)t,lifting_lug/workflow.py:lug_checks(net_tension),30,218.76877834828738,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,net_tension_P_over_(W-Dh)t,lifting_lug/workflow.py:lug_checks(net_tension),31,11.906140291707752,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,net_tension_P_over_(W-Dh)t,lifting_lug/workflow.py:lug_checks(net_tension),32,13.907055346317975,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,net_tension_P_over_(W-Dh)t,lifting_lug/workflow.py:lug_checks(net_tension),33,112.37110976994356,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,net_tension_P_over_(W-Dh)t,lifting_lug/workflow.py:lug_checks(net_tension),34,3083.244117136306,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,net_tension_P_over_(W-Dh)t,lifting_lug/workflow.py:lug_checks(net_tension),35,43.04823118201407,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,net_tension_P_over_(W-Dh)t,lifting_lug/workflow.py:lug_checks(net_tension),36,47.75121833327254,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,net_tension_P_over_(W-Dh)t,lifting_lug/workflow.py:lug_checks(net_tension),37,8.59826297349644,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,net_tension_P_over_(W-Dh)t,lifting_lug/workflow.py:lug_checks(net_tension),38,20.47736199561899,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,net_tension_P_over_(W-Dh)t,lifting_lug/workflow.py:lug_checks(net_tension),39,216.61603581555477,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,net_tension_P_over_(W-Dh)t,lifting_lug/workflow.py:lug_checks(net_tension),40,691.98429428067,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,net_tension_P_over_(W-Dh)t,lifting_lug/workflow.py:lug_checks(net_tension),41,863.6790608283874,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,net_tension_P_over_(W-Dh)t,lifting_lug/workflow.py:lug_checks(net_tension),42,763.8955400160937,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,net_tension_P_over_(W-Dh)t,lifting_lug/workflow.py:lug_checks(net_tension),43,61.89709356236478,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,net_tension_P_over_(W-Dh)t,lifting_lug/workflow.py:lug_checks(net_tension),44,19.921984796602132,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,net_tension_P_over_(W-Dh)t,lifting_lug/workflow.py:lug_checks(net_tension),45,536.8161537536058,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,net_tension_P_over_(W-Dh)t,lifting_lug/workflow.py:lug_checks(net_tension),46,14.318971219037149,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,net_tension_P_over_(W-Dh)t,lifting_lug/workflow.py:lug_checks(net_tension),47,79.73115582013169,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,net_tension_P_over_(W-Dh)t,lifting_lug/workflow.py:lug_checks(net_tension),48,14.769125882789012,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,net_tension_P_over_(W-Dh)t,lifting_lug/workflow.py:lug_checks(net_tension),49,58.55497894791929,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,net_tension_P_over_(W-Dh)t,lifting_lug/assessment.py:PlateGeometry.demands,0,568.0656119687178,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,net_tension_P_over_(W-Dh)t,lifting_lug/assessment.py:PlateGeometry.demands,1,23.342780075472216,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,net_tension_P_over_(W-Dh)t,lifting_lug/assessment.py:PlateGeometry.demands,2,89.10547701614229,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,net_tension_P_over_(W-Dh)t,lifting_lug/assessment.py:PlateGeometry.demands,3,495.95676126031077,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,net_tension_P_over_(W-Dh)t,lifting_lug/assessment.py:PlateGeometry.demands,4,14.107111046502872,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,net_tension_P_over_(W-Dh)t,lifting_lug/assessment.py:PlateGeometry.demands,5,10.273520714992685,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,net_tension_P_over_(W-Dh)t,lifting_lug/assessment.py:PlateGeometry.demands,6,1319.046025259,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,net_tension_P_over_(W-Dh)t,lifting_lug/assessment.py:PlateGeometry.demands,7,62.12034228949213,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,net_tension_P_over_(W-Dh)t,lifting_lug/assessment.py:PlateGeometry.demands,8,656.6901082527246,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,net_tension_P_over_(W-Dh)t,lifting_lug/assessment.py:PlateGeometry.demands,9,35.14713043757435,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,net_tension_P_over_(W-Dh)t,lifting_lug/assessment.py:PlateGeometry.demands,10,158.8757728630621,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,net_tension_P_over_(W-Dh)t,lifting_lug/assessment.py:PlateGeometry.demands,11,345.2562371124563,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,net_tension_P_over_(W-Dh)t,lifting_lug/assessment.py:PlateGeometry.demands,12,467.4188927740286,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,net_tension_P_over_(W-Dh)t,lifting_lug/assessment.py:PlateGeometry.demands,13,42.31886365321144,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,net_tension_P_over_(W-Dh)t,lifting_lug/assessment.py:PlateGeometry.demands,14,5.9577635196284255,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,net_tension_P_over_(W-Dh)t,lifting_lug/assessment.py:PlateGeometry.demands,15,23.581602483670224,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,net_tension_P_over_(W-Dh)t,lifting_lug/assessment.py:PlateGeometry.demands,16,20.21557957193686,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,net_tension_P_over_(W-Dh)t,lifting_lug/assessment.py:PlateGeometry.demands,17,16.908427425111746,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,net_tension_P_over_(W-Dh)t,lifting_lug/assessment.py:PlateGeometry.demands,18,241.60681234048488,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,net_tension_P_over_(W-Dh)t,lifting_lug/assessment.py:PlateGeometry.demands,19,812.531740524404,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,net_tension_P_over_(W-Dh)t,lifting_lug/assessment.py:PlateGeometry.demands,20,2109.661768146193,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,net_tension_P_over_(W-Dh)t,lifting_lug/assessment.py:PlateGeometry.demands,21,29.24999788275736,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,net_tension_P_over_(W-Dh)t,lifting_lug/assessment.py:PlateGeometry.demands,22,9.45631900622497,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,net_tension_P_over_(W-Dh)t,lifting_lug/assessment.py:PlateGeometry.demands,23,79.93245017012161,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,net_tension_P_over_(W-Dh)t,lifting_lug/assessment.py:PlateGeometry.demands,24,355.25251641572737,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,net_tension_P_over_(W-Dh)t,lifting_lug/assessment.py:PlateGeometry.demands,25,52.23133696707631,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,net_tension_P_over_(W-Dh)t,lifting_lug/assessment.py:PlateGeometry.demands,26,8.419601776416256,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,net_tension_P_over_(W-Dh)t,lifting_lug/assessment.py:PlateGeometry.demands,27,29.47297255052303,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,net_tension_P_over_(W-Dh)t,lifting_lug/assessment.py:PlateGeometry.demands,28,538.958400712907,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,net_tension_P_over_(W-Dh)t,lifting_lug/assessment.py:PlateGeometry.demands,29,120.98488772854043,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,net_tension_P_over_(W-Dh)t,lifting_lug/assessment.py:PlateGeometry.demands,30,218.76877834828738,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,net_tension_P_over_(W-Dh)t,lifting_lug/assessment.py:PlateGeometry.demands,31,11.906140291707752,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,net_tension_P_over_(W-Dh)t,lifting_lug/assessment.py:PlateGeometry.demands,32,13.907055346317975,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,net_tension_P_over_(W-Dh)t,lifting_lug/assessment.py:PlateGeometry.demands,33,112.37110976994356,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,net_tension_P_over_(W-Dh)t,lifting_lug/assessment.py:PlateGeometry.demands,34,3083.244117136306,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,net_tension_P_over_(W-Dh)t,lifting_lug/assessment.py:PlateGeometry.demands,35,43.04823118201407,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,net_tension_P_over_(W-Dh)t,lifting_lug/assessment.py:PlateGeometry.demands,36,47.75121833327254,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,net_tension_P_over_(W-Dh)t,lifting_lug/assessment.py:PlateGeometry.demands,37,8.59826297349644,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,net_tension_P_over_(W-Dh)t,lifting_lug/assessment.py:PlateGeometry.demands,38,20.47736199561899,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,net_tension_P_over_(W-Dh)t,lifting_lug/assessment.py:PlateGeometry.demands,39,216.61603581555477,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,net_tension_P_over_(W-Dh)t,lifting_lug/assessment.py:PlateGeometry.demands,40,691.98429428067,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,net_tension_P_over_(W-Dh)t,lifting_lug/assessment.py:PlateGeometry.demands,41,863.6790608283874,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,net_tension_P_over_(W-Dh)t,lifting_lug/assessment.py:PlateGeometry.demands,42,763.8955400160937,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,net_tension_P_over_(W-Dh)t,lifting_lug/assessment.py:PlateGeometry.demands,43,61.89709356236478,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,net_tension_P_over_(W-Dh)t,lifting_lug/assessment.py:PlateGeometry.demands,44,19.921984796602132,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,net_tension_P_over_(W-Dh)t,lifting_lug/assessment.py:PlateGeometry.demands,45,536.8161537536058,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,net_tension_P_over_(W-Dh)t,lifting_lug/assessment.py:PlateGeometry.demands,46,14.318971219037149,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,net_tension_P_over_(W-Dh)t,lifting_lug/assessment.py:PlateGeometry.demands,47,79.73115582013169,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,net_tension_P_over_(W-Dh)t,lifting_lug/assessment.py:PlateGeometry.demands,48,14.769125882789012,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,net_tension_P_over_(W-Dh)t,lifting_lug/assessment.py:PlateGeometry.demands,49,58.55497894791929,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/mechanics.py:plate_demands_mpa,0,568.0656119687178,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/mechanics.py:plate_demands_mpa,1,23.342780075472216,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/mechanics.py:plate_demands_mpa,2,89.10547701614229,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/mechanics.py:plate_demands_mpa,3,495.95676126031077,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/mechanics.py:plate_demands_mpa,4,14.107111046502872,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/mechanics.py:plate_demands_mpa,5,10.273520714992685,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/mechanics.py:plate_demands_mpa,6,1319.046025259,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/mechanics.py:plate_demands_mpa,7,62.12034228949213,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/mechanics.py:plate_demands_mpa,8,656.6901082527246,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/mechanics.py:plate_demands_mpa,9,35.14713043757435,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/mechanics.py:plate_demands_mpa,10,158.8757728630621,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/mechanics.py:plate_demands_mpa,11,345.2562371124563,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/mechanics.py:plate_demands_mpa,12,467.4188927740286,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/mechanics.py:plate_demands_mpa,13,42.31886365321144,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/mechanics.py:plate_demands_mpa,14,5.9577635196284255,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/mechanics.py:plate_demands_mpa,15,23.581602483670224,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/mechanics.py:plate_demands_mpa,16,20.21557957193686,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/mechanics.py:plate_demands_mpa,17,16.908427425111746,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/mechanics.py:plate_demands_mpa,18,241.60681234048488,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/mechanics.py:plate_demands_mpa,19,812.531740524404,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/mechanics.py:plate_demands_mpa,20,2109.661768146193,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/mechanics.py:plate_demands_mpa,21,29.24999788275736,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/mechanics.py:plate_demands_mpa,22,9.45631900622497,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/mechanics.py:plate_demands_mpa,23,79.93245017012161,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/mechanics.py:plate_demands_mpa,24,355.25251641572737,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/mechanics.py:plate_demands_mpa,25,52.23133696707631,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/mechanics.py:plate_demands_mpa,26,8.419601776416256,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/mechanics.py:plate_demands_mpa,27,29.47297255052303,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/mechanics.py:plate_demands_mpa,28,538.958400712907,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/mechanics.py:plate_demands_mpa,29,120.98488772854043,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/mechanics.py:plate_demands_mpa,30,218.76877834828738,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/mechanics.py:plate_demands_mpa,31,11.906140291707752,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/mechanics.py:plate_demands_mpa,32,13.907055346317975,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/mechanics.py:plate_demands_mpa,33,112.37110976994356,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/mechanics.py:plate_demands_mpa,34,3083.244117136306,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/mechanics.py:plate_demands_mpa,35,43.04823118201407,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/mechanics.py:plate_demands_mpa,36,47.75121833327254,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/mechanics.py:plate_demands_mpa,37,8.59826297349644,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/mechanics.py:plate_demands_mpa,38,20.47736199561899,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/mechanics.py:plate_demands_mpa,39,216.61603581555477,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/mechanics.py:plate_demands_mpa,40,691.98429428067,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/mechanics.py:plate_demands_mpa,41,863.6790608283874,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/mechanics.py:plate_demands_mpa,42,763.8955400160937,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/mechanics.py:plate_demands_mpa,43,61.89709356236478,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/mechanics.py:plate_demands_mpa,44,19.921984796602132,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/mechanics.py:plate_demands_mpa,45,536.8161537536058,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/mechanics.py:plate_demands_mpa,46,14.318971219037149,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/mechanics.py:plate_demands_mpa,47,79.73115582013169,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/mechanics.py:plate_demands_mpa,48,14.769125882789012,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/mechanics.py:plate_demands_mpa,49,58.55497894791929,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/workflow.py:lug_checks(shear_tearout),0,568.0656119687178,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/workflow.py:lug_checks(shear_tearout),1,23.342780075472216,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/workflow.py:lug_checks(shear_tearout),2,89.10547701614229,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/workflow.py:lug_checks(shear_tearout),3,495.95676126031077,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/workflow.py:lug_checks(shear_tearout),4,14.107111046502872,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/workflow.py:lug_checks(shear_tearout),5,10.273520714992685,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/workflow.py:lug_checks(shear_tearout),6,1319.046025259,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/workflow.py:lug_checks(shear_tearout),7,62.12034228949213,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/workflow.py:lug_checks(shear_tearout),8,656.6901082527246,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/workflow.py:lug_checks(shear_tearout),9,35.14713043757435,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/workflow.py:lug_checks(shear_tearout),10,158.8757728630621,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/workflow.py:lug_checks(shear_tearout),11,345.2562371124563,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/workflow.py:lug_checks(shear_tearout),12,467.4188927740286,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/workflow.py:lug_checks(shear_tearout),13,42.31886365321144,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/workflow.py:lug_checks(shear_tearout),14,5.9577635196284255,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/workflow.py:lug_checks(shear_tearout),15,23.581602483670224,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/workflow.py:lug_checks(shear_tearout),16,20.21557957193686,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/workflow.py:lug_checks(shear_tearout),17,16.908427425111746,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/workflow.py:lug_checks(shear_tearout),18,241.60681234048488,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/workflow.py:lug_checks(shear_tearout),19,812.531740524404,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/workflow.py:lug_checks(shear_tearout),20,2109.661768146193,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/workflow.py:lug_checks(shear_tearout),21,29.24999788275736,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/workflow.py:lug_checks(shear_tearout),22,9.45631900622497,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/workflow.py:lug_checks(shear_tearout),23,79.93245017012161,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/workflow.py:lug_checks(shear_tearout),24,355.25251641572737,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/workflow.py:lug_checks(shear_tearout),25,52.23133696707631,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/workflow.py:lug_checks(shear_tearout),26,8.419601776416256,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/workflow.py:lug_checks(shear_tearout),27,29.47297255052303,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/workflow.py:lug_checks(shear_tearout),28,538.958400712907,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/workflow.py:lug_checks(shear_tearout),29,120.98488772854043,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/workflow.py:lug_checks(shear_tearout),30,218.76877834828738,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/workflow.py:lug_checks(shear_tearout),31,11.906140291707752,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/workflow.py:lug_checks(shear_tearout),32,13.907055346317975,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/workflow.py:lug_checks(shear_tearout),33,112.37110976994356,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/workflow.py:lug_checks(shear_tearout),34,3083.244117136306,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/workflow.py:lug_checks(shear_tearout),35,43.04823118201407,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/workflow.py:lug_checks(shear_tearout),36,47.75121833327254,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/workflow.py:lug_checks(shear_tearout),37,8.59826297349644,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/workflow.py:lug_checks(shear_tearout),38,20.47736199561899,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/workflow.py:lug_checks(shear_tearout),39,216.61603581555477,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/workflow.py:lug_checks(shear_tearout),40,691.98429428067,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/workflow.py:lug_checks(shear_tearout),41,863.6790608283874,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/workflow.py:lug_checks(shear_tearout),42,763.8955400160937,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/workflow.py:lug_checks(shear_tearout),43,61.89709356236478,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/workflow.py:lug_checks(shear_tearout),44,19.921984796602132,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/workflow.py:lug_checks(shear_tearout),45,536.8161537536058,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/workflow.py:lug_checks(shear_tearout),46,14.318971219037149,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/workflow.py:lug_checks(shear_tearout),47,79.73115582013169,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/workflow.py:lug_checks(shear_tearout),48,14.769125882789012,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/workflow.py:lug_checks(shear_tearout),49,58.55497894791929,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/assessment.py:PlateGeometry.demands,0,568.0656119687178,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/assessment.py:PlateGeometry.demands,1,23.342780075472216,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/assessment.py:PlateGeometry.demands,2,89.10547701614229,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/assessment.py:PlateGeometry.demands,3,495.95676126031077,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/assessment.py:PlateGeometry.demands,4,14.107111046502872,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/assessment.py:PlateGeometry.demands,5,10.273520714992685,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/assessment.py:PlateGeometry.demands,6,1319.046025259,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/assessment.py:PlateGeometry.demands,7,62.12034228949213,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/assessment.py:PlateGeometry.demands,8,656.6901082527246,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/assessment.py:PlateGeometry.demands,9,35.14713043757435,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/assessment.py:PlateGeometry.demands,10,158.8757728630621,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/assessment.py:PlateGeometry.demands,11,345.2562371124563,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/assessment.py:PlateGeometry.demands,12,467.4188927740286,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/assessment.py:PlateGeometry.demands,13,42.31886365321144,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/assessment.py:PlateGeometry.demands,14,5.9577635196284255,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/assessment.py:PlateGeometry.demands,15,23.581602483670224,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/assessment.py:PlateGeometry.demands,16,20.21557957193686,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/assessment.py:PlateGeometry.demands,17,16.908427425111746,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/assessment.py:PlateGeometry.demands,18,241.60681234048488,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/assessment.py:PlateGeometry.demands,19,812.531740524404,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/assessment.py:PlateGeometry.demands,20,2109.661768146193,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/assessment.py:PlateGeometry.demands,21,29.24999788275736,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/assessment.py:PlateGeometry.demands,22,9.45631900622497,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/assessment.py:PlateGeometry.demands,23,79.93245017012161,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/assessment.py:PlateGeometry.demands,24,355.25251641572737,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/assessment.py:PlateGeometry.demands,25,52.23133696707631,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/assessment.py:PlateGeometry.demands,26,8.419601776416256,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/assessment.py:PlateGeometry.demands,27,29.47297255052303,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/assessment.py:PlateGeometry.demands,28,538.958400712907,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/assessment.py:PlateGeometry.demands,29,120.98488772854043,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/assessment.py:PlateGeometry.demands,30,218.76877834828738,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/assessment.py:PlateGeometry.demands,31,11.906140291707752,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/assessment.py:PlateGeometry.demands,32,13.907055346317975,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/assessment.py:PlateGeometry.demands,33,112.37110976994356,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/assessment.py:PlateGeometry.demands,34,3083.244117136306,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/assessment.py:PlateGeometry.demands,35,43.04823118201407,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/assessment.py:PlateGeometry.demands,36,47.75121833327254,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/assessment.py:PlateGeometry.demands,37,8.59826297349644,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/assessment.py:PlateGeometry.demands,38,20.47736199561899,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/assessment.py:PlateGeometry.demands,39,216.61603581555477,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/assessment.py:PlateGeometry.demands,40,691.98429428067,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/assessment.py:PlateGeometry.demands,41,863.6790608283874,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/assessment.py:PlateGeometry.demands,42,763.8955400160937,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/assessment.py:PlateGeometry.demands,43,61.89709356236478,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/assessment.py:PlateGeometry.demands,44,19.921984796602132,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/assessment.py:PlateGeometry.demands,45,536.8161537536058,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/assessment.py:PlateGeometry.demands,46,14.318971219037149,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/assessment.py:PlateGeometry.demands,47,79.73115582013169,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/assessment.py:PlateGeometry.demands,48,14.769125882789012,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/assessment.py:PlateGeometry.demands,49,58.55497894791929,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/code_checks.py:n001_checks(shear_tearout) / 1.7,0,568.0656119687178,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/code_checks.py:n001_checks(shear_tearout) / 1.7,1,23.34278007547222,lifting_lug/mechanics.py:plate_demands_mpa,1.522e-16
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/code_checks.py:n001_checks(shear_tearout) / 1.7,2,89.1054770161423,lifting_lug/mechanics.py:plate_demands_mpa,1.595e-16
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/code_checks.py:n001_checks(shear_tearout) / 1.7,3,495.95676126031077,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/code_checks.py:n001_checks(shear_tearout) / 1.7,4,14.107111046502872,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/code_checks.py:n001_checks(shear_tearout) / 1.7,5,10.273520714992687,lifting_lug/mechanics.py:plate_demands_mpa,1.729e-16
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/code_checks.py:n001_checks(shear_tearout) / 1.7,6,1319.0460252590005,lifting_lug/mechanics.py:plate_demands_mpa,3.448e-16
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/code_checks.py:n001_checks(shear_tearout) / 1.7,7,62.12034228949211,lifting_lug/mechanics.py:plate_demands_mpa,-3.431e-16
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/code_checks.py:n001_checks(shear_tearout) / 1.7,8,656.6901082527246,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/code_checks.py:n001_checks(shear_tearout) / 1.7,9,35.14713043757435,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/code_checks.py:n001_checks(shear_tearout) / 1.7,10,158.8757728630621,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/code_checks.py:n001_checks(shear_tearout) / 1.7,11,345.25623711245623,lifting_lug/mechanics.py:plate_demands_mpa,-1.646e-16
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/code_checks.py:n001_checks(shear_tearout) / 1.7,12,467.4188927740286,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/code_checks.py:n001_checks(shear_tearout) / 1.7,13,42.31886365321144,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/code_checks.py:n001_checks(shear_tearout) / 1.7,14,5.9577635196284255,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/code_checks.py:n001_checks(shear_tearout) / 1.7,15,23.581602483670224,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/code_checks.py:n001_checks(shear_tearout) / 1.7,16,20.215579571936857,lifting_lug/mechanics.py:plate_demands_mpa,-1.757e-16
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/code_checks.py:n001_checks(shear_tearout) / 1.7,17,16.908427425111746,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/code_checks.py:n001_checks(shear_tearout) / 1.7,18,241.60681234048488,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/code_checks.py:n001_checks(shear_tearout) / 1.7,19,812.531740524404,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/code_checks.py:n001_checks(shear_tearout) / 1.7,20,2109.6617681461935,lifting_lug/mechanics.py:plate_demands_mpa,2.156e-16
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/code_checks.py:n001_checks(shear_tearout) / 1.7,21,29.249997882757352,lifting_lug/mechanics.py:plate_demands_mpa,-2.429e-16
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/code_checks.py:n001_checks(shear_tearout) / 1.7,22,9.45631900622497,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/code_checks.py:n001_checks(shear_tearout) / 1.7,23,79.9324501701216,lifting_lug/mechanics.py:plate_demands_mpa,-1.778e-16
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/code_checks.py:n001_checks(shear_tearout) / 1.7,24,355.2525164157274,lifting_lug/mechanics.py:plate_demands_mpa,1.600e-16
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/code_checks.py:n001_checks(shear_tearout) / 1.7,25,52.23133696707631,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/code_checks.py:n001_checks(shear_tearout) / 1.7,26,8.419601776416256,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/code_checks.py:n001_checks(shear_tearout) / 1.7,27,29.47297255052303,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/code_checks.py:n001_checks(shear_tearout) / 1.7,28,538.958400712907,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/code_checks.py:n001_checks(shear_tearout) / 1.7,29,120.98488772854041,lifting_lug/mechanics.py:plate_demands_mpa,-1.175e-16
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/code_checks.py:n001_checks(shear_tearout) / 1.7,30,218.76877834828738,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/code_checks.py:n001_checks(shear_tearout) / 1.7,31,11.906140291707752,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/code_checks.py:n001_checks(shear_tearout) / 1.7,32,13.907055346317975,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/code_checks.py:n001_checks(shear_tearout) / 1.7,33,112.37110976994356,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/code_checks.py:n001_checks(shear_tearout) / 1.7,34,3083.244117136306,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/code_checks.py:n001_checks(shear_tearout) / 1.7,35,43.04823118201407,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/code_checks.py:n001_checks(shear_tearout) / 1.7,36,47.75121833327255,lifting_lug/mechanics.py:plate_demands_mpa,1.488e-16
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/code_checks.py:n001_checks(shear_tearout) / 1.7,37,8.59826297349644,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/code_checks.py:n001_checks(shear_tearout) / 1.7,38,20.477361995618985,lifting_lug/mechanics.py:plate_demands_mpa,-1.735e-16
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/code_checks.py:n001_checks(shear_tearout) / 1.7,39,216.61603581555474,lifting_lug/mechanics.py:plate_demands_mpa,-1.312e-16
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/code_checks.py:n001_checks(shear_tearout) / 1.7,40,691.9842942806699,lifting_lug/mechanics.py:plate_demands_mpa,-1.643e-16
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/code_checks.py:n001_checks(shear_tearout) / 1.7,41,863.6790608283874,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/code_checks.py:n001_checks(shear_tearout) / 1.7,42,763.8955400160937,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/code_checks.py:n001_checks(shear_tearout) / 1.7,43,61.89709356236478,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/code_checks.py:n001_checks(shear_tearout) / 1.7,44,19.921984796602132,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/code_checks.py:n001_checks(shear_tearout) / 1.7,45,536.8161537536058,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/code_checks.py:n001_checks(shear_tearout) / 1.7,46,14.318971219037149,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/code_checks.py:n001_checks(shear_tearout) / 1.7,47,79.73115582013168,lifting_lug/mechanics.py:plate_demands_mpa,-1.782e-16
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/code_checks.py:n001_checks(shear_tearout) / 1.7,48,14.76912588278901,lifting_lug/mechanics.py:plate_demands_mpa,-1.203e-16
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/code_checks.py:n001_checks(shear_tearout) / 1.7,49,58.55497894791928,lifting_lug/mechanics.py:plate_demands_mpa,-1.213e-16
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/code_checks.py:dnv_273_checks(shear_tearout) / 2.0,0,568.0656119687178,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/code_checks.py:dnv_273_checks(shear_tearout) / 2.0,1,23.34278007547222,lifting_lug/mechanics.py:plate_demands_mpa,1.522e-16
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/code_checks.py:dnv_273_checks(shear_tearout) / 2.0,2,89.10547701614229,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/code_checks.py:dnv_273_checks(shear_tearout) / 2.0,3,495.95676126031077,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/code_checks.py:dnv_273_checks(shear_tearout) / 2.0,4,14.107111046502872,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/code_checks.py:dnv_273_checks(shear_tearout) / 2.0,5,10.273520714992685,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/code_checks.py:dnv_273_checks(shear_tearout) / 2.0,6,1319.0460252590005,lifting_lug/mechanics.py:plate_demands_mpa,3.448e-16
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/code_checks.py:dnv_273_checks(shear_tearout) / 2.0,7,62.12034228949211,lifting_lug/mechanics.py:plate_demands_mpa,-3.431e-16
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/code_checks.py:dnv_273_checks(shear_tearout) / 2.0,8,656.6901082527246,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/code_checks.py:dnv_273_checks(shear_tearout) / 2.0,9,35.14713043757435,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/code_checks.py:dnv_273_checks(shear_tearout) / 2.0,10,158.8757728630621,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/code_checks.py:dnv_273_checks(shear_tearout) / 2.0,11,345.2562371124563,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/code_checks.py:dnv_273_checks(shear_tearout) / 2.0,12,467.4188927740286,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/code_checks.py:dnv_273_checks(shear_tearout) / 2.0,13,42.31886365321144,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/code_checks.py:dnv_273_checks(shear_tearout) / 2.0,14,5.9577635196284255,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/code_checks.py:dnv_273_checks(shear_tearout) / 2.0,15,23.581602483670224,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/code_checks.py:dnv_273_checks(shear_tearout) / 2.0,16,20.21557957193686,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/code_checks.py:dnv_273_checks(shear_tearout) / 2.0,17,16.908427425111746,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/code_checks.py:dnv_273_checks(shear_tearout) / 2.0,18,241.60681234048488,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/code_checks.py:dnv_273_checks(shear_tearout) / 2.0,19,812.531740524404,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/code_checks.py:dnv_273_checks(shear_tearout) / 2.0,20,2109.6617681461935,lifting_lug/mechanics.py:plate_demands_mpa,2.156e-16
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/code_checks.py:dnv_273_checks(shear_tearout) / 2.0,21,29.249997882757352,lifting_lug/mechanics.py:plate_demands_mpa,-2.429e-16
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/code_checks.py:dnv_273_checks(shear_tearout) / 2.0,22,9.45631900622497,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/code_checks.py:dnv_273_checks(shear_tearout) / 2.0,23,79.93245017012161,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/code_checks.py:dnv_273_checks(shear_tearout) / 2.0,24,355.25251641572737,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/code_checks.py:dnv_273_checks(shear_tearout) / 2.0,25,52.23133696707631,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/code_checks.py:dnv_273_checks(shear_tearout) / 2.0,26,8.419601776416256,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/code_checks.py:dnv_273_checks(shear_tearout) / 2.0,27,29.47297255052303,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/code_checks.py:dnv_273_checks(shear_tearout) / 2.0,28,538.958400712907,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/code_checks.py:dnv_273_checks(shear_tearout) / 2.0,29,120.98488772854043,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/code_checks.py:dnv_273_checks(shear_tearout) / 2.0,30,218.76877834828738,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/code_checks.py:dnv_273_checks(shear_tearout) / 2.0,31,11.906140291707752,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/code_checks.py:dnv_273_checks(shear_tearout) / 2.0,32,13.907055346317975,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/code_checks.py:dnv_273_checks(shear_tearout) / 2.0,33,112.37110976994356,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/code_checks.py:dnv_273_checks(shear_tearout) / 2.0,34,3083.244117136306,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/code_checks.py:dnv_273_checks(shear_tearout) / 2.0,35,43.04823118201407,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/code_checks.py:dnv_273_checks(shear_tearout) / 2.0,36,47.75121833327254,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/code_checks.py:dnv_273_checks(shear_tearout) / 2.0,37,8.59826297349644,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/code_checks.py:dnv_273_checks(shear_tearout) / 2.0,38,20.47736199561899,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/code_checks.py:dnv_273_checks(shear_tearout) / 2.0,39,216.61603581555477,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/code_checks.py:dnv_273_checks(shear_tearout) / 2.0,40,691.98429428067,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/code_checks.py:dnv_273_checks(shear_tearout) / 2.0,41,863.6790608283874,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/code_checks.py:dnv_273_checks(shear_tearout) / 2.0,42,763.8955400160937,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/code_checks.py:dnv_273_checks(shear_tearout) / 2.0,43,61.89709356236478,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/code_checks.py:dnv_273_checks(shear_tearout) / 2.0,44,19.921984796602132,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/code_checks.py:dnv_273_checks(shear_tearout) / 2.0,45,536.8161537536058,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/code_checks.py:dnv_273_checks(shear_tearout) / 2.0,46,14.318971219037149,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/code_checks.py:dnv_273_checks(shear_tearout) / 2.0,47,79.73115582013169,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/code_checks.py:dnv_273_checks(shear_tearout) / 2.0,48,14.769125882789012,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/code_checks.py:dnv_273_checks(shear_tearout) / 2.0,49,58.55497894791929,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,shear_tearout_coefficient_variant,"lifting_lug/code_checks.py:dnv_273_checks (DNV 2.7-3 2011 A.4, 2.0)",0,1136.1312239374356,"lifting_lug/code_checks.py:dnv_273_checks (DNV 2.7-3 2011 A.4, 2.0)",0.000e+00
+padeye,shear_tearout_coefficient_variant,"lifting_lug/code_checks.py:dnv_273_checks (DNV 2.7-3 2011 A.4, 2.0)",1,46.68556015094444,"lifting_lug/code_checks.py:dnv_273_checks (DNV 2.7-3 2011 A.4, 2.0)",0.000e+00
+padeye,shear_tearout_coefficient_variant,"lifting_lug/code_checks.py:dnv_273_checks (DNV 2.7-3 2011 A.4, 2.0)",2,178.21095403228458,"lifting_lug/code_checks.py:dnv_273_checks (DNV 2.7-3 2011 A.4, 2.0)",0.000e+00
+padeye,shear_tearout_coefficient_variant,"lifting_lug/code_checks.py:dnv_273_checks (DNV 2.7-3 2011 A.4, 2.0)",3,991.9135225206215,"lifting_lug/code_checks.py:dnv_273_checks (DNV 2.7-3 2011 A.4, 2.0)",0.000e+00
+padeye,shear_tearout_coefficient_variant,"lifting_lug/code_checks.py:dnv_273_checks (DNV 2.7-3 2011 A.4, 2.0)",4,28.214222093005745,"lifting_lug/code_checks.py:dnv_273_checks (DNV 2.7-3 2011 A.4, 2.0)",0.000e+00
+padeye,shear_tearout_coefficient_variant,"lifting_lug/code_checks.py:dnv_273_checks (DNV 2.7-3 2011 A.4, 2.0)",5,20.54704142998537,"lifting_lug/code_checks.py:dnv_273_checks (DNV 2.7-3 2011 A.4, 2.0)",0.000e+00
+padeye,shear_tearout_coefficient_variant,"lifting_lug/code_checks.py:dnv_273_checks (DNV 2.7-3 2011 A.4, 2.0)",6,2638.092050518001,"lifting_lug/code_checks.py:dnv_273_checks (DNV 2.7-3 2011 A.4, 2.0)",0.000e+00
+padeye,shear_tearout_coefficient_variant,"lifting_lug/code_checks.py:dnv_273_checks (DNV 2.7-3 2011 A.4, 2.0)",7,124.24068457898422,"lifting_lug/code_checks.py:dnv_273_checks (DNV 2.7-3 2011 A.4, 2.0)",0.000e+00
+padeye,shear_tearout_coefficient_variant,"lifting_lug/code_checks.py:dnv_273_checks (DNV 2.7-3 2011 A.4, 2.0)",8,1313.3802165054492,"lifting_lug/code_checks.py:dnv_273_checks (DNV 2.7-3 2011 A.4, 2.0)",0.000e+00
+padeye,shear_tearout_coefficient_variant,"lifting_lug/code_checks.py:dnv_273_checks (DNV 2.7-3 2011 A.4, 2.0)",9,70.2942608751487,"lifting_lug/code_checks.py:dnv_273_checks (DNV 2.7-3 2011 A.4, 2.0)",0.000e+00
+padeye,shear_tearout_coefficient_variant,"lifting_lug/code_checks.py:dnv_273_checks (DNV 2.7-3 2011 A.4, 2.0)",10,317.7515457261242,"lifting_lug/code_checks.py:dnv_273_checks (DNV 2.7-3 2011 A.4, 2.0)",0.000e+00
+padeye,shear_tearout_coefficient_variant,"lifting_lug/code_checks.py:dnv_273_checks (DNV 2.7-3 2011 A.4, 2.0)",11,690.5124742249126,"lifting_lug/code_checks.py:dnv_273_checks (DNV 2.7-3 2011 A.4, 2.0)",0.000e+00
+padeye,shear_tearout_coefficient_variant,"lifting_lug/code_checks.py:dnv_273_checks (DNV 2.7-3 2011 A.4, 2.0)",12,934.8377855480572,"lifting_lug/code_checks.py:dnv_273_checks (DNV 2.7-3 2011 A.4, 2.0)",0.000e+00
+padeye,shear_tearout_coefficient_variant,"lifting_lug/code_checks.py:dnv_273_checks (DNV 2.7-3 2011 A.4, 2.0)",13,84.63772730642287,"lifting_lug/code_checks.py:dnv_273_checks (DNV 2.7-3 2011 A.4, 2.0)",0.000e+00
+padeye,shear_tearout_coefficient_variant,"lifting_lug/code_checks.py:dnv_273_checks (DNV 2.7-3 2011 A.4, 2.0)",14,11.915527039256851,"lifting_lug/code_checks.py:dnv_273_checks (DNV 2.7-3 2011 A.4, 2.0)",0.000e+00
+padeye,shear_tearout_coefficient_variant,"lifting_lug/code_checks.py:dnv_273_checks (DNV 2.7-3 2011 A.4, 2.0)",15,47.16320496734045,"lifting_lug/code_checks.py:dnv_273_checks (DNV 2.7-3 2011 A.4, 2.0)",0.000e+00
+padeye,shear_tearout_coefficient_variant,"lifting_lug/code_checks.py:dnv_273_checks (DNV 2.7-3 2011 A.4, 2.0)",16,40.43115914387372,"lifting_lug/code_checks.py:dnv_273_checks (DNV 2.7-3 2011 A.4, 2.0)",0.000e+00
+padeye,shear_tearout_coefficient_variant,"lifting_lug/code_checks.py:dnv_273_checks (DNV 2.7-3 2011 A.4, 2.0)",17,33.81685485022349,"lifting_lug/code_checks.py:dnv_273_checks (DNV 2.7-3 2011 A.4, 2.0)",0.000e+00
+padeye,shear_tearout_coefficient_variant,"lifting_lug/code_checks.py:dnv_273_checks (DNV 2.7-3 2011 A.4, 2.0)",18,483.21362468096976,"lifting_lug/code_checks.py:dnv_273_checks (DNV 2.7-3 2011 A.4, 2.0)",0.000e+00
+padeye,shear_tearout_coefficient_variant,"lifting_lug/code_checks.py:dnv_273_checks (DNV 2.7-3 2011 A.4, 2.0)",19,1625.063481048808,"lifting_lug/code_checks.py:dnv_273_checks (DNV 2.7-3 2011 A.4, 2.0)",0.000e+00
+padeye,shear_tearout_coefficient_variant,"lifting_lug/code_checks.py:dnv_273_checks (DNV 2.7-3 2011 A.4, 2.0)",20,4219.323536292387,"lifting_lug/code_checks.py:dnv_273_checks (DNV 2.7-3 2011 A.4, 2.0)",0.000e+00
+padeye,shear_tearout_coefficient_variant,"lifting_lug/code_checks.py:dnv_273_checks (DNV 2.7-3 2011 A.4, 2.0)",21,58.499995765514704,"lifting_lug/code_checks.py:dnv_273_checks (DNV 2.7-3 2011 A.4, 2.0)",0.000e+00
+padeye,shear_tearout_coefficient_variant,"lifting_lug/code_checks.py:dnv_273_checks (DNV 2.7-3 2011 A.4, 2.0)",22,18.91263801244994,"lifting_lug/code_checks.py:dnv_273_checks (DNV 2.7-3 2011 A.4, 2.0)",0.000e+00
+padeye,shear_tearout_coefficient_variant,"lifting_lug/code_checks.py:dnv_273_checks (DNV 2.7-3 2011 A.4, 2.0)",23,159.86490034024322,"lifting_lug/code_checks.py:dnv_273_checks (DNV 2.7-3 2011 A.4, 2.0)",0.000e+00
+padeye,shear_tearout_coefficient_variant,"lifting_lug/code_checks.py:dnv_273_checks (DNV 2.7-3 2011 A.4, 2.0)",24,710.5050328314547,"lifting_lug/code_checks.py:dnv_273_checks (DNV 2.7-3 2011 A.4, 2.0)",0.000e+00
+padeye,shear_tearout_coefficient_variant,"lifting_lug/code_checks.py:dnv_273_checks (DNV 2.7-3 2011 A.4, 2.0)",25,104.46267393415262,"lifting_lug/code_checks.py:dnv_273_checks (DNV 2.7-3 2011 A.4, 2.0)",0.000e+00
+padeye,shear_tearout_coefficient_variant,"lifting_lug/code_checks.py:dnv_273_checks (DNV 2.7-3 2011 A.4, 2.0)",26,16.83920355283251,"lifting_lug/code_checks.py:dnv_273_checks (DNV 2.7-3 2011 A.4, 2.0)",0.000e+00
+padeye,shear_tearout_coefficient_variant,"lifting_lug/code_checks.py:dnv_273_checks (DNV 2.7-3 2011 A.4, 2.0)",27,58.94594510104606,"lifting_lug/code_checks.py:dnv_273_checks (DNV 2.7-3 2011 A.4, 2.0)",0.000e+00
+padeye,shear_tearout_coefficient_variant,"lifting_lug/code_checks.py:dnv_273_checks (DNV 2.7-3 2011 A.4, 2.0)",28,1077.916801425814,"lifting_lug/code_checks.py:dnv_273_checks (DNV 2.7-3 2011 A.4, 2.0)",0.000e+00
+padeye,shear_tearout_coefficient_variant,"lifting_lug/code_checks.py:dnv_273_checks (DNV 2.7-3 2011 A.4, 2.0)",29,241.96977545708086,"lifting_lug/code_checks.py:dnv_273_checks (DNV 2.7-3 2011 A.4, 2.0)",0.000e+00
+padeye,shear_tearout_coefficient_variant,"lifting_lug/code_checks.py:dnv_273_checks (DNV 2.7-3 2011 A.4, 2.0)",30,437.53755669657477,"lifting_lug/code_checks.py:dnv_273_checks (DNV 2.7-3 2011 A.4, 2.0)",0.000e+00
+padeye,shear_tearout_coefficient_variant,"lifting_lug/code_checks.py:dnv_273_checks (DNV 2.7-3 2011 A.4, 2.0)",31,23.812280583415504,"lifting_lug/code_checks.py:dnv_273_checks (DNV 2.7-3 2011 A.4, 2.0)",0.000e+00
+padeye,shear_tearout_coefficient_variant,"lifting_lug/code_checks.py:dnv_273_checks (DNV 2.7-3 2011 A.4, 2.0)",32,27.81411069263595,"lifting_lug/code_checks.py:dnv_273_checks (DNV 2.7-3 2011 A.4, 2.0)",0.000e+00
+padeye,shear_tearout_coefficient_variant,"lifting_lug/code_checks.py:dnv_273_checks (DNV 2.7-3 2011 A.4, 2.0)",33,224.74221953988712,"lifting_lug/code_checks.py:dnv_273_checks (DNV 2.7-3 2011 A.4, 2.0)",0.000e+00
+padeye,shear_tearout_coefficient_variant,"lifting_lug/code_checks.py:dnv_273_checks (DNV 2.7-3 2011 A.4, 2.0)",34,6166.488234272612,"lifting_lug/code_checks.py:dnv_273_checks (DNV 2.7-3 2011 A.4, 2.0)",0.000e+00
+padeye,shear_tearout_coefficient_variant,"lifting_lug/code_checks.py:dnv_273_checks (DNV 2.7-3 2011 A.4, 2.0)",35,86.09646236402814,"lifting_lug/code_checks.py:dnv_273_checks (DNV 2.7-3 2011 A.4, 2.0)",0.000e+00
+padeye,shear_tearout_coefficient_variant,"lifting_lug/code_checks.py:dnv_273_checks (DNV 2.7-3 2011 A.4, 2.0)",36,95.50243666654508,"lifting_lug/code_checks.py:dnv_273_checks (DNV 2.7-3 2011 A.4, 2.0)",0.000e+00
+padeye,shear_tearout_coefficient_variant,"lifting_lug/code_checks.py:dnv_273_checks (DNV 2.7-3 2011 A.4, 2.0)",37,17.19652594699288,"lifting_lug/code_checks.py:dnv_273_checks (DNV 2.7-3 2011 A.4, 2.0)",0.000e+00
+padeye,shear_tearout_coefficient_variant,"lifting_lug/code_checks.py:dnv_273_checks (DNV 2.7-3 2011 A.4, 2.0)",38,40.95472399123798,"lifting_lug/code_checks.py:dnv_273_checks (DNV 2.7-3 2011 A.4, 2.0)",0.000e+00
+padeye,shear_tearout_coefficient_variant,"lifting_lug/code_checks.py:dnv_273_checks (DNV 2.7-3 2011 A.4, 2.0)",39,433.23207163110953,"lifting_lug/code_checks.py:dnv_273_checks (DNV 2.7-3 2011 A.4, 2.0)",0.000e+00
+padeye,shear_tearout_coefficient_variant,"lifting_lug/code_checks.py:dnv_273_checks (DNV 2.7-3 2011 A.4, 2.0)",40,1383.96858856134,"lifting_lug/code_checks.py:dnv_273_checks (DNV 2.7-3 2011 A.4, 2.0)",0.000e+00
+padeye,shear_tearout_coefficient_variant,"lifting_lug/code_checks.py:dnv_273_checks (DNV 2.7-3 2011 A.4, 2.0)",41,1727.3581216567748,"lifting_lug/code_checks.py:dnv_273_checks (DNV 2.7-3 2011 A.4, 2.0)",0.000e+00
+padeye,shear_tearout_coefficient_variant,"lifting_lug/code_checks.py:dnv_273_checks (DNV 2.7-3 2011 A.4, 2.0)",42,1527.7910800321874,"lifting_lug/code_checks.py:dnv_273_checks (DNV 2.7-3 2011 A.4, 2.0)",0.000e+00
+padeye,shear_tearout_coefficient_variant,"lifting_lug/code_checks.py:dnv_273_checks (DNV 2.7-3 2011 A.4, 2.0)",43,123.79418712472956,"lifting_lug/code_checks.py:dnv_273_checks (DNV 2.7-3 2011 A.4, 2.0)",0.000e+00
+padeye,shear_tearout_coefficient_variant,"lifting_lug/code_checks.py:dnv_273_checks (DNV 2.7-3 2011 A.4, 2.0)",44,39.843969593204264,"lifting_lug/code_checks.py:dnv_273_checks (DNV 2.7-3 2011 A.4, 2.0)",0.000e+00
+padeye,shear_tearout_coefficient_variant,"lifting_lug/code_checks.py:dnv_273_checks (DNV 2.7-3 2011 A.4, 2.0)",45,1073.6323075072116,"lifting_lug/code_checks.py:dnv_273_checks (DNV 2.7-3 2011 A.4, 2.0)",0.000e+00
+padeye,shear_tearout_coefficient_variant,"lifting_lug/code_checks.py:dnv_273_checks (DNV 2.7-3 2011 A.4, 2.0)",46,28.637942438074298,"lifting_lug/code_checks.py:dnv_273_checks (DNV 2.7-3 2011 A.4, 2.0)",0.000e+00
+padeye,shear_tearout_coefficient_variant,"lifting_lug/code_checks.py:dnv_273_checks (DNV 2.7-3 2011 A.4, 2.0)",47,159.46231164026338,"lifting_lug/code_checks.py:dnv_273_checks (DNV 2.7-3 2011 A.4, 2.0)",0.000e+00
+padeye,shear_tearout_coefficient_variant,"lifting_lug/code_checks.py:dnv_273_checks (DNV 2.7-3 2011 A.4, 2.0)",48,29.538251765578025,"lifting_lug/code_checks.py:dnv_273_checks (DNV 2.7-3 2011 A.4, 2.0)",0.000e+00
+padeye,shear_tearout_coefficient_variant,"lifting_lug/code_checks.py:dnv_273_checks (DNV 2.7-3 2011 A.4, 2.0)",49,117.10995789583858,"lifting_lug/code_checks.py:dnv_273_checks (DNV 2.7-3 2011 A.4, 2.0)",0.000e+00
+padeye,shear_tearout_coefficient_variant,"lifting_lug/code_checks.py:n001_checks (DNVGL-ST-N001 2016 P.2.8, 1.7)",0,965.7115403468202,"lifting_lug/code_checks.py:dnv_273_checks (DNV 2.7-3 2011 A.4, 2.0)",-1.500e-01
+padeye,shear_tearout_coefficient_variant,"lifting_lug/code_checks.py:n001_checks (DNVGL-ST-N001 2016 P.2.8, 1.7)",1,39.682726128302775,"lifting_lug/code_checks.py:dnv_273_checks (DNV 2.7-3 2011 A.4, 2.0)",-1.500e-01
+padeye,shear_tearout_coefficient_variant,"lifting_lug/code_checks.py:n001_checks (DNVGL-ST-N001 2016 P.2.8, 1.7)",2,151.4793109274419,"lifting_lug/code_checks.py:dnv_273_checks (DNV 2.7-3 2011 A.4, 2.0)",-1.500e-01
+padeye,shear_tearout_coefficient_variant,"lifting_lug/code_checks.py:n001_checks (DNVGL-ST-N001 2016 P.2.8, 1.7)",3,843.1264941425283,"lifting_lug/code_checks.py:dnv_273_checks (DNV 2.7-3 2011 A.4, 2.0)",-1.500e-01
+padeye,shear_tearout_coefficient_variant,"lifting_lug/code_checks.py:n001_checks (DNVGL-ST-N001 2016 P.2.8, 1.7)",4,23.982088779054884,"lifting_lug/code_checks.py:dnv_273_checks (DNV 2.7-3 2011 A.4, 2.0)",-1.500e-01
+padeye,shear_tearout_coefficient_variant,"lifting_lug/code_checks.py:n001_checks (DNVGL-ST-N001 2016 P.2.8, 1.7)",5,17.464985215487566,"lifting_lug/code_checks.py:dnv_273_checks (DNV 2.7-3 2011 A.4, 2.0)",-1.500e-01
+padeye,shear_tearout_coefficient_variant,"lifting_lug/code_checks.py:n001_checks (DNVGL-ST-N001 2016 P.2.8, 1.7)",6,2242.378242940301,"lifting_lug/code_checks.py:dnv_273_checks (DNV 2.7-3 2011 A.4, 2.0)",-1.500e-01
+padeye,shear_tearout_coefficient_variant,"lifting_lug/code_checks.py:n001_checks (DNVGL-ST-N001 2016 P.2.8, 1.7)",7,105.60458189213658,"lifting_lug/code_checks.py:dnv_273_checks (DNV 2.7-3 2011 A.4, 2.0)",-1.500e-01
+padeye,shear_tearout_coefficient_variant,"lifting_lug/code_checks.py:n001_checks (DNVGL-ST-N001 2016 P.2.8, 1.7)",8,1116.3731840296318,"lifting_lug/code_checks.py:dnv_273_checks (DNV 2.7-3 2011 A.4, 2.0)",-1.500e-01
+padeye,shear_tearout_coefficient_variant,"lifting_lug/code_checks.py:n001_checks (DNVGL-ST-N001 2016 P.2.8, 1.7)",9,59.75012174387639,"lifting_lug/code_checks.py:dnv_273_checks (DNV 2.7-3 2011 A.4, 2.0)",-1.500e-01
+padeye,shear_tearout_coefficient_variant,"lifting_lug/code_checks.py:n001_checks (DNVGL-ST-N001 2016 P.2.8, 1.7)",10,270.0888138672056,"lifting_lug/code_checks.py:dnv_273_checks (DNV 2.7-3 2011 A.4, 2.0)",-1.500e-01
+padeye,shear_tearout_coefficient_variant,"lifting_lug/code_checks.py:n001_checks (DNVGL-ST-N001 2016 P.2.8, 1.7)",11,586.9356030911756,"lifting_lug/code_checks.py:dnv_273_checks (DNV 2.7-3 2011 A.4, 2.0)",-1.500e-01
+padeye,shear_tearout_coefficient_variant,"lifting_lug/code_checks.py:n001_checks (DNVGL-ST-N001 2016 P.2.8, 1.7)",12,794.6121177158486,"lifting_lug/code_checks.py:dnv_273_checks (DNV 2.7-3 2011 A.4, 2.0)",-1.500e-01
+padeye,shear_tearout_coefficient_variant,"lifting_lug/code_checks.py:n001_checks (DNVGL-ST-N001 2016 P.2.8, 1.7)",13,71.94206821045944,"lifting_lug/code_checks.py:dnv_273_checks (DNV 2.7-3 2011 A.4, 2.0)",-1.500e-01
+padeye,shear_tearout_coefficient_variant,"lifting_lug/code_checks.py:n001_checks (DNVGL-ST-N001 2016 P.2.8, 1.7)",14,10.128197983368324,"lifting_lug/code_checks.py:dnv_273_checks (DNV 2.7-3 2011 A.4, 2.0)",-1.500e-01
+padeye,shear_tearout_coefficient_variant,"lifting_lug/code_checks.py:n001_checks (DNVGL-ST-N001 2016 P.2.8, 1.7)",15,40.08872422223938,"lifting_lug/code_checks.py:dnv_273_checks (DNV 2.7-3 2011 A.4, 2.0)",-1.500e-01
+padeye,shear_tearout_coefficient_variant,"lifting_lug/code_checks.py:n001_checks (DNVGL-ST-N001 2016 P.2.8, 1.7)",16,34.36648527229266,"lifting_lug/code_checks.py:dnv_273_checks (DNV 2.7-3 2011 A.4, 2.0)",-1.500e-01
+padeye,shear_tearout_coefficient_variant,"lifting_lug/code_checks.py:n001_checks (DNVGL-ST-N001 2016 P.2.8, 1.7)",17,28.744326622689968,"lifting_lug/code_checks.py:dnv_273_checks (DNV 2.7-3 2011 A.4, 2.0)",-1.500e-01
+padeye,shear_tearout_coefficient_variant,"lifting_lug/code_checks.py:n001_checks (DNVGL-ST-N001 2016 P.2.8, 1.7)",18,410.7315809788243,"lifting_lug/code_checks.py:dnv_273_checks (DNV 2.7-3 2011 A.4, 2.0)",-1.500e-01
+padeye,shear_tearout_coefficient_variant,"lifting_lug/code_checks.py:n001_checks (DNVGL-ST-N001 2016 P.2.8, 1.7)",19,1381.3039588914867,"lifting_lug/code_checks.py:dnv_273_checks (DNV 2.7-3 2011 A.4, 2.0)",-1.500e-01
+padeye,shear_tearout_coefficient_variant,"lifting_lug/code_checks.py:n001_checks (DNVGL-ST-N001 2016 P.2.8, 1.7)",20,3586.425005848529,"lifting_lug/code_checks.py:dnv_273_checks (DNV 2.7-3 2011 A.4, 2.0)",-1.500e-01
+padeye,shear_tearout_coefficient_variant,"lifting_lug/code_checks.py:n001_checks (DNVGL-ST-N001 2016 P.2.8, 1.7)",21,49.724996400687495,"lifting_lug/code_checks.py:dnv_273_checks (DNV 2.7-3 2011 A.4, 2.0)",-1.500e-01
+padeye,shear_tearout_coefficient_variant,"lifting_lug/code_checks.py:n001_checks (DNVGL-ST-N001 2016 P.2.8, 1.7)",22,16.07574231058245,"lifting_lug/code_checks.py:dnv_273_checks (DNV 2.7-3 2011 A.4, 2.0)",-1.500e-01
+padeye,shear_tearout_coefficient_variant,"lifting_lug/code_checks.py:n001_checks (DNVGL-ST-N001 2016 P.2.8, 1.7)",23,135.88516528920672,"lifting_lug/code_checks.py:dnv_273_checks (DNV 2.7-3 2011 A.4, 2.0)",-1.500e-01
+padeye,shear_tearout_coefficient_variant,"lifting_lug/code_checks.py:n001_checks (DNVGL-ST-N001 2016 P.2.8, 1.7)",24,603.9292779067366,"lifting_lug/code_checks.py:dnv_273_checks (DNV 2.7-3 2011 A.4, 2.0)",-1.500e-01
+padeye,shear_tearout_coefficient_variant,"lifting_lug/code_checks.py:n001_checks (DNVGL-ST-N001 2016 P.2.8, 1.7)",25,88.79327284402973,"lifting_lug/code_checks.py:dnv_273_checks (DNV 2.7-3 2011 A.4, 2.0)",-1.500e-01
+padeye,shear_tearout_coefficient_variant,"lifting_lug/code_checks.py:n001_checks (DNVGL-ST-N001 2016 P.2.8, 1.7)",26,14.313323019907635,"lifting_lug/code_checks.py:dnv_273_checks (DNV 2.7-3 2011 A.4, 2.0)",-1.500e-01
+padeye,shear_tearout_coefficient_variant,"lifting_lug/code_checks.py:n001_checks (DNVGL-ST-N001 2016 P.2.8, 1.7)",27,50.10405333588915,"lifting_lug/code_checks.py:dnv_273_checks (DNV 2.7-3 2011 A.4, 2.0)",-1.500e-01
+padeye,shear_tearout_coefficient_variant,"lifting_lug/code_checks.py:n001_checks (DNVGL-ST-N001 2016 P.2.8, 1.7)",28,916.2292812119418,"lifting_lug/code_checks.py:dnv_273_checks (DNV 2.7-3 2011 A.4, 2.0)",-1.500e-01
+padeye,shear_tearout_coefficient_variant,"lifting_lug/code_checks.py:n001_checks (DNVGL-ST-N001 2016 P.2.8, 1.7)",29,205.6743091385187,"lifting_lug/code_checks.py:dnv_273_checks (DNV 2.7-3 2011 A.4, 2.0)",-1.500e-01
+padeye,shear_tearout_coefficient_variant,"lifting_lug/code_checks.py:n001_checks (DNVGL-ST-N001 2016 P.2.8, 1.7)",30,371.9069231920885,"lifting_lug/code_checks.py:dnv_273_checks (DNV 2.7-3 2011 A.4, 2.0)",-1.500e-01
+padeye,shear_tearout_coefficient_variant,"lifting_lug/code_checks.py:n001_checks (DNVGL-ST-N001 2016 P.2.8, 1.7)",31,20.240438495903177,"lifting_lug/code_checks.py:dnv_273_checks (DNV 2.7-3 2011 A.4, 2.0)",-1.500e-01
+padeye,shear_tearout_coefficient_variant,"lifting_lug/code_checks.py:n001_checks (DNVGL-ST-N001 2016 P.2.8, 1.7)",32,23.641994088740557,"lifting_lug/code_checks.py:dnv_273_checks (DNV 2.7-3 2011 A.4, 2.0)",-1.500e-01
+padeye,shear_tearout_coefficient_variant,"lifting_lug/code_checks.py:n001_checks (DNVGL-ST-N001 2016 P.2.8, 1.7)",33,191.03088660890404,"lifting_lug/code_checks.py:dnv_273_checks (DNV 2.7-3 2011 A.4, 2.0)",-1.500e-01
+padeye,shear_tearout_coefficient_variant,"lifting_lug/code_checks.py:n001_checks (DNVGL-ST-N001 2016 P.2.8, 1.7)",34,5241.51499913172,"lifting_lug/code_checks.py:dnv_273_checks (DNV 2.7-3 2011 A.4, 2.0)",-1.500e-01
+padeye,shear_tearout_coefficient_variant,"lifting_lug/code_checks.py:n001_checks (DNVGL-ST-N001 2016 P.2.8, 1.7)",35,73.18199300942392,"lifting_lug/code_checks.py:dnv_273_checks (DNV 2.7-3 2011 A.4, 2.0)",-1.500e-01
+padeye,shear_tearout_coefficient_variant,"lifting_lug/code_checks.py:n001_checks (DNVGL-ST-N001 2016 P.2.8, 1.7)",36,81.17707116656332,"lifting_lug/code_checks.py:dnv_273_checks (DNV 2.7-3 2011 A.4, 2.0)",-1.500e-01
+padeye,shear_tearout_coefficient_variant,"lifting_lug/code_checks.py:n001_checks (DNVGL-ST-N001 2016 P.2.8, 1.7)",37,14.61704705494395,"lifting_lug/code_checks.py:dnv_273_checks (DNV 2.7-3 2011 A.4, 2.0)",-1.500e-01
+padeye,shear_tearout_coefficient_variant,"lifting_lug/code_checks.py:n001_checks (DNVGL-ST-N001 2016 P.2.8, 1.7)",38,34.81151539255227,"lifting_lug/code_checks.py:dnv_273_checks (DNV 2.7-3 2011 A.4, 2.0)",-1.500e-01
+padeye,shear_tearout_coefficient_variant,"lifting_lug/code_checks.py:n001_checks (DNVGL-ST-N001 2016 P.2.8, 1.7)",39,368.24726088644303,"lifting_lug/code_checks.py:dnv_273_checks (DNV 2.7-3 2011 A.4, 2.0)",-1.500e-01
+padeye,shear_tearout_coefficient_variant,"lifting_lug/code_checks.py:n001_checks (DNVGL-ST-N001 2016 P.2.8, 1.7)",40,1176.373300277139,"lifting_lug/code_checks.py:dnv_273_checks (DNV 2.7-3 2011 A.4, 2.0)",-1.500e-01
+padeye,shear_tearout_coefficient_variant,"lifting_lug/code_checks.py:n001_checks (DNVGL-ST-N001 2016 P.2.8, 1.7)",41,1468.2544034082584,"lifting_lug/code_checks.py:dnv_273_checks (DNV 2.7-3 2011 A.4, 2.0)",-1.500e-01
+padeye,shear_tearout_coefficient_variant,"lifting_lug/code_checks.py:n001_checks (DNVGL-ST-N001 2016 P.2.8, 1.7)",42,1298.6224180273593,"lifting_lug/code_checks.py:dnv_273_checks (DNV 2.7-3 2011 A.4, 2.0)",-1.500e-01
+padeye,shear_tearout_coefficient_variant,"lifting_lug/code_checks.py:n001_checks (DNVGL-ST-N001 2016 P.2.8, 1.7)",43,105.22505905602013,"lifting_lug/code_checks.py:dnv_273_checks (DNV 2.7-3 2011 A.4, 2.0)",-1.500e-01
+padeye,shear_tearout_coefficient_variant,"lifting_lug/code_checks.py:n001_checks (DNVGL-ST-N001 2016 P.2.8, 1.7)",44,33.867374154223626,"lifting_lug/code_checks.py:dnv_273_checks (DNV 2.7-3 2011 A.4, 2.0)",-1.500e-01
+padeye,shear_tearout_coefficient_variant,"lifting_lug/code_checks.py:n001_checks (DNVGL-ST-N001 2016 P.2.8, 1.7)",45,912.5874613811299,"lifting_lug/code_checks.py:dnv_273_checks (DNV 2.7-3 2011 A.4, 2.0)",-1.500e-01
+padeye,shear_tearout_coefficient_variant,"lifting_lug/code_checks.py:n001_checks (DNVGL-ST-N001 2016 P.2.8, 1.7)",46,24.34225107236315,"lifting_lug/code_checks.py:dnv_273_checks (DNV 2.7-3 2011 A.4, 2.0)",-1.500e-01
+padeye,shear_tearout_coefficient_variant,"lifting_lug/code_checks.py:n001_checks (DNVGL-ST-N001 2016 P.2.8, 1.7)",47,135.54296489422384,"lifting_lug/code_checks.py:dnv_273_checks (DNV 2.7-3 2011 A.4, 2.0)",-1.500e-01
+padeye,shear_tearout_coefficient_variant,"lifting_lug/code_checks.py:n001_checks (DNVGL-ST-N001 2016 P.2.8, 1.7)",48,25.10751400074132,"lifting_lug/code_checks.py:dnv_273_checks (DNV 2.7-3 2011 A.4, 2.0)",-1.500e-01
+padeye,shear_tearout_coefficient_variant,"lifting_lug/code_checks.py:n001_checks (DNVGL-ST-N001 2016 P.2.8, 1.7)",49,99.54346421146278,"lifting_lug/code_checks.py:dnv_273_checks (DNV 2.7-3 2011 A.4, 2.0)",-1.500e-01
+padeye,pin_bearing_contact_loose_fit,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0,1549.5617193951673,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),1,360.82708696654413,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),2,824.7388593559527,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),3,1642.650371326749,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),4,448.26601329208626,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),5,257.1258237413337,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),6,2142.790606453828,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),7,515.4515142288424,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),8,2459.5208914915706,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),9,439.4007257966485,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),10,1057.4116921360385,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),11,1258.2239413102545,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),12,2120.0492558310525,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),13,659.4856747086495,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),14,233.42327766921989,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),15,280.95137170910147,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),16,250.36635409582524,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),17,341.60094506212704,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),18,775.9050313999953,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),19,2312.7327992441396,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),20,2212.8192366975877,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),21,285.62310402768884,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),22,196.62004106377796,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),23,709.2539750129653,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),24,1274.1363707723044,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),25,406.38475556669135,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),26,175.65918394875015,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),27,411.9252106888236,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),28,1266.9137087598408,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),29,534.6874698384779,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),30,1011.3520503094051,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),31,212.62671303615863,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),32,227.20888307117175,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),33,658.7790927541583,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),34,1819.665178051993,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),35,317.9334461227664,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),36,380.4444674271429,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),37,171.78818757965288,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),38,212.3336214574064,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),39,455.8996010817211,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),40,709.7665426019221,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),41,1056.5893748104386,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),42,749.0399271064393,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),43,319.2722492151717,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),44,140.4243248824379,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),45,634.0211902752512,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),46,114.94296340194751,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),47,358.12593133563234,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),48,95.9886009448974,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),49,190.327683452518,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),0,1549.5617193951673,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),1,360.82708696654413,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),2,824.7388593559527,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),3,1642.650371326749,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),4,448.26601329208626,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),5,257.1258237413337,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),6,2142.790606453828,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),7,515.4515142288424,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),8,2459.5208914915706,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),9,439.4007257966485,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),10,1057.4116921360385,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),11,1258.2239413102545,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),12,2120.0492558310525,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),13,659.4856747086495,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),14,233.42327766921989,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),15,280.95137170910147,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),16,250.36635409582524,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),17,341.60094506212704,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),18,775.9050313999953,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),19,2312.7327992441396,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),20,2212.8192366975877,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),21,285.62310402768884,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),22,196.62004106377796,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),23,709.2539750129653,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),24,1274.1363707723044,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),25,406.38475556669135,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),26,175.65918394875015,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),27,411.9252106888236,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),28,1266.9137087598408,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),29,534.6874698384779,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),30,1011.3520503094051,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),31,212.62671303615863,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),32,227.20888307117175,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),33,658.7790927541583,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),34,1819.665178051993,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),35,317.9334461227664,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),36,380.4444674271429,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),37,171.78818757965288,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),38,212.3336214574064,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),39,455.8996010817211,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),40,709.7665426019221,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),41,1056.5893748104386,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),42,749.0399271064393,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),43,319.2722492151717,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),44,140.4243248824379,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),45,634.0211902752512,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),46,114.94296340194751,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),47,358.12593133563234,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),48,95.9886009448974,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),49,190.327683452518,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,"lifting_lug/code_checks.py:n001_checks(pin_bearing, pin_rotates)",0,1549.5617193951673,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,"lifting_lug/code_checks.py:n001_checks(pin_bearing, pin_rotates)",1,360.82708696654413,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,"lifting_lug/code_checks.py:n001_checks(pin_bearing, pin_rotates)",2,824.7388593559527,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,"lifting_lug/code_checks.py:n001_checks(pin_bearing, pin_rotates)",3,1642.650371326749,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,"lifting_lug/code_checks.py:n001_checks(pin_bearing, pin_rotates)",4,448.26601329208626,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,"lifting_lug/code_checks.py:n001_checks(pin_bearing, pin_rotates)",5,257.1258237413337,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,"lifting_lug/code_checks.py:n001_checks(pin_bearing, pin_rotates)",6,2142.790606453828,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,"lifting_lug/code_checks.py:n001_checks(pin_bearing, pin_rotates)",7,515.4515142288424,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,"lifting_lug/code_checks.py:n001_checks(pin_bearing, pin_rotates)",8,2459.5208914915706,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,"lifting_lug/code_checks.py:n001_checks(pin_bearing, pin_rotates)",9,439.4007257966485,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,"lifting_lug/code_checks.py:n001_checks(pin_bearing, pin_rotates)",10,1057.4116921360385,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,"lifting_lug/code_checks.py:n001_checks(pin_bearing, pin_rotates)",11,1258.2239413102545,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,"lifting_lug/code_checks.py:n001_checks(pin_bearing, pin_rotates)",12,2120.0492558310525,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,"lifting_lug/code_checks.py:n001_checks(pin_bearing, pin_rotates)",13,659.4856747086495,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,"lifting_lug/code_checks.py:n001_checks(pin_bearing, pin_rotates)",14,233.42327766921989,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,"lifting_lug/code_checks.py:n001_checks(pin_bearing, pin_rotates)",15,280.95137170910147,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,"lifting_lug/code_checks.py:n001_checks(pin_bearing, pin_rotates)",16,250.36635409582524,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,"lifting_lug/code_checks.py:n001_checks(pin_bearing, pin_rotates)",17,341.60094506212704,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,"lifting_lug/code_checks.py:n001_checks(pin_bearing, pin_rotates)",18,775.9050313999953,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,"lifting_lug/code_checks.py:n001_checks(pin_bearing, pin_rotates)",19,2312.7327992441396,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,"lifting_lug/code_checks.py:n001_checks(pin_bearing, pin_rotates)",20,2212.8192366975877,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,"lifting_lug/code_checks.py:n001_checks(pin_bearing, pin_rotates)",21,285.62310402768884,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,"lifting_lug/code_checks.py:n001_checks(pin_bearing, pin_rotates)",22,196.62004106377796,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,"lifting_lug/code_checks.py:n001_checks(pin_bearing, pin_rotates)",23,709.2539750129653,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,"lifting_lug/code_checks.py:n001_checks(pin_bearing, pin_rotates)",24,1274.1363707723044,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,"lifting_lug/code_checks.py:n001_checks(pin_bearing, pin_rotates)",25,406.38475556669135,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,"lifting_lug/code_checks.py:n001_checks(pin_bearing, pin_rotates)",26,175.65918394875015,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,"lifting_lug/code_checks.py:n001_checks(pin_bearing, pin_rotates)",27,411.9252106888236,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,"lifting_lug/code_checks.py:n001_checks(pin_bearing, pin_rotates)",28,1266.9137087598408,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,"lifting_lug/code_checks.py:n001_checks(pin_bearing, pin_rotates)",29,534.6874698384779,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,"lifting_lug/code_checks.py:n001_checks(pin_bearing, pin_rotates)",30,1011.3520503094051,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,"lifting_lug/code_checks.py:n001_checks(pin_bearing, pin_rotates)",31,212.62671303615863,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,"lifting_lug/code_checks.py:n001_checks(pin_bearing, pin_rotates)",32,227.20888307117175,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,"lifting_lug/code_checks.py:n001_checks(pin_bearing, pin_rotates)",33,658.7790927541583,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,"lifting_lug/code_checks.py:n001_checks(pin_bearing, pin_rotates)",34,1819.665178051993,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,"lifting_lug/code_checks.py:n001_checks(pin_bearing, pin_rotates)",35,317.9334461227664,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,"lifting_lug/code_checks.py:n001_checks(pin_bearing, pin_rotates)",36,380.4444674271429,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,"lifting_lug/code_checks.py:n001_checks(pin_bearing, pin_rotates)",37,171.78818757965288,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,"lifting_lug/code_checks.py:n001_checks(pin_bearing, pin_rotates)",38,212.3336214574064,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,"lifting_lug/code_checks.py:n001_checks(pin_bearing, pin_rotates)",39,455.8996010817211,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,"lifting_lug/code_checks.py:n001_checks(pin_bearing, pin_rotates)",40,709.7665426019221,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,"lifting_lug/code_checks.py:n001_checks(pin_bearing, pin_rotates)",41,1056.5893748104386,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,"lifting_lug/code_checks.py:n001_checks(pin_bearing, pin_rotates)",42,749.0399271064393,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,"lifting_lug/code_checks.py:n001_checks(pin_bearing, pin_rotates)",43,319.2722492151717,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,"lifting_lug/code_checks.py:n001_checks(pin_bearing, pin_rotates)",44,140.4243248824379,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,"lifting_lug/code_checks.py:n001_checks(pin_bearing, pin_rotates)",45,634.0211902752512,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,"lifting_lug/code_checks.py:n001_checks(pin_bearing, pin_rotates)",46,114.94296340194751,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,"lifting_lug/code_checks.py:n001_checks(pin_bearing, pin_rotates)",47,358.12593133563234,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,"lifting_lug/code_checks.py:n001_checks(pin_bearing, pin_rotates)",48,95.9886009448974,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,"lifting_lug/code_checks.py:n001_checks(pin_bearing, pin_rotates)",49,190.327683452518,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,"lifting_lug/code_checks.py:n001_checks(pin_bearing, single_lift)",0,1095.705599651409,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,"lifting_lug/code_checks.py:n001_checks(pin_bearing, single_lift)",1,255.1432800298315,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,"lifting_lug/code_checks.py:n001_checks(pin_bearing, single_lift)",2,583.1784401586525,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,"lifting_lug/code_checks.py:n001_checks(pin_bearing, single_lift)",3,1161.5292166837444,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,"lifting_lug/code_checks.py:n001_checks(pin_bearing, single_lift)",4,316.9719377742932,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,"lifting_lug/code_checks.py:n001_checks(pin_bearing, single_lift)",5,181.81541358567404,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,"lifting_lug/code_checks.py:n001_checks(pin_bearing, single_lift)",6,1515.1817684863365,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,"lifting_lug/code_checks.py:n001_checks(pin_bearing, single_lift)",7,364.4792610840886,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,"lifting_lug/code_checks.py:n001_checks(pin_bearing, single_lift)",8,1739.1439008436723,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,"lifting_lug/code_checks.py:n001_checks(pin_bearing, single_lift)",9,310.7032328691009,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,"lifting_lug/code_checks.py:n001_checks(pin_bearing, single_lift)",10,747.7029780153346,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,"lifting_lug/code_checks.py:n001_checks(pin_bearing, single_lift)",11,889.6986811517456,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,"lifting_lug/code_checks.py:n001_checks(pin_bearing, single_lift)",12,1499.101205247631,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,"lifting_lug/code_checks.py:n001_checks(pin_bearing, single_lift)",13,466.32679268187167,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,"lifting_lug/code_checks.py:n001_checks(pin_bearing, single_lift)",14,165.05518252669577,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,"lifting_lug/code_checks.py:n001_checks(pin_bearing, single_lift)",15,198.662620119168,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,"lifting_lug/code_checks.py:n001_checks(pin_bearing, single_lift)",16,177.03574676211036,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,"lifting_lug/code_checks.py:n001_checks(pin_bearing, single_lift)",17,241.5483447131633,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,"lifting_lug/code_checks.py:n001_checks(pin_bearing, single_lift)",18,548.6477092596978,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,"lifting_lug/code_checks.py:n001_checks(pin_bearing, single_lift)",19,1635.3490454180774,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,"lifting_lug/code_checks.py:n001_checks(pin_bearing, single_lift)",20,1564.6994878089045,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,"lifting_lug/code_checks.py:n001_checks(pin_bearing, single_lift)",21,201.96603372152944,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,"lifting_lug/code_checks.py:n001_checks(pin_bearing, single_lift)",22,139.0313643533748,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,"lifting_lug/code_checks.py:n001_checks(pin_bearing, single_lift)",23,501.5182953151819,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,"lifting_lug/code_checks.py:n001_checks(pin_bearing, single_lift)",24,900.9504679295136,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,"lifting_lug/code_checks.py:n001_checks(pin_bearing, single_lift)",25,287.357416432045,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,"lifting_lug/code_checks.py:n001_checks(pin_bearing, single_lift)",26,124.20980014785636,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,"lifting_lug/code_checks.py:n001_checks(pin_bearing, single_lift)",27,291.27510981976445,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,"lifting_lug/code_checks.py:n001_checks(pin_bearing, single_lift)",28,895.8432746422822,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,"lifting_lug/code_checks.py:n001_checks(pin_bearing, single_lift)",29,378.08113573826535,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,"lifting_lug/code_checks.py:n001_checks(pin_bearing, single_lift)",30,715.1338929406986,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,"lifting_lug/code_checks.py:n001_checks(pin_bearing, single_lift)",31,150.34979064927384,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,"lifting_lug/code_checks.py:n001_checks(pin_bearing, single_lift)",32,160.6609419654469,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,"lifting_lug/code_checks.py:n001_checks(pin_bearing, single_lift)",33,465.82716379038686,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,"lifting_lug/code_checks.py:n001_checks(pin_bearing, single_lift)",34,1286.6975868895906,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,"lifting_lug/code_checks.py:n001_checks(pin_bearing, single_lift)",35,224.81289571941596,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,"lifting_lug/code_checks.py:n001_checks(pin_bearing, single_lift)",36,269.0148627826374,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,"lifting_lug/code_checks.py:n001_checks(pin_bearing, single_lift)",37,121.4725923653192,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,"lifting_lug/code_checks.py:n001_checks(pin_bearing, single_lift)",38,150.14254360642946,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,"lifting_lug/code_checks.py:n001_checks(pin_bearing, single_lift)",39,322.36969946512687,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,"lifting_lug/code_checks.py:n001_checks(pin_bearing, single_lift)",40,501.8807353331497,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,"lifting_lug/code_checks.py:n001_checks(pin_bearing, single_lift)",41,747.1215118581158,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,"lifting_lug/code_checks.py:n001_checks(pin_bearing, single_lift)",42,529.6512118364404,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,"lifting_lug/code_checks.py:n001_checks(pin_bearing, single_lift)",43,225.7595724647293,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,"lifting_lug/code_checks.py:n001_checks(pin_bearing, single_lift)",44,99.29499236791469,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,"lifting_lug/code_checks.py:n001_checks(pin_bearing, single_lift)",45,448.3206830595965,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,"lifting_lug/code_checks.py:n001_checks(pin_bearing, single_lift)",46,81.27694887119422,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,"lifting_lug/code_checks.py:n001_checks(pin_bearing, single_lift)",47,253.2332745661735,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,"lifting_lug/code_checks.py:n001_checks(pin_bearing, single_lift)",48,67.87419064474639,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_loose_fit,"lifting_lug/code_checks.py:n001_checks(pin_bearing, single_lift)",49,134.58199561680212,hand: 0.18 sqrt(P (1/d - 1/D) E beta / t),0.000e+00
+padeye,pin_bearing_contact_beta_variant,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),0,1549.5617193951673,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),0.000e+00
+padeye,pin_bearing_contact_beta_variant,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),1,360.82708696654413,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),0.000e+00
+padeye,pin_bearing_contact_beta_variant,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),2,824.7388593559527,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),0.000e+00
+padeye,pin_bearing_contact_beta_variant,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),3,1642.650371326749,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),0.000e+00
+padeye,pin_bearing_contact_beta_variant,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),4,448.26601329208626,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),0.000e+00
+padeye,pin_bearing_contact_beta_variant,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),5,257.1258237413337,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),0.000e+00
+padeye,pin_bearing_contact_beta_variant,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),6,2142.790606453828,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),0.000e+00
+padeye,pin_bearing_contact_beta_variant,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),7,515.4515142288424,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),0.000e+00
+padeye,pin_bearing_contact_beta_variant,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),8,2459.5208914915706,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),0.000e+00
+padeye,pin_bearing_contact_beta_variant,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),9,439.4007257966485,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),0.000e+00
+padeye,pin_bearing_contact_beta_variant,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),10,1057.4116921360385,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),0.000e+00
+padeye,pin_bearing_contact_beta_variant,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),11,1258.2239413102545,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),0.000e+00
+padeye,pin_bearing_contact_beta_variant,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),12,2120.0492558310525,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),0.000e+00
+padeye,pin_bearing_contact_beta_variant,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),13,659.4856747086495,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),0.000e+00
+padeye,pin_bearing_contact_beta_variant,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),14,233.42327766921989,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),0.000e+00
+padeye,pin_bearing_contact_beta_variant,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),15,280.95137170910147,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),0.000e+00
+padeye,pin_bearing_contact_beta_variant,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),16,250.36635409582524,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),0.000e+00
+padeye,pin_bearing_contact_beta_variant,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),17,341.60094506212704,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),0.000e+00
+padeye,pin_bearing_contact_beta_variant,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),18,775.9050313999953,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),0.000e+00
+padeye,pin_bearing_contact_beta_variant,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),19,2312.7327992441396,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),0.000e+00
+padeye,pin_bearing_contact_beta_variant,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),20,2212.8192366975877,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),0.000e+00
+padeye,pin_bearing_contact_beta_variant,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),21,285.62310402768884,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),0.000e+00
+padeye,pin_bearing_contact_beta_variant,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),22,196.62004106377796,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),0.000e+00
+padeye,pin_bearing_contact_beta_variant,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),23,709.2539750129653,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),0.000e+00
+padeye,pin_bearing_contact_beta_variant,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),24,1274.1363707723044,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),0.000e+00
+padeye,pin_bearing_contact_beta_variant,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),25,406.38475556669135,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),0.000e+00
+padeye,pin_bearing_contact_beta_variant,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),26,175.65918394875015,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),0.000e+00
+padeye,pin_bearing_contact_beta_variant,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),27,411.9252106888236,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),0.000e+00
+padeye,pin_bearing_contact_beta_variant,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),28,1266.9137087598408,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),0.000e+00
+padeye,pin_bearing_contact_beta_variant,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),29,534.6874698384779,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),0.000e+00
+padeye,pin_bearing_contact_beta_variant,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),30,1011.3520503094051,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),0.000e+00
+padeye,pin_bearing_contact_beta_variant,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),31,212.62671303615863,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),0.000e+00
+padeye,pin_bearing_contact_beta_variant,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),32,227.20888307117175,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),0.000e+00
+padeye,pin_bearing_contact_beta_variant,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),33,658.7790927541583,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),0.000e+00
+padeye,pin_bearing_contact_beta_variant,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),34,1819.665178051993,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),0.000e+00
+padeye,pin_bearing_contact_beta_variant,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),35,317.9334461227664,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),0.000e+00
+padeye,pin_bearing_contact_beta_variant,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),36,380.4444674271429,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),0.000e+00
+padeye,pin_bearing_contact_beta_variant,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),37,171.78818757965288,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),0.000e+00
+padeye,pin_bearing_contact_beta_variant,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),38,212.3336214574064,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),0.000e+00
+padeye,pin_bearing_contact_beta_variant,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),39,455.8996010817211,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),0.000e+00
+padeye,pin_bearing_contact_beta_variant,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),40,709.7665426019221,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),0.000e+00
+padeye,pin_bearing_contact_beta_variant,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),41,1056.5893748104386,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),0.000e+00
+padeye,pin_bearing_contact_beta_variant,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),42,749.0399271064393,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),0.000e+00
+padeye,pin_bearing_contact_beta_variant,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),43,319.2722492151717,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),0.000e+00
+padeye,pin_bearing_contact_beta_variant,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),44,140.4243248824379,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),0.000e+00
+padeye,pin_bearing_contact_beta_variant,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),45,634.0211902752512,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),0.000e+00
+padeye,pin_bearing_contact_beta_variant,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),46,114.94296340194751,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),0.000e+00
+padeye,pin_bearing_contact_beta_variant,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),47,358.12593133563234,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),0.000e+00
+padeye,pin_bearing_contact_beta_variant,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),48,95.9886009448974,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),0.000e+00
+padeye,pin_bearing_contact_beta_variant,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),49,190.327683452518,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),0.000e+00
+padeye,pin_bearing_contact_beta_variant,"lifting_lug/code_checks.py:n001_checks(pin_bearing, single_lift)",0,1095.705599651409,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),-2.929e-01
+padeye,pin_bearing_contact_beta_variant,"lifting_lug/code_checks.py:n001_checks(pin_bearing, single_lift)",1,255.1432800298315,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),-2.929e-01
+padeye,pin_bearing_contact_beta_variant,"lifting_lug/code_checks.py:n001_checks(pin_bearing, single_lift)",2,583.1784401586525,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),-2.929e-01
+padeye,pin_bearing_contact_beta_variant,"lifting_lug/code_checks.py:n001_checks(pin_bearing, single_lift)",3,1161.5292166837444,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),-2.929e-01
+padeye,pin_bearing_contact_beta_variant,"lifting_lug/code_checks.py:n001_checks(pin_bearing, single_lift)",4,316.9719377742932,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),-2.929e-01
+padeye,pin_bearing_contact_beta_variant,"lifting_lug/code_checks.py:n001_checks(pin_bearing, single_lift)",5,181.81541358567404,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),-2.929e-01
+padeye,pin_bearing_contact_beta_variant,"lifting_lug/code_checks.py:n001_checks(pin_bearing, single_lift)",6,1515.1817684863365,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),-2.929e-01
+padeye,pin_bearing_contact_beta_variant,"lifting_lug/code_checks.py:n001_checks(pin_bearing, single_lift)",7,364.4792610840886,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),-2.929e-01
+padeye,pin_bearing_contact_beta_variant,"lifting_lug/code_checks.py:n001_checks(pin_bearing, single_lift)",8,1739.1439008436723,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),-2.929e-01
+padeye,pin_bearing_contact_beta_variant,"lifting_lug/code_checks.py:n001_checks(pin_bearing, single_lift)",9,310.7032328691009,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),-2.929e-01
+padeye,pin_bearing_contact_beta_variant,"lifting_lug/code_checks.py:n001_checks(pin_bearing, single_lift)",10,747.7029780153346,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),-2.929e-01
+padeye,pin_bearing_contact_beta_variant,"lifting_lug/code_checks.py:n001_checks(pin_bearing, single_lift)",11,889.6986811517456,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),-2.929e-01
+padeye,pin_bearing_contact_beta_variant,"lifting_lug/code_checks.py:n001_checks(pin_bearing, single_lift)",12,1499.101205247631,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),-2.929e-01
+padeye,pin_bearing_contact_beta_variant,"lifting_lug/code_checks.py:n001_checks(pin_bearing, single_lift)",13,466.32679268187167,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),-2.929e-01
+padeye,pin_bearing_contact_beta_variant,"lifting_lug/code_checks.py:n001_checks(pin_bearing, single_lift)",14,165.05518252669577,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),-2.929e-01
+padeye,pin_bearing_contact_beta_variant,"lifting_lug/code_checks.py:n001_checks(pin_bearing, single_lift)",15,198.662620119168,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),-2.929e-01
+padeye,pin_bearing_contact_beta_variant,"lifting_lug/code_checks.py:n001_checks(pin_bearing, single_lift)",16,177.03574676211036,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),-2.929e-01
+padeye,pin_bearing_contact_beta_variant,"lifting_lug/code_checks.py:n001_checks(pin_bearing, single_lift)",17,241.5483447131633,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),-2.929e-01
+padeye,pin_bearing_contact_beta_variant,"lifting_lug/code_checks.py:n001_checks(pin_bearing, single_lift)",18,548.6477092596978,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),-2.929e-01
+padeye,pin_bearing_contact_beta_variant,"lifting_lug/code_checks.py:n001_checks(pin_bearing, single_lift)",19,1635.3490454180774,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),-2.929e-01
+padeye,pin_bearing_contact_beta_variant,"lifting_lug/code_checks.py:n001_checks(pin_bearing, single_lift)",20,1564.6994878089045,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),-2.929e-01
+padeye,pin_bearing_contact_beta_variant,"lifting_lug/code_checks.py:n001_checks(pin_bearing, single_lift)",21,201.96603372152944,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),-2.929e-01
+padeye,pin_bearing_contact_beta_variant,"lifting_lug/code_checks.py:n001_checks(pin_bearing, single_lift)",22,139.0313643533748,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),-2.929e-01
+padeye,pin_bearing_contact_beta_variant,"lifting_lug/code_checks.py:n001_checks(pin_bearing, single_lift)",23,501.5182953151819,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),-2.929e-01
+padeye,pin_bearing_contact_beta_variant,"lifting_lug/code_checks.py:n001_checks(pin_bearing, single_lift)",24,900.9504679295136,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),-2.929e-01
+padeye,pin_bearing_contact_beta_variant,"lifting_lug/code_checks.py:n001_checks(pin_bearing, single_lift)",25,287.357416432045,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),-2.929e-01
+padeye,pin_bearing_contact_beta_variant,"lifting_lug/code_checks.py:n001_checks(pin_bearing, single_lift)",26,124.20980014785636,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),-2.929e-01
+padeye,pin_bearing_contact_beta_variant,"lifting_lug/code_checks.py:n001_checks(pin_bearing, single_lift)",27,291.27510981976445,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),-2.929e-01
+padeye,pin_bearing_contact_beta_variant,"lifting_lug/code_checks.py:n001_checks(pin_bearing, single_lift)",28,895.8432746422822,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),-2.929e-01
+padeye,pin_bearing_contact_beta_variant,"lifting_lug/code_checks.py:n001_checks(pin_bearing, single_lift)",29,378.08113573826535,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),-2.929e-01
+padeye,pin_bearing_contact_beta_variant,"lifting_lug/code_checks.py:n001_checks(pin_bearing, single_lift)",30,715.1338929406986,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),-2.929e-01
+padeye,pin_bearing_contact_beta_variant,"lifting_lug/code_checks.py:n001_checks(pin_bearing, single_lift)",31,150.34979064927384,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),-2.929e-01
+padeye,pin_bearing_contact_beta_variant,"lifting_lug/code_checks.py:n001_checks(pin_bearing, single_lift)",32,160.6609419654469,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),-2.929e-01
+padeye,pin_bearing_contact_beta_variant,"lifting_lug/code_checks.py:n001_checks(pin_bearing, single_lift)",33,465.82716379038686,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),-2.929e-01
+padeye,pin_bearing_contact_beta_variant,"lifting_lug/code_checks.py:n001_checks(pin_bearing, single_lift)",34,1286.6975868895906,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),-2.929e-01
+padeye,pin_bearing_contact_beta_variant,"lifting_lug/code_checks.py:n001_checks(pin_bearing, single_lift)",35,224.81289571941596,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),-2.929e-01
+padeye,pin_bearing_contact_beta_variant,"lifting_lug/code_checks.py:n001_checks(pin_bearing, single_lift)",36,269.0148627826374,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),-2.929e-01
+padeye,pin_bearing_contact_beta_variant,"lifting_lug/code_checks.py:n001_checks(pin_bearing, single_lift)",37,121.4725923653192,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),-2.929e-01
+padeye,pin_bearing_contact_beta_variant,"lifting_lug/code_checks.py:n001_checks(pin_bearing, single_lift)",38,150.14254360642946,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),-2.929e-01
+padeye,pin_bearing_contact_beta_variant,"lifting_lug/code_checks.py:n001_checks(pin_bearing, single_lift)",39,322.36969946512687,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),-2.929e-01
+padeye,pin_bearing_contact_beta_variant,"lifting_lug/code_checks.py:n001_checks(pin_bearing, single_lift)",40,501.8807353331497,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),-2.929e-01
+padeye,pin_bearing_contact_beta_variant,"lifting_lug/code_checks.py:n001_checks(pin_bearing, single_lift)",41,747.1215118581158,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),-2.929e-01
+padeye,pin_bearing_contact_beta_variant,"lifting_lug/code_checks.py:n001_checks(pin_bearing, single_lift)",42,529.6512118364404,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),-2.929e-01
+padeye,pin_bearing_contact_beta_variant,"lifting_lug/code_checks.py:n001_checks(pin_bearing, single_lift)",43,225.7595724647293,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),-2.929e-01
+padeye,pin_bearing_contact_beta_variant,"lifting_lug/code_checks.py:n001_checks(pin_bearing, single_lift)",44,99.29499236791469,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),-2.929e-01
+padeye,pin_bearing_contact_beta_variant,"lifting_lug/code_checks.py:n001_checks(pin_bearing, single_lift)",45,448.3206830595965,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),-2.929e-01
+padeye,pin_bearing_contact_beta_variant,"lifting_lug/code_checks.py:n001_checks(pin_bearing, single_lift)",46,81.27694887119422,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),-2.929e-01
+padeye,pin_bearing_contact_beta_variant,"lifting_lug/code_checks.py:n001_checks(pin_bearing, single_lift)",47,253.2332745661735,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),-2.929e-01
+padeye,pin_bearing_contact_beta_variant,"lifting_lug/code_checks.py:n001_checks(pin_bearing, single_lift)",48,67.87419064474639,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),-2.929e-01
+padeye,pin_bearing_contact_beta_variant,"lifting_lug/code_checks.py:n001_checks(pin_bearing, single_lift)",49,134.58199561680212,lifting_lug/code_checks.py:dnv_273_checks(pin_bearing),-2.929e-01

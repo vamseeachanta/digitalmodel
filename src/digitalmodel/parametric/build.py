@@ -9,14 +9,11 @@ from __future__ import annotations
 import subprocess
 from pathlib import Path
 
-import yaml
-
 from digitalmodel.parametric import refresh
 from digitalmodel.parametric.atlas import Atlas, Axis
 from digitalmodel.parametric.generate import generate_atlas_adaptive
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
-REGISTRY = REPO_ROOT / "docs" / "registry" / "workflows.yaml"
 
 
 def _git_sha(repo_root: Path) -> str:
@@ -28,19 +25,12 @@ def _git_sha(repo_root: Path) -> str:
         return "unknown"
 
 
-def _row(workflow_id: str) -> dict:
-    for row in yaml.safe_load(REGISTRY.read_text())["workflows"]:
-        if row["id"] == workflow_id:
-            return row
-    raise KeyError(f"workflow id not in registry: {workflow_id}")
-
-
 def build_atlas_from_registry(
     workflow_id: str,
     repo_root: Path = REPO_ROOT,
     atlas_root: Path | None = None,
 ) -> Atlas:
-    row = _row(workflow_id)
+    row = refresh._row(workflow_id)
     block = row.get("parametric")
     if not block:
         raise ValueError(f"{workflow_id} has no parametric: block")
@@ -58,5 +48,24 @@ def build_atlas_from_registry(
         workflow_id=workflow_id,
         content_fingerprint=refresh.content_fingerprint(workflow_id, repo_root),
     )
-    atlas.save(atlas_root or (repo_root / "atlases"))
+    atlas.provenance["content_fingerprint_scheme"] = refresh.FINGERPRINT_SCHEME
+    _save_gated(atlas, Path(atlas_root or (repo_root / "atlases")))
     return atlas
+
+
+FAILED_BUILDS = ".failed-builds"
+
+
+def _save_gated(atlas: Atlas, root: Path) -> Path:
+    """Save the build; only a build that passes validation touches the live atlas.
+
+    A failed build is written under ``<root>/.failed-builds/`` as evidence and
+    never touches ``<root>/<basename>/`` or its ``default.txt``. The atlas id
+    hashes the generator inputs and the content fingerprint, not the generator
+    code, so a failed rebuild can share the id of the live atlas; saving it
+    there first would overwrite the live files (review r4, #2122). Returns the
+    directory written.
+    """
+    if atlas.validation.get("passes") is True:
+        return atlas.save(root)
+    return atlas.save(Path(root) / FAILED_BUILDS)

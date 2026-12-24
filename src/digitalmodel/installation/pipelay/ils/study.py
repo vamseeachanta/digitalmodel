@@ -34,6 +34,7 @@ from digitalmodel.installation.pipelay.ils.model import (
     SlayModel,
 )
 from digitalmodel.installation.pipelay.ils.section import PipeSection
+from digitalmodel.common.limits import within_limit
 
 STEEL_WEIGHT_N_PER_M3 = 7850.0 * 9.80665
 MAX_LIFT_OFF_DEG = 75.0
@@ -128,11 +129,11 @@ def cut_reasons(case: SlayCase) -> list[str]:
     """Limits of the study that are not a range of one sampled quantity."""
     line, reasons = case.line(), []
     angle = math.degrees(line.lift_off_angle_rad)
-    if angle > MAX_LIFT_OFF_DEG:
+    if not within_limit(angle, MAX_LIFT_OFF_DEG):
         reasons.append(f"lift-off angle {angle:.1f} deg is above {MAX_LIFT_OFF_DEG:g}")
     wrap = (line.lift_off_angle_rad * case.stinger_radius_m
             / math.sqrt(case.section.bending_stiffness_nm2 / case.tension_n))
-    if wrap < MIN_WRAP_RATIO:
+    if not within_limit(MIN_WRAP_RATIO, wrap):
         reasons.append(f"pipe is supported on the stinger over {wrap:.2f} bending lengths, "
                        f"below {MIN_WRAP_RATIO:g}")
     return reasons

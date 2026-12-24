@@ -28,6 +28,8 @@ from pathlib import Path
 from typing import Dict, List, Tuple, Optional, Union
 import logging
 from datetime import datetime
+
+from digitalmodel.common.validate import non_negative, non_negative_values, positive
 import yaml
 import json
 
@@ -35,6 +37,8 @@ from digitalmodel.fatigue import c203_sn_tables as _c203
 from digitalmodel.structural.fatigue_apps.fatigue_damage_calculator import (
     FatigueDamageCalculator as CurveCalculator,
 )
+from digitalmodel.common.limits import within_limit
+from digitalmodel.reporting.display import NOT_EVALUATED, format_ratio, is_missing
 
 
 def _dnv_air_preset(curve_class: str) -> Dict:
@@ -203,6 +207,8 @@ class FatigueDamageCalculator:
         """
         if len(stress_ranges) == 0:
             return 0.0
+        non_negative_values("stress_ranges", stress_ranges)
+        non_negative_values("cycle_counts", cycle_counts)
         
         total_damage = 0.0
         
@@ -230,6 +236,9 @@ class FatigueDamageCalculator:
         Returns:
             Annual damage value
         """
+        non_negative("damage", damage)
+        positive("duration_seconds", duration_seconds)
+        non_negative("occurrence_percentage", occurrence_percentage)
         # Scale to annual basis
         repetitions_per_year = self.seconds_per_year / duration_seconds
         annual_damage = damage * repetitions_per_year
@@ -249,7 +258,7 @@ class FatigueDamageCalculator:
         Returns:
             Fatigue life in years
         """
-        if annual_damage <= 0:
+        if non_negative("annual_damage", annual_damage) == 0:
             return float('inf')
         
         # Apply safety factor
@@ -449,44 +458,67 @@ class FatigueDamageCalculator:
         report.append("CONFIGURATION RESULTS:")
         report.append("-" * 40)
         
+        # Lives are shown with the digits that keep one just short of the design
+        # life from reading as the design life beside its FAIL; a missing life
+        # reads "not evaluated" and is never OK or PASS (#5438).
+        design = self.design_life_years
+
+        def life_text(life: float) -> str:
+            return format_ratio(life, 1, limit=design)
+
+        def life_status(life: float) -> str:
+            if is_missing(life):
+                return "NOT EVALUATED"
+            return "PASS" if within_limit(design, life) else "FAIL"
+
         for config, strut_results in aggregated_results.items():
             report.append(f"\n{config}:")
-            
-            # Find critical strut
+
+            # Find critical strut (shortest evaluated life)
             min_life = float('inf')
             critical_strut = None
-            
+
             for strut, data in strut_results.items():
                 life = data['fatigue_life']
-                if life < min_life:
+                if not is_missing(life) and life < min_life:
                     min_life = life
                     critical_strut = strut
-                
-                status = "✓ OK" if life > self.design_life_years else "✗ FAIL"
-                report.append(f"  {strut}: {life:.1f} years {status}")
-            
-            report.append(f"  Critical: {critical_strut} ({min_life:.1f} years)")
-        
+
+                status = {"PASS": "✓ OK", "FAIL": "✗ FAIL"}.get(life_status(life), "NOT EVALUATED")
+                life_shown = life_text(life) + ("" if is_missing(life) else " years")
+                report.append(f"  {strut}: {life_shown} {status}")
+
+            if critical_strut is None:
+                report.append(f"  Critical: {NOT_EVALUATED}")
+            else:
+                report.append(f"  Critical: {critical_strut} ({life_text(min_life)} years)")
+
         report.append("")
         report.append("DESIGN COMPLIANCE:")
         report.append("-" * 40)
-        
-        all_pass = True
+
+        overall = []
         for config, strut_results in aggregated_results.items():
-            min_life = min(data['fatigue_life'] for data in strut_results.values())
-            passes = min_life > self.design_life_years
-            all_pass = all_pass and passes
-            
-            status = "PASS" if passes else "FAIL"
-            report.append(f"{config}: {status} (Min life: {min_life:.1f} years)")
-        
+            statuses = [life_status(data['fatigue_life']) for data in strut_results.values()]
+            lives = [data['fatigue_life'] for data in strut_results.values()
+                     if not is_missing(data['fatigue_life'])]
+            status = ("FAIL" if "FAIL" in statuses
+                      else "NOT EVALUATED" if "NOT EVALUATED" in statuses or not lives
+                      else "PASS")
+            overall.append(status)
+            min_text = life_text(min(lives)) + " years" if lives else NOT_EVALUATED
+            report.append(f"{config}: {status} (Min life: {min_text})")
+
         report.append("")
-        report.append(f"Overall Status: {'PASS' if all_pass else 'FAIL'}")
-        
+        overall_status = ("FAIL" if "FAIL" in overall
+                          else "NOT EVALUATED" if "NOT EVALUATED" in overall or not overall
+                          else "PASS")
+        report.append(f"Overall Status: {overall_status}")
+
         report_text = "\n".join(report)
         
         if save_path:
-            with open(save_path, 'w') as f:
+            with open(save_path, 'w', encoding='utf-8') as f:
                 f.write(report_text)
             logger.info(f"Report saved to: {save_path}")
         
@@ -532,29 +564,10 @@ def main():
         logger.info(f"Annual Damage: {result['annual_damage']:.6f}")
         logger.info(f"Fatigue Life: {result['fatigue_life']:.1f} years")
     else:
-        # Process all configurations
-        # This would typically involve loading configuration data
-        # and processing multiple stress directories
-        logger.info("Batch processing mode")
-        logger.info(f"Processing stress files from: {args.stress_dir}")
-        
-        # Generate sample results for demonstration
-        sample_results = {
-            'fsts_l015': {
-                'Strut1': {'annual_damage': 0.02, 'fatigue_life': 50.0, 'critical_condition': 45},
-                'Strut2': {'annual_damage': 0.025, 'fatigue_life': 40.0, 'critical_condition': 23}
-            },
-            'fsts_l095': {
-                'Strut1': {'annual_damage': 0.03, 'fatigue_life': 33.3, 'critical_condition': 67},
-                'Strut2': {'annual_damage': 0.035, 'fatigue_life': 28.6, 'critical_condition': 12}
-            }
-        }
-        
-        # Generate report
-        report_path = Path(args.output_dir) / "fatigue_report.txt"
-        report = calculator.generate_fatigue_report(sample_results, report_path)
-        print(report)
-
+        # Batch mode is not wired to process_configuration(); refuse rather than
+        # report lives that no stress file produced (#6509).
+        parser.error("batch mode is not implemented; pass --single-file <stress.csv>, "
+                     "or call FatigueDamageCalculator.process_configuration() from Python")
 
 if __name__ == "__main__":
     main()

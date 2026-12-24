@@ -1,6 +1,8 @@
 # FLEX_12inch - Library Component
 # Category: line_types
 # Description: 12-inch flexible riser pipe
+# Units: OrcaFlex SI, te/m, kN, kN.m^2 (#5434: kg/m, N and N.m^2 divided by 1000)
+# Illustrative equivalent properties only (#4007). Manufacturer data are not established.
 # NOTE: No section header - properties only for IncludeFile
 #
 # Flexible pipe characteristics:
@@ -12,13 +14,13 @@
 # Dimensions: 12-inch ID (0.3048m), typical 16-inch OD with layers
 OD: 0.4064
 ID: 0.3048
-MassPerUnitLength: 145.0
-EA: 720000000.0
+MassPerUnitLength: 0.145
+EA: 720000.0
 CompressionIsLimited: Yes
 EI:
-- 1800000.0
+- 1800.0
 - ~
-GJ: 8000
+GJ: 8.0
 PoissonRatio: 0.35
 Cd:
 - 1.2

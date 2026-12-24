@@ -1,0 +1,9 @@
+order: 48
+id: sn-curve
+basename: sn_curve
+title: DNV-RP-C203 S-N endurance curve grid
+input: examples/workflows/sn-curve/input.yml
+outputs:
+  - examples/workflows/sn-curve/results/input_sn_curve.csv
+test: tests/workflows/test_durable_workflows.py::test_workflow_registry[sn-curve]
+runtime: offline

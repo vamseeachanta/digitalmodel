@@ -51,7 +51,7 @@ analysis:
 ### 2. Generate Model
 
 ```python
-from digitalmodel.orcaflex.model_generator import OrcaFlexModelGenerator
+from digitalmodel.solvers.orcaflex.model_generator import OrcaFlexModelGenerator
 
 generator = OrcaFlexModelGenerator()
 
@@ -215,7 +215,7 @@ analysis:
 
 ```python
 # Generate multiple models with varying water depths
-from digitalmodel.orcaflex.model_generator import OrcaFlexModelGenerator
+from digitalmodel.solvers.orcaflex.model_generator import OrcaFlexModelGenerator
 
 generator = OrcaFlexModelGenerator()
 
@@ -268,8 +268,8 @@ All generated models are validated for:
 ### With OrcaFlex Converter
 
 ```python
-from digitalmodel.orcaflex.model_generator import OrcaFlexModelGenerator
-from digitalmodel.orcaflex.orcaflex_converter_enhanced import OrcaFlexConverterEnhanced
+from digitalmodel.solvers.orcaflex.model_generator import OrcaFlexModelGenerator
+from digitalmodel.solvers.orcaflex.orcaflex_converter_enhanced import OrcaFlexConverterEnhanced
 
 # Generate model
 generator = OrcaFlexModelGenerator()
@@ -287,7 +287,7 @@ converter.convert_file("model.yml", "model.dat")
 ### With Universal Runner
 
 ```python
-from digitalmodel.orcaflex.model_generator import generate_model
+from digitalmodel.solvers.orcaflex.model_generator import generate_model
 from digitalmodel.orcaflex.universal import UniversalOrcaFlexRunner
 
 # Generate and run
@@ -300,7 +300,7 @@ results = runner.run_single(model_file)
 ### With Post-Processor
 
 ```python
-from digitalmodel.orcaflex.model_generator import generate_model
+from digitalmodel.solvers.orcaflex.model_generator import generate_model
 from digitalmodel.orcaflex.universal import UniversalOrcaFlexRunner
 from digitalmodel.orcaflex.opp import OPP
 

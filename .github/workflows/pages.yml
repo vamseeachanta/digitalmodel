@@ -3,38 +3,67 @@ name: Deploy Docs to Pages
 on:
   push:
     branches: [main]
-    paths:
-      - 'src/**'
-      - 'docs/**'
-      - 'mkdocs.yml'
-      - '.github/workflows/pages.yml'
   workflow_dispatch:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 concurrency:
   group: pages
-  cancel-in-progress: true
+  # Serialize publications, keeping pending deployments in order.
+  queue: max
+
+env:
+  UV_PYTHON: "3.12"
 
 jobs:
+  validate:
+    uses: ./.github/workflows/docs.yml
+    with:
+      pages_build: true
+
   build:
+    needs: validate
+    outputs:
+      publish: ${{ steps.paths.outputs.publish }}
     # GitHub-hosted: the build needs no local data or licence, and the spark runners it
     # was pinned to are offline, so deploys queued without end.
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+
+      # Always validate and build. Publish only on the original Pages paths or
+      # a manual dispatch. Compare the whole push, including multi-commit pushes.
+      - name: Check publication paths
+        id: paths
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          publish=true
+          if [[ -n "$BEFORE" && ! "$BEFORE" =~ ^0+$ ]]; then
+            if ! git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
+              git fetch --no-tags --depth=1 --filter=blob:none origin "$BEFORE"
+            fi
+            if git diff --quiet --no-renames "$BEFORE" HEAD -- \
+              src scripts docs examples tests atlases data assets/logo \
+              pyproject.toml uv.lock mkdocs.yml config/markdown-link-check.json \
+              .github/workflows/pages.yml .github/workflows/docs.yml; then
+              publish=false
+            fi
+          fi
+          echo "publish=$publish" >> "$GITHUB_OUTPUT"
 
       - name: Set up Python
-        uses: actions/setup-python@v6
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
           python-version: '3.12'
 
       - name: Install uv
-        uses: astral-sh/setup-uv@v7
+        uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7
         with:
           enable-cache: true
           # Self-hosted: keep ~/.cache/uv between jobs; no GitHub download, upload or prune.
@@ -44,15 +73,20 @@ jobs:
       - name: Build docs
         env:
           UV_NO_SOURCES: "true"
-        run: uv run --only-group docs mkdocs build --strict
+        run: uv run --group docs mkdocs build --strict
 
       - name: Upload Pages artifact
-        uses: actions/upload-pages-artifact@v3
+        if: steps.paths.outputs.publish == 'true'
+        uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3
         with:
           path: site
 
   deploy:
+    permissions:
+      pages: write
+      id-token: write
     needs: build
+    if: needs.build.outputs.publish == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     environment:
@@ -61,4 +95,4 @@ jobs:
     steps:
       - name: Deploy to GitHub Pages
         id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4

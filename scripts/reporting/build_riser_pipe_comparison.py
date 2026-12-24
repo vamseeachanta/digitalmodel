@@ -15,6 +15,7 @@ from typing import Any
 
 import yaml
 
+from digitalmodel.common.limits import display_round
 from digitalmodel.structural.analysis.wall_thickness import (
     DesignCode, DesignFactors, DesignLoads, PipeGeometry, PipeMaterial,
 )
@@ -182,8 +183,15 @@ def _records(criteria_path, revisions_path):
 
 
 def _percentage(value):
-    """Keep unbounded module results distinct from absent results and zero."""
-    return "unbounded" if math.isinf(value) else f"{100 * value:.1f}"
+    """Keep unbounded module results distinct from absent results and zero.
+
+    A utilisation that would read as the 100.0 limit carries the digits that
+    separate the two (PRO-122); dispositions still use the unrounded value.
+    """
+    if math.isinf(value):
+        return "unbounded"
+    shown = display_round(100 * value, 1, 100.0)
+    return f"{shown:.1f}" if round(shown, 1) == shown else f"{shown:.12g}"
 
 
 def _code_key(code):
@@ -194,6 +202,12 @@ def _code_key(code):
 def _input_number(value, divisor=1):
     """Preserve supplied numeric precision through display-unit scaling."""
     return format(Decimal(str(value)) / Decimal(str(divisor)), "f")
+
+
+def _thickness(value):
+    """Show a wall in mm to three decimals (register rule 7), keeping finer input digits."""
+    shown = Decimal(str(value))
+    return format(shown if -shown.as_tuple().exponent > 3 else shown.quantize(Decimal("0.001")), "f")
 
 
 def numeric_values(model):
@@ -207,7 +221,7 @@ def numeric_values(model):
     """
     config, pipe = model["config"], model["config"]["pipe"]
     values = {"od": _input_number(pipe["outer_diameter_mm"]),
-              "wall": _input_number(pipe["wall_thickness_mm"]),
+              "wall": _thickness(pipe["wall_thickness_mm"]),
               "smys": _input_number(model["pipe_si"]["smys_pa"], 1e6),
               "smts": _input_number(model["pipe_si"]["smts_pa"], 1e6),
               "elastic": _input_number(pipe["youngs_modulus_pa"], 1e9),
@@ -221,7 +235,7 @@ def numeric_values(model):
         key = _code_key(code)
         minimum = model["minimum_wall"][code]
         if minimum["status"] == "found":
-            values[f"minimum-{key}"] = f'{minimum["wall_mm"]:.1f}'
+            values[f"minimum-{key}"] = f'{minimum["wall_mm"]:.3f}'
         values[f"governing-{key}"] = _percentage(model["governing"][code]["utilisation"])
         for state, result in states.items():
             values[f"{key}-{state}"] = _percentage(result["utilisation"])

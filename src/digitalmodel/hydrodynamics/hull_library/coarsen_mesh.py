@@ -66,7 +66,8 @@ class DecimationResult:
 def _stub_quality_report(mesh: PanelMesh) -> MeshQualityReport:
     """Produce a lightweight MeshQualityReport without the full validator.
 
-    Only populates the fields that can be derived cheaply from PanelMesh.
+    Only populates the fields that can be derived cheaply from PanelMesh. No
+    quality check is run, and the report says so in ``warnings`` (AQ-09).
 
     Args:
         mesh: Input PanelMesh.
@@ -75,6 +76,7 @@ def _stub_quality_report(mesh: PanelMesh) -> MeshQualityReport:
         Partially-filled MeshQualityReport.
     """
     report = MeshQualityReport()
+    report.add_warning("area statistics only: mesh validity is not evaluated")
     report.n_panels = mesh.n_panels
     report.n_vertices = mesh.n_vertices
     if mesh.panel_areas is not None and mesh.n_panels > 0:

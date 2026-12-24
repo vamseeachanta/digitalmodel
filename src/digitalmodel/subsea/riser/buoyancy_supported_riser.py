@@ -13,10 +13,9 @@ A tether carries tension only, so ``U + sum Fz`` must be positive; otherwise the
 tether is slack and no tension or inclination is reported. Inclination is
 measured from the vertical.
 
-Scope (issue 3950, first slice): attachment loads are inputs. The catenary
-solution for SCR and jumper loads, the coupled buoy offset, the worked
-configurations, dynamic response, tether fatigue and installation sequence loads
-are not established by this module. Limits are supplied by the caller.
+The SCR and jumper functions supply inextensible catenary loads for the
+worked configuration builder. Dynamic response, tether fatigue and
+installation sequence loads are not established. Limits are caller inputs.
 """
 
 from __future__ import annotations
@@ -24,6 +23,8 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 from typing import Sequence
+
+from digitalmodel.common.limits import within_limit
 
 
 @dataclass(frozen=True)
@@ -115,14 +116,14 @@ def _case(
         "tension_n": reaction.tension_n,
         "tension_ratio": ratio,
         "tension_status": "pass"
-        if ratio is not None and ratio >= min_ratio
+        if ratio is not None and within_limit(min_ratio, ratio)
         else "fail",
         "tension_criterion": f"tension positive and tension / uplift >= {min_ratio} (supplied, assumed)",
         "inclination_deg": angle,
         "inclination_status": (
             "not established"
             if angle is None
-            else ("pass" if angle <= max_angle else "fail")
+            else ("pass" if within_limit(angle, max_angle) else "fail")
         ),
         "inclination_criterion": f"inclination from vertical <= {max_angle} deg (supplied, assumed)",
         "closure_residual": reaction.closure_residual,
@@ -194,3 +195,33 @@ def uplift_sensitivity(
             }
         )
     return rows
+
+
+def scr_load(height_m: float, weight_n_m: float, angle_deg: float):
+    """SCR on the left with horizontal touchdown and departure from vertical."""
+    if not all(math.isfinite(v) and v > 0 for v in (height_m, weight_n_m, angle_deg)) or angle_deg >= 90:
+        raise ValueError("require positive height, weight and angle below 90 degrees")
+    angle = math.radians(angle_deg)
+    # T-H=wz with H=T sin(angle). Avoid cancellation near horizontal.
+    tension = weight_n_m*height_m*(1+math.sin(angle))/math.cos(angle)**2
+    return AttachmentLoad("SCR", -tension*math.sin(angle), -tension*math.cos(angle)), tension
+
+
+def jumper_load(span_m: float, rise_m: float, length_m: float, weight_n_m: float):
+    """Force on the lower endpoint and minimum radius on the finite cable."""
+    from scipy.optimize import brentq
+
+    if not all(math.isfinite(v) and v > 0 for v in (span_m, length_m, weight_n_m)):
+        raise ValueError("positive finite span, length and weight required")
+    if not 0 <= rise_m < length_m or length_m <= math.hypot(span_m, rise_m):
+        raise ValueError("jumper must have slack and nonnegative rise")
+    target = math.sqrt((length_m-rise_m)*(length_m+rise_m))/span_m
+
+    def residual(u):
+        return math.sinh(u)/u-target if u else 1-target
+
+    u = brentq(residual, 0, 700, xtol=1e-14)
+    a = span_m/(2*u)
+    left = math.atanh(rise_m/length_m)-u
+    force = AttachmentLoad("jumper", weight_n_m*a, weight_n_m*a*math.sinh(left))
+    return force, a*math.cosh(max(0, left))**2

@@ -2,7 +2,11 @@
 
 ## System Architecture Overview
 
-DigitalModel follows a modular architecture pattern designed for extensibility and maintainability.
+digitalmodel provides the Python calculations for project reports, articles
+and public MCP tools. Follow the [mission](mission.md) and the
+[calculation guide](../../docs/vision/CALCULATIONS-VISION.md).
+Use the same result, units, sources and limits for the engineering decision
+and its written explanation. The examples below illustrate common patterns.
 
 ```
 digitalmodel/
@@ -25,13 +29,14 @@ digitalmodel/
 ## Core Components
 
 ### 1. Engine Module (`engine.py`)
-- Central orchestrator for all analyses
+- Orchestrates configured workflows
 - Configuration loading and validation
 - Module routing and execution
 - Error handling and logging
 
 ### 2. Module Architecture
-Each module follows a consistent pattern:
+A domain function can run directly in Python or within a configured workflow.
+
 - **Input**: YAML configuration files
 - **Processing**: Domain-specific calculations
 - **Output**: Results, visualizations, reports
@@ -47,7 +52,7 @@ YAML Config → Engine → Module → Processing → Results
 ## Key Design Patterns
 
 ### 1. Configuration-Driven
-- All analyses defined via YAML configurations
+- Use YAML to record inputs for configured workflows
 - Separation of code and configuration
 - Easy parameterization and repeatability
 
@@ -59,7 +64,7 @@ YAML Config → Engine → Module → Processing → Results
 ### 3. Parallel Processing Support
 - ProcessPoolExecutor for concurrent operations
 - Configurable worker pools
-- Graceful fallback mechanisms
+- Preserve the status of each case, including failures
 
 ## Integration Points
 
@@ -83,19 +88,11 @@ YAML Config → Engine → Module → Processing → Results
 ## Architecture Patterns
 
 ### Vertical Slice Architecture
-Organize code by engineering domain/feature rather than technical layers:
+Organize code by engineering domain. Use the [operator map](../../docs/maps/digitalmodel-operator-map.md)
+to locate each module, its tests and its documentation.
 
-```
-src/digitalmodel/modules/
-├── aqwa/                    # ANSYS AQWA hydrodynamic analysis
-├── orcaflex/               # OrcaFlex simulation and post-processing  
-├── catenary/               # Catenary riser analysis
-├── ship_design/            # Vessel design and analysis
-├── pipe_capacity/          # Pipeline capacity calculations
-└── mooring/                # Mooring system analysis
-```
+A module can contain the following components.
 
-Each module contains:
 - Analysis logic and calculations
 - Configuration schemas and validation
 - Post-processing utilities
@@ -104,7 +101,8 @@ Each module contains:
 
 ### Configuration-Driven Design Pattern
 
-All analyses follow this pattern:
+The following example loads and checks a YAML file.
+
 ```python
 def load_config(config_path: str) -> Dict[str, Any]:
     """Load and validate YAML configuration."""
@@ -139,7 +137,7 @@ module_name/
 ```
 
 ### Data Flow Architecture
-Standard data pipeline for all modules:
+A workflow can run in these stages.
 
 1. **Configuration Loading**: Parse and validate YAML config
 2. **Data Preparation**: Load input data and validate formats
@@ -175,13 +173,16 @@ def execute_analysis_pipeline(config_path: str) -> None:
 ### Integration Architecture
 
 #### External Software Integration Pattern
+
+Mocks can exercise the workflow during development and testing. If a required
+solver is unavailable, record its result as **not established** and say why.
+
 ```python
 class ExternalSoftwareAdapter:
     """Base adapter for external engineering software."""
     
     def __init__(self, config: Dict[str, Any]):
         self.config = config
-        self.mock_mode = not self._software_available()
         
     def _software_available(self) -> bool:
         """Check if software/license is available."""
@@ -189,10 +190,9 @@ class ExternalSoftwareAdapter:
         
     def run_analysis(self, inputs: Any) -> Any:
         """Run analysis using external software."""
-        if self.mock_mode:
-            return self._mock_analysis(inputs)
-        else:
-            return self._real_analysis(inputs)
+        if not self._software_available():
+            raise IntegrationError("Solver unavailable")
+        return self._real_analysis(inputs)
 ```
 
 #### Parallel Processing Architecture
@@ -216,7 +216,8 @@ def parallel_analysis(file_list: List[str], config: Dict) -> List[Results]:
                 result = future.result()
                 results.append(result)
             except Exception as e:
-                logger.error(f"Analysis failed: {e}")
+                logger.error(f"Analysis failed for {futures[future]}: {e}")
+                raise
                 
     return results
 ```
@@ -250,12 +251,10 @@ def safe_analysis_execution(config: Dict) -> Results:
         return run_analysis(config)
     except ConfigurationError as e:
         logger.error(f"Configuration invalid: {e}")
-        # Attempt to provide default configuration
-        return run_with_defaults(config)
+        raise
     except IntegrationError as e:
-        logger.warning(f"External software failed: {e}")
-        # Fall back to mock/simplified analysis
-        return run_simplified_analysis(config)
+        logger.error(f"External software failed: {e}")
+        raise
     except Exception as e:
         logger.critical(f"Unexpected error: {e}")
         raise AnalysisError(f"Analysis failed: {e}") from e

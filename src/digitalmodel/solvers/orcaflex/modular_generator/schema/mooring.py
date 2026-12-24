@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from enum import Enum
 from typing import Literal
 
@@ -16,6 +17,17 @@ class MooringSegmentType(str, Enum):
     CHAIN = "chain"
     WIRE_ROPE = "wire_rope"
     POLYESTER = "polyester"
+    HMPE = "hmpe"
+    NYLON = "nylon"
+
+
+# Segment types with no material defaults (#3977): every property is a caller
+# input, with its basis in ``property_basis``.
+EXPLICIT_FIBRE_TYPES = (MooringSegmentType.HMPE, MooringSegmentType.NYLON)
+EXPLICIT_FIBRE_FIELDS = (
+    "breaking_load", "axial_stiffness", "mass_per_length", "fibre_density",
+    "drag_coefficient", "added_mass_coefficient", "seabed_lateral_friction",
+)
 
 
 class ChainGrade(str, Enum):
@@ -36,13 +48,17 @@ class MooringSegment(BaseModel):
     """Mooring line segment definition.
 
     Attributes:
-        type: Segment material type (chain, wire_rope, polyester).
+        type: Segment material type (chain, wire_rope, polyester, hmpe, nylon).
         diameter: Nominal diameter (m).
         length: Segment length (m).
         grade: Chain grade (for chain segments only).
         breaking_load: Minimum breaking load (kN). For wire/polyester.
         axial_stiffness: Override axial stiffness EA (kN).
         segment_length: FE mesh target segment length (m). Default 5.0.
+        mass_per_length, fibre_density, drag_coefficient,
+        added_mass_coefficient, property_basis: explicit rope data, required
+        for hmpe and nylon (no material defaults, #3977) and refused for the
+        other types, whose defaults are in the router.
     """
 
     type: MooringSegmentType = Field(..., description="Segment material type")
@@ -58,6 +74,47 @@ class MooringSegment(BaseModel):
         "(chain 1.0, wire 0.5, polyester 0.3: uncited, unqualified for design use; #3989)",
     )
 
+    mass_per_length: float | None = Field(
+        default=None, gt=0, description="Dry mass per length (te/m); hmpe and nylon only"
+    )
+    fibre_density: float | None = Field(
+        default=None, gt=0,
+        description="Fibre material density (te/m3) for the free-flooding displacement "
+        "diameter; hmpe and nylon only",
+    )
+    drag_coefficient: float | None = Field(
+        default=None, ge=0, description="Normal drag Cd on the nominal diameter; hmpe and nylon only"
+    )
+    added_mass_coefficient: float | None = Field(
+        default=None, ge=0, description="Normal added mass Ca; hmpe and nylon only"
+    )
+    property_basis: str | None = Field(
+        default=None, description="Source of the explicit rope data; hmpe and nylon only"
+    )
+
+    @model_validator(mode="after")
+    def validate_explicit_fibre_data(self) -> "MooringSegment":
+        """hmpe and nylon need every property; other types must not carry them (#3977)."""
+        explicit = ("mass_per_length", "fibre_density", "drag_coefficient",
+                    "added_mass_coefficient", "property_basis")
+        if self.type in EXPLICIT_FIBRE_TYPES:
+            missing = [f for f in EXPLICIT_FIBRE_FIELDS if getattr(self, f) is None]
+            if not (self.property_basis or "").strip():
+                missing.append("property_basis")
+            if missing:
+                raise ValueError(
+                    f"{self.type.value} segments have no material defaults; "
+                    f"supply {', '.join(missing)} (#3977)"
+                )
+        else:
+            given = [f for f in explicit if getattr(self, f) is not None]
+            if given:
+                raise ValueError(
+                    f"{', '.join(given)} apply to hmpe and nylon segments only, "
+                    f"not {self.type.value}; they would be ignored"
+                )
+        return self
+
     @model_validator(mode="after")
     def validate_chain_grade(self) -> "MooringSegment":
         """Chain segments should have a grade."""
@@ -72,7 +129,9 @@ class MooringEndpoint(BaseModel):
     Attributes:
         type: Endpoint type (anchor, fairlead, fixed).
         position: Position [x, y, z] (m). For anchors/fixed endpoints this is
-            the global position. Fairlead offsets are local to the host.
+            the global position (OrcaFlex ``Fixed``); an anchor z must be below
+            the water surface (``WaterSurfaceZ``) and at or below the local planar seabed. A riser ``anchor`` instead measures z from the
+            seabed (#3988). Fairlead offsets are local to the host.
         vessel: Fairlead host name from ``generic.vessels``, ``generic.buoys_6d``
             or ``generic.buoys_3d``.
     """
@@ -97,6 +156,18 @@ class MooringEndpoint(BaseModel):
         """Fairlead endpoints require a host name."""
         if self.type == "fairlead" and not self.vessel:
             raise ValueError("Fairlead endpoint requires 'vessel' field")
+        return self
+
+    @model_validator(mode="after")
+    def validate_anchor_datum(self) -> "MooringEndpoint":
+        """A mooring ``anchor`` z is global (OrcaFlex ``Fixed``), so it must be finite.
+
+        Its level against the water surface and the seabed is checked by
+        ``ProjectInputSpec``, which knows ``WaterSurfaceZ`` and the seabed
+        (#3988). A height above the seabed is the riser convention instead.
+        """
+        if self.type == "anchor" and not all(math.isfinite(v) for v in self.position):
+            raise ValueError("Mooring anchor coordinates must be finite")
         return self
 
 

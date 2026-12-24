@@ -3,12 +3,16 @@
 
 """Regression checks for gate triggers on stacked pull requests."""
 
+from copy import deepcopy
+from functools import lru_cache
 from pathlib import Path
+import json
 import os
 import re
 import subprocess
 import shutil
 import shlex
+import sys
 from typing import Any
 
 import pytest
@@ -16,14 +20,15 @@ import yaml
 
 
 WORKFLOWS = Path(__file__).resolve().parents[2] / ".github" / "workflows"
-# Workflows that gate pull requests and also run on main and develop pushes.
-# Owner decision, 17 Dec 2026 (PR checks in 2 to 3 minutes): the domain matrix,
-# atlas drift and meshing workflows left pull requests; pr-fast.yml now gives
-# the "Domain test aggregate" check.
+# Workflows that gate pull requests and also run on develop pushes.
+# Owner decision, 17 Dec 2026 (PR checks in 2 to 3 minutes): the domain matrix
+# and meshing workflows left pull requests. pr-fast.yml now gives
+# the "Domain test aggregate" check. Owner pilot, 22 Dec 2026
+# (docs/ci/per-merge-matrix-pilot.md): neither runs on a push to main.
 GATES = ("quality-gates.yml",)
 # Workflows whose checkouts still build and guard a local merge of the live tip.
-# Main-push workflows whose newer push cancels the older one; manual and scheduled runs never cancel.
-PUSH_CANCELLING = (
+# Every push has its own diff. Each must finish even when another arrives.
+PUSH_ISOLATED = (
     "quality-gates-by-domain.yml",
     "parametric-atlas-drift.yml",
     "docs.yml",
@@ -32,9 +37,24 @@ PUSH_CANCELLING = (
 MERGE_GUARDED = ("quality-gates-by-domain.yml",)
 
 
-def load_workflow(filename: str) -> dict:
+@lru_cache(maxsize=32)
+def _parse_workflow(text: str) -> dict:
+    return yaml.safe_load(text)
+
+
+def load_workflow(filename: str | Path) -> dict:
     """Read a workflow without changing YAML 1.1 boolean-key handling."""
-    return yaml.safe_load((WORKFLOWS / filename).read_text(encoding="utf-8"))
+    text = (WORKFLOWS / filename).read_text(encoding="utf-8")
+    return deepcopy(_parse_workflow(text))
+
+
+def test_workflow_reads_are_independent_and_follow_edits(tmp_path):
+    path = tmp_path / "workflow.yml"
+    path.write_text("jobs: {build: {timeout-minutes: 5}}", encoding="utf-8")
+    load_workflow(path)["jobs"]["build"].clear()
+    assert load_workflow(path)["jobs"]["build"]["timeout-minutes"] == 5
+    path.write_text("jobs: {build: {timeout-minutes: 9}}", encoding="utf-8")
+    assert load_workflow(path)["jobs"]["build"]["timeout-minutes"] == 9
 
 
 @pytest.mark.parametrize("filename", GATES)
@@ -46,7 +66,7 @@ def test_pull_request_accepts_any_base(filename: str) -> None:
     pull_request = triggers["pull_request"] or {}
     assert "branches" not in pull_request
     assert "branches-ignore" not in pull_request
-    assert triggers["push"]["branches"] == ["main", "develop"]
+    assert triggers["push"]["branches"] == ["develop"]
 
 
 # The one workflow a pull_request "edited" event starts. It runs the gates on a base change.
@@ -172,7 +192,7 @@ def test_the_only_edit_triggered_workflow_reports_no_required_check() -> None:
 
 @pytest.mark.parametrize(("case", "draft", "runs"), [
     ("base change", False, True),
-    ("base change", True, False),
+    ("base change", True, True),
     ("title edit", False, False),
     ("description edit", False, False),
 ])
@@ -187,11 +207,8 @@ def test_base_change_runs_the_gates_and_an_edit_runs_nothing(case: str, draft: b
 
 
 @pytest.mark.parametrize(("filename", "job_id"), gate_jobs())
-def test_draft_condition_holds_for_every_gate_job(filename: str, job_id: str) -> None:
-    drafted = {job: job_state(filename, job, "code update", draft=True)[1]
-               for job in load_workflow(filename)["jobs"]}
-    gated = DRAFT_GATED[filename]
-    assert all(drafted[job] is False for job in gated)
+def test_every_gate_job_runs_for_a_draft(filename: str, job_id: str) -> None:
+    assert job_state(filename, job_id, "code update", draft=True) == job_state(filename, job_id, "code update")
     assert job_state(filename, job_id, "push")[1] is True
     assert job_state(filename, job_id, "code update")[1] is True
     assert job_state(filename, job_id, "reopen") == job_state(filename, job_id, "code update")
@@ -229,19 +246,26 @@ def test_no_job_or_step_reads_the_edit_fields_outside_the_base_change_workflow()
         assert not pattern.search(path.read_text(encoding="utf-8")), path.name
 
 
-NOT_DRAFT = "github.event_name != 'pull_request' || !github.event.pull_request.draft"
-# Jobs that start each pull-request workflow. Jobs that need them are skipped
-# with them, and the aggregates carry the same condition under always().
-DRAFT_GATED = {
-    "pr-fast.yml": {
-        "pr-tests": "${{ !github.event.pull_request.draft }}",
-    },
-    "quality-gates.yml": {
-        "quality-gates": f"${{{{ {NOT_DRAFT} }}}}",
-    },
-    "repo-structure.yml": {"repo-structure": f"${{{{ {NOT_DRAFT} }}}}"},
-    "store-data-tests.yml": {"content-store": f"${{{{ {NOT_DRAFT} }}}}"},
+# Jobs that start each pull-request workflow. Until 22 Dec 2026 each skipped drafts; they now
+# run for a draft as for a ready pull request (docs/ci/rerun-rules.md, R4).
+PR_ENTRY_JOBS = {
+    "pr-base-change.yml": ("quality-gates", "tests"),
+    "pr-docs-atlas.yml": ("paths",),
+    "pr-fast.yml": ("pr-tests", "domain-test-aggregate", "ci-image"),
+    "quality-gates.yml": ("quality-gates",),
+    "store-data-tests.yml": ("content-store",),
 }
+# Called from a pull-request workflow, so a pull-request event reaches their jobs too.
+PR_CALLED = ("docs.yml", "parametric-atlas-drift.yml")
+
+
+# "Read the nightly test budget" runs in the background from the first step;
+# "Run the selected tests" waits for its status file as this does.
+WAIT_FOR_BUDGET = """
+until [ -s "$RUNNER_TEMP/test-budget.status" ]; do sleep 0.05; done
+cat "$RUNNER_TEMP/test-budget.log"
+test "$(cat "$RUNNER_TEMP/test-budget.status")" = 0
+"""
 
 
 def pull_request_workflows() -> list[str]:
@@ -255,31 +279,77 @@ def pull_request_workflows() -> list[str]:
     return names
 
 
-@pytest.mark.parametrize("filename", sorted(DRAFT_GATED))
-def test_draft_pull_requests_wait_for_ready(filename: str) -> None:
-    """Self-hosted jobs skip drafts and start when the draft is marked ready."""
+@pytest.mark.parametrize("filename", sorted(PR_ENTRY_JOBS))
+def test_draft_pull_requests_run_the_same_checks(filename: str) -> None:
+    """A draft gets the same runs as a ready pull request; marking it ready still starts a run."""
     workflow = load_workflow(filename)
     triggers = workflow["on"] if "on" in workflow else workflow[True]
-    types = triggers["pull_request"]["types"]
-    assert {"opened", "synchronize", "reopened", "ready_for_review"} <= set(types)
-    for job_id, condition in DRAFT_GATED[filename].items():
-        assert workflow["jobs"][job_id]["if"] == condition
-    for job_id, job in workflow["jobs"].items():
-        if job_id in DRAFT_GATED[filename] or job.get("runs-on") == "ubuntu-latest":
-            continue
-        needs = job["needs"] if isinstance(job["needs"], list) else [job["needs"]]
-        assert set(needs) & set(DRAFT_GATED[filename])
-        assert "always()" not in str(job.get("if", ""))
+    case = "base change" if filename == BASE_CHANGE else "code update"
+    if filename != BASE_CHANGE:
+        assert {"opened", "synchronize", "reopened", "ready_for_review"} <= set(triggers["pull_request"]["types"])
+    for job_id in workflow["jobs"]:
+        assert job_state(filename, job_id, case, draft=True) == job_state(filename, job_id, case), job_id
+    for job_id in PR_ENTRY_JOBS[filename]:
+        assert job_state(filename, job_id, case, draft=True)[1] is True, job_id
+
+
+def test_no_pull_request_check_reads_the_draft_flag() -> None:
+    """Deploy and publish workflows listen for no pull request, so no job needs a draft condition."""
+    names = set(pull_request_workflows()) | set(PR_CALLED)
+    assert set(PR_ENTRY_JOBS) <= names
+    readers = [name for name in sorted(names)
+               if re.search(r"pull_request\s*\.\s*draft", (WORKFLOWS / name).read_text(encoding="utf-8"))]
+    assert readers == []
+    for name in ("pages.yml", "publish.yml"):
+        triggers = load_workflow(name)
+        triggers = triggers["on"] if "on" in triggers else triggers[True]
+        assert "pull_request" not in triggers and "pull_request_target" not in triggers, name
 
 
 def test_every_pull_request_workflow_cancels_superseded_runs() -> None:
     """A new push to a pull request cancels that pull request's older runs."""
     names = pull_request_workflows()
-    assert set(DRAFT_GATED) <= set(names)
+    assert set(PR_ENTRY_JOBS) <= set(names)
     for filename in names:
         concurrency = load_workflow(filename)["concurrency"]
         assert "github.event.pull_request.number" in concurrency["group"]
         assert str(concurrency["cancel-in-progress"]).lower() != "false"
+
+
+def test_pull_request_dependency_caches_follow_the_lockfile() -> None:
+    """Every PR job that installs dependencies invalidates them with uv.lock."""
+    for name in pull_request_workflows():
+        for job in load_workflow(name)["jobs"].values():
+            if name == "pr-fast.yml" and job["name"] == "Domain test aggregate":
+                assert [step["uses"].split("@")[0] for step in job["steps"] if "uses" in step] == [
+                    "actions/download-artifact"]
+                continue
+            if "uses" in job:  # The base-change workflow calls two jobs checked here.
+                continue
+            if name == "store-data-tests.yml":
+                setup = next(step for step in job["steps"] if step.get("uses", "").startswith("actions/setup-python@"))
+                assert setup["with"]["cache"] == "pip"
+                assert setup["with"]["cache-dependency-path"] == "uv.lock"
+                continue
+            setup = next(step for step in job["steps"] if step.get("uses", "").startswith("astral-sh/setup-uv@"))
+            assert setup["with"]["enable-cache"] is True, name
+            assert setup["with"]["cache-dependency-glob"] == "uv.lock", name
+            assert setup["with"]["prune-cache"] is False, name
+
+
+def test_fast_gate_reuses_the_main_cache_without_writing_back() -> None:
+    def setup(filename, job_id):
+        job = load_workflow(filename)["jobs"][job_id]
+        return next(step for step in job["steps"] if step.get("uses", "").startswith("astral-sh/setup-uv@"))
+
+    warm = setup("uv-cache-warm.yml", "warm-uv-cache")
+    gate = setup("pr-fast.yml", "pr-tests")
+    assert warm["with"]["save-cache"] is True
+    assert gate["uses"] == warm["uses"]
+    # The gate restores from a copy of the root files; the key hashes the same uv.lock.
+    assert gate["with"] == {**warm["with"], "save-cache": False, "working-directory": "${{ runner.temp }}/root-files"}
+    assert gate["with"]["prune-cache"] is False
+    assert load_workflow("pr-fast.yml")["env"]["UV_LINK_MODE"] == "hardlink"
 
 
 def test_branch_pushes_start_no_workflow() -> None:
@@ -303,11 +373,14 @@ def test_pull_requests_test_one_interpreter() -> None:
 
 
 def test_pr_fast_gate_gives_the_required_test_check() -> None:
-    """The test job is the required check, so a failure, a time-out or a cancel all block it.
-
-    A summary job would queue for a second runner only to repeat the result."""
-    (job,) = load_workflow("pr-fast.yml")["jobs"].values()
-    assert job["name"] == "Domain test aggregate"
+    jobs = load_workflow("pr-fast.yml")["jobs"]
+    job = jobs["pr-tests"]
+    assert job["strategy"] == {"fail-fast": False, "matrix": {"runner": [1, 2, 3, 4]}}
+    select = next(step for step in job["steps"] if step.get("id") == "select")
+    assert "--runner ${{ matrix.runner }} --runner-count 4" in select["run"]
+    upload = next(step for step in job["steps"] if step.get("uses", "").startswith("actions/upload-artifact@"))
+    assert upload["with"]["name"] == "pr-fast-gate-${{ matrix.runner }}"
+    assert upload["if"] == "always()"
     assert job["runs-on"] == "ubuntu-latest"
     assert "continue-on-error" not in job
     (run,) = [step for step in job["steps"] if "fast_gate.py run" in step.get("run", "")]
@@ -315,19 +388,73 @@ def test_pr_fast_gate_gives_the_required_test_check() -> None:
     assert not {"if", "continue-on-error"} & set(run)
 
 
+@pytest.mark.parametrize("status", ["success", "failure", "cancelled", "skipped"])
+def test_required_aggregate_needs_all_successful_runners(status, tmp_path):
+    job = load_workflow("pr-fast.yml")["jobs"]["domain-test-aggregate"]
+    assert job["name"] == "Domain test aggregate"
+    assert job["needs"] == "pr-tests"
+    assert job["runs-on"] == "ubuntu-latest"
+    assert "continue-on-error" not in job
+    download, check = job["steps"]
+    assert download["with"]["pattern"] == "pr-fast-gate-*"
+    assert check["env"]["RESULT"] == "${{ needs.pr-tests.result }}"
+    assert not {"if", "continue-on-error"} & set(check)
+
+    def aggregate():
+        assert check["run"].startswith("python - <<'PY'\n")
+        code = check["run"].split("\n", 1)[1].rsplit("\nPY", 1)[0]
+        return subprocess.run([sys.executable, "-c", code], cwd=tmp_path,
+                              env={**os.environ, "RESULT": status, "GITHUB_STEP_SUMMARY": str(tmp_path / "summary")})
+
+    for runner, path in enumerate(["a", "b", "c", "d"], 1):
+        folder = tmp_path / f"pr-fast-gate-{runner}"
+        folder.mkdir()
+        (folder / "selection.json").write_text(json.dumps({"all_selected": ["a", "b", "c", "d"], "selected": [path]}))
+        (folder / "result.json").write_text(json.dumps({"verdict": "pass", "selected_count": 1, "junit": {"tests": 3}}))
+    assert (aggregate().returncode == 0) == (status == "success")
+    if status == "success":
+        assert "12 tests" in (tmp_path / "summary").read_text()
+        (folder / "selection.json").write_text(json.dumps({"all_selected": ["a", "b", "c", "d"], "selected": ["a"]}))
+        assert aggregate().returncode != 0  # duplicate a and missing b
+        (folder / "result.json").unlink()
+        assert aggregate().returncode != 0
+
+
 def test_pr_fast_gate_fetches_the_history_citation_tests_read() -> None:
     """Evidence tests read source at older commits of main; a shallow checkout fails them.
 
     fast_gate.py sets the ``history`` output when it selects one (tests/scripts/test_fast_gate.py).
     Git refuses ``--unshallow`` on a full checkout, so the checkout has to stay shallow."""
-    (job,) = load_workflow("pr-fast.yml")["jobs"].values()
-    (checkout,) = [step for step in job["steps"] if step.get("uses", "").startswith("actions/checkout@")]
-    assert checkout["with"]["fetch-depth"] == 2
+    job = load_workflow("pr-fast.yml")["jobs"]["pr-tests"]
     names = [step["name"] for step in job["steps"]]
+    # The background checkout (tests/workflows/test_pr_checkout_overlap.py) stays shallow.
+    checkout = job["steps"][names.index("Start the full checkout in the background")]
+    assert "--depth=2 origin" in checkout["run"]
     fetch = job["steps"][names.index("Fetch the history of main")]
     assert fetch["if"] == "steps.select.outputs.history == 'true'"
     assert "--unshallow" in fetch["run"]
     assert names.index("Select test files") < names.index(fetch["name"]) < names.index("Run the selected tests")
+
+
+def test_pr_fast_gate_opens_the_browser_before_the_report_tests(tmp_path) -> None:
+    """The first browser start on a fresh runner counts against no test's 60 s limit."""
+    import os
+    import subprocess
+    import sys
+
+    job = load_workflow("pr-fast.yml")["jobs"]["pr-tests"]
+    names = [step["name"] for step in job["steps"]]
+    step = job["steps"][names.index("Open the browser once before the report tests")]
+    assert step["if"] == "steps.select.outputs.browser == 'true'"
+    assert step["continue-on-error"] is True and step["timeout-minutes"] == 3
+    assert names.index("Select test files") < names.index(step["name"]) < names.index("Run the selected tests")
+    # Run the step's script without a browser on PATH: it reports that and passes.
+    script = step["run"].split("<<'PY'\n", 1)[1].rsplit("PY", 1)[0]
+    done = subprocess.run([sys.executable, "-S", "-c", script], cwd=WORKFLOWS.parents[1],
+                          env={**os.environ, "RUNNER_TEMP": str(tmp_path), "PATH": str(tmp_path)},
+                          capture_output=True, text=True)
+    assert done.returncode == 0, done.stderr
+    assert "PDF not rendered" in done.stdout or "pdf rendered via" in done.stdout
 
 
 TOKEN = re.compile(
@@ -424,6 +551,10 @@ def evaluate_expression(expression: str, context: dict[str, Any]) -> Any:
         take()
         if value == "always":
             return True
+        if value == "fromJSON":
+            return json.loads(arguments[0])
+        if value == "contains":
+            return arguments[1] in arguments[0]
         assert value == "format", f"function {value} is not modelled"
         return re.sub(r"\{(\d+)\}", lambda found: str(arguments[1 + int(found[1])]), arguments[0])
 
@@ -516,7 +647,7 @@ def test_non_pr_runs_are_never_cancelled(filename: str, event: str) -> None:
     assert second == (f"{load_workflow(filename)['name']}-run-102", False)
 
 
-@pytest.mark.parametrize("filename", PUSH_CANCELLING)
+@pytest.mark.parametrize("filename", PUSH_ISOLATED)
 def test_manual_runs_are_never_cancelled(filename: str) -> None:
     """Manual runs keep separate groups identified by run ID."""
     first = concurrency_result(filename, "workflow_dispatch", 101)
@@ -525,16 +656,39 @@ def test_manual_runs_are_never_cancelled(filename: str) -> None:
     assert second == (f"{load_workflow(filename)['name']}-run-102", False)
 
 
-@pytest.mark.parametrize("filename", PUSH_CANCELLING)
-def test_newer_push_cancels_older_push_on_same_ref(filename: str) -> None:
-    """A push run is superseded by a later push to the same branch."""
+@pytest.mark.parametrize("filename", PUSH_ISOLATED)
+def test_pushes_on_the_same_ref_have_independent_runs(filename: str) -> None:
+    """Neither running nor pending checks share a group across merges."""
     first = concurrency_result(filename, "push", 101)
     second = concurrency_result(filename, "push", 102)
-    assert first == second
-    assert first == (f"{load_workflow(filename)['name']}-push-refs/heads/main", True)
+    assert first == (f"{load_workflow(filename)['name']}-run-101", False)
+    assert second == (f"{load_workflow(filename)['name']}-run-102", False)
 
 
-@pytest.mark.parametrize("filename", PUSH_CANCELLING)
+def test_only_main_pushes_queue_for_domain_setup() -> None:
+    """Successive merges share a setup queue without replacing pending jobs."""
+    jobs = load_workflow("quality-gates-by-domain.yml")["jobs"]
+    concurrency = jobs["detect-domains"]["concurrency"]
+    assert concurrency["queue"] == "max"
+    assert concurrency.get("cancel-in-progress", False) is False
+    assert jobs["domain-tests"]["needs"] == "detect-domains"
+
+    def groups(event: str, ref: str) -> list[str]:
+        return [
+            rendered(
+                concurrency["group"],
+                {"github.event_name": event, "github.ref": ref, "github.run_id": run_id},
+            )
+            for run_id in (101, 102)
+        ]
+
+    assert groups("push", "refs/heads/main") == ["domain-setup-main"] * 2
+    independent = ["domain-setup-101", "domain-setup-102"]
+    assert groups("push", "refs/heads/develop") == independent
+    assert groups("workflow_dispatch", "refs/heads/main") == independent
+
+
+@pytest.mark.parametrize("filename", PUSH_ISOLATED)
 def test_scheduled_runs_are_never_cancelled(filename: str) -> None:
     """Scheduled runs keep separate groups identified by run ID."""
     first = concurrency_result(filename, "schedule", 101)
@@ -671,7 +825,7 @@ def advance_base(origin: Path, count: int) -> str:
     env = {key: value for key, value in os.environ.items()
            if not key.startswith("GIT_")}
     subprocess.run(["git", "-C", str(origin), "fast-import", "--quiet"],
-                   input="".join(records), text=True, env=env, capture_output=True,
+                   input="".join(records).encode("utf-8"), env=env, capture_output=True,
                    check=True)
     return git(origin, "rev-parse", "main")
 
@@ -720,15 +874,29 @@ def merge_fixture(root: Path, case: str) -> tuple[Path, Path, Path, str, str, st
     return runner, origin, head_origin, event_base, tip, head
 
 
+@pytest.fixture(scope="module")
+def shallow_merge(tmp_path_factory):
+    """Share the read-only remote for cases with the same one-commit divergence."""
+    return merge_fixture(tmp_path_factory.mktemp("merge-template"), "stale-event")
+
+
+@pytest.mark.skipif(os.name == "nt", reason="Requires POSIX bash and a symlink-only tool PATH; Git for Windows is not a POSIX runner")
 @pytest.mark.parametrize("filename", MERGE_GUARDED)
 @pytest.mark.parametrize("case", (
     "stale-event", "conflict", "shallow", "fork-shallow", "full-history",
     "descendant", "no-api", "missing-parent", "wrong-base-parent",
     "wrong-head-parent", "extra-parent",
 ))
-def test_local_merge_behavior(filename: str, case: str, tmp_path: Path) -> None:
+def test_local_merge_behavior(filename: str, case: str, tmp_path: Path, shallow_merge) -> None:
     """Run the shipped script against real shallow repositories and conflicts."""
-    runner, origin, head_origin, event_base, tip, head = merge_fixture(tmp_path, case)
+    if case in {"stale-event", "no-api", "missing-parent", "wrong-base-parent",
+                "wrong-head-parent", "extra-parent"}:
+        template, origin, head_origin, event_base, tip, head = shallow_merge
+        # Fetches and malformed merges change the runner's objects, refs and
+        # shallow boundary. Give each case its own index and object store.
+        runner = shutil.copytree(template, tmp_path / "runner")
+    else:
+        runner, origin, head_origin, event_base, tip, head = merge_fixture(tmp_path, case)
     job, index = repository_checkouts(filename)[0]
     merge = job["steps"][index + 1]
     assert merge.get("id") == "build_merge"
@@ -833,22 +1001,56 @@ def test_full_sweep_keeps_nightly_schedule() -> None:
     workflow = load_workflow("full-matrix-sweep.yml")
     triggers = workflow["on"] if "on" in workflow else workflow[True]
     assert triggers["schedule"] == [{"cron": "17 7 * * *"}]
+    command = next(s["run"] for job in workflow["jobs"].values() for s in job["steps"]
+                   if s.get("id") == "matrix")
+    assert "--mode full" in command and "--longest-first" in command
     assert "push" not in triggers
     assert "pull_request" not in triggers
     assert "workflow_dispatch" in triggers
 
 
-def test_push_to_main_still_runs_the_touched_domains() -> None:
-    """A merge is covered by the touched-domain run; the full sweep is the nightly tier.
-    A change to shared source or dependencies still selects every shard on that push."""
+def test_push_to_main_starts_no_domain_matrix() -> None:
+    """Main is covered by the nightly sweep and manual runs, not one matrix per merge.
+
+    Owner pilot, 22 Dec 2026 (docs/ci/per-merge-matrix-pilot.md): 315 push runs
+    in 58.6 h finished none green and used 336 of about 700 self-hosted runner-hours.
+    """
     workflow = load_workflow("quality-gates-by-domain.yml")
-    triggers = workflow["on"] if "on" in workflow else workflow[True]
-    assert "main" in triggers["push"]["branches"]
-    text = (WORKFLOWS / "quality-gates-by-domain.yml").read_text(encoding="utf-8")
-    push_arm = text[text.index('elif [ "$EVENT_NAME" = "push" ]; then'):]
-    push_arm = push_arm[:push_arm.index("else")]
-    assert "--mode touched" in push_arm
-    assert "--on-missing-base full" in push_arm
+    assert workflow["on"]["push"]["branches"] == ["develop"]
+    assert "workflow_dispatch" in workflow["on"]
+    assert "pull_request" not in workflow["on"]
+
+
+@pytest.mark.parametrize(("event", "ref", "mode"), [
+    ("push", "main", "full"), ("push", "develop", "touched"),
+    ("workflow_dispatch", "develop", "full"),
+])
+def test_domain_matrix_scope(event, ref, mode, tmp_path):
+    """Execute the workflow branch with a fake detector, without a checkout or uv sync."""
+    workflow = load_workflow("quality-gates-by-domain.yml")
+    step = next(s for s in workflow["jobs"]["detect-domains"]["steps"] if s.get("id") == "detect")
+    script = """
+    uv() {
+        if [[ "$*" == *detect_touched_domains.py* ]]; then
+            echo "$*" > command
+            echo '{"include":[{"domain":"sample"}]}'
+        else
+            shift 2
+            "$@"
+        fi
+    }
+    """
+    env = dict(os.environ, EVENT_NAME=event, GITHUB_REF_NAME=ref, GITHUB_OUTPUT=str(tmp_path / "out"),
+               PUSH_BEFORE_SHA="old", PUSH_AFTER_SHA="new")
+    subprocess.run(["bash", "-eu", "-c", script + step["run"]], cwd=tmp_path, check=True, env=env)
+    command = (tmp_path / "command").read_text().split()
+    assert "--longest-first" in command
+    assert command[command.index("--mode") + 1] == mode
+    if mode == "touched":
+        assert command[command.index("--base") + 1] == "old"
+        assert command[command.index("--head") + 1] == "new"
+        assert command[command.index("--on-missing-base") + 1] == "full"
+    assert "has_domains=true" in (tmp_path / "out").read_text()
 
 
 def test_no_workflow_reads_the_pull_request_title_or_description() -> None:
@@ -866,7 +1068,7 @@ def test_no_pull_request_workflow_starts_on_edits_labels_or_reviews() -> None:
     ``edited`` is accepted only on the base-change workflow, whose job runs for a base change alone."""
     allowed = {"opened", "synchronize", "reopened", "ready_for_review"}
     for path in sorted(WORKFLOWS.glob("*.yml")):
-        workflow = yaml.safe_load(path.read_text(encoding="utf-8"))
+        workflow = load_workflow(path.name)
         triggers = workflow["on"] if "on" in workflow else workflow[True]
         if not isinstance(triggers, dict):
             continue
@@ -894,42 +1096,50 @@ def test_light_jobs_run_on_hosted_runners_under_the_same_names(filename: str, jo
     assert job_state(filename, job_id, "code update")[0] == name
 
 
-PR_HOSTED_RUNS_ON = (
-    "${{ (github.event_name != 'pull_request' || "
-    "(github.event.pull_request.head.repo.full_name == github.repository && "
-    "vars.DM_PR_RUNNER != 'hosted')) && "
-    "fromJSON('[\"self-hosted\",\"Linux\"]') || 'ubuntu-latest' }}"
-)
+@pytest.mark.parametrize("filename,job_id,event", [
+    ("quality-gates-by-domain.yml", "domain-tests", "push"),
+    ("full-matrix-sweep.yml", "sweep-tests", "schedule"),
+])
+def test_bulk_shard_routing(filename, job_id, event):
+    route = load_workflow(filename)["jobs"][job_id]["runs-on"]
+    for domain in ("subsea", "solver-smoke", "specialized", "marine-engineering",
+                   "workflows", "capabilities"):
+        image = "ubuntu-24.04" if domain == "capabilities" else "ubuntu-latest"
+        expected = ["self-hosted", "Linux"]
+        if domain in {"solver-smoke", "specialized", "marine-engineering"}:
+            expected.append("X64")
+        if domain in {"capabilities", "workflows"}:
+            expected = image
+        for trigger in (event, "workflow_dispatch", "pull_request", "pull_request_target"):
+            context = {"github.event_name": trigger, "github.ref": "refs/heads/main",
+                       "matrix.domain": domain, "matrix.runner": image}
+            assert rendered(route, context) == (expected if trigger in {event, "workflow_dispatch"} else image)
 
 
-@pytest.mark.parametrize("filename,job_id", (
-    ("quality-gates-by-domain.yml", "ci-harness-tests"),
-))
-def test_pull_request_test_jobs_run_self_hosted_and_forks_stay_hosted(filename: str, job_id: str) -> None:
-    """Hosted runners are capped at about 20 concurrent jobs; our runners sat idle.
-
-    Pushes and same-repository pull requests use our runners. Forks keep the hosted
-    runner, and DM_PR_RUNNER=hosted routes same-repository pull requests back to it.
-    """
-    assert load_workflow(filename)["jobs"][job_id]["runs-on"] == PR_HOSTED_RUNS_ON
-
-
-def test_domain_shards_run_self_hosted_except_capabilities_and_workflows() -> None:
-    """Shards use our runners; forks, capabilities (root Chromium install), marine-engineering
-    (capytaine has no aarch64 wheel, #4588) and workflows (hosted execution) keep matrix.runner."""
-    job = load_workflow("quality-gates-by-domain.yml")["jobs"]["domain-tests"]
-    assert job["runs-on"] == (
-        "${{ ((github.event_name != 'pull_request' || "
-        "(github.event.pull_request.head.repo.full_name == github.repository && "
-        "vars.DM_PR_RUNNER != 'hosted')) && "
-        "!contains(fromJSON('[\"capabilities\",\"marine-engineering\",\"workflows\"]'), matrix.domain)) && "
-        "fromJSON((matrix.domain == 'solver-smoke' || matrix.domain == 'specialized') && "
-        "'[\"self-hosted\",\"Linux\",\"X64\"]' || '[\"self-hosted\",\"Linux\"]') || matrix.runner }}"
-    )
+@pytest.mark.parametrize("filename,job_id,event", [
+    ("quality-gates-by-domain.yml", "ci-harness-tests", "push"),
+    ("parametric-atlas-drift.yml", "atlas-drift", "push"),
+    ("parametric-atlas-drift.yml", "parametric-tests", "push"),
+    ("gmsh-meshing-tests.yml", "focused-tests", "push"),
+    ("full-matrix-sweep.yml", "full-matrix", "schedule"),
+    ("capability-datasets-published.yml", "datasets", "schedule"),
+    ("workflow-automation-tests.yml", "test", "schedule"),
+])
+def test_bulk_routes_require_trusted_events(filename, job_id, event):
+    route = load_workflow(filename)["jobs"][job_id]["runs-on"]
+    context = {"matrix.os": "ubuntu-latest", "github.ref": "refs/heads/main"}
+    for trigger in ("pull_request", "pull_request_target", "workflow_call", ""):
+        assert rendered(route, {**context, "github.event_name": trigger}) == "ubuntu-latest"
+    labels = rendered(route, {**context, "github.event_name": event})
+    assert labels[:2] == ["self-hosted", "Linux"]
+    if filename != "quality-gates-by-domain.yml":
+        assert "X64" in labels
 
 
 @pytest.mark.parametrize("filename", (
     "quality-gates-by-domain.yml",
+    "parametric-atlas-drift.yml",
+    "full-matrix-sweep.yml",
 ))
 def test_self_hosted_jobs_keep_one_uv_cache_per_host(filename: str) -> None:
     """A pruned GitHub cache holds no wheels, so each self-hosted job fetched them again.
@@ -997,7 +1207,7 @@ def test_full_sweep_separates_nightly_from_pushes(event: str) -> None:
 
 
 def test_full_sweep_bounds_each_shard() -> None:
-    """A hung shard releases its hosted runner within ninety minutes."""
+    """A hung shard releases its runner within ninety minutes."""
     shard = load_workflow("full-matrix-sweep.yml")["jobs"]["sweep-tests"]
     assert shard["timeout-minutes"] == 90
     assert shard["strategy"]["fail-fast"] is False
@@ -1016,13 +1226,13 @@ def test_manifest_history_requirement_matches_domain_mapping() -> None:
 
 @pytest.mark.parametrize("run_id", ("101", "102"))
 @pytest.mark.parametrize("event,ref,number,expected", (
-    ("pull_request", "refs/pull/1/merge", "1", "Repository Structure-1"),
-    ("pull_request", "refs/pull/2/merge", "2", "Repository Structure-2"),
-    ("push", "refs/heads/main", None, "Repository Structure-refs/heads/main"),
-    ("push", "refs/heads/topic", None, "Repository Structure-refs/heads/topic"),
-    ("push", "refs/heads/1", None, "Repository Structure-refs/heads/1"),
+    ("pull_request", "refs/pull/1/merge", "1", "Quality Gates-pr-1"),
+    ("pull_request", "refs/pull/2/merge", "2", "Quality Gates-pr-2"),
+    ("push", "refs/heads/main", None, "Repository Structure-run-{run_id}"),
+    ("push", "refs/heads/topic", None, "Repository Structure-run-{run_id}"),
+    ("push", "refs/heads/1", None, "Repository Structure-run-{run_id}"),
     ("workflow_dispatch", "refs/heads/main", None,
-     "Repository Structure-refs/heads/main"),
+     "Repository Structure-run-{run_id}"),
 ))
 def test_repo_structure_cancels_superseded_runs(
     event: str, ref: str, number: str | None, expected: str, run_id: str,
@@ -1034,15 +1244,9 @@ def test_repo_structure_cancels_superseded_runs(
     https://docs.github.com/en/actions/reference/workflow-syntax-for-github-actions#concurrency
     https://docs.github.com/en/actions/reference/evaluate-expressions-in-workflows-and-actions#operators
 
-    Hand substitution: prefix the workflow name and a hyphen to the PR number
-    when present, otherwise to the full ref. Thus PRs 1 and 2 give suffixes
-    '1' and '2'; pushes give 'refs/heads/main', 'refs/heads/topic' and
-    'refs/heads/1'. A manual main run shares the main push group. Synthetic
-    run IDs 101 and 102 never enter the result, so updates supersede work
-    only in the same workflow/ref group. The branch named '1' remains distinct
-    from PR 1. This read-only check allows cancellation for every trigger.
+    PR numbers group updates. Run IDs isolate pushes and manual runs.
     """
-    workflow = load_workflow("repo-structure.yml")
+    workflow = load_workflow("quality-gates.yml" if event == "pull_request" else "repo-structure.yml")
     concurrency = workflow["concurrency"]
     context = {
         "github.workflow": workflow["name"],
@@ -1056,12 +1260,16 @@ def test_repo_structure_cancels_superseded_runs(
         lambda match: str(evaluate_expression(match[1], context)),
         concurrency["group"],
     )
-    assert group == expected
-    assert concurrency["cancel-in-progress"] is True
+    assert group == expected.format(run_id=run_id)
+    cancel = concurrency["cancel-in-progress"]
+    if event == "pull_request":
+        assert evaluate_expression(cancel[3:-2], context) is True
+    else:
+        assert cancel is False
 
 
 def test_lockfile_change_runs_every_shard() -> None:
-    """With no full sweep on a merge, a dependency update must select the full matrix itself."""
+    """Even a scoped develop push must select the full matrix for dependency updates."""
     import importlib.util
 
     script = WORKFLOWS.parents[1] / "scripts" / "ci" / "detect_touched_domains.py"
@@ -1097,21 +1305,18 @@ def test_shard_scope_summaries_name_the_nightly_sweep() -> None:
     assert set(triggers) == {"schedule", "workflow_dispatch"}
 
 
-@pytest.mark.parametrize("filename", PUSH_CANCELLING)
+@pytest.mark.parametrize("filename", PUSH_ISOLATED)
 def test_every_job_has_a_timeout(filename: str) -> None:
     """A stuck job must free its runner."""
     for job_id, job in load_workflow(filename)["jobs"].items():
         assert isinstance(job.get("timeout-minutes"), int), job_id
 
 
-# Owner, 19 Dec 2026: the repository is public, so GitHub-hosted minutes are free. A job
-# that needs no local data, licence or ARM/X64 runner image runs there; the self-hosted
-# pool also carries agent jobs and queued these for hours.
+# Lightweight checks and Pages stay hosted. The scheduled test matrix
+# and post-merge computation share the Linux pool.
 HOSTED_JOBS = (
     ("store-data-tests.yml", "content-store"),
     ("docs.yml", "docs"),
-    ("parametric-atlas-drift.yml", "atlas-drift"),
-    ("parametric-atlas-drift.yml", "parametric-tests"),
     ("pages.yml", "build"),
     ("pages.yml", "deploy"),
     ("capability-card-links.yml", "card-links"),
@@ -1136,11 +1341,18 @@ def test_every_pull_request_workflow_runs_hosted_only() -> None:
             continue
         for job_id, job in workflow["jobs"].items():
             if "uses" in job:
-                called = load_workflow(Path(job["uses"]).name)["jobs"]
-                assert all("self-hosted" not in str(j["runs-on"]) for j in called.values()), (path.name, job_id)
+                pending = [load_workflow(Path(job["uses"]).name)["jobs"]]
+                while pending:  # a called workflow may call another (pr-fast.yml -> ci-image.yml)
+                    called = pending.pop()
+                    pending += [load_workflow(Path(j["uses"]).name)["jobs"] for j in called.values() if "uses" in j]
+                    assert all(
+                        rendered(str(j["runs-on"]), event_context("code update")) == "ubuntu-latest"
+                        for j in called.values() if "uses" not in j
+                    ), (path.name, job_id)
                 continue
             runs_on = str(job["runs-on"])
-            if runs_on == "${{ matrix.os }}":
+            if path.name == "workflow-automation-tests.yml" and job_id == "test":
+                assert rendered(runs_on, event_context("code update") | {"matrix.os": "ubuntu-latest"}) == "ubuntu-latest"
                 assert set(job["strategy"]["matrix"]["os"]) == {"ubuntu-latest"}, (path.name, job_id)
             else:
                 assert "self-hosted" not in runs_on, (path.name, job_id)
@@ -1159,3 +1371,197 @@ def test_every_job_in_every_workflow_has_a_timeout() -> None:
                 assert (WORKFLOWS / Path(job["uses"]).name).is_file(), (path.name, job_id)
                 continue
             assert isinstance(job.get("timeout-minutes"), int), (path.name, job_id)
+
+
+def test_fast_import_fixture_preserves_byte_counts(tmp_path):
+    """The fast-import wire format requires LF bytes on every host."""
+    git(tmp_path, "init", "-b", "main")
+    git(tmp_path, "config", "user.name", "Test")
+    git(tmp_path, "config", "user.email", "test@example.invalid")
+    fixture_commit(tmp_path, "initial", "initial\n")
+    tip = advance_base(tmp_path, 2)
+    assert git(tmp_path, "show", f"{tip}:base") == "base 1"
+    assert git(tmp_path, "rev-list", "--count", "main") == "3"
+
+
+def test_nightly_budget_reaches_only_the_pull_request_gate(tmp_path):
+    sweep = load_workflow("full-matrix-sweep.yml")["jobs"]
+    steps = {s["name"]: s for s in sweep["sweep-result"]["steps"]}
+    measure = steps["Measure individual test times"]
+    publish = steps["Publish the test budget"]
+    # Failed tests are not listed (they stay on the PR gate); a missing shard report stops it.
+    assert measure["if"] == ("github.ref == 'refs/heads/main' && (needs.sweep-tests.result == 'success' "
+                             "|| needs.sweep-tests.result == 'failure')")
+    assert measure["continue-on-error"] == "${{ needs.sweep-tests.result != 'success' }}"
+    assert publish["if"] == "steps.measure.outcome == 'success'" and measure["id"] == "measure"
+    assert publish["with"]["name"] == "test-budget"
+    assert "budget_plugin" not in str(sweep["sweep-tests"])
+    # Execute the real aggregation step on the nested artifact layout.
+    root = WORKFLOWS.parents[1]
+    (tmp_path / "scripts").symlink_to(root / "scripts", target_is_directory=True)
+    reports = tmp_path / "baseline-results/full-sweep-example/reports"
+    reports.mkdir(parents=True)
+    (reports / "junit-example.xml").write_text(
+        '<testsuite><testcase classname="tests.test_a" name="test_run" time="3"/></testsuite>', encoding="utf-8")
+    (reports / "junit-example-retry.xml").write_text("not a shard", encoding="utf-8")
+    command = ["bash", "-eo", "pipefail", "-c", measure["run"]]
+    assert subprocess.run(command, cwd=tmp_path, env={**os.environ, "TOTAL": "2"}).returncode != 0
+    subprocess.run(command, cwd=tmp_path, env={**os.environ, "TOTAL": "1"}, check=True)
+    assert (tmp_path / publish["with"]["path"]).read_text(encoding="utf-8").endswith("tests/test_a.py::test_run\n")
+
+    pr = load_workflow("pr-fast.yml")
+    assert pr["permissions"]["actions"] == "read"
+    steps = {s["name"]: s for s in pr["jobs"]["pr-tests"]["steps"]}
+    fetch = steps["Read the nightly test budget"]["run"]
+    assert "branch=main&event=schedule&status=completed&created=>=$since" in fetch
+    assert "--name test-budget" in fetch
+    assert '--budget-marker "$RUNNER_TEMP/slow-tests.txt"' in steps["Run the selected tests"]["run"]
+    # Read first, in the background; the test step waits for it before pytest starts.
+    assert list(steps)[0] == "Read the nightly test budget"
+    assert steps["Run the selected tests"]["run"].startswith(WAIT_FOR_BUDGET.lstrip().replace("0.05", "0.2"))
+
+    # Replay both outcomes without a network request.
+    runner = tmp_path / "runner"
+    runner.mkdir()
+    env = {**os.environ, "RUNNER_TEMP": str(runner), "GITHUB_REPOSITORY": "example/repo"}
+    stub = """
+    gh() {
+        if [ "$1" = api ]; then echo 77; return; fi
+        [ "$1 $2 $3" = "run download 77" ] || return 1
+        mkdir -p "$RUNNER_TEMP/test-budget"
+        cp slow-tests.txt "$RUNNER_TEMP/test-budget/"
+    }
+    """
+    for command in ["gh() { return 1; }\n", stub]:
+        (runner / "test-budget.status").unlink(missing_ok=True)
+        subprocess.run(["bash", "-e", "-c", command + fetch + WAIT_FOR_BUDGET], cwd=tmp_path, env=env, check=True)
+        marker = runner / "slow-tests.txt"
+        assert marker.exists() == (command == stub)
+    assert marker.read_bytes() == (tmp_path / publish["with"]["path"]).read_bytes()
+
+
+def test_docs_and_atlas_use_independent_pr_filters_and_run_nightly():
+    caller = load_workflow("pr-docs-atlas.yml")
+    assert caller[True]["pull_request"] == {
+        "types": ["opened", "synchronize", "reopened", "ready_for_review"]
+    }
+    selector = caller["jobs"]["paths"]
+    assert "if" not in selector
+    assert selector["steps"][0]["with"]["fetch-depth"] == 2
+    assert "pr_workflows.py" in selector["steps"][-1]["run"]
+    groups = {caller["concurrency"]["group"]}
+    for key, filename in (("docs", "docs.yml"), ("atlas", "parametric-atlas-drift.yml")):
+        job = caller["jobs"][key]
+        assert job["uses"] == f"./.github/workflows/{filename}"
+        assert job["needs"] == "paths"
+        assert job["if"] == f"needs.paths.outputs.{key} == 'true'"
+        assert selector["outputs"][key] == "${{ steps.select.outputs." + key + " }}"
+        workflow = load_workflow(filename)
+        events = workflow[True]
+        assert {"workflow_call", "workflow_dispatch", "schedule"} <= events.keys()
+        assert "pull_request" not in events
+        assert re.fullmatch(r"\d+ \d+ \* \* \*", events["schedule"][0]["cron"])
+        for name, check in workflow["jobs"].items():
+            assert check.get("name", name) not in REQUIRED_CHECKS
+        groups.add(workflow["concurrency"]["group"])
+    assert len(groups) == 3  # Called workflows share the caller's github.workflow.
+    assert load_workflow("parametric-atlas-drift.yml")[True]["push"] == {"branches": ["main", "develop"]}
+    assert load_workflow("pages.yml")[True]["push"] == {"branches": ["main"]}
+
+
+def test_docs_build_once_and_only_pages_publishes(tmp_path):
+    docs = load_workflow("docs.yml")
+    pages = load_workflow("pages.yml")
+    assert set(pages[True]) == {"push", "workflow_dispatch"}
+    assert docs[True]["workflow_call"]["inputs"]["pages_build"]["default"] is False
+    assert pages["jobs"]["validate"]["with"]["pages_build"] is True
+    (build,) = [step for step in docs["jobs"]["docs"]["steps"]
+                if "mkdocs build --strict" in step.get("run", "")]
+    assert build["if"] == "${{ !inputs.pages_build }}"
+    job = pages["jobs"]["build"]
+    assert job["outputs"]["publish"] == "${{ steps.paths.outputs.publish }}"
+    assert pages["jobs"]["deploy"]["if"] == "needs.build.outputs.publish == 'true'"
+    (upload,) = [s for s in job["steps"] if "upload-pages-artifact@" in s.get("uses", "")]
+    assert upload["if"] == "steps.paths.outputs.publish == 'true'"
+    (paths,) = [s for s in job["steps"] if s.get("id") == "paths"]
+    assert paths["env"]["BEFORE"] == "${{ github.event.before }}"
+
+    # Exercise the actual publication condition across a multi-commit push.
+    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+
+    def git(*args):
+        return subprocess.check_output(
+            ["git", "-c", "user.name=Test", "-c", "user.email=test@example.org", *args],
+            cwd=tmp_path, env=env, text=True,
+        ).strip()
+
+    git("init", "-q")
+    for path in ("README.md", "docs/domains/guide.md", "changelog.d/entry.md"):
+        target = tmp_path / path
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.touch()
+        git("add", path)
+        git("commit", "-qm", "add file")
+    output = tmp_path / "output"
+    for before, expected in (("", "true"), (git("rev-parse", "HEAD^"), "false"),
+                             (git("rev-parse", "HEAD^^"), "true")):
+        output.write_text("")
+        subprocess.run(["bash", "-e", "-c", paths["run"]], cwd=tmp_path, check=True,
+                       env={**env, "BEFORE": before, "GITHUB_OUTPUT": str(output)})
+        assert output.read_text().strip() == f"publish={expected}"
+
+
+@pytest.mark.skipif(shutil.which("jq") is None, reason="jq is on the GitHub runner, not here")
+def test_history_step_fetches_legacy_blobs_in_the_blob_less_image(tmp_path) -> None:
+    """#5786: the CI image is a blob-less clone. The history step must also fetch
+    the blobs that the legacy manifest names, because legacy_evidence reads them
+    with lazy fetching off. Before the fix ``cat-file`` exited 128 for them."""
+    run = load_workflow("pr-fast.yml")["jobs"]["pr-tests"]["steps"]
+    step = next(s for s in run if s["name"] == "Fetch the history of main")
+
+    def git(*args: str, cwd: Path) -> str:
+        env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+        return subprocess.run(["git", *args], cwd=cwd, env=env, check=True,
+                              capture_output=True, text=True).stdout.strip()
+
+    origin = tmp_path / "origin"
+    origin.mkdir()
+    git("init", "-q", "-b", "main", cwd=origin)
+    git("config", "user.email", "ci@example.invalid", cwd=origin)
+    git("config", "user.name", "ci", cwd=origin)
+    git("config", "uploadpack.allowFilter", "true", cwd=origin)
+    git("config", "uploadpack.allowAnySHA1InWant", "true", cwd=origin)
+    (origin / "old.txt").write_text("frozen evidence\n", encoding="utf-8")
+    git("add", "old.txt", cwd=origin)
+    git("commit", "-q", "-m", "c1", cwd=origin)
+    frozen = git("rev-parse", "HEAD:old.txt", cwd=origin)
+    (origin / "old.txt").write_text("changed since\n", encoding="utf-8")
+    # Split path parts: detect_touched_domains finds manifest readers by the
+    # fixed string of the folder, and this synthetic copy is not a reader of
+    # the real manifest (#6528). Naming it whole would narrow its shards.
+    manifest = origin / "atlases" / "legacy-evidence" / "manifest.json"
+    manifest.parent.mkdir(parents=True)
+    manifest.write_text(json.dumps({"files": {"c1": {"old.txt": {
+        "storage": "same-as-root", "blob": frozen}}}}), encoding="utf-8")
+    git("add", ".", cwd=origin)
+    git("commit", "-q", "-m", "c2", cwd=origin)
+    for _ in range(2):
+        git("commit", "-q", "--allow-empty", "-m", "later", cwd=origin)
+
+    work = tmp_path / "work"
+    work.mkdir()
+    git("init", "-q", cwd=work)
+    git("remote", "add", "origin", origin.as_uri(), cwd=work)
+    git("config", "remote.origin.promisor", "true", cwd=work)
+    git("config", "remote.origin.partialclonefilter", "blob:none", cwd=work)
+    git("fetch", "-q", "--no-tags", "--depth=2", "--filter=blob:none", "origin",
+        "+main:refs/remotes/pull/7/merge", cwd=work)
+    git("checkout", "-q", "refs/remotes/pull/7/merge", cwd=work)
+    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+    result = subprocess.run(["bash", "-e", "-c", step["run"]], cwd=work, env=env,
+                            capture_output=True, text=True, timeout=60)
+    assert result.returncode == 0, result.stderr
+    read = subprocess.run(["git", "cat-file", "blob", frozen], cwd=work,
+                          env={**env, "GIT_NO_LAZY_FETCH": "1"}, capture_output=True, text=True)
+    assert read.returncode == 0, read.stderr
+    assert read.stdout == "frozen evidence\n"

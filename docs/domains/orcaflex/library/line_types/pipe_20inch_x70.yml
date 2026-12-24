@@ -2,14 +2,17 @@
 # Category: line_types
 # Generated: 2026-01-19 08:13:33
 # Description: Large 20-inch X70 export line
+# Units: OrcaFlex SI, te/m, kN, kN.m^2 (#5434: kg/m, N and N.m^2 divided by 1000)
+# Section (#5434): EI and EA from OD and ID with E = 207 GPa (X70_STEEL in materials/steel.csv)
+# Bare steel mass (#4007): OD and ID with density 7850 kg/m^3 (X70_STEEL in templates/components/materials/steel.csv)
 # NOTE: No section header - properties only for IncludeFile
 OD: 0.508
 ID: 0.476
-MassPerUnitLength: 175.8
-EA: 2450000000.0
+MassPerUnitLength: 0.194135
+EA: 5119200.0
 CompressionIsLimited: Yes
 EI:
-- 12500000.0
+- 155060.0
 - ~
 GJ: 0
 PoissonRatio: 0.3

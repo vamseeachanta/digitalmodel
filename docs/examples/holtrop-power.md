@@ -3,9 +3,8 @@
 The [saved example](../../examples/naval_architecture/holtrop_power.py) calls the
 existing package functions and reports component resistance in newtons (N) and
 effective power in watts (W). It demonstrates arithmetic and units for a
-published hypothetical hull. The saved JSON identifies its source. These are
-input-provenance and bookkeeping checks; reproduction of the publication and
-empirical accuracy are not established.
+published hypothetical hull. The result reproduces the publication: 1792.2 kN
+against 1793.26 kN printed. Agreement with a measured ship is not established.
 
 ## Revision history
 
@@ -13,6 +12,7 @@ empirical accuracy are not established.
 | --- | --- | --- |
 | Initial | 2026-10-27 | Add a synthetic example to document force and power bookkeeping. |
 | 1 | 2026-10-27 | Replace chosen inputs with a cited public case and document the physical basis. |
+| 2 | 2026-12-19 | Correct the centre of buoyancy to -0.75 % of L and compare with the published total. |
 
 ## Run
 
@@ -46,7 +46,7 @@ Derived quantities use the full expressions in code and JSON.
 | `cm` | 0.980 | Midship coefficient, dimensionless |
 | `cwp` | 0.750 | Waterplane coefficient, dimensionless |
 | `cp` | `cb/0.980` | Prismatic coefficient, dimensionless |
-| `lcb_pct` | -2.02 | Aft offset expressed in the API convention: percent of waterline length, positive forward |
+| `lcb_pct` | -0.75 | Percent of waterline length relative to half L, positive forward; the paper prints 2.02 % aft of half Lpp and restates it as -0.75 % |
 | `cstern` | 10 | Published stern parameter, dimensionless |
 | `speed_ms` | `25*1852/3600` | Published 25.0 knots converted to m/s |
 | `abt` | 20.0 | Transverse bulb area, m² |
@@ -66,12 +66,10 @@ test; they are not reference resistance data.
 ## Equations and provenance
 
 The existing [method module](../../src/digitalmodel/naval_architecture/holtrop_mennen.py)
-is called without changing its equations. The resistance decomposition, wetted
-surface estimate, form factor, appendage multiplier and correlation expression
-are described in the [1982 paper][method], section 2, pp. 166–168; its section 5
-also reports effective power. The [1984 revision][revision], section 2, describes
-the low-speed wave-resistance expression. Arithmetic agreement alone does not
-qualify the implementation against either publication.
+is called without changing its equations. All resistance formulas are those of
+the [1982 paper][method], section 2, pp. 166–168; its section 5 also reports
+effective power. The component comparison is in the
+[Holtrop-Mennen check](../domains/naval_architecture/holtrop-reference-qualification.md).
 
 The package [physical assumptions](../../src/digitalmodel/naval_architecture/holtrop_coefficients.py)
 are retained and saved with units:
@@ -106,17 +104,17 @@ hand-calculated sum and product, without using model results as reference data.
 ## Applicability and remaining work
 
 The [1984 revision][revision], section 2, p. 273, separates the low-speed wave
-expression at Froude number 0.4 from higher-speed branches. The package uses
-`Fn < 0.400`, where `Fn = V/sqrt(g*LWL)`; this public case gives `Fn = 0.287`.
+expression at Froude number 0.4 from higher-speed branches. The package refuses
+`Fn > 0.400`, where `Fn = V/sqrt(g*LWL)`; this public case gives `Fn = 0.287`.
 That speed comparison does not establish suitability for other hull proportions
 or features; section 1 of the 1982 paper limits use to representative hull forms.
-No input sweep or general validity-domain enforcement is provided here.
+The package flags hull proportions outside the range listed in the check above.
 
 The arithmetic checks do not assess the empirical formulas against experiments.
 They do not establish suitability for planing, multihull or unusual forms, nor
 account for environmental loads, propulsion efficiency or service margins.
-Independent public reference comparisons, a coefficient and applicability audit,
-and any model corrections remain separate work under issue #1682. Engineering
+Comparison with measured resistance remains separate work under issue #1682.
+Engineering
 use requires that evidence and a review of the intended hull and operating range.
 
 ## References

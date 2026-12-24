@@ -5,7 +5,7 @@ DNV-RP-C203 S-N curves with pyLife WoehlerCurve backend,
 Miner's rule damage accumulation, and thickness correction.
 
 Extended with 8 additional modules (v2.0):
-- sn_library: 222 S-N curves from 17 international standards
+- sn_library: 224 S-N curves from 17 international standards
 - scf_library: Stress concentration factor equations
 - hotspot_stress: Hotspot stress extrapolation
 - spectral_fatigue: Frequency-domain fatigue (Dirlik, etc.)
@@ -38,7 +38,7 @@ from .scf_library import (
     short_chord_factor_f1, short_chord_factor_f2, short_chord_factor_f3,
     efthymiou_ty_axial, efthymiou_ty_ipb, efthymiou_ty_opb,
     efthymiou_k_axial, scf_butt_weld_misalignment,
-    scf_cruciform_joint, scf_fillet_weld_toe,
+    scf_cruciform_joint, scf_cruciform_joint_c203, scf_fillet_weld_toe,
     scf_shoulder_fillet, scf_circumferential_groove,
     TubularJointGeometry, SCFResult, PlateGeometry,
 )
@@ -148,6 +148,7 @@ __all__ = [
     "efthymiou_k_axial",
     "scf_butt_weld_misalignment",
     "scf_cruciform_joint",
+    "scf_cruciform_joint_c203",
     "scf_fillet_weld_toe",
     "scf_shoulder_fillet",
     "scf_circumferential_groove",

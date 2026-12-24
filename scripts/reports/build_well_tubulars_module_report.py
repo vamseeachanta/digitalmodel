@@ -17,10 +17,13 @@ REVIEWED_REVISION = "141aa9fad546739326081a121d16454ac96e5be7"
 CHANGES = [{
     "revision": "A", "date": "2026-12-19",
     "change": "Initial module report added to expose the input, method and answer chain of the casing ratings and production-casing design checks, with two open findings (triaxial load case and isotropic VME envelope root selection) recorded and reproduced; no source change.",
+}, {
+    "revision": "B", "date": "2026-12-20",
+    "change": "A design factor shown beside its minimum (Table 4 and the summary) now carries the digits that separate it from that minimum, so a factor of 1.0996 against 1.10 reads 1.0996, not 1.100, beside a failed check (PRO-122). No calculated number or pass result changed, and every design factor of this example reads as in revision A.",
 }]
 SOURCES = [f"{PACKAGE}/{name}" for name in (
     "__init__.py", "casing.py", "casing_design.py", "design_envelope.py",
-    "tubing_design.py", "sucker_rod.py",
+    "tubing_design.py", "sucker_rod.py", "api_5c3_collapse.py",
 )] + [
     "scripts/reports/build_well_tubulars_module_report.py",
     "tests/reporting/test_well_tubulars_module_report.py",
@@ -101,6 +104,22 @@ INVENTORY = {
         "sucker_rod": "Rod product builder. NOT_EVALUATED.",
         "RodTaperSection": "Taper section record. NOT_EVALUATED.",
         "rod_string_goodman": "Goodman check over a tapered string. NOT_EVALUATED.",
+    },
+    "api_5c3_collapse.py": {
+        "formula_factors": "Collapse formula factors A, B, C from yield [psi]. NOT_EVALUATED.",
+        "transition_factors": "Transition collapse factors F, G from yield and A, B. NOT_EVALUATED.",
+        "yield_collapse_pressure": "Yield-strength collapse pressure [psi]. NOT_EVALUATED.",
+        "plastic_collapse_pressure": "Plastic collapse pressure [psi]. NOT_EVALUATED.",
+        "transition_collapse_pressure": "Transition collapse pressure [psi]. NOT_EVALUATED.",
+        "elastic_collapse_pressure": "Elastic collapse pressure [psi]. NOT_EVALUATED.",
+        "collapse_regime_limits": "D/t limits between the collapse regimes. NOT_EVALUATED.",
+        "collapse_pressure_from_factors": "Collapse pressure [psi] and regime for given factors. NOT_EVALUATED.",
+        "pipe_end_areas": "Areas inside the outside and inside diameters. NOT_EVALUATED.",
+        "axial_stress_from_effective_tension": "Axial wall stress from effective tension. NOT_EVALUATED.",
+        "axial_stress_equivalent_yield": "Yield of the axial stress equivalent grade. NOT_EVALUATED.",
+        "equivalent_external_pressure": "Equivalent external pressure with internal pressure. NOT_EVALUATED.",
+        "burst_pressure": "Internal yield pressure with wall tolerance. NOT_EVALUATED.",
+        "fluid_column_pressure": "Pressure at the foot of a fluid column. NOT_EVALUATED.",
     },
 }
 
@@ -212,8 +231,13 @@ def psi(value):
     return f"{value:,.1f}"
 
 
-def df_text(value):
-    return f"{value:.3f}"
+def df_text(value, minimum=None):
+    """Three decimals; beside its minimum, the digits that separate the two (PRO-122)."""
+    if minimum is None:
+        return f"{value:.3f}"
+    from digitalmodel.common.limits import display_round
+    shown = display_round(value, 3, minimum)
+    return f"{shown:.3f}" if round(shown, 3) == shown else f"{shown:.12g}"
 
 
 def bar_figure(checks, frac_triaxial):
@@ -287,7 +311,7 @@ def render(data):
         for r in data["profiles"])
     check_rows = "".join(
         f'<tr><td>{escape(mode)}</td><td>{escape(row["load_case"])}</td><td>{row["rating"]:,.1f}</td>'
-        f'<td>{row["max_load"]:,.1f}</td><td>{row["governing_depth_ft"]:,.0f}</td><td>{df_text(row["min_design_factor"])}</td>'
+        f'<td>{row["max_load"]:,.1f}</td><td>{row["governing_depth_ft"]:,.0f}</td><td>{df_text(row["min_design_factor"], row["required_design_factor"])}</td>'
         f'<td>{row["required_design_factor"]:.2f}</td><td>{row["passes"]}</td><td>[H, S]</td></tr>'
         for mode, row in list(ch.items()) + [("triaxial (frac case, called directly)", ft)])
     env = data["vme_envelope_probe"]
@@ -324,7 +348,7 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }} svg text {{ fill: curr
 <nav aria-label="Report sections"><a href="#s1">Summary</a><a href="#s3">Inputs</a>
 <a href="#s5">Calculation</a><a href="#s7">Results</a><a href="#s8">Limits</a><a href="#s10">Evidence</a></nav>
 <h2 id="s1">1. Summary</h2>
-<p>For a synthetic 10,000 ft well with 5.5 in 23 lb/ft P110 production casing, the public <code>check_production_casing</code> reproduces independent hand arithmetic for every rating, load profile and design factor to floating-point roundoff [H, S, T]. Against the implemented minimums, the frac screen-out governs burst at DF {df_text(burst['min_design_factor'])} (minimum {burst['required_design_factor']:.2f}), evacuation collapse gives DF {df_text(col['min_design_factor'])} (minimum {col['required_design_factor']:.2f}), tension DF {df_text(ten['min_design_factor'])} (minimum {ten['required_design_factor']:.2f}) and the reported triaxial DF is {df_text(tri['min_design_factor'])} (minimum {tri['required_design_factor']:.2f}) [H, S]. These numbers check the arithmetic of the implemented forms and constants; standards conformance is NOT_EVALUATED.</p>
+<p>For a synthetic 10,000 ft well with 5.5 in 23 lb/ft P110 production casing, the public <code>check_production_casing</code> reproduces independent hand arithmetic for every rating, load profile and design factor to floating-point roundoff [H, S, T]. Against the implemented minimums, the frac screen-out governs burst at DF {df_text(burst['min_design_factor'], burst['required_design_factor'])} (minimum {burst['required_design_factor']:.2f}), evacuation collapse gives DF {df_text(col['min_design_factor'], col['required_design_factor'])} (minimum {col['required_design_factor']:.2f}), tension DF {df_text(ten['min_design_factor'], ten['required_design_factor'])} (minimum {ten['required_design_factor']:.2f}) and the reported triaxial DF is {df_text(tri['min_design_factor'], tri['required_design_factor'])} (minimum {tri['required_design_factor']:.2f}) [H, S]. These numbers check the arithmetic of the implemented forms and constants; standards conformance is NOT_EVALUATED.</p>
 <p>The review confirms two open findings and changes no source. F1: the triaxial check always uses the tubing-leak case, although the docstring says it uses the governing burst case; called on the governing frac case, the same function returns DF {df_text(ft['min_design_factor'])} instead of {df_text(tri['min_design_factor'])}. F2: <code>IsotropicVmeEnvelope.compute</code> returns burst points only under compression and collapse points only under tension. Both are listed in section 8.</p>
 <h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody>{history}</tbody></table>
 <h2 id="s2">2. Context and scope</h2>

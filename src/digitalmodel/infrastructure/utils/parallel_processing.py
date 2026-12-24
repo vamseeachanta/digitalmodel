@@ -6,6 +6,7 @@ Default: 30 workers (optimized for OrcaFlex servers with 30+ cores)
 Smart adjustment based on available resources and workload.
 """
 
+import math
 import os
 from multiprocessing import cpu_count
 from typing import Optional, Tuple
@@ -48,6 +49,8 @@ class ParallelProcessingConfig:
             3. Limit to CPU count to prevent oversubscription
             4. Limit to number of tasks if fewer than workers
         """
+        if not (math.isfinite(num_tasks) and num_tasks >= 0):
+            raise ValueError(f"num_tasks must be finite and >= 0, got {num_tasks}")
         available_cores = cpu_count()
         
         # Determine base number of workers

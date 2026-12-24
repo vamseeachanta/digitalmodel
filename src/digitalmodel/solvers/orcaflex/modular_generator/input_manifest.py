@@ -14,10 +14,12 @@ import hashlib
 import json
 from dataclasses import dataclass
 from pathlib import Path, PureWindowsPath
-from typing import Iterable
+from typing import Iterable, Mapping
 
 import yaml
 from yaml.nodes import MappingNode, ScalarNode, SequenceNode
+
+from digitalmodel.common import fast_yaml
 
 MANIFEST_NAME = "input-manifest.json"
 SCHEMA = "orcaflex-input-manifest-v1"
@@ -30,10 +32,42 @@ class InputManifestError(ValueError):
 
 @dataclass(frozen=True)
 class FingerprintCheck:
-    """G0.7 result only; G0.8 revision resolution is not implemented yet."""
+    """Input integrity (G0.7) and separate revision resolution (G0.8)."""
 
     status: str
     findings: tuple[str, ...] = ()
+    revision_status: str = "NOT_EVALUATED"
+
+    @property
+    def qualified(self) -> bool:
+        """Both offline gates passed. Native acceptance is a separate check."""
+        return self.status == self.revision_status == "PASS"
+
+
+RevisionSources = Mapping[str, Path]
+
+
+def _revision_records(sources: RevisionSources | None) -> dict:
+    """Resolve immutable content IDs without publishing paths or source bytes."""
+    if sources is None:
+        return {
+            role: {"status": "NOT_EVALUATED", "reason": "Revision evidence not supplied"}
+            for role in REVISION_ROLES
+        }
+    if not isinstance(sources, Mapping) or set(sources) != set(REVISION_ROLES):
+        raise InputManifestError("Supply generator, template and design_basis together")
+    records = {}
+    for role in REVISION_ROLES:
+        try:
+            path = Path(sources[role])
+            if not path.is_file() or not path.stat().st_size:
+                raise InputManifestError(f"Missing or empty revision source: {role}")
+            with path.open("rb") as stream:
+                digest = hashlib.file_digest(stream, "sha256").hexdigest()
+        except (OSError, TypeError) as exc:
+            raise InputManifestError(f"Cannot read revision source: {role}") from exc
+        records[role] = {"status": "RESOLVED", "id": f"sha256:{digest}"}
+    return records
 
 
 def _canonical_json(value: object) -> bytes:
@@ -75,7 +109,7 @@ def _input_path(root: Path, parent: Path, reference: str) -> Path:
 def _references(content: bytes, name: str) -> tuple[list[str], list[dict[str, str]]]:
     """Use representation nodes so repeated include keys cannot be discarded."""
     try:
-        documents = list(yaml.compose_all(content, Loader=yaml.SafeLoader))
+        documents = fast_yaml.compose_all(content)
     except (yaml.YAMLError, UnicodeError) as exc:
         raise InputManifestError(f"Cannot parse YAML input: {name}") from exc
     references = []
@@ -116,7 +150,9 @@ def _references(content: bytes, name: str) -> tuple[list[str], list[dict[str, st
     return references, unresolved
 
 
-def _capture(root: Path, inputs: Iterable[str]) -> dict:
+def _capture(
+    root: Path, inputs: Iterable[str], revision_sources: RevisionSources | None,
+) -> dict:
     root = root.resolve()
     seed_paths: dict[str, Path] = {}
     for name in inputs:
@@ -166,19 +202,13 @@ def _capture(root: Path, inputs: Iterable[str]) -> dict:
         "unresolved_external_references": sorted(
             unresolved, key=lambda ref: (ref["file"], ref["key"], ref["reference"]),
         ),
-        # C08 requires all three immutable revisions to resolve (AQG r0 G0.8).
-        # No revision value is inferred from a basename, version or mutable ref.
-        "revisions": {
-            role: {
-                "status": "NOT_EVALUATED",
-                "reason": "Revision evidence not supplied",
-            }
-            for role in REVISION_ROLES
-        },
+        "revisions": _revision_records(revision_sources),
     }
 
 
-def write_input_manifest(root: Path, inputs: Iterable[str]) -> Path:
+def write_input_manifest(
+    root: Path, inputs: Iterable[str], *, revision_sources: RevisionSources | None = None,
+) -> Path:
     """Hash explicit seeds and their BaseFile/include closure inside *root*.
 
     Seeds must include every generated file, including unreferenced parameters.
@@ -186,10 +216,13 @@ def write_input_manifest(root: Path, inputs: Iterable[str]) -> Path:
     their uninspectable dependency graphs result in NOT_EVALUATED coverage.
     Other nonempty string fields ending in File/FileName are recorded as
     unresolved external references and also prevent a complete coverage claim.
+    For G0.8 supply the generator release artifact, template and design-basis
+    file (or deterministic source archives) as generator, template and
+    design_basis. The caller identifies the artifacts used for this run.
     The manifest is an integrity record, not a signature or solver attestation.
     """
     root = Path(root).resolve()
-    payload = _capture(root, inputs)
+    payload = _capture(root, inputs, revision_sources)
     if MANIFEST_NAME in payload["files"]:
         raise InputManifestError("The manifest cannot be its own input")
     payload["manifest_sha256"] = hashlib.sha256(_canonical_json(payload)).hexdigest()
@@ -198,12 +231,15 @@ def write_input_manifest(root: Path, inputs: Iterable[str]) -> Path:
     return path
 
 
-def verify_input_manifest(root: Path) -> FingerprintCheck:
+def verify_input_manifest(
+    root: Path, *, revision_sources: RevisionSources | None = None,
+) -> FingerprintCheck:
     """Independently re-read the seed closure and recompute all file hashes.
 
     PASS requires matching declared YAML composition inputs and no opaque or
-    unresolved file references (C07). Callers must inspect revisions separately;
-    C08 remains NOT_EVALUATED in this slice.
+    unresolved file references (C07). Use qualified for combined C07/C08
+    acceptance. Supply independently retrieved artifacts to resolve recorded
+    revisions. The verifier never opens paths from revision metadata.
     """
     root = Path(root).resolve()
     try:
@@ -215,7 +251,7 @@ def verify_input_manifest(root: Path) -> FingerprintCheck:
             isinstance(name, str) for name in roots
         ):
             raise InputManifestError("Invalid manifest roots")
-        current = _capture(root, roots)
+        current = _capture(root, roots, revision_sources)
         recorded_files = recorded.get("files")
         if not isinstance(recorded_files, dict):
             raise InputManifestError("Invalid manifest file records")
@@ -232,10 +268,17 @@ def verify_input_manifest(root: Path) -> FingerprintCheck:
         digest = recorded.pop("manifest_sha256", None)
         if digest != hashlib.sha256(_canonical_json(recorded)).hexdigest():
             findings.append("Manifest metadata fingerprint mismatch")
+        if recorded.get("revisions") != current["revisions"]:
+            revisions = recorded.get("revisions")
+            for role, expected in current["revisions"].items():
+                if not isinstance(revisions, dict) or revisions.get(role) != expected:
+                    findings.append(f"Unresolved or mismatched revision: {role}")
+            return FingerprintCheck("FAIL", tuple(findings), "FAIL")
         if recorded != current:
             findings.append("Manifest differs from recomputed input evidence")
         if findings:
             return FingerprintCheck("FAIL", tuple(findings))
+        revision_status = "PASS" if revision_sources is not None else "NOT_EVALUATED"
         opaque = current["opaque_dependencies"]
         unresolved = current["unresolved_external_references"]
         if opaque or unresolved:
@@ -246,8 +289,9 @@ def verify_input_manifest(root: Path) -> FingerprintCheck:
                     f"Unresolved external reference: {ref['file']} ({ref['key']})"
                     for ref in unresolved
                 ),
+                revision_status,
             )
-        return FingerprintCheck("PASS")
+        return FingerprintCheck("PASS", revision_status=revision_status)
     except (OSError, ValueError, TypeError) as exc:
         # Do not expose absolute filesystem paths or parser snippets in reports.
         message = (

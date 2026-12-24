@@ -10,6 +10,7 @@ Compatible with OrcaFlex import requirements.
 
 from dataclasses import asdict, dataclass
 from typing import Dict, List, Literal, Optional, Union
+import math
 import numpy as np
 from enum import Enum
 
@@ -77,6 +78,24 @@ DAMPING_UNITS: Dict[str, str] = {
     "coupling": Unit.DAMPING_COUPLING.value,       # N.s/rad
     "angular": Unit.DAMPING_ANGULAR.value,         # N.m.s/rad
 }
+
+
+def require_water_depth(value: object) -> float:
+    """Return a water depth in metres; ``math.inf`` is deep water.
+
+    ``"infinite"`` is accepted for deep water. An unknown, zero, negative or
+    NaN depth raises ValueError: 0 m is not a stand-in for "unknown" or
+    "infinite" (issue #4979, D1-06 and D2-15).
+    """
+    if isinstance(value, str) and value.strip().lower() in ("infinite", "inf", "deep"):
+        return math.inf
+    if isinstance(value, (int, float, np.number)) and not isinstance(value, bool):
+        depth = float(value)
+        if depth > 0:  # False for NaN
+            return depth
+    raise ValueError(
+        f"water depth must be positive (m) or 'infinite', got {value!r}"
+    )
 
 
 @dataclass
@@ -233,8 +252,10 @@ class HydrodynamicMatrix:
     source: Literal["solver", "placeholder", "unknown"] = "unknown"
 
     def __post_init__(self):
-        """Validate matrix dimensions"""
-        assert self.matrix.shape == (6, 6), f"Matrix must be 6x6, got {self.matrix.shape}"
+        """Validate matrix dimensions (explicit raise: holds under ``python -O``)."""
+        shape = self.matrix.shape
+        if shape != (6, 6):
+            raise ValueError(f"Matrix must be 6x6, got {shape}")
 
     def get_coupling(self, dof_i: DOF, dof_j: DOF) -> float:
         """Get coupling coefficient between two DOFs"""

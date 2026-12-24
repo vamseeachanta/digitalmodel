@@ -509,14 +509,17 @@ class OrcaflexUtilities:
     def get_wave_peak_enhancement_factor_by_region(self, cfg_peakedness):
         cfg_tempate = {"region": "Gayana", "tp": 10}
 
-        peakedness = 0
-        if cfg_peakedness["region"] == "Gayana":
-            if cfg_peakedness["tp"] < 10:
-                peakedness = 2
-            else:
-                peakedness = 8
-
-        return peakedness
+        if cfg_peakedness["region"] != "Gayana":
+            # The previous fallback returned 0, which is not a JONSWAP peak
+            # enhancement factor (gamma >= 1) and fed Tz and Hmax (#4966).
+            raise ValueError(
+                f"No peak enhancement factor is tabulated for region "
+                f"{cfg_peakedness['region']!r}"
+            )
+        tp = float(cfg_peakedness["tp"])
+        if not math.isfinite(tp) or tp <= 0:
+            raise ValueError(f"tp must be positive and finite, got {cfg_peakedness['tp']!r}")
+        return 2 if tp < 10 else 8
 
     def get_theoretical_wave_peak_enhancement_factor(self, cfg_peakedness):
         cfg_tempate = {"hs": 2.5, "tp": 10}
@@ -745,9 +748,9 @@ class OrcaflexUtilities:
     ):
         # TODO CLean up, unused
         filename = self.simulation_filenames[fileIndex]
-        filename_components = filename.split(".")
-        filename_without_extension = filename.replace("." + filename_components[-1], "")
-        if len(filename_components) > 1:
+        # Suffix-aware split (#2315), as in get_filename_without_extension.
+        filename_without_extension, extension = os.path.splitext(filename)
+        if extension:
             input_files_with_extension.append(filename)
             input_files_without_extension.append(filename_without_extension)
             if self.cfg["orcaflex"]["analysis"]["simulation"]:
@@ -755,10 +758,10 @@ class OrcaflexUtilities:
             if self.cfg["orcaflex"]["analysis"]["static"]:
                 analysis_type.append("statics")
         elif os.path.isfile(filename_without_extension + ".sim"):
+            # Postprocessing reads the simulation file that was found, not a
+            # model data (.yml) file that may not exist (#2315).
             input_files_without_extension.append(filename_without_extension)
-            input_files_with_extension.append(
-                input_files_without_extension[fileIndex] + ".yml"
-            )
+            input_files_with_extension.append(filename_without_extension + ".sim")
             if self.cfg["orcaflex"]["analysis"]["simulation"]:
                 analysis_type.append("simulation")
             if self.cfg["orcaflex"]["analysis"]["static"]:

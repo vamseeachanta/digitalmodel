@@ -5,6 +5,7 @@ import re
 from dataclasses import replace
 from pathlib import Path
 
+import numpy as np
 import pytest
 import yaml
 
@@ -28,14 +29,16 @@ def test_qualitative_rbi_and_interval_worked_case(campaign):
         (1, "PIPE-03", 5, "E", 25, "HIGH"),
         (2, "PIPE-04", 5, "D", 20, "HIGH"),
         (3, "PIPE-05", 5, "C", 15, "MEDIUM-HIGH"),
-        (4, "PIPE-02", 2, "C", 6, "MEDIUM"),
+        # #5415 (PRO-121): t_c from the wall outside the flaw; PIPE-02 RSF
+        # 1.000 -> 0.892 (below 0.9), PoF 2 -> 4, risk 6 -> 12.
+        (4, "PIPE-02", 4, "C", 12, "MEDIUM-HIGH"),
         (5, "PIPE-01", 1, "A", 1, "LOW"),
     ]
     assert [r["inputs"]["remaining_life_yr"] for r in register] == pytest.approx(
         [0, 0, 7.5, 22, 42.5], abs=1e-9
     )
     assert [r["recommended_interval_yr"] for r in register] == pytest.approx(
-        [0, 0, 3.75, 6, 8], abs=1e-9
+        [0, 0, 3.75, 4, 8], abs=1e-9
     )
     # Incomplete coverage calls for action now, even with a passing strength screen.
     assert [r["next_inspection_interval_yr"] for r in register] == pytest.approx(
@@ -49,8 +52,10 @@ def test_qualitative_rbi_and_interval_worked_case(campaign):
     assert register[4]["half_life_interval_yr"] == pytest.approx(21.25)
     field = result["sufficiency"]
     assert [(r["assessment_type"], r["status"], r["verdict"]) for r in field] == [
-        ("GML", "SUFFICIENT", "ACCEPT"), ("LML", "TAKE_MORE", "ACCEPT"),
-        ("LML", "ESCALATE", "REPAIR"), ("GML", "ESCALATE", "REPAIR"),
+        # #5415: PIPE-02 RSF 0.892 and PIPE-03 RSF 0.812 (was 0.991) are below
+        # RSFa 0.9, so both re-rate; PIPE-03 was REPAIR.
+        ("GML", "SUFFICIENT", "ACCEPT"), ("LML", "TAKE_MORE", "RE_RATE"),
+        ("LML", "ESCALATE", "RE_RATE"), ("GML", "ESCALATE", "REPAIR"),
         ("GML", "SUFFICIENT", "ACCEPT"),
     ]
     assert field[1]["actions"][0]["action"] == "densify_readings"
@@ -62,9 +67,10 @@ def test_repair_category_examples_are_joined_by_id_and_verdict(campaign):
     repairs = result["repair_recommendations"]
     assert set(repairs) == {
         r["component_id"] for r in result["sufficiency"] if r["verdict"] == "REPAIR"
-    } == {"PIPE-03", "PIPE-04"}
+    } == {"PIPE-04"}
+    # #5415 (PRO-121): PIPE-03 re-rates (RSF 0.812 < 0.9) instead of REPAIR, so
+    # its Type A recommendation (classes C and D, 3 years) is no longer issued.
     for key, defect, classes, interval in (
-        ("PIPE-03", "Type A", ["C", "D"], 3),
         ("PIPE-04", "Type B", ["A"], 5),
     ):
         repair = repairs[key]
@@ -72,9 +78,7 @@ def test_repair_category_examples_are_joined_by_id_and_verdict(campaign):
         assert repair["candidate_classes"] == classes
         assert set(repair["excluded"]) == set("ABCDE") - set(classes)
         assert repair["reinspection_interval_yr"] == interval
-    # Clearing the thin spot removes the recommendation despite unchanged context.
-    campaign["components"][2]["grid"][2][2] = 0.33
-    assert set(run_campaign(campaign)["repair_recommendations"]) == {"PIPE-04"}
+    assert "PIPE-03" not in repairs
 
 
 def test_offline_workflow_matches_published_report():
@@ -87,10 +91,11 @@ def test_offline_workflow_matches_published_report():
     assert report.encode() == REPORT.read_bytes()
     assert report.count("<html") == 1
     assert "http" not in report and "<script" not in report
-    assert report.count("Composite Repair Recommendation") == 2
+    assert report.count("Composite Repair Recommendation") == 1  # PIPE-04 (#5415)
     for item in ("TAKE_MORE", "Densify readings (×3)", "RBI rank register",
-                 "Next inspection", "Type A", "Type B", "3.75"):
+                 "Next inspection", "Type B", "3.75"):
         assert item in report
+    assert "Type A" not in report  # PIPE-03 re-rates since #5415 (PRO-121)
 
 
 def test_explicit_zero_rate_and_escaped_identifiers(campaign):
@@ -190,7 +195,7 @@ def test_equal_score_ranks_shortest_life_first_and_handles_mm(campaign):
     campaign["components"] = [first, second]
     result = run_campaign(campaign)
     assert [(r["component_id"], r["risk_score"]) for r in result["rbi_rank_register"]] == [
-        ("PIPE-02", 4), ("PIPE-01", 4),
+        ("PIPE-02", 8), ("PIPE-01", 4),  # PIPE-02 PoF 4 since #5415 (was 2)
     ]
     assert not result["repair_recommendations"]
     assert "Composite Repair Recommendation" not in result["report_html"]
@@ -213,7 +218,9 @@ def test_missing_or_invalid_rate_cannot_be_assumed_zero(campaign, rate):
 
 def test_unsupported_flaw_is_not_ranked(campaign):
     campaign["components"][2]["row_spacing_in"] = 100
-    with pytest.raises(ValueError, match="PIPE-03.*ESCALATE"):
+    # #5415: the flaw now enters the RSF (Rt < 1), so the Folias lambda cap
+    # flags it and RBI screening refuses it as an unestablished basis.
+    with pytest.raises(ValueError, match="PIPE-03.*ESCALATE|FOLIAS_LAMBDA_GT_20"):
         run_campaign(campaign)
 
 
@@ -225,10 +232,59 @@ def test_invalid_readings_are_not_ranked(campaign, reading):
 
 
 def test_repair_needs_explicit_operating_evidence(campaign):
-    context = campaign["components"][2]["repair_context"]
+    # PIPE-04 is the REPAIR component since #5415 (PIPE-03 re-rates).
+    context = campaign["components"][3]["repair_context"]
     context["through_wall_within_repair_life"] = "false"
     with pytest.raises(ValueError, match="must be a boolean"):
         run_campaign(campaign)
     del context["through_wall_within_repair_life"]
-    with pytest.raises(ValueError, match="PIPE-03.*repair_context"):
+    with pytest.raises(ValueError, match="PIPE-04.*repair_context"):
         run_campaign(campaign)
+
+
+@pytest.mark.parametrize("breach", ["active_leak", "through_wall_now"])
+def test_breached_wall_is_never_re_rated(campaign, breach):
+    # #5470 (PRO-143): PIPE-03 re-rates on wall loss alone (RSF 0.812 < 0.9).
+    # A stated leak or through-wall defect makes it REPAIR, without a re-rated
+    # pressure, and its repair context then reaches the composite repair screen.
+    campaign["components"][2]["repair_context"][breach] = True
+    result = run_campaign(campaign)
+    verdicts = {r["component_id"]: r["verdict"] for r in result["sufficiency"]}
+    assert verdicts["PIPE-03"] == "REPAIR"
+    entry = next(r for r in result["rbi_rank_register"] if r["component_id"] == "PIPE-03")
+    assert entry["next_inspection_interval_yr"] == 0.0
+    assert entry["next_inspection_basis"] == "REPAIR"
+    repair = result["repair_recommendations"]["PIPE-03"]
+    # A through-wall defect is ISO/TS 24817 Type B; only class A seals it.
+    assert (repair["iso_defect_type"], repair["candidate_classes"]) == ("Type B", ["A"])
+    assert not any("PIPE-03" in e["input"] for e in result["inputs_not_used"])
+
+
+@pytest.mark.parametrize("breach", ["active_leak", "through_wall_now"])
+def test_breach_overrides_accept_and_keeps_screen_verdict(campaign, breach):
+    from digitalmodel.asset_integrity.assessment import FFSComponent, assess_component
+
+    row = campaign["components"][0]  # PIPE-01, ACCEPT on wall loss
+    context = {**campaign["components"][2]["repair_context"], breach: True}
+    result = assess_component(
+        FFSComponent(**row["component"]), np.array(row["grid"]),
+        row_spacing_in=row["row_spacing_in"], repair_context=context,
+    )
+    assert result.verdict == "REPAIR"
+    assert result.decision["screen_verdict"] == "ACCEPT"
+    assert result.decision["breached_by"] == [breach]
+    assert result.decision["rerated_mawp_psi"] is None
+    assert result.repair_recommendation is not None
+    assert not result.passes
+
+
+def test_unused_repair_inputs_are_named_one_by_one(campaign):
+    result = run_campaign(campaign)
+    named = {e["input"].rsplit(".", 1)[1] for e in result["inputs_not_used"]
+             if e["input"].startswith("ffs_campaign.components[PIPE-03]")}
+    assert named == {"pressure_psi", "defect_type", "service", "temperature_f",
+                     "repair_life_yr", "through_wall_within_repair_life", "axial_load"}
+    assert all("RE_RATE" in e["reason"] for e in result["inputs_not_used"])
+    # The repair route stays exercised by the example: PIPE-04 reaches it.
+    assert result["repair_recommendations"]["PIPE-04"]["candidate_classes"] == ["A"]
+    assert not any("PIPE-04" in e["input"] for e in result["inputs_not_used"])

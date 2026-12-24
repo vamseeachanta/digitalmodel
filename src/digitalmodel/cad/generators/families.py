@@ -77,6 +77,19 @@ def weld_neck_flange(od, thickness, hub_base_d, hub_weld_d, length_thru_hub, bol
 
 def weld_neck_flange_volume(od, thickness, hub_base_d, hub_weld_d, length_thru_hub, bolt_circle, n_bolts,
                             bolt_hole_d, bore, raised_face_d=None, raised_face_h=0.0):
+    # #5364: refuse NaN and values with no physical meaning.
+    v = float(thickness)
+    if not (math.isfinite(v) and v > 0):
+        raise ValueError(f"thickness must be finite and > 0, got {thickness!r}")
+    v = float(hub_base_d)
+    if not (math.isfinite(v) and v > 0):
+        raise ValueError(f"hub_base_d must be finite and > 0, got {hub_base_d!r}")
+    v = float(hub_weld_d)
+    if not (math.isfinite(v) and v > 0):
+        raise ValueError(f"hub_weld_d must be finite and > 0, got {hub_weld_d!r}")
+    v = float(n_bolts)
+    if not (math.isfinite(v) and v >= 0 and float(v).is_integer()):
+        raise ValueError(f"n_bolts must be a whole number >= 0, got {n_bolts!r}")
     rf = raised_face_h if raised_face_d else 0.0
     disk = math.pi / 4 * od ** 2 * (thickness - rf)
     face = math.pi / 4 * raised_face_d ** 2 * rf if rf > 0 else 0.0
@@ -108,6 +121,13 @@ def plate_flange(od, bore, thickness, bolt_circle, n_bolts, bolt_hole_d):
 
 
 def plate_flange_volume(od, bore, thickness, bolt_circle, n_bolts, bolt_hole_d):
+    # #5364: refuse NaN and values with no physical meaning.
+    v = float(thickness)
+    if not (math.isfinite(v) and v > 0):
+        raise ValueError(f"thickness must be finite and > 0, got {thickness!r}")
+    v = float(n_bolts)
+    if not (math.isfinite(v) and v >= 0 and float(v).is_integer()):
+        raise ValueError(f"n_bolts must be a whole number >= 0, got {n_bolts!r}")
     return math.pi / 4 * thickness * (od ** 2 - bore ** 2 - n_bolts * bolt_hole_d ** 2)
 
 
@@ -194,6 +214,18 @@ def hex_nut(across_flats, thickness, thread_d, chamfer_d=None, chamfer_angle=30.
 
 
 def hex_nut_volume(across_flats, thickness, thread_d, chamfer_d=None, chamfer_angle=30.0, csk_d=None, csk_angle=90.0):
+    # #5364: refuse NaN and values with no physical meaning.
+    # #5364: refuse NaN and values with no physical meaning.
+    v = float(thread_d)
+    if not (math.isfinite(v) and v > 0):
+        raise ValueError(f"thread_d must be finite and > 0, got {thread_d!r}")
+    if csk_d is not None and not (math.isfinite(float(csk_d)) and float(csk_d) >= 0):
+        raise ValueError(f"csk_d must be finite and >= 0, got {csk_d!r}")
+    if csk_angle is not None and not (math.isfinite(float(csk_angle)) and float(csk_angle) >= 0):
+        raise ValueError(f"csk_angle must be finite and >= 0, got {csk_angle!r}")
+    v = float(thickness)
+    if not (math.isfinite(v) and v > 0):
+        raise ValueError(f"thickness must be finite and > 0, got {thickness!r}")
     v = (math.sqrt(3) / 2 * across_flats ** 2 - math.pi / 4 * thread_d ** 2) * thickness
     if chamfer_d:
         v -= 2 * _chamfer_loss(across_flats, chamfer_d, chamfer_angle)
@@ -226,6 +258,16 @@ def hex_bolt(d, length, head_across_flats, head_height, chamfer_d=None, chamfer_
 
 
 def hex_bolt_volume(d, length, head_across_flats, head_height, chamfer_d=None, chamfer_angle=30.0, tip_chamfer=0.0):
+    # #5364: refuse NaN and values with no physical meaning.
+    v = float(length)
+    if not (math.isfinite(v) and v > 0):
+        raise ValueError(f"length must be finite and > 0, got {length!r}")
+    v = float(head_height)
+    if not (math.isfinite(v) and v > 0):
+        raise ValueError(f"head_height must be finite and > 0, got {head_height!r}")
+    v = float(tip_chamfer)
+    if not (math.isfinite(v) and v >= 0):
+        raise ValueError(f"tip_chamfer must be finite and >= 0, got {tip_chamfer!r}")
     v = math.sqrt(3) / 2 * head_across_flats ** 2 * head_height + math.pi / 4 * d ** 2 * length
     if chamfer_d:
         v -= _chamfer_loss(head_across_flats, chamfer_d, chamfer_angle)
@@ -271,6 +313,10 @@ def pin(d, length, chamfer=0.0, head_d=0.0, head_h=0.0):
 
 
 def pin_volume(d, length, chamfer=0.0, head_d=0.0, head_h=0.0):
+    # #5364: refuse NaN and values with no physical meaning.
+    v = float(length)
+    if not (math.isfinite(v) and v > 0):
+        raise ValueError(f"length must be finite and > 0, got {length!r}")
     r, c = d / 2, chamfer
 
     def chamfer_loss():  # cylinder r, height c minus frustum r -> r - c
@@ -329,6 +375,16 @@ def padeye(base_width, hole_height, thickness, hole_d, cheek_d=0.0, cheek_t=0.0)
 
 
 def padeye_volume(base_width, hole_height, thickness, hole_d, cheek_d=0.0, cheek_t=0.0):
+    # #5364: refuse NaN and values with no physical meaning.
+    v = float(base_width)
+    if not (math.isfinite(v) and v > 0):
+        raise ValueError(f"base_width must be finite and > 0, got {base_width!r}")
+    v = float(hole_height)
+    if not (math.isfinite(v) and v > 0):
+        raise ValueError(f"hole_height must be finite and > 0, got {hole_height!r}")
+    v = float(thickness)
+    if not (math.isfinite(v) and v > 0):
+        raise ValueError(f"thickness must be finite and > 0, got {thickness!r}")
     r = base_width / 2
     plate = (base_width * hole_height + math.pi * r * r / 2 - math.pi / 4 * hole_d ** 2) * thickness
     cheeks = 2 * math.pi / 4 * (cheek_d ** 2 - hole_d ** 2) * cheek_t if cheek_d > 0 and cheek_t > 0 else 0.0
@@ -371,6 +427,19 @@ def clamp_segment(inner_d, outer_d, length, lug_width, lug_thickness, bolt_hole_
 
 
 def clamp_segment_volume(inner_d, outer_d, length, lug_width, lug_thickness, bolt_hole_d=0.0, n_bolts_per_lug=0):
+    # #5364: refuse NaN and values with no physical meaning.
+    v = float(outer_d)
+    if not (math.isfinite(v) and v > 0):
+        raise ValueError(f"outer_d must be finite and > 0, got {outer_d!r}")
+    v = float(length)
+    if not (math.isfinite(v) and v > 0):
+        raise ValueError(f"length must be finite and > 0, got {length!r}")
+    v = float(lug_width)
+    if not (math.isfinite(v) and v > 0):
+        raise ValueError(f"lug_width must be finite and > 0, got {lug_width!r}")
+    v = float(lug_thickness)
+    if not (math.isfinite(v) and v > 0):
+        raise ValueError(f"lug_thickness must be finite and > 0, got {lug_thickness!r}")
     ri, ro, t = inner_d / 2, outer_d / 2, lug_thickness
 
     def strip(r):  # area of the disc of radius r with 0 <= y <= t, x >= 0
@@ -384,7 +453,164 @@ def clamp_segment_volume(inner_d, outer_d, length, lug_width, lug_thickness, bol
     return area * length - holes
 
 
+# ---------------------------------------------------------------- pipe runs
+
+
+def _pipe_path(points, bend_radii):
+    """Centreline of a pipe run: [("line", p, q)] and [("arc", p, q, tangent, radius, angle)] pieces.
+
+    Each corner is a tangent arc of its bend radius, or a mitre when the radius is 0.
+    """
+    pts = [tuple(float(c) for c in p) for p in points]
+    if len(pts) < 2:
+        raise ValueError("a pipe run needs at least 2 points")
+    n = len(pts) - 2
+    radii = [float(bend_radii)] * n if isinstance(bend_radii, (int, float)) else [float(r) for r in bend_radii]
+    if len(radii) != n:
+        raise ValueError(f"{n} corners but {len(radii)} bend radii")
+    for k, r in enumerate(radii):
+        # A negative radius moved the tangent points past the corner and left the pieces
+        # disconnected, so the expected volume and the solid disagreed (review of #5214).
+        if not (math.isfinite(r) and r >= 0.0):
+            raise ValueError(f"bend radius {k + 1} must be finite and at least 0 (0 makes a "
+                             f"mitre), got {r!r}")
+
+    def along(p, d, s):
+        return tuple(a + b * s for a, b in zip(p, d))
+
+    size = max(math.dist(pts[0], p) for p in pts)
+    dirs, lens = [], []
+    for p, q in zip(pts, pts[1:]):
+        length = math.dist(p, q)
+        if length <= 1e-9 * size:
+            raise ValueError("two consecutive points coincide")
+        lens.append(length)
+        dirs.append(tuple((b - a) / length for a, b in zip(p, q)))
+    out, at, used = [], pts[0], 0.0  # used = length of this leg taken by the previous bend
+    for k, r in enumerate(radii):
+        cos = max(-1.0, min(1.0, sum(a * b for a, b in zip(dirs[k], dirs[k + 1]))))
+        angle = math.acos(cos)
+        if angle > math.pi - 1e-6:
+            raise ValueError("a corner turns back on itself; use two corners for a U-bend")
+        t = r * math.tan(angle / 2)
+        straight = lens[k] - used - t
+        if straight < -1e-6 * size:
+            raise ValueError(f"the bends at both ends of leg {k + 1} do not fit in its length "
+                             f"({lens[k]:g}: {used:g} + {t:g} needed)")
+        corner = pts[k + 1]
+        start, end = along(corner, dirs[k], -t), along(corner, dirs[k + 1], t)
+        if straight > 1e-7 * size:
+            out.append(("line", at, start))
+        if t > 0:
+            out.append(("arc", start, end, dirs[k], r, angle))
+        at, used = end, t
+    straight = lens[-1] - used
+    if straight < -1e-6 * size:
+        raise ValueError(f"the last bend does not fit in its leg ({lens[-1]:g}: {used:g} needed)")
+    if straight > 1e-7 * size:
+        out.append(("line", at, pts[-1]))
+    return out, dirs[0]
+
+
+def pipe_run(od, points, bore=0.0, bend_radii=0.0):
+    """Round pipe, tube or bar along a path of centreline points.
+
+    bend_radii: centreline radius at each corner (one value for all, or a list); 0 makes a mitre.
+    The ends are cut square. A U-bend needs two corners.
+    """
+    if not 0 <= bore < od:
+        raise ValueError("bore must be at least 0 and smaller than od")
+    b = _b3d()
+    pieces, first = _pipe_path(points, bend_radii)
+    edges, at = [], pieces[0][1]
+    for pc in pieces:  # chained, so that neighbouring edges share their end point exactly
+        if pc[0] == "line":
+            edges.append(b.Edge.make_line(at, pc[2]))
+        else:
+            edges.append(b.Edge.make_tangent_arc(at, pc[3], pc[2]))
+        at = pc[2]
+    plane = b.Plane(origin=pieces[0][1], z_dir=first)
+    inner = [b.Wire.make_circle(bore / 2, plane)] if bore > 0 else []
+    face = b.Face(b.Wire.make_circle(od / 2, plane), inner)
+    return b.sweep(face, path=b.Wire(edges), transition=b.Transition.RIGHT)
+
+
+def pipe_run_volume(od, points, bore=0.0, bend_radii=0.0):
+    """Section area times centreline length. Exact for bends (Pappus) and for mitres (cut on the bisector)."""
+    pieces, _ = _pipe_path(points, bend_radii)
+    length = sum(math.dist(p[1], p[2]) if p[0] == "line" else p[4] * p[5] for p in pieces)
+    return math.pi / 4 * (od ** 2 - bore ** 2) * length
+
+
 # ---------------------------------------------------------------- registry
+
+# ---------------------------------------------------------------- L bracket (#5906)
+
+
+def _l_bracket_check(length, width, thickness, flange_height, flange_thickness, fillet_r):
+    """Refuse an L bracket that cannot be built: non-finite or non-positive sizes, or a root
+    fillet that does not fit between the arm top and the flange top or along the arm."""
+    vals = dict(length=length, width=width, thickness=thickness, flange_height=flange_height,
+                flange_thickness=flange_thickness)
+    for name, v in vals.items():
+        v = float(v)
+        if not (math.isfinite(v) and v > 0):
+            raise ValueError(f"{name} must be finite and > 0, got {v!r}")
+    r = float(fillet_r)
+    if not (math.isfinite(r) and r >= 0):
+        raise ValueError(f"fillet_r must be finite and >= 0, got {fillet_r!r}")
+    if flange_height <= thickness:
+        raise ValueError("flange_height must exceed the arm thickness")
+    if r >= flange_height - thickness or r >= length:
+        raise ValueError("fillet_r must be smaller than flange_height - thickness and than length")
+
+
+def l_bracket_profile(length, width, thickness, flange_height, flange_thickness, fillet_r=0.0):
+    """Closed (x, z) outline of the L bracket, counter-clockwise, as a list of segments.
+
+    Each segment is ``("line", p0, p1)`` or ``("arc", p0, centre, p1)`` (a quarter circle).
+    The flange (wall plate) occupies x in [-flange_thickness, 0], z in [0, flange_height];
+    the arm occupies x in [0, length], z in [0, thickness]; the concave root corner at
+    (0, thickness) carries a fillet of radius ``fillet_r``. The solid is this outline
+    extruded along +y by ``width``. Shared by the build123d solid and the gmsh mesher.
+    """
+    _l_bracket_check(length, width, thickness, flange_height, flange_thickness, fillet_r)
+    L, t, h, tf, r = length, thickness, flange_height, flange_thickness, fillet_r
+    segs = [("line", (-tf, 0.0), (L, 0.0)), ("line", (L, 0.0), (L, t))]
+    if r > 0:
+        segs += [("line", (L, t), (r, t)), ("arc", (r, t), (r, t + r), (0.0, t + r)),
+                 ("line", (0.0, t + r), (0.0, h))]
+    else:
+        segs += [("line", (L, t), (0.0, t)), ("line", (0.0, t), (0.0, h))]
+    segs += [("line", (0.0, h), (-tf, h)), ("line", (-tf, h), (-tf, 0.0))]
+    return segs
+
+
+def l_bracket(length, width, thickness, flange_height, flange_thickness, fillet_r=0.0):
+    """L bracket: a wall flange and a cantilever arm, one extruded outline (see
+    ``l_bracket_profile``). Fixed face x = -flange_thickness, arm tip face x = length,
+    width along +y from y = 0. Generic proportions, not taken from a standard."""
+    b = _b3d()
+    edges = []
+    for seg in l_bracket_profile(length, width, thickness, flange_height, flange_thickness, fillet_r):
+        if seg[0] == "line":
+            (x0, z0), (x1, z1) = seg[1], seg[2]
+            edges.append(b.Edge.make_line(b.Vector(x0, 0, z0), b.Vector(x1, 0, z1)))
+        else:
+            (x0, z0), (cx, cz), (x1, z1) = seg[1], seg[2], seg[3]
+            a = math.radians(-45.0)  # arc midpoint, bisecting the quarter circle towards the corner
+            mid = b.Vector(cx + fillet_r * math.sin(a), 0, cz + fillet_r * -math.cos(a))
+            edges.append(b.Edge.make_three_point_arc(b.Vector(x0, 0, z0), mid, b.Vector(x1, 0, z1)))
+    face = b.Face(b.Wire(edges))
+    return b.extrude(face, amount=width, dir=(0, 1, 0))
+
+
+def l_bracket_volume(length, width, thickness, flange_height, flange_thickness, fillet_r=0.0):
+    """Flange plus arm plus the root fillet fill, (r^2 - pi r^2 / 4), times the width."""
+    _l_bracket_check(length, width, thickness, flange_height, flange_thickness, fillet_r)
+    area = flange_thickness * flange_height + length * thickness + fillet_r ** 2 * (1 - math.pi / 4)
+    return area * width
+
 
 GENERATORS = {
     "weld_neck_flange": (weld_neck_flange, weld_neck_flange_volume),
@@ -397,6 +623,8 @@ GENERATORS = {
     "stepped_hub": (stepped_hub, stepped_hub_volume),
     "padeye": (padeye, padeye_volume),
     "clamp_segment": (clamp_segment, clamp_segment_volume),
+    "pipe_run": (pipe_run, pipe_run_volume),
+    "l_bracket": (l_bracket, l_bracket_volume),
 }
 
 

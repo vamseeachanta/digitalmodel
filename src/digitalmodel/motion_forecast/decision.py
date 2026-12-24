@@ -29,6 +29,7 @@ from digitalmodel.decision_spine import (  # noqa: F401
     _classify,
     _first_crossing,
 )
+from digitalmodel.common.limits import within_limit
 
 from .criteria import Criterion
 from .derived import compute_governing
@@ -79,9 +80,9 @@ def rolling_decision(
     current = float(v[0])
 
     state = _classify(current, criterion.caution, criterion.limit)
-    lead_caution = 0.0 if current > criterion.caution else _first_crossing(
+    lead_caution = 0.0 if not within_limit(current, criterion.caution) else _first_crossing(
         t, v, criterion.caution, now)
-    lead_no_go = 0.0 if current > criterion.limit else _first_crossing(
+    lead_no_go = 0.0 if not within_limit(current, criterion.limit) else _first_crossing(
         t, v, criterion.limit, now)
 
     # Fail-closed: a non-finite governing value anywhere is unsafe -> NO-GO now.

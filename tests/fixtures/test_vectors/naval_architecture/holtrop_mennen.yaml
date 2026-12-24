@@ -1,95 +1,68 @@
-source_type: unverified_legacy_fixture
-source_description: "Legacy resistance predictions without a traced worked example"
-extracted_date: "2026-03-20"
-# This metadata is not a source-access or accuracy certificate.
-qualification:
-  reference_status: unverified_approximate_fixture_values
-  reason: >-
-    The expected coefficients, form-factor bounds and tolerance have not been
-    traced to an accessible primary worked example with method version, scale
-    and rounding precision. Agreement cannot establish engineering accuracy.
-  input_basis: "assumed, based on previous experience"
-  use_as_test_meaning: >-
-    true selects a row for reference-check reporting, not an engineering accuracy
-    assertion; false emits a DISABLED record without evaluating its targets.
-  tolerance_basis: >-
-    ct_tolerance_pct is unverified legacy metadata, not an enforced pass/fail
-    criterion while reference_status is unverified_approximate_fixture_values.
-  required_sources:
-    - "An approximate power prediction method (1982), equations and worked example"
-    - "A statistical re-analysis of resistance and propulsion data (1984), revision equations"
+source_type: paper
+source_description: "Holtrop and Mennen (1982), section 5, numerical example, p. 170"
+extracted_date: "2026-12-19"
 category: "naval_architecture"
 subcategory: "resistance_prediction"
 
+references:
+  - "Holtrop, J. and Mennen, G.G.J. (1982). An approximate power prediction method. International Shipbuilding Progress 29 (335), pp. 166-170. DOI 10.3233/ISP-1982-2933501."
+source_url: "https://moodle2.units.it/pluginfile.php/493107/mod_resource/content/0/Holtrop%20calcolo%20statistico%20resistenza.pdf"
+source_sha256: "3bcdf4138a95bfa7813b360279bcbb746975b757af4cc4b669bc2261521210da"
+
+# The paper states seawater of 1025 kg/m3 at 15 deg C (p. 169). It prints neither
+# its viscosity nor its gravity value; these two are the constants of the code.
 constants:
-  rho_sw: 1025.0       # kg/m^3 seawater density
-  nu_sw: 1.1892e-6     # m^2/s kinematic viscosity at 15C
+  rho_sw: 1025.0       # kg/m^3
+  nu_sw: 1.1892e-6     # m^2/s
   g: 9.80665           # m/s^2
 
 test_cases:
-  - id: series60_cb060
-    description: "Series 60 Cb=0.60 hull at Fn=0.224"
-    inputs:
-      lwl: 121.92
-      beam: 16.26
-      draft: 6.50
-      cb: 0.60
-      cm: 0.977
-      cwp: 0.70
-      cp: 0.614
-      lcb_pct: -2.02
-      cstern: 0
-      speed_ms: 7.72
-      abt: 0.0
-      tf: 6.50
-      at: 0.0
-      hb: 0.0
-    outputs:
-      froude_number: 0.224
-      ct_approx: 0.00385
-      ct_tolerance_pct: 15.0
-    use_as_test: true
-
-  - id: tanker_cb080
-    description: "Tanker form Cb=0.80 at Fn=0.172"
+  - id: holtrop_mennen_1982_example
+    description: "Hypothetical single-screw ship at 25 knots"
     inputs:
       lwl: 205.0
       beam: 32.0
-      draft: 12.0
-      cb: 0.80
-      cm: 0.995
-      cwp: 0.88
-      cp: 0.804
-      lcb_pct: -0.5
-      cstern: 0
-      speed_ms: 7.72
-      abt: 0.0
-      tf: 12.0
-      at: 0.0
-      hb: 0.0
+      draft: 10.0
+      cb: 0.5716463414634146   # 37500 m3 / (205 * 32 * 10)
+      cm: 0.980
+      cwp: 0.750
+      cp: 0.5833125933300149   # cb / cm
+      lcb_pct: -0.75           # of L, forward of L/2; printed as 2.02 % aft of Lpp/2
+      cstern: 10
+      speed_ms: 12.86111111111111  # 25 knots
+      abt: 20.0
+      tf: 10.0
+      hb: 4.0
+      at: 16.0
+      appendage_areas: [50.0]
+      appendage_factors: [1.50]
     outputs:
-      froude_number: 0.172
-      ct_approx: 0.00175
-      ct_tolerance_pct: 15.0
+      froude_number: 0.2868
+      cp: 0.5833
+      length_of_run_m: 81.385
+      c12: 0.5102
+      c13: 1.030
+      form_factor: 1.156
+      wetted_surface_m2: 7381.45
+      cf: 0.001390
+      rf_kn: 869.63
+      rapp_kn: 8.83
+      c7: 0.1561
+      half_angle_deg: 12.08
+      c1: 1.398
+      c3: 0.02119
+      c2: 0.7595
+      c5: 0.9592
+      m1: -2.1274
+      c15: -1.69385            # printed without the minus sign; p. 167 and m2 have it
+      m2: -0.17087
+      lambda: 0.6513
+      rw_kn: 557.11
+      rb_kn: 0.049
+      rtr_kn: 0.0
+      c4: 0.04
+      ca: 0.000352
+      ra_kn: 221.98
+      rtotal_kn: 1793.26
+      pe_kw: 23063.0
     use_as_test: true
-
-  - id: form_factor_validation
-    description: "Form factor (1+k1) validation"
-    inputs:
-      lwl: 150.0
-      beam: 20.0
-      draft: 8.0
-      cb: 0.65
-      cm: 0.98
-      cp: 0.663
-      lcb_pct: -1.5
-      cstern: 0
-    outputs:
-      k1_plus_1_min: 1.18
-      k1_plus_1_max: 1.25
-    use_as_test: true
-
-references_role: "method references; values not traced to them"
-references:
-  - "Holtrop, J. & Mennen, G.G.J. (1982). An approximate power prediction method."
-  - "Holtrop, J. (1984). A statistical re-analysis of resistance and propulsion data."

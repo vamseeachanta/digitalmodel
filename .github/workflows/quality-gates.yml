@@ -8,8 +8,10 @@ on:
   # A base change runs these gates through pr-base-change.yml (workflow_call below).
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
+  # No push-to-main trigger (owner pilot, 22 Dec 2026, docs/ci/per-merge-matrix-pilot.md):
+  # every pull request already ran these gates on its merge commit, and main passed 315 of 315.
   push:
-    branches: [main, develop]
+    branches: [develop]
   workflow_call:
 
 concurrency:
@@ -20,131 +22,119 @@ concurrency:
 
 permissions:
   contents: read
-  issues: write
-  pull-requests: write
+
+env:
+  UV_PYTHON: "3.12"
 
 jobs:
   # The required check itself. It had a separate summary job, which queued for a second runner
   # only to repeat this job's result.
   quality-gates:
     name: Run Quality Gates
-    # Draft pull requests wait: the gates start when the pull request is marked ready.
-    if: ${{ github.event_name != 'pull_request' || !github.event.pull_request.draft }}
+    # Draft pull requests run the same checks as ready ones: agents keep number-changing
+    # pull requests in draft until a second reader approves, and that review needs CI evidence.
     # GitHub-hosted runner: no queue behind the self-hosted test shards.
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
+      # Pull requests mount the CI image (.github/workflows/ci-image.yml, as in
+      # pr-fast.yml): the merge commit at depth 2, so HEAD^1 is the base tip, and a
+      # uv cache that holds every wheel installed below. It replaces the 1.7 GB
+      # checkout (about 25 s) and the uv cache restore. Pushes, and a pull request
+      # without an image, use actions/checkout: a push needs history back to
+      # github.event.before.
+      - name: Copy the root files
+        id: root
+        if: github.event_name == 'pull_request'
+        env:
+          REPOSITORY_URL: ${{ github.server_url }}/${{ github.repository }}
+          MERGE_SHA: ${{ github.sha }}
+        run: |
+          copy="$RUNNER_TEMP/root-files"
+          git init -q "$copy"
+          git -C "$copy" fetch -q --depth=1 --filter=blob:none --no-tags "$REPOSITORY_URL" "$MERGE_SHA"
+          git -C "$copy" sparse-checkout set --cone
+          git -C "$copy" checkout -q FETCH_HEAD
+          git -C "$copy" show "$MERGE_SHA:scripts/ci/ci_image.sh" > "$RUNNER_TEMP/ci_image.sh"
+          hash=$(cat "$copy/uv.lock" "$RUNNER_TEMP/ci_image.sh" | sha256sum | cut -c1-32)
+          echo "image=ci-image-v1-$hash-" >> "$GITHUB_OUTPUT"
+
+      - name: Restore the CI image
+        id: image-cache
+        if: github.event_name == 'pull_request'
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ${{ runner.temp }}/ci-image.sqfs
+          key: ${{ steps.root.outputs.image }}${{ github.sha }}
+          restore-keys: ${{ steps.root.outputs.image }}
+
+      - name: Mount the CI image and check out the merge commit
+        id: image
+        if: steps.image-cache.outputs.cache-matched-key != ''
+        continue-on-error: true
+        env:
+          REPOSITORY_URL: ${{ github.server_url }}/${{ github.repository }}
+          MERGE_SHA: ${{ github.sha }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          bash "$RUNNER_TEMP/ci_image.sh" prepare "$RUNNER_TEMP/ci-image.sqfs" "$MERGE_SHA" \
+            "refs/remotes/pull/$PR_NUMBER/merge"
+
       # A pull request checks out its merge commit: HEAD^1 is the base tip, so a
       # depth of 2 is enough to diff against it. A push needs history back to
       # github.event.before.
       - name: Checkout code
-        uses: actions/checkout@v4
+        if: steps.image.outcome != 'success'
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: ${{ github.event_name == 'pull_request' && 2 || 0 }}
           persist-credentials: false
 
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: "3.12"  # Python 3.12 only (owner decision, 17 Dec 2026)
 
       - name: Install uv (with cache)
-        uses: astral-sh/setup-uv@v5
+        if: steps.image.outcome != 'success'
+        uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5
         with:
           enable-cache: true
           cache-dependency-glob: "uv.lock"
+          prune-cache: false
 
       - name: Install dependencies
         run: |
+          # The image points uv at its test environment for `uv run`; this job builds its own.
+          unset UV_PROJECT_ENVIRONMENT
           uv venv
           echo "$PWD/.venv/bin" >> $GITHUB_PATH
-          UV_NO_SOURCES=true uv pip install -e .
+          # No editable install of the package: only quality_gates_cli imported it (removed 22 Dec 2026).
           uv pip install pytest pytest-cov ruff bandit pyyaml loguru click
+
+      # The retirement check compares against the merge commit's base parent.
+      # Main and manual runs keep the full repo-structure.yml job.
+      - name: Validate repository structure
+        if: github.event_name == 'pull_request'
+        run: |
+          git update-ref "refs/remotes/origin/${GITHUB_BASE_REF}" HEAD^1
+          python scripts/maintenance/verify_repo_structure.py --repo . --config config/repo_structure.yml
 
       - name: Check report provenance ratchet
         run: python scripts/enforcement/check-report-provenance.py
 
+      # Deliverables only: reports, articles and calculation pages. 10 of the
+      # step's 11 failures were words such as "safe", "our" and "conservative"
+      # in plans and READMEs (owner pilot, 22 Dec 2026).
       - name: Check engineering register changes
         env:
           REGISTER_BASE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || github.event.before }}
-        run: python scripts/enforcement/check-engineering-register.py --diff "$REGISTER_BASE"
+        run: python scripts/enforcement/check-engineering-register.py --diff "$REGISTER_BASE" --deliverables-only
 
-      - name: Create reports directory
-        run: mkdir -p reports
-
-      - name: Run Quality Gates
-        run: |
-          python -m digitalmodel.workflows.automation.quality_gates_cli check --json
-        continue-on-error: false
-
-      - name: Upload quality gate results
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: quality-gate-results
-          path: |
-            reports/quality_gates_results.json
-            reports/bandit_report.json
-            reports/quality-gates-pytest-full.log
-            coverage.json
-          retention-days: 30
-
-      - name: Upload coverage reports
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: coverage-reports
-          path: |
-            htmlcov/
-            coverage.xml
-          retention-days: 30
-
-      - name: Comment PR with results
-        if: github.event_name == 'pull_request'
-        continue-on-error: true
-        uses: actions/github-script@v7
-        with:
-          script: |
-            const fs = require('fs');
-
-            try {
-              const results = JSON.parse(fs.readFileSync('reports/quality_gates_results.json', 'utf8'));
-
-              const statusEmoji = {
-                'pass': '✅',
-                'warning': '⚠️',
-                'failure': '❌',
-                'skipped': '⏭️'
-              };
-
-              let comment = '## Quality Gates Report\n\n';
-              comment += `**Overall Status:** ${statusEmoji[results.overall_status]} ${results.overall_status.toUpperCase()}\n\n`;
-              comment += `**Summary:**\n`;
-              comment += `- ✅ Passed: ${results.gates_passed}\n`;
-              comment += `- ⚠️ Warned: ${results.gates_warned}\n`;
-              comment += `- ❌ Failed: ${results.gates_failed}\n`;
-              comment += `- ⏭️ Skipped: ${results.gates_skipped}\n\n`;
-              comment += `**Gate Results:**\n\n`;
-
-              results.results.forEach(result => {
-                comment += `### ${statusEmoji[result.status]} ${result.gate_name}\n`;
-                comment += `${result.message}\n\n`;
-
-                if (Object.keys(result.metrics).length > 0) {
-                  comment += '**Metrics:**\n';
-                  for (const [key, value] of Object.entries(result.metrics)) {
-                    comment += `- ${key}: ${typeof value === 'number' ? value.toFixed(2) : value}\n`;
-                  }
-                  comment += '\n';
-                }
-              });
-
-              await github.rest.issues.createComment({
-                issue_number: context.issue.number,
-                owner: context.repo.owner,
-                repo: context.repo.repo,
-                body: comment
-              });
-            } catch (error) {
-              console.error('Failed to post comment:', error);
-            }
+      # Before 22 Dec 2026 these scans ran only after merge (tests/legal in the domain matrix
+      # and the nightly, which keeps them). A finding fails the pull request. Both scan times
+      # go to the job summary.
+      - name: Scan changed files for client identifiers and numeric changes
+        env:
+          SCAN_BASE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || github.event.before }}
+        run: python scripts/ci/pr_legal_scans.py --base "$SCAN_BASE" --head HEAD

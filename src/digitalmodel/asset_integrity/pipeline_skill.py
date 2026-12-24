@@ -16,6 +16,7 @@ from typing import Optional
 
 from digitalmodel.materials import smys_mpa as canonical_smys_mpa
 from digitalmodel.units import Q_
+from digitalmodel.common.limits import within_limit
 from .rsf_calculations import check_ffs_level1
 
 SKILL_NAME = "pipeline_integrity"
@@ -33,6 +34,14 @@ SMYS_TABLE: dict[str, float] = {
 # Hoop stress factor assumed for this assessment; not a universal design factor.
 HOOP_DESIGN_FACTOR = 0.72
 
+# The FFS step screens the remaining wall only; the defect length is not used
+# (issue #3279, A57).
+FFS_METHOD_UNIFORM_WALL = "uniform_wall_loss_thickness_screen"
+LIMITATION_LENGTH_NOT_USED = (
+    "CORROSION_LENGTH_NOT_USED: the corrosion depth is screened as uniform "
+    "wall loss; no length-dependent local metal loss method was evaluated"
+)
+
 
 # ---------------------------------------------------------------------------
 # Public dataclasses
@@ -47,6 +56,19 @@ class PipelineInput:
     of ``None`` (the default) means the corrosion condition is unknown: the
     FFS step is then ``not_evaluated`` and no safe pressure is reported.
     ``0.0`` confirms no corrosion (issue #3279, A56).
+
+    ``design_factor`` is the hoop design factor F applied to SMYS in both
+    steps: the allowable hoop stress is F * SMYS, and the safe pressure of a
+    corroded pipe is the Barlow pressure of the remaining wall times F. It
+    must lie in (0, 1]; the default is the 0.72 of ``HOOP_DESIGN_FACTOR``
+    (issue #5434, PRO-118).
+
+    ``corrosion_length_mm`` is validated and echoed but does not enter the
+    assessment: the FFS step is a thickness screen that treats the corrosion
+    depth as uniform wall loss over the whole pipe. No length-dependent
+    (local metal loss) method is evaluated, and the result says so in
+    ``summary["ffs_method"]`` and ``summary["limitations"]`` (issue #3279,
+    A57).
     """
 
     outer_diameter_mm: float
@@ -55,6 +77,7 @@ class PipelineInput:
     material_grade: Optional[str] = None
     corrosion_depth_mm: Optional[float] = None
     corrosion_length_mm: float = 0.0
+    design_factor: float = HOOP_DESIGN_FACTOR
 
     def __post_init__(self) -> None:
         _validate_positive("outer_diameter_mm", self.outer_diameter_mm)
@@ -63,6 +86,12 @@ class PipelineInput:
         if self.corrosion_depth_mm is not None:
             _validate_non_negative("corrosion_depth_mm", self.corrosion_depth_mm)
         _validate_non_negative("corrosion_length_mm", self.corrosion_length_mm)
+        _validate_finite("design_factor", self.design_factor)
+        if not 0.0 < self.design_factor <= 1.0:
+            raise ValueError(
+                "design_factor must be in (0, 1] (hoop design factor applied "
+                f"to SMYS), got {self.design_factor}"
+            )
         if self.material_grade is None:
             raise ValueError(
                 "material_grade must be stated explicitly; no grade is assumed. "
@@ -114,9 +143,9 @@ def pipeline_integrity(inp: PipelineInput) -> PipelineIntegrityResult:
     hoop_stress_mpa = _hoop_stress_mpa(
         inp.design_pressure_mpa, inp.outer_diameter_mm, inp.wall_thickness_mm
     )
-    allowable_stress_mpa = smys_mpa * HOOP_DESIGN_FACTOR
+    allowable_stress_mpa = smys_mpa * inp.design_factor
     utilisation_ratio = hoop_stress_mpa / allowable_stress_mpa
-    wall_thickness_ok = utilisation_ratio <= 1.0
+    wall_thickness_ok = within_limit(utilisation_ratio, 1.0)
 
     # ------------------------------------------------------------------
     # Step 2 — FFS / corrosion assessment
@@ -135,6 +164,12 @@ def pipeline_integrity(inp: PipelineInput) -> PipelineIntegrityResult:
         has_corrosion = False
         ffs_verdict = "not_applicable"
         ffs_safe_pressure_mpa = inp.design_pressure_mpa
+    limitations: list[str] = []
+    if has_corrosion:
+        ffs_method = FFS_METHOD_UNIFORM_WALL
+        limitations.append(LIMITATION_LENGTH_NOT_USED)
+    else:
+        ffs_method = None
     safe_pressure_out = (
         None if ffs_safe_pressure_mpa is None else round(ffs_safe_pressure_mpa, 3)
     )
@@ -142,6 +177,7 @@ def pipeline_integrity(inp: PipelineInput) -> PipelineIntegrityResult:
     summary = {
         "material_grade": inp.material_grade,
         "smys_mpa": smys_mpa,
+        "design_factor": inp.design_factor,
         "hoop_stress_mpa": round(hoop_stress_mpa, 3),
         "allowable_stress_mpa": round(allowable_stress_mpa, 3),
         "utilisation_ratio": round(utilisation_ratio, 4),
@@ -149,6 +185,10 @@ def pipeline_integrity(inp: PipelineInput) -> PipelineIntegrityResult:
         "ffs_verdict": ffs_verdict,
         "ffs_safe_pressure_mpa": safe_pressure_out,
         "has_corrosion": has_corrosion,
+        "ffs_method": ffs_method,
+        "corrosion_length_mm": inp.corrosion_length_mm,
+        "corrosion_length_used": False,
+        "limitations": limitations,
     }
 
     return PipelineIntegrityResult(
@@ -190,7 +230,7 @@ def _ffs_assessment(
     t_required_mm = (
         inp.design_pressure_mpa
         * inp.outer_diameter_mm
-        / (2.0 * smys_mpa * HOOP_DESIGN_FACTOR)
+        / (2.0 * smys_mpa * inp.design_factor)
     )
 
     # Convert to imperial for rsf_calculations helper using Pint
@@ -214,9 +254,13 @@ def _ffs_assessment(
         outer_diameter_in=od_in,
     )
 
-    # Reduced MAWP in MPa
+    # Reduced MAWP in MPa. check_ffs_level1 returns the unfactored Barlow
+    # pressure 2*SMYS*t/OD (the pressure at which the remaining wall reaches
+    # SMYS). A pressure reported as safe holds the same design factor as the
+    # step-1 allowable stress (issue #5434, PRO-118); before, 323.9 x 12.7 mm
+    # X65 with 5 mm corrosion reported 21.395 MPa instead of 15.404 MPa.
     mawp_psi = result["mawp_psi"]
-    mawp_mpa = Q_(mawp_psi, "psi").to("MPa").magnitude
+    mawp_mpa = Q_(mawp_psi, "psi").to("MPa").magnitude * inp.design_factor
 
     # Determine FFS verdict
     if result["acceptable"]:

@@ -98,7 +98,8 @@ def audit_analyzer(code=wt.DesignCode.DNV_ST_F101, edition=None):
 @pytest.mark.parametrize(
     "code, edition, reference",
     [
-        (wt.DesignCode.DNV_ST_F101, 2007, "DNV-OS-F101 (2007)"),
+        # #1588: the legacy 2007 key runs as, and names, the checked 2013 edition.
+        (wt.DesignCode.DNV_ST_F101, 2007, "DNV-OS-F101 (2013)"),
         (wt.DesignCode.API_RP_1111, 1999, "API RP 1111 (1999)"),
     ],
 )
@@ -209,3 +210,30 @@ def test_item18_direct_rechecks_updated_geometry(check):
     analyzer.geometry.corrosion_allowance = analyzer.geometry.wall_thickness
     with pytest.raises(ValueError, match="(?i)corrosion|remaining wall"):
         getattr(analyzer, check)()
+
+
+# Fail-open audit 2026-12-22: DesignLoads(internal_pressure=-80e6) gave is_safe=True
+# with zero utilisation under five codes; True was read as 1 Pa and was safe.
+@pytest.mark.parametrize("loads", [
+    {"internal_pressure": -80e6},
+    {"external_pressure": -80e6},
+    {"internal_pressure": 25e6, "external_pressure": -1.0},
+])
+def test_negative_pressure_is_refused(loads):
+    with pytest.raises(ValueError, match="must not be negative"):
+        wt.DesignLoads(**loads)
+
+
+@pytest.mark.parametrize("name", [
+    "internal_pressure", "external_pressure", "bending_moment", "effective_tension",
+])
+@pytest.mark.parametrize("value", [True, False])
+def test_bool_load_is_refused(name, value):
+    with pytest.raises(TypeError, match=name):
+        wt.DesignLoads(**{name: value})
+
+
+def test_signed_moment_and_tension_still_accepted():
+    loads = wt.DesignLoads(internal_pressure=10e6, external_pressure=5e6,
+                           bending_moment=-2e5, effective_tension=-1e6)
+    assert loads.bending_moment == -2e5 and loads.effective_tension == -1e6

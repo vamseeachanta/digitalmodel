@@ -21,7 +21,13 @@ from digitalmodel.power.protection import relay_coordination as relay
 
 
 SOURCE_REVISION = "2aa19e88306d9b4294e49a2b7849b07ae036b205"
-SOURCE_SHA256 = "b8df96cb8c7aba8040a1ce4902e57aaa6aee9957e874fc6256c74798cc0f9b57"
+SOURCE_SHA256 = "062343ce8fda1d8d3da9aabc57a2b8d6768742cba2a99ad09f5b52f8675c4ed5"
+
+
+def require(condition: object, message: str) -> None:
+    """Raise when a runtime check fails; unlike ``assert`` it survives ``python -O``."""
+    if not condition:
+        raise RuntimeError(message)
 
 
 def settings(item):
@@ -51,8 +57,8 @@ def run_probes():
     downstream = overcurrent("downstream", relay.CurveType.DEFINITE_TIME, 0.5)
     hand = relay.coordination_check(upstream, downstream, 500.0)
     expected_margin_s = 1.5  # Hand calculation: 2.0 s minus 0.5 s.
-    assert math.isclose(hand["margin_s"], expected_margin_s, rel_tol=0, abs_tol=1e-12)
-    assert hand["pass"] is True
+    require(math.isclose(hand["margin_s"], expected_margin_s, rel_tol=0, abs_tol=1e-12), 'check failed: math.isclose(hand["margin_s"], expected_margin_s, rel_tol=0, abs_tol=1e-12)')
+    require(hand["pass"] is True, 'check failed: hand["pass"] is True')
 
     nan_pickup = replace(upstream, pickup_current_A=math.nan)
     nan_minimum = relay.DifferentialRelay("nan-minimum", 20.0, math.nan, 100.0)
@@ -68,7 +74,7 @@ def run_probes():
         "negative_restraint_accepted": negative_restraint.restraint_current_A == -1.0,
         "negative_requested_margin_passes": negative_margin["pass"] is True,
     }
-    assert all(observed.values())
+    require(all(observed.values()), 'check failed: all(observed.values())')
 
     tree = ast.parse(source)
     calculations = [
@@ -76,7 +82,7 @@ def run_probes():
         if isinstance(node, ast.FunctionDef)
         and node.name in {"coordination_check", "time_current_intersection"}
     ]
-    assert len(calculations) == 2
+    require(len(calculations) == 2, 'check failed: len(calculations) == 2')
     ignored_reads = [
         node.attr for function in calculations for node in ast.walk(function)
         if isinstance(node, ast.Attribute) and isinstance(node.ctx, ast.Load)
@@ -91,12 +97,12 @@ def run_probes():
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
         and node.name != "__post_init__"
     ]
-    assert ignored_reads == [] and operating_methods == []
+    require(ignored_reads == [] and operating_methods == [], 'check failed: ignored_reads == [] and operating_methods == []')
     changed = relay.coordination_check(
         replace(upstream, instantaneous_pickup_A=200.0),
         replace(downstream, instantaneous_pickup_A=200.0), 500.0,
     )
-    assert changed == hand
+    require(changed == hand, 'check failed: changed == hand')
 
     very = overcurrent("very")
     moderately = overcurrent("moderately", relay.CurveType.MODERATELY_INVERSE)
@@ -118,16 +124,16 @@ def run_probes():
             first, second, current_range, tolerance=1e-3, max_iterations=iterations
         )
         if name == "lower_bound_clipping":
-            assert result is not None
-            assert result == relay.time_current_intersection(first, second, (101.0, 5000.0))
+            require(result is not None, 'check failed: result is not None')
+            require(result == relay.time_current_intersection(first, second, (101.0, 5000.0)), 'check failed: result == relay.time_current_intersection(first, second, (101.0, 5000.0))')
         elif name in {"empty_effective_interval", "no_sign_change", "zero_iterations"}:
-            assert result is None
+            require(result is None, 'check failed: result is None')
         elif name == "coincident_curves":
-            assert result is not None and result[0] == 2575.0
+            require(result is not None and result[0] == 2575.0, 'check failed: result is not None and result[0] == 2575.0')
         else:
-            assert relay.inverse_time_curve(150.0, 100.0, 1.0, first.curve_type) == second.time_dial_setting
-            assert result is not None and result[0] > 4999.9
-            assert abs(result[1] - endpoint_time_s) > 1e-6
+            require(relay.inverse_time_curve(150.0, 100.0, 1.0, first.curve_type) == second.time_dial_setting, 'check failed: relay.inverse_time_curve(150.0, 100.0, 1.0, first.curve_type) == second.time_dial_setting')
+            require(result is not None and result[0] > 4999.9, 'check failed: result is not None and result[0] > 4999.9')
+            require(abs(result[1] - endpoint_time_s) > 1e-6, 'check failed: abs(result[1] - endpoint_time_s) > 1e-6')
         second_settings = settings(second)
         if name == "exact_lower_endpoint_root":
             # Preserve the exact construction, rather than a rounded time dial.

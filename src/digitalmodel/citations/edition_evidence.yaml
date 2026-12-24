@@ -1,0 +1,184 @@
+# Edition evidence record (#1588). One record per standard edition that values
+# in this package were checked against, with where the check is recorded.
+# A result may name a standard edition only if a record here covers it
+# (tests/structural/test_edition_evidence.py). Locators only; no standard text.
+#
+# Fields
+#   id        stable key
+#   standard  family key used by scripts/audits/edition_labels.py
+#   edition   edition year that was checked
+#   label     how results name it
+#   checked   what was checked against that edition
+#   evidence  where the check is recorded (tests, modules, issues)
+#   files     source files whose values this record covers
+#   not_checked  editions that were not checked for the same values
+#   verified_against  the edition, in full, that the values were compared with
+#   basis     how the comparison was made: copy read (text layer or page
+#             image), what was compared and the outcome
+#   cites     only where the files cite another edition or document than the
+#             one verified (for example a later edition or the successor
+#             code). The values stay as they are; each file in ``files`` says
+#             "verified against" and names the verified edition
+#             (tests/citations/test_edition_register_basis.py).
+#
+# Records with ``cites`` come from the #5735 comparison of digitalmodel with a
+# register of held editions. Clause locators and the outcome only; no value or
+# text of the standards is reproduced here.
+records:
+  - id: dnv-rp-c203-2011-sn-tables
+    standard: DNV-RP-C203
+    edition: "2011"
+    label: DNV-RP-C203 (2011)
+    checked: >-
+      S-N curve parameters of Tables 2-1 (in air), 2-2 (seawater with cathodic
+      protection) and 2-3 (seawater, free corrosion), the knees and the 25 mm
+      reference thickness of section 2.4.1, October 2011 edition.
+    evidence:
+      - "#2165"
+      - src/digitalmodel/fatigue/c203_sn_tables.py
+      - tests/fatigue/test_c203_sn_values.py
+    files:
+      - src/digitalmodel/fatigue/c203_sn_tables.py
+      - src/digitalmodel/fatigue/sn_curves.py
+      - src/digitalmodel/fatigue/sn_library.py
+      - src/digitalmodel/fatigue/sn_library_api.py
+      - src/digitalmodel/fatigue/fatigue_reporting.py
+      - src/digitalmodel/fatigue/assessment_export.py
+      - src/digitalmodel/structural/fatigue/design_code_report.py
+    not_checked: ["2016", "2019", "2021", "2024"]
+    verified_against: DNV-RP-C203, October 2011
+    basis: >-
+      Table values pinned by tests/fatigue/test_c203_sn_values.py against the
+      October 2011 tables (#2165).
+  - id: dnv-os-f101-2013-table-5-3
+    standard: DNV-OS/ST-F101
+    edition: "2013"
+    label: DNV-OS-F101 (2013)
+    checked: >-
+      Safety class resistance factors of Table 5-3 (pressure-containment row,
+      the row for other limit states, note 2 on the system pressure test),
+      material resistance factor of Table 5-2, burst and collapse equations of
+      Sec. 5 (Eqs. 5.6, 5.8, 5.10 to 5.13), October 2013 edition.
+    evidence:
+      - tests/structural/analysis/wall_thickness_codes/test_low_class_system_pressure_test.py
+      - tests/structural/analysis/wall_thickness_codes/test_collapse_code_values_5141.py
+      - tests/subsea/pipeline/test_pipeline_pressure.py
+      - src/digitalmodel/structural/analysis/wall_thickness.py (DesignFactors)
+    files:
+      - src/digitalmodel/structural/analysis/wall_thickness_codes/dnv_st_f101.py
+      - src/digitalmodel/structural/analysis/wall_thickness.py
+      - src/digitalmodel/subsea/pipeline/pipeline_pressure.py
+      - src/digitalmodel/codes.py
+    not_checked: ["2007", "2010", "2017", "2021"]
+    verified_against: DNV-OS-F101, October 2013
+    basis: >-
+      Factors and equations pinned by the evidence tests listed above against
+      the October 2013 edition.
+  - id: dnv-os-e301-2008-mooring-sn
+    standard: DNV-OS/ST-E301
+    edition: "2008"
+    label: DNVGL-OS-E301 (2018-07)
+    cites: DNVGL-OS-E301, July 2018, Ch.2 Sec.2 [6.2.1], Table 4
+    verified_against: >-
+      DNV-OS-E301, October 2008, amended October 2009, Ch.2 Sec.2 F201,
+      Table F1
+    checked: >-
+      Intercept aD and slope m of the four tension-tension curves (stud chain,
+      studless chain, stranded rope, spiral rope).
+    basis: >-
+      Eight values compared one by one with the October 2008 table; all eight
+      are equal. The four intercepts were confirmed on the page image, the four
+      slopes read from the text layer. For the July 2018 text only the
+      studless-chain curve has a secondary quotation
+      (tests/fixtures/test_vectors/fatigue/worked_examples.yaml); the other
+      three curves are not compared with it.
+    evidence:
+      - "#5105"
+      - "#5735"
+      - tests/marine_ops/marine_engineering/test_calm_buoy_fatigue.py
+      - tests/fatigue/test_mooring_fatigue_curves.py
+    files:
+      - src/digitalmodel/mooring_fatigue/curves.py
+    not_checked: ["2018"]
+  - id: api-rp-2a-wsd-2000-pile-soil
+    standard: API 2A-WSD
+    edition: "2000"
+    label: API RP 2GEO (2011)
+    cites: API RP 2GEO, 1st edition (2011), Sec. 8.1.2 to 8.1.4
+    verified_against: >-
+      API RP 2A-WSD, 21st edition, December 2000, with Errata and Supplements
+      1 (December 2002), 2 (September 2005) and 3 (October 2007)
+    checked: >-
+      Clay alpha method coefficients and cap (Eq. 6.4.2-2), clay end bearing
+      factor (Eq. 6.4.2-3), the sand design table in SI and US units (Table
+      6.4.3-1: beta, limiting shaft friction, Nq, limiting end bearing),
+      soft-clay lateral resistance coefficients and the minimum
+      reduced-resistance depth (6.8.2), the yc coefficient and the static and
+      cyclic p-y table points (6.8.3).
+    basis: >-
+      40 values compared one by one; all 40 are equal. Read from the text
+      layer. The page image of the sand table, the p-y tables and two of the
+      alpha-method rows (33 values) is still to be checked. The API RP 2GEO
+      2011 citation gives the clause numbers (page proof 1, see piles.py);
+      this record covers the 2A-WSD comparison only, and API RP 2GEO
+      conformance of py_curves.py stays NOT_EVALUATED.
+    evidence:
+      - "#5735"
+      - tests/geotechnical/test_geotechnical.py
+      - tests/geotechnical/test_py_curves.py
+    files:
+      - src/digitalmodel/geotechnical/piles.py
+      - src/digitalmodel/geotechnical/pile_capacity.py
+      - src/digitalmodel/geotechnical/py_curves.py
+    not_checked: []
+  - id: noble-denton-0030nd-2016-towing-gear
+    standard: Noble Denton 0030/ND
+    edition: "2016"
+    label: DNV-ST-N001 (December 2023)
+    cites: DNV-ST-N001, December 2023, Table 11-18 and 11.13.3.5
+    verified_against: >-
+      Noble Denton 0030/ND, Rev 6.1, 28 June 2016 (since replaced by
+      DNVGL-ST-N001), 13.2.1, Table 13-1 and 13.2.4
+    checked: >-
+      Towline breaking load factors on bollard pull (benign areas, other
+      areas at the low and high bollard-pull ends, and the interpolation
+      constants between them) and the connection ultimate load capacity rule
+      (factor, addition and the breaking load at which the rule changes).
+    basis: >-
+      Eight values compared one by one; all eight are equal. Table 13-1 was
+      read from the page image of a scanned copy, 13.2.4 from the text layer.
+      No comparison with the December 2023 text is recorded. Multi-source
+      check, 23 Dec 2026: the December 2023 edition is confirmed (DNV news,
+      February 2024), but Table 11-18 and 11.13.3.5 were not reachable from a
+      public source (assumed).
+    evidence:
+      - "#5735"
+      - tests/marine_ops/marine_engineering/test_towing.py
+      - docs/standards/code-provision-source-check-pipelines-risers-hydro-mooring.yaml
+    files:
+      - src/digitalmodel/marine_operations/towing/design_checks.py
+    not_checked: ["2023"]
+  - id: abs-fpso-fatigue-2010-sn-classes
+    standard: ABS
+    edition: "2010"
+    label: ABS Guide for Fatigue Assessment of Offshore Structures (June 2020)
+    cites: >-
+      ABS Guide for Fatigue Assessment of Offshore Structures, June 2020,
+      Tables 1 and 2
+    verified_against: >-
+      ABS Guide for Spectral-Based Fatigue Analysis for FPSO Installations,
+      May 2010, Appendix 2, Table 1
+    checked: >-
+      In-air S-N parameters of class E (intercept A) and class F (intercepts
+      A and C). A different ABS guide that prints the same curve classes.
+    basis: >-
+      Three values compared; each agrees within 0.3 %, the difference being
+      the rounding of the three significant figures held in the module. Read
+      from the text layer; the page image is still to be checked. Class E C
+      and the seawater rows were not compared.
+    evidence:
+      - "#5735"
+      - tests/structural/fatigue_apps/test_abs_curve_citations.py
+    files:
+      - src/digitalmodel/structural/fatigue_apps/fatigue_damage_calculator.py
+    not_checked: []

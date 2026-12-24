@@ -3,7 +3,8 @@
 The single index of every engineering standard implemented in digitalmodel:
 standard → edition → module(s) → tests. The reference strings are defined once in
 `src/digitalmodel/codes.py` (`CodeReference` constants + `REGISTER`), which the
-strength/FFS results carry as `code_reference` (issue #1092). This register is
+strength/FFS results carry as `code_reference` (issue #1092). Screening citations
+identify the method used at that step. This register is
 kept in sync with `codes.REGISTER` by
 `tests/asset_integrity/test_codes_register.py`.
 
@@ -15,9 +16,20 @@ kept in sync with `codes.REGISTER` by
 | Standard | Edition | Module(s) | Tests |
 |---|---|---|---|
 | ASME B31G | 2012 | `asset_integrity/corroded_pipe.py` | `test_corroded_pipe`, `test_code_provenance` |
-| DNV-RP-F101 | 2021 | `asset_integrity/dnv_rp_f101.py` | `test_dnv_rp_f101` |
+| DNV-RP-F101 | January 2015 | `asset_integrity/dnv_rp_f101.py` | `test_dnv_rp_f101` |
 | API 579-1/ASME FFS-1 | 2021 | `asset_integrity/assessment/*`, `structural_analysis/plate_metal_loss_ffs.py` | `test_ffs_*`, `test_code_provenance` |
 | BS 7910 | 2019 | `asset_integrity/common/fad.py` | `test_ffs_assessment` |
+| ASME B31.8 | 2022 | `asset_integrity/assessment/level1_screener.py` (`ASME_B31_8_SCREENING`) | `test_pipeline_ffs_assessment` |
+
+The pipeline workflow cites January 2015 for single-defect capacity. The module
+mentions 2015 and 2017 together. Its Part B pressure factors and worked checks
+cite October 2010. Qualification against a single edition is not established.
+Part A reports the selected factor basis separately. The June 2026 provenance
+record retains the earlier 2021 label as history.
+
+Level 1 uses the 2022 screening reference above. Wall design and dent checks
+retain the 2020 design reference. The active Level 2 engine cites the 2021
+fitness-for-service edition. The 2016 citations belong to legacy helpers.
 
 ## Buckling / plated structures
 
@@ -35,7 +47,7 @@ kept in sync with `codes.REGISTER` by
 | API RP 2RD | 2013 | `.../wall_thickness_codes/api_rp_2rd.py` | `test_wall_thickness_codes` |
 | API STD 2RD | 2013 | `.../wall_thickness_codes/api_std_2rd.py` | `test_wall_thickness_codes` |
 | DNV-ST-F201 | 2021 | `.../wall_thickness_codes/dnv_st_f201.py` | `test_wall_thickness_codes` |
-| DNV-ST-F101 | 2021 | `.../wall_thickness_codes/dnv_st_f101.py`, `subsea/pipeline/pipeline_pressure.py` | `test_wall_thickness_codes`, `test_wall_thickness_collapse_solver` |
+| DNV-OS-F101 | 2013 | `.../wall_thickness_codes/dnv_st_f101.py`, `subsea/pipeline/pipeline_pressure.py` | `test_wall_thickness_codes`, `test_wall_thickness_collapse_solver`, `test_low_class_system_pressure_test` |
 | PD 8010-2 | 2015 | `.../wall_thickness_codes/pd_8010_2.py` | `test_wall_thickness_codes` |
 | ISO 13623 | 2017 | `.../wall_thickness_codes/iso_13623.py` | `test_wall_thickness_codes` |
 | ASME B31.4 | 2019 | `.../wall_thickness_codes/asme_b31_4.py` | `test_wall_thickness_codes` |
@@ -58,6 +70,16 @@ This establishes publication metadata only, not implemented equations.
 | DNV-RP-C203 | VIV reference year | 2016 | [Publisher page](https://www.dnv.com/energy/standards-guidelines/dnv-rp-c203-fatigue-design-of-offshore-steel-structures/), HTTP 403, 2026-10-12 21:11:52 | not verified: source did not open; main reference line restored unchanged |
 
 Table: Publisher retrieval evidence; successful HTTP responses without the required entry do not verify a label.
+
+Multi-source check, 23 Dec 2026 (public sources; the labels above are
+unchanged): the 2RD Recommended Practice exists only as the 1st edition,
+June 1998, reaffirmed May 2006, so its 2013 label disagrees (#2166); the 2RD
+Standard 2nd edition, September 2013, reaffirmed September 2020, is
+confirmed, and a 3rd edition followed in October 2025; the F201 label is
+edition 2020-01, amended 2021-10, with no separate 2021 edition (#2166); the
+C203 2016 VIV reference stays assumed. The designations are written short
+here so that the riser citation audit inventory is unchanged. Sources per row:
+`docs/standards/code-provision-source-check-pipelines-risers-hydro-mooring.yaml`.
 
 The separate strategies identify legacy WSD in
 `src/digitalmodel/structural/analysis/wall_thickness_codes/api_rp_2rd.py:24`
@@ -110,8 +132,14 @@ that earlier correction is already delivered by
 |---|---|---|---|
 | API 5L / ISO 3183 | 2018 | `materials/grades.py`, `materials/line_pipe.py` | `test_grade_matrix`, `test_line_pipe` |
 | API 5CT | 2018 | `well/tubulars/casing.py` | `test_casing` |
-| API 5C3 / API TR 5C3 | 2018 | `well/tubulars/casing.py`, `asset_integrity/custom/PipeCapacity.py` | `test_casing` |
+| API 5C3 / API TR 5C3 | 2018 | `asset_integrity/custom/PipeCapacity.py` | `test_casing` |
+| API Bulletin 5C3 | 6th edition (1994) | `well/tubulars/casing.py`, `well/tubulars/api_5c3_collapse.py` | `test_casing`, `test_api_5c3_collapse` |
 | API 11B | 2018 | `well/tubulars/sucker_rod.py` | `test_sucker_rod` |
+
+The collapse and burst formula factors in `casing.py` and `api_5c3_collapse.py`
+are labelled with Bulletin 5C3, 6th edition (1 October 1994). That label stays
+until the factors (Formulas 21 to 27 and the 0.875 burst factor) are compared
+with the 7th edition (June 2018); see issue #6184.
 
 ## Materials (structural / marine)
 
@@ -128,3 +156,14 @@ that earlier correction is already delivered by
 | IACS UR S11A | 2021 | `naval_architecture/hull_girder_strength.py` | `test_hull_girder_strength` |
 | DNV-RU-SHIP | 2021 | `naval_architecture/scantlings.py`, `compliance.py` | `test_scantlings` |
 | IACS CSR | 2022 | `naval_architecture/scantlings.py` | `test_scantlings` |
+
+Multi-source check, 23 Dec 2026 (public sources; the rows above are
+unchanged): UR S11 2020 is Rev.10 (Dec 2020), whose wave-load formulas match the
+code, but the code cites Rev.7 (2010) clause numbers (#6180); the scantling
+formulas follow DNV Rules for Ships, January 2011, Pt.3 Ch.1, and the
+material factor and minimum thickness differ from that text, and the 2021
+DNV ship rules text could not be retrieved to check that label (#6181); UR
+S11A (June 2015) sets the ultimate-strength resistance factor to 1.05 x 1.15
+in hogging and 1.05 in sagging, not the code's 1.1 (#6254); the CSR 2022 and
+S11A 2021 edition labels stay assumed. Sources
+per row: `docs/standards/code-provision-source-check-naval-architecture-stability.yaml`.

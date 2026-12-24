@@ -1,0 +1,1232 @@
+{
+  "cost_basis": "components",
+  "reference_bottom_up_share": 0.28942975652472086,
+  "quantities_bottom_up_share": 0.3161611711148823,
+  "bottom_up_share": 0.7790920969740396,
+  "increase_percentage_points": 48.96623404493187,
+  "increase_over_quantities_percentage_points": 46.29309258591573,
+  "capital_change_from_quantities_pct": 0.026354927907967785,
+  "quantities_allowance_shares": {
+    "Turbine": 0.36421750437614164,
+    "Substation topside design": 0.0643404759314739,
+    "Development and lease": 0.059674054389311344,
+    "Scour protection": 0.005144315033561323,
+    "Substation ancillary systems": 0.0025220343921439478,
+    "Substation land assembly": 0.0008824819952308388
+  },
+  "component_quantities": {
+    "rna_t": 40680.0,
+    "tower_t": 34400.0,
+    "topside_design_hours": 475874.6208291203,
+    "lease_area_km2": 112.896
+  },
+  "criterion": "bottom_up_share > 0.29",
+  "meets_share_criterion": true,
+  "qualification": "Share classified by calculation method; evidence completeness and site applicability are not established by this share. See input_evidence.",
+  "scope": "Quantities case with turbine supply by component mass, offshore topside design by engineering hours and lease by grid area. The benchmark rates are screening proxies. Farm-specific rates and equivalent design scope are not established.",
+  "quantities_evidence_counts": {
+    "public source cited": 140,
+    "not established": 53
+  },
+  "evidence_counts": {
+    "public source cited": 149,
+    "not established": 59
+  },
+  "input_evidence": [
+    {
+      "input": "site.anemometer_height_m",
+      "status": "public source cited",
+      "source": "https://www.ndbc.noaa.gov/station_page.php?station=44008",
+      "locator": "Station 44008, anemometer height above sea level. Historical height not established."
+    },
+    {
+      "input": "site.shear.alpha",
+      "status": "public source cited",
+      "source": "https://docs.nlr.gov/docs/fy25osti/91775.pdf",
+      "locator": "Slide 64, fixed-bottom shear exponent"
+    },
+    {
+      "input": "site.long_term_factor",
+      "status": "not established",
+      "gap": "An exact-value public citation and case applicability are not established."
+    },
+    {
+      "input": "site.air_density_kg_m3",
+      "status": "public source cited",
+      "source": "https://research-information.bris.ac.uk/files/89440297/OA_Arany_10_STEP_design_Monopile.pdf",
+      "locator": "Table 6, air density in the worked example"
+    },
+    {
+      "input": "site.water_depth_m",
+      "status": "public source cited",
+      "source": "https://docs.nlr.gov/docs/fy25osti/91775.pdf",
+      "locator": "Slide 64, fixed-bottom water depth"
+    },
+    {
+      "input": "site.export_route_km",
+      "status": "public source cited",
+      "source": "https://docs.nlr.gov/docs/fy25osti/91775.pdf",
+      "locator": "Slide 36, fixed-bottom export cable length. Surveyed length not established."
+    },
+    {
+      "input": "farm.rows",
+      "status": "not established",
+      "gap": "An exact-value public citation and case applicability are not established."
+    },
+    {
+      "input": "farm.columns",
+      "status": "not established",
+      "gap": "An exact-value public citation and case applicability are not established."
+    },
+    {
+      "input": "farm.spacing_x_d",
+      "status": "public source cited",
+      "source": "https://github.com/NLRWindSystems/ORBIT/blob/ed8f76cb6c68901ca4f52bae8fb6e10b3b165cd3/tests/data/library/project/config/complete_project.yaml",
+      "locator": "Line 46, example grid turbine spacing in rotor diameters"
+    },
+    {
+      "input": "farm.spacing_y_d",
+      "status": "public source cited",
+      "source": "https://github.com/NLRWindSystems/ORBIT/blob/ed8f76cb6c68901ca4f52bae8fb6e10b3b165cd3/tests/data/library/project/config/complete_project.yaml",
+      "locator": "Line 44, example grid row spacing in rotor diameters"
+    },
+    {
+      "input": "farm.rotation_deg",
+      "status": "not established",
+      "gap": "An exact-value public citation and case applicability are not established."
+    },
+    {
+      "input": "farm.wake_k.jensen",
+      "status": "public source cited",
+      "source": "https://wasp.dtu.dk/software/wasp/wake-effect-model",
+      "locator": "Wake effect decay constant, offshore lower limit"
+    },
+    {
+      "input": "farm.wake_k.gaussian",
+      "status": "not established",
+      "gap": "An exact-value public citation and case applicability are not established."
+    },
+    {
+      "input": "farm.direction_sigma_deg",
+      "status": "not established",
+      "gap": "An exact-value public citation and case applicability are not established."
+    },
+    {
+      "input": "farm.turbines_per_string",
+      "status": "public source cited",
+      "source": "https://github.com/NLRWindSystems/ORBIT/blob/ed8f76cb6c68901ca4f52bae8fb6e10b3b165cd3/ORBIT/phases/design/_cables.py",
+      "locator": "Lines 86 and 121\u2013160 with library/cables/XLPE_630mm_66kV.yaml at 60 Hz. Floor of 71.155 MW divided by 15 MW."
+    },
+    {
+      "input": "farm.routing_factor",
+      "status": "not established",
+      "gap": "An exact-value public citation and case applicability are not established."
+    },
+    {
+      "input": "losses.availability",
+      "status": "not established",
+      "gap": "An exact-value public citation and case applicability are not established."
+    },
+    {
+      "input": "losses.electrical",
+      "status": "not established",
+      "gap": "An exact-value public citation and case applicability are not established."
+    },
+    {
+      "input": "losses.environmental_and_curtailment",
+      "status": "not established",
+      "gap": "An exact-value public citation and case applicability are not established."
+    },
+    {
+      "input": "foundation.hs_50yr_m",
+      "status": "public source cited",
+      "source": "https://docs.nlr.gov/docs/fy20osti/75698.pdf",
+      "locator": "Table 6-2, 50-year extreme, significant wave height"
+    },
+    {
+      "input": "foundation.tp_50yr_s",
+      "status": "public source cited",
+      "source": "https://docs.nlr.gov/docs/fy20osti/75698.pdf",
+      "locator": "Table 6-2, 50-year extreme, peak period"
+    },
+    {
+      "input": "foundation.hs_1yr_m",
+      "status": "public source cited",
+      "source": "https://docs.nlr.gov/docs/fy20osti/75698.pdf",
+      "locator": "Table 6-2, 1-year extreme, significant wave height"
+    },
+    {
+      "input": "foundation.tp_1yr_s",
+      "status": "public source cited",
+      "source": "https://docs.nlr.gov/docs/fy20osti/75698.pdf",
+      "locator": "Table 6-2, 1-year extreme, peak period"
+    },
+    {
+      "input": "foundation.tp_mass_t",
+      "status": "public source cited",
+      "source": "https://docs.nlr.gov/docs/fy20osti/75698.pdf",
+      "locator": "Section 4, paragraph after Table 4-1, additional transition piece mass"
+    },
+    {
+      "input": "foundation.i_ref",
+      "status": "public source cited",
+      "source": "https://docs.nlr.gov/docs/fy12osti/47773.pdf",
+      "locator": "Table 4, turbulence class B intensity at 15 m/s. Class B only, as in IEA 15 MW Table ES-1."
+    },
+    {
+      "input": "foundation.length_scale_m",
+      "status": "public source cited",
+      "source": "https://research-information.bris.ac.uk/files/89440297/OA_Arany_10_STEP_design_Monopile.pdf",
+      "locator": "Table 6, turbulence integral length scale"
+    },
+    {
+      "input": "foundation.structure.rotor_rpm_min",
+      "status": "public source cited",
+      "source": "https://docs.nlr.gov/docs/fy20osti/75698.pdf",
+      "locator": "Table ES-1, minimum rotor speed"
+    },
+    {
+      "input": "foundation.structure.rotor_rpm_max",
+      "status": "public source cited",
+      "source": "https://docs.nlr.gov/docs/fy20osti/75698.pdf",
+      "locator": "Table ES-1, maximum rotor speed"
+    },
+    {
+      "input": "foundation.structure.rna_mass_t",
+      "status": "public source cited",
+      "source": "https://docs.nlr.gov/docs/fy20osti/75698.pdf",
+      "locator": "Table ES-1, rotor nacelle assembly mass"
+    },
+    {
+      "input": "foundation.structure.tower_mass_t",
+      "status": "public source cited",
+      "source": "https://docs.nlr.gov/docs/fy20osti/75698.pdf",
+      "locator": "Table ES-1, tower mass"
+    },
+    {
+      "input": "foundation.structure.tower_base_diameter_m",
+      "status": "public source cited",
+      "source": "https://docs.nlr.gov/docs/fy20osti/75698.pdf",
+      "locator": "Table 4-2, tower start diameter"
+    },
+    {
+      "input": "foundation.structure.tower_top_diameter_m",
+      "status": "public source cited",
+      "source": "https://docs.nlr.gov/docs/fy20osti/75698.pdf",
+      "locator": "Table 4-2, tower top diameter"
+    },
+    {
+      "input": "foundation.structure.tower_top_elevation_m",
+      "status": "public source cited",
+      "source": "https://docs.nlr.gov/docs/fy20osti/75698.pdf",
+      "locator": "Table 4-2, tower top elevation"
+    },
+    {
+      "input": "foundation.structure.interface_elevation_m",
+      "status": "public source cited",
+      "source": "https://docs.nlr.gov/docs/fy20osti/75698.pdf",
+      "locator": "Table 4-2, tower start elevation"
+    },
+    {
+      "input": "foundation.structure.embedment_over_d",
+      "status": "public source cited",
+      "source": "https://docs.nlr.gov/docs/fy20osti/75698.pdf",
+      "locator": "Table ES-1, embedment depth divided by base diameter (45 m / 10 m)"
+    },
+    {
+      "input": "foundation.structure.fixity_depth_over_d",
+      "status": "not established",
+      "gap": "An exact-value public citation and case applicability are not established."
+    },
+    {
+      "input": "foundation.structure.fy_mpa",
+      "status": "public source cited",
+      "source": "https://publications.tno.nl/publication/34629416/3z2C6I/e16069.pdf",
+      "locator": "Section 2.4.1, yield strength in the monopile example"
+    },
+    {
+      "input": "foundation.structure.gamma_m",
+      "status": "public source cited",
+      "source": "https://publications.tno.nl/publication/34629416/3z2C6I/e16069.pdf",
+      "locator": "Section 2.4.1, material factor in Eq. 9"
+    },
+    {
+      "input": "foundation.structure.gamma_f",
+      "status": "public source cited",
+      "source": "https://research-information.bris.ac.uk/files/89440297/OA_Arany_10_STEP_design_Monopile.pdf",
+      "locator": "Section 3.3, ultimate environmental load factor applied to wind and wave moments"
+    },
+    {
+      "input": "foundation.structure.cd",
+      "status": "public source cited",
+      "source": "https://publications.tno.nl/publication/34629416/3z2C6I/e16069.pdf",
+      "locator": "Morison load example, drag coefficient before the wave force equation"
+    },
+    {
+      "input": "foundation.structure.cm",
+      "status": "public source cited",
+      "source": "https://publications.tno.nl/publication/34629416/3z2C6I/e16069.pdf",
+      "locator": "Morison load example, inertia coefficient before the wave force equation"
+    },
+    {
+      "input": "foundation.structure.freq_margin",
+      "status": "public source cited",
+      "source": "https://onlinelibrary.wiley.com/doi/full/10.1002/we.2711",
+      "locator": "Structural target frequency discussion, ten percent separation from 1P and 3P"
+    },
+    {
+      "input": "electrical.export_circuit_mw",
+      "status": "public source cited",
+      "source": "https://github.com/NLRWindSystems/ORBIT/blob/ed8f76cb6c68901ca4f52bae8fb6e10b3b165cd3/ORBIT/phases/design/_cables.py",
+      "locator": "Lines 86 and 121\u2013160 with library/cables/XLPE_1000mm_220kV.yaml at 60 Hz. Round 293.645 MW to whole MW."
+    },
+    {
+      "input": "installation.start_month",
+      "status": "not established",
+      "gap": "An exact-value public citation and case applicability are not established."
+    },
+    {
+      "input": "installation.operations[0].hs_limit_m",
+      "status": "public source cited",
+      "source": "https://github.com/NLRWindSystems/ORBIT/blob/ed8f76cb6c68901ca4f52bae8fb6e10b3b165cd3/library/vessels/example_heavy_lift_vessel.yaml",
+      "locator": "Transport max_waveheight used as the operation limit"
+    },
+    {
+      "input": "installation.operations[0].wind_limit_ms",
+      "status": "public source cited",
+      "source": "https://github.com/NLRWindSystems/ORBIT/blob/ed8f76cb6c68901ca4f52bae8fb6e10b3b165cd3/library/vessels/example_heavy_lift_vessel.yaml",
+      "locator": "Crane max_windspeed used as the operation limit"
+    },
+    {
+      "input": "installation.operations[0].steps_hours[0]",
+      "status": "public source cited",
+      "source": "https://github.com/NLRWindSystems/ORBIT/blob/ed8f76cb6c68901ca4f52bae8fb6e10b3b165cd3/ORBIT/core/defaults/process_times.yaml",
+      "locator": "Process times, line 31 and 33, monopile and transition piece release (3 + 2 h)"
+    },
+    {
+      "input": "installation.operations[0].steps_hours[1]",
+      "status": "public source cited",
+      "source": "https://github.com/NLRWindSystems/ORBIT/blob/ed8f76cb6c68901ca4f52bae8fb6e10b3b165cd3/ORBIT/core/defaults/process_times.yaml",
+      "locator": "Process times, line 72\u201373, positioning plus ROV survey (2 + 1 h)"
+    },
+    {
+      "input": "installation.operations[0].steps_hours[2]",
+      "status": "not established",
+      "gap": "An exact-value public citation and case applicability are not established."
+    },
+    {
+      "input": "installation.operations[0].steps_hours[3]",
+      "status": "not established",
+      "gap": "An exact-value public citation and case applicability are not established."
+    },
+    {
+      "input": "installation.operations[0].steps_hours[4]",
+      "status": "public source cited",
+      "source": "https://github.com/NLRWindSystems/ORBIT/blob/ed8f76cb6c68901ca4f52bae8fb6e10b3b165cd3/ORBIT/core/defaults/process_times.yaml",
+      "locator": "Process times, line 74, crane re-equipment"
+    },
+    {
+      "input": "installation.operations[0].steps_hours[5]",
+      "status": "not established",
+      "gap": "An exact-value public citation and case applicability are not established."
+    },
+    {
+      "input": "installation.operations[0].port_transit_hours_per_unit",
+      "status": "not established",
+      "gap": "An exact-value public citation and case applicability are not established."
+    },
+    {
+      "input": "installation.operations[1].hs_limit_m",
+      "status": "public source cited",
+      "source": "https://github.com/NLRWindSystems/ORBIT/blob/ed8f76cb6c68901ca4f52bae8fb6e10b3b165cd3/library/vessels/example_wtiv.yaml",
+      "locator": "Transport max_waveheight used as the operation limit"
+    },
+    {
+      "input": "installation.operations[1].wind_limit_ms",
+      "status": "public source cited",
+      "source": "https://github.com/NLRWindSystems/ORBIT/blob/ed8f76cb6c68901ca4f52bae8fb6e10b3b165cd3/library/vessels/example_wtiv.yaml",
+      "locator": "Crane max_windspeed used as the operation limit"
+    },
+    {
+      "input": "installation.operations[1].steps_hours[0]",
+      "status": "not established",
+      "gap": "An exact-value public citation and case applicability are not established."
+    },
+    {
+      "input": "installation.operations[1].steps_hours[1]",
+      "status": "public source cited",
+      "source": "https://github.com/NLRWindSystems/ORBIT/blob/ed8f76cb6c68901ca4f52bae8fb6e10b3b165cd3/ORBIT/core/defaults/process_times.yaml",
+      "locator": "Process times, line 72, site positioning"
+    },
+    {
+      "input": "installation.operations[1].steps_hours[2]",
+      "status": "public source cited",
+      "source": "https://github.com/NLRWindSystems/ORBIT/blob/ed8f76cb6c68901ca4f52bae8fb6e10b3b165cd3/ORBIT/core/defaults/process_times.yaml",
+      "locator": "Process times, line 56\u201357, tower section release and attachment (3 + 6 h)"
+    },
+    {
+      "input": "installation.operations[1].steps_hours[3]",
+      "status": "public source cited",
+      "source": "https://github.com/NLRWindSystems/ORBIT/blob/ed8f76cb6c68901ca4f52bae8fb6e10b3b165cd3/ORBIT/core/defaults/process_times.yaml",
+      "locator": "Process times, line 59\u201360, nacelle release and attachment (3 + 6 h)"
+    },
+    {
+      "input": "installation.operations[1].steps_hours[4]",
+      "status": "public source cited",
+      "source": "https://github.com/NLRWindSystems/ORBIT/blob/ed8f76cb6c68901ca4f52bae8fb6e10b3b165cd3/ORBIT/core/defaults/process_times.yaml",
+      "locator": "Process times, line 62\u201363, three blades at 1 + 3.5 h each, rounded up to whole hours"
+    },
+    {
+      "input": "installation.operations[1].port_transit_hours_per_unit",
+      "status": "not established",
+      "gap": "An exact-value public citation and case applicability are not established."
+    },
+    {
+      "input": "installation.operations[2].hs_limit_m",
+      "status": "public source cited",
+      "source": "https://github.com/NLRWindSystems/ORBIT/blob/ed8f76cb6c68901ca4f52bae8fb6e10b3b165cd3/library/vessels/example_cable_lay_vessel.yaml",
+      "locator": "Transport max_waveheight used as the operation limit"
+    },
+    {
+      "input": "installation.operations[2].steps_hours[0]",
+      "status": "public source cited",
+      "source": "https://github.com/NLRWindSystems/ORBIT/blob/ed8f76cb6c68901ca4f52bae8fb6e10b3b165cd3/ORBIT/core/defaults/process_times.yaml",
+      "locator": "Lines 14\u201315, duration per cable pull-in or termination. Step count is a case assumption."
+    },
+    {
+      "input": "installation.operations[2].steps_hours[1]",
+      "status": "public source cited",
+      "source": "https://github.com/NLRWindSystems/ORBIT/blob/ed8f76cb6c68901ca4f52bae8fb6e10b3b165cd3/ORBIT/core/defaults/process_times.yaml",
+      "locator": "Lines 14\u201315, duration per cable pull-in or termination. Step count is a case assumption."
+    },
+    {
+      "input": "installation.operations[2].steps_hours[2]",
+      "status": "public source cited",
+      "source": "https://github.com/NLRWindSystems/ORBIT/blob/ed8f76cb6c68901ca4f52bae8fb6e10b3b165cd3/ORBIT/core/defaults/process_times.yaml",
+      "locator": "Lines 14\u201315, duration per cable pull-in or termination. Step count is a case assumption."
+    },
+    {
+      "input": "installation.operations[2].steps_hours[3]",
+      "status": "public source cited",
+      "source": "https://github.com/NLRWindSystems/ORBIT/blob/ed8f76cb6c68901ca4f52bae8fb6e10b3b165cd3/ORBIT/core/defaults/process_times.yaml",
+      "locator": "Lines 14\u201315, duration per cable pull-in or termination. Step count is a case assumption."
+    },
+    {
+      "input": "installation.operations[2].lay_km_per_h",
+      "status": "public source cited",
+      "source": "https://github.com/NLRWindSystems/ORBIT/blob/ed8f76cb6c68901ca4f52bae8fb6e10b3b165cd3/ORBIT/core/defaults/process_times.yaml",
+      "locator": "Line 17, simultaneous cable lay and burial speed"
+    },
+    {
+      "input": "installation.operations[2].lay_chunk_hours",
+      "status": "not established",
+      "gap": "An exact-value public citation and case applicability are not established."
+    },
+    {
+      "input": "installation.operations[2].port_transit_hours_per_unit",
+      "status": "not established",
+      "gap": "An exact-value public citation and case applicability are not established."
+    },
+    {
+      "input": "installation.operations[3].hs_limit_m",
+      "status": "public source cited",
+      "source": "https://github.com/NLRWindSystems/ORBIT/blob/ed8f76cb6c68901ca4f52bae8fb6e10b3b165cd3/library/vessels/example_cable_lay_vessel.yaml",
+      "locator": "Transport max_waveheight used as the operation limit"
+    },
+    {
+      "input": "installation.operations[3].steps_hours[0]",
+      "status": "public source cited",
+      "source": "https://github.com/NLRWindSystems/ORBIT/blob/ed8f76cb6c68901ca4f52bae8fb6e10b3b165cd3/ORBIT/core/defaults/process_times.yaml",
+      "locator": "Lines 14\u201315, duration per cable pull-in or termination. Step count is a case assumption."
+    },
+    {
+      "input": "installation.operations[3].steps_hours[1]",
+      "status": "public source cited",
+      "source": "https://github.com/NLRWindSystems/ORBIT/blob/ed8f76cb6c68901ca4f52bae8fb6e10b3b165cd3/ORBIT/core/defaults/process_times.yaml",
+      "locator": "Lines 14\u201315, duration per cable pull-in or termination. Step count is a case assumption."
+    },
+    {
+      "input": "installation.operations[3].steps_hours[2]",
+      "status": "public source cited",
+      "source": "https://github.com/NLRWindSystems/ORBIT/blob/ed8f76cb6c68901ca4f52bae8fb6e10b3b165cd3/ORBIT/core/defaults/process_times.yaml",
+      "locator": "Lines 14\u201315, duration per cable pull-in or termination. Step count is a case assumption."
+    },
+    {
+      "input": "installation.operations[3].lay_km_per_h",
+      "status": "public source cited",
+      "source": "https://github.com/NLRWindSystems/ORBIT/blob/ed8f76cb6c68901ca4f52bae8fb6e10b3b165cd3/ORBIT/core/defaults/process_times.yaml",
+      "locator": "Line 17, simultaneous cable lay and burial speed"
+    },
+    {
+      "input": "installation.operations[3].lay_chunk_hours",
+      "status": "not established",
+      "gap": "An exact-value public citation and case applicability are not established."
+    },
+    {
+      "input": "installation.operations[3].port_transit_hours_per_unit",
+      "status": "not established",
+      "gap": "An exact-value public citation and case applicability are not established."
+    },
+    {
+      "input": "installation.additional_operations[0].hs_limit_m",
+      "status": "public source cited",
+      "source": "https://github.com/NLRWindSystems/ORBIT/blob/ed8f76cb6c68901ca4f52bae8fb6e10b3b165cd3/library/vessels/example_heavy_lift_vessel.yaml",
+      "locator": "Transport max_waveheight used as the operation limit"
+    },
+    {
+      "input": "installation.additional_operations[0].wind_limit_ms",
+      "status": "public source cited",
+      "source": "https://github.com/NLRWindSystems/ORBIT/blob/ed8f76cb6c68901ca4f52bae8fb6e10b3b165cd3/library/vessels/example_heavy_lift_vessel.yaml",
+      "locator": "Crane max_windspeed used as the operation limit"
+    },
+    {
+      "input": "installation.additional_operations[0].steps_hours[0]",
+      "status": "not established",
+      "gap": "An exact-value public citation and case applicability are not established."
+    },
+    {
+      "input": "installation.additional_operations[0].steps_hours[1]",
+      "status": "not established",
+      "gap": "An exact-value public citation and case applicability are not established."
+    },
+    {
+      "input": "installation.additional_operations[0].steps_hours[2]",
+      "status": "public source cited",
+      "source": "https://github.com/NLRWindSystems/ORBIT/blob/ed8f76cb6c68901ca4f52bae8fb6e10b3b165cd3/ORBIT/phases/install/oss_install/common.py",
+      "locator": "Lines 70\u201372, 5 m lift at 100 m/h (core/components.py line 45) plus release and re-equipment (process_times.yaml lines 24 and 74), 0.05 + 2 + 1 h"
+    },
+    {
+      "input": "installation.additional_operations[0].steps_hours[3]",
+      "status": "public source cited",
+      "source": "https://github.com/NLRWindSystems/ORBIT/blob/ed8f76cb6c68901ca4f52bae8fb6e10b3b165cd3/ORBIT/core/defaults/process_times.yaml",
+      "locator": "Process times, line 25, topside attachment"
+    },
+    {
+      "input": "installation.additional_operations[0].steps_hours[4]",
+      "status": "public source cited",
+      "source": "https://github.com/NLRWindSystems/ORBIT/blob/ed8f76cb6c68901ca4f52bae8fb6e10b3b165cd3/ORBIT/core/defaults/process_times.yaml",
+      "locator": "Process times, line 34, transition piece bolting"
+    },
+    {
+      "input": "installation.additional_operations[0].steps_hours[5]",
+      "status": "not established",
+      "gap": "An exact-value public citation and case applicability are not established."
+    },
+    {
+      "input": "installation.additional_operations[0].port_transit_hours_per_unit",
+      "status": "not established",
+      "gap": "An exact-value public citation and case applicability are not established."
+    },
+    {
+      "input": "installation.additional_operations[0].support_vessels.heavy_feeder",
+      "status": "not established",
+      "gap": "An exact-value public citation and case applicability are not established."
+    },
+    {
+      "input": "installation.additional_operations[1].hs_limit_m",
+      "status": "public source cited",
+      "source": "https://github.com/NLRWindSystems/ORBIT/blob/ed8f76cb6c68901ca4f52bae8fb6e10b3b165cd3/library/vessels/example_scour_protection_vessel.yaml",
+      "locator": "Transport max_waveheight used as the operation limit"
+    },
+    {
+      "input": "installation.additional_operations[1].wind_limit_ms",
+      "status": "public source cited",
+      "source": "https://github.com/NLRWindSystems/ORBIT/blob/ed8f76cb6c68901ca4f52bae8fb6e10b3b165cd3/library/vessels/example_scour_protection_vessel.yaml",
+      "locator": "Transport max_windspeed used as the operation limit"
+    },
+    {
+      "input": "installation.additional_operations[1].steps_hours[0]",
+      "status": "public source cited",
+      "source": "https://github.com/NLRWindSystems/ORBIT/blob/ed8f76cb6c68901ca4f52bae8fb6e10b3b165cd3/ORBIT/core/defaults/process_times.yaml",
+      "locator": "Process times, line 51, rock placement"
+    },
+    {
+      "input": "installation.additional_operations[1].rock.scour_depth_over_d",
+      "status": "public source cited",
+      "source": "https://github.com/NLRWindSystems/ORBIT/blob/ed8f76cb6c68901ca4f52bae8fb6e10b3b165cd3/ORBIT/phases/design/scour_protection_design.py",
+      "locator": "Line 89, scour_depth_equilibrium"
+    },
+    {
+      "input": "installation.additional_operations[1].rock.friction_angle_deg",
+      "status": "public source cited",
+      "source": "https://github.com/NLRWindSystems/ORBIT/blob/ed8f76cb6c68901ca4f52bae8fb6e10b3b165cd3/ORBIT/phases/design/scour_protection_design.py",
+      "locator": "Line 88, soil_friction_angle"
+    },
+    {
+      "input": "installation.additional_operations[1].rock.thickness_m",
+      "status": "public source cited",
+      "source": "https://github.com/NLRWindSystems/ORBIT/blob/ed8f76cb6c68901ca4f52bae8fb6e10b3b165cd3/ORBIT/phases/design/scour_protection_design.py",
+      "locator": "Line 91, scour_protection_depth"
+    },
+    {
+      "input": "installation.additional_operations[1].rock.rock_density_kg_m3",
+      "status": "public source cited",
+      "source": "https://github.com/NLRWindSystems/ORBIT/blob/ed8f76cb6c68901ca4f52bae8fb6e10b3b165cd3/ORBIT/phases/design/scour_protection_design.py",
+      "locator": "Line 90, rock_density"
+    },
+    {
+      "input": "installation.additional_operations[1].rock.vessel_capacity_t",
+      "status": "public source cited",
+      "source": "https://github.com/NLRWindSystems/ORBIT/blob/ed8f76cb6c68901ca4f52bae8fb6e10b3b165cd3/library/vessels/example_scour_protection_vessel.yaml",
+      "locator": "Line 2, max_cargo"
+    },
+    {
+      "input": "installation.additional_operations[1].rock.load_hours",
+      "status": "public source cited",
+      "source": "https://github.com/NLRWindSystems/ORBIT/blob/ed8f76cb6c68901ca4f52bae8fb6e10b3b165cd3/ORBIT/core/defaults/process_times.yaml",
+      "locator": "Line 52, rock loading time"
+    },
+    {
+      "input": "installation.additional_operations[1].rock.port_distance_km",
+      "status": "not established",
+      "gap": "An exact-value public citation and case applicability are not established."
+    },
+    {
+      "input": "installation.additional_operations[1].rock.transit_km_per_h",
+      "status": "public source cited",
+      "source": "https://github.com/NLRWindSystems/ORBIT/blob/ed8f76cb6c68901ca4f52bae8fb6e10b3b165cd3/library/vessels/example_scour_protection_vessel.yaml",
+      "locator": "Line 8, transit_speed"
+    },
+    {
+      "input": "installation.crews.labour_usd_per_hour",
+      "status": "public source cited",
+      "source": "https://www.bls.gov/news.release/archives/ecec_03132024.htm",
+      "locator": "BLS December 2023 ECEC Table 4, construction industry, total compensation per hour worked"
+    },
+    {
+      "input": "installation.crews.port.persons",
+      "status": "public source cited",
+      "source": "https://www.boem.gov/sites/default/files/documents/renewable-energy/state-activities/VNE%20COP%20App%20II-A%20Air%20March%202024_PUBLIC_0.pdf",
+      "locator": "Appendix II-A Table 2.2-11, port workers during construction"
+    },
+    {
+      "input": "installation.crews.port.hours_per_year",
+      "status": "public source cited",
+      "source": "https://www.bls.gov/oes/2023/may/oes499081.htm",
+      "locator": "May 2023 OEWS footnote (2), full-time year convention"
+    },
+    {
+      "input": "installation.crews.onshore_cable.persons",
+      "status": "public source cited",
+      "source": "https://www.boem.gov/sites/default/files/documents/renewable-energy/state-activities/VNE%20COP%20App%20II-A%20Air%20March%202024_PUBLIC_0.pdf",
+      "locator": "Appendix II-A Table 2.2-11, onshore cable installation crew"
+    },
+    {
+      "input": "installation.crews.onshore_cable.hours_per_day",
+      "status": "public source cited",
+      "source": "https://www.boem.gov/sites/default/files/documents/renewable-energy/state-activities/VNE%20COP%20App%20II-A%20Air%20March%202024_PUBLIC_0.pdf",
+      "locator": "Appendix II-A Table 2.2-10, onshore cable workday"
+    },
+    {
+      "input": "installation.crews.onshore_cable.route_km",
+      "status": "public source cited",
+      "source": "https://github.com/NLRWindSystems/ORBIT/blob/ed8f76cb6c68901ca4f52bae8fb6e10b3b165cd3/ORBIT/phases/install/cable_install/export.py",
+      "locator": "Line 213, default landfall interconnection distance"
+    },
+    {
+      "input": "installation.crews.onshore_cable.trench_m_per_day",
+      "status": "public source cited",
+      "source": "https://www.boem.gov/sites/default/files/documents/renewable-energy/state-activities/VNE%20COP%20App%20II-A%20Air%20March%202024_PUBLIC_0.pdf",
+      "locator": "Appendix II-A Table 2.2-10, approximate daily trench and duct bank progress"
+    },
+    {
+      "input": "installation.crews.onshore_cable.pulling_days_per_km",
+      "status": "public source cited",
+      "source": "https://www.boem.gov/sites/default/files/documents/renewable-energy/state-activities/VNE%20COP%20App%20II-A%20Air%20March%202024_PUBLIC_0.pdf",
+      "locator": "Appendix II-A Table 2.2-10, 470 pulling days / (39 + 23) maximum route km, rounded to three decimals"
+    },
+    {
+      "input": "installation.crews.onshore_cable.splicing_days_per_km",
+      "status": "public source cited",
+      "source": "https://www.boem.gov/sites/default/files/documents/renewable-energy/state-activities/VNE%20COP%20App%20II-A%20Air%20March%202024_PUBLIC_0.pdf",
+      "locator": "Appendix II-A Table 2.2-10, 870 splicing and termination days / (39 + 23) maximum route km, rounded to three decimals"
+    },
+    {
+      "input": "installation.crews.landfall.persons",
+      "status": "public source cited",
+      "source": "https://www.boem.gov/sites/default/files/documents/renewable-energy/state-activities/VNE%20COP%20App%20II-A%20Air%20March%202024_PUBLIC_0.pdf",
+      "locator": "Appendix II-A Table 2.2-11, landfall construction crew"
+    },
+    {
+      "input": "installation.crews.landfall.hours_per_week",
+      "status": "public source cited",
+      "source": "https://www.boem.gov/sites/default/files/documents/renewable-energy/state-activities/VNE%20COP%20App%20II-A%20Air%20March%202024_PUBLIC_0.pdf",
+      "locator": "Appendix II-A Table 2.2-10, six 12-hour days per drilling week"
+    },
+    {
+      "input": "installation.crews.landfall.rig_up_weeks",
+      "status": "public source cited",
+      "source": "https://www.boem.gov/sites/default/files/documents/renewable-energy/state-activities/VNE%20COP%20App%20II-A%20Air%20March%202024_PUBLIC_0.pdf",
+      "locator": "Appendix II-A Table 2.2-10, rig setup per crossing"
+    },
+    {
+      "input": "installation.crews.landfall.drilling_weeks_per_circuit",
+      "status": "public source cited",
+      "source": "https://www.boem.gov/sites/default/files/documents/renewable-energy/state-activities/VNE%20COP%20App%20II-A%20Air%20March%202024_PUBLIC_0.pdf",
+      "locator": "Appendix II-A Table 2.2-10, drilling per conduit. One conduit per circuit assumed."
+    },
+    {
+      "input": "installation.crews.landfall.rig_down_weeks",
+      "status": "public source cited",
+      "source": "https://www.boem.gov/sites/default/files/documents/renewable-energy/state-activities/VNE%20COP%20App%20II-A%20Air%20March%202024_PUBLIC_0.pdf",
+      "locator": "Appendix II-A Table 2.2-10, rig dismantling per crossing"
+    },
+    {
+      "input": "rates.rate_year_factor",
+      "status": "public source cited",
+      "source": "https://www.bls.gov/cpi/tables/supplemental-files/historical-cpi-u-202412.pdf",
+      "locator": "BLS all-items CPI-U, US city annual averages for 2023 / 2024 (304.702 / 313.689), rounded to five decimals"
+    },
+    {
+      "input": "rates.turbine_usd_per_kw",
+      "status": "public source cited",
+      "source": "https://docs.nlr.gov/docs/fy25osti/91775.pdf",
+      "locator": "Slide 37, fixed-bottom turbine"
+    },
+    {
+      "input": "rates.monopile_usd_per_t",
+      "status": "public source cited",
+      "source": "https://github.com/NLRWindSystems/ORBIT/blob/ed8f76cb6c68901ca4f52bae8fb6e10b3b165cd3/ORBIT/core/defaults/common_costs.yaml",
+      "locator": "Line 3, monopile_steel_cost"
+    },
+    {
+      "input": "rates.tp_usd_per_t",
+      "status": "public source cited",
+      "source": "https://github.com/NLRWindSystems/ORBIT/blob/ed8f76cb6c68901ca4f52bae8fb6e10b3b165cd3/ORBIT/core/defaults/common_costs.yaml",
+      "locator": "Line 4, tp_steel_cost"
+    },
+    {
+      "input": "rates.array_usd_per_km",
+      "status": "public source cited",
+      "source": "https://github.com/NLRWindSystems/ORBIT/blob/ed8f76cb6c68901ca4f52bae8fb6e10b3b165cd3/library/cables/XLPE_630mm_66kV.yaml",
+      "locator": "Line 4, cost_per_km"
+    },
+    {
+      "input": "rates.export_usd_per_km",
+      "status": "public source cited",
+      "source": "https://github.com/NLRWindSystems/ORBIT/blob/ed8f76cb6c68901ca4f52bae8fb6e10b3b165cd3/library/cables/XLPE_1000mm_220kV.yaml",
+      "locator": "Line 4, cost_per_km"
+    },
+    {
+      "input": "rates.day_rate_usd.heavy_lift_vessel",
+      "status": "public source cited",
+      "source": "https://github.com/NLRWindSystems/ORBIT/blob/ed8f76cb6c68901ca4f52bae8fb6e10b3b165cd3/library/vessels/example_heavy_lift_vessel.yaml",
+      "locator": "vessel_specs.day_rate"
+    },
+    {
+      "input": "rates.day_rate_usd.wind_turbine_installation_vessel",
+      "status": "public source cited",
+      "source": "https://github.com/NLRWindSystems/ORBIT/blob/ed8f76cb6c68901ca4f52bae8fb6e10b3b165cd3/library/vessels/example_wtiv.yaml",
+      "locator": "vessel_specs.day_rate"
+    },
+    {
+      "input": "rates.day_rate_usd.cable_lay_vessel",
+      "status": "public source cited",
+      "source": "https://github.com/NLRWindSystems/ORBIT/blob/ed8f76cb6c68901ca4f52bae8fb6e10b3b165cd3/library/vessels/example_cable_lay_vessel.yaml",
+      "locator": "vessel_specs.day_rate"
+    },
+    {
+      "input": "rates.day_rate_usd.heavy_feeder",
+      "status": "public source cited",
+      "source": "https://github.com/NLRWindSystems/ORBIT/blob/ed8f76cb6c68901ca4f52bae8fb6e10b3b165cd3/library/vessels/example_heavy_feeder.yaml",
+      "locator": "vessel_specs.day_rate"
+    },
+    {
+      "input": "rates.day_rate_usd.scour_protection_vessel",
+      "status": "public source cited",
+      "source": "https://github.com/NLRWindSystems/ORBIT/blob/ed8f76cb6c68901ca4f52bae8fb6e10b3b165cd3/library/vessels/example_scour_protection_vessel.yaml",
+      "locator": "vessel_specs.day_rate"
+    },
+    {
+      "input": "rates.mobilisation_days",
+      "status": "not established",
+      "gap": "An exact-value public citation and case applicability are not established."
+    },
+    {
+      "input": "rates.scour_usd_per_kw",
+      "status": "public source cited",
+      "source": "https://docs.nlr.gov/docs/fy25osti/91775.pdf",
+      "locator": "Slide 37, fixed-bottom scour protection"
+    },
+    {
+      "input": "rates.substation_usd_per_kw",
+      "status": "public source cited",
+      "source": "https://docs.nlr.gov/docs/fy25osti/91775.pdf",
+      "locator": "Slide 37, fixed-bottom offshore substation"
+    },
+    {
+      "input": "rates.development_usd_per_kw",
+      "status": "public source cited",
+      "source": "https://docs.nlr.gov/docs/fy25osti/91775.pdf",
+      "locator": "Slide 37, fixed-bottom project development"
+    },
+    {
+      "input": "rates.lease_usd_per_kw",
+      "status": "public source cited",
+      "source": "https://docs.nlr.gov/docs/fy25osti/91775.pdf",
+      "locator": "Slide 37, fixed-bottom lease"
+    },
+    {
+      "input": "rates.contingency_fraction",
+      "status": "public source cited",
+      "source": "https://docs.nlr.gov/docs/fy25osti/91775.pdf",
+      "locator": "Slide 65, sponsor contingency divided by turbine plus balance of system, rounded to four decimals"
+    },
+    {
+      "input": "rates.financing_fraction",
+      "status": "public source cited",
+      "source": "https://docs.nlr.gov/docs/fy25osti/91775.pdf",
+      "locator": "Slide 65, construction finance divided by turbine plus balance of system, rounded to four decimals"
+    },
+    {
+      "input": "rates.insurance_fraction",
+      "status": "public source cited",
+      "source": "https://docs.nlr.gov/docs/fy25osti/91775.pdf",
+      "locator": "Slide 65, construction insurance divided by turbine plus balance of system, rounded to four decimals"
+    },
+    {
+      "input": "rates.commissioning_fraction",
+      "status": "public source cited",
+      "source": "https://docs.nlr.gov/docs/fy25osti/91775.pdf",
+      "locator": "Slide 65, commissioning divided by turbine plus balance of system, rounded to four decimals"
+    },
+    {
+      "input": "rates.decommissioning_fraction",
+      "status": "public source cited",
+      "source": "https://docs.nlr.gov/docs/fy25osti/91775.pdf",
+      "locator": "Slide 65, decommissioning bond divided by turbine plus balance of system, rounded to four decimals"
+    },
+    {
+      "input": "rates.port_usd_per_month",
+      "status": "public source cited",
+      "source": "https://github.com/NLRWindSystems/ORBIT/blob/ed8f76cb6c68901ca4f52bae8fb6e10b3b165cd3/ORBIT/core/defaults/common_costs.yaml",
+      "locator": "Line 7, port_cost_per_month"
+    },
+    {
+      "input": "rates.onshore_substation_usd_each",
+      "status": "public source cited",
+      "source": "https://github.com/NLRWindSystems/ORBIT/blob/ed8f76cb6c68901ca4f52bae8fb6e10b3b165cd3/ORBIT/core/defaults/common_costs.yaml",
+      "locator": "Line 59, HVAC onshore_construction_rate"
+    },
+    {
+      "input": "rates.mobilisation_days_by_vessel.heavy_feeder",
+      "status": "public source cited",
+      "source": "https://github.com/NLRWindSystems/ORBIT/blob/ed8f76cb6c68901ca4f52bae8fb6e10b3b165cd3/ORBIT/core/vessel.py",
+      "locator": "Lines 113\u2013114, default three days at half rate in full-rate days"
+    },
+    {
+      "input": "rates.mobilisation_days_by_vessel.scour_protection_vessel",
+      "status": "public source cited",
+      "source": "https://github.com/NLRWindSystems/ORBIT/blob/ed8f76cb6c68901ca4f52bae8fb6e10b3b165cd3/ORBIT/core/vessel.py",
+      "locator": "Lines 113\u2013114, default three days at half rate in full-rate days"
+    },
+    {
+      "input": "rates.substation_design.mw_per_substation",
+      "status": "public source cited",
+      "source": "https://github.com/NLRWindSystems/ORBIT/blob/ed8f76cb6c68901ca4f52bae8fb6e10b3b165cd3/ORBIT/phases/design/oss_design.py",
+      "locator": "Line 159, capacity divisor for substation count"
+    },
+    {
+      "input": "rates.substation_design.mpt_max_mw",
+      "status": "public source cited",
+      "source": "https://github.com/NLRWindSystems/ORBIT/blob/ed8f76cb6c68901ca4f52bae8fb6e10b3b165cd3/ORBIT/phases/design/oss_design.py",
+      "locator": "Line 162, transformer count divisor"
+    },
+    {
+      "input": "rates.substation_design.mpt_oversize",
+      "status": "public source cited",
+      "source": "https://github.com/NLRWindSystems/ORBIT/blob/ed8f76cb6c68901ca4f52bae8fb6e10b3b165cd3/ORBIT/phases/design/oss_design.py",
+      "locator": "Line 167, transformer sizing multiplier"
+    },
+    {
+      "input": "rates.substation_design.topside_t_per_mw",
+      "status": "public source cited",
+      "source": "https://github.com/NLRWindSystems/ORBIT/blob/ed8f76cb6c68901ca4f52bae8fb6e10b3b165cd3/ORBIT/phases/design/oss_design.py",
+      "locator": "Line 212, topside mass slope"
+    },
+    {
+      "input": "rates.substation_design.topside_fixed_t",
+      "status": "public source cited",
+      "source": "https://github.com/NLRWindSystems/ORBIT/blob/ed8f76cb6c68901ca4f52bae8fb6e10b3b165cd3/ORBIT/phases/design/oss_design.py",
+      "locator": "Line 212, topside mass intercept"
+    },
+    {
+      "input": "rates.substation_design.substructure_mass_ratio",
+      "status": "public source cited",
+      "source": "https://github.com/NLRWindSystems/ORBIT/blob/ed8f76cb6c68901ca4f52bae8fb6e10b3b165cd3/ORBIT/phases/design/oss_design.py",
+      "locator": "Line 321, fraction of topside mass"
+    },
+    {
+      "input": "rates.substation_design.pile_mass_coefficient",
+      "status": "public source cited",
+      "source": "https://github.com/NLRWindSystems/ORBIT/blob/ed8f76cb6c68901ca4f52bae8fb6e10b3b165cd3/ORBIT/phases/design/oss_design.py",
+      "locator": "Line 322, pile mass coefficient"
+    },
+    {
+      "input": "rates.substation_design.pile_mass_exponent",
+      "status": "public source cited",
+      "source": "https://github.com/NLRWindSystems/ORBIT/blob/ed8f76cb6c68901ca4f52bae8fb6e10b3b165cd3/ORBIT/phases/design/oss_design.py",
+      "locator": "Line 322, pile mass exponent"
+    },
+    {
+      "input": "rates.substation_design.shunt_fraction_of_mpt_mw",
+      "status": "public source cited",
+      "source": "https://github.com/NLRWindSystems/ORBIT/blob/ed8f76cb6c68901ca4f52bae8fb6e10b3b165cd3/ORBIT/phases/design/oss_design.py",
+      "locator": "Line 232, shunt sizing multiplier"
+    },
+    {
+      "input": "rates.substation_design.mpt_usd_per_mw",
+      "status": "public source cited",
+      "source": "https://github.com/NLRWindSystems/ORBIT/blob/ed8f76cb6c68901ca4f52bae8fb6e10b3b165cd3/ORBIT/core/defaults/common_costs.yaml",
+      "locator": "Line 23, mpt_cost_rate"
+    },
+    {
+      "input": "rates.substation_design.shunt_usd_per_mw",
+      "status": "public source cited",
+      "source": "https://github.com/NLRWindSystems/ORBIT/blob/ed8f76cb6c68901ca4f52bae8fb6e10b3b165cd3/ORBIT/core/defaults/common_costs.yaml",
+      "locator": "Line 30, shunt_cost_rate"
+    },
+    {
+      "input": "rates.substation_design.switchgear_usd_each",
+      "status": "public source cited",
+      "source": "https://github.com/NLRWindSystems/ORBIT/blob/ed8f76cb6c68901ca4f52bae8fb6e10b3b165cd3/ORBIT/core/defaults/common_costs.yaml",
+      "locator": "Line 33, switchgear_cost, see oss_design.py for equipment count"
+    },
+    {
+      "input": "rates.substation_design.topside_usd_per_t",
+      "status": "public source cited",
+      "source": "https://github.com/NLRWindSystems/ORBIT/blob/ed8f76cb6c68901ca4f52bae8fb6e10b3b165cd3/ORBIT/core/defaults/common_costs.yaml",
+      "locator": "Line 24, topside_fab_cost_rate. The procurement-year CSV differs."
+    },
+    {
+      "input": "rates.substation_design.substructure_usd_per_t",
+      "status": "public source cited",
+      "source": "https://github.com/NLRWindSystems/ORBIT/blob/ed8f76cb6c68901ca4f52bae8fb6e10b3b165cd3/ORBIT/core/defaults/common_costs.yaml",
+      "locator": "Line 43, oss_substructure_cost_rate"
+    },
+    {
+      "input": "rates.substation_design.pile_usd_per_t",
+      "status": "public source cited",
+      "source": "https://github.com/NLRWindSystems/ORBIT/blob/ed8f76cb6c68901ca4f52bae8fb6e10b3b165cd3/ORBIT/core/defaults/common_costs.yaml",
+      "locator": "Line 44, oss_pile_cost_rate. Pile steel is unpriced."
+    },
+    {
+      "input": "rates.substation_design.topside_design_usd",
+      "status": "public source cited",
+      "source": "https://github.com/NLRWindSystems/ORBIT/blob/ed8f76cb6c68901ca4f52bae8fb6e10b3b165cd3/ORBIT/core/defaults/common_costs.yaml",
+      "locator": "Line 27, HVAC topside_design_cost"
+    },
+    {
+      "input": "rates.substation_design.backup_generator_usd",
+      "status": "public source cited",
+      "source": "https://github.com/NLRWindSystems/ORBIT/blob/ed8f76cb6c68901ca4f52bae8fb6e10b3b165cd3/ORBIT/core/defaults/common_costs.yaml",
+      "locator": "Line 35, backup_gen_cost"
+    },
+    {
+      "input": "rates.substation_design.workspace_usd",
+      "status": "public source cited",
+      "source": "https://github.com/NLRWindSystems/ORBIT/blob/ed8f76cb6c68901ca4f52bae8fb6e10b3b165cd3/ORBIT/core/defaults/common_costs.yaml",
+      "locator": "Line 36, workspace_cost"
+    },
+    {
+      "input": "rates.substation_design.other_ancillary_usd",
+      "status": "public source cited",
+      "source": "https://github.com/NLRWindSystems/ORBIT/blob/ed8f76cb6c68901ca4f52bae8fb6e10b3b165cd3/ORBIT/core/defaults/common_costs.yaml",
+      "locator": "Line 37, other_ancillary_cost"
+    },
+    {
+      "input": "rates.substation_design.land_assembly_factor",
+      "status": "public source cited",
+      "source": "https://github.com/NLRWindSystems/ORBIT/blob/ed8f76cb6c68901ca4f52bae8fb6e10b3b165cd3/ORBIT/core/defaults/common_costs.yaml",
+      "locator": "Line 38, topside_assembly_factor"
+    },
+    {
+      "input": "rates.component_benchmarks.turbine_kw",
+      "status": "public source cited",
+      "source": "https://docs.nlr.gov/docs/fy25osti/91775.pdf",
+      "locator": "Slide 64, fixed-bottom turbine rating in kW. Used only to derive unit rates."
+    },
+    {
+      "input": "rates.component_benchmarks.rna_t",
+      "status": "public source cited",
+      "source": "https://github.com/NLRWindSystems/ORBIT/blob/ed8f76cb6c68901ca4f52bae8fb6e10b3b165cd3/library/turbines/12MW_generic.yaml",
+      "locator": "Lines 5 and 10, nacelle plus three blades (604 + 3 \u00d7 54 t). Separate hub mass is not established."
+    },
+    {
+      "input": "rates.component_benchmarks.tower_t",
+      "status": "public source cited",
+      "source": "https://github.com/NLRWindSystems/ORBIT/blob/ed8f76cb6c68901ca4f52bae8fb6e10b3b165cd3/library/turbines/12MW_generic.yaml",
+      "locator": "Line 19, complete tower mass for the generic 12 MW turbine"
+    },
+    {
+      "input": "rates.component_benchmarks.tower_fraction",
+      "status": "public source cited",
+      "source": "https://docs.nlr.gov/docs/fy25osti/91775.pdf",
+      "locator": "Slide 65, fixed-bottom tower divided by total turbine cost"
+    },
+    {
+      "input": "rates.component_benchmarks.design_hours_per_t",
+      "status": "public source cited",
+      "source": "https://www.havtil.no/contentassets/0d56852bea5d41089a17321c2828e5d6/final---english-translation.pdf",
+      "locator": "Section 5.1, after Figure 5-11, DG4 topside engineering hours divided by dry mass (2,400,000 h / 14,835 t). Transfer to a wind substation is not established."
+    },
+    {
+      "input": "rates.component_benchmarks.professional_to_construction",
+      "status": "public source cited",
+      "source": "https://www.bls.gov/news.release/archives/ecec_03132024.htm",
+      "locator": "December 2023 ECEC Table 4, hourly compensation in professional, scientific and technical services divided by construction"
+    },
+    {
+      "input": "rates.component_benchmarks.lease_density_mw_per_km2",
+      "status": "public source cited",
+      "source": "https://docs.nlr.gov/docs/fy24osti/86933.pdf",
+      "locator": "Section 5, assumed capacity density for unspecified lease areas"
+    },
+    {
+      "input": "rates.rna_usd_per_t",
+      "status": "not established",
+      "gap": "An exact-value public citation and case applicability are not established."
+    },
+    {
+      "input": "rates.tower_usd_per_t",
+      "status": "not established",
+      "gap": "An exact-value public citation and case applicability are not established."
+    },
+    {
+      "input": "rates.design_usd_per_hour",
+      "status": "not established",
+      "gap": "An exact-value public citation and case applicability are not established."
+    },
+    {
+      "input": "rates.lease_usd_per_km2",
+      "status": "not established",
+      "gap": "An exact-value public citation and case applicability are not established."
+    },
+    {
+      "input": "finance.fcr_real",
+      "status": "public source cited",
+      "source": "https://docs.nlr.gov/docs/fy25osti/91775.pdf",
+      "locator": "Slide 42, real offshore fixed charge rate as a fraction"
+    },
+    {
+      "input": "finance.wacc_real",
+      "status": "public source cited",
+      "source": "https://docs.nlr.gov/docs/fy25osti/91775.pdf",
+      "locator": "Slide 42, real offshore weighted average cost of capital as a fraction"
+    },
+    {
+      "input": "finance.life_years",
+      "status": "public source cited",
+      "source": "https://docs.nlr.gov/docs/fy25osti/91775.pdf",
+      "locator": "Slide 66, fixed-bottom project design life"
+    },
+    {
+      "input": "finance.opex_usd_per_kw_yr",
+      "status": "public source cited",
+      "source": "https://docs.nlr.gov/docs/fy25osti/91775.pdf",
+      "locator": "Slide 66, fixed-bottom total operating expenditure"
+    },
+    {
+      "input": "installation_reference.components.Turbine installation.usd_per_kw",
+      "status": "public source cited",
+      "source": "https://docs.nlr.gov/docs/fy25osti/91775.pdf",
+      "locator": "Slide 65, turbine installation"
+    },
+    {
+      "input": "installation_reference.components.Substructure and foundation installation.usd_per_kw",
+      "status": "public source cited",
+      "source": "https://docs.nlr.gov/docs/fy25osti/91775.pdf",
+      "locator": "Slide 65, substructure and foundation installation"
+    },
+    {
+      "input": "installation_reference.components.Array cable installation.usd_per_kw",
+      "status": "public source cited",
+      "source": "https://docs.nlr.gov/docs/fy25osti/91775.pdf",
+      "locator": "Slide 65 array cable system less slide 37 array system"
+    },
+    {
+      "input": "installation_reference.components.Export cable installation.usd_per_kw",
+      "status": "public source cited",
+      "source": "https://docs.nlr.gov/docs/fy25osti/91775.pdf",
+      "locator": "Slide 65 export cable system less slide 37 export system"
+    },
+    {
+      "input": "installation_reference.components.Offshore substation installation.usd_per_kw",
+      "status": "public source cited",
+      "source": "https://docs.nlr.gov/docs/fy25osti/91775.pdf",
+      "locator": "Slide 65 grid connection less slide 37 offshore substation"
+    },
+    {
+      "input": "quantities.capacity_kw",
+      "status": "public source cited",
+      "source": "https://docs.nlr.gov/docs/fy25osti/91775.pdf",
+      "locator": "Slide 64, representative wind plant capacity of 600 MW converted to kW"
+    },
+    {
+      "input": "quantities.n_turbines",
+      "status": "public source cited",
+      "source": "https://energyinnovation.org/wp-content/uploads/2035-Offshore-Wind-Technical-Report-2.pdf",
+      "locator": "PDF p. 16, hourly generation example, 600 MW with 15 MW turbines. Grid axes are transposed in this case."
+    },
+    {
+      "input": "quantities.monopile_mass_t",
+      "status": "not established",
+      "gap": "Upstream assumptions and case validation are not established."
+    },
+    {
+      "input": "quantities.tp_mass_t",
+      "status": "public source cited",
+      "source": "https://docs.nlr.gov/docs/fy20osti/75698.pdf",
+      "locator": "Section 4, paragraph after Table 4-1, additional transition piece mass"
+    },
+    {
+      "input": "quantities.array_km",
+      "status": "not established",
+      "gap": "Upstream assumptions and case validation are not established."
+    },
+    {
+      "input": "quantities.export_km",
+      "status": "public source cited",
+      "source": "https://docs.nlr.gov/docs/fy25osti/91775.pdf",
+      "locator": "Slide 36, fixed-bottom export cable length. Surveyed length not established."
+    },
+    {
+      "input": "quantities.export_circuits",
+      "status": "not established",
+      "gap": "Upstream assumptions and case validation are not established."
+    },
+    {
+      "input": "quantities.vessel_days.heavy_lift_vessel",
+      "status": "not established",
+      "gap": "Upstream assumptions and case validation are not established."
+    },
+    {
+      "input": "quantities.vessel_days.wind_turbine_installation_vessel",
+      "status": "not established",
+      "gap": "Upstream assumptions and case validation are not established."
+    },
+    {
+      "input": "quantities.vessel_days.cable_lay_vessel",
+      "status": "not established",
+      "gap": "Upstream assumptions and case validation are not established."
+    },
+    {
+      "input": "quantities.vessel_days.heavy_feeder",
+      "status": "not established",
+      "gap": "Upstream assumptions and case validation are not established."
+    },
+    {
+      "input": "quantities.vessel_days.scour_protection_vessel",
+      "status": "not established",
+      "gap": "Upstream assumptions and case validation are not established."
+    },
+    {
+      "input": "quantities.substation_lines[0].usd",
+      "status": "not established",
+      "gap": "Upstream assumptions and case validation are not established."
+    },
+    {
+      "input": "quantities.substation_lines[1].usd",
+      "status": "not established",
+      "gap": "Upstream assumptions and case validation are not established."
+    },
+    {
+      "input": "quantities.substation_lines[2].usd",
+      "status": "not established",
+      "gap": "Upstream assumptions and case validation are not established."
+    },
+    {
+      "input": "quantities.substation_lines[3].usd",
+      "status": "not established",
+      "gap": "Upstream assumptions and case validation are not established."
+    },
+    {
+      "input": "quantities.substation_lines[4].usd",
+      "status": "not established",
+      "gap": "Upstream assumptions and case validation are not established."
+    },
+    {
+      "input": "quantities.substation_lines[5].usd",
+      "status": "not established",
+      "gap": "Upstream assumptions and case validation are not established."
+    },
+    {
+      "input": "quantities.substation_lines[6].usd",
+      "status": "not established",
+      "gap": "Upstream assumptions and case validation are not established."
+    },
+    {
+      "input": "quantities.substation_lines[7].usd",
+      "status": "not established",
+      "gap": "Upstream assumptions and case validation are not established."
+    },
+    {
+      "input": "quantities.port_months",
+      "status": "not established",
+      "gap": "Upstream assumptions and case validation are not established."
+    },
+    {
+      "input": "quantities.onshore_substations",
+      "status": "not established",
+      "gap": "Upstream assumptions and case validation are not established."
+    },
+    {
+      "input": "quantities.crew_lines[0].hours",
+      "status": "not established",
+      "gap": "Upstream assumptions and case validation are not established."
+    },
+    {
+      "input": "quantities.crew_lines[0].usd",
+      "status": "not established",
+      "gap": "Upstream assumptions and case validation are not established."
+    },
+    {
+      "input": "quantities.crew_lines[1].hours",
+      "status": "not established",
+      "gap": "Upstream assumptions and case validation are not established."
+    },
+    {
+      "input": "quantities.crew_lines[1].usd",
+      "status": "not established",
+      "gap": "Upstream assumptions and case validation are not established."
+    },
+    {
+      "input": "quantities.crew_lines[2].hours",
+      "status": "not established",
+      "gap": "Upstream assumptions and case validation are not established."
+    },
+    {
+      "input": "quantities.crew_lines[2].usd",
+      "status": "not established",
+      "gap": "Upstream assumptions and case validation are not established."
+    },
+    {
+      "input": "quantities.rna_t",
+      "status": "public source cited",
+      "source": "https://docs.nlr.gov/docs/fy20osti/75698.pdf",
+      "locator": "Table ES-1, 1,017 t per rotor-nacelle assembly \u00d7 40 turbines"
+    },
+    {
+      "input": "quantities.tower_t",
+      "status": "public source cited",
+      "source": "https://docs.nlr.gov/docs/fy20osti/75698.pdf",
+      "locator": "Table ES-1, 860 t per tower \u00d7 40 turbines"
+    },
+    {
+      "input": "quantities.topside_design_hours",
+      "status": "not established",
+      "gap": "Upstream assumptions and case validation are not established."
+    },
+    {
+      "input": "quantities.lease_area_km2",
+      "status": "not established",
+      "gap": "Upstream assumptions and case validation are not established."
+    }
+  ],
+  "independent_wake_farm": "Lillgrund; constants retained from Horns Rev 1",
+  "wake_error_basis": "RMS of normalized downstream turbine power error, 48 points",
+  "wake_rms": {
+    "gaussian": 0.1317526819840932,
+    "jensen": 0.09414961527395972
+  }
+}

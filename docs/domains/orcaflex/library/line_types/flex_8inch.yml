@@ -1,6 +1,8 @@
 # FLEX_8inch - Library Component
 # Category: line_types
 # Description: 8-inch flexible riser pipe
+# Units: OrcaFlex SI, te/m, kN, kN.m^2 (#5434: kg/m, N and N.m^2 divided by 1000)
+# Illustrative equivalent properties only (#4007). Manufacturer data are not established.
 # NOTE: No section header - properties only for IncludeFile
 #
 # Flexible pipe characteristics:
@@ -12,13 +14,13 @@
 # Dimensions: 8-inch ID (0.2032m), typical 12-inch OD with layers
 OD: 0.3048
 ID: 0.2032
-MassPerUnitLength: 85.0
-EA: 450000000.0
+MassPerUnitLength: 0.085
+EA: 450000.0
 CompressionIsLimited: Yes
 EI:
-- 850000.0
+- 850.0
 - ~
-GJ: 5000
+GJ: 5.0
 PoissonRatio: 0.35
 Cd:
 - 1.2

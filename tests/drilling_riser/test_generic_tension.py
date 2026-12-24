@@ -1,15 +1,44 @@
 """Value checks for the ruling; no native interface is imported."""
+from copy import deepcopy
 from pathlib import Path
 import math
 import pytest
+import yaml
 from digitalmodel.drilling_riser import generic_campaign as campaign
 from digitalmodel.drilling_riser import generic_tension as tension
 
 ROOT = Path(__file__).resolve().parents[2]
 
 
-def test_recorded_arrangement_changes_every_check():
-    spec = campaign.read_spec(ROOT)
+@pytest.fixture(scope="module")
+def original_spec():
+    return campaign.read_spec(ROOT)
+
+
+@pytest.fixture
+def spec(original_spec):
+    # Several negative controls modify nested lines, links or the arrangement.
+    return deepcopy(original_spec)
+
+
+@pytest.fixture(scope="module")
+def case_table():
+    return campaign.case_table(ROOT)
+
+
+@pytest.fixture(scope="module")
+def generated_links(case_table):
+    """Read each prepared link table once for the two read-only checks."""
+    result = {}
+    loader = getattr(yaml, 'CSafeLoader', yaml.SafeLoader)
+    for case in case_table['cases']:
+        path = ROOT / campaign.DEST / 'models' / case['id'] / 'includes/20_generic_objects.yml'
+        objects = yaml.load(path.read_text(encoding='utf-8'), Loader=loader)
+        result[case['id']] = {link['Name']: link for link in objects['Links']}
+    return result
+
+
+def test_recorded_arrangement_changes_every_check(spec):
     assert spec['tensioner_arrangement']['n_units'] == 4
     basis = tension.tension_basis(spec)
     spec['tensioner_arrangement'].update(n_units=6, n_fail=1, fwt=1.10)
@@ -45,8 +74,7 @@ def test_basis_is_required_by_keyword(function, args):
         function(*args, {'n_units': 4, 'n_fail': 1, 'fwt': 1.05})
 
 
-def test_compensated_member_sums_are_order_independent():
-    spec = campaign.read_spec(ROOT)
+def test_compensated_member_sums_are_order_independent(spec):
     from unittest.mock import patch
     parts = [dict(ws_kn=v, internal_area_m2=0.1, head_kn=v, ea_kn=v, length_m=1, mud_density_te_m3=2.2, hm_m=1020, hw_m=1000)
              for v in (1e16, 1.0, -1e16)]
@@ -72,19 +100,15 @@ def test_generated_includes_preserve_non_tensioner_bytes():
         assert hashlib.sha256(without_tensions(path.read_text()).encode()).hexdigest() == expected[path.parts[-3]]
 
 
-def test_all_masters_link_lengths_within_scaled_tables():
-    import yaml
-    spec = campaign.read_spec(ROOT)
-    table = campaign.case_table(ROOT)
+def test_all_masters_link_lengths_within_scaled_tables(generated_links, spec, case_table):
     fractions = []
-    for case in table['cases']:
+    for case in case_table['cases']:
         folder = ROOT / campaign.DEST / 'models' / case['id']
         master = yaml.safe_load((folder / 'master.yml').read_text())
         assert len(master) == 3
         assert all((folder / row['includefile']).is_file() for row in master)
-        objects = yaml.safe_load((folder / 'includes/20_generic_objects.yml').read_text())
-        links = {link['Name']: link for link in objects['Links']}
-        estimate = tension.hand_estimate(spec, table['tension_basis'],
+        links = generated_links[case['id']]
+        estimate = tension.hand_estimate(spec, case_table['tension_basis'],
                                         case['offset_m']['value'], case['current_mps']['value'])
         for name, length in zip(tension.LINKS, estimate['link_lengths_m']):
             curve = links[name]['SpringLength, SpringTension']
@@ -95,7 +119,7 @@ def test_all_masters_link_lengths_within_scaled_tables():
     assert max(fractions) < 0.54
 
 
-def test_followup_record_native_comparators_and_correction():
+def test_followup_record_native_comparators_and_correction(spec):
     import json
     record = json.loads((ROOT / campaign.DEST / 'tension-followup.json').read_text())
     assert record['spring_table_factor'] == 1.215
@@ -106,7 +130,7 @@ def test_followup_record_native_comparators_and_correction():
     assert record['cases'][0]['recorded_native_old_vertical_kn'] == 9801.7
     assert record['cases'][1]['recorded_native_old_vertical_kn'] == 11684.9
     reference = record['cases'][0]
-    basis = tension.tension_basis(campaign.read_spec(ROOT))
+    basis = tension.tension_basis(spec)
     share = tension.surviving_share(basis=basis)
     assert record['vertical_correction_kn'] == -reference['hand_minus_native_kn']
     assert record['check_b_after_correction_kn'] == pytest.approx(
@@ -120,15 +144,15 @@ def test_followup_record_native_comparators_and_correction():
     assert '11,684.9' in html and 'Native statics decide' in html
     assert 'not representative' in html
     import importlib.util
-    spec = importlib.util.spec_from_file_location('followup_builder',
+    builder_spec = importlib.util.spec_from_file_location('followup_builder',
         ROOT / 'scripts/reporting/build_generic_riser_tension_followup.py')
-    builder = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(builder)
+    builder = importlib.util.module_from_spec(builder_spec)
+    builder_spec.loader.exec_module(builder)
     assert builder.followup_record(ROOT, ROOT / campaign.DEST) == record
 
 
-def test_model_derived_basis_and_common_factor():
-    basis = tension.tension_basis(campaign.read_spec(ROOT))
+def test_model_derived_basis_and_common_factor(spec):
+    basis = tension.tension_basis(spec)
     assert basis['internal_area_m2'] == pytest.approx(0.3032649917265301)
     assert basis['ws_kn'] == pytest.approx(4889.232532101141, abs=0.01)
     assert basis['tsrmin_kn'] == pytest.approx(8760.265744747303, abs=1e-6)
@@ -139,8 +163,8 @@ def test_model_derived_basis_and_common_factor():
     assert basis['required_vertical_kn'] == pytest.approx(4/3*(basis['tsrmin_kn']+basis['carried_weight_kn']))
 
 
-def test_binding_checks_values_and_boundary():
-    basis = campaign.read_spec(ROOT)['tensioner_arrangement']
+def test_binding_checks_values_and_boundary(spec):
+    basis = spec['tensioner_arrangement']
     result = tension.checks(12000, 50, 8700, 5000, 300, 1, basis=basis)
     assert result['check_a_margin_kn'] == 3250
     assert result['check_b_margin_kn'] == 250
@@ -153,8 +177,7 @@ def test_binding_checks_values_and_boundary():
         tension.checks(math.nan, 50, 8700, 5000, 300, 1, basis=basis)
 
 
-def test_hand_equilibrium_factor_and_table_bounds():
-    spec = campaign.read_spec(ROOT)
+def test_hand_equilibrium_factor_and_table_bounds(spec):
     basis = tension.tension_basis(spec)
     old = tension.hand_estimate(spec, basis, 0, 0, factor=1)
     raised = tension.hand_estimate(spec, basis, 0, 0)
@@ -168,9 +191,9 @@ def test_hand_equilibrium_factor_and_table_bounds():
     assert all(0 < value < 16 for value in edge['link_lengths_m'])
 
 
-def test_native_sample_aggregation_and_fail_closed():
+def test_native_sample_aggregation_and_fail_closed(spec):
     from digitalmodel.drilling_riser.generic_tension_channels import summarize_samples
-    basis = campaign.read_spec(ROOT)['tensioner_arrangement']
+    basis = spec['tensioner_arrangement']
     rows = [dict(vertical_kn=12000, carried_kn=50, bottom_kn=300,
                  member_min_kn=1, table_clearance_m=0.2),
             dict(vertical_kn=11000, carried_kn=100, bottom_kn=280,
@@ -187,11 +210,11 @@ def test_native_sample_aggregation_and_fail_closed():
         summarize_samples([{}], basis=basis)
 
 
-def test_native_adapter_projection_sign_profiles_and_table_excursion():
+def test_native_adapter_projection_sign_profiles_and_table_excursion(spec):
     from types import SimpleNamespace
     from digitalmodel.drilling_riser.generic_tension_channels import extract
     from digitalmodel.drilling_riser.generic_tension import LINKS, MEMBERS
-    basis = campaign.read_spec(ROOT)['tensioner_arrangement']
+    basis = spec['tensioner_arrangement']
     class Object:
         def __init__(self, name):
             self.name = name
@@ -245,29 +268,24 @@ def test_native_adapter_projection_sign_profiles_and_table_excursion():
         extract(model, 'main stage', 'B', end_a='A', basis=basis)
 
 
-def test_all_24_hand_cases_and_four_common_tables():
-    import yaml
+def test_all_24_hand_cases_and_four_common_tables(generated_links, spec, case_table):
     from digitalmodel.drilling_riser.generic_tension import LINKS
-    spec = campaign.read_spec(ROOT)
-    table = campaign.case_table(ROOT)
     expected = {link['name']: link['properties']['SpringLength, SpringTension']
                 for link in spec['generic']['links']}
-    for case in table['cases']:
+    for case in case_table['cases']:
         hand = case['tension_hand_estimate']['value']
         assert hand['check_a_margin_kn'] > 2900
         assert hand['check_b_margin_kn'] > 4
         assert hand['check_a_pass'] and hand['check_b_pass']
         assert all(0 < value < 16 for value in hand['link_lengths_m'])
-        path = ROOT / campaign.DEST / 'models' / case['id'] / 'includes/20_generic_objects.yml'
-        objects = yaml.safe_load(path.read_text())
-        links = {link['Name']: link for link in objects['Links']}
+        links = generated_links[case['id']]
         for name in LINKS:
             for original, raised in zip(expected[name], links[name]['SpringLength, SpringTension']):
                 assert raised[0] == original[0]
                 assert raised[1] == pytest.approx(original[1]*1.215)
 
 
-def test_driver_binding_rows_and_missing_evidence():
+def test_driver_binding_rows_and_missing_evidence(case_table):
     import importlib.util
     import json
     path = ROOT / 'scripts/orcaflex/run_generic_drilling_riser_campaign.py'
@@ -275,7 +293,7 @@ def test_driver_binding_rows_and_missing_evidence():
     driver = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(driver)
     result = json.loads((ROOT/'tests/drilling_riser/fixtures/generic_synthetic_result.json').read_text())
-    criteria, _ = campaign.load_criteria(ROOT/'tests/drilling_riser/fixtures/generic_synthetic_criteria.json', campaign.case_table(ROOT))
+    criteria, _ = campaign.load_criteria(ROOT/'tests/drilling_riser/fixtures/generic_synthetic_criteria.json', deepcopy(case_table))
     all_rows = driver.criterion_rows(result, criteria)
     assert len(all_rows) == 12
     rows = {row[0]: row for row in all_rows}
@@ -295,8 +313,7 @@ def test_driver_binding_rows_and_missing_evidence():
 
 
 @pytest.mark.parametrize('density', [2.0, 2.4])
-def test_minimum_tension_tracks_specification_mud_density(density):
-    spec = campaign.read_spec(ROOT)
+def test_minimum_tension_tracks_specification_mud_density(density, spec):
     old = tension.tension_basis(spec)
     for line in spec['generic']['lines']:
         if line['name'] in tension.MEMBERS:
@@ -309,15 +326,13 @@ def test_minimum_tension_tracks_specification_mud_density(density):
         new['tsrmin_kn']-old['tsrmin_kn'])
 
 
-def test_mismatched_mud_densities_fail_closed():
-    spec = campaign.read_spec(ROOT)
+def test_mismatched_mud_densities_fail_closed(spec):
     next(member for member in spec['generic']['lines'] if member['name']=='Choke')['properties']['ContentsDensity'] = 2.4
     with pytest.raises(ValueError, match='ContentsDensity values must agree'):
         tension.tension_basis(spec)
 
 
-def test_specification_heads_wet_sections_and_drag_geometry():
-    spec = campaign.read_spec(ROOT)
+def test_specification_heads_wet_sections_and_drag_geometry(spec):
     # Move the ring to z=21, the flex joint to z=-999, preserving length.
     for buoy in spec['generic']['buoys_6d']:
         if buoy['name'] in ('Tensioner Ring', 'Flex Joint'):
@@ -345,9 +360,7 @@ def test_specification_heads_wet_sections_and_drag_geometry():
     assert tension.hand_estimate(spec, tension.tension_basis(spec), 0, 0)['ring_z_m'] > 21
 
 
-def test_wet_weight_uses_each_section_elevation():
-    from copy import deepcopy
-    spec = campaign.read_spec(ROOT)
+def test_wet_weight_uses_each_section_elevation(spec):
     line = next(member for member in spec['generic']['lines'] if member['name']=='Riser')
     upper = next(t for t in spec['generic']['line_types'] if t['name']=='24" RISER')
     lower = deepcopy(upper)
@@ -364,8 +377,7 @@ def test_wet_weight_uses_each_section_elevation():
 
 
 
-def test_rotated_attachment_frame_requires_another_geometry_basis():
-    spec = campaign.read_spec(ROOT)
+def test_rotated_attachment_frame_requires_another_geometry_basis(spec):
     ring = next(b for b in spec['generic']['buoys_6d'] if b['name']=='Tensioner Ring')
     ring['properties']['InitialAttitude'] = [0, 5, 0]
     with pytest.raises(ValueError, match='unrotated attachment frames'):

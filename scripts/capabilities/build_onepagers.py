@@ -297,14 +297,16 @@ SPECS: list[dict] = [
                               "Availability and reliability scenarios applied to the cost of energy",
                               "Turbine- and farm-scale economies-of-scale sweeps"]),
     dict(id="mooring-resilience", kind="work", title="Mooring resilience screen",
-         std="API RP 2SK · DNV-OS-E301",
+         std="ABS Position Mooring (Apr 2022) · DNVGL-OS-E301 chain fatigue",
          path="https://github.com/vamseeachanta/digitalmodel/tree/main/examples/marine_ops/"
               "mooring_resilience",
          blurb="Intact / one-line-damaged tension, anchor-foundation and chain-fatigue checks "
                "composed from the pre-computed mooring and anchor atlases into a single "
                "traffic-light — out-of-range cases are escalated, never extrapolated.",
-         figures=[], bullets=["Intact 1.67 / damaged 1.25 ASD factors per API RP 2SK",
-                              "Anchor-foundation check at 1.5 per DNV-OS-E301 practice",
+         figures=[], bullets=["Intact 2.00 / damaged 1.43 quasi-static line factors (DEC; damaged at new "
+                              "equilibrium) per "
+                              "ABS Position Mooring (April 2022) Section 3/7.7 Table 3",
+                              "Anchor-foundation check at 1.5 per an assumed project screening factor",
                               "GREEN / AMBER / RED / ESCALATE traffic-light per case"]),
     dict(id="short-horizon-motion-forecast", kind="work",
          title="Short-horizon motion forecast",
@@ -482,12 +484,12 @@ SPECS: list[dict] = [
                   "Paris'-law crack-growth integration (BS 7910) from initial to critical crack size — the fracture-mechanics complement to the S-N route"]),
     dict(id="sec-cfd", kind="section",
          title="Computational fluid dynamics (CFD)",
-         std="OpenFOAM v2312 · known-answer verification · VOF / RANS / overset",
+         std="OpenCFD OpenFOAM · known-answer verification · VOF / RANS / overset",
          path="capabilities/#cfd",
          blurb="Open-source CFD (OpenFOAM) verified against classical analytical and benchmark "
                "solutions — known-answer verification across steady-laminar, transient-laminar, "
                "turbulent (RANS), free-surface (VOF), wave-generation, 6-DOF floating-body and "
-               "wave-body interaction (overset) regimes, computed on real OpenFOAM v2312, not "
+               "wave-body interaction (overset) regimes, computed on real OpenCFD OpenFOAM, not "
                "mocked. Reports are interactive: live charts, scrubbable animations and a member "
                "VIV lock-in screening calculator.",
          figures=[("9", "verification cases + RAO spot-check"), ("73", "real 2D sloshing cases"),

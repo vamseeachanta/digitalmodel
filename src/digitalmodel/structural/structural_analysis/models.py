@@ -8,9 +8,12 @@ Material grades follow IACS UR W11 (marine hull steels: Grade A / AH36 / EH40)
 and EN 10025-2 (structural steels: S275 / S355 / S420).
 """
 
+import math
 from dataclasses import dataclass
 from typing import Dict, Tuple
 import numpy as np
+
+from digitalmodel.common import validate as _v
 
 
 @dataclass
@@ -62,6 +65,15 @@ class MaterialProperties:
     poissons_ratio: float
     density: float            # kg/m³
     name: str = "Steel"
+
+    def __post_init__(self) -> None:
+        # #5364: a NaN or negative property gave a buckling result.
+        for field_name in ("yield_strength", "ultimate_strength", "youngs_modulus", "density"):
+            value = getattr(self, field_name)
+            if not math.isfinite(value) or value <= 0:
+                raise ValueError(f"{field_name} must be finite and > 0, got {value}")
+        if not math.isfinite(self.poissons_ratio) or not -1.0 < self.poissons_ratio <= 0.5:
+            raise ValueError(f"poissons_ratio must be in (-1, 0.5], got {self.poissons_ratio}")
 
 
 # Common structural steels
@@ -148,6 +160,11 @@ class PlateGeometry:
     width: float        # b (mm)
     thickness: float    # t (mm)
 
+    def __post_init__(self) -> None:
+        # Real, finite and > 0 mm; bool, None, text and complex are refused (#6739).
+        for field_name in ("length", "width", "thickness"):
+            _v.positive(f"plate {field_name} (mm)", getattr(self, field_name))
+
 
 @dataclass
 class BucklingResult:
@@ -159,6 +176,9 @@ class BucklingResult:
     mode: str
     passes: bool
     code_reference: str = ""   # governing code (set per buckling mode)
+    # Applied inputs the check accepted but did not evaluate, e.g. ("sigma_y",);
+    # utilization and passes then cover only the evaluated inputs (#6739).
+    not_evaluated: Tuple[str, ...] = ()
 
 
 @dataclass

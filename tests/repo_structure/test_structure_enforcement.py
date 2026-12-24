@@ -31,47 +31,58 @@ def test_local_structure_hook_checks_all_paths_on_every_commit():
     assert not any(key in hook for key in ("files", "exclude", "types", "types_or"))
 
 
-def test_structure_workflow_runs_for_every_ready_pull_request():
-    config = workflow("repo-structure.yml")
-    assert set(config["on"]) == {"pull_request", "push", "workflow_dispatch"}
-    # No path or branch filter: only the draft state delays the check, and
-    # ready_for_review starts it when the draft is marked ready.
+def test_structure_workflow_runs_for_every_pull_request():
+    config = workflow("quality-gates.yml")
+    # A path or base branch filter would miss changes to the structure contract.
     assert config["on"]["pull_request"] == {
         "types": ["opened", "synchronize", "reopened", "ready_for_review"]
     }
-    assert config["on"]["push"]["branches"] == ["main"]
-    job = config["jobs"]["repo-structure"]
-    assert job["if"] == (
-        "${{ github.event_name != 'pull_request' || "
-        "!github.event.pull_request.draft }}"
-    )
+    job = config["jobs"]["quality-gates"]
+    assert job["name"] == "Run Quality Gates"
+    # Drafts included (docs/ci/rerun-rules.md, R4): no condition skips the job.
+    assert "if" not in job
     assert job.get("continue-on-error", "false") == "false"
     steps = job["steps"]
-    commands = [step for step in steps if "run" in step]
-    assert any(CHECKER in step["run"] for step in commands)
-    assert any("tests/repo_structure" in step["run"] for step in commands)
-    for step in commands:
-        # The ~80 s structure tests skip pull requests (owner decision, 17 Dec 2026:
-        # PR checks in 2 to 3 minutes); pushes and the nightly full run keep them.
-        if "tests/repo_structure" in step["run"]:
-            assert step["if"] == "github.event_name != 'pull_request'"
-        elif "git update-ref" in step["run"]:
-            # Shallow PR checkout: the merge commit's first parent stands in for
-            # origin/<base>, so the retirement check needs no full history.
-            assert step["if"] == "github.event_name == 'pull_request'"
-            assert step["run"] == 'git update-ref "refs/remotes/origin/${GITHUB_BASE_REF}" HEAD^1'
-        else:
-            assert "if" not in step
+    (validation,) = [step for step in steps if CHECKER in step.get("run", "")]
+    assert validation["if"] == "github.event_name == 'pull_request'"
+    assert validation.get("continue-on-error", "false") == "false"
+    assert validation["run"].splitlines() == [
+        'git update-ref "refs/remotes/origin/${GITHUB_BASE_REF}" HEAD^1',
+        f"python {CHECKER} --repo . --config config/repo_structure.yml",
+    ]
+    assert not any("tests/repo_structure" in step.get("run", "") for step in steps)
+    (checkout,) = [step for step in steps if step.get("uses", "").startswith("actions/checkout@")]
+    assert checkout["with"]["fetch-depth"] == "${{ github.event_name == 'pull_request' && 2 || 0 }}"
+    assert steps.index(checkout) < steps.index(validation)
+
+
+def test_structure_workflow_keeps_full_validation_on_main_and_manual_runs():
+    config = workflow("repo-structure.yml")
+    assert set(config["on"]) == {"push", "workflow_dispatch"}
+    assert config["on"]["push"] == {"branches": ["main"]}
+    job = config["jobs"]["repo-structure"]
+    assert "if" not in job
+    assert job.get("continue-on-error", "false") == "false"
+    steps = job["steps"]
+    (checkout,) = [step for step in steps if step.get("uses", "").startswith("actions/checkout@")]
+    assert checkout["with"]["fetch-depth"] == "0"
+    assert "sparse-checkout" not in checkout["with"]
+    for command in (CHECKER, "python -m pytest tests/repo_structure"):
+        (step,) = [step for step in steps if command in step.get("run", "")]
+        assert "if" not in step
         assert step.get("continue-on-error", "false") == "false"
-    assert any(step.get("uses", "").startswith("actions/checkout@") for step in steps)
 
 
 def test_docs_workflow_covers_structure_and_domain_docs_with_routing_tests():
     config = workflow("docs.yml")
-    # Pull requests no longer build the docs (owner decision, 17 Dec 2026).
+    caller = workflow("pages.yml")
+    assert caller["jobs"]["validate"]["uses"] == "./.github/workflows/docs.yml"
+    assert caller["jobs"]["build"]["needs"] == "validate"
+    assert "workflow_call" in config["on"]
+    assert caller["on"]["push"] == {"branches": ["main"]}
+    assert caller["jobs"]["validate"]["with"]["pages_build"] == "true"
+    assert workflow("pr-docs-atlas.yml")["jobs"]["docs"]["uses"] == "./.github/workflows/docs.yml"
     assert "pull_request" not in config["on"]
-    for event in ("push",):
-        assert {"docs/standards/**", "docs/domains/**"} <= set(config["on"][event]["paths"])
     steps = config["jobs"]["docs"]["steps"]
     validations = [step for step in steps
                    if "tests/docs/test_digitalmodel_routing_contract.py" in step.get("run", "")]
@@ -82,6 +93,10 @@ def test_docs_workflow_covers_structure_and_domain_docs_with_routing_tests():
 
 def test_docs_workflow_checks_structure_standard_links():
     config = workflow("docs.yml")
+    caller = workflow("pages.yml")
+    assert caller["jobs"]["validate"]["uses"] == "./.github/workflows/docs.yml"
+    assert caller["jobs"]["build"]["needs"] == "validate"
+    assert "workflow_call" in config["on"]
     hooks = yaml.safe_load((ROOT / ".pre-commit-config.yaml").read_text())["repos"]
     link_hook = next(repo for repo in hooks if repo["repo"].endswith("/markdown-link-check"))
     steps = config["jobs"]["docs"]["steps"]
@@ -94,7 +109,4 @@ def test_docs_workflow_checks_structure_standard_links():
     assert "docs/standards/repo-structure.md" in step["run"]
     assert "if" not in step
     assert step.get("continue-on-error", "false") == "false"
-    for event in ("push",):
-        assert {"tests/repo_structure/**", "config/markdown-link-check.json"} <= set(
-            config["on"][event]["paths"]
-        )
+    assert caller["on"]["push"] == {"branches": ["main"]}

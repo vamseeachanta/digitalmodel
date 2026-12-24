@@ -1,0 +1,1 @@
+- CFD run grid uncertainty (`runs/common/study.py`) no longer reports zero uncertainty when the coarse and medium values are equal but the fine value differs; that triplet is now `undefined` with no uncertainty claimed (#5970).

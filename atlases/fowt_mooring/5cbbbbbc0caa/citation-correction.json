@@ -1,0 +1,18 @@
+{
+  "issue": 3286,
+  "verification_status": "to verify",
+  "verification_note": "Publisher metadata checked 2026-12-21; no held edition checked. Dynamic applicability, clause titles, MBR criteria and factors remain to verify.",
+  "corrected_reference": {
+    "id": "DNV-RP-0360",
+    "edition": "2016-03",
+    "amended": "2021-10",
+    "scope": "static service in shallow water"
+  },
+  "wind_cable_scope_reference": {
+    "id": "DNV-ST-0359",
+    "edition": "2025-12"
+  },
+  "historical_manifest": "atlases/fowt_mooring/5cbbbbbc0caa/manifest.yaml",
+  "historical_manifest_sha256": "ec894a83565a6e1c558bfa707b3cbe8b2fec9796277a94304047fc85d5cb0c42",
+  "historical_basis_preserved": true
+}

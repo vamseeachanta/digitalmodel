@@ -1,0 +1,115 @@
+# How each code builds a wind or current force from a pressure: one record per code.
+#
+# Every statement is this project's own wording with clause and page. No clause
+# text is copied; open your own copy at the clause given. A field reads
+# `not established` when no copy was read for it. `evidence`:
+#   public   read in the public copy named in wind_basis_register.yml, 22 December 2026
+#   records  taken from mooring_code_methods.yml or a confirmed register entry
+# The values themselves are in wind_basis_register.yml.
+
+fields:
+  wind_speed: Wind speed basis
+  height: Height
+  air: Air density
+  wind_coefficient: Wind coefficient and area
+  direction: Direction and shielding
+  current_speed: Current speed basis
+  water: Water density
+  current_coefficient: Current coefficient and area
+
+codes:
+  - code: OCIMF MEG4
+    edition: 4th edition, 2018
+    evidence: records
+    wind_speed: {text: "30 s mean at 10 m, held steady", clause: "3.2.2, p49-50; 9.3.4.1, p208"}
+    height: {text: "Speed quoted at 10 m; how the coefficient carries height is not established", clause: "3.2.2, p49-50"}
+    air: {text: "1.28 kg/m3", clause: "Appendix A2, p235"}
+    wind_coefficient: {text: "not established", clause: ""}
+    direction: {text: "Wind from any direction", clause: "3.2.2, p49-50"}
+    current_speed: {text: "not established", clause: ""}
+    water: {text: "not established", clause: ""}
+    current_coefficient: {text: "not established", clause: ""}
+
+  - code: PIANC WG 153B
+    edition: "2022"
+    evidence: records
+    wind_speed: {text: "Site wind; 30 s to 60 s mean where no other guidance applies", clause: "7.3, p7-152"}
+    height: {text: "not established", clause: ""}
+    air: {text: "not established", clause: ""}
+    wind_coefficient: {text: "not established", clause: ""}
+    direction: {text: "not established", clause: ""}
+    current_speed: {text: "not established", clause: ""}
+    water: {text: "not established", clause: ""}
+    current_coefficient: {text: "not established", clause: ""}
+
+  - code: BS 6349-1
+    edition: "2000"
+    evidence: records
+    wind_speed: {text: "One-minute speed for ships, 0.85 of the 3 s gust", clause: "34, p79 of the July 2000 print"}
+    height: {text: "not established", clause: ""}
+    air: {text: "not established", clause: ""}
+    wind_coefficient: {text: "not established", clause: ""}
+    direction: {text: "not established", clause: ""}
+    current_speed: {text: "not established", clause: ""}
+    water: {text: "not established", clause: ""}
+    current_coefficient: {text: "not established", clause: ""}
+
+  - code: UFC 4-159-03
+    edition: 12 March 2020 PDF (superseded by the Digital UFC of 12/04/2026, whose methods moved to UFS 4-159-03)
+    evidence: public
+    wind_speed: {text: "30 s mean at 10 m for ships of about 1000 tons and above. The 30 s ratios used on this page are from the 2016 Change 2 (Figure 3-5, p39), not this edition", clause: "3-8.1, p36"}
+    height: {text: "Speed at 10 m; Cyw weights hull and superstructure areas by (h/10)^(2/7) at their mid heights", clause: "Eq. 4-2, p55"}
+    air: {text: "1.221 kg/m3 at 20 degC", clause: "Table 4-1, p53"}
+    wind_coefficient: {text: "Fyw = q Ay Cyw fyw; Cyw = C x height part, C 0.82 hull dominated, 0.92 typical, 1.02 extensive superstructure; Ay the longitudinal projected area", clause: "Eq. 4-1, p54; Eq. 4-2 and Table 4-2, p55"}
+    direction: {text: "Shape function fyw(theta), peak 1.003 near 75 to 80 deg. Eq. 4-3 is printed with sin(theta) in both terms; sin(5 theta) in the second term reproduces Figure 4-4 and is used here. A wharf next to the ship may reduce the hull area for wind from land", clause: "Eq. 4-3, p55; Figure 4-4, p59; p60"}
+    current_speed: {text: "One current velocity, no profile or averaging period stated; method for moderate currents up to 1.5 m/s in wide channels or harbours", clause: "Eq. 4-9, p68; p71-73"}
+    water: {text: "1026 kg/m3 salt, 999.0 fresh, at 15 degC", clause: "Table 4-1, p53"}
+    current_coefficient: {text: "Fyc = q LwL T Cyc sin(theta); Cyc = C0 + (C1 - C0)(T/d)^K, C0 = 0.22 sqrt(chi), C1 = 3.2, K = 2 for most ships (K = 3 and 5 from few tests on particular hulls)", clause: "Eq. 4-9 to 4-13, p68-71; p71-73"}
+
+  - code: API RP 2SK
+    edition: 3rd edition, October 2005
+    evidence: records
+    wind_speed: {text: "One-minute mean (Method 1) or hourly mean plus gust spectrum (Method 2), at 10 m; Method 2 preferred for final permanent moorings unless Method 1 is shown to give the higher mooring loads", clause: "3.3, p15"}
+    height: {text: "not established", clause: ""}
+    air: {text: "not established", clause: ""}
+    wind_coefficient: {text: "not established", clause: ""}
+    direction: {text: "not established", clause: ""}
+    current_speed: {text: "not established", clause: ""}
+    water: {text: "not established", clause: ""}
+    current_coefficient: {text: "not established", clause: ""}
+
+  - code: DNV-RP-C205 / DNV-OS-E301
+    edition: October 2010
+    evidence: public
+    wind_speed: {text: "Global load on a sustained speed, usually the one-minute mean; OS-E301 moorings on the hourly mean plus NPD/ISO spectrum", clause: "RP 2.1.1, p14, and 5.1, p47; OS Ch.2 Sec.1 B301 to B304, p23-24"}
+    height: {text: "Speed at the height of each area, U(T, z); Froya profile offshore", clause: "5.1 and 5.2.1, p47; 2.3.2.12, p16-17"}
+    air: {text: "1.226 kg/m3, dry air at 15 degC", clause: "5.2.1, p47; Table F-1, p123"}
+    wind_coefficient: {text: "F = C q S sin(alpha): shape coefficient by body (blocks Table 5-5, cylinders via Figure 6-6, frames Table 5-4); for ships the RP points to Isherwood (1972)", clause: "5.3.1, p47; 5.4.1 to 5.4.7, p48-50"}
+    direction: {text: "sin(alpha) on the angle to the member axis; shielding factor for frames behind frames", clause: "5.3.1 and 5.3.3, p47-48; Table 5-1, p48"}
+    current_speed: {text: "A record of ten minutes or longer suffices for mean circulation, large-eddy and tidal current; shorter windows can be needed for dynamic response; tidal profile a power law, typically 1/7; wind-driven part linear or slab to 50 m", clause: "4.1.7.2, p45; 4.1.4.1 to 4.1.4.3, p44-45"}
+    water: {text: "1025.9 kg/m3 sea water, 999.1 fresh, at 15 degC", clause: "Table F-1, p123"}
+    current_coefficient: {text: "Slender members: drag term of Morison's equation, CD from roughness; a ship hull in current is not covered in the clauses read", clause: "6.2.1, p52; 6.7.1.5, p56"}
+
+  - code: ISO 19901-1
+    edition: 2005
+    evidence: records
+    wind_speed: {text: "Hourly mean at 10 m; 3 s for a member, 5 s or 15 s for a structure. With waves and current, one hour where dynamic response is negligible and one minute where it is moderate; a gust spectrum is not automatic", clause: "7.2, p18; A.7.2, p37"}
+    height: {text: "Conversion at 10 m (Eq. A.3 and A.4); the height dependence of Eq. A.2 is not transcribed, so this page restricts ISO to 10 m", clause: "A.3 and A.4, p38"}
+    air: {text: "not established", clause: ""}
+    wind_coefficient: {text: "not established", clause: ""}
+    direction: {text: "not established", clause: ""}
+    current_speed: {text: "not established", clause: ""}
+    water: {text: "not established", clause: ""}
+    current_coefficient: {text: "not established", clause: ""}
+
+  - code: API RP 2A-WSD
+    edition: 21st edition with supplements
+    evidence: records
+    wind_speed: {text: "Hourly mean at 10 m; 3 s for a member, 5 s or 15 s for the structure", clause: "2.3.2.b, p19"}
+    height: {text: "Same profile form as API 2INT-MET 4.1.1", clause: "2.3.2.b.1, p19"}
+    air: {text: "0.0023668 slug/ft3 (1.2198 kg/m3)", clause: "2.3.2.c, p20"}
+    wind_coefficient: {text: "Shape coefficient Cs on the projected area: 1.5 beams and building sides, 0.5 cylinders, 1.0 overall projected area", clause: "2.3.2.e, p20"}
+    direction: {text: "not established", clause: ""}
+    current_speed: {text: "not established", clause: ""}
+    water: {text: "not established", clause: ""}
+    current_coefficient: {text: "not established", clause: ""}

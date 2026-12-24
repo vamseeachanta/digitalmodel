@@ -12,10 +12,20 @@ from assetutilities.common.visualization.visualization_templates_matplotlib impo
 from assetutilities.engine import engine as au_engine
 
 # Reader imports
-from digitalmodel.subsea.pipeline.buckling_common import CommonBucklingCaculations
+from digitalmodel.subsea.pipeline.buckling_common import (
+    CommonBucklingCaculations,
+    submerged_weight_per_length,
+)
+from digitalmodel.common.limits import within_limit
+from digitalmodel.common.units import MPA_PER_PSI
 
 viz_templates = VisualizationTemplates()
 cbc = CommonBucklingCaculations()
+
+# The module works in inches and pounds-force. 1 lbf = 4.4482216152605 N and
+# 1 in = 0.0254 m, both exact.
+LBF_PER_IN_TO_N_PER_M = 4.4482216152605 / 0.0254
+_DOWNLOAD_UNITS = {"N/m": 1.0, "lbf/in": LBF_PER_IN_TO_N_PER_M}
 
 
 class UpheavalBuckling:
@@ -33,10 +43,14 @@ class UpheavalBuckling:
         return cfg
 
     def get_friction_force(self, cfg):
-        pipe_properties = cfg["pipeline"]["pipe_properties"]
-        system_properties = cfg["pipeline"]["system_properties"]
+        """Coulomb friction per length, mu x submerged weight per length (no standard stated).
 
-        mass_in_water = system_properties["mass"]["water"]["with_internal_fluid"]
+        Basis: the normal force is system_properties mass in water read on the basis
+        the caller states in pipeline.soil.submerged_load_basis (PRO-139, #5467);
+        a missing basis is refused.
+        """
+        pipe_properties = cfg["pipeline"]["pipe_properties"]
+        mass_in_water = submerged_weight_per_length(cfg)
         friction_cfg = cfg["pipeline"]["soil"]
 
         friction_force = mass_in_water * friction_cfg["friction_coefficient"]
@@ -87,9 +101,9 @@ class UpheavalBuckling:
 
         available_download = trench_and_rock_burial_model["burial_rock_weight"][
             "pipe_seabed"
-        ]
+        ] * LBF_PER_IN_TO_N_PER_M
         required_download, download_margin, cover_check = self.get_cover_check(
-            available_download, cfg["pipeline"].get("required_download_N_m")
+            available_download, self.get_required_download(cfg["pipeline"])
         )
         cfg["pipeline"]["upheaval_buckling"] = {
             "force_in_pipeline_section": force_in_pipeline_section,
@@ -104,8 +118,49 @@ class UpheavalBuckling:
 
         return df
 
+    def get_required_download(self, pipeline_cfg):
+        """Required download in N/m from ``pipeline.required_download``, or None.
+
+        The input is ``{value: ..., unit: N/m}`` or ``unit: lbf/in``. The former
+        key ``required_download_N_m`` was compared in lbf/in, so its number has
+        no certain unit. It is refused: read as N/m, an old lbf/in demand would
+        be 175 times too small and a failing cover would pass.
+        """
+        if "required_download_N_m" in pipeline_cfg:
+            raise ValueError(
+                "pipeline.required_download_N_m is no longer read: it was compared "
+                "in lbf/in despite its name. Give pipeline.required_download with "
+                "a value and a unit (N/m or lbf/in; 1 lbf/in = 175.13 N/m)"
+            )
+        demand = pipeline_cfg.get("required_download")
+        if demand is None:
+            return None
+        if not isinstance(demand, dict) or set(demand) != {"value", "unit"}:
+            raise ValueError(
+                "pipeline.required_download must hold a value and a unit, "
+                "for example {value: 5000, unit: N/m}"
+            )
+        unit = demand["unit"]
+        if unit not in _DOWNLOAD_UNITS:
+            raise ValueError(
+                f"pipeline.required_download.unit {unit!r} is not supported; "
+                f"use one of {list(_DOWNLOAD_UNITS)}"
+            )
+        value = demand["value"]
+        if (
+            isinstance(value, bool)
+            or not isinstance(value, (int, float))
+            or not math.isfinite(value)
+            or value <= 0
+        ):
+            raise ValueError(
+                "pipeline.required_download.value must be a positive number; "
+                "leave required_download out if the demand has not been calculated"
+            )
+        return value * _DOWNLOAD_UNITS[unit]
+
     def get_cover_check(self, available_download, required_download):
-        """Compare the available download with the demand the caller supplies.
+        """Compare the available download with the demand, both in N/m.
 
         The demand is not calculated here. DNV-RP-F110 (October 2007) Sec. 8.3
         derives it from the pipe configuration with the uplift resistance factor
@@ -114,19 +169,11 @@ class UpheavalBuckling:
         unfactored.
         """
         if required_download is None:
-            return None, None, "Not evaluated: required_download_N_m not given"
-        if (
-            isinstance(required_download, bool)
-            or not isinstance(required_download, (int, float))
-            or not math.isfinite(required_download)
-            or required_download <= 0
-        ):
-            raise ValueError(
-                "pipeline.required_download_N_m must be a positive number; "
-                "leave it out if the demand has not been calculated"
-            )
+            return None, None, "Not evaluated: required_download not given"
         margin = available_download - required_download
-        return required_download, margin, "Pass" if margin >= 0 else "Fail"
+        return required_download, margin, (
+            "Pass" if within_limit(required_download, available_download) else "Fail"
+        )
 
     def get_level_1_analysis(
         self,
@@ -259,9 +306,7 @@ class UpheavalBuckling:
     def get_trench_and_rock_burial_model(self, cfg, df):
         soil_cfg = cfg["pipeline"]["soil"]
         pipe_properties = cfg["pipeline"]["pipe_properties"]
-        mass_in_water_with_internal_fluid = cfg["pipeline"]["system_properties"][
-            "mass"
-        ]["water"]["with_internal_fluid"]
+        mass_in_water_with_internal_fluid = submerged_weight_per_length(cfg)
         friction_angle_of_burial_material = soil_cfg["trench"][
             "friction_angle_of_burial_material"
         ]
@@ -492,7 +537,7 @@ class UpheavalBuckling:
         plot_yml["master_settings"]["groups"]["columns"] = columns
 
         length_in_to_m = 0.0254
-        stress_psi_to_mpa = 0.00689476
+        stress_psi_to_mpa = MPA_PER_PSI
         transform = [
             {"column": "length", "scale": length_in_to_m, "shift": 0},
             {
