@@ -52,15 +52,18 @@ def _relation(package, baseline, resolver=None, *, review_sha256=None):
         from digitalmodel.ansys.analysis_pressure_observed import validate_pressure_observed_transition
         validate_pressure_observed_transition(package, baseline, resolver)
         return
-    if package['cases'][:count] != baseline['cases']:
-        if any(c.get('capture_role') == 'diagnostic_replay' for c in package['cases']):
-            from digitalmodel.ansys.analysis_replay import validate_replay_transition
-            validate_replay_transition(package, baseline, resolver, review_sha256=review_sha256)
-            return
-        if not any(c.get('capture_role') == 'diagnostic_observation' for c in package['cases']):
-            raise ValueError('historical case payload changed')
+    # Route by the case that actually changed, not by any role elsewhere in
+    # the matrix: a retained replay or observation must not take ownership of
+    # a later change to a different case (issue 2125).
+    role = package['cases'][8].get('capture_role') if changed == [8] else None
+    if role == 'diagnostic_replay':
+        from digitalmodel.ansys.analysis_replay import validate_replay_transition
+        validate_replay_transition(package, baseline, resolver, review_sha256=review_sha256)
+    elif role == 'diagnostic_observation':
         from digitalmodel.ansys.analysis_observed import validate_observed_transition
         validate_observed_transition(package, baseline, resolver)
+    else:
+        raise ValueError('historical case payload changed')
 
 
 def _plain(path):
