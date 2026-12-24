@@ -123,3 +123,128 @@ def test_portal_frame_sway_matches_slope_deflection():
         assert out["displacements"][knee]["DX"] == pytest.approx(sway, rel=1e-6)
     rx = out["reactions"]
     assert rx["A"]["FX"] + rx["D"]["FX"] == pytest.approx(-H, rel=1e-6)
+
+
+PIN = (True, True, True, False, False, False)
+H_PORTAL = 10000.0
+PORTAL = {"A": (0.0, 0.0, 0.0), "B": (0.0, 4000.0, 0.0), "C": (6000.0, 4000.0, 0.0),
+          "D": (6000.0, 0.0, 0.0)}
+PORTAL_MEMBERS = {"c1": ("A", "B"), "bm": ("B", "C"), "c2": ("D", "C")}
+
+
+def _about_y(xyz, degrees):
+    c, s = math.cos(math.radians(degrees)), math.sin(math.radians(degrees))
+    return {k: (c * x + s * z, y, -s * x + c * z) for k, (x, y, z) in xyz.items()}
+
+
+def _skew_tip():
+    u = np.array([1.0, 0.7, 0.3])
+    return tuple(L * u / np.linalg.norm(u))
+
+
+@pytest.mark.parametrize("model", [
+    # Pinned skew member: PyNite returns finite numbers near 1e15, out of balance.
+    dict(nodes={"A": (0.0, 0.0, 0.0), "B": _skew_tip()}, supports={"A": PIN},
+         nodal_loads=[("B", "FY", -P)]),
+    # The portal below on pinned bases, turned 30 degrees about Y.
+    dict(nodes=_about_y(PORTAL, 30.0), members=PORTAL_MEMBERS,
+         supports={"A": PIN, "D": PIN}, nodal_loads=[("B", "FX", H_PORTAL)]),
+    # Axis-aligned pinned portal under an out-of-plane load.
+    dict(nodes=PORTAL, members=PORTAL_MEMBERS, supports={"A": PIN, "D": PIN},
+         nodal_loads=[("B", "FZ", H_PORTAL)]),
+    # Straight pinned cantilever, all supports free, free twist at the root:
+    # PyNite returns NaN with only a MatrixRankWarning.
+    dict(supports={"A": PIN}, nodal_loads=[("B", "FY", -P)]),
+    dict(supports={"A": (False,) * 6}),
+    dict(supports={"A": (True, True, True, False, True, True)}),
+    # Zero loads on a mechanism still give NaN.
+    dict(supports={"A": PIN}, nodal_loads=[]),
+], ids=["pinned-skew", "pinned-portal-30deg", "pinned-portal-FZ", "pinned-straight",
+        "all-free", "free-twist", "pinned-no-load"])
+def test_mechanisms_are_refused(model):
+    """Supports that leave a rigid-body motion free must raise, not return numbers."""
+    pytest.importorskip("Pynite")
+    with pytest.raises(ValueError, match="mechanism"):
+        solve_frame(**_cantilever(**model))
+
+
+def _balance(out, nodes, loads):
+    """Return |sum F| and |sum M about the origin| of loads plus reactions."""
+    f, m = np.zeros(3), np.zeros(3)
+    for node, direction, value in loads:
+        vec = np.zeros(6)
+        vec["FX FY FZ MX MY MZ".split().index(direction)] = value
+        f += vec[:3]
+        m += vec[3:] + np.cross(nodes[node], vec[:3])
+    for node, r in out["reactions"].items():
+        vec = np.array([r[d] for d in ("FX", "FY", "FZ", "MX", "MY", "MZ")])
+        f += vec[:3]
+        m += vec[3:] + np.cross(nodes[node], vec[:3])
+    return np.linalg.norm(f), np.linalg.norm(m)
+
+
+@pytest.mark.parametrize("model", [
+    dict(nodes={"A": (0.0, 0.0, 0.0), "B": _skew_tip()}, nodal_loads=[("B", "FY", -P)]),
+    dict(nodes=_about_y(PORTAL, 30.0), members=PORTAL_MEMBERS,
+         supports={"A": FIXED, "D": FIXED}, nodal_loads=[("B", "FX", H_PORTAL)]),
+    # Pinned axis-aligned portal under an in-plane load is stable in plane.
+    dict(nodes=PORTAL, members=PORTAL_MEMBERS, supports={"A": PIN, "D": PIN},
+         nodal_loads=[("B", "FX", H_PORTAL)]),
+], ids=["fixed-skew", "fixed-portal-30deg", "pinned-portal-FX"])
+def test_stable_models_pass_the_balance_check(model):
+    pytest.importorskip("Pynite")
+    args = _cantilever(**model)
+    out = solve_frame(**args)
+    f, m = _balance(out, args["nodes"], args["nodal_loads"])
+    assert f <= 1e-9 * 2e4 and m <= 1e-9 * 2e4 * 1e4
+
+
+def test_skew_fixed_cantilever_tip_matches_closed_form():
+    """Turning the fixed cantilever leaves |tip| = P L^3 / (3 E I) = 6.82667 mm (Iy = Iz)."""
+    pytest.importorskip("Pynite")
+    out = solve_frame(**_cantilever(nodes={"A": (0.0, 0.0, 0.0), "B": _skew_tip()},
+                                    nodal_loads=[("B", "FY", -P)]))
+    tip = out["displacements"]["B"]
+    # Bending takes the load component normal to the member; axial strain adds
+    # the component along it: P L / (E A) times the Y direction cosine squared.
+    uy = _skew_tip()[1] / L
+    bend = P * L**3 / (3 * E * IZ) * (1 - uy**2)
+    axial = P * L / (E * A) * uy**2
+    assert -tip["DY"] == pytest.approx(bend + axial, rel=1e-9)
+
+
+def test_simply_supported_beam_with_twist_held_is_accepted():
+    """Pin plus roller, twist held at the pin: midspan v = P L^3 / (48 E I) = 0.426667 mm."""
+    pytest.importorskip("Pynite")
+    out = solve_frame(**_cantilever(
+        nodes={"A": (0.0, 0.0, 0.0), "C": (L / 2, 0.0, 0.0), "B": (L, 0.0, 0.0)},
+        members={"M1": ("A", "C"), "M2": ("C", "B")},
+        supports={"A": (True, True, True, True, False, False),
+                  "B": (False, True, True, False, False, False)},
+        nodal_loads=[("C", "FY", -P)],
+    ))
+    assert out["displacements"]["C"]["DY"] == pytest.approx(-0.4266667, rel=1e-6)
+    assert out["displacements"]["C"]["DY"] == pytest.approx(-P * L**3 / (48 * E * IZ), rel=1e-9)
+
+
+def test_zero_loads_on_a_stable_model_return_zeros():
+    pytest.importorskip("Pynite")
+    out = solve_frame(**_cantilever(nodal_loads=[]))
+    assert all(v == 0.0 for table in ("displacements", "reactions")
+               for d in out[table].values() for v in d.values())
+
+
+@pytest.mark.parametrize("tip, load, inertia", [
+    ((L, 0.0, 0.0), "FY", "Iz"), ((L, 0.0, 0.0), "FZ", "Iy"),
+    ((0.0, L, 0.0), "FX", "Iz"), ((0.0, L, 0.0), "FZ", "Iy"),
+    ((0.0, 0.0, L), "FX", "Iy"), ((0.0, 0.0, L), "FY", "Iz"),
+])
+def test_iy_and_iz_follow_pynite_default_member_axes(tip, load, inertia):
+    """Iy = 1e9, Iz = 4e9: the tip deflection names the second moment used."""
+    pytest.importorskip("Pynite")
+    props = {"Iy": 1.0e9, "Iz": 4.0e9}
+    out = solve_frame(**_cantilever(nodes={"A": (0.0, 0.0, 0.0), "B": tip},
+                                    nodal_loads=[("B", load, -P)], **props))
+    dof = "D" + load[1]
+    expected = -P * L**3 / (3 * E * props[inertia])  # 13.6533 mm (Iy) or 3.41333 mm (Iz)
+    assert out["displacements"]["B"][dof] == pytest.approx(expected, rel=1e-9)

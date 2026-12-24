@@ -284,9 +284,10 @@ nastran = ["pyNastran>=1.4.1,<2.0.0"]
 pynite = [
     # PyNite (MIT): solvers/pynite frame chain (#4180). 2.0.2 is the last
     # release whose metadata allows numpy<2; 2.1.0+ needs numpy>=2.4.
-    # Its __init__ imports pip._vendor without declaring pip.
+    # Its __init__ imports pip._vendor.pkg_resources without declaring pip;
+    # pip 26.x still vendors it, so cap pip below 27.
     "PyNiteFEA==2.0.2",
-    "pip",
+    "pip<27",
 ]
 # Mesh I/O and 3-D rendering. Imported lazily (inside functions / try-except) by
 # the diffraction and mesh pipelines, so they are not needed to import or use the

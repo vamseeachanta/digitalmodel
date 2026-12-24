@@ -2,8 +2,9 @@
 
 Optional dependency: ``pip install digitalmodel[pynite]`` (PyNiteFEA 2.0.2, the
 last release whose metadata allows numpy<2, which digitalmodel pins). The model
-is checked and every number cast to ``float`` before PyNite is imported: PyNite
-3.3.0 forms E*Iz in the caller's NumPy int32 and wraps silently (PR #5981).
+is checked and every number cast to ``float`` before PyNite is imported: given
+NumPy int32 E, G and J, PyNite 2.0.2 forms their products in int32, which wraps
+with no error (twist 1e-3 rad comes back as -5.249).
 
 Units are the caller's consistent set (for example N and mm). One prismatic
 section and one material apply to all members.
@@ -20,6 +21,8 @@ from digitalmodel.common.validate import finite, positive
 DIRECTIONS = ("FX", "FY", "FZ", "MX", "MY", "MZ")
 _DOFS = ("DX", "DY", "DZ", "RX", "RY", "RZ")
 _COMBO = "Combo 1"
+# Relative tolerance of the global balance check in _check_equilibrium.
+BALANCE_RTOL = 1e-6
 
 
 def is_pynite_available() -> bool:
@@ -77,6 +80,55 @@ def _check(nodes, members, supports, nodal_loads, props):
     return xyz, bars, fixity, loads, section
 
 
+def _check_equilibrium(xyz, loads, displacements, reactions) -> None:
+    """Refuse a solve that is not finite or not in global static balance.
+
+    PyNite's own stability check flags only an exactly zero stiffness
+    diagonal; a mechanism (supports that leave a rigid-body motion free, such
+    as a pinned skew member) goes on to the sparse solve and comes back as NaN
+    or as finite numbers near 1e15 out of balance with the loads. Loads plus
+    reactions must sum to zero: |sum F| <= BALANCE_RTOL * S and
+    |sum M| <= BALANCE_RTOL * S * R, moments taken about the node centroid, where
+    R is the largest node distance from it and S = sum |load force| +
+    sum |load moment| / R.
+    """
+    for kind, table in (("displacement", displacements), ("reaction", reactions)):
+        for key, values in table.items():
+            if not all(np.isfinite(v) for v in values.values()):
+                raise ValueError(
+                    f"PyNite returned a non-finite {kind} at node {key!r}: the supports do"
+                    " not stop rigid-body motion (mechanism), or the inputs overflow"
+                )
+    pts = np.array(list(xyz.values()))
+    centre = pts.mean(axis=0)
+    radius = float(np.max(np.linalg.norm(pts - centre, axis=1)))
+    force, moment, f_scale, m_scale = np.zeros(3), np.zeros(3), 0.0, 0.0
+    for node, direction, value in loads:
+        axis = DIRECTIONS.index(direction)
+        vec = np.zeros(6)
+        vec[axis] = value
+        lever = np.array(xyz[node]) - centre
+        force += vec[:3]
+        moment += vec[3:] + np.cross(lever, vec[:3])
+        if axis < 3:
+            f_scale += abs(value)
+        else:
+            m_scale += abs(value)
+    for node, rxn in reactions.items():
+        vec = np.array([rxn[d] for d in DIRECTIONS])
+        lever = np.array(xyz[node]) - centre
+        force += vec[:3]
+        moment += vec[3:] + np.cross(lever, vec[:3])
+    scale = f_scale + m_scale / radius
+    if (np.linalg.norm(force) > BALANCE_RTOL * scale
+            or np.linalg.norm(moment) > BALANCE_RTOL * scale * radius):
+        raise ValueError(
+            "PyNite result is out of static balance (|sum F| = "
+            f"{np.linalg.norm(force):.3g}, |sum M| = {np.linalg.norm(moment):.3g}, load"
+            f" scale {scale:.3g}): the supports do not stop rigid-body motion (mechanism)"
+        )
+
+
 def solve_frame(nodes, members, supports, nodal_loads, *, E, G, A, Iy, Iz, J) -> dict:
     """Solve a linear-static 3D frame and return nodal displacements and reactions.
 
@@ -87,6 +139,15 @@ def solve_frame(nodes, members, supports, nodal_loads, *, E, G, A, Iy, Iz, J) ->
     Iy, Iz and J are finite and positive. Real scalars include NumPy integer
     and float types; bools, NaN, None, complex, masked, timedelta and text are
     refused.
+
+    Iy and Iz follow PyNite's default member axes: a member along X bends
+    under FY with Iz and under FZ with Iy; along Y, FX uses Iz and FZ uses Iy;
+    along Z, FX uses Iy and FY uses Iz.
+
+    The supports must stop every rigid-body motion of the loaded model. A
+    mechanism (for example a skew member on a pinned support) is refused with
+    ValueError: the result must be finite and loads plus reactions must balance
+    to ``BALANCE_RTOL`` of the load scale (see ``_check_equilibrium``).
 
     Returns ``{"solver", "version", "displacements", "reactions"}``; the last
     two map each node to its six components (DX..RZ and FX..MZ).
@@ -116,6 +177,7 @@ def solve_frame(nodes, members, supports, nodal_loads, *, E, G, A, Iy, Iz, J) ->
         node = model.nodes[key]
         displacements[key] = {d: float(getattr(node, d)[_COMBO]) for d in _DOFS}
         reactions[key] = {f: float(getattr(node, "Rxn" + f)[_COMBO]) for f in DIRECTIONS}
+    _check_equilibrium(xyz, loads, displacements, reactions)
     return {
         "solver": "PyNiteFEA",
         "version": metadata.version("PyNiteFEA"),
