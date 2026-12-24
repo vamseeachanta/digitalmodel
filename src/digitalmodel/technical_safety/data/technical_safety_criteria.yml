@@ -4,6 +4,7 @@
 # Multi-source check of each value against public sources (verdict, sources and
 # what was tried): docs/standards/code-provision-source-check-safety-subsea-integrity-lifting.yaml
 # (rows safety.sdp001.*). Values and status here are unchanged.
+# Blowdown pressure and strength-temperature curves are never bundled: caller inputs.
 schema_version: 1
 editions:
   s_dp_001_1996_rev2:
@@ -51,3 +52,27 @@ editions:
           edition: Rev. 2 (1996)
           clause: "12.7; 12.5 item 6"
           note: Historical regression input (10 min) from issue #3821; unverified; tests only.
+      blowdown_inventory_threshold:
+        value: 1.0
+        unit: t
+        citation:
+          standard: NORSOK S-DP-001
+          edition: Rev. 2 (1996)
+          clause: "11.3 steps 4-5; 9.4; 13.3.2"
+          note: Historical regression input (1.0 t hydrocarbon inventory) from issue #3821; sub-clause of this value not verified; unverified; tests only.
+      unmanned_exemption_volume:
+        value: 6.0
+        unit: m3
+        citation:
+          standard: NORSOK S-DP-001
+          edition: Rev. 2 (1996)
+          clause: "11.3 steps 4-5; 9.4; 13.3.2"
+          note: Historical regression input (normally unmanned, 6 m3 or less) from issue #3821; sub-clause of this value not verified; unverified; tests only.
+      manual_blowdown_start_delay:
+        value: 180.0
+        unit: s
+        citation:
+          standard: NORSOK S-DP-001
+          edition: Rev. 2 (1996)
+          clause: "11.3 steps 4-5; 9.4; 13.3.2"
+          note: Historical regression input (manual start 3 min after detection) from issue #3821; sub-clause of this value not verified; unverified; tests only.

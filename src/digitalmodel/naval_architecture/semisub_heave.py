@@ -75,11 +75,16 @@ LIMITS = (
 
 
 def _num(name: str, value, *, positive: bool = True, allow_zero: bool = False) -> float:
+    """``value`` as a Python float. Accepts int, float and NumPy integer or float scalars;
+    refuses None, NaN, infinities, booleans and text (#6437)."""
     if value is None:
         raise ValueError(f"missing input: {name}")
+    if isinstance(value, (bool, np.bool_)):  # a flag is not 1 (#6436)
+        raise ValueError(f"{name} must be a number, not a boolean, got {value!r}")
+    if isinstance(value, (str, bytes)):
+        raise ValueError(f"{name} must be a number, got {value!r}")
     v = float(value)
-    bad = (v < 0.0) if allow_zero else (v <= 0.0)
-    if not math.isfinite(v) or (positive and bad):
+    if not math.isfinite(v) or (positive and (v < 0.0 if allow_zero else v <= 0.0)):
         raise ValueError(f"{name} must be finite and {'non-negative' if allow_zero else 'positive'}, "
                          f"got {value!r}")
     return v
@@ -100,19 +105,19 @@ class Member:
     width_m: Optional[float] = None
 
     def __post_init__(self) -> None:
+        # Hold every size and coordinate as a Python float: a NumPy integer size would keep
+        # its fixed width, and length_m * width_m could wrap to a negative area (#6437).
         for n in ("x_m", "y_m", "z_bottom_m", "z_top_m"):
-            _num(f"member {self.name!r} {n}", getattr(self, n), positive=False)
+            object.__setattr__(self, n, _num(f"member {self.name!r} {n}", getattr(self, n),
+                                             positive=False))
         if not self.z_top_m > self.z_bottom_m or not self.z_bottom_m < 0.0:
             raise ValueError(f"member {self.name!r}: need z_bottom_m < 0 and z_top_m > z_bottom_m")
         circle = self.diameter_m is not None
         rect = self.length_m is not None or self.width_m is not None
         if circle == rect:
             raise ValueError(f"member {self.name!r}: give diameter_m, or length_m and width_m")
-        if circle:
-            _num(f"member {self.name!r} diameter_m", self.diameter_m)
-        else:
-            _num(f"member {self.name!r} length_m", self.length_m)
-            _num(f"member {self.name!r} width_m", self.width_m)
+        for n in (("diameter_m",) if circle else ("length_m", "width_m")):
+            object.__setattr__(self, n, _num(f"member {self.name!r} {n}", getattr(self, n)))
 
     @property
     def area_m2(self) -> float:
@@ -155,12 +160,12 @@ class HeaveInput:
         names = [m.name for m in self.members]
         if len(set(names)) != len(names):
             raise ValueError("member names must be unique: the added mass is shared by name")
-        _num("mass_t", self.mass_t)
-        _num("rho_t_m3", self.rho_t_m3)
-        _num("gravity_m_s2", self.gravity_m_s2)
+        for name in ("mass_t", "rho_t_m3", "gravity_m_s2"):
+            _num(name, getattr(self, name))
         _num("heading_deg", self.heading_deg, positive=False)
-        if not (self.water_depth_m > 0.0):
-            raise ValueError("water_depth_m must be positive (math.inf for deep water)")
+        if isinstance(self.water_depth_m, (bool, np.bool_)) or not (self.water_depth_m > 0.0):
+            raise ValueError("water_depth_m must be a positive number, not a boolean (math.inf "
+                             f"for deep water), got {self.water_depth_m!r}")
         for member in self.members:
             if member.z_bottom_m < -self.water_depth_m:
                 raise ValueError(f"water_depth_m places member {member.name!r} below the seabed")

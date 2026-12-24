@@ -10,6 +10,8 @@ additional measured data.
 
 from __future__ import annotations
 
+import numbers
+
 import numpy as np
 from scipy.optimize import brentq
 
@@ -81,17 +83,33 @@ def finite_depth_wave_number(period: float, depth: float, gravity: float) -> flo
         depth: Water depth in m.
         gravity: Acceleration of gravity in m/s2.
 
+    Accepted inputs are real scalars (Python or NumPy integers and floats)
+    that are finite and positive. NaN, infinity, None, booleans, text and
+    arrays raise ValueError.
+
+    The root is solved to a relative tolerance (brentq rtol of four machine
+    epsilons) inside a factor-two bracket, so the residual stays near machine
+    precision relative to omega squared at long periods too (issue 6390).
+
     Returns:
         Wave number in rad/m.
     """
+    values = (period, depth, gravity)
+    if not all(isinstance(v, numbers.Real) and not isinstance(v, (bool, np.bool_)) for v in values):
+        raise ValueError("Dispersion inputs must be real scalars, not booleans")
+    period, depth, gravity = (float(v) for v in values)
     if not all(np.isfinite(value) and value > 0.0 for value in (period, depth, gravity)):
         raise ValueError("Dispersion inputs must be finite and positive")
     omega_squared = (2.0 * np.pi / period)**2
+    # The deep-water root omega^2 / g always gives a negative residual
+    # because tanh(k h) < 1, so the loop doubles at least once and
+    # upper / 2 is a valid lower bracket.
     upper = omega_squared / gravity
     residual = lambda k: gravity * k * np.tanh(k * depth) - omega_squared
     while residual(upper) < 0.0:
         upper *= 2.0
-    return float(brentq(residual, 0.0, upper, xtol=1e-14))
+    eps = np.finfo(float).eps
+    return float(brentq(residual, 0.5 * upper, upper, xtol=np.finfo(float).tiny, rtol=4.0 * eps))
 
 
 def natural_period(periods: np.ndarray, added_mass: np.ndarray, mass: float, stiffness: float) -> float:

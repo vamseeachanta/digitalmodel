@@ -167,22 +167,34 @@ def get_mooring_safety_factor(
     return CitedValue(value=value, citation=citation, units="dimensionless")
 
 
-# DNV-OS-E301 anchor / foundation resistance (geotechnical) safety factor.
+# Suction-anchor foundation (geotechnical) screening factor (#6067).
+# 1.5 is a project screening assumption. The citation edition is July 2021,
+# but neither its clause nor its factor has been read, so both are unverified.
+# Separate, older reference (worker's reading, not independently confirmed):
+# DNV-OS-E301 October 2010 puts anchors in Ch.2 Sec.4 (Sec.2 holds line
+# tension), and Ch.2 Sec.4 F101 sends suction-anchor foundations to
+# DNV-OS-C101 Sec.11. The 2010 locator is labelled 2010 and never stands as a
+# 2021 locator. DNV-RP-E301 (fluke anchors) does not apply to suction anchors.
 _ANCHOR_SAFETY_FACTOR: Final[tuple[float, str]] = (
-    1.5, "Section 2 (anchor resistance, geotechnical safety factor)")
+    1.5,
+    "July 2021 clause and factor unverified; 1.5 is a project assumption for "
+    "suction anchors (separate reference, Oct 2010 edition: Ch.2 Sec.4 F101 "
+    "refers suction-anchor foundations to DNV-OS-C101 Sec.11)",
+)
 
 
 def get_anchor_safety_factor(*, repo_root: Optional[Path] = None) -> CitedValue:
-    """Return the DNV-OS-E301 anchor/foundation geotechnical safety factor.
+    """Return the assumed suction-anchor geotechnical screening factor (1.5).
 
-    Representative value for screening (the exact partial factor in DNV-OS-E301
-    varies with anchor type and consequence class). Fail-closed when the cited
-    wiki page is missing/mismatched; defers to the resolver when repo_root is None.
+    Project assumption, cited against DNV-OS-E301 July 2021 with the clause and
+    factor unverified; the real partial factor depends on anchor type, limit
+    state and consequence class. Fail-closed when the cited wiki page is
+    missing/mismatched; defers to the resolver when repo_root is None.
     """
     value, section = _ANCHOR_SAFETY_FACTOR
     citation = Citation(
         section=section,
-        note="Foundation/anchor resistance safety factor (screening)",
+        note="Suction-anchor foundation screening factor: project assumption; July 2021 clause and factor unverified",
         **_DNV_OS_E301_CITATION_TEMPLATE,
     )
     validate_citation(citation, repo_root=repo_root)
