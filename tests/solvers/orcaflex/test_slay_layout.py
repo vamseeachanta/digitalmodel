@@ -29,6 +29,11 @@ def scenario():
     return driver.case_spec(table["basis"], table["cases"][0])
 
 
+def firing_count(stinger):
+    """Firing-line supports from the declared length and spacing."""
+    return math.ceil(stinger.firing_line_length / stinger.firing_line_spacing)
+
+
 def test_pipe_ends_are_separated_and_upper_end_can_take_winch_load():
     spec = scenario()
     line = LinesBuilder(spec, BuilderContext()).build()["Lines"][0]
@@ -44,14 +49,17 @@ def test_pipe_ends_are_separated_and_upper_end_can_take_winch_load():
     assert stiffness == [[], [0, None]]
 
 
-def test_vessel_supports_attach_pipeline_at_declared_roller_stations():
+@pytest.mark.parametrize("spacing", [5, 4, 7])
+def test_vessel_supports_attach_pipeline_at_declared_roller_stations(spacing):
     spec = scenario()
+    spec.equipment.stinger.firing_line_spacing = spacing
     vessel = VesselBuilder(spec, BuilderContext()).build()["Vessels"][0]
     assert vessel["SupportedLine"] == [spec.pipeline.name]
     supports = vessel["Supports"]
-    assert len(supports) == len(spec.equipment.stinger.rollers) + 12
+    count = firing_count(spec.equipment.stinger)
+    assert len(supports) == len(spec.equipment.stinger.rollers) + count
     assert len({tuple(support["SupportPosition"]) for support in supports}) == len(supports)
-    for roller, support in zip(spec.equipment.stinger.rollers, supports[12:]):
+    for roller, support in zip(spec.equipment.stinger.rollers, supports[count:], strict=True):
         assert support["SupportType"] == roller.support_type
         assert support["SupportCoordinateSystem"] == "Stinger"
         theta = roller.arc_length / spec.equipment.stinger.radius
@@ -105,7 +113,7 @@ def test_support_types_are_defined_before_vessel_references(tmp_path, case_index
             for support in vessel.get("Supports", []):
                 assert support["SupportType"] in defined
                 references += 1
-    assert references == len(spec.equipment.stinger.rollers) + 12
+    assert references == len(spec.equipment.stinger.rollers) + firing_count(spec.equipment.stinger)
 
 
 @pytest.mark.parametrize("case_id", [f"d{d}-t{t}" for d in range(2) for t in range(3)])
