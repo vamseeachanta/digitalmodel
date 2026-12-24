@@ -16,6 +16,8 @@ import numpy as np
 import pandas as pd
 from pydantic import BaseModel, Field, ConfigDict
 
+from digitalmodel.common import validate as check
+
 # HTML report generation
 import plotly.graph_objects as go
 from plotly.subplots import make_subplots
@@ -75,7 +77,8 @@ class ValidationIssue(BaseModel):
     validator_name: str
     field_name: Optional[str] = None
     value: Optional[Any] = None
-    expected_range: Optional[Tuple[float, float]] = None
+    # Either limit is None when the validator sets only the other one.
+    expected_range: Optional[Tuple[Optional[float], Optional[float]]] = None
     location: Optional[str] = None
 
     def __str__(self) -> str:
@@ -157,10 +160,25 @@ class RangeValidator(BaseValidator):
             max_value: Maximum allowed value (inclusive)
             cacheable: Whether to cache results
 
+        Accepted inputs: ``field_name`` is a ``str``; each limit is None or a
+        finite real scalar (Python or NumPy integer or float), stored as
+        ``float``; ``cacheable`` is a ``bool`` or ``np.bool_``. Booleans,
+        NaN, infinities, complex values, text and time values are refused
+        as limits.
+
         Raises:
-            ValueError: If min_value >= max_value
+            TypeError: If an input has the wrong type
+            ValueError: If a limit is not finite, or min_value > max_value
         """
-        super().__init__(cacheable=cacheable)
+        if not isinstance(field_name, str):
+            raise TypeError(f"field_name must be a str, got {field_name!r}")
+        if not isinstance(cacheable, (bool, np.bool_)):
+            raise TypeError(f"cacheable must be boolean, got {cacheable!r}")
+        if min_value is not None:
+            min_value = check.finite("min_value", min_value)
+        if max_value is not None:
+            max_value = check.finite("max_value", max_value)
+        super().__init__(cacheable=bool(cacheable))
         self.field_name = field_name
         self.min_value = min_value
         self.max_value = max_value
@@ -192,11 +210,23 @@ class RangeValidator(BaseValidator):
         else:
             value = data
 
-        # Handle numpy arrays
-        if isinstance(value, np.ndarray):
-            values = value
-        else:
-            values = np.array([value])
+        # Values must be finite reals; NaN would pass both comparisons below.
+        try:
+            values = np.atleast_1d(check.finite_values(self.field_name, value))
+        except (TypeError, ValueError) as exc:
+            return ValidationResult(
+                passed=False,
+                issues=[ValidationIssue(
+                    severity=ValidationSeverity.ERROR,
+                    message=f"Field '{self.field_name}' must hold finite real values: {exc}",
+                    validator_name="RangeValidator",
+                    field_name=self.field_name,
+                    expected_range=(self.min_value, self.max_value)
+                )],
+                summary={},
+                validator_name="RangeValidator",
+                data_hash=self._generate_data_hash(data)
+            )
 
         # Check range violations
         if self.min_value is not None:

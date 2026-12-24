@@ -194,7 +194,7 @@ class ValidationIssue:
     validator_name: str
     field_name: Optional[str]
     value: Optional[Any]
-    expected_range: Optional[Tuple[float, float]]
+    expected_range: Optional[Tuple[Optional[float], Optional[float]]]  # None for an unset limit
     location: Optional[str]
 ```
 
