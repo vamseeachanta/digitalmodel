@@ -39,11 +39,13 @@ Interpolation error at 2,000 random points (seed 1717): 1,514 were trusted, and 
 | SG, relative error | 0.10 % | 0.57 % | 0.95 % |
 | W error over buoyancy | 0.11 % | 0.95 % | 1.9 % |
 
-The weight is quadratic in the diameters, so interpolation is not exact along the geometry axes. It is exact along the three layer-density axes, because SG and W are linear in them. W itself is not given as a relative error, because W passes through zero.
+The weight is quadratic in the diameters, so interpolation is not exact along the geometry axes. Along the coating, concrete and contents density axes it is exact for W and SG, because both are linear in them. Along the water density axis it is exact for W, which is linear in water density, but not for SG, which varies as 1/ρw: for H1 at 1012.5 kg/m3 the mean of the 1000 and 1025 nodes is SG 1.17306805, and a direct call gives 1.17288926. W itself is not given as a relative error, because W passes through zero.
+
+The column `equivalent_coating_density_kg_m3` is not interpolated. A bare node stores 0 there as a placeholder, so `lookup_weight` computes it from the requested coating and concrete annuli and returns 0 only for a bare pipe.
 
 A direct call takes about 35 µs and a table lookup about 1.3 ms. The table is a coverage and invariant record; it is not a faster path.
 
-Refinement: the sweep tool adds midpoints where `sinks` flips or where neighbouring SG values differ by more than 0.25. It ran 2 passes and then stopped at the 300,000-cell cap (`refine_capped`). Where candidates tie, the tool takes them in axis order, so the axes are ordered concrete first and the thin coating last, and the cap went to concrete, OD and wall. The density axes were not refined, and they need no refinement because the outputs are linear in them.
+Refinement: the sweep tool adds midpoints where `sinks` flips or where neighbouring SG values differ by more than 0.25. It ran 2 passes and then stopped at the 300,000-cell cap (`refine_capped`). Where candidates tie, the tool takes them in axis order, so the axes are ordered concrete first and the thin coating last, and the cap went to concrete, OD and wall. The density axes were not refined. W is linear in all four densities, and SG is linear in the three material densities; SG is not linear in water density (see above).
 
 ## Invariants (all 0 breaks)
 
@@ -56,13 +58,13 @@ The other checks:
 
 - SG and W are non-increasing in water density.
 - A thicker layer moves W with the sign of (layer density minus the density it displaces). This holds for concrete against water, for the steel wall against the contents (the wall grows inward), and for the corrosion coating against water in cells without concrete. A 900 kg/m3 coating in 1025 kg/m3 water lowers W.
-  - The coating rule does not hold under concrete. There, a thicker coating also pushes the concrete ring outward and enlarges it, so W rises even for a coating lighter than water. The first draft of this check wrongly flagged 7,875 pairs for that reason. The test `test_light_coating_under_concrete_still_adds_weight` keeps that physics.
-- The single-coating F109 function equals the layered build-up within 1e-12 of the buoyancy.
+  - The coating rule does not hold under concrete. There, a thicker coating also pushes the concrete ring outward and enlarges it, so W can rise even for a coating lighter than water. It can also fall: at 60 in × 20 mm, 25 mm concrete at 2250, empty, water 1025, adding 5 mm of 900 kg/m3 coating lowers W from −9603.0222 to −9623.0353 N/m. Of the 56,862 neighbour pairs along the coating axis with concrete and a 900 kg/m3 coating, W rises in 42,768 and falls in 14,094. The test `test_light_coating_under_concrete_still_adds_weight` keeps one rising case.
+- The single-coating F109 function equals the layered build-up within 1e-12 of the buoyancy: |W(F109) − W(build-up)| ≤ 1e-12 × B, with B alone as the scale. The largest value on the table is 2.87e-15 × B.
 - Outer diameter = OD + 2 coating + 2 concrete.
 - `sinks` equals W > 0.
-- No NaN.
+- No NaN or infinite value, and no missing value, in any numeric output column (the four layer masses and the equivalent density included).
 
-Planted-break tests show that the concrete and SG invariants do catch a wrong cell.
+Planted-break tests show that the concrete, SG, F109 and NaN invariants do catch a wrong cell.
 
 ## Hand calculations
 
@@ -85,9 +87,9 @@ The tool `submerged_pipe_weight` is a JavaScript port of `dnv_rp_f109.submerged_
 - 7 with the corrosion coating only;
 - 7 with concrete only;
 - 8 with both layers, given as one coating of the table's equivalent density;
-- 2 bare, one of them the lightest pipe on the grid, which floats.
+- 2 bare, one of them the node with the lowest SG on the grid (H4, SG 0.0978), which floats.
 
-At all 24 nodes the tool's weight equals the table's `f109_submerged_weight_n_m` to the last bit, and it is within 9.6e-16 of the buoyancy of the layered build-up. The tool's coated diameter equals the table's outer diameter. The tool warns exactly where the table says the pipe floats. One more node was called on the live service, and it matched the module's F109 value exactly. The values are in `tests/lookup/data/submerged_weight_deckhand_cells.json`.
+At all 24 nodes the tool's weight equals the table's `f109_submerged_weight_n_m` to the last bit, and it is within about 9.6e-16 of the buoyancy of the layered build-up. The tool's coated diameter equals the table's outer diameter. The tool warns exactly where the table says the pipe floats. One more node was called on the live service, and it matched the module's F109 value exactly. The values are in `tests/lookup/data/submerged_weight_deckhand_cells.json`.
 
 ## Out-of-range probes
 
@@ -107,8 +109,8 @@ The probes are booleans, a zero density under a positive thickness, and a finite
 Every input range is the worker's choice, and every value below is marked **assumed**:
 
 - **Concrete density, 2250 to 3400 kg/m3, and thickness up to 150 mm.** One secondary source gives 2250 to 2600 for ordinary aggregate, 3000 to 3400 for iron-ore aggregate, and 40 to 150 mm thick ([projectmaterials, "What is concrete weight coating"](https://blog.projectmaterials.com/quick-answers/pipes/what-is-concrete-weight-coating/)). No second primary source was found.
-- **Steel 7850 kg/m3, seawater 1025 kg/m3, coating densities 900 to 1450 kg/m3.** These are common values. A producer data sheet that was fetched (Borcoat HE3450) gave no readable density, and no primary source was confirmed.
-- **Gravity 9.81 m/s2.** This is the modules' own value, recorded by them as clause 1.5 of DNV-RP-F109. The current DNV-RP-F109 edition (2021-05, amended 2025-09) was not read.
+- **Steel 7850 kg/m3, seawater 1025 kg/m3, coating densities 900 to 1450 kg/m3.** These are common values. One producer data sheet gives 958 kg/m3 for a polyethylene coating compound ([Borealis Borcoat HE3450, p. 1](https://www.borealisgroup.com/storage/Datasheets/HE3450-PDS-REG_WORLD-EN-V2-PDS-WORLD-21470-PDS_BOREALIS-BORCOAT-HE3450_2_04062024.pdf#page=1)), inside the range; the rest of the coating range stays assumed.
+- **Gravity 9.81 m/s2.** The single-coating F109 function fixes it and cites clause 1.5 of DNV-RP-F109 for it; that clause text was not checked. The build-up takes g from its caller, and the table passes 9.81. The current DNV-RP-F109 edition (2021-05, amended 2025-09) was not read.
 - **Formulas.** The tables test the module against geometry only (areas times densities). No standard's text is quoted.
 
 ## Limits

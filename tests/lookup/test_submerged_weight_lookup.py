@@ -182,3 +182,94 @@ def test_published_summary():
         assert h["rel_diff_w"] < 5e-6 and h["rel_diff_sg"] < 5e-6
     for p in s["range_probes"]:
         assert p["refused"] or p["known_cause_issue"] is not None
+
+
+# --- Review round: equivalent density, F109 tolerance, NaN coverage, booleans ---
+
+@pytest.mark.parametrize("concrete_m, coating_m", [
+    (0.025, 0.0),     # first concrete interval, no coating
+    (0.0, 0.0025),    # first coating interval, no concrete
+    (0.025, 0.0025),  # both first intervals: a bare corner in the cell
+])
+def test_equivalent_density_is_not_interpolated_from_the_bare_placeholder(small, concrete_m, coating_m):
+    p = dict(POINT, concrete_m=concrete_m, corrosion_coating_m=coating_m,
+             corrosion_coating_density_kg_m3=900.0, concrete_density_kg_m3=2250.0)
+    res = swl.lookup_weight(small, **p)
+    key = "equivalent_coating_density_kg_m3"
+    assert res.values[key] == pytest.approx(swl.cell(**p)[key], rel=1e-12, abs=0)
+
+
+def test_equivalent_density_on_the_review_point():
+    """The reviewer's point: 2.5 mm of 900 kg/m3 coating only must give 900, not 450."""
+    table = swl.build_table({"concrete_m": [0.0, 0.025], "steel_od_m": [0.2191, 0.3239],
+                             "wall_m": [0.005, 0.0127], "corrosion_coating_m": [0.0, 0.005]},
+                            refine=False)
+    p = dict(zip(swl.AXES, (0, .3239, .005, .0025, 900, 2250, 625, 1050)))
+    res = swl.lookup_weight(table, **p)
+    assert res.values["equivalent_coating_density_kg_m3"] == pytest.approx(900.0, rel=1e-12)
+
+
+def test_equivalent_density_helper_equals_the_cell_column(small):
+    for r in small:
+        rho = swl.equivalent_coating_density(r["steel_od_m"], r["corrosion_coating_m"],
+                                             r["corrosion_coating_density_kg_m3"], r["concrete_m"],
+                                             r["concrete_density_kg_m3"])
+        assert rho == pytest.approx(r["equivalent_coating_density_kg_m3"], rel=1e-12, abs=0)
+
+
+def test_f109_rule_uses_the_buoyancy_limit_only():
+    """At the maximum-SG node W = 629.686 N/m and B = 100.659 N/m: an error of 2e-12 B must fail."""
+    r = swl.cell(0, .1143, .04, 0, 900, 2250, 1250, 1000)
+    w, b = r["submerged_weight_n_m"], r["buoyancy_n_m"]
+    assert w > 6 * b
+    assert not swl._close(w + 2e-12 * b, w, b)
+    assert swl._close(w + 0.5e-12 * b, w, b)
+    rule = next(i for i in swl.invariants() if i.name.startswith("single-coating"))
+    table = swl.build_table(SMALL, refine=False)
+    row = _row(table, concrete_m=0.0, steel_od_m=0.1143, wall_m=0.04, corrosion_coating_m=0.0,
+               contents_density_kg_m3=1250.0, water_density_kg_m3=1000.0)
+    row["f109_submerged_weight_n_m"] = row["submerged_weight_n_m"] + 2e-12 * row["buoyancy_n_m"]
+    assert not check(table, [rule]).ok
+
+
+@pytest.mark.parametrize("column", [
+    "steel_mass_kg_m", "corrosion_coating_mass_kg_m", "concrete_mass_kg_m",
+    "contents_mass_kg_m", "equivalent_coating_density_kg_m3", "outer_diameter_m",
+])
+@pytest.mark.parametrize("bad", [math.nan, math.inf, None])
+def test_no_nan_covers_every_numeric_output(column, bad):
+    table = swl.build_table(SMALL, refine=False)
+    table[0][column] = bad
+    assert not check(table, swl.invariants()).ok
+
+
+def test_no_nan_flags_a_fully_missing_column():
+    table = swl.build_table(SMALL, refine=False)
+    for r in table:
+        del r["concrete_mass_kg_m"]
+    rep = check(table, swl.invariants())
+    assert not rep.ok
+    assert sum(v.invariant == "no NaN" for v in rep.violations) == len(table)
+
+
+def test_bookkeeping_rules_report_a_missing_weight_instead_of_raising():
+    table = swl.build_table(SMALL, refine=False)
+    del table[0]["submerged_weight_n_m"]
+    del table[1]["outer_diameter_m"]
+    rep = check(table, swl.invariants()[:1] + swl.invariants()[-3:])
+    names = {v.invariant for v in rep.violations}
+    assert {"no NaN", "single-coating F109 function = layered build-up",
+            "outer diameter = OD + 2 coating + 2 concrete", "sinks = W > 0"} <= names
+
+
+@pytest.mark.parametrize("bad", [True, np.bool_(True)])
+def test_cell_refuses_booleans(bad):
+    with pytest.raises(ValueError):
+        swl.cell(0, bad, .02, 0, 900, 2250, 0, 1025)
+
+
+def test_equivalent_density_accepts_numpy_integers():
+    a = swl.equivalent_coating_density(np.float64(0.508), np.int32(0), np.int32(900),
+                                       np.float32(0.05), np.int64(2250))
+    assert a == pytest.approx(2250.0, rel=1e-12)
+    assert swl.equivalent_coating_density(0.508, 0, 900, 0, 2250) == 0.0

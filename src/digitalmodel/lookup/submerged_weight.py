@@ -40,6 +40,7 @@ __all__ = [
     "LayerThickness",
     "RisesWithMass",
     "cell",
+    "equivalent_coating_density",
     "build_table",
     "invariants",
     "PROBES",
@@ -48,8 +49,9 @@ __all__ = [
     "lookup_weight",
 ]
 
-#: Gravity of both module functions' clause-1.5 basis (m/s2). The build-up takes
-#: g as an input; the single-coating function has 9.81 built in.
+#: Gravity (m/s2). The single-coating F109 function has 9.81 built in and cites
+#: DNV-RP-F109 clause 1.5 for it; the build-up takes g from its caller, and this
+#: table passes the same 9.81.
 G = 9.81
 
 #: Inputs held constant. Steel density 7850 kg/m3 (assumed: the common C-Mn
@@ -97,8 +99,40 @@ SG_TOL = 0.25
 
 
 def _f(x) -> float:
-    """Plain float of an axis or fixed value (NumPy scalars included)."""
+    """Plain float of an axis or fixed value (NumPy scalars included).
+
+    A boolean is refused: ``float(True)`` would silently model 1 m or 1 kg/m3.
+    """
+    if isinstance(x, (bool, np.bool_)):
+        raise ValueError(f"expected a number, not a boolean ({x!r})")
     return float(x)
+
+
+def equivalent_coating_density(
+    steel_od_m: float,
+    corrosion_coating_m: float,
+    corrosion_coating_density_kg_m3: float,
+    concrete_m: float,
+    concrete_density_kg_m3: float,
+) -> float:
+    """Volume-weighted density of the corrosion coating and concrete annuli (kg/m3).
+
+    The coating ring runs from the steel OD ``D`` outward by ``tc`` and has
+    area ``pi*tc*(D + tc)``; the concrete ring starts at ``D + 2*tc`` and has
+    area ``pi*tk*(D + 2*tc + tk)``. A bare pipe (both thicknesses zero) gives
+    0.0, the placeholder the single-coating function accepts with a zero
+    coating thickness.
+
+    :func:`lookup_weight` uses this at the requested point instead of
+    interpolating the column: between a bare node (0.0) and a coated node the
+    interpolated placeholder is not a physical density.
+    """
+    d, tc, tk = _f(steel_od_m), _f(corrosion_coating_m), _f(concrete_m)
+    if tc == 0.0 and tk == 0.0:
+        return 0.0
+    a_c = math.pi * tc * (d + tc)
+    a_k = math.pi * tk * (d + 2.0 * tc + tk)
+    return (a_c * _f(corrosion_coating_density_kg_m3) + a_k * _f(concrete_density_kg_m3)) / (a_c + a_k)
 
 
 def cell(
@@ -268,7 +302,8 @@ class RisesWithMass(Invariant):
 
 
 def _close(a: float, b: float, scale: float, rel: float = 1e-12) -> bool:
-    return abs(a - b) <= rel * max(abs(a), abs(b), abs(scale))
+    """``|a - b| <= rel * |scale|``: the error is compared with the stated scale only."""
+    return abs(a - b) <= rel * abs(scale)
 
 
 def invariants() -> list:
@@ -276,7 +311,7 @@ def invariants() -> list:
     w, sg = "submerged_weight_n_m", "specific_gravity"
     rho_s = FIXED["steel_density_kg_m3"]
     return [
-        NoNaN([w, sg, "mass_kg_m", "buoyancy_n_m", "f109_submerged_weight_n_m"]),
+        NoNaN(),  # every numeric output column (a missing value counts as a break)
         # Owner: thicker concrete never lowers the weight (every concrete
         # density on the grid exceeds every water density).
         Monotone(w, "concrete_m", "non_decreasing", rel_tol=1e-12,
@@ -307,16 +342,20 @@ def invariants() -> list:
         LayerThickness(w, "wall_m", rho_s, "contents_density_kg_m3",
                        name="W in wall thickness follows steel - contents density"),
         # Bookkeeping
+        # Bookkeeping rows read values through ``_num``: a missing or
+        # non-numeric value becomes NaN, fails the rule and is reported (the
+        # NoNaN check above names it), instead of raising inside the check.
         RowRule("single-coating F109 function = layered build-up",
-                lambda r: _close(r["f109_submerged_weight_n_m"], r[w], r["buoyancy_n_m"]),
-                lambda r: f"{r['f109_submerged_weight_n_m']!r} vs {r[w]!r}"),
+                lambda r: _close(_num(r.get("f109_submerged_weight_n_m")), _num(r.get(w)),
+                                 _num(r.get("buoyancy_n_m"))),
+                lambda r: f"{r.get('f109_submerged_weight_n_m')!r} vs {r.get(w)!r}"),
         RowRule("outer diameter = OD + 2 coating + 2 concrete",
-                lambda r: _close(r["outer_diameter_m"],
+                lambda r: _close(_num(r.get("outer_diameter_m")),
                                  r["steel_od_m"] + 2 * r["corrosion_coating_m"] + 2 * r["concrete_m"],
-                                 r["outer_diameter_m"]),
-                lambda r: f"{r['outer_diameter_m']!r}"),
-        RowRule("sinks = W > 0", lambda r: r["sinks"] == (r[w] > 0),
-                lambda r: f"sinks {r['sinks']!r}, W {r[w]!r}"),
+                                 _num(r.get("outer_diameter_m"))),
+                lambda r: f"{r.get('outer_diameter_m')!r}"),
+        RowRule("sinks = W > 0", lambda r: r.get("sinks") == (_num(r.get(w)) > 0),
+                lambda r: f"sinks {r.get('sinks')!r}, W {r.get(w)!r}"),
     ]
 
 
@@ -397,6 +436,9 @@ def lookup_weight(table: Table, outputs: Optional[Sequence[str]] = None,
     Diameter, wall and densities other than the contents must be positive;
     the two layer thicknesses and the contents density may be zero. NumPy
     scalars are accepted.
+
+    ``equivalent_coating_density_kg_m3`` is not interpolated: it is computed
+    from the requested annuli by :func:`equivalent_coating_density`.
     """
     may_be_zero = {"corrosion_coating_m", "concrete_m", "contents_density_kg_m3"}
     clean = {}
@@ -412,4 +454,11 @@ def lookup_weight(table: Table, outputs: Optional[Sequence[str]] = None,
         if v < 0 or (v == 0 and a not in may_be_zero):
             raise ValueError(f"{a} must be {'non-negative' if a in may_be_zero else 'positive'}, got {raw!r}")
         clean[a] = v
-    return lookup(table, clean, outputs)
+    res = lookup(table, clean, outputs)
+    key = "equivalent_coating_density_kg_m3"
+    if key in res.values:
+        res.values[key] = equivalent_coating_density(
+            clean["steel_od_m"], clean["corrosion_coating_m"],
+            clean["corrosion_coating_density_kg_m3"], clean["concrete_m"],
+            clean["concrete_density_kg_m3"])
+    return res
