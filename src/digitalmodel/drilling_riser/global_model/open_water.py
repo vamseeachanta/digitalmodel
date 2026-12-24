@@ -293,8 +293,8 @@ def _waterline_section(spec: OpenWaterRiserSpec) -> LineSection:
 def release_reference(spec: OpenWaterRiserSpec) -> dict[str, Any]:
     """Rigid-body closed form of the EDP release: M z'' = F0 - k_w z, from rest at the release.
 
-    M = frame + structure and bore contents of every released section (+ axial added mass Ca_axial x rho_w x
-    displaced volume of the submerged part); F0 = T_ar - W_released; k_w = rho_w g A_wl (buoyancy lost per metre
+    M = frame + rotary body + structure and bore contents of every released section (+ axial added mass
+    Ca_axial x rho_w x displaced volume of the submerged part); F0 = T_ar - W_released; k_w = rho_w g A_wl (buoyancy lost per metre
     of rise at the waterline). z(t) = F0 / k_w (1 - cos wt), v(t) = F0 / (k_w) w sin wt, w = sqrt(k_w / M)."""
     if spec.edp_release is None:
         raise ValueError("the spec has no EDP release")

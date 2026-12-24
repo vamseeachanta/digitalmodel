@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 from digitalmodel.decision_spine import DISPLAY_LABEL
@@ -64,6 +65,32 @@ def test_nan_seastate_fails_closed():
     # False) — it fails closed to NO-GO rather than being silently trusted as in-domain
     st, _ = _roll_verdict(_point(), wave_hs_m=float("nan"), hs_ceiling_m=1.0)
     assert st is DecisionState.NO_GO
+
+
+def test_seastate_guard_tolerance_is_1e_9_m_as_documented():
+    # the module text states the guard trips only more than 1e-9 m above the ceiling
+    assert _roll_verdict(_point(), wave_hs_m=1.0000000005, hs_ceiling_m=1.0)[0] is DecisionState.GO
+    assert _roll_verdict(_point(), wave_hs_m=1.0000000011, hs_ceiling_m=1.0)[0] is DecisionState.NO_GO
+    assert _roll_verdict(_point(), wave_hs_m=1.0000001, hs_ceiling_m=1.0)[0] is DecisionState.NO_GO
+    assert _roll_verdict(_point(), wave_hs_m=float("inf"), hs_ceiling_m=1.0)[0] is DecisionState.NO_GO
+    # NumPy scalars are accepted like floats
+    assert _roll_verdict(_point(), wave_hs_m=np.int32(1), hs_ceiling_m=1.0)[0] is DecisionState.GO
+    assert _roll_verdict(_point(), wave_hs_m=np.int32(2), hs_ceiling_m=1.0)[0] is DecisionState.NO_GO
+    with pytest.raises(TypeError):
+        _roll_verdict(_point(), wave_hs_m=None, hs_ceiling_m=1.0)
+
+
+@pytest.mark.parametrize(
+    "met, exc",
+    [({}, KeyError), ({"wave_hs_m": None}, TypeError),
+     ({"wave_hs_m": float("nan")}, ValueError), ({"wave_hs_m": float("inf")}, ValueError)],
+    ids=["absent", "null", "nan", "inf"],
+)
+def test_run_twin_loop_raises_for_a_bad_hs_as_documented(met, exc):
+    # the module text states run_twin_loop returns no verdict for these inputs
+    record = {**_MET[0], **met} if met else {}
+    with pytest.raises(exc):
+        run_twin_loop([record], _TRACK[:1])
 
 
 def test_drift_off_is_magnitude_gated():

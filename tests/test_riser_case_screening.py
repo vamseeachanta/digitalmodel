@@ -396,3 +396,35 @@ def test_router_accepts_case_with_some_loads_omitted(tmp_path):
     cfg["riser_screening"]["load_cases"] = [{"name": "pressure_only", "internal_pressure": 30e6}]
     result = run_riser_screening(cfg)["riser_screening"]["result"]
     assert result["cases"][0]["name"] == "pressure_only"
+
+
+def test_calc_note_prints_the_pressure_limit_branches(geometry, material):
+    """The note's formula is defined at and above the pressure limit, as the code is.
+
+    At p_i = F_d * p_b (0.8 * 75.262136 = 60.209708 MPa for this pipe) F_d_corr is
+    zero, so demand / F_d_corr would be 0/0; the strategy gives 0 with no load,
+    infinity with 1 N tension and infinity just above the limit at zero tension.
+    """
+    import math
+
+    results = screen_riser_cases(geometry, material, _representative_cases())
+    note = build_calc_note(geometry, material, DesignCode.API_STD_2RD, results, "screening")
+    assert "= 0 if T = M = 0, else infinite       if |p_i - p_e| = F_d * p_cap" in note
+    assert "= infinite                            if |p_i - p_e| > F_d * p_cap" in note
+    assert "below the limit (F_d_corr > 0)" in note
+    assert "machine precision" not in note
+
+    strat = ApiStd2rdStrategy()
+    p_b = 0.45 * (448e6 + 531e6) * math.log(0.27305 / (0.27305 - 2 * 0.02144))
+    assert p_b == pytest.approx(75.262136e6, rel=1e-8)
+    limit = strat.COMBINED_DESIGN_FACTOR * p_b
+    assert limit == pytest.approx(60.20970849e6, rel=1e-9)
+
+    def util(p, tension=0.0):
+        loads = DesignLoads(internal_pressure=p, effective_tension=tension)
+        return strat._check_combined(geometry, material, loads)
+
+    u, details = util(limit)
+    assert details["f_d_corrected"] == 0.0 and u == 0.0
+    assert util(limit, tension=1.0)[0] == math.inf
+    assert util(math.nextafter(limit, math.inf))[0] == math.inf

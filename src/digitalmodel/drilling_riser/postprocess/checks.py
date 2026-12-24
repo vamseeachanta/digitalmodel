@@ -5,8 +5,9 @@ context (values set per case by the caller: tension setting, T_min at the case m
 connector map, interface offsets) and returns a :class:`CheckValue` for that document (one static case, one
 regular-wave case or one seed). Utilisation is demand / allowable; a sign criterion (effective tension > 0)
 has no utilisation and passes on the sign. ``demand`` and ``allowable`` are in the check's own ``unit`` (deg, m,
-MPa, kips, ft-kips - it differs per check), which is why neither carries a unit suffix: the unit travels with the
-value in ``unit``, and the pair always satisfies ``u = |demand| / allowable``.
+MPa, kN, kips, ft-kips - it differs per check), which is why neither carries a unit suffix: the unit travels with
+the value in ``unit``, and the pair satisfies ``u = |demand| / allowable``, except that burst and collapse clip a
+relieving (negative) pressure differential to ``u = 0``.
 
 ``combine`` (per check) says how the seeds of an irregular case combine: ``max`` - Gumbel fit over the seed
 maxima of the utilisation; ``min`` - Gumbel fit over the seed minima of the demand; ``mean`` - mean of the seed

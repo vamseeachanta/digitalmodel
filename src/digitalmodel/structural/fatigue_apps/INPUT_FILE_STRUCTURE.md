@@ -191,18 +191,18 @@ fsts_l095_125km3_l000_pb,3.75,FSTs Full + LNGC Light
 ```
 
 #### 2. `config/sn_curve_parameters.yml`
-S-N curve parameters (optional - defaults are built-in).
+Not read by `fatigue_damage.py`: its curves are built in and chosen with `--sn-curve`. For reference, the built-in ABS E in-air curve is:
 
 ```yaml
 sn_curve:
   type: ABS_E_in_air
   parameters:
-    log_a1: 12.018
+    log_a1: 12.017
     m1: 3.0
-    log_a2: 16.000
+    log_a2: 15.362
     m2: 5.0
-    threshold_cycles: 1.0e6
-    endurance_limit: 52.0  # MPa
+    threshold_cycles: 1.0e7
+    endurance_limit: 0.0  # MPa; no endurance limit is applied
 
 design_criteria:
   design_life_years: 25.0

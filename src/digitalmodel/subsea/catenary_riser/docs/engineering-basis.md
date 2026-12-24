@@ -50,7 +50,7 @@ is labelled N/A (incomplete). The existing strength marginal band is a
 reporting convention, not a code acceptance factor; fatigue has no marginal band.
 
 Hand worksheet for the unit riser (OD .508 m, ID .458 m):
-steel area .037934731293 m²; contents area .164748260347 m²;
+steel area .037934731292 m²; contents area .164748260347 m²;
 displaced area .202682991639 m². At densities 7850/850/1025 kg/m³ and
 g=9.81 m/s², weights are 2921.296755, 1373.753369 and 2038.028152 N/m;
 effective weight 2257.021972 N/m (no coating).

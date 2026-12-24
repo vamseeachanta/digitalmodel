@@ -274,13 +274,15 @@ so omissions are visible. Native exports, RAO conventions, material presets and
 fatigue-spectrum applicability require separate evidence. Annular buoyancy sizing
 and numeric fatigue-bin conditioning have the bounded offline contracts in
 [input-conditioning.html](input-conditioning.html). The legacy lazy-wave
-vertical-force defect is left to #2044.
+hang-off vertical force now equals the submerged weight of the hang-off segment
+(#4288); see `test_static_reconciliation`.
 
 ### Qualification evidence audit
 
 All 36 previously TESTED observations are checked against their named assertions.
-That audit recorded 35 TESTED and 51 NOT_EVALUATED observations. The subsequent
-input/default qualification records 53 TESTED and 33 NOT_EVALUATED observations
+That audit recorded 35 TESTED and 51 NOT_EVALUATED observations. After the
+input/default qualification and the #4288 legacy vertical-force fix, the record
+holds 54 TESTED and 32 NOT_EVALUATED observations
 out of 86 historical observations, including 33 explicit
 [input contracts](input-conditioning.html). The broader-route observation remains NOT_EVALUATED:
 a vertex overlap case cannot qualify arbitrary endpoints, elastic routes or
