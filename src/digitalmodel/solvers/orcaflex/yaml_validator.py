@@ -16,6 +16,8 @@ from typing import Any
 
 import yaml
 
+from digitalmodel.common.validate import positive
+
 from .turbine_version_gate import turbine_version_issue
 from .starting_shape_validation import StartingShapeFinding, validate_starting_shapes
 from .yaml_timestep_validation import inspect_source
@@ -158,6 +160,23 @@ KNOWN_ENVIRONMENT_PROPS = {
     "WaveFrequencySpectrumDiscretisationMethod",
     "includefile",
 }
+
+
+def _check_water_depth(container, result, filename):
+    """Require a finite WaterDepth greater than zero, or the default token ``~``.
+
+    The domain is unit-independent; bool, NaN, infinity, zero, negatives,
+    text, dates and collections are refused (#2519).
+    """
+    if "WaterDepth" not in container or container["WaterDepth"] is None:
+        return
+    try:
+        positive("WaterDepth", container["WaterDepth"])
+    except (TypeError, ValueError) as exc:
+        result.add(
+            Severity.ERROR, f"WaterDepth must be numeric, finite and positive: {exc}",
+            file=filename, prop="WaterDepth",
+        )
 
 
 def _add_source_issues(result, source_issues, filename):
@@ -460,6 +479,7 @@ class OrcaFlexYAMLValidator:
     def _validate_fragment(self, data: dict, result: ValidationResult, filename: str) -> None:
         """Validate a fragment file (bare properties, not wrapped in a section)."""
         self._check_invalid_properties_recursive(data, result, filename)
+        _check_water_depth(data, result, filename)
 
         # Check for wave properties at top level (valid only inside WaveTrains list)
         for prop in WAVE_TRAIN_ONLY_PROPERTIES:
@@ -518,15 +538,7 @@ class OrcaFlexYAMLValidator:
         if "WaveTrains" in env:
             self._validate_wave_trains(env["WaveTrains"], result, filename)
 
-        # Validate WaterDepth is numeric
-        if "WaterDepth" in env:
-            wd = env["WaterDepth"]
-            if wd is not None and not isinstance(wd, (int, float)):
-                result.add(
-                    Severity.ERROR,
-                    f"WaterDepth must be numeric, got {type(wd).__name__}: {wd}",
-                    file=filename, prop="WaterDepth",
-                )
+        _check_water_depth(env, result, filename)
 
         # Check for include-based environment (list of includes under Environment)
         if isinstance(env, dict):
