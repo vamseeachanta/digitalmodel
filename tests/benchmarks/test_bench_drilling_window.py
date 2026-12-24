@@ -31,24 +31,6 @@ CASES = run.load_cases()
 
 # Case id -> issue for a known discrepancy (do not change the module here).
 KNOWN_GAPS: dict[str, str] = {
-    "eaton-nan-observed-refused":
-        "#6299: eaton_pore_pressure returns NaN for a NaN log value",
-    "eaton-negative-exponent-refused":
-        "#6340: eaton_pore_pressure accepts a negative exponent and returns -4.89 ppg",
-    "bowers-nan-tvd-refused":
-        "#6341: bowers_pore_pressure returns NaN for a NaN depth",
-    "distribution-nan-sigma-refused":
-        "#6341: PorePressureDistribution accepts a NaN sigma",
-    "window-nan-ecd-refused":
-        "#6341: safe_drilling_window accepts a NaN ECD rise",
-    "stability-numpy-int64-sample-counts":
-        "#6342: pressure_bounds refuses numpy.int64 angular_samples and pressure_samples",
-    "swab-nan-mud-weight-refused":
-        "#6343: SwabSurge accepts a NaN mud weight",
-    "swab-trip-speed-nan-pore-refused":
-        "#6343: max_safe_trip_speed turns a NaN pore EMW into a 0 ft/min limit",
-    "swab-negative-clinging-constant-refused":
-        "#6344: the steady SwabSurge path accepts a negative clinging constant",
     "dgd-riser-margin-air-gap-not-seawater":
         "#6345: the air gap is counted as seawater; the well is reported dead at 15.87 ppg, "
         "the closed form needs 15.896 ppg",
@@ -124,6 +106,17 @@ def test_runner_prints_pass_count():
     assert passed == scored - len(KNOWN_GAPS)
 
 
+def test_known_gaps_match_open_issues():
+    """Only #6345 and #6346 are open; the fixed gaps (#6299, #6340-#6344) are scored as passes.
+
+    Whichever of this benchmark and the #6345/#6346 fix lands second drops these entries.
+    """
+    issues = {reason.split(":")[0] for reason in KNOWN_GAPS.values()}
+    assert issues == {"#6345", "#6346"}
+    scored = sum(1 for c in CASES if not c.get("assumed"))
+    assert (scored, scored - len(KNOWN_GAPS)) == (68, 64)
+
+
 def test_unusual_inputs_are_covered():
     """Zero, NaN and NumPy integer inputs each appear in the cases."""
     text = (ROOT / "benchmarks" / "drilling_window" / "cases.yaml").read_text(encoding="utf-8")
@@ -194,8 +187,10 @@ def _header_text() -> str:
 
 def test_iadc_formula_numbers_match_each_revision():
     """Riser margin is formula 28 in rev 3 (2018) and 30 in rev 4 (2025), both page 3;
-    hydrostatic pressure is formula 11 in rev 3 and 13 in rev 4."""
+    hydrostatic pressure is formula 11 in rev 3 and 13 in rev 4, both page 2."""
     header = _header_text()
+    assert "Page 3 of both revisions: rev 3 (7 May 2018) formula 28" in header
+    assert "Page 2 of both revisions: hydrostatic pressure" in header
     assert "rev 3 (7 May 2018) formula 28 and rev 4 (26 Mar 2025) formula 30: riser margin" in header
     assert "rev 3 formula 11, rev 4 formula 13" in header
     refs = [c["source"]["ref"] for c in CASES] + [header]

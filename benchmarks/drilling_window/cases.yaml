@@ -48,11 +48,12 @@
 #          UCS)/(1 + q), q = (1 + sin phi)/(1 - sin phi)) with Problem 6.1
 #          (4279 psi); node101 Eqs. 6.16-6.18 (breakdown Pp - s'Hmax +
 #          3 s'hmin + Ts) with Problem 6.3 (4320 psi).
-#   [IADC] IADC WellSharp formula sheet, field units, page 3: rev 3 (7 May
-#          2018) formula 28 and rev 4 (26 Mar 2025) formula 30: riser margin =
-#          (riser mud hydrostatic - seawater hydrostatic) / 0.052 / (well TVD -
-#          water depth - air gap (RKB-MSL)); hydrostatic pressure = MW x 0.052
-#          x TVD (rev 3 formula 11, rev 4 formula 13). The riser cases score a
+#   [IADC] IADC WellSharp formula sheet, field units. Page 3 of both
+#          revisions: rev 3 (7 May 2018) formula 28 and rev 4 (26 Mar 2025)
+#          formula 30: riser margin = (riser mud hydrostatic - seawater
+#          hydrostatic) / 0.052 / (well TVD - water depth - air gap (RKB-MSL)).
+#          Page 2 of both revisions: hydrostatic pressure = MW x 0.052 x TVD
+#          (rev 3 formula 11, rev 4 formula 13). The riser cases score a
 #          derived head balance (EMW after riser loss minus pore EMW), not the
 #          IADC riser-margin mud-weight increment.
 #   [ADE]  Bourgoyne, Millheim, Chenevert and Young, Applied Drilling
