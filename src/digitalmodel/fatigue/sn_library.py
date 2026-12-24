@@ -849,7 +849,9 @@ def _build_aws_curves() -> List[SNCurveRecord]:
     """
     data = {
         name: {"m1": 3.0, "log_a1": round(row.log_a_mpa, 3),
-               "cafl": round(row.threshold_mpa, 1)}
+               # Rounded down to 0.1 MPa, so a range above the threshold
+               # in ksi never falls under the stored limit.
+               "cafl": math.floor(row.threshold_mpa * 10) / 10}
         for name, row in AWS_CATEGORIES.items()
         if name != "C'"  # same line as C, higher threshold; not a library record
     }

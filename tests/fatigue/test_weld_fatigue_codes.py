@@ -2,6 +2,7 @@
 
 import math
 
+import numpy as np
 import pytest
 
 from digitalmodel.fatigue import weld_code_data as data
@@ -75,9 +76,61 @@ def test_library_aws_curves_use_the_same_data(cat):
     rec = get_library_curve(f"AWS-D1.1:{cat}:air")
     s = 2.0 * data.AWS_CATEGORIES[cat].threshold_mpa
     assert rec.cycles(s) == pytest.approx(aws_endurance(s, cat), rel=2e-3)
-    assert rec.endurance_limit == pytest.approx(
-        data.AWS_CATEGORIES[cat].threshold_mpa, abs=0.06
-    )
+    # Stored to 0.1 MPa, rounded down: never above ksi x 6.894757.
+    exact = data.AWS_CATEGORIES[cat].threshold_ksi * 6.894757
+    assert 0.0 <= exact - rec.endurance_limit < 0.1
+
+
+#: StandardSNCurves class name of each library category.
+_SN_CURVES_CLASS = {"A": "A", "B": "B", "B'": "B1", "C": "C", "D": "D", "E": "E", "E'": "E1"}
+
+
+@pytest.mark.parametrize("cat", list(_SN_CURVES_CLASS))
+def test_standard_curve_is_finite_just_above_the_exact_threshold(cat):
+    """A range above the threshold in ksi has a finite life in every engine.
+
+    A: 24 ksi = 165.4742 MPa. Stored as 165.5 it made 165.487 MPa infinite in
+    StandardSNCurves, while aws_endurance gave 1.806e6 cycles."""
+    from digitalmodel.structural.fatigue.sn_curves import StandardSNCurves
+
+    s = data.AWS_CATEGORIES[cat].threshold_ksi * 6.894757 * (1 + 1e-4)
+    curve = StandardSNCurves.get_curve("AWS", _SN_CURVES_CLASS[cat])
+    n = float(np.asarray(curve.get_allowable_cycles(s)).ravel()[0])
+    assert math.isfinite(n)
+    assert n == pytest.approx(aws_endurance(s, cat), rel=2e-3)
+
+
+@pytest.mark.parametrize("bad", [math.nan, math.inf, -math.inf, 0.0, -10.0])
+@pytest.mark.parametrize(
+    "helper",
+    [
+        data.en_longitudinal_attachment,
+        data.en_transverse_attachment,
+        data.aws_longitudinal_attachment,
+        data.en_butt_size_effect,
+        lambda x: data.en_cruciform_toe(x, 30.0),
+        lambda x: data.en_cruciform_toe(150.0, x),
+    ],
+    ids=["en_long", "en_trans", "aws_long", "en_butt", "cruciform_l", "cruciform_t"],
+)
+def test_table_helpers_refuse_non_finite_or_non_positive(helper, bad):
+    with pytest.raises(ValueError):
+        helper(bad)
+
+
+def test_table_helpers_accept_numpy_integers():
+    assert data.en_longitudinal_attachment(np.int32(150)) == 56
+    assert data.aws_longitudinal_attachment(np.int32(75)) == "D"
+    assert data.en_butt_size_effect(np.int32(50)) == pytest.approx(0.5**0.2)
+
+
+@pytest.mark.parametrize("bad", [True, np.True_, np.array(80.0)])
+def test_supplied_en_category_refuses_booleans_and_arrays(bad):
+    with pytest.raises(TypeError):
+        weld_fatigue_comparison(
+            [StressBin(58.0, 2e6)], "transverse_attachment", attachment_length_mm=20,
+            en_gamma_mf=1.1, en_category=bad,
+        )
 
 
 @pytest.mark.parametrize("cat", [c for c in data.AWS_CATEGORIES if c != "C'"])

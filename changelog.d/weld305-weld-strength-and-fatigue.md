@@ -16,5 +16,10 @@
   (1.442e12); D 10^11.85 (7.079e11) -> 10^11.858 (7.211e11); also B' 12.32 ->
   12.301, E 11.61 -> 11.557, E' 11.30 -> 11.107. Former lives relative to the
   new ones: A -2.9%, B -5.6%, B' +4.5%, C -8.6%, D -1.8%, E +13.0%, E' +56.0%.
-  Thresholds (ksi x 6.894757, to 0.1 MPa): A 165.0 -> 165.5, B 110.0 -> 110.3,
-  C 69.0 -> 68.9 MPa; B', D, E and E' unchanged.
+  Thresholds (ksi x 6.894757, rounded down to 0.1 MPa so that no range above
+  the threshold in ksi is read as infinite life): A 165.0 -> 165.4, B 110.0 ->
+  110.3, C 69.0 -> 68.9, D 48.3 -> 48.2 MPa; B', E and E' unchanged.
+- weld: the table helpers of `fatigue.weld_code_data` raise ValueError for a
+  length or thickness that is NaN, infinite or <= 0, and TypeError for a
+  boolean or an array. `WeldGeometry`, `WeldLoads` and a supplied
+  `en_category` refuse NumPy booleans and arrays as well.

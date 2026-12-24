@@ -1,5 +1,6 @@
 # ABOUTME: Weld fatigue coefficients for AWS D1.1 and EN 1993-1-9, as data with
 # ABOUTME: clause references and the check each value has had.
+# The table helpers accept a finite real scalar > 0 (mm) and raise otherwise.
 """AWS D1.1 and EN 1993-1-9 weld fatigue data.
 
 Nothing here is recalled from memory. Each entry names the public document it
@@ -11,6 +12,10 @@ from __future__ import annotations
 
 import math
 from typing import Final, Mapping, NamedTuple
+
+import numpy as np
+
+from digitalmodel.common import validate
 
 KSI_TO_MPA: Final[float] = 6.894757
 
@@ -80,6 +85,18 @@ EN_GAMMA_MF: Final[Mapping[tuple[str, str], float]] = {
 }
 
 
+def positive_scalar(name: str, value: object) -> float:
+    """Return ``value`` as a finite float > 0.
+
+    Raises TypeError for a ``bool``, ``np.bool_``, an array of any shape
+    (including 0-d) or a non-real value, and ValueError for NaN, inf or a
+    value <= 0. Python and NumPy integers and floats are accepted.
+    """
+    if isinstance(value, np.ndarray):
+        raise TypeError(f"{name} must be a real scalar, not an array")
+    return validate.positive(name, value)
+
+
 def _banded(value: float, bands: tuple[tuple[float, int], ...], last: int | None):
     for upper, category in bands:
         if value <= upper:
@@ -89,16 +106,20 @@ def _banded(value: float, bands: tuple[tuple[float, int], ...], last: int | None
 
 def en_longitudinal_attachment(length_mm: float) -> int:
     """EN 1993-1-9 Table 8.4, detail 1: category by attachment length L."""
+    length_mm = positive_scalar("length_mm", length_mm)
     return _banded(length_mm, ((50, 80), (80, 71), (100, 63)), 56)
 
 
 def en_transverse_attachment(length_mm: float) -> int | None:
     """EN 1993-1-9 Table 8.4, details 6 to 8; ``None`` above 80 mm."""
+    length_mm = positive_scalar("length_mm", length_mm)
     return _banded(length_mm, ((50, 80), (80, 71)), None)
 
 
 def en_cruciform_toe(length_mm: float, thickness_mm: float) -> int:
     """EN 1993-1-9 Table 8.5, detail 1: toe failure by length l and plate t."""
+    length_mm = positive_scalar("length_mm", length_mm)
+    thickness_mm = positive_scalar("thickness_mm", thickness_mm)
     if length_mm <= 120:
         return _banded(length_mm, ((50, 80), (80, 71), (100, 63)), 56)
     by_thickness = _banded(thickness_mm, ((20, 56), (30, 50), (50, 45)), 40)
@@ -109,9 +130,11 @@ def en_cruciform_toe(length_mm: float, thickness_mm: float) -> int:
 
 def en_butt_size_effect(thickness_mm: float) -> float:
     """EN 1993-1-9 Table 8.3, details 1 to 11: k_s = (25/t)**0.2 for t > 25 mm."""
+    thickness_mm = positive_scalar("thickness_mm", thickness_mm)
     return (25.0 / thickness_mm) ** 0.2 if thickness_mm > 25.0 else 1.0
 
 
 def aws_longitudinal_attachment(length_mm: float) -> str:
     """AWS D1.1:2000 Table 2.4, transition radius below 50 mm: by length L."""
+    length_mm = positive_scalar("length_mm", length_mm)
     return "C" if length_mm < 50.0 else "D" if length_mm < 100.0 else "E"

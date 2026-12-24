@@ -375,7 +375,8 @@ class TestStandardSNCurvesGetCurve:
     def test_aws_a_curve(self):
         # AWS category A from sn_library (#5446), constants assumed from AASHTO
         # (#5025): N = 250e8 / S**3, S in ksi. In MPa,
-        # log10 A = log10(250e8 x 6.894757**3) = 10.398 + 2.516 = 12.913.
+        # log10 A = log10(250e8 x 6.894757**3) = 10.3979 + 2.5156 = 12.9135,
+        # stored to three places as 12.913.
         curve = StandardSNCurves.get_curve("AWS", "A")
         assert curve.A == pytest.approx(10**12.913, rel=1e-9)
         assert curve.standard_edition == "2020"

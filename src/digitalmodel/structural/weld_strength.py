@@ -35,8 +35,14 @@ base-metal member check; no matching-filler check.
 from __future__ import annotations
 
 import math
+import numbers
 from dataclasses import asdict, dataclass
 from typing import Any, Literal, Mapping
+
+import numpy as np
+
+from digitalmodel.common import validate
+from digitalmodel.fatigue.weld_code_data import positive_scalar
 
 WeldType = Literal["fillet", "pjp_groove"]
 
@@ -88,8 +94,7 @@ EN_GAMMA_M2 = Coefficient(
 
 
 def _positive(value: float, name: str) -> None:
-    if not math.isfinite(value) or value <= 0:
-        raise ValueError(f"{name} must be finite and > 0")
+    positive_scalar(name, value)
 
 
 @dataclass(frozen=True)
@@ -111,7 +116,12 @@ class WeldGeometry:
             raise ValueError("weld_type must be 'fillet' or 'pjp_groove'")
         _positive(self.size_mm, "size_mm")
         _positive(self.length_mm, "length_mm")
-        if isinstance(self.n_welds, bool) or self.n_welds not in (1, 2):
+        n = self.n_welds
+        if (
+            isinstance(n, (bool, np.bool_, np.ndarray))
+            or not isinstance(n, (numbers.Real, np.integer, np.floating))
+            or n not in (1, 2)
+        ):
             raise ValueError("n_welds must be 1 or 2")
 
     @property
@@ -131,8 +141,11 @@ class WeldLoads:
 
     def __post_init__(self) -> None:
         values = (self.parallel_kn, self.normal_kn, self.transverse_kn, self.moment_knm)
-        if not all(math.isfinite(v) for v in values):
-            raise ValueError("loads must be finite")
+        names = ("parallel_kn", "normal_kn", "transverse_kn", "moment_knm")
+        for name, v in zip(names, values):
+            if isinstance(v, np.ndarray):
+                raise TypeError(f"{name} must be a real scalar, not an array")
+            validate.finite(name, v)
         if not any(values):
             raise ValueError("at least one load must be non-zero")
 

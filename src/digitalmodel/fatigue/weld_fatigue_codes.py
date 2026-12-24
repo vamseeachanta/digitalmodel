@@ -98,8 +98,7 @@ class CodeFatigueResult:
 
 
 def _positive(value: float, name: str) -> None:
-    if not math.isfinite(value) or value <= 0:
-        raise ValueError(f"{name} must be finite and > 0")
+    data.positive_scalar(name, value)
 
 
 def en1993_endurance(
@@ -328,6 +327,7 @@ def weld_fatigue_comparison(
     )
     supplied = "supplied by the caller"
     if en_category is not None:
+        _positive(en_category, "en_category")
         cats = replace(cats, en1993_1_9=CategoryRef(f"{en_category:g}", supplied, supplied))
     if aws_category is not None:
         cats = replace(cats, aws_d11=CategoryRef(aws_category, supplied, supplied))

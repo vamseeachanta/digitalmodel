@@ -2,6 +2,7 @@
 
 import math
 
+import numpy as np
 import pytest
 
 from digitalmodel.structural.weld_strength import (
@@ -242,3 +243,26 @@ def test_invalid_geometry_rejected(bad):
 def test_zero_load_rejected():
     with pytest.raises(ValueError, match="non-zero"):
         WeldLoads()
+
+
+@pytest.mark.parametrize("bad", [np.True_, np.array(2), np.array(1.0), 2.0 + 0j])
+def test_n_welds_refuses_numpy_booleans_and_arrays(bad):
+    with pytest.raises(ValueError, match="n_welds"):
+        WeldGeometry("fillet", 6.0, 100.0, n_welds=bad)
+
+
+def test_numpy_integer_dimensions_accepted():
+    g = WeldGeometry("fillet", np.int32(6), np.int32(100), n_welds=np.int32(2))
+    assert g.throat_mm == pytest.approx(6 / math.sqrt(2))
+
+
+@pytest.mark.parametrize("bad", [True, np.True_, np.array(6.0)])
+def test_dimensions_refuse_booleans_and_arrays(bad):
+    with pytest.raises(TypeError):
+        WeldGeometry("fillet", bad, 100.0)
+
+
+@pytest.mark.parametrize("bad", [True, np.True_, np.array(1.0)])
+def test_loads_refuse_booleans_and_arrays(bad):
+    with pytest.raises(TypeError):
+        WeldLoads(parallel_kn=bad)
