@@ -134,7 +134,7 @@ VALID = {
     "default_thread_count one core": (lambda: ow.default_thread_count(1), 1),
     "resolve_thread_count": (lambda: ow.resolve_thread_count(8), 8),
     "ppg_to_kg_m3": (lambda: fc.ppg_to_kg_m3(18.0), 2156.875679303496),
-    "hydrostatic_pressure": (lambda: fc.hydrostatic_pressure(1025.0, 10.0), 100552.5),
+    "hydrostatic_pressure": (lambda: fc.hydrostatic_pressure(1025.0, 10.0), 100518.1625),  # g_n, #6179
 }
 
 

@@ -68,7 +68,7 @@ class TestHydrostaticPressure:
         rho = 1025.0
         h = np.array([0.0, 100.0, 1000.0])
         got = hydrostatic_pressure(rho, h)
-        expected = rho * 9.81 * h
+        expected = rho * 9.80665 * h  # default is g_n (#6179)
         np.testing.assert_allclose(got, expected, rtol=1e-12)
 
 
