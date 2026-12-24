@@ -339,9 +339,7 @@ def test_problem_refuses_bad_bound_pairs_and_constraints():
 
 
 def test_problem_bounds_accept_numpy_integers():
-    p = Problem(
-        lambda x, ops: 0.0, [0.0], bounds=[(np.int32(0), np.int32(2))]
-    )
+    p = Problem(lambda x, ops: 0.0, [0.0], bounds=[(np.int32(0), np.int32(2))])
     assert p.bounds == ((0.0, 2.0),)
     assert type(p.bounds[0][1]) is float
     assert evaluate(p, [3]).max_violation == 1.0  # 3 - 2
