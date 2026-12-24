@@ -1,0 +1,1 @@
+- `examples/subsea/viv_digital_twin_worked_example.py` and `docs/domains/viv/viv-digital-twin-worked-example.md` run the VIV twin chain end to end on a synthetic record: gauges, modal reconstruction, held-out error, damage per hour and the screening prediction for the same current (#5831, step 4).

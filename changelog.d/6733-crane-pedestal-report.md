@@ -1,0 +1,1 @@
+- W2 combined crane pedestal report (shell, flange bolts, deck insert) under one verdict, a committed synthetic sample report and the W2 spec with its writer rules (`structural.crane_pedestal_report`, #6733).

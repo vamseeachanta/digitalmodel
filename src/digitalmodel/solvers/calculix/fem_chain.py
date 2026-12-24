@@ -225,26 +225,30 @@ class FEMChain:
         Domain (issue 3040): ``n_threads`` is a Python or NumPy integer >= 1,
         checked before launch. Booleans, floats (even 2.0), text, NaN, masked,
         complex, Decimal and time values are refused, not passed to ccx.
+
+        ``ccx`` is resolved on the parent's ``PATH`` to an absolute path before
+        launch. The child gets only ``OMP_NUM_THREADS``; no inherited variable
+        (``PATH``, ``LD_PRELOAD``, ``LD_LIBRARY_PATH``) reaches it.
         """
         positive("FEMChain.solve n_threads", n_threads)  # bool, text, NaN, complex
         if not isinstance(n_threads, numbers.Integral):
             raise TypeError(f"n_threads must be an integer count, got {n_threads!r}")
         n_threads = int(n_threads)
-        if not is_calculix_available():
+        ccx = shutil.which("ccx")
+        if ccx is None:
             raise RuntimeError("CalculiX (ccx) not found in PATH")
         if self._inp_path is None:
             raise RuntimeError("No INP file — call setup_analysis first")
 
         job = self._inp_path.stem
-        env = {"OMP_NUM_THREADS": str(n_threads)}
 
         result = subprocess.run(
-            ["ccx", "-i", job],
+            [str(Path(ccx).absolute()), "-i", job],
             cwd=str(self.work_dir),
             capture_output=True,
             text=True,
             timeout=300,
-            env={**__import__("os").environ, **env},
+            env={"OMP_NUM_THREADS": str(n_threads)},
         )
 
         return {

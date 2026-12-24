@@ -1,0 +1,965 @@
+[
+  {
+    "inputs": {
+      "status": "assumed",
+      "source": "Generic static exercise for issue 3947. Applies to every field below.",
+      "length_m": 1000,
+      "outer_diameter_m": 0.244475,
+      "wall_thickness_m": 0.018,
+      "inner_strings": [
+        [
+          0.1,
+          0.01
+        ]
+      ],
+      "steel_density_kg_m3": 7850,
+      "contents_density_kg_m3": 850,
+      "seawater_density_kg_m3": 1025,
+      "youngs_modulus_pa": 207000000000,
+      "top_offset_m": 20,
+      "current_load_n_per_m": 30,
+      "minimum_tension_factor": 1.25,
+      "tension_factor": 1.4,
+      "stroke_capacity_m": 0.5,
+      "top_pressure_pa": 10000000,
+      "yield_pa": 450000000,
+      "allowable_ratio": 0.67,
+      "tension_change_n": 100000,
+      "joint_length_m": 5,
+      "wall_step_m": 0.002,
+      "trial_factors": [
+        1.2,
+        1.4,
+        1.6
+      ]
+    },
+    "base": {
+      "length_m": 1000,
+      "wall_mm": 18.0,
+      "factor": 1.4,
+      "top_N": 1389752.8833356206,
+      "base_N": 397072.2523816059,
+      "weight_N_m": 992.6806309540148,
+      "geometry_m": 0.1999800039990003,
+      "stretch_m": 0.03772133099709985,
+      "stroke_m": 0.23770133499610013,
+      "top_vm_MPa": 125.72285099541492,
+      "base_vm_MPa": 61.049666107935394,
+      "stress_ratio": 0.2793841133231442,
+      "lower_rad": 0.0684192,
+      "upper_rad": -0.001512597,
+      "margins": {
+        "factor": 0.1499999999999999,
+        "base_N": 397072.2523816059,
+        "stroke_m": 0.26229866500389987,
+        "stress_ratio": 0.3906158866768558
+      },
+      "criterion_met": true
+    },
+    "trials": [
+      {
+        "length_m": 1000,
+        "wall_mm": 16.0,
+        "factor": 1.2,
+        "top_N": 1082278.5187422,
+        "base_N": 180379.75312369992,
+        "weight_N_m": 901.8987656185001,
+        "geometry_m": 0.1999800039990003,
+        "stretch_m": 0.042065021303268245,
+        "stroke_m": 0.24204502530226854,
+        "top_vm_MPa": 117.86901833607035,
+        "base_vm_MPa": 60.71334616832121,
+        "stress_ratio": 0.26193115185793414,
+        "lower_rad": 0.109134591,
+        "upper_rad": -0.008403233,
+        "margins": {
+          "factor": -0.050000000000000044,
+          "base_N": 180379.75312369992,
+          "stroke_m": 0.25795497469773143,
+          "stress_ratio": 0.4080688481420659
+        },
+        "criterion_met": false,
+        "change_pct": {
+          "top_N": -22.12439119791102,
+          "base_N": -54.57256153211478,
+          "stroke_m": 1.8273731219219602,
+          "stress_ratio": -6.246941265777506
+        }
+      },
+      {
+        "length_m": 1000,
+        "wall_mm": 18.0,
+        "factor": 1.2,
+        "top_N": 1191216.7571448176,
+        "base_N": 198536.1261908029,
+        "weight_N_m": 992.6806309540148,
+        "geometry_m": 0.1999800039990003,
+        "stretch_m": 0.03772133099709985,
+        "stroke_m": 0.23770133499610013,
+        "top_vm_MPa": 112.6145965306681,
+        "base_vm_MPa": 54.827869655596984,
+        "stress_ratio": 0.2502546589570402,
+        "lower_rad": 0.104052196,
+        "upper_rad": -0.006781212,
+        "margins": {
+          "factor": -0.050000000000000044,
+          "base_N": 198536.1261908029,
+          "stroke_m": 0.26229866500389987,
+          "stress_ratio": 0.41974534104295985
+        },
+        "criterion_met": false,
+        "change_pct": {
+          "top_N": -14.28571428571429,
+          "base_N": -50.00000000000002,
+          "stroke_m": 0.0,
+          "stress_ratio": -10.426310222017532
+        }
+      },
+      {
+        "length_m": 1000,
+        "wall_mm": 20.0,
+        "factor": 1.2,
+        "top_N": 1298084.6643745617,
+        "base_N": 216347.44406242692,
+        "weight_N_m": 1081.737220312135,
+        "geometry_m": 0.1999800039990003,
+        "stretch_m": 0.03425167432369471,
+        "stroke_m": 0.234231678322695,
+        "top_vm_MPa": 108.59844921719179,
+        "base_vm_MPa": 50.156422655471566,
+        "stress_ratio": 0.24132988714931508,
+        "lower_rad": 0.099902165,
+        "upper_rad": -0.005454669,
+        "margins": {
+          "factor": -0.050000000000000044,
+          "base_N": 216347.44406242692,
+          "stroke_m": 0.265768321677305,
+          "stress_ratio": 0.42867011285068496
+        },
+        "criterion_met": false,
+        "change_pct": {
+          "top_N": -6.5960085465727625,
+          "base_N": -45.51433831883413,
+          "stroke_m": -1.4596706717957875,
+          "stress_ratio": -13.620755210878599
+        }
+      },
+      {
+        "length_m": 1000,
+        "wall_mm": 16.0,
+        "factor": 1.4,
+        "top_N": 1262658.2718659,
+        "base_N": 360759.50624739984,
+        "weight_N_m": 901.8987656185001,
+        "geometry_m": 0.1999800039990003,
+        "stretch_m": 0.042065021303268245,
+        "stroke_m": 0.24204502530226854,
+        "top_vm_MPa": 130.7674531198066,
+        "base_vm_MPa": 66.52963433064592,
+        "stress_ratio": 0.2905943402662369,
+        "lower_rad": 0.07134951,
+        "upper_rad": -0.002815515,
+        "margins": {
+          "factor": 0.1499999999999999,
+          "base_N": 360759.50624739984,
+          "stroke_m": 0.25795497469773143,
+          "stress_ratio": 0.37940565973376317
+        },
+        "criterion_met": true,
+        "change_pct": {
+          "top_N": -9.145123064229532,
+          "base_N": -9.145123064229566,
+          "stroke_m": 1.8273731219219602,
+          "stress_ratio": 4.012478308001199
+        }
+      },
+      {
+        "length_m": 1000,
+        "wall_mm": 18.0,
+        "factor": 1.4,
+        "top_N": 1389752.8833356206,
+        "base_N": 397072.2523816059,
+        "weight_N_m": 992.6806309540148,
+        "geometry_m": 0.1999800039990003,
+        "stretch_m": 0.03772133099709985,
+        "stroke_m": 0.23770133499610013,
+        "top_vm_MPa": 125.72285099541492,
+        "base_vm_MPa": 61.049666107935394,
+        "stress_ratio": 0.2793841133231442,
+        "lower_rad": 0.0684192,
+        "upper_rad": -0.001512597,
+        "margins": {
+          "factor": 0.1499999999999999,
+          "base_N": 397072.2523816059,
+          "stroke_m": 0.26229866500389987,
+          "stress_ratio": 0.3906158866768558
+        },
+        "criterion_met": true,
+        "change_pct": {
+          "top_N": 0.0,
+          "base_N": 0.0,
+          "stroke_m": 0.0,
+          "stress_ratio": 0.0
+        }
+      },
+      {
+        "length_m": 1000,
+        "wall_mm": 20.0,
+        "factor": 1.4,
+        "top_N": 1514432.1084369887,
+        "base_N": 432694.88812485384,
+        "weight_N_m": 1081.737220312135,
+        "geometry_m": 0.1999800039990003,
+        "stretch_m": 0.03425167432369471,
+        "stroke_m": 0.234231678322695,
+        "top_vm_MPa": 121.87052127375873,
+        "base_vm_MPa": 56.75864548595353,
+        "stress_ratio": 0.2708233806083527,
+        "lower_rad": 0.066024449,
+        "upper_rad": -0.000447033,
+        "margins": {
+          "factor": 0.1499999999999999,
+          "base_N": 432694.88812485384,
+          "stroke_m": 0.265768321677305,
+          "stress_ratio": 0.39917661939164734
+        },
+        "criterion_met": true,
+        "change_pct": {
+          "top_N": 8.971323362331773,
+          "base_N": 8.971323362331752,
+          "stroke_m": -1.4596706717957875,
+          "stress_ratio": -3.0641444185804168
+        }
+      },
+      {
+        "length_m": 1000,
+        "wall_mm": 16.0,
+        "factor": 1.6,
+        "top_N": 1443038.0249896003,
+        "base_N": 541139.2593711002,
+        "weight_N_m": 901.8987656185001,
+        "geometry_m": 0.1999800039990003,
+        "stretch_m": 0.042065021303268245,
+        "stroke_m": 0.24204502530226854,
+        "top_vm_MPa": 144.2239092575018,
+        "base_vm_MPa": 75.23072497010709,
+        "stress_ratio": 0.32049757612778174,
+        "lower_rad": 0.056452307,
+        "upper_rad": 0.000747862,
+        "margins": {
+          "factor": 0.3500000000000001,
+          "base_N": 541139.2593711002,
+          "stroke_m": 0.25795497469773143,
+          "stress_ratio": 0.3495024238722183
+        },
+        "criterion_met": true,
+        "change_pct": {
+          "top_N": 3.8341450694519885,
+          "base_N": 36.282315403655765,
+          "stroke_m": 1.8273731219219602,
+          "stress_ratio": 14.715748263425565
+        }
+      },
+      {
+        "length_m": 1000,
+        "wall_mm": 18.0,
+        "factor": 1.6,
+        "top_N": 1588289.0095264236,
+        "base_N": 595608.3785724089,
+        "weight_N_m": 992.6806309540148,
+        "geometry_m": 0.1999800039990003,
+        "stretch_m": 0.03772133099709985,
+        "stroke_m": 0.23770133499610013,
+        "top_vm_MPa": 139.32360699828158,
+        "base_vm_MPa": 70.2045046044471,
+        "stress_ratio": 0.30960801555173684,
+        "lower_rad": 0.054371578,
+        "upper_rad": 0.001847282,
+        "margins": {
+          "factor": 0.3500000000000001,
+          "base_N": 595608.3785724089,
+          "stroke_m": 0.26229866500389987,
+          "stress_ratio": 0.3603919844482632
+        },
+        "criterion_met": true,
+        "change_pct": {
+          "top_N": 14.285714285714302,
+          "base_N": 50.00000000000002,
+          "stroke_m": 0.0,
+          "stress_ratio": 10.818046119048553
+        }
+      },
+      {
+        "length_m": 1000,
+        "wall_mm": 20.0,
+        "factor": 1.6,
+        "top_N": 1730779.5524994158,
+        "base_N": 649042.332187281,
+        "weight_N_m": 1081.737220312135,
+        "geometry_m": 0.1999800039990003,
+        "stretch_m": 0.03425167432369471,
+        "stroke_m": 0.234231678322695,
+        "top_vm_MPa": 135.57953191601945,
+        "base_vm_MPa": 66.31746132864687,
+        "stress_ratio": 0.30128784870226544,
+        "lower_rad": 0.05267068,
+        "upper_rad": 0.002746416,
+        "margins": {
+          "factor": 0.3500000000000001,
+          "base_N": 649042.332187281,
+          "stroke_m": 0.265768321677305,
+          "stress_ratio": 0.3687121512977346
+        },
+        "criterion_met": true,
+        "change_pct": {
+          "top_N": 24.53865527123633,
+          "base_N": 63.4569850434977,
+          "stroke_m": -1.4596706717957875,
+          "stress_ratio": 7.840007478802735
+        }
+      }
+    ]
+  },
+  {
+    "inputs": {
+      "status": "assumed",
+      "source": "Generic static exercise for issue 3947. Applies to every field below.",
+      "length_m": 1500,
+      "outer_diameter_m": 0.29845,
+      "wall_thickness_m": 0.022,
+      "inner_strings": [
+        [
+          0.1,
+          0.01
+        ]
+      ],
+      "steel_density_kg_m3": 7850,
+      "contents_density_kg_m3": 850,
+      "seawater_density_kg_m3": 1025,
+      "youngs_modulus_pa": 207000000000,
+      "top_offset_m": 30,
+      "current_load_n_per_m": 30,
+      "minimum_tension_factor": 1.25,
+      "tension_factor": 1.4,
+      "stroke_capacity_m": 0.5,
+      "top_pressure_pa": 10000000,
+      "yield_pa": 450000000,
+      "allowable_ratio": 0.67,
+      "tension_change_n": 100000,
+      "joint_length_m": 5,
+      "wall_step_m": 0.002,
+      "trial_factors": [
+        1.2,
+        1.4,
+        1.6
+      ]
+    },
+    "base": {
+      "length_m": 1500,
+      "wall_mm": 22.0,
+      "factor": 1.4,
+      "top_N": 2909875.2033241573,
+      "base_N": 831392.9152354735,
+      "weight_N_m": 1385.6548587257892,
+      "geometry_m": 0.29997000599850043,
+      "stretch_m": 0.03792553935683604,
+      "stroke_m": 0.3378955453553365,
+      "top_vm_MPa": 164.97095337313985,
+      "base_vm_MPa": 64.11708620901764,
+      "stress_ratio": 0.36660211860697745,
+      "lower_rad": 0.060555339,
+      "upper_rad": 0.002139124,
+      "margins": {
+        "factor": 0.1499999999999999,
+        "base_N": 831392.9152354735,
+        "stroke_m": 0.1621044546446635,
+        "stress_ratio": 0.3033978813930226
+      },
+      "criterion_met": true
+    },
+    "trials": [
+      {
+        "length_m": 1500,
+        "wall_mm": 20.0,
+        "factor": 1.2,
+        "top_N": 2295077.5847251783,
+        "base_N": 382512.93078752956,
+        "weight_N_m": 1275.0431026250992,
+        "geometry_m": 0.29997000599850043,
+        "stretch_m": 0.04141844816202929,
+        "stroke_m": 0.3413884541605297,
+        "top_vm_MPa": 148.3408205849127,
+        "base_vm_MPa": 55.88328978544091,
+        "stress_ratio": 0.32964626796647273,
+        "lower_rad": 0.094324004,
+        "upper_rad": -0.00323597,
+        "margins": {
+          "factor": -0.050000000000000044,
+          "base_N": 382512.93078752956,
+          "stroke_m": 0.1586115458394703,
+          "stress_ratio": 0.3403537320335273
+        },
+        "criterion_met": false,
+        "change_pct": {
+          "top_N": -21.127972013942454,
+          "base_N": -53.99131700813311,
+          "stroke_m": 1.0337244314718719,
+          "stress_ratio": -10.080642954528019
+        }
+      },
+      {
+        "length_m": 1500,
+        "wall_mm": 22.0,
+        "factor": 1.2,
+        "top_N": 2494178.7457064204,
+        "base_N": 415696.45761773665,
+        "weight_N_m": 1385.6548587257892,
+        "geometry_m": 0.29997000599850043,
+        "stretch_m": 0.03792553935683604,
+        "stroke_m": 0.3378955453553365,
+        "top_vm_MPa": 145.12745856501283,
+        "base_vm_MPa": 51.87462770152987,
+        "stress_ratio": 0.32250546347780634,
+        "lower_rad": 0.091130447,
+        "upper_rad": -0.002233572,
+        "margins": {
+          "factor": -0.050000000000000044,
+          "base_N": 415696.45761773665,
+          "stroke_m": 0.1621044546446635,
+          "stress_ratio": 0.3474945365221937
+        },
+        "criterion_met": false,
+        "change_pct": {
+          "top_N": -14.28571428571429,
+          "base_N": -50.00000000000002,
+          "stroke_m": 0.0,
+          "stress_ratio": -12.028477984996522
+        }
+      },
+      {
+        "length_m": 1500,
+        "wall_mm": 24.0,
+        "factor": 1.2,
+        "top_N": 2690174.409928354,
+        "base_N": 448362.4016547254,
+        "weight_N_m": 1494.5413388490856,
+        "geometry_m": 0.29997000599850043,
+        "stretch_m": 0.0350184213600445,
+        "stroke_m": 0.33498842735854495,
+        "top_vm_MPa": 142.58247976715617,
+        "base_vm_MPa": 48.58147516940314,
+        "stress_ratio": 0.31684995503812485,
+        "lower_rad": 0.088450689,
+        "upper_rad": -0.001391766,
+        "margins": {
+          "factor": -0.050000000000000044,
+          "base_N": 448362.4016547254,
+          "stroke_m": 0.16501157264145505,
+          "stress_ratio": 0.3531500449618752
+        },
+        "criterion_met": false,
+        "change_pct": {
+          "top_N": -7.550179236031274,
+          "base_N": -46.070937887684934,
+          "stroke_m": -0.8603599653065452,
+          "stress_ratio": -13.571160951797534
+        }
+      },
+      {
+        "length_m": 1500,
+        "wall_mm": 20.0,
+        "factor": 1.4,
+        "top_N": 2677590.515512708,
+        "base_N": 765025.8615750594,
+        "weight_N_m": 1275.0431026250992,
+        "geometry_m": 0.29997000599850043,
+        "stretch_m": 0.04141844816202929,
+        "stroke_m": 0.3413884541605297,
+        "top_vm_MPa": 167.9855484427975,
+        "base_vm_MPa": 67.50537488892897,
+        "stress_ratio": 0.3733012187617722,
+        "lower_rad": 0.062380288,
+        "upper_rad": 0.001333884,
+        "margins": {
+          "factor": 0.1499999999999999,
+          "base_N": 765025.8615750594,
+          "stroke_m": 0.1586115458394703,
+          "stress_ratio": 0.29669878123822785
+        },
+        "criterion_met": true,
+        "change_pct": {
+          "top_N": -7.9826340162661875,
+          "base_N": -7.982634016266211,
+          "stroke_m": 1.0337244314718719,
+          "stress_ratio": 1.8273490017597593
+        }
+      },
+      {
+        "length_m": 1500,
+        "wall_mm": 22.0,
+        "factor": 1.4,
+        "top_N": 2909875.2033241573,
+        "base_N": 831392.9152354735,
+        "weight_N_m": 1385.6548587257892,
+        "geometry_m": 0.29997000599850043,
+        "stretch_m": 0.03792553935683604,
+        "stroke_m": 0.3378955453553365,
+        "top_vm_MPa": 164.97095337313985,
+        "base_vm_MPa": 64.11708620901764,
+        "stress_ratio": 0.36660211860697745,
+        "lower_rad": 0.060555339,
+        "upper_rad": 0.002139124,
+        "margins": {
+          "factor": 0.1499999999999999,
+          "base_N": 831392.9152354735,
+          "stroke_m": 0.1621044546446635,
+          "stress_ratio": 0.3033978813930226
+        },
+        "criterion_met": true,
+        "change_pct": {
+          "top_N": 0.0,
+          "base_N": 0.0,
+          "stroke_m": 0.0,
+          "stress_ratio": 0.0
+        }
+      },
+      {
+        "length_m": 1500,
+        "wall_mm": 24.0,
+        "factor": 1.4,
+        "top_N": 3138536.81158308,
+        "base_N": 896724.8033094513,
+        "weight_N_m": 1494.5413388490856,
+        "geometry_m": 0.29997000599850043,
+        "stretch_m": 0.0350184213600445,
+        "stroke_m": 0.33498842735854495,
+        "top_vm_MPa": 162.5819769942781,
+        "base_vm_MPa": 61.38872585400023,
+        "stress_ratio": 0.3612932822095069,
+        "lower_rad": 0.059023326,
+        "upper_rad": 0.002815356,
+        "margins": {
+          "factor": 0.1499999999999999,
+          "base_N": 896724.8033094513,
+          "stroke_m": 0.16501157264145505,
+          "stress_ratio": 0.30870671779049313
+        },
+        "criterion_met": true,
+        "change_pct": {
+          "top_N": 7.858124224630192,
+          "base_N": 7.85812422463017,
+          "stroke_m": -0.8603599653065452,
+          "stress_ratio": -1.4481193992122
+        }
+      },
+      {
+        "length_m": 1500,
+        "wall_mm": 20.0,
+        "factor": 1.6,
+        "top_N": 3060103.4463002384,
+        "base_N": 1147538.7923625896,
+        "weight_N_m": 1275.0431026250992,
+        "geometry_m": 0.29997000599850043,
+        "stretch_m": 0.04141844816202929,
+        "stroke_m": 0.3413884541605297,
+        "top_vm_MPa": 188.12047281963717,
+        "base_vm_MPa": 83.34885467107694,
+        "stress_ratio": 0.4180454951547493,
+        "lower_rad": 0.049988433,
+        "upper_rad": 0.004248207,
+        "margins": {
+          "factor": 0.3500000000000001,
+          "base_N": 1147538.7923625896,
+          "stroke_m": 0.1586115458394703,
+          "stress_ratio": 0.2519545048452507
+        },
+        "criterion_met": true,
+        "change_pct": {
+          "top_N": 5.162703981410077,
+          "base_N": 38.02604897560076,
+          "stroke_m": 1.0337244314718719,
+          "stress_ratio": 14.032482066183217
+        }
+      },
+      {
+        "length_m": 1500,
+        "wall_mm": 22.0,
+        "factor": 1.6,
+        "top_N": 3325571.660941894,
+        "base_N": 1247089.3728532104,
+        "weight_N_m": 1385.6548587257892,
+        "geometry_m": 0.29997000599850043,
+        "stretch_m": 0.03792553935683604,
+        "stroke_m": 0.3378955453553365,
+        "top_vm_MPa": 185.24452537296222,
+        "base_vm_MPa": 80.48420332714397,
+        "stress_ratio": 0.4116545008288049,
+        "lower_rad": 0.04869623,
+        "upper_rad": 0.004927716,
+        "margins": {
+          "factor": 0.3500000000000001,
+          "base_N": 1247089.3728532104,
+          "stroke_m": 0.1621044546446635,
+          "stress_ratio": 0.25834549917119515
+        },
+        "criterion_met": true,
+        "change_pct": {
+          "top_N": 14.28571428571428,
+          "base_N": 50.00000000000002,
+          "stroke_m": 0.0,
+          "stress_ratio": 12.289176721896332
+        }
+      },
+      {
+        "length_m": 1500,
+        "wall_mm": 24.0,
+        "factor": 1.6,
+        "top_N": 3586899.2132378058,
+        "base_N": 1345087.2049641772,
+        "weight_N_m": 1494.5413388490856,
+        "geometry_m": 0.29997000599850043,
+        "stretch_m": 0.0350184213600445,
+        "stroke_m": 0.33498842735854495,
+        "top_vm_MPa": 182.9616869868642,
+        "base_vm_MPa": 78.20444711916772,
+        "stress_ratio": 0.40658152663747604,
+        "lower_rad": 0.047611301,
+        "upper_rad": 0.00549836,
+        "margins": {
+          "factor": 0.3500000000000001,
+          "base_N": 1345087.2049641772,
+          "stroke_m": 0.16501157264145505,
+          "stress_ratio": 0.263418473362524
+        },
+        "criterion_met": true,
+        "change_pct": {
+          "top_N": 23.266427685291657,
+          "base_N": 61.78718633694529,
+          "stroke_m": -0.8603599653065452,
+          "stress_ratio": 10.90539470486782
+        }
+      }
+    ]
+  },
+  {
+    "inputs": {
+      "status": "assumed",
+      "source": "Generic static exercise for issue 3947. Applies to every field below.",
+      "length_m": 2000,
+      "outer_diameter_m": 0.339725,
+      "wall_thickness_m": 0.026,
+      "inner_strings": [
+        [
+          0.1,
+          0.01
+        ]
+      ],
+      "steel_density_kg_m3": 7850,
+      "contents_density_kg_m3": 850,
+      "seawater_density_kg_m3": 1025,
+      "youngs_modulus_pa": 207000000000,
+      "top_offset_m": 40,
+      "current_load_n_per_m": 30,
+      "minimum_tension_factor": 1.25,
+      "tension_factor": 1.4,
+      "stroke_capacity_m": 0.5,
+      "top_pressure_pa": 10000000,
+      "yield_pa": 450000000,
+      "allowable_ratio": 0.67,
+      "tension_change_n": 100000,
+      "joint_length_m": 5,
+      "wall_step_m": 0.002,
+      "trial_factors": [
+        1.2,
+        1.4,
+        1.6
+      ]
+    },
+    "base": {
+      "length_m": 2000,
+      "wall_mm": 26.0,
+      "factor": 1.4,
+      "top_N": 5033374.3050612295,
+      "base_N": 1438106.9443032085,
+      "weight_N_m": 1797.6336803790105,
+      "geometry_m": 0.3999600079980006,
+      "stretch_m": 0.03770398913213493,
+      "stroke_m": 0.4376639971301355,
+      "top_vm_MPa": 205.7541819338784,
+      "base_vm_MPa": 69.05526600450331,
+      "stress_ratio": 0.4572315154086187,
+      "lower_rad": 0.055920882,
+      "upper_rad": 0.004257522,
+      "margins": {
+        "factor": 0.1499999999999999,
+        "base_N": 1438106.9443032085,
+        "stroke_m": 0.062336002869864515,
+        "stress_ratio": 0.2127684845913813
+      },
+      "criterion_met": true
+    },
+    "trials": [
+      {
+        "length_m": 2000,
+        "wall_mm": 24.0,
+        "factor": 1.2,
+        "top_N": 4014407.4833792904,
+        "base_N": 669067.9138965481,
+        "weight_N_m": 1672.6697847413711,
+        "geometry_m": 0.3999600079980006,
+        "stretch_m": 0.04058724414079431,
+        "stroke_m": 0.44054725213879486,
+        "top_vm_MPa": 181.0747280718858,
+        "base_vm_MPa": 51.63540196197482,
+        "stress_ratio": 0.4023882846041906,
+        "lower_rad": 0.085519735,
+        "upper_rad": -0.000261242,
+        "margins": {
+          "factor": -0.050000000000000044,
+          "base_N": 669067.9138965481,
+          "stroke_m": 0.059452747861205135,
+          "stress_ratio": 0.2676117153958094
+        },
+        "criterion_met": false,
+        "change_pct": {
+          "top_N": -20.244209151251347,
+          "base_N": -53.47578867156331,
+          "stroke_m": 0.6587827711590499,
+          "stress_ratio": -11.994630500352931
+        }
+      },
+      {
+        "length_m": 2000,
+        "wall_mm": 26.0,
+        "factor": 1.2,
+        "top_N": 4314320.832909625,
+        "base_N": 719053.472151604,
+        "weight_N_m": 1797.6336803790105,
+        "geometry_m": 0.3999600079980006,
+        "stretch_m": 0.03770398913213493,
+        "stroke_m": 0.4376639971301355,
+        "top_vm_MPa": 179.16194160340555,
+        "base_vm_MPa": 49.05635748484588,
+        "stress_ratio": 0.3981376480075679,
+        "lower_rad": 0.083377333,
+        "upper_rad": 0.000404512,
+        "margins": {
+          "factor": -0.050000000000000044,
+          "base_N": 719053.472151604,
+          "stroke_m": 0.062336002869864515,
+          "stress_ratio": 0.27186235199243214
+        },
+        "criterion_met": false,
+        "change_pct": {
+          "top_N": -14.28571428571429,
+          "base_N": -50.00000000000002,
+          "stroke_m": 0.0,
+          "stress_ratio": -12.924276960270298
+        }
+      },
+      {
+        "length_m": 2000,
+        "wall_mm": 28.0,
+        "factor": 1.2,
+        "top_N": 4610093.520094211,
+        "base_N": 768348.9200157016,
+        "weight_N_m": 1920.872300039255,
+        "geometry_m": 0.3999600079980006,
+        "stretch_m": 0.03523547354610345,
+        "stroke_m": 0.43519548154410403,
+        "top_vm_MPa": 177.60649505161126,
+        "base_vm_MPa": 46.896083654824174,
+        "stress_ratio": 0.3946811001146917,
+        "lower_rad": 0.081538597,
+        "upper_rad": 0.000976223,
+        "margins": {
+          "factor": -0.050000000000000044,
+          "base_N": 768348.9200157016,
+          "stroke_m": 0.06480451845589597,
+          "stress_ratio": 0.27531889988530833
+        },
+        "criterion_met": false,
+        "change_pct": {
+          "top_N": -8.409483565356846,
+          "base_N": -46.572198746458184,
+          "stroke_m": -0.5640207104578132,
+          "stress_ratio": -13.680250198420152
+        }
+      },
+      {
+        "length_m": 2000,
+        "wall_mm": 24.0,
+        "factor": 1.4,
+        "top_N": 4683475.397275839,
+        "base_N": 1338135.8277930967,
+        "weight_N_m": 1672.6697847413711,
+        "geometry_m": 0.3999600079980006,
+        "stretch_m": 0.04058724414079431,
+        "stroke_m": 0.44054725213879486,
+        "top_vm_MPa": 207.50282419618458,
+        "base_vm_MPa": 70.96526033876185,
+        "stress_ratio": 0.4611173871026324,
+        "lower_rad": 0.057138513,
+        "upper_rad": 0.003722688,
+        "margins": {
+          "factor": 0.1499999999999999,
+          "base_N": 1338135.8277930967,
+          "stroke_m": 0.059452747861205135,
+          "stress_ratio": 0.20888261289736765
+        },
+        "criterion_met": true,
+        "change_pct": {
+          "top_N": -6.951577343126559,
+          "base_N": -6.95157734312658,
+          "stroke_m": 0.6587827711590499,
+          "stress_ratio": 0.84986960939053
+        }
+      },
+      {
+        "length_m": 2000,
+        "wall_mm": 26.0,
+        "factor": 1.4,
+        "top_N": 5033374.3050612295,
+        "base_N": 1438106.9443032085,
+        "weight_N_m": 1797.6336803790105,
+        "geometry_m": 0.3999600079980006,
+        "stretch_m": 0.03770398913213493,
+        "stroke_m": 0.4376639971301355,
+        "top_vm_MPa": 205.7541819338784,
+        "base_vm_MPa": 69.05526600450331,
+        "stress_ratio": 0.4572315154086187,
+        "lower_rad": 0.055920882,
+        "upper_rad": 0.004257522,
+        "margins": {
+          "factor": 0.1499999999999999,
+          "base_N": 1438106.9443032085,
+          "stroke_m": 0.062336002869864515,
+          "stress_ratio": 0.2127684845913813
+        },
+        "criterion_met": true,
+        "change_pct": {
+          "top_N": 0.0,
+          "base_N": 0.0,
+          "stroke_m": 0.0,
+          "stress_ratio": 0.0
+        }
+      },
+      {
+        "length_m": 2000,
+        "wall_mm": 28.0,
+        "factor": 1.4,
+        "top_N": 5378442.440109913,
+        "base_N": 1536697.8400314036,
+        "weight_N_m": 1920.872300039255,
+        "geometry_m": 0.3999600079980006,
+        "stretch_m": 0.03523547354610345,
+        "stroke_m": 0.43519548154410403,
+        "top_vm_MPa": 204.33095876099208,
+        "base_vm_MPa": 67.48867453654049,
+        "stress_ratio": 0.45406879724664906,
+        "lower_rad": 0.054875515,
+        "upper_rad": 0.004716805,
+        "margins": {
+          "factor": 0.1499999999999999,
+          "base_N": 1536697.8400314036,
+          "stroke_m": 0.06480451845589597,
+          "stress_ratio": 0.21593120275335098
+        },
+        "criterion_met": true,
+        "change_pct": {
+          "top_N": 6.85560250708368,
+          "base_N": 6.855602507083658,
+          "stroke_m": -0.5640207104578132,
+          "stress_ratio": -0.6917104476368396
+        }
+      },
+      {
+        "length_m": 2000,
+        "wall_mm": 24.0,
+        "factor": 1.6,
+        "top_N": 5352543.3111723885,
+        "base_N": 2007203.7416896462,
+        "weight_N_m": 1672.6697847413711,
+        "geometry_m": 0.3999600079980006,
+        "stretch_m": 0.04058724414079431,
+        "stroke_m": 0.44054725213879486,
+        "top_vm_MPa": 234.32176434394728,
+        "base_vm_MPa": 94.79358578988422,
+        "stress_ratio": 0.5207150318754384,
+        "lower_rad": 0.046231569,
+        "upper_rad": 0.006263522,
+        "margins": {
+          "factor": 0.3500000000000001,
+          "base_N": 2007203.7416896462,
+          "stroke_m": 0.059452747861205135,
+          "stress_ratio": 0.1492849681245616
+        },
+        "criterion_met": true,
+        "change_pct": {
+          "top_N": 6.341054464998241,
+          "base_N": 39.57263398531021,
+          "stroke_m": 0.6587827711590499,
+          "stress_ratio": 13.884326501441135
+        }
+      },
+      {
+        "length_m": 2000,
+        "wall_mm": 26.0,
+        "factor": 1.6,
+        "top_N": 5752427.777212834,
+        "base_N": 2157160.416454813,
+        "weight_N_m": 1797.6336803790105,
+        "geometry_m": 0.3999600079980006,
+        "stretch_m": 0.03770398913213493,
+        "stroke_m": 0.4376639971301355,
+        "top_vm_MPa": 232.6914290420645,
+        "base_vm_MPa": 93.30310294092891,
+        "stress_ratio": 0.5170920645379211,
+        "lower_rad": 0.045370839,
+        "upper_rad": 0.006714863,
+        "margins": {
+          "factor": 0.3500000000000001,
+          "base_N": 2157160.416454813,
+          "stroke_m": 0.062336002869864515,
+          "stress_ratio": 0.15290793546207893
+        },
+        "criterion_met": true,
+        "change_pct": {
+          "top_N": 14.285714285714302,
+          "base_N": 50.00000000000002,
+          "stroke_m": 0.0,
+          "stress_ratio": 13.091956068646372
+        }
+      },
+      {
+        "length_m": 2000,
+        "wall_mm": 28.0,
+        "factor": 1.6,
+        "top_N": 6146791.360125616,
+        "base_N": 2305046.7600471065,
+        "weight_N_m": 1920.872300039255,
+        "geometry_m": 0.3999600079980006,
+        "stretch_m": 0.03523547354610345,
+        "stroke_m": 0.43519548154410403,
+        "top_vm_MPa": 231.36234211919702,
+        "base_vm_MPa": 92.08973199148642,
+        "stress_ratio": 0.5141385380426601,
+        "lower_rad": 0.044631813,
+        "upper_rad": 0.007102445,
+        "margins": {
+          "factor": 0.3500000000000001,
+          "base_N": 2305046.7600471065,
+          "stroke_m": 0.06480451845589597,
+          "stress_ratio": 0.15586146195733996
+        },
+        "criterion_met": true,
+        "change_pct": {
+          "top_N": 22.120688579524227,
+          "base_N": 60.283403760625575,
+          "stroke_m": -0.5640207104578132,
+          "stress_ratio": 12.445997424999167
+        }
+      }
+    ]
+  }
+]
