@@ -302,7 +302,7 @@ CASES = [
         channels=("direct",),
         args=CLOSED,
         direct_args=dict(CLOSED, undrained_shear_strength_kpa=float("nan")),
-        expected={"raises": "ValueError", "match": "undrained_shear_strength_kpa must be finite"},
+        expected={"raises": "ValueError", "match": "undrained_shear_strength_kpa must be a finite number"},
         units={},
         source="closed form: a NaN strength has no capacity; the function should refuse it",
         status="confirmed",
@@ -331,16 +331,15 @@ CASES = [
         args=INT_WALL,
         direct_args=lambda: {k: __import__("numpy").int64(v) for k, v in INT_WALL.items()},
         expected=closed(INT_WALL),
-        known_gap={"direct": "digitalmodel#5987"},
         tol={"rel": 1e-9},
         units=UNITS,
         source=METHOD + PLUG,
         status="assumed",
         note="Every input a numpy.int64, with an integer wall: D 3, L 10, t 1, su 200, sigma_v' 50 (plain ints are accepted). "
         "alpha 0.353553, f 70.7107, shaft 6664.324 kN; plugged 12723.450 kN; unplugged 1800 x pi x (9 - 1)/4 = 11309.734 + "
-        "70.7107 x pi x 1 x 10 = 2221.441 = 13531.175 kN > plugged: 'plugged', Q = 19387.775 kN. Finding: piles._finite "
-        "(piles.py:87) accepts only int and float, so tip_resistance raises 'wall_thickness_m must be a finite number, got 1' "
-        "for numpy.int64(1) while plain 1 works. Direct only: the tool's wall limit is 0.25 m, so a JSON integer wall is "
+        "70.7107 x pi x 1 x 10 = 2221.441 = 13531.175 kN > plugged: 'plugged', Q = 19387.775 kN. Was a finding "
+        "(digitalmodel #5987): piles._finite refused numpy.int64; main commit 7f27dbf64 (#6200) accepts NumPy integer "
+        "and floating scalars, so it now passes. Direct only: the tool's wall limit is 0.25 m, so a JSON integer wall is "
         "out of its range.",
     ),
 ]

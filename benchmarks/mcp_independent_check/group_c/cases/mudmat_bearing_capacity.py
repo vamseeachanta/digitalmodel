@@ -25,7 +25,8 @@ UNITS_AND_DEFAULTS = [
     "ic = 0.5 + 0.5 sqrt(1 - H/(A' su)) as a product (the tool states that Brinch Hansen writes the undrained case as a sum)",
     "sources differ on the Hansen sq: tan phi in the USACE EM 1110-1-1905 Hansen example (as the code), sin phi in van Baars "
     "(2016, after De Beer and Brinch Hansen 1970); drained shape values are therefore 'assumed'",
-    "D > B': the tool and function hold k = 1 (with a warning); Brinch Hansen uses k = arctan(D/B') there - a stated limitation",
+    "D > B': the tool holds k = 1 (with a warning), a stated limitation; the function uses Brinch Hansen's k = arctan(D/B') "
+    "there since main commit 43a1ac1f6 (#6073), so the direct channel has its own expectation",
 ]
 DIRECT_FIELDS = {
     "vertical_capacity_kn",
@@ -48,8 +49,11 @@ DIRECT_FIELDS = {
 }
 
 
-def closed(a):
-    """Independent closed form of the stated method (see UNITS_AND_DEFAULTS), with the base sliding check."""
+def closed(a, hansen_arctan=False):
+    """Independent closed form of the stated method (see UNITS_AND_DEFAULTS), with the base sliding check.
+
+    hansen_arctan: k = arctan(D/B') for D > B' (Brinch Hansen 1970, the function since #6073), not k = 1 (the tool).
+    """
     b, length, depth = a["width_b_m"], a["length_l_m"], a["embedment_depth_m"]
     gamma, v = a["submerged_unit_weight_kn_m3"], a["vertical_load_kn"]
     h, m, axis = a.get("horizontal_load_kn", 0), a.get("moment_knm", 0), a.get("eccentricity_axis", "B")
@@ -59,7 +63,7 @@ def closed(a):
     area = bb * ll
     short, long_ = min(bb, ll), max(bb, ll)
     r = short / long_
-    k = min(depth / short, 1.0)
+    k = math.atan(depth / short) if hansen_arctan and depth > short else min(depth / short, 1.0)
     if a["condition"] == "undrained":
         c = a["undrained_shear_strength_kpa"]
         nc, nq, ng = 2 + math.pi, 1.0, 0.0
@@ -329,12 +333,15 @@ CASES = [
         kind="limit",
         args=DEEP,
         expected=closed(DEEP),
+        direct_expected={k: v for k, v in closed(DEEP, hansen_arctan=True).items() if k in DIRECT_FIELDS},
         tol={"rel": 1e-9, "abs": 1e-12},
         units=UNITS,
-        source=UNDRAINED + DEPTH_INCL + "; k held at 1 for D > B' as the tool states (Brinch Hansen 1970 uses arctan(D/B'))",
+        source=UNDRAINED + DEPTH_INCL + "; tool: k held at 1 for D > B' as it states; function: Brinch Hansen 1970 "
+        "k = arctan(D/B') (#6073)",
         status="assumed",
         note="2 x 5 m at D 3 m > B' 2: k = min(1.5, 1) = 1, dc 1.4 (Hansen's arctan(1.5) = 0.982794 would give 1.393118). "
-        "q = 15 x 5.141593 x 1.08 x 1.4 + 6 x 3 = 116.6113 + 18 = 134.6113 kPa, capacity 1346.113 kN.",
+        "q = 15 x 5.141593 x 1.08 x 1.4 + 6 x 3 = 116.6113 + 18 = 134.6113 kPa, capacity 1346.113 kN (tool). The function, since main commit 43a1ac1f6 (#6073), uses k = "
+        "arctan(1.5) = 0.982794, dc 1.393117: q = 116.0381 + 18 = 134.0381 kPa, capacity 1340.381 kN.",
     ),
     dict(
         id="typical_drained_interface_angle_below_phi",

@@ -229,13 +229,13 @@ CASES = [
         args=args(1.0, 0.5, 0.1, 2, 70000),
         expected={"refused": True},
         refusal_match="outside_diameter_in must exceed twice wall_thickness_in",
-        known_gap={"direct": "digitalmodel#6250"},
         units={},
         source="closed form: D - 2t > 0 is needed for a pipe bore; at D = 2t the bore is zero",
         status="confirmed",
-        note="D = 1.0 in = 2 x 0.5 in, zero bore: both channels must refuse. The function's geometry check is only t < D, so "
-        "it computes: sqrt(D t) = 0.707107, Q = sqrt(1 + 0.31 x (2 / 0.707107)^2) = sqrt(3.48) = 1.865476, intact "
-        "2 x 0.5 x 70000 / 0.5 = 140,000 psi, capacity 140,000 x 0.8 / (1 - 0.2 / 1.865476) = 125,449.610 psi.",
+        note="D = 1.0 in = 2 x 0.5 in, zero bore: both channels must refuse. Was a finding (digitalmodel #6250): the "
+        "function's geometry check was only t < D, so it computed: sqrt(D t) = 0.707107, Q = sqrt(1 + 0.31 x (2 / 0.707107)^2) = sqrt(3.48) = 1.865476, intact "
+        "2 x 0.5 x 70000 / 0.5 = 140,000 psi, capacity 140,000 x 0.8 / (1 - 0.2 / 1.865476) = 125,449.610 psi. Main commit 2a4a66105 "
+        "(#6515) refuses a wall of half the diameter or more, so it now passes.",
     ),
     dict(
         id="unusual_wall_above_half_diameter_refused",
@@ -244,12 +244,12 @@ CASES = [
         expected={"refused": True},
         refusal_match="outside_diameter_in must exceed twice wall_thickness_in",
         direct_expected={"raises": "ValueError", "match": "Invalid geometry"},
-        known_gap={"direct": "digitalmodel#6250"},
         units={},
         source="closed form: the bore D - 2t must be positive; t > D/2 is not a pipe",
         status="confirmed",
-        note="D 1.0 in, t 0.6 in: bore 1.0 - 1.2 = -0.2 in, an impossible section. Both channels must refuse. The function "
-        "checks only D > t (_validate_geometry), so it returns 2 x 0.6 x 70000 / 0.4 = 210,000 psi intact and a capacity.",
+        note="D 1.0 in, t 0.6 in: bore 1.0 - 1.2 = -0.2 in, an impossible section. Both channels must refuse. Was a finding "
+        "(digitalmodel #6250): the function checked only D > t (_validate_geometry), so it returned 2 x 0.6 x 70000 / 0.4 = "
+        "210,000 psi intact and a capacity. Main commit 2a4a66105 (#6515) refuses it, so it now passes.",
     ),
     dict(
         id="unusual_nan_depth_direct",
