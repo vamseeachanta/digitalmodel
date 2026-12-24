@@ -11,6 +11,7 @@ this module provides:
 
 from __future__ import annotations
 
+import numbers
 from typing import Optional
 
 import numpy as np
@@ -218,10 +219,15 @@ def pianc_bank_suction_force(
 
     Force model::
 
-        F_y = rho * V^2 * (Am / h) * f(y_bank, slope)
+        q   = rho * V^2 * (Am / h) * f(y_bank, slope)   [N/m]
         f   = a * exp(-b * y_bank / B)
+        F_y = q * L                                      [N]
 
-    Yaw moment is estimated as F_y * L/4 (quarter-length lever arm).
+    ``q`` has units kg/m³ · m²/s² · m = N/m, a force per unit hull length.
+    The total lateral force spreads ``q`` uniformly over the vessel length
+    ``L``; that distribution is an assumption, not taken from PIANC 121.
+    Yaw moment is estimated as F_y * L/4 (quarter-length lever arm, also an
+    assumption).
 
     Parameters
     ----------
@@ -242,12 +248,19 @@ def pianc_bank_suction_force(
     rho : float
         Water density [kg/m³].
 
+    Accepted input domain: every numeric input is a real number (Python or
+    NumPy int/float), not a bool, None or text, and finite.
+
     Returns
     -------
     BankEffectResult
+        ``lateral_force_per_length_N_per_m`` = q [N/m],
+        ``lateral_force_N`` = q * L [N], ``yaw_moment_Nm`` = F_y * L / 4 [N·m].
 
     Raises
     ------
+    TypeError
+        If a numeric input is a bool, None, text or another non-real type.
     ValueError
         If any numeric input is non-finite; if water depth, midship
         area, beam, vessel length or density is not > 0; if speed is
@@ -270,7 +283,14 @@ def pianc_bank_suction_force(
         "rho": rho,
     }
     for name, value in inputs.items():
-        if value is None or not np.isfinite(value):
+        if isinstance(value, (bool, np.bool_)) or not isinstance(
+            value, numbers.Real
+        ):
+            raise TypeError(
+                f"pianc_bank_suction_force: {name} must be a real number, "
+                f"got {value!r}"
+            )
+        if not np.isfinite(value):
             raise ValueError(
                 f"pianc_bank_suction_force: {name} must be finite, got {value!r}"
             )
@@ -294,8 +314,9 @@ def pianc_bank_suction_force(
     # Non-dimensional bank proximity function
     f_bank = a * np.exp(-b * bank_clearance / beam)
 
-    # Lateral force
-    F_y = rho * speed_ms**2 * (midship_area / water_depth) * f_bank
+    # Lateral force per unit hull length [N/m], then over the length [N]
+    q_y = float(rho * speed_ms**2 * (midship_area / water_depth) * f_bank)
+    F_y = q_y * float(vessel_length)
 
     # Yaw moment (approximate quarter-length lever arm)
     M_z = F_y * vessel_length / 4.0
@@ -307,6 +328,7 @@ def pianc_bank_suction_force(
         slope_type=slope,
         speed_ms=speed_ms,
         water_depth_m=water_depth,
+        lateral_force_per_length_N_per_m=q_y,
     )
 
 

@@ -55,11 +55,12 @@ def test_hl01_bank_suction_invalid_geometry_raises(kwargs):
     args.update(kwargs)
     with pytest.raises((TypeError, ValueError)):
         pianc_bank_suction_force(**args)
-    # Valid geometry keeps the PIANC 121 value.
+    # Valid geometry: 65062 N/m per unit length, times L = 250 m (#6246).
     result = pianc_bank_suction_force(
         5.0, 15.0, 384.0, 60.0, BankSlopeType.STEEP, beam=40.0, vessel_length=250.0
     )
-    assert result.lateral_force_N == pytest.approx(65062, rel=1e-3)
+    assert result.lateral_force_per_length_N_per_m == pytest.approx(65062, rel=1e-3)
+    assert result.lateral_force_N == pytest.approx(65062 * 250.0, rel=1e-3)
 
 
 # ---------------------------------------------------------------------------

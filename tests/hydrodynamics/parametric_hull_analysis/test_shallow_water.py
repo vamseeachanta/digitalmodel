@@ -278,7 +278,7 @@ class TestPiancBankSuctionForce:
         assert pytest.approx(result.yaw_moment_Nm, rel=1e-10) == expected_moment
 
     def test_force_formula_explicit(self):
-        """Verify F_y = rho * V^2 * (Am/h) * a * exp(-b * y/B)."""
+        """Verify q = rho * V^2 * (Am/h) * a * exp(-b * y/B) and F_y = q * L."""
         V = 3.0
         h = 15.0
         Am = 200.0
@@ -293,7 +293,10 @@ class TestPiancBankSuctionForce:
             bank_clearance=y_bank, slope=BankSlopeType.MODERATE,
             beam=B, vessel_length=200.0, rho=rho,
         )
-        assert pytest.approx(result.lateral_force_N, rel=1e-10) == expected
+        assert pytest.approx(
+            result.lateral_force_per_length_N_per_m, rel=1e-10
+        ) == expected
+        assert pytest.approx(result.lateral_force_N, rel=1e-10) == expected * 200.0
 
 
 # ===================================================================
