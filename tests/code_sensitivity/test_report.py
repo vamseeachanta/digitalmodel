@@ -1,12 +1,15 @@
 """Report contracts: coverage, unaltered results, escaping and unsigned summary."""
 from copy import deepcopy
+from pathlib import Path
 import subprocess
 import sys
 
+import numpy as np
 import pytest
 from digitalmodel.code_sensitivity import code_sensitivity
 from digitalmodel.code_sensitivity.report import (
-    InputReference, fmt_number, input_assessments, render_report, write_report,
+    SIGNIFICANT_FIGURES, InputReference, _MOST_DIGITS, fmt_number, input_assessments, render_report,
+    write_report,
 )
 
 N001 = "DNVGL-ST-N001 (2016-06)"
@@ -143,6 +146,48 @@ def test_number_style_is_four_significant_figures_without_exponent(value, text):
 def test_a_ratio_is_never_rounded_onto_the_limit_of_one(value, text):
     """WRITING.md section 8: a value judged against a limit is never rounded onto the limit."""
     assert fmt_number(value) == text
+
+
+ROOT = Path(__file__).resolve().parents[2]
+_WORDS = {3: "three", 4: "four", 5: "five", 6: "six"}
+
+
+def number_style_section():
+    doc = (ROOT / "docs/domains/lifting/code-spread-report.md").read_text(encoding="utf-8")
+    return " ".join(doc.split("## Number style", 1)[1].split("\n## ", 1)[0].split())
+
+
+def test_number_style_doc_states_the_rule_fmt_number_applies():
+    """After-merge read of #6957, point 1: the public doc must state the rule the code applies."""
+    text = number_style_section()
+    word = _WORDS[SIGNIFICANT_FIGURES]
+    assert f"`report.fmt_number`: {word} significant figures" in text
+    assert f"A whole number longer than {word} digits keeps all its integer digits" in text
+    assert f"(2064417.6987 prints as {fmt_number(2064417.6987)})" in text
+    assert "r4 prints 2.2944 and 1260.5" in text  # history, still true
+    assert f"r5 prints {fmt_number(2.294427190999916)} and {fmt_number(1260.4665216477138)}" in text
+    assert "A value that is not 1 never prints as 1" in text
+    assert f"up to {_MOST_DIGITS} significant figures" in text
+    assert f"1.00004 prints as {fmt_number(1.00004)}" in text
+
+
+@pytest.mark.parametrize("value, text", [
+    (np.float64(1.00004), "1.00004"), (np.float64(2.294427190999916), "2.294"), (np.int64(2064418), "2064418"),
+    (np.int32(3), "3"), (float("nan"), "nan"), (np.nan, "nan"), (None, "not established"),
+    (1 + 1e-12, "1"), (1.0000000001, "1.0000000001"),
+])
+def test_number_style_doc_claims_hold_for_numpy_and_missing_values(value, text):
+    """The doc's rules for unusual inputs: numpy scalars, NaN, a missing value, and the 12-figure cap."""
+    assert fmt_number(value) == text
+
+
+def test_template_doc_quotes_the_worked_case_in_the_number_style():
+    """After-merge read of #6957, note 5: the template doc quotes the r5 page's figures."""
+    doc = " ".join((ROOT / "docs/domains/reporting/calculation-report-template.md").read_text(encoding="utf-8").split())
+    n001, dnv = case()["codes"]
+    assert f"governing utilisation of {fmt_number(n001['value'])} (PASS)" in doc
+    assert f"gives {fmt_number(dnv['value'])} (FAIL)" in doc
+    assert doc.count(f"2.7-3 load {fmt_number(1260.4665216477138)} kN |") == 2
 
 
 def test_metre_thickness_is_not_rounded_to_millimetre_precision():
