@@ -22,6 +22,7 @@ criteria and applicability remain NOT_EVALUATED.
 | 3 | 2026-12-22 | #5743: add the built-up and API 17D form padeye_checks functions; geometric areas without allowables, weld loads about both axes, sling angle limited to 45 degrees. |
 | 4 | 2026-12-22 | #5743 review 2: api17d_checks uses the Annex G limits (0.85 Sy tear-out, Sy/2.5 shear) for every equipment type; the workbook policy moves to api17d_workbook_policy_checks. |
 | 5 | 2026-12-22 | #5743 review 3: api17d_checks no longer takes factor overrides, so the published Annex G limits cannot be weakened under that name; basis is API Spec 17D 3rd ed. (Oct 2021) with Addendum 1 (Dec 2022). |
+| 6 | 2026-12-24 | #6503 follow-up: the code checks refuse numpy.timedelta64 (NumPy registers it as an integer); the code_checks.py locators, stale since #6577, are recomputed. No factor or limit changes. |
 
 ## 1. Purpose and scope
 
@@ -74,18 +75,18 @@ rows show getter signatures; access those members as attributes.
 | `write_outputs` | `write_outputs(data, directory)` | None; writes versioned JSON, CSV and HTML. | [src/digitalmodel/lifting_lug/welded_study.py:L347-L351] |
 | `render_report` | `render_report(data)` | HTML string; no file write. | [src/digitalmodel/lifting_lug/welded_study_output.py:L147-L150] |
 | `write_outputs` | `write_outputs(data, directory)` | None; writes versioned JSON, CSV and HTML. | [src/digitalmodel/lifting_lug/welded_study_output.py:L190-L205] |
-| `LoadFactor` | `name: str; value: float; source: str` | Dataclass record; fields shown at left. | [src/digitalmodel/lifting_lug/code_checks.py:L63-L69] |
-| `Padeye` | `plate_thickness_mm: float; pin_diameter_mm: float; hole_diameter_mm: float; outer_radius_mm: float; yield_strength_mpa: float; cheek_thickness_mm: float = 0.0; cheek_radius_mm: float \| None = None` | Dataclass record; fields shown at left. | [src/digitalmodel/lifting_lug/code_checks.py:L72-L109] |
-| `Padeye.thickness_mm` | `Padeye.thickness_mm(self)` | Total plate thickness at the hole, mm. | [src/digitalmodel/lifting_lug/code_checks.py:L101-L103] |
-| `Padeye.effective_radius_mm` | `Padeye.effective_radius_mm(self)` | Thickness-weighted radius, mm. | [src/digitalmodel/lifting_lug/code_checks.py:L105-L109] |
-| `n001_dynamic_factor` | `n001_dynamic_factor(static_hook_load_t: float, location: str)` | float | [src/digitalmodel/lifting_lug/code_checks.py:L112-L125] |
-| `lift_dynamic_factor` | `lift_dynamic_factor(static_hook_load_t: float, dynamic_factor: float \| None=None, lift_location: str \| None=None)` | tuple[float, str]: factor and its basis; exactly one of the two options is required. | [src/digitalmodel/lifting_lug/code_checks.py:L128-L151] |
-| `api_rp_2a_wsd_lift_load_factor` | `api_rp_2a_wsd_lift_load_factor(lift_location: str, member: str, edition: str)` | dict: minimum load factor of API RP 2A-WSD 2.4.2.c, tension allowable over yield, required yield over static tension stress, and clause. | [src/digitalmodel/lifting_lug/code_checks.py:L169-L194] |
-| `n001_load_factors` | `n001_load_factors(static_hook_load_t: float, location: str, skew_factor: float)` | list[LoadFactor] | [src/digitalmodel/lifting_lug/code_checks.py:L197-L210] |
-| `dnv_273_load_factors` | `dnv_273_load_factors(gross_mass_t: float, operational_class: str, legs: int=1, skew_factor: float \| None=None, most_loaded_share: float \| None=None, sling_angle_deg: float \| None=None)` | list[LoadFactor] | [src/digitalmodel/lifting_lug/code_checks.py:L213-L258] |
-| `dnv_273_sling_required_mbl_kn` | `dnv_273_sling_required_mbl_kn(resultant_sling_force_kn: float, edition: str)` | dict: required sling minimum breaking load (MBL) in kN to DNV 2.7-3 (2011-05) 7.3.2, the resultant sling force, the factor and clause. | [src/digitalmodel/lifting_lug/code_checks.py:L267-L288] |
-| `n001_checks` | `n001_checks(padeye: Padeye, design_load_kn: float, use: str)` | Bearing and tear-out result dictionaries. | [src/digitalmodel/lifting_lug/code_checks.py:L291-L300] |
-| `dnv_273_checks` | `dnv_273_checks(padeye: Padeye, design_load_kn: float)` | Bearing and tear-out result dictionaries. | [src/digitalmodel/lifting_lug/code_checks.py:L303-L310] |
+| `LoadFactor` | `name: str; value: float; source: str` | Dataclass record; fields shown at left. | [src/digitalmodel/lifting_lug/code_checks.py:L65-L71] |
+| `Padeye` | `plate_thickness_mm: float; pin_diameter_mm: float; hole_diameter_mm: float; outer_radius_mm: float; yield_strength_mpa: float; cheek_thickness_mm: float = 0.0; cheek_radius_mm: float \| None = None` | Dataclass record; fields shown at left. | [src/digitalmodel/lifting_lug/code_checks.py:L74-L111] |
+| `Padeye.thickness_mm` | `Padeye.thickness_mm(self)` | Total plate thickness at the hole, mm. | [src/digitalmodel/lifting_lug/code_checks.py:L103-L105] |
+| `Padeye.effective_radius_mm` | `Padeye.effective_radius_mm(self)` | Thickness-weighted radius, mm. | [src/digitalmodel/lifting_lug/code_checks.py:L107-L111] |
+| `n001_dynamic_factor` | `n001_dynamic_factor(static_hook_load_t: float, location: str)` | float | [src/digitalmodel/lifting_lug/code_checks.py:L114-L127] |
+| `lift_dynamic_factor` | `lift_dynamic_factor(static_hook_load_t: float, dynamic_factor: float \| None=None, lift_location: str \| None=None)` | tuple[float, str]: factor and its basis; exactly one of the two options is required. | [src/digitalmodel/lifting_lug/code_checks.py:L130-L158] |
+| `api_rp_2a_wsd_lift_load_factor` | `api_rp_2a_wsd_lift_load_factor(lift_location: str, member: str, edition: str)` | dict: minimum load factor of API RP 2A-WSD 2.4.2.c, tension allowable over yield, required yield over static tension stress, and clause. | [src/digitalmodel/lifting_lug/code_checks.py:L176-L201] |
+| `n001_load_factors` | `n001_load_factors(static_hook_load_t: float, location: str, skew_factor: float)` | list[LoadFactor] | [src/digitalmodel/lifting_lug/code_checks.py:L204-L217] |
+| `dnv_273_load_factors` | `dnv_273_load_factors(gross_mass_t: float, operational_class: str, legs: int=1, skew_factor: float \| None=None, most_loaded_share: float \| None=None, sling_angle_deg: float \| None=None)` | list[LoadFactor] | [src/digitalmodel/lifting_lug/code_checks.py:L220-L266] |
+| `dnv_273_sling_required_mbl_kn` | `dnv_273_sling_required_mbl_kn(resultant_sling_force_kn: float, edition: str)` | dict: required sling minimum breaking load (MBL) in kN to DNV 2.7-3 (2011-05) 7.3.2, the resultant sling force, the factor and clause. | [src/digitalmodel/lifting_lug/code_checks.py:L275-L296] |
+| `n001_checks` | `n001_checks(padeye: Padeye, design_load_kn: float, use: str)` | Bearing and tear-out result dictionaries. | [src/digitalmodel/lifting_lug/code_checks.py:L299-L308] |
+| `dnv_273_checks` | `dnv_273_checks(padeye: Padeye, design_load_kn: float)` | Bearing and tear-out result dictionaries. | [src/digitalmodel/lifting_lug/code_checks.py:L311-L318] |
 | `LugCheck` | `name: str; demand_mpa: float; allowable_mpa: float; utilization: float; passes: bool` | Dataclass record; fields shown at left. | [src/digitalmodel/lifting_lug/workflow.py:L57-L63] |
 | `design_load_kn` | `design_load_kn(static_load_kn: float, dynamic_amplification: float, skew_factor: float, consequence_factor: float=1.0)` | float | [src/digitalmodel/lifting_lug/workflow.py:L66-L81] |
 | `lug_checks` | `lug_checks(design_load_kn: float, total_thickness_mm: float, pin_diameter_mm: float, hole_diameter_mm: float, outer_radius_mm: float, yield_strength_mpa: float)` | list[LugCheck] | [src/digitalmodel/lifting_lug/workflow.py:L84-L117] |
