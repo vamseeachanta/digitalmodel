@@ -70,7 +70,13 @@ def generated_includes(tmp_path_factory: pytest.TempPathFactory) -> dict[str, di
     assert spec.is_generic(), "plet_to_plem spec should be a generic-track model"
 
     out_dir = tmp_path_factory.mktemp("jumper_plet_to_plem_proof")
-    ModularModelGenerator.from_spec(spec).generate(out_dir)
+    # The rigging lines' native node tables are statics starting guesses, as
+    # rigid_jumper.starting_guess_lines names them (#6616); JumperLine stays
+    # under the starting-shape screen.
+    guesses = {line.name for line in spec.generic.lines
+               if line.properties.get("StaticsStep1") == "User specified"
+               and line.name != "JumperLine"}
+    ModularModelGenerator.from_spec(spec).generate(out_dir, starting_guess_lines=guesses)
 
     includes_dir = out_dir / "includes"
     loaded: dict[str, dict] = {}
