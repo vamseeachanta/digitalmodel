@@ -25,6 +25,9 @@ Any consistent units may be used. Angles are in radians.
 from __future__ import annotations
 
 import math
+import numbers
+
+import numpy as np
 
 MAX_SLING_ANGLE = math.radians(45.0)
 """Largest sling angle from vertical covered by DNV 2.7-1 (June 2013), radians."""
@@ -43,13 +46,29 @@ def sling_angle_from_vertical(dx: float, dz: float, sling_length: float) -> floa
 def resultant_sling_load(weight: float, n_legs: int, angle: float) -> float:
     """DNV 2.7-1 (2013) Section 4.2.3 resultant sling load per pad eye.
 
-    ``angle`` is from vertical, in radians, and must lie in 0 to 45 degrees.
+    Accepted inputs:
+
+    * ``weight``: a finite real number above zero (Python or NumPy).
+    * ``n_legs``: an integer of at least 2 (Python ``int`` or a NumPy
+      integer). Floats, even whole-valued ones such as ``3.0``, are refused.
+    * ``angle``: a finite real number, from vertical in radians, in 0 to 45
+      degrees.
+
+    Booleans (``bool`` and ``numpy.bool_``), ``None``, text and NaN are
+    refused for all three with ``TypeError`` or ``ValueError``.
     """
+    for name, value in (("weight", weight), ("angle", angle)):
+        if isinstance(value, (bool, np.bool_)) or not isinstance(value, numbers.Real):
+            raise TypeError(f"{name} must be a real number, not {type(value).__name__}")
+    if isinstance(n_legs, (bool, np.bool_)) or not isinstance(n_legs, numbers.Integral):
+        raise TypeError(f"n_legs must be an integer, not {type(n_legs).__name__}")
+    if not (math.isfinite(weight) and weight > 0.0):
+        raise ValueError("weight must be finite and positive")
     if n_legs < 2:
         raise ValueError("n_legs must be at least 2 (one pad eye uses 5 R g)")
     if not (math.isfinite(angle) and 0.0 <= angle <= MAX_SLING_ANGLE + 1e-12):
         raise ValueError("angle must lie in [0, 45] degrees from vertical (DNV 2.7-1)")
-    n = min(n_legs, 4)
+    n = min(int(n_legs), 4)
     return 3.0 * weight / ((n - 1) * math.cos(angle))
 
 

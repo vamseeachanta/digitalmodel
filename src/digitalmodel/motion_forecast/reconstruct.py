@@ -23,11 +23,25 @@ import numpy as np
 from .models import DOF_NAMES, GRAVITY, MotionForecast, WaveForecast
 
 
+def _real(value, name: str) -> float:
+    """``value`` as a float; refuse booleans, text and non-real types."""
+    real = (int, float, np.integer, np.floating)
+    if isinstance(value, (bool, np.bool_)) or not isinstance(value, real):
+        raise ValueError(f"{name} must be a real number, got {value!r}")
+    return float(value)
+
+
 def wavenumber(omega: float, water_depth: Optional[float] = None) -> float:
     """Wavenumber k from the linear dispersion relation.
 
-    Deep water (``water_depth is None``): ``k = omega^2 / g``. Finite depth:
-    solve ``omega^2 = g k tanh(k h)`` for k, with g = ``GRAVITY`` = 9.80665 m/s^2.
+    Deep water (``water_depth`` is ``None`` or ``+inf``): ``k = omega^2 / g``.
+    Finite depth: solve ``omega^2 = g k tanh(k h)`` for k, with
+    g = ``GRAVITY`` = 9.80665 m/s^2.
+
+    Accepted input: ``omega`` a finite real number >= 0 (``omega == 0``
+    gives 0); ``water_depth`` ``None``, ``+inf`` or a finite real number > 0
+    (Python or NumPy integer or float). NaN, zero, negative or ``-inf``
+    depths, booleans, text and other types raise ``ValueError`` (#6395).
 
     The residual ``f(k) = g k tanh(k h) - omega^2`` is strictly increasing in k,
     so this uses **bisection** (guaranteed convergent, unlike the fixed-point map
@@ -35,13 +49,20 @@ def wavenumber(omega: float, water_depth: Optional[float] = None) -> float:
     relative tolerance, and raises if it fails to converge.
     """
     # #5364: refuse NaN and values with no physical meaning.
-    v = float(omega)
+    v = _real(omega, "omega")
     if not (math.isfinite(v) and v >= 0):
         raise ValueError(f"omega must be finite and >= 0, got {omega!r}")
-    if omega <= 0:
+    # #6395: a NaN, zero or negative depth is an error, not deep water.
+    if water_depth is not None:
+        h = _real(water_depth, "water_depth")
+        if not h > 0:  # also false for NaN
+            raise ValueError(f"water_depth must be > 0 or None, got {water_depth!r}")
+        water_depth = None if math.isinf(h) else h
+    omega = v
+    if omega == 0:
         return 0.0
     k_deep = omega * omega / GRAVITY
-    if water_depth is None or water_depth <= 0 or not np.isfinite(water_depth):
+    if water_depth is None:
         return k_deep
 
     def f(k: float) -> float:

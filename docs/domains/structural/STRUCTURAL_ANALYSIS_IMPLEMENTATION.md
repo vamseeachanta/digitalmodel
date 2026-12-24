@@ -351,8 +351,10 @@ result = analyzer.check_plate_buckling(
 
 **Output** (checked on main, 20 Dec 2026, #5416):
 - Critical stress: 170.8 MPa (elastic, k = 4; σe ≤ 0.5 fy)
-- Utilization: 1.389 (138.9%)
-- Status: FAIL ❌ (η = 1.389 > 1.0, DNV-RP-C201 interaction as implemented, γM = 1.15)
+- Utilization: 1.428 (142.8%)
+- Status: FAIL ❌ (η = 1.428 > 1.0, DNV-RP-C201 interaction as implemented, γM = 1.15)
+
+The utilization was 1.389 until #5799 (22 Dec 2026) took the shear buckling reference as τy = fy/√3; the critical stress is unchanged.
 
 The earlier figures (412.8 MPa, 0.548, PASS) did not follow from the formulas above; 412.8 MPa is also above fy = 355 MPa, which the Johnson-Ostenfeld correction cannot give.
 
