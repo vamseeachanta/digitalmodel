@@ -23,6 +23,8 @@ from __future__ import annotations
 
 import math
 import numbers
+
+from digitalmodel.common import validate as _v
 from typing import Any, Iterable, Mapping, Sequence
 
 from .station_geometry import finite_parameter, joint_counts, section_lengths
@@ -44,9 +46,11 @@ _ON_TOL = 1e-4  # a result point this close to a coupling or exclusion boundary 
 
 
 def stress_range_limit_ksi(saf: float) -> float:
-    """API RP 16Q 1993 Table 3.1 note [5]: 10 ksi if SAF <= 1.5, else 15 / SAF ksi."""
-    if saf <= 0.0:
-        raise ValueError(f"SAF must be positive, got {saf}")
+    """API RP 16Q 1993 Table 3.1 note [5]: 10 ksi if SAF <= 1.5, else 15 / SAF ksi.
+
+    ``saf`` is a finite positive real scalar (NumPy accepted); NaN, infinity, None and booleans are refused.
+    """
+    saf = _v.positive("saf", saf)  # NaN, infinity, None and booleans are refused
     return 10.0 if saf <= 1.5 else 15.0 / saf
 
 
