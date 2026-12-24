@@ -32,6 +32,31 @@ import io
 
 import pandas as pd
 
+from digitalmodel.infrastructure.analysis_criteria import Criterion, Quantity
+
+# The solver prints the force residual norm and its criterion in the model's force unit.
+_FORCE_UNIT = "model force unit"
+_FORCE_SOURCE = (
+    "ANSYS MAPDL solve.out: FORCE CONVERGENCE VALUE against the CRITERION "
+    "printed on the same line"
+)
+
+
+def _force_check(value_text: str, criterion_text: str):
+    """|force residual - 0| <= |criterion| with the shared operator (#6999)."""
+    printed = Quantity(criterion_text, _FORCE_UNIT)  # ValueError on malformed text
+    limit = Quantity(printed.value.copy_abs(), _FORCE_UNIT)
+    criterion = Criterion(
+        operator="absolute_residual",
+        comparator="<=",
+        response_unit=_FORCE_UNIT,
+        limit=limit,
+        source=_FORCE_SOURCE,
+    )
+    # Zero is the residual origin in |value - 0|, not an engineering limit.
+    return criterion.evaluate(
+        Quantity(value_text, _FORCE_UNIT), Quantity("0", _FORCE_UNIT)
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -85,6 +110,8 @@ class ConvergenceRecord:
     moment_convergence: float = 0.0
     displacement_convergence: float = 0.0
     converged: bool = False
+    # CriterionResult.to_record() of the shared absolute_residual check (#6999).
+    force_check: Optional[dict] = None
 
 
 
@@ -495,13 +522,13 @@ class ResultsExtractor:
             m_conv = conv_pattern.search(line)
             if m_conv:
                 force_val = float(m_conv.group(1))
-                criterion = float(m_conv.group(2))
-                converged = abs(force_val) <= abs(criterion)
+                check = _force_check(m_conv.group(1), m_conv.group(2))
                 records.append(ConvergenceRecord(
                     substep=current_substep,
                     iteration=current_iter,
                     force_convergence=force_val,
-                    converged=converged,
+                    converged=check.status == "PASS",
+                    force_check=check.to_record(),
                 ))
 
         return records

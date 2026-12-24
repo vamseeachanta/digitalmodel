@@ -35,9 +35,9 @@ class TestPerformanceBenchmarks:
     """Performance and timing benchmarks for integration workflows."""
 
     @pytest.fixture
-    def output_dir(self):
+    def output_dir(self, tmp_path):
         """Create output directory."""
-        output_path = Path(__file__).parent / "charts" / "performance"
+        output_path = tmp_path / "charts" / "performance"
         output_path.mkdir(parents=True, exist_ok=True)
         return output_path
 

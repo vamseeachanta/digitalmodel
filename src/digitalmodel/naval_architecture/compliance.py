@@ -12,6 +12,12 @@ from digitalmodel.naval_architecture.imo_weather_criterion import (
     imo_weather_criterion,
     not_evaluated as weather_not_evaluated,
 )
+from digitalmodel.naval_architecture.hull_girder_strength import (
+    WAVE_LENGTH_RANGE_M,
+    rule_block_coefficient,
+    wave_coefficient,
+    wave_length_applicable,
+)
 from digitalmodel.common.limits import within_limit
 
 _FREEBOARD_COEFF = 0.025  # module screening rule, not ICLL Type B (#6178)
@@ -205,26 +211,58 @@ def check_draft_depth_ratio(draft_m, depth_m=None, max_ratio=0.85) -> dict:
 
 
 def check_section_modulus(lwl_m, beam_m, draft_m, cb, actual_z_cm3) -> dict:
-    """Legacy strength screen; coefficient and unit qualification remain open."""
+    """Minimum midship section modulus, C1 C2 L^2 B (Cb + 0.7) form (#6241).
+
+    ``SM = C1 * C2 * L^2 * B * (Cb + 0.7)`` in cm^2-m with ``C2 = 0.01`` and
+    ``C1 = 10.75 - ((300 - L)/100)^1.5`` (90-300 m; constant to 350 m, then
+    falling to 500 m), the wave coefficient of IACS UR S11 2.2.1
+    (``hull_girder_strength.wave_coefficient``). 1 cm^2-m = 100 cm^3, so
+    ``SM = C1 * L^2 * B * (Cb + 0.7)`` cm^3. Cb is floored at 0.60 as in the
+    wave load formulae. Mild steel (k = 1) is assumed; a higher-tensile hull
+    needs the material factor applied by the caller. Outside 90-500 m the
+    screen is NOT_EVALUATED. This is a legacy preliminary screen, not a class
+    approval; ``draft_m`` is validated but not used.
+    """
     name, code = "Hull girder section modulus", "ABS-SVR"
-    invalid = _validate_inputs(name, code, "cm³", lwl_m=lwl_m, beam_m=beam_m,
+    unit = "cm³"
+    invalid = _validate_inputs(name, code, unit, lwl_m=lwl_m, beam_m=beam_m,
                                draft_m=draft_m, cb=cb, actual_z_cm3=actual_z_cm3)
     if invalid is not None:
         return invalid
-    z_req = 0.01 * lwl_m**2 * beam_m * (cb + 0.7)
+    if not wave_length_applicable(lwl_m):
+        lo, hi = WAVE_LENGTH_RANGE_M
+        return _not_evaluated(
+            name, code, f"lwl_m = {lwl_m:g} m is outside the {lo:g}-{hi:g} m "
+            "range of the wave coefficient C1", unit)
+    c1 = wave_coefficient(lwl_m)
+    z_req = c1 * lwl_m**2 * beam_m * (rule_block_coefficient(cb) + 0.7)
     return _evaluated(name, code, within_limit(z_req, actual_z_cm3),
-                      value=round(actual_z_cm3, 0), required=round(z_req, 0), unit="cm³")
+                      value=round(actual_z_cm3, 0), required=round(z_req, 0), unit=unit)
+
+
+# Displacement/length ratio, PNA form: displacement in long tons over the cube
+# of a hundredth of the length in feet (#6241). The SI inputs are converted
+# before the ratio is formed; L cubed makes metres against feet a factor of 35.3.
+_TONNES_PER_LONG_TON = 1.0160469088
+_M_PER_FT = 0.3048
 
 
 def check_displacement_lwl_ratio(displacement_tonnes, lwl_m) -> dict:
-    """Displacement/length ratio (slenderness) — general range check."""
+    """Displacement/length ratio Δ[LT] / (0.01 L[ft])³, 30-600 range screen.
+
+    The ratio is the PNA displacement-length ratio in long tons and feet; the
+    tonne and metre inputs are converted first. The 30-600 band is an
+    unqualified legacy screening range (source not established).
+    """
     name, code = "Displacement/length ratio", "GENERAL"
-    unit = "tonnes/((0.01·L)³)"
+    unit = "LT/((0.01·L ft)³)"
     invalid = _validate_inputs(name, code, unit,
                                displacement_tonnes=displacement_tonnes, lwl_m=lwl_m)
     if invalid is not None:
         return invalid
-    r = displacement_tonnes / (0.01 * lwl_m) ** 3
+    displacement_lt = displacement_tonnes / _TONNES_PER_LONG_TON
+    lwl_ft = lwl_m / _M_PER_FT
+    r = displacement_lt / (0.01 * lwl_ft) ** 3
     return _evaluated(name, code, (within_limit(30.0, r) and within_limit(r, 600.0)),
                       value=round(r, 1), required="30-600", unit=unit)
 
@@ -264,8 +302,10 @@ def run_compliance_checks(vessel: dict) -> dict:
     excludes unevaluated checks, counted separately as ``not_evaluated``.
 
     IMO stability covers Part A 2.2 and the Part A 2.3 weather criterion; the
-    weather inputs are read from ``vessel["imo_weather"]``. These are legacy preliminary screens; their approximate rule coefficients
-    are unchanged and do not establish class or statutory compliance.
+    weather inputs are read from ``vessel["imo_weather"]``. These are legacy preliminary screens and do not establish class or
+    statutory compliance. The section-modulus screen carries the wave
+    coefficient C1 and the displacement/length ratio is formed in long tons
+    and feet (#6241); the other approximate coefficients are unchanged.
     """
     specifications = (
         (check_imo_weather, ("angles_deg", "gz_m", "gm_m", "lwl_m", "beam_m",
