@@ -94,3 +94,22 @@ def test_max_couplings_accepts_numpy_integers(cast):
 def test_max_couplings_still_refuses_bool_float_and_zero(value):
     with pytest.raises(ValueError, match="max_couplings"):
         coupling_positions([30, 45], 15.0, max_couplings=value)
+
+
+# Follow-up to #6518: NumPy makes timedelta64 a subclass of signedinteger, so it passed the numbers checks.
+TIMEDELTAS = [np.timedelta64(100, "s"), np.timedelta64("NaT"), np.timedelta64(100), np.datetime64("NaT")]
+
+
+@pytest.mark.parametrize("value", TIMEDELTAS)
+@pytest.mark.parametrize("role", ["demand", "reference"])
+def test_gate_refuses_numpy_timedelta_and_datetime(value, role):
+    kwargs = {"demand": 100.0, "reference": 100.0, role: value}
+    row = evaluate_gate("g", tolerance=0.01, **kwargs)
+    assert row["status"] == "NOT_EVALUATED"
+    assert row["deviation"] is None
+
+
+@pytest.mark.parametrize("value", [np.timedelta64(10), np.timedelta64(10, "s"), np.timedelta64("NaT")])
+def test_max_couplings_refuses_numpy_timedelta(value):
+    with pytest.raises(ValueError, match="max_couplings must be a positive integer"):
+        coupling_positions([30, 45], 15.0, max_couplings=value)

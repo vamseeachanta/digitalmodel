@@ -4,7 +4,7 @@ The retained fractions are scenario inputs. Neither unloading nor permanent
 set is solved here. See docs/domains/installation/as-laid.md for hand checks.
 """
 
-from dataclasses import dataclass, replace
+from dataclasses import asdict, dataclass, replace
 from math import pi
 
 from digitalmodel.common import validate
@@ -48,6 +48,11 @@ def touchdown_state(
     and the drop to lift-off is R (1 - cos(phi)) = R w h / T. Adding the
     suspended height h gives water depth. The frictionless arc adds w times
     the drop to T at the firing line, the tension convention of lay_line.
+
+    Each input is a real finite scalar; the four lengths and loads are
+    positive and both fractions are in [0, 1]. A lay whose catenary values
+    overflow or round to zero, or that the root finder cannot bracket,
+    raises ValueError naming the four lay inputs.
     """
     tension = validate.positive("tip_tension_N", tip_tension_N)
     radius = validate.positive("stinger_radius_m", stinger_radius_m)
@@ -55,20 +60,27 @@ def touchdown_state(
     weight = validate.positive("lay_weight_N_m", lay_weight_N_m)
     ft = validate.in_range("tension_retained", tension_retained, 0, 1)
     fk = validate.in_range("curvature_retained", curvature_retained, 0, 1)
+    lay = "lay from tip_tension_N, stinger_radius_m, water_depth_m and lay_weight_N_m"
     height = validate.positive(
-        "suspended height", depth / (1 + radius * weight / tension)
+        f"suspended height of the {lay}", depth / (1 + radius * weight / tension)
     )
     if tension <= weight * height:
         raise ValueError("tip_tension_N must exceed the suspended column weight")
-    line = lay_line(
-        tension_n=tension + weight * (depth - height),
-        top_height_m=depth,
-        submerged_weight_n_per_m=weight,
-        stinger_radius_m=radius,
+    try:
+        line = lay_line(
+            tension_n=tension + weight * (depth - height),
+            top_height_m=depth,
+            submerged_weight_n_per_m=weight,
+            stinger_radius_m=radius,
+        )
+    except ValueError as exc:
+        raise ValueError(f"no catenary solution for the {lay}: {exc}") from exc
+    for field, value in asdict(line).items():
+        validate.positive(f"{field} of the {lay}", value)
+    curvature = validate.finite(
+        f"residual curvature of the {lay}", fk / line.catenary_parameter_m
     )
-    return AsLaidState(
-        line, ft * line.horizontal_tension_n, fk / line.catenary_parameter_m
-    )
+    return AsLaidState(line, ft * line.horizontal_tension_n, curvature)
 
 
 @dataclass(frozen=True)
