@@ -21,8 +21,9 @@ STRAINS = (0.0005, 0.001, 0.005, 0.01)
 CUBE = np.array([(x, y, z) for z in (0, 1) for y in (0, 1) for x in (0, 1)], float)
 HEX = np.array([[0, 1, 3, 2, 4, 5, 7, 6]])  # CalculiX C3D8 order
 
-# MFront DSL IsotropicPlasticMisesFlow takes E and nu from the interface; the
-# constants follow the TFEL CalculiX template order (E, nu, then properties).
+# TFEL 4.2.1 maps *USER MATERIAL constants in declaration order, then the
+# elastic ones: H, s0, YoungModulus, PoissonRatio (CALCULIXmat[0..3] in the
+# generated BehaviourData). *DEPVAR 7 = ElasticStrain (6) + plastic strain p.
 BEHAVIOUR = """@DSL IsotropicPlasticMisesFlow;
 @Behaviour IsotropicLinearHardening;
 @MaterialProperty stress H;
@@ -128,7 +129,7 @@ def test_mfront_behaviour_matches_curve(tmp_path, strain):
                    capture_output=True, timeout=600)
     name = mfront_material_name("CALCULIXBEHAVIOUR", "IsotropicLinearHardening")
     sxx = run_tension(
-        tmp_path, strain, lambda w: w.add_user_material(name, [E, NU, H, S0], depvar=7),
+        tmp_path, strain, lambda w: w.add_user_material(name, [H, S0, E, NU], depvar=7),
         env={"LD_LIBRARY_PATH": f"{tmp_path / 'src'}:{os.environ.get('LD_LIBRARY_PATH', '')}"})
     expected = linear_hardening_stress([strain], E, S0, H)[0]
     assert np.abs(sxx / expected - 1).max() < 0.01
@@ -140,3 +141,23 @@ def test_detects_external_behaviour_support(tmp_path):
     without.write_bytes(b"\x7fELF..umat..")
     assert ccx_loads_external_behaviours(with_loader)
     assert not ccx_loads_external_behaviours(without)
+
+
+def test_detects_loader_in_linked_ccx_library(tmp_path, monkeypatch):
+    # Makefile_MFront links ccx against libccx_<version>_helfer.so, and the
+    # dlopen call sits in that library, not in the ccx executable.
+    bindir, libdir = tmp_path / "bin", tmp_path / "lib"
+    bindir.mkdir()
+    libdir.mkdir()
+    ccx = bindir / "ccx"
+    ccx.write_bytes(b"\x7fELF..libccx_2.21_helfer.so\x00..umat..")
+    monkeypatch.setenv("LD_LIBRARY_PATH", "")
+    assert not ccx_loads_external_behaviours(ccx)  # library not found
+    (libdir / "libccx_2.21_helfer.so").write_bytes(b"\x7fELF..umat..")
+    monkeypatch.setenv("LD_LIBRARY_PATH", f"{tmp_path / 'none'}:{libdir}")
+    assert not ccx_loads_external_behaviours(ccx)  # library has no loader
+    (libdir / "libccx_2.21_helfer.so").write_bytes(b"\x7fELF..dlopen..")
+    assert ccx_loads_external_behaviours(ccx)
+    monkeypatch.setenv("LD_LIBRARY_PATH", "")
+    (bindir / "libccx_2.21_helfer.so").write_bytes(b"\x7fELF..dlopen..")
+    assert ccx_loads_external_behaviours(ccx)  # next to the executable

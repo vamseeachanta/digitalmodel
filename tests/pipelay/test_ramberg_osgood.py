@@ -311,3 +311,37 @@ def test_stress_beyond_float_range_raises_overflow():
 def test_tube_moment_checks_the_stress_function(fn):
     with pytest.raises(ValueError):
         tube_moment_from_stress(D, T, fn, 0.01)
+
+
+# --- after-merge read of #6689 -------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "d, t, exc",
+    [
+        (None, T, TypeError),
+        (float("nan"), T, ValueError),
+        (np.array([None, None, None]), T, TypeError),  # a fully missing column
+        (D, None, TypeError),
+        (D, float("nan"), ValueError),
+        (-1.0, T, ValueError),
+        ("x", T, TypeError),
+        (D, D, ValueError),  # wall thicker than the outer radius
+    ],
+)
+@pytest.mark.parametrize("kr", [0.0, -0.0, np.int64(0)])
+def test_straightener_checks_the_tube_at_zero_reel_curvature(d, t, exc, kr):
+    with pytest.raises(exc):
+        ro_straightener_curvature_for_zero_residual(d, t, SOFT, kr)
+
+
+def test_straightener_zero_reel_curvature_with_numpy_integer_tube():
+    # NumPy integer dimensions (a 1 m tube, wall 0 m is refused) still pass.
+    assert ro_straightener_curvature_for_zero_residual(np.int64(1), np.float64(T), SOFT, np.int32(0)) == 0.0
+
+
+def test_residual_mirrors_for_negative_reel_curvature():
+    for ks in (KR, 0.0, -0.01, -KR):
+        assert ro_residual_curvature(D, T, SOFT, -KR, -ks) == pytest.approx(
+            -ro_residual_curvature(D, T, SOFT, KR, ks), rel=1e-12, abs=1e-15
+        )
