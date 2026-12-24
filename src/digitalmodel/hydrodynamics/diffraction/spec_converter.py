@@ -169,6 +169,8 @@ class SpecConverter:
         self,
         format: str = "single",
         output_dir: Path = Path("output"),
+        quality_gates: bool = True,
+        quality_checker: GeometryQualityChecker | None = None,
     ) -> dict[str, Path]:
         """Generate inputs for all registered solvers.
 
@@ -180,6 +182,10 @@ class SpecConverter:
             Output format: ``"single"`` or ``"modular"``.
         output_dir : Path
             Root output directory.
+        quality_gates : bool
+            Passed to :meth:`convert` for every solver (#608).
+        quality_checker : GeometryQualityChecker, optional
+            Caller screening thresholds, passed to :meth:`convert`.
 
         Returns
         -------
@@ -188,11 +194,19 @@ class SpecConverter:
         """
         output_dir = Path(output_dir)
         results: dict[str, Path] = {}
+        warnings: list[str] = []
         for name in self.backends:
             solver_dir = output_dir / name
             results[name] = self.convert(
-                solver=name, format=format, output_dir=solver_dir
+                solver=name,
+                format=format,
+                output_dir=solver_dir,
+                quality_gates=quality_gates,
+                quality_checker=quality_checker,
             )
+            warnings.extend(self.quality_warnings)
+        # convert() resets the list per solver; keep every solver's warnings.
+        self.quality_warnings = warnings
         return results
 
     def validate(self) -> list[str]:

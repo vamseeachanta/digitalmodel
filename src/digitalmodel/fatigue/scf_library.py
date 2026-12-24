@@ -232,15 +232,14 @@ def _check_efthymiou_ty_inputs(geom: TubularJointGeometry) -> None:
     ``2.5*D`` default). The non-dimensional parameters must then lie inside
     :data:`_EFTHYMIOU_VALIDITY`; outside it the equations are not established.
     The box implies ``d <= D``, ``t <= T`` and walls thinner than the radius.
+    A non-real value assigned after construction (bool, ``numpy.bool_``,
+    None, text, complex, date, timedelta, masked) raises ``TypeError``.
     """
+    from digitalmodel.common import validate as _v  # #6778
+
     for name in ("D", "T", "d", "t", "theta"):
-        value = getattr(geom, name)
-        if not math.isfinite(value) or value <= 0.0:
-            raise ValueError(f"{name} must be finite and > 0, got {value!r}")
-    if not math.isfinite(geom.L) or geom.L < 0.0:
-        raise ValueError(
-            f"L must be finite and >= 0 (0 selects 2.5*D), got {geom.L!r}"
-        )
+        _v.positive(name, getattr(geom, name))
+    _v.non_negative("L", geom.L)  # 0 selects 2.5*D
     for name, (lo, hi) in _EFTHYMIOU_VALIDITY.items():
         value = getattr(geom, name)
         if not lo <= value <= hi:
@@ -263,7 +262,7 @@ def efthymiou_ty_axial(
     ``20 <= theta <= 90`` deg, with ``beta=d/D``, ``tau=t/T``,
     ``gamma=D/(2T)``, ``alpha=2L/D``. Non-finite or non-positive dimensions,
     a negative ``L`` and any value outside the range raise ``ValueError``
-    naming the input.
+    naming the input; a non-real value set later raises ``TypeError``.
 
     Worked case (pinned in ``tests/fatigue/test_scf_library.py``): D 1000,
     T 40, d 500, t 20 mm, theta 90 deg, L 10,000 mm, fixed ends gives chord
@@ -369,17 +368,18 @@ def efthymiou_ty_ipb(geom: TubularJointGeometry) -> SCFResult:
     DNV-RP-C203 (October 2011) App. B, Table B-1, Eqns 8 and 9; OTC 4829 (1988).
     No short-chord correction — DNV-RP-C203 App. B marks IPB crowns 'None'.
 
-    Validity range of Tables B-1 to B-5: 0.2 ≤ β ≤ 1.0, 0.2 ≤ τ ≤ 1.0,
-    8 ≤ γ ≤ 32, 4 ≤ α ≤ 40, 20° ≤ θ ≤ 90°. It is not enforced here.
+    Validity range of Tables B-1 to B-5, enforced as in
+    :func:`efthymiou_ty_axial`: 0.2 ≤ β ≤ 1.0, 0.2 ≤ τ ≤ 1.0, 8 ≤ γ ≤ 32,
+    4 ≤ α ≤ 40, 20° ≤ θ ≤ 90°. Non-finite or non-positive dimensions, a
+    negative ``L`` and values outside the range raise ``ValueError`` naming
+    the input; a non-real value assigned after construction raises
+    ``TypeError`` (#6778). The model itself turns ``True`` into 1.0, which
+    then fails the box. Eqns 8-9 do not use α, but α is still checked.
 
-    Parameters
-    ----------
-    geom : TubularJointGeometry
-
-    Returns
-    -------
-    SCFResult
+    Worked case: D 1000, T 50, d 500, t 25 mm, theta 90 deg gives chord
+    1.838 and brace 2.249 (``tests/fatigue/test_scf_library.py``).
     """
+    _check_efthymiou_ty_inputs(geom)
     b = geom.beta
     g = geom.gamma
     t = geom.tau
