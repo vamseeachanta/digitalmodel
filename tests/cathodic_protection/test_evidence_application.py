@@ -6,7 +6,7 @@ from digitalmodel.cathodic_protection._provisional import (
     ProvisionalValue, ProvisionalValueError, render_provisional, render_provisional_table,
 )
 from digitalmodel.cathodic_protection.iccp_design import (
-    AnodeMaterial, ICCP_ANODE_RECORDS, DEFAULT_UTILISATION_FACTOR,
+    AnodeMaterial, ICCP_ANODE_RECORDS, DEFAULT_UTILISATION_FACTOR, IccpEnvironment,
     anode_bed_design, iccp_anode_life,
 )
 
@@ -85,10 +85,10 @@ def test_graphite_requires_measured_mass() -> None:
 
 def test_graphite_measured_mass_life() -> None:
     # TP-16 s5.2.2.3 p56: Y=N*m*u/(C*I); s1.1.4.3 p4: C=2.5 lb/(A yr).
-    # With measured 20 kg/anode, N=3, u=0.8, I=5: Y=48/(2.5*0.45359237*5).
+    # With measured 20 kg/anode, N=3, u=0.5 (#6024), I=5: Y=30/(2.5*0.45359237*5).
     assert iccp_anode_life(5.0, 3, AnodeMaterial.GRAPHITE,
                            anode_mass_kg=20.0, experimental=True) == pytest.approx(
-                               48.0 / (2.5 * 0.45359237 * 5.0))
+                               30.0 / (2.5 * 0.45359237 * 5.0), rel=1e-12)
 
 
 def test_iccp_report_carries_each_used_value_evidence() -> None:
@@ -116,11 +116,17 @@ def test_graphite_bed_mass_requirement_preserves_geometry_gate() -> None:
 
 
 def test_iccp_crosswalk_confidence_is_not_supplier_confirmation() -> None:
-    # Crosswalk ICCP materials: only graphite/scrap rates and HSCBCI SG were corroborated.
+    # Crosswalk ICCP materials: only graphite/scrap rates and HSCBCI SG were corroborated;
+    # #6024 moved the HSCI soil rate onto TP-16 s1.3.4.
+    hsci_soil = ICCP_ANODE_RECORDS[AnodeMaterial.HIGH_SILICON_CAST_IRON].consumption_rate[
+        IccpEnvironment.SOIL]
     for material, rec in ICCP_ANODE_RECORDS.items():
         expected = ("reproduced-by-secondary" if material in
                     (AnodeMaterial.GRAPHITE, AnodeMaterial.SCRAP_STEEL) else "none")
         for value in (*rec.consumption_rate.values(), *rec.max_current_density.values()):
+            if value is hsci_soil:
+                assert value.evidence_class == "reproduced-by-secondary"
+                continue
             assert value.evidence_class == expected
     density = ICCP_ANODE_RECORDS[AnodeMaterial.HIGH_SILICON_CAST_IRON].density
     assert density is not None
