@@ -1,0 +1,1 @@
+- `effective_driving_force` takes the bore area from the section when `internal_area_m2` is omitted and refuses a bore larger than the pipe or a zero bore with pressure; the axial-profile functions refuse results that overflow or underflow to zero; `PipeSection`, `effective_driving_force` and the axial-profile functions refuse booleans (#6353, #6354, #6352).

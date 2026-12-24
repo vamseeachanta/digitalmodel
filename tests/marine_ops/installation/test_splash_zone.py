@@ -73,6 +73,31 @@ class TestVaryingBuoyancy:
         f2 = varying_buoyancy_force(structure, 1.0)
         assert f2 / f1 == pytest.approx(2.0, rel=1e-6)
 
+    # Input checks (#6011): a negative or NaN amplitude gave a negative or
+    # NaN force, which raised the splash-zone minimum hook load.
+    @pytest.mark.parametrize(
+        "zeta_a", [float("nan"), float("inf"), -float("inf"), -1.0, -1e-9]
+    )
+    def test_refuses_bad_amplitude(self, structure, zeta_a):
+        with pytest.raises(ValueError, match="wave_amplitude_m"):
+            varying_buoyancy_force(structure, zeta_a)
+
+    @pytest.mark.parametrize("rho", [0.0, -1025.0, float("nan"), float("inf")])
+    def test_refuses_bad_density(self, structure, rho):
+        with pytest.raises(ValueError, match="rho_w"):
+            varying_buoyancy_force(structure, 0.75, rho_w=rho)
+
+    def test_accepts_numpy_scalars(self, structure):
+        expected = 1025.0 * 9.80665 * (6.0 * 4.0) * 1.0
+        assert varying_buoyancy_force(structure, np.int32(1)) == pytest.approx(expected)
+        assert varying_buoyancy_force(
+            structure, np.float32(1.0), rho_w=np.int64(1025)
+        ) == pytest.approx(expected, rel=1e-6)
+        with pytest.raises(ValueError, match="wave_amplitude_m"):
+            varying_buoyancy_force(structure, np.int32(-1))
+        with pytest.raises(ValueError, match="wave_amplitude_m"):
+            varying_buoyancy_force(structure, np.float64("nan"))
+
 
 class TestSplashZoneAssessment:
     """Complete splash zone assessment."""
