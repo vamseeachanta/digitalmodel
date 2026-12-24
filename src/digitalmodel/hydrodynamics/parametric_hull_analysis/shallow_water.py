@@ -5,12 +5,13 @@ Finite-depth BEM is handled natively by Capytaine (Delhommeau Green function);
 this module provides:
   1. DNV-RP-C205 Table 7-1 analytical correction factors for validation
   2. Comparison of Capytaine finite-depth results against analytical factors
-  3. PIANC 121 bank suction force model
+  3. Bank suction force per unit length (uncited screening formula)
   4. PIANC 121 minimum bank clearance widths
 """
 
 from __future__ import annotations
 
+import math
 import numbers
 from typing import Optional
 
@@ -173,10 +174,11 @@ def validate_shallow_water_results(
 
 
 # ---------------------------------------------------------------------------
-# PIANC 121 bank effects
+# Bank effects
 # ---------------------------------------------------------------------------
 
-# PIANC 121 Table 5.2 empirical coefficients for bank suction.
+# Bank suction coefficients: uncited screening assumption. They were labelled
+# "PIANC 121 Table 5.2" earlier; that attribution is not confirmed (#6681).
 # slope_type → (a, b) where f(y_bank) = a * exp(-b * y_bank / B)
 # a = non-dimensional force coefficient at zero clearance
 # b = decay rate with lateral distance
@@ -212,22 +214,24 @@ def pianc_bank_suction_force(
     vessel_length: float,
     rho: float = 1025.0,
 ) -> BankEffectResult:
-    """PIANC 121 bank suction force model.
+    """Bank suction force per unit hull length (uncited screening formula).
 
-    Computes lateral suction force and yaw moment on a vessel
-    transiting near a bank, per PIANC Report 121 §5.2.
+    Computes the lateral suction load per unit hull length on a vessel
+    transiting near a bank. The formula and its (a, b) coefficients are an
+    uncited screening assumption: no clause of a published source has been
+    confirmed for them (an earlier attribution to PIANC Report 121 §5.2 and
+    Table 5.2 could not be checked; see #6681).
 
     Force model::
 
-        q   = rho * V^2 * (Am / h) * f(y_bank, slope)   [N/m]
-        f   = a * exp(-b * y_bank / B)
-        F_y = q * L                                      [N]
+        q = rho * V^2 * (Am / h) * f(y_bank, slope)   [N/m]
+        f = a * exp(-b * y_bank / B)
 
     ``q`` has units kg/m³ · m²/s² · m = N/m, a force per unit hull length.
-    The total lateral force spreads ``q`` uniformly over the vessel length
-    ``L``; that distribution is an assumption, not taken from PIANC 121.
-    Yaw moment is estimated as F_y * L/4 (quarter-length lever arm, also an
-    assumption).
+    The formula gives no total force in N and no yaw moment: turning ``q``
+    into a force needs a length and a load distribution, and turning that
+    into a moment needs a lever arm, and no source for either is available.
+    ``lateral_force_N`` and ``yaw_moment_Nm`` are therefore NaN.
 
     Parameters
     ----------
@@ -236,7 +240,8 @@ def pianc_bank_suction_force(
     water_depth : float
         Water depth [m].
     midship_area : float
-        Midship cross-sectional area B*T*Cb [m²].
+        Midship section area B*T*C_M [m²] (C_M = midship section
+        coefficient).
     bank_clearance : float
         Lateral distance from vessel centreline to bank [m].
     slope : BankSlopeType
@@ -244,32 +249,35 @@ def pianc_bank_suction_force(
     beam : float
         Vessel beam [m], for non-dimensionalisation.  Required.
     vessel_length : float
-        Vessel length [m], for yaw moment lever arm.  Required.
+        Vessel length [m]. Required and checked, but not used in ``q``.
     rho : float
         Water density [kg/m³].
 
     Accepted input domain: every numeric input is a real number (Python or
-    NumPy int/float), not a bool, None or text, and finite.
+    NumPy int/float, or another ``numbers.Real`` that converts to a float),
+    not a bool, None, text, array or NumPy datetime/timedelta, and finite
+    after conversion to float. ``q`` itself must come out finite.
 
     Returns
     -------
     BankEffectResult
-        ``lateral_force_per_length_N_per_m`` = q [N/m],
-        ``lateral_force_N`` = q * L [N], ``yaw_moment_Nm`` = F_y * L / 4 [N·m].
+        ``lateral_force_per_length_N_per_m`` = q [N/m];
+        ``lateral_force_N`` = NaN and ``yaw_moment_Nm`` = NaN (no source).
 
     Raises
     ------
     TypeError
         If a numeric input is a bool, None, text or another non-real type.
     ValueError
-        If any numeric input is non-finite; if water depth, midship
-        area, beam, vessel length or density is not > 0; if speed is
-        negative; or if the bank clearance is less than beam / 2 (the
-        vessel side would lie inside the bank).
+        If any numeric input is non-finite or too large for a float; if
+        water depth, midship area, beam, vessel length or density is not
+        > 0; if speed is negative; if the bank clearance is less than
+        beam / 2 (the vessel side would lie inside the bank); or if q
+        overflows.
 
     References
     ----------
-    PIANC Report 121 (2014), §5.2, Harbour Approach Channels.
+    None confirmed. Uncited screening assumption.
     """
     # HL-01: invalid geometry raises instead of returning a vanishing
     # ("no bank effect") or amplified force.
@@ -290,10 +298,27 @@ def pianc_bank_suction_force(
                 f"pianc_bank_suction_force: {name} must be a real number, "
                 f"got {value!r}"
             )
-        if not np.isfinite(value):
+        if isinstance(value, (np.datetime64, np.timedelta64)):
+            raise TypeError(
+                f"pianc_bank_suction_force: {name} must be a real number, "
+                f"got {value!r}"
+            )
+        try:
+            as_float = float(value)
+        except OverflowError:
+            as_float = math.inf
+        if not math.isfinite(as_float):
             raise ValueError(
                 f"pianc_bank_suction_force: {name} must be finite, got {value!r}"
             )
+        inputs[name] = as_float
+    speed_ms = inputs["speed_ms"]
+    water_depth = inputs["water_depth"]
+    midship_area = inputs["midship_area"]
+    bank_clearance = inputs["bank_clearance"]
+    beam = inputs["beam"]
+    vessel_length = inputs["vessel_length"]
+    rho = inputs["rho"]
     for name in ("water_depth", "midship_area", "beam", "vessel_length", "rho"):
         if inputs[name] <= 0:
             raise ValueError(
@@ -312,18 +337,22 @@ def pianc_bank_suction_force(
     a, b = _BANK_FORCE_COEFFICIENTS[slope]
 
     # Non-dimensional bank proximity function
-    f_bank = a * np.exp(-b * bank_clearance / beam)
+    f_bank = a * math.exp(-b * bank_clearance / beam)
 
-    # Lateral force per unit hull length [N/m], then over the length [N]
-    q_y = float(rho * speed_ms**2 * (midship_area / water_depth) * f_bank)
-    F_y = q_y * float(vessel_length)
+    # Lateral force per unit hull length [N/m]. Products of floats overflow
+    # to inf instead of raising, so the finiteness check below catches it.
+    q_y = rho * (speed_ms * speed_ms) * (midship_area / water_depth) * f_bank
+    if not math.isfinite(q_y):
+        raise ValueError(
+            "pianc_bank_suction_force: force per unit length overflows "
+            f"({q_y!r} N/m); inputs are outside the float range"
+        )
 
-    # Yaw moment (approximate quarter-length lever arm)
-    M_z = F_y * vessel_length / 4.0
-
+    # No sourced length distribution or lever arm: total force and moment
+    # are reported as missing, not invented (#6681).
     return BankEffectResult(
-        lateral_force_N=F_y,
-        yaw_moment_Nm=M_z,
+        lateral_force_N=math.nan,
+        yaw_moment_Nm=math.nan,
         bank_clearance_m=bank_clearance,
         slope_type=slope,
         speed_ms=speed_ms,

@@ -9,6 +9,8 @@ from __future__ import annotations
 
 from types import SimpleNamespace
 
+import math
+
 import numpy as np
 import pytest
 
@@ -55,12 +57,14 @@ def test_hl01_bank_suction_invalid_geometry_raises(kwargs):
     args.update(kwargs)
     with pytest.raises((TypeError, ValueError)):
         pianc_bank_suction_force(**args)
-    # Valid geometry: 65062 N/m per unit length, times L = 250 m (#6246).
+    # Valid geometry: 65062 N/m per unit length; no force in N or moment
+    # is computed without a sourced distribution (#6246, #6681).
     result = pianc_bank_suction_force(
         5.0, 15.0, 384.0, 60.0, BankSlopeType.STEEP, beam=40.0, vessel_length=250.0
     )
     assert result.lateral_force_per_length_N_per_m == pytest.approx(65062, rel=1e-3)
-    assert result.lateral_force_N == pytest.approx(65062 * 250.0, rel=1e-3)
+    assert math.isnan(result.lateral_force_N)
+    assert math.isnan(result.yaw_moment_Nm)
 
 
 # ---------------------------------------------------------------------------

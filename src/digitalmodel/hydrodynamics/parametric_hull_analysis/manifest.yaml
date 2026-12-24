@@ -27,9 +27,9 @@ functions:
     inputs: [RAOResult, forward_speed, water_depth]
     outputs: [RAOResult]
   - name: pianc_bank_suction_force
-    clause: "PIANC-121-S5.2"
-    equation: "F_bank = rho*V^2*(Am/h)*f(y,slope)"
-    description: "Bank suction force per PIANC Report 121"
+    clause: "UNCITED-SCREENING"
+    equation: "q_bank = rho*V^2*(Am/h)*f(y,slope) [N/m]; force in N and moment not computed"
+    description: "Bank suction force per unit length (uncited screening assumption)"
     inputs: [speed, water_depth, midship_area, bank_clearance, slope]
     outputs: [BankEffectResult]
   - name: run_passing_ship_sweep

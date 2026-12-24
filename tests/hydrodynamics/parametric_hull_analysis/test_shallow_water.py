@@ -9,6 +9,8 @@ from __future__ import annotations
 
 from types import SimpleNamespace
 
+import math
+
 import numpy as np
 import pytest
 
@@ -201,7 +203,7 @@ class TestValidateShallowWaterResults:
 
 
 class TestPiancBankSuctionForce:
-    """Tests for PIANC 121 bank suction force model."""
+    """Tests for the bank suction screening model (q in N/m; N and N·m NaN)."""
 
     def test_returns_bank_effect_result(self):
         """Should return a BankEffectResult dataclass."""
@@ -217,7 +219,7 @@ class TestPiancBankSuctionForce:
         assert isinstance(result, BankEffectResult)
 
     def test_zero_speed_zero_force(self):
-        """Zero speed → zero lateral force and yaw moment."""
+        """Zero speed → zero force per length; force in N and moment NaN."""
         result = pianc_bank_suction_force(
             speed_ms=0.0,
             water_depth=15.0,
@@ -227,8 +229,9 @@ class TestPiancBankSuctionForce:
             beam=30.0,
             vessel_length=200.0,
         )
-        assert result.lateral_force_N == pytest.approx(0.0)
-        assert result.yaw_moment_Nm == pytest.approx(0.0)
+        assert result.lateral_force_per_length_N_per_m == 0.0
+        assert math.isnan(result.lateral_force_N)
+        assert math.isnan(result.yaw_moment_Nm)
 
     def test_force_increases_with_speed_squared(self):
         """Force proportional to V^2."""
@@ -240,7 +243,7 @@ class TestPiancBankSuctionForce:
             speed_ms=4.0, water_depth=15.0, midship_area=200.0,
             bank_clearance=20.0, slope=BankSlopeType.MODERATE, beam=30.0, vessel_length=200.0,
         )
-        assert pytest.approx(r2.lateral_force_N / r1.lateral_force_N, rel=1e-10) == 4.0
+        assert pytest.approx(r2.lateral_force_per_length_N_per_m / r1.lateral_force_per_length_N_per_m, rel=1e-10) == 4.0
 
     def test_force_decreases_with_bank_clearance(self):
         """Larger bank clearance → smaller suction force (exponential decay)."""
@@ -252,7 +255,10 @@ class TestPiancBankSuctionForce:
             speed_ms=3.0, water_depth=15.0, midship_area=200.0,
             bank_clearance=50.0, slope=BankSlopeType.MODERATE, beam=30.0, vessel_length=200.0,
         )
-        assert r_close.lateral_force_N > r_far.lateral_force_N
+        assert (
+            r_close.lateral_force_per_length_N_per_m
+            > r_far.lateral_force_per_length_N_per_m
+        )
 
     def test_steep_bank_stronger_than_gentle(self):
         """Steep bank produces more suction than gentle bank."""
@@ -264,21 +270,24 @@ class TestPiancBankSuctionForce:
             speed_ms=3.0, water_depth=15.0, midship_area=200.0,
             bank_clearance=20.0, slope=BankSlopeType.GENTLE, beam=30.0, vessel_length=200.0,
         )
-        assert r_steep.lateral_force_N > r_gentle.lateral_force_N
+        assert (
+            r_steep.lateral_force_per_length_N_per_m
+            > r_gentle.lateral_force_per_length_N_per_m
+        )
 
-    def test_yaw_moment_is_quarter_length(self):
-        """Yaw moment = F_y * L / 4."""
+    def test_force_and_yaw_moment_not_computed(self):
+        """No sourced distribution or lever arm: N and N·m outputs are NaN."""
         L = 200.0
         result = pianc_bank_suction_force(
             speed_ms=3.0, water_depth=15.0, midship_area=200.0,
             bank_clearance=20.0, slope=BankSlopeType.MODERATE,
             beam=30.0, vessel_length=L,
         )
-        expected_moment = result.lateral_force_N * L / 4.0
-        assert pytest.approx(result.yaw_moment_Nm, rel=1e-10) == expected_moment
+        assert math.isnan(result.lateral_force_N)
+        assert math.isnan(result.yaw_moment_Nm)
 
     def test_force_formula_explicit(self):
-        """Verify q = rho * V^2 * (Am/h) * a * exp(-b * y/B) and F_y = q * L."""
+        """Verify q = rho * V^2 * (Am/h) * a * exp(-b * y/B) [N/m]."""
         V = 3.0
         h = 15.0
         Am = 200.0
@@ -296,7 +305,7 @@ class TestPiancBankSuctionForce:
         assert pytest.approx(
             result.lateral_force_per_length_N_per_m, rel=1e-10
         ) == expected
-        assert pytest.approx(result.lateral_force_N, rel=1e-10) == expected * 200.0
+        assert math.isnan(result.lateral_force_N)
 
 
 # ===================================================================
