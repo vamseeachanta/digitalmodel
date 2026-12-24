@@ -112,10 +112,6 @@ IACS_S11A = CodeReference(
 DNV_RU_SHIP = CodeReference(
     "DNV-RU-SHIP", "2021", "Rules for Classification: Ships")
 IACS_CSR = CodeReference("IACS CSR", "2022", "Common Structural Rules")
-#: Source of the scantlings.py formulas (#6181).
-DNV_SHIPS_2011 = CodeReference(
-    "DNV Rules for Ships Pt.3 Ch.1", "January 2011",
-    "Hull Structural Design, Ships with Length 100 metres and above")
 
 # Level 1 screening citation only. Wall design and dents retain ASME_B31_8.
 ASME_B31_8_SCREENING = CodeReference(

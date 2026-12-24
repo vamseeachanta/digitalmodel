@@ -32,9 +32,15 @@ from __future__ import annotations
 
 import math
 
-from digitalmodel.codes import DNV_SHIPS_2011
+from digitalmodel.codes import CodeReference
 from digitalmodel.common.limits import within_limit
 
+# Source of the formulas (#6181). Kept here, not in digitalmodel.codes, whose
+# file hash is pinned by published FFS report manifests; codes-register.md
+# lists it.
+DNV_SHIPS_2011 = CodeReference(
+    "DNV Rules for Ships Pt.3 Ch.1", "January 2011",
+    "Hull Structural Design, Ships with Length 100 metres and above")
 CODE_REFERENCE = DNV_SHIPS_2011.label
 
 # Minimum-thickness coefficients (a, b) for t_min = a + b*L1/sqrt(f1) + t_k (mm).
