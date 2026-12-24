@@ -15,8 +15,9 @@ it moves the sways by at most 1.2e-05 relative. The one disagreement is a
 PyNite defect: for a cantilever (L = 8000 mm, 16000 N tip load,
 EI = 4e14 N mm²) given as NumPy `int32` E, Iz, length and load, PyNite multiplies E·Iz in 32-bit integers,
 the product overflows, and it returns a midspan deflection of −463014 mm
-(numpy 1.26) or −2156712 mm (numpy 2.5) against 2.1333 mm, with only a
-`RuntimeWarning`. digitalmodel, given the same span and load as `int32` and
+(64-bit `j*E` promotion: numpy 1.x on Linux and macOS) or −2156712 mm
+(32-bit promotion: numpy 2 on every platform, numpy 1.x on Windows) against
+2.1333 mm, with only a `RuntimeWarning`. digitalmodel, given the same span and load as `int32` and
 EI formed in floating point, returns 2.1333 mm. digitalmodel takes EI as one
 number, which cannot be an `int32` (4e14 > 2³¹ − 1); if a caller forms it as
 an `int32` product, it wraps before either code sees it (771696 mm, Table 3).
@@ -169,8 +170,8 @@ in-house value is invented for either.
 | digitalmodel, `int32` L, P, x; EI = 4e14 formed in float | 2.1333 | 6.8267 | not computed |
 | digitalmodel, caller's `int32` product EI = 1105788928 | 771696.3986 | 2469428.475 | not computed |
 | PyNite, float or `int64` (numpy 1.26 and 2.5) | 2.1333 | 6.8267 | 0.10390 |
-| PyNite, `int32`, numpy 1.26.4 | −463014.426 | 6.8267 | −25.85555 |
-| PyNite, `int32`, numpy 2.5.5 | −2156711.854 | −278286.880 | −25.85555 |
+| PyNite, `int32`, 64-bit `j*E` (run: numpy 1.26.4, Linux) | −463014.426 | 6.8267 | −25.85555 |
+| PyNite, `int32`, 32-bit `j*E` (run: numpy 2.5.5, Linux; numpy 1.x on Windows by arithmetic) | −2156711.854 | −278286.880 | −25.85555 |
 
 Table 3. One cantilever, downward deflection positive: L = 8000 mm, tip load
 16000 N, E = 200000 MPa, Iz = 2e9 mm⁴, EI = 4e14 N mm² (above 2³¹ − 1);
@@ -178,14 +179,22 @@ PyNite also carries G = 77000 MPa, J = 1e6 mm⁴ and a 1e6 N mm tip torque.
 Closed forms: P x²(3L − x)/(6EI) = 2.1333 mm at x = 4000, P L³/(3EI) =
 6.8267 mm, T L/(GJ) = 8e9/7.7e10 = 0.10390 rad. In 32 bits E·Iz wraps to
 4e14 − 93132·2³² = 1,105,788,928 and G·J to 7.7e10 − 18·2³² = −309,411,328,
-so the twist is 8e9/−309411328 = −25.85555 rad. Under numpy 1.26 the
-stiffness terms `j*E*Iz` promote to int64 through the leading Python integer,
-so the tip translation is right and only the segment stiffness E·Iz used for
-the midspan deflection is wrong; under numpy 2 every product wraps (K2, K4,
-K6, K12 = −2083389440, 128188416, −1955201024, 384565248). The test module
-re-derives both rows from PyNite's own formulas (`int32_overflow_repro`) and
-requires PyNite to match them, to be finite and to raise the overflow
-warning; the same model converted to float matches theory. The caller row
+so the twist is 8e9/−309411328 = −25.85555 rad. The row depends on one
+promotion, the width of `2 * np.int32(E)`, not on the numpy version. Where it
+is 64-bit (numpy 1.x where the C `long` is 8 bytes: Linux, macOS) the
+stiffness terms `j*E*Iz` and the segment terms 6B and 2B are widened, so the
+tip translation is right and only the segment stiffness E·Iz used for the
+midspan deflection is wrong. Where it is 32-bit (numpy 2, NEP 50; numpy 1.x
+on Windows, where `long` is 4 bytes) every product wraps (K2, K4, K6, K12 =
+−2083389440, 128188416, −1955201024, 384565248; 6B = K6, 2B = K2). The
+Windows row was not run; it follows from the same arithmetic, and the
+second reader reproduced it on Windows with numpy 1.26.4. The test module
+re-derives both rows from PyNite's own formulas (`int32_overflow_repro`),
+selects the row by the measured promotion width and requires PyNite to
+match it, to be finite and to raise a `RuntimeWarning` about overflow; the
+same model converted to float matches theory. The arithmetic and both rows
+are tested without PyNite in `tests/structural/test_pynite_int32_arithmetic.py`,
+which runs in CI. The caller row
 is 5.12e15/(6 × 1105788928) and 8.192e15/(3 × 1105788928): the bits are lost
 before either code is called.
 

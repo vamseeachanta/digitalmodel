@@ -40,6 +40,20 @@ pytest.importorskip("Pynite", reason="optional PyNiteFEA is not installed")
 
 from Pynite import FEModel3D  # noqa: E402
 
+from tests.structural.test_pynite_int32_arithmetic import (  # noqa: E402
+    INT_CLOSED_FORM,
+    INT_E,
+    INT_G,
+    INT_IZ,
+    INT_J,
+    INT_L,
+    INT_P,
+    INT_T,
+    INT_X,
+    assert_int32_overflow_signature,
+    int32_overflow_repro,
+    int_promotion_bits,
+)
 from digitalmodel.structural.beam_on_supports import (  # noqa: E402
     Strip,
     Support,
@@ -464,8 +478,9 @@ def von_mises_rows() -> list[Row]:
     c = H_RECT / 2
     ei = E_STEEL * I_RECT
     rows = []
-    # Translations are signed, global +y (up), at the stated node on both
-    # sides. Stresses are peak magnitudes on both sides: the router reports
+    # Translations are signed, global +y (up), at the same station on both
+    # sides: a router node, and in PyNite the node or (fixed beam) the
+    # member station x = L/2. Stresses are peak magnitudes on both sides: the router reports
     # the largest |sigma| and PyNite the largest |Mz| times c / I.
     # Cantilever, downward tip load: the tip (node 4, PyNite node B) moves down.
     out = _von_mises([0], [{"node": 4, "direction": "y", "magnitude": -P_FE}])
@@ -955,18 +970,9 @@ def test_zero_load_probes_digitalmodel_only():
 # itself; digitalmodel takes EI as one number, so its EI is formed safely
 # (float or int64) and its span, load and stations carry the integer type.
 # The tip torque 1e6 N mm (G = 77000 MPa, J = 1e6 mm^4) has no digitalmodel
-# counterpart and is checked as PyNite against theory only.
-INT_L, INT_X, INT_P, INT_T = 8000, 4000, 16000, 1_000_000
-INT_E, INT_IZ, INT_G, INT_J = 200000, 2_000_000_000, 77000, 10**6
-INT_EI = float(INT_E) * INT_IZ  # 4e14
-INT_CLOSED_FORM = {
-    # P x^2 (3L - x) / (6 EI) = 16000*4000^2*20000 / 2.4e15 = 2.1333 mm, down
-    "v mid": INT_P * INT_X**2 * (3 * INT_L - INT_X) / (6 * INT_EI),
-    # P L^3 / (3 EI) = 16000*8000^3 / 1.2e15 = 6.8267 mm, down
-    "v tip": INT_P * INT_L**3 / (3 * INT_EI),
-    # T L / (G J) = 8e9 / 7.7e10 = 0.10390 rad
-    "twist": INT_T * INT_L / (INT_G * INT_J),
-}
+# counterpart and is checked as PyNite against theory only. The constants,
+# the re-derived overflow arithmetic and its checker live in
+# test_pynite_int32_arithmetic.py, which runs without PyNite.
 
 
 def _int_cantilever(cast) -> tuple[dict[str, float], list[str]]:
@@ -990,7 +996,9 @@ def _int_cantilever(cast) -> tuple[dict[str, float], list[str]]:
             "v tip": -model.nodes["B"].DY[COMBO],
             "twist": model.nodes["B"].RX[COMBO],
         }
-    return {k: float(v) for k, v in out.items()}, [str(w.message) for w in caught]
+    return {k: float(v) for k, v in out.items()}, [
+        f"{w.category.__name__}: {w.message}" for w in caught
+    ]
 
 
 def _ours_int_cantilever(cast, ei) -> dict[str, float]:
@@ -999,70 +1007,6 @@ def _ours_int_cantilever(cast, ei) -> dict[str, float]:
         "v mid": beam.at(cast(INT_X)).deflection,
         "v tip": beam.at(cast(INT_L)).deflection,
     }
-
-
-def int32_overflow_repro() -> dict[str, float]:
-    """PyNite 3.3.0's int32 arithmetic for this cantilever, re-derived.
-
-    Member3D forms the stiffness terms as ``j*E*Iz`` (j = 2, 4, 6, 12), the
-    segment stiffness as ``E*Iz`` and the torsion term as ``G*J``, all in the
-    active NumPy promotion rules. Under NumPy 1.x the leading Python integer
-    promotes ``j*E`` to int64, so only E*Iz and G*J wrap; under NumPy 2 every
-    product stays int32 and wraps. Free-end equations (local y up):
-    [[K12/L^3, -K6/L^2], [-K6/L^2, K4/L]] [y, r] = [-P, 0]. Root values
-    V1 = -K12 y/L^3 + K6 r/L^2, M1 = -K6 y/L^2 + K2 r/L; start slope
-    (M1 L/B + 3 y/L)/3; BeamSegZ deflection
-    theta1 x + V1 x^3/(6B) - M1 x^2/(2B), with B the wrapped E*Iz.
-    """
-    i32 = np.int32
-    e, iz, g, j = i32(INT_E), i32(INT_IZ), i32(INT_G), i32(INT_J)
-    length, x = float(INT_L), float(INT_X)
-    with np.errstate(over="ignore"):
-        k = {n: n * e * iz for n in (2, 4, 6, 12)}
-        b = e * iz
-        gj = g * j
-        stiffness = np.array(
-            [
-                [k[12] / length**3, -k[6] / length**2],
-                [-k[6] / length**2, k[4] / length],
-            ],
-            dtype=float,
-        )
-        y, r = np.linalg.solve(stiffness, [-float(INT_P), 0.0])
-        v1 = -k[12] * y / length**3 + k[6] * r / length**2
-        m1 = -k[6] * y / length**2 + k[2] * r / length
-        theta1 = (m1 * length / b + 3 * y / length) / 3
-        dy = theta1 * x + v1 * x**3 / (6 * b) - m1 * x**2 / (2 * b)
-        twist = INT_T / (gj / length)
-    return {"v mid": float(-dy), "v tip": float(-y), "twist": float(twist)}
-
-
-# PyNite 3.3.0 int32 results (down positive), per NumPy major version.
-INT32_PYNITE = {
-    1: {"v mid": -463014.42582, "v tip": 6.8266667, "twist": -25.855550},
-    2: {"v mid": -2156711.8536, "v tip": -278286.88026, "twist": -25.855550},
-}
-
-
-def _assert_int32_overflow_signature(out: dict, warned: list[str]) -> None:
-    """PyNite's int32 result is the overflow result, not just any wrong value.
-
-    Every quantity must be present and finite, equal the re-derived int32
-    arithmetic and the tabulated value for this NumPy major version, the
-    twist and midspan deflection must be far from theory, and an overflow
-    warning must have been raised.
-    """
-    expected = int32_overflow_repro()
-    table = INT32_PYNITE[2 if int(np.__version__.split(".")[0]) >= 2 else 1]
-    for key in ("v mid", "v tip", "twist"):
-        assert key in out, f"missing {key}"
-        value = out[key]
-        assert math.isfinite(value), f"{key} not finite: {value}"
-        assert value == pytest.approx(expected[key], rel=1e-9), key
-        assert value == pytest.approx(table[key], rel=1e-6), key
-    for key in ("v mid", "twist"):
-        assert abs(out[key] - INT_CLOSED_FORM[key]) > 10 * abs(INT_CLOSED_FORM[key])
-    assert any("overflow" in message for message in warned), warned
 
 
 @pytest.mark.parametrize("cast", [np.int64, float])
@@ -1090,30 +1034,12 @@ def test_numpy_int32_bending_digitalmodel_right_pynite_overflows():
         assert ours[key] == pytest.approx(INT_CLOSED_FORM[key], rel=1e-12), key
     # PyNite, the same beam with int32 E, Iz, L and load: overflow.
     theirs, warned = _int_cantilever(np.int32)
-    _assert_int32_overflow_signature(theirs, warned)
+    # Expected row chosen by the width of 2 * np.int32(E) here.
+    assert_int32_overflow_signature(theirs, warned)
     # The same model after conversion to float matches theory.
     converted, _ = _int_cantilever(lambda v: float(np.int32(v)))
     for key, value in INT_CLOSED_FORM.items():
         assert converted[key] == pytest.approx(value, rel=1e-9), key
-
-
-@pytest.mark.parametrize(
-    "mutant",
-    [
-        {"v mid": 2.1333333333, "twist": 1.0},  # right bending, wrong twist
-        {k: float("nan") for k in ("v mid", "v tip", "twist")},
-        {"v tip": 6.8266667, "twist": -25.855550},  # missing midspan value
-        "reversed",  # every quantity with the opposite sign
-    ],
-)
-def test_int32_overflow_check_rejects_unrelated_failures(mutant):
-    if mutant == "reversed":
-        mutant = {k: -v for k, v in int32_overflow_repro().items()}
-    with pytest.raises(AssertionError):
-        _assert_int32_overflow_signature(mutant, ["overflow encountered"])
-    # The right values without the overflow warning also fail.
-    with pytest.raises(AssertionError):
-        _assert_int32_overflow_signature(int32_overflow_repro(), [])
 
 
 def test_numpy_int32_probes_digitalmodel_only():
@@ -1188,7 +1114,7 @@ def main() -> None:
     print("inclined", pynite_inclined_cantilever())
     for cast in (np.int64, np.int32):
         print(cast.__name__, _int_cantilever(cast)[0], "closed form", INT_CLOSED_FORM)
-    print("int32 repro", int32_overflow_repro())
+    print(f"int32 repro ({int_promotion_bits()}-bit j*E)", int32_overflow_repro())
 
 
 if __name__ == "__main__":
