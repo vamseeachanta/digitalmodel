@@ -46,8 +46,22 @@ def test_finite_and_numpy_inputs_still_accepted():
     cfg = SLayConfig(
         pipe=_pipe(), stinger_radius=np.float64(120.0), lay_tension=np.int32(500)
     )
-    # D / (2 R) = 0.3239 / 240 = 0.00134958..., rounded to 6 decimals by the model.
+    # D / (2 R) = 0.3239 / 240 = 0.00134958333...
     assert cfg.calculate_overbend_stress()["overbend_bending_strain"] == pytest.approx(
-        0.3239 / 240.0, abs=1e-6
+        0.3239 / 240.0, rel=1e-12
     )
     assert cfg.lay_tension == 500.0
+
+
+def test_np_float32_infinity_refused():
+    with pytest.raises(ValidationError):
+        SLayConfig(stinger_length=np.float32("inf"))
+
+
+def test_all_inputs_missing_uses_finite_defaults():
+    # No keyword given: defaults apply. Default pipe D = 0.3238 m, R = 120 m,
+    # so the overbend strain is 0.3238 / 240 = 0.00134916666... and the
+    # utilisation against the 0.002 limit is 0.674583333...
+    out = SLayConfig().calculate_overbend_stress()
+    assert out["overbend_bending_strain"] == pytest.approx(0.3238 / 240.0, rel=1e-12)
+    assert out["overbend_strain_utilisation"] == pytest.approx(0.3238 / 240.0 / 0.002, rel=1e-12)

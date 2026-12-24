@@ -1,1 +1,1 @@
-- orcaflex: `SLayConfig` refuses infinite depth, radius, length, tension and strain limits, and unknown keywords, as `JLayConfig` does (#6426).
+- orcaflex: adds tests that `SLayConfig` refuses positive and negative infinity and NaN on every length, tension and strain-limit field and on `departure_angle`, and refuses unknown keywords (#6426; the check itself is in #6603).

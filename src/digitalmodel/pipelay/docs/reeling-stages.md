@@ -115,6 +115,7 @@ clause and value before the comparison is used for a decision.
 ## Not established
 
 - A published full reeling case as the known answer for the cycle (#2765).
-- Ramberg-Osgood hardening and its effect on the straightener setting.
+- Ramberg-Osgood hardening in reverse bending and its effect on the
+  straightener setting (the monotonic moment is in `ramberg_osgood`).
 - DNV-ST-F101 threshold values (above).
 - Wiring into `workflow.run_reel_lay` in place of `straightener_efficiency`.
