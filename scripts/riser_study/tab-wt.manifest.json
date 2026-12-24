@@ -141,9 +141,9 @@
   "checks_table": {
     "file": "tab-wt-checks.csv",
     "rows": 324,
-    "sha256": "06932d14bc2140f84dcb8112c94cb1cb9a64922662fe38d485c7f3dc4781f192"
+    "sha256": "b68d068bf3106c6580c0e8dec29a31998edff77aa6f75eb4538d843b45d7c38a"
   },
-  "commit": "251c0d5355550ddb0b556ce64e7cffce958cdc73",
+  "commit": "459314396e1fe1f34f3f7138a3b7bb17a7bd2b3a",
   "commit_scope": "HEAD source revision; sources digests bind the actual calculation bytes",
   "limits": [
     "Pressure-only module screens; not standard certification, procurement or dynamic resistance.",
@@ -702,11 +702,15 @@
             "code_label": "DNV-ST-F101, DNV-OS-F101 (2013)",
             "condition": "pressure_only",
             "details": {
+              "D_over_t2": 14.07731958762887,
+              "D_over_t2_in_range": false,
               "f_y": 432000000.0,
               "gamma_m": 1.15,
               "gamma_sc": 1.14,
+              "p_c": 58111200.584941015,
               "p_e": 0.0,
               "p_pr": 20335360.02111154,
+              "p_pr_above_collapse": false,
               "p_pr_design": 15511334.874989737,
               "t2": 0.019399999999999997,
               "utilisation": 0.0
@@ -787,11 +791,15 @@
             "code_label": "DNV-ST-F101, DNV-OS-F101 (2013)",
             "condition": "empty_1500m",
             "details": {
+              "D_over_t2": 14.07731958762887,
+              "D_over_t2_in_range": false,
               "f_y": 432000000.0,
               "gamma_m": 1.15,
               "gamma_sc": 1.14,
+              "p_c": 58111200.584941015,
               "p_e": 15077724.375,
               "p_pr": 20335360.02111154,
+              "p_pr_above_collapse": false,
               "p_pr_design": 15511334.874989737,
               "t2": 0.019399999999999997,
               "utilisation": 0.9720455716104174
@@ -1234,11 +1242,15 @@
             "code_label": "DNV-ST-F101, DNV-OS-F101 (2013)",
             "condition": "pressure_only",
             "details": {
+              "D_over_t2": 11.238683127572015,
+              "D_over_t2_in_range": false,
               "f_y": 432000000.0,
               "gamma_m": 1.15,
               "gamma_sc": 1.14,
+              "p_c": 74118843.00218138,
               "p_e": 0.0,
               "p_pr": 35707810.78679155,
+              "p_pr_above_collapse": false,
               "p_pr_design": 27237079.16612628,
               "t2": 0.024300000000000002,
               "utilisation": 0.0
@@ -1319,11 +1331,15 @@
             "code_label": "DNV-ST-F101, DNV-OS-F101 (2013)",
             "condition": "empty_1500m",
             "details": {
+              "D_over_t2": 11.238683127572015,
+              "D_over_t2_in_range": false,
               "f_y": 432000000.0,
               "gamma_m": 1.15,
               "gamma_sc": 1.14,
+              "p_c": 74118843.00218138,
               "p_e": 15077724.375,
               "p_pr": 35707810.78679155,
+              "p_pr_above_collapse": false,
               "p_pr_design": 27237079.16612628,
               "t2": 0.024300000000000002,
               "utilisation": 0.5535734681034225
@@ -1768,11 +1784,15 @@
             "code_label": "DNV-ST-F101, DNV-OS-F101 (2013)",
             "condition": "pressure_only",
             "details": {
+              "D_over_t2": 14.090266449157149,
+              "D_over_t2_in_range": false,
               "f_y": 432000000.0,
               "gamma_m": 1.15,
               "gamma_sc": 1.14,
+              "p_c": 58051836.58506188,
               "p_e": 0.0,
               "p_pr": 20288679.271091335,
+              "p_pr_above_collapse": false,
               "p_pr_design": 15475727.89556929,
               "t2": 0.0229875,
               "utilisation": 0.0
@@ -1853,11 +1873,15 @@
             "code_label": "DNV-ST-F101, DNV-OS-F101 (2013)",
             "condition": "empty_1500m",
             "details": {
+              "D_over_t2": 14.090266449157149,
+              "D_over_t2_in_range": false,
               "f_y": 432000000.0,
               "gamma_m": 1.15,
               "gamma_sc": 1.14,
+              "p_c": 58051836.58506188,
               "p_e": 15077724.375,
               "p_pr": 20288679.271091335,
+              "p_pr_above_collapse": false,
               "p_pr_design": 15475727.89556929,
               "t2": 0.0229875,
               "utilisation": 0.9742820807360384
@@ -2300,11 +2324,15 @@
             "code_label": "DNV-ST-F101, DNV-OS-F101 (2013)",
             "condition": "pressure_only",
             "details": {
+              "D_over_t2": 11.261190786614515,
+              "D_over_t2_in_range": false,
               "f_y": 432000000.0,
               "gamma_m": 1.15,
               "gamma_sc": 1.14,
+              "p_c": 73962117.95959714,
               "p_e": 0.0,
               "p_pr": 35529655.81051567,
+              "p_pr_above_collapse": false,
               "p_pr_design": 27101186.735709902,
               "t2": 0.0287625,
               "utilisation": 0.0
@@ -2385,11 +2413,15 @@
             "code_label": "DNV-ST-F101, DNV-OS-F101 (2013)",
             "condition": "empty_1500m",
             "details": {
+              "D_over_t2": 11.261190786614515,
+              "D_over_t2_in_range": false,
               "f_y": 432000000.0,
               "gamma_m": 1.15,
               "gamma_sc": 1.14,
+              "p_c": 73962117.95959714,
               "p_e": 15077724.375,
               "p_pr": 35529655.81051567,
+              "p_pr_above_collapse": false,
               "p_pr_design": 27101186.735709902,
               "t2": 0.0287625,
               "utilisation": 0.5563492300923053
@@ -2834,11 +2866,15 @@
             "code_label": "DNV-ST-F101, DNV-OS-F101 (2013)",
             "condition": "pressure_only",
             "details": {
+              "D_over_t2": 14.090032154340834,
+              "D_over_t2_in_range": false,
               "f_y": 432000000.0,
               "gamma_m": 1.15,
               "gamma_sc": 1.14,
+              "p_c": 58052909.71586881,
               "p_e": 0.0,
               "p_pr": 20289522.702748194,
+              "p_pr_above_collapse": false,
               "p_pr_design": 15476371.245421967,
               "t2": 0.015550000000000001,
               "utilisation": 0.0
@@ -2919,11 +2955,15 @@
             "code_label": "DNV-ST-F101, DNV-OS-F101 (2013)",
             "condition": "empty_1500m",
             "details": {
+              "D_over_t2": 14.090032154340834,
+              "D_over_t2_in_range": false,
               "f_y": 432000000.0,
               "gamma_m": 1.15,
               "gamma_sc": 1.14,
+              "p_c": 58052909.71586881,
               "p_e": 15077724.375,
               "p_pr": 20289522.702748194,
+              "p_pr_above_collapse": false,
               "p_pr_design": 15476371.245421967,
               "t2": 0.015550000000000001,
               "utilisation": 0.9742415800125053
@@ -3366,11 +3406,15 @@
             "code_label": "DNV-ST-F101, DNV-OS-F101 (2013)",
             "condition": "pressure_only",
             "details": {
+              "D_over_t2": 11.243104554201409,
+              "D_over_t2_in_range": false,
               "f_y": 432000000.0,
               "gamma_m": 1.15,
               "gamma_sc": 1.14,
+              "p_c": 74088008.51913118,
               "p_e": 0.0,
               "p_pr": 35672715.29728316,
+              "p_pr_above_collapse": false,
               "p_pr_design": 27210309.15124574,
               "t2": 0.0194875,
               "utilisation": 0.0
@@ -3451,11 +3495,15 @@
             "code_label": "DNV-ST-F101, DNV-OS-F101 (2013)",
             "condition": "empty_1500m",
             "details": {
+              "D_over_t2": 11.243104554201409,
+              "D_over_t2_in_range": false,
               "f_y": 432000000.0,
               "gamma_m": 1.15,
               "gamma_sc": 1.14,
+              "p_c": 74088008.51913118,
               "p_e": 15077724.375,
               "p_pr": 35672715.29728316,
+              "p_pr_above_collapse": false,
               "p_pr_design": 27210309.15124574,
               "t2": 0.0194875,
               "utilisation": 0.554118084112606
@@ -3518,7 +3566,7 @@
     },
     {
       "path": "scripts/riser_study/wall_basis_derivation.md",
-      "sha256": "cd1da4c11e2af7a0749e2165f642fc60c2b4d7e5fbc5b1069a6d1fe3b4f4fb7a"
+      "sha256": "5b0d9afd7363c190edf9cfbe7902ca089955e6002a558afe18f44d25f31a445a"
     },
     {
       "path": "scripts/riser_study/wall_basis_matrix.csv",
@@ -3538,7 +3586,7 @@
     },
     {
       "path": "src/digitalmodel/structural/analysis/wall_thickness.py",
-      "sha256": "ea348e6200aa7a515b7b7834288299ced4a847669d6c013fc4273659e61792c9"
+      "sha256": "138b40b26108b765ecd29876b73430909b88e16e48a2967a1934fa8a423d95d5"
     },
     {
       "path": "src/digitalmodel/structural/analysis/wall_thickness_codes/api_rp_1111.py",
@@ -3554,7 +3602,7 @@
     },
     {
       "path": "src/digitalmodel/structural/analysis/wall_thickness_codes/dnv_st_f101.py",
-      "sha256": "9b0d30ae1996532529376304e95dea52e62f0dd21ca4e39533d40cdf8d997fa1"
+      "sha256": "bf61782a14e6a9ec321b2f84df901bb688dd1c09e3d5107c6b1d10737a27fcd1"
     },
     {
       "path": "src/digitalmodel/structural/analysis/wall_thickness_mt_report.py",
