@@ -3,12 +3,14 @@ ABOUTME: CacheClient test suite for memory and Redis-backed caching.
 Exercises the production cache API, decorator, TTL, invalidation, and stats.
 """
 
+import datetime
 import json
 import pickle
 import sys
 import types
 from unittest.mock import MagicMock
 
+import numpy as np
 import pytest
 
 from digitalmodel.infrastructure.core.cache import (
@@ -28,20 +30,54 @@ def memory_client():
     return CacheClient(config)
 
 
+class _BytesRedis:
+    """Minimal stand-in for the redis-py calls CacheClient makes (bytes in/out)."""
+
+    def __init__(self):
+        self.data = {}
+
+    @staticmethod
+    def _b(value):
+        return value if isinstance(value, bytes) else str(value).encode()
+
+    def get(self, key):
+        return self.data.get(key)
+
+    def set(self, key, value):
+        self.data[key] = self._b(value)
+
+    def setex(self, key, ttl, value):
+        self.data[key] = self._b(value)
+
+    def expire(self, key, ttl):
+        if ttl <= 0:
+            self.data.pop(key, None)
+
+    def delete(self, key):
+        self.data.pop(key, None)
+
+    def flushdb(self):
+        self.data.clear()
+
+
 @pytest.fixture
 def redis_client():
-    """Create a CacheClient backed by fakeredis."""
-    fakeredis = pytest.importorskip("fakeredis")
-    redis = pytest.importorskip("redis")
-
+    """Create a CacheClient on fakeredis, or on _BytesRedis when it is absent."""
     client = CacheClient(CacheConfig(enable_redis=False, default_ttl=60))
-    # FakeRedis() itself fails with redis 8.2 (fakeredis 2.34.1), so build a
-    # normal client on the fake connection.
-    client.redis = redis.Redis(
-        connection_pool=redis.ConnectionPool(
-            connection_class=fakeredis.FakeConnection, server=fakeredis.FakeServer()
+    try:
+        import fakeredis
+        import redis
+    except ImportError:
+        client.redis = _BytesRedis()
+    else:
+        # FakeRedis() itself fails with redis 8.2 (fakeredis 2.34.1), so build a
+        # normal client on the fake connection.
+        client.redis = redis.Redis(
+            connection_pool=redis.ConnectionPool(
+                connection_class=fakeredis.FakeConnection,
+                server=fakeredis.FakeServer(),
+            )
         )
-    )
     client.backend = "redis"
     return client
 
@@ -280,15 +316,75 @@ class TestMemoryBackend:
 class TestRedisBackend:
     """Test CacheClient against a fakeredis backend."""
 
-    def test_redis_set_get_uses_pickle_serialization(self, redis_client):
+    def test_redis_set_get_uses_json_serialization(self, redis_client):
         value = {"array": [1, 2, 3], "nested": {"ok": True}}
 
         redis_client.set("payload", value)
 
         raw_value = redis_client.redis.get("payload")
         assert isinstance(raw_value, bytes)
-        assert pickle.loads(raw_value) == value
+        assert json.loads(raw_value) == value
         assert redis_client.get("payload") == value
+
+    def test_redis_get_never_unpickles_stored_bytes(self, redis_client, monkeypatch):
+        """A pickle payload in Redis is a miss; pickle.loads is never called."""
+
+        def forbidden(*args, **kwargs):
+            raise AssertionError("pickle.loads must not be called")
+
+        monkeypatch.setattr(pickle, "loads", forbidden)
+        redis_client.redis.set("legacy", pickle.dumps({"a": 1}))
+
+        assert redis_client.get("legacy") is None
+        assert redis_client.get_stats()["misses"] == 1
+        assert redis_client.get_stats()["hits"] == 0
+
+    @pytest.mark.parametrize(
+        "value",
+        [
+            (1, 2),
+            {1: "int key"},
+            float("nan"),
+            {"x": float("inf")},
+            1 + 2j,
+            {1, 2},
+            np.int32(3),
+            np.array([1.0, 2.0]),
+            np.bool_(True),
+            datetime.timedelta(seconds=1),
+            datetime.datetime(2026, 1, 1),
+            b"raw",
+        ],
+        ids=lambda v: type(v).__name__,
+    )
+    def test_redis_set_refuses_values_json_cannot_round_trip(
+        self, redis_client, value
+    ):
+        redis_client.set("bad", value)
+
+        assert redis_client.redis.get("bad") is None
+        assert redis_client.get_stats()["sets"] == 0
+        assert redis_client.get_stats()["errors"] == 1
+
+    def test_redis_refused_value_leaves_previous_entry(self, redis_client):
+        redis_client.set("key", {"v": 1})
+        redis_client.set("key", (1, 2))
+
+        assert redis_client.get("key") == {"v": 1}
+
+    def test_decorator_does_not_cache_tuple_result_on_redis(
+        self, redis_client
+    ):
+        calls = []
+
+        @cache_result(redis_client)
+        def pair(x):
+            calls.append(x)
+            return (x, x)
+
+        assert pair(2) == (2, 2)
+        assert pair(2) == (2, 2)
+        assert calls == [2, 2]
 
     def test_redis_delete_and_clear(self, redis_client):
         redis_client.set("one", 1)
