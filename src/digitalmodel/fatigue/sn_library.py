@@ -374,11 +374,17 @@ def _build_dnv_curves() -> List[SNCurveRecord]:
     verified = DNV_RP_C203_VERIFIED_EDITION
     later = DNV_RP_C203_IMPLEMENTED_EDITION
 
-    def _verified(environment: str) -> str:
-        return (
+    def _verified(environment: str, cls: str) -> str:
+        text = (
             f"values verified against {c203_label(verified)} "
             f"{c203_sn_table(environment, verified)}; the {later} edition was not checked"
         )
+        for r in c203.later_edition_reported(cls, environment):
+            text += (
+                f"; a public source reports {r.field} = {r.value:.2f} in the "
+                f"{r.edition} edition ({r.status}, not confirmed; {r.source})"
+            )
+        return text
 
     out: List[SNCurveRecord] = []
     for cls, p in c203.BILINEAR.items():
@@ -402,7 +408,7 @@ def _build_dnv_curves() -> List[SNCurveRecord]:
                 thickness_exponent=p.k,
                 note=(
                     f"DNV-RP-C203 {c203_sn_table('air', edition)}, detail category {cls}, "
-                    f"in air; {_verified('air')}"
+                    f"in air; {_verified('air', cls)}"
                 ),
                 **common,
             )
@@ -421,7 +427,7 @@ def _build_dnv_curves() -> List[SNCurveRecord]:
                 thickness_exponent=p.k,
                 note=(
                     f"DNV-RP-C203 {c203_sn_table('seawater_cp', edition)}, {cls}, "
-                    f"seawater with cathodic protection; {_verified('seawater_cp')}"
+                    f"seawater with cathodic protection; {_verified('seawater_cp', cls)}"
                 ),
                 **common,
             )
@@ -441,7 +447,7 @@ def _build_dnv_curves() -> List[SNCurveRecord]:
                 thickness_exponent=fc.k,
                 note=(
                     f"DNV-RP-C203 {c203_sn_table('free_corrosion', edition)}, {cls}, "
-                    f"seawater free corrosion (single slope); {_verified('free_corrosion')}"
+                    f"seawater free corrosion (single slope); {_verified('free_corrosion', cls)}"
                 ),
                 **common,
             )
