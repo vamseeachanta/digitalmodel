@@ -27,6 +27,7 @@ from .intervention_rates import (
     build_intervention_types,
 )
 from .resource_queue import compute_resource_demand
+from .demand_projection import YearDemand, project_rig_days
 from .uptime_rollup import rollup_uptime
 from .lifecycle_summary import run_lifecycle, compare_architectures
 from .wed_calibration import (
@@ -52,6 +53,8 @@ __all__ = [
     "resolve_access_multiplier",
     "build_intervention_types",
     "compute_resource_demand",
+    "YearDemand",
+    "project_rig_days",
     "rollup_uptime",
     "run_lifecycle",
     "compare_architectures",

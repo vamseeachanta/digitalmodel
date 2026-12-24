@@ -409,3 +409,34 @@ def test_absolute_boundary_is_explicit_for_both_signs(response, comparator, expe
         criterion.evaluate(Quantity(response, "kN"), Quantity("0", "kN")).status
         == expected
     )
+
+
+def test_exact_rational_quantity_keeps_a_repeating_reference_exact():
+    """Hand calculation (#6988): |8.338 - 25/3| = 7/1500 m <= 1/120 m (0.001 x 25/3).
+
+    Both the reference 25/3 and the limit 1/120 repeat in decimal, so only an
+    exact Fraction keeps the boundary exact. Numbers are synthetic inputs.
+    """
+    criterion = Criterion(
+        operator="absolute_residual",
+        comparator="<=",
+        response_unit="m",
+        limit=Quantity(Fraction(1, 120), "m"),
+        source="Test basis: hand calculation above",
+    )
+    result = criterion.evaluate(Quantity("8.338", "m"), Quantity(Fraction(25, 3), "m"))
+    assert result.status == "PASS"
+    assert result.metric == Fraction(7, 1500)
+    at_limit = criterion.evaluate(
+        Quantity(Fraction(25, 3) + Fraction(1, 120), "m"), Quantity(Fraction(25, 3), "m")
+    )
+    assert at_limit.status == "PASS"
+    over = criterion.evaluate(
+        Quantity(Fraction(25, 3) - Fraction(1, 120) - Fraction(1, 10**9), "m"),
+        Quantity(Fraction(25, 3), "m"),
+    )
+    assert over.status == "FAIL"
+    record = result.to_record()
+    assert record["reference"] == {"value": "25/3", "unit": "m"}
+    assert record["criterion"]["limit"] == {"value": "1/120", "unit": "m"}
+    assert Fraction(record["reference"]["value"]) == Fraction(25, 3)
