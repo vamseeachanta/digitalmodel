@@ -12,8 +12,28 @@ This builder generates Lines with pipeline configuration including:
 import math
 from typing import Any
 
+from digitalmodel.common.validate import finite
+
 from .base import BaseBuilder
 from .registry import BuilderRegistry
+
+
+def emitted_mm(name: str, value: object) -> float:
+    """Return a finite real coordinate in metres at the nearest millimetre (#2625).
+
+    Refuses booleans, None, complex, text and non-finite values; never returns -0.0.
+    """
+    return round(finite(name, value), 3) + 0.0
+
+
+def _mm_toward_zero(value: float) -> float:
+    """Shorten an offset in metres to whole millimetres, never lengthening it."""
+    return math.trunc(round(value * 1000, 6)) / 1000
+
+
+def _mm_up(value: float) -> float:
+    """Raise a length in metres to the next whole millimetre."""
+    return math.ceil(round(value * 1000, 6)) / 1000
 
 
 @BuilderRegistry.register("07_lines.yml", order=90)
@@ -257,9 +277,11 @@ class LinesBuilder(BaseBuilder):
             origin[0] += stinger.firing_line_length
         heading = math.radians(vessel.orientation[2])
         c, s = math.cos(heading), math.sin(heading)
-        x = vessel.position[0] + c * origin[0] - s * origin[1]
-        y = vessel.position[1] + s * origin[0] + c * origin[1]
-        z = vessel.position[2] + origin[2]
+        position = [finite(f"S-lay End A {axis}", value)
+                    for axis, value in zip("xyz", vessel.position, strict=True)]
+        x = emitted_mm("S-lay End A x", position[0] + c * origin[0] - s * origin[1])
+        y = emitted_mm("S-lay End A y", position[1] + s * origin[0] + c * origin[1])
+        z = emitted_mm("S-lay End A z", position[2] + origin[2])
         height = self.spec.environment.water.depth + z
         span = sum(segment.length for segment in pipeline.segments) - height
         if self.spec.equipment.slay_end_b_x is not None:
@@ -274,12 +296,18 @@ class LinesBuilder(BaseBuilder):
         )
         if height <= 0 or span <= 0:
             raise ValueError("S-lay endpoint height must be positive and below pipe length")
+        # Coordinates are emitted in whole millimetres (#2625). End B moves toward
+        # End A so rounding never lengthens the span, and its height rises so the
+        # anchor never starts below the seabed.
+        end_b_x = emitted_mm("S-lay End B x", x + _mm_toward_zero(-span * c))
+        end_b_y = emitted_mm("S-lay End B y", y + _mm_toward_zero(-span * s))
+        end_b_z = emitted_mm("S-lay End B z", _mm_up(coated_radius))
         # Necessary seed-geometry screen; this does not establish static closure.
         length = sum(segment.length for segment in pipeline.segments)
-        if math.hypot(span, height - coated_radius) > length:
+        if math.hypot(x - end_b_x, y - end_b_y, height - end_b_z) > length:
             raise ValueError("S-lay End B is beyond pipe reach: endpoint chord exceeds pipe length")
         return [["Free", x, y, z, 180, 90, 0, None],
-                ["Anchored", x - span * c, y - span * s, coated_radius, 180,
+                ["Anchored", end_b_x, end_b_y, end_b_z, 180,
                  90 + self.spec.environment.seabed.slope, 0, None]]
 
     def _segment_coating_layers(self, purpose: str) -> list[list[list[float]]]:
