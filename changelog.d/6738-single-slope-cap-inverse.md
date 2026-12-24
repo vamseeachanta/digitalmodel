@@ -1,0 +1,1 @@
+- `PowerLawSNCurve.get_stress_range` now inverts the single-slope cycle cap: past `cutoff_cycles` it returns the fatigue limit, the largest range whose allowable life reaches N, and it refuses zero, negative, boolean, complex, masked, time and text cycle counts (#6738).

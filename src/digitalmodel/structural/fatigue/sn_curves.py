@@ -30,6 +30,7 @@ from pathlib import Path
 import json
 
 from digitalmodel.citations.schema import Citation, validate_citation
+from digitalmodel.common import validate
 
 try:
     import yaml
@@ -128,7 +129,8 @@ class PowerLawSNCurve(SNCurveBase):
             Constant amplitude fatigue limit (CAFL) in MPa. With a second
             segment it is kept for reporting only and is not a cut-off.
         cutoff_cycles : float, default=1e7
-            Cycle cutoff for fatigue limit application (single slope only)
+            Cycle cap (single slope only): above the fatigue limit the life
+            is min(A * S^(-m), cutoff_cycles). Pass ``math.inf`` for no cap.
         material : MaterialProperties, optional
             Material properties
         citations : tuple of Citation, optional
@@ -204,9 +206,28 @@ class PowerLawSNCurve(SNCurveBase):
         return float(N[0]) if scalar_input else N
 
     def get_stress_range(self, cycles: StressCycles) -> StressCycles:
-        """Calculate stress range for given cycles"""
+        """Return the largest stress range whose allowable life is at least N.
+
+        ``cycles`` is a real scalar or array; each entry is positive and
+        finite, ``+inf`` (result: ``fatigue_limit``) or NaN for a missing
+        count (result: NaN). Zero, negatives, ``-inf``, booleans, complex,
+        masked, time and text values are refused (``ValueError``).
+
+        A single-slope curve caps life at ``cutoff_cycles`` above the
+        fatigue limit, so for N above the cap only ranges at or below the
+        fatigue limit reach it: the result is ``fatigue_limit`` (#6738).
+        """
         self._validate_citations()
-        N = np.asarray(cycles, dtype=float)
+        try:
+            N = validate.finite_values("cycles", cycles)
+        except ValueError as exc:
+            # A cause means not real numbers; an object array may hide None.
+            if exc.__cause__ is not None or np.asarray(cycles).dtype.kind not in "iuf":
+                raise
+            # Real numbers with a non-finite entry: +inf and NaN are allowed.
+            N = np.asarray(cycles, dtype=float)
+        if np.nan_to_num(N, nan=1.0, posinf=1.0, neginf=-1.0).min(initial=1.0) <= 0:
+            raise ValueError("cycles must be positive, +inf or NaN")
 
         # Handle scalar input
         if N.ndim == 0:
@@ -232,6 +253,9 @@ class PowerLawSNCurve(SNCurveBase):
             (self.A / N[finite_mask]) ** (1/self.m),
             self.fatigue_limit
         )
+        # Above the cycle cap no range over the fatigue limit has that life.
+        S[N > self.cutoff_cycles] = self.fatigue_limit
+        S[np.isnan(N)] = np.nan
 
         return float(S[0]) if scalar_input else S
 
@@ -1092,7 +1116,8 @@ def plot_sn_curve(curve: SNCurveBase,
     cycles : np.ndarray
         Cycle values
     stress : np.ndarray
-        Corresponding stress range values
+        Corresponding stress range values; points with a non-finite or
+        zero range are dropped from both arrays.
     """
     if log_scale:
         cycles = np.logspace(np.log10(cycles_range[0]), np.log10(cycles_range[1]), n_points)
@@ -1101,8 +1126,9 @@ def plot_sn_curve(curve: SNCurveBase,
 
     stress = curve.get_stress_range(cycles)
 
-    # Remove infinite values for plotting
-    finite_mask = np.isfinite(stress)
+    # Keep finite positive ranges; past a single-slope cycle cap with no
+    # fatigue limit the range is zero (#6738), which a log axis cannot show.
+    finite_mask = np.isfinite(stress) & (stress > 0)
 
     return cycles[finite_mask], stress[finite_mask]
 

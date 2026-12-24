@@ -228,7 +228,10 @@ def _equivalent_range(curve, rate, damage):
         low_life = curve.get_allowable_cycles(knee)
         if high_life <= life < low_life and not isclose(high_life, low_life, rel_tol=1e-12):
             return np.nan, False
-    stress = curve.get_stress_range(life)
+    # Every positive range of a capped single slope has life <= the cap, so a
+    # longer life is quadrature rounding; invert at the cap stress (#6738).
+    stress = curve.get_stress_range(
+        min(life, curve.cutoff_cycles) if _capped_single_slope(curve) else life)
     if isinstance(curve, BilinearSNCurve) or (
             isinstance(curve, PowerLawSNCurve) and curve.m2 is not None):
         if isclose(curve.get_allowable_cycles(stress), life, rel_tol=1e-12):

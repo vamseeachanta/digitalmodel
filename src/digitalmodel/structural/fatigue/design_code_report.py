@@ -259,6 +259,9 @@ class DesignCodeReport:
         scf = self.payload["scf"]
         n_arr = np.logspace(3, 9, 200)
         s_arr = curve.get_stress_range(n_arr)
+        # Past a cycle cap with no fatigue limit the range is 0 (#6738).
+        keep = s_arr > 0
+        n_arr, s_arr = n_arr[keep], s_arr[keep]
         line_trace = {"type": "scatter", "mode": "lines", "name": curve.name, "x": n_arr.tolist(), "y": s_arr.tolist(), "line": {"color": "#1f4e79", "width": 2.5}}
         points_trace = {"type": "scatter", "mode": "markers", "name": "Operating points", "x": [], "y": [], "marker": {"size": [], "color": "#d9534f", "opacity": 0.72}}
         if not hist.empty:
