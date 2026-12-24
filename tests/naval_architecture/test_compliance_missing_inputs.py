@@ -61,7 +61,7 @@ def test_missing_propeller_diameter_is_not_invented():
          "IMO Intact Stability (Part A 2.2, 6 criteria)", "gm_m"),
         ({"angles_deg": [], "gz_m": [], "gm_m": 1.0},
          "IMO Intact Stability (Part A 2.2, 6 criteria)", "angles_deg"),
-        ({"lwl_m": None, "freeboard_m": 5.0}, "Minimum freeboard (Type B)", "lwl_m"),
+        ({"lwl_m": None, "freeboard_m": 5.0}, "Minimum freeboard screen (0.025 x LWL)", "lwl_m"),
     ],
 )
 def test_partial_inputs_explain_unevaluated_checks(data, name, missing):
