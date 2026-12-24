@@ -120,3 +120,26 @@ branch exits divided by their total.
 Table 2. Coverage of the fixed PR sample across 2,921 measured files.
 The other 1,277 source files reached by the sample retained their statement
 and branch counts. Coverage excludes the audit and gate scripts outside `src`.
+
+## Follow-up: record reader search
+
+`git_pinned_domains` in `scripts/ci/detect_touched_domains.py` ran one
+`git grep` over `tests/` for each of the 53 records at HEAD. The shard
+detector calls it for up to three revisions per pull request, and
+`tests/scripts/test_detect_touched_domains.py` calls it as well. It now runs
+one `git grep` for all record folders and reads the matching test modules
+with one `git cat-file --batch`. A module reads a folder when its bytes contain
+the folder string, which is the match a per-folder `git grep -F` makes.
+
+| Measurement | Before | After |
+| --- | ---: | ---: |
+| `git_pinned_domains("HEAD")` | 12.37 s | 1.36 s |
+| `test_replay_pr_2481_changed_paths` | 12.23 s | 1.86 s |
+| `test_real_manifest_pins_exist_and_select_contracts` | 15.40 s | 3.71 s |
+| `test_detect_touched_domains.py`, one process | 39.55 s | 17.72 s |
+
+Table 3. Single-run wall times on one machine. The routes returned for HEAD,
+HEAD~20, HEAD~100 and `70d517225` matched the previous code exactly (871, 871,
+870 and 639 paths). The contract test now reads its 3,798 test modules from
+one `git archive` instead of one `git show` each. The file set matched, and
+40 sampled modules matched `git show` byte for byte.

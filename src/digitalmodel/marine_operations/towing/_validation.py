@@ -2,6 +2,8 @@
 
 import math
 
+import numpy as np
+
 
 def number(name: str, value: object) -> float:
     """Return a float; refuse booleans, text, None and non-numbers.
@@ -9,7 +11,7 @@ def number(name: str, value: object) -> float:
     A bool is an int subclass, so ``True`` would otherwise be read as 1.
     Python and NumPy integers and floats are accepted.
     """
-    if isinstance(value, bool) or type(value).__name__ == "bool_":
+    if isinstance(value, (bool, np.bool_)):
         raise ValueError(f"{name} must be a number, not a boolean")
     if isinstance(value, (str, bytes)) or value is None:
         raise ValueError(f"{name} must be a number, got {value!r}")
