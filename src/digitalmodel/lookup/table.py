@@ -275,6 +275,14 @@ class LookupResult:
         return not self.outside_grid and not self.flag_boundary
 
 
+def _coord(point: Mapping[str, Any], axis: str) -> float:
+    """``point[axis]`` as a float; a NaN or infinite value is refused."""
+    x = float(point[axis])
+    if not math.isfinite(x):
+        raise ValueError(f"axis {axis!r} has a non-finite value {x!r}")
+    return x
+
+
 def _bracket(vals: Sequence[float], x: float) -> tuple[int, float, bool]:
     """Lower index, weight of the upper node and whether ``x`` was clamped."""
     n = len(vals)
@@ -298,6 +306,7 @@ def lookup(
     listed in ``outside_grid``. Flags that are not equal at every corner of
     the enclosing cell are listed in ``flag_boundary``: the interpolated value
     then mixes two regimes and must not be used without a direct call.
+    A NaN or infinite coordinate raises ``ValueError`` naming the axis.
     """
     missing = [a for a in table.inputs if a not in point]
     if missing:
@@ -306,7 +315,7 @@ def lookup(
     brackets = {}
     outside = []
     for a in table.inputs:
-        i, w, clamped = _bracket(table.axes[a], float(point[a]))
+        i, w, clamped = _bracket(table.axes[a], _coord(point, a))
         brackets[a] = (i, w)
         if clamped:
             outside.append(a)
@@ -355,7 +364,7 @@ def spread(
     ranges = []
     for a in table.inputs:
         vals = table.axes[a]
-        x = float(point[a])
+        x = _coord(point, a)
         i, _w, _c = _bracket(vals, x)
         hi = i + (1 if len(vals) > 1 else 0)
         if a in hold:

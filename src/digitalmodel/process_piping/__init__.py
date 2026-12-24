@@ -18,6 +18,7 @@ from .flange_rating import (
 )
 from .line_sizing import Flow, evaluate_line, size_line, service_velocity_limit
 from .npsh import SuctionNPSH, check_suction, npsh_available
+from .hydraulics import Pipe, network_system_curve, solve_network
 
 __all__ = [
     "PressureDesign",
@@ -44,4 +45,7 @@ __all__ = [
     "SuctionNPSH",
     "check_suction",
     "npsh_available",
+    "Pipe",
+    "solve_network",
+    "network_system_curve",
 ]

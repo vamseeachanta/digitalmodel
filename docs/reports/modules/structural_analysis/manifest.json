@@ -2,8 +2,8 @@
   "artifacts": {
     "README.md": "ba35a4dc8697bb574455949ac1bf93bc2c1b14d739bccd08bc086086cac24b5c",
     "changes.json": "0f1faf9db950560f41dd5f3191a86c29265dd10e37a60adfde49d84635b02be5",
-    "index.html": "fc9e7f7d00510f5f13b31afe78c9298ea729aea03ae12e8b0f576fdd952041b5",
-    "results.json": "95572b0f69df1ee5f3504968f572c07602c26b3c16ddafd78484d265a2c80afb"
+    "index.html": "033684627f46f16e0c6e57be1a4d84dce05e6e7576c62afa11cda4d250e12e47",
+    "results.json": "ccec76c65320b7a0ac6b31636a0fa26e69ad19ab998119cc098116a93685e713"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
   "reviewed_source_revision": "d962227bab3fd67b1eace7e877f2fe7d62674132",
@@ -17,7 +17,7 @@
     "src/digitalmodel/structural/analysis/wall_thickness_codes/__init__.py": "45b027cb06e894b8c9d3d16f7811b206b7d6a93e44536e1f73b9b2d88e36e52e",
     "src/digitalmodel/structural/analysis/wall_thickness_codes/api_rp_1111.py": "c39bf35afd87f325b1c4205cbca12d288a78e04087a792777e64ee1093bef8bd",
     "src/digitalmodel/structural/analysis/wall_thickness_codes/base.py": "caa94f4bb5b869a8db7aaa20b7044b5f51492488c228ab6cd1624be0094becf1",
-    "src/digitalmodel/structural/analysis/wall_thickness_codes/dnv_st_f101.py": "0daf38f97b7e15c85a97c4467683a77cf02cded09fc41d5a0da7073d70635a19",
+    "src/digitalmodel/structural/analysis/wall_thickness_codes/dnv_st_f101.py": "eb3a2a3a54ef3a7cd4a9c74bd4f2fe41c55643a712869b631b8cd877b179f84b",
     "tests/reporting/test_structural_analysis_module_report.py": "ffbb230d4e53879d96f36a8618e1c4cbb05151478002fca875252a7ddd652d0d",
     "tests/structural/analysis/test_wall_thickness_material_domain.py": "29fd00de1f0d1b9ed176a438b2f22657dda7662be037a0ca5ede0a3dd169fc46"
   }

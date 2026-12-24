@@ -39,8 +39,8 @@ to be physically consistent:
   pKH ~ 1.47 in molal/bar);
 * with temperature, pressure, and ionic-strength trends that reproduce the
   well-known qualitative behaviors (calcite SI rises with temperature and
-  with pressure drop; barite solubility increases with temperature below
-  ~150 degC; gypsum→anhydrite stability crossover near ~40 degC;
+  with pressure drop; barite solubility increases with temperature up to
+  ~100 degC, then falls; gypsum→anhydrite stability crossover near ~40 degC;
   salting-in at moderate ionic strength).
 
 Calibrate/override the coefficients (``coefficients=`` argument) against a
@@ -73,6 +73,8 @@ from dataclasses import dataclass, field
 from typing import Iterable, Mapping, Optional, Sequence, Tuple
 
 import pandas as pd
+
+from digitalmodel.common.validate import finite, in_range, non_negative, positive
 
 __all__ = [
     "BrineComposition",
@@ -144,15 +146,16 @@ class BrineComposition:
     co2_mole_fraction_gas: Optional[float] = None
 
     def __post_init__(self) -> None:
+        # NaN is refused, not passed through: a NaN SI means "family not
+        # applicable" downstream, so a NaN input would read as no scaling.
         for name in ION_PROPERTIES:
-            if getattr(self, name) < 0:
-                raise ValueError(f"{name} concentration must be >= 0 mg/L")
-        if self.tds is not None and self.tds < 0:
-            raise ValueError("tds must be >= 0 mg/L")
-        if self.co2_mole_fraction_gas is not None and not (
-            0.0 <= self.co2_mole_fraction_gas <= 1.0
-        ):
-            raise ValueError("co2_mole_fraction_gas must be in [0, 1]")
+            non_negative(f"{name} concentration (mg/L)", getattr(self, name))
+        if self.tds is not None:
+            non_negative("tds (mg/L)", self.tds)
+        if self.ph is not None:
+            finite("ph", self.ph)
+        if self.co2_mole_fraction_gas is not None:
+            in_range("co2_mole_fraction_gas", self.co2_mole_fraction_gas, 0.0, 1.0)
 
     def molarity(self, ion: str) -> float:
         """Concentration of ``ion`` in mol/L (from mg/L)."""
@@ -275,10 +278,14 @@ DEFAULT_COEFFICIENTS: Mapping[str, CorrelationCoefficients] = {
     "anhydrite": CorrelationCoefficients(
         a0=3.744, a_t=8.0e-3, a_p=-4.0e-5, a_sqrt_i=-4.0, a_i=1.7
     ),
-    # Barite BaSO4 — pKsp(77F) ~ 9.98; solubility increases with T below
-    # ~300F (SI falls with T at low T), increases with P.
+    # Barite BaSO4 — solubility maximum (pKsp minimum) near 210F / 100C,
+    # increases with P.  T terms least-squares fitted (I = 0, 14.7 psia) to
+    # the mean of the USGS PHREEQC databases (wateq4f, phreeqc, llnl):
+    # pKsp = 9.956 / 9.617 / 9.523 / 9.731 at 25 / 60 / 100 / 150 degC;
+    # residuals < 0.02 (issue #6046).  Fitted range 77-302 degF.
     "barite": CorrelationCoefficients(
-        a0=10.785, a_t=-1.2e-2, a_t2=2.0e-5, a_p=-5.0e-5, a_sqrt_i=-4.0, a_i=1.7
+        a0=10.618, a_t=-1.0597e-2, a_t2=2.541e-5, a_p=-5.0e-5, a_sqrt_i=-4.0,
+        a_i=1.7,
     ),
     # Celestite SrSO4 — pKsp(77F) ~ 6.63, mildly retrograde above ambient.
     "celestite": CorrelationCoefficients(
@@ -421,8 +428,8 @@ def saturation_indices(
     :data:`SCALE_FAMILIES`.  ``SI > 0`` means supersaturated (scaling
     tendency); families whose ions are absent return ``si = nan``.
     """
-    if p_psia <= 0:
-        raise ValueError("p_psia must be > 0")
+    finite("t_f", t_f)
+    positive("p_psia", p_psia)
     coeffs = dict(DEFAULT_COEFFICIENTS)
     if coefficients:
         coeffs.update(coefficients)
