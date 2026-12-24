@@ -1,0 +1,1 @@
+- `seabed_pressure` also refuses a structured (record) `surface_pressure`, input whose own dtype is not complex but which converts to complex (such as a pandas categorical of complex values), and timedelta or datetime input, with a `ValueError` naming the argument and no `ComplexWarning` (follow-up to #6130).

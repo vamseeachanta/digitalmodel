@@ -17,6 +17,7 @@ import warnings
 from pathlib import Path
 
 import numpy as np
+import pandas as pd
 import pytest
 
 from digitalmodel.hydrostatics.fluid_column import (
@@ -36,6 +37,22 @@ def _nested_object(value):
     outer = np.empty(1, dtype=object)
     outer[0] = np.array(value, dtype=object)
     return outer
+
+
+def _object_cell(value):
+    """An object array whose only cell is value itself."""
+    outer = np.empty(1, dtype=object)
+    outer[0] = value
+    return outer
+
+
+class _ReportsFloatGivesComplex:
+    """Reports a float dtype but converts to a complex array."""
+
+    dtype = np.dtype(float)
+
+    def __array__(self, dtype=None, copy=None):
+        return np.array([complex(101325.0, np.inf)], dtype=dtype)
 
 
 class TestUnitConversions:
@@ -144,6 +161,14 @@ class TestSeabedPressure:
                 [np.array([(complex(101325.0, np.nan),)], dtype=[("pa", np.complex128)])[0]],
                 dtype=object,
             ),
+            # After-merge read: a categorical reports CategoricalDtype, not
+            # complex, but converts to complex128.
+            pd.Series([complex(101325.0, np.inf)], dtype="category"),
+            pd.Series([complex(101325.0, np.nan)], dtype="category"),
+            pd.Categorical([complex(101325.0, np.inf)]),
+            pd.CategoricalIndex([complex(101325.0, np.inf)]),
+            _object_cell(pd.Series([complex(101325.0, np.inf)], dtype="category")),
+            _ReportsFloatGivesComplex(),
         ],
         ids=[
             "array-nan-imag",
@@ -159,11 +184,34 @@ class TestSeabedPressure:
             "record-inf-imag",
             "record-scalar-nan-imag",
             "object-record-nan-imag",
+            "categorical-series-inf-imag",
+            "categorical-series-nan-imag",
+            "categorical-inf-imag",
+            "categorical-index-inf-imag",
+            "object-cell-categorical-inf-imag",
+            "dtype-float-array-complex",
         ],
     )
     def test_complex_surface_pressure_refused(self, surface):
         with warnings.catch_warnings():
             warnings.simplefilter("error")  # no ComplexWarning may be raised
+            with pytest.raises(ValueError, match="surface_pressure"):
+                seabed_pressure(1025.0, 100.0, surface_pressure=surface)
+
+    # After-merge read: NaT casts to a large finite float, so timedelta and
+    # datetime input is refused at the check, not later at the addition.
+    @pytest.mark.parametrize(
+        "surface",
+        [
+            np.array([np.timedelta64("NaT")]),
+            np.timedelta64(5, "s"),
+            np.array([np.datetime64("NaT")]),
+        ],
+        ids=["timedelta-nat", "timedelta-scalar", "datetime-nat"],
+    )
+    def test_time_surface_pressure_refused(self, surface):
+        with warnings.catch_warnings():
+            warnings.simplefilter("error")
             with pytest.raises(ValueError, match="surface_pressure"):
                 seabed_pressure(1025.0, 100.0, surface_pressure=surface)
 

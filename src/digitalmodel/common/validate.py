@@ -270,16 +270,25 @@ def finite_values(name: str, values: object) -> np.ndarray:
     elements are checked one by one. A cell that is itself an array would
     hide its own contents the same way, so such a cell is refused. A
     structured (record) array also hides a complex field from the dtype
-    check, so structured arrays and record cells are refused too.
+    check, so structured arrays and record cells are refused too. Input
+    whose own dtype is not complex but which converts to complex, such as
+    a pandas categorical, is refused by checking the converted array.
+    Timedelta and datetime input is refused, since NaT would cast to a
+    large finite number.
     """
     try:
         if np.iscomplexobj(values):
             raise TypeError("complex input")
         array = np.asarray(values)
-        if array.dtype.fields is not None:
-            raise TypeError("structured (record) array")
+        # Check the converted array too: a pandas categorical reports a
+        # CategoricalDtype, not complex, yet converts to complex128.
+        if array.dtype.fields is not None or array.dtype.kind == "c":
+            raise TypeError("structured (record) or complex array")
+        if array.dtype.kind in "mM":
+            raise TypeError("timedelta or datetime array")
         if array.dtype == object and any(
-            isinstance(item, (np.ndarray, np.void)) or np.iscomplexobj(item)
+            isinstance(item, (np.ndarray, np.void))
+            or np.iscomplexobj(np.asarray(item))
             for item in array.flat
         ):
             raise TypeError("array, record or complex element in an object array")
