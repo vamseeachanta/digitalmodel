@@ -1,6 +1,6 @@
 # Riser standards citation audit
 
-The seven-input inventory records 160 literal citation occurrences, three edition-label differences and 63 occurrences without a local year. No normative calculation error or divergent threshold is established. Existing formulae, thresholds, labels and register entries are retained; unresolved editions require document-holder review before selecting a correction.
+The seven-input inventory records 160 literal citation occurrences, three edition-label differences and 63 occurrences without a local year. No normative calculation error or divergent threshold is established. Existing formulae and thresholds are retained; label and register changes are listed in the revision history; unresolved editions require document-holder review before selecting a correction.
 
 ## Revision history
 
@@ -11,6 +11,7 @@ The seven-input inventory records 160 literal citation occurrences, three editio
 | 3 | 2026-12-19 | #5101: the mooring chain factor of 5 cited API RP 2SK Table 5.5-1. The cited clause is now DNVGL-OS-E301 (2018) Ch.2 Sec.2 [6.4.2]; rows G025–G032 updated. API RP 2SK (2005) 7.5 gives 3. |
 | 4 | 2026-12-20 | #1588: `codes.DNV_ST_F101` reads DNV-OS-F101 (2013), the edition the factors were checked against; A015 and B014 updated. DNV-ST-F101 is no longer a register designation, so its rows E011, E012, E016, E017, F006, G010, G012 and G014 are unmatched with that disposition and coverage is 28/37. |
 | 5 | 2026-12-21 | Correct the capacity citation to January 2015 (A004, B002). Record Level 1 screening separately from the 2020 design edition (A032, B053). |
+| 6 | 2026-12-24 | #6319: `codes.API_RP_2RD` reads API RP 2RD (1998), the 1st edition, June 1998, listed in 30 CFR 250.198; A012, B011, B024, B026 and B027 now read 1998. B025 and B028 keep 2013: they record the atlas fingerprint in `parametric/refresh.py` and an extracted test-vector fixture, both left unchanged. The implementation is not yet compared with the 1998 document. |
 
 ## Evidence and coverage
 
@@ -50,7 +51,7 @@ Three differences remain unresolved. Historical OS-F201 (2010) mentions are not 
 |---|---|---|
 | M01 | A: 2; illustrative ASME label and IACS UR W11. | Deferred: an illustrative label is not an edition selection; W11 requires the applicable revision. |
 | M02 | B: 8; abbreviated references and unresolved register rows. | Deferred: repeated narrative labels do not establish an implemented edition; retain the documented uncertainties. |
-| M03 | C: 11; RP 2RD strategy and RP 1111 analogies. | Deferred: obtain edition-specific RP method evidence; the register's RP year remains unverified. |
+| M03 | C: 11; RP 2RD strategy and RP 1111 analogies. | Deferred: obtain edition-specific RP method evidence; the implementation is not yet compared with the register's 1998 document. |
 | M04 | D: 9; STD 2RD strategy. | Deferred: confirm implemented method applicability before inheriting the register year. |
 | M05 | E: 14; F201 labels and F101 analogies, including the F101 Eq. 5.9 collapse references. | Deferred: surrounding 2021 and historical 2010 mentions do not qualify every method. |
 | M06 | F: 2; ASME description and the F101 Eq. 5.9 collapse reference without their own year. | Deferred: primary metadata states 2019 elsewhere; confirm that inheritance is intended for the described check. |

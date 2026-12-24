@@ -72,3 +72,18 @@ def test_api_rp_2rd_label_is_the_1998_recommended_practice():
     ]
     assert any(row[:2] == ["API RP 2RD", "1998"] for row in rows)
     assert not any(row[:2] == ["API RP 2RD", "2013"] for row in rows)
+
+
+def test_rp_2rd_edition_prose_matches_the_1998_label():
+    # #6713 review 2, item 1: with the RP field set to the 30 CFR 250.198
+    # edition, published prose may no longer call it main's unverified value.
+    audit = _REGISTER_DOC.parents[1] / "standards" / "riser-citation-audit.md"
+    register = " ".join(_REGISTER_DOC.read_text(encoding="utf-8").split())
+    audit_text = " ".join(audit.read_text(encoding="utf-8").split())
+    assert "The RP edition field retains main's value" not in register
+    assert "outside caller-visible labels" not in register
+    assert ("The RP edition field is the 30 CFR 250.198 value; the "
+            "implementation is not yet compared with that document.") in register
+    assert "the register's RP year remains unverified" not in audit_text
+    assert ("the implementation is not yet compared with the register's "
+            "1998 document") in audit_text

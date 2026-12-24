@@ -88,9 +88,8 @@ The separate strategies identify legacy WSD in
 `src/digitalmodel/structural/analysis/wall_thickness_codes/api_rp_2rd.py:24`
 and STD LRFD in `src/digitalmodel/structural/analysis/wall_thickness_codes/api_std_2rd.py:24`.
 `tests/test_wall_thickness_api_rp_2rd.py:59` checks the legacy allowable factor,
-but does not establish an edition. The RP edition field retains main's value;
-that value is not verified against a publisher source or the implementation.
-Edition uncertainty is recorded here, outside caller-visible labels.
+but does not establish an edition. The RP edition field is the 30 CFR 250.198
+value; the implementation is not yet compared with that document.
 Its lookup key remains unchanged.
 
 | Location | Stated label / edition | Disposition |
