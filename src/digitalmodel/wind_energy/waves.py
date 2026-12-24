@@ -23,9 +23,6 @@ from __future__ import annotations
 import numpy as np
 from digitalmodel.common import validate as _v
 
-# numpy 1.x has only trapz; 2.x renamed it trapezoid.
-_trapezoid = getattr(np, "trapezoid", None) or np.trapz
-
 from digitalmodel.subsea.pipeline.free_span.wave_velocity import solve_dispersion
 
 G = 9.80665
@@ -74,14 +71,16 @@ def design_wave(hs_m: float, depth_m: float) -> tuple[float, bool]:
 
 def morison_pile_load(height_m: float, period_s: float, depth_m: float, diameter_m: float,
                       cd: float = 1.0, cm: float = 2.0, rho: float = RHO_SEAWATER,
-                      n_z: int = 80, n_phase: int = 144, stretching: str = "wheeler") -> dict:
+                      n_z: int = 16, n_phase: int = 144, stretching: str = "wheeler") -> dict:
     """Peak base shear (kN) and mudline overturning moment (kN m) over one wave.
 
     Integrates Morison's equation from the seabed to the surface at each phase
     and returns the phase giving the largest moment. ``stretching='wheeler'``
     integrates to the instantaneous surface eta = H/2 cos(phase), evaluating
     the kinematics at z' = h (z - eta) / (h + eta); ``'none'`` stops at still
-    water level.
+    water level. The depth integral uses ``n_z`` Gauss-Legendre points on
+    each panel of :func:`_depth_nodes`, which follow the exp(k z) decay of the
+    kinematics; it matches the Airy closed forms at any kd (issue #6375).
 
     Accepted inputs: finite real scalars (Python or NumPy), with H, T, d, D and
     ``rho`` above zero, ``cd`` and ``cm`` at or above zero, and ``n_z`` and
@@ -109,14 +108,16 @@ def morison_pile_load(height_m: float, period_s: float, depth_m: float, diameter
     k = wave_number(period_s, depth_m)
     area = np.pi * diameter_m**2 / 4.0
     ph = np.linspace(0.0, 2.0 * np.pi, n_phase, endpoint=False)
-    # one row per phase
-    eta = height_m / 2.0 * np.cos(ph)[:, None] if stretching == "wheeler" else np.zeros((n_phase, 1))
-    z = np.ascontiguousarray(np.linspace(-depth_m, eta[:, 0], n_z, axis=-1))
-    zk = depth_m * (z - eta) / (depth_m + eta) if stretching == "wheeler" else z
-    u, a = kinematics(height_m, period_s, depth_m, zk, -ph[:, None])
+    # one row per phase; the Wheeler map z = -d + (z' + d) (d + eta) / d is linear,
+    # so the integral over z is the integral over z' in [-d, 0] times (d + eta) / d.
+    eta = height_m / 2.0 * np.cos(ph) if stretching == "wheeler" else np.zeros(n_phase)
+    jac = (depth_m + eta) / depth_m
+    zk, w = _depth_nodes(k, depth_m, n_z)
+    z = -depth_m + (zk + depth_m) * jac[:, None]
+    u, a = kinematics(height_m, period_s, depth_m, zk[None, :], -ph[:, None])
     f = 0.5 * rho * cd * diameter_m * np.abs(u) * u + rho * cm * area * a  # N/m
-    shear = _trapezoid(f, z)
-    moment = _trapezoid(f * (z + depth_m), z)
+    shear = (f * w).sum(axis=1) * jac
+    moment = (f * (z + depth_m) * w).sum(axis=1) * jac
     i = int(np.argmax(np.abs(moment)))
     inertia_only = rho * cm * area * G * height_m / 2.0 * np.tanh(k * depth_m)
     wavelength = 2 * np.pi / k
@@ -133,6 +134,26 @@ def morison_pile_load(height_m: float, period_s: float, depth_m: float, diameter
         "breaking_height_m": float(breaking_height),
         "exceeds_breaking_limit": bool(height_m > breaking_height),
     }
+
+
+def _depth_nodes(k: float, depth_m: float, n: int) -> tuple[np.ndarray, np.ndarray]:
+    """Composite Gauss-Legendre nodes and weights on z' in [-d, 0].
+
+    Linear kinematics decay as exp(k z') below the surface, so the panels start
+    at the surface and double in width downward: 1/k, 1/k, 2/k, 4/k, ... until
+    the seabed. Each panel carries ``n`` points. In shallow water (kd <= 1) this
+    is a single panel over the full depth.
+    """
+    edges = [0.0]
+    width = 1.0 / k
+    while edges[-1] < depth_m:
+        edges.append(min(depth_m, edges[-1] + width))
+        width = edges[-1]
+    x, wx = np.polynomial.legendre.leggauss(n)
+    top = -np.asarray(edges[:-1])
+    half = (np.asarray(edges[1:]) - np.asarray(edges[:-1])) / 2.0
+    nodes = (top - half)[:, None] + half[:, None] * x[None, :]
+    return nodes.ravel(), (half[:, None] * wx[None, :]).ravel()
 
 
 def _number(name: str, value, check) -> float:

@@ -1,0 +1,1 @@
+- Fix `wind_energy.waves.morison_pile_load` over-predicting deep-water loads (+13 % drag and +3.4 % inertia at kd 50): the depth integral now uses composite Gauss-Legendre panels that follow the exp(kz) decay and matches the Airy closed forms at any kd (#6375).
