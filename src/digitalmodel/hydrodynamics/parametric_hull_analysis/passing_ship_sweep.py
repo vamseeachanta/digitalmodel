@@ -81,6 +81,8 @@ def run_passing_ship_sweep(
 
     For each hull variant and each (separation, speed, water_depth) triple,
     computes peak surge, sway, and yaw forces from a time history sweep.
+    ``config.stagger_n_points``, when set, is the number of samples in each
+    time history; otherwise the time history steps at 1 s.
     A finite water depth is not evaluated and gives NaN peaks, with the reason
     logged, unless ``config.accept_placeholder_depth_factor`` is set (PS-04).
 
@@ -146,6 +148,7 @@ def run_passing_ship_sweep(
                     calc,
                     speed_ms=speed,
                     separation_m=separation,
+                    n_points=config.stagger_n_points,
                 )
                 peak_surge = float(fth.peak_surge)
                 peak_sway = float(fth.peak_sway)

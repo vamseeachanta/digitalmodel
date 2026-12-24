@@ -30,9 +30,11 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Union
+from typing import Optional, Union
 
 import numpy as np
+
+from digitalmodel.common import validate
 
 
 @dataclass
@@ -124,27 +126,34 @@ def generate_time_history(
     calculator,
     speed_ms: float,
     separation_m: float,
-    dt: float = 1.0,
+    dt: Optional[float] = None,
     x_start_factor: float = -2.0,
     x_end_factor: float = 2.0,
+    n_points: Optional[int] = None,
 ) -> ForceTimeHistory:
     """Generate a force time history for a single passing ship event.
 
     The passing ship starts at ``x_start = x_start_factor * LOA_moored``
     forward of the moored vessel and traverses to
     ``x_end = x_end_factor * LOA_moored``, advancing by
-    ``speed_ms * dt`` metres per step.
+    ``speed_ms * dt`` metres per step. With ``n_points`` the window is
+    instead split into exactly ``n_points`` equal steps (the end point is
+    not sampled, as with ``dt``) and ``dt`` follows from the step length.
 
     Args:
         calculator:     Configured PassingShipCalculator instance.
         speed_ms:       Passing ship speed (m/s); must be positive.
         separation_m:   Lateral centreline-to-centreline separation (m);
                         must be positive.
-        dt:             Time step (s); default 1.0 s.
+        dt:             Time step (s); 1.0 s when neither ``dt`` nor
+                        ``n_points`` is given.
         x_start_factor: Multiple of moored LOA for the initial stagger;
                         typically -2.0 (ship starts 2 LOA astern).
         x_end_factor:   Multiple of moored LOA for the final stagger;
                         typically +2.0 (ship ends 2 LOA ahead).
+        n_points:       Number of samples over the window; a whole number
+                        of at least 2 (Python or NumPy integer, or a whole
+                        float). Give ``dt`` or ``n_points``, not both.
 
     Returns:
         ForceTimeHistory containing the complete time series.
@@ -152,13 +161,29 @@ def generate_time_history(
     Raises:
         ValueError: If ``speed_ms``, ``separation_m`` or ``dt`` is not finite
                     and positive, if the window is not finite or does not run
-                    forward, or if fewer than two samples span it (PS-10).
+                    forward, or if fewer than two samples span it (PS-10);
+                    if both ``dt`` and ``n_points`` are given, or if
+                    ``n_points`` is not a whole number of at least 2.
                     The calculator refuses a separation that does not exceed
                     the combined half-beams.
+        TypeError:  If ``n_points`` is not a real scalar (bool refused).
     """
+    if n_points is not None:
+        if dt is not None:
+            raise ValueError("give dt or n_points, not both")
+        count = validate.finite("n_points", n_points)
+        if count < 2 or count != int(count):
+            raise ValueError(
+                f"n_points must be a whole number of at least 2, got {n_points!r}"
+            )
+        n_points = int(count)
+    elif dt is None:
+        dt = 1.0
     for name, value in (
         ("speed_ms", speed_ms), ("separation_m", separation_m), ("dt", dt)
     ):
+        if value is None:
+            continue
         if not (math.isfinite(value) and value > 0):
             raise ValueError(f"{name} must be positive and finite, got {value}")
     if not (
@@ -175,8 +200,13 @@ def generate_time_history(
     x_start = x_start_factor * loa
     x_end = x_end_factor * loa
 
-    step = speed_ms * dt
-    stagger_values = np.arange(x_start, x_end, step)
+    if n_points is not None:
+        step = (x_end - x_start) / n_points
+        dt = step / speed_ms
+        stagger_values = x_start + step * np.arange(n_points)
+    else:
+        step = speed_ms * dt
+        stagger_values = np.arange(x_start, x_end, step)
 
     if len(stagger_values) < 2:
         raise ValueError(
