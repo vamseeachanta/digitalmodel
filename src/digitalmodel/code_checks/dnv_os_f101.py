@@ -30,6 +30,7 @@ References
 from __future__ import annotations
 
 import math
+import warnings
 from dataclasses import dataclass
 
 from digitalmodel.common.limits import within_limit
@@ -385,6 +386,47 @@ def _real_cubic_roots(a: float, b: float, c: float, d: float) -> list[float]:
 # overpressure exceeds the propagation pressure:
 #       Ppr = 35 * fy * alpha_fab * (t/D)^2.5      (DNV-OS-F101 Sec.5 D501)
 # Acceptance against propagation (no buckle arrestors): pe - pmin <= Ppr / gamma.
+#
+# DNV-OS-F101 (October 2013) Sec. 5 D500 states Eq. 5.16 for 15 < D/t2 < 45;
+# the October 2010 and August 2012 editions give the same equation with the
+# limit D/t2 < 45. Guidance (2005 Sec. 5 D510; 2013 D500 Guidance note 1) has
+# p_c > p_init > p_pr. Outside the range the formula is extrapolated: below
+# D/t 6.82 (steel, f0 0.005) it returns more than the collapse pressure
+# (issue #6356). The value is still returned, flagged, and a
+# PropagationValidityWarning is issued.
+
+#: Open D/t2 interval over which DNV-OS-F101 (2013) Sec. 5 D500 states Eq. 5.16.
+PROPAGATION_D_OVER_T_RANGE = (15.0, 45.0)
+
+
+class PropagationValidityWarning(UserWarning):
+    """A propagation pressure was evaluated outside its stated validity.
+
+    Issued when D/t2 lies outside the range a standard states for its
+    propagation formula, or when the propagation pressure comes out at or
+    above the collapse pressure of the same pipe (p_c > p_pr is required).
+    """
+
+
+def propagation_d_over_t_in_range(diameter: float, t: float) -> bool:
+    """True when ``15 < D/t2 < 45``, the range of DNV-OS-F101 (2013) Eq. 5.16."""
+    low, high = PROPAGATION_D_OVER_T_RANGE
+    return low < diameter / t < high
+
+
+def warn_propagation_d_over_t(diameter: float, t: float, stacklevel: int = 3) -> bool:
+    """Warn when D/t2 is outside Eq. 5.16's range; return whether it is inside."""
+    in_range = propagation_d_over_t_in_range(diameter, t)
+    if not in_range:
+        low, high = PROPAGATION_D_OVER_T_RANGE
+        warnings.warn(
+            f"D/t2 = {diameter / t:.4g} is outside {low:g} < D/t2 < {high:g}, the range "
+            "DNV-OS-F101 (2013) Sec. 5 D500 states for Eq. 5.16; the propagation "
+            "pressure is extrapolated (issue #6356)",
+            PropagationValidityWarning,
+            stacklevel=stacklevel,
+        )
+    return in_range
 
 
 def propagation_pressure(
@@ -416,6 +458,14 @@ def propagation_pressure(
         message starts with the name of the input. These are domain checks on
         the formula, not limits taken from DNV-OS-F101 or DNV-ST-F101.
 
+    Warns
+    -----
+    PropagationValidityWarning
+        If D/t2 is outside 15 < D/t2 < 45, the range DNV-OS-F101 (2013)
+        Sec. 5 D500 states for Eq. 5.16. The value is still returned; use
+        :func:`propagation_d_over_t_in_range` to test the range, or
+        :func:`propagation_check`, whose result carries the flag.
+
     Examples
     --------
     Worked case of issue #5057 in metres and MPa (D 0.3239 m, t 15.900 mm,
@@ -425,6 +475,7 @@ def propagation_pressure(
     8.409
     """
     _require_pipe_inputs(diameter, t, f_y=f_y, alpha_fab=alpha_fab)
+    warn_propagation_d_over_t(diameter, t)
     return 35.0 * f_y * alpha_fab * (t / diameter) ** 2.5
 
 
@@ -436,6 +487,10 @@ class PropagationCheck:
     propagation_resistance: float  # Ppr / gamma [pressure]
     utilisation: float  # net / resistance [-]
     propagates: bool  # True if a buckle would propagate (utilisation > 1)
+    # D/t2 and whether it lies in 15 < D/t2 < 45, the range of Eq. 5.16
+    # (DNV-OS-F101 2013 Sec. 5 D500). False: Ppr is extrapolated (#6356).
+    d_over_t: float = math.nan
+    d_over_t_in_range: bool = True
 
 
 def propagation_check(
@@ -466,7 +521,9 @@ def propagation_check(
     Returns
     -------
     PropagationCheck
-        Net pressure, factored resistance, utilisation and propagate flag.
+        Net pressure, factored resistance, utilisation and propagate flag,
+        with D/t2 and ``d_over_t_in_range`` (False outside 15 < D/t2 < 45,
+        where Eq. 5.16 is extrapolated and the verdict rests on it).
 
     Raises
     ------
@@ -489,4 +546,6 @@ def propagation_check(
         propagation_resistance=resistance,
         utilisation=util,
         propagates=not within_limit(util, 1.0),
+        d_over_t=diameter / t,
+        d_over_t_in_range=propagation_d_over_t_in_range(diameter, t),
     )
