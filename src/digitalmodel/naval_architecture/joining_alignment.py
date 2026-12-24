@@ -16,10 +16,12 @@ Returned quantities (metres, radians):
 Slopes, the centreline step and the opening are computed in exact rational
 arithmetic from the inputs as given, with
 tan(mismatch) = (s_a - s_b) / (1 + s_a * s_b), so no tangent is taken of a
-rounded angle. Each result is then rounded once to float, and the tolerance
-check compares those floats with common.limits.within_limit (1e-9 relative).
-At the edge of that band the rounding can still decide the verdict; the
-difference is far below a micrometre.
+rounded angle. Each result is then rounded once to float (to +-inf when it
+is beyond float range, which fails), and the tolerance check compares those
+floats with common.limits.within_limit (1e-9 relative). At the edge of that
+band the rounding can still decide the verdict. The rounding error is at most
+half a unit in the last place, about 1.1e-16 of the value (below 1e-10 m for
+any opening under 1,000 km), not a fixed length.
 As a conservative exclusion, a mismatch whose tangent is 1e9 or more (within
 about 1e-9 rad of 90 degrees) is also rejected, whatever the tolerance. It
 catches some right angles hidden by binary rounding of decimal float64
@@ -79,6 +81,14 @@ def _exact(value: object) -> Fraction:
     return Fraction(float(value))
 
 
+def _to_float(value: Fraction) -> float:
+    """Round an exact result to float; beyond float range give +-inf, as float math did."""
+    try:
+        return float(value)
+    except OverflowError:
+        return math.inf if value > 0 else -math.inf
+
+
 def _positive(name: str, value: object) -> float:
     out = _real(name, value)
     if out <= 0.0:
@@ -119,11 +129,11 @@ class FloatingPart:
     @property
     def keel_slope(self) -> float:
         """Draught increase per metre forward (positive when trimmed by the head)."""
-        return float(self._slope_exact())
+        return _to_float(self._slope_exact())
 
     @property
     def draft_at_joint_m(self) -> float:
-        return float(self._draft_at_joint_exact())
+        return _to_float(self._draft_at_joint_exact())
 
 
 @dataclass(frozen=True)
@@ -159,7 +169,7 @@ def screen_joint_alignment(
     _positive("depth_m", depth_m)
     tol = _positive("tolerance_m", tolerance_m)
 
-    step_cl = float(part_a._draft_at_joint_exact() - part_b._draft_at_joint_exact())
+    step_cl = _to_float(part_a._draft_at_joint_exact() - part_b._draft_at_joint_exact())
     heel_term = b2 * (math.tan(math.radians(float(part_a.heel_deg)))
                       - math.tan(math.radians(float(part_b.heel_deg))))
     step_sb = step_cl + heel_term
@@ -180,7 +190,7 @@ def screen_joint_alignment(
             f"trim mismatch {mismatch_deg:.4f} deg is 90 deg or more, or within "
             "about 1e-9 rad of 90 deg (tangent 1e9 or more); the face opening is "
             "undefined or outside this screen there")
-    opening = float(_exact(depth_m) * abs(num) / den)
+    opening = _to_float(_exact(depth_m) * abs(num) / den)
 
     return JointAlignment(
         step_centreline_m=step_cl,

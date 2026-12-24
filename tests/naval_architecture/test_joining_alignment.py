@@ -296,7 +296,8 @@ def test_numpy_int32_right_angle_is_rejected():
 # rounding decides: t = 500,000,000 + 1e-8 gives an exact opening 20 t =
 # 10,000,000,000.0000002 m, 10.0000002 m above a 9,999,999,990 m limit, while the
 # band is 20 t / 1e9 = 10.0000000000000002 m. Both round to 10 m in float, so the
-# screen passes. This pins the documented policy; the excess is far below 1 um.
+# screen passes. This pins the documented policy; the rounding error is about
+# 1.1e-16 of the value, not a fixed length (here 10 m of band, 0.2 um of error).
 
 def test_tolerance_check_compares_rounded_values_at_the_band_edge():
     t = 500_000_000 + Fraction(1, 100_000_000)
@@ -335,3 +336,45 @@ def test_steep_identical_parts_do_not_overflow():
     assert r.trim_mismatch_rad == 0.0
     assert r.face_opening_m == 0.0
     assert r.within_tolerance is True
+
+
+# Round 5, point 2b: float(Fraction) raised OverflowError where main's float
+# arithmetic gave inf. Results beyond float range (max 1.8e308) are now +-inf, and
+# a step or opening of inf fails, as on main. A steep part against a flat one has
+# a tangent of 1e9 or more, so it meets the documented ValueError exclusion.
+
+def test_steep_slope_overflow_gives_inf_properties_and_the_exclusion():
+    assert FloatingPart(0, 1, 1e-310, 0).keel_slope == math.inf  # 1 / 1e-310
+    a = FloatingPart(6, 6.4, 1e-300, 1e10)  # slope 4e299; draught 4e309 at 1e10 m
+    assert 3.9e299 < a.keel_slope < 4.1e299
+    assert a.draft_at_joint_m == math.inf
+    with pytest.raises(ValueError, match="90 deg"):
+        screen_joint_alignment(a, FloatingPart(6.3, 6.3, 40, 0),
+                               half_breadth_m=14, depth_m=20, tolerance_m=0.1)
+
+
+@pytest.mark.parametrize("joint_a, joint_b, sign", [(1e10, 0, 1), (np.int32(0), 1e10, -1)])
+def test_step_beyond_float_range_is_signed_inf_and_fails(joint_a, joint_b, sign):
+    # Equal slopes 1e300 (mismatch 0); draught 1e310 at 1e10 m, 0 at the aft mark.
+    r = screen_joint_alignment(FloatingPart(0, 1e300, 1, joint_a),
+                               FloatingPart(0, 1e300, 1, joint_b),
+                               half_breadth_m=14, depth_m=20, tolerance_m=0.1)
+    assert r.step_centreline_m == sign * math.inf
+    assert r.max_step_m == math.inf
+    assert r.face_opening_m == 0.0
+    assert r.within_tolerance is False
+
+
+def test_opening_beyond_float_range_gives_inf_and_fails():
+    # tangent 10**9 - 1 over a depth of 2e299 m: about 2e308 m, above float max.
+    r = screen_joint_alignment(FloatingPart(0, 10**9 - 1, 1, 0), FloatingPart(6, 6, 1, 0),
+                               half_breadth_m=14, depth_m=2e299, tolerance_m=0.1)
+    assert r.face_opening_m == math.inf
+    assert r.within_tolerance is False
+
+
+@pytest.mark.parametrize("aft, fwd, sign", [(1.7e308, -1.7e308, -1), (-1.7e308, 1.7e308, 1)])
+def test_extreme_draughts_give_signed_inf_properties(aft, fwd, sign):
+    p = FloatingPart(aft, fwd, 5e-324, 80)  # slope about 6.9e631
+    assert p.keel_slope == sign * math.inf
+    assert p.draft_at_joint_m == sign * math.inf
