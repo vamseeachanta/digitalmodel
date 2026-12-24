@@ -17,7 +17,7 @@ References:
 from dataclasses import dataclass
 
 from digitalmodel.common.limits import within_limit
-from digitalmodel.tug._inputs import finite as _number
+from digitalmodel.tug._inputs import _finite as _number
 
 
 @dataclass

@@ -3,7 +3,7 @@
 import math
 
 
-def number(name: str, value) -> float:
+def _number(name: str, value) -> float:
     """Return ``value`` as a float; refuse booleans, text, None and non-numbers.
 
     A bool is an int subclass, so ``True`` would otherwise be read as 1.
@@ -20,9 +20,9 @@ def number(name: str, value) -> float:
         raise ValueError(f"{name} must be a number, got {value!r}") from exc
 
 
-def finite(name: str, value) -> float:
-    """Return ``value`` as a finite float (see :func:`number`)."""
-    x = number(name, value)
+def _finite(name: str, value) -> float:
+    """Return ``value`` as a finite float (see :func:`_number`)."""
+    x = _number(name, value)
     if not math.isfinite(x):
         raise ValueError(f"{name} must be finite, got {value!r}")
     return x

@@ -31,7 +31,7 @@ from digitalmodel.tug.constants import (
     Propulsion,
 )
 from digitalmodel.common.limits import within_limit
-from digitalmodel.tug._inputs import number
+from digitalmodel.tug._inputs import _number
 
 
 @dataclass
@@ -201,15 +201,15 @@ def required_bollard_pull(
     in t/m³ the forces are in kN. One tonne-force is always 9.80665 kN
     (standard gravity, https://physics.nist.gov/cgi-bin/cuu/Value?gn=).
     """
-    wind_speed_m_s = number("wind_speed_m_s", wind_speed_m_s)
-    current_speed_m_s = number("current_speed_m_s", current_speed_m_s)
-    bow_area_m2 = number("bow_area_m2", bow_area_m2)
-    drag_coefficient = number("drag_coefficient", drag_coefficient)
-    beam_m = number("beam_m", beam_m)
-    hs_m = number("hs_m", hs_m)
-    reflection_coefficient = number("reflection_coefficient", reflection_coefficient)
-    tug_efficiency = number("tug_efficiency", tug_efficiency)
-    gravity_m_s2 = number("gravity_m_s2", gravity_m_s2)
+    wind_speed_m_s = _number("wind_speed_m_s", wind_speed_m_s)
+    current_speed_m_s = _number("current_speed_m_s", current_speed_m_s)
+    bow_area_m2 = _number("bow_area_m2", bow_area_m2)
+    drag_coefficient = _number("drag_coefficient", drag_coefficient)
+    beam_m = _number("beam_m", beam_m)
+    hs_m = _number("hs_m", hs_m)
+    reflection_coefficient = _number("reflection_coefficient", reflection_coefficient)
+    tug_efficiency = _number("tug_efficiency", tug_efficiency)
+    gravity_m_s2 = _number("gravity_m_s2", gravity_m_s2)
     for name, value in (
         ("wind_speed_m_s", wind_speed_m_s),
         ("current_speed_m_s", current_speed_m_s),
@@ -229,9 +229,9 @@ def required_bollard_pull(
     effective_area = 0.0
     for part in wind_parts:
         factors = (
-            number("wind part area_m2", part.area_m2),
-            number("wind part shape_coefficient", part.shape_coefficient),
-            number("wind part height_coefficient", part.height_coefficient),
+            _number("wind part area_m2", part.area_m2),
+            _number("wind part shape_coefficient", part.shape_coefficient),
+            _number("wind part height_coefficient", part.height_coefficient),
         )
         if not all(math.isfinite(v) and v >= 0 for v in factors):
             raise ValueError(
