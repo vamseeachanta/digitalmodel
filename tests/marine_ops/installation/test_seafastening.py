@@ -401,3 +401,64 @@ def test_box_missing_values_refused(bad, message):
     kw = {"horizontal_x_n": 1e5, "horizontal_y_n": 0.0, "cog_xy_m": (-3.0, 0.5), "stoppers_m": BOX}
     with pytest.raises(ValueError, match=message):
         stopper_loads(**{**kw, **bad})
+
+
+# --- Capacity checks by value (#6734 step 4) --------------------------------
+# Expected values are worked by hand: u_i = D_i / C_i, margin_i = C_i - D_i.
+# The criterion text is the caller's (code, clause, edition); none is assumed.
+
+from digitalmodel.marine_ops.installation.seafastening import capacity_check  # noqa: E402
+
+CRIT = "deck allowable stated by the user, edition A"
+
+
+def test_capacity_check_hand_values_from_support_reactions():
+    # Rectangle reactions of test_rectangle_hand_values against 300 kN each:
+    # u = 390/300 = 1.3, 310/300, 110/300, 190/300; support 0 governs and fails.
+    r = support_forces(100_000.0, (0.0, 0.0, 4.0), RECT, (2.0, 3.0, 10.0))
+    c = capacity_check(np.maximum(r.reactions_n, 0.0), 300_000.0, CRIT)
+    np.testing.assert_allclose(c.utilisation, [1.3, 310 / 300, 110 / 300, 190 / 300], rtol=1e-12)
+    np.testing.assert_allclose(c.margin_n, [-90_000.0, -10_000.0, 190_000.0, 110_000.0], rtol=1e-12)
+    assert (c.governing_index, c.max_utilisation, c.passes) == (0, pytest.approx(1.3), False)
+    assert c.criterion == CRIT
+
+
+def test_capacity_check_per_element_capacity_and_limit():
+    # 50/100 = 0.5, 80/80 = 1.0 (at the limit passes), 0/10 = 0.
+    c = capacity_check([50.0, 80.0, 0.0], [100.0, 80.0, 10.0], CRIT)
+    assert c.utilisation.tolist() == [0.5, 1.0, 0.0]
+    assert (c.governing_index, c.passes) == (1, True)
+    assert not capacity_check([50.0, 80.000001], [100.0, 80.0], CRIT).passes
+
+
+def test_capacity_check_numpy_integer_types():
+    c = capacity_check(np.array([30, 60], dtype=np.int32), np.int64(120), "  rule X  ")
+    assert c.utilisation.tolist() == [0.25, 0.5]
+    assert c.criterion == "rule X"
+
+
+@pytest.mark.parametrize(("demand", "capacity", "criterion", "message"), [
+    ([1.0, np.nan], 10.0, CRIT, "finite"),
+    ([np.nan, np.nan], 10.0, CRIT, "finite"),  # demand column fully missing
+    ([1.0, None], 10.0, CRIT, ""),
+    ([1.0, -1.0], 10.0, CRIT, "non-negative"),
+    ([1.0, True], 10.0, CRIT, ""),
+    (np.ma.array([1.0, 2.0], mask=[0, 1]), 10.0, CRIT, ""),
+    ([1.0 + 1j], 10.0, CRIT, ""),
+    ([np.timedelta64(1, "s")], 10.0, CRIT, ""),
+    ([[1.0, 2.0]], 10.0, CRIT, "shape"),
+    ([], 10.0, CRIT, "shape"),
+    ([1.0, 2.0], 0.0, CRIT, "> 0"),
+    ([1.0, 2.0], [1.0, 2.0, 3.0], CRIT, "shape"),
+    ([1.0, 2.0], np.nan, CRIT, "finite"),
+    ([1.0, 2.0], np.bool_(True), CRIT, ""),
+    ([1.0, 2.0], np.datetime64("2026-01-01"), CRIT, ""),
+    ([1.0], 10.0, "", "criterion"),
+    ([1.0], 10.0, "   ", "criterion"),
+    ([1.0], 10.0, b"DNV", "criterion"),
+    ([1.0], 10.0, None, "criterion"),
+    ([1.0], 10.0, "rule\nX", "criterion"),
+])
+def test_capacity_check_refuses_bad_inputs(demand, capacity, criterion, message):
+    with pytest.raises((ValueError, TypeError), match=message):
+        capacity_check(demand, capacity, criterion)
