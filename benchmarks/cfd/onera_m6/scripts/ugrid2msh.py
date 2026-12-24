@@ -18,12 +18,12 @@ import sys
 
 def main(ugrid: str, mapbc: str, out: str, scale: float = 1.0) -> None:
     names = {}
-    with open(mapbc) as fh:
+    with open(mapbc, encoding="utf-8") as fh:
         nb = int(fh.readline().split()[0])
         for _ in range(nb):
             parts = fh.readline().split()
             names[int(parts[0])] = parts[2]
-    with open(ugrid) as fh, open(out, "w") as fo:
+    with open(ugrid, encoding="utf-8") as fh, open(out, "w", encoding="utf-8") as fo:
         nn, ntri, nquad, ntet, npyr, npri, nhex = map(int, fh.readline().split())
         fo.write("$MeshFormat\n2.2 0 8\n$EndMeshFormat\n")
         fo.write(f"$PhysicalNames\n{len(names) + 1}\n")

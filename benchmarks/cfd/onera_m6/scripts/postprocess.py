@@ -49,7 +49,7 @@ def flow_conditions(case: Path) -> dict:
 
 
 def read_vtk(path: Path):
-    tok = path.read_text().split()
+    tok = path.read_text(encoding="utf-8").split()
     i = tok.index("POINTS")
     npts = int(tok[i + 1])
     pts = np.array(tok[i + 3:i + 3 + 3 * npts], dtype=float).reshape(npts, 3)
@@ -262,7 +262,7 @@ def scorecard(levels: list[tuple[str, int, Path]]) -> dict:
     out = {"reference": {k: v for k, v in ref.items() if k != "all_levels"}, "levels": [], "targets": {
         "CL_error_pct_max": 2.0, "CD_error_pct_max": 5.0}}
     for name, cells, path in levels:
-        r = json.loads(Path(path).read_text())
+        r = json.loads(Path(path).read_text(encoding="utf-8"))
         c = r["coefficients"]
         out["levels"].append({
             "name": name, "cells": cells, "h": cells ** (-1 / 3),
@@ -336,7 +336,7 @@ def plot_convergence(out_dir: Path, scorecard_json: Path) -> None:
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
-    sc = json.loads(Path(scorecard_json).read_text())
+    sc = json.loads(Path(scorecard_json).read_text(encoding="utf-8"))
     ref = nasa_reference()
     fig, axes = plt.subplots(1, 2, figsize=(11, 4.2))
     for ax, q in zip(axes, ("CL", "CD")):
@@ -363,7 +363,7 @@ def plot_convergence(out_dir: Path, scorecard_json: Path) -> None:
 if __name__ == "__main__":
     if sys.argv[1] == "score":
         r = score(Path(sys.argv[2]), sys.argv[3])
-        Path(sys.argv[4]).write_text(json.dumps(r, indent=2))
+        Path(sys.argv[4]).write_text(json.dumps(r, indent=2), encoding="utf-8")
         c = r["coefficients"]
         print(f"CL {c['CL']:.5f} +/- {c['CL_half_amplitude']:.5f} (drift {c['CL_drift_pct']:.3f} %)  "
               f"CD {c['CD']:.5f} +/- {c['CD_half_amplitude']:.5f} (drift {c['CD_drift_pct']:.3f} %)  "
@@ -376,7 +376,7 @@ if __name__ == "__main__":
             name, cells, path = spec.split(":")
             specs.append((name, int(cells), Path(path)))
         sc = scorecard(specs)
-        Path(sys.argv[2]).write_text(json.dumps(sc, indent=2))
+        Path(sys.argv[2]).write_text(json.dumps(sc, indent=2), encoding="utf-8")
         print(json.dumps({k: v for k, v in sc.items() if k != "levels"}, indent=1)[:1500])
     elif sys.argv[1] == "plot":
         plot(Path(sys.argv[2]), sys.argv[3:])
